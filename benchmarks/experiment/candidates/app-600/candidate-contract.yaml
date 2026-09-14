@@ -1,0 +1,75 @@
+domain_types:
+  admission: [ACCEPT, ABSTAIN, REJECT]
+  cluster_role: [NOISE, CONTEXT_ONLY, PROPOSITION, UNCERTAIN]
+  proposal_kind: [DECISION, ACTION_ITEM, ISSUE, STATUS_REPORT, INSIGHT]
+  legacy_read_kind: [AGENDA, QUESTION]
+  transition_topology: [ONE_TO_ONE, CONVERGENCE, DISTRIBUTION, RECOMPOSITION]
+  first_loss_stage: [TRANSCRIPT, CONTEXT, CLUSTER, EXTRACTION, RETRIEVAL, CANONICALIZATION, APPLY]
+output_schema:
+  artifact: output-schema.json
+  strict: true
+  stable_across_cycles: true
+  fields:
+    clusters: {type: array, items: TranscriptCluster}
+    drafts: {type: array, items: DraftUnit}
+    transitions: {type: array, items: SemanticTransition}
+    refinement_reasons: {type: array, items: enum}
+  dynamic_identifiers: local_line_and_shortlist_slot_only
+validator:
+  envelope: retryable_model_failure
+  items: isolated_rejection
+  required_checks: [source, note_scope, cutoff, target_revision, citation, group_atomicity]
+  on_group_failure: reject_entire_run_before_apply
+  on_all_relevance_lanes_failed: fail_cycle_without_apply
+  prepared_payload:
+    validate_all_deltas_before_apply: true
+    reuse_run_id: identical_payload_recovery_only
+    payload_hash_checked_by_server: false
+  stale_snapshot:
+    server_detection_available: false
+    missing_contract_fields: [snapshotKey, cutoff_token]
+    compiler_policy: reject_if_freshness_cannot_be_proven
+policy:
+  production_default: S0
+  candidates:
+    S1: one_structured_call
+    S2: classifier_then_generation
+    S3: classifier_parallel_with_retrieval
+    S4: evaluation_oracle_without_apply
+  baseline_round_trips: {query_embedding: 1, note_database: 1, structured_model: 1}
+  refinement: ambiguous_target_mapping_only
+  cache_layout: stable_compiled_prefix_then_dynamic_context
+  user_visible_text:
+    scoring_subject: raw_generation
+    postprocessing_may_not_mask_failure: true
+    immutable_content: [meaning, number, date, proper_noun, quotation, content_anchor]
+korean_rubric:
+  artifact: korean-rubric.yaml
+  taxonomy_scope: complete_S1_and_S2
+  raw_generation_only: true
+  semantic_or_named_value_change: hard_failure
+retrieval:
+  scope: same_note
+  relevance: [surface_pg_trgm, dense_semantic, fuzzy_surface]
+  reserve: [recency, unindexed, revival]
+  fusion: only_independent_relevance_lanes
+  execute_against_real_index: true
+pair_verification:
+  environment: tmpfs_ephemeral_compose_only
+  persistent_compose_forbidden: true
+official_sources:
+  - url: https://developers.openai.com/api/docs/models/gpt-5.6-luna
+    supports: GPT-5.6 Luna의 Responses API와 Structured Outputs 지원 여부
+  - url: https://developers.openai.com/api/reference/cli/resources/responses/methods/create
+    supports: instructions, text.format, max_output_tokens, prompt_cache_key 요청 경계
+  - url: https://developers.openai.com/api/docs/guides/structured-outputs
+    supports: strict JSON Schema 기반 Structured Outputs 계약
+  - url: https://developers.openai.com/api/docs/guides/prompt-caching
+    supports: 동일한 긴 고정 prefix와 뒤쪽 동적 입력을 이용한 cache 관측 가설
+hypotheses:
+  - S1이 S0보다 hard-negative precision을 높이면서 productive-cycle latency와 필수 citation에서 비열등합니다.
+  - pg_trgm은 한국어 surface 기준선이며 대체 lexical lane이 사전등록 최소 개선폭을 넘기 전에는 유지합니다.
+  - 후보 hydration은 모호 target의 mapping을 개선하는 경우에만 추가 token·cache miss·DB 왕복을 정당화합니다.
+  - S2는 no-op 비용을 줄일 수 있지만 productive cycle의 직렬 지연과 false skip을 늘릴 수 있습니다.
+  - snapshot에 snapshotKey와 cutoff token이 없어 server는 stale snapshot 기반 CREATE를 판별하지 못하므로 compiler가 freshness를 입증하지 못한 CREATE를 보수적으로 거절해야 합니다.
+  - humanize-korean taxonomy의 S1은 0건, S2는 밀도·장르 임계를 지키는 후보가 원생성 품질에서 우세합니다.

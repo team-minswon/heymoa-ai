@@ -1,0 +1,38 @@
+candidate_bundle: app-600-live-proposition-retrieval
+sequence:
+  - phase: design_review
+    exposure: none
+    requires: [candidate_bundle_frozen, independent_approve]
+  - phase: smoke_1
+    cases: 1
+    requires: [design_review_approve]
+  - phase: smoke_2
+    cases: 2
+    requires: [smoke_1_finished]
+  - phase: smoke_4
+    cases: 4
+    requires: [smoke_2_finished]
+  - phase: holdout_a
+    partition: a
+    requires: [smoke_4_finished]
+    exposure_policy: reviewer_decides_single_or_reusable
+  - phase: holdout_b
+    partition: b
+    requires: [holdout_a_finished, final_bundle_hash_locked]
+    exposure_policy: single_per_bundle_hash
+execution:
+  one_ledger: execution-ledger.jsonl
+  retrieval_lanes_execute_real_index: true
+  undeclared_lane: block_and_record
+  external_meeting_body: forbidden
+  pair_verification: tmpfs_ephemeral_compose_only
+decision_inputs:
+  - korean_raw_generation
+  - latency_total_and_productive
+  - cache_read_write_miss
+  - input_output_reasoning_token
+  - actual_and_estimated_cost
+  - mandatory_invariant_violations
+hypotheses:
+  - smoke 표본 1→2→4는 구조·비용·지연 실패를 holdout 노출 전에 찾습니다.
+  - holdout A 단일 노출 강제의 편향 감소가 threshold 조정 반복의 효용보다 큰지는 reviewer 판정이 필요합니다.

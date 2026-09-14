@@ -13,6 +13,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from benchmarks.cassette.store import Mode
+from benchmarks.experiment.candidate_bundle import DataClass, ExperimentPhase, HoldoutPart
 
 __all__ = [
     "INITIAL_BANDS",
@@ -169,6 +170,14 @@ class Experiment(BaseModel):
     bands_reason: str | None = None
     """초기값이 아닌 구간을 고른 이유입니다. 보고서 머리에 그대로 실립니다."""
 
+    candidate_bundle: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_./-]+\.yaml$")
+    design_review: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_./-]+\.yaml$")
+    experimental_lane: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9._-]*$")
+    phase: ExperimentPhase | None = None
+    holdout: HoldoutPart = HoldoutPart.NONE
+    data_class: DataClass = DataClass.SYNTHETIC
+    retrieval_execution: bool = False
+
     @model_validator(mode="after")
     def require_unique_condition_names(self) -> "Experiment":
         """조건 이름이 겹치지 않는지 확인합니다.
@@ -233,6 +242,19 @@ class Experiment(BaseModel):
         if self.bands != INITIAL_BANDS and not self.bands_reason:
             raise ValueError(
                 f"초기값이 아닌 구간({self.bands})을 쓰려면 bands_reason 을 적어야 합니다"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def require_complete_candidate_declaration(self) -> "Experiment":
+        fields = (self.candidate_bundle, self.design_review, self.experimental_lane, self.phase)
+        if not any(fields):
+            if self.holdout is not HoldoutPart.NONE or self.retrieval_execution:
+                raise ValueError("holdout과 retrieval_execution은 candidate bundle 실행에만 씁니다")
+            return self
+        if not all(fields):
+            raise ValueError(
+                "candidate_bundle, design_review, experimental_lane, phase를 모두 적어야 합니다"
             )
         return self
 

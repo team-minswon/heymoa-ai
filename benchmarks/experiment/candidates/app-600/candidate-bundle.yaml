@@ -1,0 +1,71 @@
+schema_version: 1
+candidate_bundle: app-600-live-proposition-retrieval
+phase: design_review
+experimental_lanes:
+  - live.s0
+  - live.s1
+  - live.s2
+  - live.s3
+  - live.s4
+  - live.retrieval.surface
+  - live.retrieval.lexical
+  - live.retrieval.dense
+  - live.retrieval.fuzzy
+  - live.retrieval.reserve
+frozen_artifacts:
+  - path: compiled-prompt.md
+    sha256: "11b44df3c1be5d9b6739fa79c0c92b9d595100d1b210fe9d1a82991b1952bb0a"
+  - path: candidate-contract.yaml
+    sha256: "e6c9c95c2ec5c5ae6a31a7dfe4535d2c210b7c2900a62130545c99f5375ec37f"
+  - path: output-schema.json
+    sha256: "50cd7b99f166c6e77a05bc5272d12f1b5970ee2328efd0738b0377ad59f1fc8e"
+  - path: korean-rubric.yaml
+    sha256: "59c590d6a1023a4de5dd9043059b26106d9eeaf60c4fb2398a87a420f7916ef3"
+  - path: phase-plan.yaml
+    sha256: "e6f82c211d28bcd45a41a965d6055ad584f1eab826ff2e7112d40d6a4b90f274"
+smoke_sequence: [1, 2, 4]
+holdout:
+  a: threshold 조정과 power analysis에만 사용합니다.
+  b: 최종 bundle hash를 잠근 뒤 후보 하나에 한 번만 사용합니다.
+  b_uses: 1
+  a_single_exposure_review: holdout A도 같은 bundle hash에서 단일 노출·소진할지 독립 reviewer가 판정합니다.
+rubrics:
+  korean:
+    metric: 사용자 노출 원생성 결과의 hard-negative 적격성 precision·recall, humanize-korean 전체 S1/S2, 의미·수치·날짜·고유명사·인용·내용 앵커 보존
+    decision: 후처리 결과는 채점하지 않습니다. 거짓 결정·거짓 액션·S1 잔존·의미·수치·날짜·고유명사·인용·내용 앵커 변경 0건을 필수 gate로 두고 S2 밀도와 최소 개선폭·비열등 수치는 baseline 분산 뒤 잠급니다.
+    hypothesis: true
+  latency:
+    metric: 전체·productive cycle의 first-card와 cycle p50·p95
+    decision: productive-cycle 비열등을 독립 gate로 두며 수치는 baseline power analysis 뒤 잠급니다.
+    hypothesis: true
+  cache:
+    metric: input token 중 cache read·cache write·miss와 조건별 prompt hash
+    decision: 동적 입력을 고정 prefix 뒤에 둔 후보가 S0보다 cache 효율에서 비열등해야 합니다.
+    hypothesis: true
+  token:
+    metric: 전체·productive cycle의 input·output·reasoning token과 정확한 명제당 token
+    decision: 품질 최소 개선 또는 token 최소 개선 중 하나와 다른 핵심 축의 비열등을 요구합니다.
+    hypothesis: true
+  cost:
+    metric: 전체·productive cycle과 정확한 명제당 실제·추정 USD
+    decision: 품질 최소 개선 또는 cost 최소 개선 중 하나와 다른 핵심 축의 비열등을 요구합니다.
+    hypothesis: true
+decision: source·note scope·revision·citation·거짓 결정·거짓 액션 위반은 다른 점수로 상쇄하지 않습니다. 판단 불가·timeout·실행 실패는 통과가 아니며, 모든 수치 gate는 결과를 보기 전에 bundle을 다시 잠급니다.
+retrieval:
+  required_lanes: [live.retrieval.surface, live.retrieval.lexical, live.retrieval.dense, live.retrieval.fuzzy, live.retrieval.reserve]
+  execution: 실제 같은-note 인덱스에서 lane별 결과·oracle union·leave-one-out·예산 탈락을 기록합니다.
+  undeclared_lane: candidate bundle에 없는 lane은 실행 전에 차단하고 단일 실행 원장에 남깁니다.
+hypotheses:
+  - S1은 S0보다 적격성 오류를 줄이면서 baseline 왕복 수를 유지합니다.
+  - S2는 no-op 비용을 줄이지만 productive cycle 지연과 false skip 위험이 있습니다.
+  - S3는 S2의 직렬 지연을 줄이지만 불필요한 retrieval 비용을 남길 수 있습니다.
+  - S4는 품질 상한과 후보 편향을 측정하며 production apply 대상이 아닙니다.
+  - stale snapshot 기반 CREATE는 server가 판별하지 못하므로 compiler의 보수적 freshness gate가 필요합니다.
+  - 사용자 노출 원생성에서 humanize-korean S1 0건과 S2 밀도 감소를 달성하며 후처리 없이 의미·수치·날짜·고유명사·인용·내용 앵커를 보존합니다.
+review_questions:
+  - holdout A도 holdout B처럼 같은 bundle hash에서 단일 노출·소진을 강제해야 합니까?
+  - snapshotKey와 cutoff token이 없는 계약에서 freshness를 입증하지 못한 CREATE를 compiler가 거절하는 정책이 충분합니까?
+  - 동일 runId 재사용을 byte-identical prepared payload 복구에만 제한했습니까?
+  - delta 하나의 실패가 run 전체를 거절하므로 apply 전 묶음 원자성을 완결했습니까?
+  - 실제 pair 검증이 tmpfs ephemeral compose에서만 실행되도록 사전등록했습니까?
+external_meeting_body: forbidden

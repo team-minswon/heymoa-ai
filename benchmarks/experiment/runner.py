@@ -36,6 +36,7 @@ from benchmarks.datasets.fingerprint import (
 )
 from benchmarks.experiment.adapters import ADAPTERS, CASE_LOADERS
 from benchmarks.experiment.definition import Experiment
+from benchmarks.experiment.execution_ledger import ExecutionStatus
 from benchmarks.experiment.manifest import (
     ExperimentRecord,
     call_site_settings,
@@ -48,7 +49,12 @@ from benchmarks.experiment.manifest import (
     usage_of,
 )
 from benchmarks.experiment.overrides import apply_overrides, with_prompt_files
-from benchmarks.experiment.preflight import NotReadyError, Workspace, require_ready
+from benchmarks.experiment.preflight import (
+    NotReadyError,
+    Workspace,
+    record_candidate_execution,
+    require_ready,
+)
 from benchmarks.experiment.recording import ExperimentFolder, folder_name, next_sequence
 from benchmarks.experiment.workflows.port import CaseSet, RunContext, WorkflowAdapter
 from benchmarks.report.comparison.alignment import require_comparable
@@ -91,9 +97,18 @@ async def run_experiment(
     """
     # 결과 폴더를 연 뒤의 모든 상태를 같은 try/finally 범위에 두어 취소돼도 manifest를 닫습니다.
     policy = policies or load_policies()
-    require_ready(
-        experiment, workspace, policy, minimum_samples=settings.experiment.minimum_samples
-    )
+    try:
+        require_ready(
+            experiment, workspace, policy, minimum_samples=settings.experiment.minimum_samples
+        )
+    except NotReadyError as error:
+        record_candidate_execution(
+            experiment,
+            workspace,
+            ExecutionStatus.BLOCKED,
+            reason="; ".join(error.problems),
+        )
+        raise
     budget = _budget_of(experiment, workspace)
     adapter = ADAPTERS[experiment.workflow]
     loaded = _limit_cases(
@@ -158,6 +173,9 @@ async def run_experiment(
         directory,
         record,
     )
+    record_candidate_execution(
+        experiment, workspace, ExecutionStatus.STARTED, run=directory.folder.name
+    )
     try:
         for condition in experiment.conditions:
             if recording.meter.refusal is not None:
@@ -174,6 +192,14 @@ async def run_experiment(
         # 실험이 파일에서 똑같아 보입니다.
         _close_record(recording, budget)
         record.write(directory.folder)
+        record_candidate_execution(
+            experiment,
+            workspace,
+            ExecutionStatus.FINISHED,
+            reason=record.stopped_by
+            or ("실행 결과가 완결되지 않았습니다" if not record.ok else ""),
+            run=directory.folder.name,
+        )
     return Outcome(record, directory)
 
 

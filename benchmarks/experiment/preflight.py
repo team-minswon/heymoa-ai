@@ -25,11 +25,21 @@ from benchmarks.datasets.fingerprint import (
 from benchmarks.datasets.loading import Origin, load_store_sessions, session_origin
 from benchmarks.datasets.validate import index_path
 from benchmarks.experiment.adapters import ADAPTERS
+from benchmarks.experiment.candidate_gate import problems_of as candidate_problems
+from benchmarks.experiment.candidate_gate import record_execution
 from benchmarks.experiment.definition import Experiment, Workflow
+from benchmarks.experiment.execution_ledger import ExecutionStatus
 from benchmarks.experiment.overrides import OverrideError, apply_overrides, prompt_file_problems
 from heymoa.infrastructure.policies.loading import Policies, load_policies
 
-__all__ = ["NotReadyError", "PaidRun", "Workspace", "problems_of", "require_ready"]
+__all__ = [
+    "NotReadyError",
+    "PaidRun",
+    "Workspace",
+    "problems_of",
+    "record_candidate_execution",
+    "require_ready",
+]
 
 
 class NotReadyError(RuntimeError):
@@ -70,6 +80,9 @@ class Workspace:
     paid: PaidRun | None = None
     """없으면 게이트웨이로 나가는 모드를 띄우지 않습니다."""
 
+    execution_ledger: Path | None = None
+    """candidate bundle의 차단·시작·종료를 한 파일에서 읽고 씁니다."""
+
 
 def problems_of(
     experiment: Experiment,
@@ -88,6 +101,7 @@ def problems_of(
         minimum_samples: 판정 기준의 `n_min` 이 넘어야 할 설정의 표본 하한입니다.
     """
     return (
+        *candidate_problems(experiment, workspace.definitions, workspace.execution_ledger),
         *_sample_problems(experiment, minimum_samples),
         *_override_problems(experiment, policies),
         *_prompt_file_problems(experiment, workspace, policies),
@@ -97,6 +111,25 @@ def problems_of(
         *_cassette_problems(experiment, workspace),
         *_gateway_problems(experiment, workspace, policies),
         *_index_problems(experiment),
+    )
+
+
+def record_candidate_execution(
+    experiment: Experiment,
+    workspace: Workspace,
+    status: ExecutionStatus,
+    *,
+    reason: str = "",
+    run: str = "",
+) -> None:
+    """candidate 실행의 차단·시작·종료를 같은 append-only 원장에 남깁니다."""
+    record_execution(
+        experiment,
+        workspace.definitions,
+        workspace.execution_ledger,
+        status,
+        reason=reason,
+        run=run,
     )
 
 

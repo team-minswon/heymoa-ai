@@ -11,7 +11,7 @@
 
 | 관점 | 물은 것 | 답 |
 |---|---|---|
-| 계약 | 우리가 발행한 약속과 어긋나나 | docs `origin/main @ 971a12a`의 `openapi3-server.yml`에서 snapshot·apply·증분 feed를 확인했다. 기존 `Change[]`, note scope, target revision, citation, run 원자성 경계를 유지하므로 계약 변경은 없다. 표현 불가능한 수렴·분배는 다른 operation으로 위장하지 않고 APP-606 진단으로 남긴다 |
+| 계약 | 우리가 발행한 약속과 어긋나나 | docs `origin/main @ 971a12a`의 `openapi3-server.yml`과 server pane 조사 결과를 확인했다. snapshot에는 `snapshotKey`·cutoff token이 없어 server가 stale snapshot 기반 CREATE를 판별하지 못한다. 같은 `runId` 재전송도 payload hash를 대조하지 않고 최초 결과를 반환하며 delta 하나의 실패가 run 전체를 거절한다. 따라서 compiler가 freshness, 동일 prepared payload 복구, apply 전 묶음 원자성을 완결한다. 기존 `Change[]`, note scope, target revision, citation 경계는 유지하고 표현 불가능한 수렴·분배는 APP-606 진단으로 남긴다 |
 | 실측 | 근거로 댄 숫자가 실제로 잰 것인가 | 기준선 코드는 clean `d4b7cecd`로 고정했다. 품질 최소 개선폭·비열등 한계·한국어 gold 규모·지연·token·cache·cost 기준은 아직 실측 전이다. 결과를 보지 않고 candidate bundle에 hypothesis로 표시하고, baseline 분산과 power analysis가 나올 때까지 채택값으로 쓰지 않는다 |
 | 경계 | 영향받는 호출자·마이그레이션·테스트 더블을 모두 확인했나 | 제품 경로는 `LiveContextClassifier` → `agent/live/graph.py` → `application/services/live/{retrieval,derive_changes}.py` → `live_dispatch`다. 모델 형식은 `agent/live/model_io/`, 정책은 `application/policies`와 `infrastructure/policies`, 검색 구현은 `persistence/live/proposal_index.py`, 실험 경로는 `benchmarks/experiment/`·`benchmarks/live/`다. server 원장·wire와 기존 vector column은 그대로 두며, 새 vector 공간은 후보가 확정될 때만 병렬 migration을 계획한다 |
 | 되돌리기 | 복구 비용은 얼마인가 | 설계검토 전 candidate bundle은 APP 브랜치 커밋 revert 한 번이다. production 선택은 `infrastructure/policies/live.yml`을 이전 구조·검색·embedding으로 되돌리는 배포가 경계다. 기존 vector column은 관측·복구 기간에 삭제하지 않는다. 외부로 보낸 실제 회의 본문은 회수할 수 없으므로 승인 없는 provider 전송을 preflight에서 막는다 |
@@ -28,7 +28,7 @@ OpenAI Docs에서 `gpt-5.6-luna`가 Responses API와 Structured Outputs를 지�
 | `benchmarks/experiment/design_review.py` | (신규) | reviewer가 본 bundle hash와 `PENDING`·`APPROVE`·`REQUEST_CHANGES`를 읽고, hash가 달라진 승인을 무효화하는 계약 |
 | `benchmarks/experiment/execution_ledger.py` | (신규) | blocked·started·finished 실행을 bundle hash·phase·lane·holdout 상태와 함께 한 JSONL에 append하는 단일 실행 원장 |
 | `benchmarks/experiment/preflight.py`·`runner.py`·`commands/run.py` | 미커밋·데이터·과금·카세트 검사와 실행 | 설계검토, 1→2→4 순서, holdout 잠금, frozen hash, undeclared lane, 외부 전송 승인까지 실행 전에 막고 차단도 원장에 기록 |
-| `benchmarks/experiment/candidates/app-600/` | (신규) | APP-600 candidate bundle·review 요청·phase별 정의, 전체 compiled prompt·domain type·JSON schema·validator·정책 snapshot과 각 hypothesis |
+| `benchmarks/experiment/candidates/app-600/` | (신규) | APP-600 candidate bundle·review 요청·phase별 정의, 전체 compiled prompt·domain type·JSON schema·validator·정책 snapshot, `humanize-korean` 전체 S1/S2 원생성 rubric과 각 hypothesis |
 | `src/heymoa/domain/value_objects/proposal_definition.py` | 종류 이름만 `proposal.py`에 있음 | 제품 역할·포함/제외·정규화·대조쌍과 `ACCEPT`·`ABSTAIN`·`REJECT` 원인 어휘 |
 | `src/heymoa/application/policies/live_propositions.py` | 정의·적격성·transition 불변식이 prompt와 parser에 분산 | domain 정의를 읽어 prompt 절을 compile하고 evidence·scope·revision·group atomicity를 검증하는 정책 |
 | `src/heymoa/infrastructure/agent/live/model_io/` | create/update 중심의 한 출력과 schema | `TranscriptCluster`·`DraftUnit`·`SemanticTransition` 모델 출력, 고정 JSON Schema, 항목별 validator와 제한된 사유 코드 |
@@ -58,7 +58,7 @@ flowchart LR
 ### 1. candidate bundle과 실행 관문
 
 - 바꾸는 것: `benchmarks/experiment/`에 candidate bundle·design review·단일 실행 원장 계약을 넣고 APP-600 bundle을 만든다. bundle은 전체 compiled prompt, domain type, JSON Schema, validator, 정책 snapshot, retrieval 실행 계획을 frozen artifact로 hash한다. 수치와 후보 선택은 `hypothesis`로 표시한다
-- 검증: bundle canonical hash 재계산 일치, artifact 하나 변경 시 승인 무효, `PENDING`이면 smoke 1도 차단, lane 미선언·phase 역행·1→4 건너뛰기·holdout B 조기 접근·실제 회의 외부 전송 미승인이 모두 exit 2이며 각 시도가 단일 원장에 남는 단위 테스트
+- 검증: bundle canonical hash 재계산 일치, artifact 하나 변경 시 승인 무효, `PENDING`이면 smoke 1도 차단, lane 미선언·phase 역행·1→4 건너뛰기·holdout B 조기 접근·실제 회의 외부 전송 미승인이 모두 exit 2이며 각 시도가 단일 원장에 남는 단위 테스트. holdout A도 같은 bundle hash에서 단일 노출·소진할지는 reviewer가 명시적으로 판정한다
 - 되돌리기: 이 커밋만 revert하면 기존 benchmark 실행 형식으로 돌아간다. smoke와 provider 호출은 하지 않는다
 
 ### 2. 명제 정의 compiler와 S1 고정 출력
@@ -70,7 +70,7 @@ flowchart LR
 ### 3. 중간 단위와 transition compiler
 
 - 바꾸는 것: 비영속 `TranscriptCluster`·`DraftUnit`·`SemanticTransition`을 graph state의 단순 데이터로 두고 application이 source·note scope·target revision·citation·group atomicity를 검증한 뒤 기존 `Change[]`로 compile한다. 서로 독립된 묶음의 오류는 격리한다
-- 검증: 수렴·분배·재구성, 중복 target, 낡은 revision, 필수 citation 절단, 표현 불가능한 kind 변경의 성공·거절 테스트. 모델 parse 실패는 retryable이고 취소는 전파된다
+- 검증: 수렴·분배·재구성, 중복 target, 낡은 revision, 필수 citation 절단, stale snapshot CREATE, 동일 `runId`의 다른 payload, 표현 불가능한 kind 변경을 apply 전에 묶음으로 거절하는 테스트. 모델 parse 실패는 retryable이고 취소는 전파된다
 - 되돌리기: S1 선택을 끄면 S0 `derive_changes` 경로만 사용한다
 
 ### 4. 검색 레인·reserve와 단계별 trace
@@ -87,7 +87,7 @@ flowchart LR
 
 ### 6. APP-600 rubric과 누적 원장 replay
 
-- 바꾸는 것: 한국어 hard-negative, 적격성·unit·qualifier·citation·retrieval·transition·ledger 지표와 코드 필수 gate를 연결한다. 전체/productive cycle의 p50·p95, input/output/cache token과 cost를 따로 집계하고 판단 불가·timeout·실행 실패를 통과에서 제외한다
+- 바꾸는 것: 한국어 hard-negative, 적격성·unit·qualifier·citation·retrieval·transition·ledger 지표와 코드 필수 gate를 연결한다. `humanize-korean` v2.0.1의 전체 S1/S2를 임의 축약 없이 사용자 노출 원생성 결과에 적용하고 후처리 결과는 채점하지 않는다. 의미·수치·날짜·고유명사·인용·내용 앵커 변경은 hard failure다. 전체/productive cycle의 p50·p95, input/output/cache token과 cost를 따로 집계하고 판단 불가·timeout·실행 실패를 통과에서 제외한다
 - 검증: 정정·철회·주어 생략·조건·동명 대상·안건 재등장·질문 해결/미결의 누적 replay, 필수 위반이 종합 점수로 상쇄되지 않는 테스트
 - 되돌리기: 평가·trace만 제거할 수 있고 product apply 결과를 재작성하지 않는다
 
@@ -100,7 +100,7 @@ flowchart LR
 ### 8. 마지막 검증과 stacked handoff
 
 - 바꾸는 것: tester 실패 경로, 검사 넷, benchmark 단위 검사, pair 검사, 교차 provider 리뷰를 거쳐 APP-600 branch를 push한다. merge와 dev 배포는 하지 않고 APP-601의 base SHA만 제시한다
-- 검증: `MOA_VERIFY` 전문, `uv run ruff format --check .`, `uv run pytest -m "benchmark and not eval"`, `uv run pytest -m "pair and not eval"`, 남은 P1·P2 0건
+- 검증: `MOA_VERIFY` 전문, `uv run ruff format --check .`, `uv run pytest -m "benchmark and not eval"`, `uv run pytest -m "pair and not eval"`, 남은 P1·P2 0건. 실제 pair 검증은 tmpfs ephemeral compose에서만 실행한다
 - 되돌리기: 원격 APP branch를 유지한 채 후속 branch 생성을 중단한다
 
 ## 마지막 관문

@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "clusters": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/TranscriptCluster" },
+      "maxItems": 7
+    },
+    "drafts": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/DraftUnit" },
+      "maxItems": 7
+    },
+    "transitions": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/SemanticTransition" },
+      "maxItems": 7
+    },
+    "refinement_reasons": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["AMBIGUOUS_TARGET", "STRONG_CREATE_COLLISION", "OVERLAPPING_TOPOLOGY"]
+      },
+      "uniqueItems": true
+    }
+  },
+  "required": ["clusters", "drafts", "transitions", "refinement_reasons"],
+  "additionalProperties": false,
+  "$defs": {
+    "Evidence": {
+      "type": "object",
+      "properties": {
+        "source": { "type": "string", "enum": ["BATCH", "WINDOW"] },
+        "line": { "type": "integer", "minimum": 1 },
+        "role": {
+          "type": "string",
+          "enum": ["SUPPORTS", "REFUTES", "CONDITIONS", "RETRACTS", "REFERENCES"]
+        }
+      },
+      "required": ["source", "line", "role"],
+      "additionalProperties": false
+    },
+    "TranscriptCluster": {
+      "type": "object",
+      "properties": {
+        "cluster_id": { "type": "integer", "minimum": 1, "maximum": 7 },
+        "role": {
+          "type": "string",
+          "enum": ["NOISE", "CONTEXT_ONLY", "PROPOSITION", "UNCERTAIN"]
+        },
+        "batch_lines": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 1 },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "context_lines": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 1 },
+          "uniqueItems": true
+        }
+      },
+      "required": ["cluster_id", "role", "batch_lines", "context_lines"],
+      "additionalProperties": false
+    },
+    "DraftUnit": {
+      "type": "object",
+      "properties": {
+        "draft_id": { "type": "integer", "minimum": 1, "maximum": 7 },
+        "cluster_ids": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 1, "maximum": 7 },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "admission": { "type": "string", "enum": ["ACCEPT", "ABSTAIN", "REJECT"] },
+        "reason": {
+          "type": ["string", "null"],
+          "enum": [
+            "NOT_ASSERTED",
+            "UNSUPPORTED",
+            "NO_PROJECT_UTILITY",
+            "NOT_INDEPENDENT",
+            "KIND_MISMATCH",
+            "AMBIGUOUS",
+            "EXCLUDED",
+            null
+          ]
+        },
+        "kind": {
+          "type": ["string", "null"],
+          "enum": ["DECISION", "ACTION_ITEM", "ISSUE", "STATUS_REPORT", "INSIGHT", null]
+        },
+        "content": { "type": ["string", "null"], "maxLength": 500 },
+        "evidence": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Evidence" },
+          "maxItems": 3
+        }
+      },
+      "required": ["draft_id", "cluster_ids", "admission", "reason", "kind", "content", "evidence"],
+      "additionalProperties": false
+    },
+    "SemanticTransition": {
+      "type": "object",
+      "properties": {
+        "draft_ids": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 1, "maximum": 7 },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "target_slots": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 1, "maximum": 12 },
+          "uniqueItems": true
+        },
+        "topology": {
+          "type": "string",
+          "enum": ["ONE_TO_ONE", "CONVERGENCE", "DISTRIBUTION", "RECOMPOSITION"]
+        },
+        "proposal": {
+          "type": "string",
+          "enum": ["CREATE", "REPLACE", "CLOSE", "CONFIRM", "ABSTAIN"]
+        }
+      },
+      "required": ["draft_ids", "target_slots", "topology", "proposal"],
+      "additionalProperties": false
+    }
+  }
+}

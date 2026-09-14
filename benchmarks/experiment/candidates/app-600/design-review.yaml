@@ -1,0 +1,6 @@
+candidate_bundle: app-600-live-proposition-retrieval
+bundle_hash: "4fb30cfab601887019d5176eb6de18f69ad7047f5cac40b3a26cd8099267b8d8"
+status: PENDING
+reviewer: independent-reviewer
+findings: []
+holdout_a_exposure: null
