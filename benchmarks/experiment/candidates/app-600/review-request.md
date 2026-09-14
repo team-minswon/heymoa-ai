@@ -30,6 +30,11 @@ sequenceDiagram
 9. holdout A/B 각 111건이 exact conditional McNemar의 α=0.05·power=0.80 가정과 계산에 묶이고 source project/meeting group이 서로 겹치지 않는가
 10. lane adapter·dispatch 구현과 `BenchmarkSettings.live`가 runtime hash에 들어가며 label-only lane이 차단되는가
 11. `output-schema.json`이 현재 `build_output_schema` 결과와 정확히 같고 승인 외 gate가 정상 smoke_1을 막지 않는가
+12. 226건이 숫자 치환 template가 아니라 kind·CREATE/UPDATE/RETRACT/REAFFIRM/RESOLVE·다중 batch·교차 batch·speakerless·긴 문맥을 균형 있게 포함하며 A/B의 normalized template와 scenario family가 겹치지 않는가
+13. paired S0 baseline, comparison kind, criteria, `live-batch` rubric, 독립 judge, 정량 threshold, comparison identity가 holdout gate에 묶이고 A의 `PROVISIONAL_ADOPT` 전에는 B가 열리지 않는가
+14. assembly부터 classifier·graph·resolver·validator·output compiler·정책·채점·lockfile까지 파일별 source manifest로 고정돼 한 파일 변조도 막는가
+15. expectation JSON 전체(events·final·forbid·coverage·why)가 index와 dataset fingerprint에 들어가고 채점 구현도 source manifest에 포함되는가
+16. 합성 표본의 통계적 독립과 실제 회의 외적 타당성 한계를 hypothesis·limitation으로 명시해 McNemar power를 과장하지 않는가
 
 결론은 `design-review.yaml`의 `status`를 `APPROVE` 또는 `REQUEST_CHANGES`로 바꾸고,
 `holdout_a_exposure`는 `ENFORCE_SINGLE`만 허용됩니다.

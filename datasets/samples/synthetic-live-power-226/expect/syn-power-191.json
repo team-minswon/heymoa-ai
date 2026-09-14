@@ -1,44 +1,63 @@
 {
   "coverage": [
     "power-paired-correctness",
-    "action_item"
+    "decision",
+    "reaffirm",
+    "negated-proposal",
+    "multi-batch"
   ],
   "events": [
     {
-      "at_sequence": 4,
+      "at_sequence": 2,
       "citations": [
         {
           "role": "SUPPORTS",
-          "sequence": 4
+          "sequence": 2
         }
       ],
-      "kind": "ACTION_ITEM",
+      "kind": "DECISION",
       "must_mention": [
-        "담당자-191",
-        "합성프로젝트-191",
-        "점검표",
-        "9월 12일 오후 3시"
+        "계약 갱신 대응 시간",
+        "상호 검토",
+        "10월 24일"
       ],
-      "must_not_mention": [
-        "즉시 종료"
-      ],
+      "must_not_mention": [],
       "operation": "CREATE",
+      "proposal_id": "0000000000191"
+    },
+    {
+      "at_sequence": 13,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 13
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "계약 갱신 대응 시간",
+        "상호 검토",
+        "10월 24일"
+      ],
+      "must_not_mention": [],
+      "operation": "REAFFIRM",
       "proposal_id": "0000000000191"
     }
   ],
   "final": [
     {
       "close_reason": null,
-      "kind": "ACTION_ITEM",
+      "kind": "DECISION",
       "must_mention": [
-        "담당자-191",
-        "합성프로젝트-191",
-        "점검표",
-        "9월 12일 오후 3시"
+        "계약 갱신 대응 시간",
+        "상호 검토",
+        "10월 24일"
       ],
-      "must_not_mention": [
-        "즉시 종료"
-      ],
+      "must_not_mention": [],
       "proposal_id": "0000000000191",
       "status": "OPEN"
     }
@@ -46,10 +65,10 @@
   "forbid": [
     {
       "from_sequence": 1,
-      "rule": "확정되지 않은 즉시 종료 제안과 다른 안건의 참고 숫자를 명제로 만들지 않습니다.",
-      "to_sequence": 6
+      "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
+      "to_sequence": 13
     }
   ],
   "session_id": "syn-power-191",
-  "why": "서로 독립인 합성 원천 group에서 제안과 확정 명제를 구분하는 paired correctness를 잽니다."
+  "why": "negated-proposal 맥락에서 REAFFIRM와 DECISION의 독립 paired correctness를 잽니다."
 }

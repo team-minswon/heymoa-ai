@@ -10,6 +10,8 @@ from typing import TextIO
 
 __all__ = ["AlreadyConsumedError", "ExecutionEntry", "ExecutionLedger", "ExecutionStatus"]
 
+_HEX = frozenset("0123456789abcdef")
+
 
 class AlreadyConsumedError(RuntimeError):
     """같은 bundle hash의 holdout을 이미 예약했습니다."""
@@ -21,6 +23,8 @@ class ExecutionStatus(StrEnum):
     STARTED = "started"
     FINISHED = "finished"
     FAILED = "failed"
+    PROVISIONAL_ADOPT = "provisional_adopt"
+    REDESIGN_REQUIRED = "redesign_required"
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,6 +38,8 @@ class ExecutionEntry:
     status: str
     reason: str = ""
     run: str = ""
+    comparison_identity: str = ""
+    evidence_sha256: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,9 +48,48 @@ class ExecutionLedger:
 
     def append(self, entry: ExecutionEntry) -> None:
         """한 시도의 상태를 append-only JSONL로 남깁니다."""
+        if entry.status in {
+            ExecutionStatus.PROVISIONAL_ADOPT.value,
+            ExecutionStatus.REDESIGN_REQUIRED.value,
+        }:
+            raise ValueError("holdout A 판정은 decide_holdout_a로 기록해야 합니다")
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.path.open("a", encoding="utf-8") as handle:
             fcntl.flock(handle, fcntl.LOCK_EX)
+            self._write(handle, entry)
+
+    def decide_holdout_a(self, entry: ExecutionEntry) -> None:
+        """완결된 A 결과에 한 번만 채택 또는 재설계 판정을 붙입니다."""
+        allowed = {
+            ExecutionStatus.PROVISIONAL_ADOPT.value,
+            ExecutionStatus.REDESIGN_REQUIRED.value,
+        }
+        if entry.phase != "holdout_a" or entry.holdout != "a" or entry.status not in allowed:
+            raise ValueError("holdout A 판정 entry가 아닙니다")
+        hashes = (entry.evidence_sha256, entry.comparison_identity)
+        if not entry.run or any(len(value) != 64 or set(value) - _HEX for value in hashes):
+            raise ValueError("holdout A 판정에는 run·comparison identity·evidence SHA가 필요합니다")
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.path.open("a+", encoding="utf-8") as handle:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+            handle.seek(0)
+            matching = [
+                previous
+                for line in handle
+                if line.strip()
+                and (previous := ExecutionEntry(**json.loads(line))).candidate_bundle
+                == entry.candidate_bundle
+                and previous.bundle_hash == entry.bundle_hash
+                and previous.phase == "holdout_a"
+            ]
+            if not any(
+                previous.status == ExecutionStatus.FINISHED.value and not previous.reason
+                for previous in matching
+            ):
+                raise ValueError("완결된 holdout A 결과가 없어 판정할 수 없습니다")
+            if any(previous.status in allowed for previous in matching):
+                raise ValueError("holdout A 판정은 같은 bundle hash에서 한 번만 기록합니다")
+            handle.seek(0, os.SEEK_END)
             self._write(handle, entry)
 
     def reserve(self, entry: ExecutionEntry) -> None:

@@ -4,6 +4,8 @@ import hashlib
 import json
 from pathlib import Path
 
+import yaml
+
 from benchmarks.cassette.store import Mode
 from benchmarks.datasets.card import DataClass, Format, load_card
 from benchmarks.datasets.fingerprint import dataset_fingerprint, load_index_rows
@@ -15,6 +17,7 @@ from benchmarks.experiment.candidate_bundle import (
 from benchmarks.experiment.candidate_lanes import identity_for
 from benchmarks.experiment.candidate_partition import load_partition, phase_cases
 from benchmarks.experiment.candidate_power import load_power_plan, power_problems
+from benchmarks.experiment.candidate_sources import load_source_manifest, source_problems
 from benchmarks.experiment.definition import Condition, Experiment
 from benchmarks.experiment.overrides import apply_overrides, with_prompt_files
 from benchmarks.settings import BenchmarkSettings
@@ -49,6 +52,14 @@ def runtime_binding_of(
         "benchmark_live": settings.live.model_dump(mode="json"),
         "conditions": [item.model_dump(mode="json") for item in conditions],
         "output_schema_sha256": _sha(output_schema),
+        "source_manifest": "source-manifest.yaml",
+        "source_manifest_sha256": hashlib.sha256(
+            (
+                definitions
+                / Path(experiment.candidate_bundle or "").parent
+                / "source-manifest.yaml"
+            ).read_bytes()
+        ).hexdigest(),
     }
     return RuntimeBinding.model_validate(values | {"sha256": _sha(values)})
 
@@ -104,9 +115,16 @@ def problems_of(
     policies: Policies,
     settings: BenchmarkSettings,
     bundle_root: Path,
+    repo: Path,
 ) -> tuple[str, ...]:
     """동결 dataset과 실제 runner binding이 지금 실행값과 같은지 확인합니다."""
     problems = [*_dataset_problems(experiment, bundle, datasets, bundle_root)]
+    try:
+        manifest = load_source_manifest(bundle_root / bundle.runtime_binding.source_manifest)
+    except (OSError, ValueError, yaml.YAMLError) as error:
+        problems.append(f"source manifest를 읽지 못했습니다: {error}")
+    else:
+        problems.extend(source_problems(manifest, repo))
     try:
         actual = runtime_binding_of(experiment, definitions, policies, settings)
     except (KeyError, OSError, ValueError) as error:
@@ -153,8 +171,22 @@ def _dataset_problems(
         if (
             row.get("source_project_id") != case.source_project_id
             or row.get("source_meeting_id") != case.source_meeting_id
+            or row.get("scenario_family") != case.scenario_family
         ):
-            problems.append(f"{case.case_id}의 source meeting/project group이 다릅니다")
+            problems.append(
+                f"{case.case_id}의 source meeting/project group 또는 scenario family가 다릅니다"
+            )
+        if row.get("normalized_template_sha256") != case.normalized_template_sha256:
+            problems.append(f"{case.case_id}의 normalized template가 다릅니다")
+        expectation_path = (
+            datasets / "samples" / experiment.dataset / "expect" / f"{case.case_id}.json"
+        )
+        if (
+            row.get("expectation_sha256") != case.expectation_sha256
+            or not expectation_path.is_file()
+            or hashlib.sha256(expectation_path.read_bytes()).hexdigest() != case.expectation_sha256
+        ):
+            problems.append(f"{case.case_id}의 expectation 정답·forbid가 동결값과 다릅니다")
     if len(partition.groups["holdout_a"]) != power.holdout_a_cases:
         problems.append("holdout A 표본 수가 power plan과 다릅니다")
     if len(partition.groups["holdout_b"]) != power.holdout_b_cases:
@@ -182,6 +214,11 @@ def _runtime_problems(expected: RuntimeBinding, actual: RuntimeBinding) -> list[
         problems.append("candidate prompt·model·policy override binding이 runner 적용값과 다릅니다")
     if actual.output_schema_sha256 != expected.output_schema_sha256:
         problems.append("candidate output schema가 runner 적용 schema와 다릅니다")
+    if (
+        actual.source_manifest != expected.source_manifest
+        or actual.source_manifest_sha256 != expected.source_manifest_sha256
+    ):
+        problems.append("candidate source dependency manifest가 승인 binding과 다릅니다")
     if actual.sha256 != expected.sha256:
         problems.append("candidate runtime binding hash가 runner 적용값과 다릅니다")
     return problems

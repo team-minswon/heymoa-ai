@@ -8,6 +8,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from benchmarks.experiment.candidate_bundle_phase import ExperimentPhase, HoldoutPart
+from benchmarks.experiment.candidate_evaluation import EvaluationBinding
 from benchmarks.experiment.candidate_lanes import LaneIdentity
 from benchmarks.experiment.candidate_partition import DatasetBinding
 from benchmarks.experiment.candidate_power import PowerBinding
@@ -65,6 +66,8 @@ class RuntimeBinding(BaseModel):
     benchmark_live: BenchmarkLiveBinding
     conditions: tuple[ConditionBinding, ...] = Field(min_length=1)
     output_schema_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    source_manifest: str = Field(min_length=1)
+    source_manifest_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
 
     @model_validator(mode="after")
@@ -105,6 +108,7 @@ class CandidateBundle(BaseModel):
     dataset: DatasetBinding
     power: PowerBinding
     runtime_binding: RuntimeBinding
+    evaluation: EvaluationBinding
     rubrics: dict[str, Rubric]
     decision: str = Field(min_length=1)
     retrieval: RetrievalPlan
@@ -118,13 +122,27 @@ class CandidateBundle(BaseModel):
             raise ValueError("candidate bundle은 design_review 단계에서 고정해야 합니다")
         if self.smoke_sequence != (1, 2, 4):
             raise ValueError("smoke 순서는 1, 2, 4로 고정해야 합니다")
-        required = {"korean", "latency", "cache", "token", "cost"}
+        required = {
+            "accuracy",
+            "safety",
+            "schema",
+            "korean",
+            "latency",
+            "cache",
+            "token",
+            "cost",
+        }
         if missing := sorted(required - self.rubrics.keys()):
             raise ValueError(f"필수 rubric이 없습니다: {', '.join(missing)}")
         if len(set(self.experimental_lanes)) != len(self.experimental_lanes):
             raise ValueError("experimental_lanes가 겹칩니다")
         frozen = {artifact.path for artifact in self.frozen_artifacts}
-        required_artifacts = {self.dataset.partition_artifact, self.power.artifact}
+        required_artifacts = {
+            self.dataset.partition_artifact,
+            self.dataset.structure_artifact,
+            self.power.artifact,
+            self.runtime_binding.source_manifest,
+        }
         if missing := sorted(required_artifacts - frozen):
             raise ValueError(f"동결 목록에 dataset/power artifact가 없습니다: {', '.join(missing)}")
         return self

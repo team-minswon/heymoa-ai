@@ -175,6 +175,7 @@ class Experiment(BaseModel):
     experimental_lane: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9._-]*$")
     phase: ExperimentPhase | None = None
     holdout: HoldoutPart = HoldoutPart.NONE
+    comparison_identity: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
     @model_validator(mode="after")
     def require_unique_condition_names(self) -> "Experiment":
@@ -254,6 +255,8 @@ class Experiment(BaseModel):
             raise ValueError(
                 "candidate_bundle, design_review, experimental_lane, phase를 모두 적어야 합니다"
             )
+        if self.holdout is HoldoutPart.NONE and self.comparison_identity is not None:
+            raise ValueError("comparison_identity는 candidate holdout 실행에만 씁니다")
         return self
 
 

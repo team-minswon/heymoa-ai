@@ -4,7 +4,7 @@
   "participants": [
     "진행자",
     "검토자",
-    "담당자-028"
+    "마루"
   ],
   "session_id": "syn-power-028",
   "speaker_state": "NAMED",
@@ -13,37 +13,61 @@
       "finalized_after_ms": 4000,
       "sequence": 1,
       "speaker": "진행자",
-      "text": "합성프로젝트-028의 정기 점검을 시작하겠습니다."
+      "text": "품질 감사 우선순위 규칙 작업과 주변 안건을 구분해 확인하겠습니다."
     },
     {
       "finalized_after_ms": 8000,
       "sequence": 2,
-      "speaker": "검토자",
-      "text": "합성프로젝트-028를 즉시 종료하자는 말은 아이디어일 뿐 확정이 아닙니다."
+      "speaker": "마루",
+      "text": "품질 감사 우선순위 규칙 작업에서 미처리 항목 14건이 확인됐습니다."
     },
     {
       "finalized_after_ms": 12000,
       "sequence": 3,
-      "speaker": "진행자",
-      "text": "제안과 확정된 내용을 구분해서 기록해 주세요."
+      "speaker": "검토자",
+      "text": "운영 일지 서식은 품질 감사 우선순위 규칙 작업의 확정 내용과 무관합니다."
     },
     {
       "finalized_after_ms": 16000,
       "sequence": 4,
-      "speaker": "담당자-028",
-      "text": "합성프로젝트-028의 합성 검증 진행률은 현재 93%입니다."
+      "speaker": "진행자",
+      "text": "외부 공지 문안은 품질 감사 우선순위 규칙 작업의 확정 내용과 무관합니다."
     },
     {
       "finalized_after_ms": 20000,
       "sequence": 5,
       "speaker": "검토자",
-      "text": "2개라는 숫자는 다른 안건의 참고치입니다."
+      "text": "장비 반납 목록은 품질 감사 우선순위 규칙 작업의 확정 내용과 무관합니다."
     },
     {
       "finalized_after_ms": 24000,
       "sequence": 6,
       "speaker": "진행자",
-      "text": "방금 확정하거나 보고한 내용만 회의 결과에 남기겠습니다."
+      "text": "휴가 인수인계은 품질 감사 우선순위 규칙 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "검토자",
+      "text": "지난주 문의 분류은 품질 감사 우선순위 규칙 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "진행자",
+      "text": "별도 교육 일정은 품질 감사 우선순위 규칙 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "검토자",
+      "text": "회의실 예약은 품질 감사 우선순위 규칙 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "마루",
+      "text": "앞에서 확정한 내용만 기록하고 다른 안건은 제외해 주세요."
     }
   ]
 }

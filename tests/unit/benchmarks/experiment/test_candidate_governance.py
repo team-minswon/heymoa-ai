@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 from concurrent.futures import ProcessPoolExecutor
@@ -34,6 +35,7 @@ from benchmarks.experiment.preflight import (
     Workspace,
     problems_of,
     record_candidate_execution,
+    reserve_candidate_holdout,
 )
 from benchmarks.experiment.runner import run_experiment
 from benchmarks.live.expectations import load_expectations
@@ -60,11 +62,18 @@ def _git(*args: str, cwd: Path | None = None) -> None:
 
 
 def _workspace(tmp_path: Path) -> Workspace:
-    repo = tmp_path / "repo"
-    _git("init", "-q", str(repo))
-    _git("commit", "-q", "--allow-empty", "-m", "x", cwd=repo)
     definitions = tmp_path / "definitions"
     shutil.copytree(_CANDIDATE, definitions / "app-600")
+    repo = tmp_path / "repo"
+    _git("init", "-q", str(repo))
+    manifest = yaml.safe_load((_CANDIDATE / "source-manifest.yaml").read_text(encoding="utf-8"))
+    for item in manifest["files"]:
+        source = ROOT / item["path"]
+        target = repo / item["path"]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
+    _git("add", ".", cwd=repo)
+    _git("commit", "-q", "-m", "x", cwd=repo)
     cassettes = tmp_path / "cassettes"
     cassettes.mkdir()
     (cassettes / "recording.json").write_text("{}", encoding="utf-8")
@@ -106,6 +115,21 @@ def _experiment(**overrides: object) -> Experiment:
     return Experiment.model_validate(values)
 
 
+def _holdout_experiment(part: str = "a", **overrides: object) -> Experiment:
+    bundle = load_bundle(_CANDIDATE / "candidate-bundle.yaml")
+    values: dict[str, object] = {
+        "kind": "comparison",
+        "baseline": bundle.evaluation.baseline.model_dump(mode="json"),
+        "criteria": bundle.evaluation.criteria.model_dump(mode="json"),
+        "comparison_identity": bundle.evaluation.comparison_identity,
+        "phase": f"holdout_{part}",
+        "holdout": part,
+        "max_cases": 111,
+    }
+    values.update(overrides)
+    return _experiment(**values)
+
+
 def _candidate_problems(experiment: Experiment, workspace: Workspace) -> tuple[str, ...]:
     markers = (
         "candidate",
@@ -121,6 +145,7 @@ def _candidate_problems(experiment: Experiment, workspace: Workspace) -> tuple[s
         "dataset",
         "분류",
         "source",
+        "expectation",
     )
     return tuple(
         problem
@@ -231,6 +256,136 @@ def test_smoke_1_완료_전_smoke_2를_막는다(tmp_path: Path) -> None:
     _approve(workspace)
     problems = _candidate_problems(_experiment(phase="smoke_2", max_cases=2), workspace)
     assert any("smoke_1 완료 전" in problem for problem in problems)
+
+
+def test_smoke_4만_끝난_probe는_holdout_a에_들어가지_못한다(tmp_path: Path) -> None:
+    workspace = _workspace(tmp_path)
+    _approve(workspace)
+    bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
+    ledger = ExecutionLedger(workspace.execution_ledger)  # type: ignore[arg-type]
+    ledger.append(
+        ExecutionEntry(
+            candidate_bundle=bundle.candidate_bundle,
+            bundle_hash=bundle_hash(bundle),
+            experiment="app-600",
+            lane="live.s1",
+            phase="smoke_4",
+            holdout="none",
+            status="finished",
+        )
+    )
+    problems = _candidate_problems(
+        _experiment(phase="holdout_a", holdout="a", max_cases=111), workspace
+    )
+    assert any("kind=comparison" in problem for problem in problems)
+    assert any("paired baseline" in problem for problem in problems)
+    assert any("동결된 criteria" in problem for problem in problems)
+
+
+def test_holdout_b는_a의_provisional_adopt_판정전까지_막힌다(tmp_path: Path) -> None:
+    workspace = _workspace(tmp_path)
+    _approve(workspace)
+    bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
+    assert workspace.execution_ledger is not None
+    ledger = ExecutionLedger(workspace.execution_ledger)
+    for phase in ("smoke_1", "smoke_2", "smoke_4", "holdout_a"):
+        ledger.append(
+            ExecutionEntry(
+                candidate_bundle=bundle.candidate_bundle,
+                bundle_hash=bundle_hash(bundle),
+                experiment="app-600",
+                lane="live.s1",
+                phase=phase,
+                holdout="a" if phase == "holdout_a" else "none",
+                status="finished",
+            )
+        )
+    assert any(
+        "holdout A 판정 전" in problem
+        for problem in _candidate_problems(_holdout_experiment("b"), workspace)
+    )
+    ledger.decide_holdout_a(
+        ExecutionEntry(
+            candidate_bundle=bundle.candidate_bundle,
+            bundle_hash=bundle_hash(bundle),
+            experiment="app-600",
+            lane="live.s1",
+            phase="holdout_a",
+            holdout="a",
+            status=ExecutionStatus.PROVISIONAL_ADOPT.value,
+            run="e001-app-600-holdout-a",
+            comparison_identity=bundle.evaluation.comparison_identity,
+            evidence_sha256="e" * 64,
+        )
+    )
+    assert not any(
+        "holdout A 판정" in problem
+        for problem in _candidate_problems(_holdout_experiment("b"), workspace)
+    )
+
+
+def test_holdout_a_redesign_required는_현재_bundle의_b를_열지_않는다(tmp_path: Path) -> None:
+    workspace = _workspace(tmp_path)
+    _approve(workspace)
+    bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
+    assert workspace.execution_ledger is not None
+    ledger = ExecutionLedger(workspace.execution_ledger)
+    ledger.append(
+        ExecutionEntry(
+            candidate_bundle=bundle.candidate_bundle,
+            bundle_hash=bundle_hash(bundle),
+            experiment="app-600",
+            lane="live.s1",
+            phase="holdout_a",
+            holdout="a",
+            status="finished",
+        )
+    )
+    ledger.decide_holdout_a(
+        ExecutionEntry(
+            candidate_bundle=bundle.candidate_bundle,
+            bundle_hash=bundle_hash(bundle),
+            experiment="app-600",
+            lane="live.s1",
+            phase="holdout_a",
+            holdout="a",
+            status=ExecutionStatus.REDESIGN_REQUIRED.value,
+            run="e001-app-600-holdout-a",
+            comparison_identity=bundle.evaluation.comparison_identity,
+            evidence_sha256="e" * 64,
+        )
+    )
+    assert any(
+        "redesign_required" in problem
+        for problem in _candidate_problems(_holdout_experiment("b"), workspace)
+    )
+
+
+def test_holdout_a_판정은_비교identity와_evidence_sha를_요구한다(tmp_path: Path) -> None:
+    ledger = ExecutionLedger(tmp_path / "ledger.jsonl")
+    ledger.append(
+        ExecutionEntry(
+            candidate_bundle="bundle",
+            bundle_hash="b" * 64,
+            experiment="app-600",
+            lane="live.s1",
+            phase="holdout_a",
+            holdout="a",
+            status="finished",
+        )
+    )
+    with pytest.raises(ValueError, match="evidence SHA"):
+        ledger.decide_holdout_a(
+            ExecutionEntry(
+                candidate_bundle="bundle",
+                bundle_hash="b" * 64,
+                experiment="app-600",
+                lane="live.s1",
+                phase="holdout_a",
+                holdout="a",
+                status=ExecutionStatus.PROVISIONAL_ADOPT.value,
+            )
+        )
 
 
 def test_holdout_a도_실패여부와_무관하게_한번만_연다(tmp_path: Path) -> None:
@@ -358,6 +513,61 @@ def test_partition은_case_project_meeting_group이_모두_disjoint다() -> None
     assert len({case.case_id for case in cases}) == 226
     assert len({case.source_project_id for case in cases}) == 226
     assert len({case.source_meeting_id for case in cases}) == 226
+    assert len({case.scenario_family for case in cases}) == 226
+    assert len({case.normalized_template_sha256 for case in cases}) == 226
+
+
+def test_holdout_a_b는_normalized_template과_family가_겹치지_않는다() -> None:
+    bundle = load_bundle(_CANDIDATE / "candidate-bundle.yaml")
+    partition = load_partition(_CANDIDATE / bundle.dataset.partition_artifact)
+    a = partition.groups["holdout_a"]
+    b = partition.groups["holdout_b"]
+    assert {case.scenario_family for case in a}.isdisjoint(case.scenario_family for case in b)
+    assert {case.normalized_template_sha256 for case in a}.isdisjoint(
+        case.normalized_template_sha256 for case in b
+    )
+
+
+def test_dataset은_kind와_transition을_균형화하고_경계맥락을_포함한다() -> None:
+    structure = yaml.safe_load((_CANDIDATE / "dataset-structure.yaml").read_text(encoding="utf-8"))
+    assert (
+        max(structure["primary_kind_counts"].values())
+        - min(structure["primary_kind_counts"].values())
+        <= 1
+    )
+    assert (
+        max(structure["primary_operation_counts"].values())
+        - min(structure["primary_operation_counts"].values())
+        <= 1
+    )
+    assert set(structure["primary_operation_counts"]) == {
+        "CREATE",
+        "UPDATE",
+        "RETRACT",
+        "REAFFIRM",
+        "RESOLVE",
+    }
+    assert structure["multi_batch_cases"] >= 100
+    assert structure["long_context_cases"] >= 20
+    assert structure["speakerless_turn_cases"] >= 20
+
+
+def test_dataset_본문에_식별자_조사오류가_없다() -> None:
+    folder = DATASETS / "samples" / "synthetic-live-power-226"
+    for path in folder.glob("syn-power-*.json"):
+        text = path.read_text(encoding="utf-8")
+        assert re.search(r"(?:프로젝트|담당자)-\d+(?:를|가)\b", text) is None
+
+
+def test_partition의_family_overlap은_schema가_거절한다(tmp_path: Path) -> None:
+    raw = yaml.safe_load((_CANDIDATE / "dataset-partition.yaml").read_text(encoding="utf-8"))
+    raw["groups"]["holdout_b"][0]["scenario_family"] = raw["groups"]["holdout_a"][0][
+        "scenario_family"
+    ]
+    path = tmp_path / "partition.yaml"
+    path.write_text(yaml.safe_dump(raw, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    with pytest.raises(ValueError, match="scenario_family"):
+        load_partition(path)
 
 
 def test_source_group_index_변경은_fingerprint와_partition_gate가_막는다(
@@ -378,6 +588,57 @@ def test_source_group_index_변경은_fingerprint와_partition_gate가_막는다
     failures = _candidate_problems(_experiment(), replace(workspace, datasets=datasets))
     assert any("fingerprint" in problem for problem in failures)
     assert any("source meeting/project group" in problem for problem in failures)
+
+
+@pytest.mark.parametrize(
+    "relative",
+    [
+        "src/heymoa/infrastructure/agent/live/graph.py",
+        "src/heymoa/application/services/live/derive_changes.py",
+        "benchmarks/grading/models/judge.py",
+        "uv.lock",
+    ],
+)
+def test_실행_dependency나_lockfile_변조는_source_manifest가_막는다(
+    tmp_path: Path, relative: str
+) -> None:
+    workspace = _workspace(tmp_path)
+    _approve(workspace)
+    path = workspace.repo / relative
+    path.write_text(path.read_text(encoding="utf-8") + "\n변조", encoding="utf-8")
+    problems = _candidate_problems(_experiment(), workspace)
+    assert any(f"source manifest hash가 다릅니다: {relative}" in problem for problem in problems)
+
+
+def test_expectation_한글자_변조는_gate와_fingerprint가_막는다(tmp_path: Path) -> None:
+    workspace = _workspace(tmp_path)
+    _approve(workspace)
+    datasets = tmp_path / "datasets"
+    shutil.copytree(DATASETS / "cards", datasets / "cards")
+    shutil.copytree(DATASETS / "index", datasets / "index")
+    shutil.copytree(
+        DATASETS / "samples" / "synthetic-live-power-226",
+        datasets / "samples" / "synthetic-live-power-226",
+    )
+    expectation = (
+        datasets / "samples" / "synthetic-live-power-226" / "expect" / "syn-power-001.json"
+    )
+    expectation.write_text(
+        expectation.read_text(encoding="utf-8").replace("주변 안건", "인접 안건", 1),
+        encoding="utf-8",
+    )
+    changed_workspace = replace(workspace, datasets=datasets)
+    failures = _candidate_problems(_experiment(), changed_workspace)
+    assert any("expectation 정답·forbid" in problem for problem in failures)
+    index = datasets / "index" / "synthetic-live-power-226" / "session.jsonl"
+    rows = [json.loads(line) for line in index.read_text(encoding="utf-8").splitlines()]
+    rows[0]["expectation_sha256"] = hashlib.sha256(expectation.read_bytes()).hexdigest()
+    index.write_text(
+        "".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in rows),
+        encoding="utf-8",
+    )
+    failures = _candidate_problems(_experiment(), changed_workspace)
+    assert any("dataset fingerprint" in problem for problem in failures)
 
 
 def test_생성_dataset은_226개_본문과_기대값을_가진다() -> None:
@@ -403,6 +664,105 @@ def test_smoke_선택로딩은_holdout_본문을_읽지_않는다(tmp_path: Path
         case_ids=("syn-power-001",),
     )
     assert [session.session_id for session in loaded.sessions] == ["syn-power-001"]
+
+
+async def test_holdout_expectation_손상은_예약전_preflight에서_blocked로_남는다(
+    tmp_path: Path,
+) -> None:
+    workspace = _workspace(tmp_path)
+    _approve(workspace)
+    datasets = tmp_path / "datasets"
+    shutil.copytree(DATASETS / "cards", datasets / "cards")
+    shutil.copytree(DATASETS / "index", datasets / "index")
+    shutil.copytree(
+        DATASETS / "samples" / "synthetic-live-power-226",
+        datasets / "samples" / "synthetic-live-power-226",
+    )
+    expectation = (
+        datasets / "samples" / "synthetic-live-power-226" / "expect" / "syn-power-005.json"
+    )
+    expectation.write_text("{깨진 holdout expectation", encoding="utf-8")
+    bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
+    assert workspace.execution_ledger is not None
+    ledger = ExecutionLedger(workspace.execution_ledger)
+    ledger.append(
+        ExecutionEntry(
+            candidate_bundle=bundle.candidate_bundle,
+            bundle_hash=bundle_hash(bundle),
+            experiment="app-600",
+            lane="live.s1",
+            phase="smoke_4",
+            holdout="none",
+            status="finished",
+        )
+    )
+    changed_workspace = replace(workspace, datasets=datasets)
+    with pytest.raises(NotReadyError, match="expectation 정답·forbid"):
+        await run_experiment(
+            _holdout_experiment("a"),
+            changed_workspace,
+            on=date(2026, 9, 15),
+            settings=load_settings(DEFAULT_SETTINGS),
+        )
+    statuses = [
+        entry.status
+        for entry in ledger.entries(bundle.candidate_bundle, bundle_hash(bundle))
+        if entry.phase == "holdout_a"
+    ]
+    assert statuses == ["blocked"]
+
+
+async def test_holdout_expectation은_예약뒤_runner에서_toctou를_다시_막는다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    workspace = _workspace(tmp_path)
+    _approve(workspace)
+    datasets = tmp_path / "datasets"
+    shutil.copytree(DATASETS / "cards", datasets / "cards")
+    shutil.copytree(DATASETS / "index", datasets / "index")
+    shutil.copytree(
+        DATASETS / "samples" / "synthetic-live-power-226",
+        datasets / "samples" / "synthetic-live-power-226",
+    )
+    workspace = replace(workspace, datasets=datasets)
+    bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
+    assert workspace.execution_ledger is not None
+    ledger = ExecutionLedger(workspace.execution_ledger)
+    ledger.append(
+        ExecutionEntry(
+            candidate_bundle=bundle.candidate_bundle,
+            bundle_hash=bundle_hash(bundle),
+            experiment="app-600",
+            lane="live.s1",
+            phase="smoke_4",
+            holdout="none",
+            status="finished",
+        )
+    )
+    reserve = reserve_candidate_holdout
+
+    def reserve_then_mutate(experiment: Experiment, candidate_workspace: Workspace) -> bool:
+        reserved = reserve(experiment, candidate_workspace)
+        expectation = (
+            datasets / "samples" / "synthetic-live-power-226" / "expect" / "syn-power-005.json"
+        )
+        expectation.write_text("{예약 뒤 변조", encoding="utf-8")
+        return reserved
+
+    monkeypatch.setattr(runner_module, "reserve_candidate_holdout", reserve_then_mutate)
+    with pytest.raises(NotReadyError, match="expectation 정답·forbid"):
+        await run_experiment(
+            _holdout_experiment("a"),
+            workspace,
+            on=date(2026, 9, 15),
+            settings=load_settings(DEFAULT_SETTINGS),
+        )
+    statuses = [
+        entry.status
+        for entry in ledger.entries(bundle.candidate_bundle, bundle_hash(bundle))
+        if entry.phase == "holdout_a"
+    ]
+    assert statuses == ["reserved", "failed"]
 
 
 @pytest.mark.parametrize(("phase", "holdout"), [("holdout_a", "a"), ("holdout_b", "b")])

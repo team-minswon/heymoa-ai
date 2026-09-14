@@ -108,6 +108,7 @@ def problems_of(
     return (
         *candidate_problems(
             experiment,
+            workspace.repo,
             workspace.definitions,
             workspace.datasets,
             workspace.execution_ledger,

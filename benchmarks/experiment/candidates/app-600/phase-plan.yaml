@@ -15,12 +15,16 @@ sequence:
   - phase: holdout_a
     partition: a
     cases: 111
-    requires: [smoke_4_finished]
+    requires:
+      - smoke_4_finished
+      - paired_baseline_locked
+      - comparison_kind
+      - criteria_rubric_judge_thresholds_locked
     exposure_policy: single_per_bundle_hash
   - phase: holdout_b
     partition: b
     cases: 111
-    requires: [holdout_a_finished, final_bundle_hash_locked]
+    requires: [holdout_a_finished, holdout_a_provisional_adopt, final_bundle_hash_locked]
     exposure_policy: single_per_bundle_hash
 execution:
   one_ledger: execution-ledger.jsonl
@@ -28,7 +32,9 @@ execution:
   undeclared_lane: block_and_record
   external_meeting_body: forbidden
   pair_verification: tmpfs_ephemeral_compose_only
-  source_group_keys: [source_project_id, source_meeting_id]
+  source_group_keys: [source_project_id, source_meeting_id, scenario_family]
+  normalized_template_overlap_across_a_b: forbidden
+  expectation_sha_required: true
   group_overlap_across_smoke_a_b: forbidden
 power:
   artifact: power-analysis.yaml
@@ -46,7 +52,14 @@ decision_inputs:
   - input_output_reasoning_token
   - actual_and_estimated_cost
   - mandatory_invariant_violations
+holdout_evaluation:
+  binding: candidate-bundle.yaml#evaluation
+  comparison_identity: bba914364835ecd563e21e8fabd08c8ea326eed16847a62913aa6e08f39a0635
+  a_terminal_decisions: [PROVISIONAL_ADOPT, REDESIGN_REQUIRED]
+  b_requires: PROVISIONAL_ADOPT
+  redesign_required_effect: current_bundle_b_remains_locked
 hypotheses:
   - smoke 표본 1→2→4는 구조·비용·지연 실패를 holdout 노출 전에 찾습니다.
   - holdout A와 B는 STARTED 이후 실패·취소도 소진으로 유지해야 선택 편향을 막습니다.
   - A/B의 111건은 관측 성능이 아니라 사전등록 discordant-pair 가설로 계산한 최소 표본입니다.
+  - 합성 시나리오의 template·family 분리는 실제 조직 회의에서의 통계적 독립이나 외적 타당성을 입증하지 않습니다.

@@ -231,6 +231,20 @@ def _load_cases(
     ]
     if stale:
         raise NotReadyError((f"선택한 candidate 본문이 동결 색인과 다릅니다: {', '.join(stale)}",))
+    expectation_folder = folder / "expect"
+    stale_expectations = [
+        case_id
+        for case_id in selected
+        if not (path := expectation_folder / f"{case_id}.json").is_file()
+        or index.get(case_id, {}).get("expectation_sha256") != content_sha_of(path)
+    ]
+    if stale_expectations:
+        raise NotReadyError(
+            (
+                "선택한 candidate expectation 정답·forbid가 동결 색인과 다릅니다: "
+                f"{', '.join(stale_expectations)}",
+            )
+        )
     if tuple(case_id for case_id, _ in loaded.cases) != selected:
         raise NotReadyError(("candidate loader가 동결된 case 순서를 적용하지 않았습니다",))
     return loaded

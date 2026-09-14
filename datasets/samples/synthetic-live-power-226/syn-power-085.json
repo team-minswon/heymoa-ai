@@ -4,7 +4,7 @@
   "participants": [
     "진행자",
     "검토자",
-    "담당자-085"
+    "나래"
   ],
   "session_id": "syn-power-085",
   "speaker_state": "NAMED",
@@ -13,37 +13,67 @@
       "finalized_after_ms": 4000,
       "sequence": 1,
       "speaker": "진행자",
-      "text": "합성프로젝트-085의 정기 점검을 시작하겠습니다."
+      "text": "계정 복구 교대 인수인계 작업과 주변 안건을 구분해 확인하겠습니다."
     },
     {
       "finalized_after_ms": 8000,
       "sequence": 2,
-      "speaker": "검토자",
-      "text": "합성프로젝트-085를 즉시 종료하자는 말은 아이디어일 뿐 확정이 아닙니다."
+      "speaker": "나래",
+      "text": "계정 복구 교대 인수인계 작업에서는 검토 간격을 늘리자 재발 건수가 줄었습니다."
     },
     {
       "finalized_after_ms": 12000,
       "sequence": 3,
-      "speaker": "진행자",
-      "text": "제안과 확정된 내용을 구분해서 기록해 주세요."
+      "speaker": "검토자",
+      "text": "외부 공지 문안은 계정 복구 교대 인수인계 작업의 확정 내용과 무관합니다."
     },
     {
       "finalized_after_ms": 16000,
       "sequence": 4,
-      "speaker": "담당자-085",
-      "text": "합성프로젝트-085의 점진 배포를 10월 6일부터 적용하기로 확정합니다."
+      "speaker": "진행자",
+      "text": "장비 반납 목록은 계정 복구 교대 인수인계 작업의 확정 내용과 무관합니다."
     },
     {
       "finalized_after_ms": 20000,
       "sequence": 5,
       "speaker": "검토자",
-      "text": "5개라는 숫자는 다른 안건의 참고치입니다."
+      "text": "휴가 인수인계은 계정 복구 교대 인수인계 작업의 확정 내용과 무관합니다."
     },
     {
       "finalized_after_ms": 24000,
       "sequence": 6,
       "speaker": "진행자",
-      "text": "방금 확정하거나 보고한 내용만 회의 결과에 남기겠습니다."
+      "text": "지난주 문의 분류은 계정 복구 교대 인수인계 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "검토자",
+      "text": "별도 교육 일정은 계정 복구 교대 인수인계 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "진행자",
+      "text": "회의실 예약은 계정 복구 교대 인수인계 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "검토자",
+      "text": "다음 분기 예산 초안은 계정 복구 교대 인수인계 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "진행자",
+      "text": "운영 일지 서식은 계정 복구 교대 인수인계 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "나래",
+      "text": "앞서 말한 내용을 고칩니다. 계정 복구 교대 인수인계 작업에서는 검토 간격보다 교대 확인을 추가했을 때 재발 건수가 줄었습니다."
     }
   ]
 }

@@ -50,6 +50,35 @@ runtime_binding:
   adapter: benchmarks.experiment.workflows.live.LiveAdapter
   benchmark_live_values: [batch_lines, feed_proposals]
   mismatch: block_before_case_body
+  dependency_closure:
+    artifact: source-manifest.yaml
+    includes:
+      - assembly
+      - classifier_graph_resolver
+      - validator_output_compiler
+      - policy_config
+      - grading
+      - candidate_execution
+      - dataset_generator
+      - lockfile
+    repository_head_is_not_identity: true
+dataset_integrity:
+  expectation_sha_in_index: required
+  expectation_payload: [events, final, forbid, coverage, why]
+  normalized_template_and_scenario_family_overlap_between_a_b: forbidden
+holdout_evaluation:
+  binding: candidate-bundle.yaml#evaluation
+  requires:
+    - comparison_kind
+    - exact_paired_baseline
+    - criteria
+    - rubric
+    - judge
+    - quantitative_thresholds
+    - comparison_identity
+  holdout_a_decisions: [PROVISIONAL_ADOPT, REDESIGN_REQUIRED]
+  holdout_b_requires: PROVISIONAL_ADOPT
+  redesign_required: current_bundle_b_remains_locked
 korean_rubric:
   artifact: korean-rubric.yaml
   taxonomy_scope: complete_S1_and_S2

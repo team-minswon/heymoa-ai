@@ -1,53 +1,105 @@
 {
   "coverage": [
     "power-paired-correctness",
-    "decision"
+    "insight",
+    "resolve",
+    "elliptical-subject",
+    "multi-batch"
   ],
   "events": [
     {
-      "at_sequence": 4,
+      "at_sequence": 2,
       "citations": [
         {
           "role": "SUPPORTS",
-          "sequence": 4
+          "sequence": 2
         }
       ],
-      "kind": "DECISION",
+      "kind": "QUESTION",
       "must_mention": [
-        "합성프로젝트-125",
-        "점진 배포",
-        "10월 6일"
+        "장애 대응 배포 순서",
+        "최종 기준"
       ],
-      "must_not_mention": [
-        "즉시 종료"
-      ],
+      "must_not_mention": [],
       "operation": "CREATE",
       "proposal_id": "0000000000125"
+    },
+    {
+      "at_sequence": 11,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 11
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "장애 대응 배포 순서",
+        "최종 기준"
+      ],
+      "must_not_mention": [],
+      "operation": "RESOLVE",
+      "proposal_id": "0000000000125",
+      "results": [
+        {
+          "citations": [
+            {
+              "role": "SUPPORTS",
+              "sequence": 11
+            }
+          ],
+          "kind": "INSIGHT",
+          "must_mention": [
+            "장애 대응 배포 순서",
+            "교대 확인",
+            "재발 건수"
+          ],
+          "must_not_mention": [
+            "검토 간격보다"
+          ],
+          "proposal_id": "0000000001252"
+        }
+      ]
     }
   ],
   "final": [
     {
-      "close_reason": null,
-      "kind": "DECISION",
+      "close_reason": "RESOLVED",
+      "kind": "QUESTION",
       "must_mention": [
-        "합성프로젝트-125",
-        "점진 배포",
-        "10월 6일"
+        "장애 대응 배포 순서",
+        "최종 기준"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000125",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "INSIGHT",
+      "must_mention": [
+        "장애 대응 배포 순서",
+        "교대 확인",
+        "재발 건수"
       ],
       "must_not_mention": [
-        "즉시 종료"
+        "검토 간격보다"
       ],
-      "proposal_id": "0000000000125",
+      "proposal_id": "0000000001252",
       "status": "OPEN"
     }
   ],
   "forbid": [
     {
       "from_sequence": 1,
-      "rule": "확정되지 않은 즉시 종료 제안과 다른 안건의 참고 숫자를 명제로 만들지 않습니다.",
-      "to_sequence": 6
+      "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
+      "to_sequence": 11
     }
   ],
   "session_id": "syn-power-125",
-  "why": "서로 독립인 합성 원천 group에서 제안과 확정 명제를 구분하는 paired correctness를 잽니다."
+  "why": "elliptical-subject 맥락에서 RESOLVE와 INSIGHT의 독립 paired correctness를 잽니다."
 }

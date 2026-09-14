@@ -1,5 +1,5 @@
 candidate_bundle: app-600-live-proposition-retrieval
-bundle_hash: "d08a9f309350e8def875bad9583a842e1b31786621f4a553aca4cc7e3cb18a16"
+bundle_hash: "1b6dc764b70893fa0eff3f61f85cfbfe3e2b211a622cbaa5b8f4be925f3e7b2d"
 status: REQUEST_CHANGES
 reviewer: independent-reviewer
 findings:
@@ -21,4 +21,12 @@ findings:
   - output-schema artifact를 실제 build_output_schema 결과와 일치시키고 APPROVE-only smoke preflight를 증명해야 합니다.
   - 변경된 모든 artifact와 bundle hash를 다시 계산하고 이전 findings의 해소 근거를 보존해야 합니다.
   - "2차 해소 근거: exact McNemar power artifact와 226건 합성 dataset, source-group partition, lane registry·settings binding, runner 전 범위 실패 기록, 실제 schema snapshot 및 positive preflight 회귀 테스트로 추적합니다."
+  - "3차 REVISE:"
+  - 226건을 숫자 치환 문형이 아닌 구조적으로 다양한 독립 시나리오로 다시 만들고 A/B의 normalized template·family 중복을 막아야 합니다.
+  - holdout에는 paired baseline·comparison kind·criteria/rubric/judge·정량 threshold·comparison identity가 필수이며 A 판정 전 B를 열면 안 됩니다.
+  - assembly부터 채점과 lockfile까지 실제 실행 dependency closure를 파일별 hash manifest로 고정해야 합니다.
+  - expectation 정답·forbid와 채점 구현을 dataset fingerprint와 bundle hash에 포함해야 합니다.
+  - reviewer가 든 family overlap·조사·holdout 선언 누락·source/lockfile·expectation 변조를 회귀 테스트해야 합니다.
+  - frozen artifact와 hash를 다시 계산하고 holdout A 단일 사용을 plan과 일치시켜야 합니다.
+  - "3차 해소 근거: 5 kind·5 transition 균형 합성 시나리오, source/meeting/family/template partition, paired evaluation identity와 A 판정 상태기계, 파일별 source manifest, expectation SHA 및 변조 회귀 테스트로 추적합니다."
 holdout_a_exposure: ENFORCE_SINGLE

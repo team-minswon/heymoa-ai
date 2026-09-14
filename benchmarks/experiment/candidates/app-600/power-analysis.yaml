@@ -21,5 +21,6 @@ sources:
 - https://www.stata.com/manuals/pss-2powerpairedproportions.pdf
 - https://support.sas.com/documentation/cdl/en/statug/66103/HTML/default/statug_power_details55.htm
 - https://www.statsmodels.org/v0.14.4/generated/statsmodels.stats.contingency_tables.mcnemar.html
-redesign_use: A/B 각각 동일 paired 검정을 독립 partition에서 판정합니다. B 결과는 현재 bundle을 재조정하지 않고,
-  기각 시 새 bundle·새 미노출 holdout을 설계하는 근거로만 씁니다.
+redesign_use: A/B 각각 동일 paired 검정을 독립 partition에서 판정합니다. 이 계산은 합성 표본의 외적 타당성이나 실제
+  효과를 보증하지 않습니다. B 결과는 현재 bundle을 재조정하지 않고, 기각 시 새 bundle과 새 미노출 holdout을 설계하는 근거로만
+  씁니다.

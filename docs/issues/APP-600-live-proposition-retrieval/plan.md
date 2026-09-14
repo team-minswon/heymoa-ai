@@ -12,7 +12,7 @@
 | 관점 | 물은 것 | 답 |
 |---|---|---|
 | 계약 | 우리가 발행한 약속과 어긋나나 | docs `origin/main @ 971a12a`의 `openapi3-server.yml`과 server pane 조사 결과를 확인했다. snapshot에는 `snapshotKey`·cutoff token이 없어 server가 stale snapshot 기반 CREATE를 판별하지 못한다. 같은 `runId` 재전송도 payload hash를 대조하지 않고 최초 결과를 반환하며 delta 하나의 실패가 run 전체를 거절한다. 따라서 compiler가 freshness, 동일 prepared payload 복구, apply 전 묶음 원자성을 완결한다. 기존 `Change[]`, note scope, target revision, citation 경계는 유지하고 표현 불가능한 수렴·분배는 APP-606 진단으로 남긴다 |
-| 실측 | 근거로 댄 숫자가 실제로 잰 것인가 | 기준선 코드는 clean `d4b7cecd`로 고정했다. 품질 최소 개선폭·비열등 한계·지연·token·cache·cost 기준은 아직 실측 전이다. holdout은 관측값으로 가장하지 않은 discordant-pair 가설과 exact conditional McNemar 산정으로 A/B 각각 111건을 잠근다. 나머지 수치는 결과를 보지 않고 hypothesis로 표시한다 |
+| 실측 | 근거로 댄 숫자가 실제로 잰 것인가 | 기준선 코드는 clean `d4b7cecd`로 고정했다. holdout은 관측값으로 가장하지 않은 discordant-pair 가설과 exact conditional McNemar 산정으로 A/B 각각 111건을 잠근다. 정확도 효과·지연·token·cache·cost 문턱은 결과를 보지 않은 hypothesis이며 합성 표본의 외적 타당성이나 실제 효과를 보증하지 않는다 |
 | 경계 | 영향받는 호출자·마이그레이션·테스트 더블을 모두 확인했나 | 제품 경로는 `LiveContextClassifier` → `agent/live/graph.py` → `application/services/live/{retrieval,derive_changes}.py` → `live_dispatch`다. 모델 형식은 `agent/live/model_io/`, 정책은 `application/policies`와 `infrastructure/policies`, 검색 구현은 `persistence/live/proposal_index.py`, 실험 경로는 `benchmarks/experiment/`·`benchmarks/live/`다. server 원장·wire와 기존 vector column은 그대로 두며, 새 vector 공간은 후보가 확정될 때만 병렬 migration을 계획한다 |
 | 되돌리기 | 복구 비용은 얼마인가 | 설계검토 전 candidate bundle은 APP 브랜치 커밋 revert 한 번이다. production 선택은 `infrastructure/policies/live.yml`을 이전 구조·검색·embedding으로 되돌리는 배포가 경계다. 기존 vector column은 관측·복구 기간에 삭제하지 않는다. 외부로 보낸 실제 회의 본문은 회수할 수 없으므로 승인 없는 provider 전송을 preflight에서 막는다 |
 | 사람에게 물은 것 | spec 의 열린 질문에 답이 났나 | 사용자가 `d4b7cecd` 기준선, 사전등록 항목, 1→2→4 smoke, 잠근 holdout A/B, 독립 설계검토 APPROVE, stacked branch 순서를 승인했다. 수치 임계·후보 lexical/embedding·문맥 전용 군집 저장안은 미확정이며 candidate bundle에서 hypothesis로 잠근 뒤 실측으로 판정한다 |
@@ -28,7 +28,7 @@ OpenAI Docs에서 `gpt-5.6-luna`가 Responses API와 Structured Outputs를 지�
 | `benchmarks/experiment/design_review.py` | (신규) | reviewer가 본 bundle hash와 `PENDING`·`APPROVE`·`REQUEST_CHANGES`를 읽고, hash가 달라진 승인을 무효화하는 계약 |
 | `benchmarks/experiment/execution_ledger.py` | (신규) | blocked·started·finished 실행을 bundle hash·phase·lane·holdout 상태와 함께 한 JSONL에 append하는 단일 실행 원장 |
 | `benchmarks/experiment/preflight.py`·`runner.py`·`commands/run.py` | 미커밋·데이터·과금·카세트 검사와 실행 | 설계검토, 1→2→4 순서, holdout 잠금, frozen hash, undeclared lane, 외부 전송 승인까지 실행 전에 막고 차단도 원장에 기록 |
-| `benchmarks/experiment/candidates/app-600/` | (신규) | APP-600 candidate bundle·review 요청·phase별 정의, 전체 compiled prompt·domain type·실제 runtime JSON schema·validator·정책 snapshot, source-group partition·검정력 산정, `humanize-korean` 전체 S1/S2 원생성 rubric과 각 hypothesis |
+| `benchmarks/experiment/candidates/app-600/` | (신규) | APP-600 candidate bundle·review 요청·phase별 정의, 전체 compiled prompt·domain type·실제 runtime JSON schema·validator·정책 snapshot, source/project/meeting/scenario-family partition·expectation 지문·실행 source manifest·검정력 산정, `humanize-korean` 전체 S1/S2 원생성 rubric과 각 hypothesis |
 | `src/heymoa/domain/value_objects/proposal_definition.py` | 종류 이름만 `proposal.py`에 있음 | 제품 역할·포함/제외·정규화·대조쌍과 `ACCEPT`·`ABSTAIN`·`REJECT` 원인 어휘 |
 | `src/heymoa/application/policies/live_propositions.py` | 정의·적격성·transition 불변식이 prompt와 parser에 분산 | domain 정의를 읽어 prompt 절을 compile하고 evidence·scope·revision·group atomicity를 검증하는 정책 |
 | `src/heymoa/infrastructure/agent/live/model_io/` | create/update 중심의 한 출력과 schema | `TranscriptCluster`·`DraftUnit`·`SemanticTransition` 모델 출력, 고정 JSON Schema, 항목별 validator와 제한된 사유 코드 |
@@ -58,7 +58,7 @@ flowchart LR
 ### 1. candidate bundle과 실행 관문
 
 - 바꾸는 것: `benchmarks/experiment/`에 candidate bundle·design review·단일 실행 원장 계약을 넣고 APP-600 bundle을 만든다. bundle은 전체 compiled prompt, domain type, JSON Schema, validator, 정책 snapshot, retrieval 실행 계획을 frozen artifact로 hash한다. 수치와 후보 선택은 `hypothesis`로 표시한다
-- 검증: bundle canonical hash 재계산 일치, artifact 하나 변경 시 승인 무효, `PENDING`이면 smoke 1도 차단, lane 미선언·label-only dispatch·runtime 설정 변경·phase 역행·1→4 건너뛰기·holdout 조기 접근·실제 회의 외부 전송 미승인이 모두 exit 2이며 각 시도가 단일 원장에 남는 단위 테스트. holdout A/B는 같은 bundle hash에서 단일 노출·소진한다
+- 검증: bundle canonical hash 재계산 일치, artifact·실행 source·lockfile·expectation 하나 변경 시 승인 무효, `PENDING`이면 smoke 1도 차단, lane 미선언·label-only dispatch·runtime 설정 변경·phase 역행·1→4 건너뛰기·holdout 조기 접근·실제 회의 외부 전송 미승인이 모두 exit 2이며 각 시도가 단일 원장에 남는 단위 테스트. holdout A/B는 같은 bundle hash에서 각각 한 번만 노출·소진한다
 - 되돌리기: 이 커밋만 revert하면 기존 benchmark 실행 형식으로 돌아간다. smoke와 provider 호출은 하지 않는다
 
 ### 2. 명제 정의 compiler와 S1 고정 출력
@@ -93,7 +93,7 @@ flowchart LR
 
 ### 7. 승인 뒤 1→2→4 smoke와 holdout
 
-- 바꾸는 것: 독립 review의 `APPROVE`가 현재 bundle hash를 가리킬 때만 같은 bundle로 smoke 1→2→4를 순서대로 실행한다. source project/meeting group이 서로 겹치지 않는 holdout A/B를 각각 111건으로 사전등록한다. A는 한 번의 재설계 판정, B는 최종 판정에만 쓰며 실패·취소도 소비로 유지한다
+- 바꾸는 것: 독립 review의 `APPROVE`가 현재 bundle hash를 가리킬 때만 같은 bundle로 smoke 1→2→4를 순서대로 실행한다. source project/meeting/scenario family와 normalized template가 서로 겹치지 않는 holdout A/B를 각각 111건으로 사전등록한다. A는 한 번만 쓰고 `PROVISIONAL_ADOPT` 또는 `REDESIGN_REQUIRED`로 판정한다. 전자만 현재 bundle의 B를 열며 후자는 새 bundle·새 미노출 holdout 설계로 돌아간다. B는 최종 판정에 한 번만 쓰며 실패·취소도 소비로 유지한다
 - 검증: 각 실행의 종료 코드·원장·manifest, 실제 retrieval trace, 한국어·latency·cache·token·cost 관측. 외부 전송은 승인된 합성·비식별 자료만 허용하며 실제 회의 본문은 보내지 않는다
 - 되돌리기: 결과는 삭제하지 않고 후보를 기각하며 S0 정책을 유지한다
 

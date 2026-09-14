@@ -14,6 +14,7 @@ from benchmarks.experiment.candidate_bundle import (
     bundle_problems,
     load_bundle,
 )
+from benchmarks.experiment.candidate_evaluation import evaluation_problems
 from benchmarks.experiment.definition import Experiment
 from benchmarks.experiment.design_review import load_review, review_problems
 from benchmarks.experiment.execution_ledger import ExecutionEntry, ExecutionLedger, ExecutionStatus
@@ -25,6 +26,7 @@ __all__ = ["case_ids_of", "load_candidate", "problems_of", "record_execution", "
 
 def problems_of(
     experiment: Experiment,
+    repo: Path,
     definitions: Path,
     datasets: Path,
     ledger_path: Path | None,
@@ -50,6 +52,7 @@ def problems_of(
             policies,
             settings,
             bundle_path.parent,
+            repo,
         )
     )
     try:
@@ -104,6 +107,7 @@ def _phase_problems(
     return [
         *_sequence_problems(experiment, phase, finished),
         *_holdout_problems(experiment, phase, consumed),
+        *evaluation_problems(experiment, bundle, ledger_path),
     ]
 
 

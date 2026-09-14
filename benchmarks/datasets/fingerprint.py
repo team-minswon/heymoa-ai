@@ -131,10 +131,29 @@ def dataset_fingerprint(card: DatasetCard, rows: Mapping[str, Mapping[str, Any]]
     `body_sha`(없으면 `null`)를 셋째 칸에 둡니다 — 원천이 같아도 변환이 달라진 본문이 같은 지문을 갖지
     않게 합니다. card가 `group_keys`를 선언하면 판 번호 3으로 source group 값까지 셉니다. 같은
     원천에서 파생한 case의 partition을 index 수정으로 바꿔도 지문이 유지되지 않습니다.
+    expectation SHA가 있으면 판 번호 4로 정답·forbid 전체와 normalized template도 함께 셉니다.
     `body_sha`와 group key가 없는 색인의 지문은 예전 정의 그대로입니다.
     """
     body: dict[str, object]
-    if card.group_keys:
+    if card.group_keys and any("expectation_sha256" in row for row in rows.values()):
+        body = {
+            "version": 4,
+            "name": card.name,
+            "size": card.size,
+            "group_keys": card.group_keys,
+            "rows": sorted(
+                (
+                    key,
+                    row.get("content_sha"),
+                    row.get("body_sha"),
+                    row.get("expectation_sha256"),
+                    row.get("normalized_template_sha256"),
+                    tuple(row.get(group_key) for group_key in card.group_keys),
+                )
+                for key, row in rows.items()
+            ),
+        }
+    elif card.group_keys:
         body = {
             "version": 3,
             "name": card.name,
