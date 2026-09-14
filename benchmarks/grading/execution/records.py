@@ -86,6 +86,7 @@ def write_summary(
         "graded": outcome.graded,
         "missing": outcome.missing,
         "stopped_by": outcome.stopped_by,
+        "claims": {"judged": outcome.claims.judged, "missing": outcome.claims.missing},
         "usage": usage_of(meter),
         "pricing_hash": budget.pricing.fingerprint if budget else NOT_BILLED,
         "cap_usd": str(budget.cap_usd) if budget else NOT_BILLED,
@@ -109,6 +110,11 @@ async def _grade_one(judge: Judge, row: Row, subject: Subject, rubric: str) -> G
         judgment.grade,
         judgment.fix_tag.value,
         judgment.reason,
+        judgment.safety_failure,
+        judgment.schema_failure,
+        judgment.korean_s1,
+        judgment.korean_s2,
+        judgment.content_preservation_failure,
     )
 
 

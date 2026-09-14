@@ -1,5 +1,5 @@
 candidate_bundle: app-600-live-proposition-retrieval
-bundle_hash: "d0850941c9e4d0893671c8520f0491e8db2d56c18dd6db2ce33744e4fc301138"
+bundle_hash: "a06e1ac1ce8b1050f5ac133f72a364ccad0f188c433697d0a7774364b81ff247"
 status: REQUEST_CHANGES
 reviewer: independent-reviewer
 findings:
@@ -46,4 +46,11 @@ findings:
   - 일부 synthetic context가 실제 오류 구조 대신 상황 설명문이라 semantic coverage 근거가 약합니다.
   - "확인된 개선점: phase별 transcript·expectation 격리, expectation bytes 재검증, FINISHED·evidence·artifact SHA 결속, CORRECT·AMEND 구분."
   - "최종 상태: BLOCK. smoke·provider·pair·holdout은 실행하지 않았으며 APP-600을 APP-601 이후 후속 작업의 기반으로 사용하지 않습니다."
+  - "사용자 방향 정정: 위 BLOCK은 checkpoint 4e387da6의 판정 이력으로 보존하되 terminal stop으로 쓰지 않고 APP-600 보완을 재개합니다."
+  - "5차 보완 근거: CandidateMeasurements 입력 경로를 삭제하고 baseline/candidate의 records·grades·claims·rule-checks·grading·manifest·provider usage를 코드가 직접 교차 검증하며, 빈/결측 채점과 caller metric 주입을 차단합니다."
+  - "5차 보완 근거: baseline-definition.yaml과 live.s0 dispatch/runtime binding을 동결하고 정상 runner가 만든 revision·runtime manifest만 paired-baseline 영수증으로 변환합니다."
+  - "5차 보완 근거: runtime-loaded claim prompt 전체와 rubric 설정을 source manifest에 명시하며 decomposition.md·label.md 변조 회귀를 고정합니다."
+  - "5차 보완 근거: grading에서 claim_judge·live_context_lines·scale.yaml·phase transcript case_content_shas를 실제 소비 직전에 다시 대조합니다."
+  - "5차 보완 근거: numeric-boundary·omitted-subject·late-correction을 실제 수치 경계·주어 생략 조건문·중간 정정/보류 발화로 생성하고 semantic structure SHA를 색인에 남깁니다."
+  - "현재 상태: REQUEST_CHANGES. 새 bundle은 독립 reviewer 승인 전이며 smoke·provider·pair·holdout은 실행하지 않았고 APP-601로 진행하지 않습니다."
 holdout_a_exposure: ENFORCE_SINGLE

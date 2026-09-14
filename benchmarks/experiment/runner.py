@@ -336,7 +336,7 @@ def _prepare_recording(
         for condition in experiment.conditions
     }
     applied = {name: apply_overrides(policy, each) for name, each in declared.items()}
-    candidate_binding = _candidate_binding(experiment, workspace, settings)
+    candidate_binding = _candidate_binding(experiment, workspace, policy, settings, index)
     record = ExperimentRecord(
         run=experiment.name,
         sequence=sequence,
@@ -385,12 +385,26 @@ def _prepare_recording(
 
 
 def _candidate_binding(
-    experiment: Experiment, workspace: Workspace, settings: BenchmarkSettings
+    experiment: Experiment,
+    workspace: Workspace,
+    policies: Policies,
+    settings: BenchmarkSettings,
+    index: dict[str, dict[str, Any]],
 ) -> dict[str, object]:
     if experiment.candidate_bundle is None:
         return {}
     path, bundle = load_candidate(experiment, workspace.definitions)
-    return candidate_run_binding(experiment, bundle, path.parent, settings)
+    from benchmarks.experiment.candidate_binding import runtime_binding_of
+
+    runtime = runtime_binding_of(experiment, workspace.definitions, policies, settings)
+    return candidate_run_binding(
+        experiment,
+        bundle,
+        path.parent,
+        settings,
+        {case_id: row.get("content_sha") for case_id, row in index.items()},
+        runtime.sha256,
+    )
 
 
 def _close_record(recording: _Recording, budget: Budget | None) -> None:

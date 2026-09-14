@@ -15,7 +15,7 @@ from benchmarks.experiment.candidate_bundle import (
     load_bundle,
 )
 from benchmarks.experiment.candidate_evaluation import evaluation_problems
-from benchmarks.experiment.definition import Experiment
+from benchmarks.experiment.definition import Experiment, Kind
 from benchmarks.experiment.design_review import load_review, review_problems
 from benchmarks.experiment.execution_ledger import ExecutionEntry, ExecutionLedger, ExecutionStatus
 from benchmarks.settings import BenchmarkSettings
@@ -145,6 +145,8 @@ def _consumed_phases(bundle: CandidateBundle, ledger_path: Path) -> set[str]:
 def _sequence_problems(
     experiment: Experiment, phase: ExperimentPhase, finished: set[str]
 ) -> list[str]:
+    if experiment.kind is Kind.BASELINE:
+        return []
     expected = {ExperimentPhase.SMOKE_1: 1, ExperimentPhase.SMOKE_2: 2, ExperimentPhase.SMOKE_4: 4}
     required = {
         ExperimentPhase.SMOKE_2: ExperimentPhase.SMOKE_1,
@@ -163,6 +165,12 @@ def _sequence_problems(
 def _holdout_problems(
     experiment: Experiment, phase: ExperimentPhase, consumed: set[str]
 ) -> list[str]:
+    if experiment.kind is Kind.BASELINE:
+        return (
+            []
+            if experiment.holdout is HoldoutPart.NONE
+            else ["paired baseline은 holdout을 소진하지 않습니다"]
+        )
     expected = {
         ExperimentPhase.HOLDOUT_A: HoldoutPart.A,
         ExperimentPhase.HOLDOUT_B: HoldoutPart.B,
@@ -209,10 +217,15 @@ def record_execution(
 
 def reserve_holdout(experiment: Experiment, definitions: Path, ledger_path: Path | None) -> bool:
     """holdout이면 본문 접근 전에 같은 hash의 단일 소비권을 잡습니다."""
-    if experiment.candidate_bundle is None or experiment.phase not in {
-        ExperimentPhase.HOLDOUT_A,
-        ExperimentPhase.HOLDOUT_B,
-    }:
+    if (
+        experiment.kind is Kind.BASELINE
+        or experiment.candidate_bundle is None
+        or experiment.phase
+        not in {
+            ExperimentPhase.HOLDOUT_A,
+            ExperimentPhase.HOLDOUT_B,
+        }
+    ):
         return False
     if ledger_path is None:
         raise ValueError("candidate 실행의 단일 execution ledger가 없습니다")
@@ -234,7 +247,13 @@ def _entry(
         bundle_hash=bundle_hash(bundle),
         experiment=experiment.name,
         lane=experiment.experimental_lane or "",
-        phase=experiment.phase.value if experiment.phase is not None else "",
+        phase=(
+            f"baseline_{experiment.phase.value}"
+            if experiment.kind is Kind.BASELINE and experiment.phase is not None
+            else experiment.phase.value
+            if experiment.phase is not None
+            else ""
+        ),
         holdout=experiment.holdout.value,
         status=status.value,
         reason=reason,

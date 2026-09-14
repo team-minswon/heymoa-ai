@@ -2,6 +2,7 @@ schema_version: 1
 cases: 226
 unique_scenario_families: 226
 unique_normalized_templates: 226
+unique_semantic_structure_signatures: 74
 primary_kind_counts:
   ACTION_ITEM: 45
   DECISION: 46
@@ -23,7 +24,7 @@ semantic_operation_counts:
   RETRACT: 45
 multi_batch_cases: 181
 long_context_cases: 28
-speakerless_turn_cases: 41
+speakerless_turn_cases: 62
 holdout_a_b_overlap:
   normalized_template: 0
   scenario_family: 0

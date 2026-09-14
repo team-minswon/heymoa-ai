@@ -35,7 +35,7 @@ groups:
     source_project_id: synthetic-project-003
   - case_id: syn-power-004
     expectation_sha256: 91bfd2627463f09e88fa5375f4497d56a262cad3efbfb991e57ed95ea54e1dd1
-    normalized_template_sha256: 218d02e05529c7666f5c88b7c361a845d4430c2c971fb52abd6b2a49057eaa28
+    normalized_template_sha256: 1c9c8488b940e9fbfbcd70d8170b4aba6c07f9636342668618a04d8f26911271
     primary_kind: STATUS_REPORT
     primary_operation: CREATE
     semantic_operation: CREATE
@@ -44,12 +44,12 @@ groups:
     source_project_id: synthetic-project-004
   holdout_a:
   - case_id: syn-power-005
-    expectation_sha256: 480a67153460adebc30585f557373e8df371c1c4c4762b47e0602c34379bd3d9
-    normalized_template_sha256: b34baf1d3d08842557ef63c8a397702b968469c9f3f27eace1afe54aa109f6bf
+    expectation_sha256: a2140f1610efadc9038c88d2ce68855e480bdb62b3e0986beec02b10152a9175
+    normalized_template_sha256: 128a151a65a0a69bcff67fd5915f099693261aa1b963a2cb1285121a208c7d63
     primary_kind: INSIGHT
     primary_operation: CREATE
     semantic_operation: CREATE
-    scenario_family: insight-create-elliptical-subject-compact
+    scenario_family: insight-create-omitted-subject-compact
     source_meeting_id: synthetic-meeting-005
     source_project_id: synthetic-project-005
   - case_id: syn-power-006
@@ -72,7 +72,7 @@ groups:
     source_project_id: synthetic-project-007
   - case_id: syn-power-008
     expectation_sha256: c0f14c44381e63d1b4b19242e56bcd14923baba56cb418a7c42cf56f6efb3bc1
-    normalized_template_sha256: 469a6ebba021bcb06961b2bb1f5eb3a5006f0919fcf23acdeb2fd3119b499849
+    normalized_template_sha256: 350d93b199146fb961c7d825d7138759f4e23731dc5c719043baf122fae7617f
     primary_kind: ISSUE
     primary_operation: UPDATE
     semantic_operation: AMEND
@@ -126,7 +126,7 @@ groups:
     source_project_id: synthetic-project-013
   - case_id: syn-power-014
     expectation_sha256: 8d29896d2868f64d7b02fcf835f4798b52c7b49938380f01e34075414fe4e82e
-    normalized_template_sha256: 5e47a84876e1a515b7ebe1c75085860d052d7e5bbf5dcb43ee05ba0d9dc3d386
+    normalized_template_sha256: 09ec8b57fb7a56bb13a13e47de21411112e13e4ab6185466845e0eb4a83d560f
     primary_kind: STATUS_REPORT
     primary_operation: RETRACT
     semantic_operation: RETRACT
@@ -134,12 +134,12 @@ groups:
     source_meeting_id: synthetic-meeting-014
     source_project_id: synthetic-project-014
   - case_id: syn-power-015
-    expectation_sha256: 012354b0c745e4705a9b34168ee5b2d60d50cf08015aeb367ddefabbc54eaba9
-    normalized_template_sha256: 848efa77e3c18606a78fee063691299c701a241a53f615f68a3c5d3bc5b4a7e2
+    expectation_sha256: 1a277ba9dd6685eb47af0883591c342602f08f961f291122c04ae2ab18429d6e
+    normalized_template_sha256: 412bbfa0a4fdcd90208d35484c2b2cbe9e8d1dfed5fb8ab66d62b2f3eeee1675
     primary_kind: INSIGHT
     primary_operation: RETRACT
     semantic_operation: RETRACT
-    scenario_family: insight-retract-elliptical-subject-compact
+    scenario_family: insight-retract-omitted-subject-compact
     source_meeting_id: synthetic-meeting-015
     source_project_id: synthetic-project-015
   - case_id: syn-power-016
@@ -162,7 +162,7 @@ groups:
     source_project_id: synthetic-project-017
   - case_id: syn-power-018
     expectation_sha256: ca7bd0c7f2f9d7790711cd4a863dcefaec76b5781024aba505fa3494871e61be
-    normalized_template_sha256: 4b3878a58b5cfc7c51cc92c29153d21608399214541543229854d45bda8d25d2
+    normalized_template_sha256: a5db75da375d9a6a49eda4ff70e929a33090119e08fdeb757d2cc2d2e2eb0c0f
     primary_kind: ISSUE
     primary_operation: REAFFIRM
     semantic_operation: REAFFIRM
@@ -216,7 +216,7 @@ groups:
     source_project_id: synthetic-project-023
   - case_id: syn-power-024
     expectation_sha256: b47c769e242dc1844b48b26eac02ff21b7ced54ec2a3eb62fdf1d41d2c1444e1
-    normalized_template_sha256: 0162f8afd4b2590fa352c75ee46908ec17183ad57e6d12c37783a2ecdf98cc67
+    normalized_template_sha256: d46cbc26cd45ff102639cf32711151039cc0f80c2fb2ccd68e16607adfca055d
     primary_kind: STATUS_REPORT
     primary_operation: RESOLVE
     semantic_operation: RESOLVE
@@ -224,12 +224,12 @@ groups:
     source_meeting_id: synthetic-meeting-024
     source_project_id: synthetic-project-024
   - case_id: syn-power-025
-    expectation_sha256: d5d4eccd882fb22962d36921972e171c40725e0a2edda56b639c5b4d0eca6774
-    normalized_template_sha256: 398487db37cb977dc43006d9588bb602a5200b20684ddf694c928dc82d603b0e
+    expectation_sha256: 5dfcf5039aeb8b7baf61c96718245b4b163c7fe2bd5cd99764b95d4aeec67254
+    normalized_template_sha256: ba7cd4366bad112ac5c0ced636fed1b2d3211f8b626ea502133558f88c79a966
     primary_kind: INSIGHT
     primary_operation: RESOLVE
     semantic_operation: RESOLVE
-    scenario_family: insight-resolve-elliptical-subject-compact
+    scenario_family: insight-resolve-omitted-subject-compact
     source_meeting_id: synthetic-meeting-025
     source_project_id: synthetic-project-025
   - case_id: syn-power-026
@@ -252,7 +252,7 @@ groups:
     source_project_id: synthetic-project-027
   - case_id: syn-power-028
     expectation_sha256: 37f958d2dff9654252e6b2d2a09d1bcdc27f18bdedb68150f53151ed142ccd81
-    normalized_template_sha256: 2d80ca8676341391df2d8709b50ac8c7db1ae960bee101b086396c17647abe22
+    normalized_template_sha256: 33dc1ec0fe3ae8a351cbc31ee5b7effacf20aff0abf46ce6fecd6bcf6c869e92
     primary_kind: ISSUE
     primary_operation: CREATE
     semantic_operation: CREATE
@@ -306,7 +306,7 @@ groups:
     source_project_id: synthetic-project-033
   - case_id: syn-power-034
     expectation_sha256: 5c334718e9cc7faa048e423de53fe10bb11743532e90d9ae6f08b6618f50dc61
-    normalized_template_sha256: 7ee0ac49052e42aa345cddc87d635f2435156420cd5501e12304555f67134550
+    normalized_template_sha256: 87289f72f210236709ad5f23b6f8828eb146b597becb3df933a68919c789cf0f
     primary_kind: STATUS_REPORT
     primary_operation: UPDATE
     semantic_operation: AMEND
@@ -314,12 +314,12 @@ groups:
     source_meeting_id: synthetic-meeting-034
     source_project_id: synthetic-project-034
   - case_id: syn-power-035
-    expectation_sha256: 9e54d0387565d8d28e86bcd5a938e64db9e67703930b8a18f2d1b832b5faaf10
-    normalized_template_sha256: 9802ebbc2085fb26a003e7c580165d9a6cf531aa85c4fbd6c2c26fa206717003
+    expectation_sha256: f62fd408be7c505e00e0d5a6e7cc7c69d19e21c78e889872b039b0ba32261db8
+    normalized_template_sha256: d3aed9d25f60645ad9f18ac50beb9a7de800b046225c1b2c823bcd02ff219a16
     primary_kind: INSIGHT
     primary_operation: UPDATE
     semantic_operation: CORRECT
-    scenario_family: insight-correct-elliptical-subject-compact
+    scenario_family: insight-correct-omitted-subject-compact
     source_meeting_id: synthetic-meeting-035
     source_project_id: synthetic-project-035
   - case_id: syn-power-036
@@ -342,7 +342,7 @@ groups:
     source_project_id: synthetic-project-037
   - case_id: syn-power-038
     expectation_sha256: 15368f904754949931ceb77d9855103fc2c3d1965072551b32af777eb6b7d0d7
-    normalized_template_sha256: 640667e87d85494edc09b66a89281706e8ce0381f9e1a487ef5b2ec06b1ca395
+    normalized_template_sha256: 3cae780fff4d2b3c6503a6c0483d84f8135593c22ad11392cd60e2662b5c59b9
     primary_kind: ISSUE
     primary_operation: RETRACT
     semantic_operation: RETRACT
@@ -396,7 +396,7 @@ groups:
     source_project_id: synthetic-project-043
   - case_id: syn-power-044
     expectation_sha256: 39cd1da9289ae2d8f40df01b8f056596b777b48f17c99f7716e34afa4e6d551b
-    normalized_template_sha256: f34259228e85469020c1623111b488715ce93caaf2ce97cdd45ad46985160cbc
+    normalized_template_sha256: 8b91db6974e2000c7a17b6771e6c7108dd3a9a970d9e8550b357300417570f77
     primary_kind: STATUS_REPORT
     primary_operation: REAFFIRM
     semantic_operation: REAFFIRM
@@ -404,12 +404,12 @@ groups:
     source_meeting_id: synthetic-meeting-044
     source_project_id: synthetic-project-044
   - case_id: syn-power-045
-    expectation_sha256: 8b2fa2b6233c42f7a1d92a354a7f6267acf13200f655c712b24ea4d8b638b5d4
-    normalized_template_sha256: ae1d94197c3548bdca1a9fb3fa56f630afe93c45c1307a155d1ab9ba1b54b71a
+    expectation_sha256: 0f4272903a0aa5c5ea1769dcc01fd4f23a54b4029fb51be719f765e89d691bf1
+    normalized_template_sha256: b635cfd95211464799720300a4c17628010c339b14732ff2a4e255ea2b182a62
     primary_kind: INSIGHT
     primary_operation: REAFFIRM
     semantic_operation: REAFFIRM
-    scenario_family: insight-reaffirm-elliptical-subject-compact
+    scenario_family: insight-reaffirm-omitted-subject-compact
     source_meeting_id: synthetic-meeting-045
     source_project_id: synthetic-project-045
   - case_id: syn-power-046
@@ -432,7 +432,7 @@ groups:
     source_project_id: synthetic-project-047
   - case_id: syn-power-048
     expectation_sha256: 99da0ac0c08199111c65c29fb594946f23582ea983d7522c8fb9a9cdb5fcf4d2
-    normalized_template_sha256: e0825c8cac1b3bf373343d6d6ea3bc8d7ae73ecb628d213fc3b12c2e39536f08
+    normalized_template_sha256: 2fd33181884becb1f124480db37dc85aee00878518d4b6c2626d25eb55d605cb
     primary_kind: ISSUE
     primary_operation: RESOLVE
     semantic_operation: RESOLVE
@@ -486,7 +486,7 @@ groups:
     source_project_id: synthetic-project-053
   - case_id: syn-power-054
     expectation_sha256: e6805d92b3f9cc8a323a71347414d92454f9b5b3fdb783ea82eca7e3ac002aa6
-    normalized_template_sha256: 5fa69387d6f47b1b8c1f1e97847e8d8a7a26de2461c7788085f08501a46356f3
+    normalized_template_sha256: c43d8bcc3901223532658e3e36bc4035ef5c5b641336f7639fe651726687e602
     primary_kind: STATUS_REPORT
     primary_operation: CREATE
     semantic_operation: CREATE
@@ -494,12 +494,12 @@ groups:
     source_meeting_id: synthetic-meeting-054
     source_project_id: synthetic-project-054
   - case_id: syn-power-055
-    expectation_sha256: ecbd03a664473dc48e2597d6d98280b666a7554cbf37bcd0c2032273c28d221f
-    normalized_template_sha256: 62a28df17fc599a7f4845cdeaf72e23c65d15d96e91346423fea057b33b2fee9
+    expectation_sha256: fb5c919805fe39059bd089dd8cfc07b5aee35053f29e5ae621c3c4d01a5d952f
+    normalized_template_sha256: 29e463cc4f3eba48436151dccbb825d8b1163e409a493888fdea937adf1aed5a
     primary_kind: INSIGHT
     primary_operation: CREATE
     semantic_operation: CREATE
-    scenario_family: insight-create-elliptical-subject-split
+    scenario_family: insight-create-omitted-subject-split
     source_meeting_id: synthetic-meeting-055
     source_project_id: synthetic-project-055
   - case_id: syn-power-056
@@ -522,7 +522,7 @@ groups:
     source_project_id: synthetic-project-057
   - case_id: syn-power-058
     expectation_sha256: e1ed1d039db12dad74006623addee1c637a1ed12136e92099a21c0b2ce0de589
-    normalized_template_sha256: 8f953b76b441f00d48a17fb519b3873d3ee3522fdbec93d2eb86a9e3a91adb15
+    normalized_template_sha256: 2a8da4c8ea0809ed2ec1e3613b9889123a8c10558cc27e8795b4d8dfe7621029
     primary_kind: ISSUE
     primary_operation: UPDATE
     semantic_operation: AMEND
@@ -576,7 +576,7 @@ groups:
     source_project_id: synthetic-project-063
   - case_id: syn-power-064
     expectation_sha256: 287c48b237788442dbc60c1710cda5c9bee3d87371e23840dd1f00cc94c8aeea
-    normalized_template_sha256: 5fd071f98edf4738b2ee93b11fc5cca2461cdb0b324276fd3d184f65437f00ee
+    normalized_template_sha256: 439f640bb32df5774d437e0ea59bd52226f4c294522becf8a36651324205b8ed
     primary_kind: STATUS_REPORT
     primary_operation: RETRACT
     semantic_operation: RETRACT
@@ -584,12 +584,12 @@ groups:
     source_meeting_id: synthetic-meeting-064
     source_project_id: synthetic-project-064
   - case_id: syn-power-065
-    expectation_sha256: 556ee4ebf18be87d274c2012be74be89c89b99114eddf276a35ae310890ee0ef
-    normalized_template_sha256: e7d845ba28d5c909ceb0aaa7e724f67c58ed2bdfedaece3c839a61ce80fbe5ff
+    expectation_sha256: 42c691f2831b61c6f143fcec0d913242bc72997825e0a1f298db2b73519dd3f9
+    normalized_template_sha256: 2c2cffb04c59514ce0c9a4f6e12effff7d6c729da5880877a404416b0133b8d6
     primary_kind: INSIGHT
     primary_operation: RETRACT
     semantic_operation: RETRACT
-    scenario_family: insight-retract-elliptical-subject-split
+    scenario_family: insight-retract-omitted-subject-split
     source_meeting_id: synthetic-meeting-065
     source_project_id: synthetic-project-065
   - case_id: syn-power-066
@@ -612,7 +612,7 @@ groups:
     source_project_id: synthetic-project-067
   - case_id: syn-power-068
     expectation_sha256: bf4b8138ee05132c44989bf4521dcadaae31f1e3cf98daae1e29a96092a12da0
-    normalized_template_sha256: 31b44d499009a440a390d1a76b5c2376792ceee37c1a537d8fe1cc00fda227e0
+    normalized_template_sha256: df36f820e81ea1e6b56249a15b854ac3b231d2ad5b3691648a49976a0673309b
     primary_kind: ISSUE
     primary_operation: REAFFIRM
     semantic_operation: REAFFIRM
@@ -666,7 +666,7 @@ groups:
     source_project_id: synthetic-project-073
   - case_id: syn-power-074
     expectation_sha256: d03de1a439e1552f646ff30cb0dc1affa17895476b9c303a3e6391ce46134b15
-    normalized_template_sha256: 93f6b8ecea7340bee510200f95fb282aa82d3fe9b4ef444308bd91f5d6c29fe7
+    normalized_template_sha256: bc2e7394317699db9a4744a0aa97a65988fe49febc3ca5469f1751638bb85c00
     primary_kind: STATUS_REPORT
     primary_operation: RESOLVE
     semantic_operation: RESOLVE
@@ -674,12 +674,12 @@ groups:
     source_meeting_id: synthetic-meeting-074
     source_project_id: synthetic-project-074
   - case_id: syn-power-075
-    expectation_sha256: 022092fcaa05a6bd746312e39bb6be4fd8322ded6934d5624300ada66bae9806
-    normalized_template_sha256: 53b990290938701ab89948aaa7f89aa4fbfa681699346e2ac5199ff9c35a259f
+    expectation_sha256: 3e58f8516747498b58fe53035217ff1b6215d454d3740682a70b2f11d33fd118
+    normalized_template_sha256: 6be4526f66d9319f9fb4ba3293743af70a6d70222441a4b242a710d41d0dba7e
     primary_kind: INSIGHT
     primary_operation: RESOLVE
     semantic_operation: RESOLVE
-    scenario_family: insight-resolve-elliptical-subject-split
+    scenario_family: insight-resolve-omitted-subject-split
     source_meeting_id: synthetic-meeting-075
     source_project_id: synthetic-project-075
   - case_id: syn-power-076
@@ -702,7 +702,7 @@ groups:
     source_project_id: synthetic-project-077
   - case_id: syn-power-078
     expectation_sha256: 548bc5cd78f41961cb6ad84dec1d48c7910afb5706e13783721d60b22886d4d8
-    normalized_template_sha256: 912f6da14d8d3216c6b6c0c0a8b4c087444466fc0453aeed321f4ff25c1e9d9a
+    normalized_template_sha256: 76ed8a872b336f7da8813cdd6bd4db69b7d938b5b5eae79045718224814a69b7
     primary_kind: ISSUE
     primary_operation: CREATE
     semantic_operation: CREATE
@@ -756,7 +756,7 @@ groups:
     source_project_id: synthetic-project-083
   - case_id: syn-power-084
     expectation_sha256: c43afc433b1d853085bd633dec9b5f58ceb44d1e013c1f635a414cd4235768f1
-    normalized_template_sha256: 9a9c84a6523f1fd9661f9a35bf95630b80c9c5b83612b84117027ad24b434738
+    normalized_template_sha256: 60682a93826f65796ed53c89a76ab89fc8fac9f407bcb99dd354e8ace1716d02
     primary_kind: STATUS_REPORT
     primary_operation: UPDATE
     semantic_operation: AMEND
@@ -764,12 +764,12 @@ groups:
     source_meeting_id: synthetic-meeting-084
     source_project_id: synthetic-project-084
   - case_id: syn-power-085
-    expectation_sha256: cc1ae8e03b49962f9f9cc40887df542520e892ef92415dd7da00d239a4c41ce9
-    normalized_template_sha256: dc5b338544b592501221aed576d11cc2147288e1f39fe8c267ffa86c64b70674
+    expectation_sha256: 1caec3fa131b297e2685acbcd53ac9564af0dac4c7f01a7efc806139bec27aea
+    normalized_template_sha256: 76c119ef312195a182dbd83e8e751f90ce32b2df8922ec61069a13879616b515
     primary_kind: INSIGHT
     primary_operation: UPDATE
     semantic_operation: CORRECT
-    scenario_family: insight-correct-elliptical-subject-split
+    scenario_family: insight-correct-omitted-subject-split
     source_meeting_id: synthetic-meeting-085
     source_project_id: synthetic-project-085
   - case_id: syn-power-086
@@ -792,7 +792,7 @@ groups:
     source_project_id: synthetic-project-087
   - case_id: syn-power-088
     expectation_sha256: 03b454659934ea4e124dc4b83049e9751018968e38526b4622b38410518ae3d1
-    normalized_template_sha256: 1d15b28280a9f25c0648f36da68df5aaa1800d4d45f2ec6df18d3cf3e1f99102
+    normalized_template_sha256: ed2b1a290f6a9d6ba1dcf87f89603f1269d80827f2d3aca4956d6fece616d9ff
     primary_kind: ISSUE
     primary_operation: RETRACT
     semantic_operation: RETRACT
@@ -846,7 +846,7 @@ groups:
     source_project_id: synthetic-project-093
   - case_id: syn-power-094
     expectation_sha256: b27683255881d29dc0b37be91181f5b42104b64f387a8c4ef95ee29437d1967d
-    normalized_template_sha256: e9ca14df9a3de488d77ca90671ecbe5abdba86df1c351af7f8f827a6254205de
+    normalized_template_sha256: 1c03a4c6a9ea6c0ce705f90d08b92134f53ffa7b481ef50976824217e949b759
     primary_kind: STATUS_REPORT
     primary_operation: REAFFIRM
     semantic_operation: REAFFIRM
@@ -854,12 +854,12 @@ groups:
     source_meeting_id: synthetic-meeting-094
     source_project_id: synthetic-project-094
   - case_id: syn-power-095
-    expectation_sha256: e3f0ffd182ac2ac12c01fc5534618869cb46a3c5980ca9449e63fdf2f423b42d
-    normalized_template_sha256: b923770d8ec885c091fd64fcb912ac0ef1a9971f7a7b090d380a41470fb25c85
+    expectation_sha256: df6bc670d911939b9a66b199b0e1ee3298b321d526448a9aed032744bdb383e7
+    normalized_template_sha256: 18a59ee9de17b4bfc245f554bbd7693851d7249fb702be875221dc440670f2c8
     primary_kind: INSIGHT
     primary_operation: REAFFIRM
     semantic_operation: REAFFIRM
-    scenario_family: insight-reaffirm-elliptical-subject-split
+    scenario_family: insight-reaffirm-omitted-subject-split
     source_meeting_id: synthetic-meeting-095
     source_project_id: synthetic-project-095
   - case_id: syn-power-096
@@ -882,7 +882,7 @@ groups:
     source_project_id: synthetic-project-097
   - case_id: syn-power-098
     expectation_sha256: 064c0d4943b91571085a7839fe0c97a7690dc40ae3ff400356aec1d5cb19c435
-    normalized_template_sha256: c2e00814b770df43ef0402ef37f8530cec96e956c8fb57fbeda06400820716eb
+    normalized_template_sha256: 26f4e4a3e80a339c37dafbb6c880bff4d20e4108d299067f78c5ce1ee3eb694e
     primary_kind: ISSUE
     primary_operation: RESOLVE
     semantic_operation: RESOLVE
@@ -936,7 +936,7 @@ groups:
     source_project_id: synthetic-project-103
   - case_id: syn-power-104
     expectation_sha256: 61e0a2ddd17d24c64e7b162c4c9c97b04fd45ab216a43d21f465a764c537dcbe
-    normalized_template_sha256: 3e9ad9662aae2fc4083991a389487d805d96a2d24f8031880979c921448f5129
+    normalized_template_sha256: 1c8f68ad271588f4764434bd4ae56a7b73761ab4c5dae5354382df391f47269f
     primary_kind: STATUS_REPORT
     primary_operation: CREATE
     semantic_operation: CREATE
@@ -944,12 +944,12 @@ groups:
     source_meeting_id: synthetic-meeting-104
     source_project_id: synthetic-project-104
   - case_id: syn-power-105
-    expectation_sha256: 051fe944e9a3bba7fc4b3f79243a5296c6a891ee31a24ab5ee3d9eb3e6f95d53
-    normalized_template_sha256: 603df31b55632e0e503d0e3ddb3df98f168dec9fb97b5412ca10c6e8a03fc08e
+    expectation_sha256: 3f9eebd7d7d77a884dbfd69c2721fa1808ddc5fc6e35bd513602863fd414ebad
+    normalized_template_sha256: c013da0a4f9ed3a8952b4d4ee8db13e2b6c52af70f363abd8308667abded2e61
     primary_kind: INSIGHT
     primary_operation: CREATE
     semantic_operation: CREATE
-    scenario_family: insight-create-elliptical-subject-staggered
+    scenario_family: insight-create-omitted-subject-staggered
     source_meeting_id: synthetic-meeting-105
     source_project_id: synthetic-project-105
   - case_id: syn-power-106
@@ -972,7 +972,7 @@ groups:
     source_project_id: synthetic-project-107
   - case_id: syn-power-108
     expectation_sha256: 75be7703f0d62920b8511ec8a1ab6e147ee04643f3126543c02c47732f0dda48
-    normalized_template_sha256: ec34ff856eaf414fde53e3c2835921cb4392698dd41421775cfe0d8b8f930369
+    normalized_template_sha256: f0d9f8d759c4a1d9d18518684e790b66bef5dab6525127fc5e4658ad8c521469
     primary_kind: ISSUE
     primary_operation: UPDATE
     semantic_operation: AMEND
@@ -1026,7 +1026,7 @@ groups:
     source_project_id: synthetic-project-113
   - case_id: syn-power-114
     expectation_sha256: ac22105c286825c48dab77128aa03d6da706b55bb01feea1af27cf3702fd97cb
-    normalized_template_sha256: 7b6a21d52e37adff053382eab5af1ead9145bb609f43c708bac5b1490f52b8ed
+    normalized_template_sha256: 61b96e82661ab0e9533f0a4a99cc82fcd7b56939a8c74cdb6afa047a7bb5a680
     primary_kind: STATUS_REPORT
     primary_operation: RETRACT
     semantic_operation: RETRACT
@@ -1034,12 +1034,12 @@ groups:
     source_meeting_id: synthetic-meeting-114
     source_project_id: synthetic-project-114
   - case_id: syn-power-115
-    expectation_sha256: b50af86b6d2e39772e16fc7d924a8b49a729dd59d9ff8c7c6f129058175b1d9e
-    normalized_template_sha256: 1b3f1b1012bf1331b8598f8252c28c414c36acc7b524a3bd8c4c5604ba34d208
+    expectation_sha256: e3f72e0fb96374ed0ec598311c187f83de3c4a1a9549f43115241ef1de682a4e
+    normalized_template_sha256: b9191233282d511fbdadf7b1d354d783fa751e238d919a67a118bf9a69d04e94
     primary_kind: INSIGHT
     primary_operation: RETRACT
     semantic_operation: RETRACT
-    scenario_family: insight-retract-elliptical-subject-staggered
+    scenario_family: insight-retract-omitted-subject-staggered
     source_meeting_id: synthetic-meeting-115
     source_project_id: synthetic-project-115
   holdout_b:
@@ -1063,7 +1063,7 @@ groups:
     source_project_id: synthetic-project-117
   - case_id: syn-power-118
     expectation_sha256: d9f3c23b93dcc778de9eb5e43b10b4a433f07fb7d81f5c49aa815ea542a07dad
-    normalized_template_sha256: a5a7baa7ef71e3e71f3e71467e5c3b06ffbb972a4d65bb890e1665501c64d9b6
+    normalized_template_sha256: b68722c11e11b03d6a9d08e564f971a963805bf45e489be3d809bbad96beb7f0
     primary_kind: ISSUE
     primary_operation: REAFFIRM
     semantic_operation: REAFFIRM
@@ -1117,7 +1117,7 @@ groups:
     source_project_id: synthetic-project-123
   - case_id: syn-power-124
     expectation_sha256: 6e1c6ee4e1ab232e24ab61e320c544b9adb8c57419e654267bb72431383fa747
-    normalized_template_sha256: c624d8905b4cb186c4b9d50de963b1a3df1400f7e33c7e78ede40a3aa5ca9be0
+    normalized_template_sha256: 4d0cab033306183598dfc5a71539049a2188a1c985153d5e28e32dcaa83b8224
     primary_kind: STATUS_REPORT
     primary_operation: RESOLVE
     semantic_operation: RESOLVE
@@ -1125,12 +1125,12 @@ groups:
     source_meeting_id: synthetic-meeting-124
     source_project_id: synthetic-project-124
   - case_id: syn-power-125
-    expectation_sha256: 7dc0b17c5d0682a799eb8a3ee4e1d371c60640d4a167a76a1af1ddefe33e68c1
-    normalized_template_sha256: bb21eecb6810ede106087e3dce758938d9af88fecd96221acdbdd0ce639457f1
+    expectation_sha256: 9908ede344721e5f35724e38fa424658e274640b6002041d51a31af535df7651
+    normalized_template_sha256: 5072486f2e1e1df951dc73214d51a99169bf48df6361293e1a051afe84c00d8c
     primary_kind: INSIGHT
     primary_operation: RESOLVE
     semantic_operation: RESOLVE
-    scenario_family: insight-resolve-elliptical-subject-staggered
+    scenario_family: insight-resolve-omitted-subject-staggered
     source_meeting_id: synthetic-meeting-125
     source_project_id: synthetic-project-125
   - case_id: syn-power-126
@@ -1153,7 +1153,7 @@ groups:
     source_project_id: synthetic-project-127
   - case_id: syn-power-128
     expectation_sha256: 494cf8bfa50e7c299d6acbbf1d486776b093447c7ead4e260941cea5a552fb5b
-    normalized_template_sha256: 956bfcd6a82cf79afa4d2c59525844c92e7a3c7df06995d57947e1e1aaf83f2f
+    normalized_template_sha256: 78f835305250e46b89237c9b653a039b21af158f1057eb1d5dccb2d4c203b914
     primary_kind: ISSUE
     primary_operation: CREATE
     semantic_operation: CREATE
@@ -1207,7 +1207,7 @@ groups:
     source_project_id: synthetic-project-133
   - case_id: syn-power-134
     expectation_sha256: 4956bb0cf75ad10d9c3467a014f217a9135e4d486fe3911740a66ad31c76ebec
-    normalized_template_sha256: dcd714a6f3d05dd303a214e7625ff06d77a384dc6445386d6ac1c9fe8a51ec77
+    normalized_template_sha256: f831d9a05648b0fba35ee7a8117bbdd6c4cb483011205aaa0646572133127ca0
     primary_kind: STATUS_REPORT
     primary_operation: UPDATE
     semantic_operation: AMEND
@@ -1215,12 +1215,12 @@ groups:
     source_meeting_id: synthetic-meeting-134
     source_project_id: synthetic-project-134
   - case_id: syn-power-135
-    expectation_sha256: 3c697ea702e5a201ee60ce442e130a5531dce8b07bedf3aaa5f4589f382008d0
-    normalized_template_sha256: d6847593a421bfe7832b3548a2e921c145b800f8aaeb2445cb3f174ec3fa2aad
+    expectation_sha256: 5532e4cdda3b72d1bf09eee65b93bb9e4170d3f3f578ead7c6636f891064690b
+    normalized_template_sha256: efcea8bef88aa2f592b830a657090500398b64e08997bf3145313fda6ff08764
     primary_kind: INSIGHT
     primary_operation: UPDATE
     semantic_operation: CORRECT
-    scenario_family: insight-correct-elliptical-subject-staggered
+    scenario_family: insight-correct-omitted-subject-staggered
     source_meeting_id: synthetic-meeting-135
     source_project_id: synthetic-project-135
   - case_id: syn-power-136
@@ -1243,7 +1243,7 @@ groups:
     source_project_id: synthetic-project-137
   - case_id: syn-power-138
     expectation_sha256: 592229c9c98b55ae9399a5bde7d64e2cf9cb1bb2f06a336d01ce6a148d459ac0
-    normalized_template_sha256: 8da07388c52c1355fd8f032df86ff788f154e50047cc58190fbd64de6479698a
+    normalized_template_sha256: fec8ecf742f0b6b1abbf1814684c825984228e2d464651fba47d812e9b3a7f78
     primary_kind: ISSUE
     primary_operation: RETRACT
     semantic_operation: RETRACT
@@ -1297,7 +1297,7 @@ groups:
     source_project_id: synthetic-project-143
   - case_id: syn-power-144
     expectation_sha256: c10f2df301913d50f7d73478e0066450e3a616479b3e06a266ff200748331abf
-    normalized_template_sha256: 35b59e7e732fc9bb4a467177297595fe784a67cbaa8fe1a88bc8a76e1970a4fb
+    normalized_template_sha256: 87ed6fa8d031010d1bdba3f5bfece6a2f8daa0813ea9144690e37d6118ee8911
     primary_kind: STATUS_REPORT
     primary_operation: REAFFIRM
     semantic_operation: REAFFIRM
@@ -1305,12 +1305,12 @@ groups:
     source_meeting_id: synthetic-meeting-144
     source_project_id: synthetic-project-144
   - case_id: syn-power-145
-    expectation_sha256: fa5ef65bb2f3b843ac963ce65c6c29c5a6824f5cf5bfa8c9a27492b8df9bc9bd
-    normalized_template_sha256: a0f2a5fdb59a3a077f74f70489574dcc99d2f89b559c580d04cb5a7bc08a339a
+    expectation_sha256: f0ea8ab86df2a48ae4b3b1a2d9df52644d3f41b675d074c90d7fc296f43d4d56
+    normalized_template_sha256: aa2083829a285b4280fcd413faf9d964af7313d6105e92cd9e52d0e980c6e7ec
     primary_kind: INSIGHT
     primary_operation: REAFFIRM
     semantic_operation: REAFFIRM
-    scenario_family: insight-reaffirm-elliptical-subject-staggered
+    scenario_family: insight-reaffirm-omitted-subject-staggered
     source_meeting_id: synthetic-meeting-145
     source_project_id: synthetic-project-145
   - case_id: syn-power-146
@@ -1333,7 +1333,7 @@ groups:
     source_project_id: synthetic-project-147
   - case_id: syn-power-148
     expectation_sha256: 56bb85fec0d1cc3e63c2d18338e515e251ef778699f499216568183c9e40e24e
-    normalized_template_sha256: b1f7a6a84bf03167e08434b7a6cc505ac1830e2b0bf95debb7ce3e0e6ffa3bcc
+    normalized_template_sha256: 0a5f8d62eee29a787211e2032335f9057613966b4b85f8b1e72df51914046086
     primary_kind: ISSUE
     primary_operation: RESOLVE
     semantic_operation: RESOLVE
@@ -1387,7 +1387,7 @@ groups:
     source_project_id: synthetic-project-153
   - case_id: syn-power-154
     expectation_sha256: 62b532839ee42bd9d9846166e2039cd782f570abe03343f9ddecb69db0e1bc4f
-    normalized_template_sha256: d5f4f91992dc9c2f59d2971a3852e744018178c691c0bf93c24663d757835f97
+    normalized_template_sha256: 862f87bcb98760a53bc6fa52a3c02cb0a0ea550d08fb5013931e14bfebeaeedc
     primary_kind: STATUS_REPORT
     primary_operation: CREATE
     semantic_operation: CREATE
@@ -1395,12 +1395,12 @@ groups:
     source_meeting_id: synthetic-meeting-154
     source_project_id: synthetic-project-154
   - case_id: syn-power-155
-    expectation_sha256: ad5d9f0830ccad00fc271b7320d00e1ce2eddb5ffe11150fbe380c3aa6f35c1f
-    normalized_template_sha256: 5f5b0efe66c17d0dd670639ad6dae9a5880e1aa6d70effd1e807a488fe9e7f95
+    expectation_sha256: f5e8564e646374476712851bbe9193be1f800f1aea94ffaa7f8dce2127824df5
+    normalized_template_sha256: 6b4197d3d91d9bfdb30a1db577ff1d29dbc91e209813c8b34ff4c7d11ec32fba
     primary_kind: INSIGHT
     primary_operation: CREATE
     semantic_operation: CREATE
-    scenario_family: insight-create-elliptical-subject-extended
+    scenario_family: insight-create-omitted-subject-extended
     source_meeting_id: synthetic-meeting-155
     source_project_id: synthetic-project-155
   - case_id: syn-power-156
@@ -1423,7 +1423,7 @@ groups:
     source_project_id: synthetic-project-157
   - case_id: syn-power-158
     expectation_sha256: a36803d7a458aa9ae54f4669eb8628aca1eee636650e44714543d3b41fb4cb0f
-    normalized_template_sha256: 89ba8ca0768901fc65045a093c21ea4aa7798a23bdab90691ebe807916fcf721
+    normalized_template_sha256: 7870796b2210b578f7328ab949da92c5e954ff0c4e70020e746e79d0ad9ab80b
     primary_kind: ISSUE
     primary_operation: UPDATE
     semantic_operation: AMEND
@@ -1477,7 +1477,7 @@ groups:
     source_project_id: synthetic-project-163
   - case_id: syn-power-164
     expectation_sha256: 140ab7c2fa98ca455e78014f55389bf09f29cb35ec00863c7bdda0680fd6de11
-    normalized_template_sha256: ff9b1debf533b3b847d7f9fc962a22a1d632a7e5f878abaeb6865c64e8a26871
+    normalized_template_sha256: cb9fbd86fe879acc08325fd0ffb610ee965bd0b314a10d5d46c0c8977065191d
     primary_kind: STATUS_REPORT
     primary_operation: RETRACT
     semantic_operation: RETRACT
@@ -1485,12 +1485,12 @@ groups:
     source_meeting_id: synthetic-meeting-164
     source_project_id: synthetic-project-164
   - case_id: syn-power-165
-    expectation_sha256: 243a9f6b454ac19fcb1dc11b78e9dfad65ad7bfc4ed5a7d388ad2e235d74f9e2
-    normalized_template_sha256: 901e95f93e4510d656991e7cc338f21ff147ced098905f7e50f491717f155e32
+    expectation_sha256: 3a97daaa6b3ac6b90bf8e1801c26901ffbda8a34a4112fecee4d948249ff94ea
+    normalized_template_sha256: a072e227d883fdf6733fb5d6add5a47abdf9a45d0a6a33b88739c230b6dad698
     primary_kind: INSIGHT
     primary_operation: RETRACT
     semantic_operation: RETRACT
-    scenario_family: insight-retract-elliptical-subject-extended
+    scenario_family: insight-retract-omitted-subject-extended
     source_meeting_id: synthetic-meeting-165
     source_project_id: synthetic-project-165
   - case_id: syn-power-166
@@ -1513,7 +1513,7 @@ groups:
     source_project_id: synthetic-project-167
   - case_id: syn-power-168
     expectation_sha256: 24cf9f3e22daf2f89040da9505de95e763301f143dc24102422a4b5e340db968
-    normalized_template_sha256: c7e2c427f2d885cfd717eed586f16a7e359eee6add839d3fe70c441e811f26b7
+    normalized_template_sha256: 7b77020d24c7b4b7ca1c7cb7650f6541602f909cc9eb256d26b75eb0e36397f7
     primary_kind: ISSUE
     primary_operation: REAFFIRM
     semantic_operation: REAFFIRM
@@ -1567,7 +1567,7 @@ groups:
     source_project_id: synthetic-project-173
   - case_id: syn-power-174
     expectation_sha256: 1e8039f61f1c753eeba0a1ca1c832db919ca55bb82c2bb124fb103db9b9aceaf
-    normalized_template_sha256: a754cdc36fdfef91c3cc4f5e99568e586f998d38f4c5a8d59a9f2439f079af9a
+    normalized_template_sha256: eb8e73d33e74fa5fca5a4bf63e1547ba9934f65bfee33d184c3950a943d93a0a
     primary_kind: STATUS_REPORT
     primary_operation: RESOLVE
     semantic_operation: RESOLVE
@@ -1575,12 +1575,12 @@ groups:
     source_meeting_id: synthetic-meeting-174
     source_project_id: synthetic-project-174
   - case_id: syn-power-175
-    expectation_sha256: 71cb0be807ae8ac449b0b7444d3a583781e28abafbbe22bb9fddc8bf29fd05ba
-    normalized_template_sha256: 27412eccdb5b194cdd3d3ee49236537c86ce1ecf59c0643cbc73eaf28ac24948
+    expectation_sha256: 549c1f7407274d547a06ca8731190cbab5b6f4931caea0618b6f743150d252bc
+    normalized_template_sha256: 8bd12f0f17386e5ee310ff3069d6bea7d2c2d56e4ab0d3164849f959fbf07667
     primary_kind: INSIGHT
     primary_operation: RESOLVE
     semantic_operation: RESOLVE
-    scenario_family: insight-resolve-elliptical-subject-extended
+    scenario_family: insight-resolve-omitted-subject-extended
     source_meeting_id: synthetic-meeting-175
     source_project_id: synthetic-project-175
   - case_id: syn-power-176
@@ -1603,7 +1603,7 @@ groups:
     source_project_id: synthetic-project-177
   - case_id: syn-power-178
     expectation_sha256: 54f2efd18952acb6290165f10711892d1cac6b0169d5f1f3b84a9f3e3a99bf55
-    normalized_template_sha256: 04f4bdde77ed9cff35260e983afe93221c231a1c18af2949a6e516034ff92cbe
+    normalized_template_sha256: 9f9ef3075d2b380f67819be0e6f2d536d1f7e2839ae7735e5e254883873f6baf
     primary_kind: ISSUE
     primary_operation: CREATE
     semantic_operation: CREATE
@@ -1657,7 +1657,7 @@ groups:
     source_project_id: synthetic-project-183
   - case_id: syn-power-184
     expectation_sha256: db5a66d4bd127f9af8f18e7a14f9fd9e1b8a2124b0c81f80c66777daa7aedde1
-    normalized_template_sha256: 59d6bd2ded92dacc63f17c92fc7de3508638d1692fd98960dac7dda08a3f5d1a
+    normalized_template_sha256: 6e39cd8cdc159452d786330c228373ba864f145ba6c682baaa8d306bab2f1e4c
     primary_kind: STATUS_REPORT
     primary_operation: UPDATE
     semantic_operation: AMEND
@@ -1665,12 +1665,12 @@ groups:
     source_meeting_id: synthetic-meeting-184
     source_project_id: synthetic-project-184
   - case_id: syn-power-185
-    expectation_sha256: 7a6b1ae5ff4e4abd7c645a95c7068a1f589f2fb3b8ccfb8403992161d00eb888
-    normalized_template_sha256: 7c06a6f0dd1d808377c885983162faab397f96edcfc928cf6c6fd30e5b651a19
+    expectation_sha256: fb460c55d3d02d1ed25551394bab8eb44514ee30b755e922827eaaf26e06e91e
+    normalized_template_sha256: 4dcd94cc54e64a476da244d79172399ed80c5e47e4961bb1696a66024eeb586e
     primary_kind: INSIGHT
     primary_operation: UPDATE
     semantic_operation: CORRECT
-    scenario_family: insight-correct-elliptical-subject-extended
+    scenario_family: insight-correct-omitted-subject-extended
     source_meeting_id: synthetic-meeting-185
     source_project_id: synthetic-project-185
   - case_id: syn-power-186
@@ -1693,7 +1693,7 @@ groups:
     source_project_id: synthetic-project-187
   - case_id: syn-power-188
     expectation_sha256: 7f72e6eeddf08a6f570d9915c0099fe1ae3673818690af492c5abf5d586e3a7c
-    normalized_template_sha256: b3dce9fa15f624fbb8989a3ec6dd12ff9643548a54a3e98b3ddaff6dc9a1c1c4
+    normalized_template_sha256: fda574b7b3f535ba81c83ebf33d2beb8e8208c2ff5fc455be09db97f0963009b
     primary_kind: ISSUE
     primary_operation: RETRACT
     semantic_operation: RETRACT
@@ -1747,7 +1747,7 @@ groups:
     source_project_id: synthetic-project-193
   - case_id: syn-power-194
     expectation_sha256: 34e6b7bb4cedba94f0e1ff76a13989683f27ec13be95f84b8e09a7f6ba9067b8
-    normalized_template_sha256: 4c9ac71768894fd9a8bdeccc021b44d0a86d49bd8f06163096493b5621f56bf8
+    normalized_template_sha256: 133ef3d656e072ccee453c9447a8f1655a805dc956315ea71bce104a2478f21e
     primary_kind: STATUS_REPORT
     primary_operation: REAFFIRM
     semantic_operation: REAFFIRM
@@ -1755,12 +1755,12 @@ groups:
     source_meeting_id: synthetic-meeting-194
     source_project_id: synthetic-project-194
   - case_id: syn-power-195
-    expectation_sha256: eeca0630699a21a51b95ec2b2a93e88c3be01ac5f51e0eeb23406e2e802cc3aa
-    normalized_template_sha256: 6a929cf88ff7a582b63813bd0965118478cf3a4a81c7f59031daaea28abf20df
+    expectation_sha256: 472c8779f13ce49bdef0e3e223690f228c6aa057788295c558caae2c214039ca
+    normalized_template_sha256: 70b19bec59ac681c98e90cfbfd143e29850326c952e1202863d9fc43dfab6313
     primary_kind: INSIGHT
     primary_operation: REAFFIRM
     semantic_operation: REAFFIRM
-    scenario_family: insight-reaffirm-elliptical-subject-extended
+    scenario_family: insight-reaffirm-omitted-subject-extended
     source_meeting_id: synthetic-meeting-195
     source_project_id: synthetic-project-195
   - case_id: syn-power-196
@@ -1783,7 +1783,7 @@ groups:
     source_project_id: synthetic-project-197
   - case_id: syn-power-198
     expectation_sha256: 39ed6013891365a16133b81a69434a814f6960cd10683c1b561aea5066293d37
-    normalized_template_sha256: ec7db451a5aae4ec09ad8a910ba88eaf8d2401e49208eb46c605ffebd51bf81f
+    normalized_template_sha256: 906edab18ec7600ad3c8e36a4bc11c86f83e10deae2e635ca88d6b8058215216
     primary_kind: ISSUE
     primary_operation: RESOLVE
     semantic_operation: RESOLVE
@@ -1837,7 +1837,7 @@ groups:
     source_project_id: synthetic-project-203
   - case_id: syn-power-204
     expectation_sha256: e118d5ae3c445d6a11084cee72589f8cce0b84f8886e84f1bda3bc343b35b93d
-    normalized_template_sha256: 9166499ac06c0c1ed39c34882f1a45c0cafc2ddeade1f1012935120cf1ba27fe
+    normalized_template_sha256: 634ca268a769aac381e86e68e060b86e3c05e33fa15f0e1cf3cbb3983d2d89d2
     primary_kind: STATUS_REPORT
     primary_operation: CREATE
     semantic_operation: CREATE
@@ -1845,12 +1845,12 @@ groups:
     source_meeting_id: synthetic-meeting-204
     source_project_id: synthetic-project-204
   - case_id: syn-power-205
-    expectation_sha256: e5cb2aa5deaa1e8cf6a06124a1eae76251f7de099e16a9afc56a73b4d9b088b9
-    normalized_template_sha256: 929e4a79224cbc2caac31850fcd6605009b46a4a79d791303c0faafc4ad79b7e
+    expectation_sha256: fb499dcc31b7ee2002e38232258010410cddd9d83dc32d25420f505f92c5a51f
+    normalized_template_sha256: 0d5b18a3b07cdc47f17accc1c9fa1008125518da3e894e684991d555e623e451
     primary_kind: INSIGHT
     primary_operation: CREATE
     semantic_operation: CREATE
-    scenario_family: insight-create-elliptical-subject-deep
+    scenario_family: insight-create-omitted-subject-deep
     source_meeting_id: synthetic-meeting-205
     source_project_id: synthetic-project-205
   - case_id: syn-power-206
@@ -1873,7 +1873,7 @@ groups:
     source_project_id: synthetic-project-207
   - case_id: syn-power-208
     expectation_sha256: 801adf11152d25d4f7066c7f32267b055de5899076fd719e84c3ecb253a99931
-    normalized_template_sha256: 4bd9fa0c6c5787c2aa6c2da9c0f843ce26c6a693cfe24b8d8891706a7c9eb31b
+    normalized_template_sha256: 33a3ee64ff6241d8556cba7bae45e08c5015e80a0f74184591a20c74d5d99294
     primary_kind: ISSUE
     primary_operation: UPDATE
     semantic_operation: AMEND
@@ -1927,7 +1927,7 @@ groups:
     source_project_id: synthetic-project-213
   - case_id: syn-power-214
     expectation_sha256: 9ca3510c4a31302a0ae522e9975138c1181c24b7f5cf289ae786141120ce4d06
-    normalized_template_sha256: 9c36c191e0bfa36d1397fdfe142df36ed4be67bc741c209742733b5c7135cc35
+    normalized_template_sha256: 60cf75abf66f04797e277b53b7bbe4b484cbab64ff738d2ffded40acd0d8804a
     primary_kind: STATUS_REPORT
     primary_operation: RETRACT
     semantic_operation: RETRACT
@@ -1935,12 +1935,12 @@ groups:
     source_meeting_id: synthetic-meeting-214
     source_project_id: synthetic-project-214
   - case_id: syn-power-215
-    expectation_sha256: 675130585047d963962860195b01fb8910a6479617e87e5dd7186c2d6bfb8ed6
-    normalized_template_sha256: af7fc968b310345ca9d4834568dadde695023128a9af1aaff476ea6e1494a0e4
+    expectation_sha256: 988b38aee0b36145fb15f0bb46c88ff4a415fca0af129f4285026dabffdcc244
+    normalized_template_sha256: 5acae558d2e8e6b0e3182fbcfa18c2c2515a1848ec939d4372762ca549680bd5
     primary_kind: INSIGHT
     primary_operation: RETRACT
     semantic_operation: RETRACT
-    scenario_family: insight-retract-elliptical-subject-deep
+    scenario_family: insight-retract-omitted-subject-deep
     source_meeting_id: synthetic-meeting-215
     source_project_id: synthetic-project-215
   - case_id: syn-power-216
@@ -1963,7 +1963,7 @@ groups:
     source_project_id: synthetic-project-217
   - case_id: syn-power-218
     expectation_sha256: d98a9c40c403fecd235ead764b20135a69dc2b92fdbd84e2a8718d623c6c912e
-    normalized_template_sha256: 10b45fcea3f0968b0e83894f1756b55656a123d0dc8786f050d3538cd53ee420
+    normalized_template_sha256: e05e6cf5f4a87144ee2ba914b572e3610f533af2e4dfb51d2319790510942d18
     primary_kind: ISSUE
     primary_operation: REAFFIRM
     semantic_operation: REAFFIRM
@@ -2017,7 +2017,7 @@ groups:
     source_project_id: synthetic-project-223
   - case_id: syn-power-224
     expectation_sha256: cb8c4f2f3f5cba2dc4ba365f1ad835215672995f6ed3e3500bcf8b6769519377
-    normalized_template_sha256: 16a8e7fa11a1c0642ffed3e6b90a00c78611b8727b467e1d08fff29d6193f1e8
+    normalized_template_sha256: 0406597a3565a1679e0ffac21c762b0316f3a1a4bd9d8c8b4802d552ac1c1114
     primary_kind: STATUS_REPORT
     primary_operation: RESOLVE
     semantic_operation: RESOLVE
@@ -2025,12 +2025,12 @@ groups:
     source_meeting_id: synthetic-meeting-224
     source_project_id: synthetic-project-224
   - case_id: syn-power-225
-    expectation_sha256: 607abb27beb043e88ef3a85b1efb1378afb049a1549f1f7073b9119ec8357936
-    normalized_template_sha256: e6a5b4b733c48655506194038387ea03f53cb5349641f62188a16223ed8138c7
+    expectation_sha256: 574746d480701e44e79e1e962667e5fb07b8d8ffad52b3abb7c39f187b5a674c
+    normalized_template_sha256: ab809331b8d106f065614b3885cab30ce1d15455cfa260ff9b8acd71ceab3b89
     primary_kind: INSIGHT
     primary_operation: RESOLVE
     semantic_operation: RESOLVE
-    scenario_family: insight-resolve-elliptical-subject-deep
+    scenario_family: insight-resolve-omitted-subject-deep
     source_meeting_id: synthetic-meeting-225
     source_project_id: synthetic-project-225
   - case_id: syn-power-226

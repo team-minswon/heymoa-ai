@@ -116,6 +116,15 @@ flowchart LR
 - P2: 일부 synthetic context는 실제 오류 구조가 아니라 상황 설명문이라 semantic coverage 근거가 약하다
 - 확인된 개선점은 phase별 transcript·expectation 격리, expectation bytes 재검증, FINISHED·evidence·artifact SHA 결속, CORRECT·AMEND 구분이다
 
+## 사용자 정정 뒤 5차 보완
+
+- 위 BLOCK은 `4e387da6` checkpoint의 판정 이력으로 남긴다. 사용자가 terminal stop을 해제했으므로 APP-600만 계속 보완하며, 새 독립 reviewer가 `APPROVE`하기 전에는 APP-601의 기준선으로 쓰지 않는다
+- 호출자 소유 `CandidateMeasurements`를 없애고 같은 phase의 runner records, 구조화 grades, claims, rule-checks, grading summary, manifest, provider usage에서 baseline/candidate 측정값을 직접 계산한다. 빈·결측·서로 어긋난 산출은 evidence 생성을 차단한다
+- `baseline-definition.yaml`로 S0 실행 정의를 동결하고 `live.s0` adapter·dispatch의 runtime hash를 정상 runner manifest와 대조한다. paired baseline writer는 revision·runtime hash를 인자로 받지 않고 runner 결과에서만 읽는다
+- claim judge와 settings, `live_context_lines`, `scale.yaml`, runtime-loaded claim prompt 전체, phase transcript `case_content_shas`를 실행 binding에 넣고 grading 직전에 실제 bytes·설정과 다시 대조한다
+- numeric boundary, omitted subject, late correction은 설명문이 아니라 실제 경계 수치·주어 없는 조건문·중간 정정 뒤 보류 발화로 생성하며 semantic structure SHA를 색인에 남긴다. normalized template와 scenario family의 A/B 비중복 관문은 유지한다
+- 이 보완의 review 상태는 `REQUEST_CHANGES`다. smoke·전체 benchmark·provider·pair·holdout은 실행하지 않고 reviewer 재현 단위 테스트와 필요한 정적 검사만 수행한다
+
 ## 안 하는 것
 
 - 독립 설계검토 `APPROVE` 전 smoke·holdout·provider 호출

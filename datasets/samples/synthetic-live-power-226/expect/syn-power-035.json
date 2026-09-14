@@ -3,7 +3,7 @@
     "power-paired-correctness",
     "insight",
     "update",
-    "elliptical-subject",
+    "omitted-subject",
     "single-batch"
   ],
   "events": [
@@ -78,5 +78,5 @@
     }
   ],
   "session_id": "syn-power-035",
-  "why": "elliptical-subject 맥락에서 UPDATE와 INSIGHT의 독립 paired correctness를 잽니다."
+  "why": "omitted-subject 맥락에서 UPDATE와 INSIGHT의 독립 paired correctness를 잽니다."
 }

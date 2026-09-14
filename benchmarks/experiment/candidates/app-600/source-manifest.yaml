@@ -3,10 +3,10 @@ root: repository
 roles:
   assembly:
   - benchmarks/assembly.py
-  - src/heymoa/infrastructure/container/__init__.py
   - src/heymoa/infrastructure/agent/live/inputs/context.py
   - src/heymoa/infrastructure/agent/live/inputs/render.py
   - src/heymoa/infrastructure/agent/live/inputs/vectors.py
+  - src/heymoa/infrastructure/container/__init__.py
   classifier_graph_resolver:
   - src/heymoa/infrastructure/agent/live/classifier.py
   - src/heymoa/infrastructure/agent/live/graph.py
@@ -24,32 +24,46 @@ roles:
   - src/heymoa/infrastructure/persistence/search/proposal_index.py
   policy_config:
   - benchmarks/budget/meter.py
-  - benchmarks/budget/pricing.py
   - benchmarks/budget/pricing-snapshot-2026-09-14.yaml
+  - benchmarks/budget/pricing.py
+  - benchmarks/settings.py
+  - benchmarks/settings.yml
   - src/heymoa/application/policies/classification.py
   - src/heymoa/application/policies/live_batching.py
   - src/heymoa/application/policies/retrieval.py
+  - src/heymoa/infrastructure/llm/prompts.py
+  - src/heymoa/infrastructure/llm/template.py
   - src/heymoa/infrastructure/policies/live.py
   - src/heymoa/infrastructure/policies/live.yml
   - src/heymoa/infrastructure/policies/loading.py
   - src/heymoa/infrastructure/policies/prompts.yml
-  - src/heymoa/infrastructure/llm/prompts.py
-  - src/heymoa/infrastructure/llm/template.py
-  - benchmarks/settings.py
-  - benchmarks/settings.yml
   grading:
+  - benchmarks/grading/claims/prompts/anchor-annotation.md
+  - benchmarks/grading/claims/prompts/coverage.md
+  - benchmarks/grading/claims/prompts/decomposition.md
+  - benchmarks/grading/claims/prompts/label.md
+  - benchmarks/grading/claims/prompts/pair.md
+  - benchmarks/grading/claims/prompts/relation-kinds.yaml
+  - benchmarks/grading/claims/prompts/relation.md
+  - benchmarks/grading/execution/records.py
+  - benchmarks/grading/models/judge.py
+  - benchmarks/grading/models/rubric.py
+  - benchmarks/grading/rubrics/analysis-item.yaml
+  - benchmarks/grading/rubrics/chat-turn.yaml
+  - benchmarks/grading/rubrics/live-batch.yaml
+  - benchmarks/grading/rubrics/meeting-evaluation.yaml
+  - benchmarks/grading/rubrics/meeting-relation.yaml
+  - benchmarks/grading/rubrics/meeting-summary.yaml
+  - benchmarks/grading/rubrics/project-change.yaml
+  - benchmarks/grading/rubrics/project-summary.yaml
+  - benchmarks/grading/rubrics/scale.yaml
+  - benchmarks/grading/rule_checks.py
+  - benchmarks/grading/run.py
   - benchmarks/live/checks.py
   - benchmarks/live/expectations.py
   - benchmarks/live/ledger.py
   - benchmarks/live/records.py
   - benchmarks/live/subjects.py
-  - benchmarks/grading/models/judge.py
-  - benchmarks/grading/models/rubric.py
-  - benchmarks/grading/execution/records.py
-  - benchmarks/grading/run.py
-  - benchmarks/grading/rule_checks.py
-  - benchmarks/grading/rubrics/live-batch.yaml
-  - benchmarks/grading/rubrics/scale.yaml
   candidate_execution:
   - benchmarks/experiment/candidate_binding.py
   - benchmarks/experiment/candidate_bundle.py
@@ -538,25 +552,25 @@ files:
 - path: benchmarks/experiment/adapters.py
   sha256: ca9b4e13aecffae352813a3b74864d6f56e28023e1586bdfa0db2695c8d9ad91
 - path: benchmarks/experiment/candidate_binding.py
-  sha256: d716d59ceacbed35ef1e339a8a8cd937c035194516918b099b5ebd99e9a22625
+  sha256: 905d61cc9654da3f4d2723acab65dfa536007a00ecf2ebfd5dded2c8f47eb557
 - path: benchmarks/experiment/candidate_bundle.py
-  sha256: 6440045f26c0b1256c44ca652693bb4563163b6ee89ad74f09b009009a8a04ae
+  sha256: a664ccf9958369c2cebbe95fcf879f20091806bed27f02a142f9cbb65a3887a3
 - path: benchmarks/experiment/candidate_bundle_phase.py
   sha256: 89a117a6e86df321e7ea78ea63f0e565776de9a73c3fcd59f0c23b1d9dc206ed
 - path: benchmarks/experiment/candidate_evaluation.py
-  sha256: 1de1559f3fcd29d22ced0a0004797fb7403286d769f4b92f51efbe68e0b94a8c
+  sha256: 625559269ec5038a12f8dbb3f94d1ebabd9b49f27d02aee32530d2ae004b4d1d
 - path: benchmarks/experiment/candidate_evidence.py
-  sha256: 7ae6257d34870352ed8547b3bcc15840e4ef44060d8ed6c4aafc5d099ae10731
+  sha256: e49485291900ae1f1766bc0ead044cb08e1b4fb97f113119cd311ab7b3b910b8
 - path: benchmarks/experiment/candidate_gate.py
-  sha256: 234720721945367c92d0b62b646af0ed9f7fbe231004a7ad1137148a395389ba
+  sha256: 2f9189d036481c20562bd92500656cffa879d65c6bf390346518488f5a60f9f9
 - path: benchmarks/experiment/candidate_lanes.py
-  sha256: e0e6bb8ccf5a6507afe8cdfe3af3df8d23b5cb242fc2d80d5d7e92b494aa862e
+  sha256: 654d8e9e64d72fbd70fc83be313099cc4e939f9b2127f26f8347573ace20cdd6
 - path: benchmarks/experiment/candidate_partition.py
   sha256: eb14dcc60b537c0489b4b67974c57dc826b966db538ef39d9ee676506a8bf7a5
 - path: benchmarks/experiment/candidate_power.py
   sha256: 45dd104f46894289dc592bd0e5eb801d2b9a602f6afc6943bf77037ab5e11476
 - path: benchmarks/experiment/candidate_sources.py
-  sha256: 5ac6a0f66005395176a5baa9ff296ec09128040da3fa39dc4b9ec8f6ce042cd1
+  sha256: 9337e5ccf9a2df7dee97dab32da7be7c0d2cc210346b1349d2b29a81c24ae166
 - path: benchmarks/experiment/definition.py
   sha256: af94fc5b63bc926c8bc3da81d1efb7b5b7f779144d90c057dac1e495cbcef4a6
 - path: benchmarks/experiment/design_review.py
@@ -572,13 +586,13 @@ files:
 - path: benchmarks/experiment/recording.py
   sha256: cb58990f2c5bf642682f459911cadc3a540acf275780ccd95b8aa41782ea8fe8
 - path: benchmarks/experiment/runner.py
-  sha256: 40c1e93871fc298c01c3cd37e9667f2b940c73507636c9a3fa2bdb3c861b3597
+  sha256: a5fc078c866c82e4bb6e643de6e5d10f934d8a56f07ed3e2eb0d38b69dd792ee
 - path: benchmarks/experiment/workflows/__init__.py
   sha256: 20c3fbd7823afe0491dbd7c36076024d845b2d8fa01919c46a296fc84d1c918f
 - path: benchmarks/experiment/workflows/chat.py
   sha256: d9b99553fbccf390d3625ca41b648647ce4b72a54466e5b80451276b75d569b6
 - path: benchmarks/experiment/workflows/live.py
-  sha256: 0c3309974f3fed53ca93ad52b7c937a324f5abf56da70ce02c2eedcc058cdc0d
+  sha256: 7671fd68cae7b52c4530f7a4b1ec2a338a36e8afd244509bb986b2c72dd575a4
 - path: benchmarks/experiment/workflows/meeting.py
   sha256: 579d8f8a6f3b0d46168ecfd847b9fcbff828d4655b7ed6468dbf3eac28c4f30c
 - path: benchmarks/experiment/workflows/port.py
@@ -605,6 +619,20 @@ files:
   sha256: b335b719a274c87f7219621e39d7a5b531bf3ad1f3b52c3908a4e68328501913
 - path: benchmarks/grading/claims/pairs.py
   sha256: 6b1ad8cdaebac8db6cd9d30103d35fada9401f025fb4fe8e92bea29f517c4804
+- path: benchmarks/grading/claims/prompts/anchor-annotation.md
+  sha256: 76c9c1edf47f99332b4d9eb750084a6dd368bbe1edf7d87e6ac33ba3a4152a4f
+- path: benchmarks/grading/claims/prompts/coverage.md
+  sha256: ee607cb3ef7683474e1dc48c2db18f8c48e9c3cab81de5c79fa6d9ab8ef6cf40
+- path: benchmarks/grading/claims/prompts/decomposition.md
+  sha256: cc7d9b2303c3e8eb7c300bdd5712e22ff8f353eaa4cfd34f2076651ff975c85a
+- path: benchmarks/grading/claims/prompts/label.md
+  sha256: 4dcd8e8b49f3b67417f38ea349c0d8b3341932af9c9d9b19654a62585da28d13
+- path: benchmarks/grading/claims/prompts/pair.md
+  sha256: 8e6aeead68cb9c51495dc1ed855f8f729ce9cd52d6dcb45c16ea67607de4d438
+- path: benchmarks/grading/claims/prompts/relation-kinds.yaml
+  sha256: ab7f6dea45ffc7cce7a6099a5a79e60bf3cbf600d1adeda34327bbb43f931ec4
+- path: benchmarks/grading/claims/prompts/relation.md
+  sha256: bc9964b9ea92abb68a78128b61e82d53eb78a05f7dfc2a2f41b06a49071cd7f3
 - path: benchmarks/grading/claims/tasks.py
   sha256: b751d81766402aa9ccc261591f505040b49ae5d1f6c86112c1a58b19c5ff481d
 - path: benchmarks/grading/claims/templates.py
@@ -612,27 +640,41 @@ files:
 - path: benchmarks/grading/execution/__init__.py
   sha256: 352e07bcdf5aee1120e5b82505262d99da9e8266a4bd1e20b1deb4b9eec424a1
 - path: benchmarks/grading/execution/context.py
-  sha256: 106c71a56d105fbc3debbfb9460d50af5dc7f3124d83c753a2651df19eb53261
+  sha256: 614adbe5dee4fc5f8f480e4409ebdf03608f660859299f0c19a02ffa9d91fa6f
 - path: benchmarks/grading/execution/records.py
-  sha256: 95a86d837c6337381ac1fb8d01ea893079c1b4ef64488901cd895c033ef855cf
+  sha256: 6f070228495e35dad005ed428bd873d91d585af146a0595a69378a1bf95cbf17
 - path: benchmarks/grading/grades.py
-  sha256: 55276095f327ac11f9fa20f3f51767ded3588c989edba27cf69cd95c1a847045
+  sha256: caebd92f836418eff7bc8b930d5caf82dcccb24b1465cc1849f59793de47cf3a
 - path: benchmarks/grading/models/__init__.py
   sha256: 073996068ea57707fab2d9550c1ddd44ad26030ded907f9607746f3c2dddebae
 - path: benchmarks/grading/models/client.py
   sha256: ad9c88a7d0c5601d6dd86a2436cb51bbe19b5d5f66c1b1f03060a0e041bdcbd3
 - path: benchmarks/grading/models/judge.py
-  sha256: ec81e5dbd2703b48eb60df5b9a778ac63f8787a6cefb19ef262a867a2aacfc70
+  sha256: b2613474981f681e18974c3122b32f2a6202035debf709fb10df0db856cc96a6
 - path: benchmarks/grading/models/rubric.py
-  sha256: f066752e4ce1139dbbf80a5be79e4ef1543a2224ca0948732f3aec14c67d3b44
+  sha256: 46bd7d1cc5f9b8c1333b452192376df149c72735cc8ed36d7cf96e7d5f55c548
+- path: benchmarks/grading/rubrics/analysis-item.yaml
+  sha256: c5120966a2a3b7f2449c20195327b237b7435436bc3aaf77c13d1a5e9db66c23
+- path: benchmarks/grading/rubrics/chat-turn.yaml
+  sha256: f50f997fd4ef1806a9927b0bc7df81b4551b0aa54d6ad3e70dc4bd879aa4bd49
 - path: benchmarks/grading/rubrics/live-batch.yaml
   sha256: 22891936164e5cd969d7e560b5ab38a5d794eaea9ddc0fa0f303603eaddeba53
+- path: benchmarks/grading/rubrics/meeting-evaluation.yaml
+  sha256: f39570dae00f96fe0e47f587e10724c222a95a61b83217d38dac996d6503e715
+- path: benchmarks/grading/rubrics/meeting-relation.yaml
+  sha256: a0c6a01d67e455fbc3bcb212fdb2046d00e10c849aaaac440fae42c9d10d6725
+- path: benchmarks/grading/rubrics/meeting-summary.yaml
+  sha256: 5eee709862dc418f05194640c2c109703800549e7f438ff33cd6ab5f34558ea6
+- path: benchmarks/grading/rubrics/project-change.yaml
+  sha256: 3a2af9872876dda4973dc2f3125cdf7b95d0f124f14c0ae181feb59c3d6984c1
+- path: benchmarks/grading/rubrics/project-summary.yaml
+  sha256: ef156b3c5a602a0ef7c555ac2819e1c3843830ff5375af11e8fbd1e6b02ea3b6
 - path: benchmarks/grading/rubrics/scale.yaml
   sha256: 66d534c30a8031d43cbcc9854c5be5adc15578de6e05753b73a1705feb10ad47
 - path: benchmarks/grading/rule_checks.py
   sha256: 1fe58be5037192bb48a2ed916a9df147959cdc98262b2ec64909a2027cf7c4f2
 - path: benchmarks/grading/run.py
-  sha256: 42db994bffb06ad68d412ab345bdb8027294fa2f1acfe713b7c139f42e8a62f0
+  sha256: 3f46cf8c1b2731b1a13972b05e4352e823c385dc384c3504938b4a2e47b5b496
 - path: benchmarks/grading/seats.py
   sha256: 74ae0df86c19888ce354b9126753ebafecfea511390a552b469b88bbbdedb970
 - path: benchmarks/grading/subjects.py
@@ -714,7 +756,7 @@ files:
 - path: benchmarks/storage/session.py
   sha256: 162c17bdfd0230f4d4e865d1a714314ce0cb731be3ebc66a5dc1b738bd13ee4a
 - path: scripts/generate_app600_power_dataset.py
-  sha256: c03c9addf8e06302ead06ff0dcfaf2d3b64e2cfa27cf0661e6cd2295031cf168
+  sha256: 1ed2e56386b163a84cf6bdfffc177543c4de02d44ab038f806214c86ee3e1123
 - path: src/heymoa/application/dto/__init__.py
   sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 - path: src/heymoa/application/dto/assignee.py

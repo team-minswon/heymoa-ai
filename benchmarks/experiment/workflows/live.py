@@ -1,6 +1,7 @@
 """실시간 분류 workflow의 케이스 로더와 실행기입니다."""
 
 import json
+import time
 from collections.abc import AsyncGenerator
 from dataclasses import asdict
 from pathlib import Path
@@ -49,7 +50,13 @@ class LiveAdapter:
                     "case_id": session_id,
                     "workflow": Workflow.LIVE.value,
                 }
-                yield row | await classify_session(built, ledger, session, run)
+                started = time.perf_counter()
+                outcome = await classify_session(built, ledger, session, run)
+                yield (
+                    row
+                    | outcome
+                    | {"productive_latency_ms": (time.perf_counter() - started) * 1000}
+                )
 
 
 async def classify_session(

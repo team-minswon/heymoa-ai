@@ -13,24 +13,26 @@ experimental_lanes:
   - live.retrieval.fuzzy
   - live.retrieval.reserve
 frozen_artifacts:
+  - path: baseline-definition.yaml
+    sha256: "542d495f1a3a073f1d16f63bb05bd961acb33e28e43304f324bacbe6431b0aaa"
   - path: compiled-prompt.md
     sha256: "11b44df3c1be5d9b6739fa79c0c92b9d595100d1b210fe9d1a82991b1952bb0a"
   - path: candidate-contract.yaml
-    sha256: "e9449341a4bff70fab51ccb37fb71512cd924f058f993ffef3c3159ed47830e9"
+    sha256: "a88c90c029107f104c2dc6dbba8f96b2a7e20dad5fd7406a80f237c920be5b86"
   - path: output-schema.json
     sha256: "eca2b71cb72651f57d1eb5eee67fe7c2bac5dd664f8b9cfb11133607ade6e964"
   - path: korean-rubric.yaml
     sha256: "59c590d6a1023a4de5dd9043059b26106d9eeaf60c4fb2398a87a420f7916ef3"
   - path: phase-plan.yaml
-    sha256: "d3b87d3af7bc55c01fc5e2a541bf269258016410193c870ba58559df100bb568"
+    sha256: "d3e347175539a904b2d15ccb4aa2b53c52bb5987abb6d3e302e5540b7f2eeca1"
   - path: dataset-partition.yaml
-    sha256: "cd04970d0075d4dde7d372e917b7ec61b1f70038c00edb72bf4c9275ec66152b"
+    sha256: "6c6e69a1fe77ea74da727013f437a10d2263ed0fbca59025e10df82122265a55"
   - path: power-analysis.yaml
     sha256: "6ff58d8f9bb9d14ed61af562e242733a60868e46a64d0013420783224f2452a6"
   - path: dataset-structure.yaml
-    sha256: "5a4eebe897e1bba4ed527d622b62b2aff5656e189e0b05e872aeeb72ee00a073"
+    sha256: "db8e8a21a05d05d034ecee5c47d133aee4449de1c8ef3f4d82c0da484a5db17a"
   - path: source-manifest.yaml
-    sha256: "09c8e1a061225f305f09890de74f19ab9edd757b8facca3278e7692e16d68f48"
+    sha256: "86a7f1b3743db17a28546348c6e92640f6d3cd2776fe6c6304fa2616e0c1f10c"
 smoke_sequence: [1, 2, 4]
 holdout:
   a: 같은 bundle hash에서 단일 노출하며 실패·취소도 소비로 유지합니다.
@@ -40,7 +42,7 @@ holdout:
 dataset:
   name: synthetic-live-power-226
   data_class: synthetic
-  fingerprint: "9169b5954f7ec59d92ae0f77285f8060231e9ad54d2f9069bd724a0359314f5d"
+  fingerprint: "4d724b71a8caf41e016bf84b8777a723a3d341ed1faa8e43aeb777ad9f0ce671"
   group_keys: [source_project_id, source_meeting_id, scenario_family]
   partition_artifact: dataset-partition.yaml
   structure_artifact: dataset-structure.yaml
@@ -55,8 +57,8 @@ runtime_binding:
     workflow: live
     adapter: benchmarks.experiment.workflows.live.LiveAdapter
     behavior: candidate compiled prompt를 쓰는 단일 structured live classification
-    implementation_sha256: "0c3309974f3fed53ca93ad52b7c937a324f5abf56da70ce02c2eedcc058cdc0d"
-    dispatch_sha256: "1bb99d381e154fda075da0d75632811ace6f2657b1ada3862b1cbd165f736807"
+    implementation_sha256: "7671fd68cae7b52c4530f7a4b1ec2a338a36e8afd244509bb986b2c72dd575a4"
+    dispatch_sha256: "47455f3c53f359f2cdda7b1aec03df016905c4993ca2e2d0610503d397fbda4b"
   benchmark_live:
     batch_lines: 6
     feed_proposals: true
@@ -69,16 +71,18 @@ runtime_binding:
         live/context: "11b44df3c1be5d9b6739fa79c0c92b9d595100d1b210fe9d1a82991b1952bb0a"
   output_schema_sha256: "4a1eff9fd6742d4c4189dd9b551afae52ce3ae427d59a5a0f5b004aa0305977d"
   source_manifest: source-manifest.yaml
-  source_manifest_sha256: "09c8e1a061225f305f09890de74f19ab9edd757b8facca3278e7692e16d68f48"
-  sha256: "f1d5997a42e4a6b172dc8cf949c73f1f4ac4abff4ebef0c8a23291e784cd6ac5"
+  source_manifest_sha256: "86a7f1b3743db17a28546348c6e92640f6d3cd2776fe6c6304fa2616e0c1f10c"
+  sha256: "64bf26dfd88d13a8123226b909b3cae6df2427e9daf4a3856bd1337ca435d914"
 evaluation:
   experiment_kind: comparison
   baseline:
     lane: live
-    run: app-600-live-s0-paired-baseline
-    code_rev: d4b7cecd
-    runtime_binding_sha256: "2e5d14b692d89207e3fe539e7809aca9626d163f3b2dbaa4873ecfe539e60c2b"
+    run: e001-app-600-live-s0-paired-baseline-2026-09-15-live
+    base_code_rev: d4b7cecd
+    require_clean_descendant: true
+    runtime_binding_sha256: "1910730e3e7ec205e52994a266aef94b31d5006d3a078df773b8c79ef3f65034"
     result_artifact: paired-baseline.json
+    definition_artifact: baseline-definition.yaml
   criteria:
     question: 같은 111건에서 S1이 동결된 S0 기준선보다 정확하며 필수 품질·운영 gate를 모두 지킵니까?
     metric: paired_case_correctness
@@ -91,6 +95,19 @@ evaluation:
   rubric_sha256: "22891936164e5cd969d7e560b5ab38a5d794eaea9ddc0fa0f303603eaddeba53"
   judge: google/gemini-2.5-flash
   judge_settings_sha256: "5338be7303f802a1183f7a441e2cb1c5c8404b3f9da77a74c38b2f17b2872ce9"
+  claim_judge: google/gemini-2.5-flash
+  claim_judge_settings_sha256: "5338be7303f802a1183f7a441e2cb1c5c8404b3f9da77a74c38b2f17b2872ce9"
+  grading_settings_sha256: "b2cb674dbd59c676c59c32917e819913fa3e0a8a08b4f12d8185749330fe008a"
+  live_context_lines: 8
+  scale_sha256: "66d534c30a8031d43cbcc9854c5be5adc15578de6e05753b73a1705feb10ad47"
+  claim_prompt_hashes:
+    coverage: "ee607cb3ef7683474e1dc48c2db18f8c48e9c3cab81de5c79fa6d9ab8ef6cf40"
+    decomposition: "cc7d9b2303c3e8eb7c300bdd5712e22ff8f353eaa4cfd34f2076651ff975c85a"
+    label: "4dcd8e8b49f3b67417f38ea349c0d8b3341932af9c9d9b19654a62585da28d13"
+    pair: "8e6aeead68cb9c51495dc1ed855f8f729ce9cd52d6dcb45c16ea67607de4d438"
+    relation: "bc9964b9ea92abb68a78128b61e82d53eb78a05f7dfc2a2f41b06a49071cd7f3"
+    relation-kinds-meeting: "ce1d76d105a91ff83a91f3b53c22b1ca361d85b2495a0fedd6950610351c41c3"
+    relation-kinds-project: "16b83e9ebb305710b104456ca70a28a77138c62a3a9e80b7736b58cc9e933968"
   thresholds:
     - {metric: accuracy_mcnemar_p, operator: lte, value: 0.05, unit: probability, hypothesis: true}
     - {metric: accuracy_effect, operator: gte, value: 0.12, unit: paired_correctness_difference, hypothesis: true}
@@ -103,7 +120,7 @@ evaluation:
     - {metric: token_per_correct_ratio, operator: lte, value: 1, unit: baseline_ratio, hypothesis: true}
     - {metric: cost_per_correct_ratio, operator: lte, value: 1, unit: baseline_ratio, hypothesis: true}
     - {metric: cache_read_ratio_delta, operator: gte, value: 0, unit: proportion_point, hypothesis: true}
-  comparison_identity: "738293cf1998578b63c4bc34513ef5e34b9793374c34d23aed1294f20740b494"
+  comparison_identity: "4eea942b8892947d9cda5d026311b6c2d8e379d51680801196a47b6f1a534e17"
 rubrics:
   accuracy:
     metric: 동일 case의 baseline·candidate paired correctness와 exact McNemar p

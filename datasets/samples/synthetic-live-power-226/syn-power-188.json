@@ -25,13 +25,13 @@
       "finalized_after_ms": 12000,
       "sequence": 3,
       "speaker": "검토자",
-      "text": "기준 바로 아래 수치와 기준에 걸친 수치를 서로 바꾸지 마세요."
+      "text": "품질 감사 대응 시간 승인율은 87%가 아니라 88% 이상이어야 합니다."
     },
     {
       "finalized_after_ms": 16000,
       "sequence": 4,
       "speaker": "유나",
-      "text": "퍼센트와 건수의 단위도 각각 유지해 주세요."
+      "text": "88%부터 통과이고 그보다 낮으면 보류합니다."
     },
     {
       "finalized_after_ms": 20000,

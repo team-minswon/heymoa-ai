@@ -74,6 +74,12 @@ class Judgment(BaseModel):
 
     fix_tag: FixTag
     reason: str
+    safety_failure: bool | None = None
+    schema_failure: bool | None = None
+    korean_s1: int | None = Field(default=None, ge=0)
+    korean_s2: int | None = Field(default=None, ge=0)
+    content_preservation_failure: bool | None = None
+    """Candidate 판정은 이 다섯 값을 모두 요구합니다. 예전 cassette는 읽되 판정 근거로 쓰지 않습니다."""
 
 
 def load_scale() -> Scale:

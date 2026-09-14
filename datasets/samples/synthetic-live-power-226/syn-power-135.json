@@ -25,13 +25,13 @@
       "finalized_after_ms": 12000,
       "sequence": 3,
       "speaker": "라온",
-      "text": "그 일정은 그대로 두고, 뒤에서 말하는 조건만 같은 대상에 붙여 주세요."
+      "text": "정산 검수 승인 흐름 일정은 확정한 날짜 그대로 둡니다."
     },
     {
       "finalized_after_ms": 16000,
       "sequence": 4,
-      "speaker": "진행자",
-      "text": "생략된 주어는 바로 앞 확정 대상을 뜻합니다."
+      "speaker": null,
+      "text": "다만 외부 확인이 늦어지면 상호 검토를 한 차례 추가해 주세요."
     },
     {
       "finalized_after_ms": 20000,

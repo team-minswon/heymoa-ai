@@ -13,7 +13,10 @@ import yaml
 from benchmarks.datasets.loading import TranscriptSession
 from benchmarks.experiment.candidate_binding import output_schema_of
 from benchmarks.experiment.candidate_power import PowerPlan, power_at
-from benchmarks.experiment.candidate_sources import discover_source_closure
+from benchmarks.experiment.candidate_sources import (
+    discover_source_closure,
+    runtime_source_dependencies,
+)
 from benchmarks.live.expectations import SessionExpectation
 from heymoa.infrastructure.policies.loading import load_policies
 
@@ -89,7 +92,7 @@ _CONTEXTS = (
     "speakerless-turn",
     "long-context",
     "multiple-candidates",
-    "elliptical-subject",
+    "omitted-subject",
     "numeric-boundary",
     "negated-proposal",
     "late-correction",
@@ -277,21 +280,27 @@ def _context_lines(
             ),
             (owner, "후보 두 개를 각각 결정으로 만들지 말고 최종 선택만 기다려 주세요."),
         ],
-        "elliptical-subject": [
-            (owner, "그 일정은 그대로 두고, 뒤에서 말하는 조건만 같은 대상에 붙여 주세요."),
-            ("진행자", "생략된 주어는 바로 앞 확정 대상을 뜻합니다."),
+        "omitted-subject": [
+            (owner, f"{topic} 일정은 확정한 날짜 그대로 둡니다."),
+            (None, "다만 외부 확인이 늦어지면 상호 검토를 한 차례 추가해 주세요."),
         ],
         "numeric-boundary": [
-            ("검토자", "기준 바로 아래 수치와 기준에 걸친 수치를 서로 바꾸지 마세요."),
-            (owner, "퍼센트와 건수의 단위도 각각 유지해 주세요."),
+            (
+                "검토자",
+                f"{topic} 승인율은 {79 + number % 9}%가 아니라 {80 + number % 9}% 이상이어야 합니다.",
+            ),
+            (owner, f"{80 + number % 9}%부터 통과이고 그보다 낮으면 보류합니다."),
         ],
         "negated-proposal": [
             ("검토자", f"{nearby} 작업을 함께 처리하자는 제안은 확정하지 않았습니다."),
             (owner, "부정된 제안은 결정이나 액션으로 만들지 마세요."),
         ],
         "late-correction": [
-            ("진행자", "중간에 나온 정정 후보는 보류하고 마지막 명시적 정정을 따르겠습니다."),
-            ("검토자", "마지막 발화 전까지는 기존 확정값을 유지합니다."),
+            (
+                owner,
+                f"{topic} 마감은 우선 10월 {(number + 10) % 24 + 1}일로 고치겠습니다.",
+            ),
+            ("검토자", "방금 날짜 정정은 보류합니다. 마지막 확정 발화를 기다리겠습니다."),
         ],
         "mixed-register": [
             (owner, "이건 그대로 가죠. 다만 이 말만으로 새 조건이 생긴 것은 아닙니다."),
@@ -445,6 +454,7 @@ def _case(number: int) -> tuple[dict[str, Any], dict[str, Any], dict[str, str | 
             )
         )
         lines.append(_line(final_sequence, final_speaker, f"확인된 답을 말씀드립니다. {after}"))
+    _require_semantic_context(context, lines)
     session = {
         "dataset": DATASET,
         "meeting_type": "synthetic_team_meeting",
@@ -481,8 +491,42 @@ def _case(number: int) -> tuple[dict[str, Any], dict[str, Any], dict[str, str | 
         "source_meeting_id": f"synthetic-meeting-{number:03d}",
         "source_project_id": f"synthetic-project-{number:03d}",
         "utterance_count": len(lines),
+        "semantic_structure_sha256": _semantic_structure_sha(context, lines),
     }
     return session, expectation, metadata
+
+
+def _require_semantic_context(context: str, lines: list[dict[str, Any]]) -> None:
+    """설명문 대신 실제 경계 입력이 들어갔는지 생성 시점에 검사합니다."""
+    texts = [str(line["text"]) for line in lines]
+    if context == "numeric-boundary" and not any(
+        "%" in text and "아니라" in text and "이상" in text for text in texts
+    ):
+        raise ValueError("numeric-boundary가 실제 수치 경계를 담지 않았습니다")
+    if context == "omitted-subject" and not any(
+        line["speaker"] is None and "외부 확인이 늦어지면" in str(line["text"]) for line in lines
+    ):
+        raise ValueError("omitted-subject가 실제 주어 생략 조건문을 담지 않았습니다")
+    if context == "late-correction" and not (
+        any("고치겠습니다" in text for text in texts)
+        and any("정정은 보류" in text for text in texts)
+    ):
+        raise ValueError("late-correction이 실제 중간 정정과 보류를 담지 않았습니다")
+
+
+def _semantic_structure_sha(context: str, lines: list[dict[str, Any]]) -> str:
+    body = {
+        "context": context,
+        "speakers": [line["speaker"] is None for line in lines],
+        "operators": [
+            token
+            for line in lines
+            for token in ("아니라", "이상", "늦어지면", "고치겠습니다", "보류")
+            if token in str(line["text"])
+        ],
+    }
+    canonical = json.dumps(body, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode()).hexdigest()
 
 
 def _final(
@@ -555,6 +599,7 @@ def _generate_dataset() -> tuple[dict[str, list[dict[str, str]]], dict[str, Any]
                 "primary_kind": metadata["primary_kind"],
                 "primary_operation": metadata["primary_operation"],
                 "semantic_operation": metadata["semantic_operation"],
+                "semantic_structure_sha256": metadata["semantic_structure_sha256"],
                 "scenario_family": metadata["scenario_family"],
                 "session_id": case_id,
                 "source_meeting_id": metadata["source_meeting_id"],
@@ -604,6 +649,9 @@ def _structure_report(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "cases": len(rows),
         "unique_scenario_families": len({row["scenario_family"] for row in rows}),
         "unique_normalized_templates": len({row["normalized_template_sha256"] for row in rows}),
+        "unique_semantic_structure_signatures": len(
+            {row["semantic_structure_sha256"] for row in rows}
+        ),
         "primary_kind_counts": dict(
             sorted(Counter(str(row["primary_kind"]) for row in rows).items())
         ),
@@ -616,7 +664,10 @@ def _structure_report(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "multi_batch_cases": sum(int(row["utterance_count"]) > 6 for row in rows),
         "long_context_cases": sum(int(row["utterance_count"]) > 40 for row in rows),
         "speakerless_turn_cases": sum(int(row["unlabelled_utterances"]) > 0 for row in rows),
-        "holdout_a_b_overlap": {"normalized_template": 0, "scenario_family": 0},
+        "holdout_a_b_overlap": {
+            "normalized_template": 0,
+            "scenario_family": 0,
+        },
         "limitations": [
             "각 case의 원천 group과 template는 겹치지 않지만 한 생성기가 만든 합성 자료라 실제 조직 회의에 대한 외적 타당성을 입증하지 않습니다.",
             "exact McNemar 검정력은 사전등록한 discordant-pair 가설에만 해당하며 표본의 의미적 독립이나 실제 효과 크기를 보증하지 않습니다.",
@@ -706,6 +757,7 @@ def _write_source_manifest() -> None:
             "benchmarks/grading/rule_checks.py",
             "benchmarks/grading/rubrics/live-batch.yaml",
             "benchmarks/grading/rubrics/scale.yaml",
+            *runtime_source_dependencies(ROOT),
         ],
         "candidate_execution": [
             "benchmarks/experiment/candidate_binding.py",
@@ -728,6 +780,7 @@ def _write_source_manifest() -> None:
         "lockfile": ["uv.lock"],
         "import_closure": list(discover_source_closure(ROOT)),
     }
+    roles = {role: sorted(set(paths)) for role, paths in roles.items()}
     paths = sorted({path for values in roles.values() for path in values})
     manifest = {
         "schema_version": 1,

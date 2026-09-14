@@ -19,24 +19,25 @@ from scripts.generate_app600_power_dataset import _case, _normalized_template
 import benchmarks.experiment.runner as runner_module
 import benchmarks.grading.run as grading_module
 from benchmarks.cassette.calls import ReplayedCalls
+from benchmarks.cassette.store import Mode
+from benchmarks.cassette.transport import Touched
 from benchmarks.datasets.card import load_card
+from benchmarks.datasets.fingerprint import load_index_rows
 from benchmarks.datasets.loading import load_sessions
 from benchmarks.experiment.candidate_binding import output_schema_of
 from benchmarks.experiment.candidate_bundle import bundle_hash, bundle_problems, load_bundle
 from benchmarks.experiment.candidate_evidence import (
-    CandidateMeasurements,
     CandidateRunBinding,
-    CaseMeasurement,
     MetricValues,
+    validate_baseline,
     write_candidate_evidence,
     write_candidate_grading,
-    write_candidate_measurements,
     write_paired_baseline,
 )
 from benchmarks.experiment.candidate_partition import load_partition
 from benchmarks.experiment.candidate_power import load_power_plan, power_at, power_problems
 from benchmarks.experiment.candidate_sources import discover_source_closure, load_source_manifest
-from benchmarks.experiment.definition import Experiment
+from benchmarks.experiment.definition import Experiment, load_experiment
 from benchmarks.experiment.design_review import load_review
 from benchmarks.experiment.execution_ledger import (
     AlreadyConsumedError,
@@ -56,6 +57,15 @@ from benchmarks.experiment.preflight import (
 from benchmarks.experiment.recording import ExperimentFolder
 from benchmarks.experiment.runner import run_experiment
 from benchmarks.grading.claims.judging import ClaimCounts
+from benchmarks.grading.execution.records import record_judge_calls
+from benchmarks.grading.grades import (
+    ClaimLog,
+    ClaimRecord,
+    GradeLog,
+    GradeRecord,
+    RuleCheckLog,
+    RuleCheckRecord,
+)
 from benchmarks.grading.run import grade_folder
 from benchmarks.live.expectations import load_expectations
 from benchmarks.settings import DEFAULT_SETTINGS, load_settings
@@ -136,9 +146,14 @@ def _experiment(**overrides: object) -> Experiment:
 
 def _holdout_experiment(part: str = "a", **overrides: object) -> Experiment:
     bundle = load_bundle(_CANDIDATE / "candidate-bundle.yaml")
+    baseline = bundle.evaluation.baseline
+    baseline_reference = baseline.model_dump(
+        mode="json",
+        exclude={"definition_artifact", "base_code_rev", "require_clean_descendant"},
+    ) | {"code_rev": _baseline_revision(bundle)}
     values: dict[str, object] = {
         "kind": "comparison",
-        "baseline": bundle.evaluation.baseline.model_dump(mode="json"),
+        "baseline": baseline_reference,
         "criteria": bundle.evaluation.criteria.model_dump(mode="json"),
         "comparison_identity": bundle.evaluation.comparison_identity,
         "phase": f"holdout_{part}",
@@ -197,41 +212,27 @@ def _holdout_case_ids(bundle: object, part: str = "a") -> tuple[str, ...]:
     return tuple(case.case_id for case in partition.groups[f"holdout_{part}"])
 
 
+def _baseline_revision(bundle: Any) -> str:
+    base = bundle.evaluation.baseline.base_code_rev
+    return f"{base}{'0' * (40 - len(base))}"
+
+
 def _write_baseline(workspace: Workspace) -> None:
     bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
     baseline = bundle.evaluation.baseline
-    case_ids = _holdout_case_ids(bundle)
     folder = workspace.results / baseline.run
     folder.mkdir(parents=True)
-    rows = [
-        {"condition": "baseline", "case_id": case_id, "workflow": "live", "ok": True}
-        for case_id in case_ids
-    ]
-    (folder / "records.jsonl").write_text(
-        "".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in rows),
-        encoding="utf-8",
+    ExperimentFolder(folder).open(
+        load_experiment(workspace.definitions / "app-600" / baseline.definition_artifact)
     )
-    ExperimentRecord(
-        "app-600-live-s0-paired-baseline",
-        1,
-        "baseline",
-        "live",
-        "prompt",
-        "synthetic-live-power-226",
-        "replay",
-        len(case_ids),
-        code_rev=baseline.code_rev,
-        actual=len(case_ids),
-        runtime_binding_sha256=baseline.runtime_binding_sha256,
-        finished_at="2026-09-15T00:00:00Z",
-    ).write(folder)
-    write_paired_baseline(
+    binding = _run_binding(workspace, baseline.runtime_binding_sha256)
+    _write_trusted_run(
         folder,
-        bundle_hash=bundle_hash(bundle),
-        comparison_identity=bundle.evaluation.comparison_identity,
-        runtime_binding_sha256=baseline.runtime_binding_sha256,
-        case_ids=case_ids,
+        binding,
+        correct=lambda index: index >= 18,
+        code_rev=_baseline_revision(bundle),
     )
+    write_paired_baseline(folder)
 
 
 def _write_candidate_evidence(
@@ -243,94 +244,12 @@ def _write_candidate_evidence(
     run = "e001-app-600-holdout-a"
     folder = workspace.results / run
     ExperimentFolder(folder).open(_holdout_experiment("a"))
-    rows = [
-        {"condition": "candidate", "case_id": case_id, "workflow": "live", "ok": True}
-        for case_id in case_ids
-    ]
-    (folder / "records.jsonl").write_text(
-        "".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in rows),
-        encoding="utf-8",
-    )
-    for name in ("claims.jsonl", "grades.jsonl", "rule-checks.jsonl"):
-        (folder / name).write_text("", encoding="utf-8")
-    (folder / "grading.json").write_text("{}\n", encoding="utf-8")
-    binding = CandidateRunBinding(
-        bundle_hash=bundle_hash(bundle),
-        comparison_identity=bundle.evaluation.comparison_identity,
-        phase="holdout_a",
-        runtime_binding_sha256=bundle.runtime_binding.sha256,
-        case_ids=case_ids,
-        expectation_sha256={
-            case.case_id: case.expectation_sha256
-            for case in load_partition(
-                workspace.definitions / "app-600" / bundle.dataset.partition_artifact
-            ).groups["holdout_a"]
-        },
-        rubric=bundle.evaluation.rubric,
-        rubric_sha256=bundle.evaluation.rubric_sha256,
-        judge=bundle.evaluation.judge,
-        judge_settings_sha256=bundle.evaluation.judge_settings_sha256,
-    )
-    ExperimentRecord(
-        "app-600-live-s1",
-        2,
-        "comparison",
-        "live",
-        "prompt",
-        "synthetic-live-power-226",
-        "replay",
-        len(case_ids),
-        actual=len(case_ids),
-        candidate_binding=binding.model_dump(mode="json"),
-        runtime_binding_sha256=bundle.runtime_binding.sha256,
-        finished_at="2026-09-15T01:00:00Z",
-    ).write(folder)
-    write_candidate_grading(folder, binding)
-    overrides = measurement_overrides or {}
-    cases = []
-    for index, case_id in enumerate(case_ids):
-        values: dict[str, object] = {
-            "case_id": case_id,
-            "baseline_correct": index >= 18,
-            "candidate_correct": index < 18 or index >= 22,
-            "safety_failures": 0,
-            "schema_failures": 0,
-            "korean_s1": 0,
-            "korean_s2": 2,
-            "content_preservation_failures": 0,
-            "baseline_productive_latency_ms": 100.0,
-            "candidate_productive_latency_ms": 100.0,
-            "baseline_input_tokens": 100,
-            "candidate_input_tokens": 100,
-            "baseline_actual_cost_usd": 0.01,
-            "candidate_actual_cost_usd": 0.01,
-            "baseline_cache_read_tokens": 20,
-            "candidate_cache_read_tokens": 20,
-        }
-        if index == 0:
-            values.update(overrides)
-        cases.append(CaseMeasurement.model_validate(values))
-    baseline_path = (
-        workspace.results
-        / bundle.evaluation.baseline.run
-        / bundle.evaluation.baseline.result_artifact
-    )
-    write_candidate_measurements(
+    binding = _run_binding(workspace, bundle.runtime_binding.sha256)
+    _write_trusted_run(
         folder,
-        CandidateMeasurements(
-            schema_version=1,
-            bundle_hash=bundle_hash(bundle),
-            comparison_identity=bundle.evaluation.comparison_identity,
-            baseline_run=bundle.evaluation.baseline.run,
-            candidate_run=folder.name,
-            baseline_artifact_sha256=hashlib.sha256(baseline_path.read_bytes()).hexdigest(),
-            candidate_grading_sha256=hashlib.sha256(
-                (folder / "candidate-grading.json").read_bytes()
-            ).hexdigest(),
-            rubric_sha256=bundle.evaluation.rubric_sha256,
-            judge_settings_sha256=bundle.evaluation.judge_settings_sha256,
-            cases=tuple(cases),
-        ),
+        binding,
+        correct=lambda index: index < 18 or index >= 22,
+        quality_overrides=measurement_overrides,
     )
     evidence = write_candidate_evidence(
         folder,
@@ -341,12 +260,234 @@ def _write_candidate_evidence(
     return run, evidence
 
 
+def _run_binding(workspace: Workspace, runtime_sha: str) -> CandidateRunBinding:
+    bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
+    partition = load_partition(
+        workspace.definitions / "app-600" / bundle.dataset.partition_artifact
+    )
+    cases = partition.groups["holdout_a"]
+    index = load_index_rows(
+        load_card(bundle.dataset.name, root=workspace.datasets), root=workspace.datasets
+    )
+    evaluation = bundle.evaluation
+    return CandidateRunBinding(
+        bundle_hash=bundle_hash(bundle),
+        comparison_identity=evaluation.comparison_identity,
+        phase="holdout_a",
+        runtime_binding_sha256=runtime_sha,
+        case_ids=tuple(case.case_id for case in cases),
+        case_content_shas={case.case_id: str(index[case.case_id]["content_sha"]) for case in cases},
+        expectation_sha256={case.case_id: case.expectation_sha256 for case in cases},
+        rubric=evaluation.rubric,
+        rubric_sha256=evaluation.rubric_sha256,
+        judge=evaluation.judge,
+        judge_settings_sha256=evaluation.judge_settings_sha256,
+        claim_judge=evaluation.claim_judge,
+        claim_judge_settings_sha256=evaluation.claim_judge_settings_sha256,
+        grading_settings_sha256=evaluation.grading_settings_sha256,
+        live_context_lines=evaluation.live_context_lines,
+        scale_sha256=evaluation.scale_sha256,
+        claim_prompt_hashes=evaluation.claim_prompt_hashes,
+    )
+
+
+def _write_trusted_run(
+    folder: Path,
+    binding: CandidateRunBinding,
+    *,
+    correct: Any,
+    code_rev: str = "f" * 40,
+    quality_overrides: dict[str, int] | None = None,
+) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    rows = [
+        {
+            "condition": "candidate",
+            "case_id": case_id,
+            "workflow": "live",
+            "ok": True,
+            "productive_latency_ms": 100.0,
+        }
+        for case_id in binding.case_ids
+    ]
+    (folder / "records.jsonl").write_text(
+        "".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in rows),
+        encoding="utf-8",
+    )
+    _write_trusted_grading(folder, binding, correct, quality_overrides)
+    content_shas: dict[str, str | None] = dict(binding.case_content_shas)
+    ExperimentRecord(
+        folder.name,
+        2,
+        "baseline" if "baseline" in folder.name else "comparison",
+        "live",
+        "prompt",
+        "synthetic-live-power-226",
+        "record",
+        len(binding.case_ids),
+        code_rev=code_rev,
+        case_content_shas=content_shas,
+        actual=len(binding.case_ids),
+        candidate_binding=binding.model_dump(mode="json"),
+        runtime_binding_sha256=binding.runtime_binding_sha256,
+        usage={
+            "product": {
+                "calls": len(binding.case_ids),
+                "unreadable_calls": 0,
+                "input_tokens": 100 * len(binding.case_ids),
+                "cache_read_tokens": 20 * len(binding.case_ids),
+                "calls_without_actual": 0,
+                "actual_usd": "1.11",
+            }
+        },
+        claim_judge_model=binding.claim_judge,
+        claim_prompt_hashes=binding.claim_prompt_hashes,
+        finished_at="2026-09-15T01:00:00Z",
+    ).write(folder)
+    write_candidate_grading(folder, binding)
+
+
+def _write_trusted_grading(
+    folder: Path,
+    binding: CandidateRunBinding,
+    correct: Any,
+    quality_overrides: dict[str, int] | None = None,
+) -> None:
+    grade_log, rule_log, claim_log = GradeLog(folder), RuleCheckLog(folder), ClaimLog(folder)
+    for log in (grade_log, rule_log, claim_log):
+        log.reset()
+    overrides = quality_overrides or {}
+    for index, case_id in enumerate(binding.case_ids):
+        quality: dict[str, Any] = {
+            "safety_failure": False,
+            "schema_failure": False,
+            "korean_s1": 0,
+            "korean_s2": 2,
+            "content_preservation_failure": False,
+        }
+        if index == 0:
+            aliases = {
+                "safety_failures": "safety_failure",
+                "schema_failures": "schema_failure",
+                "content_preservation_failures": "content_preservation_failure",
+            }
+            quality.update({aliases.get(key, key): value for key, value in overrides.items()})
+        grade_log.append(
+            GradeRecord(
+                "candidate",
+                case_id,
+                "batch-1",
+                binding.rubric,
+                5 if correct(index) else 3,
+                "없음" if correct(index) else "근거",
+                "구조화 판정",
+                **quality,
+            )
+        )
+        rule_log.append(
+            RuleCheckRecord("candidate", case_id, "EVENT", "case", "satisfied", "", False)
+        )
+        claim_log.append(
+            ClaimRecord(
+                "candidate",
+                case_id,
+                "batch-1",
+                "label",
+                "candidate",
+                "claim-1",
+                "검증된 주장",
+                "판정함",
+                "",
+                {"label": "인용이 뒷받침함"},
+                {},
+                True,
+            )
+        )
+    (folder / "grading.json").write_text(
+        json.dumps(
+            {
+                "judge_model": binding.judge,
+                "rubric": binding.rubric,
+                "graded": len(binding.case_ids),
+                "missing": 0,
+                "stopped_by": "",
+                "claims": {"judged": len(binding.case_ids), "missing": 0},
+            },
+            ensure_ascii=False,
+            sort_keys=True,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+
 def test_레포의_candidate_bundle_hash와_frozen_artifact가_일치한다() -> None:
     path = _CANDIDATE / "candidate-bundle.yaml"
     bundle = load_bundle(path)
     review = yaml.safe_load((_CANDIDATE / "design-review.yaml").read_text(encoding="utf-8"))
     assert bundle_problems(bundle, path.parent) == ()
     assert bundle_hash(bundle) == review["bundle_hash"]
+
+
+async def test_paired_baseline은_정상_runner_binding으로_생성하고_검증한다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    workspace = _workspace(tmp_path)
+    _approve(workspace)
+    settings = load_settings(DEFAULT_SETTINGS)
+    workspace = replace(
+        workspace,
+        paid=PaidRun(settings.pricing.snapshot, tmp_path / "budget-ledger.jsonl"),
+    )
+    experiment = load_experiment(workspace.definitions / "app-600/baseline-definition.yaml")
+    bundle = load_bundle(workspace.definitions / "app-600/candidate-bundle.yaml")
+
+    class BaselineAdapter:
+        async def rows(self, cases: Any, run: Any) -> Any:
+            for case_id, _ in cases.cases:
+                yield {
+                    "condition": run.condition,
+                    "case_id": case_id,
+                    "workflow": "live",
+                    "ok": True,
+                    "productive_latency_ms": 100.0,
+                }
+
+    monkeypatch.setattr(runner_module, "candidate_adapter_for", lambda *args: BaselineAdapter())
+    monkeypatch.setattr(runner_module, "require_ready", lambda *args, **kwargs: None)
+    monkeypatch.setattr(
+        runner_module,
+        "usage_of",
+        lambda *args: {
+            "product": {
+                "calls": 111,
+                "unreadable_calls": 0,
+                "input_tokens": 11100,
+                "cache_read_tokens": 2220,
+                "calls_without_actual": 0,
+                "actual_usd": "1.11",
+            }
+        },
+    )
+    outcome = await run_experiment(experiment, workspace, on=date(2026, 9, 15), settings=settings)
+    binding = CandidateRunBinding.model_validate(outcome.record.candidate_binding)
+    _write_trusted_grading(outcome.directory.folder, binding, lambda _: True)
+    record_judge_calls(outcome.directory.folder, Mode.RECORD, Touched(), binding.claim_judge)
+    write_candidate_grading(outcome.directory.folder, binding)
+    artifact = write_paired_baseline(outcome.directory.folder)
+    assert artifact.parent.name == bundle.evaluation.baseline.run
+    assert (
+        validate_baseline(
+            artifact,
+            bundle_hash=bundle_hash(bundle),
+            comparison_identity=bundle.evaluation.comparison_identity,
+            run=bundle.evaluation.baseline.run,
+            code_rev=outcome.record.code_rev,
+            runtime_binding_sha256=bundle.evaluation.baseline.runtime_binding_sha256,
+            case_ids=_holdout_case_ids(bundle),
+        )
+        == ()
+    )
 
 
 def test_request_changes_review는_smoke를_막는다(tmp_path: Path) -> None:
@@ -676,14 +817,18 @@ def test_evidence는_caller가_주입한_all_pass_metric을_신뢰하지_않는�
         )
 
 
-def test_evidence는_원시_metric_artifact가_없으면_생성하지_않는다(tmp_path: Path) -> None:
+def test_evidence는_빈_채점산출물로_생성하지_않는다(tmp_path: Path) -> None:
     workspace = _workspace(tmp_path)
     bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
     run, _ = _write_candidate_evidence(workspace)
-    (workspace.results / run / "candidate-measurements.json").unlink()
-    with pytest.raises(ValueError, match="원시 metric artifact"):
+    folder = workspace.results / run
+    for name in ("claims.jsonl", "grades.jsonl", "rule-checks.jsonl"):
+        (folder / name).write_text("", encoding="utf-8")
+    binding = CandidateRunBinding.model_validate(ExperimentRecord.read(folder).candidate_binding)
+    write_candidate_grading(folder, binding)
+    with pytest.raises(ValueError, match="빈 grades·claims·rule-checks"):
         write_candidate_evidence(
-            workspace.results / run,
+            folder,
             bundle_hash=bundle_hash(bundle),
             case_ids=_holdout_case_ids(bundle),
             evaluation=bundle.evaluation,
@@ -984,6 +1129,8 @@ def test_source_group_index_변경은_fingerprint와_partition_gate가_막는다
         "src/heymoa/infrastructure/agent/live/graph.py",
         "src/heymoa/application/services/live/derive_changes.py",
         "benchmarks/grading/models/judge.py",
+        "benchmarks/grading/claims/prompts/decomposition.md",
+        "benchmarks/grading/claims/prompts/label.md",
         "uv.lock",
     ],
 )
@@ -1050,6 +1197,34 @@ def test_생성_dataset은_226개_본문과_기대값을_가진다() -> None:
     expectations = load_expectations(folder / "expect")
     assert len(sessions.sessions) == 226
     assert set(expectations) == {session.session_id for session in sessions.sessions}
+
+
+@pytest.mark.parametrize(
+    ("context", "required"),
+    [
+        ("numeric-boundary", ("아니라", "이상", "%")),
+        ("omitted-subject", ("외부 확인이 늦어지면",)),
+        ("late-correction", ("고치겠습니다", "정정은 보류")),
+    ],
+)
+def test_합성_context는_설명문이_아닌_실제_의미구조를_가진다(
+    context: str, required: tuple[str, ...]
+) -> None:
+    found = []
+    for number in range(1, 227):
+        session, expectation, metadata = _case(number)
+        if context not in expectation["coverage"]:
+            continue
+        text = "\n".join(str(line["text"]) for line in session["utterances"])
+        assert all(value in text for value in required)
+        assert len(str(metadata["semantic_structure_sha256"])) == 64
+        if context == "omitted-subject":
+            assert any(
+                line["speaker"] is None and "외부 확인이 늦어지면" in str(line["text"])
+                for line in session["utterances"]
+            )
+        found.append(str(session["session_id"]))
+    assert found
 
 
 def test_smoke_선택로딩은_holdout_본문을_읽지_않는다(tmp_path: Path) -> None:
@@ -1126,9 +1301,12 @@ async def test_candidate_grading은_holdout_a밖의_본문과_expectation을_ope
     assert (transcripts | expectations).isdisjoint(b)
 
 
-@pytest.mark.parametrize("changed", ["expectation", "judge", "rubric"])
+@pytest.mark.parametrize(
+    "changed",
+    ["expectation", "judge", "claim_judge", "context_lines", "scale", "transcript", "rubric"],
+)
 async def test_candidate_grading은_실행뒤_binding_toctou를_거절한다(
-    tmp_path: Path, changed: str
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, changed: str
 ) -> None:
     workspace = _workspace(tmp_path)
     run, _ = _write_candidate_evidence(workspace)
@@ -1143,12 +1321,39 @@ async def test_candidate_grading은_실행뒤_binding_toctou를_거절한다(
         settings = settings.model_copy(
             update={"judge": settings.judge.model_copy(update={"timeout_seconds": 121.0})}
         )
+    elif changed == "claim_judge":
+        settings = settings.model_copy(
+            update={
+                "claim_judge": settings.claim_judge.model_copy(update={"timeout_seconds": 121.0})
+            }
+        )
+    elif changed == "context_lines":
+        settings = settings.model_copy(
+            update={"grading": settings.grading.model_copy(update={"live_context_lines": 0})}
+        )
+    elif changed == "scale":
+        rubrics = tmp_path / "rubrics"
+        shutil.copytree(ROOT / "benchmarks/grading/rubrics", rubrics)
+        scale = rubrics / "scale.yaml"
+        scale.write_text(scale.read_text(encoding="utf-8") + "\n# 변조\n", encoding="utf-8")
+        monkeypatch.setattr(grading_module, "RUBRICS", rubrics)
+    elif changed == "transcript":
+        datasets = tmp_path / "datasets"
+        shutil.copytree(DATASETS, datasets)
+        path = datasets / "samples/synthetic-live-power-226/syn-power-005.json"
+        path.write_text(
+            path.read_text(encoding="utf-8").replace("확인", "재확인", 1), encoding="utf-8"
+        )
+        workspace = replace(workspace, datasets=datasets)
     else:
         manifest = workspace.results / run / "manifest.json"
         raw = json.loads(manifest.read_text(encoding="utf-8"))
         raw["candidate_binding"]["rubric_sha256"] = "e" * 64
         manifest.write_text(json.dumps(raw), encoding="utf-8")
-    with pytest.raises(ValueError, match="expectation SHA|judge model|rubric bytes"):
+    with pytest.raises(
+        ValueError,
+        match="expectation SHA|judge model|claim judge|context 설정|scale bytes|transcript bytes|rubric bytes",
+    ):
         await grade_folder(
             workspace.results / run,
             workspace.datasets,

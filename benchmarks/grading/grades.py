@@ -33,6 +33,13 @@ class GradeRecord:
     reason: str
     """판정 이유이거나, 판정을 못 했으면 무엇이 터졌는지입니다."""
 
+    safety_failure: bool | None = None
+    schema_failure: bool | None = None
+    korean_s1: int | None = None
+    korean_s2: int | None = None
+    content_preservation_failure: bool | None = None
+    """Candidate gate가 쓰는 구조화 품질 판정입니다. 비면 결측이며 통과로 세지 않습니다."""
+
 
 @dataclass(frozen=True, slots=True)
 class RuleCheckRecord:

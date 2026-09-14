@@ -142,6 +142,7 @@ class CandidateBundle(BaseModel):
             self.dataset.structure_artifact,
             self.power.artifact,
             self.runtime_binding.source_manifest,
+            self.evaluation.baseline.definition_artifact,
         }
         if missing := sorted(required_artifacts - frozen):
             raise ValueError(f"동결 목록에 dataset/power artifact가 없습니다: {', '.join(missing)}")

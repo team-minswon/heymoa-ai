@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from benchmarks.experiment.candidate_bundle_phase import ExperimentPhase
@@ -30,9 +31,11 @@ class FrozenBaseline(BaseModel):
 
     lane: str = Field(pattern="^live$")
     run: str = Field(min_length=1)
-    code_rev: str = Field(pattern=r"^[0-9a-f]{7,40}$")
+    base_code_rev: str = Field(pattern=r"^[0-9a-f]{7,40}$")
+    require_clean_descendant: bool
     runtime_binding_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     result_artifact: str = Field(pattern=r"^[A-Za-z0-9._-]+\.json$")
+    definition_artifact: str = Field(pattern=r"^[A-Za-z0-9._/-]+\.yaml$")
 
 
 class EvaluationCriteria(BaseModel):
@@ -69,6 +72,12 @@ class EvaluationBinding(BaseModel):
     rubric_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     judge: str = Field(min_length=1)
     judge_settings_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    claim_judge: str = Field(min_length=1)
+    claim_judge_settings_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    grading_settings_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    live_context_lines: int = Field(gt=0)
+    scale_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    claim_prompt_hashes: dict[str, str] = Field(min_length=1)
     thresholds: tuple[Threshold, ...] = Field(min_length=1)
     comparison_identity: str = Field(pattern=r"^[0-9a-f]{64}$")
 
@@ -113,11 +122,17 @@ def evaluation_problems(
         return ()
     expected = bundle.evaluation
     problems = []
+    if experiment.kind is Kind.BASELINE:
+        return tuple(_baseline_definition_problems(experiment, expected, bundle_root))
     if experiment.kind is not Kind.COMPARISON:
         problems.append("holdout은 kind=comparison인 paired 비교 실험이어야 합니다")
     if experiment.baseline is None:
         problems.append("holdout은 동결된 paired baseline을 가리켜야 합니다")
-    elif experiment.baseline.model_dump(mode="json") != expected.baseline.model_dump(mode="json"):
+    elif experiment.baseline.model_dump(
+        mode="json", exclude={"code_rev"}
+    ) != expected.baseline.model_dump(
+        mode="json", exclude={"definition_artifact", "base_code_rev", "require_clean_descendant"}
+    ):
         problems.append("holdout paired baseline이 bundle 동결값과 다릅니다")
     if experiment.criteria is None:
         problems.append("holdout은 동결된 criteria를 가져야 합니다")
@@ -126,6 +141,8 @@ def evaluation_problems(
     if experiment.comparison_identity != expected.comparison_identity:
         problems.append("holdout rubric·judge·threshold comparison identity가 동결값과 다릅니다")
     if experiment.phase is ExperimentPhase.HOLDOUT_A:
+        if experiment.baseline is None:
+            return tuple(problems)
         partition = load_partition(bundle_root / bundle.dataset.partition_artifact)
         case_ids = tuple(case.case_id for case in phase_cases(partition, experiment.phase))
         baseline = expected.baseline
@@ -135,7 +152,7 @@ def evaluation_problems(
                 bundle_hash=_bundle_hash(bundle),
                 comparison_identity=expected.comparison_identity,
                 run=baseline.run,
-                code_rev=baseline.code_rev,
+                code_rev=experiment.baseline.code_rev,
                 runtime_binding_sha256=baseline.runtime_binding_sha256,
                 case_ids=case_ids,
             )
@@ -143,6 +160,23 @@ def evaluation_problems(
     if experiment.phase is ExperimentPhase.HOLDOUT_B:
         problems.extend(_holdout_a_decision_problems(bundle, ledger_path, results, bundle_root))
     return tuple(problems)
+
+
+def _baseline_definition_problems(
+    experiment: Experiment, expected: EvaluationBinding, bundle_root: Path
+) -> list[str]:
+    baseline = expected.baseline
+    try:
+        frozen = Experiment.model_validate(
+            yaml.safe_load((bundle_root / baseline.definition_artifact).read_text(encoding="utf-8"))
+        )
+    except (OSError, ValueError) as error:
+        return [f"paired baseline 정의를 읽지 못했습니다: {error}"]
+    if experiment != frozen:
+        return ["paired baseline 실행 정의가 동결된 정규 정의와 다릅니다"]
+    if experiment.name not in baseline.run:
+        return ["paired baseline run 이름이 정상 runner 폴더 이름과 연결되지 않습니다"]
+    return []
 
 
 def _holdout_a_decision_problems(

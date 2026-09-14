@@ -2,6 +2,8 @@
 
 import hashlib
 import json
+import shutil
+import subprocess
 from pathlib import Path
 
 import yaml
@@ -19,7 +21,10 @@ from benchmarks.experiment.candidate_partition import load_partition, phase_case
 from benchmarks.experiment.candidate_power import load_power_plan, power_problems
 from benchmarks.experiment.candidate_sources import load_source_manifest, source_problems
 from benchmarks.experiment.definition import Condition, Experiment
+from benchmarks.experiment.manifest import prompt_hashes
 from benchmarks.experiment.overrides import apply_overrides, with_prompt_files
+from benchmarks.grading.claims.templates import claim_prompt_texts
+from benchmarks.grading.models.rubric import RUBRICS
 from benchmarks.settings import BenchmarkSettings
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.infrastructure.agent.live.model_io.output import build_output_schema
@@ -118,6 +123,8 @@ def candidate_run_binding(
     bundle: CandidateBundle,
     bundle_root: Path,
     settings: BenchmarkSettings,
+    case_content_shas: dict[str, str | None],
+    runtime_binding_sha256: str,
 ) -> dict[str, object]:
     """실행·채점이 다시 대조할 phase별 승인값을 manifest에 싣습니다."""
     selected = phase_cases(
@@ -128,13 +135,22 @@ def candidate_run_binding(
         "bundle_hash": _bundle_hash(bundle),
         "comparison_identity": evaluation.comparison_identity,
         "phase": experiment.phase.value if experiment.phase is not None else "",
-        "runtime_binding_sha256": bundle.runtime_binding.sha256,
+        "runtime_binding_sha256": runtime_binding_sha256,
         "case_ids": [case.case_id for case in selected],
+        "case_content_shas": {
+            case.case_id: case_content_shas.get(case.case_id) for case in selected
+        },
         "expectation_sha256": {case.case_id: case.expectation_sha256 for case in selected},
         "rubric": evaluation.rubric,
         "rubric_sha256": evaluation.rubric_sha256,
         "judge": evaluation.judge,
         "judge_settings_sha256": evaluation.judge_settings_sha256,
+        "claim_judge": evaluation.claim_judge,
+        "claim_judge_settings_sha256": evaluation.claim_judge_settings_sha256,
+        "grading_settings_sha256": evaluation.grading_settings_sha256,
+        "live_context_lines": evaluation.live_context_lines,
+        "scale_sha256": evaluation.scale_sha256,
+        "claim_prompt_hashes": evaluation.claim_prompt_hashes,
     }
 
 
@@ -167,7 +183,15 @@ def problems_of(
     except (KeyError, OSError, ValueError) as error:
         problems.append(f"candidate runtime binding을 계산하지 못했습니다: {error}")
     else:
-        problems.extend(_runtime_problems(bundle.runtime_binding, actual))
+        expected_runtime = (
+            bundle.evaluation.baseline.runtime_binding_sha256
+            if experiment.kind.value == "baseline"
+            else bundle.runtime_binding.sha256
+        )
+        if actual.sha256 != expected_runtime:
+            problems.append("candidate runtime binding hash가 승인 binding과 다릅니다")
+        if experiment.kind.value != "baseline":
+            problems.extend(_runtime_problems(bundle.runtime_binding, actual))
     rubric = Path(__file__).parents[1] / "grading" / "rubrics" / f"{bundle.evaluation.rubric}.yaml"
     if (
         not rubric.is_file()
@@ -179,9 +203,54 @@ def problems_of(
         or _sha(settings.judge.model_dump(mode="json")) != bundle.evaluation.judge_settings_sha256
     ):
         problems.append("candidate judge model·settings가 승인 binding과 다릅니다")
+    if (
+        settings.claim_judge.model != bundle.evaluation.claim_judge
+        or _sha(settings.claim_judge.model_dump(mode="json"))
+        != bundle.evaluation.claim_judge_settings_sha256
+    ):
+        problems.append("candidate claim judge model·settings가 승인 binding과 다릅니다")
+    if (
+        _sha(settings.grading.model_dump(mode="json")) != bundle.evaluation.grading_settings_sha256
+        or settings.grading.live_context_lines != bundle.evaluation.live_context_lines
+    ):
+        problems.append("candidate grading context 설정이 승인 binding과 다릅니다")
+    scale = RUBRICS / "scale.yaml"
+    if (
+        not scale.is_file()
+        or hashlib.sha256(scale.read_bytes()).hexdigest() != bundle.evaluation.scale_sha256
+    ):
+        problems.append("candidate grading scale bytes가 승인 binding과 다릅니다")
+    if prompt_hashes(claim_prompt_texts()) != bundle.evaluation.claim_prompt_hashes:
+        problems.append("candidate claim prompt bytes가 승인 binding과 다릅니다")
     if experiment.experimental_lane in bundle.retrieval.required_lanes:
         problems.append("live retrieval lane을 실행할 실제 index-backed adapter와 증거가 없습니다")
+    if experiment.kind.value == "baseline" and not _is_clean_descendant(
+        repo, bundle.evaluation.baseline.base_code_rev
+    ):
+        problems.append(
+            "paired baseline은 동결한 clean base revision의 descendant에서 실행해야 합니다"
+        )
     return tuple(problems)
+
+
+def _is_clean_descendant(repo: Path, base_rev: str) -> bool:
+    git = shutil.which("git")
+    if git is None:
+        return False
+    try:
+        found = subprocess.run(  # noqa: S603
+            [git, "-C", str(repo), "merge-base", "--is-ancestor", base_rev, "HEAD"],
+            capture_output=True,
+            check=False,
+        )
+        dirty = subprocess.run(  # noqa: S603
+            [git, "-C", str(repo), "status", "--porcelain"],
+            capture_output=True,
+            check=True,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return found.returncode == 0 and not dirty
 
 
 def _dataset_problems(

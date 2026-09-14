@@ -56,7 +56,7 @@ decision_inputs:
   - mandatory_invariant_violations
 holdout_evaluation:
   binding: candidate-bundle.yaml#evaluation
-  comparison_identity: 738293cf1998578b63c4bc34513ef5e34b9793374c34d23aed1294f20740b494
+  comparison_identity: 4eea942b8892947d9cda5d026311b6c2d8e379d51680801196a47b6f1a534e17
   a_terminal_decisions: [PROVISIONAL_ADOPT, REDESIGN_REQUIRED]
   b_requires: PROVISIONAL_ADOPT
   redesign_required_effect: current_bundle_b_remains_locked
@@ -75,7 +75,8 @@ holdout_evaluation:
     - exact_case_ids
     - result_artifact_bytes_sha
     - judge_and_rubric_binding
-    - exact_case_raw_correctness_safety_schema_korean_preservation_latency_token_cost_cache
+    - records_grades_claims_rule_checks_grading_manifest_provider_usage
+    - empty_or_partial_grading_is_blocked
     - baseline_and_grading_artifact_sha
     - no_caller_supplied_aggregate_metrics
     - eleven_computed_thresholds

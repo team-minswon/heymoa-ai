@@ -42,6 +42,11 @@ sequenceDiagram
 21. AST import closure가 index·server snapshot·live client·grading context/seats·DTO validator를 포함하고 누락을 자동 검출하는가
 22. 같은 111개 case의 성공·canonical bytes SHA·code revision·runtime binding baseline이 없으면 A 예약 전에 차단되는가
 23. 11개 metric을 case별 raw correctness·품질·latency·usage와 baseline/grading bytes에서 코드로 산정하며 호출자 all-pass aggregate 주입을 거절하는가
+24. 호출자가 `CandidateMeasurements`나 case metric을 넘길 API가 없고, 빈 grades·claims·rule-checks·grading 또는 불완전 provider usage가 evidence 생성을 막는가
+25. `baseline-definition.yaml`의 S0 lane·runtime binding을 정상 runner가 manifest에 남기며 paired baseline writer가 revision·runtime hash를 호출자에게서 받지 않는가
+26. runtime-loaded `decomposition.md`·`label.md`를 포함한 claim prompt와 `scale.yaml`이 source manifest 및 grading binding에 들어가 bytes 변조를 막는가
+27. grading 직전에 claim judge·context lines·phase transcript content SHA를 다시 대조해 임의 judge, `live_context_lines=0`, transcript 교체를 거절하는가
+28. numeric boundary·omitted subject·late correction이 각각 실제 비교 수치·주어 없는 조건문·중간 정정 뒤 보류 발화로 구현됐는가
 
 결론은 `design-review.yaml`의 `status`를 `APPROVE` 또는 `REQUEST_CHANGES`로 바꾸고,
 `holdout_a_exposure`는 `ENFORCE_SINGLE`만 허용됩니다.

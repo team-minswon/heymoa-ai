@@ -85,22 +85,34 @@ holdout_evaluation:
   redesign_required: current_bundle_b_remains_locked
   paired_baseline:
     cases: exact_same_111_case_ids
+    definition: baseline-definition.yaml
+    producer: normal_runner_then_candidate_grading
+    revision_policy: clean_descendant_of_d4b7cecd_with_actual_full_sha_in_artifact
     per_case_success_and_canonical_bytes_sha: required
     gate_order: baseline_artifact_validation_before_holdout_reservation
   evidence:
     location: same_run_under_results
     successful_finished_run_exact_match: required
     result_artifact_bytes_sha: required
-    raw_measurements: candidate-measurements.json
-    raw_measurement_granularity: exact_same_111_cases
-    raw_binding: [baseline_artifact_sha, candidate_grading_sha, judge_sha, rubric_sha]
+    trusted_inputs: [records.jsonl, grades.jsonl, claims.jsonl, rule-checks.jsonl, grading.json, manifest.json, provider_usage]
+    trusted_input_granularity: exact_same_111_cases
+    empty_or_partial_grading: block_evidence_creation
     caller_supplied_aggregate_metrics: forbidden
     thresholds_computed_in_code: 11
     provisional_adopt: all_hard_gates_pass
     redesign_required: any_gate_fails
   grading_binding:
     source: runner_manifest
-    verifies: [expectation_sha, rubric_sha, judge_settings_sha, comparison_identity]
+    verifies:
+      - expectation_sha
+      - transcript_case_content_shas
+      - rubric_sha
+      - scale_sha
+      - judge_settings_sha
+      - claim_judge_settings_sha
+      - claim_prompt_hashes
+      - live_context_lines
+      - comparison_identity
     artifact: candidate-grading.json
 korean_rubric:
   artifact: korean-rubric.yaml

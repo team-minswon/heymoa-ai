@@ -24,14 +24,14 @@
     {
       "finalized_after_ms": 12000,
       "sequence": 3,
-      "speaker": "진행자",
-      "text": "중간에 나온 정정 후보는 보류하고 마지막 명시적 정정을 따르겠습니다."
+      "speaker": "유나",
+      "text": "실험 분석 고객 안내 마감은 우선 10월 19일로 고치겠습니다."
     },
     {
       "finalized_after_ms": 16000,
       "sequence": 4,
       "speaker": "검토자",
-      "text": "마지막 발화 전까지는 기존 확정값을 유지합니다."
+      "text": "방금 날짜 정정은 보류합니다. 마지막 확정 발화를 기다리겠습니다."
     },
     {
       "finalized_after_ms": 20000,

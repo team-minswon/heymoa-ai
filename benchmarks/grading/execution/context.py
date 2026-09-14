@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from benchmarks.budget.meter import Budget, Meter
+from benchmarks.datasets.fingerprint import content_sha_of
 from benchmarks.experiment.adapters import CASE_LOADERS, CASE_SELECTORS
 from benchmarks.experiment.candidate_evidence import CandidateRunBinding
 from benchmarks.experiment.definition import Experiment, load_experiment
@@ -28,6 +29,7 @@ class Graded:
     rows: tuple[Row, ...]
     grading: GradingSettings
     candidate_binding: CandidateRunBinding | None = None
+    case_content_shas: dict[str, str | None] | None = None
 
     @property
     def rubric(self) -> str:
@@ -66,6 +68,15 @@ def load_graded(folder: Path, datasets: Path, grading: GradingSettings) -> Grade
     rows = directory.rows()
     if binding is not None and {str(row.get("case_id")) for row in rows} != set(binding.case_ids):
         raise ValueError("candidate grading records가 동결된 phase case IDs와 다릅니다")
+    if binding is not None:
+        if record.case_content_shas != binding.case_content_shas:
+            raise ValueError("candidate grading manifest의 transcript case_content_shas가 다릅니다")
+        samples = datasets / "samples" / experiment.dataset
+        actual = {
+            case_id: content_sha_of(samples / f"{case_id}.json") for case_id in binding.case_ids
+        }
+        if actual != binding.case_content_shas:
+            raise ValueError("candidate grading transcript bytes가 실행 binding과 다릅니다")
     return Graded(
         folder=folder,
         experiment=experiment,
@@ -74,6 +85,7 @@ def load_graded(folder: Path, datasets: Path, grading: GradingSettings) -> Grade
         rows=rows,
         grading=grading,
         candidate_binding=binding,
+        case_content_shas=record.case_content_shas,
     )
 
 

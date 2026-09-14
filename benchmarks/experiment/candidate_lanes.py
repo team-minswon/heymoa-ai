@@ -34,11 +34,16 @@ class _Lane:
 
 
 _LANES = {
+    "live.s0": _Lane(
+        Workflow.LIVE,
+        LiveAdapter(),
+        "배포 정책을 그대로 쓰는 paired live 기준선",
+    ),
     "live.s1": _Lane(
         Workflow.LIVE,
         LiveAdapter(),
         "candidate compiled prompt를 쓰는 단일 structured live classification",
-    )
+    ),
 }
 
 

@@ -12,6 +12,7 @@ __all__ = [
     "discover_source_closure",
     "load_source_manifest",
     "source_problems",
+    "runtime_source_dependencies",
 ]
 
 _REQUIRED_ROLES = {
@@ -36,6 +37,12 @@ _ENTRYPOINTS = (
     "src/heymoa/infrastructure/persistence/search/proposal_index.py",
     "src/heymoa/infrastructure/server/live_client.py",
     "src/heymoa/infrastructure/server/schemas/live.py",
+)
+
+_RUNTIME_GLOBS = (
+    "benchmarks/grading/claims/prompts/*.md",
+    "benchmarks/grading/claims/prompts/*.yaml",
+    "benchmarks/grading/rubrics/*.yaml",
 )
 
 
@@ -92,7 +99,21 @@ def source_problems(manifest: SourceManifest, repo: Path) -> tuple[str, ...]:
     declared = {item.path for item in manifest.files}
     if missing := sorted(set(discover_source_closure(repo)) - declared):
         problems.append(f"source manifest import closure가 빠졌습니다: {', '.join(missing)}")
+    if missing := sorted(set(runtime_source_dependencies(repo)) - declared):
+        problems.append(f"source manifest runtime dependency가 빠졌습니다: {', '.join(missing)}")
     return tuple(problems)
+
+
+def runtime_source_dependencies(repo: Path) -> tuple[str, ...]:
+    """코드 import가 아닌 파일 로딩으로 소비하는 채점 prompt·설정을 열거합니다."""
+    return tuple(
+        sorted(
+            path.relative_to(repo).as_posix()
+            for pattern in _RUNTIME_GLOBS
+            for path in repo.glob(pattern)
+            if path.is_file()
+        )
+    )
 
 
 def discover_source_closure(repo: Path) -> tuple[str, ...]:

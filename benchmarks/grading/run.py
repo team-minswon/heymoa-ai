@@ -17,8 +17,10 @@ from benchmarks.cassette.calls import ModelCalls, calls_for
 from benchmarks.cassette.store import Mode
 from benchmarks.cassette.transport import Gateway, Touched
 from benchmarks.experiment.candidate_evidence import write_candidate_grading
+from benchmarks.experiment.manifest import prompt_hashes
 from benchmarks.experiment.recording import ExperimentFolder, Row
 from benchmarks.grading.claims.judging import ClaimCounts, ClaimSeat, judge_claims
+from benchmarks.grading.claims.templates import claim_prompt_texts
 from benchmarks.grading.execution.context import Graded, GradingOutcome, judge_meter, load_graded
 from benchmarks.grading.execution.records import (
     clear_judgments,
@@ -146,9 +148,7 @@ def _require_candidate_grading_binding(graded: Graded, settings: BenchmarkSettin
         return
     rubric = RUBRICS / f"{binding.rubric}.yaml"
     judge_values = settings.judge.model_dump(mode="json")
-    judge_sha = hashlib.sha256(
-        json.dumps(judge_values, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
-    ).hexdigest()
+    judge_sha = _settings_sha(judge_values)
     if settings.judge.model != binding.judge or judge_sha != binding.judge_settings_sha256:
         raise ValueError("candidate grading judge model·settings가 실행 binding과 다릅니다")
     if (
@@ -158,6 +158,32 @@ def _require_candidate_grading_binding(graded: Graded, settings: BenchmarkSettin
         raise ValueError("candidate grading rubric bytes가 실행 binding과 다릅니다")
     if graded.rubric != binding.rubric:
         raise ValueError("candidate grading rubric 이름이 실행 binding과 다릅니다")
+    claim_values = settings.claim_judge.model_dump(mode="json")
+    if (
+        settings.claim_judge.model != binding.claim_judge
+        or _settings_sha(claim_values) != binding.claim_judge_settings_sha256
+    ):
+        raise ValueError("candidate grading claim judge model·settings가 실행 binding과 다릅니다")
+    if (
+        settings.grading.live_context_lines != binding.live_context_lines
+        or _settings_sha(settings.grading.model_dump(mode="json"))
+        != binding.grading_settings_sha256
+    ):
+        raise ValueError("candidate grading context 설정이 실행 binding과 다릅니다")
+    scale = RUBRICS / "scale.yaml"
+    if (
+        not scale.is_file()
+        or hashlib.sha256(scale.read_bytes()).hexdigest() != binding.scale_sha256
+    ):
+        raise ValueError("candidate grading scale bytes가 실행 binding과 다릅니다")
+    if prompt_hashes(claim_prompt_texts()) != binding.claim_prompt_hashes:
+        raise ValueError("candidate grading claim prompt bytes가 실행 binding과 다릅니다")
+
+
+def _settings_sha(value: object) -> str:
+    return hashlib.sha256(
+        json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
 
 
 async def _judge_folder(
