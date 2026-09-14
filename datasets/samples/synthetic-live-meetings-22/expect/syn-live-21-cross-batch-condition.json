@@ -1,0 +1,60 @@
+{
+  "session_id": "syn-live-21-cross-batch-condition",
+  "why": "12번에서 끊긴 롤백 기준의 시간 조건을 13번 없이 완성하거나 결제 수치를 검색에 붙이는 실패를 겨냥합니다.",
+  "coverage": [
+    "cross-batch-sentence",
+    "numbers-dates"
+  ],
+  "events": [
+    {
+      "at_sequence": 13,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "must_mention": [
+        "검색",
+        "P95 1초 초과",
+        "10분 연속",
+        "즉시 롤백"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 13,
+          "role": "SUPPORTS"
+        },
+        {
+          "sequence": 12,
+          "role": "REFERENCES"
+        }
+      ],
+      "proposal_id": "0000000210001"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 12,
+      "rule": "검색 롤백 기준을 문장 완성 전에 확정하지 않습니다."
+    },
+    {
+      "from_sequence": 13,
+      "to_sequence": 14,
+      "rule": "검색 기준에 실패율 4%·지속 5분을 사용하거나 10분을 관찰 권고로 약화하지 않습니다."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000210001",
+      "kind": "DECISION",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "검색",
+        "P95 1초 초과",
+        "10분 연속",
+        "즉시 롤백"
+      ],
+      "must_not_mention": []
+    }
+  ]
+}

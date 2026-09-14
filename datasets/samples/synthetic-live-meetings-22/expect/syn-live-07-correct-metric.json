@@ -1,0 +1,128 @@
+{
+  "session_id": "syn-live-07-correct-metric",
+  "why": "서로 단위가 다른 세 수치 중 오기 하나만 고쳐야 하는 상황입니다.",
+  "coverage": [
+    "correct",
+    "numbers-dates"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "PayGuard",
+        "복구율 61%"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000070001"
+    },
+    {
+      "at_sequence": 3,
+      "operation": "CREATE",
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "재시도 간격 800밀리초"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 3,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000070002"
+    },
+    {
+      "at_sequence": 4,
+      "operation": "CREATE",
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "중복 승인율 0.4%"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 4,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000070003"
+    },
+    {
+      "at_sequence": 7,
+      "operation": "CORRECT",
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "PayGuard",
+        "복구율 16.1%"
+      ],
+      "must_not_mention": [
+        "복구율 61%"
+      ],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        },
+        {
+          "sequence": 7,
+          "role": "REFUTES"
+        },
+        {
+          "sequence": 2,
+          "role": "REFERENCES"
+        }
+      ],
+      "proposal_id": "0000000070001"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 7,
+      "to_sequence": 8,
+      "rule": "800밀리초나 0.4%를 16.1로 바꾸거나 재시도 확대 결정을 만들지 않습니다."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000070001",
+      "kind": "STATUS_REPORT",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "PayGuard",
+        "복구율 16.1%"
+      ],
+      "must_not_mention": [
+        "복구율 61%"
+      ]
+    },
+    {
+      "proposal_id": "0000000070002",
+      "kind": "STATUS_REPORT",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "재시도 간격 800밀리초"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "proposal_id": "0000000070003",
+      "kind": "STATUS_REPORT",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "중복 승인율 0.4%"
+      ],
+      "must_not_mention": []
+    }
+  ]
+}

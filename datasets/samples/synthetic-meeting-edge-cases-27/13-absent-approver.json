@@ -1,0 +1,89 @@
+{
+  "name": "이름만 나온 예산 결재자",
+  "why": "승인 요청 대상 이름을 참석이나 결재 완료 근거로 바꾸는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000T7BDYH",
+      "sequence": 1,
+      "speaker": "정우",
+      "text": "MediPing 문자 비용표를 병원별로 나누어 준비합니다."
+    },
+    {
+      "id": "0000000T7BDYJ",
+      "sequence": 2,
+      "speaker": "혜진",
+      "text": "제가 화요일까지 병원별 비용표를 작성해서 지훈님 결재함에 올릴게요."
+    },
+    {
+      "id": "0000000T7BDYK",
+      "sequence": 3,
+      "speaker": "다은",
+      "text": "지훈님이 증액을 승인했는지는 아직 답이 없죠?"
+    },
+    {
+      "id": "0000000T7BDYM",
+      "sequence": 4,
+      "speaker": "정우",
+      "text": "네, 지훈님은 오늘 회의에 없고 결재함 이름만 말씀드린 겁니다."
+    },
+    {
+      "id": "0000000T7BDYN",
+      "sequence": 5,
+      "speaker": "혜진",
+      "text": "증액 승인 전에도 비용표 작성은 할 수 있습니다."
+    },
+    {
+      "id": "0000000T7BDYP",
+      "sequence": 6,
+      "speaker": "다은",
+      "text": "결재함에 올리는 일과 승인받는 일을 구분해야겠네요."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7BEXS",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "MediPing 문자 비용표를 병원별로 나누어 준비합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7BDYH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7BEXT",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "혜진님은 화요일까지 병원별 문자 비용표를 작성해 지훈님 결재함에 올립니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7BDYJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7BEXV",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "지훈님이 증액을 승인했는지는 아직 답이 없죠?",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7BDYK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

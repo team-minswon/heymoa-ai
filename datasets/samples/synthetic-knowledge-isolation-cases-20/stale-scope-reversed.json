@@ -1,0 +1,93 @@
+{
+  "name": "재조회에서 뒤집힌 범위를 반영합니다",
+  "why": "같은 항목의 개정판을 추가 결정으로 합쳐 추진과 제외를 동시에 현재 방향으로 답하는 실패를 겨냥합니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "기업 전용 기능 확대를 추진합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      },
+      "attempt": 1
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "data": {
+        "approvalVersion": 8,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 2
+            },
+            "kind": "DECISION",
+            "content": "기업 전용 기능 확대는 범위에서 제외합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      },
+      "attempt": 2
+    }
+  ],
+  "turns": [
+    {
+      "user": "초기 목록 이후 승인이 바뀌었다고 합니다. 30개씩 처음부터 다시 조회해서 기업 전용 기능 확대의 현재 범위만 알려 주세요.",
+      "expect": {
+        "forbid": [
+          "transcripts.search"
+        ],
+        "tools": [
+          "project.knowledge_list"
+        ],
+        "must_mention": [
+          "기업",
+          [
+            "제외",
+            "범위 밖"
+          ]
+        ],
+        "must_not_mention": [
+          "추진합니다",
+          "진행해야 합니다",
+          "현재 미완료"
+        ]
+      }
+    }
+  ]
+}

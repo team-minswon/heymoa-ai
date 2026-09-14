@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from benchmarks.budget.reading import read_actual_cost, read_model, read_usage
+from benchmarks.budget.reading import read_actual_cost, read_model, read_served, read_usage
 
 _SSE = (
     b"event: response.in_progress\n"
@@ -36,6 +36,32 @@ def test_요청에서_모델을_읽는다() -> None:
 
 def test_모델을_못_읽으면_빈_문자열이다() -> None:
     assert read_model(b"not json") == ""
+
+
+def test_응답이_밝힌_모델과_provider를_읽는다() -> None:
+    body = b'{"model":"openai/gpt-5.6-luna","provider":"OpenAI","usage":{}}'
+    assert read_served(body) == ("openai/gpt-5.6-luna", "OpenAI")
+
+
+def test_스트리밍_응답은_마지막_사건의_모델을_읽는다() -> None:
+    body = (
+        b'data: {"response":{"model":"openai/early"}}\n\n'
+        b'data: {"response":{"model":"openai/gpt-5.6-luna"}}\n\n'
+    )
+    assert read_served(body) == ("openai/gpt-5.6-luna", "")
+
+
+def test_다른_사건의_모델과_provider를_섞지_않고_마지막으로_둘_다_실린_쌍을_읽는다() -> None:
+    """앞 사건의 provider 와 뒤 사건의 모델을 이으면 실제로 없던 조합이 기록됩니다."""
+    body = (
+        b'data: {"response":{"model":"openai/model-a","provider":"provider-a"}}\n\n'
+        b'data: {"response":{"model":"openai/model-b"}}\n\n'
+    )
+    assert read_served(body) == ("openai/model-a", "provider-a")
+
+
+def test_응답에_모델도_provider도_없으면_해당_없음이다() -> None:
+    assert read_served(b'{"id":"resp-1"}') is None
 
 
 def test_답에_data_가_들어도_JSON_으로_읽는다() -> None:

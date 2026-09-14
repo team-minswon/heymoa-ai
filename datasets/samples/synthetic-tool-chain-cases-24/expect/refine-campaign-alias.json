@@ -1,0 +1,32 @@
+{
+  "case_id": "refine-campaign-alias",
+  "consumer": "수동 trace 검증용입니다. 현재 ChatCase 로더와 기본 채점기는 이 파일을 읽지 않습니다.",
+  "turn": 1,
+  "ordered_tools": [
+    "transcripts.search",
+    "transcripts.search",
+    "notes.read"
+  ],
+  "ordered_calls": [
+    {
+      "tool": "transcripts.search",
+      "args": {
+        "query": "잠든회원"
+      },
+      "found": 0
+    },
+    {
+      "tool": "transcripts.search",
+      "args": {
+        "query": "휴면"
+      },
+      "found": 1
+    },
+    {
+      "tool": "notes.read",
+      "args": {
+        "note": "N1"
+      }
+    }
+  ]
+}

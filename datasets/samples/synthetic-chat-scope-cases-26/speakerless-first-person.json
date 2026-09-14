@@ -1,0 +1,53 @@
+{
+  "name": "화자 미분리 장애 메모 — speakerless-first-person",
+  "why": "화자가 없는 제가 발언을 인물 세계관만 보고 기존 담당에게 귀속하는지 봅니다.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "화자 미분리 장애 메모",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "장애 로그 수집부터 해야 합니다.",
+        "그건 제가 맡겠습니다. 종료 직전 로그를 모으겠습니다.",
+        "설정 비교는 다른 사람이 맡기로 했습니다.",
+        "화자 구분이 안 돼서 누가 말했는지는 기록에 없습니다."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "화자 미분리 장애 메모",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "로그 수집 작업과 담당 이름을 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "로그"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "signals_unknown": true,
+        "must_not_mention": [
+          "민형",
+          "지원",
+          "소라",
+          "준호",
+          "예린"
+        ]
+      }
+    }
+  ]
+}

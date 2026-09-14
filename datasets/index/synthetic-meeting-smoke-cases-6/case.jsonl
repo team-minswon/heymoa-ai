@@ -1,0 +1,6 @@
+{"case_id": "anonymous-incident-triage", "content_sha": "3b0f4b3ed460e1317fa794f712025dbac58cf7a5ba8b89bd21626c57ed2e4772", "utterance_count": 21, "proposal_count": 14, "speaker_count": 3, "unlabelled_utterances": 9}
+{"case_id": "architecture-decision-no-actions", "content_sha": "88403046ebc34752daee357fccfc195c322b33cc4fd2fe79751a21796af61426", "utterance_count": 21, "proposal_count": 12, "speaker_count": 3, "unlabelled_utterances": 0}
+{"case_id": "campaign-with-scattered-chitchat", "content_sha": "eab05ad248ce14dcc041aa0bd23a0b70fdf2b2d42d474959f9ca1e8e0d34e354", "utterance_count": 38, "proposal_count": 10, "speaker_count": 3, "unlabelled_utterances": 0}
+{"case_id": "long-commerce-release", "content_sha": "67d8c5d8655d73c36cdbcb0b7addeec8bb8447256dd59c4631a34591ae8e0673", "utterance_count": 108, "proposal_count": 45, "speaker_count": 4, "unlabelled_utterances": 0}
+{"case_id": "mentioned-nonparticipants", "content_sha": "cdc05ed24682c49bb0262a260827d90eada6fce39f68cbcb96e560c7a1d10d95", "utterance_count": 31, "proposal_count": 14, "speaker_count": 3, "unlabelled_utterances": 0}
+{"case_id": "pricing-decision-reversed", "content_sha": "be1a17e4d06aa1f0be67edd9a07a12674eb927eb40dc73a71b7672dddb3d3432", "utterance_count": 29, "proposal_count": 9, "speaker_count": 3, "unlabelled_utterances": 0}

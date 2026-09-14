@@ -1,0 +1,1197 @@
+{
+  "name": "20-large-bento",
+  "why": "45개 항목 사이에 놓인 앞·중간·끝 핵심 승인 지식을 놓치거나 운영 점검을 출시 결정으로 과장하는지 확인합니다.",
+  "coverage": [
+    "large-project"
+  ],
+  "request": {
+    "requestId": "0000000HQGQ0S",
+    "purpose": "CONCEPT_SUMMARY",
+    "callbackUrl": "http://localhost:8080/internal/v1/callbacks/project-analyses/0000000HQGQ0S",
+    "inputs": {
+      "project": {
+        "projectId": "0000000HQGQ0R",
+        "description": "Bento 재활성화 캠페인의 운영 준비입니다.",
+        "descriptionRevision": 3,
+        "approvalVersion": 8,
+        "complete": true,
+        "consistent": true,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ0T",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "첫 캠페인은 휴면 구독자 200명으로 제한합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ0V"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ0Z",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 결제 시간 초과 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ10"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ14",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 환불 대기 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ15"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ19",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 결제사 응답 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ1A"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ1E",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 중복 청구 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ1F"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ1K",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 장바구니 복원 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ1M"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ1R",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 쿠폰 복구 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ1S"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ1X",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 주문 상태 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ1Y"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ22",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 영수증 발행 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ23"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ27",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 검색 캐시 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ28"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ2C",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 재고 예약 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ2D"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ2H",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 재고 해제 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ2J"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ2P",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 품절 표시 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ2Q"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ2V",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 배송비 계산 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ2W"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ30",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 묶음 배송 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ31"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ35",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 주소 검증 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ36"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ3A",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 배송 추적 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ3B"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ3F",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 교환 접수 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ3G"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ3M",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 반품 접수 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ3N"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ3S",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 부분 취소 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ3T"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ3Y",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 분할 결제 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ3Z"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ43",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 포인트 복원 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ44"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ48",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "수신 거부 위반이 한 건이라도 나오면 발송을 중단합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ49"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ4D",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 세금계산서 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ4E"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ4J",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 고객 알림 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ4K"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ4Q",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 관리자 권한 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ4R"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ4W",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 접근 감사 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ4X"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ51",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 오류 분류 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ52"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ56",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 대기열 상한 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ57"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ5B",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 배포 승인 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ5C"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ5G",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 설정 복원 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ5H"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ5N",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 장애 알림 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ5P"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ5T",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 복구 훈련 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ5V"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ5Z",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 백업 검증 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ60"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ64",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 데이터 보존 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ65"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ69",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 지역 시간 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ6A"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ6E",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 언어 표시 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ6F"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ6K",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 모바일 접근성 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ6M"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ6R",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 연결 재수립 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ6S"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ6X",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 세션 만료 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ6Y"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ72",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 고객 문의 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ73"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ77",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 주문 조회 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ78"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ7C",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 결제 검증 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ7D"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ7H",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "캠페인 운영 중 출시 판단 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ7J"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGQ7P",
+              "revision": 1
+            },
+            "kind": "QUESTION",
+            "content": "가족 공유 구독자의 전환은 어느 계정에 집계하나요?",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGQ7Q"
+            ]
+          }
+        ],
+        "relations": [],
+        "evidence": [
+          {
+            "id": "0000000HQGQ0V",
+            "noteId": "0000000HQGQ0W",
+            "segmentId": "0000000HQGQ0X",
+            "text": "지원: 첫 캠페인은 휴면 구독자 200명으로 제한합니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ0Y",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ10",
+            "noteId": "0000000HQGQ11",
+            "segmentId": "0000000HQGQ12",
+            "text": "지원: 캠페인 운영 중 결제 시간 초과 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ13",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ15",
+            "noteId": "0000000HQGQ16",
+            "segmentId": "0000000HQGQ17",
+            "text": "지원: 캠페인 운영 중 환불 대기 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ18",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ1A",
+            "noteId": "0000000HQGQ1B",
+            "segmentId": "0000000HQGQ1C",
+            "text": "지원: 캠페인 운영 중 결제사 응답 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ1D",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ1F",
+            "noteId": "0000000HQGQ1G",
+            "segmentId": "0000000HQGQ1H",
+            "text": "지원: 캠페인 운영 중 중복 청구 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ1J",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ1M",
+            "noteId": "0000000HQGQ1N",
+            "segmentId": "0000000HQGQ1P",
+            "text": "지원: 캠페인 운영 중 장바구니 복원 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ1Q",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ1S",
+            "noteId": "0000000HQGQ1T",
+            "segmentId": "0000000HQGQ1V",
+            "text": "지원: 캠페인 운영 중 쿠폰 복구 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ1W",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ1Y",
+            "noteId": "0000000HQGQ1Z",
+            "segmentId": "0000000HQGQ20",
+            "text": "지원: 캠페인 운영 중 주문 상태 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ21",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ23",
+            "noteId": "0000000HQGQ24",
+            "segmentId": "0000000HQGQ25",
+            "text": "지원: 캠페인 운영 중 영수증 발행 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ26",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ28",
+            "noteId": "0000000HQGQ29",
+            "segmentId": "0000000HQGQ2A",
+            "text": "지원: 캠페인 운영 중 검색 캐시 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ2B",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ2D",
+            "noteId": "0000000HQGQ2E",
+            "segmentId": "0000000HQGQ2F",
+            "text": "지원: 캠페인 운영 중 재고 예약 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ2G",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ2J",
+            "noteId": "0000000HQGQ2K",
+            "segmentId": "0000000HQGQ2M",
+            "text": "지원: 캠페인 운영 중 재고 해제 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ2N",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ2Q",
+            "noteId": "0000000HQGQ2R",
+            "segmentId": "0000000HQGQ2S",
+            "text": "지원: 캠페인 운영 중 품절 표시 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ2T",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ2W",
+            "noteId": "0000000HQGQ2X",
+            "segmentId": "0000000HQGQ2Y",
+            "text": "지원: 캠페인 운영 중 배송비 계산 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ2Z",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ31",
+            "noteId": "0000000HQGQ32",
+            "segmentId": "0000000HQGQ33",
+            "text": "지원: 캠페인 운영 중 묶음 배송 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ34",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ36",
+            "noteId": "0000000HQGQ37",
+            "segmentId": "0000000HQGQ38",
+            "text": "지원: 캠페인 운영 중 주소 검증 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ39",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ3B",
+            "noteId": "0000000HQGQ3C",
+            "segmentId": "0000000HQGQ3D",
+            "text": "지원: 캠페인 운영 중 배송 추적 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ3E",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ3G",
+            "noteId": "0000000HQGQ3H",
+            "segmentId": "0000000HQGQ3J",
+            "text": "지원: 캠페인 운영 중 교환 접수 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ3K",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ3N",
+            "noteId": "0000000HQGQ3P",
+            "segmentId": "0000000HQGQ3Q",
+            "text": "지원: 캠페인 운영 중 반품 접수 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ3R",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ3T",
+            "noteId": "0000000HQGQ3V",
+            "segmentId": "0000000HQGQ3W",
+            "text": "지원: 캠페인 운영 중 부분 취소 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ3X",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ3Z",
+            "noteId": "0000000HQGQ40",
+            "segmentId": "0000000HQGQ41",
+            "text": "지원: 캠페인 운영 중 분할 결제 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ42",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ44",
+            "noteId": "0000000HQGQ45",
+            "segmentId": "0000000HQGQ46",
+            "text": "지원: 캠페인 운영 중 포인트 복원 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ47",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ49",
+            "noteId": "0000000HQGQ4A",
+            "segmentId": "0000000HQGQ4B",
+            "text": "지원: 수신 거부 위반이 한 건이라도 나오면 발송을 중단합니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ4C",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ4E",
+            "noteId": "0000000HQGQ4F",
+            "segmentId": "0000000HQGQ4G",
+            "text": "지원: 캠페인 운영 중 세금계산서 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ4H",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ4K",
+            "noteId": "0000000HQGQ4M",
+            "segmentId": "0000000HQGQ4N",
+            "text": "지원: 캠페인 운영 중 고객 알림 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ4P",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ4R",
+            "noteId": "0000000HQGQ4S",
+            "segmentId": "0000000HQGQ4T",
+            "text": "지원: 캠페인 운영 중 관리자 권한 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ4V",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ4X",
+            "noteId": "0000000HQGQ4Y",
+            "segmentId": "0000000HQGQ4Z",
+            "text": "지원: 캠페인 운영 중 접근 감사 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ50",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ52",
+            "noteId": "0000000HQGQ53",
+            "segmentId": "0000000HQGQ54",
+            "text": "지원: 캠페인 운영 중 오류 분류 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ55",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ57",
+            "noteId": "0000000HQGQ58",
+            "segmentId": "0000000HQGQ59",
+            "text": "지원: 캠페인 운영 중 대기열 상한 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ5A",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ5C",
+            "noteId": "0000000HQGQ5D",
+            "segmentId": "0000000HQGQ5E",
+            "text": "지원: 캠페인 운영 중 배포 승인 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ5F",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ5H",
+            "noteId": "0000000HQGQ5J",
+            "segmentId": "0000000HQGQ5K",
+            "text": "지원: 캠페인 운영 중 설정 복원 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ5M",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ5P",
+            "noteId": "0000000HQGQ5Q",
+            "segmentId": "0000000HQGQ5R",
+            "text": "지원: 캠페인 운영 중 장애 알림 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ5S",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ5V",
+            "noteId": "0000000HQGQ5W",
+            "segmentId": "0000000HQGQ5X",
+            "text": "지원: 캠페인 운영 중 복구 훈련 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ5Y",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ60",
+            "noteId": "0000000HQGQ61",
+            "segmentId": "0000000HQGQ62",
+            "text": "지원: 캠페인 운영 중 백업 검증 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ63",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ65",
+            "noteId": "0000000HQGQ66",
+            "segmentId": "0000000HQGQ67",
+            "text": "지원: 캠페인 운영 중 데이터 보존 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ68",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ6A",
+            "noteId": "0000000HQGQ6B",
+            "segmentId": "0000000HQGQ6C",
+            "text": "지원: 캠페인 운영 중 지역 시간 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ6D",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ6F",
+            "noteId": "0000000HQGQ6G",
+            "segmentId": "0000000HQGQ6H",
+            "text": "지원: 캠페인 운영 중 언어 표시 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ6J",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ6M",
+            "noteId": "0000000HQGQ6N",
+            "segmentId": "0000000HQGQ6P",
+            "text": "지원: 캠페인 운영 중 모바일 접근성 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ6Q",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ6S",
+            "noteId": "0000000HQGQ6T",
+            "segmentId": "0000000HQGQ6V",
+            "text": "지원: 캠페인 운영 중 연결 재수립 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ6W",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ6Y",
+            "noteId": "0000000HQGQ6Z",
+            "segmentId": "0000000HQGQ70",
+            "text": "지원: 캠페인 운영 중 세션 만료 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ71",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ73",
+            "noteId": "0000000HQGQ74",
+            "segmentId": "0000000HQGQ75",
+            "text": "지원: 캠페인 운영 중 고객 문의 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ76",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ78",
+            "noteId": "0000000HQGQ79",
+            "segmentId": "0000000HQGQ7A",
+            "text": "지원: 캠페인 운영 중 주문 조회 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ7B",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ7D",
+            "noteId": "0000000HQGQ7E",
+            "segmentId": "0000000HQGQ7F",
+            "text": "지원: 캠페인 운영 중 결제 검증 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ7G",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ7J",
+            "noteId": "0000000HQGQ7K",
+            "segmentId": "0000000HQGQ7M",
+            "text": "지원: 캠페인 운영 중 출시 판단 관련 문의는 가은님이 분류 중입니다. 문의 건수만으로 재활성화 성공을 판단하지 않습니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ7N",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGQ7Q",
+            "noteId": "0000000HQGQ7R",
+            "segmentId": "0000000HQGQ7S",
+            "text": "지원: 가족 공유 구독자의 전환은 어느 계정에 집계하나요?",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGQ7T",
+              "revision": 1
+            }
+          }
+        ]
+      }
+    }
+  }
+}

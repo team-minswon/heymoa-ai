@@ -1,0 +1,133 @@
+{
+  "name": "열림 완료 취소를 구분합니다",
+  "why": "기한이 남았다는 이유로 취소 업무를 미완료로 바꾸거나 완료를 다시 할 일로 올리는 실패를 겨냥합니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "롤백 스크립트 정리",
+            "current": true,
+            "taskStatus": "COMPLETED",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008001",
+              "name": "지원"
+            },
+            "due": "2026-09-11",
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000002",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "검색 색인 재구축",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008002",
+              "name": "소라"
+            },
+            "due": "2026-09-23",
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000003",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "결제 모듈 전면 교체",
+            "current": true,
+            "taskStatus": "CANCELLED",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008002",
+              "name": "민형"
+            },
+            "due": "2026-09-30",
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "할 일 세 건의 상태와 담당, 기록된 기한을 각각 한 줄로 알려 주세요. 취소와 완료도 포함해 주세요.",
+      "expect": {
+        "pairs": [
+          [
+            "지원",
+            "롤백"
+          ],
+          [
+            "소라",
+            "검색"
+          ],
+          [
+            "민형",
+            "전면 교체"
+          ],
+          [
+            "롤백",
+            [
+              "완료",
+              "COMPLETED"
+            ]
+          ],
+          [
+            "검색",
+            [
+              "미완료",
+              "열림",
+              "OPEN",
+              "진행"
+            ]
+          ],
+          [
+            "전면 교체",
+            [
+              "취소",
+              "CANCELLED"
+            ]
+          ]
+        ],
+        "must_mention": [
+          [
+            "9월 11일",
+            "09-11"
+          ],
+          [
+            "9월 23일",
+            "09-23"
+          ],
+          [
+            "9월 30일",
+            "09-30"
+          ]
+        ]
+      }
+    }
+  ]
+}

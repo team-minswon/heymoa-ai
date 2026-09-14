@@ -1,0 +1,314 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "민수",
+    "서연",
+    "도윤",
+    "하나"
+  ],
+  "session_id": "syn-live-18-long-context-correction",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "민수",
+      "text": "PayGuard 실험 기록을 먼저 읽고 검색 자료로 넘어가겠습니다."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "서연",
+      "text": "PayGuard 승인 실패율은 실험 표본에서 2.8%였습니다."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "서연",
+      "text": "검색 검증 자료로 넘어갑니다. 현재 인기 질의 목록은 120개입니다."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "하나",
+      "text": "재고가 없는 상품을 넣은 질의는 18개입니다."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "도윤",
+      "text": "가격 변경 사례는 별도 묶음에 14개 있어요."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "서연",
+      "text": "검색 인덱스 생성 시각은 오전 7시였습니다."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "하나",
+      "text": "비교 화면의 왼쪽은 이전 검색 결과입니다."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "도윤",
+      "text": "오른쪽에는 재고 필터를 통과한 결과만 있어요."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "서연",
+      "text": "가격 열은 이번 비교 화면에서 숨겨져 있습니다."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "하나",
+      "text": "세 번째 질의는 상품명이 두 언어로 들어 있어요."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "도윤",
+      "text": "그 질의의 결과 순서는 두 화면이 같습니다."
+    },
+    {
+      "finalized_after_ms": 48000,
+      "sequence": 12,
+      "speaker": "서연",
+      "text": "네 번째 질의에는 품절 상품이 하나 있습니다."
+    },
+    {
+      "finalized_after_ms": 52000,
+      "sequence": 13,
+      "speaker": "하나",
+      "text": "품절 표시는 기존 화면에만 남아 있어요."
+    },
+    {
+      "finalized_after_ms": 56000,
+      "sequence": 14,
+      "speaker": "도윤",
+      "text": "검색 품질 표는 아직 집계 중입니다."
+    },
+    {
+      "finalized_after_ms": 60000,
+      "sequence": 15,
+      "speaker": "민수",
+      "text": "자료 설명을 계속해 주세요. 지금 별도 결정을 내리는 건 아닙니다."
+    },
+    {
+      "finalized_after_ms": 64000,
+      "sequence": 16,
+      "speaker": "서연",
+      "text": "다음은 모바일 화면입니다. 작은 화면에서는 두 열로 보입니다."
+    },
+    {
+      "finalized_after_ms": 68000,
+      "sequence": 17,
+      "speaker": "하나",
+      "text": "접힌 필터 버튼은 오른쪽 위에 있습니다."
+    },
+    {
+      "finalized_after_ms": 72000,
+      "sequence": 18,
+      "speaker": "도윤",
+      "text": "필터를 열면 선택한 항목이 먼저 표시됩니다."
+    },
+    {
+      "finalized_after_ms": 76000,
+      "sequence": 19,
+      "speaker": "서연",
+      "text": "정렬 순서는 현재 관련도 기준입니다."
+    },
+    {
+      "finalized_after_ms": 80000,
+      "sequence": 20,
+      "speaker": "하나",
+      "text": "가격순은 선택지에 있지만 이번 자료에서 적용하지 않았어요."
+    },
+    {
+      "finalized_after_ms": 84000,
+      "sequence": 21,
+      "speaker": "도윤",
+      "text": "스크린샷의 회색 숫자는 재고 수가 아니라 상품 번호입니다."
+    },
+    {
+      "finalized_after_ms": 88000,
+      "sequence": 22,
+      "speaker": "서연",
+      "text": "테스트 계정에는 구매 이력이 없습니다."
+    },
+    {
+      "finalized_after_ms": 92000,
+      "sequence": 23,
+      "speaker": "하나",
+      "text": "개인화 결과가 섞이지 않은 계정이네요."
+    },
+    {
+      "finalized_after_ms": 96000,
+      "sequence": 24,
+      "speaker": "도윤",
+      "text": "이 계정의 최근 검색 기록도 비어 있습니다."
+    },
+    {
+      "finalized_after_ms": 100000,
+      "sequence": 25,
+      "speaker": "서연",
+      "text": "다음은 오류 화면 캡처입니다. 재고 응답 누락 사례예요."
+    },
+    {
+      "finalized_after_ms": 104000,
+      "sequence": 26,
+      "speaker": "하나",
+      "text": "그 캡처의 상품 이미지는 정상으로 내려왔습니다."
+    },
+    {
+      "finalized_after_ms": 108000,
+      "sequence": 27,
+      "speaker": "도윤",
+      "text": "상품명도 내려왔고 재고 필드만 비어 있습니다."
+    },
+    {
+      "finalized_after_ms": 112000,
+      "sequence": 28,
+      "speaker": "서연",
+      "text": "비교용 정상 응답에는 재고 값이 12로 들어 있어요."
+    },
+    {
+      "finalized_after_ms": 116000,
+      "sequence": 29,
+      "speaker": "하나",
+      "text": "오류 응답 시각은 오전 10시 21분입니다."
+    },
+    {
+      "finalized_after_ms": 120000,
+      "sequence": 30,
+      "speaker": "도윤",
+      "text": "정상 응답은 같은 날 오전 10시 25분입니다."
+    },
+    {
+      "finalized_after_ms": 124000,
+      "sequence": 31,
+      "speaker": "서연",
+      "text": "두 응답의 질의 문자열은 같습니다."
+    },
+    {
+      "finalized_after_ms": 128000,
+      "sequence": 32,
+      "speaker": "하나",
+      "text": "서버 구간 로그는 별도 파일에 있습니다."
+    },
+    {
+      "finalized_after_ms": 132000,
+      "sequence": 33,
+      "speaker": "도윤",
+      "text": "이 화면에는 요청 식별자의 마지막 네 자리만 표시했습니다."
+    },
+    {
+      "finalized_after_ms": 136000,
+      "sequence": 34,
+      "speaker": "서연",
+      "text": "다음 표는 단말 분포입니다. 모바일이 72%입니다."
+    },
+    {
+      "finalized_after_ms": 140000,
+      "sequence": 35,
+      "speaker": "하나",
+      "text": "데스크톱은 25%, 태블릿은 3%네요."
+    },
+    {
+      "finalized_after_ms": 144000,
+      "sequence": 36,
+      "speaker": "도윤",
+      "text": "로그인 여부별 표는 아래쪽에 있습니다."
+    },
+    {
+      "finalized_after_ms": 148000,
+      "sequence": 37,
+      "speaker": "서연",
+      "text": "비로그인 비율은 이번 표본에서 38%입니다."
+    },
+    {
+      "finalized_after_ms": 152000,
+      "sequence": 38,
+      "speaker": "하나",
+      "text": "이 비율은 전체 고객 통계가 아니라 검색 표본 기준입니다."
+    },
+    {
+      "finalized_after_ms": 156000,
+      "sequence": 39,
+      "speaker": "도윤",
+      "text": "표본 수집 기간은 9월 10일부터 12일까지입니다."
+    },
+    {
+      "finalized_after_ms": 160000,
+      "sequence": 40,
+      "speaker": "서연",
+      "text": "표본에서 내부 테스트 계정은 제외돼 있습니다."
+    },
+    {
+      "finalized_after_ms": 164000,
+      "sequence": 41,
+      "speaker": "하나",
+      "text": "화면 하단의 별표는 제외 규칙 설명입니다."
+    },
+    {
+      "finalized_after_ms": 168000,
+      "sequence": 42,
+      "speaker": "도윤",
+      "text": "중복 요청은 같은 초 안의 동일 질의만 합쳤습니다."
+    },
+    {
+      "finalized_after_ms": 172000,
+      "sequence": 43,
+      "speaker": "서연",
+      "text": "다음 페이지는 빈 검색어 사례입니다. 공백만 입력한 경우예요."
+    },
+    {
+      "finalized_after_ms": 176000,
+      "sequence": 44,
+      "speaker": "하나",
+      "text": "그 경우 현재 화면에는 최근 인기어가 표시됩니다."
+    },
+    {
+      "finalized_after_ms": 180000,
+      "sequence": 45,
+      "speaker": "도윤",
+      "text": "앱을 처음 연 계정도 같은 화면입니다."
+    },
+    {
+      "finalized_after_ms": 184000,
+      "sequence": 46,
+      "speaker": "서연",
+      "text": "여기까지가 검색 자료 설명입니다. PayGuard 표는 아직 다시 열지 않았어요."
+    },
+    {
+      "finalized_after_ms": 188000,
+      "sequence": 47,
+      "speaker": "하나",
+      "text": "부록은 이미지 목록이라 더 읽을 내용은 없습니다."
+    },
+    {
+      "finalized_after_ms": 192000,
+      "sequence": 48,
+      "speaker": "도윤",
+      "text": "처음 결제 자료로 돌아가도 되겠습니다."
+    },
+    {
+      "finalized_after_ms": 196000,
+      "sequence": 49,
+      "speaker": "서연",
+      "text": "처음 보고한 PayGuard 승인 실패율 2.8%는 자리수를 잘못 읽은 값입니다. 실험 표본의 승인 실패율은 0.28%로 정정합니다. 검색 비율과는 무관합니다."
+    },
+    {
+      "finalized_after_ms": 200000,
+      "sequence": 50,
+      "speaker": "민수",
+      "text": "방금 정정 외에 배포 정책을 정한 것은 없습니다."
+    }
+  ]
+}

@@ -5,8 +5,9 @@ pytest 게이트(`tests/evaluation/conftest.py`)와 데이터셋 실행 스크�
 모델로 `benchmarks.chat.run` 을 직접 부릅니다.
 """
 
-from benchmarks.chat.case import ChatCase
+from benchmarks.chat.cases import ChatCase
 from benchmarks.chat.run import TurnRun, run_case
+from benchmarks.settings import DEFAULT_SETTINGS, load_settings
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.container import Settings
 from heymoa.infrastructure.llm.prompts import LangfusePrompts, PromptSource, StaticPrompts
@@ -46,4 +47,5 @@ async def run_deployed(case: ChatCase, settings: Settings) -> list[TurnRun]:
         models=build_models(settings),
         prompts=build_prompts(settings),
         callbacks=observability.build_callback_factory(settings.observability),
+        settings=load_settings(DEFAULT_SETTINGS).chat,
     )

@@ -1,0 +1,138 @@
+{
+  "name": "Orbit 중복 가격 조사 취소",
+  "why": "필요 없어 없앤 조사를 수행 완료로 바꾸는지 봅니다.",
+  "coverage": [
+    "kind-CANCELS",
+    "cancels-task"
+  ],
+  "meeting": {
+    "name": "Orbit 중복 가격 조사 취소",
+    "why": "필요 없어 없앤 조사를 수행 완료로 바꾸는지 봅니다.",
+    "utterances": [
+      {
+        "id": "000000030DY01",
+        "sequence": 1,
+        "speaker": "은지",
+        "text": "가격 조사 자료를 새로 받았고 필요한 근거는 다 있습니다."
+      },
+      {
+        "id": "000000030DY02",
+        "sequence": 2,
+        "speaker": "성호",
+        "text": "제가 경쟁사 가격을 다시 조사하는 작업은 진행하지 않았습니다."
+      },
+      {
+        "id": "000000030DY03",
+        "sequence": 3,
+        "speaker": "은지",
+        "text": "그 재조사는 취소하죠. 수행 완료로 적지는 마세요."
+      },
+      {
+        "id": "000000030DY04",
+        "sequence": 4,
+        "speaker": "미나",
+        "text": "가격표 수정 작업은 계속 남아 있습니다."
+      }
+    ],
+    "proposals": [
+      {
+        "id": "000000030DY34",
+        "revision": 1,
+        "kind": "DECISION",
+        "content": "Orbit 경쟁사 가격 재조사 작업은 필요 없어 취소합니다.",
+        "status": "OPEN",
+        "closeReason": null,
+        "citations": [
+          {
+            "segmentId": "000000030DY01",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030DY02",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030DY03",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030DY04",
+            "role": "SUPPORTS"
+          }
+        ],
+        "resolves": null
+      }
+    ]
+  },
+  "project": {
+    "projectId": "0000000000002",
+    "description": "배포·가격·알림·커머스·Bento 캠페인 등 합성 팀의 승인 결정과 할 일을 관리하는 프로젝트입니다.",
+    "descriptionRevision": 1,
+    "approvalVersion": 0,
+    "complete": true,
+    "consistent": true,
+    "items": [
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030DYZ8",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "성호님은 Orbit 경쟁사 가격을 재조사합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030DZYG"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030DYZ9",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "성호님은 Orbit 가격표를 수정합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030DZYH"
+        ]
+      }
+    ],
+    "relations": [],
+    "evidence": [
+      {
+        "id": "000000030DZYG",
+        "noteId": "000000030E0XR",
+        "segmentId": "000000030E2W8",
+        "text": "성호님은 Orbit 경쟁사 가격을 재조사합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030E3VG",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030DZYH",
+        "noteId": "000000030E0XS",
+        "segmentId": "000000030E2W9",
+        "text": "성호님은 Orbit 가격표를 수정합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030E3VH",
+          "revision": 1
+        }
+      }
+    ]
+  },
+  "candidates": {
+    "000000030DY34": [
+      "000000030DYZ9",
+      "000000030DYZ8"
+    ]
+  }
+}

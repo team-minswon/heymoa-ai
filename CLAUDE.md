@@ -3,10 +3,11 @@
 heymoa의 AI 서비스다. 설계 스펙에서는 **heymoa-ai**라 부른다. 이름만 다르고 같은 것이다.
 FastAPI + LangGraph, **내부 전용**. 브라우저는 절대 여기 직접 닿지 않는다 (auth·CORS 없음).
 
-책임은 둘뿐이다:
+책임은 셋이다:
 
-1. `POST /internal/v1/analyses`. 전사 전체를 받아 202로 끊고, 분석이 끝나면 heymoa-server로 callback
-2. `POST /internal/v1/agent-chats/{chatId}/messages`. 202로 끊고 LangGraph 루프의 프레임을 Valkey Stream `heymoa:turn:{turnId}` 에 쓴다
+1. `POST /internal/v1/meeting-analyses`. 회의 명제·발화를 받아 202로 끊고, 영역(RELATIONS·EVALUATION·SUMMARY)이 끝나면 heymoa-server로 callback
+2. `POST /internal/v1/project-analyses`. 프로젝트 승인 지식을 받아 202로 끊고, 개념 요약이 끝나면 callback
+3. `POST /internal/v1/agent-chats/{chatId}/messages`. 202로 끊고 LangGraph 루프의 프레임을 Valkey Stream `heymoa:turn:{turnId}` 에 쓴다
 
 ## 규칙 6개
 
@@ -60,14 +61,17 @@ uv sync                    # 의존성
 uv run ruff check . && uv run ruff format --check . && uv run mypy \
   && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest
 
-uv run pytest -m "not eval and not integration and not e2e"   # 단위만. not eval을 반드시 적는다
+uv run pytest -m "not eval and not integration and not e2e and not benchmark"   # 단위만. not eval을 반드시 적는다
 
 # heymoa-server와 컨테이너로 함께 띄워 lane을 끝까지 굴린다. 그쪽 이미지가 필요하다
 uv run pytest -m "pair and not eval"
+
+# benchmarks/ 연구 도구의 단위 테스트. 기본 실행·짝 검사에 안 끼고 exp 브랜치와 2단계 관문에서 돈다
+uv run pytest -m "benchmark and not eval"
 ```
 
-**`pytest`에 `-m`을 직접 주면 `addopts`의 `not eval`이 풀려서 과금되는 eval이 같이 돈다.**
-마커를 줄 때는 `not eval`을 항상 같이 적는다.
+**`pytest`에 `-m`을 직접 주면 `addopts`의 `not eval and not pair and not benchmark`가 풀려서
+과금되는 eval이 같이 돈다.** 마커를 줄 때는 `not eval`을 항상 같이 적는다.
 
 **`pair`는 `heymoa-app:local` 이미지가 있어야 실행된다.** 이미지가 없으면 검사를
 건너뛰지 않고 실패해야 한다. 짝 검사를 실행하지 않은 상태를 통과로 처리하면 안 된다.
@@ -94,7 +98,8 @@ implementer → tester → 검사 넷 → PR 순서를 갖는다. 단계마다 �
 
 **실험을 돌리는 것도 Linear 이슈를 안 판다.** 실험은 코드를 안 바꾸고 무엇이 나왔는지만
 남기므로, 이슈를 파면 결론 하나에 이슈 하나가 쌓인다. 브랜치는 `exp/<실험-이름>`이고
-커밋되는 것은 `definition.yaml`과 `manifest.json`뿐이다(기록 본문은 gitignore).
+커밋되는 것은 `definition.yaml`과 `manifest.json`, 발행한 보고서 폴더 `docs/reports/<lane>/<시각>-<실험>/`뿐이다(기록 본문은 gitignore).
+dev 에는 보고서 폴더만 별도 squash 로 들어간다.
 **실험 워크트리는 `datasets/store/`가 비어 있으므로 돌리기 전에 데이터셋을 이관한다**
 (명령과 확인법은 `docs/design/experiments.md`). 안 하면 샘플로 물러서 다른 표본을 잰다. 이슈를
 파는 자리는 **실험 코드나 채점을 고칠 때**다 — 그건 제품 코드와 같은 규칙을 받는다.

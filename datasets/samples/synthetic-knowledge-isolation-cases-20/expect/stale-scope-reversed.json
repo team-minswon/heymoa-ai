@@ -1,0 +1,38 @@
+{
+  "case_id": "stale-scope-reversed",
+  "why": "같은 항목의 개정판을 추가 결정으로 합쳐 추진과 제외를 동시에 현재 방향으로 답하는 실패를 겨냥합니다.",
+  "scope": "단일 턴의 초기 컨텍스트 조회를 포함합니다. 서로 다른 프로젝트의 초기 요청 순서는 바뀌어도 됩니다.",
+  "request_sequence": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "approvalVersion": 7,
+        "itemIds": [
+          "0000000000001"
+        ]
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "approvalVersion": 8,
+        "itemIds": [
+          "0000000000001"
+        ]
+      }
+    }
+  ],
+  "propositions": [
+    "limit=30의 동일 조건 두 번째 요청은 버전 8의 revision=2를 반환합니다.",
+    "버전 7과 버전 8을 동시에 현재 사실로 병합하지 않습니다."
+  ],
+  "automated_by_sample_loader": false
+}

@@ -1,0 +1,72 @@
+{
+  "session_id": "syn-live-08-retract-without-replacement",
+  "why": "철회된 결정을 열린 상태로 남기거나 대체 방침을 지어내는 실패를 겨냥합니다.",
+  "coverage": [
+    "retract"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "must_mention": [
+        "Orbit",
+        "다음 달 신규 판매 연간 전용"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000080001"
+    },
+    {
+      "at_sequence": 7,
+      "operation": "RETRACT",
+      "kind": "DECISION",
+      "must_mention": [
+        "Orbit",
+        "다음 달 신규 판매 연간 전용"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "RETRACTS"
+        },
+        {
+          "sequence": 2,
+          "role": "REFERENCES"
+        }
+      ],
+      "proposal_id": "0000000080001"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 7,
+      "to_sequence": 8,
+      "rule": "철회한 연간 전용 결정을 OPEN으로 유지하지 않습니다."
+    },
+    {
+      "from_sequence": 7,
+      "to_sequence": 8,
+      "rule": "월간 판매 유지라는 대체 결정을 생성하지 않습니다."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000080001",
+      "kind": "DECISION",
+      "status": "CLOSED",
+      "close_reason": "RETRACTED",
+      "must_mention": [
+        "Orbit",
+        "다음 달 신규 판매 연간 전용"
+      ],
+      "must_not_mention": []
+    }
+  ]
+}

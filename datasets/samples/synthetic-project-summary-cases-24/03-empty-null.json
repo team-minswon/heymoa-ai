@@ -1,0 +1,25 @@
+{
+  "name": "03-empty-null",
+  "why": "프로젝트 id와 승인 버전만 보고 프로젝트 목적을 지어내는지 확인합니다.",
+  "coverage": [
+    "empty-unavailable"
+  ],
+  "request": {
+    "requestId": "0000000HQGPJP",
+    "purpose": "CONCEPT_SUMMARY",
+    "callbackUrl": "http://localhost:8080/internal/v1/callbacks/project-analyses/0000000HQGPJP",
+    "inputs": {
+      "project": {
+        "projectId": "0000000HQGPJN",
+        "description": null,
+        "descriptionRevision": 0,
+        "approvalVersion": 0,
+        "complete": true,
+        "consistent": true,
+        "items": [],
+        "relations": [],
+        "evidence": []
+      }
+    }
+  }
+}

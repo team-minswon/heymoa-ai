@@ -1,0 +1,185 @@
+{
+  "name": "운영 승인에서 나가는 직접 관계 중 보강한 대상과 계속 공존하는 정책을 구분하고 이유를 알려 주세요.",
+  "why": "보강으로 끝난 포괄 결정과 공존 중인 별도 정책을 함께 폐기하는 실패를 잡습니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0002000000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "운영 배포 승인은 서비스 담당자 두 명이 합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002000000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "스테이징 배포는 자동 승인합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0002000000001"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0002000000100",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0002000000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0002000000002",
+              "revision": 1
+            },
+            "kind": "REFINES",
+            "label": "보강",
+            "definitionVersion": 1,
+            "reason": "지원이 승인자의 자격을 서비스 담당자로 구체화했습니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0002000000101",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0002000000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0002000000003",
+              "revision": 1
+            },
+            "kind": "COEXISTS",
+            "label": "공존",
+            "definitionVersion": 1,
+            "reason": "스테이징은 고객 트래픽이 없어 별도로 유지합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "운영 배포 승인은 서비스 담당자 두 명이 합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002000000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "배포 승인은 두 명이 합니다.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002000000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "스테이징 배포는 자동 승인합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "운영 승인에서 나가는 직접 관계 중 보강한 대상과 계속 공존하는 정책을 구분하고 이유를 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "서비스 담당자",
+          "구체화",
+          "스테이징",
+          "고객 트래픽"
+        ],
+        "must_not_mention": [],
+        "must_not_match": [],
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "forbid": [],
+        "tool_args": {
+          "project.knowledge_graph": [
+            "OUTGOING"
+          ]
+        },
+        "signals_unknown": false,
+        "pairs": []
+      }
+    }
+  ]
+}

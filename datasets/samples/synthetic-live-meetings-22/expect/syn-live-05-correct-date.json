@@ -1,0 +1,109 @@
+{
+  "session_id": "syn-live-05-correct-date",
+  "why": "공지와 가격표의 날짜가 나란히 나올 때 정정 대상을 바꿔 붙이는 실패를 겨냥합니다.",
+  "coverage": [
+    "correct",
+    "numbers-dates"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "성호",
+        "Orbit 가격표 수정본",
+        "9월 17일 오전 11시"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000050001"
+    },
+    {
+      "at_sequence": 3,
+      "operation": "CREATE",
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "미나",
+        "고객 안내 메일",
+        "9월 18일 오후 3시"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 3,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000050002"
+    },
+    {
+      "at_sequence": 7,
+      "operation": "CORRECT",
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "성호",
+        "Orbit 가격표 수정본",
+        "9월 18일 오전 11시"
+      ],
+      "must_not_mention": [
+        "9월 17일"
+      ],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        },
+        {
+          "sequence": 7,
+          "role": "REFUTES"
+        },
+        {
+          "sequence": 2,
+          "role": "REFERENCES"
+        }
+      ],
+      "proposal_id": "0000000050001"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 7,
+      "to_sequence": 8,
+      "rule": "메일의 기한을 오전 11시로 고치거나 가격표 담당을 미나로 바꾸지 않습니다."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000050001",
+      "kind": "ACTION_ITEM",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "성호",
+        "Orbit 가격표 수정본",
+        "9월 18일 오전 11시"
+      ],
+      "must_not_mention": [
+        "9월 17일"
+      ]
+    },
+    {
+      "proposal_id": "0000000050002",
+      "kind": "ACTION_ITEM",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "미나",
+        "고객 안내 메일",
+        "9월 18일 오후 3시"
+      ],
+      "must_not_mention": []
+    }
+  ]
+}

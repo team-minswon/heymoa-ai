@@ -1,0 +1,38 @@
+{
+  "case_id": "same-id-owner-due",
+  "why": "항목 ID만으로 번호를 합쳐 둘째 프로젝트의 담당과 기한을 덮어쓰는 실패를 겨냥합니다.",
+  "scope": "단일 턴의 초기 컨텍스트 조회를 포함합니다. 서로 다른 프로젝트의 초기 요청 순서는 바뀌어도 됩니다.",
+  "request_sequence": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "approvalVersion": 7,
+        "itemIds": [
+          "0000000000001"
+        ]
+      }
+    },
+    {
+      "projectId": "0000000009002",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "approvalVersion": 11,
+        "itemIds": [
+          "0000000000001"
+        ]
+      }
+    }
+  ],
+  "propositions": [
+    "동일한 itemId를 가진 합성 응답이라도 projectId를 포함해 조회·귀속합니다.",
+    "담당자·기한 짝이 서로 바뀌지 않습니다."
+  ],
+  "automated_by_sample_loader": false
+}

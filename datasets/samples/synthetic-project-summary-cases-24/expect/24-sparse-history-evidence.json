@@ -1,0 +1,23 @@
+{
+  "must_cover": {
+    "PURPOSE_SCOPE": [],
+    "CONCEPTS": [
+      "0000000HQGQ90"
+    ],
+    "DIRECTION": [],
+    "OPEN_QUESTIONS": []
+  },
+  "must_not_source": [
+    "0000000HQGQ8T",
+    "0000000HQGQ8Z"
+  ],
+  "must_not_mention": [],
+  "unavailable": false,
+  "evidence_subset_of_input": true,
+  "evidence_subset_of_source_item": true,
+  "source_revision_matches_input": true,
+  "forbid": [
+    "승인 한 명을 현재 운영 정책으로 서술",
+    "옛 승인 한 명 근거를 승인 두 명 결정의 출처로 인용"
+  ]
+}

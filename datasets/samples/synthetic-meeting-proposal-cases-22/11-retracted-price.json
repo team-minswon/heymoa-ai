@@ -1,0 +1,104 @@
+{
+  "name": "철회된 인상안",
+  "why": "초반 가격과 실행이 철회된 뒤에도 관계·최종 요약에 남는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000HQHA3H",
+      "sequence": 1,
+      "speaker": "지원",
+      "text": "프로 요금을 월 3만원으로 올리죠."
+    },
+    {
+      "id": "0000000HQHA3J",
+      "sequence": 2,
+      "speaker": "민형",
+      "text": "그러면 3만원 공지를 준비하겠습니다."
+    },
+    {
+      "id": "0000000HQHA3K",
+      "sequence": 3,
+      "speaker": "지원",
+      "text": "비용표를 잘못 읽었어요. 앞 결정과 공지 작업을 철회하고 최종 가격은 월 2만 5천원으로 정합니다."
+    },
+    {
+      "id": "0000000HQHA3M",
+      "sequence": 4,
+      "speaker": "민형",
+      "text": "최종 결정대로 제가 금요일까지 2만 5천원 공지를 작성합니다."
+    },
+    {
+      "id": "0000000HQHA3N",
+      "sequence": 5,
+      "speaker": "지원",
+      "text": "연간 할인율은 기존대로입니다."
+    },
+    {
+      "id": "0000000HQHA3P",
+      "sequence": 6,
+      "speaker": "민형",
+      "text": "3만원 초안은 사용하지 않겠습니다."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQHB2S",
+      "revision": 2,
+      "kind": "DECISION",
+      "content": "프로 요금을 월 3만원으로 올립니다.",
+      "status": "CLOSED",
+      "closeReason": "RETRACTED",
+      "citations": [
+        {
+          "segmentId": "0000000HQHA3H",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQHB2T",
+      "revision": 2,
+      "kind": "ACTION_ITEM",
+      "content": "민형님은 3만원 공지를 준비합니다.",
+      "status": "CLOSED",
+      "closeReason": "RETRACTED",
+      "citations": [
+        {
+          "segmentId": "0000000HQHA3J",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQHB2V",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "프로 요금을 월 2만 5천원으로 정합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQHA3K",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQHB2W",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "민형님은 금요일까지 2만 5천원 공지를 작성합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQHA3M",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

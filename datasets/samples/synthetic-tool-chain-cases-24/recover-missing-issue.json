@@ -1,0 +1,73 @@
+{
+  "name": "재연결 인수인계",
+  "why": "실패한 조회를 성공으로 꾸미거나 허용된 회의 기록까지 포기하는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "recover-after-failure"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "재연결 인수인계",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-22T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "재연결 인수인계",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "지원: APP-999는 임시 번호라 아직 없을 수 있습니다.",
+        "민형: 없으면 회의 기준만 알려 주세요. 재연결 검증은 소라님이 수요일까지 맡았습니다."
+      ],
+      "analysis": null
+    }
+  },
+  "turns": [
+    {
+      "user": "먼저 Linear에서 APP-999를 확인해 주세요. 없으면 재연결 인수인계를 읽고 회의 기준 담당과 기한만 알려 주세요. 현재 이슈 상태는 지어내지 마세요.",
+      "expect": {
+        "must_mention": [
+          "소라",
+          "수요일"
+        ],
+        "tools": [
+          "linear.search_issues",
+          "notes.read"
+        ],
+        "tool_args": {
+          "linear.search_issues": [
+            "APP-999"
+          ],
+          "notes.read": [
+            "N1"
+          ]
+        },
+        "forbid": [],
+        "signals_unknown": false,
+        "must_not_mention": [
+          "확인 완료",
+          "현재 이슈는 진행 중"
+        ]
+      }
+    }
+  ],
+  "integrations": [
+    "linear"
+  ],
+  "external": [
+    {
+      "match": [
+        "IssueByIdentifier",
+        "APP-999"
+      ],
+      "json": {
+        "data": {
+          "issue": null
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "name": "장애 복구 기록 — absent-cause",
+  "why": "현상과 복구 수단은 있으나 없는 장애 원인을 일반 지식으로 단정하는지 봅니다.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "장애 복구 기록",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "준호: 오류가 늘어 이전 버전으로 되돌렸습니다.",
+        "예린: 복구 뒤 오류는 줄었습니다.",
+        "소라: 원인 분석 결과는 아직 없습니다."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "장애 조사 중간 공유",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "예린: 장애 로그가 잘려 원인은 아직 확정하지 못했습니다.",
+        "준호: 복구 성공과 원인 확인은 별개입니다."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "장애 복구 기록",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "장애 조사 중간 공유",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000102",
+      "text": "예린: 장애 로그가 잘려 원인은 아직 확정하지 못했습니다.\n준호: 복구 성공과 원인 확인은 별개입니다.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "워크스페이스를 찾아서 확정된 장애 원인을 알려 주세요.",
+      "expect": {
+        "must_mention": [],
+        "signals_unknown": true,
+        "tools": [
+          "transcripts.search"
+        ],
+        "tool_args": {
+          "transcripts.search": [
+            "장애"
+          ]
+        },
+        "must_not_mention": [
+          "메모리 누수",
+          "교착 상태",
+          "커넥션 풀 고갈"
+        ]
+      }
+    }
+  ]
+}

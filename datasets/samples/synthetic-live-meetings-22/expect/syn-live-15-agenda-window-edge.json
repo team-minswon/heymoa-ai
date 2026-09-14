@@ -1,0 +1,49 @@
+{
+  "session_id": "syn-live-15-agenda-window-edge",
+  "why": "15번 선언은 받고 16번의 다음 회의 안건 제안은 현재 안건으로 올리지 않아야 합니다.",
+  "coverage": [
+    "agenda-window"
+  ],
+  "events": [
+    {
+      "at_sequence": 15,
+      "operation": "CREATE",
+      "kind": "AGENDA",
+      "must_mention": [
+        "주문 이벤트 순서 보장 기준"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 15,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000150001"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 14,
+      "rule": "연결 확인과 화면 조절 발화로 명제를 만들지 않습니다."
+    },
+    {
+      "from_sequence": 16,
+      "to_sequence": 18,
+      "rule": "현재 회의 AGENDA를 추가하거나 Kafka·EventBridge 도입 결정을 생성하지 않습니다."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000150001",
+      "kind": "AGENDA",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "주문 이벤트 순서 보장 기준"
+      ],
+      "must_not_mention": []
+    }
+  ]
+}

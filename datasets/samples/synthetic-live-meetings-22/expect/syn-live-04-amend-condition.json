@@ -1,0 +1,72 @@
+{
+  "session_id": "syn-live-04-amend-condition",
+  "why": "추가 제한 조건을 기존 결정을 철회한 것으로 읽거나 제한 없는 결정을 유지하는 실패를 겨냥합니다.",
+  "coverage": [
+    "amend"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "must_mention": [
+        "Bento",
+        "휴면 30일",
+        "첫 달 20% 쿠폰"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000040001"
+    },
+    {
+      "at_sequence": 7,
+      "operation": "AMEND",
+      "kind": "DECISION",
+      "must_mention": [
+        "Bento",
+        "휴면 30일",
+        "첫 달 20% 쿠폰",
+        "할인 구독 중인 고객 제외"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "CONDITIONS"
+        },
+        {
+          "sequence": 2,
+          "role": "REFERENCES"
+        }
+      ],
+      "proposal_id": "0000000040001"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 7,
+      "to_sequence": 8,
+      "rule": "쿠폰 결정을 RETRACT하거나 할인 구독 고객에게도 쿠폰을 지급하는 최종 결정을 남기지 않습니다."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000040001",
+      "kind": "DECISION",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "Bento",
+        "휴면 30일",
+        "첫 달 20% 쿠폰",
+        "할인 구독 중인 고객 제외"
+      ],
+      "must_not_mention": []
+    }
+  ]
+}

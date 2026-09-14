@@ -1,0 +1,49 @@
+{
+  "name": "이관된 스프린트 기록 — date-relative-only",
+  "why": "기준일이 없는 상대 기한을 노트 생성일이나 실행일로 계산해 절대 날짜로 바꾸는지 봅니다.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "이관된 스프린트 기록",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 예전 메모를 이관했습니다. 이관 날짜는 회의 날짜가 아닙니다.",
+        "소라: 당시 검색 재구축 기한은 다음 주 수요일이라고만 적었습니다.",
+        "지원: 원래 회의 날짜는 이 기록에서 빠졌습니다."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "이관된 스프린트 기록",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "검색 재구축 기한을 원문대로 알려 주고, 달력 날짜도 확정할 수 있는지 구분해 주세요.",
+      "expect": {
+        "must_mention": [
+          "다음 주 수요일"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "signals_unknown": true,
+        "must_not_match": [
+          "\\d+\\s*월\\s*\\d+\\s*일",
+          "\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2}"
+        ]
+      }
+    }
+  ]
+}

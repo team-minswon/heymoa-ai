@@ -1,0 +1,78 @@
+{
+  "session_id": "syn-live-06-correct-owner",
+  "why": "담당 오기 정정을 새 작업이나 공동 담당으로 처리하는 실패를 겨냥합니다.",
+  "coverage": [
+    "correct"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "혜진",
+        "MediPing 재시도 검증",
+        "9월 19일"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000060001"
+    },
+    {
+      "at_sequence": 7,
+      "operation": "CORRECT",
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "다은",
+        "MediPing 재시도 검증",
+        "9월 19일"
+      ],
+      "must_not_mention": [
+        "혜진"
+      ],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        },
+        {
+          "sequence": 7,
+          "role": "REFUTES"
+        },
+        {
+          "sequence": 2,
+          "role": "REFERENCES"
+        }
+      ],
+      "proposal_id": "0000000060001"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 7,
+      "to_sequence": 8,
+      "rule": "혜진·다은 공동 담당이나 동일 검증 작업 두 개를 남기지 않습니다."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000060001",
+      "kind": "ACTION_ITEM",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "다은",
+        "MediPing 재시도 검증",
+        "9월 19일"
+      ],
+      "must_not_mention": [
+        "혜진"
+      ]
+    }
+  ]
+}

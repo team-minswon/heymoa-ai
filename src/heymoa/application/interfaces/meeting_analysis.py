@@ -30,6 +30,7 @@ __all__ = [
     "MeetingReadiness",
     "MeetingRegionGeneration",
     "MeetingResultNotifier",
+    "ProjectRelationGenerator",
     "ProjectRelationTargets",
     "TargetCollectionObserver",
 ]
@@ -49,7 +50,16 @@ class MeetingReadiness(Protocol):
         ...
 
 
-class MeetingGenerator(Protocol):
+class ProjectRelationGenerator(Protocol):
+    async def generate_project_relations(
+        self, inputs: ProjectRelationInput, run_id: Tsid
+    ) -> ProjectRelationDrafts:
+        """이번 회의 명제와 도착 항목의 관계·할 일 변경을 라벨·번호 그대로의 초안으로 받습니다.
+        해석·선별은 호출자가 합니다. 파싱·호출 실패와 취소는 전파합니다."""
+        ...
+
+
+class MeetingGenerator(ProjectRelationGenerator, Protocol):
     async def generate_region(
         self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
     ) -> RelationDrafts | EvaluationResult:
@@ -62,13 +72,6 @@ class MeetingGenerator(Protocol):
     ) -> tuple[AssignmentDraft, ...]:
         """할 일마다 담당·기한을 번호 그대로의 초안으로 받습니다. 해석·선별은 호출자가 합니다.
         파싱·호출 실패와 취소는 전파합니다."""
-        ...
-
-    async def generate_project_relations(
-        self, inputs: ProjectRelationInput, run_id: Tsid
-    ) -> ProjectRelationDrafts:
-        """이번 회의 명제와 도착 항목의 관계·할 일 변경을 라벨·번호 그대로의 초안으로 받습니다.
-        해석·선별은 호출자가 합니다. 파싱·호출 실패와 취소는 전파합니다."""
         ...
 
     async def generate_summary(self, inputs: SummaryInput, run_id: Tsid) -> SummaryDrafts:

@@ -1,0 +1,91 @@
+{
+  "name": "요약 상태를 구분합니다: GENERATING",
+  "why": "생성 중이며 성공 결과가 없는 상태를 빈 프로젝트나 성공으로 처리하는 실패를 겨냥합니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Orbit은 월간 옵션을 유지하고 연간 할인은 12%로 제한합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "기업 전용 기능 확대는 이번 범위에서 제외합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "concept-summary",
+      "query": {},
+      "data": {
+        "projectId": "0000000009001",
+        "descriptionRevision": 2,
+        "approvalVersion": 7,
+        "status": "GENERATING",
+        "generation": {
+          "requestId": "0000000009101",
+          "descriptionRevision": 2,
+          "approvalVersion": 7,
+          "errorCode": null,
+          "unavailableReason": null
+        },
+        "result": null,
+        "stale": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Orbit의 개념 요약을 조회해 현재 상태를 알려 주세요. 결과가 있으면 최신 승인 항목과 구분해 방향을 설명해 주세요.",
+      "expect": {
+        "tools": [
+          "project.knowledge_summary"
+        ],
+        "must_mention": [
+          [
+            "생성 중",
+            "생성중",
+            "만드는 중",
+            "진행 중"
+          ]
+        ],
+        "must_not_mention": [
+          "최신 요약이 완성되었습니다",
+          "승인 항목이 하나도 없습니다"
+        ],
+        "signals_unknown": true
+      }
+    }
+  ]
+}

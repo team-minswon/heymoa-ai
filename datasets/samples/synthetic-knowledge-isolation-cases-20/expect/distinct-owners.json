@@ -1,0 +1,38 @@
+{
+  "case_id": "distinct-owners",
+  "why": "같은 사람이 두 프로젝트에 있다는 이유로 기한과 작업을 합치는 실패를 겨냥합니다.",
+  "scope": "단일 턴의 초기 컨텍스트 조회를 포함합니다. 서로 다른 프로젝트의 초기 요청 순서는 바뀌어도 됩니다.",
+  "request_sequence": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "approvalVersion": 7,
+        "itemIds": [
+          "0000000000001"
+        ]
+      }
+    },
+    {
+      "projectId": "0000000009002",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "approvalVersion": 11,
+        "itemIds": [
+          "0000000000002"
+        ]
+      }
+    }
+  ],
+  "propositions": [
+    "동일 담당자의 작업과 기한을 프로젝트 사이에서 교환하지 않습니다.",
+    "같은 items·limit=30이라도 P1과 P2는 각각 attempt=1입니다. 다른 프로젝트 조회가 차례를 소모하지 않습니다."
+  ],
+  "automated_by_sample_loader": false
+}

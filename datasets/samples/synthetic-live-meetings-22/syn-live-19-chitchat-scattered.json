@@ -1,0 +1,85 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "지아",
+    "현우",
+    "가은"
+  ],
+  "session_id": "syn-live-19-chitchat-scattered",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "지아",
+      "text": "Bento 발송 준비 후속 회의입니다."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "현우",
+      "text": "제 개인 점심 주문은 제가 열두 시까지 할게요. 업무 얘기는 아닙니다."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "가은",
+      "text": "저는 주말 사진을 가족에게 보내야 해요."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "지아",
+      "text": "Bento 쿠폰은 휴면 30일 고객에게만 제공하기로 결정합니다."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "현우",
+      "text": "어제 개인 쇼핑 쿠폰은 50%였어요."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "가은",
+      "text": "그건 캠페인 할인율 얘기가 아니죠."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "가은",
+      "text": "제가 Bento 대상 고객 추출 쿼리를 9월 16일까지 작성하겠습니다."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "현우",
+      "text": "회의 끝나면 개인 우산을 찾아야겠네요."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "지아",
+      "text": "제 커피는 제가 가져올게요."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "현우",
+      "text": "업무로 돌아오면, Bento 수신 거부 목록 동기화가 멈춰 발송 대상을 확정할 수 없습니다."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "가은",
+      "text": "오늘 개인 약속은 저녁 일곱 시예요."
+    },
+    {
+      "finalized_after_ms": 48000,
+      "sequence": 12,
+      "speaker": "지아",
+      "text": "개인 일정 얘기는 여기까지 할게요."
+    }
+  ]
+}

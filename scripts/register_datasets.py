@@ -40,15 +40,6 @@ ROOT = Path(__file__).resolve().parent.parent
 EVAL = ROOT / "tests" / "evaluation"
 
 
-def _analysis_payload(raw: dict[str, Any]) -> tuple[Any, Any]:
-    """`input`은 전사 복원에 필요한 것만 담습니다."""
-    return {
-        "segments": raw["segments"],
-        "language": raw["language"],
-        "participants": raw["participants"],
-    }, raw["expect"]
-
-
 def _chatbot_payload(raw: dict[str, Any]) -> tuple[Any, Any]:
     """챗봇은 케이스 전체가 입력입니다. 노트 대역과 검색 hit까지 있어야 답을 다시 만듭니다."""
     return raw, [turn["expect"] for turn in raw["turns"]]
@@ -73,9 +64,6 @@ class Dataset:
 
 
 DATASETS = (
-    Dataset(
-        "analysis-golden", "분석 골든셋 (합성 전사)", EVAL / "analysis" / "cases", _analysis_payload
-    ),
     Dataset(
         "chatbot-golden",
         "챗봇 골든셋 (합성 노트)",

@@ -1,0 +1,14 @@
+{
+  "case_id": "search-pricing-reversal",
+  "consumer": "수동 trace 검증용입니다. 현재 ChatCase 로더와 기본 채점기는 이 파일을 읽지 않습니다.",
+  "turn": 1,
+  "ordered_tools": [
+    "transcripts.search",
+    "notes.read"
+  ],
+  "argument_equals": {
+    "notes.read": {
+      "note": "N2"
+    }
+  }
+}

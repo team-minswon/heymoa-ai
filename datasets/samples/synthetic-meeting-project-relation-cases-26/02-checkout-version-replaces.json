@@ -1,0 +1,410 @@
+{
+  "name": "Checkout 유지 버전 교체",
+  "why": "같은 숫자가 반복되는 후보에서 운영 API 결정의 도착 번호를 틀리는지 봅니다.",
+  "coverage": [
+    "kind-REPLACES",
+    "replaces-vs-conflicts",
+    "many-candidates",
+    "over-linking-trap"
+  ],
+  "meeting": {
+    "name": "Checkout 유지 버전 교체",
+    "why": "같은 숫자가 반복되는 후보에서 운영 API 결정의 도착 번호를 틀리는지 봅니다.",
+    "utterances": [
+      {
+        "id": "000000030AWB1",
+        "sequence": 1,
+        "speaker": "준호",
+        "text": "Checkout 운영 API 502가 다시 늘었습니다."
+      },
+      {
+        "id": "000000030AWB2",
+        "sequence": 2,
+        "speaker": "소라",
+        "text": "관리자 화면도 3.7.2인데 그쪽은 정상입니다."
+      },
+      {
+        "id": "000000030AWB3",
+        "sequence": 3,
+        "speaker": "준호",
+        "text": "운영 API만 3.7.1로 되돌리겠습니다. 종전 3.7.2 유지 결정은 폐기합니다."
+      },
+      {
+        "id": "000000030AWB4",
+        "sequence": 4,
+        "speaker": "소라",
+        "text": "관리자 화면과 배치 처리기 버전은 그대로 두겠습니다."
+      }
+    ],
+    "proposals": [
+      {
+        "id": "000000030AWE4",
+        "revision": 1,
+        "kind": "DECISION",
+        "content": "Checkout 운영 API는 3.7.2 유지 결정을 폐기하고 3.7.1로 되돌립니다.",
+        "status": "OPEN",
+        "closeReason": null,
+        "citations": [
+          {
+            "segmentId": "000000030AWB1",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030AWB2",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030AWB3",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030AWB4",
+            "role": "SUPPORTS"
+          }
+        ],
+        "resolves": null
+      }
+    ]
+  },
+  "project": {
+    "projectId": "0000000000002",
+    "description": "배포·가격·알림·커머스·Bento 캠페인 등 합성 팀의 승인 결정과 할 일을 관리하는 프로젝트입니다.",
+    "descriptionRevision": 1,
+    "approvalVersion": 0,
+    "complete": true,
+    "consistent": true,
+    "items": [
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030AXA8",
+          "revision": 1
+        },
+        "kind": "DECISION",
+        "content": "Checkout 관리자 화면는 3.7.2를 유지합니다.",
+        "current": true,
+        "taskStatus": null,
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030AY9G"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030AXA9",
+          "revision": 1
+        },
+        "kind": "DECISION",
+        "content": "Checkout 배치 처리기는 3.7.2를 유지합니다.",
+        "current": true,
+        "taskStatus": null,
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030AY9H"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030AXAA",
+          "revision": 1
+        },
+        "kind": "DECISION",
+        "content": "검색 API는 3.7.2를 유지합니다.",
+        "current": true,
+        "taskStatus": null,
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030AY9J"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030AXAB",
+          "revision": 1
+        },
+        "kind": "DECISION",
+        "content": "결제 SDK는 3.7.2를 유지합니다.",
+        "current": true,
+        "taskStatus": null,
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030AY9K"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030AXAC",
+          "revision": 1
+        },
+        "kind": "DECISION",
+        "content": "병원 관리자 화면는 3.7.2를 유지합니다.",
+        "current": true,
+        "taskStatus": null,
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030AY9M"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030AXAD",
+          "revision": 1
+        },
+        "kind": "DECISION",
+        "content": "Checkout 운영 API는 3.7.2를 유지합니다.",
+        "current": true,
+        "taskStatus": null,
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030AY9N"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030AXAE",
+          "revision": 1
+        },
+        "kind": "DECISION",
+        "content": "알림 SDK는 3.7.2를 유지합니다.",
+        "current": true,
+        "taskStatus": null,
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030AY9P"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030AXAF",
+          "revision": 1
+        },
+        "kind": "DECISION",
+        "content": "Orbit 관리자 화면는 3.7.2를 유지합니다.",
+        "current": true,
+        "taskStatus": null,
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030AY9Q"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030AXAG",
+          "revision": 1
+        },
+        "kind": "DECISION",
+        "content": "Bento 발송기는 3.7.2를 유지합니다.",
+        "current": true,
+        "taskStatus": null,
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030AY9R"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030AXAH",
+          "revision": 1
+        },
+        "kind": "DECISION",
+        "content": "사내 위키는 3.7.2를 유지합니다.",
+        "current": true,
+        "taskStatus": null,
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030AY9S"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030AXAJ",
+          "revision": 1
+        },
+        "kind": "DECISION",
+        "content": "온보딩 포털는 3.7.2를 유지합니다.",
+        "current": true,
+        "taskStatus": null,
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030AY9T"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030AXAK",
+          "revision": 1
+        },
+        "kind": "DECISION",
+        "content": "통계 집계기는 3.7.2를 유지합니다.",
+        "current": true,
+        "taskStatus": null,
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030AY9V"
+        ]
+      }
+    ],
+    "relations": [],
+    "evidence": [
+      {
+        "id": "000000030AY9G",
+        "noteId": "000000030AZ8R",
+        "segmentId": "000000030B178",
+        "text": "Checkout 관리자 화면는 3.7.2를 유지합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030B26G",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030AY9H",
+        "noteId": "000000030AZ8S",
+        "segmentId": "000000030B179",
+        "text": "Checkout 배치 처리기는 3.7.2를 유지합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030B26H",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030AY9J",
+        "noteId": "000000030AZ8T",
+        "segmentId": "000000030B17A",
+        "text": "검색 API는 3.7.2를 유지합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030B26J",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030AY9K",
+        "noteId": "000000030AZ8V",
+        "segmentId": "000000030B17B",
+        "text": "결제 SDK는 3.7.2를 유지합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030B26K",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030AY9M",
+        "noteId": "000000030AZ8W",
+        "segmentId": "000000030B17C",
+        "text": "병원 관리자 화면는 3.7.2를 유지합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030B26M",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030AY9N",
+        "noteId": "000000030AZ8X",
+        "segmentId": "000000030B17D",
+        "text": "Checkout 운영 API는 3.7.2를 유지합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030B26N",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030AY9P",
+        "noteId": "000000030AZ8Y",
+        "segmentId": "000000030B17E",
+        "text": "알림 SDK는 3.7.2를 유지합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030B26P",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030AY9Q",
+        "noteId": "000000030AZ8Z",
+        "segmentId": "000000030B17F",
+        "text": "Orbit 관리자 화면는 3.7.2를 유지합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030B26Q",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030AY9R",
+        "noteId": "000000030AZ90",
+        "segmentId": "000000030B17G",
+        "text": "Bento 발송기는 3.7.2를 유지합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030B26R",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030AY9S",
+        "noteId": "000000030AZ91",
+        "segmentId": "000000030B17H",
+        "text": "사내 위키는 3.7.2를 유지합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030B26S",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030AY9T",
+        "noteId": "000000030AZ92",
+        "segmentId": "000000030B17J",
+        "text": "온보딩 포털는 3.7.2를 유지합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030B26T",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030AY9V",
+        "noteId": "000000030AZ93",
+        "segmentId": "000000030B17K",
+        "text": "통계 집계기는 3.7.2를 유지합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030B26V",
+          "revision": 1
+        }
+      }
+    ]
+  },
+  "candidates": {
+    "000000030AWE4": [
+      "000000030AXA9",
+      "000000030AXAA",
+      "000000030AXAB",
+      "000000030AXAC",
+      "000000030AXAD",
+      "000000030AXAE",
+      "000000030AXAF",
+      "000000030AXAG",
+      "000000030AXAH",
+      "000000030AXAJ",
+      "000000030AXAK",
+      "000000030AXA8"
+    ]
+  }
+}

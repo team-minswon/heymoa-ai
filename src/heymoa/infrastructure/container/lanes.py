@@ -23,14 +23,12 @@ from heymoa.application.services.project_generation import ProjectGeneration
 from heymoa.application.services.project_index_sync import ProjectIndexSync
 from heymoa.application.services.proposal_changes import ProposalChangeService
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
-from heymoa.application.services.turn_context import TurnScopedContexts
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.project import LangChainProjectGenerator
-from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
+from heymoa.infrastructure.agent.chatbot.runner import build_chat_runner
 from heymoa.infrastructure.container.adapters import build_embeddings_source
 from heymoa.infrastructure.container.config import Settings
-from heymoa.infrastructure.external.http import Transport
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.llm.prompts import (
     PromptSource,
@@ -70,15 +68,12 @@ from heymoa.infrastructure.persistence.search import (
 )
 from heymoa.infrastructure.policies.loading import Policies
 from heymoa.infrastructure.server.apply_request import JsonApplyRequestWriter
-from heymoa.infrastructure.server.context_source import HttpContextSource
 from heymoa.infrastructure.server.knowledge_graph import HttpKnowledgeGraph
 from heymoa.infrastructure.server.live_client import HttpLiveClient
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.infrastructure.server.project_notifier import HttpProjectResultNotifier
 from heymoa.infrastructure.server.proposal_changes import HttpProposalChangeFeed
-from heymoa.infrastructure.tools import default_catalog
-from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
 from heymoa.infrastructure.workers.proposal_changes import ProposalChangeWorker
 
@@ -160,31 +155,16 @@ def build_chat(
     checkpointer: AsyncPostgresSaver,
     tracing: observability.Callbacks,
 ) -> ChatMessageService:
-    runner = LangGraphAgentRunner(
-        policies.chat,
+    runner = build_chat_runner(
+        policies,
         models,
         prompts,
-        default_catalog(policies.chat.limits.rendering),
-        ToolDeps(
-            search=search,
-            external=Transport(policies.tools.http_timeout_seconds),
-            knowledge=MeasuredProjectKnowledge(
-                HttpProjectKnowledge(server, settings.server.internal_token.get_secret_value()),
-                KnowledgeReadObserver(),
-            ),
-            graph=MeasuredGraphTraverser(
-                GraphRetriever(
-                    HttpKnowledgeGraph(server, settings.server.internal_token.get_secret_value()),
-                    policies.knowledge_graph,
-                ),
-                TraversalObserver(),
-            ),
-        ),
-        TurnScopedContexts(
-            HttpContextSource(server, settings.server.internal_token.get_secret_value())
-        ),
-        checkpointer,
-        tracing,
+        server=server,
+        token=settings.server.internal_token.get_secret_value(),
+        search=search,
+        provider=None,
+        checkpointer=checkpointer,
+        tracing=tracing,
     )
     return ChatMessageService(runner, PgTurnLock(engine))
 
@@ -226,15 +206,12 @@ def build_meeting_analysis(
     return MeetingExecution(
         PgMeetingRuns(sessions),
         running,
-        MeetingGeneration(
+        MeetingGeneration.from_policy(
             MeetingReadinessCheck(
                 PgMeetingAnalysisProgress(sessions), policies.meeting_analysis.readiness_wait
             ),
             LangChainMeetingGenerator(policies.meeting_analysis, models, prompts, tracing),
-            result_version_factory=new_tsid,
-            graph=policies.meeting_analysis.graph,
-            summary_limits=policies.meeting_analysis.summary_limits,
-            assignment_window=policies.meeting_analysis.assignment_window,
+            policies.meeting_analysis,
             projects=projects,
         ),
         HttpMeetingResultNotifier(server),

@@ -1,0 +1,167 @@
+{
+  "name": "세 안건의 결정과 미결",
+  "why": "중간 안건이 미결이면 앞뒤 결정에 흡수하거나 요약에서 빼는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000T79X41",
+      "sequence": 1,
+      "speaker": "지아",
+      "text": "Bento 발송 대상 안건을 먼저 보겠습니다."
+    },
+    {
+      "id": "0000000T79X42",
+      "sequence": 2,
+      "speaker": "현우",
+      "text": "이번 발송 대상은 휴면 45일 고객입니다."
+    },
+    {
+      "id": "0000000T79X43",
+      "sequence": 3,
+      "speaker": "지아",
+      "text": "두 번째는 수신 거부 문구 안건입니다."
+    },
+    {
+      "id": "0000000T79X44",
+      "sequence": 4,
+      "speaker": "가은",
+      "text": "거부 링크 문구를 한국어만 쓸지 병기할지 정했나요?"
+    },
+    {
+      "id": "0000000T79X45",
+      "sequence": 5,
+      "speaker": "지아",
+      "text": "세 번째는 캠페인 결과 집계입니다."
+    },
+    {
+      "id": "0000000T79X46",
+      "sequence": 6,
+      "speaker": "현우",
+      "text": "결과는 클릭률 대신 재방문율로 집계합니다."
+    },
+    {
+      "id": "0000000T79X47",
+      "sequence": 7,
+      "speaker": "가은",
+      "text": "두 번째 문구는 번역 검토가 없어 아직 못 정합니다."
+    },
+    {
+      "id": "0000000T79X48",
+      "sequence": 8,
+      "speaker": "가은",
+      "text": "첫 안건 대상 SQL은 제가 화요일까지 45일 기준으로 바꿀게요."
+    },
+    {
+      "id": "0000000T79X49",
+      "sequence": 9,
+      "speaker": "지아",
+      "text": "재방문 집계의 담당은 다음 회의에서 정하겠습니다."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T79Y39",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "Bento 발송 대상 안건을 먼저 보겠습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T79X41",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T79Y3A",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "이번 발송 대상은 휴면 45일 고객입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T79X42",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T79Y3B",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "두 번째는 수신 거부 문구 안건입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T79X43",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T79Y3C",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "거부 링크 문구를 한국어만 쓸지 병기할지 정했나요?",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T79X44",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T79Y3D",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "세 번째는 캠페인 결과 집계입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T79X45",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T79Y3E",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "결과는 클릭률 대신 재방문율로 집계합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T79X46",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T79Y3F",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "가은님은 화요일까지 대상 SQL을 휴면 45일 기준으로 바꿉니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T79X48",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

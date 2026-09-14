@@ -14,9 +14,9 @@ import json
 import re
 from collections.abc import Callable
 
-from benchmarks.chat.case import ChatCase, Turn
-from benchmarks.chat.metrics import number
+from benchmarks.chat.cases import ChatCase, Turn
 from benchmarks.chat.run import TurnRun
+from benchmarks.chat.runtime.metrics import number
 from heymoa.application.dto.turn_events import ToolStatus
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.tools import default_catalog

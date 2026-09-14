@@ -1,0 +1,105 @@
+{
+  "name": "13-question-owner",
+  "why": "결정된 작업 옆의 미정 책임자를 발화자나 기존 담당으로 채우는지 확인합니다.",
+  "coverage": [
+    "open-questions"
+  ],
+  "request": {
+    "requestId": "0000000HQGPQ7",
+    "purpose": "CONCEPT_SUMMARY",
+    "callbackUrl": "http://localhost:8080/internal/v1/callbacks/project-analyses/0000000HQGPQ7",
+    "inputs": {
+      "project": {
+        "projectId": "0000000HQGPQ6",
+        "description": "Checkout 장애 후속 정리입니다.",
+        "descriptionRevision": 3,
+        "approvalVersion": 8,
+        "complete": true,
+        "consistent": true,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPQ8",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "장애 회고는 영업일 3일 안에 공유합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPQ9"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPQD",
+              "revision": 1
+            },
+            "kind": "QUESTION",
+            "content": "야간 장애의 최종 승인 담당은 누구인가요?",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPQE"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPQJ",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "야간 담당 공백 때문에 승인 요청이 대기 중입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPQK"
+            ]
+          }
+        ],
+        "relations": [],
+        "evidence": [
+          {
+            "id": "0000000HQGPQ9",
+            "noteId": "0000000HQGPQA",
+            "segmentId": "0000000HQGPQB",
+            "text": "지원: 장애 회고는 영업일 3일 안에 공유합니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPQC",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPQE",
+            "noteId": "0000000HQGPQF",
+            "segmentId": "0000000HQGPQG",
+            "text": "지원: 야간 장애의 최종 승인 담당은 누구인가요?",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPQH",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPQK",
+            "noteId": "0000000HQGPQM",
+            "segmentId": "0000000HQGPQN",
+            "text": "지원: 야간 담당 공백 때문에 승인 요청이 대기 중입니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPQP",
+              "revision": 1
+            }
+          }
+        ]
+      }
+    }
+  }
+}

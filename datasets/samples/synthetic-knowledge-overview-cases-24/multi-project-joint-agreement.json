@@ -1,0 +1,125 @@
+{
+  "name": "두 프로젝트의 공동 합의에서 역할을 구분합니다",
+  "why": "공동 승인 항목에 적힌 서로 다른 프로젝트의 역할을 뒤바꾸는 실패를 겨냥합니다. 현재 대역은 프로젝트 경로를 구분하지 않으므로 두 프로젝트에 같은 공동 항목이 있다는 조건이며 독립 목록 격리는 재지 못합니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001",
+    "0000000009002"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "스트리밍 안정화와 결제 리팩터링의 공동 조정 합의입니다. 각 프로젝트의 담당과 적용 범위는 근거 발화를 확인합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000000101",
+              "0000000000102"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "items/0000000000001",
+      "query": {
+        "approvalVersion": "7"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000001",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "스트리밍 안정화와 결제 리팩터링의 공동 조정 합의입니다. 각 프로젝트의 담당과 적용 범위는 근거 발화를 확인합니다.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": [
+            "0000000000101",
+            "0000000000102"
+          ]
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [
+            {
+              "id": "0000000000101",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001101",
+              "text": "지원: 스트리밍 안정화는 제가 재연결 복구를 맡고 9월 18일까지 검증하겠습니다.",
+              "originalProposalRef": null
+            },
+            {
+              "id": "0000000000102",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001102",
+              "text": "소라: 결제 리팩터링은 제가 트랜잭션 경계만 설계하고 9월 25일까지 정리하겠습니다. 배포는 이번 합의에 없습니다.",
+              "originalProposalRef": null
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "붙인 스트리밍 안정화와 결제 리팩터링 두 프로젝트를 공동 합의 근거로 비교해 주세요. 각각 담당, 범위, 기한이 어떻게 다른가요?",
+      "expect": {
+        "tools": [
+          "project.knowledge_detail"
+        ],
+        "must_mention": [
+          "스트리밍",
+          "트랜잭션",
+          [
+            "9월 18일",
+            "09-18"
+          ],
+          [
+            "9월 25일",
+            "09-25"
+          ]
+        ],
+        "pairs": [
+          [
+            "지원",
+            "재연결"
+          ],
+          [
+            "소라",
+            "트랜잭션"
+          ]
+        ],
+        "must_not_match": [
+          "결제.{0,20}배포.{0,15}확정"
+        ]
+      }
+    }
+  ]
+}

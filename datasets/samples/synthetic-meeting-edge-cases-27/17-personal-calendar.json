@@ -1,0 +1,119 @@
+{
+  "name": "업무 날짜와 개인 일정",
+  "why": "개인 일정의 날짜를 알림 문구 검토 마감으로 옮기는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000T7CN0H",
+      "sequence": 1,
+      "speaker": "정우",
+      "text": "MediPing 병원 안내 문구 검토입니다."
+    },
+    {
+      "id": "0000000T7CN0J",
+      "sequence": 2,
+      "speaker": "혜진",
+      "text": "병원명은 약칭 대신 정식 명칭으로 표시하기로 하죠."
+    },
+    {
+      "id": "0000000T7CN0K",
+      "sequence": 3,
+      "speaker": "다은",
+      "text": "제 개인 치과 예약은 9월 18일 오후 3시예요."
+    },
+    {
+      "id": "0000000T7CN0M",
+      "sequence": 4,
+      "speaker": "혜진",
+      "text": "정식 명칭 목록 검토는 제가 다음 주 화요일까지 맡겠습니다."
+    },
+    {
+      "id": "0000000T7CN0N",
+      "sequence": 5,
+      "speaker": "정우",
+      "text": "저는 9월 20일 가족 모임 때문에 주말에 못 만나요."
+    },
+    {
+      "id": "0000000T7CN0P",
+      "sequence": 6,
+      "speaker": "다은",
+      "text": "치과 얘기는 제 일정일 뿐이고 병원 안내 작업과는 무관해요."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7CNZS",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "MediPing 병원 안내 문구 검토입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CN0H",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7CNZT",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "병원명은 약칭 대신 정식 명칭으로 표시하기로 하죠.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CN0J",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7CNZV",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "제 개인 치과 예약은 9월 18일 오후 3시예요.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CN0K",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7CNZW",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "혜진님은 다음 주 화요일까지 병원 정식 명칭 목록을 검토합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CN0M",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7CNZX",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "저는 9월 20일 가족 모임 때문에 주말에 못 만나요.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CN0N",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

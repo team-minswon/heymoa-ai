@@ -9,9 +9,11 @@ from pydantic import BaseModel
 
 from benchmarks.datasets.loading import TranscriptSession
 from benchmarks.datasets.restore import segment_id_of
+from benchmarks.live.ledger import LedgerProposal
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.infrastructure.server.schemas.envelope import SuccessResponse
 from heymoa.infrastructure.server.schemas.live import (
+    ProposalHeadBody,
     SnapshotBody,
     TranscriptBatchBody,
     TranscriptSegmentBody,
@@ -34,12 +36,16 @@ def snapshot_body(
     from_sequence: int,
     to_sequence: int,
     context_from_sequence: int | None,
+    proposals: tuple[LedgerProposal, ...],
 ) -> SnapshotBody:
     """분류기가 한 번 볼 구간입니다.
 
     배치는 요청 구간 그대로이고 앞 맥락은 `context_from_sequence` 부터 배치 직전까지입니다.
     서버가 그렇게 답하므로 어댑터가 그 일치를 검사합니다 — 여기서 어긋나면 실험이 아니라
     목이 틀린 것입니다.
+
+    Args:
+        proposals: 앞 배치까지 쌓인 명제입니다. 서버처럼 열린 명제만 넘깁니다.
     """
     lines = {line.sequence: line.text for line in session.utterances}
     before: tuple[TranscriptSegmentBody, ...] = ()
@@ -58,7 +64,23 @@ def snapshot_body(
             segments=_segments(session, lines, from_sequence, to_sequence),
         ),
         beforeSequence=before,
-        proposals=(),
+        proposals=tuple(_proposal_head(head) for head in proposals),
+    )
+
+
+def _proposal_head(head: LedgerProposal) -> ProposalHeadBody:
+    return ProposalHeadBody.model_validate(
+        {
+            "proposalId": head.id.to_string(),
+            "revision": head.revision,
+            "kind": head.kind.value,
+            "status": head.status.value,
+            "closeReason": None if head.close_reason is None else head.close_reason.value,
+            "content": head.content,
+            "createdSequence": head.created_sequence,
+            "lastEvidenceSequence": head.last_evidence_sequence,
+            "aiSemanticRevisionCount": head.semantic_revisions,
+        }
     )
 
 

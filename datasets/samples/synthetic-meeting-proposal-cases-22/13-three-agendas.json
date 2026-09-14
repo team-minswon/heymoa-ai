@@ -1,0 +1,203 @@
+{
+  "name": "뒤로 돌아오는 세 안건",
+  "why": "안건 사이를 오가는 발화에서 묶음을 합치거나 마지막 결론을 누락하는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000HQHXMH",
+      "sequence": 1,
+      "speaker": "민수",
+      "text": "첫 안건은 PayGuard 결제 안정화입니다."
+    },
+    {
+      "id": "0000000HQHXMJ",
+      "sequence": 2,
+      "speaker": "서연",
+      "text": "첫 안건은 결제 재시도 한 번만 허용하기로 정합니다."
+    },
+    {
+      "id": "0000000HQHXMK",
+      "sequence": 3,
+      "speaker": "민수",
+      "text": "둘째 안건은 검색 지연입니다."
+    },
+    {
+      "id": "0000000HQHXMM",
+      "sequence": 4,
+      "speaker": "도윤",
+      "text": "검색은 캐시 수명 5분으로 정합니다."
+    },
+    {
+      "id": "0000000HQHXMN",
+      "sequence": 5,
+      "speaker": "민수",
+      "text": "셋째 안건은 금요일 배포입니다."
+    },
+    {
+      "id": "0000000HQHXMP",
+      "sequence": 6,
+      "speaker": "하나",
+      "text": "배포는 금요일 오후 2시로 정합니다."
+    },
+    {
+      "id": "0000000HQHXMQ",
+      "sequence": 7,
+      "speaker": "서연",
+      "text": "첫 안건으로 돌아가서 제가 수요일까지 결제 재시도 한 번을 반영합니다."
+    },
+    {
+      "id": "0000000HQHXMR",
+      "sequence": 8,
+      "speaker": "도윤",
+      "text": "둘째 안건 캐시 5분은 제가 목요일까지 적용합니다."
+    },
+    {
+      "id": "0000000HQHXMS",
+      "sequence": 9,
+      "speaker": "하나",
+      "text": "셋째 안건 실행은 제가 금요일 1시에 배포 점검표를 확인하는 겁니다."
+    },
+    {
+      "id": "0000000HQHXMT",
+      "sequence": 10,
+      "speaker": "민수",
+      "text": "세 안건의 시간과 담당을 각각 남겨 주세요."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQHYKS",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "PayGuard 결제 안정화입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQHXMH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQHYKT",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "결제 재시도는 한 번만 허용합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQHXMJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQHYKV",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "검색 지연 개선입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQHXMK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQHYKW",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "검색 캐시 수명은 5분입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQHXMM",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQHYKX",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "금요일 배포입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQHXMN",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQHYKY",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "금요일 오후 2시에 배포합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQHXMP",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQHYKZ",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "서연님은 수요일까지 결제 재시도 한 번을 반영합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQHXMQ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQHYM0",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "도윤님은 목요일까지 검색 캐시 5분을 적용합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQHXMR",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQHYM1",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "하나님은 금요일 1시에 배포 점검표를 확인합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQHXMS",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

@@ -1,0 +1,224 @@
+{
+  "name": "스테이징 우선 결정에서 나가는 대체 관계 한 단계만 보고 직전 결정과 변경 이유를 알려 주세요.",
+  "why": "후속 질문의 그 이전을 최초 항목으로 잘못 풀거나 첫 관계를 반복하는 실패를 잡습니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0002300000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002300000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "스테이징 자동화를 우선합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0002300000001"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0002300000100",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0002300000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0002300000002",
+              "revision": 1
+            },
+            "kind": "REPLACES",
+            "label": "대체",
+            "definitionVersion": 1,
+            "reason": "운영 승인자가 휴가라 우선순위를 바꿨습니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002300000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "스테이징 자동화를 우선합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002300000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "운영 자동화를 우선합니다.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0002300000002"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0002300000101",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0002300000002",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0002300000003",
+              "revision": 1
+            },
+            "kind": "REPLACES",
+            "label": "대체",
+            "definitionVersion": 1,
+            "reason": "민형이 수동 배포 실패 일곱 건을 줄이려고 바꿨습니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002300000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "운영 자동화를 우선합니다.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002300000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "수동 배포를 유지합니다.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "스테이징 우선 결정에서 나가는 대체 관계 한 단계만 보고 직전 결정과 변경 이유를 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "운영",
+          "휴가"
+        ],
+        "must_not_mention": [],
+        "must_not_match": [],
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "forbid": [],
+        "tool_args": {
+          "project.knowledge_graph": [
+            "OUTGOING"
+          ]
+        },
+        "signals_unknown": false,
+        "pairs": []
+      }
+    },
+    {
+      "user": "그 직전 운영 우선 결정에서 나가는 관계를 한 단계 더 따라가, 그 이전 결정과 이유를 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "수동",
+          "일곱 건"
+        ],
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "tool_args": {
+          "project.knowledge_graph": [
+            "OUTGOING"
+          ]
+        },
+        "signals_unknown": false
+      }
+    }
+  ]
+}

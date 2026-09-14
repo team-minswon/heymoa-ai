@@ -1,0 +1,36 @@
+name: synthetic-chat-scope-cases-26
+unit: case
+size: 26
+visibility: full
+access: public
+redistributable: true
+fetch: |
+  이 레포의 datasets/samples/synthetic-chat-scope-cases-26/를 그대로 씁니다.
+format: json
+tier: bronze
+license: 내부 합성. 재배포 제한 없음
+source: 기존 합성 채팅·회의 세계관을 확장한 범위·거절·다중 턴 벤치마크 케이스입니다.
+collected_by: codex
+description: |
+  첨부 범위를 우선하되 워크스페이스로 넓히는 행동, 바깥 노트 차단, 불확실성 구분,
+  지시어·주제 전환·담당 배정·날짜 환각·익명 발화·잡담·번복 처리를 잽니다.
+  기대값은 benchmarks.chat 로더가 읽는 턴별 검증 명제입니다.
+  범위는 케이스 전체에 고정되며 주제 전환은 사용자 발화로 표현합니다.
+  바깥 노트 본문은 note_bodies에만 두고 허용 목록과 검색 hit에서 제외합니다.
+  프로젝트 병행 케이스는 첨부 공존과 검색 확대를 재며 승인 지식 응답은 재지 않습니다.
+  - language: ko
+  | coverage | case_count |
+  | --- | --- |
+  | note-scope-answer | 2 |
+  | note-scope-widen | 2 |
+  | workspace-outside | 2 |
+  | absent-info-refusal | 2 |
+  | partial-info | 2 |
+  | coref-multi-turn | 2 |
+  | topic-switch | 2 |
+  | owner-pairs | 2 |
+  | date-hallucination | 2 |
+  | speakerless-transcript | 2 |
+  | chitchat-noise | 2 |
+  | reversed-decision | 2 |
+  | project-and-note-scope | 2 |

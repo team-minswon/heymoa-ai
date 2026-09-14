@@ -1,0 +1,83 @@
+{
+  "name": "연결 풀 고갈과 배경",
+  "why": "고갈 이슈와 결정의 방향을 뒤집거나 임시 완충책을 원인 해결로 확정하는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000HQEJ71",
+      "sequence": 1,
+      "speaker": "민형",
+      "text": "새벽에 연결 풀 40개가 고갈돼 응답이 끊겼습니다."
+    },
+    {
+      "id": "0000000HQEJ72",
+      "sequence": 2,
+      "speaker": "지원",
+      "text": "그 고갈 때문에 상한을 80으로 올리기로 하죠. 임시 완충책입니다."
+    },
+    {
+      "id": "0000000HQEJ73",
+      "sequence": 3,
+      "speaker": "민형",
+      "text": "원인 쿼리를 제거할 수 있는지는 아직 모르죠?"
+    },
+    {
+      "id": "0000000HQEJ74",
+      "sequence": 4,
+      "speaker": "지원",
+      "text": "네. 잠금 쿼리는 그대로라 부하 검증 전에는 해결됐다고 못 합니다."
+    },
+    {
+      "id": "0000000HQEJ75",
+      "sequence": 5,
+      "speaker": "민형",
+      "text": "원인 조사와 상한 변경을 구분해서 적어 주세요."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQEK69",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "연결 풀 40개 고갈로 응답이 끊겼습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQEJ71",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQEK6A",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "연결 풀 상한을 임시 완충책으로 80으로 올립니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQEJ72",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQEK6B",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "원인 쿼리 제거 가능성은 미정입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQEJ73",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

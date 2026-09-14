@@ -1,0 +1,539 @@
+{
+  "name": "마지막에 돌아온 캠페인 미결",
+  "why": "하위 주제별 결정을 먼저 말하고 뒤늦게 돌아온 현황·질문을 다른 묶음에 붙이는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000T7DW2H",
+      "sequence": 1,
+      "speaker": "지아",
+      "text": "Bento 재활성화 준비 한 안건 안에서 대상·전달·측정을 확인합니다."
+    },
+    {
+      "id": "0000000T7DW2J",
+      "sequence": 2,
+      "speaker": "가은",
+      "text": "대상 추출 항목입니다. 탈퇴 고객이 재활성화 후보 목록에 남아 있습니다."
+    },
+    {
+      "id": "0000000T7DW2K",
+      "sequence": 3,
+      "speaker": "가은",
+      "text": "대상 추출 항목입니다. 대상 추출 직전에 탈퇴 상태를 다시 검사합니다."
+    },
+    {
+      "id": "0000000T7DW2M",
+      "sequence": 4,
+      "speaker": "가은",
+      "text": "대상 추출 결정의 실행은 제가 맡습니다. 가은님은 수요일까지 탈퇴 상태 재검사를 추가합니다."
+    },
+    {
+      "id": "0000000T7DW2N",
+      "sequence": 5,
+      "speaker": "가은",
+      "text": "대상 추출 항목입니다. 추출 뒤 탈퇴한 고객은 최초 목록만으로 걸러지지 않습니다."
+    },
+    {
+      "id": "0000000T7DW2P",
+      "sequence": 6,
+      "speaker": "현우",
+      "text": "전달 경로 항목입니다. 수신 거부 링크가 오래된 주소를 가리킵니다."
+    },
+    {
+      "id": "0000000T7DW2Q",
+      "sequence": 7,
+      "speaker": "현우",
+      "text": "전달 경로 항목입니다. 수신 거부 링크를 새 전용 경로로 바꿉니다."
+    },
+    {
+      "id": "0000000T7DW2R",
+      "sequence": 8,
+      "speaker": "현우",
+      "text": "전달 경로 결정의 실행은 제가 맡습니다. 현우님은 목요일까지 수신 거부 링크 경로를 바꿉니다."
+    },
+    {
+      "id": "0000000T7DW2S",
+      "sequence": 9,
+      "speaker": "현우",
+      "text": "전달 경로 항목입니다. 오래된 링크를 쓰면 로그인 화면으로 돌아갑니다."
+    },
+    {
+      "id": "0000000T7DW2T",
+      "sequence": 10,
+      "speaker": "지아",
+      "text": "효과 측정 항목입니다. 미리보기 접속이 캠페인 클릭으로 집계됩니다."
+    },
+    {
+      "id": "0000000T7DW2V",
+      "sequence": 11,
+      "speaker": "지아",
+      "text": "효과 측정 항목입니다. 미리보기 요청을 클릭 집계에서 제외합니다."
+    },
+    {
+      "id": "0000000T7DW2W",
+      "sequence": 12,
+      "speaker": "지아",
+      "text": "효과 측정 결정의 실행은 제가 맡습니다. 지아님은 금요일까지 미리보기 제외 규칙을 정리합니다."
+    },
+    {
+      "id": "0000000T7DW2X",
+      "sequence": 13,
+      "speaker": "지아",
+      "text": "효과 측정 항목입니다. 메일 미리보기만으로 실제 방문 없이 클릭 이벤트가 생깁니다."
+    },
+    {
+      "id": "0000000T7DW2Y",
+      "sequence": 14,
+      "speaker": "가은",
+      "text": "대상 추출 쪽으로 돌아가면요. 탈퇴 확인 조회는 준비됐고 추출 연결은 남았습니다."
+    },
+    {
+      "id": "0000000T7DW2Z",
+      "sequence": 15,
+      "speaker": "현우",
+      "text": "전달 경로 쪽으로 돌아가면요. 새 경로는 만들었고 메일 템플릿 연결은 남았습니다."
+    },
+    {
+      "id": "0000000T7DW30",
+      "sequence": 16,
+      "speaker": "지아",
+      "text": "효과 측정 쪽으로 돌아가면요. 미리보기 표본은 모았고 제외 규칙은 작성 전입니다."
+    },
+    {
+      "id": "0000000T7DW31",
+      "sequence": 17,
+      "speaker": "가은",
+      "text": "대상 추출 쪽으로 돌아가면요. 추출 후 발송 전 탈퇴를 막는 최종 검사 시점은 미정입니다."
+    },
+    {
+      "id": "0000000T7DW32",
+      "sequence": 18,
+      "speaker": "현우",
+      "text": "전달 경로 쪽으로 돌아가면요. 이전 메일 링크의 유지 기간은 미정입니다."
+    },
+    {
+      "id": "0000000T7DW33",
+      "sequence": 19,
+      "speaker": "지아",
+      "text": "효과 측정 쪽으로 돌아가면요. 확인되지 않은 사용자 에이전트의 처리 기준은 미정입니다."
+    },
+    {
+      "id": "0000000T7DW34",
+      "sequence": 20,
+      "speaker": "가은",
+      "text": "대상 추출 쪽으로 돌아가면요. 대상 검증용 합성 계정은 확보됐습니다."
+    },
+    {
+      "id": "0000000T7DW35",
+      "sequence": 21,
+      "speaker": "현우",
+      "text": "전달 경로 쪽으로 돌아가면요. 링크 확인용 단말은 준비됐습니다."
+    },
+    {
+      "id": "0000000T7DW36",
+      "sequence": 22,
+      "speaker": "지아",
+      "text": "효과 측정 쪽으로 돌아가면요. 집계 재실행용 복제 표는 준비됐습니다."
+    },
+    {
+      "id": "0000000T7DW37",
+      "sequence": 23,
+      "speaker": "가은",
+      "text": "대상 추출 쪽으로 돌아가면요. 탈퇴 확인 실패 시 전체 중단 여부는 미정입니다."
+    },
+    {
+      "id": "0000000T7DW38",
+      "sequence": 24,
+      "speaker": "현우",
+      "text": "전달 경로 쪽으로 돌아가면요. 링크 장애 때 문의 경로는 미정입니다."
+    },
+    {
+      "id": "0000000T7DW39",
+      "sequence": 25,
+      "speaker": "지아",
+      "text": "효과 측정 쪽으로 돌아가면요. 과거 집계를 다시 계산할 기간은 미정입니다."
+    },
+    {
+      "id": "0000000T7DW3A",
+      "sequence": 26,
+      "speaker": "가은",
+      "text": "세 항목은 이번 준비 안건의 하위 주제입니다. 뒤에 나온 미결도 각 항목에 남겨 주세요."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7DX1S",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "Bento 재활성화 준비 한 안건 안에서 대상·전달·측정을 확인합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW2H",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX1T",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "탈퇴 고객이 재활성화 후보 목록에 남아 있습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW2J",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX1V",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "대상 추출 직전에 탈퇴 상태를 다시 검사합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW2K",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX1W",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "가은님은 수요일까지 탈퇴 상태 재검사를 추가합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW2M",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX1X",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "추출 뒤 탈퇴한 고객은 최초 목록만으로 걸러지지 않습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW2N",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX1Y",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "수신 거부 링크가 오래된 주소를 가리킵니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW2P",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX1Z",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "수신 거부 링크를 새 전용 경로로 바꿉니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW2Q",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX20",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "현우님은 목요일까지 수신 거부 링크 경로를 바꿉니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW2R",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX21",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "오래된 링크를 쓰면 로그인 화면으로 돌아갑니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW2S",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX22",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "미리보기 접속이 캠페인 클릭으로 집계됩니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW2T",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX23",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "미리보기 요청을 클릭 집계에서 제외합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW2V",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX24",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "지아님은 금요일까지 미리보기 제외 규칙을 정리합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW2W",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX25",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "메일 미리보기만으로 실제 방문 없이 클릭 이벤트가 생깁니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW2X",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX26",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "탈퇴 확인 조회는 준비됐고 추출 연결은 남았습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW2Y",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX27",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "새 경로는 만들었고 메일 템플릿 연결은 남았습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW2Z",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX28",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "미리보기 표본은 모았고 제외 규칙은 작성 전입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW30",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX29",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "추출 후 발송 전 탈퇴를 막는 최종 검사 시점은 미정입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW31",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX2A",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "이전 메일 링크의 유지 기간은 미정입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW32",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX2B",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "확인되지 않은 사용자 에이전트의 처리 기준은 미정입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW33",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX2C",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "대상 검증용 합성 계정은 확보됐습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW34",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX2D",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "링크 확인용 단말은 준비됐습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW35",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX2E",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "집계 재실행용 복제 표는 준비됐습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW36",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX2F",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "탈퇴 확인 실패 시 전체 중단 여부는 미정입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW37",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX2G",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "링크 장애 때 문의 경로는 미정입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW38",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX2H",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "과거 집계를 다시 계산할 기간은 미정입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW39",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

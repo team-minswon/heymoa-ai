@@ -1,0 +1,140 @@
+{
+  "name": "잡담에도 붙은 명제",
+  "why": "잡담이 현황·인사이트 명제로 들어와도 업무 안건과 잇거나 핵심 요약으로 올리는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000HQKR7H",
+      "sequence": 1,
+      "speaker": "지아",
+      "text": "Bento 휴면 고객 캠페인을 정합니다."
+    },
+    {
+      "id": "0000000HQKR7J",
+      "sequence": 2,
+      "speaker": "현우",
+      "text": "주말 제주 바람이 세서 개인 이메일도 못 봤어요."
+    },
+    {
+      "id": "0000000HQKR7K",
+      "sequence": 3,
+      "speaker": "가은",
+      "text": "저는 귤 초콜릿을 먹으면 기분이 좋아져요."
+    },
+    {
+      "id": "0000000HQKR7M",
+      "sequence": 4,
+      "speaker": "지아",
+      "text": "다시 업무로요. 휴면 30일 고객에게 이메일 캠페인을 보내기로 합니다."
+    },
+    {
+      "id": "0000000HQKR7N",
+      "sequence": 5,
+      "speaker": "현우",
+      "text": "라멘집 대기는 30분이었어요. 캠페인 수치가 아니라 점심 얘기입니다."
+    },
+    {
+      "id": "0000000HQKR7P",
+      "sequence": 6,
+      "speaker": "가은",
+      "text": "캠페인 결정대로 제가 수요일까지 휴면 30일 고객 SQL을 작성합니다."
+    },
+    {
+      "id": "0000000HQKR7Q",
+      "sequence": 7,
+      "speaker": "지아",
+      "text": "점심 얘기는 끝나고 하고 업무 결론을 남기죠."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQKS6S",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "Bento 휴면 고객 캠페인입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQKR7H",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQKS6T",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "현우님은 주말 제주 바람 때문에 개인 이메일을 못 봤습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQKR7J",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQKS6V",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "가은님은 귤 초콜릿을 먹으면 기분이 좋아집니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQKR7K",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQKS6W",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "휴면 30일 고객에게 이메일 캠페인을 보냅니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQKR7M",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQKS6X",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "점심 라멘집 대기는 30분이었습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQKR7N",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQKS6Y",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "가은님은 수요일까지 휴면 30일 고객 SQL을 작성합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQKR7P",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

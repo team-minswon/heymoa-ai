@@ -1,0 +1,83 @@
+{
+  "name": "증거가 끊긴 원인 추정",
+  "why": "가능성만 있는 원인 설명 관계를 확정하는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000HQH0B1",
+      "sequence": 1,
+      "speaker": "준호",
+      "text": "Checkout pod 재시작 원인은 미확인입니다."
+    },
+    {
+      "id": "0000000HQH0B2",
+      "sequence": 2,
+      "speaker": "unknown",
+      "text": "메모리 부족이 재시작을 설명할 가능성은 있는데 그래프가 끊겼고 종료 코드도 없어요."
+    },
+    {
+      "id": "0000000HQH0B3",
+      "sequence": 3,
+      "speaker": "예린",
+      "text": "종료 코드가 뭔지 확인해야 합니다."
+    },
+    {
+      "id": "0000000HQH0B4",
+      "sequence": 4,
+      "speaker": "준호",
+      "text": "메모리와 재시작의 연결은 불확실로 남겨 주세요."
+    },
+    {
+      "id": "0000000HQH0B5",
+      "sequence": 5,
+      "speaker": "소라",
+      "text": "timeout이 원인이라는 근거도 없습니다."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQH1A9",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "Checkout pod 재시작 원인은 미확인입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQH0B1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQH1AA",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "메모리 부족이 pod 재시작 원인일 가능성이 있으나 그래프와 종료 코드가 없습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQH0B2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQH1AB",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "pod 종료 코드 확인이 필요합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQH0B3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

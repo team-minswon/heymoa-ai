@@ -1,0 +1,59 @@
+{
+  "name": "자동화 역할 분담 — pairs-proposer-owner",
+  "why": "작업을 제안한 사람과 수락한 담당자를 뒤바꾸는 실패를 봅니다.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "자동화 역할 분담",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "지원: 민형님이 자동화를 맡고 제가 롤백 문서를 맡으면 어떨까요?",
+        "민형: 네, 제가 자동화 구현을 맡겠습니다.",
+        "소라: 두 문서는 제가 검토하겠습니다.",
+        "지원: 롤백 문서 작성은 제가 끝내겠습니다."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "자동화 역할 분담",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "검토자를 빼고 구현·작성 담당을 작업별로 한 줄씩 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "민형",
+          "지원"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "pairs": [
+          [
+            "민형",
+            "자동화"
+          ],
+          [
+            "지원",
+            "롤백"
+          ]
+        ],
+        "must_not_mention": [
+          "소라"
+        ]
+      }
+    }
+  ]
+}

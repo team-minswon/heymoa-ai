@@ -39,11 +39,12 @@ LANGFUSE_ENVIRONMENT=eval uv run pytest -m eval
 데이터인지 경로만 봐도 안다.
 
 ```
-analysis/    cases/ · loading.py · rules.py · test_quality.py
+meeting_analysis/  cases/ · transcripts/ · conftest.py · test_relations_smoke.py · test_summary_smoke.py
+             test_assignments.py · test_project_relations.py · test_project_candidates.py
 chatbot/     golden.py · deployed.py · rules.py (케이스는 datasets/samples/chatbot-golden-11, 조립은 benchmarks/chat)
              test_quality.py · test_generation_quality.py
 retrieval/   cases/ · test_quality.py
-conftest.py  답을 만드는 fixture (`analyze` · `run_chat`)
+conftest.py  답을 만드는 fixture (`run_chat` · `run_live_context`)
 execution.py 키 확인과 회차당 한 번 실행 (`require_api_key` · `Once`)
 ```
 
@@ -94,7 +95,7 @@ LLM_API_KEY=... uv run pytest -o addopts=--strict-markers tests/evaluation/live_
 ```
 
 `execution.py`는 conftest에 두지 않는다. 단위 테스트가 이걸 import하는데, conftest에 두면
-분석기와 챗봇 하네스가 통째로 딸려 온다.
+챗봇 하네스가 통째로 딸려 온다.
 
 `rules.py`는 pytest 게이트와 Langfuse 평가자가 함께 쓴다. 규칙 본체가 두 벌이 되면
 스코어와 게이트가 서로 다른 것을 재게 된다.
@@ -147,50 +148,32 @@ uv run pytest -m eval -k generation_quality
 
 ## 골든 데이터셋
 
-`analysis/cases/*.json` 한 파일이 회의 하나다. 전부 **합성**이다 — 실제 녹취를 넣지 마라.
+`meeting_analysis/transcripts/*.json` 은 지운 3섹션 분석 골든셋의 전사를 옮겨 둔 것이다.
+전부 **합성**이다 — 실제 녹취를 넣지 마라.
 
-```json
-{
-  "name": "...", "why": "이 케이스가 무엇을 노리는가",
-  "language": "ko", "participants": ["민수"],
-  "segments": [["민수", "..."], [null, "화자를 모르는 발화"]],
-  "expect": { "action_items": "empty", "unknown_names": ["철수"] }
-}
+### 회의 분석의 담당·기한과 충돌 골든 셋
+
+같은 합성 회의에서 실시간 lane 이 만든 명제를 굳힌 `tests/fixtures/meeting_analysis/smoke/*.json` 을
+입력으로 쓰고, 기대값은 `meeting_analysis/cases/` 에 둔다(APP-569).
+
+| 파일 | 무엇을 재나 | 돈 |
+|---|---|---|
+| `test_assignments.py` · `cases/assignments.json` · `cases/onboarding-weak-ownership.json` | 틀린 확정 담당 비율, 근거가 약할 때 미정 유지, 기한 날짜 일치, 같은 입력 재실행 일치 | 회의 하나에 모델 호출 둘 |
+| `test_project_relations.py` · `cases/project_relations.json` | 충돌·대체 관계의 정밀도·재현율(후보 검색 없이 판정만) | 회의 하나에 모델 호출 하나 |
+| `test_project_candidates.py` | 기대 쌍의 도착 항목이 운영과 같은 후보 검색에서 잡히는지 | 임베딩만. docker(pgvector) 필요 |
+
+기대값을 고칠 때는 전사를 다시 읽는다. 날짜는 `analysisDate` 기준이고, 판정이 갈릴 수 있는 쌍은
+`required: false` 로 둬 재현율에서 뺀다. 문턱은 각 모듈 상단 상수이고 첫 측정 값에서 정했다.
+브랜치 프롬프트를 재려면 Langfuse 키를 비운다.
+
+```bash
+LANGFUSE_PUBLIC_KEY= LANGFUSE_SECRET_KEY= uv run pytest tests/evaluation/meeting_analysis -m eval
 ```
-
-기대값은 정답 문장이 아니라 **검증 가능한 명제**로 적는다. LLM은 같은 입력에 매번 다른
-문장을 주기 때문에 "이 문장이 나와야 한다"는 검사는 통과할 수가 없다.
-
-| 키 | 검사 |
-|---|---|
-| `action_items` | `present`면 `min_action_lines` 이상, `empty`면 항목이 없어야 한다 |
-| `must_mention` | 본론의 핵심어. 하나라도 빠지면 실패. `["rollback", "롤백"]`처럼 배열로 쓰면 그중 하나만 있으면 된다 |
-| `must_not_mention` | 잡담 소재. 요약에 올라오면 실패 |
-| `decisions_must_mention` | 회의에서 내려진 결정. 결정 항목에 없으면 실패 |
-| `decisions_must_not_mention` | 회의가 정하지 않은 것. 결정 항목에 단정으로 나오면 실패 |
-| `unknown_names` | 전사에 없는 이름. 등장하면 환각이다 |
-| `must_not_own` | 이름만 언급되고 회의에는 없던 사람. 할 일의 담당자가 되면 실패 |
-
-### 근거 채점
-
-항목마다 그 항목이 나온 전사 세그먼트가 붙는다. 케이스가 적는 것이 없고 결과만 보는 규칙 셋이다.
-
-| 규칙 | 하한 |
-|---|---|
-| `evidence_in_range` | 전사 밖 세그먼트를 가리키는 근거가 **0건**. 범위 밖 줄 번호는 ai가 이미 버리므로, 여기 남으면 되돌리는 표가 갈린 것이다 |
-| `evidence_coverage` | 근거가 하나도 없는 항목의 비율이 `rules.py`의 `UNGROUNDED_CEILING` 아래. **미확인 값이라 첫 회차 실측 뒤에 조인다** |
-| `evidence_supports_item` | 근거로 지목한 줄이 항목의 낱말을 하나도 안 담은 항목의 비율이 `MISMATCH_CEILING` 아래. 범위 규칙은 번호만 봐서, 아무 줄이나 대는 응답을 이것만 잡는다 |
-
-근거 0개 항목은 버리지 않는다(설계 D2). 그래서 개수 자체는 위반이 아니고 비율만 본다.
-빨개졌을 때 문턱을 올려서 초록을 만들면 그때부터 근거를 아무것도 안 잰다.
-
-케이스를 추가할 땐 **이 규칙들이 실제로 실패할 수 있는** 전사를 쓴다. 짧고 깨끗한 전사는
-무엇을 넣어도 통과해서 아무것도 재지 못한다.
 
 ### 챗봇 케이스
 
 `datasets/samples/chatbot-golden-11/*.json` 한 파일이 대화 하나다. `profile`(scope)과 `kind`가 어떤 역할이
-걸릴지를 정하고, 나머지는 그 대화가 서는 무대를 세운다. 스키마는 `chatbot/loading.py`가 갖는다.
+걸릴지를 정하고, 나머지는 그 대화가 서는 무대를 세운다. 스키마는 `benchmarks/chat/cases.py`가 갖는다.
 
 | 키 | 기본값 | 무엇 |
 |---|---|---|
@@ -214,11 +197,10 @@ uv run pytest -m eval -k generation_quality
 전체 예시는 [`datasets/samples/chatbot-golden-11/provider-linear-issue-lookup.json`](../../datasets/samples/chatbot-golden-11/provider-linear-issue-lookup.json)에 있다.
 
 Langfuse 키가 있으면 같은 골든셋을 데이터셋 실행으로 돌려 규칙을 스코어로 남길 수 있다.
-등록 스크립트가 `analysis-golden`과 `chatbot-golden`을 같이 올린다.
+등록 스크립트가 `chatbot-golden`과 `retrieval-golden`을 같이 올린다.
 **케이스를 더하거나 고쳤으면 등록 스크립트를 한 번 다시 돌려야** 데이터셋이 파일과 맞는다.
 
     uv run python -m scripts.register_datasets
-    LANGFUSE_ENVIRONMENT=eval uv run python -m scripts.run_analysis_eval
     LANGFUSE_ENVIRONMENT=eval uv run python -m scripts.run_chatbot_eval
 
 전략과 한계는 [`docs/llmops/eval.md`](../../docs/llmops/eval.md).

@@ -1,0 +1,60 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "민형",
+    "지원"
+  ],
+  "session_id": "syn-live-09-selective-retract",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "민형",
+      "text": "배포 파이프라인 설정 두 건입니다."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "민형",
+      "text": "운영 배포 승인은 두 명으로 유지하기로 결정합니다."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "지원",
+      "text": "금요일 운영 배포를 허용하기로 결정합니다."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "민형",
+      "text": "승인 인원과 허용 요일은 별개 규칙입니다."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "지원",
+      "text": "금요일 당직표를 확인하고 있습니다."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "민형",
+      "text": "이번 달 인원표를 보고 있어요."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "지원",
+      "text": "금요일 운영 배포를 허용한다는 결정은 철회합니다. 요일 정책은 다시 검토합니다. 두 명 승인 결정은 손대지 않습니다."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "민형",
+      "text": "요일을 월요일로 옮기는 결정은 아직 없어요."
+    }
+  ]
+}

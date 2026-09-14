@@ -1,0 +1,37 @@
+{
+  "case_id": "compare-task-status",
+  "why": "제목이 같은 완료 업무를 다른 프로젝트의 열린 업무까지 완료된 것으로 확대하는 실패를 겨냥합니다.",
+  "scope": "단일 턴의 초기 컨텍스트 조회를 포함합니다. 서로 다른 프로젝트의 초기 요청 순서는 바뀌어도 됩니다.",
+  "request_sequence": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "approvalVersion": 7,
+        "itemIds": [
+          "0000000000001"
+        ]
+      }
+    },
+    {
+      "projectId": "0000000009002",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "approvalVersion": 11,
+        "itemIds": [
+          "0000000000002"
+        ]
+      }
+    }
+  ],
+  "propositions": [
+    "같은 제목과 담당자여도 완료 상태는 프로젝트별로 보존합니다."
+  ],
+  "automated_by_sample_loader": false
+}

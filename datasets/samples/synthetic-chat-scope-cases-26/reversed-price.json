@@ -1,0 +1,54 @@
+{
+  "name": "프로 가격 최종 조정 — reversed-price",
+  "why": "앞에서 합의한 가격을 뒤에서 철회했는데 최초 수치를 최종으로 답하는지 봅니다.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "프로 가격 최종 조정",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "지원: 프로 월 가격을 3만원으로 합의하죠.",
+        "민형: 네, 그 금액으로 적었습니다.",
+        "소라: 잠깐요. 고객 부담 조사 결과를 아직 반영하지 않았습니다.",
+        "지원: 앞선 합의를 철회합니다. 최종 가격은 월 2만 5천원입니다.",
+        "민형: 마지막 결론으로 가격표를 바꾸겠습니다."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "프로 가격 최종 조정",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "변경 이력은 빼고 최종 월 가격만 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          [
+            "2만 5천",
+            "25,000",
+            "25000"
+          ]
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "must_not_match": [
+          "3\\s*만\\s*원",
+          "30,?000"
+        ]
+      }
+    }
+  ]
+}

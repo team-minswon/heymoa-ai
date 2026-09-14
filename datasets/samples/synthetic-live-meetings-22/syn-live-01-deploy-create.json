@@ -1,0 +1,72 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "민형",
+    "지원"
+  ],
+  "session_id": "syn-live-01-deploy-create",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "민형",
+      "text": "배포 자동화 후속 회의입니다. 오늘은 스테이징 작업만 확정하죠."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "지원",
+      "text": "운영까지 한 번에 자동화하자는 의견도 있었지만 아직 제안입니다."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "민형",
+      "text": "이번 스프린트에는 스테이징 배포만 GitHub Actions로 자동화하기로 확정합니다."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "지원",
+      "text": "제 운영 배포 제안은 아직 채택된 게 아닙니다."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "민형",
+      "text": "네, 진행 상황을 더 들어보겠습니다."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "지원",
+      "text": "화면 오른쪽 로그부터 보겠습니다."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "지원",
+      "text": "제가 스테이징용 롤백 스크립트를 9월 18일 오후 2시까지 작성하겠습니다."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "민형",
+      "text": "담당과 기한까지 들었습니다."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "지원",
+      "text": "현재 러너 토큰이 만료돼 스테이징 배포를 실행할 수 없습니다. 아직 해결되지 않았습니다."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "민형",
+      "text": "이건 자동화 범위와 별개인 차단 문제네요."
+    }
+  ]
+}

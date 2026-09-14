@@ -22,6 +22,7 @@ from typing import Any
 
 import pytest
 
+from benchmarks.meeting.cases import read_meeting_input
 from heymoa.application.dto.assignee import MeetingAssignee, SpeakerAssignee
 from heymoa.application.dto.meeting_analysis.input import (
     MeetingInput,
@@ -37,7 +38,6 @@ from heymoa.application.services.meeting_assignments import (
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.evaluation.execution import Once
-from tests.evaluation.meeting_analysis.test_relations_smoke import load_input
 
 TESTS_ROOT = Path(__file__).resolve().parents[2]
 CASES: dict[str, Any] = json.loads(
@@ -117,7 +117,7 @@ def _name(person: _Person) -> str | None:
 
 def _meeting(case: dict[str, Any]) -> MeetingInput:
     return replace(
-        load_input(TESTS_ROOT / case["input"]),
+        read_meeting_input(TESTS_ROOT / case["input"]),
         analysis_date=ANALYSIS_DATE,
         participants=tuple(
             MeetingParticipant(ParticipantKind(item["type"]), Tsid(item["id"]), item["name"])

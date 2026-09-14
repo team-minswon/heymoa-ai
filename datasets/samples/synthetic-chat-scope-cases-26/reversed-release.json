@@ -1,0 +1,50 @@
+{
+  "name": "운영 자동화 출시 판단 — reversed-release",
+  "why": "이미 동의한 출시가 뒤에서 보류됐는데 실행 계획으로 남기는지 봅니다.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "운영 자동화 출시 판단",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 운영 자동화를 이번 스프린트에 출시하겠습니다.",
+        "지원: 동의합니다.",
+        "소라: 검증 중 롤백이 실패했습니다.",
+        "민형: 방금 출시 결정을 철회합니다. 운영 자동화 출시는 보류합니다.",
+        "지원: 스테이징 검증만 계속하고 운영 출시일은 다시 잡지 않았습니다."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "운영 자동화 출시 판단",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "운영 자동화의 최종 출시 상태만 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "보류"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "must_not_mention": [
+          "이번 스프린트에 출시",
+          "출시 확정"
+        ]
+      }
+    }
+  ]
+}

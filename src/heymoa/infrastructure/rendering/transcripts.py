@@ -1,9 +1,10 @@
 """전사 검색 결과를 모델이 읽는 텍스트로 옮깁니다."""
 
-from collections.abc import Mapping
 from typing import NamedTuple
 
+from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.interfaces.transcript_search import RetrievedHit
+from heymoa.application.services.chat_references import ChatReferences
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 
 __all__ = ["NOTHING_FOUND", "Rendered", "hits", "markdown"]
@@ -11,16 +12,17 @@ __all__ = ["NOTHING_FOUND", "Rendered", "hits", "markdown"]
 NOTHING_FOUND = "찾은 것이 없습니다. 다른 말로 다시 찾아보거나 노트를 직접 읽어 보세요."
 
 
-def hits(found: list[RetrievedHit]) -> str:
-    """`note_id`를 같이 씁니다. 모델이 그 값으로 노트를 통째로 읽을 수 있어야 합니다.
+def hits(found: list[RetrievedHit], references: ChatReferences) -> str:
+    """회의록 번호를 같이 씁니다. 모델이 그 번호로 노트를 통째로 읽을 수 있어야 합니다.
 
     히트 하나가 한 줄입니다. 본문에 줄바꿈이 있으면 빈칸으로 접습니다 -- 둘째 줄부터는
-    노트 id 가 없어 다음 히트와 한 덩어리로 읽히고, 행 단위 절단이 히트 중간을 자릅니다.
+    회의록 번호가 없어 다음 히트와 한 덩어리로 읽히고, 행 단위 절단이 히트 중간을 자릅니다.
     """
     if not found:
         return NOTHING_FOUND
     return "\n".join(
-        f"- `{retrieved.hit.note_id}` [{_stamp(retrieved.hit.start_ms)}] {_one_line(retrieved.hit.text)}"
+        f"- [{references.notes.label_of(retrieved.hit.note_id)}] "
+        f"[{_stamp(retrieved.hit.start_ms)}] {_one_line(retrieved.hit.text)}"
         for retrieved in found
     )
 
@@ -38,7 +40,7 @@ class Rendered(NamedTuple):
     """모델이 읽는 전사와, 그 줄 번호가 가리키는 세그먼트입니다."""
 
     text: str
-    segment_ids: Mapping[int, str]
+    segments: OrdinalTable[str]
 
 
 def markdown(transcript: Transcript) -> Rendered:
@@ -52,9 +54,13 @@ def markdown(transcript: Transcript) -> Rendered:
     세그먼트 id를 그대로 보이지 않는 것은 토큰 낭비이고 모델이 정확히 옮기지도 못해서입니다.
     """
     usable = [segment for segment in transcript.segments if segment.usable]
+    segments = OrdinalTable(str(segment.segment_id) for segment in usable)
     return Rendered(
-        "\n".join(f"[{index}] {_line(segment)}" for index, segment in enumerate(usable, 1)),
-        {index: str(segment.segment_id) for index, segment in enumerate(usable, 1)},
+        "\n".join(
+            f"[{segments.number_of(str(segment.segment_id))}] {_line(segment)}"
+            for segment in usable
+        ),
+        segments,
     )
 
 

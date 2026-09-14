@@ -10,5 +10,4 @@ grades:
 missing:
   - 관계 영역 실패(RegionFailure)
   - 관계 0건
-executed: false
-not_executed_reason: 제품 코드가 pro-34 에만 있고 pro-46 에 없습니다
+executed: true

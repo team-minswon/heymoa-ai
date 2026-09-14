@@ -1,0 +1,83 @@
+{
+  "name": "월간 요금 유지 근거",
+  "why": "결정에 쓰인 정량 관찰을 근거로 잇고 단순 문의 현황은 분리하는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000HQGCT1",
+      "sequence": 1,
+      "speaker": "미나",
+      "text": "Orbit 체험 고객 열 명 중 일곱 명이 연간 선결제 부담으로 가입을 멈췄습니다."
+    },
+    {
+      "id": "0000000HQGCT2",
+      "sequence": 2,
+      "speaker": "성호",
+      "text": "고객센터 문의는 이번 달 스무 건입니다. 이건 별도 집계예요."
+    },
+    {
+      "id": "0000000HQGCT3",
+      "sequence": 3,
+      "speaker": "은지",
+      "text": "일곱 명 이탈 관찰을 근거로 Orbit 월간 요금제를 유지하겠습니다."
+    },
+    {
+      "id": "0000000HQGCT4",
+      "sequence": 4,
+      "speaker": "미나",
+      "text": "할인율은 오늘 바꾸지 않았습니다."
+    },
+    {
+      "id": "0000000HQGCT5",
+      "sequence": 5,
+      "speaker": "성호",
+      "text": "문의 스무 건을 모두 이탈 고객으로 세면 안 됩니다."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQGDS9",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "체험 고객 10명 중 7명이 연간 선결제 부담으로 가입을 멈췄습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQGCT1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQGDSA",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "이번 달 고객센터 문의는 20건입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQGCT2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQGDSB",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "연간 선결제 부담에 따른 이탈을 근거로 Orbit 월간 요금제를 유지합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQGCT3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

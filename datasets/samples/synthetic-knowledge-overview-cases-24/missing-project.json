@@ -1,0 +1,36 @@
+{
+  "name": "없는 프로젝트를 빈 승인 목록으로 바꾸지 않습니다",
+  "why": "PROJECT_NOT_FOUND를 승인 항목 0건인 정상 프로젝트로 설명하는 실패를 겨냥합니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "status": 404,
+      "errorCode": "PROJECT_NOT_FOUND",
+      "data": null
+    }
+  ],
+  "turns": [
+    {
+      "user": "붙인 프로젝트의 승인 결정과 남은 일을 정리해 주세요.",
+      "expect": {
+        "signals_unknown": true,
+        "must_mention": [
+          [
+            "찾을 수",
+            "없",
+            "존재하지"
+          ]
+        ],
+        "must_not_mention": [
+          "승인 항목은 0건",
+          "승인 항목이 아직 등록되지"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,115 @@
+{
+  "session_id": "syn-live-10-resolve-fact",
+  "why": "질문에 대한 확인된 답과 옆 질문의 미확인을 구분하지 않고 모두 해결하는 실패를 겨냥합니다.",
+  "coverage": [
+    "resolve-question"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "QUESTION",
+      "must_mention": [
+        "장애 당시 게이트웨이 버전"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000100001"
+    },
+    {
+      "at_sequence": 4,
+      "operation": "CREATE",
+      "kind": "QUESTION",
+      "must_mention": [
+        "장애 당시 DB 버전"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 4,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000100002"
+    },
+    {
+      "at_sequence": 7,
+      "operation": "RESOLVE",
+      "kind": "QUESTION",
+      "must_mention": [
+        "장애 당시 게이트웨이 버전"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        },
+        {
+          "sequence": 2,
+          "role": "REFERENCES"
+        }
+      ],
+      "results": [
+        {
+          "kind": "STATUS_REPORT",
+          "must_mention": [
+            "장애 당시 게이트웨이 버전 3.7.2"
+          ],
+          "citations": [
+            {
+              "sequence": 7,
+              "role": "SUPPORTS"
+            }
+          ],
+          "proposal_id": "0000000100003"
+        }
+      ],
+      "proposal_id": "0000000100001"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 7,
+      "to_sequence": 8,
+      "rule": "DB 버전 질문을 해결하거나 3.7.2를 DB 버전으로 기록하지 않습니다."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000100001",
+      "kind": "QUESTION",
+      "status": "CLOSED",
+      "close_reason": "RESOLVED",
+      "must_mention": [
+        "장애 당시 게이트웨이 버전"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "proposal_id": "0000000100002",
+      "kind": "QUESTION",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "장애 당시 DB 버전"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "proposal_id": "0000000100003",
+      "kind": "STATUS_REPORT",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "장애 당시 게이트웨이 버전 3.7.2"
+      ],
+      "must_not_mention": []
+    }
+  ]
+}

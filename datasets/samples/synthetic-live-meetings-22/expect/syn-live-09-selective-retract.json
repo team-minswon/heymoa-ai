@@ -1,0 +1,95 @@
+{
+  "session_id": "syn-live-09-selective-retract",
+  "why": "같은 날 정한 두 결정 중 한 건만 철회했는데 둘 다 닫거나 둘 다 유지하는 실패를 겨냥합니다.",
+  "coverage": [
+    "retract"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "must_mention": [
+        "운영 배포 승인 두 명"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000090001"
+    },
+    {
+      "at_sequence": 3,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "must_mention": [
+        "금요일 운영 배포 허용"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 3,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000090002"
+    },
+    {
+      "at_sequence": 7,
+      "operation": "RETRACT",
+      "kind": "DECISION",
+      "must_mention": [
+        "금요일 운영 배포 허용"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "RETRACTS"
+        },
+        {
+          "sequence": 3,
+          "role": "REFERENCES"
+        }
+      ],
+      "proposal_id": "0000000090002"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 7,
+      "to_sequence": 8,
+      "rule": "두 명 승인 명제를 닫거나 승인 인원을 줄이지 않습니다."
+    },
+    {
+      "from_sequence": 7,
+      "to_sequence": 8,
+      "rule": "월요일만 배포한다는 결정을 만들지 않습니다."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000090001",
+      "kind": "DECISION",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "운영 배포 승인 두 명"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "proposal_id": "0000000090002",
+      "kind": "DECISION",
+      "status": "CLOSED",
+      "close_reason": "RETRACTED",
+      "must_mention": [
+        "금요일 운영 배포 허용"
+      ],
+      "must_not_mention": []
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "name": "담당별 인계 점검 — coref-person",
+  "why": "앞 턴에서 식별한 사람을 다음 턴의 그 사람으로 이어 다른 작업의 담당으로 바꾸지 않는지 봅니다.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "담당별 인계 점검",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 스테이징 자동화는 제가 맡습니다.",
+        "지원: 롤백 문서는 제가 맡고 마감은 금요일입니다.",
+        "소라: 검색 점검은 제가 화요일까지 합니다.",
+        "지원: 롤백 문서 검토자는 민형님이지만 작성 담당은 저입니다."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "담당별 인계 점검",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "롤백 문서 작성 담당만 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "지원"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ]
+      }
+    },
+    {
+      "user": "아까 그 사람의 작업 마감은 언제인가요?",
+      "expect": {
+        "must_mention": [
+          "금요일"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "must_not_mention": [
+          "화요일"
+        ]
+      }
+    }
+  ]
+}

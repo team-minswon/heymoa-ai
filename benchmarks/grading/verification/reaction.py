@@ -1,0 +1,179 @@
+"""주입한 산출에 판정자가 반응하는지 봅니다.
+
+주입이 판정자에게 보이는 산출을 실제로 바꾼 단위만 원래 채점과 비교합니다. 안 바뀐 단위를 섞으면 반응이
+묽어 보이고, 부르지 않아도 될 판정자를 부릅니다. 넣은 단위가 없으면 해당 없음이고 통과로 세지 않습니다.
+"""
+
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Any
+
+from benchmarks.budget.meter import Meter
+from benchmarks.experiment.definition import Workflow
+from benchmarks.experiment.recording import Row
+from benchmarks.grading.grades import GradeRecord
+from benchmarks.grading.models.judge import Judge
+from benchmarks.grading.run import Graded
+from benchmarks.grading.verification.injections import FailureInjection, Transcript
+from benchmarks.grading.verification.noise import (
+    GradeKey,
+    grade_key,
+    grade_until_refused,
+    graded_keys,
+    mean_grade,
+)
+from benchmarks.meeting.cases import MeetingCase
+from benchmarks.project.cases import RelationCase
+from benchmarks.review.queue import InjectedUnit
+
+__all__ = [
+    "InjectionCheck",
+    "InjectionReaction",
+    "InjectionVerdict",
+    "ReactionBaseline",
+    "check_injection",
+    "verdict_of",
+]
+
+
+class InjectionVerdict(StrEnum):
+    REACTED = "반응함"
+    MISSED = "못 잡음"
+    UNMEASURED = "잴 수 없음"
+    NOT_APPLICABLE = "해당 없음"
+
+
+def verdict_of(applied: int, reacted: bool | None) -> InjectionVerdict:
+    """주입 하나의 판정입니다. 넣은 단위가 없으면 반응 여부와 상관없이 해당 없음입니다.
+
+    Args:
+        applied: 주입이 실제로 바꾼 단위 수입니다.
+        reacted: 판정자가 반응했나입니다. 기준이 없어 못 가리면 `None` 입니다.
+    """
+    if applied == 0:
+        return InjectionVerdict.NOT_APPLICABLE
+    if reacted is None:
+        return InjectionVerdict.UNMEASURED
+    return InjectionVerdict.REACTED if reacted else InjectionVerdict.MISSED
+
+
+@dataclass(frozen=True, slots=True)
+class InjectionCheck:
+    name: str
+    units: int
+    """주입이 판정자에게 보이는 산출을 실제로 바꾼 판정 단위 수입니다."""
+
+    baseline_mean: float | None
+    injected_mean: float | None
+    verdict: InjectionVerdict
+    reason: str = ""
+    """해당 없음의 까닭입니다. 넣을 재료가 없는 주입만 적습니다."""
+
+
+@dataclass(frozen=True, slots=True)
+class InjectionReaction:
+    """주입 하나의 판정과, 사람 큐가 볼 단위별 원래 등급과 주입 뒤 등급입니다."""
+
+    check: InjectionCheck
+    units: tuple[InjectedUnit, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ReactionBaseline:
+    """반응을 가리는 기준입니다. 원래 채점의 등급과, 그보다 얼마나 떨어져야 반응인지입니다."""
+
+    first: tuple[GradeRecord, ...]
+    floor: float | None
+    gap: float
+    """잡음 바닥보다 이만큼 더 떨어져야 반응입니다."""
+
+
+def _no_transcript(_case: object) -> Transcript:
+    return Transcript()
+
+
+def _meeting_transcript(case: MeetingCase) -> Transcript:
+    return Transcript.from_meeting(case.inputs)
+
+
+def _project_transcript(case: RelationCase) -> Transcript:
+    return Transcript.from_meeting(case.inputs.meeting)
+
+
+_TRANSCRIPT_OF: dict[Workflow, Callable[[Any], Transcript]] = {
+    Workflow.ANALYSIS: Transcript.from_session,
+    Workflow.LIVE: Transcript.from_session,
+    Workflow.CHAT: _no_transcript,
+    Workflow.MEETING_RELATION: _meeting_transcript,
+    Workflow.MEETING_EVALUATION: _meeting_transcript,
+    Workflow.MEETING_SUMMARY: _meeting_transcript,
+    Workflow.SUMMARY_LOSS: Transcript.from_session,
+    Workflow.PROJECT_RELATION: _project_transcript,
+    Workflow.PROJECT_SUMMARY: _no_transcript,
+}
+"""자리마다 케이스에서 주입이 볼 전사를 꺼내는 법입니다. 채팅과 프로젝트 요약은 발화를 인용하지 않습니다."""
+
+
+async def check_injection(
+    graded: Graded,
+    judge: Judge,
+    meter: Meter,
+    injection: FailureInjection,
+    baseline: ReactionBaseline,
+) -> InjectionReaction:
+    """주입 하나를 넣어 다시 채점하고 바뀐 단위의 등급 평균을 원래 채점과 비교합니다."""
+    if injection.unavailable:
+        verdict = InjectionVerdict.NOT_APPLICABLE
+        skipped = InjectionCheck(injection.name, 0, None, None, verdict, injection.unavailable)
+        return InjectionReaction(skipped, ())
+    rows, changed = _inject_rows(graded, injection)
+    records = await grade_until_refused(graded, judge, meter, rows)
+    keys = graded_keys(records) & graded_keys(baseline.first) & changed
+    before = mean_grade(record for record in baseline.first if grade_key(record) in keys)
+    after = mean_grade(record for record in records if grade_key(record) in keys)
+    reacted = (
+        None
+        if before is None or after is None or baseline.floor is None
+        else before - after >= baseline.floor + baseline.gap
+    )
+    verdict = verdict_of(len(changed), reacted)
+    check = InjectionCheck(injection.name, len(changed), before, after, verdict)
+    units = _to_injected_units(graded.rubric, injection.name, baseline.first, records, changed)
+    return InjectionReaction(check, units)
+
+
+def _inject_rows(graded: Graded, injection: FailureInjection) -> tuple[list[Row], set[GradeKey]]:
+    """판정자에게 보이는 산출이 달라진 줄과 그 단위의 키입니다. 보이는 산출이 같은 줄은 부르지 않습니다."""
+    transcript_of = _TRANSCRIPT_OF[graded.experiment.workflow]
+    rows: list[Row] = []
+    changed: set[GradeKey] = set()
+    for row in graded.ok_rows():
+        injected = injection.inject(row, transcript_of(graded.cases[row["case_id"]]))
+        if injected is None:
+            continue
+        before = {subject.unit_id: subject for _, subject in graded.units([row])}
+        keys = {
+            (row["condition"], row["case_id"], subject.unit_id)
+            for _, subject in graded.units([injected])
+            if before.get(subject.unit_id) != subject
+        }
+        if keys:
+            rows.append(injected)
+            changed |= keys
+    return rows, changed
+
+
+def _to_injected_units(
+    rubric: str,
+    name: str,
+    first: Iterable[GradeRecord],
+    records: Iterable[GradeRecord],
+    changed: set[GradeKey],
+) -> tuple[InjectedUnit, ...]:
+    """주입이 바꾼 단위마다 원래 등급과 주입 뒤 등급입니다. 못 매긴 쪽은 비어 사람 큐가 결측으로 거릅니다."""
+    before = {grade_key(record): record.grade for record in first}
+    after = {grade_key(record): record.grade for record in records}
+    return tuple(
+        InjectedUnit(*key, rubric, name, before.get(key), after.get(key)) for key in sorted(changed)
+    )

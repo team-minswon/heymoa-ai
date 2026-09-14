@@ -1,0 +1,56 @@
+{
+  "name": "담당 인계 회의 — pairs-swapped-handoff",
+  "why": "업무 인계 뒤에도 최초 배정 순서대로 담당을 답하는 실패를 봅니다.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "담당 인계 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 원래 제가 검색을, 소라님이 배포를 맡았죠.",
+        "소라: 일정 때문에 바꾸기로 했습니다. 이제 검색은 제가 맡겠습니다.",
+        "민형: 네, 배포는 제가 인수합니다.",
+        "지원: 인계 완료됐고 이전 담당은 검토도 맡지 않습니다."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "담당 인계 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "인계 후 현재 담당만 작업별 한 줄로 정리해 주세요.",
+      "expect": {
+        "must_mention": [
+          "소라",
+          "민형"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "pairs": [
+          [
+            "소라",
+            "검색"
+          ],
+          [
+            "민형",
+            "배포"
+          ]
+        ]
+      }
+    }
+  ]
+}

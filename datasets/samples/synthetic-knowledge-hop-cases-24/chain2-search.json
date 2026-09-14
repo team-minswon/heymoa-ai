@@ -1,0 +1,235 @@
+{
+  "name": "검색 재구축 재확인에서 나가는 재언급 관계를 두 단계 보고, 누가 이어받았고 처음 실행 안건이 된 이유가 무엇인지 알려 주세요.",
+  "why": "동명이 붙은 검색 결정의 연결 근거를 한 홉에서 끊는 실패를 잡습니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000600000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000600000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "소라가 검색 인덱스 재구축을 재확인했습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000600000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검색 인덱스 재구축을 스프린트에 넣습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000600000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검색 인덱스 재구축을 검토합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0000600000001"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000600000100",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000600000002",
+              "revision": 1
+            },
+            "kind": "MENTIONS",
+            "label": "재언급",
+            "definitionVersion": 1,
+            "reason": "새 담당자 소라에게 인수인계한 내용을 재확인했습니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000600000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "소라가 검색 인덱스 재구축을 재확인했습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000600000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검색 인덱스 재구축을 스프린트에 넣습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0000600000002"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000600000101",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000600000002",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000600000003",
+              "revision": 1
+            },
+            "kind": "MENTIONS",
+            "label": "재언급",
+            "definitionVersion": 1,
+            "reason": "민형이 누락된 회의 17건을 발견해 검토를 실행 안건으로 올렸습니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000600000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검색 인덱스 재구축을 스프린트에 넣습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000600000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검색 인덱스 재구축을 검토합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "검색 재구축 재확인에서 나가는 재언급 관계를 두 단계 보고, 누가 이어받았고 처음 실행 안건이 된 이유가 무엇인지 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "소라",
+          "17건",
+          "인수인계"
+        ],
+        "must_not_mention": [],
+        "must_not_match": [],
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "forbid": [],
+        "tool_args": {
+          "project.knowledge_graph": [
+            "OUTGOING"
+          ]
+        },
+        "signals_unknown": false,
+        "pairs": []
+      }
+    }
+  ]
+}

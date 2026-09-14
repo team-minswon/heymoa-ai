@@ -1,0 +1,279 @@
+{
+  "name": "스테이징 우선 결정의 나가는 대체 관계 세 단계를 보고 번복마다 이유를 설명해 주세요.",
+  "why": "배포 결정 세 번의 번복에서 최초 제약을 최신 이유로 잘못 설명하는 실패를 잡습니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000800000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000800000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "스테이징 자동화를 우선합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0000800000001"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000800000100",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000800000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000800000002",
+              "revision": 1
+            },
+            "kind": "REPLACES",
+            "label": "대체",
+            "definitionVersion": 1,
+            "reason": "지원이 운영 승인자 부재 때문에 우선순위를 바꿨습니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000800000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "스테이징 자동화를 우선합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000800000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "운영 자동화를 우선합니다.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0000800000002"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000800000101",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000800000002",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000800000003",
+              "revision": 1
+            },
+            "kind": "REPLACES",
+            "label": "대체",
+            "definitionVersion": 1,
+            "reason": "민형이 러너 동시 실행 한도 두 개에 맞췄습니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000800000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "운영 자동화를 우선합니다.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000800000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "모든 환경을 동시에 자동화합니다.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0000800000003"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000800000102",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000800000003",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000800000004",
+              "revision": 1
+            },
+            "kind": "REPLACES",
+            "label": "대체",
+            "definitionVersion": 1,
+            "reason": "수동 배포 대기열이 11건 쌓여 미루던 계획을 바꿨습니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000800000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "모든 환경을 동시에 자동화합니다.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000800000004",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "배포 자동화를 다음 분기로 미룹니다.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "스테이징 우선 결정의 나가는 대체 관계 세 단계를 보고 번복마다 이유를 설명해 주세요.",
+      "expect": {
+        "must_mention": [
+          "승인자 부재",
+          "두 개",
+          "11건"
+        ],
+        "must_not_mention": [],
+        "must_not_match": [],
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "forbid": [],
+        "tool_args": {
+          "project.knowledge_graph": [
+            "OUTGOING"
+          ]
+        },
+        "signals_unknown": false,
+        "pairs": []
+      }
+    }
+  ]
+}

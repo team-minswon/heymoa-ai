@@ -26,6 +26,7 @@ __all__ = [
     "read_page",
     "reader_params",
     "require_version",
+    "to_knowledge_failure",
 ]
 
 type KnowledgeParams = dict[str, str | int | Sequence[str]]
@@ -47,12 +48,9 @@ async def get_knowledge[B: BaseModel](
             headers={INTERNAL_TOKEN_HEADER: token},
             follow_redirects=False,
         )
-        if response.status_code >= 500:
-            raise KnowledgeReadError(KnowledgeReadFailure.UNAVAILABLE)
-        if response.status_code in (401, 403):
-            raise KnowledgeReadError(KnowledgeReadFailure.ACCESS_DENIED)
         if response.status_code != 200:
-            raise KnowledgeReadError(_failure_code(response))
+            failure = to_knowledge_failure(response.status_code, _error_code(response))
+            raise KnowledgeReadError(failure)
         envelope = KnowledgeResponseBody.model_validate_json(response.content)
         if not envelope.success or envelope.error is not None or envelope.data is None:
             raise KnowledgeReadError(KnowledgeReadFailure.INVALID_RESPONSE)
@@ -107,24 +105,41 @@ def read_page[T, B](
     return KnowledgeEntries(values, body.has_more, parse_tsid(expected) if expected else None)
 
 
-def _failure_code(response: httpx.Response) -> KnowledgeReadFailure:
-    payload = response.json()
+_WIRE_FAILURES = {
+    (409, "PROJECT_KNOWLEDGE_CONFLICT"): KnowledgeReadFailure.CONFLICT,
+    (404, "NOT_FOUND"): KnowledgeReadFailure.NOT_FOUND,
+    # 멤버가 아닌 조회 주체에게 서버는 워크스페이스가 없다고 답합니다(존재를 숨김). 짝에서 봤습니다.
+    (404, "WORKSPACE_NOT_FOUND"): KnowledgeReadFailure.ACCESS_DENIED,
+    (404, "PROJECT_NOT_FOUND"): KnowledgeReadFailure.NOT_FOUND,
+    # 요청 자체가 잘못된 것(빈·중복 frontier, 상한 초과, TSID 아님). 계약 오류와 가릅니다.
+    (400, "BAD_REQUEST"): KnowledgeReadFailure.INVALID_REQUEST,
+}
+
+
+def to_knowledge_failure(status: int, code: str | None) -> KnowledgeReadFailure:
+    """서버 실패 응답의 상태와 오류 코드를 도구가 보는 실패로 옮깁니다.
+
+    벤치마크 규칙 층도 대역 요청 기록을 이 표로 읽습니다. 표가 두 벌이면 한쪽이 틀립니다.
+    """
+    if status >= 500:
+        return KnowledgeReadFailure.UNAVAILABLE
+    if status in (401, 403):
+        return KnowledgeReadFailure.ACCESS_DENIED
+    return _WIRE_FAILURES.get((status, code or ""), KnowledgeReadFailure.INVALID_RESPONSE)
+
+
+def _error_code(response: httpx.Response) -> str | None:
+    """실패 봉투의 오류 코드입니다. 봉투 모양이 아니면 None 입니다."""
+    try:
+        payload = response.json()
+    except ValueError:
+        return None
     if (
         not isinstance(payload, dict)
         or payload.get("success") is not False
         or payload.get("data") is not None
     ):
-        return KnowledgeReadFailure.INVALID_RESPONSE
+        return None
     error = payload.get("error")
     code = error.get("code") if isinstance(error, dict) else None
-    if not isinstance(code, str):
-        return KnowledgeReadFailure.INVALID_RESPONSE
-    return {
-        (409, "PROJECT_KNOWLEDGE_CONFLICT"): KnowledgeReadFailure.CONFLICT,
-        (404, "NOT_FOUND"): KnowledgeReadFailure.NOT_FOUND,
-        # 멤버가 아닌 조회 주체에게 서버는 워크스페이스가 없다고 답합니다(존재를 숨김). 짝에서 봤습니다.
-        (404, "WORKSPACE_NOT_FOUND"): KnowledgeReadFailure.ACCESS_DENIED,
-        (404, "PROJECT_NOT_FOUND"): KnowledgeReadFailure.NOT_FOUND,
-        # 요청 자체가 잘못된 것(빈·중복 frontier, 상한 초과, TSID 아님). 계약 오류와 가릅니다.
-        (400, "BAD_REQUEST"): KnowledgeReadFailure.INVALID_REQUEST,
-    }.get((response.status_code, code), KnowledgeReadFailure.INVALID_RESPONSE)
+    return code if isinstance(code, str) else None

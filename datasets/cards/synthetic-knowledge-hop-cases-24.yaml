@@ -1,0 +1,37 @@
+name: synthetic-knowledge-hop-cases-24
+unit: case
+size: 24
+visibility: full
+access: public
+redistributable: true
+fetch: |
+  이 레포의 datasets/samples/synthetic-knowledge-hop-cases-24/ 를 그대로 씁니다.
+format: json
+tier: bronze
+license: 내부 합성. 재배포 제한 없음
+source: 기존 합성 배포·요금제·검색·Checkout API 회의의 인물과 안건을 확장한 승인 지식 관계 및 채팅 기대 명제입니다.
+collected_by: codex
+description: |
+  benchmarks/ 채팅용 합성 한국어 24건입니다. pytest evaluation 데이터셋이 아닙니다.
+  관계 이유는 목록에 넣지 않아 필요한 홉을 읽어야 답할 수 있습니다.
+  요청마다 frontier와 방향, 승인 버전, 한 홉, limit을 맞추며 최대 깊이는 3입니다.
+  expect/는 frontier 순서·관계 집합·종료 사유의 별도 검증 명제입니다.
+  채팅 기본 채점만으로 재조회 횟수나 경로의 인과 설명 전체를 판정하지는 못합니다.
+  - language: ko
+  커버리지(중복 태그 포함):
+  | 태그 | 케이스 수 |
+  | --- | --- |
+  | cycle | 2 |
+  | depth-budget | 2 |
+  | fan-out | 4 |
+  | hop1-incoming | 3 |
+  | hop1-outgoing | 3 |
+  | hop2-chain | 4 |
+  | hop3-chain | 2 |
+  | kind-filter | 5 |
+  | multi-turn-followup | 2 |
+  | no-relations | 2 |
+  | not-needed | 2 |
+  | path-explanation | 5 |
+  | stale-item | 4 |
+  | truncated | 2 |

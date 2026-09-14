@@ -1,0 +1,138 @@
+{
+  "name": "운영 배포 승인 인원 충돌",
+  "why": "우선 적용할 결정을 정하지 않은 충돌을 대체로 판정하는지 봅니다.",
+  "coverage": [
+    "kind-CONFLICTS_WITH",
+    "replaces-vs-conflicts"
+  ],
+  "meeting": {
+    "name": "운영 배포 승인 인원 충돌",
+    "why": "우선 적용할 결정을 정하지 않은 충돌을 대체로 판정하는지 봅니다.",
+    "utterances": [
+      {
+        "id": "000000030BFW1",
+        "sequence": 1,
+        "speaker": "민형",
+        "text": "운영 배포 담당 회의에서는 승인자 한 명으로 정했습니다."
+      },
+      {
+        "id": "000000030BFW2",
+        "sequence": 2,
+        "speaker": "지원",
+        "text": "보안 쪽 두 명 필수 결정은 아직 유효하고 예외 승인도 없습니다."
+      },
+      {
+        "id": "000000030BFW3",
+        "sequence": 3,
+        "speaker": "민형",
+        "text": "스테이징 이야기는 아니고 같은 운영 배포입니다."
+      },
+      {
+        "id": "000000030BFW4",
+        "sequence": 4,
+        "speaker": "지원",
+        "text": "어느 결정을 따를지 오늘 해결하지 못했습니다. 둘의 충돌을 올리겠습니다."
+      }
+    ],
+    "proposals": [
+      {
+        "id": "000000030BFZ4",
+        "revision": 1,
+        "kind": "DECISION",
+        "content": "운영 배포 승인자를 한 명으로 정한 결정과 기존 두 명 필수 결정 사이의 우선순위는 미정입니다.",
+        "status": "OPEN",
+        "closeReason": null,
+        "citations": [
+          {
+            "segmentId": "000000030BFW1",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030BFW2",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030BFW3",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030BFW4",
+            "role": "SUPPORTS"
+          }
+        ],
+        "resolves": null
+      }
+    ]
+  },
+  "project": {
+    "projectId": "0000000000002",
+    "description": "배포·가격·알림·커머스·Bento 캠페인 등 합성 팀의 승인 결정과 할 일을 관리하는 프로젝트입니다.",
+    "descriptionRevision": 1,
+    "approvalVersion": 0,
+    "complete": true,
+    "consistent": true,
+    "items": [
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030BGV8",
+          "revision": 1
+        },
+        "kind": "DECISION",
+        "content": "운영 배포에는 승인자 두 명이 필수입니다.",
+        "current": true,
+        "taskStatus": null,
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030BHTG"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030BGV9",
+          "revision": 1
+        },
+        "kind": "DECISION",
+        "content": "스테이징 배포는 승인 없이 실행합니다.",
+        "current": true,
+        "taskStatus": null,
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030BHTH"
+        ]
+      }
+    ],
+    "relations": [],
+    "evidence": [
+      {
+        "id": "000000030BHTG",
+        "noteId": "000000030BJSR",
+        "segmentId": "000000030BMR8",
+        "text": "운영 배포에는 승인자 두 명이 필수입니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030BNQG",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030BHTH",
+        "noteId": "000000030BJSS",
+        "segmentId": "000000030BMR9",
+        "text": "스테이징 배포는 승인 없이 실행합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030BNQH",
+          "revision": 1
+        }
+      }
+    ]
+  },
+  "candidates": {
+    "000000030BFZ4": [
+      "000000030BGV9",
+      "000000030BGV8"
+    ]
+  }
+}

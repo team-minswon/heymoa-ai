@@ -1,0 +1,104 @@
+{
+  "name": "안건 밖 장애 성분",
+  "why": "어느 안건에도 닿지 않는 이슈·대응 무리를 가까운 안건에 억지로 붙이는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000HQJ7D1",
+      "sequence": 1,
+      "speaker": "지아",
+      "text": "오늘은 Bento 캠페인 채널 안건입니다."
+    },
+    {
+      "id": "0000000HQJ7D2",
+      "sequence": 2,
+      "speaker": "현우",
+      "text": "이 안건은 이메일만 쓰기로 합의합니다."
+    },
+    {
+      "id": "0000000HQJ7D3",
+      "sequence": 3,
+      "speaker": "지원",
+      "text": "끝나기 전에 별건인데 사내 위키 로그인이 끊깁니다."
+    },
+    {
+      "id": "0000000HQJ7D4",
+      "sequence": 4,
+      "speaker": "민형",
+      "text": "그 로그인 문제는 제가 오늘 인증 로그를 조사하겠습니다."
+    },
+    {
+      "id": "0000000HQJ7D5",
+      "sequence": 5,
+      "speaker": "지아",
+      "text": "캠페인과 무관한 별도 장애로 기록해 주세요."
+    },
+    {
+      "id": "0000000HQJ7D6",
+      "sequence": 6,
+      "speaker": "지원",
+      "text": "위키 장애는 고객 이메일에는 영향 없습니다."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQJ8C9",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "Bento 캠페인 채널입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJ7D1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJ8CA",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Bento 캠페인은 이메일 채널을 씁니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJ7D2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJ8CB",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "사내 위키 로그인이 끊깁니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJ7D3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJ8CC",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "민형님은 오늘 사내 위키 인증 로그를 조사합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJ7D4",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

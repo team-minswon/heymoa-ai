@@ -1,0 +1,45 @@
+name: synthetic-meeting-proposal-cases-22
+unit: case
+size: 22
+visibility: full
+access: public
+redistributable: true
+fetch: 이 레포의 datasets/samples/synthetic-meeting-proposal-cases-22/ 최상위 JSON을 입력으로, expect/의 같은 이름 JSON을
+  기대값으로 읽습니다.
+format: json
+tier: bronze
+license: 내부 합성. 재배포 제한 없음
+source: 기존 합성 배포·가격·PayGuard·Orbit·Bento·MediPing 회의의 인물과 맥락을 이어 직접 작성한 전사와 명제입니다. 제품 프롬프트와 실제 회의 본문을
+  읽지 않았습니다.
+collected_by: codex
+description: |
+  회의 뒤 RELATIONS·EVALUATION·SUMMARY의 방향, 근거, 과잉 연결, 불확실, 철회, 질문 해결, 안건별 묶음과 요약 누락을 잽니다. pytest eval이 아닌 benchmarks용입니다.
+  화자 미상은 기존 smoke load_input과 같이 unknown으로 표기합니다. 입력 키는 smoke와 동일하고 기대값은 expectKeys로 의미를 정의한 별도 명제입니다. 기존 평가 러너에 자동 연결되지는 않습니다. 큰 묶음은 한 안건에 24개 구성원과 세 하위 주제입니다.
+  - language: ko
+
+  | coverage | cases |
+  |---|---:|
+  | chitchat | 1 |
+  | evaluation-ACTION_SPECIFICITY | 5 |
+  | evaluation-DECISION_CLARITY | 4 |
+  | evaluation-REMAINING_QUESTIONS | 4 |
+  | multi-agenda | 1 |
+  | no-decision-meeting | 2 |
+  | nonparticipant-mention | 1 |
+  | orphan-component | 2 |
+  | over-linking-trap | 8 |
+  | oversized-cluster | 1 |
+  | relation-BACKGROUND | 2 |
+  | relation-BELONGS_TO | 6 |
+  | relation-EXECUTES | 8 |
+  | relation-EXPLAINS | 3 |
+  | relation-REPORTS_PROGRESS | 1 |
+  | relation-RESOLVES | 2 |
+  | relation-RESPONDS_TO | 3 |
+  | relation-SUPPORTS_DECISION | 1 |
+  | relation-direction | 9 |
+  | resolved-question | 2 |
+  | retracted | 1 |
+  | speakerless | 1 |
+  | summary-coverage | 18 |
+  | uncertain | 1 |

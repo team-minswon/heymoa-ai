@@ -1,299 +1,62 @@
-"""후보 원장의 참조 구현입니다.
+"""재생 보고가 쓰는 모양으로 벤치마크 원장을 감쌉니다.
 
-정본은 heymoa-server 이고 아직 구현이 없습니다. 이것은 replay 를 돌리기 위해
-`docs/issues/APP-452-context-classifier/spec.md` 의 revision 전이표를 실행 가능한
-형태로 옮긴 것입니다. **제품 경로에서 쓰지 않습니다.**
-
-spec 이 애매해서 여기서 임의로 정한 곳은 `# ⚠ spec 미정` 으로 표시합니다. 그 표시가
-곧 server 구현 전에 합의해야 할 목록입니다.
+적용 규칙은 `benchmarks.live.ledger` 하나이고 여기는 모양만 바꿉니다. 재생은 회의 하나를 돌므로 회의
+id 를 들고, 변경마다 그 변경이 세운 명제를 (id, 순번) 짝으로 냅니다.
 """
 
-from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass, replace
-from unicodedata import normalize
+from collections.abc import Sequence
 
-from heymoa.application.dto.live import (
-    Change,
-    Citation,
-    Proposal,
-)
-from heymoa.application.identifiers.tsid import Tsid, new_tsid
-from heymoa.domain.value_objects.change import CitationRole, Operation
-from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
+from benchmarks.live.ledger import ProposalLedger
+from heymoa.application.dto.live import Change, Proposal
+from heymoa.application.identifiers.tsid import Tsid
+from heymoa.domain.value_objects.change import Operation
 
-__all__ = ["LedgerViolationError", "ReferenceLedger"]
+__all__ = ["ReplayLedger"]
 
 
-class LedgerViolationError(Exception):
-    """delta 가 원장 계약을 어겼습니다. classifier 가 걸렀어야 하는 것입니다."""
-
-
-type _EvidenceKey = tuple[int, str, str]
-"""(revision, segmentId, role) — REAFFIRM 의 중복 판정 단위입니다."""
-
-
-@dataclass(frozen=True, slots=True)
-class _Candidate:
-    proposal_id: Tsid
-    ordinal: int
-    revision: int
-    kind: ProposalKind
-    status: ProposalStatus
-    close_reason: CloseReason | None
-    content: str
-    created_sequence: int
-    last_evidence_sequence: int
-    evidence: frozenset[_EvidenceKey]
-
-    def head(self) -> Proposal:
-        return Proposal(
-            id=self.proposal_id,
-            revision=self.revision,
-            kind=self.kind,
-            content=self.content,
-            closed=self.status is ProposalStatus.CLOSED,
-            created_sequence=self.created_sequence,
-            last_evidence_sequence=self.last_evidence_sequence,
-        )
-
-
-def _pair(candidate: "_Candidate") -> tuple[str, int]:
-    """(candidateId, ordinal). ordinal 만 내면 TSID 로 후보를 찾는 쪽이 못 씁니다."""
-    return candidate.proposal_id.to_string(), candidate.ordinal
-
-
-def _sequences(evidence: Iterable[Citation]) -> tuple[int, ...]:
-    """context anchor 는 부르는 쪽이 넘기지 않습니다 — lastEvidenceSequence 계산에서 제외입니다."""
-    return tuple(item.utterance.sequence for item in evidence)
-
-
-def _supports(evidence: Iterable[Citation]) -> tuple[int, ...]:
-    return tuple(item.utterance.sequence for item in evidence if item.role is CitationRole.SUPPORTS)
-
-
-def _keys(revision: int, evidence: Iterable[Citation]) -> frozenset[_EvidenceKey]:
-    return frozenset(
-        (revision, item.utterance.segment_id.to_string(), item.role.value) for item in evidence
-    )
-
-
-class ReferenceLedger:
-    """delta 를 후보 집합에 적용해 다음 cycle 의 snapshot candidates 를 만듭니다."""
-
-    def __init__(self, *, new_id: Callable[[], Tsid] = new_tsid) -> None:
-        self._new_id = new_id
-        self._by_id: dict[str, _Candidate] = {}
-        self._order: list[str] = []
+class ReplayLedger:
+    def __init__(self, note_id: Tsid) -> None:
+        self._note_id = note_id
+        self._ledger = ProposalLedger()
 
     @property
     def candidates(self) -> tuple[Proposal, ...]:
-        return tuple(self._by_id[key].head() for key in self._order)
+        """닫힌 것까지 세운 순서대로입니다."""
+        return tuple(head.to_proposal() for head in self._ledger.proposals(self._note_id))
 
-    def seed(self, heads: Sequence[Proposal]) -> None:
-        """기존 후보로 원장을 채웁니다. evidence 이력이 없으므로 REAFFIRM 중복 판정은
-        seed 이후에 붙은 evidence 에만 적용됩니다.  # ⚠ spec 미정 — 재개 시 evidence 복원 규칙
-        """
-        for head in heads:
-            candidate = _Candidate(
-                proposal_id=head.id,
-                ordinal=self._next_ordinal(),
-                revision=head.revision,
-                kind=head.kind,
-                status=ProposalStatus.CLOSED if head.closed else ProposalStatus.OPEN,
-                close_reason=None,
-                content=head.content,
-                created_sequence=head.created_sequence,
-                last_evidence_sequence=head.last_evidence_sequence,
-                evidence=frozenset(),
-            )
-            key = head.id.to_string()
-            if key not in self._by_id:
-                self._order.append(key)
-            self._by_id[key] = candidate
+    @property
+    def open_candidates(self) -> tuple[Proposal, ...]:
+        """다음 스냅숏에 실을 명제입니다."""
+        return tuple(head.to_proposal() for head in self._ledger.open_proposals(self._note_id))
 
     @property
     def ordinals(self) -> dict[str, int]:
-        """proposal_id → ordinal 입니다. ordinal 은 발급 뒤 안 바뀌므로 최종 상태면 됩니다.
+        """명제 id → 세운 순번입니다. 변경의 `target` 을 명제로 되짚는 데 씁니다."""
+        return {
+            head.id.to_string(): ordinal
+            for ordinal, head in enumerate(self._ledger.proposals(self._note_id), 1)
+        }
 
-        delta 기록의 `target` 이 proposal_id 라, 이것 없이는 **어느 후보를 건드린
-        delta 인지 사후에 못 맞춥니다.** 그러면 AMEND·CORRECT 의 근거를 후보에 못 붙이고,
-        통과선 #9 의 겹침 판정이 CREATE 시점 근거만 보게 됩니다 — 그 편향의 상한을 재보니
-        대응률 구간이 43~100% 여서 **아무것도 말하지 못했습니다.**
+    def apply(
+        self, changes: Sequence[Change], *, from_sequence: int
+    ) -> tuple[tuple[tuple[str, int], ...], ...]:
+        """변경을 적용하고 변경마다 그것이 세운 명제의 (id, 순번) 을 냅니다.
+
+        Raises:
+            LedgerConflictError: 서버라면 run 을 거절했을 배치입니다. 아무것도 적용되지 않습니다.
         """
-        return {proposal_id: candidate.ordinal for proposal_id, candidate in self._by_id.items()}
-
-    def apply(self, deltas: Sequence[Change]) -> tuple[tuple[tuple[str, int], ...], ...]:
-        """delta 를 순서대로 적용하고 **delta 마다** 그것이 발급한 (candidateId, ordinal) 을 냅니다.
-
-        반환은 `deltas` 와 길이가 같고 자리가 맞습니다. CREATE 는 하나, RESOLVE 는 1~3개,
-        나머지 연산은 빈 튜플입니다.
-
-        **cycle 단위로 내면 안 됩니다.** 한 cycle 이 CREATE 를 셋 내면 세 delta 가 같은 셋을
-        저마다 주장하게 되고, 그러면 (1) 합계가 부풀고 (2) **어느 delta 가 어느 후보를
-        만들었는지가 사라집니다.** 루브릭은 "이 delta 를 회의록에 남기겠는가" 를 묻는데 그
-        delta 의 후보를 못 짚으면 채점 결과를 후보에 되붙일 수 없습니다. v082 에서 실제로
-        고유 320 개가 짝 544 개로 실려 나왔습니다.
-
-        ordinal 만 내지 않습니다. 온톨로지 쪽이 사람 검토 종이를 만들 때 TSID 로 후보를
-        찾으므로 짝이 필요하다고 요구했고, 짝은 정수보다 잃는 것이 없습니다.
-
-        거절되면 아무것도 바꾸지 않고 예외를 냅니다. 그래서 거절된 run 은 발급된 것이
-        없습니다 — 부르는 쪽이 빈 튜플을 받거나 예외를 받습니다.
-
-        이 반환값이 없으면 **보고와 원장이 갈립니다.** 보고에는 분류기가 낸 delta 가 남는데
-        원장이 그 run 을 통째로 거절했을 수 있고, 그것을 재생하는 쪽(사람 검토 종이·간선
-        파생)은 없는 후보를 세게 됩니다. CREATE 는 `target` 이 없어 내용 문자열로 맞추는
-        수밖에 없는데, AMEND 가 content 를 바꾸면 그 맞춤도 끊깁니다.
-        """
-        snapshot = dict(self._by_id), list(self._order)
-        try:
-            issued = tuple(self._apply_one(delta) for delta in deltas)
-        except LedgerViolationError:
-            self._by_id, self._order = snapshot[0], snapshot[1]
-            raise
-        return issued
-
-    def _apply_one(self, delta: Change) -> tuple[tuple[str, int], ...]:
-        """이 변경 하나가 발급한 후보를 냅니다. 발급이 없으면 빈 튜플입니다."""
-        match delta.operation:
-            case Operation.CREATE:
-                assert delta.kind is not None and delta.content is not None
-                return (_pair(self._create(delta.kind, delta.content, delta.citations)),)
-            case Operation.AMEND | Operation.CORRECT:
-                self._replace_content(delta)
-            case Operation.RETRACT:
-                self._close(delta, CloseReason.RETRACTED)
-            case Operation.RESOLVE:
-                return self._resolve(delta)
-            case Operation.REAFFIRM:
-                self._reaffirm(delta)
-        return ()
-
-    # --- operations -----------------------------------------------------
-
-    def _create(
-        self,
-        kind: ProposalKind,
-        content: str,
-        evidence: Sequence[Citation],
-    ) -> _Candidate:
-        supports = _supports(evidence)
-        cited = _sequences(evidence)
-        if not supports:
-            raise LedgerViolationError("CREATE 에 SUPPORTS evidence 가 없습니다")
-        candidate = _Candidate(
-            proposal_id=self._new_id(),
-            ordinal=self._next_ordinal(),
-            revision=1,
-            kind=kind,
-            status=ProposalStatus.OPEN,
-            close_reason=None,
-            content=content,
-            # 서버와 같습니다 — createdSequence 는 SUPPORTS 의 최소이고, 앞 맥락 REFERENCES 는
-            # 명제가 태어난 자리를 앞으로 당기지 않습니다.
-            created_sequence=min(supports),
-            last_evidence_sequence=max(cited),
-            evidence=_keys(1, evidence),
-        )
-        key = candidate.proposal_id.to_string()
-        self._by_id[key] = candidate
-        self._order.append(key)
-        return candidate
-
-    def _replace_content(self, delta: Change) -> None:
-        assert delta.target is not None and delta.content is not None
-        current = self._target(delta.target.id, delta.target.revision)
-        if normalize("NFC", delta.content) == normalize("NFC", current.content):
-            raise LedgerViolationError("AMEND/CORRECT 는 기존과 다른 content 만 허용합니다")
-        self._store(
-            replace(
-                current,
-                revision=current.revision + 1,
-                content=delta.content,
-                last_evidence_sequence=max(
-                    current.last_evidence_sequence, *_sequences(delta.citations)
-                ),
-                evidence=current.evidence | _keys(current.revision + 1, delta.citations),
-            )
+        touched = self._ledger.apply_changes(self._note_id, changes, from_sequence=from_sequence)
+        ordinals = self.ordinals
+        return tuple(
+            tuple((each.to_string(), ordinals[each.to_string()]) for each in _created(change, ids))
+            for change, ids in zip(changes, touched, strict=True)
         )
 
-    def _close(self, delta: Change, reason: CloseReason) -> None:
-        assert delta.target is not None
-        current = self._target(delta.target.id, delta.target.revision)
-        self._store(
-            replace(
-                current,
-                revision=current.revision + 1,
-                status=ProposalStatus.CLOSED,
-                close_reason=reason,
-                last_evidence_sequence=max(
-                    current.last_evidence_sequence, *_sequences(delta.citations)
-                ),
-                evidence=current.evidence | _keys(current.revision + 1, delta.citations),
-            )
-        )
 
-    def _resolve(self, delta: Change) -> tuple[tuple[str, int], ...]:
-        assert delta.target is not None
-        question = self._target(delta.target.id, delta.target.revision)
-        if question.kind is not ProposalKind.QUESTION:
-            raise LedgerViolationError("RESOLVE target 은 QUESTION 이어야 합니다")
-        if not 1 <= len(delta.results) <= 3:
-            raise LedgerViolationError("RESOLVE 결과는 1~3개입니다")
-        # Question closed revision 은 기존 lastEvidenceSequence 를 유지합니다 (spec).
-        self._store(
-            replace(
-                question,
-                revision=question.revision + 1,
-                status=ProposalStatus.CLOSED,
-                close_reason=CloseReason.RESOLVED,
-            )
-        )
-        issued: list[tuple[str, int]] = []
-        for result in delta.results:
-            if result.kind is ProposalKind.QUESTION:
-                raise LedgerViolationError("RESOLVE 결과 kind 는 QUESTION 일 수 없습니다")
-            created = self._create(result.kind, result.content, result.citations)
-            # SUPPORTS 만 세지 않습니다. role 은 간선 라벨이라 어떤 근거든 "건드린 시점"입니다.
-            self._store(replace(created, last_evidence_sequence=max(_sequences(result.citations))))
-            issued.append(_pair(created))
-        return tuple(issued)
-
-    def _reaffirm(self, delta: Change) -> None:
-        assert delta.target is not None
-        current = self._target(delta.target.id, delta.target.revision)
-        fresh = _keys(current.revision, delta.citations) - current.evidence
-        if not fresh:
-            return  # 전부 재전송이면 no-op. lastEvidenceSequence 도 안 움직입니다.
-        added = tuple(
-            item.utterance.sequence
-            for item in delta.citations
-            if (current.revision, item.utterance.segment_id.to_string(), item.role.value) in fresh
-        )
-        self._store(
-            replace(
-                current,
-                last_evidence_sequence=max(current.last_evidence_sequence, *added),
-                evidence=current.evidence | fresh,
-            )
-        )
-
-    # --- helpers --------------------------------------------------------
-
-    def _target(self, proposal_id: Tsid, expected_revision: int) -> _Candidate:
-        current = self._by_id.get(proposal_id.to_string())
-        if current is None:
-            raise LedgerViolationError(f"모르는 candidate 입니다: {proposal_id.to_string()}")
-        if current.status is ProposalStatus.CLOSED:
-            raise LedgerViolationError("닫힌 후보는 target 이 될 수 없습니다")
-        if current.revision != expected_revision:
-            raise LedgerViolationError(
-                f"revision 이 다릅니다: 기대 {expected_revision}, 현재 {current.revision}"
-            )
-        return current
-
-    def _store(self, candidate: _Candidate) -> None:
-        self._by_id[candidate.proposal_id.to_string()] = candidate
-
-    def _next_ordinal(self) -> int:
-        return max((item.ordinal for item in self._by_id.values()), default=0) + 1
+def _created(change: Change, touched: tuple[Tsid, ...]) -> tuple[Tsid, ...]:
+    """원장이 건드린 id 중 새로 세운 명제입니다. RESOLVE 는 첫 자리가 닫힌 질문입니다."""
+    if change.operation is Operation.CREATE:
+        return touched
+    if change.operation is Operation.RESOLVE:
+        return touched[1:]
+    return ()

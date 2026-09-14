@@ -1,0 +1,68 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "민수",
+    "서연",
+    "도윤",
+    "하나"
+  ],
+  "session_id": "syn-live-14-agenda-opening",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "민수",
+      "text": "오늘 안건은 두 개입니다. 먼저 PayGuard 재시도 범위, 다음은 검색 캐시 비용을 논의합니다."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "서연",
+      "text": "옆방에서는 주말 캠핑 장소를 정하던데요."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "도윤",
+      "text": "그건 우리 안건이 아니죠."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "하나",
+      "text": "재시도 화면부터 띄울게요."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "민수",
+      "text": "화면이 작아서 조금 키워 주세요."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "서연",
+      "text": "확대했습니다."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "민수",
+      "text": "PayGuard는 코드 91일 때만 추가 한 번 재시도하기로 확정합니다."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "하나",
+      "text": "검색 캐시 비용은 아직 논의하지 않았습니다."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "도윤",
+      "text": "다음 화면은 비용표입니다."
+    }
+  ]
+}

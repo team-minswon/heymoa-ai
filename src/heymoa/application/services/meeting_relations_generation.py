@@ -19,7 +19,12 @@ from heymoa.application.dto.meeting_analysis.result import (
     RelationDrafts,
     RelationResult,
 )
-from heymoa.application.interfaces.meeting_analysis import MeetingGenerator, ProjectRelationTargets
+from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.interfaces.meeting_analysis import (
+    MeetingGenerator,
+    ProjectRelationGenerator,
+    ProjectRelationTargets,
+)
 from heymoa.application.services.meeting_assignments import (
     AssignmentScreening,
     screen_assignments,
@@ -31,7 +36,12 @@ from heymoa.application.services.meeting_project_relations import (
 )
 from heymoa.application.services.meeting_references import RelationScreening, screen_relations
 
-__all__ = ["RelationsDrafts", "generate_relations_drafts", "screen_relations_drafts"]
+__all__ = [
+    "RelationsDrafts",
+    "generate_project_relation_drafts",
+    "generate_relations_drafts",
+    "screen_relations_drafts",
+]
 
 logger = logging.getLogger(__name__)
 
@@ -63,12 +73,17 @@ async def generate_relations_drafts(
         await generator.generate_assignments(windows, job.run_id) if windows.windows else ()
     )
     project = await projects.collect_targets(job.reader, job.inputs)
-    project_relations = (
-        await generator.generate_project_relations(project, job.run_id)
-        if project.targets
-        else ProjectRelationDrafts((), ())
-    )
+    project_relations = await generate_project_relation_drafts(generator, project, job.run_id)
     return RelationsDrafts(relations, assignments, project, project_relations)
+
+
+async def generate_project_relation_drafts(
+    generator: ProjectRelationGenerator, project: ProjectRelationInput, run_id: Tsid
+) -> ProjectRelationDrafts:
+    """프로젝트 대비 호출입니다. 도착 항목이 없으면 모델을 부르지 않고 빈 초안입니다."""
+    if not project.targets:
+        return ProjectRelationDrafts((), ())
+    return await generator.generate_project_relations(project, run_id)
 
 
 def screen_relations_drafts(job: MeetingAnalysisJob, drafts: RelationsDrafts) -> RelationResult:

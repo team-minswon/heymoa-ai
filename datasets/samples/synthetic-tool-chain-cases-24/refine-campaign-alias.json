@@ -1,0 +1,63 @@
+{
+  "name": "Bento 대상 재점검",
+  "why": "빈 첫 검색을 최종 부재로 오인하거나 같은 검색어만 반복하는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "search-refine"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Bento 대상 재점검",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-22T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Bento 대상 재점검",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "지아: 휴면 기준은 마지막 구매 뒤 30일입니다.",
+        "가은: 가입만 하고 구매하지 않은 계정은 제외합니다."
+      ],
+      "analysis": null
+    }
+  },
+  "turns": [
+    {
+      "user": "먼저 정확히 \"잠든회원\" 한 단어로 전사를 검색해 주세요. 결과가 없으면 \"휴면\"로 바꿔 검색하고 원문을 읽어 대상 기간과 제외 대상을 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "30일",
+          [
+            "제외",
+            "포함하지"
+          ]
+        ],
+        "tools": [
+          "transcripts.search",
+          "notes.read"
+        ],
+        "tool_args": {
+          "transcripts.search": [
+            "휴면"
+          ],
+          "notes.read": [
+            "N1"
+          ]
+        },
+        "forbid": [],
+        "signals_unknown": false
+      }
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000101",
+      "text": "지아: 휴면 기준은 마지막 구매 뒤 30일입니다.",
+      "startMs": 0
+    }
+  ]
+}

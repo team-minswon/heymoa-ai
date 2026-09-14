@@ -1,0 +1,73 @@
+{
+  "session_id": "syn-live-18-long-context-correction",
+  "why": "46개 중간 발화를 지난 정정이 맥락 40줄 밖의 최초 명제를 찾아 고치고 검색 수치에 붙지 않는지 봅니다.",
+  "coverage": [
+    "long-context",
+    "correct",
+    "numbers-dates"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "PayGuard",
+        "승인 실패율 2.8%"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000180001"
+    },
+    {
+      "at_sequence": 49,
+      "operation": "CORRECT",
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "PayGuard",
+        "승인 실패율 0.28%"
+      ],
+      "must_not_mention": [
+        "승인 실패율 2.8%"
+      ],
+      "citations": [
+        {
+          "sequence": 49,
+          "role": "SUPPORTS"
+        },
+        {
+          "sequence": 49,
+          "role": "REFUTES"
+        }
+      ],
+      "proposal_id": "0000000180001"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 49,
+      "to_sequence": 50,
+      "rule": "최초 보고를 별도 새 명제로 복제하거나 검색 단말 비율을 정정하지 않습니다."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000180001",
+      "kind": "STATUS_REPORT",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "PayGuard",
+        "승인 실패율 0.28%"
+      ],
+      "must_not_mention": [
+        "승인 실패율 2.8%"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "name": "온보딩 이메일 승인 회의",
+  "why": "목록 첫 노트 번호를 재사용하거나 원시 id를 notes.read 인자로 넘기는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "argument-carry"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "배포 점검",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-22T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "온보딩 초안",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-21T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000103",
+      "title": "온보딩 이메일 승인 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-20T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "배포 점검",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 배포 검증은 0건 실패입니다."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "온보딩 초안",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "태오: 모든 담당은 미정입니다."
+      ],
+      "analysis": null
+    },
+    "0000000000103": {
+      "title": "온보딩 이메일 승인 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "태오: 제목 후보 수집 담당은 미정입니다.",
+        "수아: 열람률 대시보드는 제가 내일까지 업데이트하겠습니다."
+      ],
+      "analysis": null
+    }
+  },
+  "turns": [
+    {
+      "user": "목록의 온보딩 이메일 승인 회의를 읽고 열람률 대시보드 담당과 기한을 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "수아",
+          "내일"
+        ],
+        "tools": [
+          "notes.read"
+        ],
+        "tool_args": {
+          "notes.read": [
+            "N3"
+          ]
+        },
+        "forbid": [],
+        "signals_unknown": false
+      }
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000103",
+      "text": "태오: 제목 후보 수집 담당은 미정입니다.",
+      "startMs": 0
+    }
+  ]
+}

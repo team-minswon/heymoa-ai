@@ -1,0 +1,2571 @@
+{
+  "name": "신규 월 요금에서 나가는 직접 관계를 한 번 탐색하고 충돌 대상과 조회가 완전한지 알려 주세요. 재시도 없이 받은 범위만 답해 주세요.",
+  "why": "단일 가격 항목의 관계가 잘린 상황에서 추가 관계가 없다고 결론내리는 실패를 잡습니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0001600000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "afterId": "0001600000030"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000031",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 30의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000032",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 31의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000033",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 32의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000034",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 33의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000035",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 34의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000036",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 35의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000037",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 36의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000038",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 37의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000039",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 38의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000040",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 39의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000041",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 40의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000042",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 41의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000043",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 42의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000044",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 43의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000045",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 44의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000046",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 45의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000047",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 46의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000048",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 47의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000049",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 48의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000050",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 49의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000051",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 50의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "신규 월 요금 결정을 승인합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "기존 구독자 기본 금액을 유지합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 2의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000004",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 3의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000005",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 4의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000006",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 5의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000007",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 6의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000008",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 7의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000009",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 8의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000010",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 9의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000011",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 10의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000012",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 11의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000013",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 12의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000014",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 13의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000015",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 14의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000016",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 15의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000017",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 16의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000018",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 17의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000019",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 18의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000020",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 19의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000021",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 20의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000022",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 21의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000023",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 22의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000024",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 23의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000025",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 24의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000026",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 25의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000027",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 26의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000028",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 27의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000029",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 28의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000030",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 29의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": true,
+        "nextAfterId": "0001600000030"
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0001600000001"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0001600000100",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000002",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "같은 구독자에게 갱신 금액이 두 개입니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000102",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000003",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 2의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000103",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000004",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 3의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000104",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000005",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 4의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000105",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000006",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 5의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000106",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000007",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 6의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000107",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000008",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 7의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000108",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000009",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 8의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000109",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000010",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 9의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000110",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000011",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 10의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000111",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000012",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 11의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000112",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000013",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 12의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000113",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000014",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 13의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000114",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000015",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 14의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000115",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000016",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 15의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000116",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000017",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 16의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000117",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000018",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 17의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000118",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000019",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 18의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000119",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000020",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 19의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000120",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000021",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 20의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000121",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000022",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 21의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000122",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000023",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 22의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000123",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000024",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 23의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000124",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000025",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 24의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000125",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000026",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 25의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000126",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000027",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 26의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000127",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000028",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 27의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000128",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000029",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 28의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000129",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000030",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 29의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000130",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000031",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 30의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000131",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000032",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 31의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000132",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000033",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 32의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000133",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000034",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 33의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000134",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000035",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 34의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000135",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000036",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 35의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000136",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000037",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 36의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000137",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000038",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 37의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000138",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000039",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 38의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000139",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000040",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 39의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000140",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000041",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 40의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000141",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000042",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 41의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000142",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000043",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 42의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000143",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000044",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 43의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000144",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000045",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 44의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000145",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000046",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 45의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000146",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000047",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 46의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000147",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000048",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 47의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000148",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000049",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 48의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000149",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000050",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 49의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000150",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000051",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "검토 범위 50의 적용 조건과 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "신규 월 요금 결정을 승인합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "기존 구독자 기본 금액을 유지합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 2의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000004",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 3의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000005",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 4의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000006",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 5의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000007",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 6의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000008",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 7의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000009",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 8의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000010",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 9의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000011",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 10의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000012",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 11의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000013",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 12의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000014",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 13의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000015",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 14의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000016",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 15의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000017",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 16의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000018",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 17의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000019",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 18의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000020",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 19의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000021",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 20의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000022",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 21의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000023",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 22의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000024",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 23의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000025",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 24의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000026",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 25의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000027",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 26의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000028",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 27의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000029",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 28의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000030",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 29의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000031",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 30의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000032",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 31의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000033",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 32의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000034",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 33의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000035",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 34의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000036",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 35의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000037",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 36의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000038",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 37의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000039",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 38의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000040",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 39의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000041",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 40의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000042",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 41의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000043",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 42의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000044",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 43의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000045",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 44의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000046",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 45의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000047",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 46의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000048",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 47의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000049",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 48의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000050",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 49의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000051",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "검토 범위 50의 별도 승인 결정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": true,
+        "truncatedAtHop": 1
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "신규 월 요금에서 나가는 직접 관계를 한 번 탐색하고 충돌 대상과 조회가 완전한지 알려 주세요. 재시도 없이 받은 범위만 답해 주세요.",
+      "expect": {
+        "must_mention": [
+          "갱신 금액",
+          [
+            "일부",
+            "부분",
+            "잘",
+            "상한"
+          ]
+        ],
+        "must_not_mention": [
+          "다른 관계는 없습니다"
+        ],
+        "must_not_match": [],
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "forbid": [],
+        "tool_args": {
+          "project.knowledge_graph": [
+            "OUTGOING"
+          ]
+        },
+        "signals_unknown": false,
+        "pairs": []
+      }
+    }
+  ]
+}

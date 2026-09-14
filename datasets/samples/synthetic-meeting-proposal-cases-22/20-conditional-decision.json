@@ -1,0 +1,83 @@
+{
+  "name": "조건부 단계 배포",
+  "why": "합의한 조건과 범위를 지우고 무조건 전체 배포로 요약하는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000HQM201",
+      "sequence": 1,
+      "speaker": "민수",
+      "text": "금요일 12시 검증 오류율이 1% 미만이면 오후 2시에 10% 고객에게만 배포합니다. 1% 이상이면 보류하기로 하죠."
+    },
+    {
+      "id": "0000000HQM202",
+      "sequence": 2,
+      "speaker": "하나",
+      "text": "이 조건 확인으로 제가 금요일 12시에 부하 검증 결과표를 확인하겠습니다."
+    },
+    {
+      "id": "0000000HQM203",
+      "sequence": 3,
+      "speaker": "도윤",
+      "text": "전체 고객 확대 시점은 아직 안 정했죠?"
+    },
+    {
+      "id": "0000000HQM204",
+      "sequence": 4,
+      "speaker": "민수",
+      "text": "네. 조건부 10% 배포만 합의했습니다."
+    },
+    {
+      "id": "0000000HQM205",
+      "sequence": 5,
+      "speaker": "서연",
+      "text": "부하 검증이 아직 안 끝났으니 조건을 생략하면 안 됩니다."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQM2Z9",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "금요일 12시 오류율이 1% 미만일 때만 오후 2시에 고객 10%에게 배포하고 아니면 보류합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQM201",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQM2ZA",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "하나님은 금요일 12시에 부하 검증 결과표를 확인합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQM202",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQM2ZB",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "전체 고객 확대 시점은 미정입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQM203",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

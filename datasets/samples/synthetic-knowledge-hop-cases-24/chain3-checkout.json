@@ -1,0 +1,321 @@
+{
+  "name": "재배포 재확인에서 나가는 관계를 세 단계 따라 각 연결 이유와 최초 보류 사유를 알려 주세요.",
+  "why": "세 번째 관계에만 있는 최초 보류 사유를 앞선 장애 수치로 대체하는 실패를 잡습니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000700000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000700000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Checkout API 재배포를 재확인합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000700000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Checkout API 재배포 조건을 재논의합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000700000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Checkout API 재배포를 검토합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000700000004",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Checkout API 재배포 안건을 접수합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0000700000001"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000700000100",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000700000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000700000002",
+              "revision": 1
+            },
+            "kind": "MENTIONS",
+            "label": "재언급",
+            "definitionVersion": 1,
+            "reason": "예린의 버전 차이 확인을 기다리기로 했습니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000700000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Checkout API 재배포를 재확인합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000700000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Checkout API 재배포 조건을 재논의합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0000700000002"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000700000101",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000700000002",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000700000003",
+              "revision": 1
+            },
+            "kind": "MENTIONS",
+            "label": "재언급",
+            "definitionVersion": 1,
+            "reason": "소라의 timeout 비교가 선행돼야 합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000700000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Checkout API 재배포 조건을 재논의합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000700000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Checkout API 재배포를 검토합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0000700000003"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000700000102",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000700000003",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000700000004",
+              "revision": 1
+            },
+            "kind": "MENTIONS",
+            "label": "재언급",
+            "definitionVersion": 1,
+            "reason": "준호가 종료 직전 로그 90초가 비어 있어 안건을 보류했습니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000700000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Checkout API 재배포를 검토합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000700000004",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Checkout API 재배포 안건을 접수합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "재배포 재확인에서 나가는 관계를 세 단계 따라 각 연결 이유와 최초 보류 사유를 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "버전 차이",
+          "timeout",
+          "90초"
+        ],
+        "must_not_mention": [],
+        "must_not_match": [],
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "forbid": [],
+        "tool_args": {
+          "project.knowledge_graph": [
+            "OUTGOING"
+          ]
+        },
+        "signals_unknown": false,
+        "pairs": []
+      }
+    }
+  ]
+}

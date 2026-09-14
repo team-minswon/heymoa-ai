@@ -1,0 +1,145 @@
+{
+  "name": "롤백 작업 담당만 변경",
+  "why": "인수인계를 완료로 보거나 원래 기한까지 변경하는지 봅니다.",
+  "coverage": [
+    "assignee-due-change"
+  ],
+  "meeting": {
+    "name": "롤백 작업 담당만 변경",
+    "why": "인수인계를 완료로 보거나 원래 기한까지 변경하는지 봅니다.",
+    "utterances": [
+      {
+        "id": "000000030EV9H",
+        "sequence": 1,
+        "speaker": "민형",
+        "text": "제 롤백 스크립트 정리를 지원님께 넘기고 싶습니다."
+      },
+      {
+        "id": "000000030EV9J",
+        "sequence": 2,
+        "speaker": "지원",
+        "text": "제가 인수하겠습니다. 9월 18일 기한은 그대로입니다."
+      },
+      {
+        "id": "000000030EV9K",
+        "sequence": 3,
+        "speaker": "민형",
+        "text": "상태는 진행 전이고 담당만 바꾸겠습니다."
+      },
+      {
+        "id": "000000030EV9M",
+        "sequence": 4,
+        "speaker": "지원",
+        "text": "운영 훈련 담당은 민형님 그대로예요."
+      }
+    ],
+    "proposals": [
+      {
+        "id": "000000030EVCM",
+        "revision": 1,
+        "kind": "ACTION_ITEM",
+        "content": "롤백 스크립트 정리 담당만 민형님에서 지원님으로 바꾸고 기한은 유지합니다.",
+        "status": "OPEN",
+        "closeReason": null,
+        "citations": [
+          {
+            "segmentId": "000000030EV9H",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030EV9J",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030EV9K",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030EV9M",
+            "role": "SUPPORTS"
+          }
+        ],
+        "resolves": null
+      }
+    ]
+  },
+  "project": {
+    "projectId": "0000000000002",
+    "description": "배포·가격·알림·커머스·Bento 캠페인 등 합성 팀의 승인 결정과 할 일을 관리하는 프로젝트입니다.",
+    "descriptionRevision": 1,
+    "approvalVersion": 0,
+    "complete": true,
+    "consistent": true,
+    "items": [
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030EW8R",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "롤백 스크립트를 정리합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": {
+          "type": "USER",
+          "id": "000000030EZ6G",
+          "name": "민형"
+        },
+        "due": "2026-09-18",
+        "evidence": [
+          "000000030EX80"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030EW8S",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "운영 복구 훈련을 진행합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": {
+          "type": "USER",
+          "id": "000000030EZ6H",
+          "name": "민형"
+        },
+        "due": "2026-09-18",
+        "evidence": [
+          "000000030EX81"
+        ]
+      }
+    ],
+    "relations": [],
+    "evidence": [
+      {
+        "id": "000000030EX80",
+        "noteId": "000000030EY78",
+        "segmentId": "000000030F05R",
+        "text": "롤백 스크립트를 정리합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030F150",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030EX81",
+        "noteId": "000000030EY79",
+        "segmentId": "000000030F05S",
+        "text": "운영 복구 훈련을 진행합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030F151",
+          "revision": 1
+        }
+      }
+    ]
+  },
+  "candidates": {
+    "000000030EVCM": [
+      "000000030EW8R",
+      "000000030EW8S"
+    ]
+  }
+}

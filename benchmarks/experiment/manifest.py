@@ -11,7 +11,7 @@ import hashlib
 import json
 import shutil
 import subprocess
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, field, fields
 from datetime import UTC, datetime
 from pathlib import Path
@@ -19,6 +19,10 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from benchmarks.budget.meter import Meter
+from benchmarks.cassette.transport import Touched
+from benchmarks.experiment.definition import Condition
+from benchmarks.experiment.overrides import prompt_override_key
+from benchmarks.experiment.recording import ExperimentFolder
 from heymoa.infrastructure.policies.loading import Policies
 
 __all__ = [
@@ -29,6 +33,8 @@ __all__ = [
     "now",
     "policy_hash",
     "prompt_hashes",
+    "prompt_sources",
+    "served_of",
     "usage_of",
 ]
 
@@ -58,9 +64,27 @@ class ExperimentRecord:
     dataset_origin: str = ""
     """본문에서 읽었나 샘플로 물러섰나입니다. 같은 이름으로 다른 표본을 잰 실험을 가릅니다."""
 
+    dataset_fingerprint: str = ""
+    """카드와 색인의 본문 지문으로 센 데이터셋 지문입니다(`benchmarks.datasets.fingerprint`).
+    달라도 실행을 막지 않고 보고서가 싣습니다."""
+
+    dataset_body_check: str = ""
+    """띄우기 전 검사가 읽은 본문을 무엇으로 색인과 대조했나입니다(`BodyCheck` 값). `unverified` 면 store
+    색인에 `body_sha` 가 없어 본문을 대조하지 못한 실행이고, 비었으면 이 필드가 생기기 전의 기록입니다."""
+
+    case_content_shas: dict[str, str | None] = field(default_factory=dict)
+    """이번에 돈 케이스마다 색인의 본문 지문입니다. 색인에 없는 케이스는 해당 없음입니다."""
+
+    sample_split: dict[str, str | None] = field(default_factory=dict)
+    """이번에 돈 케이스의 분할 이름(`name`)·케이스 목록 지문(`cases_sha`)·이름을 못 정한 이유(`reason`)입니다."""
+
     prompt_hash: dict[str, str] = field(default_factory=dict)
     policy_hash: str = ""
     cassette_hash: str = ""
+    cassette_keys: list[str] = field(default_factory=list)
+    """이 실행이 녹음하거나 재생한 카세트 키입니다. 재생할 응답이 없던 키는 뺍니다. 결과 보관이 이 키의
+    카세트만 올리고 받습니다."""
+
     conditions: dict[str, dict[str, object]] = field(default_factory=dict)
     policy_hashes: dict[str, str] = field(default_factory=dict)
     """조건마다 실제로 주입한 정책의 지문입니다. 덮어쓰기 요청만 남기면 무엇이 주입됐는지 말하지
@@ -69,6 +93,10 @@ class ExperimentRecord:
     prompt_hashes: dict[str, dict[str, str]] = field(default_factory=dict)
     """조건마다 실제로 주입한 프롬프트의 지문입니다. `policy_hashes` 는 프롬프트를 빼서, 프롬프트만
     바꾼 조건은 이것이 있어야 기준선과 갈립니다."""
+
+    prompt_sources: dict[str, dict[str, str]] = field(default_factory=dict)
+    """조건마다 프롬프트가 어디서 왔는지입니다(`prompt_sources` 참고). 벤치마크는 늘 레포 프롬프트로 돌아
+    Langfuse 는 원천이 되지 않습니다."""
 
     actual: int = 0
     failed: int = 0
@@ -84,6 +112,10 @@ class ExperimentRecord:
 
     call_sites: dict[str, list[dict[str, object]]] = field(default_factory=dict)
     """조건마다 모델을 부르는 자리의 모델·effort·provider 입니다. 모델만 바꾼 조건이 여기서 갈립니다."""
+
+    served: list[dict[str, str]] = field(default_factory=list)
+    """제품 호출의 응답이 밝힌 실제 모델·provider 입니다. `call_sites` 는 요청한 값이라, 게이트웨이가 다른 곳으로
+    보냈으면 여기서 갈립니다. 조건을 가리지 않고 실험 전체에서 모읍니다."""
 
     correspondence: dict[str, str] = field(default_factory=dict)
     """조건마다 배포와 어떻게 다른지입니다. "동작 같음"이 아닌 조건의 결과를 제품 동작으로 읽지 않습니다."""
@@ -104,6 +136,19 @@ class ExperimentRecord:
     """중간에 멈춘 이유입니다. 비면 끝까지 돈 것입니다 — 못 돈 케이스가 있는데 이유가
     비어 있으면 그 자체가 결함입니다."""
 
+    judge_mode: str = ""
+    """마지막 채점이 판정자 호출을 어떻게 했나입니다. `record` 는 폴더의 `judge-cassettes/` 에 녹음, `replay` 는
+    거기서 재생이고, 비면 아직 채점하지 않았습니다. 판정자 검증은 잡음 바닥을 재려고 녹음을 거치지 않습니다."""
+
+    judge_served: list[dict[str, str]] = field(default_factory=list)
+    """마지막 채점의 판정자 응답이 밝힌 실제 모델·provider 입니다."""
+
+    claim_judge_model: str = ""
+    """마지막 채점의 주장 판정자 모델입니다. 평가 버전의 일부이고, 비면 주장 판정 전의 기록입니다."""
+
+    claim_prompt_hashes: dict[str, str] = field(default_factory=dict)
+    """마지막 채점의 주장 판정 과제 프롬프트와 관계 종류 설명의 지문입니다. 달라지면 평가 버전이 다릅니다."""
+
     started_at: str | None = None
     finished_at: str | None = None
 
@@ -114,7 +159,7 @@ class ExperimentRecord:
 
     def write(self, folder: Path) -> Path:
         folder.mkdir(parents=True, exist_ok=True)
-        target = folder / "manifest.json"
+        target = ExperimentFolder(folder).manifest
         target.write_text(
             json.dumps(asdict(self) | {"ok": self.ok}, ensure_ascii=False, indent=2, sort_keys=True)
             + "\n",
@@ -125,7 +170,7 @@ class ExperimentRecord:
     @classmethod
     def read(cls, folder: Path) -> "ExperimentRecord":
         """마감한 실험을 되읽습니다. 계산 필드는 다시 셉니다."""
-        saved = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+        saved = json.loads(ExperimentFolder(folder).manifest.read_text(encoding="utf-8"))
         saved.pop("ok", None)
         return cls(**saved)
 
@@ -148,6 +193,24 @@ def prompt_hashes(fallbacks: Mapping[str, str]) -> dict[str, str]:
     """프롬프트가 무엇이었는지입니다. 키마다 따로 둡니다 — 하나만 고쳤을 때 그것이 보입니다."""
     return {
         name: hashlib.sha256(text.encode()).hexdigest() for name, text in sorted(fallbacks.items())
+    }
+
+
+def prompt_sources(condition: Condition, names: Iterable[str]) -> dict[str, str]:
+    """조건이 주입한 프롬프트마다 원천입니다.
+
+    `file:<정의 기준 경로>` 는 조건의 프롬프트 파일, `inline` 은 정의의 `prompt_fallbacks.<이름>`,
+    `policy` 는 레포 정책의 기본값입니다.
+    """
+    return {
+        name: (
+            f"file:{condition.prompts[name]}"
+            if name in condition.prompts
+            else "inline"
+            if prompt_override_key(name) in condition.overrides
+            else "policy"
+        )
+        for name in sorted(names)
     }
 
 
@@ -176,6 +239,11 @@ def call_site_settings(policies: Policies) -> list[dict[str, object]]:
         spec.model_dump(mode="json", include={"key", "model", "effort", "providers", "prompt"})
         for spec in policies.call_sites()
     ]
+
+
+def served_of(touched: Touched) -> list[dict[str, str]]:
+    """응답이 밝힌 실제 모델·provider 를 기록에 옮깁니다."""
+    return [{"model": model, "provider": provider} for model, provider in sorted(touched.served)]
 
 
 def usage_of(meter: Meter) -> dict[str, dict[str, object]]:

@@ -1,6 +1,6 @@
 """검색 카드 요약의 건수로 빈 결과를 가립니다. 조회 도구 카드에는 본문이 안 실립니다."""
 
-from benchmarks.chat.case import ChatCase, build_case
+from benchmarks.chat.cases import ChatCase, build_case
 from benchmarks.chat.run import TurnRun
 from tests.evaluation.chatbot.rules import rule_search_hit
 

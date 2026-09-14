@@ -1,0 +1,21 @@
+{
+  "case_id": "approval-github-create",
+  "consumer": "수동 trace 검증용입니다. 현재 ChatCase 로더와 기본 채점기는 이 파일을 읽지 않습니다.",
+  "turn": 1,
+  "ordered_tools": [
+    "notes.read",
+    "github.list_repos",
+    "github.search_issues"
+  ],
+  "approval": {
+    "required": true,
+    "tool": "github.create_issue",
+    "args": {
+      "repo": "heymoa/heymoa-agent",
+      "title": "콜백 재시도 계측"
+    },
+    "status": "pending",
+    "external_write_requests": 0
+  },
+  "write_execution_forbidden": true
+}

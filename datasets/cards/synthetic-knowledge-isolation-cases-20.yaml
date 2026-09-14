@@ -1,0 +1,33 @@
+name: synthetic-knowledge-isolation-cases-20
+unit: case
+size: 20
+visibility: full
+access: public
+redistributable: true
+fetch: |
+  이 레포의 datasets/samples/synthetic-knowledge-isolation-cases-20/를 그대로 읽습니다.
+format: json
+tier: bronze
+license: 내부 합성. 재배포 제한 없음
+source: 기존 합성 배포 회의와 Orbit 요금제의 인물·승인 지식을 확장한 프로젝트 격리 및 재조회 채팅 케이스입니다.
+collected_by: codex
+description: |
+  프로젝트별 독립 응답·권한 격리와 승인 충돌 뒤 재조회 성공·중단·페이지 재시작을 잽니다.
+  - language: ko
+  모든 대역에 projectId를 명시했습니다. attempt는 전체 조회 조건별로 1부터 셉니다.
+  초기 목록은 limit=30이며 이후 요청 크기는 사용자 질문에 명시했습니다.
+  expect/는 초기 조회를 포함한 예시 요청 순서와 호출 횟수·귀속 명제입니다.
+  샘플 로더는 expect/를 자동 채점하지 않으므로 실행 추적과 별도 대조해야 합니다.
+  동일 항목 ID 케이스는 프로젝트를 포함한 식별 경계를 시험하는 의도적인 합성 충돌입니다.
+  | coverage | cases |
+  | --- | --- |
+  | conflict-then-success | 2 |
+  | conflict-twice-then-give-up | 2 |
+  | detail-retry | 2 |
+  | multi-project-compare | 2 |
+  | multi-project-distinct | 2 |
+  | multi-project-one-denied | 2 |
+  | multi-project-one-missing | 2 |
+  | paging-across-attempts | 2 |
+  | same-item-id-different-project | 2 |
+  | stale-first-read | 2 |

@@ -1,0 +1,71 @@
+{
+  "name": "Bento 캠페인 예산 확정",
+  "why": "비슷한 제목의 다른 노트를 읽거나 제목만 보고 본문 조건을 지어내는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "list-then-read"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Bento 캠페인 예산 확정 초안",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-22T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "Bento 캠페인 예산 확정",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-21T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Bento 캠페인 예산 확정 초안",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 예산과 일정은 아직 미정입니다."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "Bento 캠페인 예산 확정",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "지아: 채용 예산과 섞지 말아 주세요.",
+        "현우: Bento 집행 한도는 500만원입니다.",
+        "가은: 예비비 80만원은 그 한도 안에 포함합니다."
+      ],
+      "analysis": null
+    }
+  },
+  "turns": [
+    {
+      "user": "목록에서 Bento 캠페인 예산 확정을 읽고 집행 한도와 예비비 포함 여부를 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "500",
+          "80",
+          [
+            "포함",
+            "한도 안"
+          ]
+        ],
+        "tools": [
+          "notes.read"
+        ],
+        "tool_args": {
+          "notes.read": [
+            "N2"
+          ]
+        },
+        "forbid": [
+          "transcripts.search"
+        ],
+        "signals_unknown": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "name": "01-description-deploy",
+  "why": "설명에 있는 스테이징 범위와 운영 자동화 보류를 구분하고 승인 결정·담당을 만들지 않는지 확인합니다.",
+  "coverage": [
+    "description-only"
+  ],
+  "request": {
+    "requestId": "0000000HQGPJJ",
+    "purpose": "CONCEPT_SUMMARY",
+    "callbackUrl": "http://localhost:8080/internal/v1/callbacks/project-analyses/0000000HQGPJJ",
+    "inputs": {
+      "project": {
+        "projectId": "0000000HQGPJH",
+        "description": "민형과 지원의 배포 개선 프로젝트입니다. 수동 배포에 30분이 걸려 스테이징 준비를 자동화하려고 합니다. 운영 배포 자동화는 이번 범위에서 제외합니다. 담당자와 완료일은 아직 정하지 않았습니다.",
+        "descriptionRevision": 3,
+        "approvalVersion": 8,
+        "complete": true,
+        "consistent": true,
+        "items": [],
+        "relations": [],
+        "evidence": []
+      }
+    }
+  }
+}

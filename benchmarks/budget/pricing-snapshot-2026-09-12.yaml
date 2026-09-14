@@ -1,5 +1,5 @@
 # 단가는 **확인한 날짜와 함께** 동결합니다. 값이 같아도 다시 확인했으면 새 날짜로 새 파일을
-# 쓰고 `pricing.py` 의 `SNAPSHOT` 줄을 옮깁니다.
+# 쓰고 `benchmarks/settings.yml` 의 `pricing.snapshot` 줄을 옮깁니다.
 #
 # 게이트웨이의 `/models/<slug>/endpoints` 가 준 endpoint 별 토큰당 단가를 백만 토큰당으로
 # 옮겼습니다. **endpoint 마다 값이 달라서 가장 비싼 것을 적습니다.** 게이트웨이가 어느 endpoint

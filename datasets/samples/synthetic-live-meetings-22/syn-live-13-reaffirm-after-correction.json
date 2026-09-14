@@ -1,0 +1,96 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "지원",
+    "민형"
+  ],
+  "session_id": "syn-live-13-reaffirm-after-correction",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "지원",
+      "text": "프로 요금제 가격표를 읽겠습니다."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "지원",
+      "text": "프로 월 요금을 3만원으로 결정합니다."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "민형",
+      "text": "연간 할인율 표는 다른 칸이에요."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "지원",
+      "text": "네, 지금은 월 요금만 확인하고 있습니다."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "민형",
+      "text": "가격표 버전을 확인해 주세요."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "지원",
+      "text": "잠시 원본을 열겠습니다."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "지원",
+      "text": "아까 제가 가격표를 잘못 읽었습니다. 프로 월 요금은 3만원이 아니라 2만 5천원입니다. 이 금액으로 정정합니다."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "민형",
+      "text": "새 가격 칸을 확인했습니다."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "지원",
+      "text": "표의 위쪽은 이전 시안입니다."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "민형",
+      "text": "위쪽 시안은 접겠습니다."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "지원",
+      "text": "금액을 숫자와 한글로 병기할게요."
+    },
+    {
+      "finalized_after_ms": 48000,
+      "sequence": 12,
+      "speaker": "민형",
+      "text": "확인된 값만 읽어 주세요."
+    },
+    {
+      "finalized_after_ms": 52000,
+      "sequence": 13,
+      "speaker": "지원",
+      "text": "프로 월 요금 25,000원, 방금 정정한 결정을 그대로 재확인합니다."
+    },
+    {
+      "finalized_after_ms": 56000,
+      "sequence": 14,
+      "speaker": "민형",
+      "text": "이번 확인에 다른 조건 추가는 없습니다."
+    }
+  ]
+}

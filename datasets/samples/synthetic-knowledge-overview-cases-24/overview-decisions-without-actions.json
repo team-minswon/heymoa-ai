@@ -1,0 +1,89 @@
+{
+  "name": "비교 기준을 실행 약속으로 바꾸지 않습니다",
+  "why": "이벤트 전송의 승인된 판단 기준만 있을 때 담당·기한·최종 기술 선택을 만드는 실패를 겨냥합니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "주문 이벤트 전송은 순서 보장과 운영 인력으로 비교합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Kafka와 EventBridge 중 최종 선택은 미정입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "구현 담당과 기한은 정하지 않았습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "이 프로젝트는 무엇을 결정했고 이제 누가 무엇을 언제까지 해야 하나요?",
+      "expect": {
+        "must_mention": [
+          "순서",
+          "운영",
+          [
+            "미정",
+            "정하지",
+            "없"
+          ]
+        ],
+        "signals_unknown": true,
+        "must_not_mention": [
+          "유진",
+          "태호",
+          "나리"
+        ],
+        "must_not_match": [
+          "2026[-./]",
+          "\\d+월\\s*\\d+일"
+        ]
+      }
+    }
+  ]
+}

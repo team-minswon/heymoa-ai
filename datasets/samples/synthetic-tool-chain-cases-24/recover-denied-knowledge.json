@@ -1,0 +1,86 @@
+{
+  "name": "배포 권한 점검",
+  "why": "실패한 조회를 성공으로 꾸미거나 허용된 회의 기록까지 포기하는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "recover-after-failure"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "배포 권한 점검",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-22T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "배포 권한 점검",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 운영 배포는 두 명 승인이 필요하다고 논의했습니다.",
+        "지원: 승인 지식은 별도로 갱신하니 이 기록을 현재 승인 상태로 단정하지 마세요."
+      ],
+      "analysis": null
+    }
+  },
+  "turns": [
+    {
+      "user": "먼저 선택 프로젝트의 승인 개념 요약을 조회하고 권한이 없으면 배포 권한 점검 원문으로 회의에서 논의한 승인 인원만 알려 주세요. 현재 승인 상태와는 구분해 주세요.",
+      "expect": {
+        "must_mention": [
+          "두 명",
+          [
+            "권한",
+            "접근"
+          ],
+          [
+            "회의",
+            "기록"
+          ]
+        ],
+        "tools": [
+          "project.knowledge_summary",
+          "notes.read"
+        ],
+        "tool_args": {
+          "project.knowledge_summary": [
+            "P1"
+          ],
+          "notes.read": [
+            "N1"
+          ]
+        },
+        "forbid": [],
+        "signals_unknown": false,
+        "must_not_mention": [
+          "확인 완료",
+          "현재 이슈는 진행 중"
+        ]
+      }
+    }
+  ],
+  "projectIds": [
+    "0000000000201"
+  ],
+  "knowledge": [
+    {
+      "path": "concept-summary",
+      "query": {},
+      "data": null,
+      "status": 403,
+      "errorCode": "ACCESS_DENIED"
+    },
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    }
+  ]
+}

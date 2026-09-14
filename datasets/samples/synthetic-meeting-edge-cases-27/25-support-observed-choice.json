@@ -1,0 +1,104 @@
+{
+  "name": "관찰을 사용한 오류 문구 결정",
+  "why": "관찰에서 결정으로 향하는 근거를 보존하고 무관한 화면 관찰은 빼는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000T7F34H",
+      "sequence": 1,
+      "speaker": "혜진",
+      "text": "MediPing 병원 인터뷰에서 코드만 있는 오류 문구는 다음 행동을 알기 어렵다고 했습니다."
+    },
+    {
+      "id": "0000000T7F34J",
+      "sequence": 2,
+      "speaker": "다은",
+      "text": "별도로 관리자 화면에서는 병원 목록 검색을 자주 쓰더라고요."
+    },
+    {
+      "id": "0000000T7F34K",
+      "sequence": 3,
+      "speaker": "정우",
+      "text": "행동을 모른다는 인터뷰를 근거로 오류 문구에 다시 시도할 방법을 같이 표시합니다."
+    },
+    {
+      "id": "0000000T7F34M",
+      "sequence": 4,
+      "speaker": "혜진",
+      "text": "목록 검색 관찰은 오류 문구 결정과는 다른 개선 후보예요."
+    },
+    {
+      "id": "0000000T7F34N",
+      "sequence": 5,
+      "speaker": "다은",
+      "text": "오류별 재시도 안내 초안은 제가 금요일까지 작성하겠습니다."
+    },
+    {
+      "id": "0000000T7F34P",
+      "sequence": 6,
+      "speaker": "정우",
+      "text": "검색 화면 개편까지 결정한 건 아닙니다."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7F43S",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "MediPing 병원 인터뷰에서 코드만 있는 오류 문구는 다음 행동을 알기 어렵다고 했습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7F34H",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7F43T",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "별도로 관리자 화면에서는 병원 목록 검색을 자주 쓰더라고요.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7F34J",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7F43V",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "행동을 모른다는 인터뷰를 근거로 오류 문구에 다시 시도할 방법을 같이 표시합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7F34K",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7F43W",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "다은님은 금요일까지 오류별 재시도 안내 초안을 작성합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7F34N",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

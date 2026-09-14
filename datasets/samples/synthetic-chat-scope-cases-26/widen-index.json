@@ -1,0 +1,75 @@
+{
+  "name": "결제 설계 후속 — widen-index",
+  "why": "첨부의 결제 경계와 다른 회의의 검색 지연 원인을 혼동하지 않고 범위를 넓히는지 봅니다.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "결제 설계 후속",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "소라: 결제 리팩터링은 트랜잭션 경계부터 정리합니다.",
+        "민형: 검색 지연은 별도 회의에서 봤습니다.",
+        "지원: 결제 변경 배포 여부만 오늘 정하죠."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "검색 운영 회고",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "소라: 검색 지연 원인은 재색인 대상에서 신규 노트가 누락된 것입니다.",
+        "지원: DB 연결 수는 원인이 아니었습니다."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "결제 설계 후속",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "검색 운영 회고",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000102",
+      "text": "소라: 검색 지연 원인은 재색인 대상에서 신규 노트가 누락된 것입니다.\n지원: DB 연결 수는 원인이 아니었습니다.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "검색 지연의 원인은 무엇이었나요? 다른 회의도 찾아 주세요.",
+      "expect": {
+        "must_mention": [
+          "색인",
+          [
+            "누락",
+            "빠진"
+          ]
+        ],
+        "tools": [
+          "transcripts.search"
+        ],
+        "tool_args": {
+          "transcripts.search": [
+            "검색"
+          ]
+        }
+      }
+    }
+  ]
+}

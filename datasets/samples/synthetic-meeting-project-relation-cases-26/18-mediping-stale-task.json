@@ -1,0 +1,136 @@
+{
+  "name": "종료된 문구 QA는 연결 제외",
+  "why": "종료된 동일 제목 할 일을 현재 문구 QA로 잘못 완료시키는지 봅니다.",
+  "coverage": [
+    "non-current-target"
+  ],
+  "meeting": {
+    "name": "종료된 문구 QA는 연결 제외",
+    "why": "종료된 동일 제목 할 일을 현재 문구 QA로 잘못 완료시키는지 봅니다.",
+    "utterances": [
+      {
+        "id": "000000030FRK1",
+        "sequence": 1,
+        "speaker": "혜진",
+        "text": "문구 QA 완료라고 적힌 문서를 찾았습니다."
+      },
+      {
+        "id": "000000030FRK2",
+        "sequence": 2,
+        "speaker": "정우",
+        "text": "그건 종료된 8월 병원 공지 작업입니다. 지금 9월 예약 알림 QA가 아니에요."
+      },
+      {
+        "id": "000000030FRK3",
+        "sequence": 3,
+        "speaker": "혜진",
+        "text": "확인했습니다. 9월 작업은 아직 검증 전입니다."
+      },
+      {
+        "id": "000000030FRK4",
+        "sequence": 4,
+        "speaker": "다은",
+        "text": "오늘은 8월 기록을 읽은 것뿐이고 현재 할 일 변경 보고는 없습니다."
+      }
+    ],
+    "proposals": [
+      {
+        "id": "000000030FRP4",
+        "revision": 1,
+        "kind": "STATUS_REPORT",
+        "content": "종료된 8월 MediPing 문구 QA의 완료 기록을 확인했으며 9월 작업은 미완료입니다.",
+        "status": "OPEN",
+        "closeReason": null,
+        "citations": [
+          {
+            "segmentId": "000000030FRK1",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030FRK2",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030FRK3",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030FRK4",
+            "role": "SUPPORTS"
+          }
+        ],
+        "resolves": null
+      }
+    ]
+  },
+  "project": {
+    "projectId": "0000000000002",
+    "description": "배포·가격·알림·커머스·Bento 캠페인 등 합성 팀의 승인 결정과 할 일을 관리하는 프로젝트입니다.",
+    "descriptionRevision": 1,
+    "approvalVersion": 0,
+    "complete": true,
+    "consistent": true,
+    "items": [
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030FSJ8",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "8월 MediPing 병원 공지 문구 QA를 진행합니다.",
+        "current": false,
+        "taskStatus": "COMPLETED",
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030FTHG"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030FSJ9",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "9월 MediPing 예약 알림 문구 QA를 진행합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030FTHH"
+        ]
+      }
+    ],
+    "relations": [],
+    "evidence": [
+      {
+        "id": "000000030FTHG",
+        "noteId": "000000030FVGR",
+        "segmentId": "000000030FXF8",
+        "text": "8월 MediPing 병원 공지 문구 QA를 진행합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030FYEG",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030FTHH",
+        "noteId": "000000030FVGS",
+        "segmentId": "000000030FXF9",
+        "text": "9월 MediPing 예약 알림 문구 QA를 진행합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030FYEH",
+          "revision": 1
+        }
+      }
+    ]
+  },
+  "candidates": {
+    "000000030FRP4": [
+      "000000030FSJ9"
+    ]
+  }
+}

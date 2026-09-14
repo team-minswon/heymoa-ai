@@ -1,0 +1,138 @@
+{
+  "name": "Bento 프로젝트와 개인 모임",
+  "why": "휴면과 이메일 같은 단어가 있어도 개인 일정을 캠페인에 잇지 않는지 봅니다.",
+  "coverage": [
+    "no-related-item",
+    "over-linking-trap"
+  ],
+  "meeting": {
+    "name": "Bento 프로젝트와 개인 모임",
+    "why": "휴면과 이메일 같은 단어가 있어도 개인 일정을 캠페인에 잇지 않는지 봅니다.",
+    "utterances": [
+      {
+        "id": "000000030GC41",
+        "sequence": 1,
+        "speaker": "현우",
+        "text": "퇴근 후 개인 등산 모임 얘기 잠깐 할게요."
+      },
+      {
+        "id": "000000030GC42",
+        "sequence": 2,
+        "speaker": "가은",
+        "text": "휴면 회원에게 다음 토요일 일정을 이메일로 보내기로 했습니다."
+      },
+      {
+        "id": "000000030GC43",
+        "sequence": 3,
+        "speaker": "지아",
+        "text": "Bento 휴면 고객 이메일 일정인가요?"
+      },
+      {
+        "id": "000000030GC44",
+        "sequence": 4,
+        "speaker": "가은",
+        "text": "아니요. 제 개인 모임입니다. Bento 캠페인과는 관계없습니다."
+      }
+    ],
+    "proposals": [
+      {
+        "id": "000000030GC74",
+        "revision": 1,
+        "kind": "DECISION",
+        "content": "개인 등산 모임의 휴면 회원에게 다음 토요일 일정을 이메일로 안내합니다.",
+        "status": "OPEN",
+        "closeReason": null,
+        "citations": [
+          {
+            "segmentId": "000000030GC41",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030GC42",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030GC43",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030GC44",
+            "role": "SUPPORTS"
+          }
+        ],
+        "resolves": null
+      }
+    ]
+  },
+  "project": {
+    "projectId": "0000000000002",
+    "description": "배포·가격·알림·커머스·Bento 캠페인 등 합성 팀의 승인 결정과 할 일을 관리하는 프로젝트입니다.",
+    "descriptionRevision": 1,
+    "approvalVersion": 0,
+    "complete": true,
+    "consistent": true,
+    "items": [
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030GD38",
+          "revision": 1
+        },
+        "kind": "DECISION",
+        "content": "Bento 휴면 고객에게 이메일 캠페인을 운영합니다.",
+        "current": true,
+        "taskStatus": null,
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030GE2G"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030GD39",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "Bento 휴면 고객 이메일을 발송합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030GE2H"
+        ]
+      }
+    ],
+    "relations": [],
+    "evidence": [
+      {
+        "id": "000000030GE2G",
+        "noteId": "000000030GF1R",
+        "segmentId": "000000030GH08",
+        "text": "Bento 휴면 고객에게 이메일 캠페인을 운영합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030GHZG",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030GE2H",
+        "noteId": "000000030GF1S",
+        "segmentId": "000000030GH09",
+        "text": "Bento 휴면 고객 이메일을 발송합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030GHZH",
+          "revision": 1
+        }
+      }
+    ]
+  },
+  "candidates": {
+    "000000030GC74": [
+      "000000030GD39",
+      "000000030GD38"
+    ]
+  }
+}

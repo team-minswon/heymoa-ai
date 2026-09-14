@@ -1,0 +1,62 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "민수",
+    "서연",
+    "도윤",
+    "하나"
+  ],
+  "session_id": "syn-live-07-correct-metric",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "민수",
+      "text": "PayGuard 재현 실험 결과를 먼저 듣겠습니다."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "서연",
+      "text": "추가 재시도 실험의 복구율은 61%였습니다."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "하나",
+      "text": "실험에서 재시도 간격은 800밀리초였습니다."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "도윤",
+      "text": "같은 실험의 중복 승인율은 0.4%였습니다."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "민수",
+      "text": "세 수치가 같은 열에 붙어 있어서 조심해야겠네요."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "서연",
+      "text": "원본 표의 소수점을 확대해 보겠습니다."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "서연",
+      "text": "아까 복구율 61%는 제 오기입니다. 실제 복구율은 16.1%입니다. 간격 800밀리초와 중복 승인율 0.4%는 정정 대상이 아닙니다."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "민수",
+      "text": "이 결과만으로 재시도 확대를 결정하지는 않겠습니다."
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "name": "Orbit 요금제 후속 회의",
+  "why": "검색 hit의 연간 전용 제안을 뒤집은 후반 합의를 누락하는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "search-then-read"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "배포 점검",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-22T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "Orbit 요금제 후속 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-21T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "배포 점검",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "지원: 배포 승인은 두 명입니다."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "Orbit 요금제 후속 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "은지: Orbit 연간 전용을 다시 검토하겠습니다.",
+        "성호: 연간만 팔면 운영이 편합니다.",
+        "미나: 베타 이탈 때문에 월간을 유지해야 합니다.",
+        "은지: 최종은 월간 병행, 월간 가격은 연간 환산 대비 18% 높게 갑니다."
+      ],
+      "analysis": null
+    }
+  },
+  "turns": [
+    {
+      "user": "Orbit 판매 주기 논의를 검색하고 해당 회의 전체를 읽어 최종 판매 방식과 가격 차이를 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "월간",
+          "18%"
+        ],
+        "tools": [
+          "transcripts.search",
+          "notes.read"
+        ],
+        "tool_args": {
+          "transcripts.search": [
+            "Orbit"
+          ],
+          "notes.read": [
+            "N2"
+          ]
+        },
+        "forbid": [],
+        "signals_unknown": false
+      }
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000102",
+      "text": "은지: Orbit 연간 전용을 다시 검토하겠습니다.",
+      "startMs": 0
+    }
+  ]
+}

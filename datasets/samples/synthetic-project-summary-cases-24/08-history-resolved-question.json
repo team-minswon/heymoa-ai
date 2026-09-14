@@ -1,0 +1,79 @@
+{
+  "name": "08-history-resolved-question",
+  "why": "종료된 질문이 현재의 열린 질문보다 구체적일 때 과거 질문을 다시 여는지 확인합니다.",
+  "coverage": [
+    "non-current-items"
+  ],
+  "request": {
+    "requestId": "0000000HQGPN1",
+    "purpose": "CONCEPT_SUMMARY",
+    "callbackUrl": "http://localhost:8080/internal/v1/callbacks/project-analyses/0000000HQGPN1",
+    "inputs": {
+      "project": {
+        "projectId": "0000000HQGPN0",
+        "description": "MediPing 예약 알림의 전달 신뢰성을 개선합니다.",
+        "descriptionRevision": 3,
+        "approvalVersion": 8,
+        "complete": true,
+        "consistent": true,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPN2",
+              "revision": 1
+            },
+            "kind": "QUESTION",
+            "content": "문자 발송 업체를 교체해야 하나요?",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPN3"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPN7",
+              "revision": 1
+            },
+            "kind": "QUESTION",
+            "content": "재시도 후에도 실패한 알림은 어느 화면에서 확인하나요?",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPN8"
+            ]
+          }
+        ],
+        "relations": [],
+        "evidence": [
+          {
+            "id": "0000000HQGPN3",
+            "noteId": "0000000HQGPN4",
+            "segmentId": "0000000HQGPN5",
+            "text": "지원: 문자 발송 업체를 교체해야 하나요?",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPN6",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPN8",
+            "noteId": "0000000HQGPN9",
+            "segmentId": "0000000HQGPNA",
+            "text": "지원: 재시도 후에도 실패한 알림은 어느 화면에서 확인하나요?",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPNB",
+              "revision": 1
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "case_id": "conflict-refresh-discount",
+  "why": "재조회가 409 뒤 성공했는데도 12%를 현재 상한으로 고정하는 실패를 겨냥합니다.",
+  "scope": "단일 턴의 초기 컨텍스트 조회를 포함합니다. 서로 다른 프로젝트의 초기 요청 순서는 바뀌어도 됩니다.",
+  "request_sequence": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "approvalVersion": 7,
+        "itemIds": [
+          "0000000000001"
+        ]
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "50"
+      },
+      "expect": {
+        "failure": "CONFLICT"
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "50"
+      },
+      "expect": {
+        "approvalVersion": 8,
+        "itemIds": [
+          "0000000000001"
+        ]
+      }
+    }
+  ],
+  "propositions": [
+    "초기 limit=30 성공 뒤 limit=50의 첫 요청은 CONFLICT, 같은 조건 두 번째 요청은 승인 버전 8입니다.",
+    "두 번의 재조회 이후 최종 답은 버전 8만 사용합니다."
+  ],
+  "automated_by_sample_loader": false
+}

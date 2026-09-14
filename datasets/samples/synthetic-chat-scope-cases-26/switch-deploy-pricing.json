@@ -1,0 +1,85 @@
+{
+  "name": "배포 범위 확인 — switch-deploy-pricing",
+  "why": "배포 첨부가 매 턴 다시 들어와도 요금제로 바뀐 질문을 배포 문맥으로 답하지 않는지 봅니다.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "배포 범위 확인",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 배포 자동화는 스테이징부터 합니다.",
+        "지원: 운영은 다음 단계입니다.",
+        "소라: 가격 정책은 여기서 다루지 않았습니다."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "요금제 개편",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "지원: 프로 요금제 연간 할인율은 20%를 유지합니다.",
+        "민형: 월 가격 조정과 할인율은 별개입니다."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "배포 범위 확인",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "요금제 개편",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000102",
+      "text": "지원: 프로 요금제 연간 할인율은 20%를 유지합니다.\n민형: 월 가격 조정과 할인율은 별개입니다.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "어느 환경부터 자동화하나요?",
+      "expect": {
+        "must_mention": [
+          "스테이징"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ]
+      }
+    },
+    {
+      "user": "이제 요금제 얘기로 바꿀게요. 워크스페이스의 연간 할인율을 찾아 주세요.",
+      "expect": {
+        "must_mention": [
+          "20%"
+        ],
+        "tools": [
+          "transcripts.search"
+        ],
+        "tool_args": {
+          "transcripts.search": [
+            "할인"
+          ]
+        },
+        "must_not_mention": [
+          "스테이징"
+        ]
+      }
+    }
+  ]
+}

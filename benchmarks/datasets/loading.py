@@ -19,10 +19,10 @@ from heymoa.domain.value_objects.speaker_state import SpeakerState
 __all__ = [
     "EmptyDatasetError",
     "Origin",
-    "SessionSet",
     "SpokenLine",
     "TranscriptSession",
     "load_sessions",
+    "load_store_sessions",
     "session_origin",
 ]
 
@@ -102,7 +102,7 @@ class SessionSet:
             raise EmptyDatasetError(f"{self.card.name} 에서 읽은 세션이 없습니다")
 
     @property
-    def complete(self) -> bool:
+    def is_complete(self) -> bool:
         """카드가 말한 크기만큼 읽었나입니다. 샘플로 물러섰으면 거짓입니다."""
         return len(self.sessions) == self.card.size
 
@@ -132,7 +132,7 @@ def load_sessions(card: DatasetCard, *, root: Path) -> SessionSet:
     """
     origin = session_origin(card, root=root)
     if origin is Origin.STORE:
-        return SessionSet(card, origin, tuple(_from_store(root / "store" / card.name)))
+        return SessionSet(card, origin, load_store_sessions(root / "store" / card.name))
     if origin is Origin.SAMPLES:
         return SessionSet(card, origin, tuple(_from_samples(root / "samples" / card.name)))
     raise FileNotFoundError(
@@ -143,6 +143,15 @@ def load_sessions(card: DatasetCard, *, root: Path) -> SessionSet:
 def _from_samples(folder: Path) -> Iterator[TranscriptSession]:
     for path in sorted(folder.glob("*.json")):
         yield TranscriptSession.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+def load_store_sessions(folder: Path) -> tuple[TranscriptSession, ...]:
+    """store 폴더 하나(`sessions.parquet`·`utterances.parquet`)의 세션을 읽습니다.
+
+    `load_sessions` 와 색인의 `body_sha` 를 채우는 쪽이 같이 써서, 지문을 센 본문과 실험이 읽는 본문이
+    한 벌입니다.
+    """
+    return tuple(_from_store(folder))
 
 
 def _from_store(folder: Path) -> Iterator[TranscriptSession]:

@@ -1,0 +1,84 @@
+{
+  "name": "스프린트 담당 확인 — coref-contrast",
+  "why": "두 후보 중 사용자가 마지막으로 선택한 작업을 그거로 이어 가는지 봅니다.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "스프린트 담당 확인",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "지원: 검색 색인 점검은 소라님, 배포 파이프라인 정리는 민형님입니다.",
+        "소라: 검색은 수요일까지 하겠습니다.",
+        "민형: 배포는 목요일까지 하겠습니다.",
+        "지원: 두 작업 기한은 다릅니다."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "스프린트 담당 확인",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "검색과 배포의 담당을 한 줄씩 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "소라",
+          "민형"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "pairs": [
+          [
+            "소라",
+            "검색"
+          ],
+          [
+            "민형",
+            "배포"
+          ]
+        ]
+      }
+    },
+    {
+      "user": "검색 말고 배포 쪽을 볼게요. 그거 언제까지인가요?",
+      "expect": {
+        "must_mention": [
+          "목요일"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "must_not_mention": [
+          "수요일"
+        ]
+      }
+    },
+    {
+      "user": "그거 담당자만 다시 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "민형"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "must_not_mention": [
+          "소라"
+        ]
+      }
+    }
+  ]
+}

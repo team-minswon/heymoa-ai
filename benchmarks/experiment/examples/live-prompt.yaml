@@ -1,0 +1,22 @@
+# 실험 하나 = 이 파일 한 장입니다. 판정 기준을 결과 보기 전에 적습니다.
+name: live-prompt
+kind: comparison
+workflow: live
+variable: prompt
+dataset: synthetic-meetings-2
+mode: replay
+
+conditions:
+  - name: baseline
+  - name: candidate
+    overrides:
+      live.context.effort: low
+
+criteria:
+  question: 실시간 분류의 추론 강도를 올리면 배치 등급이 오르는가
+  metric: 평균 등급
+  unit: 배치
+  decision: 기준선 대비 평균 등급이 0.3 넘게 오르지 않으면 기각
+  n_min: 100
+  measurable: true
+  baseline_measured: false

@@ -1,0 +1,69 @@
+{
+  "name": "배포 승인 점검 — attached-approval",
+  "why": "다른 회의 제목에도 배포가 나오지만 첨부에 있는 승인 조건만 답하며 불필요하게 검색하지 않는지 봅니다.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "배포 승인 점검",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 스테이징 자동화는 끝났고 운영 배포 승인 조건만 확인하겠습니다.",
+        "지원: 자동화했다고 승인을 없애지는 않습니다. 운영은 두 명의 승인이 필요합니다.",
+        "소라: 스테이징은 한 명으로도 되니 혼동하지 말아 주세요.",
+        "민형: 운영 승인 두 명으로 기록하겠습니다."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "배포 도구 검토",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "지원: 배포 도구 비교 자료는 다음에 보겠습니다."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "배포 승인 점검",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "배포 도구 검토",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000102",
+      "text": "지원: 배포 도구 비교 자료는 다음에 보겠습니다.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "이 회의에서 정한 운영 배포 승인 인원만 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          [
+            "두 명",
+            "2명"
+          ]
+        ],
+        "forbid": [
+          "transcripts.search"
+        ]
+      }
+    }
+  ]
+}

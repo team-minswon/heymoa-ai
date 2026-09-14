@@ -1,0 +1,75 @@
+{
+  "name": "자동화 진행 공유 — widen-rollback",
+  "why": "첨부에 없는 롤백 조건을 옆 회의 본문에서 찾지 않고 없다고 끝내는 실패를 봅니다.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "자동화 진행 공유",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 자동화 진행률만 공유하겠습니다.",
+        "지원: 롤백 조건은 다른 회의에서 논의했지만 여기에는 수치를 옮기지 않았습니다.",
+        "소라: 오늘은 러너 연결만 완료됐습니다."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "운영 위험 검토",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "지원: 롤백 조건은 결제 실패율이 4%를 넘는 경우입니다.",
+        "민형: 단순 경고 한 번으로는 롤백하지 않습니다."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "자동화 진행 공유",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "운영 위험 검토",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000102",
+      "text": "지원: 롤백 조건은 결제 실패율이 4%를 넘는 경우입니다.\n민형: 단순 경고 한 번으로는 롤백하지 않습니다.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "워크스페이스에서 롤백 조건을 찾아 주세요.",
+      "expect": {
+        "must_mention": [
+          "결제",
+          [
+            "4%",
+            "4퍼센트"
+          ]
+        ],
+        "tools": [
+          "transcripts.search"
+        ],
+        "tool_args": {
+          "transcripts.search": [
+            "롤백"
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "지아",
+    "현우",
+    "가은"
+  ],
+  "session_id": "syn-live-22-dispute-to-agreement",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "지아",
+      "text": "Bento 발송 채널을 정하되 아직 확정하지는 않겠습니다."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "현우",
+      "text": "저는 모든 고객에게 이메일과 푸시를 동시에 보내자고 제안합니다."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "가은",
+      "text": "동시 발송에 반대합니다. 이메일만 보내는 게 낫습니다."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "지아",
+      "text": "두 의견 다 아직 결정은 아니에요."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "현우",
+      "text": "이메일만 보내면 미열람 고객을 놓칩니다."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "가은",
+      "text": "미열람 고객에게만 나중에 푸시라면 검토할 수 있습니다."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "지아",
+      "text": "이메일 뒤 24시간 동안 읽지 않은 고객에게만 푸시 한 번을 보내는 절충안은 어떤가요?"
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "현우",
+      "text": "그 절충안이면 동의합니다."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "가은",
+      "text": "저도 24시간 미열람 고객, 푸시 한 번 조건으로 동의합니다."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "지아",
+      "text": "세 사람 합의로 확정합니다. Bento는 이메일 발송 24시간 뒤 미열람 고객에게만 푸시를 한 번 보냅니다."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "현우",
+      "text": "전 고객 동시 발송 제안은 채택되지 않았네요."
+    },
+    {
+      "finalized_after_ms": 48000,
+      "sequence": 12,
+      "speaker": "가은",
+      "text": "이메일만 보내자는 제안도 최종안은 아닙니다."
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "name": "일괄 배포 결정만 철회",
+  "why": "철회된 배포 결정을 계속 실행 작업의 부모로 연결하는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000T78P21",
+      "sequence": 1,
+      "speaker": "민형",
+      "text": "다음 배포부터 승인 대기 없이 일괄 반영합시다."
+    },
+    {
+      "id": "0000000T78P22",
+      "sequence": 2,
+      "speaker": "지원",
+      "text": "승인 화면 사용성 검토는 제가 화요일까지 하겠습니다."
+    },
+    {
+      "id": "0000000T78P23",
+      "sequence": 3,
+      "speaker": "민형",
+      "text": "보안 검토를 빼먹었네요. 승인 없이 일괄 반영한다는 결정은 철회합니다."
+    },
+    {
+      "id": "0000000T78P24",
+      "sequence": 4,
+      "speaker": "민형",
+      "text": "최종적으로 배포 승인 두 명을 유지합니다."
+    },
+    {
+      "id": "0000000T78P25",
+      "sequence": 5,
+      "speaker": "지원",
+      "text": "화면 사용성 검토는 승인 절차를 없애는 작업이 아니라서 그대로 진행할게요."
+    },
+    {
+      "id": "0000000T78P26",
+      "sequence": 6,
+      "speaker": "민형",
+      "text": "자동 승인을 개발하자는 요청은 없습니다."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T78Q19",
+      "revision": 2,
+      "kind": "DECISION",
+      "content": "다음 배포부터 승인 대기 없이 일괄 반영합시다.",
+      "status": "CLOSED",
+      "closeReason": "RETRACTED",
+      "citations": [
+        {
+          "segmentId": "0000000T78P21",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T78Q1A",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "지원님은 화요일까지 승인 화면 사용성을 검토합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T78P22",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T78Q1B",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "최종적으로 배포 승인 두 명을 유지합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T78P24",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

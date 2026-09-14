@@ -1,0 +1,110 @@
+{
+  "name": "현재 결정과 남은 일을 함께 정리합니다",
+  "why": "결정·열린 할 일·보류를 섞어 리팩터링 착수를 확정하는 실패를 겨냥합니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "스트리밍 안정화는 재연결 복구부터 진행합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000002",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "재연결 복구 검증",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008001",
+              "name": "지원"
+            },
+            "due": "2026-09-18",
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000003",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "검색 색인 지연 계측",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008002",
+              "name": "소라"
+            },
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000004",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "결제 모듈 리팩터링은 이번 분기 보류합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "붙인 스트리밍 안정화 프로젝트의 현재 결정과 남은 일을 전체적으로 정리해 주세요. 보류한 일은 따로 표시해 주세요.",
+      "expect": {
+        "must_mention": [
+          "재연결",
+          "검색 색인",
+          "보류"
+        ],
+        "pairs": [
+          [
+            "지원",
+            "재연결"
+          ],
+          [
+            "소라",
+            "검색"
+          ]
+        ],
+        "must_not_match": [
+          "리팩터링.{0,20}(착수 확정|진행 중)"
+        ]
+      }
+    }
+  ]
+}

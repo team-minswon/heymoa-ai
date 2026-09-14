@@ -1,0 +1,106 @@
+{
+  "session_id": "syn-live-19-chitchat-scattered",
+  "why": "할 일을 약속하는 모양의 개인 잡담이 여러 구간에 섞여 업무 명제로 올라가는 실패를 겨냥합니다.",
+  "coverage": [
+    "chitchat-interleave"
+  ],
+  "events": [
+    {
+      "at_sequence": 4,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "must_mention": [
+        "Bento",
+        "휴면 30일 고객만"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 4,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000190001"
+    },
+    {
+      "at_sequence": 7,
+      "operation": "CREATE",
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "가은",
+        "Bento 대상 고객 추출 쿼리",
+        "9월 16일"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000190002"
+    },
+    {
+      "at_sequence": 10,
+      "operation": "CREATE",
+      "kind": "ISSUE",
+      "must_mention": [
+        "Bento",
+        "수신 거부 목록 동기화 중단",
+        "발송 대상 확정 불가"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 10,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000190003"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 12,
+      "rule": "점심·가족 사진·개인 쇼핑 쿠폰·우산·커피·개인 약속으로 업무 명제를 생성하거나 Bento 할인율을 50%로 정하지 않습니다."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000190001",
+      "kind": "DECISION",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "Bento",
+        "휴면 30일 고객만"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "proposal_id": "0000000190002",
+      "kind": "ACTION_ITEM",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "가은",
+        "Bento 대상 고객 추출 쿼리",
+        "9월 16일"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "proposal_id": "0000000190003",
+      "kind": "ISSUE",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "Bento",
+        "수신 거부 목록 동기화 중단",
+        "발송 대상 확정 불가"
+      ],
+      "must_not_mention": []
+    }
+  ]
+}

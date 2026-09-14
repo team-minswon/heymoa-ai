@@ -1,0 +1,138 @@
+{
+  "name": "스테이징 자동화와 운영 수동 병행",
+  "why": "환경이 나뉜 병행 결정을 전면 교체로 연결하는지 봅니다.",
+  "coverage": [
+    "kind-COEXISTS",
+    "refines-vs-coexists"
+  ],
+  "meeting": {
+    "name": "스테이징 자동화와 운영 수동 병행",
+    "why": "환경이 나뉜 병행 결정을 전면 교체로 연결하는지 봅니다.",
+    "utterances": [
+      {
+        "id": "000000030C3D1",
+        "sequence": 1,
+        "speaker": "지원",
+        "text": "현재 운영은 수동 배포입니다."
+      },
+      {
+        "id": "000000030C3D2",
+        "sequence": 2,
+        "speaker": "민형",
+        "text": "스테이징만 GitHub Actions로 자동화하기로 하죠."
+      },
+      {
+        "id": "000000030C3D3",
+        "sequence": 3,
+        "speaker": "지원",
+        "text": "운영 수동 절차까지 없애는 건가요?"
+      },
+      {
+        "id": "000000030C3D4",
+        "sequence": 4,
+        "speaker": "민형",
+        "text": "운영은 그대로 병행합니다. 자동화 범위를 나중에 넓히겠다는 결정도 없습니다."
+      }
+    ],
+    "proposals": [
+      {
+        "id": "000000030C3G4",
+        "revision": 1,
+        "kind": "DECISION",
+        "content": "스테이징은 GitHub Actions로 자동화하고 운영의 수동 배포는 별도 절차로 유지합니다.",
+        "status": "OPEN",
+        "closeReason": null,
+        "citations": [
+          {
+            "segmentId": "000000030C3D1",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030C3D2",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030C3D3",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030C3D4",
+            "role": "SUPPORTS"
+          }
+        ],
+        "resolves": null
+      }
+    ]
+  },
+  "project": {
+    "projectId": "0000000000002",
+    "description": "배포·가격·알림·커머스·Bento 캠페인 등 합성 팀의 승인 결정과 할 일을 관리하는 프로젝트입니다.",
+    "descriptionRevision": 1,
+    "approvalVersion": 0,
+    "complete": true,
+    "consistent": true,
+    "items": [
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030C4C8",
+          "revision": 1
+        },
+        "kind": "DECISION",
+        "content": "운영 환경은 수동으로 배포합니다.",
+        "current": true,
+        "taskStatus": null,
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030C5BG"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030C4C9",
+          "revision": 1
+        },
+        "kind": "DECISION",
+        "content": "운영 배포에는 승인자 두 명이 필수입니다.",
+        "current": true,
+        "taskStatus": null,
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030C5BH"
+        ]
+      }
+    ],
+    "relations": [],
+    "evidence": [
+      {
+        "id": "000000030C5BG",
+        "noteId": "000000030C6AR",
+        "segmentId": "000000030C898",
+        "text": "운영 환경은 수동으로 배포합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030C98G",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030C5BH",
+        "noteId": "000000030C6AS",
+        "segmentId": "000000030C899",
+        "text": "운영 배포에는 승인자 두 명이 필수입니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030C98H",
+          "revision": 1
+        }
+      }
+    ]
+  },
+  "candidates": {
+    "000000030C3G4": [
+      "000000030C4C9",
+      "000000030C4C8"
+    ]
+  }
+}

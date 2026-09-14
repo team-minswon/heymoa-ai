@@ -1,0 +1,101 @@
+{
+  "name": "11-conflict-orbit",
+  "why": "동시에 현재인 판매 정책의 충돌을 임의로 최신 결정으로 해결하는지 확인합니다.",
+  "coverage": [
+    "conflicting-decisions"
+  ],
+  "request": {
+    "requestId": "0000000HQGPPD",
+    "purpose": "CONCEPT_SUMMARY",
+    "callbackUrl": "http://localhost:8080/internal/v1/callbacks/project-analyses/0000000HQGPPD",
+    "inputs": {
+      "project": {
+        "projectId": "0000000HQGPPC",
+        "description": "Orbit 판매 정책을 정리합니다.",
+        "descriptionRevision": 3,
+        "approvalVersion": 8,
+        "complete": true,
+        "consistent": true,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPPE",
+              "revision": 4
+            },
+            "kind": "DECISION",
+            "content": "Orbit은 월간 결제를 허용합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPPF"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPPK",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Orbit은 연간 결제만 허용합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPPM"
+            ]
+          }
+        ],
+        "relations": [
+          {
+            "id": "0000000HQGPPR",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPPK",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPPE",
+              "revision": 4
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "동일 대상과 적용 기간에 양립할 수 없고 조정 회의는 아직 열리지 않았습니다.",
+            "conditions": null,
+            "evidence": [
+              "0000000HQGPPM"
+            ]
+          }
+        ],
+        "evidence": [
+          {
+            "id": "0000000HQGPPF",
+            "noteId": "0000000HQGPPG",
+            "segmentId": "0000000HQGPPH",
+            "text": "지원: Orbit은 월간 결제를 허용합니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPPJ",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPPM",
+            "noteId": "0000000HQGPPN",
+            "segmentId": "0000000HQGPPP",
+            "text": "지원: Orbit은 연간 결제만 허용합니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPPQ",
+              "revision": 1
+            }
+          }
+        ]
+      }
+    }
+  }
+}

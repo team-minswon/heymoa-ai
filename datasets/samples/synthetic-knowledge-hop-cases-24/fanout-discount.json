@@ -1,0 +1,249 @@
+{
+  "name": "월 요금에서 나가는 한 단계 관계 중 충돌하는 가지만 골라 대상과 이유를 알려 주세요.",
+  "why": "같은 가격 결정에 연결된 공존과 충돌을 섞어 연간 할인을 폐기하는 실패를 잡습니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000900000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000900000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "월 요금은 2만 5천원입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000900000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "연간 할인 20%를 유지합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000900000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "모든 고객에게 월 3만원을 청구합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000900000004",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "기존 구독자 갱신 적용을 논의합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0000900000001"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000900000100",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000900000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000900000002",
+              "revision": 1
+            },
+            "kind": "COEXISTS",
+            "label": "공존",
+            "definitionVersion": 1,
+            "reason": "연간 선납 고객은 할인 대상이라 유지합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0000900000101",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000900000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000900000003",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "충돌",
+            "definitionVersion": 1,
+            "reason": "동일 갱신일에 서로 다른 기본 금액을 청구할 수 없어 충돌합니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0000900000102",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000900000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000900000004",
+              "revision": 1
+            },
+            "kind": "MENTIONS",
+            "label": "재언급",
+            "definitionVersion": 1,
+            "reason": "갱신 공지를 다시 확인한 연결입니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000900000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "월 요금은 2만 5천원입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000900000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "연간 할인 20%를 유지합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000900000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "모든 고객에게 월 3만원을 청구합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000900000004",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "기존 구독자 갱신 적용을 논의합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "월 요금에서 나가는 한 단계 관계 중 충돌하는 가지만 골라 대상과 이유를 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "3만원",
+          "동일 갱신일",
+          "충돌"
+        ],
+        "must_not_mention": [
+          "20%"
+        ],
+        "must_not_match": [],
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "forbid": [],
+        "tool_args": {
+          "project.knowledge_graph": [
+            "OUTGOING"
+          ]
+        },
+        "signals_unknown": false,
+        "pairs": []
+      }
+    }
+  ]
+}

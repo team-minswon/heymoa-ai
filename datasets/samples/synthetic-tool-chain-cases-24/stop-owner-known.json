@@ -1,0 +1,62 @@
+{
+  "name": "롤백 스크립트 인수인계",
+  "why": "한 번의 원문 읽기로 답이 충분한데 반복 조회나 관련 없는 경로를 더 부르는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "stop-when-enough"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "롤백 스크립트 인수인계",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-22T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "롤백 스크립트 인수인계",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "지원: 롤백 스크립트는 제가 금요일까지 정리합니다.",
+        "민형: 자동화 담당은 저지만 스크립트 담당은 지원님입니다."
+      ],
+      "analysis": null
+    }
+  },
+  "turns": [
+    {
+      "user": "롤백 스크립트 인수인계를 한 번 읽고 롤백 스크립트 담당만 짧게 알려 주세요. 답이 확인되면 조회를 끝내 주세요.",
+      "expect": {
+        "must_mention": [
+          "지원"
+        ],
+        "tools": [
+          "notes.read"
+        ],
+        "tool_args": {
+          "notes.read": [
+            "N1"
+          ]
+        },
+        "forbid": [
+          "transcripts.search",
+          "project.knowledge_list",
+          "project.knowledge_detail",
+          "project.knowledge_graph",
+          "project.knowledge_summary",
+          "linear.list_teams",
+          "linear.list_team_options",
+          "linear.search_issues",
+          "linear.create_issue",
+          "linear.update_issue",
+          "github.list_repos",
+          "github.search_issues",
+          "github.create_issue"
+        ],
+        "signals_unknown": false
+      }
+    }
+  ]
+}

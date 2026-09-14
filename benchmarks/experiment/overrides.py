@@ -11,18 +11,26 @@
 제품 검증을 그대로 씁니다.
 """
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import fields, replace
+from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
+from benchmarks.experiment.definition import Condition
 from heymoa.infrastructure.policies.loading import Policies
 
-__all__ = ["OverrideError", "apply_overrides"]
+__all__ = [
+    "OverrideError",
+    "apply_overrides",
+    "prompt_file_problems",
+    "prompt_override_key",
+    "with_prompt_files",
+]
 
 _ITEM_KEYS = ("key", "name")
-"""목록 항목을 가리키는 이름으로 보는 필드입니다. 분석 섹션은 `key` 로 가립니다."""
+"""목록 항목을 가리키는 이름으로 보는 필드입니다. 모델 목록을 가진 정책은 항목을 이 이름으로 가립니다."""
 
 
 class OverrideError(ValueError):
@@ -38,6 +46,61 @@ def apply_overrides(policies: Policies, overrides: Mapping[str, object]) -> Poli
     for path, value in overrides.items():
         policies = _apply_one(policies, path, value)
     return policies
+
+
+def prompt_override_key(name: str) -> str:
+    """프롬프트 하나를 인라인으로 덮어쓰는 경로입니다."""
+    return f"prompt_fallbacks.{name}"
+
+
+def with_prompt_files(condition: Condition, folder: Path) -> dict[str, object]:
+    """조건의 덮어쓰기에 프롬프트 파일 내용을 인라인 덮어쓰기로 더합니다.
+
+    파일도 조건이 선언한 차이라, 인라인과 같은 길로 주입해야 배포와의 대응 판정이 선언된 차이로 셉니다.
+    `prompt_file_problems` 가 빈 조건에만 부릅니다.
+
+    Args:
+        folder: 실험 정의 파일이 있는 폴더입니다. 조건의 파일 경로는 여기서 풉니다.
+    """
+    files = {
+        prompt_override_key(name): (folder / relative).read_text(encoding="utf-8")
+        for name, relative in condition.prompts.items()
+    }
+    return {**condition.overrides, **files}
+
+
+def prompt_file_problems(
+    condition: Condition, folder: Path, known: Collection[str]
+) -> tuple[str, ...]:
+    """조건이 적은 프롬프트 파일에서 걸리는 것 전부입니다. 비었으면 읽어 주입할 수 있습니다.
+
+    Args:
+        folder: 실험 정의 파일이 있는 폴더입니다. 이 밖의 파일은 정의와 함께 남지 않아 받지 않습니다.
+        known: 기준 정책에 있는 프롬프트 이름입니다.
+    """
+    found = (
+        _prompt_file_problem(condition, folder, known, name, relative)
+        for name, relative in sorted(condition.prompts.items())
+    )
+    return tuple(problem for problem in found if problem)
+
+
+def _prompt_file_problem(
+    condition: Condition, folder: Path, known: Collection[str], name: str, relative: str
+) -> str | None:
+    where = f"{condition.name}: prompts.{name}"
+    if name not in known:
+        return f"{where}: 모르는 프롬프트 이름입니다"
+    if prompt_override_key(name) in condition.overrides:
+        return f"{where}: 파일과 인라인 덮어쓰기({prompt_override_key(name)})를 둘 다 줬습니다"
+    path = (folder / relative).resolve()
+    if not path.is_relative_to(folder.resolve()):
+        return f"{where}: 정의 폴더 밖의 파일입니다({relative}). 정의 옆에 둡니다"
+    if not path.is_file():
+        return f"{where}: 프롬프트 파일이 없습니다({relative})"
+    if not path.read_text(encoding="utf-8").strip():
+        return f"{where}: 프롬프트 파일이 비었습니다({relative})"
+    return None
 
 
 def _apply_one(policies: Policies, path: str, value: object) -> Policies:

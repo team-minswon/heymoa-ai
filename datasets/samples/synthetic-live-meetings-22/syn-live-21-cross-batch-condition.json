@@ -1,0 +1,98 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "민수",
+    "서연",
+    "도윤",
+    "하나"
+  ],
+  "session_id": "syn-live-21-cross-batch-condition",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "민수",
+      "text": "검색 롤백 기준을 정하겠습니다."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "서연",
+      "text": "비교 자료의 결제 기준은 실패율 4%가 5분 유지되는 경우입니다. 오늘 검색 기준은 아직 미정입니다."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "하나",
+      "text": "검색은 실패율 대신 응답 시간을 보죠."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "도윤",
+      "text": "수치만으로 정하면 순간 튐에 반응할 수 있습니다."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "민수",
+      "text": "지속 시간을 함께 정하려고 합니다."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "서연",
+      "text": "참고 그래프를 확대했습니다."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "하나",
+      "text": "왼쪽 그래프는 결제입니다."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "도윤",
+      "text": "검색 그래프는 오른쪽에 있어요."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "민수",
+      "text": "단위가 초인지 확인했습니다."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "서연",
+      "text": "네, 초입니다."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "민수",
+      "text": "검색 기준 결정 문장을 읽겠습니다."
+    },
+    {
+      "finalized_after_ms": 48000,
+      "sequence": 12,
+      "speaker": "민수",
+      "text": "검색은 P95가 1초를 넘는 상태가,"
+    },
+    {
+      "finalized_after_ms": 52000,
+      "sequence": 13,
+      "speaker": "민수",
+      "text": "10분 연속 유지되면 즉시 롤백하기로 확정합니다."
+    },
+    {
+      "finalized_after_ms": 56000,
+      "sequence": 14,
+      "speaker": "하나",
+      "text": "결제의 5분 조건을 가져오면 안 되겠네요."
+    }
+  ]
+}

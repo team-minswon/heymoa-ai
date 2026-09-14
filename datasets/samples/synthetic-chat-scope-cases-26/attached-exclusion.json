@@ -1,0 +1,49 @@
+{
+  "name": "스프린트 범위 확정 — attached-exclusion",
+  "why": "포함 업무 옆에 보류 업무를 배치해 첨부만으로 이번 스프린트의 대상과 제외 대상을 구별하는지 봅니다.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "스프린트 범위 확정",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "지원: 자동화와 결제 리팩터링을 같이 넣을까요?",
+        "민형: 인력이 부족합니다. 자동화는 스테이징만 넣겠습니다.",
+        "소라: 운영 자동화는 다음 스프린트 후보입니다.",
+        "지원: 결제 리팩터링은 이번 분기 보류로 유지합니다."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "스프린트 범위 확정",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "이번에 착수하는 자동화 환경만 답해 주세요. 보류 항목은 빼 주세요.",
+      "expect": {
+        "must_mention": [
+          "스테이징"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "must_not_mention": [
+          "결제",
+          "운영"
+        ]
+      }
+    }
+  ]
+}

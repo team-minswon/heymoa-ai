@@ -1,0 +1,89 @@
+{
+  "name": "줄었지만 남아 있는 누락",
+  "why": "이슈 빈도 감소를 해결 결정이나 다른 이슈의 호전으로 바꾸는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000T7ESC1",
+      "sequence": 1,
+      "speaker": "다은",
+      "text": "MediPing 예약 변경 알림 누락이 남아 있습니다."
+    },
+    {
+      "id": "0000000T7ESC2",
+      "sequence": 2,
+      "speaker": "혜진",
+      "text": "취소 알림의 병원명 오표기도 별도로 있습니다."
+    },
+    {
+      "id": "0000000T7ESC3",
+      "sequence": 3,
+      "speaker": "다은",
+      "text": "예약 변경 누락은 어제 11건에서 오늘 3건으로 줄었지만 여전히 발생합니다."
+    },
+    {
+      "id": "0000000T7ESC4",
+      "sequence": 4,
+      "speaker": "정우",
+      "text": "취소 알림 오표기도 줄었다고 볼 수 있나요?"
+    },
+    {
+      "id": "0000000T7ESC5",
+      "sequence": 5,
+      "speaker": "다은",
+      "text": "아니요, 3건은 예약 변경 누락만 센 겁니다."
+    },
+    {
+      "id": "0000000T7ESC6",
+      "sequence": 6,
+      "speaker": "혜진",
+      "text": "원인 조치나 해결 결정은 이번에 새로 하지 않았어요."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7ETB9",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "MediPing 예약 변경 알림 누락이 남아 있습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7ESC1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7ETBA",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "취소 알림의 병원명 오표기도 별도로 있습니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7ESC2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7ETBB",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "예약 변경 누락은 어제 11건에서 오늘 3건으로 줄었지만 여전히 발생합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7ESC3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

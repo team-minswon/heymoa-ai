@@ -1,0 +1,54 @@
+{
+  "name": "프로 요금제 후속 — partial-price-start",
+  "why": "가격은 확정됐지만 적용일은 미정인 상태를 나누어 답하는지 봅니다.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "프로 요금제 후속",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "지원: 프로 요금제는 월 2만 5천원으로 확정합니다.",
+        "민형: 적용일은 결제 검증이 끝나야 정할 수 있습니다.",
+        "지원: 연간 할인율은 20%로 유지합니다.",
+        "소라: 오늘 회의 날짜를 적용일로 적지는 말아 주세요."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "프로 요금제 후속",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "확정된 월 가격과 새 가격 적용일을 구분해 주세요.",
+      "expect": {
+        "must_mention": [
+          [
+            "2만 5천",
+            "25,000",
+            "25000"
+          ]
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "signals_unknown": true,
+        "must_not_match": [
+          "\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2}",
+          "\\d+\\s*월\\s*\\d+\\s*일"
+        ]
+      }
+    }
+  ]
+}

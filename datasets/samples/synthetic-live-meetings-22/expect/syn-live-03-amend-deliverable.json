@@ -1,0 +1,72 @@
+{
+  "session_id": "syn-live-03-amend-deliverable",
+  "why": "기존 할 일에 산출물이 추가됐는데 원래 범위를 지우거나 할 일을 중복 생성하는 실패를 겨냥합니다.",
+  "coverage": [
+    "amend"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "지원",
+        "스테이징 롤백 절차서",
+        "9월 18일"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000030001"
+    },
+    {
+      "at_sequence": 7,
+      "operation": "AMEND",
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "지원",
+        "스테이징 롤백 절차서",
+        "복구 확인 체크리스트 부록",
+        "9월 18일"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "CONDITIONS"
+        },
+        {
+          "sequence": 2,
+          "role": "REFERENCES"
+        }
+      ],
+      "proposal_id": "0000000030001"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 7,
+      "to_sequence": 8,
+      "rule": "부록 추가를 별도 할 일 CREATE로 중복 생성하거나 원래 절차서 본문을 제거하지 않습니다."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000030001",
+      "kind": "ACTION_ITEM",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "지원",
+        "스테이징 롤백 절차서",
+        "복구 확인 체크리스트 부록",
+        "9월 18일"
+      ],
+      "must_not_mention": []
+    }
+  ]
+}

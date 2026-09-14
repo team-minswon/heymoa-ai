@@ -1,0 +1,410 @@
+{
+  "name": "PayGuard QA 네 경로 구체화",
+  "why": "많은 QA 후보에서 같은 업무의 세부 범위만 연결하는지 봅니다.",
+  "coverage": [
+    "kind-REFINES",
+    "refines-vs-coexists",
+    "many-candidates",
+    "over-linking-trap"
+  ],
+  "meeting": {
+    "name": "PayGuard QA 네 경로 구체화",
+    "why": "많은 QA 후보에서 같은 업무의 세부 범위만 연결하는지 봅니다.",
+    "utterances": [
+      {
+        "id": "000000030CPY1",
+        "sequence": 1,
+        "speaker": "하나",
+        "text": "제 PayGuard 결제 QA 항목은 아직 열려 있습니다."
+      },
+      {
+        "id": "000000030CPY2",
+        "sequence": 2,
+        "speaker": "민수",
+        "text": "같은 QA 항목에서 성공, 실패, 중복, 환불 네 경로 결과를 각각 남겨 주세요."
+      },
+      {
+        "id": "000000030CPY3",
+        "sequence": 3,
+        "speaker": "하나",
+        "text": "담당과 금요일 기한은 그대로 두고 범위만 구체화하겠습니다."
+      },
+      {
+        "id": "000000030CPY4",
+        "sequence": 4,
+        "speaker": "서연",
+        "text": "MediPing 문구 QA와 PayGuard 정산 QA는 별도입니다."
+      }
+    ],
+    "proposals": [
+      {
+        "id": "000000030CQ14",
+        "revision": 1,
+        "kind": "ACTION_ITEM",
+        "content": "PayGuard 결제 QA는 성공·실패·중복·환불 네 경로를 각각 기록하는 범위로 구체화합니다.",
+        "status": "OPEN",
+        "closeReason": null,
+        "citations": [
+          {
+            "segmentId": "000000030CPY1",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030CPY2",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030CPY3",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030CPY4",
+            "role": "SUPPORTS"
+          }
+        ],
+        "resolves": null
+      }
+    ]
+  },
+  "project": {
+    "projectId": "0000000000002",
+    "description": "배포·가격·알림·커머스·Bento 캠페인 등 합성 팀의 승인 결정과 할 일을 관리하는 프로젝트입니다.",
+    "descriptionRevision": 1,
+    "approvalVersion": 0,
+    "complete": true,
+    "consistent": true,
+    "items": [
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030CQX8",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "PayGuard 정산 QA 결과를 기록합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": null,
+        "due": "2026-09-11",
+        "evidence": [
+          "000000030CRWG"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030CQX9",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "MediPing 문구 QA 결과를 기록합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": null,
+        "due": "2026-09-11",
+        "evidence": [
+          "000000030CRWH"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030CQXA",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "Orbit 가격표 QA 결과를 기록합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": null,
+        "due": "2026-09-11",
+        "evidence": [
+          "000000030CRWJ"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030CQXB",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "Bento 문자 QA 결과를 기록합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": null,
+        "due": "2026-09-11",
+        "evidence": [
+          "000000030CRWK"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030CQXC",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "검색 캐시 QA 결과를 기록합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": null,
+        "due": "2026-09-11",
+        "evidence": [
+          "000000030CRWM"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030CQXD",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "온보딩 이메일 QA 결과를 기록합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": null,
+        "due": "2026-09-11",
+        "evidence": [
+          "000000030CRWN"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030CQXE",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "PayGuard 결제 QA 결과를 기록합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": null,
+        "due": "2026-09-11",
+        "evidence": [
+          "000000030CRWP"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030CQXF",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "Checkout 관리자 화면 QA 결과를 기록합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": null,
+        "due": "2026-09-11",
+        "evidence": [
+          "000000030CRWQ"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030CQXG",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "PayGuard 결제 SDK 문서 QA 결과를 기록합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": null,
+        "due": "2026-09-11",
+        "evidence": [
+          "000000030CRWR"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030CQXH",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "Bento 이메일 QA 결과를 기록합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": null,
+        "due": "2026-09-11",
+        "evidence": [
+          "000000030CRWS"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030CQXJ",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "병원 권한 QA 결과를 기록합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": null,
+        "due": "2026-09-11",
+        "evidence": [
+          "000000030CRWT"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030CQXK",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "배포 스크립트 QA 결과를 기록합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": null,
+        "due": "2026-09-11",
+        "evidence": [
+          "000000030CRWV"
+        ]
+      }
+    ],
+    "relations": [],
+    "evidence": [
+      {
+        "id": "000000030CRWG",
+        "noteId": "000000030CSVR",
+        "segmentId": "000000030CVT8",
+        "text": "PayGuard 정산 QA 결과를 기록합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030CWSG",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030CRWH",
+        "noteId": "000000030CSVS",
+        "segmentId": "000000030CVT9",
+        "text": "MediPing 문구 QA 결과를 기록합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030CWSH",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030CRWJ",
+        "noteId": "000000030CSVT",
+        "segmentId": "000000030CVTA",
+        "text": "Orbit 가격표 QA 결과를 기록합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030CWSJ",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030CRWK",
+        "noteId": "000000030CSVV",
+        "segmentId": "000000030CVTB",
+        "text": "Bento 문자 QA 결과를 기록합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030CWSK",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030CRWM",
+        "noteId": "000000030CSVW",
+        "segmentId": "000000030CVTC",
+        "text": "검색 캐시 QA 결과를 기록합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030CWSM",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030CRWN",
+        "noteId": "000000030CSVX",
+        "segmentId": "000000030CVTD",
+        "text": "온보딩 이메일 QA 결과를 기록합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030CWSN",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030CRWP",
+        "noteId": "000000030CSVY",
+        "segmentId": "000000030CVTE",
+        "text": "PayGuard 결제 QA 결과를 기록합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030CWSP",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030CRWQ",
+        "noteId": "000000030CSVZ",
+        "segmentId": "000000030CVTF",
+        "text": "Checkout 관리자 화면 QA 결과를 기록합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030CWSQ",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030CRWR",
+        "noteId": "000000030CSW0",
+        "segmentId": "000000030CVTG",
+        "text": "PayGuard 결제 SDK 문서 QA 결과를 기록합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030CWSR",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030CRWS",
+        "noteId": "000000030CSW1",
+        "segmentId": "000000030CVTH",
+        "text": "Bento 이메일 QA 결과를 기록합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030CWSS",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030CRWT",
+        "noteId": "000000030CSW2",
+        "segmentId": "000000030CVTJ",
+        "text": "병원 권한 QA 결과를 기록합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030CWST",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030CRWV",
+        "noteId": "000000030CSW3",
+        "segmentId": "000000030CVTK",
+        "text": "배포 스크립트 QA 결과를 기록합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030CWSV",
+          "revision": 1
+        }
+      }
+    ]
+  },
+  "candidates": {
+    "000000030CQ14": [
+      "000000030CQX9",
+      "000000030CQXA",
+      "000000030CQXB",
+      "000000030CQXC",
+      "000000030CQXD",
+      "000000030CQXE",
+      "000000030CQXF",
+      "000000030CQXG",
+      "000000030CQXH",
+      "000000030CQXJ",
+      "000000030CQXK",
+      "000000030CQX8"
+    ]
+  }
+}

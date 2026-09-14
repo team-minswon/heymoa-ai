@@ -1,0 +1,35 @@
+"""workflow 실행기가 구현하는 port와 실행 입력입니다."""
+
+from collections.abc import AsyncGenerator
+from dataclasses import dataclass
+from typing import Protocol
+
+from benchmarks.experiment.recording import Row
+from benchmarks.settings import BenchmarkSettings
+from heymoa.infrastructure.llm.registry import ModelRegistry
+from heymoa.infrastructure.policies.loading import Policies
+
+
+@dataclass(frozen=True, slots=True)
+class CaseSet[T]:
+    """한 실험이 도는 케이스와 그것을 읽은 원천입니다."""
+
+    origin: str
+    cases: tuple[tuple[str, T], ...]
+
+
+@dataclass(frozen=True, slots=True)
+class RunContext:
+    """조건 하나를 도는 동안 workflow 실행기가 쓰는 의존입니다."""
+
+    experiment: str
+    condition: str
+    policies: Policies
+    models: ModelRegistry
+    settings: BenchmarkSettings
+
+
+class WorkflowAdapter[T](Protocol):
+    """케이스마다 성공이나 실패를 기록 한 줄로 냅니다."""
+
+    def rows(self, cases: CaseSet[T], run: RunContext) -> AsyncGenerator[Row]: ...

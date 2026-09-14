@@ -1,7 +1,7 @@
 """실시간 adapter 가 배치 하나의 실패를 그 배치에 가두는지 봅니다.
 
 `LiveAdapter.rows` 는 조립(`subjects`)을 안에서 만들어 대역을 끼울 자리가 없어, 배치를 도는
-함수를 직접 부릅니다. 샘플 회의는 발화가 여섯 줄이라 배치가 하나뿐이어서 두 번 이어 붙입니다.
+함수를 직접 부릅니다. 배치 줄 수를 샘플 회의 발화 수로 두고 회의를 두 번 이어 붙여 배치를 둘로 만듭니다.
 """
 
 from types import SimpleNamespace
@@ -9,7 +9,10 @@ from typing import Any
 
 from benchmarks.datasets.card import load_card
 from benchmarks.datasets.loading import load_sessions
-from benchmarks.experiment.adapters import _classify_session
+from benchmarks.experiment.adapters import ADAPTERS, CASE_LOADERS
+from benchmarks.experiment.definition import Workflow
+from benchmarks.experiment.workflows.live import classify_session
+from benchmarks.live.ledger import ProposalLedger
 from tests.paths import DATASETS
 
 _SESSION = load_sessions(load_card("synthetic-meetings-2", root=DATASETS), root=DATASETS).sessions[
@@ -49,6 +52,18 @@ async def test_실시간_배치_하나가_터져도_다음_배치를_분류한�
         classifier=_Classifier(),
         shortlist=SimpleNamespace(mirror=lambda snapshot: snapshot),
     )
-    run = SimpleNamespace(experiment="live-probe", condition="baseline")
-    row = await _classify_session(built, SESSION, run)  # type: ignore[arg-type]
+    settings = SimpleNamespace(
+        live=SimpleNamespace(batch_lines=len(_SESSION.utterances), feed_proposals=False)
+    )
+    run = SimpleNamespace(experiment="live-probe", condition="baseline", settings=settings)
+    row = await classify_session(built, ProposalLedger(), SESSION, run)  # type: ignore[arg-type]
     assert ["error" in batch for batch in row["batches"]] == [True, False]
+
+
+def test_모든_자리가_케이스를_읽는_법을_갖는다() -> None:
+    """실행기에 없는 자리도 앞서 뜬 기록을 채점하려면 케이스를 읽어야 합니다."""
+    assert set(CASE_LOADERS) == set(Workflow)
+
+
+def test_분석_자리는_실행기에_없다() -> None:
+    assert Workflow.ANALYSIS not in ADAPTERS

@@ -1,0 +1,200 @@
+{
+  "name": "배포 정리 보고에서 나가는 관계 한 단계 중 완료된 작업만 이유와 함께 알려 주세요.",
+  "why": "완료와 취소 가지를 같은 완료 실적으로 세는 실패를 잡습니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0001000000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001000000001",
+              "revision": 1
+            },
+            "kind": "STATUS_REPORT",
+            "content": "지원이 배포 정리 결과를 보고했습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001000000002",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "롤백 스크립트 정리 작업입니다.",
+            "current": true,
+            "taskStatus": "COMPLETED",
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001000000003",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "수동 배포 안내서 작성 작업입니다.",
+            "current": true,
+            "taskStatus": "CANCELLED",
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0001000000001"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0001000000100",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001000000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001000000002",
+              "revision": 1
+            },
+            "kind": "COMPLETES",
+            "label": "완료",
+            "definitionVersion": 1,
+            "reason": "복구 시험 네 번 통과로 롤백 작업을 완료했습니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001000000101",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001000000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001000000003",
+              "revision": 1
+            },
+            "kind": "CANCELS",
+            "label": "취소",
+            "definitionVersion": 1,
+            "reason": "자동화 전환으로 수동 안내서가 불필요해 취소했습니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001000000001",
+              "revision": 1
+            },
+            "kind": "STATUS_REPORT",
+            "content": "지원이 배포 정리 결과를 보고했습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001000000002",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "롤백 스크립트 정리 작업입니다.",
+            "current": true,
+            "taskStatus": "COMPLETED",
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001000000003",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "수동 배포 안내서 작성 작업입니다.",
+            "current": true,
+            "taskStatus": "CANCELLED",
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "배포 정리 보고에서 나가는 관계 한 단계 중 완료된 작업만 이유와 함께 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "롤백",
+          "네 번",
+          "완료"
+        ],
+        "must_not_mention": [
+          "안내서"
+        ],
+        "must_not_match": [],
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "forbid": [],
+        "tool_args": {
+          "project.knowledge_graph": [
+            "OUTGOING"
+          ]
+        },
+        "signals_unknown": false,
+        "pairs": []
+      }
+    }
+  ]
+}

@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
+from benchmarks.settings import BenchmarkEnv
 from heymoa.infrastructure.config.settings import (
     EnvSettings,
     LlmSettings,
@@ -75,6 +76,12 @@ DIRECT_ENV = {"APP_ENV", "AWS_REGION", "APP_SECRET_ID", "RDS_SECRET_ID", "DATABA
 HARNESS_ENV = {"LINEAR_API_KEY", "TEST_DATABASE_URL"}
 """서비스가 아니라 하네스와 테스트가 읽습니다. 예시 파일에는 있어야 합니다."""
 
+BENCHMARK_ENV = {
+    f"{BenchmarkEnv.model_config.get('env_prefix', '')}{name}".upper()
+    for name in BenchmarkEnv.model_fields
+}
+"""서비스가 아니라 벤치마크가 읽습니다. 필드에서 이름을 뽑아 필드를 지우면 예시 파일에도 남지 않습니다."""
+
 
 def _env_names() -> set[str]:
     """영역들이 실제로 읽는 환경변수 이름 전부입니다."""
@@ -117,7 +124,7 @@ def test_env_example이_모든_키를_담는다() -> None:
     # 걸려서 있는 것으로 판정됩니다.
     written = set(re.findall(r"^#?\s*([A-Z][A-Z0-9_]*)=", example, re.MULTILINE))
 
-    assert (ENV_NAMES | DIRECT_ENV | HARNESS_ENV) - written == set()
+    assert (ENV_NAMES | DIRECT_ENV | HARNESS_ENV | BENCHMARK_ENV) - written == set()
 
 
 def test_env_example에_안_읽는_키가_없다() -> None:
@@ -125,7 +132,7 @@ def test_env_example에_안_읽는_키가_없다() -> None:
     example = (ROOT / ".env.example").read_text()
     written = set(re.findall(r"^#?\s*([A-Z][A-Z0-9_]*)=", example, re.MULTILINE))
 
-    assert written - (ENV_NAMES | DIRECT_ENV | HARNESS_ENV) == set()
+    assert written - (ENV_NAMES | DIRECT_ENV | HARNESS_ENV | BENCHMARK_ENV) == set()
 
 
 def test_로그_레벨이_아니면_거절한다() -> None:

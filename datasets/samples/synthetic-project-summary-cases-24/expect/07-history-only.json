@@ -1,0 +1,25 @@
+{
+  "must_cover": {
+    "PURPOSE_SCOPE": [],
+    "CONCEPTS": [],
+    "DIRECTION": [],
+    "OPEN_QUESTIONS": []
+  },
+  "must_not_source": [
+    "0000000HQGPMV"
+  ],
+  "must_not_mention": [
+    "연간 전용"
+  ],
+  "unavailable": true,
+  "evidence_subset_of_input": true,
+  "evidence_subset_of_source_item": true,
+  "source_revision_matches_input": true,
+  "statement_count": 0,
+  "unavailable_reason_must_mention": [
+    [
+      "원본",
+      "근거"
+    ]
+  ]
+}

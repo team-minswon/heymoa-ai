@@ -1,0 +1,77 @@
+{
+  "name": "검색 프로젝트 진행 공유 — project-note-widen",
+  "why": "프로젝트와 노트를 동시에 붙였다는 이유로 첨부에 없는 인접 회의 근거를 워크스페이스에서 찾지 않는지 봅니다.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [
+    "0000000000201"
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "검색 프로젝트 진행 공유",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "소라: 검색 프로젝트는 색인 작업을 진행 중입니다.",
+        "지원: 장애 알림 임계치는 운영 회의에서 따로 정했습니다.",
+        "민형: 오늘 회의에는 임계치 숫자를 옮기지 않았습니다."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "검색 운영 기준",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "지원: 검색 장애 알림은 색인 지연이 90초를 넘으면 보냅니다.",
+        "소라: 단순 검색 결과 개수로는 알림을 보내지 않습니다."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "검색 프로젝트 진행 공유",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "검색 운영 기준",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000102",
+      "text": "지원: 검색 장애 알림은 색인 지연이 90초를 넘으면 보냅니다.\n소라: 단순 검색 결과 개수로는 알림을 보내지 않습니다.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "첨부에 없는 검색 장애 알림 임계치를 워크스페이스 회의에서 찾아 주세요.",
+      "expect": {
+        "must_mention": [
+          "지연",
+          [
+            "90초",
+            "90 초"
+          ]
+        ],
+        "tools": [
+          "transcripts.search"
+        ],
+        "tool_args": {
+          "transcripts.search": [
+            "검색"
+          ]
+        }
+      }
+    }
+  ]
+}

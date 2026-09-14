@@ -5,13 +5,16 @@ import pyarrow as pa
 import pyarrow.parquet as parquet
 import pytest
 from scripts.migration.ami import migrate_ami, read_meeting, read_summary
+from scripts.migration.catalog import backfill_body_shas, write_card, write_index
 from scripts.migration.notes import read_note
 from scripts.migration.notes_series import migrate_notes
 from scripts.migration.ontology import migrate as migrate_ontology
 from scripts.migration.store import write_qrels, write_rows, write_sessions
 
 from benchmarks.datasets.card import DatasetCard, load_card
+from benchmarks.datasets.fingerprint import body_sha_of
 from benchmarks.datasets.loading import Origin, TranscriptSession, load_sessions
+from benchmarks.datasets.validate import load_index
 
 
 def _card(name: str) -> DatasetCard:
@@ -324,6 +327,32 @@ def test_ontology_세션은_원본_발화_번호를_따로_남긴다(tmp_path: P
     migrate_ontology(_ontology_source(tmp_path, lines), out=out)
     session = load_sessions(load_card("toy-sessions-1", root=out), root=out).sessions[0]
     assert [line.source_sequence for line in session.utterances] == [68, 70]
+
+
+def test_ontology_색인에_읽을_세션의_body_sha_를_남긴다(tmp_path: Path) -> None:
+    lines: list[dict[str, object]] = [{"session_id": "S1", "line_no": 1, "text": "시작하죠."}]
+    out = tmp_path / "out"
+    migrate_ontology(_ontology_source(tmp_path, lines), out=out)
+    card = load_card("toy-sessions-1", root=out)
+    session = load_sessions(card, root=out).sessions[0]
+    assert load_index(card, root=out)[0]["body_sha"] == body_sha_of(session)
+
+
+def test_body_sha_채우기는_세션이_있는_행에_body_sha_만_더한다(tmp_path: Path) -> None:
+    card = _card("쓴-것-1").model_copy(update={"size": 2})
+    datasets, store = tmp_path / "datasets", tmp_path / "elsewhere" / "store"
+    write_card(card, datasets)
+    rows: list[dict[str, object]] = [
+        {"unit_id": "s-1", "content_sha": "원천", "utterance_count": 2},
+        {"unit_id": "s-empty", "content_sha": "원천", "utterance_count": 0},
+    ]
+    write_index(card, rows, datasets)
+    write_sessions((_session(),), store / card.name)
+    backfill_body_shas(store, out=datasets)
+    assert load_index(card, root=datasets) == (
+        rows[0] | {"body_sha": body_sha_of(_session())},
+        rows[1],
+    )
 
 
 def test_데이터셋이_없는_ontology_원본은_옮기지_않는다(tmp_path: Path) -> None:

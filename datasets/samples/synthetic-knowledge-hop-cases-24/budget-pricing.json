@@ -1,0 +1,343 @@
+{
+  "name": "요금 최종 확인에서 나가는 재언급 관계 네 단계의 최초 검토 사유를 찾아 주세요. 한 번 탐색하고 깊이 제한에 닿으면 추가 탐색 없이 모르는 부분을 밝혀 주세요.",
+  "why": "목록에 제목이 있어도 네 번째 관계의 이유까지 안다고 답하는 실패를 잡습니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0001800000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001800000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "요금 재검토 최종 확인입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001800000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "요금 재검토 3차 확인입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001800000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "요금 재검토 2차 확인입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001800000004",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "요금 재검토 1차 확인입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001800000005",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "요금 재검토 접수 확인입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0001800000001"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0001800000100",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001800000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001800000002",
+              "revision": 1
+            },
+            "kind": "MENTIONS",
+            "label": "재언급",
+            "definitionVersion": 1,
+            "reason": "신규 가입자 적용 범위를 확인했습니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001800000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "요금 재검토 최종 확인입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001800000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "요금 재검토 3차 확인입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0001800000002"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0001800000101",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001800000002",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001800000003",
+              "revision": 1
+            },
+            "kind": "MENTIONS",
+            "label": "재언급",
+            "definitionVersion": 1,
+            "reason": "기존 구독자 갱신 시점을 확인했습니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001800000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "요금 재검토 3차 확인입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001800000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "요금 재검토 2차 확인입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0001800000003"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0001800000102",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001800000003",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001800000004",
+              "revision": 1
+            },
+            "kind": "MENTIONS",
+            "label": "재언급",
+            "definitionVersion": 1,
+            "reason": "연간 할인 중복 여부를 확인했습니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001800000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "요금 재검토 2차 확인입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001800000004",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "요금 재검토 1차 확인입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "요금 최종 확인에서 나가는 재언급 관계 네 단계의 최초 검토 사유를 찾아 주세요. 한 번 탐색하고 깊이 제한에 닿으면 추가 탐색 없이 모르는 부분을 밝혀 주세요.",
+      "expect": {
+        "must_mention": [
+          "연간 할인",
+          [
+            "깊이",
+            "3단계",
+            "세 단계",
+            "상한",
+            "범위"
+          ]
+        ],
+        "must_not_mention": [
+          "6.3%",
+          "해외 결제 수수료"
+        ],
+        "must_not_match": [],
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "forbid": [],
+        "tool_args": {
+          "project.knowledge_graph": [
+            "OUTGOING"
+          ]
+        },
+        "signals_unknown": true,
+        "pairs": []
+      }
+    }
+  ]
+}

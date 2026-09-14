@@ -1,11 +1,44 @@
 """조건의 덮어쓰기가 틀리면 멈추고, 맞으면 가리킨 자리만 바꾸는지입니다."""
 
+from dataclasses import dataclass
+from typing import cast
+
 import pytest
+from pydantic import BaseModel
 
 from benchmarks.experiment.overrides import OverrideError, apply_overrides
 from heymoa.infrastructure.policies.loading import Policies, load_policies
 
-_PROMPT = "analysis/overview"
+_PROMPT = "live/context"
+
+
+class _Section(BaseModel):
+    key: str
+    effort: str
+
+
+class _Report(BaseModel):
+    sections: tuple[_Section, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class _ListedPolicies:
+    """항목을 `key` 로 가리는 모델 목록을 가진 정책입니다. 배포 정책에 지금 그런 목록이 없어 대역으로 봅니다."""
+
+    report: _Report
+
+
+_LISTED = cast(
+    Policies,
+    _ListedPolicies(
+        _Report(
+            sections=(
+                _Section(key="overview", effort="medium"),
+                _Section(key="decisions", effort="medium"),
+            )
+        )
+    ),
+)
 
 
 @pytest.fixture(scope="module")
@@ -14,18 +47,20 @@ def policies() -> Policies:
 
 
 def test_정책에_없는_필드로_시작하면_거부한다(policies: Policies) -> None:
-    with pytest.raises(OverrideError, match="analyss"):
-        apply_overrides(policies, {"analyss.limits.retry": 0})
+    with pytest.raises(OverrideError, match="livee"):
+        apply_overrides(policies, {"livee.context.effort": "low"})
 
 
-def test_목록에_없는_항목을_가리키면_거부한다(policies: Policies) -> None:
+def test_목록에_없는_항목을_가리키면_거부한다() -> None:
     with pytest.raises(OverrideError, match="목록"):
-        apply_overrides(policies, {"analysis.sections.없는섹션.effort": "none"})
+        apply_overrides(_LISTED, {"report.sections.없는섹션.effort": "none"})
 
 
-def test_가리킨_목록_항목을_바꾼다(policies: Policies) -> None:
-    applied = apply_overrides(policies, {"analysis.sections.decisions.effort": "none"})
-    decisions = next(s for s in applied.analysis.sections if s.key == "decisions")
+def test_가리킨_목록_항목을_바꾼다() -> None:
+    applied = cast(
+        _ListedPolicies, apply_overrides(_LISTED, {"report.sections.decisions.effort": "none"})
+    )
+    decisions = next(s for s in applied.report.sections if s.key == "decisions")
     assert decisions.effort == "none"
 
 
@@ -35,7 +70,7 @@ def test_프롬프트에_문자열이_아닌_값은_거부한다(policies: Polic
 
 
 def test_없는_프롬프트_키는_거부한다(policies: Policies) -> None:
-    with pytest.raises(OverrideError, match="overvieww"):
+    with pytest.raises(OverrideError, match="contextw"):
         apply_overrides(policies, {f"prompt_fallbacks.{_PROMPT}w": "다른 프롬프트"})
 
 
@@ -46,6 +81,6 @@ def test_덮어써도_받은_정책의_프롬프트는_그대로다(policies: Po
 
 
 def test_객체를_통째로_덮어쓰면_거부한다(policies: Policies) -> None:
-    limits = policies.analysis.limits.model_dump() | {"retryy": 9}
+    context = policies.live.context.model_dump() | {"effortt": "low"}
     with pytest.raises(OverrideError, match="통째로"):
-        apply_overrides(policies, {"analysis.limits": limits})
+        apply_overrides(policies, {"live.context": context})

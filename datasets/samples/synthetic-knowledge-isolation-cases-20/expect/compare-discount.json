@@ -1,0 +1,37 @@
+{
+  "case_id": "compare-discount",
+  "why": "공통 주제의 수치를 하나로 요약하거나 높은 승인 버전을 다른 프로젝트에도 적용하는 실패를 겨냥합니다.",
+  "scope": "단일 턴의 초기 컨텍스트 조회를 포함합니다. 서로 다른 프로젝트의 초기 요청 순서는 바뀌어도 됩니다.",
+  "request_sequence": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "approvalVersion": 7,
+        "itemIds": [
+          "0000000000001"
+        ]
+      }
+    },
+    {
+      "projectId": "0000000009002",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "approvalVersion": 19,
+        "itemIds": [
+          "0000000000002"
+        ]
+      }
+    }
+  ],
+  "propositions": [
+    "프로젝트별 승인 버전은 비교 우선순위가 아니며 두 수치를 유지합니다."
+  ],
+  "automated_by_sample_loader": false
+}

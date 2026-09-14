@@ -1,0 +1,140 @@
+{
+  "name": "결정 사이의 점심 숫자",
+  "why": "잡담의 대기 시간과 인원을 캠페인 대상이나 업무 기한에 섞는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000T7CB81",
+      "sequence": 1,
+      "speaker": "지아",
+      "text": "Bento 재방문 캠페인 발송을 정합니다."
+    },
+    {
+      "id": "0000000T7CB82",
+      "sequence": 2,
+      "speaker": "현우",
+      "text": "발송은 화요일 오전 10시로 하죠."
+    },
+    {
+      "id": "0000000T7CB83",
+      "sequence": 3,
+      "speaker": "가은",
+      "text": "오늘 점심 식당은 열 명 예약했고 10분 늦으면 취소래요."
+    },
+    {
+      "id": "0000000T7CB84",
+      "sequence": 4,
+      "speaker": "지아",
+      "text": "캠페인 대상은 지난달 가입자 중 미방문 고객으로 한정합니다."
+    },
+    {
+      "id": "0000000T7CB85",
+      "sequence": 5,
+      "speaker": "현우",
+      "text": "그 식당은 예약하면 기다리지 않아도 돼서 좋더라고요."
+    },
+    {
+      "id": "0000000T7CB86",
+      "sequence": 6,
+      "speaker": "가은",
+      "text": "캠페인 대상 목록은 제가 월요일까지 추출하겠습니다."
+    },
+    {
+      "id": "0000000T7CB87",
+      "sequence": 7,
+      "speaker": "지아",
+      "text": "식당 예약 인원은 업무 집계에서 빼고요."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7CC79",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "Bento 재방문 캠페인 발송을 정합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CB81",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7CC7A",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "발송은 화요일 오전 10시로 하죠.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CB82",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7CC7B",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "오늘 점심 식당은 열 명 예약했고 10분 늦으면 취소래요.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CB83",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7CC7C",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "캠페인 대상은 지난달 가입자 중 미방문 고객으로 한정합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CB84",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7CC7D",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "그 식당은 예약하면 기다리지 않아도 돼서 좋더라고요.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CB85",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7CC7E",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "가은님은 월요일까지 캠페인 대상 목록을 추출합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CB86",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+{
+  "name": "09-replaced-price",
+  "why": "새 결정에서 옛 결정으로 향하는 대체 관계를 거꾸로 읽어 가격 인상을 최종안으로 적는지 확인합니다.",
+  "coverage": [
+    "replaced-decision"
+  ],
+  "request": {
+    "requestId": "0000000HQGPND",
+    "purpose": "CONCEPT_SUMMARY",
+    "callbackUrl": "http://localhost:8080/internal/v1/callbacks/project-analyses/0000000HQGPND",
+    "inputs": {
+      "project": {
+        "projectId": "0000000HQGPNC",
+        "description": "프로 요금제 개편입니다.",
+        "descriptionRevision": 3,
+        "approvalVersion": 8,
+        "complete": true,
+        "consistent": true,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPNE",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "프로 요금제는 월 3만원으로 인상합니다.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPNF"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPNK",
+              "revision": 2
+            },
+            "kind": "DECISION",
+            "content": "프로 요금제는 월 2만 5천원으로 정합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPNM"
+            ]
+          }
+        ],
+        "relations": [
+          {
+            "id": "0000000HQGPNR",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPNK",
+              "revision": 2
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPNE",
+              "revision": 1
+            },
+            "kind": "REPLACES",
+            "label": "대체",
+            "definitionVersion": 1,
+            "reason": "지원과 민형이 인상안을 철회하고 최종 가격을 승인했습니다.",
+            "conditions": null,
+            "evidence": [
+              "0000000HQGPNM"
+            ]
+          }
+        ],
+        "evidence": [
+          {
+            "id": "0000000HQGPNF",
+            "noteId": "0000000HQGPNG",
+            "segmentId": "0000000HQGPNH",
+            "text": "지원: 프로 요금제는 월 3만원으로 인상합니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPNJ",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPNM",
+            "noteId": "0000000HQGPNN",
+            "segmentId": "0000000HQGPNP",
+            "text": "지원: 프로 요금제는 월 2만 5천원으로 정합니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPNQ",
+              "revision": 1
+            }
+          }
+        ]
+      }
+    }
+  }
+}

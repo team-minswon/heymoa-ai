@@ -1,0 +1,61 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "준호",
+    "예린",
+    "소라"
+  ],
+  "session_id": "syn-live-10-resolve-fact",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "준호",
+      "text": "Checkout 장애 기록을 확인하죠."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "준호",
+      "text": "장애 당시 게이트웨이 버전은 무엇이었나요?"
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "소라",
+      "text": "저는 복구 후 화면만 보고 있어서 아직 답을 모르겠습니다."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "준호",
+      "text": "별도로 장애 당시 DB 버전도 무엇이었는지 확인이 필요합니다."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "예린",
+      "text": "원본 배포 기록을 여는 중입니다."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "소라",
+      "text": "지금 화면은 복구 후 자료예요."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "예린",
+      "text": "원본을 확인했습니다. 장애 당시 게이트웨이 버전은 3.7.2였습니다. 복구 후 버전과 혼동하지 마세요."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "소라",
+      "text": "DB 버전 기록은 아직 못 찾았습니다."
+    }
+  ]
+}

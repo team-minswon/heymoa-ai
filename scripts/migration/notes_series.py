@@ -8,7 +8,6 @@
 없습니다 — 세션은 발화가 하나 이상이어야 해서 카드의 크기와 store 세션 수가 다를 수 있습니다.
 """
 
-import hashlib
 import re
 import shutil
 import subprocess
@@ -18,9 +17,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from benchmarks.datasets.card import Access, DatasetCard, Format, Visibility, load_card
+from benchmarks.datasets.fingerprint import content_sha_of
 from benchmarks.datasets.loading import TranscriptSession
 from benchmarks.datasets.validate import require_matches
-from scripts.migration.catalog import write_card, write_index
+from scripts.migration.catalog import with_body_shas, write_card, write_index
 from scripts.migration.notes import NoteDocument, read_note
 from scripts.migration.store import write_sessions
 
@@ -177,10 +177,11 @@ def migrate_notes(source: Path, *, out: Path) -> tuple[str, ...]:
         }
         card = _card(series, docs, _commit(folder))
         write_card(card, out)
-        write_index(card, [_index_row(key, path, doc) for key, (path, doc) in docs.items()], out)
         sessions = [
             _session(key, doc, card, series) for key, (_, doc) in docs.items() if doc.utterances
         ]
+        rows = [_index_row(key, path, doc) for key, (path, doc) in docs.items()]
+        write_index(card, with_body_shas(rows, sessions), out)
         store = out / "store" / card.name
         shutil.rmtree(store, ignore_errors=True)
         if sessions:
@@ -248,7 +249,7 @@ def _index_row(key: str, path: Path, doc: NoteDocument) -> dict[str, object]:
     """
     return {
         "unit_id": key,
-        "content_sha": hashlib.sha256(path.read_bytes()).hexdigest(),
+        "content_sha": content_sha_of(path),
         "utterance_count": len(doc.utterances),
         "named": doc.named,
         "labeled": doc.labeled,

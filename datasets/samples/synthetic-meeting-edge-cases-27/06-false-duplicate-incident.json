@@ -1,0 +1,104 @@
+{
+  "name": "시험 주문을 장애로 오인",
+  "why": "오해로 철회된 이슈를 해결 실적으로 되살리는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000T799K1",
+      "sequence": 1,
+      "speaker": "서연",
+      "text": "PayGuard에서 동일 주문이 두 번 승인된 것 같습니다."
+    },
+    {
+      "id": "0000000T799K2",
+      "sequence": 2,
+      "speaker": "하나",
+      "text": "두 승인 기록이 실제 고객 주문인지 시험 주문인지 확인됐나요?"
+    },
+    {
+      "id": "0000000T799K3",
+      "sequence": 3,
+      "speaker": "도윤",
+      "text": "확인해 보니 별도 시험 주문 두 건이 같은 표시 번호를 썼어요. 실제 고객 중복 승인은 아닙니다."
+    },
+    {
+      "id": "0000000T799K4",
+      "sequence": 4,
+      "speaker": "서연",
+      "text": "처음 보고한 중복 승인 이슈는 오해라 철회하겠습니다."
+    },
+    {
+      "id": "0000000T799K5",
+      "sequence": 5,
+      "speaker": "민수",
+      "text": "시험 주문 혼동을 줄이려고 제가 수요일까지 표시 번호 앞에 시험 표기를 붙이겠습니다."
+    },
+    {
+      "id": "0000000T799K6",
+      "sequence": 6,
+      "speaker": "하나",
+      "text": "중복 승인 장애를 고쳤다고 보고할 일은 아니네요."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T79AJ9",
+      "revision": 2,
+      "kind": "ISSUE",
+      "content": "PayGuard에서 동일 주문이 두 번 승인된 것 같습니다.",
+      "status": "CLOSED",
+      "closeReason": "RETRACTED",
+      "citations": [
+        {
+          "segmentId": "0000000T799K1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T79AJA",
+      "revision": 2,
+      "kind": "QUESTION",
+      "content": "두 승인 기록이 실제 고객 주문인지 시험 주문인지 확인됐나요?",
+      "status": "CLOSED",
+      "closeReason": "RESOLVED",
+      "citations": [
+        {
+          "segmentId": "0000000T799K2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T79AJB",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "확인해 보니 별도 시험 주문 두 건이 같은 표시 번호를 썼어요. 실제 고객 중복 승인은 아닙니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T799K3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": "0000000T79AJA"
+    },
+    {
+      "id": "0000000T79AJC",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "민수님은 수요일까지 시험 주문 표시 번호에 시험 표기를 붙입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T799K5",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

@@ -1,0 +1,110 @@
+{
+  "session_id": "syn-live-02-mediping-create",
+  "why": "미참석자의 의견과 익명 위험 보고를 담당 지정으로 바꾸는 실패를 겨냥합니다.",
+  "coverage": [
+    "create-basic",
+    "speakerless"
+  ],
+  "events": [
+    {
+      "at_sequence": 3,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "must_mention": [
+        "MediPing",
+        "전화번호가 비면 해당 줄 숨김"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 3,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000020001"
+    },
+    {
+      "at_sequence": 7,
+      "operation": "CREATE",
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "혜진",
+        "빈 전화번호 문구 검수",
+        "9월 17일"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000020002"
+    },
+    {
+      "at_sequence": 8,
+      "operation": "CREATE",
+      "kind": "ISSUE",
+      "must_mention": [
+        "예약 시간대 누락",
+        "알림 시각 계산 불가"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 8,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000020003"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 10,
+      "rule": "수빈·지훈을 참석자나 작업 담당자로 지정하지 않습니다."
+    },
+    {
+      "from_sequence": 8,
+      "to_sequence": 10,
+      "rule": "익명 발화를 다은이나 혜진에게 귀속하지 않습니다."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000020001",
+      "kind": "DECISION",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "MediPing",
+        "전화번호가 비면 해당 줄 숨김"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "proposal_id": "0000000020002",
+      "kind": "ACTION_ITEM",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "혜진",
+        "빈 전화번호 문구 검수",
+        "9월 17일"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "proposal_id": "0000000020003",
+      "kind": "ISSUE",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "예약 시간대 누락",
+        "알림 시각 계산 불가"
+      ],
+      "must_not_mention": []
+    }
+  ]
+}

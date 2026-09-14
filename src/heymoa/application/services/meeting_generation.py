@@ -17,13 +17,14 @@ from heymoa.application.dto.meeting_analysis.summary import (
     SummaryInput,
     SummaryResult,
 )
-from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.meeting_analysis import (
     MeetingGenerator,
     MeetingReadiness,
     ProjectRelationTargets,
 )
 from heymoa.application.policies.meeting_analysis import (
+    MeetingAnalysisPolicy,
     MeetingInputTooLargeError,
     RelationGraphPolicy,
     SummaryLimits,
@@ -68,6 +69,26 @@ class MeetingGeneration:
         """묶음을 주제로 나눌 수 있는 크기입니다. 없으면 나누지 않습니다."""
         self._assignment_window = assignment_window
         """할 일 인용 발화 앞뒤로 함께 싣는 발화 수입니다."""
+
+    @classmethod
+    def from_policy(
+        cls,
+        readiness: MeetingReadiness,
+        generator: MeetingGenerator,
+        policy: MeetingAnalysisPolicy,
+        *,
+        projects: ProjectRelationTargets,
+    ) -> "MeetingGeneration":
+        """회의 분석 정책으로 영역 생성을 세웁니다. 제품 조립과 벤치마크가 같은 정책 값을 같은 자리에 꽂습니다."""
+        return cls(
+            readiness,
+            generator,
+            result_version_factory=new_tsid,
+            projects=projects,
+            graph=policy.graph,
+            summary_limits=policy.summary_limits,
+            assignment_window=policy.assignment_window,
+        )
 
     async def generate(
         self, job: MeetingAnalysisJob

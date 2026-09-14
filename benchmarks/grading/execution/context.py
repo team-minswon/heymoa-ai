@@ -1,0 +1,70 @@
+"""채점할 실행 폴더를 읽어 만든 문맥입니다."""
+
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from benchmarks.budget.meter import Budget, Meter
+from benchmarks.experiment.adapters import CASE_LOADERS
+from benchmarks.experiment.definition import Experiment, load_experiment
+from benchmarks.experiment.manifest import ExperimentRecord
+from benchmarks.experiment.recording import ExperimentFolder, Row
+from benchmarks.grading.claims.judging import ClaimCounts
+from benchmarks.grading.models.judge import Subject
+from benchmarks.grading.seats import RUBRIC_OF, subjects_of
+from benchmarks.settings import GradingSettings
+
+
+@dataclass(frozen=True, slots=True)
+class Graded:
+    """채점할 실행 폴더와 케이스를 읽어 둔 문맥입니다."""
+
+    folder: Path
+    experiment: Experiment
+    sequence: int
+    cases: dict[str, Any]
+    rows: tuple[Row, ...]
+    grading: GradingSettings
+
+    @property
+    def rubric(self) -> str:
+        return RUBRIC_OF[self.experiment.workflow]
+
+    def ok_rows(self) -> tuple[Row, ...]:
+        return tuple(row for row in self.rows if row["ok"])
+
+    def units(self, rows: Iterable[Row]) -> Iterator[tuple[Row, Subject]]:
+        unpack = subjects_of(self.experiment.workflow, self.grading)
+        for row in rows:
+            for subject in unpack(row, self.cases[row["case_id"]]):
+                yield row, subject
+
+
+@dataclass(frozen=True, slots=True)
+class GradingOutcome:
+    """채점 한 번의 결과입니다."""
+
+    graded: int
+    missing: int
+    stopped_by: str
+    claims: ClaimCounts = ClaimCounts(0, 0)
+
+
+def load_graded(folder: Path, datasets: Path, grading: GradingSettings) -> Graded:
+    directory = ExperimentFolder(folder)
+    experiment = load_experiment(directory.definition)
+    loaded = CASE_LOADERS[experiment.workflow](experiment.dataset, datasets)
+    return Graded(
+        folder,
+        experiment,
+        ExperimentRecord.read(folder).sequence,
+        dict(loaded.cases),
+        directory.rows(),
+        grading,
+    )
+
+
+def judge_meter(graded: Graded, purpose: str, budget: Budget | None) -> Meter:
+    """실험과 호출 목적을 가른 판정자 계측입니다."""
+    return Meter(f"{graded.experiment.name}:{purpose}", graded.sequence, budget)

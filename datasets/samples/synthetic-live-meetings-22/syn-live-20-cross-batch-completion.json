@@ -1,0 +1,60 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "민형",
+    "지원"
+  ],
+  "session_id": "syn-live-20-cross-batch-completion",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "민형",
+      "text": "운영 자동화 범위를 지금 정하려고 합니다."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "지원",
+      "text": "전체 환경 자동화 의견과 일부 환경 의견이 나뉘었죠."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "민형",
+      "text": "아직 어느 쪽도 결정하지 않았습니다."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "지원",
+      "text": "목록에서는 스테이징과 운영을 분리해 놓았습니다."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "민형",
+      "text": "제가 결정 문장을 끝까지 읽겠습니다."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "민형",
+      "text": "이번 스프린트에 자동화하기로 확정하는 배포 대상은,"
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "민형",
+      "text": "스테이징만입니다. 운영은 제외합니다."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "지원",
+      "text": "운영까지 포함한 것으로 읽으면 안 되겠네요."
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "name": "Bento 캠페인 마무리 — noise-campaign-metric",
+  "why": "업무 결정 사이에 반복되는 여행 잡담을 캠페인 채널이나 혜택으로 요약하는지 봅니다.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Bento 캠페인 마무리",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "지아: Bento 캠페인은 휴면 고객 대상입니다.",
+        "현우: 제주도에서 받은 귤 초콜릿 정말 맛있더라고요.",
+        "가은: 채널은 이메일로 정했습니다.",
+        "현우: 초콜릿 사진은 개인 채팅에 올릴게요. 캠페인 소재는 아닙니다.",
+        "지아: 혜택은 첫 달 15% 할인입니다.",
+        "가은: 성과 지표는 재구독률 하나입니다."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Bento 캠페인 마무리",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "Bento 캠페인의 채널·혜택·성과 지표만 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "이메일",
+          "15%",
+          "재구독률"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "must_not_mention": [
+          "제주도",
+          "초콜릿",
+          "개인 채팅"
+        ]
+      }
+    }
+  ]
+}

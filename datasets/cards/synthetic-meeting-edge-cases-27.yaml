@@ -1,0 +1,30 @@
+name: synthetic-meeting-edge-cases-27
+unit: case
+size: 27
+visibility: full
+access: public
+redistributable: true
+fetch: 이 레포의 datasets/samples/synthetic-meeting-edge-cases-27/ 최상위 JSON을 입력으로, expect/의 같은 이름 JSON을 기대값으로
+  읽습니다.
+format: json
+tier: bronze
+license: 내부 합성. 재배포 제한 없음
+source: 기존 합성 배포·검색·Orbit·Bento·MediPing·PayGuard·온보딩 회의의 인물과 맥락을 이어 새로 작성한 전사와 명제입니다. 제품 프롬프트와 실제 회의
+  본문을 읽지 않았습니다.
+collected_by: codex
+description: |
+  회의 뒤 RELATIONS·EVALUATION·SUMMARY의 얇은 커버리지 9칸을 서로 다른 변형 3건씩 보강하는 benchmarks 데이터셋입니다. 기존 proposal-cases-22의 smoke 입력 모양과 expectKeys를 그대로 사용하며 기대값은 expect/에 분리했습니다. pytest eval용 데이터셋이 아니며 자동 채점 러너에 연결되지는 않습니다.
+  화자 미상은 smoke load_input 호환을 위해 unknown입니다. 큰 묶음은 18·21·24개 구성원을 세 하위 주제로 나누며, 분할 뒤 안건 뿌리 유지와 정확히 한 번 포함을 요구합니다. 정책값을 정답으로 고정하지 않습니다.
+  - language: ko
+
+  | coverage | cases |
+  |---|---:|
+  | chitchat | 3 |
+  | multi-agenda | 3 |
+  | nonparticipant-mention | 3 |
+  | oversized-cluster | 3 |
+  | relation-REPORTS_PROGRESS | 3 |
+  | relation-SUPPORTS_DECISION | 3 |
+  | retracted | 3 |
+  | speakerless | 3 |
+  | uncertain | 3 |

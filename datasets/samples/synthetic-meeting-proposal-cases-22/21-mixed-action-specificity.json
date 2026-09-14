@@ -1,0 +1,74 @@
+{
+  "name": "담당 없는 작업과 확정 작업",
+  "why": "한 작업의 담당·기한을 옆의 모호한 작업에도 복사해 평가하는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000HQMBRH",
+      "sequence": 1,
+      "speaker": "태오",
+      "text": "온보딩 이메일 제목 후보를 모아야 합니다."
+    },
+    {
+      "id": "0000000HQMBRJ",
+      "sequence": 2,
+      "speaker": "수아",
+      "text": "별도 작업인 발송 실패 로그 정리는 제가 화요일까지 하겠습니다."
+    },
+    {
+      "id": "0000000HQMBRK",
+      "sequence": 3,
+      "speaker": "태오",
+      "text": "제목 후보는 담당도 기한도 다음 회의에서 정하죠."
+    },
+    {
+      "id": "0000000HQMBRM",
+      "sequence": 4,
+      "speaker": "수아",
+      "text": "네, 제목 수집을 제가 맡았다는 뜻은 아닙니다."
+    },
+    {
+      "id": "0000000HQMBRN",
+      "sequence": 5,
+      "speaker": "태오",
+      "text": "로그 정리만 수아님 화요일로 기록합니다."
+    },
+    {
+      "id": "0000000HQMBRP",
+      "sequence": 6,
+      "speaker": "수아",
+      "text": "두 작업을 합쳐서 제 일로 적지 말아 주세요."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQMCQS",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "온보딩 이메일 제목 후보를 모아야 합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQMBRH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQMCQT",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "수아님은 화요일까지 발송 실패 로그를 정리합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQMBRJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

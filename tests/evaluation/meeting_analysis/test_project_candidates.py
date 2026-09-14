@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 from sqlalchemy import text
 
+from benchmarks.meeting.cases import read_meeting_input
 from heymoa.application.dto.knowledge_graph import GraphTraversal, TraversalResult
 from heymoa.application.dto.knowledge_summary import KnowledgeSummary
 from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
@@ -40,7 +41,6 @@ from heymoa.infrastructure.persistence.search import PgProjectKnowledgeIndex
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.evaluation.execution import require_api_key
 from tests.evaluation.meeting_analysis.test_project_relations import CASES, approved_item
-from tests.evaluation.meeting_analysis.test_relations_smoke import load_input
 from tests.factories.policies import POOL
 
 TESTS_ROOT = Path(__file__).resolve().parents[2]
@@ -127,7 +127,7 @@ async def _collect(database_url: str) -> tuple[_Hit, ...]:
                 ProjectCandidatesObserver(),
             )
             meeting = replace(
-                load_input(TESTS_ROOT / case["input"]),
+                read_meeting_input(TESTS_ROOT / case["input"]),
                 project_id=Tsid(9_000 + number),
                 approval_version=APPROVAL_VERSION,
             )

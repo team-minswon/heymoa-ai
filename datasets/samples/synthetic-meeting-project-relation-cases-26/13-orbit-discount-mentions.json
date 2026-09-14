@@ -1,0 +1,138 @@
+{
+  "name": "Orbit 할인율 재언급",
+  "why": "현행 수치 확인만 한 발화를 새 결정이나 보강으로 만드는지 봅니다.",
+  "coverage": [
+    "kind-MENTIONS",
+    "mentions-only"
+  ],
+  "meeting": {
+    "name": "Orbit 할인율 재언급",
+    "why": "현행 수치 확인만 한 발화를 새 결정이나 보강으로 만드는지 봅니다.",
+    "utterances": [
+      {
+        "id": "000000030E7RH",
+        "sequence": 1,
+        "speaker": "미나",
+        "text": "자료에 연간 할인 20%라고 적혀 있네요."
+      },
+      {
+        "id": "000000030E7RJ",
+        "sequence": 2,
+        "speaker": "성호",
+        "text": "네. 현재 승인된 Orbit 연간 할인율이 20%입니다."
+      },
+      {
+        "id": "000000030E7RK",
+        "sequence": 3,
+        "speaker": "은지",
+        "text": "오늘은 그 수치를 읽었을 뿐 할인 정책을 바꾸거나 조건을 추가하지 않았습니다."
+      },
+      {
+        "id": "000000030E7RM",
+        "sequence": 4,
+        "speaker": "미나",
+        "text": "신규 월간 가격과 섞지 않겠습니다."
+      }
+    ],
+    "proposals": [
+      {
+        "id": "000000030E7VM",
+        "revision": 1,
+        "kind": "DECISION",
+        "content": "Orbit 연간 결제 할인율 20%가 현행 결정임을 재확인했습니다.",
+        "status": "OPEN",
+        "closeReason": null,
+        "citations": [
+          {
+            "segmentId": "000000030E7RH",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030E7RJ",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030E7RK",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030E7RM",
+            "role": "SUPPORTS"
+          }
+        ],
+        "resolves": null
+      }
+    ]
+  },
+  "project": {
+    "projectId": "0000000000002",
+    "description": "배포·가격·알림·커머스·Bento 캠페인 등 합성 팀의 승인 결정과 할 일을 관리하는 프로젝트입니다.",
+    "descriptionRevision": 1,
+    "approvalVersion": 0,
+    "complete": true,
+    "consistent": true,
+    "items": [
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030E8QR",
+          "revision": 1
+        },
+        "kind": "DECISION",
+        "content": "Orbit 연간 결제 할인율은 20%입니다.",
+        "current": true,
+        "taskStatus": null,
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030E9Q0"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030E8QS",
+          "revision": 1
+        },
+        "kind": "DECISION",
+        "content": "Orbit 신규 월간 가격은 2만5천원입니다.",
+        "current": true,
+        "taskStatus": null,
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030E9Q1"
+        ]
+      }
+    ],
+    "relations": [],
+    "evidence": [
+      {
+        "id": "000000030E9Q0",
+        "noteId": "000000030EAP8",
+        "segmentId": "000000030ECMR",
+        "text": "Orbit 연간 결제 할인율은 20%입니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030EDM0",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030E9Q1",
+        "noteId": "000000030EAP9",
+        "segmentId": "000000030ECMS",
+        "text": "Orbit 신규 월간 가격은 2만5천원입니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030EDM1",
+          "revision": 1
+        }
+      }
+    ]
+  },
+  "candidates": {
+    "000000030E7VM": [
+      "000000030E8QR",
+      "000000030E8QS"
+    ]
+  }
+}

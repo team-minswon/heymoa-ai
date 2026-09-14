@@ -1,0 +1,109 @@
+{
+  "name": "15-task-deploy",
+  "why": "현재 여부와 할 일 상태를 혼동해 완료·취소 작업을 앞으로 할 일로 되살리는지 확인합니다.",
+  "coverage": [
+    "task-status"
+  ],
+  "request": {
+    "requestId": "0000000HQGPR9",
+    "purpose": "CONCEPT_SUMMARY",
+    "callbackUrl": "http://localhost:8080/internal/v1/callbacks/project-analyses/0000000HQGPR9",
+    "inputs": {
+      "project": {
+        "projectId": "0000000HQGPR8",
+        "description": "민형과 지원의 배포 자동화입니다.",
+        "descriptionRevision": 3,
+        "approvalVersion": 8,
+        "complete": true,
+        "consistent": true,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPRA",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "민형님의 스테이징 자동화 연결 작업입니다.",
+            "current": true,
+            "taskStatus": "COMPLETED",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPRB"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPRF",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "지원님의 롤백 스크립트 검증 작업은 진행 중입니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000HQGPRS",
+              "name": "지원"
+            },
+            "due": "2026-09-18",
+            "evidence": [
+              "0000000HQGPRG"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000HQGPRM",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "운영 배포 무인 승인 도입 작업입니다.",
+            "current": true,
+            "taskStatus": "CANCELLED",
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000HQGPRN"
+            ]
+          }
+        ],
+        "relations": [],
+        "evidence": [
+          {
+            "id": "0000000HQGPRB",
+            "noteId": "0000000HQGPRC",
+            "segmentId": "0000000HQGPRD",
+            "text": "지원: 민형님의 스테이징 자동화 연결 작업입니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPRE",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPRG",
+            "noteId": "0000000HQGPRH",
+            "segmentId": "0000000HQGPRJ",
+            "text": "지원: 지원님의 롤백 스크립트 검증 작업은 진행 중입니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPRK",
+              "revision": 1
+            }
+          },
+          {
+            "id": "0000000HQGPRN",
+            "noteId": "0000000HQGPRP",
+            "segmentId": "0000000HQGPRQ",
+            "text": "지원: 운영 배포 무인 승인 도입 작업입니다.",
+            "originalProposalRef": {
+              "proposalId": "0000000HQGPRR",
+              "revision": 1
+            }
+          }
+        ]
+      }
+    }
+  }
+}

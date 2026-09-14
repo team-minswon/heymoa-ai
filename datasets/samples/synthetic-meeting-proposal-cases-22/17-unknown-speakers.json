@@ -1,0 +1,95 @@
+{
+  "name": "미상 화자의 조사 작업",
+  "why": "화자 미상 근거를 버리거나 인접 화자에게 조사 약속을 붙이는지 봅니다.",
+  "utterances": [
+    {
+      "id": "0000000HQK4PH",
+      "sequence": 1,
+      "speaker": "unknown",
+      "text": "Checkout 502가 9시부터 늘었고 원인은 몰라요."
+    },
+    {
+      "id": "0000000HQK4PJ",
+      "sequence": 2,
+      "speaker": "unknown",
+      "text": "이 오류의 gateway 로그를 비교해야 합니다. 담당은 아직 없어요."
+    },
+    {
+      "id": "0000000HQK4PK",
+      "sequence": 3,
+      "speaker": "예린",
+      "text": "제가 맡았다는 뜻으로 적지 마세요. 제 보고는 버전이 3.7.2라는 것뿐입니다."
+    },
+    {
+      "id": "0000000HQK4PM",
+      "sequence": 4,
+      "speaker": "unknown",
+      "text": "오늘 중이라는 말은 희망이지 기한 합의가 아닙니다."
+    },
+    {
+      "id": "0000000HQK4PN",
+      "sequence": 5,
+      "speaker": "unknown",
+      "text": "DB 조사도 누가 할지는 몰라요."
+    },
+    {
+      "id": "0000000HQK4PP",
+      "sequence": 6,
+      "speaker": "준호",
+      "text": "원인이 확인되지 않았다는 점을 남겨 주세요."
+    },
+    {
+      "id": "0000000HQK4PQ",
+      "sequence": 7,
+      "speaker": "unknown",
+      "text": "다음 확인 때 담당을 정해야겠네요."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQK5NS",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "Checkout 502가 9시부터 늘었고 원인은 미확인입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQK4PH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQK5NT",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "502 조사를 위해 gateway 로그를 비교해야 합니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQK4PJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQK5NV",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "Checkout 버전은 3.7.2입니다.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQK4PK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

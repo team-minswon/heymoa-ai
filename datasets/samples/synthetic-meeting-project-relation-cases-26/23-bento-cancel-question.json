@@ -1,0 +1,142 @@
+{
+  "name": "문자 작업 취소 질문만 있음",
+  "why": "취소하자는 질문을 취소 결정으로 올리는지 봅니다.",
+  "coverage": [
+    "cancels-task",
+    "uncertain-evidence"
+  ],
+  "meeting": {
+    "name": "문자 작업 취소 질문만 있음",
+    "why": "취소하자는 질문을 취소 결정으로 올리는지 봅니다.",
+    "utterances": [
+      {
+        "id": "000000030H9DH",
+        "sequence": 1,
+        "speaker": "현우",
+        "text": "Bento 문자 발송을 취소할까요?"
+      },
+      {
+        "id": "000000030H9DJ",
+        "sequence": 2,
+        "speaker": "지아",
+        "text": "예산 확정 전에는 결정할 수 없습니다."
+      },
+      {
+        "id": "000000030H9DK",
+        "sequence": 3,
+        "speaker": "가은",
+        "text": "그럼 지금은 열린 작업 그대로 두겠습니다."
+      },
+      {
+        "id": "000000030H9DM",
+        "sequence": 4,
+        "speaker": "지아",
+        "text": "네. 취소 합의는 없고 담당과 기한도 유지합니다."
+      }
+    ],
+    "proposals": [
+      {
+        "id": "000000030H9GM",
+        "revision": 1,
+        "kind": "QUESTION",
+        "content": "Bento 문자 발송 작업을 취소할지는 미정입니다.",
+        "status": "OPEN",
+        "closeReason": null,
+        "citations": [
+          {
+            "segmentId": "000000030H9DH",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030H9DJ",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030H9DK",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030H9DM",
+            "role": "SUPPORTS"
+          }
+        ],
+        "resolves": null
+      }
+    ]
+  },
+  "project": {
+    "projectId": "0000000000002",
+    "description": "배포·가격·알림·커머스·Bento 캠페인 등 합성 팀의 승인 결정과 할 일을 관리하는 프로젝트입니다.",
+    "descriptionRevision": 1,
+    "approvalVersion": 0,
+    "complete": true,
+    "consistent": true,
+    "items": [
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030HACR",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "Bento 휴면 고객에게 문자를 발송합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": {
+          "type": "USER",
+          "id": "000000030HDAG",
+          "name": "현우"
+        },
+        "due": "2026-09-18",
+        "evidence": [
+          "000000030HBC0"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030HACS",
+          "revision": 1
+        },
+        "kind": "DECISION",
+        "content": "Bento 문자 예산은 100만원입니다.",
+        "current": true,
+        "taskStatus": null,
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030HBC1"
+        ]
+      }
+    ],
+    "relations": [],
+    "evidence": [
+      {
+        "id": "000000030HBC0",
+        "noteId": "000000030HCB8",
+        "segmentId": "000000030HE9R",
+        "text": "Bento 휴면 고객에게 문자를 발송합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030HF90",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030HBC1",
+        "noteId": "000000030HCB9",
+        "segmentId": "000000030HE9S",
+        "text": "Bento 문자 예산은 100만원입니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030HF91",
+          "revision": 1
+        }
+      }
+    ]
+  },
+  "candidates": {
+    "000000030H9GM": [
+      "000000030HACR",
+      "000000030HACS"
+    ]
+  }
+}

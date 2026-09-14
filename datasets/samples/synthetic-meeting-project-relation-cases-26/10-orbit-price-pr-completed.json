@@ -1,0 +1,138 @@
+{
+  "name": "Orbit 가격표 PR 병합 완료",
+  "why": "제출이 아닌 병합 완료를 보고한 항목과 미완료 공지를 섞는지 봅니다.",
+  "coverage": [
+    "kind-COMPLETES",
+    "completes-task"
+  ],
+  "meeting": {
+    "name": "Orbit 가격표 PR 병합 완료",
+    "why": "제출이 아닌 병합 완료를 보고한 항목과 미완료 공지를 섞는지 봅니다.",
+    "utterances": [
+      {
+        "id": "000000030DAF1",
+        "sequence": 1,
+        "speaker": "성호",
+        "text": "Orbit 가격표 수정 PR은 어제 제출만 했습니다."
+      },
+      {
+        "id": "000000030DAF2",
+        "sequence": 2,
+        "speaker": "은지",
+        "text": "오늘도 리뷰 대기인가요?"
+      },
+      {
+        "id": "000000030DAF3",
+        "sequence": 3,
+        "speaker": "성호",
+        "text": "아니요. 오늘 리뷰 승인 뒤 병합됐습니다. 가격표 PR 작업은 끝났습니다."
+      },
+      {
+        "id": "000000030DAF4",
+        "sequence": 4,
+        "speaker": "미나",
+        "text": "베타 안내 메일은 아직 발송하지 않았습니다."
+      }
+    ],
+    "proposals": [
+      {
+        "id": "000000030DAJ4",
+        "revision": 1,
+        "kind": "STATUS_REPORT",
+        "content": "Orbit 가격표 수정 PR의 리뷰와 병합이 완료됐습니다.",
+        "status": "OPEN",
+        "closeReason": null,
+        "citations": [
+          {
+            "segmentId": "000000030DAF1",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030DAF2",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030DAF3",
+            "role": "SUPPORTS"
+          },
+          {
+            "segmentId": "000000030DAF4",
+            "role": "SUPPORTS"
+          }
+        ],
+        "resolves": null
+      }
+    ]
+  },
+  "project": {
+    "projectId": "0000000000002",
+    "description": "배포·가격·알림·커머스·Bento 캠페인 등 합성 팀의 승인 결정과 할 일을 관리하는 프로젝트입니다.",
+    "descriptionRevision": 1,
+    "approvalVersion": 0,
+    "complete": true,
+    "consistent": true,
+    "items": [
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030DBE8",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "성호님은 Orbit 가격표 수정 PR을 리뷰받아 병합합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030DCDG"
+        ]
+      },
+      {
+        "reference": {
+          "type": "APPROVED",
+          "itemId": "000000030DBE9",
+          "revision": 1
+        },
+        "kind": "ACTION_ITEM",
+        "content": "미나님은 베타 고객에게 안내 메일을 발송합니다.",
+        "current": true,
+        "taskStatus": "OPEN",
+        "assignee": null,
+        "due": null,
+        "evidence": [
+          "000000030DCDH"
+        ]
+      }
+    ],
+    "relations": [],
+    "evidence": [
+      {
+        "id": "000000030DCDG",
+        "noteId": "000000030DDCR",
+        "segmentId": "000000030DFB8",
+        "text": "성호님은 Orbit 가격표 수정 PR을 리뷰받아 병합합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030DGAG",
+          "revision": 1
+        }
+      },
+      {
+        "id": "000000030DCDH",
+        "noteId": "000000030DDCS",
+        "segmentId": "000000030DFB9",
+        "text": "미나님은 베타 고객에게 안내 메일을 발송합니다.",
+        "originalProposalRef": {
+          "proposalId": "000000030DGAH",
+          "revision": 1
+        }
+      }
+    ]
+  },
+  "candidates": {
+    "000000030DAJ4": [
+      "000000030DBE9",
+      "000000030DBE8"
+    ]
+  }
+}

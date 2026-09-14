@@ -4,14 +4,13 @@
 참조를 안 적은 회의가 같아집니다. 요약이 없는 회의도 같은 이유로 뺍니다.
 """
 
-import json
 from dataclasses import dataclass
 from pathlib import Path
 
 from benchmarks.datasets.card import DatasetCard
-from benchmarks.datasets.validate import index_path
+from benchmarks.datasets.validate import index_path, load_index
 
-__all__ = ["References", "load_references"]
+__all__ = ["load_references"]
 
 _SECTIONS = {"abstract": "overview", "actions": "action_items", "decisions": "decisions"}
 """색인의 참조 절과 우리 회의 분석 섹션의 대응입니다. AMI `abstractive` 층의 세 절입니다."""
@@ -28,10 +27,9 @@ class References:
 
 def load_references(card: DatasetCard, *, root: Path) -> dict[str, References] | None:
     """세션 id → 참조 항목입니다. 색인에 참조 절이 하나도 없으면 해당 없음입니다."""
-    index = index_path(card, root=root)
-    if not index.is_file():
+    if not index_path(card, root=root).is_file():
         return None
-    rows = [json.loads(line) for line in index.read_text(encoding="utf-8").splitlines() if line]
+    rows = load_index(card, root=root)
     if not any(key in row for row in rows for key in _SECTIONS):
         return None
     return {
