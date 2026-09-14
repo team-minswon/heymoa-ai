@@ -107,6 +107,15 @@ flowchart LR
 
 구현과 smoke·holdout을 모두 끝낸 HEAD에서 `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`를 한 번 통째로 실행한다. 이어 `uv run ruff format --check .`, `uv run pytest -m "benchmark and not eval"`, `uv run pytest -m "pair and not eval"`을 실행한다. 과금되는 eval은 자동 실행하지 않는다.
 
+## 최종 설계검토 중단
+
+- 검토 checkpoint는 `4e387da6ca11759597413ce22b7b0247ff68884c`, bundle hash는 `d0850941c9e4d0893671c8520f0491e8db2d56c18dd6db2ce33744e4fc301138`이다
+- 최종 독립 reviewer 판정은 `BLOCK`이다. smoke·provider·pair·holdout은 실행하지 않았고 APP-600을 APP-601 이후 작업의 기반으로 사용하지 않는다
+- P1: case별 raw `CandidateMeasurements`에 trusted producer가 없어 빈 grading 산출로 `provisional_adopt`를 재현할 수 있다. frozen baseline 요구 revision·runtime binding도 정상 runner 출력과 일치하지 않는다
+- P1: AST closure가 runtime-loaded claims prompt를 빠뜨렸고 grading은 claim judge·context lines·scale·transcript content SHA의 TOCTOU를 막지 못한다
+- P2: 일부 synthetic context는 실제 오류 구조가 아니라 상황 설명문이라 semantic coverage 근거가 약하다
+- 확인된 개선점은 phase별 transcript·expectation 격리, expectation bytes 재검증, FINISHED·evidence·artifact SHA 결속, CORRECT·AMEND 구분이다
+
 ## 안 하는 것
 
 - 독립 설계검토 `APPROVE` 전 smoke·holdout·provider 호출

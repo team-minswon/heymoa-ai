@@ -38,4 +38,12 @@ findings:
   - 같은 111개 case의 성공·bytes SHA·code revision·runtime binding을 갖춘 paired baseline 전에는 A를 예약하면 안 됩니다.
   - "4차 해소 근거: phase 선택 로딩·grading binding 영수증, 결과 artifact evidence와 threshold 상태기계, 구조 signature 생성기, AST import closure, paired baseline 선행 gate 및 reviewer 재현 회귀로 추적합니다."
   - "4차 자체 점검: caller가 준 MetricValues를 삭제하고 같은 111개 case의 raw correctness·품질·latency·usage를 baseline/grading bytes에 결속해 11개 metric을 코드로 다시 계산하며 결측 원천은 evidence 생성을 차단합니다."
+  - "최종 독립 설계검토: BLOCK"
+  - case별 raw CandidateMeasurements도 trusted producer 없이 호출자 입력을 집계하므로 빈 grades·claims·rule-checks·grading으로 provisional_adopt를 재현할 수 있습니다.
+  - frozen baseline의 요구 revision·runtime binding이 정상 runner 출력과 달라 정상 baseline artifact를 만들 수 없습니다.
+  - AST closure가 runtime에 읽는 claims prompt인 decomposition.md와 label.md를 동결하지 않습니다.
+  - grading이 claim_judge·live_context_lines·scale.yaml·transcript case_content_shas를 동결하거나 재검증하지 않아 TOCTOU를 허용합니다.
+  - 일부 synthetic context가 실제 오류 구조 대신 상황 설명문이라 semantic coverage 근거가 약합니다.
+  - "확인된 개선점: phase별 transcript·expectation 격리, expectation bytes 재검증, FINISHED·evidence·artifact SHA 결속, CORRECT·AMEND 구분."
+  - "최종 상태: BLOCK. smoke·provider·pair·holdout은 실행하지 않았으며 APP-600을 APP-601 이후 후속 작업의 기반으로 사용하지 않습니다."
 holdout_a_exposure: ENFORCE_SINGLE
