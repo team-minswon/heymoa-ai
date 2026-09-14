@@ -5,10 +5,13 @@ import httpx
 
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequest
 from heymoa.application.dto.meeting_analysis.run import MeetingRunStatus
+from heymoa.application.dto.project_knowledge import KnowledgeReader
+from heymoa.application.identifiers.tsid import Tsid
 from heymoa.infrastructure.container.lanes import build_analysis_running, build_meeting_analysis
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import _FixedRegistry
+from tests.doubles.ports import Search, UnreachableProjects
 from tests.factories.policies import POOL
 from tests.integration import test_meeting_analysis_runs as storage
 
@@ -27,7 +30,9 @@ async def test_실제_조립은_빈_회의를_보관하고_동일_결과를_재�
         speakers=(),
         read=replace(job.inputs.read, boundary_sequence=0, applies=()),
     )
-    request = MeetingAnalysisRequest(job.request_id, inputs, job.requested, job.callback)
+    request = MeetingAnalysisRequest(
+        job.request_id, inputs, job.requested, job.callback, KnowledgeReader(Tsid(1), Tsid(2))
+    )
     callbacks: list[bytes] = []
 
     def receive(request: httpx.Request) -> httpx.Response:
@@ -44,6 +49,8 @@ async def test_실제_조립은_빈_회의를_보관하고_동일_결과를_재�
             StaticPrompts(policies.prompt_fallbacks),
             list,
             build_analysis_running(factory.kw["bind"], policies.database, capacity=POOL.capacity),
+            Search(),  # type: ignore[arg-type]
+            UnreachableProjects(),
         )
         assert (await service.accept(request)).status is MeetingRunStatus.ACCEPTED
         terminal = await service.execute(request)

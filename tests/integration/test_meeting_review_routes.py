@@ -17,6 +17,7 @@ from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
 from heymoa.infrastructure.persistence.meeting_archive import input_version
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
 from tests.doubles.app import app_with
+from tests.doubles.ports import EmptyProjects, idle_indexing
 from tests.integration import test_meeting_routes as routes
 from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import Model, build
 from tests.unit.presentation.meeting_analysis import test_review_wire as wire
@@ -41,7 +42,9 @@ class _Progress:
 @pytest.fixture
 async def setup(factory: Any, reviewed_payload: Any) -> Any:
     reviewed_payload["requestedRegions"] = ["RELATIONS"]
-    model = Model({"contexts": [], "relations": []})
+    model = Model(
+        {"contexts": [], "relations": []}, replies={"AssignmentOutput": {"assignments": []}}
+    )
     callbacks: list[bytes] = []
     runs = PgMeetingRuns(factory)
     progress = _Progress()
@@ -55,11 +58,17 @@ async def setup(factory: Any, reviewed_payload: Any) -> Any:
             runs,
             PgSingleFlight(factory.kw["bind"]),
             MeetingGeneration(
-                MeetingReadinessCheck(progress), build(model), result_version_factory=new_tsid
+                MeetingReadinessCheck(progress),
+                build(model),
+                result_version_factory=new_tsid,
+                projects=EmptyProjects(),
+                assignment_window=3,
             ),
             HttpMeetingResultNotifier(remote),
             identifier_factory=new_tsid,
             input_version_factory=input_version,
+            indexing=idle_indexing(),
+            indexing_timeout_seconds=1.0,
         )
         app = app_with(meeting_analysis=service, origins=("https://server.test",))
         async with httpx.AsyncClient(
@@ -107,7 +116,7 @@ async def test_검토_관계는_검토_참조로_보관하고_같은_REVIEW_참�
     outcome = json.loads(callbacks[-1])["regions"][0]
     rendered = [
         item
-        for group in json.loads(model.messages[-1].content)["proposals"].values()
+        for group in json.loads(model.sent["RelationOutput"][-1].content)["proposals"].values()
         for item in group
     ]
     expected = [edited["reference"], added["reference"]]

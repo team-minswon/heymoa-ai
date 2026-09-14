@@ -16,6 +16,7 @@ from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
 from heymoa.infrastructure.persistence.meeting_archive import input_version
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
 from tests.doubles.app import app_with
+from tests.doubles.ports import EmptyProjects, idle_indexing
 from tests.integration import test_meeting_routes as routes
 from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import Model, build
 
@@ -45,7 +46,8 @@ async def setup(factory: Any, payload: Any) -> Any:
             "belongs_to": [],
             "reports_progress": [],
             "supports_decision": [],
-        }
+        },
+        replies={"AssignmentOutput": {"assignments": []}},
     )
     callbacks: list[bytes] = []
     runs = PgMeetingRuns(factory)
@@ -59,11 +61,17 @@ async def setup(factory: Any, payload: Any) -> Any:
             runs,
             PgSingleFlight(factory.kw["bind"]),
             MeetingGeneration(
-                MeetingReadinessCheck(_Progress()), build(model), result_version_factory=new_tsid
+                MeetingReadinessCheck(_Progress()),
+                build(model),
+                result_version_factory=new_tsid,
+                projects=EmptyProjects(),
+                assignment_window=3,
             ),
             HttpMeetingResultNotifier(remote),
             identifier_factory=new_tsid,
             input_version_factory=input_version,
+            indexing=idle_indexing(),
+            indexing_timeout_seconds=1.0,
         )
         app = app_with(meeting_analysis=service, origins=("https://server.test",))
         async with httpx.AsyncClient(
@@ -86,7 +94,8 @@ async def test_화자_대상_검증을_통과한_원본만_모델에_전달하�
     accepted = await client.post(routes.URL, json=payload)
     terminal = await client.post(routes.URL, json=payload)
     stored = await runs.load(parse_tsid(accepted.json()["runId"]))
-    rendered = json.loads(model.messages[-1].content) if model.messages else None
+    relations = model.sent.get("RelationOutput")
+    rendered = json.loads(relations[-1].content) if relations else None
     result = terminal.json()["regions"][0]
     assert (
         accepted.status_code,

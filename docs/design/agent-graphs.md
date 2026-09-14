@@ -1,26 +1,12 @@
 # agent 그래프
 
-`infrastructure/agent/`가 조립하는 그래프 둘의 **위상과 상태 전이**다.
-분석 요청이 접수부터 callback까지 도는 순서는 [analysis-sequence.md](analysis-sequence.md)가,
+`infrastructure/agent/`가 조립하는 채팅 그래프의 **위상과 상태 전이**다.
 왜 이 구조를 골랐는지는 [APP-298 agent-design.md](../issues/APP-298-layer-restructure/agent-design.md)가 갖는다.
 여기는 "지금 노드가 어떻게 이어져 있나"만 적는다.
 
-## 둘이 왜 다른가
-
-|  | 분석 | 채팅 |
-|---|---|---|
-| 위상 | 비순환 fan-out DAG | 순환 — 오케스트레이터 ↔ 갈래 |
-| 계층 | 1단 (노드 = 모델 호출 1회) | 3단 (오케스트레이터 → handoff → provider 루프) |
-| 상태 | `transcript` + `sections` | `messages` + provider 채널 여섯 |
-| 지속성 | 없다 (`ainvoke` 한 번) | checkpointer, `thread_id = chat_id` |
-| 반복 상한 | 섹션별 `retry` | `recursion_limit` · provider `max_steps` |
-| 시간 상한 | 섹션별 `asyncio.timeout` | 없다 (승인 대기만 timeout) |
-| 사람 개입 | 없다 | `interrupt` + `Command(resume)` |
-| 실패 | **부분 성공 없음** — 전량 실패 | 도구 하나 실패해도 턴은 계속 |
-| 병렬 | 섹션 간 (그래프 레벨) | 도구 호출 간 (오케스트레이터만) |
-
-분석은 입력이 통째로 주어지고 답이 정해진 모양이라 DAG로 충분하다. 채팅은 무엇을 몇 번
-부를지를 모델이 정하므로 순환이고, 순환이면 상한과 checkpoint가 따라온다.
+회의·프로젝트 분석은 그래프를 세우지 않는다. 입력이 통째로 주어지고 답이 정해진 모양이라
+영역마다 구조화 출력 호출 하나로 끝난다(`agent/analysis/meeting.py`·`project.py`).
+채팅은 무엇을 몇 번 부를지를 모델이 정하므로 순환이고, 순환이면 상한과 checkpoint가 따라온다.
 
 ---
 
@@ -203,73 +189,6 @@ profile당 그래프 하나이고 첫 턴에 컴파일한다. 지금은 profile 
 
 ---
 
-# 분석 그래프
-
-## 위상
-
-`sections.yml`의 블록 하나가 노드 하나다. `depends_on`이 비면 START에 달고, 비어 있는 것이
-기본이다. **누구의 의존도 아닌 노드(잎)만 END로 잇는다.**
-
-```mermaid
-flowchart TD
-    START(["START"]) --> OV["generate-overview"]
-    START --> AI["generate-action-items"]
-    START --> DC["generate-decisions"]
-    OV --> END(["END"])
-    AI --> END
-    DC --> END
-```
-
-`depends_on`을 한 줄 적는 순간 위상이 체인이 되고 전체 시간이 "가장 느린 것 하나"에서
-"사슬의 합"이 된다. 사용자는 분석이 끝날 때까지 아무것도 못 보니 그 차이가 크다.
-
-노드 이름이 상태 키(`overview`)와 다른 것은 관측 도구에서 무엇을 하는 단계인지 읽히게
-동사를 앞에 두기 때문이다.
-
-## 섹션 노드 하나
-
-노드 하나가 곧 모델 호출 하나다. 재시도와 타임아웃이 섹션마다 독립이다.
-
-```mermaid
-stateDiagram-v2
-    [*] --> 시도: RetryPolicy 진입 · max_attempts = retry + 1
-
-    시도 --> 프롬프트: attempt++ (2회차부터 WARN)
-    프롬프트 --> 모델: asyncio.timeout(timeout_seconds)
-
-    모델 --> 사용량기록: 응답
-    모델 --> 분류: 예외
-
-    사용량기록 --> 파싱: 던지기 전에 먼저 센다<br/>응답이 어떻든 부른 값은 치렀다
-    파싱 --> 분류: parsed 없음 → OutputParserException
-    파싱 --> 근거복원: parsed OK
-
-    근거복원 --> 완료: 줄 번호 → segment_id<br/>unknown · duplicated · overflowed 따로 센다
-    완료 --> [*]: sections[key] = items · mark_output()
-
-    분류 --> 시도: worth_retrying · backoff 2.0 + jitter
-    분류 --> 전체실패: 아니면 위로
-    전체실패 --> [*]
-```
-
-타임아웃을 `add_node(timeout=)`이 아니라 노드 **안에** 거는 이유는, 그쪽은 예외를 노드 밖에서
-올려서 원인을 분류할 자리에 우리가 없기 때문이다. 안에서 걸면 `retry_policy`가 보고
-재시도하고, 끝까지 실패하면 분류된 채로 올라간다.
-
-재시도 판정은 `analysis/timeouts.py`가 갖고 **원인 사슬을 따라간다.** 단
-`raise ... from None`으로 끊은 사슬은 안 따라간다 — 끊은 쪽이 "이건 저것과 무관하다"고 말한
-것이라, 그걸 세면 400이 429의 사슬을 타고 재시도된다.
-
-무엇이 재시도 대상인지는 [analysis-sequence.md의 "실패"](analysis-sequence.md)에 있다.
-
-## 예산은 어디 있나
-
-값은 [`sections.yml`](../../src/heymoa/infrastructure/config/sections.yml)이 갖는다. 섹션이
-자기 값으로 기본을 덮을 수 있고, **어느 섹션이 흔들리는지는 Langfuse가 알려준다.** 그때 그
-섹션 블록만 올리지 전체를 올리지 않는다.
-
----
-
 # 빈 곳
 
 지금 없는 것과, 없어도 되는 이유 또는 채울 신호다.
@@ -278,7 +197,7 @@ stateDiagram-v2
 |---|---|---|
 | **오케스트레이터 레벨의 반복 탈출** | provider 루프에는 `exits.is_repeating`이 있고 직결 도구에는 지문 중복 판정이 있다. **handoff 반복은 아무것도 안 막는다** — 같은 `(provider, intent, task)`를 반복 호출하면 `recursion_limit`까지 provider 루프가 매번 새로 돈다 (`prep`이 이력을 비우므로 모델은 반복을 모른다) | 턴당 handoff 호출 수가 계측에서 튀면 |
 | **전사 블록의 예산** | `history.fold_history`는 `messages`만 접는다. retriever가 붙이는 컨텍스트 블록에는 상한이 없다 | 긴 회의에서 컨텍스트 초과가 나기 시작하면 |
-| **`output_schema`** | 두 그래프 다 안 건다. 분석은 전사가, 채팅은 이력 전체가 매번 그래프 출력과 trace에 실린다 | 관측 비용이나 trace 크기가 문제되면 |
+| **`output_schema`** | 채팅 그래프가 안 건다. 이력 전체가 매번 그래프 출력과 trace에 실린다 | 관측 비용이나 trace 크기가 문제되면 |
 | **도달 불가 갈래** | `note` profile은 직결 도구가 없어 `direct_tools` 갈래가 claim할 이름이 0개다. 노드는 그래프에 남는다 | 무해하다. 그래프 그림에 죽은 노드가 보이는 것이 걸리면 |
 | **다중 승인** | `session._conclude_turn`이 `snapshot.interrupts[0]` 하나만 낸다. provider가 `parallel_tool_calls=False`라 쓰기 호출이 한 번에 하나여서 지금은 맞는다 | provider에서 병렬 호출을 켜면 **먼저 깨진다** |
 

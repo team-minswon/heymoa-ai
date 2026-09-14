@@ -1,23 +1,21 @@
 import json
 from typing import Any
 
-from heymoa.application.dto.project_analysis.input import ProjectInput, ProjectSnapshot
-from heymoa.infrastructure.rendering.meeting import meeting_content
+from heymoa.application.dto.project_analysis.input import ProjectSnapshot
+from heymoa.infrastructure.rendering.project_assignee import render_due, render_project_assignee
 
 __all__ = ["render_project"]
 
 
-def render_project(inputs: ProjectInput) -> str:
+def render_project(project: ProjectSnapshot) -> str:
     return json.dumps(
-        {
-            "project": _approved(inputs.project),
-            "meeting": meeting_content(inputs.meeting) if inputs.meeting else None,
-        },
+        {"project": _approved(project)},
         ensure_ascii=False,
         separators=(",", ":"),
     )
 
 
+# 모델 입력 한 덩어리의 모양을 한 자리에서 읽히게 두려고 쪼개지 않습니다.
 def _approved(project: ProjectSnapshot) -> dict[str, Any]:
     items = project.item_numbers()
     evidence = project.evidence_numbers()
@@ -32,8 +30,8 @@ def _approved(project: ProjectSnapshot) -> dict[str, Any]:
                 "kind": item.kind,
                 "content": item.content,
                 "task_status": item.task_status,
-                "assignee": item.assignee,
-                "due": item.due,
+                "assignee": render_project_assignee(item.assignee),
+                "due": render_due(item.due),
                 "evidence": [evidence.number_of(id_) for id_ in item.evidence],
             }
             for item in project.current_items

@@ -6,6 +6,8 @@
     "EVALUATION"
   ],
   "callbackUrl": "https://server.test/internal/v1/callbacks/meeting-analyses/0000000000001",
+  "workspaceId": "0000000000070",
+  "requestedBy": "0000000000071",
   "inputs": {
     "noteId": "0000000000068",
     "projectId": "0000000000069",
@@ -68,7 +70,8 @@
         "id": "000000000000Z",
         "sequence": 1,
         "text": "캐시를 도입하고 적용하겠습니다.",
-        "speakerId": "speaker-a"
+        "speakerId": "speaker-a",
+        "startedAtMs": 1000
       }
     ],
     "speakers": [
@@ -76,6 +79,10 @@
         "id": "speaker-a",
         "name": null
       }
-    ]
+    ],
+    "analysisDate": "2026-09-11",
+    "approvalVersion": 0,
+    "participants": [],
+    "agendas": []
   }
 }

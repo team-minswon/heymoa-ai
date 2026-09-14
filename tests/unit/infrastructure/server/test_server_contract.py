@@ -20,7 +20,6 @@ CALLED_PATHS = (
     "/internal/v1/notes/{noteId}/transcript-analysis-snapshot",
     "/internal/v1/notes/{noteId}/transcript-analysis-runs/{runId}",
     "/internal/v1/notes/{noteId}/proposal-changes",
-    "/internal/v1/callbacks/analyses/{analysisId}",
     "/internal/v1/notes/{noteId}/context",
     "/internal/v1/workspaces/{workspaceId}/notes",
 )

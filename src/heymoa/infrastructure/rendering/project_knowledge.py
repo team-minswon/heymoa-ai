@@ -26,6 +26,7 @@ from heymoa.application.dto.project_knowledge import (
 from heymoa.application.services.chat_references import ChatReferences, KnowledgeHandle
 from heymoa.infrastructure.observability.project_knowledge import record_clipped
 from heymoa.infrastructure.rendering.notes import project_label
+from heymoa.infrastructure.rendering.project_assignee import render_due, render_project_assignee
 
 __all__ = [
     "EMPTY_KNOWLEDGE",
@@ -203,8 +204,8 @@ def render_unit(
         "content": item.content,
         "current": item.current,
         "task_status": item.task_status,
-        "assignee": item.assignee,
-        "due": item.due,
+        "assignee": render_project_assignee(item.assignee),
+        "due": render_due(item.due),
         "evidence": [references.evidence.label_of(each) for each in item.evidence],
     }
 

@@ -1,14 +1,18 @@
+from datetime import date
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator, Field, StrictBool, StrictStr
 
 from heymoa.application.dto.meeting_analysis.input import (
     AppliedRange,
+    MeetingAgenda,
     MeetingInput,
+    MeetingParticipant,
     MeetingProposal,
     MeetingSpeaker,
     MeetingUtterance,
     OriginalCitation,
+    ParticipantKind,
     ProposalReference,
     SourceRead,
 )
@@ -76,9 +80,12 @@ class _MeetingUtteranceBody(Wire):
     sequence: _Positive
     text: StrictStr
     speaker_id: StrictStr | None
+    started_at_ms: _NonNegative
 
     def to_value(self) -> MeetingUtterance:
-        return MeetingUtterance(parse_tsid(self.id), self.sequence, self.text, self.speaker_id)
+        return MeetingUtterance(
+            parse_tsid(self.id), self.sequence, self.text, self.speaker_id, self.started_at_ms
+        )
 
 
 class _MeetingSpeakerBody(Wire):
@@ -87,6 +94,23 @@ class _MeetingSpeakerBody(Wire):
 
     def to_value(self) -> MeetingSpeaker:
         return MeetingSpeaker(self.id, self.name)
+
+
+class _MeetingParticipantBody(Wire):
+    type: ParticipantKind
+    id: MeetingTsid
+    name: StrictStr
+
+    def to_value(self) -> MeetingParticipant:
+        return MeetingParticipant(self.type, parse_tsid(self.id), self.name)
+
+
+class _MeetingAgendaBody(Wire):
+    agenda_id: MeetingTsid
+    content: StrictStr
+
+    def to_value(self) -> MeetingAgenda:
+        return MeetingAgenda(parse_tsid(self.agenda_id), self.content)
 
 
 class _AppliedRangeBody(Wire):
@@ -178,6 +202,10 @@ class MeetingInputBody(Wire):
     proposals: list[_MeetingProposalBody]
     utterances: list[_MeetingUtteranceBody]
     speakers: list[_MeetingSpeakerBody]
+    analysis_date: date
+    approval_version: _NonNegative
+    participants: list[_MeetingParticipantBody]
+    agendas: list[_MeetingAgendaBody]
     review_snapshot: _ReviewSnapshotBody | None = None
 
     def to_input(self) -> MeetingInput:
@@ -189,5 +217,9 @@ class MeetingInputBody(Wire):
             tuple(item.to_value() for item in self.proposals),
             tuple(item.to_value() for item in self.utterances),
             tuple(item.to_value() for item in self.speakers),
+            self.analysis_date,
+            self.approval_version,
+            tuple(item.to_value() for item in self.participants),
+            tuple(item.to_value() for item in self.agendas),
             self.review_snapshot.to_value() if self.review_snapshot is not None else None,
         )

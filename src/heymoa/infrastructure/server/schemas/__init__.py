@@ -6,11 +6,6 @@
 계약의 모양이고, application이 그것을 알면 계약이 바뀔 때마다 안쪽이 흔들리기 때문이다.
 """
 
-from heymoa.infrastructure.server.schemas.callback import (
-    AnalysisErrorBody,
-    FailedCallback,
-    SucceededCallback,
-)
 from heymoa.infrastructure.server.schemas.context import (
     NoteContextBody,
     WorkspaceNoteBody,
@@ -18,10 +13,7 @@ from heymoa.infrastructure.server.schemas.context import (
 )
 
 __all__ = [
-    "AnalysisErrorBody",
-    "FailedCallback",
     "NoteContextBody",
-    "SucceededCallback",
     "WorkspaceNoteBody",
     "WorkspaceNotesBody",
 ]

@@ -8,6 +8,7 @@ from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
 from heymoa.application.dto.meeting_analysis.progress import AnalysisProgress
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
+from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_readiness import assess_readiness
@@ -78,8 +79,8 @@ def test_빈_회의도_다른_처리_대상을_숨기지_않습니다(
     assert (assess_readiness(empty, AnalysisProgress(None, ())) is None) is (not targets)
 
 
-def test_출처_필드가_없는_기존_입력과_보관_digest를_유지합니다(meeting: MeetingInput) -> None:
-    # c071bba의 실제 SourceRead와 writer를 실행해 얻은 기존 요청의 digest입니다.
+def test_출처_필드가_없으면_입력과_보관_digest가_고정됩니다(meeting: MeetingInput) -> None:
+    # 분석 기준 날짜·참여자·사전 안건·발화 시각을 더한 입력(APP-569)에서 잰 digest입니다.
     version = input_version(meeting)
     job = MeetingAnalysisJob(
         Tsid(1),
@@ -90,11 +91,12 @@ def test_출처_필드가_없는_기존_입력과_보관_digest를_유지합니�
         CallbackTarget(
             "https://server.test/internal/v1/callbacks/meeting-analyses/0000000000001", "secret"
         ),
+        KnowledgeReader(Tsid(1), Tsid(2)),
     )
-    assert version == "799346e28ee20e45a3baad7daa6ecf0a63ff43363729ccbe92e68c2b4e5067c2"
+    assert version == "80c90b6012cb7214f2fa528dabb111f9be0bc15bdcdb3cff5de0764cba657f76"
     assert (
         sha256(snapshot_job(job)).hexdigest()
-        == "10edc2f4e4cc28c25235cc2aca9cf6f822c18fbcd633666aeb9bdf771596aea4"
+        == "34c46d7e58b3f2fb3813cda2e97262b4b748627ec6c872457e534dd9fba55651"
     )
     supplied = replace(meeting, read=replace(meeting.read, speaker_source_segment_ids=()))
     assert input_version(supplied) != version

@@ -9,12 +9,12 @@
     "body" : ""
   } ],
   "storedRequestBody" : "{\"requestId\":\"0RJATGCFKFR6Z\",\"purpose\":\"CONCEPT_SUMMARY\",\"previousRunId\":null,\"callbackUrl\":\"http://localhost:8080/internal/v1/callbacks/project-analyses/0RJATGCFKFR6Z\",\"inputs\":{\"project\":{\"projectId\":\"0RJATGCAYH87H\",\"description\":\"회의에서 합의한 업무를 추적합니다.\",\"descriptionRevision\":1,\"approvalVersion\":0,\"complete\":true,\"consistent\":true,\"items\":[],\"relations\":[],\"evidence\":[]},\"meeting\":null}}",
-  "storedCallbackBody" : "{\"requestId\":\"0RJATGCFKFR6Z\",\"runId\":\"0RJATYBDYGMNQ\",\"projectId\":\"0RJATGCAYH87H\",\"noteId\":null,\"inputVersion\":\"6f8faaf02454f4d2985ef08d162e3d306db85dd0489792ef6c411e79da3c9b5c\",\"previousRunId\":null,\"purpose\":\"CONCEPT_SUMMARY\",\"status\":\"TERMINAL\",\"outcome\":\"SUCCEEDED\",\"resultVersion\":\"0RJATYBKBNZWN\",\"result\":{\"statements\":[{\"section\":\"PURPOSE_SCOPE\",\"title\":\"프로젝트 목적\",\"explanation\":\"회의에서 합의한 업무를 추적합니다.\",\"sources\":[{\"type\":\"DESCRIPTION\",\"revision\":1}]}],\"criteria\":\"프로젝트 원본 설명을 사용한 합성 계약 검증입니다.\",\"unavailableReason\":null},\"error\":null}",
+  "storedCallbackBody" : "{\"requestId\":\"0RJATGCFKFR6Z\",\"runId\":\"0RJATYBDYGMNQ\",\"projectId\":\"0RJATGCAYH87H\",\"noteId\":null,\"inputVersion\":\"fd20bfe5b3ef5db464d2b9d20ea806c7c6cc636dbbf0b4241e1927db5d0c4b25\",\"previousRunId\":null,\"purpose\":\"CONCEPT_SUMMARY\",\"status\":\"TERMINAL\",\"outcome\":\"SUCCEEDED\",\"resultVersion\":\"0RJATYBKBNZWN\",\"result\":{\"statements\":[{\"section\":\"PURPOSE_SCOPE\",\"title\":\"프로젝트 목적\",\"explanation\":\"회의에서 합의한 업무를 추적합니다.\",\"sources\":[{\"type\":\"DESCRIPTION\",\"revision\":1}]}],\"criteria\":\"프로젝트 원본 설명을 사용한 합성 계약 검증입니다.\",\"unavailableReason\":null},\"error\":null}",
   "summaryStatus" : "SUCCEEDED",
   "lastSuccess" : {
     "requestId" : "0RJATGCFKFR6Z",
     "runId" : "0RJATYBDYGMNQ",
-    "inputVersion" : "6f8faaf02454f4d2985ef08d162e3d306db85dd0489792ef6c411e79da3c9b5c",
+    "inputVersion" : "fd20bfe5b3ef5db464d2b9d20ea806c7c6cc636dbbf0b4241e1927db5d0c4b25",
     "resultVersion" : "0RJATYBKBNZWN",
     "descriptionRevision" : 1,
     "approvalVersion" : 0,

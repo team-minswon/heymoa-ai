@@ -16,7 +16,6 @@ factory = storage.factory
 job = storage.job
 inputs = storage.inputs
 snapshot = storage.snapshot
-meeting = storage.meeting
 
 
 async def test_실제_조립의_요약_모델_출력을_PG에_보관하고_같은_callback을_보냅니다(

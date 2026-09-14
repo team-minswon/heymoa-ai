@@ -24,7 +24,7 @@ from heymoa.infrastructure.persistence.project_archive import (
     decode_result,
     encode_result,
     snapshot_job,
-    snapshot_references,
+    snapshot_project_id,
 )
 
 __all__ = ["ProjectRunRecord", "PgProjectRuns"]
@@ -107,7 +107,7 @@ class PgProjectRuns(ProjectRuns):
         async with self._sessions() as session, session.begin():
             row = await _locked(session, run_id)
             run = _decode(row)
-            run = run.record_result(owner, archive_result(run.purpose, result))
+            run = run.record_result(owner, archive_result(result))
             _store(row, run)
             return run
 
@@ -137,14 +137,12 @@ def _store(row: ProjectRunRecord, run: ProjectRun) -> None:
 
 
 def _decode(row: ProjectRunRecord) -> ProjectRun:
-    project_id, note_id = snapshot_references(row.snapshot)
     return ProjectRun(
         parse_tsid(row.request_id),
         parse_tsid(row.run_id),
         row.input_version,
         ProjectPurpose(row.purpose),
-        project_id,
-        note_id,
+        snapshot_project_id(row.snapshot),
         row.callback_url,
         parse_tsid(row.previous_run_id) if row.previous_run_id else None,
         row.snapshot,

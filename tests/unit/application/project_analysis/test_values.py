@@ -1,24 +1,20 @@
 from dataclasses import replace
+from datetime import date
 
 import pytest
 
-from heymoa.application.dto.meeting_analysis.review import ReviewReference
-from heymoa.application.dto.project_analysis.comparison import (
-    ApprovedUpdate,
-    ContentChange,
-    ReviewSupport,
-    TextChange,
-)
+from heymoa.application.dto.assignee import PersonAssignee
+from heymoa.application.dto.meeting_analysis.input import ParticipantKind
 from heymoa.application.dto.project_analysis.input import (
     ApprovedEvidence,
     ApprovedItem,
     ApprovedReference,
     ApprovedRelation,
     ProjectSnapshot,
-    TaskStatus,
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.task import TaskStatus
 
 
 @pytest.fixture
@@ -40,8 +36,8 @@ def snapshot() -> ProjectSnapshot:
         "기존 작업",
         True,
         TaskStatus.OPEN,
-        "담당 표현",
-        "다음 주",
+        PersonAssignee(ParticipantKind.USER, Tsid(8), "민수"),
+        date(2026, 9, 18),
         (evidence.id,),
     )
     relation = ApprovedRelation(
@@ -96,25 +92,6 @@ def test_업무_상태는_명제_원장_상태와_분리합니다(
         replace(snapshot.items[0], kind=kind, task_status=status)
 
 
-def test_미변경과_해제를_구별하고_상대_기한을_원문으로_보존합니다() -> None:
-    support = ReviewSupport(ReviewReference(Tsid(10), 3), (Tsid(3),))
-    unchanged = ApprovedUpdate(ApprovedReference(Tsid(5), 2), (support,))
-    changed = replace(unchanged, assignee=TextChange(None), due=TextChange("다음 주"))
-    assert (unchanged.evidence_only, changed.evidence_only, changed.assignee, changed.due) == (
-        True,
-        False,
-        TextChange(None),
-        TextChange("다음 주"),
-    )
-
-
-@pytest.mark.parametrize("content", ["", "   "])
-def test_내용을_빈_값으로_지우지_않습니다(content: str) -> None:
-    with pytest.raises(ValueError, match="해제"):
-        ContentChange(content)
-
-
-@pytest.mark.parametrize("citations", [(), (Tsid(3), Tsid(3))])
-def test_효과의_근거는_누락이나_중복을_허용하지_않습니다(citations: tuple[Tsid, ...]) -> None:
-    with pytest.raises(ValueError, match="근거"):
-        ReviewSupport(ReviewReference(Tsid(10), 3), citations)
+def test_할_일이_아닌_승인_항목에는_담당_기한을_두지_않습니다(snapshot: ProjectSnapshot) -> None:
+    with pytest.raises(ValueError, match="할 일에만"):
+        replace(snapshot.items[0], due=date(2026, 9, 18))

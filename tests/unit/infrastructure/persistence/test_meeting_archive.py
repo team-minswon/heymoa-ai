@@ -43,9 +43,9 @@ from heymoa.infrastructure.server.schemas.meeting_relation import (
     RelationReferenceBody,
     ReviewReferenceBody,
 )
+from heymoa.infrastructure.server.schemas.meeting_result_archive import parse_archived_result
 from heymoa.infrastructure.server.schemas.meeting_results import (
     MeetingSummaryBody,
-    parse_archived_result,
 )
 
 

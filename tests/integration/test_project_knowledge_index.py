@@ -1,0 +1,279 @@
+"""프로젝트 지식 색인 — 실제 Postgres + pgvector.
+
+임베딩 모델은 가짜입니다. 실제 호출은 과금됩니다.
+"""
+
+from collections.abc import AsyncIterator, Awaitable, Callable
+from dataclasses import replace
+from datetime import date
+
+import pytest
+from sqlalchemy import create_engine, text
+
+from heymoa.application.dto.assignee import PersonAssignee, SpeakerLabelAssignee
+from heymoa.application.dto.meeting_analysis.input import ParticipantKind
+from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
+from heymoa.application.identifiers.tsid import Tsid, parse_tsid
+from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.task import TaskStatus
+from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
+from heymoa.infrastructure.persistence.engine import create_session_factory
+from heymoa.infrastructure.persistence.search import PgProjectKnowledgeIndex
+from tests.factories.policies import POOL
+
+PROJECT = parse_tsid("0K9GVJT2C4Q3A")
+FIRST = parse_tsid("0K9GVJT2C4Q3B")
+SECOND = parse_tsid("0K9GVJT2C4Q3C")
+THIRD = parse_tsid("0K9GVJT2C4Q3D")
+
+
+class _Embeddings:
+    model = "fixed-embedding"
+
+    def __init__(self) -> None:
+        self.texts: list[str] = []
+        self.short = False
+        """참이면 마지막 본문의 벡터를 빼고 답합니다. 제공자가 일부만 돌려준 사례입니다."""
+        self.meanwhile: Callable[[], Awaitable[None]] | None = None
+        """첫 호출이 답하기 전에 한 번 돕니다. 임베딩하는 사이 다른 교체가 본문을 바꾼 사례입니다."""
+
+    async def aembed_documents(self, texts: list[str]) -> list[list[float]]:
+        self.texts.extend(texts)
+        if self.meanwhile is not None:
+            meanwhile, self.meanwhile = self.meanwhile, None
+            await meanwhile()
+        return [[0.1] * 1536 for _ in (texts[:-1] if self.short else texts)]
+
+    async def aembed_query(self, text: str) -> list[float]:
+        return [0.1] * 1536
+
+
+def _item(item_id: Tsid, revision: int, content: str) -> ApprovedItem:
+    return ApprovedItem(
+        ApprovedReference(item_id, revision),
+        ProposalKind.DECISION,
+        content,
+        True,
+        None,
+        None,
+        None,
+        (),
+    )
+
+
+@pytest.fixture
+async def index(schema: str) -> AsyncIterator[tuple[PgProjectKnowledgeIndex, _Embeddings]]:
+    sync = create_engine(schema)
+    with sync.begin() as conn:
+        conn.execute(text("TRUNCATE project_knowledge_index, project_knowledge_versions"))
+    sync.dispose()
+    engine = create_async_engine(schema, POOL)
+    embeddings = _Embeddings()
+    yield PgProjectKnowledgeIndex(create_session_factory(engine), embeddings, 64), embeddings
+    await engine.dispose()
+
+
+async def test_교체한_승인_버전을_기록하고_모든_항목의_임베딩을_채웁니다(
+    index: tuple[PgProjectKnowledgeIndex, _Embeddings],
+) -> None:
+    store, embeddings = index
+    await store.replace_items(
+        PROJECT, 3, (_item(FIRST, 1, "금요일에 배포한다"), _item(SECOND, 2, "배포 담당은 민수"))
+    )
+    measured = await store.measure_axes(PROJECT, ("배포",))
+    assert (
+        await store.load_version(PROJECT),
+        embeddings.texts[:2],
+        [axes.semantic is not None for axes in measured[0]],
+    ) == (3, ["금요일에 배포한다", "배포 담당은 민수"], [True, True])
+
+
+async def test_사라진_항목은_지우고_revision이_바뀐_항목만_다시_임베딩합니다(
+    index: tuple[PgProjectKnowledgeIndex, _Embeddings],
+) -> None:
+    store, embeddings = index
+    await store.replace_items(
+        PROJECT,
+        3,
+        (
+            _item(FIRST, 1, "금요일에 배포한다"),
+            _item(SECOND, 2, "배포 담당은 민수"),
+            _item(THIRD, 1, "회고는 격주로 한다"),
+        ),
+    )
+    embeddings.texts.clear()
+    await store.replace_items(
+        PROJECT, 4, (_item(FIRST, 1, "금요일에 배포한다"), _item(SECOND, 3, "배포 담당은 영희"))
+    )
+    replaced = list(embeddings.texts)
+    measured = await store.measure_axes(PROJECT, ("배포",))
+    assert (replaced, [axes.reference for axes in measured[0]]) == (
+        ["배포 담당은 영희"],
+        [ApprovedReference(FIRST, 1), ApprovedReference(SECOND, 3)],
+    )
+
+
+async def test_제공자가_벡터를_덜_주면_실패하고_승인_버전을_기록하지_않습니다(
+    index: tuple[PgProjectKnowledgeIndex, _Embeddings],
+) -> None:
+    store, embeddings = index
+    embeddings.short = True
+    with pytest.raises(ValueError):
+        await store.replace_items(
+            PROJECT, 3, (_item(FIRST, 1, "금요일에 배포한다"), _item(SECOND, 2, "배포 담당은 민수"))
+        )
+    assert await store.load_version(PROJECT) is None
+
+
+async def test_벡터_수가_본문_수와_다르면_어느_본문의_임베딩도_적지_않습니다(
+    index: tuple[PgProjectKnowledgeIndex, _Embeddings],
+) -> None:
+    """앞에서부터 짝지어 적으면 빠진 벡터가 어느 본문 것이었는지와 무관하게 벡터가 엇갈려 붙습니다."""
+    store, embeddings = index
+    embeddings.short = True
+    with pytest.raises(ValueError):
+        await store.replace_items(
+            PROJECT, 3, (_item(FIRST, 1, "금요일에 배포한다"), _item(SECOND, 2, "배포 담당은 민수"))
+        )
+    embeddings.short = False
+    measured = await store.measure_axes(PROJECT, ("배포",))
+    assert [axes.semantic for axes in measured[0]] == [None, None]
+
+
+async def test_덜_채운_승인_버전을_같은_버전으로_다시_교체하면_기록합니다(
+    index: tuple[PgProjectKnowledgeIndex, _Embeddings],
+) -> None:
+    store, embeddings = index
+    items = (_item(FIRST, 1, "금요일에 배포한다"), _item(SECOND, 2, "배포 담당은 민수"))
+    embeddings.short = True
+    with pytest.raises(ValueError):
+        await store.replace_items(PROJECT, 3, items)
+    embeddings.short = False
+    await store.replace_items(PROJECT, 3, items)
+    assert await store.load_version(PROJECT) == 3
+
+
+async def test_더_새_승인_버전으로_바뀐_색인은_늦게_온_옛_교체가_되돌리지_않습니다(
+    index: tuple[PgProjectKnowledgeIndex, _Embeddings],
+) -> None:
+    store, _ = index
+    newer = _item(FIRST, 1, "금요일에 배포한다")
+    await store.replace_items(PROJECT, 4, (newer,))
+    await store.replace_items(PROJECT, 3, ())
+    assert (
+        await store.load_version(PROJECT),
+        await store.load_items(PROJECT, (newer.reference,)),
+    ) == (4, (newer,))
+
+
+async def test_임베딩하는_사이_본문이_바뀐_항목은_옛_벡터를_물지_않고_새_본문으로_다시_삽니다(
+    index: tuple[PgProjectKnowledgeIndex, _Embeddings], schema: str
+) -> None:
+    store, embeddings = index
+
+    async def change_content() -> None:
+        sync = create_engine(schema)
+        with sync.begin() as conn:
+            conn.execute(
+                text(
+                    "UPDATE project_knowledge_index SET content = '토요일에 배포한다', revision = 2 "
+                    "WHERE item_id = :item_id"
+                ),
+                {"item_id": str(FIRST)},
+            )
+        sync.dispose()
+
+    embeddings.meanwhile = change_content
+    await store.replace_items(PROJECT, 3, (_item(FIRST, 1, "금요일에 배포한다"),))
+    assert embeddings.texts == ["금요일에 배포한다", "토요일에 배포한다"]
+
+
+async def test_항목이_모두_사라진_승인_버전은_색인을_비우고_버전을_기록합니다(
+    index: tuple[PgProjectKnowledgeIndex, _Embeddings],
+) -> None:
+    store, _ = index
+    await store.replace_items(PROJECT, 3, (_item(FIRST, 1, "금요일에 배포한다"),))
+    await store.replace_items(PROJECT, 4, ())
+    assert (
+        await store.load_items(PROJECT, (ApprovedReference(FIRST, 1),)),
+        await store.load_version(PROJECT),
+    ) == ((), 4)
+
+
+async def test_항목이_없는_프로젝트는_질의를_임베딩하지_않습니다(
+    index: tuple[PgProjectKnowledgeIndex, _Embeddings],
+) -> None:
+    store, embeddings = index
+    assert (await store.measure_axes(PROJECT, ("배포",)), embeddings.texts) == (((),), [])
+
+
+async def test_읽은_항목은_할_일_상태와_근거를_그대로_돌려주고_없는_참조는_뺍니다(
+    index: tuple[PgProjectKnowledgeIndex, _Embeddings],
+) -> None:
+    store, _ = index
+    task = ApprovedItem(
+        ApprovedReference(THIRD, 2),
+        ProposalKind.ACTION_ITEM,
+        "배포 스크립트 정리",
+        True,
+        TaskStatus.OPEN,
+        PersonAssignee(ParticipantKind.USER, SECOND, "민수"),
+        date(2026, 9, 18),
+        (FIRST,),
+    )
+    await store.replace_items(PROJECT, 3, (_item(FIRST, 1, "금요일에 배포한다"), task))
+    loaded = await store.load_items(
+        PROJECT, (ApprovedReference(THIRD, 2), ApprovedReference(FIRST, 9))
+    )
+    assert loaded == (task,)
+
+
+async def test_교체가_끝나기_전에_다른_교체가_행을_바꾸면_앞_교체는_승인_버전을_기록하지_않습니다(
+    index: tuple[PgProjectKnowledgeIndex, _Embeddings],
+) -> None:
+    store, embeddings = index
+
+    async def replace_newer() -> None:
+        await store.replace_items(PROJECT, 4, (_item(SECOND, 1, "배포 담당은 민수"),))
+
+    embeddings.meanwhile = replace_newer
+    await store.replace_items(PROJECT, 3, (_item(FIRST, 1, "금요일에 배포한다"),))
+    assert await store.load_version(PROJECT) == 4
+
+
+async def test_회의_라벨_담당도_그대로_돌려줍니다(
+    index: tuple[PgProjectKnowledgeIndex, _Embeddings],
+) -> None:
+    store, _ = index
+    task = ApprovedItem(
+        ApprovedReference(THIRD, 1),
+        ProposalKind.ACTION_ITEM,
+        "회고 정리",
+        True,
+        TaskStatus.OPEN,
+        SpeakerLabelAssignee(FIRST, "S1"),
+        None,
+        (),
+    )
+    await store.replace_items(PROJECT, 3, (task,))
+    assert await store.load_items(PROJECT, (task.reference,)) == (task,)
+
+
+async def test_담당과_기한만_바뀐_할_일을_교체하면_새_담당과_기한을_돌려줍니다(
+    index: tuple[PgProjectKnowledgeIndex, _Embeddings],
+) -> None:
+    store, _ = index
+    before = ApprovedItem(
+        ApprovedReference(THIRD, 1),
+        ProposalKind.ACTION_ITEM,
+        "회고 정리",
+        True,
+        TaskStatus.OPEN,
+        PersonAssignee(ParticipantKind.GUEST, SECOND, "민수"),
+        date(2026, 9, 18),
+        (),
+    )
+    after = replace(before, assignee=SpeakerLabelAssignee(FIRST, "S2"), due=date(2026, 9, 25))
+    await store.replace_items(PROJECT, 3, (before,))
+    await store.replace_items(PROJECT, 4, (after,))
+    assert await store.load_items(PROJECT, (after.reference,)) == (after,)

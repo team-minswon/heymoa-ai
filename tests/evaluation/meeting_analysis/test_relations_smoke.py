@@ -10,6 +10,7 @@
 """
 
 import json
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -43,8 +44,11 @@ pytestmark = pytest.mark.parametrize("path", CASES, ids=IDS)
 
 def load_input(path: Path) -> MeetingInput:
     raw = json.loads(path.read_text(encoding="utf-8"))
+    # 굳힌 전사에 발화 시각이 없어 순번으로 채웁니다. 관계 판정은 시각을 읽지 않습니다.
     utterances = tuple(
-        MeetingUtterance(parse_tsid(u["id"]), u["sequence"], u["text"], u["speaker"])
+        MeetingUtterance(
+            parse_tsid(u["id"]), u["sequence"], u["text"], u["speaker"], u["sequence"] * 1000
+        )
         for u in raw["utterances"]
     )
     speakers = tuple(
@@ -85,6 +89,10 @@ def load_input(path: Path) -> MeetingInput:
         proposals=proposals,
         utterances=utterances,
         speakers=speakers,
+        analysis_date=date(2026, 9, 11),
+        approval_version=0,
+        participants=(),
+        agendas=(),
     )
 
 

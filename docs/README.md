@@ -14,7 +14,6 @@
 | 알고 싶은 것 | 어디 |
 |---|---|
 | 시스템이 어떻게 생겼나, 레이어와 폴더는 무엇인가 | [design/architecture.md](design/architecture.md) |
-| 분석 요청 하나가 어떤 순서로 도나 | [design/analysis-sequence.md](design/analysis-sequence.md) |
 | 실시간 lane 이 어떤 순서로 돌고 어디서 상태가 바뀌나, 효율은 | [design/live-lane.md](design/live-lane.md) |
 | 그래프 노드가 어떻게 이어져 있나, 어디서 멈추나 | [design/agent-graphs.md](design/agent-graphs.md) |
 | 테이블과 마이그레이션 | [design/erd.md](design/erd.md) |
@@ -45,9 +44,8 @@ flowchart LR
 | 문서 | 무엇 |
 |---|---|
 | [architecture.md](design/architecture.md) | 3-서비스 구도, 우리가 여는 엔드포인트, 레이어와 모듈 배치, 설정 영역 |
-| [analysis-sequence.md](design/analysis-sequence.md) | 접수부터 callback까지의 순서와 그 자리에 사는 클래스들 |
 | [live-lane.md](design/live-lane.md) | 분류 루프·피드 루프의 클래스 사슬, attempt 상태 규칙, tick 당 왕복 수와 아직 어긋난 자리 |
-| [agent-graphs.md](design/agent-graphs.md) | 채팅·분석 그래프의 위상과 상태 전이, 어디서 멈추나, 지금 빈 곳 |
+| [agent-graphs.md](design/agent-graphs.md) | 채팅 그래프의 위상과 상태 전이, 어디서 멈추나, 지금 빈 곳 |
 | [erd.md](design/erd.md) | `analysis_results` · `transcript_units` · `candidate_index` · checkpoint 테이블, 마이그레이션 아홉 |
 | [serving.md](design/serving.md) | uvicorn 단독을 고른 이유, 배포 종료 코드, 프롬프트를 배포가 같이 올리는 이유 |
 | [gates.md](design/gates.md) | 편집·커밋·CI·리뷰·배포에서 막는 지점 전부, 우회로, 과한 곳과 빈 곳 |

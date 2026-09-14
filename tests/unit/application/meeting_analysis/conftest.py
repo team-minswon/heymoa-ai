@@ -1,4 +1,5 @@
 import json
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -53,8 +54,18 @@ def meeting() -> MeetingInput:
         ),
         proposals=proposals,
         utterances=tuple(
-            MeetingUtterance(Tsid(item["id"]), item["sequence"], item["text"], item["speaker_id"])
+            MeetingUtterance(
+                Tsid(item["id"]),
+                item["sequence"],
+                item["text"],
+                item["speaker_id"],
+                item["started_at_ms"],
+            )
             for item in data["utterances"]
         ),
         speakers=(MeetingSpeaker("speaker-a", None),),
+        analysis_date=date(2026, 9, 11),
+        approval_version=0,
+        participants=(),
+        agendas=(),
     )

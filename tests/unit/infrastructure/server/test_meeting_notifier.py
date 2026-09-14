@@ -283,7 +283,13 @@ async def test_정상_빈_관계와_평가_불가를_실패와_구별합니다(r
     )
     body = json.loads((await _deliver(replace(run, results=(relations, evaluation))))[0].content)
     assert [item["status"] for item in body["regions"]] == ["SUCCEEDED", "SUCCEEDED"]
-    assert body["regions"][0]["result"] == {"contexts": [], "relations": []}
+    assert body["regions"][0]["result"] == {
+        "contexts": [],
+        "relations": [],
+        "assignments": [],
+        "projectRelations": [],
+        "taskChanges": [],
+    }
     assert body["regions"][1]["result"]["observations"] == []
     assert body["regions"][1]["result"]["unavailableReason"] == "평가할 근거가 없습니다."
 

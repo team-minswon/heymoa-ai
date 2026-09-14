@@ -6,7 +6,6 @@
 임베딩 모델은 가짜입니다. 실제 OpenAI는 안 부릅니다 — 과금됩니다.
 """
 
-import json
 from collections.abc import AsyncIterator, Iterator
 
 import pytest
@@ -26,7 +25,6 @@ from heymoa.infrastructure.persistence.search import (
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import FakeEmbeddings
 from tests.factories.policies import POOL
-from tests.integration.conftest import chat_app
 
 EMBEDDING = load_policies().gateway.embedding
 INDEXING = load_policies().indexing
@@ -212,64 +210,6 @@ async def test_청크_시각과_발화가_그대로_저장된다(
     assert rows[0][0] == 0
     assert rows[1][0] > 0
     assert all(r[1] > 0 for r in rows)
-
-
-async def test_앱이_색인을_분석에_실제로_문다(embeddings_db: str, valkey_url: str) -> None:
-    """**여기가 배선의 나머지 절반입니다.**
-
-    `app.py`에서 `LangGraphAnalyzer(...)`의 `embedder` 인자를 지워도 다른 테스트는 전부
-    초록입니다 — `embedder`가 optional이라 mypy도 못 잡습니다. 그래서 **analyzer를 안
-    갈아끼우고** 실제 그래프를 태워 행이 쌓이는지 봅니다.
-    """
-    import httpx
-    from httpx import ASGITransport, AsyncClient
-    from langchain_core.messages import AIMessage
-
-    from tests.doubles.models import StructuredChatModel
-
-    callbacks: list[dict[str, object]] = []
-
-    def server(request: httpx.Request) -> httpx.Response:
-        callbacks.append(json.loads(request.content))
-        return httpx.Response(204)
-
-    engine = create_async_engine(embeddings_db, POOL)
-    # analyzer는 안 갈아끼웁니다. 실제 그래프가 돌아야 배선이 검증됩니다.
-    app = chat_app(
-        embeddings_db,
-        StructuredChatModel(messages=iter([AIMessage(content="요약입니다")] * 10)),
-        valkey_url=valkey_url,
-        embeddings=FakeEmbeddings(),
-        callback=httpx.MockTransport(server),
-    )
-
-    async with app.router.lifespan_context(app):
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://ai") as client:
-            response = await client.post(
-                "/internal/v1/analyses",
-                json={
-                    "analysisId": "0K9GVJT2C4Q19",
-                    "noteId": NOTE_ID,
-                    "callbackUrl": "http://server/internal/v1/callbacks/analyses/0K9GVJT2C4Q19",
-                    "segments": [
-                        {
-                            "segmentId": str(s.segment_id),
-                            "text": s.text,
-                            "startMs": s.start_ms,
-                            "endMs": s.end_ms,
-                        }
-                        for s in _segments(8)
-                    ],
-                },
-            )
-            assert response.status_code == 202
-        # `BackgroundTasks`가 응답 뒤에 돕니다. 여기 오면 이미 끝났습니다.
-
-    stored = await _count(create_session_factory(engine), NOTE_ID)
-    await engine.dispose()
-
-    assert stored > 1, "앱이 색인을 분석에 안 물렸습니다"
-    assert callbacks and callbacks[0]["status"] == "SUCCEEDED"
 
 
 async def test_같은_노트에_두_분석이_동시에_와도_최신이_남는다(embeddings_db: str) -> None:

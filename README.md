@@ -2,7 +2,7 @@
 
 heymoa의 AI 서비스. FastAPI + LangGraph, **내부 전용** — heymoa-server만 호출한다.
 
-1. `POST /internal/v1/analyses` — 전사 분석 (202 + callback)
+1. `POST /internal/v1/meeting-analyses` — 회의 뒤 분석 (202 + callback)
 2. `POST /internal/v1/agent-chats/{chatId}/messages` — agent 채팅 (SSE 스트리밍)
 3. `POST /internal/v1/agent-chats/{chatId}/approvals/{approvalId}/resolve` — 쓰기 도구 승인·거절 (SSE 재개 스트림)
 
@@ -33,39 +33,9 @@ uv run uvicorn heymoa.main:app --reload            # http://localhost:8000
 
 문서는 <http://localhost:8000/docs>, liveness는 `curl localhost:8000/health`.
 
-### 분석 한 번 돌려보기
-
-결과는 응답이 아니라 `callbackUrl`로 간다. 받을 곳을 먼저 열어둔다.
-
-```bash
-nc -l 9000                     # 별도 탭. 콜백 POST가 그대로 찍힌다
-```
-
-```bash
-curl -X POST localhost:8000/internal/v1/analyses \
-  -H 'Content-Type: application/json' \
-  -d '{
-    "analysisId": "01JABCDEFGHIJ",
-    "noteId": "01JKLMNOPQRST",
-    "callbackUrl": "http://localhost:9000/internal/v1/callbacks/analyses/01JABCDEFGHIJ",
-    "participants": ["민수"],
-    "segments": [{"text": "배포 스크립트 고치자", "startMs": 0, "endMs": 1200, "speaker": "민수"}]
-  }'
-```
-
-즉시 `202 {"analysisId": ..., "status": "ACCEPTED"}`가 오고, 몇 초 뒤 `nc` 쪽에 결과가 찍힌다.
-`analysisId`는 멱등성 키다 — 같은 값으로 다시 부르면 LLM을 다시 돌리지 않고 보관된 결과를 재발송한다.
-
 ### 무슨 일이 있었는지 보기
 
-로그는 서비스 흐름을 본다 — 접수·완료·실패. `analysis_id`로 이어진다.
-
-```
-2026-07-31 21:40:11 INFO  heymoa.presentation.api.v1.analyses  분석을 접수했습니다: analysis_id=01JABC ...
-2026-07-31 21:40:38 INFO  heymoa.application.services.transcript_analysis  분석을 마쳤습니다: analysis_id=01JABC elapsed=12.3s ...
-```
-
-접수 직후 응답이 나가고 분석은 그 뒤에 돈다. 그래서 `elapsed`는 분석에만 걸린 시간이다.
+로그는 서비스 흐름을 본다 — 접수·완료·실패. 회의 분석은 `run_id`로 이어진다.
 레벨은 `LOG_LEVEL`로 바꾼다.
 
 그래프 안에서 무슨 일이 있었는지(노드별 소요·토큰, 상태 전이)는 Langfuse가 본다.
@@ -78,8 +48,8 @@ LANGFUSE_BASE_URL=https://cloud.langfuse.com
 LANGFUSE_ENVIRONMENT=development
 ```
 
-Langfuse에서 `run_key`로 찾는다 — 로그의 `analysis_id`와 같은 값이다.
-`feature`는 `analysis`(분석)와 `chat`(agent 채팅)을 가른다.
+Langfuse에서 `run_key`로 찾는다 — 회의·프로젝트 분석은 로그의 `run_id`와 같은 값이다.
+`feature`는 `meeting_relations`처럼 분석 영역마다 갈리고 `chat`(agent 채팅)과 구분된다.
 **켜면 전사 원문과 요약이 Langfuse로 나간다.** 운영 도입은 그 판단이 끝난 뒤에 한다.
 
 ## 테스트

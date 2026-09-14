@@ -9,7 +9,6 @@ from typing import Any
 
 from fastapi import FastAPI
 
-from heymoa.application.dto.analysis_job import AnalysisJob
 from heymoa.application.policies.callback import TrustedOrigins
 from heymoa.application.services.turn_runs import TurnRuns
 from heymoa.presentation.app import create_app
@@ -18,28 +17,14 @@ from heymoa.presentation.schemas.events import entry_of
 from heymoa.presentation.services import Services
 from tests.doubles.ports import Stream
 
-__all__ = ["Analyze", "SERVER_ORIGIN", "app_with"]
+__all__ = ["SERVER_ORIGIN", "app_with"]
 
 SERVER_ORIGIN = "http://server"
 TOKEN = "internal-token"  # noqa: S105 — 테스트용 자리표시자입니다
 
 
-class Analyze:
-    """분석 서비스 자리입니다. 맡은 잡만 쌓습니다."""
-
-    def __init__(self, breaks: bool = False) -> None:
-        self.jobs: list[AnalysisJob] = []
-        self.breaks = breaks
-
-    async def __call__(self, job: AnalysisJob) -> None:
-        if self.breaks:
-            raise RuntimeError("분석이 죽었습니다")
-        self.jobs.append(job)
-
-
 def app_with(
     *,
-    analyze: Any = None,
     chat: Any = None,
     meeting_analysis: Any = None,
     project_analysis: Any = None,
@@ -52,7 +37,6 @@ def app_with(
     맡기면 라우트가 빈 상태를 봅니다. 조립이 서비스를 어떻게 채우는지는 여기 관심이 아닙니다.
     """
     services = Services(
-        analyze=analyze or Analyze(),  # type: ignore[arg-type]
         chat=chat,
         meeting_analysis=meeting_analysis,
         project_analysis=project_analysis,

@@ -1,8 +1,10 @@
+from datetime import date
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator, Field, StrictBool, StrictStr
 
-from heymoa.application.dto.meeting_analysis.input import ProposalReference
+from heymoa.application.dto.assignee import PersonAssignee, SpeakerLabelAssignee
+from heymoa.application.dto.meeting_analysis.input import ParticipantKind, ProposalReference
 from heymoa.application.dto.project_analysis.input import (
     ApprovedEvidence,
     ApprovedItem,
@@ -10,12 +12,11 @@ from heymoa.application.dto.project_analysis.input import (
     ApprovedRelation,
     ProjectInput,
     ProjectSnapshot,
-    TaskStatus,
 )
 from heymoa.application.identifiers.tsid import CANONICAL_TSID, parse_tsid, validate_tsid_wire
 from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.presentation.schemas.base import Wire
-from heymoa.presentation.schemas.meeting_input import MeetingInputBody
 
 __all__ = ["ProjectInputBody", "ProjectTsid"]
 
@@ -62,14 +63,38 @@ class _ApprovedEvidenceBody(Wire):
         )
 
 
+class _PersonAssigneeBody(Wire):
+    type: Literal["USER", "GUEST"]
+    id: ProjectTsid
+    name: Annotated[StrictStr, Field(min_length=1)]
+
+    def to_value(self) -> PersonAssignee:
+        return PersonAssignee(ParticipantKind(self.type), parse_tsid(self.id), self.name)
+
+
+class _SpeakerLabelAssigneeBody(Wire):
+    type: Literal["SPEAKER_LABEL"]
+    note_id: ProjectTsid
+    label: Annotated[StrictStr, Field(min_length=1)]
+
+    def to_value(self) -> SpeakerLabelAssignee:
+        return SpeakerLabelAssignee(parse_tsid(self.note_id), self.label)
+
+
+type _ProjectAssigneeBody = Annotated[
+    _PersonAssigneeBody | _SpeakerLabelAssigneeBody, Field(discriminator="type")
+]
+
+
 class _ApprovedItemBody(Wire):
     reference: _ApprovedReferenceBody
     kind: ProposalKind
     content: StrictStr
     current: StrictBool
     task_status: TaskStatus | None
-    assignee_text: StrictStr | None
-    due_text: StrictStr | None
+    assignee: _ProjectAssigneeBody | None = None
+    """서버는 null 일 때 키를 뺄 수 있어 빠진 키를 null 과 같게 읽습니다."""
+    due: date | None = None
     evidence: list[ProjectTsid]
 
     def to_value(self) -> ApprovedItem:
@@ -79,8 +104,8 @@ class _ApprovedItemBody(Wire):
             self.content,
             self.current,
             self.task_status,
-            self.assignee_text,
-            self.due_text,
+            None if self.assignee is None else self.assignee.to_value(),
+            self.due,
             tuple(parse_tsid(item) for item in self.evidence),
         )
 
@@ -137,10 +162,6 @@ class _ProjectSnapshotBody(Wire):
 
 class ProjectInputBody(Wire):
     project: _ProjectSnapshotBody
-    meeting: MeetingInputBody | None
 
     def to_input(self) -> ProjectInput:
-        return ProjectInput(
-            self.project.to_value(),
-            self.meeting.to_input() if self.meeting is not None else None,
-        )
+        return ProjectInput(self.project.to_value())

@@ -25,24 +25,36 @@ from heymoa.infrastructure.rendering.meeting import render_meeting
 
 
 class Model:
-    def __init__(self, output: dict[str, Any], *, pause: bool = False):
+    def __init__(
+        self,
+        output: dict[str, Any],
+        *,
+        pause: bool = False,
+        replies: dict[str, dict[str, Any]] | None = None,
+    ):
         self.output = output
         self.pause = pause
+        self.replies = replies or {}
+        """출력 스키마 이름별 응답입니다. 한 영역이 호출을 여럿 부를 때 씁니다. 없는 이름은 `output` 입니다."""
         self.messages: list[Any] = []
+        self.sent: dict[str, list[Any]] = {}
+        """출력 스키마 이름별 마지막 입력입니다. `messages` 는 어느 호출이든 마지막 입력입니다."""
         self.options: dict[str, Any] = {}
 
     def with_structured_output(self, schema: Any, **options: Any) -> RunnableLambda[Any, Any]:
         self.options = options
+        name = schema["name"] if isinstance(schema, dict) else schema.__name__
+        output = self.replies.get(name, self.output)
 
         async def invoke(messages: list[Any]) -> dict[str, Any]:
-            self.messages = messages
+            self.messages = self.sent[name] = messages
             if self.pause:
                 await asyncio.Event().wait()
             try:
                 parsed = (
-                    json.loads(json.dumps(self.output))
+                    json.loads(json.dumps(output))
                     if isinstance(schema, dict)
-                    else schema.model_validate(self.output)
+                    else schema.model_validate(output)
                 )
             except ValueError as error:
                 return {"raw": AIMessage(content=""), "parsed": None, "parsing_error": error}

@@ -11,6 +11,7 @@ from heymoa.application.dto.meeting_analysis.review import AnalysisReference
 from heymoa.application.dto.meeting_analysis.summary import MeetingCluster, SummaryInput
 from heymoa.application.services.meeting_references import label_of
 from heymoa.application.services.meeting_skeleton import build_skeleton
+from heymoa.infrastructure.rendering.meeting_transcript import render_speakers
 
 __all__ = ["render_summary_input", "summary_content"]
 
@@ -19,6 +20,7 @@ def render_summary_input(inputs: SummaryInput) -> str:
     return json.dumps(summary_content(inputs), ensure_ascii=False, separators=(",", ":"))
 
 
+# 모델 입력 한 덩어리의 모양을 한 자리에서 읽히게 두려고 쪼개지 않습니다.
 def summary_content(inputs: SummaryInput) -> dict[str, Any]:
     meeting = inputs.meeting
     relations = {(r.source, r.target, r.kind): r for r in inputs.relations.relations}
@@ -102,7 +104,5 @@ def summary_content(inputs: SummaryInput) -> dict[str, Any]:
 
     return {
         "clusters": [cluster(item) for item in inputs.clustering.clusters],
-        "speakers": [
-            {"number": speakers.number_of(item.id), "name": item.name} for item in meeting.speakers
-        ],
+        "speakers": render_speakers(meeting),
     }

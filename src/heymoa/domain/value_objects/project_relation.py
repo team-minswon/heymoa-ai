@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.task import TaskStatus
 
 __all__ = ["ProjectRelationKind"]
 
@@ -10,6 +11,10 @@ __all__ = ["ProjectRelationKind"]
 class ProjectRelationDefinition:
     label: str
     version: int = 1
+    ends_target: bool = False
+    """옛 노드를 끝내자는 관계입니다. 서버는 종류를 해석하지 않고 이 표시로 대체 제안을 보입니다."""
+    task_status: TaskStatus | None = None
+    """도착 할 일을 이 상태로 바꾸자는 관계입니다."""
 
 
 class ProjectRelationKind(StrEnum):
@@ -39,13 +44,26 @@ class ProjectRelationKind(StrEnum):
             return source is target and target in (ProposalKind.DECISION, ProposalKind.ACTION_ITEM)
         return source is ProposalKind.DECISION and target is ProposalKind.DECISION
 
+    def is_ending(self, target: ProposalKind) -> bool:
+        """도착 노드를 끝내자는 관계인가입니다. 도착이 할 일이면 끝내지 않고 상태 변경으로 갑니다."""
+        return self.definition.ends_target and target is not ProposalKind.ACTION_ITEM
+
+    @property
+    def task_status(self) -> TaskStatus | None:
+        """도착 할 일을 이 상태로 바꾸자는 관계면 그 상태입니다."""
+        return self.definition.task_status
+
 
 _DEFINITIONS = {
-    ProjectRelationKind.REPLACES: ProjectRelationDefinition("대체"),
+    ProjectRelationKind.REPLACES: ProjectRelationDefinition("대체", ends_target=True),
     ProjectRelationKind.COEXISTS: ProjectRelationDefinition("공존"),
     ProjectRelationKind.CONFLICTS_WITH: ProjectRelationDefinition("충돌"),
-    ProjectRelationKind.REFINES: ProjectRelationDefinition("보강"),
-    ProjectRelationKind.COMPLETES: ProjectRelationDefinition("완료"),
-    ProjectRelationKind.CANCELS: ProjectRelationDefinition("취소"),
+    ProjectRelationKind.REFINES: ProjectRelationDefinition("보강", ends_target=True),
+    ProjectRelationKind.COMPLETES: ProjectRelationDefinition(
+        "완료", task_status=TaskStatus.COMPLETED
+    ),
+    ProjectRelationKind.CANCELS: ProjectRelationDefinition(
+        "취소", task_status=TaskStatus.CANCELLED
+    ),
     ProjectRelationKind.MENTIONS: ProjectRelationDefinition("재언급"),
 }

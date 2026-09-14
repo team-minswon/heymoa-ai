@@ -1,25 +1,27 @@
-import json
-from typing import Annotated, Any
+from datetime import date
+from typing import Annotated, Literal
 
 from pydantic import ConfigDict, Field
+from pydantic.json_schema import SkipJsonSchema
 
-from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, EvaluationAxis
-from heymoa.application.dto.meeting_analysis.run import ArchivedRegion
+from heymoa.application.dto.meeting_analysis.input import ParticipantKind
+from heymoa.application.dto.meeting_analysis.result import EvaluationAxis
 from heymoa.domain.value_objects.meeting_relation import RelationJudgment
 from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.server.schemas.base import ServerBody
 from heymoa.infrastructure.server.schemas.meeting_relation import (
     MeetingRelationBody,
     RelationReferenceBody,
     ReviewReferenceBody,
 )
+from heymoa.infrastructure.server.schemas.project_results import ApprovedReferenceBody
 from heymoa.infrastructure.server.schemas.wire import TsidWire
 
 __all__ = [
     "MeetingRelationsBody",
     "MeetingEvaluationBody",
     "MeetingSummaryBody",
-    "parse_archived_result",
 ]
 
 type _Reference = RelationReferenceBody | ReviewReferenceBody
@@ -33,10 +35,83 @@ class _ContextAdditionBody(ServerBody):
     judgment: RelationJudgment
 
 
+class _SpeakerAssigneeBody(ServerBody):
+    model_config = ConfigDict(extra="forbid")
+    type: Literal["SPEAKER"]
+    speaker_id: str = Field(min_length=1)
+
+
+class _ParticipantAssigneeBody(ServerBody):
+    model_config = ConfigDict(extra="forbid")
+    type: Literal["PARTICIPANT"]
+    participant_type: ParticipantKind
+    id: TsidWire
+
+
+type _Assignee = _SpeakerAssigneeBody | _ParticipantAssigneeBody
+
+
+class _AssignmentBody(ServerBody):
+    model_config = ConfigDict(extra="forbid")
+    proposal: _Reference
+    assignee: _Assignee | None
+    assignee_candidates: list[_Assignee]
+    due: date | None
+    due_candidates: list[date]
+    citations: list[TsidWire]
+
+
+class _ProjectRelationBody(ServerBody):
+    model_config = ConfigDict(extra="forbid")
+    source: _Reference
+    target: ApprovedReferenceBody
+    kind: Annotated[str, Field(strict=True, pattern=r"^[A-Z][A-Z0-9_]*$")]
+    label: str = Field(min_length=1)
+    definition_version: Annotated[int, Field(strict=True, gt=0)]
+    judgment: RelationJudgment
+    ends_target: bool
+    reason: str = Field(min_length=1)
+    conditions: Annotated[str, Field(min_length=1)] | None
+    citations: list[TsidWire]
+    approved_evidence: list[TsidWire]
+
+
+class _AssigneeChangeBody(ServerBody):
+    model_config = ConfigDict(extra="forbid")
+    value: _Assignee | None
+
+
+class _DueChangeBody(ServerBody):
+    model_config = ConfigDict(extra="forbid")
+    value: date | None
+
+
+def _is_unchanged(value: object) -> bool:
+    return value is None
+
+
+class _TaskChangeBody(ServerBody):
+    """적지 않은 필드는 미변경이라 보내지 않습니다. 계약에서 세 필드는 null 을 받지 않습니다."""
+
+    model_config = ConfigDict(extra="forbid")
+    proposal: _Reference
+    target: ApprovedReferenceBody
+    status: TaskStatus | SkipJsonSchema[None] = Field(default=None, exclude_if=_is_unchanged)
+    assignee: _AssigneeChangeBody | SkipJsonSchema[None] = Field(
+        default=None, exclude_if=_is_unchanged
+    )
+    due: _DueChangeBody | SkipJsonSchema[None] = Field(default=None, exclude_if=_is_unchanged)
+    reason: str = Field(min_length=1)
+    citations: list[TsidWire]
+
+
 class MeetingRelationsBody(ServerBody):
     model_config = ConfigDict(extra="forbid")
     contexts: list[_ContextAdditionBody]
     relations: list[MeetingRelationBody]
+    assignments: list[_AssignmentBody]
+    project_relations: list[_ProjectRelationBody]
+    task_changes: list[_TaskChangeBody]
 
 
 class _EvaluationObservationBody(ServerBody):
@@ -148,72 +223,3 @@ class MeetingSummaryBody(ServerBody):
     headline: _ClusterSentenceBody | None
     lead: list[_ClusterSentenceBody]
     paragraphs: list[_SummaryParagraphBody]
-
-
-def parse_archived_result(
-    archived: ArchivedRegion,
-) -> MeetingRelationsBody | MeetingEvaluationBody | MeetingSummaryBody:
-    """보관 형식만 옮깁니다. 현재 관계 enum이나 모델로 과거 결과를 다시 판정하지 않습니다."""
-    if archived.body is None:
-        raise ValueError("성공 결과의 보관 본문이 없습니다")
-    value = json.loads(archived.body)
-    if not isinstance(value, dict):
-        raise ValueError("보관 본문이 객체가 아닙니다")
-    has_version = "format_version" in value
-    version = value.pop("format_version", None)
-    if has_version and (type(version) is not int or version != 1):
-        raise ValueError("지원하지 않는 보관 형식입니다")
-    try:
-        if archived.region is AnalysisRegion.RELATIONS:
-            return _relations(value, version)
-        if archived.region is AnalysisRegion.SUMMARY:
-            return _summary(value)
-        return _evaluation(value)
-    except (KeyError, TypeError) as error:
-        raise ValueError("보관 결과의 필드 형식이 올바르지 않습니다") from error
-
-
-def _reference(value: dict[str, Any]) -> dict[str, Any]:
-    if "category" in value:
-        if value["category"] != "REVIEW":
-            raise ValueError("지원하지 않는 보관 참조 종류입니다")
-        return {"type": "REVIEW", "itemId": value["id"], "revision": value["revision"]}
-    return {"proposalId": value["id"], "revision": value["revision"]}
-
-
-def _relations(value: dict[str, Any], version: int | None) -> MeetingRelationsBody:
-    # 버전 없는 초기 보관분은 관계만 camelCase였고 맥락·평가는 안쪽 형식이었습니다.
-    contexts = [dict(item, proposal=_reference(item["proposal"])) for item in value["contexts"]]
-    relations = value["relations"]
-    if version == 1:
-        relations = [
-            dict(item, source=_reference(item["source"]), target=_reference(item["target"]))
-            for item in relations
-        ]
-    return MeetingRelationsBody.model_validate(dict(value, contexts=contexts, relations=relations))
-
-
-def _summary(value: dict[str, Any]) -> MeetingSummaryBody:
-    # 요약 보관은 첫 버전부터 안쪽 형식이고 참조만 wire 모양으로 옮깁니다.
-    converted = _with_wire_references(value)
-    converted["clusters"] = converted.pop("clustering")["clusters"]
-    return MeetingSummaryBody.model_validate(converted)
-
-
-def _with_wire_references(value: Any) -> Any:
-    """보관 본문 어디에 있든 안쪽 참조({id, revision[, category]})를 wire 참조로 바꿉니다."""
-    if isinstance(value, dict):
-        if {"id", "revision"} <= set(value) <= {"id", "revision", "category"}:
-            return _reference(value)
-        return {key: _with_wire_references(item) for key, item in value.items()}
-    if isinstance(value, list):
-        return [_with_wire_references(item) for item in value]
-    return value
-
-
-def _evaluation(value: dict[str, Any]) -> MeetingEvaluationBody:
-    observations = [
-        dict(item, proposals=[_reference(ref) for ref in item["proposals"]])
-        for item in value["observations"]
-    ]
-    return MeetingEvaluationBody.model_validate(dict(value, observations=observations))

@@ -5,7 +5,7 @@ SUMMARY 순으로 흘립니다(회의 하나에 모델 호출 둘). 판정은 �
 선별을 지나며, 상한을 넘는 묶음은 나뉘고, 헤드라인이 있습니다.
 
 비율과 본문은 판정하지 않고 기록합니다. 관계 없는 묶음 비율(기준선 0.23, 실측 0.19–0.31)과
-명제당 관계 수, 분할 결과, 헤드라인·리드·단락을 구형 overview 와 나란히
+명제당 관계 수, 분할 결과, 헤드라인·리드·단락을
 `.cache/eval/meeting_summary_smoke.json` 에 남깁니다. 상한 값을 조일 때 이 파일을 봅니다.
 """
 
@@ -33,8 +33,6 @@ from heymoa.application.services.meeting_relation_graph import RelationGraph, bu
 from heymoa.application.services.meeting_summary_screening import screen_summary
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.policies.loading import load_policies
-from tests.evaluation.analysis.loading import CASES as TRANSCRIPT_CASES
-from tests.evaluation.conftest import Analyze
 from tests.evaluation.execution import Once
 from tests.evaluation.meeting_analysis.test_relations_smoke import CASES, IDS, load_input
 
@@ -126,21 +124,15 @@ async def test_상한을_넘는_묶음은_나뉩니다(
     assert len(run.result.clustering.clusters) > len(run.clustering.clusters), run.splittable
 
 
-async def test_헤드라인이_있고_구형_overview_와_나란히_기록합니다(
+async def test_헤드라인이_있고_측정값을_기록합니다(
     path: Path,
     meeting_generator: LangChainMeetingGenerator,
     policy: MeetingAnalysisPolicy,
     summary_once: Once[str, SummaryRun],
-    analyze: Analyze,
     record: dict[str, Any],
 ) -> None:
     run = await _summarized(path, meeting_generator, policy, summary_once)
-    transcript = next(case.transcript for case in TRANSCRIPT_CASES if case.name == path.stem)
-    legacy = await analyze(transcript)
-    record[path.stem] = {
-        **_measures(run),
-        "legacy_overview": [item.content for item in legacy.sections.get("overview", ())],
-    }
+    record[path.stem] = _measures(run)
     print(path.stem, {k: v for k, v in _measures(run).items() if not isinstance(v, list)})
     assert run.result.headline is not None
 

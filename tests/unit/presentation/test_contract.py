@@ -15,14 +15,6 @@ import pytest
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-from heymoa.infrastructure.server.schemas.callback import (
-    AnalysisErrorBody,
-    AnalysisSectionBody,
-    FailedCallback,
-    MeetingItemBody,
-    SourceCandidateBody,
-    SucceededCallback,
-)
 from heymoa.infrastructure.server.schemas.meeting_callback import MeetingAnalysisCallback
 from heymoa.infrastructure.server.schemas.project_callback import ProjectAnalysisCallback
 from heymoa.main import build
@@ -49,19 +41,9 @@ ALIASES = {
     "ProjectApprovedReferenceBody": "ApprovedReferenceBody",
     "ProjectSummarySection": "SummarySection",
     "ProjectApprovedSourceBody": "_ApprovedSourceBody",
-    "ProjectApprovedUpdateBody": "_ApprovedUpdateBody",
     "ProjectDescriptionSourceBody": "_DescriptionSourceBody",
-    "ProjectNewApprovalBody": "_NewApprovalBody",
     "ProjectErrorBody": "_ProjectErrorBody",
-    "ProjectRelationBody": "_ProjectRelationBody",
-    "ProjectReviewSupportBody": "_ReviewSupportBody",
     "ProjectSummaryStatementBody": "_SummaryStatementBody",
-    "ProjectUnresolvedBody": "_UnresolvedBody",
-    "TranscriptSegment": "TranscriptSegmentIn",
-    "AnalysisError": "AnalysisErrorBody",
-    "CandidateLedger": "CandidateLedgerIn",
-    "LedgerCandidate": "LedgerCandidateIn",
-    "LedgerEvidence": "LedgerEvidenceIn",
     "MeetingAnalysisRegion": "AnalysisRegion",
     "MeetingAppliedRangeBody": "_AppliedRangeBody",
     "MeetingApplyStatus": "ApplyStatus",
@@ -109,6 +91,20 @@ ALIASES = {
     "MeetingActionSlotBody": "_ActionSlotBody",
     "MeetingIssueSlotBody": "_IssueSlotBody",
     "MeetingSummarySentenceBody": "_SummarySentenceBody",
+    "MeetingParticipantKind": "ParticipantKind",
+    "MeetingParticipantBody": "_MeetingParticipantBody",
+    "MeetingAgendaBody": "_MeetingAgendaBody",
+    "MeetingAssignmentBody": "_AssignmentBody",
+    "MeetingAssigneeBody": "_Assignee",
+    "MeetingSpeakerAssigneeBody": "_SpeakerAssigneeBody",
+    "MeetingParticipantAssigneeBody": "_ParticipantAssigneeBody",
+    "MeetingProjectRelationBody": "_ProjectRelationBody",
+    "MeetingTaskChangeBody": "_TaskChangeBody",
+    "MeetingAssigneeChangeBody": "_AssigneeChangeBody",
+    "MeetingDueChangeBody": "_DueChangeBody",
+    "ProjectAssigneeBody": "_ProjectAssigneeBody",
+    "ProjectPersonAssigneeBody": "_PersonAssigneeBody",
+    "ProjectSpeakerLabelAssigneeBody": "_SpeakerLabelAssigneeBody",
 }
 """계약과 구현의 이름이 다른 것입니다.
 
@@ -119,17 +115,8 @@ ALIASES = {
 OUTBOUND: dict[str, type[BaseModel]] = {
     "ProjectAnalysisCallback": ProjectAnalysisCallback,
     "MeetingAnalysisCallback": MeetingAnalysisCallback,
-    "AnalysisSucceededCallback": SucceededCallback,
-    "AnalysisFailedCallback": FailedCallback,
-    "AnalysisErrorBody": AnalysisErrorBody,
-    "AnalysisSection": AnalysisSectionBody,
-    "MeetingItem": MeetingItemBody,
-    "SourceCandidate": SourceCandidateBody,
 }
 """**우리가 보내는** 것이라 OpenAPI에 안 나옵니다. pydantic 모델이 그 자리를 대신합니다."""
-
-NOT_A_SHAPE = {"AnalysisResultCallback"}
-"""필드가 없는 구형 callback union입니다. 개별 성공·실패 스키마는 OUTBOUND로 대조합니다."""
 
 
 def _contract() -> dict[str, Any]:
@@ -233,7 +220,7 @@ def test_계약의_모든_스키마가_대조된다(app: FastAPI) -> None:
     ours = set(_ours_schemas(app))
     unmapped = {name for name in contracted if ALIASES.get(name, name) not in ours}
 
-    assert unmapped == NOT_A_SHAPE & contracted
+    assert unmapped == set()
 
 
 def test_경로_파라미터_이름이_계약과_같다(app: FastAPI) -> None:

@@ -101,7 +101,6 @@ def chat_app(
     callback: httpx.AsyncBaseTransport | None = None,
     external: httpx.AsyncBaseTransport | None = None,
     embeddings: Any = None,
-    analyzer: Any = None,
 ) -> FastAPI:
     """대역을 끼운 앱입니다. 배선은 `tests/doubles/assembly.py`가 갖습니다.
 
@@ -115,7 +114,6 @@ def chat_app(
         server=server,
         callback=callback,
         external=external,
-        analyzer=analyzer,
         valkey_url=valkey_url,
     )
     setattr(app.state, VALKEY_URL_KEY, valkey_url)

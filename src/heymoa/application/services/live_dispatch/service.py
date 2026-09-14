@@ -61,6 +61,7 @@ from heymoa.application.services.live_dispatch.validation import (
     validate_discovery,
     validate_page,
 )
+from heymoa.application.services.task_groups import unwrap_error
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 
 __all__ = ["LiveDispatchService"]
@@ -153,7 +154,7 @@ class LiveDispatchService:
                 for index, candidate in enumerate(candidates):
                     group.start_soon(self._tick_note_isolated, candidate, index, reports, cancelled)
         except BaseExceptionGroup as group_error:
-            raise _unwrapped_error(group_error) from None
+            raise unwrap_error(group_error) from None
         # **task group 이 자식의 취소를 삼킵니다.** 바깥이 실제로 취소된 것과 구분이 안 돼서
         # 그렇습니다. 진짜 취소는 위에서 이미 올라갔고, 여기 남는 것은 모델 호출이 취소된
         # 판입니다 — 그것을 retry 로 바꾸지 않는 것이 이 lane 의 약속입니다.
@@ -402,15 +403,3 @@ class LiveDispatchService:
 
     async def _block_lane(self, note_id: Tsid, status: LaneStatus, error: BaseException) -> None:
         await self._deps.repository.block_lane(note_id, status=status, failure=type(error).__name__)
-
-
-def _unwrapped_error(error: BaseExceptionGroup[BaseException]) -> BaseException:
-    """task group 이 감싼 것을 원래 모양으로 되돌립니다.
-
-    회의별 격리를 지나가는 것은 취소와 프로세스를 죽이는 실패뿐입니다(`Exception` 이
-    아닌 것). 부르는 쪽은 그것을 그대로 봐야 합니다 — 묶음으로 오면 `CancelledError`
-    인지 판정하는 자리가 전부 어긋납니다.
-    """
-    if len(error.exceptions) == 1:
-        return error.exceptions[0]
-    return error

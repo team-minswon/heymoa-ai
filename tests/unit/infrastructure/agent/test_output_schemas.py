@@ -12,13 +12,16 @@ from pydantic import BaseModel
 
 from heymoa.application.policies.meeting_analysis import SummaryLimits
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
+from heymoa.infrastructure.agent.analysis.assignment_output import AssignmentOutput
 from heymoa.infrastructure.agent.analysis.meeting_output import (
     LINK_OUTPUTS,
     EvaluationOutput,
     RelationOutput,
 )
-from heymoa.infrastructure.agent.analysis.project_output import ProjectOutput
-from heymoa.infrastructure.agent.analysis.section import SectionItems
+from heymoa.infrastructure.agent.analysis.project_relation_output import (
+    ProjectRelationOutput,
+)
+from heymoa.infrastructure.agent.analysis.project_summary_output import SummaryOutput
 from heymoa.infrastructure.agent.analysis.summary_output import build_summary_output
 from heymoa.infrastructure.agent.live.model_io.output import RawOutput
 
@@ -36,6 +39,8 @@ def _ref_siblings(node: Any, path: str = "") -> list[str]:
     "schema",
     [
         RelationOutput,
+        AssignmentOutput,
+        ProjectRelationOutput,
         EvaluationOutput,
         build_summary_output(
             SummaryLimits(
@@ -46,8 +51,7 @@ def _ref_siblings(node: Any, path: str = "") -> list[str]:
                 max_cluster_members=8,
             )
         ),
-        ProjectOutput,
-        SectionItems,
+        SummaryOutput,
         RawOutput,
     ],
 )

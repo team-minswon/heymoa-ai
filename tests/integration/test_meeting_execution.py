@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncGenerator
 from dataclasses import replace
 from typing import Any
@@ -21,13 +22,17 @@ from heymoa.application.dto.meeting_analysis.run import (
     MeetingRunStatus,
 )
 from heymoa.application.dto.meeting_analysis.summary import SummaryDrafts
+from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
+from heymoa.application.interfaces.transcript_search import TranscriptIndexer
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.application.services.meeting_generation import MeetingGeneration
+from heymoa.domain.entities.transcript import Transcript
 from heymoa.infrastructure.persistence.locks import PgSingleFlight
 from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
 from heymoa.infrastructure.persistence.meeting_archive import input_version
+from tests.doubles.ports import UnreachableProjects, idle_indexing
 from tests.integration import test_meeting_analysis_runs as storage
 
 # 같은 Postgres 수명과 원본 fixture로 저장·lock·실행 재진입을 함께 검증합니다.
@@ -86,11 +91,37 @@ class Notifier:
 
 @pytest.fixture
 def request_body(job: MeetingAnalysisJob) -> MeetingAnalysisRequest:
-    return MeetingAnalysisRequest(job.request_id, job.inputs, job.requested, job.callback)
+    return MeetingAnalysisRequest(
+        job.request_id, job.inputs, job.requested, job.callback, KnowledgeReader(Tsid(1), Tsid(2))
+    )
 
 
-@pytest.fixture
-def setup(factory: Any) -> tuple[MeetingExecution, PgMeetingRuns, Generation, Notifier]:
+class Indexing:
+    """보조 전사 색인입니다. `seconds` 동안 돈 뒤 끝나고, `error` 가 있으면 그때 실패합니다."""
+
+    def __init__(self, seconds: float = 0.0, error: Exception | None = None) -> None:
+        self.seconds = seconds
+        self.error = error
+        self.started = anyio.Event()
+        self.finished = False
+        self.cancelled = False
+
+    async def index_transcript(self, note_id: str, transcript: Transcript) -> int:
+        self.started.set()
+        try:
+            await anyio.sleep(self.seconds)
+        except anyio.get_cancelled_exc_class():
+            self.cancelled = True
+            raise
+        if self.error is not None:
+            raise self.error
+        self.finished = True
+        return 0
+
+
+def _execution(
+    factory: Any, indexing: TranscriptIndexer, timeout: float = 60.0
+) -> tuple[MeetingExecution, Generation, Notifier]:
     runs = PgMeetingRuns(factory)
     generation = Generation()
     notifier = Notifier(runs)
@@ -101,8 +132,64 @@ def setup(factory: Any) -> tuple[MeetingExecution, PgMeetingRuns, Generation, No
         notifier,
         identifier_factory=new_tsid,
         input_version_factory=input_version,
+        indexing=indexing,
+        indexing_timeout_seconds=timeout,
     )
-    return service, runs, generation, notifier
+    return service, generation, notifier
+
+
+@pytest.fixture
+def setup(factory: Any) -> tuple[MeetingExecution, PgMeetingRuns, Generation, Notifier]:
+    service, generation, notifier = _execution(factory, idle_indexing(), timeout=1.0)
+    return service, notifier.runs, generation, notifier
+
+
+async def test_색인이_실패해도_분석_결과를_전달합니다(factory: Any, request_body: Any) -> None:
+    service, _, notifier = _execution(factory, Indexing(error=OSError("색인 DB 가 죽었습니다")))
+    await service.execute(request_body)
+    assert len(notifier.calls) == 1
+
+
+async def test_색인이_시간을_넘기면_접고_분석_결과를_전달합니다(
+    factory: Any, request_body: Any
+) -> None:
+    indexing = Indexing(seconds=5.0)
+    service, _, notifier = _execution(factory, indexing, timeout=0.05)
+    await service.execute(request_body)
+    assert (len(notifier.calls), indexing.cancelled) == (1, True)
+
+
+async def test_정상_종료는_색인이_끝난_뒤에_실행을_돌려줍니다(
+    factory: Any, request_body: Any
+) -> None:
+    indexing = Indexing(seconds=0.2)
+    service, _, _ = _execution(factory, indexing)
+    await service.execute(request_body)
+    assert indexing.finished
+
+
+async def test_전달이_실패하면_색인을_접고_전달_예외를_그대로_올립니다(
+    factory: Any, request_body: Any
+) -> None:
+    indexing = Indexing(seconds=5.0)
+    service, _, notifier = _execution(factory, indexing)
+    notifier.fail = True
+    with pytest.raises(OSError, match="ACK lost"):
+        await service.execute(request_body)
+    assert indexing.cancelled
+
+
+async def test_바깥_취소는_색인까지_접고_취소를_올립니다(factory: Any, request_body: Any) -> None:
+    indexing = Indexing(seconds=5.0)
+    service, generation, _ = _execution(factory, indexing)
+    generation.release = anyio.Event()
+    running = asyncio.create_task(service.execute(request_body))
+    await generation.entered.wait()
+    await indexing.started.wait()
+    running.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await running
+    assert indexing.cancelled
 
 
 async def test_동시_재접수와_실행은_하나의_생성으로_수렴합니다(
@@ -275,6 +362,12 @@ async def test_준비_실패는_보관하고_재요청에_관측됩니다(
         async def generate_region(self, *args: Any) -> RelationDrafts | EvaluationResult:
             pytest.fail("준비 실패 뒤 모델을 호출했습니다")
 
+        async def generate_assignments(self, *args: Any) -> tuple[Any, ...]:
+            pytest.fail("준비 실패 뒤 모델을 호출했습니다")
+
+        async def generate_project_relations(self, *args: Any) -> Any:
+            pytest.fail("준비 실패 뒤 모델을 호출했습니다")
+
         async def generate_summary(self, *args: Any) -> SummaryDrafts:
             pytest.fail("준비 실패 뒤 모델을 호출했습니다")
 
@@ -283,10 +376,18 @@ async def test_준비_실패는_보관하고_재요청에_관측됩니다(
     service = MeetingExecution(
         runs,
         PgSingleFlight(factory.kw["bind"]),
-        MeetingGeneration(Readiness(), Model(), result_version_factory=new_tsid),
+        MeetingGeneration(
+            Readiness(),
+            Model(),
+            result_version_factory=new_tsid,
+            projects=UnreachableProjects(),
+            assignment_window=3,
+        ),
         notifier,
         identifier_factory=new_tsid,
         input_version_factory=input_version,
+        indexing=idle_indexing(),
+        indexing_timeout_seconds=1.0,
     )
     terminal = await service.execute(request_body)
     assert all(item.failure is not None and item.failure.code == code for item in terminal.results)
@@ -363,6 +464,8 @@ async def test_단순_재접수가_예약된_생성을_막지_않습니다(facto
         notifier,
         identifier_factory=new_tsid,
         input_version_factory=input_version,
+        indexing=idle_indexing(),
+        indexing_timeout_seconds=1.0,
     )
 
     async def accept() -> None:

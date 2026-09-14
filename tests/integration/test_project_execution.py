@@ -8,7 +8,6 @@ from typing import Any
 import anyio
 import pytest
 
-from heymoa.application.dto.project_analysis.comparison import ProjectComparison
 from heymoa.application.dto.project_analysis.job import ProjectAnalysisJob, ProjectFailure
 from heymoa.application.dto.project_analysis.report import ProjectStageReport
 from heymoa.application.dto.project_analysis.run import ProjectRun, ProjectRunStatus
@@ -25,7 +24,6 @@ factory = storage.factory
 job = storage.job
 inputs = storage.inputs
 snapshot = storage.snapshot
-meeting = storage.meeting
 
 
 class Generation:
@@ -34,9 +32,7 @@ class Generation:
         self.entered = anyio.Event()
         self.release: anyio.Event | None = None
 
-    async def generate(
-        self, job: ProjectAnalysisJob
-    ) -> ProjectComparison | ProjectSummary | ProjectFailure:
+    async def generate(self, job: ProjectAnalysisJob) -> ProjectSummary | ProjectFailure:
         self.calls += 1
         self.entered.set()
         if self.release:

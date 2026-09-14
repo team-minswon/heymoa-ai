@@ -1,11 +1,12 @@
-import json
-from pathlib import Path
+from datetime import date
 from typing import Any
 
 import pytest
 from pydantic import ValidationError
 
+from heymoa.application.dto.assignee import SpeakerLabelAssignee
 from heymoa.application.dto.project_analysis.job import ProjectPurpose
+from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.presentation.schemas.project_analysis import CreateProjectAnalysisRequest
 
@@ -18,7 +19,6 @@ def payload() -> dict[str, Any]:
         "purpose": "CONCEPT_SUMMARY",
         "callbackUrl": "https://server.test/internal/v1/callbacks/project-analyses/000000000001J",
         "inputs": {
-            "meeting": None,
             "project": {
                 "projectId": "0000000000007",
                 "description": "프로젝트 원본 설명",
@@ -37,7 +37,7 @@ def payload() -> dict[str, Any]:
 def test_설명만_있는_프로젝트의_요약_접수를_변환합니다(payload: dict[str, Any]) -> None:
     model = CreateProjectAnalysisRequest.model_validate(payload)
     request = model.to_request(CallbackTarget(str(model.callback_url), None))
-    assert request.purpose is ProjectPurpose.CONCEPT_SUMMARY and request.inputs.meeting is None
+    assert request.purpose is ProjectPurpose.CONCEPT_SUMMARY
     assert request.inputs.project.description_revision == 2
 
 
@@ -71,19 +71,7 @@ def test_callback_사용자_정보를_허용하지_않습니다(payload: dict[st
         CreateProjectAnalysisRequest.model_validate(payload)
 
 
-def test_비교는_실제_원본과_검토본을_함께_요구합니다(payload: dict[str, Any]) -> None:
-    meeting = json.loads((Path("tests/fixtures/meeting_analysis/request.json")).read_text())[
-        "inputs"
-    ]
-    payload["purpose"] = "COMPARISON"
-    payload["inputs"]["meeting"] = meeting
-    payload["inputs"]["project"]["projectId"] = meeting["projectId"]
-    model = CreateProjectAnalysisRequest.model_validate(payload)
-    with pytest.raises(ValueError, match="검토본"):
-        model.to_request(CallbackTarget(str(model.callback_url), None))
-
-
-def test_승인항목의_원본_참조와_담당_기한_원문을_보존합니다(payload: dict[str, Any]) -> None:
+def test_승인항목의_원본_참조와_구조화한_담당_기한을_옮깁니다(payload: dict[str, Any]) -> None:
     project = payload["inputs"]["project"]
     project["items"] = [
         {
@@ -92,8 +80,8 @@ def test_승인항목의_원본_참조와_담당_기한_원문을_보존합니�
             "content": "작업 내용",
             "current": True,
             "taskStatus": "OPEN",
-            "assigneeText": "민수",
-            "dueText": "다음 회의까지",
+            "assignee": {"type": "SPEAKER_LABEL", "noteId": "0000000000009", "label": "S1"},
+            "due": "2026-09-20",
             "evidence": [],
         }
     ]
@@ -102,9 +90,46 @@ def test_승인항목의_원본_참조와_담당_기한_원문을_보존합니�
     item = request.inputs.project.items[0]
     assert (item.reference.category, item.assignee, item.due) == (
         "APPROVED",
-        "민수",
-        "다음 회의까지",
+        SpeakerLabelAssignee(Tsid(9), "S1"),
+        date(2026, 9, 20),
     )
+
+
+def _action_item(**fields: object) -> dict[str, Any]:
+    return {
+        "reference": {"type": "APPROVED", "itemId": "0000000000001", "revision": 2},
+        "kind": "ACTION_ITEM",
+        "content": "작업 내용",
+        "current": True,
+        "taskStatus": "OPEN",
+        "evidence": [],
+        **fields,
+    }
+
+
+def test_담당_기한_키가_빠진_할_일은_미확인으로_받습니다(payload: dict[str, Any]) -> None:
+    payload["inputs"]["project"]["items"] = [_action_item()]
+    model = CreateProjectAnalysisRequest.model_validate(payload)
+    item = model.to_request(CallbackTarget(str(model.callback_url), None)).inputs.project.items[0]
+    assert (item.assignee, item.due) == (None, None)
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"assignee": {"type": "USER", "id": "0000000000009", "name": " "}},
+        {"due": "다음 회의까지"},
+    ],
+    ids=["blank-name", "due-text"],
+)
+def test_공백_이름_담당이나_날짜가_아닌_기한은_접수하지_않습니다(
+    payload: dict[str, Any], fields: dict[str, object]
+) -> None:
+    """공백 이름은 스키마를 지나 값 변환에서 거절되고, 라우터가 둘 다 요청 오류로 돌려줍니다."""
+    payload["inputs"]["project"]["items"] = [_action_item(**fields)]
+    with pytest.raises(ValueError):
+        model = CreateProjectAnalysisRequest.model_validate(payload)
+        model.to_request(CallbackTarget(str(model.callback_url), None))
 
 
 @pytest.mark.parametrize("conditions", [None, "비용 검토를 완료한 경우"])
@@ -123,8 +148,8 @@ def test_승인_관계의_조건을_원문_그대로_받습니다(
             "content": "결정 내용",
             "current": True,
             "taskStatus": None,
-            "assigneeText": None,
-            "dueText": None,
+            "assignee": None,
+            "due": None,
             "evidence": [],
         }
         for ref in refs

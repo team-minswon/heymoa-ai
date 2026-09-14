@@ -17,7 +17,7 @@ from heymoa.application.dto.project_analysis.job import (
     ProjectPurpose,
     ProjectSuccess,
 )
-from heymoa.application.dto.project_analysis.run import ProjectRunConflictError, ProjectRunStatus
+from heymoa.application.dto.project_analysis.run import ProjectRunConflictError
 from heymoa.application.dto.project_analysis.summary import ProjectSummary
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.policies.callback import CallbackTarget
@@ -27,7 +27,6 @@ from heymoa.infrastructure.persistence.project_archive import input_version
 from tests.factories.policies import POOL
 from tests.unit.application.project_analysis import test_references as references
 
-meeting = references.meeting
 snapshot = references.snapshot
 inputs = references.inputs
 OWNER = Tsid(901)
@@ -47,7 +46,6 @@ async def factory(schema: str) -> AsyncIterator[async_sessionmaker[AsyncSession]
 
 @pytest.fixture
 def job(inputs: ProjectInput) -> ProjectAnalysisJob:
-    inputs = replace(inputs, meeting=None)
     return ProjectAnalysisJob(
         ProjectAnalysisRequest(
             new_tsid(),
@@ -77,9 +75,9 @@ async def test_동시_접수는_첫_실행으로_수렴합니다(factory: Any, j
     assert results[0] == results[1]
 
 
-@pytest.mark.parametrize("change", ["input", "purpose", "callback", "previous"])
+@pytest.mark.parametrize("change", ["input", "callback", "previous"])
 async def test_동일_요청의_다른_내용은_충돌입니다(
-    factory: Any, job: ProjectAnalysisJob, inputs: ProjectInput, change: str
+    factory: Any, job: ProjectAnalysisJob, change: str
 ) -> None:
     runs = PgProjectRuns(factory)
     await runs.accept(job)
@@ -91,8 +89,6 @@ async def test_동일_요청의_다른_내용은_충돌입니다(
                 request.inputs, project=replace(request.inputs.project, description="변경")
             ),
         )
-    elif change == "purpose":
-        request = replace(request, purpose=ProjectPurpose.COMPARISON, inputs=inputs)
     elif change == "callback":
         request = replace(request, callback=CallbackTarget("https://server.test/other", None))
     else:
@@ -216,17 +212,3 @@ async def test_과거_결과의_열린_어휘는_현재_enum으로_재검증하�
     restored = await runs.load(job.run_id)
     assert restored is not None and restored.result is not None
     assert restored.result.body == body.encode()
-
-
-async def test_다른_목적_결과는_보관하지_않습니다(
-    factory: Any, job: ProjectAnalysisJob, inputs: ProjectInput
-) -> None:
-    request = replace(job.request, purpose=ProjectPurpose.COMPARISON, inputs=inputs)
-    job = replace(job, request=request, input_version=input_version(inputs))
-    runs = PgProjectRuns(factory)
-    await runs.accept(job)
-    await runs.start(job.run_id, OWNER)
-    with pytest.raises(ValueError):
-        await runs.save_result(job.run_id, OWNER, success())
-    restored = await runs.load(job.run_id)
-    assert restored is not None and restored.status is ProjectRunStatus.RUNNING

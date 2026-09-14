@@ -19,6 +19,7 @@ from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
 from tests.doubles.app import app_with
 from tests.doubles.assembly import _FixedRegistry
+from tests.doubles.ports import Search, UnreachableProjects, idle_indexing
 from tests.factories.policies import POOL
 from tests.integration import test_meeting_analysis_runs as storage
 from tests.integration.test_meeting_execution import Generation
@@ -52,6 +53,8 @@ async def setup(factory: Any) -> Any:
             HttpMeetingResultNotifier(remote),
             identifier_factory=new_tsid,
             input_version_factory=input_version,
+            indexing=idle_indexing(),
+            indexing_timeout_seconds=1.0,
         )
         app = app_with(meeting_analysis=service, origins=("https://server.test",))
         async with httpx.AsyncClient(
@@ -197,6 +200,8 @@ async def test_실제_조립의_준비_실패도_callback과_200에서_관측됩
             StaticPrompts(policies.prompt_fallbacks),
             list,
             build_analysis_running(factory.kw["bind"], policies.database, capacity=POOL.capacity),
+            Search(),  # type: ignore[arg-type]
+            UnreachableProjects(),
         )
         app = app_with(meeting_analysis=service, origins=("https://server.test",))
         if failure == "PROGRESS_READ_FAILED":

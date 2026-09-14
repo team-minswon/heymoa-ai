@@ -9,6 +9,7 @@ from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.dto.meeting_analysis.run import MeetingRunStatus
 from heymoa.application.dto.project_analysis.job import ProjectAnalysisJob
 from heymoa.application.dto.project_analysis.run import ProjectRunStatus
+from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.application.services.project_execution import ProjectExecution
@@ -18,6 +19,7 @@ from heymoa.infrastructure.persistence.meeting_archive import input_version as m
 from heymoa.infrastructure.persistence.project_analysis import PgProjectRuns
 from heymoa.infrastructure.persistence.project_archive import input_version
 from heymoa.infrastructure.policies.loading import load_policies
+from tests.doubles.ports import idle_indexing
 from tests.factories.policies import POOL
 from tests.integration import test_meeting_execution as meeting_execution
 from tests.integration import test_project_execution as execution
@@ -25,7 +27,7 @@ from tests.integration import test_project_execution as execution
 job = execution.job
 inputs = execution.inputs
 snapshot = execution.snapshot
-meeting = execution.meeting
+meeting = meeting_execution.meeting
 
 
 async def test_포화된_분석은_연결을_점유하지_않고_같은_접수로_재개합니다(
@@ -100,12 +102,15 @@ async def test_프로젝트가_실행_중이면_회의도_같은_예산으로_�
         notifier,
         identifier_factory=new_tsid,
         input_version_factory=meeting_input_version,
+        indexing=idle_indexing(),
+        indexing_timeout_seconds=1.0,
     )
     request = MeetingAnalysisRequest(
         new_tsid(),
         meeting,
         frozenset({AnalysisRegion.RELATIONS, AnalysisRegion.EVALUATION}),
         job.request.callback,
+        KnowledgeReader(new_tsid(), new_tsid()),
     )
     try:
         with anyio.fail_after(5):

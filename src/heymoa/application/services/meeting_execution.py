@@ -1,7 +1,10 @@
+import asyncio
 import logging
-from collections.abc import Callable
-from contextlib import aclosing
+from collections.abc import AsyncGenerator, Callable
+from contextlib import aclosing, asynccontextmanager
 from dataclasses import replace
+
+import anyio
 
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.job import (
@@ -22,6 +25,8 @@ from heymoa.application.interfaces.meeting_analysis import (
     MeetingResultNotifier,
 )
 from heymoa.application.interfaces.meeting_runs import MeetingRuns
+from heymoa.application.interfaces.transcript_search import TranscriptIndexer
+from heymoa.application.services.task_groups import unwrap_error
 
 __all__ = ["MeetingExecution"]
 
@@ -38,6 +43,8 @@ class MeetingExecution:
         *,
         identifier_factory: Callable[[], Tsid],
         input_version_factory: Callable[[MeetingInput], str],
+        indexing: TranscriptIndexer,
+        indexing_timeout_seconds: float,
     ) -> None:
         self._runs = runs
         self._running = running
@@ -45,6 +52,8 @@ class MeetingExecution:
         self._notifier = notifier
         self._identifier = identifier_factory
         self._input_version = input_version_factory
+        self._indexing = indexing
+        self._indexing_timeout = indexing_timeout_seconds
 
     async def accept(self, request: MeetingAnalysisRequest) -> MeetingRun:
         """생성 없이 접수 상태를 반환하며 lock이 풀린 미완료 실행만 종결합니다."""
@@ -67,10 +76,12 @@ class MeetingExecution:
             if not acquired:
                 return run
             run = await self._recover(run)
-            if run.status is MeetingRunStatus.ACCEPTED:
+            if run.status is not MeetingRunStatus.ACCEPTED:
+                await self._notify_result(run, request)
+                return run
+            async with self._indexing_alongside(request.inputs):
                 run = await self._generate(replace(job, run_id=run.run_id))
-            await self._notifier.notify(run, request.callback)
-            logger.info("회의 분석 결과 전달 완료: run_id=%s", run.run_id)
+                await self._notify_result(run, request)
             return run
 
     async def _generate(self, job: MeetingAnalysisJob) -> MeetingRun:
@@ -82,6 +93,32 @@ class MeetingExecution:
                 run = await self._runs.save_region(run.run_id, owner, region, outcome)
         # 생성 스트림이 일찍 끝나도 누락을 성공으로 읽지 않습니다.
         return await self._recover(run)
+
+    async def _notify_result(self, run: MeetingRun, request: MeetingAnalysisRequest) -> None:
+        await self._notifier.notify(run, request.callback)
+        logger.info("회의 분석 결과 전달 완료: run_id=%s", run.run_id)
+
+    @asynccontextmanager
+    async def _indexing_alongside(self, inputs: MeetingInput) -> AsyncGenerator[None]:
+        """보조 전사 색인을 생성·전달과 나란히 돌리고, 어떻게 나가든 회수합니다.
+
+        전달이 색인을 기다리지 않도록 블록을 나갈 때 회수합니다. 예외나 취소로 나가면 색인을
+        접습니다. 안 접으면 끝난 요청의 색인이 혼자 남아 정책 상한만큼 DB 를 갱신합니다.
+        """
+        try:
+            async with anyio.create_task_group() as group:
+                group.start_soon(self._index_transcript_quietly, inputs)
+                yield
+        except BaseExceptionGroup as grouped:
+            raise unwrap_error(grouped) from None
+
+    async def _index_transcript_quietly(self, inputs: MeetingInput) -> None:
+        """색인이 실패해도 분석 결과는 나갑니다. 그 노트가 채팅 전사 검색에서 빠질 뿐입니다."""
+        try:
+            async with asyncio.timeout(self._indexing_timeout):
+                await self._indexing.index_transcript(str(inputs.note_id), inputs.to_transcript())
+        except Exception:  # noqa: BLE001
+            logger.exception("전사를 색인하지 못했습니다: note_id=%s", inputs.note_id)
 
     async def _recover(self, run: MeetingRun) -> MeetingRun:
         if run.status is MeetingRunStatus.RUNNING:
@@ -107,6 +144,7 @@ class MeetingExecution:
             version,
             request.requested,
             request.callback,
+            request.reader,
             request.previous_run_id,
             retained,
         )

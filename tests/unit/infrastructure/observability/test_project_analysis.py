@@ -13,11 +13,16 @@ def test_실행_ID는_지표_라벨에_넣지_않습니다() -> None:
     observer = ProjectAnalysisObserver(meter)
     observer.report_stage(
         ProjectStageReport(
-            ProjectPurpose.COMPARISON, "callback", Tsid(100), "failure", "HTTPStatusError", 12.5
+            ProjectPurpose.CONCEPT_SUMMARY,
+            "callback",
+            Tsid(100),
+            "failure",
+            "HTTPStatusError",
+            12.5,
         )
     )
     attributes = {
-        "purpose": "COMPARISON",
+        "purpose": "CONCEPT_SUMMARY",
         "stage": "callback",
         "outcome": "failure",
         "error_type": "HTTPStatusError",

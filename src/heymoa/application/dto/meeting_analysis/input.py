@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
+from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.domain.value_objects.change import CitationRole
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus
 from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
@@ -18,14 +21,16 @@ if TYPE_CHECKING:
 
 __all__ = [
     "AppliedRange",
+    "MeetingAgenda",
     "MeetingInput",
+    "MeetingParticipant",
     "MeetingProposal",
     "MeetingSpeaker",
     "MeetingUtterance",
     "OriginalCitation",
+    "ParticipantKind",
     "ProposalReference",
     "SourceRead",
-    "require_transcript_references",
 ]
 
 
@@ -81,10 +86,44 @@ class MeetingUtterance:
     sequence: int
     text: str
     speaker_id: str | None
+    started_at_ms: int | None = None
+    """회의 분석 입력이면 반드시 있습니다. 행동 맥락 조회의 발화는 시각을 받지 않습니다."""
 
     def __post_init__(self) -> None:
         if self.sequence < 1 or not self.text.strip():
             raise ValueError("전사 sequence와 내용이 올바르지 않습니다")
+        if self.started_at_ms is not None and self.started_at_ms < 0:
+            raise ValueError("발화 시작 시각은 음수일 수 없습니다")
+
+
+class ParticipantKind(StrEnum):
+    """회의를 넘어 같은 사람을 가리키는 식별자의 종류입니다."""
+
+    USER = "USER"
+    GUEST = "GUEST"
+
+
+@dataclass(frozen=True, slots=True)
+class MeetingParticipant:
+    kind: ParticipantKind
+    id: Tsid
+    name: str
+
+    def __post_init__(self) -> None:
+        if not self.name.strip():
+            raise ValueError("참여자 표시 이름은 비어 있을 수 없습니다")
+
+
+@dataclass(frozen=True, slots=True)
+class MeetingAgenda:
+    """회의 전에 사람이 정한 안건입니다. 판정의 맥락으로만 읽고 참조하지 않습니다."""
+
+    id: Tsid
+    content: str
+
+    def __post_init__(self) -> None:
+        if not self.content.strip():
+            raise ValueError("사전 안건 내용은 비어 있을 수 없습니다")
 
 
 @dataclass(frozen=True, slots=True)
@@ -148,6 +187,12 @@ class MeetingInput:
     proposals: tuple[MeetingProposal, ...]
     utterances: tuple[MeetingUtterance, ...]
     speakers: tuple[MeetingSpeaker, ...]
+    analysis_date: date
+    """상대 기한을 계산하는 기준입니다. 서버가 회의 종료 날짜로 정해 재요청에도 바뀌지 않습니다."""
+    approval_version: int
+    """충돌 판정이 읽는 프로젝트 판입니다."""
+    participants: tuple[MeetingParticipant, ...]
+    agendas: tuple[MeetingAgenda, ...]
     review: ReviewSnapshot | None = None
 
     @property
@@ -155,6 +200,17 @@ class MeetingInput:
         if self.review is None:
             return self.proposals
         return tuple(item for item in self.review.items if item.included)
+
+    @property
+    def current_items(self) -> tuple[MeetingProposal | ReviewItem, ...]:
+        """철회하지 않은 명제입니다. 담당·기한과 프로젝트 대비는 이것들만 판정합니다."""
+        return tuple(
+            item
+            for item in self.analysis_items
+            if not (
+                isinstance(item, MeetingProposal) and item.close_reason is CloseReason.RETRACTED
+            )
+        )
 
     def proposal_numbers(self) -> OrdinalTable[AnalysisReference]:
         """모델이 보는 명제 번호표입니다. 렌더와 되돌리기가 같은 표를 봅니다."""
@@ -166,12 +222,30 @@ class MeetingInput:
     def speaker_numbers(self) -> OrdinalTable[str]:
         return OrdinalTable(item.id for item in self.speakers)
 
+    def to_transcript(self) -> Transcript:
+        """보조 전사 색인이 자르는 전사입니다. 끝 시각을 받지 않아 시작 시각을 끝으로도 씁니다."""
+        return Transcript(
+            tuple(
+                TranscriptSegment(item.id, item.text, started, started)
+                for item in self.utterances
+                if (started := item.started_at_ms) is not None
+            )
+        )
+
     def __post_init__(self) -> None:
         proposals = {item.reference.id: item for item in self.proposals}
         utterances = {item.id: item for item in self.utterances}
         if len(proposals) != len(self.proposals):
             raise ValueError("원본 ID가 중복되었습니다")
-        require_transcript_references(self.utterances, self.speakers)
+        _require_transcript_references(self.utterances, self.speakers)
+        if any(item.started_at_ms is None for item in self.utterances):
+            raise ValueError("회의 분석 입력의 발화에는 시작 시각이 있어야 합니다")
+        if self.approval_version < 0:
+            raise ValueError("프로젝트 판은 음수일 수 없습니다")
+        if len({(item.kind, item.id) for item in self.participants}) != len(self.participants):
+            raise ValueError("참여자가 중복되었습니다")
+        if len({item.id for item in self.agendas}) != len(self.agendas):
+            raise ValueError("사전 안건 ID가 중복되었습니다")
         for item in self.proposals:
             if any(citation.segment_id not in utterances for citation in item.citations):
                 raise ValueError("명제의 전사 근거가 입력에 없습니다")
@@ -192,7 +266,7 @@ class MeetingInput:
             raise ValueError("기존 명제 연결의 참조·revision·유형이 올바르지 않습니다")
 
 
-def require_transcript_references(
+def _require_transcript_references(
     utterances: tuple[MeetingUtterance, ...], speakers: tuple[MeetingSpeaker, ...]
 ) -> None:
     if len({item.id for item in utterances}) != len(utterances):

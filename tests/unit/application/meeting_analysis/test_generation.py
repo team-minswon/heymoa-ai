@@ -3,11 +3,18 @@ from collections.abc import Callable
 from dataclasses import replace
 
 import pytest
+from tests.doubles.ports import EmptyProjects
 
 from heymoa.application.dto.live.dispatch import LiveProgress
+from heymoa.application.dto.meeting_analysis.assignment import AssignmentDraft, AssignmentInput
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
 from heymoa.application.dto.meeting_analysis.progress import AnalysisAttempt, AnalysisProgress
+from heymoa.application.dto.meeting_analysis.project_relation import (
+    ProjectRelationDraft,
+    ProjectRelationDrafts,
+    ProjectRelationInput,
+)
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
     EvaluationResult,
@@ -24,12 +31,22 @@ from heymoa.application.dto.meeting_analysis.summary import (
     SummaryInput,
     SummaryResult,
 )
+from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
+from heymoa.application.dto.project_knowledge import (
+    KnowledgeReader,
+    KnowledgeReadError,
+    KnowledgeReadFailure,
+)
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.interfaces.meeting_analysis import MeetingReadiness, ProjectRelationTargets
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_generation import MeetingGeneration
 from heymoa.application.services.meeting_readiness import MeetingReadinessCheck
 from heymoa.application.services.meeting_references import label_of
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus
+from heymoa.domain.value_objects.meeting_relation import RelationJudgment
+from heymoa.domain.value_objects.project_relation import ProjectRelationKind
+from heymoa.domain.value_objects.proposal import ProposalKind
 
 
 class Progress:
@@ -55,6 +72,17 @@ class Generator:
         if region is AnalysisRegion.RELATIONS:
             return RelationDrafts((), ())
         return EvaluationResult((), "현재 회의", "근거의 충분성", "근거 부족")
+
+    async def generate_assignments(
+        self, inputs: AssignmentInput, run_id: Tsid
+    ) -> tuple[AssignmentDraft, ...]:
+        """판정을 내지 않습니다. 선별이 현재 할 일마다 미정으로 채웁니다."""
+        return ()
+
+    async def generate_project_relations(
+        self, inputs: ProjectRelationInput, run_id: Tsid
+    ) -> ProjectRelationDrafts:
+        return ProjectRelationDrafts((), ())
 
     async def generate_summary(self, inputs: SummaryInput, run_id: Tsid) -> SummaryDrafts:
         """클러스터마다 구성원 하나를 가리키는 문장 하나를 내는 정직한 초안입니다."""
@@ -88,6 +116,22 @@ def job(meeting: MeetingInput) -> MeetingAnalysisJob:
         "fixture-v1",
         frozenset(AnalysisRegion),
         CallbackTarget("http://server/callback", None),
+        KnowledgeReader(Tsid(1), Tsid(2)),
+    )
+
+
+def _generation(
+    generator: Generator,
+    *,
+    readiness: MeetingReadiness | None = None,
+    projects: ProjectRelationTargets | None = None,
+) -> MeetingGeneration:
+    return MeetingGeneration(
+        readiness or MeetingReadinessCheck(Progress()),
+        generator,
+        result_version_factory=_versions(),
+        projects=projects or EmptyProjects(),
+        assignment_window=3,
     )
 
 
@@ -96,15 +140,7 @@ async def test_한_영역이_실패해도_다른_결과는_성공으로_남습�
     job: MeetingAnalysisJob, failed: AnalysisRegion
 ) -> None:
     """관계 위에 서는 요약만 관계 실패를 따라갑니다. 평가는 어느 쪽에도 매이지 않습니다."""
-    generator = Generator(failed)
-    results = dict(
-        [
-            item
-            async for item in MeetingGeneration(
-                MeetingReadinessCheck(Progress()), generator, result_version_factory=_versions()
-            ).generate(job)
-        ]
-    )
+    results = dict([item async for item in _generation(Generator(failed)).generate(job)])
     assert {region: isinstance(result, RegionFailure) for region, result in results.items()} == {
         region: region is failed
         or (failed is AnalysisRegion.RELATIONS and region is AnalysisRegion.SUMMARY)
@@ -116,14 +152,7 @@ async def test_관계가_실패하면_요약은_같은_사유로_실패하고_�
     job: MeetingAnalysisJob,
 ) -> None:
     generator = Generator(AnalysisRegion.RELATIONS, TimeoutError())
-    results = dict(
-        [
-            item
-            async for item in MeetingGeneration(
-                MeetingReadinessCheck(Progress()), generator, result_version_factory=_versions()
-            ).generate(job)
-        ]
-    )
+    results = dict([item async for item in _generation(generator).generate(job)])
     assert (results[AnalysisRegion.SUMMARY], generator.calls.count(AnalysisRegion.SUMMARY)) == (
         results[AnalysisRegion.RELATIONS],
         0,
@@ -132,22 +161,13 @@ async def test_관계가_실패하면_요약은_같은_사유로_실패하고_�
 
 async def test_관계_없이_요약만_요청하면_오류입니다(job: MeetingAnalysisJob) -> None:
     only_summary = replace(job, requested=frozenset({AnalysisRegion.SUMMARY}))
-    generation = MeetingGeneration(
-        MeetingReadinessCheck(Progress()), Generator(), result_version_factory=_versions()
-    )
+    generation = _generation(Generator())
     with pytest.raises(ValueError, match="관계 결과"):
         _ = [item async for item in generation.generate(only_summary)]
 
 
 async def test_요약은_관계_결과의_클러스터_위에_섭니다(job: MeetingAnalysisJob) -> None:
-    results = dict(
-        [
-            item
-            async for item in MeetingGeneration(
-                MeetingReadinessCheck(Progress()), Generator(), result_version_factory=_versions()
-            ).generate(job)
-        ]
-    )
+    results = dict([item async for item in _generation(Generator()).generate(job)])
     summary = results[AnalysisRegion.SUMMARY]
     assert isinstance(summary, RegionSuccess) and isinstance(summary.result, SummaryResult)
     assert len(summary.result.paragraphs) == len(summary.result.clustering.clusters) >= 1
@@ -166,9 +186,9 @@ async def test_준비_실패는_모델을_호출하지_않습니다(job: Meeting
     generator = Generator()
     results = [
         item
-        async for item in MeetingGeneration(
-            MeetingReadinessCheck(Progress()), generator, result_version_factory=_versions()
-        ).generate(replace(job, inputs=replace(job.inputs, read=changed)))
+        async for item in _generation(generator).generate(
+            replace(job, inputs=replace(job.inputs, read=changed))
+        )
     ]
     assert (generator.calls, all(isinstance(result, RegionFailure) for _, result in results)) == (
         [],
@@ -180,9 +200,9 @@ async def test_평가만_요청하면_관계를_다시_생성하지_않습니다
     generator = Generator()
     results = [
         item
-        async for item in MeetingGeneration(
-            MeetingReadinessCheck(Progress()), generator, result_version_factory=_versions()
-        ).generate(replace(job, requested=frozenset({AnalysisRegion.EVALUATION})))
+        async for item in _generation(generator).generate(
+            replace(job, requested=frozenset({AnalysisRegion.EVALUATION}))
+        )
     ]
     assert (generator.calls, [region for region, _ in results]) == (
         [AnalysisRegion.EVALUATION],
@@ -194,9 +214,7 @@ async def test_첫_결과를_보관할_기회가_다음_모델_호출보다_먼�
     job: MeetingAnalysisJob,
 ) -> None:
     generator = Generator()
-    stream = MeetingGeneration(
-        MeetingReadinessCheck(Progress()), generator, result_version_factory=_versions()
-    ).generate(job)
+    stream = _generation(generator).generate(job)
     try:
         region, result = await anext(stream)
         assert (region, isinstance(result, RegionSuccess), generator.calls) == (
@@ -211,12 +229,7 @@ async def test_첫_결과를_보관할_기회가_다음_모델_호출보다_먼�
 async def test_취소는_다음_영역을_실행하지_않습니다(job: MeetingAnalysisJob) -> None:
     generator = Generator(AnalysisRegion.RELATIONS, asyncio.CancelledError())
     with pytest.raises(asyncio.CancelledError):
-        _ = [
-            item
-            async for item in MeetingGeneration(
-                MeetingReadinessCheck(Progress()), generator, result_version_factory=_versions()
-            ).generate(job)
-        ]
+        _ = [item async for item in _generation(generator).generate(job)]
     assert generator.calls == [AnalysisRegion.RELATIONS]
 
 
@@ -238,10 +251,8 @@ async def test_정상_빈_회의는_모델_없이_관계_없음과_평가_불가
     results = dict(
         [
             item
-            async for item in MeetingGeneration(
-                MeetingReadinessCheck(EmptyProgress()),
-                generator,
-                result_version_factory=_versions(),
+            async for item in _generation(
+                generator, readiness=MeetingReadinessCheck(EmptyProgress())
             ).generate(replace(job, inputs=empty))
         ]
     )
@@ -269,10 +280,7 @@ async def test_준비_판정과_결과_버전은_주입한_구현을_사용합�
             return None
 
     results = [
-        outcome
-        async for outcome in MeetingGeneration(
-            Ready(), Generator(), result_version_factory=_versions()
-        ).generate(job)
+        outcome async for outcome in _generation(Generator(), readiness=Ready()).generate(job)
     ]
     assert [result.version for _, result in results if isinstance(result, RegionSuccess)] == [
         Tsid(500),
@@ -295,18 +303,85 @@ async def test_출력_거절은_단계를_남기고_응답_본문은_로그에_�
                 return EvaluationResult((), "private-model-response", "기준", "근거 부족")
             return await super().generate_region(inputs, region, run_id)
 
-    results = dict(
-        [
-            item
-            async for item in MeetingGeneration(
-                MeetingReadinessCheck(Progress()),
-                InvalidGenerator(),
-                result_version_factory=_versions(),
-            ).generate(job)
-        ]
-    )
+    results = dict([item async for item in _generation(InvalidGenerator()).generate(job)])
     assert isinstance(results[AnalysisRegion.RELATIONS], RegionFailure)
     assert isinstance(results[AnalysisRegion.EVALUATION], RegionSuccess)
     assert f"run_id={job.run_id} region=RELATIONS stage={stage}" in caplog.text
     assert "error_type=INVALID_OUTPUT exception_type=ValueError" in caplog.text
     assert "private-model-response" not in caplog.text
+
+
+async def test_도착_항목이_없으면_프로젝트_대비_모델을_부르지_않습니다(
+    job: MeetingAnalysisJob,
+) -> None:
+    class Refusing(Generator):
+        async def generate_project_relations(
+            self, inputs: ProjectRelationInput, run_id: Tsid
+        ) -> ProjectRelationDrafts:
+            raise AssertionError("도착 항목 없이 프로젝트 대비 모델을 불렀습니다")
+
+    results = dict([item async for item in _generation(Refusing()).generate(job)])
+    assert not isinstance(results[AnalysisRegion.RELATIONS], RegionFailure)
+
+
+async def test_프로젝트_대비가_지식을_읽지_못하면_관계와_요약이_실패합니다(
+    job: MeetingAnalysisJob,
+) -> None:
+    class Conflicting:
+        async def collect_targets(
+            self, reader: KnowledgeReader, inputs: MeetingInput
+        ) -> ProjectRelationInput:
+            raise KnowledgeReadError(KnowledgeReadFailure.CONFLICT)
+
+    results = dict(
+        [item async for item in _generation(Generator(), projects=Conflicting()).generate(job)]
+    )
+    assert {region: isinstance(result, RegionFailure) for region, result in results.items()} == {
+        AnalysisRegion.RELATIONS: True,
+        AnalysisRegion.EVALUATION: False,
+        AnalysisRegion.SUMMARY: True,
+    }
+
+
+async def test_프로젝트_대비_판정이_관계_결과에_실립니다(job: MeetingAnalysisJob) -> None:
+    """fixture 의 D1 은 열린 결정이고 발화 1 을 인용합니다."""
+    target = ApprovedItem(
+        ApprovedReference(Tsid(50), 1),
+        ProposalKind.DECISION,
+        "이전 결정",
+        True,
+        None,
+        None,
+        None,
+        (),
+    )
+
+    class OneTarget:
+        async def collect_targets(
+            self, reader: KnowledgeReader, inputs: MeetingInput
+        ) -> ProjectRelationInput:
+            return ProjectRelationInput(inputs, (), (target,), ())
+
+    class Relating(Generator):
+        async def generate_project_relations(
+            self, inputs: ProjectRelationInput, run_id: Tsid
+        ) -> ProjectRelationDrafts:
+            draft = ProjectRelationDraft(
+                ProjectRelationKind.REPLACES,
+                "D1",
+                1,
+                RelationJudgment.PROPOSED,
+                "뒤집음",
+                None,
+                (1,),
+            )
+            return ProjectRelationDrafts((draft,), ())
+
+    results = dict(
+        [item async for item in _generation(Relating(), projects=OneTarget()).generate(job)]
+    )
+    relations = results[AnalysisRegion.RELATIONS]
+    assert isinstance(relations, RegionSuccess) and isinstance(relations.result, RelationResult)
+    assert [(item.target, item.ends_target) for item in relations.result.project_relations] == [
+        (target.reference, True)
+    ]

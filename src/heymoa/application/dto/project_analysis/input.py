@@ -1,11 +1,13 @@
 from dataclasses import dataclass, field
-from enum import StrEnum
+from datetime import date
 from typing import Literal
 
-from heymoa.application.dto.meeting_analysis.input import MeetingInput, ProposalReference
+from heymoa.application.dto.assignee import ProjectAssignee
+from heymoa.application.dto.meeting_analysis.input import ProposalReference
 from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.task import TaskStatus
 
 __all__ = [
     "ApprovedReference",
@@ -14,14 +16,7 @@ __all__ = [
     "ApprovedRelation",
     "ProjectSnapshot",
     "ProjectInput",
-    "TaskStatus",
 ]
-
-
-class TaskStatus(StrEnum):
-    OPEN = "OPEN"
-    COMPLETED = "COMPLETED"
-    CANCELLED = "CANCELLED"
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,8 +50,8 @@ class ApprovedItem:
     content: str
     current: bool
     task_status: TaskStatus | None
-    assignee: str | None
-    due: str | None
+    assignee: ProjectAssignee | None
+    due: date | None
     evidence: tuple[Tsid, ...]
 
     def __post_init__(self) -> None:
@@ -64,8 +59,10 @@ class ApprovedItem:
             raise ValueError("승인항목 내용은 비어 있을 수 없습니다")
         if (self.kind is ProposalKind.ACTION_ITEM) != (self.task_status is not None):
             raise ValueError("업무 상태는 승인된 할 일에만 필요합니다")
-        if any(value is not None and not value.strip() for value in (self.assignee, self.due)):
-            raise ValueError("담당·기한 원문은 빈 문자열 대신 미확인을 구분해야 합니다")
+        if self.kind is not ProposalKind.ACTION_ITEM and (
+            self.assignee is not None or self.due is not None
+        ):
+            raise ValueError("담당·기한은 할 일에만 둡니다")
 
 
 @dataclass(frozen=True, slots=True)
@@ -147,11 +144,3 @@ class ProjectSnapshot:
 @dataclass(frozen=True, slots=True)
 class ProjectInput:
     project: ProjectSnapshot
-    meeting: MeetingInput | None = None
-
-    def __post_init__(self) -> None:
-        if self.meeting is not None:
-            if self.meeting.project_id != self.project.project_id:
-                raise ValueError("비교할 회의와 승인본의 프로젝트가 다릅니다")
-            if self.meeting.review is None:
-                raise ValueError("프로젝트 비교에는 현재 검토본이 필요합니다")

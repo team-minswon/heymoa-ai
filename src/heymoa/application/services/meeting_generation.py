@@ -18,15 +18,24 @@ from heymoa.application.dto.meeting_analysis.summary import (
     SummaryResult,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.meeting_analysis import MeetingGenerator, MeetingReadiness
+from heymoa.application.interfaces.meeting_analysis import (
+    MeetingGenerator,
+    MeetingReadiness,
+    ProjectRelationTargets,
+)
 from heymoa.application.policies.meeting_analysis import (
     MeetingInputTooLargeError,
     RelationGraphPolicy,
     SummaryLimits,
 )
 from heymoa.application.services.meeting_clusters import build_clusters
-from heymoa.application.services.meeting_references import screen_relations, validate_evaluation
+from heymoa.application.services.meeting_references import validate_evaluation
 from heymoa.application.services.meeting_relation_graph import RelationGraph, build_relation_graph
+from heymoa.application.services.meeting_relations_generation import (
+    RelationsDrafts,
+    generate_relations_drafts,
+    screen_relations_drafts,
+)
 from heymoa.application.services.meeting_summary_screening import screen_summary
 
 __all__ = ["MeetingGeneration"]
@@ -43,16 +52,22 @@ class MeetingGeneration:
         generator: MeetingGenerator,
         *,
         result_version_factory: Callable[[], Tsid],
+        projects: ProjectRelationTargets,
         graph: RelationGraphPolicy | None = None,
         summary_limits: SummaryLimits | None = None,
+        assignment_window: int,
     ) -> None:
         self._readiness = readiness
         self._result_version_factory = result_version_factory
         self._generator = generator
+        self._projects = projects
+        """프로젝트 대비가 견줄 프로젝트 항목을 모읍니다."""
         self._graph = graph
         """관계 차수 상한입니다. 없으면 검증·정렬만 하고 상한은 두지 않습니다."""
         self._summary_limits = summary_limits
         """묶음을 주제로 나눌 수 있는 크기입니다. 없으면 나누지 않습니다."""
+        self._assignment_window = assignment_window
+        """할 일 인용 발화 앞뒤로 함께 싣는 발화 수입니다."""
 
     async def generate(
         self, job: MeetingAnalysisJob
@@ -92,17 +107,17 @@ class MeetingGeneration:
     async def _relations(
         self, job: MeetingAnalysisJob
     ) -> tuple[Outcome[RelationResult], RelationGraph | None]:
-        async def generate() -> RelationDrafts | EvaluationResult | RelationResult:
+        """관계 → 담당·기한 → 프로젝트 대비 호출을 차례로 부릅니다. 하나라도 실패하면 영역이 실패합니다."""
+
+        async def generate() -> RelationsDrafts | RelationResult:
             if _is_empty(job):
                 return RelationResult((), ())
-            return await self._generator.generate_region(
-                job.inputs, AnalysisRegion.RELATIONS, job.run_id
+            return await generate_relations_drafts(
+                self._generator, self._projects, job, self._assignment_window
             )
 
-        def validate(raw: RelationDrafts | EvaluationResult | RelationResult) -> RelationGraph:
-            if isinstance(raw, EvaluationResult):
-                raise ValueError("요청 영역과 생성 결과가 다릅니다")
-            result = raw if isinstance(raw, RelationResult) else self._screen(job, raw)
+        def validate(raw: RelationsDrafts | RelationResult) -> RelationGraph:
+            result = raw if isinstance(raw, RelationResult) else screen_relations_drafts(job, raw)
             graph = build_relation_graph(job.inputs, result, self._graph)
             if graph.dropped or graph.round_trips or graph.orphan_agendas:
                 logger.info(
@@ -118,18 +133,6 @@ class MeetingGeneration:
         if isinstance(outcome, RegionFailure):
             return outcome, None
         return RegionSuccess(outcome.version, outcome.result.result), outcome.result
-
-    def _screen(self, job: MeetingAnalysisJob, drafts: RelationDrafts) -> RelationResult:
-        screening = screen_relations(job.inputs, drafts)
-        if screening.merged or screening.dropped:
-            logger.warning(
-                "회의 관계 선별: run_id=%s merged=%d dropped=%d reasons=%s",
-                job.run_id,
-                screening.merged,
-                len(screening.dropped),
-                [f"{item.kind}: {item.reason}" for item in screening.dropped],
-            )
-        return screening.result
 
     async def _evaluation(self, job: MeetingAnalysisJob) -> Outcome[EvaluationResult]:
         async def generate() -> RelationDrafts | EvaluationResult:
@@ -200,7 +203,14 @@ class MeetingGeneration:
                 type(error).__name__,
             )
             return RegionFailure("INVALID_OUTPUT", "영역 출력 검증에 실패했습니다.")
-        except Exception:
+        except Exception as error:
+            logger.warning(
+                "회의 영역 실패: run_id=%s region=%s stage=%s error_type=GENERATION_FAILED exception_type=%s",
+                job.run_id,
+                region.value,
+                stage,
+                type(error).__name__,
+            )
             return RegionFailure("GENERATION_FAILED", "영역을 생성하지 못했습니다.")
 
 

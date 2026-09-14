@@ -1,17 +1,19 @@
+from datetime import date
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator, Field, StrictBool, StrictStr
 
-from heymoa.application.dto.meeting_analysis.input import ProposalReference
+from heymoa.application.dto.assignee import PersonAssignee, SpeakerLabelAssignee
+from heymoa.application.dto.meeting_analysis.input import ParticipantKind, ProposalReference
 from heymoa.application.dto.project_analysis.input import (
     ApprovedEvidence,
     ApprovedItem,
     ApprovedReference,
     ApprovedRelation,
-    TaskStatus,
 )
 from heymoa.application.identifiers.tsid import CANONICAL_TSID, parse_tsid, validate_tsid_wire
 from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.server.schemas.base import ServerBody
 from heymoa.infrastructure.server.schemas.wire import INT64_MAX
 
@@ -56,14 +58,38 @@ class _ApprovedEvidenceBody(ServerBody):
         )
 
 
+class _PersonAssigneeBody(ServerBody):
+    type: Literal["USER", "GUEST"]
+    id: KnowledgeTsid
+    name: StrictStr
+
+    def to_value(self) -> PersonAssignee:
+        return PersonAssignee(ParticipantKind(self.type), parse_tsid(self.id), self.name)
+
+
+class _SpeakerLabelAssigneeBody(ServerBody):
+    type: Literal["SPEAKER_LABEL"]
+    note_id: KnowledgeTsid
+    label: StrictStr
+
+    def to_value(self) -> SpeakerLabelAssignee:
+        return SpeakerLabelAssignee(parse_tsid(self.note_id), self.label)
+
+
+type _KnowledgeAssigneeBody = Annotated[
+    _PersonAssigneeBody | _SpeakerLabelAssigneeBody, Field(discriminator="type")
+]
+"""서버 계약은 `type` 만 필수인 한 객체이지만 종류마다 쓰는 필드가 정해져 있어 종류로 가릅니다."""
+
+
 class ApprovedItemBody(ServerBody):
     reference: KnowledgeReferenceBody
     kind: ProposalKind
     content: StrictStr
     current: StrictBool
     task_status: TaskStatus | None
-    assignee_text: StrictStr | None
-    due_text: StrictStr | None
+    assignee: _KnowledgeAssigneeBody | None = None
+    due: date | None = None
     evidence: list[KnowledgeTsid]
 
     def to_value(self) -> ApprovedItem:
@@ -73,8 +99,8 @@ class ApprovedItemBody(ServerBody):
             self.content,
             self.current,
             self.task_status,
-            self.assignee_text,
-            self.due_text,
+            None if self.assignee is None else self.assignee.to_value(),
+            self.due,
             tuple(parse_tsid(item) for item in self.evidence),
         )
 

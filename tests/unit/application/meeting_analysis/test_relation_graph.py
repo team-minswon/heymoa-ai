@@ -57,7 +57,7 @@ def graph_meeting(meeting: MeetingInput) -> MeetingInput:
         utterances=(
             *meeting.utterances,
             *(
-                MeetingUtterance(Tsid(105 + index), 5 + index, content, None)
+                MeetingUtterance(Tsid(105 + index), 5 + index, content, None, (5 + index) * 1000)
                 for index, (_, content) in enumerate(facts)
             ),
         ),

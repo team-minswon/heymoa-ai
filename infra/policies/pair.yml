@@ -52,7 +52,6 @@ tools:
 
 policies:
   chat: profiles.yml
-  analysis: sections.yml
   meeting_analysis: meeting-analysis.yml
   project_analysis: project-analysis.yml
   knowledge_graph: knowledge-graph.yml

@@ -18,6 +18,7 @@ from heymoa.application.dto.meeting_analysis.result import (
     RelationDrafts,
     RelationResult,
 )
+from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_references import (
@@ -295,5 +296,6 @@ def test_재생성은_이전_실행과_같은_식별자를_쓰지_않습니다(m
             "ai-input-version",
             frozenset({AnalysisRegion.EVALUATION}),
             CallbackTarget("https://server.example/callback", None),
+            KnowledgeReader(Tsid(1), Tsid(2)),
             Tsid(501),
         )
