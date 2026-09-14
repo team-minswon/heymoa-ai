@@ -62,4 +62,5 @@ from tests.unit.application.live.dispatch.cases_4 import (
     test_종료_backlog는_tick마다_평시_batch_하나씩_처리합니다,
     test_회의_둘은_서로를_기다리지_않고_같이_돕니다,
     test_동시_실행_상한을_넘으면_lock_밖에서_기다립니다,
+    test_discovery_일시_실패는_WARNING이고_계약_위반만_ERROR입니다,
 )

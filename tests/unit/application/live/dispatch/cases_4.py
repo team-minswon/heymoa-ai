@@ -2,10 +2,12 @@
 from tests.unit.application.live.dispatch.data import *
 from tests.unit.application.live.dispatch.fakes import *
 
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import anyio
+import pytest
 from heymoa.domain.value_objects.live_batching import BatchGate
 
 
@@ -295,3 +297,35 @@ async def test_동시_실행_상한을_넘으면_lock_밖에서_기다립니다(
         await service.tick()
 
     assert observed == [1]
+
+
+class _DiscoveryFailingSource(FakeLiveSource):
+    def __init__(self, error: BaseException) -> None:
+        super().__init__()
+        self.error = error
+
+    async def discover_meetings(self) -> tuple[MeetingDiscovery, ...]:
+        raise self.error
+
+
+async def test_discovery_일시_실패는_WARNING이고_계약_위반만_ERROR입니다(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """server 배포 중 기동 전 태스크로 라우팅되면 discovery 가 잠깐 실패합니다 (APP-620).
+
+    격리되고 다음 tick 에 회복되는 실패라 ERROR 로 올리면 배포마다 경보가 됩니다.
+    """
+    with caplog.at_level(logging.WARNING):
+        await _service(source=_DiscoveryFailingSource(LiveRetryableError("connect"))).tick()
+        await _service(source=_DiscoveryFailingSource(LiveContractError("shape"))).tick()
+
+    by_message = {record.getMessage(): record.levelno for record in caplog.records}
+    assert by_message["실시간 discovery 실패를 격리했습니다: error_type=LiveRetryableError"] == (
+        logging.WARNING
+    )
+    assert (
+        by_message[
+            "실시간 discovery 계약 위반으로 주기를 중단했습니다: error_type=LiveContractError"
+        ]
+        == logging.ERROR
+    )

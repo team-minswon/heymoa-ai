@@ -215,7 +215,10 @@ class LiveDispatchService:
         if self._repeated_discovery == error_type:
             return
         self._repeated_discovery = error_type
-        logger.error("%s: error_type=%s", message, error_type)
+        # retryable 은 격리되고 다음 tick 에 회복됩니다. server 배포 창마다 나는 것을
+        # ERROR 로 두면 배포가 곧 경보입니다 (APP-620).
+        level = logging.WARNING if isinstance(error, LiveRetryableError) else logging.ERROR
+        logger.log(level, "%s: error_type=%s", message, error_type)
 
     def _log_isolated(self, note_id: Tsid, error: Exception) -> None:
         """**처음과 유형이 바뀔 때만 냅니다.**
