@@ -1,0 +1,145 @@
+from typing import Any, cast
+
+from heymoa.infrastructure.agent.live.model_io.candidate_output import (
+    RawCandidateOutput,
+    build_candidate_output_schema,
+    parse_candidate_output,
+)
+
+
+def _schema() -> dict[str, Any]:
+    return build_candidate_output_schema(40, 12, 7, 40)
+
+
+def _defs(name: str) -> dict[str, Any]:
+    return cast(dict[str, Any], _schema()["schema"]["$defs"][name]["properties"])
+
+
+def _qualifier() -> dict[str, str | None]:
+    return {
+        "subject": "민",
+        "action_or_state": "배포한다",
+        "target": "API",
+        "modality": "확정",
+        "condition": None,
+        "time": "금요일",
+        "scope": None,
+    }
+
+
+def _draft(**extra: object) -> dict[str, object]:
+    draft: dict[str, object] = {
+        "ordinal": 1,
+        "cluster": 1,
+        "verdict": "ACCEPT",
+        "reason": None,
+        "kind": "ACTION_ITEM",
+        "content": "민이 API를 금요일에 배포한다",
+        "qualifier": _qualifier(),
+        "evidence": [{"line": 2, "role": "SUPPORTS"}],
+        "references": [1],
+    }
+    draft.update(extra)
+    return draft
+
+
+def _transition(**extra: object) -> dict[str, object]:
+    transition: dict[str, object] = {
+        "group": 1,
+        "result": 1,
+        "drafts": [1],
+        "operation": "CREATE",
+        "target": None,
+        "expected_target_revision": None,
+    }
+    transition.update(extra)
+    return transition
+
+
+def _parse(
+    *,
+    drafts: list[dict[str, object]] | None = None,
+    transitions: list[dict[str, object]] | None = None,
+) -> Any:
+    raw = RawCandidateOutput.model_validate(
+        {
+            "clusters": [
+                {
+                    "ordinal": 1,
+                    "batch_lines": [2],
+                    "window_lines": [1],
+                    "role": "PROPOSITION_CANDIDATE",
+                }
+            ],
+            "drafts": drafts if drafts is not None else [_draft()],
+            "transitions": transitions if transitions is not None else [_transition()],
+        }
+    )
+    return parse_candidate_output(raw)
+
+
+def test_schema는_cycle_값이_아니라_정책_상한에만_의존한다() -> None:
+    first, second = _schema(), _schema()
+
+    assert first == second
+    assert first is not second
+    assert _defs("Evidence")["line"]["enum"] == list(range(1, 41))
+
+
+def test_새_draft_kind에서_안건과_질의를_표현할_수_없다() -> None:
+    kinds = _defs("Draft")["kind"]["enum"]
+
+    assert kinds == ["DECISION", "ACTION_ITEM", "ISSUE", "STATUS_REPORT", "INSIGHT", None]
+    assert not {"AGENDA", "QUESTION"} & set(kinds)
+
+
+def test_ACCEPT는_명제와_직접_근거가_모두_있어야_한다() -> None:
+    parsed = _parse(drafts=[_draft(evidence=[]), _draft(ordinal=2)])
+
+    assert [draft.ordinal for draft in parsed.drafts] == [2]
+    assert [(item.section, item.raw["ordinal"]) for item in parsed.dropped] == [("drafts", 1)]
+
+
+def test_ABSTAIN은_사유만_남기고_명제를_만들지_않는다() -> None:
+    abstain = _draft(verdict="ABSTAIN", reason="AMBIGUOUS_ACCEPTANCE", kind=None, content=None)
+
+    assert _parse(drafts=[abstain], transitions=[]).drafts[0].verdict == "ABSTAIN"
+    assert len(_parse(drafts=[abstain], transitions=[]).dropped) == 0
+
+
+def test_ABSTAIN에_명제를_실으면_해당_항목만_버린다() -> None:
+    invalid = _draft(verdict="ABSTAIN", reason="AMBIGUOUS_TARGET")
+    valid = _draft(ordinal=2)
+
+    parsed = _parse(drafts=[invalid, valid])
+
+    assert [draft.ordinal for draft in parsed.drafts] == [2]
+    assert len(parsed.dropped) == 1
+
+
+def test_CREATE는_target을_가질_수_없다() -> None:
+    parsed = _parse(transitions=[_transition(target=1, expected_target_revision=3)])
+
+    assert parsed.transitions == ()
+    assert [item.section for item in parsed.dropped] == ["transitions"]
+
+
+def test_기존_명제_전이는_target과_revision이_모두_필요하다() -> None:
+    invalid = _transition(operation="CORRECT", target=1)
+    valid = _transition(
+        group=2, result=2, operation="CORRECT", target=1, expected_target_revision=4
+    )
+
+    parsed = _parse(transitions=[invalid, valid])
+
+    assert [transition.group for transition in parsed.transitions] == [2]
+    assert len(parsed.dropped) == 1
+
+
+def test_수렴과_분배_topology를_지역_번호로_표현한다() -> None:
+    converge = _transition(drafts=[1, 2])
+    distribute = _transition(group=2, result=2, drafts=[1])
+
+    parsed = _parse(transitions=[converge, distribute])
+
+    assert [transition.drafts for transition in parsed.transitions] == [[1, 2], [1]]
