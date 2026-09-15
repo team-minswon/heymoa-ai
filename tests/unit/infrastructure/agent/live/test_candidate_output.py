@@ -117,6 +117,30 @@ def test_ABSTAIN에_명제를_실으면_해당_항목만_버린다() -> None:
     assert [item.section for item in parsed.dropped] == ["drafts", "transitions"]
 
 
+def test_ABSTAIN과_REJECT의_사유를_서로_바꾸면_버린다() -> None:
+    abstain = _draft(verdict="ABSTAIN", reason="NOISE", kind=None, content=None)
+    reject = _draft(
+        ordinal=2,
+        verdict="REJECT",
+        reason="AMBIGUOUS_TARGET",
+        kind=None,
+        content=None,
+    )
+
+    parsed = _parse(drafts=[abstain, reject], transitions=[])
+
+    assert parsed.drafts == ()
+
+
+def test_ACTION_ITEM은_담당_행동_대상이_모두_있어야_한다() -> None:
+    qualifier = _qualifier() | {"subject": None}
+
+    parsed = _parse(drafts=[_draft(qualifier=qualifier)])
+
+    assert parsed.drafts == ()
+    assert [item.section for item in parsed.dropped] == ["drafts", "transitions"]
+
+
 def test_CREATE는_target을_가질_수_없다() -> None:
     parsed = _parse(transitions=[_transition(target=1, expected_target_revision=3)])
 
@@ -175,10 +199,75 @@ def test_불완전한_action_group만_버리고_독립_group은_유지한다() -
     assert [(item.group, item.result) for item in parsed.transitions] == [(2, 1)]
 
 
+def test_schema에서_실패한_transition의_action_group도_전부_버린다() -> None:
+    malformed = _transition(group=1, result=2, drafts=[])
+    same_group = _transition(group=1)
+    independent = _transition(group=2)
+
+    parsed = _parse(transitions=[malformed, same_group, independent])
+
+    assert [(item.group, item.result) for item in parsed.transitions] == [(2, 1)]
+
+
+def test_group을_읽을_수_없는_transition은_모든_transition을_막는다() -> None:
+    malformed = _transition(group="알 수 없음", drafts=[])
+
+    parsed = _parse(transitions=[malformed, _transition(group=2)])
+
+    assert parsed.transitions == ()
+
+
+def test_schema와_parser의_문자열_길이_계약이_같다() -> None:
+    draft = _defs("Draft")
+    qualifier = _defs("Qualifier")
+
+    assert draft["content"] == {"type": ["string", "null"], "minLength": 1, "maxLength": 500}
+    assert all(
+        field == {"type": ["string", "null"], "minLength": 1, "maxLength": 500}
+        for field in qualifier.values()
+    )
+
+
 def test_draft의_cluster가_없으면_draft와_transition을_모두_버린다() -> None:
     parsed = _parse(drafts=[_draft(cluster=7)])
 
     assert [item.section for item in parsed.dropped] == ["drafts", "transitions"]
+
+
+def test_ACCEPT는_proposition_candidate_cluster에서만_나온다() -> None:
+    raw = RawCandidateOutput.model_validate(
+        {
+            "clusters": [
+                {
+                    "ordinal": 1,
+                    "batch_lines": [2],
+                    "window_lines": [1],
+                    "role": "NOISE",
+                }
+            ],
+            "drafts": [_draft()],
+            "transitions": [_transition()],
+        }
+    )
+
+    parsed = parse_candidate_output(raw)
+
+    assert parsed.drafts == ()
+    assert parsed.transitions == ()
+
+
+def test_draft의_근거는_자기_cluster_범위에_있어야_한다() -> None:
+    parsed = _parse(drafts=[_draft(evidence=[{"line": 1, "role": "SUPPORTS"}])])
+
+    assert parsed.drafts == ()
+    assert parsed.transitions == ()
+
+
+def test_draft의_reference는_자기_cluster_범위에_있어야_한다() -> None:
+    parsed = _parse(drafts=[_draft(references=[2])])
+
+    assert parsed.drafts == ()
+    assert parsed.transitions == ()
 
 
 def test_중복_ordinal은_번호를_임의로_재해석하지_않는다() -> None:

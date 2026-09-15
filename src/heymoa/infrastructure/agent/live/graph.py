@@ -219,17 +219,15 @@ def _validate_resolve_node(
 
 
 def _output_schema(policy: ClassificationPolicy) -> dict[str, object]:
-    builder = (
-        build_candidate_output_schema
-        if policy.output_format == "candidate"
-        else build_output_schema
-    )
-    return builder(
+    bounds = (
         policy.max_batch_lines,
         policy.max_shortlist_items,
         policy.max_deltas,
         policy.max_window_lines,
     )
+    if policy.output_format == "candidate":
+        return build_candidate_output_schema(*bounds, policy.max_candidate_codepoints)
+    return build_output_schema(*bounds)
 
 
 def _parse_response(response: Any, policy: ClassificationPolicy) -> Parsed | ParsedCandidateOutput:

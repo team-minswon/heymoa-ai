@@ -64,8 +64,14 @@ def _cluster_schema(
     )
 
 
-def _draft_schema(item_ordinals: list[int], window_lines: list[int]) -> JsonSchema:
-    nullable_text = {"type": ["string", "null"]}
+def _draft_schema(
+    item_ordinals: list[int], window_lines: list[int], max_candidate_codepoints: int
+) -> JsonSchema:
+    nullable_text = {
+        "type": ["string", "null"],
+        "minLength": 1,
+        "maxLength": max_candidate_codepoints,
+    }
     return _object(
         {
             "ordinal": {"type": "integer", "enum": item_ordinals},
@@ -102,7 +108,11 @@ def _transition_schema(item_ordinals: list[int], slots: list[int]) -> JsonSchema
 
 @lru_cache(maxsize=8)
 def _schema(
-    max_batch_lines: int, max_slots: int, max_items: int, max_window_lines: int
+    max_batch_lines: int,
+    max_slots: int,
+    max_items: int,
+    max_window_lines: int,
+    max_candidate_codepoints: int,
 ) -> JsonSchema:
     batch_lines = list(range(1, max_batch_lines + 1))
     window_lines = list(range(1, max_window_lines + 1))
@@ -116,7 +126,16 @@ def _schema(
         }
     )
     root["$defs"] = {
-        "Qualifier": _object(dict.fromkeys(_QUALIFIER_FIELDS, {"type": ["string", "null"]})),
+        "Qualifier": _object(
+            dict.fromkeys(
+                _QUALIFIER_FIELDS,
+                {
+                    "type": ["string", "null"],
+                    "minLength": 1,
+                    "maxLength": max_candidate_codepoints,
+                },
+            )
+        ),
         "Evidence": _object(
             {
                 "line": {"type": "integer", "enum": batch_lines},
@@ -124,14 +143,26 @@ def _schema(
             }
         ),
         "Cluster": _cluster_schema(items, batch_lines, window_lines),
-        "Draft": _draft_schema(items, window_lines),
+        "Draft": _draft_schema(items, window_lines, max_candidate_codepoints),
         "Transition": _transition_schema(items, slots),
     }
     return {"name": "live_candidate", "schema": root, "strict": True}
 
 
 def build_candidate_output_schema(
-    max_batch_lines: int, max_slots: int, max_items: int, max_window_lines: int
+    max_batch_lines: int,
+    max_slots: int,
+    max_items: int,
+    max_window_lines: int,
+    max_candidate_codepoints: int = 500,
 ) -> JsonSchema:
     """실제 cycle 값이 아닌 정책 상한만 받아 재사용 가능한 schema를 만듭니다."""
-    return deepcopy(_schema(max_batch_lines, max_slots, max_items, max_window_lines))
+    return deepcopy(
+        _schema(
+            max_batch_lines,
+            max_slots,
+            max_items,
+            max_window_lines,
+            max_candidate_codepoints,
+        )
+    )

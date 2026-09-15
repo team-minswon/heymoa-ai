@@ -44,6 +44,30 @@ type CandidateReason = Literal[
     "INSUFFICIENT_EVIDENCE",
 ]
 
+_REJECT_REASONS = frozenset(
+    {
+        "NOISE",
+        "MEETING_META",
+        "DUPLICATE",
+        "EXAMPLE",
+        "HYPOTHETICAL",
+        "UNADOPTED_PROPOSAL",
+        "QUOTED_EXTERNAL",
+        "JOKE_OR_IRONY",
+        "INFORMATION_REQUEST",
+        "UNSUPPORTED",
+    }
+)
+_ABSTAIN_REASONS = frozenset(
+    {
+        "AMBIGUOUS_SUBJECT",
+        "AMBIGUOUS_TARGET",
+        "AMBIGUOUS_ACCEPTANCE",
+        "AMBIGUOUS_BOUNDARY",
+        "INSUFFICIENT_EVIDENCE",
+    }
+)
+
 __all__ = [
     "ParsedCandidateOutput",
     "RawCandidateOutput",
@@ -109,9 +133,16 @@ class Draft(BaseModel):
                 raise ValueError("ACCEPT에는 kind, content, 직접 근거가 있어야 합니다")
             if self.reason is not None:
                 raise ValueError("ACCEPT에는 제외·보류 사유를 쓰지 않습니다")
+            if self.kind == "ACTION_ITEM" and not all(
+                (self.qualifier.subject, self.qualifier.action_or_state, self.qualifier.target)
+            ):
+                raise ValueError("ACTION_ITEM에는 담당 주체·행동·대상이 있어야 합니다")
             return self
         if self.reason is None:
             raise ValueError(f"{self.verdict}에는 사유가 있어야 합니다")
+        allowed = _ABSTAIN_REASONS if self.verdict == "ABSTAIN" else _REJECT_REASONS
+        if self.reason not in allowed:
+            raise ValueError(f"{self.verdict} 사유가 판정과 다릅니다")
         if self.kind is not None or self.content is not None:
             raise ValueError(f"{self.verdict}는 명제를 만들지 않습니다")
         return self
@@ -188,7 +219,14 @@ def parse_candidate_output(raw: RawCandidateOutput) -> ParsedCandidateOutput:
     transitions, transition_drops = _parse_items(
         "transitions", _TRANSITION_ADAPTER, raw.transitions
     )
-    clusters, drafts, transitions, linked_drops = _validate_links(clusters, drafts, transitions)
+    invalid_groups, reject_all_transitions = _invalid_transition_groups(transition_drops)
+    clusters, drafts, transitions, linked_drops = _validate_links(
+        clusters,
+        drafts,
+        transitions,
+        invalid_groups,
+        reject_all_transitions,
+    )
     return ParsedCandidateOutput(
         tuple(clusters),
         tuple(drafts),
@@ -198,25 +236,34 @@ def parse_candidate_output(raw: RawCandidateOutput) -> ParsedCandidateOutput:
 
 
 def _validate_links(
-    clusters: list[Cluster], drafts: list[Draft], transitions: list[Transition]
+    clusters: list[Cluster],
+    drafts: list[Draft],
+    transitions: list[Transition],
+    invalid_groups: set[int],
+    reject_all_transitions: bool,
 ) -> tuple[list[Cluster], list[Draft], list[Transition], list[DroppedCandidateItem]]:
     drops: list[DroppedCandidateItem] = []
     clusters = _unique_items("clusters", clusters, lambda item: item.ordinal, drops)
-    cluster_ordinals = {item.ordinal for item in clusters}
+    cluster_by_ordinal = {item.ordinal: item for item in clusters}
     drafts = _unique_items("drafts", drafts, lambda item: item.ordinal, drops)
     linked_drafts: list[Draft] = []
     for draft in drafts:
-        if draft.cluster not in cluster_ordinals:
+        cluster = cluster_by_ordinal.get(draft.cluster)
+        if cluster is None or not _draft_matches_cluster(draft, cluster):
             drops.append(DroppedCandidateItem("drafts", draft.model_dump(mode="json")))
             continue
         linked_drafts.append(draft)
 
     accepted = {item.ordinal for item in linked_drafts if item.verdict == "ACCEPT"}
-    invalid_groups = {
-        item.group
-        for item in transitions
-        if item.result not in item.drafts or not set(item.drafts) <= accepted
-    }
+    invalid_groups.update(
+        {
+            item.group
+            for item in transitions
+            if item.result not in item.drafts or not set(item.drafts) <= accepted
+        }
+    )
+    if reject_all_transitions:
+        invalid_groups.update(item.group for item in transitions)
     group_results = Counter((item.group, item.result) for item in transitions)
     invalid_groups.update(group for (group, _), count in group_results.items() if count > 1)
     kept_transitions: list[Transition] = []
@@ -226,6 +273,30 @@ def _validate_links(
             continue
         kept_transitions.append(transition)
     return clusters, linked_drafts, kept_transitions, drops
+
+
+def _draft_matches_cluster(draft: Draft, cluster: Cluster) -> bool:
+    if draft.verdict == "ACCEPT" and cluster.role != "PROPOSITION_CANDIDATE":
+        return False
+    evidence = {item.line for item in draft.evidence}
+    if not evidence <= set(cluster.batch_lines):
+        return False
+    return set(draft.references) <= set(cluster.window_lines)
+
+
+def _invalid_transition_groups(
+    drops: list[DroppedCandidateItem],
+) -> tuple[set[int], bool]:
+    groups: set[int] = set()
+    for drop in drops:
+        raw = drop.raw
+        if not isinstance(raw, dict):
+            return groups, True
+        group = raw.get("group")
+        if not isinstance(group, int) or isinstance(group, bool):
+            return groups, True
+        groups.add(group)
+    return groups, False
 
 
 def _unique_items[T: BaseModel](

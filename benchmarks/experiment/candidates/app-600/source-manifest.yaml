@@ -8,17 +8,23 @@ roles:
   - src/heymoa/infrastructure/agent/live/inputs/vectors.py
   - src/heymoa/infrastructure/container/__init__.py
   classifier_graph_resolver:
+  - src/heymoa/infrastructure/agent/live/candidate_prompt.py
+  - src/heymoa/infrastructure/agent/live/candidate_resolve.py
   - src/heymoa/infrastructure/agent/live/classifier.py
   - src/heymoa/infrastructure/agent/live/graph.py
   - src/heymoa/infrastructure/agent/live/resolve.py
   - src/heymoa/infrastructure/agent/live/state.py
   validator_output_compiler:
+  - src/heymoa/application/policies/live_propositions.py
+  - src/heymoa/application/services/live/candidate_changes.py
   - src/heymoa/application/services/live/derive_changes.py
   - src/heymoa/application/services/live/interpretation.py
   - src/heymoa/application/services/live/proposal_budget.py
   - src/heymoa/application/services/live/retrieval.py
   - src/heymoa/domain/value_objects/change.py
   - src/heymoa/domain/value_objects/proposal.py
+  - src/heymoa/infrastructure/agent/live/model_io/candidate_output.py
+  - src/heymoa/infrastructure/agent/live/model_io/candidate_output_schema.py
   - src/heymoa/infrastructure/agent/live/model_io/invoke.py
   - src/heymoa/infrastructure/agent/live/model_io/output.py
   - src/heymoa/infrastructure/persistence/search/proposal_index.py
@@ -562,7 +568,7 @@ files:
 - path: benchmarks/experiment/adapters.py
   sha256: 4293e788de8f9028c38c57f11495d6a1c19013feb8ebae90adce1ea21bed4211
 - path: benchmarks/experiment/candidate_binding.py
-  sha256: eddce5d6c7825882b0de3c4b58b96be7b4605693884065786753f38201e80104
+  sha256: 9215e2f81cd4d771291c22957d230fbf0565a2d5f3a25307d9f7cdce3d7cd705
 - path: benchmarks/experiment/candidate_bundle.py
   sha256: 2d004971f8f2b354f9f9a6250b838293bdde69b7104760b056e7e9c6893b510b
 - path: benchmarks/experiment/candidate_bundle_phase.py
@@ -770,7 +776,7 @@ files:
 - path: benchmarks/storage/session.py
   sha256: 162c17bdfd0230f4d4e865d1a714314ce0cb731be3ebc66a5dc1b738bd13ee4a
 - path: scripts/generate_app600_power_dataset.py
-  sha256: acaadb51433986e1e5d0c737a802fd15f2634b52fc8e3c4cb5564ddf021df0b1
+  sha256: dd22b3444bd88fd82b64a6c3dbbfb9b272f3f08ed3e7a672a60df07350151b8b
 - path: src/heymoa/application/dto/__init__.py
   sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 - path: src/heymoa/application/dto/assignee.py
@@ -1124,21 +1130,21 @@ files:
 - path: src/heymoa/infrastructure/agent/live/classifier.py
   sha256: 756f253ef21e1bc919144704a4e9ff6ac11d2dee08fbb956454a3b239b73e40d
 - path: src/heymoa/infrastructure/agent/live/graph.py
-  sha256: c7a83f4e2fb38b41e3d909b9ca36d2dcdc2bbe1b9fe7ba5def412f0b822d3e34
+  sha256: 573ccb2a396e48c5eedd45ad993692f9c6e873a23a91b20324575c76707f4b04
 - path: src/heymoa/infrastructure/agent/live/inputs/__init__.py
   sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 - path: src/heymoa/infrastructure/agent/live/inputs/context.py
   sha256: 4f6918549b5c4b609aae7097e7cf76fa47cee3e8647d1a762e070a7d00130b94
 - path: src/heymoa/infrastructure/agent/live/inputs/render.py
-  sha256: 32aaa5ec389e6aabd85fa1627149603808d7dfc920426dadb52147c0244e8ebd
+  sha256: 3e22e10be9e9d8c36f64b8718b20a292b6b77650716ef0d4db67508a9073b089
 - path: src/heymoa/infrastructure/agent/live/inputs/vectors.py
   sha256: a0f4c74a46cd26f5d540a75da16ecb27c41ca3643d472140f54caf4ec2a51a82
 - path: src/heymoa/infrastructure/agent/live/model_io/__init__.py
   sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 - path: src/heymoa/infrastructure/agent/live/model_io/candidate_output.py
-  sha256: 6dbf6bc53daf91def46a2d864ed0cfd2311ca0df28b4dd9ee368c81267ec2789
+  sha256: a2a0b1c3b514435d2e6623c94ab9c5894fe1570d543b67882289d21853326728
 - path: src/heymoa/infrastructure/agent/live/model_io/candidate_output_schema.py
-  sha256: 048d4049f2228c4dfceb68f8b48f5a1ce9bf9f3582973671778aedece2662586
+  sha256: 21f99c744c24d592ea31f895abb6f36791ff5d42eca73079ed40a152040cae2b
 - path: src/heymoa/infrastructure/agent/live/model_io/invoke.py
   sha256: 41ff291f4b8275e6303d925cf6478da6b5bb50f86d6fc8911e1bdb61d0a7f4c0
 - path: src/heymoa/infrastructure/agent/live/model_io/output.py
@@ -1252,7 +1258,7 @@ files:
 - path: src/heymoa/infrastructure/policies/loading.py
   sha256: 85588cafbc78e8fd0d1ee79d5145a0e402f271b2e1554f04818aa544e8f62b49
 - path: src/heymoa/infrastructure/policies/prompts.yml
-  sha256: caa2e6dbc7d5b9a612f91131eb5b404d34c49d2eeb590c763d4af61bea6afdd8
+  sha256: 7a46df0c8bfdfc1f2d7334066dd09b505fad35e3aabf2ebc460e397b878e7614
 - path: src/heymoa/infrastructure/rendering/__init__.py
   sha256: d73d69ad796888a2eabf8da5d96308958ebbb02feec12ac18223fb72e983a11f
 - path: src/heymoa/infrastructure/rendering/knowledge_graph.py

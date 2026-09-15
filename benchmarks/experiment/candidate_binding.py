@@ -62,7 +62,14 @@ def runtime_binding_of(
         condition_binding_of(item, definitions, policies, experiment.workflow)
         for item in experiment.conditions
     )
-    output_schema = workflow.output_schema_of(policies)
+    applied = tuple(
+        apply_overrides(policies, with_prompt_files(item, definitions))
+        for item in experiment.conditions
+    )
+    schema_hashes = {_sha(workflow.output_schema_of(item)) for item in applied}
+    if len(schema_hashes) != 1:
+        raise ValueError("candidate condition마다 output schema가 다릅니다")
+    output_schema_sha256 = schema_hashes.pop()
     lane = experiment.experimental_lane or ""
     values = {
         "workflow": experiment.workflow.value,
@@ -70,7 +77,7 @@ def runtime_binding_of(
         "lane_implementation": identity_for(lane, experiment.workflow).model_dump(mode="json"),
         "benchmark_settings": workflow.settings_of(settings),
         "conditions": [item.model_dump(mode="json") for item in conditions],
-        "output_schema_sha256": _sha(output_schema),
+        "output_schema_sha256": output_schema_sha256,
         "source_manifest": "source-manifest.yaml",
         "source_manifest_sha256": hashlib.sha256(
             (
@@ -116,17 +123,15 @@ def condition_binding_of(
 
 def output_schema_of(policies: Policies) -> dict[str, object]:
     policy = ClassificationPolicy(max_window_lines=policies.live.max_context_segments)
-    builder = (
-        build_candidate_output_schema
-        if policies.live.context.output_format == "candidate"
-        else build_output_schema
-    )
-    return builder(
+    bounds = (
         policy.max_batch_lines,
         policy.max_shortlist_items,
         policy.max_deltas,
         policy.max_window_lines,
     )
+    if policies.live.context.output_format == "candidate":
+        return build_candidate_output_schema(*bounds, policy.max_candidate_codepoints)
+    return build_output_schema(*bounds)
 
 
 def candidate_case_ids(

@@ -59,10 +59,15 @@ def test_명제는_id가_아니라_슬롯으로_보낸다() -> None:
     assert [item["slot"] for item in payload["candidates"]] == [1, 2]
 
 
-def test_명제는_id도_판도_보내지_않는다() -> None:
+def test_명제는_id_없이_현재_revision을_보낸다() -> None:
     payload = _render(_proposal(1, "하나"))
 
-    assert set(payload["candidates"][0]) == {"slot", "kind", "content"}
+    assert payload["candidates"][0] == {
+        "slot": 1,
+        "revision": 3,
+        "kind": "DECISION",
+        "content": "하나",
+    }
 
 
 def test_발화_식별자가_새지_않는다() -> None:

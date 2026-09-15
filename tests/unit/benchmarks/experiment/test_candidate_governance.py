@@ -2148,3 +2148,25 @@ def test_candidate_output_format은_candidate_schema를_binding한다() -> None:
     schema = output_schema_of(policies)["schema"]
 
     assert tuple(schema["properties"]) == ("clusters", "drafts", "transitions")
+
+
+def test_runtime_binding은_condition_override의_candidate_schema를_binding한다() -> None:
+    experiment = load_experiment(_CANDIDATE / "smoke-1-definition.yaml")
+    binding = runtime_binding_of(
+        experiment,
+        _CANDIDATE,
+        load_policies(),
+        load_settings(DEFAULT_SETTINGS),
+    )
+    policies = apply_overrides(
+        load_policies(),
+        {
+            "live.context.output_format": "candidate",
+            "live.context.prompt": "live/candidate",
+        },
+    )
+
+    canonical = json.dumps(
+        output_schema_of(policies), ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    )
+    assert binding.output_schema_sha256 == hashlib.sha256(canonical.encode()).hexdigest()

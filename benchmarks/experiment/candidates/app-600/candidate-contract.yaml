@@ -1,6 +1,6 @@
 domain_types:
   admission: [ACCEPT, ABSTAIN, REJECT]
-  cluster_role: [NOISE, CONTEXT_ONLY, PROPOSITION, UNCERTAIN]
+  cluster_role: [NOISE, CONTEXT_ONLY, PROPOSITION_CANDIDATE, UNRESOLVED]
   proposal_kind: [DECISION, ACTION_ITEM, ISSUE, STATUS_REPORT, INSIGHT]
   legacy_read_kind: [AGENDA, QUESTION]
   transition_topology: [ONE_TO_ONE, CONVERGENCE, DISTRIBUTION, RECOMPOSITION]
@@ -10,15 +10,15 @@ output_schema:
   strict: true
   stable_across_cycles: true
   fields:
-    analysis: {type: string}
-    creates: {type: array, items: Create}
-    updates: {type: array, items: Update}
+    clusters: {type: array, items: Cluster}
+    drafts: {type: array, items: Draft}
+    transitions: {type: array, items: Transition}
   dynamic_identifiers: local_line_and_shortlist_slot_only
-  generated_from: build_output_schema_with_applied_live_policy
+  generated_from: build_candidate_output_schema_with_applied_live_policy
 validator:
   envelope: retryable_model_failure
   items: isolated_rejection
-  required_checks: [source, note_scope, cutoff, target_revision, citation, group_atomicity]
+  required_checks: [source, note_scope, target_revision, citation, group_atomicity]
   on_group_failure: reject_failed_action_group_and_keep_independent_groups
   on_all_relevance_lanes_failed: fail_cycle_without_apply
   prepared_payload:
@@ -29,7 +29,9 @@ validator:
   stale_snapshot:
     server_detection_available: false
     missing_contract_fields: [snapshotKey, cutoff_token]
-    compiler_policy: reject_if_freshness_cannot_be_proven
+    compiler_policy: unavailable_without_snapshot_identity
+    product_candidate_apply: blocked_until_server_contract_supports_freshness
+    smoke_scope: in_memory_benchmark_ledger_only
 policy:
   production_default: S0
   candidates:

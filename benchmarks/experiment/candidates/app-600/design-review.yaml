@@ -1,5 +1,5 @@
 candidate_bundle: app-600-live-proposition-retrieval
-bundle_hash: "70839d1529de76124d12d81f5cea20f3cb1b5e658112f540806f9aa35dba46fe"
+bundle_hash: "f123612e2ba674c9fe61c1e684b951ee17c9032a7c4ee5777b1f1651f63d9d90"
 status: REQUEST_CHANGES
 reviewer: pending-independent-review
 findings:
@@ -63,4 +63,8 @@ findings:
   - "7차 보완 근거: SEP·ISO 24617-2·AMI annotation 지침과 Personal Note를 대조해 명제를 발화 행위와 분리하고 DECISION·ACTION_ITEM·ISSUE·STATUS_REPORT·INSIGHT의 포함·제외·ABSTAIN 경계를 한국어 compiled prompt에 결속했습니다."
   - "7차 보완 근거: smoke 1→2→4가 live/candidate prompt와 candidate output schema를 실제 적용하도록 condition override·runtime binding·동결 schema를 같은 hash로 다시 묶었습니다."
   - "현재 상태: REQUEST_CHANGES. 변경된 bundle은 독립 delta review 전이며 smoke·provider·pair·holdout을 실행하지 않습니다."
+  - "8차 독립 delta review: 모델 입력에서 빠진 target revision, schema-invalid sibling의 group 부분 적용, cluster role·근거 범위와 ACTION_ITEM operand·verdict reason 불변식, condition override 전 schema를 hash한 runtime binding, 낡은 candidate contract를 REQUEST_CHANGES로 판정했습니다."
+  - "8차 보완 근거: shortlist의 현재 revision을 지역 slot과 함께 렌더하고, malformed transition이 속한 action group 전체를 폐기하며 group을 식별할 수 없으면 transition 전체를 차단합니다. ACCEPT cluster·근거 범위·ACTION_ITEM operand·verdict별 reason을 parser가 검증합니다."
+  - "8차 보완 근거: runtime binding은 condition override가 적용된 schema hash만 허용하고, candidate contract·compiled prompt·output schema·source role manifest를 실제 candidate 경로와 일치시켰습니다. snapshot identity가 없는 CREATE는 production-ready로 주장하지 않고 in-memory smoke 범위로 제한합니다."
+  - "현재 상태: REQUEST_CHANGES. 새 bundle은 독립 재검토 전이며 smoke·provider·pair·holdout을 실행하지 않습니다."
 holdout_a_exposure: ENFORCE_SINGLE
