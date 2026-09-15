@@ -59,11 +59,9 @@ type CitationRole = Literal["SUPPORTS", "REFUTES", "CONDITIONS", "RETRACTS"]
 `interpretation.py` 와 domain 의 표가 판정하고, 어긴 항목 하나만 버립니다."""
 
 type ProposalKind = Literal[
-    "AGENDA",
     "DECISION",
     "ACTION_ITEM",
     "ISSUE",
-    "QUESTION",
     "STATUS_REPORT",
     "INSIGHT",
 ]
@@ -108,15 +106,12 @@ __all__ = [
 
 type JsonSchema = dict[str, Any]
 
-# 안건(AGENDA)은 틀이지 내용이 아닙니다. 사회자가 시작에 이름 붙여 선언한 주제만 여기서 만들고,
-# 회의 중간에 나온 것은 코드가 위치로 버립니다(`derive_changes`). 이슈·할 일이 안건으로 잡히는 오분류가
-# 그 자리에서 났습니다.
+# 안건은 입력의 범위이고 질문은 미해결 상태를 드러내는 대화 행위입니다. 기존 원장의 두 종류는
+# domain enum과 입력 decode에서 계속 읽되, 새 출력으로는 만들지 않습니다.
 _KINDS = [
-    "AGENDA",
     "DECISION",
     "ACTION_ITEM",
     "ISSUE",
-    "QUESTION",
     "STATUS_REPORT",
     "INSIGHT",
 ]
@@ -228,16 +223,6 @@ class Create(BaseModel):
     answers: StrictInt | None
     evidence: list[Evidence] = Field(min_length=1, max_length=MAX_CITATIONS)
     references: list[Reference] = Field(max_length=MAX_CITATIONS)
-
-    @model_validator(mode="after")
-    def _validate(self) -> "Create":
-        # 질문이 질문에 답할 수는 없습니다. 원장의 RESOLVE 도 결과 kind 가 QUESTION 이면
-        # 거부하는데, 거기서 걸리면 delta 가 통째로 죽습니다. 여기서 항목만 버립니다.
-        if self.answers is not None and self.kind == "QUESTION":
-            raise ValueError("answers 가 있는 항목의 kind 는 QUESTION 일 수 없습니다")
-        # **role 은 보지 않습니다.** 간선 라벨이지 노드의 유효조건이 아닙니다 —
-        # `wire.CitationRole` 에 이유가 있습니다.
-        return self
 
 
 class Update(BaseModel):

@@ -745,20 +745,13 @@ cases:
       references: []
     updates: []
   expected:
-    deltas:
-    - operation: CREATE
-      outputOrdinal: 0
-      resultKind: QUESTION
-      content: 배포 후 모니터링은 누가 하나요?
-      evidence:
-      - role: SUPPORTS
-        line: 2
-        segmentId: 0K9GVJT2C4Q0A
-      contextAnchors: []
-    drops: []
+    deltas: []
+    drops:
+    - outputOrdinal: 0
+      reason: SCHEMA_INVALID
     rawDeltaCount: 1
-    semanticUnitCount: 1
-    partialInvalid: false
+    semanticUnitCount: 0
+    partialInvalid: true
     rawDeltaSaturated: false
     semanticUnitSaturated: false
     expectedQuestionStatus: OPEN
