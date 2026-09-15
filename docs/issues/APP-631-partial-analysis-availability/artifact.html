@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>APP-631 HotFix 결과</title>
+  <style>
+    :root { color-scheme: dark; --bg:#0c111b; --panel:#151d2c; --line:#2b3a54; --text:#edf4ff; --muted:#a8b6cc; --ok:#58d6a7; --warn:#ffc86a; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:radial-gradient(circle at top right,#183050,var(--bg) 42%); color:var(--text); font:16px/1.55 system-ui,sans-serif; }
+    main { width:min(1080px,calc(100% - 32px)); margin:0 auto; padding:56px 0 72px; }
+    .tag { color:var(--ok); font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
+    h1 { max-width:780px; margin:10px 0 14px; font-size:clamp(36px,6vw,68px); line-height:1.04; letter-spacing:-.045em; }
+    .lead { max-width:760px; color:var(--muted); font-size:20px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; margin-top:36px; }
+    section { background:color-mix(in srgb,var(--panel) 92%,transparent); border:1px solid var(--line); border-radius:18px; padding:24px; }
+    h2 { margin:0 0 14px; font-size:18px; }
+    ul { margin:0; padding-left:20px; color:var(--muted); }
+    li + li { margin-top:8px; }
+    strong { color:var(--text); }
+    .flow { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:18px; }
+    .flow span { padding:9px 12px; border:1px solid var(--line); border-radius:999px; color:var(--muted); }
+    .flow b { color:var(--ok); }
+    table { width:100%; border-collapse:collapse; color:var(--muted); }
+    th,td { padding:10px 8px; text-align:left; border-bottom:1px solid var(--line); }
+    th { color:var(--text); }
+    .metric { font-size:30px; font-weight:850; color:var(--ok); }
+    footer { margin-top:22px; color:var(--muted); font-size:14px; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="tag">APP-631 · Production HotFix</div>
+    <h1>사소한 실패가 회의 분석 전체를 무효화하지 않습니다.</h1>
+    <p class="lead">부분 녹음과 선택 자료 일부 실패를 허용하고, 일시적인 외부 통신 오류에는 제한된 재시도를 적용했습니다. 회의 중단 계약은 변경하지 않았습니다.</p>
+    <div class="flow"><span>부분 녹음</span><b>→</b><span>처리 완료 구간 검증</span><b>→</b><span>회의 분석 계속</span><b>→</b><span>가능한 결과 반환</span></div>
+
+    <div class="grid">
+      <section>
+        <h2>실패 격리</h2>
+        <ul>
+          <li><strong>PARTIAL_RECORDED + PROCESSED</strong> 구간은 분석합니다.</li>
+          <li>담당자 판정 실패는 미확정 상태로 축소합니다.</li>
+          <li>프로젝트 자료 실패는 빈 비교 결과로 축소합니다.</li>
+          <li>선택 회의록 하나가 실패해도 읽힌 회의록은 보존합니다.</li>
+          <li>자료 목록 실패에도 Agent 응답은 끝까지 제공합니다.</li>
+        </ul>
+      </section>
+      <section>
+        <h2>제한된 Retry</h2>
+        <table>
+          <tr><th>경계</th><th>최대 시도</th><th>Backoff</th></tr>
+          <tr><td>회의 분석 LLM</td><td>3회</td><td>0.5초, 최대 2초</td></tr>
+          <tr><td>App Server 읽기</td><td>3회</td><td>0.2초, 최대 1초</td></tr>
+        </table>
+        <p style="color:var(--muted)">timeout·연결·408·409·429·5xx만 재시도하며 인증·권한·입력·파싱 오류는 즉시 반환합니다.</p>
+      </section>
+      <section>
+        <h2>안전 경계</h2>
+        <ul>
+          <li>회의 feed·lane·callback schema는 그대로입니다.</li>
+          <li>기본 관계 그래프가 없으면 기존처럼 분석을 중단합니다.</li>
+          <li>손상된 MapperTable 뒤 항목은 복원하지 않아 잘못된 참조를 막습니다.</li>
+          <li>요청에 따라 raw TSID 호환은 포함하지 않았습니다.</li>
+        </ul>
+      </section>
+      <section>
+        <h2>검증 결과</h2>
+        <div class="metric">3,044 passed</div>
+        <p>전체 비과금 테스트 · 1 xfailed</p>
+        <div class="metric">27 passed</div>
+        <p>실제 App Server 과금 pair 테스트</p>
+        <p style="color:var(--muted)">Ruff, format, mypy, 11개 import contract 통과 · 병렬 사전 리뷰 P1/P2 없음</p>
+      </section>
+    </div>
+    <footer>배포 후 실제 장애 회의록 재분석은 운영 확인 항목으로 남깁니다.</footer>
+  </main>
+</body>
+</html>
