@@ -31,7 +31,7 @@ from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import NodeSpec
 from heymoa.application.services.live.proposal_budget import validate_proposals
 from heymoa.application.services.live.retrieval import build_retrieval_query, retrieve_proposals
-from heymoa.infrastructure.agent.live.candidate_prompt import compile_live_candidate_prompt
+from heymoa.infrastructure.agent.live.candidate_prompt import prepare_live_candidate_prompt
 from heymoa.infrastructure.agent.live.candidate_resolve import resolve_candidate_output
 from heymoa.infrastructure.agent.live.inputs.context import build_model_input
 from heymoa.infrastructure.agent.live.inputs.render import render_model_input
@@ -186,7 +186,7 @@ def _compile_prompt(prompt: ResolvedPrompt, policy: ClassificationPolicy) -> Res
     if policy.output_format != "candidate":
         return prompt
     return ResolvedPrompt(
-        compile_live_candidate_prompt(prompt.text),
+        prepare_live_candidate_prompt(prompt.text),
         prompt.langfuse_prompt,
     )
 

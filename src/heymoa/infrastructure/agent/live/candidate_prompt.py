@@ -2,10 +2,15 @@
 
 from heymoa.application.policies.live_propositions import compile_proposition_definitions
 
-__all__ = ["CandidatePromptTemplateError", "compile_live_candidate_prompt"]
+__all__ = [
+    "CandidatePromptTemplateError",
+    "compile_live_candidate_prompt",
+    "prepare_live_candidate_prompt",
+]
 
 _DEFINITIONS = "{{proposition_definitions}}"
 _DYNAMIC_CONTEXT = "{{dynamic_live_context}}"
+_COMPILED_HEADINGS = ("# 결과 목표", "# 명제 정의", "# Agent flow", "# 중단 규칙")
 
 
 class CandidatePromptTemplateError(ValueError):
@@ -28,3 +33,13 @@ def compile_live_candidate_prompt(template: str) -> str:
     definitions = compile_proposition_definitions().rstrip()
     compiled = template.replace(_DEFINITIONS, definitions).replace(_DYNAMIC_CONTEXT, "")
     return compiled.rstrip() + "\n"
+
+
+def prepare_live_candidate_prompt(source: str) -> str:
+    """배포 template는 compile하고 동결된 최종 prompt는 bytes 그대로 사용합니다."""
+    slots = (source.count(_DEFINITIONS), source.count(_DYNAMIC_CONTEXT))
+    if slots == (1, 1):
+        return compile_live_candidate_prompt(source)
+    if slots == (0, 0) and all(heading in source for heading in _COMPILED_HEADINGS):
+        return source
+    raise CandidatePromptTemplateError("candidate prompt가 template 또는 compiled 계약이 아닙니다")

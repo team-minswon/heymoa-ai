@@ -1,11 +1,508 @@
 {
-  "name": "live_context",
+  "name": "live_candidate",
   "schema": {
+    "type": "object",
+    "properties": {
+      "clusters": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Cluster"
+        },
+        "minItems": 0,
+        "maxItems": 7
+      },
+      "drafts": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Draft"
+        },
+        "minItems": 0,
+        "maxItems": 7
+      },
+      "transitions": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Transition"
+        },
+        "minItems": 0,
+        "maxItems": 7
+      }
+    },
+    "required": [
+      "clusters",
+      "drafts",
+      "transitions"
+    ],
+    "additionalProperties": false,
     "$defs": {
-      "Create": {
-        "additionalProperties": false,
+      "Qualifier": {
+        "type": "object",
         "properties": {
-          "answers": {
+          "subject": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "action_or_state": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "modality": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "condition": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "subject",
+          "action_or_state",
+          "target",
+          "modality",
+          "condition",
+          "time",
+          "scope"
+        ],
+        "additionalProperties": false
+      },
+      "Evidence": {
+        "type": "object",
+        "properties": {
+          "line": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39,
+              40
+            ]
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "SUPPORTS",
+              "REFUTES",
+              "CONDITIONS",
+              "RETRACTS"
+            ]
+          }
+        },
+        "required": [
+          "line",
+          "role"
+        ],
+        "additionalProperties": false
+      },
+      "Cluster": {
+        "type": "object",
+        "properties": {
+          "ordinal": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ]
+          },
+          "batch_lines": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "enum": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15,
+                16,
+                17,
+                18,
+                19,
+                20,
+                21,
+                22,
+                23,
+                24,
+                25,
+                26,
+                27,
+                28,
+                29,
+                30,
+                31,
+                32,
+                33,
+                34,
+                35,
+                36,
+                37,
+                38,
+                39,
+                40
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 40
+          },
+          "window_lines": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "enum": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15,
+                16,
+                17,
+                18,
+                19,
+                20,
+                21,
+                22,
+                23,
+                24,
+                25,
+                26,
+                27,
+                28,
+                29,
+                30,
+                31,
+                32,
+                33,
+                34,
+                35,
+                36,
+                37,
+                38,
+                39,
+                40
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 40
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "NOISE",
+              "CONTEXT_ONLY",
+              "PROPOSITION_CANDIDATE",
+              "UNRESOLVED"
+            ]
+          }
+        },
+        "required": [
+          "ordinal",
+          "batch_lines",
+          "window_lines",
+          "role"
+        ],
+        "additionalProperties": false
+      },
+      "Draft": {
+        "type": "object",
+        "properties": {
+          "ordinal": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ]
+          },
+          "cluster": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ]
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "ACCEPT",
+              "ABSTAIN",
+              "REJECT"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "NOISE",
+              "MEETING_META",
+              "DUPLICATE",
+              "EXAMPLE",
+              "HYPOTHETICAL",
+              "UNADOPTED_PROPOSAL",
+              "QUOTED_EXTERNAL",
+              "JOKE_OR_IRONY",
+              "INFORMATION_REQUEST",
+              "UNSUPPORTED",
+              "AMBIGUOUS_SUBJECT",
+              "AMBIGUOUS_TARGET",
+              "AMBIGUOUS_ACCEPTANCE",
+              "AMBIGUOUS_BOUNDARY",
+              "INSUFFICIENT_EVIDENCE",
+              null
+            ]
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "DECISION",
+              "ACTION_ITEM",
+              "ISSUE",
+              "STATUS_REPORT",
+              "INSIGHT",
+              null
+            ]
+          },
+          "content": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "qualifier": {
+            "$ref": "#/$defs/Qualifier"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Evidence"
+            },
+            "minItems": 0,
+            "maxItems": 3
+          },
+          "references": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "enum": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15,
+                16,
+                17,
+                18,
+                19,
+                20,
+                21,
+                22,
+                23,
+                24,
+                25,
+                26,
+                27,
+                28,
+                29,
+                30,
+                31,
+                32,
+                33,
+                34,
+                35,
+                36,
+                37,
+                38,
+                39,
+                40
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 3
+          }
+        },
+        "required": [
+          "ordinal",
+          "cluster",
+          "verdict",
+          "reason",
+          "kind",
+          "content",
+          "qualifier",
+          "evidence",
+          "references"
+        ],
+        "additionalProperties": false
+      },
+      "Transition": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ]
+          },
+          "result": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ]
+          },
+          "drafts": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "enum": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 7
+          },
+          "operation": {
+            "type": "string",
+            "enum": [
+              "CREATE",
+              "AMEND",
+              "CORRECT",
+              "RETRACT",
+              "RESOLVE",
+              "REAFFIRM"
+            ]
+          },
+          "target": {
+            "type": [
+              "integer",
+              "null"
+            ],
             "enum": [
               1,
               2,
@@ -20,264 +517,26 @@
               11,
               12,
               null
-            ],
+            ]
+          },
+          "expected_target_revision": {
             "type": [
               "integer",
               "null"
             ]
-          },
-          "content": {
-            "type": "string"
-          },
-          "evidence": {
-            "items": {
-              "$ref": "#/$defs/Evidence"
-            },
-            "maxItems": 3,
-            "minItems": 1,
-            "type": "array"
-          },
-          "kind": {
-            "enum": [
-              "AGENDA",
-              "DECISION",
-              "ACTION_ITEM",
-              "ISSUE",
-              "QUESTION",
-              "STATUS_REPORT",
-              "INSIGHT"
-            ],
-            "type": "string"
-          },
-          "references": {
-            "items": {
-              "$ref": "#/$defs/Reference"
-            },
-            "maxItems": 3,
-            "minItems": 0,
-            "type": "array"
           }
         },
         "required": [
-          "kind",
-          "content",
-          "answers",
-          "evidence",
-          "references"
-        ],
-        "type": "object"
-      },
-      "Evidence": {
-        "additionalProperties": false,
-        "properties": {
-          "line": {
-            "description": "BATCH_LINES의 번호입니다.",
-            "enum": [
-              1,
-              2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
-              12,
-              13,
-              14,
-              15,
-              16,
-              17,
-              18,
-              19,
-              20,
-              21,
-              22,
-              23,
-              24,
-              25,
-              26,
-              27,
-              28,
-              29,
-              30,
-              31,
-              32,
-              33,
-              34,
-              35,
-              36,
-              37,
-              38,
-              39,
-              40
-            ],
-            "type": "integer"
-          },
-          "role": {
-            "enum": [
-              "SUPPORTS",
-              "REFUTES",
-              "CONDITIONS",
-              "RETRACTS"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "role",
-          "line"
-        ],
-        "type": "object"
-      },
-      "Reference": {
-        "additionalProperties": false,
-        "properties": {
-          "line": {
-            "description": "WINDOW의 번호입니다.",
-            "enum": [
-              1,
-              2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
-              12,
-              13,
-              14,
-              15,
-              16,
-              17,
-              18,
-              19,
-              20,
-              21,
-              22,
-              23,
-              24,
-              25,
-              26,
-              27,
-              28,
-              29,
-              30,
-              31,
-              32,
-              33,
-              34,
-              35,
-              36,
-              37,
-              38,
-              39,
-              40
-            ],
-            "type": "integer"
-          }
-        },
-        "required": [
-          "line"
-        ],
-        "type": "object"
-      },
-      "Update": {
-        "additionalProperties": false,
-        "properties": {
-          "content": {
-            "description": "REPLACE에만 값이 있습니다.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "evidence": {
-            "items": {
-              "$ref": "#/$defs/Evidence"
-            },
-            "maxItems": 3,
-            "minItems": 1,
-            "type": "array"
-          },
-          "mode": {
-            "enum": [
-              "REPLACE",
-              "CLOSE",
-              "CONFIRM"
-            ],
-            "type": "string"
-          },
-          "references": {
-            "items": {
-              "$ref": "#/$defs/Reference"
-            },
-            "maxItems": 3,
-            "minItems": 0,
-            "type": "array"
-          },
-          "target": {
-            "enum": [
-              1,
-              2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
-              12
-            ],
-            "type": "integer"
-          }
-        },
-        "required": [
+          "group",
+          "result",
+          "drafts",
+          "operation",
           "target",
-          "mode",
-          "content",
-          "evidence",
-          "references"
+          "expected_target_revision"
         ],
-        "type": "object"
+        "additionalProperties": false
       }
-    },
-    "additionalProperties": false,
-    "properties": {
-      "analysis": {
-        "description": "먼저 채웁니다. 지시한 세 가지를 한 문장씩 씁니다.",
-        "type": "string"
-      },
-      "creates": {
-        "items": {
-          "$ref": "#/$defs/Create"
-        },
-        "maxItems": 7,
-        "minItems": 0,
-        "type": "array"
-      },
-      "updates": {
-        "items": {
-          "$ref": "#/$defs/Update"
-        },
-        "maxItems": 7,
-        "minItems": 0,
-        "type": "array"
-      }
-    },
-    "required": [
-      "analysis",
-      "creates",
-      "updates"
-    ],
-    "type": "object"
+    }
   },
   "strict": true
 }

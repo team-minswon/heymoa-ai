@@ -17,6 +17,7 @@ from benchmarks.experiment.candidate_sources import (
     discover_source_closure,
     runtime_source_dependencies,
 )
+from benchmarks.experiment.overrides import apply_overrides
 from benchmarks.live.expectations import SessionExpectation
 from heymoa.infrastructure.policies.loading import load_policies
 
@@ -940,7 +941,14 @@ def _write_preregistration(
         yaml.safe_dump(plan.model_dump(mode="json"), allow_unicode=True, sort_keys=False),
         encoding="utf-8",
     )
-    _write_json(target / "output-schema.json", output_schema_of(load_policies()))
+    candidate_policies = apply_overrides(
+        load_policies(),
+        {
+            "live.context.output_format": "candidate",
+            "live.context.prompt": "live/candidate",
+        },
+    )
+    _write_json(target / "output-schema.json", output_schema_of(candidate_policies))
     _write_source_manifest()
 
 

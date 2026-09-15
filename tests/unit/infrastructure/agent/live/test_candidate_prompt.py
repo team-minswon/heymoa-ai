@@ -4,6 +4,7 @@ from heymoa.application.dto.live import CandidateReason
 from heymoa.infrastructure.agent.live.candidate_prompt import (
     CandidatePromptTemplateError,
     compile_live_candidate_prompt,
+    prepare_live_candidate_prompt,
 )
 from heymoa.infrastructure.policies.loading import load_policies
 
@@ -46,6 +47,25 @@ def test_candidate_prompt는_보류와_legacy_question의_중단_경계를_설�
     assert "ACCEPT가 하나도 없으면 transition을 비워 둡니다" in prompt
     assert "새 AGENDA와 QUESTION은 만들지 않습니다" in prompt
     assert "legacy QUESTION" in prompt
+
+
+def test_동결된_compiled_prompt는_bytes를_바꾸지_않습니다() -> None:
+    compiled = compile_live_candidate_prompt(_template())
+
+    assert prepare_live_candidate_prompt(compiled) == compiled
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "# 결과 목표\n# Agent flow",
+        "{{proposition_definitions}}\n# Agent flow",
+        "# 명제 정의\n{{dynamic_live_context}}",
+    ],
+)
+def test_불완전한_candidate_prompt_source를_거절합니다(source: str) -> None:
+    with pytest.raises(CandidatePromptTemplateError):
+        prepare_live_candidate_prompt(source)
 
 
 @pytest.mark.parametrize(

@@ -143,7 +143,14 @@ def _experiment(**overrides: object) -> Experiment:
         "dataset": "synthetic-live-power-226",
         "mode": "replay",
         "conditions": [
-            {"name": "candidate", "prompts": {"live/context": "app-600/compiled-prompt.md"}}
+            {
+                "name": "candidate",
+                "prompts": {"live/candidate": "app-600/compiled-prompt.md"},
+                "overrides": {
+                    "live.context.output_format": "candidate",
+                    "live.context.prompt": "live/candidate",
+                },
+            }
         ],
         "candidate_bundle": "app-600/candidate-bundle.yaml",
         "design_review": "app-600/design-review.yaml",
@@ -2125,13 +2132,18 @@ def test_한국어_rubric은_taxonomy의_s1_s2를_축약하지_않는다() -> No
 
 def test_output_schema는_실제_build_output_schema와_정확히_같다() -> None:
     schema = json.loads((_CANDIDATE / "output-schema.json").read_text(encoding="utf-8"))
-    assert schema == output_schema_of(load_policies())
+    policies = apply_overrides(
+        load_policies(),
+        {
+            "live.context.output_format": "candidate",
+            "live.context.prompt": "live/candidate",
+        },
+    )
+    assert schema == output_schema_of(policies)
 
 
 def test_candidate_output_format은_candidate_schema를_binding한다() -> None:
-    policies = apply_overrides(
-        load_policies(), {"live.context.output_format": "candidate"}
-    )
+    policies = apply_overrides(load_policies(), {"live.context.output_format": "candidate"})
 
     schema = output_schema_of(policies)["schema"]
 
