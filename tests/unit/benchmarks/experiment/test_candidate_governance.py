@@ -1275,6 +1275,25 @@ def test_frozen_artifact_변경은_review_hash와_무관하게_막는다(tmp_pat
     )
 
 
+def test_phase_plan의_comparison_identity가_bundle과_다르면_막는다(tmp_path: Path) -> None:
+    workspace = _workspace(tmp_path)
+    bundle_path = workspace.definitions / "app-600" / "candidate-bundle.yaml"
+    plan_path = workspace.definitions / "app-600" / "phase-plan.yaml"
+    plan = yaml.safe_load(plan_path.read_text(encoding="utf-8"))
+    plan["holdout_evaluation"]["comparison_identity"] = "0" * 64
+    plan_path.write_text(yaml.safe_dump(plan, allow_unicode=True), encoding="utf-8")
+    frozen = yaml.safe_load(bundle_path.read_text(encoding="utf-8"))
+    for artifact in frozen["frozen_artifacts"]:
+        if artifact["path"] == "phase-plan.yaml":
+            artifact["sha256"] = hashlib.sha256(plan_path.read_bytes()).hexdigest()
+    bundle_path.write_text(yaml.safe_dump(frozen, allow_unicode=True), encoding="utf-8")
+
+    assert any(
+        "phase plan의 comparison identity" in problem
+        for problem in bundle_problems(load_bundle(bundle_path), plan_path.parent)
+    )
+
+
 def test_bundle_변경은_기존_승인을_무효화한다(tmp_path: Path) -> None:
     workspace = _workspace(tmp_path)
     _approve(workspace)

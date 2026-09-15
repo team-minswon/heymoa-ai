@@ -176,4 +176,22 @@ def bundle_problems(bundle: CandidateBundle, root: Path) -> tuple[str, ...]:
             problems.append(f"frozen artifact가 없습니다: {artifact.path}")
         elif hashlib.sha256(path.read_bytes()).hexdigest() != artifact.sha256:
             problems.append(f"frozen artifact hash가 다릅니다: {artifact.path}")
+    problems.extend(_phase_plan_problems(bundle, root))
     return tuple(problems)
+
+
+def _phase_plan_problems(bundle: CandidateBundle, root: Path) -> tuple[str, ...]:
+    """실행 순서 문서가 현재 comparison identity를 가리키는지 확인합니다."""
+    artifact = next(
+        (item for item in bundle.frozen_artifacts if item.path == "phase-plan.yaml"), None
+    )
+    if artifact is None:
+        return ("frozen phase-plan.yaml이 없습니다",)
+    try:
+        plan = yaml.safe_load((root / artifact.path).read_text(encoding="utf-8"))
+        identity = plan["holdout_evaluation"]["comparison_identity"]
+    except (OSError, KeyError, TypeError, yaml.YAMLError) as error:
+        return (f"phase plan의 comparison identity를 읽지 못했습니다: {error}",)
+    if identity != bundle.evaluation.comparison_identity:
+        return ("phase plan의 comparison identity가 candidate bundle과 다릅니다",)
+    return ()

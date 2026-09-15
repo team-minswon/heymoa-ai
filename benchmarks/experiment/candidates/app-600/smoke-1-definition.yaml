@@ -1,0 +1,16 @@
+name: app-600-live-s1-smoke-1
+kind: probe
+workflow: live
+variable: prompt
+dataset: synthetic-live-power-226
+mode: record
+conditions:
+  - name: candidate
+    prompts:
+      live/context: compiled-prompt.md
+candidate_bundle: candidate-bundle.yaml
+design_review: design-review.yaml
+experimental_lane: live.s1
+phase: smoke_1
+max_cases: 1
+max_usd: "1"

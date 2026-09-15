@@ -24,7 +24,13 @@ frozen_artifacts:
   - path: korean-rubric.yaml
     sha256: "59c590d6a1023a4de5dd9043059b26106d9eeaf60c4fb2398a87a420f7916ef3"
   - path: phase-plan.yaml
-    sha256: "d3e347175539a904b2d15ccb4aa2b53c52bb5987abb6d3e302e5540b7f2eeca1"
+    sha256: "7618025bca7251dbe1f7eb784703b773e1138e1eb1bd60e0df61e8ae69612d21"
+  - path: smoke-1-definition.yaml
+    sha256: "a489cb16a843462858783790169cd21a3af3b8baf2d0f1f126e851c6151fef4d"
+  - path: smoke-2-definition.yaml
+    sha256: "4309c88bcd054a751d896d24598e267af913021e30c47239196d35c759372b9a"
+  - path: smoke-4-definition.yaml
+    sha256: "6d38190b2a89055c4b0bcdc84d8272ed7a49b25483a10ed17cdd1e51630ee910"
   - path: dataset-partition.yaml
     sha256: "d035fae333a44eafd4bc9ed5a29c16185dd513c7d359e8186a9f07848d9fd462"
   - path: power-analysis.yaml
@@ -32,7 +38,7 @@ frozen_artifacts:
   - path: dataset-structure.yaml
     sha256: "6e1756f9e2083258a373303170150d748537e7822957e02bf125cc715326f25b"
   - path: source-manifest.yaml
-    sha256: "c553d888538e6c9a34b23622a6a144c473720bbb2ff18c8b9082023d502398fe"
+    sha256: "75e7fd680573a6a653afb58440354a8e4c9a9226ca9bf6ed6d90ec7d1cfe8774"
 smoke_sequence: [1, 2, 4]
 holdout:
   a: 같은 bundle hash에서 단일 노출하며 실패·취소도 소비로 유지합니다.
@@ -71,8 +77,8 @@ runtime_binding:
         live/context: "11b44df3c1be5d9b6739fa79c0c92b9d595100d1b210fe9d1a82991b1952bb0a"
   output_schema_sha256: "4a1eff9fd6742d4c4189dd9b551afae52ce3ae427d59a5a0f5b004aa0305977d"
   source_manifest: source-manifest.yaml
-  source_manifest_sha256: "c553d888538e6c9a34b23622a6a144c473720bbb2ff18c8b9082023d502398fe"
-  sha256: "876ca251721231c816f03ed2b6be2d4f20a462fe76c5009ab65f94cae3968ad4"
+  source_manifest_sha256: "75e7fd680573a6a653afb58440354a8e4c9a9226ca9bf6ed6d90ec7d1cfe8774"
+  sha256: "32b78369574514c286791b9a3e93974d4f291a1a77849505f6816409fa2d2aaa"
 evaluation:
   experiment_kind: comparison
   baseline:
@@ -80,7 +86,7 @@ evaluation:
     run: e001-app-600-live-s0-paired-baseline-2026-09-15-live
     base_code_rev: d4b7cecd
     require_clean_descendant: true
-    runtime_binding_sha256: "5617ce476a58fc8ae6321ae5f26b37df4531cd11ca4de329c0a1efb55d3379ff"
+    runtime_binding_sha256: "e1907db4db6cef49373c43051f1be511f2bdbf93fc6ca7bb4d9c54c98f8a8a81"
     result_artifact: paired-baseline.json
     definition_artifact: baseline-definition.yaml
   criteria:
@@ -120,7 +126,7 @@ evaluation:
     - {metric: token_per_correct_ratio, operator: lte, value: 1, unit: baseline_ratio, hypothesis: true}
     - {metric: cost_per_correct_ratio, operator: lte, value: 1, unit: baseline_ratio, hypothesis: true}
     - {metric: cache_read_ratio_delta, operator: gte, value: 0, unit: proportion_point, hypothesis: true}
-  comparison_identity: "661e099593a0e808dd7eeed3b674842564e3292f96d6ab399c4fa123645bde52"
+  comparison_identity: "8f5ea094204f019b3d47024106e9bbbf372c1d910a48cc1d9cc03eaf60dad340"
 rubrics:
   accuracy:
     metric: 동일 case의 baseline·candidate paired correctness와 exact McNemar p

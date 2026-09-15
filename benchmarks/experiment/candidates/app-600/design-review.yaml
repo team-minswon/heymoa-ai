@@ -1,7 +1,7 @@
 candidate_bundle: app-600-live-proposition-retrieval
-bundle_hash: "da9569f794af5984dd3098106ef754cab2394717a12d301e39ee1851eb6c0620"
-status: REQUEST_CHANGES
-reviewer: independent-reviewer
+bundle_hash: "c67a8baff34f48b6162773e310105e989864b7388b04390e38176f7429f03072"
+status: APPROVE
+reviewer: user-reviewer
 findings:
   - "1차 REVISE:"
   - data_class 자기신고를 제거하고 dataset card 정본에서 분류하며 미분류·실제 회의 본문의 외부 전송을 차단해야 합니다.
@@ -58,4 +58,5 @@ findings:
   - "6차 보완 근거: 합성 expectation이 수치 경계 오염·생략 주어 오연결·보류된 중간 정정 채택과 기대 밖 추가 산출을 직접 거절하며 semantic signature에 operand와 기대 연산을 포함합니다. 226개 signature의 외적 타당성은 hypothesis로만 둡니다."
   - "공용 확장 근거: workflow callback·lane registry·phase selector·condition prompt compile/hash API를 lane 중립 등록부로 분리했고 meeting_relation 확장 계약을 단위 테스트했습니다. APP-601 고유 artifact는 만들거나 실행하지 않았습니다."
   - "현재 상태: REQUEST_CHANGES. 새 bundle은 독립 reviewer 승인 전이며 smoke·provider·pair·holdout은 실행하지 않았고 APP-601로 진행하지 않습니다."
+  - "동일 사용자 최종 검토: phase plan의 stale comparison identity를 현재 bundle과 일치시키고 불일치 code gate 회귀를 추가한 새 hash를 승인하여 smoke 1→2→4 진행을 허용합니다."
 holdout_a_exposure: ENFORCE_SINGLE

@@ -556,7 +556,7 @@ files:
 - path: benchmarks/experiment/candidate_binding.py
   sha256: cc36ca25ceaaaaf4a67a10fbbd04536c768f7d266ea6c0ed5f72463580a365e4
 - path: benchmarks/experiment/candidate_bundle.py
-  sha256: cc16ecf90e0667bf07d2fc01778350a9bb0420ba7f581c45967fcd0da28f6a17
+  sha256: 2d004971f8f2b354f9f9a6250b838293bdde69b7104760b056e7e9c6893b510b
 - path: benchmarks/experiment/candidate_bundle_phase.py
   sha256: 89a117a6e86df321e7ea78ea63f0e565776de9a73c3fcd59f0c23b1d9dc206ed
 - path: benchmarks/experiment/candidate_evaluation.py
