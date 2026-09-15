@@ -18,6 +18,7 @@ from heymoa.domain.value_objects.proposal import ProposalKind
 
 __all__ = [
     "ClaimTask",
+    "ClaimPromptSnapshot",
     "claim_prompt_texts",
     "load_kind_descriptions",
     "load_prompt",
@@ -54,22 +55,47 @@ class RelationKindText:
     """도메인 허용 표에서 읽은 끝점과 판정자 소유 설명을 이은 문장입니다."""
 
 
+@dataclass(frozen=True, slots=True)
+class ClaimPromptSnapshot:
+    """한 번 읽은 prompt bytes에서 만든 이번 채점의 불변 입력입니다."""
+
+    texts: dict[str, str]
+
+    @classmethod
+    def load(cls) -> "ClaimPromptSnapshot":
+        prompts = {
+            task.value: (_PROMPTS / f"{task.value}.md").read_bytes().decode("utf-8")
+            for task in ClaimTask
+        }
+        descriptions: dict[str, dict[str, str]] = yaml.safe_load(_KIND_DESCRIPTIONS.read_bytes())
+        kinds = {
+            f"relation-kinds-{family.value}": json.dumps(
+                {
+                    kind: asdict(text)
+                    for kind, text in _relation_kinds(family, descriptions[family.value]).items()
+                },
+                ensure_ascii=False,
+                sort_keys=True,
+            )
+            for family in RelationFamily
+        }
+        return cls(prompts | kinds)
+
+    def prompt(self, task: ClaimTask) -> str:
+        return self.texts[task.value]
+
+    def relation_kinds(self, family: RelationFamily) -> dict[str, RelationKindText]:
+        raw = json.loads(self.texts[f"relation-kinds-{family.value}"])
+        return {name: RelationKindText(**value) for name, value in raw.items()}
+
+
 def load_prompt(task: ClaimTask) -> str:
     return (_PROMPTS / f"{task.value}.md").read_text(encoding="utf-8")
 
 
 def claim_prompt_texts() -> dict[str, str]:
     """평가 버전에 묶을 판정자 소유 문장입니다. 과제마다 프롬프트 파일, 무리마다 판정자에게 보이는 관계 종류 설명입니다."""
-    prompts = {task.value: load_prompt(task) for task in ClaimTask}
-    kinds = {
-        f"relation-kinds-{family.value}": json.dumps(
-            {kind: asdict(text) for kind, text in load_relation_kinds(family).items()},
-            ensure_ascii=False,
-            sort_keys=True,
-        )
-        for family in RelationFamily
-    }
-    return prompts | kinds
+    return ClaimPromptSnapshot.load().texts
 
 
 def load_kind_descriptions(family: RelationFamily) -> dict[str, str]:
@@ -84,7 +110,12 @@ def load_relation_kinds(family: RelationFamily) -> dict[str, RelationKindText]:
     Raises:
         KeyError: 도메인 종류의 설명이 파일에 없습니다.
     """
-    descriptions = load_kind_descriptions(family)
+    return _relation_kinds(family, load_kind_descriptions(family))
+
+
+def _relation_kinds(
+    family: RelationFamily, descriptions: dict[str, str]
+) -> dict[str, RelationKindText]:
     return {
         kind.value: RelationKindText(
             kind.definition.version,

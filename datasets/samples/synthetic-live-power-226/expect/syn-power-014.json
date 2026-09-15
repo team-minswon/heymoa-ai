@@ -57,7 +57,9 @@
         "69%",
         "완료율"
       ],
-      "must_not_mention": [],
+      "must_not_mention": [
+        "10월 1일"
+      ],
       "proposal_id": "0000000000014",
       "status": "CLOSED"
     }
@@ -65,6 +67,7 @@
   "forbid": [
     {
       "from_sequence": 1,
+      "reject_unexpected": true,
       "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
       "to_sequence": 6
     }

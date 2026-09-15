@@ -48,7 +48,7 @@ runtime_binding:
   lane: live.s1
   dispatch: candidate_lane_registry
   adapter: benchmarks.experiment.workflows.live.LiveAdapter
-  benchmark_live_values: [batch_lines, feed_proposals]
+  workflow_benchmark_settings: [batch_lines, feed_proposals]
   mismatch: block_before_case_body
   dependency_closure:
     artifact: source-manifest.yaml

@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Any
 
 from benchmarks.budget.meter import Budget, Meter
-from benchmarks.datasets.fingerprint import content_sha_of
 from benchmarks.experiment.adapters import CASE_LOADERS, CASE_SELECTORS
 from benchmarks.experiment.candidate_evidence import CandidateRunBinding
 from benchmarks.experiment.definition import Experiment, load_experiment
@@ -61,7 +60,9 @@ def load_graded(folder: Path, datasets: Path, grading: GradingSettings) -> Grade
     record = ExperimentRecord.read(folder)
     binding = _candidate_binding(experiment, record)
     loaded = (
-        CASE_SELECTORS[experiment.workflow](experiment.dataset, datasets, binding.case_ids)
+        CASE_SELECTORS[experiment.workflow](
+            experiment.dataset, datasets, binding.case_ids, binding.case_content_shas
+        )
         if binding is not None
         else CASE_LOADERS[experiment.workflow](experiment.dataset, datasets)
     )
@@ -71,12 +72,6 @@ def load_graded(folder: Path, datasets: Path, grading: GradingSettings) -> Grade
     if binding is not None:
         if record.case_content_shas != binding.case_content_shas:
             raise ValueError("candidate grading manifest의 transcript case_content_shas가 다릅니다")
-        samples = datasets / "samples" / experiment.dataset
-        actual = {
-            case_id: content_sha_of(samples / f"{case_id}.json") for case_id in binding.case_ids
-        }
-        if actual != binding.case_content_shas:
-            raise ValueError("candidate grading transcript bytes가 실행 binding과 다릅니다")
     return Graded(
         folder=folder,
         experiment=experiment,

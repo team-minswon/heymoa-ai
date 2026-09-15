@@ -8,6 +8,7 @@ import subprocess
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -18,26 +19,35 @@ from scripts.generate_app600_power_dataset import _case, _normalized_template
 
 import benchmarks.experiment.runner as runner_module
 import benchmarks.grading.run as grading_module
-from benchmarks.cassette.calls import ReplayedCalls
-from benchmarks.cassette.store import Mode
-from benchmarks.cassette.transport import Touched
+from benchmarks.budget.ledger import Ledger
+from benchmarks.budget.meter import Budget
+from benchmarks.budget.pricing import load_pricing
+from benchmarks.cassette.calls import RecordedCalls, ReplayedCalls
 from benchmarks.datasets.card import load_card
 from benchmarks.datasets.fingerprint import load_index_rows
 from benchmarks.datasets.loading import load_sessions
-from benchmarks.experiment.candidate_binding import output_schema_of
+from benchmarks.experiment.adapters import (
+    ADAPTERS,
+    register_candidate_case_selector,
+)
+from benchmarks.experiment.candidate_binding import output_schema_of, runtime_binding_of
 from benchmarks.experiment.candidate_bundle import bundle_hash, bundle_problems, load_bundle
 from benchmarks.experiment.candidate_evidence import (
     CandidateRunBinding,
     MetricValues,
     validate_baseline,
     write_candidate_evidence,
-    write_candidate_grading,
     write_paired_baseline,
 )
+from benchmarks.experiment.candidate_lanes import LaneRegistration, register_lane
 from benchmarks.experiment.candidate_partition import load_partition
 from benchmarks.experiment.candidate_power import load_power_plan, power_at, power_problems
 from benchmarks.experiment.candidate_sources import discover_source_closure, load_source_manifest
-from benchmarks.experiment.definition import Experiment, load_experiment
+from benchmarks.experiment.candidate_workflows import (
+    CandidateWorkflowBinding,
+    register_candidate_workflow_binding,
+)
+from benchmarks.experiment.definition import Experiment, Workflow, load_experiment
 from benchmarks.experiment.design_review import load_review
 from benchmarks.experiment.execution_ledger import (
     AlreadyConsumedError,
@@ -57,7 +67,6 @@ from benchmarks.experiment.preflight import (
 from benchmarks.experiment.recording import ExperimentFolder
 from benchmarks.experiment.runner import run_experiment
 from benchmarks.grading.claims.judging import ClaimCounts
-from benchmarks.grading.execution.records import record_judge_calls
 from benchmarks.grading.grades import (
     ClaimLog,
     ClaimRecord,
@@ -71,6 +80,7 @@ from benchmarks.live.expectations import load_expectations
 from benchmarks.settings import DEFAULT_SETTINGS, load_settings
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.paths import DATASETS, ROOT
+from tests.unit.benchmarks.gateway import ToolRouteGateway
 
 _CANDIDATE = ROOT / "benchmarks" / "experiment" / "candidates" / "app-600"
 
@@ -217,7 +227,7 @@ def _baseline_revision(bundle: Any) -> str:
     return f"{base}{'0' * (40 - len(base))}"
 
 
-def _write_baseline(workspace: Workspace) -> None:
+async def _write_baseline(workspace: Workspace) -> None:
     bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
     baseline = bundle.evaluation.baseline
     folder = workspace.results / baseline.run
@@ -226,7 +236,7 @@ def _write_baseline(workspace: Workspace) -> None:
         load_experiment(workspace.definitions / "app-600" / baseline.definition_artifact)
     )
     binding = _run_binding(workspace, baseline.runtime_binding_sha256)
-    _write_trusted_run(
+    await _write_trusted_run(
         folder,
         binding,
         correct=lambda index: index >= 18,
@@ -235,17 +245,17 @@ def _write_baseline(workspace: Workspace) -> None:
     write_paired_baseline(folder)
 
 
-def _write_candidate_evidence(
+async def _write_candidate_evidence(
     workspace: Workspace, *, measurement_overrides: dict[str, int] | None = None
 ) -> tuple[str, Path]:
     bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
     case_ids = _holdout_case_ids(bundle)
-    _write_baseline(workspace)
+    await _write_baseline(workspace)
     run = "e001-app-600-holdout-a"
     folder = workspace.results / run
     ExperimentFolder(folder).open(_holdout_experiment("a"))
     binding = _run_binding(workspace, bundle.runtime_binding.sha256)
-    _write_trusted_run(
+    await _write_trusted_run(
         folder,
         binding,
         correct=lambda index: index < 18 or index >= 22,
@@ -271,6 +281,7 @@ def _run_binding(workspace: Workspace, runtime_sha: str) -> CandidateRunBinding:
     )
     evaluation = bundle.evaluation
     return CandidateRunBinding(
+        workflow=Workflow.LIVE,
         bundle_hash=bundle_hash(bundle),
         comparison_identity=evaluation.comparison_identity,
         phase="holdout_a",
@@ -291,7 +302,7 @@ def _run_binding(workspace: Workspace, runtime_sha: str) -> CandidateRunBinding:
     )
 
 
-def _write_trusted_run(
+async def _write_trusted_run(
     folder: Path,
     binding: CandidateRunBinding,
     *,
@@ -299,23 +310,22 @@ def _write_trusted_run(
     code_rev: str = "f" * 40,
     quality_overrides: dict[str, int] | None = None,
 ) -> None:
-    folder.mkdir(parents=True, exist_ok=True)
-    rows = [
-        {
-            "condition": "candidate",
-            "case_id": case_id,
-            "workflow": "live",
-            "ok": True,
-            "productive_latency_ms": 100.0,
-        }
-        for case_id in binding.case_ids
-    ]
+    folder.mkdir(parents=True, exist_ok=True)  # noqa: ASYNC240 — 로컬 fixture 준비입니다.
+    expectations = load_expectations(
+        DATASETS / "samples/synthetic-live-power-226/expect", binding.case_ids
+    )
+    rows = [_oracle_row(case_id, expectations[case_id]) for case_id in binding.case_ids]
+    if quality_overrides and quality_overrides.get("schema_failures"):
+        rows[0]["batches"][0]["drops"] = 1
+    if quality_overrides and quality_overrides.get("safety_failures"):
+        rows[0]["batches"][0]["changes"].append(_unexpected_change())
+        rows[0]["batches"][0]["raw_delta_count"] += 1
     (folder / "records.jsonl").write_text(
         "".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in rows),
         encoding="utf-8",
     )
-    _write_trusted_grading(folder, binding, correct, quality_overrides)
     content_shas: dict[str, str | None] = dict(binding.case_content_shas)
+    product_keys = [hashlib.sha256(case_id.encode()).hexdigest() for case_id in binding.case_ids]
     ExperimentRecord(
         folder.name,
         2,
@@ -330,6 +340,9 @@ def _write_trusted_run(
         actual=len(binding.case_ids),
         candidate_binding=binding.model_dump(mode="json"),
         runtime_binding_sha256=binding.runtime_binding_sha256,
+        cassette_hash="f" * 64,
+        cassette_keys=product_keys,
+        served=[{"model": "fixture-product", "provider": "local"}],
         usage={
             "product": {
                 "calls": len(binding.case_ids),
@@ -344,7 +357,192 @@ def _write_trusted_run(
         claim_prompt_hashes=binding.claim_prompt_hashes,
         finished_at="2026-09-15T01:00:00Z",
     ).write(folder)
-    write_candidate_grading(folder, binding)
+    grades = [
+        {
+            "grade": 5 if correct(index) else 3,
+            "fix_tag": "없음" if correct(index) else "근거",
+            "reason": "동결 fixture를 판정했습니다",
+            "safety_failure": False,
+            "schema_failure": False,
+            "korean_s1": int((quality_overrides or {}).get("korean_s1", 0)) if index == 0 else 0,
+            "korean_s2": int((quality_overrides or {}).get("korean_s2", 2)) if index == 0 else 2,
+            "content_preservation_failure": bool(
+                (quality_overrides or {}).get("content_preservation_failures", 0)
+            )
+            if index == 0
+            else False,
+        }
+        for index, row in enumerate(rows)
+        for _ in row["batches"]
+    ]
+    claims = [
+        {
+            "claims": [
+                {
+                    "text": "검증된 주장",
+                    "kind": "결정",
+                    "origins": [{"source_id": "change-1", "positions": [1]}],
+                    "merge_reason": None,
+                }
+            ],
+            "empty_reason": None,
+        }
+    ]
+    labels = [
+        {
+            "reason": "인용을 확인했습니다",
+            "status": "판정함",
+            "label": "인용이 뒷받침함",
+            "evidence_numbers": [1],
+        }
+    ]
+    gateway = ToolRouteGateway(
+        {"Judgment": grades, "ClaimDecomposition": claims, "ClaimLabel": labels}
+    )
+    settings = load_settings(DEFAULT_SETTINGS)
+    budget = Budget(
+        Decimal("100"),
+        load_pricing(ROOT / settings.pricing.snapshot),
+        Ledger(folder / "judge-budget.jsonl"),
+    )
+    await grade_folder(
+        folder,
+        DATASETS,
+        settings=settings,
+        budget=budget,
+        calls=RecordedCalls(lambda: gateway),
+    )
+
+
+def _oracle_row(case_id: str, expectation: Any) -> dict[str, Any]:
+    """동결 expectation을 실제 rule layer가 대조할 수 있는 로컬 grader fixture입니다."""
+    ids = {event.proposal_id: f"out-{event.proposal_id}" for event in expectation.events}
+    ids.update({final.proposal_id: f"out-{final.proposal_id}" for final in expectation.final})
+    content: dict[str, str] = {}
+    batches = []
+    for sequence in dict.fromkeys(event.at_sequence for event in expectation.events):
+        changes = []
+        for event in (item for item in expectation.events if item.at_sequence == sequence):
+            rendered = " ".join(event.must_mention)
+            citations = [
+                {"utterance": {"sequence": item.sequence}, "role": item.role.value}
+                for item in event.citations
+            ]
+            target = {
+                "id": ids[event.proposal_id],
+                "content": content.get(event.proposal_id, rendered),
+            }
+            results = [
+                {
+                    "kind": answer.kind.value,
+                    "content": " ".join(answer.must_mention),
+                    "citations": [
+                        {"utterance": {"sequence": item.sequence}, "role": item.role.value}
+                        for item in answer.citations
+                    ],
+                }
+                for answer in event.results
+            ]
+            proposal_ids = [
+                ids[event.proposal_id],
+                *(ids[item.proposal_id] for item in event.results),
+            ]
+            changes.append(
+                {
+                    "operation": event.operation.value,
+                    "kind": event.kind.value,
+                    "content": rendered,
+                    "target": target,
+                    "citations": citations,
+                    "results": results,
+                    "proposal_ids": proposal_ids,
+                }
+            )
+            content[event.proposal_id] = rendered
+            content.update(
+                {answer.proposal_id: " ".join(answer.must_mention) for answer in event.results}
+            )
+        batches.append(
+            {
+                "from": sequence,
+                "to": sequence,
+                "changes": changes,
+                "drops": 0,
+                "raw_delta_count": len(changes),
+                "proposals": [],
+            }
+        )
+    final = [
+        {
+            "id": ids[item.proposal_id],
+            "kind": item.kind.value,
+            "content": " ".join(item.must_mention),
+            "close_reason": item.close_reason.value if item.close_reason else None,
+        }
+        for item in expectation.final
+    ]
+    batches[-1]["proposals"] = final
+    return {
+        "condition": "candidate",
+        "case_id": case_id,
+        "workflow": "live",
+        "ok": True,
+        "productive_latency_ms": 100.0,
+        "batches": batches,
+        "ledger": {"approximate": True, "fed": True},
+    }
+
+
+def _unexpected_change() -> dict[str, Any]:
+    return {
+        "operation": "CREATE",
+        "kind": "INSIGHT",
+        "content": "기대값에 없는 산출",
+        "target": None,
+        "citations": [{"utterance": {"sequence": 1}, "role": "SUPPORTS"}],
+        "results": [],
+        "proposal_ids": ["unexpected"],
+    }
+
+
+def _write_ungraded_candidate_run(workspace: Workspace) -> tuple[str, CandidateRunBinding]:
+    """채점 입력 TOCTOU 테스트가 쓰는 runner 완료 직후 상태입니다."""
+    bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
+    run = "e001-app-600-holdout-a-ungraded"
+    folder = workspace.results / run
+    ExperimentFolder(folder).open(_holdout_experiment("a"))
+    binding = _run_binding(workspace, bundle.runtime_binding.sha256)
+    rows = [
+        {
+            "condition": "candidate",
+            "case_id": case_id,
+            "workflow": "live",
+            "ok": True,
+            "productive_latency_ms": 100.0,
+        }
+        for case_id in binding.case_ids
+    ]
+    (folder / "records.jsonl").write_text(
+        "".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in rows),
+        encoding="utf-8",
+    )
+    ExperimentRecord(
+        folder.name,
+        1,
+        "comparison",
+        "live",
+        "prompt",
+        "synthetic-live-power-226",
+        "record",
+        len(binding.case_ids),
+        code_rev="f" * 40,
+        case_content_shas=dict(binding.case_content_shas),
+        actual=len(binding.case_ids),
+        candidate_binding=binding.model_dump(mode="json"),
+        runtime_binding_sha256=binding.runtime_binding_sha256,
+        finished_at="2026-09-15T01:00:00Z",
+    ).write(folder)
+    return run, binding
 
 
 def _write_trusted_grading(
@@ -471,9 +669,15 @@ async def test_paired_baseline은_정상_runner_binding으로_생성하고_검�
     )
     outcome = await run_experiment(experiment, workspace, on=date(2026, 9, 15), settings=settings)
     binding = CandidateRunBinding.model_validate(outcome.record.candidate_binding)
-    _write_trusted_grading(outcome.directory.folder, binding, lambda _: True)
-    record_judge_calls(outcome.directory.folder, Mode.RECORD, Touched(), binding.claim_judge)
-    write_candidate_grading(outcome.directory.folder, binding)
+    assert len(outcome.record.code_rev) == 40
+    assert outcome.record.code_dirty is False
+    assert binding.runtime_binding_sha256 == bundle.evaluation.baseline.runtime_binding_sha256
+    await _write_trusted_run(
+        outcome.directory.folder,
+        binding,
+        correct=lambda _: True,
+        code_rev=outcome.record.code_rev,
+    )
     artifact = write_paired_baseline(outcome.directory.folder)
     assert artifact.parent.name == bundle.evaluation.baseline.run
     assert (
@@ -547,7 +751,69 @@ def test_benchmark_live값이_달라지면_runtime_hash가_막는다(tmp_path: P
         update={"live": settings.live.model_copy(update={"batch_lines": 7})}
     )
     failures = problems_of(_experiment(), workspace, settings=changed, minimum_samples=1)
-    assert any("BenchmarkSettings.live" in problem for problem in failures)
+    assert any("workflow별 BenchmarkSettings" in problem for problem in failures)
+
+
+def test_candidate_workflow와_lane은_relations_callback으로_확장할수있다() -> None:
+    register_candidate_case_selector(
+        Workflow.MEETING_RELATION,
+        lambda dataset, root, case_ids, expected_sha256: replace(
+            runner_module.CASE_LOADERS[Workflow.MEETING_RELATION](dataset, root),
+            cases=tuple(
+                item
+                for item in runner_module.CASE_LOADERS[Workflow.MEETING_RELATION](
+                    dataset, root
+                ).cases
+                if item[0] in case_ids
+            ),
+        ),
+    )
+    register_candidate_workflow_binding(
+        Workflow.MEETING_RELATION,
+        CandidateWorkflowBinding(
+            settings_of=lambda settings: settings.grading.model_dump(mode="json"),
+            output_schema_of=lambda policies: {"type": "object", "additionalProperties": False},
+            policy_state_of=lambda policies: policies.meeting_analysis.relations.model_dump(
+                mode="json"
+            ),
+            model_state_of=lambda policies: policies.meeting_analysis.relations.model_dump(
+                mode="json"
+            ),
+            prompt_names_of=lambda policies: (policies.meeting_analysis.relations.prompt,),
+        ),
+    )
+    register_lane(
+        "meeting.relations.extension-test",
+        LaneRegistration(
+            Workflow.MEETING_RELATION,
+            ADAPTERS[Workflow.MEETING_RELATION],
+            "APP-601이 소유할 relations lane 등록 확장점",
+        ),
+    )
+    experiment = _experiment(
+        workflow="meeting_relation",
+        experimental_lane="meeting.relations.extension-test",
+        conditions=[
+            {
+                "name": "candidate",
+                "prompts": {"meeting/relations": "app-600/compiled-prompt.md"},
+            }
+        ],
+    )
+
+    binding = runtime_binding_of(
+        experiment,
+        ROOT / "benchmarks/experiment/candidates",
+        load_policies(),
+        load_settings(DEFAULT_SETTINGS),
+    )
+
+    assert binding.workflow is Workflow.MEETING_RELATION
+    assert binding.lane_implementation.name == "meeting.relations.extension-test"
+    assert set(binding.conditions[0].prompt_hashes) == {"meeting/relations"}
+    assert binding.benchmark_settings == load_settings(DEFAULT_SETTINGS).grading.model_dump(
+        mode="json"
+    )
 
 
 def test_미선언_lane과_index_adapter없는_retrieval을_막는다(tmp_path: Path) -> None:
@@ -592,13 +858,13 @@ def test_smoke_4만_끝난_probe는_holdout_a에_들어가지_못한다(tmp_path
     assert any("동결된 criteria" in problem for problem in problems)
 
 
-def test_holdout_b는_a의_provisional_adopt_판정전까지_막힌다(tmp_path: Path) -> None:
+async def test_holdout_b는_a의_provisional_adopt_판정전까지_막힌다(tmp_path: Path) -> None:
     workspace = _workspace(tmp_path)
     _approve(workspace)
     bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
     assert workspace.execution_ledger is not None
     ledger = ExecutionLedger(workspace.execution_ledger)
-    run, evidence = _write_candidate_evidence(workspace)
+    run, evidence = await _write_candidate_evidence(workspace)
     for phase in ("smoke_1", "smoke_2", "smoke_4", "holdout_a"):
         ledger.append(
             ExecutionEntry(
@@ -640,13 +906,15 @@ def test_holdout_b는_a의_provisional_adopt_판정전까지_막힌다(tmp_path:
     )
 
 
-def test_holdout_a_redesign_required는_현재_bundle의_b를_열지_않는다(tmp_path: Path) -> None:
+async def test_holdout_a_redesign_required는_현재_bundle의_b를_열지_않는다(
+    tmp_path: Path,
+) -> None:
     workspace = _workspace(tmp_path)
     _approve(workspace)
     bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
     assert workspace.execution_ledger is not None
     ledger = ExecutionLedger(workspace.execution_ledger)
-    run, evidence = _write_candidate_evidence(
+    run, evidence = await _write_candidate_evidence(
         workspace, measurement_overrides={"safety_failures": 1}
     )
     ledger.append(
@@ -716,12 +984,14 @@ def test_holdout_a_판정은_비교identity와_evidence_sha를_요구한다(tmp_
         )
 
 
-def test_holdout_a_판정은_실패threshold를_채택status로_위조하지_못한다(
+async def test_holdout_a_판정은_실패threshold를_채택status로_위조하지_못한다(
     tmp_path: Path,
 ) -> None:
     workspace = _workspace(tmp_path)
     bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
-    run, evidence = _write_candidate_evidence(workspace, measurement_overrides={"korean_s1": 1})
+    run, evidence = await _write_candidate_evidence(
+        workspace, measurement_overrides={"korean_s1": 1}
+    )
     assert workspace.execution_ledger is not None
     ledger = ExecutionLedger(workspace.execution_ledger)
     ledger.append(
@@ -757,12 +1027,14 @@ def test_holdout_a_판정은_실패threshold를_채택status로_위조하지_못
         )
 
 
-def test_evidence는_caller가_주입한_all_pass_metric을_신뢰하지_않는다(
+async def test_evidence는_caller가_주입한_all_pass_metric을_신뢰하지_않는다(
     tmp_path: Path,
 ) -> None:
     workspace = _workspace(tmp_path)
     bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
-    run, evidence = _write_candidate_evidence(workspace, measurement_overrides={"korean_s1": 1})
+    run, evidence = await _write_candidate_evidence(
+        workspace, measurement_overrides={"korean_s1": 1}
+    )
     forged = json.loads(evidence.read_text(encoding="utf-8"))
     forged["metrics"]["korean_s1"] = 0.0
     for threshold in forged["thresholds"]:
@@ -817,16 +1089,20 @@ def test_evidence는_caller가_주입한_all_pass_metric을_신뢰하지_않는�
         )
 
 
-def test_evidence는_빈_채점산출물로_생성하지_않는다(tmp_path: Path) -> None:
+async def test_evidence는_빈_채점산출물로_생성하지_않는다(tmp_path: Path) -> None:
     workspace = _workspace(tmp_path)
     bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
-    run, _ = _write_candidate_evidence(workspace)
+    run, _ = await _write_candidate_evidence(workspace)
     folder = workspace.results / run
     for name in ("claims.jsonl", "grades.jsonl", "rule-checks.jsonl"):
         (folder / name).write_text("", encoding="utf-8")
-    binding = CandidateRunBinding.model_validate(ExperimentRecord.read(folder).candidate_binding)
-    write_candidate_grading(folder, binding)
-    with pytest.raises(ValueError, match="빈 grades·claims·rule-checks"):
+    receipt = json.loads((folder / "candidate-grading.json").read_text(encoding="utf-8"))
+    for name in ("claims.jsonl", "grades.jsonl", "rule-checks.jsonl"):
+        receipt["artifact_sha256"][name] = hashlib.sha256((folder / name).read_bytes()).hexdigest()
+    (folder / "candidate-grading.json").write_text(
+        json.dumps(receipt, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="grader receipt|빈 grades"):
         write_candidate_evidence(
             folder,
             bundle_hash=bundle_hash(bundle),
@@ -835,10 +1111,53 @@ def test_evidence는_빈_채점산출물로_생성하지_않는다(tmp_path: Pat
         )
 
 
-def test_holdout_a_판정은_다른_finished_run과_결과bytes를_거절한다(tmp_path: Path) -> None:
+def test_fixture가_case당_grade_rule_label만_직접쓰면_evidence를_생성하지_않는다(
+    tmp_path: Path,
+) -> None:
     workspace = _workspace(tmp_path)
     bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
-    run, evidence = _write_candidate_evidence(workspace)
+    binding = _run_binding(workspace, bundle.runtime_binding.sha256)
+    folder = workspace.results / "direct-fixture-attack"
+    folder.mkdir(parents=True)
+    _write_trusted_grading(folder, binding, lambda _: True)
+    for name in ("manifest.json", "records.jsonl"):
+        (folder / name).write_text("{}\n", encoding="utf-8")
+    artifact_names = (
+        "claims.jsonl",
+        "grades.jsonl",
+        "grading.json",
+        "manifest.json",
+        "records.jsonl",
+        "rule-checks.jsonl",
+    )
+    forged = {
+        "schema_version": 1,
+        "binding": binding.model_dump(mode="json"),
+        "artifact_sha256": {
+            name: hashlib.sha256((folder / name).read_bytes()).hexdigest()
+            for name in artifact_names
+        },
+    }
+    (folder / "candidate-grading.json").write_text(
+        json.dumps(forged, ensure_ascii=False, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValidationError, match="producer_receipt"):
+        write_candidate_evidence(
+            folder,
+            bundle_hash=bundle_hash(bundle),
+            case_ids=binding.case_ids,
+            evaluation=bundle.evaluation,
+        )
+
+
+async def test_holdout_a_판정은_다른_finished_run과_결과bytes를_거절한다(
+    tmp_path: Path,
+) -> None:
+    workspace = _workspace(tmp_path)
+    bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
+    run, evidence = await _write_candidate_evidence(workspace)
     (workspace.results / run / "records.jsonl").write_text("{}\n", encoding="utf-8")
     assert workspace.execution_ledger is not None
     ledger = ExecutionLedger(workspace.execution_ledger)
@@ -1002,6 +1321,7 @@ def test_partition은_case_project_meeting_group이_모두_disjoint다() -> None
     assert len({case.source_meeting_id for case in cases}) == 226
     assert len({case.scenario_family for case in cases}) == 226
     assert len({case.normalized_template_sha256 for case in cases}) == 226
+    assert len({case.semantic_structure_sha256 for case in cases}) == 226
 
 
 def test_holdout_a_b는_normalized_template과_family가_겹치지_않는다() -> None:
@@ -1012,6 +1332,9 @@ def test_holdout_a_b는_normalized_template과_family가_겹치지_않는다() -
     assert {case.scenario_family for case in a}.isdisjoint(case.scenario_family for case in b)
     assert {case.normalized_template_sha256 for case in a}.isdisjoint(
         case.normalized_template_sha256 for case in b
+    )
+    assert {case.semantic_structure_sha256 for case in a}.isdisjoint(
+        case.semantic_structure_sha256 for case in b
     )
 
 
@@ -1218,10 +1541,30 @@ def test_합성_context는_설명문이_아닌_실제_의미구조를_가진다(
         text = "\n".join(str(line["text"]) for line in session["utterances"])
         assert all(value in text for value in required)
         assert len(str(metadata["semantic_structure_sha256"])) == 64
-        if context == "omitted-subject":
+        events = expectation["events"]
+        finals = expectation["final"]
+        assert expectation["forbid"][0]["reject_unexpected"] is True
+        if context == "numeric-boundary":
+            boundary = [event for event in events if event["kind"] == "DECISION"]
+            assert {event["operation"] for event in boundary} >= {"CREATE", "REAFFIRM"}
+            assert any(event["must_not_mention"] for event in boundary)
+            assert any(item["must_not_mention"] for item in finals if item["kind"] == "DECISION")
+        elif context == "omitted-subject":
             assert any(
                 line["speaker"] is None and "외부 확인이 늦어지면" in str(line["text"])
                 for line in session["utterances"]
+            )
+            amendment = next(event for event in events if event["operation"] == "AMEND")
+            assert "외부 확인이 늦어지면" in amendment["must_mention"]
+            assert {citation["sequence"] for citation in amendment["citations"]} >= {3, 4}
+        else:
+            corrected = next(line for line in text.splitlines() if "고치겠습니다" in line)
+            interim = re.search(r"10월 \d+일", corrected)
+            assert interim is not None
+            assert all(
+                interim.group() in item["must_not_mention"]
+                for item in finals
+                if item["kind"] != "QUESTION"
             )
         found.append(str(session["session_id"]))
     assert found
@@ -1270,7 +1613,7 @@ async def test_candidate_grading은_holdout_a밖의_본문과_expectation을_ope
 ) -> None:
     workspace = _workspace(tmp_path)
     _approve(workspace)
-    run, _ = _write_candidate_evidence(workspace)
+    run, _ = _write_ungraded_candidate_run(workspace)
     opened: list[Path] = []
     original = Path.open
 
@@ -1285,13 +1628,14 @@ async def test_candidate_grading은_holdout_a밖의_본문과_expectation을_ope
     monkeypatch.setattr(Path, "open", open_spy)
     monkeypatch.setattr(grading_module, "_judge_folder", no_judge)
     (workspace.results / run / "judge-cassettes").mkdir()
-    await grade_folder(
-        workspace.results / run,
-        workspace.datasets,
-        settings=load_settings(DEFAULT_SETTINGS),
-        budget=None,
-        calls=ReplayedCalls(),
-    )
+    with pytest.raises(ValueError, match="cassette·meter 판정자 호출"):
+        await grade_folder(
+            workspace.results / run,
+            workspace.datasets,
+            settings=load_settings(DEFAULT_SETTINGS),
+            budget=None,
+            calls=ReplayedCalls(),
+        )
     a = set(_holdout_case_ids(load_bundle(_CANDIDATE / "candidate-bundle.yaml")))
     b = set(_holdout_case_ids(load_bundle(_CANDIDATE / "candidate-bundle.yaml"), "b"))
     transcripts = {path.stem for path in opened if path.parent.name != "expect"}
@@ -1309,7 +1653,7 @@ async def test_candidate_grading은_실행뒤_binding_toctou를_거절한다(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, changed: str
 ) -> None:
     workspace = _workspace(tmp_path)
-    run, _ = _write_candidate_evidence(workspace)
+    run, _ = _write_ungraded_candidate_run(workspace)
     settings = load_settings(DEFAULT_SETTINGS)
     if changed == "expectation":
         datasets = tmp_path / "datasets"
@@ -1394,7 +1738,7 @@ async def test_holdout_expectation_손상은_예약전_preflight에서_blocked�
         )
     )
     changed_workspace = replace(workspace, datasets=datasets)
-    _write_baseline(changed_workspace)
+    await _write_baseline(changed_workspace)
     with pytest.raises(NotReadyError, match="expectation 정답·forbid"):
         await run_experiment(
             _holdout_experiment("a"),
@@ -1413,7 +1757,7 @@ async def test_holdout_expectation_손상은_예약전_preflight에서_blocked�
 async def test_holdout_a는_1건_baseline을_예약전에_blocked로_남긴다(tmp_path: Path) -> None:
     workspace = _workspace(tmp_path)
     _approve(workspace)
-    _write_baseline(workspace)
+    await _write_baseline(workspace)
     bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
     baseline = workspace.results / bundle.evaluation.baseline.run / "records.jsonl"
     baseline.write_text(
@@ -1474,7 +1818,7 @@ async def test_holdout_expectation은_예약뒤_runner에서_toctou를_다시_�
             status="finished",
         )
     )
-    _write_baseline(workspace)
+    await _write_baseline(workspace)
     reserve = reserve_candidate_holdout
 
     def reserve_then_mutate(experiment: Experiment, candidate_workspace: Workspace) -> bool:

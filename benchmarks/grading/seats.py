@@ -5,6 +5,7 @@
 """
 
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -52,6 +53,7 @@ from benchmarks.settings import GradingSettings
 
 __all__ = [
     "RUBRIC_OF",
+    "RuleExecutionReceipt",
     "load_claim_seat",
     "load_rule_layer",
     "record_rule_checks",
@@ -79,6 +81,13 @@ _EXPECTATION = "expectation"
 """케이스 기대 전부를 판정 하나로 모으는 자리의 규칙 이름입니다."""
 
 _EXPECT = "expect"
+
+
+@dataclass(frozen=True, slots=True)
+class RuleExecutionReceipt:
+    """실제 rule layer 호출이 만든 전체 레코드입니다."""
+
+    records: tuple[RuleCheckRecord, ...]
 
 
 def subjects_of(workflow: Workflow, grading: GradingSettings) -> SubjectsOf:
@@ -129,12 +138,13 @@ def load_rule_layer(
 
 def record_rule_checks(
     layer: RuleLayer, rows: tuple[Row, ...], cases: Mapping[str, Any], log: RuleCheckLog
-) -> None:
+) -> RuleExecutionReceipt:
     """케이스마다 규칙 층을 돌려 `log` 를 새로 씁니다. 실패한 케이스도 규칙 층이 미적용으로 남깁니다.
 
     규칙 층이 기록 한 줄을 읽다 터지면 그 줄만 미적용으로 남기고 다음 줄로 갑니다.
     """
     log.reset()
+    recorded: list[RuleCheckRecord] = []
     for row in rows:
         try:
             checks = layer(row, cases[row["case_id"]])
@@ -142,7 +152,10 @@ def record_rule_checks(
             reason = f"규칙 층이 이 줄을 읽지 못했습니다: {type(error).__name__}: {error}"
             checks = (RuleCheck("rule_layer", "row", Verdict.NOT_APPLIED, reason),)
         for check in checks:
-            log.append(RuleCheckRecord.of(row, check))
+            record = RuleCheckRecord.of(row, check)
+            log.append(record)
+            recorded.append(record)
+    return RuleExecutionReceipt(tuple(recorded))
 
 
 def load_claim_seat(workflow: Workflow, dataset: str, datasets: Path) -> ClaimSeat:

@@ -12,7 +12,7 @@ from benchmarks.experiment.definition import Workflow
 from benchmarks.experiment.workflows.live import LiveAdapter
 from benchmarks.experiment.workflows.port import WorkflowAdapter
 
-__all__ = ["LaneIdentity", "adapter_for", "identity_for"]
+__all__ = ["LaneIdentity", "LaneRegistration", "adapter_for", "identity_for", "register_lane"]
 
 
 class LaneIdentity(BaseModel):
@@ -27,24 +27,31 @@ class LaneIdentity(BaseModel):
 
 
 @dataclass(frozen=True, slots=True)
-class _Lane:
+class LaneRegistration:
     workflow: Workflow
     adapter: WorkflowAdapter[Any]
     behavior: str
 
 
 _LANES = {
-    "live.s0": _Lane(
+    "live.s0": LaneRegistration(
         Workflow.LIVE,
         LiveAdapter(),
         "배포 정책을 그대로 쓰는 paired live 기준선",
     ),
-    "live.s1": _Lane(
+    "live.s1": LaneRegistration(
         Workflow.LIVE,
         LiveAdapter(),
         "candidate compiled prompt를 쓰는 단일 structured live classification",
     ),
 }
+
+
+def register_lane(name: str, registration: LaneRegistration) -> None:
+    """Lane 구현을 한 번 등록합니다. 이름 충돌은 실행 정체성을 흐리므로 거절합니다."""
+    if name in _LANES:
+        raise ValueError(f"candidate lane이 이미 등록됐습니다: {name}")
+    _LANES[name] = registration
 
 
 def adapter_for(name: str, workflow: Workflow) -> WorkflowAdapter[Any]:

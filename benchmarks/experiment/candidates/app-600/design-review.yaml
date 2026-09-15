@@ -1,5 +1,5 @@
 candidate_bundle: app-600-live-proposition-retrieval
-bundle_hash: "a06e1ac1ce8b1050f5ac133f72a364ccad0f188c433697d0a7774364b81ff247"
+bundle_hash: "da9569f794af5984dd3098106ef754cab2394717a12d301e39ee1851eb6c0620"
 status: REQUEST_CHANGES
 reviewer: independent-reviewer
 findings:
@@ -52,5 +52,10 @@ findings:
   - "5차 보완 근거: runtime-loaded claim prompt 전체와 rubric 설정을 source manifest에 명시하며 decomposition.md·label.md 변조 회귀를 고정합니다."
   - "5차 보완 근거: grading에서 claim_judge·live_context_lines·scale.yaml·phase transcript case_content_shas를 실제 소비 직전에 다시 대조합니다."
   - "5차 보완 근거: numeric-boundary·omitted-subject·late-correction을 실제 수치 경계·주어 생략 조건문·중간 정정/보류 발화로 생성하고 semantic structure SHA를 색인에 남깁니다."
+  - "6차 독립 검토 BLOCK: case별 grade/rule/claim의 존재만으로 trusted producer를 대신할 수 있고, 검증 뒤 파일을 다시 여는 경로와 expectation에 연결되지 않은 합성 발화가 남았습니다."
+  - "6차 보완 근거: 실제 grade_folder가 남긴 batch·EVENT/FINAL/FORBID·claim decomposition/label의 exact cardinality와 cassette·meter invocation을 단일 producer receipt로 교차 검증하며 직접 작성한 fixture와 빈 산출물을 차단합니다. safety/schema는 rule violation과 validator 실행 결과에서 직접 셉니다."
+  - "6차 보완 근거: transcript·rubric·scale·claim prompt는 hash를 확인한 동일 bytes snapshot에서 parse/render하고 소비 SHA를 receipt에 남겨 실행 중 변조·원복을 허용하지 않습니다."
+  - "6차 보완 근거: 합성 expectation이 수치 경계 오염·생략 주어 오연결·보류된 중간 정정 채택과 기대 밖 추가 산출을 직접 거절하며 semantic signature에 operand와 기대 연산을 포함합니다. 226개 signature의 외적 타당성은 hypothesis로만 둡니다."
+  - "공용 확장 근거: workflow callback·lane registry·phase selector·condition prompt compile/hash API를 lane 중립 등록부로 분리했고 meeting_relation 확장 계약을 단위 테스트했습니다. APP-601 고유 artifact는 만들거나 실행하지 않았습니다."
   - "현재 상태: REQUEST_CHANGES. 새 bundle은 독립 reviewer 승인 전이며 smoke·provider·pair·holdout은 실행하지 않았고 APP-601로 진행하지 않습니다."
 holdout_a_exposure: ENFORCE_SINGLE

@@ -2,7 +2,7 @@
 
 import json
 import time
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Mapping
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -25,10 +25,18 @@ def load_transcript_sessions(dataset: str, root: Path) -> CaseSet[TranscriptSess
 
 
 def load_selected_transcript_sessions(
-    dataset: str, root: Path, case_ids: tuple[str, ...]
+    dataset: str,
+    root: Path,
+    case_ids: tuple[str, ...],
+    expected_sha256: Mapping[str, str] | None = None,
 ) -> CaseSet[TranscriptSession]:
     """Candidate가 동결한 case만 읽어 smoke가 holdout 본문을 건드리지 않게 합니다."""
-    sessions = load_sessions(load_card(dataset, root=root), root=root, case_ids=case_ids)
+    sessions = load_sessions(
+        load_card(dataset, root=root),
+        root=root,
+        case_ids=case_ids,
+        expected_sha256=dict(expected_sha256) if expected_sha256 is not None else None,
+    )
     return CaseSet(
         sessions.origin.value, tuple((each.session_id, each) for each in sessions.sessions)
     )

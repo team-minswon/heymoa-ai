@@ -281,8 +281,8 @@ def _context_lines(
             (owner, "후보 두 개를 각각 결정으로 만들지 말고 최종 선택만 기다려 주세요."),
         ],
         "omitted-subject": [
-            (owner, f"{topic} 일정은 확정한 날짜 그대로 둡니다."),
-            (None, "다만 외부 확인이 늦어지면 상호 검토를 한 차례 추가해 주세요."),
+            (owner, f"{topic} 보조 검토는 {owner}이 맡기로 확정합니다."),
+            (None, "다만 외부 확인이 늦어지면 한 차례 더 검토해 주세요."),
         ],
         "numeric-boundary": [
             (
@@ -454,7 +454,6 @@ def _case(number: int) -> tuple[dict[str, Any], dict[str, Any], dict[str, str | 
             )
         )
         lines.append(_line(final_sequence, final_speaker, f"확인된 답을 말씀드립니다. {after}"))
-    _require_semantic_context(context, lines)
     session = {
         "dataset": DATASET,
         "meeting_type": "synthetic_team_meeting",
@@ -463,6 +462,15 @@ def _case(number: int) -> tuple[dict[str, Any], dict[str, Any], dict[str, str | 
         "speaker_state": "NAMED",
         "utterances": lines,
     }
+    context_events, context_final = _context_expectations(context, topic, owner, number)
+    events.extend(context_events)
+    final.extend(context_final)
+    if context == "late-correction":
+        interim = f"10월 {(number + 10) % 24 + 1}일"
+        for item in final:
+            if item["kind"] != "QUESTION" and interim not in item["must_mention"]:
+                item["must_not_mention"].append(interim)
+    events.sort(key=lambda item: int(item["at_sequence"]))
     expectation = {
         "coverage": [
             "power-paired-correctness",
@@ -477,12 +485,14 @@ def _case(number: int) -> tuple[dict[str, Any], dict[str, Any], dict[str, str | 
             {
                 "from_sequence": 1,
                 "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
+                "reject_unexpected": True,
                 "to_sequence": len(lines),
             }
         ],
         "session_id": case_id,
         "why": f"{context} 맥락에서 {primary}와 {kind}의 독립 paired correctness를 잽니다.",
     }
+    _require_semantic_context(context, lines, SessionExpectation.model_validate(expectation))
     metadata: dict[str, str | int] = {
         "primary_kind": kind,
         "primary_operation": primary,
@@ -491,39 +501,114 @@ def _case(number: int) -> tuple[dict[str, Any], dict[str, Any], dict[str, str | 
         "source_meeting_id": f"synthetic-meeting-{number:03d}",
         "source_project_id": f"synthetic-project-{number:03d}",
         "utterance_count": len(lines),
-        "semantic_structure_sha256": _semantic_structure_sha(context, lines),
+        "semantic_structure_sha256": _semantic_contract_sha(
+            context, primary, semantic, expectation
+        ),
     }
     return session, expectation, metadata
 
 
-def _require_semantic_context(context: str, lines: list[dict[str, Any]]) -> None:
+def _context_expectations(
+    context: str, topic: str, owner: str, number: int
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    proposal_id = f"{number:012d}3"
+    if context == "numeric-boundary":
+        lower, threshold = 79 + number % 9, 80 + number % 9
+        mentions = [topic, f"{threshold}%", "이상"]
+        excluded = [f"{lower}%"]
+        return (
+            [
+                _event(3, "CREATE", "DECISION", proposal_id, mentions, excluded),
+                _event(
+                    4,
+                    "REAFFIRM",
+                    "DECISION",
+                    proposal_id,
+                    mentions,
+                    excluded,
+                    source_sequence=3,
+                ),
+            ],
+            [_final(proposal_id, "DECISION", "OPEN", None, mentions, excluded)],
+        )
+    if context == "omitted-subject":
+        before = [topic, owner, "보조 검토"]
+        after = [*before, "외부 확인이 늦어지면", "한 차례 더 검토"]
+        return (
+            [
+                _event(3, "CREATE", "ACTION_ITEM", proposal_id, before, []),
+                _event(
+                    4,
+                    "AMEND",
+                    "ACTION_ITEM",
+                    proposal_id,
+                    after,
+                    [],
+                    source_sequence=3,
+                ),
+            ],
+            [_final(proposal_id, "ACTION_ITEM", "OPEN", None, after, [])],
+        )
+    return [], []
+
+
+def _require_semantic_context(
+    context: str, lines: list[dict[str, Any]], expectation: SessionExpectation
+) -> None:
     """설명문 대신 실제 경계 입력이 들어갔는지 생성 시점에 검사합니다."""
     texts = [str(line["text"]) for line in lines]
     if context == "numeric-boundary" and not any(
         "%" in text and "아니라" in text and "이상" in text for text in texts
     ):
         raise ValueError("numeric-boundary가 실제 수치 경계를 담지 않았습니다")
+    if context == "numeric-boundary" and not any(
+        event.kind.value == "DECISION"
+        and event.operation.value == "CREATE"
+        and any("%" in value for value in event.must_not_mention)
+        for event in expectation.events
+    ):
+        raise ValueError("numeric-boundary 정답이 낮은 경계값 오염을 판정하지 않습니다")
     if context == "omitted-subject" and not any(
         line["speaker"] is None and "외부 확인이 늦어지면" in str(line["text"]) for line in lines
     ):
         raise ValueError("omitted-subject가 실제 주어 생략 조건문을 담지 않았습니다")
+    if context == "omitted-subject" and not any(
+        event.operation.value == "AMEND"
+        and "외부 확인이 늦어지면" in event.must_mention
+        and any(citation.sequence == 3 for citation in event.citations)
+        for event in expectation.events
+    ):
+        raise ValueError("omitted-subject 정답이 생략 주어의 대상을 잇지 않습니다")
     if context == "late-correction" and not (
         any("고치겠습니다" in text for text in texts)
         and any("정정은 보류" in text for text in texts)
     ):
         raise ValueError("late-correction이 실제 중간 정정과 보류를 담지 않았습니다")
+    if context == "late-correction":
+        interim = next(text for text in texts if "고치겠습니다" in text)
+        found = re.search(r"10월 \d+일", interim)
+        if found is None or not any(
+            found.group() in final.must_not_mention for final in expectation.final
+        ):
+            raise ValueError("late-correction 정답이 보류된 중간 날짜 채택을 막지 않습니다")
 
 
-def _semantic_structure_sha(context: str, lines: list[dict[str, Any]]) -> str:
+def _semantic_contract_sha(
+    context: str, primary: str, semantic: str, expectation: dict[str, Any]
+) -> str:
     body = {
         "context": context,
-        "speakers": [line["speaker"] is None for line in lines],
-        "operators": [
-            token
-            for line in lines
-            for token in ("아니라", "이상", "늦어지면", "고치겠습니다", "보류")
-            if token in str(line["text"])
+        "primary_operation": primary,
+        "semantic_operation": semantic,
+        "expected_operations": [event["operation"] for event in expectation["events"]],
+        "meaning_operands": [
+            {
+                "must_mention": event["must_mention"],
+                "must_not_mention": event["must_not_mention"],
+            }
+            for event in expectation["events"]
         ],
+        "reject_unexpected": all(item["reject_unexpected"] for item in expectation["forbid"]),
     }
     canonical = json.dumps(body, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode()).hexdigest()
@@ -585,6 +670,7 @@ def _generate_dataset() -> tuple[dict[str, list[dict[str, str]]], dict[str, Any]
             "primary_operation": str(metadata["primary_operation"]),
             "semantic_operation": str(metadata["semantic_operation"]),
             "scenario_family": str(metadata["scenario_family"]),
+            "semantic_structure_sha256": str(metadata["semantic_structure_sha256"]),
             "source_meeting_id": str(metadata["source_meeting_id"]),
             "source_project_id": str(metadata["source_project_id"]),
         }
@@ -638,7 +724,11 @@ def _require_diversity(rows: list[dict[str, Any]]) -> None:
             raise ValueError(f"{field} 표본이 균형을 이루지 않습니다")
     a = [row for row in rows if row["split"] == "holdout_a"]
     b = [row for row in rows if row["split"] == "holdout_b"]
-    for field in ("scenario_family", "normalized_template_sha256"):
+    for field in (
+        "scenario_family",
+        "normalized_template_sha256",
+        "semantic_structure_sha256",
+    ):
         if {row[field] for row in a} & {row[field] for row in b}:
             raise ValueError(f"holdout A/B 사이에 {field}가 겹칩니다")
 
@@ -649,9 +739,10 @@ def _structure_report(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "cases": len(rows),
         "unique_scenario_families": len({row["scenario_family"] for row in rows}),
         "unique_normalized_templates": len({row["normalized_template_sha256"] for row in rows}),
-        "unique_semantic_structure_signatures": len(
+        "unique_semantic_contract_signatures": len(
             {row["semantic_structure_sha256"] for row in rows}
         ),
+        "implemented_context_structures": len(_CONTEXTS),
         "primary_kind_counts": dict(
             sorted(Counter(str(row["primary_kind"]) for row in rows).items())
         ),
@@ -667,6 +758,7 @@ def _structure_report(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "holdout_a_b_overlap": {
             "normalized_template": 0,
             "scenario_family": 0,
+            "semantic_structure": 0,
         },
         "limitations": [
             "각 case의 원천 group과 template는 겹치지 않지만 한 생성기가 만든 합성 자료라 실제 조직 회의에 대한 외적 타당성을 입증하지 않습니다.",

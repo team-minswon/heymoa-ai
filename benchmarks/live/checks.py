@@ -14,7 +14,8 @@
 - 끝 상태: 대응한 명제의 마지막 원장 상태를 종류·열림·닫힌 사유·의미 조건으로 봅니다. 대응이 없으면 사건
   판정이 이미 위반으로 셌으므로 미적용입니다. **원장은 서버 적용 규칙의 근사라**(`benchmarks.live.ledger`)
   통과든 위반이든 `needs_judge` 로 표시해 깨끗한 통과로 세지 않습니다
-- forbid: 규칙이 자연어라 코드로 볼 부분이 없어 전부 미적용이고 판정자 몫입니다
+- forbid: 일반 자연어 규칙은 미적용이고 판정자 몫입니다. `reject_unexpected` 가 동결된 규칙은 기대
+  사건에 대응하지 않은 명제나 변경이 하나라도 있으면 위반입니다
 - 케이스나 배치가 실패했거나 원장을 기록하지 않은 기록은 전부 미적용입니다
 
 판정 한 줄의 모양은 `benchmarks.grading.rule_checks` 이고 단위는 사건·끝 상태·forbid 구간입니다.
@@ -32,6 +33,7 @@ from benchmarks.live.expectations import (
     ExpectedCitation,
     ExpectedEvent,
     ExpectedFinal,
+    ForbiddenSpan,
     Mentions,
     SessionExpectation,
 )
@@ -61,24 +63,26 @@ def check_session(expectation: SessionExpectation, row: Row) -> tuple[RuleCheck,
     Returns:
         사건, 끝 상태, forbid 순서의 판정입니다.
     """
-    forbids = tuple(
-        RuleCheck(
-            CheckRule.FORBID,
-            f"{span.from_sequence}~{span.to_sequence} {span.rule}",
-            Verdict.NOT_APPLIED,
-            "자연어 규칙이라 코드로 판정하지 않습니다",
-            needs_judge=True,
-        )
-        for span in expectation.forbid
-    )
     unreadable = _unreadable(row)
     if unreadable is not None:
+        forbids = tuple(_unreadable_forbid(span, unreadable) for span in expectation.forbid)
         return (*_build_not_applied(expectation, unreadable), *forbids)
     produced = read_produced(row)
     matcher = _Matcher(produced)
     events = tuple(matcher.check_group(group) for group in _group(expectation.events, produced))
     finals = tuple(matcher.check_final(final) for final in expectation.final)
+    forbids = tuple(matcher.check_forbid(span) for span in expectation.forbid)
     return (*events, *finals, *forbids)
+
+
+def _unreadable_forbid(span: ForbiddenSpan, reason: str) -> RuleCheck:
+    return RuleCheck(
+        CheckRule.FORBID,
+        f"{span.from_sequence}~{span.to_sequence} {span.rule}",
+        Verdict.NOT_APPLIED,
+        reason,
+        False,
+    )
 
 
 def _unreadable(row: Row) -> str | None:
@@ -157,6 +161,7 @@ class _Matcher:
         self._tracked: dict[str, str] = {}
         self._positions: dict[str, int] = {}
         self._claimed: set[str] = set()
+        self._used_updates: set[int] = set()
 
     def check_group(self, group: _Group) -> RuleCheck:
         if group.operation is Operation.CREATE:
@@ -186,6 +191,37 @@ class _Matcher:
             _build_check(CheckRule.FINAL, _final_subject(final), problems), needs_judge=True
         )
 
+    def check_forbid(self, span: ForbiddenSpan) -> RuleCheck:
+        subject = f"{span.from_sequence}~{span.to_sequence} {span.rule}"
+        if not span.reject_unexpected:
+            return RuleCheck(
+                CheckRule.FORBID,
+                subject,
+                Verdict.NOT_APPLIED,
+                "자연어 규칙이라 코드로 판정하지 않습니다",
+                needs_judge=True,
+            )
+        units = [
+            unit.proposal_id
+            for unit in self._produced.units
+            if unit.proposal_id not in self._claimed
+        ]
+        updates = [
+            str(update.position)
+            for update in self._produced.updates
+            if update.position not in self._used_updates
+        ]
+        extras = [*(f"명제 {unit}" for unit in units), *(f"변경 {update}" for update in updates)]
+        if extras:
+            return RuleCheck(
+                CheckRule.FORBID,
+                subject,
+                Verdict.VIOLATION,
+                f"기대 밖 산출입니다: {', '.join(extras)}",
+                False,
+            )
+        return RuleCheck(CheckRule.FORBID, subject, Verdict.SATISFIED)
+
     def _create_problems(self, group: _Group) -> list[_Problem]:
         event = group.last
         unit = self._claim(event.proposal_id, event, group.missing_citations, self._produced.units)
@@ -210,6 +246,7 @@ class _Matcher:
         if update is None:
             return [_Problem("대상 명제에 산출 변경이 없습니다")]
         self._positions[event.proposal_id] = update.position
+        self._used_updates.add(update.position)
         problems = []
         if update.operation is not group.operation:
             problems.append(

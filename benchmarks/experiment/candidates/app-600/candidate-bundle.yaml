@@ -18,7 +18,7 @@ frozen_artifacts:
   - path: compiled-prompt.md
     sha256: "11b44df3c1be5d9b6739fa79c0c92b9d595100d1b210fe9d1a82991b1952bb0a"
   - path: candidate-contract.yaml
-    sha256: "a88c90c029107f104c2dc6dbba8f96b2a7e20dad5fd7406a80f237c920be5b86"
+    sha256: "506d89c02aaa50bcb6ef0926f24e59915a821993d6fbcb79135bdabc76bf8b68"
   - path: output-schema.json
     sha256: "eca2b71cb72651f57d1eb5eee67fe7c2bac5dd664f8b9cfb11133607ade6e964"
   - path: korean-rubric.yaml
@@ -26,13 +26,13 @@ frozen_artifacts:
   - path: phase-plan.yaml
     sha256: "d3e347175539a904b2d15ccb4aa2b53c52bb5987abb6d3e302e5540b7f2eeca1"
   - path: dataset-partition.yaml
-    sha256: "6c6e69a1fe77ea74da727013f437a10d2263ed0fbca59025e10df82122265a55"
+    sha256: "d035fae333a44eafd4bc9ed5a29c16185dd513c7d359e8186a9f07848d9fd462"
   - path: power-analysis.yaml
     sha256: "6ff58d8f9bb9d14ed61af562e242733a60868e46a64d0013420783224f2452a6"
   - path: dataset-structure.yaml
-    sha256: "db8e8a21a05d05d034ecee5c47d133aee4449de1c8ef3f4d82c0da484a5db17a"
+    sha256: "6e1756f9e2083258a373303170150d748537e7822957e02bf125cc715326f25b"
   - path: source-manifest.yaml
-    sha256: "86a7f1b3743db17a28546348c6e92640f6d3cd2776fe6c6304fa2616e0c1f10c"
+    sha256: "c553d888538e6c9a34b23622a6a144c473720bbb2ff18c8b9082023d502398fe"
 smoke_sequence: [1, 2, 4]
 holdout:
   a: 같은 bundle hash에서 단일 노출하며 실패·취소도 소비로 유지합니다.
@@ -42,7 +42,7 @@ holdout:
 dataset:
   name: synthetic-live-power-226
   data_class: synthetic
-  fingerprint: "4d724b71a8caf41e016bf84b8777a723a3d341ed1faa8e43aeb777ad9f0ce671"
+  fingerprint: "52b4c479b349a7a0b988da055b75db11df49f78880ed00fbefa629b455fe36ba"
   group_keys: [source_project_id, source_meeting_id, scenario_family]
   partition_artifact: dataset-partition.yaml
   structure_artifact: dataset-structure.yaml
@@ -57,22 +57,22 @@ runtime_binding:
     workflow: live
     adapter: benchmarks.experiment.workflows.live.LiveAdapter
     behavior: candidate compiled prompt를 쓰는 단일 structured live classification
-    implementation_sha256: "7671fd68cae7b52c4530f7a4b1ec2a338a36e8afd244509bb986b2c72dd575a4"
-    dispatch_sha256: "47455f3c53f359f2cdda7b1aec03df016905c4993ca2e2d0610503d397fbda4b"
-  benchmark_live:
+    implementation_sha256: "b0d65369ac967746dc50e3204eeae0b9265edb32e22dbe82ccf7614a0fdcfbdc"
+    dispatch_sha256: "b9f5041b0ec108362ca6a5f9ebc400cbee511fdb165b80bd4818c4c12bae5b7f"
+  benchmark_settings:
     batch_lines: 6
     feed_proposals: true
   conditions:
     - name: candidate
       declaration_sha256: "661508068903cffde89dfcfc88a4d26b5086feffbfc136fd537c80a33744c1f0"
-      live_policy_sha256: "ccf75ce74b33a8c216e99d11a14a2d05f1c13ec79e409c0b7506760c8b8a9d4c"
+      policy_sha256: "ccf75ce74b33a8c216e99d11a14a2d05f1c13ec79e409c0b7506760c8b8a9d4c"
       model_spec_sha256: "fb39f1600d0548550b6986ccada63a15fc9a0f735e65c0b86cf9b4f7d4405d7c"
       prompt_hashes:
         live/context: "11b44df3c1be5d9b6739fa79c0c92b9d595100d1b210fe9d1a82991b1952bb0a"
   output_schema_sha256: "4a1eff9fd6742d4c4189dd9b551afae52ce3ae427d59a5a0f5b004aa0305977d"
   source_manifest: source-manifest.yaml
-  source_manifest_sha256: "86a7f1b3743db17a28546348c6e92640f6d3cd2776fe6c6304fa2616e0c1f10c"
-  sha256: "64bf26dfd88d13a8123226b909b3cae6df2427e9daf4a3856bd1337ca435d914"
+  source_manifest_sha256: "c553d888538e6c9a34b23622a6a144c473720bbb2ff18c8b9082023d502398fe"
+  sha256: "876ca251721231c816f03ed2b6be2d4f20a462fe76c5009ab65f94cae3968ad4"
 evaluation:
   experiment_kind: comparison
   baseline:
@@ -80,7 +80,7 @@ evaluation:
     run: e001-app-600-live-s0-paired-baseline-2026-09-15-live
     base_code_rev: d4b7cecd
     require_clean_descendant: true
-    runtime_binding_sha256: "1910730e3e7ec205e52994a266aef94b31d5006d3a078df773b8c79ef3f65034"
+    runtime_binding_sha256: "5617ce476a58fc8ae6321ae5f26b37df4531cd11ca4de329c0a1efb55d3379ff"
     result_artifact: paired-baseline.json
     definition_artifact: baseline-definition.yaml
   criteria:
@@ -120,7 +120,7 @@ evaluation:
     - {metric: token_per_correct_ratio, operator: lte, value: 1, unit: baseline_ratio, hypothesis: true}
     - {metric: cost_per_correct_ratio, operator: lte, value: 1, unit: baseline_ratio, hypothesis: true}
     - {metric: cache_read_ratio_delta, operator: gte, value: 0, unit: proportion_point, hypothesis: true}
-  comparison_identity: "4eea942b8892947d9cda5d026311b6c2d8e379d51680801196a47b6f1a534e17"
+  comparison_identity: "661e099593a0e808dd7eeed3b674842564e3292f96d6ab399c4fa123645bde52"
 rubrics:
   accuracy:
     metric: 동일 case의 baseline·candidate paired correctness와 exact McNemar p

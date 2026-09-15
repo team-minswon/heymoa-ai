@@ -11,6 +11,7 @@ import yaml
 from benchmarks.cassette.store import Mode
 from benchmarks.datasets.card import DataClass, Format, load_card
 from benchmarks.datasets.fingerprint import dataset_fingerprint, load_index_rows
+from benchmarks.experiment.adapters import CASE_SELECTORS
 from benchmarks.experiment.candidate_bundle import (
     CandidateBundle,
     ConditionBinding,
@@ -20,7 +21,8 @@ from benchmarks.experiment.candidate_lanes import identity_for
 from benchmarks.experiment.candidate_partition import load_partition, phase_cases
 from benchmarks.experiment.candidate_power import load_power_plan, power_problems
 from benchmarks.experiment.candidate_sources import load_source_manifest, source_problems
-from benchmarks.experiment.definition import Condition, Experiment
+from benchmarks.experiment.candidate_workflows import candidate_workflow_binding_for
+from benchmarks.experiment.definition import Condition, Experiment, Workflow
 from benchmarks.experiment.manifest import prompt_hashes
 from benchmarks.experiment.overrides import apply_overrides, with_prompt_files
 from benchmarks.grading.claims.templates import claim_prompt_texts
@@ -33,6 +35,7 @@ from heymoa.infrastructure.policies.loading import Policies
 __all__ = [
     "candidate_case_ids",
     "candidate_run_binding",
+    "condition_binding_of",
     "output_schema_of",
     "problems_of",
     "runtime_binding_of",
@@ -51,16 +54,18 @@ def runtime_binding_of(
     settings: BenchmarkSettings,
 ) -> RuntimeBinding:
     """Runner가 적용할 condition·prompt·policy·model·schema의 실제 hash를 만듭니다."""
+    workflow = candidate_workflow_binding_for(experiment.workflow)
     conditions = tuple(
-        _condition_binding(item, definitions, policies) for item in experiment.conditions
+        condition_binding_of(item, definitions, policies, experiment.workflow)
+        for item in experiment.conditions
     )
-    output_schema = output_schema_of(policies)
+    output_schema = workflow.output_schema_of(policies)
     lane = experiment.experimental_lane or ""
     values = {
         "workflow": experiment.workflow.value,
         "experimental_lane": lane,
         "lane_implementation": identity_for(lane, experiment.workflow).model_dump(mode="json"),
-        "benchmark_live": settings.live.model_dump(mode="json"),
+        "benchmark_settings": workflow.settings_of(settings),
         "conditions": [item.model_dump(mode="json") for item in conditions],
         "output_schema_sha256": _sha(output_schema),
         "source_manifest": "source-manifest.yaml",
@@ -75,9 +80,13 @@ def runtime_binding_of(
     return RuntimeBinding.model_validate(values | {"sha256": _sha(values)})
 
 
-def _condition_binding(
-    condition: Condition, definitions: Path, policies: Policies
+def condition_binding_of(
+    condition: Condition,
+    definitions: Path,
+    policies: Policies,
+    workflow: Workflow,
 ) -> ConditionBinding:
+    """Prompt 파일을 compile한 뒤 workflow callback이 고른 실제 적용값을 hash합니다."""
     prompt_files = {
         name: hashlib.sha256((definitions / path).read_bytes()).hexdigest()
         for name, path in sorted(condition.prompts.items())
@@ -88,14 +97,16 @@ def _condition_binding(
         "prompt_files": prompt_files,
     }
     applied = apply_overrides(policies, with_prompt_files(condition, definitions))
-    prompt_name = applied.live.context.prompt
+    callbacks = candidate_workflow_binding_for(workflow)
+    prompt_names = callbacks.prompt_names_of(applied)
     return ConditionBinding(
         name=condition.name,
         declaration_sha256=_sha(declaration),
-        live_policy_sha256=_sha(applied.live.model_dump(mode="json")),
-        model_spec_sha256=_sha(applied.live.context.model_dump(mode="json")),
+        policy_sha256=_sha(callbacks.policy_state_of(applied)),
+        model_spec_sha256=_sha(callbacks.model_state_of(applied)),
         prompt_hashes={
             prompt_name: hashlib.sha256(applied.prompt_fallbacks[prompt_name].encode()).hexdigest()
+            for prompt_name in prompt_names
         },
     )
 
@@ -132,6 +143,7 @@ def candidate_run_binding(
     )
     evaluation = bundle.evaluation
     return {
+        "workflow": experiment.workflow.value,
         "bundle_hash": _bundle_hash(bundle),
         "comparison_identity": evaluation.comparison_identity,
         "phase": experiment.phase.value if experiment.phase is not None else "",
@@ -172,6 +184,10 @@ def problems_of(
 ) -> tuple[str, ...]:
     """동결 dataset과 실제 runner binding이 지금 실행값과 같은지 확인합니다."""
     problems = [*_dataset_problems(experiment, bundle, datasets, bundle_root)]
+    if experiment.workflow not in CASE_SELECTORS:
+        problems.append(
+            f"candidate phase selector가 등록되지 않았습니다: {experiment.workflow.value}"
+        )
     try:
         manifest = load_source_manifest(bundle_root / bundle.runtime_binding.source_manifest)
     except (OSError, ValueError, yaml.YAMLError) as error:
@@ -222,7 +238,10 @@ def problems_of(
         problems.append("candidate grading scale bytes가 승인 binding과 다릅니다")
     if prompt_hashes(claim_prompt_texts()) != bundle.evaluation.claim_prompt_hashes:
         problems.append("candidate claim prompt bytes가 승인 binding과 다릅니다")
-    if experiment.experimental_lane in bundle.retrieval.required_lanes:
+    if (
+        bundle.retrieval is not None
+        and experiment.experimental_lane in bundle.retrieval.required_lanes
+    ):
         problems.append("live retrieval lane을 실행할 실제 index-backed adapter와 증거가 없습니다")
     if experiment.kind.value == "baseline" and not _is_clean_descendant(
         repo, bundle.evaluation.baseline.base_code_rev
@@ -328,8 +347,8 @@ def _runtime_problems(expected: RuntimeBinding, actual: RuntimeBinding) -> list[
         problems.append("candidate experimental_lane이 승인 binding과 다릅니다")
     if actual.lane_implementation != expected.lane_implementation:
         problems.append("candidate lane의 adapter·dispatch 구현 정체성이 다릅니다")
-    if actual.benchmark_live != expected.benchmark_live:
-        problems.append("candidate BenchmarkSettings.live 적용값이 다릅니다")
+    if actual.benchmark_settings != expected.benchmark_settings:
+        problems.append("candidate workflow별 BenchmarkSettings 적용값이 다릅니다")
     if actual.conditions != expected.conditions:
         problems.append("candidate prompt·model·policy override binding이 runner 적용값과 다릅니다")
     if actual.output_schema_sha256 != expected.output_schema_sha256:

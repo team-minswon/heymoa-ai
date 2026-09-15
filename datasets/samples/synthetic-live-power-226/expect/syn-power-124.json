@@ -59,7 +59,8 @@
             "완료율"
           ],
           "must_not_mention": [
-            "55%"
+            "55%",
+            "10월 15일"
           ],
           "proposal_id": "0000000001242"
         }
@@ -87,7 +88,8 @@
         "완료율"
       ],
       "must_not_mention": [
-        "55%"
+        "55%",
+        "10월 15일"
       ],
       "proposal_id": "0000000001242",
       "status": "OPEN"
@@ -96,6 +98,7 @@
   "forbid": [
     {
       "from_sequence": 1,
+      "reject_unexpected": true,
       "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
       "to_sequence": 16
     }

@@ -20,7 +20,12 @@ from benchmarks.grading.claims.model_io.inputs import (
     Span,
     Summary,
 )
-from benchmarks.grading.claims.templates import ClaimTask, load_prompt, load_relation_kinds
+from benchmarks.grading.claims.templates import (
+    ClaimPromptSnapshot,
+    ClaimTask,
+    load_prompt,
+    load_relation_kinds,
+)
 
 __all__ = [
     "render_coverage",
@@ -49,15 +54,23 @@ _LANE_NAME = {
 _KINDS_SLOT = "관계의 정의 버전에 맞는 종류마다 이름·뜻·방향 한 줄"
 
 
-def render_decomposition(subject: DecompositionInput) -> str:
+def render_decomposition(
+    subject: DecompositionInput, snapshot: ClaimPromptSnapshot | None = None
+) -> str:
     text = "\n\n".join(
         f"원천 {source.source_id}\n{_numbered(source.lines)}" for source in subject.sources
     )
-    return _fill(load_prompt(ClaimTask.DECOMPOSITION), {"글": text})
+    template = (
+        snapshot.prompt(ClaimTask.DECOMPOSITION)
+        if snapshot
+        else load_prompt(ClaimTask.DECOMPOSITION)
+    )
+    return _fill(template, {"글": text})
 
 
-def render_label(subject: LabelInput) -> str:
-    template, sentences = _split_lane_options(load_prompt(ClaimTask.LABEL))
+def render_label(subject: LabelInput, snapshot: ClaimPromptSnapshot | None = None) -> str:
+    loaded = snapshot.prompt(ClaimTask.LABEL) if snapshot else load_prompt(ClaimTask.LABEL)
+    template, sentences = _split_lane_options(loaded)
     history = "\n\n".join(
         f"질문: {exchange.question}\n답: {exchange.answer}" for exchange in subject.history
     )
@@ -74,11 +87,11 @@ def render_label(subject: LabelInput) -> str:
     )
 
 
-def render_coverage(subject: CoverageInput) -> str:
+def render_coverage(subject: CoverageInput, snapshot: ClaimPromptSnapshot | None = None) -> str:
     numbers = [sentence.number for sentence in subject.sentences]
     loaded = Span(min(numbers), max(numbers)) if numbers else None
     return _fill(
-        load_prompt(ClaimTask.COVERAGE),
+        snapshot.prompt(ClaimTask.COVERAGE) if snapshot else load_prompt(ClaimTask.COVERAGE),
         {
             "범위": f"전체 문장 수: {subject.total_sentences}\n실은 문장: {_span(loaded)}",
             "기준_주장": f"{subject.claim} (종류: {subject.kind.value})",
@@ -87,13 +100,15 @@ def render_coverage(subject: CoverageInput) -> str:
     )
 
 
-def render_relation(subject: RelationInput) -> str:
+def render_relation(subject: RelationInput, snapshot: ClaimPromptSnapshot | None = None) -> str:
+    relation_kinds = (
+        snapshot.relation_kinds(subject.family) if snapshot else load_relation_kinds(subject.family)
+    )
     kinds = "\n".join(
-        f"- {kind}: {text.label}. 방향 {text.direction}"
-        for kind, text in load_relation_kinds(subject.family).items()
+        f"- {kind}: {text.label}. 방향 {text.direction}" for kind, text in relation_kinds.items()
     )
     return _fill(
-        load_prompt(ClaimTask.RELATION),
+        snapshot.prompt(ClaimTask.RELATION) if snapshot else load_prompt(ClaimTask.RELATION),
         {
             _KINDS_SLOT: kinds,
             "범위": _scope(subject.scope),
@@ -106,10 +121,15 @@ def render_relation(subject: RelationInput) -> str:
     )
 
 
-def render_pair(subject: PairInput, first: Summary, second: Summary) -> str:
+def render_pair(
+    subject: PairInput,
+    first: Summary,
+    second: Summary,
+    snapshot: ClaimPromptSnapshot | None = None,
+) -> str:
     """`first` 를 요약 가에, `second` 를 요약 나에 싣습니다. 순서를 바꿔 두 번 부를 때 씁니다."""
     return _fill(
-        load_prompt(ClaimTask.PAIR),
+        snapshot.prompt(ClaimTask.PAIR) if snapshot else load_prompt(ClaimTask.PAIR),
         {"전사": _numbered(subject.transcript), "요약_가": first.text, "요약_나": second.text},
     )
 

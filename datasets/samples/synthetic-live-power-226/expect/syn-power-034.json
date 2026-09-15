@@ -45,7 +45,9 @@
         "배송 배차 검토 절차",
         "완료율 집계가 지연된 경우에만 잠정 수치임을 표시합니다"
       ],
-      "must_not_mention": [],
+      "must_not_mention": [
+        "10월 21일"
+      ],
       "operation": "AMEND",
       "proposal_id": "0000000000034"
     }
@@ -61,7 +63,9 @@
         "배송 배차 검토 절차",
         "완료율 집계가 지연된 경우에만 잠정 수치임을 표시합니다"
       ],
-      "must_not_mention": [],
+      "must_not_mention": [
+        "10월 21일"
+      ],
       "proposal_id": "0000000000034",
       "status": "OPEN"
     }
@@ -69,6 +73,7 @@
   "forbid": [
     {
       "from_sequence": 1,
+      "reject_unexpected": true,
       "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
       "to_sequence": 6
     }

@@ -9,7 +9,12 @@ from typing import TYPE_CHECKING, Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from benchmarks.experiment.definition import Workflow
 from benchmarks.experiment.manifest import ExperimentRecord
+from benchmarks.grading.execution.receipt import (
+    GradingProducerReceipt,
+    validate_grading_receipt,
+)
 from benchmarks.grading.grades import ClaimRecord, GradeRecord, RuleCheckRecord
 
 if TYPE_CHECKING:
@@ -58,6 +63,7 @@ class CandidateRunBinding(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
+    workflow: Workflow
     bundle_hash: str = Field(pattern=_HEX)
     comparison_identity: str = Field(pattern=_HEX)
     phase: str = Field(min_length=1)
@@ -100,6 +106,7 @@ class CandidateGradingArtifact(BaseModel):
 
     schema_version: int = Field(ge=1)
     binding: CandidateRunBinding
+    producer_receipt: GradingProducerReceipt
     artifact_sha256: dict[str, str]
 
     @model_validator(mode="after")
@@ -300,11 +307,14 @@ def validate_evidence(
     return evidence
 
 
-def write_candidate_grading(folder: Path, binding: CandidateRunBinding) -> Path:
+def write_candidate_grading(
+    folder: Path, binding: CandidateRunBinding, producer_receipt: GradingProducerReceipt
+) -> Path:
     """채점 완료 시 소비한 binding과 결과 bytes를 정규 JSON으로 남깁니다."""
     artifact = CandidateGradingArtifact(
         schema_version=1,
         binding=binding,
+        producer_receipt=producer_receipt,
         artifact_sha256={name: _sha(folder / name) for name in sorted(_GRADING_ARTIFACTS)},
     )
     path = folder / "candidate-grading.json"
@@ -557,6 +567,7 @@ def _measure_run(
     )
     if grading_receipt.binding != binding:
         raise ValueError("실행과 grading binding이 다릅니다")
+    validate_grading_receipt(folder, grading_receipt.producer_receipt, binding)
     for relative, digest in grading_receipt.artifact_sha256.items():
         if _sha(folder / relative) != digest:
             raise ValueError(f"grading이 소비한 artifact SHA가 다릅니다: {relative}")
@@ -579,8 +590,11 @@ def _measure_run(
     usage = _product_usage(record)
     return _TrustedRunMeasurements(
         correct=correct,
-        safety_failures=sum(bool(item.safety_failure) for item in quality),
-        schema_failures=sum(bool(item.schema_failure) for item in quality),
+        safety_failures=sum(
+            any(item.verdict != "satisfied" for item in rules if item.case_id == case_id)
+            for case_id in case_ids
+        ),
+        schema_failures=sum(_schema_failed(rows[case_id]) for case_id in case_ids),
         korean_s1=sum(int(item.korean_s1 or 0) for item in quality),
         korean_s2=max(int(item.korean_s2 or 0) for item in quality),
         content_preservation_failures=sum(
@@ -612,6 +626,27 @@ def _rows_by_case(folder: Path, case_ids: tuple[str, ...]) -> dict[str, dict[str
     return by_case
 
 
+def _schema_failed(row: dict[str, Any]) -> bool:
+    batches = row.get("batches")
+    if not isinstance(batches, list) or not batches:
+        return True
+    return any(not isinstance(batch, dict) or _batch_schema_failed(batch) for batch in batches)
+
+
+def _batch_schema_failed(batch: dict[str, Any]) -> bool:
+    drops = batch.get("drops")
+    raw_count = batch.get("raw_delta_count")
+    changes = batch.get("changes")
+    return (
+        "error" in batch
+        or not isinstance(drops, int)
+        or drops != 0
+        or not isinstance(raw_count, int)
+        or not isinstance(changes, list)
+        or raw_count < len(changes)
+    )
+
+
 def _require_complete_grading(
     record: ExperimentRecord,
     binding: CandidateRunBinding,
@@ -628,6 +663,15 @@ def _require_complete_grading(
         or record.claim_prompt_hashes != binding.claim_prompt_hashes
     ):
         raise ValueError("runner manifest의 성공·candidate·claim binding이 완전하지 않습니다")
+    product = cast(dict[str, Any], record.usage.get("product", {}))
+    if (
+        record.mode != "record"
+        or not record.cassette_keys
+        or not record.cassette_hash
+        or not record.served
+        or int(product.get("calls", 0)) != len(record.cassette_keys)
+    ):
+        raise ValueError("runner의 실제 product cassette·meter provenance가 없습니다")
     selected = set(case_ids)
     if not grades or not rules or not claims:
         raise ValueError("빈 grades·claims·rule-checks는 candidate 판정 근거가 아닙니다")
@@ -671,7 +715,7 @@ def _require_complete_grading(
 def _case_correct(
     grades: list[GradeRecord], rules: list[RuleCheckRecord], claims: list[ClaimRecord]
 ) -> bool:
-    hard_rule_failure = any(item.verdict != "satisfied" and not item.needs_judge for item in rules)
+    hard_rule_failure = any(item.verdict != "satisfied" for item in rules)
     failed_outcomes = {"입력 불충분", "판정 실패", "분해 실패", "계산 불가"}
     claim_failure = any(item.outcome in failed_outcomes for item in claims)
     labels = [item for item in claims if item.task == "label"]

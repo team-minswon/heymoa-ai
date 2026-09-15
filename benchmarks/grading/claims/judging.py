@@ -46,7 +46,7 @@ from benchmarks.grading.claims.tasks import (
     judge_relation,
     label_claim,
 )
-from benchmarks.grading.claims.templates import ClaimTask
+from benchmarks.grading.claims.templates import ClaimPromptSnapshot, ClaimTask
 from benchmarks.grading.grades import ClaimLog, ClaimRecord
 
 __all__ = ["ClaimCounts", "ClaimRole", "ClaimSeat", "judge_claims"]
@@ -109,9 +109,10 @@ async def judge_claims(
     meter: Meter,
     log: ClaimLog,
     comparison_rows: Mapping[str, Row] | None = None,
+    prompt_snapshot: ClaimPromptSnapshot | None = None,
 ) -> ClaimCounts:
     """줄마다 자리의 주장 판정 단위를 판정하고 한 줄씩 남깁니다. `log` 는 부르는 쪽이 비워 둡니다."""
-    judging = _ClaimJudging(model, meter, log)
+    judging = _ClaimJudging(model, meter, log, prompt_snapshot)
     for row in rows:
         baseline = (comparison_rows or {}).get(row["case_id"])
         await judging.judge_row(seat, row, cases[row["case_id"]], baseline)
@@ -119,10 +120,17 @@ async def judge_claims(
 
 
 class _ClaimJudging:
-    def __init__(self, model: BaseChatModel, meter: Meter, log: ClaimLog) -> None:
+    def __init__(
+        self,
+        model: BaseChatModel,
+        meter: Meter,
+        log: ClaimLog,
+        prompt_snapshot: ClaimPromptSnapshot | None,
+    ) -> None:
         self._model = model
         self._meter = meter
         self._log = log
+        self._prompt_snapshot = prompt_snapshot
         self._references: dict[str, _Labeled] = {}
         self.judged = 0
         self.missing = 0
@@ -153,14 +161,17 @@ class _ClaimJudging:
     async def _label(self, unit: Statements) -> _Labeled:
         subject = DecompositionInput(unit.sources)
         decomposition = await self._ask(
-            partial(decompose, self._model, subject), Outcome.DECOMPOSITION_FAILED
+            partial(decompose, self._model, subject, self._prompt_snapshot),
+            Outcome.DECOMPOSITION_FAILED,
         )
         if decomposition.output is None:
             return _Labeled(decomposition, ())
         labels = []
         for claim in claims_of(decomposition):
             label_input = unit.to_label_input(claim.text, claim.origins)
-            label = await self._ask(partial(label_claim, self._model, label_input))
+            label = await self._ask(
+                partial(label_claim, self._model, label_input, self._prompt_snapshot)
+            )
             labels.append((claim, label))
         return _Labeled(decomposition, tuple(labels))
 
@@ -170,10 +181,10 @@ class _ClaimJudging:
         if subject is None:
             return Verdict(Outcome.NOT_APPLICABLE, "끝점이 관계 생성 입력에 없던 명제입니다", None)
         if not subject.is_current_definition():
-            return await judge_relation(self._model, subject)
+            return await judge_relation(self._model, subject, self._prompt_snapshot)
         if unit.rejected_by:
             return Verdict(Outcome.RULE_REJECTED, "; ".join(unit.rejected_by), None)
-        return await self._ask(partial(judge_relation, self._model, subject))
+        return await self._ask(partial(judge_relation, self._model, subject, self._prompt_snapshot))
 
     async def _judge_loss(self, row: Row, loss: SummaryLoss) -> None:
         reference = loss.reference
@@ -193,9 +204,11 @@ class _ClaimJudging:
                 continue
             subject = CoverageInput(claim.text, claim.kind, loss.sentences, len(loss.sentences))
             covered = (
-                await cover_claim(self._model, subject)
+                await cover_claim(self._model, subject, self._prompt_snapshot)
                 if subject.is_empty_output()
-                else await self._ask(partial(cover_claim, self._model, subject))
+                else await self._ask(
+                    partial(cover_claim, self._model, subject, self._prompt_snapshot)
+                )
             )
             self._write(
                 row,
@@ -215,7 +228,7 @@ class _ClaimJudging:
                 Outcome.JUDGE_FAILED, f"채점 멈춤: {self._meter.refusal}", None
             )
         else:
-            outcome = await compare_summaries(self._model, subject)
+            outcome = await compare_summaries(self._model, subject, self._prompt_snapshot)
             verdict = _pair_verdict(outcome)
         self._write(row, "summary-pair", ClaimTask.PAIR, ClaimRole.CANDIDATE, verdict)
 

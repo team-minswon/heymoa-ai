@@ -26,6 +26,50 @@
       "proposal_id": "0000000000158"
     },
     {
+      "at_sequence": 3,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "교육 운영 보관 기간",
+        "85%",
+        "이상"
+      ],
+      "must_not_mention": [
+        "84%"
+      ],
+      "operation": "CREATE",
+      "proposal_id": "0000000001583"
+    },
+    {
+      "at_sequence": 4,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 4
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "교육 운영 보관 기간",
+        "85%",
+        "이상"
+      ],
+      "must_not_mention": [
+        "84%"
+      ],
+      "operation": "REAFFIRM",
+      "proposal_id": "0000000001583"
+    },
+    {
       "at_sequence": 22,
       "citations": [
         {
@@ -64,11 +108,26 @@
       "must_not_mention": [],
       "proposal_id": "0000000000158",
       "status": "OPEN"
+    },
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "교육 운영 보관 기간",
+        "85%",
+        "이상"
+      ],
+      "must_not_mention": [
+        "84%"
+      ],
+      "proposal_id": "0000000001583",
+      "status": "OPEN"
     }
   ],
   "forbid": [
     {
       "from_sequence": 1,
+      "reject_unexpected": true,
       "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
       "to_sequence": 22
     }

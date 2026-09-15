@@ -25,13 +25,13 @@
       "finalized_after_ms": 12000,
       "sequence": 3,
       "speaker": "지호",
-      "text": "장애 대응 검토 절차 일정은 확정한 날짜 그대로 둡니다."
+      "text": "장애 대응 검토 절차 보조 검토는 지호이 맡기로 확정합니다."
     },
     {
       "finalized_after_ms": 16000,
       "sequence": 4,
       "speaker": null,
-      "text": "다만 외부 확인이 늦어지면 상호 검토를 한 차례 추가해 주세요."
+      "text": "다만 외부 확인이 늦어지면 한 차례 더 검토해 주세요."
     },
     {
       "finalized_after_ms": 20000,

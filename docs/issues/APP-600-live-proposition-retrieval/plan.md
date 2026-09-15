@@ -125,6 +125,14 @@ flowchart LR
 - numeric boundary, omitted subject, late correction은 설명문이 아니라 실제 경계 수치·주어 없는 조건문·중간 정정 뒤 보류 발화로 생성하며 semantic structure SHA를 색인에 남긴다. normalized template와 scenario family의 A/B 비중복 관문은 유지한다
 - 이 보완의 review 상태는 `REQUEST_CHANGES`다. smoke·전체 benchmark·provider·pair·holdout은 실행하지 않고 reviewer 재현 단위 테스트와 필요한 정적 검사만 수행한다
 
+## 6차 reviewer 재현 보완
+
+- 실제 `grade_folder`만 producer receipt를 만들며 live batch, EVENT/FINAL/FORBID, claim decomposition/label의 expected key와 exact cardinality, cassette·meter invocation을 서로 대조한다. 직접 쓴 grade/rule/claim과 빈 산출물은 판정 근거가 아니다
+- transcript·rubric·scale·claim prompt는 hash 검증한 한 번의 bytes snapshot에서 parse/render하고 소비 SHA를 영수증에 남긴다. safety/schema hard gate는 grade 자기신고가 아니라 rule violation과 validator 결과에서 직접 계산한다
+- numeric boundary·omitted subject·late correction의 기대 사건과 금지 operand를 실제 발화에 연결하고 기대 밖 추가 산출도 실패시킨다. 226개 semantic signature는 합성 coverage 지표일 뿐 독립성·외적 타당성의 증거로 과장하지 않는다
+- APP-601 협업용 공통 경계는 workflow callback, lane registry, phase selector, condition prompt compile/hash API까지만 제공한다. APP-601의 lane adapter·prompt·dataset·rubric은 이 이슈에서 소유하거나 실행하지 않는다
+- review 상태는 계속 `REQUEST_CHANGES`이며 smoke·전체 benchmark·provider·pair·holdout과 APP-601 구현은 수행하지 않는다
+
 ## 안 하는 것
 
 - 독립 설계검토 `APPROVE` 전 smoke·holdout·provider 호출

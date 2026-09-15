@@ -26,6 +26,48 @@
       "proposal_id": "0000000000015"
     },
     {
+      "at_sequence": 3,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 3
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "계약 갱신 야간 처리",
+        "라온",
+        "보조 검토"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000153"
+    },
+    {
+      "at_sequence": 4,
+      "citations": [
+        {
+          "role": "CONDITIONS",
+          "sequence": 4
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 3
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "계약 갱신 야간 처리",
+        "라온",
+        "보조 검토",
+        "외부 확인이 늦어지면",
+        "한 차례 더 검토"
+      ],
+      "must_not_mention": [],
+      "operation": "AMEND",
+      "proposal_id": "0000000000153"
+    },
+    {
       "at_sequence": 6,
       "citations": [
         {
@@ -60,11 +102,26 @@
       "must_not_mention": [],
       "proposal_id": "0000000000015",
       "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "계약 갱신 야간 처리",
+        "라온",
+        "보조 검토",
+        "외부 확인이 늦어지면",
+        "한 차례 더 검토"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000153",
+      "status": "OPEN"
     }
   ],
   "forbid": [
     {
       "from_sequence": 1,
+      "reject_unexpected": true,
       "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
       "to_sequence": 6
     }

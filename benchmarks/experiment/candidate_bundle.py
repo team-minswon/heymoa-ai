@@ -3,6 +3,7 @@
 import hashlib
 import json
 from pathlib import Path
+from typing import Any
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -12,6 +13,7 @@ from benchmarks.experiment.candidate_evaluation import EvaluationBinding
 from benchmarks.experiment.candidate_lanes import LaneIdentity
 from benchmarks.experiment.candidate_partition import DatasetBinding
 from benchmarks.experiment.candidate_power import PowerBinding
+from benchmarks.experiment.definition import Workflow
 
 __all__ = [
     "CandidateBundle",
@@ -45,25 +47,18 @@ class ConditionBinding(BaseModel):
 
     name: str = Field(min_length=1)
     declaration_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
-    live_policy_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    policy_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     model_spec_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     prompt_hashes: dict[str, str]
-
-
-class BenchmarkLiveBinding(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    batch_lines: int = Field(gt=0)
-    feed_proposals: bool
 
 
 class RuntimeBinding(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    workflow: str = Field(pattern="^live$")
+    workflow: Workflow
     experimental_lane: str = Field(min_length=1)
     lane_implementation: LaneIdentity
-    benchmark_live: BenchmarkLiveBinding
+    benchmark_settings: dict[str, Any]
     conditions: tuple[ConditionBinding, ...] = Field(min_length=1)
     output_schema_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     source_manifest: str = Field(min_length=1)
@@ -111,7 +106,7 @@ class CandidateBundle(BaseModel):
     evaluation: EvaluationBinding
     rubrics: dict[str, Rubric]
     decision: str = Field(min_length=1)
-    retrieval: RetrievalPlan
+    retrieval: RetrievalPlan | None = None
     hypotheses: tuple[str, ...] = Field(min_length=1)
     review_questions: tuple[str, ...] = Field(min_length=1)
     external_meeting_body: str = Field(pattern="^forbidden$")

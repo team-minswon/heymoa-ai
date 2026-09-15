@@ -27,6 +27,7 @@ class PartitionCase(BaseModel):
     source_meeting_id: str = Field(min_length=1)
     scenario_family: str = Field(min_length=1)
     normalized_template_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    semantic_structure_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     expectation_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     primary_kind: str = Field(min_length=1)
     primary_operation: str = Field(min_length=1)
@@ -61,6 +62,7 @@ class DatasetPartition(BaseModel):
         _require_unique(all_cases, "source_meeting_id")
         _require_unique(all_cases, "scenario_family")
         _require_unique(all_cases, "normalized_template_sha256")
+        _require_unique(all_cases, "semantic_structure_sha256")
         if len(self.groups["smoke"]) != 4:
             raise ValueError("smoke group은 정확히 4건이어야 합니다")
         return self

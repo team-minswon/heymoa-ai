@@ -8,9 +8,11 @@ import hashlib
 import json
 from collections.abc import AsyncIterator
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
+import yaml
 
 from benchmarks.budget.meter import Budget, Meter
 from benchmarks.cassette.calls import ModelCalls, calls_for
@@ -20,8 +22,9 @@ from benchmarks.experiment.candidate_evidence import write_candidate_grading
 from benchmarks.experiment.manifest import prompt_hashes
 from benchmarks.experiment.recording import ExperimentFolder, Row
 from benchmarks.grading.claims.judging import ClaimCounts, ClaimSeat, judge_claims
-from benchmarks.grading.claims.templates import claim_prompt_texts
+from benchmarks.grading.claims.templates import ClaimPromptSnapshot
 from benchmarks.grading.execution.context import Graded, GradingOutcome, judge_meter, load_graded
+from benchmarks.grading.execution.receipt import build_grading_receipt
 from benchmarks.grading.execution.records import (
     clear_judgments,
     grade_units,
@@ -33,7 +36,7 @@ from benchmarks.grading.execution.records import (
 from benchmarks.grading.grades import ClaimLog, GradeLog, RuleCheckLog
 from benchmarks.grading.models.client import build_gateway_judge, open_judge_http
 from benchmarks.grading.models.judge import Judge
-from benchmarks.grading.models.rubric import RUBRICS, load_rubric, load_scale
+from benchmarks.grading.models.rubric import RUBRICS, Rubric, Scale, load_rubric, load_scale
 from benchmarks.grading.seats import load_claim_seat, load_rule_layer, record_rule_checks
 from benchmarks.report.comparison.baseline import fetch_baseline
 from benchmarks.settings import BenchmarkSettings, JudgeSettings
@@ -108,7 +111,7 @@ async def grade_folder(
     # 앞 결과를 지운 뒤의 상태를 한 try/finally에 두어 취소돼도 결측·요약·호출 근거를 남깁니다.
     directory = ExperimentFolder(folder)
     graded = load_graded(folder, datasets, settings.grading)
-    _require_candidate_grading_binding(graded, settings)
+    inputs = _grading_inputs(graded, settings)
     experiment = graded.experiment
     seat = load_claim_seat(experiment.workflow, experiment.dataset, datasets)
     comparison_rows = _comparison_rows(graded, archive) if seat.pair is not None else {}
@@ -120,7 +123,7 @@ async def grade_folder(
         case_ids=binding.case_ids if binding is not None else None,
         expectation_sha256=binding.expectation_sha256 if binding is not None else None,
     )
-    record_rule_checks(layer, graded.rows, graded.cases, RuleCheckLog(folder))
+    rule_receipt = record_rule_checks(layer, graded.rows, graded.cases, RuleCheckLog(folder))
     billed = calls.require_budget(directory.judge_cassettes, budget)
     meter = judge_meter(graded, "grade", billed)
     touched = Touched()
@@ -128,7 +131,9 @@ async def grade_folder(
     clear_judgments(directory, log)
     judged: tuple[tuple[int, int], ClaimCounts] | None = None
     try:
-        judged = await _judge_folder(graded, settings, seat, meter, calls, touched, comparison_rows)
+        judged = await _judge_folder(
+            graded, settings, seat, meter, calls, touched, comparison_rows, inputs
+        )
     finally:
         outcome = (
             GradingOutcome(*judged[0], meter.refusal or "", judged[1])
@@ -136,25 +141,54 @@ async def grade_folder(
             else mark_interrupted(graded, log, meter)
         )
         write_summary(directory, outcome, settings.judge.model, graded.rubric, meter, billed)
-        record_judge_calls(folder, calls.mode, touched, settings.claim_judge.model)
+        record_judge_calls(
+            folder,
+            calls.mode,
+            touched,
+            settings.claim_judge.model,
+            prompt_hashes(inputs.claim_prompts.texts),
+        )
         if binding is not None:
-            write_candidate_grading(folder, binding)
+            receipt = build_grading_receipt(
+                folder,
+                graded,
+                binding,
+                meter,
+                touched,
+                calls.mode,
+                seat,
+                rule_receipt,
+                inputs.consumed_sha256,
+            )
+            write_candidate_grading(folder, binding, receipt)
     return outcome
 
 
-def _require_candidate_grading_binding(graded: Graded, settings: BenchmarkSettings) -> None:
+@dataclass(frozen=True, slots=True)
+class _GradingInputs:
+    rubric: Rubric
+    scale: Scale
+    claim_prompts: ClaimPromptSnapshot
+    consumed_sha256: dict[str, str]
+
+
+def _grading_inputs(graded: Graded, settings: BenchmarkSettings) -> _GradingInputs:
     binding = graded.candidate_binding
     if binding is None:
-        return
+        prompts = ClaimPromptSnapshot.load()
+        return _GradingInputs(
+            load_rubric(graded.rubric),
+            load_scale(),
+            prompts,
+            prompt_hashes(prompts.texts),
+        )
     rubric = RUBRICS / f"{binding.rubric}.yaml"
+    rubric_bytes = rubric.read_bytes() if rubric.is_file() else b""
     judge_values = settings.judge.model_dump(mode="json")
     judge_sha = _settings_sha(judge_values)
     if settings.judge.model != binding.judge or judge_sha != binding.judge_settings_sha256:
         raise ValueError("candidate grading judge model·settings가 실행 binding과 다릅니다")
-    if (
-        not rubric.is_file()
-        or hashlib.sha256(rubric.read_bytes()).hexdigest() != binding.rubric_sha256
-    ):
+    if not rubric_bytes or hashlib.sha256(rubric_bytes).hexdigest() != binding.rubric_sha256:
         raise ValueError("candidate grading rubric bytes가 실행 binding과 다릅니다")
     if graded.rubric != binding.rubric:
         raise ValueError("candidate grading rubric 이름이 실행 binding과 다릅니다")
@@ -171,13 +205,26 @@ def _require_candidate_grading_binding(graded: Graded, settings: BenchmarkSettin
     ):
         raise ValueError("candidate grading context 설정이 실행 binding과 다릅니다")
     scale = RUBRICS / "scale.yaml"
-    if (
-        not scale.is_file()
-        or hashlib.sha256(scale.read_bytes()).hexdigest() != binding.scale_sha256
-    ):
+    scale_bytes = scale.read_bytes() if scale.is_file() else b""
+    if not scale_bytes or hashlib.sha256(scale_bytes).hexdigest() != binding.scale_sha256:
         raise ValueError("candidate grading scale bytes가 실행 binding과 다릅니다")
-    if prompt_hashes(claim_prompt_texts()) != binding.claim_prompt_hashes:
+    claim_prompts = ClaimPromptSnapshot.load()
+    if prompt_hashes(claim_prompts.texts) != binding.claim_prompt_hashes:
         raise ValueError("candidate grading claim prompt bytes가 실행 binding과 다릅니다")
+    return _GradingInputs(
+        Rubric.model_validate(yaml.safe_load(rubric_bytes)),
+        Scale.model_validate(yaml.safe_load(scale_bytes)),
+        claim_prompts,
+        {
+            "rubric": hashlib.sha256(rubric_bytes).hexdigest(),
+            "scale": hashlib.sha256(scale_bytes).hexdigest(),
+            **{
+                f"prompt:{name}": digest
+                for name, digest in prompt_hashes(claim_prompts.texts).items()
+            },
+            **{f"transcript:{name}": digest for name, digest in binding.case_content_shas.items()},
+        },
+    )
 
 
 def _settings_sha(value: object) -> str:
@@ -194,11 +241,11 @@ async def _judge_folder(
     calls: ModelCalls,
     touched: Touched,
     comparison_rows: dict[str, Row],
+    inputs: _GradingInputs,
 ) -> tuple[tuple[int, int], ClaimCounts]:
     """등급과 주장 판정이 같은 계측·예산·HTTP 클라이언트를 나눠 씁니다."""
     async with _open_folder_judges(graded, meter, calls, touched) as client:
-        rubric = load_rubric(graded.rubric)
-        judge = Judge(build_gateway_judge(client, settings.judge), rubric, load_scale())
+        judge = Judge(build_gateway_judge(client, settings.judge), inputs.rubric, inputs.scale)
         counts = await log_grades(graded, judge, GradeLog(graded.folder), meter)
         claims = await judge_claims(
             seat,
@@ -208,6 +255,7 @@ async def _judge_folder(
             meter=meter,
             log=ClaimLog(graded.folder),
             comparison_rows=comparison_rows,
+            prompt_snapshot=inputs.claim_prompts,
         )
     return counts, claims
 

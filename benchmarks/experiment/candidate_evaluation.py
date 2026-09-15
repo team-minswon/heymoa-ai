@@ -15,7 +15,7 @@ from benchmarks.experiment.candidate_evidence import (
     validate_evidence,
 )
 from benchmarks.experiment.candidate_partition import load_partition, phase_cases
-from benchmarks.experiment.definition import Experiment, Kind
+from benchmarks.experiment.definition import Experiment, Kind, Workflow
 from benchmarks.experiment.execution_ledger import ExecutionLedger, ExecutionStatus
 
 if TYPE_CHECKING:
@@ -29,7 +29,7 @@ _HEX = frozenset("0123456789abcdef")
 class FrozenBaseline(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    lane: str = Field(pattern="^live$")
+    lane: Workflow
     run: str = Field(min_length=1)
     base_code_rev: str = Field(pattern=r"^[0-9a-f]{7,40}$")
     require_clean_descendant: bool

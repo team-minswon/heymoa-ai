@@ -71,6 +71,8 @@ class ForbiddenSpan(BaseModel):
     from_sequence: int = Field(ge=1)
     to_sequence: int = Field(ge=1)
     rule: str = Field(min_length=1)
+    reject_unexpected: bool = False
+    """기대 사건에 대응하지 않은 산출을 이 구간의 위반으로 셉니다."""
 
 
 class ExpectedFinal(Mentions):

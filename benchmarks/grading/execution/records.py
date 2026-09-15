@@ -28,12 +28,18 @@ def clear_judgments(directory: ExperimentFolder, log: GradeLog) -> None:
         derived.unlink(missing_ok=True)
 
 
-def record_judge_calls(folder: Path, mode: Mode, touched: Touched, claim_model: str) -> None:
+def record_judge_calls(
+    folder: Path,
+    mode: Mode,
+    touched: Touched,
+    claim_model: str,
+    claim_prompt_hashes: dict[str, str] | None = None,
+) -> None:
     record = ExperimentRecord.read(folder)
     record.judge_mode = mode.value
     record.judge_served = served_of(touched)
     record.claim_judge_model = claim_model
-    record.claim_prompt_hashes = prompt_hashes(claim_prompt_texts())
+    record.claim_prompt_hashes = claim_prompt_hashes or prompt_hashes(claim_prompt_texts())
     record.write(folder)
 
 

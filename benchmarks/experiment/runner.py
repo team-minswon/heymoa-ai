@@ -224,15 +224,13 @@ def _load_cases(
             experiment.max_cases,
         )
     selected = case_ids_of(experiment, workspace.definitions)
-    loaded = CASE_SELECTORS[experiment.workflow](experiment.dataset, workspace.datasets, selected)
+    expected_content = {
+        case_id: str(index.get(case_id, {}).get("content_sha", "")) for case_id in selected
+    }
+    loaded = CASE_SELECTORS[experiment.workflow](
+        experiment.dataset, workspace.datasets, selected, expected_content
+    )
     folder = workspace.datasets / "samples" / experiment.dataset
-    stale = [
-        case_id
-        for case_id in selected
-        if index.get(case_id, {}).get("content_sha") != content_sha_of(folder / f"{case_id}.json")
-    ]
-    if stale:
-        raise NotReadyError((f"선택한 candidate 본문이 동결 색인과 다릅니다: {', '.join(stale)}",))
     expectation_folder = folder / "expect"
     stale_expectations = [
         case_id
