@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>APP-637 거절 구간 준비 판정</title>
+  <style>
+    :root { color-scheme: light; --bg:#f7f5ef; --panel:#fffdf8; --line:#d9d2c2; --text:#1e1b16; --muted:#5f584c; --ok:#1f7a4d; --bad:#a63d2f; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 system-ui,sans-serif; }
+    main { width:min(920px,calc(100% - 32px)); margin:0 auto; padding-block:48px 64px; }
+    h1 { font-size:clamp(28px,5vw,44px); line-height:1.1; margin:0 0 12px; letter-spacing:-.02em; text-wrap:balance; }
+    .lead { color:var(--muted); font-size:18px; max-width:66ch; }
+    section { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:20px 22px; margin-top:20px; }
+    h2 { margin:0 0 10px; font-size:17px; }
+    table { border-collapse:collapse; width:100%; font-size:14px; }
+    th, td { text-align:left; padding:8px 10px; border-top:1px solid var(--line); vertical-align:top; }
+    th { color:var(--muted); font-weight:600; }
+    .ok { color:var(--ok); font-weight:700; } .bad { color:var(--bad); font-weight:700; }
+    code { font-family:ui-monospace,monospace; font-size:.92em; }
+    ul { margin:0; padding-left:20px; color:var(--muted); } li+li { margin-top:6px; }
+  </style>
+</head>
+<body>
+<main>
+  <p class="lead">APP-637 · heymoa-ai · 2026-09-15</p>
+  <h1>출력이 전부 버려진 구간도 읽힌 구간이다</h1>
+  <p class="lead">실시간 분류가 한 배치의 후보를 전부 자기 검증에서 버리면(<code>REJECTED_OUTPUT</code>) 회의 분석 준비 검사가 그 구간을 「복구가 필요한 구멍」으로 봐서 회의 분석이 영구히 실패했다. 부분 반영과 같은 사건이라 같은 기준으로 넣는다.</p>
+
+  <section>
+    <h2>준비 검사가 읽힌 구간으로 세는 짝</h2>
+    <table>
+      <tr><th>반영 상태 (server)</th><th>시도 상태 (ai lane)</th><th>전</th><th>후</th></tr>
+      <tr><td><code>APPLIED</code></td><td><code>PROCESSED</code></td><td class="ok">읽힘</td><td class="ok">읽힘</td></tr>
+      <tr><td><code>PARTIAL_RECORDED</code></td><td><code>PROCESSED</code></td><td class="ok">읽힘 (APP-631)</td><td class="ok">읽힘</td></tr>
+      <tr><td><code>REJECTED_OUTPUT</code></td><td><code>ABANDONED</code></td><td class="bad">구멍</td><td class="ok">읽힘</td></tr>
+      <tr><td><code>REJECTED_INVALID</code> · <code>REJECTED_STALE</code></td><td><code>ABANDONED</code></td><td class="bad">구멍</td><td class="bad">구멍 (그대로)</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>운영 사례 — 노트 0RMCME3Z1D0ZZ</h2>
+    <ul>
+      <li>실행 <code>0RMCMXT118HEA</code>(발화 16–19): 모델 후보 1개, ai 검증이 <code>INVALID_EVIDENCE_ROLE</code>로 버림 → server <code>REJECTED_OUTPUT</code>(200), lane <code>ABANDONED</code> 후 전진.</li>
+      <li>종료 뒤 회의 분석: 「거절된 구간의 후속 복구가 같은 읽기에 없습니다」로 세 영역 실패. lane은 지나간 구간을 다시 덮지 않으므로 재시도해도 같다.</li>
+      <li>최근 14일 종료 회의 11건 중 1건. 후보가 하나뿐인 작은 배치에서 어느 회의든 나올 수 있다.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>검증</h2>
+    <ul>
+      <li><code>test_readiness.py</code>: REJECTED_OUTPUT+ABANDONED 준비 성공(빨강 → 초록), REJECTED_INVALID·STALE+ABANDONED 실패 유지.</li>
+      <li>운영 확인은 APP-635(lane 차단) 복구 뒤 같은 노트의 「다시 분석」이 세 영역 SUCCEEDED인지로 본다.</li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>

@@ -53,6 +53,33 @@ def test_부분_반영은_PROCESSED가_같은_구간을_읽은_증거입니다(
     assert assess_readiness(source, history) is None
 
 
+def test_출력이_전부_버려진_구간은_포기한_시도가_읽은_증거입니다(
+    meeting: MeetingInput, history: AnalysisProgress
+) -> None:
+    """부분 반영과 같은 사건입니다. 모델이 읽었고 ai 자기 검증이 후보를 전부 버렸고 lane 은 앞으로 갔습니다."""
+    rejected = replace(meeting.read.applies[0], status=ApplyStatus.REJECTED_OUTPUT)
+    source = replace(meeting, read=replace(meeting.read, applies=(rejected,)))
+    abandoned = replace(
+        history, attempts=(replace(history.attempts[0], status=AttemptStatus.ABANDONED),)
+    )
+
+    assert assess_readiness(source, abandoned) is None
+
+
+@pytest.mark.parametrize("status", [ApplyStatus.REJECTED_INVALID, ApplyStatus.REJECTED_STALE])
+def test_server가_거절한_구간은_포기해도_읽힌_구간이_아닙니다(
+    meeting: MeetingInput, history: AnalysisProgress, status: ApplyStatus
+) -> None:
+    """payload 자체가 거절되면 유효했을 출력이 통째로 사라진 것이라 복구 없이는 준비되지 않습니다."""
+    rejected = replace(meeting.read.applies[0], status=status)
+    source = replace(meeting, read=replace(meeting.read, applies=(rejected,)))
+    abandoned = replace(
+        history, attempts=(replace(history.attempts[0], status=AttemptStatus.ABANDONED),)
+    )
+
+    assert assess_readiness(source, abandoned) is not None
+
+
 @pytest.mark.parametrize(
     "status", [status for status in AttemptStatus if status is not AttemptStatus.PROCESSED]
 )
