@@ -8,7 +8,7 @@
 - 검증: `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`
 - 코드 기준: `origin/pro-34/회의-결과-확정과-프로젝트-연결 @ d4b7cecddc9ce74dae073ce362461aab331aeaa1`
 
-구현은 heymoa-ai 안에서 실패 범위를 줄이는 데 한정한다. 부분 반영은 전사 원본의 실패가 아니므로 준비 판정에서 읽힌 구간으로 인정한다. 회의 분석의 독립 영역과 `RELATIONS` 안의 회의 관계·담당/기한·프로젝트 대비 결과는 이미 얻은 결과를 뒤의 선택적 실패가 지우지 않게 조립한다. Agent의 워크스페이스 목록과 선택 회의록은 자료 단위로 실패를 표현하고 모델 응답은 계속한다.
+구현은 heymoa-ai 안에서 실패 범위를 줄이는 데 한정한다. 부분 반영은 전사 원본의 실패가 아니므로 준비 판정에서 읽힌 구간으로 인정한다. 회의 분석 모델의 일시 실패는 YAML 예산 안에서 먼저 복구하고, 그래도 소진된 선택 호출만 격리한다. 회의 분석의 독립 영역과 `RELATIONS` 안의 회의 관계·담당/기한·프로젝트 대비 결과는 이미 얻은 결과를 뒤의 선택적 실패가 지우지 않게 조립한다. Agent의 워크스페이스 목록과 선택 회의록은 자료 단위로 실패를 표현하고 모델 응답은 계속한다.
 
 AI → App Server 읽기 retry는 두 읽기 경계가 공유하는 한 helper에 둔다. 정책 값은 `src/heymoa/infrastructure/policies/heymoa.yml`이 정본이고 애플리케이션 정책 모델을 거쳐 주입한다. 연결 실패·시간 초과·5xx만 제한된 backoff로 다시 읽으며 4xx, 깨진 성공 봉투, 스키마 위반, 참조 불일치는 즉시 실패한다. callback, 분석 요청 재실행, 실시간 apply와 lane 상태 전이에는 이 retry를 적용하지 않는다.
 
@@ -40,6 +40,8 @@ flowchart LR
 | `src/heymoa/application/services/meeting_readiness.py` | `APPLIED`만 성공 구간으로 세어 `PARTIAL_RECORDED`에 후속 복구를 요구한다 | `PROCESSED` 시도와 정확히 맞는 `APPLIED`·`PARTIAL_RECORDED`를 읽힌 구간으로 세고 거절·포기·진행 중·구간 누락은 계속 실패시킨다 |
 | `src/heymoa/application/services/meeting_relations_generation.py` | 담당/기한 생성, 프로젝트 지식 수집, 프로젝트 대비 중 하나가 실패하면 앞서 만든 회의 관계와 다른 하위 결과를 모두 버린다 | 기본 회의 관계만 필수로 두고 담당/기한과 프로젝트 대비를 각각 빈 선택 결과와 구조화 로그로 격리한다 |
 | `src/heymoa/application/services/meeting_generation.py` | `RELATIONS` 조립 실패가 요약까지 같은 실패로 만든다 | 사용 가능한 회의 관계 그래프가 만들어진 경우 선택적 하위 실패와 무관하게 관계 결과와 요약을 계속 만든다 |
+| `src/heymoa/application/policies/meeting_analysis.py`, `src/heymoa/infrastructure/policies/meeting-analysis.yml` | 회의 모델 호출은 SDK retry를 0으로 고정하고 호출 단위 복구 정책이 없다 | 일시 실패의 시도 상한과 backoff를 YAML에서 검증·주입한다 |
+| `src/heymoa/infrastructure/agent/analysis/meeting.py` | 시간 초과·연결·provider 5xx/혼잡도 한 번 실패하면 즉시 영역 실패가 된다 | 구조화 출력 파싱 전 모델 호출만 제한 재시도하고 결정적 실패는 즉시 돌려준다 |
 | `src/heymoa/application/policies/runtime.py` | App Server 읽기의 retry 정책 타입이 없다 | 시도 상한과 backoff를 검증하는 불변 정책 모델을 추가한다 |
 | `src/heymoa/infrastructure/policies/heymoa.yml` | App Server 읽기 retry 값이 없다 | 컨텍스트·프로젝트 지식 읽기가 공유하는 retry 정책 값을 둔다 |
 | `src/heymoa/infrastructure/policies/loading.py` | manifest가 server 읽기 정책을 적재하지 않는다 | YAML 정책을 `Policies`로 적재해 조립에 전달한다 |
@@ -62,11 +64,11 @@ flowchart LR
 - 판정: 부분 반영만 있는 완전·일관·종료 전사는 준비 성공이고, 거절·포기·진행 중·구간 누락·원본 불일치는 모델 호출 전에 기존 실패 코드로 끝난다. 어떤 fixture에서도 회의·feed·lane 상태 변경 port를 호출하지 않는다.
 - 되돌리기: 이 커밋만 revert하면 부분 반영을 다시 후속 `APPLIED`가 필요한 구간으로 판정한다. 데이터 변경은 없다.
 
-### 2. 회의 분석의 선택적 하위 실패 격리
+### 2. 회의 분석 모델 복구와 선택적 하위 실패 격리
 
-- 바꾸는 것: `meeting_relations_generation.py`가 기본 회의 관계를 먼저 만든 뒤 담당/기한과 프로젝트 대상 수집·프로젝트 대비를 서로 독립적으로 시도한다. 담당/기한 실패는 미정 담당/기한으로, 프로젝트 단계 실패는 빈 프로젝트 관계·변경으로 축소하고 원인 타입과 run을 로그로 남긴다. `meeting_generation.py`는 보존된 관계 그래프로 `RELATIONS` 성공과 `SUMMARY` 실행을 계속한다. 기본 회의 관계 생성 자체가 없거나 출력 검증이 실패한 경우만 기존 영역 실패를 유지한다.
-- 검증: `uv run pytest -m 'not eval' tests/unit/application/meeting_analysis/test_generation.py tests/unit/application/meeting_analysis/test_project_relation_screening.py tests/unit/application/meeting_analysis/test_summary_result.py tests/integration/test_meeting_execution.py`
-- 판정: 담당/기한 생성 실패를 주입하면 회의 관계와 미정 담당/기한이 남고, 프로젝트 지식 조회·대비 실패를 주입하면 회의 관계와 생성된 담당/기한이 callback 결과에 남으며 평가·요약이 실행된다. 기본 관계 모델의 결정적 잘못된 출력은 재시도하지 않고 `RELATIONS`와 그 관계 그래프에 의존하는 요약만 실패한다.
+- 바꾸는 것: `meeting_analysis.py`와 `meeting-analysis.yml`에 회의 모델 호출의 시도 상한과 backoff를 두고 `meeting.py`가 시간 초과·연결 실패·provider 408/409/429/5xx만 구조화 출력 파싱 전에 다시 호출한다. SDK의 숨은 retry는 계속 0으로 두며 인증·권한·잔액·허용 모델·moderation·알 수 없는 예외와 파싱·스키마·입력 한도 실패는 반복하지 않는다. 그 뒤 `meeting_relations_generation.py`가 기본 회의 관계를 먼저 만든 뒤 담당/기한과 프로젝트 대상 수집·프로젝트 대비를 서로 독립적으로 시도한다. 재시도까지 소진된 담당/기한 실패는 미정 담당/기한으로, 프로젝트 단계 실패는 빈 프로젝트 관계·변경으로 축소하고 원인 타입과 run을 로그로 남긴다. `meeting_generation.py`는 보존된 관계 그래프로 `RELATIONS` 성공과 `SUMMARY` 실행을 계속한다. 기본 회의 관계 생성 자체가 없거나 출력 검증이 실패한 경우만 기존 영역 실패를 유지한다.
+- 검증: `uv run pytest -m 'not eval' tests/unit/infrastructure/agent/meeting_analysis/test_meeting_model.py tests/unit/infrastructure/policies/test_manifest.py tests/unit/application/meeting_analysis/test_generation.py tests/unit/application/meeting_analysis/test_project_relation_screening.py tests/unit/application/meeting_analysis/test_summary_result.py tests/integration/test_meeting_execution.py`
+- 판정: 첫 모델 호출에 시간 초과·연결·provider 일시 실패를 주입하면 YAML 예산 안에서 성공 결과를 복구하고, 같은 실패가 소진되면 선택 호출만 격리한다. 인증·계약·파싱 실패는 한 번만 호출한다. 담당/기한 실패를 소진시키면 회의 관계와 미정 담당/기한이 남고, 프로젝트 지식 조회·대비 실패를 주입하면 회의 관계와 생성된 담당/기한이 callback 결과에 남으며 평가·요약이 실행된다. 기본 관계 모델의 결정적 잘못된 출력은 재시도하지 않고 `RELATIONS`와 그 관계 그래프에 의존하는 요약만 실패한다.
 - 되돌리기: 이 커밋만 revert하면 프로젝트 대비 실패가 다시 `RELATIONS`와 그 위의 요약을 실패시킨다. 외부 저장값과 계약은 바뀌지 않는다.
 
 ### 3. YAML 기반 App Server 읽기 retry와 Agent 자료 격리
