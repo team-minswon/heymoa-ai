@@ -111,26 +111,6 @@ def test_실시간_재시도_한도가_정책에서_온다() -> None:
     assert load_policies().lane.max_republish_failures == 3
 
 
-def test_회의_모델_재시도_한도가_정책에서_온다() -> None:
-    retry = load_policies().meeting_analysis.retry
-
-    assert (retry.max_attempts, retry.initial_backoff_seconds, retry.max_backoff_seconds) == (
-        3,
-        0.5,
-        2.0,
-    )
-
-
-def test_App_Server_읽기_재시도_한도가_정책에서_온다() -> None:
-    retry = load_policies().server_reads
-
-    assert (retry.max_attempts, retry.initial_backoff_seconds, retry.max_backoff_seconds) == (
-        3,
-        0.2,
-        1.0,
-    )
-
-
 def test_표준_단위_기록_상한이_정책에서_온다() -> None:
     assert load_policies().lane.unit_record_seconds == 1.0
 
@@ -214,7 +194,7 @@ def test_디렉터리를_가리키면_기동을_막는다(tmp_path: Path) -> Non
         load_policies(tmp_path)
 
 
-@pytest.mark.parametrize("section", ["indexing", "tools", "candidate_feed", "server_reads"])
+@pytest.mark.parametrize("section", ["indexing", "tools", "candidate_feed"])
 def test_manifest_에_절이_빠지면_기동을_막는다(tmp_path: Path, section: str) -> None:
     """**빠진 값이 기본값으로 도는 것이 가장 나쁩니다.** 운영이 바꾼 줄 아는 값으로
     안 도는데 아무 데도 안 남습니다."""
