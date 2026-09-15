@@ -12,7 +12,7 @@ id 를 그대로 보이던 때는 모델이 13자 TSID 를 옮겨 적다 한 글
 한 왕복 뒤에야 드러났습니다. 실시간·분석 lane 이 번호로 답하게 한 것과 같은 이유입니다.
 """
 
-from collections.abc import Mapping
+from collections.abc import Callable, Hashable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -51,21 +51,18 @@ class ChatReferences:
         }
 
     def merge_state(self, value: object) -> None:
-        """지난 턴의 표를 앞에 깔아 같은 것이 같은 번호를 받게 합니다. 없거나 모양이 다르면 건너뜁니다."""
+        """지난 턴의 정상 접두 표만 복구합니다.
+
+        손상 항목을 건너뛰고 뒤 항목을 당기면 과거 번호가 다른 대상을 가리킵니다. 그래서 표마다
+        첫 손상 지점에서 복구를 멈추되, 다른 표와 Agent 턴은 계속 살립니다.
+        """
         if not isinstance(value, Mapping):
             return
-        for note_id in _strings(value.get("notes")):
-            self.notes.add_item(note_id)
-        for project_id in _strings(value.get("projects")):
-            self.projects.add_item(project_id)
-        for entry in value.get("items") or ():
-            handle = _handle_of(entry)
-            if handle is not None:
-                self.items.add_item(handle)
-        for relation in _strings(value.get("relations")):
-            self.relations.add_item(parse_tsid(relation))
-        for evidence in _strings(value.get("evidence")):
-            self.evidence.add_item(parse_tsid(evidence))
+        _restore(self.notes, value.get("notes"), _string_of)
+        _restore(self.projects, value.get("projects"), _string_of)
+        _restore(self.items, value.get("items"), _handle_of)
+        _restore(self.relations, value.get("relations"), _tsid_of)
+        _restore(self.evidence, value.get("evidence"), _tsid_of)
 
 
 def _handle_state(handle: KnowledgeHandle) -> dict[str, Any]:
@@ -80,15 +77,58 @@ def _handle_state(handle: KnowledgeHandle) -> dict[str, Any]:
 def _handle_of(entry: object) -> KnowledgeHandle | None:
     if not isinstance(entry, Mapping):
         return None
+    project_id = entry.get("project_id")
+    approval_version = entry.get("approval_version")
+    identifier = entry.get("id")
+    revision = entry.get("revision")
+    if (
+        not isinstance(project_id, str)
+        or not project_id
+        or not isinstance(approval_version, int)
+        or isinstance(approval_version, bool)
+        or approval_version < 0
+        or not isinstance(identifier, str)
+        or not isinstance(revision, int)
+        or isinstance(revision, bool)
+    ):
+        return None
     try:
         return KnowledgeHandle(
-            str(entry["project_id"]),
-            int(entry["approval_version"]),
-            ApprovedReference(parse_tsid(str(entry["id"])), int(entry["revision"])),
+            project_id,
+            approval_version,
+            ApprovedReference(parse_tsid(identifier), revision),
         )
-    except (KeyError, TypeError, ValueError):
+    except ValueError:
         return None
 
 
-def _strings(value: object) -> list[str]:
-    return [str(each) for each in value] if isinstance(value, list | tuple) else []
+def _restore[T: Hashable](
+    table: OrdinalTable[T], value: object, convert: Callable[[object], T | None]
+) -> None:
+    if not isinstance(value, list | tuple):
+        return
+    for index, raw in enumerate(value, 1):
+        item = convert(raw)
+        if item is None:
+            return
+        existing = table.item_at(index)
+        if existing is not None:
+            if existing != item:
+                return
+            continue
+        if item in table:
+            return
+        table.add_item(item)
+
+
+def _string_of(value: object) -> str | None:
+    return value if isinstance(value, str) and value else None
+
+
+def _tsid_of(value: object) -> Tsid | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        return parse_tsid(value)
+    except ValueError:
+        return None

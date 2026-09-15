@@ -1,7 +1,7 @@
 """대화 번호표가 checkpoint 를 오가도 같은 것이 같은 번호를 받아야 합니다."""
 
 from heymoa.application.dto.project_analysis.input import ApprovedReference
-from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.services.chat_references import ChatReferences, KnowledgeHandle
 
 
@@ -27,3 +27,67 @@ def test_모양이_다른_state_는_건너뛴다() -> None:
     table.merge_state({"notes": "not-a-list", "items": [{"id": "bad"}], "evidence": None})
 
     assert (len(table.notes), len(table.items), len(table.evidence)) == (0, 0, 0)
+
+
+def test_손상된_표_하나는_다른_표와_Agent_턴을_끝내지_않는다() -> None:
+    table = ChatReferences()
+
+    table.merge_state(
+        {
+            "notes": ["note-a"],
+            "projects": ["project-a"],
+            "items": [
+                {
+                    "project_id": "project-a",
+                    "approval_version": 4,
+                    "id": "not-a-tsid",
+                    "revision": 1,
+                }
+            ],
+            "relations": ["0HZX2K7M9Q4AF", "not-a-tsid"],
+            "evidence": ["0HZX2K7M9Q4AG"],
+        }
+    )
+
+    assert list(table.notes) == ["note-a"]
+    assert list(table.projects) == ["project-a"]
+    assert list(table.items) == []
+    assert list(table.relations) == [parse_tsid("0HZX2K7M9Q4AF")]
+    assert list(table.evidence) == [parse_tsid("0HZX2K7M9Q4AG")]
+
+
+def test_손상_뒤_항목을_앞번호로_당겨_다른_대상에_연결하지_않는다() -> None:
+    table = ChatReferences()
+
+    table.merge_state(
+        {
+            "relations": ["0HZX2K7M9Q4AF", "broken", "0HZX2K7M9Q4AG"],
+            "evidence": [],
+        }
+    )
+
+    assert table.relations.item_at("R1") == parse_tsid("0HZX2K7M9Q4AF")
+    assert table.relations.item_at("R2") is None
+
+
+def test_bool_버전과_중복_checkpoint는_번호를_재배치하지_않는다() -> None:
+    handle = {
+        "project_id": "project-a",
+        "approval_version": 4,
+        "id": "0HZX2K7M9Q4AF",
+        "revision": 1,
+    }
+    table = ChatReferences()
+
+    table.merge_state({"items": [handle, {**handle, "approval_version": True}, handle]})
+
+    assert len(table.items) == 1
+
+
+def test_이미_복구한_접두_뒤의_새_checkpoint_항목을_이어_붙인다() -> None:
+    table = ChatReferences()
+    table.merge_state({"notes": ["note-a"]})
+
+    table.merge_state({"notes": ["note-a", "note-b"]})
+
+    assert list(table.notes) == ["note-a", "note-b"]

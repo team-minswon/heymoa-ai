@@ -45,6 +45,12 @@ def test_남의_접두사는_안_받는다() -> None:
     assert OrdinalTable(("a", "b", "c"), prefix="N").item_at("K3") is None
 
 
+def test_등록된_항목과_같은_원본_TSID도_번호_대신_받지_않는다() -> None:
+    raw = "0HZX2K7M9Q4AF"
+
+    assert OrdinalTable((raw,), prefix="N").item_at(raw) is None
+
+
 def test_require_는_없으면_무엇의_번호인지_말하며_올린다() -> None:
     with pytest.raises(ValueError, match="명제 번호가 모델 입력에 없습니다"):
         OrdinalTable(("a",)).require_item(2, "명제")
