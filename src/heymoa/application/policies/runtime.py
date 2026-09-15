@@ -9,6 +9,7 @@ __all__ = [
     "IndexingPolicy",
     "LiveLanePolicy",
     "PromptFetchPolicy",
+    "ServerReadRetryPolicy",
     "ToolsPolicy",
 ]
 
@@ -95,6 +96,16 @@ class PromptFetchPolicy(BaseModel):
     **첫 점검을 한 주기 미룹니다.** 배포는 헬스체크를 통과한 뒤에 프롬프트를 올려서,
     기동 직후에 대조하면 정상 배포마다 갈렸다고 웁니다.
     """
+
+
+class ServerReadRetryPolicy(BaseModel):
+    """AI가 App Server 자료를 읽을 때의 제한 재시도 예산입니다."""
+
+    model_config = ConfigDict(frozen=True)
+
+    max_attempts: int = Field(gt=0)
+    initial_backoff_seconds: float = Field(ge=0)
+    max_backoff_seconds: float = Field(ge=0)
 
 
 FEED_PAGE_MAX_LIMIT = 500

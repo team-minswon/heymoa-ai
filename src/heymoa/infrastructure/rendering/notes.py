@@ -11,6 +11,8 @@ from heymoa.application.services.chat_references import ChatReferences
 
 __all__ = [
     "EMPTY_INDEX",
+    "INDEX_UNAVAILABLE",
+    "NOTE_UNAVAILABLE",
     "NO_PROJECT",
     "NO_SUMMARY",
     "SUMMARY_PENDING",
@@ -29,6 +31,8 @@ NO_SUMMARY = "이 회의는 아직 진행 중이라 요약이 없습니다."
 SUMMARY_PENDING = "이 회의는 끝났지만 요약이 아직 없습니다."
 TRANSCRIPT_OMITTED = "(전사가 길어 싣지 않았습니다. 발언 내용은 전사 검색으로 찾습니다)"
 EMPTY_INDEX = "# 워크스페이스 노트 목록\n\n(아직 노트가 없습니다)"
+INDEX_UNAVAILABLE = "# 워크스페이스 노트 목록\n\n(지금은 목록을 읽지 못했습니다)"
+NOTE_UNAVAILABLE = "(지금은 이 회의록을 읽지 못했습니다)"
 NO_PROJECT = "(프로젝트 없음)"
 
 MIN_CLIPPED_TAIL = 100
@@ -49,6 +53,7 @@ def scoped(
     references: ChatReferences,
     summary_chars: int,
     transcript_chars: int,
+    unavailable_note_ids: Sequence[str] = (),
 ) -> str:
     """범위에 붙은 회의록입니다. **요약은 통째로, 전사는 상한 안이면 통째로, 넘으면 검색으로.**
 
@@ -60,14 +65,18 @@ def scoped(
     하고, 동명 회의록이면 그 되짚기가 엉뚱한 것을 집습니다. 표기는 [_index_line] 과 같습니다 --
     같은 노트가 두 블록에서 다른 모양이면 둘을 같은 것으로 못 읽습니다.
     """
-    if not snapshots:
+    if not snapshots and not unavailable_note_ids:
         return ""
-    blocks = "\n\n".join(
+    available = [
         f"### [{references.notes.label_of(each.note_id)}] {each.title}\n"
         f"{_summary(each, summary_chars)}\n\n{_scoped_transcript(each, transcript_chars)}"
         for each in snapshots
-    )
-    return f"# 이 질문의 범위\n\n{blocks}"
+    ]
+    unavailable = [
+        f"### [{references.notes.label_of(note_id)}] {NOTE_UNAVAILABLE}"
+        for note_id in unavailable_note_ids
+    ]
+    return "# 이 질문의 범위\n\n" + "\n\n".join([*available, *unavailable])
 
 
 def _scoped_transcript(snapshot: NoteSnapshot, transcript_chars: int) -> str:

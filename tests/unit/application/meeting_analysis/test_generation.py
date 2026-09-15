@@ -386,7 +386,7 @@ async def test_담당_기한_생성_실패는_미정으로_줄이고_다른_분�
         and len(relations.result.relations) == 1
         and bool(relations.result.assignments)
         and all(
-            assignment.assignee is assignment.due is None
+            assignment.assignee is None and assignment.due is None
             for assignment in relations.result.assignments
         )
         and isinstance(results[AnalysisRegion.SUMMARY], RegionSuccess)

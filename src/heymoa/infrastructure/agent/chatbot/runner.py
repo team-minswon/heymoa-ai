@@ -169,14 +169,17 @@ def build_chat_runner(
             search=search,
             external=Transport(policies.tools.http_timeout_seconds, provider),
             knowledge=MeasuredProjectKnowledge(
-                HttpProjectKnowledge(server, token), KnowledgeReadObserver()
+                HttpProjectKnowledge(server, token, policies.server_reads), KnowledgeReadObserver()
             ),
             graph=MeasuredGraphTraverser(
-                GraphRetriever(HttpKnowledgeGraph(server, token), policies.knowledge_graph),
+                GraphRetriever(
+                    HttpKnowledgeGraph(server, token, policies.server_reads),
+                    policies.knowledge_graph,
+                ),
                 TraversalObserver(),
             ),
         ),
-        TurnScopedContexts(HttpContextSource(server, token)),
+        TurnScopedContexts(HttpContextSource(server, token, policies.server_reads)),
         checkpointer,
         tracing,
     )

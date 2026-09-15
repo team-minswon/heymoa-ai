@@ -29,6 +29,7 @@ from heymoa.infrastructure.agent.chatbot.context.retrievers.corrective import (
     SEARCH_FAILED,
     SEARCHED_HEADING,
 )
+from heymoa.infrastructure.rendering import notes
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from tests.doubles.ports import Sources
@@ -85,6 +86,29 @@ async def test_범위_노트를_근거로_기록한다() -> None:
     await build_retriever(ContextKind.SCOPED, TURN, _deps()).build_sections(ctx)
 
     assert NOTE_ID in ctx.read_notes
+
+
+async def test_워크스페이스_목록_실패는_본문을_묻지_않고_자료_실패로_싣습니다() -> None:
+    sources = Sources(breaks=True)
+
+    block = await _block(
+        build_retriever(ContextKind.SCOPED, TURN, _deps()),
+        _context(sources, note_ids=(NOTE_ID,)),
+    )
+
+    assert sources.asked == [WORKSPACE_ID]
+    assert notes.INDEX_UNAVAILABLE in block and notes.NOTE_UNAVAILABLE in block
+
+
+async def test_선택_회의록_하나의_실패는_목록과_다른_자료를_지우지_않습니다() -> None:
+    sources = Sources(notes=workspace(brief(NOTE_ID)))
+    ctx = _context(sources, note_ids=(NOTE_ID,))
+
+    block = await _block(build_retriever(ContextKind.SCOPED, TURN, _deps()), ctx)
+
+    assert sources.asked == [WORKSPACE_ID, NOTE_ID]
+    assert notes.NOTE_UNAVAILABLE in block and "워크스페이스 노트 목록" in block
+    assert NOTE_ID not in ctx.read_notes
 
 
 async def test_프로젝트_범위는_목록을_좁힌다() -> None:

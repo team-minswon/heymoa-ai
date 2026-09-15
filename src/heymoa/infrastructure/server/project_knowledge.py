@@ -12,6 +12,7 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeRelation,
 )
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.policies.runtime import ServerReadRetryPolicy
 from heymoa.infrastructure.server.knowledge_request import (
     get_knowledge,
     page_params,
@@ -27,9 +28,15 @@ from heymoa.infrastructure.server.schemas.project_knowledge import (
 
 
 class HttpProjectKnowledge:
-    def __init__(self, client: httpx.AsyncClient, token: str) -> None:
+    def __init__(
+        self,
+        client: httpx.AsyncClient,
+        token: str,
+        retry: ServerReadRetryPolicy | None = None,
+    ) -> None:
         self._client = client
         self._token = token
+        self._retry = retry
 
     async def read_items(
         self, reader: KnowledgeReader, query: KnowledgeItemsRead
@@ -37,7 +44,13 @@ class HttpProjectKnowledge:
         params = reader_params(reader, query.approval_version)
         params.update(page_params(query.page, "limit", "afterItemId"))
         body = await get_knowledge(
-            self._client, self._token, query.project_id, "items", params, KnowledgeItemsBody
+            self._client,
+            self._token,
+            query.project_id,
+            "items",
+            params,
+            KnowledgeItemsBody,
+            self._retry,
         )
         try:
             require_version(body.approval_version, query.approval_version)
@@ -60,6 +73,7 @@ class HttpProjectKnowledge:
             f"items/{query.item_id}",
             params,
             KnowledgeItemBody,
+            self._retry,
         )
         try:
             require_version(body.approval_version, query.approval_version)
@@ -106,6 +120,7 @@ class HttpProjectKnowledge:
             "concept-summary",
             reader_params(reader, approval_version),
             KnowledgeSummaryBody,
+            self._retry,
         )
         try:
             require_version(body.approval_version, approval_version)
