@@ -38,7 +38,7 @@ flowchart LR
 | 파일 | 지금 무엇인가 | 무엇으로 바뀌나 |
 |---|---|---|
 | `src/heymoa/application/services/meeting_readiness.py` | `APPLIED`만 성공 구간으로 세어 `PARTIAL_RECORDED`에 후속 복구를 요구한다 | `PROCESSED` 시도와 정확히 맞는 `APPLIED`·`PARTIAL_RECORDED`를 읽힌 구간으로 세고 거절·포기·진행 중·구간 누락은 계속 실패시킨다 |
-| `src/heymoa/application/services/meeting_relations_generation.py` | 프로젝트 지식 수집이나 대비 호출 하나가 실패하면 앞서 만든 회의 관계·담당/기한을 모두 버린다 | 회의 내부 초안을 먼저 선별하고 프로젝트 대비 실패만 빈 선택 결과와 구조화 로그로 격리한다 |
+| `src/heymoa/application/services/meeting_relations_generation.py` | 담당/기한 생성, 프로젝트 지식 수집, 프로젝트 대비 중 하나가 실패하면 앞서 만든 회의 관계와 다른 하위 결과를 모두 버린다 | 기본 회의 관계만 필수로 두고 담당/기한과 프로젝트 대비를 각각 빈 선택 결과와 구조화 로그로 격리한다 |
 | `src/heymoa/application/services/meeting_generation.py` | `RELATIONS` 조립 실패가 요약까지 같은 실패로 만든다 | 사용 가능한 회의 관계 그래프가 만들어진 경우 선택적 하위 실패와 무관하게 관계 결과와 요약을 계속 만든다 |
 | `src/heymoa/application/policies/runtime.py` | App Server 읽기의 retry 정책 타입이 없다 | 시도 상한과 backoff를 검증하는 불변 정책 모델을 추가한다 |
 | `src/heymoa/infrastructure/policies/heymoa.yml` | App Server 읽기 retry 값이 없다 | 컨텍스트·프로젝트 지식 읽기가 공유하는 retry 정책 값을 둔다 |
@@ -64,9 +64,9 @@ flowchart LR
 
 ### 2. 회의 분석의 선택적 하위 실패 격리
 
-- 바꾸는 것: `meeting_relations_generation.py`가 회의 관계와 담당/기한을 먼저 선별 가능한 값으로 보존한 뒤 프로젝트 대상 수집·프로젝트 대비만 독립 시도한다. 선택적 호출이 실패하면 원인 타입과 run을 로그로 남기고 프로젝트 관계·변경만 비우며, `meeting_generation.py`는 보존된 관계 그래프로 `RELATIONS` 성공과 `SUMMARY` 실행을 계속한다. 기본 회의 관계 생성 자체가 없거나 출력 검증이 실패한 경우만 기존 영역 실패를 유지한다.
+- 바꾸는 것: `meeting_relations_generation.py`가 기본 회의 관계를 먼저 만든 뒤 담당/기한과 프로젝트 대상 수집·프로젝트 대비를 서로 독립적으로 시도한다. 담당/기한 실패는 미정 담당/기한으로, 프로젝트 단계 실패는 빈 프로젝트 관계·변경으로 축소하고 원인 타입과 run을 로그로 남긴다. `meeting_generation.py`는 보존된 관계 그래프로 `RELATIONS` 성공과 `SUMMARY` 실행을 계속한다. 기본 회의 관계 생성 자체가 없거나 출력 검증이 실패한 경우만 기존 영역 실패를 유지한다.
 - 검증: `uv run pytest -m 'not eval' tests/unit/application/meeting_analysis/test_generation.py tests/unit/application/meeting_analysis/test_project_relation_screening.py tests/unit/application/meeting_analysis/test_summary_result.py tests/integration/test_meeting_execution.py`
-- 판정: 프로젝트 지식 조회·대비 실패를 주입해도 회의 관계와 담당/기한이 callback 결과에 남고 평가·요약이 실행된다. 관계 모델의 결정적 잘못된 출력은 재시도하지 않고 해당 의존 결과만 실패한다.
+- 판정: 담당/기한 생성 실패를 주입하면 회의 관계와 미정 담당/기한이 남고, 프로젝트 지식 조회·대비 실패를 주입하면 회의 관계와 생성된 담당/기한이 callback 결과에 남으며 평가·요약이 실행된다. 기본 관계 모델의 결정적 잘못된 출력은 재시도하지 않고 `RELATIONS`와 그 관계 그래프에 의존하는 요약만 실패한다.
 - 되돌리기: 이 커밋만 revert하면 프로젝트 대비 실패가 다시 `RELATIONS`와 그 위의 요약을 실패시킨다. 외부 저장값과 계약은 바뀌지 않는다.
 
 ### 3. YAML 기반 App Server 읽기 retry와 Agent 자료 격리
