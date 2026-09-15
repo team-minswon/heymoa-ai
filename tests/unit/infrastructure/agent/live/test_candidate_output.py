@@ -97,7 +97,7 @@ def test_ACCEPT는_명제와_직접_근거가_모두_있어야_한다() -> None:
     parsed = _parse(drafts=[_draft(evidence=[]), _draft(ordinal=2)])
 
     assert [draft.ordinal for draft in parsed.drafts] == [2]
-    assert [(item.section, item.raw["ordinal"]) for item in parsed.dropped] == [("drafts", 1)]
+    assert [item.section for item in parsed.dropped] == ["drafts", "transitions"]
 
 
 def test_ABSTAIN은_사유만_남기고_명제를_만들지_않는다() -> None:
@@ -114,7 +114,7 @@ def test_ABSTAIN에_명제를_실으면_해당_항목만_버린다() -> None:
     parsed = _parse(drafts=[invalid, valid])
 
     assert [draft.ordinal for draft in parsed.drafts] == [2]
-    assert len(parsed.dropped) == 1
+    assert [item.section for item in parsed.dropped] == ["drafts", "transitions"]
 
 
 def test_CREATE는_target을_가질_수_없다() -> None:
@@ -140,6 +140,34 @@ def test_수렴과_분배_topology를_지역_번호로_표현한다() -> None:
     converge = _transition(drafts=[1, 2])
     distribute = _transition(group=2, result=2, drafts=[1])
 
-    parsed = _parse(transitions=[converge, distribute])
+    parsed = _parse(drafts=[_draft(), _draft(ordinal=2)], transitions=[converge, distribute])
 
     assert [transition.drafts for transition in parsed.transitions] == [[1, 2], [1]]
+
+
+def test_transition은_존재하는_ACCEPT_draft만_가리킨다() -> None:
+    parsed = _parse(transitions=[_transition(drafts=[7])])
+
+    assert parsed.transitions == ()
+
+
+def test_불완전한_action_group만_버리고_독립_group은_유지한다() -> None:
+    invalid = _transition(group=1, result=1, drafts=[7])
+    same_group = _transition(group=1, result=2)
+    independent = _transition(group=2, result=1)
+
+    parsed = _parse(transitions=[invalid, same_group, independent])
+
+    assert [(item.group, item.result) for item in parsed.transitions] == [(2, 1)]
+
+
+def test_draft의_cluster가_없으면_draft와_transition을_모두_버린다() -> None:
+    parsed = _parse(drafts=[_draft(cluster=7)])
+
+    assert [item.section for item in parsed.dropped] == ["drafts", "transitions"]
+
+
+def test_중복_ordinal은_번호를_임의로_재해석하지_않는다() -> None:
+    parsed = _parse(drafts=[_draft(), _draft()])
+
+    assert [item.section for item in parsed.dropped] == ["drafts", "drafts", "transitions"]

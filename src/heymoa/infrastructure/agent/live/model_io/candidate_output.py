@@ -1,5 +1,7 @@
 """S1 단일 호출의 군집·적격성·draft·transition 출력 계약입니다."""
 
+from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Annotated, Literal
 from unicodedata import normalize
@@ -186,9 +188,53 @@ def parse_candidate_output(raw: RawCandidateOutput) -> ParsedCandidateOutput:
     transitions, transition_drops = _parse_items(
         "transitions", _TRANSITION_ADAPTER, raw.transitions
     )
+    clusters, drafts, transitions, linked_drops = _validate_links(clusters, drafts, transitions)
     return ParsedCandidateOutput(
         tuple(clusters),
         tuple(drafts),
         tuple(transitions),
-        (*cluster_drops, *draft_drops, *transition_drops),
+        (*cluster_drops, *draft_drops, *transition_drops, *linked_drops),
     )
+
+
+def _validate_links(
+    clusters: list[Cluster], drafts: list[Draft], transitions: list[Transition]
+) -> tuple[list[Cluster], list[Draft], list[Transition], list[DroppedCandidateItem]]:
+    drops: list[DroppedCandidateItem] = []
+    clusters = _unique_items("clusters", clusters, lambda item: item.ordinal, drops)
+    cluster_ordinals = {item.ordinal for item in clusters}
+    drafts = _unique_items("drafts", drafts, lambda item: item.ordinal, drops)
+    linked_drafts: list[Draft] = []
+    for draft in drafts:
+        if draft.cluster not in cluster_ordinals:
+            drops.append(DroppedCandidateItem("drafts", draft.model_dump(mode="json")))
+            continue
+        linked_drafts.append(draft)
+
+    accepted = {item.ordinal for item in linked_drafts if item.verdict == "ACCEPT"}
+    invalid_groups = {item.group for item in transitions if not set(item.drafts) <= accepted}
+    group_results = Counter((item.group, item.result) for item in transitions)
+    invalid_groups.update(group for (group, _), count in group_results.items() if count > 1)
+    kept_transitions: list[Transition] = []
+    for transition in transitions:
+        if transition.group in invalid_groups:
+            drops.append(DroppedCandidateItem("transitions", transition.model_dump(mode="json")))
+            continue
+        kept_transitions.append(transition)
+    return clusters, linked_drafts, kept_transitions, drops
+
+
+def _unique_items[T: BaseModel](
+    section: Literal["clusters", "drafts"],
+    items: list[T],
+    key: Callable[[T], int],
+    drops: list[DroppedCandidateItem],
+) -> list[T]:
+    repeated = {value for value, count in Counter(map(key, items)).items() if count > 1}
+    kept: list[T] = []
+    for item in items:
+        if key(item) in repeated:
+            drops.append(DroppedCandidateItem(section, item.model_dump(mode="json")))
+            continue
+        kept.append(item)
+    return kept
