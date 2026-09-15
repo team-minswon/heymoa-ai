@@ -39,6 +39,13 @@ from tests.doubles.ports import SnapshotShortlistIndex
 DEPLOYED = load_policies().live.context
 SPEC = NodeSpec(model="test/model-v1", effort=Effort.NONE, prompt="live/context")
 PROMPTS = StaticPrompts({"live/context": "system prompt"})
+CANDIDATE_PROMPTS = StaticPrompts(
+    {
+        "live/candidate": (
+            "# candidate\n{{proposition_definitions}}\n# input\n{{dynamic_live_context}}"
+        )
+    }
+)
 
 
 class WordCodec(TokenCodec):
@@ -211,13 +218,15 @@ def _classifier(
     callbacks: Callable[[], list[Any]] = list,
     model_observer: LiveClassifierObserver | None = None,
     policy: ClassificationPolicy | None = None,
+    prompts: StaticPrompts = PROMPTS,
 ) -> LiveContextClassifier:
+    selected_policy = policy or ClassificationPolicy(max_window_tokens=300)
     return LiveContextClassifier(
         cast(BaseChatModel, model),
-        SPEC,
-        PROMPTS,
+        SPEC.model_copy(update={"prompt": selected_policy.prompt}),
+        prompts,
         WordCodec(),
-        policy or ClassificationPolicy(max_window_tokens=300),
+        selected_policy,
         callbacks,
         index=SnapshotShortlistIndex(_snapshot().proposals),
         model_observer=model_observer,
@@ -266,9 +275,13 @@ class Monotonic:
 @pytest.mark.asyncio
 async def test_candidate_형식은_schema_parser_compiler를_한_경로로_사용한다() -> None:
     model = CapturingModel(_candidate_output())
-    policy = ClassificationPolicy(max_window_tokens=300, output_format="candidate")
+    policy = ClassificationPolicy(
+        max_window_tokens=300,
+        output_format="candidate",
+        prompt="live/candidate",
+    )
 
-    result = await _classifier(model, policy=policy).classify(
+    result = await _classifier(model, policy=policy, prompts=CANDIDATE_PROMPTS).classify(
         _snapshot(), run_key="attempt_candidate"
     )
 
@@ -279,6 +292,9 @@ async def test_candidate_형식은_schema_parser_compiler를_한_경로로_사�
     assert len(result.changes) == 1
     assert result.changes[0].operation is Operation.CREATE
     assert result.changes[0].content == "금요일에 배포한다"
+    assert "# 명제 정의" in model.messages[0]
+    assert "{{proposition_definitions}}" not in model.messages[0]
+    assert "{{dynamic_live_context}}" not in model.messages[0]
 
 
 @pytest.mark.asyncio
@@ -570,7 +586,9 @@ async def test_production_factory는_canonical_model과_tokenizer를_같이_조�
 @pytest.mark.asyncio
 async def test_production_factory는_candidate_output_format을_graph에_전달한다() -> None:
     model = CapturingModel(_candidate_output())
-    deployed = DEPLOYED.model_copy(update={"output_format": "candidate"})
+    deployed = DEPLOYED.model_copy(
+        update={"output_format": "candidate", "prompt": "live/candidate"}
+    )
 
     class Registry:
         def chat_model(self, _spec: NodeSpec, **_kwargs: object) -> BaseChatModel:
@@ -578,7 +596,7 @@ async def test_production_factory는_candidate_output_format을_graph에_전달�
 
     classifier = build_live_context_classifier(
         cast(ModelRegistry, Registry()),
-        StaticPrompts({deployed.prompt: "system prompt"}),
+        CANDIDATE_PROMPTS,
         deployed,
         SnapshotShortlistIndex(_snapshot().proposals),
         tokenizer=WordCodec(),

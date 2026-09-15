@@ -32,16 +32,16 @@ _DEFINITIONS = {
     ProposalKind.DECISION: PropositionDefinition(
         kind=ProposalKind.DECISION,
         product_role="현재 유효한 선택과 변경 이력을 유지합니다.",
-        required_meaning="팀이나 권한 있는 참여자가 범위와 조건 안에서 선택·규칙·값을 채택했습니다.",
+        required_meaning="팀이나 권한 있는 참여자가 범위와 조건 안에서 선택·규칙·값을 실제로 채택했고 그 채택 근거가 완결됐습니다.",
         exclusions=("제안", "선호", "비교 후보", "외부 사례", "검토 중인 가정"),
         normalization="채택한 주체·대상·값·조건을 직접 근거가 지지하는 범위에서 선언문으로 씁니다.",
-        positive="‘점진 배포로 운영하죠’에 권한 있는 참여자가 동의하면 채택된 운영 결정을 남깁니다.",
+        positive="‘점진 배포를 제안합니다’ 뒤 권한 있는 참여자가 ‘그 안으로 하죠’라고 수락하면 두 발화를 근거로 채택된 운영 결정을 남깁니다.",
         hard_negative="‘점진 배포도 검토해 봅시다’는 후보일 뿐이므로 결정으로 만들지 않습니다.",
     ),
     ProposalKind.ACTION_ITEM: PropositionDefinition(
         kind=ProposalKind.ACTION_ITEM,
         product_role="후속 실행과 책임을 추적합니다.",
-        required_meaning="확인 가능한 미래 행동을 실제로 약속했거나 담당자에게 할당했고 담당자가 수락했습니다.",
+        required_meaning="담당 주체·행동·대상을 확인할 수 있는 미래 행동을 실제로 약속했거나 할당했고 담당자가 수락했습니다.",
         exclusions=("일반적 필요", "미수락 요청", "가능성", "검토 제안", "설명용 예시"),
         normalization="담당 주체·행동·대상과 발화가 확정한 기한·조건만 보존합니다.",
         positive="‘제가 배포 점검표를 금요일까지 작성하겠습니다’는 실행 약속입니다.",
@@ -50,10 +50,10 @@ _DEFINITIONS = {
     ProposalKind.ISSUE: PropositionDefinition(
         kind=ProposalKind.ISSUE,
         product_role="다음 회의까지 이어질 미해결 상태를 유지합니다.",
-        required_meaning="해결·결정·행동·검증이 필요한 현재의 격차·충돌·장애가 확인됐습니다.",
+        required_meaning="회의가 추적 대상으로 받아들인 현재의 격차·충돌·장애가 있고 해결·결정·행동·검증이 필요합니다.",
         exclusions=("질문 행위 자체", "막연한 우려", "미발생 위험", "근거 없는 추측"),
         normalization="현재 문제의 대상·격차·영향을 쓰며 근거가 없는 시점이나 해결책을 보충하지 않습니다.",
-        positive="현재 미처리 항목이 남아 후속 해결이 필요하면 별도 기한이 없어도 이슈입니다.",
+        positive="‘왜 실패했죠?’라는 질문 뒤 배포 실패가 확인되고 원인 검증을 이어가기로 하면 질문이 아니라 지속되는 실패 상태를 남깁니다. 별도 기한이 없어도 이슈입니다.",
         hard_negative="‘미처리 항목이 생길 수도 있다’는 미발생 위험이므로 이슈가 아닙니다.",
     ),
     ProposalKind.STATUS_REPORT: PropositionDefinition(

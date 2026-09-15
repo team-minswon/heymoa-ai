@@ -31,6 +31,7 @@ from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import NodeSpec
 from heymoa.application.services.live.proposal_budget import validate_proposals
 from heymoa.application.services.live.retrieval import build_retrieval_query, retrieve_proposals
+from heymoa.infrastructure.agent.live.candidate_prompt import compile_live_candidate_prompt
 from heymoa.infrastructure.agent.live.candidate_resolve import resolve_candidate_output
 from heymoa.infrastructure.agent.live.inputs.context import build_model_input
 from heymoa.infrastructure.agent.live.inputs.render import render_model_input
@@ -58,7 +59,7 @@ from heymoa.infrastructure.agent.live.state import (
     SNAPSHOT,
     LiveContextState,
 )
-from heymoa.infrastructure.llm.prompts import PromptSource
+from heymoa.infrastructure.llm.prompts import PromptSource, ResolvedPrompt
 from heymoa.infrastructure.policies.live import configured_model_version
 
 __all__ = ["LiveContextGraph", "build_live_context_graph"]
@@ -162,7 +163,7 @@ def _invoke_model_node(
     model_callbacks: ModelCallbacks,
 ) -> Any:
     async def node(state: LiveContextState, config: RunnableConfig) -> LiveContextState:
-        prompt = await prompts.resolve(policy.prompt)
+        prompt = _compile_prompt(await prompts.resolve(policy.prompt), policy)
         version = configured_model_version(spec)
         response = await invoke_json(
             model,
@@ -179,6 +180,15 @@ def _invoke_model_node(
         }
 
     return node
+
+
+def _compile_prompt(prompt: ResolvedPrompt, policy: ClassificationPolicy) -> ResolvedPrompt:
+    if policy.output_format != "candidate":
+        return prompt
+    return ResolvedPrompt(
+        compile_live_candidate_prompt(prompt.text),
+        prompt.langfuse_prompt,
+    )
 
 
 def _validate_resolve_node(
@@ -222,9 +232,7 @@ def _output_schema(policy: ClassificationPolicy) -> dict[str, object]:
     )
 
 
-def _parse_response(
-    response: Any, policy: ClassificationPolicy
-) -> Parsed | ParsedCandidateOutput:
+def _parse_response(response: Any, policy: ClassificationPolicy) -> Parsed | ParsedCandidateOutput:
     if policy.output_format == "candidate":
         return parse_candidate_output(_parsed_candidate(response))
     return parse_output(_parsed_changes(response))
