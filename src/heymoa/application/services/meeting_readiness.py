@@ -145,6 +145,18 @@ def _progress_failure(inputs: MeetingInput, history: AnalysisProgress) -> Region
     return None
 
 
+# 반영 상태와 시도 상태가 짝이 맞는 조합만 읽힌 구간입니다. REJECTED_OUTPUT 은 ai 자기 검증이 후보를
+# 전부 버려 lane 이 포기하고 지나간 구간이라 부분 반영과 같은 사건입니다. server 가 payload 자체를
+# 거절한 REJECTED_INVALID·REJECTED_STALE 은 유효했을 출력이 사라진 것이라 넣지 않습니다.
+_READ_PAIRS = frozenset(
+    {
+        (ApplyStatus.APPLIED, AttemptStatus.PROCESSED),
+        (ApplyStatus.PARTIAL_RECORDED, AttemptStatus.PROCESSED),
+        (ApplyStatus.REJECTED_OUTPUT, AttemptStatus.ABANDONED),
+    }
+)
+
+
 def _apply_failure(inputs: MeetingInput, history: AnalysisProgress) -> RegionFailure | None:
     facts = inputs.read.applies
     attempts = {item.run_id: item for item in history.attempts}
@@ -153,8 +165,7 @@ def _apply_failure(inputs: MeetingInput, history: AnalysisProgress) -> RegionFai
     readable = tuple(
         (index, fact)
         for index, fact in enumerate(facts)
-        if fact.status in (ApplyStatus.APPLIED, ApplyStatus.PARTIAL_RECORDED)
-        and attempts[fact.run_id].status is AttemptStatus.PROCESSED
+        if (fact.status, attempts[fact.run_id].status) in _READ_PAIRS
     )
     for index, fact in enumerate(facts):
         if (index, fact) not in readable and not _covers(
