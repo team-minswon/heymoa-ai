@@ -3,8 +3,10 @@ from pydantic import BaseModel
 
 from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
 from heymoa.application.interfaces.context import ContextSource
+from heymoa.application.policies.runtime import ServerReadRetryPolicy
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
+from heymoa.infrastructure.server.read_retry import get_with_retry
 from heymoa.infrastructure.server.schemas import NoteContextBody, WorkspaceNotesBody
 
 __all__ = ["HttpContextSource"]
@@ -13,9 +15,15 @@ __all__ = ["HttpContextSource"]
 class HttpContextSource(ContextSource):
     """`{success, data, error}` 봉투를 벗겨 `data`만 씁니다."""
 
-    def __init__(self, client: httpx.AsyncClient, token: str) -> None:
+    def __init__(
+        self,
+        client: httpx.AsyncClient,
+        token: str,
+        retry: ServerReadRetryPolicy | None = None,
+    ) -> None:
         self._client = client
         self._token = token
+        self._retry = retry
 
     async def note(self, note_id: str) -> NoteSnapshot:
         body = await self._get(f"/internal/v1/notes/{note_id}/context", NoteContextBody)
@@ -34,7 +42,12 @@ class HttpContextSource(ContextSource):
         하나라도 밖으로 새면 컨텍스트 문제가 다른 실패 코드로 기록됩니다.
         """
         try:
-            response = await self._client.get(path, headers={INTERNAL_TOKEN_HEADER: self._token})
+            response = await get_with_retry(
+                self._client,
+                path,
+                self._retry,
+                headers={INTERNAL_TOKEN_HEADER: self._token},
+            )
             response.raise_for_status()
             payload = response.json()
             data = payload.get("data") if isinstance(payload, dict) else None

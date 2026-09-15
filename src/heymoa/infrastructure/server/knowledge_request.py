@@ -13,7 +13,9 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeReadFailure,
 )
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
+from heymoa.application.policies.runtime import ServerReadRetryPolicy
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
+from heymoa.infrastructure.server.read_retry import get_with_retry
 from heymoa.infrastructure.server.schemas.project_knowledge import (
     KnowledgePageBody,
     KnowledgeResponseBody,
@@ -39,11 +41,14 @@ async def get_knowledge[B: BaseModel](
     suffix: str,
     params: KnowledgeParams,
     body_type: type[B],
+    retry: ServerReadRetryPolicy | None = None,
 ) -> B:
     """`/knowledge/<suffix>` 를 읽어 응답 봉투를 풀어 본문만 돌려주고, 실패는 `KnowledgeReadError` 로 옮깁니다."""
     try:
-        response = await client.get(
+        response = await get_with_retry(
+            client,
             f"/internal/v1/projects/{project_id}/knowledge/{suffix}",
+            retry,
             params=params,
             headers={INTERNAL_TOKEN_HEADER: token},
             follow_redirects=False,

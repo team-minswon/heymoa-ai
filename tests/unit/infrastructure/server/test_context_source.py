@@ -5,6 +5,7 @@
 예외가 그래프 밖까지 새서 `error` 이벤트 코드를 정할 수 없습니다.
 """
 
+import asyncio
 from collections.abc import Callable
 from typing import Any
 
@@ -13,6 +14,7 @@ import pytest
 
 from heymoa.application.dto.notes import MeetingStatus
 from heymoa.domain.exceptions import ContextUnavailableError
+from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.context_source import HttpContextSource
 
@@ -52,9 +54,12 @@ WORKSPACE_NOTES: dict[str, Any] = {
 type Handler = Callable[[httpx.Request], httpx.Response]
 
 
-def _source(handler: Handler) -> HttpContextSource:
+def _source(handler: Handler, *, retry: bool = False) -> HttpContextSource:
     http = httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url="http://server")
-    return HttpContextSource(http, TOKEN)
+    policy = load_policies().server_reads.model_copy(
+        update={"initial_backoff_seconds": 0, "max_backoff_seconds": 0}
+    )
+    return HttpContextSource(http, TOKEN, policy if retry else None)
 
 
 def _replying(
@@ -149,6 +154,96 @@ async def test_타임아웃도_도메인_예외로_올라온다() -> None:
 
     with pytest.raises(ContextUnavailableError):
         await _source(handler).workspace_notes(WORKSPACE_ID)
+
+
+async def test_5xx는_YAML_예산_안에서_다시_읽어_복구합니다() -> None:
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        if calls < 3:
+            return httpx.Response(503)
+        return httpx.Response(200, json=WORKSPACE_NOTES)
+
+    result = await _source(handler, retry=True).workspace_notes(WORKSPACE_ID)
+
+    assert result.notes and calls == 3
+
+
+async def test_5xx가_계속되면_YAML_시도_상한에서_멈춥니다() -> None:
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(503)
+
+    retry = load_policies().server_reads
+    with pytest.raises(ContextUnavailableError):
+        await _source(handler, retry=True).workspace_notes(WORKSPACE_ID)
+
+    assert calls == retry.max_attempts
+
+
+@pytest.mark.parametrize("failure", [httpx.ConnectTimeout, httpx.ConnectError])
+async def test_연결과_시간_초과는_YAML_예산_안에서_다시_읽습니다(
+    failure: type[httpx.RequestError],
+) -> None:
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        if calls < 3:
+            raise failure("일시 실패", request=request)
+        return httpx.Response(200, json=WORKSPACE_NOTES)
+
+    result = await _source(handler, retry=True).workspace_notes(WORKSPACE_ID)
+
+    assert result.notes and calls == 3
+
+
+async def test_4xx는_재시도하지_않습니다() -> None:
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(404)
+
+    with pytest.raises(ContextUnavailableError):
+        await _source(handler, retry=True).workspace_notes(WORKSPACE_ID)
+
+    assert calls == 1
+
+
+async def test_깨진_성공_응답은_재시도하지_않습니다() -> None:
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(200, json={"success": True, "data": None})
+
+    with pytest.raises(ContextUnavailableError):
+        await _source(handler, retry=True).workspace_notes(WORKSPACE_ID)
+
+    assert calls == 1
+
+
+async def test_취소는_재시도나_도메인_오류로_삼키지_않습니다() -> None:
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        raise asyncio.CancelledError
+
+    with pytest.raises(asyncio.CancelledError):
+        await _source(handler, retry=True).workspace_notes(WORKSPACE_ID)
+
+    assert calls == 1
 
 
 async def test_data가_비면_도메인_예외다() -> None:

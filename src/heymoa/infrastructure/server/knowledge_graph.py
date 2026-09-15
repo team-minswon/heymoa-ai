@@ -7,6 +7,7 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeReadError,
     KnowledgeReadFailure,
 )
+from heymoa.application.policies.runtime import ServerReadRetryPolicy
 from heymoa.infrastructure.server.knowledge_request import (
     KnowledgeParams,
     get_knowledge,
@@ -30,9 +31,15 @@ class HttpKnowledgeGraph:
     올립니다 — frontier 를 줄여 다시 읽는 것은 예산을 세는 코어의 몫입니다.
     """
 
-    def __init__(self, client: httpx.AsyncClient, token: str) -> None:
+    def __init__(
+        self,
+        client: httpx.AsyncClient,
+        token: str,
+        retry: ServerReadRetryPolicy | None = None,
+    ) -> None:
         self._client = client
         self._token = token
+        self._retry = retry
 
     async def expand_frontier(
         self, reader: KnowledgeReader, query: FrontierRead
@@ -44,7 +51,13 @@ class HttpKnowledgeGraph:
         params["hops"] = HOPS
         params["limit"] = query.limit
         body = await get_knowledge(
-            self._client, self._token, query.project_id, "relations", params, KnowledgeGraphBody
+            self._client,
+            self._token,
+            query.project_id,
+            "relations",
+            params,
+            KnowledgeGraphBody,
+            self._retry,
         )
         require_version(body.approval_version, query.approval_version)
         try:

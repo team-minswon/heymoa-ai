@@ -9,6 +9,7 @@ from langchain_core.tools import BaseTool
 from heymoa.application.dto.turn_events import ToolTarget
 from heymoa.application.policies.chat import RenderingLimits
 from heymoa.application.services.chat_references import ChatReferences
+from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.infrastructure.rendering import notes
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
@@ -23,6 +24,9 @@ NOT_IN_WORKSPACE = "그 노트는 이 워크스페이스에 없습니다."
 
 UNKNOWN_NOTE = "그 번호의 회의록이 이 턴의 목록에 없습니다. 목록이나 검색 결과의 N 번호를 넘기세요."
 """번호표에 없는 번호입니다. 서버에 묻기 전에 여기서 끝나고 모델에게 어디서 고를지 알립니다."""
+
+NOTES_UNAVAILABLE = "회의록 목록을 지금 읽지 못했습니다. 다른 자료로 답을 계속하세요."
+NOTE_UNAVAILABLE = "회의록을 지금 읽지 못했습니다. 다른 자료로 답을 계속하세요."
 
 
 def build_notes_read(deps: ToolDeps, summary_chars: int) -> BaseTool:
@@ -39,7 +43,10 @@ def build_notes_read(deps: ToolDeps, summary_chars: int) -> BaseTool:
         if note_id is None:
             return failed_with(UNKNOWN_NOTE)
         # 경계는 우리가 겁니다. server는 호출자의 워크스페이스를 몰라서 404를 못 냅니다.
-        allowed = await context.sources.workspace_notes(context.turn.workspace_id)
+        try:
+            allowed = await context.sources.workspace_notes(context.turn.workspace_id)
+        except ContextUnavailableError:
+            return failed_with(NOTES_UNAVAILABLE)
         if not allowed.allows(note_id):
             return succeeded_with(NOT_IN_WORKSPACE)
         # ★ **범위는 힌트입니다.** 붙인 회의록은 먼저 볼 곳이지 못 넘는 담장이 아니라,
@@ -48,7 +55,10 @@ def build_notes_read(deps: ToolDeps, summary_chars: int) -> BaseTool:
         # **넓힌 것을 조용히 넓히지 않습니다.** 아래 `read_notes` 가 곧 알림입니다 --
         # 범위 밖 노트가 `message_end.refs` 에 서는 것으로 사용자가 압니다. 그래서
         # 새 프레임을 만들지 않습니다.
-        snapshot = await context.sources.note(note_id)
+        try:
+            snapshot = await context.sources.note(note_id)
+        except ContextUnavailableError:
+            return failed_with(NOTE_UNAVAILABLE)
         context.read_notes[note_id] = snapshot.title
         return succeeded_with(notes.note(snapshot, summary_chars))
 

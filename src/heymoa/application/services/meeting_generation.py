@@ -128,7 +128,7 @@ class MeetingGeneration:
     async def _relations(
         self, job: MeetingAnalysisJob
     ) -> tuple[Outcome[RelationResult], RelationGraph | None]:
-        """관계 → 담당·기한 → 프로젝트 대비 호출을 차례로 부릅니다. 하나라도 실패하면 영역이 실패합니다."""
+        """기본 관계는 필수이고 담당·기한과 프로젝트 대비 실패는 선택 결과로 격리합니다."""
 
         async def generate() -> RelationsDrafts | RelationResult:
             if _is_empty(job):

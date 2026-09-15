@@ -62,6 +62,13 @@ prompt_fetch:
 tools:
   http_timeout_seconds: 15.0
 
+# AI가 App Server에서 노트·승인 지식을 읽을 때만 적용합니다.
+# 쓰기·callback·실시간 lane에는 적용하지 않습니다.
+server_reads:
+  max_attempts: 3
+  initial_backoff_seconds: 0.2
+  max_backoff_seconds: 1.0
+
 # 자리별 정책 파일입니다. 자리 정의와 그 자리의 설정이 갈라지지 않게 한 파일에 둡니다.
 policies:
   chat: profiles.yml

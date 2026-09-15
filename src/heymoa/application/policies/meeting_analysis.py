@@ -4,6 +4,7 @@ from heymoa.application.policies.nodes import Capability, NodeSpec
 
 __all__ = [
     "MeetingAnalysisPolicy",
+    "MeetingRetryPolicy",
     "ProjectCandidatePolicy",
     "RelationGraphPolicy",
     "SummaryLimits",
@@ -21,6 +22,16 @@ class MeetingCall(NodeSpec):
 
     def required_capabilities(self) -> frozenset[Capability]:
         return super().required_capabilities() | {Capability.STRUCTURED_OUTPUTS}
+
+
+class MeetingRetryPolicy(BaseModel):
+    """회의 모델의 일시 실패를 같은 호출 안에서 복구하는 제한입니다."""
+
+    model_config = ConfigDict(frozen=True)
+
+    max_attempts: int = Field(gt=0)
+    initial_backoff_seconds: float = Field(ge=0)
+    max_backoff_seconds: float = Field(ge=0)
 
 
 class RelationGraphPolicy(BaseModel):
@@ -97,6 +108,7 @@ class MeetingAnalysisPolicy(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     readiness_wait: ReadinessWaitPolicy
+    retry: MeetingRetryPolicy
     max_input_characters: int = Field(gt=0)
     relations: MeetingCall
     assignments: MeetingCall

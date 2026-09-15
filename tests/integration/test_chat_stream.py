@@ -19,6 +19,7 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 from sqlalchemy import create_engine, text
 
+from heymoa.infrastructure.rendering import notes
 from tests.integration.conftest import chat_app, new_turn_id, notes_body, turn_frames
 
 CHAT_ID = "0K9GVJT2C4Q2A"
@@ -201,17 +202,30 @@ async def test_둘째_턴의_refs_에_첫_턴의_근거가_안_섞인다(
     assert [ref["id"] for ref in second[-1]["refs"]] == [NOTE_ID]
 
 
-async def test_컨텍스트_조회_실패는_error로_끝난다(checkpoint_db: str, valkey_url: str) -> None:
-    """`202` 뒤라 400을 못 돌려줍니다. `message_end`는 오지 않습니다."""
-    app = _app(checkpoint_db, valkey_url, _Server(status=500), "안 불립니다")
+async def test_컨텍스트_조회_실패에도_자료_실패를_싣고_message_end까지_간다(
+    checkpoint_db: str, valkey_url: str
+) -> None:
+    """목록을 끝내 못 읽어도 본문은 묻지 않고 Agent가 가진 다른 자료로 답합니다."""
+    server = _Server(status=500)
+    app = _app(checkpoint_db, valkey_url, server, "확인 가능한 자료로 답합니다")
 
     async with app.router.lifespan_context(app):
         events = await _send(app, "정리해 주세요")
 
-    assert events[0]["event"] == "message_start"
-    assert events[-1]["event"] == "error"
-    assert events[-1]["code"] == "CONTEXT_UNAVAILABLE"
-    assert not any(e["event"] == "message_end" for e in events)
+    prompt = "".join(str(message.content) for message in app.state.spy.prompts[0])
+    assert (
+        events[0]["event"],
+        events[-1]["event"],
+        events[-1]["content"],
+        notes.INDEX_UNAVAILABLE in prompt,
+        [request.url.path for request in server.calls],
+    ) == (
+        "message_start",
+        "message_end",
+        "확인 가능한 자료로 답합니다",
+        True,
+        [f"/internal/v1/workspaces/{WORKSPACE_ID}/notes"] * 3,
+    )
 
 
 async def test_범위가_붙어도_전사_검색은_붙는다(checkpoint_db: str, valkey_url: str) -> None:

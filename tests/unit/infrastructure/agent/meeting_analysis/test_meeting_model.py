@@ -31,15 +31,18 @@ class Model:
         *,
         pause: bool = False,
         replies: dict[str, dict[str, Any]] | None = None,
+        failures: list[BaseException] | None = None,
     ):
         self.output = output
         self.pause = pause
         self.replies = replies or {}
+        self.failures = failures or []
         """출력 스키마 이름별 응답입니다. 한 영역이 호출을 여럿 부를 때 씁니다. 없는 이름은 `output` 입니다."""
         self.messages: list[Any] = []
         self.sent: dict[str, list[Any]] = {}
         """출력 스키마 이름별 마지막 입력입니다. `messages` 는 어느 호출이든 마지막 입력입니다."""
         self.options: dict[str, Any] = {}
+        self.invocations = 0
 
     def with_structured_output(self, schema: Any, **options: Any) -> RunnableLambda[Any, Any]:
         self.options = options
@@ -47,7 +50,10 @@ class Model:
         output = self.replies.get(name, self.output)
 
         async def invoke(messages: list[Any]) -> dict[str, Any]:
+            self.invocations += 1
             self.messages = self.sent[name] = messages
+            if self.failures:
+                raise self.failures.pop(0)
             if self.pause:
                 await asyncio.Event().wait()
             try:
@@ -145,6 +151,56 @@ async def test_모델_대기는_영역_시간_한도에서_끝납니다(meeting:
         await build(Model({}, pause=True), relations=spec).generate_region(
             meeting, AnalysisRegion.RELATIONS, Tsid(401)
         )
+
+
+async def test_일시적인_모델_실패는_YAML_예산_안에서_복구합니다(
+    meeting: MeetingInput,
+) -> None:
+    model = Model(relations(), failures=[TimeoutError(), TimeoutError()])
+    retry = load_policies().meeting_analysis.retry.model_copy(
+        update={"initial_backoff_seconds": 0, "max_backoff_seconds": 0}
+    )
+
+    result = await build(model, retry=retry).generate_region(
+        meeting, AnalysisRegion.RELATIONS, Tsid(401)
+    )
+
+    assert result == RelationDrafts((), ())
+    assert model.invocations == retry.max_attempts
+
+
+async def test_알_수_없는_모델_실패는_재시도하지_않습니다(meeting: MeetingInput) -> None:
+    model = Model(relations(), failures=[RuntimeError("회의 원문")])
+
+    with pytest.raises(RuntimeError):
+        await build(model).generate_region(meeting, AnalysisRegion.RELATIONS, Tsid(401))
+
+    assert model.invocations == 1
+
+
+async def test_일시적인_모델_실패가_소진되면_마지막_오류를_돌려줍니다(
+    meeting: MeetingInput,
+) -> None:
+    model = Model(relations(), failures=[TimeoutError(), TimeoutError(), TimeoutError()])
+    retry = load_policies().meeting_analysis.retry.model_copy(
+        update={"initial_backoff_seconds": 0, "max_backoff_seconds": 0}
+    )
+
+    with pytest.raises(TimeoutError):
+        await build(model, retry=retry).generate_region(
+            meeting, AnalysisRegion.RELATIONS, Tsid(401)
+        )
+
+    assert model.invocations == retry.max_attempts
+
+
+async def test_구조화_출력_실패는_재시도하지_않습니다(meeting: MeetingInput) -> None:
+    model = Model({})
+
+    with pytest.raises(ValueError):
+        await build(model).generate_region(meeting, AnalysisRegion.RELATIONS, Tsid(401))
+
+    assert model.invocations == 1
 
 
 async def test_평가_불가는_오류와_구분합니다(meeting: MeetingInput) -> None:

@@ -241,12 +241,16 @@ def build_project_candidates(
     )
     return ProjectCandidates(
         ProjectIndexSync(
-            MeasuredProjectKnowledge(HttpProjectKnowledge(server, token), KnowledgeReadObserver()),
+            MeasuredProjectKnowledge(
+                HttpProjectKnowledge(server, token, policies.server_reads), KnowledgeReadObserver()
+            ),
             index,
         ),
         index,
         MeasuredGraphTraverser(
-            GraphRetriever(HttpKnowledgeGraph(server, token), policies.knowledge_graph),
+            GraphRetriever(
+                HttpKnowledgeGraph(server, token, policies.server_reads), policies.knowledge_graph
+            ),
             TraversalObserver(),
         ),
         policy,

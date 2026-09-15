@@ -28,6 +28,7 @@ from heymoa.infrastructure.agent.analysis.assignment_output import AssignmentOut
 from heymoa.infrastructure.agent.analysis.meeting_output import EvaluationOutput, RelationOutput
 from heymoa.infrastructure.agent.analysis.project_relation_output import ProjectRelationOutput
 from heymoa.infrastructure.agent.analysis.summary_output import build_summary_output
+from heymoa.infrastructure.llm.failures import FailureKind, translate
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.template import assemble
@@ -178,27 +179,58 @@ class LangChainMeetingGenerator:
         run_id: Tsid,
         callbacks: list[Any],
     ) -> Any:
-        # 재생성은 새 실행의 책임입니다. SDK가 숨겨서 같은 호출을 반복하지 않습니다.
+        # SDK가 숨겨서 반복하지 않게 하고, YAML에 드러난 예산만 사용합니다.
         model = self._models.chat_model(spec, max_retries=0)
         config: RunnableConfig = {
             "callbacks": callbacks,
             "run_name": f"generate-meeting-{call}",
             "metadata": {"run_key": str(run_id), "region": region.value},
         }
-        async with asyncio.timeout(spec.timeout_seconds):
-            prompt = await self._prompts.resolve(spec.prompt)
-            config["metadata"] = {**config["metadata"], "prompt_version": prompt.version}
-            return await call_linked(
-                model.with_structured_output(
-                    {"name": schema.__name__, "schema": schema.model_json_schema()},
-                    method="json_schema",
-                    include_raw=True,
-                ),
-                prompt,
-                *assemble(prompt.text, {INPUT_SLOT: rendered}, trailing=HumanMessage),
-                [],
-                config,
-            )
+        prompt = await self._prompts.resolve(spec.prompt)
+        config["metadata"] = {**config["metadata"], "prompt_version": prompt.version}
+        runnable = model.with_structured_output(
+            {"name": schema.__name__, "schema": schema.model_json_schema()},
+            method="json_schema",
+            include_raw=True,
+        )
+        messages = assemble(prompt.text, {INPUT_SLOT: rendered}, trailing=HumanMessage)
+        retry = self._policy.retry
+        for attempt in range(1, retry.max_attempts + 1):
+            try:
+                async with asyncio.timeout(spec.timeout_seconds):
+                    return await call_linked(runnable, prompt, *messages, [], config)
+            except asyncio.CancelledError:
+                raise
+            except Exception as error:
+                failure = translate(error)
+                if attempt >= retry.max_attempts or failure.kind not in _RETRYABLE_FAILURES:
+                    raise
+                delay = min(
+                    retry.initial_backoff_seconds * 2 ** (attempt - 1),
+                    retry.max_backoff_seconds,
+                )
+                logger.warning(
+                    "회의 모델 호출 재시도: run_id=%s region=%s call=%s "
+                    "failure_kind=%s attempt=%s max_attempts=%s",
+                    run_id,
+                    region.value,
+                    call,
+                    failure.kind.value,
+                    attempt,
+                    retry.max_attempts,
+                )
+                await asyncio.sleep(delay)
+        raise AssertionError("회의 모델 retry 반복문이 결과 없이 끝났습니다")
+
+
+_RETRYABLE_FAILURES = frozenset(
+    {
+        FailureKind.MODEL_UNAVAILABLE,
+        FailureKind.PROVIDER_BUSY,
+        FailureKind.TIMEOUT,
+        FailureKind.CONNECTION,
+    }
+)
 
 
 def _parse[T: BaseModel](response: Any, schema: type[T]) -> T:

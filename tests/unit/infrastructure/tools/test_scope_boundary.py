@@ -17,7 +17,13 @@ from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
-from heymoa.infrastructure.tools.notes import NOT_IN_WORKSPACE, UNKNOWN_NOTE, build_notes_read
+from heymoa.infrastructure.tools.notes import (
+    NOT_IN_WORKSPACE,
+    NOTE_UNAVAILABLE,
+    NOTES_UNAVAILABLE,
+    UNKNOWN_NOTE,
+    build_notes_read,
+)
 from heymoa.infrastructure.tools.transcripts import build_transcripts_search
 from tests.doubles.ports import Sources
 from tests.factories.chat import context, turn
@@ -116,6 +122,25 @@ async def test_워크스페이스_밖은_그대로_거절한다() -> None:
     """**이것은 범위가 아니라 권한입니다.** 힌트로 내려오지 않습니다 —
     server 는 호출자의 워크스페이스를 몰라서 404 를 못 냅니다."""
     assert NOT_IN_WORKSPACE in await _read(_context(note_ids=(IN_SCOPE,)), ELSEWHERE)
+
+
+async def test_회의록_목록_실패는_도구_실패로_접고_본문을_묻지_않습니다() -> None:
+    ctx = replace(_context(note_ids=(IN_SCOPE,)), sources=Sources(breaks=True))
+
+    result = await _read(ctx, IN_SCOPE)
+
+    assert result == NOTES_UNAVAILABLE
+    assert ctx.sources.asked == [turn().workspace_id]  # type: ignore[attr-defined]
+
+
+async def test_회의록_본문_실패는_도구_밖으로_전파하지_않습니다() -> None:
+    sources = Sources(notes=workspace(brief(IN_SCOPE)))
+    ctx = replace(_context(note_ids=(IN_SCOPE,)), sources=sources)
+
+    result = await _read(ctx, IN_SCOPE)
+
+    assert result == NOTE_UNAVAILABLE
+    assert sources.asked == [turn().workspace_id, IN_SCOPE]
 
 
 async def test_범위에_남의_워크스페이스_노트를_붙여도_검색이_안_본다() -> None:

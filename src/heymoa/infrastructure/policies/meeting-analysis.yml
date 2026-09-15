@@ -1,6 +1,12 @@
 # 기존 분석 모델을 사용합니다. 품질·긴 회의 비용을 측정한 뒤 이 자리만 조정합니다.
 # 문자 상한은 입력을 자르지 않기 위한 임시 수용 한도이며 모델의 토큰 용량이 아닙니다.
 max_input_characters: 200000
+# 모델 호출 자체가 시간 초과·연결 실패·provider 혼잡으로 끝날 때만 적용합니다.
+# SDK retry는 0으로 유지하고 이 예산만 사용하므로 실제 시도 횟수가 숨지 않습니다.
+retry:
+  max_attempts: 3
+  initial_backoff_seconds: 0.5
+  max_backoff_seconds: 2
 relations:
   model: openai/gpt-5.6-luna
   effort: low

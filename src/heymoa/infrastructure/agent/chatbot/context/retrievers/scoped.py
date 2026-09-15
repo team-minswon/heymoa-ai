@@ -15,6 +15,7 @@
 워크스페이스)는 도구와 보정 리트리버가 같이 쓰는 `services/scoped_search.py` 에 있습니다.
 """
 
+from heymoa.application.dto.notes import NoteSnapshot
 from heymoa.application.dto.project_knowledge import (
     KnowledgeItemsRead,
     KnowledgePage,
@@ -25,6 +26,7 @@ from heymoa.application.dto.project_knowledge import (
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
 from heymoa.application.policies.chat import RenderingLimits
+from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.infrastructure.agent.chatbot.context.retrievers.base import (
     KNOWLEDGE,
     NOTES,
@@ -46,26 +48,12 @@ class Scoped(Retriever):
 
     async def build_sections(self, context: AgentContext) -> Sections:
         turn = context.turn
-        found = await context.sources.workspace_notes(turn.workspace_id)
         references = context.references
         sections: dict[str, str] = {SCOPE: "", PROJECTS: "", NOTES: "", KNOWLEDGE: ""}
-        # 범위 id 는 요청 본문 값이라 워크스페이스 밖일 수 있습니다. 도구와 같은 선으로 거릅니다.
-        inside = [note_id for note_id in turn.note_ids if found.allows(note_id)]
-        if inside:
-            scoped = [await context.sources.note(note_id) for note_id in inside]
-            context.read_notes.update({each.note_id: each.title for each in scoped})
-            sections[SCOPE] = notes.scoped(
-                scoped,
-                references,
-                self._limits.summary_chars,
-                self._limits.scoped_transcript_chars,
-            )
+        sections[SCOPE], sections[NOTES] = await self._note_sections(context)
         if turn.project_ids:
             labels = ", ".join(notes.project_label(each, references) for each in turn.project_ids)
             sections[PROJECTS] = "선택 프로젝트: " + labels
-        # 프로젝트는 펼치지 않고 목록을 좁힙니다. 멤버십이 요청 사이에 바뀌고 노트가 수천 개일
-        # 수 있어서, 스코프에 노트 id 를 통째로 박아 두면 그 시점 스냅숏이 굳어 버립니다.
-        sections[NOTES] = notes.index(found.within(turn.project_ids), references)
         if turn.project_ids and self._knowledge is not None:
             sections[KNOWLEDGE] = "\n\n".join(
                 [
@@ -74,6 +62,50 @@ class Scoped(Retriever):
                 ]
             )
         return sections
+
+    async def _note_sections(self, context: AgentContext) -> tuple[str, str]:
+        turn = context.turn
+        references = context.references
+        try:
+            found = await context.sources.workspace_notes(turn.workspace_id)
+        except ContextUnavailableError:
+            return (
+                notes.scoped(
+                    (),
+                    references,
+                    self._limits.summary_chars,
+                    self._limits.scoped_transcript_chars,
+                    turn.note_ids,
+                ),
+                notes.INDEX_UNAVAILABLE,
+            )
+        # 요청의 범위 id는 워크스페이스 밖일 수 있으므로 도구와 같은 권한선으로 거릅니다.
+        inside = [note_id for note_id in turn.note_ids if found.allows(note_id)]
+        scoped, unavailable = await self._scoped_notes(context, inside)
+        scope = notes.scoped(
+            scoped,
+            references,
+            self._limits.summary_chars,
+            self._limits.scoped_transcript_chars,
+            unavailable,
+        )
+        # 프로젝트는 펼치지 않고 목록만 좁혀 멤버십 스냅숏을 범위에 굳히지 않습니다.
+        return scope, notes.index(found.within(turn.project_ids), references)
+
+    async def _scoped_notes(
+        self, context: AgentContext, note_ids: list[str]
+    ) -> tuple[list[NoteSnapshot], list[str]]:
+        scoped: list[NoteSnapshot] = []
+        unavailable: list[str] = []
+        for note_id in note_ids:
+            try:
+                snapshot = await context.sources.note(note_id)
+            except ContextUnavailableError:
+                unavailable.append(note_id)
+                continue
+            scoped.append(snapshot)
+            context.read_notes[snapshot.note_id] = snapshot.title
+        return scoped, unavailable
 
     async def _approved_items(
         self, knowledge: ProjectKnowledge, context: AgentContext, project_id: str

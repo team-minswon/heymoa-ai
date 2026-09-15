@@ -21,7 +21,7 @@ from heymoa.application.interfaces.transcript_search import RetrievedHit, Transc
 from heymoa.application.policies.chat import ContextKind
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.application.services.chat_references import KnowledgeHandle
-from heymoa.domain.exceptions import SearchUnavailableError
+from heymoa.domain.exceptions import ContextUnavailableError, SearchUnavailableError
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
 from heymoa.infrastructure.agent.chatbot.context.retrievers import build_retriever
@@ -29,6 +29,7 @@ from heymoa.infrastructure.agent.chatbot.context.retrievers.corrective import (
     SEARCH_FAILED,
     SEARCHED_HEADING,
 )
+from heymoa.infrastructure.rendering import notes
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from tests.doubles.ports import Sources
@@ -85,6 +86,52 @@ async def test_범위_노트를_근거로_기록한다() -> None:
     await build_retriever(ContextKind.SCOPED, TURN, _deps()).build_sections(ctx)
 
     assert NOTE_ID in ctx.read_notes
+
+
+async def test_워크스페이스_목록_실패는_본문을_묻지_않고_자료_실패로_싣습니다() -> None:
+    sources = Sources(breaks=True)
+
+    block = await _block(
+        build_retriever(ContextKind.SCOPED, TURN, _deps()),
+        _context(sources, note_ids=(NOTE_ID,)),
+    )
+
+    assert sources.asked == [WORKSPACE_ID]
+    assert notes.INDEX_UNAVAILABLE in block and notes.NOTE_UNAVAILABLE in block
+
+
+async def test_선택_회의록_하나의_실패는_목록과_다른_자료를_지우지_않습니다() -> None:
+    sources = Sources(notes=workspace(brief(NOTE_ID)))
+    ctx = _context(sources, note_ids=(NOTE_ID,))
+
+    block = await _block(build_retriever(ContextKind.SCOPED, TURN, _deps()), ctx)
+
+    assert sources.asked == [WORKSPACE_ID, NOTE_ID]
+    assert notes.NOTE_UNAVAILABLE in block and "워크스페이스 노트 목록" in block
+    assert NOTE_ID not in ctx.read_notes
+
+
+async def test_선택_회의록_하나가_실패해도_다른_선택_회의록은_근거로_남습니다() -> None:
+    failed = "0NOTE00000002"
+    available = "0NOTE00000003"
+
+    class SelectiveSources(Sources):
+        async def note(self, note_id: str):  # type: ignore[no-untyped-def]
+            self.asked.append(note_id)
+            if note_id == failed:
+                raise ContextUnavailableError("한 회의록만 읽지 못했습니다")
+            return replace(snapshot(note_id), title="읽힌 회의")
+
+    sources = SelectiveSources(notes=workspace(brief(failed), brief(available)))
+    ctx = _context(sources, note_ids=(failed, available))
+
+    block = await _block(build_retriever(ContextKind.SCOPED, TURN, _deps()), ctx)
+
+    assert (
+        notes.NOTE_UNAVAILABLE in block,
+        "읽힌 회의" in block,
+        ctx.read_notes,
+    ) == (True, True, {available: "읽힌 회의"})
 
 
 async def test_프로젝트_범위는_목록을_좁힌다() -> None:
