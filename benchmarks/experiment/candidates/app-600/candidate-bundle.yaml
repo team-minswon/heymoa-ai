@@ -26,7 +26,7 @@ frozen_artifacts:
   - path: phase-plan.yaml
     sha256: "7618025bca7251dbe1f7eb784703b773e1138e1eb1bd60e0df61e8ae69612d21"
   - path: smoke-1-definition.yaml
-    sha256: "a489cb16a843462858783790169cd21a3af3b8baf2d0f1f126e851c6151fef4d"
+    sha256: "129e808b980d44d764dfa28ca70f4be431835f9f0a9969eb07b0880a78b12258"
   - path: smoke-2-definition.yaml
     sha256: "4309c88bcd054a751d896d24598e267af913021e30c47239196d35c759372b9a"
   - path: smoke-4-definition.yaml

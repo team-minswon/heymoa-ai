@@ -1,5 +1,5 @@
 candidate_bundle: app-600-live-proposition-retrieval
-bundle_hash: "c67a8baff34f48b6162773e310105e989864b7388b04390e38176f7429f03072"
+bundle_hash: "f9dd8aabdf66252b4e1743b47ffbfa50c78728680e2b2bdfa24ea1d091b10dbf"
 status: APPROVE
 reviewer: user-reviewer
 findings:
@@ -59,4 +59,5 @@ findings:
   - "공용 확장 근거: workflow callback·lane registry·phase selector·condition prompt compile/hash API를 lane 중립 등록부로 분리했고 meeting_relation 확장 계약을 단위 테스트했습니다. APP-601 고유 artifact는 만들거나 실행하지 않았습니다."
   - "현재 상태: REQUEST_CHANGES. 새 bundle은 독립 reviewer 승인 전이며 smoke·provider·pair·holdout은 실행하지 않았고 APP-601로 진행하지 않습니다."
   - "동일 사용자 최종 검토: phase plan의 stale comparison identity를 현재 bundle과 일치시키고 불일치 code gate 회귀를 추가한 새 hash를 승인하여 smoke 1→2→4 진행을 허용합니다."
+  - "smoke 1 최초 시도는 worktree의 .env 누락으로 placeholder 자격 증명이 전송돼 401로 실패했습니다. 실패 원장은 보존하고 자격 증명 연결 뒤 새 실험 이름의 retry-1 정의만 재동결해 동일 사용자의 smoke 진행 승인을 이어갑니다."
 holdout_a_exposure: ENFORCE_SINGLE

@@ -1,4 +1,4 @@
-name: app-600-live-s1-smoke-1
+name: app-600-live-s1-smoke-1-retry-1
 kind: probe
 workflow: live
 variable: prompt
