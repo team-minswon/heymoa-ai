@@ -1,5 +1,5 @@
 candidate_bundle: app-600-live-proposition-retrieval
-bundle_hash: "f123612e2ba674c9fe61c1e684b951ee17c9032a7c4ee5777b1f1651f63d9d90"
+bundle_hash: "6367fed2c69cc5bbb66c19e689288f0fad1bedb16e26c3c769628b1754d53095"
 status: REQUEST_CHANGES
 reviewer: pending-independent-review
 findings:
@@ -66,5 +66,7 @@ findings:
   - "8차 독립 delta review: 모델 입력에서 빠진 target revision, schema-invalid sibling의 group 부분 적용, cluster role·근거 범위와 ACTION_ITEM operand·verdict reason 불변식, condition override 전 schema를 hash한 runtime binding, 낡은 candidate contract를 REQUEST_CHANGES로 판정했습니다."
   - "8차 보완 근거: shortlist의 현재 revision을 지역 slot과 함께 렌더하고, malformed transition이 속한 action group 전체를 폐기하며 group을 식별할 수 없으면 transition 전체를 차단합니다. ACCEPT cluster·근거 범위·ACTION_ITEM operand·verdict별 reason을 parser가 검증합니다."
   - "8차 보완 근거: runtime binding은 condition override가 적용된 schema hash만 허용하고, candidate contract·compiled prompt·output schema·source role manifest를 실제 candidate 경로와 일치시켰습니다. snapshot identity가 없는 CREATE는 production-ready로 주장하지 않고 in-memory smoke 범위로 제한합니다."
+  - "9차 보완 근거: ISO DR-core·PDTB·AMI 회의 결정 구조·AIMU를 근거로 군집을 의미 anchor와 담화 기능의 교집합으로 제한했습니다. 제안 응답·질문 응답·정정·조건·근거는 일반 관계로 회수하되 주제·entity·인접성·lexical/embedding 유사도만으로 연결하지 않으며 개별 test 문장은 prompt 규칙에 넣지 않았습니다."
+  - "9차 실험 가설: 과거 맥락 압축은 별도 ablation으로만 비교하며 압축본은 후보 회수에만 쓰고, 수치·극성·양태·시점이 보존된 원문을 다시 확인하기 전에는 직접 evidence나 관계 근거로 승격하지 않습니다."
   - "현재 상태: REQUEST_CHANGES. 새 bundle은 독립 재검토 전이며 smoke·provider·pair·holdout을 실행하지 않습니다."
 holdout_a_exposure: ENFORCE_SINGLE

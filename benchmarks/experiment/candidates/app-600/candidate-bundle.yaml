@@ -16,9 +16,9 @@ frozen_artifacts:
   - path: baseline-definition.yaml
     sha256: "542d495f1a3a073f1d16f63bb05bd961acb33e28e43304f324bacbe6431b0aaa"
   - path: compiled-prompt.md
-    sha256: "0720c91739b37a0919c47f3e404d64c9664428b40a5822f6eacc9ea9aff7a84a"
+    sha256: "6aa9e2630117ab6ecd197232183d7e513c8908d4e974707b7b1497d5f0f142e6"
   - path: candidate-contract.yaml
-    sha256: "a52fe0d10579357993a633ac86ca902aaa5ce43140ec6e68f478a0dce48ad19d"
+    sha256: "6b2c84101f63f0b19b14dbcd9a5a56db40d5ec67d61cfe88dd35d5fbf3b02cd5"
   - path: output-schema.json
     sha256: "374d07dc914062b55b9e31d72d512b658d504d3ef0452323e983b41b91accd92"
   - path: korean-rubric.yaml
@@ -38,7 +38,7 @@ frozen_artifacts:
   - path: dataset-structure.yaml
     sha256: "6e1756f9e2083258a373303170150d748537e7822957e02bf125cc715326f25b"
   - path: source-manifest.yaml
-    sha256: "bb767d01cad3e36781484f83b60b3b611d6fff3e642d34d53d010f0cb37cb092"
+    sha256: "dbf939b155a16f7090096e065910bed2ae688700c0b83669c43c685b84a60dd4"
 smoke_sequence: [1, 2, 4]
 holdout:
   a: 같은 bundle hash에서 단일 노출하며 실패·취소도 소비로 유지합니다.
@@ -70,15 +70,15 @@ runtime_binding:
     feed_proposals: true
   conditions:
     - name: candidate
-      declaration_sha256: "3a7997b03fc1c9dfbcf82cc6741cf6dc506d3c87caf6878486ee55079fb38066"
+      declaration_sha256: "0debe46455c8467e81f4146462843146abe35cde92b33036369e163066797d1f"
       policy_sha256: "2c492cb176106e41f97984955627953a13f95dc55c3b000788acbc6329b76eb8"
       model_spec_sha256: "e954c3373ef80da160848c4547aef87063ee4179a2dd8156e5963d74f868aab6"
       prompt_hashes:
-        live/candidate: "0720c91739b37a0919c47f3e404d64c9664428b40a5822f6eacc9ea9aff7a84a"
+        live/candidate: "6aa9e2630117ab6ecd197232183d7e513c8908d4e974707b7b1497d5f0f142e6"
   output_schema_sha256: "a3d8f69174242853dc7c472c27499a5aca1cbebd786e0dc636a7641c7ee3eade"
   source_manifest: source-manifest.yaml
-  source_manifest_sha256: "bb767d01cad3e36781484f83b60b3b611d6fff3e642d34d53d010f0cb37cb092"
-  sha256: "c862e59be77496feb8f8ca874dfbf784395998f49b017d45c9be6c078fefcb32"
+  source_manifest_sha256: "dbf939b155a16f7090096e065910bed2ae688700c0b83669c43c685b84a60dd4"
+  sha256: "4109792c5a19f6288cfe7c77974aea4b22f1471087f6def810395cfa6dd94f29"
 evaluation:
   experiment_kind: comparison
   baseline:

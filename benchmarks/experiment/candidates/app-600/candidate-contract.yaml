@@ -139,6 +139,19 @@ official_sources:
     supports: strict JSON Schema 기반 Structured Outputs 계약
   - url: https://developers.openai.com/api/docs/guides/prompt-caching
     supports: 동일한 긴 고정 prefix와 뒤쪽 동적 입력을 이용한 cache 관측 가설
+research_sources:
+  - url: https://www.iso.org/standard/60780.html
+    supports: 국소 담화 관계를 명시적 의미와 독립 판정 단위로 다루고 전역 구조 추론과 구분하는 기준
+  - url: https://aclanthology.org/W18-4710/
+    supports: 명시·암시 담화 관계의 argument 범위와 relation sense를 분리해 주제 공기만으로 관계를 만들지 않는 기준
+  - url: https://aclanthology.org/W08-0125/
+    supports: 회의 결정을 단일 문장이 아니라 제안·동의·채택 등 서로 다른 역할의 발화 구조로 판정하는 기준
+  - url: https://aclanthology.org/L16-1117/
+    supports: 회의 action item을 문맥 속 actionable intent와 필수 argument로 판정하는 기준
+  - url: https://aclanthology.org/2021.naacl-main.472/
+    supports: 긴 회의에서는 질의 관련 span 선택과 요약을 분리해야 한다는 과거 문맥 회수 실험 근거
+  - url: https://arxiv.org/abs/2307.03172
+    supports: 긴 입력의 중간 근거 회수 저하를 별도 위치 강건성 실험으로 검증할 근거
 hypotheses:
   - S1이 S0보다 hard-negative precision을 높이면서 productive-cycle latency와 필수 citation에서 비열등합니다.
   - pg_trgm은 한국어 surface 기준선이며 대체 lexical lane이 사전등록 최소 개선폭을 넘기 전에는 유지합니다.
@@ -146,3 +159,5 @@ hypotheses:
   - S2는 no-op 비용을 줄일 수 있지만 productive cycle의 직렬 지연과 false skip을 늘릴 수 있습니다.
   - snapshot에 snapshotKey와 cutoff token이 없어 server는 stale snapshot 기반 CREATE를 판별하지 못하므로 compiler가 freshness를 입증하지 못한 CREATE를 보수적으로 거절해야 합니다.
   - humanize-korean taxonomy의 S1은 0건, S2는 밀도·장르 임계를 지키는 후보가 원생성 품질에서 우세합니다.
+  - 의미 anchor와 담화 기능을 함께 요구하면 주제 유사성 기반 과병합을 줄이면서 제안→채택·질문→답·주장→정정의 군집 recall을 유지합니다.
+  - 과거 맥락의 구조화 압축은 원문 WINDOW 대조군보다 token을 줄일 수 있지만, 압축본은 후보 회수에만 쓰고 채택 전 원문 근거를 다시 읽지 않으면 수치·극성·양태 손실을 일으킬 수 있습니다.

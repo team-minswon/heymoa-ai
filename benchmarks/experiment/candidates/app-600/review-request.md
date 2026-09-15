@@ -47,6 +47,7 @@ sequenceDiagram
 26. runtime-loaded `decomposition.md`·`label.md`를 포함한 claim prompt와 `scale.yaml`이 source manifest 및 grading binding에 들어가 bytes 변조를 막는가
 27. grading 직전에 claim judge·context lines·phase transcript content SHA를 다시 대조해 임의 judge, `live_context_lines=0`, transcript 교체를 거절하는가
 28. numeric boundary·omitted subject·late correction이 각각 실제 비교 수치·주어 없는 조건문·중간 정정 뒤 보류 발화로 구현됐는가
+29. 군집 규칙이 개별 test 문장 대신 의미 anchor와 담화 기능을 요구하고, 제안 응답·질문 응답·정정·조건·근거는 회수하면서 주제·entity·인접성·유사도만으로 관계를 덧붙이지 않는가
 
 결론은 `design-review.yaml`의 `status`를 `APPROVE` 또는 `REQUEST_CHANGES`로 바꾸고,
 `holdout_a_exposure`는 `ENFORCE_SINGLE`만 허용됩니다.

@@ -1258,7 +1258,7 @@ files:
 - path: src/heymoa/infrastructure/policies/loading.py
   sha256: 85588cafbc78e8fd0d1ee79d5145a0e402f271b2e1554f04818aa544e8f62b49
 - path: src/heymoa/infrastructure/policies/prompts.yml
-  sha256: 7a46df0c8bfdfc1f2d7334066dd09b505fad35e3aabf2ebc460e397b878e7614
+  sha256: 233d7080259eef03cdbbaeb7f2032af0ed37bed5de258bd347d660b14ff8de92
 - path: src/heymoa/infrastructure/rendering/__init__.py
   sha256: d73d69ad796888a2eabf8da5d96308958ebbb02feec12ac18223fb72e983a11f
 - path: src/heymoa/infrastructure/rendering/knowledge_graph.py
