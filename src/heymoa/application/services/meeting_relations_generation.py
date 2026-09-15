@@ -65,16 +65,50 @@ async def generate_relations_drafts(
 ) -> RelationsDrafts:
     """세 호출을 차례로 부릅니다. 현재 할 일이나 도착 항목이 없으면 그 호출은 건너뜁니다.
 
-    지식 조회·색인 실패와 호출 실패는 전파합니다. 하나라도 실패하면 영역이 실패합니다.
+    회의 관계는 영역의 필수 결과입니다. 담당·기한이나 프로젝트 대비 실패는 빈 초안으로 줄여 이미 만든
+    관계와 그 위의 요약을 유지합니다.
     """
     relations = await generator.generate_region(job.inputs, AnalysisRegion.RELATIONS, job.run_id)
-    windows = select_assignment_windows(job.inputs, assignment_window)
-    assignments = (
-        await generator.generate_assignments(windows, job.run_id) if windows.windows else ()
-    )
-    project = await projects.collect_targets(job.reader, job.inputs)
-    project_relations = await generate_project_relation_drafts(generator, project, job.run_id)
+    assignments = await _generate_assignments(generator, job, assignment_window)
+    project, project_relations = await _generate_project_relations(generator, projects, job)
     return RelationsDrafts(relations, assignments, project, project_relations)
+
+
+async def _generate_assignments(
+    generator: MeetingGenerator, job: MeetingAnalysisJob, assignment_window: int
+) -> tuple[AssignmentDraft, ...]:
+    windows = select_assignment_windows(job.inputs, assignment_window)
+    if not windows.windows:
+        return ()
+    try:
+        return await generator.generate_assignments(windows, job.run_id)
+    except Exception as error:
+        _report_optional_failure(job, "assignments", error)
+        return ()
+
+
+async def _generate_project_relations(
+    generator: MeetingGenerator, projects: ProjectRelationTargets, job: MeetingAnalysisJob
+) -> tuple[ProjectRelationInput, ProjectRelationDrafts]:
+    project = ProjectRelationInput(job.inputs, (), (), ())
+    stage = "project_targets"
+    try:
+        project = await projects.collect_targets(job.reader, job.inputs)
+        stage = "project_relations"
+        drafts = await generate_project_relation_drafts(generator, project, job.run_id)
+        return project, drafts
+    except Exception as error:
+        _report_optional_failure(job, stage, error)
+        return project, ProjectRelationDrafts((), ())
+
+
+def _report_optional_failure(job: MeetingAnalysisJob, stage: str, error: Exception) -> None:
+    logger.warning(
+        "회의 선택 분석 실패: run_id=%s stage=%s exception_type=%s",
+        job.run_id,
+        stage,
+        type(error).__name__,
+    )
 
 
 async def generate_project_relation_drafts(

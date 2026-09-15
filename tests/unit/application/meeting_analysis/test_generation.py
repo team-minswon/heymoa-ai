@@ -20,6 +20,7 @@ from heymoa.application.dto.meeting_analysis.result import (
     EvaluationResult,
     RegionFailure,
     RegionSuccess,
+    RelationDraft,
     RelationDrafts,
     RelationResult,
 )
@@ -45,7 +46,7 @@ from heymoa.application.services.meeting_generation import MeetingGeneration
 from heymoa.application.services.meeting_readiness import MeetingReadinessCheck
 from heymoa.application.services.meeting_references import label_of
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus
-from heymoa.domain.value_objects.meeting_relation import RelationJudgment
+from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 from heymoa.domain.value_objects.project_relation import ProjectRelationKind
 from heymoa.domain.value_objects.proposal import ProposalKind
 
@@ -108,6 +109,28 @@ class Generator:
                 for cluster in inputs.clustering.clusters
             ),
         )
+
+
+class LocalRelationGenerator(Generator):
+    async def generate_region(
+        self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
+    ) -> RelationDrafts | EvaluationResult:
+        if region is AnalysisRegion.RELATIONS:
+            self.calls.append(region)
+            return RelationDrafts(
+                (),
+                (
+                    RelationDraft(
+                        MeetingRelationKind.EXECUTES,
+                        "D1",
+                        "T1",
+                        RelationJudgment.PROPOSED,
+                        "결정을 실행하는 작업입니다.",
+                        (1,),
+                    ),
+                ),
+            )
+        return await super().generate_region(inputs, region, run_id)
 
 
 @pytest.fixture
@@ -345,8 +368,35 @@ async def test_도착_항목이_없으면_프로젝트_대비_모델을_부르�
     assert not isinstance(results[AnalysisRegion.RELATIONS], RegionFailure)
 
 
-async def test_프로젝트_대비가_지식을_읽지_못하면_관계와_요약이_실패합니다(
-    job: MeetingAnalysisJob,
+async def test_담당_기한_생성_실패는_미정으로_줄이고_다른_분석을_유지합니다(
+    job: MeetingAnalysisJob, caplog: pytest.LogCaptureFixture
+) -> None:
+    class FailingAssignments(LocalRelationGenerator):
+        async def generate_assignments(
+            self, inputs: AssignmentInput, run_id: Tsid
+        ) -> tuple[AssignmentDraft, ...]:
+            raise RuntimeError("private-assignment-response")
+
+    results = dict([item async for item in _generation(FailingAssignments()).generate(job)])
+    relations = results[AnalysisRegion.RELATIONS]
+
+    assert (
+        isinstance(relations, RegionSuccess)
+        and isinstance(relations.result, RelationResult)
+        and len(relations.result.relations) == 1
+        and bool(relations.result.assignments)
+        and all(
+            assignment.assignee is assignment.due is None
+            for assignment in relations.result.assignments
+        )
+        and isinstance(results[AnalysisRegion.SUMMARY], RegionSuccess)
+        and "stage=assignments exception_type=RuntimeError" in caplog.text
+        and "private-assignment-response" not in caplog.text
+    )
+
+
+async def test_프로젝트_지식_실패는_회의_관계와_요약을_유지합니다(
+    job: MeetingAnalysisJob, caplog: pytest.LogCaptureFixture
 ) -> None:
     class Conflicting:
         async def collect_targets(
@@ -355,13 +405,72 @@ async def test_프로젝트_대비가_지식을_읽지_못하면_관계와_요�
             raise KnowledgeReadError(KnowledgeReadFailure.CONFLICT)
 
     results = dict(
-        [item async for item in _generation(Generator(), projects=Conflicting()).generate(job)]
+        [
+            item
+            async for item in _generation(
+                LocalRelationGenerator(), projects=Conflicting()
+            ).generate(job)
+        ]
     )
-    assert {region: isinstance(result, RegionFailure) for region, result in results.items()} == {
-        AnalysisRegion.RELATIONS: True,
-        AnalysisRegion.EVALUATION: False,
-        AnalysisRegion.SUMMARY: True,
-    }
+    relations = results[AnalysisRegion.RELATIONS]
+
+    assert (
+        isinstance(relations, RegionSuccess)
+        and isinstance(relations.result, RelationResult)
+        and len(relations.result.relations) == 1
+        and relations.result.project_relations == ()
+        and relations.result.task_changes == ()
+        and isinstance(results[AnalysisRegion.EVALUATION], RegionSuccess)
+        and isinstance(results[AnalysisRegion.SUMMARY], RegionSuccess)
+        and "stage=project_targets exception_type=KnowledgeReadError" in caplog.text
+    )
+
+
+async def test_프로젝트_대비_생성_실패는_회의_관계와_요약을_유지합니다(
+    job: MeetingAnalysisJob, caplog: pytest.LogCaptureFixture
+) -> None:
+    target = ApprovedItem(
+        ApprovedReference(Tsid(50), 1),
+        ProposalKind.DECISION,
+        "이전 결정",
+        True,
+        None,
+        None,
+        None,
+        (),
+    )
+
+    class OneTarget:
+        async def collect_targets(
+            self, reader: KnowledgeReader, inputs: MeetingInput
+        ) -> ProjectRelationInput:
+            return ProjectRelationInput(inputs, (), (target,), ())
+
+    class FailingProjectRelations(LocalRelationGenerator):
+        async def generate_project_relations(
+            self, inputs: ProjectRelationInput, run_id: Tsid
+        ) -> ProjectRelationDrafts:
+            raise TimeoutError("private-project-response")
+
+    results = dict(
+        [
+            item
+            async for item in _generation(FailingProjectRelations(), projects=OneTarget()).generate(
+                job
+            )
+        ]
+    )
+    relations = results[AnalysisRegion.RELATIONS]
+
+    assert (
+        isinstance(relations, RegionSuccess)
+        and isinstance(relations.result, RelationResult)
+        and len(relations.result.relations) == 1
+        and relations.result.project_relations == ()
+        and isinstance(results[AnalysisRegion.SUMMARY], RegionSuccess)
+        and "stage=project_relations exception_type=TimeoutError" in caplog.text
+        and "private-project-response" not in caplog.text
+    )
 
 
 async def test_프로젝트_대비_판정이_관계_결과에_실립니다(job: MeetingAnalysisJob) -> None:
