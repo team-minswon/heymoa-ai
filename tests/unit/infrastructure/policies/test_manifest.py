@@ -111,6 +111,16 @@ def test_실시간_재시도_한도가_정책에서_온다() -> None:
     assert load_policies().lane.max_republish_failures == 3
 
 
+def test_회의_모델_재시도_한도가_정책에서_온다() -> None:
+    retry = load_policies().meeting_analysis.retry
+
+    assert (retry.max_attempts, retry.initial_backoff_seconds, retry.max_backoff_seconds) == (
+        3,
+        0.5,
+        2.0,
+    )
+
+
 def test_표준_단위_기록_상한이_정책에서_온다() -> None:
     assert load_policies().lane.unit_record_seconds == 1.0
 
