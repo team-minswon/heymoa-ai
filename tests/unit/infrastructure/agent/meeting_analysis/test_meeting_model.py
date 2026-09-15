@@ -42,7 +42,7 @@ class Model:
         self.sent: dict[str, list[Any]] = {}
         """출력 스키마 이름별 마지막 입력입니다. `messages` 는 어느 호출이든 마지막 입력입니다."""
         self.options: dict[str, Any] = {}
-        self.calls = 0
+        self.invocations = 0
 
     def with_structured_output(self, schema: Any, **options: Any) -> RunnableLambda[Any, Any]:
         self.options = options
@@ -50,7 +50,7 @@ class Model:
         output = self.replies.get(name, self.output)
 
         async def invoke(messages: list[Any]) -> dict[str, Any]:
-            self.calls += 1
+            self.invocations += 1
             self.messages = self.sent[name] = messages
             if self.failures:
                 raise self.failures.pop(0)
@@ -166,7 +166,7 @@ async def test_일시적인_모델_실패는_YAML_예산_안에서_복구합니�
     )
 
     assert result == RelationDrafts((), ())
-    assert model.calls == retry.max_attempts
+    assert model.invocations == retry.max_attempts
 
 
 async def test_알_수_없는_모델_실패는_재시도하지_않습니다(meeting: MeetingInput) -> None:
@@ -175,7 +175,7 @@ async def test_알_수_없는_모델_실패는_재시도하지_않습니다(meet
     with pytest.raises(RuntimeError):
         await build(model).generate_region(meeting, AnalysisRegion.RELATIONS, Tsid(401))
 
-    assert model.calls == 1
+    assert model.invocations == 1
 
 
 async def test_일시적인_모델_실패가_소진되면_마지막_오류를_돌려줍니다(
@@ -191,7 +191,7 @@ async def test_일시적인_모델_실패가_소진되면_마지막_오류를_�
             meeting, AnalysisRegion.RELATIONS, Tsid(401)
         )
 
-    assert model.calls == retry.max_attempts
+    assert model.invocations == retry.max_attempts
 
 
 async def test_구조화_출력_실패는_재시도하지_않습니다(meeting: MeetingInput) -> None:
@@ -200,7 +200,7 @@ async def test_구조화_출력_실패는_재시도하지_않습니다(meeting: 
     with pytest.raises(ValueError):
         await build(model).generate_region(meeting, AnalysisRegion.RELATIONS, Tsid(401))
 
-    assert model.calls == 1
+    assert model.invocations == 1
 
 
 async def test_평가_불가는_오류와_구분합니다(meeting: MeetingInput) -> None:
