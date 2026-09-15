@@ -29,6 +29,9 @@ from benchmarks.grading.claims.templates import claim_prompt_texts
 from benchmarks.grading.models.rubric import RUBRICS
 from benchmarks.settings import BenchmarkSettings
 from heymoa.application.policies.classification import ClassificationPolicy
+from heymoa.infrastructure.agent.live.model_io.candidate_output import (
+    build_candidate_output_schema,
+)
 from heymoa.infrastructure.agent.live.model_io.output import build_output_schema
 from heymoa.infrastructure.policies.loading import Policies
 
@@ -113,7 +116,12 @@ def condition_binding_of(
 
 def output_schema_of(policies: Policies) -> dict[str, object]:
     policy = ClassificationPolicy(max_window_lines=policies.live.max_context_segments)
-    return build_output_schema(
+    builder = (
+        build_candidate_output_schema
+        if policies.live.context.output_format == "candidate"
+        else build_output_schema
+    )
+    return builder(
         policy.max_batch_lines,
         policy.max_shortlist_items,
         policy.max_deltas,

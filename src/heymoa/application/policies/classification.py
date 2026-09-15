@@ -9,10 +9,12 @@ __all__ = [
     "ClassificationPolicy",
     "LiveContextPolicy",
     "LiveContextSpec",
+    "OutputFormat",
     "RetrievalScope",
 ]
 
 type RetrievalScope = Literal["batch", "window+batch"]
+type OutputFormat = Literal["changes", "candidate"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,6 +59,7 @@ class ClassificationPolicy:
     팔로 갈라 재야 하는 자리이고, 그래서 상수가 아니라 정책입니다.
     """
     prompt: str = "live/context"
+    output_format: OutputFormat = "changes"
     shortlist_version: str = "v4"
     """v4 는 축(표면형·의미·식별자)을 **색인이 재고** RRF 로 합치는 판입니다.
 
@@ -70,6 +73,7 @@ class LiveContextSpec(NodeSpec):
 
     output_token_limit: int = Field(gt=0)
     """reasoning tail 이 8초 cycle 을 넘지 않게 하는 상한입니다."""
+    output_format: OutputFormat = "changes"
 
     def required_capabilities(self) -> frozenset[Capability]:
         return super().required_capabilities() | {Capability.STRUCTURED_OUTPUTS}

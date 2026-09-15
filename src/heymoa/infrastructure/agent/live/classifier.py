@@ -230,7 +230,11 @@ def build_live_context_classifier(
         if effort is None
         else LiveContextSpec.model_validate(deployed.model_dump() | {"effort": effort})
     )
-    policy = ClassificationPolicy(prompt=spec.prompt, max_window_lines=window_lines)
+    policy = ClassificationPolicy(
+        prompt=spec.prompt,
+        output_format=spec.output_format,
+        max_window_lines=window_lines,
+    )
     if agenda_window is not None:
         policy = replace(policy, agenda_window_utterances=agenda_window)
     if window_tokens is not None:

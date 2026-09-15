@@ -28,6 +28,7 @@ from heymoa.infrastructure.agent.live.classifier import (
     LiveContextClassifier,
     build_live_context_classifier,
 )
+from heymoa.infrastructure.agent.live.model_io.candidate_output import RawCandidateOutput
 from heymoa.infrastructure.agent.live.model_io.output import RawOutput
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -159,17 +160,64 @@ def _create(**extra: Any) -> dict[str, Any]:
     return value
 
 
+def _candidate_output() -> RawCandidateOutput:
+    return RawCandidateOutput.model_validate(
+        {
+            "clusters": [
+                {
+                    "ordinal": 1,
+                    "batch_lines": [1],
+                    "window_lines": [],
+                    "role": "PROPOSITION_CANDIDATE",
+                }
+            ],
+            "drafts": [
+                {
+                    "ordinal": 1,
+                    "cluster": 1,
+                    "verdict": "ACCEPT",
+                    "reason": None,
+                    "kind": "DECISION",
+                    "content": "금요일에 배포한다",
+                    "qualifier": {
+                        "subject": None,
+                        "action_or_state": "배포한다",
+                        "target": None,
+                        "modality": None,
+                        "condition": None,
+                        "time": "금요일",
+                        "scope": None,
+                    },
+                    "evidence": [{"line": 1, "role": "SUPPORTS"}],
+                    "references": [],
+                }
+            ],
+            "transitions": [
+                {
+                    "group": 1,
+                    "result": 1,
+                    "drafts": [1],
+                    "operation": "CREATE",
+                    "target": None,
+                    "expected_target_revision": None,
+                }
+            ],
+        }
+    )
+
+
 def _classifier(
     model: CapturingModel,
     callbacks: Callable[[], list[Any]] = list,
     model_observer: LiveClassifierObserver | None = None,
+    policy: ClassificationPolicy | None = None,
 ) -> LiveContextClassifier:
     return LiveContextClassifier(
         cast(BaseChatModel, model),
         SPEC,
         PROMPTS,
         WordCodec(),
-        ClassificationPolicy(max_window_tokens=300),
+        policy or ClassificationPolicy(max_window_tokens=300),
         callbacks,
         index=SnapshotShortlistIndex(_snapshot().proposals),
         model_observer=model_observer,
@@ -213,6 +261,24 @@ class Monotonic:
 
 
 # --- 입력과 스키마 ------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_candidate_형식은_schema_parser_compiler를_한_경로로_사용한다() -> None:
+    model = CapturingModel(_candidate_output())
+    policy = ClassificationPolicy(max_window_tokens=300, output_format="candidate")
+
+    result = await _classifier(model, policy=policy).classify(
+        _snapshot(), run_key="attempt_candidate"
+    )
+
+    schema = model.structured_schemas[0]["schema"]
+    assert tuple(schema["properties"]) == ("clusters", "drafts", "transitions")
+    assert model.calls == 1
+    assert result.drops == ()
+    assert len(result.changes) == 1
+    assert result.changes[0].operation is Operation.CREATE
+    assert result.changes[0].content == "금요일에 배포한다"
 
 
 @pytest.mark.asyncio
@@ -499,6 +565,34 @@ async def test_production_factory는_canonical_model과_tokenizer를_같이_조�
     )
     assert result.model_version == f"{DEPLOYED.model}/none"
     assert result.tokenizer_version.startswith("tiktoken:")
+
+
+@pytest.mark.asyncio
+async def test_production_factory는_candidate_output_format을_graph에_전달한다() -> None:
+    model = CapturingModel(_candidate_output())
+    deployed = DEPLOYED.model_copy(update={"output_format": "candidate"})
+
+    class Registry:
+        def chat_model(self, _spec: NodeSpec, **_kwargs: object) -> BaseChatModel:
+            return cast(BaseChatModel, model)
+
+    classifier = build_live_context_classifier(
+        cast(ModelRegistry, Registry()),
+        StaticPrompts({deployed.prompt: "system prompt"}),
+        deployed,
+        SnapshotShortlistIndex(_snapshot().proposals),
+        tokenizer=WordCodec(),
+        window_lines=40,
+    )
+
+    result = await classifier.classify(_snapshot(), run_key="attempt_candidate")
+
+    assert result.changes[0].operation is Operation.CREATE
+    assert tuple(model.structured_schemas[0]["schema"]["properties"]) == (
+        "clusters",
+        "drafts",
+        "transitions",
+    )
 
 
 @pytest.mark.asyncio
