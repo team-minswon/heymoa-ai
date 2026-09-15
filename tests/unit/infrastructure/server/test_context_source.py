@@ -171,6 +171,21 @@ async def test_5xx는_YAML_예산_안에서_다시_읽어_복구합니다() -> N
     assert result.notes and calls == 3
 
 
+async def test_5xx가_계속되면_YAML_시도_상한에서_멈춥니다() -> None:
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(503)
+
+    retry = load_policies().server_reads
+    with pytest.raises(ContextUnavailableError):
+        await _source(handler, retry=True).workspace_notes(WORKSPACE_ID)
+
+    assert calls == retry.max_attempts
+
+
 @pytest.mark.parametrize("failure", [httpx.ConnectTimeout, httpx.ConnectError])
 async def test_연결과_시간_초과는_YAML_예산_안에서_다시_읽습니다(
     failure: type[httpx.RequestError],
