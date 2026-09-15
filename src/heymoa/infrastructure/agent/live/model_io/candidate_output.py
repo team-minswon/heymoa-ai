@@ -212,7 +212,11 @@ def _validate_links(
         linked_drafts.append(draft)
 
     accepted = {item.ordinal for item in linked_drafts if item.verdict == "ACCEPT"}
-    invalid_groups = {item.group for item in transitions if not set(item.drafts) <= accepted}
+    invalid_groups = {
+        item.group
+        for item in transitions
+        if item.result not in item.drafts or not set(item.drafts) <= accepted
+    }
     group_results = Counter((item.group, item.result) for item in transitions)
     invalid_groups.update(group for (group, _), count in group_results.items() if count > 1)
     kept_transitions: list[Transition] = []

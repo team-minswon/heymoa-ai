@@ -127,10 +127,15 @@ def test_CREATE는_target을_가질_수_없다() -> None:
 def test_기존_명제_전이는_target과_revision이_모두_필요하다() -> None:
     invalid = _transition(operation="CORRECT", target=1)
     valid = _transition(
-        group=2, result=2, operation="CORRECT", target=1, expected_target_revision=4
+        group=2,
+        result=2,
+        drafts=[2],
+        operation="CORRECT",
+        target=1,
+        expected_target_revision=4,
     )
 
-    parsed = _parse(transitions=[invalid, valid])
+    parsed = _parse(drafts=[_draft(), _draft(ordinal=2)], transitions=[invalid, valid])
 
     assert [transition.group for transition in parsed.transitions] == [2]
     assert len(parsed.dropped) == 1
@@ -138,11 +143,20 @@ def test_기존_명제_전이는_target과_revision이_모두_필요하다() -> 
 
 def test_수렴과_분배_topology를_지역_번호로_표현한다() -> None:
     converge = _transition(drafts=[1, 2])
-    distribute = _transition(group=2, result=2, drafts=[1])
+    distribute = _transition(group=2, result=2, drafts=[2])
 
     parsed = _parse(drafts=[_draft(), _draft(ordinal=2)], transitions=[converge, distribute])
 
-    assert [transition.drafts for transition in parsed.transitions] == [[1, 2], [1]]
+    assert [transition.drafts for transition in parsed.transitions] == [[1, 2], [2]]
+
+
+def test_transition_result는_같은_transition의_ACCEPT_draft이다() -> None:
+    parsed = _parse(
+        drafts=[_draft(), _draft(ordinal=2)],
+        transitions=[_transition(result=2, drafts=[1])],
+    )
+
+    assert parsed.transitions == ()
 
 
 def test_transition은_존재하는_ACCEPT_draft만_가리킨다() -> None:
