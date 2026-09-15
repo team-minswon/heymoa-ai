@@ -150,23 +150,25 @@ def _apply_failure(inputs: MeetingInput, history: AnalysisProgress) -> RegionFai
     attempts = {item.run_id: item for item in history.attempts}
     if failure := _matching_failure(inputs, history):
         return failure
-    successful = tuple(
+    readable = tuple(
         (index, fact)
         for index, fact in enumerate(facts)
-        if fact.status is ApplyStatus.APPLIED
+        if fact.status in (ApplyStatus.APPLIED, ApplyStatus.PARTIAL_RECORDED)
         and attempts[fact.run_id].status is AttemptStatus.PROCESSED
     )
     for index, fact in enumerate(facts):
-        if (index, fact) not in successful and not _covers(
+        if (index, fact) not in readable and not _covers(
             fact.from_sequence,
             fact.to_sequence,
-            tuple(item for order, item in successful if order > index),
+            tuple(item for order, item in readable if order > index),
         ):
             return RegionFailure(
-                "NEW_SOURCE_REQUIRED", "실패·부분 반영 구간의 후속 복구가 같은 읽기에 없습니다."
+                "NEW_SOURCE_REQUIRED", "거절된 구간의 후속 복구가 같은 읽기에 없습니다."
             )
-    if not _covers(1, len(inputs.utterances), tuple(item for _, item in successful)):
-        return RegionFailure("NEW_SOURCE_REQUIRED", "전사 전체의 성공 반영을 확인할 수 없습니다.")
+    if not _covers(1, len(inputs.utterances), tuple(item for _, item in readable)):
+        return RegionFailure(
+            "NEW_SOURCE_REQUIRED", "전사 전체를 읽은 반영 이력을 확인할 수 없습니다."
+        )
     return None
 
 

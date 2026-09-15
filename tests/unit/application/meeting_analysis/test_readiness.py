@@ -27,9 +27,14 @@ def test_전체_전사와_같은_읽기의_반영_성공이_준비_기준입니�
 
 
 @pytest.mark.parametrize(
-    "status", [status for status in ApplyStatus if status is not ApplyStatus.APPLIED]
+    "status",
+    [
+        status
+        for status in ApplyStatus
+        if status not in (ApplyStatus.APPLIED, ApplyStatus.PARTIAL_RECORDED)
+    ],
 )
-def test_cursor와_PROCESSED는_전량_반영의_증거가_아닙니다(
+def test_거절된_반영은_PROCESSED여도_읽힌_구간이_아닙니다(
     meeting: MeetingInput, history: AnalysisProgress, status: ApplyStatus
 ) -> None:
     source = replace(
@@ -37,6 +42,15 @@ def test_cursor와_PROCESSED는_전량_반영의_증거가_아닙니다(
         read=replace(meeting.read, applies=(replace(meeting.read.applies[0], status=status),)),
     )
     assert assess_readiness(source, history) is not None
+
+
+def test_부분_반영은_PROCESSED가_같은_구간을_읽은_증거입니다(
+    meeting: MeetingInput, history: AnalysisProgress
+) -> None:
+    partial = replace(meeting.read.applies[0], status=ApplyStatus.PARTIAL_RECORDED)
+    source = replace(meeting, read=replace(meeting.read, applies=(partial,)))
+
+    assert assess_readiness(source, history) is None
 
 
 @pytest.mark.parametrize(
@@ -115,7 +129,7 @@ def test_AI_진행_사실도_입력과_일치해야_합니다(
     assert assess_readiness(meeting, changed) is not None
 
 
-def test_T1_옛_원본은_T2_반영_T3_진행_성공으로_승격하지_않습니다(
+def test_부분_반영은_명제가_비어도_완전한_전사를_읽은_근거입니다(
     meeting: MeetingInput, history: AnalysisProgress
 ) -> None:
     old = replace(
@@ -126,8 +140,7 @@ def test_T1_옛_원본은_T2_반영_T3_진행_성공으로_승격하지_않습�
             applies=(replace(meeting.read.applies[0], status=ApplyStatus.PARTIAL_RECORDED),),
         ),
     )
-    failure = assess_readiness(old, history)
-    assert failure is not None and failure.code == "NEW_SOURCE_REQUIRED"
+    assert assess_readiness(old, history) is None
 
 
 def test_같은_읽기의_후속_성공으로_복구한_구간은_영구_차단하지_않습니다(
@@ -142,7 +155,7 @@ def test_같은_읽기의_후속_성공으로_복구한_구간은_영구_차단�
     assert assess_readiness(source, observed) is None
 
 
-def test_과거_성공으로_후발_부분_반영을_덮지_않습니다(
+def test_후발_부분_반영도_같은_구간을_읽은_근거입니다(
     meeting: MeetingInput, history: AnalysisProgress
 ) -> None:
     failed = AppliedRange(Tsid(301), 1, 4, ApplyStatus.PARTIAL_RECORDED)
@@ -150,7 +163,7 @@ def test_과거_성공으로_후발_부분_반영을_덮지_않습니다(
     observed = replace(
         history, attempts=(*history.attempts, replace(history.attempts[0], run_id=failed.run_id))
     )
-    assert assess_readiness(source, observed) is not None
+    assert assess_readiness(source, observed) is None
 
 
 def test_부분_구간만_복구한_것은_전체_복구가_아닙니다(
@@ -180,7 +193,7 @@ def test_복구를_증명하지_못하는_포기_이력은_빈_성공이_아닙�
 
 
 @pytest.mark.parametrize("gap", [False, True])
-def test_성공_반영_구간의_합이_전사_전체를_덮어야_합니다(
+def test_읽힌_반영_구간의_합이_전사_전체를_덮어야_합니다(
     meeting: MeetingInput, history: AnalysisProgress, gap: bool
 ) -> None:
     facts = (
@@ -302,8 +315,8 @@ async def test_요청의_원본_사실이_막는_실패는_기다리지_않습�
     meeting: MeetingInput, history: AnalysisProgress
 ) -> None:
     """요청에 실린 반영 사실은 기다려도 바뀌지 않습니다. 새 원본은 서버가 다시 읽어야 합니다."""
-    partial = replace(meeting.read.applies[0], status=ApplyStatus.PARTIAL_RECORDED)
-    source = replace(meeting, read=replace(meeting.read, applies=(partial,)))
+    rejected = replace(meeting.read.applies[0], status=ApplyStatus.REJECTED_OUTPUT)
+    source = replace(meeting, read=replace(meeting.read, applies=(rejected,)))
     clock = Clock()
     failure = await _waiting(ChangingProgress(history), clock).find_failure(source)
     assert (failure is not None and failure.code, clock.sleeps) == ("NEW_SOURCE_REQUIRED", [])

@@ -176,13 +176,10 @@ async def test_요약은_관계_결과의_클러스터_위에_섭니다(job: Mee
     assert len(summary.result.paragraphs) == len(summary.result.clustering.clusters) >= 1
 
 
-@pytest.mark.parametrize("change", ["old_apply", "speaker_source", "incomplete"])
+@pytest.mark.parametrize("change", ["speaker_source", "incomplete"])
 async def test_준비_실패는_모델을_호출하지_않습니다(job: MeetingAnalysisJob, change: str) -> None:
     read = job.inputs.read
     changed = {
-        "old_apply": replace(
-            read, applies=(replace(read.applies[0], status=ApplyStatus.PARTIAL_RECORDED),)
-        ),
         "speaker_source": replace(read, speaker_source_revision=None),
         "incomplete": replace(read, complete=False),
     }[change]
@@ -197,6 +194,27 @@ async def test_준비_실패는_모델을_호출하지_않습니다(job: Meeting
         [],
         True,
     )
+
+
+async def test_부분_반영_회의는_요청한_영역을_모두_생성합니다(
+    job: MeetingAnalysisJob,
+) -> None:
+    read = replace(
+        job.inputs.read,
+        applies=(replace(job.inputs.read.applies[0], status=ApplyStatus.PARTIAL_RECORDED),),
+    )
+    generator = Generator()
+
+    results = dict(
+        [
+            item
+            async for item in _generation(generator).generate(
+                replace(job, inputs=replace(job.inputs, read=read))
+            )
+        ]
+    )
+
+    assert all(isinstance(result, RegionSuccess) for result in results.values())
 
 
 async def test_평가만_요청하면_관계를_다시_생성하지_않습니다(job: MeetingAnalysisJob) -> None:
