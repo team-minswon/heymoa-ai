@@ -47,7 +47,9 @@ def resolve_candidate_output(
     policy: ClassificationPolicy,
 ) -> ClassificationResult:
     drafts = tuple(_draft(item) for item in parsed.drafts)
-    transitions = tuple((_transition(item), item.model_dump(mode="json")) for item in parsed.transitions)
+    transitions = tuple(
+        (_transition(item), item.model_dump(mode="json")) for item in parsed.transitions
+    )
     compiled = compile_candidate_changes(model_input, drafts, transitions, tokenizer, policy)
     malformed = tuple(_dropped(item, position) for position, item in enumerate(parsed.dropped, 1))
     drops = _within_limit((*compiled.drops, *malformed), len(compiled.changes), policy.max_deltas)
@@ -59,7 +61,8 @@ def resolve_candidate_output(
         raw_delta_count=raw_count,
         semantic_unit_count=compiled.semantic_units,
         raw_delta_saturated=raw_count >= policy.max_deltas,
-        semantic_unit_saturated=compiled.semantic_units == policy.max_deltas or compiled.unit_limit_drop,
+        semantic_unit_saturated=compiled.semantic_units == policy.max_deltas
+        or compiled.unit_limit_drop,
         model_version=versions.model_version,
         prompt_version=versions.prompt_version,
         tokenizer_version=versions.tokenizer_version,
@@ -114,7 +117,5 @@ def _integer(raw: JsonValue, field: str) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
-def _within_limit(
-    drops: tuple[Dropped, ...], changes: int, maximum: int
-) -> tuple[Dropped, ...]:
+def _within_limit(drops: tuple[Dropped, ...], changes: int, maximum: int) -> tuple[Dropped, ...]:
     return drops[: max(0, maximum - changes)]
