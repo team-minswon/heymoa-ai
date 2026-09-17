@@ -8,6 +8,11 @@ smoke 1 → 2 → 4 실행을 모두 정상 종료했다. 그러나 smoke 4의 �
 expectation 재검증에서 4건 중 2건만 통과했다. 후보는 recall 품질 관문을
 통과하지 못했으므로 holdout A/B를 열지 않고 중단한다.
 
+이 문서는 제품 S1 smoke 결과만 다룬다. 이후 사용자가 별도로 승인한 공개·개발 데이터 검색
+pilot은 제품 candidate 실행과 분리했으며, 결과·PostgreSQL 제약·비용식은
+[`retrieval-pilot-report.md`](retrieval-pilot-report.md)에 기록한다. 검색 pilot은 이 S1 후보의
+`REDESIGN_REQUIRED` 판정을 뒤집거나 새 bundle 승인으로 간주하지 않는다.
+
 ## 실행 조건
 
 - workflow / lane: `live` / `live.s1`

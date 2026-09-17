@@ -133,12 +133,144 @@ flowchart LR
 - APP-601 협업용 공통 경계는 workflow callback, lane registry, phase selector, condition prompt compile/hash API까지만 제공한다. APP-601의 lane adapter·prompt·dataset·rubric은 이 이슈에서 소유하거나 실행하지 않는다
 - review 상태는 계속 `REQUEST_CHANGES`이며 smoke·전체 benchmark·provider·pair·holdout과 APP-601 구현은 수행하지 않는다
 
+## 공개·개발 데이터 retrieval pilot
+
+- 사용자가 별도로 승인한 검색 연구는 제품 smoke와 분리해 실행했다. 개발 합성 14질의,
+  큐레이션 한국어 10질의, 공개 TC39 distractor 476건을 섞어 100/300/500 candidate에서
+  Recall@1/3/6/12, MRR, nDCG를 측정했다. 실제 회의 본문과 holdout A/B는 읽거나 전송하지 않았다
+- lexical은 reference bigram/trigram/BM25, 실제 PostgreSQL `pg_trgm`, `pg_bigm`, core FTS를
+  비교했다. Kiwi 0.23.2의 품사 policy·사용자 사전·사전 SHA를 analyzer version으로 결속하고
+  색인과 query에 같은 분석기를 적용했다
+- dense는 OpenAI small/large, multilingual-E5-large, BGE-M3, Qwen3-Embedding-8B, Gemini
+  Embedding 001, Voyage 4 Large를 같은 corpus에서 비교했다. query/document prefix와 input type을
+  모델 계약에 따라 분리하고 입력 hash·차원·token·provider 시간·비용을 남겼다
+- 현재 무과금 기준선은 `pg_trgm + Kiwi`의 Recall@6 `1.000`, MRR `0.833`이다. E5는
+  `1.000/0.858`, Qwen은 `1.000/0.861`이었지만 Qwen 원본 4,096차원은 pgvector HNSW 상한을
+  넘고 provider 시간이 E5의 3.4배였다. `pg_bigm + Kiwi`는 `1.000/0.813`이며 top-K가
+  `Seq Scan + Sort`라 `pg_trgm`보다 7.1배 느렸다
+- 476/500 distractor가 영어라 pool 증가에 따른 한국어 난이도가 부족하다. 이 결과는 wiring과
+  후보 축 축소 근거일 뿐 외적 타당성·holdout 검정력·production 채택 근거가 아니다. 상세 계약,
+  재현 명령, artifact SHA, 비용식은 `retrieval-pilot-report.md`가 갖는다
+- 다음 round 후보는 `pg_trgm + Kiwi`, E5, Qwen, OpenAI small+lexical이다. 한국어 hard negative,
+  analyzer ablation, 동일 모델 output dimension, 수천 행 pgvector exact/HNSW를 사전등록한 뒤
+  비교하며 새 candidate bundle과 review 전에는 제품 smoke/holdout으로 승격하지 않는다
+
+## 범위 확장 — live 이력·관계 pilot
+
+사용자가 명제 이력과 의미 관계를 live에서 함께 처리하도록 APP-600 범위를 넓혔다. 이 절은
+retrieval pilot과 같은 **개발 pilot**이다. 제품 candidate bundle·smoke·holdout이 아니고 채택
+근거가 아니다. docs spec(`d086464`)은 이 확장을 아직 모르므로 착륙 전에 spec을 맞춘다.
+
+**지금 확정하는 구조는 둘뿐이다.** 나머지 장치는 ①~③의 숫자가 필요하다고 말할 때 만든다.
+S1 명제 정의 재설계(`experiment-report.md`의 `REDESIGN_REQUIRED`)는 이 절과 별개로 계속한다.
+
+| 확정 | 내용 |
+|---|---|
+| 이력 동기, 관계 비동기 꼬리 | cycle의 이력 호출(H)이 적용된 뒤, 확정된 명제 id만 입력으로 관계 호출(R)이 따라온다. 두 호출은 apply run이 다르다 |
+| 간선은 명제에 붙는다 | 간선은 명제 id를 가리키고 판정 당시 두 끝점의 판을 기록한다. `AMEND`로 그래프가 끊기지 않는다 |
+
+### 판정 축
+
+| 축 | 호출 | 내는 것 | 검증 공리 |
+|---|---|---|---|
+| A 이력 | H | `CREATE`·`AMEND`·`CORRECT`·`RETRACT`·`REAFFIRM`과 같은 명제 | 직전 판 하나, 이력 순환 없음 |
+| C 상태 효과 | H | `RESOLVE` 대상 | B와 서로소. `ADDRESSES`·`UPDATES`가 C를 만들지 않는다 |
+| B 의미 관계 | R | APP-601 여덟 또는 없음 | 비반사, `CHALLENGES` 외 반대칭, 여덟 서로소, `DEPENDS_ON` 순환 없음, 끝점 종류, 두 끝이 같은 명제면 거절, 철회된 명제는 source 불가 |
+
+공리는 OWL 추론이 아니라 application 검증이다. OWL domain/range는 제약이 아니라 추론이고,
+추이 속성에는 반대칭·비반사를 함께 선언할 수 없다. 체인은 저장하지 않고 축 B 검색 확장에만
+쓴다(허용 `IMPLEMENTS→ADDRESSES`·`UPDATES→IMPLEMENTS`·`DEPENDS_ON→DEPENDS_ON`·
+`CHALLENGES→SUPPORTS`·`EXPLAINS→EXPLAINS`, 깊이 2 이하, 확장 뒤 범위 필터). 주제 소속은
+live로 옮기지 않는다.
+
+### 출력
+
+출력 token을 줄이려고 번호·evidence role·중간 단계·`qualifier`는 모델이 쓰지 않고 코드가
+파생한다. 스키마는 cycle마다 같고 `anyOf`와 enum description을 쓰지 않는다.
+
+| 호출 | 모양 | 케이스 01 근사 token(`o200k`) |
+|---|---|---:|
+| H | `items[]{lines, op, same_as, kind, content, resolves}` | 약 90, 빈 cycle 4 |
+| R | `links[]{from, to[]{id, kind}}`, 입력의 명제 id마다 빈 배열이라도 필수 | 약 45 |
+| 비교: S1 + 관계 한 호출 | `clusters`·`drafts`·`transitions`·`scans`·`relations` | 376 |
+
+`analysis` 칸 유무는 ②의 팔로 잰다.
+
+### 순서
+
+```mermaid
+flowchart LR
+    R1["① 축 B 검색 재현율<br/>LLM 없음"] --> R2["② 관계 호출 R<br/>정답 초안 입력"]
+    R2 --> R3["③ 사람 라벨 소량<br/>관계·중복·CORRECT 빈도"]
+    R3 --> R4["④ 숫자가 요구한 장치만"]
+```
+
+#### ① 축 B 검색 재현율
+
+- 데이터: APP-601 `synthetic-meeting-relation-ontology-cases-11`에 허용 체인 다섯을 덮는
+  2단 합성 케이스를 더한다. 방해 후보는 **같은 주제인데 무관한 명제**를 섞는다. 다른 주제
+  명제만 섞으면 쉬워서 차이가 안 보인다. 배선·흐름 확인용이며 채택 판정에 쓰지 않는다
+- 질의: 발화 원문과 ACCEPT 초안 본문(+ Kiwi 대상어)을 비교한다
+- 후보: 끝점 종류 표로 먼저 거르고, 축 A 1위와 같은 명제를 강등한다
+- lane: 의미(E5·OpenAI small)·대상어 겹침(`pg_trgm+Kiwi`)·그래프 이웃·같은 구간. 교차 회의
+  lane은 범위 결정 전이라 넣지 않는다
+- 격자: RRF k ∈ {10, 30, 60}, lane 가중치, lane 깊이, 종류별 예약 칸, 모델에 보여 줄 K ∈
+  {8, 12, 24, 32, 64}. 노트의 명제가 K건 이하면 검색 없이 전부 넣는다
+- 지표: 관계 종류별 Recall@K·MRR, 금지 쌍 상위 진입률, 축 A 같은 명제 혼입률, lane 하나씩
+  뺀 ablation. **Recall@100 대비 2%p 안의 가장 작은 K**를 고른다
+- 되돌리기: benchmark 코드만 더하므로 커밋 revert. 제품 검색 정책은 바꾸지 않는다
+
+#### ② 관계 호출 R
+
+- ①에서 고른 K와 lane 구성으로 R만 돌린다. 입력 초안은 **정답 초안**과 **모델 초안** 두 벌이다.
+  정답 초안 팔이 관계 판정 품질을, 차이가 S1 초안 품질의 영향을 보여 준다
+- 팔: `analysis` 칸 있음·없음. H+R 비동기 구조와 한 호출 구조의 비교는 하지 않는다 — 구조는
+  확정했고 v072가 넓은 한 호출 출력의 위험을 이미 보였다
+- 지표: 관계 종류별 정밀도·재현율(검색 손실은 분리), 공리 위반율, 형식 생존율, `links` 누락
+  (입력 id에 답이 없음), R 지연·token. 같은 조건 두 번으로 잡음 바닥을 잰다
+- 되돌리기: 커밋 revert. 제품 live graph는 바꾸지 않는다
+
+#### ③ 사람 라벨 소량
+
+실제 회의 몇 건에서 관계, 중복 CREATE, 끝점 `CORRECT` 뒤 관계가 바뀐 사례를 사람이 센다.
+실제 회의 본문은 외부로 보내지 않고 사람이 로컬에서 본다. 합성 정답의 순환을 끊는 첫 자리다.
+
+#### ④ 숫자가 요구할 때 만드는 장치
+
+| 장치 | 만드는 조건 | 근거 없이 지금 안 만드는 이유 |
+|---|---|---|
+| 별칭 병합(`SAME_AS` 사건) | ③에서 중복 CREATE가 무시할 수 없는 비율 | v083·v090 missed-link 0.0 |
+| 간선 재확인 큐·예산·`CORRECT` scope | ③에서 끝점 정정 뒤 관계가 바뀐 사례가 있음 | v090 `CORRECT` 549 cycle 중 3~31 |
+| 회의 끝 보정 sweep | ①의 재현율이 K 곡선 상한에서도 부족함 | 아직 live 손실을 모른다 |
+| server `events[]` wire | ②가 live 관계의 쓸모를 보인 뒤 | heymoa-server 작업이 따른다 |
+| 교차 회의 lane | 범위 결정 뒤 | APP-604·605와 겹친다 |
+
+### 앞선 실험에서 가져온 관문
+
+| 출처 | 교훈 | 이번 관문 |
+|---|---|---|
+| v072 | 출력 계약을 넓힌 팔이 contract error 377 대 10으로 무너졌다 | 팔 사이 형식 생존율이 다르면 품질 차이를 해석하지 않는다 |
+| v082·v083 | 같은 코드 두 번에 후보 3.5~8.8%, INSIGHT 8~10pt가 흔들렸다 | 복제 쌍 없이 차이를 말하지 않는다 |
+| v085 | 구조가 0으로 고정한 값을 지표로 삼았다. 실패 cycle을 침묵으로 셌다 | 검색 밖 정답은 판정 재현율에서 분리한다. 호출 실패는 분모에서 뺀다 |
+| v085·v086 | 금지문이 앞서 긍정 경로가 없었다 | `links`를 입력 id마다 필수로 두고 누락을 센다 |
+| v090 | 묶음 처치는 귀속을 못 했다. 명제 형태가 근본 문제였다 | 검색·판정을 나눠 재고, 관계는 정답 초안으로 따로 잰다 |
+| v075 | 그래프 2-hop 확장이 범위 밖 행을 끌어왔다 | 그래프 이웃 lane은 확장 뒤 범위 필터 |
+| retrieval pilot | 강한 dense에 lexical RRF를 더하면 MRR이 떨어졌다. k=60만 쟀다 | lane 단독 결과를 함께 보고한다 |
+| APP-517 | live cycle 평균 2,435ms, 호출 출력 114 token, 캐시 81.9% | H 출력은 이 수준을 넘지 않게 두고, R 지연은 따로 기록한다 |
+
+### 열린 질문
+
+- **회의 중 관계를 어디에 쓰는가.** 사용자에게 보이는 기능이 정해지면 ②의 성공 기준이 된다.
+  정해지지 않으면 회의 뒤 판정보다 live가 나은 근거는 일관성과 검색 이득뿐이다
+- 연관 명제 범위를 이번 노트로 둘지, 지난 회의·프로젝트 기억까지 넓힐지
+
 ## 안 하는 것
 
-- 독립 설계검토 `APPROVE` 전 smoke·holdout·provider 호출
+- 독립 설계검토 `APPROVE` 전 제품 smoke·holdout·실제 회의 본문 provider 호출
 - 실제 회의 본문이나 승인되지 않은 export의 외부 전송
 - heymoa-server wire 확장·기존 `AGENDA`·`QUESTION` 일괄 변환·과거 원장 자동 재작성
-- APP-601의 관계·담당·기한·assignment, APP-604의 프로젝트 기억 관계, APP-605의 공통 Agent 검색·평가 구현
+- ④의 장치를 조건 충족 전에 만드는 것
+- 관계 pilot 결과로 APP-601 담당·기한·assignment를 바꾸는 것, APP-604의 프로젝트 기억 관계, APP-605의 공통 Agent 검색·평가 구현
 - 자동 merge, `dev` 배포, 기존 vector column 삭제
 
 ---
