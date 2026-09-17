@@ -31,9 +31,10 @@ ROOT = Path(__file__).parents[1]
 DATA = ROOT / "benchmarks/retrieval/resources/relation-retrieval-synthetic.json"
 DICTIONARY = ROOT / "benchmarks/retrieval/resources/heymoa-dictionary.txt"
 MODEL = "openai/gpt-5.6-luna"
+EXHAUSTIVE_CANDIDATES = 30
 CONCURRENCY = 6
 REPEATS = 2
-METHODS = ("baseline", "assembled", "assembled_omit")
+METHODS = ("baseline", "assembled", "assembled_omit", "assembled_all")
 _DRAFT_SCHEMA = {
     "name": "draft",
     "strict": True,
@@ -53,13 +54,27 @@ _DRAFT_PROMPT = (
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, required=True)
-    output = parser.parse_args().output
-    result = asyncio.run(_run())
+    parser.add_argument(
+        "--model", default=MODEL, help="관계 판정 모델. 초안은 늘 기본 모델이 씁니다"
+    )
+    parser.add_argument("--methods", default="baseline,assembled,assembled_omit")
+    parser.add_argument("--drafts-from", type=Path, help="이전 결과의 모델 초안을 그대로 씁니다")
+    args = parser.parse_args()
+    methods = tuple(args.methods.split(","))
+    if unknown := set(methods) - set(METHODS):
+        raise SystemExit(f"모르는 method: {sorted(unknown)}")
+    previous = (
+        json.loads(args.drafts_from.read_text(encoding="utf-8")) if args.drafts_from else None
+    )
+    output = args.output
+    result = asyncio.run(_run(args.model, methods, previous))
     output.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(result["summary"], ensure_ascii=False, indent=1))
 
 
-async def _run() -> dict[str, Any]:
+async def _run(
+    model: str, methods: tuple[str, ...], previous: dict[str, Any] | None
+) -> dict[str, Any]:
     env = dotenv_values(ROOT / ".env")
     notes = load_relation_set(DATA)
     queries = tuple(query for note in notes for query in note.queries)
@@ -69,8 +84,12 @@ async def _run() -> dict[str, Any]:
         base_url=str(env["GATEWAY_BASE_URL"]), headers=headers, timeout=60
     ) as client:
         topics = {note.note_id: note for note in notes}
-        model_drafts = await asyncio.gather(
-            *(_draft(client, limit, query, topics[query.note_id]) for query in queries)
+        model_drafts = (
+            previous["model_drafts"]
+            if previous
+            else await asyncio.gather(
+                *(_draft(client, limit, query, topics[query.note_id]) for query in queries)
+            )
         )
         drafts = {
             "gold": {query.id: query.content for query in queries},
@@ -80,7 +99,7 @@ async def _run() -> dict[str, Any]:
         }
         calls = [
             (method, arm, repeat, query)
-            for method in METHODS
+            for method in methods
             for arm in drafts
             for repeat in range(REPEATS)
             for query in queries
@@ -96,18 +115,24 @@ async def _run() -> dict[str, Any]:
                     query,
                     shortlists[arm][query.id],
                     (method, arm, repeat),
+                    model,
                 )
                 for method, arm, repeat, query in calls
             )
         )
-    return {"model_drafts": model_drafts, "rows": rows, "summary": _summary(rows)}
+    return {
+        "model": model,
+        "model_drafts": model_drafts,
+        "rows": rows,
+        "summary": _summary(rows),
+    }
 
 
 async def _draft(
     client: httpx.AsyncClient, limit: asyncio.Semaphore, query: RelationQuery, note: RelationNote
 ) -> dict[str, Any]:
     text = f"회의 주제: {note.topic}\n명제 종류: {query.kind}\n발화: {query.utterance}"
-    body, _, _ = await _call(client, limit, _DRAFT_PROMPT, text, _DRAFT_SCHEMA)
+    body, _, _ = await _call(client, limit, _DRAFT_PROMPT, text, _DRAFT_SCHEMA, MODEL)
     return {"query": query.id, "content": json.loads(body or "{}").get("content", query.utterance)}
 
 
@@ -119,6 +144,7 @@ async def _judge(
     query: RelationQuery,
     slots: tuple[str, ...],
     label: tuple[str, str, int],
+    model: str,
 ) -> dict[str, Any]:
     method, arm, repeat = label
     propositions = {item.id: item for note in notes for item in note.propositions}
@@ -135,7 +161,7 @@ async def _judge(
     if method == "baseline":
         rendered = render_input(draft, query, slots, propositions)
         body, usage, elapsed = await _call(
-            client, limit, system_prompt(), rendered, output_schema(False)
+            client, limit, system_prompt(), rendered, output_schema(False), model
         )
         grade = grade_links(body, query, slots, kinds)
         found = _baseline_links(body, slots)
@@ -151,6 +177,12 @@ async def _judge(
     rules = _rules(method)
     source = NewProposition(query.id, query.kind, draft, query.utterance)
     note = next(item for item in notes if item.note_id == query.note_id)
+    if method == "assembled_all":
+        allowed = rules.targets_of(query.kind)
+        rest = [item.id for item in note.propositions if item.kind in allowed]
+        slots = tuple(dict.fromkeys((*slots, *rest)))
+        row["slots"] = list(slots)
+        row["target_in_shortlist"] = bool(query.targets & set(slots))
     call = assemble(rules, source, slots, propositions, note.edges)
     if call is None:
         return (
@@ -162,7 +194,7 @@ async def _judge(
                 "usage": {},
             }
         )
-    body, usage, elapsed = await _call(client, limit, call.system, call.user, call.schema)
+    body, usage, elapsed = await _call(client, limit, call.system, call.user, call.schema, model)
     links, rejected = postprocess(rules, call, body, kinds)
     parsed = not any(item.reason == "SCHEMA" for item in rejected)
     found = [(link.target, link.relation) for link in links]
@@ -179,7 +211,10 @@ async def _judge(
 
 
 def _rules(method: str) -> RuleSet:
-    return replace(default_rule_set(), omit_empty_questions=method == "assembled_omit")
+    rules = replace(default_rule_set(), omit_empty_questions=method == "assembled_omit")
+    if method == "assembled_all":
+        return replace(rules, max_candidates=EXHAUSTIVE_CANDIDATES)
+    return rules
 
 
 def _grade_row(
@@ -222,9 +257,10 @@ async def _call(
     system: str,
     user: str,
     schema: dict[str, Any],
+    model: str,
 ) -> tuple[str | None, dict[str, Any], float]:
     payload = {
-        "model": MODEL,
+        "model": model,
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         "response_format": {"type": "json_schema", "json_schema": schema},
         "reasoning": {"effort": "none"},
