@@ -5,12 +5,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 
 __all__ = [
     "POST_RULE_NAMES",
+    "PairPolicy",
     "RULES_PATH",
     "RelationRule",
     "RuleSet",
@@ -19,7 +20,8 @@ __all__ = [
 ]
 
 RULES_PATH = Path(__file__).parent / "resources/relation-rules.yml"
-POST_RULE_NAMES = ("endpoint_kinds", "irreflexive", "one_relation_per_pair")
+POST_RULE_NAMES = ("endpoint_kinds", "irreflexive", "pair_policy", "one_relation_per_pair")
+_POLICIES = ("coexist", "prefer", "review")
 _FIELD = re.compile(r"^[a-z][a-z_]{0,31}$")
 
 
@@ -42,6 +44,17 @@ class RelationRule:
 
 
 @dataclass(frozen=True, slots=True)
+class PairPolicy:
+    relations: frozenset[str]
+    targets: frozenset[str]
+    policy: Literal["coexist", "prefer", "review"]
+    keep: str | None = None
+
+    def applies(self, relations: frozenset[str], target_kind: str) -> bool:
+        return relations == self.relations and (not self.targets or target_kind in self.targets)
+
+
+@dataclass(frozen=True, slots=True)
 class RuleSet:
     """검증을 마친 설정입니다. 만들어졌으면 서로 어긋난 참조가 없습니다."""
 
@@ -54,6 +67,15 @@ class RuleSet:
     skip_when_no_candidates: bool
     omit_empty_questions: bool
     post_rules: tuple[str, ...]
+    pair_policies: tuple[PairPolicy, ...] = ()
+    default_pair_policy: Literal["coexist", "prefer", "review"] = "review"
+
+    def pair_policy_for(self, relations: frozenset[str], target_kind: str) -> PairPolicy:
+        """한 대상에 함께 나온 관계 집합에 맞는 정책입니다. 표에 없으면 기본 정책입니다."""
+        return next(
+            (policy for policy in self.pair_policies if policy.applies(relations, target_kind)),
+            PairPolicy(relations, frozenset(), self.default_pair_policy),
+        )
 
     def relation(self, name: str) -> RelationRule:
         return next(rule for rule in self.relations if rule.name == name)
@@ -88,6 +110,10 @@ def load_rule_set(path: Path) -> RuleSet:
     assembly = raw["assembly"]
     if int(assembly["max_candidates"]) < 1:
         raise ValueError("max_candidates는 1 이상이어야 합니다")
+    pair_policies = tuple(_pair_policy(body, names, kinds) for body in raw.get("pair_policies", []))
+    default_policy = raw.get("default_pair_policy", "review")
+    if default_policy not in ("coexist", "review"):
+        raise ValueError("default_pair_policy는 coexist나 review여야 합니다")
     return RuleSet(
         kinds=kinds,
         relations=relations,
@@ -98,6 +124,8 @@ def load_rule_set(path: Path) -> RuleSet:
         skip_when_no_candidates=bool(assembly["skip_when_no_candidates"]),
         omit_empty_questions=bool(assembly["omit_empty_questions"]),
         post_rules=post_rules,
+        pair_policies=pair_policies,
+        default_pair_policy=default_policy,
     )
 
 
@@ -122,6 +150,20 @@ def _relation(name: str, body: Mapping[str, Any], kinds: Mapping[str, str]) -> R
     if rule.max_targets < 1:
         raise ValueError(f"{name}의 max_targets는 1 이상이어야 합니다")
     return rule
+
+
+def _pair_policy(body: Mapping[str, Any], names: set[str], kinds: Mapping[str, str]) -> PairPolicy:
+    relations = frozenset(body["relations"])
+    targets = frozenset(body.get("targets", []))
+    policy = body["policy"]
+    keep = body.get("keep")
+    if len(relations) < 2 or relations - names:
+        raise ValueError(f"pair_policies의 relations가 잘못됐습니다: {sorted(relations)}")
+    if targets - set(kinds):
+        raise ValueError(f"pair_policies가 정의되지 않은 종류를 씁니다: {sorted(targets)}")
+    if policy not in _POLICIES or (policy == "prefer") != (keep in relations):
+        raise ValueError(f"pair_policies의 policy·keep이 맞지 않습니다: {sorted(relations)}")
+    return PairPolicy(relations, targets, policy, keep)
 
 
 def _require_unique(label: str, values: list[Any]) -> None:

@@ -81,10 +81,11 @@ def test_number_outside_the_question_candidates_is_rejected() -> None:
     assert [item.reason for item in rejected] == ["UNKNOWN_CANDIDATE"]
 
 
-def test_same_pair_keeps_the_higher_priority_relation() -> None:
-    call = _assemble(_INSIGHT, ["decision"])
+def test_old_priority_rule_keeps_the_higher_priority_relation() -> None:
+    rules = replace(default_rule_set(), post_rules=("one_relation_per_pair",))
+    call = _assemble(_INSIGHT, ["decision"], rules)
     raw = json.dumps({"supports": ["1"], "challenges": ["1"], "explains": [], "addresses": []})
-    links, _ = postprocess(default_rule_set(), call, raw, _KINDS)
+    links, _ = postprocess(rules, call, raw, _KINDS)
     assert [link.relation for link in links] == ["CHALLENGES"]
 
 
@@ -108,3 +109,26 @@ def test_question_kind_without_outgoing_relations_is_never_called() -> None:
 def test_omitting_empty_questions_drops_them_from_the_schema() -> None:
     call = _assemble(_ACTION, ["decision"], replace(default_rule_set(), omit_empty_questions=True))
     assert list(call.schema["schema"]["properties"]) == ["implements"]
+
+
+def _insight_call() -> AssembledCall:
+    return _assemble(_INSIGHT, ["decision", "issue"])
+
+
+def _issue_answers(explains: list[str], addresses: list[str]) -> str:
+    return json.dumps(
+        {"supports": [], "challenges": [], "explains": explains, "addresses": addresses}
+    )
+
+
+def test_prefer_policy_keeps_explanation_over_response_on_an_issue() -> None:
+    links, _ = postprocess(
+        default_rule_set(), _insight_call(), _issue_answers(["1"], ["1"]), _KINDS
+    )
+    assert [link.relation for link in links] == ["EXPLAINS"]
+
+
+def test_support_and_challenge_on_one_pair_are_held_for_review() -> None:
+    raw = json.dumps({"supports": ["1"], "challenges": ["1"], "explains": [], "addresses": []})
+    _, rejected = postprocess(default_rule_set(), _insight_call(), raw, _KINDS)
+    assert [item.reason for item in rejected] == ["PAIR_REVIEW", "PAIR_REVIEW"]

@@ -148,7 +148,33 @@ def _one_relation_per_pair(
     return _split(links, lambda link: link in kept, "LOWER_PRIORITY_ON_SAME_PAIR")
 
 
+def _pair_policy(
+    rules: RuleSet, source: NewProposition, links: list[Link], kinds: Mapping[str, str]
+) -> tuple[list[Link], list[Rejection]]:
+    by_target: dict[str, list[Link]] = {}
+    for link in links:
+        by_target.setdefault(link.target, []).append(link)
+    kept: list[Link] = []
+    rejected: list[Rejection] = []
+    for target, group in by_target.items():
+        if len(group) == 1:
+            kept += group
+            continue
+        policy = rules.pair_policy_for(frozenset(link.relation for link in group), kinds[target])
+        if policy.policy == "coexist":
+            kept += group
+        elif policy.policy == "prefer":
+            kept += [link for link in group if link.relation == policy.keep]
+            rejected += [
+                Rejection(link, "PAIR_PREFER") for link in group if link.relation != policy.keep
+            ]
+        else:
+            rejected += [Rejection(link, "PAIR_REVIEW") for link in group]
+    return kept, rejected
+
+
 POST_RULES: Mapping[str, _PostRule] = {
+    "pair_policy": _pair_policy,
     "endpoint_kinds": _endpoint_kinds,
     "irreflexive": _irreflexive,
     "one_relation_per_pair": _one_relation_per_pair,

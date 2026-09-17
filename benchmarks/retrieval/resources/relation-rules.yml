@@ -108,11 +108,36 @@ assembly:
   # 후보가 빈 질문을 프롬프트와 스키마에서 뺍니다. 켜면 스키마가 후보 조합마다 달라져 캐시 prefix가 갈립니다
   omit_empty_questions: false
 
+# 한 쌍에 관계가 둘 이상 나왔을 때의 정책입니다(결정 D9). relations 집합이 같고 도착 종류가 targets 에
+# 들면 적용합니다. targets 를 비우면 모든 도착 종류입니다.
+#   coexist  둘 다 남깁니다
+#   prefer   keep 만 남깁니다. 근거는 관계 정의의 반례 문장이어야 합니다
+#   review   둘 다 보류하고 재확인으로 보냅니다
+pair_policies:
+  - relations: [SUPPORTS, UPDATES]
+    targets: [DECISION]
+    policy: coexist
+  - relations: [EXPLAINS, ADDRESSES]
+    targets: [ISSUE]
+    policy: prefer
+    keep: EXPLAINS
+  - relations: [EXPLAINS, ADDRESSES]
+    targets: [QUESTION]
+    policy: coexist
+  - relations: [CHALLENGES, EXPLAINS]
+    targets: [STATUS_REPORT]
+    policy: coexist
+  - relations: [SUPPORTS, CHALLENGES]
+    targets: []
+    policy: review
+default_pair_policy: review
+
 # 후처리. 적힌 순서대로 적용하고, 빼면 꺼집니다.
 #   endpoint_kinds         출발·도착 종류가 관계의 끝점 표에 맞지 않으면 버립니다
 #   irreflexive            자기 자신을 가리키면 버립니다
-#   one_relation_per_pair  한 대상에 관계가 둘 이상이면 priority 가 가장 작은 하나만 남깁니다
+#   pair_policy            한 대상에 관계가 둘 이상이면 pair_policies 를 따릅니다
+#   one_relation_per_pair  한 대상에 관계가 둘 이상이면 priority 가 가장 작은 하나만 남깁니다(비교용 옛 규칙)
 post_rules:
   - endpoint_kinds
   - irreflexive
-  - one_relation_per_pair
+  - pair_policy
