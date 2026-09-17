@@ -1,11 +1,11 @@
-"""APP-600 ② 관계 호출 R을 합성 corpus에서 정답 초안·모델 초안 두 입력으로 잽니다."""
+"""APP-600 ② 관계 호출 R을 기준선(관계 여섯 한 프롬프트)과 조립기 두 팔로, 정답·모델 초안 입력에서 잽니다."""
 
 import argparse
 import asyncio
 import json
 import statistics
 import time
-from dataclasses import asdict
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +16,7 @@ from benchmarks.retrieval.corpus import CandidateDocument, RetrievalCase
 from benchmarks.retrieval.korean import KoreanLexicalAnalyzer
 from benchmarks.retrieval.rankers import lexical_rankings
 from benchmarks.retrieval.relation import RelationNote, RelationQuery, load_relation_set
+from benchmarks.retrieval.relation_assembly import NewProposition, assemble, postprocess
 from benchmarks.retrieval.relation_judge import (
     build_shortlist,
     grade_links,
@@ -23,6 +24,7 @@ from benchmarks.retrieval.relation_judge import (
     render_input,
     system_prompt,
 )
+from benchmarks.retrieval.relation_rules import RuleSet, default_rule_set
 from benchmarks.retrieval.vector import MODEL_ARMS, embed_and_rank
 
 ROOT = Path(__file__).parents[1]
@@ -31,6 +33,7 @@ DICTIONARY = ROOT / "benchmarks/retrieval/resources/heymoa-dictionary.txt"
 MODEL = "openai/gpt-5.6-luna"
 CONCURRENCY = 6
 REPEATS = 2
+METHODS = ("baseline", "assembled", "assembled_omit")
 _DRAFT_SCHEMA = {
     "name": "draft",
     "strict": True,
@@ -76,9 +79,9 @@ async def _run() -> dict[str, Any]:
             },
         }
         calls = [
-            (arm, analysis, repeat, query)
+            (method, arm, repeat, query)
+            for method in METHODS
             for arm in drafts
-            for analysis in (False, True)
             for repeat in range(REPEATS)
             for query in queries
         ]
@@ -92,11 +95,9 @@ async def _run() -> dict[str, Any]:
                     drafts[arm][query.id],
                     query,
                     shortlists[arm][query.id],
-                    arm,
-                    analysis,
-                    repeat,
+                    (method, arm, repeat),
                 )
-                for arm, analysis, repeat, query in calls
+                for method, arm, repeat, query in calls
             )
         )
     return {"model_drafts": model_drafts, "rows": rows, "summary": _summary(rows)}
@@ -105,7 +106,7 @@ async def _run() -> dict[str, Any]:
 async def _draft(
     client: httpx.AsyncClient, limit: asyncio.Semaphore, query: RelationQuery, note: RelationNote
 ) -> dict[str, Any]:
-    text = f"회의 주제: {note.note_id}\n명제 종류: {query.kind}\n발화: {query.utterance}"
+    text = f"회의 주제: {note.topic}\n명제 종류: {query.kind}\n발화: {query.utterance}"
     body, _, _ = await _call(client, limit, _DRAFT_PROMPT, text, _DRAFT_SCHEMA)
     return {"query": query.id, "content": json.loads(body or "{}").get("content", query.utterance)}
 
@@ -117,28 +118,102 @@ async def _judge(
     draft: str,
     query: RelationQuery,
     slots: tuple[str, ...],
-    arm: str,
-    analysis: bool,
-    repeat: int,
+    label: tuple[str, str, int],
 ) -> dict[str, Any]:
+    method, arm, repeat = label
     propositions = {item.id: item for note in notes for item in note.propositions}
     kinds = {key: item.kind for key, item in propositions.items()}
-    rendered = render_input(draft, query, slots, propositions)
-    body, usage, elapsed = await _call(
-        client, limit, system_prompt(), rendered, output_schema(analysis)
-    )
-    grade = grade_links(body, query, slots, kinds)
-    return {
+    row: dict[str, Any] = {
+        "method": method,
         "arm": arm,
-        "analysis": analysis,
         "repeat": repeat,
         "query": query.id,
         "relation": query.relation,
         "slots": list(slots),
-        "raw": body,
-        "elapsed_ms": elapsed,
-        "usage": usage,
-    } | asdict(grade)
+        "target_in_shortlist": bool(query.targets & set(slots)),
+    }
+    if method == "baseline":
+        rendered = render_input(draft, query, slots, propositions)
+        body, usage, elapsed = await _call(
+            client, limit, system_prompt(), rendered, output_schema(False)
+        )
+        grade = grade_links(body, query, slots, kinds)
+        found = _baseline_links(body, slots)
+        return (
+            row
+            | _grade_row(query, found, list(grade.violations), grade.parsed, False)
+            | {
+                "raw": body,
+                "elapsed_ms": elapsed,
+                "usage": usage,
+            }
+        )
+    rules = _rules(method)
+    source = NewProposition(query.id, query.kind, draft, query.utterance)
+    note = next(item for item in notes if item.note_id == query.note_id)
+    call = assemble(rules, source, slots, propositions, note.edges)
+    if call is None:
+        return (
+            row
+            | _grade_row(query, [], [], True, True)
+            | {
+                "raw": None,
+                "elapsed_ms": 0.0,
+                "usage": {},
+            }
+        )
+    body, usage, elapsed = await _call(client, limit, call.system, call.user, call.schema)
+    links, rejected = postprocess(rules, call, body, kinds)
+    parsed = not any(item.reason == "SCHEMA" for item in rejected)
+    found = [(link.target, link.relation) for link in links]
+    reasons = [item.reason for item in rejected]
+    return (
+        row
+        | _grade_row(query, found, reasons, parsed, False)
+        | {
+            "raw": body,
+            "elapsed_ms": elapsed,
+            "usage": usage,
+        }
+    )
+
+
+def _rules(method: str) -> RuleSet:
+    return replace(default_rule_set(), omit_empty_questions=method == "assembled_omit")
+
+
+def _grade_row(
+    query: RelationQuery,
+    found: list[tuple[str, str]],
+    violations: list[str],
+    parsed: bool,
+    skipped: bool,
+) -> dict[str, Any]:
+    gold = [pair for pair in found if pair[0] in query.targets and pair[1] == query.relation]
+    return {
+        "parsed": parsed,
+        "skipped": skipped,
+        "links_found": sorted(found),
+        "links": len(found),
+        "gold_links": len(gold),
+        "other_links": sum(target not in query.targets for target, _ in found),
+        "hit_strict": bool(gold),
+        "hit_target": any(target in query.targets for target, _ in found),
+        "violations": violations,
+    }
+
+
+def _baseline_links(raw: str | None, slots: tuple[str, ...]) -> list[tuple[str, str]]:
+    try:
+        entries = json.loads(raw or "")["links"]
+    except (ValueError, KeyError, TypeError):
+        return []
+    return [
+        (slots[int(link["id"][1:]) - 1], link["kind"])
+        for entry in entries
+        for link in entry["to"]
+        if int(link["id"][1:]) <= len(slots)
+    ]
 
 
 async def _call(
@@ -214,16 +289,18 @@ def _shortlists(
 def _summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
     groups: dict[str, list[dict[str, Any]]] = {}
     for row in rows:
-        groups.setdefault(f"{row['arm']}·analysis={row['analysis']}", []).append(row)
+        groups.setdefault(f"{row['method']}·{row['arm']}", []).append(row)
     return {name: _arm_summary(items) for name, items in groups.items()}
 
 
 def _arm_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
     reachable = [row for row in rows if row["target_in_shortlist"]]
     links = sum(row["links"] for row in rows)
-    latencies = sorted(row["elapsed_ms"] for row in rows)
+    called = [row for row in rows if not row["skipped"]]
+    latencies = sorted(row["elapsed_ms"] for row in called)
     return {
         "calls": len(rows),
+        "skipped_calls": len(rows) - len(called),
         "parsed": sum(row["parsed"] for row in rows) / len(rows),
         "target_in_shortlist": len(reachable) / len(rows),
         "recall_strict": sum(row["hit_strict"] for row in rows) / len(rows),
@@ -237,9 +314,11 @@ def _arm_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "latency_p50_ms": statistics.median(latencies),
         "latency_p95_ms": latencies[int(len(latencies) * 0.95) - 1],
         "output_tokens_mean": statistics.mean(
-            row["usage"].get("completion_tokens", 0) for row in rows
+            row["usage"].get("completion_tokens", 0) for row in called
         ),
-        "input_tokens_mean": statistics.mean(row["usage"].get("prompt_tokens", 0) for row in rows),
+        "input_tokens_mean": statistics.mean(
+            row["usage"].get("prompt_tokens", 0) for row in called
+        ),
         "cached_share": sum(
             row["usage"].get("prompt_tokens_details", {}).get("cached_tokens", 0) for row in rows
         )
@@ -258,19 +337,7 @@ def _agreement(rows: list[dict[str, Any]]) -> float:
 
 
 def _link_set(row: dict[str, Any]) -> str:
-    try:
-        links = json.loads(row["raw"])["links"]
-    except (TypeError, ValueError, KeyError):
-        return "UNPARSED"
-    slots = row["slots"]
-    return json.dumps(
-        sorted(
-            (slots[int(link["id"][1:]) - 1], link["kind"])
-            for entry in links
-            for link in entry["to"]
-            if int(link["id"][1:]) <= len(slots)
-        )
-    )
+    return json.dumps(row["links_found"]) if row["parsed"] else "UNPARSED"
 
 
 if __name__ == "__main__":
