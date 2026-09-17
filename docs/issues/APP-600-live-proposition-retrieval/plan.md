@@ -264,14 +264,19 @@ server 관계 사건 계약(D11)과 Linear 이슈 발행이 없으므로 **serve
 | domain | `domain/value_objects/relation_pairs.py` | 겹침 정책 어휘와 적용 판정(D9) |
 | application | `application/policies/relations.py` | 관계 종류·끝점·질문 문장·반응 표·겹침 정책·후보 상한(D10). 참조 무결성은 만들 때 검사 |
 | application | `application/services/relations/` | 끝점 변화 반응·재판정·철회·사람 판단(D2~D5), 후보 구성(D6), 모델 답의 간선 해석과 후처리(D9) |
-| application | `application/interfaces/relations.py` | `RelationLedger` port. 구현은 server 계약 뒤 |
+| application | `application/dto/relations.py` | 판정 port를 넘는 질문(`RelationQuestion`·`RelationQuery`) |
+| application | `application/interfaces/relations.py` | `RelationLedger`·`RelationJudge` port. 이력 구현은 server 계약 뒤 |
+| application | `application/services/relations/stage.py` | 한 cycle: 끝점 반응 → 후보·질문 → 판정 → 후처리 → 제안, 이력에는 cycle 끝에 한 번 덧붙임 |
 | infrastructure | `infrastructure/policies/relations.yml` + manifest | 정책 파일. 실험 yml과 같은 키 |
-| infrastructure | `infrastructure/agent/live/relations/` | 출발 종류별 프롬프트·상수 스키마 렌더 |
+| infrastructure | `infrastructure/agent/live/relations/` | 출발 종류별 프롬프트·상수 스키마 렌더, `LiveRelationJudge`(구조화 출력 한 번) |
 
 - 계약 대조(D10): 설정의 관계 종류를 server 계약 enum과 대조하는 테스트를 둔다. 관계 사건 계약이 아직 없어
   `xfail(strict=True)`로 두고, 계약이 생기면 통과로 바뀌어 테스트 갱신을 강제한다
-- 실험 코드(`benchmarks/relation/`, `benchmarks/retrieval/relation_*`)는 이 단계 뒤 제품 코드를 부르도록 바꾼다.
-  규칙이 두 벌로 남지 않게 하기 위해서다
+- 생애주기 시뮬레이터(`benchmarks/relation/`)는 제품 코드를 부른다. 실험 yml의 `lifecycle`은 지웠다.
+  질문 조립 실험(`benchmarks/retrieval/relation_*`)은 아직 실험 yml을 읽는다 — 판정 재실행이 필요할 때 옮긴다
+- 회의 끝 전사 전체 재판정(D8)과 재확인 대기 소화는 아직 없다. `rejudge_relation`만 있고 부르는 쪽이 없다
+- 제품 정책을 `load_policies`에 더해 APP-600 후보 bundle의 `source-manifest.yaml` import closure가 넓어졌다.
+  봉인된 bundle이라 다시 봉인할지는 후보 검토에서 정한다
 - 되돌리기: 제품 경로에 연결하지 않으므로 커밋 revert
 
 #### ③ 사람 라벨 소량
