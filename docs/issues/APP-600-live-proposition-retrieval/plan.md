@@ -252,6 +252,28 @@ PRD·spec 뒤로 미룬다.
 
 반응 표와 쌍 정책은 실험 yml이 정본 후보다. 산출물은 `benchmarks/relation/`(생애주기)과 `relation-pilot-report.md`에 남긴다
 
+#### ②-d 관계 생애주기의 제품 안쪽 계층 (server 계약 전)
+
+PRO-48 PRD @ docs `d0a55c0`의 "관계의 생성과 생애주기"를 heymoa-ai 제품 코드의 안쪽 계층까지 구현한다.
+server 관계 사건 계약(D11)과 Linear 이슈 발행이 없으므로 **server로 쓰는 어댑터와 live dispatch 연결은
+하지 않는다.** 이 단계는 PRO-48 이슈 초안이 발행되면 해당 APP 이슈로 옮긴다.
+
+| 계층 | 자리 | 무엇 |
+|---|---|---|
+| domain | `domain/value_objects/relation_lifecycle.py` | 관계 끝점·사건·상태·끝점 변화·반응 어휘와 이력 접기. 사람 판단을 AI 사건이 바꾸면 거절(D1·D4) |
+| domain | `domain/value_objects/relation_pairs.py` | 겹침 정책 어휘와 적용 판정(D9) |
+| application | `application/policies/relations.py` | 관계 종류·끝점·질문 문장·반응 표·겹침 정책·후보 상한(D10). 참조 무결성은 만들 때 검사 |
+| application | `application/services/relations/` | 끝점 변화 반응·재판정·철회·사람 판단(D2~D5), 후보 구성(D6), 모델 답의 간선 해석과 후처리(D9) |
+| application | `application/interfaces/relations.py` | `RelationLedger` port. 구현은 server 계약 뒤 |
+| infrastructure | `infrastructure/policies/relations.yml` + manifest | 정책 파일. 실험 yml과 같은 키 |
+| infrastructure | `infrastructure/agent/live/relations/` | 출발 종류별 프롬프트·상수 스키마 렌더 |
+
+- 계약 대조(D10): 설정의 관계 종류를 server 계약 enum과 대조하는 테스트를 둔다. 관계 사건 계약이 아직 없어
+  `xfail(strict=True)`로 두고, 계약이 생기면 통과로 바뀌어 테스트 갱신을 강제한다
+- 실험 코드(`benchmarks/relation/`, `benchmarks/retrieval/relation_*`)는 이 단계 뒤 제품 코드를 부르도록 바꾼다.
+  규칙이 두 벌로 남지 않게 하기 위해서다
+- 되돌리기: 제품 경로에 연결하지 않으므로 커밋 revert
+
 #### ③ 사람 라벨 소량
 
 실제 회의 몇 건에서 관계, 중복 CREATE, 끝점 `CORRECT` 뒤 관계가 바뀐 사례를 사람이 센다.
