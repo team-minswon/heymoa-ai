@@ -9,22 +9,28 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from benchmarks.relation.ledger import EdgeKey, EventType, Status
-from benchmarks.relation.reactions import CHANGE_KINDS, EdgeLedger, EndpointChange, Lifecycle
+from benchmarks.relation.reactions import EdgeLedger, view_status
 from benchmarks.retrieval.relation import RelationNote
-from benchmarks.retrieval.relation_rules import RuleSet
+from heymoa.application.policies.relations import RelationPolicy
+from heymoa.application.services.relations.lifecycle import ObservedChange
+from heymoa.domain.value_objects.relation_lifecycle import (
+    Actor,
+    EndpointChange,
+    RelationEdge,
+    RelationEventType,
+)
 
 __all__ = ["EXPECTED", "run_scenarios"]
 
 EXPECTED = {
-    "AMEND": Status.ACTIVE,
-    "REAFFIRM": Status.ACTIVE,
-    "RESOLVE": Status.ACTIVE,
-    "CORRECT": Status.FLAGGED,
-    "USER_EDIT": Status.FLAGGED,
-    "SUPERSEDED": Status.FLAGGED,
-    "RETRACT": Status.INVALID,
-    "DELETE": Status.INVALID,
+    EndpointChange.AMEND: "ACTIVE",
+    EndpointChange.REAFFIRM: "ACTIVE",
+    EndpointChange.RESOLVE: "ACTIVE",
+    EndpointChange.CORRECT: "FLAGGED",
+    EndpointChange.USER_EDIT: "FLAGGED",
+    EndpointChange.SUPERSEDED: "FLAGGED",
+    EndpointChange.RETRACT: "INVALID",
+    EndpointChange.DELETE: "INVALID",
 }
 """2026-09-17 결정 D2의 표입니다. 종류 변경과 병합은 결과가 경우에 따라 갈려 따로 채점합니다."""
 
@@ -33,8 +39,7 @@ _KINDS = ("DECISION", "ACTION_ITEM", "ISSUE", "QUESTION", "STATUS_REPORT", "INSI
 
 @dataclass(frozen=True, slots=True)
 class _World:
-    lifecycle: Lifecycle
-    rules: RuleSet
+    policy: RelationPolicy
     note: RelationNote
 
     def kinds(self) -> dict[str, str]:
@@ -42,26 +47,26 @@ class _World:
         kinds |= {query.id: query.kind for query in self.note.queries}
         return kinds
 
-    def gold(self) -> list[EdgeKey]:
+    def gold(self) -> list[RelationEdge]:
         return [
-            EdgeKey(query.id, target, query.relation)
+            RelationEdge(query.id, target, query.relation)
             for query in self.note.queries
             for target in sorted(query.targets)
         ]
 
     def ledger(self) -> EdgeLedger:
-        ledger = EdgeLedger(self.lifecycle, self.rules, self.kinds())
+        ledger = EdgeLedger(self.policy, self.kinds())
         for edge in self.note.edges:
-            ledger.assert_edge(EdgeKey(edge.source, edge.target, edge.kind), "seed")
+            ledger.assert_edge(RelationEdge(edge.source, edge.target, edge.kind), "seed")
         for key in self.gold():
             ledger.assert_edge(key, "gold")
         return ledger
 
 
 def run_scenarios(
-    lifecycle: Lifecycle, rules: RuleSet, notes: tuple[RelationNote, ...], seed: int = 7
+    policy: RelationPolicy, notes: tuple[RelationNote, ...], seed: int = 7
 ) -> dict[str, Any]:
-    worlds = [_World(lifecycle, rules, note) for note in notes if note.queries]
+    worlds = [_World(policy, note) for note in notes if note.queries]
     rows = [row for world in worlds for row in _endpoint_rows(world)]
     rows += [row for world in worlds for row in _human_rows(world)]
     rows += [row for world in worlds for row in _supersession_rows(world)]
@@ -77,56 +82,56 @@ def _endpoint_rows(world: _World) -> list[dict[str, Any]]:
     for key in world.gold():
         for side in ("source", "target"):
             proposition = getattr(key, side)
-            for change in CHANGE_KINDS:
+            for change in EndpointChange:
                 rows += _one_change(world, key, side, proposition, change)
     return rows
 
 
 def _one_change(
-    world: _World, key: EdgeKey, side: str, proposition: str, change: str
+    world: _World, key: RelationEdge, side: str, proposition: str, change: EndpointChange
 ) -> list[dict[str, Any]]:
-    if change == "KIND_CHANGE":
+    if change is EndpointChange.KIND_CHANGE:
         return [_kind_change(world, key, side, proposition, fits) for fits in (True, False)]
-    if change == "MERGE":
+    if change is EndpointChange.MERGE:
         return [_merge(world, key, side, proposition)]
     ledger = world.ledger()
-    ledger.change_endpoint(EndpointChange(change, proposition))
-    status = ledger.states()[key].status
-    return [_row(f"{change}", side, status is EXPECTED[change], status, ledger)]
+    ledger.change_endpoint(ObservedChange(proposition, change))
+    status = view_status(ledger.states()[key])
+    return [_row(change.value, side, status == EXPECTED[change], status, ledger)]
 
 
 def _kind_change(
-    world: _World, key: EdgeKey, side: str, proposition: str, fits: bool
+    world: _World, key: RelationEdge, side: str, proposition: str, fits: bool
 ) -> dict[str, Any]:
-    rule = world.rules.relation(key.relation)
+    rule = world.policy.rule(key.kind)
     allowed = rule.sources if side == "source" else rule.targets
     current = world.kinds()[proposition]
     pool = [kind for kind in _KINDS if (kind in allowed) == fits and kind != current]
     if not pool:
         return _row(f"KIND_CHANGE:{'fits' if fits else 'breaks'}", side, True, None, None)
     ledger = world.ledger()
-    ledger.change_endpoint(EndpointChange("KIND_CHANGE", proposition, new_kind=pool[0]))
-    status = ledger.states()[key].status
-    expected = Status.FLAGGED if fits else Status.INVALID
+    ledger.change_endpoint(ObservedChange(proposition, EndpointChange.KIND_CHANGE), pool[0])
+    status = view_status(ledger.states()[key])
+    expected = "FLAGGED" if fits else "INVALID"
     return _row(
-        f"KIND_CHANGE:{'fits' if fits else 'breaks'}", side, status is expected, status, ledger
+        f"KIND_CHANGE:{'fits' if fits else 'breaks'}", side, status == expected, status, ledger
     )
 
 
-def _merge(world: _World, key: EdgeKey, side: str, proposition: str) -> dict[str, Any]:
+def _merge(world: _World, key: RelationEdge, side: str, proposition: str) -> dict[str, Any]:
     survivor = f"{proposition}#survivor"
     ledger = world.ledger()
     ledger.add_proposition(survivor, world.kinds()[proposition])
-    ledger.change_endpoint(EndpointChange("MERGE", proposition, into=survivor))
-    moved = EdgeKey(
+    ledger.change_endpoint(ObservedChange(proposition, EndpointChange.MERGE, survivor))
+    moved = RelationEdge(
         survivor if side == "source" else key.source,
         survivor if side == "target" else key.target,
-        key.relation,
+        key.kind,
     )
     states = ledger.states()
-    ok = states[key].status is Status.INVALID and states.get(moved) is not None
-    ok = ok and states[moved].status is Status.ACTIVE
-    return _row("MERGE", side, ok, states.get(moved, states[key]).status, ledger)
+    ok = view_status(states[key]) == "INVALID" and states.get(moved) is not None
+    ok = ok and view_status(states[moved]) == "ACTIVE"
+    return _row("MERGE", side, ok, view_status(states.get(moved, states[key])), ledger)
 
 
 def _human_rows(world: _World) -> list[dict[str, Any]]:
@@ -143,40 +148,33 @@ def _human_rows(world: _World) -> list[dict[str, Any]]:
             )
         )
         ledger = world.ledger()
-        ledger.decide(key, approve=False, evidence="gold")
+        ledger.decide(key, approve=False)
         ledger.assert_edge(key, "gold")
         rows.append(
             _row(
                 "D4:reproposal_blocked",
                 "-",
                 ledger.blocked_reproposals == 1,
-                ledger.states()[key].status,
+                view_status(ledger.states()[key]),
                 ledger,
             )
         )
         ledger = world.ledger()
         ledger.withdraw(key, "utterance")
-        rows.append(
-            _row(
-                "D5:withdraw",
-                "-",
-                ledger.states()[key].status is Status.WITHDRAWN,
-                ledger.states()[key].status,
-                ledger,
-            )
-        )
+        status = view_status(ledger.states()[key])
+        rows.append(_row("D5:withdraw", "-", status == "WITHDRAWN", status, ledger))
     return rows
 
 
 def _after_approval(
-    world: _World, key: EdgeKey, action: Callable[[EdgeLedger, EdgeKey], None], label: str
+    world: _World, key: RelationEdge, action: Callable[[EdgeLedger, RelationEdge], None], label: str
 ) -> dict[str, Any]:
     ledger = world.ledger()
     ledger.decide(key, approve=True)
     action(ledger, key)
-    state = ledger.states()[key]
-    ok = state.status is Status.ACTIVE and ledger.events[-1].type is EventType.DIFF_FOR_REVIEW
-    return _row(label, "-", ok, state.status, ledger)
+    status = view_status(ledger.states()[key])
+    diff = ledger.events[-1].type is RelationEventType.DIFF_FOR_REVIEW
+    return _row(label, "-", status == "ACTIVE" and diff, status, ledger)
 
 
 def _supersession_rows(world: _World) -> list[dict[str, Any]]:
@@ -187,19 +185,19 @@ def _supersession_rows(world: _World) -> list[dict[str, Any]]:
         challenger = f"{key.target}#challenge"
         ledger = world.ledger()
         ledger.add_proposition(challenger, "INSIGHT")
-        ledger.assert_edge(EdgeKey(challenger, key.target, "CHALLENGES"), "new")
-        status = ledger.states()[key].status
-        rows.append(
-            _row("D2:supersession_flag", "target", status is Status.FLAGGED, status, ledger)
-        )
+        ledger.assert_edge(RelationEdge(challenger, key.target, "CHALLENGES"), "new")
+        status = view_status(ledger.states()[key])
+        rows.append(_row("D2:supersession_flag", "target", status == "FLAGGED", status, ledger))
     return rows
 
 
 def _row(
-    scenario: str, side: str, ok: bool, status: Status | None, ledger: EdgeLedger | None
+    scenario: str, side: str, ok: bool, status: str | None, ledger: EdgeLedger | None
 ) -> dict[str, Any]:
     flagged = (
-        0 if ledger is None else sum(event.type is EventType.FLAGGED for event in ledger.events)
+        0
+        if ledger is None
+        else sum(event.type is RelationEventType.FLAGGED for event in ledger.events)
     )
     return {
         "scenario": scenario,
@@ -239,15 +237,14 @@ def _random_walks(
             last = ledger.events[-1] if ledger.events else None
             for key, state in after.items():
                 old = before.get(key)
-                if old is None or old.human is None or state.status is old.status:
+                if old is None or not old.human_decided or view_status(state) == view_status(old):
                     continue
-                by_human = last is not None and last.actor == "USER" and last.key == key
-                by_endpoint = state.status in (Status.FLAGGED, Status.INVALID)
+                by_human = last is not None and last.actor is Actor.USER and last.edge == key
+                by_endpoint = view_status(state) in ("FLAGGED", "INVALID")
                 if not by_human and not by_endpoint:
                     violations["D4_ai_overwrote_human"] += 1
-            used = set(ledger.event_edges())
             violations["D3_event_used_non_active"] += sum(
-                after[key].status is not Status.ACTIVE for key in used
+                view_status(after[key]) != "ACTIVE" for key in ledger.readable_edges()
             )
     return {"walks": walks, "steps": steps, "violations": dict(violations)}
 
@@ -256,11 +253,11 @@ def _random_step(
     rng: random.Random, ledger: EdgeLedger, propositions: list[str], world: _World
 ) -> None:
     states = ledger.states()
-    keys = sorted(states, key=lambda key: (key.source, key.target, key.relation))
+    keys = sorted(states, key=lambda key: (key.source, key.target, key.kind))
     action = rng.choice(("change", "change", "rejudge", "withdraw", "approve", "reject"))
     if action == "change" or not keys:
-        change = rng.choice([kind for kind in CHANGE_KINDS if kind not in ("KIND_CHANGE", "MERGE")])
-        ledger.change_endpoint(EndpointChange(change, rng.choice(propositions)))
+        change = rng.choice(list(EXPECTED))
+        ledger.change_endpoint(ObservedChange(rng.choice(propositions), change))
         return
     key = rng.choice(keys)
     if action == "rejudge":

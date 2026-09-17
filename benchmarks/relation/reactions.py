@@ -1,188 +1,87 @@
-"""끝점 변화·사람 판단·발화 철회에 간선 원장이 어떻게 반응하는지입니다(결정 D2~D5).
+"""생애주기 시뮬레이터의 원장입니다. 반응 규칙은 제품 코드(`services/relations/lifecycle.py`)를 부릅니다.
 
-반응 규칙은 `relation-rules.yml`의 `lifecycle`이 정합니다. 이 모듈은 그 표를 사건으로 옮깁니다.
+규칙을 여기서 다시 구현하지 않습니다. 이 모듈은 명제의 종류·판을 들고 사건을 쌓는 일만 합니다.
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
-from pathlib import Path
 
-import yaml
-
-from benchmarks.relation.ledger import EdgeEvent, EdgeKey, EdgeState, EventType, Status, project
-from benchmarks.retrieval.relation_rules import RULES_PATH, RuleSet
-
-__all__ = ["CHANGE_KINDS", "EdgeLedger", "EndpointChange", "Lifecycle", "load_lifecycle"]
-
-CHANGE_KINDS = (
-    "AMEND",
-    "REAFFIRM",
-    "RESOLVE",
-    "CORRECT",
-    "USER_EDIT",
-    "SUPERSEDED",
-    "RETRACT",
-    "DELETE",
-    "KIND_CHANGE",
-    "MERGE",
+from heymoa.application.policies.relations import RelationPolicy
+from heymoa.application.services.relations.lifecycle import (
+    ObservedChange,
+    RelationContext,
+    decide_relation,
+    propose_relation,
+    react_to_change,
+    rejected_evidence,
+    rejudge_relation,
+    withdraw_relation,
 )
-_REACTIONS = ("keep", "rejudge", "invalidate", "revalidate", "repoint")
-_CLOSED = (Status.INVALID, Status.WITHDRAWN, Status.REJECTED)
+from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.relation_lifecycle import (
+    RelationEdge,
+    RelationEvent,
+    RelationState,
+    fold_relation_events,
+)
+
+__all__ = ["EdgeLedger", "view_status"]
 
 
-@dataclass(frozen=True, slots=True)
-class Lifecycle:
-    endpoint_changes: Mapping[str, str]
-    supersession_relations: frozenset[str]
-    event_statuses: tuple[str, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class EndpointChange:
-    kind: str
-    proposition: str
-    new_kind: str | None = None
-    into: str | None = None
-
-
-def load_lifecycle(path: Path = RULES_PATH) -> Lifecycle:
-    raw = yaml.safe_load(path.read_text(encoding="utf-8"))["lifecycle"]
-    changes = dict(raw["endpoint_changes"])
-    if set(changes) != set(CHANGE_KINDS):
-        raise ValueError(f"endpoint_changes는 {CHANGE_KINDS} 전부를 정해야 합니다")
-    if unknown := set(changes.values()) - set(_REACTIONS):
-        raise ValueError(f"알 수 없는 반응입니다: {sorted(unknown)}")
-    return Lifecycle(
-        changes, frozenset(raw["supersession_relations"]), tuple(raw["event_statuses"])
-    )
+def view_status(state: RelationState) -> str:
+    """시나리오가 채점하는 모습입니다. 열린 관계는 재확인 표시로만 가릅니다."""
+    if state.status.is_closed():
+        return state.status.value
+    return "FLAGGED" if state.needs_recheck else "ACTIVE"
 
 
 class EdgeLedger:
-    """사건을 추가만 합니다. 현재 상태는 매번 원장에서 계산합니다."""
-
-    def __init__(self, lifecycle: Lifecycle, rules: RuleSet, kinds: Mapping[str, str]) -> None:
-        self.events: list[EdgeEvent] = []
+    def __init__(self, policy: RelationPolicy, kinds: Mapping[str, str]) -> None:
+        self.events: list[RelationEvent] = []
         self.blocked_reproposals = 0
-        self._lifecycle = lifecycle
-        self._rules = rules
-        self._kinds = dict(kinds)
+        self._policy = policy
+        self._kinds = {item: ProposalKind(kind) for item, kind in kinds.items()}
         self._revisions: dict[str, int] = {}
-        self._rejected: set[tuple[EdgeKey, str]] = set()
 
-    def states(self) -> dict[EdgeKey, EdgeState]:
-        return project(self.events)
+    def states(self) -> dict[RelationEdge, RelationState]:
+        return fold_relation_events(self.events)
 
-    def event_edges(self) -> list[EdgeKey]:
-        """이벤트 계산이 읽을 수 있는 간선입니다(D3)."""
-        statuses = self._lifecycle.event_statuses
-        return [key for key, state in self.states().items() if state.status in statuses]
-
-    def add_proposition(self, proposition: str, kind: str) -> None:
-        self._kinds[proposition] = kind
-
-    def assert_edge(self, key: EdgeKey, evidence: str = "", origin: EdgeKey | None = None) -> None:
-        if (key, evidence) in self._rejected:
-            self.blocked_reproposals += 1
-            return
-        if not self._rules.relation(key.relation).accepts(
-            self._kinds[key.source], self._kinds[key.target]
-        ):
-            raise ValueError(f"끝점 표가 허용하지 않는 간선입니다: {key}")
-        self._emit(EventType.ASSERTED, key, reason=evidence, origin=origin)
-        if (
-            key.relation in self._lifecycle.supersession_relations
-            and self._kinds[key.target] == "DECISION"
-        ):
-            for other in self._touching(key.target):
-                if other != key:
-                    self._emit(EventType.FLAGGED, other, reason="SUPERSESSION")
-
-    def change_endpoint(self, change: EndpointChange) -> None:
-        self._revisions[change.proposition] = self._revision(change.proposition) + 1
-        if change.new_kind is not None:
-            self._kinds[change.proposition] = change.new_kind
-        reaction = self._lifecycle.endpoint_changes[change.kind]
-        for key in self._touching(change.proposition):
-            self._react(reaction, key, change)
-
-    def rejudge(self, key: EdgeKey, keep: bool) -> None:
-        if self.states()[key].human is not None:
-            self._emit(EventType.DIFF_FOR_REVIEW, key, reason="REJUDGE")
-            return
-        self._emit(EventType.REJUDGED, key, keep=keep)
-
-    def withdraw(self, key: EdgeKey, evidence: str) -> None:
-        if self.states()[key].human is not None:
-            self._emit(EventType.DIFF_FOR_REVIEW, key, reason="WITHDRAW")
-            return
-        self._emit(EventType.WITHDRAWN, key, reason=evidence)
-
-    def decide(self, key: EdgeKey, approve: bool, evidence: str = "") -> None:
-        if approve:
-            self._emit(EventType.APPROVED, key, actor="USER")
-            return
-        self._rejected.add((key, evidence))
-        self._emit(EventType.REJECTED, key, actor="USER")
-
-    def _react(self, reaction: str, key: EdgeKey, change: EndpointChange) -> None:
-        if reaction == "keep":
-            return
-        if reaction == "rejudge":
-            self._emit(EventType.FLAGGED, key, reason=change.kind)
-        elif reaction == "invalidate":
-            self._emit(EventType.INVALIDATED, key, reason=change.kind)
-        elif reaction == "revalidate":
-            fits = self._rules.relation(key.relation).accepts(
-                self._kinds[key.source], self._kinds[key.target]
-            )
-            event = EventType.FLAGGED if fits else EventType.INVALIDATED
-            self._emit(event, key, reason=f"{change.kind}:{'FITS' if fits else 'ENDPOINT_KIND'}")
-        else:
-            self._repoint(key, change)
-
-    def _repoint(self, key: EdgeKey, change: EndpointChange) -> None:
-        if change.into is None:
-            raise ValueError("MERGE에는 into가 필요합니다")
-        moved = EdgeKey(
-            change.into if key.source == change.proposition else key.source,
-            change.into if key.target == change.proposition else key.target,
-            key.relation,
-        )
-        self._emit(EventType.INVALIDATED, key, reason="MERGED")
-        if moved.source == moved.target:
-            return
-        if self.states().get(moved, None) is None or self.states()[moved].status in _CLOSED:
-            self.assert_edge(moved, evidence="MERGED", origin=key)
-
-    def _touching(self, proposition: str) -> list[EdgeKey]:
+    def readable_edges(self) -> list[RelationEdge]:
+        """감독이 읽을 수 있는 관계입니다(D3)."""
         return [
-            key
-            for key, state in self.states().items()
-            if proposition in (key.source, key.target) and state.status not in _CLOSED
+            edge
+            for edge, state in self.states().items()
+            if state.status in self._policy.readable_statuses and not state.needs_recheck
         ]
 
-    def _revision(self, proposition: str) -> int:
-        return self._revisions.get(proposition, 1)
+    def add_proposition(self, proposition: str, kind: str) -> None:
+        self._kinds[proposition] = ProposalKind(kind)
 
-    def _emit(
-        self,
-        type_: EventType,
-        key: EdgeKey,
-        *,
-        actor: str = "AI",
-        reason: str = "",
-        keep: bool = True,
-        origin: EdgeKey | None = None,
-    ) -> None:
-        self.events.append(
-            EdgeEvent(
-                type_,
-                key,
-                actor,
-                reason,
-                self._revision(key.source),
-                self._revision(key.target),
-                keep,
-                origin,
-            )
+    def assert_edge(self, edge: RelationEdge, evidence: str) -> None:
+        context = self._context()
+        if (edge, evidence) in context.rejected_evidence:
+            self.blocked_reproposals += 1
+            return
+        self.events += propose_relation(context, edge, evidence, self._policy)
+
+    def change_endpoint(self, change: ObservedChange, new_kind: str | None = None) -> None:
+        self._revisions[change.proposition] = self._revisions.get(change.proposition, 1) + 1
+        if new_kind is not None:
+            self._kinds[change.proposition] = ProposalKind(new_kind)
+        self.events += react_to_change(self._context(), change, self._policy)
+
+    def rejudge(self, edge: RelationEdge, keep: bool) -> None:
+        """재판정 대기는 열린 관계만 꺼냅니다."""
+        if not self.states()[edge].status.is_closed():
+            self.events.append(rejudge_relation(self._context(), edge, keep))
+
+    def withdraw(self, edge: RelationEdge, evidence: str) -> None:
+        if not self.states()[edge].status.is_closed():
+            self.events.append(withdraw_relation(self._context(), edge, evidence))
+
+    def decide(self, edge: RelationEdge, approve: bool) -> None:
+        self.events.append(decide_relation(self._context(), edge, approve))
+
+    def _context(self) -> RelationContext:
+        return RelationContext(
+            self.states(), self._kinds, self._revisions, rejected_evidence(self.events)
         )

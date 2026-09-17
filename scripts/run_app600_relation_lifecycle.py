@@ -2,13 +2,11 @@
 
 import argparse
 import json
-from dataclasses import replace
 from pathlib import Path
 
-from benchmarks.relation.reactions import load_lifecycle
 from benchmarks.relation.scenarios import run_scenarios
 from benchmarks.retrieval.relation import load_relation_set
-from benchmarks.retrieval.relation_rules import default_rule_set
+from heymoa.infrastructure.policies.loading import load_policies
 
 ROOT = Path(__file__).parents[1]
 DATA = ROOT / "benchmarks/retrieval/resources/relation-retrieval-synthetic.json"
@@ -18,12 +16,13 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    lifecycle = load_lifecycle()
+    policy = load_policies().relations
     notes = load_relation_set(DATA)
+    challenge = policy.model_copy(update={"supersession_kinds": frozenset({"CHALLENGES"})})
     result = {
-        "challenge_supersedes": run_scenarios(lifecycle, default_rule_set(), notes),
+        "challenge_supersedes": run_scenarios(challenge, notes),
         "no_supersession_trigger": run_scenarios(
-            replace(lifecycle, supersession_relations=frozenset()), default_rule_set(), notes
+            policy.model_copy(update={"supersession_kinds": frozenset()}), notes
         ),
     }
     args.output.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
