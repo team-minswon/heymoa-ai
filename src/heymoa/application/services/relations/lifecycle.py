@@ -1,0 +1,177 @@
+"""관계 이력에 새 사건을 만드는 규칙입니다. 계산만 하고 저장하지 않습니다.
+
+부르는 쪽이 지금까지의 이력을 접은 상태를 넘기면, 이 모듈은 덧붙일 사건만 돌려줍니다.
+어느 끝점 변화에 어떤 반응인지는 `RelationPolicy.reactions`가 정합니다.
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+from heymoa.application.policies.relations import RelationPolicy
+from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.relation_lifecycle import (
+    Actor,
+    EndpointChange,
+    Reaction,
+    RelationEdge,
+    RelationEvent,
+    RelationEventType,
+    RelationState,
+)
+
+__all__ = [
+    "ObservedChange",
+    "RelationContext",
+    "decide_relation",
+    "propose_relation",
+    "react_to_change",
+    "rejudge_relation",
+    "withdraw_relation",
+]
+
+
+@dataclass(frozen=True, slots=True)
+class RelationContext:
+    """사건을 만들 때 읽는 현재 모습입니다. 명제의 종류와 판은 변화가 반영된 뒤의 값입니다."""
+
+    states: Mapping[RelationEdge, RelationState]
+    kinds: Mapping[str, ProposalKind]
+    revisions: Mapping[str, int]
+    rejected_evidence: frozenset[tuple[RelationEdge, str]] = frozenset()
+    """사람이 기각한 관계와 그때의 근거입니다. 같은 근거로는 다시 제안하지 않습니다."""
+
+    def event(
+        self,
+        type_: RelationEventType,
+        edge: RelationEdge,
+        *,
+        reason: str = "",
+        keep: bool = True,
+        origin: RelationEdge | None = None,
+    ) -> RelationEvent:
+        actor = Actor.USER if type_.is_human_decision() else Actor.AI
+        return RelationEvent(
+            type_,
+            edge,
+            actor,
+            self.revisions.get(edge.source, 1),
+            self.revisions.get(edge.target, 1),
+            reason,
+            keep,
+            origin,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class ObservedChange:
+    proposition: str
+    change: EndpointChange
+    into: str | None = None
+    """병합에서 남는 명제입니다."""
+
+
+def propose_relation(
+    context: RelationContext, edge: RelationEdge, evidence: str, policy: RelationPolicy
+) -> tuple[RelationEvent, ...]:
+    """새 관계를 제안합니다. 기각된 근거면 아무것도 내지 않습니다.
+
+    Raises:
+        ValueError: 정책의 끝점 표가 이 관계를 허용하지 않을 때입니다.
+    """
+    if (edge, evidence) in context.rejected_evidence:
+        return ()
+    source, target = context.kinds[edge.source], context.kinds[edge.target]
+    if not policy.accepts(edge.kind, source, target):
+        raise ValueError(f"끝점 표가 허용하지 않는 관계입니다: {edge}")
+    current = context.states.get(edge)
+    if current is not None and not current.status.is_closed():
+        return ()
+    events = [context.event(RelationEventType.ASSERTED, edge, reason=evidence)]
+    if edge.kind in policy.supersession_kinds and target is ProposalKind.DECISION:
+        events += [
+            context.event(RelationEventType.FLAGGED, other, reason="SUPERSESSION")
+            for other in _open_touching(context, edge.target)
+            if other != edge
+        ]
+    return tuple(events)
+
+
+def react_to_change(
+    context: RelationContext, change: ObservedChange, policy: RelationPolicy
+) -> tuple[RelationEvent, ...]:
+    """끝점 명제의 변화에 그 명제에 직접 걸린 관계만 반응합니다. 이웃의 이웃으로 번지지 않습니다."""
+    reaction = policy.reactions[change.change]
+    events: list[RelationEvent] = []
+    for edge in _open_touching(context, change.proposition):
+        events += _react(context, reaction, edge, change, policy)
+    return tuple(events)
+
+
+def rejudge_relation(context: RelationContext, edge: RelationEdge, keep: bool) -> RelationEvent:
+    """재판정 결과를 기록합니다. 사람이 판단한 관계는 차이만 남깁니다."""
+    if context.states[edge].human_decided:
+        return context.event(RelationEventType.DIFF_FOR_REVIEW, edge, reason="REJUDGE", keep=keep)
+    return context.event(RelationEventType.REJUDGED, edge, keep=keep)
+
+
+def withdraw_relation(context: RelationContext, edge: RelationEdge, evidence: str) -> RelationEvent:
+    """발화를 근거로 관계를 철회합니다. 사람이 판단한 관계는 차이만 남깁니다."""
+    if context.states[edge].human_decided:
+        return context.event(RelationEventType.DIFF_FOR_REVIEW, edge, reason="WITHDRAW")
+    return context.event(RelationEventType.WITHDRAWN, edge, reason=evidence)
+
+
+def decide_relation(context: RelationContext, edge: RelationEdge, approve: bool) -> RelationEvent:
+    type_ = RelationEventType.APPROVED if approve else RelationEventType.REJECTED
+    return context.event(type_, edge)
+
+
+def _react(
+    context: RelationContext,
+    reaction: Reaction,
+    edge: RelationEdge,
+    change: ObservedChange,
+    policy: RelationPolicy,
+) -> list[RelationEvent]:
+    if reaction is Reaction.KEEP:
+        return []
+    if reaction is Reaction.REJUDGE:
+        return [context.event(RelationEventType.FLAGGED, edge, reason=change.change)]
+    if reaction is Reaction.INVALIDATE:
+        return [context.event(RelationEventType.INVALIDATED, edge, reason=change.change)]
+    if reaction is Reaction.REVALIDATE:
+        fits = policy.accepts(edge.kind, context.kinds[edge.source], context.kinds[edge.target])
+        type_ = RelationEventType.FLAGGED if fits else RelationEventType.INVALIDATED
+        return [
+            context.event(
+                type_, edge, reason=f"{change.change}:{'FITS' if fits else 'ENDPOINT_KIND'}"
+            )
+        ]
+    return _repoint(context, edge, change)
+
+
+def _repoint(
+    context: RelationContext, edge: RelationEdge, change: ObservedChange
+) -> list[RelationEvent]:
+    if change.into is None:
+        raise ValueError("병합에는 남는 명제가 필요합니다")
+    source = change.into if edge.source == change.proposition else edge.source
+    target = change.into if edge.target == change.proposition else edge.target
+    events = [context.event(RelationEventType.INVALIDATED, edge, reason="MERGED")]
+    if source == target:
+        return events
+    moved = RelationEdge(source, target, edge.kind)
+    current = context.states.get(moved)
+    if current is None or current.status.is_closed():
+        events.append(
+            context.event(RelationEventType.ASSERTED, moved, reason="MERGED", origin=edge)
+        )
+    return events
+
+
+def _open_touching(context: RelationContext, proposition: str) -> list[RelationEdge]:
+    return [
+        edge
+        for edge, state in context.states.items()
+        if proposition in (edge.source, edge.target) and not state.status.is_closed()
+    ]

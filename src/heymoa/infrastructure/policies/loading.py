@@ -23,6 +23,7 @@ from heymoa.application.policies.knowledge_graph import KnowledgeGraphPolicy
 from heymoa.application.policies.meeting_analysis import MeetingAnalysisPolicy
 from heymoa.application.policies.nodes import ModelSpec
 from heymoa.application.policies.project_analysis import ProjectAnalysisPolicy
+from heymoa.application.policies.relations import RelationPolicy
 from heymoa.application.policies.runtime import (
     DatabasePolicy,
     IndexingPolicy,
@@ -48,6 +49,7 @@ class PolicyFiles(BaseModel):
     meeting_analysis: str
     project_analysis: str
     knowledge_graph: str
+    relations: str
     prompts: str
 
 
@@ -82,6 +84,7 @@ class Policies:
     meeting_analysis: MeetingAnalysisPolicy
     project_analysis: ProjectAnalysisPolicy
     knowledge_graph: KnowledgeGraphPolicy
+    relations: RelationPolicy
     prompt_fallbacks: Mapping[str, str]
 
     def call_sites(self) -> tuple[ModelSpec, ...]:
@@ -124,6 +127,7 @@ def load_policies(path: Path | None = None) -> Policies:
         meeting_analysis=_load(MeetingAnalysisPolicy, files.meeting_analysis, beside),
         project_analysis=_load(ProjectAnalysisPolicy, files.project_analysis, beside),
         knowledge_graph=_load(KnowledgeGraphPolicy, files.knowledge_graph, beside),
+        relations=_load(RelationPolicy, files.relations, beside),
         prompt_fallbacks=_load(PromptFallbacks, files.prompts, beside).root,
     )
 
