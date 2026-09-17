@@ -4,7 +4,7 @@
 어느 끝점 변화에 어떤 반응인지는 `RelationPolicy.reactions`가 정합니다.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from heymoa.application.policies.relations import RelationPolicy
@@ -25,6 +25,7 @@ __all__ = [
     "decide_relation",
     "propose_relation",
     "react_to_change",
+    "rejected_evidence",
     "rejudge_relation",
     "withdraw_relation",
 ]
@@ -105,6 +106,18 @@ def react_to_change(
     for edge in _open_touching(context, change.proposition):
         events += _react(context, reaction, edge, change, policy)
     return tuple(events)
+
+
+def rejected_evidence(events: Sequence[RelationEvent]) -> frozenset[tuple[RelationEdge, str]]:
+    """사람이 기각한 관계마다, 기각 직전에 그 관계를 제안한 근거를 모읍니다."""
+    asserted: dict[RelationEdge, str] = {}
+    rejected: set[tuple[RelationEdge, str]] = set()
+    for event in events:
+        if event.type is RelationEventType.ASSERTED:
+            asserted[event.edge] = event.reason
+        elif event.type is RelationEventType.REJECTED and event.edge in asserted:
+            rejected.add((event.edge, asserted[event.edge]))
+    return frozenset(rejected)
 
 
 def rejudge_relation(context: RelationContext, edge: RelationEdge, keep: bool) -> RelationEvent:

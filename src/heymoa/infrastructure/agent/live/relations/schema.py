@@ -1,17 +1,13 @@
 """관계 질문의 구조화 출력 스키마와 응답 해석입니다."""
 
-import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
+from heymoa.application.dto.relations import RelationQuestion
+from heymoa.application.interfaces.relations import RelationJudgeError
 from heymoa.application.policies.relations import RelationPolicy
-from heymoa.application.services.relations.candidates import RelationQuestion
 
-__all__ = ["RelationAnswerError", "build_relation_schema", "parse_relation_answers"]
-
-
-class RelationAnswerError(ValueError):
-    """모델 응답이 스키마 모양이 아닙니다."""
+__all__ = ["build_relation_schema", "parse_relation_answers"]
 
 
 def build_relation_schema(
@@ -39,17 +35,20 @@ def build_relation_schema(
     }
 
 
-def parse_relation_answers(raw: str, questions: Sequence[RelationQuestion]) -> dict[str, list[int]]:
-    """질문 칸 → 후보 번호입니다.
+def parse_relation_answers(
+    body: object, questions: Sequence[RelationQuestion]
+) -> dict[str, list[int]]:
+    """구조화 출력의 질문 칸 → 후보 번호입니다.
 
     Raises:
-        RelationAnswerError: JSON이 아니거나 칸이 빠졌거나 번호가 정수로 읽히지 않을 때입니다.
+        RelationJudgeError: 객체가 아니거나 칸이 빠졌거나 번호가 정수로 읽히지 않을 때입니다.
     """
+    if not isinstance(body, Mapping):
+        raise RelationJudgeError(f"관계 응답이 객체가 아닙니다: {type(body).__name__}")
     try:
-        body = json.loads(raw)
         return {
             question.rule.field: [int(number) for number in body[question.rule.field]]
             for question in questions
         }
-    except (json.JSONDecodeError, KeyError, TypeError, ValueError) as error:
-        raise RelationAnswerError(f"관계 응답을 읽지 못했습니다: {type(error).__name__}") from error
+    except (KeyError, TypeError, ValueError) as error:
+        raise RelationJudgeError(f"관계 응답을 읽지 못했습니다: {type(error).__name__}") from error

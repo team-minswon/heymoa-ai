@@ -7,8 +7,8 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+from heymoa.application.dto.relations import RelationQuestion
 from heymoa.application.policies.relations import RelationPolicy
-from heymoa.application.services.relations.candidates import RelationQuestion
 from heymoa.domain.value_objects.proposal import ProposalKind
 
 __all__ = [

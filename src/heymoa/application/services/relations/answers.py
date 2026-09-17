@@ -4,8 +4,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
+from heymoa.application.dto.relations import RelationQuestion
 from heymoa.application.policies.relations import RelationPolicy
-from heymoa.application.services.relations.candidates import RelationQuestion
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import RelationEdge
 from heymoa.domain.value_objects.relation_pairs import PairResolution

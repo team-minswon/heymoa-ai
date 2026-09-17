@@ -7,10 +7,11 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from heymoa.application.policies.relations import RelationPolicy, RelationRule
+from heymoa.application.dto.relations import RelationQuestion
+from heymoa.application.policies.relations import RelationPolicy
 from heymoa.domain.value_objects.proposal import ProposalKind
 
-__all__ = ["CandidateScope", "RelationQuestion", "build_questions", "compose_candidates"]
+__all__ = ["CandidateScope", "build_questions", "compose_candidates"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,14 +22,6 @@ class CandidateScope:
     """같은 안건 구간의 명제입니다. 분할이 없으면 비웁니다."""
     retrieved: Sequence[str]
     """그 밖의 범위에서 검색이 순위대로 고른 명제입니다."""
-
-
-@dataclass(frozen=True, slots=True)
-class RelationQuestion:
-    relation: str
-    rule: RelationRule
-    candidates: tuple[str, ...]
-    """질문 안에서 1부터 매기는 번호의 순서입니다."""
 
 
 def compose_candidates(

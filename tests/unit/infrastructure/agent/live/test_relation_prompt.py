@@ -1,10 +1,10 @@
 import pytest
 
+from heymoa.application.interfaces.relations import RelationJudgeError
 from heymoa.application.services.relations.candidates import build_questions
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.live.relations.prompt import render_relation_instructions
 from heymoa.infrastructure.agent.live.relations.schema import (
-    RelationAnswerError,
     build_relation_schema,
     parse_relation_answers,
 )
@@ -32,13 +32,13 @@ def test_후보_수가_달라도_출발_종류가_같으면_지시문이_같습�
 
 
 def test_칸이_빠진_응답은_읽지_않습니다() -> None:
-    with pytest.raises(RelationAnswerError):
-        parse_relation_answers('{"implements": ["1"]}', _questions(["d1", "i1"]))
+    with pytest.raises(RelationJudgeError):
+        parse_relation_answers({"implements": ["1"]}, _questions(["d1", "i1"]))
 
 
 def test_응답의_번호를_정수로_읽습니다() -> None:
     assert parse_relation_answers(
-        '{"addresses": [], "implements": ["1"]}', _questions(["d1", "i1"])
+        {"addresses": [], "implements": ["1"]}, _questions(["d1", "i1"])
     ) == {
         "addresses": [],
         "implements": [1],
