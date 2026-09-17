@@ -51,6 +51,8 @@ class RuleSet:
     max_candidates: int
     context_lines: int
     show_graph_path: bool
+    skip_when_no_candidates: bool
+    omit_empty_questions: bool
     post_rules: tuple[str, ...]
 
     def relation(self, name: str) -> RelationRule:
@@ -93,6 +95,8 @@ def load_rule_set(path: Path) -> RuleSet:
         max_candidates=int(assembly["max_candidates"]),
         context_lines=int(assembly["context_lines"]),
         show_graph_path=bool(assembly["show_graph_path"]),
+        skip_when_no_candidates=bool(assembly["skip_when_no_candidates"]),
+        omit_empty_questions=bool(assembly["omit_empty_questions"]),
         post_rules=post_rules,
     )
 

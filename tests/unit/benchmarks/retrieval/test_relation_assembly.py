@@ -7,6 +7,7 @@ import pytest
 from benchmarks.retrieval.relation import Proposition
 from benchmarks.retrieval.relation_assembly import (
     POST_RULES,
+    AssembledCall,
     NewProposition,
     assemble,
     postprocess,
@@ -14,6 +15,7 @@ from benchmarks.retrieval.relation_assembly import (
 from benchmarks.retrieval.relation_rules import (
     POST_RULE_NAMES,
     RULES_PATH,
+    RuleSet,
     default_rule_set,
     load_rule_set,
 )
@@ -32,6 +34,14 @@ _INSIGHT = NewProposition(
 )
 
 
+def _assemble(
+    source: NewProposition, shortlist: list[str], rules: RuleSet | None = None
+) -> AssembledCall:
+    call = assemble(rules or default_rule_set(), source, shortlist, _PROPOSITIONS, ())
+    assert call is not None
+    return call
+
+
 def test_every_configurable_post_rule_has_an_implementation() -> None:
     assert set(POST_RULES) == set(POST_RULE_NAMES)
 
@@ -47,31 +57,32 @@ def test_unknown_kind_in_yml_is_rejected(tmp_path: Path) -> None:
 
 
 def test_action_item_is_only_asked_relations_it_can_start() -> None:
-    call = assemble(default_rule_set(), _ACTION, list(_PROPOSITIONS), _PROPOSITIONS, ())
+    call = _assemble(_ACTION, list(_PROPOSITIONS))
     assert list(call.schema["schema"]["properties"]) == ["addresses", "implements"]
 
 
 def test_candidates_are_grouped_by_target_kind() -> None:
-    call = assemble(default_rule_set(), _ACTION, list(_PROPOSITIONS), _PROPOSITIONS, ())
+    call = _assemble(_ACTION, list(_PROPOSITIONS))
     assert call.candidates == {"addresses": ("issue",), "implements": ("decision",)}
 
 
 def test_schema_does_not_depend_on_the_shortlist() -> None:
     rules = default_rule_set()
-    small = assemble(rules, _ACTION, ["decision"], _PROPOSITIONS, ())
-    full = assemble(rules, _ACTION, list(_PROPOSITIONS), _PROPOSITIONS, ())
+    small = _assemble(_ACTION, ["decision"])
+    full = _assemble(_ACTION, list(_PROPOSITIONS))
+    assert rules.omit_empty_questions is False
     assert small.schema == full.schema
 
 
 def test_number_outside_the_question_candidates_is_rejected() -> None:
-    call = assemble(default_rule_set(), _ACTION, list(_PROPOSITIONS), _PROPOSITIONS, ())
+    call = _assemble(_ACTION, list(_PROPOSITIONS))
     raw = json.dumps({"addresses": ["2"], "implements": []})
     _, rejected = postprocess(default_rule_set(), call, raw, _KINDS)
     assert [item.reason for item in rejected] == ["UNKNOWN_CANDIDATE"]
 
 
 def test_same_pair_keeps_the_higher_priority_relation() -> None:
-    call = assemble(default_rule_set(), _INSIGHT, ["decision"], _PROPOSITIONS, ())
+    call = _assemble(_INSIGHT, ["decision"])
     raw = json.dumps({"supports": ["1"], "challenges": ["1"], "explains": [], "addresses": []})
     links, _ = postprocess(default_rule_set(), call, raw, _KINDS)
     assert [link.relation for link in links] == ["CHALLENGES"]
@@ -79,7 +90,21 @@ def test_same_pair_keeps_the_higher_priority_relation() -> None:
 
 def test_removing_a_rule_from_config_turns_it_off() -> None:
     rules = replace(default_rule_set(), post_rules=())
-    call = assemble(rules, _INSIGHT, ["decision"], _PROPOSITIONS, ())
+    call = _assemble(_INSIGHT, ["decision"], rules)
     raw = json.dumps({"supports": ["1"], "challenges": ["1"], "explains": [], "addresses": []})
     links, _ = postprocess(rules, call, raw, _KINDS)
     assert len(links) == 2
+
+
+def test_no_call_when_every_question_has_no_candidate() -> None:
+    assert assemble(default_rule_set(), _ACTION, ["insight"], _PROPOSITIONS, ()) is None
+
+
+def test_question_kind_without_outgoing_relations_is_never_called() -> None:
+    question = NewProposition("new", "QUESTION", "무엇이 원인입니까?", "원인이 뭐죠?")
+    assert assemble(default_rule_set(), question, list(_PROPOSITIONS), _PROPOSITIONS, ()) is None
+
+
+def test_omitting_empty_questions_drops_them_from_the_schema() -> None:
+    call = _assemble(_ACTION, ["decision"], replace(default_rule_set(), omit_empty_questions=True))
+    assert list(call.schema["schema"]["properties"]) == ["implements"]

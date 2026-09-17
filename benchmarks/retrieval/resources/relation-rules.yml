@@ -103,6 +103,10 @@ assembly:
   context_lines: 3
   # 후보가 그래프 간선으로 다른 명제와 이어져 있으면 한 줄로 보여 줍니다
   show_graph_path: true
+  # 모든 질문의 후보가 비면 모델을 부르지 않습니다. 코드가 이미 답을 압니다
+  skip_when_no_candidates: true
+  # 후보가 빈 질문을 프롬프트와 스키마에서 뺍니다. 켜면 스키마가 후보 조합마다 달라져 캐시 prefix가 갈립니다
+  omit_empty_questions: false
 
 # 후처리. 적힌 순서대로 적용하고, 빼면 꺼집니다.
 #   endpoint_kinds         출발·도착 종류가 관계의 끝점 표에 맞지 않으면 버립니다

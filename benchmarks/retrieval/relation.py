@@ -56,6 +56,7 @@ class RelationQuery:
 @dataclass(frozen=True, slots=True)
 class RelationNote:
     note_id: str
+    topic: str
     propositions: tuple[Proposition, ...]
     edges: tuple[Edge, ...]
     queries: tuple[RelationQuery, ...]
@@ -152,7 +153,7 @@ def _note(raw: dict[str, Any]) -> RelationNote:
     for query in queries:
         for target in query.targets:
             _require_endpoint(query.relation, query.kind, kinds[target])
-    return RelationNote(note_id, propositions, edges, queries)
+    return RelationNote(note_id, str(raw["topic"]), propositions, edges, queries)
 
 
 def _require_endpoint(relation: str, source_kind: str, target_kind: str) -> None:

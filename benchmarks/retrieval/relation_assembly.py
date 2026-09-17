@@ -33,6 +33,7 @@ class AssembledCall:
     """호출 한 번의 재료입니다. system·schema는 출발 종류가 같으면 늘 같습니다."""
 
     source: NewProposition
+    relations: tuple[RelationRule, ...]
     system: str
     user: str
     schema: dict[str, Any]
@@ -59,8 +60,13 @@ def assemble(
     shortlist: Sequence[str],
     propositions: Mapping[str, Proposition],
     edges: Sequence[Edge],
-) -> AssembledCall:
-    """출발 종류가 가질 수 있는 관계마다 도착 종류가 맞는 후보만 묶어 질문을 만듭니다."""
+) -> AssembledCall | None:
+    """출발 종류가 가질 수 있는 관계마다 도착 종류가 맞는 후보만 묶어 질문을 만듭니다.
+
+    Returns:
+        물을 것이 없으면 None입니다. 출발할 수 있는 관계가 없거나, `skip_when_no_candidates`가
+        켜져 있고 모든 질문의 후보가 비었을 때입니다.
+    """
     relations = rules.for_source(source.kind)
     candidates = {
         rule.field: tuple(
@@ -70,8 +76,15 @@ def assemble(
         )[: rules.max_candidates]
         for rule in relations
     }
+    if rules.omit_empty_questions:
+        relations = tuple(rule for rule in relations if candidates[rule.field])
+    if not relations or (
+        rules.skip_when_no_candidates and not any(candidates[rule.field] for rule in relations)
+    ):
+        return None
     return AssembledCall(
         source=source,
+        relations=relations,
         system=_system(rules, source.kind, relations),
         user=_user(rules, source, relations, candidates, propositions, edges),
         schema=_schema(rules, source.kind, relations),
@@ -85,12 +98,12 @@ def postprocess(
     """번호를 전역 id로 되돌리고 `post_rules`를 적힌 순서대로 적용합니다."""
     try:
         body = json.loads(raw or "")
-        answers = {rule.field: body[rule.field] for rule in rules.for_source(call.source.kind)}
+        answers = {rule.field: body[rule.field] for rule in call.relations}
     except (json.JSONDecodeError, KeyError, TypeError):
         return (), (Rejection(None, "SCHEMA"),)
     links: list[Link] = []
     rejected: list[Rejection] = []
-    for rule in rules.for_source(call.source.kind):
+    for rule in call.relations:
         for number in answers[rule.field]:
             index = int(number) - 1
             if not 0 <= index < len(call.candidates[rule.field]):
@@ -214,7 +227,7 @@ def _schema(rules: RuleSet, kind: str, relations: tuple[RelationRule, ...]) -> d
         for rule in relations
     }
     return {
-        "name": f"relation_links_{kind.lower()}",
+        "name": f"relation_links_{kind.lower()}_{'_'.join(rule.field for rule in relations)}"[:64],
         "strict": True,
         "schema": {
             "type": "object",
