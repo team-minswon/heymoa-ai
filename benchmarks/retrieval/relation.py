@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
+from benchmarks.retrieval.relation_rules import default_rule_set
+
 __all__ = [
     "Direction",
     "Edge",
@@ -22,30 +24,6 @@ __all__ = [
 
 type Ranking = tuple[str, ...]
 type Direction = Literal["forward", "reverse", "both"]
-
-# APP-601 `meeting_relation_candidate.py` @ 8598507c 의 의미 관계 여섯과 끝점 종류입니다.
-_ENDPOINTS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
-    "SUPPORTS": (
-        frozenset({"INSIGHT", "STATUS_REPORT", "ISSUE"}),
-        frozenset({"DECISION", "INSIGHT"}),
-    ),
-    "CHALLENGES": (
-        frozenset({"INSIGHT", "ISSUE"}),
-        frozenset({"DECISION", "INSIGHT", "STATUS_REPORT"}),
-    ),
-    "EXPLAINS": (frozenset({"INSIGHT"}), frozenset({"ISSUE", "QUESTION", "STATUS_REPORT"})),
-    "ADDRESSES": (
-        frozenset({"DECISION", "ACTION_ITEM", "INSIGHT"}),
-        frozenset({"ISSUE", "QUESTION"}),
-    ),
-    "IMPLEMENTS": (frozenset({"ACTION_ITEM"}), frozenset({"DECISION"})),
-    "UPDATES": (
-        frozenset({"STATUS_REPORT"}),
-        frozenset({"DECISION", "ACTION_ITEM", "ISSUE"}),
-    ),
-}
-# 근거의 근거, 반박의 반박은 원래 관계가 아니라서 두 단계 확장에서 잇지 않습니다.
-_FORBIDDEN_CHAINS = frozenset({("SUPPORTS", "SUPPORTS"), ("CHALLENGES", "CHALLENGES")})
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,17 +73,12 @@ def load_relation_set(path: Path) -> tuple[RelationNote, ...]:
 
 def allowed_target_kinds(source_kind: str) -> frozenset[str]:
     """이 종류의 명제가 어떤 관계로든 가리킬 수 있는 도착 종류입니다."""
-    return frozenset(
-        kind
-        for sources, targets in _ENDPOINTS.values()
-        if source_kind in sources
-        for kind in targets
-    )
+    return default_rule_set().targets_of(source_kind)
 
 
 def relation_kinds() -> Mapping[str, tuple[frozenset[str], frozenset[str]]]:
-    """관계 이름 → (출발 종류, 도착 종류)입니다."""
-    return _ENDPOINTS
+    """관계 이름 → (출발 종류, 도착 종류)입니다. `relation-rules.yml` 순서를 따릅니다."""
+    return {rule.name: (rule.sources, rule.targets) for rule in default_rule_set().relations}
 
 
 def weighted_rrf(rankings: Sequence[tuple[Ranking, float]], constant: int) -> Ranking:
@@ -133,7 +106,7 @@ def graph_neighbors(
                 (neighbor, kind)
                 for node, previous in frontier
                 for neighbor, kind in _steps(node, edges, direction)
-                if (previous, kind) not in _FORBIDDEN_CHAINS
+                if (previous, kind) not in default_rule_set().forbidden_chains
             ]
             found.extend(node for node, _ in frontier if node not in seeds)
     return tuple(dict.fromkeys(found))
@@ -183,6 +156,5 @@ def _note(raw: dict[str, Any]) -> RelationNote:
 
 
 def _require_endpoint(relation: str, source_kind: str, target_kind: str) -> None:
-    sources, targets = _ENDPOINTS[relation]
-    if source_kind not in sources or target_kind not in targets:
+    if not default_rule_set().relation(relation).accepts(source_kind, target_kind):
         raise ValueError(f"{relation}은 {source_kind} → {target_kind}를 잇지 않습니다")

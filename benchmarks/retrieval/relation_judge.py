@@ -1,4 +1,4 @@
-"""관계 호출 R의 검색칸·프롬프트·출력 스키마·채점입니다. 실험 ② 전용입니다."""
+"""관계 호출 R의 검색칸·프롬프트·출력 스키마·채점입니다. 실험 ②의 기준선(관계 여섯을 한 프롬프트에)입니다."""
 
 import json
 from collections.abc import Mapping, Sequence
@@ -14,6 +14,7 @@ from benchmarks.retrieval.relation import (
     relation_kinds,
     weighted_rrf,
 )
+from benchmarks.retrieval.relation_rules import default_rule_set
 
 __all__ = [
     "JudgeGrade",
@@ -32,34 +33,6 @@ _BASE_SLOTS = 8
 _GRAPH_SLOTS = 2
 _RRF_K = 60
 _MAX_LINKS = 3
-
-# APP-601 `meeting_relation_candidate.py` @ 8598507c 의 정의·반례 문장입니다.
-_DEFINITIONS = {
-    "SUPPORTS": (
-        "출발 명제가 도착 명제를 믿거나 채택할 이유를 제공합니다.",
-        "같은 대상을 언급하거나 단순히 찬성한 말은 근거가 아닙니다.",
-    ),
-    "CHALLENGES": (
-        "출발 명제가 도착 명제의 사실성이나 적용 가능성에 반대 근거를 제시합니다.",
-        "함께 성립 가능한 다른 관점이나 선호 차이는 반대 근거가 아닙니다.",
-    ),
-    "EXPLAINS": (
-        "출발 명제가 도착 사건이나 상태가 발생한 원인 또는 이유를 설명합니다.",
-        "해결 행동, 추가 예시, 시간상 선행만으로는 원인 설명이 아닙니다.",
-    ),
-    "ADDRESSES": (
-        "출발 명제가 도착 문제나 질문에 대한 대응, 결정, 행동 또는 답을 제시합니다.",
-        "원인 설명이나 같은 주제 언급은 대응이 아니며 대상을 자동으로 닫지 않습니다.",
-    ),
-    "IMPLEMENTS": (
-        "출발 할 일이 도착 결정을 실제로 수행합니다.",
-        "조사 작업이나 같은 주제의 별도 작업은 결정 실행이 아닙니다.",
-    ),
-    "UPDATES": (
-        "출발 현황이 도착 결정, 문제 또는 할 일의 최신 진행이나 결과를 알립니다.",
-        "실행 계획이나 별개 상태 보고는 갱신이 아니며 대상을 자동 완료하지 않습니다.",
-    ),
-}
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,12 +91,10 @@ def system_prompt() -> str:
         "",
         "관계 (출발 종류 → 도착 종류)",
     ]
-    for kind in relation_kinds():
-        sources, targets = relation_kinds()[kind]
-        definition, counter = _DEFINITIONS[kind]
+    for rule in default_rule_set().relations:
         lines.append(
-            f"- {kind} ({'·'.join(sorted(sources))} → {'·'.join(sorted(targets))}): "
-            f"{definition} 반례: {counter}"
+            f"- {rule.name} ({'·'.join(sorted(rule.sources))} → {'·'.join(sorted(rule.targets))}): "
+            f"{rule.definition} 반례: {rule.counter_example}"
         )
     return "\n".join(lines)
 
