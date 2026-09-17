@@ -8,7 +8,6 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from heymoa.application.dto.relations import RelationQuestion
-from heymoa.application.policies.relations import RelationPolicy
 from heymoa.domain.value_objects.proposal import ProposalKind
 
 __all__ = [
@@ -59,12 +58,12 @@ def render_relation_input(
     source: RelationPromptInput,
     questions: Sequence[RelationQuestion],
     contents: Mapping[str, str],
-    policy: RelationPolicy,
 ) -> str:
-    rows = [f"새 {KIND_LABELS[source.kind]}: {source.content}", f"근거 발화: {source.utterance}"]
-    context = list(source.context)[-policy.context_lines :] if policy.context_lines else []
-    if context:
-        rows += ["앞 맥락:", *(f"  {line}" for line in context)]
+    rows = [f"새 {KIND_LABELS[source.kind]}: {source.content}"]
+    if source.utterance:
+        rows.append(f"근거 발화: {source.utterance}")
+    if source.context:
+        rows += ["맥락:", *(f"  {line}" for line in source.context)]
     for question in questions:
         labels = "·".join(KIND_LABELS[kind] for kind in sorted(question.rule.targets))
         rows += ["", f"[{question.rule.field}] {labels} 후보"]

@@ -40,7 +40,7 @@ class LiveRelationJudge(RelationJudge):
         response = await invoke_json(
             self._model,
             prompt=prompt,
-            rendered=render_relation_input(source, query.questions, query.contents, self._policy),
+            rendered=render_relation_input(source, query.questions, query.contents),
             schema=build_relation_schema(
                 f"relations_{query.kind.lower()}", query.questions, self._policy
             ),

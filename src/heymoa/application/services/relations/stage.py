@@ -147,7 +147,7 @@ class RelationStage:
             kind,
             arrival.content,
             arrival.utterance,
-            cycle.context,
+            cycle.context[-self._policy.context_lines :] if self._policy.context_lines else (),
             questions,
             cycle.contents,
         )

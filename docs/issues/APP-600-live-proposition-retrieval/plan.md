@@ -274,7 +274,8 @@ server 관계 사건 계약(D11)과 Linear 이슈 발행이 없으므로 **serve
   `xfail(strict=True)`로 두고, 계약이 생기면 통과로 바뀌어 테스트 갱신을 강제한다
 - 생애주기 시뮬레이터(`benchmarks/relation/`)는 제품 코드를 부른다. 실험 yml의 `lifecycle`은 지웠다.
   질문 조립 실험(`benchmarks/retrieval/relation_*`)은 아직 실험 yml을 읽는다 — 판정 재실행이 필요할 때 옮긴다
-- 회의 끝 전사 전체 재판정(D8)과 재확인 대기 소화는 아직 없다. `rejudge_relation`만 있고 부르는 쪽이 없다
+- 재확인 대기 소화와 회의 끝 전사 전체 재판정(D8)은 `services/relations/rejudge.py`다. 관계 하나를 후보 하나짜리
+  질문으로 판정 port에 다시 묻는다. 부르는 계기(live dispatch·회의 분석 callback)는 server 계약 뒤 연결한다
 - 제품 정책을 `load_policies`에 더해 APP-600 후보 bundle의 `source-manifest.yaml` import closure가 넓어졌다.
   봉인된 bundle이라 다시 봉인할지는 후보 검토에서 정한다
 - 되돌리기: 제품 경로에 연결하지 않으므로 커밋 revert
