@@ -1,0 +1,1015 @@
+{
+ "name": "app600-relation-retrieval-synthetic",
+ "provenance": {
+  "authored": "APP-600 pilot, 배포·결제 장애·요금제 합성 회의 셋",
+  "app601": "feat/app-601/meeting-relation-ontology @ 8598507c 워킹 트리의 synthetic-meeting-relation-ontology-cases-11",
+  "use": "배선·흐름 확인용. 채택 판정 근거가 아닙니다"
+ },
+ "notes": [
+  {
+   "note_id": "deploy",
+   "topic": "배포 자동화",
+   "propositions": [
+    {
+     "id": "deploy:d01",
+     "kind": "DECISION",
+     "content": "GitHub Actions를 스테이징 배포에만 도입합니다."
+    },
+    {
+     "id": "deploy:d02",
+     "kind": "DECISION",
+     "content": "운영 배포는 기존 Jenkins 파이프라인을 이번 분기까지 유지합니다."
+    },
+    {
+     "id": "deploy:d03",
+     "kind": "ACTION_ITEM",
+     "content": "지원님은 금요일까지 스테이징 GitHub Actions workflow를 작성합니다."
+    },
+    {
+     "id": "deploy:d04",
+     "kind": "ISSUE",
+     "content": "사내 self-hosted 러너에 GitHub 등록 권한이 없습니다."
+    },
+    {
+     "id": "deploy:d05",
+     "kind": "ACTION_ITEM",
+     "content": "민형님은 인프라팀에 러너 등록 권한을 요청합니다."
+    },
+    {
+     "id": "deploy:d06",
+     "kind": "INSIGHT",
+     "content": "Jenkins 빌드가 평균 18분 걸려 배포 대기가 길어집니다."
+    },
+    {
+     "id": "deploy:d07",
+     "kind": "DECISION",
+     "content": "빌드 캐시를 S3에 두어 의존성 설치 시간을 줄입니다."
+    },
+    {
+     "id": "deploy:d08",
+     "kind": "ACTION_ITEM",
+     "content": "소라님은 다음 주 화요일까지 S3 빌드 캐시 버킷을 만듭니다."
+    },
+    {
+     "id": "deploy:d09",
+     "kind": "ISSUE",
+     "content": "스테이징 DB 마이그레이션이 배포 중 테이블 잠금을 일으킵니다."
+    },
+    {
+     "id": "deploy:d10",
+     "kind": "INSIGHT",
+     "content": "마이그레이션이 트랜잭션 하나로 묶여 테이블 전체를 잠급니다."
+    },
+    {
+     "id": "deploy:d11",
+     "kind": "DECISION",
+     "content": "마이그레이션을 배포 전 단계로 분리해 실행합니다."
+    },
+    {
+     "id": "deploy:d12",
+     "kind": "ACTION_ITEM",
+     "content": "지원님은 배포 스크립트에서 마이그레이션 단계를 분리합니다."
+    },
+    {
+     "id": "deploy:d13",
+     "kind": "STATUS_REPORT",
+     "content": "롤백 스크립트 정리는 절반 정도 진행됐습니다."
+    },
+    {
+     "id": "deploy:d14",
+     "kind": "ACTION_ITEM",
+     "content": "지원님은 이번 주까지 롤백 스크립트를 정리합니다."
+    },
+    {
+     "id": "deploy:d15",
+     "kind": "ACTION_ITEM",
+     "content": "민형님은 배포 알림을 슬랙 deploy 채널로 옮깁니다."
+    },
+    {
+     "id": "deploy:d16",
+     "kind": "STATUS_REPORT",
+     "content": "지난주 스테이징 배포는 12번 중 2번 실패했습니다."
+    },
+    {
+     "id": "deploy:d17",
+     "kind": "INSIGHT",
+     "content": "실패 두 건은 모두 테스트 데이터 시드 누락 때문이었습니다."
+    },
+    {
+     "id": "deploy:d18",
+     "kind": "ACTION_ITEM",
+     "content": "소라님은 배포 체크리스트 문서를 노션으로 옮깁니다."
+    },
+    {
+     "id": "deploy:d19",
+     "kind": "DECISION",
+     "content": "운영 배포 승인은 팀장 두 명 중 한 명이 합니다."
+    },
+    {
+     "id": "deploy:d20",
+     "kind": "ISSUE",
+     "content": "배포 로그가 7일 뒤 삭제돼 장애 분석이 어렵습니다."
+    },
+    {
+     "id": "deploy:d21",
+     "kind": "ACTION_ITEM",
+     "content": "민형님은 배포 로그 보관 기간을 30일로 늘립니다."
+    },
+    {
+     "id": "deploy:d22",
+     "kind": "INSIGHT",
+     "content": "캐시가 적중하면 빌드가 6분으로 줄어든다는 사내 측정이 있습니다."
+    },
+    {
+     "id": "deploy:d23",
+     "kind": "ISSUE",
+     "content": "스테이징 배포가 간헐적으로 실패합니다."
+    }
+   ],
+   "edges": [
+    {
+     "source": "deploy:d03",
+     "target": "deploy:d01",
+     "kind": "IMPLEMENTS"
+    },
+    {
+     "source": "deploy:d05",
+     "target": "deploy:d04",
+     "kind": "ADDRESSES"
+    },
+    {
+     "source": "deploy:d06",
+     "target": "deploy:d07",
+     "kind": "SUPPORTS"
+    },
+    {
+     "source": "deploy:d08",
+     "target": "deploy:d07",
+     "kind": "IMPLEMENTS"
+    },
+    {
+     "source": "deploy:d10",
+     "target": "deploy:d09",
+     "kind": "EXPLAINS"
+    },
+    {
+     "source": "deploy:d11",
+     "target": "deploy:d09",
+     "kind": "ADDRESSES"
+    },
+    {
+     "source": "deploy:d12",
+     "target": "deploy:d11",
+     "kind": "IMPLEMENTS"
+    },
+    {
+     "source": "deploy:d13",
+     "target": "deploy:d14",
+     "kind": "UPDATES"
+    },
+    {
+     "source": "deploy:d17",
+     "target": "deploy:d23",
+     "kind": "EXPLAINS"
+    },
+    {
+     "source": "deploy:d16",
+     "target": "deploy:d23",
+     "kind": "UPDATES"
+    },
+    {
+     "source": "deploy:d21",
+     "target": "deploy:d20",
+     "kind": "ADDRESSES"
+    },
+    {
+     "source": "deploy:d22",
+     "target": "deploy:d07",
+     "kind": "SUPPORTS"
+    }
+   ],
+   "queries": [
+    {
+     "id": "deploy:q01",
+     "kind": "ACTION_ITEM",
+     "content": "민형님은 운영용 Jenkins 에이전트 디스크를 증설합니다.",
+     "utterance": "Jenkins는 이번 분기 계속 쓰니까 에이전트 디스크는 제가 늘려둘게요.",
+     "relation": "IMPLEMENTS",
+     "targets": [
+      "deploy:d02"
+     ]
+    },
+    {
+     "id": "deploy:q02",
+     "kind": "STATUS_REPORT",
+     "content": "스테이징 workflow YAML 작성은 끝났고 러너 연결만 남았습니다.",
+     "utterance": "YAML은 다 짰어요, 이제 러너만 붙이면 됩니다.",
+     "relation": "UPDATES",
+     "targets": [
+      "deploy:d03"
+     ]
+    },
+    {
+     "id": "deploy:q03",
+     "kind": "STATUS_REPORT",
+     "content": "인프라팀이 러너 등록 권한 요청을 승인했습니다.",
+     "utterance": "인프라 쪽에서 아까 그거 승인해줬어요.",
+     "relation": "UPDATES",
+     "targets": [
+      "deploy:d05"
+     ]
+    },
+    {
+     "id": "deploy:q04",
+     "kind": "INSIGHT",
+     "content": "의존성 설치가 빌드 시간의 70%를 차지합니다.",
+     "utterance": "빌드 시간 뜯어보니까 대부분이 의존성 설치더라고요.",
+     "relation": "SUPPORTS",
+     "targets": [
+      "deploy:d07"
+     ]
+    },
+    {
+     "id": "deploy:q05",
+     "kind": "ISSUE",
+     "content": "캐시가 오래되면 잘못된 의존성 버전으로 빌드될 수 있습니다.",
+     "utterance": "캐시 오래 묵으면 옛날 버전 물고 빌드될 수도 있어요.",
+     "relation": "CHALLENGES",
+     "targets": [
+      "deploy:d07"
+     ]
+    },
+    {
+     "id": "deploy:q06",
+     "kind": "DECISION",
+     "content": "러너 권한이 나올 때까지 스테이징 배포는 GitHub 호스티드 러너를 씁니다.",
+     "utterance": "권한 나올 때까지는 그냥 GitHub 쪽 거 쓰죠.",
+     "relation": "ADDRESSES",
+     "targets": [
+      "deploy:d04"
+     ]
+    },
+    {
+     "id": "deploy:q07",
+     "kind": "ACTION_ITEM",
+     "content": "소라님은 테스트 데이터 시드를 배포 파이프라인에 추가합니다.",
+     "utterance": "시드 빠진 거 제가 파이프라인에 넣을게요.",
+     "relation": "ADDRESSES",
+     "targets": [
+      "deploy:d23"
+     ]
+    },
+    {
+     "id": "deploy:q08",
+     "kind": "INSIGHT",
+     "content": "마이그레이션을 분리하면 잠금 시간이 3초 이하로 줄어듭니다.",
+     "utterance": "분리하고 돌려보니 락이 3초도 안 걸려요.",
+     "relation": "SUPPORTS",
+     "targets": [
+      "deploy:d11"
+     ]
+    },
+    {
+     "id": "deploy:q09",
+     "kind": "STATUS_REPORT",
+     "content": "배포 로그 보관 기간 변경이 운영에 적용됐습니다.",
+     "utterance": "로그 30일로 바꾼 거 반영됐습니다.",
+     "relation": "UPDATES",
+     "targets": [
+      "deploy:d21"
+     ]
+    },
+    {
+     "id": "deploy:q10",
+     "kind": "INSIGHT",
+     "content": "배포 중 잠금은 마이그레이션이 아니라 캐시 워밍 작업 때문일 수 있습니다.",
+     "utterance": "근데 락 걸린 게 그거 말고 캐시 워밍 때문일 수도 있어요.",
+     "relation": "CHALLENGES",
+     "targets": [
+      "deploy:d10"
+     ]
+    }
+   ]
+  },
+  {
+   "note_id": "incident",
+   "topic": "결제 장애 대응",
+   "propositions": [
+    {
+     "id": "incident:i01",
+     "kind": "ISSUE",
+     "content": "결제 승인 API가 저녁 피크에 502를 반환합니다."
+    },
+    {
+     "id": "incident:i02",
+     "kind": "INSIGHT",
+     "content": "게이트웨이 커넥션 풀 40개가 피크에 모두 소진됩니다."
+    },
+    {
+     "id": "incident:i03",
+     "kind": "DECISION",
+     "content": "커넥션 풀 상한을 임시로 80으로 올립니다."
+    },
+    {
+     "id": "incident:i04",
+     "kind": "ACTION_ITEM",
+     "content": "소라님은 오늘 배포로 풀 상한 변경을 반영합니다."
+    },
+    {
+     "id": "incident:i05",
+     "kind": "QUESTION",
+     "content": "풀 고갈을 만드는 느린 쿼리가 무엇인지 미정입니다."
+    },
+    {
+     "id": "incident:i06",
+     "kind": "ACTION_ITEM",
+     "content": "민형님은 슬로우 쿼리 로그를 뽑아 공유합니다."
+    },
+    {
+     "id": "incident:i07",
+     "kind": "ISSUE",
+     "content": "장애 알림이 온콜에게 15분 늦게 도착합니다."
+    },
+    {
+     "id": "incident:i08",
+     "kind": "INSIGHT",
+     "content": "알림이 이메일 채널로만 발송되고 있습니다."
+    },
+    {
+     "id": "incident:i09",
+     "kind": "DECISION",
+     "content": "장애 알림을 PagerDuty 전화 알림으로 바꿉니다."
+    },
+    {
+     "id": "incident:i10",
+     "kind": "ACTION_ITEM",
+     "content": "지원님은 PagerDuty 서비스에 결제 API를 등록합니다."
+    },
+    {
+     "id": "incident:i11",
+     "kind": "STATUS_REPORT",
+     "content": "어제 장애로 결제 실패가 1,240건 발생했습니다."
+    },
+    {
+     "id": "incident:i12",
+     "kind": "ACTION_ITEM",
+     "content": "소라님은 실패 결제 고객에게 안내 문자를 보냅니다."
+    },
+    {
+     "id": "incident:i13",
+     "kind": "DECISION",
+     "content": "실패 결제는 자동 재시도하지 않고 고객이 다시 결제합니다."
+    },
+    {
+     "id": "incident:i14",
+     "kind": "INSIGHT",
+     "content": "자동 재시도는 중복 청구 위험이 있습니다."
+    },
+    {
+     "id": "incident:i15",
+     "kind": "ISSUE",
+     "content": "PG사 웹훅 서명이 가끔 검증에 실패합니다."
+    },
+    {
+     "id": "incident:i16",
+     "kind": "ACTION_ITEM",
+     "content": "민형님은 PG사에 웹훅 서명 키 교체 일정을 문의합니다."
+    },
+    {
+     "id": "incident:i17",
+     "kind": "STATUS_REPORT",
+     "content": "결제 대시보드에 p95 응답 시간 패널을 추가했습니다."
+    },
+    {
+     "id": "incident:i18",
+     "kind": "DECISION",
+     "content": "장애 회고는 금요일 오후에 진행합니다."
+    },
+    {
+     "id": "incident:i19",
+     "kind": "ACTION_ITEM",
+     "content": "지원님은 장애 타임라인 문서를 작성합니다."
+    },
+    {
+     "id": "incident:i20",
+     "kind": "INSIGHT",
+     "content": "결제 트래픽이 지난달보다 35% 늘었습니다."
+    },
+    {
+     "id": "incident:i21",
+     "kind": "ISSUE",
+     "content": "리드 레플리카 복제 지연이 30초까지 벌어집니다."
+    }
+   ],
+   "edges": [
+    {
+     "source": "incident:i02",
+     "target": "incident:i01",
+     "kind": "EXPLAINS"
+    },
+    {
+     "source": "incident:i03",
+     "target": "incident:i01",
+     "kind": "ADDRESSES"
+    },
+    {
+     "source": "incident:i04",
+     "target": "incident:i03",
+     "kind": "IMPLEMENTS"
+    },
+    {
+     "source": "incident:i06",
+     "target": "incident:i05",
+     "kind": "ADDRESSES"
+    },
+    {
+     "source": "incident:i08",
+     "target": "incident:i07",
+     "kind": "EXPLAINS"
+    },
+    {
+     "source": "incident:i09",
+     "target": "incident:i07",
+     "kind": "ADDRESSES"
+    },
+    {
+     "source": "incident:i10",
+     "target": "incident:i09",
+     "kind": "IMPLEMENTS"
+    },
+    {
+     "source": "incident:i14",
+     "target": "incident:i13",
+     "kind": "SUPPORTS"
+    },
+    {
+     "source": "incident:i16",
+     "target": "incident:i15",
+     "kind": "ADDRESSES"
+    },
+    {
+     "source": "incident:i20",
+     "target": "incident:i03",
+     "kind": "SUPPORTS"
+    }
+   ],
+   "queries": [
+    {
+     "id": "incident:q01",
+     "kind": "STATUS_REPORT",
+     "content": "풀 상한 80 변경 이후 피크 시간 502가 사라졌습니다.",
+     "utterance": "올린 뒤로 저녁에 그거 안 나요.",
+     "relation": "UPDATES",
+     "targets": [
+      "incident:i03",
+      "incident:i04",
+      "incident:i01"
+     ]
+    },
+    {
+     "id": "incident:q02",
+     "kind": "INSIGHT",
+     "content": "주문 조회 쿼리가 인덱스 없이 전체 스캔을 해서 커넥션을 오래 잡습니다.",
+     "utterance": "보니까 주문 조회가 풀스캔이라 커넥션을 계속 물고 있어요.",
+     "relation": "EXPLAINS",
+     "targets": [
+      "incident:i05"
+     ]
+    },
+    {
+     "id": "incident:q03",
+     "kind": "ACTION_ITEM",
+     "content": "소라님은 주문 조회에 주문번호 인덱스를 추가합니다.",
+     "utterance": "인덱스는 제가 오늘 밤에 걸게요.",
+     "relation": "ADDRESSES",
+     "targets": [
+      "incident:i05",
+      "incident:i01"
+     ]
+    },
+    {
+     "id": "incident:q04",
+     "kind": "STATUS_REPORT",
+     "content": "PagerDuty 등록을 마쳤고 테스트 전화가 정상 수신됐습니다.",
+     "utterance": "등록 끝났고 테스트 콜도 잘 왔어요.",
+     "relation": "UPDATES",
+     "targets": [
+      "incident:i10",
+      "incident:i09",
+      "incident:i07"
+     ]
+    },
+    {
+     "id": "incident:q05",
+     "kind": "INSIGHT",
+     "content": "PagerDuty 전화 알림은 야간 온콜 피로를 크게 늘립니다.",
+     "utterance": "전화로 바꾸면 밤에 온콜이 너무 힘들 거예요.",
+     "relation": "CHALLENGES",
+     "targets": [
+      "incident:i09"
+     ]
+    },
+    {
+     "id": "incident:q06",
+     "kind": "ISSUE",
+     "content": "자동 재시도를 막으니 고객 재결제율이 40%에 그칩니다.",
+     "utterance": "재시도 안 하니까 다시 결제하는 사람이 40%밖에 안 돼요.",
+     "relation": "CHALLENGES",
+     "targets": [
+      "incident:i13"
+     ]
+    },
+    {
+     "id": "incident:q07",
+     "kind": "STATUS_REPORT",
+     "content": "PG사가 다음 주 수요일에 웹훅 서명 키를 교체한다고 답했습니다.",
+     "utterance": "PG사에서 수요일에 키 바꾼대요.",
+     "relation": "UPDATES",
+     "targets": [
+      "incident:i16",
+      "incident:i15"
+     ]
+    },
+    {
+     "id": "incident:q08",
+     "kind": "DECISION",
+     "content": "결제 조회는 복제 지연이 30초를 넘으면 기본 DB로 보냅니다.",
+     "utterance": "지연 30초 넘으면 그냥 프라이머리로 보내죠.",
+     "relation": "ADDRESSES",
+     "targets": [
+      "incident:i21"
+     ]
+    },
+    {
+     "id": "incident:q09",
+     "kind": "INSIGHT",
+     "content": "풀 상한을 80으로 올리면 DB 최대 연결 수 200에 먼저 닿습니다.",
+     "utterance": "80으로 올리면 DB 쪽 max connection에 먼저 걸려요.",
+     "relation": "CHALLENGES",
+     "targets": [
+      "incident:i03"
+     ]
+    }
+   ]
+  },
+  {
+   "note_id": "pricing",
+   "topic": "요금제 개편",
+   "propositions": [
+    {
+     "id": "pricing:p01",
+     "kind": "DECISION",
+     "content": "프로 요금제를 월 29,000원에서 33,000원으로 인상합니다."
+    },
+    {
+     "id": "pricing:p02",
+     "kind": "INSIGHT",
+     "content": "경쟁사 세 곳의 프로 요금 평균이 35,000원입니다."
+    },
+    {
+     "id": "pricing:p03",
+     "kind": "DECISION",
+     "content": "기존 구독자는 다음 갱신일부터 새 가격을 적용합니다."
+    },
+    {
+     "id": "pricing:p04",
+     "kind": "ACTION_ITEM",
+     "content": "소라님은 가격 인상 안내 메일을 30일 전에 발송합니다."
+    },
+    {
+     "id": "pricing:p05",
+     "kind": "QUESTION",
+     "content": "연간 결제 할인율 20%를 유지할지 미정입니다."
+    },
+    {
+     "id": "pricing:p06",
+     "kind": "INSIGHT",
+     "content": "체험 고객 10명 중 7명이 연간 선결제 부담으로 가입을 멈췄습니다."
+    },
+    {
+     "id": "pricing:p07",
+     "kind": "DECISION",
+     "content": "월간 요금제를 유지합니다."
+    },
+    {
+     "id": "pricing:p08",
+     "kind": "ISSUE",
+     "content": "결제 페이지에서 부가세 포함 여부가 표시되지 않습니다."
+    },
+    {
+     "id": "pricing:p09",
+     "kind": "ACTION_ITEM",
+     "content": "지원님은 결제 페이지에 부가세 포함 문구를 추가합니다."
+    },
+    {
+     "id": "pricing:p10",
+     "kind": "STATUS_REPORT",
+     "content": "이번 달 요금 관련 고객 문의는 20건입니다."
+    },
+    {
+     "id": "pricing:p11",
+     "kind": "DECISION",
+     "content": "팀 요금제는 좌석당 과금으로 바꿉니다."
+    },
+    {
+     "id": "pricing:p12",
+     "kind": "ACTION_ITEM",
+     "content": "민형님은 좌석 수 변경 API를 만듭니다."
+    },
+    {
+     "id": "pricing:p13",
+     "kind": "ISSUE",
+     "content": "좌석을 줄이면 이미 결제한 금액의 환불 기준이 없습니다."
+    },
+    {
+     "id": "pricing:p14",
+     "kind": "INSIGHT",
+     "content": "좌석당 과금 전환 시 소규모 팀 매출이 12% 줄어듭니다."
+    },
+    {
+     "id": "pricing:p15",
+     "kind": "ACTION_ITEM",
+     "content": "소라님은 요금 비교표를 랜딩 페이지에 올립니다."
+    },
+    {
+     "id": "pricing:p16",
+     "kind": "DECISION",
+     "content": "학생 할인은 이번 개편에서 다루지 않습니다."
+    },
+    {
+     "id": "pricing:p17",
+     "kind": "STATUS_REPORT",
+     "content": "가격 인상 안내 메일 초안이 법무 검토 중입니다."
+    },
+    {
+     "id": "pricing:p18",
+     "kind": "INSIGHT",
+     "content": "부가세 미표시 문의가 전체 요금 문의의 절반입니다."
+    },
+    {
+     "id": "pricing:p19",
+     "kind": "ACTION_ITEM",
+     "content": "지원님은 영수증 PDF 양식을 수정합니다."
+    },
+    {
+     "id": "pricing:p20",
+     "kind": "DECISION",
+     "content": "무료 체험 기간은 14일로 유지합니다."
+    }
+   ],
+   "edges": [
+    {
+     "source": "pricing:p02",
+     "target": "pricing:p01",
+     "kind": "SUPPORTS"
+    },
+    {
+     "source": "pricing:p04",
+     "target": "pricing:p03",
+     "kind": "IMPLEMENTS"
+    },
+    {
+     "source": "pricing:p06",
+     "target": "pricing:p07",
+     "kind": "SUPPORTS"
+    },
+    {
+     "source": "pricing:p09",
+     "target": "pricing:p08",
+     "kind": "ADDRESSES"
+    },
+    {
+     "source": "pricing:p12",
+     "target": "pricing:p11",
+     "kind": "IMPLEMENTS"
+    },
+    {
+     "source": "pricing:p14",
+     "target": "pricing:p11",
+     "kind": "CHALLENGES"
+    },
+    {
+     "source": "pricing:p17",
+     "target": "pricing:p04",
+     "kind": "UPDATES"
+    },
+    {
+     "source": "pricing:p18",
+     "target": "pricing:p10",
+     "kind": "EXPLAINS"
+    }
+   ],
+   "queries": [
+    {
+     "id": "pricing:q01",
+     "kind": "ACTION_ITEM",
+     "content": "민형님은 결제 시스템의 프로 요금 단가를 33,000원으로 변경합니다.",
+     "utterance": "단가 바꾸는 건 제가 설정할게요.",
+     "relation": "IMPLEMENTS",
+     "targets": [
+      "pricing:p01"
+     ]
+    },
+    {
+     "id": "pricing:q02",
+     "kind": "INSIGHT",
+     "content": "인상 후에도 경쟁사보다 2,000원 저렴합니다.",
+     "utterance": "올려도 경쟁사보다 이천 원 싸요.",
+     "relation": "SUPPORTS",
+     "targets": [
+      "pricing:p01"
+     ]
+    },
+    {
+     "id": "pricing:q03",
+     "kind": "DECISION",
+     "content": "좌석 감소 시 남은 기간은 크레딧으로 돌려줍니다.",
+     "utterance": "줄이면 남은 기간은 크레딧으로 드리죠.",
+     "relation": "ADDRESSES",
+     "targets": [
+      "pricing:p13"
+     ]
+    },
+    {
+     "id": "pricing:q04",
+     "kind": "STATUS_REPORT",
+     "content": "법무 검토가 끝나 안내 메일 발송 일정이 확정됐습니다.",
+     "utterance": "법무 끝났어요, 발송일 잡았습니다.",
+     "relation": "UPDATES",
+     "targets": [
+      "pricing:p04"
+     ]
+    },
+    {
+     "id": "pricing:q05",
+     "kind": "INSIGHT",
+     "content": "연간 할인율을 낮춘 A/B 실험에서 연간 전환율이 절반으로 떨어졌습니다.",
+     "utterance": "할인 줄였던 실험에서 연간 전환이 반토막 났었어요.",
+     "relation": "ADDRESSES",
+     "targets": [
+      "pricing:p05"
+     ]
+    },
+    {
+     "id": "pricing:q06",
+     "kind": "ISSUE",
+     "content": "기존 구독자 일부가 약정 기간 중 가격 인상은 계약 위반이라고 항의합니다.",
+     "utterance": "약정 중에 올리는 건 계약 위반이라고 하시는 분들이 있어요.",
+     "relation": "CHALLENGES",
+     "targets": [
+      "pricing:p03"
+     ]
+    },
+    {
+     "id": "pricing:q07",
+     "kind": "STATUS_REPORT",
+     "content": "부가세 포함 문구 배포 후 관련 문의가 주 5건에서 1건으로 줄었습니다.",
+     "utterance": "문구 넣고 나서 그 문의가 주 1건으로 줄었어요.",
+     "relation": "UPDATES",
+     "targets": [
+      "pricing:p09",
+      "pricing:p08"
+     ]
+    },
+    {
+     "id": "pricing:q08",
+     "kind": "INSIGHT",
+     "content": "월간 요금제 유지 근거인 이탈 조사는 표본이 10명뿐입니다.",
+     "utterance": "그 이탈 근거가 10명짜리라 약해요.",
+     "relation": "CHALLENGES",
+     "targets": [
+      "pricing:p06",
+      "pricing:p07"
+     ]
+    }
+   ]
+  },
+  {
+   "note_id": "app601-01",
+   "topic": "스테이징 자동화 실행 범위",
+   "propositions": [
+    {
+     "id": "app601-01:0000000HQE9DS",
+     "kind": "DECISION",
+     "content": "GitHub Actions를 스테이징에만 도입합니다."
+    },
+    {
+     "id": "app601-01:0000000HQE9DV",
+     "kind": "ACTION_ITEM",
+     "content": "지원님은 오늘 법인 카드 영수증을 제출합니다."
+    }
+   ],
+   "edges": [],
+   "queries": [
+    {
+     "id": "app601-01:q01",
+     "kind": "ACTION_ITEM",
+     "content": "지원님은 금요일까지 스테이징 workflow를 만듭니다.",
+     "utterance": "그 결정대로 제가 금요일까지 스테이징 workflow를 만들겠습니다.",
+     "relation": "IMPLEMENTS",
+     "targets": [
+      "app601-01:0000000HQE9DS"
+     ]
+    }
+   ]
+  },
+  {
+   "note_id": "app601-02",
+   "topic": "연결 풀 고갈과 배경",
+   "propositions": [
+    {
+     "id": "app601-02:0000000HQEK6A",
+     "kind": "DECISION",
+     "content": "연결 풀 상한을 임시 완충책으로 80으로 올립니다."
+    },
+    {
+     "id": "app601-02:0000000HQEK6B",
+     "kind": "QUESTION",
+     "content": "원인 쿼리 제거 가능성은 미정입니다."
+    }
+   ],
+   "edges": [],
+   "queries": [
+    {
+     "id": "app601-02:q01",
+     "kind": "ISSUE",
+     "content": "연결 풀 40개 고갈로 응답이 끊겼습니다.",
+     "utterance": "그 고갈 때문에 상한을 80으로 올리기로 하죠. 임시 완충책입니다.",
+     "relation": "SUPPORTS",
+     "targets": [
+      "app601-02:0000000HQEK6A"
+     ]
+    }
+   ]
+  },
+  {
+   "note_id": "app601-03",
+   "topic": "알림 누락 해결 결정",
+   "propositions": [
+    {
+     "id": "app601-03:0000000HQEWYS",
+     "kind": "ISSUE",
+     "content": "일시 callback timeout으로 MediPing 알림이 누락됩니다."
+    },
+    {
+     "id": "app601-03:0000000HQEWYV",
+     "kind": "STATUS_REPORT",
+     "content": "수신 거부 알림은 재시도 대상에서 제외됩니다."
+    }
+   ],
+   "edges": [],
+   "queries": [
+    {
+     "id": "app601-03:q01",
+     "kind": "DECISION",
+     "content": "timeout 알림 누락을 막으려고 30초 뒤 한 번 재시도합니다.",
+     "utterance": "그 누락을 막기 위해 timeout 뒤 30초에 한 번 재시도하기로 결정합니다.",
+     "relation": "ADDRESSES",
+     "targets": [
+      "app601-03:0000000HQEWYS"
+     ]
+    }
+   ]
+  },
+  {
+   "note_id": "app601-04",
+   "topic": "원인 미상 장애 대응",
+   "propositions": [
+    {
+     "id": "app601-04:0000000HQF6Q9",
+     "kind": "ISSUE",
+     "content": "Checkout API 502 재발 원인은 미상입니다."
+    },
+    {
+     "id": "app601-04:0000000HQF6QB",
+     "kind": "QUESTION",
+     "content": "배포 변경이 502 원인인지 미정입니다."
+    }
+   ],
+   "edges": [],
+   "queries": [
+    {
+     "id": "app601-04:q01",
+     "kind": "ACTION_ITEM",
+     "content": "소라님은 오늘 4시까지 502 조사를 위해 gateway 설정 차이를 비교합니다.",
+     "utterance": "이 502를 조사하려고 제가 오늘 4시까지 gateway 설정 차이를 비교하겠습니다.",
+     "relation": "ADDRESSES",
+     "targets": [
+      "app601-04:0000000HQF6Q9"
+     ]
+    }
+   ]
+  },
+  {
+   "note_id": "app601-05",
+   "topic": "잠금 원인과 관찰",
+   "propositions": [
+    {
+     "id": "app601-05:0000000HQFGFS",
+     "kind": "ISSUE",
+     "content": "결제 조회의 긴 잠금으로 대기 요청이 쌓였습니다."
+    },
+    {
+     "id": "app601-05:0000000HQFGFV",
+     "kind": "STATUS_REPORT",
+     "content": "별도 DB 검색 요청이 같은 시각 증가했습니다."
+    }
+   ],
+   "edges": [],
+   "queries": [
+    {
+     "id": "app601-05:q01",
+     "kind": "INSIGHT",
+     "content": "주문 번호 인덱스 부재에 따른 전체 조회가 긴 잠금의 원인입니다.",
+     "utterance": "실행 계획에 주문 번호 인덱스가 없어 전체를 읽었어요. 그게 긴 잠금 원인입니다.",
+     "relation": "EXPLAINS",
+     "targets": [
+      "app601-05:0000000HQFGFS"
+     ]
+    }
+   ]
+  },
+  {
+   "note_id": "app601-07",
+   "topic": "롤백 스크립트 진행률",
+   "propositions": [
+    {
+     "id": "app601-07:0000000HQG40S",
+     "kind": "ACTION_ITEM",
+     "content": "지원님은 이번 주 금요일까지 롤백 스크립트를 정리합니다."
+    },
+    {
+     "id": "app601-07:0000000HQG40V",
+     "kind": "ACTION_ITEM",
+     "content": "지원님이 자동화 workflow를 작성합니다."
+    }
+   ],
+   "edges": [],
+   "queries": [
+    {
+     "id": "app601-07:q01",
+     "kind": "STATUS_REPORT",
+     "content": "롤백 명령 작성은 끝났으나 검증이 남아 절반 진행입니다.",
+     "utterance": "명령 작성은 끝났고 스테이징 검증은 남아서 롤백 작업은 절반쯤입니다.",
+     "relation": "UPDATES",
+     "targets": [
+      "app601-07:0000000HQG40S"
+     ]
+    }
+   ]
+  },
+  {
+   "note_id": "app601-08",
+   "topic": "월간 요금 유지 근거",
+   "propositions": [
+    {
+     "id": "app601-08:0000000HQGDSA",
+     "kind": "STATUS_REPORT",
+     "content": "이번 달 고객센터 문의는 20건입니다."
+    },
+    {
+     "id": "app601-08:0000000HQGDSB",
+     "kind": "DECISION",
+     "content": "연간 선결제 부담에 따른 이탈을 근거로 Orbit 월간 요금제를 유지합니다."
+    }
+   ],
+   "edges": [],
+   "queries": [
+    {
+     "id": "app601-08:q01",
+     "kind": "INSIGHT",
+     "content": "체험 고객 10명 중 7명이 연간 선결제 부담으로 가입을 멈췄습니다.",
+     "utterance": "일곱 명 이탈 관찰을 근거로 Orbit 월간 요금제를 유지하겠습니다.",
+     "relation": "SUPPORTS",
+     "targets": [
+      "app601-08:0000000HQGDSB"
+     ]
+    }
+   ]
+  },
+  {
+   "note_id": "app601-09",
+   "topic": "CHALLENGES 방향 경계",
+   "propositions": [
+    {
+     "id": "app601-09:0000000HQE9DS",
+     "kind": "DECISION",
+     "content": "가격을 20% 올립니다."
+    }
+   ],
+   "edges": [],
+   "queries": [
+    {
+     "id": "app601-09:q01",
+     "kind": "INSIGHT",
+     "content": "이탈 조사에서 20% 인상 시 절반이 해지한다고 답했습니다.",
+     "utterance": "조사 결과는 가격 인상 결정에 반대 근거입니다.",
+     "relation": "CHALLENGES",
+     "targets": [
+      "app601-09:0000000HQE9DS"
+     ]
+    }
+   ]
+  }
+ ]
+}
