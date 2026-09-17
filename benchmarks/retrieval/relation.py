@@ -15,6 +15,7 @@ __all__ = [
     "allowed_target_kinds",
     "graph_neighbors",
     "load_relation_set",
+    "relation_kinds",
     "reserve_by_kind",
     "weighted_rrf",
 ]
@@ -100,6 +101,11 @@ def allowed_target_kinds(source_kind: str) -> frozenset[str]:
         if source_kind in sources
         for kind in targets
     )
+
+
+def relation_kinds() -> Mapping[str, tuple[frozenset[str], frozenset[str]]]:
+    """관계 이름 → (출발 종류, 도착 종류)입니다."""
+    return _ENDPOINTS
 
 
 def weighted_rrf(rankings: Sequence[tuple[Ranking, float]], constant: int) -> Ranking:
