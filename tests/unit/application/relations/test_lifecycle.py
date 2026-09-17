@@ -7,6 +7,7 @@ from heymoa.application.services.relations.lifecycle import (
     decide_relation,
     propose_relation,
     react_to_change,
+    rejected_evidence,
     rejudge_relation,
     withdraw_relation,
 )
@@ -39,7 +40,10 @@ def _policy(**changes: object) -> RelationPolicy:
 def _context(
     events: Sequence[RelationEvent], kinds: dict[str, ProposalKind] | None = None
 ) -> RelationContext:
-    return RelationContext(fold_relation_events(events), kinds or _KINDS, {})
+    kinds = kinds or _KINDS
+    return RelationContext(
+        fold_relation_events(events), kinds, dict.fromkeys(kinds, 1), rejected_evidence(events)
+    )
 
 
 def _seeded(*edges: RelationEdge) -> list[RelationEvent]:
@@ -105,6 +109,28 @@ def test_병합은_남는_명제로_관계를_옮깁니다() -> None:
     )
 
 
+def test_병합으로_끝점_표를_벗어나면_옮기지_않습니다() -> None:
+    kinds = {**_KINDS, "issue_survivor": ProposalKind.ISSUE}
+    events = _seeded(_IMPLEMENTS)
+    change = ObservedChange("decision", EndpointChange.MERGE, into="issue_survivor")
+    added = react_to_change(_context(events, kinds), change, _policy())
+    assert [event.type for event in added] == [RelationEventType.INVALIDATED]
+
+
+def test_기각된_병합_관계는_다시_병합해도_제안하지_않습니다() -> None:
+    moved = RelationEdge("action", "survivor", "IMPLEMENTS")
+    events = _seeded(_IMPLEMENTS)
+    change = ObservedChange("decision", EndpointChange.MERGE, into="survivor")
+    events += react_to_change(_context(events), change, _policy())
+    events.append(decide_relation(_context(events), moved, approve=False))
+    other = RelationEdge("action", "dup", "IMPLEMENTS")
+    kinds = {**_KINDS, "dup": ProposalKind.DECISION}
+    events += propose_relation(_context(events, kinds), other, "seed", _policy())
+    again = ObservedChange("dup", EndpointChange.MERGE, into="survivor")
+    added = react_to_change(_context(events, kinds), again, _policy())
+    assert [event.type for event in added] == [RelationEventType.INVALIDATED]
+
+
 def test_사람이_기각한_관계를_발화_철회가_덮지_않습니다() -> None:
     events = _seeded(_IMPLEMENTS)
     events.append(decide_relation(_context(events), _IMPLEMENTS, approve=False))
@@ -124,7 +150,9 @@ def test_사람이_승인한_관계를_재판정이_덮지_않습니다() -> Non
 
 
 def test_기각한_근거로는_다시_제안하지_않습니다() -> None:
-    context = RelationContext({}, _KINDS, {}, frozenset({(_IMPLEMENTS, "seed")}))
+    context = RelationContext(
+        {}, _KINDS, dict.fromkeys(_KINDS, 1), frozenset({(_IMPLEMENTS, "seed")})
+    )
     assert propose_relation(context, _IMPLEMENTS, "seed", _policy()) == ()
 
 

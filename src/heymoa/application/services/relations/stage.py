@@ -30,6 +30,7 @@ from heymoa.application.services.relations.lifecycle import (
 )
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import (
+    Reaction,
     RelationEdge,
     RelationEvent,
     RelationEventType,
@@ -57,9 +58,14 @@ class RelationCycle:
     kinds: Mapping[str, ProposalKind]
     """변화가 반영된 뒤 명제의 종류입니다. 새 명제와 후보가 전부 들어 있어야 합니다."""
     revisions: Mapping[str, int]
+    """변화가 반영된 뒤 명제의 판입니다. `kinds`의 명제가 전부 들어 있어야 합니다."""
     contents: Mapping[str, str]
     context: Sequence[str] = ()
     """새 명제 앞의 전사 줄입니다. 정책의 `context_lines`만큼만 보여 줍니다."""
+
+    def __post_init__(self) -> None:
+        if missing := set(self.kinds) - set(self.revisions):
+            raise ValueError(f"판이 없는 명제가 있습니다: {sorted(missing)}")
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,10 +87,11 @@ class RelationStage:
         added: list[RelationEvent] = []
         for change in cycle.changes:
             added += react_to_change(_context(cycle, history, added), change, self._policy)
+        gone = self._gone(cycle)
         rejections: list[AnswerRejection] = []
         judged = 0
         for arrival in cycle.arrivals:
-            query = self._query(cycle, arrival)
+            query = self._query(cycle, arrival, gone)
             if query is None:
                 continue
             judged += 1
@@ -96,21 +103,42 @@ class RelationStage:
                 answers,
                 cycle.kinds,
                 self._policy,
+                _open_from(arrival.proposition, _context(cycle, history, added)),
             )
             rejections += resolved.rejections
+            added += self._recheck(cycle, history, added, resolved.recheck)
             for edge in resolved.edges:
                 added += self._propose(cycle, history, added, edge, arrival.evidence)
             for held in _held_for_review(arrival.proposition, resolved.rejections):
                 added += self._hold(cycle, history, added, held, arrival.evidence)
         if added:
-            await self._ledger.append_events(cycle.note_id, added)
+            await self._ledger.append_events(cycle.note_id, len(history), added)
         return RelationCycleOutcome(tuple(added), tuple(rejections), judged)
 
-    def _query(self, cycle: RelationCycle, arrival: RelationArrival) -> RelationQuery | None:
-        kind = cycle.kinds[arrival.proposition]
-        candidates = compose_candidates(
-            arrival.proposition, kind, arrival.scope, cycle.kinds, self._policy
+    def _gone(self, cycle: RelationCycle) -> frozenset[str]:
+        """이번 cycle에 사라진 명제입니다. 새 관계의 끝점이 될 수 없습니다."""
+        closing = (Reaction.INVALIDATE, Reaction.REPOINT)
+        return frozenset(
+            change.proposition
+            for change in cycle.changes
+            if self._policy.reactions[change.change] in closing
         )
+
+    def _query(
+        self, cycle: RelationCycle, arrival: RelationArrival, gone: frozenset[str]
+    ) -> RelationQuery | None:
+        kind = cycle.kinds[arrival.proposition]
+        scope = CandidateScope(
+            *(
+                [item for item in items if item not in gone]
+                for items in (
+                    arrival.scope.cycle_group,
+                    arrival.scope.agenda_segment,
+                    arrival.scope.retrieved,
+                )
+            )
+        )
+        candidates = compose_candidates(arrival.proposition, kind, scope, cycle.kinds, self._policy)
         questions = build_questions(kind, candidates, cycle.kinds, self._policy)
         if not questions:
             return None
@@ -133,6 +161,18 @@ class RelationStage:
         evidence: str,
     ) -> tuple[RelationEvent, ...]:
         return propose_relation(_context(cycle, history, added), edge, evidence, self._policy)
+
+    def _recheck(
+        self,
+        cycle: RelationCycle,
+        history: Sequence[RelationEvent],
+        added: Sequence[RelationEvent],
+        edges: Sequence[RelationEdge],
+    ) -> list[RelationEvent]:
+        context = _context(cycle, history, added)
+        return [
+            context.event(RelationEventType.FLAGGED, edge, reason="PAIR_OVERLAP") for edge in edges
+        ]
 
     def _hold(
         self,
@@ -158,6 +198,14 @@ def _context(
     return RelationContext(
         fold_relation_events(events), cycle.kinds, cycle.revisions, rejected_evidence(events)
     )
+
+
+def _open_from(source: str, context: RelationContext) -> dict[str, frozenset[str]]:
+    kinds: dict[str, set[str]] = {}
+    for edge, state in context.states.items():
+        if edge.source == source and not state.status.is_closed():
+            kinds.setdefault(edge.target, set()).add(edge.kind)
+    return {target: frozenset(found) for target, found in kinds.items()}
 
 
 def _held_for_review(source: str, rejections: Sequence[AnswerRejection]) -> list[RelationEdge]:

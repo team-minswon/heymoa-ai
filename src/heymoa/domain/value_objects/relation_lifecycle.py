@@ -132,7 +132,8 @@ def fold_relation_events(events: Iterable[RelationEvent]) -> dict[RelationEdge, 
 
     Raises:
         RelationHistoryError: 제안 전에 다른 사건이 오거나, 사람이 판단한 관계의 상태를 AI 사건이
-            바꾸려 하거나, 닫힌 관계에 제안 없이 사건이 올 때입니다.
+            바꾸려 하거나, 닫힌 관계에 제안 없이 사건이 오거나, 무효가 된 관계를 사람이 판단할
+            때입니다. 사람은 기각·철회된 관계를 다시 판단할 수 있습니다.
     """
     states: dict[RelationEdge, RelationState] = {}
     for event in events:
@@ -148,6 +149,8 @@ def _fold(current: RelationState | None, event: RelationEvent) -> RelationState:
     if event.type is RelationEventType.DIFF_FOR_REVIEW:
         return current
     if event.type.is_human_decision():
+        if current.status is RelationStatus.INVALID:
+            raise RelationHistoryError(f"무효가 된 관계는 판단할 수 없습니다: {event.edge}")
         return _decide(current, event)
     if current.status.is_closed():
         raise RelationHistoryError(f"닫힌 관계에 {event.type} 이 왔습니다: {event.edge}")

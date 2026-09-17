@@ -61,3 +61,13 @@ def test_가리킬_수_없는_검색_결과는_검색_칸을_차지하지_않습
     scope = CandidateScope([], [], ["insight", "far-0"])
     policy = _policy(retrieval_candidates=1)
     assert compose_candidates("new", ProposalKind.ACTION_ITEM, scope, _KINDS, policy) == ("far-0",)
+
+
+def test_가까운_범위가_상한을_넘어도_검색_몫은_남깁니다() -> None:
+    near = [f"far-{index}" for index in range(10)]
+    scope = CandidateScope(near, [], ["far-15", "far-16"])
+    policy = _policy(max_candidates=5, retrieval_candidates=2)
+    assert compose_candidates("new", ProposalKind.ACTION_ITEM, scope, _KINDS, policy)[-2:] == (
+        "far-15",
+        "far-16",
+    )

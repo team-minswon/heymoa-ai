@@ -38,17 +38,22 @@ def build_relation_schema(
 def parse_relation_answers(
     body: object, questions: Sequence[RelationQuestion]
 ) -> dict[str, list[int]]:
-    """구조화 출력의 질문 칸 → 후보 번호입니다.
+    """구조화 출력의 질문 칸을 관계 종류 → 후보 번호로 옮깁니다.
 
     Raises:
-        RelationJudgeError: 객체가 아니거나 칸이 빠졌거나 번호가 정수로 읽히지 않을 때입니다.
+        RelationJudgeError: 객체가 아니거나, 칸이 빠졌거나, 번호가 스키마의 숫자 문자열이 아닐 때입니다.
     """
     if not isinstance(body, Mapping):
         raise RelationJudgeError(f"관계 응답이 객체가 아닙니다: {type(body).__name__}")
-    try:
-        return {
-            question.rule.field: [int(number) for number in body[question.rule.field]]
-            for question in questions
-        }
-    except (KeyError, TypeError, ValueError) as error:
-        raise RelationJudgeError(f"관계 응답을 읽지 못했습니다: {type(error).__name__}") from error
+    return {
+        question.relation: _numbers(body.get(question.rule.field), question.rule.field)
+        for question in questions
+    }
+
+
+def _numbers(values: object, field: str) -> list[int]:
+    if not isinstance(values, list) or not all(
+        isinstance(value, str) and value.isdecimal() for value in values
+    ):
+        raise RelationJudgeError(f"관계 응답의 {field} 칸이 번호 목록이 아닙니다")
+    return [int(value) for value in values]

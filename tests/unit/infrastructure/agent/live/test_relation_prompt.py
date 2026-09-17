@@ -40,6 +40,12 @@ def test_응답의_번호를_정수로_읽습니다() -> None:
     assert parse_relation_answers(
         {"addresses": [], "implements": ["1"]}, _questions(["d1", "i1"])
     ) == {
-        "addresses": [],
-        "implements": [1],
+        "ADDRESSES": [],
+        "IMPLEMENTS": [1],
     }
+
+
+@pytest.mark.parametrize("value", [[1], [True], ["1.9"], "1"])
+def test_스키마의_숫자_문자열이_아닌_번호는_읽지_않습니다(value: object) -> None:
+    with pytest.raises(RelationJudgeError):
+        parse_relation_answers({"addresses": [], "implements": value}, _questions(["d1", "i1"]))

@@ -8,6 +8,7 @@ from heymoa.application.interfaces.relations import (
     RelationJudge,
     RelationJudgeError,
     RelationLedger,
+    RelationLedgerConflictError,
 )
 from heymoa.application.services.relations.candidates import CandidateScope
 from heymoa.application.services.relations.lifecycle import ObservedChange
@@ -33,8 +34,14 @@ _KINDS = {
     "insight": ProposalKind.INSIGHT,
     "decision": ProposalKind.DECISION,
     "action": ProposalKind.ACTION_ITEM,
+    "other": ProposalKind.DECISION,
 }
-_CONTENTS = {"insight": "캐시가 느립니다", "decision": "캐시를 바꿉니다", "action": "캐시 교체"}
+_CONTENTS = {
+    "insight": "캐시가 느립니다",
+    "decision": "캐시를 바꿉니다",
+    "action": "캐시 교체",
+    "other": "캐시를 유지합니다",
+}
 _SUPPORTS = RelationEdge("insight", "decision", "SUPPORTS")
 
 
@@ -46,7 +53,11 @@ class _Ledger(RelationLedger):
     async def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
         return tuple(self.events)
 
-    async def append_events(self, note_id: Tsid, events: Sequence[RelationEvent]) -> None:
+    async def append_events(
+        self, note_id: Tsid, expected_length: int, events: Sequence[RelationEvent]
+    ) -> None:
+        if expected_length != len(self.events):
+            raise RelationLedgerConflictError
         self.appends += 1
         self.events += events
 
@@ -72,7 +83,7 @@ def _arrival(proposition: str = "insight", cycle: Sequence[str] = ("decision",))
 def _cycle(
     arrivals: Sequence[RelationArrival] = (), changes: Sequence[ObservedChange] = ()
 ) -> RelationCycle:
-    return RelationCycle(_NOTE, arrivals, changes, _KINDS, {}, _CONTENTS)
+    return RelationCycle(_NOTE, arrivals, changes, _KINDS, dict.fromkeys(_KINDS, 1), _CONTENTS)
 
 
 async def _run(
@@ -84,7 +95,7 @@ async def _run(
 
 async def test_답한_관계를_제안으로_이력에_덧붙입니다() -> None:
     ledger = _Ledger()
-    states = await _run(ledger, _Judge({"supports": [1]}), _cycle([_arrival()]))
+    states = await _run(ledger, _Judge({"SUPPORTS": [1]}), _cycle([_arrival()]))
     assert states == {_SUPPORTS: RelationStatus.PROPOSED}
 
 
@@ -96,13 +107,13 @@ async def test_후보가_없으면_판정을_부르지_않습니다() -> None:
 
 async def test_덧붙일_사건이_없으면_이력에_쓰지_않습니다() -> None:
     ledger = _Ledger()
-    await _run(ledger, _Judge({"supports": []}), _cycle([_arrival()]))
+    await _run(ledger, _Judge({"SUPPORTS": []}), _cycle([_arrival()]))
     assert ledger.appends == 0
 
 
 async def test_겹침을_못_정한_관계는_재확인으로_보냅니다() -> None:
     ledger = _Ledger()
-    await _run(ledger, _Judge({"supports": [1], "challenges": [1]}), _cycle([_arrival()]))
+    await _run(ledger, _Judge({"SUPPORTS": [1], "CHALLENGES": [1]}), _cycle([_arrival()]))
     flagged = fold_relation_events(ledger.events)
     assert all(state.needs_recheck for state in flagged.values()) and len(flagged) == 2
 
@@ -112,14 +123,14 @@ async def test_사람이_기각한_관계는_같은_근거로_다시_제안하�
         RelationEvent(RelationEventType.ASSERTED, _SUPPORTS, Actor.AI, 1, 1, "u1"),
         RelationEvent(RelationEventType.REJECTED, _SUPPORTS, Actor.USER, 1, 1),
     ]
-    states = await _run(_Ledger(history), _Judge({"supports": [1]}), _cycle([_arrival()]))
+    states = await _run(_Ledger(history), _Judge({"SUPPORTS": [1]}), _cycle([_arrival()]))
     assert states == {_SUPPORTS: RelationStatus.REJECTED}
 
 
 async def test_판정이_실패하면_끝점_반응도_쓰지_않습니다() -> None:
     history = [RelationEvent(RelationEventType.ASSERTED, _SUPPORTS, Actor.AI, 1, 1, "u0")]
     ledger = _Ledger(history)
-    cycle = _cycle([_arrival()], [ObservedChange("decision", EndpointChange.DELETE)])
+    cycle = _cycle([_arrival()], [ObservedChange("decision", EndpointChange.CORRECT)])
     with pytest.raises(RelationJudgeError):
         await _run(ledger, _Judge(RelationJudgeError("모양")), cycle)
     assert ledger.appends == 0
@@ -129,8 +140,40 @@ async def test_끝점_변화에_반응한_뒤_새_관계를_제안합니다() ->
     history = [RelationEvent(RelationEventType.ASSERTED, _SUPPORTS, Actor.AI, 1, 1, "u0")]
     ledger = _Ledger(history)
     cycle = _cycle([_arrival("action")], [ObservedChange("insight", EndpointChange.DELETE)])
-    states = await _run(ledger, _Judge({"implements": [1]}), cycle)
+    states = await _run(ledger, _Judge({"IMPLEMENTS": [1]}), cycle)
     assert states == {
         _SUPPORTS: RelationStatus.INVALID,
         RelationEdge("action", "decision", "IMPLEMENTS"): RelationStatus.PROPOSED,
     }
+
+
+async def test_같은_cycle에_삭제된_명제에는_새_관계를_붙이지_않습니다() -> None:
+    judge = _Judge({"IMPLEMENTS": [1]})
+    cycle = _cycle([_arrival("action")], [ObservedChange("decision", EndpointChange.DELETE)])
+    await _run(_Ledger(), judge, cycle)
+    assert judge.queries == []
+
+
+async def test_기존_관계와_겹쳐_보류하면_기존_관계도_재확인합니다() -> None:
+    history = [RelationEvent(RelationEventType.ASSERTED, _SUPPORTS, Actor.AI, 1, 1, "u0")]
+    ledger = _Ledger(history)
+    await _run(ledger, _Judge({"CHALLENGES": [1]}), _cycle([_arrival()]))
+    assert fold_relation_events(ledger.events)[_SUPPORTS].needs_recheck
+
+
+async def test_읽은_뒤_이력이_늘었으면_쓰지_않습니다() -> None:
+    class _Racing(_Ledger):
+        async def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
+            loaded = await super().load_events(note_id)
+            self.events.append(
+                RelationEvent(RelationEventType.ASSERTED, _SUPPORTS, Actor.AI, 1, 1, "race")
+            )
+            return loaded
+
+    with pytest.raises(RelationLedgerConflictError):
+        await _run(_Racing(), _Judge({"SUPPORTS": [1]}), _cycle([_arrival()]))
+
+
+def test_판이_빠진_명제가_있으면_cycle을_만들_수_없습니다() -> None:
+    with pytest.raises(ValueError, match="판"):
+        RelationCycle(_NOTE, (), (), _KINDS, {}, _CONTENTS)

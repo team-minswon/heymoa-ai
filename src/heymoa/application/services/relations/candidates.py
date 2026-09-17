@@ -31,17 +31,21 @@ def compose_candidates(
     kinds: Mapping[str, ProposalKind],
     policy: RelationPolicy,
 ) -> tuple[str, ...]:
-    """가까운 범위 전부와 검색 상위를 합쳐, 출발 종류가 가리킬 수 있는 명제만 남깁니다."""
+    """가까운 범위 전부와 검색 상위를 합쳐, 출발 종류가 가리킬 수 있는 명제만 남깁니다.
+
+    가까운 범위가 전체 상한을 넘으면 가까운 범위를 자르고 검색 몫은 남깁니다. 검색이 다른
+    안건·승인 기억을 보는 유일한 통로라서입니다.
+    """
     allowed = policy.targets_of(source_kind)
 
     def eligible(items: Sequence[str]) -> list[str]:
         return [item for item in items if item != source and kinds[item] in allowed]
 
-    retrieved = eligible(scope.retrieved)[: policy.retrieval_candidates]
-    ordered = dict.fromkeys(
-        (*eligible(scope.cycle_group), *eligible(scope.agenda_segment), *retrieved)
-    )
-    return tuple(ordered)[: policy.max_candidates]
+    near = list(dict.fromkeys((*eligible(scope.cycle_group), *eligible(scope.agenda_segment))))
+    retrieved = [item for item in eligible(scope.retrieved) if item not in near][
+        : min(policy.retrieval_candidates, policy.max_candidates)
+    ]
+    return (*near[: policy.max_candidates - len(retrieved)], *retrieved)
 
 
 def build_questions(

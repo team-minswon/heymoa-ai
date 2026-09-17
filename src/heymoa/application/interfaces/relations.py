@@ -5,7 +5,7 @@ from heymoa.application.dto.relations import RelationQuery
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.relation_lifecycle import RelationEvent
 
-__all__ = ["RelationJudge", "RelationJudgeError", "RelationLedger"]
+__all__ = ["RelationJudge", "RelationJudgeError", "RelationLedger", "RelationLedgerConflictError"]
 
 
 class RelationLedger(ABC):
@@ -18,7 +18,22 @@ class RelationLedger(ABC):
     async def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]: ...
 
     @abstractmethod
-    async def append_events(self, note_id: Tsid, events: Sequence[RelationEvent]) -> None: ...
+    async def append_events(
+        self, note_id: Tsid, expected_length: int, events: Sequence[RelationEvent]
+    ) -> None:
+        """사건 묶음을 전부 덧붙이거나 하나도 덧붙이지 않습니다.
+
+        Args:
+            expected_length: 부르는 쪽이 읽은 이력 길이입니다. 그사이 다른 cycle이 덧붙였으면
+                쓰지 않습니다.
+
+        Raises:
+            RelationLedgerConflictError: 저장된 이력 길이가 `expected_length`와 다를 때입니다.
+        """
+
+
+class RelationLedgerConflictError(Exception):
+    """읽은 뒤 다른 쪽이 이력을 덧붙였습니다. 이력을 다시 읽고 cycle을 다시 돌립니다."""
 
 
 class RelationJudgeError(Exception):
@@ -28,7 +43,7 @@ class RelationJudgeError(Exception):
 class RelationJudge(ABC):
     @abstractmethod
     async def judge_relations(self, query: RelationQuery) -> Mapping[str, Sequence[int]]:
-        """질문 칸(`RelationRule.field`) → 그 질문 안에서 1부터 매긴 후보 번호입니다.
+        """관계 종류 → 그 질문 안에서 1부터 매긴 후보 번호입니다.
 
         번호가 후보 범위 안인지는 보장하지 않습니다. 걸러내는 것은 부르는 쪽입니다.
 

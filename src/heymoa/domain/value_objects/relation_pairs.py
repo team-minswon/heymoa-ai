@@ -30,7 +30,8 @@ class PairPolicy:
     def __post_init__(self) -> None:
         if len(self.kinds) < 2:
             raise ValueError("겹침 정책은 관계 종류 둘 이상에 겁니다")
-        if (self.resolution is PairResolution.PREFER) != (self.keep in self.kinds):
+        prefers = self.resolution is PairResolution.PREFER
+        if (prefers and self.keep not in self.kinds) or (not prefers and self.keep is not None):
             raise ValueError("PREFER 에만 keep 이 있고, keep 은 겹친 종류 중 하나입니다")
 
     def applies(self, kinds: frozenset[str], target_kind: ProposalKind) -> bool:

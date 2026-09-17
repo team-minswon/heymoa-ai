@@ -33,6 +33,8 @@ class AnswerRejection:
 class ResolvedAnswers:
     edges: tuple[RelationEdge, ...]
     rejections: tuple[AnswerRejection, ...]
+    recheck: tuple[RelationEdge, ...] = ()
+    """새 답과 겹쳐 겹침 정책이 남기지 않은 기존 열린 관계입니다. 재확인으로 보냅니다."""
 
 
 def resolve_answers(
@@ -42,17 +44,20 @@ def resolve_answers(
     answers: Mapping[str, Sequence[int]],
     kinds: Mapping[str, ProposalKind],
     policy: RelationPolicy,
+    existing: Mapping[str, frozenset[str]] | None = None,
 ) -> ResolvedAnswers:
-    """질문 칸의 번호를 관계로 바꾸고 끝점·자기 관계·겹침 정책을 적용합니다.
+    """질문의 번호를 관계로 바꾸고 끝점·자기 관계·겹침 정책을 적용합니다.
 
     Args:
-        answers: 관계 칸(`RelationRule.field`) → 그 질문 안에서 1부터 매긴 후보 번호입니다.
-            답이 없는 칸은 관계 없음으로 봅니다.
+        answers: 관계 종류 → 그 질문 안에서 1부터 매긴 후보 번호입니다.
+            답이 없는 관계는 관계 없음으로 봅니다.
+        existing: 도착 명제 → 이 출발 명제에서 이미 열려 있는 관계 종류입니다. 겹침 정책은
+            새 답과 기존 관계를 합쳐 판단합니다.
     """
     pairs: list[tuple[str, str]] = []
     rejections: list[AnswerRejection] = []
     for question in questions:
-        for number in answers.get(question.rule.field, ()):
+        for number in answers.get(question.relation, ()):
             if not 1 <= number <= len(question.candidates):
                 rejections.append(
                     AnswerRejection(RejectionReason.UNKNOWN_CANDIDATE, question.relation, None)
@@ -64,8 +69,8 @@ def resolve_answers(
                 rejections.append(AnswerRejection(reason, question.relation, target))
                 continue
             pairs.append((question.relation, target))
-    edges, held = _apply_pair_policies(source, dict.fromkeys(pairs), kinds, policy)
-    return ResolvedAnswers(edges, (*rejections, *held))
+    resolved = _apply_pair_policies(source, pairs, kinds, policy, existing or {})
+    return ResolvedAnswers(resolved.edges, (*rejections, *resolved.rejections), resolved.recheck)
 
 
 def _invalid(
@@ -85,28 +90,29 @@ def _invalid(
 
 def _apply_pair_policies(
     source: str,
-    pairs: Mapping[tuple[str, str], None],
+    pairs: Sequence[tuple[str, str]],
     kinds: Mapping[str, ProposalKind],
     policy: RelationPolicy,
-) -> tuple[tuple[RelationEdge, ...], tuple[AnswerRejection, ...]]:
+    existing: Mapping[str, frozenset[str]],
+) -> ResolvedAnswers:
     by_target: dict[str, list[str]] = {}
-    for relation, target in pairs:
+    for relation, target in dict.fromkeys(pairs):
         by_target.setdefault(target, []).append(relation)
     edges: list[RelationEdge] = []
     rejections: list[AnswerRejection] = []
-    for target, relations in by_target.items():
+    recheck: list[RelationEdge] = []
+    for target, new in by_target.items():
+        old = sorted(existing.get(target, frozenset()) - set(new))
+        relations = [*new, *old]
         if len(relations) == 1:
-            edges.append(RelationEdge(source, target, relations[0]))
+            edges.append(RelationEdge(source, target, new[0]))
             continue
         decision = policy.pair_policy_for(frozenset(relations), kinds[target])
         kept, reason = _resolve_overlap(relations, decision.resolution, decision.keep)
-        edges += [RelationEdge(source, target, relation) for relation in kept]
-        rejections += [
-            AnswerRejection(reason, relation, target)
-            for relation in relations
-            if relation not in kept
-        ]
-    return tuple(edges), tuple(rejections)
+        edges += [RelationEdge(source, target, kind) for kind in new if kind in kept]
+        rejections += [AnswerRejection(reason, kind, target) for kind in new if kind not in kept]
+        recheck += [RelationEdge(source, target, kind) for kind in old if kind not in kept]
+    return ResolvedAnswers(tuple(edges), tuple(rejections), tuple(recheck))
 
 
 def _resolve_overlap(

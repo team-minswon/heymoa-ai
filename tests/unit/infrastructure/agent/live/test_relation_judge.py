@@ -50,8 +50,8 @@ async def test_구조화_출력의_번호를_돌려줍니다() -> None:
     assert await _judge(
         {"parsed": {"addresses": [], "implements": ["1"]}, "parsing_error": None}
     ) == {
-        "addresses": [],
-        "implements": [1],
+        "ADDRESSES": [],
+        "IMPLEMENTS": [1],
     }
 
 

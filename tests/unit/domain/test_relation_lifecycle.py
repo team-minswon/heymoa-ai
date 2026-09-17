@@ -100,3 +100,15 @@ def test_자기_자신과의_관계는_만들_수_없습니다() -> None:
 def test_승인을_AI가_내면_만들_수_없습니다() -> None:
     with pytest.raises(ValueError, match="사람만"):
         RelationEvent(RelationEventType.APPROVED, _EDGE, Actor.AI, 1, 1)
+
+
+def test_무효가_된_관계는_사람이_판단할_수_없습니다() -> None:
+    with pytest.raises(RelationHistoryError):
+        _fold(RelationEventType.ASSERTED, RelationEventType.INVALIDATED, RelationEventType.APPROVED)
+
+
+def test_사람은_철회된_관계를_다시_승인할_수_있습니다() -> None:
+    assert (
+        _fold(RelationEventType.ASSERTED, RelationEventType.WITHDRAWN, RelationEventType.APPROVED)
+        is RelationStatus.APPROVED
+    )

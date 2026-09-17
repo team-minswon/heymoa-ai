@@ -38,6 +38,7 @@ class RelationContext:
     states: Mapping[RelationEdge, RelationState]
     kinds: Mapping[str, ProposalKind]
     revisions: Mapping[str, int]
+    """명제 → 현재 판입니다. 사건에 걸리는 명제는 전부 들어 있어야 합니다."""
     rejected_evidence: frozenset[tuple[RelationEdge, str]] = frozenset()
     """사람이 기각한 관계와 그때의 근거입니다. 같은 근거로는 다시 제안하지 않습니다."""
 
@@ -55,8 +56,8 @@ class RelationContext:
             type_,
             edge,
             actor,
-            self.revisions.get(edge.source, 1),
-            self.revisions.get(edge.target, 1),
+            self.revisions[edge.source],
+            self.revisions[edge.target],
             reason,
             keep,
             origin,
@@ -160,12 +161,13 @@ def _react(
                 type_, edge, reason=f"{change.change}:{'FITS' if fits else 'ENDPOINT_KIND'}"
             )
         ]
-    return _repoint(context, edge, change)
+    return _repoint(context, edge, change, policy)
 
 
 def _repoint(
-    context: RelationContext, edge: RelationEdge, change: ObservedChange
+    context: RelationContext, edge: RelationEdge, change: ObservedChange, policy: RelationPolicy
 ) -> list[RelationEvent]:
+    """원래 관계를 무효로 하고, 옮긴 관계가 끝점 표에 맞고 기각된 적 없을 때만 새로 제안합니다."""
     if change.into is None:
         raise ValueError("병합에는 남는 명제가 필요합니다")
     source = change.into if edge.source == change.proposition else edge.source
@@ -175,7 +177,9 @@ def _repoint(
         return events
     moved = RelationEdge(source, target, edge.kind)
     current = context.states.get(moved)
-    if current is None or current.status.is_closed():
+    fits = policy.accepts(moved.kind, context.kinds[source], context.kinds[target])
+    rejected = (moved, "MERGED") in context.rejected_evidence
+    if fits and not rejected and (current is None or current.status.is_closed()):
         events.append(
             context.event(RelationEventType.ASSERTED, moved, reason="MERGED", origin=edge)
         )

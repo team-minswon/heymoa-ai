@@ -21,6 +21,7 @@ from heymoa.domain.value_objects.relation_lifecycle import (
     RelationEdge,
     RelationEvent,
     RelationState,
+    RelationStatus,
     fold_relation_events,
 )
 
@@ -79,9 +80,12 @@ class EdgeLedger:
             self.events.append(withdraw_relation(self._context(), edge, evidence))
 
     def decide(self, edge: RelationEdge, approve: bool) -> None:
-        self.events.append(decide_relation(self._context(), edge, approve))
+        """검토 화면은 무효가 된 관계를 내보이지 않습니다."""
+        if self.states()[edge].status is not RelationStatus.INVALID:
+            self.events.append(decide_relation(self._context(), edge, approve))
 
     def _context(self) -> RelationContext:
+        revisions = {item: self._revisions.get(item, 1) for item in self._kinds}
         return RelationContext(
-            self.states(), self._kinds, self._revisions, rejected_evidence(self.events)
+            self.states(), self._kinds, revisions, rejected_evidence(self.events)
         )
