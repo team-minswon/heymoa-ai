@@ -1235,3 +1235,26 @@ INSIGHT 정의의 마지막 문장을 지운 자리에 INSIGHT 가 도로 나왔
 **확인 대기 (정의)**: 기한 없는 담당 확정을 무엇으로 낼 것인가.
 ① `ACTION_ITEM` 의 「언제까지」를 선택으로 바꾼다 ② 선행 제안 없는 확정을 `DECISION` 으로
 받는다 ③ 지금대로 버린다. **완료 보고·보류와 같은 자리의 빈칸이다** — 실험으로 못 정한다.
+
+### 70. 요구사항 셋 중 둘만 재고 「구조가 닫혔다」고 적었다 (2026-09-19)
+
+목표는 「호출 2회 안에서 명제 생성·분류·**의미 관계**」다. 그런데 러너가
+`classifier.classify` **하나만** 부르고 있었다. 관계는 둘째 호출인데
+(`application/services/relations/stage.py` 의 `RelationStage.run`) 한 번도 안 돌았다.
+
+골든 셋에도 관계 기대가 없다. `expect/*.json` 의 키는 `coverage`·`events`·`final`·
+`forbid`·`why` 뿐이다 — 다른 lane 의 셋에는 `relations` 키가 있는데 실시간 셋에는 없다.
+
+벤치마크 하네스도 마찬가지다. `benchmarks/assembly.py` 가 `classifier` 와 `shortlist` 만
+조립하고 관계 단계를 안 만든다.
+
+`container/lanes.py:130` 의 `_relations` 를 그대로 따라 러너에 붙였다 — 원장만 메모리
+대역이다. 조각 셋 7 건에서 관계 사건 2 건이 나온다.
+
+**검사**: 요구사항이 셋이면 **셋을 다 재는지 먼저 확인한다.** 「구조가 닫혔다」를 적기 전에
+요구사항 목록과 측정 목록을 나란히 놓는다. 실시간 lane 의 그래프는
+`build-context → retrieve → invoke-model → validate-resolve` 로 **호출이 하나**이고,
+그 사실이 `classifier.py` 의 docstring 에 「호출이 하나라 call 은 상수입니다」로 적혀 있었다.
+
+**확인 대기 (라벨 체계)**: 실시간 골든 셋에 관계 기대를 어떻게 적을 것인가. 지금은
+관계가 나왔는지만 셀 수 있고 **맞는지는 못 잰다.**
