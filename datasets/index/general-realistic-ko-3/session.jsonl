@@ -1,0 +1,3 @@
+{"session_id": "gen-latency", "dataset": "general-live-ko", "meeting_type": "synthetic_product", "speaker_state": "NAMED", "utterance_count": 30, "expected_events": 5}
+{"session_id": "gen-onboarding", "dataset": "general-live-ko", "meeting_type": "synthetic_product", "speaker_state": "NAMED", "utterance_count": 28, "expected_events": 5}
+{"session_id": "gen-support", "dataset": "general-live-ko", "meeting_type": "synthetic_product", "speaker_state": "NAMED", "utterance_count": 26, "expected_events": 3}
