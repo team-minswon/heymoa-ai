@@ -67,6 +67,18 @@ relations:
     holds: 결정한 내용을 행동으로 옮기는 할 일입니다.
     not_holds: 같은 주제의 별도 작업이나 조사 작업은 아닙니다.
 
+  BELONGS_TO:
+    field: belongs_to
+    priority: 7
+    sources: [DECISION, ACTION_ITEM, ISSUE, STATUS_REPORT, INSIGHT, QUESTION]
+    targets: [AGENDA]
+    max_targets: 1
+    definition: 출발 명제가 도착 안건에서 다뤄진 내용입니다.
+    counter_example: 같은 낱말이 나왔을 뿐 다른 주제를 다루면 그 안건의 내용이 아닙니다.
+    question: 이 명제가 다뤄진 안건은 무엇입니까?
+    holds: 그 안건을 논의하다 나온 내용입니다. 안건이 묻는 것에 답하거나 그 범위 안의 결정·문제·진행입니다.
+    not_holds: 같은 제품이나 사람을 언급했을 뿐 그 안건의 논의가 아니면 아닙니다.
+
   UPDATES:
     field: updates
     priority: 2

@@ -48,10 +48,11 @@ async def _judge(envelope: dict[str, Any]) -> object:
 
 async def test_구조화_출력의_번호를_돌려줍니다() -> None:
     assert await _judge(
-        {"parsed": {"addresses": [], "implements": ["1"]}, "parsing_error": None}
+        {"parsed": {"addresses": [], "implements": ["1"], "belongs_to": []}, "parsing_error": None}
     ) == {
         "ADDRESSES": [],
         "IMPLEMENTS": [1],
+        "BELONGS_TO": [],
     }
 
 
@@ -61,7 +62,9 @@ async def test_해석_오류를_판정_오류로_옮깁니다() -> None:
 
 
 async def test_캐시_키가_호출에_실립니다() -> None:
-    model = _Model({"parsed": {"addresses": [], "implements": []}, "parsing_error": None})
+    model = _Model(
+        {"parsed": {"addresses": [], "implements": [], "belongs_to": []}, "parsing_error": None}
+    )
     await LiveRelationJudge(cast(BaseChatModel, model), "gpt/low", _POLICY).judge_relations(
         _query()
     )

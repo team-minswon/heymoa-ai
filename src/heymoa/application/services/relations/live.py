@@ -1,7 +1,10 @@
 """실시간 cycle의 스냅샷을 관계 단계의 입력으로 옮깁니다.
 
 새 명제는 server가 적용한 뒤에야 식별자를 갖습니다. 그래서 이번 배치가 아니라 **직전 배치가
-세운 명제**가 이번 cycle의 도착입니다. 안건 구간은 아직 없어 비웁니다(PRO-50).
+세운 명제**가 이번 cycle의 도착입니다.
+
+**안건은 후보 자리를 따로 받습니다.** 검색 몫에 섞으면 회의가 길어질수록 밀려나는데, 안건은 명제가
+어디에 속하는지를 묻는 유일한 뼈대라 밀리면 소속이 끊깁니다.
 
 검색 축은 아직 붙이지 않았습니다. 그 밖의 후보는 최근 근거 순으로 채웁니다 — 실시간 분류가 쓰는
 선별 색인을 관계에도 쓰는 것이 다음 자리입니다.
@@ -16,6 +19,7 @@ from heymoa.application.policies.relations import RelationPolicy
 from heymoa.application.services.relations.candidates import CandidateScope
 from heymoa.application.services.relations.endpoints import observe_changes
 from heymoa.application.services.relations.stage import RelationArrival, RelationCycle
+from heymoa.domain.value_objects.proposal import ProposalKind
 
 __all__ = ["build_relation_cycle"]
 
@@ -54,14 +58,19 @@ def _arrivals(
         return ()
     latest = max(created)
     arrived = [item for item in open_proposals if item.created_sequence == latest]
+    agendas = [item for item in open_proposals if item.kind is ProposalKind.AGENDA]
     others = sorted(
-        (item for item in open_proposals if item.created_sequence != latest),
+        (
+            item
+            for item in open_proposals
+            if item.created_sequence != latest and item.kind is not ProposalKind.AGENDA
+        ),
         key=lambda item: item.last_evidence_sequence,
         reverse=True,
     )
     scope = CandidateScope(
         tuple(item.id.to_string() for item in arrived),
-        (),
+        tuple(item.id.to_string() for item in agendas),
         tuple(item.id.to_string() for item in others)[: policy.retrieval_candidates],
     )
     return tuple(_arrival(item, scope) for item in arrived)

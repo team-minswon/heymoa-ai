@@ -51,7 +51,9 @@ def test_질문마다_도착_종류가_맞는_후보만_묶습니다() -> None:
     questions = build_questions(
         ProposalKind.ACTION_ITEM, ["same-cycle", "same-segment"], _KINDS, _policy()
     )
-    assert {question.relation: question.candidates for question in questions} == {
+    assert {
+        question.relation: question.candidates for question in questions if question.candidates
+    } == {
         "ADDRESSES": ("same-segment",),
         "IMPLEMENTS": ("same-cycle",),
     }
