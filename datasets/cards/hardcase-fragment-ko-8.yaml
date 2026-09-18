@@ -11,9 +11,9 @@ group_keys:
 - domain
 - polarity
 license: 내부 합성. 재배포 제한 없음
-name: hardcase-fragment-ko-4
+name: hardcase-fragment-ko-8
 redistributable: true
-size: 4
+size: 8
 source: 실제 회의 본문을 쓰지 않았습니다. 운영 덤프에서 표지의 분포만 로컬 SQL 로 읽고, 같은 구조의 합성 발화를 새로 썼습니다.
 tier: bronze
 unit: session
