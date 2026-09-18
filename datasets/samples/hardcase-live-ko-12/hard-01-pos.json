@@ -1,0 +1,63 @@
+{
+  "dataset": "hardcase-live-ko",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "진행자",
+    "나래",
+    "검토자",
+    "다온",
+    "서린"
+  ],
+  "session_id": "hard-01-pos",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "진행자",
+      "text": "결제 승인 건 보겠습니다.",
+      "finalized_after_ms": 4000
+    },
+    {
+      "sequence": 2,
+      "speaker": "검토자",
+      "text": "결제 승인이 밀리면 재시도를 세 번 겁니다",
+      "finalized_after_ms": 8000
+    },
+    {
+      "sequence": 3,
+      "speaker": "다온",
+      "text": "지난주 트래픽이 두 배가 되면서 커넥션이 모자랐습니다",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 4,
+      "speaker": "서린",
+      "text": "다음 달까지 키를 교체하기로 합니다",
+      "finalized_after_ms": 16000
+    },
+    {
+      "sequence": 5,
+      "speaker": "진행자",
+      "text": "배치 주기를 10분으로 줄이기로 했습니다",
+      "finalized_after_ms": 20000
+    },
+    {
+      "sequence": 6,
+      "speaker": "나래",
+      "text": "이번 배포는 금요일에 나갑니다",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 7,
+      "speaker": "검토자",
+      "text": "10분 뒤 재개 시점에 배포를 시작합니다",
+      "finalized_after_ms": 28000
+    },
+    {
+      "sequence": 8,
+      "speaker": "다온",
+      "text": "10분 주기 전환은 예정대로 갑니다",
+      "finalized_after_ms": 32000
+    }
+  ]
+}
