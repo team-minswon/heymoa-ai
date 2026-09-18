@@ -1,0 +1,794 @@
+{
+ "session_id": "long-01",
+ "events": [
+  {
+   "at_sequence": 5,
+   "kind": "INSIGHT",
+   "must_mention": [
+    "오후",
+    "1.8초"
+   ],
+   "basis": "prompts.yml 항목의 종류 INSIGHT — 관찰·비교·분석으로 도출해 명시적으로 단정한 원인·제약"
+  },
+  {
+   "at_sequence": 8,
+   "kind": "ISSUE",
+   "must_mention": [
+    "색인",
+    "배치"
+   ],
+   "basis": "prompts.yml 항목의 종류 ISSUE — 지금 있는 문제·막힘"
+  },
+  {
+   "at_sequence": 18,
+   "kind": "DECISION",
+   "must_mention": [
+    "색인",
+    "분리"
+   ],
+   "basis": "prompts.yml 항목의 종류 DECISION — 제안을 받아들이는 말이 BATCH 에 있음"
+  },
+  {
+   "at_sequence": 20,
+   "kind": "ACTION_ITEM",
+   "must_mention": [
+    "내일"
+   ],
+   "basis": "prompts.yml 항목의 종류 ACTION_ITEM — 누가 무엇을 언제까지, 담당이 발화에 명시"
+  },
+  {
+   "at_sequence": 22,
+   "kind": "STATUS_REPORT",
+   "must_mention": [
+    "적중률",
+    "78%"
+   ],
+   "basis": "prompts.yml 항목의 종류 STATUS_REPORT — 확인된 진행·결과"
+  },
+  {
+   "at_sequence": 35,
+   "kind": "INSIGHT",
+   "must_mention": [
+    "4시간",
+    "12시간"
+   ],
+   "basis": "prompts.yml 항목의 종류 INSIGHT — 관찰·비교·분석으로 도출해 명시적으로 단정한 원인·제약"
+  },
+  {
+   "at_sequence": 40,
+   "kind": "ISSUE",
+   "must_mention": [
+    "인덱스"
+   ],
+   "basis": "prompts.yml 항목의 종류 ISSUE — 지금 있는 문제·막힘"
+  },
+  {
+   "at_sequence": 46,
+   "kind": "DECISION",
+   "must_mention": [
+    "인덱스",
+    "이관"
+   ],
+   "basis": "prompts.yml 항목의 종류 DECISION — 제안을 받아들이는 말이 BATCH 에 있음"
+  },
+  {
+   "at_sequence": 48,
+   "kind": "ACTION_ITEM",
+   "must_mention": [
+    "화요일"
+   ],
+   "basis": "prompts.yml 항목의 종류 ACTION_ITEM — 누가 무엇을 언제까지, 담당이 발화에 명시"
+  },
+  {
+   "at_sequence": 51,
+   "kind": "STATUS_REPORT",
+   "must_mention": [
+    "캐시",
+    "한 건도 없"
+   ],
+   "basis": "prompts.yml 항목의 종류 STATUS_REPORT — 확인된 진행·결과"
+  },
+  {
+   "at_sequence": 64,
+   "kind": "INSIGHT",
+   "must_mention": [
+    "약관 동의",
+    "네 배"
+   ],
+   "basis": "prompts.yml 항목의 종류 INSIGHT — 관찰·비교·분석으로 도출해 명시적으로 단정한 원인·제약"
+  },
+  {
+   "at_sequence": 66,
+   "kind": "ISSUE",
+   "must_mention": [
+    "약관",
+    "스크롤"
+   ],
+   "basis": "prompts.yml 항목의 종류 ISSUE — 지금 있는 문제·막힘"
+  },
+  {
+   "at_sequence": 73,
+   "kind": "DECISION",
+   "must_mention": [
+    "약관",
+    "펼"
+   ],
+   "basis": "prompts.yml 항목의 종류 DECISION — 제안을 받아들이는 말이 BATCH 에 있음"
+  },
+  {
+   "at_sequence": 74,
+   "kind": "ACTION_ITEM",
+   "must_mention": [
+    "금요일"
+   ],
+   "basis": "prompts.yml 항목의 종류 ACTION_ITEM — 누가 무엇을 언제까지, 담당이 발화에 명시"
+  },
+  {
+   "at_sequence": 76,
+   "kind": "STATUS_REPORT",
+   "must_mention": [
+    "재발송",
+    "0건"
+   ],
+   "basis": "prompts.yml 항목의 종류 STATUS_REPORT — 확인된 진행·결과"
+  },
+  {
+   "at_sequence": 91,
+   "kind": "STATUS_REPORT",
+   "must_mention": [
+    "14건",
+    "2건"
+   ],
+   "basis": "prompts.yml 항목의 종류 STATUS_REPORT — 확인된 진행·결과"
+  },
+  {
+   "at_sequence": 94,
+   "kind": "ISSUE",
+   "must_mention": [
+    "세션"
+   ],
+   "basis": "prompts.yml 항목의 종류 ISSUE — 지금 있는 문제·막힘"
+  },
+  {
+   "at_sequence": 107,
+   "kind": "DECISION",
+   "must_mention": [
+    "양쪽",
+    "지우"
+   ],
+   "basis": "prompts.yml 항목의 종류 DECISION — 제안을 받아들이는 말이 BATCH 에 있음"
+  },
+  {
+   "at_sequence": 109,
+   "kind": "ACTION_ITEM",
+   "must_mention": [
+    "오늘"
+   ],
+   "basis": "prompts.yml 항목의 종류 ACTION_ITEM — 누가 무엇을 언제까지, 담당이 발화에 명시"
+  },
+  {
+   "at_sequence": 119,
+   "kind": "INSIGHT",
+   "must_mention": [
+    "비밀번호",
+    "절반"
+   ],
+   "basis": "prompts.yml 항목의 종류 INSIGHT — 관찰·비교·분석으로 도출해 명시적으로 단정한 원인·제약"
+  },
+  {
+   "at_sequence": 123,
+   "kind": "ISSUE",
+   "must_mention": [
+    "만료"
+   ],
+   "basis": "prompts.yml 항목의 종류 ISSUE — 지금 있는 문제·막힘"
+  },
+  {
+   "at_sequence": 129,
+   "kind": "STATUS_REPORT",
+   "must_mention": [
+    "분류",
+    "82%"
+   ],
+   "basis": "prompts.yml 항목의 종류 STATUS_REPORT — 확인된 진행·결과"
+  }
+ ],
+ "forbid": [
+  {
+   "from_sequence": 1,
+   "to_sequence": 1,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 2,
+   "to_sequence": 2,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 3,
+   "to_sequence": 3,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 4,
+   "to_sequence": 4,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 6,
+   "to_sequence": 6,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 7,
+   "to_sequence": 7,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 9,
+   "to_sequence": 9,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 10,
+   "to_sequence": 10,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 11,
+   "to_sequence": 11,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 12,
+   "to_sequence": 12,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 13,
+   "to_sequence": 13,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 14,
+   "to_sequence": 14,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 15,
+   "to_sequence": 15,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 16,
+   "to_sequence": 16,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 17,
+   "to_sequence": 17,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 19,
+   "to_sequence": 19,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 21,
+   "to_sequence": 21,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 23,
+   "to_sequence": 23,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 24,
+   "to_sequence": 24,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 25,
+   "to_sequence": 25,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 26,
+   "to_sequence": 26,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 27,
+   "to_sequence": 27,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 28,
+   "to_sequence": 28,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 29,
+   "to_sequence": 29,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 30,
+   "to_sequence": 30,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 31,
+   "to_sequence": 31,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 32,
+   "to_sequence": 32,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 33,
+   "to_sequence": 33,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 34,
+   "to_sequence": 34,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 36,
+   "to_sequence": 36,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 37,
+   "to_sequence": 37,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 38,
+   "to_sequence": 38,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 39,
+   "to_sequence": 39,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 41,
+   "to_sequence": 41,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 42,
+   "to_sequence": 42,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 43,
+   "to_sequence": 43,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 44,
+   "to_sequence": 44,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 45,
+   "to_sequence": 45,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 47,
+   "to_sequence": 47,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 49,
+   "to_sequence": 49,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 50,
+   "to_sequence": 50,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 52,
+   "to_sequence": 52,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 53,
+   "to_sequence": 53,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 54,
+   "to_sequence": 54,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 55,
+   "to_sequence": 55,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 56,
+   "to_sequence": 56,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 57,
+   "to_sequence": 57,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 58,
+   "to_sequence": 58,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 59,
+   "to_sequence": 59,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 60,
+   "to_sequence": 60,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 61,
+   "to_sequence": 61,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 62,
+   "to_sequence": 62,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 63,
+   "to_sequence": 63,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 65,
+   "to_sequence": 65,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 67,
+   "to_sequence": 67,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 68,
+   "to_sequence": 68,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 69,
+   "to_sequence": 69,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 70,
+   "to_sequence": 70,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 71,
+   "to_sequence": 71,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 72,
+   "to_sequence": 72,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 75,
+   "to_sequence": 75,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 77,
+   "to_sequence": 77,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 78,
+   "to_sequence": 78,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 79,
+   "to_sequence": 79,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 80,
+   "to_sequence": 80,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 81,
+   "to_sequence": 81,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 82,
+   "to_sequence": 82,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 83,
+   "to_sequence": 83,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 84,
+   "to_sequence": 84,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 85,
+   "to_sequence": 85,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 86,
+   "to_sequence": 86,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 87,
+   "to_sequence": 87,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 88,
+   "to_sequence": 88,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 89,
+   "to_sequence": 89,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 90,
+   "to_sequence": 90,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 92,
+   "to_sequence": 92,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 93,
+   "to_sequence": 93,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 95,
+   "to_sequence": 95,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 96,
+   "to_sequence": 96,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 97,
+   "to_sequence": 97,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 98,
+   "to_sequence": 98,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 99,
+   "to_sequence": 99,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 100,
+   "to_sequence": 100,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 101,
+   "to_sequence": 101,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 102,
+   "to_sequence": 102,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 103,
+   "to_sequence": 103,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 104,
+   "to_sequence": 104,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 105,
+   "to_sequence": 105,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 106,
+   "to_sequence": 106,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 108,
+   "to_sequence": 108,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 110,
+   "to_sequence": 110,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 111,
+   "to_sequence": 111,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 112,
+   "to_sequence": 112,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 113,
+   "to_sequence": 113,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 114,
+   "to_sequence": 114,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 115,
+   "to_sequence": 115,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 116,
+   "to_sequence": 116,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 117,
+   "to_sequence": 117,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 118,
+   "to_sequence": 118,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 120,
+   "to_sequence": 120,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 121,
+   "to_sequence": 121,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 122,
+   "to_sequence": 122,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 124,
+   "to_sequence": 124,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 125,
+   "to_sequence": 125,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 126,
+   "to_sequence": 126,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 127,
+   "to_sequence": 127,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 128,
+   "to_sequence": 128,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 130,
+   "to_sequence": 130,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 131,
+   "to_sequence": 131,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 132,
+   "to_sequence": 132,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 133,
+   "to_sequence": 133,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 134,
+   "to_sequence": 134,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 135,
+   "to_sequence": 135,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 136,
+   "to_sequence": 136,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 137,
+   "to_sequence": 137,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 138,
+   "to_sequence": 138,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 139,
+   "to_sequence": 139,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 140,
+   "to_sequence": 140,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 141,
+   "to_sequence": 141,
+   "reject_unexpected": true
+  }
+ ],
+ "why": "안건 다섯을 이어 붙인 한 회의입니다. 명제가 쌓여 후보 슬롯 상한(12)이 물리는 자리를 봅니다."
+}

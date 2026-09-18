@@ -1,0 +1,871 @@
+{
+ "dataset": "general-long-ko",
+ "meeting_type": "synthetic_product",
+ "participants": [
+  "가온",
+  "나래",
+  "다온",
+  "도하",
+  "라온",
+  "미르",
+  "보라",
+  "새봄",
+  "시우",
+  "아름",
+  "윤슬",
+  "지호",
+  "하람",
+  "한결",
+  "해솔"
+ ],
+ "session_id": "long-01",
+ "speaker_state": "NAMED",
+ "utterances": [
+  {
+   "sequence": 1,
+   "speaker": "라온",
+   "text": "다들 들어오셨죠?",
+   "finalized_after_ms": 3000
+  },
+  {
+   "sequence": 2,
+   "speaker": "보라",
+   "text": "네.",
+   "finalized_after_ms": 6000
+  },
+  {
+   "sequence": 3,
+   "speaker": "다온",
+   "text": "네 있습니다.",
+   "finalized_after_ms": 9000
+  },
+  {
+   "sequence": 4,
+   "speaker": "라온",
+   "text": "오늘은 검색 응답 시간 얘기부터 하겠습니다.",
+   "finalized_after_ms": 12000
+  },
+  {
+   "sequence": 5,
+   "speaker": "보라",
+   "text": "제가 지난주에 p95를 계속 봤는데요, 평일 오후 2시에서 4시 사이에만 1.8초까지 올라가고 나머지 시간대는 600밀리초 아래입니다. 트래픽은 그 시간대가 특별히 높지 않았어요.",
+   "finalized_after_ms": 15000
+  },
+  {
+   "sequence": 6,
+   "speaker": "다온",
+   "text": "트래픽이 아니면 뭘까요?",
+   "finalized_after_ms": 18000
+  },
+  {
+   "sequence": 7,
+   "speaker": "보라",
+   "text": "배치가 겹칩니다.",
+   "finalized_after_ms": 21000
+  },
+  {
+   "sequence": 8,
+   "speaker": "보라",
+   "text": "색인 재생성 배치가 매일 오후 2시에 돌고 그게 같은 디스크를 씁니다.",
+   "finalized_after_ms": 24000
+  },
+  {
+   "sequence": 9,
+   "speaker": "라온",
+   "text": "아.",
+   "finalized_after_ms": 27000
+  },
+  {
+   "sequence": 10,
+   "speaker": "라온",
+   "text": "그건 몰랐네요.",
+   "finalized_after_ms": 30000
+  },
+  {
+   "sequence": 11,
+   "speaker": "다온",
+   "text": "배치를 밤으로 옮기면 되지 않나요? 새벽 3시쯤이면 트래픽도 없을 텐데요.",
+   "finalized_after_ms": 33000
+  },
+  {
+   "sequence": 12,
+   "speaker": "보라",
+   "text": "옮길 수는 있는데 그러면 낮에 올라온 문서가 다음 날까지 검색이 안 됩니다. 영업팀에서 그거 때문에 전에 한 번 컴플레인이 왔었어요.",
+   "finalized_after_ms": 36000
+  },
+  {
+   "sequence": 13,
+   "speaker": "다온",
+   "text": "음 그렇군요.",
+   "finalized_after_ms": 39000
+  },
+  {
+   "sequence": 14,
+   "speaker": "라온",
+   "text": "그럼 디스크를 나누는 쪽은요? 색인 배치만 별도 볼륨을 쓰게 하면 안 되나요?",
+   "finalized_after_ms": 42000
+  },
+  {
+   "sequence": 15,
+   "speaker": "보라",
+   "text": "그게 제일 깔끔합니다. 배치 일정도 안 건드리고 영업팀 요구도 그대로 맞출 수 있어요.",
+   "finalized_after_ms": 45000
+  },
+  {
+   "sequence": 16,
+   "speaker": "다온",
+   "text": "비용은 얼마나 늘까요?",
+   "finalized_after_ms": 48000
+  },
+  {
+   "sequence": 17,
+   "speaker": "보라",
+   "text": "월 12만원 정도요.",
+   "finalized_after_ms": 51000
+  },
+  {
+   "sequence": 18,
+   "speaker": "라온",
+   "text": "그 정도면 괜찮네요. 색인 배치를 별도 볼륨으로 분리하는 걸로 하겠습니다.",
+   "finalized_after_ms": 54000
+  },
+  {
+   "sequence": 19,
+   "speaker": "보라",
+   "text": "네. 볼륨을 나눠도 색인 배치 자체가 느린 건 그대로라서, 그건 따로 봐야 합니다. 지금 전체 재생성에 40분쯤 걸립니다.",
+   "finalized_after_ms": 57000
+  },
+  {
+   "sequence": 20,
+   "speaker": "다온",
+   "text": "인프라 티켓은 제가 내일까지 올리겠습니다.",
+   "finalized_after_ms": 60000
+  },
+  {
+   "sequence": 21,
+   "speaker": "라온",
+   "text": "감사합니다. 제가 예전에 비슷한 걸 보긴 했는데 그때는 손을 못 댔습니다.",
+   "finalized_after_ms": 63000
+  },
+  {
+   "sequence": 22,
+   "speaker": "보라",
+   "text": "그리고 지난주에 올린 캐시 키 정규화는 배포됐고, 캐시 적중률이 61%에서 78%로 올라갔습니다. 일주일 치 평균으로 본 값입니다.",
+   "finalized_after_ms": 66000
+  },
+  {
+   "sequence": 23,
+   "speaker": "라온",
+   "text": "오 많이 올랐네요.",
+   "finalized_after_ms": 69000
+  },
+  {
+   "sequence": 24,
+   "speaker": "다온",
+   "text": "좋습니다.",
+   "finalized_after_ms": 72000
+  },
+  {
+   "sequence": 25,
+   "speaker": "다온",
+   "text": "혹시 나머지 22%는 어떤 건가요? 특정 질의 유형이 몰려 있는지 궁금합니다.",
+   "finalized_after_ms": 75000
+  },
+  {
+   "sequence": 26,
+   "speaker": "보라",
+   "text": "대부분 첫 조회입니다.",
+   "finalized_after_ms": 78000
+  },
+  {
+   "sequence": 27,
+   "speaker": "라온",
+   "text": "그건 어쩔 수 없죠. 첫 조회까지 캐시하려면 미리 채워둬야 하는데, 뭘 채울지 모르는 상태에서 채우면 대부분 안 쓰이고 메모리만 먹습니다.",
+   "finalized_after_ms": 81000
+  },
+  {
+   "sequence": 28,
+   "speaker": "다온",
+   "text": "그렇죠.",
+   "finalized_after_ms": 84000
+  },
+  {
+   "sequence": 29,
+   "speaker": "보라",
+   "text": "네.",
+   "finalized_after_ms": 87000
+  },
+  {
+   "sequence": 30,
+   "speaker": "라온",
+   "text": "그럼 다음 안건으로 넘어가겠습니다.",
+   "finalized_after_ms": 90000
+  },
+  {
+   "sequence": 31,
+   "speaker": "윤슬",
+   "text": "시작하죠.",
+   "finalized_after_ms": 93000
+  },
+  {
+   "sequence": 32,
+   "speaker": "도하",
+   "text": "네.",
+   "finalized_after_ms": 96000
+  },
+  {
+   "sequence": 33,
+   "speaker": "새봄",
+   "text": "네 들립니다.",
+   "finalized_after_ms": 99000
+  },
+  {
+   "sequence": 34,
+   "speaker": "윤슬",
+   "text": "구 주문 테이블 이관 얘기입니다.",
+   "finalized_after_ms": 102000
+  },
+  {
+   "sequence": 35,
+   "speaker": "도하",
+   "text": "지난 주말에 스테이징에서 전체를 한 번 돌려봤는데요, 1200만 행 옮기는 데 4시간 10분 걸렸습니다. 운영은 데이터가 세 배라 그대로면 12시간이 넘습니다.",
+   "finalized_after_ms": 105000
+  },
+  {
+   "sequence": 36,
+   "speaker": "새봄",
+   "text": "12시간은 무리인데요.",
+   "finalized_after_ms": 108000
+  },
+  {
+   "sequence": 37,
+   "speaker": "윤슬",
+   "text": "점검 창이 몇 시간이죠?",
+   "finalized_after_ms": 111000
+  },
+  {
+   "sequence": 38,
+   "speaker": "도하",
+   "text": "네 시간입니다.",
+   "finalized_after_ms": 114000
+  },
+  {
+   "sequence": 39,
+   "speaker": "새봄",
+   "text": "음.",
+   "finalized_after_ms": 117000
+  },
+  {
+   "sequence": 40,
+   "speaker": "도하",
+   "text": "병목은 인덱스입니다. 옮기면서 인덱스를 같이 만드니까 행마다 갱신이 들어가는데, 인덱스를 나중에 한 번에 만들면 훨씬 빠릅니다.",
+   "finalized_after_ms": 120000
+  },
+  {
+   "sequence": 41,
+   "speaker": "윤슬",
+   "text": "아 그렇죠.",
+   "finalized_after_ms": 123000
+  },
+  {
+   "sequence": 42,
+   "speaker": "새봄",
+   "text": "그럼 나중에 만들면 되겠네요.",
+   "finalized_after_ms": 126000
+  },
+  {
+   "sequence": 43,
+   "speaker": "도하",
+   "text": "대신 그동안은 조회가 느립니다.",
+   "finalized_after_ms": 129000
+  },
+  {
+   "sequence": 44,
+   "speaker": "윤슬",
+   "text": "점검 중이면 상관없죠.",
+   "finalized_after_ms": 132000
+  },
+  {
+   "sequence": 45,
+   "speaker": "새봄",
+   "text": "그러네요.",
+   "finalized_after_ms": 135000
+  },
+  {
+   "sequence": 46,
+   "speaker": "윤슬",
+   "text": "인덱스는 이관이 끝난 뒤에 한 번에 만드는 걸로 하겠습니다.",
+   "finalized_after_ms": 138000
+  },
+  {
+   "sequence": 47,
+   "speaker": "도하",
+   "text": "네.",
+   "finalized_after_ms": 141000
+  },
+  {
+   "sequence": 48,
+   "speaker": "도하",
+   "text": "제가 다음 주 화요일까지 스크립트를 고쳐서 다시 측정하겠습니다.",
+   "finalized_after_ms": 144000
+  },
+  {
+   "sequence": 49,
+   "speaker": "새봄",
+   "text": "측정할 때 운영 크기로 해주세요.",
+   "finalized_after_ms": 147000
+  },
+  {
+   "sequence": 50,
+   "speaker": "도하",
+   "text": "네 그렇게 하겠습니다.",
+   "finalized_after_ms": 150000
+  },
+  {
+   "sequence": 51,
+   "speaker": "윤슬",
+   "text": "그리고 지난달에 올린 주문 조회 API 캐시는 지금 2주째 돌고 있고, 그동안 캐시 불일치로 들어온 문의는 한 건도 없었습니다.",
+   "finalized_after_ms": 153000
+  },
+  {
+   "sequence": 52,
+   "speaker": "새봄",
+   "text": "잘 돌고 있네요. 제가 그때 걱정했던 건 캐시가 오래된 값을 주는 거였는데 그건 안 났나 보네요.",
+   "finalized_after_ms": 156000
+  },
+  {
+   "sequence": 53,
+   "speaker": "도하",
+   "text": "다행입니다.",
+   "finalized_after_ms": 159000
+  },
+  {
+   "sequence": 54,
+   "speaker": "새봄",
+   "text": "혹시 이관하는 동안 쓰기는 어떻게 하나요? 점검 중이라도 결제 웹훅은 들어올 텐데요.",
+   "finalized_after_ms": 162000
+  },
+  {
+   "sequence": 55,
+   "speaker": "도하",
+   "text": "그건 큐에 쌓아뒀다가 끝나고 흘립니다.",
+   "finalized_after_ms": 165000
+  },
+  {
+   "sequence": 56,
+   "speaker": "새봄",
+   "text": "아 네.",
+   "finalized_after_ms": 168000
+  },
+  {
+   "sequence": 57,
+   "speaker": "윤슬",
+   "text": "그 부분은 다음에 따로 보시죠.",
+   "finalized_after_ms": 171000
+  },
+  {
+   "sequence": 58,
+   "speaker": "도하",
+   "text": "네.",
+   "finalized_after_ms": 174000
+  },
+  {
+   "sequence": 59,
+   "speaker": "윤슬",
+   "text": "오늘은 여기까지입니다.",
+   "finalized_after_ms": 177000
+  },
+  {
+   "sequence": 60,
+   "speaker": "지호",
+   "text": "시작할게요.",
+   "finalized_after_ms": 180000
+  },
+  {
+   "sequence": 61,
+   "speaker": "나래",
+   "text": "네.",
+   "finalized_after_ms": 183000
+  },
+  {
+   "sequence": 62,
+   "speaker": "해솔",
+   "text": "잠시만요, 소리 괜찮나요?",
+   "finalized_after_ms": 186000
+  },
+  {
+   "sequence": 63,
+   "speaker": "지호",
+   "text": "잘 들려요.",
+   "finalized_after_ms": 189000
+  },
+  {
+   "sequence": 64,
+   "speaker": "지호",
+   "text": "지난주에 온보딩 이탈을 봤는데요, 3단계 약관 동의에서 빠지는 비율이 다른 단계의 네 배였습니다. 단계별로 나눠서 보니까 그 화면 하나만 튀더라고요.",
+   "finalized_after_ms": 192000
+  },
+  {
+   "sequence": 65,
+   "speaker": "나래",
+   "text": "네 배면 큰데요.",
+   "finalized_after_ms": 195000
+  },
+  {
+   "sequence": 66,
+   "speaker": "지호",
+   "text": "원인은 스크롤이었습니다. 약관 전문을 끝까지 내려야 버튼이 활성화되는데, 모바일에서 그 스크롤이 안쪽 영역에 걸려서 손가락으로는 안 내려갑니다.",
+   "finalized_after_ms": 198000
+  },
+  {
+   "sequence": 67,
+   "speaker": "해솔",
+   "text": "음.",
+   "finalized_after_ms": 201000
+  },
+  {
+   "sequence": 68,
+   "speaker": "해솔",
+   "text": "그거 저도 겪었어요. 지난달에 제 폰으로 가입해보다가 똑같이 막혔습니다.",
+   "finalized_after_ms": 204000
+  },
+  {
+   "sequence": 69,
+   "speaker": "나래",
+   "text": "재현되나요?",
+   "finalized_after_ms": 207000
+  },
+  {
+   "sequence": 70,
+   "speaker": "지호",
+   "text": "iOS 사파리에서만요.",
+   "finalized_after_ms": 210000
+  },
+  {
+   "sequence": 71,
+   "speaker": "해솔",
+   "text": "그럼 안쪽 스크롤을 없애고 전문을 페이지에 그냥 펼치는 게 어떨까요? 페이지가 길어지긴 하는데 적어도 막히진 않으니까 이탈은 잡힐 것 같습니다.",
+   "finalized_after_ms": 213000
+  },
+  {
+   "sequence": 72,
+   "speaker": "나래",
+   "text": "그게 낫겠네요.",
+   "finalized_after_ms": 216000
+  },
+  {
+   "sequence": 73,
+   "speaker": "지호",
+   "text": "약관 전문은 안쪽 스크롤 없이 페이지에 펼치는 걸로 확정합니다.",
+   "finalized_after_ms": 219000
+  },
+  {
+   "sequence": 74,
+   "speaker": "해솔",
+   "text": "제가 이번 주 금요일까지 해서 스테이징에 올려두겠습니다.",
+   "finalized_after_ms": 222000
+  },
+  {
+   "sequence": 75,
+   "speaker": "나래",
+   "text": "좋아요. 저도 전에 그런 걸로 해보자는 얘기는 했었는데 그때는 결론이 안 났었어요.",
+   "finalized_after_ms": 225000
+  },
+  {
+   "sequence": 76,
+   "speaker": "지호",
+   "text": "그리고 지난번에 얘기한 이메일 인증 재발송 건은 어제 배포가 나갔고, 오늘 오전까지 재발송 실패가 0건입니다. 로그도 같이 봤는데 큐에 쌓인 것도 없었어요.",
+   "finalized_after_ms": 228000
+  },
+  {
+   "sequence": 77,
+   "speaker": "해솔",
+   "text": "오 잘됐네요.",
+   "finalized_after_ms": 231000
+  },
+  {
+   "sequence": 78,
+   "speaker": "나래",
+   "text": "그 건은 닫아도 될 것 같은데요. 실패가 0이면 더 볼 게 없지 않나요?",
+   "finalized_after_ms": 234000
+  },
+  {
+   "sequence": 79,
+   "speaker": "지호",
+   "text": "일단 일주일만 더 보죠.",
+   "finalized_after_ms": 237000
+  },
+  {
+   "sequence": 80,
+   "speaker": "해솔",
+   "text": "네. 그리고 이탈 지표는 지금 일 단위로만 보고 있는데, 이런 건 시간대별로 봐야 배포 직후 영향이 보입니다. 지금 대시보드로는 배포 전후를 못 가릅니다.",
+   "finalized_after_ms": 240000
+  },
+  {
+   "sequence": 81,
+   "speaker": "지호",
+   "text": "그건 맞는 지적이네요.",
+   "finalized_after_ms": 243000
+  },
+  {
+   "sequence": 82,
+   "speaker": "나래",
+   "text": "저는 다음 주에 휴가라서, 인수인계는 문서로 남겨둘게요. 지금 보고 있는 이탈 대시보드 쿼리가 좀 복잡해서 그것부터 정리하려고 합니다.",
+   "finalized_after_ms": 246000
+  },
+  {
+   "sequence": 83,
+   "speaker": "지호",
+   "text": "네 그렇게 해주세요.",
+   "finalized_after_ms": 249000
+  },
+  {
+   "sequence": 84,
+   "speaker": "해솔",
+   "text": "아 그리고 디자인 쪽에서 버튼 색을 바꾸고 싶다는 얘기가 있었는데, 이번 스프린트에 넣을지는 아직 안 정했어요. 다음에 다시 보면 될 것 같습니다.",
+   "finalized_after_ms": 252000
+  },
+  {
+   "sequence": 85,
+   "speaker": "지호",
+   "text": "그러죠.",
+   "finalized_after_ms": 255000
+  },
+  {
+   "sequence": 86,
+   "speaker": "나래",
+   "text": "네.",
+   "finalized_after_ms": 258000
+  },
+  {
+   "sequence": 87,
+   "speaker": "지호",
+   "text": "오늘은 여기까지 하겠습니다.",
+   "finalized_after_ms": 261000
+  },
+  {
+   "sequence": 88,
+   "speaker": "한결",
+   "text": "보안 점검 결과부터 보겠습니다.",
+   "finalized_after_ms": 264000
+  },
+  {
+   "sequence": 89,
+   "speaker": "미르",
+   "text": "네.",
+   "finalized_after_ms": 267000
+  },
+  {
+   "sequence": 90,
+   "speaker": "아름",
+   "text": "네.",
+   "finalized_after_ms": 270000
+  },
+  {
+   "sequence": 91,
+   "speaker": "미르",
+   "text": "외부 점검에서 나온 건이 총 14건인데요, 높음이 2건이고 나머지는 낮음입니다. 높음 2건은 둘 다 관리자 페이지 쪽입니다.",
+   "finalized_after_ms": 273000
+  },
+  {
+   "sequence": 92,
+   "speaker": "한결",
+   "text": "어떤 건가요?",
+   "finalized_after_ms": 276000
+  },
+  {
+   "sequence": 93,
+   "speaker": "미르",
+   "text": "세션이 안 끊깁니다.",
+   "finalized_after_ms": 279000
+  },
+  {
+   "sequence": 94,
+   "speaker": "미르",
+   "text": "관리자 로그아웃을 눌러도 서버 쪽 세션이 남아 있어서, 그 쿠키를 다시 쓰면 들어와집니다.",
+   "finalized_after_ms": 282000
+  },
+  {
+   "sequence": 95,
+   "speaker": "아름",
+   "text": "어.",
+   "finalized_after_ms": 285000
+  },
+  {
+   "sequence": 96,
+   "speaker": "아름",
+   "text": "그건 좀 큰데요.",
+   "finalized_after_ms": 288000
+  },
+  {
+   "sequence": 97,
+   "speaker": "한결",
+   "text": "언제부터였나요?",
+   "finalized_after_ms": 291000
+  },
+  {
+   "sequence": 98,
+   "speaker": "미르",
+   "text": "작년 개편 때부터인 것 같습니다.",
+   "finalized_after_ms": 294000
+  },
+  {
+   "sequence": 99,
+   "speaker": "아름",
+   "text": "로그를 보면 실제로 그렇게 들어온 흔적은 없나요?",
+   "finalized_after_ms": 297000
+  },
+  {
+   "sequence": 100,
+   "speaker": "미르",
+   "text": "찾아봤는데 없었습니다.",
+   "finalized_after_ms": 300000
+  },
+  {
+   "sequence": 101,
+   "speaker": "한결",
+   "text": "다행이네요.",
+   "finalized_after_ms": 303000
+  },
+  {
+   "sequence": 102,
+   "speaker": "미르",
+   "text": "고치는 건 어렵지 않습니다. 로그아웃에서 서버 세션을 지우면 되는데, 지금 세션 저장소가 두 벌이라 양쪽을 다 지워야 합니다.",
+   "finalized_after_ms": 306000
+  },
+  {
+   "sequence": 103,
+   "speaker": "아름",
+   "text": "두 벌인 이유가 있나요?",
+   "finalized_after_ms": 309000
+  },
+  {
+   "sequence": 104,
+   "speaker": "미르",
+   "text": "개편하다 남은 겁니다.",
+   "finalized_after_ms": 312000
+  },
+  {
+   "sequence": 105,
+   "speaker": "한결",
+   "text": "그럼 이번에 하나로 합치죠.",
+   "finalized_after_ms": 315000
+  },
+  {
+   "sequence": 106,
+   "speaker": "아름",
+   "text": "합치는 건 범위가 커지는데요.",
+   "finalized_after_ms": 318000
+  },
+  {
+   "sequence": 107,
+   "speaker": "한결",
+   "text": "그럼 이번엔 양쪽을 지우고, 합치는 건 따로 잡겠습니다.",
+   "finalized_after_ms": 321000
+  },
+  {
+   "sequence": 108,
+   "speaker": "미르",
+   "text": "네 그게 낫겠습니다.",
+   "finalized_after_ms": 324000
+  },
+  {
+   "sequence": 109,
+   "speaker": "아름",
+   "text": "제가 오늘 중으로 패치 올리겠습니다.",
+   "finalized_after_ms": 327000
+  },
+  {
+   "sequence": 110,
+   "speaker": "한결",
+   "text": "감사합니다. 저는 합치는 걸로 가는 게 맞다고 보는데, 이번 스프린트에 넣자는 뜻은 아닙니다.",
+   "finalized_after_ms": 330000
+  },
+  {
+   "sequence": 111,
+   "speaker": "미르",
+   "text": "낮음 12건은 대부분 헤더 설정이라 한 번에 묶어서 처리할 수 있습니다. 다만 그중 3건은 외부 라이브러리 쪽이라 버전을 올려야 합니다.",
+   "finalized_after_ms": 333000
+  },
+  {
+   "sequence": 112,
+   "speaker": "아름",
+   "text": "버전 올리는 건 회귀가 걱정되네요. 제가 저번에 올렸다가 되돌린 적이 있어서, 이번엔 붙잡고 보겠다는 걸로 말씀드리기가 어렵습니다.",
+   "finalized_after_ms": 336000
+  },
+  {
+   "sequence": 113,
+   "speaker": "한결",
+   "text": "그건 다음 스프린트에 보죠.",
+   "finalized_after_ms": 339000
+  },
+  {
+   "sequence": 114,
+   "speaker": "미르",
+   "text": "네.",
+   "finalized_after_ms": 342000
+  },
+  {
+   "sequence": 115,
+   "speaker": "한결",
+   "text": "마치겠습니다.",
+   "finalized_after_ms": 345000
+  },
+  {
+   "sequence": 116,
+   "speaker": "하람",
+   "text": "시작하겠습니다.",
+   "finalized_after_ms": 348000
+  },
+  {
+   "sequence": 117,
+   "speaker": "시우",
+   "text": "네.",
+   "finalized_after_ms": 351000
+  },
+  {
+   "sequence": 118,
+   "speaker": "가온",
+   "text": "네.",
+   "finalized_after_ms": 354000
+  },
+  {
+   "sequence": 119,
+   "speaker": "하람",
+   "text": "이번 달 문의가 지난달보다 40% 늘었는데, 분류해보니까 절반이 비밀번호 재설정입니다. 그중에서도 재설정 링크가 만료됐다는 문의가 제일 많았어요.",
+   "finalized_after_ms": 357000
+  },
+  {
+   "sequence": 120,
+   "speaker": "시우",
+   "text": "링크 유효기간이 얼마죠? 저는 30분으로 알고 있었는데 아닌가요?",
+   "finalized_after_ms": 360000
+  },
+  {
+   "sequence": 121,
+   "speaker": "하람",
+   "text": "10분입니다.",
+   "finalized_after_ms": 363000
+  },
+  {
+   "sequence": 122,
+   "speaker": "가온",
+   "text": "10분은 짧은데요.",
+   "finalized_after_ms": 366000
+  },
+  {
+   "sequence": 123,
+   "speaker": "시우",
+   "text": "메일이 늦게 도착하는 경우도 있어서, 사용자가 받았을 때 이미 만료돼 있는 일이 생깁니다. 전에 메일 지연이 5분 넘는 걸 본 적이 있어요.",
+   "finalized_after_ms": 369000
+  },
+  {
+   "sequence": 124,
+   "speaker": "하람",
+   "text": "음.",
+   "finalized_after_ms": 372000
+  },
+  {
+   "sequence": 125,
+   "speaker": "가온",
+   "text": "그럼 늘리면 되지 않나요?",
+   "finalized_after_ms": 375000
+  },
+  {
+   "sequence": 126,
+   "speaker": "시우",
+   "text": "보안 쪽 의견을 들어봐야 합니다. 유효기간은 저희가 단독으로 정하는 값이 아니라서요.",
+   "finalized_after_ms": 378000
+  },
+  {
+   "sequence": 127,
+   "speaker": "하람",
+   "text": "제가 물어볼게요. 유효기간을 늘리는 게 아니라 만료됐을 때 그 화면에서 바로 재발송할 수 있게 하는 방법도 있어서, 둘 다 같이 물어보겠습니다.",
+   "finalized_after_ms": 381000
+  },
+  {
+   "sequence": 128,
+   "speaker": "가온",
+   "text": "네.",
+   "finalized_after_ms": 384000
+  },
+  {
+   "sequence": 129,
+   "speaker": "하람",
+   "text": "그리고 지난주에 올린 문의 자동 분류는 지금 정확도가 82%이고, 오분류된 건은 전부 사람이 다시 봤습니다. 일주일 동안 놓친 건은 없었어요.",
+   "finalized_after_ms": 387000
+  },
+  {
+   "sequence": 130,
+   "speaker": "시우",
+   "text": "괜찮네요. 자동 분류를 넣기 전에는 문의 하나당 사람이 평균 40초를 분류에만 썼는데, 지금은 확인만 하니까 10초 아래입니다.",
+   "finalized_after_ms": 390000
+  },
+  {
+   "sequence": 131,
+   "speaker": "가온",
+   "text": "82%면 쓸 만합니다.",
+   "finalized_after_ms": 393000
+  },
+  {
+   "sequence": 132,
+   "speaker": "하람",
+   "text": "네.",
+   "finalized_after_ms": 396000
+  },
+  {
+   "sequence": 133,
+   "speaker": "시우",
+   "text": "오분류는 어떤 쪽이 많았나요? 특정 분류에 몰려 있으면 거기만 손보면 될 텐데요.",
+   "finalized_after_ms": 399000
+  },
+  {
+   "sequence": 134,
+   "speaker": "하람",
+   "text": "결제랑 환불이 섞입니다. 둘 다 카드 얘기로 시작해서 앞부분만 보면 구분이 안 돼요.",
+   "finalized_after_ms": 402000
+  },
+  {
+   "sequence": 135,
+   "speaker": "가온",
+   "text": "아 그럴 것 같네요. 사용자가 쓰는 말이 겹쳐서요. 카드가 안 긁힌다고 쓰면 결제 문제일 수도 있고 이미 결제된 걸 취소해달라는 뜻일 수도 있습니다.",
+   "finalized_after_ms": 405000
+  },
+  {
+   "sequence": 136,
+   "speaker": "시우",
+   "text": "그 둘은 사람이 봐도 헷갈릴 때가 있어서, 아예 한 분류로 합치고 안에서 나누는 게 나을 수도 있습니다. 지금은 첫 분류에서 갈려서 되돌리기가 번거로워요.",
+   "finalized_after_ms": 408000
+  },
+  {
+   "sequence": 137,
+   "speaker": "하람",
+   "text": "그것도 방법이네요.",
+   "finalized_after_ms": 411000
+  },
+  {
+   "sequence": 138,
+   "speaker": "가온",
+   "text": "다음에 같이 보시죠. 합치는 걸로 갈지 그대로 둘지는 데이터를 좀 더 보고 정하면 좋겠습니다.",
+   "finalized_after_ms": 414000
+  },
+  {
+   "sequence": 139,
+   "speaker": "하람",
+   "text": "네 그렇게 하겠습니다.",
+   "finalized_after_ms": 417000
+  },
+  {
+   "sequence": 140,
+   "speaker": "시우",
+   "text": "네. 제가 이번 주에 오분류 사례를 모아서 표로 만들어 볼 수는 있는데, 언제까지 드릴 수 있을지는 아직 말씀 못 드리겠습니다.",
+   "finalized_after_ms": 420000
+  },
+  {
+   "sequence": 141,
+   "speaker": "하람",
+   "text": "오늘은 여기까지입니다.",
+   "finalized_after_ms": 423000
+  }
+ ]
+}
