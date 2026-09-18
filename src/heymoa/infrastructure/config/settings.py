@@ -176,6 +176,13 @@ class RuntimeSettings(EnvSettings):
     `BLOCKED_CONTRACT` 로 서고, 회의 목록 응답이면 그 tick 이 통째로 멈춰 모든 회의가
     한 주기를 건너뜁니다."""
 
+    live_relations_enabled: bool = Field(default=False, alias="LIVE_RELATIONS_ENABLED")
+    """실시간 lane 이 명제 사이 관계를 제안하는가입니다.
+
+    **server 관계 사건 계약이 확정되기 전이라 기본은 꺼짐입니다.** 켜면 cycle 마다 판정
+    호출이 하나 더 늘고, 관계 사건이 server 이력에 쌓입니다.
+    """
+
     policy_manifest_path: Path | None = Field(default=None, alias="POLICY_MANIFEST_PATH")
     """정책 manifest 를 다른 파일로 바꿉니다. 비면 이미지에 담긴 것으로 돕니다.
 

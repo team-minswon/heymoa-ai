@@ -125,6 +125,8 @@ services:
       # 회의 하나의 응답이면 그 lane 만 BLOCKED_CONTRACT 로 서고, 회의 목록 응답이면
       # 그 tick 이 통째로 멈춰 어느 lane 도 안 바뀝니다.
       LIVE_CONTEXT_ENABLED: "true"
+      # 관계 제안까지 켭니다. server 관계 사건 이력과의 왕복은 짝에서만 보입니다.
+      LIVE_RELATIONS_ENABLED: "${LIVE_RELATIONS_ENABLED:-true}"
       CANDIDATE_FEED_INTERVAL_SECONDS: "1.0"
       # **정책은 환경변수가 아니라 manifest 로 밉니다.** 배치 문턱과 동시 실행 상한이
       # 정책으로 옮겨 가서(APP-518), 이 통로가 없으면 짝이 그 값을 못 바꿉니다.

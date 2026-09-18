@@ -159,6 +159,7 @@ async def container(
         worker = _start_live_dispatch(
             resolved.runtime,
             lambda: live_dispatch(
+                resolved,
                 policy,
                 engine,
                 server,

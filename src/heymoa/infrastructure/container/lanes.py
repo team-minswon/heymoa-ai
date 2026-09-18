@@ -95,6 +95,7 @@ __all__ = [
 
 
 def live_dispatch(
+    settings: Settings,
     policies: Policies,
     engine: AsyncEngine,
     server: httpx.AsyncClient,
@@ -120,7 +121,7 @@ def live_dispatch(
         max_concurrency=_pool_capped(
             "실시간", lane.max_concurrency, policies.database, database_capacity
         ),
-        relations=_relations(policies, server, models),
+        relations=_relations(settings, policies, server, models),
     )
     return LiveDispatchWorker(
         service,
@@ -130,10 +131,10 @@ def live_dispatch(
 
 
 def _relations(
-    policies: Policies, server: httpx.AsyncClient, models: ModelRegistry
+    settings: Settings, policies: Policies, server: httpx.AsyncClient, models: ModelRegistry
 ) -> RelationStage | None:
-    """관계 단계입니다. 정책이 꺼져 있으면 실시간 lane 은 관계를 만들지 않습니다."""
-    if not policies.relations.enabled:
+    """관계 단계입니다. 스위치가 꺼져 있으면 실시간 lane 은 관계를 만들지 않습니다."""
+    if not settings.runtime.live_relations_enabled:
         return None
     spec = policies.live.context
     judge = LiveRelationJudge(

@@ -41,6 +41,7 @@ def _limit(configured: int, pool: DatabaseSettings | None = None) -> int:
     database = pool or settings.database
     engine = create_engine(settings.database.url, database)
     worker = live_dispatch(
+        settings,
         dataclasses.replace(POLICIES, lane=lane),
         engine,
         httpx.AsyncClient(),

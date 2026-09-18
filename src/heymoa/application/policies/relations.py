@@ -55,8 +55,6 @@ class PairPolicyRule(BaseModel):
 class RelationPolicy(BaseModel):
     model_config = ConfigDict(frozen=True)
 
-    enabled: bool = False
-    """실시간 lane이 관계를 제안하는가입니다. server 관계 이력 계약이 확정되기 전의 기본은 꺼짐입니다."""
     relations: dict[str, RelationRule]
     """관계 종류 → 정의입니다. 순서가 곧 조립기가 묻는 순서입니다."""
     pair_policies: tuple[PairPolicyRule, ...] = ()
