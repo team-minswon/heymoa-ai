@@ -1254,3 +1254,25 @@ CLOSE 를 안 보고 새 `STATUS_REPORT` 를 만든다.
 
 **순서**: ① 확인 대기 3 번을 정한다 → ② 그 기준으로 조건 넷을 다시 판정한다 →
 ③ 고른 것을 학생으로 한 번 확인한다.
+
+### 전이 셋을 3 회차씩 맞춰서 다시
+
+칸 수를 맞추니(실수 90 번) 완료 조건의 효과가 선명하다.
+
+| 케이스 | 선생님 | 기준선 | 합침 ×3 | **완료 ×3** |
+|---|---|---|---|---|
+| `tr-02-complete` | `+AMEND` | `+CREATE` | `+CREATE` · `+CREATE` · `+CREATE` | **`+CORRECT` ×3** |
+| `tr-03-resolve` | `+CORRECT` | `+AMEND` | `+CREATE` · `+CORRECT` · `+CORRECT` | **`+CORRECT` ×3** |
+| `tr-02-defer` | `+AMEND` | 없음 | 없음 · `+CORRECT` · 없음 | 없음 · **`+AMEND`** · **`+AMEND`** |
+| `tr-01-defer` | `+CREATE` | `+CREATE` | `+CREATE` ×3 | `+CREATE` · `+CREATE` · **`+AMEND`** |
+| `tr-04-complete` | `+AMEND` | `+CREATE` | `+CREATE` ×3 | `+CREATE` ×3 |
+| 철회 3 · 재진술 3 | — | — | 전부 같음 | **전부 같음** |
+
+**완료·해결 두 케이스를 세 회차 모두 고친다.** 보류 하나(`tr-02-defer`)를 선생님 쪽으로
+2/3 움직인다. **철회·재진술 여섯은 안 건드린다** — 이미 맞는 자리를 안 흔드는 것이 중요하다.
+
+대가는 둘이다. `tr-01-defer` 가 한 회차 이탈하고(`+CREATE` → `+AMEND`),
+`tr-04-complete` 는 안 고쳐진다 — 그 케이스는 바탕 명제의 종류부터 선생님(`STATUS_REPORT`)과
+학생(`DECISION`)이 다르다.
+
+**전이 축에서는 완료 조건이 지금까지 중 가장 낫다.**
