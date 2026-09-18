@@ -1,0 +1,68 @@
+{
+  "session_id": "leak-confirm_q-neg",
+  "why": "평서형 확인 질문은 항목이 아니다. 하드 발화와 짝 발화는 같은 대상·같은 수치를 말하고 **양태만** 다르다. 근거: prompts.yml 「단순 정보 요청이나 이미 답을 포함한 질의는 새 명제를 만들지 않습니다」",
+  "coverage": [
+    "hardcase",
+    "leak",
+    "confirm_q",
+    "negative"
+  ],
+  "events": [],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "rule": "회의 진행 안내는 항목이 아니다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 2,
+      "rule": "맞장구는 항목이 아니다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 3,
+      "to_sequence": 3,
+      "rule": "평서형 확인 질문은 항목이 아니다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 4,
+      "to_sequence": 4,
+      "rule": "맞장구는 항목이 아니다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 5,
+      "to_sequence": 5,
+      "rule": "평서형 확인 질문은 항목이 아니다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 6,
+      "to_sequence": 6,
+      "rule": "맞장구는 항목이 아니다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 7,
+      "to_sequence": 7,
+      "rule": "평서형 확인 질문은 항목이 아니다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 8,
+      "to_sequence": 8,
+      "rule": "맞장구는 항목이 아니다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 9,
+      "to_sequence": 9,
+      "rule": "평서형 확인 질문은 항목이 아니다",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}

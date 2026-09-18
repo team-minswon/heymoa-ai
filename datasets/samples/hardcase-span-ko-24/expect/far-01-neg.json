@@ -1,0 +1,27 @@
+{
+  "session_id": "far-01-neg",
+  "why": "대상 발화는 두 판이 **글자 그대로 같다.** 정답을 가르는 것은 앞의 틀뿐이다. 거리 far: 표지가 WINDOW 밖이다 — 정보가 사라졌다",
+  "coverage": [
+    "hardcase",
+    "cross-batch",
+    "far",
+    "negative",
+    "결제 승인"
+  ],
+  "events": [],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 48,
+      "rule": "틀을 세우는 구간. 여기서는 항목을 만들지 않는다",
+      "reject_unexpected": false
+    },
+    {
+      "from_sequence": 49,
+      "to_sequence": 49,
+      "rule": "앞에서 예시로 틀을 세웠다. 이 발화는 그 예시 안이므로 항목이 아니다",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}
