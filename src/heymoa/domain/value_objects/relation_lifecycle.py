@@ -8,6 +8,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from enum import StrEnum
 
+from heymoa.domain.value_objects.change import Operation
+
 __all__ = [
     "Actor",
     "EndpointChange",
@@ -58,6 +60,11 @@ class Actor(StrEnum):
 class EndpointChange(StrEnum):
     """관계의 끝점 명제에 일어나는 변화입니다."""
 
+    @classmethod
+    def of_operation(cls, operation: Operation) -> "EndpointChange | None":
+        """원장 변경이 끝점에 주는 변화입니다. 명제를 새로 세우는 변경은 끝점 변화가 아닙니다."""
+        return _OPERATION_CHANGES.get(operation)
+
     AMEND = "AMEND"
     REAFFIRM = "REAFFIRM"
     RESOLVE = "RESOLVE"
@@ -68,6 +75,16 @@ class EndpointChange(StrEnum):
     DELETE = "DELETE"
     KIND_CHANGE = "KIND_CHANGE"
     MERGE = "MERGE"
+
+
+_OPERATION_CHANGES = {
+    Operation.AMEND: EndpointChange.AMEND,
+    Operation.CORRECT: EndpointChange.CORRECT,
+    Operation.RETRACT: EndpointChange.RETRACT,
+    Operation.RESOLVE: EndpointChange.RESOLVE,
+    Operation.REAFFIRM: EndpointChange.REAFFIRM,
+}
+"""실시간 lane의 원장 변경이 끝점에 주는 변화입니다. `CREATE`는 명제를 새로 세우므로 없습니다."""
 
 
 class Reaction(StrEnum):
