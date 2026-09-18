@@ -1,0 +1,108 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "action_item",
+    "resolve",
+    "multiple-candidates",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "품질 감사 표본 추출",
+        "최종 기준"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000172"
+    },
+    {
+      "at_sequence": 22,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 22
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "품질 감사 표본 추출",
+        "최종 기준"
+      ],
+      "must_not_mention": [],
+      "operation": "RESOLVE",
+      "proposal_id": "0000000000172",
+      "results": [
+        {
+          "citations": [
+            {
+              "role": "SUPPORTS",
+              "sequence": 22
+            }
+          ],
+          "kind": "ACTION_ITEM",
+          "must_mention": [
+            "마루",
+            "품질 감사 표본 추출",
+            "점검표",
+            "10월 6일"
+          ],
+          "must_not_mention": [
+            "10월 5일"
+          ],
+          "proposal_id": "0000000001722"
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RESOLVED",
+      "kind": "QUESTION",
+      "must_mention": [
+        "품질 감사 표본 추출",
+        "최종 기준"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000172",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "마루",
+        "품질 감사 표본 추출",
+        "점검표",
+        "10월 6일"
+      ],
+      "must_not_mention": [
+        "10월 5일"
+      ],
+      "proposal_id": "0000000001722",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
+      "to_sequence": 22
+    }
+  ],
+  "session_id": "syn-power-172",
+  "why": "multiple-candidates 맥락에서 RESOLVE와 ACTION_ITEM의 독립 paired correctness를 잽니다."
+}

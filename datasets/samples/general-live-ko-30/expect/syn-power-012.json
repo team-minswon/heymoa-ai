@@ -1,0 +1,78 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "action_item",
+    "retract",
+    "multiple-candidates",
+    "single-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "가람",
+        "품질 감사 야간 처리",
+        "점검표",
+        "10월 13일"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000012"
+    },
+    {
+      "at_sequence": 6,
+      "citations": [
+        {
+          "role": "RETRACTS",
+          "sequence": 6
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "가람",
+        "품질 감사 야간 처리",
+        "점검표",
+        "10월 13일"
+      ],
+      "must_not_mention": [],
+      "operation": "RETRACT",
+      "proposal_id": "0000000000012"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RETRACTED",
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "가람",
+        "품질 감사 야간 처리",
+        "점검표",
+        "10월 13일"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000012",
+      "status": "CLOSED"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
+      "to_sequence": 6
+    }
+  ],
+  "session_id": "syn-power-012",
+  "why": "multiple-candidates 맥락에서 RETRACT와 ACTION_ITEM의 독립 paired correctness를 잽니다."
+}
