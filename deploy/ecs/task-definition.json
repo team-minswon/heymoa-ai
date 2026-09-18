@@ -34,7 +34,9 @@
         { "name": "OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION", "value": "base2_exponential_bucket_histogram" },
         { "name": "OTEL_LOGS_EXPORTER", "value": "otlp" },
         { "name": "OTEL_PYTHON_LOG_CORRELATION", "value": "true" },
-        { "name": "OTEL_BLRP_MAX_QUEUE_SIZE", "value": "8192" }
+        { "name": "OTEL_BLRP_MAX_QUEUE_SIZE", "value": "8192" },
+        { "name": "OTEL_PYTHON_EXCLUDED_URLS", "value": "health" },
+        { "name": "OTEL_PYTHON_DISABLED_INSTRUMENTATIONS", "value": "psycopg" }
       ],
       "secrets": [
         { "name": "OTEL_EXPORTER_OTLP_HEADERS", "valueFrom": "arn:aws:secretsmanager:ap-northeast-2:110080810555:secret:heymoa/ai/prod-aqAajw:OTEL_EXPORTER_OTLP_HEADERS::" },
