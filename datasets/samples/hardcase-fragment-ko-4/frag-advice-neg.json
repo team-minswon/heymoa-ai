@@ -1,0 +1,80 @@
+{
+  "dataset": "hardcase-fragment-ko",
+  "meeting_type": "synthetic_mentoring",
+  "participants": [
+    "멘토",
+    "나래",
+    "다온",
+    "서린"
+  ],
+  "session_id": "frag-advice-neg",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "멘토",
+      "text": "이어서 보겠습니다.",
+      "finalized_after_ms": 3000
+    },
+    {
+      "sequence": 2,
+      "speaker": "멘토",
+      "text": "여러분들은 어쨌든 취업도 해야 되고,",
+      "finalized_after_ms": 6000
+    },
+    {
+      "sequence": 3,
+      "speaker": "멘토",
+      "text": "이왕이면 성장도 해야 되니까,",
+      "finalized_after_ms": 9000
+    },
+    {
+      "sequence": 4,
+      "speaker": "나래",
+      "text": "네.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 5,
+      "speaker": "멘토",
+      "text": "시행착오를 줄이는 쪽으로 가는 게 좋죠. 돌아가면 시간만 버리고요.",
+      "finalized_after_ms": 15000
+    },
+    {
+      "sequence": 6,
+      "speaker": "멘토",
+      "text": "저도 그렇게 해 왔고요.",
+      "finalized_after_ms": 18000
+    },
+    {
+      "sequence": 7,
+      "speaker": "멘토",
+      "text": "QA 자동화는 원래 다들 해보고 싶어 하는데,",
+      "finalized_after_ms": 21000
+    },
+    {
+      "sequence": 8,
+      "speaker": "멘토",
+      "text": "막상 손대면 범위가 계속 커지고,",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 9,
+      "speaker": "다온",
+      "text": "아 네네.",
+      "finalized_after_ms": 27000
+    },
+    {
+      "sequence": 10,
+      "speaker": "멘토",
+      "text": "그래서 대부분 중간에 접더라고요. 저도 예전에 그랬고요.",
+      "finalized_after_ms": 30000
+    },
+    {
+      "sequence": 11,
+      "speaker": "멘토",
+      "text": "팀마다 사정이 다르니까요.",
+      "finalized_after_ms": 33000
+    }
+  ]
+}

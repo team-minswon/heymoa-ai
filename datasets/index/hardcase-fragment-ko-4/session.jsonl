@@ -1,0 +1,4 @@
+{"session_id": "frag-general-neg", "dataset": "hardcase-fragment-ko", "meeting_type": "synthetic_mentoring", "speaker_state": "NAMED", "leak": "general", "polarity": "neg", "utterance_count": 11, "expected_events": 0}
+{"session_id": "frag-general-pos", "dataset": "hardcase-fragment-ko", "meeting_type": "synthetic_mentoring", "speaker_state": "NAMED", "leak": "general", "polarity": "pos", "utterance_count": 11, "expected_events": 2}
+{"session_id": "frag-advice-neg", "dataset": "hardcase-fragment-ko", "meeting_type": "synthetic_mentoring", "speaker_state": "NAMED", "leak": "advice", "polarity": "neg", "utterance_count": 11, "expected_events": 0}
+{"session_id": "frag-advice-pos", "dataset": "hardcase-fragment-ko", "meeting_type": "synthetic_mentoring", "speaker_state": "NAMED", "leak": "advice", "polarity": "pos", "utterance_count": 11, "expected_events": 2}
