@@ -278,7 +278,11 @@ server 관계 사건 이력은 heymoa-server `test/pro-48-relation-events` 브�
   `xfail(strict=True)`로 두고, 계약이 생기면 통과로 바뀌어 테스트 갱신을 강제한다
 - 생애주기 시뮬레이터(`benchmarks/relation/`)는 제품 코드를 부른다. 실험 yml의 `lifecycle`은 지웠다.
   질문 조립 실험(`benchmarks/retrieval/relation_*`)은 아직 실험 yml을 읽는다 — 판정 재실행이 필요할 때 옮긴다
-- 계약 확정 때 정할 서버 몫 셋(heymoa-server 세션과 합의, 2026-09-18). ① 끝점 존재·판 대조 — 묶음 단위로 보고
+- **server 관계 이력은 가능성 확인까지다.** heymoa-server `test/pro-48-relation-events`(커밋 전 작업 트리)로
+  한 번 붙여 봤고 짝 검사 4개가 통과했다 — 관계가 이력에 쌓이고, 끝점이 명제 정체성이고, 무효가 철회된 끝점에만
+  생기는 것까지 봤다. **그 브랜치는 정본이 아니므로 짝 검사에서 걷어냈다** — 남겨 두면 dev 로 구운 server 이미지에서
+  없는 경로를 부르며 깨진다. 우리 쪽은 `LIVE_RELATIONS_ENABLED` 가 꺼진 채로 있고, 계약이 서면 그때 다시 붙인다
+- 계약이 서면 정할 서버 몫 셋(heymoa-server 세션과 합의, 2026-09-18). ① 끝점 존재·판 대조 — 묶음 단위로 보고
   하나라도 없으면 거절. 판 행이 불변이라 무효·철회 관계도 대조된다 ② 사건을 세고 쓰는 구간에만 노트 단위 잠금.
   읽기까지 감싸면 cycle 이 서로 기다린다 ③ apply 응답에 `appliedKeys` — `deltas[i]` 와 1:1, `target` 과
   `results` 를 가르고 REAFFIRM 도 칸을 채운다(그 연산만 판이 안 오른다). 재시도 멱등 응답에서는 비워 보내되
