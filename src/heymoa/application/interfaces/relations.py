@@ -5,7 +5,13 @@ from heymoa.application.dto.relations import RelationQuery
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.relation_lifecycle import RelationEvent
 
-__all__ = ["RelationJudge", "RelationJudgeError", "RelationLedger", "RelationLedgerConflictError"]
+__all__ = [
+    "RelationJudge",
+    "RelationJudgeError",
+    "RelationLedger",
+    "RelationLedgerConflictError",
+    "RelationLedgerError",
+]
 
 
 class RelationLedger(ABC):
@@ -32,7 +38,11 @@ class RelationLedger(ABC):
         """
 
 
-class RelationLedgerConflictError(Exception):
+class RelationLedgerError(Exception):
+    """이력을 읽거나 쓰지 못했습니다. 이 cycle의 관계만 실패하고 lane은 계속 돕니다."""
+
+
+class RelationLedgerConflictError(RelationLedgerError):
     """읽은 뒤 다른 쪽이 이력을 덧붙였습니다. 이력을 다시 읽고 cycle을 다시 돌립니다."""
 
 
