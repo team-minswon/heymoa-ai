@@ -170,3 +170,17 @@
 호출을 아끼는 것이 아니라 **② 를 지우는 것**이므로, 계약이 서기 전에는 재 봐야 의미가 없다.
 
 `benchmarks/assembly.py` 도 ① 만 조립한다. 지금까지의 실험 수치는 전부 ① 의 것이다.
+
+### 관계 8종 중 하나는 실시간에서 못 나온다
+
+`BELONGS_TO` 의 `targets` 가 `[AGENDA]` 하나인데(`policies/relations.yml:87`), 실시간
+출력 스키마는 다섯 종류뿐이라 `AGENDA` 를 만들지 않는다. 그래서 이 질문의 후보는
+**항상 0** 이다 — 판정 추적에서 매번 0 으로 찍힌 것이 그것이다.
+
+`sources` 에 있는 `QUESTION` 도 같은 이유로 실시간에서는 출발점이 안 된다.
+
+`AGENDA` 는 회의 뒤 분석 lane 에는 있다(`agent/analysis/meeting_output.py:151`).
+`BELONGS_TO` 는 그쪽 규칙이고 실시간이 같은 파일을 읽어서 같이 물어보는 것이다.
+
+곁가지로 `ClassificationPolicy` 의 **안건 창**(`agenda_window_utterances: 15`)도 실시간에서는
+쓸 곳이 없다 — 받아 줄 `AGENDA` 자체를 안 만든다.
