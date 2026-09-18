@@ -142,3 +142,44 @@ def test_파일이_무한히_자라지_않는다(tmp_path: Path) -> None:
     files = [h for h in logging.getLogger().handlers if isinstance(h, RotatingFileHandler)]
 
     assert files[0].maxBytes > 0 and files[0].backupCount > 0
+
+
+def test_헬스체크_접근_로그는_안_남긴다(tmp_path: Path) -> None:
+    """성공할 때만 남고 실패는 다른 데서 알리는 로그입니다.
+
+    ECS 컨테이너 헬스체크가 30초마다 자기를 부르는데, 성공하면 `200 OK` 한 줄이 말해 주는
+    것이 없고 실패하면 ECS 가 태스크를 교체해 **그것이 서비스 이벤트에 남습니다.**
+    실측에서 ai 로그의 27%(75줄 중 20줄)였습니다.
+    """
+    configure("INFO", str(tmp_path / "logs"))
+    logging.getLogger("uvicorn.access").info(
+        '%s - "%s %s HTTP/%s" %d', "127.0.0.1:56092", "GET", "/health", "1.1", 200
+    )
+
+    assert "/health" not in (tmp_path / "logs" / "app.log").read_text(encoding="utf-8")
+
+
+def test_실제_요청_접근_로그는_그대로_남긴다(tmp_path: Path) -> None:
+    """접근 로그 자체를 끄는 것이 아닙니다."""
+    configure("INFO", str(tmp_path / "logs"))
+    logging.getLogger("uvicorn.access").info(
+        '%s - "%s %s HTTP/%s" %d',
+        "10.30.1.5:4321",
+        "POST",
+        "/internal/v1/meeting-analyses",
+        "1.1",
+        202,
+    )
+
+    written = (tmp_path / "logs" / "app.log").read_text(encoding="utf-8")
+    assert "/internal/v1/meeting-analyses" in written
+
+
+def test_비슷한_경로는_안_거른다(tmp_path: Path) -> None:
+    """앞뒤 공백으로 경로 칸을 그대로 집습니다 — `/healthz` 는 다른 경로입니다."""
+    configure("INFO", str(tmp_path / "logs"))
+    logging.getLogger("uvicorn.access").info(
+        '%s - "%s %s HTTP/%s" %d', "10.30.1.5:4321", "GET", "/healthz", "1.1", 200
+    )
+
+    assert "/healthz" in (tmp_path / "logs" / "app.log").read_text(encoding="utf-8")

@@ -9,7 +9,7 @@ import logging
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-__all__ = ["LOG_FORMAT", "configure"]
+__all__ = ["LOG_FORMAT", "QUIET_ACCESS_PATHS", "configure"]
 
 LOG_FORMAT = "%(asctime)s [%(otelTraceID)s,%(otelSpanID)s] %(levelname)-7s %(name)s  %(message)s"
 """사람이 읽는 형식입니다. 구조화된 사본은 OTLP가 따로 보내서 JSON으로 안 갑니다.
@@ -43,6 +43,25 @@ class _OtelIdsFilter(logging.Filter):
 UVICORN_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
 """uvicorn이 자기 핸들러를 붙이고 `propagate=False`로 잠가두는 로거들입니다."""
 
+QUIET_ACCESS_PATHS = (" /health ",)
+"""접근 로그에서 뺄 경로입니다. 앞뒤 공백은 uvicorn 형식(`"GET /health HTTP/1.1"`)의
+경로 칸을 그대로 집어 `/healthz` 같은 다른 경로를 안 건드리게 합니다.
+
+**성공할 때만 남고 실패는 다른 데서 알리는 로그입니다.** ECS 컨테이너 헬스체크가
+30초마다 컨테이너 안에서 자기를 부르는데, 성공하면 `200 OK` 한 줄이 말해주는 것이 없고
+실패하면 `retries` 를 넘겨 **ECS 가 태스크를 교체하고 그것이 서비스 이벤트에 남습니다.**
+쓸모없을 때만 시끄럽습니다 — 실측에서 ai 로그의 **27%(75줄 중 20줄)** 였습니다.
+
+접근 로그 자체는 끄지 않습니다. 실제 요청 로그는 쓸모가 있습니다."""
+
+
+class _QuietAccessFilter(logging.Filter):
+    """헬스체크 접근 로그를 버립니다. `uvicorn.access` 에만 붙습니다."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        message = record.getMessage()
+        return not any(path in message for path in QUIET_ACCESS_PATHS)
+
 
 def _route_uvicorn_to_root() -> None:
     """uvicorn 로그를 루트로 흘려보냅니다.
@@ -60,6 +79,8 @@ def _route_uvicorn_to_root() -> None:
         for handler in list(logger.handlers):
             logger.removeHandler(handler)
         logger.propagate = True
+    # 로거에 걸어야 전파 전에 걸러집니다. 핸들러에 걸면 파일과 OTLP 에 각각 걸어야 합니다.
+    logging.getLogger("uvicorn.access").addFilter(_QuietAccessFilter())
 
 
 def configure(level: str, log_dir: str | None = None) -> None:
