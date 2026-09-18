@@ -278,6 +278,10 @@ server 관계 사건 이력은 heymoa-server `test/pro-48-relation-events` 브�
   `xfail(strict=True)`로 두고, 계약이 생기면 통과로 바뀌어 테스트 갱신을 강제한다
 - 생애주기 시뮬레이터(`benchmarks/relation/`)는 제품 코드를 부른다. 실험 yml의 `lifecycle`은 지웠다.
   질문 조립 실험(`benchmarks/retrieval/relation_*`)은 아직 실험 yml을 읽는다 — 판정 재실행이 필요할 때 옮긴다
+- 계약 확정 때 같이 정할 것 셋(heymoa-server 세션과 합의, 2026-09-18). ① 끝점 존재·판 대조를 server 가 한다 —
+  판 행이 불변이라 무효·철회 관계도 대조된다 ② 사건을 세고 쓰는 구간에 노트 단위 잠금을 건다. 읽기까지 감싸면
+  cycle 이 서로 기다린다 ③ **적용된 판을 응답이 돌려주는가** — 지금 우리는 적용 전 판을 기록해서, ①을 켜면 이번
+  cycle 에 정정된 끝점의 사건이 422 로 끊긴다
 - 실시간 연결: 적용이 끝난 뒤 `AttemptExecutor._run_relations`가 돈다. 정책 `enabled`가 기본 꺼짐이고,
   관계가 실패해도 cycle은 계속 돈다. 남은 구멍은 **검색 축과 안건 구간**(최근 근거 순으로 대신하고 있다),
   **적용 전 판으로 기록되는 끝점 revision**, 회의 끝 재판정을 부르는 계기다
