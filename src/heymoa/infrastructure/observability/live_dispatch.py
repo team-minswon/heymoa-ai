@@ -1,4 +1,5 @@
 import logging
+from dataclasses import replace
 
 from opentelemetry import metrics
 from opentelemetry.metrics import Meter
@@ -125,6 +126,12 @@ class LiveDispatchObserver:
           안 남고 **결과물에만 구멍이 뚫립니다.** 회의 하나가 발화의 27.6%를 잃는 동안
           아무도 못 봤습니다 (APP-645).
         - **lane 차단** — 자동 회복이 없습니다. 그 회의의 실시간 정리가 거기서 끝납니다.
+
+        내리는 것은 하나입니다.
+
+        - **락 경합만 있고 나머지는 idle 인 tick** — 태스크가 둘이라 매초 한쪽은 집니다.
+          24시간에 10,501줄, **전체 로그의 41%** 가 「옆이 일하는 중이라 나는 아무것도 안 했다」
+          였습니다. 줄을 없애지 않고 `DEBUG` 로 내려 `LOG_LEVEL=DEBUG` 로 되살릴 수 있게 둡니다.
         """
         lane = note.lane_status
         if lane in BLOCKING_LANE:
@@ -137,6 +144,8 @@ class LiveDispatchObserver:
             self._blocked.pop(str(note.note_id), None)
         if note.attempt_status is AttemptStatus.ABANDONED:
             return logging.WARNING
+        if _lock_only(note):
+            return logging.DEBUG
         return logging.INFO
 
     def _observe_shortlist(self, shortlist: ShortlistReport | None) -> None:
@@ -177,6 +186,15 @@ class LiveDispatchObserver:
         logger.warning(
             "실시간 dispatch tick이 회복했습니다: error_type=%s repeated=%d", error_type, count
         )
+
+
+def _lock_only(note: DispatchNoteReport) -> bool:
+    """lock 경합 말고는 아무것도 없던 tick 입니다.
+
+    **`_idle` 을 그대로 재사용합니다.** 조건을 따로 적으면 둘이 갈라져, 나중에 `_idle` 에
+    칸이 하나 늘 때 여기만 남아 **진짜 신호가 조용히 `DEBUG` 로 떨어집니다.**
+    """
+    return note.lock_missed and _idle(replace(note, lock_missed=False))
 
 
 def _idle(note: DispatchNoteReport) -> bool:
