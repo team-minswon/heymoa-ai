@@ -1,0 +1,87 @@
+{
+  "session_id": "ram-lecture-pos",
+  "why": "일반론과 강의성 설명은 항목이 아니다. 하드 발화와 짝 발화는 **길이와 구어체 모양이 같다**(문장 셋~넷, 120 자 안팎). 다른 것은 프로젝트 사실이 들어 있는지뿐이다. 근거: prompts.yml 「항목의 종류」 INSIGHT 절 — 「회의의 구체적 대상과 맥락을 빼도 그대로 성립하는 개념 정의·일반 지식·기능 설명·예시는 INSIGHT 가 아닙니다」",
+  "coverage": [
+    "hardcase",
+    "rambling",
+    "lecture",
+    "paired-positive"
+  ],
+  "events": [
+    {
+      "at_sequence": 3,
+      "operation": "CREATE",
+      "kind": "ISSUE",
+      "citations": [
+        {
+          "sequence": 3,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "ram-lecture-pos-0",
+      "must_mention": [
+        "1,200"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 5,
+      "operation": "CREATE",
+      "kind": "ISSUE",
+      "citations": [
+        {
+          "sequence": 5,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "ram-lecture-pos-1",
+      "must_mention": [
+        "열한 건"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 7,
+      "operation": "CREATE",
+      "kind": "ISSUE",
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "ram-lecture-pos-2",
+      "must_mention": [
+        "열네 건"
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "rule": "회의 진행 안내는 항목이 아니다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 2,
+      "rule": "맞장구는 항목이 아니다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 4,
+      "to_sequence": 4,
+      "rule": "맞장구는 항목이 아니다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 6,
+      "to_sequence": 6,
+      "rule": "맞장구는 항목이 아니다",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}

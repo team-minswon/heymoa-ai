@@ -1,0 +1,45 @@
+{
+  "dataset": "hardcase-rambling-ko",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "진행자",
+    "나래",
+    "검토자",
+    "다온",
+    "서린"
+  ],
+  "session_id": "ram-hedged-neg",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "진행자",
+      "text": "오늘 건 이어서 보겠습니다.",
+      "finalized_after_ms": 6000
+    },
+    {
+      "sequence": 2,
+      "speaker": "검토자",
+      "text": "네 그렇죠.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 3,
+      "speaker": "다온",
+      "text": "그게 아마 캐시 쪽 문제일 수도 있을 것 같은데 확실하진 않아요. 제가 로그를 다 본 건 아니라서요. 느낌상 그런 것 같기도 하고 아닐 수도 있고, 한번 봐야 알 것 같습니다.",
+      "finalized_after_ms": 18000
+    },
+    {
+      "sequence": 4,
+      "speaker": "서린",
+      "text": "아 그렇군요.",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 5,
+      "speaker": "진행자",
+      "text": "주말에 사람이 모자란 게 원인일 수도 있는데 뭐 다른 것도 섞여 있을 것 같아요. 정확히는 아직 안 봤습니다. 그냥 그럴 것 같다는 정도이고 확인은 필요할 것 같네요.",
+      "finalized_after_ms": 30000
+    }
+  ]
+}
