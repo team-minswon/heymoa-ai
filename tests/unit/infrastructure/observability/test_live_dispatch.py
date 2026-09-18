@@ -11,7 +11,7 @@ from heymoa.application.services.live_dispatch.reports import (
     ShortlistReport,
 )
 from heymoa.domain.value_objects.live_batching import BatchGate
-from heymoa.domain.value_objects.live_dispatch import AttemptStatus
+from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 from heymoa.infrastructure.observability.live_dispatch import LiveDispatchObserver
 
 
@@ -341,3 +341,95 @@ def test_lock을_놓친_note는_아무_일도_없던_것이_아니라_로그를_
         observer.report_tick(DispatchTickReport((missed,)))
 
     assert [record for record in caplog.records if "실시간 dispatch 결과" in record.getMessage()]
+
+
+def _levels(caplog: Any) -> list[int]:
+    return [
+        record.levelno for record in caplog.records if "실시간 dispatch 결과" in record.getMessage()
+    ]
+
+
+def test_포기한_구간은_성공과_같은_레벨로_안_찍힌다(caplog: Any) -> None:
+    """`ABANDONED` 는 워터마크를 전진시켜 파이프라인이 안 멈춥니다 — 결과물에만 구멍이 뚫립니다.
+
+    회의 하나가 발화의 27.6%를 잃는 동안 아무도 못 봤습니다 (APP-645).
+    """
+    meter = RecordingMeter()
+    observer = LiveDispatchObserver(cast(Meter, meter))
+    abandoned = DispatchNoteReport(
+        parse_tsid("0K9GVJT2C4Q2A"),
+        from_sequence=101,
+        to_sequence=140,
+        attempt_status=AttemptStatus.ABANDONED,
+    )
+
+    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.live_dispatch"):
+        observer.report_tick(DispatchTickReport((abandoned,)))
+
+    assert _levels(caplog) == [logging.WARNING]
+
+
+def test_처리한_구간은_INFO다(caplog: Any) -> None:
+    meter = RecordingMeter()
+    observer = LiveDispatchObserver(cast(Meter, meter))
+    processed = DispatchNoteReport(
+        parse_tsid("0K9GVJT2C4Q2A"), attempt_status=AttemptStatus.PROCESSED
+    )
+
+    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.live_dispatch"):
+        observer.report_tick(DispatchTickReport((processed,)))
+
+    assert _levels(caplog) == [logging.INFO]
+
+
+def test_lane_차단은_ERROR이고_반복은_한_번만_올린다(caplog: Any) -> None:
+    """막힌 note 는 discovery 에 계속 걸려 1초마다 같은 줄이 옵니다.
+
+    그대로 ERROR 를 내면 한 회의가 하루 86,400줄을 쌓아 진짜 신호를 묻습니다.
+    """
+    meter = RecordingMeter()
+    observer = LiveDispatchObserver(cast(Meter, meter))
+    blocked = DispatchNoteReport(
+        parse_tsid("0K9GVJT2C4Q2A"), lane_status=LaneStatus.BLOCKED_CONTRACT
+    )
+
+    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.live_dispatch"):
+        observer.report_tick(DispatchTickReport((blocked,)))
+        observer.report_tick(DispatchTickReport((blocked,)))
+        observer.report_tick(DispatchTickReport((blocked,)))
+
+    assert _levels(caplog) == [logging.ERROR, logging.DEBUG, logging.DEBUG]
+
+
+def test_차단_상태가_바뀌면_다시_올린다(caplog: Any) -> None:
+    meter = RecordingMeter()
+    observer = LiveDispatchObserver(cast(Meter, meter))
+    note_id = parse_tsid("0K9GVJT2C4Q2A")
+
+    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.live_dispatch"):
+        observer.report_tick(
+            DispatchTickReport((DispatchNoteReport(note_id, lane_status=LaneStatus.BLOCKED_AUTH),))
+        )
+        observer.report_tick(
+            DispatchTickReport(
+                (DispatchNoteReport(note_id, lane_status=LaneStatus.BLOCKED_CONTRACT),)
+            )
+        )
+
+    assert _levels(caplog) == [logging.ERROR, logging.ERROR]
+
+
+def test_차단이_풀린_note는_다음_차단을_다시_올린다(caplog: Any) -> None:
+    """`BLOCKED_AUTH` 는 재기동으로 되살아납니다. 되살아난 뒤 또 막히면 그것은 새 사건입니다."""
+    meter = RecordingMeter()
+    observer = LiveDispatchObserver(cast(Meter, meter))
+    note_id = parse_tsid("0K9GVJT2C4Q2A")
+    blocked = DispatchNoteReport(note_id, lane_status=LaneStatus.BLOCKED_AUTH)
+    active = DispatchNoteReport(note_id, lane_status=LaneStatus.ACTIVE)
+
+    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.live_dispatch"):
+        observer.report_tick(DispatchTickReport((blocked,)))
+        observer.report_tick(DispatchTickReport((active,)))
+        observer.report_tick(DispatchTickReport((blocked,)))
+
+    assert _levels(caplog) == [logging.ERROR, logging.INFO, logging.ERROR]

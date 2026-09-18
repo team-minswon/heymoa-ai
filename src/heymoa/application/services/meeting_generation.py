@@ -104,6 +104,18 @@ class MeetingGeneration:
         ):
             raise ValueError("요약은 같은 요청의 관계 결과가 필요합니다")
         failure = await self._readiness.find_failure(job.inputs)
+        if failure is not None:
+            # 이 실패는 아래 루프에서 **요청 영역 전부**에 그대로 쓰인다. 모델은 한 번도 안
+            # 불린다 — 그 사실이 여기 안 남으면 사용자는 재시도만 반복하고 로그는 조용하다
+            # (APP-643 에서 8번 반복했다).
+            logger.warning(
+                "회의 분석 사전 판정 거절: run_id=%s note_id=%s code=%s regions=%d detail=%s",
+                job.run_id,
+                job.inputs.note_id,
+                failure.code,
+                len(job.requested),
+                failure.detail,
+            )
         relations: Outcome[RelationResult] | None = None
         graph: RelationGraph | None = None
         for region in AnalysisRegion:
@@ -212,8 +224,22 @@ class MeetingGeneration:
             stage = "validation"
             return RegionSuccess(self._result_version_factory(), validate(raw))
         except MeetingInputTooLargeError:
+            # 아래 두 갈래는 로그를 남기는데 여기만 조용했다. 상한 초과와 시간 초과는
+            # **정책 값을 고쳐야 하는 실패**라 오히려 운영이 제일 먼저 봐야 한다
+            logger.warning(
+                "회의 영역 실패: run_id=%s region=%s stage=%s error_type=INPUT_TOO_LARGE",
+                job.run_id,
+                region.value,
+                stage,
+            )
             return RegionFailure("INPUT_TOO_LARGE", "회의 전체 입력이 처리 한도를 넘었습니다.")
         except TimeoutError:
+            logger.warning(
+                "회의 영역 실패: run_id=%s region=%s stage=%s error_type=GENERATION_TIMEOUT",
+                job.run_id,
+                region.value,
+                stage,
+            )
             return RegionFailure("GENERATION_TIMEOUT", "영역 생성 제한 시간을 넘었습니다.")
         except ValueError as error:
             logger.warning(

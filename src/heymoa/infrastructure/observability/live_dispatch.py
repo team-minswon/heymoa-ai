@@ -9,8 +9,15 @@ from heymoa.application.services.live_dispatch.reports import (
     ShortlistReport,
     observable_error_type,
 )
+from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 
 logger = logging.getLogger(__name__)
+
+# 자동으로 안 풀리는 상태입니다. `BLOCKED_AUTH` 만 재기동으로 되살아나고 나머지 둘은
+# 사람이 원장을 고쳐야 풉니다 — 그래서 `ERROR` 입니다.
+BLOCKING_LANE = frozenset(
+    {LaneStatus.BLOCKED_AUTH, LaneStatus.BLOCKED_CONTRACT, LaneStatus.STOPPED_NOT_FOUND}
+)
 
 
 class LiveDispatchObserver:
@@ -30,6 +37,12 @@ class LiveDispatchObserver:
         길이 막혀 그 후보를 겨냥한 정정이 CREATE 중복으로 새로 서므로, 이 값이 곧
         near-duplicate 의 선행 지표입니다."""
         self._repeated: tuple[str, int] = ("", 0)
+        self._blocked: dict[str, LaneStatus] = {}
+        """note 별로 마지막에 올린 차단 상태입니다.
+
+        막힌 note 는 discovery 에 계속 걸려 **1초마다 같은 줄**이 옵니다. 그대로 `ERROR` 를
+        내면 한 회의가 하루 86,400줄을 쌓아 진짜 신호를 묻습니다. 처음 한 번만 올리고
+        그 뒤는 `DEBUG` 로 내립니다 — tick 실패에 이미 쓰는 접기와 같은 방식입니다."""
 
     def report_tick(self, report: DispatchTickReport) -> None:
         try:
@@ -57,7 +70,8 @@ class LiveDispatchObserver:
             if _idle(note):
                 self._notes.add(1, _note_attributes(note, error_type))
                 continue
-            logger.info(
+            logger.log(
+                self._level(note),
                 "실시간 dispatch 결과: note_id=%s run_key=%s from_sequence=%s "
                 "to_sequence=%s gate=%s attempt_status=%s lane_status=%s "
                 "lock_missed=%s error_type=%s unit_record_error_type=%s "
@@ -101,6 +115,29 @@ class LiveDispatchObserver:
                         "attempt_status": str(note.attempt_status or "none"),
                     },
                 )
+
+    def _level(self, note: DispatchNoteReport) -> int:
+        """**레벨이 곧 소음 예산입니다.** 1초 루프라 전부 올리면 아무것도 안 올린 것과 같습니다.
+
+        올리는 것은 둘뿐입니다.
+
+        - **포기**(`ABANDONED`) — 워터마크가 전진해서 파이프라인이 안 멈춥니다. 오류도 큐도
+          안 남고 **결과물에만 구멍이 뚫립니다.** 회의 하나가 발화의 27.6%를 잃는 동안
+          아무도 못 봤습니다 (APP-645).
+        - **lane 차단** — 자동 회복이 없습니다. 그 회의의 실시간 정리가 거기서 끝납니다.
+        """
+        lane = note.lane_status
+        if lane in BLOCKING_LANE:
+            note_id = str(note.note_id)
+            if self._blocked.get(note_id) == lane:
+                return logging.DEBUG
+            self._blocked[note_id] = lane
+            return logging.ERROR
+        if lane is LaneStatus.ACTIVE:
+            self._blocked.pop(str(note.note_id), None)
+        if note.attempt_status is AttemptStatus.ABANDONED:
+            return logging.WARNING
+        return logging.INFO
 
     def _observe_shortlist(self, shortlist: ShortlistReport | None) -> None:
         """**축별로 셉니다.** 총 개수만 보면 한 축이 죽은 것이 안 드러납니다."""

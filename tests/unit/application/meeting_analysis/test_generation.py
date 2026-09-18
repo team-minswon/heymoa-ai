@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from collections.abc import Callable
 from dataclasses import replace
 
@@ -41,7 +42,10 @@ from heymoa.application.dto.project_knowledge import (
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.meeting_analysis import MeetingReadiness, ProjectRelationTargets
 from heymoa.application.policies.callback import CallbackTarget
-from heymoa.application.policies.meeting_analysis import ReadinessWaitPolicy
+from heymoa.application.policies.meeting_analysis import (
+    MeetingInputTooLargeError,
+    ReadinessWaitPolicy,
+)
 from heymoa.application.services.meeting_generation import MeetingGeneration
 from heymoa.application.services.meeting_readiness import MeetingReadinessCheck
 from heymoa.application.services.meeting_references import label_of
@@ -515,3 +519,67 @@ async def test_프로젝트_대비_판정이_관계_결과에_실립니다(job: 
     assert [(item.target, item.ends_target) for item in relations.result.project_relations] == [
         (target.reference, True)
     ]
+
+
+async def test_사전_판정_거절은_사유를_남깁니다(
+    job: MeetingAnalysisJob, caplog: pytest.LogCaptureFixture
+) -> None:
+    """이 실패는 요청 영역 전부에 그대로 쓰입니다 — 모델은 한 번도 안 불립니다.
+
+    APP-643 에서 사용자가 8번 재시도했는데 왜 막혔는지가 로그에 없었습니다.
+    """
+
+    class NotReady:
+        async def find_failure(self, inputs: MeetingInput) -> RegionFailure | None:
+            return RegionFailure("NEW_SOURCE_REQUIRED", "짝 없는 시도가 있습니다.")
+
+    with caplog.at_level(logging.WARNING):
+        results = dict(
+            [item async for item in _generation(Generator(), readiness=NotReady()).generate(job)]
+        )
+
+    assert all(isinstance(result, RegionFailure) for result in results.values())
+    assert "회의 분석 사전 판정 거절" in caplog.text
+    assert f"run_id={job.run_id}" in caplog.text
+    assert "code=NEW_SOURCE_REQUIRED" in caplog.text
+
+
+async def test_입력_상한_초과는_조용히_지나가지_않습니다(
+    job: MeetingAnalysisJob, caplog: pytest.LogCaptureFixture
+) -> None:
+    """상한 초과는 **정책 값을 고쳐야 하는 실패**라 운영이 제일 먼저 봐야 합니다."""
+
+    class TooLargeGenerator(Generator):
+        async def generate_region(
+            self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
+        ) -> RelationDrafts | EvaluationResult:
+            if region is AnalysisRegion.RELATIONS:
+                raise MeetingInputTooLargeError("입력이 큽니다")
+            return await super().generate_region(inputs, region, run_id)
+
+    with caplog.at_level(logging.WARNING):
+        results = dict([item async for item in _generation(TooLargeGenerator()).generate(job)])
+
+    failure = results[AnalysisRegion.RELATIONS]
+    assert isinstance(failure, RegionFailure) and failure.code == "INPUT_TOO_LARGE"
+    assert "error_type=INPUT_TOO_LARGE" in caplog.text
+    assert f"run_id={job.run_id} region=RELATIONS" in caplog.text
+
+
+async def test_영역_시간_초과는_조용히_지나가지_않습니다(
+    job: MeetingAnalysisJob, caplog: pytest.LogCaptureFixture
+) -> None:
+    class SlowGenerator(Generator):
+        async def generate_region(
+            self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
+        ) -> RelationDrafts | EvaluationResult:
+            if region is AnalysisRegion.RELATIONS:
+                raise TimeoutError
+            return await super().generate_region(inputs, region, run_id)
+
+    with caplog.at_level(logging.WARNING):
+        results = dict([item async for item in _generation(SlowGenerator()).generate(job)])
+
+    failure = results[AnalysisRegion.RELATIONS]
+    assert isinstance(failure, RegionFailure) and failure.code == "GENERATION_TIMEOUT"
+    assert "error_type=GENERATION_TIMEOUT" in caplog.text
