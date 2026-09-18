@@ -333,6 +333,20 @@ def test_아무_일도_없던_note는_로그를_안_남기고_지표만_센다(c
 
 
 def test_lock을_놓친_note는_아무_일도_없던_것이_아니라_로그를_남긴다(caplog: Any) -> None:
+    """`_idle` 과 달리 줄은 남습니다. 다만 `DEBUG` 라 평소에는 안 보입니다."""
+    meter = RecordingMeter()
+    observer = LiveDispatchObserver(cast(Meter, meter))
+    missed = DispatchNoteReport(parse_tsid("0K9GVJT2C4Q2A"), lock_missed=True)
+
+    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.live_dispatch"):
+        observer.report_tick(DispatchTickReport((missed,)))
+
+    assert _levels(caplog) == [logging.DEBUG]
+    assert meter.counters["heymoa.live_context.note"].calls[0][1]["attempt_status"] == "none"
+
+
+def test_lock_경합만_있는_tick은_INFO로_안_올라간다(caplog: Any) -> None:
+    """태스크가 둘이라 매초 한쪽은 집니다. 24시간 10,501줄, 전체 로그의 41% 였습니다."""
     meter = RecordingMeter()
     observer = LiveDispatchObserver(cast(Meter, meter))
     missed = DispatchNoteReport(parse_tsid("0K9GVJT2C4Q2A"), lock_missed=True)
@@ -340,7 +354,59 @@ def test_lock을_놓친_note는_아무_일도_없던_것이_아니라_로그를_
     with caplog.at_level(logging.INFO, logger="heymoa.infrastructure.observability.live_dispatch"):
         observer.report_tick(DispatchTickReport((missed,)))
 
-    assert [record for record in caplog.records if "실시간 dispatch 결과" in record.getMessage()]
+    assert _levels(caplog) == []
+
+
+def test_lock을_놓쳐도_다른_것이_있으면_INFO로_올라간다(caplog: Any) -> None:
+    """**내린 것은 「락 경합만 있는」 tick 뿐입니다.**
+
+    lane 전이·기록 오류·shortlist 가 같이 있으면 그것이 신호입니다. 실측에서 이런 줄이
+    24시간에 40건 있었는데, `attempt_status is None` 만 보고 내렸다면 같이 묻혔을 것입니다.
+    """
+    meter = RecordingMeter()
+    observer = LiveDispatchObserver(cast(Meter, meter))
+    note_id = parse_tsid("0K9GVJT2C4Q2A")
+
+    with caplog.at_level(logging.INFO, logger="heymoa.infrastructure.observability.live_dispatch"):
+        observer.report_tick(
+            DispatchTickReport(
+                (DispatchNoteReport(note_id, lock_missed=True, lane_status=LaneStatus.ACTIVE),)
+            )
+        )
+        observer.report_tick(
+            DispatchTickReport(
+                (
+                    DispatchNoteReport(
+                        note_id, lock_missed=True, cycle_record_error_type="RuntimeError"
+                    ),
+                )
+            )
+        )
+        observer.report_tick(
+            DispatchTickReport(
+                (
+                    DispatchNoteReport(
+                        note_id,
+                        lock_missed=True,
+                        shortlist=ShortlistReport(size=3, unindexed=0, channels=()),
+                    ),
+                )
+            )
+        )
+
+    assert _levels(caplog) == [logging.INFO, logging.INFO, logging.INFO]
+
+
+def test_lock_경합_없이_비어있으면_줄이_아예_안_생긴다(caplog: Any) -> None:
+    """`_idle` 은 `DEBUG` 로도 안 남깁니다 — 내려간 것과 없는 것을 섞지 않습니다."""
+    meter = RecordingMeter()
+    observer = LiveDispatchObserver(cast(Meter, meter))
+    idle = DispatchNoteReport(parse_tsid("0K9GVJT2C4Q2A"))
+
+    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.live_dispatch"):
+        observer.report_tick(DispatchTickReport((idle,)))
+
+    assert _levels(caplog) == []
 
 
 def _levels(caplog: Any) -> list[int]:
