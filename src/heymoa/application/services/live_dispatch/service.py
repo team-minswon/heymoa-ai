@@ -62,6 +62,7 @@ from heymoa.application.services.repeated_failures import (
     RepeatedFailureLog,
     level_by_transience,
 )
+from heymoa.application.services.relations.stage import RelationStage
 from heymoa.application.services.task_groups import unwrap_error
 from heymoa.domain.value_objects.live_batching import BatchGate
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
@@ -101,6 +102,7 @@ class LiveDispatchService:
         enabled: bool = True,
         lane: LiveLanePolicy,
         max_concurrency: int,
+        relations: RelationStage | None = None,
     ) -> None:
         self._source = source
         self._repository = repository
@@ -139,6 +141,7 @@ class LiveDispatchService:
             reconciliation_deadline,
             monotonic,
             lane,
+            relations,
         )
 
     async def resume_auth_blocked(self) -> int:

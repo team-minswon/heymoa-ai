@@ -73,7 +73,7 @@ class RelationCycleOutcome:
     events: tuple[RelationEvent, ...]
     rejections: tuple[AnswerRejection, ...]
     judged: int
-    """판정을 부른 새 명제 수입니다. 물을 후보가 없던 명제는 세지 않습니다."""
+    """판정을 부른 새 명제 수입니다. 물을 후보가 없거나 이미 물어본 명제는 세지 않습니다."""
 
 
 class RelationStage:
@@ -81,6 +81,11 @@ class RelationStage:
         self._ledger = ledger
         self._judge = judge
         self._policy = policy
+
+    @property
+    def policy(self) -> RelationPolicy:
+        """cycle 입력을 만드는 쪽이 후보 상한을 읽습니다."""
+        return self._policy
 
     async def run(self, cycle: RelationCycle) -> RelationCycleOutcome:
         history = await self._ledger.load_events(cycle.note_id)
@@ -90,7 +95,10 @@ class RelationStage:
         gone = self._gone(cycle)
         rejections: list[AnswerRejection] = []
         judged = 0
+        asked = {event.edge.source for event in history}
         for arrival in cycle.arrivals:
+            if arrival.proposition in asked:
+                continue
             query = self._query(cycle, arrival, gone)
             if query is None:
                 continue

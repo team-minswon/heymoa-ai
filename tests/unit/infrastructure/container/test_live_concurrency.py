@@ -46,6 +46,7 @@ def _limit(configured: int, pool: DatabaseSettings | None = None) -> int:
         httpx.AsyncClient(),
         cast(Any, None),
         cast(Any, None),
+        cast(Any, None),
         database_capacity=database.capacity,
     )
     return int(cast(Any, worker)._service._limiter.total_tokens)

@@ -22,11 +22,13 @@ from heymoa.application.services.project_execution import ProjectExecution
 from heymoa.application.services.project_generation import ProjectGeneration
 from heymoa.application.services.project_index_sync import ProjectIndexSync
 from heymoa.application.services.proposal_changes import ProposalChangeService
+from heymoa.application.services.relations.stage import RelationStage
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.project import LangChainProjectGenerator
 from heymoa.infrastructure.agent.chatbot.runner import build_chat_runner
+from heymoa.infrastructure.agent.live.relations.judge import LiveRelationJudge
 from heymoa.infrastructure.container.adapters import build_embeddings_source
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
@@ -67,6 +69,7 @@ from heymoa.infrastructure.persistence.search import (
     PgProposalIndex,
     PgTranscriptUnits,
 )
+from heymoa.infrastructure.policies.live import configured_model_version
 from heymoa.infrastructure.policies.loading import Policies
 from heymoa.infrastructure.server.apply_request import JsonApplyRequestWriter
 from heymoa.infrastructure.server.knowledge_graph import HttpKnowledgeGraph
@@ -75,6 +78,7 @@ from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotif
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.infrastructure.server.project_notifier import HttpProjectResultNotifier
 from heymoa.infrastructure.server.proposal_changes import HttpProposalChangeFeed
+from heymoa.infrastructure.server.relation_ledger import HttpRelationLedger
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
 from heymoa.infrastructure.workers.proposal_changes import ProposalChangeWorker
 
@@ -96,6 +100,7 @@ def live_dispatch(
     server: httpx.AsyncClient,
     classifier: ContextClassifier,
     tokenizer: TiktokenCodec,
+    models: ModelRegistry,
     *,
     database_capacity: int,
 ) -> LiveDispatchWorker:
@@ -115,12 +120,28 @@ def live_dispatch(
         max_concurrency=_pool_capped(
             "실시간", lane.max_concurrency, policies.database, database_capacity
         ),
+        relations=_relations(policies, server, models),
     )
     return LiveDispatchWorker(
         service,
         LiveDispatchObserver(),
         interval_seconds=lane.poll_interval_seconds,
     )
+
+
+def _relations(
+    policies: Policies, server: httpx.AsyncClient, models: ModelRegistry
+) -> RelationStage | None:
+    """관계 단계입니다. 정책이 꺼져 있으면 실시간 lane 은 관계를 만들지 않습니다."""
+    if not policies.relations.enabled:
+        return None
+    spec = policies.live.context
+    judge = LiveRelationJudge(
+        models.chat_model(spec, max_retries=0, output_token_limit=spec.output_token_limit),
+        configured_model_version(spec),
+        policies.relations,
+    )
+    return RelationStage(HttpRelationLedger(server), judge, policies.relations)
 
 
 def proposal_changes(

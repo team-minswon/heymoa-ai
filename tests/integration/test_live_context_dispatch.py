@@ -1,5 +1,5 @@
 import asyncio
-from typing import cast
+from typing import Any, cast
 
 import httpx
 
@@ -30,6 +30,7 @@ async def test_빈_discovery_tick을_반복하고_취소하면_task가_끝난다
         server,
         cast(ContextClassifier, object()),
         TiktokenCodec(),
+        cast(Any, None),
         database_capacity=POOL.capacity,
     )
     task = asyncio.create_task(worker.run())

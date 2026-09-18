@@ -128,7 +128,8 @@ async def test_사람이_기각한_관계는_같은_근거로_다시_제안하�
 
 
 async def test_판정이_실패하면_끝점_반응도_쓰지_않습니다() -> None:
-    history = [RelationEvent(RelationEventType.ASSERTED, _SUPPORTS, Actor.AI, 1, 1, "u0")]
+    other = RelationEdge("action", "decision", "IMPLEMENTS")
+    history = [RelationEvent(RelationEventType.ASSERTED, other, Actor.AI, 1, 1, "u0")]
     ledger = _Ledger(history)
     cycle = _cycle([_arrival()], [ObservedChange("decision", EndpointChange.CORRECT)])
     with pytest.raises(RelationJudgeError):
@@ -154,13 +155,6 @@ async def test_같은_cycle에_삭제된_명제에는_새_관계를_붙이지_�
     assert judge.queries == []
 
 
-async def test_기존_관계와_겹쳐_보류하면_기존_관계도_재확인합니다() -> None:
-    history = [RelationEvent(RelationEventType.ASSERTED, _SUPPORTS, Actor.AI, 1, 1, "u0")]
-    ledger = _Ledger(history)
-    await _run(ledger, _Judge({"CHALLENGES": [1]}), _cycle([_arrival()]))
-    assert fold_relation_events(ledger.events)[_SUPPORTS].needs_recheck
-
-
 async def test_읽은_뒤_이력이_늘었으면_쓰지_않습니다() -> None:
     class _Racing(_Ledger):
         async def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
@@ -177,3 +171,10 @@ async def test_읽은_뒤_이력이_늘었으면_쓰지_않습니다() -> None:
 def test_판이_빠진_명제가_있으면_cycle을_만들_수_없습니다() -> None:
     with pytest.raises(ValueError, match="판"):
         RelationCycle(_NOTE, (), (), _KINDS, {}, _CONTENTS)
+
+
+async def test_이미_물어본_명제는_다시_묻지_않습니다() -> None:
+    history = [RelationEvent(RelationEventType.ASSERTED, _SUPPORTS, Actor.AI, 1, 1, "u0")]
+    judge = _Judge({"SUPPORTS": [1]})
+    await _run(_Ledger(history), judge, _cycle([_arrival()]))
+    assert judge.queries == []

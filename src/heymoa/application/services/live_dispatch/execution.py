@@ -43,6 +43,8 @@ from heymoa.application.services.live_dispatch.reports import (
     build_execution_report,
 )
 from heymoa.application.services.live_dispatch.validation import validate_snapshot
+from heymoa.application.services.relations.live import build_relation_cycle
+from heymoa.application.services.relations.stage import RelationStage
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 
 __all__ = ["AttemptExecutor"]
@@ -93,6 +95,7 @@ class AttemptExecutor:
         reconciliation_deadline: Deadline,
         monotonic: Callable[[], float],
         lane: LiveLanePolicy,
+        relations: RelationStage | None,
     ) -> None:
         self._runs = runs
         self._classifier = classifier
@@ -104,6 +107,7 @@ class AttemptExecutor:
         # 기록도 shield 가 필요합니다. 원장 재생과 같은 이유로 같은 factory 를 씁니다.
         self._shielded = reconciliation_deadline
         self._lane = lane
+        self._relations = relations
         self._cycles = CycleRunner(repository, deadline, reconciliation_deadline, lane)
         self._outcomes = OutcomeWriter(runs, repository, lane.max_republish_failures)
 
@@ -198,6 +202,7 @@ class AttemptExecutor:
         if applied.status is AttemptStatus.PROCESSED:
             with timings.measure("unit_record_ms", self._monotonic):
                 unit_record_failure = await self._record_batch(snapshot, pending)
+            await self._run_relations(snapshot, pending, classified.result)
         return _CycleOutcome(
             applied.status,
             applied.failure,
@@ -205,6 +210,26 @@ class AttemptExecutor:
             classified.shortlist,
             record_failure_type,
         )
+
+    async def _run_relations(
+        self, snapshot: LiveSnapshot, pending: PendingAttempt, result: ClassificationResult
+    ) -> None:
+        """관계 단계를 돌립니다. **실패해도 cycle 은 계속 돕니다** — 원장 적용은 이미 끝났습니다.
+
+        관계 지표는 아직 보고서에 없습니다. server 계약이 확정되면 다른 단계처럼 실습니다.
+        """
+        if self._relations is None:
+            return
+        cycle = build_relation_cycle(
+            snapshot, pending.from_sequence, result.changes, self._relations.policy
+        )
+        if cycle is None:
+            return
+        try:
+            with self._shielded(self._lane.unit_record_seconds):
+                await self._relations.run(cycle)
+        except Exception:
+            logger.warning("관계 단계가 실패했습니다", exc_info=True)
 
     async def _record_batch(self, snapshot: LiveSnapshot, pending: PendingAttempt) -> str | None:
         """적용된 구간을 표준 단위로 남깁니다. 실패해도 cycle 은 계속 돕니다.

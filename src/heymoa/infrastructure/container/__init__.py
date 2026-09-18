@@ -152,8 +152,9 @@ async def container(
         logger.info("조립을 마쳤습니다: db=%s", build_host_of(resolved.database.url))
         tokenizer = TiktokenCodec()
         await _verify_standard(resolved, policy)
+        models = build_models(resolved, policy)
         assembled = assemble(
-            resolved, policy, engine, server, checkpointer, prompts, tokenizer, stream
+            resolved, policy, engine, server, checkpointer, prompts, tokenizer, stream, models
         )
         worker = _start_live_dispatch(
             resolved.runtime,
@@ -163,6 +164,7 @@ async def container(
                 server,
                 assembled.context_classifier,
                 tokenizer,
+                models,
                 database_capacity=resolved.database.capacity,
             ),
         )
@@ -201,6 +203,16 @@ def _start_prompt_audit(
             fallbacks,
             policies.prompt_fetch.audit_interval_seconds,
         )
+    )
+
+
+def build_models(settings: Settings, policies: Policies) -> ModelRegistry:
+    """모델 게이트웨이 한 벌입니다. 실시간 lane 의 관계 판정도 같은 벌을 씁니다."""
+    return ModelRegistry(
+        settings.llm.api_key.get_secret_value(),
+        settings.llm.base_url,
+        timeout_seconds=policies.gateway.request_timeout_seconds,
+        providers=policies.gateway.allowed_providers,
     )
 
 
@@ -259,14 +271,10 @@ def assemble(
     prompts: PromptSource,
     tokenizer: TiktokenCodec,
     stream: valkey.Redis,
+    models: ModelRegistry | None = None,
 ) -> Container:
     """서비스를 엮습니다. 테스트도 같은 조립 함수로 자원 공유를 검증합니다."""
-    models = ModelRegistry(
-        settings.llm.api_key.get_secret_value(),
-        settings.llm.base_url,
-        timeout_seconds=policies.gateway.request_timeout_seconds,
-        providers=policies.gateway.allowed_providers,
-    )
+    models = models or build_models(settings, policies)
     search = build_search(settings, policies, engine)
     index = build_index(settings, policies, engine)
     # 하나를 만들어 둘에 같이 넘깁니다. Langfuse 연결이 한 벌이어야 합니다.
