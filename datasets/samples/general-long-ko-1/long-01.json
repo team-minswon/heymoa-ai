@@ -866,6 +866,60 @@
    "speaker": "하람",
    "text": "오늘은 여기까지입니다.",
    "finalized_after_ms": 423000
+  },
+  {
+   "sequence": 142,
+   "speaker": "지호",
+   "text": "마무리 전에 앞에 나온 것 두 개만 다시 보겠습니다.",
+   "finalized_after_ms": 426000
+  },
+  {
+   "sequence": 143,
+   "speaker": "해솔",
+   "text": "네.",
+   "finalized_after_ms": 429000
+  },
+  {
+   "sequence": 144,
+   "speaker": "지호",
+   "text": "약관 전문 펼치는 건은 금요일이 아니라 다음 주 화요일로 미루겠습니다. 디자인 확인이 하루 더 걸립니다.",
+   "finalized_after_ms": 432000
+  },
+  {
+   "sequence": 145,
+   "speaker": "해솔",
+   "text": "알겠습니다.",
+   "finalized_after_ms": 435000
+  },
+  {
+   "sequence": 146,
+   "speaker": "보라",
+   "text": "색인 배치 볼륨 분리는 인프라 쪽에서 이번 주에 못 한다고 해서, 다음 스프린트로 넘깁니다.",
+   "finalized_after_ms": 438000
+  },
+  {
+   "sequence": 147,
+   "speaker": "라온",
+   "text": "네 그렇게 하죠.",
+   "finalized_after_ms": 441000
+  },
+  {
+   "sequence": 148,
+   "speaker": "하람",
+   "text": "비밀번호 재설정 링크 유효기간은 보안팀 확인 결과 30분으로 늘리기로 확정했습니다.",
+   "finalized_after_ms": 444000
+  },
+  {
+   "sequence": 149,
+   "speaker": "시우",
+   "text": "잘됐네요.",
+   "finalized_after_ms": 447000
+  },
+  {
+   "sequence": 150,
+   "speaker": "지호",
+   "text": "그럼 마치겠습니다.",
+   "finalized_after_ms": 450000
   }
  ]
 }

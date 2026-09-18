@@ -191,6 +191,30 @@
     "82%"
    ],
    "basis": "prompts.yml 항목의 종류 STATUS_REPORT — 확인된 진행·결과"
+  },
+  {
+   "at_sequence": 144,
+   "kind": "ACTION_ITEM",
+   "must_mention": [
+    "화요일"
+   ],
+   "basis": "prompts.yml 항목의 종류 ACTION_ITEM — 누가 무엇을 언제까지"
+  },
+  {
+   "at_sequence": 146,
+   "kind": "DECISION",
+   "must_mention": [
+    "다음 스프린트"
+   ],
+   "basis": "prompts.yml 항목의 종류 DECISION — 정한 것"
+  },
+  {
+   "at_sequence": 148,
+   "kind": "DECISION",
+   "must_mention": [
+    "30분"
+   ],
+   "basis": "prompts.yml 항목의 종류 DECISION — 정한 것"
   }
  ],
  "forbid": [
@@ -788,7 +812,37 @@
    "from_sequence": 141,
    "to_sequence": 141,
    "reject_unexpected": true
+  },
+  {
+   "from_sequence": 142,
+   "to_sequence": 142,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 143,
+   "to_sequence": 143,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 145,
+   "to_sequence": 145,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 147,
+   "to_sequence": 147,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 149,
+   "to_sequence": 149,
+   "reject_unexpected": true
+  },
+  {
+   "from_sequence": 150,
+   "to_sequence": 150,
+   "reject_unexpected": true
   }
  ],
- "why": "안건 다섯을 이어 붙인 한 회의입니다. 명제가 쌓여 후보 슬롯 상한(12)이 물리는 자리를 봅니다."
+ "why": "안건 다섯을 이어 붙인 한 회의입니다. 마지막 아홉 줄이 앞 안건을 되짚어, 후보 슬롯(12) 밖의 명제를 가리켜야 하는 자리를 만듭니다."
 }
