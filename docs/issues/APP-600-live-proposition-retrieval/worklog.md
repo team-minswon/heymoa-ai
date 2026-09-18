@@ -278,3 +278,32 @@ n=136 에서 8.5%p, n=226 에서 6.6%p 를 가른다. 5%p 를 가르려면 n≈3
 
 **검사**: 「없으니 만든다」 전에 **그 레이어의 폴더를 연다.** `benchmarks/budget/`·
 `benchmarks/grading/`·`benchmarks/report/` 처럼 이름이 이미 답을 말하는 자리가 있다.
+
+### 24. 하드 케이스 일곱이 한 축의 절반만 덮고 있었다 (2026-09-19, 조사)
+
+`CandidateReason` 은 거부 10 종 + 보류 5 종을 갖는데(`application/dto/live/candidate_units.py`),
+내가 만든 일곱은 그중 여섯(EXAMPLE·HYPOTHETICAL·QUOTED_EXTERNAL·UNADOPTED_PROPOSAL·NOISE·
+MEETING_META)에 철회를 더한 것이다. **코드가 이미 아는 것을 안 재고 있었다** —
+JOKE_OR_IRONY · INFORMATION_REQUEST · DUPLICATE · UNSUPPORTED 와 보류 5 종 전부.
+
+**검사**: 하드 케이스를 세울 때 **그 도메인의 enum 을 먼저 연다.** 누가 이미 종류를 세어
+놨으면 그것이 목록의 시작이다.
+
+### 25. STATUS_REPORT 의 미확인 완료가 두 파일에서 반대로 적혀 있다 (2026-09-19)
+
+| 어디 | 무엇이라 적혀 있나 |
+|---|---|
+| `domain/value_objects/proposition_definition.py:63` | STATUS_REPORT `exclusions` 에 **「확인되지 않은 완료」** — 버려라 |
+| `infrastructure/policies/prompts.yml:146` | 「적용했지만 결과를 아직 확인하지 못한 것은 … **STATUS_REPORT 로 냅니다**」 — 내라 |
+
+실패 중인 단위 테스트 `test_실시간_prompt가_미확인_완료와_회의_진행_안내를_후보에서_제외한다` 가
+이 자리다. **정본을 정하기 전에는 이 종류의 점수가 충돌에 섞인다.**
+
+### 26. 하드 케이스 12 건으로는 채점이 안 된다 (2026-09-19)
+
+회차 간 불일치율 ψ=0.127 이면 n=226 에서도 가를 수 있는 최소 차이가 6.6%p 다. 12 케이스
+(하드 발화 42)는 그 근처도 못 간다. **지금 셋은 채점기가 아니라 회귀 감시기다** —
+「7.1% 에서 20% 로 뛰었다」는 잡지만 「7.1% 대 5.5%」는 못 가른다.
+
+**검사**: 셋을 만들 때 **그 크기로 가를 수 있는 최소 차이를 먼저 계산하고 카드에 적는다.**
+못 가르는 크기면 그 셋의 용도를 「회귀 감시」로 적고 판정에 쓰지 않는다.
