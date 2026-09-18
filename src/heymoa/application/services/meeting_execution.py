@@ -87,7 +87,9 @@ class MeetingExecution:
             async for region, outcome in outcomes:
                 run = await self._runs.save_region(run.run_id, owner, region, outcome)
         # 생성 스트림이 일찍 끝나도 누락을 성공으로 읽지 않습니다.
-        return await self._recover(run)
+        run = await self._recover(run)
+        _log_regions(run)
+        return run
 
     async def _notify_result(self, run: MeetingRun, request: MeetingAnalysisRequest) -> None:
         await self._notifier.notify(run, request.callback)
@@ -120,7 +122,9 @@ class MeetingExecution:
             if run.owner is None:
                 raise ValueError("실행 중 기록에 소유자가 없습니다")
             run = await self._runs.interrupt(run.run_id, run.owner)
-            logger.info("회의 분석 중단 종결: run_id=%s", run.run_id)
+            # 정상 종료가 아닙니다 — 남은 영역이 `EXECUTION_INTERRUPTED` 로 굳고 사용자가
+            # 새 요청을 넣어야 풀립니다. 배포로 프로세스가 죽으면 여기로 옵니다.
+            logger.warning("회의 분석 중단 종결: run_id=%s", run.run_id)
         return run
 
     async def _load(self, run_id: Tsid) -> MeetingRun:
@@ -143,3 +147,31 @@ class MeetingExecution:
 
 def _lock_key(run_id: Tsid) -> str:
     return f"meeting-analysis:{run_id}"
+
+
+def _log_regions(run: MeetingRun) -> None:
+    """영역별 성패를 한 줄로 남깁니다.
+
+    **지금까지는 콜백을 받은 쪽만 결과를 알았습니다.** ai 로그에는 어느 영역이 왜 죽었는지가
+    안 남아서, 사용자가 「분석이 안 된다」고 말한 뒤에 DB 를 뒤져야 알 수 있었습니다.
+    """
+    failed = [(item.region.value, item.failure.code) for item in run.results if item.failure]
+    succeeded = [item.region.value for item in run.results if item.failure is None]
+    if not failed:
+        logger.info(
+            "회의 분석 종결: run_id=%s succeeded=%d regions=%s",
+            run.run_id,
+            len(succeeded),
+            ",".join(succeeded) or "none",
+        )
+        return
+    logger.warning(
+        "회의 분석 종결에 실패 영역이 있습니다: run_id=%s note_id=%s succeeded=%d failed=%d "
+        "succeeded_regions=%s failures=%s",
+        run.run_id,
+        run.note_id,
+        len(succeeded),
+        len(failed),
+        ",".join(succeeded) or "none",
+        ",".join(f"{region}:{code}" for region, code in failed),
+    )
