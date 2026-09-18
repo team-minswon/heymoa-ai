@@ -1,0 +1,46 @@
+{
+  "session_id": "tr-03-resolve",
+  "why": "배치 1 에서 명제를 세우고 배치 2 에서 바꾼다. 네 전이가 같은 문형을 쓰는데 정답 연산이 다르다 — 여기는 resolve(REPLACE) 이다.",
+  "coverage": [
+    "hardcase",
+    "transition",
+    "resolve",
+    "품질 감사"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "ISSUE",
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "tr-03-resolve-base",
+      "must_mention": [
+        "14건"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 7,
+      "operation": "REPLACE",
+      "kind": "ISSUE",
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "tr-03-resolve-base",
+      "must_mention": [
+        "14건"
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [],
+  "final": []
+}
