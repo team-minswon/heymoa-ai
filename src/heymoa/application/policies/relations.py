@@ -36,7 +36,12 @@ class RelationRule(BaseModel):
     holds: str
     not_holds: str
 
+    same_kind_only: bool = False
+    """같은 종류끼리만 맺는 관계입니다. 구체화처럼 상하가 같은 층에서만 성립할 때 켭니다."""
+
     def accepts(self, source: ProposalKind, target: ProposalKind) -> bool:
+        if self.same_kind_only and source is not target:
+            return False
         return source in self.sources and target in self.targets
 
 
@@ -110,7 +115,13 @@ class RelationPolicy(BaseModel):
         return tuple((name, rule) for name, rule in self.relations.items() if kind in rule.sources)
 
     def targets_of(self, kind: ProposalKind) -> frozenset[ProposalKind]:
-        return frozenset(target for _, rule in self.for_source(kind) for target in rule.targets)
+        """이 종류가 가리킬 수 있는 도착 종류입니다. 같은 종류끼리만 맺는 관계는 자기 종류만 냅니다."""
+        return frozenset(
+            target
+            for _, rule in self.for_source(kind)
+            for target in rule.targets
+            if rule.accepts(kind, target)
+        )
 
     def accepts(self, relation: str, source: ProposalKind, target: ProposalKind) -> bool:
         return relation in self.relations and self.relations[relation].accepts(source, target)

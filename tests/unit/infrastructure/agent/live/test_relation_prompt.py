@@ -38,9 +38,11 @@ def test_칸이_빠진_응답은_읽지_않습니다() -> None:
 
 def test_응답의_번호를_정수로_읽습니다() -> None:
     assert parse_relation_answers(
-        {"addresses": [], "implements": ["1"], "belongs_to": []}, _questions(["d1", "i1"])
+        {"addresses": [], "details": [], "implements": ["1"], "belongs_to": []},
+        _questions(["d1", "i1"]),
     ) == {
         "ADDRESSES": [],
+        "DETAILS": [],
         "IMPLEMENTS": [1],
         "BELONGS_TO": [],
     }

@@ -64,7 +64,7 @@ def build_questions(
         RelationQuestion(
             relation,
             rule,
-            tuple(item for item in candidates if kinds[item] in rule.targets)[
+            tuple(item for item in candidates if rule.accepts(source_kind, kinds[item]))[
                 : policy.max_candidates_per_question
             ],
         )

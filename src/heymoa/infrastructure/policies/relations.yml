@@ -67,6 +67,19 @@ relations:
     holds: 결정한 내용을 행동으로 옮기는 할 일입니다.
     not_holds: 같은 주제의 별도 작업이나 조사 작업은 아닙니다.
 
+  DETAILS:
+    field: details
+    priority: 8
+    sources: [DECISION, ACTION_ITEM, ISSUE, STATUS_REPORT, INSIGHT]
+    targets: [DECISION, ACTION_ITEM, ISSUE, STATUS_REPORT, INSIGHT]
+    same_kind_only: true
+    max_targets: 1
+    definition: 출발 명제가 도착 명제의 한 부분을 더 좁혀 말합니다. 접을 때 출발이 도착 아래로 들어갑니다.
+    counter_example: 같은 주제의 별개 사실이나 뒤이은 다른 결정은 구체화가 아닙니다. 근거를 대는 것도 아닙니다.
+    question: 이 명제가 더 좁혀 말하고 있는 상위 명제는 무엇입니까?
+    holds: 상위 명제가 정한 범위 안에서 그중 한 부분을 구체적으로 정하거나 알립니다. 상위를 지우면 이 명제만으로는 뜻이 덜 섭니다.
+    not_holds: 상위와 나란한 별개 항목이거나, 상위를 받치는 근거이거나, 상위를 수행하는 할 일이면 아닙니다.
+
   BELONGS_TO:
     field: belongs_to
     priority: 7
