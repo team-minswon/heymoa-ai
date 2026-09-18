@@ -254,9 +254,11 @@ PRD·spec 뒤로 미룬다.
 
 #### ②-d 관계 생애주기의 제품 안쪽 계층 (server 계약 전)
 
-PRO-48 PRD @ docs `d0a55c0`의 "관계의 생성과 생애주기"를 heymoa-ai 제품 코드의 안쪽 계층까지 구현한다.
-server 관계 사건 계약(D11)과 Linear 이슈 발행이 없으므로 **server로 쓰는 어댑터와 live dispatch 연결은
-하지 않는다.** 이 단계는 PRO-48 이슈 초안이 발행되면 해당 APP 이슈로 옮긴다.
+PRO-48 PRD @ docs `d0a55c0`의 "관계의 생성과 생애주기"를 heymoa-ai 제품 코드로 구현한다.
+server 관계 사건 이력은 heymoa-server `test/pro-48-relation-events` 브랜치의 임시 계약을 쓴다 —
+`POST`·`GET /internal/v1/notes/{noteId}/relation-events`, 낙관적 동시성은 `expectedRelationEventCount`,
+끝점 존재와 사람 판단 규칙은 server가 보지 않는다. 계약이 확정되면 이름과 오류 코드를 다시 맞춘다.
+이 단계는 PRO-48 이슈 초안이 발행되면 해당 APP 이슈로 옮긴다.
 
 | 계층 | 자리 | 무엇 |
 |---|---|---|
@@ -269,11 +271,16 @@ server 관계 사건 계약(D11)과 Linear 이슈 발행이 없으므로 **serve
 | application | `application/services/relations/stage.py` | 한 cycle: 끝점 반응 → 후보·질문 → 판정 → 후처리 → 제안, 이력에는 cycle 끝에 한 번 덧붙임 |
 | infrastructure | `infrastructure/policies/relations.yml` + manifest | 정책 파일. 실험 yml과 같은 키 |
 | infrastructure | `infrastructure/agent/live/relations/` | 출발 종류별 프롬프트·상수 스키마 렌더, `LiveRelationJudge`(구조화 출력 한 번) |
+| infrastructure | `infrastructure/server/relation_ledger.py` | 관계 사건 저장·조회. 이력이 늘어 거절되면 충돌로 옮긴다 |
+| application | `application/services/relations/live.py` | 실시간 스냅샷 → cycle 입력. **직전 배치가 세운 명제가 이번 도착이다** |
 
 - 계약 대조(D10): 설정의 관계 종류를 server 계약 enum과 대조하는 테스트를 둔다. 관계 사건 계약이 아직 없어
   `xfail(strict=True)`로 두고, 계약이 생기면 통과로 바뀌어 테스트 갱신을 강제한다
 - 생애주기 시뮬레이터(`benchmarks/relation/`)는 제품 코드를 부른다. 실험 yml의 `lifecycle`은 지웠다.
   질문 조립 실험(`benchmarks/retrieval/relation_*`)은 아직 실험 yml을 읽는다 — 판정 재실행이 필요할 때 옮긴다
+- 실시간 연결: 적용이 끝난 뒤 `AttemptExecutor._run_relations`가 돈다. 정책 `enabled`가 기본 꺼짐이고,
+  관계가 실패해도 cycle은 계속 돈다. 남은 구멍은 **검색 축과 안건 구간**(최근 근거 순으로 대신하고 있다),
+  **적용 전 판으로 기록되는 끝점 revision**, 회의 끝 재판정을 부르는 계기다
 - 재확인 대기 소화와 회의 끝 전사 전체 재판정(D8)은 `services/relations/rejudge.py`다. 관계 하나를 후보 하나짜리
   질문으로 판정 port에 다시 묻는다. 부르는 계기(live dispatch·회의 분석 callback)는 server 계약 뒤 연결한다
 - 제품 정책을 `load_policies`에 더해 APP-600 후보 bundle의 `source-manifest.yaml` import closure가 넓어졌다.
