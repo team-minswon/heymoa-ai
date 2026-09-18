@@ -15,6 +15,10 @@ description: |
 
   기대값마다 `basis` 로 운영 정의의 어느 줄인지를 답니다. 경계가 안 정해진 것
   (원인–결과 문장의 종류 · 기한 없는 담당 확정)은 기대를 달지 않았습니다.
+
+  **기대 셋이 정해지지 않은 물음 위에 있습니다.** 「p95 가 오후에만 1.8 초」·「이관 4 시간」·
+  「이탈이 네 배」를 INSIGHT 로 달았는데, 세 발화 모두 ISSUE 정의도 만족합니다(실수 86 번).
+  선생님은 그중 둘을 ISSUE 로 냅니다. 확인 대기 3 번이 정해지면 같이 고칩니다.
 fetch: ~/heymoa-experiments/hardcase/build_general.py 로 재현합니다.
 format: json
 group_keys:
