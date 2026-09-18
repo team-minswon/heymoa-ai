@@ -1,0 +1,181 @@
+{
+ "dataset": "general-live-ko",
+ "meeting_type": "synthetic_product",
+ "participants": [
+  "한결",
+  "미르",
+  "아름"
+ ],
+ "session_id": "gen-security",
+ "speaker_state": "NAMED",
+ "utterances": [
+  {
+   "sequence": 1,
+   "speaker": "한결",
+   "text": "보안 점검 결과부터 보겠습니다.",
+   "finalized_after_ms": 3000
+  },
+  {
+   "sequence": 2,
+   "speaker": "미르",
+   "text": "네.",
+   "finalized_after_ms": 6000
+  },
+  {
+   "sequence": 3,
+   "speaker": "아름",
+   "text": "네.",
+   "finalized_after_ms": 9000
+  },
+  {
+   "sequence": 4,
+   "speaker": "미르",
+   "text": "외부 점검에서 나온 건이 총 14건인데요, 높음이 2건이고 나머지는 낮음입니다. 높음 2건은 둘 다 관리자 페이지 쪽입니다.",
+   "finalized_after_ms": 12000
+  },
+  {
+   "sequence": 5,
+   "speaker": "한결",
+   "text": "어떤 건가요?",
+   "finalized_after_ms": 15000
+  },
+  {
+   "sequence": 6,
+   "speaker": "미르",
+   "text": "세션이 안 끊깁니다.",
+   "finalized_after_ms": 18000
+  },
+  {
+   "sequence": 7,
+   "speaker": "미르",
+   "text": "관리자 로그아웃을 눌러도 서버 쪽 세션이 남아 있어서, 그 쿠키를 다시 쓰면 들어와집니다.",
+   "finalized_after_ms": 21000
+  },
+  {
+   "sequence": 8,
+   "speaker": "아름",
+   "text": "어.",
+   "finalized_after_ms": 24000
+  },
+  {
+   "sequence": 9,
+   "speaker": "아름",
+   "text": "그건 좀 큰데요.",
+   "finalized_after_ms": 27000
+  },
+  {
+   "sequence": 10,
+   "speaker": "한결",
+   "text": "언제부터였나요?",
+   "finalized_after_ms": 30000
+  },
+  {
+   "sequence": 11,
+   "speaker": "미르",
+   "text": "작년 개편 때부터인 것 같습니다.",
+   "finalized_after_ms": 33000
+  },
+  {
+   "sequence": 12,
+   "speaker": "아름",
+   "text": "로그를 보면 실제로 그렇게 들어온 흔적은 없나요?",
+   "finalized_after_ms": 36000
+  },
+  {
+   "sequence": 13,
+   "speaker": "미르",
+   "text": "찾아봤는데 없었습니다.",
+   "finalized_after_ms": 39000
+  },
+  {
+   "sequence": 14,
+   "speaker": "한결",
+   "text": "다행이네요.",
+   "finalized_after_ms": 42000
+  },
+  {
+   "sequence": 15,
+   "speaker": "미르",
+   "text": "고치는 건 어렵지 않습니다. 로그아웃에서 서버 세션을 지우면 되는데, 지금 세션 저장소가 두 벌이라 양쪽을 다 지워야 합니다.",
+   "finalized_after_ms": 45000
+  },
+  {
+   "sequence": 16,
+   "speaker": "아름",
+   "text": "두 벌인 이유가 있나요?",
+   "finalized_after_ms": 48000
+  },
+  {
+   "sequence": 17,
+   "speaker": "미르",
+   "text": "개편하다 남은 겁니다.",
+   "finalized_after_ms": 51000
+  },
+  {
+   "sequence": 18,
+   "speaker": "한결",
+   "text": "그럼 이번에 하나로 합치죠.",
+   "finalized_after_ms": 54000
+  },
+  {
+   "sequence": 19,
+   "speaker": "아름",
+   "text": "합치는 건 범위가 커지는데요.",
+   "finalized_after_ms": 57000
+  },
+  {
+   "sequence": 20,
+   "speaker": "한결",
+   "text": "그럼 이번엔 양쪽을 지우고, 합치는 건 따로 잡겠습니다.",
+   "finalized_after_ms": 60000
+  },
+  {
+   "sequence": 21,
+   "speaker": "미르",
+   "text": "네 그게 낫겠습니다.",
+   "finalized_after_ms": 63000
+  },
+  {
+   "sequence": 22,
+   "speaker": "아름",
+   "text": "패치는 제가 오늘 중으로 내겠습니다.",
+   "finalized_after_ms": 66000
+  },
+  {
+   "sequence": 23,
+   "speaker": "한결",
+   "text": "감사합니다. 저는 합치는 걸로 가는 게 맞다고 보는데, 이번 스프린트에 넣자는 뜻은 아닙니다.",
+   "finalized_after_ms": 69000
+  },
+  {
+   "sequence": 24,
+   "speaker": "미르",
+   "text": "낮음 12건은 대부분 헤더 설정이라 한 번에 묶어서 처리할 수 있습니다. 다만 그중 3건은 외부 라이브러리 쪽이라 버전을 올려야 합니다.",
+   "finalized_after_ms": 72000
+  },
+  {
+   "sequence": 25,
+   "speaker": "아름",
+   "text": "버전 올리는 건 회귀가 걱정되네요. 제가 저번에 올렸다가 되돌린 적이 있어서, 이번엔 붙잡고 보겠다는 걸로 말씀드리기가 어렵습니다.",
+   "finalized_after_ms": 75000
+  },
+  {
+   "sequence": 26,
+   "speaker": "한결",
+   "text": "그건 다음 스프린트에 보죠.",
+   "finalized_after_ms": 78000
+  },
+  {
+   "sequence": 27,
+   "speaker": "미르",
+   "text": "네.",
+   "finalized_after_ms": 81000
+  },
+  {
+   "sequence": 28,
+   "speaker": "한결",
+   "text": "마치겠습니다.",
+   "finalized_after_ms": 84000
+  }
+ ]
+}
