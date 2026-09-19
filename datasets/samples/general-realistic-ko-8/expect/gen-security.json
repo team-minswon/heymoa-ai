@@ -11,6 +11,14 @@
       "basis": "prompts.yml 항목의 종류 STATUS_REPORT — 확인된 진행·결과"
     },
     {
+      "at_sequence": 7,
+      "kind": "ISSUE",
+      "must_mention": [
+        "세션"
+      ],
+      "basis": "prompts.yml 항목의 종류 ISSUE — 지금 있는 문제·막힘"
+    },
+    {
       "at_sequence": 20,
       "kind": "DECISION",
       "must_mention": [

@@ -11,6 +11,15 @@
       "basis": "prompts.yml 항목의 종류 INSIGHT — 관찰·비교·분석으로 도출해 명시적으로 단정한 원인·제약"
     },
     {
+      "at_sequence": 7,
+      "kind": "ISSUE",
+      "must_mention": [
+        "약관",
+        "스크롤"
+      ],
+      "basis": "prompts.yml 항목의 종류 ISSUE — 지금 있는 문제·막힘"
+    },
+    {
       "at_sequence": 14,
       "kind": "DECISION",
       "must_mention": [
