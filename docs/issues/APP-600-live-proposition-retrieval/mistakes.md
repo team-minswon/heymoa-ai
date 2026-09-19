@@ -2956,3 +2956,24 @@ D2 조합값(1.07)은 거의 맞았다 — 분류 호출을 바로잡으니 **1.
 | `synthetic-live-meetings-22` | 22 | **8** | ✗ 배치가 한두 개 |
 
 **카드를 고를 때 보는 것은 골든의 종류 분포가 아니라 전사 길이다.** 두 회차를 헛돌렸다.
+
+## 155. D2 의 전제를 상한 전 목록으로 쟀다 — 아직 못 잰 것이다
+
+「관계 후보가 이미 분류 선별 안에 있다」(113/113, 긴 회의 128/128)를 흔적의
+`shortlist_ids_per_batch` 로 쟀다. 그 값은 `built.shortlist.mirror(snapshot)` 의 결과인데,
+실험용 색인의 `mirror` 는 **스냅숏을 그대로 돌려준다**(`benchmarks/index.py`).
+즉 「열린 명제 전부」이지 분류가 본 목록이 아니다.
+
+진짜 선별은 `retrieve_proposals` 안에서 축 순위로 정렬한 뒤 `max_shortlist_items`(12)와
+토큰 예산으로 자른다. **긴 회의에서 열린 명제가 44 개까지 갔으므로 상한이 확실히 걸렸고,
+그 12 개가 관계 후보 8 개를 덮는지는 잰 적이 없다.**
+
+둘이 같을 이유도 없다 — 관계 후보는 **최근 근거순**이고 분류 선별은 **축 융합 순위**다.
+
+`_trace_rendered()` 를 세워 `retrieve_proposals` 의 결과를 가로채 `rendered_ids_per_batch`
+로 남긴다. `graph` 가 이름을 직접 import 해서 `retrieval` 모듈이 아니라 `graph` 쪽을 감싼다.
+
+**「전부 덮었다」가 0 누락으로 깔끔하게 나오면 자를 의심한다.** 같은 집합에서 뽑은 두
+부분집합을 맞대면 당연히 0 이다.
+
+[[benchmarks-shortlist-index-is-a-stub]] · [[use-the-scorer-not-adhoc-matching]]
