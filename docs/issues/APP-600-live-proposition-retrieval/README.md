@@ -154,7 +154,7 @@
 
 | 20 | **커버리지의 분모에서 「물을 상대가 없는 종류」를 뺄까** — `DECISION` 은 물을 수 있는 도착이 `DECISION`·`ISSUE` 둘뿐이라 `ISSUE` 가 없으면 질문이 0 이다. 전부 도착에서 안 물어진 7 중 **6 이 `DECISION`**이고, 그중 하나는 안 물어졌는데도 `SUPPORTS` 간선 셋을 **받는다** | [kind-has-no-target](decision-kind-has-no-target.md) |
 
-| 7 | 한결같은데 골든에 없는 것 — **키를 바로잡으니 여섯이 아니라 열하나입니다**(회의당 1.38). 문장 전문을 표로 붙였으니 **읽고 골라 주십시오.** 받아들이면 지울 것이 **3.72 → 2.34** 가 되어 「명제의 질이 관계보다 먼저」의 크기도 달라집니다 | [stable-unexpected](decision-stable-unexpected.md) 끝 |
+| 7 | 한결같은데 골든에 없는 것 — **열하나이고, 둘로 갈립니다.** 다섯은 종류가 요구하는 것(담당·수락·문제 제기)이 **발화에 있어** 골든 누락으로 보입니다(넣으면 지울 것 3.72 → **3.10**). 여섯은 모델이 **발화 너머로 이어 붙인 것**이라 「어디까지 추론을 받을까」라는 다른 물음입니다 | [stable-unexpected](decision-stable-unexpected.md) 끝 |
 | 8 | **측정값**은 INSIGHT 인가 STATUS_REPORT 인가 — 다투는 자리 일곱을 다 모았더니 **골든의 규칙이 「이미 배포·수행한 것의 결과(`STATUS_REPORT`) 대 이번에 조사·진단한 것(`INSIGHT`)」이고 골든 15 개에 예외가 없습니다.** **프롬프트에는 그 구분이 없습니다.** 배치 3 의 유일한 약점도 이 경계 위입니다 | [measurement-label](decision-measurement-is-insight-or-status.md) |
 | 9 | 「사람이 만져야 하는 양」을 **지우는 것**과 **종류를 고치는 것**으로 갈라 셀까 (선생님 오차의 21% 가 종류 다툼) | [findings](findings.md) 의 「기대 밖을 쪼개면」 |
 | 10 | ~~후보가 빈 관계 질문을 뺄까~~ **접었습니다** — 8 케이스 완주, 커버리지·간선이 **6 대 0 (p=0.031)** 으로 나빠짐. 관계를 빼면 `targets_of` 가 좁아져 후보가 줄고 호출이 통째로 건너뛰어짐 — — `BELONGS_TO` 는 **도착이 `AGENDA` 인데 실시간 lane 이 `AGENDA` 를 안 만듭니다.** 못 답한 게 아니라 답할 것이 없습니다 | [relation-question-budget](decision-relation-question-budget.md) |
