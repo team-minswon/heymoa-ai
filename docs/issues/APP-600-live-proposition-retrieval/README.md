@@ -68,7 +68,7 @@
 | 9 | 「사람이 만져야 하는 양」을 **지우는 것**과 **종류를 고치는 것**으로 갈라 셀까 (선생님 오차의 21% 가 종류 다툼) | [findings](findings.md) 의 「기대 밖을 쪼개면」 |
 | 10 | **후보가 빈 관계 질문을 프롬프트에서 뺄까** — `BELONGS_TO` 는 **도착이 `AGENDA` 인데 실시간 lane 이 `AGENDA` 를 안 만듭니다.** 못 답한 게 아니라 답할 것이 없습니다 | [relation-question-budget](decision-relation-question-budget.md) |
 | 11 | 저답률 관계를 **계속 물을까** — `CHALLENGES`·`UPDATES`·`DETAILS` 가 내는 간선은 **세 회차에서 재현이 0/11** 입니다(Fisher p=0.020). 드물게 맞히는 게 아니라 **다시 돌리면 다른 답**입니다 | 같은 문서 |
-| 12 | **할 일이 그래프에서 잎사귀**인 것이 맞나 — 도착으로 받는 관계가 저답률 둘뿐 | 같은 문서 끝 |
+| 12 | **할 일이 그래프에서 잎사귀**인 것이 맞나 — 이어질 데가 있는데 안 이어진 비율이 `ACTION_ITEM` **80%**·`DECISION` 74% 로 가장 높다(`ISSUE` 40%) | [findings](findings.md) 의 「종류마다 틀리는 방식이 다르다」 |
 | 13 | 관계 판정에 **근거 발화를 주나** — 지금은 줄 수 있게 만들어 놓고 안 준다 | 같은 문서 끝 |
 | 14 | **「안 이어 준 것」을 지표로 삼을까** — 사람이 하는 일 셋 중 「이어 준다」를 세는 자가 없다 | [link-gap](decision-link-gap-metric.md) |
 | 15 | **선생님으로 잰 것을 어디까지 믿나** — 통계는 서지만 정답지를 모델 합의로 고치면 순환 | [teacher-as-standard](decision-teacher-as-standard.md) |
