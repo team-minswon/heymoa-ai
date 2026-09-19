@@ -4802,3 +4802,44 @@ content 보다 원문과 더 닮아 있었습니다」*. **70% 짜리 근거로 
 **제 판단은 「지금은 안 돌린다」입니다** — 도착 커버리지와 질문 예산을 고친 뒤에
 dense 를 다시 재면, 그때는 후보 개선이 간선으로 이어지는지 볼 수 있습니다.
 **확정은 아니고 [확인 대기](decision-retrieval-structure.md)에 올립니다.**
+
+# 「관계 재현 0/3」의 정체 — **모델은 그 모양을 만든다**
+
+네 회차(기준선 짝 + dense 짝)가 만든 관계 83 개의 종류입니다.
+
+| 관계 | 4 회차 합계 |
+|---|---:|
+| SUPPORTS | 26 |
+| ADDRESSES | 24 |
+| **EXPLAINS** | **18** |
+| UPDATES · IMPLEMENTS · DETAILS · CHALLENGES | 15 |
+
+**`EXPLAINS` 를 회차당 3~6 개씩 만듭니다.** 제 골든은 3 개이고 전부 `INSIGHT→ISSUE`
+인데 **관계 재현은 0/3** 입니다.
+
+## 끝점을 보면 갈린다
+
+| `EXPLAINS` 끝점 | 개수 |
+|---|---:|
+| INSIGHT → **STATUS_REPORT** | **10** |
+| INSIGHT → **ISSUE** | **8** |
+
+**제가 기대한 `INSIGHT→ISSUE` 를 8 번 만듭니다.** 종류도 방향도 맞습니다 —
+**「어느 발화의 어느 명제냐」가 안 맞습니다.**
+
+이유는 오늘 이미 찾았습니다. 골든 셋 중 둘이 **출발 명제가 도착으로 안 뽑혀서**
+아예 안 물어졌습니다(`gen-deploy@4` · `gen-support@8`).
+
+## 그리고 `STATUS_REPORT` 가 더 많다
+
+정책이 허용하는 조합입니다(`EXPLAINS` targets: `ISSUE` · `QUESTION` · `STATUS_REPORT`).
+앞서 본 **「측정값을 STATUS_REPORT 로 만든다」** 와 맞물립니다 — 모델은 **현안을
+STATUS_REPORT 로 만든 뒤 거기에 원인을 잇습니다.** 제 골든은 그 자리를 ISSUE 로
+기대했습니다.
+
+**그러므로 [확인 대기 8](decision-measurement-is-insight-or-status.md)(측정값이 INSIGHT 냐
+STATUS_REPORT 냐)이 분류뿐 아니라 관계 재현까지 좌우합니다.** 그 답이 정해지면
+관계 골든의 끝점도 같이 정해집니다.
+
+**「모델이 관계를 못 만든다」가 아닙니다.** 만드는 양이 적은 것(고립 86%)과 골든에
+안 맞는 것은 **다른 문제**이고, 후자는 상당 부분 제 골든 쪽입니다.
