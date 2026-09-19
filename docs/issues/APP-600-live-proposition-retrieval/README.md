@@ -77,7 +77,7 @@
 |---|---|---|
 | 4 | 「호출 2 회」가 **평균**인가 **상한**인가 — 지금 배치당 1.79. **1 번의 묶어 묻기는 1.82 라 어느 해석으로도 통과하므로 이 결정을 안 기다립니다.** 가리는 것은 배치 축소(회의당 1.6 배)와 종류마다 묻기(2.46~2.64) | [call-budget-cap](decision-call-budget-cap.md) |
 | 5 | 프롬프트 문장 넷 중 무엇을 채택하나 (㉧·㉣·㉠·㉩) — **모양이 보입니다.** 정의에 「발화에 반드시 있어야 하는 것」이 있는 둘(`ACTION_ITEM` 담당, `DECISION` 수락 발화)의 종류 다툼이 **0%·17%**, 없는 셋이 24~32% 입니다 | [findings](findings.md) 의 「왜 ACTION_ITEM 만 안 다투나」 |
-| 6 | 쪼갬이 **발화 경계를 넘나** — 네 회차가 「자리 3 · 둘 다 1」로 같고, 되는 자리는 **두 문장이 각각 독립된 대상을 단정**한다. `gen-support` 8 의 골든 근거는 프롬프트와 어긋난다 | [issue-vs-insight](decision-issue-vs-insight.md) 끝 |
+| 6 | 쪼갬이 **발화 경계를 넘나** — `ISSUE` 쪽은 **규칙이 안 보입니다.** 같은 원인 진술이 혼자 서면 `ISSUE`, 증상과 같이 있으면 `INSIGHT` 입니다 — **옆에 무엇이 있느냐로 종류가 바뀝니다** | [issue-vs-insight](decision-issue-vs-insight.md) 끝 |
 | 7 | 한결같은데 골든에 없는 것 — **네 회차로 세니 여섯이고 전부 프롬프트 정의를 만족합니다.** 골든에 넣으면 지울 것이 회의당 0.75 줍니다 | [stable-unexpected](decision-stable-unexpected.md) |
 | 8 | **측정값**은 INSIGHT 인가 STATUS_REPORT 인가 — 다투는 자리 일곱을 다 모았더니 **골든의 규칙이 「이미 배포·수행한 것의 결과(`STATUS_REPORT`) 대 이번에 조사·진단한 것(`INSIGHT`)」이고 골든 15 개에 예외가 없습니다.** **프롬프트에는 그 구분이 없습니다.** 배치 3 의 유일한 약점도 이 경계 위입니다 | [measurement-label](decision-measurement-is-insight-or-status.md) |
 | 9 | 「사람이 만져야 하는 양」을 **지우는 것**과 **종류를 고치는 것**으로 갈라 셀까 (선생님 오차의 21% 가 종류 다툼) | [findings](findings.md) 의 「기대 밖을 쪼개면」 |
