@@ -32,6 +32,7 @@
 | 16 | dense 를 **지금 4 회차로 키울까** — 후보는 확실히 좋아지는데 간선이 안 는다 | [retrieval-structure](decision-retrieval-structure.md) 끝 |
 | 17 | 묶어 묻기의 **출력 모양** — 질문 칸을 나열할까, **찾은 것만 삼중항**으로 낼까. 칸의 85% 가 비어 오고, 칸을 나열하면 `strict` 때문에 종류 표를 프롬프트가 못 강제한다 | [relation-question-budget](decision-relation-question-budget.md) 끝 |
 | 18 | **그래프 경로를 보여 줄까** — 파일럿은 켜고 쟀고(`show_graph_path: true`) 운영은 선언만 있고 **아무도 안 읽는다.** 파일럿의 관계 수치는 그 조건의 값 | [relation-question-budget](decision-relation-question-budget.md) 끝 |
+| 19 | **분류와 관계를 한 호출로 접을까(D2)** — 호출을 **1.00** 으로 내리는 유일한 갈래. 분류 호출이 기존 명제를 **이미 싣고 있어** 입력이 안 는다. 전제(선별이 관계 후보를 덮는가)는 재는 중 | [one-call-for-both](decision-one-call-for-both.md) |
 
 ## 지금 숫자 (2026-09-19 · 일반 8 케이스 · 정답지 기대 37 + 관계 3)
 
