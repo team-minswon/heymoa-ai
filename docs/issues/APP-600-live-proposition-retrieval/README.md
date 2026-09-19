@@ -66,8 +66,8 @@
 | 7 | 한결같은데 골든에 없는 것 — **새 물음은 하나** | [stable-unexpected](decision-stable-unexpected.md) |
 | 8 | **측정값**은 INSIGHT 인가 STATUS_REPORT 인가 — **과잉 생성의 83% 가 이 두 종류입니다**(학생 3.4·3.0 배). `ISSUE` 는 1.0 배라 **골든이 성긴 탓이 아닙니다.** 라벨 하나가 아니라 사람이 만져야 하는 양의 절반 | [measurement-label](decision-measurement-is-insight-or-status.md) |
 | 9 | 「사람이 만져야 하는 양」을 **지우는 것**과 **종류를 고치는 것**으로 갈라 셀까 (선생님 오차의 21% 가 종류 다툼) | [findings](findings.md) 의 「기대 밖을 쪼개면」 |
-| 10 | **후보가 빈 관계 질문을 프롬프트에서 뺄까** — `BELONGS_TO` 는 **도착이 `AGENDA` 인데 실시간 lane 이 `AGENDA` 를 안 만듭니다.** 못 답한 게 아니라 답할 것이 없습니다 | [relation-question-budget](decision-relation-question-budget.md) |
-| 11 | 저답률 관계를 **계속 물을까** — `CHALLENGES`·`UPDATES`·`DETAILS` 가 내는 간선은 **세 회차에서 재현이 0/11** 입니다(Fisher p=0.020). 드물게 맞히는 게 아니라 **다시 돌리면 다른 답**입니다 | 같은 문서 |
+| 10 | ~~후보가 빈 관계 질문을 뺄까~~ **빼면 나빠집니다** — — `BELONGS_TO` 는 **도착이 `AGENDA` 인데 실시간 lane 이 `AGENDA` 를 안 만듭니다.** 못 답한 게 아니라 답할 것이 없습니다 | [relation-question-budget](decision-relation-question-budget.md) |
+| 11 | ~~저답률 관계를 계속 물을까~~ **계속 묻는 쪽입니다** — — `CHALLENGES`·`UPDATES`·`DETAILS` 가 내는 간선은 **세 회차에서 재현이 0/11** 입니다(Fisher p=0.020). 드물게 맞히는 게 아니라 **다시 돌리면 다른 답**입니다 | 같은 문서 |
 | 12 | **할 일이 그래프에서 잎사귀**인 것이 맞나 — 이어질 데가 있는데 안 이어진 비율이 `ACTION_ITEM` **80%**·`DECISION` 74% 로 가장 높다(`ISSUE` 40%) | [findings](findings.md) 의 「종류마다 틀리는 방식이 다르다」 |
 | 13 | 관계 판정에 **근거 발화를 주나** — 지금은 줄 수 있게 만들어 놓고 안 준다 | 같은 문서 끝 |
 | 14 | **「안 이어 준 것」을 지표로 삼을까** — 사람이 하는 일 셋 중 「이어 준다」를 세는 자가 없다 | [link-gap](decision-link-gap-metric.md) |
@@ -77,6 +77,7 @@
 | 18 | **그래프 경로를 보여 줄까** — 파일럿은 켜고 쟀고(`show_graph_path: true`) 운영은 선언만 있고 **아무도 안 읽는다.** 파일럿의 관계 수치는 그 조건의 값 | [relation-question-budget](decision-relation-question-budget.md) 끝 |
 | 19 | **분류와 관계를 한 호출로 접을까(D2)** — 호출을 **1.00** 으로 내리는 유일한 갈래. 분류 호출이 기존 명제를 **이미 싣고 있어** 입력이 안 는다. **전제를 처음 쟀는데 선별이 관계 후보를 다 덮었다**(이전 후보 23 개 중 선별에 없던 것 0, 1 케이스·배치 3) | [one-call-for-both](decision-one-call-for-both.md) |
 | 20 | **출발 종류로 관계 호출을 거를까** — `STATUS_REPORT` 가 호출의 34% 를 쓰고 답의 20% 를 낸다(답률 32%). `DECISION` 은 11/11 이다. 거르면 호출 34% 를 빼고 답 20% 를 잃는다(분모 91) | [relation-question-budget](decision-relation-question-budget.md) 끝 |
+| 25 | **여덟 관계를 모든 출발 종류에 다 물을까** — 가지치기가 반대로 나와서(답률 21%·간선 7, 둘 다 폭 밖) 질문이 체크리스트로 작동한다는 가설이 섰다. 호출 수는 안 바뀐다 | [relation-question-budget](decision-relation-question-budget.md) 끝 |
 | 21 | **회귀 셋의 분모를 어떻게 키울까** — `synthetic-live-power-226` 은 표면 단서 163·한 라벨 전용 109 라 **종류 판정에 못 쓴다**(생애주기에는 쓸 수 있다). 새로 만들면 이 검정 통과가 조건 | [findings](findings.md) 의 「종류 회귀 셋으로 못 쓴다」 |
 | 22 | **「손댈 명제」를 이렇게 세는 것이 맞나** — 기대 밖·종류 다툼·안 이어짐의 합집합. 지금 값은 회의당 만든 명제 8.6 중 **손댈 것 7.6, 그대로 둘 것 1.0** | [findings](findings.md) 의 「사람이 만져야 하는 양을 한 수로」 |
 | 23 | **질문의 모양을 뒤집을까** — 간선 80 의 **49% 가 `ISSUE` 로 들어오고** 상위 세 삼중항이 절반이다. 출발마다 여덟 번 묻는 대신 **이슈마다 한두 번** 묻는 모양 | [findings](findings.md) 의 「실제로 나오는 것은 세 모양」 |
