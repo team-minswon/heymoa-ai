@@ -103,6 +103,8 @@
 | 4 | 「호출 2 회」가 **평균**인가 **상한**인가 — 지금 배치당 1.79. **1 번의 묶어 묻기는 1.82 라 어느 해석으로도 통과하므로 이 결정을 안 기다립니다.** 가리는 것은 배치 축소(회의당 1.81 배, **배치당은 1.71 로 내려감**)와 종류마다 묻기(2.46~2.64). **전부 도착은 배치당 2.92 로 어느 해석에서도 넘습니다** | [call-budget-cap](decision-call-budget-cap.md) |
 | 5 | 프롬프트 문장 넷 중 무엇을 채택하나 (㉧·㉣·㉠·㉩) — **모양이 보입니다.** 정의에 「발화에 반드시 있어야 하는 것」이 있는 둘(`ACTION_ITEM` 담당, `DECISION` 수락 발화)의 종류 다툼이 **0%·17%**, 없는 셋이 24~32% 입니다 | [findings](findings.md) 의 「왜 ACTION_ITEM 만 안 다투나」 |
 | 6 | 쪼갬이 **발화 경계를 넘나** — `ISSUE` 쪽은 **규칙이 안 보입니다.** 같은 원인 진술이 혼자 서면 `ISSUE`, 증상과 같이 있으면 `INSIGHT` 입니다 — **옆에 무엇이 있느냐로 종류가 바뀝니다** | [issue-vs-insight](decision-issue-vs-insight.md) 끝 |
+| 21 | **`EXPLAINS` 의 도착에 `INSIGHT` 를 넣을까** — 원인도 결과도 흔히 `INSIGHT` 인데 도착 표가 `ISSUE`·`QUESTION`·`STATUS_REPORT` 뿐이라 **후보에서 걸러진다.** 케이스 하나를 읽으니 모델이 못 고른 게 아니라 고를 수 없어 차선책을 골랐다. 도착 표를 넓힌 조건을 재는 중 | [findings](findings.md) 의 「`EXPLAINS` 가 `INSIGHT` 를」 |
+
 | 20 | **커버리지의 분모에서 「물을 상대가 없는 종류」를 뺄까** — `DECISION` 은 물을 수 있는 도착이 `DECISION`·`ISSUE` 둘뿐이라 `ISSUE` 가 없으면 질문이 0 이다. 전부 도착에서 안 물어진 7 중 **6 이 `DECISION`**이고, 그중 하나는 안 물어졌는데도 `SUPPORTS` 간선 셋을 **받는다** | [kind-has-no-target](decision-kind-has-no-target.md) |
 
 | 7 | 한결같은데 골든에 없는 것 — **네 회차로 세니 여섯이고 전부 프롬프트 정의를 만족합니다.** 골든에 넣으면 지울 것이 회의당 0.75 줍니다 | [stable-unexpected](decision-stable-unexpected.md) |
