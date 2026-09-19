@@ -3457,3 +3457,19 @@ README 의 1 순위를 「종류 정의 확정 — 종류 오류 1.9 중 **1.2**
 `grep -oP '(?<=environ\.get\(")[A-Z_]+' <실행기>` 한 줄이다. 대역의 한계를 찾은 것과
 **그 한계를 우회하는 길이 없다는 것**은 다른 주장이고, 뒤쪽은 따로 확인해야 한다.
 [[check-definition-file-before-calling-it-a-gap]]
+
+## 177. D2 전제를 **상한 적용 전 목록**으로 쟀다
+
+흔적에 id 목록이 둘 있다 — `shortlist_ids_per_batch` 와 `rendered_ids_per_batch`.
+앞의 것으로 「선별이 관계 후보를 100% 덮는다」를 냈다.
+
+실행기의 `_RENDERED` docstring 이 **「`shortlist.mirror` 는 스냅숏을 그대로 돌려주므로
+`shortlist_ids_per_batch` 는 상한 적용 전 목록입니다. D2 의 전제는 상한을 지난 뒤의
+목록으로 재야 합니다」**라고 적어 두었다. 내가 남긴 문장인데 안 읽었다.
+
+다시 재니 **99~100%** 로 결론은 같았다. 값이 안 바뀐 것은 운이고, 상한(`retrieval_candidates` 8)이
+회의당 명제 8.3 개보다 커서 거의 안 잘리기 때문이다. 회의가 길면 두 목록이 갈린다.
+
+**How to apply:** 같은 것을 재는 필드가 **둘 이상 있으면** 어느 것이 맞는지 **그 필드를
+만든 코드의 docstring부터** 읽는다. 이름이 비슷한 필드는 대개 **누가 언제 자르느냐**가
+다르다. [[count-it-dont-derive-it]] · [[use-the-scorer-not-adhoc-matching]]
