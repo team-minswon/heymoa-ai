@@ -38,7 +38,7 @@ E1(정의를 조이기)과 E2(자질로 파생하기)가 목적에 직접 붙는
 |---|---|---|
 | `nodet-g8-2` · `nostat-g8-2` · `both-g8-4` | `policies-nodetails` · `-nostatus` · `-kinds2` | 4/8 |
 | `open-g8-1` | `policies-openjudge` (`not_holds` 에서 「같은 주제」 배제 제거) | `nodet-2` 완주 뒤 자동 시작 |
-| `prune-g8-1` | `policies-prunesrc` (나쁜 칸 셋 제거) | `nostat-2` 완주 뒤 |
+| `cut-g8-1` | `policies-prunesrc` (나쁜 칸 셋 제거) | `nostat-2` 완주 뒤. **`prune` 은 기존 회차 이름이라 못 쓴다**(실수 175) |
 | `open-g8-2` | `policies-openjudge` | `both-4` 완주 뒤 |
 
 `chain.sh` 가 앞 회차가 8 줄이 되면 다음을 시작한다. **동시 실행은 셋을 안 넘는다** —
