@@ -21,6 +21,8 @@
 | 5 | 프롬프트 문장 넷 중 무엇을 채택하나 (㉧·㉣·㉠·㉩) | [prompt-sentences](decision-prompt-sentences.md) |
 | 6 | 쪼갬이 **발화 경계를 넘나** | [issue-vs-insight](decision-issue-vs-insight.md) 끝 |
 | 7 | 한결같은데 골든에 없는 것 — **새 물음은 하나** | [stable-unexpected](decision-stable-unexpected.md) |
+| 8 | **측정값**은 INSIGHT 인가 STATUS_REPORT 인가 — 두 모델이 여덟 회차 내내 못 맞히는 기대 셋이 전부 이 모양 | [measurement-label](decision-measurement-is-insight-or-status.md) |
+| 9 | 「사람이 만져야 하는 양」을 **지우는 것**과 **종류를 고치는 것**으로 갈라 셀까 (선생님 오차의 21% 가 종류 다툼) | [findings](findings.md) 의 「기대 밖을 쪼개면」 |
 
 ## 무엇이 닫혔나
 
