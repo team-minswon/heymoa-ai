@@ -8929,3 +8929,35 @@ n=8 에서 낼 수 있는 가장 강한 값(p=0.0078)이고, 나머지는 두 �
 
 **그래도 절대값은 못 쓴다** — 배치 3 의 6.33 은 오답 간선 1.38 개를 「이어 준 것」으로
 세고 있다. 자를 고칠 때 이 값이 올라갈 것이다(확인 대기 ⑧).
+
+### 도착까지 보면 **`INSIGHT` 출발이 제 자리를 벗어날 때** 틀린다
+
+| 관계 | 출발→도착 | 간선 | 틀림 | 오답률 |
+|---|---|---:|---:|---:|
+| `ADDRESSES` | `INSIGHT`→`ISSUE` | 5 | 5 | **100%** |
+| `SUPPORTS` | `ISSUE`→`INSIGHT` | 3 | 3 | **100%** |
+| `DETAILS` | `INSIGHT`→`INSIGHT` | 6 | 5 | **83%** |
+| `SUPPORTS` | `INSIGHT`→`INSIGHT` | 9 | 5 | 56% |
+| `CHALLENGES` | `INSIGHT`→`STATUS_REPORT` | 3 | 1 | 33% |
+| `ADDRESSES` | `DECISION`→`ISSUE` | 9 | 2 | 22% |
+| `ADDRESSES` | `ACTION_ITEM`→`ISSUE` | 5 | 1 | 20% |
+| `EXPLAINS` | `INSIGHT`→`STATUS_REPORT` | 12 | 2 | 17% |
+| `EXPLAINS` | `INSIGHT`→`ISSUE` | 7 | 1 | 14% |
+| `CHALLENGES` | `INSIGHT`→`INSIGHT` | 3 | 0 | **0%** |
+| `SUPPORTS` | `STATUS_REPORT`→`INSIGHT` | 4 | 0 | **0%** |
+| `IMPLEMENTS` | `ACTION_ITEM`→`DECISION` | 8 | 0 | **0%** |
+
+**`INSIGHT` 출발이 `EXPLAINS`·`CHALLENGES` 일 때는 잘 맞고**(16%·0%)
+`SUPPORTS`·`DETAILS`·`ADDRESSES` 일 때 틀린다(56%·83%·100%). 통찰은 원인을 대거나
+반박할 때가 제 자리이고, 근거를 대거나 구체화하거나 대응하는 자리에 놓이면 어긋난다.
+
+**방향 뒤집힘 7 건 중 4 건이 `SUPPORTS` `INSIGHT`→`INSIGHT`** 다. 같은 종류끼리라
+어느 쪽이 근거인지 모델이 못 고른다.
+
+세 조건에서 **따로 재현됐다** — 나쁜 세 칸이 기준선 5/5 · 배치 2 4/5 · 배치 3 5/5 이고
+나머지 칸은 세 조건 합쳐 15/67(22%)이다. 조건당 분모는 5 지만 **세 번 독립으로 같은
+자리에 났다.**
+
+`policies-prunesrc` 는 100%·83% 짜리 셋만 뺐다. **`SUPPORTS`←`INSIGHT`(56%, 9 간선)는
+남겼다** — 그것까지 빼면 `SUPPORTS` 의 출발이 `STATUS_REPORT` 하나만 남아 관계를
+죽이는 것에 가까워진다.
