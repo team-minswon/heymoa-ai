@@ -23,13 +23,14 @@
 | 7 | 한결같은데 골든에 없는 것 — **새 물음은 하나** | [stable-unexpected](decision-stable-unexpected.md) |
 | 8 | **측정값**은 INSIGHT 인가 STATUS_REPORT 인가 — 두 모델이 여덟 회차 내내 못 맞히는 기대 셋이 전부 이 모양 | [measurement-label](decision-measurement-is-insight-or-status.md) |
 | 9 | 「사람이 만져야 하는 양」을 **지우는 것**과 **종류를 고치는 것**으로 갈라 셀까 (선생님 오차의 21% 가 종류 다툼) | [findings](findings.md) 의 「기대 밖을 쪼개면」 |
-| 10 | **후보가 빈 관계 질문을 프롬프트에서 뺄까** — `BELONGS_TO` 가 275 번 실려 후보가 0 번. 전체 질문의 31% 가 후보 0 | [relation-question-budget](decision-relation-question-budget.md) |
-| 11 | 저답률 관계(`DETAILS` 6% · `CHALLENGES` 13%)를 **계속 물을까** — 질문의 38% 를 쓰고 답의 17% 를 낸다 | 같은 문서 |
+| 10 | **후보가 빈 관계 질문을 프롬프트에서 뺄까** — `BELONGS_TO` 는 **도착이 `AGENDA` 인데 실시간 lane 이 `AGENDA` 를 안 만듭니다.** 못 답한 게 아니라 답할 것이 없습니다 | [relation-question-budget](decision-relation-question-budget.md) |
+| 11 | 저답률 관계를 **계속 물을까** — 10 번과 이유가 다릅니다. `CHALLENGES` 는 후보가 **89% 의 칸에 있는데** 답이 4% 입니다(고를 것이 없어서가 아니라 고를 만하지 않아서) | 같은 문서 |
 | 12 | **할 일이 그래프에서 잎사귀**인 것이 맞나 — 도착으로 받는 관계가 저답률 둘뿐 | 같은 문서 끝 |
 | 13 | 관계 판정에 **근거 발화를 주나** — 지금은 줄 수 있게 만들어 놓고 안 준다 | 같은 문서 끝 |
 | 14 | **「안 이어 준 것」을 지표로 삼을까** — 사람이 하는 일 셋 중 「이어 준다」를 세는 자가 없다 | [link-gap](decision-link-gap-metric.md) |
 | 15 | **선생님으로 잰 것을 어디까지 믿나** — 통계는 서지만 정답지를 모델 합의로 고치면 순환 | [teacher-as-standard](decision-teacher-as-standard.md) |
 | 16 | dense 를 **지금 4 회차로 키울까** — 후보는 확실히 좋아지는데 간선이 안 는다 | [retrieval-structure](decision-retrieval-structure.md) 끝 |
+| 17 | 묶어 묻기의 **출력 모양** — 질문 칸을 나열할까, **찾은 것만 삼중항**으로 낼까. 칸의 85% 가 비어 오고, 칸을 나열하면 `strict` 때문에 종류 표를 프롬프트가 못 강제한다 | [relation-question-budget](decision-relation-question-budget.md) 끝 |
 
 ## 지금 숫자 (2026-09-19 · 일반 8 케이스 · 정답지 기대 37 + 관계 3)
 
