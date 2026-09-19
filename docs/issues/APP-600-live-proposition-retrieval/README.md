@@ -35,6 +35,7 @@
 | 18 | **그래프 경로를 보여 줄까** — 파일럿은 켜고 쟀고(`show_graph_path: true`) 운영은 선언만 있고 **아무도 안 읽는다.** 파일럿의 관계 수치는 그 조건의 값 | [relation-question-budget](decision-relation-question-budget.md) 끝 |
 | 19 | **분류와 관계를 한 호출로 접을까(D2)** — 호출을 **1.00** 으로 내리는 유일한 갈래. 분류 호출이 기존 명제를 **이미 싣고 있어** 입력이 안 는다. 전제(선별이 관계 후보를 덮는가)는 재는 중 | [one-call-for-both](decision-one-call-for-both.md) |
 | 20 | **출발 종류로 관계 호출을 거를까** — `STATUS_REPORT` 가 호출의 34% 를 쓰고 답의 20% 를 낸다(답률 32%). `DECISION` 은 11/11 이다. 거르면 호출 34% 를 빼고 답 20% 를 잃는다(분모 91) | [relation-question-budget](decision-relation-question-budget.md) 끝 |
+| 21 | **회귀 셋의 분모를 어떻게 키울까** — `synthetic-live-power-226` 은 표면 단서 163·한 라벨 전용 109 라 **종류 판정에 못 쓴다**(생애주기에는 쓸 수 있다). 새로 만들면 이 검정 통과가 조건 | [findings](findings.md) 의 「종류 회귀 셋으로 못 쓴다」 |
 
 ## 기준선 폭 — **이보다 작은 차이는 「가를 수 없었다」로 적는다**
 
