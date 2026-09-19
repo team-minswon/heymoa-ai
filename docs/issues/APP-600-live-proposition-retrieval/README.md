@@ -9,7 +9,7 @@
 
 | | 물음 | 왜 큰가 | 어디 |
 |---|---|---|---|
-| 1 | **관계 도착 선정을 고치나** | 만든 명제의 **72% 가 관계를 물어보지도 못한다.** 배치 앞 두 줄은 **0%**(네 회차·두 셋 크기에서 같음). 손잡이가 둘 — 묶어 묻기와 **배치 크기** | [arrival-coverage](decision-arrival-coverage.md) |
+| 1 | **관계 도착 선정을 고치나** | 만든 명제의 **72% 가 관계를 물어보지도 못한다.** 배치 앞 두 줄은 **0%**(네 회차·두 셋 크기에서 같음). **값을 쟀습니다 — 배치마다 한 호출로 묶으면 회의 여덟 개에 호출 하나 더(31 → 32) 쓰고 커버리지가 100% 가 됩니다** | [arrival-coverage](decision-arrival-coverage.md) |
 | 2 | **흔들림을 구조로 다루나** | 같은 발화를 네 번 돌리면 「만들고 종류도 고정」이 학생 18%·선생님 43%. 정의보다 이것이 크다 | [stability-vs-definition](decision-stability-vs-definition.md) |
 | 3 | **교환비 k** — 잘못 지운 1 건이 남겨 둔 몇 건 값인가 | 다섯 길의 순위가 여기서 뒤집힌다 | [findings](findings.md) 의 「효율로 보면 다르다」 |
 
@@ -17,7 +17,7 @@
 
 | | 물음 | 어디 |
 |---|---|---|
-| 4 | 「호출 2 회」가 **평균**인가 **상한**인가 — 지금 배치당 1.79 이고 도착을 늘리면 3.82 | [call-budget-cap](decision-call-budget-cap.md) |
+| 4 | 「호출 2 회」가 **평균**인가 **상한**인가 — 지금 배치당 1.79. **1 번의 묶어 묻기는 1.82 라 어느 해석으로도 통과하므로 이 결정을 안 기다립니다.** 가리는 것은 배치 축소(회의당 1.6 배)와 종류마다 묻기(2.46~2.64) | [call-budget-cap](decision-call-budget-cap.md) |
 | 5 | 프롬프트 문장 넷 중 무엇을 채택하나 (㉧·㉣·㉠·㉩) | [prompt-sentences](decision-prompt-sentences.md) |
 | 6 | 쪼갬이 **발화 경계를 넘나** | [issue-vs-insight](decision-issue-vs-insight.md) 끝 |
 | 7 | 한결같은데 골든에 없는 것 — **새 물음은 하나** | [stable-unexpected](decision-stable-unexpected.md) |
