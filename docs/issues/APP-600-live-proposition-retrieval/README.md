@@ -93,7 +93,7 @@
 | 알고 싶은 것 | 어디 |
 |---|---|
 | **살아남은 결론만** | [`findings.md`](findings.md) — 정본. 다른 문서와 어긋나면 이것이 맞다 |
-| 무엇을 틀렸나 | [`worklog.md`](worklog.md) — 실수 131 건. 번호가 클수록 최근 |
+| 무엇을 틀렸나 | [`mistakes.md`](mistakes.md) — 실수 144 건. 번호가 클수록 최근 |
 | 날짜별 경위 | [`overnight-report.md`](overnight-report.md) — 맨 끝이 최신 |
 | 무엇을 어떤 셋으로 재나 | [`experiment-charter.md`](experiment-charter.md) |
 | 관계 파일럿이 정한 검색 구성 | [`relation-pilot-report.md`](relation-pilot-report.md) — **운영에 안 붙어 있다** |
@@ -119,7 +119,3 @@
 원장(`~/.local/share/heymoa/benchmarks/ledger.jsonl`) 누적 **$31.44 / $40**.
 그중 $21 이 끝난 초반 kind 실험입니다. 선생님도 sonnet 도 구독이라 과금이 없고,
 **남는 과금은 ③(확정 구조를 학생으로 한 번 확인)뿐이며 조건당 $0.9** 입니다.
-
-
-실수는 [mistakes.md](mistakes.md) 에 번호로 이어 적습니다. 할 일과 실험 목적은
-[worklog.md](worklog.md) 입니다.
