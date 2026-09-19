@@ -7231,3 +7231,36 @@ server 쪽에 물어야 한다) ② 도착 선정을 「최대 앵커」가 아�
 좋다.** 조건을 바꿔도 순서가 안 바뀐다 — 조건 효과가 아니라 **종류의 성질**이다.
 
 `DECISION` 은 0~38% 로 흔들린다(분모 6~21). 읽지 않는다.
+
+### 왜 갈리는지는 **`sources` 표에서 읽힌다**
+
+출발 종류마다 물을 수 있는 관계가 정해져 있고, 관계마다 답률이 다르다(기준선 4 회차).
+
+| 출발 종류 | 물을 수 있는 관계 (답률) | 실측 호출당 간선 |
+|---|---|---:|
+| `INSIGHT` | `EXPLAINS` 50% · `ADDRESSES` 41% · `SUPPORTS` 23% · `DETAILS` 7% · `CHALLENGES` 7% · `BELONGS_TO` 0% | **1.15** |
+| `DECISION` | `ADDRESSES` 41% · `DETAILS` 7% · `BELONGS_TO` 0% | 1.14 |
+| `ACTION_ITEM` | `ADDRESSES` 41% · `IMPLEMENTS` 31% · `DETAILS` 7% · `BELONGS_TO` 0% | 0.85 |
+| `ISSUE` | `SUPPORTS` 23% · `DETAILS` 7% · `CHALLENGES` 7% · `BELONGS_TO` 0% | 0.68 |
+| **`STATUS_REPORT`** | `SUPPORTS` 23% · `UPDATES` 12% · `DETAILS` 7% · `BELONGS_TO` 0% | **0.27** |
+
+**`STATUS_REPORT` 만 답률 상위 셋(`EXPLAINS`·`ADDRESSES`·`IMPLEMENTS`)을 하나도 못
+쓴다.** 그래서 빈손이다. `INSIGHT` 은 셋 중 둘을 쓴다.
+
+답률 합으로 수율을 예측하면 `INSIGHT`(1.28 대 1.15)·`ACTION_ITEM`(0.79 대 0.85)·
+`STATUS_REPORT`(0.42 대 0.27)은 맞고 **`DECISION`(0.48 대 1.14)과 `ISSUE`(0.37 대 0.68)는
+안 맞는다** — `max_targets: 2` 라 한 질문이 간선 둘을 낼 수 있어서다. **순서는 설명하고
+크기는 못 한다.**
+
+### 그래서 손잡이가 둘이다
+
+| | 무엇 | 값 |
+|---|---|---|
+| ① 빼기 | `STATUS_REPORT` 을 관계 출발에서 뺀다 | 호출 −32% · 간선 −12% |
+| ② 주기 | `STATUS_REPORT` 에 답률 높은 관계를 준다(예: `EXPLAINS` 의 `sources` 에 더한다) | **안 쟀다** |
+
+②는 [도착 표를 통째로 넓힌 것](#)과 **다른 축**이다 — 그쪽은 `targets` 를 넓혀
+`BELONGS_TO` 가 부풀었고, 이쪽은 `sources` 한 칸이다. 「현황이 이슈의 원인을 설명한다」는
+문장 자체는 성립한다.
+
+**확인 대기** — `EXPLAINS` 의 `sources` 에 `STATUS_REPORT` 을 더할지
