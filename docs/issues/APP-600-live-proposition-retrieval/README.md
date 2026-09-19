@@ -73,7 +73,7 @@
 | 14 | **「안 이어 준 것」을 지표로 삼을까** — 사람이 하는 일 셋 중 「이어 준다」를 세는 자가 없다 | [link-gap](decision-link-gap-metric.md) |
 | 15 | **선생님으로 잰 것을 어디까지 믿나** — 통계는 서지만 정답지를 모델 합의로 고치면 순환 | [teacher-as-standard](decision-teacher-as-standard.md) |
 | 16 | dense 를 **지금 4 회차로 키울까** — 후보는 확실히 좋아지는데 간선이 안 는다 | [retrieval-structure](decision-retrieval-structure.md) 끝 |
-| 17 | 묶어 묻기의 **출력 모양** — 질문 칸을 나열할까, **찾은 것만 삼중항**으로 낼까. 칸의 85% 가 비어 오고, 칸을 나열하면 `strict` 때문에 종류 표를 프롬프트가 못 강제한다 | [relation-question-budget](decision-relation-question-budget.md) 끝 |
+| 17 | 묶어 묻기의 **출력 모양** — **세워서 쟀습니다.** 삼중항이 675 자 한 벌이고 지금은 종류별 661 자 **다섯 벌**입니다. 한 호출이 읽는 양은 그대로이고 캐시 prefix 만 줄어듭니다. 남은 것은 「안 골랐다」와 「못 물었다」를 출력에서 안 가리는 것을 받을지 | [relation-question-budget](decision-relation-question-budget.md) 끝 |
 | 18 | **그래프 경로를 보여 줄까** — 파일럿은 켜고 쟀고(`show_graph_path: true`) 운영은 선언만 있고 **아무도 안 읽는다.** 파일럿의 관계 수치는 그 조건의 값 | [relation-question-budget](decision-relation-question-budget.md) 끝 |
 | 19 | **분류와 관계를 한 호출로 접을까(D2)** — 호출을 **1.00** 으로 내리는 유일한 갈래. 분류 호출이 기존 명제를 **이미 싣고 있어** 입력이 안 는다. **전제를 처음 쟀는데 선별이 관계 후보를 다 덮었다**(이전 후보 23 개 중 선별에 없던 것 0, 1 케이스·배치 3) | [one-call-for-both](decision-one-call-for-both.md) |
 | 20 | **출발 종류로 관계 호출을 거를까** — `STATUS_REPORT` 가 호출의 34% 를 쓰고 답의 20% 를 낸다(답률 32%). `DECISION` 은 11/11 이다. 거르면 호출 34% 를 빼고 답 20% 를 잃는다(분모 91) | [relation-question-budget](decision-relation-question-budget.md) 끝 |
