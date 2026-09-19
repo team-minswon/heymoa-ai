@@ -119,3 +119,7 @@
 원장(`~/.local/share/heymoa/benchmarks/ledger.jsonl`) 누적 **$31.44 / $40**.
 그중 $21 이 끝난 초반 kind 실험입니다. 선생님도 sonnet 도 구독이라 과금이 없고,
 **남는 과금은 ③(확정 구조를 학생으로 한 번 확인)뿐이며 조건당 $0.9** 입니다.
+
+
+실수는 [mistakes.md](mistakes.md) 에 번호로 이어 적습니다. 할 일과 실험 목적은
+[worklog.md](worklog.md) 입니다.
