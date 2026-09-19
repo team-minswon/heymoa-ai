@@ -78,7 +78,7 @@
 | 4 | 「호출 2 회」가 **평균**인가 **상한**인가 — 지금 배치당 1.79. **1 번의 묶어 묻기는 1.82 라 어느 해석으로도 통과하므로 이 결정을 안 기다립니다.** 가리는 것은 배치 축소(회의당 1.6 배)와 종류마다 묻기(2.46~2.64) | [call-budget-cap](decision-call-budget-cap.md) |
 | 5 | 프롬프트 문장 넷 중 무엇을 채택하나 (㉧·㉣·㉠·㉩) — **모양이 보입니다.** 정의에 「발화에 반드시 있어야 하는 것」이 있는 둘(`ACTION_ITEM` 담당, `DECISION` 수락 발화)의 종류 다툼이 **0%·17%**, 없는 셋이 24~32% 입니다 | [findings](findings.md) 의 「왜 ACTION_ITEM 만 안 다투나」 |
 | 6 | 쪼갬이 **발화 경계를 넘나** — 네 회차가 「자리 3 · 둘 다 1」로 같고, 되는 자리는 **두 문장이 각각 독립된 대상을 단정**한다. `gen-support` 8 의 골든 근거는 프롬프트와 어긋난다 | [issue-vs-insight](decision-issue-vs-insight.md) 끝 |
-| 7 | 한결같은데 골든에 없는 것 — **새 물음은 하나** | [stable-unexpected](decision-stable-unexpected.md) |
+| 7 | 한결같은데 골든에 없는 것 — **네 회차로 세니 여섯이고 전부 프롬프트 정의를 만족합니다.** 골든에 넣으면 지울 것이 회의당 0.75 줍니다 | [stable-unexpected](decision-stable-unexpected.md) |
 | 8 | **측정값**은 INSIGHT 인가 STATUS_REPORT 인가 — **과잉 생성의 83% 가 이 두 종류입니다**(학생 3.4·3.0 배). `ISSUE` 는 1.0 배라 **골든이 성긴 탓이 아닙니다.** 라벨 하나가 아니라 사람이 만져야 하는 양의 절반 | [measurement-label](decision-measurement-is-insight-or-status.md) |
 | 9 | 「사람이 만져야 하는 양」을 **지우는 것**과 **종류를 고치는 것**으로 갈라 셀까 (선생님 오차의 21% 가 종류 다툼) | [findings](findings.md) 의 「기대 밖을 쪼개면」 |
 | 10 | ~~후보가 빈 관계 질문을 뺄까~~ **접었습니다** — 8 케이스 완주, 커버리지·간선이 **6 대 0 (p=0.031)** 으로 나빠짐. 관계를 빼면 `targets_of` 가 좁아져 후보가 줄고 호출이 통째로 건너뛰어짐 — — `BELONGS_TO` 는 **도착이 `AGENDA` 인데 실시간 lane 이 `AGENDA` 를 안 만듭니다.** 못 답한 게 아니라 답할 것이 없습니다 | [relation-question-budget](decision-relation-question-budget.md) |
