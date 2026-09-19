@@ -8961,3 +8961,34 @@ n=8 에서 낼 수 있는 가장 강한 값(p=0.0078)이고, 나머지는 두 �
 `policies-prunesrc` 는 100%·83% 짜리 셋만 뺐다. **`SUPPORTS`←`INSIGHT`(56%, 9 간선)는
 남겼다** — 그것까지 빼면 `SUPPORTS` 의 출발이 `STATUS_REPORT` 하나만 남아 관계를
 죽이는 것에 가까워진다.
+
+### 놓친 것도 칸별로 몰린다 — **이어짐 0 인 칸이 넷**
+
+배치 3 두 회차에서 「안 이어짐」과 「이어짐」을 출발→도착으로 나란히 셌다.
+
+| 출발→도착 | 안 이어짐 | 이어짐 | 어휘에 칸이 |
+|---|---:|---:|---|
+| `DECISION`→`STATUS_REPORT` | **6** | **0** | **없다** |
+| `ISSUE`→`STATUS_REPORT` | 4 | 1 | 없다(`DETAILS` 가 `same_kind_only`) |
+| `DECISION`→`INSIGHT` | 3 | **0** | **없다** |
+| `ACTION_ITEM`→`STATUS_REPORT` | 3 | **0** | **없다** |
+| `INSIGHT`→`INSIGHT` | 6 | 11 | 있다 |
+| `STATUS_REPORT`→`STATUS_REPORT` | 6 | 1 | 있다(`DETAILS`) |
+| `STATUS_REPORT`→`ISSUE` | 5 | 3 | 있다(`UPDATES`) |
+| `INSIGHT`→`STATUS_REPORT` | 4 | 11 | 있다 |
+| `INSIGHT`→`ISSUE` | 4 | 10 | 있다 |
+| `DECISION`→`ISSUE` | 3 | 9 | 있다 |
+| `ACTION_ITEM`→`ISSUE` | 1 | 9 | 있다 |
+| `ACTION_ITEM`→`DECISION` | **0** | 7 | 있다 |
+| `INSIGHT`→`DECISION` | **0** | 4 | 있다 |
+
+**오답률 0% 였던 칸이 놓침도 0 이다** — `ACTION_ITEM`→`DECISION`(`IMPLEMENTS`)과
+`INSIGHT`→`DECISION`. 잘 되는 칸은 양쪽으로 잘 된다.
+
+빈칸의 합이 16 이고 「묻는데 안 고름」이 28 이라 **36% 대 64%** 인데, 이것은 거짓 짝과
+애매를 다 포함한 수다. 진짜만 센 31 건 표본(표 7 · 판정 9 = 44% 대 56%)과 같은 방향이다.
+
+**가장 큰 단일 빈칸은 `DECISION`→`STATUS_REPORT`(6 건, 이어짐 0)이고, `ADDRESSES` 의
+`targets` 에 `STATUS_REPORT` 가 없어서다.** 다만 위에서 읽은 그 모양의 건들은
+대부분 **애매**로 판정했다(「인덱스는 이관 뒤에」 ↔ 「스테이징 4시간 10분」). 칸을 더해도
+득이 작을 수 있으므로 **`policies-prunesrc` 에는 안 넣었다.**
