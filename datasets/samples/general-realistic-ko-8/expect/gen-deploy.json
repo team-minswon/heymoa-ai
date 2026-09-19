@@ -1,136 +1,156 @@
 {
- "session_id": "gen-deploy",
- "events": [
-  {
-   "at_sequence": 4,
-   "kind": "ISSUE",
-   "must_mention": [
-    "18분",
-    "11분"
-   ],
-   "basis": "prompts.yml 항목의 종류 ISSUE — 지금 있는 문제·막힘"
-  },
-  {
-   "at_sequence": 13,
-   "kind": "DECISION",
-   "must_mention": [
-    "병렬"
-   ],
-   "basis": "prompts.yml 항목의 종류 DECISION — 제안을 받아들이는 말이 BATCH 에 있음"
-  },
-  {
-   "at_sequence": 14,
-   "kind": "ACTION_ITEM",
-   "must_mention": [
-    "금요일"
-   ],
-   "basis": "prompts.yml 항목의 종류 ACTION_ITEM — 누가 무엇을 언제까지, 담당이 발화에 명시"
-  },
-  {
-   "at_sequence": 16,
-   "kind": "STATUS_REPORT",
-   "must_mention": [
-    "9분"
-   ],
-   "basis": "prompts.yml 항목의 종류 STATUS_REPORT — 확인된 진행·결과"
-  }
- ],
- "forbid": [
-  {
-   "from_sequence": 1,
-   "to_sequence": 1,
-   "reject_unexpected": true
-  },
-  {
-   "from_sequence": 2,
-   "to_sequence": 2,
-   "reject_unexpected": true
-  },
-  {
-   "from_sequence": 3,
-   "to_sequence": 3,
-   "reject_unexpected": true
-  },
-  {
-   "from_sequence": 5,
-   "to_sequence": 5,
-   "reject_unexpected": true
-  },
-  {
-   "from_sequence": 6,
-   "to_sequence": 6,
-   "reject_unexpected": true
-  },
-  {
-   "from_sequence": 7,
-   "to_sequence": 7,
-   "reject_unexpected": true
-  },
-  {
-   "from_sequence": 8,
-   "to_sequence": 8,
-   "reject_unexpected": true
-  },
-  {
-   "from_sequence": 9,
-   "to_sequence": 9,
-   "reject_unexpected": true
-  },
-  {
-   "from_sequence": 10,
-   "to_sequence": 10,
-   "reject_unexpected": true
-  },
-  {
-   "from_sequence": 11,
-   "to_sequence": 11,
-   "reject_unexpected": true
-  },
-  {
-   "from_sequence": 12,
-   "to_sequence": 12,
-   "reject_unexpected": true
-  },
-  {
-   "from_sequence": 15,
-   "to_sequence": 15,
-   "reject_unexpected": true
-  },
-  {
-   "from_sequence": 17,
-   "to_sequence": 17,
-   "reject_unexpected": true
-  },
-  {
-   "from_sequence": 18,
-   "to_sequence": 18,
-   "reject_unexpected": true
-  },
-  {
-   "from_sequence": 19,
-   "to_sequence": 19,
-   "reject_unexpected": true
-  },
-  {
-   "from_sequence": 20,
-   "to_sequence": 20,
-   "reject_unexpected": true
-  },
-  {
-   "from_sequence": 21,
-   "to_sequence": 21,
-   "reject_unexpected": true
-  },
-  {
-   "from_sequence": 22,
-   "to_sequence": 22,
-   "reject_unexpected": true
-  },
-  {
-   "from_sequence": 23,
-   "to_sequence": 23,
-   "reject_unexpected": true
-  }
- ],
- "why": "실제 회의 발화 분포(AMI 실측)에 맞춘 일반 셋입니다. 항목이 아닌 발화가 대부분입니다."
+  "session_id": "gen-deploy",
+  "events": [
+    {
+      "at_sequence": 4,
+      "kind": "ISSUE",
+      "must_mention": [
+        "18분",
+        "11분"
+      ],
+      "basis": "prompts.yml 항목의 종류 ISSUE — 지금 다뤄야 할 쟁점·현안 (2026-09-19 규칙 D)"
+    },
+    {
+      "at_sequence": 13,
+      "kind": "DECISION",
+      "must_mention": [
+        "병렬"
+      ],
+      "basis": "prompts.yml 항목의 종류 DECISION — 제안을 받아들이는 말이 BATCH 에 있음"
+    },
+    {
+      "at_sequence": 14,
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "금요일"
+      ],
+      "basis": "prompts.yml 항목의 종류 ACTION_ITEM — 누가 무엇을 언제까지, 담당이 발화에 명시"
+    },
+    {
+      "at_sequence": 16,
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "9분"
+      ],
+      "basis": "prompts.yml 항목의 종류 STATUS_REPORT — 확인된 진행·결과"
+    },
+    {
+      "at_sequence": 4,
+      "kind": "INSIGHT",
+      "must_mention": [],
+      "basis": "prompts.yml 항목의 종류 INSIGHT — 지식이 될 수 있는 정보. 현안의 원인은 따로 만들어 EXPLAINS 로 잇는다 (2026-09-19 규칙 D)"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 2,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 3,
+      "to_sequence": 3,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 5,
+      "to_sequence": 5,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 6,
+      "to_sequence": 6,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 7,
+      "to_sequence": 7,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 8,
+      "to_sequence": 8,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 9,
+      "to_sequence": 9,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 10,
+      "to_sequence": 10,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 11,
+      "to_sequence": 11,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 12,
+      "to_sequence": 12,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 15,
+      "to_sequence": 15,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 17,
+      "to_sequence": 17,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 18,
+      "to_sequence": 18,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 19,
+      "to_sequence": 19,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 20,
+      "to_sequence": 20,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 21,
+      "to_sequence": 21,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 22,
+      "to_sequence": 22,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 23,
+      "to_sequence": 23,
+      "reject_unexpected": true
+    }
+  ],
+  "why": "실제 회의 발화 분포(AMI 실측)에 맞춘 일반 셋입니다. 항목이 아닌 발화가 대부분입니다.",
+  "relations": [
+    {
+      "kind": "EXPLAINS",
+      "source": {
+        "at_sequence": 4,
+        "kind": "INSIGHT"
+      },
+      "target": {
+        "at_sequence": 4,
+        "kind": "ISSUE"
+      },
+      "basis": "relations.yml:34 EXPLAINS — 출발 명제가 도착 사건이나 상태가 발생한 원인 또는 이유를 설명합니다"
+    }
+  ]
 }
