@@ -31,3 +31,15 @@ E1(정의를 조이기)과 E2(자질로 파생하기)가 목적에 직접 붙는
 ## 실수 기록은 [mistakes.md](mistakes.md) 로 옮겼습니다
 
 2 700 줄이 넘어 할 일과 같이 두면 둘 다 안 읽힙니다. **새 실수는 `mistakes.md` 에 적습니다.**
+
+## 2026-09-19 21:40 — 도는 것과 대기
+
+| 회차 | 정책 | 상태 |
+|---|---|---|
+| `nodet-g8-2` · `nostat-g8-2` · `both-g8-4` | `policies-nodetails` · `-nostatus` · `-kinds2` | 4/8 |
+| `open-g8-1` | `policies-openjudge` (`not_holds` 에서 「같은 주제」 배제 제거) | `nodet-2` 완주 뒤 자동 시작 |
+| `prune-g8-1` | `policies-prunesrc` (나쁜 칸 셋 제거) | `nostat-2` 완주 뒤 |
+| `open-g8-2` | `policies-openjudge` | `both-4` 완주 뒤 |
+
+`chain.sh` 가 앞 회차가 8 줄이 되면 다음을 시작한다. **동시 실행은 셋을 안 넘는다** —
+넘겼을 때 회차 다섯이 같은 분에 끊겼다(실수 170·172).
