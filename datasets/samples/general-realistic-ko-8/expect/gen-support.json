@@ -30,8 +30,10 @@
     {
       "at_sequence": 8,
       "kind": "INSIGHT",
-      "must_mention": [],
-      "basis": "prompts.yml 항목의 종류 INSIGHT — 지식이 될 수 있는 정보. 현안의 원인은 따로 만들어 EXPLAINS 로 잇는다 (2026-09-19 규칙 D)"
+      "must_mention": [
+        "지연"
+      ],
+      "basis": "prompts.yml 항목의 종류 INSIGHT — 관찰·비교·분석으로 도출해 명시적으로 단정한 원인 (2026-09-19 규칙 D 의 원인 쪽)"
     }
   ],
   "forbid": [

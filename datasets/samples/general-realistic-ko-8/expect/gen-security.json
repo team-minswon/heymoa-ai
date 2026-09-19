@@ -11,14 +11,6 @@
       "basis": "prompts.yml 항목의 종류 STATUS_REPORT — 확인된 진행·결과"
     },
     {
-      "at_sequence": 7,
-      "kind": "ISSUE",
-      "must_mention": [
-        "세션"
-      ],
-      "basis": "prompts.yml 항목의 종류 ISSUE — 지금 다뤄야 할 쟁점·현안 (2026-09-19 규칙 D)"
-    },
-    {
       "at_sequence": 20,
       "kind": "DECISION",
       "must_mention": [
@@ -34,12 +26,6 @@
         "오늘"
       ],
       "basis": "prompts.yml 항목의 종류 ACTION_ITEM — 누가 무엇을 언제까지, 담당이 발화에 명시"
-    },
-    {
-      "at_sequence": 7,
-      "kind": "INSIGHT",
-      "must_mention": [],
-      "basis": "prompts.yml 항목의 종류 INSIGHT — 지식이 될 수 있는 정보. 현안의 원인은 따로 만들어 EXPLAINS 로 잇는다 (2026-09-19 규칙 D)"
     }
   ],
   "forbid": [
@@ -164,19 +150,5 @@
       "reject_unexpected": true
     }
   ],
-  "why": "실제 회의 발화 분포(AMI 실측)에 맞춘 일반 셋입니다. 항목이 아닌 발화가 대부분입니다.",
-  "relations": [
-    {
-      "kind": "EXPLAINS",
-      "source": {
-        "at_sequence": 7,
-        "kind": "INSIGHT"
-      },
-      "target": {
-        "at_sequence": 7,
-        "kind": "ISSUE"
-      },
-      "basis": "relations.yml:34 EXPLAINS — 출발 명제가 도착 사건이나 상태가 발생한 원인 또는 이유를 설명합니다"
-    }
-  ]
+  "why": "실제 회의 발화 분포(AMI 실측)에 맞춘 일반 셋입니다. 항목이 아닌 발화가 대부분입니다."
 }
