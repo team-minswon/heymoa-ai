@@ -7203,3 +7203,16 @@ server 쪽에 물어야 한다) ② 도착 선정을 「최대 앵커」가 아�
 `sources` 는 `relations.yml` 의 표이므로 **정책 사본으로 돌릴 수 있다.** 다음 자리에 띄운다.
 
 **확인 대기** — `STATUS_REPORT` 를 관계 출발에서 뺄지 (호출 −32% · 간선 −12%)
+
+### `STATUS_REPORT` 를 뺀 정책 사본을 세워 두었다
+
+`~/heymoa-experiments/policies-nostatus/` 에 `relations.yml` 의 **`sources` 줄에서만**
+`STATUS_REPORT` 를 뺐다(`targets` 는 그대로). 로더가 받고, `for_source(STATUS_REPORT)`
+가 **빈 목록**이라 `build_questions` 가 호출을 통째로 건너뛴다. 단일 변수다.
+
+`UPDATES` 는 `sources` 가 `[STATUS_REPORT]` 뿐이라 같이 사라진다. `UPDATES` 의 간선은
+[세 회차에서 재현이 0/11](decision-relation-question-budget.md) 이므로 잃는 것이 크지 않다.
+
+**돌리는 순서는 기준선 5 회차 → `nostatus`** 다. 지금 배치 3 의 순이득(+0.39)이
+**100% 표본 대 58% 표본**을 맞댄 값이라, 기준선을 `ids` 가 실리는 실행기로 먼저 다시
+돌려야 그 비교가 선다.
