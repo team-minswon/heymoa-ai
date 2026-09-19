@@ -779,3 +779,23 @@ def homogeneity_p(rows, trials=20000):     # rows = [(성공, 시행), ...]
 
 **감싸는 자리의 타입을 코드에서 확인합니다** — 같은 흐름에 비슷한 타입이 여럿 있습니다
 (실측: `RelationArrival.evidence` 와 `RelationQuery.utterance` 가 같은 값의 다른 이름).
+
+## 삼킨 오류를 **화면에 알립니다**
+
+실험 러너는 단계 하나가 실패해도 계속 돌아야 합니다 — 한 번의 실패로 회차를 잃지
+않으려는 것입니다. 그런데 **개입을 고치다 전부 깨뜨린 회차**를 25 분 뒤에 알게 됩니다.
+
+```python
+_SWALLOWED: dict[str, int] = {}
+
+def _report_swallowed(where: str, error: Exception) -> None:
+    key = f"{where}:{type(error).__name__}"
+    _SWALLOWED[key] = _SWALLOWED.get(key, 0) + 1
+    if _SWALLOWED[key] <= 3:                     # 처음 셋만. 그 뒤는 흔적에만
+        print(f"  ⚠ {where} 가 오류를 삼켰습니다: {type(error).__name__}: {error}", flush=True)
+```
+
+**처음 셋만 찍습니다** — 전부 찍으면 정상적인 산발 실패가 화면을 덮습니다.
+**흔적에는 늘 남깁니다.**
+
+이 규칙이 있었으면 이 레포에서 **긴 회차 둘(한 시간)** 을 안 날렸습니다.
