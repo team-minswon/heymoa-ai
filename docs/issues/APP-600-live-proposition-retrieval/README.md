@@ -21,7 +21,7 @@
 | 5 | 프롬프트 문장 넷 중 무엇을 채택하나 (㉧·㉣·㉠·㉩) | [prompt-sentences](decision-prompt-sentences.md) |
 | 6 | 쪼갬이 **발화 경계를 넘나** | [issue-vs-insight](decision-issue-vs-insight.md) 끝 |
 | 7 | 한결같은데 골든에 없는 것 — **새 물음은 하나** | [stable-unexpected](decision-stable-unexpected.md) |
-| 8 | **측정값**은 INSIGHT 인가 STATUS_REPORT 인가 — 두 모델이 여덟 회차 내내 못 맞히는 기대 셋이 전부 이 모양 | [measurement-label](decision-measurement-is-insight-or-status.md) |
+| 8 | **측정값**은 INSIGHT 인가 STATUS_REPORT 인가 — **과잉 생성의 83% 가 이 두 종류입니다**(학생 3.4·3.0 배). `ISSUE` 는 1.0 배라 **골든이 성긴 탓이 아닙니다.** 라벨 하나가 아니라 사람이 만져야 하는 양의 절반 | [measurement-label](decision-measurement-is-insight-or-status.md) |
 | 9 | 「사람이 만져야 하는 양」을 **지우는 것**과 **종류를 고치는 것**으로 갈라 셀까 (선생님 오차의 21% 가 종류 다툼) | [findings](findings.md) 의 「기대 밖을 쪼개면」 |
 | 10 | **후보가 빈 관계 질문을 프롬프트에서 뺄까** — `BELONGS_TO` 는 **도착이 `AGENDA` 인데 실시간 lane 이 `AGENDA` 를 안 만듭니다.** 못 답한 게 아니라 답할 것이 없습니다 | [relation-question-budget](decision-relation-question-budget.md) |
 | 11 | 저답률 관계를 **계속 물을까** — `CHALLENGES`·`UPDATES`·`DETAILS` 가 내는 간선은 **세 회차에서 재현이 0/11** 입니다(Fisher p=0.020). 드물게 맞히는 게 아니라 **다시 돌리면 다른 답**입니다 | 같은 문서 |
