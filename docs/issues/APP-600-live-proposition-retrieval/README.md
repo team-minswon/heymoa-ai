@@ -31,6 +31,7 @@
 | 15 | **선생님으로 잰 것을 어디까지 믿나** — 통계는 서지만 정답지를 모델 합의로 고치면 순환 | [teacher-as-standard](decision-teacher-as-standard.md) |
 | 16 | dense 를 **지금 4 회차로 키울까** — 후보는 확실히 좋아지는데 간선이 안 는다 | [retrieval-structure](decision-retrieval-structure.md) 끝 |
 | 17 | 묶어 묻기의 **출력 모양** — 질문 칸을 나열할까, **찾은 것만 삼중항**으로 낼까. 칸의 85% 가 비어 오고, 칸을 나열하면 `strict` 때문에 종류 표를 프롬프트가 못 강제한다 | [relation-question-budget](decision-relation-question-budget.md) 끝 |
+| 18 | **그래프 경로를 보여 줄까** — 파일럿은 켜고 쟀고(`show_graph_path: true`) 운영은 선언만 있고 **아무도 안 읽는다.** 파일럿의 관계 수치는 그 조건의 값 | [relation-question-budget](decision-relation-question-budget.md) 끝 |
 
 ## 지금 숫자 (2026-09-19 · 일반 8 케이스 · 정답지 기대 37 + 관계 3)
 
