@@ -95,3 +95,23 @@ syn-power-066  →  CREATE DECISION (2)  ·  REAFFIRM  (11)
 **같은 lane, 같은 프롬프트인데 배치 경계 하나로 0% 와 100% 가 갈립니다.**
 
 (2 케이스입니다. 나머지 18 을 기다립니다.)
+
+## 대상까지 맞습니다 — 채점기가 느슨해서 맞은 것이 아닙니다
+
+`score_lifecycle` 은 「그 발화에서 그 연산이 나왔나」만 봅니다. 느슨한 자라서 대상을
+따로 확인했습니다.
+
+```
+syn-power-061  CREATE   DECISION     cites=[2]  id=143D8DZ1MSWB4
+               RETRACT               cites=[11] id=143D8DZ1MSWB4  target=sequence:2/DECISION
+syn-power-066  CREATE   DECISION     cites=[2]  id=02GAMG7YHAT0A
+               REAFFIRM              cites=[11] id=02GAMG7YHAT0A  target=sequence:2/DECISION
+syn-power-082  CREATE   ACTION_ITEM  cites=[2]  id=1ZJ9NJEP58PSC
+               AMEND                 cites=[11] id=1ZJ9NJEP58PSC  target=sequence:2/ACTION_ITEM
+```
+
+**세 케이스 모두 후속 연산이 앞서 세운 바로 그 명제(`id` 가 같음)를 가리킵니다.**
+네 연산(`CREATE`·`RETRACT`·`REAFFIRM`·`AMEND`)이 지금까지 **6/6** 입니다.
+
+(`syn-power-082` 의 `AMEND` 가 `cites=[11, 11]` 로 같은 발화를 두 번 인용합니다. 작은
+흠이고 판정에는 안 걸립니다.)
