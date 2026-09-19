@@ -98,6 +98,7 @@
 | 23 | **질문의 모양을 뒤집을까** — 간선 80 의 **49% 가 `ISSUE` 로 들어오고** 상위 세 삼중항이 절반이다. 출발마다 여덟 번 묻는 대신 **이슈마다 한두 번** 묻는 모양 | [findings](findings.md) 의 「실제로 나오는 것은 세 모양」 |
 | 24 | **한 배치 안에서 세우고 뒤집으면 무엇을 남기나** — 지금은 아무것도 안 낸다. 골든은 `CREATE`+`RETRACT` 둘 다 기대한다. **배치 크기가 이 판정을 바꾼다** | [same-batch-reversal](decision-same-batch-reversal.md) |
 | 26 | **「완료」를 어떻게 표현하고 어떻게 재나** — 프롬프트는 `AMEND` 문장 안에 담으라 하고, **완료를 재는 케이스가 어느 셋에도 없다.** `power-226` 의 `RESOLVE` 45 개는 `QUESTION` 전용이라 실시간 lane 이 구조적으로 달성 못 한다 | [completion-gap](decision-completion-gap.md) |
+| 27 | **기한 없는 담당 확정은 `ACTION_ITEM` 인가** — 모델은 **기한이 있어야** 만든다(`power-226` 의 같은 모양 **0/4**). `ko-8` 의 `ACTION_ITEM` 일곱은 전부 기한이 있고 종류 다툼 0% 다. 두 평가 셋이 이 경계에서 갈린다 | [action-item-deadline](decision-action-item-deadline.md) |
 
 ## 기준선 폭 — **이보다 작은 차이는 「가를 수 없었다」로 적는다**
 
