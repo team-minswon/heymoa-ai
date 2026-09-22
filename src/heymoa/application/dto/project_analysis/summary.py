@@ -28,8 +28,12 @@ class ApprovedSource:
     evidence: tuple[Tsid, ...]
 
     def __post_init__(self) -> None:
-        if not self.evidence or len(self.evidence) != len(set(self.evidence)):
-            raise ValueError("승인항목 설명에는 중복 없는 실제 근거가 필요합니다")
+        # **두 갈래를 가른다.** 한 문장이 덮으면 로그가 어느 쪽인지 못 답한다 (APP-683).
+        # 중복은 어댑터가 접어서 오므로 여기 닿으면 우리 코드의 버그다
+        if not self.evidence:
+            raise ValueError("승인항목 설명의 근거가 비어 있습니다")
+        if len(self.evidence) != len(set(self.evidence)):
+            raise ValueError("승인항목 설명의 근거가 중복입니다")
 
 
 class SummarySection(StrEnum):
@@ -47,8 +51,13 @@ class SummaryStatement:
     sources: tuple[DescriptionSource | ApprovedSource, ...]
 
     def __post_init__(self) -> None:
-        if not self.title.strip() or not self.explanation.strip() or not self.sources:
-            raise ValueError("프로젝트 설명에는 제목·본문과 원본 출처가 필요합니다")
+        # **세 갈래를 가른다.** 한 문장이 덮으면 로그가 어느 쪽인지 못 답한다 (APP-683)
+        if not self.title.strip():
+            raise ValueError("요약 문장의 제목이 비어 있습니다")
+        if not self.explanation.strip():
+            raise ValueError("요약 문장의 본문이 비어 있습니다")
+        if not self.sources:
+            raise ValueError("요약 문장의 출처가 비어 있습니다")
 
 
 @dataclass(frozen=True, slots=True)
