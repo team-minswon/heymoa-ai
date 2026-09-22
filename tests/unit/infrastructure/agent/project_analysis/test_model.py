@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+from dataclasses import replace
 from typing import Any
 from unittest.mock import Mock
 
@@ -12,7 +13,11 @@ from heymoa.application.dto.project_analysis.input import ProjectInput
 from heymoa.application.dto.project_analysis.summary import ProjectSummary
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.project_analysis import ProjectInputTooLargeError
-from heymoa.infrastructure.agent.analysis.project import LangChainProjectGenerator
+from heymoa.infrastructure.agent.analysis.project import LangChainProjectGenerator, _schema_for
+from heymoa.infrastructure.agent.analysis.project_summary_output import (
+    ApprovedOnlySummaryOutput,
+    SummaryOutput,
+)
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
@@ -113,3 +118,24 @@ async def test_출력_실패는_빈_성공으로_숨기거나_본문을_로그�
     with pytest.raises(ValueError):
         await generator.summarize(inputs.project, Tsid(500))
     assert "error_type=" in caplog.text and "비공개 원본 본문" not in caplog.text
+
+
+async def test_실패는_어느_규칙을_어겼는지_남깁니다(
+    inputs: ProjectInput, caplog: pytest.LogCaptureFixture
+) -> None:
+    """`INVALID_OUTPUT` 하나가 다섯 갈래를 덮는다. 사유가 없으면 로그로는 못 가른다."""
+    generator, _ = build(Model({"statements": [], "criteria": "", "unavailable_reason": None}))
+    with caplog.at_level(logging.WARNING), pytest.raises(ValueError) as raised:
+        await generator.summarize(inputs.project, Tsid(500))
+    assert f"reason={raised.value}" in caplog.text
+
+
+def test_설명이_없으면_설명_인용을_제시하지_않습니다(inputs: ProjectInput) -> None:
+    """제시하면 모델이 인용하고 검증이 반드시 거절한다 — 없는 설명을 인용하라고 권한 셈이다."""
+    blank = replace(inputs.project, description="   ")
+
+    schema = _schema_for(blank)
+
+    assert schema is ApprovedOnlySummaryOutput
+    assert "DescriptionOutput" not in json.dumps(schema.model_json_schema(), ensure_ascii=False)
+    assert _schema_for(replace(inputs.project, description="프로젝트 설명")) is SummaryOutput
