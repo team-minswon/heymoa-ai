@@ -56,6 +56,14 @@ class LangChainProjectGenerator:
         with measure(f"project_{_PURPOSE.value.lower()}", str(run_id), callbacks) as metrics:
             try:
                 rendered = render_project(project)
+                # 상한에 다가가는 것을 넘기 전에 보려고 매 실행에 남깁니다.
+                logger.info(
+                    "프로젝트 입력 크기: run_id=%s purpose=%s rendered=%s limit=%s",
+                    run_id,
+                    _PURPOSE.value,
+                    len(rendered),
+                    self._policy.max_input_characters,
+                )
                 require_input_budget(rendered, self._policy)
                 with metrics.stage(MODEL):
                     response = await self._invoke(rendered, run_id, callbacks)

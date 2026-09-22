@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 from typing import Any
 from unittest.mock import Mock
 
@@ -15,6 +16,7 @@ from heymoa.infrastructure.agent.analysis.project import LangChainProjectGenerat
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.infrastructure.rendering.project import render_project
 
 snapshot = references.snapshot
 inputs = references.inputs
@@ -65,6 +67,17 @@ async def test_예산_초과는_입력_절단이나_모델_호출_없이_거절�
     with pytest.raises(ProjectInputTooLargeError):
         await generator.summarize(inputs.project, Tsid(500))
     registry.chat_model.assert_not_called()
+
+
+async def test_예산_초과는_렌더_크기와_상한을_로그에_남깁니다(
+    inputs: ProjectInput, caplog: pytest.LogCaptureFixture
+) -> None:
+    """거절만 하고 크기를 안 남기면 왜 막혔는지 로그로는 알 수 없습니다."""
+    generator, _ = build(Model({}), max_input_characters=1)
+    with caplog.at_level(logging.INFO), pytest.raises(ProjectInputTooLargeError):
+        await generator.summarize(inputs.project, Tsid(500))
+    assert f"rendered={len(render_project(inputs.project))}" in caplog.text
+    assert "limit=1" in caplog.text
 
 
 async def test_요약의_시간_제한을_적용합니다(inputs: ProjectInput) -> None:
