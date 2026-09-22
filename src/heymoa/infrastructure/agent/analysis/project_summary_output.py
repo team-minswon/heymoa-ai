@@ -32,7 +32,10 @@ class ApprovedOutput(SummaryValue):
     type: Literal["APPROVED"]
     number: StrictInt
     revision: StrictInt
-    evidence: list[StrictInt] = Field(description="이 승인항목에 속한 project.evidence 번호입니다.")
+    evidence: list[StrictInt] = Field(
+        min_length=1,
+        description="이 승인항목에 속한 project.evidence 번호입니다. 최소 하나가 필요합니다.",
+    )
 
 
 class StatementOutput(SummaryValue):
@@ -42,7 +45,8 @@ class StatementOutput(SummaryValue):
     title: str
     explanation: str
     sources: Sequence[DescriptionOutput | ApprovedOutput] = Field(
-        description="설명을 뒷받침하는 원본 설명 또는 현재 승인항목의 출처입니다."
+        min_length=1,
+        description="설명을 뒷받침하는 원본 설명 또는 현재 승인항목의 출처입니다. 최소 하나가 필요합니다.",
     )
 
 
@@ -76,13 +80,16 @@ def _source(
         return DescriptionSource(value.revision)
     return ApprovedSource(
         resolve_approved(project, value.number, value.revision),
-        resolve_project_evidence(project, tuple(value.evidence)),
+        # **중복은 접는다.** 같은 근거를 두 번 적은 것은 정보 손실이 아닌데, 거절하면 만들어진
+        # 요약을 통째로 버려 사용자가 아무것도 못 본다. 순서는 모델이 적은 그대로 둔다 (APP-683)
+        tuple(dict.fromkeys(resolve_project_evidence(project, tuple(value.evidence)))),
     )
 
 
 class ApprovedOnlyStatementOutput(StatementOutput):
     sources: Sequence[ApprovedOutput] = Field(
-        description="설명을 뒷받침하는 현재 승인항목의 출처입니다."
+        min_length=1,
+        description="설명을 뒷받침하는 현재 승인항목의 출처입니다. 최소 하나가 필요합니다.",
     )
 
 
