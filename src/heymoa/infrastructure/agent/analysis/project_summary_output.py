@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
@@ -15,7 +16,7 @@ from heymoa.application.services.project_references import (
     resolve_project_evidence,
 )
 
-__all__ = ["SummaryOutput"]
+__all__ = ["ApprovedOnlySummaryOutput", "SummaryOutput"]
 
 
 class SummaryValue(BaseModel):
@@ -40,13 +41,13 @@ class StatementOutput(SummaryValue):
     section: SummarySection
     title: str
     explanation: str
-    sources: list[DescriptionOutput | ApprovedOutput] = Field(
+    sources: Sequence[DescriptionOutput | ApprovedOutput] = Field(
         description="설명을 뒷받침하는 원본 설명 또는 현재 승인항목의 출처입니다."
     )
 
 
 class SummaryOutput(SummaryValue):
-    statements: list[StatementOutput]
+    statements: Sequence[StatementOutput]
     criteria: str
     unavailable_reason: str | None = Field(
         description="문장이 있으면 null, statements가 비었으면 근거 부족 사유입니다."
@@ -77,3 +78,18 @@ def _source(
         resolve_approved(project, value.number, value.revision),
         resolve_project_evidence(project, tuple(value.evidence)),
     )
+
+
+class ApprovedOnlyStatementOutput(StatementOutput):
+    sources: Sequence[ApprovedOutput] = Field(
+        description="설명을 뒷받침하는 현재 승인항목의 출처입니다."
+    )
+
+
+class ApprovedOnlySummaryOutput(SummaryOutput):
+    """설명이 없는 프로젝트용. **설명 인용을 아예 제시하지 않는다.**
+
+    제시하면 모델이 인용하고 검증이 반드시 거절한다 — 없는 설명을 인용하라고 권한 셈이다 (APP-675).
+    """
+
+    statements: Sequence[ApprovedOnlyStatementOutput]

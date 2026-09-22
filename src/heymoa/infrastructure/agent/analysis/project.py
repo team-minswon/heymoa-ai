@@ -4,6 +4,7 @@ from typing import Any
 
 from langchain_core.messages import HumanMessage
 from langchain_core.runnables import RunnableConfig
+from pydantic import ValidationError
 
 from heymoa.application.dto.project_analysis.input import ProjectSnapshot
 from heymoa.application.dto.project_analysis.job import ProjectPurpose
@@ -13,7 +14,10 @@ from heymoa.application.policies.project_analysis import (
     ProjectAnalysisPolicy,
     require_input_budget,
 )
-from heymoa.infrastructure.agent.analysis.project_summary_output import SummaryOutput
+from heymoa.infrastructure.agent.analysis.project_summary_output import (
+    ApprovedOnlySummaryOutput,
+    SummaryOutput,
+)
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.template import assemble
@@ -55,6 +59,7 @@ class LangChainProjectGenerator:
         callbacks = self._callbacks()
         with measure(f"project_{_PURPOSE.value.lower()}", str(run_id), callbacks) as metrics:
             try:
+                schema = _schema_for(project)
                 rendered = render_project(project)
                 # 상한에 다가가는 것을 넘기 전에 보려고 매 실행에 남깁니다.
                 logger.info(
@@ -66,19 +71,20 @@ class LangChainProjectGenerator:
                 )
                 require_input_budget(rendered, self._policy)
                 with metrics.stage(MODEL):
-                    response = await self._invoke(rendered, run_id, callbacks)
+                    response = await self._invoke(rendered, run_id, callbacks, schema)
                 raw = response.get("raw") if isinstance(response, dict) else None
                 metrics.record_usage(getattr(raw, "usage_metadata", None), getattr(raw, "id", None))
-                result = _read_result(response, project)
+                result = _read_result(response, project, schema)
             except asyncio.CancelledError:
                 metrics.outcome = ABORTED
                 raise
             except Exception as error:
                 logger.warning(
-                    "프로젝트 분석 생성 실패: run_id=%s purpose=%s error_type=%s",
+                    "프로젝트 분석 생성 실패: run_id=%s purpose=%s error_type=%s reason=%s",
                     run_id,
                     _PURPOSE.value,
                     type(error).__name__,
+                    _reason(error),
                 )
                 metrics.outcome = ERROR
                 raise
@@ -86,7 +92,9 @@ class LangChainProjectGenerator:
             metrics.mark_output()
             return result
 
-    async def _invoke(self, rendered: str, run_id: Tsid, callbacks: list[Any]) -> Any:
+    async def _invoke(
+        self, rendered: str, run_id: Tsid, callbacks: list[Any], schema: type[SummaryOutput]
+    ) -> Any:
         spec = self._policy.concept_summary
         # 재생성은 새 실행의 책임입니다. SDK가 숨겨서 같은 호출을 반복하지 않습니다.
         model = self._models.chat_model(spec, max_retries=0)
@@ -100,7 +108,7 @@ class LangChainProjectGenerator:
             config["metadata"] = {**config["metadata"], "prompt_version": prompt.version}
             return await call_linked(
                 model.with_structured_output(
-                    {"name": SummaryOutput.__name__, "schema": SummaryOutput.model_json_schema()},
+                    {"name": schema.__name__, "schema": schema.model_json_schema()},
                     method="json_schema",
                     include_raw=True,
                 ),
@@ -111,12 +119,30 @@ class LangChainProjectGenerator:
             )
 
 
-def _read_result(response: Any, project: ProjectSnapshot) -> ProjectSummary:
+def _reason(error: Exception) -> str:
+    """거절 사유를 남깁니다. `INVALID_OUTPUT` 하나가 다섯 갈래를 덮어 로그로는 못 갈랐습니다.
+
+    우리가 내는 `ValueError` 는 고정 문자열이라 사용자가 쓴 글이 안 실립니다. **`ValidationError`
+    는 다릅니다** — Pydantic 이 거절한 입력을 메시지에 통째로 싣습니다 (rule `logging`).
+    """
+    if isinstance(error, ValidationError) or not isinstance(error, ValueError):
+        return "없음"
+    return str(error)
+
+
+def _schema_for(project: ProjectSnapshot) -> type[SummaryOutput]:
+    """설명이 없으면 설명 인용을 제시하지 않습니다. 제시하면 검증이 반드시 거절합니다."""
+    return SummaryOutput if (project.description or "").strip() else ApprovedOnlySummaryOutput
+
+
+def _read_result(
+    response: Any, project: ProjectSnapshot, schema: type[SummaryOutput]
+) -> ProjectSummary:
     parsed = response.get("parsed") if isinstance(response, dict) else None
     if isinstance(response, dict) and response.get("parsing_error") is not None:
         raise ValueError("프로젝트 구조화 출력을 읽지 못했습니다")
     if isinstance(parsed, dict):
-        parsed = SummaryOutput.model_validate(parsed)
-    if isinstance(parsed, SummaryOutput):
+        parsed = schema.model_validate(parsed)
+    if isinstance(parsed, schema):
         return parsed.to_result(project)
     raise ValueError("요청 목적의 구조화 출력이 누락되었습니다")
