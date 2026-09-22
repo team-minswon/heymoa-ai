@@ -76,6 +76,27 @@ async def test_환경변수의_풀_크기와_대기시간이_실제_PG_대여에
         await engine.dispose()
 
 
+def _keepalive_options() -> list[tuple[int, int]]:
+    """이 플랫폼이 이름을 가진 킵얼라이브 옵션과 기대값. libpq 가 플랫폼 차이를 흡수하므로
+    검사도 같은 이름으로 본다 — 유휴 시간은 리눅스가 `TCP_KEEPIDLE`, macOS 가
+    `TCP_KEEPALIVE` 이고 `TCP_USER_TIMEOUT` 은 리눅스에만 있다 (APP-684).
+
+    **없는 것만 건너뛴다.** 리눅스에서는 넷을 그대로 보므로 CI 가 약해지지 않는다.
+    """
+    named = (
+        (("TCP_KEEPIDLE", "TCP_KEEPALIVE"), 42),
+        (("TCP_KEEPINTVL",), 7),
+        (("TCP_KEEPCNT",), 5),
+        (("TCP_USER_TIMEOUT",), 15000),
+    )
+    options = []
+    for names, value in named:
+        option = next((getattr(socket, name) for name in names if hasattr(socket, name)), None)
+        if option is not None:
+            options.append((option, value))
+    return options
+
+
 @pytest.mark.parametrize("enabled", [True, False])
 async def test_checkpoint_환경설정이_실제_클라이언트_TCP_소켓에_적용됩니다(
     database_environment: DatabaseSettings,
@@ -90,18 +111,16 @@ async def test_checkpoint_환경설정이_실제_클라이언트_TCP_소켓에_�
         async with pool.connection() as connection:
             await connection.execute("SELECT 1")
             with socket.fromfd(connection.fileno(), socket.AF_INET, socket.SOCK_STREAM) as stream:
-                actual = [stream.getsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE)]
+                # **켜졌나만 본다.** 리눅스는 1 을, macOS 는 플래그 비트(8)를 돌려준다
+                keepalive = stream.getsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE)
+                assert bool(keepalive) is enabled
+
                 if enabled:
-                    actual.extend(
-                        stream.getsockopt(socket.IPPROTO_TCP, option)
-                        for option in (
-                            socket.TCP_KEEPIDLE,
-                            socket.TCP_KEEPINTVL,
-                            socket.TCP_KEEPCNT,
-                            socket.TCP_USER_TIMEOUT,
-                        )
-                    )
-                assert actual == ([1, 42, 7, 5, 15000] if enabled else [0])
+                    options = _keepalive_options()
+                    actual = [
+                        stream.getsockopt(socket.IPPROTO_TCP, option) for option, _ in options
+                    ]
+                    assert actual == [value for _, value in options]
     finally:
         await pool.close()
 
