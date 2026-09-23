@@ -7,6 +7,7 @@
 
 import asyncio
 from collections.abc import Callable
+from copy import deepcopy
 from typing import Any
 
 import httpx
@@ -101,6 +102,19 @@ async def test_전사를_도메인_어휘로_옮긴다() -> None:
     source, _ = _replying(NOTE_CONTEXT)
 
     assert (await source.note(NOTE_ID)).lines[0].text == SPOKEN
+
+
+async def test_server가_푼_화자_이름을_옮기고_없으면_비운다() -> None:
+    """이름은 server 가 조회 때 풉니다. 필드를 안 싣는 구버전 server 와도 파싱이 됩니다."""
+    body = deepcopy(NOTE_CONTEXT)
+    body["data"]["transcript"] = [
+        {"text": SPOKEN, "startMs": 0, "speaker": "김민수"},
+        {"text": SPOKEN, "startMs": 1, "speaker": None},
+        {"text": SPOKEN, "startMs": 2},
+    ]
+    source, _ = _replying(body)
+
+    assert [line.speaker for line in (await source.note(NOTE_ID)).lines] == ["김민수", "", ""]
 
 
 async def test_진행_중_회의는_요약이_없어도_파싱된다() -> None:

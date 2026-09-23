@@ -1,4 +1,4 @@
-"""당겨 온 노트. 회의가 진행 중일 수 있어 화자도 끝 시각도 없습니다."""
+"""당겨 온 노트. 회의가 진행 중일 수 있어 끝 시각이 없고, 화자는 분리·지정 뒤에만 있습니다."""
 
 from collections.abc import Collection
 from dataclasses import dataclass, field
@@ -21,6 +21,8 @@ class MeetingStatus(StrEnum):
 class SpokenLine:
     text: str
     start_ms: int = 0
+    speaker: str = ""
+    """server 가 조회 때 푼 이름입니다. 지정 전이면 「화자 A」, 화자 분리 전이면 빈 문자열입니다."""
 
 
 @dataclass(frozen=True, slots=True)

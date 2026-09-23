@@ -22,6 +22,7 @@ def _status(value: str) -> MeetingStatus:
 class TranscriptLineBody(ServerBody):
     text: str
     start_ms: int = 0
+    speaker: str | None = None
 
 
 class NoteSummaryBody(ServerBody):
@@ -42,7 +43,9 @@ class NoteContextBody(ServerBody):
             note_id=self.note_id,
             title=self.title,
             status=_status(self.meeting_status),
-            lines=tuple(SpokenLine(line.text, line.start_ms) for line in self.transcript),
+            lines=tuple(
+                SpokenLine(line.text, line.start_ms, line.speaker or "") for line in self.transcript
+            ),
             summary=NoteSummary(
                 overview=self.analysis.overview,
                 action_items=self.analysis.action_items,

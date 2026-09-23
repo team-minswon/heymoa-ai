@@ -6,7 +6,13 @@
 
 from collections.abc import Sequence
 
-from heymoa.application.dto.notes import MeetingStatus, NoteBrief, NoteSnapshot, WorkspaceNotes
+from heymoa.application.dto.notes import (
+    MeetingStatus,
+    NoteBrief,
+    NoteSnapshot,
+    SpokenLine,
+    WorkspaceNotes,
+)
 from heymoa.application.services.chat_references import ChatReferences
 
 __all__ = [
@@ -159,4 +165,8 @@ def _clip(text: str, limit: int) -> str:
 
 
 def _transcript(snapshot: NoteSnapshot) -> str:
-    return "\n".join(line.text for line in snapshot.lines) or NO_TRANSCRIPT
+    return "\n".join(_line(line) for line in snapshot.lines) or NO_TRANSCRIPT
+
+
+def _line(line: SpokenLine) -> str:
+    return f"{line.speaker}: {line.text}" if line.speaker else line.text
