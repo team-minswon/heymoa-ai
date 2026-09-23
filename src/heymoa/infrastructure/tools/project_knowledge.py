@@ -57,7 +57,7 @@ def build_list(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
         after: str | None = None,
         limit: int = limits.knowledge_page_items,
     ) -> tuple[str, ToolResult]:
-        """선택 프로젝트의 현재 승인 항목을 읽습니다. 앞에 실린 목록에서 넘친 것을 이어 읽을 때 씁니다. project 는 프로젝트 번호(P1), after 는 앞 목록이나 이전 결과가 알려 준 마지막 항목 번호(K30)입니다. 승인 버전이 바뀌면 CONFLICT 로 끝나니 after 없이 처음부터 읽습니다."""
+        """선택 프로젝트의 현재 승인 항목을 읽습니다. 할 일은 담당·기한·상태를 포함합니다. 앞에 실린 목록에서 넘친 것을 이어 읽을 때 씁니다. project 는 프로젝트 번호(P1), after 는 앞 목록이나 이전 결과가 알려 준 마지막 항목 번호(K30)입니다. 승인 버전이 바뀌면 CONFLICT 로 끝나니 after 없이 처음부터 읽습니다."""
         context = runtime.context
         try:
             project_id = require_project(context, project)

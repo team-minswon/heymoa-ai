@@ -15,6 +15,7 @@ from heymoa.application.dto.project_knowledge import (
 )
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
+from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 
 FIXTURES = Path(__file__).resolve().parents[3] / "fixtures/project_knowledge"
@@ -28,6 +29,26 @@ def fixture(name: str) -> dict[str, Any]:
     # APP-462 owner OpenAPI a62eaa4의 문서화 응답입니다.
     value: dict[str, Any] = json.loads((FIXTURES / f"{name}.json").read_text())
     return value
+
+
+@pytest.mark.asyncio
+async def test_kind_를_주면_목록_요청에_싣고_안_주면_싣지_않는다() -> None:
+    calls: list[httpx.Request] = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(200, json=fixture("items"))
+
+    async with httpx.AsyncClient(
+        base_url="https://server", transport=httpx.MockTransport(respond)
+    ) as client:
+        reader = HttpProjectKnowledge(client, "internal-test")
+        await reader.read_items(
+            READER, KnowledgeItemsRead(PROJECT, None, PAGE, ProposalKind.ACTION_ITEM)
+        )
+        await reader.read_items(READER, KnowledgeItemsRead(PROJECT, None, PAGE))
+
+    assert [x.url.params.get("kind") for x in calls] == ["ACTION_ITEM", None]
 
 
 @pytest.mark.asyncio

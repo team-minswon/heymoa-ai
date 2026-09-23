@@ -8,6 +8,7 @@ from heymoa.application.dto.project_analysis.input import (
 )
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.domain.entities.chat import ChatTurn
+from heymoa.domain.value_objects.proposal import ProposalKind
 
 # APP-462의 한 번 읽기 계약 상한입니다.
 MAX_PAGE_SIZE = 100
@@ -28,6 +29,8 @@ class KnowledgeItemsRead:
     project_id: Tsid
     approval_version: int | None
     page: KnowledgePage
+    kind: ProposalKind | None = None
+    """이 종류만 읽습니다. kind 를 모르는 옛 서버는 섞인 목록을 주므로 받는 쪽이 한 번 더 거릅니다."""
 
     def __post_init__(self) -> None:
         _require_version(self.approval_version, (self.page,))

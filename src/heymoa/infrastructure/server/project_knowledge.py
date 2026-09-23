@@ -43,6 +43,8 @@ class HttpProjectKnowledge:
     ) -> KnowledgeItems:
         params = reader_params(reader, query.approval_version)
         params.update(page_params(query.page, "limit", "afterItemId"))
+        if query.kind is not None:
+            params["kind"] = query.kind.value
         body = await get_knowledge(
             self._client,
             self._token,

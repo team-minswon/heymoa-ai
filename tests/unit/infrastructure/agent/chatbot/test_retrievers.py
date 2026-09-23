@@ -24,6 +24,7 @@ from heymoa.application.services.chat_references import KnowledgeHandle
 from heymoa.domain.exceptions import ContextUnavailableError, SearchUnavailableError
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
+from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.agent.chatbot.context.retrievers import build_retriever
 from heymoa.infrastructure.agent.chatbot.context.retrievers.corrective import (
     SEARCH_FAILED,
@@ -243,6 +244,51 @@ async def test_승인_항목_페이지_크기는_정책_값이다() -> None:
     ).build_sections(_knowledge_context(Sources(notes=workspace()), project_ids=("0HZX2K7M9Q4AE",)))
 
     assert knowledge.asked[0].page.limit == RENDERING.knowledge_index_items
+
+
+def _task(number: int, status: TaskStatus) -> ApprovedItem:
+    return ApprovedItem(
+        ApprovedReference(Tsid(number), 1),
+        ProposalKind.ACTION_ITEM,
+        f"할 일 {number}",
+        True,
+        status,
+        None,
+        None,
+        (),
+    )
+
+
+async def test_할_일은_승인_항목과_따로_kind_와_정책_크기로_묻는다() -> None:
+    knowledge = _Knowledge(KnowledgeItems(4, KnowledgeEntries((), False, None)))
+
+    await cast(
+        Any, build_retriever(ContextKind.SCOPED, TURN, _deps(cast(Any, knowledge)))
+    ).build_sections(_knowledge_context(Sources(notes=workspace()), project_ids=("0HZX2K7M9Q4AE",)))
+
+    assert sorted((str(each.kind), each.page.limit) for each in knowledge.asked) == sorted(
+        [
+            ("None", RENDERING.knowledge_index_items),
+            ("ACTION_ITEM", RENDERING.knowledge_index_tasks),
+        ]
+    )
+
+
+async def test_섞인_목록을_받아도_할_일_절에는_할_일만_진행_중부터_싣는다() -> None:
+    """kind 를 모르는 옛 서버는 섞인 목록을 줍니다. 할 일 절은 따로 실려야 합니다."""
+    mixed = (_approved(1), _task(2, TaskStatus.COMPLETED), _task(3, TaskStatus.OPEN))
+    knowledge = _Knowledge(KnowledgeItems(4, KnowledgeEntries(mixed, False, None)))
+    retriever = cast(Any, build_retriever(ContextKind.SCOPED, TURN, _deps(cast(Any, knowledge))))
+
+    block = await _block(
+        retriever, _knowledge_context(Sources(notes=workspace()), project_ids=("0HZX2K7M9Q4AE",))
+    )
+    section = block.split("의 할 일\n", 1)[1].split("\n\n", 1)[0]
+
+    assert section.splitlines() == [
+        "- [K3] [ACTION_ITEM] 할 일 3 (진행 중)",
+        "- [K2] [ACTION_ITEM] 할 일 2 (완료)",
+    ]
 
 
 class _Search(TranscriptSearch):

@@ -16,7 +16,10 @@ chat/scoped: |
   사용자에게는 번호가 아니라 제목이나 내용으로 말합니다.
 
   선택 프로젝트의 승인 항목은 앞의 목록에 실려 있습니다. 항목의 관계·근거·여러 단계의
-  배경은 project_knowledge 도구로 읽습니다. 이력(current=false)과 이전 기준의 요약(stale=true)은
+  배경은 project_knowledge 도구로 읽습니다.
+  할 일의 담당·기한·상태는 앞의 「할 일」 목록에 있으면 그대로 쓰고, 목록에 없거나 넘쳤으면
+  project_knowledge_list 나 project_knowledge_detail 로 확인합니다.
+  이력(current=false)과 이전 기준의 요약(stale=true)은
   현재 사실이 아니라 이력으로 설명합니다. 조회 실패는 확인하지 못한 것으로 알립니다.
 
   외부 작업이 필요하면 허용된 handoff 도구에 필요한 근거와 기대 결과를 task로 넘깁니다.

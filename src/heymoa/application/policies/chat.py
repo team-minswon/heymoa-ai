@@ -98,6 +98,10 @@ class RenderingLimits(BaseModel):
     """선택 프로젝트마다 턴 앞에 미리 싣는 승인 항목 수입니다. 턴마다 실리므로 목록 도구의
     페이지보다 작게 잡고, 넘치는 것은 모델이 목록 도구로 이어 읽습니다."""
 
+    knowledge_index_tasks: int = Field(gt=0, le=MAX_PAGE_SIZE)
+    """선택 프로젝트마다 승인 항목과 따로 미리 싣는 할 일 수입니다. 항목 색인은 id 순 앞쪽만
+    실어 할 일이 밀려나므로, 담당·기한·상태를 묻는 턴이 도구 없이 답하게 따로 읽습니다."""
+
 
 class ContextCorrection(BaseModel):
     """가져온 근거가 질문에 닿는지 코드가 먼저 보고, 모자라면 검색을 미리 돌립니다.

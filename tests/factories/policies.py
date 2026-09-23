@@ -29,6 +29,7 @@ LIMITS = {
         "search_hits": 10,
         "knowledge_page_items": 50,
         "knowledge_index_items": 30,
+        "knowledge_index_tasks": 50,
         "narration_chars": 40,
         "scoped_transcript_chars": 6000,
     },
