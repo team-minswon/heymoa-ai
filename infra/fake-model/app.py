@@ -294,6 +294,7 @@ def _live_output(payload: dict[str, Any]) -> dict[str, Any]:
                 "references": [{"line": int(window[0]["line"])}] if window else [],
             },
             *_action_items(batch),
+            *_unknown_lines(batch),
         ],
         "updates": [],
     }
@@ -314,6 +315,25 @@ def _action_items(batch: list[dict[str, Any]]) -> list[dict[str, Any]]:
         }
         for line in batch
         if TASK_WORD in str(line.get("text", ""))
+    ]
+
+
+DROP_WORD = "흘려"
+"""batch 에 이 말이 있으면 없는 줄을 근거로 한 항목을 하나 더 냅니다. ai 가 그것만 버려 run 이 부분 반영이 됩니다."""
+
+
+def _unknown_lines(batch: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    if not any(DROP_WORD in str(line.get("text", "")) for line in batch):
+        return []
+    missing = max(int(line["line"]) for line in batch) + 1000
+    return [
+        {
+            "kind": "DECISION",
+            "content": "없는 줄을 근거로 든 결정",
+            "answers": None,
+            "evidence": [{"role": "SUPPORTS", "line": missing}],
+            "references": [],
+        }
     ]
 
 

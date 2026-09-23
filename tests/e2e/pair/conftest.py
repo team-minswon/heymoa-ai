@@ -366,10 +366,12 @@ def analyse(
     요청하지 않아, 반영이 끝난 뒤 회의 시작자로 다시 요청합니다.
     """
 
-    def run(prefix: str, diarization: str | None = "SUCCEEDED") -> str:
+    def run(
+        prefix: str, diarization: str | None = "SUCCEEDED", utterance: str = TASK_UTTERANCE
+    ) -> str:
         note = f"{prefix}N01"
         seed(prefix, "init")
-        seed(prefix, "say", TASK_UTTERANCE)
+        seed(prefix, "say", utterance)
         seed(prefix, "meeting")
         if diarization is not None:
             seed(prefix, DIARIZATION_STEPS[diarization])
