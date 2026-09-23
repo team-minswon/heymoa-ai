@@ -313,7 +313,9 @@ def test_회의_앞부분의_안건_선언은_받습니다() -> None:
 def test_문두의_발화자_자리표시_주어는_벗긴다() -> None:
     derived = _derive(
         _input(),
-        _output(kind=ProposalKind.ACTION_ITEM, content="발화자는 Redis 설정 PR을 오늘 오후에 올린다."),
+        _output(
+            kind=ProposalKind.ACTION_ITEM, content="발화자는 Redis 설정 PR을 오늘 오후에 올린다."
+        ),
         _output(kind=ProposalKind.ISSUE, content="화자 B가 console 권한이 없다."),
     )
 

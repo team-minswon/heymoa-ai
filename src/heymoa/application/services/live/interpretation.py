@@ -68,7 +68,9 @@ def validate_content(
     content = normalize("NFC", value)
     stripped = _PLACEHOLDER_SUBJECT.sub("", content, count=1)
     if stripped != content:
-        logger.warning("명제 본문의 자리표시 주어를 벗겼습니다: %s", content[: len(content) - len(stripped)])
+        logger.warning(
+            "명제 본문의 자리표시 주어를 벗겼습니다: %s", content[: len(content) - len(stripped)]
+        )
         content = stripped
     if (
         not content
