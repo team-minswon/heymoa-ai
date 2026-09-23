@@ -143,3 +143,31 @@ def test_화자_정보가_없는_회의의_담당은_후보로만_남습니다(
         )
         == "t"
     )
+
+
+PARTIAL = "0K9GVJT2Y4"
+"""실시간 분석이 항목 하나를 버린 회의입니다. 실제 모델이 흔히 내는 모양이라 run 이 부분 반영이 됩니다."""
+DROPPED_UTTERANCE = "이건 흘려 들으셔도 됩니다"
+"""가짜 모델의 `DROP_WORD` 입니다. 없는 줄을 근거로 든 항목이 하나 더 나와 ai 가 그것만 버립니다."""
+
+
+@pytest.fixture(scope="module")
+def partially_read(analyse: Callable[..., str]) -> str:
+    return analyse(PARTIAL, utterance=DROPPED_UTTERANCE)
+
+
+def test_항목_일부를_버린_실시간_분석이_있어도_서버가_스스로_요청하고_ai_가_받습니다(
+    partially_read: str, server_api: Api, server_sql: Sql
+) -> None:
+    """서버의 요청 조건이 ai 의 읽힌 구간(`meeting_readiness._READ_PAIRS`)보다 좁으면 요청 행이 안 생겨
+    흐름이 멈춥니다. 앞 값은 전제입니다 — 부분 반영 run 이 없으면 이 검사는 아무것도 안 본 것입니다."""
+    partial = server_sql(
+        "SELECT count(*) > 0 FROM transcript_analysis_runs "
+        f"WHERE note_id='{partially_read}' AND completed_at IS NOT NULL "
+        "AND rejection_reason IS NULL AND cardinality(drop_reasons) > 0"
+    )
+    assert (partial, _flow(server_api, partially_read), _regions(server_sql, partially_read)) == (
+        "t",
+        "REVIEWABLE",
+        "EVALUATION=SUCCEEDED,RELATIONS=SUCCEEDED,SUMMARY=SUCCEEDED",
+    )
