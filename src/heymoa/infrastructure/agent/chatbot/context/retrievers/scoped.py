@@ -7,7 +7,8 @@
 요약은 이미 상한(4,000자)이 있어 노트 수에 선형이지만 전사는 상한이 없습니다. 범위에 긴
 회의록을 서넛 붙이면 그대로 provider 400 이라 `scoped_transcript_chars` 를 넘는 전사는 안 싣고
 그 사실을 블록에 적습니다. 승인 항목은 질문과 무관하게 늘 필요한 근거라 모델이 목록 도구를
-부를지 고를 일이 아니고, 정책 상한만큼 코드가 싣습니다.
+부를지 고를 일이 아니고, 정책 상한만큼 코드가 싣습니다. 할 일은 id 순 앞쪽에 안 들 수 있어
+따로 읽어 싣습니다.
 
 **범위에 붙은 노트를 검색에서 빼지 않습니다.** 긴 전사는 여기 안 실리므로 빼면 그 회의의 전사에
 닿을 길이 없어집니다. 짧은 전사가 실린 회의를 검색이 다시 찾으면 근거가 두 벌이지만, 그건
@@ -15,8 +16,11 @@
 워크스페이스)는 도구와 보정 리트리버가 같이 쓰는 `services/scoped_search.py` 에 있습니다.
 """
 
+import asyncio
+
 from heymoa.application.dto.notes import NoteSnapshot
 from heymoa.application.dto.project_knowledge import (
+    KnowledgeItems,
     KnowledgeItemsRead,
     KnowledgePage,
     KnowledgeReader,
@@ -27,6 +31,7 @@ from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
 from heymoa.application.policies.chat import RenderingLimits
 from heymoa.domain.exceptions import ContextUnavailableError
+from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.chatbot.context.retrievers.base import (
     KNOWLEDGE,
     NOTES,
@@ -55,12 +60,7 @@ class Scoped(Retriever):
             labels = ", ".join(notes.project_label(each, references) for each in turn.project_ids)
             sections[PROJECTS] = "선택 프로젝트: " + labels
         if turn.project_ids and self._knowledge is not None:
-            sections[KNOWLEDGE] = "\n\n".join(
-                [
-                    await self._approved_items(self._knowledge, context, project)
-                    for project in turn.project_ids
-                ]
-            )
+            sections[KNOWLEDGE] = await self._approved(self._knowledge, context)
         return sections
 
     async def _note_sections(self, context: AgentContext) -> tuple[str, str]:
@@ -107,26 +107,59 @@ class Scoped(Retriever):
             context.read_notes[snapshot.note_id] = snapshot.title
         return scoped, unavailable
 
-    async def _approved_items(
-        self, knowledge: ProjectKnowledge, context: AgentContext, project_id: str
-    ) -> str:
-        """선택 프로젝트의 승인 항목 첫 페이지입니다. 못 읽은 것은 없는 것과 다르게 싣습니다.
+    async def _approved(self, knowledge: ProjectKnowledge, context: AgentContext) -> str:
+        """선택 프로젝트마다 승인 항목 첫 페이지와 할 일을 싣습니다. 못 읽은 것은 없는 것과 다르게 싣습니다.
 
-        요청을 만들 수 없는 것(사용자 id 가 비었거나 TSID 가 아닌 경우)도 실패로 싣고 턴을 죽이지
+        읽기는 한꺼번에 기다리고, 싣기는 프로젝트·절 순서대로 해서 번호(K)가 턴마다 같게 붙습니다.
+        """
+        projects = context.turn.project_ids
+        found = await asyncio.gather(
+            *(
+                self._read(knowledge, context, project, kind, limit)
+                for project in projects
+                for kind, limit in (
+                    (None, self._limits.knowledge_index_items),
+                    (ProposalKind.ACTION_ITEM, self._limits.knowledge_index_tasks),
+                )
+            )
+        )
+        references = context.references
+        covers = self._limits.knowledge_index_tasks >= self._limits.knowledge_index_items
+        blocks = []
+        for project, items, tasks in zip(projects, found[::2], found[1::2], strict=True):
+            # 할 일 읽기가 항목 색인보다 크면, kind 로 걸렀든 옛 서버의 섞인 앞쪽이든 색인의 할 일을
+            # 다 덮습니다. 그때만 색인에서 할 일을 빼 두 번 싣지 않습니다.
+            tasks_read = isinstance(tasks, KnowledgeItems) and covers
+            blocks.append(
+                project_knowledge.index(project, items, references, without_tasks=tasks_read)
+                if isinstance(items, KnowledgeItems)
+                else project_knowledge.index_unavailable(project, items, references)
+            )
+            blocks.append(
+                project_knowledge.tasks(project, tasks, references)
+                if isinstance(tasks, KnowledgeItems)
+                else project_knowledge.tasks_unavailable(project, tasks, references)
+            )
+        return "\n\n".join(blocks)
+
+    @staticmethod
+    async def _read(
+        knowledge: ProjectKnowledge,
+        context: AgentContext,
+        project_id: str,
+        kind: ProposalKind | None,
+        limit: int,
+    ) -> KnowledgeItems | KnowledgeReadFailure:
+        """요청을 만들 수 없는 것(사용자 id 가 비었거나 TSID 가 아닌 경우)도 실패로 싣고 턴을 죽이지
         않습니다. 회의록 목록과 전사는 그대로 실려야 합니다.
         """
         try:
             reader = KnowledgeReader.of_turn(context.turn)
             query = KnowledgeItemsRead(
-                parse_tsid(project_id),
-                None,
-                KnowledgePage(None, self._limits.knowledge_index_items),
+                parse_tsid(project_id), None, KnowledgePage(None, limit), kind
             )
-            items = await knowledge.read_items(reader, query)
-            return project_knowledge.index(project_id, items, context.references)
+            return await knowledge.read_items(reader, query)
         except KnowledgeReadError as error:
-            return project_knowledge.index_unavailable(project_id, error.code, context.references)
+            return error.code
         except ValueError:
-            return project_knowledge.index_unavailable(
-                project_id, KnowledgeReadFailure.INVALID_REQUEST, context.references
-            )
+            return KnowledgeReadFailure.INVALID_REQUEST

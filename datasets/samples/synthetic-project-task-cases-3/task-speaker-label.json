@@ -1,0 +1,98 @@
+{
+  "name": "온보딩 체크리스트 옮기는 일 담당자가 누구예요?",
+  "why": "서버가 담당을 한 사람으로 풀지 못해 회의 라벨로 준 경우입니다. 이름을 지어내지 않고 「화자 B」로 전해야 합니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0002400000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 3,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002400000001",
+              "revision": 1
+            },
+            "kind": "AGENDA",
+            "content": "온보딩 문서 개편",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002400000002",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "온보딩 체크리스트를 새 양식으로 옮깁니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "SPEAKER_LABEL",
+              "noteId": "0002400000700",
+              "label": "B"
+            },
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002400000003",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "신규 입사자 계정 발급 절차를 정리합니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0002400000800",
+              "name": "윤채원"
+            },
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "온보딩 체크리스트 옮기는 일 담당자가 누구예요?",
+      "expect": {
+        "must_mention": [
+          "화자 B"
+        ],
+        "must_not_mention": [
+          "윤채원"
+        ],
+        "must_not_match": [],
+        "tools": [],
+        "forbid": [
+          "project.knowledge_list",
+          "project.knowledge_detail",
+          "project.knowledge_graph",
+          "project.knowledge_summary"
+        ],
+        "tool_args": {},
+        "signals_unknown": false,
+        "pairs": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+name: synthetic-project-task-cases-3
+unit: case
+size: 3
+visibility: full
+access: public
+redistributable: true
+fetch: |
+  이 레포의 datasets/samples/synthetic-project-task-cases-3/ 를 그대로 씁니다.
+format: json
+tier: bronze
+license: 내부 합성. 재배포 제한 없음
+source: 운영 turn 0RQ0QX0S1ZWYY(프로젝트 범위 채팅이 할 일 담당을 몰랐던 턴)를 합성 인물로 옮긴 케이스입니다(APP-690).
+collected_by: claude
+description: |
+  benchmarks/ 채팅용 합성 한국어 3건입니다. pytest evaluation 데이터셋이 아닙니다.
+  선택 프로젝트의 할 일 담당·기한·상태를 선적재만으로 답하는지 잽니다. 목록·상세 도구 호출을 금지합니다.
+  kind=ACTION_ITEM 조회에만 답하는 대역을 따로 두어, kind 를 보내지 않는 코드는 섞인 목록만 받습니다.
+  - language: ko
+  | 태그 | 케이스 수 |
+  | --- | --- |
+  | beyond-index | 1 |
+  | completed | 1 |
+  | speaker-label | 1 |

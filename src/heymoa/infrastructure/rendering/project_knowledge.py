@@ -5,8 +5,9 @@
 """
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
+from heymoa.application.dto.assignee import PersonAssignee, ProjectAssignee
 from heymoa.application.dto.knowledge_summary import KnowledgeSummary
 from heymoa.application.dto.project_analysis.input import (
     ApprovedEvidence,
@@ -24,6 +25,8 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeRelation,
 )
 from heymoa.application.services.chat_references import ChatReferences, KnowledgeHandle
+from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.observability.project_knowledge import record_clipped
 from heymoa.infrastructure.rendering.notes import project_label
 from heymoa.infrastructure.rendering.project_assignee import render_due, render_project_assignee
@@ -37,19 +40,66 @@ __all__ = [
     "render_relation",
     "render_summary",
     "render_unit",
+    "tasks",
+    "tasks_unavailable",
 ]
 
 EMPTY_KNOWLEDGE = "(승인된 항목이 아직 없습니다)"
+EMPTY_TASKS = "(할 일이 없습니다)"
 
 
-def index(project_id: str, value: KnowledgeItems, references: ChatReferences) -> str:
-    """선택 프로젝트의 현재 승인 항목을 한 줄씩 싣습니다. 턴 앞에 코드가 넣는 근거입니다."""
-    lines = [
-        f"- [{_label(item.reference, project_id, value.approval_version, references)}] "
-        f"[{item.kind}] {item.content}"
+def index(
+    project_id: str,
+    value: KnowledgeItems,
+    references: ChatReferences,
+    *,
+    without_tasks: bool = False,
+) -> str:
+    """선택 프로젝트의 현재 승인 항목을 한 줄씩 싣습니다. 턴 앞에 코드가 넣는 근거입니다.
+
+    `without_tasks` 는 할 일이 「할 일」 절에 따로 실릴 때 두 번 싣지 않으려는 것입니다.
+    """
+    shown = [
+        item
         for item in value.page.items
-    ] or [EMPTY_KNOWLEDGE]
+        if not (without_tasks and item.kind is ProposalKind.ACTION_ITEM)
+    ]
+    empty = (
+        EMPTY_KNOWLEDGE if not value.page.items else "(할 일만 있습니다. 「할 일」 절에 있습니다)"
+    )
+    return _listing(project_id, "승인 항목", value, shown, empty, references)
+
+
+def tasks(project_id: str, value: KnowledgeItems, references: ChatReferences) -> str:
+    """선택 프로젝트의 할 일을 진행 중·완료·취소 순으로 싣습니다. 섞인 목록이 와도 할 일만 남깁니다."""
+    found = sorted(
+        (item for item in value.page.items if item.kind is ProposalKind.ACTION_ITEM),
+        key=lambda item: (
+            _STATUS_ORDER[item.task_status] if item.task_status else len(_STATUS_ORDER)
+        ),
+    )
+    return _listing(project_id, "할 일", value, found, EMPTY_TASKS, references)
+
+
+def tasks_unavailable(
+    project_id: str, code: KnowledgeReadFailure, references: ChatReferences
+) -> str:
+    return f"{_heading(project_id, '할 일', references)}\n(읽지 못했습니다: {code})"
+
+
+def _listing(
+    project_id: str,
+    what: str,
+    value: KnowledgeItems,
+    shown: Sequence[ApprovedItem],
+    empty: str,
+    references: ChatReferences,
+) -> str:
+    lines = [_line(item, project_id, value.approval_version, references) for item in shown] or [
+        empty
+    ]
     if value.page.more and value.page.items:
+        # 이어 읽을 자리는 보인 줄이 아니라 서버 페이지의 마지막입니다. 정렬·거름과 무관합니다.
         last = _label(
             value.page.items[-1].reference, project_id, value.approval_version, references
         )
@@ -57,19 +107,49 @@ def index(project_id: str, value: KnowledgeItems, references: ChatReferences) ->
             f"(더 있습니다 — project_knowledge_list 에 "
             f"project={references.projects.label_of(project_id)}, after={last})"
         )
-    return f"# 선택 프로젝트 {project_label(project_id, references)} 의 승인 항목\n" + "\n".join(
-        lines
+    return f"{_heading(project_id, what, references)}\n" + "\n".join(lines)
+
+
+def _heading(project_id: str, what: str, references: ChatReferences) -> str:
+    return f"# 선택 프로젝트 {project_label(project_id, references)} 의 {what}"
+
+
+def _line(
+    item: ApprovedItem, project_id: str, approval_version: int, references: ChatReferences
+) -> str:
+    line = (
+        f"- [{_label(item.reference, project_id, approval_version, references)}] "
+        f"[{item.kind}] {item.content}"
     )
+    details = [
+        f"담당 {_assignee_name(item.assignee)}" if item.assignee else None,
+        f"기한 {render_due(item.due)}" if item.due else None,
+        _STATUS_TEXT[item.task_status] if item.task_status else None,
+    ]
+    shown = ", ".join(each for each in details if each)
+    return f"{line} ({shown})" if shown else line
+
+
+def _assignee_name(assignee: ProjectAssignee) -> str:
+    if isinstance(assignee, PersonAssignee):
+        return assignee.name
+    return f"화자 {assignee.label}"
+
+
+# server `GetInternalNoteContextService` 가 회의록 경로에 쓰는 표기와 같습니다.
+_STATUS_TEXT = {
+    TaskStatus.OPEN: "진행 중",
+    TaskStatus.COMPLETED: "완료",
+    TaskStatus.CANCELLED: "취소",
+}
+_STATUS_ORDER = {status: order for order, status in enumerate(_STATUS_TEXT)}
 
 
 def index_unavailable(
     project_id: str, code: KnowledgeReadFailure, references: ChatReferences
 ) -> str:
     """읽기 실패를 빈 목록으로 숨기지 않습니다. 모델이 '없다' 와 '못 읽었다' 를 가르게 합니다."""
-    return (
-        f"# 선택 프로젝트 {project_label(project_id, references)} 의 승인 항목\n"
-        f"(읽지 못했습니다: {code})"
-    )
+    return f"{_heading(project_id, '승인 항목', references)}\n(읽지 못했습니다: {code})"
 
 
 def render_items(

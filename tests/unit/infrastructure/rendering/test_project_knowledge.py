@@ -1,13 +1,16 @@
 import json
 import logging
+from datetime import date
 
 import pytest
 
+from heymoa.application.dto.assignee import PersonAssignee, SpeakerLabelAssignee
 from heymoa.application.dto.knowledge_summary import (
     KnowledgeStatement,
     KnowledgeSummary,
     KnowledgeSummaryResult,
 )
+from heymoa.application.dto.meeting_analysis.input import ParticipantKind
 from heymoa.application.dto.project_analysis.input import (
     ApprovedEvidence,
     ApprovedItem,
@@ -26,6 +29,7 @@ from heymoa.application.dto.project_knowledge import (
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.services.chat_references import ChatReferences, KnowledgeHandle
 from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.rendering import notes
 from heymoa.infrastructure.rendering.project_knowledge import (
     index,
@@ -33,6 +37,8 @@ from heymoa.infrastructure.rendering.project_knowledge import (
     render_item,
     render_items,
     render_summary,
+    tasks,
+    tasks_unavailable,
 )
 from tests.factories.notes import brief, workspace
 
@@ -150,6 +156,121 @@ def test_색인은_번호_kind_내용을_한_줄에_싣고_다음_페이지를_�
         "project=P1, after=K1" in text,
         references.items.item_at("K1"),
     ) == (True, True, KnowledgeHandle(PROJECT, 7, ApprovedReference(Tsid(1), 1)))
+
+
+def task(
+    number: int,
+    status: TaskStatus = TaskStatus.OPEN,
+    assignee: PersonAssignee | SpeakerLabelAssignee | None = None,
+    due: date | None = None,
+) -> ApprovedItem:
+    return ApprovedItem(
+        ApprovedReference(Tsid(number), 1),
+        ProposalKind.ACTION_ITEM,
+        f"할 일 {number}",
+        True,
+        status,
+        assignee,
+        due,
+        (),
+    )
+
+
+def test_할_일_줄은_담당_기한_상태를_회의록_경로와_같은_모양으로_싣는다() -> None:
+    person = PersonAssignee(ParticipantKind.USER, Tsid(9), "이상호 멘토님")
+    value = KnowledgeItems(
+        7, KnowledgeEntries((task(3, assignee=person, due=date(2026, 9, 23)),), False, None)
+    )
+
+    text = index(PROJECT, value, ChatReferences())
+
+    assert "- [K1] [ACTION_ITEM] 할 일 3 (담당 이상호 멘토님, 기한 2026-09-23, 진행 중)" in text
+
+
+def test_한_사람으로_안_풀린_담당은_화자_라벨로_쓰고_없는_칸은_뺀다() -> None:
+    label = SpeakerLabelAssignee(Tsid(5), "A")
+    value = KnowledgeItems(
+        7,
+        KnowledgeEntries(
+            (task(1, TaskStatus.COMPLETED, label), task(2, TaskStatus.CANCELLED), item(4)),
+            False,
+            None,
+        ),
+    )
+
+    lines = index(PROJECT, value, ChatReferences()).splitlines()[1:]
+
+    assert lines == [
+        "- [K1] [ACTION_ITEM] 할 일 1 (담당 화자 A, 완료)",
+        "- [K2] [ACTION_ITEM] 할 일 2 (취소)",
+        "- [K3] [DECISION] 승인한 내용",
+    ]
+
+
+def test_할_일_절은_섞인_목록에서_할_일만_진행_중_완료_취소_순으로_싣는다() -> None:
+    """옛 서버는 kind 를 무시하고 섞인 목록을 줍니다. 번호표는 상세 도구로 이어집니다."""
+    value = KnowledgeItems(
+        7,
+        KnowledgeEntries(
+            (
+                task(1, TaskStatus.CANCELLED),
+                item(2),
+                task(3, TaskStatus.COMPLETED),
+                task(4, TaskStatus.OPEN),
+            ),
+            False,
+            None,
+        ),
+    )
+    references = ChatReferences()
+
+    text = tasks(PROJECT, value, references)
+
+    assert (
+        text.splitlines(),
+        references.items.item_at("K1"),
+    ) == (
+        [
+            "# 선택 프로젝트 [P1] 의 할 일",
+            "- [K1] [ACTION_ITEM] 할 일 4 (진행 중)",
+            "- [K2] [ACTION_ITEM] 할 일 3 (완료)",
+            "- [K3] [ACTION_ITEM] 할 일 1 (취소)",
+        ],
+        KnowledgeHandle(PROJECT, 7, ApprovedReference(Tsid(4), 1)),
+    )
+
+
+def test_할_일_절이_넘치면_목록_도구로_이어_읽으라고_알리고_없으면_없다고_한다() -> None:
+    references = ChatReferences()
+    more = tasks(
+        PROJECT, KnowledgeItems(7, KnowledgeEntries((task(1),), True, Tsid(1))), references
+    )
+    empty = tasks(PROJECT, KnowledgeItems(7, KnowledgeEntries((item(2),), False, None)), references)
+    failed = tasks_unavailable(PROJECT, KnowledgeReadFailure.UNAVAILABLE, references)
+
+    assert (
+        "project_knowledge_list 에 project=P1, after=K1" in more,
+        "할 일이 없습니다" in empty,
+        failed.splitlines(),
+    ) == (True, True, ["# 선택 프로젝트 [P1] 의 할 일", "(읽지 못했습니다: UNAVAILABLE)"])
+
+
+def test_할_일을_뺀_색인은_할_일만_있을_때_없다고_하지_않는다() -> None:
+    value = KnowledgeItems(7, KnowledgeEntries((task(1), item(2)), False, None))
+
+    kept = index(PROJECT, value, ChatReferences(), without_tasks=True)
+    only = index(
+        PROJECT,
+        KnowledgeItems(7, KnowledgeEntries((task(1),), False, None)),
+        ChatReferences(),
+        without_tasks=True,
+    )
+
+    assert (kept.splitlines()[1:], "아직 없습니다" in only, "「할 일」" in only) == (
+        ["- [K1] [DECISION] 승인한 내용"],
+        False,
+        True,
+    )
 
 
 def test_빈_승인본은_없다고_말하고_실패는_못_읽었다고_말한다() -> None:

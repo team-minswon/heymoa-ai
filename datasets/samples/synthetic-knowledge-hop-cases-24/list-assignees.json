@@ -91,6 +91,7 @@
         "must_not_match": [],
         "tools": [],
         "forbid": [
+          "project.knowledge_list",
           "project.knowledge_graph",
           "project.knowledge_detail",
           "project.knowledge_summary"

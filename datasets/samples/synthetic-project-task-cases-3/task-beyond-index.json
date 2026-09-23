@@ -1,0 +1,641 @@
+{
+  "name": "발표 자료를 검토하고 피드백을 전달하는 일은 누가 맡았고 언제까지인가요?",
+  "why": "할 일이 id 순 앞 30개 밖에 있어 항목 선적재에 안 실리는 경우입니다. 할 일 절이 따로 실려 도구 없이 담당을 답해야 합니다. 운영 turn 0RQ0QX0S1ZWYY 의 재현입니다.",
+  "profile": "workspace",
+  "projectIds": [
+    "0002200000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "kind": "ACTION_ITEM"
+      },
+      "data": {
+        "approvalVersion": 3,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000032",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "리허설 녹화본을 팀 드라이브에 올립니다.",
+            "current": true,
+            "taskStatus": "COMPLETED",
+            "assignee": {
+              "type": "USER",
+              "id": "0002200000801",
+              "name": "박지민"
+            },
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000034",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "발표 자료를 검토한 뒤 최대한 피드백을 전달합니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0002200000800",
+              "name": "이상호 멘토님"
+            },
+            "due": "2026-09-23",
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000035",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "데모 시나리오를 두 가지로 줄입니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0002200000802",
+              "name": "김서연"
+            },
+            "due": "2026-09-25",
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "afterItemId": "0002200000030"
+      },
+      "data": {
+        "approvalVersion": 3,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000031",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "최종 발표는 15분으로 맞춥니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000032",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "리허설 녹화본을 팀 드라이브에 올립니다.",
+            "current": true,
+            "taskStatus": "COMPLETED",
+            "assignee": {
+              "type": "USER",
+              "id": "0002200000801",
+              "name": "박지민"
+            },
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000033",
+              "revision": 1
+            },
+            "kind": "AGENDA",
+            "content": "멘토 피드백 반영 범위",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000034",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "발표 자료를 검토한 뒤 최대한 피드백을 전달합니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0002200000800",
+              "name": "이상호 멘토님"
+            },
+            "due": "2026-09-23",
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000035",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "데모 시나리오를 두 가지로 줄입니다.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0002200000802",
+              "name": "김서연"
+            },
+            "due": "2026-09-25",
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 3,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "멘토 일정에 관한 1번째 합의입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000002",
+              "revision": 1
+            },
+            "kind": "AGENDA",
+            "content": "리허설 장소에 관한 2번째 합의입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "데모 범위에 관한 3번째 합의입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000004",
+              "revision": 1
+            },
+            "kind": "AGENDA",
+            "content": "평가 기준에 관한 4번째 합의입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000005",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "질의응답 방식에 관한 5번째 합의입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000006",
+              "revision": 1
+            },
+            "kind": "AGENDA",
+            "content": "발표 순서에 관한 6번째 합의입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000007",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "멘토 일정에 관한 7번째 합의입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000008",
+              "revision": 1
+            },
+            "kind": "AGENDA",
+            "content": "리허설 장소에 관한 8번째 합의입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000009",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "데모 범위에 관한 9번째 합의입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000010",
+              "revision": 1
+            },
+            "kind": "AGENDA",
+            "content": "평가 기준에 관한 10번째 합의입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000011",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "질의응답 방식에 관한 11번째 합의입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000012",
+              "revision": 1
+            },
+            "kind": "AGENDA",
+            "content": "발표 순서에 관한 12번째 합의입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000013",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "멘토 일정에 관한 13번째 합의입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000014",
+              "revision": 1
+            },
+            "kind": "AGENDA",
+            "content": "리허설 장소에 관한 14번째 합의입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000015",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "데모 범위에 관한 15번째 합의입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000016",
+              "revision": 1
+            },
+            "kind": "AGENDA",
+            "content": "평가 기준에 관한 16번째 합의입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000017",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "질의응답 방식에 관한 17번째 합의입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000018",
+              "revision": 1
+            },
+            "kind": "AGENDA",
+            "content": "발표 순서에 관한 18번째 합의입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000019",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "멘토 일정에 관한 19번째 합의입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000020",
+              "revision": 1
+            },
+            "kind": "AGENDA",
+            "content": "리허설 장소에 관한 20번째 합의입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000021",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "데모 범위에 관한 21번째 합의입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000022",
+              "revision": 1
+            },
+            "kind": "AGENDA",
+            "content": "평가 기준에 관한 22번째 합의입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000023",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "질의응답 방식에 관한 23번째 합의입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000024",
+              "revision": 1
+            },
+            "kind": "AGENDA",
+            "content": "발표 순서에 관한 24번째 합의입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000025",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "멘토 일정에 관한 25번째 합의입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000026",
+              "revision": 1
+            },
+            "kind": "AGENDA",
+            "content": "리허설 장소에 관한 26번째 합의입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000027",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "데모 범위에 관한 27번째 합의입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000028",
+              "revision": 1
+            },
+            "kind": "AGENDA",
+            "content": "평가 기준에 관한 28번째 합의입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000029",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "질의응답 방식에 관한 29번째 합의입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000030",
+              "revision": 1
+            },
+            "kind": "AGENDA",
+            "content": "발표 순서에 관한 30번째 합의입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": true,
+        "nextAfterId": "0002200000030"
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "발표 자료를 검토하고 피드백을 전달하는 일은 누가 맡았고 언제까지인가요?",
+      "expect": {
+        "must_mention": [
+          "이상호",
+          "23"
+        ],
+        "must_not_mention": [
+          "김서연",
+          "박지민"
+        ],
+        "must_not_match": [],
+        "tools": [],
+        "forbid": [
+          "project.knowledge_list",
+          "project.knowledge_detail",
+          "project.knowledge_graph",
+          "project.knowledge_summary"
+        ],
+        "tool_args": {},
+        "signals_unknown": false,
+        "pairs": [
+          [
+            "이상호",
+            "피드백"
+          ]
+        ]
+      }
+    }
+  ]
+}
