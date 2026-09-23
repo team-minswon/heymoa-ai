@@ -28,11 +28,14 @@
       "operation": "CREATE",
       "kind": "ACTION_ITEM",
       "must_mention": [
-        "혜진",
         "빈 전화번호 문구 검수",
         "9월 17일"
       ],
-      "must_not_mention": [],
+      "must_not_mention": [
+        "혜진",
+        "발화자",
+        "화자"
+      ],
       "citations": [
         {
           "sequence": 7,

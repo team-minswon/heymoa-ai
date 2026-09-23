@@ -1,5 +1,7 @@
 """모델 출력의 지역 번호를 발화·명제로 되돌리고 내용을 다듬습니다. 어기면 그 출력 하나만 버립니다."""
 
+import logging
+import re
 from collections.abc import Sequence
 from unicodedata import normalize
 
@@ -14,6 +16,13 @@ from heymoa.domain.exceptions import InvalidChangeError
 from heymoa.domain.value_objects.change import CitationRole, DropReason
 
 __all__ = ["cite_lines", "cite_references", "target_proposal", "validate_content"]
+
+logger = logging.getLogger(__name__)
+
+# 실시간 lane 은 화자를 모릅니다(화자 분리는 회의 뒤). 모델이 1인칭 주어를 「발화자는」으로 지어 넣으면
+# 그 말이 할 일·이슈 본문으로 끝까지 복사됩니다. 프롬프트가 1차로 막고, 새는 것만 여기서 벗기고 셉니다.
+# 「담당자는」은 질문 문장(「담당자는 누구인가요?」)과 겹쳐 벗기지 않습니다.
+_PLACEHOLDER_SUBJECT = re.compile(r"^(?:발화자|화자\s?[A-Za-z0-9]+)(?:는|은|가|이)\s+")
 
 
 def cite_lines(model_input: ModelInput, lines: Sequence[CitedLine]) -> tuple[Citation, ...]:
@@ -57,6 +66,10 @@ def validate_content(
 ) -> str:
     """내용이 예산 안이고, 기존 명제를 바꾸는 것이면 실제로 달라야 합니다."""
     content = normalize("NFC", value)
+    stripped = _PLACEHOLDER_SUBJECT.sub("", content, count=1)
+    if stripped != content:
+        logger.warning("명제 본문의 자리표시 주어를 벗겼습니다: %s", content[: len(content) - len(stripped)])
+        content = stripped
     if (
         not content
         or len(content) > policy.max_candidate_codepoints

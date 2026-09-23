@@ -308,3 +308,35 @@ def test_회의_앞부분의_안건_선언은_받습니다() -> None:
         _input(), _output(kind=ProposalKind.AGENDA, content="오늘 안건은 결제 안정화다")
     )
     assert [c.kind for c in derived.changes] == [ProposalKind.AGENDA]
+
+
+def test_문두의_발화자_자리표시_주어는_벗긴다() -> None:
+    derived = _derive(
+        _input(),
+        _output(kind=ProposalKind.ACTION_ITEM, content="발화자는 Redis 설정 PR을 오늘 오후에 올린다."),
+        _output(kind=ProposalKind.ISSUE, content="화자 B가 console 권한이 없다."),
+    )
+
+    assert [c.content for c in derived.changes] == [
+        "Redis 설정 PR을 오늘 오후에 올린다.",
+        "console 권한이 없다.",
+    ]
+
+
+def test_실명_주어와_문장_안의_담당자는_그대로_둔다() -> None:
+    derived = _derive(
+        _input(),
+        _output(kind=ProposalKind.ACTION_ITEM, content="현우님은 금요일까지 QA를 한다."),
+        _output(kind=ProposalKind.QUESTION, content="담당자는 누구인가요?"),
+    )
+
+    assert [c.content for c in derived.changes] == [
+        "현우님은 금요일까지 QA를 한다.",
+        "담당자는 누구인가요?",
+    ]
+
+
+def test_자리표시만_벗기면_기존과_같은_수정은_버린다() -> None:
+    derived = _derive(_input(_proposal(1)), _output(existing=1, content="발화자는 명제 1"))
+
+    assert [d.reason for d in derived.drops] == [DropReason.OPERATION_INVARIANT]

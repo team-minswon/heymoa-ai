@@ -27,11 +27,14 @@
       "operation": "CREATE",
       "kind": "ACTION_ITEM",
       "must_mention": [
-        "가은",
         "Bento 대상 고객 추출 쿼리",
         "9월 16일"
       ],
-      "must_not_mention": [],
+      "must_not_mention": [
+        "가은",
+        "발화자",
+        "화자"
+      ],
       "citations": [
         {
           "sequence": 7,
