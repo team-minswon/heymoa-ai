@@ -11,11 +11,14 @@
       "operation": "CREATE",
       "kind": "ACTION_ITEM",
       "must_mention": [
-        "성호",
         "Orbit 가격표 수정본",
         "9월 17일 오전 11시"
       ],
-      "must_not_mention": [],
+      "must_not_mention": [
+        "성호",
+        "발화자",
+        "화자"
+      ],
       "citations": [
         {
           "sequence": 2,
@@ -29,11 +32,14 @@
       "operation": "CREATE",
       "kind": "ACTION_ITEM",
       "must_mention": [
-        "미나",
         "고객 안내 메일",
         "9월 18일 오후 3시"
       ],
-      "must_not_mention": [],
+      "must_not_mention": [
+        "미나",
+        "발화자",
+        "화자"
+      ],
       "citations": [
         {
           "sequence": 3,
@@ -47,12 +53,14 @@
       "operation": "CORRECT",
       "kind": "ACTION_ITEM",
       "must_mention": [
-        "성호",
         "Orbit 가격표 수정본",
         "9월 18일 오전 11시"
       ],
       "must_not_mention": [
-        "9월 17일"
+        "9월 17일",
+        "성호",
+        "발화자",
+        "화자"
       ],
       "citations": [
         {
