@@ -12,6 +12,7 @@ from typing import Any
 from langchain.tools import tool
 from langchain_core.tools import BaseTool
 
+from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.external.http import MALFORMED, FailureError
 from heymoa.infrastructure.tools.result import ToolResult, failed_with
 
@@ -23,7 +24,10 @@ type ToolReturn = tuple[str, ToolResult]
 type ToolBody = Callable[..., Awaitable[ToolReturn]]
 
 
-def external_tool(name: str) -> Callable[[ToolBody], BaseTool]:
+WRITES_BLOCKED = "이 환경에서는 바깥 서비스에 쓰지 않습니다. 무엇을 만들지까지만 제안하고 멈춥니다."
+
+
+def external_tool(name: str, *, writes: bool = False) -> Callable[[ToolBody], BaseTool]:
     """`@tool` 선언과 실패 격리를 한 번에 합니다.
 
     잡는 범위는 좁습니다. `FailureError`는 보여줄 문구를 이미 갖고 있고,
@@ -34,6 +38,9 @@ def external_tool(name: str) -> Callable[[ToolBody], BaseTool]:
     def bind(body: ToolBody) -> BaseTool:
         @functools.wraps(body)
         async def guarded(*args: Any, **kwargs: Any) -> ToolReturn:
+            if writes and not RuntimeSettings().external_writes_enabled:
+                logger.info("바깥 쓰기를 막았습니다: tool=%s", name)
+                return failed_with(WRITES_BLOCKED)
             try:
                 return await body(*args, **kwargs)
             except FailureError as exc:

@@ -161,6 +161,9 @@ class RuntimeSettings(EnvSettings):
     여기 있는 것은 APP-514가 들여온 값이라서이고, 옮기는 것은 그쪽 범위입니다.
     """
 
+    external_writes_enabled: bool = Field(default=False, alias="EXTERNAL_WRITES_ENABLED")
+    """랩과 로컬에서는 외부 서비스의 쓰기 도구를 기본으로 막습니다."""
+
     live_context_enabled: bool = Field(default=False, alias="LIVE_CONTEXT_ENABLED")
     """실시간 lane 을 켭니다.
 

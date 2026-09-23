@@ -18,6 +18,7 @@
       ],
       "environment": [
         { "name": "APP_ENV", "value": "prod" },
+        { "name": "EXTERNAL_WRITES_ENABLED", "value": "true" },
         { "name": "AWS_REGION", "value": "ap-northeast-2" },
         { "name": "APP_SECRET_ID", "value": "heymoa/ai/prod" },
         { "name": "RDS_SECRET_ID", "value": "rds!db-6e699368-28b6-44df-a65c-203c66dc1d32" },
