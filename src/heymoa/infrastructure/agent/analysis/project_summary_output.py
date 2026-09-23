@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
-from heymoa.application.dto.project_analysis.input import ProjectSnapshot
+from heymoa.application.dto.project_analysis.input import ApprovedReference, ProjectSnapshot
 from heymoa.application.dto.project_analysis.summary import (
     ApprovedSource,
     DescriptionSource,
@@ -34,7 +34,10 @@ class ApprovedOutput(SummaryValue):
     revision: StrictInt
     evidence: list[StrictInt] = Field(
         min_length=1,
-        description="이 승인항목에 속한 project.evidence 번호입니다. 최소 하나가 필요합니다.",
+        description=(
+            "이 승인항목에 속한 project.evidence 번호입니다. 최소 하나가 필요합니다. "
+            "evidence 가 빈 승인항목은 인용하지 않습니다."
+        ),
     )
 
 
@@ -58,19 +61,38 @@ class SummaryOutput(SummaryValue):
     )
 
     def to_result(self, project: ProjectSnapshot) -> ProjectSummary:
-        return ProjectSummary(
-            tuple(
-                SummaryStatement(
-                    item.section,
-                    item.title,
-                    item.explanation,
-                    tuple(_source(project, source) for source in item.sources),
+        # **근거 0개 승인항목의 출처는 뺀다.** 입력은 빈 근거를 허용하는데 출처는 근거를 하나 이상
+        # 요구해서, 모델은 그 항목을 인용할 때 남의 근거 번호를 빌려 온다. 받쳐 줄 출처가 하나도
+        # 안 남은 문장만 버린다
+        citable = {item.reference for item in project.current_items if item.evidence}
+        statements = []
+        for item in self.statements:
+            sources = tuple(
+                _source(project, source)
+                for source in item.sources
+                if _citable(project, source, citable)
+            )
+            if sources:
+                statements.append(
+                    SummaryStatement(item.section, item.title, item.explanation, sources)
                 )
-                for item in self.statements
-            ),
+        return ProjectSummary(
+            tuple(statements),
             self.criteria,
-            self.unavailable_reason,
+            # **문장이 있으면 사유는 버린다.** 모델은 설명 없는 프로젝트에서 사유 칸에 「목적은 확정
+            # 못 한다」 같은 단서를 적는다. 문장은 출처 검증을 따로 받는다
+            None if statements else self.unavailable_reason,
         )
+
+
+def _citable(
+    project: ProjectSnapshot,
+    value: DescriptionOutput | ApprovedOutput,
+    citable: set[ApprovedReference],
+) -> bool:
+    if isinstance(value, DescriptionOutput):
+        return True
+    return resolve_approved(project, value.number, value.revision) in citable
 
 
 def _source(

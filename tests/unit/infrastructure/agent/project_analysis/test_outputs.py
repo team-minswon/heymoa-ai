@@ -1,9 +1,13 @@
+from dataclasses import replace
+
 import pytest
 from pydantic import ValidationError
 from tests.unit.application.project_analysis import test_values as values
 
-from heymoa.application.dto.project_analysis.input import ProjectSnapshot
+from heymoa.application.dto.project_analysis.input import ApprovedReference, ProjectSnapshot
 from heymoa.application.dto.project_analysis.summary import ApprovedSource
+from heymoa.application.identifiers.tsid import Tsid
+from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.analysis.project_summary_output import SummaryOutput
 
 snapshot = values.snapshot
@@ -83,3 +87,83 @@ def test_빈_배열을_스키마가_막습니다() -> None:
 
     assert defs["ApprovedOutput"]["properties"]["evidence"]["minItems"] == 1
     assert defs["StatementOutput"]["properties"]["sources"]["minItems"] == 1
+
+
+def _statement(title: str, *sources: dict[str, object]) -> dict[str, object]:
+    return {"section": "DIRECTION", "title": title, "explanation": "설명", "sources": list(sources)}
+
+
+def _cite(number: int, revision: int, evidence: list[int]) -> dict[str, object]:
+    return {"type": "APPROVED", "number": number, "revision": revision, "evidence": evidence}
+
+
+@pytest.fixture
+def unevidenced(snapshot: ProjectSnapshot) -> ProjectSnapshot:
+    """손으로 추가한 할 일·인용 없는 승인 질문처럼 근거가 0개인 승인항목이 셋째로 있습니다."""
+    question = replace(
+        snapshot.items[0],
+        reference=ApprovedReference(Tsid(9), 1),
+        kind=ProposalKind.QUESTION,
+        content="검토는 끝났는가?",
+        evidence=(),
+    )
+    return replace(snapshot, items=(*snapshot.items, question))
+
+
+def test_문장이_있으면_모델이_단서로_적은_사유는_버립니다(snapshot: ProjectSnapshot) -> None:
+    """모델은 설명이 없는 프로젝트에서 사유 칸에 「목적은 확정 못 한다」 같은 단서를 적습니다.
+    문장은 출처 검증을 따로 받으므로 단서 한 줄 때문에 요약 전체를 버리지 않습니다."""
+    output = SummaryOutput.model_validate(
+        {
+            "statements": [_statement("현재 방향", _cite(1, 1, [1]))],
+            "criteria": "원본",
+            "unavailable_reason": "프로젝트 설명이 없어 전체 목적은 확정할 수 없습니다.",
+        }
+    )
+
+    result = output.to_result(snapshot)
+
+    assert (len(result.statements), result.unavailable_reason) == (1, None)
+
+
+def test_문장이_없으면_사유는_그대로_남습니다(snapshot: ProjectSnapshot) -> None:
+    output = SummaryOutput.model_validate(
+        {"statements": [], "criteria": "원본", "unavailable_reason": "승인항목이 없습니다."}
+    )
+
+    assert output.to_result(snapshot).unavailable_reason == "승인항목이 없습니다."
+
+
+def test_근거_없는_승인항목을_인용한_출처만_뺍니다(unevidenced: ProjectSnapshot) -> None:
+    """근거가 0개인 항목은 계약상 인용할 수 없습니다. 모델이 옆 항목의 근거나 없는 번호를
+    빌려 와도 그 출처만 빼고, 다른 출처가 받치는 문장은 살립니다."""
+    output = SummaryOutput.model_validate(
+        {
+            "statements": [
+                _statement("섞인 문장", _cite(1, 1, [1]), _cite(3, 1, [1])),
+                _statement("빈 항목만 인용", _cite(3, 1, [99])),
+            ],
+            "criteria": "원본",
+            "unavailable_reason": None,
+        }
+    )
+
+    result = output.to_result(unevidenced)
+
+    assert [s.title for s in result.statements] == ["섞인 문장"]
+    assert result.statements[0].sources == (
+        ApprovedSource(unevidenced.items[0].reference, unevidenced.items[0].evidence),
+    )
+
+
+def test_근거_있는_항목의_없는_근거_번호는_여전히_거절합니다(unevidenced: ProjectSnapshot) -> None:
+    output = SummaryOutput.model_validate(
+        {
+            "statements": [_statement("문장", _cite(1, 1, [99]))],
+            "criteria": "원본",
+            "unavailable_reason": None,
+        }
+    )
+
+    with pytest.raises(ValueError, match="승인 근거"):
+        output.to_result(unevidenced)
