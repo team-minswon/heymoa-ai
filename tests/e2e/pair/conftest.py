@@ -373,7 +373,9 @@ def analyse(
         seed(prefix, "meeting")
         if diarization is not None:
             seed(prefix, DIARIZATION_STEPS[diarization])
-        assert server_api("POST", f"/v1/notes/{note}/meeting-end")[0] == 204
+        # 종료가 **갱신된 노트**를 돌려줍니다 (APP-685). 204 였던 동안 화면이 종료 뒤 상태를
+        # 스스로 지어냈고 종료 시각은 브라우저의 시계였습니다.
+        assert server_api("POST", f"/v1/notes/{note}/meeting-end")[0] == 200
         if diarization == "FAILED":
             consumed = (
                 "SELECT watermark_sequence = boundary_sequence FROM live_context_progress "
