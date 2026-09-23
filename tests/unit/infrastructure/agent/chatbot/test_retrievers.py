@@ -166,15 +166,16 @@ async def test_회의록이_없는_선택_프로젝트도_지식_조회_ID를_�
 class _Knowledge:
     """승인 항목 목록만 답하는 조회 창구입니다. 무엇을 물었는지와 실패 여부만 가릅니다."""
 
-    def __init__(self, items: KnowledgeItems | None) -> None:
+    def __init__(self, items: KnowledgeItems | None, *, fails_tasks: bool = False) -> None:
         self._items = items
+        self._fails_tasks = fails_tasks
         self.asked: list[KnowledgeItemsRead] = []
 
     async def read_items(
         self, reader: KnowledgeReader, query: KnowledgeItemsRead
     ) -> KnowledgeItems:
         self.asked.append(query)
-        if self._items is None:
+        if self._items is None or (self._fails_tasks and query.kind is not None):
             raise KnowledgeReadError(KnowledgeReadFailure.UNAVAILABLE)
         return self._items
 
@@ -286,9 +287,27 @@ async def test_섞인_목록을_받아도_할_일_절에는_할_일만_진행_�
     section = block.split("의 할 일\n", 1)[1].split("\n\n", 1)[0]
 
     assert section.splitlines() == [
-        "- [K3] [ACTION_ITEM] 할 일 3 (진행 중)",
-        "- [K2] [ACTION_ITEM] 할 일 2 (완료)",
+        "- [K2] [ACTION_ITEM] 할 일 3 (진행 중)",
+        "- [K3] [ACTION_ITEM] 할 일 2 (완료)",
     ]
+
+
+async def test_할_일을_읽었으면_승인_항목_절에는_싣지_않고_못_읽었으면_남긴다() -> None:
+    """할 일 읽기는 kind 로 걸러도 옛 서버의 섞인 50개여도 항목 색인 30개의 할 일을 다 덮습니다."""
+    mixed = (_approved(1), _task(2, TaskStatus.OPEN))
+    read = _Knowledge(KnowledgeItems(4, KnowledgeEntries(mixed, False, None)))
+    failed = _Knowledge(KnowledgeItems(4, KnowledgeEntries(mixed, False, None)), fails_tasks=True)
+    ctx = _knowledge_context(Sources(notes=workspace()), project_ids=("0HZX2K7M9Q4AE",))
+
+    blocks = [
+        await _block(
+            cast(Any, build_retriever(ContextKind.SCOPED, TURN, _deps(cast(Any, each)))),
+            replace(ctx, references=type(ctx.references)()),
+        )
+        for each in (read, failed)
+    ]
+
+    assert [each.count("할 일 2 (진행 중)") for each in blocks] == [1, 1]
 
 
 class _Search(TranscriptSearch):

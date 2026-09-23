@@ -255,6 +255,24 @@ def test_할_일_절이_넘치면_목록_도구로_이어_읽으라고_알리고
     ) == (True, True, ["# 선택 프로젝트 [P1] 의 할 일", "(읽지 못했습니다: UNAVAILABLE)"])
 
 
+def test_할_일을_뺀_색인은_할_일만_있을_때_없다고_하지_않는다() -> None:
+    value = KnowledgeItems(7, KnowledgeEntries((task(1), item(2)), False, None))
+
+    kept = index(PROJECT, value, ChatReferences(), without_tasks=True)
+    only = index(
+        PROJECT,
+        KnowledgeItems(7, KnowledgeEntries((task(1),), False, None)),
+        ChatReferences(),
+        without_tasks=True,
+    )
+
+    assert (kept.splitlines()[1:], "아직 없습니다" in only, "「할 일」" in only) == (
+        ["- [K1] [DECISION] 승인한 내용"],
+        False,
+        True,
+    )
+
+
 def test_빈_승인본은_없다고_말하고_실패는_못_읽었다고_말한다() -> None:
     references = ChatReferences()
     empty = index(PROJECT, KnowledgeItems(7, KnowledgeEntries((), False, None)), references)

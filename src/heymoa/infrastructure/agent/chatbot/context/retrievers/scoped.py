@@ -112,32 +112,34 @@ class Scoped(Retriever):
 
         읽기는 한꺼번에 기다리고, 싣기는 프로젝트·절 순서대로 해서 번호(K)가 턴마다 같게 붙습니다.
         """
-        reads = [
-            (project, kind, limit)
-            for project in context.turn.project_ids
-            for kind, limit in (
-                (None, self._limits.knowledge_index_items),
-                (ProposalKind.ACTION_ITEM, self._limits.knowledge_index_tasks),
-            )
-        ]
+        projects = context.turn.project_ids
         found = await asyncio.gather(
             *(
                 self._read(knowledge, context, project, kind, limit)
-                for project, kind, limit in reads
+                for project in projects
+                for kind, limit in (
+                    (None, self._limits.knowledge_index_items),
+                    (ProposalKind.ACTION_ITEM, self._limits.knowledge_index_tasks),
+                )
             )
         )
         references = context.references
+        covers = self._limits.knowledge_index_tasks >= self._limits.knowledge_index_items
         blocks = []
-        for (project, kind, _), value in zip(reads, found, strict=True):
-            render, unavailable = (
-                (project_knowledge.index, project_knowledge.index_unavailable)
-                if kind is None
-                else (project_knowledge.tasks, project_knowledge.tasks_unavailable)
+        for project, items, tasks in zip(projects, found[::2], found[1::2], strict=True):
+            # 할 일 읽기가 항목 색인보다 크면, kind 로 걸렀든 옛 서버의 섞인 앞쪽이든 색인의 할 일을
+            # 다 덮습니다. 그때만 색인에서 할 일을 빼 두 번 싣지 않습니다.
+            tasks_read = isinstance(tasks, KnowledgeItems) and covers
+            blocks.append(
+                project_knowledge.index(project, items, references, without_tasks=tasks_read)
+                if isinstance(items, KnowledgeItems)
+                else project_knowledge.index_unavailable(project, items, references)
             )
-            if isinstance(value, KnowledgeItems):
-                blocks.append(render(project, value, references))
-            else:
-                blocks.append(unavailable(project, value, references))
+            blocks.append(
+                project_knowledge.tasks(project, tasks, references)
+                if isinstance(tasks, KnowledgeItems)
+                else project_knowledge.tasks_unavailable(project, tasks, references)
+            )
         return "\n\n".join(blocks)
 
     @staticmethod

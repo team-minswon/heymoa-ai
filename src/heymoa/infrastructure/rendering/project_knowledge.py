@@ -48,9 +48,26 @@ EMPTY_KNOWLEDGE = "(승인된 항목이 아직 없습니다)"
 EMPTY_TASKS = "(할 일이 없습니다)"
 
 
-def index(project_id: str, value: KnowledgeItems, references: ChatReferences) -> str:
-    """선택 프로젝트의 현재 승인 항목을 한 줄씩 싣습니다. 턴 앞에 코드가 넣는 근거입니다."""
-    return _listing(project_id, "승인 항목", value, value.page.items, EMPTY_KNOWLEDGE, references)
+def index(
+    project_id: str,
+    value: KnowledgeItems,
+    references: ChatReferences,
+    *,
+    without_tasks: bool = False,
+) -> str:
+    """선택 프로젝트의 현재 승인 항목을 한 줄씩 싣습니다. 턴 앞에 코드가 넣는 근거입니다.
+
+    `without_tasks` 는 할 일이 「할 일」 절에 따로 실릴 때 두 번 싣지 않으려는 것입니다.
+    """
+    shown = [
+        item
+        for item in value.page.items
+        if not (without_tasks and item.kind is ProposalKind.ACTION_ITEM)
+    ]
+    empty = (
+        EMPTY_KNOWLEDGE if not value.page.items else "(할 일만 있습니다. 「할 일」 절에 있습니다)"
+    )
+    return _listing(project_id, "승인 항목", value, shown, empty, references)
 
 
 def tasks(project_id: str, value: KnowledgeItems, references: ChatReferences) -> str:
