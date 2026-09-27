@@ -16,6 +16,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_openai import ChatOpenAI
 
 from heymoa.application.policies.nodes import Capability, NodeSpec
+from heymoa.infrastructure.llm.progress import WatchedChatOpenAI
 
 __all__ = ["ClientOptions", "build", "provider_routing", "provider_slug", "provider_slugs"]
 
@@ -36,6 +37,7 @@ class ClientOptions:
     providers: tuple[str, ...]
     max_retries: int | None = None
     output_token_limit: int | None = None
+    watch_progress: bool = False
 
     @classmethod
     def of(
@@ -45,6 +47,7 @@ class ClientOptions:
         *,
         max_retries: int | None = None,
         output_token_limit: int | None = None,
+        watch_progress: bool = False,
     ) -> Self:
         """자리가 정한 것에 부르는 쪽이 정한 것을 얹습니다."""
         return cls(
@@ -54,6 +57,7 @@ class ClientOptions:
             providers=providers,
             max_retries=max_retries,
             output_token_limit=output_token_limit,
+            watch_progress=watch_progress,
         )
 
     @property
@@ -91,7 +95,8 @@ def build(
     if not options.providers:
         raise ValueError("허용 provider 목록이 비었습니다. 모델 클라이언트를 만들 수 없습니다")
     retries = {} if options.max_retries is None else {"max_retries": options.max_retries}
-    return ChatOpenAI(
+    client_class = WatchedChatOpenAI if options.watch_progress else ChatOpenAI
+    return client_class(
         model=options.model,
         api_key=api_key,
         base_url=base_url,
