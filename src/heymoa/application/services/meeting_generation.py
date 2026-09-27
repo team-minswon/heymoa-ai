@@ -50,6 +50,8 @@ logger = logging.getLogger(__name__)
 
 type Outcome[T] = RegionSuccess[T] | RegionFailure
 
+_RUN_TIMEOUT = RegionFailure("GENERATION_TIMEOUT", "회의 분석 전체 제한 시간을 넘었습니다.")
+
 
 class MeetingGeneration:
     def __init__(
@@ -115,7 +117,11 @@ class MeetingGeneration:
             raise ValueError("요약은 같은 요청의 관계 결과가 필요합니다")
         loop = asyncio.get_running_loop()
         deadline = None if self._run_timeout is None else loop.time() + self._run_timeout
-        failure = await self._readiness.find_failure(job.inputs)
+        try:
+            async with asyncio.timeout_at(deadline):
+                failure = await self._readiness.find_failure(job.inputs)
+        except TimeoutError:
+            failure = _RUN_TIMEOUT
         if failure is not None:
             # 이 실패는 아래 루프에서 **요청 영역 전부**에 그대로 쓰인다. 모델은 한 번도 안
             # 불린다 — 그 사실이 여기 안 남으면 사용자는 재시도만 반복하고 로그는 조용하다
@@ -171,7 +177,7 @@ class MeetingGeneration:
                 job.run_id,
                 region.value,
             )
-            return RegionFailure("GENERATION_TIMEOUT", "회의 분석 전체 제한 시간을 넘었습니다.")
+            return _RUN_TIMEOUT
 
     async def _relations(
         self, job: MeetingAnalysisJob

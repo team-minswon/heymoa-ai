@@ -690,3 +690,23 @@ async def test_한_판_기한을_넘기면_남은_영역을_시간_초과로_닫
         AnalysisRegion.SUMMARY: "GENERATION_TIMEOUT",
     }
     assert (generator.cancelled, generator.calls.count(AnalysisRegion.SUMMARY)) == (True, 0)
+
+
+async def test_준비_조회도_한_판_기한_안에서_끊고_모델을_부르지_않습니다(
+    job: MeetingAnalysisJob,
+) -> None:
+    class SlowReadiness:
+        async def find_failure(self, inputs: MeetingInput) -> RegionFailure | None:
+            await asyncio.sleep(3600)
+            return None
+
+    generator = Generator()
+    generation = _generation(generator, readiness=SlowReadiness(), run_timeout_seconds=0.05)
+    async with asyncio.timeout(2):
+        results = dict([item async for item in generation.generate(job)])
+
+    assert {
+        region: result.code if isinstance(result, RegionFailure) else "OK"
+        for region, result in results.items()
+    } == dict.fromkeys(AnalysisRegion, "GENERATION_TIMEOUT")
+    assert generator.calls == []
