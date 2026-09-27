@@ -19,8 +19,8 @@ from heymoa.domain.exceptions import DomainError
 from heymoa.infrastructure.llm import models
 from heymoa.infrastructure.llm.progress import WatchedChatOpenAI, watch_progress
 
-GAP = 0.05
-BOUND = 1.0
+GAP = 0.01
+BOUND = 0.5
 """감시가 없으면 멈춘 소스가 끝나지 않습니다. 시험이 매달리지 않게 거는 바깥 상한입니다."""
 
 
