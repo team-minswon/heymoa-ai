@@ -29,6 +29,11 @@ class FeedPosition:
     **참이어도 곧바로 동결하지 않습니다.** 마지막 apply 가 만든 변경이 아직 피드에
     남아 있을 수 있어서, 그것까지 받아낸 뒤에야 `stop` 합니다.
     """
+    watermark: int = 0
+    """dispatch 가 처리한 마지막 전사 좌표입니다.
+
+    피드 행은 apply 만 만들고 apply 뒤에 이 값이 오르므로, 오른 것이 곧 새 행의 신호입니다.
+    """
 
 
 class LiveFeedProgress(ABC):
@@ -44,8 +49,13 @@ class LiveFeedProgress(ABC):
         """
 
     @abstractmethod
-    async def save_cursor(self, note_id: Tsid, cursor: str) -> None:
-        """소비한 마지막 행의 커서를 남깁니다. 재기동은 여기서 이어 받습니다."""
+    async def save_cursor(self, note_id: Tsid, cursor: str, *, previous: str | None) -> bool:
+        """소비한 마지막 행의 커서를 남깁니다. 재기동은 여기서 이어 받습니다.
+
+        원장의 커서가 `previous` 일 때만 옮기고, 아니면 안 쓰고 `False` 입니다. 그 사이
+        다른 소비자가 옮긴 것이라 덮으면 커서가 뒤로 갑니다. 커서는 불투명 문자열이라
+        크기를 비교하지 않습니다.
+        """
 
     @abstractmethod
     async def stop_feed(self, note_id: Tsid) -> None:

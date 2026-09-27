@@ -636,3 +636,20 @@ async def test_인증_실패는_포기로_안_남깁니다(empty: str) -> None:
     await engine.dispose()
 
     assert _query(empty, "SELECT embedding_status FROM candidate_index") == [("PENDING",)]
+
+
+async def test_늦게_온_낡은_revision이_최신_본문을_안_덮습니다(
+    index: PgProposalIndex, empty: str
+) -> None:
+    """**두 소비자가 겹친 판입니다.** 한쪽이 rev2 를 쓴 뒤 다른 쪽의 rev1 이 늦게 닿습니다.
+
+    덮으면 그 후보는 다음 AMEND 가 올 때까지 옛 본문으로 재어지고, 산 벡터도 버려집니다.
+    """
+    await index.upsert_proposals(NOTE, [_revision(2, "월요일로 미룬다")])
+    await index.fill_embeddings(NOTE, 10)
+
+    await index.upsert_proposals(NOTE, [_revision(1, "금요일에 배포한다")])
+
+    assert _query(empty, "SELECT content, revision, embedding_status FROM candidate_index") == [
+        ("월요일로 미룬다", 2, "EMBEDDED")
+    ]

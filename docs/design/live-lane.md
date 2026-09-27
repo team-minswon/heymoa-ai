@@ -57,13 +57,24 @@ LiveDispatchWorker.tick()
 ```
 ProposalChangeWorker.tick()
 └ ProposalChangeService.tick() → FeedTickReport
-  └ _drain_pages(FeedPosition) → FeedNoteReport
+  ├ FeedPacing.select_due(positions)                        빈 답이 이어진 회의는 건너뜀
+  └ SingleFlight.claim("proposal-feed:{note_id}")           못 잡으면 lock_missed, 실패 아님
+    └ _drain_pages(FeedPosition) → FeedNoteReport
       ├ ProposalChangeFeed.changes(note_id, since, limit)   GET proposal-changes
-      ├ ProposalIndex.upsert_proposals(note_id, revisions)   DB
-      ├ LiveFeedProgress.save_cursor(note_id, cursor)
+      ├ ProposalIndex.upsert_proposals(note_id, revisions)   DB, 낡은 revision 은 안 덮음
+      ├ LiveFeedProgress.save_cursor(note_id, cursor, previous)   남이 옮겼으면 거기서 멈춤
       ├ ProposalIndex.fill_embeddings(note_id, limit)        임베딩 API + DB
       └ [끝] LiveFeedProgress.stop_feed(note_id)
 ```
+
+인스턴스가 둘이라 겹침을 세 겹으로 막는다. 회의별 advisory lock 이 주기 하나 동안 한 인스턴스만
+받게 하고, 뚫려도 커서는 읽은 값에서만 옮기며(불투명 문자열이라 비교 대신 compare-and-set),
+색인은 `revision` 이 뒤로 가는 upsert 를 버린다.
+
+server 는 회의를 저절로 끝내지 않는다. 녹음을 멈추고 아무도 종료를 안 누른 회의는 경계가 안 서서
+피드 대상에 계속 남는다. 빈 답이 이어지면 건너뛰는 주기를 1·3·7… 로 늘려 `max_idle_skips`
+(5초 주기에서 60초)에서 멈춘다. 피드 행은 apply 만 만들고 apply 뒤에 watermark 가 오르므로,
+watermark·커서·처리 완료 여부 중 하나라도 바뀌면 곧바로 원래 주기로 묻는다.
 
 ## 상태
 

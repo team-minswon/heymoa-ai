@@ -43,12 +43,24 @@ class PgLiveFeedProgress(LiveFeedProgress):
                 parse_tsid(note_id),
                 cursor,
                 processed_to_end=boundary is not None and watermark >= boundary,
+                watermark=watermark,
             )
             for note_id, cursor, boundary, watermark in rows
         )
 
-    async def save_cursor(self, note_id: Tsid, cursor: str) -> None:
-        await self._update_position(note_id, feed_cursor=cursor)
+    async def save_cursor(self, note_id: Tsid, cursor: str, *, previous: str | None) -> bool:
+        statement = (
+            update(LiveContextProgressRecord)
+            .where(
+                LiveContextProgressRecord.note_id == str(note_id),
+                LiveContextProgressRecord.feed_cursor.is_not_distinct_from(previous),
+            )
+            .values(feed_cursor=cursor)
+            .returning(LiveContextProgressRecord.note_id)
+        )
+        async with self._session_factory() as session, session.begin():
+            moved = (await session.execute(statement)).scalar_one_or_none()
+        return moved is not None
 
     async def stop_feed(self, note_id: Tsid) -> None:
         await self._update_position(note_id, feed_stopped=True)

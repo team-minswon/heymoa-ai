@@ -132,6 +132,7 @@ def proposal_changes(
             build_embeddings_source(settings, policies),
             policies.indexing.revival_batches,
         ),
+        running=PgSingleFlight(engine),
         feed_policy=policies.candidate_feed,
     )
     return ProposalChangeWorker(

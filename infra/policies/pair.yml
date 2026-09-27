@@ -34,6 +34,8 @@ candidate_feed:
   max_pages: 5
   embedding_batch: 64
   max_concurrency: 4
+  # 빈 답이 이어지면 건너뛰는 주기의 상한입니다. 짝 검사는 1초 주기라 12초에 한 번입니다.
+  max_idle_skips: 11
   max_suppressed: 256
 
 indexing:
