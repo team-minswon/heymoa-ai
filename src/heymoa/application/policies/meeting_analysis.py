@@ -94,8 +94,8 @@ class ProjectCandidatePolicy(BaseModel):
 class ReadinessWaitPolicy(BaseModel):
     """회의 뒤 분석이 AI 진행 기록을 요청의 종료 경계까지 기다리는 상한과 다시 보는 간격입니다.
 
-    목표는 요청에 실린 최종 경계이고 상한은 lane 이 막혔을 때 끝내는 안전장치입니다. 대기와 분석을 더한 시간이
-    서버 분석 상한(요청 보관 뒤 30분, `analysis.request-timeout`)보다 짧아야 합니다.
+    목표는 요청에 실린 최종 경계이고 상한은 lane 이 막혔을 때 끝내는 안전장치입니다. 이 대기도 한 판 기한
+    (`run_timeout_seconds`) 안에 듭니다.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -110,6 +110,8 @@ class MeetingAnalysisPolicy(BaseModel):
     readiness_wait: ReadinessWaitPolicy
     retry: MeetingRetryPolicy
     max_input_characters: int = Field(gt=0)
+    run_timeout_seconds: float = Field(gt=0)
+    """한 판 전체 기한입니다. 넘으면 도는 호출을 취소하고 남은 영역을 `GENERATION_TIMEOUT` 으로 닫습니다."""
     relations: MeetingCall
     assignments: MeetingCall
     project_relations: MeetingCall
