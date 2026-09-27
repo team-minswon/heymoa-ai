@@ -59,7 +59,9 @@ class LiveLanePolicy(BaseModel):
     접히고 apply 결과는 그대로 섭니다."""
 
     max_unlisted_skips: int = Field(ge=0)
-    """목록에 없는 회의를 빈 답 뒤에 몇 tick 건너뛰나입니다. 녹음이 멈춘 회의가 여기 걸립니다.
+    """목록에 없는 회의를 빈 답 뒤에 몇 tick 까지 건너뛰나입니다. 녹음이 멈춘 회의가 여기 걸립니다.
+
+    빈 답이 이어지면 1·3·7… 로 늘리다 이 값에서 멈춥니다.
 
     깨우는 것은 discovery 입니다 — 녹음이 다시 시작되거나 회의가 끝나면 목록에 다시 오릅니다.
     이 폴링이 받아내는 것은 목록의 종료 창(server `recently-ended-window`)을 놓친 종료뿐입니다."""

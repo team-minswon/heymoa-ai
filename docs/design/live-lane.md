@@ -31,7 +31,8 @@ LiveDispatchWorker.tick()
 
 전사를 읽기 전에 읽을 것이 있나부터 본다. 목록(discovery)은 녹음 세션이 살아 있거나 막 끝난
 회의만 준다. 목록에 있는데 `maxSequence` 가 watermark 를 안 넘었으면 읽지 않는다(말 없는 녹음).
-목록에 없이 원장에만 밀린 회의는 중지된 회의라, 빈 답 뒤 5분(`live.max_unlisted_skips`)을 건너뛴다.
+목록에 없이 원장에만 밀린 회의는 중지된 회의라, 빈 답이 이어지면 1·3·7… tick 을 건너뛰다
+5분(`live.max_unlisted_skips`)에서 멈춘다. 쉬는 tick 은 잠금을 잡기 전에 센다.
 녹음이 다시 시작되거나 종료되면 목록에 다시 올라 다음 tick 에 읽는다. 목록을 못 읽은 tick 은
 건너뛰지 않는다.
 
