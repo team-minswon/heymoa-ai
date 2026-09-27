@@ -607,7 +607,9 @@ async def _tick_at(
 def _clocked(
     feed: ProposalChangeFeed, cursors: _FakeCursors, clock: _Clock
 ) -> ProposalChangeService:
-    return ProposalChangeService(feed, cursors, _FakeIndex(), feed_policy=FEED, monotonic=clock)
+    return ProposalChangeService(
+        feed, cursors, _FakeIndex(), running=Running(), feed_policy=FEED, monotonic=clock
+    )
 
 
 @pytest.mark.parametrize(
