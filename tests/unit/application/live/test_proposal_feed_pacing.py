@@ -211,6 +211,15 @@ async def test_상한이_0이면_매_주기_묻습니다() -> None:
     assert await _polls(service, feed, 4) == [1, 1, 1, 1]
 
 
+async def test_배포_설정은_멈춘_회의를_10분에_한_번쯤_묻습니다() -> None:
+    """**피드 행은 apply 만 만들고, apply 뒤에 watermark 가 오릅니다.** 멈춘 회의에 새 행이
+    생길 길이 없으니 상한은 모르는 쓰기 경로를 받아내는 그물일 뿐입니다. 5초 주기 한 시간."""
+    feed = _Feed()
+    service = _service(feed, _Progress(FeedPosition(NOTE, "9")), max_idle_skips=FEED.max_idle_skips)
+
+    assert sum(await _polls(service, feed, 720)) <= 12
+
+
 async def test_dispatch_가_전사를_더_처리하면_곧바로_다시_묻습니다() -> None:
     """**회의 중의 반응 속도가 여기 걸립니다.** 피드 행은 apply 가 만들고, apply 뒤에
     watermark 가 오릅니다 — 오른 것을 본 다음 주기에 묻습니다."""

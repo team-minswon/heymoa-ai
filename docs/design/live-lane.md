@@ -29,6 +29,13 @@ LiveDispatchWorker.tick()
               └ [PROCESSED] TranscriptUnits.record_batch           DB
 ```
 
+전사를 읽기 전에 읽을 것이 있나부터 본다. 목록(discovery)은 녹음 세션이 살아 있거나 막 끝난
+회의만 준다. 목록에 있는데 `maxSequence` 가 watermark 를 안 넘었으면 읽지 않는다(말 없는 녹음).
+목록에 없이 원장에만 밀린 회의는 중지된 회의라, 빈 답이 이어지면 1·3·7… tick 을 건너뛰다
+5분(`live.max_unlisted_skips`)에서 멈춘다. 쉬는 tick 은 잠금을 잡기 전에 센다.
+녹음이 다시 시작되거나 종료되면 목록에 다시 올라 다음 tick 에 읽는다. 목록을 못 읽은 tick 은
+건너뛰지 않는다.
+
 분류 노드 넷 (`agent/live/graph.py`). 노드 사이는 `LiveContextState` 딕셔너리로 넘어간다.
 
 | 노드 | 무엇 | 자리 |
@@ -73,7 +80,7 @@ ProposalChangeWorker.tick()
 
 server 는 회의를 저절로 끝내지 않는다. 녹음을 멈추고 아무도 종료를 안 누른 회의는 경계가 안 서서
 피드 대상에 계속 남는다. 빈 답이 이어지면 건너뛰는 주기를 1·3·7… 로 늘려 `max_idle_skips`
-(5초 주기에서 60초)에서 멈춘다. 피드 행은 apply 만 만들고 apply 뒤에 watermark 가 오르므로,
+(5초 주기에서 10분)에서 멈춘다. 피드 행은 apply 만 만들고 apply 뒤에 watermark 가 오르므로,
 watermark·커서·처리 완료 여부 중 하나라도 바뀌면 곧바로 원래 주기로 묻는다.
 
 ## 상태

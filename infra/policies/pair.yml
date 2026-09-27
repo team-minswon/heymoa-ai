@@ -27,6 +27,8 @@ live:
   reconciliation_seconds: 1.0
   unit_record_seconds: 1.0
   max_republish_failures: 3
+  # 녹음이 멈춘 회의를 빈 답 뒤 5분(1초 주기) 동안 안 묻습니다. 다시 녹음하면 곧바로 깹니다.
+  max_unlisted_skips: 299
 
 # 후보 피드를 한 주기에 얼마나 받나입니다.
 candidate_feed:
@@ -34,8 +36,8 @@ candidate_feed:
   max_pages: 5
   embedding_batch: 64
   max_concurrency: 4
-  # 빈 답이 이어지면 건너뛰는 주기의 상한입니다. 짝 검사는 1초 주기라 12초에 한 번입니다.
-  max_idle_skips: 11
+  # 빈 답이 이어지면 건너뛰는 주기의 상한입니다. 짝 검사는 1초 주기라 2분에 한 번입니다.
+  max_idle_skips: 119
   max_suppressed: 256
 
 indexing:

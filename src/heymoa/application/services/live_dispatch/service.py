@@ -73,6 +73,12 @@ __all__ = ["LiveDispatchService"]
 logger = logging.getLogger(__name__)
 
 
+@dataclass(slots=True)
+class _Rest:
+    gap: int = 0
+    skips: int = 0
+
+
 @dataclass(frozen=True, slots=True)
 class _Dependencies:
     source: LiveSource
@@ -129,6 +135,9 @@ class LiveDispatchService:
             monotonic=monotonic,
         )
         self._repeated_discovery: str | None = None
+        self._max_unlisted_skips = lane.max_unlisted_skips
+        self._rests: dict[Tsid, _Rest] = {}
+        self._resting: frozenset[Tsid] = frozenset()
         self._executor = AttemptExecutor(
             runs,
             classifier,
@@ -157,6 +166,7 @@ class LiveDispatchService:
         if discovered is None:
             return DispatchTickReport(discovery_blocked=True)
         candidates = discovered.notes
+        self._resting = self._count_down_rests(candidates)
         # 목록을 못 읽은 tick 은 회의가 빠진 것이 아닙니다.
         if discovered.error_type is None:
             self._isolated.retain(str(candidate.note_id) for candidate in candidates)
@@ -218,6 +228,33 @@ class LiveDispatchService:
             report = DispatchNoteReport(candidate.note_id, error_type=type(error).__name__)
         reports[index] = replace(report, timings=timings)
 
+    def _count_down_rests(self, candidates: tuple[DiscoveredNote, ...]) -> frozenset[Tsid]:
+        """목록에 없는 회의가 이번 tick 을 쉬나입니다. 목록에 오르면 쉬던 것을 버립니다.
+
+        **잠금을 잡기 전에 셉니다.** 인스턴스 둘이 잠금을 번갈아 잡으면 잡은 tick 만 세는
+        쪽은 두 배를 쉽니다.
+        """
+        self._rests = {
+            candidate.note_id: self._rests[candidate.note_id]
+            for candidate in candidates
+            if candidate.unlisted and candidate.note_id in self._rests
+        }
+        resting: set[Tsid] = set()
+        for note_id, rest in self._rests.items():
+            if rest.skips:
+                rest.skips -= 1
+                resting.add(note_id)
+        return frozenset(resting)
+
+    def _record_rest(self, note_id: Tsid, page: SegmentPage) -> None:
+        """빈 답이 이어질수록 1·3·7… tick 을 쉽니다. 녹음을 멈춘 뒤 늦게 확정된 꼬리를 곧 읽습니다."""
+        if page.segments or page.meeting_ended:
+            self._rests.pop(note_id, None)
+            return
+        rest = self._rests.setdefault(note_id, _Rest())
+        rest.gap = min(rest.gap * 2 + 1, self._max_unlisted_skips)
+        rest.skips = rest.gap
+
     def _log_discovery(self, message: str, error: Exception | None) -> None:
         """discovery 실패도 같은 규칙으로 접습니다. 회복은 `candidates` 가 알려줍니다.
 
@@ -254,9 +291,19 @@ class LiveDispatchService:
         attempt = state.attempt
         if attempt is not None:
             return await self._resume_attempt(attempt, progress, timings)
-        if self._is_complete(progress):
+        if self._is_complete(progress) or self._nothing_new(candidate, progress):
             return DispatchNoteReport(candidate.note_id)
-        return await self._start_attempt(candidate.note_id, progress, timings)
+        return await self._start_attempt(
+            candidate.note_id, progress, timings, unlisted=candidate.unlisted
+        )
+
+    def _nothing_new(self, candidate: DiscoveredNote, progress: LiveProgress | None) -> bool:
+        discovery = candidate.discovery
+        if discovery is not None:
+            watermark = progress.watermark_sequence if progress is not None else 0
+            # 끝난 회의는 경계를 저장하려면 한 번은 읽어야 합니다.
+            return not discovery.meeting_ended and discovery.max_sequence <= watermark
+        return candidate.note_id in self._resting
 
     async def _resume_attempt(
         self,
@@ -287,12 +334,19 @@ class LiveDispatchService:
         )
 
     async def _start_attempt(
-        self, note_id: Tsid, progress: LiveProgress | None, timings: DispatchTimings
+        self,
+        note_id: Tsid,
+        progress: LiveProgress | None,
+        timings: DispatchTimings,
+        *,
+        unlisted: bool = False,
     ) -> DispatchNoteReport:
         loaded = await self._load_page(note_id, progress, timings)
         if isinstance(loaded, DispatchNoteReport):
             return loaded
         progress, page = loaded
+        if unlisted:
+            self._record_rest(note_id, page)
         try:
             now = self._clock()
             selection = select_batch(
