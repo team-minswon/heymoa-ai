@@ -1,6 +1,8 @@
+import asyncio
 import logging
 import traceback
 from collections.abc import AsyncGenerator, Awaitable, Callable
+from functools import partial
 
 from pydantic import ValidationError
 
@@ -48,6 +50,8 @@ logger = logging.getLogger(__name__)
 
 type Outcome[T] = RegionSuccess[T] | RegionFailure
 
+_RUN_TIMEOUT = RegionFailure("GENERATION_TIMEOUT", "회의 분석 전체 제한 시간을 넘었습니다.")
+
 
 class MeetingGeneration:
     def __init__(
@@ -60,6 +64,7 @@ class MeetingGeneration:
         graph: RelationGraphPolicy | None = None,
         summary_limits: SummaryLimits | None = None,
         assignment_window: int,
+        run_timeout_seconds: float | None = None,
     ) -> None:
         self._readiness = readiness
         self._result_version_factory = result_version_factory
@@ -72,6 +77,8 @@ class MeetingGeneration:
         """묶음을 주제로 나눌 수 있는 크기입니다. 없으면 나누지 않습니다."""
         self._assignment_window = assignment_window
         """할 일 인용 발화 앞뒤로 함께 싣는 발화 수입니다."""
+        self._run_timeout = run_timeout_seconds
+        """한 판 전체 기한입니다. 없으면 영역별 기한만 둡니다."""
 
     @classmethod
     def from_policy(
@@ -91,6 +98,7 @@ class MeetingGeneration:
             graph=policy.graph,
             summary_limits=policy.summary_limits,
             assignment_window=policy.assignment_window,
+            run_timeout_seconds=policy.run_timeout_seconds,
         )
 
     async def generate(
@@ -100,13 +108,20 @@ class MeetingGeneration:
 
         요약은 같은 요청의 관계 결과 위에 섭니다. 관계가 실패하면 요약도 같은 사유로 실패하고,
         관계 없이 요약만 요청하는 것은 접수가 막으므로 여기서는 오류입니다.
+        한 판 기한을 넘기면 도는 호출을 취소하고 남은 영역을 시간 초과로 닫습니다. 끝난 영역은 그대로입니다.
         """
         if (
             AnalysisRegion.SUMMARY in job.requested
             and AnalysisRegion.RELATIONS not in job.requested
         ):
             raise ValueError("요약은 같은 요청의 관계 결과가 필요합니다")
-        failure = await self._readiness.find_failure(job.inputs)
+        loop = asyncio.get_running_loop()
+        deadline = None if self._run_timeout is None else loop.time() + self._run_timeout
+        try:
+            async with asyncio.timeout_at(deadline):
+                failure = await self._readiness.find_failure(job.inputs)
+        except TimeoutError:
+            failure = _RUN_TIMEOUT
         if failure is not None:
             # 이 실패는 아래 루프에서 **요청 영역 전부**에 그대로 쓰인다. 모델은 한 번도 안
             # 불린다 — 그 사실이 여기 안 남으면 사용자는 재시도만 반복하고 로그는 조용하다
@@ -128,17 +143,41 @@ class MeetingGeneration:
             if failure is not None:
                 outcome = failure
             elif region is AnalysisRegion.RELATIONS:
-                relations, graph = await self._relations(job)
+                within = await self._before(job, region, deadline, self._relations)
+                relations, graph = (within, None) if isinstance(within, RegionFailure) else within
                 outcome = relations
             elif region is AnalysisRegion.EVALUATION:
-                outcome = await self._evaluation(job)
+                outcome = await self._before(job, region, deadline, self._evaluation)
             elif isinstance(relations, RegionFailure):
                 outcome = relations
             elif graph is not None:
-                outcome = await self._summary(job, graph)
+                outcome = await self._before(
+                    job, region, deadline, partial(self._summary, graph=graph)
+                )
             else:
                 raise ValueError("요약은 같은 요청의 관계 결과가 필요합니다")
             yield region, outcome
+
+    async def _before[T](
+        self,
+        job: MeetingAnalysisJob,
+        region: AnalysisRegion,
+        deadline: float | None,
+        work: Callable[[MeetingAnalysisJob], Awaitable[T]],
+    ) -> T | RegionFailure:
+        """영역 하나를 한 판 기한 안에서 돌립니다. 기한이 지났으면 모델을 부르지 않고 닫습니다."""
+        try:
+            if deadline is not None and asyncio.get_running_loop().time() >= deadline:
+                raise TimeoutError
+            async with asyncio.timeout_at(deadline):
+                return await work(job)
+        except TimeoutError:
+            logger.warning(
+                "회의 영역 실패: run_id=%s region=%s stage=run_deadline error_type=GENERATION_TIMEOUT",
+                job.run_id,
+                region.value,
+            )
+            return _RUN_TIMEOUT
 
     async def _relations(
         self, job: MeetingAnalysisJob

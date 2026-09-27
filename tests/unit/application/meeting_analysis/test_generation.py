@@ -159,6 +159,7 @@ def _generation(
     *,
     readiness: MeetingReadiness | None = None,
     projects: ProjectRelationTargets | None = None,
+    run_timeout_seconds: float | None = None,
 ) -> MeetingGeneration:
     return MeetingGeneration(
         readiness or MeetingReadinessCheck(Progress(), NO_WAIT),
@@ -166,6 +167,7 @@ def _generation(
         result_version_factory=_versions(),
         projects=projects or EmptyProjects(),
         assignment_window=3,
+        run_timeout_seconds=run_timeout_seconds,
     )
 
 
@@ -652,3 +654,59 @@ async def test_영역_시간_초과는_조용히_지나가지_않습니다(
     failure = results[AnalysisRegion.RELATIONS]
     assert isinstance(failure, RegionFailure) and failure.code == "GENERATION_TIMEOUT"
     assert "error_type=GENERATION_TIMEOUT" in caplog.text
+
+
+async def test_한_판_기한을_넘기면_남은_영역을_시간_초과로_닫고_성공한_영역은_남깁니다(
+    job: MeetingAnalysisJob,
+) -> None:
+    """평가가 끝나지 않아도 기한에 도는 호출을 취소하고, 관계는 성공으로, 평가·요약은 시간 초과로 닫습니다."""
+
+    class HangingEvaluation(Generator):
+        cancelled = False
+
+        async def generate_region(
+            self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
+        ) -> RelationDrafts | EvaluationResult:
+            if region is AnalysisRegion.EVALUATION:
+                self.calls.append(region)
+                try:
+                    await asyncio.sleep(3600)
+                except asyncio.CancelledError:
+                    self.cancelled = True
+                    raise
+            return await super().generate_region(inputs, region, run_id)
+
+    generator = HangingEvaluation()
+    generation = _generation(generator, run_timeout_seconds=0.05)
+    async with asyncio.timeout(2):
+        results = dict([item async for item in generation.generate(job)])
+
+    assert {
+        region: result.code if isinstance(result, RegionFailure) else "OK"
+        for region, result in results.items()
+    } == {
+        AnalysisRegion.RELATIONS: "OK",
+        AnalysisRegion.EVALUATION: "GENERATION_TIMEOUT",
+        AnalysisRegion.SUMMARY: "GENERATION_TIMEOUT",
+    }
+    assert (generator.cancelled, generator.calls.count(AnalysisRegion.SUMMARY)) == (True, 0)
+
+
+async def test_준비_조회도_한_판_기한_안에서_끊고_모델을_부르지_않습니다(
+    job: MeetingAnalysisJob,
+) -> None:
+    class SlowReadiness:
+        async def find_failure(self, inputs: MeetingInput) -> RegionFailure | None:
+            await asyncio.sleep(3600)
+            return None
+
+    generator = Generator()
+    generation = _generation(generator, readiness=SlowReadiness(), run_timeout_seconds=0.05)
+    async with asyncio.timeout(2):
+        results = dict([item async for item in generation.generate(job)])
+
+    assert {
+        region: result.code if isinstance(result, RegionFailure) else "OK"
+        for region, result in results.items()
+    } == dict.fromkeys(AnalysisRegion, "GENERATION_TIMEOUT")
+    assert generator.calls == []

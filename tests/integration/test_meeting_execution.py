@@ -31,7 +31,7 @@ from heymoa.domain.entities.transcript import Transcript
 from heymoa.infrastructure.persistence.locks import PgSingleFlight
 from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
 from heymoa.infrastructure.persistence.meeting_archive import input_version
-from tests.doubles.ports import UnreachableProjects, idle_indexing
+from tests.doubles.ports import EmptyProjects, UnreachableProjects, idle_indexing
 from tests.integration import test_meeting_analysis_runs as storage
 
 # 같은 Postgres 수명과 원본 fixture로 저장·lock·실행 재진입을 함께 검증합니다.
@@ -412,3 +412,59 @@ async def test_단순_재접수가_예약된_생성을_막지_않습니다(facto
             release.set()
     assert result.status is MeetingRunStatus.TERMINAL
     assert len(generation.calls) == 2 and len(notifier.calls) == 1
+
+
+async def test_한_판_기한을_넘기면_끝난_영역을_실어_종결_콜백을_보냅니다(
+    factory: Any, request_body: Any
+) -> None:
+    class Ready:
+        async def find_failure(self, inputs: Any) -> None:
+            return None
+
+    class HangingEvaluation:
+        async def generate_region(
+            self, inputs: Any, region: AnalysisRegion, run_id: Tsid
+        ) -> RelationDrafts | EvaluationResult:
+            if region is AnalysisRegion.EVALUATION:
+                await asyncio.sleep(3600)
+            return RelationDrafts((), ())
+
+        async def generate_assignments(self, *args: Any) -> tuple[Any, ...]:
+            return ()
+
+        async def generate_project_relations(self, *args: Any) -> Any:
+            raise AssertionError("도착 항목이 없어 부르지 않습니다")
+
+        async def generate_summary(self, *args: Any) -> SummaryDrafts:
+            raise AssertionError("기한이 지난 뒤 요약을 부르지 않습니다")
+
+    runs = PgMeetingRuns(factory)
+    notifier = Notifier(runs)
+    service = MeetingExecution(
+        runs,
+        PgSingleFlight(factory.kw["bind"]),
+        MeetingGeneration(
+            Ready(),
+            HangingEvaluation(),
+            result_version_factory=new_tsid,
+            projects=EmptyProjects(),
+            assignment_window=3,
+            run_timeout_seconds=0.2,
+        ),
+        notifier,
+        identifier_factory=new_tsid,
+        input_version_factory=input_version,
+        indexing=idle_indexing(),
+        indexing_timeout_seconds=1.0,
+    )
+    async with asyncio.timeout(5):
+        terminal = await service.execute(request_body)
+
+    assert [call[0] for call in notifier.calls] == [terminal]
+    assert {
+        item.region: None if item.failure is None else item.failure.code
+        for item in terminal.results
+    } == {
+        region: None if region is AnalysisRegion.RELATIONS else "GENERATION_TIMEOUT"
+        for region in request_body.requested
+    }
