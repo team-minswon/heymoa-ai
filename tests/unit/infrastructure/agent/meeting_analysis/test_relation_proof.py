@@ -18,25 +18,32 @@ def proof_payload() -> dict[str, Any]:
     return {
         "contexts": [],
         "executes": [
-            item([1], "캐시 도입 결정을 적용 작업으로 구체화합니다.", decision=1, action_item=1)
+            item(
+                [1], "캐시 도입 결정을 적용 작업으로 구체화합니다.", decision="D1", action_item="T1"
+            )
         ],
         "background": [],
         "resolves": [],
         "explains": [],
         "responds_to": [],
         "belongs_to": [
-            item([1, 5], "캐시 도입 결정은 조회 성능 안건에 속합니다.", member="D1", agenda=1)
+            item([1, 5], "캐시 도입 결정은 조회 성능 안건에 속합니다.", member="D1", agenda="A1")
         ],
         "reports_progress": [
             item(
                 [6],
                 "적용은 보고됐지만 성능 효과는 아직 미확인입니다.",
-                status_report=1,
+                status_report="S1",
                 target="T1",
             )
         ],
         "supports_decision": [
-            item([7], "반복 조회 병목 관찰이 캐시 도입 판단의 근거입니다.", insight=1, decision=1)
+            item(
+                [7],
+                "반복 조회 병목 관찰이 캐시 도입 판단의 근거입니다.",
+                insight="N1",
+                decision="D1",
+            )
         ],
     }
 

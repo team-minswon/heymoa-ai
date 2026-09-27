@@ -1,12 +1,15 @@
 import asyncio
 import json
+from pathlib import Path
 from typing import Any
 from unittest.mock import Mock
 
 import pytest
 from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableLambda
+from tests.paths import ROOT
 
+from benchmarks.meeting.cases import read_meeting_input
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
@@ -15,13 +18,15 @@ from heymoa.application.dto.meeting_analysis.result import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import MeetingInputTooLargeError
-from heymoa.application.services.meeting_references import screen_relations
+from heymoa.application.services.meeting_references import resolve_label, screen_relations
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.meeting_output import EvaluationOutput, RelationOutput
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.rendering.meeting import render_meeting
+
+SMOKE_DIR = ROOT / "tests/fixtures/meeting_analysis/smoke"
 
 
 class Model:
@@ -100,8 +105,8 @@ def relations(**groups: list[dict[str, Any]]) -> dict[str, Any]:
 def link(**fields: Any) -> dict[str, Any]:
     """결정 D1 → 할 일 T1 의 executes 항목입니다."""
     return {
-        "decision": 1,
-        "action_item": 1,
+        "decision": "D1",
+        "action_item": "T1",
         "judgment": "PROPOSED",
         "reason": "결정의 실행 항목입니다.",
         "citations": [1],
@@ -123,10 +128,10 @@ async def test_스키마로_읽히지_않는_출력은_정상_관계_없음으�
     meeting: MeetingInput, change: str
 ) -> None:
     """표 밖 번호·근거 없음은 초안까지는 옵니다(선별이 관계 단위로 버립니다). 여기서는 스키마
-    위반만 봅니다 — 종류별 목록 누락과 번호 자리의 불리언."""
+    위반만 봅니다 — 종류별 목록 누락과 라벨 자리의 맨 번호."""
     item = link()
     if change == "wrong_number":
-        item["decision"] = True
+        item["decision"] = 1
     output = relations(executes=[item])
     if change == "missing":
         del output["executes"]
@@ -268,18 +273,18 @@ async def test_명제_라벨과_전사_번호를_실제_원본_참조로_되돌�
 @pytest.mark.parametrize(
     "group,slots,kind,source,target",
     [
-        ("belongs_to", {"member": "D1", "agenda": 1, "citations": [1, 5]}, "BELONGS_TO", 2, 8),
-        ("belongs_to", {"member": "Q1", "agenda": 1, "citations": [3, 5]}, "BELONGS_TO", 6, 8),
+        ("belongs_to", {"member": "D1", "agenda": "A1", "citations": [1, 5]}, "BELONGS_TO", 2, 8),
+        ("belongs_to", {"member": "Q1", "agenda": "A1", "citations": [3, 5]}, "BELONGS_TO", 6, 8),
         (
             "reports_progress",
-            {"status_report": 1, "target": "T1", "citations": [6]},
+            {"status_report": "S1", "target": "T1", "citations": [6]},
             "REPORTS_PROGRESS",
             9,
             3,
         ),
         (
             "supports_decision",
-            {"insight": 1, "decision": 1, "citations": [7]},
+            {"insight": "N1", "decision": "D1", "citations": [7]},
             "SUPPORTS_DECISION",
             10,
             2,
@@ -308,3 +313,32 @@ async def test_추가_관계를_생성해도_원본_종류와_상태는_유지�
         result.relations[0].kind.value,
         structured_meeting.proposals,
     ) == (before[source - 1].reference, before[target - 1].reference, kind, before)
+
+
+async def test_한_종류_칸에_다른_종류의_라벨이_오면_그_관계만_종류_사유로_버립니다(
+    meeting: MeetingInput,
+) -> None:
+    """모든 끝점이 라벨이라 칸을 뒤바꿔 채운 것이 표 밖 번호가 아니라 종류 어긋남으로 드러납니다."""
+    drafts = await build(
+        Model(relations(executes=[link(decision="T1", action_item="D1")]))
+    ).generate_region(meeting, AnalysisRegion.RELATIONS, Tsid(401))
+    assert isinstance(drafts, RelationDrafts)
+    screening = screen_relations(meeting, drafts)
+    assert (screening.result.relations, [item.reason for item in screening.dropped]) == (
+        (),
+        ["ACTION_ITEM→DECISION 는 정의가 허용하지 않는 종류입니다"],
+    )
+
+
+@pytest.mark.parametrize("path", sorted(SMOKE_DIR.glob("*.json")), ids=lambda path: path.stem)
+def test_모델이_보는_라벨은_모두_그_명제로_되돌아갑니다(path: Path) -> None:
+    """렌더가 매긴 라벨과 선별이 되돌리는 표가 같은 번호 체계입니다. 표 밖 번호는 렌더 탓이 아닙니다."""
+    inputs = read_meeting_input(path)
+    rendered = json.loads(render_meeting(inputs))["proposals"]
+    shown = {item["label"]: item["content"] for group in rendered.values() for item in group}
+    assert len(shown) == len(inputs.proposals)
+    assert all(
+        next(p.content for p in inputs.proposals if p.reference == resolve_label(inputs, label))
+        == content
+        for label, content in shown.items()
+    )

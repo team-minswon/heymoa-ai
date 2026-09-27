@@ -45,7 +45,7 @@ def _job(inputs: MeetingInput) -> MeetingAnalysisJob:
 def _progress_to(target: str) -> dict[str, Any]:
     """현황 S1 이 `target` 의 진행을 보고한다는 reports_progress 항목입니다."""
     return {
-        "status_report": 1,
+        "status_report": "S1",
         "target": target,
         "judgment": "PROPOSED",
         "reason": "적용은 보고됐지만 효과는 미확인입니다.",
@@ -56,12 +56,11 @@ def _progress_to(target: str) -> dict[str, Any]:
 def _broken(inputs: MeetingInput, failure: str) -> tuple[MeetingInput, dict[str, Any]]:
     """결정 D1 이 안건 A1 에 속한다는 항목에서 하나씩 어긋납니다.
 
-    종류 오류는 여러 종류를 받는 칸에서만 가능하므로(종류가 하나인 칸은 그 종류 표의 번호라
-    다른 종류가 올 수 없습니다) 현황 S1 의 진행 대상에 질문 Q1 을 적는 것으로 만듭니다.
+    종류 오류는 현황 S1 의 진행 대상에 질문 Q1 을 적는 것으로 만듭니다.
     """
     item: dict[str, Any] = {
         "member": "D1",
-        "agenda": 1,
+        "agenda": "A1",
         "judgment": "PROPOSED",
         "reason": "캐시 도입 결정은 조회 성능 안건에 속합니다.",
         "citations": [5],
@@ -73,7 +72,7 @@ def _broken(inputs: MeetingInput, failure: str) -> tuple[MeetingInput, dict[str,
         )
         inputs = replace(inputs, proposals=tuple(proposals))
     elif failure == "missing_agenda":
-        item["agenda"] = 99
+        item["agenda"] = "A99"
     elif failure == "no_evidence":
         item["citations"] = []
     elif failure == "wrong_target_kind":
@@ -115,8 +114,8 @@ async def test_스키마로_읽히지_않는_출력만_영역_실패입니다(
 async def test_관계_하나의_오류는_그_관계만_버리고_영역은_성공합니다(
     structured_meeting: MeetingInput, failure: str
 ) -> None:
-    """방향·종류 오류는 출력 구조가 막습니다. 표 밖 번호·근거 없음·철회 끝점·여러 종류를 받는
-    칸의 종류 오류는 그 관계만 빠지고 영역은 성공합니다. 관계 하나 때문에 회의를 잃지 않습니다."""
+    """표 밖 라벨·근거 없음·철회 끝점·칸의 종류 오류는 그 관계만 빠지고 영역은 성공합니다.
+    관계 하나 때문에 회의를 잃지 않습니다."""
     inputs, groups = _broken(structured_meeting, failure)
     outcome = (await _outcomes(inputs, relations(**groups)))[0]
     assert isinstance(outcome, RegionSuccess)
@@ -124,7 +123,7 @@ async def test_관계_하나의_오류는_그_관계만_버리고_영역은_성�
 
 
 async def test_어댑터는_라벨을_옮길_뿐_해석하지_않습니다(structured_meeting: MeetingInput) -> None:
-    """여러 종류를 받는 칸에 정의 밖 종류가 와도 어댑터는 초안으로 옮깁니다. 판정은 application 몫입니다."""
+    """칸에 정의 밖 종류가 와도 어댑터는 초안으로 옮깁니다. 판정은 application 몫입니다."""
     generator = build(Model(relations(reports_progress=[_progress_to("Q1")])))
     result = await generator.generate_region(
         structured_meeting, AnalysisRegion.RELATIONS, Tsid(401)

@@ -387,7 +387,13 @@ def _relations(rendered: dict[str, Any]) -> dict[str, Any]:
     """명제마다 맥락 하나, 결정·할 일이 둘 다 있으면 첫 결정 → 첫 할 일 실행 관계 하나입니다."""
     groups = rendered.get("proposals") or {}
     executes = (
-        [{"decision": 1, "action_item": 1, **_judged(_first_utterance(rendered))}]
+        [
+            {
+                "decision": groups["DECISION"][0]["label"],
+                "action_item": groups["ACTION_ITEM"][0]["label"],
+                **_judged(_first_utterance(rendered)),
+            }
+        ]
         if groups.get("DECISION") and groups.get("ACTION_ITEM")
         else []
     )

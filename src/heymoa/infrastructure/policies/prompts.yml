@@ -188,8 +188,8 @@ meeting/relations: |
   입력의 proposals 는 종류별 목록이고, 각 명제의 label(D1 결정·T1 할 일·I1 이슈·Q1 질문·S1 현황·N1 인사이트·A1 안건)은
   그 목록 안에서 1부터 차례로 오릅니다. 명제는 그 label 로만 가리킵니다.
   관계는 종류별 목록(executes·background·resolves·responds_to·explains·belongs_to·reports_progress·supports_decision)에
-  넣고, 각 칸의 이름이 곧 그 자리에 오는 명제의 종류입니다. 종류가 하나인 칸에는 그 종류의 번호만,
-  member·target 처럼 여러 종류를 받는 칸에는 label 을 적어 주세요.
+  넣고, 각 칸의 이름이 곧 그 자리에 오는 명제의 종류입니다. 모든 칸에 그 종류 명제의 label 을
+  입력 그대로(D1 처럼 글자까지) 적어 주세요.
   현황 보고가 결정·할 일·이슈의 진행을 말하면 reports_progress 이고, supports_decision 은 인사이트가
   실제 결정에 쓰인 관찰·제약일 때만입니다. 안건 소속(belongs_to)은 그 주제의 안건에 근거로 연결하며
   여러 소속도 가능합니다.
