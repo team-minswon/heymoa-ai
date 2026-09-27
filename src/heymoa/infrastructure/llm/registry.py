@@ -34,6 +34,7 @@ class ModelRegistry:
         *,
         max_retries: int | None = None,
         output_token_limit: int | None = None,
+        watch_progress: bool = False,
     ) -> BaseChatModel:
         """이 자리가 낼 요청을 먼저 정하고, 같은 요청이 있으면 그것을 돌려줍니다.
 
@@ -46,6 +47,7 @@ class ModelRegistry:
             spec.providers or self._providers,
             max_retries=max_retries,
             output_token_limit=output_token_limit,
+            watch_progress=watch_progress,
         )
         key = options.cache_key
         if key not in self._models:

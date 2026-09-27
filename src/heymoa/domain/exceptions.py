@@ -8,6 +8,8 @@ __all__ = [
     "DomainError",
     "DrainingError",
     "InvalidChangeError",
+    "LlmIncompleteError",
+    "LlmStalledError",
     "SearchUnavailableError",
 ]
 
@@ -34,6 +36,14 @@ class SearchUnavailableError(DomainError):
 
 class ApprovalNotFoundError(DomainError):
     """기다리는 승인이 없습니다. 시간이 지났거나 대화가 이미 끊겼습니다."""
+
+
+class LlmStalledError(DomainError):
+    """모델 스트림이 답을 흘리다가 멈췄습니다."""
+
+
+class LlmIncompleteError(DomainError):
+    """모델 응답이 완료 신호 없이 끝났습니다. 잘린 답은 답이 아닙니다."""
 
 
 class DrainingError(DomainError):

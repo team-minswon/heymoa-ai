@@ -55,7 +55,7 @@ def build_agent_graph(
     branches = _build_branches(profile, models, prompts, catalog, deps, direct)
     graph = orchestrator.build_orchestrator_graph(
         profile,
-        models.chat_model(profile.spec.orchestrator),
+        models.chat_model(profile.spec.orchestrator, watch_progress=True),
         prompts,
         Binding(profile, direct),
         build_retriever(profile.spec.context, profile.limits, deps),
@@ -81,7 +81,13 @@ def _build_branches(
             name,
             spec,
             providers.build_provider_graph(
-                name, spec, models.chat_model(spec), prompts, catalog, deps, rejection
+                name,
+                spec,
+                models.chat_model(spec, watch_progress=True),
+                prompts,
+                catalog,
+                deps,
+                rejection,
             ),
         )
         for name, spec in profile.providers.items()

@@ -7,14 +7,18 @@ import asyncio
 import logging
 from collections.abc import AsyncGenerator, Callable
 from contextlib import aclosing, suppress
+from typing import cast
 
 from heymoa.application.dto.turn_events import TurnEvent, TurnFailed
 from heymoa.application.interfaces.turn_stream import TurnStream
 from heymoa.domain.exceptions import DomainError, DrainingError
 
-__all__ = ["TurnRuns", "Wire"]
+__all__ = ["CANCEL_WATCH_SECONDS", "TurnRuns", "Wire"]
 
 logger = logging.getLogger(__name__)
+
+CANCEL_WATCH_SECONDS = 1.0
+"""도는 턴마다 취소 키를 보는 간격입니다. 사건이 안 오는 동안(LLM 대기)에도 중지가 닿습니다."""
 
 type Wire = Callable[[TurnEvent], tuple[str, str]]
 """사건을 스트림 엔트리(`event`, `data`)로. wire 스키마는 presentation 이 갖고 있어서
@@ -22,9 +26,12 @@ type Wire = Callable[[TurnEvent], tuple[str, str]]
 
 
 class TurnRuns:
-    def __init__(self, stream: TurnStream, wire: Wire) -> None:
+    def __init__(
+        self, stream: TurnStream, wire: Wire, *, watch_seconds: float = CANCEL_WATCH_SECONDS
+    ) -> None:
         self._stream = stream
         self._wire = wire
+        self._watch_seconds = watch_seconds
         self._tasks: set[asyncio.Task[None]] = set()
         self._draining = False
 
@@ -54,6 +61,28 @@ class TurnRuns:
         logger.info("드레인을 마쳤습니다")
 
     async def _run(self, events: AsyncGenerator[TurnEvent, None], turn_id: str) -> None:
+        watcher = asyncio.create_task(
+            self._watch(turn_id, cast(asyncio.Task[None], asyncio.current_task()))
+        )
+        try:
+            await self._relay(events, turn_id)
+        except asyncio.CancelledError:
+            # 감시가 낸 취소만 삼킵니다. 종료가 낸 취소는 그대로 올립니다.
+            if not watcher.done() or watcher.cancelled():
+                raise
+            logger.info("중지를 보고 턴을 끊었습니다: turn_id=%s", turn_id)
+        finally:
+            watcher.cancel()
+
+    async def _watch(self, turn_id: str, run: asyncio.Task[None]) -> None:
+        while True:
+            await asyncio.sleep(self._watch_seconds)
+            with suppress(Exception):
+                if await self._stream.is_cancelled(turn_id):
+                    run.cancel()
+                    return
+
+    async def _relay(self, events: AsyncGenerator[TurnEvent, None], turn_id: str) -> None:
         try:
             async with aclosing(events) as source:
                 async for event in source:

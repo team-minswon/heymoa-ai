@@ -60,7 +60,7 @@ def stream() -> Stream:
 
 @pytest.fixture
 def runs(stream: Stream) -> TurnRuns:
-    return TurnRuns(stream, _wire)
+    return TurnRuns(stream, _wire, watch_seconds=0.01)
 
 
 async def test_사건_셋이_같은_순서로_엔트리_셋이_된다(runs: TurnRuns, stream: Stream) -> None:
@@ -185,3 +185,47 @@ async def test_끝난_태스크는_레지스트리에서_스스로_빠진다(run
     await _settled(runs)
 
     assert runs.running == 0
+
+
+async def test_청크를_기다리는_중에_중지되면_감시_간격_안에_끊고_소스를_닫는다(
+    runs: TurnRuns, stream: Stream
+) -> None:
+    """사건이 안 오면 사건마다 보는 판정은 영영 안 돕니다. LLM 대기에 매달린 소스입니다."""
+    closed = asyncio.Event()
+
+    async def stalled() -> AsyncGenerator[TurnEvent, None]:
+        try:
+            yield TextDelta("가")
+            await asyncio.Event().wait()
+            yield TextDelta("나")  # pragma: no cover
+        finally:
+            closed.set()
+
+    runs.start(stalled(), turn_id=TURN)
+    while not stream.entries:  # noqa: ASYNC110
+        await asyncio.sleep(0)
+    stream.cancelled.add(TURN)
+
+    await asyncio.wait_for(_settled(runs), timeout=0.5)
+
+    assert closed.is_set() and stream.names(TURN) == ["token"]
+
+
+async def test_감시가_낸_것이_아닌_취소는_삼키지_않는다(runs: TurnRuns, stream: Stream) -> None:
+    """종료가 턴과 감시를 같이 취소해도 턴은 취소된 채로 끝나야 합니다."""
+
+    async def stalled() -> AsyncGenerator[TurnEvent, None]:
+        yield TextDelta("가")
+        await asyncio.Event().wait()
+        yield TextDelta("나")  # pragma: no cover
+
+    runs.start(stalled(), turn_id=TURN)
+    while not stream.entries:  # noqa: ASYNC110
+        await asyncio.sleep(0)
+    for task in asyncio.all_tasks() - {asyncio.current_task()}:
+        task.cancel()
+    run = next(task for task in asyncio.all_tasks() if task.get_name() == f"turn:{TURN}")
+
+    await asyncio.wait({run})
+
+    assert run.cancelled()

@@ -105,8 +105,9 @@ class _FixedRegistry(ModelRegistry):
         *,
         max_retries: int | None = None,
         output_token_limit: int | None = None,
+        watch_progress: bool = False,
     ) -> Any:
-        del spec, max_retries, output_token_limit
+        del spec, max_retries, output_token_limit, watch_progress
         return self._model
 
 

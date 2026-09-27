@@ -35,12 +35,14 @@ class CassetteRegistry(ModelRegistry):
         *,
         max_retries: int | None = None,
         output_token_limit: int | None = None,
+        watch_progress: bool = False,
     ) -> BaseChatModel:
         options = models.ClientOptions.of(
             spec,
             spec.providers or self._providers,
             max_retries=max_retries,
             output_token_limit=output_token_limit,
+            watch_progress=watch_progress,
         )
         key = options.cache_key
         if key not in self._models:

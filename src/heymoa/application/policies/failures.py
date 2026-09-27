@@ -12,6 +12,8 @@ from heymoa.domain.exceptions import (
     ContextUnavailableError,
     DomainError,
     DrainingError,
+    LlmIncompleteError,
+    LlmStalledError,
 )
 
 __all__ = [
@@ -44,6 +46,8 @@ INTERNAL = "INTERNAL"
 _CODES: tuple[tuple[type[DomainError], str], ...] = (
     (AnalysisTimeoutError, TIMEOUT),
     (AnalysisFailedError, LLM_PROVIDER_ERROR),
+    (LlmStalledError, TIMEOUT),
+    (LlmIncompleteError, LLM_PROVIDER_ERROR),
     (ContextUnavailableError, CONTEXT_UNAVAILABLE),
     (ApprovalNotFoundError, NOT_FOUND),
     (DrainingError, DRAINING),
