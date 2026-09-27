@@ -5,7 +5,7 @@ from collections.abc import Callable
 from dataclasses import replace
 
 import pytest
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, ConfigDict, ValidationError
 from tests.doubles.ports import EmptyProjects
 
 from heymoa.application.dto.live.dispatch import LiveProgress
@@ -396,10 +396,11 @@ async def test_스키마_거절은_필드_위치와_오류_종류만_남깁니�
     job: MeetingAnalysisJob, caplog: pytest.LogCaptureFixture
 ) -> None:
     class Due(BaseModel):
+        model_config = ConfigDict(extra="forbid")
         due: int
 
     try:
-        Due.model_validate({"due": "private-user-text"})
+        Due.model_validate({"due": "private-user-text", "private-invented-key": 1})
     except ValidationError as error:
         invalid = error
 
@@ -408,8 +409,9 @@ async def test_스키마_거절은_필드_위치와_오류_종류만_남깁니�
 
     assert isinstance(results[AnalysisRegion.EVALUATION], RegionFailure)
     assert "error_type=INVALID_OUTPUT" in caplog.text
-    assert "fields=due:int_parsing" in caplog.text
+    assert "fields=due:int_parsing,?:extra_forbidden" in caplog.text
     assert "private-user-text" not in caplog.text
+    assert "private-invented-key" not in caplog.text
 
 
 async def test_생성_실패_로그도_난_위치를_남깁니다(

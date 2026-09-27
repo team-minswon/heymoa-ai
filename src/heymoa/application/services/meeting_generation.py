@@ -284,13 +284,21 @@ def _raise_site(error: BaseException) -> str:
 
 
 def _fields(error: ValueError) -> str:
-    """스키마 거절은 위치가 모두 `model_validate` 라, 걸린 필드와 오류 종류를 더합니다. 입력 값은 뺍니다."""
+    """스키마 거절은 위치가 모두 `model_validate` 라, 걸린 필드와 오류 종류를 더합니다. 입력 값은 뺍니다.
+
+    `extra_forbidden` 의 마지막 위치는 모델이 지어낸 키라 모델 출력 본문일 수 있어 가립니다. 출력 스키마에
+    dict 필드가 없어 입력에서 온 위치는 그것뿐입니다.
+    """
     if not isinstance(error, ValidationError):
         return ""
     failures = error.errors(include_url=False, include_context=False, include_input=False)
-    return " fields=" + ",".join(
-        f"{'.'.join(map(str, item['loc']))}:{item['type']}" for item in failures[:5]
-    )
+    return " fields=" + ",".join(_field(item["loc"], item["type"]) for item in failures[:5])
+
+
+def _field(loc: tuple[int | str, ...], kind: str) -> str:
+    if kind == "extra_forbidden":
+        loc = (*loc[:-1], "?")
+    return f"{'.'.join(map(str, loc))}:{kind}"
 
 
 def _is_empty(job: MeetingAnalysisJob) -> bool:
