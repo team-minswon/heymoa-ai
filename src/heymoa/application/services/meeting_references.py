@@ -82,8 +82,9 @@ def resolve_slot(inputs: MeetingInput, kind: ProposalKind, number: int) -> Propo
 
 
 def resolve_citations(inputs: MeetingInput, numbers: tuple[int, ...]) -> tuple[Tsid, ...]:
+    """같은 번호를 두 번 낸 것은 한 번으로 합칩니다. server 가 근거 중복을 콜백 전체의 계약 위반으로 거절합니다."""
     table = inputs.utterance_numbers()
-    return tuple(table.require_item(number, "근거") for number in numbers)
+    return tuple(dict.fromkeys(table.require_item(number, "근거") for number in numbers))
 
 
 @dataclass(frozen=True, slots=True)
