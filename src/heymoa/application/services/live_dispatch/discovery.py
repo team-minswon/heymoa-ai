@@ -27,6 +27,8 @@ type FailureLog = Callable[[str, Exception | None], None]
 class DiscoveredNote:
     note_id: Tsid
     discovery: MeetingDiscovery | None
+    unlisted: bool = False
+    """목록을 읽었는데 없었습니다 — 녹음 세션이 없고 막 끝나지도 않은 회의입니다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,15 +47,12 @@ async def discover_notes(
         return None
     discoveries, error_type = discovered
     pending = await repository.pending_note_ids()
-    by_note: dict[Tsid, MeetingDiscovery | None] = {}
+    by_note: dict[Tsid, DiscoveredNote] = {}
     for discovery in discoveries:
-        by_note.setdefault(discovery.note_id, discovery)
+        by_note.setdefault(discovery.note_id, DiscoveredNote(discovery.note_id, discovery))
     for note_id in pending:
-        by_note.setdefault(note_id, None)
-    return Discovery(
-        tuple(DiscoveredNote(note_id, discovery) for note_id, discovery in by_note.items()),
-        error_type,
-    )
+        by_note.setdefault(note_id, DiscoveredNote(note_id, None, unlisted=error_type is None))
+    return Discovery(tuple(by_note.values()), error_type)
 
 
 async def _discover(

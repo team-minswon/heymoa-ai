@@ -129,6 +129,8 @@ class LiveDispatchService:
             monotonic=monotonic,
         )
         self._repeated_discovery: str | None = None
+        self._max_unlisted_skips = lane.max_unlisted_skips
+        self._unlisted_skips: dict[Tsid, int] = {}
         self._executor = AttemptExecutor(
             runs,
             classifier,
@@ -157,6 +159,11 @@ class LiveDispatchService:
         if discovered is None:
             return DispatchTickReport(discovery_blocked=True)
         candidates = discovered.notes
+        self._unlisted_skips = {
+            candidate.note_id: self._unlisted_skips[candidate.note_id]
+            for candidate in candidates
+            if candidate.unlisted and candidate.note_id in self._unlisted_skips
+        }
         # 목록을 못 읽은 tick 은 회의가 빠진 것이 아닙니다.
         if discovered.error_type is None:
             self._isolated.retain(str(candidate.note_id) for candidate in candidates)
@@ -254,9 +261,22 @@ class LiveDispatchService:
         attempt = state.attempt
         if attempt is not None:
             return await self._resume_attempt(attempt, progress, timings)
-        if self._is_complete(progress):
+        if self._is_complete(progress) or self._nothing_new(candidate, progress):
             return DispatchNoteReport(candidate.note_id)
-        return await self._start_attempt(candidate.note_id, progress, timings)
+        return await self._start_attempt(
+            candidate.note_id, progress, timings, unlisted=candidate.unlisted
+        )
+
+    def _nothing_new(self, candidate: DiscoveredNote, progress: LiveProgress | None) -> bool:
+        discovery = candidate.discovery
+        if discovery is not None:
+            watermark = progress.watermark_sequence if progress is not None else 0
+            # 끝난 회의는 경계를 저장하려면 한 번은 읽어야 합니다.
+            return not discovery.meeting_ended and discovery.max_sequence <= watermark
+        skips = self._unlisted_skips.get(candidate.note_id, 0)
+        if skips:
+            self._unlisted_skips[candidate.note_id] = skips - 1
+        return skips > 0
 
     async def _resume_attempt(
         self,
@@ -287,12 +307,19 @@ class LiveDispatchService:
         )
 
     async def _start_attempt(
-        self, note_id: Tsid, progress: LiveProgress | None, timings: DispatchTimings
+        self,
+        note_id: Tsid,
+        progress: LiveProgress | None,
+        timings: DispatchTimings,
+        *,
+        unlisted: bool = False,
     ) -> DispatchNoteReport:
         loaded = await self._load_page(note_id, progress, timings)
         if isinstance(loaded, DispatchNoteReport):
             return loaded
         progress, page = loaded
+        if unlisted and not page.segments and not page.meeting_ended:
+            self._unlisted_skips[note_id] = self._max_unlisted_skips
         try:
             now = self._clock()
             selection = select_batch(
