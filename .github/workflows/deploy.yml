@@ -29,7 +29,7 @@ permissions: {}
 jobs:
   deploy:
     name: Deploy to Fargate
-    runs-on: ubuntu-24.04-arm
+    runs-on: ${{ vars.RUNNER || 'ubuntu-24.04-arm' }} # image.yml 주석 참고
     timeout-minutes: 30
 
     permissions:
