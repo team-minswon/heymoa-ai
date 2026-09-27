@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import logging
 
 import anyio
@@ -12,6 +13,7 @@ from tests.integration.locks.support import (
     fail_driver_close,
     fail_invalidate,
     fail_unlock,
+    hang_before_statement,
     pause_after_statement,
     raise_after_statement,
     terminate_backend,
@@ -206,6 +208,24 @@ async def test_unlock_timeout_뒤_폐기도_실패하면_드러낸다(
             assert claimed
 
     await terminate_backend(peer_engine, pid)
+
+
+async def test_unlock_timeout_뒤_invalidate가_닫기_실패를_삼켜도_잠금을_남기지_않는다(
+    engine: AsyncEngine,
+    peer_engine: AsyncEngine,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """invalidate 는 드라이버 close 실패를 로그만 남기고 삼킵니다. 그것을 폐기로 믿으면
+    잠금을 쥔 세션이 살아 있는데 해제를 성공으로 돌려줍니다."""
+    hang_before_statement(monkeypatch, "pg_advisory_unlock")
+    await fail_driver_close(engine, monkeypatch, RuntimeError("driver close 실패"))
+
+    with contextlib.suppress(RuntimeError):
+        async with PgSingleFlight(engine).claim(ANALYSIS_ID) as claimed:
+            assert claimed
+
+    async with PgSingleFlight(peer_engine).claim(ANALYSIS_ID) as claimed:
+        assert claimed
 
 
 @pytest.mark.parametrize("failure", [False, RuntimeError("unlock 실패")])

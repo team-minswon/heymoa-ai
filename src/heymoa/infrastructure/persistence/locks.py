@@ -56,6 +56,10 @@ async def _close_driver(driver: Any) -> None:
         await result
 
 
+def _is_driver_closed(driver: Any) -> bool:
+    return getattr(driver, "closed", False) is True
+
+
 async def _discard(
     connection: AsyncConnection,
     raw: PoolProxiedConnection,
@@ -65,7 +69,8 @@ async def _discard(
 ) -> BaseException | None:
     stage = min(deadline, anyio.current_time() + _INVALIDATE_SECONDS)
     _, error = await _bounded(stage, lambda: connection.invalidate(reason))
-    if error is None and connection.invalidated:
+    # invalidate 는 드라이버 close 실패를 삼킵니다. 표식만 보면 잠금을 쥔 세션이 살아남습니다.
+    if error is None and connection.invalidated and _is_driver_closed(driver):
         return None
     detach_error: BaseException | None = None
     try:
