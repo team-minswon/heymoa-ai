@@ -1,9 +1,11 @@
 import asyncio
 import logging
+import re
 from collections.abc import Callable
 from dataclasses import replace
 
 import pytest
+from pydantic import BaseModel, ValidationError
 from tests.doubles.ports import EmptyProjects
 
 from heymoa.application.dto.live.dispatch import LiveProgress
@@ -18,6 +20,8 @@ from heymoa.application.dto.meeting_analysis.project_relation import (
 )
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
+    EvaluationAxis,
+    EvaluationObservation,
     EvaluationResult,
     RegionFailure,
     RegionSuccess,
@@ -357,6 +361,69 @@ async def test_출력_거절은_단계를_남기고_응답_본문은_로그에_�
     assert f"run_id={job.run_id} region=RELATIONS stage={stage}" in caplog.text
     assert "error_type=INVALID_OUTPUT exception_type=ValueError" in caplog.text
     assert "private-model-response" not in caplog.text
+
+
+async def test_출력_거절_로그는_걸린_규칙의_위치를_남기고_사용자_글은_싣지_않습니다(
+    job: MeetingAnalysisJob, caplog: pytest.LogCaptureFixture
+) -> None:
+    class UnknownCitation(Generator):
+        async def generate_region(
+            self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
+        ) -> RelationDrafts | EvaluationResult:
+            if region is AnalysisRegion.EVALUATION:
+                observation = EvaluationObservation(
+                    EvaluationAxis.DECISION_CLARITY,
+                    "private-user-text",
+                    "private-user-text",
+                    (),
+                    (Tsid(987654321),),
+                )
+                return EvaluationResult((observation,), "현재 회의", "기준")
+            return await super().generate_region(inputs, region, run_id)
+
+    results = dict([item async for item in _generation(UnknownCitation()).generate(job)])
+
+    assert isinstance(results[AnalysisRegion.EVALUATION], RegionFailure)
+    [record] = [r for r in caplog.records if "출력 거절" in r.getMessage()]
+    assert re.search(
+        r"rule=meeting_references\.validate_evaluation:\d+>meeting_references\._require_references:\d+$",
+        record.getMessage(),
+    )
+    assert "private-user-text" not in caplog.text
+
+
+async def test_스키마_거절은_필드_위치와_오류_종류만_남깁니다(
+    job: MeetingAnalysisJob, caplog: pytest.LogCaptureFixture
+) -> None:
+    class Due(BaseModel):
+        due: int
+
+    try:
+        Due.model_validate({"due": "private-user-text"})
+    except ValidationError as error:
+        invalid = error
+
+    generation = _generation(Generator(AnalysisRegion.EVALUATION, invalid))
+    results = dict([item async for item in generation.generate(job)])
+
+    assert isinstance(results[AnalysisRegion.EVALUATION], RegionFailure)
+    assert "error_type=INVALID_OUTPUT" in caplog.text
+    assert "fields=due:int_parsing" in caplog.text
+    assert "private-user-text" not in caplog.text
+
+
+async def test_생성_실패_로그도_난_위치를_남깁니다(
+    job: MeetingAnalysisJob, caplog: pytest.LogCaptureFixture
+) -> None:
+    generation = _generation(
+        Generator(AnalysisRegion.EVALUATION, RuntimeError("private-user-text"))
+    )
+    results = dict([item async for item in generation.generate(job)])
+
+    assert isinstance(results[AnalysisRegion.EVALUATION], RegionFailure)
+    [record] = [r for r in caplog.records if "GENERATION_FAILED" in r.getMessage()]
+    assert re.search(r"rule=meeting_generation\.\w+:\d+", record.getMessage())
+    assert "private-user-text" not in caplog.text
 
 
 async def test_도착_항목이_없으면_프로젝트_대비_모델을_부르지_않습니다(
