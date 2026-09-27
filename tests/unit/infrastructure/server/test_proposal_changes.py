@@ -188,6 +188,16 @@ async def test_5xx는_다시_시도할_실패입니다() -> None:
         await _operations(feed)
 
 
+async def test_5xx_실패는_상태_코드를_싣습니다() -> None:
+    """격리 로그가 원인을 싣는 자리입니다. 없으면 503 과 500 이 같은 줄로 보입니다."""
+    feed, _ = _feed(_error("INTERNAL"), 503)
+
+    with pytest.raises(LiveRetryableError) as caught:
+        await _operations(feed)
+
+    assert caught.value.status == 503
+
+
 async def test_전송_실패는_다시_시도할_실패입니다() -> None:
     feed, _ = _broken()
 

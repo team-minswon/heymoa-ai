@@ -43,7 +43,9 @@ def read_success[B: BaseModel](
     error_codes: ErrorCodes,
 ) -> B:
     if response.status_code >= 500:
-        raise server_failure_type(f"{path}: server가 일시적으로 실패했습니다")
+        raise server_failure_type(
+            f"{path}: server가 일시적으로 실패했습니다", status=response.status_code
+        )
     if response.status_code != 200:
         code = parse_body(response, path, AppErrorResponse).error.code
         if code not in error_codes.get(response.status_code, frozenset()):

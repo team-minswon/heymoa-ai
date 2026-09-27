@@ -7,7 +7,6 @@
 import asyncio
 import logging
 import time
-from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -25,11 +24,17 @@ from heymoa.application.interfaces.live.feed import (
 )
 from heymoa.application.interfaces.proposal_index import ProposalIndex
 from heymoa.application.policies.runtime import ProposalChangePolicy
+from heymoa.application.services.repeated_failures import (
+    RepeatedFailureLog,
+    level_by_transience,
+)
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
 
 __all__ = ["ProposalChangeService", "FeedNoteReport", "FeedTickReport"]
 
 logger = logging.getLogger(__name__)
+
+_DISCOVERY = "discovery"
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,10 +83,22 @@ class ProposalChangeService:
         self._progress = progress
         self._index = index
         self._enabled = enabled
-        self._repeated: OrderedDict[str, str] = OrderedDict()
         self._policy = feed_policy
-        self._max_suppressed = feed_policy.max_suppressed
         self._monotonic = monotonic
+        self._isolated = RepeatedFailureLog(
+            logger,
+            "명제 변경 피드 소비를 격리했습니다",
+            level_of=level_by_transience,
+            monotonic=monotonic,
+            max_keys=feed_policy.max_suppressed,
+        )
+        # 활성 회의 목록은 우리 DB 라 처음엔 일시 장애로 봅니다. 이어지면 60초에 올라갑니다.
+        self._discovery = RepeatedFailureLog(
+            logger,
+            "명제 변경 피드가 활성 회의를 못 읽었습니다",
+            level_of=lambda _: logging.WARNING,
+            monotonic=monotonic,
+        )
 
     async def tick(self) -> FeedTickReport:
         if not self._enabled:
@@ -90,9 +107,12 @@ class ProposalChangeService:
         try:
             positions = await self._progress.load_active_positions()
         except Exception as error:  # noqa: BLE001
+            self._discovery.record(_DISCOVERY, error)
             return FeedTickReport(
                 discovery_error_type=type(error).__name__, elapsed_ms=self._elapsed(started)
             )
+        self._discovery.clear(_DISCOVERY)
+        self._isolated.retain(str(position.note_id) for position in positions)
         # **회의를 동시에 돕니다.** 차례로 돌면 한 회의의 임베딩 왕복이 뒤 회의의 커서
         # 전진을 전부 막습니다. 상한은 provider 429 를 피하는 값입니다.
         slots = asyncio.Semaphore(self._policy.max_concurrency)
@@ -117,7 +137,7 @@ class ProposalChangeService:
         try:
             return await self._drain_note(position)
         except Exception as error:  # noqa: BLE001
-            self._log_isolated(position.note_id, error)
+            self._record_isolated(position.note_id, error)
             return _failed_report(position, error)
 
     async def _drain_note(self, position: FeedPosition) -> FeedNoteReport:
@@ -140,9 +160,9 @@ class ProposalChangeService:
             # 조용히 쌓습니다. 이 lane 을 되살리는 경로는 없습니다 — 배포로만 풀립니다.
             return await self._block_lane(position, LaneStatus.BLOCKED_CONTRACT, error)
         except Exception as error:  # noqa: BLE001 — 일시 실패는 다음 주기가 다시 받습니다
-            self._log_isolated(position.note_id, error)
+            self._record_isolated(position.note_id, error)
             return _failed_report(position, error)
-        self._repeated.pop(str(position.note_id), None)
+        self._isolated.clear(str(position.note_id))
         return report
 
     async def _block_lane(
@@ -159,7 +179,7 @@ class ProposalChangeService:
         await self._progress.block_lane(position.note_id, status, error_type)
         # 앞선 일시 실패가 남긴 억제 항목을 버립니다. 성공 경로의 pop 을 못 만나는 자리라
         # 안 지우면 그 항목이 프로세스 수명 동안 남습니다.
-        self._repeated.pop(str(position.note_id), None)
+        self._isolated.clear(str(position.note_id))
         return _failed_report(position, error)
 
     async def _drain_pages(self, position: FeedPosition) -> FeedNoteReport:
@@ -205,20 +225,9 @@ class ProposalChangeService:
         if revisions:
             await self._index.upsert_proposals(note_id, revisions)
 
-    def _log_isolated(self, note_id: Tsid, error: Exception) -> None:
-        """처음과 유형이 바뀔 때만 냅니다. 개수는 주기 보고가 들고 있습니다."""
-        error_type = type(error).__name__
+    def _record_isolated(self, note_id: Tsid, error: Exception) -> None:
         note = str(note_id)
-        if self._repeated.get(note) == error_type:
-            return
-        self._repeated[note] = error_type
-        while len(self._repeated) > self._max_suppressed:
-            self._repeated.popitem(last=False)
-        logger.error(
-            "명제 변경 피드 소비를 격리했습니다: error_type=%s",
-            error_type,
-            extra={"note_id": note},
-        )
+        self._isolated.record(note, error, note_id=note)
 
 
 def _failed_report(position: FeedPosition, error: Exception) -> FeedNoteReport:

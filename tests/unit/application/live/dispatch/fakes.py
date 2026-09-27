@@ -1,4 +1,5 @@
 # ruff: noqa: F403, F405, I001
+from collections.abc import Callable
 from contextlib import AbstractContextManager
 
 from anyio import CancelScope, fail_after
@@ -166,7 +167,7 @@ def _service(
     writer: ApplyRequestWriter | None = None,
     repository: LiveProgressRepository | None = None,
     clock: _Clock | None = None,
-    monotonic: _Monotonic | None = None,
+    monotonic: Callable[[], float] | None = None,
     run_keys: _RunKeys | None = None,
     deadlines: Deadline | None = None,
     reconcile_deadlines: Deadline | None = None,
