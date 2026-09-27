@@ -157,6 +157,11 @@ def test_근거_네_개를_세_개로_자르지_않습니다(meeting: MeetingInp
     assert resolve_citations(meeting, (1, 2, 3, 4)) == tuple(item.id for item in meeting.utterances)
 
 
+def test_같은_근거_번호를_두_번_내면_처음_순서대로_한_번만_남깁니다(meeting: MeetingInput) -> None:
+    ids = [item.id for item in meeting.utterances]
+    assert resolve_citations(meeting, (2, 1, 2, 1)) == (ids[1], ids[0])
+
+
 def test_동일_관계만_중복_제거합니다(meeting: MeetingInput) -> None:
     item = draft()
     assert screened(meeting, item, item).relations == (resolved(meeting, item),)
