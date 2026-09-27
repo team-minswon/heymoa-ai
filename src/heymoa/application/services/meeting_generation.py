@@ -1,5 +1,8 @@
 import logging
+import traceback
 from collections.abc import AsyncGenerator, Awaitable, Callable
+
+from pydantic import ValidationError
 
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
 from heymoa.application.dto.meeting_analysis.result import (
@@ -243,22 +246,59 @@ class MeetingGeneration:
             return RegionFailure("GENERATION_TIMEOUT", "영역 생성 제한 시간을 넘었습니다.")
         except ValueError as error:
             logger.warning(
-                "회의 영역 출력 거절: run_id=%s region=%s stage=%s error_type=INVALID_OUTPUT exception_type=%s",
+                "회의 영역 출력 거절: run_id=%s region=%s stage=%s error_type=INVALID_OUTPUT "
+                "exception_type=%s%s rule=%s",
                 job.run_id,
                 region.value,
                 stage,
                 type(error).__name__,
+                _fields(error),
+                _raise_site(error),
             )
             return RegionFailure("INVALID_OUTPUT", "영역 출력 검증에 실패했습니다.")
         except Exception as error:
             logger.warning(
-                "회의 영역 실패: run_id=%s region=%s stage=%s error_type=GENERATION_FAILED exception_type=%s",
+                "회의 영역 실패: run_id=%s region=%s stage=%s error_type=GENERATION_FAILED "
+                "exception_type=%s rule=%s",
                 job.run_id,
                 region.value,
                 stage,
                 type(error).__name__,
+                _raise_site(error),
             )
             return RegionFailure("GENERATION_FAILED", "영역을 생성하지 못했습니다.")
+
+
+def _raise_site(error: BaseException) -> str:
+    """어느 규칙에 걸렸는지를 예외가 난 코드 위치로 남깁니다. 안쪽 두 프레임이라 공용 검사의 호출자도 보입니다.
+
+    메시지는 싣지 않습니다. 우리가 내는 메시지는 규칙 문장이지만 `date.fromisoformat`·`int` 같은 표준
+    라이브러리의 `ValueError` 와 `ValidationError` 는 거절한 모델 출력을 메시지에 그대로 담습니다.
+    """
+    sites = [
+        f"{frame.f_globals['__name__'].rsplit('.', 1)[-1]}.{frame.f_code.co_name}:{line}"
+        for frame, line in traceback.walk_tb(error.__traceback__)
+        if str(frame.f_globals.get("__name__", "")).startswith("heymoa.")
+    ]
+    return ">".join(sites[-2:]) or "unknown"
+
+
+def _fields(error: ValueError) -> str:
+    """스키마 거절은 위치가 모두 `model_validate` 라, 걸린 필드와 오류 종류를 더합니다. 입력 값은 뺍니다.
+
+    `extra_forbidden` 의 마지막 위치는 모델이 지어낸 키라 모델 출력 본문일 수 있어 가립니다. 출력 스키마에
+    dict 필드가 없어 입력에서 온 위치는 그것뿐입니다.
+    """
+    if not isinstance(error, ValidationError):
+        return ""
+    failures = error.errors(include_url=False, include_context=False, include_input=False)
+    return " fields=" + ",".join(_field(item["loc"], item["type"]) for item in failures[:5])
+
+
+def _field(loc: tuple[int | str, ...], kind: str) -> str:
+    if kind == "extra_forbidden":
+        loc = (*loc[:-1], "?")
+    return f"{'.'.join(map(str, loc))}:{kind}"
 
 
 def _is_empty(job: MeetingAnalysisJob) -> bool:
