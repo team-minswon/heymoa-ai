@@ -52,13 +52,15 @@ class FeedNoteReport:
     error_type: str | None = None
     lock_missed: bool = False
     """다른 인스턴스가 이 회의를 받고 있어 건너뛰었습니다. 실패가 아닙니다."""
+    embedding_pending: bool = False
+    """임베딩이 아직 없는 행이 남았습니다. 채운 개수가 0 이어도 빈 회의가 아닙니다."""
 
     @property
     def is_idle(self) -> bool:
         """다 받았는데 새 것이 없었습니다. 실패와 건너뜀은 비었다고 세지 않습니다."""
         return (
             self.drain_completed
-            and not (self.drained or self.embedded or self.abandoned)
+            and not (self.drained or self.embedded or self.abandoned or self.embedding_pending)
             and self.error_type is None
             and not self.lock_missed
         )
@@ -242,6 +244,7 @@ class ProposalChangeService:
             fill.abandoned,
             drain_completed=completed,
             backfilled=position.cursor is None,
+            embedding_pending=fill.pending,
         )
 
     async def _index_page(self, note_id: Tsid, page: ProposalChangePage) -> None:

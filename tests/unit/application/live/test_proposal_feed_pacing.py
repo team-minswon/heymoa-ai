@@ -74,11 +74,14 @@ class _Progress(LiveFeedProgress):
 
 
 class _Index(ProposalIndex):
+    def __init__(self, *, pending: bool = False) -> None:
+        self._pending = pending
+
     async def upsert_proposals(self, note_id: Tsid, revisions: Sequence[FeedRevision]) -> None:
         return None
 
     async def fill_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFill:
-        return EmbeddingFill(0, pending=False)
+        return EmbeddingFill(0, pending=self._pending)
 
 
 class _Keys(SingleFlight):
@@ -112,11 +115,12 @@ def _service(
     running: SingleFlight | None = None,
     *,
     max_idle_skips: int = 11,
+    index: _Index | None = None,
 ) -> ProposalChangeService:
     return ProposalChangeService(
         feed,
         progress,
-        _Index(),
+        index or _Index(),
         running=running or Running(),
         feed_policy=FEED.model_copy(update={"max_idle_skips": max_idle_skips}),
     )
@@ -294,3 +298,12 @@ async def test_목록에서_빠졌다_돌아온_회의는_처음부터_셉니다
     progress.positions = [FeedPosition(NOTE, "9")]
 
     assert await _polls(service, feed, 1) == [1]
+
+
+async def test_임베딩이_남아_있으면_건너뛰지_않습니다() -> None:
+    """**채운 개수가 0 이어도 빈 회의가 아닙니다.** provider 가 빈 응답을 돌려준 판이라,
+    건너뛰면 회복한 뒤에도 그 회의의 벡터와 동결이 60초씩 밀립니다."""
+    feed = _Feed()
+    service = _service(feed, _Progress(FeedPosition(NOTE, "9")), index=_Index(pending=True))
+
+    assert await _polls(service, feed, 3) == [1, 1, 1]

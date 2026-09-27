@@ -120,7 +120,6 @@ async def test_받던_인스턴스가_배포로_취소되면_잠금이_풀려_�
     await feed.entered.wait()
     first.cancel()
     await asyncio.gather(first, return_exceptions=True)
-    await engines[0].dispose()
     feed.release.set()
 
     report = await _instance(engines[1], feed).tick()
