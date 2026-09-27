@@ -196,8 +196,8 @@ async def test_관계_정의가_바뀌어도_보관_본문은_그대로입니다
             "contexts": [],
             "executes": [
                 {
-                    "decision": 1,
-                    "action_item": 1,
+                    "decision": "D1",
+                    "action_item": "T1",
                     "judgment": "PROPOSED",
                     "reason": "결정의 실행입니다.",
                     "citations": [1],

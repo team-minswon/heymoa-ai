@@ -103,7 +103,7 @@ def test_철회한_명제를_끝점으로_쓴_관계만_버리고_나머지는_�
 @pytest.mark.parametrize(
     "broken,why",
     [
-        (draft(source="D9"), "명제 번호"),
+        (draft(source="D9"), "명제 D9"),
         (draft(source="X1"), "종류 글자"),
         (draft(citations=(999,)), "근거 번호"),
         (draft(citations=()), "전사 근거"),
@@ -135,6 +135,12 @@ def test_표_밖_라벨을_거절합니다(meeting: MeetingInput, label: str) ->
     """종류 글자가 표를 고르고 번호가 항목을 고릅니다. 둘 중 하나라도 어긋나면 그 명제는 없습니다."""
     with pytest.raises(ValueError):
         resolve_label(meeting, label)
+
+
+def test_표_밖_라벨의_사유에_그_라벨과_그_종류_표의_크기가_남습니다(meeting: MeetingInput) -> None:
+    """운영 로그만으로 모델이 어느 칸에 어떤 번호를 냈는지 가릴 수 있어야 합니다(APP-732)."""
+    with pytest.raises(ValueError, match=r"^명제 D3 이 모델 입력에 없습니다\(DECISION 2개\)$"):
+        resolve_label(meeting, "D3")
 
 
 def test_라벨은_종류마다_따로_매겨집니다(meeting: MeetingInput) -> None:

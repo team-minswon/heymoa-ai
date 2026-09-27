@@ -1,10 +1,10 @@
 """회의 관계·평가의 구조화 출력입니다.
 
-관계는 종류별 목록이고 각 목록의 칸 이름이 곧 끝점의 종류와 방향입니다. `executes` 의 `decision`·
-`action_item` 처럼 종류가 하나인 칸은 그 종류 표의 번호(int)를 받고, 여러 종류를 받는 칸(`member`·
-`target`)은 종류 글자가 붙은 라벨(`D1`)을 받습니다. 그래서 방향이 뒤집힌 관계, 종류가 맞지 않는
-끝점, 잘못 옮겨 적은 revision 이 출력에 존재하지 않습니다(APP-579). 어느 칸이 어느 종류인지는
-`SOURCE_KINDS`·`TARGET_KINDS` 가 domain 정의와 같은지 테스트가 봅니다.
+관계는 종류별 목록이고 각 목록의 칸 이름이 곧 끝점의 종류와 방향입니다(APP-579). 모든 끝점 칸은
+입력에 보인 라벨(`D1`)을 그대로 받습니다. 종류가 하나인 칸도 맨 번호(int)를 받지 않는 것은, 번호만
+받으면 다른 종류의 번호를 넣어도 그 칸 종류의 표 밖 번호로만 보여 운영 로그에서 모델 착오와 번호
+체계 어긋남을 가를 수 없었기 때문입니다(APP-732). 라벨이면 종류 글자가 남아 선별의 종류 검사가
+잡습니다. 어느 칸이 어느 종류인지는 `SOURCE_KINDS`·`TARGET_KINDS` 가 domain 정의와 같은지 테스트가 봅니다.
 
 enum 필드에 `Field(description=…)` 을 달지 않습니다 — `$ref` 옆 키워드는 게이트웨이의 strict
 JSON schema 가 거절합니다. 설명은 클래스 docstring(object description)에 둡니다.
@@ -24,11 +24,7 @@ from heymoa.application.dto.meeting_analysis.result import (
     RelationDraft,
     RelationDrafts,
 )
-from heymoa.application.services.meeting_references import (
-    KIND_PREFIXES,
-    resolve_citations,
-    resolve_label,
-)
+from heymoa.application.services.meeting_references import resolve_citations, resolve_label
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 from heymoa.domain.value_objects.proposal import ProposalKind
 
@@ -60,7 +56,7 @@ class LinkOutput(BaseModel):
     citations: list[StrictInt]
 
     def endpoints(self) -> tuple[str, str]:
-        """끝점 라벨입니다. 종류가 하나인 칸은 번호에 종류 글자를 붙이고, 라벨 칸은 그대로 옮깁니다."""
+        """끝점 라벨을 그대로 옮깁니다. 칸과 종류가 맞는지는 선별이 봅니다."""
         raise NotImplementedError
 
     def to_draft(self) -> RelationDraft:
@@ -70,23 +66,17 @@ class LinkOutput(BaseModel):
         )
 
 
-def _label(kind: ProposalKind, number: int) -> str:
-    return f"{KIND_PREFIXES[kind]}{number}"
-
-
 class ExecutesOutput(LinkOutput):
     """실행으로 구체화: 결정 → 할 일."""
 
     KIND = MeetingRelationKind.EXECUTES
     SOURCE_KINDS = frozenset({ProposalKind.DECISION})
     TARGET_KINDS = frozenset({ProposalKind.ACTION_ITEM})
-    decision: StrictInt = Field(description="결정 D# 의 번호")
-    action_item: StrictInt = Field(description="할 일 T# 의 번호")
+    decision: StrictStr = Field(description="결정 D# 의 라벨")
+    action_item: StrictStr = Field(description="할 일 T# 의 라벨")
 
     def endpoints(self) -> tuple[str, str]:
-        return _label(ProposalKind.DECISION, self.decision), _label(
-            ProposalKind.ACTION_ITEM, self.action_item
-        )
+        return self.decision, self.action_item
 
 
 class BackgroundOutput(LinkOutput):
@@ -95,11 +85,11 @@ class BackgroundOutput(LinkOutput):
     KIND = MeetingRelationKind.BACKGROUND
     SOURCE_KINDS = frozenset({ProposalKind.ISSUE})
     TARGET_KINDS = frozenset({ProposalKind.DECISION})
-    issue: StrictInt = Field(description="이슈 I# 의 번호")
-    decision: StrictInt = Field(description="결정 D# 의 번호")
+    issue: StrictStr = Field(description="이슈 I# 의 라벨")
+    decision: StrictStr = Field(description="결정 D# 의 라벨")
 
     def endpoints(self) -> tuple[str, str]:
-        return _label(ProposalKind.ISSUE, self.issue), _label(ProposalKind.DECISION, self.decision)
+        return self.issue, self.decision
 
 
 class ResolvesOutput(LinkOutput):
@@ -108,11 +98,11 @@ class ResolvesOutput(LinkOutput):
     KIND = MeetingRelationKind.RESOLVES
     SOURCE_KINDS = frozenset({ProposalKind.DECISION})
     TARGET_KINDS = frozenset({ProposalKind.ISSUE, ProposalKind.QUESTION})
-    decision: StrictInt = Field(description="결정 D# 의 번호")
+    decision: StrictStr = Field(description="결정 D# 의 라벨")
     target: StrictStr = Field(description="해결하는 이슈 I# 또는 답하는 질문 Q# 의 라벨")
 
     def endpoints(self) -> tuple[str, str]:
-        return _label(ProposalKind.DECISION, self.decision), self.target
+        return self.decision, self.target
 
 
 class ExplainsOutput(LinkOutput):
@@ -121,11 +111,11 @@ class ExplainsOutput(LinkOutput):
     KIND = MeetingRelationKind.EXPLAINS
     SOURCE_KINDS = frozenset({ProposalKind.INSIGHT})
     TARGET_KINDS = frozenset({ProposalKind.ISSUE, ProposalKind.QUESTION})
-    insight: StrictInt = Field(description="인사이트 N# 의 번호")
+    insight: StrictStr = Field(description="인사이트 N# 의 라벨")
     target: StrictStr = Field(description="원인을 설명하는 이슈 I# 또는 답하는 질문 Q# 의 라벨")
 
     def endpoints(self) -> tuple[str, str]:
-        return _label(ProposalKind.INSIGHT, self.insight), self.target
+        return self.insight, self.target
 
 
 class RespondsToOutput(LinkOutput):
@@ -134,13 +124,11 @@ class RespondsToOutput(LinkOutput):
     KIND = MeetingRelationKind.RESPONDS_TO
     SOURCE_KINDS = frozenset({ProposalKind.ISSUE})
     TARGET_KINDS = frozenset({ProposalKind.ACTION_ITEM})
-    issue: StrictInt = Field(description="이슈 I# 의 번호")
-    action_item: StrictInt = Field(description="할 일 T# 의 번호")
+    issue: StrictStr = Field(description="이슈 I# 의 라벨")
+    action_item: StrictStr = Field(description="할 일 T# 의 라벨")
 
     def endpoints(self) -> tuple[str, str]:
-        return _label(ProposalKind.ISSUE, self.issue), _label(
-            ProposalKind.ACTION_ITEM, self.action_item
-        )
+        return self.issue, self.action_item
 
 
 class BelongsToOutput(LinkOutput):
@@ -150,10 +138,10 @@ class BelongsToOutput(LinkOutput):
     SOURCE_KINDS = frozenset(ProposalKind) - {ProposalKind.AGENDA}
     TARGET_KINDS = frozenset({ProposalKind.AGENDA})
     member: StrictStr = Field(description="안건에 속하는 명제. " + _LABEL)
-    agenda: StrictInt = Field(description="안건 A# 의 번호")
+    agenda: StrictStr = Field(description="안건 A# 의 라벨")
 
     def endpoints(self) -> tuple[str, str]:
-        return self.member, _label(ProposalKind.AGENDA, self.agenda)
+        return self.member, self.agenda
 
 
 class ReportsProgressOutput(LinkOutput):
@@ -162,11 +150,11 @@ class ReportsProgressOutput(LinkOutput):
     KIND = MeetingRelationKind.REPORTS_PROGRESS
     SOURCE_KINDS = frozenset({ProposalKind.STATUS_REPORT})
     TARGET_KINDS = frozenset({ProposalKind.DECISION, ProposalKind.ACTION_ITEM, ProposalKind.ISSUE})
-    status_report: StrictInt = Field(description="현황 S# 의 번호")
+    status_report: StrictStr = Field(description="현황 S# 의 라벨")
     target: StrictStr = Field(description="진행을 보고하는 대상. 결정 D#·할 일 T#·이슈 I# 의 라벨")
 
     def endpoints(self) -> tuple[str, str]:
-        return _label(ProposalKind.STATUS_REPORT, self.status_report), self.target
+        return self.status_report, self.target
 
 
 class SupportsDecisionOutput(LinkOutput):
@@ -175,13 +163,11 @@ class SupportsDecisionOutput(LinkOutput):
     KIND = MeetingRelationKind.SUPPORTS_DECISION
     SOURCE_KINDS = frozenset({ProposalKind.INSIGHT})
     TARGET_KINDS = frozenset({ProposalKind.DECISION})
-    insight: StrictInt = Field(description="인사이트 N# 의 번호")
-    decision: StrictInt = Field(description="결정 D# 의 번호")
+    insight: StrictStr = Field(description="인사이트 N# 의 라벨")
+    decision: StrictStr = Field(description="결정 D# 의 라벨")
 
     def endpoints(self) -> tuple[str, str]:
-        return _label(ProposalKind.INSIGHT, self.insight), _label(
-            ProposalKind.DECISION, self.decision
-        )
+        return self.insight, self.decision
 
 
 class RelationOutput(BaseModel):

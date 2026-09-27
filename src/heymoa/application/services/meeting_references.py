@@ -73,7 +73,12 @@ def resolve_label(inputs: MeetingInput, label: str) -> ProposalReference:
     kind = _KIND_BY_PREFIX.get(label[:1].upper()) if label else None
     if kind is None:
         raise ValueError("명제 라벨은 종류 글자로 시작해야 합니다")
-    return proposal_tables(inputs)[kind].require_item(label, "명제")
+    table = proposal_tables(inputs)[kind]
+    found = table.item_at(label)
+    if found is None:
+        # 라벨은 모델이 지은 글자라 로그 한 줄을 넘지 않게 자릅니다.
+        raise ValueError(f"명제 {label[:12]} 이 모델 입력에 없습니다({kind} {len(table)}개)")
+    return found
 
 
 def resolve_slot(inputs: MeetingInput, kind: ProposalKind, number: int) -> ProposalReference:
