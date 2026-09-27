@@ -649,13 +649,37 @@ async def test_격리_로그에_감싼_원인의_이름을_싣습니다(caplog: 
     assert "cause=ConnectionRefusedError" in caplog.text
 
 
-async def test_60초_이어진_일시_실패는_ERROR를_한_번_냅니다(caplog: Any) -> None:
+async def test_60초_이어진_일시_실패는_60초에_ERROR를_한_번_냅니다(caplog: Any) -> None:
     """**접기만 하면 지속 장애가 WARNING 한 줄로 묻힙니다.** 5초 주기로 12번째 실패입니다."""
     clock = _Clock()
-    feed = _ScriptedFeed([LiveRetryableError("server 5xx", status=503) for _ in range(5)])
+    feed = _ScriptedFeed([LiveRetryableError("server 5xx", status=503) for _ in range(6)])
+    service = _clocked(feed, _FakeCursors([FeedPosition(NOTE, None)]), clock)
+    escalated = []
+
+    with caplog.at_level(logging.DEBUG):
+        for second in (0, 55, 59.9, 60, 65, 120):
+            clock.now = second
+            caplog.clear()
+            await service.tick()
+            if logging.ERROR in _levels(caplog, ISOLATED):
+                escalated.append(second)
+
+    assert escalated == [60]
+
+
+class _DriverTimeoutError(Exception):
+    """드라이버가 정의한 같은 이름의 예외입니다. 일시 실패 분류 밖입니다."""
+
+
+_DriverTimeoutError.__name__ = "TimeoutError"
+
+
+async def test_이름만_같은_다른_예외는_유형이_바뀐_것입니다(caplog: Any) -> None:
+    clock = _Clock()
+    feed = _ScriptedFeed([TimeoutError(), _DriverTimeoutError()])
     service = _clocked(feed, _FakeCursors([FeedPosition(NOTE, None)]), clock)
 
-    await _tick_at(service, clock, caplog, 0, 55, 60, 65, 120)
+    await _tick_at(service, clock, caplog, 0, 5)
 
     assert _levels(caplog, ISOLATED) == [logging.WARNING, logging.ERROR]
 

@@ -157,7 +157,9 @@ class LiveDispatchService:
         if discovered is None:
             return DispatchTickReport(discovery_blocked=True)
         candidates = discovered.notes
-        self._isolated.retain(str(candidate.note_id) for candidate in candidates)
+        # 목록을 못 읽은 tick 은 회의가 빠진 것이 아닙니다.
+        if discovered.error_type is None:
+            self._isolated.retain(str(candidate.note_id) for candidate in candidates)
         reports: list[DispatchNoteReport | None] = [None] * len(candidates)
         cancelled: list[BaseException] = []
         try:
@@ -203,9 +205,9 @@ class LiveDispatchService:
                             report = await self._tick_note(candidate, timings)
                         else:
                             report = DispatchNoteReport(candidate.note_id, lock_missed=True)
-            # 한 번 지나갔으면 다음 실패는 다시 냅니다. 남이 잠금을 잡은 tick 은 지나간 것이
-            # 아닙니다 — 거기서 풀면 인스턴스가 둘일 때 이어진 실패가 60초를 못 채웁니다.
-            if not report.lock_missed:
+            # 한 번 지나갔으면 다음 실패는 다시 냅니다. 남이 잠금을 잡았거나 실패 보고로 끝난
+            # tick 은 지나간 것이 아닙니다 — 거기서 풀면 이어진 실패가 60초를 못 채웁니다.
+            if not report.lock_missed and report.error_type is None:
                 self._isolated.clear(str(candidate.note_id))
         except anyio.get_cancelled_exc_class() as error:
             cancelled.append(error)

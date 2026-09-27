@@ -24,7 +24,7 @@ def level_by_transience(error: Exception) -> int:
 
 @dataclass(slots=True)
 class _Streak:
-    error_type: str
+    error_type: type[Exception]
     since: float
     escalated: bool
 
@@ -54,7 +54,7 @@ class RepeatedFailureLog:
 
     def record(self, key: str, error: Exception, **extra: str) -> None:
         now = self._monotonic()
-        error_type = type(error).__name__
+        error_type = type(error)
         streak = self._streaks.get(key)
         if streak is None:
             level = self._level_of(error)
@@ -84,7 +84,7 @@ class RepeatedFailureLog:
             del self._streaks[key]
 
     def _evict(self) -> None:
-        # 밀려난 키는 다음 실패를 한 번 더 낼 뿐입니다.
+        # 밀려난 키는 다음 실패를 새 실패로 냅니다. 상한만큼 회의가 동시에 실패하는 규모에선 승격도 못 합니다.
         while self._max_keys is not None and len(self._streaks) > self._max_keys:
             self._streaks.popitem(last=False)
 
