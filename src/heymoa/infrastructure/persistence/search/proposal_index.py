@@ -374,6 +374,8 @@ def _upsert_statement() -> Any:
                 "ELSE candidate_index.metadata - 'embedding_abandoned' END"
             ),
         },
+        # 늦게 닿은 낡은 판이 최신 본문과 산 벡터를 덮지 않습니다. 같은 판은 다시 써도 같습니다.
+        where=text("candidate_index.revision <= excluded.revision"),
     )
 
 
@@ -386,7 +388,7 @@ def _proposal_values(note_id: Tsid, revision: FeedRevision) -> dict[str, Any]:
         "embedding": None,
         "embedding_model": None,
         "embedding_status": EmbeddingStatus.PENDING,
-        # 되돌린 옛 앱이 읽는 칸입니다 (`deploy/README.md` 되돌린 앱과의 호환).
+        # 되돌린 옛 앱이 읽는 칸이고, 위 upsert 가 판 역행을 막는 데도 씁니다.
         "revision": revision.revision,
         "kind": revision.kind.value,
         "status": revision.status.value,

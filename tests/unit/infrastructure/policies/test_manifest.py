@@ -275,6 +275,7 @@ def test_계약_상한을_넘는_피드_페이지는_거절한다() -> None:
             max_pages=5,
             embedding_batch=64,
             max_concurrency=4,
+            max_idle_skips=11,
             max_suppressed=256,
         )
 
@@ -287,6 +288,7 @@ def test_계약_상한과_같은_피드_페이지는_받는다() -> None:
         max_pages=5,
         embedding_batch=64,
         max_concurrency=4,
+        max_idle_skips=11,
         max_suppressed=256,
     )
 

@@ -9,7 +9,7 @@ from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.interfaces.meeting_analysis import ProjectRelationTargets
 from heymoa.application.interfaces.transcript_search import TranscriptIndex, TranscriptSearch
-from heymoa.application.policies.runtime import DatabasePolicy, LiveLanePolicy
+from heymoa.application.policies.runtime import DatabasePolicy, ProposalChangePolicy
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.knowledge_graph import GraphRetriever
 from heymoa.application.services.limited_single_flight import LimitedSingleFlight
@@ -111,7 +111,9 @@ def live_dispatch(
         PgSingleFlight(engine),
         PgTranscriptUnits(session_factory),
         lane=lane,
-        max_concurrency=_live_concurrency(lane, policies.database, database_capacity),
+        max_concurrency=_pool_capped(
+            "실시간", lane.max_concurrency, policies.database, database_capacity
+        ),
     )
     return LiveDispatchWorker(
         service,
@@ -132,7 +134,8 @@ def proposal_changes(
             build_embeddings_source(settings, policies),
             policies.indexing.revival_batches,
         ),
-        feed_policy=policies.candidate_feed,
+        running=PgSingleFlight(engine),
+        feed_policy=_feed_policy(policies, settings.database.capacity),
     )
     return ProposalChangeWorker(
         service,
@@ -169,7 +172,14 @@ def build_chat(
     return ChatMessageService(runner, PgTurnLock(engine))
 
 
-def _live_concurrency(lane: LiveLanePolicy, pool: DatabasePolicy, capacity: int) -> int:
+def _feed_policy(policies: Policies, capacity: int) -> ProposalChangePolicy:
+    """피드도 회의마다 잠금 연결을 쥐고 그 안에서 연결을 하나 더 씁니다. 실시간과 같은 몫으로 자릅니다."""
+    feed = policies.candidate_feed
+    capped = _pool_capped("명제 변경 피드", feed.max_concurrency, policies.database, capacity)
+    return feed.model_copy(update={"max_concurrency": capped})
+
+
+def _pool_capped(lane: str, configured: int, pool: DatabasePolicy, capacity: int) -> int:
     """**설정이 풀의 몫보다 크면 상한이 아무것도 안 막습니다.**
 
     회의들이 lock 으로 풀을 다 먹고, 그 다음 원장 쓰기가 커넥션을 기다리는데 그 쓰기가
@@ -180,11 +190,12 @@ def _live_concurrency(lane: LiveLanePolicy, pool: DatabasePolicy, capacity: int)
     것은 풀 설정의 문제이고, 그쪽은 커넥션 대기로 드러납니다.
     """
     safe = max(1, capacity // pool.live_pool_share)
-    if lane.max_concurrency <= safe:
-        return lane.max_concurrency
+    if configured <= safe:
+        return configured
     logger.warning(
-        "실시간 동시 실행 상한을 커넥션 풀에 맞춰 낮춥니다: configured=%d capped=%d pool=%d",
-        lane.max_concurrency,
+        "%s 동시 실행 상한을 커넥션 풀에 맞춰 낮춥니다: configured=%d capped=%d pool=%d",
+        lane,
+        configured,
         safe,
         capacity,
     )

@@ -38,6 +38,7 @@ from heymoa.domain.value_objects.change import CitationRole
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.infrastructure.policies.loading import load_policies
+from tests.doubles.ports import Running
 
 NOTE = parse_tsid("0K9GVJT2C4Q2A")
 CANDIDATE = parse_tsid("0K9GVJT2C4Q2B")
@@ -115,9 +116,10 @@ class _FakeCursors(LiveFeedProgress):
     async def load_active_positions(self) -> tuple[FeedPosition, ...]:
         return tuple(self.positions)
 
-    async def save_cursor(self, note_id: Tsid, cursor: str) -> None:
+    async def save_cursor(self, note_id: Tsid, cursor: str, *, previous: str | None) -> bool:
         self.events.append(f"save:{cursor}")
         self.saved.append((note_id, cursor))
+        return True
 
 
 class _FakeIndex(ProposalIndex):
@@ -166,7 +168,9 @@ PAGE_LIMIT = FEED.page_limit
 def _service(
     feed: _ScriptedFeed, cursors: _FakeCursors, index: _FakeIndex | None = None
 ) -> ProposalChangeService:
-    return ProposalChangeService(feed, cursors, index or _FakeIndex(), feed_policy=FEED)
+    return ProposalChangeService(
+        feed, cursors, index or _FakeIndex(), running=Running(), feed_policy=FEED
+    )
 
 
 async def test_커서가_없으면_처음부터_받습니다() -> None:
@@ -400,6 +404,7 @@ async def test_주기_소요를_보고합니다() -> None:
         _ScriptedFeed([_page("1")]),
         _FakeCursors([FeedPosition(NOTE, None)]),
         _FakeIndex(),
+        running=Running(),
         feed_policy=FEED,
         monotonic=lambda: next(clock),
     )
@@ -516,6 +521,7 @@ async def test_상한을_넘은_억제_항목은_오래된_것부터_버립니�
         _ScriptedFeed([LiveRetryableError("5xx") for _ in range(6)]),
         _FakeCursors(notes),
         _FakeIndex(),
+        running=Running(),
         feed_policy=FEED.model_copy(update={"max_suppressed": 2}),
     )
 
@@ -553,7 +559,9 @@ async def test_회의를_동시에_받되_상한을_넘지_않습니다() -> Non
     cursors = _FakeCursors(positions)
     policy = FEED.model_copy(update={"max_concurrency": 2})
 
-    await ProposalChangeService(feed, cursors, _FakeIndex(), feed_policy=policy).tick()
+    await ProposalChangeService(
+        feed, cursors, _FakeIndex(), running=Running(), feed_policy=policy
+    ).tick()
 
     assert feed.peak == 2
 
