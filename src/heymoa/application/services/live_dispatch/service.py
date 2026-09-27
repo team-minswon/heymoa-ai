@@ -61,6 +61,10 @@ from heymoa.application.services.live_dispatch.validation import (
     validate_discovery,
     validate_page,
 )
+from heymoa.application.services.repeated_failures import (
+    RepeatedFailureLog,
+    level_by_transience,
+)
 from heymoa.application.services.task_groups import unwrap_error
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 
@@ -117,7 +121,13 @@ class LiveDispatchService:
         self._new_run_key = run_key_factory
         self._enabled = enabled
         self._limiter = anyio.CapacityLimiter(max_concurrency)
-        self._repeated_note_failures: dict[str, str] = {}
+        # 1초마다 도는 루프라 접지 않으면 회의 하나가 하루 86,400줄을 냅니다.
+        self._isolated = RepeatedFailureLog(
+            logger,
+            "실시간 note 처리를 격리했습니다",
+            level_of=level_by_transience,
+            monotonic=monotonic,
+        )
         self._repeated_discovery: str | None = None
         self._executor = AttemptExecutor(
             runs,
@@ -147,6 +157,9 @@ class LiveDispatchService:
         if discovered is None:
             return DispatchTickReport(discovery_blocked=True)
         candidates = discovered.notes
+        # 목록을 못 읽은 tick 은 회의가 빠진 것이 아닙니다.
+        if discovered.error_type is None:
+            self._isolated.retain(str(candidate.note_id) for candidate in candidates)
         reports: list[DispatchNoteReport | None] = [None] * len(candidates)
         cancelled: list[BaseException] = []
         try:
@@ -192,14 +205,16 @@ class LiveDispatchService:
                             report = await self._tick_note(candidate, timings)
                         else:
                             report = DispatchNoteReport(candidate.note_id, lock_missed=True)
-            # 한 번 지나갔으면 다음 실패는 다시 냅니다. 회복이 안 보이면 접은 것이 아니라
-            # 잃은 것이 됩니다.
-            self._repeated_note_failures.pop(str(candidate.note_id), None)
+            # 한 번 지나갔으면 다음 실패는 다시 냅니다. 남이 잠금을 잡았거나 실패 보고로 끝난
+            # tick 은 지나간 것이 아닙니다 — 거기서 풀면 이어진 실패가 60초를 못 채웁니다.
+            if not report.lock_missed and report.error_type is None:
+                self._isolated.clear(str(candidate.note_id))
         except anyio.get_cancelled_exc_class() as error:
             cancelled.append(error)
             raise
         except Exception as error:  # noqa: BLE001
-            self._log_isolated(candidate.note_id, error)
+            note = str(candidate.note_id)
+            self._isolated.record(note, error, note_id=note)
             report = DispatchNoteReport(candidate.note_id, error_type=type(error).__name__)
         reports[index] = replace(report, timings=timings)
 
@@ -220,23 +235,6 @@ class LiveDispatchService:
         # ERROR 로 두면 배포가 곧 경보입니다 (APP-620).
         level = logging.WARNING if isinstance(error, LiveRetryableError) else logging.ERROR
         logger.log(level, "%s: error_type=%s", message, error_type)
-
-    def _log_isolated(self, note_id: Tsid, error: Exception) -> None:
-        """**처음과 유형이 바뀔 때만 냅니다.**
-
-        1초마다 도는 루프라 회의 하나가 계속 같은 실패를 내면 하루 86,400줄입니다.
-        개수는 tick 보고가 들고 있으므로 여기서 접어도 잃는 것이 없습니다.
-        """
-        error_type = type(error).__name__
-        note = str(note_id)
-        if self._repeated_note_failures.get(note) == error_type:
-            return
-        self._repeated_note_failures[note] = error_type
-        logger.error(
-            "실시간 note 처리를 격리했습니다: error_type=%s",
-            error_type,
-            extra={"note_id": note},
-        )
 
     async def _tick_note(
         self, candidate: DiscoveredNote, timings: DispatchTimings

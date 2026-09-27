@@ -149,3 +149,16 @@ def raise_after_statement(
 
     monkeypatch.setattr(AsyncConnection, "scalar", scalar)
     monkeypatch.setattr(AsyncConnection, "execute", execute)
+
+
+def hang_before_statement(monkeypatch: pytest.MonkeyPatch, needle: str) -> None:
+    """문장을 보내기 전에 멈춥니다. 잠금이 아직 서버에 남아 있는 판입니다."""
+    never = asyncio.Event()
+    original_scalar = AsyncConnection.scalar
+
+    async def scalar(connection: AsyncConnection, statement: Any, *args: Any, **kwargs: Any) -> Any:
+        if needle in str(statement):
+            await never.wait()
+        return await original_scalar(connection, statement, *args, **kwargs)
+
+    monkeypatch.setattr(AsyncConnection, "scalar", scalar)

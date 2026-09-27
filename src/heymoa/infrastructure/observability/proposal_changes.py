@@ -66,6 +66,7 @@ class ProposalChangeObserver:
                     "drain_completed": note.drain_completed,
                     "backfilled": note.backfilled,
                     "error_type": error_type,
+                    "lock_missed": note.lock_missed,
                 },
             )
             if note.drained:

@@ -4,6 +4,7 @@
 """
 
 import inspect
+import logging
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Any
@@ -16,6 +17,8 @@ from sqlalchemy.pool import PoolProxiedConnection
 from heymoa.application.interfaces.locking import SingleFlight, TurnLock
 
 __all__ = ["PgSingleFlight", "PgTurnLock"]
+
+logger = logging.getLogger(__name__)
 
 ANALYSIS_SPACE = 1
 TURN_SPACE = 2
@@ -53,6 +56,10 @@ async def _close_driver(driver: Any) -> None:
         await result
 
 
+def _is_driver_closed(driver: Any) -> bool:
+    return getattr(driver, "closed", False) is True
+
+
 async def _discard(
     connection: AsyncConnection,
     raw: PoolProxiedConnection,
@@ -62,7 +69,8 @@ async def _discard(
 ) -> BaseException | None:
     stage = min(deadline, anyio.current_time() + _INVALIDATE_SECONDS)
     _, error = await _bounded(stage, lambda: connection.invalidate(reason))
-    if error is None and connection.invalidated:
+    # invalidate 는 드라이버 close 실패를 삼킵니다. 표식만 보면 잠금을 쥔 세션이 살아남습니다.
+    if error is None and connection.invalidated and _is_driver_closed(driver):
         return None
     detach_error: BaseException | None = None
     try:
@@ -110,6 +118,14 @@ async def _release(
     discard_error = await _discard(connection, raw, driver, failure, deadline)
     if isinstance(failure, anyio.get_cancelled_exc_class()):
         return failure
+    if discard_error is None and isinstance(failure, TimeoutError):
+        # 연결이 닫혔으니 잠금은 PG 가 풀었고, 본문은 자기 세션에서 이미 끝났습니다.
+        logger.warning(
+            "advisory lock 해제 응답이 늦어 연결을 폐기했습니다: space=%s",
+            space,
+            extra={"lock_key": key},
+        )
+        return None
     return discard_error or failure
 
 

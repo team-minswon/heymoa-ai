@@ -119,6 +119,34 @@ async def test_커서를_남기면_다음_주기가_이어_받습니다(
 ) -> None:
     _seed(empty, watermark=2, boundary=None)
 
-    await progress.save_cursor(NOTE, "1024")
+    await progress.save_cursor(NOTE, "1024", previous=None)
 
     assert (await progress.load_active_positions())[0].cursor == "1024"
+
+
+async def test_dispatch_가_어디까지_처리했는지_position에_싣습니다(
+    progress: PgLiveFeedProgress, empty: str
+) -> None:
+    """**피드 행은 apply 가 만듭니다.** 이 값이 오르면 새 행이 있다는 뜻이라 곧바로 묻습니다."""
+    _seed(empty, watermark=7, boundary=None)
+
+    assert (await progress.load_active_positions())[0].watermark == 7
+
+
+async def test_읽은_뒤_남이_옮긴_커서를_되돌리지_않습니다(
+    progress: PgLiveFeedProgress, empty: str
+) -> None:
+    """**잠금이 뚫린 판입니다.** 늦게 끝난 쪽이 앞선 커서를 덮으면 그만큼을 다시 사고 받습니다."""
+    _seed(empty, watermark=2, boundary=None)
+    assert await progress.save_cursor(NOTE, "20", previous=None) is True
+
+    moved = await progress.save_cursor(NOTE, "10", previous=None)
+
+    assert (moved, (await progress.load_active_positions())[0].cursor) == (False, "20")
+
+
+async def test_읽은_커서에서_이어_옮깁니다(progress: PgLiveFeedProgress, empty: str) -> None:
+    _seed(empty, watermark=2, boundary=None)
+    await progress.save_cursor(NOTE, "10", previous=None)
+
+    assert await progress.save_cursor(NOTE, "20", previous="10") is True

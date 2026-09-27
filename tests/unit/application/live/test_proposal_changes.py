@@ -38,6 +38,7 @@ from heymoa.domain.value_objects.change import CitationRole
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.infrastructure.policies.loading import load_policies
+from tests.doubles.ports import Running
 
 NOTE = parse_tsid("0K9GVJT2C4Q2A")
 CANDIDATE = parse_tsid("0K9GVJT2C4Q2B")
@@ -115,9 +116,10 @@ class _FakeCursors(LiveFeedProgress):
     async def load_active_positions(self) -> tuple[FeedPosition, ...]:
         return tuple(self.positions)
 
-    async def save_cursor(self, note_id: Tsid, cursor: str) -> None:
+    async def save_cursor(self, note_id: Tsid, cursor: str, *, previous: str | None) -> bool:
         self.events.append(f"save:{cursor}")
         self.saved.append((note_id, cursor))
+        return True
 
 
 class _FakeIndex(ProposalIndex):
@@ -166,7 +168,9 @@ PAGE_LIMIT = FEED.page_limit
 def _service(
     feed: _ScriptedFeed, cursors: _FakeCursors, index: _FakeIndex | None = None
 ) -> ProposalChangeService:
-    return ProposalChangeService(feed, cursors, index or _FakeIndex(), feed_policy=FEED)
+    return ProposalChangeService(
+        feed, cursors, index or _FakeIndex(), running=Running(), feed_policy=FEED
+    )
 
 
 async def test_커서가_없으면_처음부터_받습니다() -> None:
@@ -400,6 +404,7 @@ async def test_주기_소요를_보고합니다() -> None:
         _ScriptedFeed([_page("1")]),
         _FakeCursors([FeedPosition(NOTE, None)]),
         _FakeIndex(),
+        running=Running(),
         feed_policy=FEED,
         monotonic=lambda: next(clock),
     )
@@ -480,7 +485,7 @@ async def test_차단_전이가_앞선_일시_실패의_억제_항목을_버립�
     await service.tick()
     await service.tick()
     caplog.clear()
-    with caplog.at_level(logging.ERROR):
+    with caplog.at_level(logging.WARNING):
         await service.tick()
 
     assert "명제 변경 피드 소비를 격리했습니다" in caplog.text
@@ -516,12 +521,13 @@ async def test_상한을_넘은_억제_항목은_오래된_것부터_버립니�
         _ScriptedFeed([LiveRetryableError("5xx") for _ in range(6)]),
         _FakeCursors(notes),
         _FakeIndex(),
+        running=Running(),
         feed_policy=FEED.model_copy(update={"max_suppressed": 2}),
     )
 
     await service.tick()
     caplog.clear()
-    with caplog.at_level(logging.ERROR):
+    with caplog.at_level(logging.WARNING):
         await service.tick()
 
     # 담을 자리가 둘인데 회의가 셋이라 매 회차가 서로를 밀어냅니다 — 셋 다 다시 냅니다.
@@ -553,6 +559,182 @@ async def test_회의를_동시에_받되_상한을_넘지_않습니다() -> Non
     cursors = _FakeCursors(positions)
     policy = FEED.model_copy(update={"max_concurrency": 2})
 
-    await ProposalChangeService(feed, cursors, _FakeIndex(), feed_policy=policy).tick()
+    await ProposalChangeService(
+        feed, cursors, _FakeIndex(), running=Running(), feed_policy=policy
+    ).tick()
 
     assert feed.peak == 2
+
+
+ISOLATED = "명제 변경 피드 소비를 격리했습니다"
+DISCOVERY = "명제 변경 피드가 활성 회의를 못 읽었습니다"
+
+
+class _Clock:
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+class _FlakyDiscovery(_FakeCursors):
+    """대본대로 활성 회의 목록을 못 읽습니다. `True` 면 그 주기에 실패합니다."""
+
+    def __init__(self, failures: Sequence[bool]) -> None:
+        super().__init__([])
+        self._failures = list(failures)
+
+    async def load_active_positions(self) -> tuple[FeedPosition, ...]:
+        if self._failures.pop(0):
+            raise ConnectionRefusedError("DB 연결 거부")
+        return ()
+
+
+def _levels(caplog: Any, message: str) -> list[int]:
+    return [record.levelno for record in caplog.records if message in record.getMessage()]
+
+
+async def _tick_at(
+    service: ProposalChangeService, clock: _Clock, caplog: Any, *seconds: float
+) -> None:
+    with caplog.at_level(logging.DEBUG):
+        for second in seconds:
+            clock.now = second
+            await service.tick()
+
+
+def _clocked(
+    feed: ProposalChangeFeed, cursors: _FakeCursors, clock: _Clock
+) -> ProposalChangeService:
+    return ProposalChangeService(
+        feed, cursors, _FakeIndex(), running=Running(), feed_policy=FEED, monotonic=clock
+    )
+
+
+@pytest.mark.parametrize(
+    "error",
+    [LiveRetryableError("server 5xx", status=503), TimeoutError(), ConnectionResetError()],
+)
+async def test_일시_실패_격리는_WARNING입니다(caplog: Any, error: Exception) -> None:
+    """server 롤링 배포 창마다 나는 503 이 ERROR 면 배포가 곧 경보입니다 (APP-620 과 같은 규칙)."""
+    service = _service(_ScriptedFeed([error]), _FakeCursors([FeedPosition(NOTE, None)]))
+
+    with caplog.at_level(logging.DEBUG):
+        await service.tick()
+
+    assert _levels(caplog, ISOLATED) == [logging.WARNING]
+
+
+async def test_일시_실패가_아닌_격리는_ERROR입니다(caplog: Any) -> None:
+    service = _service(
+        _ScriptedFeed([RuntimeError("코드 결함")]), _FakeCursors([FeedPosition(NOTE, None)])
+    )
+
+    with caplog.at_level(logging.DEBUG):
+        await service.tick()
+
+    assert _levels(caplog, ISOLATED) == [logging.ERROR]
+
+
+async def test_격리_로그에_HTTP_상태를_싣습니다(caplog: Any) -> None:
+    feed = _ScriptedFeed([LiveRetryableError("server 5xx", status=503)])
+    service = _service(feed, _FakeCursors([FeedPosition(NOTE, None)]))
+
+    with caplog.at_level(logging.DEBUG):
+        await service.tick()
+
+    assert "status=503" in caplog.text
+
+
+async def test_격리_로그에_감싼_원인의_이름을_싣습니다(caplog: Any) -> None:
+    """상태 코드가 없는 전송 실패는 무엇이 끊겼는지가 원인입니다."""
+    error = LiveRetryableError("전송 실패")
+    error.__cause__ = ConnectionRefusedError("[Errno 111] 10.0.0.1:8080")
+    service = _service(_ScriptedFeed([error]), _FakeCursors([FeedPosition(NOTE, None)]))
+
+    with caplog.at_level(logging.DEBUG):
+        await service.tick()
+
+    assert "cause=ConnectionRefusedError" in caplog.text
+
+
+async def test_60초_이어진_일시_실패는_60초에_ERROR를_한_번_냅니다(caplog: Any) -> None:
+    """**접기만 하면 지속 장애가 WARNING 한 줄로 묻힙니다.** 5초 주기로 12번째 실패입니다."""
+    clock = _Clock()
+    feed = _ScriptedFeed([LiveRetryableError("server 5xx", status=503) for _ in range(6)])
+    service = _clocked(feed, _FakeCursors([FeedPosition(NOTE, None)]), clock)
+    escalated = []
+
+    with caplog.at_level(logging.DEBUG):
+        for second in (0, 55, 59.9, 60, 65, 120):
+            clock.now = second
+            caplog.clear()
+            await service.tick()
+            if logging.ERROR in _levels(caplog, ISOLATED):
+                escalated.append(second)
+
+    assert escalated == [60]
+
+
+class _DriverTimeoutError(Exception):
+    """드라이버가 정의한 같은 이름의 예외입니다. 일시 실패 분류 밖입니다."""
+
+
+_DriverTimeoutError.__name__ = "TimeoutError"
+
+
+async def test_이름만_같은_다른_예외는_유형이_바뀐_것입니다(caplog: Any) -> None:
+    clock = _Clock()
+    feed = _ScriptedFeed([TimeoutError(), _DriverTimeoutError()])
+    service = _clocked(feed, _FakeCursors([FeedPosition(NOTE, None)]), clock)
+
+    await _tick_at(service, clock, caplog, 0, 5)
+
+    assert _levels(caplog, ISOLATED) == [logging.WARNING, logging.ERROR]
+
+
+async def test_성공하면_이어진_실패를_처음부터_셉니다(caplog: Any) -> None:
+    clock = _Clock()
+    retryable = LiveRetryableError("server 5xx", status=503)
+    feed = _ScriptedFeed([retryable, ProposalChangePage(()), retryable, retryable])
+    service = _clocked(feed, _FakeCursors([FeedPosition(NOTE, None)]), clock)
+
+    await _tick_at(service, clock, caplog, 0, 30, 60, 90)
+
+    assert _levels(caplog, ISOLATED) == [logging.WARNING, logging.WARNING]
+
+
+async def test_피드_대상에서_빠졌던_회의는_이어진_실패를_처음부터_셉니다(caplog: Any) -> None:
+    """빠진 동안은 실패한 것이 아닙니다. 돌아와 한 번 실패한 것을 60초 장애로 올리면 거짓 경보입니다."""
+    clock = _Clock()
+    retryable = LiveRetryableError("server 5xx", status=503)
+    cursors = _FakeCursors([FeedPosition(NOTE, None)])
+    service = _clocked(_ScriptedFeed([retryable, retryable, retryable]), cursors, clock)
+
+    await _tick_at(service, clock, caplog, 0)
+    cursors.positions = []
+    await _tick_at(service, clock, caplog, 30)
+    cursors.positions = [FeedPosition(NOTE, None)]
+    await _tick_at(service, clock, caplog, 60, 90)
+
+    assert _levels(caplog, ISOLATED) == [logging.WARNING, logging.WARNING]
+
+
+async def test_활성_회의를_못_읽으면_WARNING_60초_이어지면_ERROR입니다(caplog: Any) -> None:
+    """INFO 주기 보고만 남으면 DB 장애 동안 피드가 멈춘 것이 경보에 안 잡힙니다."""
+    clock = _Clock()
+    service = _clocked(_ScriptedFeed([]), _FlakyDiscovery([True, True, True, True]), clock)
+
+    await _tick_at(service, clock, caplog, 0, 30, 60, 90)
+
+    assert _levels(caplog, DISCOVERY) == [logging.WARNING, logging.ERROR]
+
+
+async def test_활성_회의를_다시_읽으면_이어진_실패를_처음부터_셉니다(caplog: Any) -> None:
+    clock = _Clock()
+    service = _clocked(_ScriptedFeed([]), _FlakyDiscovery([True, False, True, True]), clock)
+
+    await _tick_at(service, clock, caplog, 0, 30, 60, 90)
+
+    assert _levels(caplog, DISCOVERY) == [logging.WARNING, logging.WARNING]

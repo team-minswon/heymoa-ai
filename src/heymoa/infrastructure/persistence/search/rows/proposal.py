@@ -33,9 +33,8 @@ class ProposalIndexRecord(Base):
     embedding_model: Mapped[str | None] = mapped_column(Text)
     embedding_status: Mapped[str] = mapped_column(Text, default=EmbeddingStatus.PENDING)
 
-    # 되돌린 옛 앱이 읽는 칸입니다. 새 앱은 안 읽지만 실제 값을 씁니다 — 기본값만 남기면
-    # 롤백한 앱이 revision 1 로 읽어 그 후보를 계속 뺍니다. 다음 배포의 후속 마이그레이션이
-    # 칸을 지울 때 같이 지웁니다.
+    # 되돌린 옛 앱이 읽는 칸이고, upsert 가 낡은 판이 최신을 덮지 않게 비교하는 칸입니다.
+    # 사본 칸을 지우는 후속 마이그레이션에서 이 칸은 남깁니다.
     revision: Mapped[int] = mapped_column(BigInteger)
     kind: Mapped[str] = mapped_column(String(16))
     status: Mapped[str] = mapped_column(String(8))

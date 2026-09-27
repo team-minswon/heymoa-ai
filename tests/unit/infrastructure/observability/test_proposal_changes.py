@@ -107,3 +107,14 @@ def test_실패는_소비가_없어도_로그를_냅니다(caplog: Any) -> None:
         _observer(meter).report_tick(report)
 
     assert "LiveContractError" in caplog.text
+
+
+def test_다른_인스턴스에_양보한_회의를_실패와_갈라_셉니다() -> None:
+    """**인스턴스가 둘이면 매 주기 나는 일입니다.** 실패에 섞이면 경합이 장애로 보이고,
+    안 세면 잠금이 실제로 겹침을 막고 있는지 운영에서 못 봅니다."""
+    meter = RecordingMeter()
+
+    _observer(meter).report_tick(FeedTickReport((FeedNoteReport(NOTE, lock_missed=True),)))
+
+    [(_, attributes)] = meter.counters["heymoa.candidate_feed.note"].calls
+    assert (attributes["lock_missed"], attributes["error_type"]) == (True, "none")
