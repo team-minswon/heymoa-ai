@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Callable
 from dataclasses import replace
 from typing import Any
 
@@ -119,7 +119,10 @@ class Indexing:
 
 
 def _execution(
-    factory: Any, indexing: TranscriptIndexer, timeout: float = 60.0
+    factory: Any,
+    indexing: TranscriptIndexer,
+    timeout: float = 60.0,
+    report_regions: Callable[[MeetingRun], None] | None = None,
 ) -> tuple[MeetingExecution, Generation, Notifier]:
     runs = PgMeetingRuns(factory)
     generation = Generation()
@@ -133,6 +136,7 @@ def _execution(
         input_version_factory=input_version,
         indexing=indexing,
         indexing_timeout_seconds=timeout,
+        report_regions=report_regions,
     )
     return service, generation, notifier
 
@@ -468,3 +472,46 @@ async def test_한_판_기한을_넘기면_끝난_영역을_실어_종결_콜백
         region: None if region is AnalysisRegion.RELATIONS else "GENERATION_TIMEOUT"
         for region in request_body.requested
     }
+
+
+async def test_종결한_판의_영역_결과는_한_번만_알리고_재전달은_다시_알리지_않습니다(
+    factory: Any, request_body: Any
+) -> None:
+    reported: list[MeetingRun] = []
+    service, _, _ = _execution(factory, idle_indexing(), report_regions=reported.append)
+    terminal = await service.execute(request_body)
+    await service.execute(request_body)
+    await service.accept(request_body)
+    assert reported == [terminal]
+
+
+async def test_생성_스트림이_일찍_끝나_중단으로_닫아도_한_번만_알립니다(
+    factory: Any, request_body: Any
+) -> None:
+    reported: list[MeetingRun] = []
+    service, generation, _ = _execution(factory, idle_indexing(), report_regions=reported.append)
+    generation.short = True
+    terminal = await service.execute(request_body)
+    assert reported == [terminal]
+
+
+async def test_죽은_판을_재진입이_중단으로_닫을_때_한_번만_알립니다(
+    factory: Any, request_body: Any
+) -> None:
+    reported: list[MeetingRun] = []
+    service, generation, _ = _execution(factory, idle_indexing(), report_regions=reported.append)
+    generation.crash = True
+    with pytest.raises(RuntimeError, match="process stopped"):
+        await service.execute(request_body)
+    recovered = await service.accept(request_body)
+    await service.execute(request_body)
+    assert reported == [recovered]
+
+
+async def test_알리기가_실패해도_결과는_전달합니다(factory: Any, request_body: Any) -> None:
+    def broken(run: MeetingRun) -> None:
+        raise RuntimeError("meter down")
+
+    service, _, notifier = _execution(factory, idle_indexing(), report_regions=broken)
+    await service.execute(request_body)
+    assert len(notifier.calls) == 1

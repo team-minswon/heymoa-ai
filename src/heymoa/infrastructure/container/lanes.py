@@ -41,6 +41,7 @@ from heymoa.infrastructure.observability.knowledge_graph import (
     TraversalObserver,
 )
 from heymoa.infrastructure.observability.live_dispatch import LiveDispatchObserver
+from heymoa.infrastructure.observability.meeting_analysis import MeetingAnalysisObserver
 from heymoa.infrastructure.observability.project_analysis import ProjectAnalysisObserver
 from heymoa.infrastructure.observability.project_candidates import ProjectCandidatesObserver
 from heymoa.infrastructure.observability.project_knowledge import (
@@ -234,6 +235,7 @@ def build_meeting_analysis(
             policies.indexing.max_chunk_size,
         ),
         indexing_timeout_seconds=policies.indexing.timeout_seconds,
+        report_regions=MeetingAnalysisObserver().report_regions,
     )
 
 
