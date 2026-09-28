@@ -1,4 +1,6 @@
-from sqlalchemy import and_, or_, select, update
+from collections.abc import Sequence
+
+from sqlalchemy import Select, and_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from heymoa.application.dto.live.dispatch import LiveNoteState, LiveProgress, PreparedAttempt
@@ -48,31 +50,24 @@ class PgLiveProgressRepository(LiveProgressRepository):
         return None if row is None else to_progress(row)
 
     async def load_state(self, note_id: Tsid) -> LiveNoteState:
-        # attempt 는 `save_prepared` 가 progress 를 먼저 세우므로 progress 없이는 없습니다.
-        # 그래서 progress 를 왼쪽에 두고 한 번에 읽습니다.
-        statement = (
-            select(LiveContextProgressRecord, LiveContextAttemptRecord)
-            .select_from(LiveContextProgressRecord)
-            .outerjoin(
-                LiveContextAttemptRecord,
-                and_(
-                    LiveContextAttemptRecord.note_id == LiveContextProgressRecord.note_id,
-                    LiveContextAttemptRecord.status.in_(
-                        status.value for status in UNRESOLVED_STATUSES
-                    ),
-                ),
-            )
-            .where(LiveContextProgressRecord.note_id == str(note_id))
-        )
+        statement = _state_query().where(LiveContextProgressRecord.note_id == str(note_id))
         async with self._session_factory() as session:
             row = (await session.execute(statement)).first()
         if row is None:
             return LiveNoteState(None, None)
-        progress_row, attempt_row = row
-        return LiveNoteState(
-            to_progress(progress_row),
-            None if attempt_row is None else to_attempt(attempt_row),
+        return _to_state(*row)
+
+    async def load_states(self, note_ids: Sequence[Tsid]) -> dict[Tsid, LiveNoteState]:
+        if not note_ids:
+            return {}
+        statement = _state_query().where(
+            LiveContextProgressRecord.note_id.in_([str(note_id) for note_id in note_ids])
         )
+        async with self._session_factory() as session:
+            rows = (await session.execute(statement)).all()
+        return {
+            parse_tsid(progress.note_id): _to_state(progress, attempt) for progress, attempt in rows
+        }
 
     async def pending_note_ids(self) -> tuple[Tsid, ...]:
         """아직 밀린 회의입니다. **둘을 합집합으로 뽑습니다.**
@@ -224,6 +219,28 @@ class PgLiveProgressRepository(LiveProgressRepository):
     async def reconcile_timeout(self, transition: DurableTransition) -> None:
         async with self._session_factory() as session, session.begin():
             await reconcile(session, transition)
+
+
+def _state_query() -> Select[tuple[LiveContextProgressRecord, LiveContextAttemptRecord]]:
+    # attempt 는 `save_prepared` 가 progress 를 먼저 세우므로 progress 없이는 없습니다.
+    # 그래서 progress 를 왼쪽에 두고 한 번에 읽습니다.
+    return (
+        select(LiveContextProgressRecord, LiveContextAttemptRecord)
+        .select_from(LiveContextProgressRecord)
+        .outerjoin(
+            LiveContextAttemptRecord,
+            and_(
+                LiveContextAttemptRecord.note_id == LiveContextProgressRecord.note_id,
+                LiveContextAttemptRecord.status.in_(status.value for status in UNRESOLVED_STATUSES),
+            ),
+        )
+    )
+
+
+def _to_state(
+    progress: LiveContextProgressRecord, attempt: LiveContextAttemptRecord | None
+) -> LiveNoteState:
+    return LiveNoteState(to_progress(progress), None if attempt is None else to_attempt(attempt))
 
 
 def _can_promote(row: LiveContextAttemptRecord, attempt: PreparedAttempt) -> bool:

@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 
 from heymoa.application.dto.live.dispatch import LiveNoteState, LiveProgress, PreparedAttempt
 from heymoa.application.dto.live.transitions import DurableTransition
@@ -17,6 +18,13 @@ class LiveProgressRepository(ABC):
         """진행 상태와 미해결 attempt 를 **한 번에** 돌려줍니다.
 
         `get` 과 `unresolved` 를 따로 부르면 활성 회의 수만큼 왕복이 두 배가 됩니다.
+        """
+
+    @abstractmethod
+    async def load_states(self, note_ids: Sequence[Tsid]) -> dict[Tsid, LiveNoteState]:
+        """여러 note 의 `load_state` 를 한 번에 읽습니다. 진행이 없는 note 는 빠집니다.
+
+        잠그기 전에 할 일 없는 회의를 거르는 용도입니다. 잠근 뒤에는 `load_state` 로 다시 봅니다.
         """
 
     @abstractmethod

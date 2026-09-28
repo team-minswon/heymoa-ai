@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from dataclasses import replace
 
 from heymoa.application.dto.live.dispatch import LiveNoteState, LiveProgress, PreparedAttempt
@@ -37,6 +38,13 @@ class FakeLiveProgressRepository(LiveProgressRepository):
 
     async def load_state(self, note_id: Tsid) -> LiveNoteState:
         return LiveNoteState(self.progress.get(note_id), self.attempts.get(note_id))
+
+    async def load_states(self, note_ids: Sequence[Tsid]) -> dict[Tsid, LiveNoteState]:
+        return {
+            note_id: LiveNoteState(self.progress[note_id], self.attempts.get(note_id))
+            for note_id in note_ids
+            if note_id in self.progress
+        }
 
     async def pending_note_ids(self) -> tuple[Tsid, ...]:
         pending = (

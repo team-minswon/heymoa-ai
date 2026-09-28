@@ -15,6 +15,8 @@ from tests.integration.live_context_reconciliation.support import (
     retry,
 )
 
+ENDED_NOTE = parse_tsid("01JEEEEEEEEEE")
+
 
 async def test_pending_note_ids는_ACTIVE이면서_회수할_note만_정렬합니다(
     repository: RepositoryFixture,
@@ -161,6 +163,30 @@ async def test_state는_진행과_미해결_attempt를_한_번에_읽습니다(
     state = await store.load_state(prepared.note_id)
 
     assert (state.progress is not None, state.attempt, len(queries)) == (True, prepared, 1)
+
+
+async def test_states는_여러_note를_한_번에_읽고_진행이_없는_note는_뺍니다(
+    repository: RepositoryFixture,
+) -> None:
+    store, factory = repository
+    prepared = attempt()
+    await store.save_prepared(prepared)
+    await store.save_boundary(ENDED_NOTE, 0)
+    queries: list[str] = []
+
+    @event.listens_for(factory.kw["bind"].sync_engine, "before_cursor_execute")
+    def _count(conn, cursor, statement, parameters, context, executemany) -> None:  # type: ignore[no-untyped-def]
+        if statement.lstrip().upper().startswith("SELECT"):
+            queries.append(statement)
+
+    states = await store.load_states([prepared.note_id, ENDED_NOTE, OTHER_NOTE])
+
+    assert (
+        sorted(states, key=str),
+        states[prepared.note_id].attempt,
+        states[ENDED_NOTE].attempt,
+        len(queries),
+    ) == (sorted([prepared.note_id, ENDED_NOTE], key=str), prepared, None, 1)
 
 
 async def test_state는_없는_note에_둘_다_없음을_돌려줍니다(
