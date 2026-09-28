@@ -1,8 +1,4 @@
-"""다음 갈래를 고릅니다. **갈래 이름이 여기 하나도 없습니다.**
-
-판정은 각 갈래의 `claims`가 갖고, 여기는 "누가 맡나"만 묻습니다. 갈래를 늘려도 이
-파일이 안 바뀌는 것이 요점입니다.
-"""
+"""다음 갈래를 고릅니다. 판정은 각 갈래의 `claims` 가 갖고, 여기는 누가 맡나만 묻습니다."""
 
 from collections.abc import Hashable, Sequence
 
@@ -25,9 +21,8 @@ def route(state: AgentState, branches: Sequence[Branch], refusal: Branch) -> str
     if not calls:
         return END
     owners = {_owner(call, branches) for call in calls}
-    if len(owners) == 1 and None not in owners:
-        return next(iter(owners)) or refusal.name
-    return refusal.name
+    owner = owners.pop() if len(owners) == 1 else None
+    return owner if owner is not None else refusal.name
 
 
 def route_map(branches: Sequence[Branch], refusal: Branch) -> dict[Hashable, str]:

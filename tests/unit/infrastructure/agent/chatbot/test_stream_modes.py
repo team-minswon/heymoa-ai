@@ -20,7 +20,6 @@ from heymoa.infrastructure.agent.chatbot import session as session_module
 from heymoa.infrastructure.agent.chatbot.session import NO_ANSWER, GraphSession
 from heymoa.infrastructure.agent.chatbot.state import MESSAGES
 from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents
-from heymoa.infrastructure.agent.chatbot.stream.roles import NodeRoles
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools import default_catalog
@@ -114,10 +113,10 @@ def _context() -> AgentContext:
 def _session(graph: _FakeGraph, context: AgentContext) -> GraphSession:
     events = GraphEvents(
         default_catalog(RENDERING),
-        NodeRoles(answers=frozenset({ANSWERS})),
         lambda _: False,
         RENDERING.narration_chars,
         context.references,
+        answers=frozenset({ANSWERS}),
     )
     return GraphSession(cast(Any, graph), context, events, max_steps=10, callbacks=[])
 

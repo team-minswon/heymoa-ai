@@ -11,7 +11,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
 from heymoa.application.policies.chat import ProviderSpec
-from heymoa.infrastructure.agent.chatbot.providers.guard import Guard
+from heymoa.infrastructure.agent.chatbot.providers.guards import Guard
 from heymoa.infrastructure.agent.chatbot.providers.nodes import routing, summary
 from heymoa.infrastructure.agent.chatbot.providers.nodes.approval import build_approval_node
 from heymoa.infrastructure.agent.chatbot.providers.nodes.model import build_model_node

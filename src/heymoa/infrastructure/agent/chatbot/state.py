@@ -1,6 +1,6 @@
 """그래프가 주고받는 상태와 그 키.
 
-**키를 문자열로 흩지 않습니다.** `Final`이면 mypy가 `Literal`로 좁혀서 TypedDict
+키를 문자열로 흩지 않습니다. `Final`이면 mypy가 `Literal`로 좁혀서 TypedDict
 검사가 삽니다. 리터럴로 두면 하나를 잘못 써도 런타임까지 갑니다.
 
 키를 쓰는 노드 쪽에 두면 `branches`와 `providers`가 서로를 물게 되고, 임자가 여럿인
@@ -34,7 +34,7 @@ MESSAGES: Final = "messages"
 """부모의 대화 이력입니다. checkpoint에 남습니다.
 
 쓰는 쪽: `orchestrator/model` · `branches/handoff/collect` · `branches/refusal` ·
-`branches/direct_tools`(ToolNode). **서브그래프는 못 봅니다** — 이력 오염과 프리필
+`branches/direct_tools`(ToolNode). 서브그래프는 못 봅니다 — 이력 오염과 프리필
 3배를 막는 격리입니다.
 """
 
@@ -50,14 +50,14 @@ TURN_CONTENT: Final = "turn_content"
 READ_NOTES: Final = "read_notes"
 """이 턴에 실제로 본 회의록(`id -> 제목`)입니다. `TurnFinished.refs` 가 이것입니다.
 
-★ **승인을 건너 살아남아야 해서 state 에 있습니다.** 1차에서 도구로 연 회의록은 재개 때 그 도구가
+승인을 건너 살아남아야 해서 state 에 있습니다. 1차에서 도구로 연 회의록은 재개 때 그 도구가
 다시 안 돌아 복구되지 않고, 두 대에서는 프로세스 캐시가 안 맞습니다. `orchestrator/model` 이
 state 의 것과 이번 실행의 것(`AgentContext.read_notes`)을 합쳐 반환하고, 새 턴의 입력이
 `{}` 로 비웁니다. 리듀서가 아니라 노드가 합치는 이유는 리듀서로는 턴마다 비울 수 없어서입니다.
 """
 
 REFERENCES: Final = "references"
-"""대화의 번호표(`ChatReferences.to_state()`)입니다. 새 턴의 입력이 비우지 **않습니다.**
+"""대화의 번호표(`ChatReferences.to_state()`)입니다. 새 턴의 입력이 비우지 않습니다.
 
 이력에 지난 턴의 `notes_read(note="N1")` 이 남고 승인 재개는 새 프로세스라, 번호가 턴마다 다시
 매겨지면 같은 번호가 다른 회의록을 가리킵니다. `session` 이 턴 시작에 state 의 것을 `AgentContext`

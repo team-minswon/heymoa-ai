@@ -1,13 +1,13 @@
 """직결 도구 갈래. 검색처럼 답의 일부인 읽기 도구가 여기로 옵니다.
 
 서브그래프를 거치지 않습니다. 가장 흔한 도구 턴에 모델 호출 두 번을 더 물기 때문입니다.
-**대신 승인 게이트가 없습니다** — 쓰기가 섞이면 승인 없이 실행됩니다.
+대신 승인 게이트가 없습니다 — 쓰기가 섞이면 승인 없이 실행됩니다.
 `builder`의 기동 검증이 그것을 막습니다.
 
 같은 조회를 이 턴에 이미 했으면 도구를 다시 돌리지 않고 안내만 답합니다. 라우팅에서
 막지 않는 이유는 답 없는 `tool_call`이 남으면 다음 모델 호출이 400으로 죽기 때문입니다.
 
-**한 메시지에 호출이 여럿 실립니다.** 실패도 반복 판정도 호출 하나에 가둡니다. 하나가
+한 메시지에 호출이 여럿 실립니다. 실패도 반복 판정도 호출 하나에 가둡니다. 하나가
 터져서 형제 호출의 결과까지 사라지면 병렬로 묶은 이득이 통째로 손실이 됩니다.
 """
 
@@ -69,7 +69,7 @@ def _build_tool_node(tools: list[BaseTool], catalog: ToolCatalog, duplicate: Dup
         mark = fingerprint(call.get("name"), call.get("args"))
         if mark in context.executed_tools:
             return refuse_call(call, await duplicate())
-        # 형제 호출이 같은 조회를 동시에 시작하지 못하게 실행 **전에** 예약합니다.
+        # 형제 호출이 같은 조회를 동시에 시작하지 못하게 실행 전에 예약합니다.
         # 여기까지 `await`가 없어서 그 사이에 다른 호출이 끼어들 수 없습니다.
         context.executed_tools.add(mark)
         with context.metrics.stage(TOOL):

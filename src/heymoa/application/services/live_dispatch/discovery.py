@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 type FailureLog = Callable[[str, Exception | None], None]
 """discovery 실패를 어떻게 낼지입니다.
 
-**1초마다 도는 루프라 접지 않으면 하루 86,400줄입니다.** 접는 상태는 부르는 쪽이
+1초마다 도는 루프라 접지 않으면 하루 86,400줄입니다. 접는 상태는 부르는 쪽이
 갖습니다 — 모듈에 두면 인스턴스 사이로 샙니다.
 """
 

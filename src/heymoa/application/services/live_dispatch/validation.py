@@ -6,7 +6,7 @@ from heymoa.application.interfaces.live.errors import LiveContractError
 from heymoa.application.services.live_dispatch.attempt import ExpectedSnapshot, PendingAttempt
 
 
-def validate_discovery(discovery: MeetingDiscovery, progress: LiveProgress | None = None) -> None:
+def validate_discovery(discovery: MeetingDiscovery) -> None:
     if discovery.meeting_ended != (discovery.boundary_sequence is not None):
         raise LiveContractError("discovery 종료 상태와 경계가 다릅니다")
     if discovery.max_sequence < 0:
@@ -16,6 +16,10 @@ def validate_discovery(discovery: MeetingDiscovery, progress: LiveProgress | Non
         and discovery.boundary_sequence != discovery.max_sequence
     ):
         raise LiveContractError("discovery 종료 경계가 max sequence와 다릅니다")
+
+
+def validate_stored_boundary(discovery: MeetingDiscovery, progress: LiveProgress | None) -> None:
+    """저장해 둔 종료 경계와 discovery 가 맞나입니다. 모양은 `validate_discovery` 가 이미 봤습니다."""
     boundary = progress.boundary_sequence if progress is not None else None
     if boundary is not None and (
         not discovery.meeting_ended

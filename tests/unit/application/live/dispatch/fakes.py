@@ -166,7 +166,7 @@ def _service(
     classifier: ContextClassifier | None = None,
     writer: ApplyRequestWriter | None = None,
     repository: LiveProgressRepository | None = None,
-    clock: _Clock | None = None,
+    clock: Callable[[], datetime] | None = None,
     monotonic: Callable[[], float] | None = None,
     run_keys: _RunKeys | None = None,
     deadlines: Deadline | None = None,

@@ -7,29 +7,6 @@ from heymoa.application.dto.live.dispatch import PreparedAttempt
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus
 
-_OBSERVABLE_ERROR_TYPES = frozenset(
-    {
-        # server 의 apply 거절 코드입니다. 목록에 없으면 원장에는 남는데 지표는 none 을 냅니다.
-        "CONTEXT_APPLY_INVALID",
-        "CYCLE_TIMEOUT",
-        "IndexError",
-        "KeyError",
-        "LiveAuthError",
-        "LiveContractError",
-        "LiveRecoveryTransientError",
-        "LiveRetryableError",
-        "LiveSnapshotRequeryError",
-        "LiveSnapshotStoppedError",
-        "LiveUnknownApplyResultError",
-        # 우리가 만든 사유입니다. 목록에 없으면 원장에는 남는데 지표는 none 을 냅니다.
-        "REPUBLISH_EXHAUSTED",
-        "RuntimeError",
-        "TimeoutError",
-        "TypeError",
-        "ValueError",
-    }
-)
-
 
 @dataclass(frozen=True, slots=True)
 class PendingAttempt:
@@ -99,9 +76,3 @@ class PendingAttempt:
 class ExpectedSnapshot:
     boundary_sequence: int | None
     minimum_max_sequence: int
-
-
-@dataclass(slots=True)
-class ExecutionCycle:
-    pending: PendingAttempt
-    prepared: PreparedAttempt | None = None

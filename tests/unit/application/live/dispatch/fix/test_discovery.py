@@ -83,6 +83,24 @@ async def test_global_failure은_note_call과_lane_mutation없이_fail_closed합
     assert repository.progress[NOTE].lane_status.value == "ACTIVE"
 
 
+@pytest.mark.parametrize(
+    "discovery",
+    [
+        MeetingDiscovery(NOTE, meeting_ended=True, max_sequence=2, boundary_sequence=None),
+        MeetingDiscovery(NOTE, meeting_ended=False, max_sequence=2, boundary_sequence=2),
+        MeetingDiscovery(NOTE, meeting_ended=True, max_sequence=2, boundary_sequence=1),
+    ],
+)
+async def test_discovery_종료_상태와_경계가_어긋나면_주기를_멈춥니다(
+    discovery: MeetingDiscovery,
+) -> None:
+    source = RecordingSource((discovery,), {NOTE: _page()})
+
+    report = await _service(source=source).tick()
+
+    assert (report.discovery_blocked, source.segment_calls) == (True, [])
+
+
 async def test_discovery_local_중복은_lock과_처리를_한_번만_수행합니다() -> None:
     repository = FakeLiveProgressRepository(progress={NOTE: LiveProgress(NOTE, 0, None)})
     source = RecordingSource((_discovery(),), {NOTE: _page()})

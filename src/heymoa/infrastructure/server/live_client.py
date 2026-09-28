@@ -25,7 +25,6 @@ from heymoa.infrastructure.server.live_mapping import (
     to_committed_segment,
     to_snapshot,
     to_wire_tsid,
-    validate_boundary,
 )
 from heymoa.infrastructure.server.live_responses import (
     failure_message,
@@ -65,7 +64,7 @@ _RECOVER_ERROR_CODES: ErrorCodes = {
 }
 _REJECTED_STATUSES = frozenset({ApplyStatus.REJECTED_INVALID})
 """apply(PUT) 의 거절은 200 본문이 아니라 422 로 옵니다. 200 에 이 status 가 실리면 계약이
-바뀐 것입니다. 회수(GET) 는 다릅니다 — APP-549 부터 200 에 실어 옵니다."""
+바뀐 것입니다. 회수(GET) 는 거절도 200 본문에 실어 옵니다."""
 
 
 class HttpLiveClient(LiveSource, LiveRuns):
@@ -83,9 +82,6 @@ class HttpLiveClient(LiveSource, LiveRuns):
         ).data
         discoveries: list[MeetingDiscovery] = []
         for item in body.notes:
-            validate_boundary(path, item.meeting_ended, item.boundary_sequence, item.max_sequence)
-            if item.meeting_ended and item.boundary_sequence != item.max_sequence:
-                raise LiveContractError(f"{path}: 종료 경계가 maxSequence와 다릅니다")
             discoveries.append(
                 MeetingDiscovery(
                     note_id=parse_wire_tsid(item.note_id, path),
@@ -106,7 +102,7 @@ class HttpLiveClient(LiveSource, LiveRuns):
             params={"after": after_sequence, "limit": 500},
             failure_type=LiveRetryableError,
         )
-        # **discovery 와 이 호출 사이에 노트가 사라질 수 있습니다.** 계약 위반으로 다루면
+        # discovery 와 이 호출 사이에 노트가 사라질 수 있습니다. 계약 위반으로 다루면
         # 그 lane 이 매 cycle 같은 오류로 재시도합니다. snapshot 과 같은 신호를 내서
         # 서비스가 `STOPPED_NOT_FOUND` 로 lane 을 멈추게 합니다.
         if response.status_code == 404:
@@ -115,13 +111,6 @@ class HttpLiveClient(LiveSource, LiveRuns):
         body = read_success(
             response, path, SuccessResponse[SegmentsBody], LiveRetryableError, _READ_ERROR_CODES
         ).data
-        validate_boundary(path, body.meeting_ended, body.boundary_sequence)
-        sequences = tuple(item.sequence for item in body.segments)
-        if sequences and sequences != tuple(range(after_sequence + 1, sequences[-1] + 1)):
-            raise LiveContractError(f"{path}: segment sequence가 연속하지 않습니다")
-        if body.boundary_sequence is not None and sequences:
-            if sequences[-1] > body.boundary_sequence:
-                raise LiveContractError(f"{path}: segment가 종료 경계를 넘었습니다")
         return SegmentPage(
             note_id=note_id,
             meeting_ended=body.meeting_ended,

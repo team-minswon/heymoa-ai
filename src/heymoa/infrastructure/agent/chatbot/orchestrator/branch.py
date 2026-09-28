@@ -11,7 +11,7 @@ from typing import Any
 __all__ = ["Branch", "ToolCall"]
 
 type ToolCall = Mapping[str, Any]
-"""모델이 만든 호출입니다. **검증 전**이라 `args`가 dict가 아닐 수도 있습니다."""
+"""모델이 만든 호출입니다. 검증 전이라 `args`가 dict가 아닐 수도 있습니다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,7 +20,7 @@ class Branch:
     """그래프의 노드 이름입니다. 라우터가 돌려주는 값이 이것입니다."""
 
     graph: Any
-    """노드로 끼울 것입니다. **컴파일된 서브그래프를 그대로 넣으세요.**
+    """노드로 끼울 것입니다. 컴파일된 서브그래프를 그대로 넣으세요.
 
     함수로 감싸 부르면 승인에서 재개할 때 감싼 노드가 통째로 다시 돕니다.
     """

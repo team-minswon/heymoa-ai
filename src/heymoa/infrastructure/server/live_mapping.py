@@ -17,7 +17,6 @@ __all__ = [
     "to_wire_tsid",
     "parse_wire_tsid",
     "to_snapshot",
-    "validate_boundary",
 ]
 
 
@@ -33,19 +32,6 @@ def parse_wire_tsid(value: str, path: str) -> Tsid:
         return parse_tsid(value)
     except (TypeError, ValueError) as error:
         raise LiveContractError(_failure_message(path, error)) from error
-
-
-def validate_boundary(
-    path: str,
-    meeting_ended: bool,
-    boundary_sequence: int | None,
-    max_sequence: int | None = None,
-) -> None:
-    if meeting_ended != (boundary_sequence is not None):
-        raise LiveContractError(f"{path}: 회의 종료 상태와 경계가 다릅니다")
-    if boundary_sequence is not None and max_sequence is not None:
-        if boundary_sequence > max_sequence:
-            raise LiveContractError(f"{path}: 종료 경계가 maxSequence를 넘었습니다")
 
 
 def to_committed_segment(body: CommittedSegmentBody, path: str) -> CommittedSegment:

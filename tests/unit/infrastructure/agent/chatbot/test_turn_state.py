@@ -30,7 +30,6 @@ from heymoa.infrastructure.agent.chatbot.providers.nodes.approval import ASKED_A
 from heymoa.infrastructure.agent.chatbot.session import GraphSession
 from heymoa.infrastructure.agent.chatbot.state import MESSAGES, READ_NOTES, TURN_CONTENT
 from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents
-from heymoa.infrastructure.agent.chatbot.stream.roles import NodeRoles
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.template import Sections
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
@@ -163,10 +162,10 @@ class _ResumedGraph:
 def _session(graph: Any, context: AgentContext, now: float) -> GraphSession:
     events = GraphEvents(
         default_catalog(RENDERING),
-        NodeRoles(answers=frozenset(), narrates=frozenset()),
         lambda _: False,
         RENDERING.narration_chars,
         context.references,
+        answers=frozenset(),
     )
     return GraphSession(graph, context, events, 10, [], clock=lambda: now)
 

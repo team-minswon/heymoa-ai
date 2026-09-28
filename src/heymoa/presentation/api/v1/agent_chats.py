@@ -71,10 +71,10 @@ async def resolve_approval(
     chat: ChatDep,
     turns: TurnRunsDep,
 ) -> Response:
-    """멈춰 있던 실행을 **같은 스트림 키에** 이어 씁니다. 첫 프레임은 `tool_approval_resolved`.
+    """멈춰 있던 실행을 같은 스트림 키에 이어 씁니다. 첫 프레임은 `tool_approval_resolved`.
 
     멈춰 선 자리가 이 승인이 아니면 `ApprovalNotFoundError`이고, handler가 계약대로
-    404로 바꿉니다. **`202` 전에 판정합니다.**
+    404로 바꿉니다. `202` 전에 판정합니다.
     """
     logger.info(
         "승인 결정을 받았습니다: chat_id=%s turn_id=%s approval_id=%s decision=%s",

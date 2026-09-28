@@ -6,10 +6,12 @@
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from datetime import datetime, timedelta
 
 from tests.doubles.live_context import FakeLiveSource
 from tests.doubles.live_progress.repository import FakeLiveProgressRepository
 from tests.doubles.ports import Running
+from tests.factories.policies import LANE
 from tests.unit.application.live.dispatch.data import NOTE, NOW, SEGMENT, _Clock, _Monotonic
 from tests.unit.application.live.dispatch.fakes import _service
 
@@ -159,3 +161,53 @@ async def test_목록에_있어도_새_전사가_없으면_묻지_않습니다()
     source.discoveries = (MeetingDiscovery(NOTE, False, 2, None),)
     await _ticks(service, 1)
     assert source.segment_calls == [(NOTE, 1)]
+
+
+class _Now:
+    def __init__(self) -> None:
+        self.value = NOW
+
+    def __call__(self) -> datetime:
+        return self.value
+
+
+def _waiting_tail() -> tuple[FakeLiveSource, LiveDispatchService, _Now]:
+    """녹음 중인 회의에 배치를 못 채운 꼬리 하나가 있습니다."""
+    tail = SegmentPage(NOTE, False, None, (CommittedSegment(SEGMENT, 2, "가", NOW),))
+    source = FakeLiveSource((MeetingDiscovery(NOTE, False, 2, None),), {NOTE: tail})
+    clock = _Now()
+    service = _service(
+        source=source,
+        repository=_stopped(watermark=1),
+        clock=clock,
+        monotonic=_Monotonic(*range(10_000)),
+    )
+    return source, service, clock
+
+
+async def test_배치가_안_찬_꼬리는_새_전사가_없으면_다시_읽지_않습니다() -> None:
+    source, service, _ = _waiting_tail()
+
+    await _ticks(service, 3)
+
+    assert source.segment_calls == [(NOTE, 1)]
+
+
+async def test_배치가_안_찬_꼬리도_시간_조건이_차면_다시_읽습니다() -> None:
+    source, service, clock = _waiting_tail()
+    await _ticks(service, 2)
+
+    clock.value = NOW + timedelta(seconds=LANE.time_threshold_seconds)
+    await _ticks(service, 1)
+
+    assert source.segment_calls == [(NOTE, 1), (NOTE, 1)]
+
+
+async def test_배치가_안_찬_꼬리에_새_전사가_오면_다시_읽습니다() -> None:
+    source, service, _ = _waiting_tail()
+    await _ticks(service, 2)
+
+    source.discoveries = (MeetingDiscovery(NOTE, False, 3, None),)
+    await _ticks(service, 1)
+
+    assert source.segment_calls == [(NOTE, 1), (NOTE, 1)]

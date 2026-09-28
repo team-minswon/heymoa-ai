@@ -41,7 +41,7 @@ _OBSERVABLE_ERROR_TYPES = frozenset(
 
 
 def observable_error_type(value: str | None) -> str | None:
-    """**server 가 준 실패 문구를 세정합니다.** 목록에 없으면 안 싣습니다 — 전사 본문이
+    """server 가 준 실패 문구를 세정합니다. 목록에 없으면 안 싣습니다 — 전사 본문이
     그대로 올 수 있는 자리라 한 칸으로 모으는 것도 안전하지 않습니다."""
     return value if value in _OBSERVABLE_ERROR_TYPES else None
 
@@ -50,7 +50,7 @@ def observable_error_type(value: str | None) -> str | None:
 class ShortlistReport:
     """이번 cycle 의 선별이 무엇으로 몇 칸을 채웠나입니다.
 
-    **축별로 셉니다.** 한 축이 죽어도 RRF 가 나머지로 답해서 총 개수만으로는 안 드러납니다 —
+    축별로 셉니다. 한 축이 죽어도 RRF 가 나머지로 답해서 총 개수만으로는 안 드러납니다 —
     임베딩이 안 채워진 회의는 의미 축이 0 인 채로 조용히 두 축으로 돕니다.
     """
 
@@ -84,7 +84,7 @@ class DispatchTickReport:
     discovery_error_type: str | None = None
     """discovery 가 실패했는데 tick 은 계속 돈 자리입니다.
 
-    **없으면 server 장애가 정상 tick 으로 집계됩니다.** 재시도 가능한 실패는 빈 목록으로
+    없으면 server 장애가 정상 tick 으로 집계됩니다. 재시도 가능한 실패는 빈 목록으로
     바뀌어 `discovery_blocked` 를 안 세우므로, 지표에 남는 것이 여기 하나뿐입니다.
     """
 
@@ -146,31 +146,26 @@ def build_execution_report(
     shortlist: ShortlistReport | None = None,
     cycle_record_failure: str | None = None,
 ) -> DispatchExecutionReport:
-    report = _build_outcome_report(transition, completed_status, failure)
-    return replace(
-        report,
-        unit_record_error_type=unit_record_failure or report.unit_record_error_type,
-        cycle_record_error_type=cycle_record_failure or report.cycle_record_error_type,
-        shortlist=shortlist or report.shortlist,
-    )
+    """마지막으로 쓰려던 전이에서 보고를 읽고, 단계가 돌려준 결과로 덮습니다.
 
-
-def _build_outcome_report(
-    transition: DurableTransition | None,
-    completed_status: AttemptStatus | None,
-    failure: str | None,
-) -> DispatchExecutionReport:
+    전이에서 읽는 것은 마감에 걸린 판 때문입니다. 그때는 단계가 결과를 못 돌려주고, 재생한
+    전이만 남습니다.
+    """
     report = _build_transition_report(transition)
     if completed_status is not None and report.attempt_status is not completed_status:
-        # **실패 유형은 새 보고에도 들고 갑니다.** 버리면 재시도로 넘긴 실패가
+        # 실패 유형은 새 보고에도 들고 갑니다. 버리면 재시도로 넘긴 실패가
         # error_type=none 인 정상 처리로 집계됩니다.
-        return DispatchExecutionReport(
-            attempt_status=completed_status,
-            error_type=failure or report.error_type,
+        report = DispatchExecutionReport(
+            attempt_status=completed_status, error_type=failure or report.error_type
         )
-    if report.error_type is None and failure is not None:
-        return replace(report, error_type=failure)
-    return report
+    elif report.error_type is None and failure is not None:
+        report = replace(report, error_type=failure)
+    return replace(
+        report,
+        unit_record_error_type=unit_record_failure,
+        cycle_record_error_type=cycle_record_failure,
+        shortlist=shortlist,
+    )
 
 
 def _build_transition_report(transition: DurableTransition | None) -> DispatchExecutionReport:

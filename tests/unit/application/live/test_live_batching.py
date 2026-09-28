@@ -7,7 +7,7 @@ import pytest
 from heymoa.application.dto.live.segments import CommittedSegment, SegmentPage
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
-from heymoa.application.policies.live_batching import BatchSelection
+from heymoa.application.policies.live_batching import BatchSelection, WaitingTail
 from heymoa.application.policies.live_batching import select_batch as _select_batch
 from heymoa.domain.value_objects.live_batching import BatchGate
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
@@ -62,13 +62,6 @@ def _page(
         boundary_sequence=boundary_sequence,
         segments=segments,
     )
-
-
-def test_연속하지_않은_sequence는_묶지_않습니다() -> None:
-    page = _page(_segment(4, "가"), _segment(6, "나"))
-
-    with pytest.raises(ValueError, match="연속"):
-        select_batch(page, now=NOW, tokenizer=_tokenizer())
 
 
 def test_150_token에_처음_닿은_prefix를_묶습니다() -> None:
@@ -183,18 +176,6 @@ def test_boundary_0은_segment없이_묶지_않습니다() -> None:
     assert select_batch(page, now=NOW, tokenizer=_tokenizer()) is None
 
 
-def test_종료_boundary를_초과한_segment는_거부합니다() -> None:
-    page = _page(
-        _segment(10, "가"),
-        _segment(11, "나"),
-        meeting_ended=True,
-        boundary_sequence=10,
-    )
-
-    with pytest.raises(ValueError, match="경계"):
-        select_batch(page, now=NOW, tokenizer=_tokenizer())
-
-
 def test_batch는_출력_스키마의_줄_한도를_넘지_않는다() -> None:
     """**41번째 줄부터는 모델이 근거로 가리킬 문법이 없습니다.**
 
@@ -217,3 +198,20 @@ def test_줄_한도로_자른_종료_batch는_경계가_아니다() -> None:
     selection = select_batch(page, now=NOW, tokenizer=_tokenizer(), token_threshold=10_000)
 
     assert selection is not None and selection.gate is BatchGate.BACKLOG_PAGE
+
+
+@pytest.mark.parametrize(
+    ("watermark", "max_sequence", "now", "waiting"),
+    [
+        (1, 2, NOW + TIME_THRESHOLD - timedelta(milliseconds=1), True),
+        (1, 2, NOW + TIME_THRESHOLD, False),
+        (1, 3, NOW, False),
+        (2, 2, NOW, False),
+    ],
+)
+def test_안_찬_꼬리는_같은_구간이고_시간_조건_전일_때만_기다립니다(
+    watermark: int, max_sequence: int, now: datetime, waiting: bool
+) -> None:
+    tail = WaitingTail.after(_page(_segment(2, "가")), 1, 2, TIME_THRESHOLD)
+
+    assert tail.is_waiting(watermark, max_sequence, now) is waiting

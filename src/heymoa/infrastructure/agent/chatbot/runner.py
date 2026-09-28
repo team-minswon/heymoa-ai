@@ -16,7 +16,11 @@ from heymoa.application.services.knowledge_graph import GraphRetriever
 from heymoa.application.services.turn_context import TurnScopedContexts
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.infrastructure.agent.chatbot.branches.handoff.tool import is_handoff
-from heymoa.infrastructure.agent.chatbot.builder import ROLES, build_agent_graph
+from heymoa.infrastructure.agent.chatbot.builder import (
+    ANSWER_NODES,
+    NARRATION_NODES,
+    build_agent_graph,
+)
 from heymoa.infrastructure.agent.chatbot.orchestrator import AgentGraph
 from heymoa.infrastructure.agent.chatbot.session import GraphSession, to_approval_request
 from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents
@@ -69,7 +73,7 @@ class LangGraphAgentRunner(AgentRunner):
     async def session(
         self, turn: ChatTurn, credentials: ToolCredentials
     ) -> AsyncGenerator[AgentSession]:
-        """**한 스트림이 한 trace입니다.** 세션이 열리고 닫히는 사이가 계측 구간이고,
+        """한 스트림이 한 trace입니다. 세션이 열리고 닫히는 사이가 계측 구간이고,
         승인으로 스트림이 끝나면 그 조각도 거기서 한 줄을 냅니다.
 
         조각들을 잇는 것은 `run_key`(턴 id)입니다. 같은 턴의 1차와 재개가 같은 열쇠를
@@ -130,10 +134,11 @@ class LangGraphAgentRunner(AgentRunner):
     def _build_events(self, references: ChatReferences) -> GraphEvents:
         return GraphEvents(
             self._catalog,
-            ROLES,
             is_handoff,
             self._policy.limits.rendering.narration_chars,
             references,
+            answers=ANSWER_NODES,
+            narrates=NARRATION_NODES,
         )
 
 
