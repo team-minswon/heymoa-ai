@@ -5,7 +5,7 @@ from heymoa.application.dto.live.segments import CommittedSegment, SegmentPage
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.domain.value_objects.live_batching import BatchGate
 
-__all__ = ["BatchSelection", "select_batch"]
+__all__ = ["BatchSelection", "WaitingTail", "select_batch"]
 
 _MAX_LINES = 40
 """batch 줄 수의 천장입니다. **출력 스키마의 `line` enum 상한과 같아야 합니다.**
@@ -20,6 +20,30 @@ _MAX_LINES = 40
 class BatchSelection:
     segments: tuple[CommittedSegment, ...]
     gate: BatchGate
+
+
+@dataclass(frozen=True, slots=True)
+class WaitingTail:
+    """`select_batch` 가 묶지 않은 꼬리입니다. 같은 구간을 다시 읽어도 답이 안 바뀌는 동안 기다립니다.
+
+    토큰 조건은 새 전사가 와야(`max_sequence` 가 올라야) 차고, 시간 조건은 시계만 봅니다.
+    그래서 구간이 같으면 `ready_at` 전까지는 읽어도 묶이지 않습니다.
+    """
+
+    watermark: int
+    max_sequence: int
+    ready_at: datetime
+
+    @classmethod
+    def after(
+        cls, page: SegmentPage, watermark: int, max_sequence: int, time_threshold: timedelta
+    ) -> "WaitingTail":
+        return cls(watermark, max_sequence, page.segments[0].finalized_at + time_threshold)
+
+    def is_waiting(self, watermark: int, max_sequence: int, now: datetime) -> bool:
+        return (watermark, max_sequence) == (self.watermark, self.max_sequence) and (
+            now < self.ready_at
+        )
 
 
 def select_batch(

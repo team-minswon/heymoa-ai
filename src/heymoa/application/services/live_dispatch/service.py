@@ -40,7 +40,7 @@ from heymoa.application.interfaces.live.source import LiveSource
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.interfaces.transcript_units import TranscriptUnits
-from heymoa.application.policies.live_batching import select_batch
+from heymoa.application.policies.live_batching import WaitingTail, select_batch
 from heymoa.application.policies.runtime import LiveLanePolicy
 from heymoa.application.services.live_dispatch.attempt import ExpectedSnapshot, PendingAttempt
 from heymoa.application.services.live_dispatch.deadlines import (
@@ -142,6 +142,7 @@ class LiveDispatchService:
         self._max_unlisted_skips = lane.max_unlisted_skips
         self._rests: dict[Tsid, _Rest] = {}
         self._resting: frozenset[Tsid] = frozenset()
+        self._waiting: dict[Tsid, WaitingTail] = {}
         self._executor = AttemptExecutor(
             runs,
             classifier,
@@ -171,6 +172,10 @@ class LiveDispatchService:
             return DispatchTickReport(discovery_blocked=True)
         candidates = discovered.notes
         self._resting = self._count_down_rests(candidates)
+        listed = {candidate.note_id for candidate in candidates}
+        self._waiting = {
+            note_id: tail for note_id, tail in self._waiting.items() if note_id in listed
+        }
         # 목록을 못 읽은 tick 은 회의가 빠진 것이 아닙니다.
         if discovered.error_type is None:
             self._isolated.retain(str(candidate.note_id) for candidate in candidates)
@@ -350,17 +355,22 @@ class LiveDispatchService:
             return await self._resume_attempt(attempt, progress, timings)
         if self._is_complete(progress) or self._nothing_new(candidate, progress):
             return DispatchNoteReport(candidate.note_id)
-        return await self._start_attempt(
-            candidate.note_id, progress, timings, unlisted=candidate.unlisted
-        )
+        return await self._start_attempt(candidate, progress, timings)
 
     def _nothing_new(self, candidate: DiscoveredNote, progress: LiveProgress | None) -> bool:
         discovery = candidate.discovery
-        if discovery is not None:
-            watermark = progress.watermark_sequence if progress is not None else 0
-            # 끝난 회의는 경계를 저장하려면 한 번은 읽어야 합니다.
-            return not discovery.meeting_ended and discovery.max_sequence <= watermark
-        return candidate.note_id in self._resting
+        if discovery is None:
+            return candidate.note_id in self._resting
+        # 끝난 회의는 경계를 저장하려면 한 번은 읽어야 합니다.
+        if discovery.meeting_ended:
+            return False
+        watermark = progress.watermark_sequence if progress is not None else 0
+        if discovery.max_sequence <= watermark:
+            return True
+        tail = self._waiting.get(candidate.note_id)
+        return tail is not None and tail.is_waiting(
+            watermark, discovery.max_sequence, self._clock()
+        )
 
     async def _resume_attempt(
         self,
@@ -392,17 +402,17 @@ class LiveDispatchService:
 
     async def _start_attempt(
         self,
-        note_id: Tsid,
+        candidate: DiscoveredNote,
         progress: LiveProgress | None,
         timings: DispatchTimings,
-        *,
-        unlisted: bool = False,
     ) -> DispatchNoteReport:
+        note_id = candidate.note_id
+        self._waiting.pop(note_id, None)
         loaded = await self._load_page(note_id, progress, timings)
         if isinstance(loaded, DispatchNoteReport):
             return loaded
         progress, page = loaded
-        if unlisted:
+        if candidate.unlisted:
             self._record_rest(note_id, page)
         try:
             now = self._clock()
@@ -417,6 +427,13 @@ class LiveDispatchService:
             await self._block_lane(note_id, LaneStatus.BLOCKED_CONTRACT, error)
             return DispatchNoteReport(note_id, lane_status=LaneStatus.BLOCKED_CONTRACT)
         if selection is None:
+            if candidate.discovery is not None and page.segments:
+                self._waiting[note_id] = WaitingTail.after(
+                    page,
+                    progress.watermark_sequence,
+                    candidate.discovery.max_sequence,
+                    self._deps.time_threshold,
+                )
             return DispatchNoteReport(note_id)
         timings.batch_wait_ms = max(
             0,
