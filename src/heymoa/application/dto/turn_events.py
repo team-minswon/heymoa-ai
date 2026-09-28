@@ -133,9 +133,7 @@ class TurnFinished:
     message_id: str
     content: str
     refs: tuple[NoteRef, ...] = ()
-    """이 턴에 **실제로 본** 회의록입니다. 모델이 인용했는지는 안 봅니다."""
-
-    """범위 안에 답이 없을 때만 찹니다. 정상 답변이면 `None`입니다."""
+    """이 턴에 실제로 본 회의록입니다. 모델이 인용했는지는 안 봅니다."""
 
 
 @dataclass(frozen=True, slots=True)

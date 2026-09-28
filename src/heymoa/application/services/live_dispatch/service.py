@@ -82,16 +82,6 @@ class _Rest:
     skips: int = 0
 
 
-@dataclass(frozen=True, slots=True)
-class _Dependencies:
-    source: LiveSource
-    repository: LiveProgressRepository
-    tokenizer: TokenCodec
-    running: SingleFlight
-    token_threshold: int
-    time_threshold: timedelta
-
-
 class LiveDispatchService:
     """한 tick 의 순서를 갖습니다. **쪼개는 선을 넘었지만 안 쪼갭니다** — 여기 있는 것은
     discovery → 잠금 → 미해결 attempt → batch 마감 → snapshot → 분류 → apply 한 줄이고,
@@ -117,14 +107,12 @@ class LiveDispatchService:
         lane: LiveLanePolicy,
         max_concurrency: int,
     ) -> None:
-        self._deps = _Dependencies(
-            source,
-            repository,
-            tokenizer,
-            running,
-            lane.token_threshold,
-            timedelta(seconds=lane.time_threshold_seconds),
-        )
+        self._source = source
+        self._repository = repository
+        self._tokenizer = tokenizer
+        self._running = running
+        self._token_threshold = lane.token_threshold
+        self._time_threshold = timedelta(seconds=lane.time_threshold_seconds)
         self._clock = clock or (lambda: datetime.now(UTC))
         self._monotonic = monotonic
         self._new_run_key = run_key_factory
@@ -160,14 +148,12 @@ class LiveDispatchService:
         """기동 때 한 번. 자격 증명이 고쳐졌다는 신호가 재기동입니다."""
         if not self._enabled:
             return 0
-        return len(await self._deps.repository.resume_auth_blocked())
+        return len(await self._repository.resume_auth_blocked())
 
     async def tick(self) -> DispatchTickReport:
         if not self._enabled:
             return DispatchTickReport()
-        discovered = await discover_notes(
-            self._deps.source, self._deps.repository, self._log_discovery
-        )
+        discovered = await discover_notes(self._source, self._repository, self._log_discovery)
         if discovered is None:
             return DispatchTickReport(discovery_blocked=True)
         candidates = discovered.notes
@@ -228,7 +214,7 @@ class LiveDispatchService:
                 # 기다린 시간은 total_ms 에 안 넣습니다 — 그 회의가 쓴 시간이 아닙니다.
                 async with self._limiter:
                     with timings.measure("total_ms", self._monotonic):
-                        async with self._deps.running.claim(str(candidate.note_id)) as claimed:
+                        async with self._running.claim(str(candidate.note_id)) as claimed:
                             if claimed:
                                 report = await self._tick_note(candidate, timings)
                             else:
@@ -254,7 +240,7 @@ class LiveDispatchService:
         한꺼번에 읽다 실패한 것으로 tick 을 끝내면 한 회의의 나쁜 행이 모든 회의를 멈춥니다.
         """
         try:
-            states = await self._deps.repository.load_states(
+            states = await self._repository.load_states(
                 [candidate.note_id for candidate in candidates]
             )
         except Exception as error:  # noqa: BLE001
@@ -340,7 +326,7 @@ class LiveDispatchService:
     ) -> DispatchNoteReport:
         # **한 번에 읽습니다.** 따로 부르면 활성 회의 수만큼 왕복이 두 배가 되고,
         # 1초 폴링이라 그 배수가 그대로 부하입니다.
-        state = await self._deps.repository.load_state(candidate.note_id)
+        state = await self._repository.load_state(candidate.note_id)
         progress = state.progress
         if progress is not None and progress.lane_status is not LaneStatus.ACTIVE:
             return DispatchNoteReport(candidate.note_id, lane_status=progress.lane_status)
@@ -419,9 +405,9 @@ class LiveDispatchService:
             selection = select_batch(
                 page,
                 now=now,
-                tokenizer=self._deps.tokenizer,
-                token_threshold=self._deps.token_threshold,
-                time_threshold=self._deps.time_threshold,
+                tokenizer=self._tokenizer,
+                token_threshold=self._token_threshold,
+                time_threshold=self._time_threshold,
             )
         except ValueError as error:
             await self._block_lane(note_id, LaneStatus.BLOCKED_CONTRACT, error)
@@ -432,7 +418,7 @@ class LiveDispatchService:
                     page,
                     progress.watermark_sequence,
                     candidate.discovery.max_sequence,
-                    self._deps.time_threshold,
+                    self._time_threshold,
                 )
             return DispatchNoteReport(note_id)
         timings.batch_wait_ms = max(
@@ -490,7 +476,7 @@ class LiveDispatchService:
     ) -> SegmentPage | DispatchNoteReport:
         try:
             with timings.measure("segments_fetch_ms", self._monotonic):
-                page = await self._deps.source.load_segments(
+                page = await self._source.load_segments(
                     note_id, after_sequence=progress.watermark_sequence
                 )
             validate_page(note_id, page, progress)
@@ -528,4 +514,4 @@ class LiveDispatchService:
         )
 
     async def _block_lane(self, note_id: Tsid, status: LaneStatus, error: BaseException) -> None:
-        await self._deps.repository.block_lane(note_id, status=status, failure=type(error).__name__)
+        await self._repository.block_lane(note_id, status=status, failure=type(error).__name__)

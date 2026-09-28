@@ -25,9 +25,8 @@ def route(state: AgentState, branches: Sequence[Branch], refusal: Branch) -> str
     if not calls:
         return END
     owners = {_owner(call, branches) for call in calls}
-    if len(owners) == 1 and None not in owners:
-        return next(iter(owners)) or refusal.name
-    return refusal.name
+    owner = owners.pop() if len(owners) == 1 else None
+    return owner if owner is not None else refusal.name
 
 
 def route_map(branches: Sequence[Branch], refusal: Branch) -> dict[Hashable, str]:
