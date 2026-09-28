@@ -53,6 +53,7 @@ from heymoa.application.services.live_dispatch.discovery import (
     discover_notes,
 )
 from heymoa.application.services.live_dispatch.execution import AttemptExecutor
+from heymoa.application.services.live_dispatch.outcomes import lane_status_for
 from heymoa.application.services.live_dispatch.reports import (
     DispatchNoteReport,
     DispatchTickReport,
@@ -483,27 +484,10 @@ class LiveDispatchService:
             return page
         except LiveRetryableError as error:
             return DispatchNoteReport(note_id, error_type=type(error).__name__)
-        except LiveSnapshotStoppedError as error:
-            await self._block_lane(note_id, LaneStatus.STOPPED_NOT_FOUND, error)
-            return DispatchNoteReport(
-                note_id,
-                lane_status=LaneStatus.STOPPED_NOT_FOUND,
-                error_type=type(error).__name__,
-            )
-        except LiveAuthError as error:
-            await self._block_lane(note_id, LaneStatus.BLOCKED_AUTH, error)
-            return DispatchNoteReport(
-                note_id,
-                lane_status=LaneStatus.BLOCKED_AUTH,
-                error_type=type(error).__name__,
-            )
-        except (LiveContractError, ValueError) as error:
-            await self._block_lane(note_id, LaneStatus.BLOCKED_CONTRACT, error)
-            return DispatchNoteReport(
-                note_id,
-                lane_status=LaneStatus.BLOCKED_CONTRACT,
-                error_type=type(error).__name__,
-            )
+        except (LiveSnapshotStoppedError, LiveAuthError, LiveContractError, ValueError) as error:
+            status = lane_status_for(error)
+            await self._block_lane(note_id, status, error)
+            return DispatchNoteReport(note_id, lane_status=status, error_type=type(error).__name__)
 
     @staticmethod
     def _is_complete(progress: LiveProgress | None) -> bool:

@@ -14,6 +14,7 @@ from heymoa.application.interfaces.live.errors import (
     LiveContractError,
     LiveRecoveryTransientError,
     LiveRetryableError,
+    LiveSnapshotStoppedError,
     LiveUnknownApplyResultError,
 )
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
@@ -26,6 +27,23 @@ CYCLE_TIMEOUT = "CYCLE_TIMEOUT"
 _UNFINISHED = frozenset({AttemptStatus.PREPARED, AttemptStatus.UNKNOWN_APPLY_RESULT})
 """재-PUT 이 끝을 못 본 상태입니다. 이때만 횟수를 올립니다."""
 REPUBLISH_EXHAUSTED = "REPUBLISH_EXHAUSTED"
+
+_LANE_STATUS_BY_ERROR: dict[type[Exception], LaneStatus] = {
+    LiveSnapshotStoppedError: LaneStatus.STOPPED_NOT_FOUND,
+    LiveAuthError: LaneStatus.BLOCKED_AUTH,
+}
+
+
+def lane_status_for(error: Exception) -> LaneStatus:
+    """lane 을 세우는 실패가 어느 상태로 서나입니다. 표에 없으면 계약 위반으로 섭니다.
+
+    어느 실패가 lane 을 세우는지는 부르는 자리가 정합니다 — 같은 예외가 자리에 따라 재시도가
+    되기도 합니다.
+    """
+    return next(
+        (status for kind, status in _LANE_STATUS_BY_ERROR.items() if isinstance(error, kind)),
+        LaneStatus.BLOCKED_CONTRACT,
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,10 +104,8 @@ class OutcomeWriter:
             if attempt.republish_count > self._max_failures:
                 return AttemptOutcome(await self._abandon_exhausted(attempt, in_flight), failure)
             return AttemptOutcome(attempt.status, failure)
-        except LiveAuthError as error:
-            await self.block_lane(attempt.note_id, LaneStatus.BLOCKED_AUTH, error, in_flight)
-        except LiveContractError as error:
-            await self.block_lane(attempt.note_id, LaneStatus.BLOCKED_CONTRACT, error, in_flight)
+        except (LiveAuthError, LiveContractError) as error:
+            await self.block_lane_for(attempt.note_id, error, in_flight)
         return AttemptOutcome(None)
 
     async def _abandon_exhausted(
@@ -137,10 +153,8 @@ class OutcomeWriter:
             return AttemptOutcome(AttemptStatus.PREPARED, type(error).__name__)
         except LiveUnknownApplyResultError as error:
             await self.record_unknown_result(attempt, error, in_flight)
-        except LiveAuthError as error:
-            await self.block_lane(attempt.note_id, LaneStatus.BLOCKED_AUTH, error, in_flight)
-        except LiveContractError as error:
-            await self.block_lane(attempt.note_id, LaneStatus.BLOCKED_CONTRACT, error, in_flight)
+        except (LiveAuthError, LiveContractError) as error:
+            await self.block_lane_for(attempt.note_id, error, in_flight)
         return AttemptOutcome(None)
 
     async def record_apply_result(
@@ -226,6 +240,11 @@ class OutcomeWriter:
         reason = self.failure_of(failure) or status.value
         in_flight.current = LaneBlockTransition(note_id, status, reason)
         await self._repository.block_lane(note_id, status=status, failure=reason)
+
+    async def block_lane_for(
+        self, note_id: Tsid, error: Exception, in_flight: InFlightTransition
+    ) -> None:
+        await self.block_lane(note_id, lane_status_for(error), error, in_flight)
 
     def timeout_retry_transition(self, pending: PendingAttempt) -> DurableTransition:
         failed = pending.as_failed(CYCLE_TIMEOUT)

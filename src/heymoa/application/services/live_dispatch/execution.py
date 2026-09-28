@@ -279,18 +279,8 @@ class AttemptExecutor:
                 )
             else:
                 in_flight.current = None
-        except LiveSnapshotStoppedError as error:
-            await self._outcomes.block_lane(
-                pending.note_id, LaneStatus.STOPPED_NOT_FOUND, error, in_flight
-            )
-        except LiveAuthError as error:
-            await self._outcomes.block_lane(
-                pending.note_id, LaneStatus.BLOCKED_AUTH, error, in_flight
-            )
-        except LiveContractError as error:
-            await self._outcomes.block_lane(
-                pending.note_id, LaneStatus.BLOCKED_CONTRACT, error, in_flight
-            )
+        except (LiveSnapshotStoppedError, LiveAuthError, LiveContractError) as error:
+            await self._outcomes.block_lane_for(pending.note_id, error, in_flight)
         except LiveRetryableError as error:
             await self._outcomes.record_retry(pending, error, in_flight)
         return None
@@ -323,17 +313,10 @@ class AttemptExecutor:
                 )
         except TimeoutError:
             raise
-        except LiveAuthError as error:
+        except (LiveAuthError, LiveContractError) as error:
             # 자격 증명은 다시 불러도 같은 답입니다. 여기서 안 세우면 활성 회의마다
             # poll 간격으로 유료 호출이 영원히 나갑니다.
-            await self._outcomes.block_lane(
-                pending.note_id, LaneStatus.BLOCKED_AUTH, error, in_flight
-            )
-            return None
-        except LiveContractError as error:
-            await self._outcomes.block_lane(
-                pending.note_id, LaneStatus.BLOCKED_CONTRACT, error, in_flight
-            )
+            await self._outcomes.block_lane_for(pending.note_id, error, in_flight)
             return None
         except LiveRetryableError as error:
             await self._outcomes.record_retry(pending, error, in_flight)
