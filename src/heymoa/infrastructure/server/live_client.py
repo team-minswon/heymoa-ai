@@ -64,7 +64,7 @@ _RECOVER_ERROR_CODES: ErrorCodes = {
 }
 _REJECTED_STATUSES = frozenset({ApplyStatus.REJECTED_INVALID})
 """apply(PUT) 의 거절은 200 본문이 아니라 422 로 옵니다. 200 에 이 status 가 실리면 계약이
-바뀐 것입니다. 회수(GET) 는 다릅니다 — APP-549 부터 200 에 실어 옵니다."""
+바뀐 것입니다. 회수(GET) 는 거절도 200 본문에 실어 옵니다."""
 
 
 class HttpLiveClient(LiveSource, LiveRuns):

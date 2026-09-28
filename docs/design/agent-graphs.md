@@ -160,7 +160,7 @@ stateDiagram-v2
 `interrupt`가 provider 서브그래프 안에서 났는데도 최상위 snapshot에 보인다. 그래서
 `session.py`가 서브그래프 구조를 몰라도 승인을 집어낸다.
 
-`GraphEvents`도 **노드 이름을 모른다.** `NodeRoles`로 역할만 받는다.
+`GraphEvents`도 **노드 이름을 모른다.** 조립 루트(`builder.py`)가 역할별 노드 이름 집합(`answers`·`narrates`)을 넘긴다.
 
 | 역할 | 노드 | 처리 |
 |---|---|---|

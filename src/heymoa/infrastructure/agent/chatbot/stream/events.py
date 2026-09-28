@@ -110,7 +110,7 @@ class GraphEvents:
 
 
 def _clip(text: str, limit: int) -> str:
-    """화면 단계 줄은 자르는 곳이 없어서 여기서 자릅니다. 실제로 80자짜리가 세 줄로 접혔습니다."""
+    """화면 단계 줄은 자르는 곳이 없어서 여기서 자릅니다."""
     if len(text) <= limit:
         return text
     return text[:limit].rstrip() + "…"

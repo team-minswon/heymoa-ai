@@ -77,12 +77,12 @@ class OutcomeWriter:
         """durable payload 를 가진 attempt 를 끝냅니다.
 
         먼저 세고 나갑니다. 나갔다 온 뒤에 세면 호출 중 종료·결과 불명·GET 실패가
-        전부 상한을 우회합니다 — 셋 다 실제로 우회했습니다.
+        전부 상한을 우회합니다.
 
         상한을 넘으면 `ABANDONED` 로 전진시킵니다. 그 구간을 버리는 것이 아니라 뒤를
         막지 않는 것입니다 — 미해결 attempt 가 남으면 그 note 의 다음 batch 가 영원히
         시작되지 않습니다(`service._tick_note` 는 attempt 가 있으면 항상 재개합니다).
-        포기 구간은 종료 뒤 재분류가 받습니다(APP-452 spec).
+        포기 구간은 회의가 끝난 뒤 재분류가 받습니다.
         """
         try:
             payload = self._durable_payload(attempt)

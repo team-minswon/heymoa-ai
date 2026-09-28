@@ -92,11 +92,11 @@ class ToolCards:
         )
 
     def _card_summary(self, message: ToolMessage, result: ToolResult | None) -> str | None:
-        """카드에 쓸 한 줄입니다. 없으면 안 만듭니다. 조회 도구의 본문은 여기 안 실립니다. 그것은 모델에게 주려고 쓴 덤프이지
-        사람이 읽을 한 줄이 아닙니다 — 전사 토막, 회의록 마크다운, `- App (APP) · id:`
-        같은 것이 그대로, 200자에서 문장 중간에 끊긴 채 화면의 「단계」에 앉았습니다.
-        무엇을 하는 중인지는 `tool_call_start` 의 `summarize_call` 이 이미 말했고, 결과가
-        더할 말이 없으면 안 더하는 것이 맞습니다.
+        """카드에 쓸 한 줄입니다. 없으면 안 만듭니다.
+
+        조회 도구의 본문은 여기 안 실립니다. 모델에게 주려고 쓴 덤프(전사 토막, 회의록
+        마크다운)라 사람이 읽을 한 줄이 아닙니다. 무엇을 하는 중인지는 `tool_call_start` 의
+        `summarize_call` 이 이미 말했습니다.
 
         쓰기 도구는 다릅니다. 그쪽 본문은 「APP-1 이슈를 만들었습니다」처럼 처음부터
         사람에게 쓴 문장이라 그대로 싣습니다.
@@ -110,7 +110,9 @@ class ToolCards:
         return _UUID.sub("", str(message.content))[:SUMMARY_CHARS]
 
     def _counted_label(self, call_id: str, result: ToolResult | None) -> str | None:
-        """시작이 말한 한 줄에 건수만 더합니다. 뜻을 안 바꿉니다. 이 값은 끝나는 순간 화면의 그 줄을 대신하므로, 다른 문장을
+        """시작이 말한 한 줄에 건수만 더합니다.
+
+        뜻을 안 바꿉니다. 이 값은 끝나는 순간 화면의 그 줄을 대신하므로, 다른 문장을
         쓰면 사용자 눈에는 읽던 글자가 치환됩니다. 「전사 검색」→「전사 검색 · 3건」은
         이어지는 말이고 「전사 검색」→「도구 실행 성공」은 딴말입니다.
 

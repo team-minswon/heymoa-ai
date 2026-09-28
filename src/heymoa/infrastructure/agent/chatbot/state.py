@@ -48,7 +48,9 @@ TURN_CONTENT: Final = "turn_content"
 """
 
 READ_NOTES: Final = "read_notes"
-"""이 턴에 실제로 본 회의록(`id -> 제목`)입니다. `TurnFinished.refs` 가 이것입니다. 승인을 건너 살아남아야 해서 state 에 있습니다. 1차에서 도구로 연 회의록은 재개 때 그 도구가
+"""이 턴에 실제로 본 회의록(`id -> 제목`)입니다. `TurnFinished.refs` 가 이것입니다.
+
+승인을 건너 살아남아야 해서 state 에 있습니다. 1차에서 도구로 연 회의록은 재개 때 그 도구가
 다시 안 돌아 복구되지 않고, 두 대에서는 프로세스 캐시가 안 맞습니다. `orchestrator/model` 이
 state 의 것과 이번 실행의 것(`AgentContext.read_notes`)을 합쳐 반환하고, 새 턴의 입력이
 `{}` 로 비웁니다. 리듀서가 아니라 노드가 합치는 이유는 리듀서로는 턴마다 비울 수 없어서입니다.

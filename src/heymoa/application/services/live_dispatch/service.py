@@ -1,14 +1,8 @@
-"""한 tick 이 회의들을 어디까지 끌고 갔나를 판정하는 자리입니다.
+"""한 tick 이 회의들을 어디까지 끌고 갔나를 판정합니다.
 
-쪼개는 선(250줄)을 넘겼는데 안 쪼갰습니다. 여기 사는 것은 셋이고 전부 같은 것이
-바뀔 때 같이 바뀝니다 — 회의를 몇 개씩 어떻게 띄우나(fan-out 과 상한), 한 회의가 어디서
-멈추나(lane 판정), 그 멈춤을 어떻게 알리나(로그 접기). 실행 자체(`execution`)와 원장
-전이(`outcomes`)는 이미 떼어냈고, 남은 셋을 더 가르면 "왜 이 회의가 이번 tick 에 안
-돌았나"를 세 파일을 열어 맞춰야 합니다.
-
-되돌리는 조건: 셋 중 하나가 자기 이유로 바뀌기 시작하면 그때 가릅니다 — 예를 들어
-동시 실행 상한이 연결 풀이 아니라 모델 rate limit 으로 정해지기 시작하면, 그것은 이
-파일의 다른 둘과 다른 이유입니다.
+250줄을 넘지만 나누지 않습니다. 회의를 어떻게 띄우나(fan-out·상한), 어디서 멈추나(lane 판정),
+그 멈춤을 어떻게 알리나(로그 접기)가 함께 바뀌어서, 가르면 「왜 이번 tick 에 안 돌았나」를
+파일 셋에서 맞춰야 합니다. 셋 중 하나가 자기 이유로 바뀌기 시작하면 그때 가릅니다.
 """
 
 import logging
@@ -86,9 +80,7 @@ class _Rest:
 
 
 class LiveDispatchService:
-    """한 tick 의 순서를 갖습니다. 쪼개는 선을 넘었지만 안 쪼갭니다 — 여기 있는 것은
-    discovery → 잠금 → 미해결 attempt → batch 마감 → snapshot → 분류 → apply 한 줄이고,
-    가르면 그 순서가 파일 둘에 걸쳐 읽히게 됩니다."""
+    """discovery → 잠그기 전 거르기 → 잠금 → 미해결 attempt 재개 또는 새 batch 의 순서를 갖습니다."""
 
     def __init__(
         self,
@@ -133,6 +125,8 @@ class LiveDispatchService:
         self._max_unlisted_skips = lane.max_unlisted_skips
         self._rests: dict[Tsid, _Rest] = {}
         self._resting: frozenset[Tsid] = frozenset()
+        # 인스턴스마다 따로 기억합니다. 다른 인스턴스가 그 꼬리를 처리하면 watermark 가
+        # 올라 기억과 안 맞고, 그때는 다시 읽습니다.
         self._waiting: dict[Tsid, WaitingTail] = {}
         self._executor = AttemptExecutor(
             runs,
@@ -260,7 +254,9 @@ class LiveDispatchService:
     def _idle_report(
         self, candidate: DiscoveredNote, state: LiveNoteState
     ) -> DispatchNoteReport | None:
-        """잠그지 않고 끝낼 회의면 `_tick_note` 가 냈을 보고를 돌려줍니다.
+        """할 일이 없는 회의면 그 보고를, 잠그고 볼 일이 있으면 `None` 을 돌려줍니다.
+
+        잠그기 전과 잠근 뒤(`_tick_note`)가 같이 씁니다.
 
         잠그기 전에 읽은 상태라 낡았을 수 있습니다. 낡은 쪽은 할 일을 덜 걸러서 잠근 쪽이 다시
         봅니다 — watermark 는 오르기만 하고, 끝난 회의는 되살아나지 않습니다.
@@ -315,7 +311,7 @@ class LiveDispatchService:
             return
         self._repeated_discovery = error_type
         # retryable 은 격리되고 다음 tick 에 회복됩니다. server 배포 창마다 나는 것을
-        # ERROR 로 두면 배포가 곧 경보입니다 (APP-620).
+        # ERROR 로 두면 배포가 곧 경보입니다.
         level = logging.WARNING if isinstance(error, LiveRetryableError) else logging.ERROR
         logger.log(level, "%s: error_type=%s", message, error_type)
 

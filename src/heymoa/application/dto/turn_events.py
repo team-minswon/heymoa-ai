@@ -1,6 +1,4 @@
-"""계약(`asyncapi-server-ai.yml`)의 사건과 하나씩 짝이 맞습니다. 우리 어휘로 한 겹 두는
-이유는 계약이 바뀌어도 agent가 안 바뀌게 하려는 것입니다.
-"""
+"""계약(`asyncapi-server-ai.yml`)의 사건과 하나씩 짝이 맞는 우리 어휘입니다."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -48,10 +46,7 @@ class TextDelta:
 
 @dataclass(frozen=True, slots=True)
 class ThinkingDelta:
-    """모델이 답을 쓰기 전에 흘린 계획 문장입니다.
-
-    예전에는 이것도 `TextDelta`로 나가서 답변 본문과 섞였습니다. 가르면 web이 접이식
-    블록에 넣을 수 있고, 덤으로 답변이 깔끔해집니다.
+    """모델이 답을 쓰기 전에 흘린 계획 문장입니다. web 이 답변 본문과 갈라 접이식으로 그립니다.
 
     문구를 만들지 않습니다. 구조만 내리고 표현은 web이 정합니다.
     """
@@ -99,9 +94,8 @@ class ToolStarted:
     args: Mapping[str, Any] | None = None
     """모델이 이 도구를 무엇으로 불렀는지입니다. 계약에 싣습니다.
 
-    안 싣던 시절에는 승인 카드가 `{approvalId, tool, summary}` 만 받아서 「어느
-    프로젝트에 어떤 설명으로 만드는지」를 못 보여줬습니다 — 사람이 무엇을 승인하는지
-    모르는 채로 눌렀습니다. 요약 한 줄로는 그 자리를 못 채웁니다.
+    승인 카드가 어느 프로젝트에 어떤 설명으로 만드는지를 보여 주는 재료입니다. 요약 한 줄로는
+    사람이 무엇을 승인하는지 알 수 없습니다.
     """
 
 
