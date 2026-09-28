@@ -61,8 +61,8 @@ from heymoa.application.services.live_dispatch.reports import (
     DispatchTimings,
 )
 from heymoa.application.services.live_dispatch.validation import (
-    validate_discovery,
     validate_page,
+    validate_stored_boundary,
 )
 from heymoa.application.services.repeated_failures import (
     RepeatedFailureLog,
@@ -473,12 +473,12 @@ class LiveDispatchService:
 
 def _discovery_error(
     candidate: DiscoveredNote, progress: LiveProgress | None
-) -> LiveContractError | ValueError | None:
+) -> LiveContractError | None:
     if candidate.discovery is None:
         return None
     try:
-        validate_discovery(candidate.discovery, progress)
-    except (LiveContractError, ValueError) as error:
+        validate_stored_boundary(candidate.discovery, progress)
+    except LiveContractError as error:
         return error
     return None
 

@@ -64,13 +64,6 @@ def _page(
     )
 
 
-def test_연속하지_않은_sequence는_묶지_않습니다() -> None:
-    page = _page(_segment(4, "가"), _segment(6, "나"))
-
-    with pytest.raises(ValueError, match="연속"):
-        select_batch(page, now=NOW, tokenizer=_tokenizer())
-
-
 def test_150_token에_처음_닿은_prefix를_묶습니다() -> None:
     page = _page(_segment(10, "가" * 149), _segment(11, "가"))
 
@@ -181,18 +174,6 @@ def test_boundary_0은_segment없이_묶지_않습니다() -> None:
     page = _page(meeting_ended=True, boundary_sequence=0)
 
     assert select_batch(page, now=NOW, tokenizer=_tokenizer()) is None
-
-
-def test_종료_boundary를_초과한_segment는_거부합니다() -> None:
-    page = _page(
-        _segment(10, "가"),
-        _segment(11, "나"),
-        meeting_ended=True,
-        boundary_sequence=10,
-    )
-
-    with pytest.raises(ValueError, match="경계"):
-        select_batch(page, now=NOW, tokenizer=_tokenizer())
 
 
 def test_batch는_출력_스키마의_줄_한도를_넘지_않는다() -> None:

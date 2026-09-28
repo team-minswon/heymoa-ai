@@ -55,12 +55,11 @@ def select_batch(
     time_threshold: timedelta,
     max_lines: int = _MAX_LINES,
 ) -> BatchSelection | None:
-    """무엇을 이번 batch 로 묶을지입니다.
+    """무엇을 이번 batch 로 묶을지입니다. `page` 는 계약 검증(`validate_page`)을 지난 것입니다.
 
     **문턱은 부르는 쪽이 줍니다.** 여기에 기본값을 두면 manifest 의 `live` 절과 정본이
     둘이 되어, 운영이 manifest 를 고쳐도 안 바뀌는 경로가 생깁니다.
     """
-    _validate_page(page)
     if not page.segments:
         return None
     selected = _fired_batch(
@@ -106,18 +105,6 @@ def _cap_lines(selection: BatchSelection, max_lines: int) -> BatchSelection:
         return selection
     gate = BatchGate.BACKLOG_PAGE if selection.gate is BatchGate.BOUNDARY else selection.gate
     return BatchSelection(selection.segments[:max_lines], gate)
-
-
-def _validate_page(page: SegmentPage) -> None:
-    if page.meeting_ended != (page.boundary_sequence is not None):
-        raise ValueError("회의 종료 상태와 경계가 일치하지 않습니다")
-    if page.boundary_sequence is not None and page.boundary_sequence < 0:
-        raise ValueError("종료 경계는 음수일 수 없습니다")
-    sequences = tuple(segment.sequence for segment in page.segments)
-    if sequences and sequences != tuple(range(sequences[0], sequences[-1] + 1)):
-        raise ValueError("segment sequence는 연속이어야 합니다")
-    if page.boundary_sequence is not None and sequences and sequences[-1] > page.boundary_sequence:
-        raise ValueError("segment sequence가 종료 경계를 넘었습니다")
 
 
 def _token_prefix(

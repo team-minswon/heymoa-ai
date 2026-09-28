@@ -74,15 +74,6 @@ async def test_discovery_요청과_종료_경계를_그대로_옮깁니다() -> 
     assert (result[0].note_id.to_string(), result[0].boundary_sequence) == (NOTE_ID, 2)
 
 
-async def test_discovery_종료_boundary는_maxSequence와_같아야_합니다() -> None:
-    body = deepcopy(DISCOVERY)
-    body["data"]["notes"][0]["boundarySequence"] = 1
-    context, _ = _context(_reply(body))
-
-    with pytest.raises(LiveContractError):
-        await context.discover_meetings()
-
-
 async def test_segments는_after와_최대_limit을_보내고_maxSequence를_추정하지_않습니다() -> None:
     context, seen = _context(_reply(SEGMENTS))
 
@@ -573,22 +564,13 @@ async def test_recovery_일시_실패는_기존_상태를_유지하는_신호입
         )
 
 
-@pytest.mark.parametrize("surface", ["discovery", "segments", "snapshot"])
-async def test_회의_종료와_boundary가_어긋나면_계약_차단입니다(surface: str) -> None:
-    bodies = {
-        "discovery": deepcopy(DISCOVERY),
-        "segments": deepcopy(SEGMENTS),
-        "snapshot": deepcopy(SNAPSHOT),
-    }
-    body = bodies[surface]
-    data = body["data"]
-    target = data["notes"][0] if surface == "discovery" else data
-    target["meetingEnded"] = False
-    call = {"discovery": _discover, "segments": _segments, "snapshot": _snapshot}[surface]
+async def test_snapshot_회의_종료와_boundary가_어긋나면_계약_차단입니다() -> None:
+    body = deepcopy(SNAPSHOT)
+    body["data"]["meetingEnded"] = False
     context, _ = _context(_reply(body))
 
     with pytest.raises(LiveContractError):
-        await call(context)
+        await _snapshot(context)
 
 
 @pytest.mark.parametrize(

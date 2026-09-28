@@ -25,7 +25,6 @@ from heymoa.infrastructure.server.live_mapping import (
     to_committed_segment,
     to_snapshot,
     to_wire_tsid,
-    validate_boundary,
 )
 from heymoa.infrastructure.server.live_responses import (
     failure_message,
@@ -83,9 +82,6 @@ class HttpLiveClient(LiveSource, LiveRuns):
         ).data
         discoveries: list[MeetingDiscovery] = []
         for item in body.notes:
-            validate_boundary(path, item.meeting_ended, item.boundary_sequence, item.max_sequence)
-            if item.meeting_ended and item.boundary_sequence != item.max_sequence:
-                raise LiveContractError(f"{path}: 종료 경계가 maxSequence와 다릅니다")
             discoveries.append(
                 MeetingDiscovery(
                     note_id=parse_wire_tsid(item.note_id, path),
@@ -115,13 +111,6 @@ class HttpLiveClient(LiveSource, LiveRuns):
         body = read_success(
             response, path, SuccessResponse[SegmentsBody], LiveRetryableError, _READ_ERROR_CODES
         ).data
-        validate_boundary(path, body.meeting_ended, body.boundary_sequence)
-        sequences = tuple(item.sequence for item in body.segments)
-        if sequences and sequences != tuple(range(after_sequence + 1, sequences[-1] + 1)):
-            raise LiveContractError(f"{path}: segment sequence가 연속하지 않습니다")
-        if body.boundary_sequence is not None and sequences:
-            if sequences[-1] > body.boundary_sequence:
-                raise LiveContractError(f"{path}: segment가 종료 경계를 넘었습니다")
         return SegmentPage(
             note_id=note_id,
             meeting_ended=body.meeting_ended,
