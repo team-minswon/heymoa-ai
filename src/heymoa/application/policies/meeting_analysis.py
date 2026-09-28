@@ -70,6 +70,8 @@ class SummaryLimits(BaseModel):
     max_headline_characters: int = Field(gt=0)
     max_cluster_members: int = Field(gt=0)
     """이 수를 넘는 묶음은 모델이 주제로 나눌 수 있습니다. 단락 하나가 감당할 명제 수입니다."""
+    max_regenerations: int = Field(ge=0)
+    """검증에 걸린 요약을 걸린 규칙과 함께 다시 만드는 횟수입니다. 한 판 기한 안에서만 합니다."""
     merge_rejected_splits: bool
     """나눈 단락이 나누기 규칙에 걸리면 요약을 버리지 않고 그 묶음만 안 나눈 단락 하나로 합칩니다."""
 

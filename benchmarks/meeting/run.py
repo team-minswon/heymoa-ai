@@ -4,6 +4,9 @@
 선별은 제품이 갖고, 정책 값을 꽂는 조립도 제품 container 와 같은 `MeetingGeneration.from_policy` 입니다. 바깥과 닿는
 둘만 갈아끼웁니다 — 준비 확인은 DB 의 진행 기록을 읽는 일이라 늘 준비됨이고, 프로젝트 대비의 도착 항목은
 서버 승인 지식이라 비어 그 호출을 건너뜁니다. 회의 → 프로젝트 관계는 따로 재는 자리입니다.
+
+요약 복구(나눈 단락 합치기·다시 생성)도 제품처럼 돕니다. 첫 출력의 합격률은 조건의 덮어쓰기
+`meeting_analysis.summary_limits.max_regenerations: 0`·`…merge_rejected_splits: false` 로 끄고 잽니다.
 """
 
 from benchmarks.meeting.cases import MeetingCase
