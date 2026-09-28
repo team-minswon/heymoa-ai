@@ -49,6 +49,7 @@ from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.policies.meeting_analysis import (
     MeetingInputTooLargeError,
     ReadinessWaitPolicy,
+    SummaryLimits,
 )
 from heymoa.application.services.meeting_generation import MeetingGeneration
 from heymoa.application.services.meeting_readiness import MeetingReadinessCheck
@@ -96,7 +97,9 @@ class Generator:
     ) -> ProjectRelationDrafts:
         return ProjectRelationDrafts((), ())
 
-    async def generate_summary(self, inputs: SummaryInput, run_id: Tsid) -> SummaryDrafts:
+    async def generate_summary(
+        self, inputs: SummaryInput, run_id: Tsid, correction: str | None = None
+    ) -> SummaryDrafts:
         """클러스터마다 구성원 하나를 가리키는 문장 하나를 내는 정직한 초안입니다."""
         self.calls.append(AnalysisRegion.SUMMARY)
         if self.failed is AnalysisRegion.SUMMARY:
@@ -160,12 +163,14 @@ def _generation(
     readiness: MeetingReadiness | None = None,
     projects: ProjectRelationTargets | None = None,
     run_timeout_seconds: float | None = None,
+    summary_limits: SummaryLimits | None = None,
 ) -> MeetingGeneration:
     return MeetingGeneration(
         readiness or MeetingReadinessCheck(Progress(), NO_WAIT),
         generator,
         result_version_factory=_versions(),
         projects=projects or EmptyProjects(),
+        summary_limits=summary_limits,
         assignment_window=3,
         run_timeout_seconds=run_timeout_seconds,
     )
@@ -710,3 +715,202 @@ async def test_준비_조회도_한_판_기한_안에서_끊고_모델을_부르
         for region, result in results.items()
     } == dict.fromkeys(AnalysisRegion, "GENERATION_TIMEOUT")
     assert generator.calls == []
+
+
+LIMITS = SummaryLimits(
+    max_lead_sentences=2,
+    max_paragraph_sentences=6,
+    max_sentence_characters=200,
+    max_headline_characters=60,
+    max_cluster_members=8,
+    max_regenerations=1,
+    merge_rejected_splits=True,
+)
+
+
+class Rejected(Generator):
+    """앞 `rejected` 번은 단락 하나를 빠뜨린 요약을 냅니다. 받은 교정 지시를 남깁니다."""
+
+    def __init__(self, rejected: int) -> None:
+        super().__init__()
+        self.rejected = rejected
+        self.corrections: list[str | None] = []
+
+    async def generate_summary(
+        self, inputs: SummaryInput, run_id: Tsid, correction: str | None = None
+    ) -> SummaryDrafts:
+        self.corrections.append(correction)
+        drafts = await super().generate_summary(inputs, run_id, correction)
+        if len(self.corrections) > self.rejected:
+            return drafts
+        return replace(drafts, paragraphs=drafts.paragraphs[:-1])
+
+
+async def test_요약이_검증에_걸리면_걸린_규칙을_교정_지시로_붙여_한_번_더_만듭니다(
+    job: MeetingAnalysisJob,
+) -> None:
+    generator = Rejected(1)
+    results = dict(
+        [item async for item in _generation(generator, summary_limits=LIMITS).generate(job)]
+    )
+    corrections = generator.corrections
+    assert (
+        isinstance(results[AnalysisRegion.SUMMARY], RegionSuccess),
+        corrections[0],
+        len(corrections),
+        "단락은 클러스터마다" in (corrections[-1] or ""),
+    ) == (True, None, 2, True)
+
+
+async def test_다시_생성은_INFO_로_run_id_와_규칙_위치만_남기고_규칙_문장은_싣지_않습니다(
+    job: MeetingAnalysisJob, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.INFO):
+        _ = [item async for item in _generation(Rejected(1), summary_limits=LIMITS).generate(job)]
+    [record] = [r for r in caplog.records if "다시 생성" in r.getMessage()]
+    message = record.getMessage()
+    assert (
+        record.levelno,
+        bool(
+            re.search(rf"run_id={job.run_id} region=SUMMARY rule=\S*screen_summary:\d+$", message)
+        ),
+        "단락은 클러스터마다" in message,
+    ) == (logging.INFO, True, False)
+
+
+async def test_다시_만든_요약도_거절되면_출력_거절로_닫고_더_부르지_않습니다(
+    job: MeetingAnalysisJob, caplog: pytest.LogCaptureFixture
+) -> None:
+    generator = Rejected(2)
+    with caplog.at_level(logging.WARNING):
+        results = dict(
+            [item async for item in _generation(generator, summary_limits=LIMITS).generate(job)]
+        )
+    summary = results[AnalysisRegion.SUMMARY]
+    assert (
+        isinstance(summary, RegionFailure) and summary.code,
+        generator.calls.count(AnalysisRegion.SUMMARY),
+        f"회의 영역 출력 거절: run_id={job.run_id} region=SUMMARY stage=validation" in caplog.text,
+    ) == ("INVALID_OUTPUT", 2, True)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        RuntimeError("provider failure"),
+        TimeoutError(),
+        MeetingInputTooLargeError("입력이 큽니다"),
+        ValueError("영역 구조화 출력을 읽지 못했습니다"),
+    ],
+    ids=["생성 실패", "시간 초과", "입력 초과", "읽히지 않은 출력"],
+)
+async def test_생성_단계의_실패는_다시_만들지_않습니다(
+    job: MeetingAnalysisJob, error: BaseException
+) -> None:
+    generator = Generator(AnalysisRegion.SUMMARY, error)
+    _ = [item async for item in _generation(generator, summary_limits=LIMITS).generate(job)]
+    assert generator.calls.count(AnalysisRegion.SUMMARY) == 1
+
+
+async def test_정책의_다시_생성이_0_이면_한_번만_만듭니다(job: MeetingAnalysisJob) -> None:
+    generator = Rejected(1)
+    limits = LIMITS.model_copy(update={"max_regenerations": 0})
+    results = dict(
+        [item async for item in _generation(generator, summary_limits=limits).generate(job)]
+    )
+    assert (
+        isinstance(results[AnalysisRegion.SUMMARY], RegionFailure),
+        generator.calls.count(AnalysisRegion.SUMMARY),
+    ) == (True, 1)
+
+
+async def test_다시_생성도_한_판_기한에_끊기고_앞_영역은_그대로입니다(
+    job: MeetingAnalysisJob,
+) -> None:
+    class HangingRetry(Rejected):
+        cancelled = False
+
+        async def generate_summary(
+            self, inputs: SummaryInput, run_id: Tsid, correction: str | None = None
+        ) -> SummaryDrafts:
+            if correction is not None:
+                try:
+                    await asyncio.sleep(3600)
+                except asyncio.CancelledError:
+                    self.cancelled = True
+                    raise
+            return await super().generate_summary(inputs, run_id, correction)
+
+    generator = HangingRetry(1)
+    generation = _generation(generator, run_timeout_seconds=0.05, summary_limits=LIMITS)
+    async with asyncio.timeout(2):
+        results = dict([item async for item in generation.generate(job)])
+
+    assert (
+        {
+            region: result.code if isinstance(result, RegionFailure) else "OK"
+            for region, result in results.items()
+        },
+        generator.cancelled,
+    ) == (
+        {
+            AnalysisRegion.RELATIONS: "OK",
+            AnalysisRegion.EVALUATION: "OK",
+            AnalysisRegion.SUMMARY: "GENERATION_TIMEOUT",
+        },
+        True,
+    )
+
+
+class Tangled(Generator):
+    """묶음 1(D1·Q1)을 두 단락으로 나누고 뒤 단락이 앞 단락의 D1 만 다시 말하는 요약입니다."""
+
+    async def generate_summary(
+        self, inputs: SummaryInput, run_id: Tsid, correction: str | None = None
+    ) -> SummaryDrafts:
+        honest = await super().generate_summary(inputs, run_id, correction)
+        tangled = (
+            ParagraphDraft(1, "결정", (SentenceDraft("private-model-text", ("D1",), ()),)),
+            ParagraphDraft(
+                1,
+                "질문",
+                (SentenceDraft("질문.", ("Q1",), ()), SentenceDraft("다시.", ("D1",), ())),
+            ),
+        )
+        return replace(honest, paragraphs=(*tangled, *honest.paragraphs[1:]))
+
+
+SPLITTABLE = LIMITS.model_copy(update={"max_cluster_members": 1})
+
+
+async def test_나눈_단락이_규칙에_걸리면_합쳐서_요약을_살리고_run_id_와_규칙만_남깁니다(
+    job: MeetingAnalysisJob, caplog: pytest.LogCaptureFixture
+) -> None:
+    generator = Tangled()
+    with caplog.at_level(logging.INFO):
+        results = dict(
+            [item async for item in _generation(generator, summary_limits=SPLITTABLE).generate(job)]
+        )
+    summary = results[AnalysisRegion.SUMMARY]
+    [record] = [r for r in caplog.records if "합침" in r.getMessage()]
+    assert (
+        isinstance(summary, RegionSuccess)
+        and isinstance(summary.result, SummaryResult)
+        and [p.topic for p in summary.result.paragraphs][0],
+        generator.calls.count(AnalysisRegion.SUMMARY),
+        bool(
+            re.search(rf"run_id={job.run_id} cluster=1 rule=\S*_within:\d+$", record.getMessage())
+        ),
+        "private-model-text" in caplog.text,
+    ) == ("결정 · 질문", 1, True, False)
+
+
+async def test_합치기를_끄면_나눈_단락_규칙에_걸린_요약은_거절합니다(
+    job: MeetingAnalysisJob,
+) -> None:
+    limits = SPLITTABLE.model_copy(update={"merge_rejected_splits": False, "max_regenerations": 0})
+    results = dict(
+        [item async for item in _generation(Tangled(), summary_limits=limits).generate(job)]
+    )
+    summary = results[AnalysisRegion.SUMMARY]
+    assert isinstance(summary, RegionFailure) and summary.code == "INVALID_OUTPUT"

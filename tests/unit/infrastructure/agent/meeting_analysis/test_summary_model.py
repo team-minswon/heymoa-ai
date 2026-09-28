@@ -26,6 +26,8 @@ LIMITS = SummaryLimits(
     max_sentence_characters=80,
     max_headline_characters=20,
     max_cluster_members=8,
+    max_regenerations=1,
+    merge_rejected_splits=True,
 )
 
 
@@ -108,3 +110,16 @@ async def test_상한을_넘는_출력은_읽히지_않은_출력입니다(meeti
 def test_렌더_JSON_은_라벨_밖_식별자를_노출하지_않습니다(meeting: MeetingInput) -> None:
     rendered = json.dumps(summary_content(summary_input(meeting)), ensure_ascii=False)
     assert "revision" not in rendered and "0000000000" not in rendered
+
+
+async def test_교정_지시는_입력_뒤에_붙고_앞부분은_첫_호출과_같습니다(
+    meeting: MeetingInput,
+) -> None:
+    """앞부분이 같아야 다시 만드는 호출이 첫 호출의 캐시를 씁니다."""
+    model = Model(output())
+    generator = build(model)
+    await generator.generate_summary(summary_input(meeting), Tsid(9))
+    first = list(model.messages)
+    rule = "단락은 클러스터마다 하나 이상이어야 하고 순번이 짝이 맞아야 합니다"
+    await generator.generate_summary(summary_input(meeting), Tsid(9), rule)
+    assert (model.messages[:-1], rule in model.messages[-1].content) == (first, True)

@@ -74,8 +74,14 @@ class MeetingGenerator(ProjectRelationGenerator, Protocol):
         파싱·호출 실패와 취소는 전파합니다."""
         ...
 
-    async def generate_summary(self, inputs: SummaryInput, run_id: Tsid) -> SummaryDrafts:
-        """클러스터 골격 위의 서술을 라벨·번호 그대로의 초안으로 받습니다. 해석·검증은 호출자가 합니다."""
+    async def generate_summary(
+        self, inputs: SummaryInput, run_id: Tsid, correction: str | None = None
+    ) -> SummaryDrafts:
+        """클러스터 골격 위의 서술을 라벨·번호 그대로의 초안으로 받습니다. 해석·검증은 호출자가 합니다.
+
+        Args:
+            correction: 앞 출력이 걸린 검증 규칙 문장입니다. 주면 같은 입력 뒤에 교정 지시로 붙입니다.
+        """
         ...
 
 

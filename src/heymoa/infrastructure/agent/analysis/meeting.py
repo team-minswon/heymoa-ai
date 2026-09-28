@@ -1,8 +1,9 @@
 import asyncio
 import logging
+from collections.abc import Sequence
 from typing import Any
 
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import AnyMessage, HumanMessage
 from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel
 
@@ -49,6 +50,14 @@ from heymoa.infrastructure.rendering.meeting_summary import render_summary_input
 
 INPUT_SLOT = "input"
 """프롬프트가 분석 입력 JSON 을 끼울 슬롯 이름입니다. 슬롯이 없으면 지시 뒤 사람 메시지로 갑니다."""
+
+_CORRECTION = (
+    "직전에 이 입력으로 쓴 요약이 검증 규칙에 걸려 쓰이지 못했습니다: {rule}\n"
+    "이 규칙을 지켜 요약 전체를 다시 써 주세요."
+)
+"""걸린 규칙을 모델에게 옮기는 틀입니다. 지시와 입력 뒤에 붙어 앞부분의 캐시를 그대로 씁니다.
+
+요약 지시(프롬프트)가 아니라 다시 만들기의 일부라 프롬프트 정책에 두지 않습니다."""
 
 __all__ = ["LangChainMeetingGenerator"]
 
@@ -120,7 +129,10 @@ class LangChainMeetingGenerator:
         )
         return relations.to_drafts()
 
-    async def generate_summary(self, inputs: SummaryInput, run_id: Tsid) -> SummaryDrafts:
+    async def generate_summary(
+        self, inputs: SummaryInput, run_id: Tsid, correction: str | None = None
+    ) -> SummaryDrafts:
+        history = () if correction is None else (HumanMessage(_CORRECTION.format(rule=correction)),)
         summary = await self._generate(
             render_summary_input(inputs),
             self._policy.summary,
@@ -128,6 +140,7 @@ class LangChainMeetingGenerator:
             AnalysisRegion.SUMMARY,
             run_id,
             "summary",
+            history,
         )
         return summary.to_drafts()
 
@@ -139,6 +152,7 @@ class LangChainMeetingGenerator:
         region: AnalysisRegion,
         run_id: Tsid,
         call: str,
+        history: Sequence[AnyMessage] = (),
     ) -> T:
         """`call` 은 호출 하나의 이름입니다. 한 영역 안의 호출 여럿을 지표·trace 가 이것으로 가릅니다."""
         callbacks = self._callbacks()
@@ -147,7 +161,7 @@ class LangChainMeetingGenerator:
                 require_input_budget(rendered, self._policy)
                 with metrics.stage(MODEL):
                     response = await self._invoke(
-                        rendered, spec, schema, region, call, run_id, callbacks
+                        rendered, spec, schema, region, call, run_id, callbacks, history
                     )
                 raw = response.get("raw") if isinstance(response, dict) else None
                 metrics.record_usage(getattr(raw, "usage_metadata", None), getattr(raw, "id", None))
@@ -178,6 +192,7 @@ class LangChainMeetingGenerator:
         call: str,
         run_id: Tsid,
         callbacks: list[Any],
+        history: Sequence[AnyMessage],
     ) -> Any:
         # SDK가 숨겨서 반복하지 않게 하고, YAML에 드러난 예산만 사용합니다.
         model = self._models.chat_model(spec, max_retries=0)
@@ -198,7 +213,7 @@ class LangChainMeetingGenerator:
         for attempt in range(1, retry.max_attempts + 1):
             try:
                 async with asyncio.timeout(spec.timeout_seconds):
-                    return await call_linked(runnable, prompt, *messages, [], config)
+                    return await call_linked(runnable, prompt, *messages, history, config)
             except asyncio.CancelledError:
                 raise
             except Exception as error:

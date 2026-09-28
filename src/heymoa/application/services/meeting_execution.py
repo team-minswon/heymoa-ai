@@ -40,6 +40,7 @@ class MeetingExecution:
         input_version_factory: Callable[[MeetingInput], str],
         indexing: TranscriptIndexer,
         indexing_timeout_seconds: float,
+        report_regions: Callable[[MeetingRun], None] | None = None,
     ) -> None:
         self._runs = runs
         self._running = running
@@ -49,6 +50,7 @@ class MeetingExecution:
         self._input_version = input_version_factory
         self._indexing = indexing
         self._indexing_timeout = indexing_timeout_seconds
+        self._report_regions = report_regions
 
     async def accept(self, request: MeetingAnalysisRequest) -> MeetingRun:
         """생성 없이 접수 상태를 반환하며 lock이 풀린 미완료 실행만 종결합니다."""
@@ -87,8 +89,9 @@ class MeetingExecution:
             async for region, outcome in outcomes:
                 run = await self._runs.save_region(run.run_id, owner, region, outcome)
         # 생성 스트림이 일찍 끝나도 누락을 성공으로 읽지 않습니다.
-        run = await self._recover(run)
+        run = await self._interrupt(run)
         _log_regions(run)
+        self._report(run)
         return run
 
     async def _notify_result(self, run: MeetingRun, request: MeetingAnalysisRequest) -> None:
@@ -118,6 +121,14 @@ class MeetingExecution:
             logger.exception("전사를 색인하지 못했습니다: note_id=%s", inputs.note_id)
 
     async def _recover(self, run: MeetingRun) -> MeetingRun:
+        """죽은 판을 중단으로 닫습니다. 이미 종결한 판의 재전달은 다시 세지 않습니다."""
+        if run.status is not MeetingRunStatus.RUNNING:
+            return run
+        run = await self._interrupt(run)
+        self._report(run)
+        return run
+
+    async def _interrupt(self, run: MeetingRun) -> MeetingRun:
         if run.status is MeetingRunStatus.RUNNING:
             if run.owner is None:
                 raise ValueError("실행 중 기록에 소유자가 없습니다")
@@ -126,6 +137,14 @@ class MeetingExecution:
             # 새 요청을 넣어야 풀립니다. 배포로 프로세스가 죽으면 여기로 옵니다.
             logger.warning("회의 분석 중단 종결: run_id=%s", run.run_id)
         return run
+
+    def _report(self, run: MeetingRun) -> None:
+        if self._report_regions is None:
+            return
+        try:
+            self._report_regions(run)
+        except Exception as error:
+            logger.debug("회의 분석 영역 관측 실패: error_type=%s", type(error).__name__)
 
     async def _load(self, run_id: Tsid) -> MeetingRun:
         run = await self._runs.load(run_id)

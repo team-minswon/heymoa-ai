@@ -96,9 +96,10 @@ async def _summarized(
         )
         summary_inputs = SummaryInput(inputs, graph.result, clustering, splittable)
         summary = await generator.generate_summary(summary_inputs, Tsid(9))
-        return SummaryRun(
-            inputs, graph, clustering, splittable, screen_summary(summary_inputs, summary)
-        )
+        screening = screen_summary(summary_inputs, summary)
+        # 첫 출력의 품질을 잽니다. 합쳐서 살린 요약은 나누기에 실패한 것으로 셉니다.
+        assert not screening.merged, screening.merged
+        return SummaryRun(inputs, graph, clustering, splittable, screening.result)
 
     return await once.run(path.stem, run)
 
