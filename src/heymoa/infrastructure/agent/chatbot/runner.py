@@ -16,7 +16,11 @@ from heymoa.application.services.knowledge_graph import GraphRetriever
 from heymoa.application.services.turn_context import TurnScopedContexts
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.infrastructure.agent.chatbot.branches.handoff.tool import is_handoff
-from heymoa.infrastructure.agent.chatbot.builder import ROLES, build_agent_graph
+from heymoa.infrastructure.agent.chatbot.builder import (
+    ANSWER_NODES,
+    NARRATION_NODES,
+    build_agent_graph,
+)
 from heymoa.infrastructure.agent.chatbot.orchestrator import AgentGraph
 from heymoa.infrastructure.agent.chatbot.session import GraphSession, to_approval_request
 from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents
@@ -130,10 +134,11 @@ class LangGraphAgentRunner(AgentRunner):
     def _build_events(self, references: ChatReferences) -> GraphEvents:
         return GraphEvents(
             self._catalog,
-            ROLES,
             is_handoff,
             self._policy.limits.rendering.narration_chars,
             references,
+            answers=ANSWER_NODES,
+            narrates=NARRATION_NODES,
         )
 
 

@@ -14,7 +14,7 @@ from langgraph.prebuilt import ToolNode
 from langgraph.prebuilt.tool_node import ToolCallRequest
 
 from heymoa.domain.value_objects.approval import ApprovalDecision
-from heymoa.infrastructure.agent.chatbot.providers.guard import Guard
+from heymoa.infrastructure.agent.chatbot.providers.guards import Guard
 from heymoa.infrastructure.agent.chatbot.state import (
     APPROVALS,
     HANDOFF,

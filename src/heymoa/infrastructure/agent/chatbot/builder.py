@@ -1,11 +1,7 @@
-"""조립 루트. **여기서만 계층을 엮습니다.**
+"""조립 루트입니다. 재료를 나눠 주고, 갈래 목록을 만들고, 기동 검증을 합니다.
 
-갈래도 하위 agent도 스스로 조립합니다. 이 파일이 하는 일은 재료를 나눠 주고,
-갈래 목록을 만들고, 기동 검증을 하는 것입니다.
-
-새 갈래를 더할 때 고치는 곳은 `_build_branches`의 한 줄입니다. 하위 agent를 더할 때는
-`profiles.yml` 블록 하나이고, 그 provider만의 규칙이 있으면
-`providers/registry.py`에 한 줄입니다.
+하위 agent 는 `profiles.yml` 블록 하나로 더하고, 그 provider 만의 규칙이 있으면
+`providers/guards.py` 에 더합니다.
 """
 
 from collections.abc import Awaitable, Callable
@@ -20,12 +16,18 @@ from heymoa.infrastructure.agent.chatbot.context.retrievers import build_retriev
 from heymoa.infrastructure.agent.chatbot.orchestrator import AgentGraph
 from heymoa.infrastructure.agent.chatbot.orchestrator.binding import Binding
 from heymoa.infrastructure.agent.chatbot.orchestrator.branch import Branch
-from heymoa.infrastructure.agent.chatbot.stream.roles import NodeRoles
+from heymoa.infrastructure.agent.chatbot.providers.guards import guard_for
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
 
-__all__ = ["DUPLICATE_PROMPT", "REJECTION_PROMPT", "ROLES", "build_agent_graph"]
+__all__ = [
+    "ANSWER_NODES",
+    "DUPLICATE_PROMPT",
+    "NARRATION_NODES",
+    "REJECTION_PROMPT",
+    "build_agent_graph",
+]
 
 REJECTION_PROMPT = "chat/rejection"
 """거절 `ToolMessage`의 본문입니다. 빈 문자열이면 모델이 거절을 무시하고 같은 호출을
@@ -34,12 +36,11 @@ REJECTION_PROMPT = "chat/rejection"
 DUPLICATE_PROMPT = "chat/duplicate"
 """같은 조회를 다시 부른 직결 도구에 돌려주는 본문입니다. 거절과 같은 이유로 프롬프트입니다."""
 
-ROLES = NodeRoles(
-    answers=frozenset({orchestrator.MODEL}),
-    narrates=frozenset({providers.MODEL}),
-)
-"""어느 노드의 출력이 사용자에게 무엇으로 보이나. `events`가 이름을 모르게 하려고
-여기서 채웁니다."""
+ANSWER_NODES = frozenset({orchestrator.MODEL})
+"""출력이 곧 사용자에게 가는 답인 노드입니다."""
+
+NARRATION_NODES = frozenset({providers.MODEL})
+"""도구를 부르기 전 계획을 쓰는 노드입니다."""
 
 
 def build_agent_graph(
@@ -80,14 +81,14 @@ def _build_branches(
         handoff.build_branch(
             name,
             spec,
-            providers.build_provider_graph(
-                name,
+            providers.build_provider_loop(
                 spec,
                 models.chat_model(spec, watch_progress=True),
                 prompts,
                 catalog,
                 deps,
                 rejection,
+                guard_for(name),
             ),
         )
         for name, spec in profile.providers.items()

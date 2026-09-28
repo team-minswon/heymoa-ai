@@ -22,7 +22,6 @@ from heymoa.application.services.chat_references import ChatReferences
 from heymoa.infrastructure.agent.chatbot.branches import refusal
 from heymoa.infrastructure.agent.chatbot.state import MESSAGES, AgentState
 from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents
-from heymoa.infrastructure.agent.chatbot.stream.roles import NodeRoles
 from heymoa.infrastructure.agent.chatbot.stream.tool_cards import SUMMARY_CHARS, TOOL_FAILED
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.tools import default_catalog
@@ -33,8 +32,6 @@ ANSWERS = "orchestrator"
 NARRATES = "provider"
 RUNS_TOOLS = "tools"
 
-ROLES = NodeRoles(answers=frozenset({ANSWERS}), narrates=frozenset({NARRATES}))
-
 UUID = "d64901ac-1111-4a2b-8c3d-000000000001"
 ROOT: tuple[str, ...] = ()
 
@@ -42,10 +39,11 @@ ROOT: tuple[str, ...] = ()
 def _events(skips: tuple[str, ...] = (), references: ChatReferences | None = None) -> GraphEvents:
     return GraphEvents(
         default_catalog(RENDERING),
-        ROLES,
         lambda name: name in skips,
         RENDERING.narration_chars,
         references or ChatReferences(),
+        answers=frozenset({ANSWERS}),
+        narrates=frozenset({NARRATES}),
     )
 
 
