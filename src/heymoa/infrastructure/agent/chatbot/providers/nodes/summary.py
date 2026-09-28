@@ -16,7 +16,7 @@ def _summarize_finish(state: ProviderState) -> dict[str, Any]:
 
 
 def build_stop_node(max_failures: int) -> Node:
-    """중간에 끊겼습니다. **사유와 함께 이미 실행된 것을 반드시 같이 올립니다.**"""
+    """중간에 끊겼습니다. 사유와 함께 이미 실행된 것을 반드시 같이 올립니다."""
 
     def stop(state: ProviderState) -> dict[str, Any]:
         messages = state[PROVIDER_MESSAGES]

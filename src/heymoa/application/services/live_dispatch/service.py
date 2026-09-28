@@ -1,12 +1,12 @@
 """한 tick 이 회의들을 어디까지 끌고 갔나를 판정하는 자리입니다.
 
-**쪼개는 선(250줄)을 넘겼는데 안 쪼갰습니다.** 여기 사는 것은 셋이고 전부 같은 것이
+쪼개는 선(250줄)을 넘겼는데 안 쪼갰습니다. 여기 사는 것은 셋이고 전부 같은 것이
 바뀔 때 같이 바뀝니다 — 회의를 몇 개씩 어떻게 띄우나(fan-out 과 상한), 한 회의가 어디서
 멈추나(lane 판정), 그 멈춤을 어떻게 알리나(로그 접기). 실행 자체(`execution`)와 원장
 전이(`outcomes`)는 이미 떼어냈고, 남은 셋을 더 가르면 "왜 이 회의가 이번 tick 에 안
 돌았나"를 세 파일을 열어 맞춰야 합니다.
 
-**되돌리는 조건:** 셋 중 하나가 자기 이유로 바뀌기 시작하면 그때 가릅니다 — 예를 들어
+되돌리는 조건: 셋 중 하나가 자기 이유로 바뀌기 시작하면 그때 가릅니다 — 예를 들어
 동시 실행 상한이 연결 풀이 아니라 모델 rate limit 으로 정해지기 시작하면, 그것은 이
 파일의 다른 둘과 다른 이유입니다.
 """
@@ -86,7 +86,7 @@ class _Rest:
 
 
 class LiveDispatchService:
-    """한 tick 의 순서를 갖습니다. **쪼개는 선을 넘었지만 안 쪼갭니다** — 여기 있는 것은
+    """한 tick 의 순서를 갖습니다. 쪼개는 선을 넘었지만 안 쪼갭니다 — 여기 있는 것은
     discovery → 잠금 → 미해결 attempt → batch 마감 → snapshot → 분류 → apply 한 줄이고,
     가르면 그 순서가 파일 둘에 걸쳐 읽히게 됩니다."""
 
@@ -180,7 +180,7 @@ class LiveDispatchService:
                     )
         except BaseExceptionGroup as group_error:
             raise unwrap_error(group_error) from None
-        # **task group 이 자식의 취소를 삼킵니다.** 바깥이 실제로 취소된 것과 구분이 안 돼서
+        # task group 이 자식의 취소를 삼킵니다. 바깥이 실제로 취소된 것과 구분이 안 돼서
         # 그렇습니다. 진짜 취소는 위에서 이미 올라갔고, 여기 남는 것은 모델 호출이 취소된
         # 판입니다 — 그것을 retry 로 바꾸지 않는 것이 이 lane 의 약속입니다.
         if cancelled:
@@ -198,12 +198,12 @@ class LiveDispatchService:
         reports: list[DispatchNoteReport | None],
         cancelled: list[BaseException],
     ) -> None:
-        """회의 하나를 끝까지 봅니다. **실패는 여기서 멈춥니다.**
+        """회의 하나를 끝까지 봅니다. 실패는 여기서 멈춥니다.
 
         deadline 이 회의 단위라 직렬로 돌면 뒤쪽 회의가 앞쪽 호출 시간만큼 늦게 시작합니다 —
         실시간 lane 에서는 그것이 곧 품질입니다.
 
-        **`asyncio.gather` 가 아니라 anyio task group 입니다.** 앞엣것은 자식을 raw Task 로
+        `asyncio.gather` 가 아니라 anyio task group 입니다. 앞엣것은 자식을 raw Task 로
         띄워서 checkpoint 의 shield 가 안 듣습니다 — 바깥이 취소되면 원장 기록이 중간에
         끊깁니다. 취소는 여기서 삼키지 않고 그대로 올라갑니다(`Exception` 만 잡습니다).
         """
@@ -213,7 +213,7 @@ class LiveDispatchService:
             if idle is not None:
                 report = idle
             else:
-                # **lock 을 잡기 전에 줄을 섭니다.** 안쪽에서 세면 연결을 쥔 채 기다립니다.
+                # lock 을 잡기 전에 줄을 섭니다. 안쪽에서 세면 연결을 쥔 채 기다립니다.
                 # 기다린 시간은 total_ms 에 안 넣습니다 — 그 회의가 쓴 시간이 아닙니다.
                 async with self._limiter:
                     with timings.measure("total_ms", self._monotonic):
@@ -277,7 +277,7 @@ class LiveDispatchService:
     def _count_down_rests(self, candidates: tuple[DiscoveredNote, ...]) -> frozenset[Tsid]:
         """목록에 없는 회의가 이번 tick 을 쉬나입니다. 목록에 오르면 쉬던 것을 버립니다.
 
-        **잠금을 잡기 전에 셉니다.** 인스턴스 둘이 잠금을 번갈아 잡으면 잡은 tick 만 세는
+        잠금을 잡기 전에 셉니다. 인스턴스 둘이 잠금을 번갈아 잡으면 잡은 tick 만 세는
         쪽은 두 배를 쉽니다.
         """
         self._rests = {
@@ -304,7 +304,7 @@ class LiveDispatchService:
     def _log_discovery(self, message: str, error: Exception | None) -> None:
         """discovery 실패도 같은 규칙으로 접습니다. 회복은 `candidates` 가 알려줍니다.
 
-        **여기서 tick 성공만 보고 접기를 풀면 안 됩니다.** retryable 실패는 빈 목록으로
+        여기서 tick 성공만 보고 접기를 풀면 안 됩니다. retryable 실패는 빈 목록으로
         바뀌어 tick 이 정상 종료하므로, 그것을 회복으로 읽으면 접기가 매번 풀립니다.
         """
         if error is None:
@@ -322,7 +322,7 @@ class LiveDispatchService:
     async def _tick_note(
         self, candidate: DiscoveredNote, timings: DispatchTimings
     ) -> DispatchNoteReport:
-        # **한 번에 읽습니다.** 따로 부르면 활성 회의 수만큼 왕복이 두 배가 되고,
+        # 한 번에 읽습니다. 따로 부르면 활성 회의 수만큼 왕복이 두 배가 되고,
         # 1초 폴링이라 그 배수가 그대로 부하입니다.
         state = await self._repository.load_state(candidate.note_id)
         idle = self._idle_report(candidate, state)

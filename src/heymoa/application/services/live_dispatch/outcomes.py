@@ -52,8 +52,8 @@ class AttemptOutcome:
 
     Attributes:
         status: 시도의 상태. lane 이 섰으면 `None`.
-        failure: durable 상태를 안 바꾸고 지나간 실패의 유형. **없으면 지표가 그것을 정상으로
-            셉니다** — 재시도로 넘긴 apply·회수 실패는 원장에 흔적이 없어서, 여기 안 실으면
+        failure: durable 상태를 안 바꾸고 지나간 실패의 유형. 없으면 지표가 그것을 정상으로
+            셉니다 — 재시도로 넘긴 apply·회수 실패는 원장에 흔적이 없어서, 여기 안 실으면
             server 장애가 모든 회의에 번져도 실패율이 안 오릅니다.
     """
 
@@ -76,11 +76,11 @@ class OutcomeWriter:
     ) -> AttemptOutcome:
         """durable payload 를 가진 attempt 를 끝냅니다.
 
-        **먼저 세고 나갑니다.** 나갔다 온 뒤에 세면 호출 중 종료·결과 불명·GET 실패가
+        먼저 세고 나갑니다. 나갔다 온 뒤에 세면 호출 중 종료·결과 불명·GET 실패가
         전부 상한을 우회합니다 — 셋 다 실제로 우회했습니다.
 
-        상한을 넘으면 `ABANDONED` 로 전진시킵니다. 그 구간을 버리는 것이 아니라 **뒤를
-        막지 않는 것**입니다 — 미해결 attempt 가 남으면 그 note 의 다음 batch 가 영원히
+        상한을 넘으면 `ABANDONED` 로 전진시킵니다. 그 구간을 버리는 것이 아니라 뒤를
+        막지 않는 것입니다 — 미해결 attempt 가 남으면 그 note 의 다음 batch 가 영원히
         시작되지 않습니다(`service._tick_note` 는 attempt 가 있으면 항상 재개합니다).
         포기 구간은 종료 뒤 재분류가 받습니다(APP-452 spec).
         """
@@ -92,7 +92,7 @@ class OutcomeWriter:
                 attempt.note_id,
                 run_key=attempt.run_key.to_string(),
             )
-            # **server 가 이미 끝냈으면 그것이 정답입니다.** 상한 판정을 GET 앞에 두면
+            # server 가 이미 끝냈으면 그것이 정답입니다. 상한 판정을 GET 앞에 두면
             # 우리 원장 commit 만 실패한 판에서 적용된 run 을 ABANDONED 로 덮습니다.
             if result is not None and result.status is not ApplyStatus.IN_PROGRESS:
                 return AttemptOutcome(await self.record_apply_result(attempt, result, in_flight))
@@ -111,7 +111,7 @@ class OutcomeWriter:
     async def _abandon_exhausted(
         self, attempt: PreparedAttempt, in_flight: InFlightTransition
     ) -> AttemptStatus:
-        """재전송 예산을 다 썼습니다. **사유는 그것이지 이전 실패가 아닙니다.**
+        """재전송 예산을 다 썼습니다. 사유는 그것이지 이전 실패가 아닙니다.
 
         이전 failure 를 그대로 두면 지표와 후속 재분류가 "상한을 소진해서 버렸다" 를
         식별하지 못합니다.
@@ -164,7 +164,7 @@ class OutcomeWriter:
             ApplyStatus.APPLIED: (AttemptStatus.PROCESSED, attempt.to_sequence),
             ApplyStatus.PARTIAL_RECORDED: (AttemptStatus.PROCESSED, attempt.to_sequence),
             ApplyStatus.REJECTED_OUTPUT: (AttemptStatus.ABANDONED, attempt.to_sequence),
-            # **거절은 시도 하나를 끝냅니다.** 표 밖으로 두면 lane 이 서고, 불변식 위반은
+            # 거절은 시도 하나를 끝냅니다. 표 밖으로 두면 lane 이 서고, 불변식 위반은
             # 결정적이라 그 회의의 실시간 분석이 영구히 멈춥니다.
             ApplyStatus.REJECTED_INVALID: (AttemptStatus.ABANDONED, attempt.to_sequence),
             ApplyStatus.REJECTED_STALE: (AttemptStatus.STALE, None),

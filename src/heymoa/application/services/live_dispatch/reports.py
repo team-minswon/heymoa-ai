@@ -41,7 +41,7 @@ _OBSERVABLE_ERROR_TYPES = frozenset(
 
 
 def observable_error_type(value: str | None) -> str | None:
-    """**server 가 준 실패 문구를 세정합니다.** 목록에 없으면 안 싣습니다 — 전사 본문이
+    """server 가 준 실패 문구를 세정합니다. 목록에 없으면 안 싣습니다 — 전사 본문이
     그대로 올 수 있는 자리라 한 칸으로 모으는 것도 안전하지 않습니다."""
     return value if value in _OBSERVABLE_ERROR_TYPES else None
 
@@ -50,7 +50,7 @@ def observable_error_type(value: str | None) -> str | None:
 class ShortlistReport:
     """이번 cycle 의 선별이 무엇으로 몇 칸을 채웠나입니다.
 
-    **축별로 셉니다.** 한 축이 죽어도 RRF 가 나머지로 답해서 총 개수만으로는 안 드러납니다 —
+    축별로 셉니다. 한 축이 죽어도 RRF 가 나머지로 답해서 총 개수만으로는 안 드러납니다 —
     임베딩이 안 채워진 회의는 의미 축이 0 인 채로 조용히 두 축으로 돕니다.
     """
 
@@ -84,7 +84,7 @@ class DispatchTickReport:
     discovery_error_type: str | None = None
     """discovery 가 실패했는데 tick 은 계속 돈 자리입니다.
 
-    **없으면 server 장애가 정상 tick 으로 집계됩니다.** 재시도 가능한 실패는 빈 목록으로
+    없으면 server 장애가 정상 tick 으로 집계됩니다. 재시도 가능한 실패는 빈 목록으로
     바뀌어 `discovery_blocked` 를 안 세우므로, 지표에 남는 것이 여기 하나뿐입니다.
     """
 

@@ -38,7 +38,7 @@ class LiveDispatchWorker:
     async def run(self) -> None:
         self._resume_pending = True
         while True:
-            # **성공할 때까지 매 tick 다시 봅니다.** 한 번 실패하고 접으면 그 회의들은
+            # 성공할 때까지 매 tick 다시 봅니다. 한 번 실패하고 접으면 그 회의들은
             # 다음 재기동까지 안 돌아옵니다 — 폴링이 ACTIVE 만 고르기 때문입니다.
             if self._resume_pending:
                 self._resume_pending = not await self._resume_auth_blocked()
@@ -53,7 +53,7 @@ class LiveDispatchWorker:
     async def _resume_auth_blocked(self) -> bool:
         """자격 증명이 고쳐졌다는 신호가 재기동입니다. 되살렸으면 참입니다.
 
-        **여기서 안 되살리면 영영 안 돌아옵니다.** 폴링은 `ACTIVE` 만 고르고, discovery 로
+        여기서 안 되살리면 영영 안 돌아옵니다. 폴링은 `ACTIVE` 만 고르고, discovery 로
         다시 들어와도 lane 이 막혀 있으면 바로 돌아섭니다.
         """
         try:

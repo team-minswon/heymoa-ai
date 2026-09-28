@@ -102,7 +102,7 @@ class HttpLiveClient(LiveSource, LiveRuns):
             params={"after": after_sequence, "limit": 500},
             failure_type=LiveRetryableError,
         )
-        # **discovery 와 이 호출 사이에 노트가 사라질 수 있습니다.** 계약 위반으로 다루면
+        # discovery 와 이 호출 사이에 노트가 사라질 수 있습니다. 계약 위반으로 다루면
         # 그 lane 이 매 cycle 같은 오류로 재시도합니다. snapshot 과 같은 신호를 내서
         # 서비스가 `STOPPED_NOT_FOUND` 로 lane 을 멈추게 합니다.
         if response.status_code == 404:

@@ -31,7 +31,7 @@ class Deadline(Protocol):
 
 @dataclass(slots=True)
 class InFlightTransition:
-    """지금 원장에 쓰려는 durable 전이입니다. **cycle 이 마감에 걸리면 이것을 재생합니다.**
+    """지금 원장에 쓰려는 durable 전이입니다. cycle 이 마감에 걸리면 이것을 재생합니다.
 
     반환값으로는 못 넘깁니다. 마감은 단계 한가운데서 오고, 그때 어느 전이가 진행 중이었는지를
     알아야 원장이 "시도 중" 으로 남지 않습니다. 그래서 이 하나만 단계가 갱신하는 레지스터로

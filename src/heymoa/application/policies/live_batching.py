@@ -8,7 +8,7 @@ from heymoa.domain.value_objects.live_batching import BatchGate
 __all__ = ["BatchSelection", "WaitingTail", "select_batch"]
 
 _MAX_LINES = 40
-"""batch 줄 수의 천장입니다. **출력 스키마의 `line` enum 상한과 같아야 합니다.**
+"""batch 줄 수의 천장입니다. 출력 스키마의 `line` enum 상한과 같아야 합니다.
 
 넘겨 보내면 41번째부터는 모델이 근거로 가리킬 문법이 없어서, 거기서 나온 명제는
 근거 없이 버려지거나 엉뚱한 줄에 붙습니다. 실측에서 batch 는 최대 6줄이라 평시에는
@@ -57,7 +57,7 @@ def select_batch(
 ) -> BatchSelection | None:
     """무엇을 이번 batch 로 묶을지입니다. `page` 는 계약 검증(`validate_page`)을 지난 것입니다.
 
-    **문턱은 부르는 쪽이 줍니다.** 여기에 기본값을 두면 manifest 의 `live` 절과 정본이
+    문턱은 부르는 쪽이 줍니다. 여기에 기본값을 두면 manifest 의 `live` 절과 정본이
     둘이 되어, 운영이 manifest 를 고쳐도 안 바뀌는 경로가 생깁니다.
     """
     if not page.segments:
@@ -96,7 +96,7 @@ def _fired_batch(
 def _cap_lines(selection: BatchSelection, max_lines: int) -> BatchSelection:
     """천장을 넘으면 앞에서 자릅니다. 남은 것은 다음 cycle 이 봅니다.
 
-    **자른 batch 는 더 이상 종료 경계에서 끝나지 않습니다.** 그래서 `BOUNDARY` 는
+    자른 batch 는 더 이상 종료 경계에서 끝나지 않습니다. 그래서 `BOUNDARY` 는
     `BACKLOG_PAGE` 가 됩니다 — 나머지 gate 는 왜 터졌는지를 말하므로 그대로 둡니다.
     """
     if max_lines < 1:

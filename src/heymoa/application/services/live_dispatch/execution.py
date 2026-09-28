@@ -67,7 +67,7 @@ class _CycleOutcome:
     status: AttemptStatus | None = None
     failure: str | None = None
     unit_record_failure: str | None = None
-    """표준 단위 기록이 실패한 유형입니다. **`failure` 에 실을 수 없습니다** — 그 칸은
+    """표준 단위 기록이 실패한 유형입니다. `failure` 에 실을 수 없습니다 — 그 칸은
     attempt 의 실패이고 기록은 부가물이라, 실패해도 apply 결과가 그대로 서야 합니다."""
     shortlist: ShortlistReport | None = None
     cycle_record_failure: str | None = None
@@ -207,7 +207,7 @@ class AttemptExecutor:
         )
 
     async def _record_batch(self, snapshot: LiveSnapshot, pending: PendingAttempt) -> str | None:
-        """적용된 구간을 표준 단위로 남깁니다. **실패해도 cycle 은 계속 돕니다.**
+        """적용된 구간을 표준 단위로 남깁니다. 실패해도 cycle 은 계속 돕니다.
 
         회의가 끝난 뒤 이 행들이 chunk 커터를 대신합니다. 복구 경로로 끝난 구간에는
         snapshot 이 없어 행이 안 남고, 그만큼 그 회의의 검색에 구멍이 납니다 —
@@ -217,7 +217,7 @@ class AttemptExecutor:
             기록이 실패했으면 그 예외 유형, 아니면 `None`.
         """
         try:
-            # **shield 된 자체 scope 입니다.** cycle deadline 이 apply 직후에 떨어지면
+            # shield 된 자체 scope 입니다. cycle deadline 이 apply 직후에 떨어지면
             # 기록만 취소되는데, 보고는 `PROCESSED` 에 기록 실패도 없어서 행이 사라진 것을
             # 아무도 못 봅니다. insert 는 ~ms 라 끝까지 가게 두고, port 가 멈추면
             # 정책의 기록 상한이 끊어 기록 실패로 접습니다.
@@ -248,7 +248,7 @@ class AttemptExecutor:
                     "분석 색인이 정본이라 배치 기록을 건너뜁니다: note_id=%s", pending.note_id
                 )
             return None
-        # **`TimeoutError` 도 같이 접습니다.** 위 scope 의 상한과 port 자기 timeout 이
+        # `TimeoutError` 도 같이 접습니다. 위 scope 의 상한과 port 자기 timeout 이
         # 그 모양으로 옵니다. 올려 보내면 적용에 성공한 cycle 이 실패로 찍혀서, 기록은
         # 부가물이라는 불변식이 거기서 깨집니다.
         except Exception as error:  # noqa: BLE001
@@ -357,7 +357,7 @@ class AttemptExecutor:
 def _build_cycle_record(result: ClassificationResult) -> tuple[dict[str, JsonValue], str | None]:
     """주기 기록은 관측이라 조립이 실패해도 주기를 막지 않습니다.
 
-    **`_write_request` 의 try 밖에서 부릅니다.** 그 except 는 lane 을 `BLOCKED_CONTRACT` 로
+    `_write_request` 의 try 밖에서 부릅니다. 그 except 는 lane 을 `BLOCKED_CONTRACT` 로
     막는 경로라 기록 실패가 거기로 흘러가면 회의가 멈춥니다.
 
     Returns:

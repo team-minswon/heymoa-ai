@@ -38,7 +38,7 @@ def provider_from_tool(name: str) -> str | None:
 
 
 def is_valid_call(call: ToolCall, spec: ProviderSpec) -> bool:
-    """인자가 쓸 만한가. **틀리면 이 갈래가 맡지 않습니다.**
+    """인자가 쓸 만한가. 틀리면 이 갈래가 맡지 않습니다.
 
     스키마의 `pattern`·`min_length`가 있어도 모델이 그것을 어긴 호출을 냅니다.
     맡아 놓고 안에서 터지면 `prep`이 예외를 내고 턴이 통째로 죽습니다.

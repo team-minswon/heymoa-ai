@@ -73,7 +73,7 @@ class LangGraphAgentRunner(AgentRunner):
     async def session(
         self, turn: ChatTurn, credentials: ToolCredentials
     ) -> AsyncGenerator[AgentSession]:
-        """**한 스트림이 한 trace입니다.** 세션이 열리고 닫히는 사이가 계측 구간이고,
+        """한 스트림이 한 trace입니다. 세션이 열리고 닫히는 사이가 계측 구간이고,
         승인으로 스트림이 끝나면 그 조각도 거기서 한 줄을 냅니다.
 
         조각들을 잇는 것은 `run_key`(턴 id)입니다. 같은 턴의 1차와 재개가 같은 열쇠를

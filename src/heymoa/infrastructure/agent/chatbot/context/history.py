@@ -3,7 +3,7 @@
 `agent-design.md`의 세 겹 중 뒤 둘입니다. 첫 겹은 `tool_output.normalize_output`가 상태에
 넣기 전에 이미 잘랐습니다.
 
-**checkpoint는 안 건드립니다.** 접는 것은 이 호출에 실을 사본입니다. 상태를 접으면
+checkpoint는 안 건드립니다. 접는 것은 이 호출에 실을 사본입니다. 상태를 접으면
 되돌릴 수 없고 다음 턴에 더 접을 수도 없습니다.
 """
 
@@ -19,7 +19,7 @@ __all__ = ["ABORTED", "fold_history"]
 ABORTED = "(이 도구는 실행되지 않았습니다. 앞선 대화가 중간에 끊겼습니다)"
 """답 없는 `tool_call`에 채워 넣는 답입니다.
 
-**이게 없으면 그 대화가 영구히 죽습니다.** 모델이 도구 호출을 내놓은 직후 스트림이
+이게 없으면 그 대화가 영구히 죽습니다. 모델이 도구 호출을 내놓은 직후 스트림이
 끊기면 checkpoint에 답 없는 `tool_call`이 남고, 다음 턴부터 첫 모델 호출이
 `400 An assistant message with 'tool_calls' must be followed by tool messages`로
 끝납니다. 사용자에게는 복구할 방법이 없습니다.
@@ -37,10 +37,10 @@ def fold_history(
 ) -> list[AnyMessage]:
     """이 호출에 실을 이력입니다. 원본은 안 바뀝니다.
 
-    **고치는 것이 접는 것보다 먼저입니다.** 채워 넣은 답도 접기 대상이어야 예산 계산이
+    고치는 것이 접는 것보다 먼저입니다. 채워 넣은 답도 접기 대상이어야 예산 계산이
     맞습니다.
 
-    **예산은 부르는 쪽이 줍니다.** 기본값을 두면 `profiles.yml` 의 `limits.history` 와
+    예산은 부르는 쪽이 줍니다. 기본값을 두면 `profiles.yml` 의 `limits.history` 와
     정본이 둘이 되어, 한쪽만 고친 배포가 조용히 옛 값으로 돕니다.
     """
     return _fold_to_budget(
@@ -51,7 +51,7 @@ def fold_history(
 def _with_missing_answers(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
     """답 없는 `tool_call`마다 답을 채웁니다. 이유는 `ABORTED`에 있습니다.
 
-    **답을 자리로 짝짓습니다.** 이력 전체에서 `tool_call_id`를 모아 두면, 같은 id가
+    답을 자리로 짝짓습니다. 이력 전체에서 `tool_call_id`를 모아 두면, 같은 id가
     뒤에서 다시 쓰였을 때 앞선 답을 이번 호출의 답으로 잘못 읽습니다. 그러면 고쳐야 할
     호출을 그냥 지나칩니다.
     """
@@ -89,7 +89,7 @@ def _missing_answers(calls: Sequence[Any], responded: set[str]) -> Iterator[Tool
 def _demote_old_results(messages: Sequence[AnyMessage], intact_turns: int) -> list[AnyMessage]:
     """최근 `intact_turns`개 턴의 도구 결과만 온전히 남깁니다.
 
-    **경계를 개수가 아니라 턴으로 잡습니다.** 도구 결과를 뒤에서 세면 이번 턴이 도구를
+    경계를 개수가 아니라 턴으로 잡습니다. 도구 결과를 뒤에서 세면 이번 턴이 도구를
     몇 번 부르느냐에 따라 경계가 접두사 중간으로 들어가고, 지난 턴에 온전했던 결과가
     이번 턴에 접힙니다. 그러면 이미 캐시에 올라간 구간이 매 턴 무효가 됩니다. 턴으로
     자르면 갈리는 자리가 꼬리 하나로 고정됩니다.
@@ -125,7 +125,7 @@ def _demoted_line(message: ToolMessage) -> ToolMessage:
 def _fold_to_budget(messages: list[AnyMessage], max_chars: int) -> list[AnyMessage]:
     """앞에서부터 접어서 문턱 아래로 내립니다.
 
-    **자르는 자리를 사용자 발화로 맞춥니다.** 도구 결과 중간에서 자르면 대응 없는
+    자르는 자리를 사용자 발화로 맞춥니다. 도구 결과 중간에서 자르면 대응 없는
     `tool_call`이 남아 다음 모델 호출이 400으로 죽습니다.
     """
     if _text_size(messages) <= max_chars:

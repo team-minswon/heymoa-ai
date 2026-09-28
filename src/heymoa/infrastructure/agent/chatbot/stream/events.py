@@ -45,7 +45,7 @@ class GraphEvents:
         self._narrated: dict[tuple[str, ...], list[str]] = {}
 
     def expect_result(self, tool_call_id: str) -> None:
-        """시작 사건을 **다른 스트림이** 낸 호출입니다. 결과만 이 스트림이 냅니다."""
+        """시작 사건을 다른 스트림이 낸 호출입니다. 결과만 이 스트림이 냅니다."""
         self._cards.expect_result(tool_call_id)
 
     def translate_event(
