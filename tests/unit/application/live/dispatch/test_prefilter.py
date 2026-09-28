@@ -148,3 +148,20 @@ async def test_쉬는_중인_목록_밖_회의는_잠그지_않습니다() -> No
     await service.tick()
 
     assert lock.claimed == [str(NOTE)]
+
+
+async def test_한꺼번에_못_읽으면_거르지_않고_회의마다_잠가서_봅니다() -> None:
+    """**거르기가 격리를 무너뜨리면 안 됩니다.** 전에는 한 회의의 읽기 실패가 그 회의만 멈췄습니다."""
+
+    class _Broken(_Repository):
+        async def load_states(self, note_ids: Sequence[Tsid]) -> dict[Tsid, LiveNoteState]:
+            await asyncio.sleep(0)
+            raise RuntimeError("attempt row 가 불변식을 어깁니다")
+
+    repository = _Broken(_progress(0, None))
+    lock = _Lock()
+
+    report = await _service(repository=repository, running=lock).tick()
+
+    assert (lock.claimed, repository.loaded) == ([str(NOTE)], [NOTE])
+    assert report.notes[0].error_type is None

@@ -138,6 +138,7 @@ class LiveDispatchService:
             monotonic=monotonic,
         )
         self._repeated_discovery: str | None = None
+        self._repeated_states: str | None = None
         self._max_unlisted_skips = lane.max_unlisted_skips
         self._rests: dict[Tsid, _Rest] = {}
         self._resting: frozenset[Tsid] = frozenset()
@@ -173,15 +174,13 @@ class LiveDispatchService:
         # 목록을 못 읽은 tick 은 회의가 빠진 것이 아닙니다.
         if discovered.error_type is None:
             self._isolated.retain(str(candidate.note_id) for candidate in candidates)
-        states = await self._deps.repository.load_states(
-            [candidate.note_id for candidate in candidates]
-        )
+        states = await self._load_states(candidates)
         reports: list[DispatchNoteReport | None] = [None] * len(candidates)
         cancelled: list[BaseException] = []
         try:
             async with anyio.create_task_group() as group:
                 for index, candidate in enumerate(candidates):
-                    state = states.get(candidate.note_id, _NO_STATE)
+                    state = None if states is None else states.get(candidate.note_id, _NO_STATE)
                     group.start_soon(
                         self._tick_note_isolated, candidate, state, index, reports, cancelled
                     )
@@ -200,7 +199,7 @@ class LiveDispatchService:
     async def _tick_note_isolated(
         self,
         candidate: DiscoveredNote,
-        state: LiveNoteState,
+        state: LiveNoteState | None,
         index: int,
         reports: list[DispatchNoteReport | None],
         cancelled: list[BaseException],
@@ -216,7 +215,7 @@ class LiveDispatchService:
         """
         timings = DispatchTimings()
         try:
-            idle = self._idle_report(candidate, state)
+            idle = None if state is None else self._idle_report(candidate, state)
             if idle is not None:
                 report = idle
             else:
@@ -241,6 +240,28 @@ class LiveDispatchService:
             self._isolated.record(note, error, note_id=note)
             report = DispatchNoteReport(candidate.note_id, error_type=type(error).__name__)
         reports[index] = replace(report, timings=timings)
+
+    async def _load_states(
+        self, candidates: tuple[DiscoveredNote, ...]
+    ) -> dict[Tsid, LiveNoteState] | None:
+        """잠그기 전에 거를 상태입니다. 못 읽으면 `None` 이고 전부 잠가서 회의마다 봅니다.
+
+        한꺼번에 읽다 실패한 것으로 tick 을 끝내면 한 회의의 나쁜 행이 모든 회의를 멈춥니다.
+        """
+        try:
+            states = await self._deps.repository.load_states(
+                [candidate.note_id for candidate in candidates]
+            )
+        except Exception as error:  # noqa: BLE001
+            error_type = type(error).__name__
+            if self._repeated_states != error_type:
+                logger.warning(
+                    "잠그기 전 상태를 못 읽어 회의마다 잠급니다: error_type=%s", error_type
+                )
+            self._repeated_states = error_type
+            return None
+        self._repeated_states = None
+        return states
 
     def _idle_report(
         self, candidate: DiscoveredNote, state: LiveNoteState
