@@ -55,6 +55,7 @@ from heymoa.application.services.live_dispatch.discovery import (
 from heymoa.application.services.live_dispatch.execution import AttemptExecutor
 from heymoa.application.services.live_dispatch.outcomes import lane_status_for
 from heymoa.application.services.live_dispatch.reports import (
+    DispatchExecutionReport,
     DispatchNoteReport,
     DispatchTickReport,
     DispatchTimings,
@@ -68,6 +69,7 @@ from heymoa.application.services.repeated_failures import (
     level_by_transience,
 )
 from heymoa.application.services.task_groups import unwrap_error
+from heymoa.domain.value_objects.live_batching import BatchGate
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 
 __all__ = ["LiveDispatchService"]
@@ -266,13 +268,8 @@ class LiveDispatchService:
         progress = state.progress
         if progress is not None and progress.lane_status is not LaneStatus.ACTIVE:
             return DispatchNoteReport(candidate.note_id, lane_status=progress.lane_status)
-        if state.attempt is not None:
+        if state.attempt is not None or _discovery_error(candidate, progress) is not None:
             return None
-        if candidate.discovery is not None:
-            try:
-                validate_discovery(candidate.discovery, progress)
-            except (LiveContractError, ValueError):
-                return None
         if self._is_complete(progress) or self._nothing_new(candidate, progress):
             return DispatchNoteReport(candidate.note_id)
         return None
@@ -328,20 +325,16 @@ class LiveDispatchService:
         # **한 번에 읽습니다.** 따로 부르면 활성 회의 수만큼 왕복이 두 배가 되고,
         # 1초 폴링이라 그 배수가 그대로 부하입니다.
         state = await self._repository.load_state(candidate.note_id)
+        idle = self._idle_report(candidate, state)
+        if idle is not None:
+            return idle
         progress = state.progress
-        if progress is not None and progress.lane_status is not LaneStatus.ACTIVE:
-            return DispatchNoteReport(candidate.note_id, lane_status=progress.lane_status)
-        try:
-            if candidate.discovery is not None:
-                validate_discovery(candidate.discovery, progress)
-        except (LiveContractError, ValueError) as error:
+        error = _discovery_error(candidate, progress)
+        if error is not None:
             await self._block_lane(candidate.note_id, LaneStatus.BLOCKED_CONTRACT, error)
             return DispatchNoteReport(candidate.note_id, lane_status=LaneStatus.BLOCKED_CONTRACT)
-        attempt = state.attempt
-        if attempt is not None:
-            return await self._resume_attempt(attempt, progress, timings)
-        if self._is_complete(progress) or self._nothing_new(candidate, progress):
-            return DispatchNoteReport(candidate.note_id)
+        if state.attempt is not None:
+            return await self._resume_attempt(state.attempt, progress, timings)
         return await self._start_attempt(candidate, progress, timings)
 
     def _nothing_new(self, candidate: DiscoveredNote, progress: LiveProgress | None) -> bool:
@@ -374,18 +367,7 @@ class LiveDispatchService:
                 minimum_max_sequence=attempt.to_sequence,
             )
             outcome = await self._executor.execute_attempt(pending, expected, timings)
-        return DispatchNoteReport(
-            attempt.note_id,
-            attempt.run_key,
-            attempt.from_sequence,
-            attempt.to_sequence,
-            attempt_status=outcome.attempt_status,
-            lane_status=outcome.lane_status,
-            error_type=outcome.error_type,
-            unit_record_error_type=outcome.unit_record_error_type,
-            cycle_record_error_type=outcome.cycle_record_error_type,
-            shortlist=outcome.shortlist,
-        )
+        return _attempt_report(attempt, outcome)
 
     async def _start_attempt(
         self,
@@ -435,19 +417,7 @@ class LiveDispatchService:
         minimum = page.segments[-1].sequence if page.segments else pending.to_sequence
         expected = ExpectedSnapshot(progress.boundary_sequence, minimum)
         outcome = await self._executor.execute_attempt(pending, expected, timings)
-        return DispatchNoteReport(
-            note_id,
-            pending.run_key,
-            pending.from_sequence,
-            pending.to_sequence,
-            selection.gate,
-            outcome.attempt_status,
-            outcome.lane_status,
-            error_type=outcome.error_type,
-            unit_record_error_type=outcome.unit_record_error_type,
-            cycle_record_error_type=outcome.cycle_record_error_type,
-            shortlist=outcome.shortlist,
-        )
+        return _attempt_report(pending, outcome, selection.gate)
 
     async def _load_page(
         self,
@@ -499,3 +469,35 @@ class LiveDispatchService:
 
     async def _block_lane(self, note_id: Tsid, status: LaneStatus, error: BaseException) -> None:
         await self._repository.block_lane(note_id, status=status, failure=type(error).__name__)
+
+
+def _discovery_error(
+    candidate: DiscoveredNote, progress: LiveProgress | None
+) -> LiveContractError | ValueError | None:
+    if candidate.discovery is None:
+        return None
+    try:
+        validate_discovery(candidate.discovery, progress)
+    except (LiveContractError, ValueError) as error:
+        return error
+    return None
+
+
+def _attempt_report(
+    attempt: PendingAttempt | PreparedAttempt,
+    outcome: DispatchExecutionReport,
+    gate: BatchGate | None = None,
+) -> DispatchNoteReport:
+    return DispatchNoteReport(
+        attempt.note_id,
+        attempt.run_key,
+        attempt.from_sequence,
+        attempt.to_sequence,
+        gate,
+        outcome.attempt_status,
+        outcome.lane_status,
+        error_type=outcome.error_type,
+        unit_record_error_type=outcome.unit_record_error_type,
+        cycle_record_error_type=outcome.cycle_record_error_type,
+        shortlist=outcome.shortlist,
+    )

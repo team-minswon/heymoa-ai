@@ -146,31 +146,26 @@ def build_execution_report(
     shortlist: ShortlistReport | None = None,
     cycle_record_failure: str | None = None,
 ) -> DispatchExecutionReport:
-    report = _build_outcome_report(transition, completed_status, failure)
-    return replace(
-        report,
-        unit_record_error_type=unit_record_failure or report.unit_record_error_type,
-        cycle_record_error_type=cycle_record_failure or report.cycle_record_error_type,
-        shortlist=shortlist or report.shortlist,
-    )
+    """마지막으로 쓰려던 전이에서 보고를 읽고, 단계가 돌려준 결과로 덮습니다.
 
-
-def _build_outcome_report(
-    transition: DurableTransition | None,
-    completed_status: AttemptStatus | None,
-    failure: str | None,
-) -> DispatchExecutionReport:
+    전이에서 읽는 것은 마감에 걸린 판 때문입니다. 그때는 단계가 결과를 못 돌려주고, 재생한
+    전이만 남습니다.
+    """
     report = _build_transition_report(transition)
     if completed_status is not None and report.attempt_status is not completed_status:
-        # **실패 유형은 새 보고에도 들고 갑니다.** 버리면 재시도로 넘긴 실패가
+        # 실패 유형은 새 보고에도 들고 갑니다. 버리면 재시도로 넘긴 실패가
         # error_type=none 인 정상 처리로 집계됩니다.
-        return DispatchExecutionReport(
-            attempt_status=completed_status,
-            error_type=failure or report.error_type,
+        report = DispatchExecutionReport(
+            attempt_status=completed_status, error_type=failure or report.error_type
         )
-    if report.error_type is None and failure is not None:
-        return replace(report, error_type=failure)
-    return report
+    elif report.error_type is None and failure is not None:
+        report = replace(report, error_type=failure)
+    return replace(
+        report,
+        unit_record_error_type=unit_record_failure,
+        cycle_record_error_type=cycle_record_failure,
+        shortlist=shortlist,
+    )
 
 
 def _build_transition_report(transition: DurableTransition | None) -> DispatchExecutionReport:
