@@ -20,6 +20,7 @@ from datetime import UTC, datetime, timedelta
 import anyio
 
 from heymoa.application.dto.live.dispatch import (
+    LiveNoteState,
     LiveProgress,
     PreparedAttempt,
 )
@@ -71,6 +72,8 @@ from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 __all__ = ["LiveDispatchService"]
 
 logger = logging.getLogger(__name__)
+
+_NO_STATE = LiveNoteState(None, None)
 
 
 @dataclass(slots=True)
@@ -170,12 +173,18 @@ class LiveDispatchService:
         # 목록을 못 읽은 tick 은 회의가 빠진 것이 아닙니다.
         if discovered.error_type is None:
             self._isolated.retain(str(candidate.note_id) for candidate in candidates)
+        states = await self._deps.repository.load_states(
+            [candidate.note_id for candidate in candidates]
+        )
         reports: list[DispatchNoteReport | None] = [None] * len(candidates)
         cancelled: list[BaseException] = []
         try:
             async with anyio.create_task_group() as group:
                 for index, candidate in enumerate(candidates):
-                    group.start_soon(self._tick_note_isolated, candidate, index, reports, cancelled)
+                    state = states.get(candidate.note_id, _NO_STATE)
+                    group.start_soon(
+                        self._tick_note_isolated, candidate, state, index, reports, cancelled
+                    )
         except BaseExceptionGroup as group_error:
             raise unwrap_error(group_error) from None
         # **task group 이 자식의 취소를 삼킵니다.** 바깥이 실제로 취소된 것과 구분이 안 돼서
@@ -191,6 +200,7 @@ class LiveDispatchService:
     async def _tick_note_isolated(
         self,
         candidate: DiscoveredNote,
+        state: LiveNoteState,
         index: int,
         reports: list[DispatchNoteReport | None],
         cancelled: list[BaseException],
@@ -206,15 +216,19 @@ class LiveDispatchService:
         """
         timings = DispatchTimings()
         try:
-            # **lock 을 잡기 전에 줄을 섭니다.** 안쪽에서 세면 연결을 쥔 채 기다립니다.
-            # 기다린 시간은 total_ms 에 안 넣습니다 — 그 회의가 쓴 시간이 아닙니다.
-            async with self._limiter:
-                with timings.measure("total_ms", self._monotonic):
-                    async with self._deps.running.claim(str(candidate.note_id)) as claimed:
-                        if claimed:
-                            report = await self._tick_note(candidate, timings)
-                        else:
-                            report = DispatchNoteReport(candidate.note_id, lock_missed=True)
+            idle = self._idle_report(candidate, state)
+            if idle is not None:
+                report = idle
+            else:
+                # **lock 을 잡기 전에 줄을 섭니다.** 안쪽에서 세면 연결을 쥔 채 기다립니다.
+                # 기다린 시간은 total_ms 에 안 넣습니다 — 그 회의가 쓴 시간이 아닙니다.
+                async with self._limiter:
+                    with timings.measure("total_ms", self._monotonic):
+                        async with self._deps.running.claim(str(candidate.note_id)) as claimed:
+                            if claimed:
+                                report = await self._tick_note(candidate, timings)
+                            else:
+                                report = DispatchNoteReport(candidate.note_id, lock_missed=True)
             # 한 번 지나갔으면 다음 실패는 다시 냅니다. 남이 잠금을 잡았거나 실패 보고로 끝난
             # tick 은 지나간 것이 아닙니다 — 거기서 풀면 이어진 실패가 60초를 못 채웁니다.
             if not report.lock_missed and report.error_type is None:
@@ -227,6 +241,28 @@ class LiveDispatchService:
             self._isolated.record(note, error, note_id=note)
             report = DispatchNoteReport(candidate.note_id, error_type=type(error).__name__)
         reports[index] = replace(report, timings=timings)
+
+    def _idle_report(
+        self, candidate: DiscoveredNote, state: LiveNoteState
+    ) -> DispatchNoteReport | None:
+        """잠그지 않고 끝낼 회의면 `_tick_note` 가 냈을 보고를 돌려줍니다.
+
+        잠그기 전에 읽은 상태라 낡았을 수 있습니다. 낡은 쪽은 할 일을 덜 걸러서 잠근 쪽이 다시
+        봅니다 — watermark 는 오르기만 하고, 끝난 회의는 되살아나지 않습니다.
+        """
+        progress = state.progress
+        if progress is not None and progress.lane_status is not LaneStatus.ACTIVE:
+            return DispatchNoteReport(candidate.note_id, lane_status=progress.lane_status)
+        if state.attempt is not None:
+            return None
+        if candidate.discovery is not None:
+            try:
+                validate_discovery(candidate.discovery, progress)
+            except (LiveContractError, ValueError):
+                return None
+        if self._is_complete(progress) or self._nothing_new(candidate, progress):
+            return DispatchNoteReport(candidate.note_id)
+        return None
 
     def _count_down_rests(self, candidates: tuple[DiscoveredNote, ...]) -> frozenset[Tsid]:
         """목록에 없는 회의가 이번 tick 을 쉬나입니다. 목록에 오르면 쉬던 것을 버립니다.

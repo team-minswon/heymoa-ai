@@ -1,0 +1,150 @@
+"""할 일 없는 회의는 잠그지 않고 건너뜁니다 (APP-741).
+
+**1초마다 목록의 회의 전부를 잠갔다 풀었습니다.** 잠금 하나가 연결 하나와 왕복 여럿이라
+끝난 회의가 쌓일수록 그만큼이 매초 부하였습니다. 잠그기 전에 한 번에 읽고 거릅니다.
+"""
+
+# ruff: noqa: F403, F405, I001
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+
+from tests.unit.application.live.dispatch.data import *
+from tests.unit.application.live.dispatch.fakes import *
+
+from heymoa.application.dto.live.dispatch import LiveNoteState
+
+
+class _Lock(Running):
+    def __init__(self) -> None:
+        super().__init__()
+        self.claimed: list[str] = []
+
+    @asynccontextmanager
+    async def claim(self, key: str) -> AsyncGenerator[bool]:
+        self.claimed.append(key)
+        async with super().claim(key) as claimed:
+            yield claimed
+
+
+class _Repository(FakeLiveProgressRepository):
+    def __init__(
+        self,
+        progress: dict[Tsid, LiveProgress] | None = None,
+        attempts: dict[Tsid, PreparedAttempt] | None = None,
+    ) -> None:
+        super().__init__(progress, attempts)
+        self.loaded: list[Tsid] = []
+        self.batches: list[tuple[Tsid, ...]] = []
+
+    async def load_state(self, note_id: Tsid) -> LiveNoteState:
+        self.loaded.append(note_id)
+        return await super().load_state(note_id)
+
+    async def load_states(self, note_ids: Sequence[Tsid]) -> dict[Tsid, LiveNoteState]:
+        self.batches.append(tuple(note_ids))
+        return await super().load_states(note_ids)
+
+
+def _progress(
+    watermark: int, boundary: int | None, lane: LaneStatus = LaneStatus.ACTIVE
+) -> dict[Tsid, LiveProgress]:
+    failure = None if lane is LaneStatus.ACTIVE else "차단"
+    return {NOTE: LiveProgress(NOTE, watermark, boundary, lane, failure)}
+
+
+async def test_끝까지_분석한_회의는_잠그지도_다시_읽지도_않습니다() -> None:
+    repository = _Repository(_progress(1, 1))
+    lock = _Lock()
+    source = FakeLiveSource(
+        (MeetingDiscovery(NOTE, True, 1, 1),), {NOTE: SegmentPage(NOTE, True, 1, ())}
+    )
+
+    report = await _service(source=source, repository=repository, running=lock).tick()
+
+    assert (lock.claimed, repository.loaded, repository.batches) == ([], [], [(NOTE,)])
+    assert report.notes[0].lock_missed is False
+
+
+async def test_새_전사가_없는_녹음_중_회의는_잠그지_않습니다() -> None:
+    repository = _Repository(_progress(1, None))
+    lock = _Lock()
+    source = FakeLiveSource((MeetingDiscovery(NOTE, False, 1, None),), {NOTE: _page()})
+
+    await _service(source=source, repository=repository, running=lock).tick()
+
+    assert (lock.claimed, repository.loaded, source.segment_calls) == ([], [], [])
+
+
+async def test_새_전사가_오면_잠그고_처리합니다() -> None:
+    repository = _Repository(_progress(0, None))
+    lock = _Lock()
+
+    await _service(repository=repository, running=lock).tick()
+
+    assert (lock.claimed, repository.loaded) == ([str(NOTE)], [NOTE])
+    assert repository.progress[NOTE].watermark_sequence == 1
+
+
+async def test_끝난_회의는_경계를_저장하러_잠급니다() -> None:
+    repository = _Repository(_progress(1, None))
+    lock = _Lock()
+    source = FakeLiveSource(
+        (MeetingDiscovery(NOTE, True, 1, 1),), {NOTE: SegmentPage(NOTE, True, 1, ())}
+    )
+
+    await _service(source=source, repository=repository, running=lock).tick()
+
+    assert lock.claimed == [str(NOTE)]
+    assert repository.progress[NOTE].boundary_sequence == 1
+
+
+async def test_미해결_attempt_는_새_전사가_없어도_잠그고_이어갑니다() -> None:
+    repository = _Repository(attempts={NOTE: _attempt(AttemptStatus.PREPARED)})
+    lock = _Lock()
+    source = FakeLiveSource((MeetingDiscovery(NOTE, False, 0, None),), {NOTE: _page()})
+    runs = _ScriptedRuns(recoveries=[ApplyResult(ApplyStatus.APPLIED)])
+
+    await _service(source=source, runs=runs, repository=repository, running=lock).tick()
+
+    assert lock.claimed == [str(NOTE)]
+    assert runs.recovery_calls == [(NOTE, RUN.to_string())]
+
+
+async def test_막힌_lane_은_잠그지_않고_상태만_알립니다() -> None:
+    repository = _Repository(_progress(0, None, LaneStatus.BLOCKED_AUTH))
+    lock = _Lock()
+
+    report = await _service(repository=repository, running=lock).tick()
+
+    assert (lock.claimed, repository.loaded) == ([], [])
+    assert report.notes[0].lane_status is LaneStatus.BLOCKED_AUTH
+
+
+async def test_저장된_경계와_어긋난_목록은_끝난_회의여도_잠그고_lane_을_막습니다() -> None:
+    """**거르기가 계약 위반을 삼키면 안 됩니다.** 전에는 잠근 뒤 검증해서 lane 을 막았습니다."""
+    repository = _Repository(_progress(1, 1))
+    lock = _Lock()
+    source = FakeLiveSource((MeetingDiscovery(NOTE, False, 1, None),), {NOTE: _page()})
+
+    report = await _service(source=source, repository=repository, running=lock).tick()
+
+    assert lock.claimed == [str(NOTE)]
+    assert report.notes[0].lane_status is LaneStatus.BLOCKED_CONTRACT
+    assert repository.progress[NOTE].lane_status is LaneStatus.BLOCKED_CONTRACT
+
+
+async def test_쉬는_중인_목록_밖_회의는_잠그지_않습니다() -> None:
+    repository = _Repository(_progress(1, None))
+    lock = _Lock()
+    empty = SegmentPage(NOTE, False, None, ())
+    service = _service(
+        source=FakeLiveSource((), {NOTE: empty}),
+        repository=repository,
+        running=lock,
+        clock=_Clock(*[NOW] * 10),
+    )
+
+    await service.tick()
+    await service.tick()
+
+    assert lock.claimed == [str(NOTE)]
