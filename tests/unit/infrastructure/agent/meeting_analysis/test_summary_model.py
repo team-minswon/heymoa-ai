@@ -26,6 +26,7 @@ LIMITS = SummaryLimits(
     max_sentence_characters=80,
     max_headline_characters=20,
     max_cluster_members=8,
+    merge_rejected_splits=True,
 )
 
 

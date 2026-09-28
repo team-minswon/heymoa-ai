@@ -56,9 +56,10 @@ class RelationGraphPolicy(BaseModel):
 
 
 class SummaryLimits(BaseModel):
-    """요약 서술의 개수·길이 상한입니다. 목표가 아니라 한계선이고 eval 로 조입니다.
+    """요약 서술의 개수·길이 상한과, 검증에 걸린 요약을 버리기 전에 해 보는 복구입니다.
 
-    출력 스키마가 이 값을 읽어 모델에게 상한으로 보냅니다. 넘친 출력은 자르지 않고 거절합니다.
+    상한은 목표가 아니라 한계선이고 eval 로 조입니다. 출력 스키마가 이 값을 읽어 모델에게 상한으로
+    보냅니다. 넘친 출력은 자르지 않고 거절합니다. 복구를 끄면 첫 출력 그대로의 합격률이 보입니다.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -69,6 +70,8 @@ class SummaryLimits(BaseModel):
     max_headline_characters: int = Field(gt=0)
     max_cluster_members: int = Field(gt=0)
     """이 수를 넘는 묶음은 모델이 주제로 나눌 수 있습니다. 단락 하나가 감당할 명제 수입니다."""
+    merge_rejected_splits: bool
+    """나눈 단락이 나누기 규칙에 걸리면 요약을 버리지 않고 그 묶음만 안 나눈 단락 하나로 합칩니다."""
 
 
 class ProjectCandidatePolicy(BaseModel):

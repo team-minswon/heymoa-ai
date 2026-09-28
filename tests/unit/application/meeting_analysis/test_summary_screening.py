@@ -44,7 +44,7 @@ def drafts(**changes: object) -> SummaryDrafts:
 
 
 def test_정상_초안은_골격과_미결을_얹은_결과가_됩니다(inputs: SummaryInput) -> None:
-    result = screen_summary(inputs, drafts())
+    result = screen_summary(inputs, drafts()).result
     first = result.paragraphs[0]
     assert (first.topic, first.open, first.sentences[0].relations[0].kind.value) == (
         "A1 내용",
@@ -54,7 +54,7 @@ def test_정상_초안은_골격과_미결을_얹은_결과가_됩니다(inputs:
 
 
 def test_뿌리_있는_클러스터의_주제는_모델이_아니라_안건_본문입니다(inputs: SummaryInput) -> None:
-    assert screen_summary(inputs, drafts()).paragraphs[0].topic == "A1 내용"
+    assert screen_summary(inputs, drafts()).result.paragraphs[0].topic == "A1 내용"
 
 
 def test_뿌리_없는_클러스터에_주제가_없으면_거절합니다(inputs: SummaryInput) -> None:
@@ -111,7 +111,7 @@ def split(*paragraphs: ParagraphDraft) -> SummaryDrafts:
 def test_나눈_묶음은_그_자리에서_여러_클러스터와_단락이_되고_순번을_다시_매깁니다(
     inputs: SummaryInput,
 ) -> None:
-    result = screen_summary(inputs, split())
+    result = screen_summary(inputs, split()).result
     assert (
         [(c.ordinal, c.agenda, len(c.members)) for c in result.clustering.clusters],
         [p.topic for p in result.paragraphs],
@@ -125,7 +125,7 @@ def test_나눈_묶음은_그_자리에서_여러_클러스터와_단락이_되�
 
 def test_인용되지_않은_구성원은_관계로_이어진_구성원_곁에_붙습니다(inputs: SummaryInput) -> None:
     # S1 은 T1 의 진행 현황(REPORTS_PROGRESS)이라 둘째 단락으로 갑니다.
-    result = screen_summary(inputs, split())
+    result = screen_summary(inputs, split()).result
     assert [m.proposal for m in result.clustering.clusters[1].members] == [
         REF["T1"],
         REF["I1"],
@@ -147,7 +147,7 @@ def test_관계도_없는_구성원은_발화_순으로_가장_가까운_구성�
                 ParagraphDraft(2, "질문", (SentenceDraft("질문이 남았다.", ("Q1",), ()),)),
             )
         ),
-    )
+    ).result
     assert [[m.proposal for m in c.members] for c in result.clustering.clusters[1:]] == [
         [REF["A2"], REF["A3"]],
         [REF["Q1"]],
@@ -158,7 +158,7 @@ def test_두_단락이_같은_명제를_말하면_먼저_말한_단락이_소속
     inputs: SummaryInput,
 ) -> None:
     again = ParagraphDraft(1, "실행과 이슈", (SentenceDraft("실행한다.", ("T1", "D1"), ()),))
-    result = screen_summary(inputs, split(SPLIT[0], again))
+    result = screen_summary(inputs, split(SPLIT[0], again)).result
     # I1 은 인용되지 않았고 D1 의 배경이라 D1 을 따라 첫 단락으로 갑니다.
     assert (
         [m.proposal for m in result.clustering.clusters[0].members],
@@ -166,23 +166,118 @@ def test_두_단락이_같은_명제를_말하면_먼저_말한_단락이_소속
     ) == ([REF["D1"], REF["I1"], REF["N1"]], (REF["T1"],))
 
 
-def test_문장이_말하는_명제가_전부_다른_단락에_들면_거절합니다(inputs: SummaryInput) -> None:
-    only = ParagraphDraft(
+# 나눈 단락이 나누기 규칙에 걸리는 초안 셋입니다. 요약을 버리지 않고 그 묶음만 안 나눈 단락 하나로 합칩니다.
+REJECTED_SPLITS = [
+    pytest.param(
+        frozenset({1}),
+        (
+            SPLIT[0],
+            ParagraphDraft(
+                1,
+                "실행과 이슈",
+                (SentenceDraft("실행한다.", ("T1",), ()), SentenceDraft("다시 결정.", ("D1",), ())),
+            ),
+        ),
+        "다른 단락",
+        id="뒤 단락 문장이 앞 단락 명제만 말함",
+    ),
+    pytest.param(
+        frozenset({1}),
+        (SPLIT[0], ParagraphDraft(1, "안건만", (SentenceDraft("안건을 다뤘다.", ("A1",), ()),))),
+        "하나 이상",
+        id="나눈 단락이 이 묶음의 명제를 말하지 않음",
+    ),
+    pytest.param(frozenset(), SPLIT, "나눠도 되지", id="나눠도 되지 않는 묶음을 나눔"),
+]
+
+
+@pytest.mark.parametrize(("splittable", "paragraphs", "rule"), REJECTED_SPLITS)
+def test_나눈_단락이_규칙에_걸리면_그_묶음만_모델_문장을_모두_담은_단락_하나로_합칩니다(
+    inputs: SummaryInput,
+    splittable: frozenset[int],
+    paragraphs: tuple[ParagraphDraft, ...],
+    rule: str,
+) -> None:
+    screening = screen_summary(replace(inputs, splittable=splittable), split(*paragraphs))
+    result = screening.result
+    first = result.paragraphs[0]
+    assert (
+        [(c.ordinal, c.agenda, len(c.members)) for c in result.clustering.clusters],
+        first.topic,
+        [(s.text, s.proposals) for s in first.sentences],
+        {ordinal: rule in str(error) for ordinal, error in screening.merged.items()},
+    ) == (
+        [(1, REF["A1"], 5), (2, None, 3)],
+        "A1 내용",
+        [
+            (s.text, tuple(REF[label] for label in s.proposals))
+            for p in paragraphs
+            for s in p.sentences
+        ],
+        {1: True},
+    )
+
+
+@pytest.mark.parametrize(
+    ("sentence", "message"),
+    [
+        (SentenceDraft("질문도 있다.", ("Q1",), ()), "클러스터 밖"),
+        (SentenceDraft("실행한다.", ("T1",), (9,)), "관계 번호"),
+    ],
+    ids=["다른 클러스터의 라벨", "표에 없는 관계 번호"],
+)
+def test_합친_뒤에도_클러스터_밖을_가리키면_거절합니다(
+    inputs: SummaryInput, sentence: SentenceDraft, message: str
+) -> None:
+    # 둘째 단락이 나누기 규칙에 걸려 합쳐진 뒤, 합친 단락에서 가운데 문장이 걸립니다.
+    tangled = ParagraphDraft(
         1,
         "실행과 이슈",
-        (SentenceDraft("실행한다.", ("T1",), ()), SentenceDraft("다시 결정.", ("D1",), ())),
+        (
+            SentenceDraft("실행한다.", ("T1",), ()),
+            sentence,
+            SentenceDraft("다시 결정.", ("D1",), ()),
+        ),
     )
-    with pytest.raises(ValueError, match="다른 단락"):
-        screen_summary(inputs, split(SPLIT[0], only))
+    with pytest.raises(ValueError, match=message):
+        screen_summary(inputs, split(SPLIT[0], tangled))
 
 
-def test_나눈_단락이_이_묶음의_명제를_하나도_말하지_않으면_거절합니다(inputs: SummaryInput) -> None:
-    empty = ParagraphDraft(1, "안건만", (SentenceDraft("안건을 다뤘다.", ("A1",), ()),))
-    with pytest.raises(ValueError, match="하나 이상"):
-        screen_summary(inputs, split(SPLIT[0], empty))
+def test_합친_묶음_옆의_나눈_묶음은_그대로_나뉘고_헤드라인의_옛_순번은_합친_묶음으로_옮깁니다(
+    inputs: SummaryInput,
+) -> None:
+    # 뿌리 없는 묶음 2 를 셋으로 나누고 마지막 단락이 첫 단락의 A2 를 다시 말합니다. 빈 주제는 제목에서 뺍니다.
+    tangled = (
+        ParagraphDraft(2, "안건들", (SentenceDraft("안건이 남았다.", ("A2",), ()),)),
+        ParagraphDraft(2, " ", (SentenceDraft("다른 안건도 있다.", ("A3",), ()),)),
+        ParagraphDraft(
+            2,
+            "질문",
+            (
+                SentenceDraft("질문이 남았다.", ("Q1",), ()),
+                SentenceDraft("안건을 다시 봤다.", ("A2",), ()),
+            ),
+        ),
+    )
+    screening = screen_summary(
+        replace(inputs, splittable=frozenset({1, 2})),
+        drafts(headline=ClusterSentenceDraft("한 줄", (2,)), paragraphs=(*SPLIT, *tangled)),
+    )
+    result = screening.result
+    assert (
+        [(c.ordinal, c.agenda, len(c.members)) for c in result.clustering.clusters],
+        [p.topic for p in result.paragraphs],
+        result.headline.clusters if result.headline else None,
+        [sentence.clusters for sentence in result.lead],
+        list(screening.merged),
+    ) == (
+        [(1, REF["A1"], 2), (2, REF["A1"], 3), (3, None, 3)],
+        ["결정과 근거", "실행과 이슈", "안건들 · 질문"],
+        (3,),
+        [(1, 2, 3)],
+        [2],
+    )
 
 
-def test_나눠도_되지_않는_묶음을_나누면_거절합니다(inputs: SummaryInput) -> None:
-    fixed = replace(inputs, splittable=frozenset())
-    with pytest.raises(ValueError, match="나눠도 되지"):
-        screen_summary(fixed, split())
+def test_합칠_것이_없으면_합친_묶음도_없습니다(inputs: SummaryInput) -> None:
+    assert screen_summary(inputs, split()).merged == {}

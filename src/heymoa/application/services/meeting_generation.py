@@ -74,7 +74,7 @@ class MeetingGeneration:
         self._graph = graph
         """관계 차수 상한입니다. 없으면 검증·정렬만 하고 상한은 두지 않습니다."""
         self._summary_limits = summary_limits
-        """묶음을 주제로 나눌 수 있는 크기입니다. 없으면 나누지 않습니다."""
+        """묶음을 주제로 나눌 수 있는 크기와 요약 복구입니다. 없으면 나누지도 복구하지도 않습니다."""
         self._assignment_window = assignment_window
         """할 일 인용 발화 앞뒤로 함께 싣는 발화 수입니다."""
         self._run_timeout = run_timeout_seconds
@@ -229,6 +229,8 @@ class MeetingGeneration:
     ) -> Outcome[SummaryResult]:
         clustering = build_clusters(job.inputs, graph)
         inputs = SummaryInput(job.inputs, graph.result, clustering, self._splittable(clustering))
+        limits = self._summary_limits
+        merge = limits is not None and limits.merge_rejected_splits
 
         async def generate() -> SummaryDrafts | None:
             # 클러스터가 없으면(정상 빈 회의) 말할 것이 없어 모델을 부르지 않습니다.
@@ -239,7 +241,17 @@ class MeetingGeneration:
         def validate(drafts: SummaryDrafts | None) -> SummaryResult:
             if drafts is None:
                 return SummaryResult(ClusterSet(()), None, (), ())
-            return screen_summary(inputs, drafts)
+            screening = screen_summary(inputs, drafts)
+            for cluster, error in screening.merged.items():
+                if not merge:
+                    raise error
+                logger.info(
+                    "회의 요약 나눈 단락 합침: run_id=%s cluster=%d rule=%s",
+                    job.run_id,
+                    cluster,
+                    _raise_site(error),
+                )
+            return screening.result
 
         return await self._attempt(job, AnalysisRegion.SUMMARY, generate, validate)
 

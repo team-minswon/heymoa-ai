@@ -49,6 +49,7 @@ from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.policies.meeting_analysis import (
     MeetingInputTooLargeError,
     ReadinessWaitPolicy,
+    SummaryLimits,
 )
 from heymoa.application.services.meeting_generation import MeetingGeneration
 from heymoa.application.services.meeting_readiness import MeetingReadinessCheck
@@ -160,12 +161,14 @@ def _generation(
     readiness: MeetingReadiness | None = None,
     projects: ProjectRelationTargets | None = None,
     run_timeout_seconds: float | None = None,
+    summary_limits: SummaryLimits | None = None,
 ) -> MeetingGeneration:
     return MeetingGeneration(
         readiness or MeetingReadinessCheck(Progress(), NO_WAIT),
         generator,
         result_version_factory=_versions(),
         projects=projects or EmptyProjects(),
+        summary_limits=summary_limits,
         assignment_window=3,
         run_timeout_seconds=run_timeout_seconds,
     )
@@ -710,3 +713,62 @@ async def test_준비_조회도_한_판_기한_안에서_끊고_모델을_부르
         for region, result in results.items()
     } == dict.fromkeys(AnalysisRegion, "GENERATION_TIMEOUT")
     assert generator.calls == []
+
+
+class Tangled(Generator):
+    """묶음 1(D1·Q1)을 두 단락으로 나누고 뒤 단락이 앞 단락의 D1 만 다시 말하는 요약입니다."""
+
+    async def generate_summary(self, inputs: SummaryInput, run_id: Tsid) -> SummaryDrafts:
+        honest = await super().generate_summary(inputs, run_id)
+        tangled = (
+            ParagraphDraft(1, "결정", (SentenceDraft("private-model-text", ("D1",), ()),)),
+            ParagraphDraft(
+                1,
+                "질문",
+                (SentenceDraft("질문.", ("Q1",), ()), SentenceDraft("다시.", ("D1",), ())),
+            ),
+        )
+        return replace(honest, paragraphs=(*tangled, *honest.paragraphs[1:]))
+
+
+SPLITTABLE = SummaryLimits(
+    max_lead_sentences=2,
+    max_paragraph_sentences=6,
+    max_sentence_characters=200,
+    max_headline_characters=60,
+    max_cluster_members=1,
+    merge_rejected_splits=True,
+)
+
+
+async def test_나눈_단락이_규칙에_걸리면_합쳐서_요약을_살리고_run_id_와_규칙만_남깁니다(
+    job: MeetingAnalysisJob, caplog: pytest.LogCaptureFixture
+) -> None:
+    generator = Tangled()
+    with caplog.at_level(logging.INFO):
+        results = dict(
+            [item async for item in _generation(generator, summary_limits=SPLITTABLE).generate(job)]
+        )
+    summary = results[AnalysisRegion.SUMMARY]
+    [record] = [r for r in caplog.records if "합침" in r.getMessage()]
+    assert (
+        isinstance(summary, RegionSuccess)
+        and isinstance(summary.result, SummaryResult)
+        and [p.topic for p in summary.result.paragraphs][0],
+        generator.calls.count(AnalysisRegion.SUMMARY),
+        bool(
+            re.search(rf"run_id={job.run_id} cluster=1 rule=\S*_within:\d+$", record.getMessage())
+        ),
+        "private-model-text" in caplog.text,
+    ) == ("결정 · 질문", 1, True, False)
+
+
+async def test_합치기를_끄면_나눈_단락_규칙에_걸린_요약은_거절합니다(
+    job: MeetingAnalysisJob,
+) -> None:
+    limits = SPLITTABLE.model_copy(update={"merge_rejected_splits": False})
+    results = dict(
+        [item async for item in _generation(Tangled(), summary_limits=limits).generate(job)]
+    )
+    summary = results[AnalysisRegion.SUMMARY]
+    assert isinstance(summary, RegionFailure) and summary.code == "INVALID_OUTPUT"
