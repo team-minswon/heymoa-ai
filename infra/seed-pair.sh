@@ -56,6 +56,7 @@ case "${1:-state}" in
     "$0" say "목요일에 배포하기로 합니다"
     ;;
   say)
+    # 시간 게이트(pair.yml live.time_threshold_seconds)를 이미 지난 발화로 심어 바로 배치가 섭니다
     revive
     server_sql -q -c "
       INSERT INTO transcript_segments
@@ -64,7 +65,7 @@ case "${1:-state}" in
         '$PREFIX' || lpad(upper(to_hex(coalesce(max(sequence), 0) + 1)), 3, '0'), '$SESSION',
         coalesce(max(sequence), 0) + 1, \$\$${2:?발화 본문을 주세요}\$\$,
         coalesce(max(ended_at_ms), 0), coalesce(max(ended_at_ms), 0) + 2000,
-        now() - interval '30 seconds', now(), '$NOTE'
+        now() - interval '40 seconds', now(), '$NOTE'
       FROM transcript_segments WHERE note_id = '$NOTE';"
     ;;
   meeting)

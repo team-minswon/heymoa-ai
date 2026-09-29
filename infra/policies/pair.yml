@@ -20,8 +20,9 @@ live:
   # **일부러 풀 몫보다 큽니다.** 조립이 커넥션 풀에 맞춰 자르는지를 짝이 여기서 봅니다.
   # 설정을 믿고 안 자르면 회의들이 lock 으로 풀을 다 먹고 lane 이 멈춥니다.
   max_concurrency: 99
-  token_threshold: 150
-  time_threshold_seconds: 30.0
+  # 관계를 끈 배포의 배치 게이트입니다(2026-09-29 사용자 결정). 관계를 켜는 배포에서 150/30 으로 되돌립니다.
+  token_threshold: 300
+  time_threshold_seconds: 40.0
   poll_interval_seconds: 1.0
   # 서버 임시 브랜치가 스트림 발행을 넣기 전까지 끕니다. 켜면 폴링은 놓친 이벤트를 줍는 주기로 물러납니다.
   consume_events: false
