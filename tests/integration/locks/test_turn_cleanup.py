@@ -1,7 +1,8 @@
 import asyncio
+import logging
 
 import pytest
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from heymoa.infrastructure.persistence.locks import PgTurnLock
 from tests.integration.locks.support import (
@@ -52,3 +53,28 @@ async def test_unlock_false는_연결을_폐기한다(
     async with asyncio.timeout(1):
         async with PgTurnLock(peer_engine).hold(CHAT_ID):
             pass
+
+
+async def test_unlock_뒤_close_timeout은_폐기가_되면_성공으로_남기고_WARNING_만_낸다(
+    engine: AsyncEngine,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """잠금은 풀렸고 연결은 폐기로 닫혔습니다. 여기서 TimeoutError 를 올리면 끝난 턴이 실패로 찍힙니다."""
+    original = AsyncConnection.close
+    hung = False
+
+    async def close(connection: AsyncConnection) -> None:
+        nonlocal hung
+        if not hung:
+            hung = True
+            await asyncio.Event().wait()
+        await original(connection)
+
+    monkeypatch.setattr(AsyncConnection, "close", close)
+
+    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.persistence.locks"):
+        async with PgTurnLock(engine).hold(CHAT_ID):
+            pass
+
+    assert [record.levelno for record in caplog.records] == [logging.WARNING]

@@ -89,11 +89,38 @@ async def _close_unlocked(
     driver: Any,
     deadline: float,
 ) -> BaseException | None:
-    _, error = await _bounded(deadline, connection.close)
+    # 닫기가 늘어져도 폐기할 시간은 남깁니다.
+    _, error = await _bounded(deadline - _INVALIDATE_SECONDS, connection.close)
     if error is None:
         return None
-    discard_error = await _discard(connection, raw, driver, error, deadline)
-    return discard_error or error
+    return await _discard_after(connection, raw, driver, error, deadline, stage="close")
+
+
+async def _discard_after(
+    connection: AsyncConnection,
+    raw: PoolProxiedConnection,
+    driver: Any,
+    failure: BaseException,
+    deadline: float,
+    *,
+    stage: str,
+    key: str | None = None,
+) -> BaseException | None:
+    """정리 단계가 실패한 연결을 폐기합니다. 응답이 늦었을 뿐이고 폐기가 되면 성공으로 봅니다.
+
+    연결이 닫혔으니 잠금은 PG 가 풀었고, 본문은 자기 세션에서 이미 끝났습니다.
+    """
+    discard_error = await _discard(connection, raw, driver, failure, deadline)
+    if isinstance(failure, anyio.get_cancelled_exc_class()):
+        return failure
+    if discard_error is None and isinstance(failure, TimeoutError):
+        logger.warning(
+            "advisory lock 연결 응답이 늦어 폐기했습니다: stage=%s",
+            stage,
+            extra={"lock_key": key} if key is not None else None,
+        )
+        return None
+    return discard_error or failure
 
 
 async def _release(
@@ -115,18 +142,9 @@ async def _release(
     if error is None and unlocked is True:
         return await _close_unlocked(connection, raw, driver, deadline)
     failure = error or _LockCleanupError("advisory lock을 해제하지 못했습니다")
-    discard_error = await _discard(connection, raw, driver, failure, deadline)
-    if isinstance(failure, anyio.get_cancelled_exc_class()):
-        return failure
-    if discard_error is None and isinstance(failure, TimeoutError):
-        # 연결이 닫혔으니 잠금은 PG 가 풀었고, 본문은 자기 세션에서 이미 끝났습니다.
-        logger.warning(
-            "advisory lock 해제 응답이 늦어 연결을 폐기했습니다: space=%s",
-            space,
-            extra={"lock_key": key},
-        )
-        return None
-    return discard_error or failure
+    return await _discard_after(
+        connection, raw, driver, failure, deadline, stage=f"unlock:{space}", key=key
+    )
 
 
 async def _finish(
