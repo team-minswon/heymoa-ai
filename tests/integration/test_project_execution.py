@@ -2,6 +2,7 @@ import asyncio
 import time
 from collections.abc import Callable
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from itertools import count
 from typing import Any
 
@@ -12,12 +13,14 @@ from heymoa.application.dto.project_analysis.job import ProjectAnalysisJob, Proj
 from heymoa.application.dto.project_analysis.report import ProjectStageReport
 from heymoa.application.dto.project_analysis.run import ProjectRun, ProjectRunStatus
 from heymoa.application.dto.project_analysis.summary import ProjectSummary
-from heymoa.application.identifiers.tsid import new_tsid
+from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.policies.callback import CallbackTarget
+from heymoa.application.policies.runtime import RunLeasePolicy
 from heymoa.application.services.project_execution import ProjectExecution
-from heymoa.infrastructure.persistence.locks import PgSingleFlight
 from heymoa.infrastructure.persistence.project_analysis import PgProjectRuns
 from heymoa.infrastructure.persistence.project_archive import input_version
+from tests.doubles.ports import Running
+from tests.factories.policies import RUN_LEASE
 from tests.integration import test_project_analysis_runs as storage
 
 factory = storage.factory
@@ -57,14 +60,17 @@ def build(
     notifier: Notifier,
     report_stage: Callable[[ProjectStageReport], None] | None = None,
     monotonic: Callable[[], float] = time.perf_counter,
+    lease: RunLeasePolicy = RUN_LEASE,
+    runs: PgProjectRuns | None = None,
 ) -> ProjectExecution:
     return ProjectExecution(
-        PgProjectRuns(factory),
-        PgSingleFlight(factory.kw["bind"]),
+        runs or PgProjectRuns(factory),
+        Running(),
         generation,
         notifier,
         identifier_factory=new_tsid,
         input_version_factory=input_version,
+        lease=lease,
         report_stage=report_stage,
         monotonic=monotonic,
     )
@@ -95,12 +101,12 @@ async def test_ACK_유실도_새_생성을_유발하지_않습니다(
     assert notifier.runs == [result, result] and generation.calls == 1
 
 
-async def test_lock_없는_미완료_실행은_접수에서_중단을_알립니다(
+async def test_임대가_지난_미완료_실행은_접수에서_중단을_알립니다(
     factory: Any, job: ProjectAnalysisJob
 ) -> None:
     runs = PgProjectRuns(factory)
     await runs.accept(job)
-    await runs.start(job.run_id, new_tsid())
+    await runs.start(job.run_id, new_tsid(), datetime.now(UTC) - timedelta(seconds=1))
     generation, notifier = Generation(), Notifier()
     service = build(factory, generation, notifier)
     terminal = await service.accept(job.request)
@@ -252,3 +258,58 @@ async def test_관측_실패가_종결_보관과_재전달을_깨지_않습니�
     run = await service.execute(job.request)
     assert await service.execute(job.request) == run
     assert generation.calls == 1 and notifier.runs == [run, run]
+
+
+async def test_임대가_남은_미완료_실행은_접수에서_건드리지_않습니다(
+    factory: Any, job: ProjectAnalysisJob
+) -> None:
+    runs = PgProjectRuns(factory)
+    await runs.accept(job)
+    await runs.start(job.run_id, new_tsid(), datetime.now(UTC) + timedelta(seconds=60))
+    generation = Generation()
+    service = build(factory, generation, Notifier())
+
+    run = await service.execute(job.request)
+
+    assert (run.status, generation.calls) == (ProjectRunStatus.RUNNING, 0)
+
+
+async def test_생성이_실패하면_그_자리에서_임대를_놓아_재접수가_곧바로_종결합니다(
+    factory: Any, job: ProjectAnalysisJob
+) -> None:
+    class Broken(Generation):
+        async def generate(self, job: ProjectAnalysisJob) -> ProjectSummary | ProjectFailure:
+            raise RuntimeError("모델 경로가 깨졌습니다")
+
+    with pytest.raises(RuntimeError):
+        await build(factory, Broken(), Notifier()).execute(job.request)
+
+    run = await build(factory, Generation(), Notifier()).accept(job.request)
+    assert run.status is ProjectRunStatus.TERMINAL
+
+
+async def test_생성이_길어지면_도는_동안_임대를_연장합니다(
+    factory: Any, job: ProjectAnalysisJob
+) -> None:
+    class Renewing(PgProjectRuns):
+        renewed = anyio.Event()
+
+        async def renew_lease(
+            self, run_id: Tsid, owner: Tsid, lease_expires_at: datetime
+        ) -> ProjectRun:
+            run = await super().renew_lease(run_id, owner, lease_expires_at)
+            self.renewed.set()
+            return run
+
+    runs = Renewing(factory)
+
+    class Slow(Generation):
+        async def generate(self, job: ProjectAnalysisJob) -> ProjectSummary | ProjectFailure:
+            with anyio.fail_after(5):
+                await runs.renewed.wait()
+            return await super().generate(job)
+
+    lease = RunLeasePolicy(seconds=60, renew_every_seconds=0.05)
+    run = await build(factory, Slow(), Notifier(), lease=lease, runs=runs).execute(job.request)
+
+    assert run.status is ProjectRunStatus.TERMINAL

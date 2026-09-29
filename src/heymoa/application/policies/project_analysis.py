@@ -1,6 +1,7 @@
 from pydantic import BaseModel, ConfigDict, Field
 
 from heymoa.application.policies.nodes import Capability, NodeSpec
+from heymoa.application.policies.runtime import RunLeasePolicy
 
 __all__ = [
     "ProjectAnalysisPolicy",
@@ -24,6 +25,8 @@ class ProjectAnalysisPolicy(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     max_input_characters: int = Field(gt=0)
+    lease: RunLeasePolicy
+    """실행 소유자의 임대입니다. server 가 같은 요청을 다시 보내면 임대가 지난 실행만 끊긴 것으로 봅니다."""
     concept_summary: ProjectCall
 
 

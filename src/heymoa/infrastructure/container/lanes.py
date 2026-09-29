@@ -69,7 +69,7 @@ from heymoa.infrastructure.persistence.deleted_notes import PgDeletedNotes
 from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.live import PgLiveProgressRepository
 from heymoa.infrastructure.persistence.live.analysis_progress import PgMeetingAnalysisProgress
-from heymoa.infrastructure.persistence.locks import PgSingleFlight, PgTurnLock
+from heymoa.infrastructure.persistence.locks import PgTurnLock
 from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
 from heymoa.infrastructure.persistence.meeting_archive import input_version
 from heymoa.infrastructure.persistence.project_analysis import PgProjectRuns
@@ -412,13 +412,13 @@ def build_project_analysis(
         HttpProjectResultNotifier(server),
         identifier_factory=new_tsid,
         input_version_factory=project_input_version,
+        lease=policies.project_analysis.lease,
         report_stage=ProjectAnalysisObserver().report_stage,
     )
 
 
-def build_analysis_running(engine: AsyncEngine, pool: DatabasePolicy) -> LimitedSingleFlight:
+def build_analysis_running(pool: DatabasePolicy) -> LimitedSingleFlight:
     return LimitedSingleFlight(
-        PgSingleFlight(engine),
         max(1, pool.analysis_share // _CONNECTIONS_PER_RUN),
         AnalysisCapacityObserver().report_claim,
     )

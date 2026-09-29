@@ -145,7 +145,6 @@ async def test_꺼질_때_채팅_턴이_없어도_처리_중인_회의_분석을
     from tests.unit.infrastructure.test_analysis_queue_consumer import (
         FakeSqs,
         Handler,
-        Lock,
         _body,
         _until,
     )
@@ -153,7 +152,7 @@ async def test_꺼질_때_채팅_턴이_없어도_처리_중인_회의_분석을
     client = FakeSqs(_body("a"))
     handler = Handler()
     consumer = AnalysisQueueConsumer(
-        client, "heymoa-meeting-analysis", handler, LimitedSingleFlight(Lock(), 3)
+        client, "heymoa-meeting-analysis", handler, LimitedSingleFlight(3)
     )
     analysis = asyncio.create_task(consumer.run())
     other = asyncio.create_task(_Worker().run())
@@ -176,13 +175,12 @@ async def test_분석_소비자가_먼저_끝난_뒤에도_나머지를_끄고_�
     from tests.unit.infrastructure.test_analysis_queue_consumer import (
         FakeSqs,
         Handler,
-        Lock,
         _until,
     )
 
     client = FakeSqs()
     consumer = AnalysisQueueConsumer(
-        client, "heymoa-meeting-analysis", Handler(), LimitedSingleFlight(Lock(), 3)
+        client, "heymoa-meeting-analysis", Handler(), LimitedSingleFlight(3)
     )
     analysis = asyncio.create_task(consumer.run())
     other = asyncio.create_task(_Worker().run())

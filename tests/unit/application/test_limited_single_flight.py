@@ -1,53 +1,17 @@
 import asyncio
-from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
 
 import anyio
 import pytest
 
-from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.services.limited_single_flight import LimitedSingleFlight
-
-
-class Lock(SingleFlight):
-    @asynccontextmanager
-    async def claim(self, key: str) -> AsyncGenerator[bool]:
-        yield key != "busy"
 
 
 @pytest.mark.parametrize("error", [RuntimeError(), asyncio.CancelledError()])
 async def test_실패와_취소_뒤_실행_자리를_반환합니다(error: BaseException) -> None:
-    running = LimitedSingleFlight(Lock(), 1)
+    running = LimitedSingleFlight(1)
     with pytest.raises(type(error)):
         async with running.claim("first"):
             raise error
-    async with running.claim("next") as acquired:
-        assert acquired
-
-
-async def test_다른_프로세스가_잠근_경우에도_실행_자리를_반환합니다() -> None:
-    running = LimitedSingleFlight(Lock(), 1)
-    async with running.claim("busy") as acquired:
-        assert not acquired
-    async with running.claim("next") as acquired:
-        assert acquired
-
-
-@pytest.mark.parametrize("phase", ["enter", "exit"])
-async def test_내부_잠금_오류도_실행_자리를_반환합니다(phase: str) -> None:
-    class BrokenLock(Lock):
-        @asynccontextmanager
-        async def claim(self, key: str) -> AsyncGenerator[bool]:
-            if key == "broken" and phase == "enter":
-                raise OSError("lock unavailable")
-            yield True
-            if key == "broken" and phase == "exit":
-                raise OSError("unlock unavailable")
-
-    running = LimitedSingleFlight(BrokenLock(), 1)
-    with pytest.raises(OSError):
-        async with running.claim("broken"):
-            pass
     async with running.claim("next") as acquired:
         assert acquired
 
@@ -56,7 +20,7 @@ async def test_관측_실패가_포화_응답과_자리_반환을_막지_않습�
     def report(available: bool) -> None:
         raise OSError("metrics unavailable")
 
-    running = LimitedSingleFlight(Lock(), 1, report)
+    running = LimitedSingleFlight(1, report)
     decisions: list[bool] = []
 
     async def competing() -> None:
@@ -74,7 +38,7 @@ async def test_관측_실패가_포화_응답과_자리_반환을_막지_않습�
 
 async def test_큐_차례는_빈_자리를_기다리되_자리를_쥐지_않습니다() -> None:
     """큐 소비자는 받기 전에 빈 자리를 기다립니다. long poll 동안 프로젝트 분석을 막지 않습니다."""
-    running = LimitedSingleFlight(Lock(), 1)
+    running = LimitedSingleFlight(1)
     turned = anyio.Event()
     release = anyio.Event()
     order: list[str] = []
@@ -98,7 +62,7 @@ async def test_큐_차례는_빈_자리를_기다리되_자리를_쥐지_않습�
 
 
 async def test_받은_뒤_잡은_자리는_세고_안의_잠금은_자리를_다시_세지_않습니다() -> None:
-    running = LimitedSingleFlight(Lock(), 1)
+    running = LimitedSingleFlight(1)
     others: list[bool] = []
 
     async def project() -> None:
@@ -120,7 +84,7 @@ async def test_받은_뒤_잡은_자리는_세고_안의_잠금은_자리를_다
 
 
 async def test_큐_몫은_전체보다_하나_적습니다() -> None:
-    running = LimitedSingleFlight(Lock(), 2)
+    running = LimitedSingleFlight(2)
     entered = anyio.Event()
 
     async def second_turn() -> None:

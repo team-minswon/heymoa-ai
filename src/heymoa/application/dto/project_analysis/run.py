@@ -1,4 +1,5 @@
 from dataclasses import dataclass, replace
+from datetime import datetime
 from enum import StrEnum
 
 from heymoa.application.dto.project_analysis.job import ProjectFailure, ProjectPurpose
@@ -43,13 +44,19 @@ class ProjectRun:
     status: ProjectRunStatus
     owner: Tsid | None
     result: ArchivedProjectResult | None
+    lease_expires_at: datetime | None = None
+    """실행 소유자가 이때까지만 실행을 가집니다. 지나면 소유자가 죽은 것으로 보고 끊긴 실행으로 닫습니다."""
 
     def __post_init__(self) -> None:
         if not self.snapshot or not self.input_version.strip():
             raise ValueError("프로젝트 실행에는 고정 입력이 필요합니다")
         if self.status is ProjectRunStatus.ACCEPTED:
-            if self.owner is not None or self.result is not None:
-                raise ValueError("접수 실행에는 소유자나 결과가 없어야 합니다")
+            if (
+                self.owner is not None
+                or self.result is not None
+                or self.lease_expires_at is not None
+            ):
+                raise ValueError("접수 실행에는 소유자나 결과, 임대가 없어야 합니다")
         elif self.owner is None:
             raise ValueError("시작한 실행에는 소유자가 필요합니다")
         if (self.status is ProjectRunStatus.TERMINAL) != (self.result is not None):
@@ -59,10 +66,27 @@ class ProjectRun:
         if self.snapshot != snapshot:
             raise ProjectRunConflictError("동일 요청 식별자의 입력이 다릅니다")
 
-    def start(self, owner: Tsid) -> "ProjectRun":
+    def start(self, owner: Tsid, lease_expires_at: datetime) -> "ProjectRun":
         if self.status is not ProjectRunStatus.ACCEPTED:
             raise ProjectRunConflictError("접수 실행만 시작할 수 있습니다")
-        return replace(self, status=ProjectRunStatus.RUNNING, owner=owner)
+        return replace(
+            self, status=ProjectRunStatus.RUNNING, owner=owner, lease_expires_at=lease_expires_at
+        )
+
+    def is_leased(self, now: datetime) -> bool:
+        """살아 있는 소유자가 실행 중인지입니다. 임대 시각이 없는 옛 기록은 끊긴 실행으로 봅니다."""
+        return (
+            self.status is ProjectRunStatus.RUNNING
+            and self.lease_expires_at is not None
+            and now < self.lease_expires_at
+        )
+
+    def renew_lease(self, owner: Tsid, lease_expires_at: datetime) -> "ProjectRun":
+        """소유자가 임대 만료 시각을 옮깁니다. 종결한 실행은 그대로이고, 넘겨받힌 실행은 충돌입니다."""
+        self._require_owner(owner)
+        if self.status is not ProjectRunStatus.RUNNING:
+            return self
+        return replace(self, lease_expires_at=lease_expires_at)
 
     def record_result(self, owner: Tsid, result: ArchivedProjectResult) -> "ProjectRun":
         self._require_owner(owner)

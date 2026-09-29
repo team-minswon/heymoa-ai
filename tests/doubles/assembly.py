@@ -174,7 +174,7 @@ def _services(
         checkpointer=checkpointer,
         tracing=list,
     )
-    analysis_running = build_analysis_running(engine, load_policies().database)
+    analysis_running = build_analysis_running(load_policies().database)
     return Services(
         project_analysis=build_project_analysis(
             load_policies(), engine, notifier_client, models, prompts, list, analysis_running

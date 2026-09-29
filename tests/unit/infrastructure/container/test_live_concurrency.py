@@ -64,12 +64,9 @@ def test_실시간_동시_실행은_연결_몫에_잘리지_않습니다() -> No
 
 
 def test_분석_동시_실행은_분석_몫의_절반입니다() -> None:
-    """분석 하나도 잠금 하나와 상태 쓰기 하나를 씁니다."""
+    """분석 하나가 상태 쓰기와 곁 색인으로 연결 둘까지 씁니다."""
     database = POLICIES.database.model_copy(update={"analysis_share": 6})
-    engine = create_engine(
-        "postgresql+psycopg://x:y@localhost:5432/z", DatabaseSettings(), database
-    )
-    running = build_analysis_running(engine, database)
+    running = build_analysis_running(database)
 
     assert int(cast(Any, running)._capacity.total_tokens) == 3
 

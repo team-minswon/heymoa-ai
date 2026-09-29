@@ -36,7 +36,7 @@ async def test_포화된_분석은_연결을_점유하지_않고_같은_접수�
     schema: str, job: ProjectAnalysisJob
 ) -> None:
     engine = create_async_engine(schema, pool_size=2, max_overflow=0, pool_timeout=0.2)
-    running = build_analysis_running(engine, ONE_ANALYSIS)
+    running = build_analysis_running(ONE_ANALYSIS)
     generation, notifier = execution.Generation(), execution.Notifier()
     generation.release = anyio.Event()
     sessions = async_sessionmaker(engine, expire_on_commit=False)
@@ -47,6 +47,7 @@ async def test_포화된_분석은_연결을_점유하지_않고_같은_접수�
         notifier,
         identifier_factory=new_tsid,
         input_version_factory=input_version,
+        lease=RUN_LEASE,
     )
     request = replace(job.request, request_id=new_tsid())
     try:
@@ -80,7 +81,7 @@ async def test_프로젝트가_실행_중이면_회의도_같은_예산으로_�
     schema: str, job: ProjectAnalysisJob, meeting: MeetingInput
 ) -> None:
     engine = create_async_engine(schema, pool_size=2, max_overflow=0, pool_timeout=0.2)
-    running = build_analysis_running(engine, ONE_ANALYSIS)
+    running = build_analysis_running(ONE_ANALYSIS)
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     project_generation = execution.Generation()
     project_generation.release = anyio.Event()
@@ -91,6 +92,7 @@ async def test_프로젝트가_실행_중이면_회의도_같은_예산으로_�
         execution.Notifier(),
         identifier_factory=new_tsid,
         input_version_factory=input_version,
+        lease=RUN_LEASE,
     )
     meeting_runs = PgMeetingRuns(sessions)
     meeting_generation = meeting_execution.Generation()

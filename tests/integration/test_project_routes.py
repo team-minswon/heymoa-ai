@@ -38,7 +38,7 @@ async def setup(factory: Any) -> Any:
             _FixedRegistry(model),
             StaticPrompts(policies.prompt_fallbacks),
             list,
-            build_analysis_running(factory.kw["bind"], policies.database),
+            build_analysis_running(policies.database),
         )
         app = app_with(project_analysis=service, origins=("https://server.test",))
         async with httpx.AsyncClient(

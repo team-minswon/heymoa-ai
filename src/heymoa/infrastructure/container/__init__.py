@@ -393,7 +393,7 @@ def assemble(
     index = build_index(engine, embeddings)
     # 하나를 만들어 둘에 같이 넘깁니다. Langfuse 연결이 한 벌이어야 합니다.
     tracing = observability.build_callback_factory(settings.observability)
-    analysis_running = build_analysis_running(engine, policies.database)
+    analysis_running = build_analysis_running(policies.database)
     return Container(
         settings=settings,
         meeting_analysis=build_meeting_analysis(

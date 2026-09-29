@@ -18,7 +18,6 @@ from typing import Any
 import anyio
 import pytest
 
-from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.services.limited_single_flight import LimitedSingleFlight
 from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer
 
@@ -114,12 +113,6 @@ def _delivered(message: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-class Lock(SingleFlight):
-    @asynccontextmanager
-    async def claim(self, key: str) -> AsyncGenerator[bool]:
-        yield True
-
-
 def _body(request_id: str) -> str:
     return json.dumps(
         {
@@ -203,7 +196,7 @@ async def _until(condition: Any) -> None:
 async def test_자리를_먼저_잡고_한_개씩_long_poll_로_받습니다() -> None:
     client = FakeSqs(_body("a"))
     handler = Handler()
-    slots = LimitedSingleFlight(Lock(), 2)
+    slots = LimitedSingleFlight(2)
 
     async with running(client, handler, slots):
         await _until(lambda: handler.entered)
@@ -223,7 +216,7 @@ async def test_자리가_없으면_받지_않고_큐에서_기다리게_둡니�
     """소비자 몫은 전체보다 하나 적습니다. 자리 셋이면 둘까지 받고 셋째는 큐에 둡니다."""
     client = FakeSqs(_body("a"), _body("b"), _body("c"))
     handler = Handler()
-    slots = LimitedSingleFlight(Lock(), 3)
+    slots = LimitedSingleFlight(3)
 
     async with running(client, handler, slots):
         await _until(lambda: len(handler.entered) == 2)
@@ -239,7 +232,7 @@ async def test_자리가_없으면_받지_않고_큐에서_기다리게_둡니�
 async def test_큐가_밀려_있어도_프로젝트_분석은_자리_하나를_얻습니다() -> None:
     client = FakeSqs(_body("a"), _body("b"), _body("c"))
     handler = Handler()
-    slots = LimitedSingleFlight(Lock(), 2)
+    slots = LimitedSingleFlight(2)
 
     async with running(client, handler, slots):
         await _until(lambda: handler.entered)
@@ -254,7 +247,7 @@ async def test_큐가_밀려_있어도_프로젝트_분석은_자리_하나를_�
 
 async def test_빈_long_poll_은_공유_자리를_쥐지_않습니다() -> None:
     client = FakeSqs()
-    slots = LimitedSingleFlight(Lock(), 1)
+    slots = LimitedSingleFlight(1)
 
     async with running(client, Handler(), slots):
         await _until(lambda: client.receives)
@@ -266,7 +259,7 @@ async def test_받은_뒤_자리가_없으면_곧바로_되돌리고_자리가_�
     client = FakeSqs()
     handler = Handler()
     handler.gate("a").set()
-    slots = LimitedSingleFlight(Lock(), 2)
+    slots = LimitedSingleFlight(2)
 
     projects_done = anyio.Event()
     held: list[bool] = []
@@ -302,7 +295,7 @@ async def test_받기_횟수가_10_이상이면_요청마다_ERROR_를_한_번_�
     handler = Handler(young=False, old=False)
     handler.gate("young").set()
     handler.gate("old").set()
-    slots = LimitedSingleFlight(Lock(), 2)
+    slots = LimitedSingleFlight(2)
 
     with caplog.at_level(logging.INFO):
         async with running(client, handler, slots):
@@ -322,7 +315,7 @@ async def test_멈추면_받던_long_poll_을_버리고_늦게_온_메시지는_
     client = FakeSqs()
     handler = Handler()
     consumer = AnalysisQueueConsumer(
-        client, "heymoa-meeting-analysis", handler, LimitedSingleFlight(Lock(), 2)
+        client, "heymoa-meeting-analysis", handler, LimitedSingleFlight(2)
     )
     task = asyncio.create_task(consumer.run())
     await _until(lambda: client.receives)
@@ -347,7 +340,7 @@ async def test_멈춰도_처리_중인_분석은_끝내고_지웁니다() -> Non
     client = FakeSqs(_body("a"))
     handler = Handler()
     consumer = AnalysisQueueConsumer(
-        client, "heymoa-meeting-analysis", handler, LimitedSingleFlight(Lock(), 3)
+        client, "heymoa-meeting-analysis", handler, LimitedSingleFlight(3)
     )
     task = asyncio.create_task(consumer.run())
     await _until(lambda: handler.entered and len(client.receives) == 2)
@@ -370,7 +363,7 @@ async def test_처리기가_참일_때만_지웁니다(result: bool | Exception,
     client = FakeSqs(_body("a"))
     handler = Handler(a=result)
     handler.gate("a").set()
-    slots = LimitedSingleFlight(Lock(), 1)
+    slots = LimitedSingleFlight(1)
 
     async with running(client, handler, slots):
         await _until(lambda: handler.entered)
@@ -383,7 +376,7 @@ async def test_처리하는_동안_30초마다_가시성을_120초로_늘립니�
     client = FakeSqs(_body("a"))
     handler = Handler()
     clock = Clock()
-    slots = LimitedSingleFlight(Lock(), 1)
+    slots = LimitedSingleFlight(1)
 
     async with running(client, handler, slots, clock):
         await _until(lambda: handler.entered and clock.slept)
@@ -405,7 +398,7 @@ async def test_가시성_연장이_실패해도_처리는_이어갑니다() -> N
     client.extend_error = ConnectionError("sqs down")
     handler = Handler()
     clock = Clock()
-    slots = LimitedSingleFlight(Lock(), 1)
+    slots = LimitedSingleFlight(1)
 
     async with running(client, handler, slots, clock):
         await _until(lambda: handler.entered and clock.slept)
@@ -418,7 +411,7 @@ async def test_가시성_연장이_실패해도_처리는_이어갑니다() -> N
 async def test_도중에_꺼지면_지우지_않아_메시지가_다시_나타납니다() -> None:
     client = FakeSqs(_body("a"))
     handler = Handler()
-    slots = LimitedSingleFlight(Lock(), 1)
+    slots = LimitedSingleFlight(1)
 
     async with running(client, handler, slots):
         await _until(lambda: handler.entered)
@@ -436,7 +429,7 @@ async def test_꺼질_때_가시성을_못_돌려도_종료는_막히지_않습�
     client = FakeSqs(_body("a"))
     client.extend_error = ConnectionError("sqs down")
     handler = Handler()
-    slots = LimitedSingleFlight(Lock(), 1)
+    slots = LimitedSingleFlight(1)
 
     with caplog.at_level(logging.WARNING):
         async with running(client, handler, slots):
@@ -461,7 +454,7 @@ async def test_멈춘_뒤_상한을_넘긴_분석은_취소하고_곧바로_되�
         client,
         "heymoa-meeting-analysis",
         handler,
-        LimitedSingleFlight(Lock(), 3),
+        LimitedSingleFlight(3),
         sleep=sleep,
         drain_seconds=90,
     )
@@ -508,7 +501,7 @@ async def test_결과를_보낸_뒤_상한_취소가_와도_되돌리지_않고_
         client,
         "heymoa-meeting-analysis",
         delivered,
-        LimitedSingleFlight(Lock(), 3),
+        LimitedSingleFlight(3),
         sleep=sleep,
         drain_seconds=90,
     )

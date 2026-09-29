@@ -52,7 +52,7 @@ async def test_서버_원본_요청으로_수신된_요약_형식과_재전달�
             _FixedRegistry(model),
             StaticPrompts(policies.prompt_fallbacks),
             list,
-            build_analysis_running(factory.kw["bind"], policies.database),
+            build_analysis_running(policies.database),
         )
         app = app_with(project_analysis=service, origins=("http://localhost:8080",))
         async with httpx.AsyncClient(

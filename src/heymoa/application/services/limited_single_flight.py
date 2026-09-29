@@ -12,15 +12,16 @@ logger = logging.getLogger(__name__)
 
 
 class LimitedSingleFlight(SingleFlight):
-    """잠금을 잡기 전에 실행 자리를 확보합니다. 자리가 없으면 재접수에서 다시 시도합니다."""
+    """회의·프로젝트 분석이 함께 쓰는 실행 자리입니다. 자리가 없으면 재접수에서 다시 시도합니다.
+
+    자리만 셉니다. 같은 실행의 겹침은 실행 임대가 막습니다(`run_leases`).
+    """
 
     def __init__(
         self,
-        inner: SingleFlight,
         max_concurrency: int,
         report_claim: Callable[[bool], None] | None = None,
     ) -> None:
-        self._inner = inner
         self._capacity = anyio.CapacityLimiter(max_concurrency)
         # 자리가 하나뿐이면 몫을 남길 수 없습니다. 그때는 큐가 밀리면 프로젝트 분석이 밀립니다.
         self._queue_share = anyio.CapacityLimiter(max(1, max_concurrency - 1))
@@ -37,8 +38,7 @@ class LimitedSingleFlight(SingleFlight):
             return
         try:
             self._report(True)
-            async with self._inner.claim(key) as acquired:
-                yield acquired
+            yield True
         finally:
             self._capacity.release()
 
@@ -57,10 +57,7 @@ class LimitedSingleFlight(SingleFlight):
 
     @contextmanager
     def take(self) -> Iterator[bool]:
-        """받은 메시지의 자리를 기다리지 않고 잡습니다. 없으면 거짓이라 메시지를 되돌립니다.
-
-        회의 분석은 잠금 없이 실행 임대로 겹침을 막으므로 자리만 셉니다.
-        """
+        """받은 메시지의 자리를 기다리지 않고 잡습니다. 없으면 거짓이라 메시지를 되돌립니다."""
         try:
             self._capacity.acquire_nowait()
         except anyio.WouldBlock:
