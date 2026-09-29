@@ -198,6 +198,9 @@ class TimedChatModel(BaseChatModel):
     fail_with: str = ""
     """비어 있지 않으면 청크를 다 흘린 뒤 이 메시지로 터집니다. 무종료 경로 검증용입니다."""
 
+    prompts: list[list[BaseMessage]] = []
+    """부를 때마다 받은 메시지입니다. 앞 턴이 이력에 어떻게 남았는지 봅니다."""
+
     @property
     def _llm_type(self) -> str:
         return "timed"
@@ -221,6 +224,7 @@ class TimedChatModel(BaseChatModel):
         run_manager: AsyncCallbackManagerForLLMRun | None = None,
         **kwargs: Any,
     ) -> AsyncIterator[ChatGenerationChunk]:
+        self.prompts.append(list(messages))
         for delay, chunk in self.script:
             await asyncio.sleep(delay)
             yield ChatGenerationChunk(message=AIMessageChunk(content=chunk))

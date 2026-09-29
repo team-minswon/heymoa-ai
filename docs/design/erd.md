@@ -137,7 +137,18 @@ erDiagram
 `migrations/env.py`의 `include_object`가 `checkpoint*`를 배제하고 있어서
 `--autogenerate`가 `DROP TABLE`을 제안하지 않는다.
 
-이 테이블들은 배포 파이프라인의 별도 스텝에서 `checkpointer.setup()`으로 만든다.
+이 테이블들은 조립이 기동 때 `setup_checkpoints` 로 만든다. 색인 생성이 풀의 쿼리 상한에 걸리지 않게
+상한 없는 짧은 연결 하나에서 돈다.
 
 **분석 그래프에는 checkpointer가 없다.** 한 번 돌고 끝나는 실행이라 이어서 할 상태가 없다.
 checkpoint는 멀티턴이 필요한 agent 채팅에만 붙는다.
+
+저장기는 라이브러리 `AsyncPostgresSaver` 그대로이고 LangGraph 기본 durability 로 슈퍼스텝마다 쓴다.
+저장기는 인스턴스 잠금 하나로 쿼리를 한 줄로 세우므로, 쿼리 하나는 `checkpoint_statement_timeout_seconds`
+에서 DB 가 끊는다. 같은 채팅의 두 턴이 겹치지 않는 것은 채팅 턴 잠금(Valkey 키 `heymoa:chat-turn:{chatId}`)이
+지킨다. 이 DB 에는 잠금 행이 없다.
+
+| 턴이 어떻게 끝났나 | 이력에 남는 것 |
+|---|---|
+| 답을 다 냄 · 승인으로 멈춤 | 그 턴 전부 |
+| 중지(`turn_cancelled`) | 사용자 질문만. 끝나지 않은 답은 state 에 들지 않는다 — 다음 턴은 질문 둘이 이어진 이력을 본다 |
