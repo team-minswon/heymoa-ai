@@ -17,7 +17,7 @@ flowchart LR
 
 | 단계 | 무엇 | 판정 |
 |---|---|---|
-| 0 | `0021_run_leases`: `live_context_progress.lease_owner·lease_until`, 회의·프로젝트 분석 실행 `lease_expires_at` | alembic up/down |
+| 0 | `0021_run_leases`: 회의·프로젝트 분석 실행 `lease_expires_at`(실시간은 0020 의 열린 시도 인덱스, 1′) | alembic up/down |
 | A | 실시간 lane·색인 작업의 `PgSingleFlight` → `PgLeaseSingleFlight`, 임대 중 회의는 상태 조회에서 거름, 동시 상한을 연결 몫에서 분리, `serving()` 으로 tick 장벽 제거, `tests/load` 하네스 | 단위·통합, 부하 N=100 간격 p95 ≈ N=25 |
 | B | 회의 분석 실행 임대(APP-756 의 자리 세기·종료 순서 위), **임대는 짧게 잡고 도는 동안 연장**, **예외가 나면 그 자리에서 놓기**, 프로젝트 분석도 같은 실행 임대, 채팅 턴은 잠금 앞 동시 상한 | 단위·통합, 태스크가 죽은 뒤 재실행이 서버 기한(420초) 안 |
 | C | lane 별 연결 몫을 세마포어로 강제(엔진 하나 유지), 임대를 잡으며 상태를 돌려받아 상태 읽기 한 번, 대기 칸이 없으면 조회 건너뛰기 | 부하에서 lane 몫 초과 0 |
