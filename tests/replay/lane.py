@@ -240,6 +240,7 @@ class LaneReplay:
     """마지막 원장의 명제입니다(닫힌 것 포함)."""
     screened_answers: int = 0
     screened_judge: int = 0
+    judge_truncated: int = 0
     judge_errors: int = 0
     context_lines: int = 0
     """서버 자리가 앞 맥락으로 내준 줄 수입니다."""
@@ -263,6 +264,7 @@ class LaneReplay:
             "complete": self.complete,
             "screenedAnswers": self.screened_answers,
             "screenedJudge": self.screened_judge,
+            "judgeTruncated": self.judge_truncated,
             "judgeErrors": self.judge_errors,
             "contextLines": self.context_lines,
             "batchSnapshots": self.batch_snapshots,
@@ -351,6 +353,7 @@ async def replay_through_lane(
                 report.model_ms.append(note.timings.model_ms)
             report.screened_answers += note.screened_answers
             report.screened_judge += note.screened_judge
+            report.judge_truncated += note.judge_truncated
             report.judge_errors += int(note.judge_error_type is not None)
             if note.from_sequence is not None and note.to_sequence is not None:
                 report.batch_lines.append(note.to_sequence - note.from_sequence + 1)

@@ -80,6 +80,7 @@ class _Classified:
     index_failure: str | None
     answers: int = 0
     judged_out: int = 0
+    judge_truncated: int = 0
     judge_error: str | None = None
 
 
@@ -180,6 +181,7 @@ class AttemptExecutor:
         screening: dict[str, JsonValue] = {
             "answers": screened.answers,
             "judgedOut": screened.judged_out,
+            "judgeTruncated": screened.judge_truncated,
             "scores": {str(key): value for key, value in screened.scores.items()},
             "judgeError": screened.judge_error,
         }
@@ -190,6 +192,7 @@ class AttemptExecutor:
             record=record,
             answers=screened.answers,
             judged_out=screened.judged_out,
+            judge_truncated=screened.judge_truncated,
             judge_error=screened.judge_error,
         )
 
@@ -216,6 +219,7 @@ class AttemptExecutor:
             relation_error_type=relation_failure,
             screened_answers=classified.answers,
             screened_judge=classified.judged_out,
+            judge_truncated=classified.judge_truncated,
             judge_error_type=classified.judge_error,
             shortlist=classified.shortlist,
             settled=self._log.is_settled(attempt, status),

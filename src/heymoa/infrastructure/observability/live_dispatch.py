@@ -32,6 +32,9 @@ class LiveDispatchObserver:
         )
         self._shortlist = self._meter.create_counter("heymoa.live_context.shortlist")
         self._screened = self._meter.create_counter("heymoa.live_context.screened")
+        self._judge_truncated = self._meter.create_counter("heymoa.live_context.judge_truncated")
+        """물음 상한에 잘려 판정 없이 통과한 새 명제 수입니다. cycle 의 1할을 넘으면 상한을 다시 잡습니다
+        (`docs/decisions/2026-09-28-live-stream-consumption.md`)."""
         self._unindexed = self._meter.create_counter("heymoa.live_context.shortlist_unindexed")
         """색인이 아직 모르는 후보 수입니다. 검색 축 없이 식별자 축으로만 순위에 선 것입니다.
 
@@ -78,7 +81,8 @@ class LiveDispatchObserver:
                 "to_sequence=%s gate=%s attempt_status=%s lane_status=%s "
                 "lock_missed=%s delivery=%s error_type=%s unit_record_error_type=%s "
                 "cycle_record_error_type=%s index_error_type=%s relation_error_type=%s "
-                "judge_error_type=%s screened_answers=%s screened_judge=%s batch_wait_ms=%s "
+                "judge_error_type=%s screened_answers=%s screened_judge=%s judge_truncated=%s "
+                "batch_wait_ms=%s "
                 "segments_fetch_ms=%s snapshot_ms=%s model_ms=%s judge_ms=%s "
                 "payload_prepare_ms=%s apply_ms=%s unit_record_ms=%s index_ms=%s recovery_ms=%s "
                 "total_ms=%s shortlist_size=%s shortlist_unindexed=%s "
@@ -100,6 +104,7 @@ class LiveDispatchObserver:
                 _observed(note.judge_error_type) or "none",
                 note.screened_answers,
                 note.screened_judge,
+                note.judge_truncated,
                 _shown(note.timings.batch_wait_ms),
                 _shown(note.timings.segments_fetch_ms),
                 _shown(note.timings.snapshot_ms),
@@ -133,6 +138,8 @@ class LiveDispatchObserver:
             self._screened.add(note.screened_answers, {"reason": "answer"})
         if note.screened_judge:
             self._screened.add(note.screened_judge, {"reason": "judge"})
+        if note.judge_truncated:
+            self._judge_truncated.add(note.judge_truncated)
 
     def _level(self, note: DispatchNoteReport) -> int:
         """**레벨이 곧 소음 예산입니다.** 1초 루프라 전부 올리면 아무것도 안 올린 것과 같습니다.
@@ -230,6 +237,7 @@ def _idle(note: DispatchNoteReport) -> bool:
         and note.judge_error_type is None
         and note.screened_answers == 0
         and note.screened_judge == 0
+        and note.judge_truncated == 0
         and note.shortlist is None
     )
 

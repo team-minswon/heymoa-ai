@@ -58,6 +58,8 @@ class Screened:
     """답변 규칙이 버린 수입니다."""
     judged_out: int = 0
     """판정자가 문턱 아래로 버린 수입니다."""
+    judge_truncated: int = 0
+    """물음 상한을 넘어 판정자에게 싣지 않은 수입니다. 그 명제는 판정 없이 통과했습니다."""
 
 
 async def screen_changes(
@@ -69,6 +71,7 @@ async def screen_changes(
     """답변 규칙으로 거르고, 판정자가 있으면 남은 새 명제를 한 호출로 물어 문턱 아래를 버립니다.
 
     판정 실패는 전부 통과입니다 — 거르는 단계가 명제를 잃게 두지 않습니다.
+    물음 상한을 넘어 싣지 못한 새 명제도 같은 이유로 판정 없이 통과합니다.
     """
     lines = _lines_of(snapshot)
     kept: list[Change] = []
@@ -84,8 +87,9 @@ async def screen_changes(
             kept.append(change)
     scores: dict[int, float] = {}
     error: str | None = None
+    truncated = 0
     if judge is not None:
-        scores, error = await _judge_new(judge, policy, lines, kept)
+        scores, error, truncated = await _judge_new(judge, policy, lines, kept)
     passed = [c for c in kept if scores.get(c.output_ordinal, 1.0) >= policy.drop_below]
     for change in kept:
         if change not in passed:
@@ -96,6 +100,7 @@ async def screen_changes(
         error,
         answers,
         len(kept) - len(passed),
+        truncated,
     )
 
 
@@ -126,12 +131,13 @@ async def _judge_new(
     policy: JudgementPolicy,
     lines: Mapping[int, Utterance],
     changes: list[Change],
-) -> tuple[dict[int, float], str | None]:
-    asked = [(c, q) for c in changes if (q := _question(c, policy)) is not None][
-        : policy.max_questions_per_call
-    ]
+) -> tuple[dict[int, float], str | None, int]:
+    """판정 점수·실패 사유·상한에 잘린 물음 수를 돌려줍니다."""
+    questioned = [(c, q) for c in changes if (q := _question(c, policy)) is not None]
+    asked = questioned[: policy.max_questions_per_call]
+    truncated = len(questioned) - len(asked)
     if not asked:
-        return {}, None
+        return {}, None, truncated
     created = [change for change, _ in asked]
     questions = [question for _, question in asked]
     transcript: list[JsonValue] = [
@@ -140,10 +146,14 @@ async def _judge_new(
     try:
         answered = await judge.score({"transcript": transcript}, questions)
     except JudgeUnavailableError as error:
-        return {}, str(error) or type(error).__name__
+        return {}, str(error) or type(error).__name__, truncated
     # 답이 빠진 물음은 통과로 둡니다. 거르는 단계가 명제를 잃게 두지 않습니다.
-    return {
-        c.output_ordinal: answered[f"p{c.output_ordinal}"]
-        for c in created
-        if f"p{c.output_ordinal}" in answered
-    }, None
+    return (
+        {
+            c.output_ordinal: answered[f"p{c.output_ordinal}"]
+            for c in created
+            if f"p{c.output_ordinal}" in answered
+        },
+        None,
+        truncated,
+    )

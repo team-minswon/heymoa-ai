@@ -517,6 +517,7 @@ def _note_report(
         relation_error_type=outcome.relation_error_type,
         screened_answers=outcome.screened_answers,
         screened_judge=outcome.screened_judge,
+        judge_truncated=outcome.judge_truncated,
         judge_error_type=outcome.judge_error_type,
         shortlist=outcome.shortlist,
     )

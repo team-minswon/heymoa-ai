@@ -20,7 +20,13 @@ async def test_닫힌_시도에_주기_기록이_실린다() -> None:
     record = dict(repository.log[0].record or {})
     screening = record.pop("screening")
     assert record == record_cycle(_result()).model_dump(mode="json")
-    assert screening == {"answers": 0, "judgedOut": 0, "scores": {}, "judgeError": None}
+    assert screening == {
+        "answers": 0,
+        "judgedOut": 0,
+        "judgeTruncated": 0,
+        "scores": {},
+        "judgeError": None,
+    }
 
 
 async def test_조립이_실패해도_시도는_그대로_처리로_선다(

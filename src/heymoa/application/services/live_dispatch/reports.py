@@ -89,6 +89,8 @@ class DispatchNoteReport:
     """답변 규칙이 버린 새 명제 수입니다."""
     screened_judge: int = 0
     """판정자가 문턱 아래로 버린 새 명제 수입니다."""
+    judge_truncated: int = 0
+    """물음 상한을 넘어 판정 없이 통과한 새 명제 수입니다. 상한을 다시 잡을 신호입니다."""
     judge_error_type: str | None = None
     """판정자가 답하지 못한 유형입니다. 그 cycle 의 새 명제는 전부 통과했습니다."""
     shortlist: "ShortlistReport | None" = None
@@ -159,6 +161,7 @@ class DispatchExecutionReport:
     relation_error_type: str | None = None
     screened_answers: int = 0
     screened_judge: int = 0
+    judge_truncated: int = 0
     judge_error_type: str | None = None
     shortlist: ShortlistReport | None = None
     settled: bool = False
