@@ -51,10 +51,10 @@ class SqsConsumer:
         queue_name: str,
         handlers: Mapping[str, Handler],
         *,
+        observer: QueueConsumerObserver,
         retry_seconds: float = 5.0,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         monotonic: Callable[[], float] = time.monotonic,
-        observer: QueueConsumerObserver | None = None,
     ) -> None:
         """`client` 는 boto3 SQS 클라이언트입니다. 동기라 호출마다 스레드로 넘깁니다."""
         self._client = client
@@ -238,12 +238,10 @@ class SqsConsumer:
         self._report_message("deleted", reason)
 
     def _report_message(self, outcome: str, reason: str) -> None:
-        if self._observer is not None:
-            self._observer.report_message(self._queue_name, outcome, reason)
+        self._observer.report_message(self._queue_name, outcome, reason)
 
     def _report_duration(self, started: float) -> None:
-        if self._observer is not None:
-            self._observer.report_duration(self._queue_name, self._monotonic() - started)
+        self._observer.report_duration(self._queue_name, self._monotonic() - started)
 
     def _report_failure(self, error: Exception) -> None:
         """같은 실패는 처음 한 번만 올립니다. 큐가 내려가 있으면 5초마다 같은 줄입니다.
@@ -251,8 +249,7 @@ class SqsConsumer:
         5분을 넘기면 ERROR 를 한 번 냅니다 — 그동안 받은 요청이 조용히 쌓이고 있습니다.
         """
         error_type = type(error).__name__
-        if self._observer is not None:
-            self._observer.report_receive_failure(self._queue_name, error_type)
+        self._observer.report_receive_failure(self._queue_name, error_type)
         now = self._monotonic()
         if self._failing_since is None:
             self._failing_since = now
@@ -364,11 +361,11 @@ class AnalysisQueueConsumer(SqsConsumer):
         handler: AnalysisHandler,
         slots: LimitedSingleFlight,
         *,
+        observer: QueueConsumerObserver,
         retry_seconds: float = 5.0,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         monotonic: Callable[[], float] = time.monotonic,
         drain_seconds: float = DRAIN_SECONDS,
-        observer: QueueConsumerObserver | None = None,
     ) -> None:
         super().__init__(
             client,

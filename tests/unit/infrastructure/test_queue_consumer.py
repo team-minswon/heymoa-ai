@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 
+from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
 from heymoa.infrastructure.workers.queue_consumer import SqsConsumer
 
 URL = "https://sqs.local/000/heymoa-ai"
@@ -68,7 +69,7 @@ class Recorder:
 
 
 def _consumer(client: FakeSqs, **handlers: Recorder) -> SqsConsumer:
-    return SqsConsumer(client, "heymoa-ai", handlers)
+    return SqsConsumer(client, "heymoa-ai", handlers, observer=QueueConsumerObserver())
 
 
 async def test_처리에_성공한_메시지만_지웁니다() -> None:
@@ -137,7 +138,11 @@ async def test_루프는_빈_큐에서_long_poll_로_기다리고_취소로_끝�
     async def handler(_: Mapping[str, Any]) -> None:
         handled.set()
 
-    task = asyncio.create_task(SqsConsumer(client, "heymoa-ai", {"NOTE_DELETED": handler}).run())
+    task = asyncio.create_task(
+        SqsConsumer(
+            client, "heymoa-ai", {"NOTE_DELETED": handler}, observer=QueueConsumerObserver()
+        ).run()
+    )
     try:
         await asyncio.wait_for(handled.wait(), 5)
         await asyncio.sleep(0.1)
@@ -160,7 +165,9 @@ async def test_수신이_실패하면_쉬었다가_다시_묻습니다(caplog: A
         if len(sleeps) == 3:
             raise asyncio.CancelledError
 
-    consumer = SqsConsumer(client, "heymoa-ai", {}, retry_seconds=5.0, sleep=sleep)
+    consumer = SqsConsumer(
+        client, "heymoa-ai", {}, retry_seconds=5.0, sleep=sleep, observer=QueueConsumerObserver()
+    )
     with caplog.at_level(logging.DEBUG), pytest.raises(asyncio.CancelledError):
         await consumer.run()
 
@@ -189,6 +196,7 @@ async def test_받기가_5분_넘게_이어서_실패하면_ERROR_를_한_번_�
         retry_seconds=5.0,
         sleep=sleep,
         monotonic=lambda: now[0],
+        observer=QueueConsumerObserver(),
     )
     with caplog.at_level(logging.DEBUG):
         await consumer.run()
@@ -227,6 +235,7 @@ async def test_5분이_안_된_실패는_ERROR_를_내지_않습니다(caplog: A
         retry_seconds=5.0,
         sleep=sleep,
         monotonic=lambda: now[0],
+        observer=QueueConsumerObserver(),
     )
     with caplog.at_level(logging.DEBUG):
         await consumer.run()

@@ -183,7 +183,7 @@ async def running(
         handler,
         slots,
         sleep=(clock or Clock()).sleep,
-        observer=observer,
+        observer=observer or QueueConsumerObserver(),
     )
     task = asyncio.create_task(consumer.run())
     try:
@@ -323,7 +323,11 @@ async def test_멈추면_받던_long_poll_을_버리고_늦게_온_메시지는_
     client = FakeSqs()
     handler = Handler()
     consumer = AnalysisQueueConsumer(
-        client, "heymoa-meeting-analysis", handler, LimitedSingleFlight(2)
+        client,
+        "heymoa-meeting-analysis",
+        handler,
+        LimitedSingleFlight(2),
+        observer=QueueConsumerObserver(),
     )
     task = asyncio.create_task(consumer.run())
     await _until(lambda: client.receives)
@@ -348,7 +352,11 @@ async def test_멈춰도_처리_중인_분석은_끝내고_지웁니다() -> Non
     client = FakeSqs(_body("a"))
     handler = Handler()
     consumer = AnalysisQueueConsumer(
-        client, "heymoa-meeting-analysis", handler, LimitedSingleFlight(3)
+        client,
+        "heymoa-meeting-analysis",
+        handler,
+        LimitedSingleFlight(3),
+        observer=QueueConsumerObserver(),
     )
     task = asyncio.create_task(consumer.run())
     await _until(lambda: handler.entered and len(client.receives) == 2)
@@ -465,6 +473,7 @@ async def test_멈춘_뒤_상한을_넘긴_분석은_취소하고_곧바로_되�
         LimitedSingleFlight(3),
         sleep=sleep,
         drain_seconds=90,
+        observer=QueueConsumerObserver(),
     )
     task = asyncio.create_task(consumer.run())
     await _until(lambda: handler.entered and len(client.receives) == 2)
@@ -512,6 +521,7 @@ async def test_결과를_보낸_뒤_상한_취소가_와도_되돌리지_않고_
         LimitedSingleFlight(3),
         sleep=sleep,
         drain_seconds=90,
+        observer=QueueConsumerObserver(),
     )
     task = asyncio.create_task(consumer.run())
     await _until(returned.is_set)

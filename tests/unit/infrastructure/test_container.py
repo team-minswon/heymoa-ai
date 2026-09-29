@@ -16,6 +16,7 @@ from heymoa.infrastructure import container
 from heymoa.infrastructure.config.settings import ObservabilitySettings, RuntimeSettings
 from heymoa.infrastructure.llm import drift
 from heymoa.infrastructure.llm.prompts import ProductionPrompts, PromptSource
+from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
 from heymoa.infrastructure.policies.loading import load_policies
 
 POLICIES = load_policies()
@@ -152,7 +153,11 @@ async def test_꺼질_때_채팅_턴이_없어도_처리_중인_회의_분석을
     client = FakeSqs(_body("a"))
     handler = Handler()
     consumer = AnalysisQueueConsumer(
-        client, "heymoa-meeting-analysis", handler, LimitedSingleFlight(3)
+        client,
+        "heymoa-meeting-analysis",
+        handler,
+        LimitedSingleFlight(3),
+        observer=QueueConsumerObserver(),
     )
     analysis = asyncio.create_task(consumer.run())
     other = asyncio.create_task(_Worker().run())
@@ -180,7 +185,11 @@ async def test_분석_소비자가_먼저_끝난_뒤에도_나머지를_끄고_�
 
     client = FakeSqs()
     consumer = AnalysisQueueConsumer(
-        client, "heymoa-meeting-analysis", Handler(), LimitedSingleFlight(3)
+        client,
+        "heymoa-meeting-analysis",
+        Handler(),
+        LimitedSingleFlight(3),
+        observer=QueueConsumerObserver(),
     )
     analysis = asyncio.create_task(consumer.run())
     other = asyncio.create_task(_Worker().run())
