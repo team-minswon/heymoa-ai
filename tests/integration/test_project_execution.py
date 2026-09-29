@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import time
 from collections.abc import Callable
 from dataclasses import replace
@@ -12,7 +13,7 @@ from heymoa.application.dto.project_analysis.job import ProjectAnalysisJob, Proj
 from heymoa.application.dto.project_analysis.report import ProjectStageReport
 from heymoa.application.dto.project_analysis.run import ProjectRun, ProjectRunStatus
 from heymoa.application.dto.project_analysis.summary import ProjectSummary
-from heymoa.application.identifiers.tsid import new_tsid
+from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.project_execution import ProjectExecution
 from heymoa.infrastructure.persistence.project_analysis import PgProjectRuns
@@ -284,3 +285,21 @@ async def test_생성이_실패하면_그_자리에서_임대를_놓아_재접�
 
     run = await build(factory, Generation(), Notifier()).accept(job.request)
     assert run.status is ProjectRunStatus.TERMINAL
+
+
+async def test_임대를_못_놓아도_원래_예외를_올리고_WARNING_을_남깁니다(
+    factory: Any, job: ProjectAnalysisJob, caplog: pytest.LogCaptureFixture
+) -> None:
+    class Broken(Generation):
+        async def generate(self, job: ProjectAnalysisJob) -> ProjectSummary | ProjectFailure:
+            raise RuntimeError("모델 경로가 깨졌습니다")
+
+    class StuckDrop(PgProjectRuns):
+        async def drop_lease(self, run_id: Tsid, owner: Tsid) -> ProjectRun:
+            raise OSError("db down")
+
+    service = build(factory, Broken(), Notifier(), runs=StuckDrop(factory))
+    with caplog.at_level(logging.WARNING), pytest.raises(RuntimeError):
+        await service.execute(job.request)
+
+    assert "임대를 못 놓았습니다" in caplog.text and "where=" in caplog.text

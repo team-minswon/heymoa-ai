@@ -4,6 +4,7 @@ from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import aclosing, asynccontextmanager
 from dataclasses import replace
 from datetime import UTC, datetime
+from functools import partial
 
 import anyio
 
@@ -24,6 +25,7 @@ from heymoa.application.interfaces.meeting_analysis import (
 from heymoa.application.interfaces.meeting_runs import MeetingRuns
 from heymoa.application.interfaces.transcript_search import TranscriptIndexer
 from heymoa.application.services.failure_sites import failure_where
+from heymoa.application.services.run_leases import let_go
 from heymoa.application.services.task_groups import unwrap_error
 
 __all__ = ["MeetingExecution"]
@@ -149,8 +151,7 @@ class MeetingExecution:
             if queued:
                 await self._release_after_shutdown(job.run_id)
             else:
-                with anyio.CancelScope(shield=True), anyio.move_on_after(SHUTDOWN_CLEANUP_SECONDS):
-                    await self._runs.drop_lease(job.run_id, owner)
+                await let_go(partial(self._runs.drop_lease, job.run_id, owner), job.run_id)
             raise
         except MeetingRunConflictError:
             logger.info(
@@ -160,7 +161,7 @@ class MeetingExecution:
             )
             return await self._load(job.run_id), False
         except Exception:
-            await self._runs.drop_lease(job.run_id, owner)
+            await let_go(partial(self._runs.drop_lease, job.run_id, owner), job.run_id)
             raise
         return run, True
 

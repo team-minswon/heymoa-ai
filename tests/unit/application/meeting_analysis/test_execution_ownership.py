@@ -318,6 +318,30 @@ async def test_종료로_끊긴_실행은_접수로_되돌리기만_하고_임�
     assert (run.status, runs.drops) == (MeetingRunStatus.ACCEPTED, 0)
 
 
+async def test_임대를_못_놓아도_원래_예외를_올리고_WARNING_을_남깁니다(
+    request_body: MeetingAnalysisRequest, caplog: pytest.LogCaptureFixture
+) -> None:
+    """정리 실패가 원래 실패를 가리면 큐 로그에 DB 오류만 남아 어디서 깨졌는지 모릅니다."""
+
+    class StuckDrop(MemoryRuns):
+        async def drop_lease(self, run_id: Tsid, owner: Tsid) -> MeetingRun:
+            raise OSError("db down")
+
+    runs = StuckDrop()
+
+    class Broken(Generation):
+        async def generate_regions(
+            self, job: MeetingAnalysisJob, failure: RegionFailure | None
+        ) -> AsyncGenerator[tuple[AnalysisRegion, RegionSuccess[RegionResult] | RegionFailure]]:
+            raise RuntimeError("모델 경로가 깨졌습니다")
+            yield  # pragma: no cover
+
+    with caplog.at_level(logging.WARNING), pytest.raises(RuntimeError):
+        await _service(runs, Broken(runs)).execute_queued(request_body, NOW)
+
+    assert "임대를 못 놓았습니다" in caplog.text and "where=" in caplog.text
+
+
 async def test_넘겨받힌_뒤의_늦은_쓰기는_소유자_비교에_막혀_못_잡은_것으로_끝납니다(
     request_body: MeetingAnalysisRequest,
 ) -> None:
