@@ -189,9 +189,9 @@ def _schema(
             # 후보의 변경인지가 여기서 정해지므로, 뒤에 두면 사후 정당화가 됩니다.
             "analysis": {
                 "type": "string",
-                # 강도가 `none` 이라 여기가 유일한 사고 자리입니다. 프롬프트가 무엇을
-                # 쓸지 세 항목으로 지시하므로 여기서는 되풀이하지 않습니다.
-                "description": "먼저 채웁니다. 지시한 세 가지를 한 문장씩 씁니다.",
+                # 강도가 `none` 이라 여기가 유일한 사고 자리입니다. 프롬프트의 판정 순서가
+                # 단계마다 무엇을 쓸지 지시하므로 여기서는 되풀이하지 않습니다.
+                "description": "먼저 채웁니다. 판정 순서 여섯 단계를 한 줄씩 씁니다.",
             },
             "creates": _array_schema("#/$defs/Create", max_items),
             "updates": _array_schema("#/$defs/Update", max_items),
