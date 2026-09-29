@@ -4,7 +4,8 @@ from fastapi import Response, status
 from fastapi.exceptions import RequestValidationError
 
 from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequest
-from heymoa.application.dto.project_analysis.run import ProjectRunConflictError, ProjectRunStatus
+from heymoa.application.dto.project_analysis.run import ProjectRunStatus
+from heymoa.application.services.boundaries import translates
 from heymoa.application.services.project_execution import ProjectExecution
 from heymoa.presentation.api.v1.router import internal_router
 from heymoa.presentation.dependencies import (
@@ -23,6 +24,9 @@ __all__ = ["router"]
 
 logger = logging.getLogger(__name__)
 router = internal_router(tags=["ProjectAnalyses"])
+
+_unavailable_on_failure = translates({Exception: ProjectAnalysisUnavailableError})
+"""계약이 접수 기록의 조회·복원·저장 실패를 모두 503 으로 정했습니다. 충돌(409)은 우리 예외라 그대로 갑니다."""
 
 
 @router.post(
@@ -54,19 +58,8 @@ async def create_project_analysis(
         raise RequestValidationError(
             [{"loc": ("body",), "msg": str(error), "type": "value_error"}]
         ) from error
-    try:
-        run = await project.accept(request)
-        receipt = ProjectAnalysisResponse.of(run)
-    except ProjectRunConflictError as error:
-        logger.info("프로젝트 분석 접수 충돌: request_id=%s reason=%s", request.request_id, error)
-        raise
-    except Exception as error:
-        logger.warning(
-            "프로젝트 분석 접수 실패: request_id=%s error=%s",
-            request.request_id,
-            type(error).__name__,
-        )
-        raise ProjectAnalysisUnavailableError() from error
+    run = await _unavailable_on_failure(project.accept)(request)
+    receipt = ProjectAnalysisResponse.of(run)
     logger.info(
         "프로젝트 분석 접수 상태: request_id=%s run_id=%s status=%s",
         run.request_id,
