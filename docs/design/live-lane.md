@@ -141,8 +141,8 @@ server 를 먼저 배포한다. 옛 server 와 짝이면 틀린 판정은 없지
 회의를 겹쳐 들 수 있고, 관계 이력 덧붙이기의 길이 검사(409)가 겹친 쓰기를 막는다. 따라잡은 수는
 `heymoa.live_context.index.relation_arrival`{outcome=answered·failed·deferred} 로 센다.
 
-인스턴스가 둘이라 겹침을 두 겹으로 막는다. 표시가 주기 하나 동안 한 인스턴스만 받게 하고, 뚫려도
-색인은 `revision` 이 뒤로 가는 upsert 를 버린다.
+인스턴스가 둘이라 같은 회의를 겹쳐 들 수 있다. 색인은 `revision` 이 뒤로 가는 upsert 를 버리고, 관계
+이력 덧붙이기는 길이 검사(409)가 겹친 쓰기를 막는다.
 
 ## 상태
 
