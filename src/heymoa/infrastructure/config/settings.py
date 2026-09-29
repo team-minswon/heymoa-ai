@@ -142,6 +142,16 @@ class StreamSettings(EnvSettings):
     maxlen: int = Field(default=20_000, gt=0, alias="TURN_STREAM_MAXLEN")
     """`MAXLEN ~`. 상한이 아니라 안전밸브입니다."""
 
+    socket_timeout_seconds: float = Field(default=5.0, gt=0, alias="VALKEY_SOCKET_TIMEOUT_SECONDS")
+    """명령 하나의 응답 상한입니다. 넘으면 그 프레임 쓰기가 실패하고 턴이 거기서 끝납니다.
+    상한이 없으면 응답 없는 소켓에서 턴이 끝나지도 못하고 매달립니다."""
+
+    connect_timeout_seconds: float = Field(
+        default=5.0, gt=0, alias="VALKEY_CONNECT_TIMEOUT_SECONDS"
+    )
+    health_check_seconds: int = Field(default=30, ge=0, alias="VALKEY_HEALTH_CHECK_SECONDS")
+    """이만큼 쉰 연결은 쓰기 전에 살아 있는지 봅니다. 중간 장비가 조용히 버린 연결을 거릅니다."""
+
 
 class RuntimeSettings(EnvSettings):
     """배포마다 켜고 끄는 스위치입니다.

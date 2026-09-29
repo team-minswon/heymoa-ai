@@ -362,6 +362,9 @@ def _build_valkey(settings: StreamSettings) -> valkey.Redis:
         settings.url,
         password=settings.password.get_secret_value() or None,
         decode_responses=True,
+        socket_timeout=settings.socket_timeout_seconds,
+        socket_connect_timeout=settings.connect_timeout_seconds,
+        health_check_interval=settings.health_check_seconds,
     )
 
 
