@@ -5,6 +5,11 @@ from tests.unit.application.live.dispatch.data import *
 from tests.unit.application.live.dispatch.fakes import *
 
 from collections.abc import Mapping, Sequence
+
+import anyio
+import pytest
+
+from heymoa.application.services.live_dispatch import cycle
 from dataclasses import replace
 
 from heymoa.application.dto.live import Proposal
@@ -12,6 +17,7 @@ from heymoa.application.dto.relations import RelationQuery
 from heymoa.application.interfaces.relations import RelationJudge, RelationJudgeError
 from heymoa.application.services.relations.stage import RelationCounts, RelationStage
 from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.relation_lifecycle import RelationEvent
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.live_progress import FakeLiveProgressRepository
 from tests.doubles.relations import FakeRelationLedger
@@ -91,3 +97,37 @@ async def test_진행_상태에_판정받았다고_남은_명제는_다시_묻�
     report = await _judged_cycle(repository).tick()
 
     assert report.notes[0].relations is None
+
+
+class _HangingLedger(FakeRelationLedger):
+    """관계 이력 서버가 답하지 않습니다."""
+
+    async def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
+        await anyio.sleep_forever()
+        raise AssertionError
+
+
+async def test_관계_단계는_답하지_않는_이력_서버를_끝없이_기다리지_않습니다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """관계 단계는 취소를 막고 돕니다. 상한이 없으면 종료가 끝없이 기다리고 임대가 먼저 끝납니다."""
+    monkeypatch.setattr(cycle, "_RELATION_LEDGER_SECONDS", 0.01)
+    lane = LANE.model_copy(update={"relation_timeout_seconds": 0.01})
+    stage = RelationStage(
+        _HangingLedger(),
+        FakeLiveProgressRepository(),
+        _BrokenJudge(),
+        load_policies().relations,
+        SnapshotShortlistIndex(),
+        load_policies().live.retrieval,
+    )
+    snapshot = replace(
+        _snapshot(),
+        proposals=(_proposal(1, ProposalKind.DECISION), _proposal(2, ProposalKind.ACTION_ITEM)),
+    )
+    runs = _ScriptedRuns(snapshots=[snapshot], applies=[ApplyResult(ApplyStatus.APPLIED)])
+
+    with anyio.fail_after(15):
+        report = await _service(runs=runs, relations=stage, lane=lane).tick()
+
+    assert report.notes[0].relation_error_type == "TimeoutError"
