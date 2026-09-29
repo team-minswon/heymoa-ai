@@ -27,7 +27,7 @@ _OBSERVABLE_ERROR_TYPES = frozenset(
         "LiveUnknownApplyResultError",
         # 우리가 만든 사유입니다. 열린 시도를 서버가 모르면 `INTERRUPTED` 로 닫습니다.
         "INTERRUPTED",
-        # 판정자·관계·색인·스트림의 실패 유형입니다. 빠지면 전부 `other` 로 뭉쳐 원인을 못 가립니다.
+        # 판정자·관계·색인·연결의 실패 유형입니다. 빠지면 전부 `other` 로 뭉쳐 원인을 못 가립니다.
         "JudgeUnavailableError",
         "RelationJudgeError",
         "RelationLedgerError",

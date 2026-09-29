@@ -1,9 +1,10 @@
 # 실시간 lane — 흐름, 자리, 정책, 지표
 
 회의 중 확정 전사를 배치로 묶어 모델에 보내고, 모델이 낸 명제 변경을 heymoa-server 원장에
-적용하는 루프다. 루프는 하나다. 서버가 발행한 스트림 메시지로 깨어나 배치를 만들고, 분류 →
-필터·판정 → apply → 색인 → ack 순으로 간다. 왜 이 모양인지는
-[ADR 2026-09-28](../decisions/2026-09-28-live-stream-consumption.md)에 있다.
+적용하는 루프다. 루프는 하나다. `poll_interval_seconds`(1초)마다 서버에서 전사를 읽어 배치를 만들고,
+분류 → 필터·판정 → apply → 색인 순으로 간다. 왜 이 모양인지는
+[ADR 2026-09-29](../decisions/2026-09-29-live-polling-reprocess.md)에 있다(시도 로그와 마감은
+[2026-09-28](../decisions/2026-09-28-live-stream-consumption.md)에서 잇는다).
 
 **경계.** 서버는 저장·멱등·원장 불변식·발행. AI 는 판정·배치 게이트·소비 커서. 서버 것을 AI 가
 복제하지 않는다.
@@ -13,50 +14,44 @@
 ```mermaid
 sequenceDiagram
     participant S as heymoa-server
-    participant V as Valkey Stream heymoa:live:{noteId}
-    participant L as live lane (consumer group)
+    participant L as live lane
     participant M as LLM(분류)
     participant J as 판정(Jev)
-    S->>V: XADD 확정 전사 · 회의 종료 · 재처리 요청 (발행 표시 ＋ 스위퍼)
-    L->>V: XREADGROUP (ack 안 한 메시지 = 진행 중 배치)
+    L->>S: discovery (진행 중 회의 ＋ 원장의 회의를 noteId 로)
+    L->>S: /transcript (대기 칸 구간 또는 워터마크 다음)
     L->>L: 배치 게이트 (policies.live 토큰·시간·경계)
     L->>M: 분리 — 명제·종류·근거 (호출 1, model_timeout_seconds)
     L->>L: 답변 규칙 (코드)
     L->>J: 필터 Noul × 새 명제 ＋ 관계 Noul × (판정 안 받은 도착 × 후보 × 관계) (호출 1, judge_timeout_seconds)
     L->>S: apply(runId) · relation-events
     S-->>L: 적용 결과
-    Note over L: 색인은 cycle 머리에서 스냅숏 명제로, 임베딩은 cycle 끝에서 (피드 루프 없음)
-    L->>V: XACK 배치의 메시지
-    Note over L: 실패는 ack 없이 pending 에 남고 다음 tick 이 XAUTOCLAIM 으로 다시 든다
+    Note over L: 색인은 cycle 머리에서 스냅숏 명제로, 임베딩은 색인 작업이 (피드 루프 없음)
+    Note over L: 실패는 워터마크를 두어 다음 tick 이 다시 들고, 상한을 넘으면 대기 칸에서 backoff 뒤 다시 든다
 ```
 
 **잠그기 전에 거릅니다.** tick 머리에서 후보 회의의 상태를 한 번에 읽고(`load_states`), lane 이 선
 회의와 할 일이 없는 회의는 잠그지 않습니다. 할 일이 없다는 것은 끝났거나, 목록의 `maxSequence` 가
-워터마크를 안 넘거나, 게이트를 기다리는 꼬리가 그대로이거나, 목록 밖(녹음 멈춤)에서 빈 답 뒤 쉬는
-중(`max_unlisted_skips`)인 것입니다. **재처리는 거르지 않습니다** — 열린 시도, 스트림에 남은 사건,
-다시 들 때가 된 대기 칸(`LiveNoteState.waiting_due`)이 있고 재발행 주기가 된 회의는 잠급니다.
-대기 칸이 없는 회의는 주기와 무관하게 거릅니다. 새 전사를 안 읽는 회의도 잠근 뒤에는 스트림의
-재처리를 봅니다(`NoteIntake.take(read_new=False)`).
+워터마크를 안 넘거나, 게이트를 기다리는 꼬리가 그대로인 것입니다. **재처리는 거르지 않습니다** —
+열린 시도와 다시 들 때가 된 대기 칸(`LiveNoteState.waiting_due`)이 있는 회의는 끝났어도 잠급니다.
+대기 칸을 얼마나 자주 보나는 대기 칸의 다음 확인 시각이 정합니다. 새 전사를 안 읽는 회의도 잠근
+뒤에는 대기 칸을 봅니다(`NoteIntake.take(read_new=False)`).
 
 ## 자리
 
 ```
-LiveDispatchWorker.tick()                       스트림이 깨우거나 정합성 주기마다
+LiveDispatchWorker.tick()                       poll_interval_seconds 마다
 └ LiveDispatchService.tick() → DispatchTickReport
   ├ NoteIntake.take                              application/services/live_dispatch/intake.py
-  │   ├ LiveEvents.read_batch                      XAUTOCLAIM · XREADGROUP (pending → 새 것)
-  │   ├ 종료 사건 → 경계 저장 · 재처리 요청 → relay · 지난 전사 → ack
-  │   ├ 재처리 relay(정합성 주기·회의 종료 때): 확인 시각이 지난 대기 구간의 안 덮인 줄만 XADD, 확인 시각을 미룸. 다 덮였으면 닫음
-  │   ├ 다시 넣은 전사가 있으면 그것을, 없고 consume_events 면 워터마크에 이어지는 새 전사를
-  │   └ 이어지지 않거나 정합성 주기면 REST 로 (reconcile_poll_seconds)
+  │   ├ 대기 칸: 확인 시각이 지난 구간 하나를 /transcript 로 다시 읽어 안 덮인 줄만 재처리 배치로.
+  │   │         다 덮인 구간은 닫고, 드는 구간은 확인 시각을 미룸(한 트랜잭션)
+  │   └ 없으면 워터마크 다음을 /transcript 로
   └ cycle(note, batch)                            application/services/live_dispatch/cycle.py
       ├ LiveRuns.load_snapshot                    GET …-snapshot
       ├ ContextClassifier.classify                LangGraph 4노드 (아래)
       ├ screening (답변 규칙) · PropositionJudge   코드 · Jev 한 호출
       ├ LiveRuns.apply_run(runId)                 PUT …/runs/{runId}  (결과 불명 → recover_run)
       ├ ProposalIndex.upsert · fill_embeddings    DB · 임베딩
-      ├ LiveAttempts.record_processed / failed    시도 로그
-      └ LiveEvents.acknowledge                    XACK
+      └ LiveAttempts.record_processed / failed    시도 로그
 ```
 
 전사를 읽기 전에 읽을 것이 있나부터 본다. 목록(discovery)은 녹음 세션이 살아 있거나 막 끝난
@@ -96,7 +91,7 @@ server 를 먼저 배포한다. 옛 server 와 짝이면 틀린 판정은 없지
 `index_interval_seconds` 주기)이 합니다 — 임베딩 채우기(`embedding_batch`·`embedding_timeout_seconds`)와
 끝난 회의의 마지막 명제 넣기입니다. 마지막 명제는 뒤따를 cycle 이 없어서, 진행 표의 `processed_at` 이
 `indexed_at` 보다 늦은 끝난 회의를 앞 맥락 없는 스냅숏으로 한 번 읽어 넣고 `indexed_at` 을 올립니다.
-관계 단계가 켜져 있으면 같은 스냅숏으로 남은 관계 도착도 묻습니다(아래 「필터와 판정」). 실패하면 표시를 안 하므로 다음 주기가 다시 합니다. 임베딩은 외부 호출이라 잠금·ack 경로에 두지 않습니다
+관계 단계가 켜져 있으면 같은 스냅숏으로 남은 관계 도착도 묻습니다(아래 「필터와 판정」). 실패하면 표시를 안 하므로 다음 주기가 다시 합니다. 임베딩은 외부 호출이라 잠금 경로에 두지 않습니다
 (`persistence.md` 「계산은 hot loop 밖」). cycle 머리의 색인 실패는 시도 결과와 갈라 `index_error_type` 으로 셉니다.
 
 **조회는 증분입니다.** 앞 맥락(`max_context_segments`)은 AI 가 배치로 남긴 줄(`transcript_unit_segments`)로
@@ -106,7 +101,7 @@ server 를 먼저 배포한다. 옛 server 와 짝이면 틀린 판정은 없지
 
 **서버를 다시 구현할 때 맞출 것(APP-737).** 스냅숏이 「이 판 이후 바뀐 명제만」을 주고, apply 응답이 새로
 선 명제의 id·판을 싣습니다. 그러면 cycle 은 서버에서 전사를 다시 읽지 않고, 색인 작업의 끝난 회의 스냅숏 조회도
-없어집니다. 전사 줄은 스트림으로 받으므로 REST 는 정합성 폴링과 빈칸 메우기로만 남습니다.
+없어집니다.
 
 **「적용 0」.** 서버는 변경 0개·버림 있는 run 을 `REJECTED_OUTPUT` 으로 닫습니다. AI 는 그것을
 처리로 읽습니다(`ApplyStatus.is_applied`) — 다시 들면 같은 발화로 모델을 또 부르는 가짜 실패입니다.
@@ -131,19 +126,13 @@ server 를 먼저 배포한다. 옛 server 와 짝이면 틀린 판정은 없지
 묻지 않도록 cycle 과 같은 회의별 advisory lock 을 잡고, 못 잡으면 그 주기는 건너뛴다. 따라잡은 수는
 `heymoa.live_context.index.relation_arrival`{outcome=answered·failed·deferred} 로 센다.
 
-인스턴스가 둘이라 겹침을 세 겹으로 막는다. 회의별 advisory lock 이 주기 하나 동안 한 인스턴스만
-받게 하고, 뚫려도 커서는 읽은 값에서만 옮기며(불투명 문자열이라 비교 대신 compare-and-set),
-색인은 `revision` 이 뒤로 가는 upsert 를 버린다.
-
-server 는 회의를 저절로 끝내지 않는다. 녹음을 멈추고 아무도 종료를 안 누른 회의는 경계가 안 서서
-피드 대상에 계속 남는다. 빈 답이 이어지면 건너뛰는 주기를 1·3·7… 로 늘려 `max_idle_skips`
-(5초 주기에서 10분)에서 멈춘다. 피드 행은 apply 만 만들고 apply 뒤에 watermark 가 오르므로,
-watermark·커서·처리 완료 여부 중 하나라도 바뀌면 곧바로 원래 주기로 묻는다.
+인스턴스가 둘이라 겹침을 두 겹으로 막는다. 회의별 advisory lock 이 주기 하나 동안 한 인스턴스만
+받게 하고, 뚫려도 색인은 `revision` 이 뒤로 가는 upsert 를 버린다.
 
 ## 상태
 
 AI 에 남는 실시간 상태는 노트당 `live_context_progress` 셋(워터마크·경계·lane 상태)과 시도 로그
-`live_context_attempts` 하나다. 워터마크는 마지막 ack 한 sequence 다.
+`live_context_attempts` 하나다. 워터마크는 처리했거나 대기 칸으로 넘긴 마지막 sequence 다.
 
 관계의 도착은 스냅숏의 열린 명제 중 관계 판정을 아직 안 받은 것이다(먼저 생긴 것부터 cycle 당
 `relations.yml` 의 `max_arrivals`). 관계 이력(서버)에는 간선이 선 명제만 남으므로, 관계 없음으로
@@ -159,28 +148,38 @@ AI 에 남는 실시간 상태는 노트당 `live_context_progress` 셋(워터�
 
 ```
 STARTED ──apply 결과──▶ PROCESSED
-   └────실패 사유─────▶ FAILED ──backoff 뒤 relay 가 다시 XADD──▶ STARTED …
+   └────실패 사유─────▶ FAILED ──next_attempt_at 뒤 폴링이 /transcript 로 다시 읽음──▶ STARTED …
 ```
 
-실패한 배치는 ack 되지 않아 pending 에 남고 다음 tick 이 다시 든다. 배달 횟수가 `delivery_limit` 를
-넘으면 `FAILED` 로 옮기고 ack 해 그 노트의 다음 배치를 막지 않는다. `FAILED` 는 대기 칸이다 — 로그가
-재처리의 outbox 이고, 정합성 폴링이 relay 로서 `next_attempt_at` 이 지난 구간을 원래 메시지 단위로
-다시 넣고 `republished_at` 과 다음 확인 시각을 남긴다. 넣은 줄이 스트림에서 사라져도 다음 확인 때 다시 넣는다. 뒤의 `PROCESSED` 시도가 그 구간을 다 덮어야 닫히며 포기하는 선은 없다. **한 sequence 는 `PROCESSED` 시도 하나에만 든다**(`is_covered`) — 다시 든 줄이 이미 처리됐으면 ack 만 하고, 같은 줄의 중복은 하나만 들되 둘 다 ack 해서 명제가 겹치지 않는다. 서버가 되묻기에 `IN_PROGRESS` 로 답하면 시도를 열어 둔 채 기다린다.
-회의 종료 메시지는 같은 relay 를 한 번 더 시키는 계기다. 필터가 버린 명제와 변경 0 개 배치는 실패가
-아니다.
+실패한 배치는 워터마크가 그대로라 다음 tick 이 같은 구간을 다시 든다. 배달 횟수가 `delivery_limit` 에
+닿으면 `FAILED` 로 대기 칸에 옮기고 워터마크를 전진시켜 그 노트의 다음 배치를 막지 않는다. `FAILED`
+는 버리는 칸이 아니다 — 로그가 재처리의 outbox 이고, `next_attempt_at` 이 지나면 그 tick 이 구간을
+`/transcript` 로 다시 읽어 아직 처리 안 된 줄만, 앞에서부터 이어지는 만큼 재처리 배치로 든다. 드는
+구간은 `relayed_at` 과 backoff 만큼 미룬 다음 확인 시각을 남기고, 재처리가 또 실패하면 새 대기 칸이
+옛 칸을 덮는다. 구간을 못 읽으면 미루지 않아 다음 tick 이 다시 읽는다. 재처리 배치는 워터마크 규칙을
+안 받아 회의가 끝난 뒤에도 같은 경로로 들고, 그래서 따로 두던 「회의 종료 때 한 번 더」 계기가
+필요 없다. 뒤의 `PROCESSED` 시도가 그 구간을 다 덮어야 닫히며 포기하는 선은 없다. **한 sequence 는
+`PROCESSED` 시도 하나에만 든다**(`is_covered`) — 이미 처리된 줄은 다시 들지 않아 명제가 겹치지
+않는다. 서버가 되묻기에 `IN_PROGRESS` 로 답하면 시도를 열어 둔 채 기다린다. 필터가 버린 명제와 변경
+0 개 배치는 실패가 아니다.
+
+운영자는 `scripts/live_reprocess.py --note <id> [--from N --to M]` 로 한 회의(또는 구간)의 대기 칸을 지금
+다시 들게 당긴다. 명령은 `next_attempt_at` 만 바꾸고 재처리는 위 폴링이 한다. 이미 닫힌 구간은 안
+당기고, 당길 것이 없거나 lane 이 서 있어 폴링이 안 볼 때는 종료 코드 1 이다.
 
 lane 이 서는 자리: 인증 → `BLOCKED_AUTH`(재기동으로만 해제), 계약 → `BLOCKED_CONTRACT`(배포로만
-해제), 노트 사라짐 → `STOPPED_NOT_FOUND`.
+해제), 노트 사라짐 → `STOPPED_NOT_FOUND`. 사라진 노트에 삭제 표식(APP-711)이 있으면 lane 을 세운 뒤 그
+노트의 행을 다시 지우고 INFO 로, 표식이 없으면(삭제 메시지 전 경합) WARNING 으로 남긴다. 색인 작업의
+스냅숏 404 도 같은 표식을 본다.
 
 ## 정책과 스위치
 
 | `policies.live` | 무엇 | 기본 |
 |---|---|---|
 | `gate` · `gate_with_relations` | 배치 게이트(`token_threshold` / `time_threshold_seconds`). 조립이 `LIVE_RELATIONS_ENABLED` 로 고른다 ([ADR](../decisions/2026-09-29-live-batch-gate-without-relations.md)) | 300 / 25 · 150 / 30 |
-| `consume_events` | 스트림으로 깨어나나. 끄면 `poll_interval_seconds` 폴링만 | 꺼짐(서버 발행 전) |
-| `reconcile_poll_seconds` | 스트림을 켠 뒤 놓친 이벤트를 줍는 주기 | 30 |
-| `delivery_limit` | 한 배치를 pending 에서 `FAILED` 로 옮기는 배달 횟수 | 3 |
-| `reprocess_backoff_seconds` · `reprocess_backoff_max_seconds` | `FAILED` 구간을 다시 넣기까지의 대기. 회차마다 두 배 | 30 / 1800 |
+| `poll_interval_seconds` | tick 주기 | 1 |
+| `delivery_limit` | 한 배치를 바로 다시 드는 횟수. 닿으면 `FAILED` 로 대기 칸에 옮긴다 | 3 |
+| `reprocess_backoff_seconds` · `reprocess_backoff_max_seconds` | `FAILED` 구간을 다시 들기까지의 대기. 회차마다 두 배 | 30 / 1800 |
 | `model_timeout_seconds` · `judge_timeout_seconds` | 호출 마감. 쓰기는 끝까지 간다 | 60 / 10 |
 | `judge_enabled` | Jev 필터와 Jev 관계 판정. 회의 본문이 판정 제공자로 나간다(2026-09-29 결정). 짝 검사는 가짜 모델에 decisions 가 없어 끈다 | 켬 |
 | `LIVE_RELATIONS_ENABLED`(env) | 관계 판정. 서버 관계 이력 API(APP-737) 배포 전이라 끈다. 켜면 게이트가 `gate_with_relations` 로 바뀐다 | 꺼짐 |
@@ -189,9 +188,9 @@ lane 이 서는 자리: 인증 → `BLOCKED_AUTH`(재기동으로만 해제), �
 
 ## 지표
 
-`FAILED` 잔량과 같은 구간의 재처리 회차 · `recover_run` 호출 수 · pending 체류 p95 · 판정 실패율 ·
+`FAILED` 잔량과 같은 구간의 재처리 회차(`delivery=reprocess`) · `recover_run` 호출 수 · 판정 실패율 ·
 처리 지연 p95 와 15 초 초과 비율 · 버림 비율(규칙·판정) · 분류 프롬프트 토큰 p95·최대 · 판정 질문 수와
-잘린 수 · 관계 도착의 답함·실패·넘김(`relation_arrival`)과 관계 물음·잘림(`relation_question`) · 정합성 폴링이 이벤트 없이 새 전사를 찾은 횟수 · `candidate_index` 와 서버 명제 수의 차이. 자리는 `observability/live_dispatch.py`.
+잘린 수 · 관계 도착의 답함·실패·넘김(`relation_arrival`)과 관계 물음·잘림(`relation_question`) · `candidate_index` 와 서버 명제 수의 차이. 자리는 `observability/live_dispatch.py`.
 
 ## 아직 어긋난 자리
 
@@ -200,4 +199,3 @@ lane 이 서는 자리: 인증 → `BLOCKED_AUTH`(재기동으로만 해제), �
 - public smoke 가 한 회차 판정이라 추론 없는 모델에서 케이스 열 곳이 회차마다 뒤집힌다(`docs/issues/APP-554-live-inner-cleanup/docs/eval.md`). 다수결이나 회차 평균으로 바꿀 자리.
 - `LiveContextState` 가 문자열 키라 어느 노드가 어느 키를 채우는지 타입으로 못 잡는다.
 - `TranscriptAnalysis*` 가 회의 뒤 분석의 이름인데 서버 계약에서는 실시간 lane 을 그렇게 부른다. 뒤집으려면 ADR 과 별도 이슈.
-- 스트림 채널 `heymoa:live:{noteId}` 가 `asyncapi-server-ai.yml` 에 없다. 서버 임시 브랜치가 발행을 넣을 때 미러한다([APP-737](https://linear.app/minswon/issue/APP-737)).

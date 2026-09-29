@@ -1,10 +1,13 @@
 ---
 date: 2026-09-28
 scope: service
-status: active
+status: superseded
 ---
 
 # 실시간 lane 은 스트림으로 깨어나고, 시도는 로그이며, 마감은 호출에만 건다
+
+> [ADR 2026-09-29](2026-09-29-live-polling-reprocess.md)가 대신한다. 스트림 소비는 뒤집혔고, 시도
+> 로그와 「마감은 호출에만」은 그쪽이 잇는다.
 
 실시간 lane 을 바닥부터 다시 세운다([APP-736](https://linear.app/minswon/issue/APP-736)).
 설계는 docs 레포 `projects/PRO-48-…/spec/APP-736/spec.md` 이고, 여기에는 결정 셋과 되돌리는

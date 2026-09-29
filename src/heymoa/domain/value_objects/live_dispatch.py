@@ -98,7 +98,7 @@ def is_covered(sequence: int, processed: Sequence[tuple[int, int]]) -> bool:
 
 
 def is_exhausted(delivery_count: int, limit: int) -> bool:
-    """이 구간을 pending 에서 대기 칸으로 옮길 때인가입니다.
+    """이 구간을 바로 다시 들지 않고 대기 칸으로 옮길 때인가입니다.
 
     넘으면 워터마크를 전진시켜 그 노트의 다음 배치를 막지 않습니다. 버리는 것이 아닙니다 —
     대기 칸의 구간은 `reprocess_delay_seconds` 뒤 같은 경로로 다시 듭니다.
