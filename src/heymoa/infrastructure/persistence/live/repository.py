@@ -10,6 +10,7 @@ from heymoa.application.dto.live.dispatch import Attempt, LiveNoteState, LivePro
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.live.indexing import LiveIndexProgress, UnindexedNote
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
+from heymoa.application.interfaces.relations import RelationArrivals
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus, next_watermark
 from heymoa.infrastructure.persistence.live.rows import (
     LiveContextAttemptRecord,
@@ -32,7 +33,7 @@ _OPEN = LiveContextAttemptRecord.status == AttemptStatus.STARTED.value
 _ATTEMPTS = cast(Table, LiveContextAttemptRecord.__table__)
 
 
-class PgLiveProgressRepository(LiveProgressRepository, LiveIndexProgress):
+class PgLiveProgressRepository(LiveProgressRepository, LiveIndexProgress, RelationArrivals):
     def __init__(
         self,
         session_factory: async_sessionmaker[AsyncSession],
@@ -165,6 +166,29 @@ class PgLiveProgressRepository(LiveProgressRepository, LiveIndexProgress):
         async with self._session_factory() as session:
             rows = (await session.execute(statement)).all()
         return tuple((start, end) for start, end in rows)
+
+    async def load_judged_propositions(self, note_id: Tsid) -> frozenset[str]:
+        statement = select(LiveContextProgressRecord.relation_judged).where(
+            LiveContextProgressRecord.note_id == str(note_id)
+        )
+        async with self._session_factory() as session:
+            judged = await session.scalar(statement)
+        return frozenset(judged or ())
+
+    async def record_judged_propositions(self, note_id: Tsid, propositions: Sequence[str]) -> None:
+        column = LiveContextProgressRecord.relation_judged
+        statement = (
+            update(LiveContextProgressRecord)
+            .where(LiveContextProgressRecord.note_id == str(note_id))
+            .values(
+                relation_judged=func.array_cat(
+                    column, bindparam("judged", list(propositions), type_=column.type)
+                )
+            )
+        )
+        async with self._session_factory() as session, session.begin():
+            await session.execute(ensure_progress_statement(note_id))
+            await session.execute(statement)
 
     async def find_waiting(self, note_id: Tsid, now: datetime) -> tuple[Attempt, ...]:
         statement = (

@@ -8,10 +8,11 @@ from heymoa.application.dto.live.dispatch import Attempt, LiveNoteState, LivePro
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.indexing import LiveIndexProgress, UnindexedNote
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
+from heymoa.application.interfaces.relations import RelationArrivals
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus, next_watermark
 
 
-class FakeLiveProgressRepository(LiveProgressRepository, LiveIndexProgress):
+class FakeLiveProgressRepository(LiveProgressRepository, LiveIndexProgress, RelationArrivals):
     def __init__(
         self,
         progress: dict[Tsid, LiveProgress] | None = None,
@@ -27,6 +28,7 @@ class FakeLiveProgressRepository(LiveProgressRepository, LiveIndexProgress):
         self.relays = 0
         self.processed_at: dict[Tsid, datetime] = {}
         self.indexed_at: dict[Tsid, datetime] = {}
+        self.relation_judged: dict[Tsid, set[str]] = {}
         for note_id, attempt in (attempts or {}).items():
             if note_id != attempt.note_id or attempt.status is not AttemptStatus.STARTED:
                 raise ValueError("attempt fixture 는 그 note 의 STARTED 시도여야 합니다")
@@ -200,6 +202,12 @@ class FakeLiveProgressRepository(LiveProgressRepository, LiveIndexProgress):
                     self.log[index] = replace(item, next_attempt_at=None)
         if advance_watermark:
             self._advance(attempt)
+
+    async def load_judged_propositions(self, note_id: Tsid) -> frozenset[str]:
+        return frozenset(self.relation_judged.get(note_id, ()))
+
+    async def record_judged_propositions(self, note_id: Tsid, propositions: Sequence[str]) -> None:
+        self.relation_judged.setdefault(note_id, set()).update(propositions)
 
     def _has_waiting(self, note_id: Tsid) -> bool:
         return any(item.note_id == note_id and self._is_due(item, self.now) for item in self.log)

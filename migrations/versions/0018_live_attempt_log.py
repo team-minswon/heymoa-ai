@@ -11,6 +11,9 @@
 부분 유일 색인으로 막습니다(옛 원장도 같은 불변식이라 이관에서 둘이 생기지 않습니다). downgrade 는 칸을
 되살리되 지운 payload 는 안 돌아옵니다.
 
+관계 판정을 받은 명제를 `live_context_progress.relation_judged` 에 둡니다. 관계 이력(서버)에는
+간선이 생긴 명제만 남아, 관계 없음으로 끝난 명제를 다시 묻지 않으려면 따로 기록해야 합니다.
+
 Revision ID: 0018
 Revises: 0017
 """
@@ -19,6 +22,7 @@ from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
+from sqlalchemy.dialects import postgresql
 
 revision: str = "0018"
 down_revision: str | None = "0017"
@@ -45,6 +49,15 @@ def upgrade() -> None:
     # 색인 작업이 끝난 회의의 마지막 명제를 넣고, 임베딩을 cycle 밖에서 채웁니다.
     op.add_column(_PROGRESS, sa.Column("processed_at", sa.DateTime(timezone=True), nullable=True))
     op.add_column(_PROGRESS, sa.Column("indexed_at", sa.DateTime(timezone=True), nullable=True))
+    op.add_column(
+        _PROGRESS,
+        sa.Column(
+            "relation_judged",
+            postgresql.ARRAY(sa.String(13)),
+            nullable=False,
+            server_default=sa.text("'{}'"),
+        ),
+    )
     # 옛 피드가 아직 다 받지 못한 회의는 색인 작업 대기열로 옮깁니다. 피드 칸을 지우기 전에
     # 해야 합니다 — 지운 뒤에는 어느 회의가 밀렸는지 알 수 없어 마지막 명제가 영영 빠집니다.
     op.execute(
@@ -159,6 +172,7 @@ def downgrade() -> None:
     for table in ("candidate_index", "transcript_units"):
         op.drop_index(f"ix_{table}_embedding_pending", table_name=table)
     op.drop_index("ix_live_context_progress_unindexed", table_name=_PROGRESS)
+    op.drop_column(_PROGRESS, "relation_judged")
     op.drop_column(_PROGRESS, "indexed_at")
     op.drop_column(_PROGRESS, "processed_at")
     # 되살린 피드는 커서 없이 처음부터 받고, 끝난 회의는 멈춘 것으로 둡니다(0009 와 같은 채움).

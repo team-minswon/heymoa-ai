@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import BigInteger, DateTime, Integer, String, Text
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
@@ -21,6 +21,8 @@ class LiveContextProgressRecord(Base):
     """마지막으로 시도를 처리로 닫은 시각입니다. 색인 작업이 이 뒤에 생긴 명제를 넣습니다."""
     indexed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     """색인 작업이 명제를 넣은 기준 시각입니다. `processed_at` 보다 앞서면 넣을 것이 있습니다."""
+    relation_judged: Mapped[list[str]] = mapped_column(ARRAY(String(13)), default=list)
+    """관계 판정을 받은 명제입니다. 관계 없음으로 끝난 명제도 들어 있어 다시 묻지 않습니다."""
 
 
 class LiveContextAttemptRecord(Base):

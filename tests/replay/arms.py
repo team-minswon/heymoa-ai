@@ -50,6 +50,7 @@ from heymoa.infrastructure.persistence.search import PgProposalIndex
 from heymoa.infrastructure.persistence.search.units import PgTranscriptUnits
 from heymoa.infrastructure.policies.live import configured_model_version
 from heymoa.infrastructure.policies.loading import load_policies
+from tests.doubles.live_progress import FakeLiveProgressRepository
 from tests.factories.policies import POOL
 from tests.replay import lane
 from tests.replay.cli import LiveUsage
@@ -274,7 +275,10 @@ async def _run(arm_name: str, limit: int | None, concurrency: int) -> None:
             policies.relations,
         )
     relations = RelationStage(
-        ledger, _MeteredRelations(relation_judge, relation_meter), policies.relations
+        ledger,
+        FakeLiveProgressRepository(),
+        _MeteredRelations(relation_judge, relation_meter),
+        policies.relations,
     )
     token_threshold, time_threshold = arm["gate"]
     payloads = [json.loads(line) for line in sys.stdin if line.strip()]

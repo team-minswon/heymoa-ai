@@ -6,6 +6,7 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.relation_lifecycle import RelationEvent
 
 __all__ = [
+    "RelationArrivals",
     "RelationJudge",
     "RelationJudgeError",
     "RelationLedger",
@@ -36,6 +37,20 @@ class RelationLedger(ABC):
         Raises:
             RelationLedgerConflictError: 저장된 이력 길이가 `expected_length`와 다를 때입니다.
         """
+
+
+class RelationArrivals(ABC):
+    """관계 판정을 받은 명제입니다. 관계 없음으로 끝난 명제도 들어 있어 다시 묻지 않습니다.
+
+    관계 이력에는 간선이 생긴 명제만 남으므로 따로 둡니다.
+    """
+
+    @abstractmethod
+    async def load_judged_propositions(self, note_id: Tsid) -> frozenset[str]: ...
+
+    @abstractmethod
+    async def record_judged_propositions(self, note_id: Tsid, propositions: Sequence[str]) -> None:
+        """덧붙이기만 합니다. 이미 기록된 명제를 다시 넣어도 됩니다."""
 
 
 class RelationLedgerError(Exception):

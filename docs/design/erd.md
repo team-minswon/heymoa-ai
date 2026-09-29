@@ -94,7 +94,7 @@ cycle 마다 넣어 쌓은 구체화다. 정본은 server이고, 여기 있는 �
 | `0008` | `live_context_progress` · `live_context_attempts` | APP-466 |
 | `0009` | `transcript_units` · `candidate_index` · 피드 소비 상태(`feed_cursor`·`feed_stopped`). 옛 chunk를 복사 이관 | APP-514 |
 | `0013` | `live_context_attempts.record` jsonb. 주기마다 모델 입력의 번호 표와 변경·탈락(`CycleRecord`, `schema_version`) | APP-540 |
-| `0018` | `live_context_progress` 의 피드 소비 칸(`feed_cursor`·`feed_stopped`)과 그 색인 삭제. `live_context_attempts` 를 시도 로그로. 상태 셋(`STARTED`·`PROCESSED`·`FAILED`), payload·재시도·재전송 칸 삭제, `delivery_count`·시각·`next_attempt_at`·`republished_at` 추가. 열려 있던 옛 시도는 `MIGRATED` 로 닫는다 | APP-736 |
+| `0018` | `live_context_progress` 의 피드 소비 칸(`feed_cursor`·`feed_stopped`)과 그 색인 삭제. `live_context_attempts` 를 시도 로그로. 상태 셋(`STARTED`·`PROCESSED`·`FAILED`), payload·재시도·재전송 칸 삭제, `delivery_count`·시각·`next_attempt_at`·`republished_at` 추가. 관계 판정을 받은 명제 `live_context_progress.relation_judged` 추가. 열려 있던 옛 시도는 `MIGRATED` 로 닫는다 | APP-736 |
 
 `0001`은 되돌리지 않는다. 확장을 지우면 그걸 쓰는 다른 스키마까지 깨진다.
 

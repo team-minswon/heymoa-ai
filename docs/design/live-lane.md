@@ -22,7 +22,7 @@ sequenceDiagram
     L->>L: 배치 게이트 (policies.live 토큰·시간·경계)
     L->>M: 분리 — 명제·종류·근거 (호출 1, model_timeout_seconds)
     L->>L: 답변 규칙 (코드)
-    L->>J: 필터 Noul × 새 명제 ＋ 관계 Noul × (직전 배치 도착 × 후보 × 관계) (호출 1, judge_timeout_seconds)
+    L->>J: 필터 Noul × 새 명제 ＋ 관계 Noul × (판정 안 받은 도착 × 후보 × 관계) (호출 1, judge_timeout_seconds)
     L->>S: apply(runId) · relation-events
     S-->>L: 적용 결과
     Note over L: 색인은 cycle 머리에서 스냅숏 명제로, 임베딩은 cycle 끝에서 (피드 루프 없음)
@@ -116,7 +116,7 @@ LiveDispatchWorker.tick()                       스트림이 깨우거나 정합
 |---|---|---|
 | 답변 규칙 | 근거 발화 바로 앞이 물음이고 근거 발화 자체는 물음이 아닌 명제를 버린다 | `application/services/live/screening.py` |
 | Jev 필터 | 새 명제마다 Noul 하나. 문턱 아래는 `SCREENED_JUDGE` 로 버리고, 통과분 점수는 revision `metadata` 에 내부용으로만 싣는다. 점수는 확률이 아니라 순위다. 물음 상한(`max_questions_per_call`)을 넘은 명제는 싣지 않고 판정 없이 통과시키며, 그 수를 `heymoa.live_context.judge_truncated` 로 센다 | `PropositionJudge` port · `llm/decisions.py` |
-| Jev 관계 | 직전 배치 도착 명제 × 후보 × 관계마다 Noul 하나. 기준 문장은 `relations.yml` 의 `holds`·`not_holds`. 필터 질문과 한 호출에 싣는다. 곱이 크므로 한 호출의 질문 수 상한(`max_questions_per_call`)을 넘으면 관계 `priority` 순으로 자르고 잘린 수를 지표로 남긴다 | `agent/live/relations/jev_judge.py` |
+| Jev 관계 | 도착 명제마다 Jev 한 호출, 그 안에서 관계 × 후보마다 Noul 하나. 필터 질문과는 따로 부른다(Jev 는 호출 예산에 안 센다, 09-28). 기준 문장은 `relations.yml` 의 `holds`·`not_holds`. 질문 하나의 후보 상한(`max_candidates_per_question`)에 잘려 못 물은 수를 `heymoa.live_context.relation_question`{outcome=truncated} 로 센다 | `agent/live/relations/jev_judge.py` |
 
 판정 실패·timeout 은 전부 통과·관계 없음이고 lane 은 계속 돈다.
 
@@ -133,6 +133,11 @@ watermark·커서·처리 완료 여부 중 하나라도 바뀌면 곧바로 원
 
 AI 에 남는 실시간 상태는 노트당 `live_context_progress` 셋(워터마크·경계·lane 상태)과 시도 로그
 `live_context_attempts` 하나다. 워터마크는 마지막 ack 한 sequence 다.
+
+관계의 도착은 스냅숏의 열린 명제 중 관계 판정을 아직 안 받은 것이다(먼저 생긴 것부터 cycle 당
+`relations.yml` 의 `max_arrivals`). 관계 이력(서버)에는 간선이 선 명제만 남으므로, 관계 없음으로
+끝난 명제까지 `live_context_progress.relation_judged` 에 적어 다시 묻지 않는다. 직전 배치의 경계로
+가르지 않아 재처리로 늦게 선 명제도 빠지지 않는다.
 
 ```
 STARTED ──apply 결과──▶ PROCESSED

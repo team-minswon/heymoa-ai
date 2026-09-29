@@ -43,37 +43,60 @@ def _snapshot(*proposals: Proposal, from_sequence: int = 5) -> LiveSnapshot:
     )
 
 
-def test_직전_배치가_세운_명제가_이번_도착입니다() -> None:
-    snapshot = _snapshot(_proposal(1, 1), _proposal(2, 3), _proposal(3, 3))
-    cycle = build_relation_cycle(snapshot, 5, (), _POLICY)
+def test_판정받지_않은_명제는_생긴_구간과_관계없이_전부_도착입니다() -> None:
+    snapshot = _snapshot(_proposal(1, 1), _proposal(2, 3), _proposal(3, 4))
+    cycle = build_relation_cycle(snapshot, frozenset(), (), _POLICY)
     assert cycle is not None
-    assert {arrival.proposition for arrival in cycle.arrivals} == {
+    assert [arrival.proposition for arrival in cycle.arrivals] == [
+        Tsid(1).to_string(),
         Tsid(2).to_string(),
         Tsid(3).to_string(),
-    }
+    ]
 
 
-def test_같은_배치의_명제끼리_서로_후보가_됩니다() -> None:
-    snapshot = _snapshot(_proposal(1, 1), _proposal(2, 3), _proposal(3, 3))
-    cycle = build_relation_cycle(snapshot, 5, (), _POLICY)
+def test_판정받은_명제는_도착이_아닙니다() -> None:
+    snapshot = _snapshot(_proposal(1, 1), _proposal(2, 3))
+    cycle = build_relation_cycle(snapshot, frozenset({Tsid(1).to_string()}), (), _POLICY)
+    assert cycle is not None
+    assert [arrival.proposition for arrival in cycle.arrivals] == [Tsid(2).to_string()]
+
+
+def test_같은_cycle의_도착끼리_서로_후보가_됩니다() -> None:
+    snapshot = _snapshot(_proposal(1, 1), _proposal(2, 3), _proposal(3, 4))
+    cycle = build_relation_cycle(snapshot, frozenset({Tsid(1).to_string()}), (), _POLICY)
     assert cycle is not None
     assert cycle.arrivals[0].scope.cycle_group == (Tsid(2).to_string(), Tsid(3).to_string())
 
 
+def test_도착은_상한까지_먼저_생긴_것부터_묻습니다() -> None:
+    snapshot = _snapshot(_proposal(2, 4), _proposal(1, 1))
+    policy = _POLICY.model_copy(update={"max_arrivals": 1})
+    cycle = build_relation_cycle(snapshot, frozenset(), (), policy)
+    assert cycle is not None
+    assert [arrival.proposition for arrival in cycle.arrivals] == [Tsid(1).to_string()]
+
+
 def test_닫힌_명제는_도착도_후보도_아닙니다() -> None:
     snapshot = _snapshot(_proposal(1, 3, closed=True), _proposal(2, 1))
-    cycle = build_relation_cycle(snapshot, 5, (), _POLICY)
+    cycle = build_relation_cycle(snapshot, frozenset(), (), _POLICY)
     assert cycle is not None
     assert [arrival.proposition for arrival in cycle.arrivals] == [Tsid(2).to_string()]
 
 
 def test_도착도_끝점_변화도_없으면_관계_단계를_부르지_않습니다() -> None:
-    assert build_relation_cycle(_snapshot(), 5, (), _POLICY) is None
+    assert build_relation_cycle(_snapshot(), frozenset(), (), _POLICY) is None
+
+
+def test_모두_판정받았고_끝점_변화도_없으면_관계_단계를_부르지_않습니다() -> None:
+    snapshot = _snapshot(_proposal(1, 1))
+    assert build_relation_cycle(snapshot, frozenset({Tsid(1).to_string()}), (), _POLICY) is None
 
 
 def test_끝점_변화만_있어도_cycle을_냅니다() -> None:
     target = _proposal(1, 5)
     change = Change(1, Operation.CORRECT, target, None, "고칩니다", ())
-    cycle = build_relation_cycle(_snapshot(target), 5, (change,), _POLICY)
+    cycle = build_relation_cycle(
+        _snapshot(target), frozenset({target.id.to_string()}), (change,), _POLICY
+    )
     assert cycle is not None
     assert (cycle.arrivals, len(cycle.changes)) == ((), 1)

@@ -209,7 +209,7 @@ class AttemptExecutor:
         if status is AttemptStatus.PROCESSED:
             with timings.measure("unit_record_ms", self._monotonic):
                 unit_record_failure = await self._record_batch(snapshot, attempt)
-            relation_failure = await self._run_relations(snapshot, attempt, classified.result)
+            relation_failure = await self._run_relations(snapshot, classified.result)
         return DispatchExecutionReport(
             status,
             error_type=_rejection(result),
@@ -311,7 +311,7 @@ class AttemptExecutor:
             raise LiveContractError("apply 요청을 만들지 못했습니다") from error
 
     async def _run_relations(
-        self, snapshot: LiveSnapshot, attempt: Attempt, result: ClassificationResult
+        self, snapshot: LiveSnapshot, result: ClassificationResult
     ) -> str | None:
         """관계 단계를 돌립니다. **실패해도 cycle 은 계속 돕니다** — 원장 적용은 이미 끝났습니다.
 
@@ -320,13 +320,14 @@ class AttemptExecutor:
         """
         if self._relations is None:
             return None
-        cycle = build_relation_cycle(
-            snapshot, attempt.from_sequence, result.changes, self._relations.policy
-        )
-        if cycle is None:
-            return None
         try:
             with anyio.fail_after(self._lane.relation_timeout_seconds, shield=True):
+                judged = await self._relations.load_judged_propositions(snapshot.note_id)
+                cycle = build_relation_cycle(
+                    snapshot, judged, result.changes, self._relations.policy
+                )
+                if cycle is None:
+                    return None
                 await self._relations.run(cycle)
         except Exception as error:  # noqa: BLE001
             return _name(error)

@@ -311,3 +311,14 @@ async def test_표시보다_늦게_처리되면_다시_든다(repository: Reposi
     await store.mark_indexed(NOTE, NOW - timedelta(seconds=1))
 
     assert [note.note_id for note in await store.find_unindexed_notes(8)] == [NOTE]
+
+
+async def test_관계_판정받은_명제를_덧붙이고_집합으로_읽는다(repository: RepositoryFixture) -> None:
+    store, _ = repository
+    await store.record_judged_propositions(NOTE, ["01JEEEEEEEEEE"])
+
+    await store.record_judged_propositions(NOTE, ["01JEEEEEEEEEE", "01JFFFFFFFFFF"])
+
+    assert await store.load_judged_propositions(NOTE) == frozenset(
+        {"01JEEEEEEEEEE", "01JFFFFFFFFFF"}
+    )

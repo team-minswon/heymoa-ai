@@ -28,6 +28,7 @@ from heymoa.domain.value_objects.relation_lifecycle import (
     fold_relation_events,
 )
 from heymoa.infrastructure.policies.loading import load_policies
+from tests.doubles.live_progress import FakeLiveProgressRepository
 
 _NOTE = Tsid(1)
 _KINDS = {
@@ -87,9 +88,15 @@ def _cycle(
 
 
 async def _run(
-    ledger: _Ledger, judge: _Judge, cycle: RelationCycle
+    ledger: _Ledger,
+    judge: _Judge,
+    cycle: RelationCycle,
+    arrivals: FakeLiveProgressRepository | None = None,
 ) -> dict[RelationEdge, RelationStatus]:
-    await RelationStage(ledger, judge, load_policies().relations).run(cycle)
+    stage = RelationStage(
+        ledger, arrivals or FakeLiveProgressRepository(), judge, load_policies().relations
+    )
+    await stage.run(cycle)
     return {edge: state.status for edge, state in fold_relation_events(ledger.events).items()}
 
 
@@ -178,3 +185,23 @@ async def test_이미_물어본_명제는_다시_묻지_않습니다() -> None:
     judge = _Judge({"SUPPORTS": [1]})
     await _run(_Ledger(history), judge, _cycle([_arrival()]))
     assert judge.queries == []
+
+
+async def test_관계_없음으로_끝난_도착도_판정받은_것으로_남깁니다() -> None:
+    arrivals = FakeLiveProgressRepository()
+    await _run(_Ledger(), _Judge({"SUPPORTS": []}), _cycle([_arrival()]), arrivals)
+    assert await arrivals.load_judged_propositions(_NOTE) == frozenset({"insight"})
+
+
+async def test_이력에_못_쓰면_판정받은_것으로_남기지_않습니다() -> None:
+    arrivals = FakeLiveProgressRepository()
+    ledger = _Ledger()
+    ledger.events.append(RelationEvent(RelationEventType.ASSERTED, _SUPPORTS, Actor.AI, 1, 1, "u0"))
+
+    class _Stale(_Ledger):
+        async def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
+            return ()
+
+    with pytest.raises(RelationLedgerConflictError):
+        await _run(_Stale(ledger.events), _Judge({"SUPPORTS": [1]}), _cycle([_arrival()]), arrivals)
+    assert await arrivals.load_judged_propositions(_NOTE) == frozenset()

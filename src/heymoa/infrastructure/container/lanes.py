@@ -13,7 +13,7 @@ from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.judge import PropositionJudge
 from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.interfaces.meeting_analysis import ProjectRelationTargets
-from heymoa.application.interfaces.relations import RelationJudge
+from heymoa.application.interfaces.relations import RelationArrivals, RelationJudge
 from heymoa.application.interfaces.transcript_search import TranscriptIndex, TranscriptSearch
 from heymoa.application.policies.runtime import DatabasePolicy
 from heymoa.application.services.chat_message import ChatMessageService
@@ -117,12 +117,13 @@ def live_dispatch(
     remote = HttpLiveClient(server, policies.live.max_context_segments)
     session_factory = create_session_factory(engine)
     judge = _judge(settings, policies)
+    progress = PgLiveProgressRepository(session_factory)
     service = LiveDispatchService(
         remote,
         remote,
         classifier,
         JsonApplyRequestWriter(),
-        PgLiveProgressRepository(session_factory),
+        progress,
         tokenizer,
         PgSingleFlight(engine),
         PgTranscriptUnits(session_factory),
@@ -144,7 +145,7 @@ def live_dispatch(
             "실시간", lane.max_concurrency, policies.database, database_capacity
         ),
         context_lines=policies.live.max_context_segments,
-        relations=_relations(settings, policies, server, models, judge),
+        relations=_relations(settings, policies, server, progress, models, judge),
     )
     return LiveDispatchWorker(
         service,
@@ -193,6 +194,7 @@ def _relations(
     settings: Settings,
     policies: Policies,
     server: httpx.AsyncClient,
+    arrivals: RelationArrivals,
     models: ModelRegistry,
     judge: PropositionJudge | None,
 ) -> RelationStage | None:
@@ -212,7 +214,7 @@ def _relations(
             configured_model_version(spec),
             policies.relations,
         )
-    return RelationStage(HttpRelationLedger(server), relation_judge, policies.relations)
+    return RelationStage(HttpRelationLedger(server), arrivals, relation_judge, policies.relations)
 
 
 logger = logging.getLogger(__name__)

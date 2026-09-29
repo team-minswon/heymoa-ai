@@ -73,6 +73,9 @@ class RelationPolicy(BaseModel):
     """
     readable_statuses: frozenset[RelationStatus]
     """감독·요약이 읽는 관계 상태입니다. 재확인 필요 표시가 켜진 관계는 상태와 관계없이 읽지 않습니다."""
+    max_arrivals: int = Field(gt=0)
+    """한 cycle에 관계를 묻는 새 명제 수입니다. 넘는 명제는 다음 cycle이 먼저 생긴 것부터 잇습니다.
+    도착 하나가 판정 호출 하나라 cycle의 관계 지연과 비용이 이 값에 비례합니다."""
     max_candidates: int = Field(gt=0)
     """관계 후보 전체 상한입니다."""
     retrieval_candidates: int = Field(ge=0)

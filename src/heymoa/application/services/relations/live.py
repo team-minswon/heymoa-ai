@@ -1,7 +1,8 @@
 """실시간 cycle의 스냅샷을 관계 단계의 입력으로 옮깁니다.
 
-새 명제는 server가 적용한 뒤에야 식별자를 갖습니다. 그래서 이번 배치가 아니라 **직전 배치가
-세운 명제**가 이번 cycle의 도착입니다.
+새 명제는 server가 적용한 뒤에야 식별자를 갖습니다. 그래서 이번 배치가 아니라 **스냅숏에 있는
+명제 중 아직 관계 판정을 받지 않은 것**이 이번 cycle의 도착입니다. 직전 배치의 경계를 셈하지
+않고 판정받은 명제를 기록해 가르므로, 재처리로 늦게 선 명제나 상한에 밀린 명제도 빠지지 않습니다.
 
 **안건은 후보 자리를 따로 받습니다.** 검색 몫에 섞으면 회의가 길어질수록 밀려나는데, 안건은 명제가
 어디에 속하는지를 묻는 유일한 뼈대라 밀리면 소속이 끊깁니다.
@@ -25,15 +26,21 @@ __all__ = ["build_relation_cycle"]
 
 
 def build_relation_cycle(
-    snapshot: LiveSnapshot, from_sequence: int, changes: Sequence[Change], policy: RelationPolicy
+    snapshot: LiveSnapshot,
+    judged: frozenset[str],
+    changes: Sequence[Change],
+    policy: RelationPolicy,
 ) -> RelationCycle | None:
-    """직전 배치의 명제를 도착으로, 이번 배치의 원장 변경을 끝점 변화로 묶습니다.
+    """판정받지 않은 명제를 도착으로, 이번 배치의 원장 변경을 끝점 변화로 묶습니다.
+
+    Args:
+        judged: 관계 판정을 이미 받은 명제입니다(`RelationArrivals`).
 
     Returns:
         도착도 끝점 변화도 없으면 `None`입니다. 이때 관계 단계를 부르지 않습니다.
     """
     observed = observe_changes(changes)
-    arrivals = _arrivals(snapshot, from_sequence, policy)
+    arrivals = _arrivals(snapshot, judged, policy)
     if not arrivals and not observed:
         return None
     return RelationCycle(
@@ -48,22 +55,22 @@ def build_relation_cycle(
 
 
 def _arrivals(
-    snapshot: LiveSnapshot, from_sequence: int, policy: RelationPolicy
+    snapshot: LiveSnapshot, judged: frozenset[str], policy: RelationPolicy
 ) -> tuple[RelationArrival, ...]:
     open_proposals = [item for item in snapshot.proposals if not item.closed]
-    created = [
-        item.created_sequence for item in open_proposals if item.created_sequence < from_sequence
-    ]
-    if not created:
+    arrived = sorted(
+        (item for item in open_proposals if item.id.to_string() not in judged),
+        key=lambda item: (item.created_sequence, item.id),
+    )[: policy.max_arrivals]
+    if not arrived:
         return ()
-    latest = max(created)
-    arrived = [item for item in open_proposals if item.created_sequence == latest]
+    arrived_ids = {item.id for item in arrived}
     agendas = [item for item in open_proposals if item.kind is ProposalKind.AGENDA]
     others = sorted(
         (
             item
             for item in open_proposals
-            if item.created_sequence != latest and item.kind is not ProposalKind.AGENDA
+            if item.id not in arrived_ids and item.kind is not ProposalKind.AGENDA
         ),
         key=lambda item: item.last_evidence_sequence,
         reverse=True,

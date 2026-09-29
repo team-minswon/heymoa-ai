@@ -1,7 +1,8 @@
 """한 cycle의 관계 단계입니다. 끝점 변화에 반응하고, 새 명제의 관계를 물어 이력에 덧붙입니다.
 
 이력은 cycle 끝에 한 번만 덧붙입니다. 판정이 중간에 실패하면 아무것도 쓰지 않으므로 같은
-cycle을 다시 돌려도 사건이 겹치지 않습니다.
+cycle을 다시 돌려도 사건이 겹치지 않습니다. 판정받은 명제는 이력을 쓴 **뒤에** 기록합니다 —
+기록이 빠지면 같은 명제를 한 번 더 물을 뿐이지만, 먼저 기록하고 이력을 못 쓰면 판정을 잃습니다.
 """
 
 from collections.abc import Mapping, Sequence
@@ -9,7 +10,11 @@ from dataclasses import dataclass
 
 from heymoa.application.dto.relations import RelationQuery
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.relations import RelationJudge, RelationLedger
+from heymoa.application.interfaces.relations import (
+    RelationArrivals,
+    RelationJudge,
+    RelationLedger,
+)
 from heymoa.application.policies.relations import RelationPolicy
 from heymoa.application.services.relations.answers import (
     AnswerRejection,
@@ -77,8 +82,15 @@ class RelationCycleOutcome:
 
 
 class RelationStage:
-    def __init__(self, ledger: RelationLedger, judge: RelationJudge, policy: RelationPolicy):
+    def __init__(
+        self,
+        ledger: RelationLedger,
+        arrivals: RelationArrivals,
+        judge: RelationJudge,
+        policy: RelationPolicy,
+    ):
         self._ledger = ledger
+        self._arrivals = arrivals
         self._judge = judge
         self._policy = policy
 
@@ -86,6 +98,10 @@ class RelationStage:
     def policy(self) -> RelationPolicy:
         """cycle 입력을 만드는 쪽이 후보 상한을 읽습니다."""
         return self._policy
+
+    async def load_judged_propositions(self, note_id: Tsid) -> frozenset[str]:
+        """cycle 입력을 만드는 쪽이 도착을 고르는 데 씁니다."""
+        return await self._arrivals.load_judged_propositions(note_id)
 
     async def run(self, cycle: RelationCycle) -> RelationCycleOutcome:
         history = await self._ledger.load_events(cycle.note_id)
@@ -121,6 +137,10 @@ class RelationStage:
                 added += self._hold(cycle, history, added, held, arrival.evidence)
         if added:
             await self._ledger.append_events(cycle.note_id, len(history), added)
+        if cycle.arrivals:
+            await self._arrivals.record_judged_propositions(
+                cycle.note_id, [arrival.proposition for arrival in cycle.arrivals]
+            )
         return RelationCycleOutcome(tuple(added), tuple(rejections), judged)
 
     def _gone(self, cycle: RelationCycle) -> frozenset[str]:

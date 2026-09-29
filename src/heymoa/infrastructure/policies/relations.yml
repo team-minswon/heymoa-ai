@@ -146,6 +146,9 @@ supersession_kinds: []
 # 감독·요약이 읽는 상태입니다. 재확인 필요 표시가 켜진 관계는 이 목록과 관계없이 읽지 않습니다.
 readable_statuses: [PROPOSED, APPROVED]
 
+# 한 cycle에 관계를 묻는 새 명제 수입니다. 보통은 직전 배치가 세운 명제 몇 개라 걸리지 않고,
+# 판정이 밀렸거나 진행 중인 회의에 처음 켰을 때 밀린 명제를 cycle마다 나눠 묻는 선입니다.
+max_arrivals: 8
 # 같은 분석 묶음·같은 안건 구간 전부에 검색 상위 retrieval_candidates 를 더하고, 전체를 max_candidates 로 자릅니다.
 max_candidates: 30
 retrieval_candidates: 8
