@@ -20,7 +20,6 @@ from typing import Any
 import anyio
 from anyio.abc import TaskGroup, TaskStatus
 
-from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.services.limited_single_flight import LimitedSingleFlight
 
 __all__ = ["AnalysisQueueConsumer", "Handler", "SqsConsumer"]
@@ -30,7 +29,7 @@ logger = logging.getLogger(__name__)
 type Handler = Callable[[Mapping[str, Any]], Awaitable[bool | None]]
 """`False` 를 돌려주면 실패로 세지 않고 남깁니다 — 같은 일을 다른 쪽이 쥐고 있을 때입니다."""
 
-type AnalysisHandler = Callable[[Mapping[str, Any], SingleFlight], Awaitable[bool]]
+type AnalysisHandler = Callable[[Mapping[str, Any]], Awaitable[bool]]
 
 WAIT_SECONDS = 20
 MAX_MESSAGES = 10
@@ -383,22 +382,18 @@ class AnalysisQueueConsumer(SqsConsumer):
             task_status.started()
             for message in messages:
                 self._alert_redelivered(message)
-                with self._slots.take() as running:
-                    if running is None:
+                with self._slots.take() as seated:
+                    if not seated:
                         logger.info(
                             "받은 사이 분석 자리가 차서 곧바로 되돌립니다: request_id=%s",
                             _request_id(message),
                         )
                         await self._return_now(queue_url, message)
                         continue
-                    await self._process(queue_url, message, running)
+                    await self._process(queue_url, message)
 
-    async def _process(
-        self, queue_url: str, message: Mapping[str, Any], running: SingleFlight
-    ) -> None:
-        handlers: dict[str, Handler] = {
-            ANALYSIS_EVENT: lambda payload: self._analysis(payload, running)
-        }
+    async def _process(self, queue_url: str, message: Mapping[str, Any]) -> None:
+        handlers: dict[str, Handler] = {ANALYSIS_EVENT: self._analysis}
         done = False
         try:
             async with anyio.create_task_group() as group:
@@ -419,7 +414,7 @@ class AnalysisQueueConsumer(SqsConsumer):
         self._redelivery_alerted.discard(str(message.get("MessageId")))
 
     def _alert_redelivered(self, message: Mapping[str, Any]) -> None:
-        """잠금에 막힌 중복·종료 때 되돌림·배포 중 404 도 받기 횟수를 씁니다. 몇 번은 정상입니다."""
+        """임대에 막힌 중복·종료 때 되돌림·배포 중 404 도 받기 횟수를 씁니다. 몇 번은 정상입니다."""
         count = int(message.get("Attributes", {}).get("ApproximateReceiveCount", 0))
         message_id = str(message.get("MessageId"))
         if count < REDELIVERY_ALERT_COUNT or message_id in self._redelivery_alerted:
@@ -432,7 +427,7 @@ class AnalysisQueueConsumer(SqsConsumer):
         )
 
     async def _keep_invisible(self, queue_url: str, message: Mapping[str, Any]) -> None:
-        """도는 동안 다른 태스크가 같은 메시지를 받지 않게 합니다. 못 늘리면 중복 수신이 잠금에 막힙니다."""
+        """도는 동안 다른 태스크가 같은 메시지를 받지 않게 합니다. 못 늘리면 중복 수신이 실행 임대에 막힙니다."""
         while True:
             await self._sleep(EXTEND_EVERY_SECONDS)
             try:

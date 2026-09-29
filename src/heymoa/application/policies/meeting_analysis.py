@@ -1,6 +1,7 @@
 from pydantic import BaseModel, ConfigDict, Field
 
 from heymoa.application.policies.nodes import Capability, NodeSpec
+from heymoa.application.policies.runtime import RunLeasePolicy
 
 __all__ = [
     "MeetingAnalysisPolicy",
@@ -117,6 +118,11 @@ class MeetingAnalysisPolicy(BaseModel):
     max_input_characters: int = Field(gt=0)
     run_timeout_seconds: float = Field(gt=0)
     """한 판 전체 기한입니다. 넘으면 도는 호출을 취소하고 남은 영역을 `GENERATION_TIMEOUT` 으로 닫습니다."""
+    lease: RunLeasePolicy
+    """실행 소유자의 임대입니다. **큐 메시지가 다시 보이기 전에 끝나야 합니다.** 도는 동안 메시지는
+    30초마다 가시성을 120초로 늘리므로 태스크가 죽으면 90~120초 뒤 다시 보입니다. 그때 임대가
+    남았으면 받은 태스크가 손대지 않고 메시지는 120초를 더 숨습니다. 임대가 90초 안에 끝나면
+    넘겨받기까지 늦어도 120초이고, 한 판 기한을 더해 서버 기한(420초) 안에 듭니다."""
     relations: MeetingCall
     assignments: MeetingCall
     project_relations: MeetingCall

@@ -352,6 +352,7 @@ def build_meeting_analysis(
             policies.indexing.max_chunk_size,
         ),
         indexing_timeout_seconds=policies.indexing.timeout_seconds,
+        lease=policies.meeting_analysis.lease,
         report_regions=MeetingAnalysisObserver().report_regions,
     )
 

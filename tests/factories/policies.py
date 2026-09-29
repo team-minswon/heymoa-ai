@@ -15,6 +15,7 @@ __all__ = [
     "MAX_CONTEXT_SEGMENTS",
     "BUDGET",
     "POOL",
+    "RUN_LEASE",
     "chat_policy",
     "profile",
 ]
@@ -66,6 +67,9 @@ POOL = DatabaseSettings(_env_file=None)
 
 BUDGET = load_policies().database
 """배포와 같은 DB 연결 예산입니다."""
+
+RUN_LEASE = load_policies().meeting_analysis.lease
+"""배포와 같은 분석 실행 임대입니다."""
 
 MAX_CONTEXT_SEGMENTS = load_policies().live.max_context_segments
 """배포와 같은 폭입니다. 넓게 주면 shortlist 와 렌더 입력이 실제보다 넓어집니다."""

@@ -107,12 +107,10 @@ async def test_받은_뒤_잡은_자리는_세고_안의_잠금은_자리를_다
 
     async def another_message() -> None:
         with running.take() as second:
-            others.append(second is not None)
+            others.append(second)
 
-    with running.take() as locking:
-        assert locking is not None
-        async with locking.claim("queued") as acquired:
-            assert acquired
+    with running.take() as seated:
+        assert seated
         async with anyio.create_task_group() as tasks:
             tasks.start_soon(project)
             tasks.start_soon(another_message)

@@ -1,14 +1,16 @@
 import asyncio
 import logging
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import aclosing, asynccontextmanager
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from functools import partial
 
 import anyio
 
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob, MeetingAnalysisRequest
+from heymoa.application.dto.meeting_analysis.result import RegionFailure
 from heymoa.application.dto.meeting_analysis.run import (
     MeetingRun,
     MeetingRunConflictError,
@@ -22,6 +24,8 @@ from heymoa.application.interfaces.meeting_analysis import (
 )
 from heymoa.application.interfaces.meeting_runs import MeetingRuns
 from heymoa.application.interfaces.transcript_search import TranscriptIndexer
+from heymoa.application.policies.runtime import RunLeasePolicy
+from heymoa.application.services.run_leases import holding_lease
 from heymoa.application.services.task_groups import unwrap_error
 
 __all__ = ["MeetingExecution"]
@@ -44,6 +48,7 @@ class MeetingExecution:
         input_version_factory: Callable[[MeetingInput], str],
         indexing: TranscriptIndexer,
         indexing_timeout_seconds: float,
+        lease: RunLeasePolicy,
         report_regions: Callable[[MeetingRun], None] | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
@@ -55,78 +60,125 @@ class MeetingExecution:
         self._input_version = input_version_factory
         self._indexing = indexing
         self._indexing_timeout = indexing_timeout_seconds
+        self._lease = lease
         self._report_regions = report_regions
         self._clock = clock
 
     async def accept(self, request: MeetingAnalysisRequest) -> MeetingRun:
-        """생성 없이 접수 상태를 반환하며 lock이 풀린 미완료 실행만 종결합니다."""
-        job = self._job(request)
-        run = await self._runs.accept(job)
-        if run.status is not MeetingRunStatus.RUNNING:
+        """생성 없이 접수 상태를 반환하며 임대가 지난 미완료 실행만 종결합니다."""
+        run = await self._runs.accept(self._job(request))
+        if run.status is not MeetingRunStatus.RUNNING or run.is_leased(self._clock()):
             return run
-        async with self._running.claim(_lock_key(run.run_id)) as acquired:
-            run = await self._load(run.run_id)
-            if acquired:
-                run = await self._recover(run)
-            return run
+        taken = await self._take_over(run, self._recover)
+        return taken if taken is not None else await self._load(run.run_id)
 
     async def execute(self, request: MeetingAnalysisRequest) -> MeetingRun:
         """동일 요청의 생성은 한 번만 시작하며 재전달은 보관 결과를 사용합니다."""
-        run, _ = await self._execute(request, self._running, queued=False, requested_at=None)
-        return run
+        job = self._job(request)
+        run = await self._runs.accept(job)
+        async with self._running.claim(_seat_key(run.run_id)) as seated:
+            if not seated:
+                return run
+            run, _ = await self._execute(job, run, request, queued=False, requested_at=None)
+            return run
 
-    async def execute_queued(
-        self, request: MeetingAnalysisRequest, running: SingleFlight, requested_at: datetime
-    ) -> bool:
+    async def execute_queued(self, request: MeetingAnalysisRequest, requested_at: datetime) -> bool:
         """큐에서 꺼낸 요청입니다. 결과를 보냈을 때만 참이고, 그때만 메시지를 지웁니다.
 
-        자리는 소비자가 받기 전에 잡아 두었습니다. `running` 은 그 자리 안에서 잠금만 잡습니다.
-        끊긴 실행은 메시지가 다시 나타난 것이라 한 번 처음부터 다시 돌립니다. 우리 종료로
+        자리는 소비자가 받기 전에 잡아 두었고 겹침은 실행 임대가 막습니다. 임대가 지난 실행은
+        소유자가 죽고 메시지가 다시 나타난 것이라 한 번 처음부터 다시 돌립니다. 우리 종료로
         취소되면 그 한 번을 쓰지 않도록 새 접수로 되돌립니다 — 배포가 연달아 와도 실패로 굳지 않습니다.
         """
-        _, delivered = await self._execute(request, running, queued=True, requested_at=requested_at)
+        job = self._job(request)
+        run = await self._runs.accept(job)
+        _, delivered = await self._execute(
+            job, run, request, queued=True, requested_at=requested_at
+        )
         return delivered
 
     async def _execute(
         self,
+        job: MeetingAnalysisJob,
+        run: MeetingRun,
         request: MeetingAnalysisRequest,
-        running: SingleFlight,
         *,
         queued: bool,
         requested_at: datetime | None,
     ) -> tuple[MeetingRun, bool]:
-        job = self._job(request)
-        run = await self._runs.accept(job)
-        async with running.claim(_lock_key(run.run_id)) as acquired:
-            run = await self._load(run.run_id)
-            if not acquired:
-                return run, False
-            run = await (self._restart(run) if queued else self._recover(run))
-            if run.status is not MeetingRunStatus.ACCEPTED:
-                await self._notify_result(run, request)
-                return run, True
-            run_id = run.run_id
-            try:
-                async with self._indexing_alongside(request.inputs):
-                    run = await self._generate(replace(job, run_id=run_id), requested_at)
-                    await self._notify_result(run, request)
-            except asyncio.CancelledError:
-                if queued:
-                    await self._release_after_shutdown(run_id)
-                raise
-            return run, True
+        if run.is_leased(self._clock()):
+            logger.info("다른 태스크가 도는 회의 분석이라 건드리지 않습니다: run_id=%s", run.run_id)
+            return run, False
+        taken = await self._take_over(run, self._restart if queued else self._recover)
+        if taken is None:
+            return await self._load(run.run_id), False
+        if taken.status is not MeetingRunStatus.ACCEPTED:
+            await self._notify_result(taken, request)
+            return taken, True
+        return await self._run(
+            replace(job, run_id=taken.run_id), request, queued=queued, requested_at=requested_at
+        )
 
-    async def _generate(self, job: MeetingAnalysisJob, requested_at: datetime | None) -> MeetingRun:
-        """준비를 기다린 뒤에 실행 소유자를 세웁니다. 기다리는 동안은 누구의 실행도 아닙니다."""
+    async def _run(
+        self,
+        job: MeetingAnalysisJob,
+        request: MeetingAnalysisRequest,
+        *,
+        queued: bool,
+        requested_at: datetime | None,
+    ) -> tuple[MeetingRun, bool]:
+        """준비를 기다린 뒤에 실행 소유자를 세웁니다. 기다리는 동안은 누구의 실행도 아닙니다.
+
+        큐 경로의 취소는 우리 종료라 끊긴 실행을 새 접수로 되돌립니다.
+        """
         failure = await self._generation.find_failure(job)
         owner = self._identifier()
-        run = await self._runs.start(job.run_id, owner)
+        try:
+            run = await self._runs.start(job.run_id, owner, self._lease_expiry())
+        except MeetingRunConflictError:
+            logger.info("준비를 보는 사이 다른 태스크가 먼저 시작했습니다: run_id=%s", job.run_id)
+            return await self._load(job.run_id), False
+        try:
+            async with self._indexing_alongside(request.inputs):
+                run = await self._generate(run, owner, job, failure, requested_at)
+                await self._notify_result(run, request)
+        except asyncio.CancelledError:
+            if queued:
+                await self._release_after_shutdown(job.run_id)
+            raise
+        return run, True
+
+    async def _take_over(
+        self, run: MeetingRun, take: Callable[[MeetingRun], Awaitable[MeetingRun]]
+    ) -> MeetingRun | None:
+        """임대가 지난 실행을 넘겨받습니다. 다른 태스크가 먼저 넘겨받았으면 None 입니다."""
+        try:
+            return await take(run)
+        except MeetingRunConflictError:
+            logger.info("다른 태스크가 먼저 넘겨받은 회의 분석입니다: run_id=%s", run.run_id)
+            return None
+
+    async def _generate(
+        self,
+        run: MeetingRun,
+        owner: Tsid,
+        job: MeetingAnalysisJob,
+        failure: RegionFailure | None,
+        requested_at: datetime | None,
+    ) -> MeetingRun:
         logger.info(
             "회의 분석 실행 시작: run_id=%s queued_ms=%s",
             run.run_id,
             _elapsed_ms(requested_at, self._clock()) if requested_at else "-",
         )
-        async with aclosing(self._generation.generate_regions(job, failure)) as outcomes:
+        async with (
+            holding_lease(
+                partial(self._runs.renew_lease, run.run_id, owner),
+                self._lease,
+                self._clock,
+                MeetingRunConflictError,
+            ),
+            aclosing(self._generation.generate_regions(job, failure)) as outcomes,
+        ):
             async for region, outcome in outcomes:
                 run = await self._runs.save_region(run.run_id, owner, region, outcome)
         # 생성 스트림이 일찍 끝나도 누락을 성공으로 읽지 않습니다.
@@ -134,6 +186,9 @@ class MeetingExecution:
         _log_regions(run)
         self._report(run)
         return run
+
+    def _lease_expiry(self) -> datetime:
+        return self._clock() + timedelta(seconds=self._lease.seconds)
 
     async def _notify_result(self, run: MeetingRun, request: MeetingAnalysisRequest) -> None:
         await self._notifier.notify(run, request.callback)
@@ -236,7 +291,7 @@ def _elapsed_ms(since: datetime, now: datetime) -> int:
     return int((now - since).total_seconds() * 1000)
 
 
-def _lock_key(run_id: Tsid) -> str:
+def _seat_key(run_id: Tsid) -> str:
     return f"meeting-analysis:{run_id}"
 
 

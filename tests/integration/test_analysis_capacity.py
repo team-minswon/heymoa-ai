@@ -20,6 +20,7 @@ from heymoa.infrastructure.persistence.project_analysis import PgProjectRuns
 from heymoa.infrastructure.persistence.project_archive import input_version
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.ports import idle_indexing
+from tests.factories.policies import RUN_LEASE
 from tests.integration import test_meeting_execution as meeting_execution
 from tests.integration import test_project_execution as execution
 
@@ -103,6 +104,7 @@ async def test_프로젝트가_실행_중이면_회의도_같은_예산으로_�
         input_version_factory=meeting_input_version,
         indexing=idle_indexing(),
         indexing_timeout_seconds=1.0,
+        lease=RUN_LEASE,
     )
     request = MeetingAnalysisRequest(
         new_tsid(),

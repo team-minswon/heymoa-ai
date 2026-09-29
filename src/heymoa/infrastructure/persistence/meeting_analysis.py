@@ -1,6 +1,7 @@
+from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Boolean, LargeBinary, Select, String, select, text
+from sqlalchemy import Boolean, DateTime, LargeBinary, Select, String, select, text
 from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
@@ -48,6 +49,7 @@ class MeetingRunRecord(Base):
     owner: Mapped[str | None] = mapped_column(String(13))
     results: Mapped[dict[str, Any]] = mapped_column(JSONB)
     restarted: Mapped[bool] = mapped_column(Boolean, default=False)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class PgMeetingRuns(MeetingRuns):
@@ -90,10 +92,19 @@ class PgMeetingRuns(MeetingRuns):
             row = await session.scalar(_by_run(run_id))
             return _decode(row) if row is not None else None
 
-    async def start(self, run_id: Tsid, owner: Tsid) -> MeetingRun:
+    async def start(self, run_id: Tsid, owner: Tsid, lease_expires_at: datetime) -> MeetingRun:
         async with self._sessions() as session, session.begin():
             row = await _locked(session, run_id)
-            run = _decode(row).start(owner)
+            run = _decode(row).start(owner, lease_expires_at)
+            _store(row, run)
+            return run
+
+    async def renew_lease(
+        self, run_id: Tsid, owner: Tsid, lease_expires_at: datetime
+    ) -> MeetingRun:
+        async with self._sessions() as session, session.begin():
+            row = await _locked(session, run_id)
+            run = _decode(row).renew_lease(owner, lease_expires_at)
             _store(row, run)
             return run
 
@@ -149,6 +160,7 @@ def _store(row: MeetingRunRecord, run: MeetingRun) -> None:
     row.owner = str(run.owner) if run.owner is not None else None
     row.results = {item.region.value: encode_region(item) for item in run.results}
     row.restarted = run.restarted
+    row.lease_expires_at = run.lease_expires_at
 
 
 def _decode(row: MeetingRunRecord) -> MeetingRun:
@@ -171,4 +183,5 @@ def _decode(row: MeetingRunRecord) -> MeetingRun:
         results,
         *snapshot_references(row.snapshot),
         restarted=row.restarted,
+        lease_expires_at=row.lease_expires_at,
     )

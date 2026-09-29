@@ -141,17 +141,15 @@ class Handler:
     def __init__(self, **results: bool | Exception) -> None:
         self.results = results
         self.entered: list[str] = []
-        self.locks: list[SingleFlight] = []
         self.gates: dict[str, anyio.Event] = {}
         self.arrived = anyio.Event()
 
     def gate(self, request_id: str) -> anyio.Event:
         return self.gates.setdefault(request_id, anyio.Event())
 
-    async def __call__(self, payload: Mapping[str, Any], running: SingleFlight) -> bool:
+    async def __call__(self, payload: Mapping[str, Any]) -> bool:
         request_id = payload["requestId"]
         self.entered.append(request_id)
-        self.locks.append(running)
         self.arrived.set()
         await self.gate(request_id).wait()
         result = self.results.get(request_id, True)
@@ -381,19 +379,6 @@ async def test_처리기가_참일_때만_지웁니다(result: bool | Exception,
     assert client.deleted == deleted
 
 
-async def test_처리기는_자리를_다시_세지_않는_잠금을_받습니다() -> None:
-    client = FakeSqs(_body("a"))
-    handler = Handler()
-    slots = LimitedSingleFlight(Lock(), 1)
-
-    async with running(client, handler, slots):
-        await _until(lambda: handler.entered)
-        async with handler.locks[0].claim("meeting-analysis:1") as acquired:
-            assert acquired, "자리 1개를 소비자가 쥔 채로도 잠금은 잡힙니다"
-        handler.gate("a").set()
-        await _until(lambda: client.deleted)
-
-
 async def test_처리하는_동안_30초마다_가시성을_120초로_늘립니다() -> None:
     client = FakeSqs(_body("a"))
     handler = Handler()
@@ -515,7 +500,7 @@ async def test_결과를_보낸_뒤_상한_취소가_와도_되돌리지_않고_
         with anyio.CancelScope(shield=True):
             await extension.wait()
 
-    async def delivered(payload: Mapping[str, Any], running: SingleFlight) -> bool:
+    async def delivered(payload: Mapping[str, Any]) -> bool:
         returned.set()
         return True
 

@@ -22,6 +22,7 @@ from heymoa.infrastructure.persistence.meeting_archive import input_version
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
 from heymoa.presentation.schemas.meeting_analysis import meeting_analysis_request
 from tests.doubles.ports import EmptyProjects, idle_indexing
+from tests.factories.policies import RUN_LEASE
 from tests.integration import test_meeting_analysis_runs as storage
 from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import Model, build
 
@@ -90,6 +91,7 @@ async def setup(factory: Any, payload: Any) -> Any:
             input_version_factory=input_version,
             indexing=idle_indexing(),
             indexing_timeout_seconds=1.0,
+            lease=RUN_LEASE,
         )
         yield service, model, callbacks, runs
 

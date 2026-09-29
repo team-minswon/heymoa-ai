@@ -56,20 +56,20 @@ class LimitedSingleFlight(SingleFlight):
             yield
 
     @contextmanager
-    def take(self) -> Iterator[SingleFlight | None]:
-        """받은 메시지의 자리를 기다리지 않고 잡습니다. 없으면 `None` 이라 메시지를 되돌립니다.
+    def take(self) -> Iterator[bool]:
+        """받은 메시지의 자리를 기다리지 않고 잡습니다. 없으면 거짓이라 메시지를 되돌립니다.
 
-        받은 `SingleFlight` 는 이 자리 안에서 잠금만 잡습니다 — 자리를 두 번 세지 않습니다.
+        회의 분석은 잠금 없이 실행 임대로 겹침을 막으므로 자리만 셉니다.
         """
         try:
             self._capacity.acquire_nowait()
         except anyio.WouldBlock:
             self._report(False)
-            yield None
+            yield False
             return
         try:
             self._report(True)
-            yield self._inner
+            yield True
         finally:
             self._capacity.release()
 

@@ -3,6 +3,7 @@ import json
 import time
 from collections.abc import AsyncIterator
 from dataclasses import replace
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -36,6 +37,7 @@ from tests.unit.application.meeting_analysis import conftest as base
 # 행 잠금·연결 오류 주입·정리 범위를 같은 DB fixture로 유지하려고 저장 경계 검증을 함께 둡니다.
 meeting = base.meeting
 OWNER = Tsid(901)
+LEASE = datetime(2026, 9, 29, 10, 1, tzinfo=UTC)
 
 
 @pytest.fixture
@@ -100,7 +102,7 @@ async def test_부분_보관_뒤_재진입은_성공을_보존하고_늦은_쓰�
 ) -> None:
     runs = PgMeetingRuns(factory)
     await runs.accept(job)
-    await runs.start(job.run_id, OWNER)
+    await runs.start(job.run_id, OWNER, LEASE)
     saved = await runs.save_region(
         job.run_id,
         OWNER,
@@ -126,7 +128,7 @@ async def test_영역_셋의_부분_보관은_관계_성공과_요약_실패를_
     three = replace(job, requested=frozenset(AnalysisRegion))
     runs = PgMeetingRuns(factory)
     await runs.accept(three)
-    await runs.start(three.run_id, OWNER)
+    await runs.start(three.run_id, OWNER, LEASE)
     await runs.save_region(
         three.run_id,
         OWNER,
@@ -159,7 +161,7 @@ async def test_중복_영역_보관은_같은_결과만_허용합니다(
 ) -> None:
     runs = PgMeetingRuns(factory)
     await runs.accept(job)
-    await runs.start(job.run_id, OWNER)
+    await runs.start(job.run_id, OWNER, LEASE)
     result = RegionFailure("FAILED", "실패했습니다.")
     saved = await runs.save_region(job.run_id, OWNER, AnalysisRegion.RELATIONS, result)
     assert await runs.save_region(job.run_id, OWNER, AnalysisRegion.RELATIONS, result) == saved
@@ -172,9 +174,9 @@ async def test_중복_영역_보관은_같은_결과만_허용합니다(
 async def test_다른_소유자와_중복_시작은_거절합니다(factory: Any, job: MeetingAnalysisJob) -> None:
     runs = PgMeetingRuns(factory)
     await runs.accept(job)
-    await runs.start(job.run_id, OWNER)
+    await runs.start(job.run_id, OWNER, LEASE)
     with pytest.raises(MeetingRunConflictError):
-        await runs.start(job.run_id, Tsid(999))
+        await runs.start(job.run_id, Tsid(999), LEASE)
     with pytest.raises(MeetingRunConflictError):
         await runs.interrupt(job.run_id, Tsid(999))
 
@@ -194,7 +196,7 @@ async def test_관계_정의가_바뀌어도_보관_본문은_그대로입니다
 ) -> None:
     runs = PgMeetingRuns(factory)
     await runs.accept(job)
-    await runs.start(job.run_id, OWNER)
+    await runs.start(job.run_id, OWNER, LEASE)
     output = RelationOutput.model_validate(
         {
             "contexts": [],
@@ -232,7 +234,7 @@ async def test_본문_손상을_결과_없음으로_숨기지_않습니다(
 ) -> None:
     runs = PgMeetingRuns(factory)
     await runs.accept(job)
-    await runs.start(job.run_id, OWNER)
+    await runs.start(job.run_id, OWNER, LEASE)
     await runs.save_region(
         job.run_id,
         OWNER,
@@ -255,7 +257,7 @@ async def test_보관_실패는_전파하고_부분_결과는_남지_않습니�
 ) -> None:
     runs = PgMeetingRuns(factory)
     await runs.accept(job)
-    before = await runs.start(job.run_id, OWNER)
+    before = await runs.start(job.run_id, OWNER, LEASE)
     engine = factory.kw["bind"].sync_engine
 
     def fail(*args: Any) -> None:
@@ -315,7 +317,7 @@ async def test_동시_영역_보관은_서로를_덮지_않고_종결합니다(
 ) -> None:
     runs = PgMeetingRuns(factory)
     await runs.accept(job)
-    await runs.start(job.run_id, OWNER)
+    await runs.start(job.run_id, OWNER, LEASE)
     writes = await asyncio.gather(
         *(
             runs.save_region(job.run_id, OWNER, region, RegionFailure("FAILED", "실패했습니다."))
@@ -336,7 +338,7 @@ async def test_미요청_영역은_거절하고_새_요청은_별도_실행으�
     runs = PgMeetingRuns(factory)
     job = replace(job, requested=frozenset({AnalysisRegion.RELATIONS}))
     await runs.accept(job)
-    await runs.start(job.run_id, OWNER)
+    await runs.start(job.run_id, OWNER, LEASE)
     with pytest.raises(MeetingRunConflictError):
         await runs.save_region(
             job.run_id, OWNER, AnalysisRegion.EVALUATION, RegionFailure("FAILED", "실패했습니다.")
