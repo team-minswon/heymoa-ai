@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
@@ -162,3 +163,17 @@ async def test_tick_은_워커가_사는_동안_열린_자리_안에서_돕니�
         await worker.run()
 
     assert service.serving_ticks == [True, True]
+
+
+async def test_되살리기가_같은_이유로_이어서_실패하면_오류는_한_번만_남깁니다(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """DB 가 죽은 동안 1초 루프가 매번 ERROR 를 내면 경보가 로그에 묻힙니다."""
+    service = ScriptedService([DispatchTickReport()] * 3, resumed=[RuntimeError("db down")])
+    sleep, _ = stop_after(3)
+    worker = LiveDispatchWorker(service, RecordingObserver(), interval_seconds=1.0, sleep=sleep)
+
+    with caplog.at_level(logging.ERROR), pytest.raises(asyncio.CancelledError):
+        await worker.run()
+
+    assert caplog.text.count("인증 차단 lane 을 되살리지 못했습니다") == 1
