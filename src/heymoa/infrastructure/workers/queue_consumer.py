@@ -153,6 +153,7 @@ class SqsConsumer:
                 "큐 메시지를 되돌리다 시간을 넘겨 가시성 만료를 기다립니다: message_id=%s",
                 message.get("MessageId"),
             )
+            self._report_message("return_failed", reason)
 
     def _return_sync(self, queue_url: str, message: Mapping[str, Any], reason: str) -> None:
         try:
@@ -469,6 +470,7 @@ class AnalysisQueueConsumer(SqsConsumer):
                 "처리한 큐 메시지를 지우다 시간을 넘겨 한 번 더 받을 수 있습니다: message_id=%s",
                 message.get("MessageId"),
             )
+            self._report_message("delete_failed", reason)
         self._redelivery_alerted.discard(str(message.get("MessageId")))
 
     def _alert_redelivered(self, message: Mapping[str, Any]) -> None:

@@ -674,3 +674,54 @@ async def test_처리_실패를_오류_유형과_함께_셉니다() -> None:
         (("error_type", "RuntimeError"), ("queue", "heymoa-meeting-analysis")): 1
     }
 
+
+async def test_지우기가_시간을_넘기면_지우지_못한_것으로_셉니다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    release = threading.Event()
+
+    class Slow(FakeSqs):
+        def delete_message(self, *, QueueUrl: str, ReceiptHandle: str) -> None:  # noqa: N803
+            release.wait()
+
+    monkeypatch.setattr("heymoa.infrastructure.workers.queue_consumer.RETURN_TIMEOUT_SECONDS", 0.05)
+    handler = Handler()
+    handler.gate("a").set()
+    metrics = Metrics()
+
+    try:
+        async with running(
+            Slow(_body("a")), handler, LimitedSingleFlight(2), observer=metrics.observer
+        ):
+            await _until(lambda: metrics.sums("heymoa.queue.message"))
+        counted = metrics.sums("heymoa.queue.message")
+    finally:
+        release.set()
+
+    assert counted == {_outcome("delete_failed", "handled"): 1}
+
+
+async def test_되돌리기가_시간을_넘기면_되돌리지_못한_것으로_셉니다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    release = threading.Event()
+
+    class Slow(FakeSqs):
+        def change_message_visibility(self, **kwargs: Any) -> None:
+            if kwargs["VisibilityTimeout"] == 0:
+                release.wait()
+
+    monkeypatch.setattr("heymoa.infrastructure.workers.queue_consumer.RETURN_TIMEOUT_SECONDS", 0.05)
+    client = Slow(_body("a"))
+    handler = Handler()
+    metrics = Metrics()
+
+    try:
+        async with running(client, handler, LimitedSingleFlight(1), observer=metrics.observer):
+            await _until(lambda: handler.entered)
+        await _until(lambda: metrics.sums("heymoa.queue.message"))
+        counted = metrics.sums("heymoa.queue.message")
+    finally:
+        release.set()
+
+    assert counted == {_outcome("return_failed", "shutdown"): 1}
