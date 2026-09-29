@@ -9,7 +9,7 @@ async인 이유는 `AsyncPostgresSaver`가 만들 때 실행 중인 루프를 �
 
 import asyncio
 import logging
-from collections.abc import AsyncGenerator, Callable, Mapping
+from collections.abc import AsyncGenerator, Callable, Coroutine, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from typing import Any
@@ -72,6 +72,7 @@ from heymoa.infrastructure.llm.startup import (
 )
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.observability.database_pool import DatabasePoolObserver
+from heymoa.infrastructure.observability.tasks import report_task_exit
 from heymoa.infrastructure.persistence.checkpoints import (
     create_checkpoint_pool,
     create_checkpointer,
@@ -202,13 +203,16 @@ async def container(
                 tokenizer,
                 models,
             ),
+            "live-dispatch",
         )
         indexer = _start_live_dispatch(
-            resolved.runtime, lambda: live_index(resolved, policy, engine, server, models)
+            resolved.runtime,
+            lambda: live_index(resolved, policy, engine, server, models),
+            "live-index",
         )
         if resolved.runtime.queue_consumer_enabled:
-            queue = asyncio.create_task(queue_consumer(resolved, engine).run())
-            sweep = asyncio.create_task(deleted_note_sweep(engine).run())
+            queue = _spawn(queue_consumer(resolved, engine).run(), "queue")
+            sweep = _spawn(deleted_note_sweep(engine).run(), "deleted-note-sweep")
         if resolved.runtime.analysis_consumer_enabled:
             if meeting_request is None:
                 raise ValueError("분석 큐를 켜려면 요청 스키마가 필요합니다")
@@ -220,7 +224,7 @@ async def container(
                 assembled.analysis_slots,
                 lambda body: parse(body, origins),
             )
-            analysis = asyncio.create_task(consumer.run())
+            analysis = _spawn(consumer.run(), "analysis-queue")
             assembled = replace(assembled, stop_intake=consumer.stop)
         yield assembled
     finally:
@@ -248,12 +252,13 @@ def _start_prompt_audit(
     """
     if not settings.tracing_enabled:
         return None
-    return asyncio.create_task(
+    return _spawn(
         drift.watch(
             ProductionPrompts(policies.prompt_fetch),
             fallbacks,
             policies.prompt_fetch.audit_interval_seconds,
-        )
+        ),
+        "prompt-audit",
     )
 
 
@@ -270,11 +275,19 @@ def build_models(settings: Settings, policies: Policies) -> ModelRegistry:
 def _start_live_dispatch(
     settings: RuntimeSettings,
     factory: Callable[[], _Worker],
+    name: str,
 ) -> asyncio.Task[None] | None:
     """실시간 lane 이 꺼져 있으면 색인 작업도 안 돕니다 — 색인을 읽는 쪽이 없습니다."""
     if not settings.live_context_enabled:
         return None
-    return asyncio.create_task(factory().run())
+    return _spawn(factory().run(), name)
+
+
+def _spawn(work: Coroutine[Any, Any, None], name: str) -> asyncio.Task[None]:
+    """백그라운드 작업을 띄우고, 죽으면 종료를 기다리지 않고 그 순간 한 줄을 남깁니다."""
+    task = asyncio.create_task(work, name=name)
+    task.add_done_callback(report_task_exit)
+    return task
 
 
 async def _stop_workers(
@@ -304,8 +317,8 @@ async def _stop_background(*tasks: asyncio.Task[None] | None) -> None:
             await task
         except asyncio.CancelledError:
             pass
-        except Exception as error:  # noqa: BLE001
-            logger.error(
+        except Exception as error:  # noqa: BLE001 — 죽은 순간 `report_task_exit` 가 이미 ERROR 로 남겼습니다
+            logger.debug(
                 "background task 종료를 회수했습니다: error_type=%s",
                 type(error).__name__,
             )
