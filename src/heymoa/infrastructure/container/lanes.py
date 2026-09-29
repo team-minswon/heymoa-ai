@@ -143,7 +143,6 @@ def live_dispatch(
         JsonApplyRequestWriter(),
         progress,
         tokenizer,
-        PgSingleFlight(engine),
         PgTranscriptUnits(session_factory),
         index,
         judge=judge,
@@ -187,7 +186,6 @@ def live_index(
         HttpLiveClient(server, policies.live.max_context_segments),
         progress,
         index,
-        running=PgSingleFlight(engine),
         lane=policies.lane,
         deleted_notes=PgDeletedNotes(session_factory),
         relations=_relations(

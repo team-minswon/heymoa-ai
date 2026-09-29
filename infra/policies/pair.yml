@@ -43,6 +43,8 @@ live:
   model_timeout_seconds: 60.0
   judge_timeout_seconds: 10.0
   relation_timeout_seconds: 30.0
+  # 열린 시도를 죽은 태스크의 것으로 보는 나이입니다. 위 마감의 합(100초)에 서버 왕복을 더해도 남게 둡니다.
+  attempt_stale_seconds: 180.0
   # 끝난 회의의 남은 관계 도착을 색인 작업이 한 주기에 몇 번 묻나입니다(한 번에 max_arrivals).
   relation_catchup_rounds: 2
   # 색인 작업이 한 회의에 한 주기 동안 채우는 임베딩입니다.

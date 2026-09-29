@@ -28,7 +28,7 @@ class DatabasePolicy(BaseModel):
     DB 가 버틸 연결 수 안에 들어야 합니다(`docs/design/serving.md`)."""
 
     live_share: int = Field(gt=0)
-    """실시간 lane 의 연결 수입니다. cycle 은 회의 임대를 짧은 쿼리로 잡고 놓아 연결을 쥐지 않으므로
+    """실시간 lane 의 연결 수입니다. cycle 은 회의당 열린 시도를 짧은 쿼리로 열고 닫아 연결을 쥐지 않으므로
     동시 cycle 수가 아니라 짧은 쿼리가 겹치는 정도로 잡습니다."""
 
     analysis_share: int = Field(ge=2)
@@ -83,7 +83,7 @@ class LiveLanePolicy(BaseModel):
 
     max_concurrency: int = Field(gt=0)
     """태스크 하나가 동시에 끄는 회의 수입니다. **회의 수이지 커넥션 수가 아닙니다** — cycle 은
-    회의 임대를 짧은 쿼리로 잡고 놓아 연결을 쥐지 않고, 시간의 대부분은 모델 호출입니다. 그래서
+    열린 시도를 짧은 쿼리로 열고 닫아 연결을 쥐지 않고, 시간의 대부분은 모델 호출입니다. 그래서
     상한은 DB 몫이 아니라 게이트웨이가 받는 동시 호출로 정합니다."""
 
     gate: BatchGatePolicy
@@ -107,6 +107,11 @@ class LiveLanePolicy(BaseModel):
     model_timeout_seconds: float = Field(gt=0)
     """분류 호출 하나의 상한입니다. 마감은 호출에만 걸고 쓰기는 끝까지 갑니다.
     처리 지연 목표 p95 15 초는 지표이지 이 값이 아닙니다 — ADR 2026-09-28."""
+
+    attempt_stale_seconds: float = Field(gt=0)
+    """열린 시도가 이보다 오래되면 연 태스크가 죽은 것으로 보고 회수합니다. **한 cycle 의 호출
+    마감(분류·판정·관계)을 다 덮게 둡니다.** cycle 이 이보다 길면 살아 있는 태스크의 시도를 남이
+    회수합니다. 대가는 죽은 태스크의 회의가 이만큼 늦게 이어지는 것입니다."""
 
     relation_timeout_seconds: float = Field(gt=0)
     """한 cycle 의 관계 판정 전체의 상한입니다. 도착 명제마다 판정 호출이 하나라 한 호출보다

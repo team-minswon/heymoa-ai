@@ -131,3 +131,24 @@ async def test_관계_단계는_답하지_않는_이력_서버를_끝없이_기�
         report = await _service(runs=runs, relations=stage, lane=lane).tick()
 
     assert report.notes[0].relation_error_type == "TimeoutError"
+
+
+class _WatchingClose(FakeLiveProgressRepository):
+    """관계 판정을 기록할 때 이 cycle 의 시도가 아직 열려 있었나를 남깁니다."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.open_while_judging: list[bool] = []
+
+    async def record_judged_propositions(self, note_id: Tsid, propositions: Sequence[str]) -> None:
+        self.open_while_judging.append(self.open_attempt(note_id) is not None)
+        await super().record_judged_propositions(note_id, propositions)
+
+
+async def test_시도는_관계_단계까지_마친_뒤에_닫습니다() -> None:
+    """먼저 닫으면 다른 태스크가 다음 시도를 열어 같은 회의의 관계를 겹쳐 묻습니다."""
+    repository = _WatchingClose()
+
+    await _judged_cycle(repository).tick()
+
+    assert repository.open_while_judging == [True]

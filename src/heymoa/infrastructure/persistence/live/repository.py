@@ -23,10 +23,10 @@ from heymoa.infrastructure.persistence.live.rows import (
     LiveContextProgressRecord,
 )
 from heymoa.infrastructure.persistence.live.statements import (
-    attempt_row,
     boundary_upsert_statement,
     ensure_progress_statement,
     lane_upsert_statement,
+    open_attempt_statement,
     to_attempt,
     to_progress,
 )
@@ -254,12 +254,13 @@ class PgLiveProgressRepository(LiveProgressRepository, LiveIndexProgress, Relati
             rows = (await session.scalars(statement)).all()
         return tuple(sorted((to_attempt(row) for row in rows), key=lambda a: a.from_sequence))
 
-    async def save_started(self, attempt: Attempt) -> None:
+    async def save_started(self, attempt: Attempt) -> bool:
         if attempt.status is not AttemptStatus.STARTED:
             raise ValueError("STARTED 시도만 세울 수 있습니다")
         async with self._session_factory() as session, session.begin():
             await session.execute(ensure_progress_statement(attempt.note_id))
-            session.add(attempt_row(attempt, self._clock()))
+            opened = await session.scalar(open_attempt_statement(attempt, self._clock()))
+        return opened is not None
 
     async def record_processed(self, attempt: Attempt) -> None:
         if attempt.status is not AttemptStatus.PROCESSED:
@@ -294,16 +295,27 @@ class PgLiveProgressRepository(LiveProgressRepository, LiveIndexProgress, Relati
             for note_id, boundary, processed_at in rows
         )
 
-    async def mark_indexed(self, note_id: Tsid, processed_at: datetime) -> None:
+    async def mark_indexed(self, note_id: Tsid, processed_at: datetime) -> bool:
         progress = LiveContextProgressRecord
         async with self._session_factory() as session, session.begin():
-            await session.execute(
+            marked = await session.scalar(
                 update(progress)
                 .where(
                     progress.note_id == str(note_id),
                     or_(progress.indexed_at.is_(None), progress.indexed_at < processed_at),
                 )
                 .values(indexed_at=processed_at)
+                .returning(progress.note_id)
+            )
+        return marked is not None
+
+    async def unmark_indexed(self, note_id: Tsid, processed_at: datetime) -> None:
+        progress = LiveContextProgressRecord
+        async with self._session_factory() as session, session.begin():
+            await session.execute(
+                update(progress)
+                .where(progress.note_id == str(note_id), progress.indexed_at == processed_at)
+                .values(indexed_at=None)
             )
 
     async def record_failed(self, attempt: Attempt, *, advance_watermark: bool) -> None:
@@ -334,7 +346,9 @@ def _state_query(
     )
     return (
         select(
-            LiveContextProgressRecord, LiveContextAttemptRecord, waiting_due.label("waiting_due")
+            LiveContextProgressRecord,
+            LiveContextAttemptRecord,
+            waiting_due.label("waiting_due"),
         )
         .select_from(LiveContextProgressRecord)
         .outerjoin(
@@ -345,7 +359,9 @@ def _state_query(
 
 
 def _to_state(
-    progress: LiveContextProgressRecord, attempt: LiveContextAttemptRecord | None, waiting_due: bool
+    progress: LiveContextProgressRecord,
+    attempt: LiveContextAttemptRecord | None,
+    waiting_due: bool,
 ) -> LiveNoteState:
     return LiveNoteState(
         to_progress(progress), None if attempt is None else to_attempt(attempt), waiting_due

@@ -344,3 +344,58 @@ async def test_진행_상태에_판정받은_명제가_실린다(repository: Rep
 
     assert state.progress is not None
     assert state.progress.relation_judged == frozenset({"01JEEEEEEEEEE"})
+
+
+async def test_회의에_열린_시도가_있으면_새_시도를_열지_않는다(
+    repository: RepositoryFixture,
+) -> None:
+    """회의당 열린 시도 하나가 겹침 막이입니다. 다른 태스크는 여기서 멈춥니다."""
+    store, _ = repository
+    assert await store.save_started(_attempt())
+
+    assert await store.save_started(Attempt(RUN_2, NOTE, 1, 1)) is False
+
+
+async def test_시도를_닫으면_다음_시도를_연다(repository: RepositoryFixture) -> None:
+    store, _ = repository
+    await store.save_started(_attempt())
+    await store.record_processed(_attempt().as_processed())
+
+    assert await store.save_started(Attempt(RUN_2, NOTE, 2, 2)) is True
+
+
+async def test_열린_시도는_연_시각과_함께_읽힌다(repository: RepositoryFixture) -> None:
+    """오래됐는지로 죽은 태스크의 시도를 가립니다."""
+    store, _ = repository
+    await store.save_started(_attempt())
+
+    state = await store.load_state(NOTE)
+
+    assert state.attempt is not None and state.attempt.started_at is not None
+
+
+async def test_색인_표시는_먼저_한_쪽만_한다(repository: RepositoryFixture) -> None:
+    """표시가 색인 작업의 겹침 막이입니다."""
+    store, _ = repository
+    await store.save_boundary(NOTE, 3)
+    await store.save_started(_attempt())
+    await store.record_processed(_attempt().as_processed())
+    (due,) = await store.find_unindexed_notes(8)
+
+    first = await store.mark_indexed(NOTE, due.processed_at)
+    second = await store.mark_indexed(NOTE, due.processed_at)
+
+    assert (first, second) == (True, False)
+
+
+async def test_표시를_되돌리면_다시_든다(repository: RepositoryFixture) -> None:
+    store, _ = repository
+    await store.save_boundary(NOTE, 3)
+    await store.save_started(_attempt())
+    await store.record_processed(_attempt().as_processed())
+    (due,) = await store.find_unindexed_notes(8)
+    await store.mark_indexed(NOTE, due.processed_at)
+
+    await store.unmark_indexed(NOTE, due.processed_at)
+
+    assert [note.note_id for note in await store.find_unindexed_notes(8)] == [NOTE]

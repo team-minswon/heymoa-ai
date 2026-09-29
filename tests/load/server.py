@@ -189,8 +189,11 @@ class LoadClassifier(ContextClassifier):
         self._vectors = vectors
         self._rng = rng
         self._fake = FakeClassifier(create_every=1)
+        self.asked: list[tuple[int, int, int]] = []
+        """모델을 부른 배치입니다(회의, 첫 줄, 끝 줄). 프로세스끼리 겹쳐 부른 것을 셉니다."""
 
     async def classify(self, snapshot: LiveSnapshot, *, run_key: str) -> ClassificationResult:
+        self.asked.append((snapshot.note_id.number, snapshot.from_sequence, snapshot.to_sequence))
         query = " ".join(line.text for line in snapshot.batch)
         embedding = tuple(await self._vectors.aembed_query(query))
         await self._index.measure_axes(ShortlistProbe(snapshot.note_id, query, embedding))

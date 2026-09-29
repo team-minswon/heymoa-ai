@@ -130,7 +130,7 @@ class AttemptExecutor:
         timings: DispatchTimings,
         *,
         judged: frozenset[str],
-    ) -> DispatchExecutionReport:
+    ) -> DispatchExecutionReport | None:
         """새 배치를 스냅샷부터 적용까지 돌립니다.
 
         Args:
@@ -138,10 +138,12 @@ class AttemptExecutor:
 
         Returns:
             시도 상태·lane 상태·실패 유형·선별 요약을 묶은 보고서. 결과 불명이면 시도를
-            열어 둔 채 `STARTED` 로 보고하고 다음 tick 이 서버에 되묻습니다.
+            열어 둔 채 `STARTED` 로 보고하고 다음 tick 이 서버에 되묻습니다. 그 회의에 이미
+            열린 시도가 있으면(다른 태스크가 처리 중) 아무것도 안 하고 `None` 입니다.
         """
         opened = self._monotonic()
-        await self._repository.save_started(attempt)
+        if not await self._repository.save_started(attempt):
+            return None
         try:
             snapshot = await self._load_snapshot(attempt, expected, timings)
             classified = await self._screen(
@@ -221,14 +223,20 @@ class AttemptExecutor:
         timings: DispatchTimings,
         judged: frozenset[str],
     ) -> DispatchExecutionReport:
-        status = await self._log.applied(attempt, result, classified.record)
+        """적용된 배치의 부가 기록을 마친 **뒤에** 시도를 닫습니다.
+
+        열린 시도가 겹침 막이라, 먼저 닫으면 다른 태스크가 다음 시도를 열어 같은 회의의 관계를 겹쳐
+        묻습니다. 부가 기록 도중 죽으면 시도가 열린 채 남고, 회수가 서버 결과로 닫습니다 — 그 배치의
+        관계는 판정받은 것으로 안 적혀 다음 cycle 의 도착으로 다시 듭니다.
+        """
         unit_record_failure = relation_failure = relations = None
-        if status is AttemptStatus.PROCESSED:
+        if result.status.is_applied:
             with timings.measure("unit_record_ms", self._monotonic):
                 unit_record_failure = await self._record_batch(snapshot, attempt)
             relations, relation_failure = await self._run_relations(
                 snapshot, classified.result, judged
             )
+        status = await self._log.applied(attempt, result, classified.record)
         return DispatchExecutionReport(
             status,
             error_type=_rejection(result),

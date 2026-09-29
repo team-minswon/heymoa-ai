@@ -11,7 +11,6 @@ from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.live.source import LiveSource
 from heymoa.application.interfaces.proposal_index import EmbeddingFill, ProposalIndex
 from heymoa.application.dto.live.proposal import Proposal
-from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.interfaces.transcript_units import BatchUnit, TranscriptUnits
 from heymoa.application.policies.runtime import LiveLanePolicy
 from tests.doubles.ports import Deleted
@@ -187,7 +186,6 @@ def _service(
     clock: Callable[[], datetime] | None = None,
     monotonic: Callable[[], float] | None = None,
     run_keys: _RunKeys | None = None,
-    running: SingleFlight | None = None,
     units: TranscriptUnits | None = None,
     index: ProposalIndex | None = None,
     judge: PropositionJudge | None = None,
@@ -205,7 +203,6 @@ def _service(
         writer or FakeApplyRequestWriter(PAYLOAD),
         repository or FakeLiveProgressRepository(),
         _Tokenizer(),
-        running or Running(),
         units or _RecordingUnits(),
         index or _RecordingIndex(),
         judge=judge,

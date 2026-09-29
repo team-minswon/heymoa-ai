@@ -1,7 +1,7 @@
-"""lane 의 동시 실행 상한과 회의 겹침 장치가 조립에서 어떻게 서는가.
+"""lane 의 동시 실행 상한이 조립에서 어떻게 서는가.
 
-실시간 cycle 은 연결을 쥐지 않는 임대를 쓰므로 상한이 연결 몫에 묶이지 않습니다. 분석은 아직
-잠금이 연결을 쥐어 몫의 절반으로 자릅니다.
+실시간 cycle 은 겹침을 열린 시도 하나로 막아 연결을 쥐지 않으므로 상한이 연결 몫에 묶이지 않습니다.
+분석은 아직 잠금이 연결을 쥐어 몫의 절반으로 자릅니다.
 """
 
 import dataclasses
@@ -72,3 +72,28 @@ def test_분석_동시_실행은_분석_몫의_절반입니다() -> None:
     running = build_analysis_running(engine, database)
 
     assert int(cast(Any, running)._capacity.total_tokens) == 3
+
+
+def test_열린_시도의_회수_나이는_정책에서_옵니다() -> None:
+    lane = POLICIES.lane.model_copy(update={"attempt_stale_seconds": 123.0})
+    settings = Settings(
+        database=DatabaseSettings(DATABASE_URL="postgresql+psycopg://x:y@localhost:5432/z"),
+        llm=LlmSettings(LLM_API_KEY="k"),
+        server=ServerSettings(SERVER_BASE_URL="http://server:8080", INTERNAL_API_TOKEN=TOKEN),
+        runtime=RuntimeSettings(),
+        observability=ObservabilitySettings(),
+        stream=StreamSettings(),
+    )
+    policies = dataclasses.replace(POLICIES, lane=lane)
+    engine = create_engine(settings.database.url, settings.database, policies.database)
+    worker = live_dispatch(
+        settings,
+        policies,
+        engine,
+        httpx.AsyncClient(),
+        *(cast(Any, None),) * 3,
+        embeddings=cast(Any, None),
+        judge_client=None,
+    )
+
+    assert cast(Any, worker)._service._stale_after.total_seconds() == 123.0

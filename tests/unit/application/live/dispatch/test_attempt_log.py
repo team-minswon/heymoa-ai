@@ -299,16 +299,6 @@ async def test_선_lane은_note_외부호출을_하지_않습니다(lane_status:
     assert report.notes[0].lane_status is lane_status
 
 
-async def test_lock을_못_잡으면_note_외부호출을_하지_않습니다() -> None:
-    source = FakeLiveSource((_discovery(),), {NOTE: _page()})
-    runs = _ScriptedRuns()
-
-    report = await _service(source=source, runs=runs, running=Running(taken=True)).tick()
-
-    assert (source.segment_calls, runs.snapshot_calls) == ([], [])
-    assert report.notes[0].lock_missed is True
-
-
 async def test_스냅샷이_먼저_종료를_알리면_분류_전에_경계를_저장합니다() -> None:
     repository = FakeLiveProgressRepository()
     runs = _ScriptedRuns(

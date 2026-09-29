@@ -1,5 +1,5 @@
-from dataclasses import dataclass, replace
-from datetime import datetime
+from dataclasses import dataclass, field, replace
+from datetime import datetime, timedelta
 
 from heymoa.application.dto.json_value import JsonValue
 from heymoa.application.identifiers.tsid import Tsid
@@ -43,6 +43,7 @@ class Attempt:
         record: 이 주기에 모델에게 보여 준 것과 거기서 나온 변경입니다(`CycleRecord`).
             관측만 하는 부가물이라 조립이 실패해도 시도는 그대로 섭니다.
         next_attempt_at: 대기 칸으로 옮긴 구간을 다시 들 시각입니다. `FAILED` 에만 있습니다.
+        started_at: 로그에 세운 시각입니다. 아직 안 세운 시도는 비어 있습니다.
     """
 
     run_key: Tsid
@@ -54,6 +55,12 @@ class Attempt:
     failure: str | None = None
     record: dict[str, JsonValue] | None = None
     next_attempt_at: datetime | None = None
+    started_at: datetime | None = field(default=None, compare=False)
+    """관측한 시각이라 같은 시도인지 가를 때는 보지 않습니다."""
+
+    def is_stale(self, now: datetime, limit: timedelta) -> bool:
+        """열린 채 `limit` 보다 오래됐나입니다. 그러면 연 태스크가 죽은 것으로 보고 회수합니다."""
+        return self.started_at is not None and now - self.started_at >= limit
 
     def __post_init__(self) -> None:
         if self.from_sequence < 0 or self.to_sequence < self.from_sequence:
@@ -99,6 +106,7 @@ class LiveNoteState:
 
     progress: LiveProgress | None
     attempt: Attempt | None
-    """`STARTED` 로 남은 시도입니다. 프로세스가 도중에 죽은 자리라 서버에 결과를 되묻습니다."""
+    """`STARTED` 로 남은 시도입니다. 회의당 하나라 곧 겹침 막이입니다 — 다른 태스크가 처리 중이거나,
+    오래됐으면(`Attempt.is_stale`) 그 태스크가 죽은 자리라 서버에 결과를 되묻습니다."""
     waiting_due: bool = False
     """다시 들 시각이 지난 대기 칸이 있습니다. 잠그기 전에 거를 때 재처리를 막지 않으려고 봅니다."""

@@ -73,17 +73,26 @@ def ensure_progress_statement(note_id: Tsid) -> Insert:
     )
 
 
-def attempt_row(attempt: Attempt, started_at: datetime) -> LiveContextAttemptRecord:
-    return LiveContextAttemptRecord(
-        run_key=str(attempt.run_key),
-        note_id=str(attempt.note_id),
-        from_sequence=attempt.from_sequence,
-        to_sequence=attempt.to_sequence,
-        status=attempt.status.value,
-        delivery_count=attempt.delivery_count,
-        failure=attempt.failure,
-        record=attempt.record,
-        started_at=started_at,
+def open_attempt_statement(attempt: Attempt, started_at: datetime) -> ReturningInsert[tuple[str]]:
+    """시도를 엽니다. 회의에 이미 열린 시도가 있으면(`ix_live_context_attempts_open`) 아무것도 안 넣습니다."""
+    return (
+        insert(LiveContextAttemptRecord)
+        .values(
+            run_key=str(attempt.run_key),
+            note_id=str(attempt.note_id),
+            from_sequence=attempt.from_sequence,
+            to_sequence=attempt.to_sequence,
+            status=attempt.status.value,
+            delivery_count=attempt.delivery_count,
+            failure=attempt.failure,
+            record=attempt.record,
+            started_at=started_at,
+        )
+        .on_conflict_do_nothing(
+            index_elements=[LiveContextAttemptRecord.note_id],
+            index_where=LiveContextAttemptRecord.status == AttemptStatus.STARTED.value,
+        )
+        .returning(LiveContextAttemptRecord.run_key)
     )
 
 
@@ -108,4 +117,5 @@ def to_attempt(row: LiveContextAttemptRecord) -> Attempt:
         delivery_count=row.delivery_count,
         failure=row.failure,
         next_attempt_at=row.next_attempt_at,
+        started_at=row.started_at,
     )

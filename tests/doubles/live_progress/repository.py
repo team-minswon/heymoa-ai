@@ -17,6 +17,8 @@ from heymoa.domain.value_objects.live_dispatch import (
     next_watermark,
 )
 
+_LONG_AGO = datetime(2000, 1, 1, tzinfo=UTC)
+
 
 class FakeLiveProgressRepository(LiveProgressRepository, LiveIndexProgress, RelationArrivals):
     def __init__(
@@ -38,7 +40,10 @@ class FakeLiveProgressRepository(LiveProgressRepository, LiveIndexProgress, Rela
         for note_id, attempt in (attempts or {}).items():
             if note_id != attempt.note_id or attempt.status is not AttemptStatus.STARTED:
                 raise ValueError("attempt fixture 는 그 note 의 STARTED 시도여야 합니다")
-            self.log.append(attempt)
+            # 넘겨받은 열린 시도는 죽은 태스크가 남긴 것입니다. 시작 시각을 모르면 아주 오래전으로 둡니다.
+            self.log.append(
+                attempt if attempt.started_at else replace(attempt, started_at=_LONG_AGO)
+            )
             self.progress.setdefault(note_id, LiveProgress(note_id, 0, None))
 
     async def load_progress(self, note_id: Tsid) -> LiveProgress | None:
@@ -185,13 +190,16 @@ class FakeLiveProgressRepository(LiveProgressRepository, LiveIndexProgress, Rela
             and item.next_attempt_at <= now
         )
 
-    async def save_started(self, attempt: Attempt) -> None:
+    async def save_started(self, attempt: Attempt) -> bool:
         if attempt.status is not AttemptStatus.STARTED:
             raise ValueError("STARTED 시도만 세울 수 있습니다")
         if self.find(attempt.run_key) is not None:
             raise ValueError("run key 는 중복될 수 없습니다")
         self.progress.setdefault(attempt.note_id, LiveProgress(attempt.note_id, 0, None))
-        self.log.append(attempt)
+        if self.open_attempt(attempt.note_id) is not None:
+            return False
+        self.log.append(replace(attempt, started_at=self.now))
+        return True
 
     async def record_processed(self, attempt: Attempt) -> None:
         if attempt.status is not AttemptStatus.PROCESSED:
@@ -215,9 +223,15 @@ class FakeLiveProgressRepository(LiveProgressRepository, LiveIndexProgress, Rela
         ]
         return tuple(sorted(due, key=lambda note: note.processed_at)[:limit])
 
-    async def mark_indexed(self, note_id: Tsid, processed_at: datetime) -> None:
+    async def mark_indexed(self, note_id: Tsid, processed_at: datetime) -> bool:
         if note_id not in self.indexed_at or self.indexed_at[note_id] < processed_at:
             self.indexed_at[note_id] = processed_at
+            return True
+        return False
+
+    async def unmark_indexed(self, note_id: Tsid, processed_at: datetime) -> None:
+        if self.indexed_at.get(note_id) == processed_at:
+            del self.indexed_at[note_id]
 
     async def record_failed(self, attempt: Attempt, *, advance_watermark: bool) -> None:
         if attempt.status is not AttemptStatus.FAILED:

@@ -18,7 +18,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -226,6 +226,10 @@ def summarize(out: Path, processes: int, warmup: float, seconds: float) -> dict[
         "dbPlaces": _merge_places(db),
         "poolWait": [item["poolWaitMs"] for item in db],
         "index": [item["index"] for item in db],
+        "openConflictsPerSecond": round(sum(item["openConflicts"] for item in db) / seconds, 3),
+        "duplicateModelCalls": _duplicates(
+            [tuple(call) for item in db for call in item["modelCalls"]]
+        ),
         "relationEvents": [item["relationEvents"] for item in db],
         "cyclesPerSecond": round(cycles / window, 3),
         "processedPerSecond": round(processed / window, 3),
@@ -253,6 +257,12 @@ def summarize(out: Path, processes: int, warmup: float, seconds: float) -> dict[
     }
 
 
+def _duplicates(calls: list[tuple[int, ...]]) -> int:
+    """같은 배치(회의·첫 줄·끝 줄)로 모델을 두 번 이상 부른 수입니다. 실패 없는 실행에서는 겹침입니다."""
+    counts = Counter(calls)
+    return sum(count - 1 for count in counts.values() if count > 1)
+
+
 def _merge_places(db: list[dict[str, Any]]) -> dict[str, dict[str, float]]:
     """프로세스별 쿼리 자리를 합칩니다. p95 는 프로세스 중 큰 값입니다."""
     merged: dict[str, dict[str, float]] = {}
@@ -273,7 +283,7 @@ def _started_at(out: Path) -> float:
 def _table(summaries: list[dict[str, Any]]) -> str:
     head = (
         "| N | cycle/s | 적용/s | PG 연결 최대 | PG 연결 평균 | 태스크당 풀 최대 | 태스크당 풀 평균 "
-        "| lock_missed/s | cycle 간격 p50 | p95 | 체감 p50 | p95 | 풀 대기 타임아웃 "
+        "| 처리 중이라 건너뜀/s | cycle 간격 p50 | p95 | 체감 p50 | p95 | 풀 대기 타임아웃 "
         "| idle in tx 평균 | 메모리 최대 MiB |"
     )
     lines = [head, "|" + "---|" * 15]

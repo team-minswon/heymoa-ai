@@ -42,7 +42,6 @@ from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.persistence.deleted_notes import PgDeletedNotes
 from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
 from heymoa.infrastructure.persistence.live import PgLiveProgressRepository
-from heymoa.infrastructure.persistence.locks import PgSingleFlight
 from heymoa.infrastructure.persistence.search import PgProposalIndex, PgTranscriptUnits
 from heymoa.infrastructure.policies.loading import Policies, load_policies
 from heymoa.infrastructure.server.relation_ledger import HttpRelationLedger
@@ -199,6 +198,8 @@ class _DbClock:
         self.by_place: dict[str, list[float]] = collections.defaultdict(list)
         self.pool_waits: list[float] = []
         self.others: collections.Counter[str] = collections.Counter()
+        self.open_conflicts = 0
+        """시도를 열려다 그 회의에 이미 열린 시도가 있어 아무것도 안 넣은 수입니다."""
         sync = engine.sync_engine
         event.listen(sync, "before_cursor_execute", self._before)
         event.listen(sync, "after_cursor_execute", self._after)
@@ -221,6 +222,8 @@ class _DbClock:
         elapsed = (time.perf_counter() - conn.info["load_started"].pop()) * 1000
         place = _place_of(statement)
         self.by_place[place].append(elapsed)
+        if place == "attempt_start" and cursor.rowcount == 0:
+            self.open_conflicts += 1
         if place == "other":
             self.others[" ".join(statement.split())[:80]] += 1
 
@@ -235,6 +238,7 @@ class _DbClock:
                 for place, values in sorted(self.by_place.items())
             },
             "poolWaitMs": _spread(self.pool_waits),
+            "openConflicts": self.open_conflicts,
             "others": dict(self.others.most_common(10)),
         }
 
@@ -300,21 +304,21 @@ def _service(
     server: LoadServer,
     rng: random.Random,
     events: LoadRelationEvents | None,
-) -> LiveDispatchService:
+) -> tuple[LiveDispatchService, LoadClassifier]:
     """`container/lanes.py` 의 `live_dispatch` 와 같은 조립입니다. 서버·모델 자리만 대역입니다."""
     policies = load_policies()
     lane = policies.lane
     session_factory = create_session_factory(engine)
     vectors = LoadVectors()
     index = PgProposalIndex(session_factory, vectors, policies.indexing.revival_batches)
-    return LiveDispatchService(
+    classifier = LoadClassifier(index, vectors, rng)
+    service = LiveDispatchService(
         server,
         server,
-        LoadClassifier(index, vectors, rng),
+        classifier,
         server.writer,
         PgLiveProgressRepository(session_factory),
         TiktokenCodec(),
-        PgSingleFlight(engine),
         PgTranscriptUnits(session_factory),
         index,
         judge=LoadJudge(),
@@ -329,6 +333,7 @@ def _service(
         if events is None
         else _relations(policies, PgLiveProgressRepository(session_factory), index, events, rng),
     )
+    return service, classifier
 
 
 def _index_worker(
@@ -347,7 +352,6 @@ def _index_worker(
         server,
         progress,
         index,
-        running=PgSingleFlight(engine),
         lane=policies.lane,
         deleted_notes=PgDeletedNotes(session_factory),
         relations=None if events is None else _relations(policies, progress, index, events, rng),
@@ -406,8 +410,9 @@ async def _run(args: argparse.Namespace) -> None:
     ):
         recorder = _Recorder(cycles)
         rng = random.Random(args.index)
+        service, classifier = _service(engine, server, rng, events)
         worker = LiveDispatchWorker(
-            _service(engine, server, rng, events),
+            service,
             recorder,
             interval_seconds=policies.lane.poll_interval_seconds,
         )
@@ -432,6 +437,7 @@ async def _run(args: argparse.Namespace) -> None:
             "relationsJudged": indexing.relations_judged,
             "failures": dict(indexing.failures),
         },
+        "modelCalls": classifier.asked,
         "relationEvents": None
         if events is None
         else {"fullReads": events.gets, "appends": events.posts},

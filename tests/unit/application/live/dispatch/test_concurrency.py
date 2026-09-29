@@ -5,10 +5,10 @@ from tests.unit.application.live.dispatch.data import *
 from tests.unit.application.live.dispatch.fakes import *
 
 import logging
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
 
 import anyio
+
+from heymoa.application.dto.live.dispatch import LiveNoteState
 
 OTHER = parse_tsid("0K9GVJT2C4Q2B")
 
@@ -56,18 +56,16 @@ async def test_회의_둘은_서로를_기다리지_않고_같이_돕니다() ->
     assert [note.error_type for note in report.notes] == [None, None]
 
 
-async def test_동시_실행_상한을_넘으면_lock_밖에서_기다립니다() -> None:
-    """회의 하나가 lock 연결을 cycle 내내 쥐므로 줄은 lock 을 잡기 전에 서야 합니다."""
-    claims: list[str] = []
+async def test_동시_실행_상한을_넘은_회의는_상태를_읽기_전에_기다립니다() -> None:
+    """상한은 회의 단위입니다. 줄 밖에서 먼저 읽으면 기다리는 동안 읽은 상태가 낡습니다."""
+    claims: list[Tsid] = []
     observed: list[int] = []
     released = anyio.Event()
 
-    class _WatchingRunning(Running):
-        @asynccontextmanager
-        async def claim(self, key: str) -> AsyncIterator[bool]:
-            claims.append(key)
-            async with super().claim(key) as claimed:
-                yield claimed
+    class _WatchingRepository(FakeLiveProgressRepository):
+        async def load_state(self, note_id: Tsid) -> LiveNoteState:
+            claims.append(note_id)
+            return await super().load_state(note_id)
 
     class _Slow(FakeContextClassifier):
         async def classify(self, snapshot: LiveSnapshot, *, run_key: str) -> ClassificationResult:
@@ -80,7 +78,7 @@ async def test_동시_실행_상한을_넘으면_lock_밖에서_기다립니다(
     service = _service(
         source=_two_meetings(),
         classifier=_Slow(_result()),
-        running=_WatchingRunning(),
+        repository=_WatchingRepository(),
         max_concurrency=1,
         runs=_two_runs(),
         monotonic=_Monotonic(*range(400)),
