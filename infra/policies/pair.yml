@@ -22,7 +22,7 @@ live:
   max_concurrency: 99
   # 관계를 끈 배포의 배치 게이트입니다(2026-09-29 사용자 결정). 관계를 켜는 배포에서 150/30 으로 되돌립니다.
   token_threshold: 300
-  time_threshold_seconds: 40.0
+  time_threshold_seconds: 25.0
   poll_interval_seconds: 1.0
   # 서버 임시 브랜치가 스트림 발행을 넣기 전까지 끕니다. 켜면 폴링은 놓친 이벤트를 줍는 주기로 물러납니다.
   consume_events: false

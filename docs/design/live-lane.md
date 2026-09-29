@@ -160,7 +160,7 @@ lane 이 서는 자리: 인증 → `BLOCKED_AUTH`(재기동으로만 해제), �
 
 | `policies.live` | 무엇 | 기본 |
 |---|---|---|
-| `token_threshold` · `time_threshold_seconds` | 배치 게이트. 관계를 켜는 배포에서는 150 / 30 ([ADR](../decisions/2026-09-29-live-batch-gate-without-relations.md)) | 300 / 40 |
+| `token_threshold` · `time_threshold_seconds` | 배치 게이트. 관계를 켜는 배포에서는 150 / 30 ([ADR](../decisions/2026-09-29-live-batch-gate-without-relations.md)) | 300 / 25 |
 | `consume_events` | 스트림으로 깨어나나. 끄면 `poll_interval_seconds` 폴링만 | 꺼짐(서버 발행 전) |
 | `reconcile_poll_seconds` | 스트림을 켠 뒤 놓친 이벤트를 줍는 주기 | 30 |
 | `delivery_limit` | 한 배치를 pending 에서 `FAILED` 로 옮기는 배달 횟수 | 3 |

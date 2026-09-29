@@ -70,7 +70,7 @@ ARMS: dict[str, dict[str, Any]] = {
         "judge": False,
         "relations": "off",
     },
-    "deploy-after": {"gate": (300, 40.0), "answer_rule": True, "judge": True, "relations": "off"},
+    "deploy-after": {"gate": (300, 25.0), "answer_rule": True, "judge": True, "relations": "off"},
     # 도입 후에서 거름만 끈 조건입니다. 게이트와 거름의 몫을 가릅니다.
     "after-nofilter": {
         "gate": (150, 30.0),
