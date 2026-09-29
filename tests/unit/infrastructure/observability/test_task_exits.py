@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from functools import partial
 
 import pytest
 
@@ -43,5 +44,17 @@ async def test_취소로_멈춘_작업은_안내_한_줄입니다(caplog: pytest
     await asyncio.sleep(0)
     task.cancel()
     await asyncio.gather(task, return_exceptions=True)
+    await asyncio.sleep(0)
+    assert [r.levelno for r in caplog.records] == [logging.INFO]
+
+
+async def test_종료를_요청해_돌아온_작업은_안내_한_줄입니다(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """분석 큐 소비자는 멈추라고 하면 스스로 돌아옵니다. 그것을 경고로 올리면 배포마다 경보입니다."""
+    caplog.set_level(logging.INFO)
+    task = asyncio.create_task(_return(), name="analysis-queue")
+    task.add_done_callback(partial(report_task_exit, stop_requested=lambda: True))
+    await asyncio.gather(task)
     await asyncio.sleep(0)
     assert [r.levelno for r in caplog.records] == [logging.INFO]

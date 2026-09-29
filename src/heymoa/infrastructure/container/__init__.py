@@ -12,6 +12,7 @@ import logging
 from collections.abc import AsyncGenerator, Callable, Coroutine, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
+from functools import partial
 from typing import Any
 
 import httpx
@@ -256,7 +257,7 @@ async def container(
                 assembled.analysis_slots,
                 lambda body: parse(body, origins),
             )
-            analysis = _spawn(consumer.run(), "analysis-queue")
+            analysis = _spawn(consumer.run(), "analysis-queue", stop_requested=consumer.is_stopped)
             assembled = replace(assembled, stop_intake=consumer.stop)
         yield assembled
     finally:
@@ -319,10 +320,15 @@ def _start_live_dispatch(
     return _spawn(factory().run(), name)
 
 
-def _spawn(work: Coroutine[Any, Any, None], name: str) -> asyncio.Task[None]:
+def _spawn(
+    work: Coroutine[Any, Any, None],
+    name: str,
+    *,
+    stop_requested: Callable[[], bool] = lambda: False,
+) -> asyncio.Task[None]:
     """백그라운드 작업을 띄우고, 죽으면 종료를 기다리지 않고 그 순간 한 줄을 남깁니다."""
     task = asyncio.create_task(work, name=name)
-    task.add_done_callback(report_task_exit)
+    task.add_done_callback(partial(report_task_exit, stop_requested=stop_requested))
     return task
 
 

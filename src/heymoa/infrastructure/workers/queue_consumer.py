@@ -71,6 +71,10 @@ class SqsConsumer:
         self._stopped = False
         self._receiving: anyio.CancelScope | None = None
 
+    def is_stopped(self) -> bool:
+        """`stop()` 을 불렀는가입니다. 멈추라고 해서 돌아온 `run()` 을 이상으로 보지 않게 합니다."""
+        return self._stopped
+
     def stop(self) -> None:
         """새 메시지를 더 받지 않습니다. 받던 long poll 은 버리고, 거기로 늦게 온 메시지는 곧바로 되돌립니다.
 
