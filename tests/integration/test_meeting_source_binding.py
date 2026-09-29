@@ -1,12 +1,16 @@
 import json
+from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 
 from heymoa.application.dto.live.dispatch import LiveProgress
+from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequest
 from heymoa.application.dto.meeting_analysis.progress import AnalysisAttempt, AnalysisProgress
-from heymoa.application.identifiers.tsid import Tsid, new_tsid, parse_tsid
+from heymoa.application.dto.meeting_analysis.run import MeetingRunConflictError
+from heymoa.application.identifiers.tsid import Tsid, new_tsid
+from heymoa.application.policies.callback import TrustedOrigins
 from heymoa.application.policies.meeting_analysis import ReadinessWaitPolicy
 from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.application.services.meeting_generation import MeetingGeneration
@@ -16,13 +20,24 @@ from heymoa.infrastructure.persistence.locks import PgSingleFlight
 from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
 from heymoa.infrastructure.persistence.meeting_archive import input_version
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
-from tests.doubles.app import app_with
+from heymoa.presentation.schemas.meeting_analysis import meeting_analysis_request
 from tests.doubles.ports import EmptyProjects, idle_indexing
-from tests.integration import test_meeting_routes as routes
+from tests.integration import test_meeting_analysis_runs as storage
 from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import Model, build
 
-factory = routes.factory
-payload = routes.payload
+factory = storage.factory
+ORIGINS = TrustedOrigins.of(("https://server.test",), "internal-token")
+
+
+@pytest.fixture
+def payload() -> Any:
+    return json.loads(
+        (Path(__file__).parents[1] / "fixtures/meeting_analysis/request.json").read_text()
+    )
+
+
+def _request(payload: Any) -> MeetingAnalysisRequest:
+    return meeting_analysis_request(payload, ORIGINS)
 
 
 class _Progress:
@@ -76,99 +91,75 @@ async def setup(factory: Any, payload: Any) -> Any:
             indexing=idle_indexing(),
             indexing_timeout_seconds=1.0,
         )
-        app = app_with(meeting_analysis=service, origins=("https://server.test",))
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://test"
-        ) as client:
-            yield client, model, callbacks, runs
+        yield service, model, callbacks, runs
 
 
 @pytest.mark.parametrize("target", ["000000000000Z", "0000000000999"])
 async def test_화자_대상_검증을_통과한_원본만_모델에_전달하고_실행에_보관합니다(
     setup: Any, payload: Any, target: str
 ) -> None:
-    client, model, callbacks, runs = setup
+    service, model, callbacks, runs = setup
     payload["inputs"]["read"].update(
         transcriptRevision=None,
         speakerRevision=None,
         speakerSourceRevision=None,
         speakerSourceSegmentIds=[target],
     )
-    accepted = await client.post(routes.URL, json=payload)
-    terminal = await client.post(routes.URL, json=payload)
-    stored = await runs.load(parse_tsid(accepted.json()["runId"]))
+    terminal = await service.execute(_request(payload))
+    stored = await runs.load(terminal.run_id)
     relations = model.sent.get("RelationOutput")
     rendered = json.loads(relations[-1].content) if relations else None
-    result = terminal.json()["regions"][0]
+    [result] = terminal.results
     assert (
-        accepted.status_code,
-        terminal.status_code,
         json.loads(stored.snapshot)["inputs"]["read"].get("speaker_source_segment_ids"),
-        result["status"],
-        (result["error"] or {}).get("code"),
+        None if result.failure is None else result.failure.code,
         None if rendered is None else [u["text"] for u in rendered["utterances"]],
         len(callbacks),
     ) == (
-        202,
-        200,
         [target],
-        "SUCCEEDED" if target == "000000000000Z" else "FAILED",
         None if target == "000000000000Z" else "NEW_SOURCE_REQUIRED",
         ["캐시를 도입하고 적용하겠습니다."] if target == "000000000000Z" else None,
-        2,
+        1,
     )
 
 
 async def test_출처_생략_요청은_null로_재전달해도_같고_빈_대상은_충돌합니다(
     setup: Any, payload: Any
 ) -> None:
-    client, model, callbacks, runs = setup
-    accepted = await client.post(routes.URL, json=payload)
-    original = await runs.load(parse_tsid(accepted.json()["runId"]))
+    service, model, callbacks, runs = setup
+    accepted = await service.execute(_request(payload))
+    original = await runs.load(accepted.run_id)
     payload["inputs"]["read"]["speakerSourceSegmentIds"] = None
-    repeated = await client.post(routes.URL, json=payload)
+    repeated = await service.execute(_request(payload))
     payload["inputs"]["read"]["speakerSourceSegmentIds"] = []
-    changed = await client.post(routes.URL, json=payload)
-    restored = await runs.load(parse_tsid(accepted.json()["runId"]))
+    with pytest.raises(MeetingRunConflictError):
+        await service.execute(_request(payload))
+    restored = await runs.load(accepted.run_id)
     assert (
-        repeated.status_code,
-        repeated.json()["runId"],
-        repeated.json()["inputVersion"],
-        changed.status_code,
-        changed.json()["code"],
+        repeated.run_id,
+        repeated.input_version,
         restored == original,
         "speaker_source_segment_ids" in json.loads(restored.snapshot)["inputs"]["read"],
         len(callbacks),
         callbacks[0] == callbacks[1],
-    ) == (
-        200,
-        accepted.json()["runId"],
-        accepted.json()["inputVersion"],
-        409,
-        "MEETING_ANALYSIS_CONFLICT",
-        True,
-        False,
-        2,
-        True,
-    )
+    ) == (accepted.run_id, accepted.input_version, True, False, 2, True)
 
 
 async def test_종결_순서_출처_부재는_실패로_보관하고_같은_요청에서_승격하지_않습니다(
     setup: Any, payload: Any
 ) -> None:
-    client, model, callbacks, runs = setup
+    service, model, callbacks, runs = setup
     payload["inputs"]["read"]["applyOrderKnown"] = False
-    accepted = await client.post(routes.URL, json=payload)
-    repeated = await client.post(routes.URL, json=payload)
-    stored = await runs.load(parse_tsid(accepted.json()["runId"]))
+    accepted = await service.execute(_request(payload))
+    repeated = await service.execute(_request(payload))
+    stored = await runs.load(accepted.run_id)
     payload["inputs"]["read"]["applyOrderKnown"] = True
-    changed = await client.post(routes.URL, json=payload)
+    with pytest.raises(MeetingRunConflictError):
+        await service.execute(_request(payload))
+    [result] = repeated.results
     assert (
-        accepted.status_code,
-        repeated.status_code,
-        repeated.json()["regions"][0]["error"]["code"],
+        result.failure is not None and result.failure.code,
         json.loads(stored.snapshot)["inputs"]["read"]["apply_order_known"],
         model.messages,
         callbacks[0] == callbacks[1],
-        changed.status_code,
-    ) == (202, 200, "SOURCE_BINDING_UNAVAILABLE", False, [], True, 409)
+    ) == ("SOURCE_BINDING_UNAVAILABLE", False, [], True)

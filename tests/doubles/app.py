@@ -26,7 +26,6 @@ TOKEN = "internal-token"  # noqa: S105 — 테스트용 자리표시자입니다
 def app_with(
     *,
     chat: Any = None,
-    meeting_analysis: Any = None,
     project_analysis: Any = None,
     turns: TurnRuns | None = None,
     origins: tuple[str, ...] = (SERVER_ORIGIN,),
@@ -38,7 +37,6 @@ def app_with(
     """
     services = Services(
         chat=chat,
-        meeting_analysis=meeting_analysis,
         project_analysis=project_analysis,
         callback_origins=TrustedOrigins.of(origins, TOKEN),
         turns=turns or TurnRuns(Stream(), entry_of),

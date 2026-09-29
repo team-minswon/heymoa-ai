@@ -166,13 +166,13 @@ def test_실제_요청_접근_로그는_그대로_남긴다(tmp_path: Path) -> N
         '%s - "%s %s HTTP/%s" %d',
         "10.30.1.5:4321",
         "POST",
-        "/internal/v1/meeting-analyses",
+        "/internal/v1/project-analyses",
         "1.1",
         202,
     )
 
     written = (tmp_path / "logs" / "app.log").read_text(encoding="utf-8")
-    assert "/internal/v1/meeting-analyses" in written
+    assert "/internal/v1/project-analyses" in written
 
 
 def test_비슷한_경로는_안_거른다(tmp_path: Path) -> None:
