@@ -8,6 +8,7 @@ from tests.unit.application.live.dispatch.fakes import JUDGEMENT
 from datetime import timedelta
 
 from heymoa.application.dto.live import Change, Citation
+from heymoa.application.interfaces.live.errors import LiveModelRetryableError
 from heymoa.application.interfaces.live.judge import (
     JudgeQuestion,
     JudgeUnavailableError,
@@ -542,6 +543,23 @@ async def test_서버가_받지_못한_시도는_배달_횟수에_들지_않습�
     await service.tick()
 
     assert repository.find(RUN_2).delivery_count == 1  # type: ignore[union-attr]
+
+
+async def test_모델이_다시_하라고_한_실패는_배달_횟수에_듭니다() -> None:
+    """모델이 계속 5xx 를 내면 배달 상한에 닿아 대기 칸으로 가야 합니다. 안 세면 1초마다 모델을 다시 부릅니다."""
+    repository = FakeLiveProgressRepository()
+    runs = _ScriptedRuns(snapshots=[_snapshot(), _snapshot()])
+    classifier = _ScriptedClassifier(
+        [LiveModelRetryableError("500"), LiveModelRetryableError("500")]
+    )
+    service = _service(
+        runs=runs, classifier=classifier, repository=repository, run_keys=_RunKeys(RUN, RUN_2)
+    )
+
+    await service.tick()
+    await service.tick()
+
+    assert repository.find(RUN_2).delivery_count == 2  # type: ignore[union-attr]
 
 
 async def test_전사를_들다_난_계약_밖_ValueError_는_lane_을_세우지_않습니다() -> None:

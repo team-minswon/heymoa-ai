@@ -173,7 +173,8 @@ STARTED ──apply 결과──▶ PROCESSED
 ```
 
 실패한 배치는 워터마크가 그대로라 다음 tick 이 같은 구간을 다시 든다. 서버가 받지 못한 실패(스냅숏 5xx·
-연결 실패, `UNDELIVERED_FAILURES`)는 배달 횟수에 들지 않는다. 배달 횟수가 `delivery_limit` 에
+연결 실패, `UNDELIVERED_FAILURES`)는 배달 횟수에 들지 않는다. 모델이 다시 하라고 끝난 실패
+(`LiveModelRetryableError`)는 든다 — 안 세면 모델이 계속 5xx 를 내는 동안 매 tick 모델을 다시 부른다. 배달 횟수가 `delivery_limit` 에
 닿으면 `FAILED` 로 대기 칸에 옮기고 워터마크를 전진시켜 그 노트의 다음 배치를 막지 않는다. `FAILED`
 는 버리는 칸이 아니다 — 로그가 재처리의 outbox 이고, `next_attempt_at` 이 지나면 그 tick 이 구간을
 `/transcript` 로 다시 읽어 아직 처리 안 된 줄만, 앞에서부터 이어지는 만큼 재처리 배치로 든다. 드는
