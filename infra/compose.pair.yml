@@ -37,6 +37,17 @@ services:
       timeout: 2s
       retries: 15
 
+  # 운영처럼 서버가 회의 분석 요청을 큐로 보내고 ai 가 꺼내 갑니다(APP-751·752).
+  sqs:
+    image: softwaremill/elasticmq-native:1.6.9
+    volumes:
+      - ./elasticmq.conf:/opt/elasticmq.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- 'http://localhost:9324/?Action=ListQueues' >/dev/null || exit 1"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+
   server:
     image: heymoa-app:local
     environment:
@@ -47,8 +58,12 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://server-db:5432/heymoa
       SPRING_DATASOURCE_USERNAME: heymoa
       SPRING_DATASOURCE_PASSWORD: heymoa
-      # pair 환경에는 SQS 큐가 없다. server의 로컬 부팅만 분리한다.
+      # 서버 자신의 큐 리스너(미디어·outbound)는 짝이 보지 않아 끕니다. 보내기는 elasticmq 로 갑니다.
       AWS_SQS_LISTENER_ENABLED: "false"
+      SPRING_CLOUD_AWS_SQS_ENDPOINT: http://sqs:9324
+      SPRING_CLOUD_AWS_REGION_STATIC: ap-northeast-2
+      SPRING_CLOUD_AWS_CREDENTIALS_ACCESS_KEY: pair
+      SPRING_CLOUD_AWS_CREDENTIALS_SECRET_KEY: pair
       OTEL_TRACES_EXPORTER: none
       OTEL_METRICS_EXPORTER: none
       OTEL_LOGS_EXPORTER: none
@@ -61,6 +76,8 @@ services:
       server-db:
         condition: service_healthy
       valkey:
+        condition: service_healthy
+      sqs:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:8080/actuator/health || exit 1"]
@@ -128,6 +145,13 @@ services:
       # **정책은 환경변수가 아니라 manifest 로 밉니다.** 배치 문턱과 동시 실행 상한이
       # 정책으로 옮겨 가서(APP-518), 이 통로가 없으면 짝이 그 값을 못 바꿉니다.
       POLICY_MANIFEST_PATH: /app/src/heymoa/infrastructure/policies/pair.yml
+      # 회의 분석 요청과 삭제 메시지를 큐에서 받습니다. boto3 가 AWS_ENDPOINT_URL_SQS 를 직접 읽습니다.
+      ANALYSIS_CONSUMER_ENABLED: "true"
+      SQS_CONSUMER_ENABLED: "true"
+      AWS_ENDPOINT_URL_SQS: http://sqs:9324
+      AWS_REGION: ap-northeast-2
+      AWS_ACCESS_KEY_ID: pair
+      AWS_SECRET_ACCESS_KEY: pair
       LLM_API_KEY: "${LLM_API_KEY:-pair-test}"
       # 진짜 모델을 안 부릅니다. 계약 왕복만 봅니다. 기동 검증이 읽는 모델 목록도
       # 이 주소가 답합니다.
