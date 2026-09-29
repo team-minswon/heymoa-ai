@@ -10,10 +10,14 @@ cycle 밖에서 채워 Postgres 에 남깁니다 — 재기동마다 다시 사�
 """
 
 import time
+from collections import deque
 from collections.abc import Callable
 from typing import Protocol
 
-__all__ = ["EmbeddingSource", "QueryVectors"]
+__all__ = ["QUERY_SAMPLES", "EmbeddingSource", "QueryVectors"]
+
+QUERY_SAMPLES = 1024
+"""소요 표본을 최근 몇 개까지 두나입니다. 운영 프로세스는 오래 살아 상한이 없으면 끝없이 쌓입니다."""
 
 
 class EmbeddingSource(Protocol):
@@ -30,7 +34,7 @@ class QueryVectors:
     ) -> None:
         self._source = source
         self._monotonic = monotonic
-        self.query_ms: list[int] = []
+        self.query_ms: deque[int] = deque(maxlen=QUERY_SAMPLES)
         """**cycle 이 기다리는 유일한 임베딩**의 소요입니다."""
 
     async def embed_query(self, query: str) -> tuple[float, ...] | None:
