@@ -8,6 +8,7 @@
 
 import math
 from collections.abc import Sequence
+from datetime import datetime
 from enum import StrEnum
 
 __all__ = [
@@ -18,6 +19,8 @@ __all__ = [
     "delivery_phase",
     "is_covered",
     "is_exhausted",
+    "is_range_covered",
+    "is_waiting",
     "next_watermark",
     "reprocess_delay_seconds",
 ]
@@ -95,6 +98,24 @@ def is_covered(sequence: int, processed: Sequence[tuple[int, int]]) -> bool:
     이미 덮인 줄은 처리하지 않아서 명제가 중복되지 않고, 덮이지 않은 줄은 다시 들어서 잃지 않습니다.
     """
     return any(start <= sequence <= end for start, end in processed)
+
+
+def is_range_covered(
+    from_sequence: int, to_sequence: int, processed: Sequence[tuple[int, int]]
+) -> bool:
+    """구간의 줄이 전부 처리된 구간에 들었나입니다. 대기 칸의 구간이 다 덮였으면 다시 들 것이 없습니다."""
+    return all(
+        is_covered(sequence, processed) for sequence in range(from_sequence, to_sequence + 1)
+    )
+
+
+def is_waiting(status: AttemptStatus, next_attempt_at: datetime | None) -> bool:
+    """대기 칸에 있는 시도인가입니다. 다시 들 시각이 있는 `FAILED` 이고, 뒤의 처리로 닫히면 시각이 지워집니다.
+
+    대기 칸에 있어도 뒤의 처리가 구간을 다 덮었으면 다시 들 것이 없습니다(`is_range_covered`) —
+    닫는 것은 다음 확인 때라, 그 사이에는 열린 채 덮여 있습니다.
+    """
+    return status is AttemptStatus.FAILED and next_attempt_at is not None
 
 
 def is_exhausted(delivery_count: int, limit: int) -> bool:

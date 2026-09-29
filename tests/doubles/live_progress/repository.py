@@ -9,7 +9,12 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.indexing import LiveIndexProgress, UnindexedNote
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.interfaces.relations import RelationArrivals
-from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus, next_watermark
+from heymoa.domain.value_objects.live_dispatch import (
+    AttemptStatus,
+    LaneStatus,
+    is_waiting,
+    next_watermark,
+)
 
 
 class FakeLiveProgressRepository(LiveProgressRepository, LiveIndexProgress, RelationArrivals):
@@ -146,7 +151,7 @@ class FakeLiveProgressRepository(LiveProgressRepository, LiveIndexProgress, Rela
     @staticmethod
     def _is_due(item: Attempt, now: datetime) -> bool:
         return (
-            item.status is AttemptStatus.FAILED
+            is_waiting(item.status, item.next_attempt_at)
             and item.next_attempt_at is not None
             and item.next_attempt_at <= now
         )

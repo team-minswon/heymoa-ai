@@ -80,6 +80,19 @@ async def test_실패를_포함한_전체_이력을_한_질의로_읽습니다(
     )
 
 
+async def test_대기_칸의_시도는_다시_들_예정으로_읽습니다(
+    factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """준비 판정이 재처리를 기다리는 구간을 알아보는 근거입니다."""
+    await _seed_history(factory)
+
+    result = await PgMeetingAnalysisProgress(factory).load_progress(Tsid(93001))
+
+    assert [item.is_waiting for item in result.attempts if item.status is AttemptStatus.FAILED] == [
+        True
+    ]
+
+
 async def _seed_history(factory: async_sessionmaker[AsyncSession]) -> None:
     async with factory() as session, session.begin():
         session.add_all(
@@ -103,6 +116,7 @@ async def _seed_history(factory: async_sessionmaker[AsyncSession]) -> None:
                     delivery_count=1,
                     failure="x" if status is AttemptStatus.FAILED else None,
                     started_at=datetime.now(UTC),
+                    next_attempt_at=datetime.now(UTC) if status is AttemptStatus.FAILED else None,
                 )
             )
         session.add(

@@ -19,7 +19,11 @@ from heymoa.application.interfaces.live.errors import LiveRetryableError
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.interfaces.live.source import LiveSource
 from heymoa.application.policies.runtime import LiveLanePolicy
-from heymoa.domain.value_objects.live_dispatch import is_covered, reprocess_delay_seconds
+from heymoa.domain.value_objects.live_dispatch import (
+    is_covered,
+    is_range_covered,
+    reprocess_delay_seconds,
+)
 
 __all__ = ["Intake", "NoteIntake"]
 
@@ -76,7 +80,11 @@ class NoteIntake:
         if not waiting:
             return None
         processed = await self._repository.load_processed_ranges(note_id)
-        resolved = [attempt.run_key for attempt in waiting if _is_resolved(attempt, processed)]
+        resolved = [
+            attempt.run_key
+            for attempt in waiting
+            if is_range_covered(attempt.from_sequence, attempt.to_sequence, processed)
+        ]
         pending = [attempt for attempt in waiting if attempt.run_key not in resolved]
         relayed: dict[Tsid, datetime] = {}
         missing: tuple[CommittedSegment, ...] = ()
@@ -134,13 +142,6 @@ class NoteIntake:
             return
         self._warned = error_type
         logger.warning("%s: error_type=%s", message, error_type)
-
-
-def _is_resolved(attempt: Attempt, processed: tuple[tuple[int, int], ...]) -> bool:
-    return all(
-        is_covered(sequence, processed)
-        for sequence in range(attempt.from_sequence, attempt.to_sequence + 1)
-    )
 
 
 def _contiguous(segments: tuple[CommittedSegment, ...]) -> tuple[CommittedSegment, ...]:

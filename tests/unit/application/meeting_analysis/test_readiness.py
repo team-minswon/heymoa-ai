@@ -1,5 +1,6 @@
 import asyncio
 from dataclasses import replace
+from datetime import UTC, datetime
 
 import pytest
 
@@ -10,6 +11,8 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import ReadinessWaitPolicy
 from heymoa.application.services.meeting_readiness import MeetingReadinessCheck, assess_readiness
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus, LaneStatus
+
+NOW = datetime(2026, 9, 29, 9, 0, tzinfo=UTC)
 
 
 @pytest.fixture
@@ -367,3 +370,44 @@ def test_적용_0_으로_닫힌_run_도_그_구간의_성공_반영입니다(
         ),
     )
     assert assess_readiness(source, history) is None
+
+
+WAITING_RUN = Tsid(301)
+"""배달 상한에 닿아 대기 칸으로 간 시도입니다. 서버에는 적용 기록이 없습니다."""
+
+
+def _waiting_attempt(meeting: MeetingInput, *, next_attempt_at: datetime | None) -> AnalysisAttempt:
+    return AnalysisAttempt(
+        WAITING_RUN, meeting.note_id, 1, 4, AttemptStatus.FAILED, next_attempt_at=next_attempt_at
+    )
+
+
+def test_재처리를_기다리는_대기_칸이_있으면_기다립니다(meeting: MeetingInput) -> None:
+    """회의 끝에 실패한 구간은 폴링이 다시 들어 채웁니다. 원본을 다시 읽으라고 끝내면 그 재처리를 버립니다."""
+    source = replace(meeting, read=replace(meeting.read, applies=()))
+    history = AnalysisProgress(
+        LiveProgress(meeting.note_id, 4, 4), (_waiting_attempt(meeting, next_attempt_at=NOW),)
+    )
+
+    assert assess_readiness(source, history).code == "NOT_READY"  # type: ignore[union-attr]
+
+
+def test_뒤의_처리로_덮였으면_아직_닫히지_않은_대기_칸도_기다리지_않습니다(
+    meeting: MeetingInput, history: AnalysisProgress
+) -> None:
+    """재처리가 적용된 뒤 다음 확인 시각까지는 대기 칸이 열려 있습니다. 그 사이 분석을 막지 않습니다."""
+    covered = replace(
+        history, attempts=(*history.attempts, _waiting_attempt(meeting, next_attempt_at=NOW))
+    )
+
+    assert assess_readiness(meeting, covered) is None
+
+
+def test_뒤의_처리로_닫힌_대기_칸은_지금과_같이_읽습니다(
+    meeting: MeetingInput, history: AnalysisProgress
+) -> None:
+    closed = replace(
+        history, attempts=(*history.attempts, _waiting_attempt(meeting, next_attempt_at=None))
+    )
+
+    assert assess_readiness(meeting, closed) is None

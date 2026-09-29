@@ -1,8 +1,9 @@
 from dataclasses import dataclass
+from datetime import datetime
 
 from heymoa.application.dto.live.dispatch import LiveProgress
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.live_dispatch import AttemptStatus
+from heymoa.domain.value_objects.live_dispatch import AttemptStatus, is_waiting
 
 __all__ = ["AnalysisAttempt", "AnalysisProgress"]
 
@@ -15,6 +16,12 @@ class AnalysisAttempt:
     from_sequence: int
     to_sequence: int
     status: AttemptStatus
+    next_attempt_at: datetime | None = None
+    """대기 칸의 구간을 다시 들 시각입니다. 있으면 폴링이 이 구간을 다시 들 예정입니다."""
+
+    @property
+    def is_waiting(self) -> bool:
+        return is_waiting(self.status, self.next_attempt_at)
 
     def __post_init__(self) -> None:
         if not 1 <= self.from_sequence <= self.to_sequence:
