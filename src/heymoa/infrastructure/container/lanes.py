@@ -187,6 +187,7 @@ def live_index(
         index,
         running=PgSingleFlight(engine),
         lane=policies.lane,
+        deleted_notes=PgDeletedNotes(session_factory),
         relations=_relations(
             settings, policies, server, progress, index, models, _judge(settings, policies)
         ),

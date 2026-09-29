@@ -38,6 +38,11 @@ class LiveIndexObserver:
             self._embedded.add(report.embedded_rows)
             self._duration.record(report.elapsed_ms)
             self._observe_relations(report.relations)
+            for note_id in report.deleted_notes:
+                logger.info(
+                    "지운 노트라 색인 대기열에서 빼고 다시 정리했습니다",
+                    extra={"note_id": str(note_id)},
+                )
             current: dict[str, str] = {}
             for call in report.embeddings:
                 outcome = "success" if call.error_type is None else "failure"

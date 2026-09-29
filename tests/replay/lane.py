@@ -336,7 +336,15 @@ async def replay_through_lane(
     poll = timedelta(seconds=lane.poll_interval_seconds)
     # 운영처럼 색인 작업은 cycle 밖에서 제 주기로 돕니다. 색인 대역이면 할 일이 없습니다.
     indexer = (
-        LiveIndexService(runs, repository, index, running=Running(), lane=lane, relations=relations)
+        LiveIndexService(
+            runs,
+            repository,
+            index,
+            running=Running(),
+            lane=lane,
+            deleted_notes=Deleted(),
+            relations=relations,
+        )
         if index is not None
         else None
     )

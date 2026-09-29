@@ -17,7 +17,8 @@ from heymoa.application.services.relations.stage import RelationStage
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import RelationEvent
 from heymoa.infrastructure.policies.loading import load_policies
-from tests.doubles.ports import Running
+from tests.doubles.ports import Deleted, Running
+from heymoa.application.interfaces.deleted_notes import DeletedNotes
 from tests.doubles.relations import FakeRelationLedger
 from tests.doubles.ports import SnapshotShortlistIndex
 
@@ -38,7 +39,10 @@ def _ended_repository() -> FakeLiveProgressRepository:
 
 
 def _service_with(
-    repository: FakeLiveProgressRepository, index: _Index, runs: _ScriptedRuns | None = None
+    repository: FakeLiveProgressRepository,
+    index: _Index,
+    runs: _ScriptedRuns | None = None,
+    deleted: DeletedNotes | None = None,
 ) -> LiveIndexService:
     return LiveIndexService(
         runs or _ScriptedRuns(snapshots=[_snapshot(ended=True)]),
@@ -46,6 +50,7 @@ def _service_with(
         index,
         running=Running(),
         lane=LANE,
+        deleted_notes=deleted or Deleted(),
     )
 
 
@@ -116,6 +121,57 @@ async def test_서버에서_사라진_회의는_대기열에서_빼고_뒤의_�
 
     assert [f.stage for f in report.failures] == ["index_dropped"]
     assert await repository.find_unindexed_notes(8) == ()
+
+
+async def test_지운_노트의_404는_표식을_따라_다시_정리하고_실패로_세지_않습니다() -> None:
+    """server 가 지운 노트입니다. 경보가 아니고, 대기열에는 행이 지워져 다시 안 듭니다 (APP-711)."""
+    deleted = Deleted(NOTE)
+    runs = _ScriptedRuns(snapshots=[LiveSnapshotStoppedError("404")])
+
+    report = await _service_with(_ended_repository(), _Index(), runs, deleted).tick()
+
+    assert (deleted.checked, report.deleted_notes, report.failures) == ([NOTE], (NOTE,), ())
+
+
+async def test_표식이_없는_404는_대기열에서_빼고_실패로_셉니다() -> None:
+    """삭제 메시지가 아직 안 온 경합입니다. 빼지 않으면 앞자리를 차지해 뒤 회의가 안 듭니다."""
+    deleted = Deleted()
+    repository = _ended_repository()
+    runs = _ScriptedRuns(snapshots=[LiveSnapshotStoppedError("404")])
+
+    report = await _service_with(repository, _Index(), runs, deleted).tick()
+
+    assert (deleted.checked, report.deleted_notes) == ([NOTE], ())
+    assert await repository.find_unindexed_notes(8) == ()
+
+
+async def test_계약_위반은_지운_노트인지_묻지_않습니다() -> None:
+    deleted = Deleted(NOTE)
+    runs = _ScriptedRuns(snapshots=[LiveContractError("범위")])
+
+    await _service_with(_ended_repository(), _Index(), runs, deleted).tick()
+
+    assert deleted.checked == []
+
+
+async def test_표식을_못_읽어도_뒤의_회의를_봅니다() -> None:
+    """한 회의의 DB 실패로 주기를 끝내면 그 뒤 회의가 이 주기에 색인되지 않습니다."""
+
+    class _Broken(Deleted):
+        async def purge_if_deleted(self, note_id: Tsid) -> bool:
+            raise ConnectionError("db")
+
+    other = parse_tsid("0K9GVJT2C4Q2F")
+    repository = _ended_repository()
+    repository.progress[other] = LiveProgress(other, 1, 1)
+    repository.processed_at[other] = repository.now + timedelta(seconds=1)
+    runs = _ScriptedRuns(
+        snapshots=[LiveSnapshotStoppedError("404"), _snapshot(ended=True, note_id=other)]
+    )
+
+    report = await _service_with(repository, _Index(), runs, _Broken()).tick()
+
+    assert (report.indexed_notes, [f.stage for f in report.failures]) == (1, ["index"])
 
 
 class _DeniedIndex(_Index):
@@ -199,7 +255,13 @@ def _catching_up(
         load_policies().live.retrieval,
     )
     return LiveIndexService(
-        runs, repository, _Index(), running=Running(), lane=LANE, relations=stage
+        runs,
+        repository,
+        _Index(),
+        running=Running(),
+        lane=LANE,
+        deleted_notes=Deleted(),
+        relations=stage,
     )
 
 

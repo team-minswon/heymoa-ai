@@ -18,6 +18,7 @@ import anyio
 
 from heymoa.application.dto.live.snapshot import LiveSnapshot
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.interfaces.deleted_notes import DeletedNotes
 from heymoa.application.interfaces.live.errors import (
     LiveAuthError,
     LiveContractError,
@@ -61,6 +62,8 @@ class IndexTickReport:
     elapsed_ms: int = 0
     relations: RelationCounts = RelationCounts()
     """끝난 회의에서 따라잡은 관계 도착입니다. `deferred` 는 이번 주기에 다 못 물어 남긴 수입니다."""
+    deleted_notes: tuple[Tsid, ...] = ()
+    """스냅숏이 404 인데 삭제 표식이 있어 행까지 다시 지운 회의입니다. server 가 지운 노트라 실패가 아닙니다."""
 
     @property
     def embedded_rows(self) -> int:
@@ -76,6 +79,7 @@ class LiveIndexService:
         *,
         running: SingleFlight,
         lane: LiveLanePolicy,
+        deleted_notes: DeletedNotes,
         relations: RelationStage | None = None,
         monotonic: Callable[[], float] = time.perf_counter,
     ) -> None:
@@ -84,6 +88,7 @@ class LiveIndexService:
         self._index = index
         self._running = running
         self._lane = lane
+        self._deleted = deleted_notes
         self._relations = relations
         self._monotonic = monotonic
         self._embedding_blocked = False
@@ -94,7 +99,8 @@ class LiveIndexService:
     async def tick(self) -> IndexTickReport:
         started = self._monotonic()
         failures: list[IndexFailure] = []
-        indexed, relations = await self._index_ended(failures)
+        deleted: list[Tsid] = []
+        indexed, relations = await self._index_ended(failures, deleted)
         embeddings = await self._fill_embeddings(failures)
         return IndexTickReport(
             indexed,
@@ -102,12 +108,15 @@ class LiveIndexService:
             embeddings,
             self._elapsed_ms(started),
             _sum(relations, deferred=sum(counts.deferred for counts in relations)),
+            tuple(deleted),
         )
 
     def _elapsed_ms(self, started: float) -> int:
         return round((self._monotonic() - started) * 1000)
 
-    async def _index_ended(self, failures: list[IndexFailure]) -> tuple[int, list[RelationCounts]]:
+    async def _index_ended(
+        self, failures: list[IndexFailure], deleted: list[Tsid]
+    ) -> tuple[int, list[RelationCounts]]:
         """표시한 회의 수와, 회의마다 따라잡은 관계 도착 수입니다."""
         if self._snapshot_blocked:
             return 0, []
@@ -122,10 +131,8 @@ class LiveIndexService:
             try:
                 counts = await self._index_note(note)
             except (LiveSnapshotStoppedError, LiveContractError) as error:
-                # 다시 해도 같은 답이라 대기열에서 뺍니다. 안 빼면 이런 회의가 앞자리를 차지해
-                # 뒤의 끝난 회의가 영영 색인되지 않습니다.
-                await self._progress.mark_indexed(note.note_id, note.processed_at)
-                failures.append(IndexFailure("index_dropped", type(error).__name__, note.note_id))
+                if await self._drop(note, error, failures):
+                    deleted.append(note.note_id)
             except LiveAuthError as error:
                 # 모든 회의에 같은 거절이 옵니다. 표시는 안 해서 재기동 뒤 다시 듭니다.
                 self._snapshot_blocked = True
@@ -140,6 +147,26 @@ class LiveIndexService:
                 if not counts.deferred:
                     indexed += 1
         return indexed, relations
+
+    async def _drop(
+        self, note: UnindexedNote, error: Exception, failures: list[IndexFailure]
+    ) -> bool:
+        """다시 해도 같은 답인 회의를 대기열에서 뺍니다. 지운 노트였으면 참입니다.
+
+        안 빼면 이런 회의가 앞자리를 차지해 뒤의 끝난 회의가 영영 색인되지 않습니다. 404 에 삭제
+        표식이 있으면 표시 대신 그 노트의 행을 다시 지웁니다 (APP-711). 여기서 난 실패는 그 회의
+        하나로 접고, 표시를 못 했으니 다음 주기가 다시 듭니다.
+        """
+        try:
+            if isinstance(error, LiveSnapshotStoppedError) and await self._deleted.purge_if_deleted(
+                note.note_id
+            ):
+                return True
+            await self._progress.mark_indexed(note.note_id, note.processed_at)
+            failures.append(IndexFailure("index_dropped", type(error).__name__, note.note_id))
+        except Exception as drop_error:  # noqa: BLE001
+            failures.append(IndexFailure("index", type(drop_error).__name__, note.note_id))
+        return False
 
     async def _index_note(self, note: UnindexedNote) -> RelationCounts | None:
         """마지막 배치를 범위로 스냅숏을 읽어 명제 전부를 넣고 남은 관계 도착을 묻습니다.
