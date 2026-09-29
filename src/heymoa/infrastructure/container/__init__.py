@@ -40,7 +40,6 @@ from heymoa.infrastructure.container.adapters import (
     build_gateway_client,
     build_host_of,
     build_index,
-    build_live_embeddings,
     build_prompts,
     build_proposal_index,
     build_search,
@@ -51,6 +50,7 @@ from heymoa.infrastructure.container.lanes import (
     analysis_queue_consumer,
     build_analysis_running,
     build_chat,
+    build_judge_client,
     build_meeting_analysis,
     build_project_analysis,
     build_project_candidates,
@@ -78,6 +78,7 @@ from heymoa.infrastructure.persistence.checkpoints import (
     create_checkpointer,
 )
 from heymoa.infrastructure.persistence.engine import create_engine
+from heymoa.infrastructure.persistence.search import Embeddings
 from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
 from heymoa.infrastructure.policies.loading import Policies, load_policies
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
@@ -170,6 +171,12 @@ async def container(
         resolved.database.checkpoint_tcp_user_timeout_ms,
     )
     server = build_server_client(resolved.server)
+    # 임베딩·판정 요청은 벌마다 풀을 만들어서, 여기서 한 벌씩 만들고 아래에서 닫습니다.
+    embedding_http, embedding_sync_http = httpx.AsyncClient(), httpx.Client()
+    embeddings = build_embeddings_source(
+        resolved, policy, http=embedding_http, sync_http=embedding_sync_http
+    )
+    judge_http = build_judge_client(resolved, policy)
     stream = _build_valkey(resolved.stream)
     fallbacks = policy.prompt_fallbacks
     prompts = build_prompts(resolved.observability, policy, fallbacks)
@@ -187,10 +194,19 @@ async def container(
         await checkpointer.setup()
         logger.info("조립을 마쳤습니다: db=%s", build_host_of(resolved.database.url))
         tokenizer = TiktokenCodec()
-        await _verify_standard(resolved, policy)
+        await _verify_standard(resolved, policy, embeddings)
         models = build_models(resolved, policy)
         assembled = assemble(
-            resolved, policy, engine, server, checkpointer, prompts, tokenizer, stream, models
+            resolved,
+            policy,
+            engine,
+            server,
+            checkpointer,
+            prompts,
+            tokenizer,
+            stream,
+            models,
+            embeddings=embeddings,
         )
         worker = _start_live_dispatch(
             resolved.runtime,
@@ -202,12 +218,22 @@ async def container(
                 assembled.context_classifier,
                 tokenizer,
                 models,
+                embeddings=embeddings,
+                judge_client=judge_http,
             ),
             "live-dispatch",
         )
         indexer = _start_live_dispatch(
             resolved.runtime,
-            lambda: live_index(resolved, policy, engine, server, models),
+            lambda: live_index(
+                resolved,
+                policy,
+                engine,
+                server,
+                models,
+                embeddings=embeddings,
+                judge_client=judge_http,
+            ),
             "live-index",
         )
         if resolved.runtime.queue_consumer_enabled:
@@ -232,6 +258,10 @@ async def container(
         # 안 보낸 trace를 밀어냅니다. 안 부르면 마지막 몇 실행이 Langfuse에 안 뜹니다.
         observability.flush()
         await server.aclose()
+        await embedding_http.aclose()
+        embedding_sync_http.close()  # noqa: ASYNC212 — 요청을 안 보낸 풀이라 닫을 연결이 없습니다
+        if judge_http is not None:
+            await judge_http.aclose()
         # 도는 턴은 lifespan 이 여기 오기 전에 드레인했습니다. 남은 것이 없어야 닫습니다.
         await stream.aclose()
         await pool.close()
@@ -333,14 +363,14 @@ def _build_valkey(settings: StreamSettings) -> valkey.Redis:
     )
 
 
-async def _verify_standard(settings: Settings, policies: Policies) -> None:
+async def _verify_standard(settings: Settings, policies: Policies, embeddings: Embeddings) -> None:
     """설정이 게이트웨이와 맞는지 봅니다. 어긋나면 여기서 기동이 끝납니다.
 
     첫 회의에서 드러나면 그때는 이미 사용자가 기다리고 있습니다.
     """
     async with build_gateway_client(settings, policies) as client:
         await verify_gateway(policies.call_sites(), policies.gateway, HttpGatewayEndpoints(client))
-    await verify_embeddings(build_embeddings_source(settings, policies))
+    await verify_embeddings(embeddings)
 
 
 # 조립 순서를 한 자리에서 읽히게 두려고 쪼개지 않습니다.
@@ -354,11 +384,13 @@ def assemble(
     tokenizer: TiktokenCodec,
     stream: valkey.Redis,
     models: ModelRegistry | None = None,
+    *,
+    embeddings: Embeddings,
 ) -> Container:
     """서비스를 엮습니다. 테스트도 같은 조립 함수로 자원 공유를 검증합니다."""
     models = models or build_models(settings, policies)
-    search = build_search(settings, policies, engine)
-    index = build_index(settings, policies, engine)
+    search = build_search(engine, embeddings)
+    index = build_index(engine, embeddings)
     # 하나를 만들어 둘에 같이 넘깁니다. Langfuse 연결이 한 벌이어야 합니다.
     tracing = observability.build_callback_factory(settings.observability)
     analysis_running = build_analysis_running(engine, policies.database)
@@ -373,7 +405,7 @@ def assemble(
             tracing,
             analysis_running,
             index,
-            build_project_candidates(settings, policies, engine, server),
+            build_project_candidates(settings, policies, engine, server, embeddings),
         ),
         project_analysis=build_project_analysis(
             policies, engine, server, models, prompts, tracing, analysis_running
@@ -385,12 +417,12 @@ def assemble(
             models,
             prompts,
             policies.live.context,
-            build_proposal_index(settings, policies, engine),
+            build_proposal_index(policies, engine, embeddings),
             window_lines=policies.live.max_context_segments,
             agenda_window=policies.live.agenda_window_utterances,
             tokenizer=tokenizer,
             callbacks=tracing,
-            vectors=QueryVectors(build_live_embeddings(settings, policies)),
+            vectors=QueryVectors(embeddings),
             retrieval=policies.live.retrieval.model_dump(),
         ),
         callback_origins=TrustedOrigins.of(

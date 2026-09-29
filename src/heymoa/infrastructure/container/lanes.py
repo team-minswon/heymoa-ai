@@ -40,7 +40,6 @@ from heymoa.infrastructure.agent.analysis.project import LangChainProjectGenerat
 from heymoa.infrastructure.agent.chatbot.runner import build_chat_runner
 from heymoa.infrastructure.agent.live.relations.jev_judge import JevRelationJudge
 from heymoa.infrastructure.agent.live.relations.judge import LiveRelationJudge
-from heymoa.infrastructure.container.adapters import build_embeddings_source
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.llm.decisions import JevDecisions
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
@@ -77,6 +76,7 @@ from heymoa.infrastructure.persistence.meeting_archive import input_version
 from heymoa.infrastructure.persistence.project_analysis import PgProjectRuns
 from heymoa.infrastructure.persistence.project_archive import input_version as project_input_version
 from heymoa.infrastructure.persistence.search import (
+    Embeddings,
     PgProjectKnowledgeIndex,
     PgProposalIndex,
     PgTranscriptUnits,
@@ -104,6 +104,7 @@ __all__ = [
     "analysis_queue_consumer",
     "build_analysis_running",
     "build_chat",
+    "build_judge_client",
     "build_meeting_analysis",
     "build_project_analysis",
     "build_project_candidates",
@@ -122,15 +123,18 @@ def live_dispatch(
     classifier: ContextClassifier,
     tokenizer: TiktokenCodec,
     models: ModelRegistry,
+    *,
+    embeddings: Embeddings,
+    judge_client: httpx.AsyncClient | None,
 ) -> LiveDispatchWorker:
     lane = policies.lane
     remote = HttpLiveClient(server, policies.live.max_context_segments)
     session_factory = create_session_factory(engine)
-    judge = _judge(settings, policies)
+    judge = _judge(policies, judge_client)
     progress = PgLiveProgressRepository(session_factory)
     index = PgProposalIndex(
         session_factory,
-        build_embeddings_source(settings, policies),
+        embeddings,
         policies.indexing.revival_batches,
     )
     service = LiveDispatchService(
@@ -165,6 +169,9 @@ def live_index(
     engine: AsyncEngine,
     server: httpx.AsyncClient,
     models: ModelRegistry,
+    *,
+    embeddings: Embeddings,
+    judge_client: httpx.AsyncClient | None,
 ) -> LiveIndexWorker:
     """실시간 cycle 밖에서 색인을 따라잡는 작업입니다. 서버에는 끝난 회의에만 한 번 묻습니다.
 
@@ -174,7 +181,7 @@ def live_index(
     progress = PgLiveProgressRepository(session_factory)
     index = PgProposalIndex(
         session_factory,
-        build_embeddings_source(settings, policies),
+        embeddings,
         policies.indexing.revival_batches,
     )
     service = LiveIndexService(
@@ -185,7 +192,7 @@ def live_index(
         lane=policies.lane,
         deleted_notes=PgDeletedNotes(session_factory),
         relations=_relations(
-            settings, policies, server, progress, index, models, _judge(settings, policies)
+            settings, policies, server, progress, index, models, _judge(policies, judge_client)
         ),
     )
     return LiveIndexWorker(
@@ -193,15 +200,23 @@ def live_index(
     )
 
 
-def _judge(settings: Settings, policies: Policies) -> PropositionJudge | None:
-    """명제 판정자입니다. 회의 본문이 판정 제공자로 나가므로 스위치가 꺼져 있으면 만들지 않습니다."""
+def build_judge_client(settings: Settings, policies: Policies) -> httpx.AsyncClient | None:
+    """명제 판정 요청 한 벌입니다. 회의 본문이 판정 제공자로 나가므로 스위치가 꺼져 있으면 만들지 않습니다.
+
+    실시간 cycle 과 색인 작업이 나눠 쓰고, 닫는 것은 만든 `container()` 입니다.
+    """
     if not policies.lane.judge_enabled:
         return None
     origin = urlsplit(settings.llm.base_url)
-    client = httpx.AsyncClient(
+    return httpx.AsyncClient(
         base_url=f"{origin.scheme}://{origin.netloc}",
         headers={"Authorization": f"Bearer {settings.llm.api_key.get_secret_value()}"},
     )
+
+
+def _judge(policies: Policies, client: httpx.AsyncClient | None) -> PropositionJudge | None:
+    if client is None:
+        return None
     return JevDecisions(
         client,
         model=policies.live.judge.model,
@@ -370,14 +385,18 @@ def build_meeting_analysis(
 
 
 def build_project_candidates(
-    settings: Settings, policies: Policies, engine: AsyncEngine, server: httpx.AsyncClient
+    settings: Settings,
+    policies: Policies,
+    engine: AsyncEngine,
+    server: httpx.AsyncClient,
+    embeddings: Embeddings,
 ) -> ProjectCandidates:
     token = settings.server.internal_token.get_secret_value()
     policy = policies.meeting_analysis.project_candidates
     index = MeasuredProjectKnowledgeIndex(
         PgProjectKnowledgeIndex(
             create_session_factory(engine),
-            build_embeddings_source(settings, policies),
+            embeddings,
             policy.index_embedding_batch,
         ),
         KnowledgeIndexObserver(),
