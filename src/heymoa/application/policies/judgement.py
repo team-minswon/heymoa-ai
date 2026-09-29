@@ -22,8 +22,9 @@ class JudgementPolicy(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     screened_kinds: frozenset[ProposalKind] | None = None
-    """거를 새 명제의 종류입니다. 비어 있으면(`None`) 전부 거릅니다. 실제 회의에서 결정·할 일이
-    거름에 많이 빠져서, 그 종류를 빼고 재는 조건을 둡니다."""
+    """답변 규칙을 걸 새 명제의 종류입니다. 비어 있으면(`None`) 모든 종류에 겁니다. 판정자가 물을
+    종류는 이 값이 아니라 `criteria` 가 정합니다. 실제 회의에서 결정·할 일이 거름에 많이 빠져서,
+    그 종류를 빼고 재는 조건을 둡니다."""
     answer_rule: bool = True
     """물음 바로 뒤의 대답을 옮긴 새 명제를 버리는 규칙입니다. 재생에서 도입 전후를 가를 때만 끕니다."""
     model: str
