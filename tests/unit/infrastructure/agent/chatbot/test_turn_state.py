@@ -4,9 +4,11 @@
 사라집니다.
 """
 
+import logging
 from collections.abc import AsyncIterator
 from typing import Any
 
+import pytest
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
 from langgraph.runtime import Runtime
 
@@ -22,6 +24,7 @@ from heymoa.application.policies.chat import (
 )
 from heymoa.application.policies.nodes import Effort
 from heymoa.domain.entities.chat import ChatTurn
+from heymoa.domain.exceptions import DomainError
 from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.infrastructure.agent.chatbot.context.retrievers.base import Retriever
 from heymoa.infrastructure.agent.chatbot.orchestrator.binding import Binding
@@ -191,3 +194,25 @@ async def test_재개_조각의_근거는_state_에서_온다() -> None:
     found = [event async for event in session.stream(resume=ApprovalDecision.APPROVED)]
 
     assert isinstance(found[-1], TurnFinished) and [r.id for r in found[-1].refs] == ["n-tool"]
+
+
+class _RefusingGraph(_ResumedGraph):
+    """그래프 안에서 서비스가 스스로 거절한 턴입니다."""
+
+    def astream(self, payload: Any, **kwargs: Any) -> AsyncIterator[Any]:
+        async def items() -> AsyncIterator[Any]:
+            raise DomainError("근거가 없습니다")
+            yield
+
+        return items()
+
+
+async def test_거절로_끝난_턴도_어디서_거절했는지_남긴다(caplog: pytest.LogCaptureFixture) -> None:
+    """error 프레임만 나가고 로그가 없으면 사용자가 본 실패를 운영에서 찾을 길이 없습니다."""
+    session = _session(_RefusingGraph(asked_at=0.0, read_notes={}), _context(), now=0.0)
+
+    with caplog.at_level(logging.WARNING, logger="heymoa.infrastructure.agent.chatbot.session"):
+        async for _ in session.stream():
+            pass
+
+    assert "chat_id=c1" in caplog.text and "where=" in caplog.text

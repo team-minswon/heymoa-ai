@@ -20,6 +20,7 @@ from langchain_core.tools import BaseTool
 from langgraph.prebuilt import ToolNode
 from langgraph.prebuilt.tool_node import ToolCallRequest
 
+from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import DomainError
 from heymoa.domain.value_objects.tool_call import fingerprint
 from heymoa.infrastructure.agent.chatbot.orchestrator.branch import Branch, ToolCall
@@ -78,9 +79,10 @@ def _build_tool_node(tools: list[BaseTool], catalog: ToolCatalog, duplicate: Dup
             except DomainError as exc:
                 context.executed_tools.discard(mark)
                 logger.warning(
-                    "직결 도구가 실패했습니다: tool=%s error=%s",
+                    "직결 도구가 실패했습니다: tool=%s error_type=%s %s",
                     call.get("name"),
                     type(exc).__name__,
+                    failure_where(exc),
                 )
                 return refuse_call(call, UNAVAILABLE, status="error")
         result = normalize_output(catalog, output)

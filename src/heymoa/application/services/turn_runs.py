@@ -11,6 +11,7 @@ from typing import cast
 
 from heymoa.application.dto.turn_events import TurnEvent, TurnFailed
 from heymoa.application.interfaces.turn_stream import TurnStream
+from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import DomainError, DrainingError
 
 __all__ = ["CANCEL_WATCH_SECONDS", "TurnRuns", "Wire"]
@@ -77,10 +78,20 @@ class TurnRuns:
     async def _watch(self, turn_id: str, run: asyncio.Task[None]) -> None:
         while True:
             await asyncio.sleep(self._watch_seconds)
-            with suppress(Exception):
-                if await self._stream.is_cancelled(turn_id):
-                    run.cancel()
-                    return
+            try:
+                cancelled = await self._stream.is_cancelled(turn_id)
+            except Exception as error:
+                # 다음 주기에 다시 봅니다. 사건 사이에도 취소를 보니 중지가 영영 묻히지는 않습니다.
+                logger.debug(
+                    "취소 키를 보지 못했습니다: turn_id=%s error_type=%s %s",
+                    turn_id,
+                    type(error).__name__,
+                    failure_where(error),
+                )
+                continue
+            if cancelled:
+                run.cancel()
+                return
 
     async def _relay(self, events: AsyncGenerator[TurnEvent, None], turn_id: str) -> None:
         try:
@@ -94,7 +105,12 @@ class TurnRuns:
         except Exception as exc:
             # 사건 하나 못 내고 터진 자리입니다(락·DB). 스트림은 살아 있으니 종료 프레임을
             # 남겨서 server 가 5분 침묵을 기다리지 않게 합니다.
-            logger.exception("턴이 사건 밖에서 실패했습니다: turn_id=%s", turn_id)
+            logger.error(
+                "턴이 사건 밖에서 실패했습니다: turn_id=%s error_type=%s %s",
+                turn_id,
+                type(exc).__name__,
+                failure_where(exc),
+            )
             cause = exc if isinstance(exc, DomainError) else DomainError(str(exc))
             with suppress(Exception):
                 await self._append(turn_id, TurnFailed(cause))
@@ -105,9 +121,13 @@ class TurnRuns:
         name, data = self._wire(event)
         try:
             await self._stream.append(turn_id, name, data)
-        except Exception:
-            logger.exception(
-                "프레임을 스트림에 쓰지 못했습니다: turn_id=%s event=%s", turn_id, name
+        except Exception as error:
+            logger.error(
+                "프레임을 스트림에 쓰지 못했습니다: turn_id=%s event=%s error_type=%s %s",
+                turn_id,
+                name,
+                type(error).__name__,
+                failure_where(error),
             )
             return False
         return True

@@ -147,6 +147,22 @@ async def test_소스가_사건_밖에서_터지면_error_프레임_하나로_�
     assert stream.entries == [(TURN, "error", "checkpoint DB 가 죽었습니다")]
 
 
+async def test_사건_밖_실패는_메시지_없이_자리를_남긴다(
+    runs: TurnRuns, caplog: pytest.LogCaptureFixture
+) -> None:
+    """예외 메시지에는 모델 출력이나 입력이 실릴 수 있어 로그에 싣지 않습니다."""
+
+    async def broken() -> AsyncGenerator[TurnEvent, None]:
+        raise RuntimeError("checkpoint DB 가 죽었습니다")
+        yield  # pragma: no cover
+
+    with caplog.at_level(logging.ERROR, logger="heymoa.application.services.turn_runs"):
+        runs.start(broken(), turn_id=TURN)
+        await _settled(runs)
+
+    assert [("where=" in m, "죽었습니다" in m) for m in caplog.messages] == [(True, False)]
+
+
 async def test_소스의_도메인_실패는_그_코드_그대로_나간다(runs: TurnRuns, stream: Stream) -> None:
     async def refused() -> AsyncGenerator[TurnEvent, None]:
         raise DomainError("범위 밖")
