@@ -8,7 +8,11 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 
-from heymoa.application.dto.meeting_analysis.run import MeetingNoteDeletedError
+from heymoa.application.dto.meeting_analysis.run import (
+    MeetingInputConflictError,
+    MeetingNoteDeletedError,
+    MeetingResultRejectedError,
+)
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.meeting_analysis import MeetingAnalysisRequests
 from heymoa.application.services.meeting_execution import MeetingExecution
@@ -42,4 +46,12 @@ class QueuedMeetingAnalysis:
             return await self._execution.execute_queued(request, requested_at)
         except MeetingNoteDeletedError:
             logger.info("지운 노트라 회의 분석을 실행하지 않습니다: request_id=%s", request_id)
+            return True
+        except (MeetingInputConflictError, MeetingResultRejectedError) as error:
+            # 다시 받아도 결과가 안 바뀌는 거절입니다. 남기면 재배달만 하다 DLQ 로 갑니다.
+            logger.error(
+                "다시 받아도 같은 거절이라 회의 분석 요청을 지웁니다: request_id=%s error_type=%s",
+                request_id,
+                type(error).__name__,
+            )
             return True

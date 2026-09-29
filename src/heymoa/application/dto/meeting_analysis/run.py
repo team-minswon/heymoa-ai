@@ -7,7 +7,9 @@ from heymoa.application.identifiers.tsid import Tsid
 
 __all__ = [
     "ArchivedRegion",
+    "MeetingInputConflictError",
     "MeetingNoteDeletedError",
+    "MeetingResultRejectedError",
     "MeetingRun",
     "MeetingRunConflictError",
     "MeetingRunStatus",
@@ -16,6 +18,14 @@ __all__ = [
 
 class MeetingRunConflictError(ValueError):
     """같은 요청의 입력이나 실행 소유권·상태가 충돌합니다."""
+
+
+class MeetingInputConflictError(MeetingRunConflictError):
+    """같은 요청 식별자에 다른 입력이 왔습니다. 다시 받아도 같습니다."""
+
+
+class MeetingResultRejectedError(Exception):
+    """server 가 보관한 요청·결과와 충돌한다고 거절했습니다(callback 409). 다시 보내도 같습니다."""
 
 
 class MeetingNoteDeletedError(MeetingRunConflictError):
@@ -79,7 +89,7 @@ class MeetingRun:
 
     def require_snapshot(self, snapshot: bytes) -> None:
         if self.snapshot != snapshot:
-            raise MeetingRunConflictError("동일 요청 식별자의 입력이 다릅니다")
+            raise MeetingInputConflictError("동일 요청 식별자의 입력이 다릅니다")
 
     def start(self, owner: Tsid, lease_expires_at: datetime) -> "MeetingRun":
         if self.status is not MeetingRunStatus.ACCEPTED:

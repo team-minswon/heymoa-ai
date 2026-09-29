@@ -17,7 +17,12 @@ from heymoa.application.dto.meeting_analysis.result import (
     RegionSuccess,
     RelationResult,
 )
-from heymoa.application.dto.meeting_analysis.run import ArchivedRegion, MeetingRun, MeetingRunStatus
+from heymoa.application.dto.meeting_analysis.run import (
+    ArchivedRegion,
+    MeetingResultRejectedError,
+    MeetingRun,
+    MeetingRunStatus,
+)
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
@@ -192,6 +197,16 @@ async def test_204가_아니면_재시도와_redirect없이_실패를_전파합�
                 run, CallbackTarget(run.callback_url, None)
             )
     assert len(calls) == 1
+
+
+async def test_409_는_다시_보내도_안_받는_거절이라_따로_올립니다(run: MeetingRun) -> None:
+    """계약상 409 는 보관한 요청·결과와의 충돌입니다. 같은 결과를 몇 번 다시 보내도 같습니다."""
+    transport = httpx.MockTransport(lambda request: httpx.Response(409))
+    async with httpx.AsyncClient(transport=transport) as client:
+        with pytest.raises(MeetingResultRejectedError):
+            await HttpMeetingResultNotifier(client).notify(
+                run, CallbackTarget(run.callback_url, None)
+            )
 
 
 async def test_target에_없는_토큰은_client_기본값에서도_상속하지_않습니다(run: MeetingRun) -> None:

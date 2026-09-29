@@ -8,7 +8,9 @@ import pytest
 
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequest
 from heymoa.application.dto.meeting_analysis.run import (
+    MeetingInputConflictError,
     MeetingNoteDeletedError,
+    MeetingResultRejectedError,
     MeetingRunConflictError,
 )
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
@@ -126,3 +128,20 @@ async def test_되물은_본문이_다른_요청이면_실행하지_않습니다
         await handler(PAYLOAD)
 
     assert execution.calls == []
+
+
+@pytest.mark.parametrize(
+    "error",
+    [MeetingInputConflictError("입력이 다릅니다"), MeetingResultRejectedError("409")],
+    ids=["같은_요청의_다른_입력", "callback_409"],
+)
+async def test_다시_받아도_같은_영구_거절은_ERROR_로_남기고_지웁니다(
+    error: Exception, caplog: Any
+) -> None:
+    """남기면 약 40분 재배달하다 DLQ 로 갑니다. 그동안 결과는 한 번도 안 바뀝니다."""
+    handler, _, _ = _handler(outcome=error)
+
+    with caplog.at_level(logging.INFO):
+        assert await handler(PAYLOAD) is True
+
+    assert [record.levelno for record in caplog.records] == [logging.ERROR]
