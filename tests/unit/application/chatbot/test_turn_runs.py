@@ -16,6 +16,7 @@ from tests.doubles.ports import Stream
 
 TURN = "0K9TURN000001"
 OTHER = "0K9TURN000002"
+CHAT = "0K9CHAT000001"
 
 
 def _wire(event: TurnEvent) -> tuple[str, str]:
@@ -60,13 +61,13 @@ def stream() -> Stream:
 
 @pytest.fixture
 def runs(stream: Stream) -> TurnRuns:
-    return TurnRuns(stream, _wire, watch_seconds=0.01)
+    return TurnRuns(stream, _wire, watch_seconds=0.01, turn_timeout_seconds=60.0)
 
 
 async def test_사건_셋이_같은_순서로_엔트리_셋이_된다(runs: TurnRuns, stream: Stream) -> None:
     source = _Source([TextDelta("가"), TextDelta("나"), TurnFinished("m", "가나")])
 
-    runs.start(source.events(), turn_id=TURN)
+    runs.start(source.events(), turn_id=TURN, chat_id=CHAT)
     await _settled(runs)
 
     assert stream.entries == [
@@ -80,7 +81,7 @@ async def test_둘째_사건_전에_취소되면_첫_사건만_쓴다(runs: Turn
     """취소를 본 뒤에는 아무것도 안 씁니다. server 가 이미 `turn_cancelled` 를 썼습니다."""
     source = _Source([TextDelta("가"), TextDelta("나"), TurnFinished("m", "가나")])
 
-    runs.start(source.events(), turn_id=TURN)
+    runs.start(source.events(), turn_id=TURN, chat_id=CHAT)
     # 첫 프레임이 쓰인 뒤에 취소해야 하는 시험입니다.
     while not stream.entries:  # noqa: ASYNC110
         await asyncio.sleep(0)
@@ -95,7 +96,7 @@ async def test_취소되면_소스가_닫힌다(runs: TurnRuns, stream: Stream) 
     source = _Source([TextDelta("가"), TextDelta("나")], gap=0.01)
     stream.cancelled.add(TURN)
 
-    runs.start(source.events(), turn_id=TURN)
+    runs.start(source.events(), turn_id=TURN, chat_id=CHAT)
     await _settled(runs)
 
     assert source.closed and source.yielded == 1
@@ -105,11 +106,11 @@ async def test_append_가_던지면_그_태스크만_끝나고_레지스트리�
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     broken = Stream(breaks=True)
-    runs = TurnRuns(broken, _wire)
+    runs = TurnRuns(broken, _wire, turn_timeout_seconds=60.0)
     source = _Source([TextDelta("가"), TextDelta("나")])
 
     with caplog.at_level(logging.ERROR):
-        runs.start(source.events(), turn_id=TURN)
+        runs.start(source.events(), turn_id=TURN, chat_id=CHAT)
         await _settled(runs)
 
     assert runs.running == 0 and source.closed
@@ -124,9 +125,9 @@ async def test_한_턴의_실패가_다른_턴을_안_막는다(stream: Stream) 
             await super().append(turn_id, event, data)
 
     flaky = _Flaky()
-    runs = TurnRuns(flaky, _wire)
-    runs.start(_Source([TextDelta("가")]).events(), turn_id=TURN)
-    runs.start(_Source([TextDelta("나")]).events(), turn_id=OTHER)
+    runs = TurnRuns(flaky, _wire, turn_timeout_seconds=60.0)
+    runs.start(_Source([TextDelta("가")]).events(), turn_id=TURN, chat_id=CHAT)
+    runs.start(_Source([TextDelta("나")]).events(), turn_id=OTHER, chat_id=CHAT)
     await _settled(runs)
 
     assert flaky.names(OTHER) == ["token"]
@@ -141,7 +142,7 @@ async def test_소스가_사건_밖에서_터지면_error_프레임_하나로_�
         raise RuntimeError("checkpoint DB 가 죽었습니다")
         yield  # pragma: no cover
 
-    runs.start(broken(), turn_id=TURN)
+    runs.start(broken(), turn_id=TURN, chat_id=CHAT)
     await _settled(runs)
 
     assert stream.entries == [(TURN, "error", "checkpoint DB 가 죽었습니다")]
@@ -157,7 +158,7 @@ async def test_사건_밖_실패는_메시지_없이_자리를_남긴다(
         yield  # pragma: no cover
 
     with caplog.at_level(logging.ERROR, logger="heymoa.application.services.turn_runs"):
-        runs.start(broken(), turn_id=TURN)
+        runs.start(broken(), turn_id=TURN, chat_id=CHAT)
         await _settled(runs)
 
     assert [("where=" in m, "죽었습니다" in m) for m in caplog.messages] == [(True, False)]
@@ -168,7 +169,7 @@ async def test_소스의_도메인_실패는_그_코드_그대로_나간다(runs
         raise DomainError("범위 밖")
         yield  # pragma: no cover
 
-    runs.start(refused(), turn_id=TURN)
+    runs.start(refused(), turn_id=TURN, chat_id=CHAT)
     await _settled(runs)
 
     assert stream.entries == [(TURN, "error", "범위 밖")]
@@ -176,9 +177,15 @@ async def test_소스의_도메인_실패는_그_코드_그대로_나간다(runs
 
 async def test_drain_은_도는_둘이_끝나야_돌아온다(runs: TurnRuns, stream: Stream) -> None:
     """드레인은 취소가 아니라 기다림입니다. 둘 다 끝까지 써야 합니다."""
-    runs.start(_Source([TextDelta("가"), TurnFinished("m", "가")], gap=0.02).events(), turn_id=TURN)
     runs.start(
-        _Source([TextDelta("나"), TurnFinished("m", "나")], gap=0.02).events(), turn_id=OTHER
+        _Source([TextDelta("가"), TurnFinished("m", "가")], gap=0.02).events(),
+        turn_id=TURN,
+        chat_id=CHAT,
+    )
+    runs.start(
+        _Source([TextDelta("나"), TurnFinished("m", "나")], gap=0.02).events(),
+        turn_id=OTHER,
+        chat_id=CHAT,
     )
 
     await runs.drain()
@@ -187,17 +194,17 @@ async def test_drain_은_도는_둘이_끝나야_돌아온다(runs: TurnRuns, st
 
 
 async def test_drain_이_시작되면_새_턴을_안_받는다(runs: TurnRuns) -> None:
-    runs.start(_Source([TextDelta("가")], gap=0.05).events(), turn_id=TURN)
+    runs.start(_Source([TextDelta("가")], gap=0.05).events(), turn_id=TURN, chat_id=CHAT)
     draining = asyncio.create_task(runs.drain())
     await asyncio.sleep(0)
 
     with pytest.raises(DrainingError):
-        runs.start(_Source([TextDelta("나")]).events(), turn_id=OTHER)
+        runs.start(_Source([TextDelta("나")]).events(), turn_id=OTHER, chat_id=CHAT)
     await draining
 
 
 async def test_끝난_태스크는_레지스트리에서_스스로_빠진다(runs: TurnRuns) -> None:
-    runs.start(_Source([TextDelta("가")]).events(), turn_id=TURN)
+    runs.start(_Source([TextDelta("가")]).events(), turn_id=TURN, chat_id=CHAT)
     await _settled(runs)
 
     assert runs.running == 0
@@ -217,7 +224,7 @@ async def test_청크를_기다리는_중에_중지되면_감시_간격_안에_�
         finally:
             closed.set()
 
-    runs.start(stalled(), turn_id=TURN)
+    runs.start(stalled(), turn_id=TURN, chat_id=CHAT)
     while not stream.entries:  # noqa: ASYNC110
         await asyncio.sleep(0)
     stream.cancelled.add(TURN)
@@ -235,7 +242,7 @@ async def test_감시가_낸_것이_아닌_취소는_삼키지_않는다(runs: T
         await asyncio.Event().wait()
         yield TextDelta("나")  # pragma: no cover
 
-    runs.start(stalled(), turn_id=TURN)
+    runs.start(stalled(), turn_id=TURN, chat_id=CHAT)
     while not stream.entries:  # noqa: ASYNC110
         await asyncio.sleep(0)
     for task in asyncio.all_tasks() - {asyncio.current_task()}:
@@ -245,3 +252,26 @@ async def test_감시가_낸_것이_아닌_취소는_삼키지_않는다(runs: T
     await asyncio.wait({run})
 
     assert run.cancelled()
+
+
+async def test_턴_상한을_넘기면_error_프레임과_WARNING_으로_끊는다(
+    stream: Stream, caplog: pytest.LogCaptureFixture
+) -> None:
+    """잠금 기한(TTL)이 지나도 턴이 돌면 같은 채팅의 다음 턴과 겹칩니다. 기한 전에 끊습니다."""
+    closed = asyncio.Event()
+
+    async def stalled() -> AsyncGenerator[TurnEvent, None]:
+        try:
+            yield TextDelta("가")
+            await asyncio.Event().wait()
+            yield TextDelta("나")  # pragma: no cover
+        finally:
+            closed.set()
+
+    runs = TurnRuns(stream, _wire, watch_seconds=0.01, turn_timeout_seconds=0.05)
+    with caplog.at_level(logging.WARNING):
+        runs.start(stalled(), turn_id=TURN, chat_id=CHAT)
+        await asyncio.wait_for(_settled(runs), timeout=1)
+
+    assert (closed.is_set(), stream.names(TURN)) == (True, ["token", "error"])
+    assert f"chat_id={CHAT} turn_id={TURN}" in caplog.text

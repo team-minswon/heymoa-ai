@@ -114,6 +114,9 @@ class Container:
     turn_stream: TurnStream
     """턴 프레임이 쌓이는 자리입니다. `main` 이 여기에 wire 변환기를 붙여 `TurnRuns` 를 만듭니다."""
 
+    turn_timeout_seconds: float
+    """턴 하나의 상한입니다(`TurnLockPolicy.turn_timeout_seconds`). `TurnRuns` 가 이것으로 턴을 끊습니다."""
+
     analysis_slots: LimitedSingleFlight
     """회의·프로젝트 분석이 나눠 쓰는 실행 자리입니다. 분석 큐 소비자가 받기 전에 여기서 잡습니다."""
 
@@ -438,5 +441,6 @@ def assemble(
         turn_stream=ValkeyTurnStream(
             stream, ttl_seconds=settings.stream.ttl_seconds, maxlen=settings.stream.maxlen
         ),
+        turn_timeout_seconds=policies.turn_lock.turn_timeout_seconds,
         analysis_slots=analysis_running,
     )

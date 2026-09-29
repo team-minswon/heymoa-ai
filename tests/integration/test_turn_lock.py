@@ -18,7 +18,11 @@ OTHER_CHAT = "0OTHERCHAT001"
 TURN_ID = "0TURN00000001"
 
 FAST = TurnLockPolicy(
-    hold_seconds=5, wait_seconds=3, poll_initial_seconds=0.02, poll_max_seconds=0.1
+    hold_seconds=5,
+    wait_seconds=3,
+    poll_initial_seconds=0.02,
+    poll_max_seconds=0.1,
+    turn_timeout_seconds=4,
 )
 """테스트 시간 안에 기다림과 기한이 끝나게 줄인 값입니다."""
 

@@ -50,7 +50,11 @@ async def send_message(
         len(payload.project_ids),
         sorted(payload.tool_credentials),
     )
-    turns.start(chat(payload.to_turn(chat_id), payload.credentials()), turn_id=payload.turn_id)
+    turns.start(
+        chat(payload.to_turn(chat_id), payload.credentials()),
+        turn_id=payload.turn_id,
+        chat_id=chat_id,
+    )
     return Response(status_code=ACCEPTED)
 
 
@@ -88,5 +92,5 @@ async def resolve_approval(
         payload.credentials(),
         ApprovalResolution(approval_id, payload.decision),
     )
-    turns.start(events, turn_id=payload.turn_id)
+    turns.start(events, turn_id=payload.turn_id, chat_id=chat_id)
     return Response(status_code=ACCEPTED)

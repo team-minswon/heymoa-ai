@@ -39,7 +39,7 @@ def app_with(
         chat=chat,
         project_analysis=project_analysis,
         callback_origins=TrustedOrigins.of(origins, TOKEN),
-        turns=turns or TurnRuns(Stream(), entry_of),
+        turns=turns or TurnRuns(Stream(), entry_of, turn_timeout_seconds=60.0),
     )
 
     @asynccontextmanager

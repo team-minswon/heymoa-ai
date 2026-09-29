@@ -31,6 +31,7 @@ turn_lock:
   wait_seconds: 240
   poll_initial_seconds: 0.2
   poll_max_seconds: 1.0
+  turn_timeout_seconds: 280  # 기한(hold)보다 짧게. 넘긴 턴은 끊습니다
 
 live:
   max_concurrency: 32

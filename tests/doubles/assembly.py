@@ -140,7 +140,11 @@ async def assembled(
             model,
             embeddings,
             external,
-            TurnRuns(ValkeyTurnStream(stream, ttl_seconds=600, maxlen=20_000), entry_of),
+            TurnRuns(
+                ValkeyTurnStream(stream, ttl_seconds=600, maxlen=20_000),
+                entry_of,
+                turn_timeout_seconds=60.0,
+            ),
         )
     finally:
         await stream.aclose()

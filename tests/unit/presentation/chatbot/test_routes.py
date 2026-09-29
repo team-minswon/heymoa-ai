@@ -80,7 +80,7 @@ def stream() -> Stream:
 
 @pytest.fixture
 def turns(stream: Stream) -> TurnRuns:
-    return TurnRuns(stream, entry_of)
+    return TurnRuns(stream, entry_of, turn_timeout_seconds=60.0)
 
 
 async def test_메시지_응답이_202이고_본문이_없다(chat: _Chat, turns: TurnRuns) -> None:

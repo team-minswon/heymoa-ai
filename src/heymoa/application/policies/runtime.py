@@ -217,6 +217,16 @@ class TurnLockPolicy(BaseModel):
     poll_max_seconds: float = Field(gt=0)
     """기다리는 동안 다시 잡아 보는 간격입니다. 처음 값에서 두 배씩 늘려 최대 값에서 멈춥니다."""
 
+    turn_timeout_seconds: float = Field(gt=0)
+    """턴 하나(기다림 포함)의 상한입니다. 잠금 기한을 늘리지 않으므로 기한보다 짧아야 합니다. 넘긴 턴은
+    끊고 error 프레임을 냅니다 — 안 끊으면 기한이 지난 뒤 같은 채팅의 다음 턴과 겹칩니다."""
+
+    @model_validator(mode="after")
+    def _ends_before_hold(self) -> "TurnLockPolicy":
+        if self.turn_timeout_seconds >= self.hold_seconds:
+            raise ValueError("turn_timeout_seconds 는 hold_seconds 보다 짧아야 합니다")
+        return self
+
 
 class ToolsPolicy(BaseModel):
     """외부 provider(Linear·GitHub)를 부를 때의 상한입니다."""

@@ -146,7 +146,8 @@ checkpoint는 멀티턴이 필요한 agent 채팅에만 붙는다.
 저장기는 라이브러리 `AsyncPostgresSaver` 그대로이고 LangGraph 기본 durability 로 슈퍼스텝마다 쓴다.
 저장기는 인스턴스 잠금 하나로 쿼리를 한 줄로 세우므로, 쿼리 하나는 `checkpoint_statement_timeout_seconds`
 에서 DB 가 끊는다. 같은 채팅의 두 턴이 겹치지 않는 것은 채팅 턴 잠금(Valkey 키 `heymoa:chat-turn:{chatId}`)이
-지킨다. 이 DB 에는 잠금 행이 없다.
+지킨다. 이 DB 에는 잠금 행이 없다. 잠금 기한(300초)은 늘리지 않고, 턴 실행이 턴 상한
+(`turn_lock.turn_timeout_seconds`, 280초)을 넘긴 턴을 error 프레임으로 끊어 기한 뒤의 겹침을 막는다.
 
 | 턴이 어떻게 끝났나 | 이력에 남는 것 |
 |---|---|
