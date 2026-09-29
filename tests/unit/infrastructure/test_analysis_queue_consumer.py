@@ -3,6 +3,8 @@
 가짜 SQS 는 boto3 처럼 **동기**이고, 빈 큐의 long poll 은 **정말 기다립니다.** 시험이
 `wake()` 로 「20초가 지났다」를 알려야 빈 응답이 돌아옵니다. 즉시 빈 응답을 주면 루프가
 바쁘게 돌아 시험이 끝나지 않습니다(한 번 그렇게 스위트를 죽였습니다).
+
+끝낼 때 기다리는 long poll 을 깨우지 않습니다. 깨우면 버려진 스레드가 종료를 붙잡는 것이 가려집니다.
 """
 
 import asyncio
@@ -24,31 +26,54 @@ URL = "https://sqs.local/000/heymoa-meeting-analysis"
 
 
 class FakeSqs:
+    """받을 때마다 `ApproximateReceiveCount` 를 올리고, 가시성을 0 으로 돌리면 큐 앞에 다시 둡니다."""
+
     def __init__(self, *bodies: str) -> None:
-        self.messages = [
-            {"MessageId": f"m{index}", "ReceiptHandle": f"r{index}", "Body": body}
-            for index, body in enumerate(bodies)
-        ]
+        self.messages: list[dict[str, Any]] = []
         self.receives: list[dict[str, Any]] = []
+        self.daemon: list[bool] = []
         self.deleted: list[str] = []
         self.extended: list[tuple[str, int]] = []
+        self.returned_daemon: list[bool] = []
+        self.extend_daemon: list[bool] = []
         self.extend_error: Exception | None = None
+        self._hidden: dict[str, dict[str, Any]] = {}
         self._condition = threading.Condition()
         self._woken = False
+        for body in bodies:
+            self.arrive(body)
 
     def get_queue_url(self, *, QueueName: str) -> dict[str, str]:  # noqa: N803
         return {"QueueUrl": f"https://sqs.local/000/{QueueName}"}
 
+    def arrive(self, body: str, received: int = 0) -> None:
+        """메시지가 큐에 들어옵니다. 기다리던 long poll 이 있으면 받습니다."""
+        with self._condition:
+            index = len(self.messages) + len(self._hidden) + len(self.deleted)
+            self.messages.append(
+                {
+                    "MessageId": f"m{index}",
+                    "ReceiptHandle": f"r{index}",
+                    "Body": body,
+                    "received": received,
+                }
+            )
+            self._condition.notify_all()
+
     def receive_message(self, **kwargs: Any) -> dict[str, Any]:
         with self._condition:
             self.receives.append(kwargs)
+            self.daemon.append(threading.current_thread().daemon)
             if not self.messages:
                 # 메시지가 오거나 시험이 시간을 흘려보낼 때까지 기다립니다.
                 self._condition.wait_for(lambda: self.messages or self._woken)
                 self._woken = False
             taken = self.messages[: kwargs["MaxNumberOfMessages"]]
             self.messages = self.messages[len(taken) :]
-            return {"Messages": taken} if taken else {}
+            for message in taken:
+                message["received"] += 1
+                self._hidden[message["ReceiptHandle"]] = message
+            return {"Messages": [_delivered(message) for message in taken]} if taken else {}
 
     def wake(self) -> None:
         with self._condition:
@@ -58,6 +83,7 @@ class FakeSqs:
     def delete_message(self, *, QueueUrl: str, ReceiptHandle: str) -> None:  # noqa: N803
         assert QueueUrl == URL
         self.deleted.append(ReceiptHandle)
+        self._hidden.pop(ReceiptHandle, None)
 
     def change_message_visibility(
         self,
@@ -70,6 +96,22 @@ class FakeSqs:
         if self.extend_error is not None:
             raise self.extend_error
         self.extended.append((ReceiptHandle, VisibilityTimeout))
+        if VisibilityTimeout != 0:
+            self.extend_daemon.append(threading.current_thread().daemon)
+        if VisibilityTimeout == 0:
+            self.returned_daemon.append(threading.current_thread().daemon)
+            with self._condition:
+                self.messages.insert(0, self._hidden.pop(ReceiptHandle))
+                self._condition.notify_all()
+
+
+def _delivered(message: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "MessageId": message["MessageId"],
+        "ReceiptHandle": message["ReceiptHandle"],
+        "Body": message["Body"],
+        "Attributes": {"ApproximateReceiveCount": str(message["received"])},
+    }
 
 
 class Lock(SingleFlight):
@@ -149,7 +191,6 @@ async def running(
         yield
     finally:
         task.cancel()
-        client.wake()
         with pytest.raises(asyncio.CancelledError):
             await task
 
@@ -175,21 +216,21 @@ async def test_자리를_먼저_잡고_한_개씩_long_poll_로_받습니다() -
         "QueueUrl": URL,
         "MaxNumberOfMessages": 1,
         "WaitTimeSeconds": 20,
+        "AttributeNames": ["ApproximateReceiveCount"],
     }
     assert client.deleted == ["r0"]
 
 
 async def test_자리가_없으면_받지_않고_큐에서_기다리게_둡니다() -> None:
+    """소비자 몫은 전체보다 하나 적습니다. 자리 셋이면 둘까지 받고 셋째는 큐에 둡니다."""
     client = FakeSqs(_body("a"), _body("b"), _body("c"))
     handler = Handler()
-    slots = LimitedSingleFlight(Lock(), 2)
+    slots = LimitedSingleFlight(Lock(), 3)
 
     async with running(client, handler, slots):
         await _until(lambda: len(handler.entered) == 2)
         await anyio.wait_all_tasks_blocked()
         assert len(client.receives) == 2, "세 번째는 자리가 날 때까지 받지 않습니다"
-        async with slots.claim("project") as acquired:
-            assert not acquired, "소비자가 쥔 자리는 프로젝트 분석과 같은 수입니다"
         handler.gate("a").set()
         await _until(lambda: len(handler.entered) == 3)
         handler.gate("b").set()
@@ -197,18 +238,129 @@ async def test_자리가_없으면_받지_않고_큐에서_기다리게_둡니�
         await _until(lambda: len(client.deleted) == 3)
 
 
-async def test_빈_long_poll_은_자리를_돌려줍니다() -> None:
+async def test_큐가_밀려_있어도_프로젝트_분석은_자리_하나를_얻습니다() -> None:
+    client = FakeSqs(_body("a"), _body("b"), _body("c"))
+    handler = Handler()
+    slots = LimitedSingleFlight(Lock(), 2)
+
+    async with running(client, handler, slots):
+        await _until(lambda: handler.entered)
+        await anyio.wait_all_tasks_blocked()
+        async with slots.claim("project") as acquired:
+            assert acquired, "큐 소비자는 마지막 자리를 가져가지 않습니다"
+        assert handler.entered == ["a"]
+        for request_id in "abc":
+            handler.gate(request_id).set()
+        await _until(lambda: len(client.deleted) == 3)
+
+
+async def test_빈_long_poll_은_공유_자리를_쥐지_않습니다() -> None:
     client = FakeSqs()
     slots = LimitedSingleFlight(Lock(), 1)
 
     async with running(client, Handler(), slots):
         await _until(lambda: client.receives)
-        client.wake()
-        await _until(lambda: len(client.receives) == 2)
         async with slots.claim("project") as acquired:
-            assert not acquired, "다음 long poll 이 다시 자리를 쥐고 기다립니다"
-        client.wake()
-        await _until(lambda: len(client.receives) == 3)
+            assert acquired, "기다리는 long poll 이 프로젝트 분석 자리를 막지 않습니다"
+
+
+async def test_받은_뒤_자리가_없으면_곧바로_되돌리고_자리가_날_때까지_받지_않습니다() -> None:
+    client = FakeSqs()
+    handler = Handler()
+    handler.gate("a").set()
+    slots = LimitedSingleFlight(Lock(), 2)
+
+    projects_done = anyio.Event()
+    held: list[bool] = []
+
+    async def project(key: str) -> None:
+        async with slots.claim(key) as acquired:
+            held.append(acquired)
+            await projects_done.wait()
+
+    async with running(client, handler, slots), anyio.create_task_group() as projects:
+        await _until(lambda: client.receives)
+        projects.start_soon(project, "p1")
+        projects.start_soon(project, "p2")
+        await _until(lambda: len(held) == 2)
+        assert held == [True, True]
+        client.arrive(_body("a"))
+        await _until(lambda: client.extended)
+        await anyio.wait_all_tasks_blocked()
+        assert client.extended == [("r0", 0)], "보이지 않게 쥔 채 자리를 기다리지 않습니다"
+        assert handler.entered == []
+        assert len(client.receives) == 1, "자리가 날 때까지 다시 받지 않습니다"
+        projects_done.set()
+        await _until(lambda: client.deleted)
+
+    assert handler.entered == ["a"]
+    assert client.deleted == ["r0"]
+
+
+async def test_받기_횟수가_10_이상이면_요청마다_ERROR_를_한_번_남깁니다(caplog: Any) -> None:
+    client = FakeSqs()
+    client.arrive(_body("young"), received=8)
+    client.arrive(_body("old"), received=9)
+    handler = Handler(young=False, old=False)
+    handler.gate("young").set()
+    handler.gate("old").set()
+    slots = LimitedSingleFlight(Lock(), 2)
+
+    with caplog.at_level(logging.INFO):
+        async with running(client, handler, slots):
+            await _until(lambda: len(handler.entered) == 2)
+            client.change_message_visibility(QueueUrl=URL, ReceiptHandle="r1", VisibilityTimeout=0)
+            await _until(lambda: len(handler.entered) == 3)
+
+    errors = [r for r in caplog.records if r.levelno >= logging.ERROR]
+    assert [r.getMessage() for r in errors] == [
+        "회의 분석 요청이 여러 번 되돌아와 곧 DLQ 로 갈 수 있습니다: request_id=old receive_count=10"
+    ]
+    assert "noteId" not in caplog.text and "0000000000009" not in caplog.text
+
+
+@pytest.mark.parametrize("how", ["stop", "cancel"])
+async def test_멈추면_받던_long_poll_을_버리고_늦게_온_메시지는_곧바로_되돌립니다(how: str) -> None:
+    client = FakeSqs()
+    handler = Handler()
+    consumer = AnalysisQueueConsumer(
+        client, "heymoa-meeting-analysis", handler, LimitedSingleFlight(Lock(), 2)
+    )
+    task = asyncio.create_task(consumer.run())
+    await _until(lambda: client.receives)
+
+    with anyio.fail_after(5):
+        if how == "stop":
+            consumer.stop()
+            await task
+        else:
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+    assert client.daemon == [True], "버린 long poll 이 프로세스 종료를 붙잡지 않습니다"
+
+    client.arrive(_body("a"))
+    await _until(lambda: client.extended)
+    assert client.extended == [("r0", 0)], "120초 숨기지 않고 곧바로 다른 태스크에 넘깁니다"
+    assert handler.entered == [] and len(client.receives) == 1
+
+
+async def test_멈춰도_처리_중인_분석은_끝내고_지웁니다() -> None:
+    client = FakeSqs(_body("a"))
+    handler = Handler()
+    consumer = AnalysisQueueConsumer(
+        client, "heymoa-meeting-analysis", handler, LimitedSingleFlight(Lock(), 3)
+    )
+    task = asyncio.create_task(consumer.run())
+    await _until(lambda: handler.entered and len(client.receives) == 2)
+
+    consumer.stop()
+    handler.gate("a").set()
+    with anyio.fail_after(5):
+        await task
+
+    assert client.deleted == ["r0"]
+    assert len(client.receives) == 2
 
 
 @pytest.mark.parametrize(
@@ -260,6 +412,7 @@ async def test_처리하는_동안_30초마다_가시성을_120초로_늘립니�
 
     assert clock.slept[:2] == [30, 30]
     assert client.extended == [("r0", 120), ("r0", 120)]
+    assert client.extend_daemon == [True, True], "멈춘 연장 호출이 프로세스 종료를 붙잡지 않습니다"
 
 
 async def test_가시성_연장이_실패해도_처리는_이어갑니다() -> None:
@@ -287,6 +440,9 @@ async def test_도중에_꺼지면_지우지_않아_메시지가_다시_나타�
 
     assert client.deleted == []
     assert client.extended == [("r0", 0)], "꺼질 때 곧바로 다른 태스크가 받게 가시성을 0 으로"
+    assert client.returned_daemon == [True], (
+        "3초 상한을 넘긴 되돌림이 프로세스 종료를 붙잡지 않습니다"
+    )
     async with slots.claim("next") as acquired:
         assert acquired, "꺼질 때 자리를 돌려줍니다"
 
@@ -303,3 +459,85 @@ async def test_꺼질_때_가시성을_못_돌려도_종료는_막히지_않습�
 
     assert client.deleted == [] and client.extended == []
     assert "ConnectionError" in caplog.text
+
+
+async def test_멈춘_뒤_상한을_넘긴_분석은_취소하고_곧바로_되돌립니다() -> None:
+    client = FakeSqs(_body("a"))
+    handler = Handler()
+    slept: list[float] = []
+    drained = asyncio.Event()
+
+    async def sleep(seconds: float) -> None:
+        """상한만 시험이 흘려보냅니다. 가시성 연장은 이 시험 동안 깨지 않습니다."""
+        slept.append(seconds)
+        await (drained if seconds == 90 else asyncio.Event()).wait()
+
+    consumer = AnalysisQueueConsumer(
+        client,
+        "heymoa-meeting-analysis",
+        handler,
+        LimitedSingleFlight(Lock(), 3),
+        sleep=sleep,
+        drain_seconds=90,
+    )
+    task = asyncio.create_task(consumer.run())
+    await _until(lambda: handler.entered and len(client.receives) == 2)
+
+    consumer.stop()
+    await _until(lambda: 90 in slept)
+    await asyncio.sleep(0)
+    assert not task.done(), "상한 전에는 도는 분석을 기다립니다"
+    drained.set()
+    done, _ = await asyncio.wait({task}, timeout=5)
+
+    assert done == {task} and not task.cancelled(), (
+        "상한이 스스로 끝냅니다 — 밖에서 취소하지 않습니다"
+    )
+    assert client.deleted == []
+    # 되돌린 메시지를 버려진 long poll 이 한 번 더 받았다가 되돌리기도 합니다. 둘 다 가시성 0 입니다.
+    assert set(client.extended) == {("r0", 0)}, "지우지 않고 다른 태스크가 곧바로 받게 합니다"
+
+
+async def test_결과를_보낸_뒤_상한_취소가_와도_되돌리지_않고_지웁니다() -> None:
+    """되돌리면 결과를 이미 보낸 요청이 다시 와 LLM 을 한 번 더 돕니다.
+
+    처리기가 참을 돌려준 뒤 가시성 연장이 아직 끝나지 않은 사이에 상한 취소가 오는 자리입니다.
+    """
+    client = FakeSqs(_body("a"))
+    drained = asyncio.Event()
+    extension = asyncio.Event()
+    returned = asyncio.Event()
+
+    async def sleep(seconds: float) -> None:
+        if seconds == 90:
+            await drained.wait()
+            return
+        with anyio.CancelScope(shield=True):
+            await extension.wait()
+
+    async def delivered(payload: Mapping[str, Any], running: SingleFlight) -> bool:
+        returned.set()
+        return True
+
+    consumer = AnalysisQueueConsumer(
+        client,
+        "heymoa-meeting-analysis",
+        delivered,
+        LimitedSingleFlight(Lock(), 3),
+        sleep=sleep,
+        drain_seconds=90,
+    )
+    task = asyncio.create_task(consumer.run())
+    await _until(returned.is_set)
+    await anyio.wait_all_tasks_blocked()
+    assert client.deleted == [], "가시성 연장이 끝나기를 기다리는 중입니다"
+
+    consumer.stop()
+    drained.set()
+    await anyio.wait_all_tasks_blocked()
+    extension.set()
+    done, _ = await asyncio.wait({task}, timeout=5)
+
+    assert done == {task}
+    assert client.deleted == ["r0"]
+    assert ("r0", 0) not in client.extended

@@ -90,6 +90,7 @@ async def test_long_poll_20초로_최대_10개를_받습니다() -> None:
         "QueueUrl": URL,
         "MaxNumberOfMessages": 10,
         "WaitTimeSeconds": 20,
+        "AttributeNames": ["ApproximateReceiveCount"],
     }
     assert len(client.deleted) == 10
 
@@ -164,3 +165,67 @@ async def test_수신이_실패하면_쉬었다가_다시_묻습니다(caplog: A
     assert len(client.receives) == 3
     warnings = [r for r in caplog.records if r.levelno >= logging.WARNING]
     assert len(warnings) == 1, "같은 실패는 접어 찍습니다"
+
+
+async def test_받기가_5분_넘게_이어서_실패하면_ERROR_를_한_번_남기고_회복은_INFO_로_남깁니다(
+    caplog: Any,
+) -> None:
+    client = FakeSqs(_body("NOTE_DELETED"), receive_errors=70)
+    now = [0.0]
+
+    async def sleep(seconds: float) -> None:
+        now[0] += seconds
+
+    async def recovered(_: Mapping[str, Any]) -> None:
+        consumer.stop()
+
+    consumer = SqsConsumer(
+        client,
+        "heymoa-ai",
+        {"NOTE_DELETED": recovered},
+        retry_seconds=5.0,
+        sleep=sleep,
+        monotonic=lambda: now[0],
+    )
+    with caplog.at_level(logging.DEBUG):
+        await consumer.run()
+
+    loud = [(r.levelno, r.getMessage()) for r in caplog.records if r.levelno >= logging.INFO]
+    assert loud == [
+        (logging.WARNING, "큐 수신에 실패했습니다: queue=heymoa-ai error_type=ConnectionError"),
+        (
+            logging.ERROR,
+            "큐 수신이 5분 넘게 이어서 실패합니다: queue=heymoa-ai error_type=ConnectionError "
+            "failing_seconds=300",
+        ),
+        (
+            logging.INFO,
+            "큐 수신이 회복했습니다: queue=heymoa-ai error_type=ConnectionError "
+            "failing_seconds=350",
+        ),
+    ]
+    assert client.deleted == ["r0"]
+
+
+async def test_5분이_안_된_실패는_ERROR_를_내지_않습니다(caplog: Any) -> None:
+    client = FakeSqs(_body("NOTE_DELETED"), receive_errors=59)
+    now = [0.0]
+
+    async def sleep(seconds: float) -> None:
+        now[0] += seconds
+
+    async def recovered(_: Mapping[str, Any]) -> None:
+        consumer.stop()
+
+    consumer = SqsConsumer(
+        client,
+        "heymoa-ai",
+        {"NOTE_DELETED": recovered},
+        retry_seconds=5.0,
+        sleep=sleep,
+        monotonic=lambda: now[0],
+    )
+    with caplog.at_level(logging.DEBUG):
+        await consumer.run()
+
+    assert not [r for r in caplog.records if r.levelno >= logging.ERROR]

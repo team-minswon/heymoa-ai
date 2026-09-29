@@ -4,11 +4,11 @@
 라우트가 따라 바뀝니다. 채우는 것은 `heymoa/main.py`입니다.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from heymoa.application.policies.callback import TrustedOrigins
 from heymoa.application.services.chat_message import ChatMessageService
-from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.application.services.project_execution import ProjectExecution
 from heymoa.application.services.turn_runs import TurnRuns
 
@@ -19,7 +19,6 @@ __all__ = ["Services"]
 class Services:
     """앱 수명 동안 하나입니다. 자원(연결 풀·클라이언트)은 안 담습니다."""
 
-    meeting_analysis: MeetingExecution
     project_analysis: ProjectExecution
     chat: ChatMessageService
     """엔드포인트 둘이 같은 인스턴스를 봐야 합니다. 승인 재개도 같은 유스케이스입니다."""
@@ -29,3 +28,6 @@ class Services:
 
     turns: TurnRuns
     """턴을 백그라운드로 돌리는 자리입니다. 종료 때 lifespan 이 여기를 기다립니다."""
+
+    stop_intake: Callable[[], None] = lambda: None
+    """큐에서 새 일을 더 받지 않게 합니다. 종료 때 턴을 기다리기 전에 부릅니다."""

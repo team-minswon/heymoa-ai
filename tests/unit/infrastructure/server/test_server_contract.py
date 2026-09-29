@@ -22,6 +22,7 @@ CALLED_PATHS = (
     "/internal/v1/notes/{noteId}/proposal-changes",
     "/internal/v1/notes/{noteId}/context",
     "/internal/v1/workspaces/{workspaceId}/notes",
+    "/internal/v1/meeting-analyses/{requestId}",
 )
 """heymoa-ai 가 실제로 부르는 경로 전부.
 
@@ -40,6 +41,11 @@ def test_우리가_부르는_경로가_전부_계약에_있다() -> None:
     missing = [path for path in CALLED_PATHS if path not in _paths()]
 
     assert missing == []
+
+
+def test_회의_분석_본문_조회는_GET이다() -> None:
+    """큐 메시지에는 요청 ID 만 있습니다. 본문을 못 받으면 메시지가 DLQ 로 갑니다."""
+    assert "get" in _paths()["/internal/v1/meeting-analyses/{requestId}"]
 
 
 def test_전사_커서_조회는_GET이다() -> None:

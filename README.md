@@ -2,7 +2,7 @@
 
 heymoa의 AI 서비스. FastAPI + LangGraph, **내부 전용** — heymoa-server만 호출한다.
 
-1. `POST /internal/v1/meeting-analyses` — 회의 뒤 분석 (202 + callback)
+1. 회의 뒤 분석 — SQS 큐에서 요청 ID를 받아 server에 본문을 되묻고 callback
 2. `POST /internal/v1/agent-chats/{chatId}/messages` — agent 채팅 (SSE 스트리밍)
 3. `POST /internal/v1/agent-chats/{chatId}/approvals/{approvalId}/resolve` — 쓰기 도구 승인·거절 (SSE 재개 스트림)
 
