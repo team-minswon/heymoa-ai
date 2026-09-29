@@ -23,7 +23,7 @@ def _app() -> FastAPI:
 
 
 async def _get() -> httpx.Response:
-    transport = httpx.ASGITransport(app=_app(), raise_app_exceptions=False)
+    transport = httpx.ASGITransport(app=_app())
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         return await client.get(URL)
 
@@ -46,3 +46,12 @@ async def test_처리기_없는_예외는_위치를_ERROR_로_남깁니다(caplo
 
     [line] = [r.getMessage() for r in caplog.records if r.name == "heymoa.presentation.handlers"]
     assert ("where=" in line, "secret-token" in line) == (True, False)
+
+
+async def test_처리한_예외를_서버로_다시_올리지_않습니다() -> None:
+    """다시 올리면 uvicorn 이 메시지와 스택을 한 번 더 찍습니다."""
+    transport = httpx.ASGITransport(app=_app(), raise_app_exceptions=True)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.get(URL)
+
+    assert response.status_code == 500

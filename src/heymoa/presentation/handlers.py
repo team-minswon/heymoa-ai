@@ -19,6 +19,7 @@ from starlette.status import (
     HTTP_500_INTERNAL_SERVER_ERROR,
     HTTP_503_SERVICE_UNAVAILABLE,
 )
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from heymoa.application.dto.project_analysis.run import ProjectRunConflictError
 from heymoa.application.policies.failures import DRAINING, INTERNAL, NOT_FOUND, code_of
@@ -113,16 +114,43 @@ async def _reply(request: Request, exc: Exception) -> JSONResponse:
     return _error_response(reply.code, reply.message or str(exc) or reply.code, reply.status)
 
 
-async def _reply_unexpected(request: Request, exc: Exception) -> JSONResponse:
-    """표에 없는 예외도 계약의 오류 모양으로 냅니다. 로그와 본문 모두 예외 메시지를 싣지 않습니다."""
-    logger.error(
-        "요청 처리 중 예상 못 한 실패: %s %s error_type=%s %s",
-        request.method,
-        request.url.path,
-        type(exc).__name__,
-        failure_where(exc),
-    )
-    return _error_response(INTERNAL, "요청을 처리하지 못했습니다.", HTTP_500_INTERNAL_SERVER_ERROR)
+class _ReplyUnexpected:
+    """표에 없는 예외를 계약 모양 500 으로 내고 여기서 끝냅니다. 로그와 본문 모두 예외 메시지를 싣지 않습니다.
+
+    `app.exception_handler(Exception)` 은 응답한 뒤 예외를 다시 올려 uvicorn 이 메시지와 스택을 한 번
+    더 찍습니다. 그래서 처리기 대신 순수 ASGI 미들웨어로 받습니다. 응답이 이미 나간 뒤의 예외는 그대로 올립니다.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self._app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self._app(scope, receive, send)
+            return
+        started = False
+
+        async def tracked(message: Message) -> None:
+            nonlocal started
+            started = started or message["type"] == "http.response.start"
+            await send(message)
+
+        try:
+            await self._app(scope, receive, tracked)
+        except Exception as error:
+            if started:
+                raise
+            logger.error(
+                "요청 처리 중 예상 못 한 실패: %s %s error_type=%s %s",
+                scope["method"],
+                scope["path"],
+                type(error).__name__,
+                failure_where(error),
+            )
+            response = _error_response(
+                INTERNAL, "요청을 처리하지 못했습니다.", HTTP_500_INTERNAL_SERVER_ERROR
+            )
+            await response(scope, receive, send)
 
 
 def _reply_for(exc: Exception) -> _Reply:
@@ -141,7 +169,7 @@ def install(app: FastAPI) -> None:
     app.add_exception_handler(DomainError, _reply)
     for kind in _REPLIES:
         app.add_exception_handler(kind, _reply)
-    app.add_exception_handler(Exception, _reply_unexpected)
+    app.add_middleware(_ReplyUnexpected)
     _hide_default_422(app)
 
 
