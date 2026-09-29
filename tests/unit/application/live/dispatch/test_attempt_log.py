@@ -114,14 +114,13 @@ async def test_일시_실패는_FAILED로_남기고_watermark를_두어_다음_t
     )
     assert repository.find(RUN) == Attempt(RUN, NOTE, 1, 1).as_failed("LiveRetryableError")
     assert second.notes[0].attempt_status is AttemptStatus.PROCESSED
-    assert repository.find(RUN_2).delivery_count == 2  # type: ignore[union-attr]
 
 
 async def test_배달_상한에_닿으면_watermark를_전진시키고_다시_들_시각을_남깁니다() -> None:
     """버리는 것이 아닙니다. 대기 칸으로 옮겨 다음 배치를 막지 않고, backoff 뒤 다시 듭니다."""
     repository = FakeLiveProgressRepository()
     keys = [RUN, RUN_2, parse_tsid("0K9GVJT2C4Q2F")]
-    runs = _ScriptedRuns(snapshots=[LiveRetryableError("connect")] * LANE.delivery_limit)
+    runs = _ScriptedRuns(snapshots=[TimeoutError("model")] * LANE.delivery_limit)
     service = _service(runs=runs, repository=repository, run_keys=_RunKeys(*keys))
 
     for _ in range(LANE.delivery_limit):
@@ -537,3 +536,19 @@ async def test_lane_을_세우다_실패해도_시도는_먼저_닫혀_있습니
     await _service(runs=runs, repository=repository, run_keys=_RunKeys(RUN)).tick()
 
     assert repository.find(RUN).status is AttemptStatus.FAILED  # type: ignore[union-attr]
+
+
+async def test_서버가_받지_못한_시도는_배달_횟수에_들지_않습니다() -> None:
+    """서버 배포 창의 5xx 가 배달로 세이면 멀쩡한 배치가 대기 칸으로 밀립니다. 전사 읽기 실패는
+    처음부터 안 셌습니다 — 같은 규칙입니다."""
+    repository = FakeLiveProgressRepository()
+    runs = _ScriptedRuns(
+        snapshots=[LiveRetryableError("503"), _snapshot()],
+        applies=[ApplyResult(ApplyStatus.APPLIED)],
+    )
+    service = _service(runs=runs, repository=repository, run_keys=_RunKeys(RUN, RUN_2))
+
+    await service.tick()
+    await service.tick()
+
+    assert repository.find(RUN_2).delivery_count == 1  # type: ignore[union-attr]

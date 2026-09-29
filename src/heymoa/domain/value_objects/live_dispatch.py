@@ -14,8 +14,10 @@ from enum import StrEnum
 __all__ = [
     "ApplyStatus",
     "AttemptStatus",
+    "UNDELIVERED_FAILURES",
     "DeliveryPhase",
     "LaneStatus",
+    "counts_as_delivery",
     "delivery_phase",
     "is_covered",
     "is_exhausted",
@@ -116,6 +118,16 @@ def is_waiting(status: AttemptStatus, next_attempt_at: datetime | None) -> bool:
     닫는 것은 다음 확인 때라, 그 사이에는 열린 채 덮여 있습니다.
     """
     return status is AttemptStatus.FAILED and next_attempt_at is not None
+
+
+UNDELIVERED_FAILURES = frozenset({"LiveRetryableError"})
+"""서버가 받지 못해 끝난 시도의 실패 사유입니다. 배달 횟수에 들지 않습니다 — 서버 배포 창마다
+멀쩡한 배치가 대기 칸으로 밀리지 않게 합니다. 전사 읽기 실패는 시도를 세우기 전이라 원래 안 셉니다."""
+
+
+def counts_as_delivery(failure: str | None) -> bool:
+    """이 시도가 그 구간을 한 번 든 것으로 세이나입니다."""
+    return failure not in UNDELIVERED_FAILURES
 
 
 def is_exhausted(delivery_count: int, limit: int) -> bool:

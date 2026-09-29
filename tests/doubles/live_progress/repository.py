@@ -12,6 +12,7 @@ from heymoa.application.interfaces.relations import RelationArrivals
 from heymoa.domain.value_objects.live_dispatch import (
     AttemptStatus,
     LaneStatus,
+    counts_as_delivery,
     is_waiting,
     next_watermark,
 )
@@ -125,7 +126,9 @@ class FakeLiveProgressRepository(LiveProgressRepository, LiveIndexProgress, Rela
         return sum(
             1
             for item in self.log
-            if item.note_id == note_id and item.from_sequence == from_sequence
+            if item.note_id == note_id
+            and item.from_sequence == from_sequence
+            and counts_as_delivery(item.failure)
         )
 
     async def load_processed_ranges(self, note_id: Tsid) -> tuple[tuple[int, int], ...]:

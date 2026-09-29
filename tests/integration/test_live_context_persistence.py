@@ -99,6 +99,17 @@ async def test_실패로_닫으면_watermark가_그대로이고_배달_횟수가
     assert await store.count_deliveries(NOTE, 4) == 0
 
 
+async def test_서버가_받지_못한_실패는_배달_횟수에_들지_않는다(
+    repository: RepositoryFixture,
+) -> None:
+    store, _ = repository
+    await store.save_started(_attempt())
+
+    await store.record_failed(_attempt().as_failed("LiveRetryableError"), advance_watermark=False)
+
+    assert await store.count_deliveries(NOTE, 1) == 0
+
+
 async def test_상한을_넘긴_실패는_watermark를_전진시키고_다시_들_시각을_남긴다(
     repository: RepositoryFixture,
 ) -> None:

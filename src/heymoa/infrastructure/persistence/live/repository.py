@@ -12,7 +12,12 @@ from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.live.indexing import LiveIndexProgress, UnindexedNote
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.interfaces.relations import RelationArrivals
-from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus, next_watermark
+from heymoa.domain.value_objects.live_dispatch import (
+    UNDELIVERED_FAILURES,
+    AttemptStatus,
+    LaneStatus,
+    next_watermark,
+)
 from heymoa.infrastructure.persistence.live.rows import (
     LiveContextAttemptRecord,
     LiveContextProgressRecord,
@@ -151,6 +156,10 @@ class PgLiveProgressRepository(LiveProgressRepository, LiveIndexProgress, Relati
         statement = select(func.count()).where(
             LiveContextAttemptRecord.note_id == str(note_id),
             LiveContextAttemptRecord.from_sequence == from_sequence,
+            or_(
+                LiveContextAttemptRecord.failure.is_(None),
+                LiveContextAttemptRecord.failure.not_in(UNDELIVERED_FAILURES),
+            ),
         )
         async with self._session_factory() as session:
             return int(await session.scalar(statement) or 0)
