@@ -113,11 +113,11 @@ def test_실시간_호출_마감과_배달_상한이_정책에서_온다() -> No
     ) == (60.0, 10.0, 30.0, 3, 30.0, 1800.0, 120.0, 64, 10.0)
 
 
-def test_실시간_스트림_소비와_판정은_기본_꺼짐이다() -> None:
-    """서버 발행과 본문 전송 결정이 오기 전까지는 지금과 같은 폴링 lane 입니다."""
+def test_스트림_소비는_서버_발행_전까지_꺼지고_판정은_켜져_있다() -> None:
+    """스트림은 서버가 발행해야 켭니다. 판정은 회의 본문 전송을 정한 뒤라 켭니다."""
     lane = load_policies().lane
 
-    assert (lane.consume_events, lane.judge_enabled) == (False, False)
+    assert (lane.consume_events, lane.judge_enabled) == (False, True)
 
 
 def test_표준_단위_기록_상한이_정책에서_온다() -> None:
@@ -256,8 +256,11 @@ def test_manifest_에_자리별_정책_파일_줄이_빠지면_기동을_막는�
         load_policies(manifest)
 
 
-PAIR_ONLY = {("live", "max_concurrency")}
-"""짝 검사가 일부러 다르게 두는 값입니다. 나머지가 갈리면 짝이 다른 설정으로 도는 것입니다."""
+PAIR_ONLY = {("live", "max_concurrency"), ("live", "judge_enabled")}
+"""짝 검사가 일부러 다르게 두는 값입니다. 나머지가 갈리면 짝이 다른 설정으로 도는 것입니다.
+
+판정자는 가짜 모델에 decisions 엔드포인트가 없어 짝에서 끕니다.
+"""
 
 
 def test_짝_검사용_manifest_는_일부러_다른_값_말고는_배포와_같다() -> None:

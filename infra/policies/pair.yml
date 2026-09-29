@@ -42,7 +42,7 @@ live:
   # 색인 작업(cycle 밖)입니다. 끝난 회의의 마지막 명제를 넣고 임베딩을 채웁니다.
   index_interval_seconds: 5.0
   index_notes_per_tick: 8
-  # 회의 본문을 판정 제공자(TypeSafe)로 보내도 되는지 정해지기 전까지 끕니다.
+  # 가짜 모델에 decisions 엔드포인트가 없어 짝에서는 끕니다. 배포는 켜져 있습니다.
   judge_enabled: false
   unit_record_seconds: 1.0
   # 녹음이 멈춘 회의를 빈 답 뒤 5분(1초 주기) 동안 안 묻습니다. 다시 녹음하면 곧바로 깹니다.
