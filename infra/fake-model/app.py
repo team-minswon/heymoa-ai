@@ -97,6 +97,8 @@ async def responses(request: Request) -> Any:
     if (rejected := _rejected_key(request)) is not None:
         return rejected
     payload = await request.json()
+    if (failed := _failed_schema(payload)) is not None:
+        return failed
     seen.append(
         {
             "model": payload.get("model"),
@@ -186,6 +188,21 @@ def _arguments(tool: dict[str, Any]) -> dict[str, Any]:
             if key.lower().endswith("id"):
                 filled[key] = note
     return filled
+
+
+def _failed_schema(payload: dict[str, Any]) -> JSONResponse | None:
+    """`FAIL_SCHEMA` 로 준 스키마의 호출에 500 을 냅니다. 다른 lane 의 호출은 그대로 답합니다.
+
+    **재처리 경로는 이것 없이는 짝에서 한 번도 안 지나갑니다.** 가짜 모델은 늘 답하므로 배치가
+    대기 칸으로 갈 일이 없습니다.
+    """
+    failing = _knob("FAIL_SCHEMA")
+    if failing is None or failing != _declared_schema(payload).get("name"):
+        return None
+    return JSONResponse(
+        status_code=500,
+        content={"error": {"message": "짝 검사가 낸 실패입니다.", "type": "server_error"}},
+    )
 
 
 def _rejected_key(request: Request) -> JSONResponse | None:

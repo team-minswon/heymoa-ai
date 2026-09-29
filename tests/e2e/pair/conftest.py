@@ -210,6 +210,16 @@ def fake_model(pair: None) -> Callable[..., dict[str, Any]]:
 
 
 @pytest.fixture(scope="session")
+def ai_exec(pair: None) -> Callable[..., subprocess.CompletedProcess[str]]:
+    """`ai` 컨테이너 안에서 명령 하나를 돌립니다. 종료 코드는 부르는 쪽이 봅니다."""
+
+    def run(*args: str) -> subprocess.CompletedProcess[str]:
+        return _compose("exec", "-T", "ai", *args, check=False)
+
+    return run
+
+
+@pytest.fixture(scope="session")
 def ai_sql(pair: None) -> Callable[[str], str]:
     def query(sql: str) -> str:
         return _compose(
