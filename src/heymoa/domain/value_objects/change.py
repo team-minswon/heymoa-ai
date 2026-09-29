@@ -13,7 +13,12 @@ class Operation(StrEnum):
     REAFFIRM = "REAFFIRM"
 
     def accepts_citations(self, roles: "Collection[CitationRole]") -> bool:
-        """이 변경이 이런 역할의 인용으로 성립하는가입니다. 표는 `_CITATION_ROLES` 입니다."""
+        """인용 하나에 역할 하나씩 받아, 이 변경이 그 인용들로 성립하는가입니다.
+
+        인용 수는 1~`MAX_CITATIONS` 이고 역할 표는 `_CITATION_ROLES` 입니다.
+        """
+        if not 1 <= len(roles) <= MAX_CITATIONS:
+            return False
         allowed, required_all, required_any = _CITATION_ROLES[self]
         present = frozenset(roles)
         if present - allowed or required_all - present:
