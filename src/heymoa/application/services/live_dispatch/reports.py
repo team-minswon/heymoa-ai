@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.services.relations.stage import RelationCounts
 from heymoa.domain.value_objects.live_batching import BatchGate
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, DeliveryPhase, LaneStatus
 
@@ -85,6 +86,8 @@ class DispatchNoteReport:
     """색인 쓰기나 임베딩이 실패한 유형입니다. 시도 결과와 갈라 셉니다."""
     relation_error_type: str | None = None
     """관계 단계가 실패한 유형입니다. 명제 적용은 그대로 섰고 그 cycle 의 관계만 비었습니다."""
+    relations: RelationCounts | None = None
+    """관계 단계가 한 일의 수입니다. 단계를 부르지 않았거나 실패했으면 비웁니다."""
     screened_answers: int = 0
     """답변 규칙이 버린 새 명제 수입니다."""
     screened_judge: int = 0
@@ -159,6 +162,7 @@ class DispatchExecutionReport:
     cycle_record_error_type: str | None = None
     index_error_type: str | None = None
     relation_error_type: str | None = None
+    relations: RelationCounts | None = None
     screened_answers: int = 0
     screened_judge: int = 0
     judge_truncated: int = 0

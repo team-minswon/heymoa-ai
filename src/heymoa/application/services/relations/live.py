@@ -40,7 +40,15 @@ def build_relation_cycle(
         도착도 끝점 변화도 없으면 `None`입니다. 이때 관계 단계를 부르지 않습니다.
     """
     observed = observe_changes(changes)
-    arrivals = _arrivals(snapshot, judged, policy)
+    waiting = sorted(
+        (
+            item
+            for item in snapshot.proposals
+            if not item.closed and item.id.to_string() not in judged
+        ),
+        key=lambda item: (item.created_sequence, item.id),
+    )
+    arrivals = _arrivals(snapshot, waiting[: policy.max_arrivals], policy)
     if not arrivals and not observed:
         return None
     return RelationCycle(
@@ -51,17 +59,14 @@ def build_relation_cycle(
         {item.id.to_string(): item.revision for item in snapshot.proposals},
         {item.id.to_string(): item.content for item in snapshot.proposals},
         tuple(utterance.text for utterance in snapshot.window),
+        deferred=len(waiting) - len(arrivals),
     )
 
 
 def _arrivals(
-    snapshot: LiveSnapshot, judged: frozenset[str], policy: RelationPolicy
+    snapshot: LiveSnapshot, arrived: Sequence[Proposal], policy: RelationPolicy
 ) -> tuple[RelationArrival, ...]:
     open_proposals = [item for item in snapshot.proposals if not item.closed]
-    arrived = sorted(
-        (item for item in open_proposals if item.id.to_string() not in judged),
-        key=lambda item: (item.created_sequence, item.id),
-    )[: policy.max_arrivals]
     if not arrived:
         return ()
     arrived_ids = {item.id for item in arrived}

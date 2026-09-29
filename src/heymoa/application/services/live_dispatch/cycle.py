@@ -58,7 +58,7 @@ from heymoa.application.services.live_dispatch.validation import (
     validate_snapshot,
 )
 from heymoa.application.services.relations.live import build_relation_cycle
-from heymoa.application.services.relations.stage import RelationStage
+from heymoa.application.services.relations.stage import RelationCounts, RelationStage
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus
 
 __all__ = ["AttemptExecutor"]
@@ -205,11 +205,11 @@ class AttemptExecutor:
         timings: DispatchTimings,
     ) -> DispatchExecutionReport:
         status = await self._log.applied(attempt, result, classified.record)
-        unit_record_failure = relation_failure = None
+        unit_record_failure = relation_failure = relations = None
         if status is AttemptStatus.PROCESSED:
             with timings.measure("unit_record_ms", self._monotonic):
                 unit_record_failure = await self._record_batch(snapshot, attempt)
-            relation_failure = await self._run_relations(snapshot, classified.result)
+            relations, relation_failure = await self._run_relations(snapshot, classified.result)
         return DispatchExecutionReport(
             status,
             error_type=_rejection(result),
@@ -217,6 +217,7 @@ class AttemptExecutor:
             cycle_record_error_type=classified.record_failure,
             index_error_type=classified.index_failure,
             relation_error_type=relation_failure,
+            relations=relations,
             screened_answers=classified.answers,
             screened_judge=classified.judged_out,
             judge_truncated=classified.judge_truncated,
@@ -312,26 +313,32 @@ class AttemptExecutor:
 
     async def _run_relations(
         self, snapshot: LiveSnapshot, result: ClassificationResult
-    ) -> str | None:
+    ) -> tuple[RelationCounts | None, str | None]:
         """관계 단계를 돌립니다. **실패해도 cycle 은 계속 돕니다** — 원장 적용은 이미 끝났습니다.
 
+        판정에는 `relation_timeout_seconds` 만 쓰고, 남은 도착은 다음 cycle 이 잇습니다. 이력
+        쓰기는 마감 없이 끝까지 갑니다.
+
         Returns:
-            실패했으면 그 예외 유형. 본문이 섞일 수 있어 메시지와 스택은 남기지 않습니다.
+            관계 단계가 한 일의 수와, 실패했으면 그 예외 유형. 본문이 섞일 수 있어 메시지와
+            스택은 남기지 않습니다.
         """
         if self._relations is None:
-            return None
+            return None, None
         try:
-            with anyio.fail_after(self._lane.relation_timeout_seconds, shield=True):
+            with anyio.CancelScope(shield=True):
                 judged = await self._relations.load_judged_propositions(snapshot.note_id)
                 cycle = build_relation_cycle(
                     snapshot, judged, result.changes, self._relations.policy
                 )
                 if cycle is None:
-                    return None
-                await self._relations.run(cycle)
+                    return None, None
+                outcome = await self._relations.run(
+                    cycle, judging_seconds=self._lane.relation_timeout_seconds
+                )
         except Exception as error:  # noqa: BLE001
-            return _name(error)
-        return None
+            return None, _name(error)
+        return outcome.counts, None
 
     async def _record_batch(self, snapshot: LiveSnapshot, attempt: Attempt) -> str | None:
         """적용된 구간을 표준 단위로 남깁니다. **실패해도 cycle 은 계속 돕니다.**

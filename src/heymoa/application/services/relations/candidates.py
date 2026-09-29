@@ -8,10 +8,10 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from heymoa.application.dto.relations import RelationQuestion
-from heymoa.application.policies.relations import RelationPolicy
+from heymoa.application.policies.relations import RelationPolicy, RelationRule
 from heymoa.domain.value_objects.proposal import ProposalKind
 
-__all__ = ["CandidateScope", "build_questions", "compose_candidates"]
+__all__ = ["CandidateScope", "build_questions", "compose_candidates", "count_cut_candidates"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,12 +64,36 @@ def build_questions(
         RelationQuestion(
             relation,
             rule,
-            tuple(item for item in candidates if rule.accepts(source_kind, kinds[item]))[
-                : policy.max_candidates_per_question
-            ],
+            _accepted(rule, source_kind, candidates, kinds)[: policy.max_candidates_per_question],
         )
         for relation, rule in policy.for_source(source_kind)
     )
     if policy.skip_when_no_candidates and not any(question.candidates for question in questions):
         return ()
     return questions
+
+
+def count_cut_candidates(
+    source_kind: ProposalKind,
+    candidates: Sequence[str],
+    kinds: Mapping[str, ProposalKind],
+    policy: RelationPolicy,
+) -> int:
+    """질문 하나의 후보 상한(`max_candidates_per_question`)에 잘려 묻지 못한 관계 × 후보 수입니다."""
+    return sum(
+        max(
+            0,
+            len(_accepted(rule, source_kind, candidates, kinds))
+            - policy.max_candidates_per_question,
+        )
+        for _, rule in policy.for_source(source_kind)
+    )
+
+
+def _accepted(
+    rule: RelationRule,
+    source_kind: ProposalKind,
+    candidates: Sequence[str],
+    kinds: Mapping[str, ProposalKind],
+) -> tuple[str, ...]:
+    return tuple(item for item in candidates if rule.accepts(source_kind, kinds[item]))

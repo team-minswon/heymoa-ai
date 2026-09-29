@@ -16,6 +16,7 @@ from heymoa.application.policies.runtime import LiveLanePolicy
 from tests.factories.policies import LANE
 from heymoa.application.interfaces.live.judge import PropositionJudge
 from heymoa.application.policies.judgement import JudgementPolicy
+from heymoa.application.services.relations.stage import RelationStage
 from heymoa.infrastructure.policies.loading import load_policies
 
 from tests.unit.application.live.dispatch.data import *
@@ -190,6 +191,7 @@ def _service(
     enabled: bool = True,
     lane: LiveLanePolicy = LANE,
     max_concurrency: int = 4,
+    relations: RelationStage | None = None,
 ) -> LiveDispatchService:
     return LiveDispatchService(
         source or FakeLiveSource((_discovery(),), {NOTE: _page()}),
@@ -210,6 +212,7 @@ def _service(
         lane=lane,
         max_concurrency=max_concurrency,
         context_lines=CONTEXT_LINES,
+        relations=relations,
     )
 
 

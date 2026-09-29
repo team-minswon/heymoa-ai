@@ -87,6 +87,14 @@ def test_도착도_끝점_변화도_없으면_관계_단계를_부르지_않습�
     assert build_relation_cycle(_snapshot(), frozenset(), (), _POLICY) is None
 
 
+def test_도착_상한에_밀린_명제_수를_싣습니다() -> None:
+    snapshot = _snapshot(_proposal(1, 1), _proposal(2, 3), _proposal(3, 4))
+    policy = _POLICY.model_copy(update={"max_arrivals": 1})
+    cycle = build_relation_cycle(snapshot, frozenset(), (), policy)
+    assert cycle is not None
+    assert cycle.deferred == 2
+
+
 def test_모두_판정받았고_끝점_변화도_없으면_관계_단계를_부르지_않습니다() -> None:
     snapshot = _snapshot(_proposal(1, 1))
     assert build_relation_cycle(snapshot, frozenset({Tsid(1).to_string()}), (), _POLICY) is None

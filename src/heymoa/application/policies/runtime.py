@@ -71,8 +71,8 @@ class LiveLanePolicy(BaseModel):
     처리 지연 목표 p95 15 초는 지표이지 이 값이 아닙니다 — ADR 2026-09-28."""
 
     relation_timeout_seconds: float = Field(gt=0)
-    """관계 단계 전체의 상한입니다. 도착 명제마다 판정 호출이 하나라 한 호출보다 넉넉히 둡니다.
-    넘으면 그 cycle 의 관계만 비고 보고에 남습니다."""
+    """한 cycle 의 관계 판정 전체의 상한입니다. 도착 명제마다 판정 호출이 하나라 한 호출보다
+    넉넉히 둡니다. 넘으면 끝난 도착의 관계는 남기고, 남은 도착은 다음 cycle 이 잇습니다."""
 
     judge_timeout_seconds: float = Field(gt=0)
     """판정(Jev) 호출 하나의 상한입니다. 넘으면 전부 통과·관계 없음이고 lane 은 계속 돕니다."""

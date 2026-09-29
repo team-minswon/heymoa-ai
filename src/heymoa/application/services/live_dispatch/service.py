@@ -515,6 +515,7 @@ def _note_report(
         cycle_record_error_type=outcome.cycle_record_error_type,
         index_error_type=outcome.index_error_type,
         relation_error_type=outcome.relation_error_type,
+        relations=outcome.relations,
         screened_answers=outcome.screened_answers,
         screened_judge=outcome.screened_judge,
         judge_truncated=outcome.judge_truncated,

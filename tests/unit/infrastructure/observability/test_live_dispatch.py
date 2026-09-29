@@ -10,6 +10,7 @@ from heymoa.application.services.live_dispatch.reports import (
     DispatchTimings,
     ShortlistReport,
 )
+from heymoa.application.services.relations.stage import RelationCounts
 from heymoa.domain.value_objects.live_batching import BatchGate
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 from heymoa.infrastructure.observability.live_dispatch import LiveDispatchObserver
@@ -387,6 +388,42 @@ def test_거른_새_명제와_판정_관계_색인_실패가_로그와_지표에
         (2, {"reason": "answer"}),
         (1, {"reason": "judge"}),
     ]
+
+
+_RELATIONS = RelationCounts(judged=3, failed=1, deferred=2, questions=10, truncated_questions=4)
+
+
+def _report_relations(meter: RecordingMeter) -> None:
+    note = DispatchNoteReport(parse_tsid("0K9GVJT2C4Q2A"), relations=_RELATIONS)
+    LiveDispatchObserver(cast(Meter, meter)).report_tick(DispatchTickReport((note,)))
+
+
+def test_관계_도착을_답함_실패_넘김으로_갈라_셉니다() -> None:
+    meter = RecordingMeter()
+    _report_relations(meter)
+    assert meter.counters["heymoa.live_context.relation_arrival"].calls == [
+        (2, {"outcome": "answered"}),
+        (1, {"outcome": "failed"}),
+        (2, {"outcome": "deferred"}),
+    ]
+
+
+def test_관계_물음을_물음과_잘림으로_갈라_셉니다() -> None:
+    meter = RecordingMeter()
+    _report_relations(meter)
+    assert meter.counters["heymoa.live_context.relation_question"].calls == [
+        (10, {"outcome": "asked"}),
+        (4, {"outcome": "truncated"}),
+    ]
+
+
+def test_관계_단계가_한_일은_로그에_남습니다(caplog: Any) -> None:
+    with caplog.at_level(logging.INFO):
+        _report_relations(RecordingMeter())
+    assert (
+        "relation_judged=3 relation_failed=1 relation_deferred=2 relation_questions=10 "
+        "relation_truncated=4" in caplog.text
+    )
 
 
 def test_lock을_놓쳐도_다른_것이_있으면_INFO로_올라간다(caplog: Any) -> None:
