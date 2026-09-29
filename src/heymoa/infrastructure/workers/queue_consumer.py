@@ -14,11 +14,20 @@ import logging
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
-__all__ = ["Handler", "SqsConsumer"]
+import anyio
+from anyio.abc import TaskGroup, TaskStatus
+
+from heymoa.application.interfaces.locking import SingleFlight
+from heymoa.application.services.limited_single_flight import LimitedSingleFlight
+
+__all__ = ["AnalysisQueueConsumer", "Handler", "SqsConsumer"]
 
 logger = logging.getLogger(__name__)
 
-type Handler = Callable[[Mapping[str, Any]], Awaitable[None]]
+type Handler = Callable[[Mapping[str, Any]], Awaitable[bool | None]]
+"""`False` 를 돌려주면 실패로 세지 않고 남깁니다 — 같은 일을 다른 쪽이 쥐고 있을 때입니다."""
+
+type AnalysisHandler = Callable[[Mapping[str, Any], SingleFlight], Awaitable[bool]]
 
 WAIT_SECONDS = 20
 MAX_MESSAGES = 10
@@ -74,7 +83,9 @@ class SqsConsumer:
         response = await asyncio.to_thread(self._client.get_queue_url, QueueName=self._queue_name)
         return str(response["QueueUrl"])
 
-    async def _handle(self, message: Mapping[str, Any]) -> bool:
+    async def _handle(
+        self, message: Mapping[str, Any], handlers: Mapping[str, Handler] | None = None
+    ) -> bool:
         """지워도 되면 참입니다."""
         message_id = message.get("MessageId")
         try:
@@ -88,7 +99,7 @@ class SqsConsumer:
                 type(error).__name__,
             )
             return False
-        handler = self._handlers.get(event_type)
+        handler = (handlers or self._handlers).get(event_type)
         if handler is None:
             logger.warning(
                 "처리기가 없는 eventType 이라 지웁니다: event_type=%s event_id=%s",
@@ -97,13 +108,20 @@ class SqsConsumer:
             )
             return True
         try:
-            await handler(payload)
+            done = await handler(payload)
         except Exception as error:  # noqa: BLE001 — 남겨 두면 재배달되고 끝내 DLQ 로 갑니다
             logger.warning(
                 "큐 메시지 처리에 실패해 남깁니다: event_type=%s event_id=%s error_type=%s",
                 event_type,
                 envelope.get("eventId"),
                 type(error).__name__,
+            )
+            return False
+        if done is False:
+            logger.info(
+                "다른 쪽이 처리 중이라 남깁니다: event_type=%s event_id=%s",
+                event_type,
+                envelope.get("eventId"),
             )
             return False
         return True
@@ -142,3 +160,109 @@ class SqsConsumer:
             "큐 수신이 회복했습니다: queue=%s error_type=%s", self._queue_name, self._failing
         )
         self._failing = None
+
+
+ANALYSIS_EVENT = "MEETING_ANALYSIS_REQUESTED"
+VISIBILITY_SECONDS = 120
+"""큐의 기본 가시성과 같습니다. 태스크가 죽으면 늦어도 이만큼 뒤에 다른 태스크가 받습니다."""
+EXTEND_EVERY_SECONDS = 30
+SHUTDOWN_CLEANUP_SECONDS = 3.0
+
+
+class AnalysisQueueConsumer(SqsConsumer):
+    """회의 분석 큐입니다. **자리를 잡은 뒤에만 받습니다** (APP-751).
+
+    자리가 없으면 받지 않아 요청이 큐에서 기다립니다. 받은 메시지는 그 자리를 쥔 채 따로
+    돌고, 루프는 다음 자리를 기다립니다. long poll 동안 자리 하나를 쥐고 있어 한가할 때
+    HTTP 로 오는 프로젝트 분석이 쓸 수 있는 자리는 하나 적습니다.
+    """
+
+    def __init__(
+        self,
+        client: Any,
+        queue_name: str,
+        handler: AnalysisHandler,
+        slots: LimitedSingleFlight,
+        *,
+        retry_seconds: float = 5.0,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    ) -> None:
+        super().__init__(client, queue_name, {}, retry_seconds=retry_seconds, sleep=sleep)
+        self._analysis = handler
+        self._slots = slots
+        self._group: TaskGroup | None = None
+
+    async def run(self) -> None:
+        async with anyio.create_task_group() as group:
+            self._group = group
+            await super().run()
+
+    async def poll(self, queue_url: str) -> None:
+        if self._group is None:
+            raise RuntimeError("run() 안에서만 받습니다")
+        await self._group.start(self._take_one, queue_url)
+
+    async def _take_one(self, queue_url: str, *, task_status: TaskStatus[None]) -> None:
+        """받기 실패는 `start` 로 올라가 바닥의 재시도가 받습니다. 받은 뒤의 실패는 여기서 끝납니다."""
+        async with self._slots.reserve() as running:
+            response = await asyncio.to_thread(
+                self._client.receive_message,
+                QueueUrl=queue_url,
+                MaxNumberOfMessages=1,
+                WaitTimeSeconds=WAIT_SECONDS,
+            )
+            task_status.started()
+            for message in response.get("Messages", ()):
+                await self._process(queue_url, message, running)
+
+    async def _process(
+        self, queue_url: str, message: Mapping[str, Any], running: SingleFlight
+    ) -> None:
+        handlers: dict[str, Handler] = {
+            ANALYSIS_EVENT: lambda payload: self._analysis(payload, running)
+        }
+        try:
+            async with anyio.create_task_group() as group:
+                group.start_soon(self._keep_invisible, queue_url, message)
+                done = await self._handle(message, handlers)
+                group.cancel_scope.cancel()
+        except asyncio.CancelledError:
+            await self._show_now(queue_url, message)
+            raise
+        if done:
+            await self._delete(queue_url, message)
+
+    async def _show_now(self, queue_url: str, message: Mapping[str, Any]) -> None:
+        """우리가 꺼질 때 다른 태스크가 가시성 만료(최대 120초)를 기다리지 않고 곧바로 받게 합니다."""
+        with anyio.CancelScope(shield=True), anyio.move_on_after(SHUTDOWN_CLEANUP_SECONDS):
+            try:
+                await asyncio.to_thread(
+                    self._client.change_message_visibility,
+                    QueueUrl=queue_url,
+                    ReceiptHandle=message["ReceiptHandle"],
+                    VisibilityTimeout=0,
+                )
+            except Exception as error:  # noqa: BLE001 — 못 돌리면 가시성 만료 뒤에 다시 옵니다
+                logger.warning(
+                    "꺼지며 큐 메시지를 되돌리지 못했습니다: message_id=%s error_type=%s",
+                    message.get("MessageId"),
+                    type(error).__name__,
+                )
+
+    async def _keep_invisible(self, queue_url: str, message: Mapping[str, Any]) -> None:
+        """도는 동안 다른 태스크가 같은 메시지를 받지 않게 합니다. 못 늘리면 중복 수신이 잠금에 막힙니다."""
+        while True:
+            await self._sleep(EXTEND_EVERY_SECONDS)
+            try:
+                await asyncio.to_thread(
+                    self._client.change_message_visibility,
+                    QueueUrl=queue_url,
+                    ReceiptHandle=message["ReceiptHandle"],
+                    VisibilityTimeout=VISIBILITY_SECONDS,
+                )
+            except Exception as error:  # noqa: BLE001
+                logger.warning(
+                    "큐 메시지 가시성을 못 늘렸습니다: message_id=%s error_type=%s",
+                    message.get("MessageId"),
+                    type(error).__name__,
+                )
