@@ -115,7 +115,7 @@ LiveDispatchWorker.tick()                       스트림이 깨우거나 정합
 | 단계 | 무엇 | 자리 |
 |---|---|---|
 | 답변 규칙 | 근거 발화 바로 앞이 물음이고 근거 발화 자체는 물음이 아닌 명제를 버린다 | `application/services/live/screening.py` |
-| Jev 필터 | 새 명제마다 Noul 하나. 문턱 아래는 `SCREENED_JUDGE` 로 버리고, 통과분 점수는 revision `metadata` 에 내부용으로만 싣는다. 점수는 확률이 아니라 순위다 | `PropositionJudge` port · `llm/decisions.py` |
+| Jev 필터 | 새 명제마다 Noul 하나. 문턱 아래는 `SCREENED_JUDGE` 로 버리고, 통과분 점수는 revision `metadata` 에 내부용으로만 싣는다. 점수는 확률이 아니라 순위다. 물음 상한(`max_questions_per_call`)을 넘은 명제는 싣지 않고 판정 없이 통과시키며, 그 수를 `heymoa.live_context.judge_truncated` 로 센다 | `PropositionJudge` port · `llm/decisions.py` |
 | Jev 관계 | 직전 배치 도착 명제 × 후보 × 관계마다 Noul 하나. 기준 문장은 `relations.yml` 의 `holds`·`not_holds`. 필터 질문과 한 호출에 싣는다. 곱이 크므로 한 호출의 질문 수 상한(`max_questions_per_call`)을 넘으면 관계 `priority` 순으로 자르고 잘린 수를 지표로 남긴다 | `agent/live/relations/jev_judge.py` |
 
 판정 실패·timeout 은 전부 통과·관계 없음이고 lane 은 계속 돈다.
