@@ -376,3 +376,15 @@ def test_슬롯이_차서_못_본_명제는_예산에_밀린_것으로_세지_�
     )
 
     assert result.over_budget == 0
+
+
+def test_식별자_축을_끄면_선_축이_없는_색인_전_명제는_건너뜁니다() -> None:
+    """계측 조건(식별자 가중치 0)에서 색인 전 명제가 선별을 통째로 멈추면 안 됩니다."""
+    candidates = _nine()[:2]
+    measured = [_measured(candidates[0], surface=0.9)]
+
+    result = _retrieve(
+        candidates, measured, _WordCodec(), ClassificationPolicy(identifier_weight=0.0)
+    )
+
+    assert [item.ordinal for item in result.items] == [1]

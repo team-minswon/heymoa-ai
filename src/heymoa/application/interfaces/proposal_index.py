@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from heymoa.application.dto.proposal_changes import FeedRevision
+from heymoa.application.dto.live.proposal import Proposal
 from heymoa.application.identifiers.tsid import Tsid
 
 __all__ = [
@@ -36,20 +36,24 @@ class ProposalIndex(ABC):
     """실시간 선별이 읽는 색인의 쓰는 쪽입니다."""
 
     @abstractmethod
-    async def upsert_proposals(self, note_id: Tsid, revisions: Sequence[FeedRevision]) -> None:
-        """명제 본문을 색인하고, 그 명제를 낳은 배치 행에 잇습니다.
+    async def upsert_proposals(self, note_id: Tsid, proposals: Sequence[Proposal]) -> None:
+        """서버 스냅숏의 명제를 색인하고, 그 명제를 낳은 배치 행에 잇습니다.
 
-        **같은 것을 두 번 받아도 결과가 같습니다.** 재기동 직후가 그 경로입니다 —
-        content 가 그대로면 이미 산 임베딩도 그대로 둡니다.
+        **같은 것을 두 번 받아도 결과가 같습니다.** cycle 머리와 색인 작업이 스냅숏 전체를
+        넣습니다 — content 가 그대로면 이미 산 임베딩도 그대로 둡니다.
         """
 
     @abstractmethod
     async def fill_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFill:
         """임베딩이 아직 없는 명제와 배치를 채웁니다. 채운 수와 **남은 것이 있는지**를 냅니다.
 
-        **cycle 밖입니다.** 임베딩을 기다리는 것은 질의 하나뿐이고, 색인 쪽은 한 주기
-        늦어도 나머지 두 축이 그동안 그 행을 씁니다.
+        색인 작업이 cycle 밖에서 부르고 상한이 있습니다. 못 채운 것은 다음 주기가 채우고,
+        그동안 나머지 두 축이 그 행을 씁니다.
         """
+
+    @abstractmethod
+    async def find_unembedded_notes(self, limit: int) -> tuple[Tsid, ...]:
+        """임베딩을 아직 안 산 명제나 배치가 있는 회의입니다."""
 
 
 @dataclass(frozen=True, slots=True)

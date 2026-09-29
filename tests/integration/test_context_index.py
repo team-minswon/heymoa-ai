@@ -13,15 +13,14 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from heymoa.application.dto.proposal_changes import FeedCitation, FeedRevision
+from heymoa.application.dto.live.proposal import Proposal
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.errors import LiveAuthError
 from heymoa.application.interfaces.proposal_index import (
     EmbeddingFill,
     ShortlistProbe,
 )
-from heymoa.domain.value_objects.change import CitationRole
-from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
 from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.search import PgProposalIndex, PgTranscriptIndex
@@ -50,16 +49,15 @@ class _FixedEmbeddings:
         return [0.1] * 1536
 
 
-def _revision(revision: int = 1, content: str = "금요일에 배포한다") -> FeedRevision:
-    return FeedRevision(
-        proposal_id=CANDIDATE,
+def _revision(revision: int = 1, content: str = "금요일에 배포한다") -> Proposal:
+    return Proposal(
+        id=CANDIDATE,
         revision=revision,
         kind=ProposalKind.DECISION,
-        status=ProposalStatus.OPEN,
-        close_reason=None,
         content=content,
+        closed=False,
         created_sequence=3,
-        citations=(FeedCitation(SEGMENT, 3, CitationRole.SUPPORTS),),
+        last_evidence_sequence=3,
     )
 
 
@@ -212,7 +210,7 @@ async def test_표면형_축은_배치_텍스트와_겹치는_후보를_높게_�
         NOTE,
         [
             _revision(content="금요일에 배포한다"),
-            replace(_revision(content="회의실을 옮긴다"), proposal_id=other),
+            replace(_revision(content="회의실을 옮긴다"), id=other),
         ],
     )
 
@@ -275,8 +273,8 @@ async def test_한도를_넘게_남으면_남은_것이_있다고_알립니다(e
     await index.upsert_proposals(
         NOTE,
         [
-            replace(_revision(), proposal_id=parse_tsid("0K9GVJT2C4Q2D")),
-            replace(_revision(), proposal_id=parse_tsid("0K9GVJT2C4Q2E")),
+            replace(_revision(), id=parse_tsid("0K9GVJT2C4Q2D")),
+            replace(_revision(), id=parse_tsid("0K9GVJT2C4Q2E")),
         ],
     )
 
@@ -323,9 +321,7 @@ async def test_어느_배치에도_안_걸린_후보는_되살리기_순위가_�
 ) -> None:
     """재지도 않은 축이 순위를 바꾸면 안 됩니다."""
     other = parse_tsid("0K9GVJT2C4Q2F")
-    await index.upsert_proposals(
-        NOTE, [replace(_revision(), proposal_id=other, created_sequence=9)]
-    )
+    await index.upsert_proposals(NOTE, [replace(_revision(), id=other, created_sequence=9)])
     await index.fill_embeddings(NOTE, 10)
 
     measured = await index.measure_axes(ShortlistProbe(NOTE, "배포", (0.1,) * 1536))
@@ -355,7 +351,7 @@ async def _revived(index: PgProposalIndex) -> list[int | None]:
         NOTE,
         [
             _revision(),
-            replace(_revision(), proposal_id=parse_tsid("0K9GVJT2C4Q2D"), created_sequence=6),
+            replace(_revision(), id=parse_tsid("0K9GVJT2C4Q2D"), created_sequence=6),
         ],
     )
     await index.fill_embeddings(NOTE, 10)
@@ -653,3 +649,32 @@ async def test_늦게_온_낡은_revision이_최신_본문을_안_덮습니다(
     assert _query(empty, "SELECT content, revision, embedding_status FROM candidate_index") == [
         ("월요일로 미룬다", 2, "EMBEDDED")
     ]
+
+
+async def test_같은_판은_다시_쓰지_않습니다(index: PgProposalIndex, empty: str) -> None:
+    """스냅숏이 cycle 마다 명제 전부를 줍니다. 판이 같으면 행을 건드리지 않습니다."""
+    await index.upsert_proposals(NOTE, [_revision()])
+    before = _query(empty, "SELECT xmin::text FROM candidate_index")
+
+    await index.upsert_proposals(NOTE, [_revision()])
+
+    assert _query(empty, "SELECT xmin::text FROM candidate_index") == before
+
+
+async def test_판이_오르면_다시_씁니다(index: PgProposalIndex, empty: str) -> None:
+    await index.upsert_proposals(NOTE, [_revision()])
+
+    await index.upsert_proposals(NOTE, [_revision(2, "월요일로 미룬다")])
+
+    assert _query(empty, "SELECT revision, content FROM candidate_index") == [
+        (2, "월요일로 미룬다")
+    ]
+
+
+async def test_임베딩이_빈_회의만_색인_작업에_든다(index: PgProposalIndex, empty: str) -> None:
+    await index.upsert_proposals(NOTE, [_revision()])
+
+    before = await index.find_unembedded_notes(8)
+    await index.fill_embeddings(NOTE, 64)
+
+    assert (before, await index.find_unembedded_notes(8)) == ((NOTE,), ())

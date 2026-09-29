@@ -19,7 +19,7 @@ from heymoa.infrastructure.config.settings import (
     StreamSettings,
 )
 from heymoa.infrastructure.container.config import Settings
-from heymoa.infrastructure.container.lanes import live_dispatch, proposal_changes
+from heymoa.infrastructure.container.lanes import live_dispatch
 from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.policies.loading import load_policies
 
@@ -45,6 +45,7 @@ def _limit(configured: int, pool: DatabaseSettings | None = None) -> int:
         dataclasses.replace(POLICIES, lane=lane),
         engine,
         httpx.AsyncClient(),
+        cast(Any, None),
         cast(Any, None),
         cast(Any, None),
         cast(Any, None),
@@ -74,23 +75,3 @@ def test_풀이_작아도_상한이_0이_되지_않습니다() -> None:
     tiny = DatabaseSettings(pool_size=1, max_overflow=0)
 
     assert _limit(1, tiny) == 1
-
-
-def test_피드도_풀보다_큰_설정을_자릅니다() -> None:
-    """**피드도 회의마다 잠금 연결을 쥐고 그 안에서 하나를 더 씁니다.** 안 자르면 dispatch 를
-    잘라 둔 것이 무의미해집니다."""
-    settings = Settings(
-        database=DatabaseSettings(
-            DATABASE_URL="postgresql+psycopg://x:y@localhost:5432/z", pool_size=5, max_overflow=0
-        ),
-        llm=LlmSettings(LLM_API_KEY="k"),
-        server=ServerSettings(SERVER_BASE_URL="http://server:8080", INTERNAL_API_TOKEN=TOKEN),
-        runtime=RuntimeSettings(),
-        observability=ObservabilitySettings(),
-        stream=StreamSettings(),
-    )
-    engine = create_engine(settings.database.url, settings.database)
-
-    worker = proposal_changes(settings, POLICIES, engine, httpx.AsyncClient())
-
-    assert cast(Any, worker)._service._policy.max_concurrency * 2 < settings.database.capacity

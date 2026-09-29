@@ -5,7 +5,7 @@ server 계약의 값이기도 해서, 정책만 바꾸고 계약을 안 바꾸�
 """
 
 import re
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -82,6 +82,12 @@ class RelationPolicy(BaseModel):
     skip_when_no_candidates: bool
     context_lines: int = Field(ge=0)
     show_graph_path: bool
+    judge: Literal["llm", "jev"] = "llm"
+    """관계를 누가 판정하나입니다. `jev` 는 판정자 스위치(`policies.live.judge_enabled`)가 켜져
+    있을 때만 서고, 꺼져 있으면 LLM 판정으로 물러섭니다."""
+    judge_threshold: float = Field(default=0.3, ge=0, le=1)
+    """Jev 판정에서 관계로 받는 점수 하한입니다. 실험(09-28 A/B)에서 0.3 이 LLM 판정과
+    구조 지표가 같았습니다."""
 
     @model_validator(mode="after")
     def _references_are_consistent(self) -> Self:

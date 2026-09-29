@@ -205,6 +205,7 @@ def build_live_context_classifier(
     effort: Effort | None = None,
     shortlist_items: int | None = None,
     window_tokens: int | None = None,
+    retrieval: Mapping[str, Any] | None = None,
 ) -> ContextClassifier:
     """배포가 정한 모델·토크나이저·정책을 한 자리에서 조립합니다.
 
@@ -242,6 +243,9 @@ def build_live_context_classifier(
         # 판단 대상인 BATCH(52)의 14배입니다. H-2 는 "직전 발화" 가 값을 한다고 했지
         # 300 tok 짜리 창이 값을 한다고 하지 않았습니다. 팔로 갈라 잽니다.
         policy = replace(policy, max_window_tokens=window_tokens)
+    if retrieval:
+        # 선별 값입니다. 배포는 `live.yml` 의 `retrieval` 을, 재생은 거기에 조건을 얹어 줍니다.
+        policy = replace(policy, **retrieval)
     if shortlist_items is not None:
         # 슬롯 수는 정책 상수라 스키마 enum 상한도 함께 움직입니다 — 스키마는 여전히
         # cycle 마다 같습니다. 계측용 override 이고 배포값은 12 입니다.

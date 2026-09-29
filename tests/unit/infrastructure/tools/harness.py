@@ -18,7 +18,7 @@ from heymoa.infrastructure.tools.result import ToolResult
 from tests.factories.chat import context, token_for
 from tests.factories.policies import transport
 
-__all__ = ["Handler", "echoing", "failing", "replies", "run", "token_for"]
+__all__ = ["Handler", "failing", "replies", "run", "token_for"]
 
 type Handler = Callable[[httpx.Request], httpx.Response]
 
@@ -42,16 +42,6 @@ def replies(body: Any, sent: list[dict[str, Any]] | None = None, status: int = 2
         if sent is not None:
             sent.append(json.loads(request.content) if request.content else {})
         return httpx.Response(status, json=body)
-
-    return handler
-
-
-def echoing(sent: list[httpx.Request]) -> Handler:
-    """요청 자체를 쌓습니다. 헤더나 URL을 봐야 할 때 씁니다."""
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        sent.append(request)
-        return httpx.Response(200, json={})
 
     return handler
 

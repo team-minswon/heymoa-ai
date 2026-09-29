@@ -1,4 +1,5 @@
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -72,9 +73,8 @@ async def test_실패를_포함한_전체_이력을_한_질의로_읽습니다(
         1,
         {
             AttemptStatus.PROCESSED,
-            AttemptStatus.ABANDONED,
-            AttemptStatus.STALE,
-            AttemptStatus.PREPARED,
+            AttemptStatus.FAILED,
+            AttemptStatus.STARTED,
         },
         False,
     )
@@ -90,12 +90,7 @@ async def _seed_history(factory: async_sessionmaker[AsyncSession]) -> None:
         )
         await session.flush()
         for index, status in enumerate(
-            (
-                AttemptStatus.PROCESSED,
-                AttemptStatus.ABANDONED,
-                AttemptStatus.STALE,
-                AttemptStatus.PREPARED,
-            ),
+            (AttemptStatus.PROCESSED, AttemptStatus.FAILED, AttemptStatus.STARTED),
             1,
         ):
             session.add(
@@ -105,9 +100,9 @@ async def _seed_history(factory: async_sessionmaker[AsyncSession]) -> None:
                     from_sequence=index,
                     to_sequence=index,
                     status=status.value,
-                    retry_count=0,
-                    republish_count=0,
-                    payload=b"{}",
+                    delivery_count=1,
+                    failure="x" if status is AttemptStatus.FAILED else None,
+                    started_at=datetime.now(UTC),
                 )
             )
         session.add(
@@ -117,8 +112,7 @@ async def _seed_history(factory: async_sessionmaker[AsyncSession]) -> None:
                 from_sequence=1,
                 to_sequence=1,
                 status=AttemptStatus.PROCESSED.value,
-                retry_count=0,
-                republish_count=0,
-                payload=b"{}",
+                delivery_count=1,
+                started_at=datetime.now(UTC),
             )
         )

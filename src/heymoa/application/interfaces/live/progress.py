@@ -1,23 +1,25 @@
 from abc import ABC, abstractmethod
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from datetime import datetime
 
-from heymoa.application.dto.live.dispatch import LiveNoteState, LiveProgress, PreparedAttempt
-from heymoa.application.dto.live.transitions import DurableTransition
+from heymoa.application.dto.live.dispatch import Attempt, LiveNoteState, LiveProgress
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
+from heymoa.domain.value_objects.live_dispatch import LaneStatus
 
 __all__ = ["LiveProgressRepository"]
 
 
 class LiveProgressRepository(ABC):
+    """노트당 진행 상태 셋(워터마크·경계·lane)과 시도 로그입니다."""
+
     @abstractmethod
     async def load_progress(self, note_id: Tsid) -> LiveProgress | None: ...
 
     @abstractmethod
     async def load_state(self, note_id: Tsid) -> LiveNoteState:
-        """진행 상태와 미해결 attempt 를 **한 번에** 돌려줍니다.
+        """진행 상태와 열린 시도를 **한 번에** 돌려줍니다.
 
-        `get` 과 `unresolved` 를 따로 부르면 활성 회의 수만큼 왕복이 두 배가 됩니다.
+        따로 부르면 활성 회의 수만큼 왕복이 두 배가 됩니다.
         """
 
     @abstractmethod
@@ -51,38 +53,44 @@ class LiveProgressRepository(ABC):
         """
 
     @abstractmethod
-    async def find_unresolved_attempt(self, note_id: Tsid) -> PreparedAttempt | None: ...
+    async def count_deliveries(self, note_id: Tsid, from_sequence: int) -> int:
+        """이 자리에서 시작하는 구간을 지금까지 몇 번 들었나입니다. 다음 시도의 배달 횟수는 이 값 더하기 1 입니다."""
 
     @abstractmethod
-    async def save_prepared(self, attempt: PreparedAttempt) -> None: ...
+    async def save_started(self, attempt: Attempt) -> None:
+        """시도를 로그에 세웁니다. 진행 행이 없으면 같이 만듭니다."""
 
     @abstractmethod
-    async def save_retryable_failure(self, attempt: PreparedAttempt) -> None: ...
+    async def record_processed(self, attempt: Attempt) -> None:
+        """시도를 닫고 워터마크를 구간 끝으로 전진시킵니다."""
 
     @abstractmethod
-    async def promote_prepared(self, attempt: PreparedAttempt) -> None: ...
+    async def load_processed_ranges(self, note_id: Tsid) -> tuple[tuple[int, int], ...]:
+        """`PROCESSED` 로 닫힌 시도의 구간입니다. 다시 든 줄이 이미 처리됐는지 이것으로 봅니다."""
 
     @abstractmethod
-    async def count_republish(self, attempt: PreparedAttempt) -> PreparedAttempt:
-        """durable payload 재전송을 한 번 세고 갱신된 attempt 를 돌려줍니다.
+    async def find_waiting(self, note_id: Tsid, now: datetime) -> tuple[Attempt, ...]:
+        """대기 칸에서 다시 들 때가 된 구간입니다."""
 
-        **원장에 셉니다.** 메모리로 세면 컨테이너가 바뀌거나 다른 쪽이 lock 을 잡을 때
-        상한이 처음부터 다시 시작해서 아무것도 안 막습니다.
+    @abstractmethod
+    async def record_relay(
+        self, at: datetime, resolved: Sequence[Tsid], republished: Mapping[Tsid, datetime]
+    ) -> None:
+        """대기 칸을 한 번 돈 결과를 한 트랜잭션으로 남깁니다.
 
-        **`retry_count` 와 갈라 셉니다.** 합치면 payload 전에 실패한 attempt 가 첫 재전송에
-        바로 상한을 칩니다.
+        Args:
+            at: 다시 넣은 시각입니다.
+            resolved: 뒤의 처리로 다 덮인 구간입니다. 다시 들 시각을 지웁니다.
+            republished: 스트림에 다시 넣은 구간과 다음 확인 시각입니다. **닫지 않습니다** —
+                넣은 줄이 처리되기 전에 스트림에서 사라져도 그 시각에 다시 봅니다.
         """
 
     @abstractmethod
-    async def commit_terminal(
-        self,
-        attempt: PreparedAttempt,
-        *,
-        status: AttemptStatus,
-        failure: str | None,
-        watermark_sequence: int | None,
-    ) -> None: ...
+    async def record_failed(self, attempt: Attempt, *, advance_watermark: bool) -> None:
+        """시도를 실패로 닫습니다.
 
-    @abstractmethod
-    async def reconcile_timeout(self, transition: DurableTransition) -> None:
-        """Caller가 note별 SingleFlight를 보유한 상태에서만 호출해야 합니다."""
+        Args:
+            attempt: `FAILED` 로 바꾼 시도. 대기 칸으로 옮기는 것이면 `next_attempt_at` 이 있습니다.
+            advance_watermark: 배달 상한을 넘어 대기 칸으로 옮기는 것이면 참입니다. 워터마크를
+                구간 끝으로 옮겨 그 노트의 다음 배치를 막지 않습니다.
+        """

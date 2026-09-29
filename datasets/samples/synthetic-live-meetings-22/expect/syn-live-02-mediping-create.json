@@ -92,11 +92,14 @@
       "status": "OPEN",
       "close_reason": null,
       "must_mention": [
-        "혜진",
         "빈 전화번호 문구 검수",
         "9월 17일"
       ],
-      "must_not_mention": []
+      "must_not_mention": [
+        "혜진",
+        "발화자",
+        "화자"
+      ]
     },
     {
       "proposal_id": "0000000020003",

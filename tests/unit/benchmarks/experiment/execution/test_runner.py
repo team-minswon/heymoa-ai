@@ -10,6 +10,7 @@ import json
 from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
@@ -189,7 +190,12 @@ async def test_같은_입력이_같은_기록을_남긴다(tmp_path: Path) -> No
     twice = await run_experiment(
         _experiment(), _workspace(tmp_path / "b"), on=ON, settings=SETTINGS
     )
-    assert once.directory.rows() == twice.directory.rows()
+    assert _without_timing(once.directory.rows()) == _without_timing(twice.directory.rows())
+
+
+def _without_timing(rows: Any) -> list[dict[str, Any]]:
+    """실제 시계로 잰 지연은 입력이 정하는 값이 아니라 빼고 맞댑니다."""
+    return [{k: v for k, v in row.items() if k != "productive_latency_ms"} for row in rows]
 
 
 async def test_카세트가_없으면_안_뜬다(tmp_path: Path) -> None:

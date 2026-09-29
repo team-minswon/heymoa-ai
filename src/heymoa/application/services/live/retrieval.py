@@ -69,10 +69,13 @@ def retrieve_proposals(
         return model_input
     indexed = {item.proposal_id: item for item in measured}
     order = {item.id: position for position, item in enumerate(open_proposals)}
-    ranks, channels = _rank_axes(open_proposals, indexed, order)
+    ranks, channels, weights = _rank_axes(open_proposals, indexed, order, policy)
     fused = sorted(
         open_proposals,
-        key=lambda item: (-fused_score(ranks, item.id), order[item.id]),
+        key=lambda item: (
+            -fused_score(ranks, item.id, k=policy.rrf_k, weights=weights),
+            order[item.id],
+        ),
     )
     unindexed = sum(1 for item in open_proposals if item.id not in indexed)
     selected, over_budget = _select_within_budget(fused, ranks, channels, tokenizer, policy)
@@ -83,42 +86,64 @@ def _rank_axes(
     proposals: tuple[Proposal, ...],
     indexed: Mapping[Tsid, IndexedProposal],
     order: Mapping[Tsid, int],
-) -> tuple[list[_Rank], list[SelectionChannel]]:
-    """축마다 그 축을 잴 수 있는 명제끼리만 세웁니다.
+    policy: ClassificationPolicy,
+) -> tuple[list[_Rank], list[SelectionChannel], list[float]]:
+    """축마다 그 축을 잴 수 있는 명제끼리만 세웁니다. 가중치가 0 인 축은 안 세웁니다.
 
     **색인이 모르는 명제도 식별자 축에는 섭니다.** 검색 축이 없다고 순위에서 빼면 그
     명제를 겨냥할 문법이 사라져 모델이 새 명제로 중복을 세웁니다.
     """
     ranks: list[_Rank] = []
     channels: list[SelectionChannel] = []
+    weights: list[float] = []
+
+    def add(rank: _Rank, channel: SelectionChannel, weight: float) -> None:
+        if weight > 0:
+            ranks.append(rank)
+            channels.append(channel)
+            weights.append(weight)
+
     surfaced = _measured_on(proposals, indexed, lambda item: item.surface)
     if surfaced:
-        ranks.append(ranks_of({item.id: indexed[item.id].surface for item in surfaced}, order))
-        channels.append(SelectionChannel.SURFACE)
-    ranks.append(
-        ranks_of({item.id: float(item.last_evidence_sequence) for item in proposals}, order)
+        add(
+            ranks_of({item.id: indexed[item.id].surface for item in surfaced}, order),
+            SelectionChannel.SURFACE,
+            policy.surface_weight,
+        )
+    add(
+        ranks_of({item.id: float(item.last_evidence_sequence) for item in proposals}, order),
+        SelectionChannel.IDENTIFIER,
+        policy.identifier_weight,
     )
-    channels.append(SelectionChannel.IDENTIFIER)
     # **임베딩이 있는 명제끼리만 세웁니다.** 임베딩은 cycle 밖에서 채워지므로 방금 생긴
     # 명제에 아직 없는 것이 정상입니다. 그것까지 세우면 재지도 않은 축이 순위를 바꿉니다.
     embedded = _measured_on(proposals, indexed, lambda item: item.semantic)
     if embedded:
-        ranks.append(
-            ranks_of({item.id: indexed[item.id].semantic or 0.0 for item in embedded}, order)
+        add(
+            ranks_of({item.id: indexed[item.id].semantic or 0.0 for item in embedded}, order),
+            SelectionChannel.SEMANTIC,
+            policy.semantic_weight,
         )
-        channels.append(SelectionChannel.SEMANTIC)
     # **의미 축의 하위 경로입니다.** 명제 본문이 아니라 그 명제를 낳은 **덩어리**가 지금
     # 발화와 얼마나 닮았는가를 봅니다 — 내용이 바뀌어 표면형·의미 축에 안 걸리는 명제가
     # 여기서 돌아옵니다. 축 이름은 안 늘립니다.
     revived = _measured_on(proposals, indexed, lambda item: item.revival_place)
     if revived:
-        ranks.append(
+        add(
             ranks_of(
                 {item.id: -float(indexed[item.id].revival_place or 0) for item in revived}, order
-            )
+            ),
+            SelectionChannel.SEMANTIC,
+            policy.revival_weight,
         )
-        channels.append(SelectionChannel.SEMANTIC)
-    return ranks, channels
+    if not ranks:
+        # 가중치를 다 0 으로 둔 계측 조건입니다. 식별자 축 하나로 물러섭니다.
+        add(
+            ranks_of({item.id: float(item.last_evidence_sequence) for item in proposals}, order),
+            SelectionChannel.IDENTIFIER,
+            1.0,
+        )
+    return ranks, channels, weights
 
 
 def _measured_on(
@@ -149,14 +174,15 @@ def _select_within_budget(
     over_budget = 0
     token_count = 0
     for proposal in fused:
+        standing = [index for index in range(len(ranks)) if proposal.id in ranks[index]]
+        if not standing:
+            # 선 축이 없는 명제입니다. 식별자 축을 끈 계측 조건에서 색인 전 명제가 그렇습니다.
+            continue
         size = tokenizer.size_of(proposal.content)
         if token_count + size > policy.max_shortlist_tokens:
             over_budget += 1
             continue
-        best = min(
-            (index for index in range(len(ranks)) if proposal.id in ranks[index]),
-            key=lambda index: ranks[index][proposal.id],
-        )
+        best = min(standing, key=lambda index: ranks[index][proposal.id])
         # 인용한 발화 원문(`said`)은 아직 비어 있습니다. 채우는 것은 출력 문법 이슈가 받습니다.
         selected.append(ShortlistedProposal(proposal, channels[best], ()))
         token_count += size

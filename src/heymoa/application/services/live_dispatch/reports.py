@@ -2,25 +2,19 @@
 
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 
-from heymoa.application.dto.live.transitions import (
-    DurableTransition,
-    LaneBlockTransition,
-    PreparedTransition,
-    RetryFailureTransition,
-    TerminalTransition,
-    UnknownTransition,
-)
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_batching import BatchGate
-from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
+from heymoa.domain.value_objects.live_dispatch import AttemptStatus, DeliveryPhase, LaneStatus
 
 _OBSERVABLE_ERROR_TYPES = frozenset(
     {
         # server 의 apply 거절 코드입니다. 목록에 없으면 원장에는 남는데 지표는 none 을 냅니다.
         "CONTEXT_APPLY_INVALID",
-        "CYCLE_TIMEOUT",
+        "REJECTED_OUTPUT",
+        "REJECTED_STALE",
+        "REJECTED_INVALID",
         "IndexError",
         "KeyError",
         "LiveAuthError",
@@ -30,8 +24,20 @@ _OBSERVABLE_ERROR_TYPES = frozenset(
         "LiveSnapshotRequeryError",
         "LiveSnapshotStoppedError",
         "LiveUnknownApplyResultError",
-        # 우리가 만든 사유입니다. 목록에 없으면 원장에는 남는데 지표는 none 을 냅니다.
-        "REPUBLISH_EXHAUSTED",
+        # 우리가 만든 사유입니다. 열린 시도를 서버가 모르면 `INTERRUPTED` 로 닫습니다.
+        "INTERRUPTED",
+        # 판정자·관계·색인·스트림의 실패 유형입니다. 빠지면 전부 `other` 로 뭉쳐 원인을 못 가립니다.
+        "JudgeUnavailableError",
+        "RelationJudgeError",
+        "RelationLedgerError",
+        "RelationLedgerConflictError",
+        "HTTPStatusError",
+        "ReadTimeout",
+        "ConnectError",
+        "ConnectTimeout",
+        "OperationalError",
+        "ConnectionError",
+        "IN_PROGRESS",
         "RuntimeError",
         "TimeoutError",
         "TypeError",
@@ -69,10 +75,22 @@ class DispatchNoteReport:
     attempt_status: AttemptStatus | None = None
     lane_status: LaneStatus | None = None
     lock_missed: bool = False
+    delivery: "DeliveryPhase | None" = None
+    """이 구간을 몇 번째 드는지입니다. 재처리 단계의 실패가 쌓이면 결정적 실패의 신호입니다."""
     error_type: str | None = None
     unit_record_error_type: str | None = None
     cycle_record_error_type: str | None = None
     """주기 기록을 조립하지 못한 유형입니다. 원장 행은 그대로 서고 기록에 오류 종류만 남습니다."""
+    index_error_type: str | None = None
+    """색인 쓰기나 임베딩이 실패한 유형입니다. 시도 결과와 갈라 셉니다."""
+    relation_error_type: str | None = None
+    """관계 단계가 실패한 유형입니다. 명제 적용은 그대로 섰고 그 cycle 의 관계만 비었습니다."""
+    screened_answers: int = 0
+    """답변 규칙이 버린 새 명제 수입니다."""
+    screened_judge: int = 0
+    """판정자가 문턱 아래로 버린 새 명제 수입니다."""
+    judge_error_type: str | None = None
+    """판정자가 답하지 못한 유형입니다. 그 cycle 의 새 명제는 전부 통과했습니다."""
     shortlist: "ShortlistReport | None" = None
     timings: "DispatchTimings" = field(default_factory=lambda: DispatchTimings())
 
@@ -96,9 +114,10 @@ class DispatchTimings:
     snapshot_ms: int | None = None
     model_ms: int | None = None
     payload_prepare_ms: int | None = None
-    prepared_persist_ms: int | None = None
     apply_ms: int | None = None
     unit_record_ms: int | None = None
+    index_ms: int | None = None
+    judge_ms: int | None = None
     recovery_ms: int | None = None
     total_ms: int | None = None
 
@@ -119,9 +138,10 @@ class DispatchTimings:
             ("snapshot", self.snapshot_ms),
             ("model", self.model_ms),
             ("payload_prepare", self.payload_prepare_ms),
-            ("prepared_persist", self.prepared_persist_ms),
             ("apply", self.apply_ms),
             ("unit_record", self.unit_record_ms),
+            ("index", self.index_ms),
+            ("judge", self.judge_ms),
             ("recovery", self.recovery_ms),
             ("total", self.total_ms),
         )
@@ -135,60 +155,11 @@ class DispatchExecutionReport:
     error_type: str | None = None
     unit_record_error_type: str | None = None
     cycle_record_error_type: str | None = None
+    index_error_type: str | None = None
+    relation_error_type: str | None = None
+    screened_answers: int = 0
+    screened_judge: int = 0
+    judge_error_type: str | None = None
     shortlist: ShortlistReport | None = None
-
-
-def build_execution_report(
-    transition: DurableTransition | None,
-    completed_status: AttemptStatus | None,
-    failure: str | None = None,
-    unit_record_failure: str | None = None,
-    shortlist: ShortlistReport | None = None,
-    cycle_record_failure: str | None = None,
-) -> DispatchExecutionReport:
-    """마지막으로 쓰려던 전이에서 보고를 읽고, 단계가 돌려준 결과로 덮습니다.
-
-    전이에서 읽는 것은 마감에 걸린 판 때문입니다. 그때는 단계가 결과를 못 돌려주고, 재생한
-    전이만 남습니다.
-    """
-    report = _build_transition_report(transition)
-    if completed_status is not None and report.attempt_status is not completed_status:
-        # 실패 유형은 새 보고에도 들고 갑니다. 버리면 재시도로 넘긴 실패가
-        # error_type=none 인 정상 처리로 집계됩니다.
-        report = DispatchExecutionReport(
-            attempt_status=completed_status, error_type=failure or report.error_type
-        )
-    elif report.error_type is None and failure is not None:
-        report = replace(report, error_type=failure)
-    return replace(
-        report,
-        unit_record_error_type=unit_record_failure,
-        cycle_record_error_type=cycle_record_failure,
-        shortlist=shortlist,
-    )
-
-
-def _build_transition_report(transition: DurableTransition | None) -> DispatchExecutionReport:
-    if isinstance(transition, RetryFailureTransition):
-        return DispatchExecutionReport(
-            attempt_status=AttemptStatus.RETRYABLE_FAILURE,
-            error_type=observable_error_type(transition.attempt.failure),
-        )
-    if isinstance(transition, TerminalTransition):
-        return DispatchExecutionReport(
-            attempt_status=transition.status,
-            error_type=observable_error_type(transition.failure),
-        )
-    if isinstance(transition, UnknownTransition):
-        return DispatchExecutionReport(
-            attempt_status=AttemptStatus.UNKNOWN_APPLY_RESULT,
-            error_type=observable_error_type(transition.failure),
-        )
-    if isinstance(transition, PreparedTransition):
-        return DispatchExecutionReport(attempt_status=AttemptStatus.PREPARED)
-    if isinstance(transition, LaneBlockTransition):
-        return DispatchExecutionReport(
-            lane_status=transition.status,
-            error_type=observable_error_type(transition.failure),
-        )
-    return DispatchExecutionReport()
+    settled: bool = False
+    """이 구간을 바로 다시 들지 않습니다 — 처리됐거나 대기 칸으로 옮겼습니다. 사건을 ack 할 때입니다."""

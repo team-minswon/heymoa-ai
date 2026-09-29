@@ -50,7 +50,7 @@ def _deploy(decision: str, kind: ProposalKind = ProposalKind.DECISION) -> Script
         return (
             create(
                 ProposalKind.ACTION_ITEM,
-                "지원이 스테이징용 롤백 스크립트를 9월 18일 오후 2시까지 만듭니다",
+                "스테이징용 롤백 스크립트를 9월 18일 오후 2시까지 만듭니다",
                 cite(snapshot, 7),
             ),
             create(ProposalKind.ISSUE, "러너 토큰 만료로 스테이징 배포 불가", cite(snapshot, 9)),

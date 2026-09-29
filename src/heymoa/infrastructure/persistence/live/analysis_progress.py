@@ -8,7 +8,7 @@ from heymoa.infrastructure.persistence.live.rows import (
     LiveContextAttemptRecord,
     LiveContextProgressRecord,
 )
-from heymoa.infrastructure.persistence.live.transitions import to_progress
+from heymoa.infrastructure.persistence.live.statements import to_progress
 
 __all__ = ["PgMeetingAnalysisProgress"]
 

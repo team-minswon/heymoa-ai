@@ -53,6 +53,7 @@ async def test_빈_discovery_tick을_반복하고_취소하면_task가_끝난다
         cast(ContextClassifier, object()),
         TiktokenCodec(),
         cast(Any, None),
+        cast(Any, None),
         database_capacity=POOL.capacity,
     )
     task = asyncio.create_task(worker.run())

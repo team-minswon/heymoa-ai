@@ -90,3 +90,7 @@ class DropReason(StrEnum):
     OPERATION_INVARIANT = "OPERATION_INVARIANT"
     SEMANTIC_UNIT_LIMIT = "SEMANTIC_UNIT_LIMIT"
     AGENDA_OUT_OF_WINDOW = "AGENDA_OUT_OF_WINDOW"
+    SCREENED_ANSWER = "SCREENED_ANSWER"
+    """물음 바로 뒤의 대답을 옮긴 새 명제입니다(답변 규칙)."""
+    SCREENED_JUDGE = "SCREENED_JUDGE"
+    """판정자(Jev)가 문턱 아래로 본 새 명제입니다."""

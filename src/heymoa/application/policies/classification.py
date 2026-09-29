@@ -3,10 +3,12 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from heymoa.application.policies.judgement import JudgementPolicy
 from heymoa.application.policies.nodes import Capability, NodeSpec
 
 __all__ = [
     "ClassificationPolicy",
+    "RetrievalPolicy",
     "LiveContextPolicy",
     "LiveContextSpec",
     "OutputFormat",
@@ -58,6 +60,16 @@ class ClassificationPolicy:
     단일 호출로 돌아오면서 질의가 정제 명제에서 raw 전사로 되돌아왔습니다. 둘 다 그럴듯해서
     팔로 갈라 재야 하는 자리이고, 그래서 상수가 아니라 정책입니다.
     """
+    # 선별 칸(`retrieval_scope`·`max_shortlist_*`·`max_window_tokens`·`rrf_k`·`*_weight`)의 기본값은
+    # 정책 파일 없이 만드는 테스트용입니다. 배포 값은 `live.yml` 의 `retrieval` 이 조립에서 덮어씁니다.
+    rrf_k: int = 60
+    """RRF 상수입니다. 작을수록 축마다 윗순위가 크게 이깁니다."""
+    surface_weight: float = 1.0
+    identifier_weight: float = 1.0
+    semantic_weight: float = 1.0
+    revival_weight: float = 1.0
+    """축마다 RRF 에 곱하는 가중치입니다. 0 이면 그 축을 안 세웁니다. 기본은 전부 1(표준 RRF)이고,
+    실제 회의 재생(`tests/replay/lane.py --index pg`)으로 재서 바꿉니다."""
     prompt: str = "live/context"
     output_format: OutputFormat = "changes"
     shortlist_version: str = "v4"
@@ -79,11 +91,32 @@ class LiveContextSpec(NodeSpec):
         return super().required_capabilities() | {Capability.STRUCTURED_OUTPUTS}
 
 
+class RetrievalPolicy(BaseModel):
+    """선별이 모델에게 무엇을 얼마나 보이나입니다. 실제 회의 재생으로 재서 바꾸는 값이라 `live.yml` 에 둡니다.
+
+    이름이 `ClassificationPolicy` 의 칸과 같아서 조립이 그대로 덮어씁니다.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    retrieval_scope: RetrievalScope
+    max_shortlist_items: int = Field(gt=0)
+    max_shortlist_tokens: int = Field(gt=0)
+    max_window_tokens: int = Field(gt=0)
+    rrf_k: int = Field(gt=0)
+    surface_weight: float = Field(ge=0)
+    identifier_weight: float = Field(ge=0)
+    semantic_weight: float = Field(ge=0)
+    revival_weight: float = Field(ge=0)
+
+
 class LiveContextPolicy(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     context: LiveContextSpec
+    retrieval: RetrievalPolicy
     max_context_segments: int = Field(gt=0)
     """batch 앞에 붙여 주는 이전 발화의 최대 개수입니다."""
     agenda_window_utterances: int = Field(gt=0)
     """안건 선언을 받아 주는 회의 앞부분의 발화 수입니다. 그 밖의 AGENDA 는 코드가 버립니다."""
+    judge: JudgementPolicy

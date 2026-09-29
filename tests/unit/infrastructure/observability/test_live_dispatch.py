@@ -93,9 +93,13 @@ def test_note_식별정보는_로그에만_남기고_metric은_저_cardinality�
         "attempt_status": "PROCESSED",
         "lane_status": "none",
         "lock_missed": False,
+        "delivery": "none",
         "error_type": "none",
         "unit_record_error_type": "none",
         "cycle_record_error_type": "none",
+        "index_error_type": "none",
+        "relation_error_type": "none",
+        "judge_error_type": "none",
     }
     assert not {"note_id", "run_key", "from_sequence", "to_sequence"} & attributes.keys()
 
@@ -181,7 +185,6 @@ def test_단계별_시간은_고정된_stage_metric과_한줄_로그로_남긴�
         snapshot_ms=20,
         model_ms=1200,
         payload_prepare_ms=2,
-        prepared_persist_ms=4,
         apply_ms=30,
         total_ms=1266,
     )
@@ -213,7 +216,6 @@ def test_단계별_시간은_고정된_stage_metric과_한줄_로그로_남긴�
         (20, {"stage": "snapshot", "attempt_status": "PROCESSED"}),
         (1200, {"stage": "model", "attempt_status": "PROCESSED"}),
         (2, {"stage": "payload_prepare", "attempt_status": "PROCESSED"}),
-        (4, {"stage": "prepared_persist", "attempt_status": "PROCESSED"}),
         (30, {"stage": "apply", "attempt_status": "PROCESSED"}),
         (1266, {"stage": "total", "attempt_status": "PROCESSED"}),
     ]
@@ -357,6 +359,36 @@ def test_lock_경합만_있는_tick은_INFO로_안_올라간다(caplog: Any) -> 
     assert _levels(caplog) == []
 
 
+def test_거른_새_명제와_판정_관계_색인_실패가_로그와_지표에_남는다(caplog: Any) -> None:
+    """거름과 판정·관계·색인 실패는 시도 결과와 갈라 보여야 과잉 생성과 장애를 가를 수 있습니다."""
+    meter = RecordingMeter()
+    observer = LiveDispatchObserver(cast(Meter, meter))
+    note = DispatchNoteReport(
+        parse_tsid("0K9GVJT2C4Q2A"),
+        parse_tsid("0K9GVJT2C4Q2B"),
+        1,
+        1,
+        BatchGate.TOKEN,
+        AttemptStatus.PROCESSED,
+        screened_answers=2,
+        screened_judge=1,
+        judge_error_type="ReadTimeout",
+        relation_error_type="TimeoutError",
+        index_error_type="OperationalError",
+    )
+
+    with caplog.at_level(logging.INFO):
+        observer.report_tick(DispatchTickReport((note,)))
+
+    assert "screened_answers=2 screened_judge=1" in caplog.text
+    assert "judge_error_type=ReadTimeout" in caplog.text
+    assert "relation_error_type=TimeoutError" in caplog.text
+    assert meter.counters["heymoa.live_context.screened"].calls == [
+        (2, {"reason": "answer"}),
+        (1, {"reason": "judge"}),
+    ]
+
+
 def test_lock을_놓쳐도_다른_것이_있으면_INFO로_올라간다(caplog: Any) -> None:
     """**내린 것은 「락 경합만 있는」 tick 뿐입니다.**
 
@@ -415,22 +447,20 @@ def _levels(caplog: Any) -> list[int]:
     ]
 
 
-def test_포기한_구간은_성공과_같은_레벨로_안_찍힌다(caplog: Any) -> None:
-    """`ABANDONED` 는 워터마크를 전진시켜 파이프라인이 안 멈춥니다 — 결과물에만 구멍이 뚫립니다.
-
-    회의 하나가 발화의 27.6%를 잃는 동안 아무도 못 봤습니다 (APP-645).
-    """
+def test_실패한_구간은_성공과_같은_레벨로_안_찍힌다(caplog: Any) -> None:
+    """`FAILED` 는 다시 들지만 그 구간의 분석이 늦습니다. 옛 `ABANDONED` 는 결과물에 구멍을
+    뚫는 동안 아무도 못 봤습니다 (APP-645)."""
     meter = RecordingMeter()
     observer = LiveDispatchObserver(cast(Meter, meter))
-    abandoned = DispatchNoteReport(
+    failed = DispatchNoteReport(
         parse_tsid("0K9GVJT2C4Q2A"),
         from_sequence=101,
         to_sequence=140,
-        attempt_status=AttemptStatus.ABANDONED,
+        attempt_status=AttemptStatus.FAILED,
     )
 
     with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.live_dispatch"):
-        observer.report_tick(DispatchTickReport((abandoned,)))
+        observer.report_tick(DispatchTickReport((failed,)))
 
     assert _levels(caplog) == [logging.WARNING]
 

@@ -3,8 +3,6 @@
 from pydantic import BaseModel, ConfigDict, Field
 
 __all__ = [
-    "FEED_PAGE_MAX_LIMIT",
-    "ProposalChangePolicy",
     "DatabasePolicy",
     "IndexingPolicy",
     "LiveLanePolicy",
@@ -47,12 +45,52 @@ class LiveLanePolicy(BaseModel):
     time_threshold_seconds: float = Field(gt=0)
     poll_interval_seconds: float = Field(gt=0)
 
-    cycle_deadline_seconds: float = Field(gt=0)
-    """회의 하나의 cycle 상한입니다. **모델 호출을 포함한 전체를 자릅니다** —
-    넘으면 예외가 아니라 durable 전이를 되돌리고, 다음 cycle 이 같은 구간을 다시 잡습니다."""
+    consume_events: bool
+    """서버가 발행하는 스트림(`heymoa:live:{noteId}`)으로 깨어나는가입니다. 끄면 정합성 폴링만
+    돌고, 그때 폴링 주기는 `poll_interval_seconds` 입니다 — 지금과 같은 모양입니다."""
 
-    reconciliation_seconds: float = Field(gt=0)
-    """되돌림을 원장에 남기는 데 주는 상한입니다. 취소가 와도 이 구간은 끝까지 갑니다."""
+    reconcile_poll_seconds: float = Field(gt=0)
+    """스트림을 켠 뒤 놓친 이벤트를 줍는 정합성 폴링의 주기입니다. 발행이 best-effort 라
+    남기는 안전장치이지 깨우는 장치가 아닙니다. 배포 첫 주 실측으로 다시 잡습니다."""
+
+    stale_claim_seconds: float = Field(gt=0)
+    """다른 소비자가 쥔 채 이만큼 조용하면 죽은 것으로 보고 그 사건을 가져옵니다.
+    모델 마감보다 길어야 살아 있는 소비자의 배치를 뺏지 않습니다."""
+
+    delivery_limit: int = Field(gt=0)
+    """한 배치를 몇 번까지 배달받나입니다. 넘으면 `FAILED` 로 로그에 옮기고 ack 해 그 노트의
+    다음 배치를 막지 않습니다. 버리는 선이 아닙니다 — 정합성 폴링이 backoff 뒤 다시 넣습니다."""
+
+    reprocess_backoff_seconds: float = Field(gt=0)
+    reprocess_backoff_max_seconds: float = Field(gt=0)
+    """`FAILED` 구간을 다시 넣기까지 기다리는 시간입니다. 재처리 회차마다 두 배로 늘고 상한에서
+    멈춥니다. 잃지는 않되 독 배치 하나가 폴링마다 모델 호출을 만들지 않게 하는 값입니다."""
+
+    model_timeout_seconds: float = Field(gt=0)
+    """분류 호출 하나의 상한입니다. 마감은 호출에만 걸고 쓰기는 끝까지 갑니다.
+    처리 지연 목표 p95 15 초는 지표이지 이 값이 아닙니다 — ADR 2026-09-28."""
+
+    relation_timeout_seconds: float = Field(gt=0)
+    """관계 단계 전체의 상한입니다. 도착 명제마다 판정 호출이 하나라 한 호출보다 넉넉히 둡니다.
+    넘으면 그 cycle 의 관계만 비고 보고에 남습니다."""
+
+    judge_timeout_seconds: float = Field(gt=0)
+    """판정(Jev) 호출 하나의 상한입니다. 넘으면 전부 통과·관계 없음이고 lane 은 계속 돕니다."""
+
+    embedding_batch: int = Field(gt=0)
+    """색인 작업이 한 회의에 한 주기 동안 채우는 임베딩 수입니다. 과금이라 몰아치지 않습니다."""
+
+    embedding_timeout_seconds: float = Field(gt=0)
+    """한 회의의 임베딩 채우기에 주는 상한입니다. 넘으면 그만두고 다음 주기가 이어 채웁니다."""
+
+    index_interval_seconds: float = Field(gt=0)
+    """색인 작업의 주기입니다. 선별의 의미 축이 이만큼 늦게 새 명제를 봅니다."""
+
+    index_notes_per_tick: int = Field(gt=0)
+    """색인 작업이 한 주기에 보는 회의 수입니다. 남은 회의는 다음 주기가 봅니다."""
+
+    judge_enabled: bool
+    """새 명제를 판정 port 로 거르나입니다. 회의 본문이 판정 제공자로 나가므로 그 결정 전까지 끕니다."""
 
     unit_record_seconds: float = Field(gt=0)
     """표준 단위 기록에 주는 상한입니다. insert 하나라 ~ms 이고, 넘으면 기록만 실패로
@@ -65,10 +103,6 @@ class LiveLanePolicy(BaseModel):
 
     깨우는 것은 discovery 입니다 — 녹음이 다시 시작되거나 회의가 끝나면 목록에 다시 오릅니다.
     이 폴링이 받아내는 것은 목록의 종료 창(server `recently-ended-window`)을 놓친 종료뿐입니다."""
-
-    max_republish_failures: int = Field(gt=0)
-    """같은 attempt 를 몇 번까지 다시 밀어 보나입니다. 넘으면 그 구간을 포기하고
-    전진시킵니다 — 미해결 attempt 가 남으면 그 note 의 다음 batch 가 영원히 안 시작합니다."""
 
 
 class IndexingPolicy(BaseModel):
@@ -114,44 +148,6 @@ class ServerReadRetryPolicy(BaseModel):
     max_attempts: int = Field(gt=0)
     initial_backoff_seconds: float = Field(ge=0)
     max_backoff_seconds: float = Field(ge=0)
-
-
-FEED_PAGE_MAX_LIMIT = 500
-"""계약이 정한 후보 피드 `limit` 의 상한입니다. **넘겨 두면 그 회의가 섭니다** —
-요청이 나가기 직전에 계약 위반으로 끊겨서, 활성 회의를 처음 처리할 때에야 드러납니다."""
-
-
-class ProposalChangePolicy(BaseModel):
-    """후보 피드를 한 주기에 얼마나 받나입니다."""
-
-    model_config = ConfigDict(frozen=True)
-
-    page_limit: int = Field(gt=0, le=FEED_PAGE_MAX_LIMIT)
-    """한 번에 받는 행 수입니다. 계약이 1..500 으로 못박은 값이라 넘게 적으면 기동이 막힙니다."""
-
-    max_pages: int = Field(gt=0)
-    """한 주기에 한 회의가 받는 페이지 수입니다. **백필이 다른 회의를 굶기지 않게
-    자릅니다.** 못 끝낸 나머지는 커서가 남아 다음 주기가 이어 받습니다."""
-
-    embedding_batch: int = Field(gt=0)
-    """한 주기에 한 회의가 채우는 임베딩 수입니다. 과금이라 몰아치지 않습니다."""
-
-    max_concurrency: int = Field(gt=0)
-    """한 주기에 동시에 받는 회의 수입니다.
-
-    차례로 돌면 한 회의의 임베딩 왕복이 뒤 회의의 커서 전진을 전부 막습니다. 상한이 없으면
-    회의 수만큼 임베딩 호출이 한꺼번에 나가 provider 상한(429)에 걸립니다."""
-
-    max_idle_skips: int = Field(ge=0)
-    """변경이 없는 회의를 몇 주기까지 건너뛰나입니다.
-
-    빈 답이 이어지면 건너뛰는 주기를 1·3·7… 로 늘리다 이 값에서 멈춥니다. 5초 주기에서
-    11 이면 한 회의를 60초에 한 번 묻습니다. 0 이면 매 주기 묻습니다. dispatch 가 전사를
-    더 처리했거나 남이 커서를 옮기면 곧바로 원래 주기로 돌아옵니다."""
-
-    max_suppressed: int = Field(gt=0)
-    """로그 접기 상태를 담아 둘 회의 수입니다. **상한이 없으면 회의 수에 비례해 늡니다** —
-    넘으면 오래 넣은 것부터 버리고, 밀려난 회의는 다음 실패를 한 번 더 낼 뿐입니다."""
 
 
 class ToolsPolicy(BaseModel):

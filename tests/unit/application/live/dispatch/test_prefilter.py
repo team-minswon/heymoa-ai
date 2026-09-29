@@ -6,12 +6,16 @@
 
 # ruff: noqa: F403, F405, I001
 from collections.abc import AsyncGenerator
+from datetime import timedelta
 from contextlib import asynccontextmanager
 
 from tests.unit.application.live.dispatch.data import *
 from tests.unit.application.live.dispatch.fakes import *
 
-from heymoa.application.dto.live.dispatch import LiveNoteState
+from heymoa.application.dto.live.dispatch import Attempt, LiveNoteState
+from heymoa.application.services.live_dispatch.service import LiveDispatchService
+from heymoa.application.dto.live.segments import CommittedSegment
+from tests.doubles.live_events import FakeLiveEvents
 
 
 class _Lock(Running):
@@ -30,7 +34,7 @@ class _Repository(FakeLiveProgressRepository):
     def __init__(
         self,
         progress: dict[Tsid, LiveProgress] | None = None,
-        attempts: dict[Tsid, PreparedAttempt] | None = None,
+        attempts: dict[Tsid, Attempt] | None = None,
     ) -> None:
         super().__init__(progress, attempts)
         self.loaded: list[Tsid] = []
@@ -98,8 +102,8 @@ async def test_끝난_회의는_경계를_저장하러_잠급니다() -> None:
     assert repository.progress[NOTE].boundary_sequence == 1
 
 
-async def test_미해결_attempt_는_새_전사가_없어도_잠그고_이어갑니다() -> None:
-    repository = _Repository(attempts={NOTE: _attempt(AttemptStatus.PREPARED)})
+async def test_열린_시도는_새_전사가_없어도_잠그고_이어갑니다() -> None:
+    repository = _Repository(attempts={NOTE: _attempt()})
     lock = _Lock()
     source = FakeLiveSource((MeetingDiscovery(NOTE, False, 0, None),), {NOTE: _page()})
     runs = _ScriptedRuns(recoveries=[ApplyResult(ApplyStatus.APPLIED)])
@@ -165,3 +169,85 @@ async def test_한꺼번에_못_읽으면_거르지_않고_회의마다_잠가�
 
     assert (lock.claimed, repository.loaded) == ([str(NOTE)], [NOTE])
     assert report.notes[0].error_type is None
+
+
+def _ended_service(repository: "_Repository", lock: "_Lock") -> LiveDispatchService:
+    """끝난 회의 하나를 스트림과 함께 보는 서비스입니다. 재발행 주기는 첫 tick 에 늘 됐습니다."""
+    source = FakeLiveSource(
+        (MeetingDiscovery(NOTE, True, 1, 1),), {NOTE: SegmentPage(NOTE, True, 1, ())}
+    )
+    service = _service(source=source, repository=repository, running=lock)
+    events = FakeLiveEvents()
+    service._deps = replace(service._deps, events=events)  # noqa: SLF001
+    service._intake._events = events  # noqa: SLF001
+    return service
+
+
+async def test_끝난_회의라도_다시_들_대기_칸이_있으면_잠급니다() -> None:
+    """**재처리는 거르지 않습니다.** 거르면 실패한 구간이 영영 다시 안 듭니다."""
+    repository = _Repository(_progress(1, 1))
+    repository.log.append(
+        Attempt(
+            RUN_2,
+            NOTE,
+            1,
+            1,
+            AttemptStatus.FAILED,
+            delivery_count=3,
+            failure="LiveRetryableError",
+            next_attempt_at=repository.now - timedelta(seconds=1),
+        )
+    )
+    lock = _Lock()
+
+    await _ended_service(repository, lock).tick()
+
+    assert lock.claimed == [str(NOTE)]
+
+
+async def test_대기_칸이_없는_끝난_회의는_재발행_주기여도_잠그지_않습니다() -> None:
+    """할 일 없는 회의를 재발행 주기마다 잠그면 끝난 회의가 쌓일수록 그만큼이 부하입니다."""
+    repository = _Repository(_progress(1, 1))
+    lock = _Lock()
+
+    await _ended_service(repository, lock).tick()
+
+    assert lock.claimed == []
+
+
+async def test_스트림에_사건이_남은_회의는_새_전사가_없어도_잠급니다() -> None:
+    events = FakeLiveEvents()
+    events.add_transcript(NOTE, CommittedSegment(SEGMENT, 1, "다시 든 줄", NOW), reprocess=True)
+    repository = _Repository(_progress(1, 1))
+    lock = _Lock()
+    source = FakeLiveSource(
+        (MeetingDiscovery(NOTE, True, 1, 1),), {NOTE: SegmentPage(NOTE, True, 1, ())}
+    )
+    service = _service(source=source, repository=repository, running=lock)
+    service._deps = replace(service._deps, events=events)  # noqa: SLF001
+    service._intake._events = events  # noqa: SLF001
+    service._intake._relayed[str(NOTE)] = service._monotonic()  # noqa: SLF001
+
+    await service.tick()
+
+    assert lock.claimed == [str(NOTE)]
+
+
+async def test_목록이_계약을_어기면_주기를_멈추고_아무_회의도_잠그지_않습니다() -> None:
+    """종료 표시와 경계가 어긋난 목록은 서버가 계약을 어긴 것입니다. 추측으로 이어 가지 않습니다."""
+    repository = _Repository(_progress(0, None))
+    lock = _Lock()
+    source = FakeLiveSource((MeetingDiscovery(NOTE, True, 1, None),), {NOTE: _page()})
+
+    report = await _service(source=source, repository=repository, running=lock).tick()
+
+    assert (report.discovery_blocked, report.notes, lock.claimed) == (True, (), [])
+
+
+async def test_목록과_밀린_진행에_같이_있는_회의는_한_번만_잠그고_처리합니다() -> None:
+    repository = _Repository(_progress(0, None))
+    lock = _Lock()
+
+    report = await _service(repository=repository, running=lock).tick()
+
+    assert (lock.claimed, [note.note_id for note in report.notes]) == ([str(NOTE)], [NOTE])

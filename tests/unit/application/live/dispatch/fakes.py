@@ -1,22 +1,27 @@
-# ruff: noqa: F403, F405, I001
 from collections.abc import Callable
-from contextlib import AbstractContextManager
+from dataclasses import replace
 
-from anyio import CancelScope, fail_after
+from heymoa.application.dto.live.utterance import Utterance
 
+# ruff: noqa: F403, F405, I001
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.live.source import LiveSource
+from heymoa.application.interfaces.proposal_index import EmbeddingFill, ProposalIndex
+from heymoa.application.dto.live.proposal import Proposal
 from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.interfaces.transcript_units import BatchUnit, TranscriptUnits
-from heymoa.application.services.live_dispatch.deadlines import Deadline
+from heymoa.application.policies.runtime import LiveLanePolicy
 from tests.factories.policies import LANE
+from heymoa.application.interfaces.live.judge import PropositionJudge
+from heymoa.application.policies.judgement import JudgementPolicy
+from heymoa.infrastructure.policies.loading import load_policies
+
 from tests.unit.application.live.dispatch.data import *
 
-
-def _reconciliation_deadline(seconds: float) -> AbstractContextManager[CancelScope]:
-    return fail_after(seconds, shield=True)
+JUDGEMENT = load_policies().live.judge
+CONTEXT_LINES = load_policies().live.max_context_segments
 
 
 class _RecordingUnits(TranscriptUnits):
@@ -30,6 +35,41 @@ class _RecordingUnits(TranscriptUnits):
         if self._error is not None:
             raise self._error
         return not self._superseded
+
+    async def load_lines(
+        self, note_id: Tsid, from_sequence: int, to_sequence: int
+    ) -> tuple[Utterance, ...]:
+        if self._error is not None:
+            raise self._error
+        lines = {
+            line.sequence: line
+            for unit in self.recorded
+            if unit.note_id == note_id
+            for line in unit.segments
+            if from_sequence <= line.sequence <= to_sequence
+        }
+        return tuple(lines[sequence] for sequence in sorted(lines))
+
+
+class _RecordingIndex(ProposalIndex):
+    """cycle 이 색인에 넣은 명제와 임베딩 요청을 적습니다."""
+
+    def __init__(self, error: BaseException | None = None) -> None:
+        self.upserts: list[tuple[Tsid, tuple[Proposal, ...]]] = []
+        self.fills: list[tuple[Tsid, int]] = []
+        self._error = error
+
+    async def upsert_proposals(self, note_id: Tsid, proposals: Sequence[Proposal]) -> None:
+        self.upserts.append((note_id, tuple(proposals)))
+        if self._error is not None:
+            raise self._error
+
+    async def fill_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFill:
+        self.fills.append((note_id, limit))
+        return EmbeddingFill(0, pending=False)
+
+    async def find_unembedded_notes(self, limit: int) -> tuple[Tsid, ...]:
+        return ()
 
 
 class _ScriptedRuns(FakeLiveRuns):
@@ -45,12 +85,19 @@ class _ScriptedRuns(FakeLiveRuns):
         self.applies = list(applies or [])
         self.recoveries = list(recoveries or [])
         self.snapshot_calls: list[tuple[Tsid, int, int]] = []
+        self.batch_snapshot_calls: list[tuple[Tsid, int, int]] = []
 
     async def load_snapshot(
         self, note_id: Tsid, *, from_sequence: int, to_sequence: int
     ) -> LiveSnapshot:
         self.snapshot_calls.append((note_id, from_sequence, to_sequence))
         return _take(self.snapshots)
+
+    async def load_batch_snapshot(
+        self, note_id: Tsid, *, from_sequence: int, to_sequence: int
+    ) -> LiveSnapshot:
+        self.batch_snapshot_calls.append((note_id, from_sequence, to_sequence))
+        return replace(_take(self.snapshots), window=(), context_from_sequence=None)
 
     async def apply_run(self, note_id: Tsid, *, run_key: str, payload: bytes) -> ApplyResult:
         self.apply_calls.append((note_id, run_key, payload))
@@ -81,25 +128,38 @@ class _ScriptedWriter(FakeApplyRequestWriter):
         return _take(self.steps)
 
 
-class _PagingSource(FakeLiveSource):
+class _ScriptedSource(FakeLiveSource):
+    """page 대신 예외를 낼 수 있는 source 입니다."""
+
     def __init__(
         self,
-        segments: tuple[CommittedSegment, ...],
-        boundary: int,
-        page_size: int | None = None,
+        discoveries: tuple[MeetingDiscovery, ...] = (),
+        pages: dict[Tsid, SegmentPage | BaseException] | None = None,
+        *,
+        discovery_error: BaseException | None = None,
     ) -> None:
-        discovery = MeetingDiscovery(NOTE, True, boundary, boundary)
-        super().__init__((discovery,))
-        self._segments = segments
-        self._boundary = boundary
-        self._page_size = page_size
+        super().__init__(discoveries)
+        self.scripted = pages or {}
+        self.discovery_error = discovery_error
+
+    async def discover_meetings(self) -> tuple[MeetingDiscovery, ...]:
+        if self.discovery_error is not None:
+            raise self.discovery_error
+        return self.discoveries
 
     async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
         self.segment_calls.append((note_id, after_sequence))
-        remaining = tuple(item for item in self._segments if item.sequence > after_sequence)
-        if self._page_size is not None:
-            remaining = remaining[: self._page_size]
-        return SegmentPage(NOTE, True, self._boundary, remaining)
+        step = self.scripted[note_id]
+        if isinstance(step, BaseException):
+            raise step
+        return step
+
+
+def _take[T](steps: list[T | BaseException]) -> T:
+    step = steps.pop(0)
+    if isinstance(step, BaseException):
+        raise step
+    return step
 
 
 class _FailingSource(FakeLiveSource):
@@ -112,53 +172,6 @@ class _FailingSource(FakeLiveSource):
         raise self.error
 
 
-class _Crash(BaseException):
-    pass
-
-
-class _CrashAfterPrepared(FakeLiveProgressRepository):
-    def __init__(self) -> None:
-        super().__init__()
-        self.crash = True
-
-    async def save_prepared(self, attempt: PreparedAttempt) -> None:
-        await super().save_prepared(attempt)
-        if self.crash:
-            self.crash = False
-            raise _Crash
-
-
-class _RecordingRepository(FakeLiveProgressRepository):
-    def __init__(
-        self,
-        progress: dict[Tsid, LiveProgress] | None = None,
-        attempts: dict[Tsid, PreparedAttempt] | None = None,
-    ) -> None:
-        super().__init__(progress, attempts)
-        self.prepared_saves: list[PreparedAttempt] = []
-        self.retry_saves: list[PreparedAttempt] = []
-        self.promotions: list[PreparedAttempt] = []
-
-    async def save_prepared(self, attempt: PreparedAttempt) -> None:
-        self.prepared_saves.append(attempt)
-        await super().save_prepared(attempt)
-
-    async def save_retryable_failure(self, attempt: PreparedAttempt) -> None:
-        self.retry_saves.append(attempt)
-        await super().save_retryable_failure(attempt)
-
-    async def promote_prepared(self, attempt: PreparedAttempt) -> None:
-        self.promotions.append(attempt)
-        await super().promote_prepared(attempt)
-
-
-def _take[T](steps: list[T | BaseException]) -> T:
-    step = steps.pop(0)
-    if isinstance(step, BaseException):
-        raise step
-    return step
-
-
 def _service(
     *,
     source: LiveSource | None = None,
@@ -169,11 +182,13 @@ def _service(
     clock: Callable[[], datetime] | None = None,
     monotonic: Callable[[], float] | None = None,
     run_keys: _RunKeys | None = None,
-    deadlines: Deadline | None = None,
-    reconcile_deadlines: Deadline | None = None,
     running: SingleFlight | None = None,
     units: TranscriptUnits | None = None,
+    index: ProposalIndex | None = None,
+    judge: PropositionJudge | None = None,
+    judgement: JudgementPolicy = JUDGEMENT,
     enabled: bool = True,
+    lane: LiveLanePolicy = LANE,
     max_concurrency: int = 4,
 ) -> LiveDispatchService:
     return LiveDispatchService(
@@ -185,27 +200,27 @@ def _service(
         _Tokenizer(),
         running or Running(),
         units or _RecordingUnits(),
-        clock=clock or _Clock(NOW, NOW, COMPLETED),
+        index or _RecordingIndex(),
+        judge=judge,
+        judgement=judgement,
+        clock=clock or _Clock(NOW),
         monotonic=monotonic or _Monotonic(*range(200)),
-        run_key_factory=run_keys or _RunKeys(RUN),
-        deadline=deadlines or _Deadlines(),
-        reconciliation_deadline=reconcile_deadlines or _reconciliation_deadline,
+        run_key_factory=run_keys or _RunKeys(RUN, RUN_2),
         enabled=enabled,
-        lane=LANE,
+        lane=lane,
         max_concurrency=max_concurrency,
+        context_lines=CONTEXT_LINES,
     )
 
 
 __all__ = [
+    "LANE",
     "_ScriptedRuns",
     "_ScriptedClassifier",
     "_ScriptedWriter",
-    "_PagingSource",
-    "_FailingSource",
-    "_Crash",
-    "_CrashAfterPrepared",
-    "_RecordingRepository",
+    "_ScriptedSource",
     "_RecordingUnits",
-    "_take",
+    "_RecordingIndex",
+    "_FailingSource",
     "_service",
 ]

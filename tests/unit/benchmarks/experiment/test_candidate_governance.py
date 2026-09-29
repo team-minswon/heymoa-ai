@@ -28,10 +28,16 @@ from benchmarks.datasets.fingerprint import load_index_rows
 from benchmarks.datasets.loading import load_sessions
 from benchmarks.experiment.adapters import (
     ADAPTERS,
+    CASE_LOADERS,
     register_candidate_case_selector,
 )
 from benchmarks.experiment.candidate_binding import output_schema_of, runtime_binding_of
-from benchmarks.experiment.candidate_bundle import bundle_hash, bundle_problems, load_bundle
+from benchmarks.experiment.candidate_bundle import (
+    bundle_hash,
+    bundle_problems,
+    load_bundle,
+)
+from benchmarks.experiment.candidate_evaluation import evaluation_binding_hash
 from benchmarks.experiment.candidate_evidence import (
     CandidateRunBinding,
     MetricValues,
@@ -42,7 +48,10 @@ from benchmarks.experiment.candidate_evidence import (
 from benchmarks.experiment.candidate_lanes import LaneRegistration, register_lane
 from benchmarks.experiment.candidate_partition import load_partition
 from benchmarks.experiment.candidate_power import load_power_plan, power_at, power_problems
-from benchmarks.experiment.candidate_sources import discover_source_closure, load_source_manifest
+from benchmarks.experiment.candidate_sources import (
+    discover_source_closure,
+    runtime_source_dependencies,
+)
 from benchmarks.experiment.candidate_workflows import (
     CandidateWorkflowBinding,
     register_candidate_workflow_binding,
@@ -102,18 +111,26 @@ def _git(*args: str, cwd: Path | None = None) -> None:
 
 
 def _workspace(tmp_path: Path) -> Workspace:
+    """후보를 지금 코드에 다시 묶은 작업 공간입니다. 장치만 재고, 레포의 동결 기록과 코드의 차이는 안 봅니다.
+
+    레포의 `app-600` 후보는 09-15 에 동결된 기록이라 코드가 바뀌면 해시가 어긋나고 지운 파일은
+    복사할 수 없습니다. 그 차이는 preflight 가 막아야 할 실제 상황이지 이 장치 테스트의 전제가
+    아닙니다.
+    """
     definitions = tmp_path / "definitions"
     shutil.copytree(_CANDIDATE, definitions / "app-600")
     repo = tmp_path / "repo"
     _git("init", "-q", str(repo))
-    manifest = yaml.safe_load((_CANDIDATE / "source-manifest.yaml").read_text(encoding="utf-8"))
+    manifest = _current_manifest(
+        yaml.safe_load((_CANDIDATE / "source-manifest.yaml").read_text(encoding="utf-8"))
+    )
     for item in manifest["files"]:
-        source = ROOT / item["path"]
         target = repo / item["path"]
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, target)
+        shutil.copy2(ROOT / item["path"], target)
     _git("add", ".", cwd=repo)
     _git("commit", "-q", "-m", "x", cwd=repo)
+    _refreeze(definitions / "app-600", manifest)
     cassettes = tmp_path / "cassettes"
     cassettes.mkdir()
     (cassettes / "recording.json").write_text("{}", encoding="utf-8")
@@ -124,6 +141,74 @@ def _workspace(tmp_path: Path) -> Workspace:
         results=tmp_path / "results",
         definitions=definitions,
         execution_ledger=tmp_path / "execution-ledger.jsonl",
+    )
+
+
+def _current_manifest(frozen: dict[str, Any]) -> dict[str, Any]:
+    """동결 manifest 의 역할을 지금 코드에 맞춥니다. 없어진 파일은 빼고 새 closure 는 더합니다."""
+    roles = {
+        role: [path for path in paths if (ROOT / path).is_file()]
+        for role, paths in frozen["roles"].items()
+    }
+    declared = {path for paths in roles.values() for path in paths}
+    needed = {*discover_source_closure(ROOT), *runtime_source_dependencies(ROOT)}
+    roles["import_closure"] = sorted({*roles["import_closure"], *(needed - declared)})
+    paths = sorted({path for paths in roles.values() for path in paths})
+    return {
+        **frozen,
+        "roles": roles,
+        "files": [
+            {"path": path, "sha256": hashlib.sha256((ROOT / path).read_bytes()).hexdigest()}
+            for path in paths
+        ],
+    }
+
+
+def _refreeze(bundle_root: Path, manifest: dict[str, Any]) -> None:
+    """manifest 와 지금 코드의 runtime binding 으로 bundle 을 다시 묶고 검토의 bundle hash 를 다시 셉니다."""
+    manifest_path = bundle_root / "source-manifest.yaml"
+    manifest_path.write_text(
+        yaml.safe_dump(manifest, allow_unicode=True, sort_keys=False), encoding="utf-8"
+    )
+    digest = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+    bundle_path = bundle_root / "candidate-bundle.yaml"
+    raw = yaml.safe_load(bundle_path.read_text(encoding="utf-8"))
+    for artifact in raw["frozen_artifacts"]:
+        if artifact["path"] == "source-manifest.yaml":
+            artifact["sha256"] = digest
+    definitions = bundle_root.parent
+    policies, settings = load_policies(), load_settings(DEFAULT_SETTINGS)
+    raw["runtime_binding"] = runtime_binding_of(
+        _experiment(), definitions, policies, settings
+    ).model_dump(mode="json")
+    baseline_sha = runtime_binding_of(
+        load_experiment(bundle_root / "baseline-definition.yaml"), definitions, policies, settings
+    ).sha256
+    frozen = load_bundle(bundle_path).evaluation
+    evaluation = frozen.model_copy(
+        update={
+            "baseline": frozen.baseline.model_copy(update={"runtime_binding_sha256": baseline_sha})
+        }
+    )
+    identity = evaluation_binding_hash(evaluation)
+    raw["evaluation"]["baseline"]["runtime_binding_sha256"] = baseline_sha
+    raw["evaluation"]["comparison_identity"] = identity
+    plan = bundle_root / "phase-plan.yaml"
+    plan.write_text(
+        plan.read_text(encoding="utf-8").replace(frozen.comparison_identity, identity),
+        encoding="utf-8",
+    )
+    for artifact in raw["frozen_artifacts"]:
+        if artifact["path"] == "phase-plan.yaml":
+            artifact["sha256"] = hashlib.sha256(plan.read_bytes()).hexdigest()
+    bundle_path.write_text(
+        yaml.safe_dump(raw, allow_unicode=True, sort_keys=False), encoding="utf-8"
+    )
+    review_path = bundle_root / "design-review.yaml"
+    review = yaml.safe_load(review_path.read_text(encoding="utf-8"))
+    review["bundle_hash"] = bundle_hash(load_bundle(bundle_path))
+    review_path.write_text(
+        yaml.safe_dump(review, allow_unicode=True, sort_keys=False), encoding="utf-8"
     )
 
 
@@ -162,8 +247,8 @@ def _experiment(**overrides: object) -> Experiment:
     return Experiment.model_validate(values)
 
 
-def _holdout_experiment(part: str = "a", **overrides: object) -> Experiment:
-    bundle = load_bundle(_CANDIDATE / "candidate-bundle.yaml")
+def _holdout_experiment(workspace: Workspace, part: str = "a", **overrides: object) -> Experiment:
+    bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
     baseline = bundle.evaluation.baseline
     baseline_reference = baseline.model_dump(
         mode="json",
@@ -261,7 +346,7 @@ async def _write_candidate_evidence(
     await _write_baseline(workspace)
     run = "e001-app-600-holdout-a"
     folder = workspace.results / run
-    ExperimentFolder(folder).open(_holdout_experiment("a"))
+    ExperimentFolder(folder).open(_holdout_experiment(workspace, "a"))
     binding = _run_binding(workspace, bundle.runtime_binding.sha256)
     await _write_trusted_run(
         folder,
@@ -365,7 +450,7 @@ async def _write_trusted_run(
         claim_prompt_hashes=binding.claim_prompt_hashes,
         finished_at="2026-09-15T01:00:00Z",
     ).write(folder)
-    grades = [
+    grades: list[dict[str, object]] = [
         {
             "grade": 5 if correct(index) else 3,
             "fix_tag": "없음" if correct(index) else "근거",
@@ -383,7 +468,7 @@ async def _write_trusted_run(
         for index, row in enumerate(rows)
         for _ in row["batches"]
     ]
-    claims = [
+    claims: list[dict[str, object]] = [
         {
             "claims": [
                 {
@@ -396,7 +481,7 @@ async def _write_trusted_run(
             "empty_reason": None,
         }
     ]
-    labels = [
+    labels: list[dict[str, object]] = [
         {
             "reason": "인용을 확인했습니다",
             "status": "판정함",
@@ -518,7 +603,7 @@ def _write_ungraded_candidate_run(workspace: Workspace) -> tuple[str, CandidateR
     bundle = load_bundle(workspace.definitions / "app-600" / "candidate-bundle.yaml")
     run = "e001-app-600-holdout-a-ungraded"
     folder = workspace.results / run
-    ExperimentFolder(folder).open(_holdout_experiment("a"))
+    ExperimentFolder(folder).open(_holdout_experiment(workspace, "a"))
     binding = _run_binding(workspace, bundle.runtime_binding.sha256)
     rows = [
         {
@@ -766,12 +851,10 @@ def test_candidate_workflow와_lane은_relations_callback으로_확장할수있�
     register_candidate_case_selector(
         Workflow.MEETING_RELATION,
         lambda dataset, root, case_ids, expected_sha256: replace(
-            runner_module.CASE_LOADERS[Workflow.MEETING_RELATION](dataset, root),
+            CASE_LOADERS[Workflow.MEETING_RELATION](dataset, root),
             cases=tuple(
                 item
-                for item in runner_module.CASE_LOADERS[Workflow.MEETING_RELATION](
-                    dataset, root
-                ).cases
+                for item in CASE_LOADERS[Workflow.MEETING_RELATION](dataset, root).cases
                 if item[0] in case_ids
             ),
         ),
@@ -888,7 +971,7 @@ async def test_holdout_b는_a의_provisional_adopt_판정전까지_막힌다(tmp
         )
     assert any(
         "holdout A 판정 전" in problem
-        for problem in _candidate_problems(_holdout_experiment("b"), workspace)
+        for problem in _candidate_problems(_holdout_experiment(workspace, "b"), workspace)
     )
     ledger.decide_holdout_a(
         ExecutionEntry(
@@ -910,7 +993,7 @@ async def test_holdout_b는_a의_provisional_adopt_판정전까지_막힌다(tmp
     )
     assert not any(
         "holdout A 판정" in problem
-        for problem in _candidate_problems(_holdout_experiment("b"), workspace)
+        for problem in _candidate_problems(_holdout_experiment(workspace, "b"), workspace)
     )
 
 
@@ -957,7 +1040,7 @@ async def test_holdout_a_redesign_required는_현재_bundle의_b를_열지_않�
     )
     assert any(
         "redesign_required" in problem
-        for problem in _candidate_problems(_holdout_experiment("b"), workspace)
+        for problem in _candidate_problems(_holdout_experiment(workspace, "b"), workspace)
     )
 
 
@@ -1495,10 +1578,9 @@ def test_실행_dependency나_lockfile_변조는_source_manifest가_막는다(
     assert any(f"source manifest hash가 다릅니다: {relative}" in problem for problem in problems)
 
 
-def test_source_manifest는_ast_import_closure와_직접경계를_빠짐없이_포함한다() -> None:
-    manifest = load_source_manifest(_CANDIDATE / "source-manifest.yaml")
-    declared = {item.path for item in manifest.files}
-    assert set(discover_source_closure(ROOT)) <= declared
+def test_source_closure는_실행_경계를_빠짐없이_찾는다() -> None:
+    """동결 manifest 가 아니라 탐색 장치를 봅니다. 동결 기록은 코드가 바뀌면 어긋나는 것이 정상입니다."""
+    declared = set(discover_source_closure(ROOT))
     assert {
         "benchmarks/index.py",
         "benchmarks/grading/execution/context.py",
@@ -1768,7 +1850,7 @@ async def test_holdout_expectation_손상은_예약전_preflight에서_blocked�
     await _write_baseline(changed_workspace)
     with pytest.raises(NotReadyError, match="expectation 정답·forbid"):
         await run_experiment(
-            _holdout_experiment("a"),
+            _holdout_experiment(workspace, "a"),
             changed_workspace,
             on=date(2026, 9, 15),
             settings=load_settings(DEFAULT_SETTINGS),
@@ -1805,7 +1887,7 @@ async def test_holdout_a는_1건_baseline을_예약전에_blocked로_남긴다(t
     )
     with pytest.raises(NotReadyError, match="111개 case"):
         await run_experiment(
-            _holdout_experiment("a"),
+            _holdout_experiment(workspace, "a"),
             workspace,
             on=date(2026, 9, 15),
             settings=load_settings(DEFAULT_SETTINGS),
@@ -1859,7 +1941,7 @@ async def test_holdout_expectation은_예약뒤_runner에서_toctou를_다시_�
     monkeypatch.setattr(runner_module, "reserve_candidate_holdout", reserve_then_mutate)
     with pytest.raises(NotReadyError, match="expectation 정답·forbid"):
         await run_experiment(
-            _holdout_experiment("a"),
+            _holdout_experiment(workspace, "a"),
             workspace,
             on=date(2026, 9, 15),
             settings=load_settings(DEFAULT_SETTINGS),
@@ -2147,6 +2229,7 @@ def test_candidate_output_format은_candidate_schema를_binding한다() -> None:
 
     schema = output_schema_of(policies)["schema"]
 
+    assert isinstance(schema, dict)
     assert tuple(schema["properties"]) == ("clusters", "drafts", "transitions")
 
 

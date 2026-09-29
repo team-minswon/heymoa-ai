@@ -1,22 +1,25 @@
-"""실시간 lane 의 시도(attempt)·lane 상태와, 그 상태가 바뀌는 규칙입니다.
+"""실시간 lane 의 시도(attempt)·lane 상태와, 시도를 다시 드는 규칙입니다.
 
-규칙은 저장소가 아니라 여기 삽니다. Postgres 구현과 테스트 대역이 같은 규칙을 두 벌로
+시도는 상태 기계가 아니라 **로그**입니다. 한 배치를 들 때마다 행 하나가 `STARTED` 로 서고,
+`PROCESSED` 나 `FAILED` 로 닫힙니다. 실패한 구간은 버리지 않고 backoff 뒤 다시 듭니다.
+규칙은 저장소가 아니라 여기 삽니다 — Postgres 구현과 테스트 대역이 같은 규칙을 두 벌로
 들고 있다가 갈라진 적이 있어서, 둘 다 이 모듈을 부릅니다.
 """
 
+import math
+from collections.abc import Sequence
 from enum import StrEnum
 
 __all__ = [
-    "COMMIT_STATUSES",
-    "TERMINAL_STATUSES",
-    "UNRESOLVED_STATUSES",
-    "WATERMARK_STATUSES",
     "ApplyStatus",
     "AttemptStatus",
+    "DeliveryPhase",
     "LaneStatus",
-    "next_retry_count",
+    "delivery_phase",
+    "is_covered",
+    "is_exhausted",
     "next_watermark",
-    "same_terminal_result",
+    "reprocess_delay_seconds",
 ]
 
 
@@ -28,39 +31,36 @@ class ApplyStatus(StrEnum):
     REJECTED_STALE = "REJECTED_STALE"
     REJECTED_INVALID = "REJECTED_INVALID"
 
+    @property
+    def is_applied(self) -> bool:
+        """서버가 이 run 을 받아 닫았습니다. 워터마크가 전진합니다.
+
+        `REJECTED_OUTPUT` 도 여기 듭니다. 서버는 변경이 0개이고 버림이 있는 run 을 그렇게
+        부르는데, 그것은 「적용 0」이지 실패가 아닙니다 — 다시 들면 같은 발화로 모델을 또
+        부를 뿐입니다(가짜 실패). 서버가 「적용 0」을 따로 부르면 이 줄을 지웁니다.
+        """
+        return self in (
+            ApplyStatus.APPLIED,
+            ApplyStatus.PARTIAL_RECORDED,
+            ApplyStatus.REJECTED_OUTPUT,
+        )
+
 
 class AttemptStatus(StrEnum):
-    """한 배치를 서버에 적용하려는 시도가 어디까지 왔나입니다.
+    """한 배치를 서버에 적용하려는 시도 하나가 어디까지 왔나입니다.
 
-    PREPARED ──apply──▶ PROCESSED · ABANDONED · STALE      (terminal)
-        │  └─결과 불명─▶ UNKNOWN_APPLY_RESULT ─회수─▶ terminal
-    RETRYABLE_FAILURE ─payload 전 실패, 횟수만 오름─▶ PREPARED 로 승격
+    STARTED ──apply 결과──▶ PROCESSED
+        └────실패 사유─────▶ FAILED      배달 상한을 넘으면 backoff 뒤 다시 듭니다
     """
 
-    PREPARED = "PREPARED"
-    RETRYABLE_FAILURE = "RETRYABLE_FAILURE"
-    UNKNOWN_APPLY_RESULT = "UNKNOWN_APPLY_RESULT"
+    STARTED = "STARTED"
     PROCESSED = "PROCESSED"
-    ABANDONED = "ABANDONED"
-    STALE = "STALE"
+    FAILED = "FAILED"
 
     @property
-    def is_unresolved(self) -> bool:
-        """아직 끝을 못 봤습니다. 이 상태가 남아 있으면 그 회의의 다음 배치가 시작되지 않습니다."""
-        return self in UNRESOLVED_STATUSES
-
-    @property
-    def is_terminal(self) -> bool:
-        return self in TERMINAL_STATUSES
-
-    @property
-    def advances_watermark(self) -> bool:
-        """이 상태로 끝나면 구간이 처리된 것으로 쳐서 워터마크가 전진합니다. `STALE` 은 아닙니다."""
-        return self in WATERMARK_STATUSES
-
-    @property
-    def is_committable(self) -> bool:
-        return self in COMMIT_STATUSES
+    def is_open(self) -> bool:
+        """아직 끝을 못 봤습니다. 이 행이 남아 있으면 다음 tick 이 서버에 결과를 되묻습니다."""
+        return self is AttemptStatus.STARTED
 
 
 class LaneStatus(StrEnum):
@@ -70,85 +70,60 @@ class LaneStatus(StrEnum):
     STOPPED_NOT_FOUND = "STOPPED_NOT_FOUND"
 
 
-UNRESOLVED_STATUSES = frozenset(
-    {AttemptStatus.PREPARED, AttemptStatus.RETRYABLE_FAILURE, AttemptStatus.UNKNOWN_APPLY_RESULT}
-)
-WATERMARK_STATUSES = frozenset({AttemptStatus.PROCESSED, AttemptStatus.ABANDONED})
-TERMINAL_STATUSES = WATERMARK_STATUSES | {AttemptStatus.STALE}
-COMMIT_STATUSES = TERMINAL_STATUSES | {AttemptStatus.UNKNOWN_APPLY_RESULT}
+class DeliveryPhase(StrEnum):
+    """이 구간을 몇 번째 드는지의 단계입니다. 지표가 재처리 고리를 이것으로 가립니다."""
 
-_RETRIES_BEFORE_ABANDON = 3
-"""payload 를 만들기 전 실패가 이 횟수에 닿으면 `ABANDONED` 로 닫습니다. lane 정책의
-`max_republish_failures` 와 같은 값이어야 하고, 지금은 여기와 거기에 따로 적혀 있습니다."""
+    FIRST = "first"
+    RETRY = "retry"
+    """배달 상한 안에서 바로 다시 든 것입니다."""
+    REPROCESS = "reprocess"
+    """대기 칸에서 다시 든 것입니다. 이 단계의 실패가 쌓이면 결정적 실패라 사람이 봐야 합니다."""
 
 
-def next_retry_count(
-    current: AttemptStatus, current_count: int, requested_count: int, terminal: AttemptStatus
-) -> int:
-    """terminal 로 닫을 때 원장에 남길 재시도 횟수입니다.
+def delivery_phase(delivery_count: int, limit: int) -> DeliveryPhase:
+    if delivery_count <= 1:
+        return DeliveryPhase.FIRST
+    if delivery_count <= limit:
+        return DeliveryPhase.RETRY
+    return DeliveryPhase.REPROCESS
 
-    Args:
-        current: 원장에 있는 지금 상태.
-        current_count: 원장에 있는 재시도 횟수.
-        requested_count: 닫으려는 쪽이 아는 재시도 횟수.
-        terminal: 닫으려는 상태.
 
-    Returns:
-        원장에 쓸 횟수. `RETRYABLE_FAILURE` 에서 `ABANDONED` 로 닫는 마지막 재시도만 횟수를
-        한 번 더 올리고, 나머지는 원장 값을 그대로 둡니다.
+def is_covered(sequence: int, processed: Sequence[tuple[int, int]]) -> bool:
+    """이 전사 줄이 이미 처리된 구간에 들었나입니다.
 
-    Raises:
-        ValueError: `RETRYABLE_FAILURE` 를 그 두 경우 밖의 모양으로 닫으려 할 때.
+    **한 sequence 는 PROCESSED 시도 하나에만 듭니다.** 대기 칸의 구간이 두 번 다시 들어가도
+    이미 덮인 줄은 처리하지 않아서 명제가 중복되지 않고, 덮이지 않은 줄은 다시 들어서 잃지 않습니다.
     """
-    if current is not AttemptStatus.RETRYABLE_FAILURE or terminal is AttemptStatus.STALE:
-        return current_count
-    if (
-        terminal is AttemptStatus.ABANDONED
-        and current_count == _RETRIES_BEFORE_ABANDON - 1
-        and requested_count == _RETRIES_BEFORE_ABANDON
-    ):
-        return requested_count
-    raise ValueError("retry attempt의 terminal count 전이가 올바르지 않습니다")
+    return any(start <= sequence <= end for start, end in processed)
 
 
-def same_terminal_result(
-    current: AttemptStatus,
-    current_failure: str | None,
-    current_to_sequence: int,
-    status: AttemptStatus,
-    failure: str | None,
-    watermark: int | None,
-) -> bool:
-    """이미 terminal 인 시도에 같은 결과를 다시 쓰려는 것인가입니다. **terminal 결과는 못 바꿉니다.**
+def is_exhausted(delivery_count: int, limit: int) -> bool:
+    """이 구간을 pending 에서 대기 칸으로 옮길 때인가입니다.
 
-    Returns:
-        원장이 terminal 이 아니면 `False`(닫아도 됨), terminal 이고 같은 결과면 `True`(재생, 무시).
-
-    Raises:
-        ValueError: terminal 인데 다른 결과를 쓰려 할 때.
+    넘으면 워터마크를 전진시켜 그 노트의 다음 배치를 막지 않습니다. 버리는 것이 아닙니다 —
+    대기 칸의 구간은 `reprocess_delay_seconds` 뒤 같은 경로로 다시 듭니다.
     """
-    if not current.is_terminal:
-        return False
-    same = (
-        current is status
-        and current_failure == failure
-        and (not status.advances_watermark or watermark == current_to_sequence)
-    )
-    if not same:
-        raise ValueError("terminal attempt의 결과는 바꿀 수 없습니다")
-    return True
+    if delivery_count < 1 or limit < 1:
+        raise ValueError("배달 횟수와 상한은 1 이상이어야 합니다")
+    return delivery_count >= limit
 
 
-def next_watermark(
-    current: int, boundary: int | None, attempt_to_sequence: int, watermark: int | None
-) -> int:
-    """구간이 처리됐을 때 워터마크가 갈 자리입니다. 뒤로 못 가고 종료 경계를 못 넘습니다."""
-    if watermark is None:
-        raise ValueError("terminal 상태에는 watermark가 필요합니다")
-    if watermark != attempt_to_sequence:
-        raise ValueError("watermark는 attempt 종료 sequence와 같아야 합니다")
-    if watermark < current:
-        raise ValueError("watermark는 후퇴할 수 없습니다")
-    if boundary is not None and watermark > boundary:
+def reprocess_delay_seconds(delivery_count: int, base: float, cap: float) -> float:
+    """대기 칸의 구간을 다시 들기까지 기다리는 시간입니다. 회차마다 두 배, 상한에서 멈춥니다.
+
+    잃지는 않되 독 배치 하나가 폴링마다 모델 호출을 만들지 않게 하는 값입니다.
+    """
+    if delivery_count < 1 or base <= 0 or cap < base:
+        raise ValueError("backoff 인자가 올바르지 않습니다")
+    doublings = min(delivery_count - 1, math.ceil(math.log2(cap / base)))
+    return min(base * 2.0**doublings, cap)
+
+
+def next_watermark(current: int, boundary: int | None, to_sequence: int) -> int:
+    """구간이 처리됐을 때 워터마크가 갈 자리입니다. 뒤로는 안 가고 종료 경계를 못 넘습니다.
+
+    워터마크 앞의 구간은 대기 칸에서 다시 든 것이라 워터마크가 그대로입니다.
+    """
+    if boundary is not None and to_sequence > boundary:
         raise ValueError("watermark는 종료 경계를 넘을 수 없습니다")
-    return watermark
+    return max(current, to_sequence)

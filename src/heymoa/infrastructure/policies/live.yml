@@ -2,9 +2,8 @@
 #
 # 강도가 `none` 인 것은 이 판단이 추론 토큰을 안 쓰기 때문입니다. 근거는 APP-452 입니다.
 #
-# **이 자리를 지배하는 축은 TTFT 입니다.** cycle 데드라인이 모델 호출을 포함한 전체를
-# 자르고, 넘으면 예외가 아니라 durable 전이를 되돌려 다음 cycle 이 같은 구간을 다시 봅니다.
-# 그래서 품질보다 먼저 보는 것이 첫 토큰까지의 시간입니다.
+# **이 자리를 지배하는 축은 TTFT 입니다.** 처리 지연 목표가 p95 15 초라 품질보다 먼저 보는 것이
+# 첫 토큰까지의 시간입니다. 마감은 `policies.live.model_timeout_seconds` 로 호출에만 겁니다.
 #
 # 후보를 거르는 조건은 둘입니다 — **구조화 출력을 신고할 것**과 **그 slug 를 서빙하는
 # 엔드포인트가 여럿일 것**(하나면 그쪽이 아플 때 lane 이 통째로 섭니다). 여기에
@@ -28,8 +27,21 @@ context:
   effort: none
   prompt: live/context
   output_format: changes
-  # reasoning tail 이 8초 cycle 을 넘지 않게 하는 상한입니다.
+  # reasoning tail 이 처리 지연 목표를 넘지 않게 하는 상한입니다.
   output_token_limit: 1024
+
+# 선별: 모델에게 보일 명제 후보를 어떻게 고르나입니다. 표면형·식별자·의미·되살리기 네 축을 RRF 로
+# 합칩니다. 가중치 0 은 그 축을 안 세웁니다. 실제 회의 재생(`tests/replay/arms.py`)으로 재서 바꿉니다.
+retrieval:
+  retrieval_scope: window+batch
+  max_shortlist_items: 12
+  max_shortlist_tokens: 1500
+  max_window_tokens: 300
+  rrf_k: 60
+  surface_weight: 1.0
+  identifier_weight: 1.0
+  semantic_weight: 1.0
+  revival_weight: 1.0
 
 # batch 앞에 붙여 주는 이전 발화의 최대 개수입니다.
 max_context_segments: 40
@@ -37,3 +49,35 @@ max_context_segments: 40
 # 안건 선언을 받아 주는 회의 앞부분의 발화 수입니다. 안건은 시작에 선언되는 틀이라, 그 밖에서 온
 # AGENDA 는 이슈·할 일을 틀로 착각한 것으로 보고 코드가 버립니다. 실측 회의의 선언은 전부 첫 발화였습니다.
 agenda_window_utterances: 15
+
+# 새 명제를 판정자(Jev)로 거릅니다. 켜고 끄는 것은 heymoa.yml 의 `live.judge_enabled` 입니다.
+# 기준은 종류마다 따로 둡니다. 결정·할 일·현안·현황은 「이 팀의 것인가」로 가립니다 — 이 팀의 계획·기능·요구사항은
+# 남기고 다른 회사 일화와 화면 읽기는 버립니다. 인사이트는 수업·멘토링 지식과 사례의 교훈도 받습니다(09-29 사용자 결정). APP-736 실제 회의 결정·할 일 96 건에서 AUC 0.90(한 문장 물음 0.69),
+# 합성 g8 은 132 건 중 2 건을 잃습니다(`app736/review/jev_questions.py` kindwise5).
+judge:
+  model: typesafe/jev-1.13
+  drop_below: 0.6
+  # 관계 물음과 한 호출에 실을 때의 상한입니다. g8 회귀 셋의 cycle 당 물음 수 분포로 다시 잡습니다.
+  max_questions_per_call: 64
+  instruction: "발화 [{evidence}] 이(가) 명제 「{content}」를 {label}(으)로 말하고 있습니까?"
+  criteria:
+    DECISION:
+      label: 이 회의에서 새로 정한 결정
+      holds: 참석자가 과제·제품의 방향·방법·범위를 고르거나 받아들였다. 질문에 답하며 '~로 생각했다'·'~하려고 한다'처럼 이 팀의 방향을 밝힌 것, '~로 갑시다'·'~하시면 되고'처럼 말끝이 부드러운 것도 결정이다.
+      not_holds: 쉬는 시간·다음 모임 시각·실습 진행 같은 회의 운영 안내이거나, 이미 정해진 일정·규정을 알리는 말이거나, 받아들이는 말 없는 남의 제안·조언이거나, 명제가 발화에 없는 내용을 덧붙였다.
+    ACTION_ITEM:
+      label: 담당이 있는 할 일
+      holds: 누가 무엇을 할지 담당이 발화에 드러난다(스스로 맡거나 지목됨).
+      not_holds: 담당이 없는 일반 절차 설명·조언·실습 안내·회의 진행 안내이거나, 명제가 발화에 없는 내용을 덧붙였다.
+    ISSUE:
+      label: 지금 있는 문제
+      holds: 이 팀·이 프로젝트에 지금 있는 문제·막힘·불명확한 점을 말한다.
+      not_holds: 다른 회사나 지난 경험의 일화이거나, 아직 생기지 않은 우려·가정·질문·잡담이거나, 명제가 발화에 없는 내용을 덧붙였다.
+    STATUS_REPORT:
+      label: 이 팀이 확인한 현황이나 계획
+      holds: 이 팀의 서비스·작업에 대해 확인한 수치·관찰·진행·결과, 또는 만들 범위·계획을 사실로 말한다.
+      not_holds: 화면에 보이는 항목 이름을 읽어 주는 말, 다른 회사나 지난 경험의 일화, 추측·잡담이거나, 명제가 발화에 없는 내용을 덧붙였다.
+    INSIGHT:
+      label: 이 회의에서 나온 판단이나 지식
+      holds: 이 회의에서 나온 원인·제약·판단 기준·필요한 것을 단정한다. 우리 서비스의 기능과 요구사항, 수업·멘토링에서 설명한 지식과 조언, 다른 회사 사례에서 끌어낸 교훈도 포함한다.
+      not_holds: 교훈 없이 사건만 전하는 일화이거나, 가정·질문·맞장구·단순 대답·잡담이거나, 명제가 발화에 없는 내용을 덧붙였다.

@@ -51,7 +51,7 @@ from heymoa.infrastructure.container.lanes import (
     build_project_analysis,
     build_project_candidates,
     live_dispatch,
-    proposal_changes,
+    live_index,
 )
 from heymoa.infrastructure.llm import drift
 from heymoa.infrastructure.llm.prompts import (
@@ -73,11 +73,11 @@ from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
 from heymoa.infrastructure.policies.loading import Policies, load_policies
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
-from heymoa.infrastructure.workers.proposal_changes import ProposalChangeWorker
+from heymoa.infrastructure.workers.live_index import LiveIndexWorker
 
 __all__ = ["Container", "Settings", "assemble", "container"]
 
-type _Worker = LiveDispatchWorker | ProposalChangeWorker
+type _Worker = LiveDispatchWorker | LiveIndexWorker
 
 logger = logging.getLogger(__name__)
 
@@ -143,7 +143,7 @@ async def container(
     prompts = build_prompts(resolved.observability, policy, fallbacks)
     audit = _start_prompt_audit(resolved.observability, policy, fallbacks)
     worker: asyncio.Task[None] | None = None
-    feed: asyncio.Task[None] | None = None
+    indexer: asyncio.Task[None] | None = None
     try:
         await pool.open(wait=True)
         checkpointer = create_checkpointer(pool)
@@ -166,15 +166,16 @@ async def container(
                 assembled.context_classifier,
                 tokenizer,
                 models,
+                stream,
                 database_capacity=resolved.database.capacity,
             ),
         )
-        feed = _start_live_dispatch(
-            resolved.runtime, lambda: proposal_changes(resolved, policy, engine, server)
+        indexer = _start_live_dispatch(
+            resolved.runtime, lambda: live_index(resolved, policy, engine, server)
         )
         yield assembled
     finally:
-        await _stop_background(worker, feed, audit)
+        await _stop_background(worker, indexer, audit)
         # 안 보낸 trace를 밀어냅니다. 안 부르면 마지막 몇 실행이 Langfuse에 안 뜹니다.
         observability.flush()
         await server.aclose()
@@ -221,7 +222,7 @@ def _start_live_dispatch(
     settings: RuntimeSettings,
     factory: Callable[[], _Worker],
 ) -> asyncio.Task[None] | None:
-    """실시간 lane 이 꺼져 있으면 후보 피드도 안 돕니다 — 소비자가 없습니다."""
+    """실시간 lane 이 꺼져 있으면 색인 작업도 안 돕니다 — 색인을 읽는 쪽이 없습니다."""
     if not settings.live_context_enabled:
         return None
     return asyncio.create_task(factory().run())
@@ -312,6 +313,7 @@ def assemble(
             tokenizer=tokenizer,
             callbacks=tracing,
             vectors=QueryVectors(build_live_embeddings(settings, policies)),
+            retrieval=policies.live.retrieval.model_dump(),
         ),
         callback_origins=TrustedOrigins.of(
             settings.server.callback_origins, settings.server.internal_token.get_secret_value()

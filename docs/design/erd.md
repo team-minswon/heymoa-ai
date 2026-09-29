@@ -27,7 +27,7 @@ erDiagram
         bigint to_sequence "BATCH만. CHUNK는 NULL"
         text text "구체화한 원문. 정본은 server다"
         vector embedding "1536차원 nullable. 행이 먼저 서고 뒤에 채워진다"
-        text_array candidate_ids "이 구간이 낳은 후보. 피드가 채운다"
+        text_array candidate_ids "이 구간이 낳은 후보. cycle 이 스냅숏에서 채운다"
         jsonb metadata "run_key·chunk_index·start_ms 같은 부가 속성"
         timestamptz created_at "기본값 now()"
     }
@@ -76,8 +76,8 @@ erDiagram
 `segment_id` 포함 관계**로 본다 — sequence 연속성으로는 전사의 끝을 알 수 없고, 분석
 lane의 전사에는 sequence 자체가 없다.
 
-`candidate_index`는 server가 발행하는 후보 operation 피드([`contracts/`](../../../docs/contracts/README.md))를
-백그라운드가 소비해 쌓은 구체화다. 정본은 server이고, 여기 있는 것은 shortlist 선별이
+`candidate_index`는 실시간 cycle 이 서버 스냅숏의 명제([`contracts/`](../../../docs/contracts/README.md))를
+cycle 마다 넣어 쌓은 구체화다. 정본은 server이고, 여기 있는 것은 shortlist 선별이
 세 축을 재기 위한 사본이다.
 
 ## 마이그레이션
@@ -94,6 +94,7 @@ lane의 전사에는 sequence 자체가 없다.
 | `0008` | `live_context_progress` · `live_context_attempts` | APP-466 |
 | `0009` | `transcript_units` · `candidate_index` · 피드 소비 상태(`feed_cursor`·`feed_stopped`). 옛 chunk를 복사 이관 | APP-514 |
 | `0013` | `live_context_attempts.record` jsonb. 주기마다 모델 입력의 번호 표와 변경·탈락(`CycleRecord`, `schema_version`) | APP-540 |
+| `0018` | `live_context_progress` 의 피드 소비 칸(`feed_cursor`·`feed_stopped`)과 그 색인 삭제. `live_context_attempts` 를 시도 로그로. 상태 셋(`STARTED`·`PROCESSED`·`FAILED`), payload·재시도·재전송 칸 삭제, `delivery_count`·시각·`next_attempt_at`·`republished_at` 추가. 열려 있던 옛 시도는 `MIGRATED` 로 닫는다 | APP-736 |
 
 `0001`은 되돌리지 않는다. 확장을 지우면 그걸 쓰는 다른 스키마까지 깨진다.
 

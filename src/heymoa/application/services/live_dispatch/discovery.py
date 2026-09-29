@@ -9,6 +9,7 @@ from heymoa.application.interfaces.live.errors import (
     LiveContractError,
     LiveRetryableError,
 )
+from heymoa.application.interfaces.live.events import LiveEvents
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.interfaces.live.source import LiveSource
 from heymoa.application.services.live_dispatch.validation import validate_discovery
@@ -18,7 +19,7 @@ logger = logging.getLogger(__name__)
 type FailureLog = Callable[[str, Exception | None], None]
 """discovery 실패를 어떻게 낼지입니다.
 
-1초마다 도는 루프라 접지 않으면 하루 86,400줄입니다. 접는 상태는 부르는 쪽이
+**1초마다 도는 루프라 접지 않으면 하루 86,400줄입니다.** 접는 상태는 부르는 쪽이
 갖습니다 — 모듈에 두면 인스턴스 사이로 샙니다.
 """
 
@@ -29,6 +30,8 @@ class DiscoveredNote:
     discovery: MeetingDiscovery | None
     unlisted: bool = False
     """목록을 읽었는데 없었습니다 — 녹음 세션이 없고 막 끝나지도 않은 회의입니다."""
+    republished: bool = False
+    """스트림에 이 회의의 사건이 남아 있습니다. 잠그기 전에 거르지 않습니다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,19 +43,48 @@ class Discovery:
 
 
 async def discover_notes(
-    source: LiveSource, repository: LiveProgressRepository, log: FailureLog
+    source: LiveSource,
+    repository: LiveProgressRepository,
+    events: LiveEvents | None,
+    log: FailureLog,
+    stream_log: FailureLog,
 ) -> Discovery | None:
+    """이번 tick 이 볼 회의입니다 — 서버가 진행 중이라는 것, 우리 진행이 밀린 것, 다시 넣은
+    전사가 남았을 수 있는 것의 합집합입니다."""
     discovered = await _discover(source, log)
     if discovered is None:
         return None
     discoveries, error_type = discovered
     pending = await repository.pending_note_ids()
+    republished = await _republished(events, stream_log)
+    streamed = set(republished)
     by_note: dict[Tsid, DiscoveredNote] = {}
     for discovery in discoveries:
-        by_note.setdefault(discovery.note_id, DiscoveredNote(discovery.note_id, discovery))
-    for note_id in pending:
-        by_note.setdefault(note_id, DiscoveredNote(note_id, None, unlisted=error_type is None))
+        note_id = discovery.note_id
+        by_note.setdefault(
+            note_id, DiscoveredNote(note_id, discovery, republished=note_id in streamed)
+        )
+    for note_id in (*pending, *republished):
+        by_note.setdefault(
+            note_id,
+            DiscoveredNote(
+                note_id, None, unlisted=error_type is None, republished=note_id in streamed
+            ),
+        )
     return Discovery(tuple(by_note.values()), error_type)
+
+
+async def _republished(events: LiveEvents | None, log: FailureLog) -> tuple[Tsid, ...]:
+    """스트림이 죽어도 발견은 서버 목록과 우리 진행으로 돕니다."""
+    if events is None:
+        return ()
+    try:
+        republished = await events.pending_note_ids()
+    except Exception as error:  # noqa: BLE001
+        log("다시 넣은 전사의 회의 목록을 못 읽었습니다", error)
+        return ()
+    log("", None)
+    return republished
 
 
 async def _discover(

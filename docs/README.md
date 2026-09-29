@@ -45,7 +45,7 @@ flowchart LR
 | 문서 | 무엇 |
 |---|---|
 | [architecture.md](design/architecture.md) | 3-서비스 구도, 우리가 여는 엔드포인트, 레이어와 모듈 배치, 설정 영역 |
-| [live-lane.md](design/live-lane.md) | 분류 루프·피드 루프의 클래스 사슬, attempt 상태 규칙, tick 당 왕복 수와 아직 어긋난 자리 |
+| [live-lane.md](design/live-lane.md) | 스트림 소비 → 배치 → 분류 → 필터·판정 → apply → ack 의 흐름, 시도 로그, 정책 스위치와 지표 |
 | [agent-graphs.md](design/agent-graphs.md) | 채팅 그래프의 위상과 상태 전이, 어디서 멈추나, 지금 빈 곳 |
 | [erd.md](design/erd.md) | `analysis_results` · `transcript_units` · `candidate_index` · checkpoint 테이블, 마이그레이션 아홉 |
 | [serving.md](design/serving.md) | uvicorn 단독을 고른 이유, 배포 종료 코드, 프롬프트를 배포가 같이 올리는 이유 |
@@ -80,6 +80,7 @@ flowchart LR
 | 2026-08-19 | [하네스는 구현부터만 갖고, 러너 대신 skill 이 순서를 갖는다](decisions/2026-08-19-harness-v005-implementation-only.md) | harness | active |
 | 2026-09-06 | [Codex도 같은 하네스를 쓰고 상대 CLI가 리뷰한다](decisions/2026-09-06-codex-harness-cross-review.md) | harness | active |
 | 2026-09-10 | [안건은 틀이고, 실시간은 시작 선언만 잡으며, 주제는 요약이 낸다](decisions/2026-09-10-agenda-is-user-set-topics-are-summary-output.md) | service | active |
+| 2026-09-28 | [실시간 lane 은 스트림으로 깨어나고, 시도는 로그이며, 마감은 호출에만 건다](decisions/2026-09-28-live-stream-consumption.md) | service | active |
 
 첫 번째는 결정 넷 중 하나(in-process 큐)가 APP-298에서 뒤집혔다. 나머지 셋이 살아 있어서
 문서 전체를 `superseded`로 두지 않고 본문에 표시했다.

@@ -1,19 +1,26 @@
 import logging
+import os
+import socket
+from urllib.parse import urlsplit
 
 import httpx
+import redis.asyncio as valkey
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.application.interfaces.live.classifier import ContextClassifier
+from heymoa.application.interfaces.live.judge import PropositionJudge
 from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.interfaces.meeting_analysis import ProjectRelationTargets
+from heymoa.application.interfaces.relations import RelationJudge
 from heymoa.application.interfaces.transcript_search import TranscriptIndex, TranscriptSearch
-from heymoa.application.policies.runtime import DatabasePolicy, ProposalChangePolicy
+from heymoa.application.policies.runtime import DatabasePolicy
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.knowledge_graph import GraphRetriever
 from heymoa.application.services.limited_single_flight import LimitedSingleFlight
 from heymoa.application.services.live_dispatch import LiveDispatchService
+from heymoa.application.services.live_dispatch.indexing import LiveIndexService
 from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.application.services.meeting_generation import MeetingGeneration
 from heymoa.application.services.meeting_readiness import MeetingReadinessCheck
@@ -21,16 +28,17 @@ from heymoa.application.services.project_candidates import ProjectCandidates
 from heymoa.application.services.project_execution import ProjectExecution
 from heymoa.application.services.project_generation import ProjectGeneration
 from heymoa.application.services.project_index_sync import ProjectIndexSync
-from heymoa.application.services.proposal_changes import ProposalChangeService
 from heymoa.application.services.relations.stage import RelationStage
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.project import LangChainProjectGenerator
 from heymoa.infrastructure.agent.chatbot.runner import build_chat_runner
+from heymoa.infrastructure.agent.live.relations.jev_judge import JevRelationJudge
 from heymoa.infrastructure.agent.live.relations.judge import LiveRelationJudge
 from heymoa.infrastructure.container.adapters import build_embeddings_source
 from heymoa.infrastructure.container.config import Settings
+from heymoa.infrastructure.llm.decisions import JevDecisions
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.llm.prompts import (
     PromptSource,
@@ -43,6 +51,7 @@ from heymoa.infrastructure.observability.knowledge_graph import (
     TraversalObserver,
 )
 from heymoa.infrastructure.observability.live_dispatch import LiveDispatchObserver
+from heymoa.infrastructure.observability.live_index import LiveIndexObserver
 from heymoa.infrastructure.observability.meeting_analysis import MeetingAnalysisObserver
 from heymoa.infrastructure.observability.project_analysis import ProjectAnalysisObserver
 from heymoa.infrastructure.observability.project_candidates import ProjectCandidatesObserver
@@ -54,11 +63,10 @@ from heymoa.infrastructure.observability.project_knowledge_index import (
     KnowledgeIndexObserver,
     MeasuredProjectKnowledgeIndex,
 )
-from heymoa.infrastructure.observability.proposal_changes import ProposalChangeObserver
 from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.live import PgLiveProgressRepository
 from heymoa.infrastructure.persistence.live.analysis_progress import PgMeetingAnalysisProgress
-from heymoa.infrastructure.persistence.live.feed import PgLiveFeedProgress
+from heymoa.infrastructure.persistence.live_events import ValkeyLiveEvents
 from heymoa.infrastructure.persistence.locks import PgSingleFlight, PgTurnLock
 from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
 from heymoa.infrastructure.persistence.meeting_archive import input_version
@@ -77,10 +85,9 @@ from heymoa.infrastructure.server.live_client import HttpLiveClient
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.infrastructure.server.project_notifier import HttpProjectResultNotifier
-from heymoa.infrastructure.server.proposal_changes import HttpProposalChangeFeed
 from heymoa.infrastructure.server.relation_ledger import HttpRelationLedger
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
-from heymoa.infrastructure.workers.proposal_changes import ProposalChangeWorker
+from heymoa.infrastructure.workers.live_index import LiveIndexWorker
 
 # lane 마다 조립 함수가 하나라 250줄을 넘어도 한 파일에 둡니다. 무엇이 무엇에 꽂히는지 한곳에서 읽기 위해서입니다.
 __all__ = [
@@ -90,7 +97,7 @@ __all__ = [
     "build_project_analysis",
     "build_project_candidates",
     "live_dispatch",
-    "proposal_changes",
+    "live_index",
 ]
 
 
@@ -102,12 +109,14 @@ def live_dispatch(
     classifier: ContextClassifier,
     tokenizer: TiktokenCodec,
     models: ModelRegistry,
+    stream: valkey.Redis,
     *,
     database_capacity: int,
 ) -> LiveDispatchWorker:
     lane = policies.lane
     remote = HttpLiveClient(server, policies.live.max_context_segments)
     session_factory = create_session_factory(engine)
+    judge = _judge(settings, policies)
     service = LiveDispatchService(
         remote,
         remote,
@@ -117,11 +126,25 @@ def live_dispatch(
         tokenizer,
         PgSingleFlight(engine),
         PgTranscriptUnits(session_factory),
+        PgProposalIndex(
+            session_factory,
+            build_embeddings_source(settings, policies),
+            policies.indexing.revival_batches,
+        ),
+        judge=judge,
+        judgement=policies.live.judge,
+        events=ValkeyLiveEvents(
+            stream,
+            # 인스턴스마다 다른 소비자 이름이어야 죽은 인스턴스의 pending 을 산 쪽이 가져갑니다.
+            consumer=f"{socket.gethostname()}:{os.getpid()}",
+            stale_claim_seconds=lane.stale_claim_seconds,
+        ),
         lane=lane,
         max_concurrency=_pool_capped(
             "실시간", lane.max_concurrency, policies.database, database_capacity
         ),
-        relations=_relations(settings, policies, server, models),
+        context_lines=policies.live.max_context_segments,
+        relations=_relations(settings, policies, server, models, judge),
     )
     return LiveDispatchWorker(
         service,
@@ -130,41 +153,66 @@ def live_dispatch(
     )
 
 
-def _relations(
-    settings: Settings, policies: Policies, server: httpx.AsyncClient, models: ModelRegistry
-) -> RelationStage | None:
-    """관계 단계입니다. 스위치가 꺼져 있으면 실시간 lane 은 관계를 만들지 않습니다."""
-    if not settings.runtime.live_relations_enabled:
-        return None
-    spec = policies.live.context
-    judge = LiveRelationJudge(
-        models.chat_model(spec, max_retries=0, output_token_limit=spec.output_token_limit),
-        configured_model_version(spec),
-        policies.relations,
-    )
-    return RelationStage(HttpRelationLedger(server), judge, policies.relations)
-
-
-def proposal_changes(
+def live_index(
     settings: Settings, policies: Policies, engine: AsyncEngine, server: httpx.AsyncClient
-) -> ProposalChangeWorker:
+) -> LiveIndexWorker:
+    """실시간 cycle 밖에서 색인을 따라잡는 작업입니다. 서버에는 끝난 회의에만 한 번 묻습니다."""
     session_factory = create_session_factory(engine)
-    service = ProposalChangeService(
-        HttpProposalChangeFeed(server),
-        PgLiveFeedProgress(session_factory),
+    service = LiveIndexService(
+        HttpLiveClient(server, policies.live.max_context_segments),
+        PgLiveProgressRepository(session_factory),
         PgProposalIndex(
             session_factory,
             build_embeddings_source(settings, policies),
             policies.indexing.revival_batches,
         ),
-        running=PgSingleFlight(engine),
-        feed_policy=_feed_policy(policies, settings.database.capacity),
+        lane=policies.lane,
     )
-    return ProposalChangeWorker(
-        service,
-        ProposalChangeObserver(),
-        interval_seconds=settings.runtime.candidate_feed_interval_seconds,
+    return LiveIndexWorker(
+        service, LiveIndexObserver(), interval_seconds=policies.lane.index_interval_seconds
     )
+
+
+def _judge(settings: Settings, policies: Policies) -> PropositionJudge | None:
+    """명제 판정자입니다. 회의 본문이 판정 제공자로 나가므로 스위치가 꺼져 있으면 만들지 않습니다."""
+    if not policies.lane.judge_enabled:
+        return None
+    origin = urlsplit(settings.llm.base_url)
+    client = httpx.AsyncClient(
+        base_url=f"{origin.scheme}://{origin.netloc}",
+        headers={"Authorization": f"Bearer {settings.llm.api_key.get_secret_value()}"},
+    )
+    return JevDecisions(
+        client,
+        model=policies.live.judge.model,
+        timeout_seconds=policies.lane.judge_timeout_seconds,
+    )
+
+
+def _relations(
+    settings: Settings,
+    policies: Policies,
+    server: httpx.AsyncClient,
+    models: ModelRegistry,
+    judge: PropositionJudge | None,
+) -> RelationStage | None:
+    """관계 단계입니다. 스위치가 꺼져 있으면 실시간 lane 은 관계를 만들지 않습니다.
+
+    판정자가 `jev` 이고 판정자가 조립돼 있으면 Jev 로, 아니면 LLM 으로 판정합니다.
+    """
+    if not settings.runtime.live_relations_enabled:
+        return None
+    relation_judge: RelationJudge
+    if policies.relations.judge == "jev" and judge is not None:
+        relation_judge = JevRelationJudge(judge, threshold=policies.relations.judge_threshold)
+    else:
+        spec = policies.live.context
+        relation_judge = LiveRelationJudge(
+            models.chat_model(spec, max_retries=0, output_token_limit=spec.output_token_limit),
+            configured_model_version(spec),
+            policies.relations,
+        )
+    return RelationStage(HttpRelationLedger(server), relation_judge, policies.relations)
 
 
 logger = logging.getLogger(__name__)
@@ -193,13 +241,6 @@ def build_chat(
         tracing=tracing,
     )
     return ChatMessageService(runner, PgTurnLock(engine))
-
-
-def _feed_policy(policies: Policies, capacity: int) -> ProposalChangePolicy:
-    """피드도 회의마다 잠금 연결을 쥐고 그 안에서 연결을 하나 더 씁니다. 실시간과 같은 몫으로 자릅니다."""
-    feed = policies.candidate_feed
-    capped = _pool_capped("명제 변경 피드", feed.max_concurrency, policies.database, capacity)
-    return feed.model_copy(update={"max_concurrency": capped})
 
 
 def _pool_capped(lane: str, configured: int, pool: DatabasePolicy, capacity: int) -> int:

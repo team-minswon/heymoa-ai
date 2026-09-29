@@ -21,24 +21,32 @@ live:
   # 설정을 믿고 안 자르면 회의들이 lock 으로 풀을 다 먹고 lane 이 멈춥니다.
   max_concurrency: 99
   token_threshold: 150
-  time_threshold_seconds: 15.0
+  time_threshold_seconds: 30.0
   poll_interval_seconds: 1.0
-  cycle_deadline_seconds: 8.0
-  reconciliation_seconds: 1.0
+  # 서버 임시 브랜치가 스트림 발행을 넣기 전까지 끕니다. 켜면 폴링은 놓친 이벤트를 줍는 주기로 물러납니다.
+  consume_events: false
+  reconcile_poll_seconds: 30.0
+  # 다른 소비자가 이만큼 조용히 쥔 사건은 죽은 것으로 보고 가져옵니다. 모델 마감보다 깁니다.
+  stale_claim_seconds: 120.0
+  delivery_limit: 3
+  # FAILED 구간을 다시 넣는 backoff 입니다. 회차마다 두 배, 상한 30분. 포기하는 선은 없습니다.
+  reprocess_backoff_seconds: 30.0
+  reprocess_backoff_max_seconds: 1800.0
+  # 마감은 호출에만 겁니다. 지연 목표(p95 15초)는 지표이고 여기 값이 아닙니다.
+  model_timeout_seconds: 60.0
+  judge_timeout_seconds: 10.0
+  relation_timeout_seconds: 30.0
+  # 색인 작업이 한 회의에 한 주기 동안 채우는 임베딩입니다.
+  embedding_batch: 64
+  embedding_timeout_seconds: 10.0
+  # 색인 작업(cycle 밖)입니다. 끝난 회의의 마지막 명제를 넣고 임베딩을 채웁니다.
+  index_interval_seconds: 5.0
+  index_notes_per_tick: 8
+  # 회의 본문을 판정 제공자(TypeSafe)로 보내도 되는지 정해지기 전까지 끕니다.
+  judge_enabled: false
   unit_record_seconds: 1.0
-  max_republish_failures: 3
   # 녹음이 멈춘 회의를 빈 답 뒤 5분(1초 주기) 동안 안 묻습니다. 다시 녹음하면 곧바로 깹니다.
   max_unlisted_skips: 299
-
-# 후보 피드를 한 주기에 얼마나 받나입니다.
-candidate_feed:
-  page_limit: 100
-  max_pages: 5
-  embedding_batch: 64
-  max_concurrency: 4
-  # 빈 답이 이어지면 건너뛰는 주기의 상한입니다. 짝 검사는 1초 주기라 2분에 한 번입니다.
-  max_idle_skips: 119
-  max_suppressed: 256
 
 indexing:
   max_chunk_size: 500

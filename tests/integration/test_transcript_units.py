@@ -11,11 +11,10 @@ import pytest
 from sqlalchemy import create_engine, text
 
 from heymoa.application.dto.live import Utterance
-from heymoa.application.dto.proposal_changes import FeedCitation, FeedRevision
+from heymoa.application.dto.live.proposal import Proposal
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.transcript_units import BatchUnit
-from heymoa.domain.value_objects.change import CitationRole
-from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.transcript_segment import TranscriptSegment
 from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
 from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
@@ -76,17 +75,16 @@ def _unit(
     )
 
 
-def _revision() -> FeedRevision:
+def _revision() -> Proposal:
     """`_unit()` 이 적는 구간(1..2) 안에서 태어난 후보입니다."""
-    return FeedRevision(
-        proposal_id=CANDIDATE,
+    return Proposal(
+        id=CANDIDATE,
         revision=1,
         kind=ProposalKind.DECISION,
-        status=ProposalStatus.OPEN,
-        close_reason=None,
         content="금요일에 배포한다",
+        closed=False,
         created_sequence=2,
-        citations=(FeedCitation(SEGMENT, 2, CitationRole.SUPPORTS),),
+        last_evidence_sequence=2,
     )
 
 
@@ -386,3 +384,14 @@ async def test_전사가_줄면_남은_배치가_덮은_것으로_안_봅니다(
     _fill_embeddings(empty)
 
     assert await _covered(empty, (str(SEGMENT),)) is False
+
+
+async def test_남긴_줄을_구간_안에서_sequence_순으로_읽고_없는_줄은_뺍니다(
+    units: PgTranscriptUnits,
+) -> None:
+    await units.record_batch(_unit("셋째", from_sequence=3, to_sequence=3, segment=TAIL))
+    await units.record_batch(_unit("첫째", from_sequence=1, to_sequence=1))
+
+    lines = await units.load_lines(NOTE, 1, 4)
+
+    assert [(line.sequence, line.text) for line in lines] == [(1, "첫째"), (3, "셋째")]

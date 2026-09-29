@@ -75,6 +75,7 @@ async def subjects(
                 policy.live.context,
                 shortlist,
                 window_lines=policy.live.max_context_segments,
+                retrieval=policy.live.retrieval.model_dump(),
             ),
             shortlist=shortlist,
         )

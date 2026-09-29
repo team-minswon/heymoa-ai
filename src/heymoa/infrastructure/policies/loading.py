@@ -29,7 +29,6 @@ from heymoa.application.policies.runtime import (
     IndexingPolicy,
     LiveLanePolicy,
     PromptFetchPolicy,
-    ProposalChangePolicy,
     ServerReadRetryPolicy,
     ToolsPolicy,
 )
@@ -59,7 +58,6 @@ class Manifest(BaseModel):
     gateway: GatewayPolicy
     database: DatabasePolicy
     live: LiveLanePolicy
-    candidate_feed: ProposalChangePolicy
     indexing: IndexingPolicy
     prompt_fetch: PromptFetchPolicy
     tools: ToolsPolicy
@@ -74,7 +72,6 @@ class Policies:
     gateway: GatewayPolicy
     database: DatabasePolicy
     lane: LiveLanePolicy
-    candidate_feed: ProposalChangePolicy
     indexing: IndexingPolicy
     prompt_fetch: PromptFetchPolicy
     tools: ToolsPolicy
@@ -117,7 +114,6 @@ def load_policies(path: Path | None = None) -> Policies:
         gateway=manifest.gateway,
         database=manifest.database,
         lane=manifest.live,
-        candidate_feed=manifest.candidate_feed,
         indexing=manifest.indexing,
         prompt_fetch=manifest.prompt_fetch,
         tools=manifest.tools,
