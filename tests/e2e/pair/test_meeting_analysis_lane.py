@@ -43,6 +43,17 @@ def test_분석한_회의에_검토가_생깁니다(analysed: str, server_sql: S
     assert server_sql(f"SELECT count(*) FROM meeting_reviews WHERE note_id='{analysed}'") == "1"
 
 
+def test_분석_요청은_큐를_거쳐_나갔습니다(analysed: str, server_sql: Sql) -> None:
+    """분석 결과는 요청이 어느 길로 왔든 같아서, 큐를 거쳤다는 것은 server 아웃박스 행으로만 보입니다."""
+    assert (
+        server_sql(
+            "SELECT string_agg(DISTINCT status, ',') FROM outbox_events "
+            f"WHERE event_type='MEETING_ANALYSIS_REQUESTED' AND payload->>'noteId'='{analysed}'"
+        )
+        == "PUBLISHED"
+    )
+
+
 def test_분석한_회의의_세_영역이_모두_성공합니다(analysed: str, server_sql: Sql) -> None:
     """**평가·요약이 `INVALID_OUTPUT` 이면 선별이 입력 표 밖 참조를 받은 것입니다.**"""
     assert _regions(server_sql, analysed) == (

@@ -37,6 +37,24 @@ services:
       timeout: 2s
       retries: 15
 
+  # 회의 분석 요청이 server 아웃박스 → SQS → ai 소비자로 갑니다(APP-751·752). 큐가 없으면 분석이
+  # ai 까지 못 가서 흐름이 ANALYZING 에 머뭅니다. 헬스체크는 이미지의 것을 씁니다.
+  ministack:
+    image: ministackorg/ministack:1.5.11
+
+  sqs-init:
+    image: ministackorg/ministack:1.5.11
+    entrypoint: ["/bin/sh", "/init/sqs-init-pair.sh"]
+    environment:
+      AWS_ACCESS_KEY_ID: pair
+      AWS_SECRET_ACCESS_KEY: pair
+      AWS_REGION: ap-northeast-2
+    volumes:
+      - ./sqs-init-pair.sh:/init/sqs-init-pair.sh:ro
+    depends_on:
+      ministack:
+        condition: service_healthy
+
   server:
     image: heymoa-app:local
     environment:
@@ -47,12 +65,18 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://server-db:5432/heymoa
       SPRING_DATASOURCE_USERNAME: heymoa
       SPRING_DATASOURCE_PASSWORD: heymoa
-      # pair 환경에는 SQS 큐가 없다. server의 로컬 부팅만 분리한다.
+      # 엔드포인트가 ministack 이고 자격이 더미라 진짜 AWS 에 못 닿습니다.
+      SPRING_CLOUD_AWS_SQS_ENDPOINT: http://ministack:4566
+      SPRING_CLOUD_AWS_CREDENTIALS_ACCESS_KEY: pair
+      SPRING_CLOUD_AWS_CREDENTIALS_SECRET_KEY: pair
+      AWS_REGION: ap-northeast-2
+      # 받는 쪽(초대 메일·미디어)은 짝이 보는 lane 이 아닙니다. 보내기만 합니다.
       AWS_SQS_LISTENER_ENABLED: "false"
       OTEL_TRACES_EXPORTER: none
       OTEL_METRICS_EXPORTER: none
       OTEL_LOGS_EXPORTER: none
-      # 회의 뒤 분석이 heymoa-ai 를 부르고 콜백을 받는 주소입니다. 기본값 localhost 는 컨테이너 안에서 서로를 못 찾습니다
+      # 에이전트 채팅이 heymoa-ai 를 부르는 주소와 ai 가 분석 결과를 돌려주는 콜백 주소입니다.
+      # 기본값 localhost 는 컨테이너 안에서 서로를 못 찾습니다
       ANALYSIS_AI_BASE_URL: http://ai:8000
       ANALYSIS_AI_CALLBACK_BASE_URL: http://server:8080
     ports:
@@ -62,6 +86,8 @@ services:
         condition: service_healthy
       valkey:
         condition: service_healthy
+      sqs-init:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:8080/actuator/health || exit 1"]
       interval: 3s
@@ -133,6 +159,13 @@ services:
       # 진짜 모델을 안 부릅니다. 계약 왕복만 봅니다. 기동 검증이 읽는 모델 목록도
       # 이 주소가 답합니다.
       GATEWAY_BASE_URL: http://fake-model:8100/v1
+      # 회의 분석 요청을 큐에서 받습니다. 엔드포인트가 ministack 이고 자격이 더미입니다.
+      ANALYSIS_CONSUMER_ENABLED: "true"
+      ANALYSIS_QUEUE_NAME: heymoa-meeting-analysis
+      AWS_ENDPOINT_URL_SQS: http://ministack:4566
+      AWS_ACCESS_KEY_ID: pair
+      AWS_SECRET_ACCESS_KEY: pair
+      AWS_REGION: ap-northeast-2
       LOG_LEVEL: INFO
       # 수집기가 없습니다. 끄지 않으면 재시도 경고가 초당 여러 줄이라 실제 로그를 덮습니다.
       OTEL_TRACES_EXPORTER: none
@@ -161,3 +194,5 @@ services:
         condition: service_healthy
       fake-model:
         condition: service_healthy
+      sqs-init:
+        condition: service_completed_successfully
