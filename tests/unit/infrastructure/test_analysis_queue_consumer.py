@@ -725,3 +725,32 @@ async def test_되돌리기가_시간을_넘기면_되돌리지_못한_것으로
         release.set()
 
     assert counted == {_outcome("return_failed", "shutdown"): 1}
+
+
+async def test_시간을_넘긴_되돌리기가_늦게_끝나도_한_번만_셉니다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    release = threading.Event()
+    finished = threading.Event()
+
+    class Late(FakeSqs):
+        def change_message_visibility(self, **kwargs: Any) -> None:
+            if kwargs["VisibilityTimeout"] == 0:
+                release.wait()
+                finished.set()
+
+    monkeypatch.setattr("heymoa.infrastructure.workers.queue_consumer.RETURN_TIMEOUT_SECONDS", 0.05)
+    handler = Handler()
+    metrics = Metrics()
+
+    try:
+        async with running(
+            Late(_body("a")), handler, LimitedSingleFlight(1), observer=metrics.observer
+        ):
+            await _until(lambda: handler.entered)
+        await _until(lambda: metrics.sums("heymoa.queue.message"))
+    finally:
+        release.set()
+    await _until(finished.is_set)
+
+    assert metrics.sums("heymoa.queue.message") == {_outcome("return_failed", "shutdown"): 1}

@@ -145,21 +145,26 @@ class SqsConsumer:
             return messages
         # 기다리던 쪽이 떠났습니다. 가시성 만료까지 숨겨 두지 않고 다른 태스크가 곧바로 받게 합니다.
         for message in messages:
-            self._return_sync(queue_url, message, "abandoned")
+            self._report_return(self._return_sync(queue_url, message), "abandoned")
         return []
 
     async def _return_now(self, queue_url: str, message: Mapping[str, Any], reason: str) -> None:
         """받은 메시지를 곧바로 다시 보이게 합니다. 꺼지는 중에도 끝내도록 가립니다."""
+        returned = False
         with anyio.CancelScope(shield=True), anyio.move_on_after(RETURN_TIMEOUT_SECONDS) as scope:
-            await _in_daemon_thread(partial(self._return_sync, queue_url, message, reason))
+            returned = await _in_daemon_thread(partial(self._return_sync, queue_url, message))
         if scope.cancelled_caught:
             logger.warning(
                 "큐 메시지를 되돌리다 시간을 넘겨 가시성 만료를 기다립니다: message_id=%s",
                 message.get("MessageId"),
             )
-            self._report_message("return_failed", reason)
+        # 늦게 끝난 스레드는 세지 않습니다. 결과는 여기서 한 번만 셉니다.
+        self._report_return(returned, reason)
 
-    def _return_sync(self, queue_url: str, message: Mapping[str, Any], reason: str) -> None:
+    def _report_return(self, returned: bool, reason: str) -> None:
+        self._report_message("returned" if returned else "return_failed", reason)
+
+    def _return_sync(self, queue_url: str, message: Mapping[str, Any]) -> bool:
         try:
             self._client.change_message_visibility(
                 QueueUrl=queue_url,
@@ -173,9 +178,8 @@ class SqsConsumer:
                 type(error).__name__,
                 failure_where(error),
             )
-            self._report_message("return_failed", reason)
-            return
-        self._report_message("returned", reason)
+            return False
+        return True
 
     async def _queue_url(self) -> str:
         response = await asyncio.to_thread(self._client.get_queue_url, QueueName=self._queue_name)
