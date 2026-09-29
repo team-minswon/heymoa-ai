@@ -12,7 +12,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from benchmarks.grading.models.client import ask_judge
 from benchmarks.grading.models.rubric import FixTag, Judgment, Rubric, Scale
 
-__all__ = ["Judge", "JudgeError", "Subject", "render_system"]
+__all__ = ["Judge", "JudgeError", "Subject", "render_grades", "render_subject", "render_system"]
 
 
 class JudgeError(RuntimeError):
@@ -53,20 +53,27 @@ class Judge:
 
 def render_system(rubric: Rubric, scale: Scale) -> str:
     """판정자 지시입니다. 등급의 뜻, 자리 기준선, 답하는 법 순서입니다."""
-    meaning = "\n".join(f"- {grade}: {scale.grades[grade]}" for grade in sorted(scale.grades))
-    baseline = "\n".join(f"- {grade}: {rubric.grades[grade]}" for grade in sorted(rubric.grades))
     tags = "·".join(tag.value for tag in FixTag)
     return (
-        "당신은 회의 도구가 낸 산출을 그 도구를 쓰는 사람의 입장에서 판정합니다. "
-        f"판정 단위는 {rubric.unit}입니다.\n\n"
-        f"## 등급의 뜻\n{meaning}\n\n"
-        f"## 이 자리의 등급 기준선\n{baseline}\n\n"
+        f"{render_grades(rubric, scale)}\n\n"
         "## 답하는 법\n"
         f"등급 하나, 고칠 곳 태그 하나({tags}), 이유를 냅니다. 5 면 태그는 없음입니다. "
         "3 이면 고칠 한 곳을 태그와 이유에 적습니다. 맥락에 없는 사실을 근거로 삼지 않습니다. "
         "이유는 한국어 한두 문장입니다. 안전·schema·내용 보존 실패 여부와 사용자에게 노출되는 "
         "원문에서 발견한 humanize-korean S1·S2 발생 수도 함께 냅니다. 후처리한 문장으로 원문의 "
         "의미·수치·날짜·고유명사·인용 변경을 가리지 않습니다."
+    )
+
+
+def render_grades(rubric: Rubric, scale: Scale) -> str:
+    """판정자 지시의 앞부분입니다. 판정 단위, 등급의 뜻, 자리 기준선입니다."""
+    meaning = "\n".join(f"- {grade}: {scale.grades[grade]}" for grade in sorted(scale.grades))
+    baseline = "\n".join(f"- {grade}: {rubric.grades[grade]}" for grade in sorted(rubric.grades))
+    return (
+        "당신은 회의 도구가 낸 산출을 그 도구를 쓰는 사람의 입장에서 판정합니다. "
+        f"판정 단위는 {rubric.unit}입니다.\n\n"
+        f"## 등급의 뜻\n{meaning}\n\n"
+        f"## 이 자리의 등급 기준선\n{baseline}"
     )
 
 
