@@ -11,7 +11,7 @@ import asyncio
 import logging
 from collections.abc import AsyncGenerator, Callable, Mapping
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import httpx
@@ -80,6 +80,7 @@ from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
 from heymoa.infrastructure.policies.loading import Policies, load_policies
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
 from heymoa.infrastructure.workers.proposal_changes import ProposalChangeWorker
+from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer
 
 __all__ = ["Container", "Settings", "assemble", "container"]
 
@@ -110,6 +111,9 @@ class Container:
 
     analysis_slots: LimitedSingleFlight
     """회의·프로젝트 분석이 나눠 쓰는 실행 자리입니다. 분석 큐 소비자가 받기 전에 여기서 잡습니다."""
+
+    stop_intake: Callable[[], None] = lambda: None
+    """분석 큐에서 새 메시지를 더 받지 않게 합니다. 분석 큐가 꺼져 있으면 할 일이 없습니다."""
 
 
 @asynccontextmanager
@@ -162,6 +166,7 @@ async def container(
     queue: asyncio.Task[None] | None = None
     sweep: asyncio.Task[None] | None = None
     analysis: asyncio.Task[None] | None = None
+    consumer: AnalysisQueueConsumer | None = None
     try:
         await pool.open(wait=True)
         checkpointer = create_checkpointer(pool)
@@ -202,9 +207,10 @@ async def container(
                 lambda body: parse(body, origins),
             )
             analysis = asyncio.create_task(consumer.run())
+            assembled = replace(assembled, stop_intake=consumer.stop)
         yield assembled
     finally:
-        await _stop_background(worker, feed, queue, sweep, analysis, audit)
+        await _stop_workers(consumer, analysis, worker, feed, queue, sweep, audit)
         # 안 보낸 trace를 밀어냅니다. 안 부르면 마지막 몇 실행이 Langfuse에 안 뜹니다.
         observability.flush()
         await server.aclose()
@@ -245,6 +251,24 @@ def _start_live_dispatch(
     if not settings.live_context_enabled:
         return None
     return asyncio.create_task(factory().run())
+
+
+async def _stop_workers(
+    consumer: AnalysisQueueConsumer | None,
+    analysis: asyncio.Task[None] | None,
+    *tasks: asyncio.Task[None] | None,
+) -> None:
+    """분석 큐는 취소하지 않고 멈춘 뒤 끝나길 기다립니다. 상한은 소비자가 갖습니다.
+
+    lifespan 의 턴 드레인은 채팅만 기다려서, 여기서 곧바로 취소하면 LLM 생성 중인 분석이 끊겨
+    재배달로 처음부터 다시 돕니다. 나머지는 그동안 끕니다.
+    """
+    if consumer is None or analysis is None:
+        await _stop_background(*tasks, analysis)
+        return
+    consumer.stop()
+    await asyncio.gather(asyncio.wait({analysis}), _stop_background(*tasks))
+    await _stop_background(analysis)
 
 
 async def _stop_background(*tasks: asyncio.Task[None] | None) -> None:

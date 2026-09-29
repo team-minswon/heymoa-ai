@@ -136,3 +136,60 @@ async def test_실시간_context를_켜면_worker를_background로_띄운다() -
 
     assert task is not None
     task.cancel()
+
+
+async def test_꺼질_때_채팅_턴이_없어도_처리_중인_회의_분석을_마치고_나머지를_끈다() -> None:
+    """lifespan 의 턴 드레인은 채팅만 기다립니다. 분석을 곧바로 취소하면 처음부터 다시 돕니다."""
+    from heymoa.application.services.limited_single_flight import LimitedSingleFlight
+    from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer
+    from tests.unit.infrastructure.test_analysis_queue_consumer import (
+        FakeSqs,
+        Handler,
+        Lock,
+        _body,
+        _until,
+    )
+
+    client = FakeSqs(_body("a"))
+    handler = Handler()
+    consumer = AnalysisQueueConsumer(
+        client, "heymoa-meeting-analysis", handler, LimitedSingleFlight(Lock(), 3)
+    )
+    analysis = asyncio.create_task(consumer.run())
+    other = asyncio.create_task(_Worker().run())
+    await _until(lambda: handler.entered and len(client.receives) == 2)
+
+    shutdown = asyncio.create_task(container._stop_workers(consumer, analysis, other))
+    await _until(lambda: other.done())
+    assert not analysis.done(), "나머지 배경 작업을 끄는 동안에도 분석은 돕니다"
+    handler.gate("a").set()
+    await asyncio.wait_for(shutdown, 5)
+
+    assert client.deleted == ["r0"], "마친 분석은 지웁니다 — 재배달로 다시 돌지 않습니다"
+    assert len(client.receives) == 2, "끄기 시작한 뒤에는 새로 받지 않습니다"
+
+
+async def test_분석_소비자가_먼저_끝난_뒤에도_나머지를_끄고_돌아온다() -> None:
+    """lifespan 의 stop_intake 로 소비자가 먼저 끝나면 컨테이너의 두 번째 stop() 이 아무것도 안 합니다."""
+    from heymoa.application.services.limited_single_flight import LimitedSingleFlight
+    from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer
+    from tests.unit.infrastructure.test_analysis_queue_consumer import (
+        FakeSqs,
+        Handler,
+        Lock,
+        _until,
+    )
+
+    client = FakeSqs()
+    consumer = AnalysisQueueConsumer(
+        client, "heymoa-meeting-analysis", Handler(), LimitedSingleFlight(Lock(), 3)
+    )
+    analysis = asyncio.create_task(consumer.run())
+    other = asyncio.create_task(_Worker().run())
+    await _until(lambda: client.receives)
+    consumer.stop()
+    await asyncio.wait_for(analysis, 5)
+
+    await asyncio.wait_for(container._stop_workers(consumer, analysis, other), 5)
+
+    assert other.cancelled()

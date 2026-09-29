@@ -4,6 +4,7 @@
 라우트가 따라 바뀝니다. 채우는 것은 `heymoa/main.py`입니다.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from heymoa.application.policies.callback import TrustedOrigins
@@ -29,3 +30,6 @@ class Services:
 
     turns: TurnRuns
     """턴을 백그라운드로 돌리는 자리입니다. 종료 때 lifespan 이 여기를 기다립니다."""
+
+    stop_intake: Callable[[], None] = lambda: None
+    """큐에서 새 일을 더 받지 않게 합니다. 종료 때 턴을 기다리기 전에 부릅니다."""
