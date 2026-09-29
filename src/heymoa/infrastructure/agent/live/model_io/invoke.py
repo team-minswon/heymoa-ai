@@ -45,18 +45,16 @@ _VERSION_CHARS = 8
 
 
 def cache_key(call: str, model_version: str, prompt_version: str, note_id: Tsid) -> str:
-    """같은 prefix 를 쓰는 요청을 같은 캐시로 보냅니다.
+    """캐시 적중을 호출·모델·프롬프트·회의별로 따로 세는 키를 만듭니다.
 
-    키는 **라우팅**이고 적중은 prefix 일치입니다. 둘 다 있어야 걸립니다 — 키가 없으면 요청이
-    서로 다른 기계로 흩어져 prefix 가 같아도 못 쓰고, prefix 가 흔들리면 키가 같아도 못 씁니다.
+    적중은 prefix 일치로 정해집니다. GPT-5.6 부터는 provider 가 캐시 라우팅을 스스로 하고
+    키는 캐시 회계를 가르는 데만 쓰입니다 — 키당 분당 요청 권고도 그 이전 모델의 규칙입니다.
 
-    회의 단위로 가릅니다. provider 권고가 키당 분당 15 요청인데 회의 하나는 15초에 한 cycle
-    이라 4 rpm 입니다. `call` 을 섞는 것은 detect 와 link 의 prefix 가 서로 다르기 때문이고,
-    프롬프트 지문을 섞는 것은 프롬프트가 바뀌면 옛 캐시를 물지 않게 하기 위해서입니다.
+    회의 단위로 가르고, `call` 을 섞는 것은 detect 와 link 의 prefix 가 서로 다르기 때문이고,
+    프롬프트 지문을 섞는 것은 프롬프트가 바뀐 뒤의 적중을 옛 것과 섞어 세지 않기 위해서입니다.
 
     **모델 버전도 섞습니다.** `reasoning.effort` 는 요청 설정이고 요청 설정은 캐시 prefix 에
-    들어갑니다 — 강도가 다르면 prefix 가 다릅니다. 그런데 키가 같으면 같은 캐시로 라우팅되어
-    강도만 다른 두 배포(또는 두 측정 팔)가 서로의 자리를 놓고 다툽니다.
+    들어갑니다 — 강도만 다른 두 배포(또는 두 측정 팔)의 적중을 한 키로 섞어 세지 않습니다.
     """
     digest = prompt_version.rsplit(":", 1)[-1][:_VERSION_CHARS]
     tier = model_version.rsplit("/", 1)[-1]
