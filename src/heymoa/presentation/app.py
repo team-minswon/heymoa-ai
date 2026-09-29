@@ -36,6 +36,7 @@ def create_app(open_services: Open) -> FastAPI:
             # 상한은 안 둡니다 — Fargate 의 stopTimeout 이 실제 상한이고 배포 설정입니다.
             # 그동안 큐에서 새 분석을 받으면 꺼지는 태스크가 쥐게 되니 받기부터 멈춥니다.
             services.stop_intake()
+            services.analyses.close()
             async with anyio.create_task_group() as drains:
                 drains.start_soon(services.turns.drain)
                 drains.start_soon(services.analyses.drain)

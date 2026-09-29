@@ -42,6 +42,9 @@ async def test_꺼질_때_응답_뒤에_도는_분석도_턴과_함께_기다립
         def __init__(self, name: str) -> None:
             self.name = name
 
+        def close(self) -> None:
+            order.append("close")
+
         async def drain(self) -> None:
             order.append(self.name)
 
@@ -63,4 +66,4 @@ async def test_꺼질_때_응답_뒤에_도는_분석도_턴과_함께_기다립
     async with app.router.lifespan_context(app):
         pass
 
-    assert order[0] == "stop_intake" and sorted(order[1:]) == ["analyses", "turns"]
+    assert order[:2] == ["stop_intake", "close"] and sorted(order[2:]) == ["analyses", "turns"]
