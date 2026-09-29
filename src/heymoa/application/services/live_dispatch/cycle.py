@@ -128,6 +128,7 @@ class AttemptExecutor:
             시도 상태·lane 상태·실패 유형·선별 요약을 묶은 보고서. 결과 불명이면 시도를
             열어 둔 채 `STARTED` 로 보고하고 다음 tick 이 서버에 되묻습니다.
         """
+        opened = self._monotonic()
         await self._repository.save_started(attempt)
         try:
             snapshot = await self._load_snapshot(attempt, expected, timings)
@@ -140,6 +141,7 @@ class AttemptExecutor:
                 result = await self._runs.apply_run(
                     attempt.note_id, run_key=attempt.run_key.to_string(), payload=payload
                 )
+            timings.until_applied_ms = max(0, round((self._monotonic() - opened) * 1000))
         except LiveUnknownApplyResultError as error:
             return DispatchExecutionReport(AttemptStatus.STARTED, error_type=_name(error))
         except Exception as error:  # noqa: BLE001 — 사유를 로그에 남기고 다시 듭니다

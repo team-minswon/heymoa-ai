@@ -9,7 +9,7 @@ from tests.doubles.live_events import FakeLiveEvents
 
 
 async def test_처리한_note의_gate와_구간과_단계_시간을_보고합니다() -> None:
-    report = await _service(monotonic=_Monotonic(*(value / 1000 for value in range(18)))).tick()
+    report = await _service(monotonic=_Monotonic(*(value / 1000 for value in range(20)))).tick()
 
     assert len(report.notes) == 1
     note = report.notes[0]
@@ -29,7 +29,7 @@ async def test_처리한_note의_gate와_구간과_단계_시간을_보고합니
     assert note.timings.index_ms == 1
     assert note.timings.judge_ms == 1
     assert note.timings.recovery_ms is None
-    assert note.timings.total_ms == 17
+    assert note.timings.total_ms == 19
 
 
 async def test_note_예외_본문을_로그에_남기지_않고_종류만_보고합니다(
@@ -109,3 +109,18 @@ async def test_서버_목록이_성공해도_스트림_목록의_같은_실패�
         await service.tick()
 
     assert sum("다시 넣은 전사의 회의 목록" in r.getMessage() for r in caplog.records) == 1
+
+
+async def test_시도를_연_때부터_서버_적용이_끝날_때까지를_잽니다() -> None:
+    """시도 열기·스냅샷·색인·분류·판정·요청 조립·적용 여섯 구간이 각 1ms 입니다."""
+    report = await _service(monotonic=_Monotonic(*(value / 1000 for value in range(20)))).tick()
+
+    assert report.notes[0].timings.until_applied_ms == 13
+
+
+async def test_적용까지_못_간_시도는_적용까지의_시간을_비웁니다() -> None:
+    runs = _ScriptedRuns(snapshots=[RuntimeError("snapshot")], applies=[])
+
+    report = await _service(runs=runs, run_keys=_RunKeys(RUN)).tick()
+
+    assert report.notes[0].timings.until_applied_ms is None

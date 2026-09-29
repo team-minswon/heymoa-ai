@@ -225,6 +225,22 @@ def test_단계별_시간은_고정된_stage_metric과_한줄_로그로_남긴�
     )
 
 
+def test_체감_지연은_배치_대기와_적용까지의_시간을_더해_stage_metric으로_남긴다() -> None:
+    """발화가 확정된 때부터 서버 적용이 끝난 때까지입니다. 목표는 임시 p95 30 초입니다(ADR 2026-09-28)."""
+    meter = RecordingMeter()
+    observer = LiveDispatchObserver(cast(Meter, meter))
+    timings = DispatchTimings(batch_wait_ms=5000, until_applied_ms=1250, total_ms=1300)
+    note = DispatchNoteReport(
+        parse_tsid("0K9GVJT2C4Q2A"), attempt_status=AttemptStatus.PROCESSED, timings=timings
+    )
+
+    observer.report_tick(DispatchTickReport((note,)))
+
+    assert (6250, {"stage": "perceived", "attempt_status": "PROCESSED"}) in meter.histograms[
+        "heymoa.live_context.stage.duration"
+    ].calls
+
+
 def test_같은_실패가_이어지면_로그는_한_줄이고_지표는_매번이다(caplog: Any) -> None:
     """**1초마다 도는 루프입니다.** server가 내려가 있으면 같은 줄이 하루 86,400개 쌓이고,
     그러면 진짜 신호가 그 안에 묻힙니다. 개수는 지표가 갖습니다.

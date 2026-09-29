@@ -124,6 +124,8 @@ class DispatchTimings:
     index_ms: int | None = None
     judge_ms: int | None = None
     recovery_ms: int | None = None
+    until_applied_ms: int | None = None
+    """시도를 연 때부터 서버 적용이 끝날 때까지입니다. 적용까지 못 갔으면 비웁니다."""
     total_ms: int | None = None
 
     @contextmanager
@@ -149,8 +151,19 @@ class DispatchTimings:
             ("judge", self.judge_ms),
             ("recovery", self.recovery_ms),
             ("total", self.total_ms),
+            ("perceived", self.perceived_ms),
         )
         return tuple((name, value) for name, value in values if value is not None)
+
+    @property
+    def perceived_ms(self) -> int | None:
+        """배치의 가장 이른 발화가 확정된 때부터 서버 적용이 끝난 때까지, 사용자가 느끼는 지연입니다.
+
+        처리 지연(`total`)과 달리 배치 대기를 담습니다. 목표는 ADR 2026-09-28 에 있습니다.
+        """
+        if self.batch_wait_ms is None or self.until_applied_ms is None:
+            return None
+        return self.batch_wait_ms + self.until_applied_ms
 
 
 @dataclass(frozen=True, slots=True)
