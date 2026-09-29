@@ -7,9 +7,10 @@
 import json
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime, timedelta
+from typing import Any, cast
 
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.deleted_notes import NoteDeletion
@@ -202,3 +203,21 @@ async def test_안전망은_오래된_표식을_보지_않습니다(notes: PgDel
 
     assert await notes.sweep_recent(since=DELETED_AT + timedelta(hours=1)) == {}
     assert _counts(empty, NOTE) == dict.fromkeys(_TABLES, 1)
+
+
+async def test_최근에_지운_노트가_없으면_분석_실행의_본문을_풀지_않습니다(
+    notes: PgDeletedNotes, empty: str
+) -> None:
+    """청소는 5분마다 모든 태스크에서 돕니다. 본문을 풀면 실행 행 수 × 전사 길이만큼 DB 를 씁니다."""
+    statements: list[str] = []
+    engine = cast(Any, notes)._session_factory.kw["bind"]
+
+    def record(*args: Any) -> None:
+        statements.append(args[2])
+
+    event.listen(engine.sync_engine, "before_cursor_execute", record)
+    try:
+        await notes.sweep_recent(since=DELETED_AT)
+    finally:
+        event.remove(engine.sync_engine, "before_cursor_execute", record)
+    assert not [sql for sql in statements if "convert_from" in sql]
