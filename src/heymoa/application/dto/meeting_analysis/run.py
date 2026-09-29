@@ -4,11 +4,21 @@ from enum import StrEnum
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, RegionFailure
 from heymoa.application.identifiers.tsid import Tsid
 
-__all__ = ["ArchivedRegion", "MeetingRun", "MeetingRunStatus", "MeetingRunConflictError"]
+__all__ = [
+    "ArchivedRegion",
+    "MeetingNoteDeletedError",
+    "MeetingRun",
+    "MeetingRunConflictError",
+    "MeetingRunStatus",
+]
 
 
 class MeetingRunConflictError(ValueError):
     """같은 요청의 입력이나 실행 소유권·상태가 충돌합니다."""
+
+
+class MeetingNoteDeletedError(MeetingRunConflictError):
+    """server 가 이미 지운 노트의 분석 요청입니다. 받지 않고 행도 만들지 않습니다."""
 
 
 class MeetingRunStatus(StrEnum):
@@ -45,6 +55,8 @@ class MeetingRun:
     results: tuple[ArchivedRegion, ...]
     note_id: Tsid
     project_id: Tsid
+    restarted: bool = False
+    """끊긴 실행을 한 번 처음부터 다시 돌렸는지입니다. 두 번째로 끊기면 중단으로 종결합니다."""
 
     def __post_init__(self) -> None:
         regions = {item.region for item in self.results}
@@ -113,6 +125,22 @@ class MeetingRun:
             if region in self.requested
         )
         return replace(self, status=MeetingRunStatus.TERMINAL, results=results)
+
+    def restart(self, expected_owner: Tsid) -> "MeetingRun":
+        """끊긴 실행의 부분 결과를 버리고 접수로 돌립니다. 한 번뿐입니다."""
+        self._require_owner(expected_owner)
+        if self.status is not MeetingRunStatus.RUNNING or self.restarted:
+            raise MeetingRunConflictError("끊긴 실행은 한 번만 다시 돌릴 수 있습니다")
+        return replace(
+            self, status=MeetingRunStatus.ACCEPTED, owner=None, results=(), restarted=True
+        )
+
+    def release(self, expected_owner: Tsid) -> "MeetingRun":
+        """우리 종료로 끊긴 실행을 새 접수로 되돌립니다. 재시작 횟수는 쓰지 않습니다."""
+        self._require_owner(expected_owner)
+        if self.status is not MeetingRunStatus.RUNNING:
+            raise MeetingRunConflictError("실행 중 기록만 접수로 되돌릴 수 있습니다")
+        return replace(self, status=MeetingRunStatus.ACCEPTED, owner=None, results=())
 
     def _require_owner(self, owner: Tsid) -> None:
         if self.owner != owner:

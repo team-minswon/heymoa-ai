@@ -4,7 +4,11 @@ from fastapi import BackgroundTasks, Response, status
 from fastapi.exceptions import RequestValidationError
 
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequest
-from heymoa.application.dto.meeting_analysis.run import MeetingRunConflictError, MeetingRunStatus
+from heymoa.application.dto.meeting_analysis.run import (
+    MeetingNoteDeletedError,
+    MeetingRunConflictError,
+    MeetingRunStatus,
+)
 from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.presentation.api.v1.router import internal_router
 from heymoa.presentation.dependencies import MeetingAnalysisDep, TrustedOriginsDep
@@ -21,6 +25,7 @@ logger = logging.getLogger(__name__)
 router = internal_router(tags=["MeetingAnalyses"])
 
 
+# APP-752 로 server 가 큐로 옮겨 간 뒤 지웁니다. 롤아웃 동안 ai 가 먼저 나가 둘 다 받습니다.
 @router.post(
     "/meeting-analyses",
     status_code=status.HTTP_202_ACCEPTED,
@@ -40,12 +45,8 @@ async def create_meeting_analysis(
     response: Response,
 ) -> MeetingAnalysisResponse:
     # 접수 전 검증부터 응답 상태·실행 예약까지의 순서를 한 경계에서 유지합니다.
-    url = str(payload.callback_url)
-    target = origins.target_for(url) if origins.trusts(url) else None
     try:
-        if target is None:
-            raise ValueError("허용된 callback 출처가 아닙니다.")
-        request = payload.to_request(target)
+        request = payload.trusted_request(origins)
     except ValueError as error:
         raise RequestValidationError(
             [{"loc": ("body",), "msg": str(error), "type": "value_error"}]
@@ -79,6 +80,8 @@ async def create_meeting_analysis(
 async def _execute(meeting: MeetingExecution, request: MeetingAnalysisRequest) -> None:
     try:
         await meeting.execute(request)
+    except MeetingNoteDeletedError:
+        logger.info("지운 노트라 회의 분석을 실행하지 않습니다: request_id=%s", request.request_id)
     except Exception as error:
         # 응답 후 실패는 같은 POST로 관측·복구합니다. 원본과 자격 증명은 남기지 않습니다.
         logger.error(

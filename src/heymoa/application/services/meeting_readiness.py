@@ -153,7 +153,7 @@ _READ_PAIRS = frozenset(
         (ApplyStatus.APPLIED, AttemptStatus.PROCESSED),
         (ApplyStatus.PARTIAL_RECORDED, AttemptStatus.PROCESSED),
         (ApplyStatus.REJECTED_OUTPUT, AttemptStatus.PROCESSED),
-        # 0018 이 옛 ABANDONED 를 FAILED 로 옮겼습니다. 지금 lane 은 REJECTED_OUTPUT 을 늘
+        # 0020 이 옛 ABANDONED 를 FAILED 로 옮겼습니다. 지금 lane 은 REJECTED_OUTPUT 을 늘
         # PROCESSED 로 닫으므로 이 짝은 이관한 행에만 있습니다.
         (ApplyStatus.REJECTED_OUTPUT, AttemptStatus.FAILED),
     }

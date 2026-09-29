@@ -14,8 +14,8 @@
 관계 판정을 받은 명제를 `live_context_progress.relation_judged` 에 둡니다. 관계 이력(서버)에는
 간선이 생긴 명제만 남아, 관계 없음으로 끝난 명제를 다시 묻지 않으려면 따로 기록해야 합니다.
 
-Revision ID: 0018
-Revises: 0017
+Revision ID: 0020
+Revises: 0019
 """
 
 from collections.abc import Sequence
@@ -24,8 +24,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision: str = "0018"
-down_revision: str | None = "0017"
+revision: str = "0020"
+down_revision: str | None = "0019"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -55,8 +55,6 @@ live:
   # 가짜 모델에 decisions 엔드포인트가 없어 짝에서는 끕니다. 배포는 켜져 있습니다.
   judge_enabled: false
   unit_record_seconds: 1.0
-  # 녹음이 멈춘 회의를 빈 답 뒤 5분(1초 주기) 동안 안 묻습니다. 다시 녹음하면 곧바로 깹니다.
-  max_unlisted_skips: 299
 
 indexing:
   max_chunk_size: 500

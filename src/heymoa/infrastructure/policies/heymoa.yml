@@ -63,8 +63,6 @@ live:
   # 새 명제를 Jev(TypeSafe)로 거르고 관계도 Jev 로 판정합니다. 회의 본문 전송은 2026-09-29 사용자 결정입니다.
   judge_enabled: true
   unit_record_seconds: 1.0
-  # 녹음이 멈춘 회의를 빈 답 뒤 5분(1초 주기) 동안 안 묻습니다. 다시 녹음하면 곧바로 깹니다.
-  max_unlisted_skips: 299
 
 indexing:
   max_chunk_size: 500

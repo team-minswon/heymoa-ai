@@ -14,6 +14,7 @@ from heymoa.infrastructure import observability
 from heymoa.infrastructure.container import Settings, container
 from heymoa.presentation.app import create_app
 from heymoa.presentation.schemas.events import entry_of
+from heymoa.presentation.schemas.meeting_analysis import meeting_analysis_request
 from heymoa.presentation.services import Services
 
 __all__ = ["app", "build"]
@@ -27,7 +28,7 @@ def build(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def open_services() -> AsyncGenerator[Services]:
-        async with container(resolved) as assembled:
+        async with container(resolved, meeting_request=meeting_analysis_request) as assembled:
             yield Services(
                 meeting_analysis=assembled.meeting_analysis,
                 project_analysis=assembled.project_analysis,

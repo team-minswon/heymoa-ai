@@ -102,3 +102,41 @@ def test_허용하지_않는_변경을_DB_없이_거절합니다(accepted: Meeti
             ).record_region(OWNER, EVALUATION)
         else:
             accepted.require_snapshot(b"changed")
+
+
+def test_끊긴_실행은_한_번만_처음부터_다시_접수로_돌립니다(accepted: MeetingRun) -> None:
+    partial = accepted.start(OWNER).record_region(OWNER, RELATION)
+
+    restarted = partial.restart(OWNER)
+
+    assert (restarted.status, restarted.owner, restarted.results) == (
+        MeetingRunStatus.ACCEPTED,
+        None,
+        (),
+    )
+    assert restarted.restarted
+    again = restarted.start(Tsid(11))
+    with pytest.raises(MeetingRunConflictError):
+        again.restart(Tsid(11))
+
+
+def test_다른_소유자나_실행_중이_아닌_기록은_다시_돌리지_않습니다(accepted: MeetingRun) -> None:
+    with pytest.raises(MeetingRunConflictError):
+        accepted.start(OWNER).restart(Tsid(99))
+    with pytest.raises(MeetingRunConflictError):
+        accepted.start(OWNER).interrupt(OWNER).restart(OWNER)
+
+
+def test_우리가_끈_실행은_재시작_횟수를_쓰지_않고_접수로_돌립니다(accepted: MeetingRun) -> None:
+    partial = accepted.start(OWNER).record_region(OWNER, RELATION)
+
+    released = partial.release(OWNER)
+
+    assert (released.status, released.owner, released.results, released.restarted) == (
+        MeetingRunStatus.ACCEPTED,
+        None,
+        (),
+        False,
+    )
+    with pytest.raises(MeetingRunConflictError):
+        released.release(OWNER)

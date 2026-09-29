@@ -4,6 +4,7 @@ from dataclasses import replace
 from heymoa.application.dto.live.utterance import Utterance
 
 # ruff: noqa: F403, F405, I001
+from heymoa.application.interfaces.deleted_notes import DeletedNotes
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.interfaces.live.runs import LiveRuns
@@ -13,6 +14,7 @@ from heymoa.application.dto.live.proposal import Proposal
 from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.interfaces.transcript_units import BatchUnit, TranscriptUnits
 from heymoa.application.policies.runtime import LiveLanePolicy
+from tests.doubles.ports import Deleted
 from tests.factories.policies import LANE
 from heymoa.application.interfaces.live.judge import PropositionJudge
 from heymoa.application.policies.judgement import JudgementPolicy
@@ -143,10 +145,12 @@ class _ScriptedSource(FakeLiveSource):
         self.scripted = pages or {}
         self.discovery_error = discovery_error
 
-    async def discover_meetings(self) -> tuple[MeetingDiscovery, ...]:
+    async def discover_meetings(
+        self, following: tuple[Tsid, ...] = ()
+    ) -> tuple[MeetingDiscovery, ...]:
         if self.discovery_error is not None:
             raise self.discovery_error
-        return self.discoveries
+        return await super().discover_meetings(following)
 
     async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
         self.segment_calls.append((note_id, after_sequence))
@@ -188,6 +192,7 @@ def _service(
     index: ProposalIndex | None = None,
     judge: PropositionJudge | None = None,
     judgement: JudgementPolicy = JUDGEMENT,
+    deleted_notes: DeletedNotes | None = None,
     enabled: bool = True,
     lane: LiveLanePolicy = LANE,
     max_concurrency: int = 4,
@@ -205,6 +210,7 @@ def _service(
         index or _RecordingIndex(),
         judge=judge,
         judgement=judgement,
+        deleted_notes=deleted_notes or Deleted(),
         clock=clock or _Clock(NOW),
         monotonic=monotonic or _Monotonic(*range(200)),
         run_key_factory=run_keys or _RunKeys(RUN, RUN_2),

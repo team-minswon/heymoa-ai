@@ -57,7 +57,7 @@ def test_부분_반영은_PROCESSED가_같은_구간을_읽은_증거입니다(
 def test_이관한_옛_포기_시도의_적용_0_구간도_읽은_증거입니다(
     meeting: MeetingInput, history: AnalysisProgress
 ) -> None:
-    """0018 이 옛 ABANDONED 를 FAILED 로 옮겼습니다. 서버가 REJECTED_OUTPUT 으로 닫은 구간이면 읽힌 것입니다."""
+    """0020 이 옛 ABANDONED 를 FAILED 로 옮겼습니다. 서버가 REJECTED_OUTPUT 으로 닫은 구간이면 읽힌 것입니다."""
     rejected = replace(meeting.read.applies[0], status=ApplyStatus.REJECTED_OUTPUT)
     source = replace(meeting, read=replace(meeting.read, applies=(rejected,)))
     migrated = replace(

@@ -42,7 +42,7 @@ from heymoa.domain.value_objects.live_dispatch import ApplyStatus
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.live_progress import FakeLiveProgressRepository
-from tests.doubles.ports import Running
+from tests.doubles.ports import Deleted, Running
 from tests.replay.cli import _ARMS, FakeClassifier, LiveUsage, _live_classifier
 from tests.replay.ledger import ReplayLedger
 from tests.replay.session import _EPOCH, _WINDOW_SEGMENTS, Utterance, _segment
@@ -74,7 +74,9 @@ class _Source(LiveSource):
     def __init__(self, meeting: _Meeting) -> None:
         self._meeting = meeting
 
-    async def discover_meetings(self) -> tuple[MeetingDiscovery, ...]:
+    async def discover_meetings(
+        self, following: tuple[Tsid, ...] = ()
+    ) -> tuple[MeetingDiscovery, ...]:
         meeting = self._meeting
         top = len(meeting.committed) if meeting.ended else len(meeting.arrived)
         return (MeetingDiscovery(meeting.note_id, meeting.ended, top, meeting.boundary),)
@@ -320,6 +322,7 @@ async def replay_through_lane(
         index or _NoIndex(),
         judge=judge,
         judgement=judgement or load_policies().live.judge,
+        deleted_notes=Deleted(),
         relations=relations,
         clock=lambda: meeting.now,
         monotonic=time.perf_counter,

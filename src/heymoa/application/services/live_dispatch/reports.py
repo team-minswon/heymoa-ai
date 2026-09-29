@@ -97,6 +97,8 @@ class DispatchNoteReport:
     judge_error_type: str | None = None
     """판정자가 답하지 못한 유형입니다. 그 cycle 의 새 명제는 전부 통과했습니다."""
     shortlist: "ShortlistReport | None" = None
+    note_deleted: bool = False
+    """`STOPPED_NOT_FOUND` 인데 삭제 표식이 있습니다. server 가 지운 노트라 경보가 아닙니다."""
     timings: "DispatchTimings" = field(default_factory=lambda: DispatchTimings())
 
 

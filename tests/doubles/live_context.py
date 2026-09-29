@@ -23,17 +23,32 @@ __all__ = [
 
 
 class FakeLiveSource(LiveSource):
+    """`followed` 는 진행 중 목록 밖 회의의 server 상태입니다. 따라가겠다고 한 것만 실어 줍니다.
+    비워 두면 `noteId` 쿼리를 모르는 옛 server 입니다."""
+
     def __init__(
         self,
         discoveries: tuple[MeetingDiscovery, ...] = (),
         pages: dict[Tsid, SegmentPage] | None = None,
+        followed: dict[Tsid, MeetingDiscovery] | None = None,
     ) -> None:
         self.discoveries = discoveries
         self.pages = pages or {}
+        self.followed = followed or {}
         self.segment_calls: list[tuple[Tsid, int]] = []
+        self.discover_calls: list[tuple[Tsid, ...]] = []
 
-    async def discover_meetings(self) -> tuple[MeetingDiscovery, ...]:
-        return self.discoveries
+    async def discover_meetings(
+        self, following: tuple[Tsid, ...] = ()
+    ) -> tuple[MeetingDiscovery, ...]:
+        self.discover_calls.append(following)
+        listed = {discovery.note_id for discovery in self.discoveries}
+        extra = tuple(
+            self.followed[note_id]
+            for note_id in dict.fromkeys(following)
+            if note_id in self.followed and note_id not in listed
+        )
+        return self.discoveries + extra
 
     async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
         self.segment_calls.append((note_id, after_sequence))

@@ -166,3 +166,18 @@ def test_요약만_요청하면_거절하고_관계와_함께면_영역_셋을_�
     assert wire.to_request(CallbackTarget(str(wire.callback_url), None)).requested == frozenset(
         AnalysisRegion
     )
+
+
+def test_큐로_되물은_본문도_HTTP_접수와_같은_검사로_읽습니다(payload: Any) -> None:
+    from heymoa.application.policies.callback import TrustedOrigins
+    from heymoa.presentation.schemas.meeting_analysis import meeting_analysis_request
+
+    trusted = TrustedOrigins.of(("https://server.test",), "secret")
+    request = meeting_analysis_request(payload, trusted)
+    assert request.callback == CallbackTarget(payload["callbackUrl"], "secret")
+
+    elsewhere = TrustedOrigins.of(("https://other.test",), "secret")
+    with pytest.raises(ValueError, match="callback"):
+        meeting_analysis_request(payload, elsewhere)
+    with pytest.raises(ValidationError):
+        meeting_analysis_request({**payload, "requestedRegions": []}, trusted)

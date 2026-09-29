@@ -3,7 +3,7 @@ from typing import Protocol
 
 from heymoa.application.dto.meeting_analysis.assignment import AssignmentDraft, AssignmentInput
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
-from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
+from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob, MeetingAnalysisRequest
 from heymoa.application.dto.meeting_analysis.progress import AnalysisProgress
 from heymoa.application.dto.meeting_analysis.project_relation import (
     ProjectRelationDrafts,
@@ -25,6 +25,7 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
 
 __all__ = [
+    "MeetingAnalysisRequests",
     "MeetingAnalysisProgress",
     "MeetingGenerator",
     "MeetingReadiness",
@@ -34,6 +35,13 @@ __all__ = [
     "ProjectRelationTargets",
     "TargetCollectionObserver",
 ]
+
+
+class MeetingAnalysisRequests(Protocol):
+    async def fetch(self, request_id: Tsid) -> MeetingAnalysisRequest | None:
+        """큐 메시지에는 요청 ID 만 있어 본문을 server 에 되묻습니다.
+        요청이나 노트가 지워졌으면 None 이고, 다른 실패는 전파합니다."""
+        ...
 
 
 class MeetingAnalysisProgress(Protocol):

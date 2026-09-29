@@ -60,11 +60,13 @@ LiveDispatchWorker.tick()                       스트림이 깨우거나 정합
 ```
 
 전사를 읽기 전에 읽을 것이 있나부터 본다. 목록(discovery)은 녹음 세션이 살아 있거나 막 끝난
-회의만 준다. 목록에 있는데 `maxSequence` 가 watermark 를 안 넘었으면 읽지 않는다(말 없는 녹음).
-목록에 없이 원장에만 밀린 회의는 중지된 회의라, 빈 답이 이어지면 1·3·7… tick 을 건너뛰다
-5분(`live.max_unlisted_skips`)에서 멈춘다. 쉬는 tick 은 잠금을 잡기 전에 센다.
-녹음이 다시 시작되거나 종료되면 목록에 다시 올라 다음 tick 에 읽는다. 목록을 못 읽은 tick 은
-건너뛰지 않는다.
+회의를 주고, 원장에 경계 없이 남은 회의를 `noteId` 로 넘기면 그 밖이어도 상태와 `maxSequence` 를
+같이 준다(APP-710, 앞 응답이 답하지 않은 것만 200개씩 나눠 묻는다). 목록에 있는 회의는 끝났거나 `maxSequence` 가 watermark 를
+넘을 때만 `/transcript` 를 읽는다 — 녹음을 멈춘 회의·말 없는 녹음은 읽지 않는다.
+목록이 답하지 못한 회의(목록을 못 읽은 tick, `noteId` 를 모르는 옛 server, 사라진 노트)만 매 tick
+회의별로 묻는다. 목록은 잠금 밖에서 읽어 낡을 수 있어, 경계를 저장한 뒤의 「안 끝남」은 바로 막지 않고
+`/transcript` 로 가린다. 거기서도 안 끝났거나 끝난 경계가 바뀌었으면 계약 위반이다.
+server 를 먼저 배포한다. 옛 server 와 짝이면 틀린 판정은 없지만 멈춘 회의마다 매 tick `/transcript` 를 묻는다.
 
 분류 노드 넷 (`agent/live/graph.py`). 노드 사이는 `LiveContextState` 딕셔너리로 넘어간다.
 

@@ -308,7 +308,7 @@ def test_실시간_Context_진행과_시도_로그가_생긴다(migrated: str) -
         ("live_context_attempts", "next_attempt_at"),
         ("live_context_attempts", "republished_at"),
     } <= columns
-    # payload·재시도·재전송 칸은 0018 이 지웠습니다. 서버 run 이 정본이라 다시 보낼 일이 없습니다.
+    # payload·재시도·재전송 칸은 0020 이 지웠습니다. 서버 run 이 정본이라 다시 보낼 일이 없습니다.
     assert (
         not {
             ("live_context_attempts", "payload"),
@@ -374,7 +374,7 @@ _OTHER_OLD_NOTE = "0K9GVJT2C4Q8Z"
 
 
 def _insert_old_attempts(url: str) -> None:
-    """0017 까지의 모양입니다. 열린 상태에는 payload 가 있고 재시도 횟수를 셉니다."""
+    """0019 까지의 모양입니다. 열린 상태에는 payload 가 있고 재시도 횟수를 셉니다."""
     engine = create_engine(url)
     with engine.begin() as conn:
         for note_id in (_PAYLOAD_ONLY_NOTE, _OTHER_OLD_NOTE):
@@ -419,10 +419,10 @@ def _clear_live_ledger(url: str) -> None:
     engine.dispose()
 
 
-def test_0018은_옛_시도_상태를_셋으로_접고_PROCESSED만_남긴다(migrated: str) -> None:
+def test_0020은_옛_시도_상태를_셋으로_접고_PROCESSED만_남긴다(migrated: str) -> None:
     """서버 run 이 정본이라 payload 를 다시 보낼 일이 없습니다. 열려 있던 옛 시도는
     되물을 payload 가 사라지므로 `MIGRATED` 사유로 닫습니다."""
-    _alembic(migrated, "downgrade", "0017")
+    _alembic(migrated, "downgrade", "0019")
     try:
         _insert_old_attempts(migrated)
         _alembic(migrated, "upgrade", "head")
@@ -446,9 +446,9 @@ def test_0018은_옛_시도_상태를_셋으로_접고_PROCESSED만_남긴다(mi
     ]
 
 
-def test_0018은_진행_중인_회의의_옛_실패만_다시_들게_한다(migrated: str) -> None:
+def test_0020은_진행_중인_회의의_옛_실패만_다시_들게_한다(migrated: str) -> None:
     """끝난 회의는 회의 뒤 분석이 이미 돌아서 옛 lane 이 포기한 기록으로 둡니다(사용자 결정)."""
-    _alembic(migrated, "downgrade", "0017")
+    _alembic(migrated, "downgrade", "0019")
     try:
         engine = create_engine(migrated)
         with engine.begin() as conn:
@@ -492,9 +492,9 @@ def test_0018은_진행_중인_회의의_옛_실패만_다시_들게_한다(migr
     assert [tuple(row) for row in rows] == [("0K9GVJT2C4QA3", True), ("0K9GVJT2C4QA4", False)]
 
 
-def test_0018은_옛_피드가_다_못_받은_회의를_색인_대기열에_올린다(migrated: str) -> None:
+def test_0020은_옛_피드가_다_못_받은_회의를_색인_대기열에_올린다(migrated: str) -> None:
     """피드 칸을 지우기 전에 옮기지 않으면 그 회의의 마지막 명제가 색인에 영영 안 들어갑니다."""
-    _alembic(migrated, "downgrade", "0017")
+    _alembic(migrated, "downgrade", "0019")
     try:
         engine = create_engine(migrated)
         with engine.begin() as conn:
@@ -523,8 +523,8 @@ def test_0018은_옛_피드가_다_못_받은_회의를_색인_대기열에_올�
     assert [tuple(row) for row in rows] == [("0K9GVJT2C4QB1", True), ("0K9GVJT2C4QB2", False)]
 
 
-def test_0018_downgrade는_처리된_시도가_있어도_끝난다(migrated: str) -> None:
-    """옛 제약은 PROCESSED 에 payload 를 요구합니다. 0018 이 지운 칸이라 되돌릴 때 채워야 합니다."""
+def test_0020_downgrade는_처리된_시도가_있어도_끝난다(migrated: str) -> None:
+    """옛 제약은 PROCESSED 에 payload 를 요구합니다. 0020 이 지운 칸이라 되돌릴 때 채워야 합니다."""
     engine = create_engine(migrated)
     with engine.begin() as conn:
         conn.execute(
@@ -542,7 +542,7 @@ def test_0018_downgrade는_처리된_시도가_있어도_끝난다(migrated: str
         )
     engine.dispose()
     try:
-        _alembic(migrated, "downgrade", "0017")
+        _alembic(migrated, "downgrade", "0019")
         _alembic(migrated, "upgrade", "head")
     finally:
         _clear_live_ledger(migrated)
@@ -641,7 +641,7 @@ def test_0009는_같은_배치_구간을_두_번_안_쌓는다(migrated: str) ->
     engine.dispose()
 
 
-def test_0018이_피드_소비_상태와_그_색인을_지운다(migrated: str) -> None:
+def test_0020이_피드_소비_상태와_그_색인을_지운다(migrated: str) -> None:
     """색인은 cycle 이 스냅숏에서 직접 씁니다. 남은 칸은 아무도 안 읽는 상태입니다."""
     indexes = _indexes(migrated, "live_context_progress")
     engine = create_engine(migrated)
@@ -686,8 +686,8 @@ def test_0009가_소비자_없는_옛_회의를_정지로_채운다(migrated: st
             )
     engine.dispose()
 
-    # 0018 이 이 칸을 지우므로 그 직전 판에서 읽습니다.
-    _alembic(migrated, "upgrade", "0017")
+    # 0020 이 이 칸을 지우므로 그 직전 판에서 읽습니다.
+    _alembic(migrated, "upgrade", "0019")
 
     engine = create_engine(migrated)
     with engine.connect() as conn:

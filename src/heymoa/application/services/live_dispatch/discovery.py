@@ -24,12 +24,15 @@ type FailureLog = Callable[[str, Exception | None], None]
 """
 
 
+MAX_FOLLOWING = 200
+"""server `MAX_FOLLOWED_NOTES` 와 같습니다. 넘치면 최근 것부터 나눠 한 tick 에 여러 번 묻습니다."""
+
+
 @dataclass(frozen=True, slots=True)
 class DiscoveredNote:
     note_id: Tsid
     discovery: MeetingDiscovery | None
-    unlisted: bool = False
-    """목록을 읽었는데 없었습니다 — 녹음 세션이 없고 막 끝나지도 않은 회의입니다."""
+    """`None` 이면 목록이 답하지 못한 회의라 `/transcript` 로 직접 묻습니다."""
     republished: bool = False
     """스트림에 이 회의의 사건이 남아 있습니다. 잠그기 전에 거르지 않습니다."""
 
@@ -51,11 +54,11 @@ async def discover_notes(
 ) -> Discovery | None:
     """이번 tick 이 볼 회의입니다 — 서버가 진행 중이라는 것, 우리 진행이 밀린 것, 다시 넣은
     전사가 남았을 수 있는 것의 합집합입니다."""
-    discovered = await _discover(source, log)
+    pending = await repository.pending_note_ids()
+    discovered = await _discover(source, pending, log)
     if discovered is None:
         return None
     discoveries, error_type = discovered
-    pending = await repository.pending_note_ids()
     republished = await _republished(events, stream_log)
     streamed = set(republished)
     by_note: dict[Tsid, DiscoveredNote] = {}
@@ -65,12 +68,7 @@ async def discover_notes(
             note_id, DiscoveredNote(note_id, discovery, republished=note_id in streamed)
         )
     for note_id in (*pending, *republished):
-        by_note.setdefault(
-            note_id,
-            DiscoveredNote(
-                note_id, None, unlisted=error_type is None, republished=note_id in streamed
-            ),
-        )
+        by_note.setdefault(note_id, DiscoveredNote(note_id, None, republished=note_id in streamed))
     return Discovery(tuple(by_note.values()), error_type)
 
 
@@ -88,17 +86,26 @@ async def _republished(events: LiveEvents | None, log: FailureLog) -> tuple[Tsid
 
 
 async def _discover(
-    source: LiveSource, log: FailureLog
+    source: LiveSource, pending: tuple[Tsid, ...], log: FailureLog
 ) -> tuple[tuple[MeetingDiscovery, ...], str | None] | None:
+    discoveries: tuple[MeetingDiscovery, ...] = ()
+    remaining = pending
     try:
-        discoveries = await source.discover_meetings()
-        for discovery in discoveries:
-            validate_discovery(discovery)
+        while True:
+            chunk, remaining = remaining[-MAX_FOLLOWING:], remaining[:-MAX_FOLLOWING]
+            received = await source.discover_meetings(chunk)
+            for discovery in received:
+                validate_discovery(discovery)
+            discoveries += received
+            answered = {discovery.note_id for discovery in received}
+            remaining = tuple(note_id for note_id in remaining if note_id not in answered)
+            if not remaining:
+                break
         log("", None)
         return discoveries, None
     except LiveRetryableError as error:
         log("실시간 discovery 실패를 격리했습니다", error)
-        return (), type(error).__name__
+        return discoveries, type(error).__name__
     except (LiveAuthError, LiveContractError, ValueError) as error:
         log("실시간 discovery 계약 위반으로 주기를 중단했습니다", error)
         return None

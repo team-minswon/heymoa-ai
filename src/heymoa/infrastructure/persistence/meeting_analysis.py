@@ -1,6 +1,6 @@
 from typing import Any
 
-from sqlalchemy import LargeBinary, Select, String, select
+from sqlalchemy import Boolean, LargeBinary, Select, String, select, text
 from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
@@ -13,6 +13,7 @@ from heymoa.application.dto.meeting_analysis.result import (
     RegionSuccess,
 )
 from heymoa.application.dto.meeting_analysis.run import (
+    MeetingNoteDeletedError,
     MeetingRun,
     MeetingRunConflictError,
     MeetingRunStatus,
@@ -31,6 +32,9 @@ from heymoa.infrastructure.persistence.meeting_archive import (
 __all__ = ["MeetingRunRecord", "PgMeetingRuns"]
 
 
+_DELETED = text("SELECT true FROM deleted_notes WHERE note_id = :note_id")
+
+
 class MeetingRunRecord(Base):
     __tablename__ = "meeting_analysis_runs"
 
@@ -43,6 +47,7 @@ class MeetingRunRecord(Base):
     status: Mapped[str] = mapped_column(String)
     owner: Mapped[str | None] = mapped_column(String(13))
     results: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    restarted: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class PgMeetingRuns(MeetingRuns):
@@ -67,6 +72,9 @@ class PgMeetingRuns(MeetingRuns):
             .on_conflict_do_nothing(index_elements=[MeetingRunRecord.request_id])
         )
         async with self._sessions() as session, session.begin():
+            # 삭제 전에 보낸 요청이 NOTE_DELETED 뒤에 오면 행이 영구히 남습니다 (APP-711).
+            if await session.scalar(_DELETED, {"note_id": str(job.inputs.note_id)}):
+                raise MeetingNoteDeletedError("지운 노트의 분석 요청입니다")
             await session.execute(statement)
             row = await session.scalar(
                 select(MeetingRunRecord).where(MeetingRunRecord.request_id == str(job.request_id))
@@ -110,6 +118,20 @@ class PgMeetingRuns(MeetingRuns):
             _store(row, run)
             return run
 
+    async def restart(self, run_id: Tsid, expected_owner: Tsid) -> MeetingRun:
+        async with self._sessions() as session, session.begin():
+            row = await _locked(session, run_id)
+            run = _decode(row).restart(expected_owner)
+            _store(row, run)
+            return run
+
+    async def release(self, run_id: Tsid, expected_owner: Tsid) -> MeetingRun:
+        async with self._sessions() as session, session.begin():
+            row = await _locked(session, run_id)
+            run = _decode(row).release(expected_owner)
+            _store(row, run)
+            return run
+
 
 def _by_run(run_id: Tsid) -> Select[tuple[MeetingRunRecord]]:
     return select(MeetingRunRecord).where(MeetingRunRecord.run_id == str(run_id))
@@ -126,6 +148,7 @@ def _store(row: MeetingRunRecord, run: MeetingRun) -> None:
     row.status = run.status.value
     row.owner = str(run.owner) if run.owner is not None else None
     row.results = {item.region.value: encode_region(item) for item in run.results}
+    row.restarted = run.restarted
 
 
 def _decode(row: MeetingRunRecord) -> MeetingRun:
@@ -147,4 +170,5 @@ def _decode(row: MeetingRunRecord) -> MeetingRun:
         parse_tsid(row.owner) if row.owner else None,
         results,
         *snapshot_references(row.snapshot),
+        restarted=row.restarted,
     )
