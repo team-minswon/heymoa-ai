@@ -70,7 +70,11 @@ class ProjectExecution:
         return await self._take_over(run)
 
     async def execute(self, request: ProjectAnalysisRequest) -> ProjectRun:
-        """자리가 없거나 다른 태스크가 도는 실행이면 건드리지 않고 지금 상태를 돌려줍니다."""
+        """자리가 없거나 다른 태스크가 도는 실행이면 건드리지 않고 지금 상태를 돌려줍니다.
+
+        그때는 callback 이 없습니다. 계약상 콜백 대기 만료는 server 의 재요청 정책이 같은 POST 로 다시
+        보냅니다(`openapi3-ai.yml` `createProjectAnalysis`). 자리를 기다리지 않는 것은 의도입니다.
+        """
         job = self._job(request)
         run = await self._accept(job)
         async with self._running.claim(_seat_key(run.run_id)) as seated:
