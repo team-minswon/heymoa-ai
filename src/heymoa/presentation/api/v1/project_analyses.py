@@ -5,7 +5,7 @@ from fastapi.exceptions import RequestValidationError
 
 from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequest
 from heymoa.application.dto.project_analysis.run import ProjectRunStatus
-from heymoa.application.services.boundaries import translates
+from heymoa.application.services.boundaries import on_error, translates
 from heymoa.application.services.project_execution import ProjectExecution
 from heymoa.presentation.api.v1.router import internal_router
 from heymoa.presentation.dependencies import (
@@ -69,17 +69,15 @@ async def create_project_analysis(
     if run.status is ProjectRunStatus.TERMINAL:
         response.status_code = status.HTTP_200_OK
     # 200 본문에는 생성 결과가 없으므로 종결된 요청도 보관 callback을 다시 보냅니다.
-    analyses.start(_execute(project, request), name=f"project-analysis:{request.request_id}")
+    analyses.start(
+        _execute_project_analysis(project, request), name=f"project-analysis:{request.request_id}"
+    )
     return receipt
 
 
-async def _execute(project: ProjectExecution, request: ProjectAnalysisRequest) -> None:
-    try:
-        await project.execute(request)
-    except Exception as error:
-        # 응답 후 실패는 같은 POST로 관측·복구합니다. 원본과 자격 증명은 남기지 않습니다.
-        logger.error(
-            "프로젝트 분석 백그라운드 처리 실패: request_id=%s error=%s",
-            request.request_id,
-            type(error).__name__,
-        )
+@on_error(key=lambda project, request: f"request_id={request.request_id}")
+async def _execute_project_analysis(
+    project: ProjectExecution, request: ProjectAnalysisRequest
+) -> None:
+    """응답 뒤의 실패는 같은 POST 로 관측·복구합니다. 원본과 자격 증명은 로그에 남기지 않습니다."""
+    await project.execute(request)

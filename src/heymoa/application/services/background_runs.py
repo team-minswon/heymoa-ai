@@ -15,14 +15,14 @@ __all__ = ["BackgroundRuns"]
 
 class BackgroundRuns:
     def __init__(self) -> None:
-        self._tasks: set[asyncio.Task[None]] = set()
+        self._tasks: set[asyncio.Task[object]] = set()
         self._closed = False
 
     @property
     def running(self) -> int:
         return len(self._tasks)
 
-    def start(self, work: Coroutine[Any, Any, None], *, name: str) -> None:
+    def start(self, work: Coroutine[Any, Any, object], *, name: str) -> None:
         """작업을 띄워 둡니다. 끝나면 스스로 빠집니다. 실패는 작업이 스스로 남깁니다.
 
         `close` 뒤에는 받지 않습니다(503). 받으면 종료가 기다리지 않는 작업이 됩니다.
