@@ -72,30 +72,65 @@ async def test_관측_실패가_포화_응답과_자리_반환을_막지_않습�
     assert decisions == [True, False, True]
 
 
-async def test_예약은_자리가_날_때까지_기다리고_같은_자리를_나눠_씁니다() -> None:
-    """큐 소비자는 받기 전에 자리를 잡습니다. HTTP 접수·프로젝트 분석과 같은 수를 셉니다."""
+async def test_큐_차례는_빈_자리를_기다리되_자리를_쥐지_않습니다() -> None:
+    """큐 소비자는 받기 전에 빈 자리를 기다립니다. long poll 동안 프로젝트 분석을 막지 않습니다."""
     running = LimitedSingleFlight(Lock(), 1)
-    reserved = anyio.Event()
+    turned = anyio.Event()
     release = anyio.Event()
     order: list[str] = []
 
-    async def reserve() -> None:
-        async with running.reserve() as locking:
-            order.append("reserved")
-            reserved.set()
-            async with locking.claim("queued") as acquired:
-                assert acquired, "잡은 자리 안의 잠금은 자리를 두 번 세지 않습니다"
+    async def queue() -> None:
+        async with running.queue_turn():
+            order.append("turn")
+            turned.set()
             await release.wait()
 
     async with anyio.create_task_group() as tasks:
         async with running.claim("http") as acquired:
             assert acquired
-            tasks.start_soon(reserve)
+            tasks.start_soon(queue)
             await anyio.wait_all_tasks_blocked()
-            assert order == [], "자리가 없으면 기다립니다"
-        await reserved.wait()
+            assert order == [], "빈 자리가 없으면 기다립니다"
+        await turned.wait()
         async with running.claim("project") as acquired:
-            assert not acquired, "예약이 자리를 쥐고 있습니다"
+            assert acquired, "차례를 얻어도 자리는 쥐지 않습니다"
         release.set()
+
+
+async def test_받은_뒤_잡은_자리는_세고_안의_잠금은_자리를_다시_세지_않습니다() -> None:
+    running = LimitedSingleFlight(Lock(), 1)
+    others: list[bool] = []
+
+    async def project() -> None:
+        async with running.claim("project") as acquired:
+            others.append(acquired)
+
+    async def another_message() -> None:
+        with running.take() as second:
+            others.append(second is not None)
+
+    with running.take() as locking:
+        assert locking is not None
+        async with locking.claim("queued") as acquired:
+            assert acquired
+        async with anyio.create_task_group() as tasks:
+            tasks.start_soon(project)
+            tasks.start_soon(another_message)
+        assert others == [False, False], "받은 메시지가 자리를 쥐고, 없으면 기다리지 않습니다"
     async with running.claim("next") as acquired:
         assert acquired
+
+
+async def test_큐_몫은_전체보다_하나_적습니다() -> None:
+    running = LimitedSingleFlight(Lock(), 2)
+    entered = anyio.Event()
+
+    async def second_turn() -> None:
+        async with running.queue_turn():
+            entered.set()
+
+    async with anyio.create_task_group() as tasks, running.queue_turn():
+        tasks.start_soon(second_turn)
+        await anyio.wait_all_tasks_blocked()
+        assert not entered.is_set(), "큐 몫 하나를 이미 썼습니다"
+    assert entered.is_set()

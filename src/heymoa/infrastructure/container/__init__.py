@@ -11,7 +11,7 @@ import asyncio
 import logging
 from collections.abc import AsyncGenerator, Callable, Mapping
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import httpx
@@ -111,6 +111,9 @@ class Container:
     analysis_slots: LimitedSingleFlight
     """회의·프로젝트 분석이 나눠 쓰는 실행 자리입니다. 분석 큐 소비자가 받기 전에 여기서 잡습니다."""
 
+    stop_intake: Callable[[], None] = lambda: None
+    """분석 큐에서 새 메시지를 더 받지 않게 합니다. 분석 큐가 꺼져 있으면 할 일이 없습니다."""
+
 
 @asynccontextmanager
 async def container(
@@ -202,6 +205,7 @@ async def container(
                 lambda body: parse(body, origins),
             )
             analysis = asyncio.create_task(consumer.run())
+            assembled = replace(assembled, stop_intake=consumer.stop)
         yield assembled
     finally:
         await _stop_background(worker, feed, queue, sweep, analysis, audit)
