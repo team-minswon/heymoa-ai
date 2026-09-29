@@ -1,6 +1,6 @@
 """배포가 아니라 실측이 정하는 운영 값입니다. 환경마다 다르지 않아서 정책에 있습니다."""
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 __all__ = [
     "BatchGatePolicy",
@@ -14,19 +14,57 @@ __all__ = [
 
 
 class DatabasePolicy(BaseModel):
-    model_config = ConfigDict(frozen=True)
+    """태스크 하나가 DB 에 여는 연결의 예산과 그 안의 lane 별 몫입니다.
 
-    live_pool_share: int = Field(gt=0)
-    """실시간 lane 이 커넥션 풀에서 가져갈 수 있는 몫의 역수입니다.
-
-    회의 하나가 최대 둘을 씁니다 — advisory lock 을 cycle 내내 쥐고, 그 안에서 원장
-    쓰기가 하나 더. 나머지가 채팅·분석 몫으로 남습니다.
+    **몫은 동시 실행 상한으로 지킵니다.** 풀은 하나이고, 잠금을 쥐는 lane(실시간·분석)은 조립이
+    몫으로 동시 실행을 자릅니다. 채팅·배경 작업은 상한이 없어 몫이 예산 계산에만 쓰입니다.
+    몫이 모자라면 풀 대기(`DB_POOL_TIMEOUT_SECONDS`)로 드러납니다.
     """
 
-    analysis_pool_share: int = Field(default=3, ge=2)
-    """회의·프로젝트 분석이 함께 점유할 잠금 연결 몫의 역수입니다.
+    model_config = ConfigDict(frozen=True)
 
-    최소 2로 상태 조회 연결을 남깁니다. 분석 부하와 다른 경로의 연결 사용량을 보고 조정합니다."""
+    max_connections_per_task: int = Field(gt=0)
+    """태스크 하나가 두 풀을 합쳐 여는 연결의 상한입니다. 태스크 수를 곱한 값에 서버 몫을 더해
+    DB 가 버틸 연결 수 안에 들어야 합니다(`docs/design/serving.md`)."""
+
+    live_share: int = Field(gt=0)
+    """실시간 lane 의 연결 수입니다. 회의 하나가 advisory lock 을 cycle 내내 쥐고 그 안에서 원장
+    쓰기를 하나 더 씁니다."""
+
+    analysis_share: int = Field(ge=2)
+    """회의·프로젝트 분석이 함께 쓰는 연결 수입니다. 분석 하나가 잠금과 상태 쓰기로 둘을 씁니다."""
+
+    chat_share: int = Field(gt=0)
+    """채팅 턴 잠금과 검색이 쓰는 연결 수입니다."""
+
+    background_share: int = Field(gt=0)
+    """색인 작업·지운 노트 청소·큐 소비가 쓰는 연결 수입니다. 셋 다 한 번에 하나씩 돕니다."""
+
+    checkpoint_share: int = Field(gt=0)
+    """LangGraph checkpoint 풀의 크기입니다. 따로 된 풀이라 일반 풀 크기에 들지 않습니다."""
+
+    minimum_idle: int = Field(gt=0)
+    """풀마다 쉬는 동안 붙들어 두는 연결 수입니다. 넘는 연결은 반납할 때 닫습니다.
+
+    작으면 쉬는 DB 메모리가 줄고, 바쁠 때 연결을 여닫는 비용이 늡니다. 0 은 받지 않습니다 —
+    일반 풀에서 0 은 상한이 없다는 뜻이 됩니다."""
+
+    max_lifetime_seconds: float = Field(gt=0)
+    """연결 하나를 이만큼 쓴 뒤 갈아끼웁니다. 오래 산 백엔드가 불린 메모리를 돌려받습니다."""
+
+    @model_validator(mode="after")
+    def _require_shares_within_budget(self) -> "DatabasePolicy":
+        shares = self.engine_connections + self.checkpoint_share
+        if shares > self.max_connections_per_task:
+            raise ValueError(
+                f"DB 연결 몫의 합({shares})이 태스크당 예산({self.max_connections_per_task})을 넘습니다"
+            )
+        return self
+
+    @property
+    def engine_connections(self) -> int:
+        """일반 풀의 최대 연결 수입니다. checkpoint 를 뺀 몫의 합입니다."""
+        return self.live_share + self.analysis_share + self.chat_share + self.background_share
 
 
 class BatchGatePolicy(BaseModel):
@@ -47,8 +85,8 @@ class LiveLanePolicy(BaseModel):
     """한 tick 이 동시에 끄는 회의 수입니다. **회의 수이지 커넥션 수가 아닙니다** —
     회의 하나가 advisory lock 을 cycle 내내 쥐고 그 안에서 원장 쓰기가 하나 더 씁니다.
 
-    **조립이 커넥션 풀에 맞춰 한 번 더 자릅니다.** 여기 큰 값을 줘도 상한이 무의미해지지
-    않게 하려는 것입니다.
+    **조립이 연결 몫(`DatabasePolicy.live_share`)에 맞춰 한 번 더 자릅니다.** 여기 큰 값을
+    줘도 상한이 무의미해지지 않게 하려는 것입니다.
     """
 
     gate: BatchGatePolicy

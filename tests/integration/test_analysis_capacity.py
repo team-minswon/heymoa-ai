@@ -20,7 +20,6 @@ from heymoa.infrastructure.persistence.project_analysis import PgProjectRuns
 from heymoa.infrastructure.persistence.project_archive import input_version
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.ports import idle_indexing
-from tests.factories.policies import POOL
 from tests.integration import test_meeting_execution as meeting_execution
 from tests.integration import test_project_execution as execution
 
@@ -28,14 +27,15 @@ job = execution.job
 inputs = execution.inputs
 snapshot = execution.snapshot
 meeting = meeting_execution.meeting
+ONE_ANALYSIS = load_policies().database.model_copy(update={"analysis_share": 2})
+"""분석 하나만 도는 몫입니다. 둘째 분석이 자리 없이 재접수를 기다리는지 봅니다."""
 
 
 async def test_포화된_분석은_연결을_점유하지_않고_같은_접수로_재개합니다(
     schema: str, job: ProjectAnalysisJob
 ) -> None:
     engine = create_async_engine(schema, pool_size=2, max_overflow=0, pool_timeout=0.2)
-    pool = POOL.model_copy(update={"pool_size": 2, "max_overflow": 0})
-    running = build_analysis_running(engine, load_policies().database, capacity=pool.capacity)
+    running = build_analysis_running(engine, ONE_ANALYSIS)
     generation, notifier = execution.Generation(), execution.Notifier()
     generation.release = anyio.Event()
     sessions = async_sessionmaker(engine, expire_on_commit=False)
@@ -79,8 +79,7 @@ async def test_프로젝트가_실행_중이면_회의도_같은_예산으로_�
     schema: str, job: ProjectAnalysisJob, meeting: MeetingInput
 ) -> None:
     engine = create_async_engine(schema, pool_size=2, max_overflow=0, pool_timeout=0.2)
-    pool = POOL.model_copy(update={"pool_size": 2, "max_overflow": 0})
-    running = build_analysis_running(engine, load_policies().database, capacity=pool.capacity)
+    running = build_analysis_running(engine, ONE_ANALYSIS)
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     project_generation = execution.Generation()
     project_generation.release = anyio.Event()

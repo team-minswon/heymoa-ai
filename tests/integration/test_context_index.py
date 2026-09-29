@@ -27,7 +27,7 @@ from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.search import PgProposalIndex, PgTranscriptIndex
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
 from heymoa.infrastructure.policies.loading import load_policies
-from tests.factories.policies import POOL
+from tests.factories.policies import BUDGET, POOL
 
 INDEXING = load_policies().indexing
 
@@ -103,7 +103,7 @@ def _index(engine: AsyncEngine, embeddings: Embeddings) -> PgProposalIndex:
 
 @pytest.fixture
 async def index(empty: str) -> AsyncIterator[PgProposalIndex]:
-    engine = create_async_engine(empty, POOL)
+    engine = create_async_engine(empty, POOL, BUDGET)
     yield _index(engine, _FixedEmbeddings())
     await engine.dispose()
 
@@ -315,7 +315,7 @@ async def test_담을_배치가_없어도_후보는_색인됩니다(index: PgPro
 async def test_한도를_넘게_남으면_남은_것이_있다고_알립니다(empty: str) -> None:
     """**동결 판정이 이 값에 걸립니다.** 한도만 채우고 끝난 것으로 읽으면 나머지가
     영영 안 채워집니다."""
-    engine = create_async_engine(empty, POOL)
+    engine = create_async_engine(empty, POOL, BUDGET)
     index = _index(engine, _FixedEmbeddings())
     await index.upsert_proposals(
         NOTE,
@@ -338,7 +338,7 @@ async def test_provider가_빈_응답을_줘도_남은_것을_알립니다(empty
         async def aembed_documents(self, texts: list[str]) -> list[list[float]]:
             return []
 
-    engine = create_async_engine(empty, POOL)
+    engine = create_async_engine(empty, POOL, BUDGET)
     index = _index(engine, _Empty())
     await index.upsert_proposals(NOTE, [_revision()])
 
@@ -416,7 +416,7 @@ async def test_정책이_정한_배치_수만큼_되살립니다(index: PgPropos
 async def test_배치_수를_넘는_배치는_안_봅니다(two_batches: str) -> None:
     """**상한이 안 걸리면 축이 아니라 전역 재정렬이 됩니다.** 폭을 좁히면 먼 배치가
     낳은 후보는 순위를 못 받습니다."""
-    engine = create_async_engine(two_batches, POOL)
+    engine = create_async_engine(two_batches, POOL, BUDGET)
     index = PgProposalIndex(create_session_factory(engine), _FixedEmbeddings(), 1)
 
     places = await _revived(index)
@@ -484,7 +484,7 @@ class _RejectingThen:
 
 async def test_단건_인증_실패도_인증_갈래로_올립니다(empty: str) -> None:
     """**단건 루프가 삼키면 lane 이 안 서고 자격 증명 오류가 매 주기 되풀이됩니다.**"""
-    engine = create_async_engine(empty, POOL)
+    engine = create_async_engine(empty, POOL, BUDGET)
     provider = _RejectingThen(_auth_error())
     index = _index(engine, provider)
     await index.upsert_proposals(NOTE, [_revision()])
@@ -499,7 +499,7 @@ async def test_단건_일시_실패면_남은_행을_다음_주기로_넘깁니�
 
     이 회의에는 채울 행이 둘입니다 — 후보 하나와 `empty` 가 심은 배치 하나.
     """
-    engine = create_async_engine(empty, POOL)
+    engine = create_async_engine(empty, POOL, BUDGET)
     provider = _RejectingThen(_ProviderError(429))
     index = _index(engine, provider)
     await index.upsert_proposals(NOTE, [_revision()])
@@ -511,7 +511,7 @@ async def test_단건_일시_실패면_남은_행을_다음_주기로_넘깁니�
 
 
 async def test_단건_일시_실패는_포기로_안_남깁니다(empty: str) -> None:
-    engine = create_async_engine(empty, POOL)
+    engine = create_async_engine(empty, POOL, BUDGET)
     index = _index(engine, _RejectingThen(_ProviderError(429)))
     await index.upsert_proposals(NOTE, [_revision()])
 
@@ -523,7 +523,7 @@ async def test_단건_일시_실패는_포기로_안_남깁니다(empty: str) ->
 
 async def test_결정적_거절_뒤에도_남은_행을_계속_봅니다(empty: str) -> None:
     """**거절은 그 행만의 사정입니다.** 거기서 멈추면 멀쩡한 행이 다음 주기로 밀립니다."""
-    engine = create_async_engine(empty, POOL)
+    engine = create_async_engine(empty, POOL, BUDGET)
     provider = _RejectingThen(_ProviderError(400), None)
     index = _index(engine, provider)
     await index.upsert_proposals(NOTE, [_revision()])
@@ -539,7 +539,7 @@ async def test_결정적_거절은_그_행을_포기로_남깁니다(empty: str)
 
     이 회의에는 채울 행이 둘입니다 — 후보 하나와 `empty` 가 심은 배치 하나.
     """
-    engine = create_async_engine(empty, POOL)
+    engine = create_async_engine(empty, POOL, BUDGET)
     index = _index(engine, _Rejecting())
     await index.upsert_proposals(NOTE, [_revision()])
 
@@ -551,7 +551,7 @@ async def test_결정적_거절은_그_행을_포기로_남깁니다(empty: str)
 
 async def test_포기한_행은_남은_것으로_안_셉니다(empty: str) -> None:
     """동결 판정이 이 값에 걸립니다. 안 빼면 그 회의가 영영 안 끝납니다."""
-    engine = create_async_engine(empty, POOL)
+    engine = create_async_engine(empty, POOL, BUDGET)
     index = _index(engine, _Rejecting())
     await index.upsert_proposals(NOTE, [_revision()])
 
@@ -563,7 +563,7 @@ async def test_포기한_행은_남은_것으로_안_셉니다(empty: str) -> No
 
 async def test_포기한_행을_다시_안_두드립니다(empty: str) -> None:
     """유료 호출입니다. 결정적 실패를 매 tick 되풀이하면 그대로 요금입니다."""
-    engine = create_async_engine(empty, POOL)
+    engine = create_async_engine(empty, POOL, BUDGET)
     provider = _Rejecting()
     index = _index(engine, provider)
     await index.upsert_proposals(NOTE, [_revision()])
@@ -578,7 +578,7 @@ async def test_포기한_행을_다시_안_두드립니다(empty: str) -> None:
 
 async def test_일시_실패는_포기로_안_남깁니다(empty: str) -> None:
     """429·5xx·연결은 다음 tick 이 다시 받습니다."""
-    engine = create_async_engine(empty, POOL)
+    engine = create_async_engine(empty, POOL, BUDGET)
     index = _index(engine, _Rejecting(status=429))
     await index.upsert_proposals(NOTE, [_revision()])
 
@@ -591,7 +591,7 @@ async def test_일시_실패는_포기로_안_남깁니다(empty: str) -> None:
 
 async def test_포기한_행은_커버리지를_미완으로_둡니다(units_note: str) -> None:
     """**재절단 텍스트는 절단이 달라 통과할 수 있습니다.** 커터가 전량을 자릅니다."""
-    engine = create_async_engine(units_note, POOL)
+    engine = create_async_engine(units_note, POOL, BUDGET)
     index = _index(engine, _Rejecting())
     await index.fill_embeddings(NOTE, 10)
     covered = await PgTranscriptIndex(
@@ -608,7 +608,7 @@ async def test_본문이_바뀌면_포기_표식을_지웁니다(empty: str) -> 
     초장문으로 거절당한 후보가 정상 길이로 AMEND 돼도 표식이 남아 있으면 재시도 대상에서
     영구히 빠집니다 — 그 후보는 의미 축에 영영 안 섭니다.
     """
-    engine = create_async_engine(empty, POOL)
+    engine = create_async_engine(empty, POOL, BUDGET)
     rejecting = _index(engine, _Rejecting())
     await rejecting.upsert_proposals(NOTE, [_revision()])
     await rejecting.fill_embeddings(NOTE, 10)
@@ -624,7 +624,7 @@ async def test_본문이_바뀌면_포기_표식을_지웁니다(empty: str) -> 
 
 async def test_본문이_그대로면_포기_표식을_지키습니다(empty: str) -> None:
     """같은 본문은 같은 답입니다. 표식을 지우면 매 주기 유료 호출이 다시 나갑니다."""
-    engine = create_async_engine(empty, POOL)
+    engine = create_async_engine(empty, POOL, BUDGET)
     rejecting = _index(engine, _Rejecting())
     await rejecting.upsert_proposals(NOTE, [_revision()])
     await rejecting.fill_embeddings(NOTE, 10)
@@ -659,7 +659,7 @@ class _Unauthorized:
 
 async def test_인증_실패는_피드의_인증_갈래로_올립니다(empty: str) -> None:
     """**포기가 아니라 lane 을 세울 실패입니다.** 같은 자격 증명이라 dispatch 도 곧 같은 벽입니다."""
-    engine = create_async_engine(empty, POOL)
+    engine = create_async_engine(empty, POOL, BUDGET)
     index = _index(engine, _Unauthorized())
     await index.upsert_proposals(NOTE, [_revision()])
 
@@ -670,7 +670,7 @@ async def test_인증_실패는_피드의_인증_갈래로_올립니다(empty: s
 
 async def test_인증_실패는_포기로_안_남깁니다(empty: str) -> None:
     """**키를 고치면 같은 입력이 통과합니다.** 포기로 영속화하면 그 행이 영영 안 채워집니다."""
-    engine = create_async_engine(empty, POOL)
+    engine = create_async_engine(empty, POOL, BUDGET)
     index = _index(engine, _Unauthorized())
     await index.upsert_proposals(NOTE, [_revision()])
 

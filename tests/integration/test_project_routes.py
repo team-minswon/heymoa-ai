@@ -10,7 +10,6 @@ from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.app import app_with
 from tests.doubles.assembly import _FixedRegistry
-from tests.factories.policies import POOL
 from tests.integration import test_project_analysis_runs as storage
 from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import Model
 from tests.unit.presentation import test_project_analysis as wire
@@ -39,7 +38,7 @@ async def setup(factory: Any) -> Any:
             _FixedRegistry(model),
             StaticPrompts(policies.prompt_fallbacks),
             list,
-            build_analysis_running(factory.kw["bind"], policies.database, capacity=POOL.capacity),
+            build_analysis_running(factory.kw["bind"], policies.database),
         )
         app = app_with(project_analysis=service, origins=("https://server.test",))
         async with httpx.AsyncClient(

@@ -17,7 +17,7 @@ from heymoa.infrastructure.container.lanes import live_dispatch
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.policies.loading import load_policies
-from tests.factories.policies import POOL
+from tests.factories.policies import BUDGET, POOL
 
 SETTINGS = Settings(
     database=DatabaseSettings(DATABASE_URL="postgresql+psycopg://x:y@localhost:5432/z"),
@@ -43,7 +43,7 @@ async def test_빈_discovery_tick을_반복하고_취소하면_task가_끝난다
             json={"success": True, "data": {"notes": []}, "error": None},
         )
 
-    engine = create_engine(migrated, POOL)
+    engine = create_engine(migrated, POOL, BUDGET)
     server = httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(handler))
     worker = live_dispatch(
         SETTINGS,
@@ -53,7 +53,6 @@ async def test_빈_discovery_tick을_반복하고_취소하면_task가_끝난다
         cast(ContextClassifier, object()),
         TiktokenCodec(),
         cast(Any, None),
-        database_capacity=POOL.capacity,
     )
     task = asyncio.create_task(worker.run())
     try:

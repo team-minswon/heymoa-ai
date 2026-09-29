@@ -24,7 +24,7 @@ from heymoa.infrastructure.persistence.search import (
 )
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import FakeEmbeddings
-from tests.factories.policies import POOL
+from tests.factories.policies import BUDGET, POOL
 
 EMBEDDING = load_policies().gateway.embedding
 INDEXING = load_policies().indexing
@@ -44,7 +44,7 @@ def embeddings_db(schema: str) -> Iterator[str]:
 
 @pytest.fixture
 async def factory(embeddings_db: str) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
-    engine = create_async_engine(embeddings_db, POOL)
+    engine = create_async_engine(embeddings_db, POOL, BUDGET)
     yield create_session_factory(engine)
     await engine.dispose()
 
@@ -221,7 +221,7 @@ async def test_같은_노트에_두_분석이_동시에_와도_최신이_남는�
     """
     import asyncio
 
-    engine = create_async_engine(embeddings_db, POOL)
+    engine = create_async_engine(embeddings_db, POOL, BUDGET)
     index = _indexing(create_session_factory(engine))
 
     await asyncio.gather(

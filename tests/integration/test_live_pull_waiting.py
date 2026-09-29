@@ -13,7 +13,7 @@ from heymoa.application.dto.live.dispatch import Attempt
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
 from heymoa.infrastructure.persistence.live import PgLiveProgressRepository
-from tests.factories.policies import POOL
+from tests.factories.policies import BUDGET, POOL
 
 NOTE = parse_tsid("01JAAAAAAAAAA")
 RUN_1 = parse_tsid("01JCCCCCCCCCC")
@@ -25,7 +25,7 @@ LATER = NOW + timedelta(minutes=30)
 @pytest.fixture
 async def store(migrated: str) -> AsyncIterator[PgLiveProgressRepository]:
     """대기 칸 둘(1–3, 4–6)이 30분 뒤에 다시 들 회의입니다."""
-    engine = create_engine(migrated, POOL)
+    engine = create_engine(migrated, POOL, BUDGET)
     async with engine.begin() as connection:
         await connection.execute(text("TRUNCATE live_context_attempts, live_context_progress"))
     repository = PgLiveProgressRepository(create_session_factory(engine), clock=lambda: NOW)

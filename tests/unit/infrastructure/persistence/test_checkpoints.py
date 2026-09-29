@@ -13,12 +13,13 @@ from psycopg_pool import AsyncConnectionPool
 
 from heymoa.infrastructure.config.settings import DatabaseSettings
 from heymoa.infrastructure.persistence.checkpoints import create_checkpoint_pool
+from heymoa.infrastructure.policies.loading import load_policies
 
 URL = "postgresql+psycopg://u:p@localhost/db"
 
 
 def _pool() -> AsyncConnectionPool[Any]:
-    return create_checkpoint_pool(URL, DatabaseSettings())
+    return create_checkpoint_pool(URL, DatabaseSettings(), load_policies().database)
 
 
 def _kwargs() -> dict[str, Any]:
@@ -67,3 +68,13 @@ def test_LangGraph가_요구하는_kwargs를_그대로_유지한다() -> None:
 def test_기동을_막지_않고_만든다() -> None:
     """`open=False`가 아니면 생성자가 커넥션을 열어서, DB가 늦게 뜨는 환경에서 기동이 깨집니다."""
     assert _pool().closed
+
+
+def test_크기와_수명이_checkpoint_몫에서_온다() -> None:
+    budget = load_policies().database
+    pool = _pool()
+
+    assert (pool.max_size, pool.max_lifetime) == (
+        budget.checkpoint_share,
+        budget.max_lifetime_seconds,
+    )

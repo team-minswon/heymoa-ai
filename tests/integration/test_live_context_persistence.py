@@ -13,7 +13,7 @@ from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
 from heymoa.infrastructure.persistence.live import PgLiveProgressRepository
-from tests.factories.policies import POOL
+from tests.factories.policies import BUDGET, POOL
 
 RepositoryFixture = tuple[PgLiveProgressRepository, async_sessionmaker[AsyncSession]]
 
@@ -26,7 +26,7 @@ NOW = datetime(2026, 9, 28, 9, 0, tzinfo=UTC)
 
 @pytest.fixture
 async def repository(migrated: str) -> AsyncIterator[RepositoryFixture]:
-    engine = create_engine(migrated, POOL)
+    engine = create_engine(migrated, POOL, BUDGET)
     async with engine.begin() as connection:
         await connection.execute(text("TRUNCATE live_context_attempts, live_context_progress"))
     factory = create_session_factory(engine)

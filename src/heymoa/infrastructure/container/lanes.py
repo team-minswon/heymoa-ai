@@ -122,8 +122,6 @@ def live_dispatch(
     classifier: ContextClassifier,
     tokenizer: TiktokenCodec,
     models: ModelRegistry,
-    *,
-    database_capacity: int,
 ) -> LiveDispatchWorker:
     lane = policies.lane
     remote = HttpLiveClient(server, policies.live.max_context_segments)
@@ -150,9 +148,7 @@ def live_dispatch(
         deleted_notes=PgDeletedNotes(session_factory),
         lane=lane,
         gate=lane.gate_with_relations if settings.runtime.live_relations_enabled else lane.gate,
-        max_concurrency=_pool_capped(
-            "실시간", lane.max_concurrency, policies.database, database_capacity
-        ),
+        max_concurrency=_share_capped("실시간", lane.max_concurrency, policies.database.live_share),
         context_lines=policies.live.max_context_segments,
         relations=_relations(settings, policies, server, progress, index, models, judge),
     )
@@ -285,6 +281,9 @@ def deleted_note_sweep(engine: AsyncEngine) -> DeletedNoteSweepWorker:
 
 logger = logging.getLogger(__name__)
 
+_CONNECTIONS_PER_RUN = 2
+"""잠금을 쥐는 실행 하나가 쓰는 연결 수입니다. 잠금 하나와 그 안의 쓰기 하나입니다."""
+
 
 def build_chat(
     settings: Settings,
@@ -311,25 +310,25 @@ def build_chat(
     return ChatMessageService(runner, PgTurnLock(engine))
 
 
-def _pool_capped(lane: str, configured: int, pool: DatabasePolicy, capacity: int) -> int:
-    """**설정이 풀의 몫보다 크면 상한이 아무것도 안 막습니다.**
+def _share_capped(lane: str, configured: int, share: int) -> int:
+    """**설정이 연결 몫보다 크면 상한이 아무것도 안 막습니다.**
 
     회의들이 lock 으로 풀을 다 먹고, 그 다음 원장 쓰기가 커넥션을 기다리는데 그 쓰기가
     끝나야 lock 이 풀립니다. 설정을 믿지 않고 여기서 자릅니다.
 
     **하한이 하나입니다.** 자르기가 lane 을 세우면 안 됩니다 — 상한이 0 이면 첫 회의가
-    limiter 에서 영원히 기다려 tick 이 끝나지 않습니다. 풀이 회의 하나도 못 감당하는
-    것은 풀 설정의 문제이고, 그쪽은 커넥션 대기로 드러납니다.
+    limiter 에서 영원히 기다려 tick 이 끝나지 않습니다. 몫이 회의 하나도 못 감당하는
+    것은 정책의 문제이고, 그쪽은 커넥션 대기로 드러납니다.
     """
-    safe = max(1, capacity // pool.live_pool_share)
+    safe = max(1, share // _CONNECTIONS_PER_RUN)
     if configured <= safe:
         return configured
     logger.warning(
-        "%s 동시 실행 상한을 커넥션 풀에 맞춰 낮춥니다: configured=%d capped=%d pool=%d",
+        "%s 동시 실행 상한을 연결 몫에 맞춰 낮춥니다: configured=%d capped=%d share=%d",
         lane,
         configured,
         safe,
-        capacity,
+        share,
     )
     return safe
 
@@ -425,13 +424,9 @@ def build_project_analysis(
     )
 
 
-def build_analysis_running(
-    engine: AsyncEngine, pool: DatabasePolicy, *, capacity: int
-) -> LimitedSingleFlight:
-    if capacity < 2:
-        raise ValueError("분석 잠금과 상태 저장에는 DB 연결이 최소 두 개 필요합니다")
+def build_analysis_running(engine: AsyncEngine, pool: DatabasePolicy) -> LimitedSingleFlight:
     return LimitedSingleFlight(
         PgSingleFlight(engine),
-        max(1, capacity // pool.analysis_pool_share),
+        max(1, pool.analysis_share // _CONNECTIONS_PER_RUN),
         AnalysisCapacityObserver().report_claim,
     )

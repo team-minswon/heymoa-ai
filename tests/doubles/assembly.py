@@ -48,7 +48,7 @@ from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.presentation.app import create_app
 from heymoa.presentation.schemas.events import entry_of
 from heymoa.presentation.services import Services
-from tests.factories.policies import POOL
+from tests.factories.policies import BUDGET, POOL
 
 __all__ = [
     "SERVER_ORIGIN",
@@ -126,8 +126,8 @@ async def assembled(
 
     턴 스트림은 대역이 아닙니다 — server 가 읽는 모양이 계약이라 실제 Valkey 에 씁니다.
     """
-    engine = create_engine(database_url, POOL)
-    pool = create_checkpoint_pool(database_url, POOL)
+    engine = create_engine(database_url, POOL, BUDGET)
+    pool = create_checkpoint_pool(database_url, POOL, BUDGET)
     stream = valkey.Redis.from_url(valkey_url, decode_responses=True)
     client = httpx.AsyncClient(
         base_url=SERVER_ORIGIN,
@@ -185,9 +185,7 @@ def _services(
         checkpointer=checkpointer,
         tracing=list,
     )
-    analysis_running = build_analysis_running(
-        engine, load_policies().database, capacity=POOL.capacity
-    )
+    analysis_running = build_analysis_running(engine, load_policies().database)
     return Services(
         meeting_analysis=build_meeting_analysis(
             load_policies(),

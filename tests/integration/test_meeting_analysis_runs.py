@@ -30,7 +30,7 @@ from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
 from heymoa.infrastructure.agent.analysis.meeting_output import RelationOutput
 from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
 from heymoa.infrastructure.persistence.meeting_analysis import MeetingRunRecord, PgMeetingRuns
-from tests.factories.policies import POOL
+from tests.factories.policies import BUDGET, POOL
 from tests.unit.application.meeting_analysis import conftest as base
 
 # 행 잠금·연결 오류 주입·정리 범위를 같은 DB fixture로 유지하려고 저장 경계 검증을 함께 둡니다.
@@ -40,7 +40,7 @@ OWNER = Tsid(901)
 
 @pytest.fixture
 async def factory(schema: str) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
-    engine = create_engine(schema, POOL)
+    engine = create_engine(schema, POOL, BUDGET)
     sessions = create_session_factory(engine)
     try:
         yield sessions

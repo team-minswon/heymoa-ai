@@ -39,12 +39,11 @@ def _gate(*, relations: bool) -> tuple[int, timedelta]:
     worker = live_dispatch(
         settings,
         POLICIES,
-        create_engine(settings.database.url, settings.database),
+        create_engine(settings.database.url, settings.database, POLICIES.database),
         httpx.AsyncClient(),
         cast(Any, None),
         cast(Any, None),
         cast(Any, None),
-        database_capacity=settings.database.capacity,
     )
     deps = cast(Any, worker)._service._deps
     return deps.token_threshold, deps.time_threshold

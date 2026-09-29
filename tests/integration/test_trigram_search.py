@@ -15,7 +15,7 @@ from heymoa.domain.value_objects.search import NoteScope
 from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
 from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.search import PgTrigramSearch
-from tests.factories.policies import POOL
+from tests.factories.policies import BUDGET, POOL
 
 NOTE_ID = "0NOTE00000001"
 OTHER_NOTE = "0NOTE00000002"
@@ -51,7 +51,7 @@ def seeded(schema: str) -> Iterator[str]:
 
 @pytest.fixture
 async def lane(seeded: str) -> AsyncIterator[PgTrigramSearch]:
-    engine = create_async_engine(seeded, POOL)
+    engine = create_async_engine(seeded, POOL, BUDGET)
     yield PgTrigramSearch(create_session_factory(engine), THRESHOLD)
     await engine.dispose()
 
@@ -84,7 +84,7 @@ async def test_올린_조각에_키워드_축을_달아_준다(lane: PgTrigramSe
 
 async def test_문턱을_올린_레인은_같은_풀에서도_따로_판정한다(seeded: str) -> None:
     """느슨한 레인이 먼저 돌아도 엄한 레인이 그 문턱을 물려받으면 안 됩니다."""
-    engine = create_async_engine(seeded, POOL)
+    engine = create_async_engine(seeded, POOL, BUDGET)
     factory = create_session_factory(engine)
     loose = PgTrigramSearch(factory, THRESHOLD)
     strict = PgTrigramSearch(factory, 0.9)

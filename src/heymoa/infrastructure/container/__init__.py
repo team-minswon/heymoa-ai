@@ -131,16 +131,26 @@ async def container(
     policy = policies or load_policies(resolved.runtime.policy_manifest_path)
     # 로그 설정은 여기서 하지 않습니다. 이 함수는 lifespan에서 열리는데 그때는 uvicorn이
     # 이미 기동 로그를 찍었습니다. 진입점이 import 시점에 겁니다 (`presentation/app.py`).
-    engine = create_engine(resolved.database.url, resolved.database, echo=resolved.database.echo)
-    pool = create_checkpoint_pool(resolved.database.url, resolved.database)
+    budget = policy.database
+    engine = create_engine(
+        resolved.database.url, resolved.database, budget, echo=resolved.database.echo
+    )
+    pool = create_checkpoint_pool(resolved.database.url, resolved.database, budget)
     logger.info(
-        "DB 풀 설정: sql_size=%d sql_overflow=%d sql_timeout_seconds=%s "
-        "checkpoint_min=%d checkpoint_max=%d checkpoint_timeout_seconds=%s",
-        resolved.database.pool_size,
-        resolved.database.max_overflow,
+        "DB 연결 예산: per_task=%d live=%d analysis=%d chat=%d background=%d checkpoint=%d "
+        "task_max=%d sql_max=%d minimum_idle=%d max_lifetime_seconds=%s sql_timeout_seconds=%s "
+        "checkpoint_timeout_seconds=%s",
+        budget.max_connections_per_task,
+        budget.live_share,
+        budget.analysis_share,
+        budget.chat_share,
+        budget.background_share,
+        budget.checkpoint_share,
+        budget.engine_connections + budget.checkpoint_share,
+        budget.engine_connections,
+        budget.minimum_idle,
+        budget.max_lifetime_seconds,
         resolved.database.pool_timeout_seconds,
-        resolved.database.checkpoint_pool_min_size,
-        resolved.database.checkpoint_pool_max_size,
         resolved.database.checkpoint_pool_timeout_seconds,
     )
     logger.info(
@@ -184,7 +194,6 @@ async def container(
                 assembled.context_classifier,
                 tokenizer,
                 models,
-                database_capacity=resolved.database.capacity,
             ),
         )
         indexer = _start_live_dispatch(
@@ -313,9 +322,7 @@ def assemble(
     index = build_index(settings, policies, engine)
     # 하나를 만들어 둘에 같이 넘깁니다. Langfuse 연결이 한 벌이어야 합니다.
     tracing = observability.build_callback_factory(settings.observability)
-    analysis_running = build_analysis_running(
-        engine, policies.database, capacity=settings.database.capacity
-    )
+    analysis_running = build_analysis_running(engine, policies.database)
     return Container(
         settings=settings,
         meeting_analysis=build_meeting_analysis(

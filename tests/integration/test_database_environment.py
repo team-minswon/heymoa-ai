@@ -1,3 +1,4 @@
+import dataclasses
 import socket
 from contextlib import AsyncExitStack
 from typing import Any, cast
@@ -29,11 +30,7 @@ from heymoa.infrastructure.policies.loading import load_policies
 def database_environment(monkeypatch: pytest.MonkeyPatch, database_url: str) -> DatabaseSettings:
     values = {
         "DATABASE_URL": database_url,
-        "DB_POOL_SIZE": "1",
-        "DB_MAX_OVERFLOW": "1",
         "DB_POOL_TIMEOUT_SECONDS": "0.1",
-        "DB_CHECKPOINT_POOL_MIN_SIZE": "0",
-        "DB_CHECKPOINT_POOL_MAX_SIZE": "1",
         "DB_CHECKPOINT_POOL_TIMEOUT_SECONDS": "0.1",
         "DB_CHECKPOINT_KEEPALIVES_IDLE_SECONDS": "42",
         "DB_CHECKPOINT_KEEPALIVES_INTERVAL_SECONDS": "7",
@@ -45,32 +42,49 @@ def database_environment(monkeypatch: pytest.MonkeyPatch, database_url: str) -> 
     return DatabaseSettings()
 
 
-async def test_환경변수의_풀_크기와_대기시간이_실제_PG_대여에_적용됩니다(
+SMALL = load_policies().database.model_copy(
+    update={
+        "live_share": 1,
+        "analysis_share": 2,
+        "chat_share": 1,
+        "background_share": 1,
+        "checkpoint_share": 1,
+        "minimum_idle": 1,
+    }
+)
+"""일반 풀 다섯·checkpoint 하나짜리 예산입니다. 몫마다 정책이 받는 가장 작은 값입니다."""
+
+
+async def test_정책의_연결_몫과_환경변수의_대기시간이_실제_PG_대여에_적용됩니다(
     database_environment: DatabaseSettings,
 ) -> None:
     settings = database_environment
-    engine = create_engine(settings.url, settings)
-    checkpoint = create_checkpoint_pool(settings.url, settings)
+    engine = create_engine(settings.url, settings, SMALL)
+    checkpoint = create_checkpoint_pool(settings.url, settings, SMALL)
     try:
         await checkpoint.open()
         with anyio.fail_after(2):
             async with AsyncExitStack() as stack:
-                first = await stack.enter_async_context(engine.connect())
-                second = await stack.enter_async_context(engine.connect())
-                third = await stack.enter_async_context(checkpoint.connection())
-                row = await (await third.execute("SELECT pg_backend_pid() AS pid")).fetchone()
+                connections = [
+                    await stack.enter_async_context(engine.connect())
+                    for _ in range(SMALL.engine_connections)
+                ]
+                last = await stack.enter_async_context(checkpoint.connection())
+                row = await (await last.execute("SELECT pg_backend_pid() AS pid")).fetchone()
                 pids = {
-                    await first.scalar(text("SELECT pg_backend_pid()")),
-                    await second.scalar(text("SELECT pg_backend_pid()")),
+                    *[
+                        await connection.scalar(text("SELECT pg_backend_pid()"))
+                        for connection in connections
+                    ],
                     row["pid"],
                 }
-                assert len(pids) == 3
+                assert len(pids) == SMALL.engine_connections + 1
                 with pytest.raises(SqlTimeout):
                     async with engine.connect():
-                        pytest.fail("환경설정의 일반 풀 크기를 넘었습니다")
+                        pytest.fail("정책의 일반 풀 몫을 넘었습니다")
                 with pytest.raises(PoolTimeout):
                     async with checkpoint.connection():
-                        pytest.fail("환경설정의 checkpoint 풀 크기를 넘었습니다")
+                        pytest.fail("정책의 checkpoint 몫을 넘었습니다")
     finally:
         await checkpoint.close()
         await engine.dispose()
@@ -105,7 +119,7 @@ async def test_checkpoint_환경설정이_실제_클라이언트_TCP_소켓에_�
 ) -> None:
     monkeypatch.setenv("DB_CHECKPOINT_KEEPALIVES", str(enabled))
     settings = DatabaseSettings()
-    pool = create_checkpoint_pool(settings.url, settings)
+    pool = create_checkpoint_pool(settings.url, settings, SMALL)
     try:
         await pool.open()
         async with pool.connection() as connection:
@@ -125,22 +139,22 @@ async def test_checkpoint_환경설정이_실제_클라이언트_TCP_소켓에_�
         await pool.close()
 
 
-async def test_조립은_환경변수의_연결수를_회의와_프로젝트의_공유_실행에_적용합니다(
+async def test_조립은_정책의_분석_몫을_회의와_프로젝트의_공유_실행에_적용합니다(
     database_environment: DatabaseSettings,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     for name, value in {
-        "DB_POOL_SIZE": "3",
-        "DB_MAX_OVERFLOW": "3",
         "LLM_API_KEY": "test",
         "GATEWAY_BASE_URL": "http://gateway.test",
         "SERVER_BASE_URL": "http://server.test",
         "INTERNAL_API_TOKEN": "test",
     }.items():
         monkeypatch.setenv(name, value)
-    settings, policies = Settings.from_env(), load_policies()
-    engine = create_engine(settings.database.url, settings.database)
-    checkpoint = create_checkpoint_pool(settings.database.url, settings.database)
+    settings = Settings.from_env()
+    two_analyses = SMALL.model_copy(update={"analysis_share": 4})
+    policies = dataclasses.replace(load_policies(), database=two_analyses)
+    engine = create_engine(settings.database.url, settings.database, two_analyses)
+    checkpoint = create_checkpoint_pool(settings.database.url, settings.database, two_analyses)
     stream = valkey.Redis()
     release, ready = anyio.Event(), anyio.Event()
     decisions: list[bool] = []

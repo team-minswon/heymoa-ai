@@ -31,7 +31,7 @@ from heymoa.infrastructure.persistence.search import (
 )
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.evaluation.execution import require_api_key
-from tests.factories.policies import POOL
+from tests.factories.policies import BUDGET, POOL
 
 CASES: dict[str, Any] = json.loads(
     (Path(__file__).parent / "cases" / "mixed-workspace.json").read_text(encoding="utf-8")
@@ -94,7 +94,7 @@ def _notes(ranked: list[RetrievedHit]) -> list[str]:
 
 async def _embed_and_search(database_url: str) -> _Ranked:
     settings = Settings.from_env()
-    engine = create_engine(database_url, POOL)
+    engine = create_engine(database_url, POOL, BUDGET)
     try:
         # 진짜 text-embedding-3-small입니다. 여기 말고는 검색 품질을 재는 곳이 없습니다.
         gateway = load_policies().gateway

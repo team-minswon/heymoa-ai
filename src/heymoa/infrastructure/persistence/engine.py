@@ -13,28 +13,39 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlalchemy.orm import DeclarativeBase
 
+from heymoa.application.policies.runtime import DatabasePolicy
 from heymoa.infrastructure.config.settings import DatabaseSettings
 
-__all__ = ["Base", "create_engine", "create_session_factory", "psycopg_url"]
+__all__ = [
+    "Base",
+    "create_engine",
+    "create_session_factory",
+    "psycopg_url",
+]
 
 
 class Base(DeclarativeBase):
     """자체 테이블의 공통 조상입니다. checkpoint 테이블은 checkpointer가 직접 만듭니다."""
 
 
-def create_engine(url: str, pool: DatabaseSettings, *, echo: bool = False) -> AsyncEngine:
+def create_engine(
+    url: str, settings: DatabaseSettings, budget: DatabasePolicy, *, echo: bool = False
+) -> AsyncEngine:
     """커넥션을 즉시 열지 않습니다. 기동이 DB 상태에 안 묶입니다.
 
-    풀 크기를 환경설정에서 받습니다. 실시간 lane 의 동시 실행 상한이 이 값에서 나오는데,
-    라이브러리 기본값에 기대면 그쪽이 바뀔 때 상한이 조용히 무의미해집니다.
+    풀의 최대 연결은 정책의 일반 풀 몫 합입니다. `minimum_idle` 까지만 쉬는 동안 붙들고, 넘는
+    연결은 반납할 때 닫습니다. SQLAlchemy 에는 유휴 시간으로 닫는 설정이 없어서 붙든 연결은
+    `max_lifetime_seconds` 를 넘긴 뒤 다음 대여 때 갈아끼웁니다.
     """
+    idle = min(budget.minimum_idle, budget.engine_connections)
     return create_async_engine(
         url,
         echo=echo,
         pool_pre_ping=True,
-        pool_size=pool.pool_size,
-        max_overflow=pool.max_overflow,
-        pool_timeout=pool.pool_timeout_seconds,
+        pool_size=idle,
+        max_overflow=budget.engine_connections - idle,
+        pool_timeout=settings.pool_timeout_seconds,
+        pool_recycle=budget.max_lifetime_seconds,
     )
 
 

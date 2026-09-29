@@ -15,7 +15,7 @@ from heymoa.infrastructure.persistence.live.rows import (
     LiveContextAttemptRecord,
     LiveContextProgressRecord,
 )
-from tests.factories.policies import POOL
+from tests.factories.policies import BUDGET, POOL
 
 NOTE = str(Tsid(93001))
 OTHER = str(Tsid(93002))
@@ -23,7 +23,7 @@ OTHER = str(Tsid(93002))
 
 @pytest.fixture
 async def factory(schema: str) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
-    engine = create_engine(schema, POOL)
+    engine = create_engine(schema, POOL, BUDGET)
     sessions = create_session_factory(engine)
     try:
         yield sessions

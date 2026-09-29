@@ -51,7 +51,7 @@ from heymoa.infrastructure.persistence.search.units import PgTranscriptUnits
 from heymoa.infrastructure.policies.live import configured_model_version
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.live_progress import FakeLiveProgressRepository
-from tests.factories.policies import POOL
+from tests.factories.policies import BUDGET, POOL
 from tests.replay import lane
 from tests.replay.cli import LiveUsage
 from tests.replay.session import Utterance
@@ -245,7 +245,7 @@ async def _run(arm_name: str, limit: int | None, concurrency: int) -> None:
     embeddings = build_embeddings(
         policies.gateway.embedding, api_key, settings.base_url, policies.gateway.allowed_providers
     )
-    engine = create_engine(DatabaseSettings().url, POOL)
+    engine = create_engine(DatabaseSettings().url, POOL, BUDGET)
     sessions = create_session_factory(engine)
     index = PgProposalIndex(sessions, embeddings, policies.indexing.revival_batches)
     usage = LiveUsage()

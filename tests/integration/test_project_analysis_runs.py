@@ -24,7 +24,7 @@ from heymoa.application.policies.callback import CallbackTarget
 from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
 from heymoa.infrastructure.persistence.project_analysis import PgProjectRuns, ProjectRunRecord
 from heymoa.infrastructure.persistence.project_archive import input_version
-from tests.factories.policies import POOL
+from tests.factories.policies import BUDGET, POOL
 from tests.unit.application.project_analysis import test_references as references
 
 snapshot = references.snapshot
@@ -34,7 +34,7 @@ OWNER = Tsid(901)
 
 @pytest.fixture
 async def factory(schema: str) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
-    engine = create_engine(schema, POOL)
+    engine = create_engine(schema, POOL, BUDGET)
     sessions = create_session_factory(engine)
     try:
         yield sessions

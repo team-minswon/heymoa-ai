@@ -12,12 +12,18 @@ gateway:
     timeout_seconds: 20
 
 database:
-  # 실시간 lane 이 가져갈 몫의 역수입니다. 조립이 이 몫으로 동시 실행 상한을 자릅니다.
-  live_pool_share: 3
-  analysis_pool_share: 3
+  # 태스크 하나의 연결 예산입니다(HikariCP 의 maximumPoolSize). 몫의 합이 넘으면 기동이 막힙니다.
+  max_connections_per_task: 20
+  live_share: 8        # 회의 넷 × (잠금 + 원장 쓰기)
+  analysis_share: 6    # 회의·프로젝트 분석 셋 × (잠금 + 상태 쓰기)
+  chat_share: 2
+  background_share: 2  # 색인 작업·지운 노트 청소·큐 소비
+  checkpoint_share: 2
+  minimum_idle: 4
+  max_lifetime_seconds: 1800
 
 live:
-  # **일부러 풀 몫보다 큽니다.** 조립이 커넥션 풀에 맞춰 자르는지를 짝이 여기서 봅니다.
+  # **일부러 풀 몫보다 큽니다.** 조립이 연결 몫에 맞춰 자르는지를 짝이 여기서 봅니다.
   # 설정을 믿고 안 자르면 회의들이 lock 으로 풀을 다 먹고 lane 이 멈춥니다.
   max_concurrency: 99
   # 배치 게이트 두 벌입니다. 조립이 LIVE_RELATIONS_ENABLED 로 하나를 고릅니다(ADR 2026-09-29).
