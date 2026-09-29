@@ -117,6 +117,8 @@ class MeetingExecution:
             return run, True
 
     async def _generate(self, job: MeetingAnalysisJob, requested_at: datetime | None) -> MeetingRun:
+        """준비를 기다린 뒤에 실행 소유자를 세웁니다. 기다리는 동안은 누구의 실행도 아닙니다."""
+        failure = await self._generation.find_failure(job)
         owner = self._identifier()
         run = await self._runs.start(job.run_id, owner)
         logger.info(
@@ -124,7 +126,7 @@ class MeetingExecution:
             run.run_id,
             _elapsed_ms(requested_at, self._clock()) if requested_at else "-",
         )
-        async with aclosing(self._generation.generate(job)) as outcomes:
+        async with aclosing(self._generation.generate_regions(job, failure)) as outcomes:
             async for region, outcome in outcomes:
                 run = await self._runs.save_region(run.run_id, owner, region, outcome)
         # 생성 스트림이 일찍 끝나도 누락을 성공으로 읽지 않습니다.

@@ -99,8 +99,8 @@ class ProjectCandidatePolicy(BaseModel):
 class ReadinessWaitPolicy(BaseModel):
     """회의 뒤 분석이 AI 진행 기록을 요청의 종료 경계까지 기다리는 상한과 다시 보는 간격입니다.
 
-    목표는 요청에 실린 최종 경계이고 상한은 lane 이 막혔을 때 끝내는 안전장치입니다. 이 대기도 한 판 기한
-    (`run_timeout_seconds`) 안에 듭니다.
+    목표는 요청에 실린 최종 경계이고 상한은 lane 이 막혔을 때 끝내는 안전장치입니다. 이 대기는 실행
+    소유자를 세우기 전에 돌고, 한 판 기한(`run_timeout_seconds`)과 같은 상한으로 따로 끊습니다.
     """
 
     model_config = ConfigDict(frozen=True)

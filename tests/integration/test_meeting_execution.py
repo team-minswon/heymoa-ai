@@ -49,8 +49,11 @@ class Generation:
         self.release: anyio.Event | None = None
         self.closed = False
 
-    async def generate(
-        self, job: MeetingAnalysisJob
+    async def find_failure(self, job: MeetingAnalysisJob) -> RegionFailure | None:
+        return None
+
+    async def generate_regions(
+        self, job: MeetingAnalysisJob, failure: RegionFailure | None
     ) -> AsyncGenerator[
         tuple[AnalysisRegion, RegionSuccess[RelationResult | EvaluationResult] | RegionFailure]
     ]:
