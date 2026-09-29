@@ -12,7 +12,7 @@ EVENTS_ON = LANE.model_copy(update={"consume_events": True})
 
 
 def _segment(sequence: int) -> CommittedSegment:
-    return CommittedSegment(SEGMENT, sequence, "가" * 150, NOW)
+    return CommittedSegment(SEGMENT, sequence, FULL_LINE, NOW)
 
 
 def _stream_service(

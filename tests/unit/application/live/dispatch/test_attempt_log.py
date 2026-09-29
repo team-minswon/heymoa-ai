@@ -392,7 +392,7 @@ async def test_물음_바로_뒤의_대답을_옮긴_새_명제는_보내기_전
     runs = _ScriptedRuns(snapshots=[_asked_snapshot()], applies=[ApplyResult(ApplyStatus.APPLIED)])
     source = FakeLiveSource(
         (MeetingDiscovery(NOTE, False, 2, None),),
-        {NOTE: SegmentPage(NOTE, False, None, (CommittedSegment(SEGMENT, 2, "가" * 150, NOW),))},
+        {NOTE: SegmentPage(NOTE, False, None, (CommittedSegment(SEGMENT, 2, FULL_LINE, NOW),))},
     )
     repository = FakeLiveProgressRepository({NOTE: LiveProgress(NOTE, 1, None)})
 

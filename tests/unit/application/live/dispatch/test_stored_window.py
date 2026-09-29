@@ -25,7 +25,7 @@ async def _tick(units: _RecordingUnits) -> tuple[_ScriptedRuns, FakeContextClass
     classifier = FakeContextClassifier(_result())
     source = FakeLiveSource(
         (MeetingDiscovery(NOTE, False, 4, None),),
-        {NOTE: SegmentPage(NOTE, False, None, (CommittedSegment(SEGMENT, 4, "가" * 150, NOW),))},
+        {NOTE: SegmentPage(NOTE, False, None, (CommittedSegment(SEGMENT, 4, FULL_LINE, NOW),))},
     )
     repository = FakeLiveProgressRepository({NOTE: LiveProgress(NOTE, 3, None)})
     await _service(
