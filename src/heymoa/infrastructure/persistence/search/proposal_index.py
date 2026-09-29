@@ -15,6 +15,7 @@ from heymoa.application.interfaces.proposal_index import (
     EmbeddingFill,
     IndexedProposal,
     ProposalIndex,
+    RelatedProbe,
     ShortlistIndex,
     ShortlistProbe,
 )
@@ -136,6 +137,26 @@ _MEASURE = text(
 검색이고, 그것은 `transcripts` tool 의 경로입니다.
 """
 
+_MEASURE_RELATED = text(
+    """
+    SELECT probes.ordinal,
+           candidate.candidate_id,
+           similarity(candidate.content, probes.query_text) AS surface,
+           CASE WHEN candidate.embedding IS NULL OR source.embedding IS NULL THEN NULL
+                ELSE 1 - (candidate.embedding <=> source.embedding) END AS semantic
+    FROM unnest(CAST(:ids AS text[]), CAST(:texts AS text[]))
+         WITH ORDINALITY AS probes(source_id, query_text, ordinal)
+    LEFT JOIN candidate_index AS source
+           ON source.candidate_id = probes.source_id AND source.note_id = :note_id
+    JOIN candidate_index AS candidate ON candidate.note_id = :note_id
+    ORDER BY probes.ordinal
+    """
+)
+"""명제 여럿의 검색 축을 한 질의로 잽니다. 의미 축은 그 명제의 저장된 임베딩으로 잽니다.
+
+`_MEASURE` 처럼 회의 하나로 좁힌 전수 계산입니다. 질의 수 × 회의 명제 수 행이 나옵니다.
+"""
+
 
 class PgProposalIndex(ProposalIndex, ShortlistIndex):
     def __init__(
@@ -167,6 +188,29 @@ class PgProposalIndex(ProposalIndex, ShortlistIndex):
             )
             for proposal_id, surface, semantic, revival_place in rows
         )
+
+    async def measure_related(
+        self, note_id: Tsid, probes: Sequence[RelatedProbe]
+    ) -> tuple[tuple[IndexedProposal, ...], ...]:
+        if not probes:
+            return ()
+        params = {
+            "note_id": str(note_id),
+            "ids": [str(probe.proposal_id) for probe in probes],
+            "texts": [probe.text for probe in probes],
+        }
+        async with self._session_factory() as session:
+            rows = (await session.execute(_MEASURE_RELATED, params)).all()
+        measured: list[list[IndexedProposal]] = [[] for _ in probes]
+        for ordinal, proposal_id, surface, semantic in rows:
+            measured[int(ordinal) - 1].append(
+                IndexedProposal(
+                    proposal_id=parse_tsid(proposal_id),
+                    surface=float(surface),
+                    semantic=None if semantic is None else float(semantic),
+                )
+            )
+        return tuple(tuple(axes) for axes in measured)
 
     async def upsert_proposals(self, note_id: Tsid, proposals: Sequence[Proposal]) -> None:
         """새 명제와 판이 오른 명제만 씁니다. 판이 같으면 본문·상태도 같습니다.

@@ -9,6 +9,7 @@ __all__ = [
     "ProposalIndex",
     "EmbeddingFill",
     "IndexedProposal",
+    "RelatedProbe",
     "ShortlistIndex",
     "ShortlistProbe",
 ]
@@ -66,6 +67,15 @@ class ShortlistProbe:
 
 
 @dataclass(frozen=True, slots=True)
+class RelatedProbe:
+    """관계를 물을 명제 하나의 질의입니다."""
+
+    proposal_id: Tsid
+    text: str
+    """표면형 축의 질의입니다. 명제 본문과 그 근거 발화입니다."""
+
+
+@dataclass(frozen=True, slots=True)
 class IndexedProposal:
     """색인이 이 명제에 대해 잰 값입니다. 순위와 RRF 는 부르는 쪽이 냅니다."""
 
@@ -89,4 +99,14 @@ class ShortlistIndex(ABC):
         cycle 안에서 도는 자리라 회의 수에 상관없이 왕복이 하나여야 합니다.
 
         색인이 모르는 명제는 안 실립니다. 그 명제는 검색 축 없이 순위에 섭니다.
+        """
+
+    @abstractmethod
+    async def measure_related(
+        self, note_id: Tsid, probes: Sequence[RelatedProbe]
+    ) -> tuple[tuple[IndexedProposal, ...], ...]:
+        """명제마다 이 회의 명제의 검색 축을 잽니다. **질의 수와 관계없이 질의 하나입니다.**
+
+        결과는 `probes` 순서입니다. 의미 축은 그 명제가 색인에 가진 임베딩으로 재므로 임베딩을
+        새로 사지 않고, 아직 없으면 의미 축 없이 섭니다. 되살리기 축은 재지 않습니다.
         """

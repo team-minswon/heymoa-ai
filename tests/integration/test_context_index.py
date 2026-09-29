@@ -18,6 +18,7 @@ from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.errors import LiveAuthError
 from heymoa.application.interfaces.proposal_index import (
     EmbeddingFill,
+    RelatedProbe,
     ShortlistProbe,
 )
 from heymoa.domain.value_objects.proposal import ProposalKind
@@ -243,6 +244,52 @@ async def test_다른_회의의_후보는_안_섞입니다(index: PgProposalInde
     await index.upsert_proposals(other_note, [_revision()])
 
     assert await index.measure_axes(ShortlistProbe(NOTE, "배포", None)) == ()
+
+
+async def test_관계_질의는_질의마다_따로_잽니다(index: PgProposalIndex) -> None:
+    other = parse_tsid("0K9GVJT2C4Q2D")
+    await index.upsert_proposals(
+        NOTE,
+        [
+            _revision(content="금요일에 배포한다"),
+            replace(_revision(content="회의실을 옮긴다"), id=other),
+        ],
+    )
+
+    measured = await index.measure_related(
+        NOTE, [RelatedProbe(CANDIDATE, "회의실을 옮긴다"), RelatedProbe(other, "금요일에 배포")]
+    )
+    best = [max(axes, key=lambda item: item.surface).proposal_id for axes in measured]
+
+    assert best == [other, CANDIDATE]
+
+
+async def test_관계_질의의_의미_축은_그_명제의_임베딩으로_잽니다(index: PgProposalIndex) -> None:
+    await index.upsert_proposals(NOTE, [_revision()])
+    await index.fill_embeddings(NOTE, 10)
+
+    measured = await index.measure_related(NOTE, [RelatedProbe(CANDIDATE, "배포")])
+
+    assert measured[0][0].semantic is not None
+
+
+async def test_관계_질의의_명제가_색인에_없으면_의미_축_없이_섭니다(
+    index: PgProposalIndex,
+) -> None:
+    await index.upsert_proposals(NOTE, [_revision()])
+    await index.fill_embeddings(NOTE, 10)
+
+    measured = await index.measure_related(
+        NOTE, [RelatedProbe(parse_tsid("0K9GVJT2C4Q2E"), "배포")]
+    )
+
+    assert [item.semantic for item in measured[0]] == [None]
+
+
+async def test_관계_질의는_다른_회의의_명제를_안_섞습니다(index: PgProposalIndex) -> None:
+    await index.upsert_proposals(parse_tsid("0K9GVJT2C4Q2E"), [_revision()])
+
+    assert await index.measure_related(NOTE, [RelatedProbe(CANDIDATE, "배포")]) == ((),)
 
 
 async def test_한_페이지에_온_두_revision도_최신이_섭니다(
