@@ -211,6 +211,7 @@ class SqsConsumer:
                 type(error).__name__,
                 failure_where(error),
             )
+            self._observer.report_handler_failure(self._queue_name, type(error).__name__)
             return "failed"
         if done is False:
             logger.info(

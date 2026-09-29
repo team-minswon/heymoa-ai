@@ -658,3 +658,19 @@ async def test_지우기가_시간을_넘기면_WARNING_을_남깁니다(
                 await _until(lambda: "시간을 넘겨" in caplog.text)
     finally:
         release.set()
+
+
+async def test_처리_실패를_오류_유형과_함께_셉니다() -> None:
+    """남긴 이유가 `failed` 하나로 뭉치면 무엇이 DLQ 로 가고 있는지 지표로 못 가립니다."""
+    client = FakeSqs(_body("a"))
+    handler = Handler(a=RuntimeError("callback 실패"))
+    handler.gate("a").set()
+    metrics = Metrics()
+
+    async with running(client, handler, LimitedSingleFlight(2), observer=metrics.observer):
+        await _until(lambda: metrics.sums("heymoa.queue.handler_failure"))
+
+    assert metrics.sums("heymoa.queue.handler_failure") == {
+        (("error_type", "RuntimeError"), ("queue", "heymoa-meeting-analysis")): 1
+    }
+

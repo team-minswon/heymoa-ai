@@ -17,6 +17,7 @@ class QueueConsumerObserver:
         self._messages = meter.create_counter("heymoa.queue.message")
         self._duration = meter.create_histogram("heymoa.queue.message.duration", unit="s")
         self._receive_failures = meter.create_counter("heymoa.queue.receive_failure")
+        self._handler_failures = meter.create_counter("heymoa.queue.handler_failure")
 
     def report_message(self, queue: str, outcome: str, reason: str) -> None:
         self._messages.add(1, {"queue": queue, "outcome": outcome, "reason": reason})
@@ -26,3 +27,7 @@ class QueueConsumerObserver:
 
     def report_receive_failure(self, queue: str, error_type: str) -> None:
         self._receive_failures.add(1, {"queue": queue, "error_type": error_type})
+
+    def report_handler_failure(self, queue: str, error_type: str) -> None:
+        """처리기가 예외로 끝나 남긴 메시지입니다. 메시지 지표의 `kept`·`failed` 를 오류 유형으로 가릅니다."""
+        self._handler_failures.add(1, {"queue": queue, "error_type": error_type})
