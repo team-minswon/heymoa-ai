@@ -1,7 +1,6 @@
 import json
 from dataclasses import replace
 from typing import Any, cast
-from unittest.mock import Mock
 
 import pytest
 from langchain.tools import ToolRuntime
@@ -13,16 +12,14 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeReader,
 )
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
-from heymoa.application.interfaces.transcript_search import TranscriptSearch
 from heymoa.application.policies.knowledge_graph import KnowledgeGraphPolicy
 from heymoa.application.services.chat_references import KnowledgeHandle
 from heymoa.application.services.knowledge_graph import GraphRetriever
 from heymoa.infrastructure.runtime import AgentContext
-from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.knowledge_graph import build_traverse
 from heymoa.infrastructure.tools.project_knowledge import build_detail
 from tests.factories.chat import context
-from tests.factories.policies import RENDERING, transport
+from tests.factories.policies import RENDERING
 from tests.unit.application.knowledge_graph.graph_double import (
     PROJECT,
     READER,
@@ -65,12 +62,8 @@ def runtime(
     )
 
 
-def deps(graph: FakeKnowledgeGraph, limits: KnowledgeGraphPolicy | None = None) -> ToolDeps:
-    return ToolDeps(
-        search=Mock(spec=TranscriptSearch),
-        external=transport(),
-        graph=GraphRetriever(graph, limits or policy()),
-    )
+def deps(graph: FakeKnowledgeGraph, limits: KnowledgeGraphPolicy | None = None) -> GraphRetriever:
+    return GraphRetriever(graph, limits or policy())
 
 
 def args(**overrides: Any) -> dict[str, Any]:
@@ -160,11 +153,7 @@ async def test_목록에_없던_이웃_항목도_번호를_받아_상세로_이�
     text = await build_traverse(deps(GRAPH), RENDERING).ainvoke(args(depth=1, runtime=ctx))
     numbers = [each["number"] for each in json.loads(text)["items"]]
     await build_detail(
-        ToolDeps(
-            search=Mock(spec=TranscriptSearch),
-            external=transport(),
-            knowledge=cast(ProjectKnowledge, knowledge),
-        ),
+        cast(ProjectKnowledge, knowledge),
         RENDERING,
     ).ainvoke({"item": numbers[-1], "runtime": ctx})
 

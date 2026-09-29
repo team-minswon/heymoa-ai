@@ -16,7 +16,6 @@ from heymoa.application.interfaces.transcript_search import RetrievedHit
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
 from heymoa.infrastructure.runtime import AgentContext
-from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.notes import (
     NOT_IN_WORKSPACE,
     NOTE_UNAVAILABLE,
@@ -28,7 +27,7 @@ from heymoa.infrastructure.tools.transcripts import build_transcripts_search
 from tests.doubles.ports import Sources
 from tests.factories.chat import context, turn
 from tests.factories.notes import PROJECT_ID, brief, snapshot, workspace
-from tests.factories.policies import RENDERING, transport
+from tests.factories.policies import RENDERING, tool_deps
 
 IN_SCOPE = "0NOTEA0000001"
 OUT_SCOPE = "0NOTEB0000002"
@@ -86,7 +85,7 @@ def _runtime(ctx: AgentContext) -> ToolRuntime[AgentContext]:
 
 
 async def _read(ctx: AgentContext, note_id: str) -> str:
-    deps = ToolDeps(search=_Search(), external=transport())  # type: ignore[arg-type]
+    deps = tool_deps(search=_Search())
     tool = build_notes_read(deps, RENDERING.summary_chars)
     runtime = _runtime(ctx)
     # 모델은 번호로 부릅니다. 목록에 실렸을 때 받는 번호를 여기서 미리 줍니다.
@@ -96,7 +95,7 @@ async def _read(ctx: AgentContext, note_id: str) -> str:
 
 
 async def _search(ctx: AgentContext, search: _Search, query: str = "배포", limit: int = 5) -> None:
-    deps = ToolDeps(search=search, external=transport())  # type: ignore[arg-type]
+    deps = tool_deps(search=search)
     tool = build_transcripts_search(deps, RENDERING.search_hits)
     runtime = _runtime(ctx)
     await tool.ainvoke({"query": query, "limit": limit, "runtime": runtime})
@@ -243,7 +242,7 @@ async def test_범위_밖에서_찾은_회의록도_근거로_남는다() -> Non
 async def test_목록에_없는_번호는_서버에_묻지_않고_거절한다() -> None:
     """번호표 밖의 번호는 모델의 실수입니다. 어디서 고를지를 알리고 끝냅니다."""
     ctx = _context(note_ids=(IN_SCOPE,))
-    deps = ToolDeps(search=_Search(), external=transport())  # type: ignore[arg-type]
+    deps = tool_deps(search=_Search())
     tool = build_notes_read(deps, RENDERING.summary_chars)
 
     text = str(await tool.ainvoke({"note": "N9", "runtime": _runtime(ctx)}))

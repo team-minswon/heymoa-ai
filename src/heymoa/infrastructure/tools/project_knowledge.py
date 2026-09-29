@@ -24,7 +24,6 @@ from heymoa.infrastructure.rendering.project_knowledge import (
     render_summary,
 )
 from heymoa.infrastructure.runtime import AgentContext
-from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
 from heymoa.infrastructure.tools.spec import ToolSpec
 
@@ -47,8 +46,7 @@ class UnknownReferenceError(ValueError):
     """번호표에 없는 번호입니다. 서버에 묻기 전에 여기서 끝납니다."""
 
 
-def build_list(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
-    knowledge = _knowledge(deps)
+def build_list(knowledge: ProjectKnowledge, limits: RenderingLimits) -> BaseTool:
 
     @tool("project_knowledge_list", response_format="content_and_artifact")
     async def read_items(
@@ -83,8 +81,7 @@ def build_list(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
     return read_items
 
 
-def build_detail(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
-    knowledge = _knowledge(deps)
+def build_detail(knowledge: ProjectKnowledge, limits: RenderingLimits) -> BaseTool:
 
     @tool("project_knowledge_detail", response_format="content_and_artifact")
     async def read_item(
@@ -122,8 +119,7 @@ def build_detail(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
     return read_item
 
 
-def build_summary(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
-    knowledge = _knowledge(deps)
+def build_summary(knowledge: ProjectKnowledge, limits: RenderingLimits) -> BaseTool:
 
     @tool("project_knowledge_summary", response_format="content_and_artifact")
     async def read_summary(
@@ -198,12 +194,6 @@ def require_handle(context: AgentContext, label: object) -> KnowledgeHandle:
     return handle
 
 
-def _knowledge(deps: ToolDeps) -> ProjectKnowledge:
-    if deps.knowledge is None:
-        raise ValueError("프로젝트 지식 도구에는 조회 제공자가 필요합니다")
-    return deps.knowledge
-
-
 def _cursor[T: Hashable](table: OrdinalTable[T], label: str | None) -> T | None:
     """이어 읽을 자리입니다. 안 주면 처음부터, 표 밖 번호면 모델의 실수입니다."""
     if label is None:
@@ -248,7 +238,7 @@ def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
             "project.knowledge",
             "read",
             None,
-            lambda deps: build_list(deps, limits),
+            lambda deps: build_list(deps.knowledge, limits),
             budget,
             summarize=lambda _: "프로젝트 승인 항목 읽기",
         ),
@@ -257,7 +247,7 @@ def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
             "project.knowledge",
             "read",
             None,
-            lambda deps: build_detail(deps, limits),
+            lambda deps: build_detail(deps.knowledge, limits),
             budget,
             summarize=lambda _: "승인 관계와 근거 읽기",
         ),
@@ -266,7 +256,7 @@ def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
             "project.knowledge",
             "read",
             None,
-            lambda deps: build_summary(deps, limits),
+            lambda deps: build_summary(deps.knowledge, limits),
             budget,
             summarize=lambda _: "프로젝트 개념 요약 읽기",
         ),

@@ -10,6 +10,7 @@ from heymoa.application.policies.chat import ChatPolicy
 from heymoa.infrastructure.config.settings import DatabaseSettings
 from heymoa.infrastructure.external.http import Transport
 from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.infrastructure.tools.catalog import ToolDeps
 
 __all__ = [
     "MAX_CONTEXT_SEGMENTS",
@@ -84,6 +85,13 @@ TOOLS = load_policies().tools
 def transport(handler: Any = None) -> Transport:
     """배포와 같은 상한을 쥔 외부 호출 자리입니다. `handler` 로 응답을 갈아끼웁니다."""
     return Transport(TOOLS.http_timeout_seconds, handler)
+
+
+def tool_deps(**fields: Any) -> ToolDeps:
+    """도구가 무는 것입니다. 테스트가 안 쓰는 창구는 비워 둡니다."""
+    return ToolDeps(
+        **{"search": None, "external": transport(), "knowledge": None, "graph": None, **fields}
+    )
 
 
 RENDERING = load_policies().chat.limits.rendering

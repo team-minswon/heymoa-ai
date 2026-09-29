@@ -8,9 +8,9 @@ from typing import Any
 
 from langchain_core.tools import tool
 
-from heymoa.infrastructure.tools.catalog import TRUNCATED, ToolCatalog, ToolDeps
+from heymoa.infrastructure.tools.catalog import TRUNCATED, ToolCatalog
 from heymoa.infrastructure.tools.spec import ToolSpec
-from tests.factories.policies import RENDERING, transport
+from tests.factories.policies import RENDERING, tool_deps
 
 
 @tool
@@ -35,7 +35,7 @@ WRITE = _spec("linear.create_issue", "linear.issues", "write", summarize=lambda 
 INTERNAL = _spec("notes.read", "notes")
 
 CATALOG = ToolCatalog((READ, WRITE, INTERNAL))
-DEPS = ToolDeps(search=None, external=transport())  # type: ignore[arg-type]
+DEPS = tool_deps()
 
 
 def test_묶음에_속한_것만_편다() -> None:

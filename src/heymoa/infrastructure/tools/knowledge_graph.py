@@ -11,7 +11,6 @@ from heymoa.application.policies.chat import RenderingLimits
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection
 from heymoa.infrastructure.rendering.knowledge_graph import render_traversal
 from heymoa.infrastructure.runtime import AgentContext
-from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.project_knowledge import (
     INVALID_REQUEST,
     UNKNOWN_REFERENCE,
@@ -26,8 +25,7 @@ from heymoa.infrastructure.tools.spec import ToolSpec
 __all__ = ["build_traverse", "tool_specs"]
 
 
-def build_traverse(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
-    graph = _graph(deps)
+def build_traverse(graph: GraphTraverser, limits: RenderingLimits) -> BaseTool:
 
     @tool("project_knowledge_graph", response_format="content_and_artifact")
     async def traverse_graph(
@@ -71,12 +69,6 @@ def _frontier(
     return projects.pop(), versions.pop(), tuple(handle.reference for handle in handles)
 
 
-def _graph(deps: ToolDeps) -> GraphTraverser:
-    if deps.graph is None:
-        raise ValueError("승인 지식 탐색 도구에는 Graph Retriever 가 필요합니다")
-    return deps.graph
-
-
 def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
     return (
         ToolSpec(
@@ -84,7 +76,7 @@ def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
             "project.knowledge",
             "read",
             None,
-            lambda deps: build_traverse(deps, limits),
+            lambda deps: build_traverse(deps.graph, limits),
             limits.tool_result_chars,
             summarize=lambda _: "승인 지식 여러 단계 읽기",
         ),

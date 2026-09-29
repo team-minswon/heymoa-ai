@@ -34,9 +34,9 @@ class ToolDeps:
     external: Transport
     """외부 provider 호출을 낼 자리입니다. 테스트가 transport를 갈아끼웁니다."""
 
-    knowledge: ProjectKnowledge | None = None
+    knowledge: ProjectKnowledge
 
-    graph: GraphTraverser | None = None
+    graph: GraphTraverser
     """승인 지식을 여러 단계 읽는 서비스입니다. `knowledge` 와 같은 서버를 봅니다."""
 
 

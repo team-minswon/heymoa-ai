@@ -32,10 +32,10 @@ from heymoa.infrastructure.agent.chatbot.providers.nodes.tools import build_tool
 from heymoa.infrastructure.agent.chatbot.state import AgentState, ProviderState
 from heymoa.infrastructure.observability import CHAT, TOOL, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
-from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
+from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult, succeeded_with
 from heymoa.infrastructure.tools.spec import ToolSpec
-from tests.factories.policies import RENDERING, transport
+from tests.factories.policies import RENDERING, tool_deps
 
 WORK = 0.02
 """도구가 일하는 시간입니다. 벽시계라 하한으로만 봅니다."""
@@ -162,7 +162,7 @@ async def _provider(
     node = build_tools_node(
         {"work": bundles},
         catalog,
-        ToolDeps(search=_NoSearch(), external=transport()),
+        tool_deps(search=_NoSearch()),
         _rejection,
         guard,
     )
