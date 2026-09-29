@@ -5,6 +5,8 @@
 전부 다시 만들 수 있어야 합니다.
 """
 
+from typing import Any
+
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -18,10 +20,14 @@ from heymoa.infrastructure.config.settings import DatabaseSettings
 
 __all__ = [
     "Base",
+    "connect_options",
     "create_engine",
     "create_session_factory",
     "psycopg_url",
 ]
+
+_APPLICATION_NAME = "heymoa-ai"
+"""`pg_stat_activity` 에 남는 이름입니다. lane 들이 풀 하나를 같이 써서 lane 은 구분하지 않습니다."""
 
 
 class Base(DeclarativeBase):
@@ -46,7 +52,21 @@ def create_engine(
         max_overflow=budget.engine_connections - idle,
         pool_timeout=settings.pool_timeout_seconds,
         pool_recycle=budget.max_lifetime_seconds,
+        connect_args=connect_options(settings),
     )
+
+
+def connect_options(settings: DatabaseSettings) -> dict[str, Any]:
+    """두 풀이 같이 쓰는 libpq 연결 인자입니다. DB 에서 서비스 이름으로 보이고, 중간 장비가
+    조용히 버린 유휴 연결을 keepalive 로 알아냅니다."""
+    return {
+        "application_name": _APPLICATION_NAME,
+        "keepalives": int(settings.checkpoint_keepalives),
+        "keepalives_idle": settings.checkpoint_keepalives_idle_seconds,
+        "keepalives_interval": settings.checkpoint_keepalives_interval_seconds,
+        "keepalives_count": settings.checkpoint_keepalives_count,
+        "tcp_user_timeout": settings.checkpoint_tcp_user_timeout_ms,
+    }
 
 
 def create_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:

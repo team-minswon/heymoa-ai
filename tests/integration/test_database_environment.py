@@ -139,6 +139,26 @@ async def test_checkpoint_환경설정이_실제_클라이언트_TCP_소켓에_�
         await pool.close()
 
 
+async def test_DB에서_두_풀의_연결이_서비스_이름으로_보입니다(
+    database_environment: DatabaseSettings,
+) -> None:
+    settings = database_environment
+    engine = create_engine(settings.url, settings, SMALL)
+    checkpoint = create_checkpoint_pool(settings.url, settings, SMALL)
+    try:
+        await checkpoint.open()
+        async with engine.connect() as connection, checkpoint.connection() as other:
+            row = await (await other.execute("SHOW application_name")).fetchone()
+            names = (
+                await connection.scalar(text("SHOW application_name")),
+                row["application_name"],
+            )
+        assert names == ("heymoa-ai", "heymoa-ai")
+    finally:
+        await checkpoint.close()
+        await engine.dispose()
+
+
 async def test_조립은_정책의_분석_몫을_회의와_프로젝트의_공유_실행에_적용합니다(
     database_environment: DatabaseSettings,
     monkeypatch: pytest.MonkeyPatch,

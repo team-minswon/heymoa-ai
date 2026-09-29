@@ -6,7 +6,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from heymoa.application.policies.runtime import DatabasePolicy
 from heymoa.infrastructure.config.settings import DatabaseSettings
-from heymoa.infrastructure.persistence.engine import psycopg_url
+from heymoa.infrastructure.persistence.engine import connect_options, psycopg_url
 
 __all__ = ["create_checkpoint_pool", "create_checkpointer"]
 
@@ -28,11 +28,7 @@ def create_checkpoint_pool(
             "autocommit": True,
             "prepare_threshold": 0,
             "row_factory": dict_row,
-            "keepalives": int(settings.checkpoint_keepalives),
-            "keepalives_idle": settings.checkpoint_keepalives_idle_seconds,
-            "keepalives_interval": settings.checkpoint_keepalives_interval_seconds,
-            "keepalives_count": settings.checkpoint_keepalives_count,
-            "tcp_user_timeout": settings.checkpoint_tcp_user_timeout_ms,
+            **connect_options(settings),
         },
     )
 

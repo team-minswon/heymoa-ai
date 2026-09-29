@@ -154,7 +154,7 @@ async def container(
         resolved.database.checkpoint_pool_timeout_seconds,
     )
     logger.info(
-        "checkpoint 연결 설정: keepalives=%s idle_seconds=%d interval_seconds=%d "
+        "DB 연결 설정: keepalives=%s idle_seconds=%d interval_seconds=%d "
         "count=%d tcp_user_timeout_ms=%d",
         resolved.database.checkpoint_keepalives,
         resolved.database.checkpoint_keepalives_idle_seconds,
