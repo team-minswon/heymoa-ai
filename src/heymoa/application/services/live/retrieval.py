@@ -16,14 +16,20 @@ from heymoa.application.dto.live import ModelInput, Proposal, ShortlistedProposa
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.interfaces.proposal_index import IndexedProposal
-from heymoa.application.policies.classification import ClassificationPolicy, RetrievalScope
+from heymoa.application.policies.classification import (
+    ClassificationPolicy,
+    RetrievalPolicy,
+    RetrievalScope,
+)
 from heymoa.application.services.rank_fusion import fused_score, ranks_of
 from heymoa.domain.value_objects.proposal import SelectionChannel
 
-__all__ = ["build_retrieval_query", "retrieve_proposals"]
+__all__ = ["build_retrieval_query", "rank_proposals", "retrieve_proposals"]
 
 type _Rank = dict[Tsid, int]
 """명제 id → 그 축에서의 순위(1 이 최고)입니다. 그 축이 안 세운 명제는 키가 없습니다."""
+type _Fusion = ClassificationPolicy | RetrievalPolicy
+"""축 가중치와 RRF 상수를 읽는 자리입니다. 분류 선별과 관계 후보가 같은 값을 씁니다."""
 
 
 def build_retrieval_query(model_input: ModelInput, scope: RetrievalScope) -> str:
@@ -68,25 +74,45 @@ def retrieve_proposals(
     if not open_proposals:
         return model_input
     indexed = {item.proposal_id: item for item in measured}
-    order = {item.id: position for position, item in enumerate(open_proposals)}
-    ranks, channels, weights = _rank_axes(open_proposals, indexed, order, policy)
+    fused, ranks, channels = _fuse(open_proposals, indexed, policy)
+    unindexed = sum(1 for item in open_proposals if item.id not in indexed)
+    selected, over_budget = _select_within_budget(fused, ranks, channels, tokenizer, policy)
+    return replace(model_input, proposals=selected, unindexed=unindexed, over_budget=over_budget)
+
+
+def rank_proposals(
+    proposals: Sequence[Proposal], measured: Sequence[IndexedProposal], policy: _Fusion
+) -> tuple[Proposal, ...]:
+    """열린 명제를 분류 선별과 같은 규칙으로 줄 세웁니다. 예산과 칸 수는 부르는 쪽이 자릅니다.
+
+    색인이 아무것도 안 쟀으면 식별자 축 하나라 최근 근거순입니다.
+    """
+    open_proposals = tuple(item for item in proposals if not item.closed)
+    indexed = {item.proposal_id: item for item in measured}
+    return tuple(_fuse(open_proposals, indexed, policy)[0])
+
+
+def _fuse(
+    proposals: tuple[Proposal, ...], indexed: Mapping[Tsid, IndexedProposal], policy: _Fusion
+) -> tuple[list[Proposal], list[_Rank], list[SelectionChannel]]:
+    """축마다 세운 순위를 RRF 로 합칩니다. 동점은 스냅숏 순서가 풉니다."""
+    order = {item.id: position for position, item in enumerate(proposals)}
+    ranks, channels, weights = _rank_axes(proposals, indexed, order, policy)
     fused = sorted(
-        open_proposals,
+        proposals,
         key=lambda item: (
             -fused_score(ranks, item.id, k=policy.rrf_k, weights=weights),
             order[item.id],
         ),
     )
-    unindexed = sum(1 for item in open_proposals if item.id not in indexed)
-    selected, over_budget = _select_within_budget(fused, ranks, channels, tokenizer, policy)
-    return replace(model_input, proposals=selected, unindexed=unindexed, over_budget=over_budget)
+    return fused, ranks, channels
 
 
 def _rank_axes(
     proposals: tuple[Proposal, ...],
     indexed: Mapping[Tsid, IndexedProposal],
     order: Mapping[Tsid, int],
-    policy: ClassificationPolicy,
+    policy: _Fusion,
 ) -> tuple[list[_Rank], list[SelectionChannel], list[float]]:
     """축마다 그 축을 잴 수 있는 명제끼리만 세웁니다. 가중치가 0 인 축은 안 세웁니다.
 
