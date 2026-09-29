@@ -134,7 +134,7 @@ class SqsConsumer:
     async def _return_now(self, queue_url: str, message: Mapping[str, Any]) -> None:
         """받은 메시지를 곧바로 다시 보이게 합니다. 꺼지는 중에도 끝내도록 가립니다."""
         with anyio.CancelScope(shield=True), anyio.move_on_after(RETURN_TIMEOUT_SECONDS):
-            await asyncio.to_thread(self._return_sync, queue_url, message)
+            await _in_daemon_thread(partial(self._return_sync, queue_url, message))
 
     def _return_sync(self, queue_url: str, message: Mapping[str, Any]) -> None:
         try:
@@ -307,6 +307,9 @@ ANALYSIS_EVENT = "MEETING_ANALYSIS_REQUESTED"
 VISIBILITY_SECONDS = 120
 """큐의 기본 가시성과 같습니다. 태스크가 죽으면 늦어도 이만큼 뒤에 다른 태스크가 받습니다."""
 EXTEND_EVERY_SECONDS = 30
+DRAIN_SECONDS = 90
+"""멈춘 뒤 도는 분석을 기다리는 상한입니다. 턴 드레인과 같은 때 시작해 ECS stopTimeout(120초) 안에서
+취소·되돌림(각 3초)까지 끝납니다."""
 REDELIVERY_ALERT_COUNT = 10
 """maxReceiveCount 20 의 절반입니다. 여기부터는 곧 DLQ 로 갈 수 있어 ERROR 로 알립니다."""
 
@@ -329,20 +332,38 @@ class AnalysisQueueConsumer(SqsConsumer):
         retry_seconds: float = 5.0,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         monotonic: Callable[[], float] = time.monotonic,
+        drain_seconds: float = DRAIN_SECONDS,
     ) -> None:
         super().__init__(
             client, queue_name, {}, retry_seconds=retry_seconds, sleep=sleep, monotonic=monotonic
         )
         self._analysis = handler
         self._slots = slots
+        self._drain_seconds = drain_seconds
         self._group: TaskGroup | None = None
+        self._deadline: TaskGroup | None = None
         # ponytail: 프로세스 안에서만 한 번입니다. 태스크가 둘이면 둘 다 한 번씩 낼 수 있습니다.
         self._redelivery_alerted: set[str] = set()
 
     async def run(self) -> None:
-        async with anyio.create_task_group() as group:
-            self._group = group
-            await super().run()
+        """`stop()` 뒤에는 도는 분석이 끝나야 돌아옵니다. 상한을 넘기면 취소해 곧바로 되돌립니다."""
+        async with anyio.create_task_group() as deadline:
+            self._deadline = deadline
+            async with anyio.create_task_group() as group:
+                self._group = group
+                await super().run()
+            deadline.cancel_scope.cancel()
+
+    def stop(self) -> None:
+        super().stop()
+        if self._deadline is not None:
+            self._deadline.start_soon(self._cancel_after_drain)
+
+    async def _cancel_after_drain(self) -> None:
+        await self._sleep(self._drain_seconds)
+        if self._group is not None:
+            logger.warning("종료 상한 안에 못 끝낸 회의 분석을 취소하고 되돌립니다")
+            self._group.cancel_scope.cancel()
 
     async def poll(self, queue_url: str) -> None:
         if self._group is None:

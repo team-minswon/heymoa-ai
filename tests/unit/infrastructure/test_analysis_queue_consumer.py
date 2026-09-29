@@ -34,6 +34,7 @@ class FakeSqs:
         self.daemon: list[bool] = []
         self.deleted: list[str] = []
         self.extended: list[tuple[str, int]] = []
+        self.returned_daemon: list[bool] = []
         self.extend_error: Exception | None = None
         self._hidden: dict[str, dict[str, Any]] = {}
         self._condition = threading.Condition()
@@ -95,6 +96,7 @@ class FakeSqs:
             raise self.extend_error
         self.extended.append((ReceiptHandle, VisibilityTimeout))
         if VisibilityTimeout == 0:
+            self.returned_daemon.append(threading.current_thread().daemon)
             with self._condition:
                 self.messages.insert(0, self._hidden.pop(ReceiptHandle))
                 self._condition.notify_all()
@@ -434,6 +436,9 @@ async def test_도중에_꺼지면_지우지_않아_메시지가_다시_나타�
 
     assert client.deleted == []
     assert client.extended == [("r0", 0)], "꺼질 때 곧바로 다른 태스크가 받게 가시성을 0 으로"
+    assert client.returned_daemon == [True], (
+        "3초 상한을 넘긴 되돌림이 프로세스 종료를 붙잡지 않습니다"
+    )
     async with slots.claim("next") as acquired:
         assert acquired, "꺼질 때 자리를 돌려줍니다"
 
@@ -450,3 +455,40 @@ async def test_꺼질_때_가시성을_못_돌려도_종료는_막히지_않습�
 
     assert client.deleted == [] and client.extended == []
     assert "ConnectionError" in caplog.text
+
+
+async def test_멈춘_뒤_상한을_넘긴_분석은_취소하고_곧바로_되돌립니다() -> None:
+    client = FakeSqs(_body("a"))
+    handler = Handler()
+    slept: list[float] = []
+    drained = asyncio.Event()
+
+    async def sleep(seconds: float) -> None:
+        """상한만 시험이 흘려보냅니다. 가시성 연장은 이 시험 동안 깨지 않습니다."""
+        slept.append(seconds)
+        await (drained if seconds == 90 else asyncio.Event()).wait()
+
+    consumer = AnalysisQueueConsumer(
+        client,
+        "heymoa-meeting-analysis",
+        handler,
+        LimitedSingleFlight(Lock(), 3),
+        sleep=sleep,
+        drain_seconds=90,
+    )
+    task = asyncio.create_task(consumer.run())
+    await _until(lambda: handler.entered and len(client.receives) == 2)
+
+    consumer.stop()
+    await _until(lambda: 90 in slept)
+    await asyncio.sleep(0)
+    assert not task.done(), "상한 전에는 도는 분석을 기다립니다"
+    drained.set()
+    done, _ = await asyncio.wait({task}, timeout=5)
+
+    assert done == {task} and not task.cancelled(), (
+        "상한이 스스로 끝냅니다 — 밖에서 취소하지 않습니다"
+    )
+    assert client.deleted == []
+    # 되돌린 메시지를 버려진 long poll 이 한 번 더 받았다가 되돌리기도 합니다. 둘 다 가시성 0 입니다.
+    assert set(client.extended) == {("r0", 0)}, "지우지 않고 다른 태스크가 곧바로 받게 합니다"
