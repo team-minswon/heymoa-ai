@@ -6,14 +6,12 @@ __all__ = ["NoteScope", "SearchHit"]
 
 @dataclass(frozen=True, slots=True)
 class NoteScope:
-    """한 워크스페이스에 속한다고 확인된 노트 목록입니다."""
+    """한 워크스페이스에 속한다고 확인된 노트 목록입니다. 워크스페이스는 `ChatTurn` 이 검사한 값입니다."""
 
     workspace_id: str
     note_ids: tuple[str, ...]
 
     def __post_init__(self) -> None:
-        if not self.workspace_id:
-            raise ValueError("workspace_id가 비었습니다")
         object.__setattr__(self, "note_ids", tuple(self.note_ids))
 
     @classmethod
