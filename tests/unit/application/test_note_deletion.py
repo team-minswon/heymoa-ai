@@ -1,12 +1,13 @@
 import logging
-from datetime import UTC, datetime
+from collections.abc import Mapping
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
 
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.deleted_notes import NoteDeletion
-from heymoa.application.services.note_deletion import NoteDeletedHandler
+from heymoa.application.services.note_deletion import DeletedNoteSweep, NoteDeletedHandler
 
 NOTE = "0K9GVJT2C4Q2A"
 DELETED_AT = datetime(2026, 9, 29, 1, 0, 0, tzinfo=UTC)
@@ -24,6 +25,13 @@ class FakeDeletedNotes:
 
     async def purge_if_deleted(self, note_id: Tsid) -> bool:
         raise AssertionError("소비자는 부르지 않습니다")
+
+    async def sweep_recent(self, since: datetime) -> Mapping[Tsid, int]:
+        self.since = since
+        return self.swept
+
+    swept: Mapping[Tsid, int] = {}
+    since: datetime | None = None
 
 
 def _handler(notes: FakeDeletedNotes) -> NoteDeletedHandler:
@@ -81,3 +89,25 @@ async def test_모양이_틀린_페이로드는_던져서_메시지를_남깁니
         await _handler(notes)(payload)
 
     assert notes.purged == []
+
+
+async def test_안전망은_24시간_안_표식을_다시_지우고_지운_노트만_INFO로_남깁니다(
+    caplog: Any,
+) -> None:
+    notes = FakeDeletedNotes()
+    notes.swept = {parse_tsid(NOTE): 3}
+
+    with caplog.at_level(logging.INFO):
+        await DeletedNoteSweep(notes, clock=lambda: NOW).tick()
+
+    assert notes.since == NOW - timedelta(hours=24)
+    [record] = caplog.records
+    assert "삭제된 노트의 되살아난 행을 지웠습니다" in record.getMessage()
+    assert f"note_id={NOTE} rows=3" in record.getMessage()
+
+
+async def test_안전망이_지운_것이_없으면_조용합니다(caplog: Any) -> None:
+    with caplog.at_level(logging.DEBUG):
+        await DeletedNoteSweep(FakeDeletedNotes(), clock=lambda: NOW).tick()
+
+    assert caplog.records == []

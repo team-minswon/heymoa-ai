@@ -5,8 +5,9 @@
 """
 
 import asyncio
-from collections.abc import AsyncGenerator, Sequence
+from collections.abc import AsyncGenerator, Mapping, Sequence
 from contextlib import asynccontextmanager
+from datetime import datetime
 
 from heymoa.application.dto.live import LiveSnapshot, Proposal
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
@@ -110,6 +111,9 @@ class Deleted(DeletedNotes):
     async def purge_if_deleted(self, note_id: Tsid) -> bool:
         self.checked.append(note_id)
         return note_id in self._deleted
+
+    async def sweep_recent(self, since: datetime) -> Mapping[Tsid, int]:
+        raise AssertionError("실시간 lane 은 안전망을 돌리지 않습니다")
 
 
 class Running(SingleFlight):

@@ -4,11 +4,21 @@ from enum import StrEnum
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, RegionFailure
 from heymoa.application.identifiers.tsid import Tsid
 
-__all__ = ["ArchivedRegion", "MeetingRun", "MeetingRunStatus", "MeetingRunConflictError"]
+__all__ = [
+    "ArchivedRegion",
+    "MeetingNoteDeletedError",
+    "MeetingRun",
+    "MeetingRunConflictError",
+    "MeetingRunStatus",
+]
 
 
 class MeetingRunConflictError(ValueError):
     """같은 요청의 입력이나 실행 소유권·상태가 충돌합니다."""
+
+
+class MeetingNoteDeletedError(MeetingRunConflictError):
+    """server 가 이미 지운 노트의 분석 요청입니다. 받지 않고 행도 만들지 않습니다."""
 
 
 class MeetingRunStatus(StrEnum):

@@ -1,24 +1,41 @@
+from collections import Counter
+from collections.abc import Mapping
+from datetime import datetime
+
 from sqlalchemy import TextClause, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.deleted_notes import DeletedNotes, NoteDeletion
 
 __all__ = ["PgDeletedNotes"]
 
-_NOTE_ROWS = (
+_NOTE_TABLES = (
     # 시도가 진행을 FK 로 물어서 먼저 지웁니다. `transcript_unit_segments` 는 cascade 입니다.
-    text("DELETE FROM live_context_attempts WHERE note_id = :note_id"),
-    text("DELETE FROM live_context_progress WHERE note_id = :note_id"),
-    text("DELETE FROM transcript_units WHERE note_id = :note_id"),
-    text("DELETE FROM candidate_index WHERE note_id = :note_id"),
-    text("DELETE FROM transcript_embeddings WHERE note_id = :note_id"),
+    "live_context_attempts",
+    "live_context_progress",
+    "transcript_units",
+    "candidate_index",
+    "transcript_embeddings",
+)
+_NOTE_ROWS = tuple(
+    text(f"DELETE FROM {table} WHERE note_id = :note_id")  # noqa: S608 — 표 이름은 상수입니다
+    for table in _NOTE_TABLES
+)
+_RECENT = "SELECT note_id FROM deleted_notes WHERE deleted_at >= :since"
+_SWEEP_ROWS = tuple(
+    text(f"DELETE FROM {table} WHERE note_id IN ({_RECENT}) RETURNING note_id")  # noqa: S608
+    for table in _NOTE_TABLES
+)
+_SNAPSHOT_NOTE = "convert_from(snapshot, 'UTF8')::jsonb #>> '{inputs,note_id}'"
+_SWEEP_RUNS = text(
+    f"DELETE FROM meeting_analysis_runs WHERE accepted_at >= :since"  # noqa: S608
+    f" AND {_SNAPSHOT_NOTE} IN ({_RECENT}) RETURNING {_SNAPSHOT_NOTE}"
 )
 _RUNS_BY_REQUEST = text("DELETE FROM meeting_analysis_runs WHERE request_id = ANY(:request_ids)")
 # ponytail: 표 전체를 훑습니다. 요청 ID 가 70개를 넘어 server 가 목록을 자른 드문 판에만 탑니다.
 _RUNS_BY_SNAPSHOT = text(
-    "DELETE FROM meeting_analysis_runs"
-    " WHERE convert_from(snapshot, 'UTF8')::jsonb #>> '{inputs,note_id}' = :note_id"
+    f"DELETE FROM meeting_analysis_runs WHERE {_SNAPSHOT_NOTE} = :note_id"  # noqa: S608
 )
 _MARK = text(
     "INSERT INTO deleted_notes (note_id, deleted_at, purged_at) VALUES (:note_id, :deleted_at, now())"
@@ -50,6 +67,14 @@ class PgDeletedNotes(DeletedNotes):
                 return False
             await _delete_note_rows(session, str(note_id))
         return True
+
+    async def sweep_recent(self, since: datetime) -> Mapping[Tsid, int]:
+        swept: Counter[str] = Counter()
+        async with self._session_factory() as session, session.begin():
+            for statement in (*_SWEEP_ROWS, _SWEEP_RUNS):
+                result = await session.execute(statement, {"since": since})
+                swept.update(note_id for (note_id,) in result)
+        return {parse_tsid(note_id): rows for note_id, rows in swept.items()}
 
 
 async def _delete_note_rows(session: AsyncSession, note_id: str) -> int:

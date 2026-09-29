@@ -17,7 +17,11 @@ from heymoa.application.dto.meeting_analysis.result import (
     RegionSuccess,
     RelationResult,
 )
-from heymoa.application.dto.meeting_analysis.run import MeetingRunConflictError, MeetingRunStatus
+from heymoa.application.dto.meeting_analysis.run import (
+    MeetingNoteDeletedError,
+    MeetingRunConflictError,
+    MeetingRunStatus,
+)
 from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.policies.callback import CallbackTarget
@@ -346,3 +350,27 @@ async def test_미요청_영역은_거절하고_새_요청은_별도_실행으�
         and fresh.results == ()
         and await runs.load(job.run_id) == terminal
     )
+
+
+async def test_지운_노트의_분석_요청은_받지_않고_행도_만들지_않습니다(
+    factory: Any, job: MeetingAnalysisJob
+) -> None:
+    """삭제 전에 보낸 요청이 NOTE_DELETED 뒤에 도착한 판입니다. 받으면 행이 영구히 남습니다."""
+    note = {"n": str(job.inputs.note_id)}
+    async with factory() as session, session.begin():
+        await session.execute(
+            text(
+                "INSERT INTO deleted_notes (note_id, deleted_at, purged_at)"
+                " VALUES (:n, now(), now())"
+            ),
+            note,
+        )
+    try:
+        with pytest.raises(MeetingNoteDeletedError):
+            await PgMeetingRuns(factory).accept(job)
+        async with factory() as session:
+            count = await session.scalar(text("SELECT count(*) FROM meeting_analysis_runs"))
+        assert count == 0
+    finally:
+        async with factory() as session, session.begin():
+            await session.execute(text("DELETE FROM deleted_notes WHERE note_id = :n"), note)

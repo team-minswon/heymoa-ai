@@ -50,6 +50,7 @@ from heymoa.infrastructure.container.lanes import (
     build_meeting_analysis,
     build_project_analysis,
     build_project_candidates,
+    deleted_note_sweep,
     live_dispatch,
     proposal_changes,
     queue_consumer,
@@ -146,6 +147,7 @@ async def container(
     worker: asyncio.Task[None] | None = None
     feed: asyncio.Task[None] | None = None
     queue: asyncio.Task[None] | None = None
+    sweep: asyncio.Task[None] | None = None
     try:
         await pool.open(wait=True)
         checkpointer = create_checkpointer(pool)
@@ -173,9 +175,10 @@ async def container(
         )
         if resolved.runtime.queue_consumer_enabled:
             queue = asyncio.create_task(queue_consumer(resolved, engine).run())
+            sweep = asyncio.create_task(deleted_note_sweep(engine).run())
         yield assembled
     finally:
-        await _stop_background(worker, feed, queue, audit)
+        await _stop_background(worker, feed, queue, sweep, audit)
         # 안 보낸 trace를 밀어냅니다. 안 부르면 마지막 몇 실행이 Langfuse에 안 뜹니다.
         observability.flush()
         await server.aclose()

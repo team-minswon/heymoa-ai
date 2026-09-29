@@ -2,13 +2,13 @@
 
 import logging
 from collections.abc import Callable, Mapping
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.deleted_notes import DeletedNotes, NoteDeletion
 
-__all__ = ["NoteDeletedHandler"]
+__all__ = ["DeletedNoteSweep", "NoteDeletedHandler"]
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +34,28 @@ class NoteDeletedHandler:
             rows,
             lag_ms,
         )
+
+
+SWEEP_WINDOW = timedelta(hours=24)
+"""안전망이 다시 보는 표식의 나이입니다. 늦은 쓰기는 분석 타임아웃(7분)·아웃박스 재시도 안에 옵니다."""
+
+
+class DeletedNoteSweep:
+    """메시지 뒤에 늦게 되살아난 행을 줍는 안전망입니다. 피드·분석 접수의 경합을 한 자리에서 받습니다."""
+
+    def __init__(
+        self,
+        notes: DeletedNotes,
+        *,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+    ) -> None:
+        self._notes = notes
+        self._clock = clock
+
+    async def tick(self) -> None:
+        swept = await self._notes.sweep_recent(self._clock() - SWEEP_WINDOW)
+        for note_id, rows in swept.items():
+            logger.info("삭제된 노트의 되살아난 행을 지웠습니다: note_id=%s rows=%d", note_id, rows)
 
 
 def _parse(payload: Mapping[str, Any]) -> NoteDeletion:

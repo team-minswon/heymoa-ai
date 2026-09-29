@@ -18,7 +18,7 @@ from heymoa.application.services.live_dispatch import LiveDispatchService
 from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.application.services.meeting_generation import MeetingGeneration
 from heymoa.application.services.meeting_readiness import MeetingReadinessCheck
-from heymoa.application.services.note_deletion import NoteDeletedHandler
+from heymoa.application.services.note_deletion import DeletedNoteSweep, NoteDeletedHandler
 from heymoa.application.services.project_candidates import ProjectCandidates
 from heymoa.application.services.project_execution import ProjectExecution
 from heymoa.application.services.project_generation import ProjectGeneration
@@ -78,6 +78,10 @@ from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotif
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.infrastructure.server.project_notifier import HttpProjectResultNotifier
 from heymoa.infrastructure.server.proposal_changes import HttpProposalChangeFeed
+from heymoa.infrastructure.workers.deleted_note_sweep import (
+    SWEEP_INTERVAL_SECONDS,
+    DeletedNoteSweepWorker,
+)
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
 from heymoa.infrastructure.workers.proposal_changes import ProposalChangeWorker
 from heymoa.infrastructure.workers.queue_consumer import SqsConsumer
@@ -89,6 +93,7 @@ __all__ = [
     "build_meeting_analysis",
     "build_project_analysis",
     "build_project_candidates",
+    "deleted_note_sweep",
     "live_dispatch",
     "queue_consumer",
     "proposal_changes",
@@ -163,6 +168,11 @@ def queue_consumer(settings: Settings, engine: AsyncEngine) -> SqsConsumer:
         settings.runtime.queue_name,
         {"NOTE_DELETED": NoteDeletedHandler(deleted)},
     )
+
+
+def deleted_note_sweep(engine: AsyncEngine) -> DeletedNoteSweepWorker:
+    service = DeletedNoteSweep(PgDeletedNotes(create_session_factory(engine)))
+    return DeletedNoteSweepWorker(service, interval_seconds=SWEEP_INTERVAL_SECONDS)
 
 
 logger = logging.getLogger(__name__)

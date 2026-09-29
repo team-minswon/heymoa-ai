@@ -260,7 +260,9 @@ class ProposalChangeService:
             if cursor is not None and not await self._progress.save_cursor(
                 position.note_id, cursor, previous=previous
             ):
-                # 다른 소비자가 이 회의를 받고 있습니다. 임베딩까지 사면 두 번 삽니다.
+                # 다른 소비자가 받고 있거나, 읽는 사이 노트가 지워져 진행 행이 사라졌습니다.
+                # 뒤 판이면 방금 쓴 색인을 여기서 지웁니다 (APP-711).
+                await self._deleted.purge_if_deleted(position.note_id)
                 return FeedNoteReport(position.note_id, drained, backfilled=position.cursor is None)
             if len(page.changes) < self._policy.page_limit:
                 completed = True

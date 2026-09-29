@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
@@ -25,4 +26,11 @@ class DeletedNotes(Protocol):
 
     async def purge_if_deleted(self, note_id: Tsid) -> bool:
         """표식이 있으면 메시지 뒤에 되살아난 행을 다시 지우고 참을 돌려줍니다."""
+        ...
+
+    async def sweep_recent(self, since: datetime) -> Mapping[Tsid, int]:
+        """`since` 뒤에 지워진 노트의 되살아난 행을 다시 지웁니다. 지운 것이 있는 노트만 돌려줍니다.
+
+        분석 실행은 `since` 뒤에 접수된 것만 봅니다 — 되살아난 것은 삭제 뒤에 접수된 것입니다.
+        """
         ...

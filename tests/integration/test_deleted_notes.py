@@ -6,7 +6,7 @@
 
 import json
 from collections.abc import AsyncIterator, Iterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import create_engine, text
@@ -180,3 +180,25 @@ async def test_표식이_있으면_되살아난_행을_다시_지웁니다(notes
     assert await notes.purge_if_deleted(parse_tsid(NOTE)) is True
     assert _counts(empty, NOTE)["live_context_progress"] == 0
     assert _counts(empty, OTHER) == dict.fromkeys(_TABLES, 1)
+
+
+async def test_안전망이_최근_표식_노트의_되살아난_행을_모두_다시_지웁니다(
+    notes: PgDeletedNotes, empty: str
+) -> None:
+    """늦게 도착한 피드 쓰기·분석 접수가 삭제 뒤에 행을 되살린 판입니다."""
+    await notes.purge(_deletion())
+    _seed(empty, NOTE)
+
+    swept = await notes.sweep_recent(since=DELETED_AT - timedelta(hours=1))
+
+    assert swept == {parse_tsid(NOTE): 6}
+    assert _counts(empty, NOTE) == dict.fromkeys(_TABLES, 0)
+    assert _counts(empty, OTHER) == dict.fromkeys(_TABLES, 1)
+
+
+async def test_안전망은_오래된_표식을_보지_않습니다(notes: PgDeletedNotes, empty: str) -> None:
+    await notes.purge(_deletion())
+    _seed(empty, NOTE)
+
+    assert await notes.sweep_recent(since=DELETED_AT + timedelta(hours=1)) == {}
+    assert _counts(empty, NOTE) == dict.fromkeys(_TABLES, 1)

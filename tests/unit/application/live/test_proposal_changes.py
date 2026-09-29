@@ -358,6 +358,24 @@ async def test_표식_없는_404는_WARN이고_ERROR가_아닙니다(caplog: Any
     assert levels == [logging.WARNING]
 
 
+class _LostCursors(_FakeCursors):
+    """진행 행이 사라져 커서를 못 옮깁니다. 피드가 읽는 사이 노트가 지워진 판입니다."""
+
+    async def save_cursor(self, note_id: Tsid, cursor: str, *, previous: str | None) -> bool:
+        return False
+
+
+async def test_커서를_못_옮기면_지운_노트인지_보고_다시_정리합니다() -> None:
+    """삭제 전에 읽은 페이지를 삭제 뒤에 색인에 썼습니다. 안전망까지 기다리지 않습니다."""
+    deleted = Deleted(NOTE)
+
+    await _service(
+        _ScriptedFeed([_page("1")]), _LostCursors([FeedPosition(NOTE, None)]), None, deleted
+    ).tick()
+
+    assert deleted.checked == [NOTE]
+
+
 async def test_계약_위반은_lane을_세웁니다() -> None:
     """**피드만 멈추면 dispatch 가 낡은 색인으로 계속 분류합니다.**
 
