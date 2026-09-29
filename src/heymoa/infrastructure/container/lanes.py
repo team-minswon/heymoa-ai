@@ -1,12 +1,10 @@
 import logging
 import os
-import socket
 from collections.abc import Callable, Mapping
 from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
-import redis.asyncio as valkey
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -73,7 +71,6 @@ from heymoa.infrastructure.persistence.deleted_notes import PgDeletedNotes
 from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.live import PgLiveProgressRepository
 from heymoa.infrastructure.persistence.live.analysis_progress import PgMeetingAnalysisProgress
-from heymoa.infrastructure.persistence.live_events import ValkeyLiveEvents
 from heymoa.infrastructure.persistence.locks import PgSingleFlight, PgTurnLock
 from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
 from heymoa.infrastructure.persistence.meeting_archive import input_version
@@ -125,7 +122,6 @@ def live_dispatch(
     classifier: ContextClassifier,
     tokenizer: TiktokenCodec,
     models: ModelRegistry,
-    stream: valkey.Redis,
     *,
     database_capacity: int,
 ) -> LiveDispatchWorker:
@@ -151,12 +147,6 @@ def live_dispatch(
         index,
         judge=judge,
         judgement=policies.live.judge,
-        events=ValkeyLiveEvents(
-            stream,
-            # 인스턴스마다 다른 소비자 이름이어야 죽은 인스턴스의 pending 을 산 쪽이 가져갑니다.
-            consumer=f"{socket.gethostname()}:{os.getpid()}",
-            stale_claim_seconds=lane.stale_claim_seconds,
-        ),
         deleted_notes=PgDeletedNotes(session_factory),
         lane=lane,
         gate=lane.gate_with_relations if settings.runtime.live_relations_enabled else lane.gate,

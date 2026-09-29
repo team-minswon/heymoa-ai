@@ -168,9 +168,7 @@ class AttemptExecutor:
         if result is None:
             return await self._fail(attempt, INTERRUPTED)
         status = await self._log.applied(attempt, result)
-        return DispatchExecutionReport(
-            status, error_type=_rejection(result), settled=self._log.is_settled(attempt, status)
-        )
+        return DispatchExecutionReport(status, error_type=_rejection(result))
 
     async def _screen(
         self, snapshot: LiveSnapshot, classified: _Classified, timings: DispatchTimings
@@ -225,7 +223,6 @@ class AttemptExecutor:
             judge_truncated=classified.judge_truncated,
             judge_error_type=classified.judge_error,
             shortlist=classified.shortlist,
-            settled=self._log.is_settled(attempt, status),
         )
 
     async def _index_snapshot(self, snapshot: LiveSnapshot) -> str | None:
@@ -247,7 +244,6 @@ class AttemptExecutor:
             status,
             lane_status,
             error_type=_name(error),
-            settled=self._log.is_settled(attempt, status),
         )
 
     async def _load_snapshot(

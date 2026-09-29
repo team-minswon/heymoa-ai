@@ -183,5 +183,3 @@ class DispatchExecutionReport:
     judge_truncated: int = 0
     judge_error_type: str | None = None
     shortlist: ShortlistReport | None = None
-    settled: bool = False
-    """이 구간을 바로 다시 들지 않습니다 — 처리됐거나 대기 칸으로 옮겼습니다. 사건을 ack 할 때입니다."""

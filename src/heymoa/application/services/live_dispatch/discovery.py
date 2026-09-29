@@ -9,7 +9,6 @@ from heymoa.application.interfaces.live.errors import (
     LiveContractError,
     LiveRetryableError,
 )
-from heymoa.application.interfaces.live.events import LiveEvents
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.interfaces.live.source import LiveSource
 from heymoa.application.services.live_dispatch.validation import validate_discovery
@@ -33,8 +32,6 @@ class DiscoveredNote:
     note_id: Tsid
     discovery: MeetingDiscovery | None
     """`None` 이면 목록이 답하지 못한 회의라 `/transcript` 로 직접 묻습니다."""
-    republished: bool = False
-    """스트림에 이 회의의 사건이 남아 있습니다. 잠그기 전에 거르지 않습니다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,41 +45,21 @@ class Discovery:
 async def discover_notes(
     source: LiveSource,
     repository: LiveProgressRepository,
-    events: LiveEvents | None,
     log: FailureLog,
-    stream_log: FailureLog,
 ) -> Discovery | None:
-    """이번 tick 이 볼 회의입니다 — 서버가 진행 중이라는 것, 우리 진행이 밀린 것, 다시 넣은
-    전사가 남았을 수 있는 것의 합집합입니다."""
+    """이번 tick 이 볼 회의입니다 — 서버가 진행 중이라는 것과 우리 진행이 밀린 것의 합집합입니다."""
     pending = await repository.pending_note_ids()
     discovered = await _discover(source, pending, log)
     if discovered is None:
         return None
     discoveries, error_type = discovered
-    republished = await _republished(events, stream_log)
-    streamed = set(republished)
     by_note: dict[Tsid, DiscoveredNote] = {}
     for discovery in discoveries:
         note_id = discovery.note_id
-        by_note.setdefault(
-            note_id, DiscoveredNote(note_id, discovery, republished=note_id in streamed)
-        )
-    for note_id in (*pending, *republished):
-        by_note.setdefault(note_id, DiscoveredNote(note_id, None, republished=note_id in streamed))
+        by_note.setdefault(note_id, DiscoveredNote(note_id, discovery))
+    for note_id in pending:
+        by_note.setdefault(note_id, DiscoveredNote(note_id, None))
     return Discovery(tuple(by_note.values()), error_type)
-
-
-async def _republished(events: LiveEvents | None, log: FailureLog) -> tuple[Tsid, ...]:
-    """스트림이 죽어도 발견은 서버 목록과 우리 진행으로 돕니다."""
-    if events is None:
-        return ()
-    try:
-        republished = await events.pending_note_ids()
-    except Exception as error:  # noqa: BLE001
-        log("다시 넣은 전사의 회의 목록을 못 읽었습니다", error)
-        return ()
-    log("", None)
-    return republished
 
 
 async def _discover(

@@ -27,7 +27,7 @@ class AttemptLog:
 
     실패는 배달 상한 안이면 워터마크를 그대로 두어 다음 tick 이 같은 구간을 다시 들고,
     상한을 넘으면 워터마크를 전진시켜 대기 칸으로 옮깁니다. 대기 칸의 구간은
-    `next_attempt_at` 뒤 정합성 폴링이 다시 넣습니다. 포기하는 선은 없습니다.
+    `next_attempt_at` 뒤 폴링이 다시 듭니다. 포기하는 선은 없습니다.
     """
 
     def __init__(
@@ -76,13 +76,6 @@ class AttemptLog:
         if result.status.is_applied:
             return await self.processed(attempt, record)
         return await self.failed(attempt, result.failure or result.status.value, record)
-
-    def is_settled(self, attempt: Attempt, status: AttemptStatus) -> bool:
-        """처리됐거나 대기 칸으로 옮겨서 이 구간을 바로 다시 들지 않는가입니다."""
-        return status is AttemptStatus.PROCESSED or (
-            status is AttemptStatus.FAILED
-            and is_exhausted(attempt.delivery_count, self._lane.delivery_limit)
-        )
 
     async def block_lane(
         self, note_id: Tsid, status: LaneStatus, failure: BaseException | str | None

@@ -184,7 +184,6 @@ async def container(
                 assembled.context_classifier,
                 tokenizer,
                 models,
-                stream,
                 database_capacity=resolved.database.capacity,
             ),
         )

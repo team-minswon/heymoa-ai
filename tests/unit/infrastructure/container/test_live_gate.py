@@ -44,7 +44,6 @@ def _gate(*, relations: bool) -> tuple[int, timedelta]:
         cast(Any, None),
         cast(Any, None),
         cast(Any, None),
-        cast(Any, None),
         database_capacity=settings.database.capacity,
     )
     deps = cast(Any, worker)._service._deps

@@ -23,7 +23,6 @@ from heymoa.application.interfaces.live.errors import (
     LiveRetryableError,
     LiveSnapshotStoppedError,
 )
-from heymoa.application.interfaces.live.events import LiveEvents
 from heymoa.application.interfaces.live.judge import PropositionJudge
 from heymoa.application.interfaces.live.payloads import ApplyRequestWriter
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
@@ -100,7 +99,6 @@ class _FoldedLog:
 class _Dependencies:
     source: LiveSource
     repository: LiveProgressRepository
-    events: LiveEvents | None
     tokenizer: TokenCodec
     running: SingleFlight
     token_threshold: int
@@ -109,7 +107,7 @@ class _Dependencies:
 
 class LiveDispatchService:
     """한 tick 의 순서를 갖습니다 — discovery → 잠그기 전 거르기 → 잠금 → 열린 시도 회수 →
-    들 것(사건 또는 REST) → batch 게이트 → 스냅샷 → 분류 → apply → ack 한 줄입니다."""
+    전사 읽기 → batch 게이트 → 스냅샷 → 분류 → apply 한 줄입니다."""
 
     def __init__(
         self,
@@ -126,7 +124,6 @@ class LiveDispatchService:
         judge: PropositionJudge | None = None,
         judgement: JudgementPolicy,
         deleted_notes: DeletedNotes,
-        events: LiveEvents | None = None,
         clock: Callable[[], datetime] | None = None,
         monotonic: Callable[[], float] = time.perf_counter,
         run_key_factory: Callable[[], Tsid] = new_tsid,
@@ -140,7 +137,6 @@ class LiveDispatchService:
         self._deps = _Dependencies(
             source,
             repository,
-            events,
             tokenizer,
             running,
             gate.token_threshold,
@@ -160,14 +156,12 @@ class LiveDispatchService:
             level_of=level_by_transience,
             monotonic=monotonic,
         )
-        # 서버 목록과 스트림 목록은 따로 접습니다. 하나가 성공해 다른 하나의 접기를 풀면 안 됩니다.
         self._discovery_log = _FoldedLog()
-        self._stream_log = _FoldedLog()
         self._repeated_states: str | None = None
         # 인스턴스마다 따로 기억합니다. 다른 인스턴스가 그 꼬리를 처리하면 워터마크가
         # 올라 기억과 안 맞고, 그때는 다시 읽습니다.
         self._waiting: dict[Tsid, WaitingTail] = {}
-        self._intake = NoteIntake(source, repository, events, lane, self._clock, monotonic)
+        self._intake = NoteIntake(source)
         self._executor = AttemptExecutor(
             runs,
             classifier,
@@ -196,9 +190,7 @@ class LiveDispatchService:
         discovered = await discover_notes(
             self._deps.source,
             self._deps.repository,
-            self._deps.events,
             self._discovery_log,
-            self._stream_log,
         )
         if discovered is None:
             return DispatchTickReport(discovery_blocked=True)
@@ -210,7 +202,6 @@ class LiveDispatchService:
         # 목록을 못 읽은 tick 은 회의가 빠진 것이 아닙니다.
         if discovered.error_type is None:
             self._isolated.retain(str(candidate.note_id) for candidate in candidates)
-            self._intake.retain(listed)
         states = await self._load_states(candidates)
         reports: list[DispatchNoteReport | None] = [None] * len(candidates)
         cancelled: list[BaseException] = []
@@ -306,20 +297,16 @@ class LiveDispatchService:
         잠그기 전에 읽은 상태라 낡았을 수 있습니다. 낡은 쪽은 할 일을 덜 걸러서 잠근 쪽이 다시
         봅니다 — 워터마크는 오르기만 하고, 끝난 회의는 되살아나지 않습니다.
 
-        **재처리는 거르지 않습니다.** 열린 시도, 스트림에 남은 사건, 다시 들 때가 된 대기 칸이
-        있고 재발행 주기가 된 회의는 잠급니다. 거르면 실패한 구간이 영영 다시 안 듭니다.
-        대기 칸이 없는 회의는 주기와 무관하게 거릅니다 — 할 일 없는 회의를 30초마다 잠그지 않습니다.
+        **열린 시도는 거르지 않습니다.** 거르면 결과를 모르는 시도가 영영 안 닫힙니다.
         """
         progress = state.progress
         if progress is not None and progress.lane_status is not LaneStatus.ACTIVE:
             return DispatchNoteReport(candidate.note_id, lane_status=progress.lane_status)
         if (
             state.attempt is not None
-            or candidate.republished
             or _discovery_error(candidate, progress) is not None
             or _ended_but_listed_open(candidate, progress)
             or self._reads_new(candidate, progress)
-            or (state.waiting_due and self._intake.is_relay_due(candidate.note_id))
         ):
             return None
         return DispatchNoteReport(candidate.note_id)
@@ -416,10 +403,6 @@ class LiveDispatchService:
         minimum = page.segments[-1].sequence if page.segments else attempt.to_sequence
         expected = ExpectedSnapshot(progress.boundary_sequence, minimum)
         outcome = await self._executor.execute_attempt(attempt, expected, timings)
-        if outcome.settled and self._deps.events is not None:
-            await self._deps.events.acknowledge(
-                note_id, intake.acknowledged_up_to(attempt.to_sequence)
-            )
         return replace(
             _note_report(attempt, selection.gate, outcome),
             delivery=delivery_phase(attempt.delivery_count, self._lane_limit),
@@ -428,10 +411,10 @@ class LiveDispatchService:
     async def _take(
         self, note_id: Tsid, progress: LiveProgress, timings: DispatchTimings, *, read_new: bool
     ) -> tuple[LiveProgress, Intake | None] | DispatchNoteReport:
-        """이번 tick 에 들 전사를 사건이나 REST 에서 가져옵니다. 계약 위반이면 lane 을 세웁니다."""
+        """이번 tick 에 들 전사를 가져옵니다. 계약 위반이면 lane 을 세웁니다."""
         try:
             with timings.measure("segments_fetch_ms", self._monotonic):
-                progress, intake = await self._intake.take(note_id, progress, read_new=read_new)
+                intake = await self._intake.take(note_id, progress, read_new=read_new)
             if intake is None:
                 return progress, None
             if not intake.reprocess:

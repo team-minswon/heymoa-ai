@@ -103,21 +103,17 @@ def test_실시간_호출_마감과_배달_상한이_정책에서_온다() -> No
     assert (
         lane.model_timeout_seconds,
         lane.judge_timeout_seconds,
-        lane.reconcile_poll_seconds,
         lane.delivery_limit,
         lane.reprocess_backoff_seconds,
         lane.reprocess_backoff_max_seconds,
-        lane.stale_claim_seconds,
         lane.embedding_batch,
         lane.embedding_timeout_seconds,
-    ) == (60.0, 10.0, 30.0, 3, 30.0, 1800.0, 120.0, 64, 10.0)
+    ) == (60.0, 10.0, 3, 30.0, 1800.0, 64, 10.0)
 
 
-def test_스트림_소비는_서버_발행_전까지_꺼지고_판정은_켜져_있다() -> None:
-    """스트림은 서버가 발행해야 켭니다. 판정은 회의 본문 전송을 정한 뒤라 켭니다."""
-    lane = load_policies().lane
-
-    assert (lane.consume_events, lane.judge_enabled) == (False, True)
+def test_판정은_켜져_있다() -> None:
+    """판정은 회의 본문 전송을 정한 뒤라 켭니다."""
+    assert load_policies().lane.judge_enabled is True
 
 
 def test_표준_단위_기록_상한이_정책에서_온다() -> None:

@@ -5,7 +5,6 @@ from tests.unit.application.live.dispatch.data import *
 from tests.unit.application.live.dispatch.fakes import *
 
 from heymoa.domain.value_objects.live_batching import BatchGate
-from tests.doubles.live_events import FakeLiveEvents
 
 
 async def test_처리한_note의_gate와_구간과_단계_시간을_보고합니다() -> None:
@@ -90,25 +89,6 @@ def observable(value: str | None) -> str | None:
     from heymoa.application.services.live_dispatch.reports import observable_error_type
 
     return observable_error_type(value)
-
-
-async def test_서버_목록이_성공해도_스트림_목록의_같은_실패는_한_번만_냅니다(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    """두 목록이 접기 상태를 나눠 쓰면 서버 성공이 스트림 실패의 접기를 매 tick 풉니다."""
-
-    class _BrokenStream(FakeLiveEvents):
-        async def pending_note_ids(self) -> tuple[Tsid, ...]:
-            raise ConnectionError("valkey")
-
-    service = _service()
-    service._deps = replace(service._deps, events=_BrokenStream())  # noqa: SLF001
-
-    with caplog.at_level(logging.WARNING):
-        await service.tick()
-        await service.tick()
-
-    assert sum("다시 넣은 전사의 회의 목록" in r.getMessage() for r in caplog.records) == 1
 
 
 async def test_시도를_연_때부터_서버_적용이_끝날_때까지를_잽니다() -> None:

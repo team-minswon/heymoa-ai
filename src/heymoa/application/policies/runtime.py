@@ -60,25 +60,13 @@ class LiveLanePolicy(BaseModel):
 
     poll_interval_seconds: float = Field(gt=0)
 
-    consume_events: bool
-    """서버가 발행하는 스트림(`heymoa:live:{noteId}`)으로 깨어나는가입니다. 끄면 정합성 폴링만
-    돌고, 그때 폴링 주기는 `poll_interval_seconds` 입니다 — 지금과 같은 모양입니다."""
-
-    reconcile_poll_seconds: float = Field(gt=0)
-    """스트림을 켠 뒤 놓친 이벤트를 줍는 정합성 폴링의 주기입니다. 발행이 best-effort 라
-    남기는 안전장치이지 깨우는 장치가 아닙니다. 배포 첫 주 실측으로 다시 잡습니다."""
-
-    stale_claim_seconds: float = Field(gt=0)
-    """다른 소비자가 쥔 채 이만큼 조용하면 죽은 것으로 보고 그 사건을 가져옵니다.
-    모델 마감보다 길어야 살아 있는 소비자의 배치를 뺏지 않습니다."""
-
     delivery_limit: int = Field(gt=0)
-    """한 배치를 몇 번까지 배달받나입니다. 넘으면 `FAILED` 로 로그에 옮기고 ack 해 그 노트의
-    다음 배치를 막지 않습니다. 버리는 선이 아닙니다 — 정합성 폴링이 backoff 뒤 다시 넣습니다."""
+    """한 배치를 몇 번까지 바로 다시 드나입니다. 넘으면 `FAILED` 로 대기 칸에 옮기고 워터마크를
+    전진시켜 그 노트의 다음 배치를 막지 않습니다. 버리는 선이 아닙니다 — 폴링이 backoff 뒤 다시 듭니다."""
 
     reprocess_backoff_seconds: float = Field(gt=0)
     reprocess_backoff_max_seconds: float = Field(gt=0)
-    """`FAILED` 구간을 다시 넣기까지 기다리는 시간입니다. 재처리 회차마다 두 배로 늘고 상한에서
+    """`FAILED` 구간을 다시 들기까지 기다리는 시간입니다. 재처리 회차마다 두 배로 늘고 상한에서
     멈춥니다. 잃지는 않되 독 배치 하나가 폴링마다 모델 호출을 만들지 않게 하는 값입니다."""
 
     model_timeout_seconds: float = Field(gt=0)
