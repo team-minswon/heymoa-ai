@@ -12,7 +12,10 @@ class MeetingAnalysisObserver:
         self._regions = meter.create_counter("heymoa.meeting_analysis.region")
 
     def report_regions(self, run: MeetingRun) -> None:
-        """종결한 판의 영역마다 하나를 더합니다. 걸린 규칙은 값이 많아 로그에만 둡니다."""
+        """종결한 판의 영역마다 하나를 더합니다. 걸린 규칙은 값이 많아 로그에만 둡니다.
+
+        생성 결과만 셉니다. server 에 전달했는지는 큐 지표(`heymoa.queue.message`)가 셉니다.
+        """
         for item in run.results:
             self._regions.add(
                 1,

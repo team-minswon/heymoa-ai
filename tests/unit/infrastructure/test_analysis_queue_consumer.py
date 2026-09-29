@@ -17,8 +17,11 @@ from typing import Any
 
 import anyio
 import pytest
+from opentelemetry.sdk.metrics import MeterProvider
+from opentelemetry.sdk.metrics.export import Histogram, InMemoryMetricReader, Sum
 
 from heymoa.application.services.limited_single_flight import LimitedSingleFlight
+from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
 from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer
 
 URL = "https://sqs.local/000/heymoa-meeting-analysis"
@@ -168,7 +171,11 @@ class Clock:
 
 @asynccontextmanager
 async def running(
-    client: FakeSqs, handler: Handler, slots: LimitedSingleFlight, clock: Clock | None = None
+    client: FakeSqs,
+    handler: Handler,
+    slots: LimitedSingleFlight,
+    clock: Clock | None = None,
+    observer: QueueConsumerObserver | None = None,
 ) -> AsyncGenerator[None]:
     consumer = AnalysisQueueConsumer(
         client,
@@ -176,6 +183,7 @@ async def running(
         handler,
         slots,
         sleep=(clock or Clock()).sleep,
+        observer=observer,
     )
     task = asyncio.create_task(consumer.run())
     try:
@@ -519,3 +527,124 @@ async def test_결과를_보낸_뒤_상한_취소가_와도_되돌리지_않고_
     assert done == {task}
     assert client.deleted == ["r0"]
     assert ("r0", 0) not in client.extended
+
+
+class Metrics:
+    """메모리에 쌓은 지표입니다. 합계는 레이블 묶음별로, 히스토그램은 건수만 봅니다."""
+
+    def __init__(self) -> None:
+        self.reader = InMemoryMetricReader()
+        self.provider = MeterProvider(metric_readers=[self.reader])
+        self.observer = QueueConsumerObserver(self.provider.get_meter("test"))
+
+    def sums(self, name: str) -> dict[tuple[tuple[str, Any], ...], int]:
+        return {
+            tuple(sorted((point.attributes or {}).items())): int(point.value)
+            for metric in self._metrics(name)
+            if isinstance(metric.data, Sum)
+            for point in metric.data.data_points
+        }
+
+    def histogram_count(self, name: str) -> int:
+        return sum(
+            point.count
+            for metric in self._metrics(name)
+            if isinstance(metric.data, Histogram)
+            for point in metric.data.data_points
+        )
+
+    def _metrics(self, name: str) -> list[Any]:
+        data = self.reader.get_metrics_data()
+        return [
+            metric
+            for resource in (data.resource_metrics if data else ())
+            for scope in resource.scope_metrics
+            for metric in scope.metrics
+            if metric.name == name
+        ]
+
+
+def _outcome(outcome: str, reason: str) -> tuple[tuple[str, Any], ...]:
+    return (("outcome", outcome), ("queue", "heymoa-meeting-analysis"), ("reason", reason))
+
+
+async def test_지운_메시지와_남긴_메시지를_사유와_함께_셉니다() -> None:
+    """ERROR 로그 없이 남는 메시지(다른 쪽이 도는 중·처리 실패)가 지표에만 보입니다."""
+    client = FakeSqs(_body("a"), _body("b"), _body("c"))
+    handler = Handler(b=False, c=RuntimeError("callback 실패"))
+    metrics = Metrics()
+    for request_id in "abc":
+        handler.gate(request_id).set()
+
+    async with running(client, handler, LimitedSingleFlight(4), observer=metrics.observer):
+        await _until(lambda: sum(metrics.sums("heymoa.queue.message").values()) == 3)
+
+    assert metrics.sums("heymoa.queue.message") == {
+        _outcome("deleted", "handled"): 1,
+        _outcome("kept", "busy"): 1,
+        _outcome("kept", "failed"): 1,
+    }
+
+
+async def test_처리한_메시지마다_처리_시간을_남깁니다() -> None:
+    client = FakeSqs(_body("a"))
+    handler = Handler()
+    handler.gate("a").set()
+    metrics = Metrics()
+
+    async with running(client, handler, LimitedSingleFlight(2), observer=metrics.observer):
+        await _until(lambda: client.deleted)
+        await _until(lambda: metrics.histogram_count("heymoa.queue.message.duration") == 1)
+
+
+async def test_지우지_못한_메시지는_따로_셉니다() -> None:
+    class Undeletable(FakeSqs):
+        def delete_message(self, *, QueueUrl: str, ReceiptHandle: str) -> None:  # noqa: N803
+            raise OSError("sqs down")
+
+    client = Undeletable(_body("a"))
+    handler = Handler()
+    handler.gate("a").set()
+    metrics = Metrics()
+
+    async with running(client, handler, LimitedSingleFlight(2), observer=metrics.observer):
+        await _until(lambda: metrics.sums("heymoa.queue.message"))
+
+    assert metrics.sums("heymoa.queue.message") == {_outcome("delete_failed", "handled"): 1}
+
+
+async def test_받기_실패를_셉니다() -> None:
+    class Unreachable(FakeSqs):
+        def get_queue_url(self, *, QueueName: str) -> dict[str, str]:  # noqa: N803
+            raise OSError("sqs down")
+
+    metrics = Metrics()
+    clock = Clock()
+
+    async with running(Unreachable(), Handler(), LimitedSingleFlight(2), clock, metrics.observer):
+        await _until(lambda: clock.slept)
+
+    assert metrics.sums("heymoa.queue.receive_failure") == {
+        (("error_type", "OSError"), ("queue", "heymoa-meeting-analysis")): 1
+    }
+
+
+async def test_지우기가_시간을_넘기면_WARNING_을_남깁니다(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    release = threading.Event()
+
+    class Slow(FakeSqs):
+        def delete_message(self, *, QueueUrl: str, ReceiptHandle: str) -> None:  # noqa: N803
+            release.wait()
+
+    monkeypatch.setattr("heymoa.infrastructure.workers.queue_consumer.RETURN_TIMEOUT_SECONDS", 0.05)
+    handler = Handler()
+    handler.gate("a").set()
+
+    try:
+        with caplog.at_level(logging.WARNING):
+            async with running(Slow(_body("a")), handler, LimitedSingleFlight(2)):
+                await _until(lambda: "시간을 넘겨" in caplog.text)
+    finally:
+        release.set()

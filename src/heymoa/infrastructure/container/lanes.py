@@ -65,6 +65,7 @@ from heymoa.infrastructure.observability.project_knowledge_index import (
     KnowledgeIndexObserver,
     MeasuredProjectKnowledgeIndex,
 )
+from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
 from heymoa.infrastructure.persistence.deleted_notes import PgDeletedNotes
 from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.live import PgLiveProgressRepository
@@ -262,6 +263,7 @@ def queue_consumer(settings: Settings, engine: AsyncEngine) -> SqsConsumer:
         _sqs_client(),
         settings.runtime.queue_name,
         {"NOTE_DELETED": NoteDeletedHandler(deleted)},
+        observer=QueueConsumerObserver(),
     )
 
 
@@ -277,6 +279,7 @@ def analysis_queue_consumer(
         settings.runtime.analysis_queue_name,
         QueuedMeetingAnalysis(HttpMeetingAnalysisRequests(server, parse), execution),
         slots,
+        observer=QueueConsumerObserver(),
     )
 
 

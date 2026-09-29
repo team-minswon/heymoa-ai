@@ -1,0 +1,28 @@
+from opentelemetry import metrics
+from opentelemetry.metrics import Meter
+
+__all__ = ["QueueConsumerObserver"]
+
+
+class QueueConsumerObserver:
+    """큐 메시지가 어떻게 끝났는지와 처리 시간을 셉니다.
+
+    `outcome` 은 지웠나(`deleted`)·남겼나(`kept`)·곧바로 되돌렸나(`returned`)·지우려다 못 지웠나
+    (`delete_failed`)이고, `reason` 은 그렇게 된 까닭입니다. 회의 분석 큐에서 `deleted`·`handled` 가
+    결과를 server 에 전달한 건수입니다 — 영역 지표(`heymoa.meeting_analysis.region`)는 생성만 셉니다.
+    """
+
+    def __init__(self, meter: Meter | None = None) -> None:
+        meter = meter or metrics.get_meter(__name__)
+        self._messages = meter.create_counter("heymoa.queue.message")
+        self._duration = meter.create_histogram("heymoa.queue.message.duration", unit="s")
+        self._receive_failures = meter.create_counter("heymoa.queue.receive_failure")
+
+    def report_message(self, queue: str, outcome: str, reason: str) -> None:
+        self._messages.add(1, {"queue": queue, "outcome": outcome, "reason": reason})
+
+    def report_duration(self, queue: str, seconds: float) -> None:
+        self._duration.record(seconds, {"queue": queue})
+
+    def report_receive_failure(self, queue: str, error_type: str) -> None:
+        self._receive_failures.add(1, {"queue": queue, "error_type": error_type})
