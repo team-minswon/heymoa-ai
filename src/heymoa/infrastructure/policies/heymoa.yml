@@ -29,10 +29,11 @@ database:
 live:
   max_concurrency: 4
   # 배치 게이트 두 벌입니다. 조립이 LIVE_RELATIONS_ENABLED 로 하나를 고릅니다(ADR 2026-09-29).
-  # 관계를 끄면 300/25 입니다. 시간은 체감 지연 때문에 40초가 아니라 25초입니다.
+  # 관계를 끄면 300/20 입니다. 실제 회의는 토큰 300 이 거의 안 차서 시간 상한이 곧 게이트이고,
+  # 체감 지연 목표(p95 30초)에 맞춰 20초입니다.
   gate:
     token_threshold: 300
-    time_threshold_seconds: 25.0
+    time_threshold_seconds: 20.0
   # 관계를 켜면 도착 명제마다 관계 호출이 하나라 배치를 작게 세웁니다.
   gate_with_relations:
     token_threshold: 150

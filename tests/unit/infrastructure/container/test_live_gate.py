@@ -1,7 +1,7 @@
 """배치 게이트가 관계 스위치를 따라가는가.
 
 **정책만 보면 안 걸립니다.** 게이트 두 벌은 정책에 있고 고르는 것은 조립입니다.
-고르기가 빠지면 관계를 켠 배포가 관계를 끈 게이트(300/25)로 돌아 관계 호출 예산을 넘깁니다.
+고르기가 빠지면 관계를 켠 배포가 관계를 끈 게이트(300/20)로 돌아 관계 호출 예산을 넘깁니다.
 """
 
 from datetime import timedelta
@@ -52,7 +52,7 @@ def _gate(*, relations: bool) -> tuple[int, timedelta]:
 
 
 def test_관계를_끈_배포는_관계_없는_게이트로_돕니다() -> None:
-    assert _gate(relations=False) == (300, timedelta(seconds=25))
+    assert _gate(relations=False) == (300, timedelta(seconds=20))
 
 
 def test_관계를_켠_배포는_관계_게이트로_돕니다() -> None:

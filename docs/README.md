@@ -81,7 +81,7 @@ flowchart LR
 | 2026-09-06 | [Codex도 같은 하네스를 쓰고 상대 CLI가 리뷰한다](decisions/2026-09-06-codex-harness-cross-review.md) | harness | active |
 | 2026-09-10 | [안건은 틀이고, 실시간은 시작 선언만 잡으며, 주제는 요약이 낸다](decisions/2026-09-10-agenda-is-user-set-topics-are-summary-output.md) | service | active |
 | 2026-09-28 | [실시간 lane 은 스트림으로 깨어나고, 시도는 로그이며, 마감은 호출에만 건다](decisions/2026-09-28-live-stream-consumption.md) | service | active |
-| 2026-09-29 | [관계를 끈 실시간 배포의 배치 게이트는 300 토큰 / 25 초다](decisions/2026-09-29-live-batch-gate-without-relations.md) | service | active |
+| 2026-09-29 | [관계를 끈 실시간 배포의 배치 게이트는 300 토큰 / 20 초다](decisions/2026-09-29-live-batch-gate-without-relations.md) | service | active |
 
 첫 번째는 결정 넷 중 하나(in-process 큐)가 APP-298에서 뒤집혔다. 나머지 셋이 살아 있어서
 문서 전체를 `superseded`로 두지 않고 본문에 표시했다.
