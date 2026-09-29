@@ -5,7 +5,7 @@ from typing import Any
 import pytest
 from pydantic import BaseModel
 
-from heymoa.application.services.boundaries import Outcome, on_error
+from heymoa.application.services.boundaries import on_error
 
 
 class GoneError(Exception):
@@ -35,22 +35,25 @@ def _messages(caplog: Any, level: int) -> list[str]:
     return [record.getMessage() for record in caplog.records if record.levelno == level]
 
 
-async def test_성공하면_DONE_입니다() -> None:
-    assert await on_error()(_ok)() is Outcome.DONE
+async def test_성공하면_아무것도_남기지_않습니다(caplog: Any) -> None:
+    with caplog.at_level(logging.DEBUG):
+        await on_error()(_ok)()
+
+    assert caplog.records == []
 
 
-async def test_skip_예외는_INFO_한_줄과_SKIPPED_입니다(caplog: Any) -> None:
+async def test_skip_예외는_INFO_한_줄입니다(caplog: Any) -> None:
     with caplog.at_level(logging.INFO):
-        outcome = await on_error(skip=(GoneError,))(_raising(GoneError()))()
+        await on_error(skip=(GoneError,))(_raising(GoneError()))()
 
-    assert (outcome, len(_messages(caplog, logging.INFO))) == (Outcome.SKIPPED, 1)
+    assert [r.levelno for r in caplog.records] == [logging.INFO]
 
 
-async def test_retry_예외는_WARNING_과_RETRY_입니다(caplog: Any) -> None:
+async def test_retry_예외는_WARNING_한_줄입니다(caplog: Any) -> None:
     with caplog.at_level(logging.INFO):
-        outcome = await on_error(retry=(DownError,))(_raising(DownError()))()
+        await on_error(retry=(DownError,))(_raising(DownError()))()
 
-    assert (outcome, len(_messages(caplog, logging.WARNING))) == (Outcome.RETRY, 1)
+    assert [r.levelno for r in caplog.records] == [logging.WARNING]
 
 
 async def test_retry_가_이어지면_첫_줄만_WARNING_으로_남습니다(caplog: Any) -> None:
@@ -99,12 +102,12 @@ async def test_회복_뒤의_retry_는_다시_WARNING_으로_남깁니다(caplog
     assert len(_messages(caplog, logging.WARNING)) == 2
 
 
-async def test_그_밖의_예외는_ERROR_와_위치와_FAILED_입니다(caplog: Any) -> None:
+async def test_그_밖의_예외는_위치와_함께_ERROR_이고_올리지_않습니다(caplog: Any) -> None:
     with caplog.at_level(logging.INFO):
-        outcome = await on_error(retry=(DownError,))(_raising(RuntimeError("secret")))()
+        await on_error(retry=(DownError,))(_raising(RuntimeError("secret")))()
 
     [line] = _messages(caplog, logging.ERROR)
-    assert (outcome, "where=" in line, "secret" in line) == (Outcome.FAILED, True, False)
+    assert ("where=" in line, "secret" in line) == (True, False)
 
 
 async def test_스키마_거절은_필드를_남깁니다(caplog: Any) -> None:
@@ -156,9 +159,9 @@ async def test_바깥이_아닌_취소는_그_항목의_실패입니다(caplog: 
         await child
 
     with caplog.at_level(logging.ERROR):
-        outcome = await on_error()(awaits_cancelled)()
+        await on_error()(awaits_cancelled)()
 
-    assert outcome is Outcome.FAILED
+    assert [r.levelno for r in caplog.records] == [logging.ERROR]
 
 
 def _by_note(fail: dict[str, bool]) -> Any:
