@@ -25,21 +25,34 @@
 | `agent/chatbot/orchestrator/model.py` | 모델 노드가 매번 리트리버를 돌림 | 턴 맥락을 한 번만 조립해 재사용 |
 | `agent/chatbot/context/retrievers/corrective.py`, `application/services/context_sufficiency.py` | 낱말 겹침으로 미리 검색 | 삭제. `profiles.yml`의 `context: corrective`는 `scoped`로 |
 | `agent/chatbot/citation_marks.py` | (신규) | 인용 표식 정규식, 스트림 청크 경계를 넘는 걷어내기, 전문에서 인용 추출. 모델이 보는 형식이라 infrastructure |
-| `application/services/evidence/citations.py` | (신규) | 주장·인용·번호표를 받아 근거 없는 주장 수를 내는 순수 함수. 프레임워크 없이 참인 판정이라 application |
+| `application/services/reading/citations.py` | (신규) | 주장·인용·번호표를 받아 근거 없는 주장 수를 내는 순수 함수. 프레임워크 없이 참인 판정이라 application |
 | `agent/chatbot/stream/events.py`, `session.py` | 답 텍스트를 그대로 흘림 | 흘리기 전 표식 걷어내기, 턴 끝에 그림자 관문 결과를 계측에 기록 |
-| `application/dto/evidence.py` | (신규) | `EvidenceEnvelope`·`Evidence`·`ReadPlan`·`LaneRequest`. 우리 말(회의·프로젝트·근거)로 쓰고 계약 이름을 안 쓴다 |
+| `application/dto/reading.py` | (신규) | `ReadResult`(spec의 EvidenceEnvelope)·`Citation`·`ReadPlan`·`LaneRequest`. 우리 말(회의·프로젝트·근거)로 쓰고 계약 이름을 안 쓴다 |
 | `application/policies/chat.py` | profile·provider·intent 정책 | `execution` 스위치, lane 목록, DAG 예산, DYNAMIC k·n, 자리별 `NodeSpec`(답·충분성·DYNAMIC 단계·합성) |
-| `application/services/evidence/plan.py` | (신규) | 제출된 계획을 허용 lane·인자·예산으로 검증해 DAG로 만드는 순수 함수 |
-| `application/services/evidence/join.py` | (신규) | 봉투 합치기(중복·판·충돌)와 코드 충분성 신호(맞음·틀림·모호) |
+| `application/services/reading/plan.py` | (신규) | 제출된 계획을 허용 lane·인자·예산으로 검증해 DAG로 만드는 순수 함수 |
+| `application/services/reading/join.py` | (신규) | 봉투 합치기(중복·판·충돌)와 코드 충분성 신호(맞음·틀림·모호) |
 | `agent/chatbot/lanes/` | (신규) | `meeting.py`·`project.py`: 기존 읽기 도구(`tools/notes.py`·`transcripts.py`·`project_knowledge.py`·`knowledge_graph.py`)를 코드 사다리로 부르는 Read Skill. `graph.py`: 계획 → 병렬 실행 → 합치기 → DYNAMIC 서브그래프. 도구 카드가 나가도록 lane 전용 메시지 채널을 둔다(provider 채널과 같은 방식) |
 | `agent/chatbot/builder.py`, `orchestrator/` | 갈래 레지스트리·라우터 | `modes`일 때 계획 도구와 쓰기 핸드오프만 바인딩. 읽기+쓰기 혼합은 읽기만 실행하고 쓰기에 다시 부르라고 답함. `legacy`일 때 지금 그대로 |
 | `infrastructure/policies/profiles.yml`, `prompts.yml` | profile 하나 | `execution`·lane·예산·자리별 모델. `chat/scoped`에 계획 도구와 인용 표식 규칙, 새 프롬프트 `chat/sufficiency` |
 | `observability/metrics/report.py` | 턴 계측 | 모드·근거 없는 주장 수·표식 샘·계획 거절·lane별 조회 수 |
 | `benchmarks/chat/run.py`, `tests/doubles/assembly.py` | 지금 그래프만 돈다 | `execution` 값으로 비교군을 고름 |
 
-`agent/chatbot/lanes/`와 `application/services/evidence/`(계획 검증·합치기·인용 관문)를 폴더로 두는 이유는 같은 개념의 파일이 각각 셋이 되기 때문이다. 근거 봉투 DTO는 파일 하나라 `application/dto/evidence.py`에 둔다. Read Skill은 모델 루프가 없지만 LangGraph 노드와 도구 객체를 부르므로 application이 아니라 infrastructure에 둔다. 검증·합치기·관문처럼 프레임워크 없이 참인 판정은 application으로 뺀다.
+`agent/chatbot/lanes/`와 `application/services/reading/`(계획 검증·합치기·인용 관문)를 폴더로 두는 이유는 같은 개념의 파일이 각각 셋이 되기 때문이다. 근거 봉투 DTO는 파일 하나라 `application/dto/reading.py`에 둔다. spec의 EvidenceEnvelope를 코드에서는 `ReadResult`라 부른다 — `evidence`는 `writing-code.md`가 바깥과 묶인 자리에만 남기는 옛 어휘다. Read Skill은 모델 루프가 없지만 LangGraph 노드와 도구 객체를 부르므로 application이 아니라 infrastructure에 둔다. 검증·합치기·관문처럼 프레임워크 없이 참인 판정은 application으로 뺀다.
 
 ## 순서
+
+```mermaid
+flowchart LR
+    S1[1 턴 맥락 한 번] --> S5
+    S2[2 표식 걷어내기 · 그림자 관문] --> S8
+    S3[3 낱말 겹침 제거] --> S5
+    S4[4 봉투 · Read Skill] --> S5[5 계획 도구 · FIXED_DAG]
+    S5 --> S6[6 합치기 · 충분성 · DYNAMIC]
+    S6 --> S7[7 자리별 모델]
+    S7 --> S8[8 벤치마크 비교군]
+```
+
+1·2·3·4는 서로 기다리지 않는다. 5부터는 앞 단계 위에 쌓인다.
 
 ### 1. 턴 맥락 한 번 조립
 
@@ -49,7 +62,7 @@
 
 ### 2. 인용 표식 걷어내기와 그림자 관문
 
-- 바꾸는 것: `agent/chatbot/citation_marks.py`·`application/services/evidence/citations.py` 신규. `chat/scoped`에 문장마다 인용 표식을 다는 규칙. `stream/events.py`가 텍스트를 흘리기 전에 표식을 걷어내고, 청크 경계에 걸린 표식은 짧게 모았다 판정한다. `session.py`가 턴 끝에 관문을 돌려 근거 없는 주장 수를 계측에 남긴다. `TURN_CONTENT`에는 걷어낸 본문을, 메시지 이력에는 전문을 둔다
+- 바꾸는 것: `agent/chatbot/citation_marks.py`·`application/services/reading/citations.py` 신규. `chat/scoped`에 문장마다 인용 표식을 다는 규칙. `stream/events.py`가 텍스트를 흘리기 전에 표식을 걷어내고, 청크 경계에 걸린 표식은 짧게 모았다 판정한다. `session.py`가 턴 끝에 관문을 돌려 근거 없는 주장 수를 계측에 남긴다. `TURN_CONTENT`에는 걷어낸 본문을, 메시지 이력에는 전문을 둔다
 - 검증: 걷어내기 단위 테스트(청크 경계 분할 전 경우), 관문 단위 테스트(번호표 밖 번호·없는 번호·주장 없는 대화형 답), `uv run pytest tests/unit -m "not eval and not integration and not e2e and not benchmark" -q`
 - 되돌리기: 이 커밋과 프롬프트 줄만 revert. 저장된 답에는 표식이 없으므로 남는 것이 없다
 
@@ -61,19 +74,19 @@
 
 ### 4. 근거 봉투와 회의·프로젝트 Read Skill
 
-- 바꾸는 것: `application/dto/evidence.py`, `agent/chatbot/lanes/meeting.py`·`project.py`. 사다리는 기본 맥락·정확한 번호 → 범위 우선 전사 검색 → 전사 전문(상한 안) / 승인 항목 목록·상세 → 관계 다단계 읽기. 번호표는 지금 `ChatReferences`를 이어 쓴다. 아직 그래프에 붙이지 않는다
+- 바꾸는 것: `application/dto/reading.py`, `agent/chatbot/lanes/meeting.py`·`project.py`. 사다리는 기본 맥락·정확한 번호 → 범위 우선 전사 검색 → 전사 전문(상한 안) / 승인 항목 목록·상세 → 관계 다단계 읽기. 번호표는 지금 `ChatReferences`를 이어 쓴다. 아직 그래프에 붙이지 않는다
 - 검증: 대역(`tests/doubles`)으로 lane마다 봉투의 reference·coverage·못 읽은 범위·중단 이유 단위 테스트
 - 되돌리기: 신규 파일뿐이라 revert로 끝난다
 
 ### 5. 계획 도구와 FIXED_DAG 실행
 
-- 바꾸는 것: `application/services/evidence/plan.py`, `agent/chatbot/lanes/graph.py`, `builder.py`·`orchestrator/`의 `execution` 분기, 정책·프롬프트. 계획 도구 호출 하나를 검증해 lane을 병렬 실행하고 합친 봉투를 계획 호출의 도구 결과로 돌려준다. 읽기와 쓰기 핸드오프가 섞이면 읽기는 실행하고 쓰기에는 다시 부르라고 답한다. 기본값 `legacy`
+- 바꾸는 것: `application/services/reading/plan.py`, `agent/chatbot/lanes/graph.py`, `builder.py`·`orchestrator/`의 `execution` 분기, 정책·프롬프트. 계획 도구 호출 하나를 검증해 lane을 병렬 실행하고 합친 봉투를 계획 호출의 도구 결과로 돌려준다. 읽기와 쓰기 핸드오프가 섞이면 읽기는 실행하고 쓰기에는 다시 부르라고 답한다. 기본값 `legacy`
 - 검증: 계획 검증 단위 테스트(없는 lane·잘못된 인자·예산 초과·순환), `tests/integration/test_chat_tools_loop.py`를 두 `execution` 값으로, 옛 대화 checkpoint를 새 그래프가 읽는 통합 테스트, `uv run pytest -m "pair and not eval"`
 - 되돌리기: 기본값이 `legacy`라 배포해도 동작이 안 바뀐다. 커밋 revert도 가능하다
 
 ### 6. 합치기·충분성·DYNAMIC
 
-- 바꾸는 것: `application/services/evidence/join.py`, `lanes/graph.py`의 DYNAMIC 루프. 코드 신호가 모호일 때만 `chat/sufficiency`로 저비용 모델을 부른다. 미완료 branch 상위 k개를 깊이 n까지 늘리고 반복 서명·무진전·예산에서 부분 결과로 끝낸다
+- 바꾸는 것: `application/services/reading/join.py`, `lanes/graph.py`의 DYNAMIC 루프. 코드 신호가 모호일 때만 `chat/sufficiency`로 저비용 모델을 부른다. 미완료 branch 상위 k개를 깊이 n까지 늘리고 반복 서명·무진전·예산에서 부분 결과로 끝낸다
 - 검증: 합치기·충분성 단위 테스트(맞음·틀림·모호, 판 혼합 충돌), DYNAMIC 상한 단위 테스트(k·n·반복·무진전), 단위 전체
 - 되돌리기: 정책의 DYNAMIC 깊이를 0으로 두면 FIXED_DAG만 돈다. revert도 가능하다
 
