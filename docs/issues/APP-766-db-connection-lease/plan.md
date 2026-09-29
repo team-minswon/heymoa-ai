@@ -58,3 +58,9 @@ A 와 B 는 파일이 겹치지 않게 나눈다 — A 는 `live_dispatch/`·`pe
 | 3′ | 채팅 겹침 | Valkey `SET chat:{id} token NX PX <턴 상한>`, 놓기는 토큰이 같을 때만. Postgres 연결 0 | Valkey 가 이미 채팅 경로에 있음 |
 | 4′ | 연결 | 연결 소스·UoW·contextvar·세마포어 틀은 **넣지 않는다.** 풀 대기가 지표(`heymoa.db.pool.checked_out`)에 보일 때 넣는다 | 잠금 제거 뒤 N=100 풀 대기 0·간격 p95 평평(실측) |
 | 흡수 | D 에서 | 임베딩·판정 클라이언트 한 벌과 닫기, 삭제 스윕 건너뛰기, 백그라운드 작업 죽음 로그 · 교훈: Core 는 모르는 키를 조용히 버린다 | D 갈래 b2c8a671·80892829·c42a2ac9 |
+
+### 2026-09-30 필요성 판단(ponytail) — 목표 ①100건 무지연 ②오류 지점 ③유지보수
+
+| 남김 | 되돌림·멈춤 | 보류 |
+|---|---|---|
+| 열린 시도로 겹침 막기 · tick 장벽 제거 · 동시 상한 분리 · 흐름 결함 P1/P2 · 관계 이력 증분 · 부하 하네스(A) / 분석 한 번 적는 만료 · 큐 지표(B) / Valkey 턴 잠금 TTL 300초 · `statement_timeout`(F) / 임베딩·판정 한 벌 · 스윕 건너뛰기 · 작업 죽음 로그(D) / 오류 위치 `where`·`fields`(G) / `@on_error`·HTTP 예외 매핑표·`@translates`(R-core) / 규칙 중복 한 곳으로(S7) | 토큰·프롬프트 캐시(A) · 체크포인터 `_cursor` 재정의 · `durability="exit"` · 턴 상한 강제(F) · `@transactional`·`@observed`·`@claimed`·Container 재작성(R-core) · S6 | `@periodic`/`@consumer` · 코드 복제(URL 검사·보관본 파싱·`parsing_error`) · 설정 재읽기·`ToolDeps` 분리 |
