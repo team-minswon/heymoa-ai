@@ -1,0 +1,329 @@
+<title>실시간 명제 운영</title>
+<style>
+  :root {
+    --bg: #f4f6f8;
+    --surface: #ffffff;
+    --surface-soft: #eef3f5;
+    --text: #182126;
+    --muted: #58666d;
+    --border: #cfd9de;
+    --accent: #0f6b66;
+    --accent-soft: #dcefed;
+    --warn: #9b5a12;
+    --warn-soft: #fff0d7;
+    --danger: #a13d44;
+    --danger-soft: #fbe6e8;
+    --success: #28744d;
+    --success-soft: #e2f2e8;
+    --shadow: 0 8px 26px rgba(27, 47, 55, 0.08);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]),
+    :root[data-theme="dark"] {
+      --bg: #111719;
+      --surface: #182124;
+      --surface-soft: #202c30;
+      --text: #edf3f4;
+      --muted: #adbbc0;
+      --border: #35454b;
+      --accent: #70cbc2;
+      --accent-soft: #173d3a;
+      --warn: #efb25f;
+      --warn-soft: #432f17;
+      --danger: #f08c93;
+      --danger-soft: #472327;
+      --success: #7fd3a1;
+      --success-soft: #193b29;
+      --shadow: 0 8px 26px rgba(0, 0, 0, 0.24);
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+
+  main {
+    width: min(1120px, calc(100% - 32px));
+    margin: 0 auto;
+    padding: 56px 0 72px;
+  }
+
+  header {
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  h1, h2, h3, p { margin-top: 0; }
+  h1 { margin-bottom: 12px; font-size: clamp(2rem, 6vw, 3.7rem); line-height: 1.06; letter-spacing: -0.045em; }
+  h2 { margin-bottom: 16px; font-size: clamp(1.35rem, 3vw, 1.8rem); letter-spacing: -0.025em; }
+  h3 { margin-bottom: 8px; font-size: 1rem; }
+  p { margin-bottom: 10px; }
+
+  .eyebrow {
+    margin-bottom: 12px;
+    color: var(--accent);
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .lede { max-width: 760px; margin-bottom: 0; color: var(--muted); font-size: 1.05rem; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+
+  .pill, code {
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface-soft);
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 0.82rem;
+  }
+
+  .pill { padding: 5px 10px; }
+  code { padding: 1px 6px; }
+  section { padding-top: 38px; }
+
+  .panel, .card {
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+  }
+
+  .panel { padding: clamp(16px, 4vw, 28px); }
+  .grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
+  .card { grid-column: span 4; padding: 18px; box-shadow: none; }
+  .card.wide { grid-column: span 6; }
+  .card p:last-child { margin-bottom: 0; }
+  .muted { color: var(--muted); }
+
+  .metric {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--accent);
+    font-size: 1.45rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+
+  .callout {
+    margin-top: 14px;
+    padding: 14px 16px;
+    border-left: 4px solid var(--warn);
+    border-radius: 8px;
+    background: var(--warn-soft);
+  }
+
+  .callout.danger { border-left-color: var(--danger); background: var(--danger-soft); }
+  .callout.success { border-left-color: var(--success); background: var(--success-soft); }
+  .mermaid { margin: 0; overflow-x: auto; color: var(--text); background: transparent; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.86rem; }
+  .table-scroll { width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+  table { width: 100%; min-width: 620px; border-collapse: collapse; }
+  th, td { padding: 12px 14px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+  th { background: var(--surface-soft); color: var(--muted); font-size: 0.78rem; letter-spacing: 0.04em; }
+  tr:last-child td { border-bottom: 0; }
+  ul { margin: 0; padding-left: 1.2rem; }
+  li + li { margin-top: 6px; }
+  footer { margin-top: 44px; padding-top: 20px; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.88rem; }
+
+  @media (max-width: 760px) {
+    main { width: min(100% - 24px, 1120px); padding-top: 32px; }
+    section { padding-top: 30px; }
+    .card, .card.wide { grid-column: 1 / -1; }
+  }
+
+  @media (max-width: 400px) {
+    main { width: calc(100% - 20px); }
+    .panel, .card { padding: 14px; }
+    .meta { gap: 6px; }
+    .pill { max-width: 100%; }
+  }
+</style>
+
+<main>
+  <header>
+    <p class="eyebrow">APP-600 · 운영 아티팩트</p>
+    <h1>실시간 명제 lane 운영</h1>
+    <p class="lede">발화를 1초 폴링으로 발견해 배치하고, 종류별 Jev 필터를 거쳐 반영합니다. 실패한 구간은 버리지 않고 대기 칸과 backoff를 통해 다시 처리합니다.</p>
+    <div class="meta">
+      <span class="pill">feat/app-600/live-proposition-retrieval → dev</span>
+      <span class="pill">관계 기본 꺼짐</span>
+      <span class="pill">마이그레이션 0020</span>
+    </div>
+  </header>
+
+  <section aria-labelledby="flow-title">
+    <h2 id="flow-title">운영 흐름</h2>
+    <div class="panel">
+      <pre class="mermaid">flowchart LR
+    A[발화] --&gt; B[1초 폴링 발견]
+    B --&gt; C[게이트&lt;br/&gt;300 토큰 · 20초]
+    C --&gt; D[시도 시작&lt;br/&gt;STARTED]
+    D --&gt; E[종류 분류]
+    E --&gt; F[종류별 필터&lt;br/&gt;Jev]
+    F --&gt; G[반영]
+    F -. 기본 꺼짐 .-&gt; R[관계 판정&lt;br/&gt;꺼짐]
+    R -.-&gt; G
+    G --&gt; H{시도 결과}
+    H --&gt;|성공| I[처리 완료&lt;br/&gt;PROCESSED]
+    H --&gt;|실패| J[실패 대기 칸&lt;br/&gt;FAILED]
+    J --&gt; K[지연 재시도&lt;br/&gt;30초부터 2배 · 상한 1,800초]
+    K --&gt; L[폴링 재처리]
+    L --&gt; D</pre>
+    </div>
+  </section>
+
+  <section aria-labelledby="change-title">
+    <h2 id="change-title">무엇이 달라졌나</h2>
+    <div class="grid">
+      <article class="card">
+        <h3>시도 로그와 회수</h3>
+        <p><code>STARTED</code>는 <code>PROCESSED</code> 또는 <code>FAILED</code>로 끝납니다. 배달 상한 3회를 넘기면 실패 대기 칸으로 보내며 포기선은 없습니다.</p>
+      </article>
+      <article class="card">
+        <h3>폴링 재처리</h3>
+        <p>덮이지 않은 구간을 REST로 다시 읽어 재처리 intake에 넣습니다. 운영자 명령과 회의 종료 때 <code>pull_waiting</code>을 실행하며, <code>scripts/live_reprocess.py</code>를 제공합니다.</p>
+      </article>
+      <article class="card">
+        <h3>분석 준비 판정</h3>
+        <p>재처리를 기다리는 구간이 하나라도 있으면 회의 뒤 분석은 <code>NOT_READY</code>입니다.</p>
+      </article>
+      <article class="card">
+        <h3>Jev 품질 게이트</h3>
+        <p>새 명제를 종류별 기준과 물음 뒤 답변 규칙으로 거릅니다. <code>judge_enabled: true</code>이며 회의 본문을 전송합니다.</p>
+      </article>
+      <article class="card">
+        <h3>관계 판정</h3>
+        <p>도착 명제마다 Jev로 판정하고 <code>relation_judged</code>에 남기며, 회의 끝에는 색인 작업에서 2라운드로 따라잡습니다. 기본 꺼짐이라 dev에서는 돌지 않습니다.</p>
+      </article>
+      <article class="card">
+        <h3>cycle 밖 색인</h3>
+        <p>끝난 회의의 색인과 임베딩을 처리 cycle에서 분리해 5초 주기 색인 작업으로 실행합니다.</p>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="policy-title">
+    <h2 id="policy-title">운영 정책</h2>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr><th>영역</th><th>설정</th><th>운영 의미</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>관계 꺼짐 게이트</td><td>300토큰 / 20초</td><td>현재 dev 경로입니다.</td></tr>
+          <tr><td>관계 켜짐 게이트</td><td>150토큰 / 30초</td><td>관계 기능을 켰을 때 쓰는 별도 게이트입니다.</td></tr>
+          <tr><td>체감 지연</td><td><code>batch_wait + until_applied</code> p95 30초</td><td>강제 조건이 아닌 지표 목표입니다.</td></tr>
+          <tr><td>재처리 backoff</td><td>30초부터 2배, 최대 1,800초</td><td>포기선 없이 폴링으로 다시 회수합니다.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout">
+      Valkey Stream 소비는 사용자 결정으로 걷어내고 1초 폴링을 유지했습니다. <code>2026-09-28-live-stream-consumption</code>은 superseded이며 <code>2026-09-29-live-polling-reprocess</code>가 정본입니다.
+    </div>
+  </section>
+
+  <section aria-labelledby="db-title">
+    <h2 id="db-title">DB 연결 예산</h2>
+    <div class="grid">
+      <article class="card wide">
+        <span class="metric">태스크당 20</span>
+        <p>HikariCP 방식 · live 8 · analysis 6 · chat 2 · background 2 · checkpoint 2</p>
+        <p class="muted">몫의 합이 예산을 넘으면 기동을 막습니다.</p>
+      </article>
+      <article class="card wide">
+        <span class="metric">checked_out</span>
+        <p><code>pool_recycle</code>, keepalive, <code>application_name=heymoa-ai</code>를 적용하고 <code>heymoa.db.pool.checked_out</code>을 관측합니다.</p>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="scope-title">
+    <h2 id="scope-title">변경 범위와 계보</h2>
+    <div class="grid">
+      <article class="card wide">
+        <h3>코드와 테스트</h3>
+        <p><span class="metric">101 + 151 파일</span><code>src</code>·<code>migrations</code> 101파일(+6,752/−3,241), <code>tests</code> 151파일입니다.</p>
+        <p class="muted">나머지는 <code>benchmarks</code>·<code>datasets</code>·<code>docs</code>입니다. 마이그레이션은 dev의 <code>0018 deleted_notes</code>·<code>0019 meeting_run_restarted</code> 뒤를 잇는 <code>0020</code> 하나입니다.</p>
+      </article>
+      <article class="card wide">
+        <h3>흡수한 작업</h3>
+        <p>APP-736 실시간 명제 분리·연결 운영을 부모 브랜치에 squash <code>73b85b0d</code>로 흡수했습니다.</p>
+        <p class="muted">하네스 규칙 변경은 이 PR에서 제외하고 #196으로 분리했습니다.</p>
+      </article>
+    </div>
+    <div class="callout success">
+      재생 하네스는 <code>tests/replay</code>, 실험 도구는 <code>benchmarks/</code>에 있습니다. 데이터셋 카드는 모두 <code>license: 내부 합성</code>이며 실제 회의 본문은 없습니다.
+    </div>
+  </section>
+
+  <section aria-labelledby="verify-title">
+    <h2 id="verify-title">검증 결과</h2>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr><th>검증</th><th>결과</th><th>기준</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>정적 검사</td><td>ruff · format · mypy · lint-imports 통과</td><td>병합 커밋 <code>0d5d1c7b</code> 이후, dev <code>22c811c4</code> 병합 / lint-imports 11 kept</td></tr>
+          <tr><td>테스트</td><td>단위 2,956 · 통합 334 · pair 33 passed</td><td>pair는 서버 dev <code>12027ce6</code> 이미지</td></tr>
+          <tr><td>교차 리뷰</td><td>2회차 P1 0 · P2 1</td><td>소비 지표 누락은 APP-761로 이관</td></tr>
+          <tr><td>실제 회의 재생</td><td>명제 747 → 437(−42%)</td><td>12세션, 12개 회의 모두 감소(12–0)</td></tr>
+          <tr><td>비슷한 쌍</td><td>41 → 17</td><td>같은 종류 기준</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="load-title">
+    <h2 id="load-title">부하 결과와 경계</h2>
+    <div class="grid">
+      <article class="card wide">
+        <h3>이 PR의 현재 구조</h3>
+        <span class="metric">1.62 cycle/s</span>
+        <p>모의 LLM·회의 100건·태스크 2에서 실패는 없었고, cycle 간격 p95는 105.9초였습니다.</p>
+      </article>
+      <article class="card wide">
+        <h3>임대 구조 시험 브랜치</h3>
+        <span class="metric">3.04 cycle/s</span>
+        <p>cycle 간격 p95는 58.7초였습니다. 이 개선은 이 PR에 포함하지 않았습니다.</p>
+      </article>
+    </div>
+    <div class="callout danger">
+      병목은 advisory lock이 모델 호출 내내 연결을 쥐는 구조, 동시 상한 4, tick 장벽입니다. 연결 임대·게이트 스마트 배칭·Fargate 자동 확장은 APP-761에서 다룹니다.
+    </div>
+  </section>
+
+  <section aria-labelledby="after-title">
+    <h2 id="after-title">병합 뒤와 후속</h2>
+    <div class="grid">
+      <article class="card wide">
+        <h3>배포 시</h3>
+        <ul>
+          <li><code>0020</code> 마이그레이션이 migrate 단계에서 실행됩니다.</li>
+          <li>Langfuse 프롬프트는 <code>deploy.yml</code>이 자동 등록합니다.</li>
+          <li>관계 기능은 꺼진 상태입니다.</li>
+        </ul>
+      </article>
+      <article class="card wide">
+        <h3>후속 이슈</h3>
+        <ul>
+          <li>APP-761: 연결 임대·게이트 스마트 배칭·Fargate 자동 확장</li>
+          <li>APP-753: 품질 평가기</li>
+          <li>APP-737: 서버 관계 이력 본 구현</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <footer>APP-600 · 실시간 명제 lane 운영 변경을 코드 없이 검토하기 위한 아티팩트입니다.</footer>
+</main>
