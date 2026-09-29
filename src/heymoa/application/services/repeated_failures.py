@@ -18,8 +18,14 @@ _TRANSIENT = (LiveRetryableError, TimeoutError, ConnectionError)
 `LiveRetryableError` 로 옮겨 옵니다."""
 
 
+_TRANSIENT_NAMES = frozenset({"TimeoutError"})
+"""바깥 라이브러리가 같은 이름으로 내는 시한 초과입니다. DB 연결 풀 대기 시한이 이 이름으로 오고,
+이 층은 그 라이브러리를 모릅니다."""
+
+
 def level_by_transience(error: Exception) -> int:
-    return logging.WARNING if isinstance(error, _TRANSIENT) else logging.ERROR
+    transient = isinstance(error, _TRANSIENT) or type(error).__name__ in _TRANSIENT_NAMES
+    return logging.WARNING if transient else logging.ERROR
 
 
 @dataclass(slots=True)
