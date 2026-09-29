@@ -205,3 +205,54 @@ async def test_번역은_값을_그대로_돌려줍니다() -> None:
         return 42
 
     assert await translates({OSError: UnavailableError})(answer)() == 42
+
+
+def _by_note(fail: dict[str, bool]) -> Any:
+    async def handle(note_id: str) -> None:
+        if fail[note_id]:
+            raise DownError
+
+    return on_error(retry=(DownError,), key=lambda note_id: f"note_id={note_id}")(handle)
+
+
+async def test_항목_식별자를_로그_줄에_싣습니다(caplog: Any) -> None:
+    work = _by_note({"A": True})
+
+    with caplog.at_level(logging.INFO):
+        await work("A")
+
+    assert "note_id=A" in caplog.records[0].getMessage()
+
+
+async def test_retry_접기는_항목마다_따로입니다(caplog: Any) -> None:
+    work = _by_note({"A": True, "B": True})
+
+    with caplog.at_level(logging.INFO):
+        for note in ("A", "B", "A", "B"):
+            await work(note)
+
+    assert len(_messages(caplog, logging.WARNING)) == 2
+
+
+async def test_회복_줄은_그_항목의_실패_횟수입니다(caplog: Any) -> None:
+    fail = {"A": True, "B": True}
+    work = _by_note(fail)
+
+    with caplog.at_level(logging.INFO):
+        for note in ("A", "B", "A"):
+            await work(note)
+        fail["A"] = False
+        await work("A")
+
+    [recovered] = _messages(caplog, logging.INFO)
+    assert ("note_id=A" in recovered, "failures=2" in recovered) == (True, True)
+
+
+async def test_그_밖의_실패_줄에도_항목_식별자가_있습니다(caplog: Any) -> None:
+    async def handle(note_id: str) -> None:
+        raise RuntimeError
+
+    with caplog.at_level(logging.ERROR):
+        await on_error(key=lambda note_id: f"note_id={note_id}")(handle)("A")
+
+    assert "note_id=A" in caplog.records[0].getMessage()
