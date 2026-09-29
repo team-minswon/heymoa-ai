@@ -28,10 +28,9 @@ from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.application.services.meeting_generation import MeetingGeneration
 from heymoa.domain.entities.transcript import Transcript
-from heymoa.infrastructure.persistence.locks import PgSingleFlight
 from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
 from heymoa.infrastructure.persistence.meeting_archive import input_version
-from tests.doubles.ports import EmptyProjects, UnreachableProjects, idle_indexing
+from tests.doubles.ports import EmptyProjects, Running, UnreachableProjects, idle_indexing
 from tests.factories.policies import RUN_LEASE
 from tests.integration import test_meeting_analysis_runs as storage
 
@@ -133,7 +132,7 @@ def _execution(
     notifier = Notifier(runs)
     service = MeetingExecution(
         runs,
-        PgSingleFlight(factory.kw["bind"]),
+        Running(),
         generation,
         notifier,
         identifier_factory=new_tsid,
@@ -314,7 +313,7 @@ async def test_준비_실패는_보관하고_재요청에_관측됩니다(
     notifier = Notifier(runs)
     service = MeetingExecution(
         runs,
-        PgSingleFlight(factory.kw["bind"]),
+        Running(),
         MeetingGeneration(
             Readiness(),
             Model(),
@@ -399,7 +398,7 @@ async def test_단순_재접수가_예약된_생성을_막지_않습니다(facto
     notifier = Notifier(runs)
     service = MeetingExecution(
         runs,
-        PgSingleFlight(factory.kw["bind"]),
+        Running(),
         generation,
         notifier,
         identifier_factory=new_tsid,
@@ -453,7 +452,7 @@ async def test_한_판_기한을_넘기면_끝난_영역을_실어_종결_콜백
     notifier = Notifier(runs)
     service = MeetingExecution(
         runs,
-        PgSingleFlight(factory.kw["bind"]),
+        Running(),
         MeetingGeneration(
             Ready(),
             HangingEvaluation(),

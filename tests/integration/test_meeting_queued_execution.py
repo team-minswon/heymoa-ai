@@ -18,10 +18,9 @@ from heymoa.application.dto.meeting_analysis.run import MeetingRun, MeetingRunSt
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.services.meeting_execution import MeetingExecution
-from heymoa.infrastructure.persistence.locks import PgSingleFlight
 from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
 from heymoa.infrastructure.persistence.meeting_archive import input_version
-from tests.doubles.ports import idle_indexing
+from tests.doubles.ports import Running, idle_indexing
 from tests.factories.policies import RUN_LEASE
 from tests.integration import test_meeting_analysis_runs as storage
 from tests.integration.test_meeting_execution import Generation, Notifier
@@ -159,7 +158,7 @@ async def test_HTTP_경로의_끊긴_실행은_지금처럼_중단으로_종결�
     notifier = Notifier(runs)
     service = MeetingExecution(
         runs,
-        PgSingleFlight(factory.kw["bind"]),
+        Running(),
         generation,
         notifier,
         identifier_factory=new_tsid,

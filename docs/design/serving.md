@@ -57,7 +57,7 @@ Docker가 못 본다. 헬스체크로 다시 메워야 하는데 그건 Docker�
 LLM 호출 앞에서 서버의 요청 처리 오버헤드는 반올림하면 사라진다.
 
 **앱 안에도 동시 실행 상한이 없다.** 겹치는 분석 실행은 연결을 쥐지 않는 실행 임대가
-([ADR](../decisions/2026-09-29-analysis-run-lease.md)), 같은 채팅의 턴은 Postgres advisory lock이 막고,
+([ADR](../decisions/2026-09-29-analysis-run-lease.md)), 같은 채팅의 턴은 Valkey 키(`heymoa:chat-turn:{chatId}`)가 막고,
 provider rate limit은 아직 잰 적이 없다 —
 [ADR](../decisions/2026-07-31-no-analysis-concurrency-cap.md)에 되돌리는 조건이 있다.
 

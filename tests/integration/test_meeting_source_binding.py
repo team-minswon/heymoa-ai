@@ -16,12 +16,11 @@ from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.application.services.meeting_generation import MeetingGeneration
 from heymoa.application.services.meeting_readiness import MeetingReadinessCheck
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus
-from heymoa.infrastructure.persistence.locks import PgSingleFlight
 from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
 from heymoa.infrastructure.persistence.meeting_archive import input_version
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
 from heymoa.presentation.schemas.meeting_analysis import meeting_analysis_request
-from tests.doubles.ports import EmptyProjects, idle_indexing
+from tests.doubles.ports import EmptyProjects, Running, idle_indexing
 from tests.factories.policies import RUN_LEASE
 from tests.integration import test_meeting_analysis_runs as storage
 from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import Model, build
@@ -76,7 +75,7 @@ async def setup(factory: Any, payload: Any) -> Any:
     async with httpx.AsyncClient(transport=httpx.MockTransport(receive)) as remote:
         service = MeetingExecution(
             runs,
-            PgSingleFlight(factory.kw["bind"]),
+            Running(),
             MeetingGeneration(
                 MeetingReadinessCheck(
                     _Progress(), ReadinessWaitPolicy(timeout_seconds=0, interval_seconds=1)
