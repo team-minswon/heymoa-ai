@@ -358,6 +358,13 @@ store 색인의 `content_sha` 는 변환 전 원천(AMI XML·ontology 행·회�
 실제로 주입한 정책의 지문이 기록의 `policy_hashes` 에 남습니다. 선언된 차이는 조건의 덮어쓰기를 배포 정책에 적용한 값과 실제 주입값이 같을 때만입니다. `correspondence` 가 "동작 같음"도
 "선언된 차이"도 아닌 조건은 제품 동작으로 읽지 않습니다.
 
+## 실시간 lane 은 배포 경로로만 잰다
+
+실시간 lane 의 조건 비교는 `tests/replay/arms.py`(배포 `LiveDispatchService` 를 서버 자리 대역 위에서 그대로
+돎)로만 한다. 레포 밖 하네스 `exp_run_hard.py` 는 고정 배치·필터 없음·자체 Jev 호출로 돌아 배포와 달랐고,
+관계 후보 번호가 관계 사이에서 겹치는 결함까지 있어 09-28 관계 수치가 배포 경로의 값이 아니었다
+(APP-600 worklog 2026-09-29). 조건은 `ARMS` 에 선언하고, 운영과 같은 조건은 `deploy-before`·`deploy-after` 다.
+
 ## 아직 없는 것
 
 - 제품 cycle 루프(워터마크·재시도·apply 왕복)를 옮기는 실시간 adapter 와 `tests/replay/` 이동. 명제 누적은 근사 원장이 대신합니다
