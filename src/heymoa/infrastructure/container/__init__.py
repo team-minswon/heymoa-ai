@@ -71,6 +71,7 @@ from heymoa.infrastructure.llm.startup import (
     verify_gateway,
 )
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
+from heymoa.infrastructure.observability.database_pool import DatabasePoolObserver
 from heymoa.infrastructure.persistence.checkpoints import (
     create_checkpoint_pool,
     create_checkpointer,
@@ -135,6 +136,7 @@ async def container(
     engine = create_engine(
         resolved.database.url, resolved.database, budget, echo=resolved.database.echo
     )
+    DatabasePoolObserver().watch(engine)
     pool = create_checkpoint_pool(resolved.database.url, resolved.database, budget)
     logger.info(
         "DB 연결 예산: per_task=%d live=%d analysis=%d chat=%d background=%d checkpoint=%d "
