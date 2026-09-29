@@ -33,3 +33,9 @@ def test_live_prompt는_일반_지식을_INSIGHT에서_빼지_않습니다() -> 
     prompt = load_policies().prompt_fallbacks["live/context"]
 
     assert "일반 지식·기능 설명·예시는 INSIGHT가 아닙니다" not in prompt
+
+
+def test_live_prompt의_ACTION_ITEM은_기한을_요구하지_않습니다() -> None:
+    prompt = load_policies().prompt_fallbacks["live/context"]
+
+    assert "- ACTION_ITEM: 누가 무엇을 할지." in prompt
