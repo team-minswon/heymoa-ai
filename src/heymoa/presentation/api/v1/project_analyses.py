@@ -1,13 +1,17 @@
 import logging
 
-from fastapi import BackgroundTasks, Response, status
+from fastapi import Response, status
 from fastapi.exceptions import RequestValidationError
 
 from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequest
 from heymoa.application.dto.project_analysis.run import ProjectRunConflictError, ProjectRunStatus
 from heymoa.application.services.project_execution import ProjectExecution
 from heymoa.presentation.api.v1.router import internal_router
-from heymoa.presentation.dependencies import ProjectAnalysisDep, TrustedOriginsDep
+from heymoa.presentation.dependencies import (
+    BackgroundRunsDep,
+    ProjectAnalysisDep,
+    TrustedOriginsDep,
+)
 from heymoa.presentation.handlers import ProjectAnalysisUnavailableError
 from heymoa.presentation.schemas.errors import ErrorResponse
 from heymoa.presentation.schemas.project_analysis import (
@@ -36,7 +40,7 @@ async def create_project_analysis(
     payload: CreateProjectAnalysisRequest,
     origins: TrustedOriginsDep,
     project: ProjectAnalysisDep,
-    background: BackgroundTasks,
+    analyses: BackgroundRunsDep,
     response: Response,
 ) -> ProjectAnalysisResponse:
     # 접수 전 검증부터 응답 상태·실행 예약까지의 순서를 한 경계에서 유지합니다.
@@ -72,7 +76,7 @@ async def create_project_analysis(
     if run.status is ProjectRunStatus.TERMINAL:
         response.status_code = status.HTTP_200_OK
     # 200 본문에는 생성 결과가 없으므로 종결된 요청도 보관 callback을 다시 보냅니다.
-    background.add_task(_execute, project, request)
+    analyses.start(_execute(project, request), name=f"project-analysis:{request.request_id}")
     return receipt
 
 

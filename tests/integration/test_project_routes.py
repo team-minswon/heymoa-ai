@@ -8,7 +8,7 @@ from sqlalchemy import event
 from heymoa.infrastructure.container.lanes import build_analysis_running, build_project_analysis
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
-from tests.doubles.app import app_with
+from tests.doubles.app import app_with, settled
 from tests.doubles.assembly import _FixedRegistry
 from tests.integration import test_project_analysis_runs as storage
 from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import Model
@@ -42,7 +42,7 @@ async def setup(factory: Any) -> Any:
         )
         app = app_with(project_analysis=service, origins=("https://server.test",))
         async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://test"
+            transport=httpx.ASGITransport(app=app), base_url="http://test", event_hooks=settled(app)
         ) as client:
             yield client, callbacks, model, ack
 

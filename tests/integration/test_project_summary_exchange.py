@@ -7,7 +7,7 @@ import httpx
 from heymoa.infrastructure.container.lanes import build_analysis_running, build_project_analysis
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
-from tests.doubles.app import app_with
+from tests.doubles.app import app_with, settled
 from tests.doubles.assembly import _FixedRegistry
 from tests.integration import test_project_analysis_runs as storage
 from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import Model
@@ -56,7 +56,7 @@ async def test_서버_원본_요청으로_수신된_요약_형식과_재전달�
         )
         app = app_with(project_analysis=service, origins=("http://localhost:8080",))
         async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://ai"
+            transport=httpx.ASGITransport(app=app), base_url="http://ai", event_hooks=settled(app)
         ) as client:
             responses = [
                 await client.post(
