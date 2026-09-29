@@ -387,16 +387,26 @@ class LiveDispatchService:
             outcome = await self._executor.recover_attempt(state.attempt, timings)
             return _note_report(state.attempt, None, outcome)
         return await self._start_attempt(
-            candidate, progress or LiveProgress(candidate.note_id, 0, None), timings
+            candidate,
+            progress or LiveProgress(candidate.note_id, 0, None),
+            timings,
+            waiting_due=state.waiting_due,
         )
 
     async def _start_attempt(
-        self, candidate: DiscoveredNote, progress: LiveProgress, timings: DispatchTimings
+        self,
+        candidate: DiscoveredNote,
+        progress: LiveProgress,
+        timings: DispatchTimings,
+        *,
+        waiting_due: bool,
     ) -> DispatchNoteReport:
         note_id = candidate.note_id
         read_new = self._reads_new(candidate, progress)
         self._waiting.pop(note_id, None)
-        taken = await self._take(note_id, progress, timings, read_new=read_new)
+        taken = await self._take(
+            note_id, progress, timings, read_new=read_new, waiting_due=waiting_due
+        )
         if isinstance(taken, DispatchNoteReport):
             return taken
         progress, intake = taken
@@ -445,12 +455,20 @@ class LiveDispatchService:
         )
 
     async def _take(
-        self, note_id: Tsid, progress: LiveProgress, timings: DispatchTimings, *, read_new: bool
+        self,
+        note_id: Tsid,
+        progress: LiveProgress,
+        timings: DispatchTimings,
+        *,
+        read_new: bool,
+        waiting_due: bool,
     ) -> tuple[LiveProgress, Intake | None] | DispatchNoteReport:
         """이번 tick 에 들 전사를 가져옵니다. 계약 위반이면 lane 을 세웁니다."""
         try:
             with timings.measure("segments_fetch_ms", self._monotonic):
-                intake = await self._intake.take(note_id, progress, read_new=read_new)
+                intake = await self._intake.take(
+                    note_id, progress, read_new=read_new, waiting_due=waiting_due
+                )
             if intake is None:
                 return progress, None
             if not intake.reprocess:

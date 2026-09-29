@@ -53,15 +53,19 @@ class NoteIntake:
         self._clock = clock
         self._warned: str | None = None
 
-    async def take(self, note_id: Tsid, progress: LiveProgress, *, read_new: bool) -> Intake | None:
+    async def take(
+        self, note_id: Tsid, progress: LiveProgress, *, read_new: bool, waiting_due: bool
+    ) -> Intake | None:
         """Args:
             read_new: 새 전사를 읽을 때인가입니다. 끝난 회의나 새 것이 없는 회의면 거짓이고,
                 그때는 대기 칸만 봅니다.
+            waiting_due: 다시 들 때가 된 대기 칸이 있나입니다(`LiveNoteState.waiting_due`).
+                거짓이면 대기 칸을 조회하지 않습니다.
 
         Returns:
             들 것. 들 것이 없으면 `None` 입니다.
         """
-        waiting = await self._take_waiting(note_id, progress)
+        waiting = await self._take_waiting(note_id, progress) if waiting_due else None
         if waiting is not None or not read_new:
             return waiting
         page = await self._source.load_segments(note_id, after_sequence=progress.watermark_sequence)
