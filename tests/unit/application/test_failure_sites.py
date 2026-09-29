@@ -63,7 +63,7 @@ def test_first_unexpected_failure_at_a_site_carries_its_stack() -> None:
     missing = "비밀 본문"
     error = _caught(lambda: {"": 1}[missing])
 
-    assert "in <lambda>" in first_stack(error)
+    assert re.search(r"test_failure_sites\.py:\d+ in <lambda>", first_stack(error))
 
 
 def test_stack_leaves_out_the_message() -> None:
