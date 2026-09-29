@@ -82,3 +82,13 @@ A 와 B 는 파일이 겹치지 않게 나눈다 — A 는 `live_dispatch/`·`pe
 3. 실패 지점: 새로 생긴 실패 경로·예외·설정 값은 몇 개인가, 없앤 것은 몇 개인가
 4. 구조: 규칙이 한 곳에 있나, 경계(안쪽은 올리고 경계에서만 잡음)를 지키나, 사람이 위에서 아래로 읽히나
 5. 비용: 지운 줄 / 더한 줄, 다른 갈래와 겹치는 파일
+
+## 접기 한 벌로 옮길 대상
+
+이어진 실패 로그 접기가 `RepeatedFailureLog`(`application/services/repeated_failures.py`) 밖에 두 벌 더 있다.
+통합에서는 그대로 합쳤고, 한 벌로 옮기는 것은 별도 작업이다.
+
+| 어디 | 무엇 | 들어온 커밋 |
+|---|---|---|
+| `workers/live_dispatch.py` `_resume_failed` | 인증 차단 lane 되살리기 실패를 같은 오류 종류면 한 번만 | live-lease 7de800a6 |
+| `live_dispatch/service.py` `_FoldedLog` | discovery 이어진 실패를 첫 줄·회복 줄로 | live-lease d76f7a3c |
