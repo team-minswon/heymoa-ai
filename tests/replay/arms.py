@@ -43,7 +43,7 @@ from heymoa.infrastructure.agent.live.relations.judge import LiveRelationJudge
 from heymoa.infrastructure.config.settings import DatabaseSettings, LlmSettings
 from heymoa.infrastructure.llm.decisions import JevDecisions
 from heymoa.infrastructure.llm.embeddings import build_embeddings
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts import PromptSource, ResolvedPrompt, StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
 from heymoa.infrastructure.persistence.search import PgProposalIndex
@@ -56,7 +56,7 @@ from tests.replay import lane
 from tests.replay.cli import LiveUsage
 from tests.replay.session import Utterance
 
-__all__ = ["ARMS"]
+__all__ = ["ARMS", "RecordingPrompts"]
 
 ARMS: dict[str, dict[str, Any]] = {
     # 도입 전: 운영 게이트 150/15, 운영 리트리버, 거름 없음, 관계는 LLM(실험 기준선과 같은 판정자).
@@ -116,6 +116,22 @@ ARMS: dict[str, dict[str, Any]] = {
         "retrieval": {"rrf_k": 20},
     },
 }
+
+
+class RecordingPrompts(PromptSource):
+    """부른 프롬프트의 이름별 본문 식별자(`sha256:…`)를 모읍니다.
+
+    배포된 코드의 프롬프트와 같은 본문으로 쟀는지 나중에 대조하려고 남깁니다. 대조는 하지 않습니다.
+    """
+
+    def __init__(self, source: PromptSource) -> None:
+        self._source = source
+        self.versions: dict[str, str] = {}
+
+    async def resolve(self, name: str) -> ResolvedPrompt:
+        resolved = await self._source.resolve(name)
+        self.versions[name] = resolved.version
+        return resolved
 
 
 @dataclass(slots=True)
@@ -233,6 +249,7 @@ async def _run(arm_name: str, limit: int | None, concurrency: int) -> None:
     sessions = create_session_factory(engine)
     index = PgProposalIndex(sessions, embeddings, policies.indexing.revival_batches)
     usage = LiveUsage()
+    prompts = RecordingPrompts(StaticPrompts(policies.prompt_fallbacks))
     registry = ModelRegistry(
         api_key,
         settings.base_url,
@@ -241,7 +258,7 @@ async def _run(arm_name: str, limit: int | None, concurrency: int) -> None:
     )
     classifier = build_live_context_classifier(
         registry,
-        StaticPrompts(policies.prompt_fallbacks),
+        prompts,
         policies.live.context,
         index,
         window_lines=policies.live.max_context_segments,
@@ -337,6 +354,7 @@ async def _run(arm_name: str, limit: int | None, concurrency: int) -> None:
             {
                 "record": "usage",
                 "arm": arm_name,
+                "prompts": dict(sorted(prompts.versions.items())),
                 "llm": {
                     call: {
                         "calls": item.calls,
