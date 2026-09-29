@@ -16,7 +16,6 @@ async def test_꺼질_때_큐_받기를_먼저_멈추고_도는_턴을_기다립
 
     unused: Any = None
     services = Services(
-        meeting_analysis=unused,
         project_analysis=unused,
         chat=unused,
         callback_origins=unused,

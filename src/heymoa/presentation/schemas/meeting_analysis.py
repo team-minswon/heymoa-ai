@@ -1,19 +1,18 @@
 from collections.abc import Mapping
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any
 from urllib.parse import urlsplit
 
 from pydantic import AnyHttpUrl, Field, field_validator, model_validator
 
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequest
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
-from heymoa.application.dto.meeting_analysis.run import MeetingRun, MeetingRunStatus
 from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.policies.callback import CallbackTarget, TrustedOrigins
 from heymoa.presentation.schemas.base import Wire
 from heymoa.presentation.schemas.meeting_input import MeetingInputBody, MeetingTsid
 
-__all__ = ["CreateMeetingAnalysisRequest", "MeetingAnalysisResponse", "meeting_analysis_request"]
+__all__ = ["CreateMeetingAnalysisRequest", "meeting_analysis_request"]
 
 
 class CreateMeetingAnalysisRequest(Wire):
@@ -72,67 +71,5 @@ class CreateMeetingAnalysisRequest(Wire):
 def meeting_analysis_request(
     body: Mapping[str, Any], origins: TrustedOrigins
 ) -> MeetingAnalysisRequest:
-    """큐 경로가 server 에 되물은 본문입니다. HTTP 접수와 같은 검사를 거칩니다."""
+    """큐 경로가 server 에 되물은 본문입니다. callback 출처까지 검사합니다."""
     return CreateMeetingAnalysisRequest.model_validate(body).trusted_request(origins)
-
-
-class _RegionErrorReceipt(Wire):
-    code: str
-    message: str
-
-
-class _MeetingRegionReceipt(Wire):
-    region: AnalysisRegion
-    status: Literal["PENDING", "SUCCEEDED", "FAILED"]
-    result_version: MeetingTsid | None = None
-    error: _RegionErrorReceipt | None = None
-
-
-class MeetingAnalysisResponse(Wire):
-    request_id: MeetingTsid
-    run_id: MeetingTsid
-    note_id: MeetingTsid
-    project_id: MeetingTsid
-    input_version: str
-    status: MeetingRunStatus
-    requested_regions: list[AnalysisRegion]
-    regions: list[_MeetingRegionReceipt]
-
-    @classmethod
-    def of(cls, run: MeetingRun) -> "MeetingAnalysisResponse":
-        return cls(
-            request_id=str(run.request_id),
-            run_id=str(run.run_id),
-            note_id=str(run.note_id),
-            project_id=str(run.project_id),
-            input_version=run.input_version,
-            status=run.status,
-            requested_regions=[region for region in AnalysisRegion if region in run.requested],
-            regions=_regions(run),
-        )
-
-
-def _regions(run: MeetingRun) -> list[_MeetingRegionReceipt]:
-    results = {item.region: item for item in run.results}
-    receipts = []
-    for region in AnalysisRegion:
-        if region not in run.requested:
-            continue
-        item = results.get(region)
-        receipts.append(
-            _MeetingRegionReceipt(
-                region=region,
-                status="PENDING"
-                if item is None
-                else "FAILED"
-                if item.failure is not None
-                else "SUCCEEDED",
-                result_version=str(item.version)
-                if item is not None and item.version is not None
-                else None,
-                error=_RegionErrorReceipt(code=item.failure.code, message=item.failure.detail)
-                if item is not None and item.failure is not None
-                else None,
-            )
-        )
-    return receipts
