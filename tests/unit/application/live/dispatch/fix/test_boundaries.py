@@ -67,24 +67,28 @@ async def test_page_active_snapshot_ended_boundary를_classifier_전에_저장�
     assert classifier.calls
 
 
-@pytest.mark.parametrize(
-    "discovery",
-    [
-        MeetingDiscovery(NOTE, False, 1, None),
-        MeetingDiscovery(NOTE, True, 2, 2),
-    ],
-)
-async def test_persisted_boundary_이후_discovery_회귀를_block합니다(
-    discovery: MeetingDiscovery,
-) -> None:
+async def test_persisted_boundary_이후_discovery_회귀를_block합니다() -> None:
     progress = LiveProgress(NOTE, 0, 1)
     repository = FakeLiveProgressRepository(progress={NOTE: progress})
-    source = RecordingSource((discovery,), {NOTE: _page()})
+    source = RecordingSource((MeetingDiscovery(NOTE, True, 2, 2),), {NOTE: _page()})
 
     await _service(source=source, repository=repository).tick()
 
     assert repository.progress[NOTE].lane_status is LaneStatus.BLOCKED_CONTRACT
     assert source.segment_calls == []
+
+
+async def test_persisted_boundary_이후_안_끝났다는_discovery는_전사로_확인해_block합니다() -> None:
+    """목록은 잠금 밖에서 읽어 낡을 수 있습니다(APP-710). 정본인 `/transcript` 도 안 끝났다고
+    해야 회귀입니다."""
+    progress = LiveProgress(NOTE, 0, 1)
+    repository = FakeLiveProgressRepository(progress={NOTE: progress})
+    source = RecordingSource((MeetingDiscovery(NOTE, False, 1, None),), {NOTE: _page()})
+
+    await _service(source=source, repository=repository).tick()
+
+    assert repository.progress[NOTE].lane_status is LaneStatus.BLOCKED_CONTRACT
+    assert source.segment_calls == [(NOTE, 0)]
 
 
 @pytest.mark.parametrize(

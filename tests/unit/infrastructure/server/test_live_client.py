@@ -74,6 +74,17 @@ async def test_discovery_요청과_종료_경계를_그대로_옮깁니다() -> 
     assert (result[0].note_id.to_string(), result[0].boundary_sequence) == (NOTE_ID, 2)
 
 
+async def test_discovery_는_따라가는_회의를_noteId_반복으로_보냅니다() -> None:
+    """**안 따라가면 요청이 예전과 한 글자도 다르지 않습니다.** 옛 server 는 모르는 쿼리를
+    버리므로 새 ai 가 옛 server 를 만나도 목록은 그대로 옵니다."""
+    other = RUN_KEY
+    context, seen = _context(_reply(DISCOVERY))
+
+    await context.discover_meetings(following=(parse_tsid(NOTE_ID), parse_tsid(other)))
+
+    assert seen[0].url.query == f"noteId={NOTE_ID}&noteId={other}".encode()
+
+
 async def test_segments는_after와_최대_limit을_보내고_maxSequence를_추정하지_않습니다() -> None:
     context, seen = _context(_reply(SEGMENTS))
 

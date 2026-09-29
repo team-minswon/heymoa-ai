@@ -8,7 +8,7 @@
 import logging
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import anyio
@@ -73,12 +73,6 @@ logger = logging.getLogger(__name__)
 _NO_STATE = LiveNoteState(None, None)
 
 
-@dataclass(slots=True)
-class _Rest:
-    gap: int = 0
-    skips: int = 0
-
-
 class LiveDispatchService:
     """discovery → 잠그기 전 거르기 → 잠금 → 미해결 attempt 재개 또는 새 batch 의 순서를 갖습니다."""
 
@@ -122,9 +116,6 @@ class LiveDispatchService:
         )
         self._repeated_discovery: str | None = None
         self._repeated_states: str | None = None
-        self._max_unlisted_skips = lane.max_unlisted_skips
-        self._rests: dict[Tsid, _Rest] = {}
-        self._resting: frozenset[Tsid] = frozenset()
         # 인스턴스마다 따로 기억합니다. 다른 인스턴스가 그 꼬리를 처리하면 watermark 가
         # 올라 기억과 안 맞고, 그때는 다시 읽습니다.
         self._waiting: dict[Tsid, WaitingTail] = {}
@@ -154,7 +145,6 @@ class LiveDispatchService:
         if discovered is None:
             return DispatchTickReport(discovery_blocked=True)
         candidates = discovered.notes
-        self._resting = self._count_down_rests(candidates)
         listed = {candidate.note_id for candidate in candidates}
         self._waiting = {
             note_id: tail for note_id, tail in self._waiting.items() if note_id in listed
@@ -264,38 +254,15 @@ class LiveDispatchService:
         progress = state.progress
         if progress is not None and progress.lane_status is not LaneStatus.ACTIVE:
             return DispatchNoteReport(candidate.note_id, lane_status=progress.lane_status)
-        if state.attempt is not None or _discovery_error(candidate, progress) is not None:
+        if (
+            state.attempt is not None
+            or _discovery_error(candidate, progress) is not None
+            or _ended_but_listed_open(candidate, progress)
+        ):
             return None
         if self._is_complete(progress) or self._nothing_new(candidate, progress):
             return DispatchNoteReport(candidate.note_id)
         return None
-
-    def _count_down_rests(self, candidates: tuple[DiscoveredNote, ...]) -> frozenset[Tsid]:
-        """목록에 없는 회의가 이번 tick 을 쉬나입니다. 목록에 오르면 쉬던 것을 버립니다.
-
-        잠금을 잡기 전에 셉니다. 인스턴스 둘이 잠금을 번갈아 잡으면 잡은 tick 만 세는
-        쪽은 두 배를 쉽니다.
-        """
-        self._rests = {
-            candidate.note_id: self._rests[candidate.note_id]
-            for candidate in candidates
-            if candidate.unlisted and candidate.note_id in self._rests
-        }
-        resting: set[Tsid] = set()
-        for note_id, rest in self._rests.items():
-            if rest.skips:
-                rest.skips -= 1
-                resting.add(note_id)
-        return frozenset(resting)
-
-    def _record_rest(self, note_id: Tsid, page: SegmentPage) -> None:
-        """빈 답이 이어질수록 1·3·7… tick 을 쉽니다. 녹음을 멈춘 뒤 늦게 확정된 꼬리를 곧 읽습니다."""
-        if page.segments or page.meeting_ended:
-            self._rests.pop(note_id, None)
-            return
-        rest = self._rests.setdefault(note_id, _Rest())
-        rest.gap = min(rest.gap * 2 + 1, self._max_unlisted_skips)
-        rest.skips = rest.gap
 
     def _log_discovery(self, message: str, error: Exception | None) -> None:
         """discovery 실패도 같은 규칙으로 접습니다. 회복은 `candidates` 가 알려줍니다.
@@ -329,6 +296,16 @@ class LiveDispatchService:
         if error is not None:
             await self._block_lane(candidate.note_id, LaneStatus.BLOCKED_CONTRACT, error)
             return DispatchNoteReport(candidate.note_id, lane_status=LaneStatus.BLOCKED_CONTRACT)
+        if progress is not None and progress.boundary_sequence is not None:
+            if _ended_but_listed_open(candidate, progress):
+                # 잠금 밖에서 읽은 낡은 목록인지 server 회귀인지 정본으로 가립니다.
+                checked = await self._fetch_segments(candidate.note_id, progress, timings)
+                if isinstance(checked, DispatchNoteReport):
+                    return checked
+            candidate = DiscoveredNote(candidate.note_id, None)
+            idle = self._idle_report(candidate, state)
+            if idle is not None:
+                return idle
         if state.attempt is not None:
             return await self._resume_attempt(state.attempt, progress, timings)
         return await self._start_attempt(candidate, progress, timings)
@@ -336,7 +313,7 @@ class LiveDispatchService:
     def _nothing_new(self, candidate: DiscoveredNote, progress: LiveProgress | None) -> bool:
         discovery = candidate.discovery
         if discovery is None:
-            return candidate.note_id in self._resting
+            return False
         # 끝난 회의는 경계를 저장하려면 한 번은 읽어야 합니다.
         if discovery.meeting_ended:
             return False
@@ -377,8 +354,6 @@ class LiveDispatchService:
         if isinstance(loaded, DispatchNoteReport):
             return loaded
         progress, page = loaded
-        if candidate.unlisted:
-            self._record_rest(note_id, page)
         try:
             now = self._clock()
             selection = select_batch(
@@ -477,6 +452,16 @@ def _discovery_error(
     except LiveContractError as error:
         return error
     return None
+
+
+def _ended_but_listed_open(candidate: DiscoveredNote, progress: LiveProgress | None) -> bool:
+    """경계를 저장했는데 목록은 안 끝났다고 합니다. 걸러서 넘기면 계약 위반을 삼킵니다."""
+    return (
+        progress is not None
+        and progress.boundary_sequence is not None
+        and candidate.discovery is not None
+        and not candidate.discovery.meeting_ended
+    )
 
 
 def _attempt_report(

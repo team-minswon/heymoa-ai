@@ -94,7 +94,9 @@ class _FlakyDiscovery(FakeLiveSource):
         super().__init__((_discovery(),), {NOTE: _page()})
         self._failures = list(failures)
 
-    async def discover_meetings(self) -> tuple[MeetingDiscovery, ...]:
+    async def discover_meetings(
+        self, following: tuple[Tsid, ...] = ()
+    ) -> tuple[MeetingDiscovery, ...]:
         if self._failures.pop(0):
             raise LiveRetryableError("discovery 5xx", status=503)
         return self.discoveries

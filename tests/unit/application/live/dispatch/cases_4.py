@@ -304,7 +304,9 @@ class _DiscoveryFailingSource(FakeLiveSource):
         super().__init__()
         self.error = error
 
-    async def discover_meetings(self) -> tuple[MeetingDiscovery, ...]:
+    async def discover_meetings(
+        self, following: tuple[Tsid, ...] = ()
+    ) -> tuple[MeetingDiscovery, ...]:
         raise self.error
 
 
