@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import datetime
 
 from heymoa.application.dto.json_value import JsonValue
 from heymoa.application.identifiers.tsid import Tsid
@@ -6,10 +7,10 @@ from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus
 
 __all__ = [
     "ApplyResult",
+    "Attempt",
     "LiveNoteState",
-    "MeetingDiscovery",
-    "PreparedAttempt",
     "LiveProgress",
+    "MeetingDiscovery",
 ]
 
 
@@ -31,65 +32,54 @@ class LiveProgress:
 
 
 @dataclass(frozen=True, slots=True)
-class PreparedAttempt:
+class Attempt:
+    """한 배치를 서버에 적용하려는 시도 하나입니다. 로그의 행 하나와 같습니다.
+
+    Attributes:
+        delivery_count: 이 구간을 몇 번째 드는지입니다. 첫 시도가 1 입니다.
+        failure: `FAILED` 로 닫힌 사유입니다. 예외 종류나 서버 거절 코드입니다.
+        record: 이 주기에 모델에게 보여 준 것과 거기서 나온 변경입니다(`CycleRecord`).
+            관측만 하는 부가물이라 조립이 실패해도 시도는 그대로 섭니다.
+        next_attempt_at: 대기 칸으로 옮긴 구간을 다시 들 시각입니다. `FAILED` 에만 있습니다.
+    """
+
     run_key: Tsid
     note_id: Tsid
     from_sequence: int
     to_sequence: int
-    payload: bytes | None
-    status: AttemptStatus
-    retry_count: int
-    """payload 를 만들기 **전** 실패 횟수입니다."""
-    failure: str | None
-    republish_count: int = 0
-    """durable payload 를 다시 보낸 횟수입니다.
-
-    **`retry_count` 와 갈라 둡니다.** 합치면 payload 전에 두 번 실패한 attempt 가 첫
-    재전송에 바로 상한을 칩니다 — 약속한 세 번이 아니라 한 번 만에 구간을 넘깁니다.
-    """
+    status: AttemptStatus = AttemptStatus.STARTED
+    delivery_count: int = 1
+    failure: str | None = None
     record: dict[str, JsonValue] | None = None
-    """이 주기에 모델에게 보여 준 것과 거기서 나온 변경입니다 (`CycleRecord` 를 JSON 으로).
-    관측만 하는 부가물이라 회수 경로는 안 읽고, 조립이 실패해도 attempt 는 그대로 섭니다."""
+    next_attempt_at: datetime | None = None
 
-    @property
-    def has_payload(self) -> bool:
-        return self.payload is not None
+    def __post_init__(self) -> None:
+        if self.from_sequence < 0 or self.to_sequence < self.from_sequence:
+            raise ValueError("attempt 구간이 올바르지 않습니다")
+        if self.delivery_count < 1:
+            raise ValueError("배달 횟수는 1 이상이어야 합니다")
+        if (self.status is AttemptStatus.FAILED) != (self.failure is not None):
+            raise ValueError("FAILED 에만 실패 사유가 있어야 합니다")
+        if self.next_attempt_at is not None and self.status is not AttemptStatus.FAILED:
+            raise ValueError("다시 들 시각은 FAILED 에만 있습니다")
 
-    def require_shape(self) -> None:
-        if self.from_sequence < 0 or self.to_sequence < self.from_sequence or self.retry_count < 0:
-            raise ValueError("attempt의 sequence와 retry count가 올바르지 않습니다")
+    def as_processed(self, record: dict[str, JsonValue] | None = None) -> "Attempt":
+        return replace(self, status=AttemptStatus.PROCESSED, failure=None, record=record)
 
-    def require_unresolved_payload(self) -> None:
-        """payload 를 가진 **미해결** attempt 입니다. `UNKNOWN_APPLY_RESULT` 도 여기 듭니다.
-
-        **상태까지 봅니다.** payload 만 보면 payload 가 남은 terminal 원장도 재전송 대상이
-        되어 끝난 run 의 횟수를 올립니다.
-        """
-        self.require_shape()
-        if not self.status.is_unresolved or not self.has_payload:
-            raise ValueError("payload를 가진 미해결 attempt가 필요합니다")
-
-    def require_prepared(self) -> None:
-        self.require_shape()
-        if self.status is not AttemptStatus.PREPARED or not self.has_payload:
-            raise ValueError("완성된 PREPARED attempt가 필요합니다")
-
-    def require_direct_prepared(self) -> None:
-        """재시도 없이 바로 준비된 attempt 입니다."""
-        self.require_prepared()
-        if self.retry_count != 0:
-            raise ValueError("direct PREPARED attempt의 retry count는 0이어야 합니다")
-
-    def require_retry(self) -> None:
-        """payload 를 만들기 전에 실패해 횟수만 남긴 attempt 입니다."""
-        self.require_shape()
-        if (
-            self.status is not AttemptStatus.RETRYABLE_FAILURE
-            or self.payload is not None
-            or self.retry_count <= 0
-            or self.failure is None
-        ):
-            raise ValueError("payload 전 RETRYABLE_FAILURE attempt가 필요합니다")
+    def as_failed(
+        self,
+        failure: str,
+        *,
+        record: dict[str, JsonValue] | None = None,
+        next_attempt_at: datetime | None = None,
+    ) -> "Attempt":
+        return replace(
+            self,
+            status=AttemptStatus.FAILED,
+            failure=failure,
+            record=record,
+            next_attempt_at=next_attempt_at,
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,11 +90,13 @@ class ApplyResult:
 
 @dataclass(frozen=True, slots=True)
 class LiveNoteState:
-    """한 note 의 진행 상태와 미해결 attempt 입니다. **둘을 한 번에 읽으려고 묶었습니다.**
+    """한 note 의 진행 상태와 열린 시도입니다. **둘을 한 번에 읽으려고 묶었습니다.**
 
-    따로 읽으면 활성 회의 수만큼 왕복이 두 배가 됩니다 — 1초마다 도는 폴링이라 그 배수가
-    그대로 부하입니다.
+    따로 읽으면 활성 회의 수만큼 왕복이 두 배가 됩니다.
     """
 
     progress: LiveProgress | None
-    attempt: PreparedAttempt | None
+    attempt: Attempt | None
+    """`STARTED` 로 남은 시도입니다. 프로세스가 도중에 죽은 자리라 서버에 결과를 되묻습니다."""
+    waiting_due: bool = False
+    """다시 들 시각이 지난 대기 칸이 있습니다. 잠그기 전에 거를 때 재처리를 막지 않으려고 봅니다."""

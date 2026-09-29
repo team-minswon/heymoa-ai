@@ -1,0 +1,175 @@
+{
+ "dataset": "general-live-ko",
+ "meeting_type": "synthetic_product",
+ "participants": [
+  "민결",
+  "루하",
+  "단우"
+ ],
+ "session_id": "gen-payment",
+ "speaker_state": "NAMED",
+ "utterances": [
+  {
+   "sequence": 1,
+   "speaker": "민결",
+   "text": "결제 실패 건부터 보겠습니다.",
+   "finalized_after_ms": 3000
+  },
+  {
+   "sequence": 2,
+   "speaker": "루하",
+   "text": "네.",
+   "finalized_after_ms": 6000
+  },
+  {
+   "sequence": 3,
+   "speaker": "단우",
+   "text": "네 준비됐습니다.",
+   "finalized_after_ms": 9000
+  },
+  {
+   "sequence": 4,
+   "speaker": "루하",
+   "text": "이번 주 결제 실패가 하루 평균 34건인데요, 그중 28건이 같은 카드사입니다. 나머지 카드사는 합쳐서 6건이라 한쪽에 몰려 있습니다.",
+   "finalized_after_ms": 12000
+  },
+  {
+   "sequence": 5,
+   "speaker": "민결",
+   "text": "한 카드사요?",
+   "finalized_after_ms": 15000
+  },
+  {
+   "sequence": 6,
+   "speaker": "루하",
+   "text": "네.",
+   "finalized_after_ms": 18000
+  },
+  {
+   "sequence": 7,
+   "speaker": "단우",
+   "text": "그쪽 응답이 느린 건가요?",
+   "finalized_after_ms": 21000
+  },
+  {
+   "sequence": 8,
+   "speaker": "루하",
+   "text": "타임아웃입니다.",
+   "finalized_after_ms": 24000
+  },
+  {
+   "sequence": 9,
+   "speaker": "루하",
+   "text": "우리 타임아웃이 3초인데 그 카드사 평균 응답이 2.8초라 조금만 밀려도 넘습니다.",
+   "finalized_after_ms": 27000
+  },
+  {
+   "sequence": 10,
+   "speaker": "민결",
+   "text": "아.",
+   "finalized_after_ms": 30000
+  },
+  {
+   "sequence": 11,
+   "speaker": "단우",
+   "text": "3초는 언제 정한 건가요?",
+   "finalized_after_ms": 33000
+  },
+  {
+   "sequence": 12,
+   "speaker": "민결",
+   "text": "작년입니다.",
+   "finalized_after_ms": 36000
+  },
+  {
+   "sequence": 13,
+   "speaker": "단우",
+   "text": "그때는 그 카드사가 없었죠. 붙은 게 3월이라 타임아웃을 다시 볼 기회가 없었습니다.",
+   "finalized_after_ms": 39000
+  },
+  {
+   "sequence": 14,
+   "speaker": "루하",
+   "text": "늘리면 되지 않나요?",
+   "finalized_after_ms": 42000
+  },
+  {
+   "sequence": 15,
+   "speaker": "민결",
+   "text": "무한정 늘릴 수는 없고, 결제창에서 사용자가 기다리는 시간이라 5초가 상한입니다.",
+   "finalized_after_ms": 45000
+  },
+  {
+   "sequence": 16,
+   "speaker": "단우",
+   "text": "5초면 충분합니다. 다만 전부 5초로 가는 걸로 하면 다른 카드사가 손해라서 거기는 그대로 두면 좋겠습니다.",
+   "finalized_after_ms": 48000
+  },
+  {
+   "sequence": 17,
+   "speaker": "민결",
+   "text": "그 카드사만 타임아웃을 5초로 올리는 걸로 하겠습니다.",
+   "finalized_after_ms": 51000
+  },
+  {
+   "sequence": 18,
+   "speaker": "루하",
+   "text": "카드사별 설정은 지금 코드에 없어서 그것부터 넣어야 합니다.",
+   "finalized_after_ms": 54000
+  },
+  {
+   "sequence": 19,
+   "speaker": "민결",
+   "text": "그럼 같이 해주세요.",
+   "finalized_after_ms": 57000
+  },
+  {
+   "sequence": 20,
+   "speaker": "루하",
+   "text": "목요일까지 제가 붙여 놓겠습니다.",
+   "finalized_after_ms": 60000
+  },
+  {
+   "sequence": 21,
+   "speaker": "단우",
+   "text": "네.",
+   "finalized_after_ms": 63000
+  },
+  {
+   "sequence": 22,
+   "speaker": "민결",
+   "text": "결제 재시도 얘기도 잠깐 드리면, 한 달 돌려 보니 살아난 건이 전체 실패의 41%입니다.",
+   "finalized_after_ms": 66000
+  },
+  {
+   "sequence": 23,
+   "speaker": "루하",
+   "text": "생각보다 많네요. 제가 처음에 재시도를 넣자고 했을 때는 이 정도일 줄은 몰랐습니다.",
+   "finalized_after_ms": 69000
+  },
+  {
+   "sequence": 24,
+   "speaker": "단우",
+   "text": "그건 잘 들었습니다. 제가 예전에 비슷한 걸로 해보자는 얘기는 했었는데 그때는 근거가 없었어요.",
+   "finalized_after_ms": 72000
+  },
+  {
+   "sequence": 25,
+   "speaker": "민결",
+   "text": "네.",
+   "finalized_after_ms": 75000
+  },
+  {
+   "sequence": 26,
+   "speaker": "루하",
+   "text": "다음 건 볼까요?",
+   "finalized_after_ms": 78000
+  },
+  {
+   "sequence": 27,
+   "speaker": "민결",
+   "text": "오늘은 여기까지 하겠습니다.",
+   "finalized_after_ms": 81000
+  }
+ ]
+}

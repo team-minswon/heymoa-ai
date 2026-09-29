@@ -41,7 +41,7 @@ from heymoa.infrastructure.persistence.search import PgProjectKnowledgeIndex
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.evaluation.execution import require_api_key
 from tests.evaluation.meeting_analysis.test_project_relations import CASES, approved_item
-from tests.factories.policies import POOL
+from tests.factories.policies import BUDGET, POOL
 
 TESTS_ROOT = Path(__file__).resolve().parents[2]
 RECORD_PATH = TESTS_ROOT.parent / ".cache/eval/meeting_project_candidates.json"
@@ -104,7 +104,7 @@ async def _collect(database_url: str) -> tuple[_Hit, ...]:
     settings = Settings.from_env()
     policies = load_policies()
     policy = policies.meeting_analysis.project_candidates
-    engine = create_engine(database_url, POOL)
+    engine = create_engine(database_url, POOL, BUDGET)
     try:
         async with engine.begin() as connection:
             await connection.execute(

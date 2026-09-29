@@ -20,6 +20,7 @@ from heymoa.application.interfaces.deleted_notes import DeletedNotes, NoteDeleti
 from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.interfaces.proposal_index import (
     IndexedProposal,
+    RelatedProbe,
     ShortlistIndex,
     ShortlistProbe,
 )
@@ -182,9 +183,17 @@ class SnapshotShortlistIndex(ShortlistIndex):
 
     async def measure_axes(self, probe: ShortlistProbe) -> tuple[IndexedProposal, ...]:
         self.probes.append(probe)
+        return self._flat(probe.note_id)
+
+    async def measure_related(
+        self, note_id: Tsid, probes: Sequence[RelatedProbe]
+    ) -> tuple[tuple[IndexedProposal, ...], ...]:
+        return tuple(self._flat(note_id) for _ in probes)
+
+    def _flat(self, note_id: Tsid) -> tuple[IndexedProposal, ...]:
         return tuple(
             IndexedProposal(proposal_id=proposal.id, surface=0.0, semantic=None)
-            for proposal in self._by_note.get(probe.note_id, self._fallback)
+            for proposal in self._by_note.get(note_id, self._fallback)
         )
 
 

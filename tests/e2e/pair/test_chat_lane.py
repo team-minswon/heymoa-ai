@@ -8,7 +8,7 @@
 """
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Any
 
 import pytest
@@ -74,8 +74,25 @@ def test_노트를_안_집은_턴은_도구를_거쳐_갑니다(
     assert _events(frames)[:3] == ["message_start", "tool_call_start", "tool_call_result"]
 
 
+@pytest.fixture
+def read_tool(fake_model: Callable[..., dict[str, Any]]) -> Iterator[None]:
+    """가짜 모델이 목록의 N1 을 읽게 합니다. 스키마로 채운 자리표시 값은 번호표에 없어 도구가 서버까지 안 갑니다."""
+    fake_model(
+        "/configure",
+        {
+            "TOOLCALL": "1",
+            "TOOLCALL_NAME": "notes_read",
+            "TOOLCALL_ARGS": json.dumps({"note": "N1"}),
+        },
+    )
+    try:
+        yield None
+    finally:
+        fake_model("/configure", {})
+
+
 def test_도구_결과가_서버의_실제_노트를_담습니다(
-    seeded: None, ai_call: Call, turn_frames: Frames
+    seeded: None, read_tool: None, ai_call: Call, turn_frames: Frames
 ) -> None:
     """**우리 픽스처가 아니라 heymoa-server 가 돌려준 것이어야 합니다.**"""
     _, frames = _turn(ai_call, turn_frames)

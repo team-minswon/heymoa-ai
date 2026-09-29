@@ -6,7 +6,12 @@
 from benchmarks.experiment.recording import Row
 from benchmarks.grading.rule_checks import RuleCheck, Verdict
 from benchmarks.live.checks import CheckRule, check_session
-from benchmarks.live.expectations import ExpectedEvent, SessionExpectation, load_expectation
+from benchmarks.live.expectations import (
+    ExpectedEvent,
+    ForbiddenSpan,
+    SessionExpectation,
+    load_expectation,
+)
 from heymoa.application.dto.live import Change, LiveSnapshot
 from heymoa.domain.value_objects.change import CitationRole, Operation
 from heymoa.domain.value_objects.proposal import ProposalKind
@@ -45,7 +50,7 @@ def _deploy(decision: str, kind: ProposalKind = ProposalKind.DECISION) -> Script
         return (
             create(
                 ProposalKind.ACTION_ITEM,
-                "지원이 스테이징용 롤백 스크립트를 9월 18일 오후 2시까지 만듭니다",
+                "스테이징용 롤백 스크립트를 9월 18일 오후 2시까지 만듭니다",
                 cite(snapshot, 7),
             ),
             create(ProposalKind.ISSUE, "러너 토큰 만료로 스테이징 배포 불가", cite(snapshot, 9)),
@@ -77,6 +82,31 @@ async def test_종류가_다르면_대응이_없어_위반이다() -> None:
 async def test_forbid_규칙은_판정자_몫으로_미적용이다() -> None:
     checks = await _checks(DEPLOY, _deploy(_DECISION))
     assert _verdicts(checks, CheckRule.FORBID) == [Verdict.NOT_APPLIED]
+
+
+async def test_reject_unexpected는_기대밖_추가산출을_위반으로_판정한다() -> None:
+    expectation = load_expectation(EXPECT / f"{DEPLOY}.json")
+    strict = expectation.model_copy(
+        update={
+            "forbid": tuple(
+                ForbiddenSpan.model_validate(span.model_dump() | {"reject_unexpected": True})
+                for span in expectation.forbid
+            )
+        }
+    )
+
+    def script(snapshot: LiveSnapshot) -> tuple[Change, ...]:
+        expected = _deploy(_DECISION)(snapshot)
+        if snapshot.from_sequence != 1:
+            return expected
+        extra = create(ProposalKind.INSIGHT, "기대값에 없는 별도 결론입니다", cite(snapshot, 4))
+        return (*expected, extra)
+
+    row = await run_session(session_named(DEPLOY), ScriptedClassifier(script))
+    checks = check_session(strict, row)
+    forbid = next(check for check in checks if check.rule is CheckRule.FORBID)
+    assert forbid.verdict is Verdict.VIOLATION
+    assert "기대 밖 산출" in forbid.reason
 
 
 async def test_끝_상태가_기대와_같으면_통과다() -> None:

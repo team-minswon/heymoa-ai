@@ -31,11 +31,20 @@ from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import NodeSpec
 from heymoa.application.services.live.proposal_budget import validate_proposals
 from heymoa.application.services.live.retrieval import build_retrieval_query, retrieve_proposals
+from heymoa.infrastructure.agent.live.candidate_prompt import prepare_live_candidate_prompt
+from heymoa.infrastructure.agent.live.candidate_resolve import resolve_candidate_output
 from heymoa.infrastructure.agent.live.inputs.context import build_model_input
 from heymoa.infrastructure.agent.live.inputs.render import render_model_input
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
+from heymoa.infrastructure.agent.live.model_io.candidate_output import (
+    ParsedCandidateOutput,
+    RawCandidateOutput,
+    build_candidate_output_schema,
+    parse_candidate_output,
+)
 from heymoa.infrastructure.agent.live.model_io.invoke import cache_key, invoke_json
 from heymoa.infrastructure.agent.live.model_io.output import (
+    Parsed,
     RawOutput,
     build_output_schema,
     parse_output,
@@ -50,7 +59,7 @@ from heymoa.infrastructure.agent.live.state import (
     SNAPSHOT,
     LiveContextState,
 )
-from heymoa.infrastructure.llm.prompts import PromptSource
+from heymoa.infrastructure.llm.prompts import PromptSource, ResolvedPrompt
 from heymoa.infrastructure.policies.live import configured_model_version
 
 __all__ = ["LiveContextGraph", "build_live_context_graph"]
@@ -154,28 +163,32 @@ def _invoke_model_node(
     model_callbacks: ModelCallbacks,
 ) -> Any:
     async def node(state: LiveContextState, config: RunnableConfig) -> LiveContextState:
-        prompt = await prompts.resolve(policy.prompt)
+        prompt = _compile_prompt(await prompts.resolve(policy.prompt), policy)
         version = configured_model_version(spec)
         response = await invoke_json(
             model,
             prompt=prompt,
             rendered=render_model_input(state[INPUT]),
             # 인자가 정책 상수뿐입니다 — 그래서 이 스키마는 **모든 cycle 에서 같습니다.**
-            schema=build_output_schema(
-                policy.max_batch_lines,
-                policy.max_shortlist_items,
-                policy.max_deltas,
-                policy.max_window_lines,
-            ),
+            schema=_output_schema(policy),
             key=cache_key("context", version, prompt.version, state[SNAPSHOT].note_id),
             config=_trace(prompt.version, state[RUN_KEY], version, model_callbacks, config),
         )
         return {
-            OUTPUT: parse_output(_parsed(response)),
+            OUTPUT: _parse_response(response, policy),
             PROMPT_VERSION: prompt.version,
         }
 
     return node
+
+
+def _compile_prompt(prompt: ResolvedPrompt, policy: ClassificationPolicy) -> ResolvedPrompt:
+    if policy.output_format != "candidate":
+        return prompt
+    return ResolvedPrompt(
+        prepare_live_candidate_prompt(prompt.text),
+        prompt.langfuse_prompt,
+    )
 
 
 def _validate_resolve_node(
@@ -191,17 +204,56 @@ def _validate_resolve_node(
             tokenizer_version=tokenizer.version,
             shortlist_version=policy.shortlist_version,
         )
-        return {RESULT: resolve_output(state[OUTPUT], state[INPUT], versions, tokenizer, policy)}
+        parsed = state[OUTPUT]
+        if policy.output_format == "candidate":
+            if not isinstance(parsed, ParsedCandidateOutput):
+                raise OutputParserException("candidate 출력 형식이 아닙니다")
+            result = resolve_candidate_output(parsed, state[INPUT], versions, tokenizer, policy)
+        else:
+            if not isinstance(parsed, Parsed):
+                raise OutputParserException("changes 출력 형식이 아닙니다")
+            result = resolve_output(parsed, state[INPUT], versions, tokenizer, policy)
+        return {RESULT: result}
 
     return node
 
 
-def _parsed(response: Any) -> RawOutput:
+def _output_schema(policy: ClassificationPolicy) -> dict[str, object]:
+    bounds = (
+        policy.max_batch_lines,
+        policy.max_shortlist_items,
+        policy.max_deltas,
+        policy.max_window_lines,
+    )
+    if policy.output_format == "candidate":
+        return build_candidate_output_schema(*bounds, policy.max_candidate_codepoints)
+    return build_output_schema(*bounds)
+
+
+def _parse_response(response: Any, policy: ClassificationPolicy) -> Parsed | ParsedCandidateOutput:
+    if policy.output_format == "candidate":
+        return parse_candidate_output(_parsed_candidate(response))
+    return parse_output(_parsed_changes(response))
+
+
+def _parsed_changes(response: Any) -> RawOutput:
     parsed = response.get("parsed") if isinstance(response, dict) else None
     if isinstance(parsed, RawOutput):
         return parsed
     if isinstance(parsed, dict):
         return RawOutput.model_validate(parsed)
+    error = response.get("parsing_error") if isinstance(response, dict) else None
+    if isinstance(error, Exception):
+        raise error
+    raise OutputParserException(f"구조화 출력을 읽지 못했습니다: {type(parsed).__name__}")
+
+
+def _parsed_candidate(response: Any) -> RawCandidateOutput:
+    parsed = response.get("parsed") if isinstance(response, dict) else None
+    if isinstance(parsed, RawCandidateOutput):
+        return parsed
+    if isinstance(parsed, dict):
+        return RawCandidateOutput.model_validate(parsed)
     error = response.get("parsing_error") if isinstance(response, dict) else None
     if isinstance(error, Exception):
         raise error

@@ -1,4 +1,5 @@
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -14,7 +15,7 @@ from heymoa.infrastructure.persistence.live.rows import (
     LiveContextAttemptRecord,
     LiveContextProgressRecord,
 )
-from tests.factories.policies import POOL
+from tests.factories.policies import BUDGET, POOL
 
 NOTE = str(Tsid(93001))
 OTHER = str(Tsid(93002))
@@ -22,7 +23,7 @@ OTHER = str(Tsid(93002))
 
 @pytest.fixture
 async def factory(schema: str) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
-    engine = create_engine(schema, POOL)
+    engine = create_engine(schema, POOL, BUDGET)
     sessions = create_session_factory(engine)
     try:
         yield sessions
@@ -72,12 +73,24 @@ async def test_실패를_포함한_전체_이력을_한_질의로_읽습니다(
         1,
         {
             AttemptStatus.PROCESSED,
-            AttemptStatus.ABANDONED,
-            AttemptStatus.STALE,
-            AttemptStatus.PREPARED,
+            AttemptStatus.FAILED,
+            AttemptStatus.STARTED,
         },
         False,
     )
+
+
+async def test_대기_칸의_시도는_다시_들_예정으로_읽습니다(
+    factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """준비 판정이 재처리를 기다리는 구간을 알아보는 근거입니다."""
+    await _seed_history(factory)
+
+    result = await PgMeetingAnalysisProgress(factory).load_progress(Tsid(93001))
+
+    assert [item.is_waiting for item in result.attempts if item.status is AttemptStatus.FAILED] == [
+        True
+    ]
 
 
 async def _seed_history(factory: async_sessionmaker[AsyncSession]) -> None:
@@ -90,12 +103,7 @@ async def _seed_history(factory: async_sessionmaker[AsyncSession]) -> None:
         )
         await session.flush()
         for index, status in enumerate(
-            (
-                AttemptStatus.PROCESSED,
-                AttemptStatus.ABANDONED,
-                AttemptStatus.STALE,
-                AttemptStatus.PREPARED,
-            ),
+            (AttemptStatus.PROCESSED, AttemptStatus.FAILED, AttemptStatus.STARTED),
             1,
         ):
             session.add(
@@ -105,9 +113,10 @@ async def _seed_history(factory: async_sessionmaker[AsyncSession]) -> None:
                     from_sequence=index,
                     to_sequence=index,
                     status=status.value,
-                    retry_count=0,
-                    republish_count=0,
-                    payload=b"{}",
+                    delivery_count=1,
+                    failure="x" if status is AttemptStatus.FAILED else None,
+                    started_at=datetime.now(UTC),
+                    next_attempt_at=datetime.now(UTC) if status is AttemptStatus.FAILED else None,
                 )
             )
         session.add(
@@ -117,8 +126,7 @@ async def _seed_history(factory: async_sessionmaker[AsyncSession]) -> None:
                 from_sequence=1,
                 to_sequence=1,
                 status=AttemptStatus.PROCESSED.value,
-                retry_count=0,
-                republish_count=0,
-                payload=b"{}",
+                delivery_count=1,
+                started_at=datetime.now(UTC),
             )
         )

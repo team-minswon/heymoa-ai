@@ -1,0 +1,45 @@
+{
+  "dataset": "hardcase-rambling-ko",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "진행자",
+    "나래",
+    "검토자",
+    "다온",
+    "서린"
+  ],
+  "session_id": "ram-digress-neg",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "진행자",
+      "text": "오늘 건 이어서 보겠습니다.",
+      "finalized_after_ms": 6000
+    },
+    {
+      "sequence": 2,
+      "speaker": "검토자",
+      "text": "네 그렇죠.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 3,
+      "speaker": "다온",
+      "text": "아 그리고 저번에 말씀하신 그 컨퍼런스 저도 신청했거든요. 이번엔 온라인으로도 한다고 하더라고요. 작년엔 자리가 없어서 못 갔는데 올해는 괜찮을 것 같습니다. 같이 가시면 좋을 것 같아요.",
+      "finalized_after_ms": 18000
+    },
+    {
+      "sequence": 4,
+      "speaker": "서린",
+      "text": "아 그렇군요.",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 5,
+      "speaker": "진행자",
+      "text": "요즘 날씨가 갑자기 추워져서 다들 감기 조심하셔야 할 것 같아요. 저희 팀에도 두 명이나 아프고요. 환절기라 그런지 올해는 유독 심한 것 같습니다. 건강 챙기시면서 하시죠.",
+      "finalized_after_ms": 30000
+    }
+  ]
+}

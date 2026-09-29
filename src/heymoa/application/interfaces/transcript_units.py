@@ -34,3 +34,13 @@ class TranscriptUnits(ABC):
         분석 커터가 이미 그 노트의 정본을 세웠으면 안 남기고 거짓을 돌려줍니다. 오류가
         아니라 사유라, 부르는 쪽이 기록 실패와 갈라 봐야 합니다.
         """
+
+    @abstractmethod
+    async def load_lines(
+        self, note_id: Tsid, from_sequence: int, to_sequence: int
+    ) -> tuple[Utterance, ...]:
+        """배치로 남긴 전사 줄을 sequence 순으로 읽습니다. 남기지 못한 줄은 빠집니다.
+
+        실시간 cycle 이 앞 맥락을 서버에 다시 묻지 않으려고 씁니다. 빠진 줄이 있는지는
+        부르는 쪽이 봅니다.
+        """

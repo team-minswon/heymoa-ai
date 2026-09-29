@@ -1,3 +1,4 @@
+import hashlib
 from pathlib import Path
 from typing import Any
 
@@ -94,3 +95,32 @@ def test_세션이_없는_store_는_전사가_없다고_멈춘다(tmp_path: Path
     (tmp_path / "store" / card.name / "curated").mkdir(parents=True)
     with pytest.raises(FileNotFoundError, match="전사가 없습니다"):
         load_sessions(card, root=tmp_path)
+
+
+def test_candidate_전사는_검증한_동일_bytes를_한번만_parse한다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = tmp_path / "samples" / CARD.name
+    folder.mkdir(parents=True)
+    path = folder / "syn-x.json"
+    original = TranscriptSession.model_validate(_session()).model_dump_json().encode()
+    path.write_bytes(original)
+    real_read_bytes = Path.read_bytes
+    reads = 0
+
+    def mutate_first_read(candidate: Path) -> bytes:
+        nonlocal reads
+        if candidate == path:
+            reads += 1
+            return original.replace('"text":"말"'.encode(), '"text":"변조"'.encode())
+        return real_read_bytes(candidate)
+
+    monkeypatch.setattr(Path, "read_bytes", mutate_first_read)
+    with pytest.raises(ValueError, match="transcript bytes SHA"):
+        load_sessions(
+            CARD,
+            root=tmp_path,
+            case_ids=("syn-x",),
+            expected_sha256={"syn-x": hashlib.sha256(original).hexdigest()},
+        )
+    assert reads == 1

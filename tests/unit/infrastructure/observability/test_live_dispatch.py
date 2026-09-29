@@ -10,6 +10,7 @@ from heymoa.application.services.live_dispatch.reports import (
     DispatchTimings,
     ShortlistReport,
 )
+from heymoa.application.services.relations.stage import RelationCounts
 from heymoa.domain.value_objects.live_batching import BatchGate
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 from heymoa.infrastructure.observability.live_dispatch import LiveDispatchObserver
@@ -93,9 +94,13 @@ def test_note_식별정보는_로그에만_남기고_metric은_저_cardinality�
         "attempt_status": "PROCESSED",
         "lane_status": "none",
         "lock_missed": False,
+        "delivery": "none",
         "error_type": "none",
         "unit_record_error_type": "none",
         "cycle_record_error_type": "none",
+        "index_error_type": "none",
+        "relation_error_type": "none",
+        "judge_error_type": "none",
     }
     assert not {"note_id", "run_key", "from_sequence", "to_sequence"} & attributes.keys()
 
@@ -181,7 +186,6 @@ def test_단계별_시간은_고정된_stage_metric과_한줄_로그로_남긴�
         snapshot_ms=20,
         model_ms=1200,
         payload_prepare_ms=2,
-        prepared_persist_ms=4,
         apply_ms=30,
         total_ms=1266,
     )
@@ -213,13 +217,28 @@ def test_단계별_시간은_고정된_stage_metric과_한줄_로그로_남긴�
         (20, {"stage": "snapshot", "attempt_status": "PROCESSED"}),
         (1200, {"stage": "model", "attempt_status": "PROCESSED"}),
         (2, {"stage": "payload_prepare", "attempt_status": "PROCESSED"}),
-        (4, {"stage": "prepared_persist", "attempt_status": "PROCESSED"}),
         (30, {"stage": "apply", "attempt_status": "PROCESSED"}),
         (1266, {"stage": "total", "attempt_status": "PROCESSED"}),
     ]
     assert all(
         "note_id" not in attributes and "run_key" not in attributes for _, attributes in calls
     )
+
+
+def test_체감_지연은_배치_대기와_적용까지의_시간을_더해_stage_metric으로_남긴다() -> None:
+    """발화가 확정된 때부터 서버 적용이 끝난 때까지입니다. 목표는 임시 p95 30 초입니다(ADR 2026-09-28)."""
+    meter = RecordingMeter()
+    observer = LiveDispatchObserver(cast(Meter, meter))
+    timings = DispatchTimings(batch_wait_ms=5000, until_applied_ms=1250, total_ms=1300)
+    note = DispatchNoteReport(
+        parse_tsid("0K9GVJT2C4Q2A"), attempt_status=AttemptStatus.PROCESSED, timings=timings
+    )
+
+    observer.report_tick(DispatchTickReport((note,)))
+
+    assert (6250, {"stage": "perceived", "attempt_status": "PROCESSED"}) in meter.histograms[
+        "heymoa.live_context.stage.duration"
+    ].calls
 
 
 def test_같은_실패가_이어지면_로그는_한_줄이고_지표는_매번이다(caplog: Any) -> None:
@@ -357,6 +376,72 @@ def test_lock_경합만_있는_tick은_INFO로_안_올라간다(caplog: Any) -> 
     assert _levels(caplog) == []
 
 
+def test_거른_새_명제와_판정_관계_색인_실패가_로그와_지표에_남는다(caplog: Any) -> None:
+    """거름과 판정·관계·색인 실패는 시도 결과와 갈라 보여야 과잉 생성과 장애를 가를 수 있습니다."""
+    meter = RecordingMeter()
+    observer = LiveDispatchObserver(cast(Meter, meter))
+    note = DispatchNoteReport(
+        parse_tsid("0K9GVJT2C4Q2A"),
+        parse_tsid("0K9GVJT2C4Q2B"),
+        1,
+        1,
+        BatchGate.TOKEN,
+        AttemptStatus.PROCESSED,
+        screened_answers=2,
+        screened_judge=1,
+        judge_error_type="ReadTimeout",
+        relation_error_type="TimeoutError",
+        index_error_type="OperationalError",
+    )
+
+    with caplog.at_level(logging.INFO):
+        observer.report_tick(DispatchTickReport((note,)))
+
+    assert "screened_answers=2 screened_judge=1" in caplog.text
+    assert "judge_error_type=ReadTimeout" in caplog.text
+    assert "relation_error_type=TimeoutError" in caplog.text
+    assert meter.counters["heymoa.live_context.screened"].calls == [
+        (2, {"reason": "answer"}),
+        (1, {"reason": "judge"}),
+    ]
+
+
+_RELATIONS = RelationCounts(judged=3, failed=1, deferred=2, questions=10, truncated_questions=4)
+
+
+def _report_relations(meter: RecordingMeter) -> None:
+    note = DispatchNoteReport(parse_tsid("0K9GVJT2C4Q2A"), relations=_RELATIONS)
+    LiveDispatchObserver(cast(Meter, meter)).report_tick(DispatchTickReport((note,)))
+
+
+def test_관계_도착을_답함_실패_넘김으로_갈라_셉니다() -> None:
+    meter = RecordingMeter()
+    _report_relations(meter)
+    assert meter.counters["heymoa.live_context.relation_arrival"].calls == [
+        (2, {"outcome": "answered"}),
+        (1, {"outcome": "failed"}),
+        (2, {"outcome": "deferred"}),
+    ]
+
+
+def test_관계_물음을_물음과_잘림으로_갈라_셉니다() -> None:
+    meter = RecordingMeter()
+    _report_relations(meter)
+    assert meter.counters["heymoa.live_context.relation_question"].calls == [
+        (10, {"outcome": "asked"}),
+        (4, {"outcome": "truncated"}),
+    ]
+
+
+def test_관계_단계가_한_일은_로그에_남습니다(caplog: Any) -> None:
+    with caplog.at_level(logging.INFO):
+        _report_relations(RecordingMeter())
+    assert (
+        "relation_judged=3 relation_failed=1 relation_deferred=2 relation_questions=10 "
+        "relation_truncated=4" in caplog.text
+    )
+
+
 def test_lock을_놓쳐도_다른_것이_있으면_INFO로_올라간다(caplog: Any) -> None:
     """**내린 것은 「락 경합만 있는」 tick 뿐입니다.**
 
@@ -415,22 +500,20 @@ def _levels(caplog: Any) -> list[int]:
     ]
 
 
-def test_포기한_구간은_성공과_같은_레벨로_안_찍힌다(caplog: Any) -> None:
-    """`ABANDONED` 는 워터마크를 전진시켜 파이프라인이 안 멈춥니다 — 결과물에만 구멍이 뚫립니다.
-
-    회의 하나가 발화의 27.6%를 잃는 동안 아무도 못 봤습니다 (APP-645).
-    """
+def test_실패한_구간은_성공과_같은_레벨로_안_찍힌다(caplog: Any) -> None:
+    """`FAILED` 는 다시 들지만 그 구간의 분석이 늦습니다. 옛 `ABANDONED` 는 결과물에 구멍을
+    뚫는 동안 아무도 못 봤습니다 (APP-645)."""
     meter = RecordingMeter()
     observer = LiveDispatchObserver(cast(Meter, meter))
-    abandoned = DispatchNoteReport(
+    failed = DispatchNoteReport(
         parse_tsid("0K9GVJT2C4Q2A"),
         from_sequence=101,
         to_sequence=140,
-        attempt_status=AttemptStatus.ABANDONED,
+        attempt_status=AttemptStatus.FAILED,
     )
 
     with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.live_dispatch"):
-        observer.report_tick(DispatchTickReport((abandoned,)))
+        observer.report_tick(DispatchTickReport((failed,)))
 
     assert _levels(caplog) == [logging.WARNING]
 
@@ -499,6 +582,36 @@ def test_차단이_풀린_note는_다음_차단을_다시_올린다(caplog: Any)
         observer.report_tick(DispatchTickReport((blocked,)))
 
     assert _levels(caplog) == [logging.ERROR, logging.INFO, logging.ERROR]
+
+
+def _truncated_note() -> DispatchNoteReport:
+    return DispatchNoteReport(
+        parse_tsid("0K9GVJT2C4Q2A"),
+        parse_tsid("0K9GVJT2C4Q2B"),
+        1,
+        1,
+        BatchGate.TOKEN,
+        AttemptStatus.PROCESSED,
+        judge_truncated=3,
+    )
+
+
+def test_판정_상한에_잘린_물음_수가_로그에_남는다(caplog: Any) -> None:
+    """잘린 물음의 명제는 판정 없이 통과하므로, 상한을 올릴 때를 이 수로 가립니다."""
+    observer = LiveDispatchObserver(cast(Meter, RecordingMeter()))
+
+    with caplog.at_level(logging.INFO):
+        observer.report_tick(DispatchTickReport((_truncated_note(),)))
+
+    assert "judge_truncated=3" in caplog.text
+
+
+def test_판정_상한에_잘린_물음_수가_지표에_남는다() -> None:
+    meter = RecordingMeter()
+
+    LiveDispatchObserver(cast(Meter, meter)).report_tick(DispatchTickReport((_truncated_note(),)))
+
+    assert meter.counters["heymoa.live_context.judge_truncated"].calls == [(3, {})]
 
 
 def test_지운_노트의_404는_INFO이고_ERROR가_아니다(caplog: Any) -> None:

@@ -1,0 +1,79 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "decision",
+    "update",
+    "speakerless-turn",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "알림 발송 재시도 정책",
+        "두 단계 승인",
+        "10월 9일"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000056"
+    },
+    {
+      "at_sequence": 11,
+      "citations": [
+        {
+          "role": "CONDITIONS",
+          "sequence": 11
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "알림 발송 재시도 정책",
+        "두 단계 승인",
+        "10월 9일",
+        "알림 발송 재시도 정책",
+        "야간 장애가 확인된 경우에만 상호 검토를 한 차례 추가합니다"
+      ],
+      "must_not_mention": [],
+      "operation": "AMEND",
+      "proposal_id": "0000000000056"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "알림 발송 재시도 정책",
+        "두 단계 승인",
+        "10월 9일",
+        "알림 발송 재시도 정책",
+        "야간 장애가 확인된 경우에만 상호 검토를 한 차례 추가합니다"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000056",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
+      "to_sequence": 11
+    }
+  ],
+  "session_id": "syn-power-056",
+  "why": "speakerless-turn 맥락에서 UPDATE와 DECISION의 독립 paired correctness를 잽니다."
+}

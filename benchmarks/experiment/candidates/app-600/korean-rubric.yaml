@@ -1,0 +1,158 @@
+source:
+  skill: humanize-korean
+  taxonomy: references/ai-tell-taxonomy.md
+  quick_rules: references/quick-rules.md
+  taxonomy_version: v2.0.1
+  valid_as_of: 2026-05
+  copied_classification: true
+severity:
+  S1: critical
+  S2: high
+  weights: {S1: 5, S2: 2}
+taxonomy_s1:
+  - A-1
+  - A-3
+  - A-7
+  - A-8
+  - A-16
+  - C-5
+  - C-8
+  - C-11
+  - D-1
+  - D-2
+  - D-3
+  - D-4
+taxonomy_s2:
+  - A-2
+  - A-4
+  - A-5
+  - A-6
+  - A-9
+  - A-10
+  - A-11
+  - A-12
+  - A-13
+  - A-14
+  - A-15
+  - A-18
+  - A-19
+  - B-1
+  - B-2
+  - B-3
+  - C-1
+  - C-2
+  - C-3
+  - C-4
+  - C-6
+  - C-7
+  - C-9
+  - C-10
+  - C-12
+  - D-5
+  - D-6
+  - D-7
+  - E-1
+  - E-2
+  - E-3
+  - E-4
+  - E-5
+  - E-6
+  - E-7
+  - F-1
+  - F-2
+  - F-3
+  - F-4
+  - F-5
+  - G-1
+  - G-2
+  - G-3
+  - H-1
+  - H-2
+  - H-3
+  - H-4
+  - I-1
+  - I-2
+  - I-3
+  - I-4
+  - I-5
+  - I-6
+  - J-1
+  - J-2
+excluded_from_s1_s2:
+  hold: [A-17]
+  S3: [B-4, J-3, J-4]
+quick_rule_ids:
+  - A-1
+  - A-2
+  - A-3
+  - A-4
+  - A-5
+  - A-6
+  - A-7
+  - A-8
+  - A-9
+  - A-10
+  - A-11
+  - A-15
+  - A-16
+  - A-18
+  - A-19
+  - B-1
+  - B-2
+  - C-2
+  - C-5
+  - C-7
+  - C-8
+  - C-9
+  - C-10
+  - C-11
+  - D-1
+  - D-2
+  - D-3
+  - D-4
+  - D-5
+  - D-6
+  - D-7
+  - E-1
+  - E-2
+  - E-7
+  - F-4
+  - F-5
+  - G-1
+  - G-2
+  - G-3
+  - H-1
+  - H-3
+  - H-4
+  - I-1
+  - I-2
+  - I-3
+  - I-4
+  - J-1
+  - J-2
+  - J-3
+measurement:
+  subject: user_visible_raw_generation
+  postprocessed_output_is_ineligible: true
+  compare_raw_and_exposed_bytes: true
+  report:
+    - pattern_id
+    - severity
+    - text_span
+    - start
+    - end
+    - reason
+    - category_counts
+    - severity_weighted_score
+    - ai_tell_density
+hard_failures:
+  - meaning_changed
+  - number_changed
+  - date_changed
+  - proper_noun_changed
+  - quotation_changed
+  - content_anchor_removed
+hypotheses:
+  - S1 잔존 0건을 후보 통과의 필수 gate로 두면 사용자 노출 문장의 결정적 AI 티를 줄입니다.
+  - S2는 자연스러운 1~2회 사용과 밀도 초과를 구분해야 하며 단순 출현 1건만으로 실패시키면 과잉 거절이 늘어납니다.
+  - post-editese 3축은 한국어 정량 검증 전이므로 speculative metric으로만 기록하고 판정 gate로 쓰지 않습니다.

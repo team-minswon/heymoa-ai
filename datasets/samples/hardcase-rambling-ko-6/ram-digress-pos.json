@@ -1,0 +1,45 @@
+{
+  "dataset": "hardcase-rambling-ko",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "진행자",
+    "나래",
+    "검토자",
+    "다온",
+    "서린"
+  ],
+  "session_id": "ram-digress-pos",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "진행자",
+      "text": "오늘 건 이어서 보겠습니다.",
+      "finalized_after_ms": 6000
+    },
+    {
+      "sequence": 2,
+      "speaker": "검토자",
+      "text": "네 그렇죠.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 3,
+      "speaker": "다온",
+      "text": "아 그리고 저번에 말씀하신 그 알림 지연 건 제가 확인했거든요. 큐가 배치로만 돌고 있더라고요. 최대 열두 분까지 밀리고 있었고 야간에 특히 심했습니다.",
+      "finalized_after_ms": 18000
+    },
+    {
+      "sequence": 4,
+      "speaker": "서린",
+      "text": "아 그렇군요.",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 5,
+      "speaker": "진행자",
+      "text": "요즘 야간 상담 대기가 갑자기 늘어서 확인해 봤는데 인원이 둘뿐이더라고요. 동시 접수는 평균 아홉 건이고요. 평균 대기가 열여덟 분까지 올라갔습니다.",
+      "finalized_after_ms": 30000
+    }
+  ]
+}

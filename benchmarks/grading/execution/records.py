@@ -28,12 +28,18 @@ def clear_judgments(directory: ExperimentFolder, log: GradeLog) -> None:
         derived.unlink(missing_ok=True)
 
 
-def record_judge_calls(folder: Path, mode: Mode, touched: Touched, claim_model: str) -> None:
+def record_judge_calls(
+    folder: Path,
+    mode: Mode,
+    touched: Touched,
+    claim_model: str,
+    claim_prompt_hashes: dict[str, str] | None = None,
+) -> None:
     record = ExperimentRecord.read(folder)
     record.judge_mode = mode.value
     record.judge_served = served_of(touched)
     record.claim_judge_model = claim_model
-    record.claim_prompt_hashes = prompt_hashes(claim_prompt_texts())
+    record.claim_prompt_hashes = claim_prompt_hashes or prompt_hashes(claim_prompt_texts())
     record.write(folder)
 
 
@@ -86,6 +92,7 @@ def write_summary(
         "graded": outcome.graded,
         "missing": outcome.missing,
         "stopped_by": outcome.stopped_by,
+        "claims": {"judged": outcome.claims.judged, "missing": outcome.claims.missing},
         "usage": usage_of(meter),
         "pricing_hash": budget.pricing.fingerprint if budget else NOT_BILLED,
         "cap_usd": str(budget.cap_usd) if budget else NOT_BILLED,
@@ -109,6 +116,11 @@ async def _grade_one(judge: Judge, row: Row, subject: Subject, rubric: str) -> G
         judgment.grade,
         judgment.fix_tag.value,
         judgment.reason,
+        judgment.safety_failure,
+        judgment.schema_failure,
+        judgment.korean_s1,
+        judgment.korean_s2,
+        judgment.content_preservation_failure,
     )
 
 

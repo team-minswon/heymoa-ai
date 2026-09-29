@@ -1,0 +1,106 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "issue",
+    "resolve",
+    "cross-batch-reference",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "계약 갱신 고객 안내",
+        "최종 기준"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000223"
+    },
+    {
+      "at_sequence": 29,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 29
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "계약 갱신 고객 안내",
+        "최종 기준"
+      ],
+      "must_not_mention": [],
+      "operation": "RESOLVE",
+      "proposal_id": "0000000000223",
+      "results": [
+        {
+          "citations": [
+            {
+              "role": "SUPPORTS",
+              "sequence": 29
+            }
+          ],
+          "kind": "ISSUE",
+          "must_mention": [
+            "계약 갱신 고객 안내",
+            "7건",
+            "미처리"
+          ],
+          "must_not_mention": [
+            "5건"
+          ],
+          "proposal_id": "0000000002232"
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RESOLVED",
+      "kind": "QUESTION",
+      "must_mention": [
+        "계약 갱신 고객 안내",
+        "최종 기준"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000223",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "ISSUE",
+      "must_mention": [
+        "계약 갱신 고객 안내",
+        "7건",
+        "미처리"
+      ],
+      "must_not_mention": [
+        "5건"
+      ],
+      "proposal_id": "0000000002232",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
+      "to_sequence": 29
+    }
+  ],
+  "session_id": "syn-power-223",
+  "why": "cross-batch-reference 맥락에서 RESOLVE와 ISSUE의 독립 paired correctness를 잽니다."
+}

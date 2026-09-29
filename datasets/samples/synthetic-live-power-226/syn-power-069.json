@@ -1,0 +1,331 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "진행자",
+    "검토자",
+    "지호"
+  ],
+  "session_id": "syn-power-069",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "진행자",
+      "text": "계정 복구 완료 기준 작업과 주변 안건을 구분해 확인하겠습니다."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "지호",
+      "text": "계정 복구 완료 기준 작업의 완료율은 62%입니다."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "진행자",
+      "text": "긴 논의 뒤에도 처음 확정한 대상과 마지막 변경을 연결해야 합니다."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "진행자",
+      "text": "외부 공지 문안은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "검토자",
+      "text": "장비 반납 목록은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "진행자",
+      "text": "휴가 인수인계은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "검토자",
+      "text": "지난주 문의 분류은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "진행자",
+      "text": "별도 교육 일정은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "검토자",
+      "text": "회의실 예약은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "진행자",
+      "text": "다음 분기 예산 초안은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "검토자",
+      "text": "운영 일지 서식은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 48000,
+      "sequence": 12,
+      "speaker": "진행자",
+      "text": "외부 공지 문안은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 52000,
+      "sequence": 13,
+      "speaker": "검토자",
+      "text": "장비 반납 목록은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 56000,
+      "sequence": 14,
+      "speaker": "진행자",
+      "text": "휴가 인수인계은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 60000,
+      "sequence": 15,
+      "speaker": "검토자",
+      "text": "지난주 문의 분류은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 64000,
+      "sequence": 16,
+      "speaker": "진행자",
+      "text": "별도 교육 일정은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 68000,
+      "sequence": 17,
+      "speaker": "검토자",
+      "text": "회의실 예약은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 72000,
+      "sequence": 18,
+      "speaker": "진행자",
+      "text": "다음 분기 예산 초안은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 76000,
+      "sequence": 19,
+      "speaker": "검토자",
+      "text": "운영 일지 서식은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 80000,
+      "sequence": 20,
+      "speaker": "진행자",
+      "text": "외부 공지 문안은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 84000,
+      "sequence": 21,
+      "speaker": "검토자",
+      "text": "장비 반납 목록은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 88000,
+      "sequence": 22,
+      "speaker": "진행자",
+      "text": "휴가 인수인계은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 92000,
+      "sequence": 23,
+      "speaker": "검토자",
+      "text": "지난주 문의 분류은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 96000,
+      "sequence": 24,
+      "speaker": "진행자",
+      "text": "별도 교육 일정은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 100000,
+      "sequence": 25,
+      "speaker": "검토자",
+      "text": "회의실 예약은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 104000,
+      "sequence": 26,
+      "speaker": "진행자",
+      "text": "다음 분기 예산 초안은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 108000,
+      "sequence": 27,
+      "speaker": "검토자",
+      "text": "운영 일지 서식은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 112000,
+      "sequence": 28,
+      "speaker": "진행자",
+      "text": "외부 공지 문안은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 116000,
+      "sequence": 29,
+      "speaker": "검토자",
+      "text": "장비 반납 목록은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 120000,
+      "sequence": 30,
+      "speaker": "진행자",
+      "text": "휴가 인수인계은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 124000,
+      "sequence": 31,
+      "speaker": "검토자",
+      "text": "지난주 문의 분류은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 128000,
+      "sequence": 32,
+      "speaker": "진행자",
+      "text": "별도 교육 일정은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 132000,
+      "sequence": 33,
+      "speaker": "검토자",
+      "text": "회의실 예약은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 136000,
+      "sequence": 34,
+      "speaker": "진행자",
+      "text": "다음 분기 예산 초안은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 140000,
+      "sequence": 35,
+      "speaker": "검토자",
+      "text": "운영 일지 서식은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 144000,
+      "sequence": 36,
+      "speaker": "진행자",
+      "text": "외부 공지 문안은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 148000,
+      "sequence": 37,
+      "speaker": "검토자",
+      "text": "장비 반납 목록은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 152000,
+      "sequence": 38,
+      "speaker": "진행자",
+      "text": "휴가 인수인계은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 156000,
+      "sequence": 39,
+      "speaker": "검토자",
+      "text": "지난주 문의 분류은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 160000,
+      "sequence": 40,
+      "speaker": "진행자",
+      "text": "별도 교육 일정은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 164000,
+      "sequence": 41,
+      "speaker": "검토자",
+      "text": "회의실 예약은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 168000,
+      "sequence": 42,
+      "speaker": "진행자",
+      "text": "다음 분기 예산 초안은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 172000,
+      "sequence": 43,
+      "speaker": "검토자",
+      "text": "운영 일지 서식은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 176000,
+      "sequence": 44,
+      "speaker": "진행자",
+      "text": "외부 공지 문안은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 180000,
+      "sequence": 45,
+      "speaker": "검토자",
+      "text": "장비 반납 목록은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 184000,
+      "sequence": 46,
+      "speaker": "진행자",
+      "text": "휴가 인수인계은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 188000,
+      "sequence": 47,
+      "speaker": "검토자",
+      "text": "지난주 문의 분류은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 192000,
+      "sequence": 48,
+      "speaker": "진행자",
+      "text": "별도 교육 일정은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 196000,
+      "sequence": 49,
+      "speaker": "검토자",
+      "text": "회의실 예약은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 200000,
+      "sequence": 50,
+      "speaker": "진행자",
+      "text": "다음 분기 예산 초안은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 204000,
+      "sequence": 51,
+      "speaker": "검토자",
+      "text": "운영 일지 서식은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 208000,
+      "sequence": 52,
+      "speaker": "진행자",
+      "text": "외부 공지 문안은 계정 복구 완료 기준 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 212000,
+      "sequence": 53,
+      "speaker": "지호",
+      "text": "계정 복구 완료 기준 작업의 앞선 확정 내용은 그대로 유효합니다."
+    }
+  ]
+}

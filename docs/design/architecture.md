@@ -167,7 +167,7 @@ flowchart LR
 
 | 영역 | 무엇 |
 |---|---|
-| `DatabaseSettings` | 접속 URL · SQL 에코 · 일반/checkpoint 풀 크기·대기 시간 · checkpoint TCP 설정 |
+| `DatabaseSettings` | 접속 URL · SQL 에코 · 일반/checkpoint 풀 대기 시간 · 두 풀이 같이 쓰는 TCP 설정 |
 | `LlmSettings` | 게이트웨이 키·주소 · 임베딩 모델 |
 | `ObservabilitySettings` | 로그 레벨·경로 · Langfuse |
 | `ServerSettings` | heymoa-server 주소 · 내부 토큰 · 타임아웃 · 신뢰 출처 |
@@ -177,10 +177,10 @@ flowchart LR
 **분석 동작의 기준은 정책에 둔다.** 모델·추론 강도와 시간 예산,
 재시도 한도, 페이지·배치 크기, 렌더링 예산까지 `heymoa.yml`과 그것이
 가리키는 `profiles.yml`·`live.yml`이 갖는다(APP-520). 환경변수에는 접속
-정보·시크릿·환경 토글과 배포별 DB 연결 설정을 둔다.
-일반 풀의 최종 크기와 overflow에서 계산한 capacity에 정책의 배분 비율을 적용해
-실시간·분석 동시 실행 제한을 조립한다. 풀 크기를 YAML에서 관리하던 배포는
-`DB_POOL_SIZE`·`DB_MAX_OVERFLOW`로 이동한다.
+정보·시크릿·환경 토글과 DB 연결 대기 시간·TCP 설정을 둔다.
+DB 연결 예산(태스크당 총량·lane 별 몫·최소 유휴·연결 수명)은 정책 `database` 가 갖고, 조립이
+그 몫으로 실시간·분석 동시 실행을 자른다. `DB_POOL_SIZE`·`DB_MAX_OVERFLOW`·
+`DB_CHECKPOINT_POOL_{MIN,MAX}_SIZE` 는 더 읽지 않는다. 예산을 잡는 식은 [serving](serving.md#지금-구성)에 있다.
 
 **`POLICY_MANIFEST_PATH`로 그 manifest를 갈아끼운다.** 비면 이미지에 담긴 것으로 돌고,
 자리별 정책 파일은 manifest 옆에서 찾는다 — 짝 검사가 이 통로로 시험용 값을 민다.

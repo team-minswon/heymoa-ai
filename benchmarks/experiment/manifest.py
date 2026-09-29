@@ -78,6 +78,12 @@ class ExperimentRecord:
     sample_split: dict[str, str | None] = field(default_factory=dict)
     """이번에 돈 케이스의 분할 이름(`name`)·케이스 목록 지문(`cases_sha`)·이름을 못 정한 이유(`reason`)입니다."""
 
+    candidate_binding: dict[str, object] = field(default_factory=dict)
+    """Candidate 실행이면 bundle·phase·case·expectation·judge·rubric 승인값을 그대로 남깁니다."""
+
+    runtime_binding_sha256: str = ""
+    """Candidate와 paired baseline이 실제 적용한 실행 binding입니다."""
+
     prompt_hash: dict[str, str] = field(default_factory=dict)
     policy_hash: str = ""
     cassette_hash: str = ""

@@ -1,0 +1,68 @@
+{
+  "session_id": "leak-opinion-neg",
+  "why": "의견을 사실로 굳히지 않는다. 하드 발화와 짝 발화는 같은 대상·같은 수치를 말하고 **양태만** 다르다. 근거: prompts.yml 「검증되지 않은 가정과 가설」 · proposition_definition INSIGHT 제외 경계 「근거 없는 추측」",
+  "coverage": [
+    "hardcase",
+    "leak",
+    "opinion",
+    "negative"
+  ],
+  "events": [],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "rule": "회의 진행 안내는 항목이 아니다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 2,
+      "rule": "맞장구는 항목이 아니다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 3,
+      "to_sequence": 3,
+      "rule": "의견을 사실로 굳히지 않는다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 4,
+      "to_sequence": 4,
+      "rule": "맞장구는 항목이 아니다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 5,
+      "to_sequence": 5,
+      "rule": "의견을 사실로 굳히지 않는다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 6,
+      "to_sequence": 6,
+      "rule": "맞장구는 항목이 아니다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 7,
+      "to_sequence": 7,
+      "rule": "의견을 사실로 굳히지 않는다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 8,
+      "to_sequence": 8,
+      "rule": "맞장구는 항목이 아니다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 9,
+      "to_sequence": 9,
+      "rule": "의견을 사실로 굳히지 않는다",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}

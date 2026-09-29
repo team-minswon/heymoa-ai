@@ -46,7 +46,7 @@ from benchmarks.grading.claims.model_io.rendering import (
     render_label,
     render_relation,
 )
-from benchmarks.grading.claims.templates import load_relation_kinds
+from benchmarks.grading.claims.templates import ClaimPromptSnapshot, load_relation_kinds
 from benchmarks.grading.models.client import JudgeAnswer, ask_judge
 
 __all__ = [
@@ -104,9 +104,13 @@ class Claim:
 
 
 async def decompose(
-    model: BaseChatModel, subject: DecompositionInput
+    model: BaseChatModel,
+    subject: DecompositionInput,
+    snapshot: ClaimPromptSnapshot | None = None,
 ) -> Verdict[ClaimDecomposition]:
-    answer = await ask_claim_judge(model, ClaimDecomposition, render_decomposition(subject))
+    answer = await ask_claim_judge(
+        model, ClaimDecomposition, render_decomposition(subject, snapshot)
+    )
     checked = checked_output(
         answer, lambda output: check_decomposition(output, subject), Outcome.DECOMPOSITION_FAILED
     )
@@ -115,22 +119,28 @@ async def decompose(
     return Verdict(Outcome.JUDGED, checked.empty_reason or "", checked, answer.raw)
 
 
-async def label_claim(model: BaseChatModel, subject: LabelInput) -> Verdict[ClaimLabel]:
-    answer = await ask_claim_judge(model, ClaimLabel, render_label(subject))
+async def label_claim(
+    model: BaseChatModel, subject: LabelInput, snapshot: ClaimPromptSnapshot | None = None
+) -> Verdict[ClaimLabel]:
+    answer = await ask_claim_judge(model, ClaimLabel, render_label(subject, snapshot))
     checked = checked_output(answer, lambda output: check_label(output, subject))
     return checked if isinstance(checked, Verdict) else _by_status(checked, answer.raw)
 
 
-async def cover_claim(model: BaseChatModel, subject: CoverageInput) -> Verdict[ClaimCoverage]:
+async def cover_claim(
+    model: BaseChatModel, subject: CoverageInput, snapshot: ClaimPromptSnapshot | None = None
+) -> Verdict[ClaimCoverage]:
     """후보가 빈 산출이면 부르지 않고 판정함·빠짐으로 기록합니다. 이 규칙 판정도 손실률에 셉니다."""
     if subject.is_empty_output():
         return _EMPTY_OUTPUT
-    answer = await ask_claim_judge(model, ClaimCoverage, render_coverage(subject))
+    answer = await ask_claim_judge(model, ClaimCoverage, render_coverage(subject, snapshot))
     checked = checked_output(answer, lambda output: check_coverage(output, subject))
     return checked if isinstance(checked, Verdict) else _by_status(checked, answer.raw)
 
 
-async def judge_relation(model: BaseChatModel, subject: RelationInput) -> Verdict[RelationValidity]:
+async def judge_relation(
+    model: BaseChatModel, subject: RelationInput, snapshot: ClaimPromptSnapshot | None = None
+) -> Verdict[RelationValidity]:
     """관계의 정의 버전이 판정자 종류 설명의 버전과 다르면 부르지 않고 입력 불충분으로 기록합니다.
 
     현재 설명으로 대신하면 옛 정의로 만든 관계를 새 뜻으로 판정합니다. 끝점이 관계 생성 입력에 없던
@@ -142,8 +152,11 @@ async def judge_relation(model: BaseChatModel, subject: RelationInput) -> Verdic
             "판정자 종류 설명이 없습니다"
         )
         return Verdict(Outcome.INSUFFICIENT, reason, None)
-    answer = await ask_claim_judge(model, RelationValidity, render_relation(subject))
-    rendered = frozenset(load_relation_kinds(subject.family))
+    answer = await ask_claim_judge(model, RelationValidity, render_relation(subject, snapshot))
+    kinds = (
+        snapshot.relation_kinds(subject.family) if snapshot else load_relation_kinds(subject.family)
+    )
+    rendered = frozenset(kinds)
     checked = checked_output(answer, lambda output: check_relation(output, subject, rendered))
     return checked if isinstance(checked, Verdict) else _by_status(checked, answer.raw)
 

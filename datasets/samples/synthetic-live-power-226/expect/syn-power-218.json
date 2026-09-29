@@ -1,0 +1,133 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "issue",
+    "reaffirm",
+    "numeric-boundary",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "보안 점검 고객 안내",
+        "17건",
+        "미처리"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000218"
+    },
+    {
+      "at_sequence": 3,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "보안 점검 고객 안내",
+        "82%",
+        "이상"
+      ],
+      "must_not_mention": [
+        "81%"
+      ],
+      "operation": "CREATE",
+      "proposal_id": "0000000002183"
+    },
+    {
+      "at_sequence": 4,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 4
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "보안 점검 고객 안내",
+        "82%",
+        "이상"
+      ],
+      "must_not_mention": [
+        "81%"
+      ],
+      "operation": "REAFFIRM",
+      "proposal_id": "0000000002183"
+    },
+    {
+      "at_sequence": 29,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 29
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "보안 점검 고객 안내",
+        "17건",
+        "미처리"
+      ],
+      "must_not_mention": [],
+      "operation": "REAFFIRM",
+      "proposal_id": "0000000000218"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "ISSUE",
+      "must_mention": [
+        "보안 점검 고객 안내",
+        "17건",
+        "미처리"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000218",
+      "status": "OPEN"
+    },
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "보안 점검 고객 안내",
+        "82%",
+        "이상"
+      ],
+      "must_not_mention": [
+        "81%"
+      ],
+      "proposal_id": "0000000002183",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
+      "to_sequence": 29
+    }
+  ],
+  "session_id": "syn-power-218",
+  "why": "numeric-boundary 맥락에서 REAFFIRM와 ISSUE의 독립 paired correctness를 잽니다."
+}

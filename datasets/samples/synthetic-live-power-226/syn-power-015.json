@@ -1,0 +1,49 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "진행자",
+    "검토자",
+    "라온"
+  ],
+  "session_id": "syn-power-015",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "진행자",
+      "text": "계약 갱신 야간 처리 작업과 주변 안건을 구분해 확인하겠습니다."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "라온",
+      "text": "계약 갱신 야간 처리 작업에서는 검토 간격을 늘리자 재발 건수가 줄었습니다."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "라온",
+      "text": "계약 갱신 야간 처리 보조 검토는 라온이 맡기로 확정합니다."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": null,
+      "text": "다만 외부 확인이 늦어지면 한 차례 더 검토해 주세요."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "검토자",
+      "text": "휴가 인수인계은 계약 갱신 야간 처리 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "라온",
+      "text": "계약 갱신 야간 처리 작업에 관해 앞에서 확정한 내용은 철회합니다."
+    }
+  ]
+}

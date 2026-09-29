@@ -11,23 +11,19 @@ from psycopg_pool import AsyncConnectionPool
 from sqlalchemy import Column, Integer, MetaData, Table, insert, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from heymoa.infrastructure.config.settings import DatabaseSettings
 from heymoa.infrastructure.persistence.checkpoints import create_checkpoint_pool
 from heymoa.infrastructure.persistence.engine import (
     create_engine,
     create_session_factory,
     psycopg_url,
 )
-from tests.factories.policies import POOL
+from tests.factories.policies import BUDGET, POOL
 
 
 @pytest.fixture
 async def pools(database_url: str) -> AsyncIterator[tuple[AsyncEngine, AsyncConnectionPool[Any]]]:
-    policy = DatabaseSettings.model_validate(
-        {**POOL.model_dump(), "pool_size": 2, "max_overflow": 0}
-    )
-    engine = create_engine(database_url, policy)
-    checkpoint = create_checkpoint_pool(database_url, policy)
+    engine = create_engine(database_url, POOL, BUDGET)
+    checkpoint = create_checkpoint_pool(database_url, POOL, BUDGET)
     await checkpoint.open()
     try:
         yield engine, checkpoint

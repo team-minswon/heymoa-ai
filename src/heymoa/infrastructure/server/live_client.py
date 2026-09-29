@@ -124,14 +124,29 @@ class HttpLiveClient(LiveSource, LiveRuns):
     async def load_snapshot(
         self, note_id: Tsid, *, from_sequence: int, to_sequence: int
     ) -> LiveSnapshot:
+        context_from_sequence = (
+            max(1, from_sequence - self._max_context_segments) if from_sequence > 1 else None
+        )
+        return await self._read_snapshot(note_id, from_sequence, to_sequence, context_from_sequence)
+
+    async def load_batch_snapshot(
+        self, note_id: Tsid, *, from_sequence: int, to_sequence: int
+    ) -> LiveSnapshot:
+        return await self._read_snapshot(note_id, from_sequence, to_sequence, None)
+
+    async def _read_snapshot(
+        self,
+        note_id: Tsid,
+        from_sequence: int,
+        to_sequence: int,
+        context_from_sequence: int | None,
+    ) -> LiveSnapshot:
         note_wire = to_wire_tsid(note_id)
         if not 1 <= from_sequence <= to_sequence <= INT64_MAX:
             raise LiveContractError("snapshot: sequence 범위가 올바르지 않습니다")
         path = f"/internal/v1/notes/{note_wire}/transcript-analysis-snapshot"
         params = {"afterSequence": from_sequence - 1, "toSequence": to_sequence}
-        context_from_sequence = None
-        if from_sequence > 1:
-            context_from_sequence = max(1, from_sequence - self._max_context_segments)
+        if context_from_sequence is not None:
             params["contextFromSequence"] = context_from_sequence
         response = await self._get(
             path,

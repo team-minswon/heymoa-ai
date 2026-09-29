@@ -1,47 +1,58 @@
-from collections.abc import Sequence
-from dataclasses import replace
+"""시도 로그와 진행 상태의 메모리 대역입니다. 규칙은 domain 을 부르고 여기서 복사하지 않습니다."""
 
-from heymoa.application.dto.live.dispatch import LiveNoteState, LiveProgress, PreparedAttempt
-from heymoa.application.dto.live.transitions import DurableTransition
+from collections.abc import Mapping, Sequence
+from dataclasses import replace
+from datetime import UTC, datetime
+
+from heymoa.application.dto.live.dispatch import Attempt, LiveNoteState, LiveProgress
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.interfaces.live.indexing import LiveIndexProgress, UnindexedNote
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
+from heymoa.application.interfaces.relations import RelationArrivals
 from heymoa.domain.value_objects.live_dispatch import (
-    TERMINAL_STATUSES,
-    WATERMARK_STATUSES,
     AttemptStatus,
     LaneStatus,
-    next_retry_count,
-)
-from tests.doubles.live_progress.reconciliation import reconcile
-from tests.doubles.live_progress.validation import (
-    advance_retry,
-    identity,
-    validate_attempt,
-    validate_progress,
+    is_waiting,
+    next_watermark,
 )
 
 
-class FakeLiveProgressRepository(LiveProgressRepository):
+class FakeLiveProgressRepository(LiveProgressRepository, LiveIndexProgress, RelationArrivals):
     def __init__(
         self,
         progress: dict[Tsid, LiveProgress] | None = None,
-        attempts: dict[Tsid, PreparedAttempt] | None = None,
+        attempts: dict[Tsid, Attempt] | None = None,
+        *,
+        now: datetime | None = None,
     ) -> None:
+        self.now = now or datetime.now(UTC)
+        """pending 이 '다시 들 때가 된 대기 칸'을 가를 시각입니다."""
         self.progress = dict(progress or {})
-        self.attempts = dict(attempts or {})
-        self._terminal: dict[Tsid, PreparedAttempt] = {}
-        self.commits: list[tuple[PreparedAttempt, AttemptStatus, str | None, int | None]] = []
-        self._validate_fixtures()
+        self.log: list[Attempt] = []
+        self.relayed: dict[Tsid, datetime] = {}
+        self.relays = 0
+        self.processed_at: dict[Tsid, datetime] = {}
+        self.indexed_at: dict[Tsid, datetime] = {}
+        self.relation_judged: dict[Tsid, set[str]] = {}
+        for note_id, attempt in (attempts or {}).items():
+            if note_id != attempt.note_id or attempt.status is not AttemptStatus.STARTED:
+                raise ValueError("attempt fixture 는 그 note 의 STARTED 시도여야 합니다")
+            self.log.append(attempt)
+            self.progress.setdefault(note_id, LiveProgress(note_id, 0, None))
 
     async def load_progress(self, note_id: Tsid) -> LiveProgress | None:
         return self.progress.get(note_id)
 
     async def load_state(self, note_id: Tsid) -> LiveNoteState:
-        return LiveNoteState(self.progress.get(note_id), self.attempts.get(note_id))
+        return LiveNoteState(
+            self.progress.get(note_id), self.open_attempt(note_id), self._has_waiting(note_id)
+        )
 
     async def load_states(self, note_ids: Sequence[Tsid]) -> dict[Tsid, LiveNoteState]:
         return {
-            note_id: LiveNoteState(self.progress[note_id], self.attempts.get(note_id))
+            note_id: LiveNoteState(
+                self.progress[note_id], self.open_attempt(note_id), self._has_waiting(note_id)
+            )
             for note_id in note_ids
             if note_id in self.progress
         }
@@ -52,7 +63,8 @@ class FakeLiveProgressRepository(LiveProgressRepository):
             for note_id, progress in self.progress.items()
             if progress.lane_status is LaneStatus.ACTIVE
             and (
-                note_id in self.attempts
+                self.open_attempt(note_id) is not None
+                or self._has_waiting(note_id)
                 or progress.boundary_sequence is None
                 or progress.watermark_sequence < progress.boundary_sequence
             )
@@ -82,6 +94,14 @@ class FakeLiveProgressRepository(LiveProgressRepository):
         self.progress[note_id] = blocked
         return blocked
 
+    async def resume_lane(self, note_id: Tsid) -> LiveProgress:
+        current = self.progress.get(note_id)
+        if current is None:
+            raise ValueError("저장된 lane을 찾을 수 없습니다")
+        resumed = replace(current, lane_status=LaneStatus.ACTIVE, lane_failure=None)
+        self.progress[note_id] = resumed
+        return resumed
+
     async def resume_auth_blocked(self) -> tuple[Tsid, ...]:
         resumed = tuple(
             note_id
@@ -92,119 +112,151 @@ class FakeLiveProgressRepository(LiveProgressRepository):
             await self.resume_lane(note_id)
         return resumed
 
-    async def resume_lane(self, note_id: Tsid) -> LiveProgress:
-        current = self.progress.get(note_id)
-        if current is None:
-            raise ValueError("저장된 lane을 찾을 수 없습니다")
-        resumed = replace(current, lane_status=LaneStatus.ACTIVE, lane_failure=None)
-        self.progress[note_id] = resumed
-        return resumed
+    async def count_deliveries(self, note_id: Tsid, from_sequence: int) -> int:
+        return sum(
+            1
+            for item in self.log
+            if item.note_id == note_id and item.from_sequence == from_sequence
+        )
 
-    async def find_unresolved_attempt(self, note_id: Tsid) -> PreparedAttempt | None:
-        return self.attempts.get(note_id)
+    async def load_processed_ranges(self, note_id: Tsid) -> tuple[tuple[int, int], ...]:
+        return tuple(
+            sorted(
+                (item.from_sequence, item.to_sequence)
+                for item in self.log
+                if item.note_id == note_id and item.status is AttemptStatus.PROCESSED
+            )
+        )
 
-    async def save_prepared(self, attempt: PreparedAttempt) -> None:
-        attempt.require_direct_prepared()
-        self._insert_unresolved(attempt)
+    async def find_waiting(self, note_id: Tsid, now: datetime) -> tuple[Attempt, ...]:
+        return tuple(
+            item for item in self.log if item.note_id == note_id and self._is_due(item, now)
+        )
 
-    async def count_republish(self, attempt: PreparedAttempt) -> PreparedAttempt:
-        attempt.require_unresolved_payload()
-        current = self.attempts.get(attempt.note_id)
-        if current is None or current.run_key != attempt.run_key:
-            raise ValueError("재전송을 셀 attempt가 없습니다")
-        counted = replace(current, republish_count=current.republish_count + 1)
-        self.attempts[attempt.note_id] = counted
-        return counted
-
-    async def save_retryable_failure(self, attempt: PreparedAttempt) -> None:
-        attempt.require_retry()
-        current = self.attempts.get(attempt.note_id)
-        if current is None:
-            if attempt.retry_count != 1:
-                raise ValueError("첫 retry count는 1이어야 합니다")
-            self._insert_unresolved(attempt)
-            return
-        advance_retry(current, attempt)
-        self.attempts[attempt.note_id] = attempt
-
-    async def promote_prepared(self, attempt: PreparedAttempt) -> None:
-        attempt.require_prepared()
-        current = self.attempts.get(attempt.note_id)
-        if (
-            current is None
-            or current.status is not AttemptStatus.RETRYABLE_FAILURE
-            or identity(current) != identity(attempt)
-            or current.retry_count != attempt.retry_count
-        ):
-            raise ValueError("같은 retry attempt만 PREPARED로 승격할 수 있습니다")
-        self.attempts[attempt.note_id] = attempt
-
-    async def commit_terminal(
-        self,
-        attempt: PreparedAttempt,
-        *,
-        status: AttemptStatus,
-        failure: str | None,
-        watermark_sequence: int | None,
+    async def record_relay(
+        self, at: datetime, resolved: Sequence[Tsid], relayed: Mapping[Tsid, datetime]
     ) -> None:
-        attempt.require_shape()
-        if status not in {*TERMINAL_STATUSES, AttemptStatus.UNKNOWN_APPLY_RESULT}:
-            raise ValueError("commit 가능한 상태를 지정해야 합니다")
-        current = self.attempts.get(attempt.note_id)
-        if current is None or identity(current) != identity(attempt):
-            raise ValueError("저장된 attempt를 찾을 수 없습니다")
-        retry_count = next_retry_count(
-            current.status, current.retry_count, attempt.retry_count, status
+        self.relays += 1
+        for run_key in resolved:
+            self._replace_waiting(run_key, None)
+        for run_key, retry_at in relayed.items():
+            self.relayed[run_key] = at
+            self._replace_waiting(run_key, retry_at)
+
+    async def pull_waiting(
+        self, note_id: Tsid, at: datetime, span: tuple[int, int] | None = None
+    ) -> tuple[Attempt, ...]:
+        pulled = [
+            item
+            for item in self.log
+            if item.note_id == note_id
+            and is_waiting(item.status, item.next_attempt_at)
+            and (span is None or (item.from_sequence <= span[1] and item.to_sequence >= span[0]))
+        ]
+        for item in pulled:
+            self._replace_waiting(item.run_key, at)
+        return tuple(
+            replace(item, next_attempt_at=at)
+            for item in sorted(pulled, key=lambda a: a.from_sequence)
         )
-        committed = replace(current, status=status, retry_count=retry_count, failure=failure)
-        if status in WATERMARK_STATUSES:
-            self._advance_progress(current, watermark_sequence)
-        elif status is not AttemptStatus.UNKNOWN_APPLY_RESULT and watermark_sequence is not None:
-            raise ValueError("STALE terminal은 watermark를 바꾸지 않습니다")
-        self.commits.append((attempt, status, failure, watermark_sequence))
-        if status is AttemptStatus.UNKNOWN_APPLY_RESULT:
-            self.attempts[attempt.note_id] = committed
-        else:
-            self.attempts.pop(attempt.note_id)
-            self._terminal[attempt.run_key] = committed
 
-    async def reconcile_timeout(self, transition: DurableTransition) -> None:
-        await reconcile(self, transition)
+    def _replace_waiting(self, run_key: Tsid, next_attempt_at: datetime | None) -> None:
+        for index, item in enumerate(self.log):
+            if item.run_key == run_key and item.status is AttemptStatus.FAILED:
+                self.log[index] = replace(item, next_attempt_at=next_attempt_at)
 
-    def _insert_unresolved(self, attempt: PreparedAttempt) -> None:
-        run_exists = any(current.run_key == attempt.run_key for current in self.attempts.values())
-        if attempt.note_id in self.attempts or run_exists or attempt.run_key in self._terminal:
-            raise ValueError("unresolved attempt의 note와 run key는 중복될 수 없습니다")
+    @staticmethod
+    def _is_due(item: Attempt, now: datetime) -> bool:
+        return (
+            is_waiting(item.status, item.next_attempt_at)
+            and item.next_attempt_at is not None
+            and item.next_attempt_at <= now
+        )
+
+    async def save_started(self, attempt: Attempt) -> None:
+        if attempt.status is not AttemptStatus.STARTED:
+            raise ValueError("STARTED 시도만 세울 수 있습니다")
+        if self.find(attempt.run_key) is not None:
+            raise ValueError("run key 는 중복될 수 없습니다")
         self.progress.setdefault(attempt.note_id, LiveProgress(attempt.note_id, 0, None))
-        self.attempts[attempt.note_id] = attempt
+        self.log.append(attempt)
 
-    def _advance_progress(self, attempt: PreparedAttempt, watermark: int | None) -> None:
-        if watermark != attempt.to_sequence:
-            raise ValueError("watermark는 attempt 종료 sequence와 같아야 합니다")
-        current = self.progress.get(attempt.note_id, LiveProgress(attempt.note_id, 0, None))
-        if watermark < current.watermark_sequence:
-            raise ValueError("watermark는 후퇴할 수 없습니다")
-        if current.boundary_sequence is not None and watermark > current.boundary_sequence:
-            raise ValueError("watermark는 종료 경계를 넘을 수 없습니다")
-        self.progress[attempt.note_id] = replace(current, watermark_sequence=watermark)
+    async def record_processed(self, attempt: Attempt) -> None:
+        if attempt.status is not AttemptStatus.PROCESSED:
+            raise ValueError("PROCESSED 시도만 기록할 수 있습니다")
+        self._close(attempt)
+        self._advance(attempt)
+        self.processed_at[attempt.note_id] = self.now
 
-    def find(self, run_key: Tsid) -> PreparedAttempt | None:
+    async def find_unindexed_notes(self, limit: int) -> tuple[UnindexedNote, ...]:
+        due = [
+            UnindexedNote(note_id, progress.boundary_sequence, self.processed_at[note_id])
+            for note_id, progress in self.progress.items()
+            if progress.lane_status is LaneStatus.ACTIVE
+            and note_id in self.processed_at
+            and progress.boundary_sequence is not None
+            and progress.watermark_sequence == progress.boundary_sequence
+            and (
+                note_id not in self.indexed_at
+                or self.indexed_at[note_id] < self.processed_at[note_id]
+            )
+        ]
+        return tuple(sorted(due, key=lambda note: note.processed_at)[:limit])
+
+    async def mark_indexed(self, note_id: Tsid, processed_at: datetime) -> None:
+        if note_id not in self.indexed_at or self.indexed_at[note_id] < processed_at:
+            self.indexed_at[note_id] = processed_at
+
+    async def record_failed(self, attempt: Attempt, *, advance_watermark: bool) -> None:
+        if attempt.status is not AttemptStatus.FAILED:
+            raise ValueError("FAILED 시도만 기록할 수 있습니다")
+        self._close(attempt)
+        if attempt.next_attempt_at is not None:
+            for index, item in enumerate(self.log):
+                if (
+                    item.note_id == attempt.note_id
+                    and item.run_key != attempt.run_key
+                    and item.status is AttemptStatus.FAILED
+                    and item.next_attempt_at is not None
+                    and item.from_sequence >= attempt.from_sequence
+                    and item.to_sequence <= attempt.to_sequence
+                ):
+                    self.log[index] = replace(item, next_attempt_at=None)
+        if advance_watermark:
+            self._advance(attempt)
+
+    async def load_judged_propositions(self, note_id: Tsid) -> frozenset[str]:
+        return frozenset(self.relation_judged.get(note_id, ()))
+
+    async def record_judged_propositions(self, note_id: Tsid, propositions: Sequence[str]) -> None:
+        self.relation_judged.setdefault(note_id, set()).update(propositions)
+
+    def _has_waiting(self, note_id: Tsid) -> bool:
+        return any(item.note_id == note_id and self._is_due(item, self.now) for item in self.log)
+
+    def find(self, run_key: Tsid) -> Attempt | None:
+        return next((item for item in self.log if item.run_key == run_key), None)
+
+    def open_attempt(self, note_id: Tsid) -> Attempt | None:
         return next(
-            (attempt for attempt in self.attempts.values() if attempt.run_key == run_key),
-            self._terminal.get(run_key),
+            (item for item in self.log if item.note_id == note_id and item.status.is_open), None
         )
 
-    def _validate_fixtures(self) -> None:
-        run_keys: set[Tsid] = set()
-        for note_id, progress in self.progress.items():
-            if note_id != progress.note_id:
-                raise ValueError("progress fixture의 note identity가 일치하지 않습니다")
-            validate_progress(progress)
-        for note_id, attempt in self.attempts.items():
-            if note_id != attempt.note_id:
-                raise ValueError("attempt fixture의 note identity가 일치하지 않습니다")
-            validate_attempt(attempt)
-            if attempt.run_key in run_keys:
-                raise ValueError("attempt fixture의 run key는 중복될 수 없습니다")
-            run_keys.add(attempt.run_key)
-            self.progress.setdefault(note_id, LiveProgress(note_id, 0, None))
+    def _close(self, attempt: Attempt) -> None:
+        index = next(
+            (i for i, item in enumerate(self.log) if item.run_key == attempt.run_key), None
+        )
+        if index is None or self.log[index].note_id != attempt.note_id:
+            raise ValueError("저장된 attempt를 찾을 수 없습니다")
+        if not self.log[index].status.is_open:
+            raise ValueError("닫힌 attempt의 결과는 바꿀 수 없습니다")
+        self.log[index] = attempt
+
+    def _advance(self, attempt: Attempt) -> None:
+        current = self.progress[attempt.note_id]
+        self.progress[attempt.note_id] = replace(
+            current,
+            watermark_sequence=next_watermark(
+                current.watermark_sequence, current.boundary_sequence, attempt.to_sequence
+            ),
+        )

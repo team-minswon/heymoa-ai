@@ -1,0 +1,44 @@
+{
+  "session_id": "tr-04-retract",
+  "why": "배치 1 에서 명제를 세우고 배치 2 에서 바꾼다. 네 전이가 같은 문형을 쓰는데 정답 연산이 다르다 — 여기는 retract(CLOSE) 이다.",
+  "coverage": [
+    "hardcase",
+    "transition",
+    "retract",
+    "고객 상담"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "tr-04-retract-base",
+      "must_mention": [
+        "자동 응답"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 7,
+      "operation": "CLOSE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "RETRACTS"
+        }
+      ],
+      "proposal_id": "tr-04-retract-base",
+      "must_mention": [],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [],
+  "final": []
+}

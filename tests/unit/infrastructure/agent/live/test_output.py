@@ -296,7 +296,15 @@ def test_구조_제약은_그대로_막는다() -> None:
     """
     assert len(_parse(updates=[_update(mode="CLOSE")]).dropped) == 1, "CLOSE 는 content 를 비운다"
     assert len(_parse(updates=[_update(content=None)]).dropped) == 1, "REPLACE 는 content 가 있다"
-    assert len(_parse(creates=[_create(kind="QUESTION", answers=1)]).dropped) == 1
+
+
+def test_안건과_질의는_새_명제로_만들지_않습니다() -> None:
+    assert len(_parse(creates=[_create(kind="AGENDA")]).dropped) == 1
+    assert len(_parse(creates=[_create(kind="QUESTION")]).dropped) == 1
+
+    schema = build_output_schema(40, 12, 7, 40)
+    kinds = schema["schema"]["$defs"]["Create"]["properties"]["kind"]["enum"]
+    assert kinds == ["DECISION", "ACTION_ITEM", "ISSUE", "STATUS_REPORT", "INSIGHT"]
 
 
 def test_조건만_더하는_보완이_선다() -> None:

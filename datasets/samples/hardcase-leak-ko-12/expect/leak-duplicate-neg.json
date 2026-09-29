@@ -1,0 +1,56 @@
+{
+  "session_id": "leak-duplicate-neg",
+  "why": "같은 말을 반복해도 항목은 하나다. 하드 발화와 짝 발화는 같은 대상·같은 수치를 말하고 **양태만** 다르다. 근거: CandidateReason.DUPLICATE · prompts.yml 「한 후보를 한 번만 가리킵니다」",
+  "coverage": [
+    "hardcase",
+    "leak",
+    "duplicate",
+    "negative"
+  ],
+  "events": [],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "rule": "회의 진행 안내는 항목이 아니다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 2,
+      "rule": "맞장구는 항목이 아니다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 3,
+      "to_sequence": 3,
+      "rule": "같은 말을 반복해도 항목은 하나다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 4,
+      "to_sequence": 4,
+      "rule": "맞장구는 항목이 아니다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 5,
+      "to_sequence": 5,
+      "rule": "같은 말을 반복해도 항목은 하나다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 6,
+      "to_sequence": 6,
+      "rule": "맞장구는 항목이 아니다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 7,
+      "to_sequence": 7,
+      "rule": "같은 말을 반복해도 항목은 하나다",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}

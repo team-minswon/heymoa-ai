@@ -1,0 +1,131 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "insight",
+    "reaffirm",
+    "omitted-subject",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "INSIGHT",
+      "must_mention": [
+        "고객 상담 상태 보고",
+        "검토 간격",
+        "재발 건수"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000195"
+    },
+    {
+      "at_sequence": 3,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 3
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "고객 상담 상태 보고",
+        "라온",
+        "보조 검토"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000001953"
+    },
+    {
+      "at_sequence": 4,
+      "citations": [
+        {
+          "role": "CONDITIONS",
+          "sequence": 4
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 3
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "고객 상담 상태 보고",
+        "라온",
+        "보조 검토",
+        "외부 확인이 늦어지면",
+        "한 차례 더 검토"
+      ],
+      "must_not_mention": [],
+      "operation": "AMEND",
+      "proposal_id": "0000000001953"
+    },
+    {
+      "at_sequence": 22,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 22
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "INSIGHT",
+      "must_mention": [
+        "고객 상담 상태 보고",
+        "검토 간격",
+        "재발 건수"
+      ],
+      "must_not_mention": [],
+      "operation": "REAFFIRM",
+      "proposal_id": "0000000000195"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "INSIGHT",
+      "must_mention": [
+        "고객 상담 상태 보고",
+        "검토 간격",
+        "재발 건수"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000195",
+      "status": "OPEN"
+    },
+    {
+      "close_reason": null,
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "고객 상담 상태 보고",
+        "라온",
+        "보조 검토",
+        "외부 확인이 늦어지면",
+        "한 차례 더 검토"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000001953",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
+      "to_sequence": 22
+    }
+  ],
+  "session_id": "syn-power-195",
+  "why": "omitted-subject 맥락에서 REAFFIRM와 INSIGHT의 독립 paired correctness를 잽니다."
+}

@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.persistence.locks import PgSingleFlight, PgTurnLock
-from tests.factories.policies import POOL
+from tests.factories.policies import BUDGET, POOL
 
 ANALYSIS_ID = "01JLOCK000001"
 CHAT_ID = "0K9GVJT2C4Q2A"
@@ -19,7 +19,7 @@ CHAT_ID = "0K9GVJT2C4Q2A"
 
 @pytest.fixture
 async def engine(schema: str) -> AsyncGenerator[AsyncEngine]:
-    made = create_engine(schema, POOL)
+    made = create_engine(schema, POOL, BUDGET)
     yield made
     await made.dispose()
 

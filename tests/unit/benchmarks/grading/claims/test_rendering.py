@@ -2,6 +2,7 @@ from dataclasses import fields, is_dataclass
 
 import pytest
 
+import benchmarks.grading.claims.model_io.rendering as rendering_module
 from benchmarks.experiment.definition import Workflow
 from benchmarks.grading.claims.model_io import inputs
 from benchmarks.grading.claims.model_io.inputs import Exchange, RelationFamily
@@ -12,7 +13,11 @@ from benchmarks.grading.claims.model_io.rendering import (
     render_pair,
     render_relation,
 )
-from benchmarks.grading.claims.templates import load_kind_descriptions, load_relation_kinds
+from benchmarks.grading.claims.templates import (
+    ClaimPromptSnapshot,
+    load_kind_descriptions,
+    load_relation_kinds,
+)
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
 from heymoa.domain.value_objects.project_relation import ProjectRelationKind
 from tests.unit.benchmarks.grading.claims.fixtures.samples import (
@@ -35,6 +40,27 @@ RENDERED = {
 @pytest.mark.parametrize("task", list(RENDERED))
 def test_채울_자리가_남지_않는다(task: str) -> None:
     assert "{" not in RENDERED[task]
+
+
+def test_모든_claim_render는_검증한_prompt_snapshot만_소비한다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    snapshot = ClaimPromptSnapshot.load()
+
+    def reopened(*args: object, **kwargs: object) -> str:
+        raise AssertionError("검증 뒤 prompt 파일을 다시 열었습니다")
+
+    monkeypatch.setattr(rendering_module, "load_prompt", reopened)
+    monkeypatch.setattr(rendering_module, "load_relation_kinds", reopened)
+
+    rendered = (
+        render_decomposition(DECOMPOSITION, snapshot),
+        render_label(label(), snapshot),
+        render_coverage(COVERAGE, snapshot),
+        render_relation(relation(RelationFamily.PROJECT, "REPLACES"), snapshot),
+        render_pair(PAIR, PAIR.first, PAIR.second, snapshot),
+    )
+    assert all(value for value in rendered)
 
 
 def test_라벨_지시에_해당_lane_의_근거_범위_문장이_실린다() -> None:

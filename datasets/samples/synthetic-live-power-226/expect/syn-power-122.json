@@ -1,0 +1,108 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "action_item",
+    "resolve",
+    "multiple-candidates",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "보안 점검 배포 순서",
+        "최종 기준"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000122"
+    },
+    {
+      "at_sequence": 16,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 16
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "보안 점검 배포 순서",
+        "최종 기준"
+      ],
+      "must_not_mention": [],
+      "operation": "RESOLVE",
+      "proposal_id": "0000000000122",
+      "results": [
+        {
+          "citations": [
+            {
+              "role": "SUPPORTS",
+              "sequence": 16
+            }
+          ],
+          "kind": "ACTION_ITEM",
+          "must_mention": [
+            "다온",
+            "보안 점검 배포 순서",
+            "점검표",
+            "10월 4일"
+          ],
+          "must_not_mention": [
+            "10월 3일"
+          ],
+          "proposal_id": "0000000001222"
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RESOLVED",
+      "kind": "QUESTION",
+      "must_mention": [
+        "보안 점검 배포 순서",
+        "최종 기준"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000122",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "다온",
+        "보안 점검 배포 순서",
+        "점검표",
+        "10월 4일"
+      ],
+      "must_not_mention": [
+        "10월 3일"
+      ],
+      "proposal_id": "0000000001222",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
+      "to_sequence": 16
+    }
+  ],
+  "session_id": "syn-power-122",
+  "why": "multiple-candidates 맥락에서 RESOLVE와 ACTION_ITEM의 독립 paired correctness를 잽니다."
+}

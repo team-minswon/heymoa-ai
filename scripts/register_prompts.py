@@ -5,7 +5,8 @@
 
 실행: `uv run python -m scripts.register_prompts`
 올리지 않고 갈렸는지만 보려면 `--check`입니다. 갈렸거나 못 읽었으면 종료 코드가 `1`입니다.
-(Langfuse 키가 `.env`에 있어야 합니다. 키가 없으면 아무것도 안 하고 끝냅니다.)
+(Langfuse 키가 `.env`에 있어야 합니다. 키가 없으면 아무것도 안 하고 끝냅니다.
+배포처럼 키가 꼭 있어야 하는 자리는 `--require-keys`를 붙입니다. 그때는 키가 없으면 `2`입니다.)
 """
 
 import argparse
@@ -63,12 +64,15 @@ def _check(client: Any, fallbacks: Mapping[str, str]) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="올리지 않고 갈렸는지만 봅니다")
+    parser.add_argument(
+        "--require-keys", action="store_true", help="키가 없으면 아무것도 안 하고 2로 끝냅니다"
+    )
     args = parser.parse_args(argv)
 
     settings = ObservabilitySettings()
     if not settings.langfuse_public_key.get_secret_value():
         print("Langfuse 키가 없습니다. 아무것도 안 합니다.")
-        return 0
+        return 2 if args.require_keys else 0
 
     from langfuse import Langfuse
 

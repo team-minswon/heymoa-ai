@@ -1,0 +1,79 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "decision",
+    "update",
+    "speakerless-turn",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "교육 운영 상태 보고",
+        "수동 복구",
+        "10월 15일"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000206"
+    },
+    {
+      "at_sequence": 29,
+      "citations": [
+        {
+          "role": "CONDITIONS",
+          "sequence": 29
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "교육 운영 상태 보고",
+        "수동 복구",
+        "10월 15일",
+        "교육 운영 상태 보고",
+        "야간 장애가 확인된 경우에만 상호 검토를 한 차례 추가합니다"
+      ],
+      "must_not_mention": [],
+      "operation": "AMEND",
+      "proposal_id": "0000000000206"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "교육 운영 상태 보고",
+        "수동 복구",
+        "10월 15일",
+        "교육 운영 상태 보고",
+        "야간 장애가 확인된 경우에만 상호 검토를 한 차례 추가합니다"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000206",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
+      "to_sequence": 29
+    }
+  ],
+  "session_id": "syn-power-206",
+  "why": "speakerless-turn 맥락에서 UPDATE와 DECISION의 독립 paired correctness를 잽니다."
+}

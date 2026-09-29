@@ -1,0 +1,53 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "issue",
+    "create",
+    "cross-batch-reference",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "문서 이관 상태 보고",
+        "19건",
+        "미처리"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000203"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "ISSUE",
+      "must_mention": [
+        "문서 이관 상태 보고",
+        "19건",
+        "미처리"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000203",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
+      "to_sequence": 62
+    }
+  ],
+  "session_id": "syn-power-203",
+  "why": "cross-batch-reference 맥락에서 CREATE와 ISSUE의 독립 paired correctness를 잽니다."
+}

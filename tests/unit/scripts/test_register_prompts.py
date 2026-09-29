@@ -6,7 +6,8 @@
 
 from typing import Any
 
-from scripts.register_prompts import _check
+import pytest
+from scripts.register_prompts import _check, main
 
 from heymoa.infrastructure.llm.prompts import ResolvedPrompt
 
@@ -56,3 +57,17 @@ def test_대조가_실제로_production_본문을_읽는다() -> None:
     _check(_Recording("코드-본문"), FALLBACKS)
 
     assert len(seen) == len(FALLBACKS)
+
+
+def test_키가_없으면_기본은_0으로_끝낸다(monkeypatch: pytest.MonkeyPatch) -> None:
+    """로컬에서 키 없이 돌려도 실패로 세지 않습니다."""
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "")
+
+    assert main([]) == 0
+
+
+def test_키를_요구하면_키가_없을_때_2를_낸다(monkeypatch: pytest.MonkeyPatch) -> None:
+    """배포가 「등록 안 함」을 성공으로 보고하지 않게 합니다."""
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "")
+
+    assert main(["--require-keys"]) == 2

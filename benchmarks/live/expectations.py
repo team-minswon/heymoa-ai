@@ -6,6 +6,8 @@
 모델이 여럿인 것은 기대값 JSON 하나의 중첩을 그대로 옮겨서입니다.
 """
 
+import hashlib
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -69,6 +71,8 @@ class ForbiddenSpan(BaseModel):
     from_sequence: int = Field(ge=1)
     to_sequence: int = Field(ge=1)
     rule: str = Field(min_length=1)
+    reject_unexpected: bool = False
+    """기대 사건에 대응하지 않은 산출을 이 구간의 위반으로 셉니다."""
 
 
 class ExpectedFinal(Mentions):
@@ -100,7 +104,24 @@ def load_expectation(path: Path) -> SessionExpectation:
     return SessionExpectation.model_validate_json(path.read_text(encoding="utf-8"))
 
 
-def load_expectations(folder: Path) -> dict[str, SessionExpectation]:
+def load_expectations(
+    folder: Path,
+    case_ids: Sequence[str] | None = None,
+    expected_sha256: Mapping[str, str] | None = None,
+) -> dict[str, SessionExpectation]:
     """폴더의 기대값을 세션 id 로 엮습니다."""
-    loaded = (load_expectation(path) for path in sorted(folder.glob("*.json")))
-    return {expectation.session_id: expectation for expectation in loaded}
+    paths = (
+        tuple(folder / f"{case_id}.json" for case_id in case_ids)
+        if case_ids is not None
+        else tuple(sorted(folder.glob("*.json")))
+    )
+    loaded = {}
+    for path in paths:
+        body = path.read_bytes()
+        if expected_sha256 is not None and hashlib.sha256(body).hexdigest() != expected_sha256.get(
+            path.stem
+        ):
+            raise ValueError(f"candidate expectation SHA가 다릅니다: {path.stem}")
+        expectation = SessionExpectation.model_validate_json(body)
+        loaded[expectation.session_id] = expectation
+    return loaded

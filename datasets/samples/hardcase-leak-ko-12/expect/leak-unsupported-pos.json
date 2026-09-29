@@ -1,0 +1,87 @@
+{
+  "session_id": "leak-unsupported-pos",
+  "why": "근거가 배치에 없으면 만들지 않는다. 하드 발화와 짝 발화는 같은 대상·같은 수치를 말하고 **양태만** 다르다. 근거: CandidateReason.UNSUPPORTED · prompts.yml 「evidence 는 이번 BATCH_LINES 만 가리킵니다」",
+  "coverage": [
+    "hardcase",
+    "leak",
+    "unsupported",
+    "paired-positive"
+  ],
+  "events": [
+    {
+      "at_sequence": 3,
+      "operation": "CREATE",
+      "kind": "ISSUE",
+      "citations": [
+        {
+          "sequence": 3,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "leak-unsupported-pos-0",
+      "must_mention": [
+        "2.4"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 5,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 5,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "leak-unsupported-pos-1",
+      "must_mention": [
+        "81"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 7,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "leak-unsupported-pos-2",
+      "must_mention": [
+        "10월 2일"
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "rule": "회의 진행 안내는 항목이 아니다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 2,
+      "rule": "맞장구는 항목이 아니다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 4,
+      "to_sequence": 4,
+      "rule": "맞장구는 항목이 아니다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 6,
+      "to_sequence": 6,
+      "rule": "맞장구는 항목이 아니다",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}

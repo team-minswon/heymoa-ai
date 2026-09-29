@@ -1,0 +1,109 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "진행자",
+    "검토자",
+    "마루"
+  ],
+  "session_id": "syn-power-148",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "진행자",
+      "text": "재고 보충 보관 기간 작업과 주변 안건을 구분해 확인하겠습니다."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "마루",
+      "text": "재고 보충 보관 기간 작업의 최종 기준은 무엇입니까?"
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "검토자",
+      "text": "재고 보충 보관 기간 승인율은 83%가 아니라 84% 이상이어야 합니다."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "마루",
+      "text": "84%부터 통과이고 그보다 낮으면 보류합니다."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "검토자",
+      "text": "운영 일지 서식은 재고 보충 보관 기간 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "진행자",
+      "text": "외부 공지 문안은 재고 보충 보관 기간 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "검토자",
+      "text": "장비 반납 목록은 재고 보충 보관 기간 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "진행자",
+      "text": "휴가 인수인계은 재고 보충 보관 기간 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "검토자",
+      "text": "지난주 문의 분류은 재고 보충 보관 기간 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "진행자",
+      "text": "별도 교육 일정은 재고 보충 보관 기간 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "검토자",
+      "text": "회의실 예약은 재고 보충 보관 기간 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 48000,
+      "sequence": 12,
+      "speaker": "진행자",
+      "text": "다음 분기 예산 초안은 재고 보충 보관 기간 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 52000,
+      "sequence": 13,
+      "speaker": "검토자",
+      "text": "운영 일지 서식은 재고 보충 보관 기간 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 56000,
+      "sequence": 14,
+      "speaker": "진행자",
+      "text": "외부 공지 문안은 재고 보충 보관 기간 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 60000,
+      "sequence": 15,
+      "speaker": "검토자",
+      "text": "장비 반납 목록은 재고 보충 보관 기간 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 64000,
+      "sequence": 16,
+      "speaker": "마루",
+      "text": "확인된 답을 말씀드립니다. 재고 보충 보관 기간 작업에서 미처리 항목 17건이 확인됐습니다."
+    }
+  ]
+}

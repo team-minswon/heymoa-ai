@@ -1,0 +1,131 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "insight",
+    "retract",
+    "omitted-subject",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "INSIGHT",
+      "must_mention": [
+        "정산 검수 고객 안내",
+        "검토 간격",
+        "재발 건수"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000215"
+    },
+    {
+      "at_sequence": 3,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 3
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "정산 검수 고객 안내",
+        "해솔",
+        "보조 검토"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000002153"
+    },
+    {
+      "at_sequence": 4,
+      "citations": [
+        {
+          "role": "CONDITIONS",
+          "sequence": 4
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 3
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "정산 검수 고객 안내",
+        "해솔",
+        "보조 검토",
+        "외부 확인이 늦어지면",
+        "한 차례 더 검토"
+      ],
+      "must_not_mention": [],
+      "operation": "AMEND",
+      "proposal_id": "0000000002153"
+    },
+    {
+      "at_sequence": 29,
+      "citations": [
+        {
+          "role": "RETRACTS",
+          "sequence": 29
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "INSIGHT",
+      "must_mention": [
+        "정산 검수 고객 안내",
+        "검토 간격",
+        "재발 건수"
+      ],
+      "must_not_mention": [],
+      "operation": "RETRACT",
+      "proposal_id": "0000000000215"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RETRACTED",
+      "kind": "INSIGHT",
+      "must_mention": [
+        "정산 검수 고객 안내",
+        "검토 간격",
+        "재발 건수"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000215",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "정산 검수 고객 안내",
+        "해솔",
+        "보조 검토",
+        "외부 확인이 늦어지면",
+        "한 차례 더 검토"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000002153",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
+      "to_sequence": 29
+    }
+  ],
+  "session_id": "syn-power-215",
+  "why": "omitted-subject 맥락에서 RETRACT와 INSIGHT의 독립 paired correctness를 잽니다."
+}

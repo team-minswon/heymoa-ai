@@ -5,6 +5,7 @@
 """
 
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -52,6 +53,7 @@ from benchmarks.settings import GradingSettings
 
 __all__ = [
     "RUBRIC_OF",
+    "RuleExecutionReceipt",
     "load_claim_seat",
     "load_rule_layer",
     "record_rule_checks",
@@ -81,6 +83,13 @@ _EXPECTATION = "expectation"
 _EXPECT = "expect"
 
 
+@dataclass(frozen=True, slots=True)
+class RuleExecutionReceipt:
+    """실제 rule layer 호출이 만든 전체 레코드입니다."""
+
+    records: tuple[RuleCheckRecord, ...]
+
+
 def subjects_of(workflow: Workflow, grading: GradingSettings) -> SubjectsOf:
     """자리마다 기록 한 줄을 판정 단위로 푸는 법입니다."""
     by_workflow: dict[Workflow, SubjectsOf] = {
@@ -97,18 +106,29 @@ def subjects_of(workflow: Workflow, grading: GradingSettings) -> SubjectsOf:
     return by_workflow[workflow]
 
 
-def load_rule_layer(workflow: Workflow, dataset: str, datasets: Path) -> RuleLayer:
+def load_rule_layer(
+    workflow: Workflow,
+    dataset: str,
+    datasets: Path,
+    *,
+    case_ids: tuple[str, ...] | None = None,
+    expectation_sha256: Mapping[str, str] | None = None,
+) -> RuleLayer:
     """자리의 규칙 층입니다. 기대값을 데이터셋에서 따로 읽는 자리(채팅·실시간)는 여기서 한 번 읽습니다."""
     samples = datasets / "samples" / load_card(dataset, root=datasets).name
     loaders: dict[Workflow, Callable[[], RuleLayer]] = {
         Workflow.ANALYSIS: lambda: _no_rule_layer,
         Workflow.CHAT: lambda: partial(_chat_checks, load_chat_expectations(samples)),
-        Workflow.LIVE: lambda: partial(_live_checks, load_live_expectations(samples / _EXPECT)),
+        Workflow.LIVE: lambda: partial(
+            _live_checks,
+            load_live_expectations(samples / _EXPECT, case_ids, expectation_sha256),
+        ),
         Workflow.MEETING_RELATION: lambda: _meeting_checks,
         Workflow.MEETING_EVALUATION: lambda: _meeting_checks,
         Workflow.MEETING_SUMMARY: lambda: _meeting_checks,
         Workflow.SUMMARY_LOSS: lambda: partial(
-            _live_checks, load_live_expectations(samples / _EXPECT)
+            _live_checks,
+            load_live_expectations(samples / _EXPECT, case_ids, expectation_sha256),
         ),
         Workflow.PROJECT_RELATION: lambda: check_relation_row,
         Workflow.PROJECT_SUMMARY: lambda: check_summary_row,
@@ -118,12 +138,13 @@ def load_rule_layer(workflow: Workflow, dataset: str, datasets: Path) -> RuleLay
 
 def record_rule_checks(
     layer: RuleLayer, rows: tuple[Row, ...], cases: Mapping[str, Any], log: RuleCheckLog
-) -> None:
+) -> RuleExecutionReceipt:
     """케이스마다 규칙 층을 돌려 `log` 를 새로 씁니다. 실패한 케이스도 규칙 층이 미적용으로 남깁니다.
 
     규칙 층이 기록 한 줄을 읽다 터지면 그 줄만 미적용으로 남기고 다음 줄로 갑니다.
     """
     log.reset()
+    recorded: list[RuleCheckRecord] = []
     for row in rows:
         try:
             checks = layer(row, cases[row["case_id"]])
@@ -131,7 +152,10 @@ def record_rule_checks(
             reason = f"규칙 층이 이 줄을 읽지 못했습니다: {type(error).__name__}: {error}"
             checks = (RuleCheck("rule_layer", "row", Verdict.NOT_APPLIED, reason),)
         for check in checks:
-            log.append(RuleCheckRecord.of(row, check))
+            record = RuleCheckRecord.of(row, check)
+            log.append(record)
+            recorded.append(record)
+    return RuleExecutionReceipt(tuple(recorded))
 
 
 def load_claim_seat(workflow: Workflow, dataset: str, datasets: Path) -> ClaimSeat:

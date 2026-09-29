@@ -7,10 +7,13 @@
 축을 실제로 재려면 실물 인덱스가 필요하고, 그것은 검색이 판정 대상인 실험에서 세웁니다.
 """
 
+from collections.abc import Sequence
+
 from heymoa.application.dto.live import LiveSnapshot, Proposal
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.proposal_index import (
     IndexedProposal,
+    RelatedProbe,
     ShortlistIndex,
     ShortlistProbe,
 )
@@ -34,7 +37,15 @@ class SnapshotShortlistIndex(ShortlistIndex):
         return snapshot
 
     async def measure_axes(self, probe: ShortlistProbe) -> tuple[IndexedProposal, ...]:
+        return self._flat(probe.note_id)
+
+    async def measure_related(
+        self, note_id: Tsid, probes: Sequence[RelatedProbe]
+    ) -> tuple[tuple[IndexedProposal, ...], ...]:
+        return tuple(self._flat(note_id) for _ in probes)
+
+    def _flat(self, note_id: Tsid) -> tuple[IndexedProposal, ...]:
         return tuple(
             IndexedProposal(proposal_id=proposal.id, surface=0.0, semantic=None)
-            for proposal in self._by_note.get(probe.note_id, ())
+            for proposal in self._by_note.get(note_id, ())
         )

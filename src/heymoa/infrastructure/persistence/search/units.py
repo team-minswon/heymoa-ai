@@ -3,6 +3,8 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.types import Text
 
+from heymoa.application.dto.live.utterance import Utterance
+from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.transcript_units import BatchUnit, TranscriptUnits
 from heymoa.domain.value_objects.unit_kind import UnitKind
 
@@ -42,6 +44,18 @@ _RECORD_SEGMENTS = text(
     VALUES (:unit_id, :ordinal, :segment_id, :sequence, :text, :start_ms)
     """
 )
+_LOAD_LINES = text(
+    f"""
+    SELECT DISTINCT ON (segment.sequence)
+           segment.segment_id, segment.sequence, segment.text, segment.start_ms
+    FROM transcript_units AS unit
+    JOIN transcript_unit_segments AS segment ON segment.unit_id = unit.id
+    WHERE unit.note_id = CAST(:note_id AS text) AND unit.kind = '{UnitKind.BATCH.value}'
+      AND unit.to_sequence >= :from_sequence AND unit.from_sequence <= :to_sequence
+      AND segment.sequence BETWEEN :from_sequence AND :to_sequence
+    ORDER BY segment.sequence
+    """  # noqa: S608
+)
 _CHUNK_EXISTS = text(
     "SELECT EXISTS (SELECT 1 FROM transcript_units "  # noqa: S608
     f"WHERE note_id = CAST(:note_id AS text) AND kind = '{UnitKind.CHUNK.value}')"
@@ -69,6 +83,21 @@ class PgTranscriptUnits(TranscriptUnits):
                 await self._record_segments(session, unit_id, unit)
                 return True
             return not await session.scalar(_CHUNK_EXISTS, {"note_id": params["note_id"]})
+
+    async def load_lines(
+        self, note_id: Tsid, from_sequence: int, to_sequence: int
+    ) -> tuple[Utterance, ...]:
+        params = {
+            "note_id": str(note_id),
+            "from_sequence": from_sequence,
+            "to_sequence": to_sequence,
+        }
+        async with self._session_factory() as session:
+            rows = (await session.execute(_LOAD_LINES, params)).all()
+        return tuple(
+            Utterance(parse_tsid(segment_id), sequence, body, start_ms)
+            for segment_id, sequence, body, start_ms in rows
+        )
 
     @staticmethod
     async def _record_segments(session: AsyncSession, unit_id: int, unit: BatchUnit) -> None:

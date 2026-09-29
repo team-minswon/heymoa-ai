@@ -1,6 +1,7 @@
 from typing import Final, TypedDict
 
 from heymoa.application.dto.live import ClassificationResult, LiveSnapshot, ModelInput
+from heymoa.infrastructure.agent.live.model_io.candidate_output import ParsedCandidateOutput
 from heymoa.infrastructure.agent.live.model_io.output import Parsed
 
 __all__ = [
@@ -27,6 +28,6 @@ class LiveContextState(TypedDict, total=False):
     snapshot: LiveSnapshot
     run_key: str
     input: ModelInput
-    output: Parsed
+    output: Parsed | ParsedCandidateOutput
     prompt_version: str
     result: ClassificationResult

@@ -1,0 +1,105 @@
+import json
+from typing import Any
+
+import httpx
+import pytest
+
+from heymoa.application.identifiers.tsid import parse_tsid
+from heymoa.application.interfaces.relations import (
+    RelationLedgerConflictError,
+    RelationLedgerError,
+)
+from heymoa.domain.value_objects.relation_lifecycle import (
+    Actor,
+    RelationEdge,
+    RelationEvent,
+    RelationEventType,
+)
+from heymoa.infrastructure.server.relation_ledger import HttpRelationLedger
+
+_NOTE = parse_tsid("0K9GVJT2C4Q2A")
+_SOURCE = "0K9GVJT2C4Q2B"
+_TARGET = "0K9GVJT2C4Q2C"
+_EDGE = RelationEdge(_SOURCE, _TARGET, "SUPPORTS")
+_WIRE: dict[str, Any] = {
+    "type": "ASSERTED",
+    "actor": "AI",
+    "kind": "SUPPORTS",
+    "sourceProposalId": _SOURCE,
+    "sourceRevision": 1,
+    "targetProposalId": _TARGET,
+    "targetRevision": 2,
+    "reason": "utterance-1",
+    "keep": True,
+    "originSourceProposalId": None,
+    "originTargetProposalId": None,
+    "originKind": None,
+    "createdAt": "2026-09-18T01:02:03Z",
+}
+
+
+def _ledger(handler: object) -> HttpRelationLedger:
+    transport = httpx.MockTransport(handler)  # type: ignore[arg-type]
+    return HttpRelationLedger(httpx.AsyncClient(transport=transport, base_url="http://server"))
+
+
+def _history(*events: dict[str, Any]) -> httpx.Response:
+    return httpx.Response(200, json={"success": True, "data": list(events), "error": None})
+
+
+async def test_이력을_사건으로_읽습니다() -> None:
+    ledger = _ledger(lambda request: _history(_WIRE))
+    assert await ledger.load_events(_NOTE) == (
+        RelationEvent(RelationEventType.ASSERTED, _EDGE, Actor.AI, 1, 2, "utterance-1"),
+    )
+
+
+async def test_옮겨_온_관계의_원래_끝점을_읽습니다() -> None:
+    moved = {
+        **_WIRE,
+        "originSourceProposalId": _SOURCE,
+        "originTargetProposalId": "0K9GVJT2C4Q2D",
+        "originKind": "SUPPORTS",
+    }
+    ledger = _ledger(lambda request: _history(moved))
+    events = await ledger.load_events(_NOTE)
+    assert events[0].origin == RelationEdge(_SOURCE, "0K9GVJT2C4Q2D", "SUPPORTS")
+
+
+async def test_사건을_읽은_이력_길이와_함께_보냅니다() -> None:
+    sent: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return _history(_WIRE)
+
+    await _ledger(handler).append_events(
+        _NOTE, 3, [RelationEvent(RelationEventType.ASSERTED, _EDGE, Actor.AI, 1, 2, "utterance-1")]
+    )
+    assert (sent[0]["expectedRelationEventCount"], sent[0]["events"][0]["kind"]) == (3, "SUPPORTS")
+
+
+async def test_이력이_늘었다는_거절은_충돌로_옮깁니다() -> None:
+    stale = httpx.Response(
+        409,
+        json={
+            "success": False,
+            "data": None,
+            "error": {"code": "RELATION_EVENT_HISTORY_STALE", "message": "stale", "details": None},
+        },
+    )
+    with pytest.raises(RelationLedgerConflictError):
+        await _ledger(lambda request: stale).append_events(_NOTE, 0, [])
+
+
+async def test_읽을_수_없는_응답은_이력_오류입니다() -> None:
+    with pytest.raises(RelationLedgerError):
+        await _ledger(lambda request: httpx.Response(200, content=b"{}")).load_events(_NOTE)
+
+
+async def test_전송이_실패하면_이력_오류입니다() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("끊김")
+
+    with pytest.raises(RelationLedgerError):
+        await _ledger(handler).load_events(_NOTE)

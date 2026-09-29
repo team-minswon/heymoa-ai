@@ -1,0 +1,75 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "status_report",
+    "reaffirm",
+    "long-context",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "계정 복구 완료 기준",
+        "62%",
+        "완료율"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000069"
+    },
+    {
+      "at_sequence": 53,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 53
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "계정 복구 완료 기준",
+        "62%",
+        "완료율"
+      ],
+      "must_not_mention": [],
+      "operation": "REAFFIRM",
+      "proposal_id": "0000000000069"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "계정 복구 완료 기준",
+        "62%",
+        "완료율"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000069",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
+      "to_sequence": 53
+    }
+  ],
+  "session_id": "syn-power-069",
+  "why": "long-context 맥락에서 REAFFIRM와 STATUS_REPORT의 독립 paired correctness를 잽니다."
+}

@@ -56,7 +56,7 @@ from heymoa.infrastructure.container.lanes import (
     build_project_candidates,
     deleted_note_sweep,
     live_dispatch,
-    proposal_changes,
+    live_index,
     queue_consumer,
 )
 from heymoa.infrastructure.llm import drift
@@ -71,6 +71,7 @@ from heymoa.infrastructure.llm.startup import (
     verify_gateway,
 )
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
+from heymoa.infrastructure.observability.database_pool import DatabasePoolObserver
 from heymoa.infrastructure.persistence.checkpoints import (
     create_checkpoint_pool,
     create_checkpointer,
@@ -79,12 +80,12 @@ from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
 from heymoa.infrastructure.policies.loading import Policies, load_policies
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
-from heymoa.infrastructure.workers.proposal_changes import ProposalChangeWorker
+from heymoa.infrastructure.workers.live_index import LiveIndexWorker
 from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer
 
 __all__ = ["Container", "Settings", "assemble", "container"]
 
-type _Worker = LiveDispatchWorker | ProposalChangeWorker
+type _Worker = LiveDispatchWorker | LiveIndexWorker
 type MeetingRequestParser = Callable[[Mapping[str, Any], TrustedOrigins], MeetingAnalysisRequest]
 
 logger = logging.getLogger(__name__)
@@ -135,20 +136,31 @@ async def container(
     policy = policies or load_policies(resolved.runtime.policy_manifest_path)
     # 로그 설정은 여기서 하지 않습니다. 이 함수는 lifespan에서 열리는데 그때는 uvicorn이
     # 이미 기동 로그를 찍었습니다. 진입점이 import 시점에 겁니다 (`presentation/app.py`).
-    engine = create_engine(resolved.database.url, resolved.database, echo=resolved.database.echo)
-    pool = create_checkpoint_pool(resolved.database.url, resolved.database)
+    budget = policy.database
+    engine = create_engine(
+        resolved.database.url, resolved.database, budget, echo=resolved.database.echo
+    )
+    DatabasePoolObserver().watch(engine)
+    pool = create_checkpoint_pool(resolved.database.url, resolved.database, budget)
     logger.info(
-        "DB 풀 설정: sql_size=%d sql_overflow=%d sql_timeout_seconds=%s "
-        "checkpoint_min=%d checkpoint_max=%d checkpoint_timeout_seconds=%s",
-        resolved.database.pool_size,
-        resolved.database.max_overflow,
+        "DB 연결 예산: per_task=%d live=%d analysis=%d chat=%d background=%d checkpoint=%d "
+        "task_max=%d sql_max=%d minimum_idle=%d max_lifetime_seconds=%s sql_timeout_seconds=%s "
+        "checkpoint_timeout_seconds=%s",
+        budget.max_connections_per_task,
+        budget.live_share,
+        budget.analysis_share,
+        budget.chat_share,
+        budget.background_share,
+        budget.checkpoint_share,
+        budget.engine_connections + budget.checkpoint_share,
+        budget.engine_connections,
+        budget.minimum_idle,
+        budget.max_lifetime_seconds,
         resolved.database.pool_timeout_seconds,
-        resolved.database.checkpoint_pool_min_size,
-        resolved.database.checkpoint_pool_max_size,
         resolved.database.checkpoint_pool_timeout_seconds,
     )
     logger.info(
-        "checkpoint 연결 설정: keepalives=%s idle_seconds=%d interval_seconds=%d "
+        "DB 연결 설정: keepalives=%s idle_seconds=%d interval_seconds=%d "
         "count=%d tcp_user_timeout_ms=%d",
         resolved.database.checkpoint_keepalives,
         resolved.database.checkpoint_keepalives_idle_seconds,
@@ -162,7 +174,7 @@ async def container(
     prompts = build_prompts(resolved.observability, policy, fallbacks)
     audit = _start_prompt_audit(resolved.observability, policy, fallbacks)
     worker: asyncio.Task[None] | None = None
-    feed: asyncio.Task[None] | None = None
+    indexer: asyncio.Task[None] | None = None
     queue: asyncio.Task[None] | None = None
     sweep: asyncio.Task[None] | None = None
     analysis: asyncio.Task[None] | None = None
@@ -175,22 +187,24 @@ async def container(
         logger.info("조립을 마쳤습니다: db=%s", build_host_of(resolved.database.url))
         tokenizer = TiktokenCodec()
         await _verify_standard(resolved, policy)
+        models = build_models(resolved, policy)
         assembled = assemble(
-            resolved, policy, engine, server, checkpointer, prompts, tokenizer, stream
+            resolved, policy, engine, server, checkpointer, prompts, tokenizer, stream, models
         )
         worker = _start_live_dispatch(
             resolved.runtime,
             lambda: live_dispatch(
+                resolved,
                 policy,
                 engine,
                 server,
                 assembled.context_classifier,
                 tokenizer,
-                database_capacity=resolved.database.capacity,
+                models,
             ),
         )
-        feed = _start_live_dispatch(
-            resolved.runtime, lambda: proposal_changes(resolved, policy, engine, server)
+        indexer = _start_live_dispatch(
+            resolved.runtime, lambda: live_index(resolved, policy, engine, server, models)
         )
         if resolved.runtime.queue_consumer_enabled:
             queue = asyncio.create_task(queue_consumer(resolved, engine).run())
@@ -210,7 +224,7 @@ async def container(
             assembled = replace(assembled, stop_intake=consumer.stop)
         yield assembled
     finally:
-        await _stop_workers(consumer, analysis, worker, feed, queue, sweep, audit)
+        await _stop_workers(consumer, analysis, worker, indexer, queue, sweep, audit)
         # 안 보낸 trace를 밀어냅니다. 안 부르면 마지막 몇 실행이 Langfuse에 안 뜹니다.
         observability.flush()
         await server.aclose()
@@ -243,11 +257,21 @@ def _start_prompt_audit(
     )
 
 
+def build_models(settings: Settings, policies: Policies) -> ModelRegistry:
+    """모델 게이트웨이 한 벌입니다. 실시간 lane 의 관계 판정도 같은 벌을 씁니다."""
+    return ModelRegistry(
+        settings.llm.api_key.get_secret_value(),
+        settings.llm.base_url,
+        timeout_seconds=policies.gateway.request_timeout_seconds,
+        providers=policies.gateway.allowed_providers,
+    )
+
+
 def _start_live_dispatch(
     settings: RuntimeSettings,
     factory: Callable[[], _Worker],
 ) -> asyncio.Task[None] | None:
-    """실시간 lane 이 꺼져 있으면 후보 피드도 안 돕니다 — 소비자가 없습니다."""
+    """실시간 lane 이 꺼져 있으면 색인 작업도 안 돕니다 — 색인을 읽는 쪽이 없습니다."""
     if not settings.live_context_enabled:
         return None
     return asyncio.create_task(factory().run())
@@ -316,21 +340,15 @@ def assemble(
     prompts: PromptSource,
     tokenizer: TiktokenCodec,
     stream: valkey.Redis,
+    models: ModelRegistry | None = None,
 ) -> Container:
     """서비스를 엮습니다. 테스트도 같은 조립 함수로 자원 공유를 검증합니다."""
-    models = ModelRegistry(
-        settings.llm.api_key.get_secret_value(),
-        settings.llm.base_url,
-        timeout_seconds=policies.gateway.request_timeout_seconds,
-        providers=policies.gateway.allowed_providers,
-    )
+    models = models or build_models(settings, policies)
     search = build_search(settings, policies, engine)
     index = build_index(settings, policies, engine)
     # 하나를 만들어 둘에 같이 넘깁니다. Langfuse 연결이 한 벌이어야 합니다.
     tracing = observability.build_callback_factory(settings.observability)
-    analysis_running = build_analysis_running(
-        engine, policies.database, capacity=settings.database.capacity
-    )
+    analysis_running = build_analysis_running(engine, policies.database)
     return Container(
         settings=settings,
         meeting_analysis=build_meeting_analysis(
@@ -360,6 +378,7 @@ def assemble(
             tokenizer=tokenizer,
             callbacks=tracing,
             vectors=QueryVectors(build_live_embeddings(settings, policies)),
+            retrieval=policies.live.retrieval.model_dump(),
         ),
         callback_origins=TrustedOrigins.of(
             settings.server.callback_origins, settings.server.internal_token.get_secret_value()

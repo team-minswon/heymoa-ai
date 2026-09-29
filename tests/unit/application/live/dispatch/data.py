@@ -1,7 +1,6 @@
 # ruff: noqa: F401
 import asyncio
-from collections.abc import Generator, Sequence
-from contextlib import contextmanager
+from collections.abc import Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 
@@ -14,22 +13,21 @@ from tests.doubles.live_context import (
     FakeLiveSource,
 )
 from tests.doubles.ports import Running
+from tests.factories.policies import LANE
 
 from heymoa.application.dto.live import ClassificationResult, LiveSnapshot, ModelInput, Utterance
 from heymoa.application.dto.live.dispatch import (
     ApplyResult,
+    Attempt,
     LiveProgress,
     MeetingDiscovery,
-    PreparedAttempt,
 )
 from heymoa.application.dto.live.segments import CommittedSegment, SegmentPage
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.live.errors import (
     LiveAuthError,
     LiveContractError,
-    LiveRecoveryTransientError,
     LiveRetryableError,
-    LiveSnapshotRequeryError,
     LiveSnapshotStoppedError,
     LiveUnknownApplyResultError,
 )
@@ -43,11 +41,13 @@ from heymoa.domain.value_objects.live_dispatch import (
 )
 
 NOW = datetime(2026, 8, 22, 1, 0, tzinfo=UTC)
-COMPLETED = datetime(2026, 8, 22, 1, 0, 1, tzinfo=UTC)
 NOTE = parse_tsid("0K9GVJT2C4Q2A")
 RUN = parse_tsid("0K9GVJT2C4Q2B")
+RUN_2 = parse_tsid("0K9GVJT2C4Q2E")
 SEGMENT = parse_tsid("0K9GVJT2C4Q2C")
 PAYLOAD = b'{"runKey":"0K9GVJT2C4Q2B"}'
+FULL_LINE = "가" * LANE.gate.token_threshold
+"""한 줄로 토큰 게이트를 채우는 발화입니다. 게이트 값이 바뀌어도 한 줄 배치가 섭니다."""
 
 
 class _Tokenizer(TokenCodec):
@@ -63,11 +63,15 @@ class _Tokenizer(TokenCodec):
 
 
 class _Clock:
+    """정해진 시각을 차례로 내고, 다 쓰면 마지막 값을 되풀이합니다."""
+
     def __init__(self, *values: datetime) -> None:
-        self._values = iter(values)
+        self._values = list(values)
 
     def __call__(self) -> datetime:
-        return next(self._values)
+        if len(self._values) > 1:
+            return self._values.pop(0)
+        return self._values[0]
 
 
 class _Monotonic:
@@ -88,32 +92,18 @@ class _RunKeys:
         return next(self._values)
 
 
-class _Deadlines:
-    def __init__(self) -> None:
-        self.calls: list[float] = []
-
-    @contextmanager
-    def __call__(self, seconds: float) -> Generator["_DeadlineScope"]:
-        self.calls.append(seconds)
-        yield _DeadlineScope()
-
-
-class _DeadlineScope:
-    cancelled_caught = False
-
-
 def _discovery() -> MeetingDiscovery:
     return MeetingDiscovery(NOTE, meeting_ended=False, max_sequence=1, boundary_sequence=None)
 
 
 def _page() -> SegmentPage:
-    segment = CommittedSegment(SEGMENT, 1, "가" * 150, NOW)
+    segment = CommittedSegment(SEGMENT, 1, FULL_LINE, NOW)
     return SegmentPage(NOTE, meeting_ended=False, boundary_sequence=None, segments=(segment,))
 
 
 def _page_for(note_id: Tsid) -> SegmentPage:
     """같은 판을 다른 회의로 씁니다. 동시 처리를 재는 테스트에만 필요합니다."""
-    segment = CommittedSegment(SEGMENT, 1, "가" * 150, NOW)
+    segment = CommittedSegment(SEGMENT, 1, FULL_LINE, NOW)
     return SegmentPage(note_id, meeting_ended=False, boundary_sequence=None, segments=(segment,))
 
 
@@ -128,7 +118,7 @@ def _snapshot(
     note_id: Tsid = NOTE,
     ended: bool = False,
     max_sequence: int | None = None,
-    text: str = "가" * 150,
+    text: str = FULL_LINE,
 ) -> LiveSnapshot:
     """구간에 맞는 발화를 채운 스냅샷입니다. 불변식이 배치와 범위의 일치를 요구합니다."""
     top = max_sequence if max_sequence is not None else to_sequence
@@ -165,52 +155,35 @@ def _result() -> ClassificationResult:
     )
 
 
-def _attempt(
-    status: AttemptStatus,
-    *,
-    retry_count: int = 0,
-    payload: bytes | None = PAYLOAD,
-) -> PreparedAttempt:
-    return PreparedAttempt(
-        run_key=RUN,
-        note_id=NOTE,
-        from_sequence=1,
-        to_sequence=1,
-        payload=payload,
-        status=status,
-        retry_count=retry_count,
-        failure="retry" if status is AttemptStatus.RETRYABLE_FAILURE else None,
-    )
+def _attempt(*, delivery_count: int = 1) -> Attempt:
+    """열린 채 남은 시도입니다. 프로세스가 도중에 죽은 자리를 흉내 냅니다."""
+    return Attempt(RUN, NOTE, 1, 1, delivery_count=delivery_count)
 
 
 __all__ = [
+    "FULL_LINE",
     "asyncio",
-    "Generator",
     "Sequence",
-    "contextmanager",
     "replace",
-    "UTC",
     "datetime",
     "pytest",
     "ClassificationResult",
     "LiveSnapshot",
+    "Utterance",
     "ApplyResult",
-    "CommittedSegment",
+    "Attempt",
     "LiveProgress",
     "MeetingDiscovery",
-    "PreparedAttempt",
     "SegmentPage",
+    "CommittedSegment",
     "Tsid",
     "parse_tsid",
     "LiveAuthError",
     "LiveContractError",
-    "LiveRecoveryTransientError",
     "LiveRetryableError",
-    "LiveSnapshotRequeryError",
     "LiveSnapshotStoppedError",
     "LiveUnknownApplyResultError",
     "ApplyRequestWriter",
-    "TokenCodec",
     "LiveDispatchService",
     "ApplyStatus",
     "AttemptStatus",
@@ -222,17 +195,15 @@ __all__ = [
     "FakeLiveSource",
     "Running",
     "NOW",
-    "COMPLETED",
     "NOTE",
     "RUN",
+    "RUN_2",
     "SEGMENT",
     "PAYLOAD",
     "_Tokenizer",
     "_Clock",
     "_Monotonic",
     "_RunKeys",
-    "_Deadlines",
-    "_DeadlineScope",
     "_discovery",
     "_page",
     "_page_for",

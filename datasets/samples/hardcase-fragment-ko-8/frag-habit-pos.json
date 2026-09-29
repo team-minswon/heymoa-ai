@@ -1,0 +1,80 @@
+{
+  "dataset": "hardcase-fragment-ko",
+  "meeting_type": "synthetic_mentoring",
+  "participants": [
+    "멘토",
+    "나래",
+    "다온",
+    "서린"
+  ],
+  "session_id": "frag-habit-pos",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "멘토",
+      "text": "이어서 보겠습니다.",
+      "finalized_after_ms": 3000
+    },
+    {
+      "sequence": 2,
+      "speaker": "멘토",
+      "text": "저희는 보통 배포를 오전에 하고 점검을 오후로 미루는데,",
+      "finalized_after_ms": 6000
+    },
+    {
+      "sequence": 3,
+      "speaker": "멘토",
+      "text": "어제는 순서를 바꿔 봤거든요.",
+      "finalized_after_ms": 9000
+    },
+    {
+      "sequence": 4,
+      "speaker": "나래",
+      "text": "네.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 5,
+      "speaker": "멘토",
+      "text": "그랬더니 장애 감지가 두 시간 빨랐습니다. 오후 배포가 더 나았고요.",
+      "finalized_after_ms": 15000
+    },
+    {
+      "sequence": 6,
+      "speaker": "멘토",
+      "text": "다음 배포부터 오후로 옮깁니다.",
+      "finalized_after_ms": 18000
+    },
+    {
+      "sequence": 7,
+      "speaker": "멘토",
+      "text": "저희 상담 도구가 세 개로 나뉘어 있어서 전환 비용이 크더라고요.",
+      "finalized_after_ms": 21000
+    },
+    {
+      "sequence": 8,
+      "speaker": "멘토",
+      "text": "하나에서 보던 걸 또 찾아야 하고,",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 9,
+      "speaker": "다온",
+      "text": "아 네네.",
+      "finalized_after_ms": 27000
+    },
+    {
+      "sequence": 10,
+      "speaker": "멘토",
+      "text": "그래서 상담사 한 명당 하루 사십 분이 그냥 갑니다. 측정해 봤고요.",
+      "finalized_after_ms": 30000
+    },
+    {
+      "sequence": 11,
+      "speaker": "멘토",
+      "text": "통합을 이번 분기 과제로 올립니다.",
+      "finalized_after_ms": 33000
+    }
+  ]
+}

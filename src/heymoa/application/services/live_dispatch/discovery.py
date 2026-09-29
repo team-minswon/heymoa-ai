@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 type FailureLog = Callable[[str, Exception | None], None]
 """discovery 실패를 어떻게 낼지입니다.
 
-1초마다 도는 루프라 접지 않으면 하루 86,400줄입니다. 접는 상태는 부르는 쪽이
+**1초마다 도는 루프라 접지 않으면 하루 86,400줄입니다.** 접는 상태는 부르는 쪽이
 갖습니다 — 모듈에 두면 인스턴스 사이로 샙니다.
 """
 
@@ -43,8 +43,11 @@ class Discovery:
 
 
 async def discover_notes(
-    source: LiveSource, repository: LiveProgressRepository, log: FailureLog
+    source: LiveSource,
+    repository: LiveProgressRepository,
+    log: FailureLog,
 ) -> Discovery | None:
+    """이번 tick 이 볼 회의입니다 — 서버가 진행 중이라는 것과 우리 진행이 밀린 것의 합집합입니다."""
     pending = await repository.pending_note_ids()
     discovered = await _discover(source, pending, log)
     if discovered is None:
@@ -52,7 +55,8 @@ async def discover_notes(
     discoveries, error_type = discovered
     by_note: dict[Tsid, DiscoveredNote] = {}
     for discovery in discoveries:
-        by_note.setdefault(discovery.note_id, DiscoveredNote(discovery.note_id, discovery))
+        note_id = discovery.note_id
+        by_note.setdefault(note_id, DiscoveredNote(note_id, discovery))
     for note_id in pending:
         by_note.setdefault(note_id, DiscoveredNote(note_id, None))
     return Discovery(tuple(by_note.values()), error_type)

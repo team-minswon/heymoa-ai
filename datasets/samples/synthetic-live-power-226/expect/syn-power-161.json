@@ -1,0 +1,75 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "decision",
+    "retract",
+    "negated-proposal",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "결제 승인 표본 추출",
+        "순차 배포",
+        "10월 18일"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000161"
+    },
+    {
+      "at_sequence": 22,
+      "citations": [
+        {
+          "role": "RETRACTS",
+          "sequence": 22
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "결제 승인 표본 추출",
+        "순차 배포",
+        "10월 18일"
+      ],
+      "must_not_mention": [],
+      "operation": "RETRACT",
+      "proposal_id": "0000000000161"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RETRACTED",
+      "kind": "DECISION",
+      "must_mention": [
+        "결제 승인 표본 추출",
+        "순차 배포",
+        "10월 18일"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000161",
+      "status": "CLOSED"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
+      "to_sequence": 22
+    }
+  ],
+  "session_id": "syn-power-161",
+  "why": "negated-proposal 맥락에서 RETRACT와 DECISION의 독립 paired correctness를 잽니다."
+}

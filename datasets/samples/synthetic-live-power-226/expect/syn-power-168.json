@@ -1,0 +1,133 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "issue",
+    "reaffirm",
+    "numeric-boundary",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "알림 발송 표본 추출",
+        "18건",
+        "미처리"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000168"
+    },
+    {
+      "at_sequence": 3,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "알림 발송 표본 추출",
+        "86%",
+        "이상"
+      ],
+      "must_not_mention": [
+        "85%"
+      ],
+      "operation": "CREATE",
+      "proposal_id": "0000000001683"
+    },
+    {
+      "at_sequence": 4,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 4
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "알림 발송 표본 추출",
+        "86%",
+        "이상"
+      ],
+      "must_not_mention": [
+        "85%"
+      ],
+      "operation": "REAFFIRM",
+      "proposal_id": "0000000001683"
+    },
+    {
+      "at_sequence": 22,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 22
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "알림 발송 표본 추출",
+        "18건",
+        "미처리"
+      ],
+      "must_not_mention": [],
+      "operation": "REAFFIRM",
+      "proposal_id": "0000000000168"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "ISSUE",
+      "must_mention": [
+        "알림 발송 표본 추출",
+        "18건",
+        "미처리"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000168",
+      "status": "OPEN"
+    },
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "알림 발송 표본 추출",
+        "86%",
+        "이상"
+      ],
+      "must_not_mention": [
+        "85%"
+      ],
+      "proposal_id": "0000000001683",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
+      "to_sequence": 22
+    }
+  ],
+  "session_id": "syn-power-168",
+  "why": "numeric-boundary 맥락에서 REAFFIRM와 ISSUE의 독립 paired correctness를 잽니다."
+}

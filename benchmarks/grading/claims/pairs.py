@@ -14,6 +14,7 @@ from benchmarks.grading.claims.model_io.inputs import PairInput, Summary
 from benchmarks.grading.claims.model_io.outputs import PairComparison, Preference
 from benchmarks.grading.claims.model_io.rendering import render_pair
 from benchmarks.grading.claims.tasks import Outcome, Verdict, ask_claim_judge, checked_output
+from benchmarks.grading.claims.templates import ClaimPromptSnapshot
 
 __all__ = ["PairResult", "compare_summaries"]
 
@@ -36,13 +37,15 @@ class PairOutcome:
     """부른 순서대로의 답입니다. 입력 불충분이면 부르지 않아 비어 있습니다."""
 
 
-async def compare_summaries(model: BaseChatModel, subject: PairInput) -> PairOutcome:
+async def compare_summaries(
+    model: BaseChatModel, subject: PairInput, snapshot: ClaimPromptSnapshot | None = None
+) -> PairOutcome:
     """전사가 잘렸거나 요약이 비면 부르지 않고 입력 불충분으로 기록합니다."""
     if not subject.is_complete():
         return PairOutcome(PairResult.INSUFFICIENT, None, ())
     orders = ((subject.first, subject.second), (subject.second, subject.first))
     answers = tuple(
-        [await _compare_order(model, subject, first, second) for first, second in orders]
+        [await _compare_order(model, subject, first, second, snapshot) for first, second in orders]
     )
     outputs = [answer.output for answer in answers if answer.output is not None]
     if len(outputs) < len(answers):
@@ -55,19 +58,29 @@ async def compare_summaries(model: BaseChatModel, subject: PairInput) -> PairOut
 
 
 async def _compare_order(
-    model: BaseChatModel, subject: PairInput, first: Summary, second: Summary
+    model: BaseChatModel,
+    subject: PairInput,
+    first: Summary,
+    second: Summary,
+    snapshot: ClaimPromptSnapshot | None,
 ) -> Verdict[PairComparison]:
     """한 순서의 외부 호출 실패를 다른 순서와 격리하고 원시 성공 응답을 보존합니다."""
     try:
-        return await _compare(model, subject, first, second)
+        return await _compare(model, subject, first, second, snapshot)
     except Exception as error:  # noqa: BLE001 — 실패한 순서만 판정 실패로 남깁니다.
         return Verdict(Outcome.JUDGE_FAILED, f"{type(error).__name__}: {error}", None)
 
 
 async def _compare(
-    model: BaseChatModel, subject: PairInput, first: Summary, second: Summary
+    model: BaseChatModel,
+    subject: PairInput,
+    first: Summary,
+    second: Summary,
+    snapshot: ClaimPromptSnapshot | None,
 ) -> Verdict[PairComparison]:
-    answer = await ask_claim_judge(model, PairComparison, render_pair(subject, first, second))
+    answer = await ask_claim_judge(
+        model, PairComparison, render_pair(subject, first, second, snapshot)
+    )
     checked = checked_output(answer, lambda output: check_pair(output, subject))
     if isinstance(checked, Verdict):
         return checked

@@ -1,0 +1,106 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "insight",
+    "resolve",
+    "nearby-conflict",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "알림 발송 상태 보고",
+        "최종 기준"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000200"
+    },
+    {
+      "at_sequence": 22,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 22
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "알림 발송 상태 보고",
+        "최종 기준"
+      ],
+      "must_not_mention": [],
+      "operation": "RESOLVE",
+      "proposal_id": "0000000000200",
+      "results": [
+        {
+          "citations": [
+            {
+              "role": "SUPPORTS",
+              "sequence": 22
+            }
+          ],
+          "kind": "INSIGHT",
+          "must_mention": [
+            "알림 발송 상태 보고",
+            "교대 확인",
+            "재발 건수"
+          ],
+          "must_not_mention": [
+            "검토 간격보다"
+          ],
+          "proposal_id": "0000000002002"
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RESOLVED",
+      "kind": "QUESTION",
+      "must_mention": [
+        "알림 발송 상태 보고",
+        "최종 기준"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000200",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "INSIGHT",
+      "must_mention": [
+        "알림 발송 상태 보고",
+        "교대 확인",
+        "재발 건수"
+      ],
+      "must_not_mention": [
+        "검토 간격보다"
+      ],
+      "proposal_id": "0000000002002",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
+      "to_sequence": 22
+    }
+  ],
+  "session_id": "syn-power-200",
+  "why": "nearby-conflict 맥락에서 RESOLVE와 INSIGHT의 독립 paired correctness를 잽니다."
+}

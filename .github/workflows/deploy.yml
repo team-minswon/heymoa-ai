@@ -133,5 +133,6 @@ jobs:
           echo "::error::10분 안에 안정되지 않았습니다"; exit 1
 
       # 코드의 instruction 상수는 fallback 일 뿐입니다. 안 돌리면 Langfuse 의 옛 production 프롬프트가 이깁니다.
+      # 태스크에 키가 비면 등록을 못 한 것이므로 `--require-keys` 로 배포를 실패시킵니다.
       - name: Register prompts
-        run: ./run_once.sh "${{ steps.register.outputs.revision }}" python -m scripts.register_prompts
+        run: ./run_once.sh "${{ steps.register.outputs.revision }}" python -m scripts.register_prompts --require-keys

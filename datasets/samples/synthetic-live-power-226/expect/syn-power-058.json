@@ -1,0 +1,137 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "issue",
+    "update",
+    "numeric-boundary",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "보안 점검 재시도 정책",
+        "10건",
+        "미처리"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000058"
+    },
+    {
+      "at_sequence": 3,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "보안 점검 재시도 정책",
+        "84%",
+        "이상"
+      ],
+      "must_not_mention": [
+        "83%"
+      ],
+      "operation": "CREATE",
+      "proposal_id": "0000000000583"
+    },
+    {
+      "at_sequence": 4,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 4
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "보안 점검 재시도 정책",
+        "84%",
+        "이상"
+      ],
+      "must_not_mention": [
+        "83%"
+      ],
+      "operation": "REAFFIRM",
+      "proposal_id": "0000000000583"
+    },
+    {
+      "at_sequence": 53,
+      "citations": [
+        {
+          "role": "CONDITIONS",
+          "sequence": 53
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "보안 점검 재시도 정책",
+        "10건",
+        "미처리",
+        "보안 점검 재시도 정책",
+        "미처리 항목이 다시 발견된 경우에만 원인 분류를 덧붙입니다"
+      ],
+      "must_not_mention": [],
+      "operation": "AMEND",
+      "proposal_id": "0000000000058"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "ISSUE",
+      "must_mention": [
+        "보안 점검 재시도 정책",
+        "10건",
+        "미처리",
+        "보안 점검 재시도 정책",
+        "미처리 항목이 다시 발견된 경우에만 원인 분류를 덧붙입니다"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000058",
+      "status": "OPEN"
+    },
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "보안 점검 재시도 정책",
+        "84%",
+        "이상"
+      ],
+      "must_not_mention": [
+        "83%"
+      ],
+      "proposal_id": "0000000000583",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
+      "to_sequence": 53
+    }
+  ],
+  "session_id": "syn-power-058",
+  "why": "numeric-boundary 맥락에서 UPDATE와 ISSUE의 독립 paired correctness를 잽니다."
+}

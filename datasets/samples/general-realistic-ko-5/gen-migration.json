@@ -1,0 +1,187 @@
+{
+ "dataset": "general-live-ko",
+ "meeting_type": "synthetic_product",
+ "participants": [
+  "윤슬",
+  "도하",
+  "새봄"
+ ],
+ "session_id": "gen-migration",
+ "speaker_state": "NAMED",
+ "utterances": [
+  {
+   "sequence": 1,
+   "speaker": "윤슬",
+   "text": "시작하죠.",
+   "finalized_after_ms": 3000
+  },
+  {
+   "sequence": 2,
+   "speaker": "도하",
+   "text": "네.",
+   "finalized_after_ms": 6000
+  },
+  {
+   "sequence": 3,
+   "speaker": "새봄",
+   "text": "네 들립니다.",
+   "finalized_after_ms": 9000
+  },
+  {
+   "sequence": 4,
+   "speaker": "윤슬",
+   "text": "구 주문 테이블 이관 얘기입니다.",
+   "finalized_after_ms": 12000
+  },
+  {
+   "sequence": 5,
+   "speaker": "도하",
+   "text": "지난 주말에 스테이징에서 전체를 한 번 돌려봤는데요, 1200만 행 옮기는 데 4시간 10분 걸렸습니다. 운영은 데이터가 세 배라 그대로면 12시간이 넘습니다.",
+   "finalized_after_ms": 15000
+  },
+  {
+   "sequence": 6,
+   "speaker": "새봄",
+   "text": "12시간은 무리인데요.",
+   "finalized_after_ms": 18000
+  },
+  {
+   "sequence": 7,
+   "speaker": "윤슬",
+   "text": "점검 창이 몇 시간이죠?",
+   "finalized_after_ms": 21000
+  },
+  {
+   "sequence": 8,
+   "speaker": "도하",
+   "text": "네 시간입니다.",
+   "finalized_after_ms": 24000
+  },
+  {
+   "sequence": 9,
+   "speaker": "새봄",
+   "text": "음.",
+   "finalized_after_ms": 27000
+  },
+  {
+   "sequence": 10,
+   "speaker": "도하",
+   "text": "병목은 인덱스입니다. 옮기면서 인덱스를 같이 만드니까 행마다 갱신이 들어가는데, 인덱스를 나중에 한 번에 만들면 훨씬 빠릅니다.",
+   "finalized_after_ms": 30000
+  },
+  {
+   "sequence": 11,
+   "speaker": "윤슬",
+   "text": "아 그렇죠.",
+   "finalized_after_ms": 33000
+  },
+  {
+   "sequence": 12,
+   "speaker": "새봄",
+   "text": "그럼 나중에 만들면 되겠네요.",
+   "finalized_after_ms": 36000
+  },
+  {
+   "sequence": 13,
+   "speaker": "도하",
+   "text": "대신 그동안은 조회가 느립니다.",
+   "finalized_after_ms": 39000
+  },
+  {
+   "sequence": 14,
+   "speaker": "윤슬",
+   "text": "점검 중이면 상관없죠.",
+   "finalized_after_ms": 42000
+  },
+  {
+   "sequence": 15,
+   "speaker": "새봄",
+   "text": "그러네요.",
+   "finalized_after_ms": 45000
+  },
+  {
+   "sequence": 16,
+   "speaker": "윤슬",
+   "text": "인덱스는 이관이 끝난 뒤에 한 번에 만드는 걸로 하겠습니다.",
+   "finalized_after_ms": 48000
+  },
+  {
+   "sequence": 17,
+   "speaker": "도하",
+   "text": "네.",
+   "finalized_after_ms": 51000
+  },
+  {
+   "sequence": 18,
+   "speaker": "도하",
+   "text": "제가 다음 주 화요일까지 스크립트를 고쳐서 다시 측정하겠습니다.",
+   "finalized_after_ms": 54000
+  },
+  {
+   "sequence": 19,
+   "speaker": "새봄",
+   "text": "측정할 때 운영 크기로 해주세요.",
+   "finalized_after_ms": 57000
+  },
+  {
+   "sequence": 20,
+   "speaker": "도하",
+   "text": "네 그렇게 하겠습니다.",
+   "finalized_after_ms": 60000
+  },
+  {
+   "sequence": 21,
+   "speaker": "윤슬",
+   "text": "그리고 지난달에 올린 주문 조회 API 캐시는 지금 2주째 돌고 있고, 그동안 캐시 불일치로 들어온 문의는 한 건도 없었습니다.",
+   "finalized_after_ms": 63000
+  },
+  {
+   "sequence": 22,
+   "speaker": "새봄",
+   "text": "잘 돌고 있네요. 제가 그때 걱정했던 건 캐시가 오래된 값을 주는 거였는데 그건 안 났나 보네요.",
+   "finalized_after_ms": 66000
+  },
+  {
+   "sequence": 23,
+   "speaker": "도하",
+   "text": "다행입니다.",
+   "finalized_after_ms": 69000
+  },
+  {
+   "sequence": 24,
+   "speaker": "새봄",
+   "text": "혹시 이관하는 동안 쓰기는 어떻게 하나요? 점검 중이라도 결제 웹훅은 들어올 텐데요.",
+   "finalized_after_ms": 72000
+  },
+  {
+   "sequence": 25,
+   "speaker": "도하",
+   "text": "그건 큐에 쌓아뒀다가 끝나고 흘립니다.",
+   "finalized_after_ms": 75000
+  },
+  {
+   "sequence": 26,
+   "speaker": "새봄",
+   "text": "아 네.",
+   "finalized_after_ms": 78000
+  },
+  {
+   "sequence": 27,
+   "speaker": "윤슬",
+   "text": "그 부분은 다음에 따로 보시죠.",
+   "finalized_after_ms": 81000
+  },
+  {
+   "sequence": 28,
+   "speaker": "도하",
+   "text": "네.",
+   "finalized_after_ms": 84000
+  },
+  {
+   "sequence": 29,
+   "speaker": "윤슬",
+   "text": "오늘은 여기까지입니다.",
+   "finalized_after_ms": 87000
+  }
+ ]
+}

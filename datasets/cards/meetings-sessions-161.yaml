@@ -10,6 +10,7 @@ tier: silver
 license: internal
 source: '우리 운영 DB 에서 뽑았습니다. 원천: public.transcript_segments'
 collected_by: heymoa-ontology 적재
+data_class: meeting_body
 description: |
   heymoa-ontology 카드에서 받는 자리가 없어 옮긴 값입니다.
   - evidence: rule_verified

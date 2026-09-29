@@ -1,0 +1,33 @@
+access: public
+collected_by: heymoa-ai 세션이 공개 코퍼스의 발화 길이 분포를 읽고 직접 작성
+data_class: synthetic
+description: |
+  실제 회의의 **발화 분포**에 맞춘 일반 셋입니다. 하드 케이스가 아니라 평범한 제품·운영
+  회의이고, 발화 대부분은 항목이 아닙니다(명제가 되는 발화 15%).
+
+  옛 `general-live-ko-30` 을 대신합니다. 그 셋은 방해 문형 하나가 발화의 79% 였고
+  표면 단서 토큰이 103 개였습니다 — 학생이 그 문형을 그대로 옮겨 적어서
+  「과잉 생성」으로 보였습니다.
+
+  맞춘 분포(공개 코퍼스 AMI 83,868 발화 실측 대비): 10 자 이하 39%(37%) ·
+  11~30 자 21% · 31~60 자 17% · 61 자 이상 23%(27%) · 최다 문형 11%(23%).
+  평균 30 자로 운영 덤프의 48 자보다 짧습니다 — 긴 턴이 아직 얕습니다.
+
+  기대값마다 `basis` 로 운영 정의의 어느 줄인지를 답니다. 경계가 안 정해진 것
+  (원인–결과 문장의 종류 · 기한 없는 담당 확정)은 기대를 달지 않았습니다.
+
+  **기대 셋이 정해지지 않은 물음 위에 있습니다.** 「p95 가 오후에만 1.8 초」·「이관 4 시간」·
+  「이탈이 네 배」를 INSIGHT 로 달았는데, 세 발화 모두 ISSUE 정의도 만족합니다(실수 86 번).
+  선생님은 그중 둘을 ISSUE 로 냅니다. 확인 대기 3 번이 정해지면 같이 고칩니다.
+fetch: ~/heymoa-experiments/hardcase/build_general.py 로 재현합니다.
+format: json
+group_keys:
+- meeting_type
+license: 내부 합성. 재배포 제한 없음
+name: general-realistic-ko-3
+redistributable: true
+size: 3
+source: 실제 회의 본문을 쓰지 않았습니다. 공개 코퍼스에서 길이 분포와 문형 빈도만 로컬에서 집계하고 발화는 새로 썼습니다.
+tier: bronze
+unit: session
+visibility: full

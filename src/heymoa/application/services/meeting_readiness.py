@@ -8,7 +8,12 @@ from heymoa.application.dto.meeting_analysis.progress import AnalysisProgress
 from heymoa.application.dto.meeting_analysis.result import RegionFailure
 from heymoa.application.interfaces.meeting_analysis import MeetingAnalysisProgress
 from heymoa.application.policies.meeting_analysis import ReadinessWaitPolicy
-from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus, LaneStatus
+from heymoa.domain.value_objects.live_dispatch import (
+    ApplyStatus,
+    AttemptStatus,
+    LaneStatus,
+    is_range_covered,
+)
 
 __all__ = ["MeetingReadinessCheck", "assess_readiness"]
 
@@ -138,21 +143,39 @@ def _progress_failure(inputs: MeetingInput, history: AnalysisProgress) -> Region
         return RegionFailure("NOT_READY", "AI 소비 진행과 입력의 종료 경계가 일치하지 않습니다.")
     if progress.lane_status is not LaneStatus.ACTIVE:
         return RegionFailure("NOT_READY", "AI 소비가 차단되어 있습니다.")
-    if any(item.status.is_unresolved for item in history.attempts):
+    if any(item.status.is_open for item in history.attempts):
         return RegionFailure("NOT_READY", "아직 종결되지 않은 AI 시도가 있습니다.")
+    if _has_pending_reprocess(history):
+        return RegionFailure("NOT_READY", "재처리를 기다리는 AI 구간이 있습니다.")
     if any(boundary is None or item.to_sequence > boundary for item in history.attempts):
         return RegionFailure("NEW_SOURCE_REQUIRED", "AI 시도와 입력 범위가 일치하지 않습니다.")
     return None
 
 
+def _has_pending_reprocess(history: AnalysisProgress) -> bool:
+    """대기 칸에 있고 뒤의 처리가 아직 덮지 않은 구간입니다. 폴링이 다시 들어 채울 예정입니다."""
+    processed = tuple(
+        (item.from_sequence, item.to_sequence)
+        for item in history.attempts
+        if item.status is AttemptStatus.PROCESSED
+    )
+    return any(
+        item.is_waiting and not is_range_covered(item.from_sequence, item.to_sequence, processed)
+        for item in history.attempts
+    )
+
+
 # 반영 상태와 시도 상태가 짝이 맞는 조합만 읽힌 구간입니다. REJECTED_OUTPUT 은 ai 자기 검증이 후보를
-# 전부 버려 lane 이 포기하고 지나간 구간이라 부분 반영과 같은 사건입니다. server 가 payload 자체를
+# 전부 버린 「적용 0」이라 부분 반영과 같은 사건입니다. server 가 payload 자체를
 # 거절한 REJECTED_INVALID·REJECTED_STALE 은 유효했을 출력이 사라진 것이라 넣지 않습니다.
 _READ_PAIRS = frozenset(
     {
         (ApplyStatus.APPLIED, AttemptStatus.PROCESSED),
         (ApplyStatus.PARTIAL_RECORDED, AttemptStatus.PROCESSED),
-        (ApplyStatus.REJECTED_OUTPUT, AttemptStatus.ABANDONED),
+        (ApplyStatus.REJECTED_OUTPUT, AttemptStatus.PROCESSED),
+        # 0020 이 옛 ABANDONED 를 FAILED 로 옮겼습니다. 지금 lane 은 REJECTED_OUTPUT 을 늘
+        # PROCESSED 로 닫으므로 이 짝은 이관한 행에만 있습니다.
+        (ApplyStatus.REJECTED_OUTPUT, AttemptStatus.FAILED),
     }
 )
 
@@ -188,7 +211,7 @@ def _matching_failure(inputs: MeetingInput, history: AnalysisProgress) -> Region
     attempts = {item.run_id: item for item in history.attempts}
     recorded = {item.run_id: item for item in facts}
     for attempt in history.attempts:
-        if attempt.run_id not in recorded and attempt.status is not AttemptStatus.STALE:
+        if attempt.status is AttemptStatus.PROCESSED and attempt.run_id not in recorded:
             return RegionFailure(
                 "NEW_SOURCE_REQUIRED", "반영 또는 포기 구간의 복구 근거가 원본 읽기에 없습니다."
             )

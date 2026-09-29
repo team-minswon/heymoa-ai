@@ -1,0 +1,49 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "진행자",
+    "검토자",
+    "하람"
+  ],
+  "session_id": "syn-power-034",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "진행자",
+      "text": "배송 배차 검토 절차 작업과 주변 안건을 구분해 확인하겠습니다."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "하람",
+      "text": "배송 배차 검토 절차 작업의 완료율은 58%입니다."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "하람",
+      "text": "배송 배차 검토 절차 마감은 우선 10월 21일로 고치겠습니다."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "검토자",
+      "text": "방금 날짜 정정은 보류합니다. 마지막 확정 발화를 기다리겠습니다."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "검토자",
+      "text": "회의실 예약은 배송 배차 검토 절차 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "하람",
+      "text": "기존 확정 내용에 조건을 추가합니다. 배송 배차 검토 절차 작업의 완료율은 58%입니다. 기존 내용은 유지하며, 완료율 집계가 지연된 경우에만 잠정 수치임을 표시합니다."
+    }
+  ]
+}

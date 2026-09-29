@@ -1,0 +1,164 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "issue",
+    "resolve",
+    "numeric-boundary",
+    "single-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "실험 분석 검토 절차",
+        "최종 기준"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000048"
+    },
+    {
+      "at_sequence": 3,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "실험 분석 검토 절차",
+        "83%",
+        "이상"
+      ],
+      "must_not_mention": [
+        "82%"
+      ],
+      "operation": "CREATE",
+      "proposal_id": "0000000000483"
+    },
+    {
+      "at_sequence": 4,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 4
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "실험 분석 검토 절차",
+        "83%",
+        "이상"
+      ],
+      "must_not_mention": [
+        "82%"
+      ],
+      "operation": "REAFFIRM",
+      "proposal_id": "0000000000483"
+    },
+    {
+      "at_sequence": 6,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 6
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "실험 분석 검토 절차",
+        "최종 기준"
+      ],
+      "must_not_mention": [],
+      "operation": "RESOLVE",
+      "proposal_id": "0000000000048",
+      "results": [
+        {
+          "citations": [
+            {
+              "role": "SUPPORTS",
+              "sequence": 6
+            }
+          ],
+          "kind": "ISSUE",
+          "must_mention": [
+            "실험 분석 검토 절차",
+            "19건",
+            "미처리"
+          ],
+          "must_not_mention": [
+            "17건"
+          ],
+          "proposal_id": "0000000000482"
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RESOLVED",
+      "kind": "QUESTION",
+      "must_mention": [
+        "실험 분석 검토 절차",
+        "최종 기준"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000048",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "ISSUE",
+      "must_mention": [
+        "실험 분석 검토 절차",
+        "19건",
+        "미처리"
+      ],
+      "must_not_mention": [
+        "17건"
+      ],
+      "proposal_id": "0000000000482",
+      "status": "OPEN"
+    },
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "실험 분석 검토 절차",
+        "83%",
+        "이상"
+      ],
+      "must_not_mention": [
+        "82%"
+      ],
+      "proposal_id": "0000000000483",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
+      "to_sequence": 6
+    }
+  ],
+  "session_id": "syn-power-048",
+  "why": "numeric-boundary 맥락에서 RESOLVE와 ISSUE의 독립 paired correctness를 잽니다."
+}

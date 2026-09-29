@@ -48,6 +48,9 @@ from tests.replay.session import ReplayReport, Utterance, replay_session
 _ARMS: dict[str, tuple[int, float]] = {
     "A": (150, 15.0),
     "A-prime": (150, 40.0),
+    # APP-600 E1-2: 운영(2.85 줄)보다 큰 배치 둘. 150/30 은 평균 4.1 줄, 300/40 은 5.9 줄(실험의 배치 6).
+    "B30": (150, 30.0),
+    "B300-40": (300, 40.0),
 }
 """팔마다 (token_threshold, time_threshold_seconds). 구조는 같고 임계만 다릅니다."""
 

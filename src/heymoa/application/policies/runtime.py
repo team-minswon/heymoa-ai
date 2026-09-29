@@ -1,10 +1,9 @@
 """배포가 아니라 실측이 정하는 운영 값입니다. 환경마다 다르지 않아서 정책에 있습니다."""
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 __all__ = [
-    "FEED_PAGE_MAX_LIMIT",
-    "ProposalChangePolicy",
+    "BatchGatePolicy",
     "DatabasePolicy",
     "IndexingPolicy",
     "LiveLanePolicy",
@@ -15,19 +14,66 @@ __all__ = [
 
 
 class DatabasePolicy(BaseModel):
-    model_config = ConfigDict(frozen=True)
+    """태스크 하나가 DB 에 여는 연결의 예산과 그 안의 lane 별 몫입니다.
 
-    live_pool_share: int = Field(gt=0)
-    """실시간 lane 이 커넥션 풀에서 가져갈 수 있는 몫의 역수입니다.
-
-    회의 하나가 최대 둘을 씁니다 — advisory lock 을 cycle 내내 쥐고, 그 안에서 원장
-    쓰기가 하나 더. 나머지가 채팅·분석 몫으로 남습니다.
+    **몫은 동시 실행 상한으로 지킵니다.** 풀은 하나이고, 잠금을 쥐는 lane(실시간·분석)은 조립이
+    몫으로 동시 실행을 자릅니다. 채팅·배경 작업은 상한이 없어 몫이 예산 계산에만 쓰입니다.
+    몫이 모자라면 풀 대기(`DB_POOL_TIMEOUT_SECONDS`)로 드러납니다.
     """
 
-    analysis_pool_share: int = Field(default=3, ge=2)
-    """회의·프로젝트 분석이 함께 점유할 잠금 연결 몫의 역수입니다.
+    model_config = ConfigDict(frozen=True)
 
-    최소 2로 상태 조회 연결을 남깁니다. 분석 부하와 다른 경로의 연결 사용량을 보고 조정합니다."""
+    max_connections_per_task: int = Field(gt=0)
+    """태스크 하나가 두 풀을 합쳐 여는 연결의 상한입니다. 태스크 수를 곱한 값에 서버 몫을 더해
+    DB 가 버틸 연결 수 안에 들어야 합니다(`docs/design/serving.md`)."""
+
+    live_share: int = Field(gt=0)
+    """실시간 lane 의 연결 수입니다. 회의 하나가 advisory lock 을 cycle 내내 쥐고 그 안에서 원장
+    쓰기를 하나 더 씁니다."""
+
+    analysis_share: int = Field(ge=2)
+    """회의·프로젝트 분석이 함께 쓰는 연결 수입니다. 분석 하나가 잠금과 상태 쓰기로 둘을 씁니다."""
+
+    chat_share: int = Field(gt=0)
+    """채팅 턴 잠금과 검색이 쓰는 연결 수입니다."""
+
+    background_share: int = Field(gt=0)
+    """색인 작업·지운 노트 청소·큐 소비가 쓰는 연결 수입니다. 셋 다 한 번에 하나씩 돕니다."""
+
+    checkpoint_share: int = Field(gt=0)
+    """LangGraph checkpoint 풀의 크기입니다. 따로 된 풀이라 일반 풀 크기에 들지 않습니다."""
+
+    minimum_idle: int = Field(gt=0)
+    """풀마다 쉬는 동안 붙들어 두는 연결 수입니다. 넘는 연결은 반납할 때 닫습니다.
+
+    작으면 쉬는 DB 메모리가 줄고, 바쁠 때 연결을 여닫는 비용이 늡니다. 0 은 받지 않습니다 —
+    일반 풀에서 0 은 상한이 없다는 뜻이 됩니다."""
+
+    max_lifetime_seconds: float = Field(gt=0)
+    """연결 하나를 이만큼 쓴 뒤 갈아끼웁니다. 오래 산 백엔드가 불린 메모리를 돌려받습니다."""
+
+    @model_validator(mode="after")
+    def _require_shares_within_budget(self) -> "DatabasePolicy":
+        shares = self.engine_connections + self.checkpoint_share
+        if shares > self.max_connections_per_task:
+            raise ValueError(
+                f"DB 연결 몫의 합({shares})이 태스크당 예산({self.max_connections_per_task})을 넘습니다"
+            )
+        return self
+
+    @property
+    def engine_connections(self) -> int:
+        """일반 풀의 최대 연결 수입니다. checkpoint 를 뺀 몫의 합입니다."""
+        return self.live_share + self.analysis_share + self.chat_share + self.background_share
+
+
+class BatchGatePolicy(BaseModel):
+    """배치를 언제 세우나입니다. 토큰이 차거나 가장 이른 발화가 이만큼 기다리면 섭니다."""
+
+    model_config = ConfigDict(frozen=True)
+
+    token_threshold: int = Field(gt=0)
+    time_threshold_seconds: float = Field(gt=0)
 
 
 class LiveLanePolicy(BaseModel):
@@ -39,28 +85,63 @@ class LiveLanePolicy(BaseModel):
     """한 tick 이 동시에 끄는 회의 수입니다. **회의 수이지 커넥션 수가 아닙니다** —
     회의 하나가 advisory lock 을 cycle 내내 쥐고 그 안에서 원장 쓰기가 하나 더 씁니다.
 
-    **조립이 커넥션 풀에 맞춰 한 번 더 자릅니다.** 여기 큰 값을 줘도 상한이 무의미해지지
-    않게 하려는 것입니다.
+    **조립이 연결 몫(`DatabasePolicy.live_share`)에 맞춰 한 번 더 자릅니다.** 여기 큰 값을
+    줘도 상한이 무의미해지지 않게 하려는 것입니다.
     """
 
-    token_threshold: int = Field(gt=0)
-    time_threshold_seconds: float = Field(gt=0)
+    gate: BatchGatePolicy
+    """관계를 끈 배포의 게이트입니다(ADR 2026-09-29)."""
+
+    gate_with_relations: BatchGatePolicy
+    """관계를 켠 배포의 게이트입니다. 도착 명제마다 관계 호출이 하나라 배치를 작게 세웁니다.
+    **둘 중 무엇을 쓸지는 조립이 관계 스위치로 고릅니다** — 사람이 스위치와 게이트를 따로 맞추지 않게 하려는 것입니다."""
+
     poll_interval_seconds: float = Field(gt=0)
 
-    cycle_deadline_seconds: float = Field(gt=0)
-    """회의 하나의 cycle 상한입니다. **모델 호출을 포함한 전체를 자릅니다** —
-    넘으면 예외가 아니라 durable 전이를 되돌리고, 다음 cycle 이 같은 구간을 다시 잡습니다."""
+    delivery_limit: int = Field(gt=0)
+    """한 배치를 몇 번까지 바로 다시 드나입니다. 넘으면 `FAILED` 로 대기 칸에 옮기고 워터마크를
+    전진시켜 그 노트의 다음 배치를 막지 않습니다. 버리는 선이 아닙니다 — 폴링이 backoff 뒤 다시 듭니다."""
 
-    reconciliation_seconds: float = Field(gt=0)
-    """되돌림을 원장에 남기는 데 주는 상한입니다. 취소가 와도 이 구간은 끝까지 갑니다."""
+    reprocess_backoff_seconds: float = Field(gt=0)
+    reprocess_backoff_max_seconds: float = Field(gt=0)
+    """`FAILED` 구간을 다시 들기까지 기다리는 시간입니다. 재처리 회차마다 두 배로 늘고 상한에서
+    멈춥니다. 잃지는 않되 독 배치 하나가 폴링마다 모델 호출을 만들지 않게 하는 값입니다."""
+
+    model_timeout_seconds: float = Field(gt=0)
+    """분류 호출 하나의 상한입니다. 마감은 호출에만 걸고 쓰기는 끝까지 갑니다.
+    처리 지연 목표 p95 15 초는 지표이지 이 값이 아닙니다 — ADR 2026-09-28."""
+
+    relation_timeout_seconds: float = Field(gt=0)
+    """한 cycle 의 관계 판정 전체의 상한입니다. 도착 명제마다 판정 호출이 하나라 한 호출보다
+    넉넉히 둡니다. 넘으면 끝난 도착의 관계는 남기고, 남은 도착은 다음 cycle 이 잇습니다. 끝난 회의는 색인 작업이
+    `relation_catchup_rounds` 번씩 잇고, 한 번마다 이 상한을 씁니다."""
+
+    relation_catchup_rounds: int = Field(gt=0)
+    """색인 작업이 끝난 회의 하나에 한 주기 동안 관계 단계를 몇 번 돌리나입니다. 한 번에
+    `max_arrivals` 만큼 묻습니다. 다 못 물으면 표시하지 않아 다음 주기가 잇고, 그동안 같은
+    주기의 다른 회의와 임베딩 채우기가 한 번에 `relation_timeout_seconds` 씩 늦어집니다."""
+
+    judge_timeout_seconds: float = Field(gt=0)
+    """판정(Jev) 호출 하나의 상한입니다. 넘으면 전부 통과·관계 없음이고 lane 은 계속 돕니다."""
+
+    embedding_batch: int = Field(gt=0)
+    """색인 작업이 한 회의에 한 주기 동안 채우는 임베딩 수입니다. 과금이라 몰아치지 않습니다."""
+
+    embedding_timeout_seconds: float = Field(gt=0)
+    """한 회의의 임베딩 채우기에 주는 상한입니다. 넘으면 그만두고 다음 주기가 이어 채웁니다."""
+
+    index_interval_seconds: float = Field(gt=0)
+    """색인 작업의 주기입니다. 선별의 의미 축이 이만큼 늦게 새 명제를 봅니다."""
+
+    index_notes_per_tick: int = Field(gt=0)
+    """색인 작업이 한 주기에 보는 회의 수입니다. 남은 회의는 다음 주기가 봅니다."""
+
+    judge_enabled: bool
+    """새 명제를 판정 port 로 거르나입니다. 회의 본문이 판정 제공자로 나가므로 그 결정 전까지 끕니다."""
 
     unit_record_seconds: float = Field(gt=0)
     """표준 단위 기록에 주는 상한입니다. insert 하나라 ~ms 이고, 넘으면 기록만 실패로
     접히고 apply 결과는 그대로 섭니다."""
-
-    max_republish_failures: int = Field(gt=0)
-    """같은 attempt 를 몇 번까지 다시 밀어 보나입니다. 넘으면 그 구간을 포기하고
-    전진시킵니다 — 미해결 attempt 가 남으면 그 note 의 다음 batch 가 영원히 안 시작합니다."""
 
 
 class IndexingPolicy(BaseModel):
@@ -106,44 +187,6 @@ class ServerReadRetryPolicy(BaseModel):
     max_attempts: int = Field(gt=0)
     initial_backoff_seconds: float = Field(ge=0)
     max_backoff_seconds: float = Field(ge=0)
-
-
-FEED_PAGE_MAX_LIMIT = 500
-"""계약이 정한 후보 피드 `limit` 의 상한입니다. **넘겨 두면 그 회의가 섭니다** —
-요청이 나가기 직전에 계약 위반으로 끊겨서, 활성 회의를 처음 처리할 때에야 드러납니다."""
-
-
-class ProposalChangePolicy(BaseModel):
-    """후보 피드를 한 주기에 얼마나 받나입니다."""
-
-    model_config = ConfigDict(frozen=True)
-
-    page_limit: int = Field(gt=0, le=FEED_PAGE_MAX_LIMIT)
-    """한 번에 받는 행 수입니다. 계약이 1..500 으로 못박은 값이라 넘게 적으면 기동이 막힙니다."""
-
-    max_pages: int = Field(gt=0)
-    """한 주기에 한 회의가 받는 페이지 수입니다. **백필이 다른 회의를 굶기지 않게
-    자릅니다.** 못 끝낸 나머지는 커서가 남아 다음 주기가 이어 받습니다."""
-
-    embedding_batch: int = Field(gt=0)
-    """한 주기에 한 회의가 채우는 임베딩 수입니다. 과금이라 몰아치지 않습니다."""
-
-    max_concurrency: int = Field(gt=0)
-    """한 주기에 동시에 받는 회의 수입니다.
-
-    차례로 돌면 한 회의의 임베딩 왕복이 뒤 회의의 커서 전진을 전부 막습니다. 상한이 없으면
-    회의 수만큼 임베딩 호출이 한꺼번에 나가 provider 상한(429)에 걸립니다."""
-
-    max_idle_skips: int = Field(ge=0)
-    """변경이 없는 회의를 몇 주기까지 건너뛰나입니다.
-
-    빈 답이 이어지면 건너뛰는 주기를 1·3·7… 로 늘리다 이 값에서 멈춥니다. 5초 주기에서
-    11 이면 한 회의를 60초에 한 번 묻습니다. 0 이면 매 주기 묻습니다. dispatch 가 전사를
-    더 처리했거나 남이 커서를 옮기면 곧바로 원래 주기로 돌아옵니다."""
-
-    max_suppressed: int = Field(gt=0)
-    """로그 접기 상태를 담아 둘 회의 수입니다. **상한이 없으면 회의 수에 비례해 늡니다** —
-    넘으면 오래 넣은 것부터 버리고, 밀려난 회의는 다음 실패를 한 번 더 낼 뿐입니다."""
 
 
 class ToolsPolicy(BaseModel):

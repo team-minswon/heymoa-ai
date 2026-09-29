@@ -258,7 +258,7 @@ def _indexes(url: str, table: str) -> dict[str, str]:
     return {row[0]: row[1] for row in rows}
 
 
-def test_실시간_Context_진행과_attempt_ledger가_생긴다(migrated: str) -> None:
+def test_실시간_Context_진행과_시도_로그가_생긴다(migrated: str) -> None:
     engine = create_engine(migrated)
     with engine.connect() as conn:
         columns = {
@@ -270,17 +270,11 @@ def test_실시간_Context_진행과_attempt_ledger가_생긴다(migrated: str) 
                 )
             ).fetchall()
         }
-        payload_type = conn.scalar(
-            text(
-                "SELECT data_type FROM information_schema.columns "
-                "WHERE table_name = 'live_context_attempts' AND column_name = 'payload'"
-            )
-        )
-        unresolved_index = conn.scalar(
+        open_index = conn.scalar(
             text(
                 "SELECT indexdef FROM pg_indexes "
                 "WHERE tablename = 'live_context_attempts' "
-                "AND indexname = 'uq_live_context_attempts_unresolved_note'"
+                "AND indexname = 'ix_live_context_attempts_open'"
             )
         )
         constraints = {
@@ -305,24 +299,29 @@ def test_실시간_Context_진행과_attempt_ledger가_생긴다(migrated: str) 
         ("live_context_attempts", "note_id"),
         ("live_context_attempts", "from_sequence"),
         ("live_context_attempts", "to_sequence"),
-        ("live_context_attempts", "snapshot_key"),
         ("live_context_attempts", "status"),
-        ("live_context_attempts", "retry_count"),
-        ("live_context_attempts", "payload"),
-        ("live_context_attempts", "payload_hash"),
+        ("live_context_attempts", "delivery_count"),
         ("live_context_attempts", "failure"),
+        ("live_context_attempts", "record"),
+        ("live_context_attempts", "started_at"),
+        ("live_context_attempts", "finished_at"),
+        ("live_context_attempts", "next_attempt_at"),
+        ("live_context_attempts", "relayed_at"),
     } <= columns
-    assert payload_type == "bytea"
-    assert unresolved_index is not None and "UNIQUE" in unresolved_index
-    assert "WHERE" in unresolved_index
-    assert all(
-        status in unresolved_index
-        for status in ("PREPARED", "RETRYABLE_FAILURE", "UNKNOWN_APPLY_RESULT")
+    # payload·재시도·재전송 칸은 0020 이 지웠습니다. 서버 run 이 정본이라 다시 보낼 일이 없습니다.
+    assert (
+        not {
+            ("live_context_attempts", "payload"),
+            ("live_context_attempts", "retry_count"),
+            ("live_context_attempts", "republish_count"),
+        }
+        & columns
     )
-    assert "BLOCKED" not in unresolved_index and "STOPPED" not in unresolved_index
+    assert open_index is not None and "STARTED" in open_index
     assert {
         "ck_live_progress_lane_state",
-        "ck_live_attempt_payload_by_status",
+        "ck_live_attempt_status",
+        "ck_live_attempt_failure_by_status",
     } <= constraints
 
 
@@ -371,27 +370,44 @@ def test_0008은_빈_ledger에서만_downgrade된다(migrated: str) -> None:
 
 
 _PAYLOAD_ONLY_NOTE = "0K9GVJT2C4Q90"
+_OTHER_OLD_NOTE = "0K9GVJT2C4Q8Z"
 
 
-def _insert_payload_only_attempt(url: str) -> None:
-    """새 앱이 쓰는 모양입니다. `snapshot_key`·`payload_hash` 를 안 채웁니다."""
+def _insert_old_attempts(url: str) -> None:
+    """0019 까지의 모양입니다. 열린 상태에는 payload 가 있고 재시도 횟수를 셉니다."""
     engine = create_engine(url)
     with engine.begin() as conn:
-        conn.execute(
-            text(
-                "INSERT INTO live_context_progress "
-                "(note_id, watermark_sequence, boundary_sequence) VALUES (:note_id, 0, NULL)"
-            ),
-            {"note_id": _PAYLOAD_ONLY_NOTE},
-        )
-        conn.execute(
-            text(
-                "INSERT INTO live_context_attempts "
-                "(run_key, note_id, from_sequence, to_sequence, status, retry_count, payload) "
-                "VALUES (:run_key, :note_id, 1, 2, 'PREPARED', 0, :payload)"
-            ),
-            {"run_key": "0K9GVJT2C4Q91", "note_id": _PAYLOAD_ONLY_NOTE, "payload": b"{}"},
-        )
+        for note_id in (_PAYLOAD_ONLY_NOTE, _OTHER_OLD_NOTE):
+            conn.execute(
+                text(
+                    "INSERT INTO live_context_progress "
+                    "(note_id, watermark_sequence, boundary_sequence) VALUES (:note_id, 0, NULL)"
+                ),
+                {"note_id": note_id},
+            )
+        # 옛 스키마는 note 당 열린 시도를 하나만 허용해서 열린 둘은 다른 note 에 둡니다.
+        for run_key, note_id, status, retry_count, payload, failure in (
+            ("0K9GVJT2C4Q91", _PAYLOAD_ONLY_NOTE, "PREPARED", 0, b"{}", None),
+            ("0K9GVJT2C4Q92", _PAYLOAD_ONLY_NOTE, "PROCESSED", 0, b"{}", None),
+            ("0K9GVJT2C4Q93", _OTHER_OLD_NOTE, "RETRYABLE_FAILURE", 2, None, "TimeoutError"),
+            ("0K9GVJT2C4Q94", _OTHER_OLD_NOTE, "ABANDONED", 3, None, "REPUBLISH_EXHAUSTED"),
+        ):
+            conn.execute(
+                text(
+                    "INSERT INTO live_context_attempts "
+                    "(run_key, note_id, from_sequence, to_sequence, status, retry_count, "
+                    "payload, failure) VALUES (:run_key, :note_id, 1, 2, :status, "
+                    ":retry_count, :payload, :failure)"
+                ),
+                {
+                    "run_key": run_key,
+                    "note_id": note_id,
+                    "status": status,
+                    "retry_count": retry_count,
+                    "payload": payload,
+                    "failure": failure,
+                },
+            )
     engine.dispose()
 
 
@@ -403,36 +419,133 @@ def _clear_live_ledger(url: str) -> None:
     engine.dispose()
 
 
-def test_0012는_payload만_있는_PREPARED를_받는다(migrated: str) -> None:
-    """0008 의 CHECK 를 안 풀면 새 앱의 PREPARED INSERT 가 통째로 막힙니다."""
+def test_0020은_옛_시도_상태를_셋으로_접고_PROCESSED만_남긴다(migrated: str) -> None:
+    """서버 run 이 정본이라 payload 를 다시 보낼 일이 없습니다. 열려 있던 옛 시도는
+    되물을 payload 가 사라지므로 `MIGRATED` 사유로 닫습니다."""
+    _alembic(migrated, "downgrade", "0019")
     try:
-        _insert_payload_only_attempt(migrated)
+        _insert_old_attempts(migrated)
+        _alembic(migrated, "upgrade", "head")
         engine = create_engine(migrated)
         with engine.connect() as conn:
-            stored = conn.scalar(
+            rows = conn.execute(
                 text(
-                    "SELECT payload_hash IS NULL FROM live_context_attempts "
-                    "WHERE note_id = :note_id"
-                ),
-                {"note_id": _PAYLOAD_ONLY_NOTE},
-            )
+                    "SELECT run_key, status, failure, delivery_count, finished_at IS NOT NULL "
+                    "FROM live_context_attempts ORDER BY run_key"
+                )
+            ).all()
         engine.dispose()
     finally:
         _clear_live_ledger(migrated)
 
-    assert stored is True
+    assert [tuple(row) for row in rows] == [
+        ("0K9GVJT2C4Q91", "STARTED", None, 1, False),
+        ("0K9GVJT2C4Q92", "PROCESSED", None, 1, True),
+        ("0K9GVJT2C4Q93", "FAILED", "TimeoutError", 1, True),
+        ("0K9GVJT2C4Q94", "FAILED", "REPUBLISH_EXHAUSTED", 1, True),
+    ]
 
 
-def test_0012는_payload만_있는_행이_남아_있으면_downgrade를_거부한다(migrated: str) -> None:
-    """옛 검사를 되살릴 수 없는 데이터입니다. 지우기 전에는 내려가면 안 됩니다."""
+def test_0020은_진행_중인_회의의_옛_실패만_다시_들게_한다(migrated: str) -> None:
+    """끝난 회의는 회의 뒤 분석이 이미 돌아서 옛 lane 이 포기한 기록으로 둡니다(사용자 결정)."""
+    _alembic(migrated, "downgrade", "0019")
     try:
-        _insert_payload_only_attempt(migrated)
-
-        result = _run_alembic(migrated, "downgrade", "0011")
+        engine = create_engine(migrated)
+        with engine.begin() as conn:
+            for note_id, watermark, boundary in (
+                ("0K9GVJT2C4QA1", 0, None),
+                ("0K9GVJT2C4QA2", 2, 2),
+            ):
+                conn.execute(
+                    text(
+                        "INSERT INTO live_context_progress (note_id, watermark_sequence, "
+                        "boundary_sequence) VALUES (:note_id, :watermark, :boundary)"
+                    ),
+                    {"note_id": note_id, "watermark": watermark, "boundary": boundary},
+                )
+            for run_key, note_id in (
+                ("0K9GVJT2C4QA3", "0K9GVJT2C4QA1"),
+                ("0K9GVJT2C4QA4", "0K9GVJT2C4QA2"),
+            ):
+                conn.execute(
+                    text(
+                        "INSERT INTO live_context_attempts (run_key, note_id, from_sequence, "
+                        "to_sequence, status, retry_count, failure) VALUES (:run_key, :note_id, "
+                        "1, 2, 'ABANDONED', 3, 'REPUBLISH_EXHAUSTED')"
+                    ),
+                    {"run_key": run_key, "note_id": note_id},
+                )
+        engine.dispose()
+        _alembic(migrated, "upgrade", "head")
+        engine = create_engine(migrated)
+        with engine.connect() as conn:
+            rows = conn.execute(
+                text(
+                    "SELECT run_key, next_attempt_at IS NOT NULL FROM live_context_attempts "
+                    "ORDER BY run_key"
+                )
+            ).all()
+        engine.dispose()
     finally:
         _clear_live_ledger(migrated)
 
-    assert result.returncode != 0
+    assert [tuple(row) for row in rows] == [("0K9GVJT2C4QA3", True), ("0K9GVJT2C4QA4", False)]
+
+
+def test_0020은_옛_피드가_다_못_받은_회의를_색인_대기열에_올린다(migrated: str) -> None:
+    """피드 칸을 지우기 전에 옮기지 않으면 그 회의의 마지막 명제가 색인에 영영 안 들어갑니다."""
+    _alembic(migrated, "downgrade", "0019")
+    try:
+        engine = create_engine(migrated)
+        with engine.begin() as conn:
+            for note_id, stopped in (("0K9GVJT2C4QB1", False), ("0K9GVJT2C4QB2", True)):
+                conn.execute(
+                    text(
+                        "INSERT INTO live_context_progress (note_id, watermark_sequence, "
+                        "boundary_sequence, feed_stopped) VALUES (:note_id, 2, 2, :stopped)"
+                    ),
+                    {"note_id": note_id, "stopped": stopped},
+                )
+        engine.dispose()
+        _alembic(migrated, "upgrade", "head")
+        engine = create_engine(migrated)
+        with engine.connect() as conn:
+            rows = conn.execute(
+                text(
+                    "SELECT note_id, processed_at IS NOT NULL FROM live_context_progress "
+                    "ORDER BY note_id"
+                )
+            ).all()
+        engine.dispose()
+    finally:
+        _clear_live_ledger(migrated)
+
+    assert [tuple(row) for row in rows] == [("0K9GVJT2C4QB1", True), ("0K9GVJT2C4QB2", False)]
+
+
+def test_0020_downgrade는_처리된_시도가_있어도_끝난다(migrated: str) -> None:
+    """옛 제약은 PROCESSED 에 payload 를 요구합니다. 0020 이 지운 칸이라 되돌릴 때 채워야 합니다."""
+    engine = create_engine(migrated)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO live_context_progress (note_id, watermark_sequence) "
+                "VALUES ('0K9GVJT2C4Q9A', 3)"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO live_context_attempts (run_key, note_id, from_sequence, to_sequence, "
+                "status, delivery_count, started_at, finished_at) VALUES ('0K9GVJT2C4Q9B', "
+                "'0K9GVJT2C4Q9A', 1, 3, 'PROCESSED', 1, now(), now())"
+            )
+        )
+    engine.dispose()
+    try:
+        _alembic(migrated, "downgrade", "0019")
+        _alembic(migrated, "upgrade", "head")
+    finally:
+        _clear_live_ledger(migrated)
 
 
 def test_0009가_옛_chunk를_표준_단위로_이관한다(migrated: str) -> None:
@@ -528,16 +641,24 @@ def test_0009는_같은_배치_구간을_두_번_안_쌓는다(migrated: str) ->
     engine.dispose()
 
 
-def test_피드_선정_인덱스가_실제로_생긴다(migrated: str) -> None:
-    """**없으면 매 주기가 영구 원장 전체를 훑습니다.**
-
-    `live_context_progress` 는 끝난 회의가 계속 쌓이는 표라, 부분 색인의 predicate 가
-    실제 조회 조건과 같아야 남는 것이 "아직 받을 회의" 뿐이 됩니다.
-    """
+def test_0020이_피드_소비_상태와_그_색인을_지운다(migrated: str) -> None:
+    """색인은 cycle 이 스냅숏에서 직접 씁니다. 남은 칸은 아무도 안 읽는 상태입니다."""
     indexes = _indexes(migrated, "live_context_progress")
+    engine = create_engine(migrated)
+    with engine.connect() as conn:
+        columns = {
+            row[0]
+            for row in conn.execute(
+                text(
+                    "SELECT column_name FROM information_schema.columns "
+                    "WHERE table_name = 'live_context_progress'"
+                )
+            )
+        }
+    engine.dispose()
 
-    definition = indexes.get("ix_live_context_progress_feed", "")
-    assert "feed_stopped" in definition and "ACTIVE" in definition
+    assert "ix_live_context_progress_feed" not in indexes
+    assert not {"feed_cursor", "feed_stopped"} & columns
 
 
 def test_0009가_소비자_없는_옛_회의를_정지로_채운다(migrated: str) -> None:
@@ -565,7 +686,8 @@ def test_0009가_소비자_없는_옛_회의를_정지로_채운다(migrated: st
             )
     engine.dispose()
 
-    _alembic(migrated, "upgrade", "head")
+    # 0020 이 이 칸을 지우므로 그 직전 판에서 읽습니다.
+    _alembic(migrated, "upgrade", "0019")
 
     engine = create_engine(migrated)
     with engine.connect() as conn:
@@ -575,7 +697,10 @@ def test_0009가_소비자_없는_옛_회의를_정지로_채운다(migrated: st
                 text("SELECT note_id, feed_stopped FROM live_context_progress ORDER BY note_id")
             ).fetchall()
         }
+        conn.execute(text("DELETE FROM live_context_progress"))
+        conn.commit()
     engine.dispose()
+    _alembic(migrated, "upgrade", "head")
 
     assert stopped == {
         "0HZX2K7M9Q4A1": False,

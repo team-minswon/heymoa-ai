@@ -1,0 +1,26 @@
+schema_version: 1
+method: exact_conditional_mcnemar
+calculation: n_D~Binomial(N,p10+p01), candidate-only wins|n_D~Binomial(n_D,p10/(p10+p01))로
+  두고 H0=0.5 exact upper-tail의 unconditional power를 합산한 뒤 target power를 처음 넘는 N을 전수
+  탐색합니다.
+alternative: candidate_better_one_sided
+alpha: 0.05
+target_power: 0.8
+candidate_only_correct: 0.18
+baseline_only_correct: 0.06
+effect_difference: 0.12
+disagreement_rate: 0.24
+assumptions_are_hypotheses: true
+computed_minimum_cases: 111
+achieved_power: 0.8004666739522722
+holdout_a_cases: 111
+holdout_b_cases: 111
+holdout_a_role: 사전 가설의 검정력과 품질 gate를 한 번 판정해 후보 재설계 여부를 결정합니다.
+holdout_b_role: A 뒤 bundle을 바꾸지 않은 최종 후보만 한 번 판정하며 그 전에는 본문을 노출하지 않습니다.
+sources:
+- https://www.stata.com/manuals/pss-2powerpairedproportions.pdf
+- https://support.sas.com/documentation/cdl/en/statug/66103/HTML/default/statug_power_details55.htm
+- https://www.statsmodels.org/v0.14.4/generated/statsmodels.stats.contingency_tables.mcnemar.html
+redesign_use: A/B 각각 동일 paired 검정을 독립 partition에서 판정합니다. 이 계산은 합성 표본의 외적 타당성이나 실제
+  효과를 보증하지 않습니다. B 결과는 현재 bundle을 재조정하지 않고, 기각 시 새 bundle과 새 미노출 holdout을 설계하는 근거로만
+  씁니다.

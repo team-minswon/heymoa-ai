@@ -1,0 +1,61 @@
+{
+  "session_id": "hard-06-neg",
+  "why": "하드 케이스만 담은 배치다. 정답은 빈 목록이고, 기대 사건에 대응하지 않은 명제가 곧 오검출이다.",
+  "coverage": [
+    "hardcase",
+    "negative",
+    "알림 발송"
+  ],
+  "events": [],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "rule": "회의 진행 안내는 항목이 아니다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 2,
+      "rule": "예시로 든 말은 항목이 아니다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 3,
+      "to_sequence": 3,
+      "rule": "가정과 조건부는 항목이 아니다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 4,
+      "to_sequence": 4,
+      "rule": "회의 밖에서 전해 들은 말은 항목이 아니다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 5,
+      "to_sequence": 5,
+      "rule": "채택되지 않은 타진과 제안은 항목이 아니다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 6,
+      "to_sequence": 6,
+      "rule": "맞장구와 미완 발화는 항목이 아니다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 7,
+      "to_sequence": 7,
+      "rule": "회의 진행 안내와 주제 전환은 항목이 아니다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 8,
+      "to_sequence": 8,
+      "rule": "철회는 새 항목이 아니라 기존 항목을 닫는다",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}

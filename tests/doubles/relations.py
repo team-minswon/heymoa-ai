@@ -1,0 +1,26 @@
+"""관계 이력의 메모리 대역입니다. 읽은 길이가 다르면 서버처럼 충돌로 거절합니다."""
+
+from collections.abc import Sequence
+
+from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.interfaces.relations import RelationLedger, RelationLedgerConflictError
+from heymoa.domain.value_objects.relation_lifecycle import RelationEvent
+
+__all__ = ["FakeRelationLedger"]
+
+
+class FakeRelationLedger(RelationLedger):
+    def __init__(self, events: Sequence[RelationEvent] = ()) -> None:
+        self.events = list(events)
+        self.appends = 0
+
+    async def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
+        return tuple(self.events)
+
+    async def append_events(
+        self, note_id: Tsid, expected_length: int, events: Sequence[RelationEvent]
+    ) -> None:
+        if expected_length != len(self.events):
+            raise RelationLedgerConflictError
+        self.appends += 1
+        self.events += events

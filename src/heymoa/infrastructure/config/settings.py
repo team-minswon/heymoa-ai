@@ -11,7 +11,7 @@
 import os
 from pathlib import Path
 
-from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
 from heymoa.infrastructure.config.aws_secrets import AwsSecretsSource
@@ -64,17 +64,15 @@ class EnvSettings(BaseSettings):
 
 
 class DatabaseSettings(EnvSettings):
+    """접속·대기·TCP 설정입니다. 풀 크기와 lane 별 몫은 정책(`DatabasePolicy`)이 갖습니다."""
+
     url: str = Field(
         default=DEFAULT_DATABASE_URL,
         alias="DATABASE_URL",
         description="psycopg3는 같은 URL로 동기·비동기를 처리해서 Alembic과 앱이 하나를 공유합니다.",
     )
     echo: bool = Field(default=False, alias="DB_ECHO")
-    pool_size: int = Field(default=5, gt=0, alias="DB_POOL_SIZE")
-    max_overflow: int = Field(default=10, ge=0, alias="DB_MAX_OVERFLOW")
     pool_timeout_seconds: float = Field(default=30, gt=0, alias="DB_POOL_TIMEOUT_SECONDS")
-    checkpoint_pool_min_size: int = Field(default=4, ge=0, alias="DB_CHECKPOINT_POOL_MIN_SIZE")
-    checkpoint_pool_max_size: int = Field(default=4, gt=0, alias="DB_CHECKPOINT_POOL_MAX_SIZE")
     checkpoint_pool_timeout_seconds: float = Field(
         default=30, gt=0, alias="DB_CHECKPOINT_POOL_TIMEOUT_SECONDS"
     )
@@ -91,17 +89,6 @@ class DatabaseSettings(EnvSettings):
     checkpoint_tcp_user_timeout_ms: int = Field(
         default=10_000, ge=0, alias="DB_CHECKPOINT_TCP_USER_TIMEOUT_MS"
     )
-
-    @model_validator(mode="after")
-    def _require_pool_range(self) -> "DatabaseSettings":
-        if self.checkpoint_pool_min_size > self.checkpoint_pool_max_size:
-            raise ValueError("checkpoint 풀의 최소 크기는 최대 크기를 넘을 수 없습니다")
-        return self
-
-    @property
-    def capacity(self) -> int:
-        """일반 DB 풀이 한 프로세스에서 제공하는 최대 연결 수입니다."""
-        return self.pool_size + self.max_overflow
 
 
 class LlmSettings(EnvSettings):
@@ -176,6 +163,13 @@ class RuntimeSettings(EnvSettings):
     `BLOCKED_CONTRACT` 로 서고, 회의 목록 응답이면 그 tick 이 통째로 멈춰 모든 회의가
     한 주기를 건너뜁니다."""
 
+    live_relations_enabled: bool = Field(default=False, alias="LIVE_RELATIONS_ENABLED")
+    """실시간 lane 이 명제 사이 관계를 제안하는가입니다.
+
+    **server 관계 사건 계약이 확정되기 전이라 기본은 꺼짐입니다.** 켜면 cycle 마다 판정
+    호출이 하나 더 늘고, 관계 사건이 server 이력에 쌓입니다.
+    """
+
     policy_manifest_path: Path | None = Field(default=None, alias="POLICY_MANIFEST_PATH")
     """정책 manifest 를 다른 파일로 바꿉니다. 비면 이미지에 담긴 것으로 돕니다.
 
@@ -210,15 +204,6 @@ class RuntimeSettings(EnvSettings):
 
     analysis_queue_name: str = Field(default="heymoa-meeting-analysis", alias="ANALYSIS_QUEUE_NAME")
     """server 설정의 회의 분석 큐와 같은 값입니다."""
-
-    candidate_feed_interval_seconds: float = Field(
-        default=5.0, gt=0, alias="CANDIDATE_FEED_INTERVAL_SECONDS"
-    )
-    """후보 피드를 얼마나 자주 소비하나입니다.
-
-    **dispatch 주기(1초)보다 깁니다.** 후보 색인이 한두 cycle 늦는 것은 신선도 판정이
-    받아내고, 짧게 잡으면 회의 수만큼 server 왕복이 그대로 늡니다. 신선도 제외 건수가
-    상시로 뜨면 이 값을 내립니다."""
 
 
 class ObservabilitySettings(EnvSettings):

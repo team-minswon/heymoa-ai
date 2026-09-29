@@ -1,0 +1,151 @@
+{
+ "dataset": "general-live-ko",
+ "meeting_type": "synthetic_product",
+ "participants": [
+  "나린",
+  "호람",
+  "슬아"
+ ],
+ "session_id": "gen-deploy",
+ "speaker_state": "NAMED",
+ "utterances": [
+  {
+   "sequence": 1,
+   "speaker": "나린",
+   "text": "배포 파이프라인 보겠습니다.",
+   "finalized_after_ms": 3000
+  },
+  {
+   "sequence": 2,
+   "speaker": "호람",
+   "text": "네.",
+   "finalized_after_ms": 6000
+  },
+  {
+   "sequence": 3,
+   "speaker": "슬아",
+   "text": "네.",
+   "finalized_after_ms": 9000
+  },
+  {
+   "sequence": 4,
+   "speaker": "호람",
+   "text": "빌드가 평균 18분인데 그중 11분이 테스트입니다. 테스트가 전부 직렬로 돌고 있어서 그렇습니다.",
+   "finalized_after_ms": 12000
+  },
+  {
+   "sequence": 5,
+   "speaker": "나린",
+   "text": "병렬로 못 돌리나요?",
+   "finalized_after_ms": 15000
+  },
+  {
+   "sequence": 6,
+   "speaker": "호람",
+   "text": "통합 테스트가 같은 DB를 씁니다.",
+   "finalized_after_ms": 18000
+  },
+  {
+   "sequence": 7,
+   "speaker": "슬아",
+   "text": "아 그러면 같이 못 돌죠.",
+   "finalized_after_ms": 21000
+  },
+  {
+   "sequence": 8,
+   "speaker": "호람",
+   "text": "단위 테스트만 따로 빼면 4분 정도 줄일 수 있습니다. 통합은 그대로 두고요.",
+   "finalized_after_ms": 24000
+  },
+  {
+   "sequence": 9,
+   "speaker": "나린",
+   "text": "4분이면 괜찮네요.",
+   "finalized_after_ms": 27000
+  },
+  {
+   "sequence": 10,
+   "speaker": "슬아",
+   "text": "지금 하루에 배포가 몇 번이죠?",
+   "finalized_after_ms": 30000
+  },
+  {
+   "sequence": 11,
+   "speaker": "나린",
+   "text": "여섯 번쯤입니다.",
+   "finalized_after_ms": 33000
+  },
+  {
+   "sequence": 12,
+   "speaker": "슬아",
+   "text": "그럼 하루 24분이네요.",
+   "finalized_after_ms": 36000
+  },
+  {
+   "sequence": 13,
+   "speaker": "나린",
+   "text": "단위 테스트를 병렬로 빼는 걸로 확정합니다.",
+   "finalized_after_ms": 39000
+  },
+  {
+   "sequence": 14,
+   "speaker": "호람",
+   "text": "금요일까지 제가 마무리하겠습니다.",
+   "finalized_after_ms": 42000
+  },
+  {
+   "sequence": 15,
+   "speaker": "슬아",
+   "text": "네. 제가 저번에 통합 테스트를 나누자는 걸로 얘기했다가 DB 때문에 접었던 적이 있습니다.",
+   "finalized_after_ms": 45000
+  },
+  {
+   "sequence": 16,
+   "speaker": "호람",
+   "text": "빌드 캐시는 한 달 썼습니다. 적중하면 빌드가 18분에서 9분으로 줄었습니다.",
+   "finalized_after_ms": 48000
+  },
+  {
+   "sequence": 17,
+   "speaker": "나린",
+   "text": "절반이네요. 제가 예전에 캐시를 걷어내자는 걸로 말한 적이 있는데 안 걷길 잘했습니다.",
+   "finalized_after_ms": 51000
+  },
+  {
+   "sequence": 18,
+   "speaker": "슬아",
+   "text": "적중률은요?",
+   "finalized_after_ms": 54000
+  },
+  {
+   "sequence": 19,
+   "speaker": "호람",
+   "text": "63%입니다.",
+   "finalized_after_ms": 57000
+  },
+  {
+   "sequence": 20,
+   "speaker": "슬아",
+   "text": "의존성이 자주 바뀌어서 그럴 겁니다. 잠금 파일을 건드리면 캐시가 통째로 날아가는 구조라서요.",
+   "finalized_after_ms": 60000
+  },
+  {
+   "sequence": 21,
+   "speaker": "나린",
+   "text": "그건 다음에 보죠.",
+   "finalized_after_ms": 63000
+  },
+  {
+   "sequence": 22,
+   "speaker": "호람",
+   "text": "네.",
+   "finalized_after_ms": 66000
+  },
+  {
+   "sequence": 23,
+   "speaker": "나린",
+   "text": "여기까지입니다.",
+   "finalized_after_ms": 69000
+  }
+ ]
+}

@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 from heymoa.application.dto.live import ClassificationResult, LiveSnapshot
 from heymoa.application.dto.live.dispatch import (
     ApplyResult,
@@ -73,6 +75,14 @@ class FakeLiveRuns(LiveRuns):
         if self.snapshot_result is None:
             raise AssertionError("snapshot 결과를 넣어야 합니다")
         return self.snapshot_result
+
+    async def load_batch_snapshot(
+        self, note_id: Tsid, *, from_sequence: int, to_sequence: int
+    ) -> LiveSnapshot:
+        snapshot = await self.load_snapshot(
+            note_id, from_sequence=from_sequence, to_sequence=to_sequence
+        )
+        return replace(snapshot, window=(), context_from_sequence=None)
 
     async def apply_run(self, note_id: Tsid, *, run_key: str, payload: bytes) -> ApplyResult:
         if self.apply_result is None:

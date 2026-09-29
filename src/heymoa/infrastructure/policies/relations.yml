@@ -1,0 +1,167 @@
+# 회의 안 관계의 종류·끝점·질문 문장·끝점 변화 반응·겹침 정책·후보 상한입니다.
+#
+# 관계를 더하거나 문장·반응을 바꿀 때 코드는 고치지 않습니다. 관계 종류는 server 계약의 값이기도
+# 해서 이 파일만 바꾸면 계약 대조 테스트가 막습니다. 근거는 PRO-48 PRD "관계의 생성과 생애주기"이고,
+# 합성 측정은 APP-600 `relation-pilot-report.md`에 있습니다. definition·counter_example 은 APP-601
+# `meeting_relation_candidate.py` @ 8598507c 의 문장 그대로입니다.
+
+# 순서가 곧 조립기가 묻는 순서입니다. priority 는 판정 순서이고 겹침 처리와는 관계없습니다.
+relations:
+  SUPPORTS:
+    field: supports
+    priority: 6
+    sources: [INSIGHT, STATUS_REPORT, ISSUE]
+    targets: [DECISION, INSIGHT]
+    max_targets: 2
+    definition: 출발 명제가 도착 명제를 믿거나 채택할 이유를 제공합니다.
+    counter_example: 같은 대상을 언급하거나 단순히 찬성한 말은 근거가 아닙니다.
+    question: 이 명제가 채택하거나 믿을 이유가 되어 주는 결정·인사이트는 무엇입니까?
+    holds: 수치·관찰·사례가 그 결정이나 주장을 택할 이유로 쓰입니다.
+    not_holds: 같은 대상을 말하거나 찬성만 한 경우는 아닙니다.
+
+  CHALLENGES:
+    field: challenges
+    priority: 4
+    sources: [INSIGHT, ISSUE]
+    targets: [DECISION, INSIGHT, STATUS_REPORT]
+    max_targets: 2
+    definition: 출발 명제가 도착 명제의 사실성이나 적용 가능성에 반대 근거를 제시합니다.
+    counter_example: 함께 성립 가능한 다른 관점이나 선호 차이는 반대 근거가 아닙니다.
+    question: 이 명제가 사실성이나 적용 가능성에 반대 근거를 대는 결정·인사이트·현황은 무엇입니까?
+    holds: 위험·반례·부작용·다른 원인이 그 결정이나 주장을 약하게 만듭니다.
+    not_holds: 둘 다 성립할 수 있는 다른 관점이나 선호 차이는 아닙니다.
+
+  EXPLAINS:
+    field: explains
+    priority: 5
+    sources: [INSIGHT]
+    targets: [ISSUE, QUESTION, STATUS_REPORT]
+    max_targets: 2
+    definition: 출발 명제가 도착 사건이나 상태가 발생한 원인 또는 이유를 설명합니다.
+    counter_example: 해결 행동, 추가 예시, 시간상 선행만으로는 원인 설명이 아닙니다.
+    question: 이 명제가 원인이나 이유를 설명하는 이슈·질문·현황은 무엇입니까?
+    holds: 이 명제가 사실이면 그 문제나 상태가 왜 생겼는지 설명됩니다.
+    not_holds: 해결 방법, 추가 예시, 먼저 일어났다는 사실만으로는 아닙니다.
+
+  ADDRESSES:
+    field: addresses
+    priority: 3
+    sources: [DECISION, ACTION_ITEM, INSIGHT]
+    targets: [ISSUE, QUESTION]
+    max_targets: 2
+    definition: 출발 명제가 도착 문제나 질문에 대한 대응, 결정, 행동 또는 답을 제시합니다.
+    counter_example: 원인 설명이나 같은 주제 언급은 대응이 아니며 대상을 자동으로 닫지 않습니다.
+    question: 이 명제가 대응하거나 답하는 이슈·질문은 무엇입니까?
+    holds: 문제의 원인을 없애거나 증상을 막거나 질문에 답합니다. 원인 설명을 거쳐 이어져도 됩니다.
+    not_holds: 원인만 설명하거나 같은 주제를 언급한 경우는 아닙니다. 대응이 있어도 이슈를 닫지 않습니다.
+
+  IMPLEMENTS:
+    field: implements
+    priority: 1
+    sources: [ACTION_ITEM]
+    targets: [DECISION]
+    max_targets: 1
+    definition: 출발 할 일이 도착 결정을 실제로 수행합니다.
+    counter_example: 조사 작업이나 같은 주제의 별도 작업은 결정 실행이 아닙니다.
+    question: 이 할 일이 실제로 수행하는 결정은 무엇입니까?
+    holds: 결정한 내용을 행동으로 옮기는 할 일입니다.
+    not_holds: 같은 주제의 별도 작업이나 조사 작업은 아닙니다.
+
+  DETAILS:
+    field: details
+    priority: 8
+    sources: [DECISION, ACTION_ITEM, ISSUE, STATUS_REPORT, INSIGHT]
+    targets: [DECISION, ACTION_ITEM, ISSUE, STATUS_REPORT, INSIGHT]
+    same_kind_only: true
+    max_targets: 1
+    definition: 출발 명제가 도착 명제의 한 부분을 더 좁혀 말합니다. 접을 때 출발이 도착 아래로 들어갑니다.
+    counter_example: 같은 주제의 별개 사실이나 뒤이은 다른 결정은 구체화가 아닙니다. 근거를 대는 것도 아닙니다.
+    question: 이 명제가 더 좁혀 말하고 있는 상위 명제는 무엇입니까?
+    holds: 상위 명제가 정한 범위 안에서 그중 한 부분을 구체적으로 정하거나 알립니다. 상위를 지우면 이 명제만으로는 뜻이 덜 섭니다.
+    not_holds: 상위와 나란한 별개 항목이거나, 상위를 받치는 근거이거나, 상위를 수행하는 할 일이면 아닙니다.
+
+  BELONGS_TO:
+    field: belongs_to
+    priority: 7
+    sources: [DECISION, ACTION_ITEM, ISSUE, STATUS_REPORT, INSIGHT, QUESTION]
+    targets: [AGENDA]
+    max_targets: 1
+    definition: 출발 명제가 도착 안건에서 다뤄진 내용입니다.
+    counter_example: 같은 낱말이 나왔을 뿐 다른 주제를 다루면 그 안건의 내용이 아닙니다.
+    question: 이 명제가 다뤄진 안건은 무엇입니까?
+    holds: 그 안건을 논의하다 나온 내용입니다. 안건이 묻는 것에 답하거나 그 범위 안의 결정·문제·진행입니다.
+    not_holds: 같은 제품이나 사람을 언급했을 뿐 그 안건의 논의가 아니면 아닙니다.
+
+  UPDATES:
+    field: updates
+    priority: 2
+    sources: [STATUS_REPORT]
+    targets: [DECISION, ACTION_ITEM, ISSUE]
+    max_targets: 2
+    definition: 출발 현황이 도착 결정, 문제 또는 할 일의 최신 진행이나 결과를 알립니다.
+    counter_example: 실행 계획이나 별개 상태 보고는 갱신이 아니며 대상을 자동 완료하지 않습니다.
+    question: 이 현황이 최신 진행이나 결과를 알리는 결정·할 일·이슈는 무엇입니까?
+    holds: 그 대상이 지금 어디까지 왔는지, 결과가 어땠는지를 알립니다.
+    not_holds: 앞으로의 계획이나 대상과 별개인 상태 보고는 아닙니다. 완료를 알려도 대상을 닫지 않습니다.
+
+# 한 쌍에 관계가 둘 이상 나왔을 때입니다. kinds 집합이 같고 도착 종류가 target_kinds 에 들면 적용합니다.
+# target_kinds 를 비우면 모든 도착 종류입니다. PREFER 의 근거는 관계 정의의 반례 문장이어야 합니다.
+pair_policies:
+  - kinds: [SUPPORTS, UPDATES]
+    target_kinds: [DECISION]
+    resolution: COEXIST
+  - kinds: [EXPLAINS, ADDRESSES]
+    target_kinds: [ISSUE]
+    resolution: PREFER
+    keep: EXPLAINS
+  - kinds: [EXPLAINS, ADDRESSES]
+    target_kinds: [QUESTION]
+    resolution: COEXIST
+  - kinds: [CHALLENGES, EXPLAINS]
+    target_kinds: [STATUS_REPORT]
+    resolution: COEXIST
+  - kinds: [SUPPORTS, CHALLENGES]
+    target_kinds: []
+    resolution: REVIEW
+default_pair_resolution: REVIEW
+
+# 끝점 명제의 변화 → 그 명제에 직접 걸린 관계의 반응입니다. 이웃의 이웃으로는 번지지 않습니다.
+reactions:
+  AMEND: KEEP
+  REAFFIRM: KEEP
+  RESOLVE: KEEP
+  CORRECT: REJUDGE
+  USER_EDIT: REJUDGE
+  SUPERSEDED: REJUDGE
+  RETRACT: INVALIDATE
+  DELETE: INVALIDATE
+  KIND_CHANGE: REVALIDATE
+  MERGE: REPOINT
+
+# 새 관계가 이 종류로 결정을 가리키면 그 결정의 다른 관계를 재확인합니다. 반박(CHALLENGES)을 두면
+# 반박이 달린 결정의 관계가 전부 재확인으로 빠져 감독이 거짓 결손을 낼 수 있어 비워 둡니다
+# (PRO-48 열린 결정 "다른 명제에 의한 대체를 무엇으로 알아챌까").
+supersession_kinds: []
+
+# 감독·요약이 읽는 상태입니다. 재확인 필요 표시가 켜진 관계는 이 목록과 관계없이 읽지 않습니다.
+readable_statuses: [PROPOSED, APPROVED]
+
+# 한 cycle에 관계를 묻는 새 명제 수입니다. 보통은 직전 배치가 세운 명제 몇 개라 걸리지 않고,
+# 판정이 밀렸거나 진행 중인 회의에 처음 켰을 때 밀린 명제를 cycle마다 나눠 묻는 선입니다.
+max_arrivals: 8
+# 같은 분석 묶음·같은 안건 구간 전부에 검색 상위 retrieval_candidates 를 더하고, 전체를 max_candidates 로 자릅니다.
+# 검색 상위는 분류 선별과 같은 색인·같은 가중치(live.yml 의 retrieval)로 도착마다 고릅니다.
+max_candidates: 30
+retrieval_candidates: 8
+# 질문 하나에 보여 주는 후보 수입니다. 출력 스키마 enum 상한이라 바꾸면 캐시 prefix 가 갈립니다.
+max_candidates_per_question: 6
+# 모든 질문의 후보가 비면 모델을 부르지 않습니다.
+skip_when_no_candidates: true
+context_lines: 3
+# 후보에 걸린 기존 관계를 프롬프트에 한 줄로 보여 줄지입니다. 저장된 관계를 판정 입력으로 되먹이는
+# 셈이라, 판정 정확도를 사람 라벨로 확인하기 전까지 끕니다(PRO-48 안 하는 것).
+show_graph_path: false
+
+# 관계 판정자입니다. jev 는 판정자 스위치가 켜져 있을 때만 서고, 꺼져 있으면 llm 으로 물러섭니다.
+judge: jev
+judge_threshold: 0.3
