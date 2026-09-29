@@ -6,6 +6,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from heymoa.application.interfaces.live.errors import LiveContextError, LiveRetryableError
+from heymoa.application.services.failure_sites import failure_where
 
 __all__ = ["FailureStreaks", "RepeatedFailureLog", "level_by_transience"]
 
@@ -135,11 +136,12 @@ class RepeatedFailureLog:
         suffix = "" if failing is None else f" failing_seconds={failing:.0f}"
         self._logger.log(
             line.level,
-            "%s: error_type=%s cause=%s%s",
+            "%s: error_type=%s cause=%s%s %s",
             self._message,
             type(error).__name__,
             _describe_cause(error),
             suffix,
+            failure_where(error),
             extra=extra,
         )
 

@@ -20,6 +20,7 @@ from typing import Any, Literal
 import anyio
 from anyio.abc import TaskGroup, TaskStatus
 
+from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.limited_single_flight import LimitedSingleFlight
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
 
@@ -162,9 +163,10 @@ class SqsConsumer:
             )
         except Exception as error:  # noqa: BLE001 — 못 돌리면 가시성 만료 뒤에 다시 옵니다
             logger.warning(
-                "큐 메시지를 곧바로 되돌리지 못했습니다: message_id=%s error_type=%s",
+                "큐 메시지를 곧바로 되돌리지 못했습니다: message_id=%s error_type=%s %s",
                 message.get("MessageId"),
                 type(error).__name__,
+                failure_where(error),
             )
             self._report_message("return_failed", reason)
             return
@@ -185,9 +187,10 @@ class SqsConsumer:
             payload = envelope["payload"]
         except (ValueError, KeyError, TypeError) as error:
             logger.warning(
-                "큐 메시지 봉투를 못 읽어 남깁니다: message_id=%s error_type=%s",
+                "큐 메시지 봉투를 못 읽어 남깁니다: message_id=%s error_type=%s %s",
                 message_id,
                 type(error).__name__,
+                failure_where(error),
             )
             return "unreadable"
         handler = (handlers or self._handlers).get(event_type)
@@ -202,10 +205,11 @@ class SqsConsumer:
             done = await handler(payload)
         except Exception as error:  # noqa: BLE001 — 남겨 두면 재배달되고 끝내 DLQ 로 갑니다
             logger.warning(
-                "큐 메시지 처리에 실패해 남깁니다: event_type=%s event_id=%s error_type=%s",
+                "큐 메시지 처리에 실패해 남깁니다: event_type=%s event_id=%s error_type=%s %s",
                 event_type,
                 envelope.get("eventId"),
                 type(error).__name__,
+                failure_where(error),
             )
             return "failed"
         if done is False:
@@ -229,9 +233,10 @@ class SqsConsumer:
             )
         except Exception as error:  # noqa: BLE001
             logger.warning(
-                "처리한 큐 메시지를 못 지웠습니다: message_id=%s error_type=%s",
+                "처리한 큐 메시지를 못 지웠습니다: message_id=%s error_type=%s %s",
                 message.get("MessageId"),
                 type(error).__name__,
+                failure_where(error),
             )
             self._report_message("delete_failed", reason)
             return
@@ -257,9 +262,10 @@ class SqsConsumer:
         self._failing = error_type
         logger.log(
             level,
-            "큐 수신에 실패했습니다: queue=%s error_type=%s",
+            "큐 수신에 실패했습니다: queue=%s error_type=%s %s",
             self._queue_name,
             error_type,
+            failure_where(error),
         )
         failing = now - self._failing_since
         if failing >= ALERT_AFTER_SECONDS and not self._alerted:
@@ -492,9 +498,10 @@ class AnalysisQueueConsumer(SqsConsumer):
                 )
             except Exception as error:  # noqa: BLE001
                 logger.warning(
-                    "큐 메시지 가시성을 못 늘렸습니다: message_id=%s error_type=%s",
+                    "큐 메시지 가시성을 못 늘렸습니다: message_id=%s error_type=%s %s",
                     message.get("MessageId"),
                     type(error).__name__,
+                    failure_where(error),
                 )
 
 

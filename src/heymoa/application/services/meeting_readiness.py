@@ -8,6 +8,7 @@ from heymoa.application.dto.meeting_analysis.progress import AnalysisProgress
 from heymoa.application.dto.meeting_analysis.result import RegionFailure
 from heymoa.application.interfaces.meeting_analysis import MeetingAnalysisProgress
 from heymoa.application.policies.meeting_analysis import ReadinessWaitPolicy
+from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.value_objects.live_dispatch import (
     ApplyStatus,
     AttemptStatus,
@@ -54,9 +55,10 @@ class MeetingReadinessCheck:
             history = await self._progress.load_progress(inputs.note_id)
         except Exception as error:
             logger.warning(
-                "회의 분석 진행 조회 실패: note_id=%s error=%s",
+                "회의 분석 진행 조회 실패: note_id=%s error=%s %s",
                 inputs.note_id,
                 type(error).__name__,
+                failure_where(error),
             )
             return RegionFailure("PROGRESS_READ_FAILED", "AI 진행 이력을 읽지 못했습니다.")
         return assess_readiness(inputs, history)

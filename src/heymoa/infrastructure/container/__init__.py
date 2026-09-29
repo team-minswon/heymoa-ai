@@ -24,6 +24,7 @@ from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.turn_stream import TurnStream
 from heymoa.application.policies.callback import TrustedOrigins
 from heymoa.application.services.chat_message import ChatMessageService
+from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.limited_single_flight import LimitedSingleFlight
 from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.application.services.project_execution import ProjectExecution
@@ -351,8 +352,9 @@ async def _stop_background(*tasks: asyncio.Task[None] | None) -> None:
             pass
         except Exception as error:  # noqa: BLE001 — 죽은 순간 `report_task_exit` 가 이미 ERROR 로 남겼습니다
             logger.debug(
-                "background task 종료를 회수했습니다: error_type=%s",
+                "background task 종료를 회수했습니다: error_type=%s %s",
                 type(error).__name__,
+                failure_where(error),
             )
 
 

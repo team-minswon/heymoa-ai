@@ -3,6 +3,8 @@
 import asyncio
 import logging
 
+from heymoa.application.services.failure_sites import failure_where
+
 __all__ = ["report_task_exit"]
 
 logger = logging.getLogger(__name__)
@@ -18,4 +20,9 @@ def report_task_exit(task: "asyncio.Task[object]") -> None:
     if error is None:
         logger.warning("백그라운드 작업이 스스로 끝났습니다: task=%s", name)
         return
-    logger.error("백그라운드 작업이 죽었습니다: task=%s error_type=%s", name, type(error).__name__)
+    logger.error(
+        "백그라운드 작업이 죽었습니다: task=%s error_type=%s %s",
+        name,
+        type(error).__name__,
+        failure_where(error),
+    )

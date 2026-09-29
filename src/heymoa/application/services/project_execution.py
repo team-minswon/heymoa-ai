@@ -28,6 +28,7 @@ from heymoa.application.interfaces.project_analysis import (
     ProjectResultNotifier,
     ProjectRuns,
 )
+from heymoa.application.services.failure_sites import failure_where
 
 __all__ = ["ProjectExecution"]
 
@@ -186,7 +187,11 @@ class ProjectExecution:
                 try:
                     self._report_stage(report)
                 except Exception as error:
-                    logger.debug("프로젝트 분석 관측 실패: error_type=%s", type(error).__name__)
+                    logger.debug(
+                        "프로젝트 분석 관측 실패: error_type=%s %s",
+                        type(error).__name__,
+                        failure_where(error),
+                    )
 
     def _job(self, request: ProjectAnalysisRequest) -> ProjectAnalysisJob:
         return ProjectAnalysisJob(request, self._identifier(), self._input_version(request.inputs))

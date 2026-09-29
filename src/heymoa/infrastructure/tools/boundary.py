@@ -49,8 +49,13 @@ def external_tool(name: str, *, writes_allowed: bool = True) -> Callable[[ToolBo
                 return await body(*args, **kwargs)
             except FailureError as exc:
                 return failed_with(str(exc))
-            except (TypeError, AttributeError, LookupError):
-                logger.exception("외부 도구 응답을 읽지 못했습니다: tool=%s", name)
+            except (TypeError, AttributeError, LookupError) as error:
+                logger.error(
+                    "외부 도구 응답을 읽지 못했습니다: tool=%s error_type=%s %s",
+                    name,
+                    type(error).__name__,
+                    failure_where(error),
+                )
                 return failed_with(MALFORMED)
             except Exception as error:
                 _report_unexpected(name, error)

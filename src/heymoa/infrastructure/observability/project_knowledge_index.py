@@ -15,6 +15,7 @@ from heymoa.application.interfaces.project_knowledge_index import (
     KnowledgeAxes,
     ProjectKnowledgeIndex,
 )
+from heymoa.application.services.failure_sites import failure_where
 
 __all__ = ["KnowledgeIndexObserver", "KnowledgeIndexRecorder", "MeasuredProjectKnowledgeIndex"]
 
@@ -101,4 +102,8 @@ class MeasuredProjectKnowledgeIndex:
             try:
                 self._recorder.record(operation, outcome, error_type, elapsed_ms)
             except Exception as error:
-                logger.debug("프로젝트 지식 색인 관측 실패: error_type=%s", type(error).__name__)
+                logger.debug(
+                    "프로젝트 지식 색인 관측 실패: error_type=%s %s",
+                    type(error).__name__,
+                    failure_where(error),
+                )

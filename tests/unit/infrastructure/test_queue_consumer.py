@@ -7,6 +7,7 @@
 import asyncio
 import json
 import logging
+import re
 import threading
 from collections.abc import Mapping
 from typing import Any
@@ -111,6 +112,15 @@ async def test_처리가_실패하면_지우지_않아_재배달됩니다(caplog
     assert "RuntimeError" in caplog.text
 
 
+async def test_처리_실패는_난_자리를_남기고_메시지는_싣지_않습니다(caplog: Any) -> None:
+    client = FakeSqs(_body("NOTE_DELETED"))
+
+    with caplog.at_level(logging.WARNING):
+        await _consumer(client, NOTE_DELETED=Recorder(RuntimeError("회의 본문"))).poll(URL)
+
+    assert re.search(r"error_type=RuntimeError where=queue_consumer\._handle:\d+", caplog.text)
+
+
 async def test_모르는_eventType은_WARN_후_지웁니다(caplog: Any) -> None:
     client = FakeSqs(_body("SOMETHING_NEW"))
 
@@ -201,7 +211,11 @@ async def test_받기가_5분_넘게_이어서_실패하면_ERROR_를_한_번_�
     with caplog.at_level(logging.DEBUG):
         await consumer.run()
 
-    loud = [(r.levelno, r.getMessage()) for r in caplog.records if r.levelno >= logging.INFO]
+    loud = [
+        (r.levelno, r.getMessage().split(" where=")[0])
+        for r in caplog.records
+        if r.levelno >= logging.INFO
+    ]
     assert loud == [
         (logging.WARNING, "큐 수신에 실패했습니다: queue=heymoa-ai error_type=ConnectionError"),
         (

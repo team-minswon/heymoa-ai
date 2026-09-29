@@ -23,6 +23,7 @@ from heymoa.application.interfaces.meeting_analysis import (
 )
 from heymoa.application.interfaces.meeting_runs import MeetingRuns
 from heymoa.application.interfaces.transcript_search import TranscriptIndexer
+from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.task_groups import unwrap_error
 
 __all__ = ["MeetingExecution"]
@@ -228,8 +229,13 @@ class MeetingExecution:
         try:
             async with asyncio.timeout(self._indexing_timeout):
                 await self._indexing.index_transcript(str(inputs.note_id), inputs.to_transcript())
-        except Exception:  # noqa: BLE001
-            logger.exception("전사를 색인하지 못했습니다: note_id=%s", inputs.note_id)
+        except Exception as error:  # noqa: BLE001
+            logger.error(
+                "전사를 색인하지 못했습니다: note_id=%s error_type=%s %s",
+                inputs.note_id,
+                type(error).__name__,
+                failure_where(error),
+            )
 
     async def _release_after_shutdown(self, run_id: Tsid) -> None:
         """못 되돌리면 다음 수신이 끊긴 실행으로 보고 한 번 다시 돌립니다. 종료를 오래 붙잡지 않습니다."""
@@ -242,9 +248,10 @@ class MeetingExecution:
                 return
             except Exception as error:  # noqa: BLE001
                 logger.warning(
-                    "종료로 끊긴 회의 분석을 접수로 못 되돌렸습니다: run_id=%s error_type=%s",
+                    "종료로 끊긴 회의 분석을 접수로 못 되돌렸습니다: run_id=%s error_type=%s %s",
                     run_id,
                     type(error).__name__,
+                    failure_where(error),
                 )
                 return
         logger.warning("종료로 끊긴 회의 분석을 되돌리다 시간을 넘겼습니다: run_id=%s", run_id)
@@ -264,7 +271,11 @@ class MeetingExecution:
         try:
             self._report_regions(run)
         except Exception as error:
-            logger.debug("회의 분석 영역 관측 실패: error_type=%s", type(error).__name__)
+            logger.debug(
+                "회의 분석 영역 관측 실패: error_type=%s %s",
+                type(error).__name__,
+                failure_where(error),
+            )
 
     async def _load(self, run_id: Tsid) -> MeetingRun:
         run = await self._runs.load(run_id)

@@ -4,6 +4,7 @@ from heymoa.application.dto.project_analysis.job import ProjectAnalysisJob, Proj
 from heymoa.application.dto.project_analysis.summary import ProjectSummary
 from heymoa.application.interfaces.project_analysis import ProjectGenerator
 from heymoa.application.policies.project_analysis import ProjectInputTooLargeError
+from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.project_references import validate_project_summary
 
 __all__ = ["ProjectGeneration"]
@@ -46,11 +47,12 @@ class ProjectGeneration:
         self, job: ProjectAnalysisJob, stage: str, error: Exception, code: str
     ) -> ProjectFailure:
         logger.warning(
-            "프로젝트 분석 실패: run_id=%s purpose=%s stage=%s code=%s error_type=%s",
+            "프로젝트 분석 실패: run_id=%s purpose=%s stage=%s code=%s error_type=%s %s",
             job.run_id,
             job.request.purpose.value,
             stage,
             code,
             type(error).__name__,
+            failure_where(error),
         )
         return ProjectFailure(code, "프로젝트 분석을 완료하지 못했습니다.")

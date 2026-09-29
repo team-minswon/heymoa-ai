@@ -10,6 +10,7 @@ import logging
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from heymoa.application.services.failure_sites import failure_where
 from heymoa.infrastructure.llm.prompts import PromptSource
 
 __all__ = ["DriftReport", "audit", "same_text", "watch"]
@@ -79,5 +80,9 @@ async def watch(source: PromptSource, fallbacks: Mapping[str, str], interval: fl
         await asyncio.sleep(interval)
         try:
             await audit(source, fallbacks)
-        except Exception:
-            logger.warning("프롬프트 대조에 실패했습니다", exc_info=True)
+        except Exception as error:
+            logger.warning(
+                "프롬프트 대조에 실패했습니다: error_type=%s %s",
+                type(error).__name__,
+                failure_where(error),
+            )

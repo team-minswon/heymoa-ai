@@ -17,6 +17,8 @@ from typing import Any, Protocol
 from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
+from heymoa.application.services.failure_sites import failure_where
+
 __all__ = ["EmbeddingSource", "EmbeddingUse", "MeasuredEmbeddings", "UseRecorder"]
 
 
@@ -64,7 +66,11 @@ class EmbeddingUse:
             self._tokens.add(tokens, attributes)
             self._duration.record(elapsed_ms, attributes)
         except Exception as error:  # noqa: BLE001
-            logger.debug("임베딩 지표를 남기지 못했습니다: error_type=%s", type(error).__name__)
+            logger.debug(
+                "임베딩 지표를 남기지 못했습니다: error_type=%s %s",
+                type(error).__name__,
+                failure_where(error),
+            )
 
 
 class MeasuredEmbeddings:

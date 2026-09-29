@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager, contextmanager
 import anyio
 
 from heymoa.application.interfaces.locking import SingleFlight
+from heymoa.application.services.failure_sites import failure_where
 
 __all__ = ["LimitedSingleFlight"]
 
@@ -76,4 +77,8 @@ class LimitedSingleFlight(SingleFlight):
         try:
             self._report_claim(available)
         except Exception as error:
-            logger.debug("분석 실행 한도 관측 실패: error_type=%s", type(error).__name__)
+            logger.debug(
+                "분석 실행 한도 관측 실패: error_type=%s %s",
+                type(error).__name__,
+                failure_where(error),
+            )
