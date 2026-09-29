@@ -17,20 +17,21 @@ flowchart LR
 | 경계 | 무엇을 | 어디 |
 |---|---|---|
 | 외부 호출 어댑터 | 바깥 예외 → 우리 예외. 메시지는 싣지 않고 `__cause__` 로만 잇는다. 이미 우리 예외는 그대로 | `translates` (`application/services/boundaries.py`) |
-| HTTP | 예외 → 상태·코드 표 하나. 라우트는 잡지 않는다 | `_REPLIES` (`presentation/handlers.py`) |
+| HTTP | 예외 → 상태·코드 표 하나. 라우트는 잡지 않는다. 표에 없는 예외는 `INTERNAL` 500(계약의 `ErrorResponse` 모양) | `_REPLIES` · `_reply_unexpected` (`presentation/handlers.py`) |
 | 백그라운드 작업 | 한 항목의 실패 → `Outcome` 결과 값. 루프는 다음 항목으로 | `on_error` (`application/services/boundaries.py`) |
 
 두 데코레이터를 application 에 두는 것은 웹 표면(presentation)이 infrastructure 를 못 보기
 때문이다. 둘 다 프레임워크를 쓰지 않는다.
 
-## `@on_error(skip=…, retry=…)`
+## `@on_error(skip=…, retry=…, key=…)`
 
-넘긴 분류대로 로그 수준과 결과가 정해진다.
+넘긴 분류대로 로그 수준과 결과가 정해진다. `key` 는 인자에서 `note_id=…` 같은 조각을 뽑아
+모든 줄에 붙이고, retry 접기의 단위가 된다.
 
 | 분류 | 로그 | 결과 |
 |---|---|---|
 | `skip` | INFO 한 줄 | `SKIPPED` — 할 일이 아니었다 |
-| `retry` | 이어지는 동안 첫 줄만 WARNING, 성공하면 INFO `회복했습니다 failures=N` | `RETRY` — 다음 주기·재배달이 다시 한다 |
+| `retry` | 항목마다 이어지는 동안 첫 줄만 WARNING, 60초를 넘기면 ERROR 한 번, 성공하면 INFO `회복했습니다 failures=N`. 접는 규칙은 실시간 lane 격리 로그와 같은 `FailureStreaks` | `RETRY` — 다음 주기·재배달이 다시 한다 |
 | 그 밖 | ERROR + `where=`(우리 코드 안쪽 두 프레임) + 스키마 거절이면 `fields=` + 위치마다 첫 번째만 스택 | `FAILED` |
 | 바깥 취소 | 그대로 올린다 | — |
 | 바깥이 아닌 취소 (`current_task().cancelling() == 0`) | 그 밖과 같다 | `FAILED` |
@@ -67,4 +68,6 @@ class DeletedNoteSweepWorker:
 
 우리 예외를 정의하고 `_REPLIES` 에 `예외: _Reply(상태, 코드)` 한 줄을 더한다. 바깥 예외를
 통째로 한 응답으로 읽는 계약(프로젝트 접수의 503)은 라우트에서 `translates({Exception: 우리 예외})`
-로 감싼다.
+로 감싼다. 응답 뒤 백그라운드 실행(`BackgroundTasks`)은 `on_error(key=…)` 를 붙인다.
+
+표에 없는 예외도 Starlette 는 처리기 뒤에 다시 올리므로 uvicorn 이 스택을 한 번 더 찍는다.
