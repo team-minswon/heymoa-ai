@@ -38,9 +38,9 @@ A 와 B 는 파일이 겹치지 않게 나눈다 — A 는 `live_dispatch/`·`pe
 
 | # | 쟁점 | 정한 것 | 근거 | 상태 |
 |---|---|---|---|---|
-| 1 | 겹침 막기 | advisory lock 을 행 임대로. SQL 한 벌(`PgRowLease`)을 진행 행·실행 행·채팅 턴 표가 같이 쓴다 | 부하: 트랜잭션 중 대기 7.54 → 0.61 | 합의 · fencing·연장 주기는 R1 대기 |
+| 1 | 겹침 막기 | advisory lock 을 행 임대로. SQL 한 벌(`PgRowLease`)을 진행 행·실행 행·채팅 턴 표가 같이 쓴다 | 부하: 트랜잭션 중 대기 7.54 → 0.61 · R1: 잡을 때마다 새 토큰(fencing, 결과 쓰기에도 `AND lease_owner=$token`), TTL 60초 + 20초 연장(0행이면 그 단위 취소, DB 오류면 TTL 까지 계속), DB `now()`, `lease_until` 인덱스 없음(HOT) — pg-boss·Oban·procrastinate·Kleppmann | 합의 |
 | 2 | 임대 표 | 테이블마다 칸(0021), 채팅은 작은 표 하나 | 표적 변경(이미 짠 A·B 유지) | 합의 |
-| 3 | 잡혀 있을 때 | 실시간·색인 건너뜀 · 분석 되돌림(결과 값) · 채팅 기한 있는 대기 | 각 lane 의 재시도 주체 | 합의 · 채팅 대기 방식은 R1 대기 |
+| 3 | 잡혀 있을 때 | 실시간·색인 건너뜀 · 분석 되돌림(결과 값) · 채팅 기한 있는 대기 | 각 lane 의 재시도 주체 · 채팅은 200ms→1s 폴링 + 기한, LISTEN/NOTIFY·FIFO 는 두지 않음(연결 점유·커밋 직렬화, 턴 빈도 낮음) | 합의 |
 | 4 | 연결 | lane 별 연결 소스(세마포어) + `UnitOfWork.stage()` 단계당 `AsyncConnection` 하나 | 부하: cycle 당 세션 12~14번, 풀 14 가득 · R3: contextvar 에 `(task, conn)` + token reset, 세마포어는 첫 연결 때 한 번·`asyncio.timeout(pool_timeout)`, 몫 합 ≤ 풀 − 1, commit 실패는 올림, 202 전 commit 은 `Depends(scope="function")` | 합의 |
 | 5 | 체크포인터 | Postgres 유지, 우리 저장기가 풀 모드에서 락 없이 작업마다 연결 하나 · `durability="exit"` · `statement_timeout` | 저장기 락이 전 채팅 직렬화(`aio.py:59,374`) | 검토 중 · R2 대기 |
 | 6 | 주입·캐시 | 만드는 자리는 `container()` 하나, 한 벌이어야 할 것은 한 번 만들고 닫는다. 순수 계산만 `functools.lru_cache` | 임베딩 클라이언트 8벌·판정 httpx 2벌 누수 | 합의 |
