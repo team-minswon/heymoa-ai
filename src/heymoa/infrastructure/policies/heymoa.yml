@@ -36,8 +36,6 @@ live:
   reconciliation_seconds: 1.0
   unit_record_seconds: 1.0
   max_republish_failures: 3
-  # 녹음이 멈춘 회의를 빈 답 뒤 5분(1초 주기) 동안 안 묻습니다. 다시 녹음하면 곧바로 깹니다.
-  max_unlisted_skips: 299
 
 # 전사 색인입니다.
 # 후보 피드를 한 주기에 얼마나 받나입니다.

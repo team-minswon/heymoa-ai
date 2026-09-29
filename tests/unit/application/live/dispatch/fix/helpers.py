@@ -21,7 +21,9 @@ class RecordingSource(LiveSource):
         self.discovery_calls = 0
         self.segment_calls: list[tuple[Tsid, int]] = []
 
-    async def discover_meetings(self) -> tuple[MeetingDiscovery, ...]:
+    async def discover_meetings(
+        self, following: tuple[Tsid, ...] = ()
+    ) -> tuple[MeetingDiscovery, ...]:
         self.discovery_calls += 1
         if self.discovery_error is not None:
             raise self.discovery_error

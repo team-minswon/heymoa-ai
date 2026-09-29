@@ -133,21 +133,20 @@ async def test_저장된_경계와_어긋난_목록은_끝난_회의여도_잠�
     assert repository.progress[NOTE].lane_status is LaneStatus.BLOCKED_CONTRACT
 
 
-async def test_쉬는_중인_목록_밖_회의는_잠그지_않습니다() -> None:
+async def test_목록이_멈췄다고_알려_준_따라가는_회의는_잠그지_않습니다() -> None:
+    """**멈춘 회의가 쌓여도 매초 잠금과 `/transcript` 가 늘지 않습니다.** 목록 한 번이 전부입니다."""
     repository = _Repository(_progress(1, None))
     lock = _Lock()
-    empty = SegmentPage(NOTE, False, None, ())
-    service = _service(
-        source=FakeLiveSource((), {NOTE: empty}),
-        repository=repository,
-        running=lock,
-        clock=_Clock(*[NOW] * 10),
+    stopped = MeetingDiscovery(NOTE, False, 1, None)
+    source = FakeLiveSource(
+        (), {NOTE: SegmentPage(NOTE, False, None, ())}, followed={NOTE: stopped}
     )
+    service = _service(source=source, repository=repository, running=lock)
 
     await service.tick()
     await service.tick()
 
-    assert lock.claimed == [str(NOTE)]
+    assert (lock.claimed, source.segment_calls) == ([], [])
 
 
 async def test_한꺼번에_못_읽으면_거르지_않고_회의마다_잠가서_봅니다() -> None:

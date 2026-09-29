@@ -87,18 +87,11 @@ def _unresolved(status: AttemptStatus) -> PreparedAttempt:
         AttemptStatus.RETRYABLE_FAILURE,
     ],
 )
-@pytest.mark.parametrize(
-    "discovery",
-    [
-        MeetingDiscovery(NOTE, False, 2, None),
-        MeetingDiscovery(NOTE, True, 2, 2),
-        MeetingDiscovery(NOTE, False, 0, None),
-    ],
-)
 async def test_persisted_boundary와_불일치한_discovery는_unresolved보다_먼저_차단합니다(
     status: AttemptStatus,
-    discovery: MeetingDiscovery,
 ) -> None:
+    """「안 끝남」은 낡은 목록일 수 있어 여기 없습니다 — 끝난 경계가 바뀐 것만 회귀입니다."""
+    discovery = MeetingDiscovery(NOTE, True, 2, 2)
     progress = LiveProgress(NOTE, 0, 1)
     attempt = _unresolved(status)
     repository = FakeLiveProgressRepository(progress={NOTE: progress}, attempts={NOTE: attempt})

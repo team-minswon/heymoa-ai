@@ -74,9 +74,12 @@ class HttpLiveClient(LiveSource, LiveRuns):
         """snapshot 요청에 실을 이전 전사의 개수입니다. 넓게 주면 shortlist 와 렌더 입력이
         실제 배포보다 넓어져서, 같은 값으로 재지 않으면 평가가 거짓이 됩니다."""
 
-    async def discover_meetings(self) -> tuple[MeetingDiscovery, ...]:
+    async def discover_meetings(
+        self, following: tuple[Tsid, ...] = ()
+    ) -> tuple[MeetingDiscovery, ...]:
         path = "/internal/v1/notes/transcript-cursors"
-        response = await self._get(path, params=None, failure_type=LiveRetryableError)
+        params = {"noteId": [to_wire_tsid(note_id) for note_id in following]} if following else None
+        response = await self._get(path, params=params, failure_type=LiveRetryableError)
         body = read_success(
             response, path, SuccessResponse[DiscoveryBody], LiveRetryableError, _READ_ERROR_CODES
         ).data
@@ -220,7 +223,7 @@ class HttpLiveClient(LiveSource, LiveRuns):
         self,
         path: str,
         *,
-        params: dict[str, int] | None,
+        params: dict[str, int] | dict[str, list[str]] | None,
         failure_type: type[LiveContextError],
     ) -> httpx.Response:
         try:
