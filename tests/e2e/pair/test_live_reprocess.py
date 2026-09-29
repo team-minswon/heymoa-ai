@@ -20,7 +20,8 @@ from tests.e2e.pair.conftest import SETTLED, flow_status, wait_until
 
 pytestmark = [pytest.mark.e2e, pytest.mark.pair]
 
-PREFIX = "0K9GVJT2V4"
+PREFIX = "0K9GVJT2X4"
+"""다른 짝 파일과 겹치지 않는 회의입니다. 한 세션에서 같은 노트를 다시 심으면 끝난 회의에 발화가 붙습니다."""
 NOTE = f"{PREFIX}N01"
 
 Sql = Callable[[str], str]
@@ -74,10 +75,18 @@ def test_회의가_끝난_뒤_다시_든_구간을_서버가_적용합니다(
 
 
 def test_다시_든_구간이_처리되면_대기_칸이_닫힙니다(
-    pulled: subprocess.CompletedProcess[str], server_sql: Sql, ai_sql: Sql
+    pulled: subprocess.CompletedProcess[str],
+    server_sql: Sql,
+    ai_sql: Sql,
+    ai_exec: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    """닫히지 않으면 대기 칸이 backoff 마다 같은 구간을 또 듭니다."""
+    """닫히지 않으면 대기 칸이 backoff 마다 같은 구간을 또 듭니다.
+
+    처리로 덮인 대기 칸은 다음 확인 때 다시 읽지 않고 닫힙니다. 다음 확인이 backoff 뒤(짝 정책에서 120 초)라
+    명령으로 한 번 더 당겨 지금 확인하게 합니다.
+    """
     wait_until(lambda: server_sql(APPLIED_AFTER_END), lambda s: s == "t")
+    ai_exec("python", "scripts/live_reprocess.py", "--note", NOTE)
 
     seen = wait_until(lambda: ai_sql(WAITING), lambda s: s == "0")
 
