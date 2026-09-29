@@ -230,6 +230,8 @@ class LaneReplay:
     delivery: collections.Counter[str] = field(default_factory=collections.Counter)
     cycle_ms: list[int] = field(default_factory=list)
     model_ms: list[int] = field(default_factory=list)
+    batch_wait_ms: list[int] = field(default_factory=list)
+    """배치가 게이트를 기다린 시간입니다. 재생 시계 기준이라 운영의 발화 간격을 그대로 따릅니다."""
     proposals: int = 0
     open_proposals: int = 0
     batch_lines: list[int] = field(default_factory=list)
@@ -257,6 +259,7 @@ class LaneReplay:
             "delivery": dict(self.delivery),
             "cycleMsSamples": self.cycle_ms,
             "modelMsSamples": self.model_ms,
+            "batchWaitMsSamples": self.batch_wait_ms,
             "proposals": self.proposals,
             "openProposals": self.open_proposals,
             "batchLines": self.batch_lines,
@@ -351,6 +354,8 @@ async def replay_through_lane(
                 report.cycle_ms.append(note.timings.total_ms)
             if note.timings.model_ms is not None:
                 report.model_ms.append(note.timings.model_ms)
+            if note.timings.batch_wait_ms is not None:
+                report.batch_wait_ms.append(note.timings.batch_wait_ms)
             report.screened_answers += note.screened_answers
             report.screened_judge += note.screened_judge
             report.judge_truncated += note.judge_truncated

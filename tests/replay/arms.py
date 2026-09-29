@@ -63,6 +63,14 @@ ARMS: dict[str, dict[str, Any]] = {
     "before": {"gate": (150, 15.0), "answer_rule": False, "judge": False, "relations": "llm"},
     # 도입 후: 게이트 150/30, 답변 규칙 ＋ Jev 필터, 관계는 Jev.
     "after": {"gate": (150, 30.0), "answer_rule": True, "judge": True, "relations": "jev"},
+    # 운영 배포 그대로입니다. 지금 운영(전)과 이번 배포(후) 모두 관계 스위치가 꺼져 있습니다.
+    "deploy-before": {
+        "gate": (150, 15.0),
+        "answer_rule": False,
+        "judge": False,
+        "relations": "off",
+    },
+    "deploy-after": {"gate": (300, 40.0), "answer_rule": True, "judge": True, "relations": "off"},
     # 도입 후에서 거름만 끈 조건입니다. 게이트와 거름의 몫을 가릅니다.
     "after-nofilter": {
         "gate": (150, 30.0),
@@ -274,11 +282,15 @@ async def _run(arm_name: str, limit: int | None, concurrency: int) -> None:
             configured_model_version(spec),
             policies.relations,
         )
-    relations = RelationStage(
-        ledger,
-        FakeLiveProgressRepository(),
-        _MeteredRelations(relation_judge, relation_meter),
-        policies.relations,
+    relations = (
+        None
+        if arm["relations"] == "off"
+        else RelationStage(
+            ledger,
+            FakeLiveProgressRepository(),
+            _MeteredRelations(relation_judge, relation_meter),
+            policies.relations,
+        )
     )
     token_threshold, time_threshold = arm["gate"]
     payloads = [json.loads(line) for line in sys.stdin if line.strip()]
@@ -331,6 +343,8 @@ async def _run(arm_name: str, limit: int | None, concurrency: int) -> None:
                         "errors": item.errors,
                         "inputTokens": item.input_tokens,
                         "outputTokens": item.output_tokens,
+                        "cacheReadTokens": item.cache_read_tokens,
+                        "cacheWriteTokens": item.cache_write_tokens,
                         "msSamples": item.samples,
                     }
                     for call, item in usage.by_call.items()
