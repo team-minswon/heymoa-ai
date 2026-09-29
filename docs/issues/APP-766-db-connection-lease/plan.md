@@ -30,3 +30,19 @@ A 와 B 는 파일이 겹치지 않게 나눈다 — A 는 `live_dispatch/`·`pe
 `container/lanes.py` 의 실시간 조립, B 는 `meeting_*`·`project_analysis*`·`chat_message.py`·
 `limited_single_flight.py`·`container/lanes.py` 의 분석·채팅 조립. `heymoa.yml`·`runtime.py` 는 둘 다 건드리니
 합칠 때 손으로 맞춘다.
+
+## 결정과 합의
+
+조사(R1 임대 · R2 체크포인터 · R3 연결 스코프)와 구현 갈래(A 실시간 · B 분석 · D 연결 소스·스코프 · F 채팅·체크포인터)가
+같은 쟁점을 따로 보고, 어긋나면 근거로 정한다. 끝나면 반대 계열(Codex) 교차 리뷰가 한 번 더 본다.
+
+| # | 쟁점 | 정한 것 | 근거 | 상태 |
+|---|---|---|---|---|
+| 1 | 겹침 막기 | advisory lock 을 행 임대로. SQL 한 벌(`PgRowLease`)을 진행 행·실행 행·채팅 턴 표가 같이 쓴다 | 부하: 트랜잭션 중 대기 7.54 → 0.61 | 합의 · fencing·연장 주기는 R1 대기 |
+| 2 | 임대 표 | 테이블마다 칸(0021), 채팅은 작은 표 하나 | 표적 변경(이미 짠 A·B 유지) | 합의 |
+| 3 | 잡혀 있을 때 | 실시간·색인 건너뜀 · 분석 되돌림(결과 값) · 채팅 기한 있는 대기 | 각 lane 의 재시도 주체 | 합의 · 채팅 대기 방식은 R1 대기 |
+| 4 | 연결 | lane 별 연결 소스(세마포어) + `UnitOfWork.stage()` 단계당 `AsyncConnection` 하나 | 부하: cycle 당 세션 12~14번, 풀 14 가득 | 합의 · contextvar 규칙은 R3 대기 |
+| 5 | 체크포인터 | Postgres 유지, 우리 저장기가 풀 모드에서 락 없이 작업마다 연결 하나 · `durability="exit"` · `statement_timeout` | 저장기 락이 전 채팅 직렬화(`aio.py:59,374`) | 검토 중 · R2 대기 |
+| 6 | 주입·캐시 | 만드는 자리는 `container()` 하나, 한 벌이어야 할 것은 한 번 만들고 닫는다. 순수 계산만 `functools.lru_cache` | 임베딩 클라이언트 8벌·판정 httpx 2벌 누수 | 합의 |
+| 7 | 오류와 로그 | 새 예외·방어 재검사를 두지 않는다. 결과는 스코프가 한 줄로, 반복은 접는다 | 사용자 원칙, 운영 로그 discovery 398줄 | 합의 |
+| 8 | 이번에 안 하는 것 | 고정 풀(`max_overflow=0`) — `max_connections` 확인 뒤 · 체크포인트 보존 정책 — 사람 결정 | | 보류 |
