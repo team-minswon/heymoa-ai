@@ -17,6 +17,7 @@
 """
 
 import asyncio
+import logging
 
 from heymoa.application.dto.notes import NoteSnapshot
 from heymoa.application.dto.project_knowledge import (
@@ -30,6 +31,7 @@ from heymoa.application.dto.project_knowledge import (
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
 from heymoa.application.policies.chat import RenderingLimits
+from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.chatbot.context.retrievers.base import (
@@ -44,6 +46,8 @@ from heymoa.infrastructure.rendering import notes, project_knowledge
 from heymoa.infrastructure.runtime import AgentContext
 
 __all__ = ["Scoped"]
+
+logger = logging.getLogger(__name__)
 
 
 class Scoped(Retriever):
@@ -68,7 +72,12 @@ class Scoped(Retriever):
         references = context.references
         try:
             found = await context.sources.workspace_notes(turn.workspace_id)
-        except ContextUnavailableError:
+        except ContextUnavailableError as error:
+            logger.debug(
+                "회의록 목록 없이 범위를 싣습니다: code=%s %s",
+                type(error).__name__,
+                failure_where(error),
+            )
             return (
                 notes.scoped(
                     (),
@@ -100,7 +109,12 @@ class Scoped(Retriever):
         for note_id in note_ids:
             try:
                 snapshot = await context.sources.note(note_id)
-            except ContextUnavailableError:
+            except ContextUnavailableError as error:
+                logger.debug(
+                    "범위 회의록을 못 읽어 빼고 싣습니다: code=%s %s",
+                    type(error).__name__,
+                    failure_where(error),
+                )
                 unavailable.append(note_id)
                 continue
             scoped.append(snapshot)
@@ -160,6 +174,13 @@ class Scoped(Retriever):
             )
             return await knowledge.read_items(reader, query)
         except KnowledgeReadError as error:
+            logger.debug(
+                "승인 목록을 못 읽어 실패로 싣습니다: code=%s %s", error.code, failure_where(error)
+            )
             return error.code
-        except ValueError:
-            return KnowledgeReadFailure.INVALID_REQUEST
+        except ValueError as error:
+            code = KnowledgeReadFailure.INVALID_REQUEST
+            logger.debug(
+                "승인 목록 요청을 못 만들어 실패로 싣습니다: code=%s %s", code, failure_where(error)
+            )
+            return code

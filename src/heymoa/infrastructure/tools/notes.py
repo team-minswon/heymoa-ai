@@ -1,5 +1,6 @@
 """노트 읽기 도구. 연동 없이 쓰는 내부 도구라 `credential`이 없습니다."""
 
+import logging
 from collections.abc import Mapping
 from typing import Any
 
@@ -9,6 +10,7 @@ from langchain_core.tools import BaseTool
 from heymoa.application.dto.turn_events import ToolTarget
 from heymoa.application.policies.chat import RenderingLimits
 from heymoa.application.services.chat_references import ChatReferences
+from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.infrastructure.rendering import notes
 from heymoa.infrastructure.runtime import AgentContext
@@ -17,6 +19,8 @@ from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeede
 from heymoa.infrastructure.tools.spec import ToolSpec
 
 __all__ = ["tool_specs"]
+
+logger = logging.getLogger(__name__)
 
 NOT_IN_WORKSPACE = "그 노트는 이 워크스페이스에 없습니다."
 """**권한입니다.** 범위와 달리 이것은 못 넘습니다 -- server 는 호출자의 워크스페이스를 몰라서
@@ -45,7 +49,12 @@ def build_notes_read(deps: ToolDeps, summary_chars: int) -> BaseTool:
         # 경계는 우리가 겁니다. server는 호출자의 워크스페이스를 몰라서 404를 못 냅니다.
         try:
             allowed = await context.sources.workspace_notes(context.turn.workspace_id)
-        except ContextUnavailableError:
+        except ContextUnavailableError as error:
+            logger.debug(
+                "회의록 목록을 못 읽었습니다: code=%s %s",
+                type(error).__name__,
+                failure_where(error),
+            )
             return failed_with(NOTES_UNAVAILABLE)
         if not allowed.allows(note_id):
             return succeeded_with(NOT_IN_WORKSPACE)
@@ -57,7 +66,10 @@ def build_notes_read(deps: ToolDeps, summary_chars: int) -> BaseTool:
         # 새 프레임을 만들지 않습니다.
         try:
             snapshot = await context.sources.note(note_id)
-        except ContextUnavailableError:
+        except ContextUnavailableError as error:
+            logger.debug(
+                "회의록을 못 읽었습니다: code=%s %s", type(error).__name__, failure_where(error)
+            )
             return failed_with(NOTE_UNAVAILABLE)
         context.read_notes[note_id] = snapshot.title
         return succeeded_with(notes.note(snapshot, summary_chars))

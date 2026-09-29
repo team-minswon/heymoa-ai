@@ -6,8 +6,11 @@
 것은 모델이 여전히 넓힐 수 있습니다.
 """
 
+import logging
+
 from heymoa.application.policies.chat import TurnLimits
 from heymoa.application.services.context_sufficiency import coverage
+from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.scoped_search import search_scope_first
 from heymoa.domain.exceptions import DomainError
 from heymoa.infrastructure.agent.chatbot.context.retrievers.base import SEARCHED
@@ -18,6 +21,8 @@ from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
 
 __all__ = ["SEARCH_FAILED", "SEARCHED_HEADING", "Corrective"]
+
+logger = logging.getLogger(__name__)
 
 SEARCHED_HEADING = "# 질문과 맞닿은 전사 (미리 검색했습니다)"
 SEARCH_FAILED = (
@@ -46,7 +51,12 @@ class Corrective(Scoped):
             found = await search_scope_first(
                 self._search, allowed, turn, turn.message, self._correction.search_hits
             )
-        except DomainError:
+        except DomainError as error:
+            logger.debug(
+                "보정 검색을 못 해 실패로 싣습니다: code=%s %s",
+                type(error).__name__,
+                failure_where(error),
+            )
             return SEARCH_FAILED
         by_id = {brief.note_id: brief.title for brief in allowed.notes}
         context.read_notes.update(
