@@ -72,7 +72,13 @@ class LiveLanePolicy(BaseModel):
 
     relation_timeout_seconds: float = Field(gt=0)
     """한 cycle 의 관계 판정 전체의 상한입니다. 도착 명제마다 판정 호출이 하나라 한 호출보다
-    넉넉히 둡니다. 넘으면 끝난 도착의 관계는 남기고, 남은 도착은 다음 cycle 이 잇습니다."""
+    넉넉히 둡니다. 넘으면 끝난 도착의 관계는 남기고, 남은 도착은 다음 cycle 이 잇습니다. 끝난 회의는 색인 작업이
+    `relation_catchup_rounds` 번씩 잇고, 한 번마다 이 상한을 씁니다."""
+
+    relation_catchup_rounds: int = Field(gt=0)
+    """색인 작업이 끝난 회의 하나에 한 주기 동안 관계 단계를 몇 번 돌리나입니다. 한 번에
+    `max_arrivals` 만큼 묻습니다. 다 못 물으면 표시하지 않아 다음 주기가 잇고, 그동안 같은
+    주기의 다른 회의와 임베딩 채우기가 한 번에 `relation_timeout_seconds` 씩 늦어집니다."""
 
     judge_timeout_seconds: float = Field(gt=0)
     """판정(Jev) 호출 하나의 상한입니다. 넘으면 전부 통과·관계 없음이고 lane 은 계속 돕니다."""

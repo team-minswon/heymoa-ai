@@ -171,7 +171,7 @@ async def container(
             ),
         )
         indexer = _start_live_dispatch(
-            resolved.runtime, lambda: live_index(resolved, policy, engine, server)
+            resolved.runtime, lambda: live_index(resolved, policy, engine, server, models)
         )
         yield assembled
     finally:

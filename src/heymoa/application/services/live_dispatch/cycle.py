@@ -316,8 +316,9 @@ class AttemptExecutor:
     ) -> tuple[RelationCounts | None, str | None]:
         """관계 단계를 돌립니다. **실패해도 cycle 은 계속 돕니다** — 원장 적용은 이미 끝났습니다.
 
-        판정에는 `relation_timeout_seconds` 만 쓰고, 남은 도착은 다음 cycle 이 잇습니다. 이력
-        쓰기는 마감 없이 끝까지 갑니다.
+        판정에는 `relation_timeout_seconds` 만 쓰고, 남은 도착은 다음 cycle 이 잇습니다. 끝난
+        회의는 이을 cycle 이 없어 색인 작업(`LiveIndexService`)이 잇습니다. 이력 쓰기는 마감 없이
+        끝까지 갑니다.
 
         Returns:
             관계 단계가 한 일의 수와, 실패했으면 그 예외 유형. 본문이 섞일 수 있어 메시지와

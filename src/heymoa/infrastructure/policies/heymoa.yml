@@ -46,6 +46,8 @@ live:
   model_timeout_seconds: 60.0
   judge_timeout_seconds: 10.0
   relation_timeout_seconds: 30.0
+  # 끝난 회의의 남은 관계 도착을 색인 작업이 한 주기에 몇 번 묻나입니다(한 번에 max_arrivals).
+  relation_catchup_rounds: 2
   # 색인 작업이 한 회의에 한 주기 동안 채우는 임베딩입니다.
   embedding_batch: 64
   embedding_timeout_seconds: 10.0

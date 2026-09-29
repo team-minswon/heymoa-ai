@@ -155,19 +155,31 @@ def live_dispatch(
 
 
 def live_index(
-    settings: Settings, policies: Policies, engine: AsyncEngine, server: httpx.AsyncClient
+    settings: Settings,
+    policies: Policies,
+    engine: AsyncEngine,
+    server: httpx.AsyncClient,
+    models: ModelRegistry,
 ) -> LiveIndexWorker:
-    """실시간 cycle 밖에서 색인을 따라잡는 작업입니다. 서버에는 끝난 회의에만 한 번 묻습니다."""
+    """실시간 cycle 밖에서 색인을 따라잡는 작업입니다. 서버에는 끝난 회의에만 한 번 묻습니다.
+
+    관계 단계는 cycle 과 같은 조립으로 따로 세웁니다. 끝난 회의의 남은 관계 도착을 여기서 묻습니다.
+    """
     session_factory = create_session_factory(engine)
+    progress = PgLiveProgressRepository(session_factory)
     service = LiveIndexService(
         HttpLiveClient(server, policies.live.max_context_segments),
-        PgLiveProgressRepository(session_factory),
+        progress,
         PgProposalIndex(
             session_factory,
             build_embeddings_source(settings, policies),
             policies.indexing.revival_batches,
         ),
+        running=PgSingleFlight(engine),
         lane=policies.lane,
+        relations=_relations(
+            settings, policies, server, progress, models, _judge(settings, policies)
+        ),
     )
     return LiveIndexWorker(
         service, LiveIndexObserver(), interval_seconds=policies.lane.index_interval_seconds

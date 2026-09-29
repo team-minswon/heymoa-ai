@@ -4,6 +4,7 @@ from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
 from heymoa.application.services.live_dispatch.indexing import IndexTickReport
+from heymoa.application.services.relations.stage import RelationCounts
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +26,9 @@ class LiveIndexObserver:
         self._embedding_duration = self._meter.create_histogram(
             "heymoa.live_context.index.embedding.duration", unit="ms"
         )
+        self._relation_arrivals = self._meter.create_counter(
+            "heymoa.live_context.index.relation_arrival"
+        )
         self._failing: dict[str, str] = {}
         """단계·회의별로 마지막에 낸 실패 종류입니다. 이번 주기에 안 난 것은 지웁니다."""
 
@@ -33,6 +37,7 @@ class LiveIndexObserver:
             self._indexed.add(report.indexed_notes)
             self._embedded.add(report.embedded_rows)
             self._duration.record(report.elapsed_ms)
+            self._observe_relations(report.relations)
             current: dict[str, str] = {}
             for call in report.embeddings:
                 outcome = "success" if call.error_type is None else "failure"
@@ -49,6 +54,16 @@ class LiveIndexObserver:
             self._failing = current
         except Exception as error:  # noqa: BLE001
             logger.debug("색인 작업 지표를 남기지 못했습니다: error_type=%s", type(error).__name__)
+
+    def _observe_relations(self, relations: RelationCounts) -> None:
+        """끝난 회의에서 따라잡은 관계 도착입니다. cycle 의 `relation_arrival` 과 같은 결과로 가릅니다."""
+        for count, outcome in (
+            (relations.judged - relations.failed, "answered"),
+            (relations.failed, "failed"),
+            (relations.deferred, "deferred"),
+        ):
+            if count:
+                self._relation_arrivals.add(count, {"outcome": outcome})
 
     def report_failure(self, error: BaseException) -> None:
         """관측이 실패해도 작업을 멈추지 않습니다. 이 호출이 올리면 워커 task 가 끝납니다."""
