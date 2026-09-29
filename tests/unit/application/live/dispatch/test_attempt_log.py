@@ -244,14 +244,43 @@ async def test_예상밖_예외도_시도를_FAILED로_닫아_다음_tick이_다
     assert repository.progress[NOTE].lane_status is LaneStatus.ACTIVE
 
 
-async def test_취소는_실패로_바꾸지_않고_전파하며_시도는_열린_채_남습니다() -> None:
+async def test_바깥이_취소하지_않은_취소는_그_회의의_오류로_보고합니다() -> None:
+    """**올리면 워커가 조용히 끝납니다.** 워커는 `Exception` 만 받아 넘기고, 같은 tick 의 다른
+    회의도 함께 끊깁니다. 바깥이 취소하지 않았으면 그 회의 하나의 오류입니다."""
+    classifier = _ScriptedClassifier([asyncio.CancelledError()])
+
+    report = await _service(classifier=classifier, run_keys=_RunKeys(RUN)).tick()
+
+    assert report.notes[0].error_type == "CancelledError"
+
+
+async def test_바깥이_취소하지_않은_취소도_시도는_실패로_닫지_않고_열어_둡니다() -> None:
+    """결과를 모르는 채 닫으면 서버에 적용된 run 을 한 번 더 듭니다. 다음 tick 이 서버에 되묻습니다."""
     repository = FakeLiveProgressRepository()
     classifier = _ScriptedClassifier([asyncio.CancelledError()])
 
-    with pytest.raises(asyncio.CancelledError):
-        await _service(classifier=classifier, repository=repository, run_keys=_RunKeys(RUN)).tick()
+    await _service(classifier=classifier, repository=repository, run_keys=_RunKeys(RUN)).tick()
 
     assert repository.find(RUN) == Attempt(RUN, NOTE, 1, 1)
+
+
+async def test_바깥의_취소는_그대로_올라가고_시도는_열린_채_남습니다() -> None:
+    repository = FakeLiveProgressRepository()
+    blocked = anyio.Event()
+
+    class _Blocking(FakeContextClassifier):
+        async def classify(self, snapshot: LiveSnapshot, *, run_key: str) -> ClassificationResult:
+            await blocked.wait()
+            return self.result
+
+    service = _service(
+        classifier=_Blocking(_result()), repository=repository, run_keys=_RunKeys(RUN)
+    )
+
+    with anyio.move_on_after(0.05) as scope:
+        await service.tick()
+
+    assert (scope.cancelled_caught, repository.find(RUN)) == (True, Attempt(RUN, NOTE, 1, 1))
 
 
 @pytest.mark.parametrize(

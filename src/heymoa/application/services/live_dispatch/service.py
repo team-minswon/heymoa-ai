@@ -5,6 +5,7 @@
 「왜 이번 tick 에 안 돌았나」를 파일 셋에서 맞춰야 합니다.
 """
 
+import asyncio
 import logging
 import time
 from collections.abc import AsyncIterator, Callable
@@ -165,7 +166,6 @@ class LiveDispatchService:
         self._waiting: dict[Tsid, WaitingTail] = {}
         self._inflight: set[Tsid] = set()
         self._finished: list[DispatchNoteReport] = []
-        self._cancelled: list[BaseException] = []
         self._group: TaskGroup | None = None
         self._intake = NoteIntake(source, repository, lane, self._clock)
         self._executor = AttemptExecutor(
@@ -234,10 +234,6 @@ class LiveDispatchService:
                     self._start_notes(group, candidates, states)
             except BaseExceptionGroup as group_error:
                 raise unwrap_error(group_error) from None
-        # **task group 이 자식의 취소를 삼킵니다.** 진짜 취소는 위에서 이미 올라갔고, 여기
-        # 남는 것은 모델 호출이 취소된 판입니다 — 그것을 실패로 바꾸지 않는 것이 이 lane 의 약속입니다.
-        if self._cancelled:
-            raise self._cancelled.pop(0)
         finished, self._finished = self._finished, []
         return DispatchTickReport(tuple(finished), discovery_error_type=discovered.error_type)
 
@@ -258,7 +254,9 @@ class LiveDispatchService:
         """회의 하나를 끝까지 봅니다. **실패는 여기서 멈춥니다.**
 
         회의마다 task 하나라 뒤쪽 회의가 앞쪽 호출 시간만큼 늦게 시작하지 않습니다.
-        취소는 여기서 삼키지 않고 그대로 올라갑니다(`Exception` 만 잡습니다).
+        바깥의 취소(종료)는 그대로 올라갑니다. 바깥이 취소하지 않았는데 안에서 올라온 취소는 이
+        회의의 오류로 보고합니다 — 올리면 같은 자리의 다른 회의가 함께 끊기고 워커가 조용히 끝납니다.
+        시도는 실패로 닫지 않아 다음 tick 이 서버에 결과를 되묻습니다.
         """
         timings = DispatchTimings()
         try:
@@ -292,8 +290,9 @@ class LiveDispatchService:
             if not report.lock_missed and report.error_type is None:
                 self._isolated.clear(str(candidate.note_id))
         except anyio.get_cancelled_exc_class() as error:
-            self._cancelled.append(error)
-            raise
+            if _cancelled_from_outside():
+                raise
+            report = DispatchNoteReport(candidate.note_id, error_type=type(error).__name__)
         except Exception as error:  # noqa: BLE001
             note = str(candidate.note_id)
             self._isolated.record(note, error, note_id=note)
@@ -519,6 +518,12 @@ class LiveDispatchService:
 
     async def _block_lane(self, note_id: Tsid, status: LaneStatus, error: BaseException) -> None:
         await self._deps.repository.block_lane(note_id, status=status, failure=type(error).__name__)
+
+
+def _cancelled_from_outside() -> bool:
+    """이 태스크를 바깥(종료·자리 닫기)이 취소했나입니다. 안에서 새어 나온 취소와 가릅니다."""
+    task = asyncio.current_task()
+    return task is not None and task.cancelling() > 0
 
 
 def _discovery_error(
