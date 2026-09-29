@@ -42,7 +42,7 @@ A 와 B 는 파일이 겹치지 않게 나눈다 — A 는 `live_dispatch/`·`pe
 | 2 | 임대 표 | 테이블마다 칸(0021), 채팅은 작은 표 하나 | 표적 변경(이미 짠 A·B 유지) | 합의 |
 | 3 | 잡혀 있을 때 | 실시간·색인 건너뜀 · 분석 되돌림(결과 값) · 채팅 기한 있는 대기 | 각 lane 의 재시도 주체 · 채팅은 200ms→1s 폴링 + 기한, LISTEN/NOTIFY·FIFO 는 두지 않음(연결 점유·커밋 직렬화, 턴 빈도 낮음) | 합의 |
 | 4 | 연결 | lane 별 연결 소스(세마포어) + `UnitOfWork.stage()` 단계당 `AsyncConnection` 하나 | 부하: cycle 당 세션 12~14번, 풀 14 가득 · R3: contextvar 에 `(task, conn)` + token reset, 세마포어는 첫 연결 때 한 번·`asyncio.timeout(pool_timeout)`, 몫 합 ≤ 풀 − 1, commit 실패는 올림, 202 전 commit 은 `Depends(scope="function")` | 합의 |
-| 5 | 체크포인터 | Postgres 유지, 우리 저장기가 풀 모드에서 락 없이 작업마다 연결 하나 · `durability="exit"` · `statement_timeout` | 저장기 락이 전 채팅 직렬화(`aio.py:59,374`) | 검토 중 · R2 대기 |
+| 5 | 체크포인터 | Postgres 유지, 우리 저장기가 풀 모드에서 락 없이 작업마다 연결 하나 · `durability="exit"` · `statement_timeout` | 저장기 락이 전 채팅 직렬화(`aio.py:59,374`) · R2: 풀 모드에서 락이 지키는 정확성 없음(원자성은 `conn.pipeline()`), `_cursor` 만 재정의(upstream #7259·PR #7269 와 같은 판단, 병합되면 걷음), `statement_timeout` 은 풀 `options`, exit 모드의 저장 실패는 우리 저장기가 로그로 남김 | 합의 |
 | 6 | 주입·캐시 | 만드는 자리는 `container()` 하나, 한 벌이어야 할 것은 한 번 만들고 닫는다. 순수 계산만 `functools.lru_cache` | 임베딩 클라이언트 8벌·판정 httpx 2벌 누수 | 합의 |
 | 7 | 오류와 로그 | 쓸모없는 검증·실패 지점은 두지 않는다(새 예외는 호출자가 다르게 처리해야 할 때만). 결과는 스코프가 한 줄로, 반복은 접는다 | 사용자 원칙, 운영 로그 discovery 398줄 | 합의 |
 | 8 | 이번에 안 하는 것 | 고정 풀(`max_overflow=0`) — `max_connections` 확인 뒤 · 체크포인트 보존 정책 — 사람 결정 | | 보류 |
