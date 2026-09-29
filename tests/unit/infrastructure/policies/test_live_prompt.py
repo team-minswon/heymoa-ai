@@ -39,3 +39,21 @@ def test_live_prompt의_ACTION_ITEM은_기한을_요구하지_않습니다() -> 
     prompt = load_policies().prompt_fallbacks["live/context"]
 
     assert "- ACTION_ITEM: 누가 무엇을 할지." in prompt
+
+
+def test_live_prompt는_남은_수치를_ISSUE로_봅니다() -> None:
+    prompt = load_policies().prompt_fallbacks["live/context"]
+
+    assert "수치가 남은 것을 가리키면 ISSUE입니다" in prompt
+
+
+def test_live_prompt는_온_수치를_STATUS_REPORT로_봅니다() -> None:
+    prompt = load_policies().prompt_fallbacks["live/context"]
+
+    assert "수치가 온 것을 가리키면 STATUS_REPORT입니다" in prompt
+
+
+def test_live_prompt는_해결과_완료를_기존_후보의_REPLACE로_냅니다() -> None:
+    prompt = load_policies().prompt_fallbacks["live/context"]
+
+    assert "새 STATUS_REPORT가 아니라 그 후보의 REPLACE입니다" in prompt
