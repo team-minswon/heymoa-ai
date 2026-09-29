@@ -94,7 +94,7 @@ LiveDispatchWorker.tick()                       스트림이 깨우거나 정합
 `index_interval_seconds` 주기)이 합니다 — 임베딩 채우기(`embedding_batch`·`embedding_timeout_seconds`)와
 끝난 회의의 마지막 명제 넣기입니다. 마지막 명제는 뒤따를 cycle 이 없어서, 진행 표의 `processed_at` 이
 `indexed_at` 보다 늦은 끝난 회의를 앞 맥락 없는 스냅숏으로 한 번 읽어 넣고 `indexed_at` 을 올립니다.
-실패하면 표시를 안 하므로 다음 주기가 다시 합니다. 임베딩은 외부 호출이라 잠금·ack 경로에 두지 않습니다
+관계 단계가 켜져 있으면 같은 스냅숏으로 남은 관계 도착도 묻습니다(아래 「필터와 판정」). 실패하면 표시를 안 하므로 다음 주기가 다시 합니다. 임베딩은 외부 호출이라 잠금·ack 경로에 두지 않습니다
 (`persistence.md` 「계산은 hot loop 밖」). cycle 머리의 색인 실패는 시도 결과와 갈라 `index_error_type` 으로 셉니다.
 
 **조회는 증분입니다.** 앞 맥락(`max_context_segments`)은 AI 가 배치로 남긴 줄(`transcript_unit_segments`)로
@@ -121,6 +121,13 @@ LiveDispatchWorker.tick()                       스트림이 깨우거나 정합
 판정 실패·timeout 은 전부 통과·관계 없음이고 lane 은 계속 돈다. 관계는 도착마다 따로 물어,
 판정자가 답하지 못한 도착 하나만 관계 없음으로 닫고 앞서 끝난 도착의 사건은 남긴다. 판정 전체의
 상한(`relation_timeout_seconds`)에 걸린 도착은 판정받지 않은 채 다음 cycle 로 넘긴다.
+
+관계는 성공한 cycle 안에서만 돌아서, 끝난 회의는 넘긴 도착과 마지막 cycle 에서 선 명제를 이을 cycle 이
+없다. 그 마감을 색인 작업이 맡는다. 끝난 회의를 색인할 때 남은 도착이 없을 때까지 관계 단계를 한 주기에
+`relation_catchup_rounds` 번까지 돌리고, 남은 도착이 없어야 `indexed_at` 을 올린다. 다 못 물었거나 관계
+이력 쓰기가 실패하면 표시하지 않아 다음 주기가 잇는다. 마지막 cycle 의 관계 단계와 같은 도착을 두 번
+묻지 않도록 cycle 과 같은 회의별 advisory lock 을 잡고, 못 잡으면 그 주기는 건너뛴다. 따라잡은 수는
+`heymoa.live_context.index.relation_arrival`{outcome=answered·failed·deferred} 로 센다.
 
 인스턴스가 둘이라 겹침을 세 겹으로 막는다. 회의별 advisory lock 이 주기 하나 동안 한 인스턴스만
 받게 하고, 뚫려도 커서는 읽은 값에서만 옮기며(불투명 문자열이라 비교 대신 compare-and-set),
