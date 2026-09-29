@@ -55,9 +55,11 @@ class JevRelationJudge(RelationJudge):
                 number
                 for _, number in sorted(
                     (
-                        (scores[f"{question.relation}__{number}"], number)
+                        (score, number)
                         for number, _ in enumerate(question.candidates, start=1)
-                        if scores[f"{question.relation}__{number}"] >= self._threshold
+                        # 답이 빠진 후보는 관계 없음입니다.
+                        for score in (scores.get(f"{question.relation}__{number}", 0.0),)
+                        if score >= self._threshold
                     ),
                     reverse=True,
                 )[: question.rule.max_targets]

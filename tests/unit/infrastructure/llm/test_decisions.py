@@ -39,11 +39,10 @@ async def test_물음_묶음을_한_호출에_싣고_점수를_돌려줍니다()
     "response",
     [
         httpx.Response(500, json={}),
-        httpx.Response(200, json={"answers": {"p0": {"noul": 0.9}}}),
         httpx.Response(200, text="not json"),
     ],
 )
-async def test_실패와_모자란_답은_판정_불가입니다(response: httpx.Response) -> None:
+async def test_실패는_판정_불가입니다(response: httpx.Response) -> None:
     judge = _judge(httpx.MockTransport(lambda request: response))
 
     with pytest.raises(JudgeUnavailableError):
@@ -63,3 +62,11 @@ async def test_물음이_없으면_부르지_않습니다() -> None:
         raise AssertionError("부르면 안 됩니다")
 
     assert await _judge(httpx.MockTransport(handler)).score({"transcript": "[1] 말"}, ()) == {}
+
+
+async def test_답이_빠진_물음은_빼고_나머지_점수를_돌려줍니다() -> None:
+    """답 하나가 빠졌다고 판정 전체를 버리면 나머지 물음의 점수까지 잃습니다. 빠진 물음은 부르는 쪽이 통과로 둡니다."""
+    response = httpx.Response(200, json={"answers": {"p0": {"noul": 0.9}}})
+    judge = _judge(httpx.MockTransport(lambda request: response))
+
+    assert await judge.score({"transcript": "[1] 말"}, QUESTIONS) == {"p0": 0.9}

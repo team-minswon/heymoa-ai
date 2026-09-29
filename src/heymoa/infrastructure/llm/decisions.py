@@ -48,6 +48,11 @@ class JevDecisions(PropositionJudge):
             response = await self._client.post(DECISIONS_PATH, json=body, timeout=self._timeout)
             response.raise_for_status()
             answers = response.json()["answers"]
-            return {item.key: float(answers[item.key]["noul"]) for item in questions}
+            # 답이 빠진 물음은 뺍니다. 하나 때문에 나머지 점수까지 버리지 않습니다.
+            return {
+                item.key: float(answers[item.key]["noul"])
+                for item in questions
+                if item.key in answers
+            }
         except (httpx.HTTPError, KeyError, TypeError, ValueError) as error:
             raise JudgeUnavailableError(type(error).__name__) from error
