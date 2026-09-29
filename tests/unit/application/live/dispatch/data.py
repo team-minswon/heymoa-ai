@@ -46,7 +46,7 @@ RUN = parse_tsid("0K9GVJT2C4Q2B")
 RUN_2 = parse_tsid("0K9GVJT2C4Q2E")
 SEGMENT = parse_tsid("0K9GVJT2C4Q2C")
 PAYLOAD = b'{"runKey":"0K9GVJT2C4Q2B"}'
-FULL_LINE = "가" * LANE.token_threshold
+FULL_LINE = "가" * LANE.gate.token_threshold
 """한 줄로 토큰 게이트를 채우는 발화입니다. 게이트 값이 바뀌어도 한 줄 배치가 섭니다."""
 
 

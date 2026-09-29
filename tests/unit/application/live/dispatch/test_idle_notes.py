@@ -197,7 +197,7 @@ async def test_배치가_안_찬_꼬리도_시간_조건이_차면_다시_읽습
     source, service, clock = _waiting_tail()
     await _ticks(service, 2)
 
-    clock.value = NOW + timedelta(seconds=LANE.time_threshold_seconds)
+    clock.value = NOW + timedelta(seconds=LANE.gate.time_threshold_seconds)
     await _ticks(service, 1)
 
     assert source.segment_calls == [(NOTE, 1), (NOTE, 1)]

@@ -35,7 +35,7 @@ from heymoa.application.interfaces.proposal_index import ProposalIndex
 from heymoa.application.interfaces.transcript_units import TranscriptUnits
 from heymoa.application.policies.judgement import JudgementPolicy
 from heymoa.application.policies.live_batching import WaitingTail, select_batch
-from heymoa.application.policies.runtime import LiveLanePolicy
+from heymoa.application.policies.runtime import BatchGatePolicy, LiveLanePolicy
 from heymoa.application.services.live_dispatch.cycle import AttemptExecutor
 from heymoa.application.services.live_dispatch.discovery import (
     DiscoveredNote,
@@ -134,6 +134,7 @@ class LiveDispatchService:
         run_key_factory: Callable[[], Tsid] = new_tsid,
         enabled: bool = True,
         lane: LiveLanePolicy,
+        gate: BatchGatePolicy,
         max_concurrency: int,
         context_lines: int,
         relations: RelationStage | None = None,
@@ -144,8 +145,8 @@ class LiveDispatchService:
             events,
             tokenizer,
             running,
-            lane.token_threshold,
-            timedelta(seconds=lane.time_threshold_seconds),
+            gate.token_threshold,
+            timedelta(seconds=gate.time_threshold_seconds),
         )
         self._clock = clock or (lambda: datetime.now(UTC))
         self._monotonic = monotonic

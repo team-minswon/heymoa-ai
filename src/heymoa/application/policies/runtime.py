@@ -3,6 +3,7 @@
 from pydantic import BaseModel, ConfigDict, Field
 
 __all__ = [
+    "BatchGatePolicy",
     "DatabasePolicy",
     "IndexingPolicy",
     "LiveLanePolicy",
@@ -28,6 +29,15 @@ class DatabasePolicy(BaseModel):
     최소 2로 상태 조회 연결을 남깁니다. 분석 부하와 다른 경로의 연결 사용량을 보고 조정합니다."""
 
 
+class BatchGatePolicy(BaseModel):
+    """배치를 언제 세우나입니다. 토큰이 차거나 가장 이른 발화가 이만큼 기다리면 섭니다."""
+
+    model_config = ConfigDict(frozen=True)
+
+    token_threshold: int = Field(gt=0)
+    time_threshold_seconds: float = Field(gt=0)
+
+
 class LiveLanePolicy(BaseModel):
     """실시간 lane 이 언제 얼마나 끄는가입니다."""
 
@@ -41,8 +51,13 @@ class LiveLanePolicy(BaseModel):
     않게 하려는 것입니다.
     """
 
-    token_threshold: int = Field(gt=0)
-    time_threshold_seconds: float = Field(gt=0)
+    gate: BatchGatePolicy
+    """관계를 끈 배포의 게이트입니다(ADR 2026-09-29)."""
+
+    gate_with_relations: BatchGatePolicy
+    """관계를 켠 배포의 게이트입니다. 도착 명제마다 관계 호출이 하나라 배치를 작게 세웁니다.
+    **둘 중 무엇을 쓸지는 조립이 관계 스위치로 고릅니다** — 사람이 스위치와 게이트를 따로 맞추지 않게 하려는 것입니다."""
+
     poll_interval_seconds: float = Field(gt=0)
 
     consume_events: bool

@@ -56,7 +56,7 @@ case "${1:-state}" in
     "$0" say "목요일에 배포하기로 합니다"
     ;;
   say)
-    # 시간 게이트(pair.yml live.time_threshold_seconds)를 이미 지난 발화로 심어 바로 배치가 섭니다
+    # 시간 게이트(pair.yml live.gate.time_threshold_seconds)를 이미 지난 발화로 심어 바로 배치가 섭니다
     revive
     server_sql -q -c "
       INSERT INTO transcript_segments

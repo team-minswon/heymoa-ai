@@ -34,6 +34,7 @@ from heymoa.application.interfaces.live.source import LiveSource
 from heymoa.application.interfaces.proposal_index import EmbeddingFill, ProposalIndex
 from heymoa.application.interfaces.transcript_units import BatchUnit, TranscriptUnits
 from heymoa.application.policies.judgement import JudgementPolicy
+from heymoa.application.policies.runtime import BatchGatePolicy
 from heymoa.application.services.live_dispatch import LiveDispatchService
 from heymoa.application.services.live_dispatch.indexing import LiveIndexService
 from heymoa.application.services.relations.stage import RelationStage
@@ -303,12 +304,7 @@ async def replay_through_lane(
     ledger = ReplayLedger(note_id)
     writer = _Writer()
     repository = FakeLiveProgressRepository()
-    lane = load_policies().lane.model_copy(
-        update={
-            "token_threshold": token_threshold,
-            "time_threshold_seconds": time_threshold_seconds,
-        }
-    )
+    lane = load_policies().lane
     service = LiveDispatchService(
         _Source(meeting),
         runs := _Runs(meeting, ledger, writer, recorder),
@@ -325,6 +321,9 @@ async def replay_through_lane(
         clock=lambda: meeting.now,
         monotonic=time.perf_counter,
         lane=lane,
+        gate=BatchGatePolicy(
+            token_threshold=token_threshold, time_threshold_seconds=time_threshold_seconds
+        ),
         max_concurrency=1,
         context_lines=load_policies().live.max_context_segments,
     )

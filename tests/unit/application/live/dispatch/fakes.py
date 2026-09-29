@@ -210,6 +210,7 @@ def _service(
         run_key_factory=run_keys or _RunKeys(RUN, RUN_2),
         enabled=enabled,
         lane=lane,
+        gate=lane.gate,
         max_concurrency=max_concurrency,
         context_lines=CONTEXT_LINES,
         relations=relations,

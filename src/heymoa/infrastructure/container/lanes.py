@@ -143,6 +143,7 @@ def live_dispatch(
             stale_claim_seconds=lane.stale_claim_seconds,
         ),
         lane=lane,
+        gate=lane.gate_with_relations if settings.runtime.live_relations_enabled else lane.gate,
         max_concurrency=_pool_capped(
             "실시간", lane.max_concurrency, policies.database, database_capacity
         ),
