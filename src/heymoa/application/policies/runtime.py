@@ -127,6 +127,11 @@ class LiveLanePolicy(BaseModel):
     넉넉히 둡니다. 넘으면 끝난 도착의 관계는 남기고, 남은 도착은 다음 cycle 이 잇습니다. 끝난 회의는 색인 작업이
     `relation_catchup_rounds` 번씩 잇고, 한 번마다 이 상한을 씁니다."""
 
+    relation_ledger_seconds: float = Field(gt=0)
+    """관계 단계에서 판정 밖(이력 읽기·쓰기, 판정 기록)에 주는 시간입니다. 판정 상한에 더해 단계
+    전체의 상한이 됩니다. 단계는 취소를 막고 돌아서, 상한이 없으면 답하지 않는 서버를 종료가 끝없이
+    기다립니다. 이력 서버가 느린 배포에서 늘립니다."""
+
     relation_catchup_rounds: int = Field(gt=0)
     """색인 작업이 끝난 회의 하나에 한 주기 동안 관계 단계를 몇 번 돌리나입니다. 한 번에
     `max_arrivals` 만큼 묻습니다. 다 못 물으면 표시하지 않아 다음 주기가 잇고, 그동안 같은

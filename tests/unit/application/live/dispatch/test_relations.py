@@ -7,9 +7,7 @@ from tests.unit.application.live.dispatch.fakes import *
 from collections.abc import Mapping, Sequence
 
 import anyio
-import pytest
 
-from heymoa.application.services.live_dispatch import cycle
 from dataclasses import replace
 
 from heymoa.application.dto.live import Proposal
@@ -107,12 +105,11 @@ class _HangingLedger(FakeRelationLedger):
         raise AssertionError
 
 
-async def test_관계_단계는_답하지_않는_이력_서버를_끝없이_기다리지_않습니다(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+async def test_관계_단계는_답하지_않는_이력_서버를_끝없이_기다리지_않습니다() -> None:
     """관계 단계는 취소를 막고 돕니다. 상한이 없으면 종료가 끝없이 기다리고 임대가 먼저 끝납니다."""
-    monkeypatch.setattr(cycle, "_RELATION_LEDGER_SECONDS", 0.01)
-    lane = LANE.model_copy(update={"relation_timeout_seconds": 0.01})
+    lane = LANE.model_copy(
+        update={"relation_timeout_seconds": 0.01, "relation_ledger_seconds": 0.01}
+    )
     stage = RelationStage(
         _HangingLedger(),
         FakeLiveProgressRepository(),
@@ -127,7 +124,7 @@ async def test_관계_단계는_답하지_않는_이력_서버를_끝없이_기�
     )
     runs = _ScriptedRuns(snapshots=[snapshot], applies=[ApplyResult(ApplyStatus.APPLIED)])
 
-    with anyio.fail_after(15):
+    with anyio.fail_after(5):
         report = await _service(runs=runs, relations=stage, lane=lane).tick()
 
     assert report.notes[0].relation_error_type == "TimeoutError"

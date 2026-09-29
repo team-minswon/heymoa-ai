@@ -67,10 +67,6 @@ _RUN_IN_PROGRESS = ApplyStatus.IN_PROGRESS.value
 
 logger = logging.getLogger(__name__)
 
-_RELATION_LEDGER_SECONDS = 10.0
-"""관계 단계에서 판정 밖(이력 읽기·쓰기, 판정 기록)에 주는 시간입니다. 판정 마감에 더해 단계 전체의
-상한이 됩니다. 단계는 취소를 막고 돌아서, 상한이 없으면 답하지 않는 서버를 종료가 끝없이 기다립니다."""
-
 _LANE_BLOCKS = (LiveAuthError, LiveSnapshotStoppedError, LiveContractError)
 """재시도로 안 풀리는 실패입니다. 시도는 `FAILED` 로 닫고 lane 은 `lane_status_for` 자리에 섭니다."""
 
@@ -353,7 +349,8 @@ class AttemptExecutor:
             return None, None
         try:
             with anyio.fail_after(
-                self._lane.relation_timeout_seconds + _RELATION_LEDGER_SECONDS, shield=True
+                self._lane.relation_timeout_seconds + self._lane.relation_ledger_seconds,
+                shield=True,
             ):
                 cycle = await build_relation_cycle(
                     snapshot, judged, result.changes, self._relations
