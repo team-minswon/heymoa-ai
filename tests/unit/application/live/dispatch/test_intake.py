@@ -6,6 +6,8 @@ from tests.unit.application.live.dispatch.fakes import *
 
 from datetime import timedelta
 
+import anyio
+
 from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.domain.value_objects.live_dispatch import DeliveryPhase
 
@@ -357,3 +359,24 @@ async def test_다시_들_대기_칸이_있으면_대기_칸을_조회합니다(
     await _service(repository=repository, run_keys=_RunKeys(RUN_2)).tick()
 
     assert repository.waiting_calls == 1
+
+
+async def test_앞으로_가지_않는_페이지를_받으면_재처리_읽기를_멈춥니다() -> None:
+    """서버가 `after` 를 어기고 같은 줄을 되돌려 주면 읽기가 끝나지 않고 tick 이 멈춥니다."""
+
+    class _Stuck(FakeLiveSource):
+        async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
+            self.segment_calls.append((note_id, after_sequence))
+            return SegmentPage(NOTE, True, 3, (_short(1),))
+
+    source = _Stuck((MeetingDiscovery(NOTE, True, 3, 3),))
+
+    with anyio.fail_after(5):
+        await _service(
+            source=source,
+            runs=_applied(),
+            repository=_ended_repository(_waiting(RUN, 1, 3), watermark=3),
+            run_keys=_RunKeys(RUN_2),
+        ).tick()
+
+    assert len(source.segment_calls) == 2

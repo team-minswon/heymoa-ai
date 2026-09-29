@@ -122,7 +122,8 @@ class NoteIntake:
             # 한 페이지로 안 끝나는 긴 구간도 끝까지 읽습니다. 모자라게 들고 들었다고 하면 잃습니다.
             while after < attempt.to_sequence:
                 page = await self._source.load_segments(note_id, after_sequence=after)
-                if not page.segments:
+                # 앞으로 가지 않는 페이지면 멈춥니다. 같은 줄을 되돌려 주는 서버에 매달리지 않습니다.
+                if not page.segments or page.segments[-1].sequence <= after:
                     break
                 segments += [s for s in page.segments if s.sequence <= attempt.to_sequence]
                 after = page.segments[-1].sequence
