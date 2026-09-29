@@ -71,7 +71,7 @@ logger = logging.getLogger(__name__)
 
 _NO_STATE = LiveNoteState(None, None)
 
-_LANE_BLOCKING = (LiveSnapshotStoppedError, LiveAuthError, LiveContractError, ValueError)
+_LANE_BLOCKING = (LiveSnapshotStoppedError, LiveAuthError, LiveContractError)
 """전사를 읽다 만나면 lane 을 세우는 실패입니다. 다시 읽어도 같은 답이 옵니다."""
 
 

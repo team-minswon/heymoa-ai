@@ -552,3 +552,16 @@ async def test_서버가_받지_못한_시도는_배달_횟수에_들지_않습�
     await service.tick()
 
     assert repository.find(RUN_2).delivery_count == 1  # type: ignore[union-attr]
+
+
+async def test_전사를_들다_난_계약_밖_ValueError_는_lane_을_세우지_않습니다() -> None:
+    """세운 lane 은 사람이 풀어야 합니다. 계약 검사가 아닌 실패는 그 회의의 오류로 보고 다음 tick 이 다시 봅니다."""
+    repository = FakeLiveProgressRepository()
+
+    class _Broken(FakeLiveSource):
+        async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
+            raise ValueError("버그")
+
+    report = await _service(source=_Broken((_discovery(),)), repository=repository).tick()
+
+    assert (report.notes[0].error_type, repository.progress.get(NOTE)) == ("ValueError", None)
