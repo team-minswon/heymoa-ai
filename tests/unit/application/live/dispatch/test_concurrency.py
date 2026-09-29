@@ -140,3 +140,30 @@ async def test_꺼진_lane은_discovery도_저장소도_부르지_않습니다()
 
 
 from heymoa.application.services.live_dispatch.reports import DispatchTickReport  # noqa: E402
+
+
+def _one_malformed() -> FakeLiveSource:
+    """`OTHER` 의 목록 줄은 끝났다면서 경계가 없습니다."""
+    return FakeLiveSource(
+        (
+            _discovery(),
+            MeetingDiscovery(OTHER, meeting_ended=True, max_sequence=1, boundary_sequence=None),
+        ),
+        {NOTE: _page(), OTHER: _page_for(OTHER)},
+    )
+
+
+async def test_목록의_회의_하나가_어긋나도_다른_회의는_돕니다() -> None:
+    """한 회의의 줄 하나로 tick 전체를 건너뛰면 모든 회의가 멈춥니다."""
+    report = await _service(source=_one_malformed(), runs=_two_runs()).tick()
+
+    assert NOTE in {note.note_id for note in report.notes if note.run_key is not None}
+
+
+async def test_목록이_어긋난_회의는_전사를_직접_물어_판정합니다() -> None:
+    """목록 줄을 버리고 목록이 답하지 못한 회의처럼 `/transcript` 로 봅니다."""
+    source = _one_malformed()
+
+    await _service(source=source, runs=_two_runs()).tick()
+
+    assert OTHER in {note_id for note_id, _ in source.segment_calls}

@@ -180,15 +180,15 @@ async def test_대기_칸이_없는_끝난_회의는_잠그지_않습니다() ->
     assert lock.claimed == []
 
 
-async def test_목록이_계약을_어기면_주기를_멈추고_아무_회의도_잠그지_않습니다() -> None:
-    """종료 표시와 경계가 어긋난 목록은 서버가 계약을 어긴 것입니다. 추측으로 이어 가지 않습니다."""
+async def test_목록의_회의_줄이_계약을_어기면_주기는_돌고_그_어긋남을_보고합니다() -> None:
+    """종료 표시와 경계가 어긋난 줄은 서버가 계약을 어긴 것입니다. 그 줄을 믿지 않고 버릴 뿐,
+    다른 회의까지 멈추지 않습니다. 버린 회의는 전사를 직접 물어 판정합니다."""
     repository = _Repository(_progress(0, None))
-    lock = _Lock()
     source = FakeLiveSource((MeetingDiscovery(NOTE, True, 1, None),), {NOTE: _page()})
 
-    report = await _service(source=source, repository=repository, running=lock).tick()
+    report = await _service(source=source, repository=repository).tick()
 
-    assert (report.discovery_blocked, report.notes, lock.claimed) == (True, (), [])
+    assert (report.discovery_blocked, report.discovery_error_type) == (False, "LiveContractError")
 
 
 async def test_목록과_밀린_진행에_같이_있는_회의는_한_번만_잠그고_처리합니다() -> None:
