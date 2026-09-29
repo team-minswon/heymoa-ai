@@ -2,6 +2,7 @@ from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, Field, model_validator
 
+from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
 from heymoa.infrastructure.server.schemas.envelope import StrictServerBody
 from heymoa.infrastructure.server.schemas.wire import (
     NonNegativeInt64Wire,
@@ -86,12 +87,9 @@ class ProposalHeadBody(StrictServerBody):
 
     @model_validator(mode="after")
     def validate_close_reason(self) -> "ProposalHeadBody":
-        if self.status == "OPEN" and self.close_reason is not None:
-            raise ValueError("열린 명제에는 closeReason이 없어야 합니다")
-        if self.status == "CLOSED" and self.close_reason is None:
-            raise ValueError("닫힌 명제에는 closeReason이 있어야 합니다")
-        if self.close_reason == "RESOLVED" and self.kind != "QUESTION":
-            raise ValueError("QUESTION만 RESOLVED로 닫을 수 있습니다")
+        reason = CloseReason(self.close_reason) if self.close_reason else None
+        if not ProposalStatus(self.status).accepts_close_reason(reason, ProposalKind(self.kind)):
+            raise ValueError("명제 상태·종류와 closeReason 이 맞지 않습니다")
         return self
 
 

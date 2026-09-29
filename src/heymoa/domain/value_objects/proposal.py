@@ -17,6 +17,12 @@ class ProposalStatus(StrEnum):
     OPEN = "OPEN"
     CLOSED = "CLOSED"
 
+    def accepts_close_reason(self, reason: "CloseReason | None", kind: ProposalKind) -> bool:
+        """닫힌 명제만 종료 사유가 있고, RESOLVED 로는 QUESTION 만 닫습니다."""
+        if (self is ProposalStatus.OPEN) != (reason is None):
+            return False
+        return reason is not CloseReason.RESOLVED or kind is ProposalKind.QUESTION
+
 
 class CloseReason(StrEnum):
     RETRACTED = "RETRACTED"
