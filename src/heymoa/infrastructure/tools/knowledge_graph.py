@@ -9,6 +9,7 @@ from heymoa.application.dto.project_knowledge import KnowledgeReadError
 from heymoa.application.interfaces.knowledge_graph import GraphTraverser
 from heymoa.application.policies.chat import RenderingLimits
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection
+from heymoa.infrastructure.external.http import FailureError
 from heymoa.infrastructure.rendering.knowledge_graph import render_traversal
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.project_knowledge import (
@@ -16,7 +17,9 @@ from heymoa.infrastructure.tools.project_knowledge import (
     UNKNOWN_REFERENCE,
     UnknownReferenceError,
     failure_text,
+    invalid_request,
     reader_for,
+    rejected,
     require_handle,
 )
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
@@ -24,10 +27,12 @@ from heymoa.infrastructure.tools.spec import ToolSpec
 
 __all__ = ["build_traverse", "tool_specs"]
 
+_NAME = "project_knowledge_graph"
+
 
 def build_traverse(graph: GraphTraverser, limits: RenderingLimits) -> BaseTool:
 
-    @tool("project_knowledge_graph", response_format="content_and_artifact")
+    @tool(_NAME, response_format="content_and_artifact")
     async def traverse_graph(
         start: list[str],
         depth: int,
@@ -49,10 +54,12 @@ def build_traverse(graph: GraphTraverser, limits: RenderingLimits) -> BaseTool:
             return succeeded_with(text, found=len(result.items))
         except KnowledgeReadError as error:
             return failed_with(failure_text(error.code))
-        except UnknownReferenceError:
-            return failed_with(UNKNOWN_REFERENCE)
-        except ValueError:
-            return failed_with(INVALID_REQUEST)
+        except UnknownReferenceError as error:
+            return rejected(_NAME, error, UNKNOWN_REFERENCE)
+        except FailureError as error:
+            return rejected(_NAME, error, str(error))
+        except ValueError as error:
+            return rejected(_NAME, error, INVALID_REQUEST)
 
     return traverse_graph
 
@@ -65,7 +72,7 @@ def _frontier(
     projects = {handle.project_id for handle in handles}
     versions = {handle.approval_version for handle in handles}
     if len(projects) != 1 or len(versions) != 1:
-        raise ValueError("시작 항목은 한 프로젝트, 한 승인 버전의 것이어야 합니다")
+        raise invalid_request("시작 항목은 한 프로젝트, 한 승인 버전의 것이어야 합니다")
     return projects.pop(), versions.pop(), tuple(handle.reference for handle in handles)
 
 

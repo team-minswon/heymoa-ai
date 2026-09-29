@@ -1,4 +1,5 @@
 import json
+import logging
 from dataclasses import replace
 from typing import Any, cast
 
@@ -142,6 +143,18 @@ async def test_한_승인_버전_한_프로젝트가_아닌_시작은_HTTP_전�
     )
 
     assert text.startswith("INVALID_REQUEST:") and not graph.queries
+
+
+async def test_섞인_시작은_어느_규칙에_걸렸는지_남긴다(caplog: pytest.LogCaptureFixture) -> None:
+    ctx = runtime(known=(TASK,))
+    label = ctx.context.references.items.label_of(
+        KnowledgeHandle(str(PROJECT), 5, DECISION.reference)
+    )
+
+    with caplog.at_level(logging.WARNING, logger="heymoa.infrastructure.tools"):
+        await build_traverse(deps(GRAPH), RENDERING).ainvoke(args(start=["K1", label], runtime=ctx))
+
+    assert "tool=project_knowledge_graph where=" in caplog.text
 
 
 async def test_목록에_없던_이웃_항목도_번호를_받아_상세로_이어_읽습니다() -> None:
