@@ -1,7 +1,7 @@
-from datetime import datetime
-from typing import Any
+from datetime import datetime, timedelta
+from typing import Any, cast
 
-from sqlalchemy import Boolean, DateTime, LargeBinary, Select, String, select, text
+from sqlalchemy import Boolean, DateTime, LargeBinary, Select, String, func, select, text
 from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
@@ -92,19 +92,28 @@ class PgMeetingRuns(MeetingRuns):
             row = await session.scalar(_by_run(run_id))
             return _decode(row) if row is not None else None
 
-    async def start(self, run_id: Tsid, owner: Tsid, lease_expires_at: datetime) -> MeetingRun:
+    async def start(self, run_id: Tsid, owner: Tsid, lease_seconds: float) -> MeetingRun:
         async with self._sessions() as session, session.begin():
             row = await _locked(session, run_id)
-            run = _decode(row).start(owner, lease_expires_at)
+            expires_at = await _now(session) + timedelta(seconds=lease_seconds)
+            run = _decode(row).start(owner, expires_at)
             _store(row, run)
             return run
 
-    async def renew_lease(
-        self, run_id: Tsid, owner: Tsid, lease_expires_at: datetime
-    ) -> MeetingRun:
+    async def restart_stale(self, run_id: Tsid) -> MeetingRun | None:
         async with self._sessions() as session, session.begin():
             row = await _locked(session, run_id)
-            run = _decode(row).renew_lease(owner, lease_expires_at)
+            return _store_taken(row, _decode(row).restart_stale(await _now(session)))
+
+    async def interrupt_stale(self, run_id: Tsid) -> MeetingRun | None:
+        async with self._sessions() as session, session.begin():
+            row = await _locked(session, run_id)
+            return _store_taken(row, _decode(row).interrupt_stale(await _now(session)))
+
+    async def drop_lease(self, run_id: Tsid, owner: Tsid) -> MeetingRun:
+        async with self._sessions() as session, session.begin():
+            row = await _locked(session, run_id)
+            run = _decode(row).drop_lease(owner, await _now(session))
             _store(row, run)
             return run
 
@@ -129,13 +138,6 @@ class PgMeetingRuns(MeetingRuns):
             _store(row, run)
             return run
 
-    async def restart(self, run_id: Tsid, expected_owner: Tsid) -> MeetingRun:
-        async with self._sessions() as session, session.begin():
-            row = await _locked(session, run_id)
-            run = _decode(row).restart(expected_owner)
-            _store(row, run)
-            return run
-
     async def release(self, run_id: Tsid, expected_owner: Tsid) -> MeetingRun:
         async with self._sessions() as session, session.begin():
             row = await _locked(session, run_id)
@@ -153,6 +155,18 @@ async def _locked(session: AsyncSession, run_id: Tsid) -> MeetingRunRecord:
     if row is None:
         raise MeetingRunConflictError("보관된 실행이 없습니다")
     return row
+
+
+async def _now(session: AsyncSession) -> datetime:
+    """임대는 태스크마다 다른 앱 시계가 아니라 DB 시계로 적고 판정합니다."""
+    return cast(datetime, await session.scalar(select(func.now())))
+
+
+def _store_taken(row: MeetingRunRecord, run: MeetingRun | None) -> MeetingRun | None:
+    """행을 잠근 채 판정한 넘겨받기를 적습니다. 임대가 남았으면(None) 쓰지 않습니다."""
+    if run is not None:
+        _store(row, run)
+    return run
 
 
 def _store(row: MeetingRunRecord, run: MeetingRun) -> None:

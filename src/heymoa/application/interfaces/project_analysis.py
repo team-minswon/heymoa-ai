@@ -1,4 +1,3 @@
-from datetime import datetime
 from typing import Protocol
 
 from heymoa.application.dto.project_analysis.input import ProjectSnapshot
@@ -44,14 +43,18 @@ class ProjectRuns(Protocol):
         """없는 실행만 None이며 조회·손상 오류는 전파합니다."""
         ...
 
-    async def start(self, run_id: Tsid, owner: Tsid, lease_expires_at: datetime) -> ProjectRun:
-        """접수 실행을 소유자·임대 만료 시각과 함께 시작합니다. 다른 상태는 충돌입니다."""
+    async def start(self, run_id: Tsid, owner: Tsid, lease_seconds: float) -> ProjectRun:
+        """접수 실행을 소유자와 임대 만료 시각(보관소 시계 + `lease_seconds`)을 한 번 적어 시작합니다.
+        다른 상태는 충돌입니다."""
         ...
 
-    async def renew_lease(
-        self, run_id: Tsid, owner: Tsid, lease_expires_at: datetime
-    ) -> ProjectRun:
-        """소유자가 임대 만료 시각을 옮깁니다. 종결한 실행은 그대로이고 owner 가 다르면 충돌입니다."""
+    async def interrupt_stale(self, run_id: Tsid) -> ProjectRun | None:
+        """임대가 지난 실행을 보관소 시계로 판정해 같은 트랜잭션에서 중단으로 닫습니다. 임대가 남았으면
+        None 입니다."""
+        ...
+
+    async def drop_lease(self, run_id: Tsid, owner: Tsid) -> ProjectRun:
+        """소유자가 임대 만료를 보관소 시계의 지금으로 당깁니다. owner 가 다르면 충돌입니다."""
         ...
 
     async def save_result(
@@ -61,8 +64,4 @@ class ProjectRuns(Protocol):
         result: ProjectSuccess | ProjectFailure,
     ) -> ProjectRun:
         """실행 소유권을 검사해 결과와 버전을 원자적으로 보관합니다."""
-        ...
-
-    async def interrupt(self, run_id: Tsid, expected_owner: Tsid) -> ProjectRun:
-        """임대가 지난 실행을 본 호출자가 이전 소유자를 대조해 미완료 실행을 종결합니다."""
         ...

@@ -4,7 +4,6 @@ import time
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
 from functools import partial
 
 from heymoa.application.dto.project_analysis.input import ProjectInput
@@ -28,7 +27,6 @@ from heymoa.application.interfaces.project_analysis import (
     ProjectResultNotifier,
     ProjectRuns,
 )
-from heymoa.application.policies.runtime import RunLeasePolicy
 from heymoa.application.services.run_leases import holding_lease
 
 __all__ = ["ProjectExecution"]
@@ -46,10 +44,9 @@ class ProjectExecution:
         *,
         identifier_factory: Callable[[], Tsid],
         input_version_factory: Callable[[ProjectInput], str],
-        lease: RunLeasePolicy,
+        lease_seconds: float,
         report_stage: Callable[[ProjectStageReport], None] | None = None,
         monotonic: Callable[[], float] = time.perf_counter,
-        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._runs = runs
         self._running = running
@@ -57,17 +54,15 @@ class ProjectExecution:
         self._notifier = notifier
         self._identifier = identifier_factory
         self._input_version = input_version_factory
-        self._lease = lease
+        self._lease_seconds = lease_seconds
         self._report_stage = report_stage
         self._monotonic = monotonic
-        self._clock = clock
 
     async def accept(self, request: ProjectAnalysisRequest) -> ProjectRun:
         """임대가 지난 미완료 실행만 중단으로 종결합니다. 도는 실행은 그대로 돌려줍니다."""
         run = await self._accept(self._job(request))
-        if run.status is not ProjectRunStatus.RUNNING or run.is_leased(self._clock()):
-            return run
-        return await self._take_over(run)
+        taken = await self._take_over(run)
+        return taken if taken is not None else run
 
     async def execute(self, request: ProjectAnalysisRequest) -> ProjectRun:
         """자리가 없거나 다른 태스크가 도는 실행이면 건드리지 않고 지금 상태를 돌려줍니다.
@@ -78,9 +73,12 @@ class ProjectExecution:
         job = self._job(request)
         run = await self._accept(job)
         async with self._running.claim(_seat_key(run.run_id)) as seated:
-            if not seated or run.is_leased(self._clock()):
+            if not seated:
                 return run
-            run = await self._take_over(run)
+            taken = await self._take_over(run)
+            if taken is None:
+                return run
+            run = taken
             if run.status is ProjectRunStatus.ACCEPTED:
                 run = await self._generate(
                     replace(job, run_id=run.run_id, input_version=run.input_version)
@@ -96,15 +94,25 @@ class ProjectExecution:
         owner = self._identifier()
         try:
             with self._measure("start", job.request.purpose, job.run_id):
-                run = await self._runs.start(job.run_id, owner, self._lease_expiry())
+                run = await self._runs.start(job.run_id, owner, self._lease_seconds)
         except ProjectRunConflictError:
             logger.info("다른 태스크가 먼저 시작한 프로젝트 분석입니다: run_id=%s", job.run_id)
             return await self._load(job.run_id, job.request.purpose)
+        try:
+            return await self._generate_owned(job, run, owner)
+        except ProjectRunConflictError:
+            logger.info(
+                "다른 태스크가 넘겨받아 이 프로젝트 분석을 멈췄습니다: run_id=%s owner=%s",
+                run.run_id,
+                owner,
+            )
+            return await self._load(run.run_id, run.purpose)
+
+    async def _generate_owned(
+        self, job: ProjectAnalysisJob, run: ProjectRun, owner: Tsid
+    ) -> ProjectRun:
         async with holding_lease(
-            partial(self._runs.renew_lease, run.run_id, owner),
-            self._lease,
-            self._clock,
-            ProjectRunConflictError,
+            partial(self._runs.drop_lease, run.run_id, owner), ProjectRunConflictError
         ):
             with self._measure("generation", run.purpose, run.run_id) as report:
                 result = await self._generation.generate(job)
@@ -119,24 +127,24 @@ class ProjectExecution:
             with self._measure("save_result", run.purpose, run.run_id):
                 return await self._runs.save_result(run.run_id, owner, outcome)
 
-    async def _take_over(self, run: ProjectRun) -> ProjectRun:
-        """임대가 지난 실행을 중단으로 닫습니다. 다른 태스크가 먼저 닫았으면 그 결과를 돌려줍니다."""
-        try:
-            return await self._recover(run)
-        except ProjectRunConflictError:
-            logger.info("다른 태스크가 먼저 넘겨받은 프로젝트 분석입니다: run_id=%s", run.run_id)
-            return await self._load(run.run_id, run.purpose)
+    async def _take_over(self, run: ProjectRun) -> ProjectRun | None:
+        """임대가 지난 실행을 중단으로 닫습니다. 임대가 남았으면 None 입니다(못 잡음).
 
-    def _lease_expiry(self) -> datetime:
-        return self._clock() + timedelta(seconds=self._lease.seconds)
-
-    async def _recover(self, run: ProjectRun) -> ProjectRun:
-        if run.status is ProjectRunStatus.RUNNING:
-            if run.owner is None:
-                raise ValueError("실행 중 기록에 소유자가 없습니다")
-            with self._measure("interrupt", run.purpose, run.run_id):
-                run = await self._runs.interrupt(run.run_id, run.owner)
-        return run
+        만료 판정과 종결은 보관소가 행을 잠근 한 트랜잭션에서 DB 시계로 합니다.
+        """
+        if run.status is not ProjectRunStatus.RUNNING:
+            return run
+        with self._measure("interrupt", run.purpose, run.run_id):
+            taken = await self._runs.interrupt_stale(run.run_id)
+        if taken is None:
+            logger.info(
+                "다른 태스크가 도는 프로젝트 분석이라 건드리지 않습니다: run_id=%s owner=%s",
+                run.run_id,
+                run.owner,
+            )
+        else:
+            logger.warning("끊긴 프로젝트 분석을 중단으로 종결했습니다: run_id=%s", run.run_id)
+        return taken
 
     async def _accept(self, job: ProjectAnalysisJob) -> ProjectRun:
         with self._measure("accept", job.request.purpose) as report:

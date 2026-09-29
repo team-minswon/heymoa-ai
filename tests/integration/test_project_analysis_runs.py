@@ -1,7 +1,6 @@
 import json
 from collections.abc import AsyncIterator
 from dataclasses import replace
-from datetime import UTC, datetime
 from hashlib import sha256
 from typing import Any
 
@@ -31,7 +30,7 @@ from tests.unit.application.project_analysis import test_references as reference
 snapshot = references.snapshot
 inputs = references.inputs
 OWNER = Tsid(901)
-LEASE = datetime(2026, 9, 29, 10, 1, tzinfo=UTC)
+LEASE = 60.0
 
 
 @pytest.fixture
@@ -129,9 +128,9 @@ async def test_중단_실행은_같은_요청으로_재생성하지_않습니다
 ) -> None:
     runs = PgProjectRuns(factory)
     await runs.accept(job)
-    await runs.start(job.run_id, OWNER, LEASE)
-    terminal = await runs.interrupt(job.run_id, OWNER)
-    assert await runs.accept(job) == terminal
+    await runs.start(job.run_id, OWNER, -1)
+    terminal = await runs.interrupt_stale(job.run_id)
+    assert terminal is not None and await runs.accept(job) == terminal
     with pytest.raises(ProjectRunConflictError):
         await runs.start(job.run_id, new_tsid(), LEASE)
 

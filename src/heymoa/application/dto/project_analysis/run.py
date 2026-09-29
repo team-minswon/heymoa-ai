@@ -1,6 +1,7 @@
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
+from typing import cast
 
 from heymoa.application.dto.project_analysis.job import ProjectFailure, ProjectPurpose
 from heymoa.application.identifiers.tsid import Tsid
@@ -45,7 +46,8 @@ class ProjectRun:
     owner: Tsid | None
     result: ArchivedProjectResult | None
     lease_expires_at: datetime | None = None
-    """실행 소유자가 이때까지만 실행을 가집니다. 지나면 소유자가 죽은 것으로 보고 끊긴 실행으로 닫습니다."""
+    """실행 소유자가 이때까지만 실행을 가집니다. 시작 때 한 번 적고 늘리지 않습니다. 지나면 소유자가 죽은
+    것으로 보고 끊긴 실행으로 닫습니다."""
 
     def __post_init__(self) -> None:
         if not self.snapshot or not self.input_version.strip():
@@ -81,12 +83,21 @@ class ProjectRun:
             and now < self.lease_expires_at
         )
 
-    def renew_lease(self, owner: Tsid, lease_expires_at: datetime) -> "ProjectRun":
-        """소유자가 임대 만료 시각을 옮깁니다. 종결한 실행은 그대로이고, 넘겨받힌 실행은 충돌입니다."""
+    def interrupt_stale(self, now: datetime) -> "ProjectRun | None":
+        """임대가 지난 실행을 중단으로 닫습니다. 임대가 남았으면 None, 실행 중이 아니면 그대로입니다."""
+        if self.status is not ProjectRunStatus.RUNNING:
+            return self
+        if self.is_leased(now):
+            return None
+        # 실행 중이면 소유자가 있습니다(`__post_init__`).
+        return self.interrupt(cast(Tsid, self.owner))
+
+    def drop_lease(self, owner: Tsid, now: datetime) -> "ProjectRun":
+        """예외로 끝난 소유자가 임대를 놓습니다. 다음 재요청이 만료를 기다리지 않고 닫습니다."""
         self._require_owner(owner)
         if self.status is not ProjectRunStatus.RUNNING:
             return self
-        return replace(self, lease_expires_at=lease_expires_at)
+        return replace(self, lease_expires_at=now)
 
     def record_result(self, owner: Tsid, result: ArchivedProjectResult) -> "ProjectRun":
         self._require_owner(owner)

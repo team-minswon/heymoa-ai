@@ -295,7 +295,7 @@ def deleted_note_sweep(engine: AsyncEngine) -> DeletedNoteSweepWorker:
 
 
 _CONNECTIONS_PER_RUN = 2
-"""잠금을 쥐는 실행 하나가 쓰는 연결 수입니다. 잠금 하나와 그 안의 쓰기 하나입니다."""
+"""분석 실행 하나가 쓰는 연결 수입니다. 상태 쓰기와 곁 색인입니다."""
 
 
 def build_chat(
@@ -355,7 +355,7 @@ def build_meeting_analysis(
             policies.indexing.max_chunk_size,
         ),
         indexing_timeout_seconds=policies.indexing.timeout_seconds,
-        lease=policies.meeting_analysis.lease,
+        lease_seconds=policies.meeting_analysis.lease_seconds,
         report_regions=MeetingAnalysisObserver().report_regions,
     )
 
@@ -415,7 +415,7 @@ def build_project_analysis(
         HttpProjectResultNotifier(server),
         identifier_factory=new_tsid,
         input_version_factory=project_input_version,
-        lease=policies.project_analysis.lease,
+        lease_seconds=policies.project_analysis.lease_seconds,
         report_stage=ProjectAnalysisObserver().report_stage,
     )
 

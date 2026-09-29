@@ -1,7 +1,6 @@
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from heymoa.application.policies.nodes import Capability, NodeSpec
-from heymoa.application.policies.runtime import RunLeasePolicy
 
 __all__ = [
     "ProjectAnalysisPolicy",
@@ -25,9 +24,16 @@ class ProjectAnalysisPolicy(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     max_input_characters: int = Field(gt=0)
-    lease: RunLeasePolicy
-    """실행 소유자의 임대입니다. server 가 같은 요청을 다시 보내면 임대가 지난 실행만 끊긴 것으로 봅니다."""
+    lease_seconds: float = Field(gt=0)
+    """실행 소유자의 임대입니다. 시작 때 한 번 적고 늘리지 않습니다. 호출 하나의 기한에 보관 쓰기 여유를
+    더한 값이라, 지난 실행은 죽은 것이고 server 의 재요청이 끊긴 실행으로 닫습니다."""
     concept_summary: ProjectCall
+
+    @model_validator(mode="after")
+    def _require_lease_beyond_call(self) -> "ProjectAnalysisPolicy":
+        if self.lease_seconds <= self.concept_summary.timeout_seconds:
+            raise ValueError("실행 임대가 개념 요약 호출 기한보다 길어야 합니다")
+        return self
 
 
 def require_input_budget(rendered: str, policy: ProjectAnalysisPolicy) -> None:

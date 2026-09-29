@@ -140,7 +140,7 @@ def _execution(
         input_version_factory=input_version,
         indexing=indexing,
         indexing_timeout_seconds=timeout,
-        lease=RUN_LEASE,
+        lease_seconds=RUN_LEASE,
         report_regions=report_regions,
     )
     return service, generation, notifier
@@ -327,7 +327,7 @@ async def test_준비_실패는_보관하고_재요청에_관측됩니다(
         input_version_factory=input_version,
         indexing=idle_indexing(),
         indexing_timeout_seconds=1.0,
-        lease=RUN_LEASE,
+        lease_seconds=RUN_LEASE,
     )
     terminal = await service.execute(request_body)
     assert all(item.failure is not None and item.failure.code == code for item in terminal.results)
@@ -406,7 +406,7 @@ async def test_단순_재접수가_예약된_생성을_막지_않습니다(facto
         input_version_factory=input_version,
         indexing=idle_indexing(),
         indexing_timeout_seconds=1.0,
-        lease=RUN_LEASE,
+        lease_seconds=RUN_LEASE,
     )
 
     async def accept() -> None:
@@ -467,7 +467,7 @@ async def test_한_판_기한을_넘기면_끝난_영역을_실어_종결_콜백
         input_version_factory=input_version,
         indexing=idle_indexing(),
         indexing_timeout_seconds=1.0,
-        lease=RUN_LEASE,
+        lease_seconds=RUN_LEASE,
     )
     async with asyncio.timeout(5):
         terminal = await service.execute(request_body)

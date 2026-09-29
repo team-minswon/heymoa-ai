@@ -3,7 +3,6 @@ import json
 import time
 from collections.abc import AsyncIterator
 from dataclasses import replace
-from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -37,7 +36,7 @@ from tests.unit.application.meeting_analysis import conftest as base
 # 행 잠금·연결 오류 주입·정리 범위를 같은 DB fixture로 유지하려고 저장 경계 검증을 함께 둡니다.
 meeting = base.meeting
 OWNER = Tsid(901)
-LEASE = datetime(2026, 9, 29, 10, 1, tzinfo=UTC)
+LEASE = 60.0
 
 
 @pytest.fixture

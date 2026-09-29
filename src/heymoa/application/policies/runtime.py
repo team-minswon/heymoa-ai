@@ -8,7 +8,6 @@ __all__ = [
     "IndexingPolicy",
     "LiveLanePolicy",
     "PromptFetchPolicy",
-    "RunLeasePolicy",
     "ServerReadRetryPolicy",
     "ToolsPolicy",
 ]
@@ -17,7 +16,7 @@ __all__ = [
 class DatabasePolicy(BaseModel):
     """태스크 하나가 DB 에 여는 연결의 예산과 그 안의 lane 별 몫입니다.
 
-    **몫은 동시 실행 상한으로 지킵니다.** 풀은 하나이고, 잠금을 쥐는 lane(분석)은 조립이
+    **몫은 동시 실행 상한으로 지킵니다.** 풀은 하나이고, 분석은 조립이
     몫으로 동시 실행을 자릅니다. 실시간·채팅·배경 작업은 연결을 쥐고 기다리지 않아 몫이 예산 계산에만 쓰입니다.
     몫이 모자라면 풀 대기(`DB_POOL_TIMEOUT_SECONDS`)로 드러납니다.
     """
@@ -33,7 +32,8 @@ class DatabasePolicy(BaseModel):
     동시 cycle 수가 아니라 짧은 쿼리가 겹치는 정도로 잡습니다."""
 
     analysis_share: int = Field(ge=2)
-    """회의·프로젝트 분석이 함께 쓰는 연결 수입니다. 분석 하나가 잠금과 상태 쓰기로 둘을 씁니다."""
+    """회의·프로젝트 분석이 함께 쓰는 연결 수입니다. 분석 하나가 상태 쓰기와 곁 색인으로 둘까지
+    씁니다. 겹침은 연결을 쥐지 않는 실행 임대가 막습니다."""
 
     chat_share: int = Field(gt=0)
     """채팅 턴 잠금과 검색이 쓰는 연결 수입니다."""
@@ -180,26 +180,6 @@ class PromptFetchPolicy(BaseModel):
     **첫 점검을 한 주기 미룹니다.** 배포는 헬스체크를 통과한 뒤에 프롬프트를 올려서,
     기동 직후에 대조하면 정상 배포마다 갈렸다고 웁니다.
     """
-
-
-class RunLeasePolicy(BaseModel):
-    """분석 실행 소유자가 연결을 쥐지 않고 실행을 가지는 임대입니다.
-
-    소유자는 `renew_every_seconds` 마다 만료 시각을 `seconds` 뒤로 미룹니다. 태스크가 죽으면
-    늦어도 `seconds` 뒤에 다른 태스크가 끊긴 실행을 넘겨받습니다. 짧을수록 넘겨받기가 빠르고,
-    연장 주기와의 비가 클수록 DB 가 잠깐 막혀도 살아 있는 실행을 빼앗기지 않습니다.
-    """
-
-    model_config = ConfigDict(frozen=True)
-
-    seconds: float = Field(gt=0)
-    renew_every_seconds: float = Field(gt=0)
-
-    @model_validator(mode="after")
-    def _require_renewal_within_lease(self) -> "RunLeasePolicy":
-        if self.renew_every_seconds >= self.seconds:
-            raise ValueError("임대 연장 주기가 임대보다 짧아야 합니다")
-        return self
 
 
 class ServerReadRetryPolicy(BaseModel):

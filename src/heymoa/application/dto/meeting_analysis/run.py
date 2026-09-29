@@ -1,6 +1,7 @@
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
+from typing import cast
 
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, RegionFailure
 from heymoa.application.identifiers.tsid import Tsid
@@ -59,8 +60,8 @@ class MeetingRun:
     restarted: bool = False
     """끊긴 실행을 한 번 처음부터 다시 돌렸는지입니다. 두 번째로 끊기면 중단으로 종결합니다."""
     lease_expires_at: datetime | None = None
-    """실행 소유자가 이때까지만 실행을 가집니다. 지나면 소유자가 죽은 것으로 보고 다른 태스크가
-    넘겨받습니다. 연결을 쥐는 잠금 대신 이 시각으로 겹침을 막습니다."""
+    """실행 소유자가 이때까지만 실행을 가집니다. 시작 때 한 번 적고 늘리지 않습니다 — 한 판 기한이
+    코드로 강제되니 이 시각을 넘긴 실행은 소유자가 죽은 것이고 다른 태스크가 넘겨받습니다."""
 
     def __post_init__(self) -> None:
         regions = {item.region for item in self.results}
@@ -96,12 +97,33 @@ class MeetingRun:
             and now < self.lease_expires_at
         )
 
-    def renew_lease(self, owner: Tsid, lease_expires_at: datetime) -> "MeetingRun":
-        """소유자가 임대 만료 시각을 옮깁니다. 종결한 실행은 그대로이고, 넘겨받힌 실행은 충돌입니다."""
+    def restart_stale(self, now: datetime) -> "MeetingRun | None":
+        """임대가 지난 실행을 넘겨받습니다. 처음 끊긴 것은 처음부터 다시, 두 번째는 중단으로 닫습니다.
+
+        임대가 남았으면 None 입니다(못 잡음). 실행 중이 아니면 그대로 돌려줍니다.
+        """
+        if self.status is not MeetingRunStatus.RUNNING:
+            return self
+        if self.is_leased(now):
+            return None
+        # 실행 중이면 소유자가 있습니다(`__post_init__`).
+        owner = cast(Tsid, self.owner)
+        return self.interrupt(owner) if self.restarted else self.restart(owner)
+
+    def interrupt_stale(self, now: datetime) -> "MeetingRun | None":
+        """임대가 지난 실행을 중단으로 닫습니다. 임대가 남았으면 None, 실행 중이 아니면 그대로입니다."""
+        if self.status is not MeetingRunStatus.RUNNING:
+            return self
+        if self.is_leased(now):
+            return None
+        return self.interrupt(cast(Tsid, self.owner))
+
+    def drop_lease(self, owner: Tsid, now: datetime) -> "MeetingRun":
+        """예외로 끝난 소유자가 임대를 놓습니다. 다음 수신이 만료를 기다리지 않고 넘겨받습니다."""
         self._require_owner(owner)
         if self.status is not MeetingRunStatus.RUNNING:
             return self
-        return replace(self, lease_expires_at=lease_expires_at)
+        return replace(self, lease_expires_at=now)
 
     def record_region(self, owner: Tsid, result: ArchivedRegion) -> "MeetingRun":
         self._require_owner(owner)

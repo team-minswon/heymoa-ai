@@ -3,7 +3,7 @@ import logging
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import aclosing, asynccontextmanager
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from functools import partial
 
 import anyio
@@ -24,7 +24,6 @@ from heymoa.application.interfaces.meeting_analysis import (
 )
 from heymoa.application.interfaces.meeting_runs import MeetingRuns
 from heymoa.application.interfaces.transcript_search import TranscriptIndexer
-from heymoa.application.policies.runtime import RunLeasePolicy
 from heymoa.application.services.run_leases import holding_lease
 from heymoa.application.services.task_groups import unwrap_error
 
@@ -48,7 +47,7 @@ class MeetingExecution:
         input_version_factory: Callable[[MeetingInput], str],
         indexing: TranscriptIndexer,
         indexing_timeout_seconds: float,
-        lease: RunLeasePolicy,
+        lease_seconds: float,
         report_regions: Callable[[MeetingRun], None] | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
@@ -60,17 +59,15 @@ class MeetingExecution:
         self._input_version = input_version_factory
         self._indexing = indexing
         self._indexing_timeout = indexing_timeout_seconds
-        self._lease = lease
+        self._lease_seconds = lease_seconds
         self._report_regions = report_regions
         self._clock = clock
 
     async def accept(self, request: MeetingAnalysisRequest) -> MeetingRun:
         """생성 없이 접수 상태를 반환하며 임대가 지난 미완료 실행만 종결합니다."""
         run = await self._runs.accept(self._job(request))
-        if run.status is not MeetingRunStatus.RUNNING or run.is_leased(self._clock()):
-            return run
-        taken = await self._take_over(run, self._recover)
-        return taken if taken is not None else await self._load(run.run_id)
+        taken = await self._take_over(run, self._runs.interrupt_stale)
+        return taken if taken is not None else run
 
     async def execute(self, request: MeetingAnalysisRequest) -> MeetingRun:
         """동일 요청의 생성은 한 번만 시작하며 재전달은 보관 결과를 사용합니다."""
@@ -105,12 +102,10 @@ class MeetingExecution:
         queued: bool,
         requested_at: datetime | None,
     ) -> tuple[MeetingRun, bool]:
-        if run.is_leased(self._clock()):
-            logger.info("다른 태스크가 도는 회의 분석이라 건드리지 않습니다: run_id=%s", run.run_id)
-            return run, False
-        taken = await self._take_over(run, self._restart if queued else self._recover)
+        take = self._runs.restart_stale if queued else self._runs.interrupt_stale
+        taken = await self._take_over(run, take)
         if taken is None:
-            return await self._load(run.run_id), False
+            return run, False
         if taken.status is not MeetingRunStatus.ACCEPTED:
             await self._notify_result(taken, request)
             return taken, True
@@ -134,7 +129,7 @@ class MeetingExecution:
         failure = await self._generation.find_failure(job)
         owner = self._identifier()
         try:
-            run = await self._runs.start(job.run_id, owner, self._lease_expiry())
+            run = await self._runs.start(job.run_id, owner, self._lease_seconds)
         except MeetingRunConflictError:
             logger.info("준비를 보는 사이 다른 태스크가 먼저 시작했습니다: run_id=%s", job.run_id)
             return await self._load(job.run_id), False
@@ -164,14 +159,30 @@ class MeetingExecution:
         return run, True
 
     async def _take_over(
-        self, run: MeetingRun, take: Callable[[MeetingRun], Awaitable[MeetingRun]]
+        self, run: MeetingRun, take: Callable[[Tsid], Awaitable[MeetingRun | None]]
     ) -> MeetingRun | None:
-        """임대가 지난 실행을 넘겨받습니다. 다른 태스크가 먼저 넘겨받았으면 None 입니다."""
-        try:
-            return await take(run)
-        except MeetingRunConflictError:
-            logger.info("다른 태스크가 먼저 넘겨받은 회의 분석입니다: run_id=%s", run.run_id)
-            return None
+        """임대가 지난 실행을 넘겨받습니다. 임대가 남았으면 None 입니다(못 잡음).
+
+        만료 판정과 넘겨받기는 보관소가 행을 잠근 한 트랜잭션에서 DB 시계로 합니다. 먼저 읽고 따로
+        쓰면 둘 사이에 다른 태스크가 넘겨받습니다.
+        """
+        if run.status is not MeetingRunStatus.RUNNING:
+            return run
+        taken = await take(run.run_id)
+        if taken is None:
+            logger.info(
+                "다른 태스크가 도는 회의 분석이라 건드리지 않습니다: run_id=%s owner=%s lease_expires_at=%s",
+                run.run_id,
+                run.owner,
+                run.lease_expires_at,
+            )
+        elif taken.status is MeetingRunStatus.ACCEPTED:
+            logger.warning("끊긴 회의 분석을 처음부터 다시 돌립니다: run_id=%s", run.run_id)
+        else:
+            # 정상 종료가 아닙니다 — 남은 영역이 `EXECUTION_INTERRUPTED` 로 굳고 사용자가 새 요청을 넣어야 풀립니다.
+            logger.warning("끊긴 회의 분석을 중단으로 종결했습니다: run_id=%s", run.run_id)
+            self._report(taken)
+        return taken
 
     async def _generate(
         self,
@@ -182,10 +193,7 @@ class MeetingExecution:
     ) -> MeetingRun:
         async with (
             holding_lease(
-                partial(self._runs.renew_lease, run.run_id, owner),
-                self._lease,
-                self._clock,
-                MeetingRunConflictError,
+                partial(self._runs.drop_lease, run.run_id, owner), MeetingRunConflictError
             ),
             aclosing(self._generation.generate_regions(job, failure)) as outcomes,
         ):
@@ -196,9 +204,6 @@ class MeetingExecution:
         _log_regions(run)
         self._report(run)
         return run
-
-    def _lease_expiry(self) -> datetime:
-        return self._clock() + timedelta(seconds=self._lease.seconds)
 
     async def _notify_result(self, run: MeetingRun, request: MeetingAnalysisRequest) -> None:
         await self._notifier.notify(run, request.callback)
@@ -226,14 +231,6 @@ class MeetingExecution:
         except Exception:  # noqa: BLE001
             logger.exception("전사를 색인하지 못했습니다: note_id=%s", inputs.note_id)
 
-    async def _recover(self, run: MeetingRun) -> MeetingRun:
-        """죽은 판을 중단으로 닫습니다. 이미 종결한 판의 재전달은 다시 세지 않습니다."""
-        if run.status is not MeetingRunStatus.RUNNING:
-            return run
-        run = await self._interrupt(run)
-        self._report(run)
-        return run
-
     async def _release_after_shutdown(self, run_id: Tsid) -> None:
         """못 되돌리면 다음 수신이 끊긴 실행으로 보고 한 번 다시 돌립니다. 종료를 오래 붙잡지 않습니다."""
         with anyio.CancelScope(shield=True), anyio.move_on_after(SHUTDOWN_CLEANUP_SECONDS):
@@ -252,22 +249,12 @@ class MeetingExecution:
                 return
         logger.warning("종료로 끊긴 회의 분석을 되돌리다 시간을 넘겼습니다: run_id=%s", run_id)
 
-    async def _restart(self, run: MeetingRun) -> MeetingRun:
-        if run.status is not MeetingRunStatus.RUNNING or run.restarted:
-            return await self._recover(run)
-        if run.owner is None:
-            raise ValueError("실행 중 기록에 소유자가 없습니다")
-        run = await self._runs.restart(run.run_id, run.owner)
-        logger.warning("끊긴 회의 분석을 처음부터 다시 돌립니다: run_id=%s", run.run_id)
-        return run
-
     async def _interrupt(self, run: MeetingRun) -> MeetingRun:
         if run.status is MeetingRunStatus.RUNNING:
             if run.owner is None:
                 raise ValueError("실행 중 기록에 소유자가 없습니다")
             run = await self._runs.interrupt(run.run_id, run.owner)
-            # 정상 종료가 아닙니다 — 남은 영역이 `EXECUTION_INTERRUPTED` 로 굳고 사용자가
-            # 새 요청을 넣어야 풀립니다. 배포로 프로세스가 죽으면 여기로 옵니다.
+            # 생성 스트림이 요청 영역을 다 내지 않고 끝났습니다. 남은 영역을 중단으로 닫습니다.
             logger.warning("회의 분석 중단 종결: run_id=%s", run.run_id)
         return run
 

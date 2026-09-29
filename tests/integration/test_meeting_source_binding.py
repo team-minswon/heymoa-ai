@@ -91,7 +91,7 @@ async def setup(factory: Any, payload: Any) -> Any:
             input_version_factory=input_version,
             indexing=idle_indexing(),
             indexing_timeout_seconds=1.0,
-            lease=RUN_LEASE,
+            lease_seconds=RUN_LEASE,
         )
         yield service, model, callbacks, runs
 

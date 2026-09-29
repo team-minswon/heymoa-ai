@@ -64,7 +64,7 @@ def setup(factory: Any) -> tuple[MeetingExecution, Generation, Notifier]:
         input_version_factory=input_version,
         indexing=idle_indexing(),
         indexing_timeout_seconds=1.0,
-        lease=RUN_LEASE,
+        lease_seconds=RUN_LEASE,
         clock=lambda: REQUESTED_AT + timedelta(seconds=90),
     )
     return service, generation, notifier
@@ -89,7 +89,7 @@ async def test_다른_태스크의_임대가_남았으면_생성도_전달도_�
     service, generation, notifier = setup
     runs = PgMeetingRuns(factory)
     run = await service.accept(request_body)
-    await runs.start(run.run_id, Tsid(77), REQUESTED_AT + timedelta(seconds=150))
+    await runs.start(run.run_id, Tsid(77), 150)
 
     assert await service.execute_queued(request_body, REQUESTED_AT) is False
 
@@ -166,7 +166,7 @@ async def test_HTTP_경로의_끊긴_실행은_지금처럼_중단으로_종결�
         input_version_factory=input_version,
         indexing=idle_indexing(),
         indexing_timeout_seconds=1.0,
-        lease=RUN_LEASE,
+        lease_seconds=RUN_LEASE,
     )
     generation.crash = True
     with pytest.raises(RuntimeError):
@@ -232,7 +232,7 @@ async def test_종료_정리가_실패하면_WARN_만_남기고_취소를_올립
         input_version_factory=input_version,
         indexing=idle_indexing(),
         indexing_timeout_seconds=1.0,
-        lease=RUN_LEASE,
+        lease_seconds=RUN_LEASE,
     )
 
     with caplog.at_level(logging.WARNING):

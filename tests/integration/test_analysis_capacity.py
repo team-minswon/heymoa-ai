@@ -47,7 +47,7 @@ async def test_포화된_분석은_연결을_점유하지_않고_같은_접수�
         notifier,
         identifier_factory=new_tsid,
         input_version_factory=input_version,
-        lease=RUN_LEASE,
+        lease_seconds=RUN_LEASE,
     )
     request = replace(job.request, request_id=new_tsid())
     try:
@@ -92,7 +92,7 @@ async def test_프로젝트가_실행_중이면_회의도_같은_예산으로_�
         execution.Notifier(),
         identifier_factory=new_tsid,
         input_version_factory=input_version,
-        lease=RUN_LEASE,
+        lease_seconds=RUN_LEASE,
     )
     meeting_runs = PgMeetingRuns(sessions)
     meeting_generation = meeting_execution.Generation()
@@ -106,7 +106,7 @@ async def test_프로젝트가_실행_중이면_회의도_같은_예산으로_�
         input_version_factory=meeting_input_version,
         indexing=idle_indexing(),
         indexing_timeout_seconds=1.0,
-        lease=RUN_LEASE,
+        lease_seconds=RUN_LEASE,
     )
     request = MeetingAnalysisRequest(
         new_tsid(),

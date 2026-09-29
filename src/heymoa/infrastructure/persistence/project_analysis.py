@@ -1,7 +1,7 @@
-from datetime import datetime
-from typing import Any
+from datetime import datetime, timedelta
+from typing import Any, cast
 
-from sqlalchemy import DateTime, LargeBinary, Select, String, select
+from sqlalchemy import DateTime, LargeBinary, Select, String, func, select
 from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
@@ -86,19 +86,26 @@ class PgProjectRuns(ProjectRuns):
             row = await session.scalar(_by_run(run_id))
             return _decode(row) if row is not None else None
 
-    async def start(self, run_id: Tsid, owner: Tsid, lease_expires_at: datetime) -> ProjectRun:
+    async def start(self, run_id: Tsid, owner: Tsid, lease_seconds: float) -> ProjectRun:
         async with self._sessions() as session, session.begin():
             row = await _locked(session, run_id)
-            run = _decode(row).start(owner, lease_expires_at)
+            expires_at = await _now(session) + timedelta(seconds=lease_seconds)
+            run = _decode(row).start(owner, expires_at)
             _store(row, run)
             return run
 
-    async def renew_lease(
-        self, run_id: Tsid, owner: Tsid, lease_expires_at: datetime
-    ) -> ProjectRun:
+    async def interrupt_stale(self, run_id: Tsid) -> ProjectRun | None:
         async with self._sessions() as session, session.begin():
             row = await _locked(session, run_id)
-            run = _decode(row).renew_lease(owner, lease_expires_at)
+            run = _decode(row).interrupt_stale(await _now(session))
+            if run is not None:
+                _store(row, run)
+            return run
+
+    async def drop_lease(self, run_id: Tsid, owner: Tsid) -> ProjectRun:
+        async with self._sessions() as session, session.begin():
+            row = await _locked(session, run_id)
+            run = _decode(row).drop_lease(owner, await _now(session))
             _store(row, run)
             return run
 
@@ -115,13 +122,6 @@ class PgProjectRuns(ProjectRuns):
             _store(row, run)
             return run
 
-    async def interrupt(self, run_id: Tsid, expected_owner: Tsid) -> ProjectRun:
-        async with self._sessions() as session, session.begin():
-            row = await _locked(session, run_id)
-            run = _decode(row).interrupt(expected_owner)
-            _store(row, run)
-            return run
-
 
 def _by_run(run_id: Tsid) -> Select[tuple[ProjectRunRecord]]:
     return select(ProjectRunRecord).where(ProjectRunRecord.run_id == str(run_id))
@@ -132,6 +132,11 @@ async def _locked(session: AsyncSession, run_id: Tsid) -> ProjectRunRecord:
     if row is None:
         raise ProjectRunConflictError("보관된 프로젝트 실행이 없습니다")
     return row
+
+
+async def _now(session: AsyncSession) -> datetime:
+    """임대는 태스크마다 다른 앱 시계가 아니라 DB 시계로 적고 판정합니다."""
+    return cast(datetime, await session.scalar(select(func.now())))
 
 
 def _store(row: ProjectRunRecord, run: ProjectRun) -> None:
