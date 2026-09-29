@@ -15,6 +15,7 @@ from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.live_progress import FakeLiveProgressRepository
 from tests.doubles.relations import FakeRelationLedger
+from tests.doubles.ports import SnapshotShortlistIndex
 
 
 class _BrokenJudge(RelationJudge):
@@ -33,7 +34,12 @@ async def test_관계_판정에_실패한_도착_수를_note_보고에_싣습니
     )
     repository = FakeLiveProgressRepository()
     stage = RelationStage(
-        FakeRelationLedger(), repository, _BrokenJudge(), load_policies().relations
+        FakeRelationLedger(),
+        repository,
+        _BrokenJudge(),
+        load_policies().relations,
+        SnapshotShortlistIndex(),
+        load_policies().live.retrieval,
     )
     runs = _ScriptedRuns(snapshots=[snapshot], applies=[ApplyResult(ApplyStatus.APPLIED)])
 

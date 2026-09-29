@@ -30,6 +30,7 @@ from heymoa.domain.value_objects.relation_lifecycle import (
 )
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.live_progress import FakeLiveProgressRepository
+from tests.doubles.ports import SnapshotShortlistIndex
 from tests.doubles.relations import FakeRelationLedger
 
 _NOTE = Tsid(1)
@@ -97,7 +98,12 @@ async def _outcome(
     judging_seconds: float = 5.0,
 ) -> RelationCycleOutcome:
     stage = RelationStage(
-        ledger, arrivals or FakeLiveProgressRepository(), judge, load_policies().relations
+        ledger,
+        arrivals or FakeLiveProgressRepository(),
+        judge,
+        load_policies().relations,
+        SnapshotShortlistIndex(),
+        load_policies().live.retrieval,
     )
     return await stage.run(cycle, judging_seconds=judging_seconds)
 
@@ -268,7 +274,14 @@ async def test_판정_상한에_걸려_넘긴_도착_수를_결과에_남깁니�
 
 async def test_질문_후보_상한에_잘린_물음_수를_결과에_남깁니다() -> None:
     policy = load_policies().relations.model_copy(update={"max_candidates_per_question": 1})
-    stage = RelationStage(FakeRelationLedger(), FakeLiveProgressRepository(), _Judge({}), policy)
+    stage = RelationStage(
+        FakeRelationLedger(),
+        FakeLiveProgressRepository(),
+        _Judge({}),
+        policy,
+        SnapshotShortlistIndex(),
+        load_policies().live.retrieval,
+    )
     cut = sum(
         rule.accepts(ProposalKind.INSIGHT, ProposalKind.DECISION)
         for _, rule in policy.for_source(ProposalKind.INSIGHT)

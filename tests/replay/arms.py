@@ -307,6 +307,8 @@ async def _run(arm_name: str, limit: int | None, concurrency: int) -> None:
             FakeLiveProgressRepository(),
             _MeteredRelations(relation_judge, relation_meter),
             policies.relations,
+            index,
+            policies.live.retrieval.model_copy(update=arm.get("retrieval", {})),
         )
     )
     token_threshold, time_threshold = arm["gate"]

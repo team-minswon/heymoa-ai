@@ -19,6 +19,7 @@ from heymoa.domain.value_objects.relation_lifecycle import RelationEvent
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.ports import Running
 from tests.doubles.relations import FakeRelationLedger
+from tests.doubles.ports import SnapshotShortlistIndex
 
 
 class _Index(_RecordingIndex):
@@ -189,7 +190,14 @@ def _catching_up(
     max_arrivals: int = 8,
 ) -> LiveIndexService:
     policy = load_policies().relations.model_copy(update={"max_arrivals": max_arrivals})
-    stage = RelationStage(ledger or FakeRelationLedger(), repository, judge, policy)
+    stage = RelationStage(
+        ledger or FakeRelationLedger(),
+        repository,
+        judge,
+        policy,
+        SnapshotShortlistIndex(),
+        load_policies().live.retrieval,
+    )
     return LiveIndexService(
         runs, repository, _Index(), running=Running(), lane=LANE, relations=stage
     )

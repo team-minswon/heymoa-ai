@@ -13,6 +13,7 @@ from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.judge import PropositionJudge
 from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.interfaces.meeting_analysis import ProjectRelationTargets
+from heymoa.application.interfaces.proposal_index import ShortlistIndex
 from heymoa.application.interfaces.relations import RelationArrivals, RelationJudge
 from heymoa.application.interfaces.transcript_search import TranscriptIndex, TranscriptSearch
 from heymoa.application.policies.runtime import DatabasePolicy
@@ -118,6 +119,11 @@ def live_dispatch(
     session_factory = create_session_factory(engine)
     judge = _judge(settings, policies)
     progress = PgLiveProgressRepository(session_factory)
+    index = PgProposalIndex(
+        session_factory,
+        build_embeddings_source(settings, policies),
+        policies.indexing.revival_batches,
+    )
     service = LiveDispatchService(
         remote,
         remote,
@@ -127,11 +133,7 @@ def live_dispatch(
         tokenizer,
         PgSingleFlight(engine),
         PgTranscriptUnits(session_factory),
-        PgProposalIndex(
-            session_factory,
-            build_embeddings_source(settings, policies),
-            policies.indexing.revival_batches,
-        ),
+        index,
         judge=judge,
         judgement=policies.live.judge,
         events=ValkeyLiveEvents(
@@ -145,7 +147,7 @@ def live_dispatch(
             "실시간", lane.max_concurrency, policies.database, database_capacity
         ),
         context_lines=policies.live.max_context_segments,
-        relations=_relations(settings, policies, server, progress, models, judge),
+        relations=_relations(settings, policies, server, progress, index, models, judge),
     )
     return LiveDispatchWorker(
         service,
@@ -167,18 +169,19 @@ def live_index(
     """
     session_factory = create_session_factory(engine)
     progress = PgLiveProgressRepository(session_factory)
+    index = PgProposalIndex(
+        session_factory,
+        build_embeddings_source(settings, policies),
+        policies.indexing.revival_batches,
+    )
     service = LiveIndexService(
         HttpLiveClient(server, policies.live.max_context_segments),
         progress,
-        PgProposalIndex(
-            session_factory,
-            build_embeddings_source(settings, policies),
-            policies.indexing.revival_batches,
-        ),
+        index,
         running=PgSingleFlight(engine),
         lane=policies.lane,
         relations=_relations(
-            settings, policies, server, progress, models, _judge(settings, policies)
+            settings, policies, server, progress, index, models, _judge(settings, policies)
         ),
     )
     return LiveIndexWorker(
@@ -207,6 +210,7 @@ def _relations(
     policies: Policies,
     server: httpx.AsyncClient,
     arrivals: RelationArrivals,
+    index: ShortlistIndex,
     models: ModelRegistry,
     judge: PropositionJudge | None,
 ) -> RelationStage | None:
@@ -226,7 +230,14 @@ def _relations(
             configured_model_version(spec),
             policies.relations,
         )
-    return RelationStage(HttpRelationLedger(server), arrivals, relation_judge, policies.relations)
+    return RelationStage(
+        HttpRelationLedger(server),
+        arrivals,
+        relation_judge,
+        policies.relations,
+        index,
+        policies.live.retrieval,
+    )
 
 
 logger = logging.getLogger(__name__)

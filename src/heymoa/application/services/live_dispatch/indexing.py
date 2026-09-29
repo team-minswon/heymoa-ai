@@ -172,7 +172,7 @@ class LiveIndexService:
         rounds: list[RelationCounts] = []
         for _ in range(self._lane.relation_catchup_rounds):
             judged = await self._relations.load_judged_propositions(snapshot.note_id)
-            cycle = build_relation_cycle(snapshot, judged, (), self._relations.policy)
+            cycle = await build_relation_cycle(snapshot, judged, (), self._relations)
             if cycle is None:
                 break
             outcome = await self._relations.run(

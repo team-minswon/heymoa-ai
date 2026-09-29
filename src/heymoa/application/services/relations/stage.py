@@ -14,14 +14,18 @@ from dataclasses import dataclass
 
 import anyio
 
+from heymoa.application.dto.live.proposal import Proposal
 from heymoa.application.dto.relations import RelationQuery
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.interfaces.proposal_index import RelatedProbe, ShortlistIndex
 from heymoa.application.interfaces.relations import (
     RelationArrivals,
     RelationJudge,
     RelationLedger,
 )
+from heymoa.application.policies.classification import RetrievalPolicy
 from heymoa.application.policies.relations import RelationPolicy
+from heymoa.application.services.live.retrieval import rank_proposals
 from heymoa.application.services.relations.answers import (
     AnswerRejection,
     RejectionReason,
@@ -130,11 +134,19 @@ class RelationStage:
         arrivals: RelationArrivals,
         judge: RelationJudge,
         policy: RelationPolicy,
+        index: ShortlistIndex,
+        ranking: RetrievalPolicy,
     ):
+        """Args:
+        index: 실시간 분류가 후보를 고르는 색인입니다. 관계 후보의 검색 몫도 여기서 고릅니다.
+        ranking: 분류 선별의 축 가중치입니다(`live.yml` 의 `retrieval`). 같은 물음이라 같은 값을 씁니다.
+        """
         self._ledger = ledger
         self._arrivals = arrivals
         self._judge = judge
         self._policy = policy
+        self._index = index
+        self._ranking = ranking
 
     @property
     def policy(self) -> RelationPolicy:
@@ -144,6 +156,18 @@ class RelationStage:
     async def load_judged_propositions(self, note_id: Tsid) -> frozenset[str]:
         """cycle 입력을 만드는 쪽이 도착을 고르는 데 씁니다."""
         return await self._arrivals.load_judged_propositions(note_id)
+
+    async def rank_related(
+        self, note_id: Tsid, probes: Sequence[RelatedProbe], pool: Sequence[Proposal]
+    ) -> tuple[tuple[Proposal, ...], ...]:
+        """질의마다 `pool` 을 분류 선별과 같은 순위로 세웁니다. 색인 호출은 질의 수와 관계없이 하나입니다.
+
+        **색인 실패를 최근순으로 덮지 않고 올립니다.** 덮으면 낮은 후보로 판정한 도착이 판정받은
+        것으로 기록돼 다시 묻지 않습니다. 올리면 관계 단계만 실패하고 다음 cycle(끝난 회의는 다음
+        색인 주기)이 같은 도착을 다시 묻습니다.
+        """
+        measured = await self._index.measure_related(note_id, probes)
+        return tuple(rank_proposals(pool, axes, self._ranking) for axes in measured)
 
     async def run(self, cycle: RelationCycle, *, judging_seconds: float) -> RelationCycleOutcome:
         """끝점 변화에 반응하고 도착마다 관계를 물어 이력에 덧붙입니다.

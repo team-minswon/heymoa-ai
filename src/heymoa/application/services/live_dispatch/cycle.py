@@ -329,8 +329,8 @@ class AttemptExecutor:
         try:
             with anyio.CancelScope(shield=True):
                 judged = await self._relations.load_judged_propositions(snapshot.note_id)
-                cycle = build_relation_cycle(
-                    snapshot, judged, result.changes, self._relations.policy
+                cycle = await build_relation_cycle(
+                    snapshot, judged, result.changes, self._relations
                 )
                 if cycle is None:
                     return None, None
