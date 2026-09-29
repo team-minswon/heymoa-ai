@@ -23,7 +23,7 @@ from heymoa.application.interfaces.proposal_index import EmbeddingFill, Proposal
 from heymoa.application.services.proposal_changes import ProposalChangeService
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
 from heymoa.infrastructure.policies.loading import load_policies
-from tests.doubles.ports import Running
+from tests.doubles.ports import Deleted, Running
 
 NOTE = parse_tsid("0K9GVJT2C4Q2A")
 OTHER = parse_tsid("0K9GVJT2C4Q2D")
@@ -123,6 +123,7 @@ def _service(
         index or _Index(),
         running=running or Running(),
         feed_policy=FEED.model_copy(update={"max_idle_skips": max_idle_skips}),
+        deleted_notes=Deleted(),
     )
 
 

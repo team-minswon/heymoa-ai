@@ -5,8 +5,9 @@
 """
 
 import asyncio
-from collections.abc import AsyncGenerator, Sequence
+from collections.abc import AsyncGenerator, Mapping, Sequence
 from contextlib import asynccontextmanager
+from datetime import datetime
 
 from heymoa.application.dto.live import LiveSnapshot, Proposal
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
@@ -15,6 +16,7 @@ from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
 from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.context import ContextSource
+from heymoa.application.interfaces.deleted_notes import DeletedNotes, NoteDeletion
 from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.interfaces.proposal_index import (
     IndexedProposal,
@@ -28,6 +30,7 @@ from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
 
 __all__ = [
     "Blocking",
+    "Deleted",
     "EmptyProjects",
     "UnreachableProjects",
     "Measure",
@@ -93,6 +96,24 @@ class Search:
 
     async def find_similar(self, scope: object, query: str, limit: int) -> list[object]:
         return []
+
+
+class Deleted(DeletedNotes):
+    """삭제 표식입니다. 준 note 만 지워진 것으로 답하고, 물어본 것을 남깁니다."""
+
+    def __init__(self, *deleted: Tsid) -> None:
+        self._deleted = set(deleted)
+        self.checked: list[Tsid] = []
+
+    async def purge(self, deletion: NoteDeletion) -> int:
+        raise AssertionError("실시간 lane 은 표식을 새로 세우지 않습니다")
+
+    async def purge_if_deleted(self, note_id: Tsid) -> bool:
+        self.checked.append(note_id)
+        return note_id in self._deleted
+
+    async def sweep_recent(self, since: datetime) -> Mapping[Tsid, int]:
+        raise AssertionError("실시간 lane 은 안전망을 돌리지 않습니다")
 
 
 class Running(SingleFlight):
