@@ -188,6 +188,20 @@ uv run python -m benchmarks report <후보 폴더> [--results <결과 자리>]  
   정의에 적으므로 실행 폴더의 정의 스냅숏이 사전등록입니다. 초기값이 아니면 `bands_reason` 이 있어야 뜨고, 보고서
   머리에 구간·바꾼 이유·판정자 검증 상태가 실리고, 판정자 검증 절에 잡음 바닥·앵커·주입별 반응(못 잡음 포함)이 실립니다. 검증됨이 아니면 판정자 등급 기반 지표는 관측 판정 표에서 빠지고 규칙·실행 지표만 남습니다. 보고서를 못 만들면 같은 이름의 앞 보고서를 지웁니다. 지연 p95 셋은 결측입니다. 녹음 transport 가 응답 전체를 받은 뒤 넘겨 채팅 첫 토큰 시각이 밀리고, 분석 섹션·실시간 cycle 지연은 표본이 기록에 없습니다. 표본 하한은 관측 수(케이스·판정 단위)로 봅니다.
 
+## 실시간 관계 간선 평가
+
+```bash
+uv run python -m benchmarks.grading.edges validate   --trace <재생 흔적.jsonl> --out <폴더>
+uv run python -m benchmarks.grading.edges thresholds --trace <재생 흔적.jsonl> --out <폴더>
+```
+
+실험 실행기 밖에서 재생 흔적(`g8trace.asked[]` 에 관계 판정 점수가 남은 것)을 읽어, 간선 하나에 1~5 등급을
+매긴다(`rubrics/live-relation.yaml`, 4~5 맞음·1~2 틀림·3 사람 검토). 판정자는 Codex 구독(`codex exec`)이라
+게이트웨이 과금이 없다. `validate` 는 지금 문턱으로 채택된 간선에 대상 바꿔치기·방향 뒤집기·관계 종류
+바꾸기를 넣어 등급이 내려가는지 보고, 통과해야 `thresholds` 가 문턱·채택 수 조합별 맞음·틀림·정밀도 표와
+경계 간선 목록(`review.jsonl`)을 낸다. 등급은 `grades.jsonl` 에 쌓여 다시 돌려도 판정한 간선은 다시 부르지 않는다.
+겹침 정책(PREFER·REVIEW)은 다시 적용하지 않으므로 표의 채택 수는 판정자 단계까지다.
+
 ## 결과 보관
 
 결과 버킷(`BENCHMARK_*`, README 「벤치마크 결과 보관」)에 AWS SSO 로 올린다. 버킷 객체는 지울 수 없다.
