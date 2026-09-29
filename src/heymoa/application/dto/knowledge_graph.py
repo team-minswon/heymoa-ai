@@ -6,7 +6,7 @@ from heymoa.application.dto.project_analysis.input import (
     ApprovedReference,
     ApprovedRelation,
 )
-from heymoa.application.dto.project_knowledge import MAX_PAGE_SIZE
+from heymoa.application.dto.project_knowledge import MAX_PAGE_SIZE, require_approval_version
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection, TraversalOutcome
 
@@ -24,7 +24,7 @@ class GraphTraversal:
     depth: int
 
     def __post_init__(self) -> None:
-        _require_version(self.approval_version)
+        require_approval_version(self.approval_version)
         _require_frontier(self.start)
         if self.depth < 1:
             raise ValueError("탐색 깊이는 양수여야 합니다")
@@ -45,7 +45,7 @@ class FrontierRead:
     limit: int
 
     def __post_init__(self) -> None:
-        _require_version(self.approval_version)
+        require_approval_version(self.approval_version)
         _require_frontier(self.frontier)
         if not 1 <= self.limit <= MAX_PAGE_SIZE:
             raise ValueError("한 번 읽기 관계 상한은 1~100이어야 합니다")
@@ -66,7 +66,7 @@ class FrontierExpansion:
     truncated: bool = False
 
     def __post_init__(self) -> None:
-        _require_version(self.approval_version)
+        require_approval_version(self.approval_version)
         _require_graph(self.relations, self.endpoints)
 
 
@@ -88,7 +88,7 @@ class TraversalResult:
     depth: int
 
     def __post_init__(self) -> None:
-        _require_version(self.approval_version)
+        require_approval_version(self.approval_version)
         _require_graph(self.relations, self.items)
         _require_unique(self.unread, "읽지 못한 frontier")
         if self.outcome.is_partial != bool(self.unread):
@@ -97,11 +97,6 @@ class TraversalResult:
             raise ValueError("관계가 있으면 빈 관계로 끝난 것이 아닙니다")
         if min(self.reads, self.depth) < 0:
             raise ValueError("조회 횟수와 도달 깊이는 음수일 수 없습니다")
-
-
-def _require_version(version: int) -> None:
-    if version < 0:
-        raise ValueError("승인 버전은 음수일 수 없습니다")
 
 
 def _require_frontier(frontier: tuple[ApprovedReference, ...]) -> None:

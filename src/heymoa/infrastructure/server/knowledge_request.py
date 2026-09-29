@@ -74,8 +74,6 @@ def reader_params(reader: KnowledgeReader, version: int | None) -> KnowledgePara
         "requestedBy": str(reader.requested_by),
     }
     if version is not None:
-        if version < 0:
-            raise ValueError("승인 버전은 음수일 수 없습니다")
         result["approvalVersion"] = version
     return result
 
