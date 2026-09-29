@@ -45,8 +45,17 @@ class FakeLiveProgressRepository(LiveProgressRepository, LiveIndexProgress, Rela
 
     async def load_state(self, note_id: Tsid) -> LiveNoteState:
         return LiveNoteState(
-            self.progress.get(note_id), self.open_attempt(note_id), self._has_waiting(note_id)
+            self._with_judged(self.progress.get(note_id)),
+            self.open_attempt(note_id),
+            self._has_waiting(note_id),
         )
+
+    def _with_judged(self, progress: LiveProgress | None) -> LiveProgress | None:
+        """저장소처럼 진행 행에 판정받은 명제를 실어 돌려줍니다."""
+        if progress is None:
+            return None
+        judged = frozenset(self.relation_judged.get(progress.note_id, ()))
+        return replace(progress, relation_judged=judged)
 
     async def load_states(self, note_ids: Sequence[Tsid]) -> dict[Tsid, LiveNoteState]:
         return {

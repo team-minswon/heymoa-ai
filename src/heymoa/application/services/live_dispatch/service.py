@@ -448,7 +448,9 @@ class LiveDispatchService:
         )
         minimum = page.segments[-1].sequence if page.segments else attempt.to_sequence
         expected = ExpectedSnapshot(progress.boundary_sequence, minimum)
-        outcome = await self._executor.execute_attempt(attempt, expected, timings)
+        outcome = await self._executor.execute_attempt(
+            attempt, expected, timings, judged=progress.relation_judged
+        )
         return replace(
             _note_report(attempt, selection.gate, outcome),
             delivery=delivery_phase(attempt.delivery_count, self._lane_limit),

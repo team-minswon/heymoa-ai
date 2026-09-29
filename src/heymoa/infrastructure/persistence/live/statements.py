@@ -94,6 +94,7 @@ def to_progress(row: LiveContextProgressRecord) -> LiveProgress:
         boundary_sequence=row.boundary_sequence,
         lane_status=LaneStatus(row.lane_status),
         lane_failure=row.lane_failure,
+        relation_judged=frozenset(row.relation_judged or ()),
     )
 
 

@@ -29,6 +29,8 @@ class LiveProgress:
     boundary_sequence: int | None
     lane_status: LaneStatus = LaneStatus.ACTIVE
     lane_failure: str | None = None
+    relation_judged: frozenset[str] = frozenset()
+    """관계 판정을 이미 받은 명제입니다. 관계 단계가 도착을 고를 때 씁니다."""
 
 
 @dataclass(frozen=True, slots=True)

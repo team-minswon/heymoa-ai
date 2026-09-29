@@ -322,3 +322,14 @@ async def test_관계_판정받은_명제를_덧붙이고_집합으로_읽는다
     assert await store.load_judged_propositions(NOTE) == frozenset(
         {"01JEEEEEEEEEE", "01JFFFFFFFFFF"}
     )
+
+
+async def test_진행_상태에_판정받은_명제가_실린다(repository: RepositoryFixture) -> None:
+    """관계 단계가 cycle 마다 같은 행을 다시 읽지 않고 잠근 뒤 읽은 상태에서 가져갑니다."""
+    store, _ = repository
+    await store.record_judged_propositions(NOTE, ["01JEEEEEEEEEE"])
+
+    state = await store.load_state(NOTE)
+
+    assert state.progress is not None
+    assert state.progress.relation_judged == frozenset({"01JEEEEEEEEEE"})
