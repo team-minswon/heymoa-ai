@@ -135,6 +135,13 @@ class MeetingRun:
             self, status=MeetingRunStatus.ACCEPTED, owner=None, results=(), restarted=True
         )
 
+    def release(self, expected_owner: Tsid) -> "MeetingRun":
+        """우리 종료로 끊긴 실행을 새 접수로 되돌립니다. 재시작 횟수는 쓰지 않습니다."""
+        self._require_owner(expected_owner)
+        if self.status is not MeetingRunStatus.RUNNING:
+            raise MeetingRunConflictError("실행 중 기록만 접수로 되돌릴 수 있습니다")
+        return replace(self, status=MeetingRunStatus.ACCEPTED, owner=None, results=())
+
     def _require_owner(self, owner: Tsid) -> None:
         if self.owner != owner:
             raise MeetingRunConflictError("실행 소유권이 다릅니다")

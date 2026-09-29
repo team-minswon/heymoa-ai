@@ -7,6 +7,7 @@
 
 import asyncio
 import json
+import logging
 import threading
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
@@ -285,5 +286,20 @@ async def test_도중에_꺼지면_지우지_않아_메시지가_다시_나타�
         await _until(lambda: handler.entered)
 
     assert client.deleted == []
+    assert client.extended == [("r0", 0)], "꺼질 때 곧바로 다른 태스크가 받게 가시성을 0 으로"
     async with slots.claim("next") as acquired:
         assert acquired, "꺼질 때 자리를 돌려줍니다"
+
+
+async def test_꺼질_때_가시성을_못_돌려도_종료는_막히지_않습니다(caplog: Any) -> None:
+    client = FakeSqs(_body("a"))
+    client.extend_error = ConnectionError("sqs down")
+    handler = Handler()
+    slots = LimitedSingleFlight(Lock(), 1)
+
+    with caplog.at_level(logging.WARNING):
+        async with running(client, handler, slots):
+            await _until(lambda: handler.entered)
+
+    assert client.deleted == [] and client.extended == []
+    assert "ConnectionError" in caplog.text

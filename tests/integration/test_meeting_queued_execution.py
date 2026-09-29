@@ -4,16 +4,18 @@ HTTP 경로와 같은 run·잠금 위에서 돕니다. 다른 것은 셋입니�
 소비자가 그때만 메시지를 지우고, 끊긴 실행은 한 번 처음부터 다시 돌고, 큐 대기를 남깁니다.
 """
 
+import asyncio
 import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import anyio
 import pytest
 
-from heymoa.application.dto.meeting_analysis.run import MeetingRunStatus
-from heymoa.application.identifiers.tsid import new_tsid
+from heymoa.application.dto.meeting_analysis.run import MeetingRun, MeetingRunStatus
+from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.infrastructure.persistence.locks import PgSingleFlight
@@ -166,3 +168,69 @@ async def test_HTTP_경로의_끊긴_실행은_지금처럼_중단으로_종결�
     run = await service.execute(request_body)
 
     assert "EXECUTION_INTERRUPTED" in {item.failure.code for item in run.results if item.failure}
+
+
+async def _cancel_mid_run(
+    service: MeetingExecution, generation: Generation, request: Any, lock: Any
+) -> None:
+    generation.entered = anyio.Event()
+    generation.release = anyio.Event()
+    task = asyncio.create_task(service.execute_queued(request, lock, REQUESTED_AT))
+    await generation.entered.wait()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    generation.release = None
+
+
+async def test_종료로_끊긴_실행은_재시작_횟수를_쓰지_않고_접수로_돌립니다(
+    setup: Any, request_body: Any
+) -> None:
+    service, generation, _, lock = setup
+
+    await _cancel_mid_run(service, generation, request_body, lock)
+
+    run = await service.accept(request_body)
+    assert (run.status, run.restarted, run.results) == (MeetingRunStatus.ACCEPTED, False, ())
+
+
+async def test_두_번_연달아_종료돼도_다음_수신은_결과를_냅니다(
+    setup: Any, request_body: Any
+) -> None:
+    service, generation, notifier, lock = setup
+    await _cancel_mid_run(service, generation, request_body, lock)
+    await _cancel_mid_run(service, generation, request_body, lock)
+
+    assert await service.execute_queued(request_body, lock, REQUESTED_AT) is True
+
+    [(run, _)] = notifier.calls
+    assert run.status is MeetingRunStatus.TERMINAL
+    assert "EXECUTION_INTERRUPTED" not in {i.failure.code for i in run.results if i.failure}
+
+
+async def test_종료_정리가_실패하면_WARN_만_남기고_취소를_올립니다(
+    factory: Any, request_body: Any, caplog: Any
+) -> None:
+    class BrokenRelease(PgMeetingRuns):
+        async def release(self, run_id: Tsid, expected_owner: Tsid) -> MeetingRun:
+            raise OSError("db down")
+
+    runs = BrokenRelease(factory)
+    generation = Generation()
+    service = MeetingExecution(
+        runs,
+        Blocked(),
+        generation,
+        Notifier(runs),
+        identifier_factory=new_tsid,
+        input_version_factory=input_version,
+        indexing=idle_indexing(),
+        indexing_timeout_seconds=1.0,
+    )
+
+    with caplog.at_level(logging.WARNING):
+        await _cancel_mid_run(service, generation, request_body, PgSingleFlight(factory.kw["bind"]))
+
+    run = await service.accept(request_body)
+    assert run.status is MeetingRunStatus.RUNNING, "지금 동작(재시작 한 번)으로 물러섭니다"
+    assert "OSError" in caplog.text

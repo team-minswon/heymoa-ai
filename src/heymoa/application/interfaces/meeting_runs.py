@@ -52,3 +52,8 @@ class MeetingRuns(Protocol):
         """`interrupt` 와 같은 자리에서 부릅니다. 부분 결과를 버리고 접수로 돌립니다.
         이미 한 번 돌렸거나 실행 중이 아니면 충돌입니다."""
         ...
+
+    async def release(self, run_id: Tsid, expected_owner: Tsid) -> MeetingRun:
+        """실행 lock 을 쥔 채 우리 종료로 끊긴 실행을 새 접수로 되돌립니다. 재시작 횟수는
+        그대로입니다. 실행 중이 아니거나 owner 가 다르면 충돌입니다."""
+        ...

@@ -125,6 +125,13 @@ class PgMeetingRuns(MeetingRuns):
             _store(row, run)
             return run
 
+    async def release(self, run_id: Tsid, expected_owner: Tsid) -> MeetingRun:
+        async with self._sessions() as session, session.begin():
+            row = await _locked(session, run_id)
+            run = _decode(row).release(expected_owner)
+            _store(row, run)
+            return run
+
 
 def _by_run(run_id: Tsid) -> Select[tuple[MeetingRunRecord]]:
     return select(MeetingRunRecord).where(MeetingRunRecord.run_id == str(run_id))

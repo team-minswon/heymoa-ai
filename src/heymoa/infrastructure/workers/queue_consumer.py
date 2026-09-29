@@ -166,6 +166,7 @@ ANALYSIS_EVENT = "MEETING_ANALYSIS_REQUESTED"
 VISIBILITY_SECONDS = 120
 """큐의 기본 가시성과 같습니다. 태스크가 죽으면 늦어도 이만큼 뒤에 다른 태스크가 받습니다."""
 EXTEND_EVERY_SECONDS = 30
+SHUTDOWN_CLEANUP_SECONDS = 3.0
 
 
 class AnalysisQueueConsumer(SqsConsumer):
@@ -220,12 +221,33 @@ class AnalysisQueueConsumer(SqsConsumer):
         handlers: dict[str, Handler] = {
             ANALYSIS_EVENT: lambda payload: self._analysis(payload, running)
         }
-        async with anyio.create_task_group() as group:
-            group.start_soon(self._keep_invisible, queue_url, message)
-            done = await self._handle(message, handlers)
-            group.cancel_scope.cancel()
+        try:
+            async with anyio.create_task_group() as group:
+                group.start_soon(self._keep_invisible, queue_url, message)
+                done = await self._handle(message, handlers)
+                group.cancel_scope.cancel()
+        except asyncio.CancelledError:
+            await self._show_now(queue_url, message)
+            raise
         if done:
             await self._delete(queue_url, message)
+
+    async def _show_now(self, queue_url: str, message: Mapping[str, Any]) -> None:
+        """우리가 꺼질 때 다른 태스크가 가시성 만료(최대 120초)를 기다리지 않고 곧바로 받게 합니다."""
+        with anyio.CancelScope(shield=True), anyio.move_on_after(SHUTDOWN_CLEANUP_SECONDS):
+            try:
+                await asyncio.to_thread(
+                    self._client.change_message_visibility,
+                    QueueUrl=queue_url,
+                    ReceiptHandle=message["ReceiptHandle"],
+                    VisibilityTimeout=0,
+                )
+            except Exception as error:  # noqa: BLE001 — 못 돌리면 가시성 만료 뒤에 다시 옵니다
+                logger.warning(
+                    "꺼지며 큐 메시지를 되돌리지 못했습니다: message_id=%s error_type=%s",
+                    message.get("MessageId"),
+                    type(error).__name__,
+                )
 
     async def _keep_invisible(self, queue_url: str, message: Mapping[str, Any]) -> None:
         """도는 동안 다른 태스크가 같은 메시지를 받지 않게 합니다. 못 늘리면 중복 수신이 잠금에 막힙니다."""
