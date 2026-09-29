@@ -1,5 +1,6 @@
 """`MeetingExecution` — 준비 대기와 실행 소유권, 실행 임대."""
 
+import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
@@ -339,3 +340,22 @@ async def test_소유권을_잃으면_임대를_늘리지_못해_실행을_멈�
         )
 
     assert delivered is False, "넘겨받은 태스크가 끝내므로 이 수신은 못 잡은 것입니다"
+
+
+async def test_실행_시작_줄에_소유자와_준비_대기_시간을_남깁니다(
+    request_body: MeetingAnalysisRequest, caplog: pytest.LogCaptureFixture
+) -> None:
+    runs = MemoryRuns()
+    clock = Clock()
+
+    class Waiting(Generation):
+        async def find_failure(self, job: MeetingAnalysisJob) -> RegionFailure | None:
+            clock.now = NOW + timedelta(seconds=2)
+            return None
+
+    with caplog.at_level(logging.INFO):
+        await _service(runs, Waiting(runs), clock).execute_queued(request_body, NOW)
+
+    [started] = [r.getMessage() for r in caplog.records if "실행 시작" in r.getMessage()]
+    [run] = runs.rows.values()
+    assert f"owner={run.owner}" in started and "ready_ms=2000" in started

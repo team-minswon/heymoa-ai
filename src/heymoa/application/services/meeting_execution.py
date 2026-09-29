@@ -130,6 +130,7 @@ class MeetingExecution:
 
         큐 경로의 취소는 우리 종료라 끊긴 실행을 새 접수로 되돌립니다.
         """
+        waiting = self._clock()
         failure = await self._generation.find_failure(job)
         owner = self._identifier()
         try:
@@ -137,9 +138,17 @@ class MeetingExecution:
         except MeetingRunConflictError:
             logger.info("준비를 보는 사이 다른 태스크가 먼저 시작했습니다: run_id=%s", job.run_id)
             return await self._load(job.run_id), False
+        started = self._clock()
+        logger.info(
+            "회의 분석 실행 시작: run_id=%s owner=%s queued_ms=%s ready_ms=%d",
+            run.run_id,
+            owner,
+            _elapsed_ms(requested_at, started) if requested_at else "-",
+            _elapsed_ms(waiting, started),
+        )
         try:
             async with self._indexing_alongside(request.inputs):
-                run = await self._generate(run, owner, job, failure, requested_at)
+                run = await self._generate(run, owner, job, failure)
                 await self._notify_result(run, request)
         except asyncio.CancelledError:
             if queued:
@@ -170,13 +179,7 @@ class MeetingExecution:
         owner: Tsid,
         job: MeetingAnalysisJob,
         failure: RegionFailure | None,
-        requested_at: datetime | None,
     ) -> MeetingRun:
-        logger.info(
-            "회의 분석 실행 시작: run_id=%s queued_ms=%s",
-            run.run_id,
-            _elapsed_ms(requested_at, self._clock()) if requested_at else "-",
-        )
         async with (
             holding_lease(
                 partial(self._runs.renew_lease, run.run_id, owner),
