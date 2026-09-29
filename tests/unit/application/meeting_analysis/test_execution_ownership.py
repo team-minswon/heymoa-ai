@@ -19,7 +19,6 @@ from heymoa.application.dto.meeting_analysis.result import (
 from heymoa.application.dto.meeting_analysis.run import (
     ArchivedRegion,
     MeetingRun,
-    MeetingRunConflictError,
     MeetingRunStatus,
 )
 from heymoa.application.dto.project_knowledge import KnowledgeReader
@@ -334,5 +333,9 @@ async def test_소유권을_잃으면_임대를_늘리지_못해_실행을_멈�
             yield AnalysisRegion.RELATIONS, RegionFailure("FAILED", "실패했습니다.")
 
     lease = RunLeasePolicy(seconds=60, renew_every_seconds=0.01)
-    with anyio.fail_after(1), pytest.raises(MeetingRunConflictError):
-        await _service(runs, Hijacked(runs), lease=lease).execute_queued(request_body, NOW)
+    with anyio.fail_after(1):
+        delivered = await _service(runs, Hijacked(runs), lease=lease).execute_queued(
+            request_body, NOW
+        )
+
+    assert delivered is False, "넘겨받은 태스크가 끝내므로 이 수신은 못 잡은 것입니다"

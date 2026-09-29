@@ -145,6 +145,13 @@ class MeetingExecution:
             if queued:
                 await self._release_after_shutdown(job.run_id)
             raise
+        except MeetingRunConflictError:
+            logger.info(
+                "다른 태스크가 넘겨받아 이 회의 분석을 멈췄습니다: run_id=%s owner=%s",
+                job.run_id,
+                owner,
+            )
+            return await self._load(job.run_id), False
         return run, True
 
     async def _take_over(
