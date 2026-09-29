@@ -14,8 +14,9 @@ from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 
 logger = logging.getLogger(__name__)
 
-# 자동으로 안 풀리는 상태입니다. `BLOCKED_AUTH` 만 재기동으로 되살아나고 나머지 둘은
-# 사람이 원장을 고쳐야 풉니다 — 그래서 `ERROR` 입니다.
+# 자동으로 안 풀리는 상태입니다. `BLOCKED_AUTH` 는 재기동으로 되살아나고 `BLOCKED_CONTRACT` 는
+# 사람이 원장을 고쳐야 풉니다 — 그래서 `ERROR` 입니다. `STOPPED_NOT_FOUND` 는 노트가 지워진
+# 것이라 사람이 할 일이 없습니다. 표식이 있으면 `INFO`, 삭제 메시지가 아직이면 `WARNING` 입니다.
 BLOCKING_LANE = frozenset(
     {LaneStatus.BLOCKED_AUTH, LaneStatus.BLOCKED_CONTRACT, LaneStatus.STOPPED_NOT_FOUND}
 )
@@ -74,7 +75,7 @@ class LiveDispatchObserver:
             logger.log(
                 self._level(note),
                 "실시간 dispatch 결과: note_id=%s run_key=%s from_sequence=%s "
-                "to_sequence=%s gate=%s attempt_status=%s lane_status=%s "
+                "to_sequence=%s gate=%s attempt_status=%s lane_status=%s note_deleted=%s "
                 "lock_missed=%s error_type=%s unit_record_error_type=%s "
                 "cycle_record_error_type=%s batch_wait_ms=%s "
                 "segments_fetch_ms=%s snapshot_ms=%s model_ms=%s payload_prepare_ms=%s "
@@ -88,6 +89,7 @@ class LiveDispatchObserver:
                 note.gate or "none",
                 note.attempt_status or "none",
                 note.lane_status or "none",
+                note.note_deleted,
                 note.lock_missed,
                 error_type or "none",
                 _observed(note.unit_record_error_type) or "none",
@@ -139,6 +141,8 @@ class LiveDispatchObserver:
             if self._blocked.get(note_id) == lane:
                 return logging.DEBUG
             self._blocked[note_id] = lane
+            if lane is LaneStatus.STOPPED_NOT_FOUND:
+                return logging.INFO if note.note_deleted else logging.WARNING
             return logging.ERROR
         if lane is LaneStatus.ACTIVE:
             self._blocked.pop(str(note.note_id), None)

@@ -74,6 +74,8 @@ class DispatchNoteReport:
     cycle_record_error_type: str | None = None
     """주기 기록을 조립하지 못한 유형입니다. 원장 행은 그대로 서고 기록에 오류 종류만 남습니다."""
     shortlist: "ShortlistReport | None" = None
+    note_deleted: bool = False
+    """`STOPPED_NOT_FOUND` 인데 삭제 표식이 있습니다. server 가 지운 노트라 경보가 아닙니다."""
     timings: "DispatchTimings" = field(default_factory=lambda: DispatchTimings())
 
 

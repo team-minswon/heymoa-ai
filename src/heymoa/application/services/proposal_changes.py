@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 from heymoa.application.dto.proposal_changes import ProposalChangePage
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.interfaces.deleted_notes import DeletedNotes
 from heymoa.application.interfaces.live.errors import (
     LiveAuthError,
     LiveContractError,
@@ -93,10 +94,12 @@ class ProposalChangeService:
         *,
         running: SingleFlight,
         feed_policy: ProposalChangePolicy,
+        deleted_notes: DeletedNotes,
         enabled: bool = True,
         monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
         self._feed = feed
+        self._deleted = deleted_notes
         self._running = running
         self._pacing = FeedPacing(feed_policy.max_idle_skips)
         self._progress = progress
@@ -212,8 +215,22 @@ class ProposalChangeService:
         self, position: FeedPosition, status: LaneStatus, error: Exception
     ) -> FeedNoteReport:
         error_type = type(error).__name__
+        if status is LaneStatus.STOPPED_NOT_FOUND and await self._deleted.purge_if_deleted(
+            position.note_id
+        ):
+            # server 가 지운 노트입니다. lane 을 세우면 방금 지운 행이 되살아나서 세우지 않습니다.
+            logger.info(
+                "지운 노트라 피드 lane 을 세우지 않고 다시 정리했습니다: lane_status=%s error_type=%s",
+                status,
+                error_type,
+                extra={"note_id": str(position.note_id)},
+            )
+            self._isolated.clear(str(position.note_id))
+            return _failed_report(position, error)
         # **접기를 안 탑니다.** 회의당 한 번이고, 그 뒤 그 회의는 `active()` 에서 빠집니다.
-        logger.error(
+        # 404 인데 표식이 없으면 삭제 메시지가 아직 안 온 경합이라 경보가 아닙니다 (APP-711).
+        logger.log(
+            logging.WARNING if status is LaneStatus.STOPPED_NOT_FOUND else logging.ERROR,
             "명제 변경 피드가 실시간 lane 을 세웠습니다: lane_status=%s error_type=%s",
             status,
             error_type,

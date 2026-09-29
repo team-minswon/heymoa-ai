@@ -1,0 +1,166 @@
+"""SQS 소비 바닥 — 가짜 클라이언트로.
+
+가짜는 boto3 처럼 **동기**이고, 빈 큐의 long poll 은 `WaitTimeSeconds` 만큼 **정말 기다립니다.**
+즉시 빈 응답을 주면 루프가 바쁘게 돌아 시험이 끝나지 않거나, 운영에 없는 모양을 통과시킵니다.
+"""
+
+import asyncio
+import json
+import logging
+import threading
+from collections.abc import Mapping
+from typing import Any
+
+import pytest
+
+from heymoa.infrastructure.workers.queue_consumer import SqsConsumer
+
+URL = "https://sqs.local/000/heymoa-ai"
+
+
+class FakeSqs:
+    def __init__(self, *bodies: str, receive_errors: int = 0) -> None:
+        self.messages = [
+            {"MessageId": f"m{index}", "ReceiptHandle": f"r{index}", "Body": body}
+            for index, body in enumerate(bodies)
+        ]
+        self.deleted: list[str] = []
+        self.receives: list[dict[str, Any]] = []
+        self.receive_errors = receive_errors
+        self.closed = threading.Event()
+        """시험이 끝날 때 세웁니다. 기다리던 long poll 이 바로 돌아옵니다."""
+
+    def get_queue_url(self, *, QueueName: str) -> dict[str, str]:  # noqa: N803
+        return {"QueueUrl": f"https://sqs.local/000/{QueueName}"}
+
+    def receive_message(self, **kwargs: Any) -> dict[str, Any]:
+        self.receives.append(kwargs)
+        if self.receive_errors:
+            self.receive_errors -= 1
+            raise ConnectionError("sqs down")
+        if not self.messages:
+            self.closed.wait(kwargs["WaitTimeSeconds"])
+            return {}
+        taken = self.messages[: kwargs["MaxNumberOfMessages"]]
+        self.messages = self.messages[len(taken) :]
+        return {"Messages": taken}
+
+    def delete_message(self, *, QueueUrl: str, ReceiptHandle: str) -> None:  # noqa: N803
+        assert QueueUrl == URL
+        self.deleted.append(ReceiptHandle)
+
+
+def _body(event_type: str, payload: Mapping[str, Any] | None = None) -> str:
+    return json.dumps(
+        {"eventId": 7, "eventType": event_type, "aggregateId": "n", "payload": payload or {}}
+    )
+
+
+class Recorder:
+    def __init__(self, error: Exception | None = None) -> None:
+        self.payloads: list[Mapping[str, Any]] = []
+        self.error = error
+
+    async def __call__(self, payload: Mapping[str, Any]) -> None:
+        self.payloads.append(payload)
+        if self.error is not None:
+            raise self.error
+
+
+def _consumer(client: FakeSqs, **handlers: Recorder) -> SqsConsumer:
+    return SqsConsumer(client, "heymoa-ai", handlers)
+
+
+async def test_처리에_성공한_메시지만_지웁니다() -> None:
+    client = FakeSqs(_body("NOTE_DELETED", {"noteId": "a"}))
+    handler = Recorder()
+
+    await _consumer(client, NOTE_DELETED=handler).poll(URL)
+
+    assert handler.payloads == [{"noteId": "a"}]
+    assert client.deleted == ["r0"]
+
+
+async def test_long_poll_20초로_최대_10개를_받습니다() -> None:
+    client = FakeSqs(*[_body("NOTE_DELETED")] * 12)
+
+    await _consumer(client, NOTE_DELETED=Recorder()).poll(URL)
+
+    assert client.receives[0] == {
+        "QueueUrl": URL,
+        "MaxNumberOfMessages": 10,
+        "WaitTimeSeconds": 20,
+    }
+    assert len(client.deleted) == 10
+
+
+async def test_처리가_실패하면_지우지_않아_재배달됩니다(caplog: Any) -> None:
+    client = FakeSqs(_body("NOTE_DELETED"), _body("NOTE_DELETED"))
+    handler = Recorder(RuntimeError("db down"))
+
+    with caplog.at_level(logging.WARNING):
+        await _consumer(client, NOTE_DELETED=handler).poll(URL)
+
+    assert len(handler.payloads) == 2, "한 메시지의 실패가 뒤 메시지를 막지 않습니다"
+    assert client.deleted == []
+    assert "RuntimeError" in caplog.text
+
+
+async def test_모르는_eventType은_WARN_후_지웁니다(caplog: Any) -> None:
+    client = FakeSqs(_body("SOMETHING_NEW"))
+
+    with caplog.at_level(logging.WARNING):
+        await _consumer(client, NOTE_DELETED=Recorder()).poll(URL)
+
+    assert client.deleted == ["r0"]
+    assert [r.levelno for r in caplog.records] == [logging.WARNING]
+    assert "SOMETHING_NEW" in caplog.text
+
+
+async def test_봉투를_못_읽으면_지우지_않습니다() -> None:
+    """삼키면 조용히 사라집니다. 남겨 두면 DLQ 에서 볼 수 있습니다."""
+    client = FakeSqs("not-json")
+
+    await _consumer(client, NOTE_DELETED=Recorder()).poll(URL)
+
+    assert client.deleted == []
+
+
+async def test_루프는_빈_큐에서_long_poll_로_기다리고_취소로_끝납니다() -> None:
+    client = FakeSqs(_body("NOTE_DELETED"))
+    handled = asyncio.Event()
+
+    async def handler(_: Mapping[str, Any]) -> None:
+        handled.set()
+
+    task = asyncio.create_task(SqsConsumer(client, "heymoa-ai", {"NOTE_DELETED": handler}).run())
+    try:
+        await asyncio.wait_for(handled.wait(), 5)
+        await asyncio.sleep(0.1)
+        assert (client.deleted, len(client.receives)) == (["r0"], 2), (
+            "빈 큐를 바쁘게 다시 묻지 않습니다"
+        )
+    finally:
+        task.cancel()
+        client.closed.set()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+
+async def test_수신이_실패하면_쉬었다가_다시_묻습니다(caplog: Any) -> None:
+    client = FakeSqs(receive_errors=3)
+    sleeps: list[float] = []
+
+    async def sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        if len(sleeps) == 3:
+            raise asyncio.CancelledError
+
+    consumer = SqsConsumer(client, "heymoa-ai", {}, retry_seconds=5.0, sleep=sleep)
+    with caplog.at_level(logging.DEBUG), pytest.raises(asyncio.CancelledError):
+        await consumer.run()
+
+    assert sleeps == [5.0, 5.0, 5.0]
+    assert len(client.receives) == 3
+    warnings = [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert len(warnings) == 1, "같은 실패는 접어 찍습니다"

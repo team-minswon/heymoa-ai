@@ -195,6 +195,16 @@ class RuntimeSettings(EnvSettings):
             return None
         return value
 
+    queue_consumer_enabled: bool = Field(default=False, alias="SQS_CONSUMER_ENABLED")
+    """server 가 보내는 큐(`NOTE_DELETED` 등)를 소비합니다.
+
+    **꺼 둔 것이 기본입니다.** 큐와 권한이 없는 배포에서 켜면 수신 실패만 쌓입니다. 켜기 전에
+    큐가 먼저 있어야 합니다(APP-711 배포 순서). 로컬·lab 은 `AWS_ENDPOINT_URL_SQS` 로 가짜
+    SQS 를 가리킵니다 — boto3 가 직접 읽습니다."""
+
+    queue_name: str = Field(default="heymoa-ai", alias="SQS_QUEUE_NAME")
+    """이름으로 `GetQueueUrl` 합니다. server 설정의 `aws.sqs.queues.ai` 와 같은 값입니다."""
+
     candidate_feed_interval_seconds: float = Field(
         default=5.0, gt=0, alias="CANDIDATE_FEED_INTERVAL_SECONDS"
     )

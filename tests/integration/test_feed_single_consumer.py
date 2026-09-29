@@ -23,6 +23,7 @@ from heymoa.domain.value_objects.live_dispatch import LaneStatus
 from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.persistence.locks import PgSingleFlight
 from heymoa.infrastructure.policies.loading import load_policies
+from tests.doubles.ports import Deleted
 from tests.factories.policies import POOL
 
 NOTE = parse_tsid("0K9GVJT2C4Q2A")
@@ -81,6 +82,7 @@ def _instance(engine: AsyncEngine, feed: ProposalChangeFeed) -> ProposalChangeSe
         _Index(),
         running=PgSingleFlight(engine),
         feed_policy=load_policies().candidate_feed,
+        deleted_notes=Deleted(),
     )
 
 

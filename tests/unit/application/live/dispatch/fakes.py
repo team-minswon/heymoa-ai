@@ -4,6 +4,7 @@ from contextlib import AbstractContextManager
 
 from anyio import CancelScope, fail_after
 
+from heymoa.application.interfaces.deleted_notes import DeletedNotes
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.interfaces.live.runs import LiveRuns
@@ -11,6 +12,7 @@ from heymoa.application.interfaces.live.source import LiveSource
 from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.interfaces.transcript_units import BatchUnit, TranscriptUnits
 from heymoa.application.services.live_dispatch.deadlines import Deadline
+from tests.doubles.ports import Deleted
 from tests.factories.policies import LANE
 from tests.unit.application.live.dispatch.data import *
 
@@ -173,6 +175,7 @@ def _service(
     reconcile_deadlines: Deadline | None = None,
     running: SingleFlight | None = None,
     units: TranscriptUnits | None = None,
+    deleted_notes: DeletedNotes | None = None,
     enabled: bool = True,
     max_concurrency: int = 4,
 ) -> LiveDispatchService:
@@ -185,6 +188,7 @@ def _service(
         _Tokenizer(),
         running or Running(),
         units or _RecordingUnits(),
+        deleted_notes=deleted_notes or Deleted(),
         clock=clock or _Clock(NOW, NOW, COMPLETED),
         monotonic=monotonic or _Monotonic(*range(200)),
         run_key_factory=run_keys or _RunKeys(RUN),

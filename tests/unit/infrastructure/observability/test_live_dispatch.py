@@ -499,3 +499,31 @@ def test_차단이_풀린_note는_다음_차단을_다시_올린다(caplog: Any)
         observer.report_tick(DispatchTickReport((blocked,)))
 
     assert _levels(caplog) == [logging.ERROR, logging.INFO, logging.ERROR]
+
+
+def test_지운_노트의_404는_INFO이고_ERROR가_아니다(caplog: Any) -> None:
+    """server 가 노트를 지웠고 삭제 표식이 있습니다. 경보를 울릴 일이 아닙니다 (APP-711)."""
+    observer = LiveDispatchObserver(cast(Meter, RecordingMeter()))
+    stopped = DispatchNoteReport(
+        parse_tsid("0K9GVJT2C4Q2A"), lane_status=LaneStatus.STOPPED_NOT_FOUND, note_deleted=True
+    )
+
+    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.live_dispatch"):
+        observer.report_tick(DispatchTickReport((stopped,)))
+        observer.report_tick(DispatchTickReport((stopped,)))
+
+    assert _levels(caplog) == [logging.INFO, logging.DEBUG]
+
+
+def test_표식_없는_404는_WARN이고_ERROR가_아니다(caplog: Any) -> None:
+    """삭제 메시지가 아직 안 온 정상 경합입니다. 빈도만 봅니다."""
+    observer = LiveDispatchObserver(cast(Meter, RecordingMeter()))
+    stopped = DispatchNoteReport(
+        parse_tsid("0K9GVJT2C4Q2A"), lane_status=LaneStatus.STOPPED_NOT_FOUND
+    )
+
+    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.live_dispatch"):
+        observer.report_tick(DispatchTickReport((stopped,)))
+        observer.report_tick(DispatchTickReport((stopped,)))
+
+    assert _levels(caplog) == [logging.WARNING, logging.DEBUG]

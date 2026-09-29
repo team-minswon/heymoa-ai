@@ -38,7 +38,7 @@ from heymoa.domain.value_objects.change import CitationRole
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.infrastructure.policies.loading import load_policies
-from tests.doubles.ports import Running
+from tests.doubles.ports import Deleted, Running
 
 NOTE = parse_tsid("0K9GVJT2C4Q2A")
 CANDIDATE = parse_tsid("0K9GVJT2C4Q2B")
@@ -166,10 +166,18 @@ PAGE_LIMIT = FEED.page_limit
 
 
 def _service(
-    feed: _ScriptedFeed, cursors: _FakeCursors, index: _FakeIndex | None = None
+    feed: _ScriptedFeed,
+    cursors: _FakeCursors,
+    index: _FakeIndex | None = None,
+    deleted: Deleted | None = None,
 ) -> ProposalChangeService:
     return ProposalChangeService(
-        feed, cursors, index or _FakeIndex(), running=Running(), feed_policy=FEED
+        feed,
+        cursors,
+        index or _FakeIndex(),
+        running=Running(),
+        feed_policy=FEED,
+        deleted_notes=deleted or Deleted(),
     )
 
 
@@ -323,6 +331,33 @@ async def test_사라진_note는_lane을_멈춥니다() -> None:
     assert cursors.blocked == [(NOTE, LaneStatus.STOPPED_NOT_FOUND)]
 
 
+async def test_지운_노트의_404는_INFO로_남기고_다시_정리합니다(caplog: Any) -> None:
+    """server 가 노트를 지웠고 삭제 표식이 있습니다. 경보가 울릴 일이 아닙니다 (APP-711)."""
+    cursors = _FakeCursors([FeedPosition(NOTE, None)])
+    deleted = Deleted(NOTE)
+
+    with caplog.at_level(logging.INFO):
+        await _service(
+            _ScriptedFeed([LiveSnapshotStoppedError("404")]), cursors, None, deleted
+        ).tick()
+
+    assert deleted.checked == [NOTE]
+    assert cursors.blocked == [], "세우면 방금 지운 진행 행이 되살아납니다"
+    levels = [r.levelno for r in caplog.records if "lane" in r.getMessage()]
+    assert levels == [logging.INFO]
+
+
+async def test_표식_없는_404는_WARN이고_ERROR가_아닙니다(caplog: Any) -> None:
+    """삭제 메시지가 아직 안 온 정상 경합입니다."""
+    cursors = _FakeCursors([FeedPosition(NOTE, None)])
+
+    with caplog.at_level(logging.INFO):
+        await _service(_ScriptedFeed([LiveSnapshotStoppedError("404")]), cursors).tick()
+
+    levels = [r.levelno for r in caplog.records if "lane" in r.getMessage()]
+    assert levels == [logging.WARNING]
+
+
 async def test_계약_위반은_lane을_세웁니다() -> None:
     """**피드만 멈추면 dispatch 가 낡은 색인으로 계속 분류합니다.**
 
@@ -406,6 +441,7 @@ async def test_주기_소요를_보고합니다() -> None:
         _FakeIndex(),
         running=Running(),
         feed_policy=FEED,
+        deleted_notes=Deleted(),
         monotonic=lambda: next(clock),
     )
 
@@ -498,7 +534,7 @@ async def test_종결된_회의가_돌아와_다시_실패하면_로그가_다�
     일시 실패처럼 접지 않고 그때마다 냅니다.
     """
     cursors = _FakeCursors([FeedPosition(NOTE, None)])
-    feed = _ScriptedFeed([LiveSnapshotStoppedError("404"), LiveSnapshotStoppedError("404")])
+    feed = _ScriptedFeed([LiveContractError("drift"), LiveContractError("drift")])
     service = _service(feed, cursors)
 
     await service.tick()
@@ -506,7 +542,7 @@ async def test_종결된_회의가_돌아와_다시_실패하면_로그가_다�
     with caplog.at_level(logging.ERROR):
         await service.tick()
 
-    assert "LiveSnapshotStoppedError" in caplog.text
+    assert "LiveContractError" in caplog.text
 
 
 async def test_상한을_넘은_억제_항목은_오래된_것부터_버립니다(caplog: Any) -> None:
@@ -523,6 +559,7 @@ async def test_상한을_넘은_억제_항목은_오래된_것부터_버립니�
         _FakeIndex(),
         running=Running(),
         feed_policy=FEED.model_copy(update={"max_suppressed": 2}),
+        deleted_notes=Deleted(),
     )
 
     await service.tick()
@@ -560,7 +597,7 @@ async def test_회의를_동시에_받되_상한을_넘지_않습니다() -> Non
     policy = FEED.model_copy(update={"max_concurrency": 2})
 
     await ProposalChangeService(
-        feed, cursors, _FakeIndex(), running=Running(), feed_policy=policy
+        feed, cursors, _FakeIndex(), running=Running(), feed_policy=policy, deleted_notes=Deleted()
     ).tick()
 
     assert feed.peak == 2
@@ -608,7 +645,13 @@ def _clocked(
     feed: ProposalChangeFeed, cursors: _FakeCursors, clock: _Clock
 ) -> ProposalChangeService:
     return ProposalChangeService(
-        feed, cursors, _FakeIndex(), running=Running(), feed_policy=FEED, monotonic=clock
+        feed,
+        cursors,
+        _FakeIndex(),
+        running=Running(),
+        feed_policy=FEED,
+        deleted_notes=Deleted(),
+        monotonic=clock,
     )
 
 

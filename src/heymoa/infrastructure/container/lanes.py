@@ -1,4 +1,5 @@
 import logging
+import os
 
 import httpx
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
@@ -17,6 +18,7 @@ from heymoa.application.services.live_dispatch import LiveDispatchService
 from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.application.services.meeting_generation import MeetingGeneration
 from heymoa.application.services.meeting_readiness import MeetingReadinessCheck
+from heymoa.application.services.note_deletion import NoteDeletedHandler
 from heymoa.application.services.project_candidates import ProjectCandidates
 from heymoa.application.services.project_execution import ProjectExecution
 from heymoa.application.services.project_generation import ProjectGeneration
@@ -53,6 +55,7 @@ from heymoa.infrastructure.observability.project_knowledge_index import (
     MeasuredProjectKnowledgeIndex,
 )
 from heymoa.infrastructure.observability.proposal_changes import ProposalChangeObserver
+from heymoa.infrastructure.persistence.deleted_notes import PgDeletedNotes
 from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.live import PgLiveProgressRepository
 from heymoa.infrastructure.persistence.live.analysis_progress import PgMeetingAnalysisProgress
@@ -77,6 +80,7 @@ from heymoa.infrastructure.server.project_notifier import HttpProjectResultNotif
 from heymoa.infrastructure.server.proposal_changes import HttpProposalChangeFeed
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
 from heymoa.infrastructure.workers.proposal_changes import ProposalChangeWorker
+from heymoa.infrastructure.workers.queue_consumer import SqsConsumer
 
 # lane 마다 조립 함수가 하나라 250줄을 넘어도 한 파일에 둡니다. 무엇이 무엇에 꽂히는지 한곳에서 읽기 위해서입니다.
 __all__ = [
@@ -86,6 +90,7 @@ __all__ = [
     "build_project_analysis",
     "build_project_candidates",
     "live_dispatch",
+    "queue_consumer",
     "proposal_changes",
 ]
 
@@ -111,6 +116,7 @@ def live_dispatch(
         tokenizer,
         PgSingleFlight(engine),
         PgTranscriptUnits(session_factory),
+        deleted_notes=PgDeletedNotes(session_factory),
         lane=lane,
         max_concurrency=_pool_capped(
             "실시간", lane.max_concurrency, policies.database, database_capacity
@@ -137,11 +143,25 @@ def proposal_changes(
         ),
         running=PgSingleFlight(engine),
         feed_policy=_feed_policy(policies, settings.database.capacity),
+        deleted_notes=PgDeletedNotes(session_factory),
     )
     return ProposalChangeWorker(
         service,
         ProposalChangeObserver(),
         interval_seconds=settings.runtime.candidate_feed_interval_seconds,
+    )
+
+
+def queue_consumer(settings: Settings, engine: AsyncEngine) -> SqsConsumer:
+    """APP-751 의 처리기도 여기 한 줄로 더합니다."""
+    import boto3  # 꺼 둔 배포는 싣지 않습니다
+
+    client = boto3.client("sqs", region_name=os.environ.get("AWS_REGION") or None)
+    deleted = PgDeletedNotes(create_session_factory(engine))
+    return SqsConsumer(
+        client,
+        settings.runtime.queue_name,
+        {"NOTE_DELETED": NoteDeletedHandler(deleted)},
     )
 
 

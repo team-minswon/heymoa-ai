@@ -20,6 +20,7 @@ from heymoa.application.dto.live.dispatch import (
 )
 from heymoa.application.dto.live.segments import SegmentPage
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
+from heymoa.application.interfaces.deleted_notes import DeletedNotes
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.errors import (
     LiveAuthError,
@@ -87,6 +88,7 @@ class LiveDispatchService:
         running: SingleFlight,
         units: TranscriptUnits,
         *,
+        deleted_notes: DeletedNotes,
         clock: Callable[[], datetime] | None = None,
         monotonic: Callable[[], float] = time.perf_counter,
         run_key_factory: Callable[[], Tsid] = new_tsid,
@@ -97,6 +99,7 @@ class LiveDispatchService:
         max_concurrency: int,
     ) -> None:
         self._source = source
+        self._deleted = deleted_notes
         self._repository = repository
         self._tokenizer = tokenizer
         self._running = running
@@ -206,6 +209,10 @@ class LiveDispatchService:
                                 report = await self._tick_note(candidate, timings)
                             else:
                                 report = DispatchNoteReport(candidate.note_id, lock_missed=True)
+            if report.lane_status is LaneStatus.STOPPED_NOT_FOUND:
+                # lane 을 세운 뒤라, 표식이 있으면 그 행까지 다시 지웁니다 (APP-711).
+                deleted = await self._deleted.purge_if_deleted(candidate.note_id)
+                report = replace(report, note_deleted=deleted)
             # 한 번 지나갔으면 다음 실패는 다시 냅니다. 남이 잠금을 잡았거나 실패 보고로 끝난
             # tick 은 지나간 것이 아닙니다 — 거기서 풀면 이어진 실패가 60초를 못 채웁니다.
             if not report.lock_missed and report.error_type is None:

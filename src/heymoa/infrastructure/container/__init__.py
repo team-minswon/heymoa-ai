@@ -52,6 +52,7 @@ from heymoa.infrastructure.container.lanes import (
     build_project_candidates,
     live_dispatch,
     proposal_changes,
+    queue_consumer,
 )
 from heymoa.infrastructure.llm import drift
 from heymoa.infrastructure.llm.prompts import (
@@ -144,6 +145,7 @@ async def container(
     audit = _start_prompt_audit(resolved.observability, policy, fallbacks)
     worker: asyncio.Task[None] | None = None
     feed: asyncio.Task[None] | None = None
+    queue: asyncio.Task[None] | None = None
     try:
         await pool.open(wait=True)
         checkpointer = create_checkpointer(pool)
@@ -169,9 +171,11 @@ async def container(
         feed = _start_live_dispatch(
             resolved.runtime, lambda: proposal_changes(resolved, policy, engine, server)
         )
+        if resolved.runtime.queue_consumer_enabled:
+            queue = asyncio.create_task(queue_consumer(resolved, engine).run())
         yield assembled
     finally:
-        await _stop_background(worker, feed, audit)
+        await _stop_background(worker, feed, queue, audit)
         # 안 보낸 trace를 밀어냅니다. 안 부르면 마지막 몇 실행이 Langfuse에 안 뜹니다.
         observability.flush()
         await server.aclose()
