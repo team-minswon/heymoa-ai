@@ -28,13 +28,8 @@ class LiveIndexProgress(ABC):
         """
 
     @abstractmethod
-    async def mark_indexed(self, note_id: Tsid, processed_at: datetime) -> bool:
+    async def mark_indexed(self, note_id: Tsid, processed_at: datetime) -> None:
         """그 처리 시각까지 넣었다고 표시합니다. 그 사이 새로 처리됐으면 다음에 다시 듭니다.
 
-        **표시가 곧 겹침 막이입니다.** 색인 작업은 먼저 표시하고 일합니다. 다른 태스크가 먼저
-        표시했으면 아무것도 안 바꾸고 거짓입니다.
+        색인 작업은 다 한 뒤에 표시합니다. 이미 그 시각 이후로 표시돼 있으면 그대로 둡니다.
         """
-
-    @abstractmethod
-    async def unmark_indexed(self, note_id: Tsid, processed_at: datetime) -> None:
-        """먼저 해 둔 표시를 되돌립니다. 다 못 했으면 다음 주기가 다시 듭니다."""

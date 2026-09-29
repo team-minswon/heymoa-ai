@@ -138,8 +138,6 @@ class LiveIndexService:
             except Exception as error:  # noqa: BLE001 — 표시를 안 했으니 다음 주기가 다시 듭니다
                 failures.append(IndexFailure("index", type(error).__name__, note.note_id))
             else:
-                if counts is None:
-                    continue
                 relations.append(counts)
                 if not counts.deferred:
                     indexed += 1
@@ -165,30 +163,22 @@ class LiveIndexService:
             failures.append(IndexFailure("index", type(drop_error).__name__, note.note_id))
         return False
 
-    async def _index_note(self, note: UnindexedNote) -> RelationCounts | None:
+    async def _index_note(self, note: UnindexedNote) -> RelationCounts:
         """마지막 배치를 범위로 스냅숏을 읽어 명제 전부를 넣고 남은 관계 도착을 묻습니다.
 
-        앞 맥락은 필요 없습니다. **먼저 표시하고 일합니다** — 표시가 겹침 막이라, 다른 태스크가 먼저
-        표시했으면 아무것도 안 하고 `None` 입니다. 관계 도착이 남았거나(`deferred`) 도중에 실패하면
-        표시를 되돌려 다음 주기가 다시 듭니다. 되돌리기 전에 프로세스가 죽으면 그 회의의 남은 관계
-        따라잡기는 다음 처리 때까지 밀립니다.
+        앞 맥락은 필요 없습니다. **다 한 뒤에 표시합니다** — 도중에 실패하거나 프로세스가 죽으면 표시가
+        없어 다음 주기가 다시 듭니다. 관계 도착이 남았으면(`deferred`) 표시하지 않습니다. 두 태스크가
+        같은 회의를 겹쳐 들 수 있고, 관계 이력 덧붙이기의 길이 검사(409)가 겹친 쓰기를 막습니다.
         """
-        if not await self._progress.mark_indexed(note.note_id, note.processed_at):
-            return None
-        try:
-            snapshot = await self._runs.load_batch_snapshot(
-                note.note_id,
-                from_sequence=note.boundary_sequence,
-                to_sequence=note.boundary_sequence,
-            )
-            await self._index.upsert_proposals(note.note_id, snapshot.proposals)
-            counts = await self._catch_up_relations(snapshot)
-        except BaseException:
-            with anyio.CancelScope(shield=True):
-                await self._progress.unmark_indexed(note.note_id, note.processed_at)
-            raise
-        if counts.deferred:
-            await self._progress.unmark_indexed(note.note_id, note.processed_at)
+        snapshot = await self._runs.load_batch_snapshot(
+            note.note_id,
+            from_sequence=note.boundary_sequence,
+            to_sequence=note.boundary_sequence,
+        )
+        await self._index.upsert_proposals(note.note_id, snapshot.proposals)
+        counts = await self._catch_up_relations(snapshot)
+        if not counts.deferred:
+            await self._progress.mark_indexed(note.note_id, note.processed_at)
         return counts
 
     async def _catch_up_relations(self, snapshot: LiveSnapshot) -> RelationCounts:

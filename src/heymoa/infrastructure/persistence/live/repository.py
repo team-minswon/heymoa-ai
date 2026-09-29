@@ -295,27 +295,16 @@ class PgLiveProgressRepository(LiveProgressRepository, LiveIndexProgress, Relati
             for note_id, boundary, processed_at in rows
         )
 
-    async def mark_indexed(self, note_id: Tsid, processed_at: datetime) -> bool:
+    async def mark_indexed(self, note_id: Tsid, processed_at: datetime) -> None:
         progress = LiveContextProgressRecord
         async with self._session_factory() as session, session.begin():
-            marked = await session.scalar(
+            await session.execute(
                 update(progress)
                 .where(
                     progress.note_id == str(note_id),
                     or_(progress.indexed_at.is_(None), progress.indexed_at < processed_at),
                 )
                 .values(indexed_at=processed_at)
-                .returning(progress.note_id)
-            )
-        return marked is not None
-
-    async def unmark_indexed(self, note_id: Tsid, processed_at: datetime) -> None:
-        progress = LiveContextProgressRecord
-        async with self._session_factory() as session, session.begin():
-            await session.execute(
-                update(progress)
-                .where(progress.note_id == str(note_id), progress.indexed_at == processed_at)
-                .values(indexed_at=None)
             )
 
     async def record_failed(self, attempt: Attempt, *, advance_watermark: bool) -> None:

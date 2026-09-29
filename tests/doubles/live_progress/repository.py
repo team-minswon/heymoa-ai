@@ -223,15 +223,9 @@ class FakeLiveProgressRepository(LiveProgressRepository, LiveIndexProgress, Rela
         ]
         return tuple(sorted(due, key=lambda note: note.processed_at)[:limit])
 
-    async def mark_indexed(self, note_id: Tsid, processed_at: datetime) -> bool:
+    async def mark_indexed(self, note_id: Tsid, processed_at: datetime) -> None:
         if note_id not in self.indexed_at or self.indexed_at[note_id] < processed_at:
             self.indexed_at[note_id] = processed_at
-            return True
-        return False
-
-    async def unmark_indexed(self, note_id: Tsid, processed_at: datetime) -> None:
-        if self.indexed_at.get(note_id) == processed_at:
-            del self.indexed_at[note_id]
 
     async def record_failed(self, attempt: Attempt, *, advance_watermark: bool) -> None:
         if attempt.status is not AttemptStatus.FAILED:

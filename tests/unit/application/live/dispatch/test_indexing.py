@@ -315,15 +315,15 @@ class _HeldSnapshot(_ScriptedRuns):
         return snapshot
 
 
-async def test_두_태스크가_같은_끝난_회의를_겹쳐_색인하지_않습니다() -> None:
-    """겹치면 남은 관계 도착을 두 번 묻습니다. 먼저 표시한 쪽만 색인합니다."""
+async def test_일하는_동안에는_표시하지_않아_도중에_죽어도_다음_주기가_다시_듭니다() -> None:
+    """먼저 표시하면 그 사이 프로세스가 죽은 끝난 회의가 대기열에서 영영 빠집니다."""
     repository, runs = _ended_repository(), _HeldSnapshot()
 
     with anyio.fail_after(5):
         async with anyio.create_task_group() as group:
             group.start_soon(_service_with(repository, _Index(), runs).tick)
-            group.start_soon(_service_with(repository, _Index(), runs).tick)
             await anyio.wait_all_tasks_blocked()
+            pending = await repository.find_unindexed_notes(8)
             runs.release.set()
 
-    assert len(runs.batch_snapshot_calls) == 1
+    assert [note.note_id for note in pending] == [NOTE]
