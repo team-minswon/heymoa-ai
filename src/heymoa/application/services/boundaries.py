@@ -1,22 +1,20 @@
-"""경계에서 예외를 잡는 두 데코레이터입니다. 안쪽 코드는 잡지 않고 올립니다.
+"""백그라운드 작업 한 항목의 실패를 그 항목에서 멈추는 경계입니다. 안쪽 코드는 잡지 않고 올립니다.
 
-`on_error` 는 백그라운드 작업 한 항목의 실패를 그 항목에서 멈추고, `translates` 는 바깥
-예외를 우리 예외로 옮깁니다. 웹 표면과 어댑터가 같이 쓰므로 둘 다 보는 이 층에 둡니다.
-쓰는 법과 쌓는 순서는 `docs/design/boundaries.md` 입니다.
+웹 표면(응답 뒤 실행)과 워커가 같이 쓰므로 둘 다 보는 이 층에 둡니다. 쓰는 법은 `docs/design/boundaries.md` 입니다.
 """
 
 import asyncio
 import functools
 import logging
 import time
-from collections.abc import Awaitable, Callable, Coroutine, Mapping
+from collections.abc import Awaitable, Callable, Coroutine
 from enum import StrEnum
 from typing import Any, Protocol, overload
 
-from heymoa.application.services.failure_sites import failure_where, is_ours, raise_site
+from heymoa.application.services.failure_sites import failure_where, raise_site
 from heymoa.application.services.repeated_failures import FailureStreaks
 
-__all__ = ["Outcome", "on_error", "translates"]
+__all__ = ["Outcome", "on_error"]
 
 logger = logging.getLogger(__name__)
 
@@ -150,35 +148,3 @@ class _Guard:
 def _is_cancelled_from_outside() -> bool:
     task = asyncio.current_task()
     return task is None or task.cancelling() > 0
-
-
-def translates[**P, R](
-    table: Mapping[type[Exception], Callable[[], Exception]],
-) -> Callable[[Callable[P, Awaitable[R]]], Callable[P, Coroutine[Any, Any, R]]]:
-    """바깥 예외를 표의 우리 예외로 옮겨 올립니다. 판정은 하지 않고 이름만 바꿉니다.
-
-    표는 위에서부터 처음 맞는 줄을 씁니다. 옮긴 예외는 원래 메시지를 싣지 않고 `__cause__` 로만
-    잇습니다 — 바깥 메시지는 DB 주소나 본문을 담을 수 있습니다. 이미 우리 패키지의 예외는
-    옮기지 않고, 표에 없는 예외와 취소도 그대로 올립니다.
-    """
-
-    def decorate(call: Callable[P, Awaitable[R]]) -> Callable[P, Coroutine[Any, Any, R]]:
-        @functools.wraps(call)
-        async def translated(*args: P.args, **kwargs: P.kwargs) -> R:
-            try:
-                return await call(*args, **kwargs)
-            except Exception as error:
-                ours = None if is_ours(error) else _first_match(table, error)
-                if ours is None:
-                    raise
-                raise ours() from error
-
-        return translated
-
-    return decorate
-
-
-def _first_match(
-    table: Mapping[type[Exception], Callable[[], Exception]], error: Exception
-) -> Callable[[], Exception] | None:
-    return next((ours for kind, ours in table.items() if isinstance(error, kind)), None)

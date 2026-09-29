@@ -5,8 +5,7 @@ from typing import Any
 import pytest
 from pydantic import BaseModel
 
-from heymoa.application.services.boundaries import Outcome, on_error, translates
-from heymoa.domain.exceptions import DomainError
+from heymoa.application.services.boundaries import Outcome, on_error
 
 
 class GoneError(Exception):
@@ -14,10 +13,6 @@ class GoneError(Exception):
 
 
 class DownError(Exception):
-    pass
-
-
-class UnavailableError(Exception):
     pass
 
 
@@ -164,47 +159,6 @@ async def test_바깥이_아닌_취소는_그_항목의_실패입니다(caplog: 
         outcome = await on_error()(awaits_cancelled)()
 
     assert outcome is Outcome.FAILED
-
-
-async def test_번역표의_바깥_예외를_우리_예외로_옮깁니다() -> None:
-    with pytest.raises(UnavailableError):
-        await translates({OSError: UnavailableError})(_raising(OSError("private-db-url")))()
-
-
-async def test_번역한_예외는_원래_메시지를_싣지_않습니다() -> None:
-    with pytest.raises(UnavailableError) as raised:
-        await translates({OSError: UnavailableError})(_raising(OSError("private-db-url")))()
-
-    assert "private-db-url" not in str(raised.value)
-
-
-async def test_번역한_예외는_원인을_잇습니다() -> None:
-    with pytest.raises(UnavailableError) as raised:
-        await translates({OSError: UnavailableError})(_raising(OSError("x")))()
-
-    assert isinstance(raised.value.__cause__, OSError)
-
-
-async def test_이미_우리_말인_예외는_번역하지_않습니다() -> None:
-    with pytest.raises(DomainError):
-        await translates({Exception: UnavailableError})(_raising(DomainError("규칙")))()
-
-
-async def test_번역표에_없는_예외는_그대로_올립니다() -> None:
-    with pytest.raises(KeyError):
-        await translates({OSError: UnavailableError})(_raising(KeyError("x")))()
-
-
-async def test_번역은_취소를_건드리지_않습니다() -> None:
-    with pytest.raises(asyncio.CancelledError):
-        await translates({Exception: UnavailableError})(_raising(asyncio.CancelledError()))()
-
-
-async def test_번역은_값을_그대로_돌려줍니다() -> None:
-    async def answer() -> int:
-        return 42
-
-    assert await translates({OSError: UnavailableError})(answer)() == 42
 
 
 def _by_note(fail: dict[str, bool]) -> Any:

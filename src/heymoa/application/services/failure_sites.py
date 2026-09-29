@@ -8,7 +8,7 @@ import traceback
 
 from pydantic import ValidationError
 
-__all__ = ["failure_where", "first_stack", "is_ours", "raise_site", "schema_fields"]
+__all__ = ["failure_where", "first_stack", "raise_site", "schema_fields"]
 
 _OURS = "heymoa."
 _MAX_FIELDS = 5
@@ -28,7 +28,7 @@ def first_stack(error: BaseException) -> str:
     우리 패키지가 정의한 예외와 스키마 거절은 분류된 실패라 스택이 필요 없습니다. `exc_info=` 를 쓰지 않는 것은
     그것이 파일과 OTLP 양쪽에 메시지를 싣기 때문입니다.
     """
-    if is_ours(error) or isinstance(error, ValidationError):
+    if type(error).__module__.startswith(_OURS) or isinstance(error, ValidationError):
         return ""
     frames = traceback.extract_tb(error.__traceback__)
     innermost = f"{frames[-1].filename}:{frames[-1].lineno}" if frames else ""
@@ -38,11 +38,6 @@ def first_stack(error: BaseException) -> str:
     _stacked.add(key)
     lines = [f"  {frame.filename}:{frame.lineno} in {frame.name}" for frame in frames]
     return "\nTraceback (most recent call last):\n" + "\n".join([*lines, type(error).__name__])
-
-
-def is_ours(error: BaseException) -> bool:
-    """우리 패키지가 정의한 예외인지입니다. 이미 우리 말로 분류된 실패라 다시 옮기지 않습니다."""
-    return type(error).__module__.startswith(_OURS)
 
 
 def raise_site(error: BaseException) -> str:
