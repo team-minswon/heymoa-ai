@@ -27,13 +27,16 @@ def _flap(log: _FoldedLog, clock: _Clock, times: int) -> None:
         clock.now += 1
 
 
-def test_실패와_회복이_번갈아도_첫_줄만_남깁니다(caplog: pytest.LogCaptureFixture) -> None:
+def test_실패와_회복이_번갈아도_첫_줄과_60초_승격만_남깁니다(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     clock = _Clock()
 
     with caplog.at_level(logging.INFO):
         _flap(_FoldedLog(clock), clock, 50)
 
-    assert sum(MESSAGE in record.getMessage() for record in caplog.records) == 1
+    levels = [record.levelno for record in caplog.records if MESSAGE in record.getMessage()]
+    assert levels == [logging.WARNING, logging.ERROR]
 
 
 def test_조용해지면_회복_줄에_횟수와_지속_시간을_남깁니다(caplog: pytest.LogCaptureFixture) -> None:

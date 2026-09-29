@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from heymoa.application.interfaces.live.errors import LiveContextError, LiveRetryableError
 from heymoa.application.services.failure_sites import failure_where
 
-__all__ = ["FailureStreaks", "RepeatedFailureLog", "level_by_transience"]
+__all__ = ["FailureStreaks", "RepeatedFailureLog", "Settled", "level_by_transience"]
 
 ESCALATE_AFTER_SECONDS = 60.0
 """일시 실패가 이만큼 끊김 없이 이어지면 ERROR 로 올립니다. 배포 창에 나는 짧은 실패는
@@ -34,7 +34,17 @@ class _Streak:
     error_type: type[Exception]
     since: float
     escalated: bool
+    last: float
     failures: int = 1
+
+
+@dataclass(frozen=True, slots=True)
+class Settled:
+    """조용해져 푼 장애 하나입니다. 마지막 실패의 종류와 이어진 실패 수·첫 실패부터 마지막까지의 초입니다."""
+
+    error_type: str
+    failures: int
+    seconds: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,10 +82,11 @@ class FailureStreaks:
         streak = self._streaks.get(key)
         if streak is None:
             level = self._level_of(error)
-            self._streaks[key] = _Streak(error_type, now, level >= logging.ERROR)
+            self._streaks[key] = _Streak(error_type, now, level >= logging.ERROR, now)
             self._evict()
             return StreakLine(level)
         streak.failures += 1
+        streak.last = now
         failing = now - streak.since
         if not streak.escalated and failing >= ESCALATE_AFTER_SECONDS:
             streak.escalated = True
@@ -92,6 +103,17 @@ class FailureStreaks:
         """키의 실패를 풀고 이어졌던 실패 수를 돌려줍니다. 실패 중이 아니었으면 0 입니다."""
         streak = self._streaks.pop(key, None)
         return 0 if streak is None else streak.failures
+
+    def settle(self, key: str, *, quiet_seconds: float) -> Settled | None:
+        """`quiet_seconds` 동안 실패가 없었으면 키를 풀고 그 장애를 돌려줍니다. 아니면 None 입니다.
+
+        성공 한 번에 풀지 않아, 실패와 성공이 번갈아 오는 동안은 한 장애로 접힙니다.
+        """
+        streak = self._streaks.get(key)
+        if streak is None or self._monotonic() - streak.last < quiet_seconds:
+            return None
+        del self._streaks[key]
+        return Settled(streak.error_type.__name__, streak.failures, streak.last - streak.since)
 
     def retain(self, keys: Iterable[str]) -> None:
         kept = set(keys)

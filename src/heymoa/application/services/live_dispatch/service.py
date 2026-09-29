@@ -37,6 +37,7 @@ from heymoa.application.interfaces.transcript_units import TranscriptUnits
 from heymoa.application.policies.judgement import JudgementPolicy
 from heymoa.application.policies.live_batching import WaitingTail, select_batch
 from heymoa.application.policies.runtime import BatchGatePolicy, LiveLanePolicy
+from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.live_dispatch.cycle import AttemptExecutor
 from heymoa.application.services.live_dispatch.discovery import (
     DiscoveredNote,
@@ -57,6 +58,7 @@ from heymoa.application.services.live_dispatch.validation import (
 )
 from heymoa.application.services.relations.stage import RelationStage
 from heymoa.application.services.repeated_failures import (
+    FailureStreaks,
     RepeatedFailureLog,
     level_by_transience,
 )
@@ -79,45 +81,39 @@ _QUIET_SECONDS = 60.0
 
 
 class _FoldedLog:
-    """목록 실패를 장애 하나에 첫 줄·회복 줄 둘로 접습니다.
+    """목록 실패를 장애 하나에 첫 줄·회복 줄 둘로 찍습니다. 접기 규칙은 `FailureStreaks` 가 갖습니다.
 
     1초마다 도는 루프라 접지 않으면 하루 86,400줄입니다. 서버가 실패와 성공을 번갈아 내는 동안에도
-    같은 장애로 보고 `_QUIET_SECONDS` 동안 실패가 없어야 회복 줄(횟수·지속 시간)을 냅니다. 실패
-    유형이 바뀌면 새 장애로 첫 줄을 냅니다.
+    같은 장애로 보고 `_QUIET_SECONDS` 동안 실패가 없어야 회복 줄(횟수·지속 시간)을 냅니다.
     """
 
     def __init__(self, monotonic: Callable[[], float] = time.monotonic) -> None:
-        self._monotonic = monotonic
-        self._error_type: str | None = None
-        self._failures = 0
-        self._first = self._last = 0.0
+        self._streaks = FailureStreaks(level_of=level_by_transience, monotonic=monotonic)
 
     def __call__(self, message: str, error: Exception | None) -> None:
-        now = self._monotonic()
         if error is None:
-            self._recover(now)
+            settled = self._streaks.settle(_DISCOVERY, quiet_seconds=_QUIET_SECONDS)
+            if settled is not None:
+                logger.info(
+                    "실시간 discovery 가 회복했습니다: error_type=%s failures=%d seconds=%d",
+                    settled.error_type,
+                    settled.failures,
+                    round(settled.seconds),
+                )
             return
-        error_type = type(error).__name__
-        if self._error_type == error_type:
-            self._failures += 1
-            self._last = now
-            return
-        self._error_type, self._failures, self._first, self._last = error_type, 1, now, now
-        # retryable 은 격리되고 다음 tick 에 회복됩니다. server 배포 창마다 나는 것을
-        # ERROR 로 두면 배포가 곧 경보입니다 (APP-620).
-        level = logging.WARNING if isinstance(error, LiveRetryableError) else logging.ERROR
-        logger.log(level, "%s: error_type=%s", message, error_type)
+        line = self._streaks.count_failure(_DISCOVERY, error)
+        if line is not None:
+            logger.log(
+                line.level,
+                "%s: error_type=%s %s",
+                message,
+                type(error).__name__,
+                failure_where(error),
+            )
 
-    def _recover(self, now: float) -> None:
-        if self._error_type is None or now - self._last < _QUIET_SECONDS:
-            return
-        logger.info(
-            "실시간 discovery 가 회복했습니다: error_type=%s failures=%d seconds=%d",
-            self._error_type,
-            self._failures,
-            round(self._last - self._first),
-        )
-        self._error_type = None
+
+_DISCOVERY = "discovery"
+_STATES = "states"
 
 
 @dataclass(frozen=True, slots=True)
@@ -187,7 +183,12 @@ class LiveDispatchService:
             monotonic=monotonic,
         )
         self._discovery_log = _FoldedLog()
-        self._repeated_states: str | None = None
+        self._states_log = RepeatedFailureLog(
+            logger,
+            "잠그기 전 상태를 못 읽어 회의마다 잠급니다",
+            level_of=lambda _: logging.WARNING,
+            monotonic=monotonic,
+        )
         # 인스턴스마다 따로 기억합니다. 다른 인스턴스가 그 꼬리를 처리하면 워터마크가
         # 올라 기억과 안 맞고, 그때는 다시 읽습니다.
         self._waiting: dict[Tsid, WaitingTail] = {}
@@ -341,14 +342,9 @@ class LiveDispatchService:
                 [candidate.note_id for candidate in candidates]
             )
         except Exception as error:  # noqa: BLE001
-            error_type = type(error).__name__
-            if self._repeated_states != error_type:
-                logger.warning(
-                    "잠그기 전 상태를 못 읽어 회의마다 잠급니다: error_type=%s", error_type
-                )
-            self._repeated_states = error_type
+            self._states_log.record(_STATES, error)
             return None
-        self._repeated_states = None
+        self._states_log.clear(_STATES)
         return states
 
     def _idle_report(

@@ -117,7 +117,9 @@ async def test_discovery_일시_실패는_WARNING이고_계약_위반만_ERROR�
         await _service(source=_ScriptedSource(discovery_error=LiveRetryableError("connect"))).tick()
         await _service(source=_ScriptedSource(discovery_error=LiveContractError("shape"))).tick()
 
-    by_message = {record.getMessage(): record.levelno for record in caplog.records}
+    by_message = {
+        record.getMessage().split(" where=")[0]: record.levelno for record in caplog.records
+    }
     assert by_message["실시간 discovery 실패를 격리했습니다: error_type=LiveRetryableError"] == (
         logging.WARNING
     )

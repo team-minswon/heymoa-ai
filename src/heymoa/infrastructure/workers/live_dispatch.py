@@ -1,10 +1,12 @@
 import asyncio
 import logging
+import time
 from collections.abc import Awaitable, Callable
 from contextlib import AbstractAsyncContextManager
 from typing import Protocol
 
 from heymoa.application.services.live_dispatch.reports import DispatchTickReport
+from heymoa.application.services.repeated_failures import RepeatedFailureLog
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +39,13 @@ class LiveDispatchWorker:
         self._interval = interval_seconds
         self._sleep = sleep
         self._resume_pending = True
-        self._resume_failed: str | None = None
+        # 같은 이유로 이어진 실패는 처음 한 번만 남깁니다. 1초 루프라 접지 않으면 경보가 묻힙니다.
+        self._resume_log = RepeatedFailureLog(
+            logger,
+            "인증 차단 lane 을 되살리지 못했습니다",
+            level_of=lambda _: logging.ERROR,
+            monotonic=time.monotonic,
+        )
 
     async def run(self) -> None:
         self._resume_pending = True
@@ -65,12 +73,12 @@ class LiveDispatchWorker:
         try:
             resumed = await self._service.resume_auth_blocked()
         except Exception as error:  # noqa: BLE001
-            # 같은 이유로 이어진 실패는 처음 한 번만 남깁니다. 1초 루프라 접지 않으면 경보가 묻힙니다.
-            error_type = type(error).__name__
-            if self._resume_failed != error_type:
-                logger.error("인증 차단 lane 을 되살리지 못했습니다: error_type=%s", error_type)
-            self._resume_failed = error_type
+            self._resume_log.record(_RESUME, error)
             return False
+        self._resume_log.clear(_RESUME)
         if resumed:
             logger.info("인증 차단 lane 을 되살렸습니다: count=%d", resumed)
         return True
+
+
+_RESUME = "resume_auth_blocked"
