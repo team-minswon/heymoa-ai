@@ -205,7 +205,7 @@ class PgLiveProgressRepository(LiveProgressRepository, LiveIndexProgress, Relati
         return tuple(to_attempt(row) for row in rows)
 
     async def record_relay(
-        self, at: datetime, resolved: Sequence[Tsid], republished: Mapping[Tsid, datetime]
+        self, at: datetime, resolved: Sequence[Tsid], relayed: Mapping[Tsid, datetime]
     ) -> None:
         async with self._session_factory() as session, session.begin():
             if resolved:
@@ -215,15 +215,12 @@ class PgLiveProgressRepository(LiveProgressRepository, LiveIndexProgress, Relati
                     ),
                     {"next_attempt_at": None},
                 )
-            if republished:
+            if relayed:
                 await session.execute(
                     _update_waiting()
                     .where(_ATTEMPTS.c.run_key == bindparam("key"))
-                    .values(republished_at=at, next_attempt_at=bindparam("retry_at")),
-                    [
-                        {"key": str(key), "retry_at": retry_at}
-                        for key, retry_at in republished.items()
-                    ],
+                    .values(relayed_at=at, next_attempt_at=bindparam("retry_at")),
+                    [{"key": str(key), "retry_at": retry_at} for key, retry_at in relayed.items()],
                 )
 
     async def save_started(self, attempt: Attempt) -> None:

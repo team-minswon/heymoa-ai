@@ -7,6 +7,7 @@
 # ruff: noqa: F403, F405, I001
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from datetime import timedelta
 
 from tests.unit.application.live.dispatch.data import *
 from tests.unit.application.live.dispatch.fakes import *
@@ -197,3 +198,28 @@ async def test_목록과_밀린_진행에_같이_있는_회의는_한_번만_잠
     report = await _service(repository=repository, running=lock).tick()
 
     assert (lock.claimed, [note.note_id for note in report.notes]) == ([str(NOTE)], [NOTE])
+
+
+async def test_끝난_회의라도_다시_들_대기_칸이_있으면_잠급니다() -> None:
+    """**재처리는 거르지 않습니다.** 거르면 실패한 구간이 영영 다시 안 듭니다."""
+    repository = _Repository(_progress(1, 1))
+    repository.log.append(
+        Attempt(
+            RUN_2,
+            NOTE,
+            1,
+            1,
+            AttemptStatus.FAILED,
+            delivery_count=3,
+            failure="LiveRetryableError",
+            next_attempt_at=repository.now - timedelta(seconds=1),
+        )
+    )
+    lock = _Lock()
+    source = FakeLiveSource(
+        (MeetingDiscovery(NOTE, True, 1, 1),), {NOTE: SegmentPage(NOTE, True, 1, ())}
+    )
+
+    await _service(source=source, repository=repository, running=lock).tick()
+
+    assert lock.claimed == [str(NOTE)]

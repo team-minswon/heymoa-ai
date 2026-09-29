@@ -74,15 +74,15 @@ class LiveProgressRepository(ABC):
 
     @abstractmethod
     async def record_relay(
-        self, at: datetime, resolved: Sequence[Tsid], republished: Mapping[Tsid, datetime]
+        self, at: datetime, resolved: Sequence[Tsid], relayed: Mapping[Tsid, datetime]
     ) -> None:
         """대기 칸을 한 번 돈 결과를 한 트랜잭션으로 남깁니다.
 
         Args:
-            at: 다시 넣은 시각입니다.
+            at: 다시 든 시각입니다.
             resolved: 뒤의 처리로 다 덮인 구간입니다. 다시 들 시각을 지웁니다.
-            republished: 스트림에 다시 넣은 구간과 다음 확인 시각입니다. **닫지 않습니다** —
-                넣은 줄이 처리되기 전에 스트림에서 사라져도 그 시각에 다시 봅니다.
+            relayed: 이번 tick 에 다시 든 구간과 다음 확인 시각입니다. **닫지 않습니다** —
+                다시 든 처리가 또 실패하거나 중간에 죽어도 그 시각에 다시 봅니다.
         """
 
     @abstractmethod

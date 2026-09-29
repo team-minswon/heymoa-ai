@@ -306,7 +306,7 @@ def test_실시간_Context_진행과_시도_로그가_생긴다(migrated: str) -
         ("live_context_attempts", "started_at"),
         ("live_context_attempts", "finished_at"),
         ("live_context_attempts", "next_attempt_at"),
-        ("live_context_attempts", "republished_at"),
+        ("live_context_attempts", "relayed_at"),
     } <= columns
     # payload·재시도·재전송 칸은 0020 이 지웠습니다. 서버 run 이 정본이라 다시 보낼 일이 없습니다.
     assert (

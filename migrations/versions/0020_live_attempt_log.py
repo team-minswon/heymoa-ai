@@ -95,7 +95,7 @@ def upgrade() -> None:
     )
     op.add_column(_TABLE, sa.Column("finished_at", sa.DateTime(timezone=True), nullable=True))
     op.add_column(_TABLE, sa.Column("next_attempt_at", sa.DateTime(timezone=True), nullable=True))
-    op.add_column(_TABLE, sa.Column("republished_at", sa.DateTime(timezone=True), nullable=True))
+    op.add_column(_TABLE, sa.Column("relayed_at", sa.DateTime(timezone=True), nullable=True))
 
     op.execute(
         sa.text(
@@ -206,7 +206,7 @@ def downgrade() -> None:
     ):
         op.drop_constraint(name, _TABLE, type_="check")
     for column in (
-        "republished_at",
+        "relayed_at",
         "next_attempt_at",
         "finished_at",
         "started_at",

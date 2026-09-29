@@ -161,7 +161,7 @@ class LiveDispatchService:
         # 인스턴스마다 따로 기억합니다. 다른 인스턴스가 그 꼬리를 처리하면 워터마크가
         # 올라 기억과 안 맞고, 그때는 다시 읽습니다.
         self._waiting: dict[Tsid, WaitingTail] = {}
-        self._intake = NoteIntake(source)
+        self._intake = NoteIntake(source, repository, lane, self._clock)
         self._executor = AttemptExecutor(
             runs,
             classifier,
@@ -297,13 +297,16 @@ class LiveDispatchService:
         잠그기 전에 읽은 상태라 낡았을 수 있습니다. 낡은 쪽은 할 일을 덜 걸러서 잠근 쪽이 다시
         봅니다 — 워터마크는 오르기만 하고, 끝난 회의는 되살아나지 않습니다.
 
-        **열린 시도는 거르지 않습니다.** 거르면 결과를 모르는 시도가 영영 안 닫힙니다.
+        **재처리는 거르지 않습니다.** 열린 시도와 다시 들 때가 된 대기 칸이 있는 회의는 잠급니다.
+        거르면 결과를 모르는 시도가 안 닫히고 실패한 구간이 영영 다시 안 듭니다. 대기 칸을 얼마나
+        자주 보나는 대기 칸의 다음 확인 시각이 정합니다.
         """
         progress = state.progress
         if progress is not None and progress.lane_status is not LaneStatus.ACTIVE:
             return DispatchNoteReport(candidate.note_id, lane_status=progress.lane_status)
         if (
             state.attempt is not None
+            or state.waiting_due
             or _discovery_error(candidate, progress) is not None
             or _ended_but_listed_open(candidate, progress)
             or self._reads_new(candidate, progress)

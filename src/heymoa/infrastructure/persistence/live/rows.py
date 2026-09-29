@@ -43,5 +43,5 @@ class LiveContextAttemptRecord(Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     """대기 칸으로 옮긴 구간을 다시 들 시각입니다. 정합성 폴링이 이 시각이 지난 행을 다시 넣습니다."""
-    republished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    relayed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     """다시 넣은 표시입니다. 폴링이 겹쳐 돌아도 한 창에 한 번만 넣게 합니다."""

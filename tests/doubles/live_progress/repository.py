@@ -24,7 +24,7 @@ class FakeLiveProgressRepository(LiveProgressRepository, LiveIndexProgress, Rela
         """pending 이 '다시 들 때가 된 대기 칸'을 가를 시각입니다."""
         self.progress = dict(progress or {})
         self.log: list[Attempt] = []
-        self.republished: dict[Tsid, datetime] = {}
+        self.relayed: dict[Tsid, datetime] = {}
         self.relays = 0
         self.processed_at: dict[Tsid, datetime] = {}
         self.indexed_at: dict[Tsid, datetime] = {}
@@ -129,13 +129,13 @@ class FakeLiveProgressRepository(LiveProgressRepository, LiveIndexProgress, Rela
         )
 
     async def record_relay(
-        self, at: datetime, resolved: Sequence[Tsid], republished: Mapping[Tsid, datetime]
+        self, at: datetime, resolved: Sequence[Tsid], relayed: Mapping[Tsid, datetime]
     ) -> None:
         self.relays += 1
         for run_key in resolved:
             self._replace_waiting(run_key, None)
-        for run_key, retry_at in republished.items():
-            self.republished[run_key] = at
+        for run_key, retry_at in relayed.items():
+            self.relayed[run_key] = at
             self._replace_waiting(run_key, retry_at)
 
     def _replace_waiting(self, run_key: Tsid, next_attempt_at: datetime | None) -> None:
