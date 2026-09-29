@@ -22,7 +22,7 @@ gateway:
 database:
   # 태스크 하나의 연결 예산입니다(HikariCP 의 maximumPoolSize). 몫의 합이 넘으면 기동이 막힙니다.
   max_connections_per_task: 20
-  live_share: 8        # 회의 넷 × (잠금 + 원장 쓰기)
+  live_share: 4        # cycle 이 쥐지 않는 짧은 쿼리 몫(cycle 5초 중 DB 0.1초)
   analysis_share: 6    # 회의·프로젝트 분석 셋 × (잠금 + 상태 쓰기)
   chat_share: 2
   background_share: 2  # 색인 작업·지운 노트 청소·큐 소비
@@ -30,9 +30,12 @@ database:
   minimum_idle: 4
   max_lifetime_seconds: 1800
 
-# 실시간 lane 이 언제 얼마나 끄는지입니다. 상한은 조립에서 연결 몫에 맞춰 한 번 더 잘립니다.
+# 실시간 lane 이 언제 얼마나 끄는지입니다.
 live:
-  max_concurrency: 4
+  # 게이트웨이 기준 태스크당 동시 cycle 입니다. 회의 100 건을 두 태스크가 나누면 20초 게이트마다
+  # 5초 cycle 이라 평균 12~13 이고, 끝나는 회의·재처리가 몰리는 때를 받으려고 그 2.5배로 둡니다.
+  # cycle 은 연결을 쥐지 않아 DB 몫과 무관합니다. 올리면 게이트웨이 한도를 먼저 봅니다.
+  max_concurrency: 32
   # 배치 게이트 두 벌입니다. 조립이 LIVE_RELATIONS_ENABLED 로 하나를 고릅니다(ADR 2026-09-29).
   # 관계를 끄면 300/20 입니다. 실제 회의는 토큰 300 이 거의 안 차서 시간 상한이 곧 게이트이고,
   # 체감 지연 목표(p95 30초)에 맞춰 20초입니다.

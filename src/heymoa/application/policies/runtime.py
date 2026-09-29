@@ -16,8 +16,8 @@ __all__ = [
 class DatabasePolicy(BaseModel):
     """태스크 하나가 DB 에 여는 연결의 예산과 그 안의 lane 별 몫입니다.
 
-    **몫은 동시 실행 상한으로 지킵니다.** 풀은 하나이고, 잠금을 쥐는 lane(실시간·분석)은 조립이
-    몫으로 동시 실행을 자릅니다. 채팅·배경 작업은 상한이 없어 몫이 예산 계산에만 쓰입니다.
+    **몫은 동시 실행 상한으로 지킵니다.** 풀은 하나이고, 잠금을 쥐는 lane(분석)은 조립이
+    몫으로 동시 실행을 자릅니다. 실시간·채팅·배경 작업은 연결을 쥐고 기다리지 않아 몫이 예산 계산에만 쓰입니다.
     몫이 모자라면 풀 대기(`DB_POOL_TIMEOUT_SECONDS`)로 드러납니다.
     """
 
@@ -28,8 +28,8 @@ class DatabasePolicy(BaseModel):
     DB 가 버틸 연결 수 안에 들어야 합니다(`docs/design/serving.md`)."""
 
     live_share: int = Field(gt=0)
-    """실시간 lane 의 연결 수입니다. 회의 하나가 advisory lock 을 cycle 내내 쥐고 그 안에서 원장
-    쓰기를 하나 더 씁니다."""
+    """실시간 lane 의 연결 수입니다. cycle 은 회의 임대를 짧은 쿼리로 잡고 놓아 연결을 쥐지 않으므로
+    동시 cycle 수가 아니라 짧은 쿼리가 겹치는 정도로 잡습니다."""
 
     analysis_share: int = Field(ge=2)
     """회의·프로젝트 분석이 함께 쓰는 연결 수입니다. 분석 하나가 잠금과 상태 쓰기로 둘을 씁니다."""
@@ -82,12 +82,9 @@ class LiveLanePolicy(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     max_concurrency: int = Field(gt=0)
-    """한 tick 이 동시에 끄는 회의 수입니다. **회의 수이지 커넥션 수가 아닙니다** —
-    회의 하나가 advisory lock 을 cycle 내내 쥐고 그 안에서 원장 쓰기가 하나 더 씁니다.
-
-    **조립이 연결 몫(`DatabasePolicy.live_share`)에 맞춰 한 번 더 자릅니다.** 여기 큰 값을
-    줘도 상한이 무의미해지지 않게 하려는 것입니다.
-    """
+    """태스크 하나가 동시에 끄는 회의 수입니다. **회의 수이지 커넥션 수가 아닙니다** — cycle 은
+    회의 임대를 짧은 쿼리로 잡고 놓아 연결을 쥐지 않고, 시간의 대부분은 모델 호출입니다. 그래서
+    상한은 DB 몫이 아니라 게이트웨이가 받는 동시 호출로 정합니다."""
 
     gate: BatchGatePolicy
     """관계를 끈 배포의 게이트입니다(ADR 2026-09-29)."""

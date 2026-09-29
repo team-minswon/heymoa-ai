@@ -1,4 +1,3 @@
-import logging
 import os
 from collections.abc import Callable, Mapping
 from typing import Any
@@ -152,7 +151,7 @@ def live_dispatch(
         deleted_notes=PgDeletedNotes(session_factory),
         lane=lane,
         gate=lane.gate_with_relations if settings.runtime.live_relations_enabled else lane.gate,
-        max_concurrency=_share_capped("실시간", lane.max_concurrency, policies.database.live_share),
+        max_concurrency=lane.max_concurrency,
         context_lines=policies.live.max_context_segments,
         relations=_relations(settings, policies, server, progress, index, models, judge),
     )
@@ -294,8 +293,6 @@ def deleted_note_sweep(engine: AsyncEngine) -> DeletedNoteSweepWorker:
     return DeletedNoteSweepWorker(service, interval_seconds=SWEEP_INTERVAL_SECONDS)
 
 
-logger = logging.getLogger(__name__)
-
 _CONNECTIONS_PER_RUN = 2
 """잠금을 쥐는 실행 하나가 쓰는 연결 수입니다. 잠금 하나와 그 안의 쓰기 하나입니다."""
 
@@ -323,29 +320,6 @@ def build_chat(
         tracing=tracing,
     )
     return ChatMessageService(runner, PgTurnLock(engine))
-
-
-def _share_capped(lane: str, configured: int, share: int) -> int:
-    """**설정이 연결 몫보다 크면 상한이 아무것도 안 막습니다.**
-
-    회의들이 lock 으로 풀을 다 먹고, 그 다음 원장 쓰기가 커넥션을 기다리는데 그 쓰기가
-    끝나야 lock 이 풀립니다. 설정을 믿지 않고 여기서 자릅니다.
-
-    **하한이 하나입니다.** 자르기가 lane 을 세우면 안 됩니다 — 상한이 0 이면 첫 회의가
-    limiter 에서 영원히 기다려 tick 이 끝나지 않습니다. 몫이 회의 하나도 못 감당하는
-    것은 정책의 문제이고, 그쪽은 커넥션 대기로 드러납니다.
-    """
-    safe = max(1, share // _CONNECTIONS_PER_RUN)
-    if configured <= safe:
-        return configured
-    logger.warning(
-        "%s 동시 실행 상한을 연결 몫에 맞춰 낮춥니다: configured=%d capped=%d share=%d",
-        lane,
-        configured,
-        safe,
-        share,
-    )
-    return safe
 
 
 def build_meeting_analysis(

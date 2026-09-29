@@ -1,8 +1,7 @@
-"""동시 실행 상한이 자기 연결 몫 안에 머무는가.
+"""lane 의 동시 실행 상한과 회의 겹침 장치가 조립에서 어떻게 서는가.
 
-**정책만 보면 안 걸립니다.** 서비스는 받은 값을 그대로 쓰고, 자르는 것은 조립입니다.
-자르기가 빠지면 회의들이 풀을 다 먹고 원장 쓰기가 커넥션을 기다리는데, 그 쓰기가 끝나야
-lock 이 풀려서 실시간·채팅·분석이 함께 멈춥니다.
+실시간 cycle 은 연결을 쥐지 않는 임대를 쓰므로 상한이 연결 몫에 묶이지 않습니다. 분석은 아직
+잠금이 연결을 쥐어 몫의 절반으로 자릅니다.
 """
 
 import dataclasses
@@ -59,23 +58,9 @@ def _limit(configured: int, live_share: int = LIVE_SHARE) -> int:
     return int(cast(Any, worker)._service._limiter.total_tokens)
 
 
-def test_조립이_몫보다_큰_설정을_자릅니다() -> None:
-    assert _limit(LIVE_SHARE * 10) < LIVE_SHARE
-
-
-def test_조립이_몫_안의_설정은_그대로_씁니다() -> None:
-    assert _limit(1) == 1
-
-
-def test_잘린_상한은_회의당_두_커넥션을_써도_몫을_안_넘습니다() -> None:
-    """회의 하나가 lock 하나와 원장 쓰기 하나를 씁니다."""
-    assert _limit(LIVE_SHARE) * 2 <= LIVE_SHARE
-
-
-def test_몫이_작아도_상한이_0이_되지_않습니다() -> None:
-    """**0 이면 자르기가 lane 을 세웁니다.** `CapacityLimiter(0)` 은 예외 없이 만들어지고,
-    첫 회의가 거기서 영원히 기다려 tick 이 안 끝납니다 — 가드의 목적과 정반대입니다."""
-    assert _limit(1, live_share=1) == 1
+def test_실시간_동시_실행은_연결_몫에_잘리지_않습니다() -> None:
+    """cycle 이 연결을 쥐지 않으므로 상한은 게이트웨이 기준의 정책 값 그대로입니다."""
+    assert _limit(LIVE_SHARE * 10) == LIVE_SHARE * 10
 
 
 def test_분석_동시_실행은_분석_몫의_절반입니다() -> None:
