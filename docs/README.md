@@ -18,6 +18,7 @@
 | 그래프 노드가 어떻게 이어져 있나, 어디서 멈추나 | [design/agent-graphs.md](design/agent-graphs.md) |
 | 테이블과 마이그레이션 | [design/erd.md](design/erd.md) |
 | 무엇이 앱을 띄우나, 배포는 어떻게 되나 | [design/serving.md](design/serving.md) |
+| 예외를 어디서 잡나, 새 백그라운드 작업·HTTP 실패 응답은 어떻게 더하나 | [design/boundaries.md](design/boundaries.md) |
 | 제품 코드로 실험을 돌리고 무엇을 남기나 | [design/experiments.md](design/experiments.md) |
 | 실험에서 무엇이 나왔나, lane 마다 쌓인 연구 보고서 | [reports/](reports/README.md) |
 | 무엇이 무엇을 막나, 어디가 과하고 어디가 비었나 | [design/gates.md](design/gates.md) |
@@ -49,6 +50,7 @@ flowchart LR
 | [agent-graphs.md](design/agent-graphs.md) | 채팅 그래프의 위상과 상태 전이, 어디서 멈추나, 지금 빈 곳 |
 | [erd.md](design/erd.md) | `analysis_results` · `transcript_units` · `candidate_index` · checkpoint 테이블, 마이그레이션 아홉 |
 | [serving.md](design/serving.md) | uvicorn 단독을 고른 이유, 배포 종료 코드, 프롬프트를 배포가 같이 올리는 이유 |
+| [boundaries.md](design/boundaries.md) | 안쪽은 올리고 경계 셋(어댑터 `translates` · HTTP 매핑표 · 백그라운드 `on_error`)에서만 잡기, 새 작업 더하는 법 |
 | [gates.md](design/gates.md) | 편집·커밋·CI·리뷰·배포에서 막는 지점 전부, 우회로, 과한 곳과 빈 곳 |
 
 ## llmops — 품질과 비용
