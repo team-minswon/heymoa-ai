@@ -1,3 +1,4 @@
+import logging
 from typing import Literal
 
 from langchain.tools import ToolRuntime, tool
@@ -8,6 +9,7 @@ from heymoa.application.dto.project_analysis.input import ApprovedReference
 from heymoa.application.dto.project_knowledge import KnowledgeReadError
 from heymoa.application.interfaces.knowledge_graph import GraphTraverser
 from heymoa.application.policies.chat import RenderingLimits
+from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection
 from heymoa.infrastructure.external.http import FailureError
 from heymoa.infrastructure.rendering.knowledge_graph import render_traversal
@@ -26,6 +28,8 @@ from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeede
 from heymoa.infrastructure.tools.spec import ToolSpec
 
 __all__ = ["build_traverse", "tool_specs"]
+
+logger = logging.getLogger(__name__)
 
 _NAME = "project_knowledge_graph"
 
@@ -53,6 +57,11 @@ def build_traverse(graph: GraphTraverser, limits: RenderingLimits) -> BaseTool:
             )
             return succeeded_with(text, found=len(result.items))
         except KnowledgeReadError as error:
+            logger.debug(
+                "승인 지식을 못 읽어 모델에게 돌려줍니다: code=%s %s",
+                error.code,
+                failure_where(error),
+            )
             return failed_with(failure_text(error.code))
         except UnknownReferenceError as error:
             return rejected(_NAME, error, UNKNOWN_REFERENCE)

@@ -154,7 +154,7 @@ async def test_섞인_시작은_어느_규칙에_걸렸는지_남긴다(caplog: 
     with caplog.at_level(logging.WARNING, logger="heymoa.infrastructure.tools"):
         await build_traverse(deps(GRAPH), RENDERING).ainvoke(args(start=["K1", label], runtime=ctx))
 
-    assert "tool=project_knowledge_graph where=" in caplog.text
+    assert "where=knowledge_graph.traverse_graph:" in caplog.text
 
 
 async def test_목록에_없던_이웃_항목도_번호를_받아_상세로_이어_읽습니다() -> None:

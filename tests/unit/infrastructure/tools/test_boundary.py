@@ -21,9 +21,8 @@ async def _explode(value: str) -> ToolReturn:
 
 
 async def _explode_again(value: str) -> ToolReturn:
-    """시험용 도구입니다."""
-    parse_tsid(value)
-    raise AssertionError("닿지 않습니다")
+    """시험용 도구입니다. 위와 다른 자리에서 터집니다."""
+    raise RuntimeError(value)
 
 
 async def test_모르는_예외는_도구와_자리를_남기고_올린다(caplog: pytest.LogCaptureFixture) -> None:
@@ -32,7 +31,7 @@ async def test_모르는_예외는_도구와_자리를_남기고_올린다(caplo
     with caplog.at_level(logging.ERROR, logger=LOGGER), pytest.raises(ValueError):
         await tool.ainvoke({"value": "bad"})
 
-    assert "tool=explode where=tsid.parse_tsid:" in caplog.text
+    assert "tool=explode error_type=ValueError where=tsid.parse_tsid:" in caplog.text
 
 
 async def test_같은_자리의_두_번째부터는_스택을_싣지_않는다(
@@ -42,7 +41,7 @@ async def test_같은_자리의_두_번째부터는_스택을_싣지_않는다(
 
     with caplog.at_level(logging.ERROR, logger=LOGGER):
         for value in ("bad", "worse"):
-            with pytest.raises(ValueError):
+            with pytest.raises(RuntimeError):
                 await tool.ainvoke({"value": value})
 
-    assert [record.exc_info is not None for record in caplog.records] == [True, False]
+    assert ["Traceback" in message for message in caplog.messages] == [True, False]

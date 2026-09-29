@@ -19,6 +19,7 @@ from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
 from heymoa.application.policies.chat import RenderingLimits
 from heymoa.application.services.chat_references import KnowledgeHandle
+from heymoa.application.services.failure_sites import failure_where
 from heymoa.infrastructure.external.http import FailureError
 from heymoa.infrastructure.rendering.project_knowledge import (
     render_item,
@@ -26,7 +27,7 @@ from heymoa.infrastructure.rendering.project_knowledge import (
     render_summary,
 )
 from heymoa.infrastructure.runtime import AgentContext
-from heymoa.infrastructure.tools.boundary import ToolReturn, raise_site
+from heymoa.infrastructure.tools.boundary import ToolReturn
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
 from heymoa.infrastructure.tools.spec import ToolSpec
 
@@ -79,6 +80,11 @@ def build_list(knowledge: ProjectKnowledge, limits: RenderingLimits) -> BaseTool
             text = render_items(result, project_id, limits.tool_result_chars, context.references)
             return succeeded_with(text)
         except KnowledgeReadError as error:
+            logger.debug(
+                "승인 지식을 못 읽어 모델에게 돌려줍니다: code=%s %s",
+                error.code,
+                failure_where(error),
+            )
             return failed_with(failure_text(error.code))
         except UnknownReferenceError as error:
             return rejected("project_knowledge_list", error, UNKNOWN_REFERENCE)
@@ -119,6 +125,11 @@ def build_detail(knowledge: ProjectKnowledge, limits: RenderingLimits) -> BaseTo
             )
             return succeeded_with(text)
         except KnowledgeReadError as error:
+            logger.debug(
+                "승인 지식을 못 읽어 모델에게 돌려줍니다: code=%s %s",
+                error.code,
+                failure_where(error),
+            )
             return failed_with(failure_text(error.code))
         except UnknownReferenceError as error:
             return rejected("project_knowledge_detail", error, UNKNOWN_REFERENCE)
@@ -145,6 +156,11 @@ def build_summary(knowledge: ProjectKnowledge, limits: RenderingLimits) -> BaseT
             text = render_summary(result, project_id, limits.tool_result_chars, context.references)
             return succeeded_with(text)
         except KnowledgeReadError as error:
+            logger.debug(
+                "승인 지식을 못 읽어 모델에게 돌려줍니다: code=%s %s",
+                error.code,
+                failure_where(error),
+            )
             return failed_with(failure_text(error.code))
         except UnknownReferenceError as error:
             return rejected("project_knowledge_summary", error, UNKNOWN_REFERENCE)
@@ -192,10 +208,10 @@ def invalid_request(reason: str) -> FailureError:
 def rejected(tool: str, error: Exception, text: str) -> ToolReturn:
     """모델 입력을 거절하고 모델에게 `text` 를 돌려줍니다. 어느 규칙에 걸렸는지 한 줄 남깁니다."""
     logger.warning(
-        "도구가 모델 입력을 거절했습니다: tool=%s where=%s error_type=%s",
+        "도구가 모델 입력을 거절했습니다: tool=%s error_type=%s %s",
         tool,
-        raise_site(error),
         type(error).__name__,
+        failure_where(error),
     )
     return failed_with(text)
 

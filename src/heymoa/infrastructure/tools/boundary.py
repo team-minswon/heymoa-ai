@@ -6,17 +6,17 @@
 
 import functools
 import logging
-import traceback
 from collections.abc import Awaitable, Callable
 from typing import Any
 
 from langchain.tools import tool
 from langchain_core.tools import BaseTool
 
+from heymoa.application.services.failure_sites import failure_where
 from heymoa.infrastructure.external.http import MALFORMED, FailureError
 from heymoa.infrastructure.tools.result import ToolResult, failed_with
 
-__all__ = ["ToolReturn", "external_tool", "raise_site"]
+__all__ = ["ToolReturn", "external_tool"]
 
 logger = logging.getLogger(__name__)
 
@@ -61,32 +61,10 @@ def external_tool(name: str, *, writes_allowed: bool = True) -> Callable[[ToolBo
     return bind
 
 
-_STACKED: set[tuple[str, str]] = set()
-"""스택을 한 번 실은 (도구, 자리)입니다. 같은 자리가 되풀이되면 한 줄만 남깁니다."""
-
-
 def _report_unexpected(name: str, error: Exception) -> None:
-    where = raise_site(error)
-    site = (name, where)
     logger.error(
-        "도구가 예상하지 못한 예외로 끝났습니다: tool=%s where=%s error_type=%s",
+        "도구가 예상하지 못한 예외로 끝났습니다: tool=%s error_type=%s %s",
         name,
-        where,
         type(error).__name__,
-        exc_info=None if site in _STACKED else error,
+        failure_where(error),
     )
-    _STACKED.add(site)
-
-
-def raise_site(error: BaseException) -> str:
-    """예외가 난 우리 코드 위치입니다. 안쪽 두 프레임이라 공용 검사의 호출자도 보입니다.
-
-    메시지는 싣지 않습니다. 표준 라이브러리의 `ValueError` 는 거절한 입력을 메시지에 담습니다.
-    회의 생성(`meeting_generation._raise_site`)과 같은 모양이고, 공용 자리로 합칠 때 하나로 모읍니다.
-    """
-    sites = [
-        f"{frame.f_globals['__name__'].rsplit('.', 1)[-1]}.{frame.f_code.co_name}:{line}"
-        for frame, line in traceback.walk_tb(error.__traceback__)
-        if str(frame.f_globals.get("__name__", "")).startswith("heymoa.")
-    ]
-    return ">".join(sites[-2:]) or "unknown"
