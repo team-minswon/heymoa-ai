@@ -3,6 +3,7 @@
 임대는 시작 때 한 번 적고 늘리지 않습니다. 보관소 대역의 `clock` 이 DB 의 `now()` 자리입니다.
 """
 
+import asyncio
 import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -287,6 +288,34 @@ async def test_취소가_아닌_예외로_끝나면_그_자리에서_임대를_�
 
     [run] = runs.rows.values()
     assert (run.status, run.is_leased(NOW)) == (MeetingRunStatus.RUNNING, False)
+
+
+async def test_종료로_끊긴_실행은_접수로_되돌리기만_하고_임대를_따로_놓지_않습니다(
+    request_body: MeetingAnalysisRequest,
+) -> None:
+    """되돌리기가 임대도 지웁니다. 종료 중 쓰기를 한 번으로 줄입니다."""
+
+    class Counting(MemoryRuns):
+        drops = 0
+
+        async def drop_lease(self, run_id: Tsid, owner: Tsid) -> MeetingRun:
+            self.drops += 1
+            return await super().drop_lease(run_id, owner)
+
+    runs = Counting()
+
+    class Stopped(Generation):
+        async def generate_regions(
+            self, job: MeetingAnalysisJob, failure: RegionFailure | None
+        ) -> AsyncGenerator[tuple[AnalysisRegion, RegionSuccess[RegionResult] | RegionFailure]]:
+            raise asyncio.CancelledError
+            yield  # pragma: no cover
+
+    with pytest.raises(asyncio.CancelledError):
+        await _service(runs, Stopped(runs)).execute_queued(request_body, NOW)
+
+    [run] = runs.rows.values()
+    assert (run.status, runs.drops) == (MeetingRunStatus.ACCEPTED, 0)
 
 
 async def test_넘겨받힌_뒤의_늦은_쓰기는_소유자_비교에_막혀_못_잡은_것으로_끝납니다(

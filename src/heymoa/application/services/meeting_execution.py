@@ -4,7 +4,6 @@ from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import aclosing, asynccontextmanager
 from dataclasses import replace
 from datetime import UTC, datetime
-from functools import partial
 
 import anyio
 
@@ -24,7 +23,6 @@ from heymoa.application.interfaces.meeting_analysis import (
 )
 from heymoa.application.interfaces.meeting_runs import MeetingRuns
 from heymoa.application.interfaces.transcript_search import TranscriptIndexer
-from heymoa.application.services.run_leases import holding_lease
 from heymoa.application.services.task_groups import unwrap_error
 
 __all__ = ["MeetingExecution"]
@@ -123,7 +121,8 @@ class MeetingExecution:
     ) -> tuple[MeetingRun, bool]:
         """준비를 기다린 뒤에 실행 소유자를 세웁니다. 기다리는 동안은 누구의 실행도 아닙니다.
 
-        큐 경로의 취소는 우리 종료라 끊긴 실행을 새 접수로 되돌립니다.
+        큐 경로의 취소는 우리 종료라 끊긴 실행을 새 접수로 되돌립니다. 그 밖의 예외·취소는 임대를 그
+        자리에서 놓아, 다음 수신이 임대 만료를 기다리지 않고 끊긴 실행으로 넘겨받습니다.
         """
         waiting = self._clock()
         failure = await self._generation.find_failure(job)
@@ -148,6 +147,9 @@ class MeetingExecution:
         except asyncio.CancelledError:
             if queued:
                 await self._release_after_shutdown(job.run_id)
+            else:
+                with anyio.CancelScope(shield=True), anyio.move_on_after(SHUTDOWN_CLEANUP_SECONDS):
+                    await self._runs.drop_lease(job.run_id, owner)
             raise
         except MeetingRunConflictError:
             logger.info(
@@ -156,6 +158,9 @@ class MeetingExecution:
                 owner,
             )
             return await self._load(job.run_id), False
+        except Exception:
+            await self._runs.drop_lease(job.run_id, owner)
+            raise
         return run, True
 
     async def _take_over(
@@ -191,12 +196,7 @@ class MeetingExecution:
         job: MeetingAnalysisJob,
         failure: RegionFailure | None,
     ) -> MeetingRun:
-        async with (
-            holding_lease(
-                partial(self._runs.drop_lease, run.run_id, owner), MeetingRunConflictError
-            ),
-            aclosing(self._generation.generate_regions(job, failure)) as outcomes,
-        ):
+        async with aclosing(self._generation.generate_regions(job, failure)) as outcomes:
             async for region, outcome in outcomes:
                 run = await self._runs.save_region(run.run_id, owner, region, outcome)
         # 생성 스트림이 일찍 끝나도 누락을 성공으로 읽지 않습니다.

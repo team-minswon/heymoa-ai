@@ -4,7 +4,8 @@ import time
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import replace
-from functools import partial
+
+import anyio
 
 from heymoa.application.dto.project_analysis.input import ProjectInput
 from heymoa.application.dto.project_analysis.job import (
@@ -27,11 +28,13 @@ from heymoa.application.interfaces.project_analysis import (
     ProjectResultNotifier,
     ProjectRuns,
 )
-from heymoa.application.services.run_leases import holding_lease
 
 __all__ = ["ProjectExecution"]
 
 logger = logging.getLogger(__name__)
+
+_LET_GO_SECONDS = 3.0
+"""임대를 놓는 쓰기 하나의 상한입니다. 종료 중이면 ECS stopTimeout 안에서 다른 정리를 밀지 않습니다."""
 
 
 class ProjectExecution:
@@ -107,25 +110,27 @@ class ProjectExecution:
                 owner,
             )
             return await self._load(run.run_id, run.purpose)
+        except BaseException:
+            # 놓지 않으면 같은 POST 의 재요청이 임대 만료까지 도는 실행으로 봅니다.
+            with anyio.CancelScope(shield=True), anyio.move_on_after(_LET_GO_SECONDS):
+                await self._runs.drop_lease(run.run_id, owner)
+            raise
 
     async def _generate_owned(
         self, job: ProjectAnalysisJob, run: ProjectRun, owner: Tsid
     ) -> ProjectRun:
-        async with holding_lease(
-            partial(self._runs.drop_lease, run.run_id, owner), ProjectRunConflictError
-        ):
-            with self._measure("generation", run.purpose, run.run_id) as report:
-                result = await self._generation.generate(job)
-                if isinstance(result, ProjectFailure):
-                    report.outcome = "failure"
-                    report.error_type = result.code
-            outcome = (
-                result
-                if isinstance(result, ProjectFailure)
-                else ProjectSuccess(self._identifier(), result)
-            )
-            with self._measure("save_result", run.purpose, run.run_id):
-                return await self._runs.save_result(run.run_id, owner, outcome)
+        with self._measure("generation", run.purpose, run.run_id) as report:
+            result = await self._generation.generate(job)
+            if isinstance(result, ProjectFailure):
+                report.outcome = "failure"
+                report.error_type = result.code
+        outcome = (
+            result
+            if isinstance(result, ProjectFailure)
+            else ProjectSuccess(self._identifier(), result)
+        )
+        with self._measure("save_result", run.purpose, run.run_id):
+            return await self._runs.save_result(run.run_id, owner, outcome)
 
     async def _take_over(self, run: ProjectRun) -> ProjectRun | None:
         """임대가 지난 실행을 중단으로 닫습니다. 임대가 남았으면 None 입니다(못 잡음).

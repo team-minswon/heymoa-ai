@@ -240,7 +240,7 @@ async def test_종료_정리가_실패하면_WARN_만_남기고_취소를_올립
 
     run = await runs.load(generation.calls[0][0])
     assert run is not None
-    assert (run.status, run.is_leased(datetime.now(UTC))) == (MeetingRunStatus.RUNNING, False), (
-        "임대는 놓았으니 다음 수신이 기다리지 않고 한 번 다시 돌립니다"
+    assert (run.status, run.is_leased(datetime.now(UTC))) == (MeetingRunStatus.RUNNING, True), (
+        "못 되돌렸으니 다음 수신이 임대 만료 뒤에 끊긴 실행으로 넘겨받습니다"
     )
     assert "OSError" in caplog.text

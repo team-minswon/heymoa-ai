@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 class LimitedSingleFlight(SingleFlight):
     """회의·프로젝트 분석이 함께 쓰는 실행 자리입니다. 자리가 없으면 재접수에서 다시 시도합니다.
 
-    자리만 셉니다. 같은 실행의 겹침은 실행 임대가 막습니다(`run_leases`).
+    자리만 셉니다. 같은 실행의 겹침은 실행 임대(`lease_expires_at`)가 막습니다.
     """
 
     def __init__(
