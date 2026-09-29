@@ -205,6 +205,12 @@ class RuntimeSettings(EnvSettings):
     queue_name: str = Field(default="heymoa-ai", alias="SQS_QUEUE_NAME")
     """이름으로 `GetQueueUrl` 합니다. server 설정의 `aws.sqs.queues.ai` 와 같은 값입니다."""
 
+    analysis_consumer_enabled: bool = Field(default=False, alias="ANALYSIS_CONSUMER_ENABLED")
+    """회의 분석 요청을 큐에서 받습니다 (APP-751). 켜도 HTTP 접수는 그대로라 server 보다 먼저 나갑니다."""
+
+    analysis_queue_name: str = Field(default="heymoa-meeting-analysis", alias="ANALYSIS_QUEUE_NAME")
+    """server 설정의 회의 분석 큐와 같은 값입니다."""
+
     candidate_feed_interval_seconds: float = Field(
         default=5.0, gt=0, alias="CANDIDATE_FEED_INTERVAL_SECONDS"
     )

@@ -40,6 +40,15 @@ class LimitedSingleFlight(SingleFlight):
         finally:
             self._capacity.release()
 
+    @asynccontextmanager
+    async def reserve(self) -> AsyncGenerator[SingleFlight]:
+        """자리가 날 때까지 기다려 잡습니다. 큐 소비자가 메시지를 받기 전에 부릅니다.
+
+        받은 `SingleFlight` 는 이 자리 안에서 잠금만 잡습니다 — 자리를 두 번 세지 않습니다.
+        """
+        async with self._capacity:
+            yield self._inner
+
     def _report(self, available: bool) -> None:
         if self._report_claim is None:
             return

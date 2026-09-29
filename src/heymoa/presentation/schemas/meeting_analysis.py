@@ -1,4 +1,5 @@
-from typing import Annotated, Literal
+from collections.abc import Mapping
+from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
 from pydantic import AnyHttpUrl, Field, field_validator, model_validator
@@ -8,11 +9,11 @@ from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.dto.meeting_analysis.run import MeetingRun, MeetingRunStatus
 from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.policies.callback import CallbackTarget
+from heymoa.application.policies.callback import CallbackTarget, TrustedOrigins
 from heymoa.presentation.schemas.base import Wire
 from heymoa.presentation.schemas.meeting_input import MeetingInputBody, MeetingTsid
 
-__all__ = ["CreateMeetingAnalysisRequest", "MeetingAnalysisResponse"]
+__all__ = ["CreateMeetingAnalysisRequest", "MeetingAnalysisResponse", "meeting_analysis_request"]
 
 
 class CreateMeetingAnalysisRequest(Wire):
@@ -58,6 +59,21 @@ class CreateMeetingAnalysisRequest(Wire):
             callback,
             KnowledgeReader(parse_tsid(self.workspace_id), parse_tsid(self.requested_by)),
         )
+
+    def trusted_request(self, origins: TrustedOrigins) -> MeetingAnalysisRequest:
+        """신뢰 목록 밖의 callback 이면 `ValueError` 입니다. 결과가 임의 서버로 나가지 않게 막습니다."""
+        url = str(self.callback_url)
+        target = origins.target_for(url) if origins.trusts(url) else None
+        if target is None:
+            raise ValueError("허용된 callback 출처가 아닙니다.")
+        return self.to_request(target)
+
+
+def meeting_analysis_request(
+    body: Mapping[str, Any], origins: TrustedOrigins
+) -> MeetingAnalysisRequest:
+    """큐 경로가 server 에 되물은 본문입니다. HTTP 접수와 같은 검사를 거칩니다."""
+    return CreateMeetingAnalysisRequest.model_validate(body).trusted_request(origins)
 
 
 class _RegionErrorReceipt(Wire):

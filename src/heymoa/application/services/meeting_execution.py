@@ -3,6 +3,7 @@ import logging
 from collections.abc import AsyncGenerator, Callable
 from contextlib import aclosing, asynccontextmanager
 from dataclasses import replace
+from datetime import UTC, datetime
 
 import anyio
 
@@ -41,6 +42,7 @@ class MeetingExecution:
         indexing: TranscriptIndexer,
         indexing_timeout_seconds: float,
         report_regions: Callable[[MeetingRun], None] | None = None,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._runs = runs
         self._running = running
@@ -51,6 +53,7 @@ class MeetingExecution:
         self._indexing = indexing
         self._indexing_timeout = indexing_timeout_seconds
         self._report_regions = report_regions
+        self._clock = clock
 
     async def accept(self, request: MeetingAnalysisRequest) -> MeetingRun:
         """생성 없이 접수 상태를 반환하며 lock이 풀린 미완료 실행만 종결합니다."""
@@ -66,25 +69,53 @@ class MeetingExecution:
 
     async def execute(self, request: MeetingAnalysisRequest) -> MeetingRun:
         """동일 요청의 생성은 한 번만 시작하며 재전달은 보관 결과를 사용합니다."""
+        run, _ = await self._execute(request, self._running, restart=False, requested_at=None)
+        return run
+
+    async def execute_queued(
+        self, request: MeetingAnalysisRequest, running: SingleFlight, requested_at: datetime
+    ) -> bool:
+        """큐에서 꺼낸 요청입니다. 결과를 보냈을 때만 참이고, 그때만 메시지를 지웁니다.
+
+        자리는 소비자가 받기 전에 잡아 두었습니다. `running` 은 그 자리 안에서 잠금만 잡습니다.
+        끊긴 실행은 메시지가 다시 나타난 것이라 한 번 처음부터 다시 돌립니다.
+        """
+        _, delivered = await self._execute(
+            request, running, restart=True, requested_at=requested_at
+        )
+        return delivered
+
+    async def _execute(
+        self,
+        request: MeetingAnalysisRequest,
+        running: SingleFlight,
+        *,
+        restart: bool,
+        requested_at: datetime | None,
+    ) -> tuple[MeetingRun, bool]:
         job = self._job(request)
         run = await self._runs.accept(job)
-        async with self._running.claim(_lock_key(run.run_id)) as acquired:
+        async with running.claim(_lock_key(run.run_id)) as acquired:
             run = await self._load(run.run_id)
             if not acquired:
-                return run
-            run = await self._recover(run)
+                return run, False
+            run = await (self._restart(run) if restart else self._recover(run))
             if run.status is not MeetingRunStatus.ACCEPTED:
                 await self._notify_result(run, request)
-                return run
+                return run, True
             async with self._indexing_alongside(request.inputs):
-                run = await self._generate(replace(job, run_id=run.run_id))
+                run = await self._generate(replace(job, run_id=run.run_id), requested_at)
                 await self._notify_result(run, request)
-            return run
+            return run, True
 
-    async def _generate(self, job: MeetingAnalysisJob) -> MeetingRun:
+    async def _generate(self, job: MeetingAnalysisJob, requested_at: datetime | None) -> MeetingRun:
         owner = self._identifier()
         run = await self._runs.start(job.run_id, owner)
-        logger.info("회의 분석 실행 시작: run_id=%s", run.run_id)
+        logger.info(
+            "회의 분석 실행 시작: run_id=%s queued_ms=%s",
+            run.run_id,
+            _elapsed_ms(requested_at, self._clock()) if requested_at else "-",
+        )
         async with aclosing(self._generation.generate(job)) as outcomes:
             async for region, outcome in outcomes:
                 run = await self._runs.save_region(run.run_id, owner, region, outcome)
@@ -128,6 +159,15 @@ class MeetingExecution:
         self._report(run)
         return run
 
+    async def _restart(self, run: MeetingRun) -> MeetingRun:
+        if run.status is not MeetingRunStatus.RUNNING or run.restarted:
+            return await self._recover(run)
+        if run.owner is None:
+            raise ValueError("실행 중 기록에 소유자가 없습니다")
+        run = await self._runs.restart(run.run_id, run.owner)
+        logger.warning("끊긴 회의 분석을 처음부터 다시 돌립니다: run_id=%s", run.run_id)
+        return run
+
     async def _interrupt(self, run: MeetingRun) -> MeetingRun:
         if run.status is MeetingRunStatus.RUNNING:
             if run.owner is None:
@@ -162,6 +202,10 @@ class MeetingExecution:
             request.callback,
             request.reader,
         )
+
+
+def _elapsed_ms(since: datetime, now: datetime) -> int:
+    return int((now - since).total_seconds() * 1000)
 
 
 def _lock_key(run_id: Tsid) -> str:

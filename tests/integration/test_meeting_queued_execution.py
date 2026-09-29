@@ -1,0 +1,168 @@
+"""큐로 온 회의 분석 실행 — 잠금·재전달·끊긴 실행 재시작 (APP-751).
+
+HTTP 경로와 같은 run·잠금 위에서 돕니다. 다른 것은 셋입니다 — 결과를 보냈는지를 돌려주어
+소비자가 그때만 메시지를 지우고, 끊긴 실행은 한 번 처음부터 다시 돌고, 큐 대기를 남깁니다.
+"""
+
+import logging
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import pytest
+
+from heymoa.application.dto.meeting_analysis.run import MeetingRunStatus
+from heymoa.application.identifiers.tsid import new_tsid
+from heymoa.application.interfaces.locking import SingleFlight
+from heymoa.application.services.meeting_execution import MeetingExecution
+from heymoa.infrastructure.persistence.locks import PgSingleFlight
+from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
+from heymoa.infrastructure.persistence.meeting_archive import input_version
+from tests.doubles.ports import idle_indexing
+from tests.integration import test_meeting_analysis_runs as storage
+from tests.integration.test_meeting_execution import Generation, Notifier
+
+factory = storage.factory
+meeting = storage.meeting
+job = storage.job
+
+REQUESTED_AT = datetime(2026, 9, 29, 10, tzinfo=UTC)
+
+
+class Blocked(SingleFlight):
+    """다른 태스크가 같은 요청을 쥐고 있습니다."""
+
+    @asynccontextmanager
+    async def claim(self, key: str) -> AsyncGenerator[bool]:
+        yield False
+
+
+@pytest.fixture
+def request_body(job: Any) -> Any:
+    from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequest
+
+    return MeetingAnalysisRequest(
+        job.request_id, job.inputs, job.requested, job.callback, job.reader
+    )
+
+
+@pytest.fixture
+def setup(factory: Any) -> tuple[MeetingExecution, Generation, Notifier, SingleFlight]:
+    runs = PgMeetingRuns(factory)
+    generation = Generation()
+    notifier = Notifier(runs)
+    service = MeetingExecution(
+        runs,
+        Blocked(),  # HTTP 경로의 자리입니다. 큐 경로는 이것을 쓰지 않아야 합니다
+        generation,
+        notifier,
+        identifier_factory=new_tsid,
+        input_version_factory=input_version,
+        indexing=idle_indexing(),
+        indexing_timeout_seconds=1.0,
+        clock=lambda: REQUESTED_AT + timedelta(seconds=90),
+    )
+    return service, generation, notifier, PgSingleFlight(factory.kw["bind"])
+
+
+async def test_새_요청은_받은_잠금으로_생성하고_전달한_뒤_참입니다(
+    setup: Any, request_body: Any, caplog: Any
+) -> None:
+    service, generation, notifier, lock = setup
+
+    with caplog.at_level(logging.INFO):
+        assert await service.execute_queued(request_body, lock, REQUESTED_AT) is True
+
+    assert len(generation.calls) == 2 and len(notifier.calls) == 1
+    started = [r.getMessage() for r in caplog.records if "회의 분석 실행 시작" in r.getMessage()]
+    assert len(started) == 1 and "queued_ms=90000" in started[0]
+
+
+async def test_잠금에_막히면_생성도_전달도_없이_거짓입니다(setup: Any, request_body: Any) -> None:
+    service, generation, notifier, _ = setup
+
+    assert await service.execute_queued(request_body, Blocked(), REQUESTED_AT) is False
+
+    assert generation.calls == [] and notifier.calls == []
+
+
+async def test_종결한_요청은_보관_결과를_다시_보내고_참입니다(
+    setup: Any, request_body: Any
+) -> None:
+    service, generation, notifier, lock = setup
+    await service.execute_queued(request_body, lock, REQUESTED_AT)
+    before = list(generation.calls)
+
+    assert await service.execute_queued(request_body, lock, REQUESTED_AT) is True
+
+    assert generation.calls == before
+    assert len(notifier.calls) == 2 and notifier.calls[0][0] == notifier.calls[1][0]
+
+
+async def test_전달이_실패하면_예외를_올려_메시지를_남깁니다(setup: Any, request_body: Any) -> None:
+    service, _, notifier, lock = setup
+    notifier.fail = True
+
+    with pytest.raises(OSError, match="ACK lost"):
+        await service.execute_queued(request_body, lock, REQUESTED_AT)
+
+
+async def test_끊긴_실행은_처음부터_한_번_다시_돕니다(setup: Any, request_body: Any) -> None:
+    service, generation, notifier, lock = setup
+    generation.crash = True
+    with pytest.raises(RuntimeError, match="process stopped"):
+        await service.execute_queued(request_body, lock, REQUESTED_AT)
+    crashed = generation.calls[0][0]
+    generation.crash = False
+
+    assert await service.execute_queued(request_body, lock, REQUESTED_AT) is True
+
+    assert len(generation.calls) == 4, "처음 영역부터 다시 생성합니다"
+    [(run, _)] = notifier.calls
+    assert run.status is MeetingRunStatus.TERMINAL and run.run_id == crashed
+    assert all(
+        item.failure is None or item.failure.code != "EXECUTION_INTERRUPTED" for item in run.results
+    )
+
+
+async def test_두_번째로_끊기면_중단으로_종결해_보냅니다(setup: Any, request_body: Any) -> None:
+    service, generation, notifier, lock = setup
+    generation.crash = True
+    for _ in range(2):
+        with pytest.raises(RuntimeError, match="process stopped"):
+            await service.execute_queued(request_body, lock, REQUESTED_AT)
+    before = list(generation.calls)
+
+    assert await service.execute_queued(request_body, lock, REQUESTED_AT) is True
+
+    assert generation.calls == before, "다시 돌리는 것은 한 번뿐입니다"
+    [(run, _)] = notifier.calls
+    assert "EXECUTION_INTERRUPTED" in {item.failure.code for item in run.results if item.failure}
+
+
+async def test_HTTP_경로의_끊긴_실행은_지금처럼_중단으로_종결합니다(
+    factory: Any, request_body: Any
+) -> None:
+    """롤아웃 동안 HTTP 접수가 남습니다. 그쪽 동작은 바꾸지 않습니다."""
+    runs = PgMeetingRuns(factory)
+    generation = Generation()
+    notifier = Notifier(runs)
+    service = MeetingExecution(
+        runs,
+        PgSingleFlight(factory.kw["bind"]),
+        generation,
+        notifier,
+        identifier_factory=new_tsid,
+        input_version_factory=input_version,
+        indexing=idle_indexing(),
+        indexing_timeout_seconds=1.0,
+    )
+    generation.crash = True
+    with pytest.raises(RuntimeError):
+        await service.execute(request_body)
+    generation.crash = False
+
+    run = await service.execute(request_body)
+
+    assert "EXECUTION_INTERRUPTED" in {item.failure.code for item in run.results if item.failure}

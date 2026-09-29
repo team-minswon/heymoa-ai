@@ -1,10 +1,13 @@
 import logging
 import os
+from collections.abc import Callable, Mapping
+from typing import Any
 
 import httpx
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequest
 from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.locking import SingleFlight
@@ -15,6 +18,7 @@ from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.knowledge_graph import GraphRetriever
 from heymoa.application.services.limited_single_flight import LimitedSingleFlight
 from heymoa.application.services.live_dispatch import LiveDispatchService
+from heymoa.application.services.meeting_analysis_queue import QueuedMeetingAnalysis
 from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.application.services.meeting_generation import MeetingGeneration
 from heymoa.application.services.meeting_readiness import MeetingReadinessCheck
@@ -75,6 +79,7 @@ from heymoa.infrastructure.server.apply_request import JsonApplyRequestWriter
 from heymoa.infrastructure.server.knowledge_graph import HttpKnowledgeGraph
 from heymoa.infrastructure.server.live_client import HttpLiveClient
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
+from heymoa.infrastructure.server.meeting_requests import HttpMeetingAnalysisRequests
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.infrastructure.server.project_notifier import HttpProjectResultNotifier
 from heymoa.infrastructure.server.proposal_changes import HttpProposalChangeFeed
@@ -84,10 +89,11 @@ from heymoa.infrastructure.workers.deleted_note_sweep import (
 )
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
 from heymoa.infrastructure.workers.proposal_changes import ProposalChangeWorker
-from heymoa.infrastructure.workers.queue_consumer import SqsConsumer
+from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer, SqsConsumer
 
 # lane 마다 조립 함수가 하나라 250줄을 넘어도 한 파일에 둡니다. 무엇이 무엇에 꽂히는지 한곳에서 읽기 위해서입니다.
 __all__ = [
+    "analysis_queue_consumer",
     "build_analysis_running",
     "build_chat",
     "build_meeting_analysis",
@@ -158,16 +164,33 @@ def proposal_changes(
 
 
 def queue_consumer(settings: Settings, engine: AsyncEngine) -> SqsConsumer:
-    """APP-751 의 처리기도 여기 한 줄로 더합니다."""
-    import boto3  # 꺼 둔 배포는 싣지 않습니다
-
-    client = boto3.client("sqs", region_name=os.environ.get("AWS_REGION") or None)
     deleted = PgDeletedNotes(create_session_factory(engine))
     return SqsConsumer(
-        client,
+        _sqs_client(),
         settings.runtime.queue_name,
         {"NOTE_DELETED": NoteDeletedHandler(deleted)},
     )
+
+
+def analysis_queue_consumer(
+    settings: Settings,
+    server: httpx.AsyncClient,
+    execution: MeetingExecution,
+    slots: LimitedSingleFlight,
+    parse: Callable[[Mapping[str, Any]], MeetingAnalysisRequest],
+) -> AnalysisQueueConsumer:
+    return AnalysisQueueConsumer(
+        _sqs_client(),
+        settings.runtime.analysis_queue_name,
+        QueuedMeetingAnalysis(HttpMeetingAnalysisRequests(server, parse), execution),
+        slots,
+    )
+
+
+def _sqs_client() -> Any:
+    import boto3  # 꺼 둔 배포는 싣지 않습니다
+
+    return boto3.client("sqs", region_name=os.environ.get("AWS_REGION") or None)
 
 
 def deleted_note_sweep(engine: AsyncEngine) -> DeletedNoteSweepWorker:
@@ -326,7 +349,7 @@ def build_project_analysis(
 
 def build_analysis_running(
     engine: AsyncEngine, pool: DatabasePolicy, *, capacity: int
-) -> SingleFlight:
+) -> LimitedSingleFlight:
     if capacity < 2:
         raise ValueError("분석 잠금과 상태 저장에는 DB 연결이 최소 두 개 필요합니다")
     return LimitedSingleFlight(

@@ -47,3 +47,8 @@ class MeetingRuns(Protocol):
         expected_owner가 다르면 충돌입니다. 기존 결과는 유지하고 미완료 영역만 중단 실패로
         종결합니다. 이미 종결된 실행은 그대로 반환하며 늦은 변경 쓰기는 거절합니다."""
         ...
+
+    async def restart(self, run_id: Tsid, expected_owner: Tsid) -> MeetingRun:
+        """`interrupt` 와 같은 자리에서 부릅니다. 부분 결과를 버리고 접수로 돌립니다.
+        이미 한 번 돌렸거나 실행 중이 아니면 충돌입니다."""
+        ...

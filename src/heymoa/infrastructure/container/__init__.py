@@ -12,16 +12,19 @@ import logging
 from collections.abc import AsyncGenerator, Callable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from typing import Any
 
 import httpx
 import redis.asyncio as valkey
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequest
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.turn_stream import TurnStream
 from heymoa.application.policies.callback import TrustedOrigins
 from heymoa.application.services.chat_message import ChatMessageService
+from heymoa.application.services.limited_single_flight import LimitedSingleFlight
 from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.application.services.project_execution import ProjectExecution
 from heymoa.infrastructure import observability
@@ -45,6 +48,7 @@ from heymoa.infrastructure.container.adapters import (
 )
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.lanes import (
+    analysis_queue_consumer,
     build_analysis_running,
     build_chat,
     build_meeting_analysis,
@@ -80,6 +84,7 @@ from heymoa.infrastructure.workers.proposal_changes import ProposalChangeWorker
 __all__ = ["Container", "Settings", "assemble", "container"]
 
 type _Worker = LiveDispatchWorker | ProposalChangeWorker
+type MeetingRequestParser = Callable[[Mapping[str, Any], TrustedOrigins], MeetingAnalysisRequest]
 
 logger = logging.getLogger(__name__)
 
@@ -103,16 +108,24 @@ class Container:
     turn_stream: TurnStream
     """턴 프레임이 쌓이는 자리입니다. `main` 이 여기에 wire 변환기를 붙여 `TurnRuns` 를 만듭니다."""
 
+    analysis_slots: LimitedSingleFlight
+    """회의·프로젝트 분석이 나눠 쓰는 실행 자리입니다. 분석 큐 소비자가 받기 전에 여기서 잡습니다."""
+
 
 @asynccontextmanager
 async def container(
-    settings: Settings | None = None, policies: Policies | None = None
+    settings: Settings | None = None,
+    policies: Policies | None = None,
+    *,
+    meeting_request: MeetingRequestParser | None = None,
 ) -> AsyncGenerator[Container]:
     """자원을 열고 서비스를 엮고, 나갈 때 역순으로 닫습니다.
 
     FastAPI `lifespan`이 이것을 씁니다. 테스트도 같은 자리를 씁니다.
 
     `policies`를 주면 그것으로 돕니다. 계측 스크립트가 한 축만 바꿔 돌리는 자리입니다.
+
+    `meeting_request` 는 분석 큐가 되물은 본문을 읽는 웹 표면의 스키마입니다. 진입점이 넘깁니다.
     """
     resolved = settings or Settings.from_env()
     policy = policies or load_policies(resolved.runtime.policy_manifest_path)
@@ -148,6 +161,7 @@ async def container(
     feed: asyncio.Task[None] | None = None
     queue: asyncio.Task[None] | None = None
     sweep: asyncio.Task[None] | None = None
+    analysis: asyncio.Task[None] | None = None
     try:
         await pool.open(wait=True)
         checkpointer = create_checkpointer(pool)
@@ -176,9 +190,21 @@ async def container(
         if resolved.runtime.queue_consumer_enabled:
             queue = asyncio.create_task(queue_consumer(resolved, engine).run())
             sweep = asyncio.create_task(deleted_note_sweep(engine).run())
+        if resolved.runtime.analysis_consumer_enabled:
+            if meeting_request is None:
+                raise ValueError("분석 큐를 켜려면 요청 스키마가 필요합니다")
+            parse, origins = meeting_request, assembled.callback_origins
+            consumer = analysis_queue_consumer(
+                resolved,
+                server,
+                assembled.meeting_analysis,
+                assembled.analysis_slots,
+                lambda body: parse(body, origins),
+            )
+            analysis = asyncio.create_task(consumer.run())
         yield assembled
     finally:
-        await _stop_background(worker, feed, queue, sweep, audit)
+        await _stop_background(worker, feed, queue, sweep, analysis, audit)
         # 안 보낸 trace를 밀어냅니다. 안 부르면 마지막 몇 실행이 Langfuse에 안 뜹니다.
         observability.flush()
         await server.aclose()
@@ -317,4 +343,5 @@ def assemble(
         turn_stream=ValkeyTurnStream(
             stream, ttl_seconds=settings.stream.ttl_seconds, maxlen=settings.stream.maxlen
         ),
+        analysis_slots=analysis_running,
     )
