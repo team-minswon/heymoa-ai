@@ -29,3 +29,10 @@ def test_세션은_회의마다_실행_시간_안의_발화만_갖습니다() ->
 
 def test_같은_씨앗이면_프로세스끼리_같은_회의를_봅니다() -> None:
     assert build_sessions(3, 60, seed=9) == build_sessions(3, 60, seed=9)
+
+
+def test_끝나는_회의는_끝난_뒤_발화가_없습니다() -> None:
+    sessions = build_sessions(meetings=40, duration_seconds=300, seed=1)
+    ending = [session for session in sessions if session.ends_at is not None]
+
+    assert ending and all(max(s.offsets, default=0) <= s.ends_at for s in ending)  # type: ignore[operator]

@@ -146,6 +146,7 @@ def _run_one(args: argparse.Namespace, meetings: int, out: Path, stamp: str) -> 
                 str(index),
                 "--out",
                 str(out),
+                *(["--relations"] if args.relations else []),
             ],
             cwd=_ROOT,
             env={**os.environ, "DATABASE_URL": url},
@@ -193,7 +194,9 @@ def summarize(out: Path, processes: int, warmup: float, seconds: float) -> dict[
     procs = [_rows(out / f"proc{i}.csv", warmup, seconds) for i in range(processes)]
     sessions_started = _started_at(out)
     ends: dict[int, list[float]] = defaultdict(list)
-    cycles = processed = 0
+    felt: list[float] = []
+    relation_errors: dict[str, int] = defaultdict(int)
+    cycles = processed = relations_judged = 0
     for i in range(processes):
         for line in (out / f"proc{i}-cycles.jsonl").open(encoding="utf-8"):
             row = json.loads(line)
@@ -203,13 +206,27 @@ def summarize(out: Path, processes: int, warmup: float, seconds: float) -> dict[
             cycles += 1
             processed += int(row["status"] == "PROCESSED")
             ends[int(row["note"])].append(at)
+            if row.get("feltMs") is not None:
+                felt.append(row["feltMs"] / 1000)
+            relations_judged += row.get("relJudged") or 0
+            if row.get("relError"):
+                relation_errors[row["relError"]] += 1
     gaps = [b - a for times in ends.values() for a, b in itertools.pairwise(sorted(times))]
     errors: dict[str, int] = defaultdict(int)
     for i in range(processes):
         for name, count in json.loads((out / f"proc{i}-errors.json").read_text()).items():
             errors[name] += count
     totals = [row["total"] for row in pg]
+    db = [json.loads((out / f"proc{i}-db.json").read_text()) for i in range(processes)]
     return {
+        "feltP50": _percentile(felt, 0.5),
+        "feltP95": _percentile(felt, 0.95),
+        "relationsJudged": relations_judged,
+        "relationErrors": dict(relation_errors),
+        "dbPlaces": _merge_places(db),
+        "poolWait": [item["poolWaitMs"] for item in db],
+        "index": [item["index"] for item in db],
+        "relationEvents": [item["relationEvents"] for item in db],
         "cyclesPerSecond": round(cycles / window, 3),
         "processedPerSecond": round(processed / window, 3),
         "pgConnectionsMax": max(totals, default=0),
@@ -236,6 +253,18 @@ def summarize(out: Path, processes: int, warmup: float, seconds: float) -> dict[
     }
 
 
+def _merge_places(db: list[dict[str, Any]]) -> dict[str, dict[str, float]]:
+    """프로세스별 쿼리 자리를 합칩니다. p95 는 프로세스 중 큰 값입니다."""
+    merged: dict[str, dict[str, float]] = {}
+    for item in db:
+        for place, value in item["places"].items():
+            current = merged.setdefault(place, {"count": 0, "totalMs": 0.0, "p95Ms": 0.0})
+            current["count"] += value["count"]
+            current["totalMs"] = round(current["totalMs"] + value["totalMs"], 1)
+            current["p95Ms"] = max(current["p95Ms"], value["p95Ms"])
+    return merged
+
+
 def _started_at(out: Path) -> float:
     """발화 시계의 시작입니다. 태스크 CSV 의 `t` 와 같은 원점입니다."""
     return float((out / "started.txt").read_text(encoding="utf-8"))
@@ -244,18 +273,21 @@ def _started_at(out: Path) -> float:
 def _table(summaries: list[dict[str, Any]]) -> str:
     head = (
         "| N | cycle/s | 적용/s | PG 연결 최대 | PG 연결 평균 | 태스크당 풀 최대 | 태스크당 풀 평균 "
-        "| lock_missed/s | cycle 간격 p50 | p95 | 풀 대기 타임아웃 | 메모리 최대 MiB |"
+        "| lock_missed/s | cycle 간격 p50 | p95 | 체감 p50 | p95 | 풀 대기 타임아웃 "
+        "| idle in tx 평균 | 메모리 최대 MiB |"
     )
-    lines = [head, "|" + "---|" * 12]
+    lines = [head, "|" + "---|" * 15]
     for s in summaries:
         gap50 = "-" if s["cycleGapP50"] is None else f"{s['cycleGapP50']:.1f}"
         gap95 = "-" if s["cycleGapP95"] is None else f"{s['cycleGapP95']:.1f}"
+        felt50 = "-" if s["feltP50"] is None else f"{s['feltP50']:.1f}"
+        felt95 = "-" if s["feltP95"] is None else f"{s['feltP95']:.1f}"
         lines.append(
             f"| {s['meetings']} | {s['cyclesPerSecond']} | {s['processedPerSecond']} "
             f"| {s['pgConnectionsMax']:.0f} | {s['pgConnectionsMean']} "
             f"| {s['poolCheckedOutMaxPerTask']:.0f} | {s['poolCheckedOutMeanPerTask']} "
-            f"| {s['lockMissedPerSecond']} | {gap50} | {gap95} | {s['poolTimeouts']} "
-            f"| {s['memMibMax']} |"
+            f"| {s['lockMissedPerSecond']} | {gap50} | {gap95} | {felt50} | {felt95} "
+            f"| {s['poolTimeouts']} | {s['pgIdleInTransactionMean']} | {s['memMibMax']} |"
         )
     return "\n".join(lines) + "\n"
 
@@ -271,9 +303,10 @@ def main() -> None:
     parser.add_argument("--container", required=True)
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--relations", action="store_true", help="LIVE_RELATIONS_ENABLED=true 조립")
     args = parser.parse_args()
     stamp = datetime.now().strftime("%Y%m%d%H%M%S")
-    out = args.out / stamp
+    out = args.out / (f"{stamp}-relations" if args.relations else stamp)
     summaries = [
         _run_one(args, meetings, out / f"n{meetings}", stamp) for meetings in args.meetings
     ]

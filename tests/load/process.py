@@ -1,10 +1,13 @@
 """부하 실험의 태스크 하나입니다. 운영 조립과 같은 풀·몫·상한으로 `LiveDispatchService` 를 돌립니다.
 
     DATABASE_URL=... uv run python -m tests.load.process --sessions s.json --started <iso> \\
-        --seconds 300 --index 0 --out <폴더>
+        --seconds 300 --index 0 --out <폴더> [--relations]
 
 실행기(`tests.load.run`)가 부릅니다. 초마다 `proc<i>.csv` 에 풀·tick 수를, cycle 마다
-`proc<i>-cycles.jsonl` 에 한 줄을 씁니다. 관측 자리 셋은 이 실행만 쓰므로 한 파일에 둡니다.
+`proc<i>-cycles.jsonl` 에 한 줄을, 끝나면 `proc<i>-db.json` 에 쿼리 자리별 DB 시간과 풀 대기를 씁니다.
+`--relations` 는 `LIVE_RELATIONS_ENABLED=true` 조립과 같습니다 — 관계 단계를 세우고 게이트를
+`gate_with_relations` 로 고릅니다. 색인 작업(`live_index`)도 같은 조립으로 같이 돕니다.
+관측 자리들은 이 실행만 쓰므로 한 파일에 둡니다.
 """
 
 import argparse
@@ -14,21 +17,25 @@ import csv
 import json
 import logging
 import random
+import re
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import IO
+from typing import IO, Any
 
+import httpx
 from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.services.live_dispatch import LiveDispatchService
+from heymoa.application.services.live_dispatch.indexing import IndexTickReport, LiveIndexService
 from heymoa.application.services.live_dispatch.reports import (
     DispatchNoteReport,
     DispatchTickReport,
 )
+from heymoa.application.services.relations.stage import RelationStage
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus
 from heymoa.infrastructure.config.settings import DatabaseSettings
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
@@ -37,9 +44,18 @@ from heymoa.infrastructure.persistence.engine import create_engine, create_sessi
 from heymoa.infrastructure.persistence.live import PgLiveProgressRepository
 from heymoa.infrastructure.persistence.locks import PgSingleFlight
 from heymoa.infrastructure.persistence.search import PgProposalIndex, PgTranscriptUnits
-from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.infrastructure.policies.loading import Policies, load_policies
+from heymoa.infrastructure.server.relation_ledger import HttpRelationLedger
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
-from tests.load.server import LoadClassifier, LoadJudge, LoadServer, LoadVectors
+from heymoa.infrastructure.workers.live_index import LiveIndexWorker
+from tests.load.server import (
+    LoadClassifier,
+    LoadJudge,
+    LoadRelationEvents,
+    LoadRelationJudge,
+    LoadServer,
+    LoadVectors,
+)
 from tests.load.sessions import Session
 
 __all__ = ["read_sessions", "write_sessions"]
@@ -54,14 +70,15 @@ _TIMEOUT = "TimeoutError"
 
 def write_sessions(path: Path, sessions: list[Session]) -> None:
     path.write_text(
-        json.dumps([[s.note_id.number, list(s.offsets)] for s in sessions]), encoding="utf-8"
+        json.dumps([[s.note_id.number, list(s.offsets), s.ends_at] for s in sessions]),
+        encoding="utf-8",
     )
 
 
 def read_sessions(path: Path) -> list[Session]:
     return [
-        Session(Tsid(number), tuple(offsets))
-        for number, offsets in json.loads(path.read_text(encoding="utf-8"))
+        Session(Tsid(number), tuple(offsets), ends_at)
+        for number, offsets, ends_at in json.loads(path.read_text(encoding="utf-8"))
     ]
 
 
@@ -99,11 +116,20 @@ class _Recorder:
             return
         self.second.cycles += 1
         self.second.processed += int(note.attempt_status is AttemptStatus.PROCESSED)
+        timings = note.timings
+        felt = (
+            None
+            if timings.batch_wait_ms is None or timings.until_applied_ms is None
+            else timings.batch_wait_ms + timings.until_applied_ms
+        )
         row = {
             "note": note.note_id.number,
             "t": time.time(),
             "status": str(note.attempt_status),
-            "totalMs": note.timings.total_ms,
+            "totalMs": timings.total_ms,
+            "feltMs": felt,
+            "relJudged": None if note.relations is None else note.relations.judged,
+            "relError": note.relation_error_type,
             "error": note.error_type,
         }
         self.cycles.write(json.dumps(row) + "\n")
@@ -112,6 +138,118 @@ class _Recorder:
         self.second.errors += 1
         self.second.timeouts += int(error_type == _TIMEOUT)
         self.error_types[error_type] += 1
+
+
+@dataclass(slots=True)
+class _IndexRecorder:
+    """색인 작업의 관측 자리입니다. 끝난 회의를 몇 개 색인했고 관계를 얼마나 따라잡았나를 셉니다."""
+
+    ticks: int = 0
+    indexed: int = 0
+    relations_judged: int = 0
+    failures: collections.Counter[str] = field(default_factory=collections.Counter)
+
+    def report_tick(self, report: IndexTickReport) -> None:
+        self.ticks += 1
+        self.indexed += report.indexed_notes
+        self.relations_judged += report.relations.judged
+        for failure in report.failures:
+            self.failures[str(failure.error_type)] += 1
+
+    def report_failure(self, error: BaseException) -> None:
+        self.failures[type(error).__name__] += 1
+
+
+_STATEMENT_PLACES = (
+    ("pending", re.compile(r"union", re.S)),
+    (
+        "state",
+        re.compile(r"from live_context_progress left outer join live_context_attempts", re.S),
+    ),
+    ("deliveries", re.compile(r"^select count\(\*\).*live_context_attempts", re.S)),
+    ("attempt_start", re.compile(r"^insert into live_context_attempts", re.S)),
+    (
+        "attempt_close",
+        re.compile(r"live_context_attempts.*for update|^update live_context_attempts", re.S),
+    ),
+    ("relation_judged", re.compile(r"relation_judged", re.S)),
+    ("progress_write", re.compile(r"^(insert into|update) live_context_progress", re.S)),
+    ("lines_read", re.compile(r"^select .*from transcript_units", re.S)),
+    ("batch_record", re.compile(r"^(insert into|update|delete from) transcript_units", re.S)),
+    (
+        "index_upsert",
+        re.compile(
+            r"^(insert into|update) candidate_index|^select .*candidate_index.*revision", re.S
+        ),
+    ),
+    ("shortlist", re.compile(r"candidate_index|transcript_units", re.S)),
+)
+"""쿼리를 cycle 의 어느 자리가 냈나를 문장 모양으로 가릅니다. 앞에서부터 처음 맞는 자리입니다."""
+
+
+def _place_of(statement: str) -> str:
+    text = " ".join(statement.lower().split())
+    return next((name for name, pattern in _STATEMENT_PLACES if pattern.search(text)), "other")
+
+
+class _DbClock:
+    """쿼리 자리별 DB 시간과 풀에서 연결을 받기까지 기다린 시간을 잽니다."""
+
+    def __init__(self, engine: AsyncEngine) -> None:
+        self.by_place: dict[str, list[float]] = collections.defaultdict(list)
+        self.pool_waits: list[float] = []
+        self.others: collections.Counter[str] = collections.Counter()
+        sync = engine.sync_engine
+        event.listen(sync, "before_cursor_execute", self._before)
+        event.listen(sync, "after_cursor_execute", self._after)
+        pool: Any = sync.pool
+        do_get = pool._do_get
+
+        def timed_get() -> Any:
+            started = time.perf_counter()
+            try:
+                return do_get()
+            finally:
+                self.pool_waits.append((time.perf_counter() - started) * 1000)
+
+        pool._do_get = timed_get
+
+    def _before(self, conn: Any, cursor: Any, statement: str, *_: Any) -> None:
+        conn.info.setdefault("load_started", []).append(time.perf_counter())
+
+    def _after(self, conn: Any, cursor: Any, statement: str, *_: Any) -> None:
+        elapsed = (time.perf_counter() - conn.info["load_started"].pop()) * 1000
+        place = _place_of(statement)
+        self.by_place[place].append(elapsed)
+        if place == "other":
+            self.others[" ".join(statement.split())[:80]] += 1
+
+    def summary(self) -> dict[str, Any]:
+        return {
+            "places": {
+                place: {
+                    "count": len(values),
+                    "totalMs": round(sum(values), 1),
+                    "p95Ms": round(sorted(values)[int(0.95 * (len(values) - 1))], 2),
+                }
+                for place, values in sorted(self.by_place.items())
+            },
+            "poolWaitMs": _spread(self.pool_waits),
+            "others": dict(self.others.most_common(10)),
+        }
+
+
+def _spread(values: list[float]) -> dict[str, float]:
+    if not values:
+        return {}
+    ordered = sorted(values)
+    return {
+        "count": len(ordered),
+        "p50": round(ordered[len(ordered) // 2], 2),
+        "p95": round(ordered[int(0.95 * (len(ordered) - 1))], 2),
+        "p99": round(ordered[int(0.99 * (len(ordered) - 1))], 2),
+        "max": round(ordered[-1], 2),
+    }
 
 
 class _PoolGauge:
@@ -135,7 +273,34 @@ class _PoolGauge:
         return peak
 
 
-def _service(engine: AsyncEngine, server: LoadServer, rng: random.Random) -> LiveDispatchService:
+def _relations(
+    policies: Policies,
+    progress: PgLiveProgressRepository,
+    index: PgProposalIndex,
+    events: LoadRelationEvents,
+    rng: random.Random,
+) -> RelationStage:
+    """`container/lanes.py` 의 `_relations` 와 같은 조립입니다. 판정과 이력 서버만 대역입니다.
+
+    운영처럼 cycle 과 색인 작업이 이력 어댑터를 따로 갖고, 서버(이력 대역)는 같이 봅니다.
+    """
+    client = httpx.AsyncClient(transport=httpx.MockTransport(events), base_url="http://server")
+    return RelationStage(
+        HttpRelationLedger(client),
+        progress,
+        LoadRelationJudge(rng),
+        policies.relations,
+        index,
+        policies.live.retrieval,
+    )
+
+
+def _service(
+    engine: AsyncEngine,
+    server: LoadServer,
+    rng: random.Random,
+    events: LoadRelationEvents | None,
+) -> LiveDispatchService:
     """`container/lanes.py` 의 `live_dispatch` 와 같은 조립입니다. 서버·모델 자리만 대역입니다."""
     policies = load_policies()
     lane = policies.lane
@@ -156,11 +321,38 @@ def _service(engine: AsyncEngine, server: LoadServer, rng: random.Random) -> Liv
         judgement=policies.live.judge,
         deleted_notes=PgDeletedNotes(session_factory),
         lane=lane,
-        # 관계는 끈 배포 조건입니다(`LIVE_RELATIONS_ENABLED` 기본값).
-        gate=lane.gate,
+        # `LIVE_RELATIONS_ENABLED` 로 게이트를 고르는 조립과 같습니다.
+        gate=lane.gate if events is None else lane.gate_with_relations,
         max_concurrency=lane.max_concurrency,
         context_lines=policies.live.max_context_segments,
+        relations=None
+        if events is None
+        else _relations(policies, PgLiveProgressRepository(session_factory), index, events, rng),
     )
+
+
+def _index_worker(
+    engine: AsyncEngine,
+    server: LoadServer,
+    events: LoadRelationEvents | None,
+    recorder: _IndexRecorder,
+    rng: random.Random,
+) -> LiveIndexWorker:
+    """`container/lanes.py` 의 `live_index` 와 같은 조립입니다."""
+    policies = load_policies()
+    session_factory = create_session_factory(engine)
+    progress = PgLiveProgressRepository(session_factory)
+    index = PgProposalIndex(session_factory, LoadVectors(), policies.indexing.revival_batches)
+    service = LiveIndexService(
+        server,
+        progress,
+        index,
+        running=PgSingleFlight(engine),
+        lane=policies.lane,
+        deleted_notes=PgDeletedNotes(session_factory),
+        relations=None if events is None else _relations(policies, progress, index, events, rng),
+    )
+    return LiveIndexWorker(service, recorder, interval_seconds=policies.lane.index_interval_seconds)
 
 
 async def _sample(recorder: _Recorder, gauge: _PoolGauge, out: IO[str], started: float) -> None:
@@ -204,19 +396,25 @@ async def _run(args: argparse.Namespace) -> None:
     policies = load_policies()
     engine = create_engine(DatabaseSettings().url, DatabaseSettings(), policies.database)
     gauge = _PoolGauge(engine)
+    clock = _DbClock(engine)
+    events = LoadRelationEvents() if args.relations else None
+    indexing = _IndexRecorder()
     out = Path(args.out)
     with (
         (out / f"proc{args.index}.csv").open("w", encoding="utf-8") as seconds,
         (out / f"proc{args.index}-cycles.jsonl").open("w", encoding="utf-8") as cycles,
     ):
         recorder = _Recorder(cycles)
+        rng = random.Random(args.index)
         worker = LiveDispatchWorker(
-            _service(engine, server, random.Random(args.index)),
+            _service(engine, server, rng, events),
             recorder,
             interval_seconds=policies.lane.poll_interval_seconds,
         )
+        index_worker = _index_worker(engine, server, events, indexing, rng)
         tasks = [
             asyncio.create_task(worker.run()),
+            asyncio.create_task(index_worker.run()),
             asyncio.create_task(_sample(recorder, gauge, seconds, started.timestamp())),
         ]
         await asyncio.sleep(max(0.0, started.timestamp() + args.seconds - time.time()))
@@ -226,6 +424,19 @@ async def _run(args: argparse.Namespace) -> None:
     (out / f"proc{args.index}-errors.json").write_text(
         json.dumps(dict(recorder.error_types)), encoding="utf-8"
     )
+    db = {
+        **clock.summary(),
+        "index": {
+            "ticks": indexing.ticks,
+            "indexed": indexing.indexed,
+            "relationsJudged": indexing.relations_judged,
+            "failures": dict(indexing.failures),
+        },
+        "relationEvents": None
+        if events is None
+        else {"fullReads": events.gets, "appends": events.posts},
+    }
+    (out / f"proc{args.index}-db.json").write_text(json.dumps(db, indent=2), encoding="utf-8")
     await engine.dispose()
 
 
@@ -236,6 +447,7 @@ def main() -> None:
     parser.add_argument("--seconds", type=float, required=True)
     parser.add_argument("--index", type=int, required=True)
     parser.add_argument("--out", required=True)
+    parser.add_argument("--relations", action="store_true")
     logging.basicConfig(level=logging.WARNING)
     asyncio.run(_run(parser.parse_args()))
 
