@@ -423,7 +423,7 @@ class LiveDispatchService:
             if not intake.reprocess:
                 validate_page(note_id, intake.page, progress)
             if progress.boundary_sequence is None and intake.page.boundary_sequence is not None:
-                progress = await self._deps.repository.save_boundary(
+                progress = await self._executor.save_boundary(
                     note_id, intake.page.boundary_sequence
                 )
             return progress, intake

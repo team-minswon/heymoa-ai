@@ -1,3 +1,4 @@
+# 진행 행과 시도 로그를 같은 트랜잭션 규칙으로 함께 고치는 저장소라 250줄을 넘어도 한 파일에 둡니다.
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any, cast
@@ -222,6 +223,27 @@ class PgLiveProgressRepository(LiveProgressRepository, LiveIndexProgress, Relati
                     .values(relayed_at=at, next_attempt_at=bindparam("retry_at")),
                     [{"key": str(key), "retry_at": retry_at} for key, retry_at in relayed.items()],
                 )
+
+    async def pull_waiting(
+        self, note_id: Tsid, at: datetime, span: tuple[int, int] | None = None
+    ) -> tuple[Attempt, ...]:
+        attempt = LiveContextAttemptRecord
+        statement = (
+            update(attempt)
+            .where(
+                attempt.note_id == str(note_id),
+                attempt.status == AttemptStatus.FAILED.value,
+                attempt.next_attempt_at.is_not(None),
+            )
+            .values(next_attempt_at=at)
+            .returning(attempt)
+        )
+        if span is not None:
+            start, end = span
+            statement = statement.where(attempt.from_sequence <= end, attempt.to_sequence >= start)
+        async with self._session_factory() as session, session.begin():
+            rows = (await session.scalars(statement)).all()
+        return tuple(sorted((to_attempt(row) for row in rows), key=lambda a: a.from_sequence))
 
     async def save_started(self, attempt: Attempt) -> None:
         if attempt.status is not AttemptStatus.STARTED:

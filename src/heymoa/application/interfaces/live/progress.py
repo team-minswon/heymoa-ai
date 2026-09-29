@@ -86,6 +86,19 @@ class LiveProgressRepository(ABC):
         """
 
     @abstractmethod
+    async def pull_waiting(
+        self, note_id: Tsid, at: datetime, span: tuple[int, int] | None = None
+    ) -> tuple[Attempt, ...]:
+        """대기 칸의 다음 확인 시각을 `at` 으로 당기고, 당긴 시도를 구간 순으로 돌려줍니다.
+
+        Args:
+            span: 주면 이 구간과 겹치는 대기 칸만 당깁니다.
+
+        뒤의 처리로 이미 닫힌 구간(다시 들 시각이 빈 것)은 당기지 않습니다. 되살리면 처리된 줄을
+        한 번 더 읽습니다.
+        """
+
+    @abstractmethod
     async def record_failed(self, attempt: Attempt, *, advance_watermark: bool) -> None:
         """시도를 실패로 닫습니다.
 

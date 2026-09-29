@@ -1,11 +1,12 @@
-"""운영자가 대기 칸을 지금 다시 들게 당기는 명령입니다. 당긴 구간은 폴링의 대기 칸 읽기에 그대로 듭니다."""
+"""대기 칸을 지금 다시 들게 당기는 저장소 메서드입니다. 운영자 명령과 회의 종료가 같이 부릅니다.
+
+당긴 구간은 폴링의 대기 칸 읽기에 그대로 듭니다.
+"""
 
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from scripts.live_reprocess import pull_waiting
-from sqlalchemy import create_engine as create_sync_engine
 from sqlalchemy import text
 
 from heymoa.application.dto.live.dispatch import Attempt
@@ -40,32 +41,18 @@ async def store(migrated: str) -> AsyncIterator[PgLiveProgressRepository]:
     await engine.dispose()
 
 
-def _pull(url: str, span: tuple[int, int] | None = None) -> list[str]:
-    engine = create_sync_engine(url)
-    with engine.begin() as connection:
-        pulled = pull_waiting(connection, NOTE, span, at=NOW)
-    engine.dispose()
-    return [row.run_key for row in pulled]
-
-
-async def test_당긴_회의의_대기_칸은_폴링이_지금_읽는다(
-    migrated: str, store: PgLiveProgressRepository
-) -> None:
-    _pull(migrated)
+async def test_당긴_회의의_대기_칸은_폴링이_지금_읽는다(store: PgLiveProgressRepository) -> None:
+    await store.pull_waiting(NOTE, NOW)
 
     assert [a.run_key for a in await store.find_waiting(NOTE, NOW)] == [RUN_1, RUN_2]
 
 
-async def test_구간을_주면_겹치는_대기_칸만_당긴다(
-    migrated: str, store: PgLiveProgressRepository
-) -> None:
-    assert _pull(migrated, (5, 9)) == [str(RUN_2)]
+async def test_구간을_주면_겹치는_대기_칸만_당긴다(store: PgLiveProgressRepository) -> None:
+    assert [a.run_key for a in await store.pull_waiting(NOTE, NOW, (5, 9))] == [RUN_2]
 
 
-async def test_뒤의_처리로_닫힌_대기_칸은_당기지_않는다(
-    migrated: str, store: PgLiveProgressRepository
-) -> None:
+async def test_뒤의_처리로_닫힌_대기_칸은_당기지_않는다(store: PgLiveProgressRepository) -> None:
     """닫힌 구간을 되살리면 이미 처리된 줄을 한 번 더 읽습니다."""
     await store.record_relay(NOW, (RUN_1,), {})
 
-    assert _pull(migrated) == [str(RUN_2)]
+    assert [a.run_key for a in await store.pull_waiting(NOTE, NOW)] == [RUN_2]

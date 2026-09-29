@@ -143,6 +143,23 @@ class FakeLiveProgressRepository(LiveProgressRepository, LiveIndexProgress, Rela
             self.relayed[run_key] = at
             self._replace_waiting(run_key, retry_at)
 
+    async def pull_waiting(
+        self, note_id: Tsid, at: datetime, span: tuple[int, int] | None = None
+    ) -> tuple[Attempt, ...]:
+        pulled = [
+            item
+            for item in self.log
+            if item.note_id == note_id
+            and is_waiting(item.status, item.next_attempt_at)
+            and (span is None or (item.from_sequence <= span[1] and item.to_sequence >= span[0]))
+        ]
+        for item in pulled:
+            self._replace_waiting(item.run_key, at)
+        return tuple(
+            replace(item, next_attempt_at=at)
+            for item in sorted(pulled, key=lambda a: a.from_sequence)
+        )
+
     def _replace_waiting(self, run_key: Tsid, next_attempt_at: datetime | None) -> None:
         for index, item in enumerate(self.log):
             if item.run_key == run_key and item.status is AttemptStatus.FAILED:

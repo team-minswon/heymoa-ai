@@ -20,7 +20,7 @@ from datetime import datetime
 import anyio
 
 from heymoa.application.dto.json_value import JsonValue
-from heymoa.application.dto.live.dispatch import ApplyResult, Attempt
+from heymoa.application.dto.live.dispatch import ApplyResult, Attempt, LiveProgress
 from heymoa.application.dto.live.result import ClassificationResult
 from heymoa.application.dto.live.snapshot import LiveSnapshot
 from heymoa.application.dto.live.utterance import Utterance
@@ -148,6 +148,10 @@ class AttemptExecutor:
             return await self._fail(attempt, error)
         return await self._settle(attempt, snapshot, classified, result, timings)
 
+    async def save_boundary(self, note_id: Tsid, boundary_sequence: int) -> LiveProgress:
+        """회의 종료를 처음 본 자리입니다. 경계를 저장하고 대기 칸을 당깁니다(`AttemptLog`)."""
+        return await self._log.record_meeting_end(note_id, boundary_sequence)
+
     async def recover_attempt(
         self, attempt: Attempt, timings: DispatchTimings
     ) -> DispatchExecutionReport:
@@ -253,7 +257,7 @@ class AttemptExecutor:
             snapshot = await self._read_snapshot(attempt)
         validate_snapshot(attempt, snapshot, expected)
         if expected.boundary_sequence is None and snapshot.boundary_sequence is not None:
-            await self._repository.save_boundary(attempt.note_id, snapshot.boundary_sequence)
+            await self._log.record_meeting_end(attempt.note_id, snapshot.boundary_sequence)
         return snapshot
 
     async def _read_snapshot(self, attempt: Attempt) -> LiveSnapshot:

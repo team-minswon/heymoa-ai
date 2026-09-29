@@ -271,3 +271,60 @@ async def test_재처리가_또_실패하면_새_대기_칸이_옛_칸을_덮습
     assert [a.run_key for a in await repository.find_waiting(NOTE, NOW + timedelta(days=1))] == [
         RUN_2
     ]
+
+
+async def test_회의_종료를_처음_본_tick_에_대기_칸을_지금으로_당깁니다() -> None:
+    """회의 뒤 분석의 준비 판정은 30 초만 기다립니다. backoff 를 다 기다리면 분석이 먼저 끝납니다."""
+    repository = FakeLiveProgressRepository({NOTE: LiveProgress(NOTE, 1, None)}, now=NOW)
+    repository.log.append(
+        Attempt(RUN, NOTE, 1, 1, delivery_count=LANE.delivery_limit).as_failed(
+            "TimeoutError", next_attempt_at=NOW + timedelta(minutes=30)
+        )
+    )
+    source = FakeLiveSource(
+        (MeetingDiscovery(NOTE, True, 1, 1),), {NOTE: SegmentPage(NOTE, True, 1, ())}
+    )
+
+    await _service(source=source, repository=repository).tick()
+
+    assert repository.find(RUN).next_attempt_at == NOW  # type: ignore[union-attr]
+
+
+async def test_스냅숏이_회의_종료를_먼저_알려도_대기_칸을_당깁니다() -> None:
+    """전사는 안 끝났다고 읽었는데 스냅숏을 묻는 사이 회의가 끝난 자리입니다."""
+    repository = FakeLiveProgressRepository({NOTE: LiveProgress(NOTE, 1, None)}, now=NOW)
+    repository.log.append(
+        Attempt(RUN, NOTE, 1, 1, delivery_count=LANE.delivery_limit).as_failed(
+            "TimeoutError", next_attempt_at=NOW + timedelta(minutes=30)
+        )
+    )
+    source = FakeLiveSource(
+        (MeetingDiscovery(NOTE, False, 2, None),),
+        {NOTE: SegmentPage(NOTE, False, None, (_segment(2),))},
+    )
+    runs = _ScriptedRuns(
+        snapshots=[_snapshot(2, 2, ended=True)], applies=[ApplyResult(ApplyStatus.APPLIED)]
+    )
+
+    await _service(source=source, repository=repository, runs=runs, run_keys=_RunKeys(RUN_2)).tick()
+
+    assert repository.find(RUN).next_attempt_at == NOW  # type: ignore[union-attr]
+
+
+async def test_대기_칸을_못_당겨도_회의_종료_경계는_섭니다() -> None:
+    """당기기는 앞당기는 것뿐입니다. 실패로 경계 저장이나 배치를 망치면 잃는 쪽이 더 큽니다."""
+
+    class _Stuck(FakeLiveProgressRepository):
+        async def pull_waiting(
+            self, note_id: Tsid, at: datetime, span: tuple[int, int] | None = None
+        ) -> tuple[Attempt, ...]:
+            raise ConnectionError("db")
+
+    repository = _Stuck({NOTE: LiveProgress(NOTE, 1, None)}, now=NOW)
+    source = FakeLiveSource(
+        (MeetingDiscovery(NOTE, True, 1, 1),), {NOTE: SegmentPage(NOTE, True, 1, ())}
+    )
+
+    await _service(source=source, repository=repository).tick()
+
+    assert repository.progress[NOTE].boundary_sequence == 1

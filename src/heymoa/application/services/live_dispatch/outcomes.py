@@ -1,10 +1,11 @@
 """시도의 결과를 로그에 쓰는 자리입니다. 실패는 버리지 않고 다시 들 시각을 정합니다."""
 
+import logging
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
 from heymoa.application.dto.json_value import JsonValue
-from heymoa.application.dto.live.dispatch import ApplyResult, Attempt
+from heymoa.application.dto.live.dispatch import ApplyResult, Attempt, LiveProgress
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.errors import LiveAuthError, LiveSnapshotStoppedError
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
@@ -17,6 +18,8 @@ from heymoa.domain.value_objects.live_dispatch import (
 )
 
 __all__ = ["INTERRUPTED", "AttemptLog", "lane_status_for"]
+
+logger = logging.getLogger(__name__)
 
 INTERRUPTED = "INTERRUPTED"
 """열린 채 남은 시도를 서버가 모를 때의 사유입니다. 프로세스가 apply 전에 죽은 자리입니다."""
@@ -76,6 +79,23 @@ class AttemptLog:
         if result.status.is_applied:
             return await self.processed(attempt, record)
         return await self.failed(attempt, result.failure or result.status.value, record)
+
+    async def record_meeting_end(self, note_id: Tsid, boundary_sequence: int) -> LiveProgress:
+        """회의 종료 경계를 저장하고, 그 회의의 대기 칸을 지금 다시 들게 당깁니다.
+
+        회의 뒤 분석의 준비 판정은 짧게만 기다려서(`readiness_wait`), 대기 칸이 backoff 를 다 채우면
+        분석이 먼저 끝납니다. 당기기가 실패해도 경계는 선 채로 두고 대기 칸은 원래 시각에 듭니다.
+        """
+        progress = await self._repository.save_boundary(note_id, boundary_sequence)
+        try:
+            await self._repository.pull_waiting(note_id, self._clock())
+        except Exception as error:  # noqa: BLE001 — 당기지 못해도 backoff 뒤 같은 경로로 듭니다
+            logger.warning(
+                "회의 종료 때 대기 칸을 당기지 못했습니다: error_type=%s",
+                type(error).__name__,
+                extra={"note_id": str(note_id)},
+            )
+        return progress
 
     async def block_lane(
         self, note_id: Tsid, status: LaneStatus, failure: BaseException | str | None

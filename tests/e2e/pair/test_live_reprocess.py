@@ -3,6 +3,11 @@
 가짜 모델이 실시간 분류에만 500 을 내 첫 배치를 대기 칸으로 보내고, 회의를 끝낸 뒤 모델을 되살려
 운영자 명령으로 대기 칸을 당깁니다. **보는 것은 서버가 종료된 회의의 재처리 적용을 받는가입니다** —
 워터마크가 이미 경계에 닿은 뒤 들어오는 run 이라, 서버가 이것을 거절하면 재처리가 서버에서 막힙니다.
+그 뒤 회의 뒤 분석이 재처리한 구간까지 읽고 세 영역을 모두 내는지도 봅니다 — 준비 판정이 대기 칸을
+원본을 다시 읽으라는 실패로 끝내면 여기서 드러납니다.
+
+회의 종료를 처음 본 tick 에 lane 이 대기 칸을 한 번 당기지만 그때는 모델이 아직 실패하므로, 되살린
+뒤에는 운영자 명령이 당깁니다.
 """
 
 import subprocess
@@ -11,7 +16,7 @@ from typing import Any
 
 import pytest
 
-from tests.e2e.pair.conftest import wait_until
+from tests.e2e.pair.conftest import SETTLED, flow_status, wait_until
 
 pytestmark = [pytest.mark.e2e, pytest.mark.pair]
 
@@ -77,3 +82,20 @@ def test_다시_든_구간이_처리되면_대기_칸이_닫힙니다(
     seen = wait_until(lambda: ai_sql(WAITING), lambda s: s == "0")
 
     assert seen == "0"
+
+
+REGIONS = (
+    "SELECT string_agg(r->>'region' || '=' || (r->>'status'), ',' ORDER BY r->>'region') "
+    "FROM meeting_analysis_requests q, jsonb_array_elements(q.callback_body::jsonb->'regions') r "
+    f"WHERE q.note_id='{NOTE}' AND q.callback_body IS NOT NULL"
+)
+
+
+def test_재처리한_회의의_분석이_세_영역을_모두_냅니다(
+    pulled: subprocess.CompletedProcess[str],
+    server_sql: Sql,
+    server_api: Callable[..., tuple[int, Any]],
+) -> None:
+    wait_until(lambda: flow_status(server_api, NOTE), lambda s: s in SETTLED)
+
+    assert server_sql(REGIONS) == "EVALUATION=SUCCEEDED,RELATIONS=SUCCEEDED,SUMMARY=SUCCEEDED"
