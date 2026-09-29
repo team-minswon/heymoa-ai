@@ -1,5 +1,6 @@
 """승인 지식 조회 어댑터 둘(`project_knowledge`·`knowledge_graph`)이 같이 쓰는 GET·봉투·페이지 검증입니다."""
 
+import logging
 from collections.abc import Sequence
 
 import httpx
@@ -14,6 +15,7 @@ from heymoa.application.dto.project_knowledge import (
 )
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.policies.runtime import ServerReadRetryPolicy
+from heymoa.application.services.failure_sites import failure_where
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.read_retry import get_with_retry
 from heymoa.infrastructure.server.schemas.project_knowledge import (
@@ -30,6 +32,8 @@ __all__ = [
     "require_version",
     "to_knowledge_failure",
 ]
+
+logger = logging.getLogger(__name__)
 
 type KnowledgeParams = dict[str, str | int | Sequence[str]]
 
@@ -65,6 +69,13 @@ async def get_knowledge[B: BaseModel](
     except httpx.RequestError as error:
         raise KnowledgeReadError(KnowledgeReadFailure.UNAVAILABLE) from error
     except ValueError as error:
+        # 채팅은 이 실패를 '못 읽음' 으로 접고 로그를 안 남겨서, 어긋난 필드는 여기서 남깁니다.
+        logger.warning(
+            "승인 지식 응답을 읽지 못했습니다: suffix=%s error_type=%s %s",
+            suffix,
+            type(error).__name__,
+            failure_where(error),
+        )
         raise KnowledgeReadError(KnowledgeReadFailure.INVALID_RESPONSE) from error
 
 
