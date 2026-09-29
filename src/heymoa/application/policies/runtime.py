@@ -42,7 +42,14 @@ class DatabasePolicy(BaseModel):
     """색인 작업·지운 노트 청소·큐 소비가 쓰는 연결 수입니다. 셋 다 한 번에 하나씩 돕니다."""
 
     checkpoint_share: int = Field(gt=0)
-    """LangGraph checkpoint 풀의 크기입니다. 따로 된 풀이라 일반 풀 크기에 들지 않습니다."""
+    """LangGraph checkpoint 풀의 크기입니다. 따로 된 풀이라 일반 풀 크기에 들지 않습니다.
+
+    LangGraph 저장기가 인스턴스 잠금으로 쿼리를 한 줄로 세워, 태스크 하나에서 동시에 쓰는 연결은
+    하나입니다. 나머지는 끊긴 연결을 바꿔 끼울 여유입니다."""
+
+    checkpoint_statement_timeout_seconds: float = Field(gt=0)
+    """checkpoint 쿼리 하나의 상한입니다. 넘으면 DB 가 그 쿼리를 끊고 그 턴만 실패합니다. 매달린
+    쿼리가 풀 연결을 쥔 채 다른 채팅을 세우지 않게 합니다."""
 
     minimum_idle: int = Field(gt=0)
     """풀마다 쉬는 동안 붙들어 두는 연결 수입니다. 넘는 연결은 반납할 때 닫습니다.

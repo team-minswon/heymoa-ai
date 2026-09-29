@@ -76,6 +76,7 @@ from heymoa.infrastructure.observability.tasks import report_task_exit
 from heymoa.infrastructure.persistence.checkpoints import (
     create_checkpoint_pool,
     create_checkpointer,
+    setup_checkpoints,
 )
 from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.persistence.search import Embeddings
@@ -147,7 +148,7 @@ async def container(
     logger.info(
         "DB 연결 예산: per_task=%d live=%d analysis=%d chat=%d background=%d checkpoint=%d "
         "task_max=%d sql_max=%d minimum_idle=%d max_lifetime_seconds=%s sql_timeout_seconds=%s "
-        "checkpoint_timeout_seconds=%s",
+        "checkpoint_timeout_seconds=%s checkpoint_statement_timeout_seconds=%s",
         budget.max_connections_per_task,
         budget.live_share,
         budget.analysis_share,
@@ -160,6 +161,7 @@ async def container(
         budget.max_lifetime_seconds,
         resolved.database.pool_timeout_seconds,
         resolved.database.checkpoint_pool_timeout_seconds,
+        budget.checkpoint_statement_timeout_seconds,
     )
     logger.info(
         "DB 연결 설정: keepalives=%s idle_seconds=%d interval_seconds=%d "
@@ -189,9 +191,9 @@ async def container(
     consumer: AnalysisQueueConsumer | None = None
     try:
         await pool.open(wait=True)
-        checkpointer = create_checkpointer(pool)
         # checkpoint 테이블을 만듭니다. 안 부르면 첫 채팅 요청에서 죽습니다.
-        await checkpointer.setup()
+        await setup_checkpoints(resolved.database.url)
+        checkpointer = create_checkpointer(pool)
         logger.info("조립을 마쳤습니다: db=%s", build_host_of(resolved.database.url))
         tokenizer = TiktokenCodec()
         await _verify_standard(resolved, policy, embeddings)

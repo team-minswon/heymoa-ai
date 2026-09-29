@@ -74,8 +74,10 @@ class DatabaseSettings(EnvSettings):
     echo: bool = Field(default=False, alias="DB_ECHO")
     pool_timeout_seconds: float = Field(default=30, gt=0, alias="DB_POOL_TIMEOUT_SECONDS")
     checkpoint_pool_timeout_seconds: float = Field(
-        default=30, gt=0, alias="DB_CHECKPOINT_POOL_TIMEOUT_SECONDS"
+        default=10, gt=0, alias="DB_CHECKPOINT_POOL_TIMEOUT_SECONDS"
     )
+    """checkpoint 연결을 기다리는 상한입니다. 쿼리 하나의 상한(정책)과 같은 크기라, 앞 쿼리가
+    끊길 때까지 기다린 뒤에도 못 받으면 그 턴만 실패합니다."""
     checkpoint_keepalives: bool = Field(default=True, alias="DB_CHECKPOINT_KEEPALIVES")
     checkpoint_keepalives_idle_seconds: int = Field(
         default=30, ge=0, alias="DB_CHECKPOINT_KEEPALIVES_IDLE_SECONDS"

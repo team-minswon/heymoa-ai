@@ -12,6 +12,7 @@ BUDGET = {
     "chat_share": 1,
     "background_share": 1,
     "checkpoint_share": 2,
+    "checkpoint_statement_timeout_seconds": 10.0,
     "minimum_idle": 2,
     "max_lifetime_seconds": 1800,
 }

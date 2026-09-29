@@ -19,6 +19,7 @@ database:
   chat_share: 2
   background_share: 2  # 색인 작업·지운 노트 청소·큐 소비
   checkpoint_share: 2
+  checkpoint_statement_timeout_seconds: 10.0
   minimum_idle: 4
   max_lifetime_seconds: 1800
 

@@ -26,6 +26,7 @@ from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.persistence.checkpoints import (
     create_checkpoint_pool,
     create_checkpointer,
+    setup_checkpoints,
 )
 from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
 from heymoa.infrastructure.persistence.locks import PgTurnLock
@@ -128,8 +129,8 @@ async def assembled(
     notifier_client = httpx.AsyncClient(transport=callback)
     try:
         await pool.open(wait=True)
+        await setup_checkpoints(database_url)
         checkpointer = create_checkpointer(pool)
-        await checkpointer.setup()
         yield _services(
             engine,
             client,

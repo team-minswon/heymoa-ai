@@ -10,7 +10,7 @@ from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.infrastructure.config.settings import DatabaseSettings
 from heymoa.infrastructure.persistence.engine import connect_options, psycopg_url
 
-__all__ = ["create_checkpoint_pool", "create_checkpointer"]
+__all__ = ["create_checkpoint_pool", "create_checkpointer", "setup_checkpoints"]
 
 _STATE_TYPES = (ApprovalDecision,)
 """채팅 state 에 들어가는 우리 타입입니다. 메시지·`Interrupt` 는 LangGraph 가 이미 허용합니다.
@@ -37,8 +37,14 @@ def create_checkpoint_pool(
             "prepare_threshold": 0,
             "row_factory": dict_row,
             **connect_options(settings),
+            # 매달린 쿼리 하나가 풀 연결을 쥔 채 다른 채팅을 세우지 않게, DB 가 그 쿼리를 끊습니다.
+            "options": f"-c statement_timeout={_milliseconds(budget.checkpoint_statement_timeout_seconds)}",
         },
     )
+
+
+def _milliseconds(seconds: float) -> int:
+    return max(1, round(seconds * 1000))
 
 
 def create_checkpointer(pool: AsyncConnectionPool[Any]) -> AsyncPostgresSaver:
@@ -46,3 +52,9 @@ def create_checkpointer(pool: AsyncConnectionPool[Any]) -> AsyncPostgresSaver:
     엄격으로 바뀌어도 같게 돕니다."""
     serde = JsonPlusSerializer(allowed_msgpack_modules=_STATE_TYPES)
     return AsyncPostgresSaver(pool, serde=serde)
+
+
+async def setup_checkpoints(url: str) -> None:
+    """checkpoint 테이블을 만듭니다. 색인 생성이 풀의 쿼리 상한에 걸리지 않게 상한 없는 짧은 연결에서 돕니다."""
+    async with AsyncPostgresSaver.from_conn_string(psycopg_url(url)) as saver:
+        await saver.setup()

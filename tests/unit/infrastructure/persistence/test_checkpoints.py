@@ -56,6 +56,13 @@ def test_보낸_데이터가_ACK를_못_받을_때의_상한이_있다() -> None
     assert 0 < _kwargs()["tcp_user_timeout"] <= 30_000, "십수 분씩 매달리지 않도록 짧게 둡니다"
 
 
+def test_쿼리_하나에_정책의_상한을_건다() -> None:
+    """상한이 없으면 매달린 쿼리 하나가 풀 연결을 쥔 채 다른 채팅을 세웁니다."""
+    seconds = load_policies().database.checkpoint_statement_timeout_seconds
+
+    assert _kwargs()["options"] == f"-c statement_timeout={round(seconds * 1000)}"
+
+
 def test_LangGraph가_요구하는_kwargs를_그대로_유지한다() -> None:
     """`from_conn_string`이 쓰는 값들입니다. 빠지면 checkpointer가 깨집니다."""
     kwargs = _kwargs()
