@@ -1,6 +1,7 @@
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
+from contextlib import AbstractAsyncContextManager
 from typing import Protocol
 
 from heymoa.application.services.live_dispatch.reports import DispatchTickReport
@@ -9,6 +10,8 @@ logger = logging.getLogger(__name__)
 
 
 class DispatchService(Protocol):
+    def serving(self) -> AbstractAsyncContextManager[None]: ...
+
     async def tick(self) -> DispatchTickReport: ...
 
     async def resume_auth_blocked(self) -> int: ...
@@ -37,18 +40,20 @@ class LiveDispatchWorker:
 
     async def run(self) -> None:
         self._resume_pending = True
-        while True:
-            # 성공할 때까지 매 tick 다시 봅니다. 한 번 실패하고 접으면 그 회의들은
-            # 다음 재기동까지 안 돌아옵니다 — 폴링이 ACTIVE 만 고르기 때문입니다.
-            if self._resume_pending:
-                self._resume_pending = not await self._resume_auth_blocked()
-            try:
-                report = await self._service.tick()
-            except Exception as error:  # noqa: BLE001
-                self._observer.report_failure(error)
-            else:
-                self._observer.report_tick(report)
-            await self._sleep(self._interval)
+        # tick 이 느린 회의를 기다리지 않게, 워커가 사는 동안 cycle 을 받아 둘 자리를 엽니다.
+        async with self._service.serving():
+            while True:
+                # 성공할 때까지 매 tick 다시 봅니다. 한 번 실패하고 접으면 그 회의들은
+                # 다음 재기동까지 안 돌아옵니다 — 폴링이 ACTIVE 만 고르기 때문입니다.
+                if self._resume_pending:
+                    self._resume_pending = not await self._resume_auth_blocked()
+                try:
+                    report = await self._service.tick()
+                except Exception as error:  # noqa: BLE001
+                    self._observer.report_failure(error)
+                else:
+                    self._observer.report_tick(report)
+                await self._sleep(self._interval)
 
     async def _resume_auth_blocked(self) -> bool:
         """자격 증명이 고쳐졌다는 신호가 재기동입니다. 되살렸으면 참입니다.

@@ -7,11 +7,13 @@
 
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 
 import anyio
+from anyio.abc import TaskGroup
 
 from heymoa.application.dto.live.dispatch import Attempt, LiveNoteState, LiveProgress
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
@@ -161,6 +163,10 @@ class LiveDispatchService:
         # 인스턴스마다 따로 기억합니다. 다른 인스턴스가 그 꼬리를 처리하면 워터마크가
         # 올라 기억과 안 맞고, 그때는 다시 읽습니다.
         self._waiting: dict[Tsid, WaitingTail] = {}
+        self._inflight: set[Tsid] = set()
+        self._finished: list[DispatchNoteReport] = []
+        self._cancelled: list[BaseException] = []
+        self._group: TaskGroup | None = None
         self._intake = NoteIntake(source, repository, lane, self._clock)
         self._executor = AttemptExecutor(
             runs,
@@ -184,6 +190,21 @@ class LiveDispatchService:
             return 0
         return len(await self._deps.repository.resume_auth_blocked())
 
+    @asynccontextmanager
+    async def serving(self) -> AsyncIterator[None]:
+        """워커가 사는 동안 cycle 을 받아 둘 자리를 엽니다. 이 안에서는 tick 이 회의를 기다리지 않습니다.
+
+        처리 중인 회의는 다음 tick 이 건너뛰고, 끝난 회의의 보고는 그 뒤 tick 이 돌려줍니다. 자리 밖
+        (재생·테스트)에서는 tick 마다 자리를 열고 닫아 그 tick 의 회의가 끝날 때까지 기다립니다.
+        종료 때 처리 중인 cycle 은 취소되고, 원장 기록은 cycle 의 규칙대로 끝까지 갑니다.
+        """
+        async with anyio.create_task_group() as group:
+            self._group = group
+            try:
+                yield
+            finally:
+                self._group = None
+
     async def tick(self) -> DispatchTickReport:
         if not self._enabled:
             return DispatchTickReport()
@@ -194,42 +215,45 @@ class LiveDispatchService:
         )
         if discovered is None:
             return DispatchTickReport(discovery_blocked=True)
-        candidates = discovered.notes
-        listed = {candidate.note_id for candidate in candidates}
+        listed = {candidate.note_id for candidate in discovered.notes}
         self._waiting = {
             note_id: tail for note_id, tail in self._waiting.items() if note_id in listed
         }
         # 목록을 못 읽은 tick 은 회의가 빠진 것이 아닙니다.
         if discovered.error_type is None:
-            self._isolated.retain(str(candidate.note_id) for candidate in candidates)
+            self._isolated.retain(str(candidate.note_id) for candidate in discovered.notes)
+        candidates = tuple(
+            candidate for candidate in discovered.notes if candidate.note_id not in self._inflight
+        )
         states = await self._load_states(candidates)
-        reports: list[DispatchNoteReport | None] = [None] * len(candidates)
-        cancelled: list[BaseException] = []
-        try:
-            async with anyio.create_task_group() as group:
-                for index, candidate in enumerate(candidates):
-                    state = None if states is None else states.get(candidate.note_id, _NO_STATE)
-                    group.start_soon(
-                        self._tick_note_isolated, candidate, state, index, reports, cancelled
-                    )
-        except BaseExceptionGroup as group_error:
-            raise unwrap_error(group_error) from None
+        if self._group is not None:
+            self._start_notes(self._group, candidates, states)
+        else:
+            try:
+                async with anyio.create_task_group() as group:
+                    self._start_notes(group, candidates, states)
+            except BaseExceptionGroup as group_error:
+                raise unwrap_error(group_error) from None
         # **task group 이 자식의 취소를 삼킵니다.** 진짜 취소는 위에서 이미 올라갔고, 여기
         # 남는 것은 모델 호출이 취소된 판입니다 — 그것을 실패로 바꾸지 않는 것이 이 lane 의 약속입니다.
-        if cancelled:
-            raise cancelled[0]
-        return DispatchTickReport(
-            tuple(report for report in reports if report is not None),
-            discovery_error_type=discovered.error_type,
-        )
+        if self._cancelled:
+            raise self._cancelled.pop(0)
+        finished, self._finished = self._finished, []
+        return DispatchTickReport(tuple(finished), discovery_error_type=discovered.error_type)
+
+    def _start_notes(
+        self,
+        group: TaskGroup,
+        candidates: tuple[DiscoveredNote, ...],
+        states: dict[Tsid, LiveNoteState] | None,
+    ) -> None:
+        for candidate in candidates:
+            state = None if states is None else states.get(candidate.note_id, _NO_STATE)
+            self._inflight.add(candidate.note_id)
+            group.start_soon(self._tick_note_isolated, candidate, state)
 
     async def _tick_note_isolated(
-        self,
-        candidate: DiscoveredNote,
-        state: LiveNoteState | None,
-        index: int,
-        reports: list[DispatchNoteReport | None],
-        cancelled: list[BaseException],
+        self, candidate: DiscoveredNote, state: LiveNoteState | None
     ) -> None:
         """회의 하나를 끝까지 봅니다. **실패는 여기서 멈춥니다.**
 
@@ -237,6 +261,15 @@ class LiveDispatchService:
         취소는 여기서 삼키지 않고 그대로 올라갑니다(`Exception` 만 잡습니다).
         """
         timings = DispatchTimings()
+        try:
+            report = await self._tick_note_reported(candidate, state, timings)
+        finally:
+            self._inflight.discard(candidate.note_id)
+        self._finished.append(replace(report, timings=timings))
+
+    async def _tick_note_reported(
+        self, candidate: DiscoveredNote, state: LiveNoteState | None, timings: DispatchTimings
+    ) -> DispatchNoteReport:
         try:
             idle = None if state is None else self._idle_report(candidate, state)
             if idle is not None:
@@ -259,13 +292,13 @@ class LiveDispatchService:
             if not report.lock_missed and report.error_type is None:
                 self._isolated.clear(str(candidate.note_id))
         except anyio.get_cancelled_exc_class() as error:
-            cancelled.append(error)
+            self._cancelled.append(error)
             raise
         except Exception as error:  # noqa: BLE001
             note = str(candidate.note_id)
             self._isolated.record(note, error, note_id=note)
             report = DispatchNoteReport(candidate.note_id, error_type=type(error).__name__)
-        reports[index] = replace(report, timings=timings)
+        return report
 
     async def _load_states(
         self, candidates: tuple[DiscoveredNote, ...]

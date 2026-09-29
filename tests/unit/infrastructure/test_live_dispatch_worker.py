@@ -1,5 +1,6 @@
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 
 import pytest
 
@@ -16,6 +17,8 @@ class ScriptedService:
     ) -> None:
         self.steps = steps
         self.calls = 0
+        self.serving_ticks: list[bool] = []
+        self._serving = False
         self.resume_calls = 0
         self._resumed = resumed if resumed is not None else [0]
 
@@ -26,8 +29,17 @@ class ScriptedService:
             raise step
         return step
 
+    @asynccontextmanager
+    async def serving(self) -> AsyncIterator[None]:
+        self._serving = True
+        try:
+            yield
+        finally:
+            self._serving = False
+
     async def tick(self) -> DispatchTickReport:
         self.calls += 1
+        self.serving_ticks.append(self._serving)
         step = self.steps.pop(0)
         if isinstance(step, BaseException):
             raise step
@@ -138,3 +150,15 @@ async def test_되살리기가_성공하면_다시_부르지_않습니다() -> N
         await worker.run()
 
     assert service.resume_calls == 1
+
+
+async def test_tick_은_워커가_사는_동안_열린_자리_안에서_돕니다() -> None:
+    """자리 밖에서 돌면 tick 이 회의를 전부 기다려 가장 느린 cycle 이 tick 길이가 됩니다."""
+    service = ScriptedService([DispatchTickReport(), DispatchTickReport()])
+    sleep, _ = stop_after(2)
+    worker = LiveDispatchWorker(service, RecordingObserver(), interval_seconds=1.0, sleep=sleep)
+
+    with pytest.raises(asyncio.CancelledError):
+        await worker.run()
+
+    assert service.serving_ticks == [True, True]
