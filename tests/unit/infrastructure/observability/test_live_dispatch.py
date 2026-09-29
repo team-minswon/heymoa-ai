@@ -531,11 +531,8 @@ def test_차단이_풀린_note는_다음_차단을_다시_올린다(caplog: Any)
     assert _levels(caplog) == [logging.ERROR, logging.INFO, logging.ERROR]
 
 
-def test_판정_상한에_잘린_물음_수가_로그와_지표에_남는다(caplog: Any) -> None:
-    """잘린 물음의 명제는 판정 없이 통과하므로, 상한을 올릴 때를 이 수로 가립니다."""
-    meter = RecordingMeter()
-    observer = LiveDispatchObserver(cast(Meter, meter))
-    note = DispatchNoteReport(
+def _truncated_note() -> DispatchNoteReport:
+    return DispatchNoteReport(
         parse_tsid("0K9GVJT2C4Q2A"),
         parse_tsid("0K9GVJT2C4Q2B"),
         1,
@@ -545,8 +542,20 @@ def test_판정_상한에_잘린_물음_수가_로그와_지표에_남는다(cap
         judge_truncated=3,
     )
 
+
+def test_판정_상한에_잘린_물음_수가_로그에_남는다(caplog: Any) -> None:
+    """잘린 물음의 명제는 판정 없이 통과하므로, 상한을 올릴 때를 이 수로 가립니다."""
+    observer = LiveDispatchObserver(cast(Meter, RecordingMeter()))
+
     with caplog.at_level(logging.INFO):
-        observer.report_tick(DispatchTickReport((note,)))
+        observer.report_tick(DispatchTickReport((_truncated_note(),)))
 
     assert "judge_truncated=3" in caplog.text
+
+
+def test_판정_상한에_잘린_물음_수가_지표에_남는다() -> None:
+    meter = RecordingMeter()
+
+    LiveDispatchObserver(cast(Meter, meter)).report_tick(DispatchTickReport((_truncated_note(),)))
+
     assert meter.counters["heymoa.live_context.judge_truncated"].calls == [(3, {})]

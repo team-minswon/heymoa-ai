@@ -159,8 +159,8 @@ lane 이 서는 자리: 인증 → `BLOCKED_AUTH`(재기동으로만 해제), �
 | `delivery_limit` | 한 배치를 pending 에서 `FAILED` 로 옮기는 배달 횟수 | 3 |
 | `reprocess_backoff_seconds` · `reprocess_backoff_max_seconds` | `FAILED` 구간을 다시 넣기까지의 대기. 회차마다 두 배 | 30 / 1800 |
 | `model_timeout_seconds` · `judge_timeout_seconds` | 호출 마감. 쓰기는 끝까지 간다 | 60 / 10 |
-| `judge_enabled` | Jev 필터. 회의 본문이 판정 제공자로 나가므로 그 결정 전까지 | 꺼짐 |
-| `LIVE_RELATIONS_ENABLED`(env) | 관계 판정 | 켬 |
+| `judge_enabled` | Jev 필터와 Jev 관계 판정. 회의 본문이 판정 제공자로 나간다(2026-09-29 결정). 짝 검사는 가짜 모델에 decisions 가 없어 끈다 | 켬 |
+| `LIVE_RELATIONS_ENABLED`(env) | 관계 판정. 서버 관계 이력 API(APP-737) 배포 전이라 끈다. 켤 때 게이트를 150/30 으로 되돌린다 | 꺼짐 |
 
 처리 지연 목표는 p95 15 초이고 지표이지 마감이 아니다. 15 초를 넘긴 배치는 느린 것이지 잃는 것이 아니며 손실 목표는 0 이다.
 

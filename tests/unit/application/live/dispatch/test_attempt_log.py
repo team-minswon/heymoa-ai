@@ -425,17 +425,28 @@ async def test_판정자가_문턱_아래로_본_새_명제만_버립니다(scor
     assert judge.calls[0][1] == ("p0",)
 
 
-async def test_물음_상한을_넘은_새_명제는_묻지_않고_통과시키고_잘린_수를_보고합니다() -> None:
-    writer = FakeApplyRequestWriter(PAYLOAD)
-
-    report = await _service(
+def _truncating_service(writer: FakeApplyRequestWriter) -> LiveDispatchService:
+    """물음 상한이 1 인데 새 명제가 둘이고, 판정자는 물은 것을 전부 버립니다."""
+    return _service(
         writer=writer,
         classifier=FakeContextClassifier(_result_with(_create_from(1, 0), _create_from(1, 1))),
         judge=_Judge(0.0),
         judgement=JUDGEMENT.model_copy(update={"max_questions_per_call": 1}),
-    ).tick()
+    )
 
-    assert (len(writer.calls[0][1].changes), report.notes[0].judge_truncated) == (1, 1)
+
+async def test_물음_상한을_넘은_새_명제는_묻지_않고_통과시킵니다() -> None:
+    writer = FakeApplyRequestWriter(PAYLOAD)
+
+    await _truncating_service(writer).tick()
+
+    assert len(writer.calls[0][1].changes) == 1
+
+
+async def test_물음_상한에_잘린_수를_보고합니다() -> None:
+    report = await _truncating_service(FakeApplyRequestWriter(PAYLOAD)).tick()
+
+    assert report.notes[0].judge_truncated == 1
 
 
 async def test_판정_물음은_새_명제_종류의_기준으로_묻습니다() -> None:
