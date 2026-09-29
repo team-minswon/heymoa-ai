@@ -70,7 +70,7 @@ def build_search_issues(deps: ToolDeps) -> BaseTool:
 
 
 def build_create_issue(deps: ToolDeps) -> BaseTool:
-    @external_tool("github_create_issue", writes=True)
+    @external_tool("github_create_issue", writes_allowed=deps.external_writes)
     async def github_create_issue(
         repo: str, title: str, runtime: ToolRuntime[AgentContext], body: str = ""
     ) -> ToolReturn:

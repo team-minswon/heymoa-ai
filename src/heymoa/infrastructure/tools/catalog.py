@@ -39,6 +39,9 @@ class ToolDeps:
     graph: GraphTraverser
     """승인 지식을 여러 단계 읽는 서비스입니다. `knowledge` 와 같은 서버를 봅니다."""
 
+    external_writes: bool
+    """쓰기 도구가 바깥 서비스에 실제로 써도 되는지입니다. 랩과 로컬은 막습니다."""
+
 
 class ToolCatalog:
     def __init__(self, specs: Iterable[ToolSpec]) -> None:

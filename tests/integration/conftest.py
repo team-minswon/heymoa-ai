@@ -31,12 +31,6 @@ TERMINAL = frozenset({"message_end", "error", "tool_approval_request"})
 """ai 가 쓰는 종료 프레임입니다. 이 뒤로 이 조각은 아무것도 안 씁니다."""
 
 
-@pytest.fixture(autouse=True)
-def _enable_external_writes_in_integration_tests(monkeypatch: pytest.MonkeyPatch) -> None:
-    """도구 승인을 검증하는 통합 테스트에서는 외부 쓰기 경계를 명시적으로 엽니다."""
-    monkeypatch.setenv("EXTERNAL_WRITES_ENABLED", "true")
-
-
 VALKEY_URL_KEY = "valkey_url"
 """`chat_app` 이 앱에 남겨 두는 자리입니다. 프로덕션 코드는 이 키를 모릅니다 — 테스트가
 스트림을 되읽으려고 잡아두는 것입니다."""

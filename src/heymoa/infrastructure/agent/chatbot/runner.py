@@ -151,6 +151,7 @@ def build_chat_runner(
     token: str,
     search: TranscriptSearch,
     provider: httpx.AsyncBaseTransport | None,
+    external_writes: bool,
     checkpointer: BaseCheckpointSaver[str],
     tracing: Callbacks,
 ) -> LangGraphAgentRunner:
@@ -164,6 +165,7 @@ def build_chat_runner(
         token: 서버 내부 호출 토큰입니다.
         search: 전사 검색입니다. 벤치마크는 케이스가 준 hit 를 돌려주는 대역을 넘깁니다.
         provider: Linear·GitHub 호출의 transport 입니다. 비우면 실제 provider 로 나갑니다.
+        external_writes: 쓰기 도구가 provider 에 실제로 써도 되는지입니다.
     """
     return LangGraphAgentRunner(
         policies.chat,
@@ -183,6 +185,7 @@ def build_chat_runner(
                 ),
                 TraversalObserver(),
             ),
+            external_writes=external_writes,
         ),
         TurnScopedContexts(HttpContextSource(server, token, policies.server_reads)),
         checkpointer,

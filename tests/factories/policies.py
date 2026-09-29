@@ -90,7 +90,14 @@ def transport(handler: Any = None) -> Transport:
 def tool_deps(**fields: Any) -> ToolDeps:
     """도구가 무는 것입니다. 테스트가 안 쓰는 창구는 비워 둡니다."""
     return ToolDeps(
-        **{"search": None, "external": transport(), "knowledge": None, "graph": None, **fields}
+        **{
+            "search": None,
+            "external": transport(),
+            "knowledge": None,
+            "graph": None,
+            "external_writes": False,
+            **fields,
+        }
     )
 
 

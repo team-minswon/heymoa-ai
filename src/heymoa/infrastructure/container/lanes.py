@@ -317,6 +317,7 @@ def build_chat(
         token=settings.server.internal_token.get_secret_value(),
         search=search,
         provider=None,
+        external_writes=settings.runtime.external_writes_enabled,
         checkpointer=checkpointer,
         tracing=tracing,
     )

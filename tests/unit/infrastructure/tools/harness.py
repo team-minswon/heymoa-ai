@@ -62,13 +62,18 @@ PROVIDERS = ("linear", "github")
 async def run(
     build: Callable[[ToolDeps], BaseTool],
     handler: Handler,
+    *,
+    external_writes: bool = True,
     **kwargs: Any,
 ) -> ToolResult:
     """도구를 한 번 돌리고 artifact를 돌려줍니다.
 
     artifact가 없으면 실패로 봅니다 — 도구는 성패를 문자열이 아니라 타입으로 알립니다.
+    쓰기는 기본으로 열어 둡니다. 요청 조립을 보려는 자리라서입니다.
     """
-    deps = tool_deps(external=transport(httpx.MockTransport(handler)))
+    deps = tool_deps(
+        external=transport(httpx.MockTransport(handler)), external_writes=external_writes
+    )
     message = await build(deps).ainvoke(
         {
             "type": "tool_call",

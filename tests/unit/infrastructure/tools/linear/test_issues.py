@@ -261,7 +261,7 @@ async def test_생성이_같은_요청에_같은_id를_싣는다() -> None:
     승인을 받고 도구를 부른 뒤 응답을 놓치면 모델이 같은 인자로 다시 부릅니다.
     """
     sent: list[dict[str, Any]] = []
-    args = {"team_id": "T1", "title": "제목", "replay_key": "같은-요청"}
+    args: dict[str, Any] = {"team_id": "T1", "title": "제목", "replay_key": "같은-요청"}
 
     await _run(build_create_issue, _replies(CREATE_BODY, sent), **args)
     await _run(build_create_issue, _replies(CREATE_BODY, sent), **args)
