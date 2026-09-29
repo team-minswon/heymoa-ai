@@ -1,7 +1,7 @@
 # Agent 실행 구조 — 구현 순서
 
 - 이슈: [APP-764](https://linear.app/minswon/issue/APP-764) — 부모 [APP-605](https://linear.app/minswon/issue/APP-605)
-- spec: docs `docs/app-605/agent-lane-orchestration:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-605/spec.md` @ `12ae637`
+- spec: docs `docs/app-605/agent-lane-orchestration:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-605/spec.md` @ `f3a2894`
 - 프로젝트 브랜치: 없음. PRO-48의 heymoa-ai 작업은 `dev`로 바로 올린다(APP-600과 같다)
 - APP 브랜치: `feat/app-764/agent-execution` ← `feat/app-605/agent-lane`
 - 병합: APP → `feat/app-605/agent-lane` squash(PR 없음, 검사 넷과 짝 검사 통과 뒤). APP-605 자식이 다 들어온 뒤 부모 → `dev` PR
@@ -15,7 +15,7 @@
 | 실측 | 근거로 댄 숫자가 실제로 잰 것인가 | spec에 우리 수치는 없다. 섞인 호출 거절·과소 조회·리트리버 반복 빈도는 spec이 미측정이라 적었고, 1단계와 2단계가 그것을 재는 계측부터 넣는다. 외부 논문 수치는 plan 판정에 쓰지 않는다 |
 | 경계 | 영향받는 호출자·마이그레이션·테스트 더블을 모두 확인했나 | 그래프를 조립·호출하는 곳이 여섯이다: `agent/chatbot/runner.py`, `agent/chatbot/builder.py`, `container/lanes.py`(`build_chat`), `observability/metrics/report.py`, `benchmarks/chat/run.py`, `tests/doubles/assembly.py`. 단위 테스트는 `tests/unit/infrastructure/agent/chatbot/` 20개와 `tests/unit/application/test_context_sufficiency.py`, 통합은 `tests/integration/test_chat_tools_loop.py`. DB 마이그레이션은 없다. checkpoint state 키가 늘어나므로 옛 대화의 checkpoint를 새 그래프가 읽는지 5단계에서 확인한다 |
 | 되돌리기 | 복구 비용은 얼마인가 | 저장 데이터를 바꾸지 않는다. 새 구조는 5단계부터 정책 값 `execution`(`legacy`·`modes`)으로 고르고 기본은 `legacy`로 둔다. 되돌림은 값 하나다. 1·2·3단계는 두 구조가 같이 쓰는 개선이라 각각 revert 한 번으로 돌아간다. 승인 대기 중인 턴이 구조 전환을 넘으면 재개가 깨질 수 있어, 전환은 대기 중인 승인이 없는 턴에서만 일어나게 한다 |
-| 사람에게 물은 것 | spec의 열린 질문에 답이 났나 | 인용 관문은 그림자로 두고 표식은 스트림 전에 걷어낸다(사용자 결정, spec `12ae637`). 직결 도구 존치·강도 대 모델 교체·관문을 막는 쪽으로 바꿀지는 8단계 벤치마크 결과로 정하는 열린 질문이고 이 plan에서 답하지 않는다. 명제·관계 lane은 APP-600이 `dev`에 들어온 뒤라 이 이슈 범위 밖이다 |
+| 사람에게 물은 것 | spec의 열린 질문에 답이 났나 | 인용 관문은 그림자로 두고 표식은 스트림 전에 걷어낸다(사용자 결정, spec `12ae637`). 직결 도구 존치·강도 대 모델 교체·관문을 막는 쪽으로 바꿀지는 8단계 벤치마크 결과로 정하는 열린 질문이고 이 plan에서 답하지 않는다. 명제·관계 lane은 APP-605의 다음 자식이라 이 이슈 범위 밖이다. 부모 브랜치는 APP-600(#197)이 들어간 `dev` `b6530888` 위에 있고, #197은 채팅 agent 코드를 건드리지 않았다(`container/lanes.py`의 DB 연결 예산, 실시간 프롬프트, `tests/doubles/assembly.py`의 엔진 생성만 바뀜) |
 
 ## 건드리는 것
 
@@ -112,7 +112,7 @@ flowchart LR
 
 ## 안 하는 것
 
-- 명제·관계 lane: APP-600이 `dev`에 들어온 뒤 APP-605의 다음 자식
+- 명제·관계 lane: APP-605의 다음 자식. 색인과 관계 서비스는 `dev`에 있지만 실시간 관계 스위치가 꺼져 있다(APP-737)
 - 한국어 검색 방식 비교, typed Anchor와 범위 세 축, Web lane, 다층 cache, 외부 반출 Guardrail, 전역 lane: APP-605의 뒤 자식
 - 인용 관문을 막는 쪽으로 바꾸기: 그림자 수치를 본 뒤 정한다
 - 채팅 턴 잠금(`PgTurnLock`)을 임대로 바꾸기: [APP-766](https://linear.app/minswon/issue/APP-766)
