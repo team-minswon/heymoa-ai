@@ -1,0 +1,79 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "진행자",
+    "검토자",
+    "서진"
+  ],
+  "session_id": "syn-power-054",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "진행자",
+      "text": "검색 색인 재시도 정책 작업과 주변 안건을 구분해 확인하겠습니다."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "서진",
+      "text": "검색 색인 재시도 정책 작업의 완료율은 78%입니다."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "서진",
+      "text": "검색 색인 재시도 정책 마감은 우선 10월 17일로 고치겠습니다."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "검토자",
+      "text": "방금 날짜 정정은 보류합니다. 마지막 확정 발화를 기다리겠습니다."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "검토자",
+      "text": "장비 반납 목록은 검색 색인 재시도 정책 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "진행자",
+      "text": "휴가 인수인계은 검색 색인 재시도 정책 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "검토자",
+      "text": "지난주 문의 분류은 검색 색인 재시도 정책 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "진행자",
+      "text": "별도 교육 일정은 검색 색인 재시도 정책 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "검토자",
+      "text": "회의실 예약은 검색 색인 재시도 정책 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "진행자",
+      "text": "다음 분기 예산 초안은 검색 색인 재시도 정책 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "서진",
+      "text": "앞에서 확정한 내용만 기록하고 다른 안건은 제외해 주세요."
+    }
+  ]
+}

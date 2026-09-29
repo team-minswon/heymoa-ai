@@ -1,0 +1,83 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "status_report",
+    "update",
+    "late-correction",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "알림 발송 대응 시간",
+        "84%",
+        "완료율"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000184"
+    },
+    {
+      "at_sequence": 22,
+      "citations": [
+        {
+          "role": "CONDITIONS",
+          "sequence": 22
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "알림 발송 대응 시간",
+        "84%",
+        "완료율",
+        "알림 발송 대응 시간",
+        "완료율 집계가 지연된 경우에만 잠정 수치임을 표시합니다"
+      ],
+      "must_not_mention": [
+        "10월 3일"
+      ],
+      "operation": "AMEND",
+      "proposal_id": "0000000000184"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "알림 발송 대응 시간",
+        "84%",
+        "완료율",
+        "알림 발송 대응 시간",
+        "완료율 집계가 지연된 경우에만 잠정 수치임을 표시합니다"
+      ],
+      "must_not_mention": [
+        "10월 3일"
+      ],
+      "proposal_id": "0000000000184",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
+      "to_sequence": 22
+    }
+  ],
+  "session_id": "syn-power-184",
+  "why": "late-correction 맥락에서 UPDATE와 STATUS_REPORT의 독립 paired correctness를 잽니다."
+}

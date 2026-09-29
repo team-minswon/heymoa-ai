@@ -1,32 +1,57 @@
-# 실시간 lane — 흐름, 자리, 효율
+# 실시간 lane — 흐름, 자리, 정책, 지표
 
 회의 중 확정 전사를 배치로 묶어 모델에 보내고, 모델이 낸 명제 변경을 heymoa-server 원장에
-적용하는 루프다. 루프가 둘이다. 분류 루프가 주인공이고, 피드 루프가 그 결과를 되받아 우리
-색인을 채운다.
+적용하는 루프다. 루프는 하나다. `poll_interval_seconds`(1초)마다 서버에서 전사를 읽어 배치를 만들고,
+분류 → 필터·판정 → apply → 색인 순으로 간다. 왜 이 모양인지는
+[ADR 2026-09-29](../decisions/2026-09-29-live-polling-reprocess.md)에 있다(시도 로그와 마감은
+[2026-09-28](../decisions/2026-09-28-live-stream-consumption.md)에서 잇는다).
 
-## 분류 루프 — 1초 주기, 회의별 동시
+**경계.** 서버는 저장·멱등·원장 불변식·발행. AI 는 판정·배치 게이트·소비 커서. 서버 것을 AI 가
+복제하지 않는다.
+
+## 흐름
+
+```mermaid
+sequenceDiagram
+    participant S as heymoa-server
+    participant L as live lane
+    participant M as LLM(분류)
+    participant J as 판정(Jev)
+    L->>S: discovery (진행 중 회의 ＋ 원장의 회의를 noteId 로)
+    L->>S: /transcript (대기 칸 구간 또는 워터마크 다음)
+    L->>L: 배치 게이트 (policies.live 토큰·시간·경계)
+    L->>M: 분리 — 명제·종류·근거 (호출 1, model_timeout_seconds)
+    L->>L: 답변 규칙 (코드)
+    L->>J: 필터 Noul × 새 명제 ＋ 관계 Noul × (판정 안 받은 도착 × 후보 × 관계) (호출 1, judge_timeout_seconds)
+    L->>S: apply(runId) · relation-events
+    S-->>L: 적용 결과
+    Note over L: 색인은 cycle 머리에서 스냅숏 명제로, 임베딩은 색인 작업이 (피드 루프 없음)
+    Note over L: 실패는 워터마크를 두어 다음 tick 이 다시 들고, 상한을 넘으면 대기 칸에서 backoff 뒤 다시 든다
+```
+
+**잠그기 전에 거릅니다.** tick 머리에서 후보 회의의 상태를 한 번에 읽고(`load_states`), lane 이 선
+회의와 할 일이 없는 회의는 잠그지 않습니다. 할 일이 없다는 것은 끝났거나, 목록의 `maxSequence` 가
+워터마크를 안 넘거나, 게이트를 기다리는 꼬리가 그대로인 것입니다. **재처리는 거르지 않습니다** —
+열린 시도와 다시 들 때가 된 대기 칸(`LiveNoteState.waiting_due`)이 있는 회의는 끝났어도 잠급니다.
+대기 칸을 얼마나 자주 보나는 대기 칸의 다음 확인 시각이 정합니다. 새 전사를 안 읽는 회의도 잠근
+뒤에는 대기 칸을 봅니다(`NoteIntake.take(read_new=False)`).
+
+## 자리
 
 ```
-LiveDispatchWorker.tick()
+LiveDispatchWorker.tick()                       poll_interval_seconds 마다
 └ LiveDispatchService.tick() → DispatchTickReport
-  ├ discover_notes(LiveSource, LiveProgressRepository) → Discovery
-  │   ├ LiveSource.discover_meetings()                     GET transcript-cursors
-  │   └ LiveProgressRepository.pending_note_ids()          DB
-  └ LiveDispatchService._tick_note(DiscoveredNote) → DispatchNoteReport
-      ├ LiveProgressRepository.load_state(note_id) → LiveNoteState
-      ├ [미해결 attempt] AttemptExecutor.recover_attempt(attempt)
-      │   └ OutcomeWriter.recover_attempt → LiveRuns.recover_run   GET …/runs/{runId}
-      └ [없음] LiveDispatchService._start_attempt
-          ├ LiveSource.load_segments(note_id, after)               GET transcript?after=
-          ├ select_batch(page, now, 문턱) → TOKEN · TIME · BOUNDARY  (없으면 이번 tick 은 쉼)
-          └ AttemptExecutor.execute_attempt(pending, expected) → DispatchExecutionReport
-              ├ LiveRuns.load_snapshot(note_id, from, to)          GET …-snapshot
-              ├ ContextClassifier.classify(snapshot, run_key)      LangGraph 4노드 (아래)
-              ├ ApplyRequestWriter.write(snapshot, result) → bytes  build_apply_request
-              ├ LiveProgressRepository.save_prepared(attempt)      DB (durable payload + record)
-              ├ OutcomeWriter.apply_prepared → LiveRuns.apply_run   PUT …/runs/{runId}
-              │   └ record_apply_result → commit_terminal(status, watermark)   DB
-              └ [PROCESSED] TranscriptUnits.record_batch           DB
+  ├ NoteIntake.take                              application/services/live_dispatch/intake.py
+  │   ├ 대기 칸: 확인 시각이 지난 구간 하나를 /transcript 로 다시 읽어 안 덮인 줄만 재처리 배치로.
+  │   │         다 덮인 구간은 닫고, 드는 구간은 확인 시각을 미룸(한 트랜잭션)
+  │   └ 없으면 워터마크 다음을 /transcript 로
+  └ cycle(note, batch)                            application/services/live_dispatch/cycle.py
+      ├ LiveRuns.load_snapshot                    GET …-snapshot
+      ├ ContextClassifier.classify                LangGraph 4노드 (아래)
+      ├ screening (답변 규칙) · PropositionJudge   코드 · Jev 한 호출
+      ├ LiveRuns.apply_run(runId)                 PUT …/runs/{runId}  (결과 불명 → recover_run)
+      ├ ProposalIndex.upsert · fill_embeddings    DB · 임베딩
+      └ LiveAttempts.record_processed / failed    시도 로그
 ```
 
 전사를 읽기 전에 읽을 것이 있나부터 본다. 목록(discovery)은 녹음 세션이 살아 있거나 막 끝난
@@ -56,66 +81,124 @@ server 를 먼저 배포한다. 옛 server 와 짝이면 틀린 판정은 없지
 | `candidates` 명제 | 슬롯 1..12 | `target`·`answers` | `proposal_at` |
 
 명제를 뽑는 대상은 배치뿐이다. 앞 맥락 번호는 참조할 자리를 열 뿐이고, 앞 맥락에 근거 role 을
-다는 것은 문법에서 불가능하다. 연산별 인용 role 표(`domain/value_objects/change.py::_CITATION_ROLES`)는
-여섯 연산 전부에 `REFERENCES` 를 허용한다 — `RETRACT` 만 빠져 있어 앞 맥락을 참조한 CLOSE 가 조용히
-버려지던 것을 APP-539 가 열었다(`docs/issues/APP-539-retraction-threshold/docs/eval.md`). 스냅샷 불변식은 `LiveSnapshot` 이 만들 때 검사하고, 서버 응답이
+다는 것은 문법에서 불가능하다. 스냅샷 불변식은 `LiveSnapshot` 이 만들 때 검사하고, 서버 응답이
 어기면 어댑터가 `LiveContractError` 로 옮겨 lane 이 선다.
 
-## 피드 루프 — 별도 주기, 상한 4로 동시
+## 색인
 
-```
-ProposalChangeWorker.tick()
-└ ProposalChangeService.tick() → FeedTickReport
-  ├ FeedPacing.select_due(positions)                        빈 답이 이어진 회의는 건너뜀
-  └ SingleFlight.claim("proposal-feed:{note_id}")           못 잡으면 lock_missed, 실패 아님
-    └ _drain_pages(FeedPosition) → FeedNoteReport
-      ├ ProposalChangeFeed.changes(note_id, since, limit)   GET proposal-changes
-      ├ ProposalIndex.upsert_proposals(note_id, revisions)   DB, 낡은 revision 은 안 덮음
-      ├ LiveFeedProgress.save_cursor(note_id, cursor, previous)   남이 옮겼으면 거기서 멈춤
-      ├ ProposalIndex.fill_embeddings(note_id, limit)        임베딩 API + DB
-      └ [끝] LiveFeedProgress.stop_feed(note_id)
-```
+`candidate_index` 는 둘이 씁니다. apply 응답이 명제 id 를 안 싣기 때문에, cycle 머리에서 서버 스냅숏의
+명제를 넣습니다(`ProposalIndex.upsert_proposals`). 나머지는 cycle 밖의 **색인 작업**(`LiveIndexService`,
+`index_interval_seconds` 주기)이 합니다 — 임베딩 채우기(`embedding_batch`·`embedding_timeout_seconds`)와
+끝난 회의의 마지막 명제 넣기입니다. 마지막 명제는 뒤따를 cycle 이 없어서, 진행 표의 `processed_at` 이
+`indexed_at` 보다 늦은 끝난 회의를 앞 맥락 없는 스냅숏으로 한 번 읽어 넣고 `indexed_at` 을 올립니다.
+관계 단계가 켜져 있으면 같은 스냅숏으로 남은 관계 도착도 묻습니다(아래 「필터와 판정」). 실패하면 표시를 안 하므로 다음 주기가 다시 합니다. 임베딩은 외부 호출이라 잠금 경로에 두지 않습니다
+(`persistence.md` 「계산은 hot loop 밖」). cycle 머리의 색인 실패는 시도 결과와 갈라 `index_error_type` 으로 셉니다.
 
-인스턴스가 둘이라 겹침을 세 겹으로 막는다. 회의별 advisory lock 이 주기 하나 동안 한 인스턴스만
-받게 하고, 뚫려도 커서는 읽은 값에서만 옮기며(불투명 문자열이라 비교 대신 compare-and-set),
-색인은 `revision` 이 뒤로 가는 upsert 를 버린다.
+**조회는 증분입니다.** 앞 맥락(`max_context_segments`)은 AI 가 배치로 남긴 줄(`transcript_unit_segments`)로
+채우고, 서버에는 배치와 명제만 묻습니다(`LiveRuns.load_batch_snapshot`). 남긴 줄이 구간을 빠짐없이 덮지
+못하면 그 cycle 만 서버에 앞 맥락까지 묻습니다. 색인은 새 명제와 판이 오른 명제만 씁니다 — 판은 서버가
+변경마다 올리는 낙관적 동시성 키라 같은 판이면 다시 쓸 것이 없습니다.
 
-server 는 회의를 저절로 끝내지 않는다. 녹음을 멈추고 아무도 종료를 안 누른 회의는 경계가 안 서서
-피드 대상에 계속 남는다. 빈 답이 이어지면 건너뛰는 주기를 1·3·7… 로 늘려 `max_idle_skips`
-(5초 주기에서 10분)에서 멈춘다. 피드 행은 apply 만 만들고 apply 뒤에 watermark 가 오르므로,
-watermark·커서·처리 완료 여부 중 하나라도 바뀌면 곧바로 원래 주기로 묻는다.
+**서버를 다시 구현할 때 맞출 것(APP-737).** 스냅숏이 「이 판 이후 바뀐 명제만」을 주고, apply 응답이 새로
+선 명제의 id·판을 싣습니다. 그러면 cycle 은 서버에서 전사를 다시 읽지 않고, 색인 작업의 끝난 회의 스냅숏 조회도
+없어집니다.
+
+**「적용 0」.** 서버는 변경 0개·버림 있는 run 을 `REJECTED_OUTPUT` 으로 닫습니다. AI 는 그것을
+처리로 읽습니다(`ApplyStatus.is_applied`) — 다시 들면 같은 발화로 모델을 또 부르는 가짜 실패입니다.
+회의 뒤 준비 판정도 그 run 을 성공 반영으로 셉니다.
+
+## 필터와 판정
+
+| 단계 | 무엇 | 자리 |
+|---|---|---|
+| 답변 규칙 | 근거 발화 바로 앞이 물음이고 근거 발화 자체는 물음이 아닌 명제를 버린다 | `application/services/live/screening.py` |
+| Jev 필터 | 새 명제마다 Noul 하나. 문턱 아래는 `SCREENED_JUDGE` 로 버리고, 통과분 점수는 revision `metadata` 에 내부용으로만 싣는다. 점수는 확률이 아니라 순위다. 물음 상한(`max_questions_per_call`)을 넘은 명제는 싣지 않고 판정 없이 통과시키며, 그 수를 `heymoa.live_context.judge_truncated` 로 센다 | `PropositionJudge` port · `llm/decisions.py` |
+| Jev 관계 | 도착 명제마다 Jev 한 호출, 그 안에서 관계 × 후보마다 Noul 하나. 필터 질문과는 따로 부른다(Jev 는 호출 예산에 안 센다, 09-28). 기준 문장은 `relations.yml` 의 `holds`·`not_holds`. 질문 하나의 후보 상한(`max_candidates_per_question`)에 잘려 못 물은 수를 `heymoa.live_context.relation_question`{outcome=truncated} 로 센다 | `agent/live/relations/jev_judge.py` |
+
+판정 실패·timeout 은 전부 통과·관계 없음이고 lane 은 계속 돈다. 관계는 도착마다 따로 물어,
+판정자가 답하지 못한 도착 하나만 관계 없음으로 닫고 앞서 끝난 도착의 사건은 남긴다. 판정 전체의
+상한(`relation_timeout_seconds`)에 걸린 도착은 판정받지 않은 채 다음 cycle 로 넘긴다.
+
+관계는 성공한 cycle 안에서만 돌아서, 끝난 회의는 넘긴 도착과 마지막 cycle 에서 선 명제를 이을 cycle 이
+없다. 그 마감을 색인 작업이 맡는다. 끝난 회의를 색인할 때 남은 도착이 없을 때까지 관계 단계를 한 주기에
+`relation_catchup_rounds` 번까지 돌리고, 남은 도착이 없어야 `indexed_at` 을 올린다. 다 못 물었거나 관계
+이력 쓰기가 실패하면 표시하지 않아 다음 주기가 잇는다. 마지막 cycle 의 관계 단계와 같은 도착을 두 번
+묻지 않도록 cycle 과 같은 회의별 advisory lock 을 잡고, 못 잡으면 그 주기는 건너뛴다. 따라잡은 수는
+`heymoa.live_context.index.relation_arrival`{outcome=answered·failed·deferred} 로 센다.
+
+인스턴스가 둘이라 겹침을 두 겹으로 막는다. 회의별 advisory lock 이 주기 하나 동안 한 인스턴스만
+받게 하고, 뚫려도 색인은 `revision` 이 뒤로 가는 upsert 를 버린다.
 
 ## 상태
 
-`AttemptStatus` 의 전이 규칙은 `domain/value_objects/live_dispatch.py` 가 갖는다 —
-`is_unresolved`·`is_terminal`·`advances_watermark`, `next_retry_count`, `same_terminal_result`,
-`next_watermark`. 저장소(`persistence/live/`)와 테스트 대역은 같은 함수를 부른다.
+AI 에 남는 실시간 상태는 노트당 `live_context_progress` 셋(워터마크·경계·lane 상태)과 시도 로그
+`live_context_attempts` 하나다. 워터마크는 처리했거나 대기 칸으로 넘긴 마지막 sequence 다.
+
+관계의 도착은 스냅숏의 열린 명제 중 관계 판정을 아직 안 받은 것이다(먼저 생긴 것부터 cycle 당
+`relations.yml` 의 `max_arrivals`). 관계 이력(서버)에는 간선이 선 명제만 남으므로, 관계 없음으로
+끝난 명제까지 `live_context_progress.relation_judged` 에 적어 다시 묻지 않는다. 직전 배치의 경계로
+가르지 않아 재처리로 늦게 선 명제도 빠지지 않는다.
+
+도착의 후보는 같은 cycle 의 도착·안건 전부에 검색 몫 `retrieval_candidates` 개를 더한 것이다. 검색 몫은
+분류 선별과 같은 색인(`ShortlistIndex.measure_related`)·같은 RRF 가중치(`live.yml` 의 `retrieval`)로
+도착마다 고르고, 질의는 도착의 본문과 근거 발화다. 색인 호출은 도착 수와 관계없이 관계 단계 한 번에
+하나이고, 의미 축은 도착이 색인에 가진 임베딩을 써서 임베딩을 새로 사지 않는다. 색인이 실패하면 최근순으로
+덮지 않고 관계 단계를 실패로 올려, 판정받은 것으로 기록되지 않은 도착을 다음 cycle(끝난 회의는 다음 색인
+주기)이 다시 묻는다.
 
 ```
-PREPARED ──apply──▶ PROCESSED · ABANDONED · STALE     (terminal, 앞 둘은 워터마크 전진)
-    │  └─결과 불명─▶ UNKNOWN_APPLY_RESULT ─회수─▶ terminal
-RETRYABLE_FAILURE ─payload 전 실패, 횟수만─▶ PREPARED 로 승격  (3회면 ABANDONED)
+STARTED ──apply 결과──▶ PROCESSED
+   └────실패 사유─────▶ FAILED ──next_attempt_at 뒤 폴링이 /transcript 로 다시 읽음──▶ STARTED …
 ```
+
+실패한 배치는 워터마크가 그대로라 다음 tick 이 같은 구간을 다시 든다. 배달 횟수가 `delivery_limit` 에
+닿으면 `FAILED` 로 대기 칸에 옮기고 워터마크를 전진시켜 그 노트의 다음 배치를 막지 않는다. `FAILED`
+는 버리는 칸이 아니다 — 로그가 재처리의 outbox 이고, `next_attempt_at` 이 지나면 그 tick 이 구간을
+`/transcript` 로 다시 읽어 아직 처리 안 된 줄만, 앞에서부터 이어지는 만큼 재처리 배치로 든다. 드는
+구간은 `relayed_at` 과 backoff 만큼 미룬 다음 확인 시각을 남기고, 재처리가 또 실패하면 새 대기 칸이
+옛 칸을 덮는다. 구간을 못 읽으면 미루지 않아 다음 tick 이 다시 읽는다. 재처리 배치는 워터마크 규칙을
+안 받아 회의가 끝난 뒤에도 같은 경로로 든다. **회의 종료를 처음 본 자리**(전사 페이지나 스냅숏이 경계를
+알려 저장할 때)는 그 회의의 대기 칸을 지금으로 당긴다(`pull_waiting`) — 회의 뒤 분석의 준비 판정은
+`readiness_wait` 만큼만 기다려서 backoff 를 다 채우면 분석이 먼저 끝난다. 준비 판정은 대기 칸이 뒤의
+처리로 아직 안 덮였으면 `NOT_READY` 로 기다린다. 뒤의 `PROCESSED` 시도가 그 구간을 다 덮어야 닫히며
+포기하는 선은 없다. **한 sequence 는
+`PROCESSED` 시도 하나에만 든다**(`is_covered`) — 이미 처리된 줄은 다시 들지 않아 명제가 겹치지
+않는다. 서버가 되묻기에 `IN_PROGRESS` 로 답하면 시도를 열어 둔 채 기다린다. 필터가 버린 명제와 변경
+0 개 배치는 실패가 아니다.
+
+운영자는 `scripts/live_reprocess.py --note <id> [--from N --to M]` 로 한 회의(또는 구간)의 대기 칸을 지금
+다시 들게 당긴다. 명령은 회의 종료 때와 같은 `pull_waiting` 으로 `next_attempt_at` 만 바꾸고 재처리는 위 폴링이 한다. 이미 닫힌 구간은 안
+당기고, 당길 것이 없거나 lane 이 서 있어 폴링이 안 볼 때는 종료 코드 1 이다.
 
 lane 이 서는 자리: 인증 → `BLOCKED_AUTH`(재기동으로만 해제), 계약 → `BLOCKED_CONTRACT`(배포로만
-해제), 노트 사라짐 → `STOPPED_NOT_FOUND`. 일시 실패는 다음 tick 이 다시 받는다.
+해제), 노트 사라짐 → `STOPPED_NOT_FOUND`. 사라진 노트에 삭제 표식(APP-711)이 있으면 lane 을 세운 뒤 그
+노트의 행을 다시 지우고 INFO 로, 표식이 없으면(삭제 메시지 전 경합) WARNING 으로 남긴다. 색인 작업의
+스냅숏 404 도 같은 표식을 본다.
 
-## 효율
+## 정책과 스위치
 
-| 항목 | 지금 | 값 |
+| `policies.live` | 무엇 | 기본 |
 |---|---|---|
-| tick 당 바깥 왕복 (정상 경로) | 서버 GET 3 (cursors·transcript·snapshot) + PUT 1, 모델 1, 임베딩 1, DB 4~5 | 회의 수에 비례. 1초 주기라 회의 30개면 초당 서버 요청 120 |
-| 스냅샷 재읽기 | 매 cycle 앞 맥락 40줄과 열린 명제 전부를 서버에서 | 명제 본문은 우리 색인에도 있어 두 경로. 서버가 정본이라 두는 것이지만 명제가 76개까지 쌓인 회의에서 응답이 커진다 |
-| 문서 임베딩 | cycle 밖, 피드 tick 안 | cycle N 의 명제가 의미 축에 서는 것은 피드 한 tick 뒤. 그 사이 식별자 축이 메운다. 공백의 크기는 `ShortlistReport.unindexed` |
-| 분류 대기 | 배치 문턱(토큰·시간·경계) | 짧은 발화가 이어지면 시간 문턱까지 기다린다. 문턱은 `policies.live` |
+| `gate` · `gate_with_relations` | 배치 게이트(`token_threshold` / `time_threshold_seconds`). 조립이 `LIVE_RELATIONS_ENABLED` 로 고른다 ([ADR](../decisions/2026-09-29-live-batch-gate-without-relations.md)) | 300 / 25 · 150 / 30 |
+| `poll_interval_seconds` | tick 주기 | 1 |
+| `delivery_limit` | 한 배치를 바로 다시 드는 횟수. 닿으면 `FAILED` 로 대기 칸에 옮긴다 | 3 |
+| `reprocess_backoff_seconds` · `reprocess_backoff_max_seconds` | `FAILED` 구간을 다시 들기까지의 대기. 회차마다 두 배 | 30 / 1800 |
+| `model_timeout_seconds` · `judge_timeout_seconds` | 호출 마감. 쓰기는 끝까지 간다 | 60 / 10 |
+| `judge_enabled` | Jev 필터와 Jev 관계 판정. 회의 본문이 판정 제공자로 나간다(2026-09-29 결정). 짝 검사는 가짜 모델에 decisions 가 없어 끈다 | 켬 |
+| `LIVE_RELATIONS_ENABLED`(env) | 관계 판정. 서버 관계 이력 API(APP-737) 배포 전이라 끈다. 켜면 게이트가 `gate_with_relations` 로 바뀐다 | 꺼짐 |
+
+처리 지연 목표는 p95 15 초이고 지표이지 마감이 아니다. 15 초를 넘긴 배치는 느린 것이지 잃는 것이 아니며 손실 목표는 0 이다. 배치 대기를 더한 체감 지연(`heymoa.live_context.stage.duration` 의 stage `perceived`)의 목표는 p95 30 초다([ADR](../decisions/2026-09-28-live-stream-consumption.md)).
+
+## 지표
+
+`FAILED` 잔량과 같은 구간의 재처리 회차(`delivery=reprocess`) · `recover_run` 호출 수 · 판정 실패율 ·
+처리 지연 p95 와 15 초 초과 비율 · 버림 비율(규칙·판정) · 분류 프롬프트 토큰 p95·최대 · 판정 질문 수와
+잘린 수 · 관계 도착의 답함·실패·넘김(`relation_arrival`)과 관계 물음·잘림(`relation_question`) · `candidate_index` 와 서버 명제 수의 차이. 자리는 `observability/live_dispatch.py`.
 
 ## 아직 어긋난 자리
 
 - `LiveSnapshot` 이 `from_sequence`·`to_sequence`·`meeting_ended`·`context_from_sequence` 를 필드로 든다. 전부 `batch`·`boundary_sequence`·`window` 에서 파생되는 값이라 property 로 바꾸면 불변식 검사 넷이 셋으로 준다.
 - `application/dto/live/` 직속 파일이 13개다. 하위 폴더로 가를 자리.
-- `_Classified.started_at`·`completed_at` 을 읽는 곳이 없다. 지우려면 시계를 순서대로 흉내 내는 테스트 열 곳이 같이 움직인다.
-- `live_context_attempts.snapshot_key`·`payload_hash` 칸은 새 앱이 안 쓴다. 되돌린 앱을 위해 한 배포 두고 다음 배포의 마이그레이션이 지운다.
-- `live_context_attempts.record` 에 주기마다 모델 입력의 번호 표와 변경·탈락이 `CycleRecord`(`schema_version`) 로 남는다. 조립이 실패해도 주기는 가고 오류 종류만 남는다. 회의 하나를 되짚는 경로는 `scripts/live_cycles.py` 다.
 - public smoke 가 한 회차 판정이라 추론 없는 모델에서 케이스 열 곳이 회차마다 뒤집힌다(`docs/issues/APP-554-live-inner-cleanup/docs/eval.md`). 다수결이나 회차 평균으로 바꿀 자리.
 - `LiveContextState` 가 문자열 키라 어느 노드가 어느 키를 채우는지 타입으로 못 잡는다.
 - `TranscriptAnalysis*` 가 회의 뒤 분석의 이름인데 서버 계약에서는 실시간 lane 을 그렇게 부른다. 뒤집으려면 ADR 과 별도 이슈.

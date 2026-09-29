@@ -1,0 +1,57 @@
+{
+  "dataset": "hardcase-transition-ko",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "진행자",
+    "나래",
+    "검토자",
+    "다온",
+    "서린"
+  ],
+  "session_id": "tr-02-complete",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "진행자",
+      "text": "배송 배차 건 보겠습니다.",
+      "finalized_after_ms": 4000
+    },
+    {
+      "sequence": 2,
+      "speaker": "검토자",
+      "text": "다온 님이 금요일까지 주말 배차 절차를 엽니다.",
+      "finalized_after_ms": 8000
+    },
+    {
+      "sequence": 3,
+      "speaker": "다온",
+      "text": "네 알겠습니다.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 4,
+      "speaker": "서린",
+      "text": "그 부분은 기록해 두겠습니다.",
+      "finalized_after_ms": 16000
+    },
+    {
+      "sequence": 5,
+      "speaker": "진행자",
+      "text": "다음으로 넘어가겠습니다.",
+      "finalized_after_ms": 20000
+    },
+    {
+      "sequence": 6,
+      "speaker": "나래",
+      "text": "표는 나중에 공유드리겠습니다.",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 7,
+      "speaker": "검토자",
+      "text": "주말 배차 절차 다 열었습니다.",
+      "finalized_after_ms": 28000
+    }
+  ]
+}

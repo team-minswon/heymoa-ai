@@ -10,13 +10,8 @@ import yaml
 from pydantic import ValidationError
 
 from heymoa.application.policies.nodes import Capability, Effort
-from heymoa.application.policies.runtime import (
-    FEED_PAGE_MAX_LIMIT,
-    ProposalChangePolicy,
-)
 from heymoa.infrastructure.policies import loading
 from heymoa.infrastructure.policies.loading import load_policies
-from heymoa.infrastructure.server import proposal_changes
 from tests.paths import ROOT
 
 _PACKAGED = Path(loading.__file__).parent
@@ -36,6 +31,7 @@ def test_manifest_경로를_주면_그_파일을_읽는다(tmp_path: Path) -> No
         "meeting-analysis.yml",
         "project-analysis.yml",
         "knowledge-graph.yml",
+        "relations.yml",
         "prompts.yml",
     ):
         (tmp_path / name).write_text((_PACKAGED / name).read_text("utf-8"), encoding="utf-8")
@@ -100,15 +96,24 @@ def test_패키지_manifest_의_허용_provider_가_채워져_있다() -> None:
     assert load_policies().gateway.allowed_providers == ("openai", "azure")
 
 
-def test_실시간_cycle_예산이_정책에서_온다() -> None:
-    """데드라인이 cycle 전체를 자릅니다. 운영이 코드 없이 바꿔야 하는 값입니다."""
+def test_실시간_호출_마감과_배달_상한이_정책에서_온다() -> None:
+    """마감은 호출에만 걸립니다. 지연 목표 15 초는 지표라 여기 없습니다."""
     lane = load_policies().lane
 
-    assert (lane.cycle_deadline_seconds, lane.reconciliation_seconds) == (8.0, 1.0)
+    assert (
+        lane.model_timeout_seconds,
+        lane.judge_timeout_seconds,
+        lane.delivery_limit,
+        lane.reprocess_backoff_seconds,
+        lane.reprocess_backoff_max_seconds,
+        lane.embedding_batch,
+        lane.embedding_timeout_seconds,
+    ) == (60.0, 10.0, 3, 30.0, 1800.0, 64, 10.0)
 
 
-def test_실시간_재시도_한도가_정책에서_온다() -> None:
-    assert load_policies().lane.max_republish_failures == 3
+def test_판정은_켜져_있다() -> None:
+    """판정은 회의 본문 전송을 정한 뒤라 켭니다."""
+    assert load_policies().lane.judge_enabled is True
 
 
 def test_표준_단위_기록_상한이_정책에서_온다() -> None:
@@ -128,15 +133,9 @@ def test_프롬프트_대조_주기가_정책에서_온다() -> None:
     assert load_policies().prompt_fetch.audit_interval_seconds == 600
 
 
-def test_실시간_lane_이_가져갈_풀_몫이_정책에서_온다() -> None:
-    """설정이 풀보다 크면 상한이 아무것도 안 막습니다. 자를 기준이 여기 있습니다."""
-    assert load_policies().database.live_pool_share == 3
-
-
-def test_후보_피드_페이지와_배치가_정책에서_온다() -> None:
-    feed = load_policies().candidate_feed
-
-    assert (feed.page_limit, feed.max_pages, feed.embedding_batch) == (100, 5, 64)
+def test_실시간_lane_이_가져갈_연결_몫이_정책에서_온다() -> None:
+    """설정이 몫보다 크면 상한이 아무것도 안 막습니다. 자를 기준이 여기 있습니다."""
+    assert load_policies().database.live_share == 8
 
 
 def test_외부_도구_호출_상한이_정책에서_온다() -> None:
@@ -159,6 +158,7 @@ def test_짝_검사용_manifest_가_같은_모양을_지킨다(tmp_path: Path) -
         "meeting-analysis.yml",
         "project-analysis.yml",
         "knowledge-graph.yml",
+        "relations.yml",
         "prompts.yml",
     ):
         (tmp_path / name).write_text((_PACKAGED / name).read_text("utf-8"), encoding="utf-8")
@@ -176,6 +176,7 @@ def _beside(tmp_path: Path) -> None:
         "meeting-analysis.yml",
         "project-analysis.yml",
         "knowledge-graph.yml",
+        "relations.yml",
         "prompts.yml",
     ):
         (tmp_path / name).write_text((_PACKAGED / name).read_text("utf-8"), encoding="utf-8")
@@ -194,7 +195,7 @@ def test_디렉터리를_가리키면_기동을_막는다(tmp_path: Path) -> Non
         load_policies(tmp_path)
 
 
-@pytest.mark.parametrize("section", ["indexing", "tools", "candidate_feed"])
+@pytest.mark.parametrize("section", ["indexing", "tools"])
 def test_manifest_에_절이_빠지면_기동을_막는다(tmp_path: Path, section: str) -> None:
     """**빠진 값이 기본값으로 도는 것이 가장 나쁩니다.** 운영이 바꾼 줄 아는 값으로
     안 도는데 아무 데도 안 남습니다."""
@@ -251,8 +252,11 @@ def test_manifest_에_자리별_정책_파일_줄이_빠지면_기동을_막는�
         load_policies(manifest)
 
 
-PAIR_ONLY = {("live", "max_concurrency")}
-"""짝 검사가 일부러 다르게 두는 값입니다. 나머지가 갈리면 짝이 다른 설정으로 도는 것입니다."""
+PAIR_ONLY = {("live", "max_concurrency"), ("live", "judge_enabled")}
+"""짝 검사가 일부러 다르게 두는 값입니다. 나머지가 갈리면 짝이 다른 설정으로 도는 것입니다.
+
+판정자는 가짜 모델에 decisions 엔드포인트가 없어 짝에서 끕니다.
+"""
 
 
 def test_짝_검사용_manifest_는_일부러_다른_값_말고는_배포와_같다() -> None:
@@ -266,36 +270,12 @@ def test_짝_검사용_manifest_는_일부러_다른_값_말고는_배포와_같
     assert pair == packaged
 
 
-def test_계약_상한을_넘는_피드_페이지는_거절한다() -> None:
-    """**계약이 후보 피드 `limit` 을 1..500 으로 못박습니다.** 넘겨 두면 기동은 통과하고,
-    활성 회의를 처음 처리할 때에야 그 회의가 계약 위반으로 섭니다."""
-    with pytest.raises(ValidationError):
-        ProposalChangePolicy(
-            page_limit=FEED_PAGE_MAX_LIMIT + 1,
-            max_pages=5,
-            embedding_batch=64,
-            max_concurrency=4,
-            max_idle_skips=11,
-            max_suppressed=256,
-        )
+def test_선별_값이_live_yml_에서_온다() -> None:
+    """리트리버 가중치·RRF 상수·후보 수는 재생으로 재서 바꾸는 값이라 코드가 아니라 정책에 있습니다."""
+    retrieval = load_policies().live.retrieval
 
-
-def test_계약_상한과_같은_피드_페이지는_받는다() -> None:
-    """상한이 `le` 인지 `lt` 인지가 갈리는 자리입니다. `lt` 로 잠그면 계약이 허락한
-    값이 기동을 막습니다."""
-    policy = ProposalChangePolicy(
-        page_limit=FEED_PAGE_MAX_LIMIT,
-        max_pages=5,
-        embedding_batch=64,
-        max_concurrency=4,
-        max_idle_skips=11,
-        max_suppressed=256,
+    assert (retrieval.rrf_k, retrieval.max_shortlist_items, retrieval.semantic_weight) == (
+        60,
+        12,
+        1.0,
     )
-
-    assert policy.page_limit == FEED_PAGE_MAX_LIMIT
-
-
-def test_피드_페이지_상한의_정본이_하나다() -> None:
-    """**나가기 직전 가드와 기동 검증이 같은 수를 봐야 합니다.** 갈리면 기동을 통과한
-    값이 요청 직전에 거절되어, 그 회의만 계약 위반으로 섭니다."""
-    assert proposal_changes.MAX_LIMIT == FEED_PAGE_MAX_LIMIT

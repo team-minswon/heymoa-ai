@@ -29,7 +29,7 @@ from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.search import PgTranscriptIndex
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import FakeEmbeddings
-from tests.factories.policies import POOL, RENDERING
+from tests.factories.policies import BUDGET, POOL, RENDERING
 from tests.integration.conftest import (
     ScriptedChatModel,
     _Server,
@@ -66,7 +66,7 @@ def tools_db(schema: str) -> Iterator[str]:
 @pytest.fixture
 async def seeded(tools_db: str) -> AsyncIterator[str]:
     """두 워크스페이스의 전사를 심습니다. 하나는 우리 것, 하나는 남의 것입니다."""
-    engine = create_async_engine(tools_db, POOL)
+    engine = create_async_engine(tools_db, POOL, BUDGET)
     store = PgTranscriptIndex(create_session_factory(engine), FakeEmbeddings())
     index = TranscriptIndexingService(
         store, TiktokenMeasure(EMBEDDING.model), INDEXING.max_chunk_size

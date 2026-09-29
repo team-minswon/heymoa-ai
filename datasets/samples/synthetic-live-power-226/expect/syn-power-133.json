@@ -1,0 +1,83 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "issue",
+    "update",
+    "cross-batch-reference",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "계정 복구 승인 흐름",
+        "17건",
+        "미처리"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000133"
+    },
+    {
+      "at_sequence": 16,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 16
+        },
+        {
+          "role": "REFUTES",
+          "sequence": 16
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "계정 복구 승인 흐름",
+        "19건",
+        "미처리"
+      ],
+      "must_not_mention": [
+        "17건"
+      ],
+      "operation": "CORRECT",
+      "proposal_id": "0000000000133"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "ISSUE",
+      "must_mention": [
+        "계정 복구 승인 흐름",
+        "19건",
+        "미처리"
+      ],
+      "must_not_mention": [
+        "17건"
+      ],
+      "proposal_id": "0000000000133",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
+      "to_sequence": 16
+    }
+  ],
+  "session_id": "syn-power-133",
+  "why": "cross-batch-reference 맥락에서 UPDATE와 ISSUE의 독립 paired correctness를 잽니다."
+}

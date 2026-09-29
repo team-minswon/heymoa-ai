@@ -1,0 +1,108 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "status_report",
+    "resolve",
+    "late-correction",
+    "single-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "알림 발송 우선순위 규칙",
+        "최종 기준"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000024"
+    },
+    {
+      "at_sequence": 6,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 6
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "알림 발송 우선순위 규칙",
+        "최종 기준"
+      ],
+      "must_not_mention": [],
+      "operation": "RESOLVE",
+      "proposal_id": "0000000000024",
+      "results": [
+        {
+          "citations": [
+            {
+              "role": "SUPPORTS",
+              "sequence": 6
+            }
+          ],
+          "kind": "STATUS_REPORT",
+          "must_mention": [
+            "알림 발송 우선순위 규칙",
+            "86%",
+            "완료율"
+          ],
+          "must_not_mention": [
+            "79%",
+            "10월 11일"
+          ],
+          "proposal_id": "0000000000242"
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RESOLVED",
+      "kind": "QUESTION",
+      "must_mention": [
+        "알림 발송 우선순위 규칙",
+        "최종 기준"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000024",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "알림 발송 우선순위 규칙",
+        "86%",
+        "완료율"
+      ],
+      "must_not_mention": [
+        "79%",
+        "10월 11일"
+      ],
+      "proposal_id": "0000000000242",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
+      "to_sequence": 6
+    }
+  ],
+  "session_id": "syn-power-024",
+  "why": "late-correction 맥락에서 RESOLVE와 STATUS_REPORT의 독립 paired correctness를 잽니다."
+}

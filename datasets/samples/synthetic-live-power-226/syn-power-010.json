@@ -1,0 +1,49 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "진행자",
+    "검토자",
+    "하람"
+  ],
+  "session_id": "syn-power-010",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "진행자",
+      "text": "보안 점검 야간 처리 작업과 주변 안건을 구분해 확인하겠습니다."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "하람",
+      "text": "보안 점검 야간 처리 작업에서는 검토 간격을 늘리자 재발 건수가 줄었습니다."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "검토자",
+      "text": "문서 이관 야간 처리 작업도 비슷하지만 이번 보안 점검 야간 처리 확정 내용과 섞지 않겠습니다."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "하람",
+      "text": "문서 이관 야간 처리 안건의 반대 의견은 별도 기록으로 남겨 주세요."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "검토자",
+      "text": "회의실 예약은 보안 점검 야간 처리 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "하람",
+      "text": "기존 확정 내용에 조건을 추가합니다. 보안 점검 야간 처리 작업에서는 검토 간격을 늘리자 재발 건수가 줄었습니다. 기존 내용은 유지하며, 표본이 두 차례 연속 같은 경향을 보인 경우에만 후속 검토를 줄입니다."
+    }
+  ]
+}

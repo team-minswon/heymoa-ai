@@ -1,0 +1,79 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "insight",
+    "update",
+    "nearby-conflict",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "INSIGHT",
+      "must_mention": [
+        "배송 배차 고객 안내",
+        "검토 간격",
+        "재발 건수"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000210"
+    },
+    {
+      "at_sequence": 29,
+      "citations": [
+        {
+          "role": "CONDITIONS",
+          "sequence": 29
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "INSIGHT",
+      "must_mention": [
+        "배송 배차 고객 안내",
+        "검토 간격",
+        "재발 건수",
+        "배송 배차 고객 안내",
+        "표본이 두 차례 연속 같은 경향을 보인 경우에만 후속 검토를 줄입니다"
+      ],
+      "must_not_mention": [],
+      "operation": "AMEND",
+      "proposal_id": "0000000000210"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "INSIGHT",
+      "must_mention": [
+        "배송 배차 고객 안내",
+        "검토 간격",
+        "재발 건수",
+        "배송 배차 고객 안내",
+        "표본이 두 차례 연속 같은 경향을 보인 경우에만 후속 검토를 줄입니다"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000210",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
+      "to_sequence": 29
+    }
+  ],
+  "session_id": "syn-power-210",
+  "why": "nearby-conflict 맥락에서 UPDATE와 INSIGHT의 독립 paired correctness를 잽니다."
+}

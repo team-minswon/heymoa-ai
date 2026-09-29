@@ -12,31 +12,50 @@ gateway:
     timeout_seconds: 20
 
 database:
-  # 실시간 lane 이 가져갈 몫의 역수입니다. 조립이 이 몫으로 동시 실행 상한을 자릅니다.
-  live_pool_share: 3
-  analysis_pool_share: 3
+  # 태스크 하나의 연결 예산입니다(HikariCP 의 maximumPoolSize). 몫의 합이 넘으면 기동이 막힙니다.
+  max_connections_per_task: 20
+  live_share: 8        # 회의 넷 × (잠금 + 원장 쓰기)
+  analysis_share: 6    # 회의·프로젝트 분석 셋 × (잠금 + 상태 쓰기)
+  chat_share: 2
+  background_share: 2  # 색인 작업·지운 노트 청소·큐 소비
+  checkpoint_share: 2
+  minimum_idle: 4
+  max_lifetime_seconds: 1800
 
 live:
-  # **일부러 풀 몫보다 큽니다.** 조립이 커넥션 풀에 맞춰 자르는지를 짝이 여기서 봅니다.
+  # **일부러 풀 몫보다 큽니다.** 조립이 연결 몫에 맞춰 자르는지를 짝이 여기서 봅니다.
   # 설정을 믿고 안 자르면 회의들이 lock 으로 풀을 다 먹고 lane 이 멈춥니다.
   max_concurrency: 99
-  token_threshold: 150
-  time_threshold_seconds: 15.0
+  # 배치 게이트 두 벌입니다. 조립이 LIVE_RELATIONS_ENABLED 로 하나를 고릅니다(ADR 2026-09-29).
+  # 관계를 끄면 300/20 입니다. 실제 회의는 토큰 300 이 거의 안 차서 시간 상한이 곧 게이트이고,
+  # 체감 지연 목표(p95 30초)에 맞춰 20초입니다.
+  gate:
+    token_threshold: 300
+    time_threshold_seconds: 20.0
+  # 관계를 켜면 도착 명제마다 관계 호출이 하나라 배치를 작게 세웁니다.
+  gate_with_relations:
+    token_threshold: 150
+    time_threshold_seconds: 30.0
   poll_interval_seconds: 1.0
-  cycle_deadline_seconds: 8.0
-  reconciliation_seconds: 1.0
-  unit_record_seconds: 1.0
-  max_republish_failures: 3
-
-# 후보 피드를 한 주기에 얼마나 받나입니다.
-candidate_feed:
-  page_limit: 100
-  max_pages: 5
+  delivery_limit: 3
+  # FAILED 구간을 다시 드는 backoff 입니다. 회차마다 두 배, 상한 30분. 포기하는 선은 없습니다.
+  reprocess_backoff_seconds: 30.0
+  reprocess_backoff_max_seconds: 1800.0
+  # 마감은 호출에만 겁니다. 지연 목표(p95 15초)는 지표이고 여기 값이 아닙니다.
+  model_timeout_seconds: 60.0
+  judge_timeout_seconds: 10.0
+  relation_timeout_seconds: 30.0
+  # 끝난 회의의 남은 관계 도착을 색인 작업이 한 주기에 몇 번 묻나입니다(한 번에 max_arrivals).
+  relation_catchup_rounds: 2
+  # 색인 작업이 한 회의에 한 주기 동안 채우는 임베딩입니다.
   embedding_batch: 64
-  max_concurrency: 4
-  # 빈 답이 이어지면 건너뛰는 주기의 상한입니다. 짝 검사는 1초 주기라 2분에 한 번입니다.
-  max_idle_skips: 119
-  max_suppressed: 256
+  embedding_timeout_seconds: 10.0
+  # 색인 작업(cycle 밖)입니다. 끝난 회의의 마지막 명제를 넣고 임베딩을 채웁니다.
+  index_interval_seconds: 5.0
+  index_notes_per_tick: 8
+  # 가짜 모델에 decisions 엔드포인트가 없어 짝에서는 끕니다. 배포는 켜져 있습니다.
+  judge_enabled: false
+  unit_record_seconds: 1.0
 
 indexing:
   max_chunk_size: 500
@@ -62,5 +81,6 @@ policies:
   meeting_analysis: meeting-analysis.yml
   project_analysis: project-analysis.yml
   knowledge_graph: knowledge-graph.yml
+  relations: relations.yml
   live: live.yml
   prompts: prompts.yml

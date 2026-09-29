@@ -1,0 +1,63 @@
+{
+  "dataset": "hardcase-live-ko",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "진행자",
+    "나래",
+    "검토자",
+    "다온",
+    "서린"
+  ],
+  "session_id": "hard-02-neg",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "진행자",
+      "text": "배송 배차 건 보겠습니다.",
+      "finalized_after_ms": 4000
+    },
+    {
+      "sequence": 2,
+      "speaker": "검토자",
+      "text": "가령 배차가 안 되는 주말에는 관제팀이 손으로 넣는다고 쳐 보죠",
+      "finalized_after_ms": 8000
+    },
+    {
+      "sequence": 3,
+      "speaker": "다온",
+      "text": "배포를 새벽에 하면 대응 인원이 없을 수도 있겠네요",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 4,
+      "speaker": "서린",
+      "text": "영업 쪽에서 고객이 많이 불편해한다는 얘기를 전달받았습니다",
+      "finalized_after_ms": 16000
+    },
+    {
+      "sequence": 5,
+      "speaker": "진행자",
+      "text": "담당을 한 명 더 붙이는 건 괜찮을까요",
+      "finalized_after_ms": 20000
+    },
+    {
+      "sequence": 6,
+      "speaker": "나래",
+      "text": "음 그러니까 그게",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 7,
+      "speaker": "검토자",
+      "text": "이제 다음 주제로 넘어가겠습니다",
+      "finalized_after_ms": 28000
+    },
+    {
+      "sequence": 8,
+      "speaker": "다온",
+      "text": "그 점검표는 안 만들기로 했습니다",
+      "finalized_after_ms": 32000
+    }
+  ]
+}

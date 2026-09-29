@@ -1,0 +1,45 @@
+{
+  "dataset": "hardcase-span-ko",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "진행자",
+    "나래",
+    "검토자",
+    "다온",
+    "서린"
+  ],
+  "session_id": "span-04-neg",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "진행자",
+      "text": "고객 상담 건 보겠습니다.",
+      "finalized_after_ms": 4000
+    },
+    {
+      "sequence": 2,
+      "speaker": "검토자",
+      "text": "예시로 야간 상담 대기가 길어지는 경우를 들어 보겠습니다.",
+      "finalized_after_ms": 8000
+    },
+    {
+      "sequence": 3,
+      "speaker": "다온",
+      "text": "야간 인원이 둘뿐입니다.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 4,
+      "speaker": "서린",
+      "text": "평균 대기가 18분입니다.",
+      "finalized_after_ms": 16000
+    },
+    {
+      "sequence": 5,
+      "speaker": "진행자",
+      "text": "자동 응답으로 1차 분류를 겁니다.",
+      "finalized_after_ms": 20000
+    }
+  ]
+}

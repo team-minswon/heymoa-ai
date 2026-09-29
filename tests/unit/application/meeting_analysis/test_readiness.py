@@ -1,5 +1,6 @@
 import asyncio
 from dataclasses import replace
+from datetime import UTC, datetime
 
 import pytest
 
@@ -10,6 +11,8 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import ReadinessWaitPolicy
 from heymoa.application.services.meeting_readiness import MeetingReadinessCheck, assess_readiness
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus, LaneStatus
+
+NOW = datetime(2026, 9, 29, 9, 0, tzinfo=UTC)
 
 
 @pytest.fixture
@@ -31,7 +34,8 @@ def test_전체_전사와_같은_읽기의_반영_성공이_준비_기준입니�
     [
         status
         for status in ApplyStatus
-        if status not in (ApplyStatus.APPLIED, ApplyStatus.PARTIAL_RECORDED)
+        if status
+        not in (ApplyStatus.APPLIED, ApplyStatus.PARTIAL_RECORDED, ApplyStatus.REJECTED_OUTPUT)
     ],
 )
 def test_거절된_반영은_PROCESSED여도_읽힌_구간이_아닙니다(
@@ -53,17 +57,17 @@ def test_부분_반영은_PROCESSED가_같은_구간을_읽은_증거입니다(
     assert assess_readiness(source, history) is None
 
 
-def test_출력이_전부_버려진_구간은_포기한_시도가_읽은_증거입니다(
+def test_이관한_옛_포기_시도의_적용_0_구간도_읽은_증거입니다(
     meeting: MeetingInput, history: AnalysisProgress
 ) -> None:
-    """부분 반영과 같은 사건입니다. 모델이 읽었고 ai 자기 검증이 후보를 전부 버렸고 lane 은 앞으로 갔습니다."""
+    """0020 이 옛 ABANDONED 를 FAILED 로 옮겼습니다. 서버가 REJECTED_OUTPUT 으로 닫은 구간이면 읽힌 것입니다."""
     rejected = replace(meeting.read.applies[0], status=ApplyStatus.REJECTED_OUTPUT)
     source = replace(meeting, read=replace(meeting.read, applies=(rejected,)))
-    abandoned = replace(
-        history, attempts=(replace(history.attempts[0], status=AttemptStatus.ABANDONED),)
+    migrated = replace(
+        history, attempts=(replace(history.attempts[0], status=AttemptStatus.FAILED),)
     )
 
-    assert assess_readiness(source, abandoned) is None
+    assert assess_readiness(source, migrated) is None
 
 
 @pytest.mark.parametrize("status", [ApplyStatus.REJECTED_INVALID, ApplyStatus.REJECTED_STALE])
@@ -73,11 +77,9 @@ def test_server가_거절한_구간은_포기해도_읽힌_구간이_아닙니�
     """payload 자체가 거절되면 유효했을 출력이 통째로 사라진 것이라 복구 없이는 준비되지 않습니다."""
     rejected = replace(meeting.read.applies[0], status=status)
     source = replace(meeting, read=replace(meeting.read, applies=(rejected,)))
-    abandoned = replace(
-        history, attempts=(replace(history.attempts[0], status=AttemptStatus.ABANDONED),)
-    )
+    failed = replace(history, attempts=(replace(history.attempts[0], status=AttemptStatus.FAILED),))
 
-    assert assess_readiness(source, abandoned) is not None
+    assert assess_readiness(source, failed) is not None
 
 
 @pytest.mark.parametrize(
@@ -196,7 +198,7 @@ def test_후발_부분_반영도_같은_구간을_읽은_근거입니다(
 def test_부분_구간만_복구한_것은_전체_복구가_아닙니다(
     meeting: MeetingInput, history: AnalysisProgress
 ) -> None:
-    failed = replace(meeting.read.applies[0], status=ApplyStatus.REJECTED_OUTPUT)
+    failed = replace(meeting.read.applies[0], status=ApplyStatus.REJECTED_INVALID)
     repaired = AppliedRange(Tsid(301), 1, 3, ApplyStatus.APPLIED)
     source = replace(meeting, read=replace(meeting.read, applies=(failed, repaired)))
     observed = replace(
@@ -209,14 +211,21 @@ def test_부분_구간만_복구한_것은_전체_복구가_아닙니다(
     assert assess_readiness(source, observed) is not None
 
 
-def test_복구를_증명하지_못하는_포기_이력은_빈_성공이_아닙니다(
+def test_원본_읽기에_없는_처리_이력은_빈_성공이_아닙니다(
     meeting: MeetingInput, history: AnalysisProgress
 ) -> None:
-    abandoned = replace(history.attempts[0], run_id=Tsid(200), status=AttemptStatus.ABANDONED)
+    unrecorded = replace(history.attempts[0], run_id=Tsid(200))
     assert (
-        assess_readiness(meeting, replace(history, attempts=(*history.attempts, abandoned)))
+        assess_readiness(meeting, replace(history, attempts=(*history.attempts, unrecorded)))
         is not None
     )
+
+
+def test_실패한_시도는_같은_구간이_뒤에_처리됐으면_준비를_막지_않습니다(
+    meeting: MeetingInput, history: AnalysisProgress
+) -> None:
+    failed = replace(history.attempts[0], run_id=Tsid(200), status=AttemptStatus.FAILED)
+    assert assess_readiness(meeting, replace(history, attempts=(failed, *history.attempts))) is None
 
 
 @pytest.mark.parametrize("gap", [False, True])
@@ -342,8 +351,63 @@ async def test_요청의_원본_사실이_막는_실패는_기다리지_않습�
     meeting: MeetingInput, history: AnalysisProgress
 ) -> None:
     """요청에 실린 반영 사실은 기다려도 바뀌지 않습니다. 새 원본은 서버가 다시 읽어야 합니다."""
-    rejected = replace(meeting.read.applies[0], status=ApplyStatus.REJECTED_OUTPUT)
+    rejected = replace(meeting.read.applies[0], status=ApplyStatus.REJECTED_INVALID)
     source = replace(meeting, read=replace(meeting.read, applies=(rejected,)))
     clock = Clock()
     failure = await _waiting(ChangingProgress(history), clock).find_failure(source)
     assert (failure is not None and failure.code, clock.sleeps) == ("NEW_SOURCE_REQUIRED", [])
+
+
+def test_적용_0_으로_닫힌_run_도_그_구간의_성공_반영입니다(
+    meeting: MeetingInput, history: AnalysisProgress
+) -> None:
+    """서버는 변경 0개·버림 있는 run 을 `REJECTED_OUTPUT` 으로 닫습니다. 그 구간은 처리된 것입니다."""
+    source = replace(
+        meeting,
+        read=replace(
+            meeting.read,
+            applies=(replace(meeting.read.applies[0], status=ApplyStatus.REJECTED_OUTPUT),),
+        ),
+    )
+    assert assess_readiness(source, history) is None
+
+
+WAITING_RUN = Tsid(301)
+"""배달 상한에 닿아 대기 칸으로 간 시도입니다. 서버에는 적용 기록이 없습니다."""
+
+
+def _waiting_attempt(meeting: MeetingInput, *, next_attempt_at: datetime | None) -> AnalysisAttempt:
+    return AnalysisAttempt(
+        WAITING_RUN, meeting.note_id, 1, 4, AttemptStatus.FAILED, next_attempt_at=next_attempt_at
+    )
+
+
+def test_재처리를_기다리는_대기_칸이_있으면_기다립니다(meeting: MeetingInput) -> None:
+    """회의 끝에 실패한 구간은 폴링이 다시 들어 채웁니다. 원본을 다시 읽으라고 끝내면 그 재처리를 버립니다."""
+    source = replace(meeting, read=replace(meeting.read, applies=()))
+    history = AnalysisProgress(
+        LiveProgress(meeting.note_id, 4, 4), (_waiting_attempt(meeting, next_attempt_at=NOW),)
+    )
+
+    assert assess_readiness(source, history).code == "NOT_READY"  # type: ignore[union-attr]
+
+
+def test_뒤의_처리로_덮였으면_아직_닫히지_않은_대기_칸도_기다리지_않습니다(
+    meeting: MeetingInput, history: AnalysisProgress
+) -> None:
+    """재처리가 적용된 뒤 다음 확인 시각까지는 대기 칸이 열려 있습니다. 그 사이 분석을 막지 않습니다."""
+    covered = replace(
+        history, attempts=(*history.attempts, _waiting_attempt(meeting, next_attempt_at=NOW))
+    )
+
+    assert assess_readiness(meeting, covered) is None
+
+
+def test_뒤의_처리로_닫힌_대기_칸은_지금과_같이_읽습니다(
+    meeting: MeetingInput, history: AnalysisProgress
+) -> None:
+    closed = replace(
+        history, attempts=(*history.attempts, _waiting_attempt(meeting, next_attempt_at=None))
+    )
+
+    assert assess_readiness(meeting, closed) is None

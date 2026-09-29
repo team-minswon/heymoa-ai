@@ -10,6 +10,7 @@ from heymoa.application.services.live_dispatch.reports import (
     ShortlistReport,
     observable_error_type,
 )
+from heymoa.application.services.relations.stage import RelationCounts
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 
 logger = logging.getLogger(__name__)
@@ -32,6 +33,15 @@ class LiveDispatchObserver:
             "heymoa.live_context.stage.duration", unit="ms"
         )
         self._shortlist = self._meter.create_counter("heymoa.live_context.shortlist")
+        self._screened = self._meter.create_counter("heymoa.live_context.screened")
+        self._judge_truncated = self._meter.create_counter("heymoa.live_context.judge_truncated")
+        """물음 상한에 잘려 판정 없이 통과한 새 명제 수입니다. cycle 의 1할을 넘으면 상한을 다시 잡습니다
+        (`docs/decisions/2026-09-28-live-stream-consumption.md`)."""
+        self._relation_arrivals = self._meter.create_counter("heymoa.live_context.relation_arrival")
+        self._relation_questions = self._meter.create_counter(
+            "heymoa.live_context.relation_question"
+        )
+        """잘린 물음이 물은 물음의 1할을 넘으면 질문 수 상한을 다시 봅니다(ADR 2026-09-28)."""
         self._unindexed = self._meter.create_counter("heymoa.live_context.shortlist_unindexed")
         """색인이 아직 모르는 후보 수입니다. 검색 축 없이 식별자 축으로만 순위에 선 것입니다.
 
@@ -76,10 +86,13 @@ class LiveDispatchObserver:
                 self._level(note),
                 "실시간 dispatch 결과: note_id=%s run_key=%s from_sequence=%s "
                 "to_sequence=%s gate=%s attempt_status=%s lane_status=%s note_deleted=%s "
-                "lock_missed=%s error_type=%s unit_record_error_type=%s "
-                "cycle_record_error_type=%s batch_wait_ms=%s "
-                "segments_fetch_ms=%s snapshot_ms=%s model_ms=%s payload_prepare_ms=%s "
-                "prepared_persist_ms=%s apply_ms=%s unit_record_ms=%s recovery_ms=%s "
+                "lock_missed=%s delivery=%s error_type=%s unit_record_error_type=%s "
+                "cycle_record_error_type=%s index_error_type=%s relation_error_type=%s "
+                "relation_judged=%s relation_failed=%s relation_deferred=%s "
+                "relation_questions=%s relation_truncated=%s judge_error_type=%s "
+                "screened_answers=%s screened_judge=%s judge_truncated=%s batch_wait_ms=%s "
+                "segments_fetch_ms=%s snapshot_ms=%s model_ms=%s judge_ms=%s "
+                "payload_prepare_ms=%s apply_ms=%s unit_record_ms=%s index_ms=%s recovery_ms=%s "
                 "total_ms=%s shortlist_size=%s shortlist_unindexed=%s "
                 "shortlist_channels=%s",
                 note.note_id,
@@ -91,17 +104,26 @@ class LiveDispatchObserver:
                 note.lane_status or "none",
                 note.note_deleted,
                 note.lock_missed,
+                note.delivery or "none",
                 error_type or "none",
                 _observed(note.unit_record_error_type) or "none",
                 _observed(note.cycle_record_error_type) or "none",
+                _observed(note.index_error_type) or "none",
+                _observed(note.relation_error_type) or "none",
+                *_relation_fields(note.relations),
+                _observed(note.judge_error_type) or "none",
+                note.screened_answers,
+                note.screened_judge,
+                note.judge_truncated,
                 _shown(note.timings.batch_wait_ms),
                 _shown(note.timings.segments_fetch_ms),
                 _shown(note.timings.snapshot_ms),
                 _shown(note.timings.model_ms),
+                _shown(note.timings.judge_ms),
                 _shown(note.timings.payload_prepare_ms),
-                _shown(note.timings.prepared_persist_ms),
                 _shown(note.timings.apply_ms),
                 _shown(note.timings.unit_record_ms),
+                _shown(note.timings.index_ms),
                 _shown(note.timings.recovery_ms),
                 _shown(note.timings.total_ms),
                 _shown(None if note.shortlist is None else note.shortlist.size),
@@ -109,6 +131,8 @@ class LiveDispatchObserver:
                 _channels(note.shortlist),
             )
             self._observe_shortlist(note.shortlist)
+            self._observe_screening(note)
+            self._observe_relations(note.relations)
             self._notes.add(1, _note_attributes(note, error_type))
             for stage, value in note.timings.observed():
                 self._stage_duration.record(
@@ -119,14 +143,41 @@ class LiveDispatchObserver:
                     },
                 )
 
+    def _observe_screening(self, note: DispatchNoteReport) -> None:
+        """거른 새 명제를 사유별로 셉니다. 과잉 생성을 얼마나 막는지가 여기서 보입니다."""
+        if note.screened_answers:
+            self._screened.add(note.screened_answers, {"reason": "answer"})
+        if note.screened_judge:
+            self._screened.add(note.screened_judge, {"reason": "judge"})
+        if note.judge_truncated:
+            self._judge_truncated.add(note.judge_truncated)
+
+    def _observe_relations(self, relations: RelationCounts | None) -> None:
+        """도착은 답함·실패·넘김으로, 물음은 물음·잘림으로 셉니다. 실패는 관계 없음으로 닫힌 것입니다."""
+        if relations is None:
+            return
+        for count, outcome in (
+            (relations.judged - relations.failed, "answered"),
+            (relations.failed, "failed"),
+            (relations.deferred, "deferred"),
+        ):
+            if count:
+                self._relation_arrivals.add(count, {"outcome": outcome})
+        for count, outcome in (
+            (relations.questions, "asked"),
+            (relations.truncated_questions, "truncated"),
+        ):
+            if count:
+                self._relation_questions.add(count, {"outcome": outcome})
+
     def _level(self, note: DispatchNoteReport) -> int:
         """**레벨이 곧 소음 예산입니다.** 1초 루프라 전부 올리면 아무것도 안 올린 것과 같습니다.
 
         올리는 것은 둘뿐입니다.
 
-        - **포기**(`ABANDONED`) — 워터마크가 전진해서 파이프라인이 안 멈춥니다. 오류도 큐도
-          안 남고 **결과물에만 구멍이 뚫립니다.** 회의 하나가 발화의 27.6%를 잃는 동안
-          아무도 못 봤습니다 (APP-645).
+        - **실패**(`FAILED`) — 대기 칸으로 가 backoff 뒤 다시 듭니다. 잃지는 않지만 그 구간의
+          분석이 늦고, 같은 구간이 도는 것은 결정적 실패입니다. 옛 `ABANDONED` 는 결과물에
+          구멍을 뚫었는데 아무도 못 봤습니다 (APP-645).
         - **lane 차단** — 자동 회복이 없습니다. 그 회의의 실시간 정리가 거기서 끝납니다.
 
         내리는 것은 하나입니다.
@@ -146,7 +197,7 @@ class LiveDispatchObserver:
             return logging.ERROR
         if lane is LaneStatus.ACTIVE:
             self._blocked.pop(str(note.note_id), None)
-        if note.attempt_status is AttemptStatus.ABANDONED:
+        if note.attempt_status is AttemptStatus.FAILED:
             return logging.WARNING
         if _lock_only(note):
             return logging.DEBUG
@@ -212,7 +263,26 @@ def _idle(note: DispatchNoteReport) -> bool:
         and note.error_type is None
         and note.unit_record_error_type is None
         and note.cycle_record_error_type is None
+        and note.index_error_type is None
+        and note.relation_error_type is None
+        and note.relations is None
+        and note.judge_error_type is None
+        and note.screened_answers == 0
+        and note.screened_judge == 0
+        and note.judge_truncated == 0
         and note.shortlist is None
+    )
+
+
+def _relation_fields(relations: RelationCounts | None) -> tuple[int | str, ...]:
+    if relations is None:
+        return ("none",) * 5
+    return (
+        relations.judged,
+        relations.failed,
+        relations.deferred,
+        relations.questions,
+        relations.truncated_questions,
     )
 
 
@@ -222,11 +292,16 @@ def _note_attributes(note: DispatchNoteReport, error_type: str | None) -> dict[s
         "attempt_status": str(note.attempt_status or "none"),
         "lane_status": str(note.lane_status or "none"),
         "lock_missed": note.lock_missed,
+        # 재처리 단계의 FAILED 가 쌓이면 결정적 실패가 고리를 도는 것입니다. 경보가 이것을 봅니다.
+        "delivery": str(note.delivery or "none"),
         "error_type": error_type or "none",
         # **기록 실패는 attempt 실패와 갈라 셉니다.** 색인이 못 쓴 것을
         # 분류 실패로 합치면 둘 중 어느 쪽이 도는지 대시보드가 못 가릅니다.
         "unit_record_error_type": _observed(note.unit_record_error_type) or "none",
         "cycle_record_error_type": _observed(note.cycle_record_error_type) or "none",
+        "index_error_type": _observed(note.index_error_type) or "none",
+        "relation_error_type": _observed(note.relation_error_type) or "none",
+        "judge_error_type": _observed(note.judge_error_type) or "none",
     }
 
 

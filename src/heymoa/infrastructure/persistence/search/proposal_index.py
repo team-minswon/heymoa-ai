@@ -8,16 +8,18 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.sql.elements import TextClause
 
-from heymoa.application.dto.proposal_changes import FeedRevision
+from heymoa.application.dto.live.proposal import Proposal
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.live.errors import LiveAuthError
 from heymoa.application.interfaces.proposal_index import (
     EmbeddingFill,
     IndexedProposal,
     ProposalIndex,
+    RelatedProbe,
     ShortlistIndex,
     ShortlistProbe,
 )
+from heymoa.domain.value_objects.proposal import ProposalStatus
 from heymoa.domain.value_objects.unit_kind import UnitKind
 from heymoa.infrastructure.llm.failures import FailureKind, translate
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings, EmbeddingStatus
@@ -36,9 +38,21 @@ _LINK_BATCH = text(
 )
 """후보를 그것이 태어난 배치에 잇습니다.
 
-**apply 응답이 `candidateIds` 를 안 줍니다.** 서버가 매긴 정본 id 는 피드에만 있고,
+**apply 응답이 `candidateIds` 를 안 줍니다.** 서버가 매긴 정본 id 는 스냅숏에 있고,
 `createdSequence` 가 그 후보를 낳은 구간을 가리킵니다.
 """
+
+_KNOWN_REVISIONS = text(
+    "SELECT candidate_id, revision FROM candidate_index WHERE note_id = :note_id"
+)
+"""이미 색인한 명제의 판입니다. `ix_candidate_index_note` 로 회의 하나만 읽습니다."""
+
+_UNEMBEDDED_NOTES = text(
+    "SELECT note_id FROM candidate_index WHERE embedding_status = :status "
+    "UNION SELECT note_id FROM transcript_units WHERE embedding_status = :status "
+    "LIMIT :limit"
+)
+"""임베딩을 안 산 행이 있는 회의입니다. 두 테이블의 `*_embedding_pending` 부분 색인을 탑니다."""
 
 _PENDING_CANDIDATES = text(
     "SELECT candidate_id, content FROM candidate_index "
@@ -123,6 +137,26 @@ _MEASURE = text(
 검색이고, 그것은 `transcripts` tool 의 경로입니다.
 """
 
+_MEASURE_RELATED = text(
+    """
+    SELECT probes.ordinal,
+           candidate.candidate_id,
+           similarity(candidate.content, probes.query_text) AS surface,
+           CASE WHEN candidate.embedding IS NULL OR source.embedding IS NULL THEN NULL
+                ELSE 1 - (candidate.embedding <=> source.embedding) END AS semantic
+    FROM unnest(CAST(:ids AS text[]), CAST(:texts AS text[]))
+         WITH ORDINALITY AS probes(source_id, query_text, ordinal)
+    LEFT JOIN candidate_index AS source
+           ON source.candidate_id = probes.source_id AND source.note_id = :note_id
+    JOIN candidate_index AS candidate ON candidate.note_id = :note_id
+    ORDER BY probes.ordinal
+    """
+)
+"""명제 여럿의 검색 축을 한 질의로 잽니다. 의미 축은 그 명제의 저장된 임베딩으로 잽니다.
+
+`_MEASURE` 처럼 회의 하나로 좁힌 전수 계산입니다. 질의 수 × 회의 명제 수 행이 나옵니다.
+"""
+
 
 class PgProposalIndex(ProposalIndex, ShortlistIndex):
     def __init__(
@@ -155,22 +189,69 @@ class PgProposalIndex(ProposalIndex, ShortlistIndex):
             for proposal_id, surface, semantic, revival_place in rows
         )
 
-    async def upsert_proposals(self, note_id: Tsid, revisions: Sequence[FeedRevision]) -> None:
-        if not revisions:
+    async def measure_related(
+        self, note_id: Tsid, probes: Sequence[RelatedProbe]
+    ) -> tuple[tuple[IndexedProposal, ...], ...]:
+        if not probes:
+            return ()
+        params = {
+            "note_id": str(note_id),
+            "ids": [str(probe.proposal_id) for probe in probes],
+            "texts": [probe.text for probe in probes],
+        }
+        async with self._session_factory() as session:
+            rows = (await session.execute(_MEASURE_RELATED, params)).all()
+        measured: list[list[IndexedProposal]] = [[] for _ in probes]
+        for ordinal, proposal_id, surface, semantic in rows:
+            measured[int(ordinal) - 1].append(
+                IndexedProposal(
+                    proposal_id=parse_tsid(proposal_id),
+                    surface=float(surface),
+                    semantic=None if semantic is None else float(semantic),
+                )
+            )
+        return tuple(tuple(axes) for axes in measured)
+
+    async def upsert_proposals(self, note_id: Tsid, proposals: Sequence[Proposal]) -> None:
+        """새 명제와 판이 오른 명제만 씁니다. 판이 같으면 본문·상태도 같습니다.
+
+        스냅숏은 cycle 마다 명제 전부를 줍니다. 전부 쓰면 실제 회의 12 개에서 최종 명제의
+        32 배를 썼습니다. 판은 서버가 변경마다 올리는 낙관적 동시성 키라(`expectedTargetRevision`)
+        같은 판이면 다시 쓸 것이 없습니다.
+        """
+        if not proposals:
             return
-        rows = [_proposal_values(note_id, revision) for revision in revisions]
-        links = [
-            {
-                "note_id": str(note_id),
-                "kind": UnitKind.BATCH.value,
-                "candidate_id": str(revision.proposal_id),
-                "created_sequence": revision.created_sequence,
-            }
-            for revision in revisions
-        ]
         async with self._session_factory() as session, session.begin():
-            await session.execute(_upsert_statement(), rows)
-            await session.execute(_LINK_BATCH, links)
+            known = dict(
+                (await session.execute(_KNOWN_REVISIONS, {"note_id": str(note_id)})).tuples().all()
+            )
+            changed = [p for p in proposals if known.get(str(p.id), -1) < p.revision]
+            if not changed:
+                return
+            await session.execute(
+                _upsert_statement(), [_proposal_values(note_id, p) for p in changed]
+            )
+            fresh = [p for p in changed if str(p.id) not in known]
+            if fresh:
+                await session.execute(
+                    _LINK_BATCH,
+                    [
+                        {
+                            "note_id": str(note_id),
+                            "kind": UnitKind.BATCH.value,
+                            "candidate_id": str(p.id),
+                            "created_sequence": p.created_sequence,
+                        }
+                        for p in fresh
+                    ],
+                )
+
+    async def find_unembedded_notes(self, limit: int) -> tuple[Tsid, ...]:
+        async with self._session_factory() as session:
+            rows = await session.scalars(
+                _UNEMBEDDED_NOTES, {"status": EmbeddingStatus.PENDING, "limit": limit}
+            )
+            return tuple(parse_tsid(note_id) for note_id in rows)
 
     async def fill_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFill:
         candidates, units = await self._load_pending(note_id, limit)
@@ -379,19 +460,20 @@ def _upsert_statement() -> Any:
     )
 
 
-def _proposal_values(note_id: Tsid, revision: FeedRevision) -> dict[str, Any]:
+def _proposal_values(note_id: Tsid, proposal: Proposal) -> dict[str, Any]:
     return {
-        "candidate_id": str(revision.proposal_id),
+        "candidate_id": str(proposal.id),
         "note_id": str(note_id),
-        "created_sequence": revision.created_sequence,
-        "content": revision.content,
+        "created_sequence": proposal.created_sequence,
+        "content": proposal.content,
         "embedding": None,
         "embedding_model": None,
         "embedding_status": EmbeddingStatus.PENDING,
         # 되돌린 옛 앱이 읽는 칸이고, 위 upsert 가 판 역행을 막는 데도 씁니다.
-        "revision": revision.revision,
-        "kind": revision.kind.value,
-        "status": revision.status.value,
-        "close_reason": None if revision.close_reason is None else revision.close_reason.value,
+        "revision": proposal.revision,
+        "kind": proposal.kind.value,
+        "status": (ProposalStatus.CLOSED if proposal.closed else ProposalStatus.OPEN).value,
+        # 스냅숏은 닫힌 사유를 안 싣습니다. 옛 앱은 이 칸을 읽기만 하고 판정에 안 씁니다.
+        "close_reason": None,
         "attributes": {},
     }

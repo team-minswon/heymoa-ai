@@ -19,7 +19,7 @@ from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
 from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.search import PgProjectKnowledgeIndex
-from tests.factories.policies import POOL
+from tests.factories.policies import BUDGET, POOL
 
 PROJECT = parse_tsid("0K9GVJT2C4Q3A")
 FIRST = parse_tsid("0K9GVJT2C4Q3B")
@@ -67,7 +67,7 @@ async def index(schema: str) -> AsyncIterator[tuple[PgProjectKnowledgeIndex, _Em
     with sync.begin() as conn:
         conn.execute(text("TRUNCATE project_knowledge_index, project_knowledge_versions"))
     sync.dispose()
-    engine = create_async_engine(schema, POOL)
+    engine = create_async_engine(schema, POOL, BUDGET)
     embeddings = _Embeddings()
     yield PgProjectKnowledgeIndex(create_session_factory(engine), embeddings, 64), embeddings
     await engine.dispose()

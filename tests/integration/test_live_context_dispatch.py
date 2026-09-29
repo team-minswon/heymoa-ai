@@ -1,14 +1,35 @@
 import asyncio
-from typing import cast
+from typing import Any, cast
 
 import httpx
 
 from heymoa.application.interfaces.live.classifier import ContextClassifier
+from heymoa.infrastructure.config.settings import (
+    DatabaseSettings,
+    LlmSettings,
+    ObservabilitySettings,
+    RuntimeSettings,
+    ServerSettings,
+    StreamSettings,
+)
+from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.lanes import live_dispatch
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.policies.loading import load_policies
-from tests.factories.policies import POOL
+from tests.factories.policies import BUDGET, POOL
+
+SETTINGS = Settings(
+    database=DatabaseSettings(DATABASE_URL="postgresql+psycopg://x:y@localhost:5432/z"),
+    llm=LlmSettings(LLM_API_KEY="k"),
+    server=ServerSettings(
+        SERVER_BASE_URL="http://server:8080",
+        INTERNAL_API_TOKEN="t",  # noqa: S106 — 통합 검사용 더미입니다
+    ),
+    runtime=RuntimeSettings(),
+    observability=ObservabilitySettings(),
+    stream=StreamSettings(),
+)
 
 
 async def test_빈_discovery_tick을_반복하고_취소하면_task가_끝난다(migrated: str) -> None:
@@ -22,15 +43,16 @@ async def test_빈_discovery_tick을_반복하고_취소하면_task가_끝난다
             json={"success": True, "data": {"notes": []}, "error": None},
         )
 
-    engine = create_engine(migrated, POOL)
+    engine = create_engine(migrated, POOL, BUDGET)
     server = httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(handler))
     worker = live_dispatch(
+        SETTINGS,
         load_policies(),
         engine,
         server,
         cast(ContextClassifier, object()),
         TiktokenCodec(),
-        database_capacity=POOL.capacity,
+        cast(Any, None),
     )
     task = asyncio.create_task(worker.run())
     try:

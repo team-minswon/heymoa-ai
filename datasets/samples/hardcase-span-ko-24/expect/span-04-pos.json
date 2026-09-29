@@ -1,0 +1,39 @@
+{
+  "session_id": "span-04-pos",
+  "why": "대상 발화는 두 판이 **글자 그대로 같다.** 정답을 가르는 것은 앞의 틀뿐이다. 거리 span: 표지가 WINDOW 안에 있다 — 정보는 있고 표현의 문제다",
+  "coverage": [
+    "hardcase",
+    "cross-batch",
+    "span",
+    "paired-positive",
+    "고객 상담"
+  ],
+  "events": [
+    {
+      "at_sequence": 5,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 5,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "span-04-pos-t",
+      "must_mention": [
+        "자동 응답",
+        "분류"
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 4,
+      "rule": "틀을 세우는 구간. 여기서는 항목을 만들지 않는다",
+      "reject_unexpected": false
+    }
+  ],
+  "final": []
+}

@@ -1,0 +1,49 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "진행자",
+    "검토자",
+    "아라"
+  ],
+  "session_id": "syn-power-007",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "진행자",
+      "text": "정산 검수 야간 처리 작업과 주변 안건을 구분해 확인하겠습니다."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "아라",
+      "text": "담당자는 아라입니다. 정산 검수 야간 처리 점검표를 10월 8일까지 작성하겠습니다."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "아라",
+      "text": "이건 그대로 가죠. 다만 이 말만으로 새 조건이 생긴 것은 아닙니다."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "진행자",
+      "text": "구어 표현과 공식 문장을 같은 확정 대상으로 연결해 주세요."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "검토자",
+      "text": "휴가 인수인계은 정산 검수 야간 처리 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "아라",
+      "text": "앞서 말한 값을 새 값으로 교체합니다. 담당자는 아라입니다. 정산 검수 야간 처리 점검표를 10월 9일까지 작성하겠습니다."
+    }
+  ]
+}

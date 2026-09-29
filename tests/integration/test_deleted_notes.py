@@ -16,7 +16,7 @@ from heymoa.application.interfaces.deleted_notes import NoteDeletion
 from heymoa.infrastructure.persistence.deleted_notes import PgDeletedNotes
 from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
 from heymoa.infrastructure.persistence.engine import create_session_factory
-from tests.factories.policies import POOL
+from tests.factories.policies import BUDGET, POOL
 
 NOTE = "0K9GVJT2C4Q2A"
 OTHER = "0K9GVJT2C4Q2B"
@@ -45,8 +45,8 @@ def _seed(url: str, note: str) -> None:
         conn.execute(
             text(
                 "INSERT INTO live_context_attempts"
-                " (run_key, note_id, from_sequence, to_sequence, status, retry_count)"
-                " VALUES (:run, :n, 0, 1, 'STALE', 0)"
+                " (run_key, note_id, from_sequence, to_sequence, status, failure)"
+                " VALUES (:run, :n, 0, 1, 'FAILED', 'TimeoutError')"
             ),
             params,
         )
@@ -131,7 +131,7 @@ def empty(schema: str) -> Iterator[str]:
 
 @pytest.fixture
 async def notes(empty: str) -> AsyncIterator[PgDeletedNotes]:
-    engine = create_async_engine(empty, POOL)
+    engine = create_async_engine(empty, POOL, BUDGET)
     yield PgDeletedNotes(create_session_factory(engine))
     await engine.dispose()
 

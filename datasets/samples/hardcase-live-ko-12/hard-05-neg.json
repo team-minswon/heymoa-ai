@@ -1,0 +1,63 @@
+{
+  "dataset": "hardcase-live-ko",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "진행자",
+    "나래",
+    "검토자",
+    "다온",
+    "서린"
+  ],
+  "session_id": "hard-05-neg",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "진행자",
+      "text": "계정 복구 건 보겠습니다.",
+      "finalized_after_ms": 4000
+    },
+    {
+      "sequence": 2,
+      "speaker": "검토자",
+      "text": "예컨대 복구 검토를 48시간 뒤에 넘긴다고 해 보면",
+      "finalized_after_ms": 8000
+    },
+    {
+      "sequence": 3,
+      "speaker": "다온",
+      "text": "검토 간격을 늘리면 재발이 줄 수도 있습니다",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 4,
+      "speaker": "서린",
+      "text": "옆 팀에서 점검표를 자기들이 쓰겠다고 했다네요",
+      "finalized_after_ms": 16000
+    },
+    {
+      "sequence": 5,
+      "speaker": "진행자",
+      "text": "수동 배정을 주말에만 걸어 보는 건 검토해 볼 만합니다",
+      "finalized_after_ms": 20000
+    },
+    {
+      "sequence": 6,
+      "speaker": "나래",
+      "text": "네네",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 7,
+      "speaker": "검토자",
+      "text": "앞서 말씀드린 내용과 무관한 안건입니다",
+      "finalized_after_ms": 28000
+    },
+    {
+      "sequence": 8,
+      "speaker": "다온",
+      "text": "새벽 배포는 번복하겠습니다",
+      "finalized_after_ms": 32000
+    }
+  ]
+}

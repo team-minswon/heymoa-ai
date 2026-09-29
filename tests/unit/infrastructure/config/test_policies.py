@@ -18,6 +18,11 @@ CODE_PROMPTS = {"chat/rejection", "chat/duplicate"}
 """
 
 
+EXPERIMENT_PROMPTS = {"live/candidate"}
+"""서비스가 아니라 실험 조건이 `live.context.prompt` override 로 고르는 이름입니다
+(`benchmarks/experiment/candidates/app-600/*-definition.yaml`)."""
+
+
 def _prompt() -> str:
     return load_policies().prompt_fallbacks[ClassificationPolicy().prompt]
 
@@ -37,6 +42,7 @@ def _used_prompts() -> set[str]:
             load_policies().project_analysis.concept_summary.prompt,
         }
         | CODE_PROMPTS
+        | EXPERIMENT_PROMPTS
     )
 
 
@@ -146,7 +152,7 @@ def test_실시간_prompt가_미확인_완료와_회의_진행_안내를_후보�
 
     assert "완료·해결·수정됨" in prompt
     assert "명시적으로 확인" in prompt
-    assert "휴식·재개·안건 전환" in prompt
+    assert "휴식·재개·안건 선언·안건 전환" in prompt
 
 
 NARRATION_PROMPTS = ("chat/scoped", "providers/linear", "providers/github")

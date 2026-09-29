@@ -1,0 +1,83 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "status_report",
+    "update",
+    "long-context",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "예약 변경 야간 처리",
+        "64%",
+        "완료율"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000009"
+    },
+    {
+      "at_sequence": 50,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 50
+        },
+        {
+          "role": "REFUTES",
+          "sequence": 50
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "예약 변경 야간 처리",
+        "71%",
+        "완료율"
+      ],
+      "must_not_mention": [
+        "64%"
+      ],
+      "operation": "CORRECT",
+      "proposal_id": "0000000000009"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "예약 변경 야간 처리",
+        "71%",
+        "완료율"
+      ],
+      "must_not_mention": [
+        "64%"
+      ],
+      "proposal_id": "0000000000009",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
+      "to_sequence": 50
+    }
+  ],
+  "session_id": "syn-power-009",
+  "why": "long-context 맥락에서 UPDATE와 STATUS_REPORT의 독립 paired correctness를 잽니다."
+}

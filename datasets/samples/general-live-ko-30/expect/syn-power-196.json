@@ -1,0 +1,106 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "decision",
+    "resolve",
+    "speakerless-turn",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "재고 보충 상태 보고",
+        "최종 기준"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000196"
+    },
+    {
+      "at_sequence": 22,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 22
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "재고 보충 상태 보고",
+        "최종 기준"
+      ],
+      "must_not_mention": [],
+      "operation": "RESOLVE",
+      "proposal_id": "0000000000196",
+      "results": [
+        {
+          "citations": [
+            {
+              "role": "SUPPORTS",
+              "sequence": 22
+            }
+          ],
+          "kind": "DECISION",
+          "must_mention": [
+            "재고 보충 상태 보고",
+            "분리 보관",
+            "10월 6일"
+          ],
+          "must_not_mention": [
+            "10월 5일"
+          ],
+          "proposal_id": "0000000001962"
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RESOLVED",
+      "kind": "QUESTION",
+      "must_mention": [
+        "재고 보충 상태 보고",
+        "최종 기준"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000196",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "재고 보충 상태 보고",
+        "분리 보관",
+        "10월 6일"
+      ],
+      "must_not_mention": [
+        "10월 5일"
+      ],
+      "proposal_id": "0000000001962",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
+      "to_sequence": 22
+    }
+  ],
+  "session_id": "syn-power-196",
+  "why": "speakerless-turn 맥락에서 RESOLVE와 DECISION의 독립 paired correctness를 잽니다."
+}

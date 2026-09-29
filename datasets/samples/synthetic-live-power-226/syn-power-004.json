@@ -1,0 +1,49 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "진행자",
+    "검토자",
+    "마루"
+  ],
+  "session_id": "syn-power-004",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "진행자",
+      "text": "재고 보충 야간 처리 작업과 주변 안건을 구분해 확인하겠습니다."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "마루",
+      "text": "재고 보충 야간 처리 작업의 완료율은 59%입니다."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "마루",
+      "text": "재고 보충 야간 처리 마감은 우선 10월 15일로 고치겠습니다."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "검토자",
+      "text": "방금 날짜 정정은 보류합니다. 마지막 확정 발화를 기다리겠습니다."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "검토자",
+      "text": "운영 일지 서식은 재고 보충 야간 처리 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "마루",
+      "text": "앞에서 확정한 내용만 기록하고 다른 안건은 제외해 주세요."
+    }
+  ]
+}

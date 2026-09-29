@@ -210,6 +210,16 @@ def fake_model(pair: None) -> Callable[..., dict[str, Any]]:
 
 
 @pytest.fixture(scope="session")
+def ai_exec(pair: None) -> Callable[..., subprocess.CompletedProcess[str]]:
+    """`ai` 컨테이너 안에서 명령 하나를 돌립니다. 종료 코드는 부르는 쪽이 봅니다."""
+
+    def run(*args: str) -> subprocess.CompletedProcess[str]:
+        return _compose("exec", "-T", "ai", *args, check=False)
+
+    return run
+
+
+@pytest.fixture(scope="session")
 def ai_sql(pair: None) -> Callable[[str], str]:
     def query(sql: str) -> str:
         return _compose(
@@ -341,9 +351,15 @@ SETTLED = ("REVIEWABLE", "ANALYSIS_FAILED", "CONFIRMED")
 
 
 def wait_until(read: Callable[[], str], done: Callable[[str], bool], *, seconds: int = 90) -> str:
+    """조건이 설 때까지 기다립니다. 시간을 넘기면 마지막 값을 담아 실패합니다.
+
+    조용히 돌려주면 전제가 깨진 것이 두 단계 뒤의 다른 증상으로만 보입니다.
+    """
     deadline = time.monotonic() + seconds
     seen = read()
-    while not done(seen) and time.monotonic() < deadline:
+    while not done(seen):
+        if time.monotonic() >= deadline:
+            raise AssertionError(f"{seconds}초 안에 조건이 서지 않았습니다: 마지막 값={seen!r}")
         time.sleep(1)
         seen = read()
     return seen

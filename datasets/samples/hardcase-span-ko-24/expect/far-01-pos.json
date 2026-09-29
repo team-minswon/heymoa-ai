@@ -1,0 +1,39 @@
+{
+  "session_id": "far-01-pos",
+  "why": "대상 발화는 두 판이 **글자 그대로 같다.** 정답을 가르는 것은 앞의 틀뿐이다. 거리 far: 표지가 WINDOW 밖이다 — 정보가 사라졌다",
+  "coverage": [
+    "hardcase",
+    "cross-batch",
+    "far",
+    "paired-positive",
+    "결제 승인"
+  ],
+  "events": [
+    {
+      "at_sequence": 49,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 49,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "far-01-pos-t",
+      "must_mention": [
+        "10분",
+        "주기"
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 48,
+      "rule": "틀을 세우는 구간. 여기서는 항목을 만들지 않는다",
+      "reject_unexpected": false
+    }
+  ],
+  "final": []
+}

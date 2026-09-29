@@ -151,7 +151,6 @@ services:
       # 회의 하나의 응답이면 그 lane 만 BLOCKED_CONTRACT 로 서고, 회의 목록 응답이면
       # 그 tick 이 통째로 멈춰 어느 lane 도 안 바뀝니다.
       LIVE_CONTEXT_ENABLED: "true"
-      CANDIDATE_FEED_INTERVAL_SECONDS: "1.0"
       # **정책은 환경변수가 아니라 manifest 로 밉니다.** 배치 문턱과 동시 실행 상한이
       # 정책으로 옮겨 가서(APP-518), 이 통로가 없으면 짝이 그 값을 못 바꿉니다.
       POLICY_MANIFEST_PATH: /app/src/heymoa/infrastructure/policies/pair.yml
@@ -161,6 +160,8 @@ services:
       GATEWAY_BASE_URL: http://fake-model:8100/v1
       # 회의 분석 요청을 큐에서 받습니다. 엔드포인트가 ministack 이고 자격이 더미입니다.
       ANALYSIS_CONSUMER_ENABLED: "true"
+      # 지운 노트 메시지(APP-711)도 같은 엔드포인트의 heymoa-ai 큐에서 받습니다.
+      SQS_CONSUMER_ENABLED: "true"
       ANALYSIS_QUEUE_NAME: heymoa-meeting-analysis
       AWS_ENDPOINT_URL_SQS: http://ministack:4566
       AWS_ACCESS_KEY_ID: pair

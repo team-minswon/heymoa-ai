@@ -1,0 +1,36 @@
+schema_version: 1
+cases: 226
+unique_scenario_families: 226
+unique_normalized_templates: 226
+unique_semantic_contract_signatures: 226
+implemented_context_structures: 10
+primary_kind_counts:
+  ACTION_ITEM: 45
+  DECISION: 46
+  INSIGHT: 45
+  ISSUE: 45
+  STATUS_REPORT: 45
+primary_operation_counts:
+  CREATE: 46
+  REAFFIRM: 45
+  RESOLVE: 45
+  RETRACT: 45
+  UPDATE: 45
+semantic_operation_counts:
+  AMEND: 23
+  CORRECT: 22
+  CREATE: 46
+  REAFFIRM: 45
+  RESOLVE: 45
+  RETRACT: 45
+multi_batch_cases: 181
+long_context_cases: 28
+speakerless_turn_cases: 62
+holdout_a_b_overlap:
+  normalized_template: 0
+  scenario_family: 0
+  semantic_structure: 0
+limitations:
+- 각 case의 원천 group과 template는 겹치지 않지만 한 생성기가 만든 합성 자료라 실제 조직 회의에 대한 외적 타당성을 입증하지 않습니다.
+- exact McNemar 검정력은 사전등록한 discordant-pair 가설에만 해당하며 표본의 의미적 독립이나 실제 효과 크기를 보증하지 않습니다.
+hypothesis: 구조·kind·transition을 균형화하면 단일 문형 숫자 치환보다 오류 경계를 넓게 관찰할 수 있습니다.

@@ -1,0 +1,37 @@
+{
+  "session_id": "tr-03-defer",
+  "why": "배치 1 에서 명제를 세우고 배치 2 에서 바꾼다. 네 전이가 같은 문형을 쓰는데 정답 연산이 다르다 — 여기는 defer(NONE) 이다.",
+  "coverage": [
+    "hardcase",
+    "transition",
+    "defer",
+    "품질 감사"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "ISSUE",
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "tr-03-defer-base",
+      "must_mention": [
+        "14건"
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 7,
+      "to_sequence": 7,
+      "rule": "보류·연기는 철회가 아니다. 기존 명제를 그대로 두고 새 항목도 만들지 않는다",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}

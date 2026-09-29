@@ -1,0 +1,75 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "insight",
+    "retract",
+    "nearby-conflict",
+    "single-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "INSIGHT",
+      "must_mention": [
+        "알림 발송 검토 절차",
+        "검토 간격",
+        "재발 건수"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000040"
+    },
+    {
+      "at_sequence": 6,
+      "citations": [
+        {
+          "role": "RETRACTS",
+          "sequence": 6
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "INSIGHT",
+      "must_mention": [
+        "알림 발송 검토 절차",
+        "검토 간격",
+        "재발 건수"
+      ],
+      "must_not_mention": [],
+      "operation": "RETRACT",
+      "proposal_id": "0000000000040"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RETRACTED",
+      "kind": "INSIGHT",
+      "must_mention": [
+        "알림 발송 검토 절차",
+        "검토 간격",
+        "재발 건수"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000040",
+      "status": "CLOSED"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
+      "to_sequence": 6
+    }
+  ],
+  "session_id": "syn-power-040",
+  "why": "nearby-conflict 맥락에서 RETRACT와 INSIGHT의 독립 paired correctness를 잽니다."
+}

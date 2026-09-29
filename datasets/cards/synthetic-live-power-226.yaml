@@ -1,0 +1,19 @@
+access: public
+collected_by: codex deterministic generator
+data_class: synthetic
+description: 실제 회의·제품 로그를 쓰지 않은 한국어 합성 전사 226건입니다. kind와 주요 transition을 균형화했지만 단일
+  생성기 자료이므로 실제 회의에 대한 외적 타당성을 주장하지 않습니다.
+fetch: scripts/generate_app600_power_dataset.py로 synthetic-live-power-226을 재현합니다.
+format: json
+group_keys:
+- source_project_id
+- source_meeting_id
+- scenario_family
+license: 내부 합성. 재배포 제한 없음
+name: synthetic-live-power-226
+redistributable: true
+size: 226
+source: APP-600용 결정론적 합성 시나리오. 실제 회의 본문·외부 dataset·관측 결과를 입력으로 쓰지 않았습니다.
+tier: bronze
+unit: session
+visibility: full

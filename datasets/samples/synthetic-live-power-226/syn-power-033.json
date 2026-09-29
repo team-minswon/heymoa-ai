@@ -1,0 +1,49 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "진행자",
+    "검토자",
+    "지호"
+  ],
+  "session_id": "syn-power-033",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "진행자",
+      "text": "결제 승인 검토 절차 작업과 주변 안건을 구분해 확인하겠습니다."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "지호",
+      "text": "결제 승인 검토 절차 작업에서 미처리 항목 19건이 확인됐습니다."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "진행자",
+      "text": "앞 배치에서 확정한 문장을 뒤 배치의 변경 근거로 다시 가리키겠습니다."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "지호",
+      "text": "중간 발화가 끼어도 최초 확정 대상을 유지해 주세요."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "검토자",
+      "text": "별도 교육 일정은 결제 승인 검토 절차 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": null,
+      "text": "앞서 말한 값을 새 값으로 교체합니다. 결제 승인 검토 절차 작업에서 미처리 항목 21건이 확인됐습니다."
+    }
+  ]
+}

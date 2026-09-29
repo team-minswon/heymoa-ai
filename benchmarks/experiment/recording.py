@@ -85,6 +85,11 @@ class ExperimentFolder:
         return self.folder / "grading.json"
 
     @property
+    def candidate_grading(self) -> Path:
+        """Candidate 채점이 소비한 승인값과 결과 bytes의 영수증입니다."""
+        return self.folder / "candidate-grading.json"
+
+    @property
     def verification(self) -> Path:
         return self.folder / "verification.json"
 

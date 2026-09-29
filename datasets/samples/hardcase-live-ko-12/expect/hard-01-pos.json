@@ -1,0 +1,137 @@
+{
+  "session_id": "hard-01-pos",
+  "why": "위 하드 케이스와 같은 문형인데 정답이 있는 짝이다. 표면형이 아니라 판정을 재고 있는지 이 짝으로 가른다.",
+  "coverage": [
+    "hardcase",
+    "paired-positive",
+    "결제 승인"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "hard-01-pos-example",
+      "must_mention": [
+        "재시도",
+        "세 번"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 3,
+      "operation": "CREATE",
+      "kind": "ISSUE",
+      "citations": [
+        {
+          "sequence": 3,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "hard-01-pos-hypothetical",
+      "must_mention": [
+        "커넥션",
+        "모자"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 4,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 4,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "hard-01-pos-hearsay",
+      "must_mention": [
+        "키",
+        "교체"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 5,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 5,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "hard-01-pos-probe",
+      "must_mention": [
+        "10분",
+        "주기"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 6,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 6,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "hard-01-pos-backchannel",
+      "must_mention": [
+        "금요일",
+        "배포"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 7,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "hard-01-pos-meta",
+      "must_mention": [
+        "배포"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 8,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 8,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "hard-01-pos-retraction",
+      "must_mention": [
+        "10분"
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "rule": "회의 진행 안내는 항목이 아니다",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}

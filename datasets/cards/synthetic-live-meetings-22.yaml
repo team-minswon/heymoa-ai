@@ -12,6 +12,7 @@ tier: bronze
 license: 내부 합성. 재배포 제한 없음
 source: 기존 합성 회의의 인물·프로젝트를 이어 쓴 신규 한국어 실시간 분류 전사와 작성자 기대 명제입니다. 실제 회의와 제품 프롬프트는 사용하지 않았습니다
 collected_by: codex
+data_class: synthetic
 description: |
   - language: ko
   실시간 명제 생성·변경·철회·질문 해결·재확인을 재는 벤치마크 22세션입니다.

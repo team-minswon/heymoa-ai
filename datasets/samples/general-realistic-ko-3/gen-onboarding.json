@@ -1,0 +1,181 @@
+{
+ "dataset": "general-live-ko",
+ "meeting_type": "synthetic_product",
+ "participants": [
+  "지호",
+  "나래",
+  "해솔"
+ ],
+ "session_id": "gen-onboarding",
+ "speaker_state": "NAMED",
+ "utterances": [
+  {
+   "sequence": 1,
+   "speaker": "지호",
+   "text": "시작할게요.",
+   "finalized_after_ms": 3000
+  },
+  {
+   "sequence": 2,
+   "speaker": "나래",
+   "text": "네.",
+   "finalized_after_ms": 6000
+  },
+  {
+   "sequence": 3,
+   "speaker": "해솔",
+   "text": "잠시만요, 소리 괜찮나요?",
+   "finalized_after_ms": 9000
+  },
+  {
+   "sequence": 4,
+   "speaker": "지호",
+   "text": "잘 들려요.",
+   "finalized_after_ms": 12000
+  },
+  {
+   "sequence": 5,
+   "speaker": "지호",
+   "text": "지난주에 온보딩 이탈을 봤는데요, 3단계 약관 동의에서 빠지는 비율이 다른 단계의 네 배였습니다. 단계별로 나눠서 보니까 그 화면 하나만 튀더라고요.",
+   "finalized_after_ms": 15000
+  },
+  {
+   "sequence": 6,
+   "speaker": "나래",
+   "text": "네 배면 큰데요.",
+   "finalized_after_ms": 18000
+  },
+  {
+   "sequence": 7,
+   "speaker": "지호",
+   "text": "원인은 스크롤이었습니다. 약관 전문을 끝까지 내려야 버튼이 활성화되는데, 모바일에서 그 스크롤이 안쪽 영역에 걸려서 손가락으로는 안 내려갑니다.",
+   "finalized_after_ms": 21000
+  },
+  {
+   "sequence": 8,
+   "speaker": "해솔",
+   "text": "음.",
+   "finalized_after_ms": 24000
+  },
+  {
+   "sequence": 9,
+   "speaker": "해솔",
+   "text": "그거 저도 겪었어요. 지난달에 제 폰으로 가입해보다가 똑같이 막혔습니다.",
+   "finalized_after_ms": 27000
+  },
+  {
+   "sequence": 10,
+   "speaker": "나래",
+   "text": "재현되나요?",
+   "finalized_after_ms": 30000
+  },
+  {
+   "sequence": 11,
+   "speaker": "지호",
+   "text": "iOS 사파리에서만요.",
+   "finalized_after_ms": 33000
+  },
+  {
+   "sequence": 12,
+   "speaker": "해솔",
+   "text": "그럼 안쪽 스크롤을 없애고 전문을 페이지에 그냥 펼치는 게 어떨까요? 페이지가 길어지긴 하는데 적어도 막히진 않으니까 이탈은 잡힐 것 같습니다.",
+   "finalized_after_ms": 36000
+  },
+  {
+   "sequence": 13,
+   "speaker": "나래",
+   "text": "그게 낫겠네요.",
+   "finalized_after_ms": 39000
+  },
+  {
+   "sequence": 14,
+   "speaker": "지호",
+   "text": "약관 전문은 안쪽 스크롤 없이 페이지에 펼치는 걸로 확정합니다.",
+   "finalized_after_ms": 42000
+  },
+  {
+   "sequence": 15,
+   "speaker": "해솔",
+   "text": "제가 이번 주 금요일까지 해서 스테이징에 올려두겠습니다.",
+   "finalized_after_ms": 45000
+  },
+  {
+   "sequence": 16,
+   "speaker": "나래",
+   "text": "좋아요.",
+   "finalized_after_ms": 48000
+  },
+  {
+   "sequence": 17,
+   "speaker": "지호",
+   "text": "그리고 지난번에 얘기한 이메일 인증 재발송 건은 어제 배포가 나갔고, 오늘 오전까지 재발송 실패가 0건입니다. 로그도 같이 봤는데 큐에 쌓인 것도 없었어요.",
+   "finalized_after_ms": 51000
+  },
+  {
+   "sequence": 18,
+   "speaker": "해솔",
+   "text": "오 잘됐네요.",
+   "finalized_after_ms": 54000
+  },
+  {
+   "sequence": 19,
+   "speaker": "나래",
+   "text": "그 건은 닫아도 될 것 같은데요. 실패가 0이면 더 볼 게 없지 않나요?",
+   "finalized_after_ms": 57000
+  },
+  {
+   "sequence": 20,
+   "speaker": "지호",
+   "text": "일단 일주일만 더 보죠.",
+   "finalized_after_ms": 60000
+  },
+  {
+   "sequence": 21,
+   "speaker": "해솔",
+   "text": "네. 그리고 이탈 지표는 지금 일 단위로만 보고 있는데, 이런 건 시간대별로 봐야 배포 직후 영향이 보입니다. 지금 대시보드로는 배포 전후를 못 가릅니다.",
+   "finalized_after_ms": 63000
+  },
+  {
+   "sequence": 22,
+   "speaker": "지호",
+   "text": "그건 맞는 지적이네요.",
+   "finalized_after_ms": 66000
+  },
+  {
+   "sequence": 23,
+   "speaker": "나래",
+   "text": "저는 다음 주에 휴가라서, 인수인계는 문서로 남겨둘게요. 지금 보고 있는 이탈 대시보드 쿼리가 좀 복잡해서 그것부터 정리하려고 합니다.",
+   "finalized_after_ms": 69000
+  },
+  {
+   "sequence": 24,
+   "speaker": "지호",
+   "text": "네 그렇게 해주세요.",
+   "finalized_after_ms": 72000
+  },
+  {
+   "sequence": 25,
+   "speaker": "해솔",
+   "text": "아 그리고 디자인 쪽에서 버튼 색을 바꾸고 싶다는 얘기가 있었는데, 이번 스프린트에 넣을지는 아직 안 정했어요. 다음에 다시 보면 될 것 같습니다.",
+   "finalized_after_ms": 75000
+  },
+  {
+   "sequence": 26,
+   "speaker": "지호",
+   "text": "그러죠.",
+   "finalized_after_ms": 78000
+  },
+  {
+   "sequence": 27,
+   "speaker": "나래",
+   "text": "네.",
+   "finalized_after_ms": 81000
+  },
+  {
+   "sequence": 28,
+   "speaker": "지호",
+   "text": "오늘은 여기까지 하겠습니다.",
+   "finalized_after_ms": 84000
+  }
+ ]
+}

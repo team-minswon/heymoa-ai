@@ -1,0 +1,79 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "decision",
+    "update",
+    "speakerless-turn",
+    "single-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "검색 색인 야간 처리",
+        "수동 복구",
+        "10월 7일"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000006"
+    },
+    {
+      "at_sequence": 6,
+      "citations": [
+        {
+          "role": "CONDITIONS",
+          "sequence": 6
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "검색 색인 야간 처리",
+        "수동 복구",
+        "10월 7일",
+        "검색 색인 야간 처리",
+        "야간 장애가 확인된 경우에만 상호 검토를 한 차례 추가합니다"
+      ],
+      "must_not_mention": [],
+      "operation": "AMEND",
+      "proposal_id": "0000000000006"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "검색 색인 야간 처리",
+        "수동 복구",
+        "10월 7일",
+        "검색 색인 야간 처리",
+        "야간 장애가 확인된 경우에만 상호 검토를 한 차례 추가합니다"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000006",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
+      "to_sequence": 6
+    }
+  ],
+  "session_id": "syn-power-006",
+  "why": "speakerless-turn 맥락에서 UPDATE와 DECISION의 독립 paired correctness를 잽니다."
+}

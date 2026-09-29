@@ -1,0 +1,79 @@
+<title>APP-736 실시간 lane 재구성</title>
+<style>
+  :root { --bg:#f6f5f1; --panel:#fffefb; --line:#d8d4c8; --text:#1d1c18; --muted:#5d5a50; --ok:#1f7a4d; --bad:#a63d2f; --warn:#8a6412; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { color-scheme:dark; --bg:#17170f; --panel:#201f18; --line:#3a382e; --text:#ece9df; --muted:#a8a495; --ok:#5fc08e; --bad:#e58473; --warn:#d9b25a; } }
+  :root[data-theme="dark"] { color-scheme:dark; --bg:#17170f; --panel:#201f18; --line:#3a382e; --text:#ece9df; --muted:#a8a495; --ok:#5fc08e; --bad:#e58473; --warn:#d9b25a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 system-ui,"Apple SD Gothic Neo","Noto Sans KR",sans-serif; }
+  main { width:min(920px,calc(100% - 32px)); margin:0 auto; padding-block:40px 64px; }
+  h1 { font-size:clamp(26px,5vw,40px); line-height:1.15; margin:0 0 12px; letter-spacing:-.02em; text-wrap:balance; }
+  .meta { color:var(--muted); font-size:14px; margin:0; }
+  .lead { color:var(--muted); font-size:17px; max-width:66ch; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:18px 20px; margin-top:18px; }
+  h2 { margin:0 0 10px; font-size:17px; text-wrap:balance; }
+  .scroll { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  th, td { text-align:left; padding:8px 10px; border-top:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; }
+  .ok { color:var(--ok); font-weight:700; } .bad { color:var(--bad); font-weight:700; } .warn { color:var(--warn); font-weight:700; }
+  code { font-family:ui-monospace,monospace; font-size:.9em; }
+  ul { margin:0; padding-left:20px; } li+li { margin-top:6px; }
+  pre.mermaid { margin:0; background:transparent; }
+</style>
+<main>
+  <p class="meta">APP-736 · heymoa-ai · 부모 APP-600 으로 squash · 2026-09-29</p>
+  <h1>실시간 lane 을 스트림 소비와 시도 로그로 다시 세웠다</h1>
+  <p class="lead">전사를 1 초 폴링으로 끌어오고, 실패한 배치는 워터마크만 넘겨 다시 돌 길이 없던 실시간 lane 을 바닥부터 다시 세웠다. 전사는 Valkey Stream 으로 받고, 시도는 STARTED·PROCESSED·FAILED 세 줄의 로그로 남기며, 실패한 구간은 대기 칸에서 backoff 뒤 다시 든다. 명제 과잉 생성은 답변 규칙과 Jev 필터로 거른다.</p>
+
+  <section>
+    <h2>한 배치가 지나가는 길</h2>
+    <div class="scroll"><pre class="mermaid">
+flowchart LR
+  A[서버가 확정 전사 발행<br/>heymoa:live:노트] --> B[tick 이 노트를 깨움]
+  B --> C[배치 게이트 150토큰·30초]
+  C --> D[cycle: 스냅숏 → 분류 LLM 1회]
+  D --> E[답변 규칙 · Jev 필터]
+  E --> F[서버 apply 1회]
+  F -->|성공| G[PROCESSED · ack]
+  F -->|실패| H[ack 안 함 → 다음 tick 이 다시 듦]
+  H -->|배달 상한| I[FAILED · 대기 칸]
+  I -->|backoff 뒤 relay| A
+  G -.-> J[색인 작업 5초 주기<br/>끝난 회의 명제 · 임베딩]
+    </pre></div>
+  </section>
+
+  <section>
+    <h2>완료 기준</h2>
+    <div class="scroll"><table>
+      <tr><th>기준</th><th>결과</th><th>판정</th></tr>
+      <tr><td>실제 회의 12 세션 재생에서 사람이 보는 명제 40% 이상 감소</td><td>747 → 437(−42%), 회의별 12–0. 같은 종류 비슷한 쌍 41 → 17</td><td class="ok">통과</td></tr>
+      <tr><td>g8 골든 셋에서 살릴 것 손실 10% 아래</td><td>종류별 기준(kindwise5)으로 바꾼 뒤 lane 재생으로 다시 재지 않음. 이전 물음에서 Jev 필터가 진짜 결정·할 일 약 3 분의 1 을 버렸음</td><td class="warn">미판정</td></tr>
+      <tr><td>cycle 당 LLM 호출 1</td><td>재생에서 1.79 → 1.00</td><td class="ok">통과</td></tr>
+      <tr><td>g8 관계 커버리지 55% 이상</td><td>Jev 관계 키 버그를 고친 뒤 재측정(after-r7 3 회차)이 도는 중</td><td class="warn">미판정</td></tr>
+      <tr><td>Jev 를 끊어도 lane 이 멈추지 않고, 포기한 구간이 재처리로 PROCESSED</td><td>짝 검사 시나리오(Jev 끊김 · 배달 상한 → FAILED → relay → PROCESSED)</td><td class="ok">통과</td></tr>
+      <tr><td>재생 4,000 cycle 에서 p95 ≤ 15 초, 15 초 초과 ≤ 1%</td><td>이 기록에서 확정 수치를 대지 못함</td><td class="warn">미판정</td></tr>
+      <tr><td>검사 넷과 짝 검사 통과</td><td>ruff · mypy · lint-imports · 단위 2,786 · 통합 327 · 짝 28(서버 <code>dev-8f0d8634</code>)</td><td class="ok">통과</td></tr>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>무엇이 바뀌었나</h2>
+    <ul>
+      <li>피드 루프와 마감 재생(<code>deadlines.py</code>·<code>attempt.py</code>·<code>feed.py</code>)을 지웠다. 마감은 호출 timeout 뿐이고 쓰기 도중 죽이지 않는다.</li>
+      <li>마이그레이션 <code>0018</code> 하나가 시도 상태를 셋으로 접고, 진행 중 회의의 실패 구간만 대기 칸으로 옮기며, 옛 피드가 못 받은 끝난 회의를 색인 대기열로 넘긴다.</li>
+      <li>앞 맥락은 저장한 전사 줄에서 읽고, 명제 색인은 새로 들거나 고친 명제만 upsert 한다.</li>
+      <li>임베딩과 끝난 회의 색인은 cycle 밖 5 초 주기 작업으로 옮겼다. 인증 실패는 재기동까지 다시 묻지 않는다.</li>
+      <li>Jev 필터 물음은 종류마다 「이 팀의 것인가」로 가른다. 인사이트는 수업·멘토링 지식도 받는다(사용자 결정).</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>남은 것</h2>
+    <ul>
+      <li>서버 쪽 스트림 발행·관계 이력·「적용 0」은 임시 브랜치 위에 맞췄다. 본 구현과 이관은 APP-737.</li>
+      <li>검증 <code>if</code> 정리와 분류 프롬프트 문장 측정은 다음 이슈에서 한다.</li>
+      <li>교차 리뷰 11 회차에서 수렴(P1·P2 0). P3 로 Jev HTTP 클라이언트 수명 하나가 남았다.</li>
+      <li>APP-737 이 이 이슈를 선행으로 걸고 있어 Linear 이슈 삭제는 부모가 dev 로 갈 때로 미룬다.</li>
+    </ul>
+  </section>
+</main>

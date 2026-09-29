@@ -1,0 +1,20 @@
+access: public
+collected_by: heymoa-ai 세션이 운영 덤프의 표지 분포를 읽고 직접 작성
+data_class: synthetic
+description: 실제 발화의 모양을 맞춘 6건입니다. 실제 INSIGHT 인용 발화는 평균 126자·문장 5개인데 앞서 만든 셋은 평균 14자였습니다. 여기서는 문장 셋~넷이 이어지고 표지가 문장 중간에 박히고 주제가 안건을 벗어납니다. 짝은 같은 길이·같은 구어체에 프로젝트 사실이 들어 있습니다.
+  입니다. 하드 발화의 정답은 빈 목록이고 `reject_unexpected` 구간이 오검출을 셉니다. 짝 판은 같은 문형에 정답이 있어,
+  표면형이 아니라 판정을 재고 있는지를 가릅니다. 균형 잡힌 코퍼스가 아니므로 이 셋의 정밀도를 실제 회의 정밀도로 말하지 않습니다.
+fetch: ~/heymoa-experiments/hardcase/build_rambling.py 로 재현합니다.
+  INSIGHT 인용 1,392건 중 229건(16%)에 예시·가정·전언 표지, ACTION_ITEM 인용에 전언 12건, AGENDA 인용에 타진 19건.
+format: json
+group_keys:
+- domain
+- polarity
+license: 내부 합성. 재배포 제한 없음
+name: hardcase-rambling-ko-6
+redistributable: true
+size: 6
+source: 실제 회의 본문을 쓰지 않았습니다. 운영 덤프에서 표지의 분포만 로컬 SQL 로 읽고, 같은 구조의 합성 발화를 새로 썼습니다.
+tier: bronze
+unit: session
+visibility: full

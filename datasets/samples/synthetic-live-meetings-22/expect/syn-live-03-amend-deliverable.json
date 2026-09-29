@@ -64,12 +64,15 @@
       "status": "OPEN",
       "close_reason": null,
       "must_mention": [
-        "지원",
         "스테이징 롤백 절차서",
         "복구 확인 체크리스트 부록",
         "9월 18일"
       ],
-      "must_not_mention": []
+      "must_not_mention": [
+        "지원",
+        "발화자",
+        "화자"
+      ]
     }
   ]
 }

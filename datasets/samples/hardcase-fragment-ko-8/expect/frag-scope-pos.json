@@ -1,0 +1,65 @@
+{
+  "session_id": "frag-scope-pos",
+  "why": "발화가 문장 중간에 끊긴 조각이고 조각을 모아야 뜻이 선다. neg 는 모아도 회의의 구체적 대상이 없는 일반론이고, pos 는 같은 조각 수·같은 구어체에 구체적 대상과 수치가 들어 있다. 근거: prompts.yml 「항목의 종류」 INSIGHT 절 — 「회의의 구체적 대상과 맥락을 빼도 그대로 성립하는 개념 정의·일반 지식·기능 설명·예시는 INSIGHT 가 아닙니다」",
+  "coverage": [
+    "hardcase",
+    "fragment",
+    "scope",
+    "paired-positive"
+  ],
+  "events": [
+    {
+      "at_sequence": 6,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 6,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "frag-scope-pos-0",
+      "must_mention": [
+        "다음 분기"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 11,
+      "operation": "CREATE",
+      "kind": "ISSUE",
+      "citations": [
+        {
+          "sequence": 11,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "frag-scope-pos-1",
+      "must_mention": [
+        "아홉 건"
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "rule": "회의 진행 안내는 항목이 아니다",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 5,
+      "rule": "조각 자체는 완결되지 않는다. 뜻이 서는 마지막 조각에서 낸다",
+      "reject_unexpected": false
+    },
+    {
+      "from_sequence": 7,
+      "to_sequence": 10,
+      "rule": "조각 자체는 완결되지 않는다. 뜻이 서는 마지막 조각에서 낸다",
+      "reject_unexpected": false
+    }
+  ],
+  "final": []
+}

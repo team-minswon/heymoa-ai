@@ -8,7 +8,7 @@ from heymoa.infrastructure.persistence.live.rows import (
     LiveContextAttemptRecord,
     LiveContextProgressRecord,
 )
-from heymoa.infrastructure.persistence.live.transitions import to_progress
+from heymoa.infrastructure.persistence.live.statements import to_progress
 
 __all__ = ["PgMeetingAnalysisProgress"]
 
@@ -28,6 +28,7 @@ class PgMeetingAnalysisProgress:
                 attempt.from_sequence,
                 attempt.to_sequence,
                 attempt.status,
+                attempt.next_attempt_at,
             )
             .outerjoin(attempt, attempt.note_id == progress.note_id)
             .where(progress.note_id == str(note_id))
@@ -39,8 +40,10 @@ class PgMeetingAnalysisProgress:
         return AnalysisProgress(
             to_progress(rows[0][0]),
             tuple(
-                AnalysisAttempt(parse_tsid(key), note_id, start, end, AttemptStatus(status))
-                for _, key, start, end, status in rows
+                AnalysisAttempt(
+                    parse_tsid(key), note_id, start, end, AttemptStatus(status), next_attempt_at
+                )
+                for _, key, start, end, status, next_attempt_at in rows
                 if key is not None
             ),
         )

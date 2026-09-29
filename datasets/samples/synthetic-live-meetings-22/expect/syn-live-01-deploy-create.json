@@ -88,11 +88,14 @@
       "status": "OPEN",
       "close_reason": null,
       "must_mention": [
-        "지원",
         "스테이징용 롤백 스크립트",
         "9월 18일 오후 2시"
       ],
-      "must_not_mention": []
+      "must_not_mention": [
+        "지원",
+        "발화자",
+        "화자"
+      ]
     },
     {
       "proposal_id": "0000000010003",

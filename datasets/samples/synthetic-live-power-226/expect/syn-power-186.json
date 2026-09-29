@@ -1,0 +1,75 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "decision",
+    "retract",
+    "speakerless-turn",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "보안 점검 대응 시간",
+        "표본 재검사",
+        "10월 19일"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000186"
+    },
+    {
+      "at_sequence": 22,
+      "citations": [
+        {
+          "role": "RETRACTS",
+          "sequence": 22
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "보안 점검 대응 시간",
+        "표본 재검사",
+        "10월 19일"
+      ],
+      "must_not_mention": [],
+      "operation": "RETRACT",
+      "proposal_id": "0000000000186"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RETRACTED",
+      "kind": "DECISION",
+      "must_mention": [
+        "보안 점검 대응 시간",
+        "표본 재검사",
+        "10월 19일"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000186",
+      "status": "CLOSED"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
+      "to_sequence": 22
+    }
+  ],
+  "session_id": "syn-power-186",
+  "why": "speakerless-turn 맥락에서 RETRACT와 DECISION의 독립 paired correctness를 잽니다."
+}

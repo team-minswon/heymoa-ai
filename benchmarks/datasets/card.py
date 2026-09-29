@@ -10,7 +10,22 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
-__all__ = ["CardNotFoundError", "DatasetCard", "Format", "Visibility", "load_card"]
+__all__ = [
+    "CardNotFoundError",
+    "DataClass",
+    "DatasetCard",
+    "Format",
+    "Visibility",
+    "load_card",
+]
+
+
+class DataClass(StrEnum):
+    """외부 model 전송 가능성을 판단하는 card 정본 분류입니다."""
+
+    SYNTHETIC = "synthetic"
+    DEIDENTIFIED = "deidentified"
+    MEETING_BODY = "meeting_body"
 
 
 class Visibility(StrEnum):
@@ -66,6 +81,10 @@ class DatasetCard(BaseModel):
     license: str
     source: str
     collected_by: str
+    data_class: DataClass | None = None
+    """명시하지 않은 데이터는 synthetic으로 추정하지 않고 외부 전송을 막습니다."""
+    group_keys: tuple[str, ...] = ()
+    """같은 원천에서 파생한 case를 가르는 index 열입니다. card가 정본 열 이름을 고정합니다."""
     description: str = ""
 
 

@@ -1,24 +1,19 @@
-"""한 tick 이 회의들을 어디까지 끌고 갔나를 판정합니다.
+"""한 tick 이 회의들을 어디까지 끌고 갔나를 판정하는 자리입니다.
 
-250줄을 넘지만 나누지 않습니다. 회의를 어떻게 띄우나(fan-out·상한), 어디서 멈추나(lane 판정),
-그 멈춤을 어떻게 알리나(로그 접기)가 함께 바뀌어서, 가르면 「왜 이번 tick 에 안 돌았나」를
-파일 셋에서 맞춰야 합니다. 셋 중 하나가 자기 이유로 바뀌기 시작하면 그때 가릅니다.
+250줄을 넘지만 나누지 않습니다. 회의를 몇 개씩 어떻게 띄우나(fan-out·상한·잠그기 전 거르기),
+한 회의가 어디서 멈추나(lane 판정), 그 멈춤을 어떻게 알리나(로그 접기)가 함께 바뀌어서, 가르면
+「왜 이번 tick 에 안 돌았나」를 파일 셋에서 맞춰야 합니다.
 """
 
 import logging
 import time
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 
 import anyio
 
-from heymoa.application.dto.live.dispatch import (
-    LiveNoteState,
-    LiveProgress,
-    PreparedAttempt,
-)
-from heymoa.application.dto.live.segments import SegmentPage
+from heymoa.application.dto.live.dispatch import Attempt, LiveNoteState, LiveProgress
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.deleted_notes import DeletedNotes
 from heymoa.application.interfaces.live.classifier import ContextClassifier
@@ -28,26 +23,24 @@ from heymoa.application.interfaces.live.errors import (
     LiveRetryableError,
     LiveSnapshotStoppedError,
 )
+from heymoa.application.interfaces.live.judge import PropositionJudge
 from heymoa.application.interfaces.live.payloads import ApplyRequestWriter
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.live.source import LiveSource
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.interfaces.locking import SingleFlight
+from heymoa.application.interfaces.proposal_index import ProposalIndex
 from heymoa.application.interfaces.transcript_units import TranscriptUnits
+from heymoa.application.policies.judgement import JudgementPolicy
 from heymoa.application.policies.live_batching import WaitingTail, select_batch
-from heymoa.application.policies.runtime import LiveLanePolicy
-from heymoa.application.services.live_dispatch.attempt import ExpectedSnapshot, PendingAttempt
-from heymoa.application.services.live_dispatch.deadlines import (
-    Deadline,
-    plain_deadline,
-    shielded_deadline,
-)
+from heymoa.application.policies.runtime import BatchGatePolicy, LiveLanePolicy
+from heymoa.application.services.live_dispatch.cycle import AttemptExecutor
 from heymoa.application.services.live_dispatch.discovery import (
     DiscoveredNote,
     discover_notes,
 )
-from heymoa.application.services.live_dispatch.execution import AttemptExecutor
+from heymoa.application.services.live_dispatch.intake import Intake, NoteIntake
 from heymoa.application.services.live_dispatch.outcomes import lane_status_for
 from heymoa.application.services.live_dispatch.reports import (
     DispatchExecutionReport,
@@ -56,16 +49,18 @@ from heymoa.application.services.live_dispatch.reports import (
     DispatchTimings,
 )
 from heymoa.application.services.live_dispatch.validation import (
+    ExpectedSnapshot,
     validate_page,
     validate_stored_boundary,
 )
+from heymoa.application.services.relations.stage import RelationStage
 from heymoa.application.services.repeated_failures import (
     RepeatedFailureLog,
     level_by_transience,
 )
 from heymoa.application.services.task_groups import unwrap_error
 from heymoa.domain.value_objects.live_batching import BatchGate
-from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
+from heymoa.domain.value_objects.live_dispatch import LaneStatus, delivery_phase
 
 __all__ = ["LiveDispatchService"]
 
@@ -73,9 +68,46 @@ logger = logging.getLogger(__name__)
 
 _NO_STATE = LiveNoteState(None, None)
 
+_LANE_BLOCKING = (LiveSnapshotStoppedError, LiveAuthError, LiveContractError, ValueError)
+"""전사를 읽다 만나면 lane 을 세우는 실패입니다. 다시 읽어도 같은 답이 옵니다."""
+
+
+class _FoldedLog:
+    """목록 실패를 처음과 유형이 바뀔 때만 냅니다. 회복(`error=None`)이 접기를 풉니다.
+
+    1초마다 도는 루프라 접지 않으면 하루 86,400줄입니다.
+    """
+
+    def __init__(self) -> None:
+        self._repeated: str | None = None
+
+    def __call__(self, message: str, error: Exception | None) -> None:
+        if error is None:
+            self._repeated = None
+            return
+        error_type = type(error).__name__
+        if self._repeated == error_type:
+            return
+        self._repeated = error_type
+        # retryable 은 격리되고 다음 tick 에 회복됩니다. server 배포 창마다 나는 것을
+        # ERROR 로 두면 배포가 곧 경보입니다 (APP-620).
+        level = logging.WARNING if isinstance(error, LiveRetryableError) else logging.ERROR
+        logger.log(level, "%s: error_type=%s", message, error_type)
+
+
+@dataclass(frozen=True, slots=True)
+class _Dependencies:
+    source: LiveSource
+    repository: LiveProgressRepository
+    tokenizer: TokenCodec
+    running: SingleFlight
+    token_threshold: int
+    time_threshold: timedelta
+
 
 class LiveDispatchService:
-    """discovery → 잠그기 전 거르기 → 잠금 → 미해결 attempt 재개 또는 새 batch 의 순서를 갖습니다."""
+    """한 tick 의 순서를 갖습니다 — discovery → 잠그기 전 거르기 → 잠금 → 열린 시도 회수 →
+    전사 읽기 → batch 게이트 → 스냅샷 → 분류 → apply 한 줄입니다."""
 
     def __init__(
         self,
@@ -87,28 +119,35 @@ class LiveDispatchService:
         tokenizer: TokenCodec,
         running: SingleFlight,
         units: TranscriptUnits,
+        index: ProposalIndex,
         *,
+        judge: PropositionJudge | None = None,
+        judgement: JudgementPolicy,
         deleted_notes: DeletedNotes,
         clock: Callable[[], datetime] | None = None,
         monotonic: Callable[[], float] = time.perf_counter,
         run_key_factory: Callable[[], Tsid] = new_tsid,
-        deadline: Deadline = plain_deadline,
-        reconciliation_deadline: Deadline = shielded_deadline,
         enabled: bool = True,
         lane: LiveLanePolicy,
+        gate: BatchGatePolicy,
         max_concurrency: int,
+        context_lines: int,
+        relations: RelationStage | None = None,
     ) -> None:
-        self._source = source
+        self._deps = _Dependencies(
+            source,
+            repository,
+            tokenizer,
+            running,
+            gate.token_threshold,
+            timedelta(seconds=gate.time_threshold_seconds),
+        )
         self._deleted = deleted_notes
-        self._repository = repository
-        self._tokenizer = tokenizer
-        self._running = running
-        self._token_threshold = lane.token_threshold
-        self._time_threshold = timedelta(seconds=lane.time_threshold_seconds)
         self._clock = clock or (lambda: datetime.now(UTC))
         self._monotonic = monotonic
         self._new_run_key = run_key_factory
         self._enabled = enabled
+        self._lane_limit = lane.delivery_limit
         self._limiter = anyio.CapacityLimiter(max_concurrency)
         # 1초마다 도는 루프라 접지 않으면 회의 하나가 하루 86,400줄을 냅니다.
         self._isolated = RepeatedFailureLog(
@@ -117,34 +156,42 @@ class LiveDispatchService:
             level_of=level_by_transience,
             monotonic=monotonic,
         )
-        self._repeated_discovery: str | None = None
+        self._discovery_log = _FoldedLog()
         self._repeated_states: str | None = None
-        # 인스턴스마다 따로 기억합니다. 다른 인스턴스가 그 꼬리를 처리하면 watermark 가
+        # 인스턴스마다 따로 기억합니다. 다른 인스턴스가 그 꼬리를 처리하면 워터마크가
         # 올라 기억과 안 맞고, 그때는 다시 읽습니다.
         self._waiting: dict[Tsid, WaitingTail] = {}
+        self._intake = NoteIntake(source, repository, lane, self._clock)
         self._executor = AttemptExecutor(
             runs,
             classifier,
             writer,
             repository,
             units,
+            index,
+            judge,
+            judgement,
             self._clock,
-            deadline,
-            reconciliation_deadline,
             monotonic,
             lane,
+            relations,
+            context_lines,
         )
 
     async def resume_auth_blocked(self) -> int:
         """기동 때 한 번. 자격 증명이 고쳐졌다는 신호가 재기동입니다."""
         if not self._enabled:
             return 0
-        return len(await self._repository.resume_auth_blocked())
+        return len(await self._deps.repository.resume_auth_blocked())
 
     async def tick(self) -> DispatchTickReport:
         if not self._enabled:
             return DispatchTickReport()
-        discovered = await discover_notes(self._source, self._repository, self._log_discovery)
+        discovered = await discover_notes(
+            self._deps.source,
+            self._deps.repository,
+            self._discovery_log,
+        )
         if discovered is None:
             return DispatchTickReport(discovery_blocked=True)
         candidates = discovered.notes
@@ -167,9 +214,8 @@ class LiveDispatchService:
                     )
         except BaseExceptionGroup as group_error:
             raise unwrap_error(group_error) from None
-        # task group 이 자식의 취소를 삼킵니다. 바깥이 실제로 취소된 것과 구분이 안 돼서
-        # 그렇습니다. 진짜 취소는 위에서 이미 올라갔고, 여기 남는 것은 모델 호출이 취소된
-        # 판입니다 — 그것을 retry 로 바꾸지 않는 것이 이 lane 의 약속입니다.
+        # **task group 이 자식의 취소를 삼킵니다.** 진짜 취소는 위에서 이미 올라갔고, 여기
+        # 남는 것은 모델 호출이 취소된 판입니다 — 그것을 실패로 바꾸지 않는 것이 이 lane 의 약속입니다.
         if cancelled:
             raise cancelled[0]
         return DispatchTickReport(
@@ -185,14 +231,10 @@ class LiveDispatchService:
         reports: list[DispatchNoteReport | None],
         cancelled: list[BaseException],
     ) -> None:
-        """회의 하나를 끝까지 봅니다. 실패는 여기서 멈춥니다.
+        """회의 하나를 끝까지 봅니다. **실패는 여기서 멈춥니다.**
 
-        deadline 이 회의 단위라 직렬로 돌면 뒤쪽 회의가 앞쪽 호출 시간만큼 늦게 시작합니다 —
-        실시간 lane 에서는 그것이 곧 품질입니다.
-
-        `asyncio.gather` 가 아니라 anyio task group 입니다. 앞엣것은 자식을 raw Task 로
-        띄워서 checkpoint 의 shield 가 안 듣습니다 — 바깥이 취소되면 원장 기록이 중간에
-        끊깁니다. 취소는 여기서 삼키지 않고 그대로 올라갑니다(`Exception` 만 잡습니다).
+        회의마다 task 하나라 뒤쪽 회의가 앞쪽 호출 시간만큼 늦게 시작하지 않습니다.
+        취소는 여기서 삼키지 않고 그대로 올라갑니다(`Exception` 만 잡습니다).
         """
         timings = DispatchTimings()
         try:
@@ -200,11 +242,10 @@ class LiveDispatchService:
             if idle is not None:
                 report = idle
             else:
-                # lock 을 잡기 전에 줄을 섭니다. 안쪽에서 세면 연결을 쥔 채 기다립니다.
-                # 기다린 시간은 total_ms 에 안 넣습니다 — 그 회의가 쓴 시간이 아닙니다.
+                # **lock 을 잡기 전에 줄을 섭니다.** 안쪽에서 세면 연결을 쥔 채 기다립니다.
                 async with self._limiter:
                     with timings.measure("total_ms", self._monotonic):
-                        async with self._running.claim(str(candidate.note_id)) as claimed:
+                        async with self._deps.running.claim(str(candidate.note_id)) as claimed:
                             if claimed:
                                 report = await self._tick_note(candidate, timings)
                             else:
@@ -234,7 +275,7 @@ class LiveDispatchService:
         한꺼번에 읽다 실패한 것으로 tick 을 끝내면 한 회의의 나쁜 행이 모든 회의를 멈춥니다.
         """
         try:
-            states = await self._repository.load_states(
+            states = await self._deps.repository.load_states(
                 [candidate.note_id for candidate in candidates]
             )
         except Exception as error:  # noqa: BLE001
@@ -253,69 +294,29 @@ class LiveDispatchService:
     ) -> DispatchNoteReport | None:
         """할 일이 없는 회의면 그 보고를, 잠그고 볼 일이 있으면 `None` 을 돌려줍니다.
 
-        잠그기 전과 잠근 뒤(`_tick_note`)가 같이 씁니다.
-
         잠그기 전에 읽은 상태라 낡았을 수 있습니다. 낡은 쪽은 할 일을 덜 걸러서 잠근 쪽이 다시
-        봅니다 — watermark 는 오르기만 하고, 끝난 회의는 되살아나지 않습니다.
+        봅니다 — 워터마크는 오르기만 하고, 끝난 회의는 되살아나지 않습니다.
+
+        **재처리는 거르지 않습니다.** 열린 시도와 다시 들 때가 된 대기 칸이 있는 회의는 잠급니다.
+        거르면 결과를 모르는 시도가 안 닫히고 실패한 구간이 영영 다시 안 듭니다. 대기 칸을 얼마나
+        자주 보나는 대기 칸의 다음 확인 시각이 정합니다.
         """
         progress = state.progress
         if progress is not None and progress.lane_status is not LaneStatus.ACTIVE:
             return DispatchNoteReport(candidate.note_id, lane_status=progress.lane_status)
         if (
             state.attempt is not None
+            or state.waiting_due
             or _discovery_error(candidate, progress) is not None
             or _ended_but_listed_open(candidate, progress)
+            or self._reads_new(candidate, progress)
         ):
             return None
-        if self._is_complete(progress) or self._nothing_new(candidate, progress):
-            return DispatchNoteReport(candidate.note_id)
-        return None
+        return DispatchNoteReport(candidate.note_id)
 
-    def _log_discovery(self, message: str, error: Exception | None) -> None:
-        """discovery 실패도 같은 규칙으로 접습니다. 회복은 `candidates` 가 알려줍니다.
-
-        여기서 tick 성공만 보고 접기를 풀면 안 됩니다. retryable 실패는 빈 목록으로
-        바뀌어 tick 이 정상 종료하므로, 그것을 회복으로 읽으면 접기가 매번 풀립니다.
-        """
-        if error is None:
-            self._repeated_discovery = None
-            return
-        error_type = type(error).__name__
-        if self._repeated_discovery == error_type:
-            return
-        self._repeated_discovery = error_type
-        # retryable 은 격리되고 다음 tick 에 회복됩니다. server 배포 창마다 나는 것을
-        # ERROR 로 두면 배포가 곧 경보입니다.
-        level = logging.WARNING if isinstance(error, LiveRetryableError) else logging.ERROR
-        logger.log(level, "%s: error_type=%s", message, error_type)
-
-    async def _tick_note(
-        self, candidate: DiscoveredNote, timings: DispatchTimings
-    ) -> DispatchNoteReport:
-        # 한 번에 읽습니다. 따로 부르면 활성 회의 수만큼 왕복이 두 배가 되고,
-        # 1초 폴링이라 그 배수가 그대로 부하입니다.
-        state = await self._repository.load_state(candidate.note_id)
-        idle = self._idle_report(candidate, state)
-        if idle is not None:
-            return idle
-        progress = state.progress
-        error = _discovery_error(candidate, progress)
-        if error is not None:
-            await self._block_lane(candidate.note_id, LaneStatus.BLOCKED_CONTRACT, error)
-            return DispatchNoteReport(candidate.note_id, lane_status=LaneStatus.BLOCKED_CONTRACT)
-        if progress is not None and progress.boundary_sequence is not None:
-            if _ended_but_listed_open(candidate, progress):
-                # 잠금 밖에서 읽은 낡은 목록인지 server 회귀인지 정본으로 가립니다.
-                checked = await self._fetch_segments(candidate.note_id, progress, timings)
-                if isinstance(checked, DispatchNoteReport):
-                    return checked
-            candidate = DiscoveredNote(candidate.note_id, None)
-            idle = self._idle_report(candidate, state)
-            if idle is not None:
-                return idle
-        if state.attempt is not None:
-            return await self._resume_attempt(state.attempt, progress, timings)
-        return await self._start_attempt(candidate, progress, timings)
+    def _reads_new(self, candidate: DiscoveredNote, progress: LiveProgress | None) -> bool:
+        """이번 tick 에 새 전사를 읽을 까닭이 있나입니다."""
+        return not (self._is_complete(progress) or self._nothing_new(candidate, progress))
 
     def _nothing_new(self, candidate: DiscoveredNote, progress: LiveProgress | None) -> bool:
         discovery = candidate.discovery
@@ -332,110 +333,122 @@ class LiveDispatchService:
             watermark, discovery.max_sequence, self._clock()
         )
 
-    async def _resume_attempt(
-        self,
-        attempt: PreparedAttempt,
-        progress: LiveProgress | None,
-        timings: DispatchTimings,
+    async def _tick_note(
+        self, candidate: DiscoveredNote, timings: DispatchTimings
     ) -> DispatchNoteReport:
-        if attempt.status in (AttemptStatus.PREPARED, AttemptStatus.UNKNOWN_APPLY_RESULT):
-            outcome = await self._executor.recover_attempt(attempt, timings)
-        else:
-            pending = PendingAttempt.from_retry(attempt)
-            expected = ExpectedSnapshot(
-                boundary_sequence=progress.boundary_sequence if progress else None,
-                minimum_max_sequence=attempt.to_sequence,
-            )
-            outcome = await self._executor.execute_attempt(pending, expected, timings)
-        return _attempt_report(attempt, outcome)
+        # 한 번에 읽습니다. 따로 부르면 활성 회의 수만큼 왕복이 두 배가 됩니다.
+        state = await self._deps.repository.load_state(candidate.note_id)
+        progress = state.progress
+        if progress is not None and progress.lane_status is not LaneStatus.ACTIVE:
+            return DispatchNoteReport(candidate.note_id, lane_status=progress.lane_status)
+        error = _discovery_error(candidate, progress)
+        if error is not None:
+            await self._block_lane(candidate.note_id, LaneStatus.BLOCKED_CONTRACT, error)
+            return DispatchNoteReport(candidate.note_id, lane_status=LaneStatus.BLOCKED_CONTRACT)
+        if _ended_but_listed_open(candidate, progress):
+            checked = await self._confirm_ended(candidate.note_id, progress, timings)
+            if checked is not None:
+                return checked
+            candidate = DiscoveredNote(candidate.note_id, None)
+        if state.attempt is not None:
+            outcome = await self._executor.recover_attempt(state.attempt, timings)
+            return _note_report(state.attempt, None, outcome)
+        return await self._start_attempt(
+            candidate, progress or LiveProgress(candidate.note_id, 0, None), timings
+        )
 
     async def _start_attempt(
-        self,
-        candidate: DiscoveredNote,
-        progress: LiveProgress | None,
-        timings: DispatchTimings,
+        self, candidate: DiscoveredNote, progress: LiveProgress, timings: DispatchTimings
     ) -> DispatchNoteReport:
         note_id = candidate.note_id
+        read_new = self._reads_new(candidate, progress)
         self._waiting.pop(note_id, None)
-        loaded = await self._load_page(note_id, progress, timings)
-        if isinstance(loaded, DispatchNoteReport):
-            return loaded
-        progress, page = loaded
+        taken = await self._take(note_id, progress, timings, read_new=read_new)
+        if isinstance(taken, DispatchNoteReport):
+            return taken
+        progress, intake = taken
+        if intake is None:
+            return DispatchNoteReport(note_id)
+        page = intake.page
         try:
             now = self._clock()
             selection = select_batch(
                 page,
                 now=now,
-                tokenizer=self._tokenizer,
-                token_threshold=self._token_threshold,
-                time_threshold=self._time_threshold,
+                tokenizer=self._deps.tokenizer,
+                token_threshold=self._deps.token_threshold,
+                time_threshold=self._deps.time_threshold,
             )
         except ValueError as error:
             await self._block_lane(note_id, LaneStatus.BLOCKED_CONTRACT, error)
             return DispatchNoteReport(note_id, lane_status=LaneStatus.BLOCKED_CONTRACT)
         if selection is None:
-            if candidate.discovery is not None and page.segments:
+            if candidate.discovery is not None and page.segments and not intake.reprocess:
                 self._waiting[note_id] = WaitingTail.after(
                     page,
                     progress.watermark_sequence,
                     candidate.discovery.max_sequence,
-                    self._time_threshold,
+                    self._deps.time_threshold,
                 )
             return DispatchNoteReport(note_id)
         timings.batch_wait_ms = max(
             0,
             round((now - selection.segments[0].finalized_at).total_seconds() * 1000),
         )
-        pending = PendingAttempt(
+        from_sequence = selection.segments[0].sequence
+        attempt = Attempt(
             self._new_run_key(),
             note_id,
-            selection.segments[0].sequence,
+            from_sequence,
             selection.segments[-1].sequence,
+            delivery_count=await self._deps.repository.count_deliveries(note_id, from_sequence) + 1,
         )
-        minimum = page.segments[-1].sequence if page.segments else pending.to_sequence
+        minimum = page.segments[-1].sequence if page.segments else attempt.to_sequence
         expected = ExpectedSnapshot(progress.boundary_sequence, minimum)
-        outcome = await self._executor.execute_attempt(pending, expected, timings)
-        return _attempt_report(pending, outcome, selection.gate)
+        outcome = await self._executor.execute_attempt(attempt, expected, timings)
+        return replace(
+            _note_report(attempt, selection.gate, outcome),
+            delivery=delivery_phase(attempt.delivery_count, self._lane_limit),
+        )
 
-    async def _load_page(
-        self,
-        note_id: Tsid,
-        progress: LiveProgress | None,
-        timings: DispatchTimings,
-    ) -> tuple[LiveProgress, SegmentPage] | DispatchNoteReport:
-        progress = progress or LiveProgress(note_id, 0, None)
-        page = await self._fetch_segments(note_id, progress, timings)
-        if isinstance(page, DispatchNoteReport):
-            return page
-        if progress.boundary_sequence is None and page.boundary_sequence is not None:
-            saved = await self._executor.save_boundary(note_id, page.boundary_sequence)
-            if not saved:
-                return DispatchNoteReport(note_id, error_type="CYCLE_TIMEOUT")
-            progress = LiveProgress(
-                note_id,
-                progress.watermark_sequence,
-                page.boundary_sequence,
-                progress.lane_status,
-                progress.lane_failure,
-            )
-        return progress, page
-
-    async def _fetch_segments(
-        self, note_id: Tsid, progress: LiveProgress, timings: DispatchTimings
-    ) -> SegmentPage | DispatchNoteReport:
+    async def _take(
+        self, note_id: Tsid, progress: LiveProgress, timings: DispatchTimings, *, read_new: bool
+    ) -> tuple[LiveProgress, Intake | None] | DispatchNoteReport:
+        """이번 tick 에 들 전사를 가져옵니다. 계약 위반이면 lane 을 세웁니다."""
         try:
             with timings.measure("segments_fetch_ms", self._monotonic):
-                page = await self._source.load_segments(
+                intake = await self._intake.take(note_id, progress, read_new=read_new)
+            if intake is None:
+                return progress, None
+            if not intake.reprocess:
+                validate_page(note_id, intake.page, progress)
+            if progress.boundary_sequence is None and intake.page.boundary_sequence is not None:
+                progress = await self._executor.save_boundary(
+                    note_id, intake.page.boundary_sequence
+                )
+            return progress, intake
+        except LiveRetryableError as error:
+            return DispatchNoteReport(note_id, error_type=type(error).__name__)
+        except _LANE_BLOCKING as error:
+            return await self._block_lane_report(note_id, lane_status_for(error), error)
+
+    async def _confirm_ended(
+        self, note_id: Tsid, progress: LiveProgress | None, timings: DispatchTimings
+    ) -> DispatchNoteReport | None:
+        """경계를 저장했는데 목록은 안 끝났다고 합니다. 잠금 밖에서 읽은 낡은 목록인지 서버 회귀인지
+        정본 `/transcript` 로 가립니다. 정본도 안 끝났다고 하면 계약 위반이라 lane 을 세웁니다."""
+        progress = progress or LiveProgress(note_id, 0, None)
+        try:
+            with timings.measure("segments_fetch_ms", self._monotonic):
+                page = await self._deps.source.load_segments(
                     note_id, after_sequence=progress.watermark_sequence
                 )
             validate_page(note_id, page, progress)
-            return page
         except LiveRetryableError as error:
             return DispatchNoteReport(note_id, error_type=type(error).__name__)
-        except (LiveSnapshotStoppedError, LiveAuthError, LiveContractError, ValueError) as error:
-            status = lane_status_for(error)
-            await self._block_lane(note_id, status, error)
-            return DispatchNoteReport(note_id, lane_status=status, error_type=type(error).__name__)
+        except _LANE_BLOCKING as error:
+            return await self._block_lane_report(note_id, lane_status_for(error), error)
+        return None
 
     @staticmethod
     def _is_complete(progress: LiveProgress | None) -> bool:
@@ -445,8 +458,14 @@ class LiveDispatchService:
             and progress.watermark_sequence == progress.boundary_sequence
         )
 
+    async def _block_lane_report(
+        self, note_id: Tsid, status: LaneStatus, error: BaseException
+    ) -> DispatchNoteReport:
+        await self._block_lane(note_id, status, error)
+        return DispatchNoteReport(note_id, lane_status=status, error_type=type(error).__name__)
+
     async def _block_lane(self, note_id: Tsid, status: LaneStatus, error: BaseException) -> None:
-        await self._repository.block_lane(note_id, status=status, failure=type(error).__name__)
+        await self._deps.repository.block_lane(note_id, status=status, failure=type(error).__name__)
 
 
 def _discovery_error(
@@ -471,10 +490,8 @@ def _ended_but_listed_open(candidate: DiscoveredNote, progress: LiveProgress | N
     )
 
 
-def _attempt_report(
-    attempt: PendingAttempt | PreparedAttempt,
-    outcome: DispatchExecutionReport,
-    gate: BatchGate | None = None,
+def _note_report(
+    attempt: Attempt, gate: BatchGate | None, outcome: DispatchExecutionReport
 ) -> DispatchNoteReport:
     return DispatchNoteReport(
         attempt.note_id,
@@ -487,5 +504,12 @@ def _attempt_report(
         error_type=outcome.error_type,
         unit_record_error_type=outcome.unit_record_error_type,
         cycle_record_error_type=outcome.cycle_record_error_type,
+        index_error_type=outcome.index_error_type,
+        relation_error_type=outcome.relation_error_type,
+        relations=outcome.relations,
+        screened_answers=outcome.screened_answers,
+        screened_judge=outcome.screened_judge,
+        judge_truncated=outcome.judge_truncated,
+        judge_error_type=outcome.judge_error_type,
         shortlist=outcome.shortlist,
     )

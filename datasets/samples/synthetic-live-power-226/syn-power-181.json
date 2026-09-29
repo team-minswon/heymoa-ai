@@ -1,0 +1,145 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "진행자",
+    "검토자",
+    "나래"
+  ],
+  "session_id": "syn-power-181",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "진행자",
+      "text": "계정 복구 대응 시간 작업과 주변 안건을 구분해 확인하겠습니다."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "나래",
+      "text": "계정 복구 대응 시간 작업은 10월 14일부터 자동 중지 방식으로 운영하기로 확정했습니다."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "검토자",
+      "text": "검색 색인 대응 시간 작업을 함께 처리하자는 제안은 확정하지 않았습니다."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "나래",
+      "text": "부정된 제안은 결정이나 액션으로 만들지 마세요."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "검토자",
+      "text": "외부 공지 문안은 계정 복구 대응 시간 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "진행자",
+      "text": "장비 반납 목록은 계정 복구 대응 시간 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "검토자",
+      "text": "휴가 인수인계은 계정 복구 대응 시간 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "진행자",
+      "text": "지난주 문의 분류은 계정 복구 대응 시간 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "검토자",
+      "text": "별도 교육 일정은 계정 복구 대응 시간 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "진행자",
+      "text": "회의실 예약은 계정 복구 대응 시간 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "검토자",
+      "text": "다음 분기 예산 초안은 계정 복구 대응 시간 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 48000,
+      "sequence": 12,
+      "speaker": "진행자",
+      "text": "운영 일지 서식은 계정 복구 대응 시간 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 52000,
+      "sequence": 13,
+      "speaker": "검토자",
+      "text": "외부 공지 문안은 계정 복구 대응 시간 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 56000,
+      "sequence": 14,
+      "speaker": "진행자",
+      "text": "장비 반납 목록은 계정 복구 대응 시간 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 60000,
+      "sequence": 15,
+      "speaker": "검토자",
+      "text": "휴가 인수인계은 계정 복구 대응 시간 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 64000,
+      "sequence": 16,
+      "speaker": "진행자",
+      "text": "지난주 문의 분류은 계정 복구 대응 시간 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 68000,
+      "sequence": 17,
+      "speaker": "검토자",
+      "text": "별도 교육 일정은 계정 복구 대응 시간 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 72000,
+      "sequence": 18,
+      "speaker": "진행자",
+      "text": "회의실 예약은 계정 복구 대응 시간 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 76000,
+      "sequence": 19,
+      "speaker": "검토자",
+      "text": "다음 분기 예산 초안은 계정 복구 대응 시간 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 80000,
+      "sequence": 20,
+      "speaker": "진행자",
+      "text": "운영 일지 서식은 계정 복구 대응 시간 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 84000,
+      "sequence": 21,
+      "speaker": "검토자",
+      "text": "외부 공지 문안은 계정 복구 대응 시간 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 88000,
+      "sequence": 22,
+      "speaker": "나래",
+      "text": "앞서 말한 값을 새 값으로 교체합니다. 계정 복구 대응 시간 작업은 10월 15일부터 자동 중지 방식으로 운영하기로 확정했습니다."
+    }
+  ]
+}

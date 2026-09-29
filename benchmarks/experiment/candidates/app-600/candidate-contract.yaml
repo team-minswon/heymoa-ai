@@ -1,0 +1,163 @@
+domain_types:
+  admission: [ACCEPT, ABSTAIN, REJECT]
+  cluster_role: [NOISE, CONTEXT_ONLY, PROPOSITION_CANDIDATE, UNRESOLVED]
+  proposal_kind: [DECISION, ACTION_ITEM, ISSUE, STATUS_REPORT, INSIGHT]
+  legacy_read_kind: [AGENDA, QUESTION]
+  transition_topology: [ONE_TO_ONE, CONVERGENCE, DISTRIBUTION, RECOMPOSITION]
+  first_loss_stage: [TRANSCRIPT, CONTEXT, CLUSTER, EXTRACTION, RETRIEVAL, CANONICALIZATION, APPLY]
+output_schema:
+  artifact: output-schema.json
+  strict: true
+  stable_across_cycles: true
+  fields:
+    clusters: {type: array, items: Cluster}
+    drafts: {type: array, items: Draft}
+    transitions: {type: array, items: Transition}
+  dynamic_identifiers: local_line_and_shortlist_slot_only
+  generated_from: build_candidate_output_schema_with_applied_live_policy
+validator:
+  envelope: retryable_model_failure
+  items: isolated_rejection
+  required_checks: [source, note_scope, target_revision, citation, group_atomicity]
+  on_group_failure: reject_failed_action_group_and_keep_independent_groups
+  on_all_relevance_lanes_failed: fail_cycle_without_apply
+  prepared_payload:
+    validate_remaining_payload_as_one_atomic_bundle_before_apply: true
+    validate_all_deltas_before_apply: true
+    reuse_run_id: identical_payload_recovery_only
+    payload_hash_checked_by_server: false
+  stale_snapshot:
+    server_detection_available: false
+    missing_contract_fields: [snapshotKey, cutoff_token]
+    compiler_policy: unavailable_without_snapshot_identity
+    product_candidate_apply: blocked_until_server_contract_supports_freshness
+    smoke_scope: in_memory_benchmark_ledger_only
+policy:
+  production_default: S0
+  candidates:
+    S1: one_structured_call
+    S2: classifier_then_generation
+    S3: classifier_parallel_with_retrieval
+    S4: evaluation_oracle_without_apply
+  baseline_round_trips: {query_embedding: 1, note_database: 1, structured_model: 1}
+  refinement: ambiguous_target_mapping_only
+  cache_layout: stable_compiled_prefix_then_dynamic_context
+  user_visible_text:
+    scoring_subject: raw_generation
+    postprocessing_may_not_mask_failure: true
+    immutable_content: [meaning, number, date, proper_noun, quotation, content_anchor]
+runtime_binding:
+  lane: live.s1
+  dispatch: candidate_lane_registry
+  adapter: benchmarks.experiment.workflows.live.LiveAdapter
+  workflow_benchmark_settings: [batch_lines, feed_proposals]
+  mismatch: block_before_case_body
+  dependency_closure:
+    artifact: source-manifest.yaml
+    includes:
+      - assembly
+      - classifier_graph_resolver
+      - validator_output_compiler
+      - policy_config
+      - grading
+      - candidate_execution
+      - dataset_generator
+      - lockfile
+      - import_closure
+    ast_import_closure_missing: forbidden
+    repository_head_is_not_identity: true
+dataset_integrity:
+  expectation_sha_in_index: required
+  expectation_payload: [events, final, forbid, coverage, why]
+  normalized_template_and_scenario_family_overlap_between_a_b: forbidden
+  phase_grading_reads: current_phase_case_ids_only
+  other_partition_transcript_or_expectation_open: forbidden
+holdout_evaluation:
+  binding: candidate-bundle.yaml#evaluation
+  requires:
+    - comparison_kind
+    - exact_paired_baseline
+    - criteria
+    - rubric
+    - judge
+    - quantitative_thresholds
+    - comparison_identity
+  holdout_a_decisions: [PROVISIONAL_ADOPT, REDESIGN_REQUIRED]
+  holdout_b_requires: PROVISIONAL_ADOPT
+  redesign_required: current_bundle_b_remains_locked
+  paired_baseline:
+    cases: exact_same_111_case_ids
+    definition: baseline-definition.yaml
+    producer: normal_runner_then_candidate_grading
+    revision_policy: clean_descendant_of_d4b7cecd_with_actual_full_sha_in_artifact
+    per_case_success_and_canonical_bytes_sha: required
+    gate_order: baseline_artifact_validation_before_holdout_reservation
+  evidence:
+    location: same_run_under_results
+    successful_finished_run_exact_match: required
+    result_artifact_bytes_sha: required
+    trusted_inputs: [records.jsonl, grades.jsonl, claims.jsonl, rule-checks.jsonl, grading.json, manifest.json, provider_usage]
+    trusted_input_granularity: exact_same_111_cases
+    empty_or_partial_grading: block_evidence_creation
+    caller_supplied_aggregate_metrics: forbidden
+    thresholds_computed_in_code: 11
+    provisional_adopt: all_hard_gates_pass
+    redesign_required: any_gate_fails
+  grading_binding:
+    source: runner_manifest
+    verifies:
+      - expectation_sha
+      - transcript_case_content_shas
+      - rubric_sha
+      - scale_sha
+      - judge_settings_sha
+      - claim_judge_settings_sha
+      - claim_prompt_hashes
+      - live_context_lines
+      - comparison_identity
+    artifact: candidate-grading.json
+korean_rubric:
+  artifact: korean-rubric.yaml
+  taxonomy_scope: complete_S1_and_S2
+  raw_generation_only: true
+  semantic_or_named_value_change: hard_failure
+retrieval:
+  scope: same_note
+  relevance: [surface_pg_trgm, dense_semantic, fuzzy_surface]
+  reserve: [recency, unindexed, revival]
+  fusion: only_independent_relevance_lanes
+  execute_against_real_index: true
+pair_verification:
+  environment: tmpfs_ephemeral_compose_only
+  persistent_compose_forbidden: true
+official_sources:
+  - url: https://developers.openai.com/api/docs/models/gpt-5.6-luna
+    supports: GPT-5.6 Luna의 Responses API와 Structured Outputs 지원 여부
+  - url: https://developers.openai.com/api/reference/cli/resources/responses/methods/create
+    supports: instructions, text.format, max_output_tokens, prompt_cache_key 요청 경계
+  - url: https://developers.openai.com/api/docs/guides/structured-outputs
+    supports: strict JSON Schema 기반 Structured Outputs 계약
+  - url: https://developers.openai.com/api/docs/guides/prompt-caching
+    supports: 동일한 긴 고정 prefix와 뒤쪽 동적 입력을 이용한 cache 관측 가설
+research_sources:
+  - url: https://www.iso.org/standard/60780.html
+    supports: 국소 담화 관계를 명시적 의미와 독립 판정 단위로 다루고 전역 구조 추론과 구분하는 기준
+  - url: https://aclanthology.org/W18-4710/
+    supports: 명시·암시 담화 관계의 argument 범위와 relation sense를 분리해 주제 공기만으로 관계를 만들지 않는 기준
+  - url: https://aclanthology.org/W08-0125/
+    supports: 회의 결정을 단일 문장이 아니라 제안·동의·채택 등 서로 다른 역할의 발화 구조로 판정하는 기준
+  - url: https://aclanthology.org/L16-1117/
+    supports: 회의 action item을 문맥 속 actionable intent와 필수 argument로 판정하는 기준
+  - url: https://aclanthology.org/2021.naacl-main.472/
+    supports: 긴 회의에서는 질의 관련 span 선택과 요약을 분리해야 한다는 과거 문맥 회수 실험 근거
+  - url: https://arxiv.org/abs/2307.03172
+    supports: 긴 입력의 중간 근거 회수 저하를 별도 위치 강건성 실험으로 검증할 근거
+hypotheses:
+  - S1이 S0보다 hard-negative precision을 높이면서 productive-cycle latency와 필수 citation에서 비열등합니다.
+  - pg_trgm은 한국어 surface 기준선이며 대체 lexical lane이 사전등록 최소 개선폭을 넘기 전에는 유지합니다.
+  - 후보 hydration은 모호 target의 mapping을 개선하는 경우에만 추가 token·cache miss·DB 왕복을 정당화합니다.
+  - S2는 no-op 비용을 줄일 수 있지만 productive cycle의 직렬 지연과 false skip을 늘릴 수 있습니다.
+  - snapshot에 snapshotKey와 cutoff token이 없어 server는 stale snapshot 기반 CREATE를 판별하지 못하므로 compiler가 freshness를 입증하지 못한 CREATE를 보수적으로 거절해야 합니다.
+  - humanize-korean taxonomy의 S1은 0건, S2는 밀도·장르 임계를 지키는 후보가 원생성 품질에서 우세합니다.
+  - 의미 anchor와 담화 기능을 함께 요구하면 주제 유사성 기반 과병합을 줄이면서 제안→채택·질문→답·주장→정정의 군집 recall을 유지합니다.
+  - 과거 맥락의 구조화 압축은 원문 WINDOW 대조군보다 token을 줄일 수 있지만, 압축본은 후보 회수에만 쓰고 채택 전 원문 근거를 다시 읽지 않으면 수치·극성·양태 손실을 일으킬 수 있습니다.

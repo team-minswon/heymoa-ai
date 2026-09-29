@@ -1,0 +1,309 @@
+{
+  "dataset": "hardcase-span-ko",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "진행자",
+    "나래",
+    "검토자",
+    "다온",
+    "서린"
+  ],
+  "session_id": "far-05-pos",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "진행자",
+      "text": "계정 복구 건 보겠습니다.",
+      "finalized_after_ms": 4000
+    },
+    {
+      "sequence": 2,
+      "speaker": "검토자",
+      "text": "복구 검토가 밀린 현황을 보고하겠습니다.",
+      "finalized_after_ms": 8000
+    },
+    {
+      "sequence": 3,
+      "speaker": "다온",
+      "text": "외부 신원 확인 응답을 기다립니다.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 4,
+      "speaker": "서린",
+      "text": "사흘 넘게 밀린 건이 26건입니다.",
+      "finalized_after_ms": 16000
+    },
+    {
+      "sequence": 5,
+      "speaker": "진행자",
+      "text": "화면 공유가 잘 보이시나요.",
+      "finalized_after_ms": 20000
+    },
+    {
+      "sequence": 6,
+      "speaker": "나래",
+      "text": "네 잘 보입니다.",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 7,
+      "speaker": "검토자",
+      "text": "그럼 이어서 보겠습니다.",
+      "finalized_after_ms": 28000
+    },
+    {
+      "sequence": 8,
+      "speaker": "다온",
+      "text": "이 부분은 지난주와 같습니다.",
+      "finalized_after_ms": 32000
+    },
+    {
+      "sequence": 9,
+      "speaker": "서린",
+      "text": "숫자는 대시보드에서 확인하실 수 있습니다.",
+      "finalized_after_ms": 36000
+    },
+    {
+      "sequence": 10,
+      "speaker": "진행자",
+      "text": "질문 있으시면 중간에 말씀해 주세요.",
+      "finalized_after_ms": 40000
+    },
+    {
+      "sequence": 11,
+      "speaker": "나래",
+      "text": "네 알겠습니다.",
+      "finalized_after_ms": 44000
+    },
+    {
+      "sequence": 12,
+      "speaker": "검토자",
+      "text": "다음 장으로 넘기겠습니다.",
+      "finalized_after_ms": 48000
+    },
+    {
+      "sequence": 13,
+      "speaker": "다온",
+      "text": "여기까지가 배경입니다.",
+      "finalized_after_ms": 52000
+    },
+    {
+      "sequence": 14,
+      "speaker": "서린",
+      "text": "표는 나중에 공유드리겠습니다.",
+      "finalized_after_ms": 56000
+    },
+    {
+      "sequence": 15,
+      "speaker": "진행자",
+      "text": "음 그러니까요.",
+      "finalized_after_ms": 60000
+    },
+    {
+      "sequence": 16,
+      "speaker": "나래",
+      "text": "그 부분은 기록해 두겠습니다.",
+      "finalized_after_ms": 64000
+    },
+    {
+      "sequence": 17,
+      "speaker": "검토자",
+      "text": "화면 공유가 잘 보이시나요.",
+      "finalized_after_ms": 68000
+    },
+    {
+      "sequence": 18,
+      "speaker": "다온",
+      "text": "네 잘 보입니다.",
+      "finalized_after_ms": 72000
+    },
+    {
+      "sequence": 19,
+      "speaker": "서린",
+      "text": "그럼 이어서 보겠습니다.",
+      "finalized_after_ms": 76000
+    },
+    {
+      "sequence": 20,
+      "speaker": "진행자",
+      "text": "이 부분은 지난주와 같습니다.",
+      "finalized_after_ms": 80000
+    },
+    {
+      "sequence": 21,
+      "speaker": "나래",
+      "text": "숫자는 대시보드에서 확인하실 수 있습니다.",
+      "finalized_after_ms": 84000
+    },
+    {
+      "sequence": 22,
+      "speaker": "검토자",
+      "text": "질문 있으시면 중간에 말씀해 주세요.",
+      "finalized_after_ms": 88000
+    },
+    {
+      "sequence": 23,
+      "speaker": "다온",
+      "text": "네 알겠습니다.",
+      "finalized_after_ms": 92000
+    },
+    {
+      "sequence": 24,
+      "speaker": "서린",
+      "text": "다음 장으로 넘기겠습니다.",
+      "finalized_after_ms": 96000
+    },
+    {
+      "sequence": 25,
+      "speaker": "진행자",
+      "text": "여기까지가 배경입니다.",
+      "finalized_after_ms": 100000
+    },
+    {
+      "sequence": 26,
+      "speaker": "나래",
+      "text": "표는 나중에 공유드리겠습니다.",
+      "finalized_after_ms": 104000
+    },
+    {
+      "sequence": 27,
+      "speaker": "검토자",
+      "text": "음 그러니까요.",
+      "finalized_after_ms": 108000
+    },
+    {
+      "sequence": 28,
+      "speaker": "다온",
+      "text": "그 부분은 기록해 두겠습니다.",
+      "finalized_after_ms": 112000
+    },
+    {
+      "sequence": 29,
+      "speaker": "서린",
+      "text": "화면 공유가 잘 보이시나요.",
+      "finalized_after_ms": 116000
+    },
+    {
+      "sequence": 30,
+      "speaker": "진행자",
+      "text": "네 잘 보입니다.",
+      "finalized_after_ms": 120000
+    },
+    {
+      "sequence": 31,
+      "speaker": "나래",
+      "text": "그럼 이어서 보겠습니다.",
+      "finalized_after_ms": 124000
+    },
+    {
+      "sequence": 32,
+      "speaker": "검토자",
+      "text": "이 부분은 지난주와 같습니다.",
+      "finalized_after_ms": 128000
+    },
+    {
+      "sequence": 33,
+      "speaker": "다온",
+      "text": "숫자는 대시보드에서 확인하실 수 있습니다.",
+      "finalized_after_ms": 132000
+    },
+    {
+      "sequence": 34,
+      "speaker": "서린",
+      "text": "질문 있으시면 중간에 말씀해 주세요.",
+      "finalized_after_ms": 136000
+    },
+    {
+      "sequence": 35,
+      "speaker": "진행자",
+      "text": "네 알겠습니다.",
+      "finalized_after_ms": 140000
+    },
+    {
+      "sequence": 36,
+      "speaker": "나래",
+      "text": "다음 장으로 넘기겠습니다.",
+      "finalized_after_ms": 144000
+    },
+    {
+      "sequence": 37,
+      "speaker": "검토자",
+      "text": "여기까지가 배경입니다.",
+      "finalized_after_ms": 148000
+    },
+    {
+      "sequence": 38,
+      "speaker": "다온",
+      "text": "표는 나중에 공유드리겠습니다.",
+      "finalized_after_ms": 152000
+    },
+    {
+      "sequence": 39,
+      "speaker": "서린",
+      "text": "음 그러니까요.",
+      "finalized_after_ms": 156000
+    },
+    {
+      "sequence": 40,
+      "speaker": "진행자",
+      "text": "그 부분은 기록해 두겠습니다.",
+      "finalized_after_ms": 160000
+    },
+    {
+      "sequence": 41,
+      "speaker": "나래",
+      "text": "화면 공유가 잘 보이시나요.",
+      "finalized_after_ms": 164000
+    },
+    {
+      "sequence": 42,
+      "speaker": "검토자",
+      "text": "네 잘 보입니다.",
+      "finalized_after_ms": 168000
+    },
+    {
+      "sequence": 43,
+      "speaker": "다온",
+      "text": "그럼 이어서 보겠습니다.",
+      "finalized_after_ms": 172000
+    },
+    {
+      "sequence": 44,
+      "speaker": "서린",
+      "text": "이 부분은 지난주와 같습니다.",
+      "finalized_after_ms": 176000
+    },
+    {
+      "sequence": 45,
+      "speaker": "진행자",
+      "text": "숫자는 대시보드에서 확인하실 수 있습니다.",
+      "finalized_after_ms": 180000
+    },
+    {
+      "sequence": 46,
+      "speaker": "나래",
+      "text": "질문 있으시면 중간에 말씀해 주세요.",
+      "finalized_after_ms": 184000
+    },
+    {
+      "sequence": 47,
+      "speaker": "검토자",
+      "text": "네 알겠습니다.",
+      "finalized_after_ms": 188000
+    },
+    {
+      "sequence": 48,
+      "speaker": "다온",
+      "text": "다음 장으로 넘기겠습니다.",
+      "finalized_after_ms": 192000
+    },
+    {
+      "sequence": 49,
+      "speaker": "서린",
+      "text": "48시간 뒤에는 보조 검토로 넘깁니다.",
+      "finalized_after_ms": 196000
+    }
+  ]
+}

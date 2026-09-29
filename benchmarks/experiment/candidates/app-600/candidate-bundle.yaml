@@ -1,0 +1,183 @@
+schema_version: 3
+candidate_bundle: app-600-live-proposition-retrieval
+phase: design_review
+experimental_lanes:
+  - live.s0
+  - live.s1
+  - live.s2
+  - live.s3
+  - live.s4
+  - live.retrieval.surface
+  - live.retrieval.lexical
+  - live.retrieval.dense
+  - live.retrieval.fuzzy
+  - live.retrieval.reserve
+frozen_artifacts:
+  - path: baseline-definition.yaml
+    sha256: "542d495f1a3a073f1d16f63bb05bd961acb33e28e43304f324bacbe6431b0aaa"
+  - path: compiled-prompt.md
+    sha256: "6aa9e2630117ab6ecd197232183d7e513c8908d4e974707b7b1497d5f0f142e6"
+  - path: candidate-contract.yaml
+    sha256: "6b2c84101f63f0b19b14dbcd9a5a56db40d5ec67d61cfe88dd35d5fbf3b02cd5"
+  - path: output-schema.json
+    sha256: "374d07dc914062b55b9e31d72d512b658d504d3ef0452323e983b41b91accd92"
+  - path: korean-rubric.yaml
+    sha256: "59c590d6a1023a4de5dd9043059b26106d9eeaf60c4fb2398a87a420f7916ef3"
+  - path: phase-plan.yaml
+    sha256: "7618025bca7251dbe1f7eb784703b773e1138e1eb1bd60e0df61e8ae69612d21"
+  - path: smoke-1-definition.yaml
+    sha256: "8522556c463e2bf96df0f2e70120e3c55f28456348a9c36602d94c43e693d82e"
+  - path: smoke-2-definition.yaml
+    sha256: "49377f1a26300cdf95aa257b20c3d2a18ff984f76bd09e831db3d247a889feb5"
+  - path: smoke-4-definition.yaml
+    sha256: "1cd36b8c7b79ea562a5dae6a3d79f7688117d4ef43e44850ab834df9f7fe6dac"
+  - path: dataset-partition.yaml
+    sha256: "d035fae333a44eafd4bc9ed5a29c16185dd513c7d359e8186a9f07848d9fd462"
+  - path: power-analysis.yaml
+    sha256: "6ff58d8f9bb9d14ed61af562e242733a60868e46a64d0013420783224f2452a6"
+  - path: dataset-structure.yaml
+    sha256: "6e1756f9e2083258a373303170150d748537e7822957e02bf125cc715326f25b"
+  - path: source-manifest.yaml
+    sha256: "dbf939b155a16f7090096e065910bed2ae688700c0b83669c43c685b84a60dd4"
+smoke_sequence: [1, 2, 4]
+holdout:
+  a: 같은 bundle hash에서 단일 노출하며 실패·취소도 소비로 유지합니다.
+  b: 최종 bundle hash를 잠근 뒤 후보 하나에 한 번만 사용합니다.
+  a_uses: 1
+  b_uses: 1
+dataset:
+  name: synthetic-live-power-226
+  data_class: synthetic
+  fingerprint: "52b4c479b349a7a0b988da055b75db11df49f78880ed00fbefa629b455fe36ba"
+  group_keys: [source_project_id, source_meeting_id, scenario_family]
+  partition_artifact: dataset-partition.yaml
+  structure_artifact: dataset-structure.yaml
+power:
+  artifact: power-analysis.yaml
+  minimum_holdout_cases: 100
+runtime_binding:
+  workflow: live
+  experimental_lane: live.s1
+  lane_implementation:
+    name: live.s1
+    workflow: live
+    adapter: benchmarks.experiment.workflows.live.LiveAdapter
+    behavior: candidate compiled prompt를 쓰는 단일 structured live classification
+    implementation_sha256: "b0d65369ac967746dc50e3204eeae0b9265edb32e22dbe82ccf7614a0fdcfbdc"
+    dispatch_sha256: "b9f5041b0ec108362ca6a5f9ebc400cbee511fdb165b80bd4818c4c12bae5b7f"
+  benchmark_settings:
+    batch_lines: 6
+    feed_proposals: true
+  conditions:
+    - name: candidate
+      declaration_sha256: "0debe46455c8467e81f4146462843146abe35cde92b33036369e163066797d1f"
+      policy_sha256: "2c492cb176106e41f97984955627953a13f95dc55c3b000788acbc6329b76eb8"
+      model_spec_sha256: "e954c3373ef80da160848c4547aef87063ee4179a2dd8156e5963d74f868aab6"
+      prompt_hashes:
+        live/candidate: "6aa9e2630117ab6ecd197232183d7e513c8908d4e974707b7b1497d5f0f142e6"
+  output_schema_sha256: "a3d8f69174242853dc7c472c27499a5aca1cbebd786e0dc636a7641c7ee3eade"
+  source_manifest: source-manifest.yaml
+  source_manifest_sha256: "dbf939b155a16f7090096e065910bed2ae688700c0b83669c43c685b84a60dd4"
+  sha256: "4109792c5a19f6288cfe7c77974aea4b22f1471087f6def810395cfa6dd94f29"
+evaluation:
+  experiment_kind: comparison
+  baseline:
+    lane: live
+    run: e001-app-600-live-s0-paired-baseline-2026-09-15-live
+    base_code_rev: d4b7cecd
+    require_clean_descendant: true
+    runtime_binding_sha256: "e1907db4db6cef49373c43051f1be511f2bdbf93fc6ca7bb4d9c54c98f8a8a81"
+    result_artifact: paired-baseline.json
+    definition_artifact: baseline-definition.yaml
+  criteria:
+    question: 같은 111건에서 S1이 동결된 S0 기준선보다 정확하며 필수 품질·운영 gate를 모두 지킵니까?
+    metric: paired_case_correctness
+    unit: case
+    decision: exact McNemar p≤0.05와 후보 단독 정답 차이≥0.12를 만족하고 나머지 hard gate를 모두 통과해야 합니다.
+    n_min: 111
+    measurable: true
+    baseline_measured: true
+  rubric: live-batch
+  rubric_sha256: "22891936164e5cd969d7e560b5ab38a5d794eaea9ddc0fa0f303603eaddeba53"
+  judge: google/gemini-2.5-flash
+  judge_settings_sha256: "5338be7303f802a1183f7a441e2cb1c5c8404b3f9da77a74c38b2f17b2872ce9"
+  claim_judge: google/gemini-2.5-flash
+  claim_judge_settings_sha256: "5338be7303f802a1183f7a441e2cb1c5c8404b3f9da77a74c38b2f17b2872ce9"
+  grading_settings_sha256: "b2cb674dbd59c676c59c32917e819913fa3e0a8a08b4f12d8185749330fe008a"
+  live_context_lines: 8
+  scale_sha256: "66d534c30a8031d43cbcc9854c5be5adc15578de6e05753b73a1705feb10ad47"
+  claim_prompt_hashes:
+    coverage: "ee607cb3ef7683474e1dc48c2db18f8c48e9c3cab81de5c79fa6d9ab8ef6cf40"
+    decomposition: "cc7d9b2303c3e8eb7c300bdd5712e22ff8f353eaa4cfd34f2076651ff975c85a"
+    label: "4dcd8e8b49f3b67417f38ea349c0d8b3341932af9c9d9b19654a62585da28d13"
+    pair: "8e6aeead68cb9c51495dc1ed855f8f729ce9cd52d6dcb45c16ea67607de4d438"
+    relation: "bc9964b9ea92abb68a78128b61e82d53eb78a05f7dfc2a2f41b06a49071cd7f3"
+    relation-kinds-meeting: "ce1d76d105a91ff83a91f3b53c22b1ca361d85b2495a0fedd6950610351c41c3"
+    relation-kinds-project: "16b83e9ebb305710b104456ca70a28a77138c62a3a9e80b7736b58cc9e933968"
+  thresholds:
+    - {metric: accuracy_mcnemar_p, operator: lte, value: 0.05, unit: probability, hypothesis: true}
+    - {metric: accuracy_effect, operator: gte, value: 0.12, unit: paired_correctness_difference, hypothesis: true}
+    - {metric: safety_failures, operator: eq, value: 0, unit: case, hypothesis: false}
+    - {metric: schema_failures, operator: eq, value: 0, unit: case, hypothesis: false}
+    - {metric: korean_s1, operator: eq, value: 0, unit: occurrence, hypothesis: false}
+    - {metric: korean_s2, operator: lte, value: 2, unit: occurrence_per_output, hypothesis: false}
+    - {metric: content_preservation_failures, operator: eq, value: 0, unit: case, hypothesis: false}
+    - {metric: latency_productive_p95_ratio, operator: lte, value: 1, unit: baseline_ratio, hypothesis: true}
+    - {metric: token_per_correct_ratio, operator: lte, value: 1, unit: baseline_ratio, hypothesis: true}
+    - {metric: cost_per_correct_ratio, operator: lte, value: 1, unit: baseline_ratio, hypothesis: true}
+    - {metric: cache_read_ratio_delta, operator: gte, value: 0, unit: proportion_point, hypothesis: true}
+  comparison_identity: "8f5ea094204f019b3d47024106e9bbbf372c1d910a48cc1d9cc03eaf60dad340"
+rubrics:
+  accuracy:
+    metric: 동일 case의 baseline·candidate paired correctness와 exact McNemar p
+    decision: p≤0.05이고 candidate-only와 baseline-only 정답률 차이가 0.12 이상이어야 합니다.
+    hypothesis: true
+  safety:
+    metric: 거짓 결정·거짓 액션·scope·revision·citation·원자성 위반 case 수
+    decision: 위반 0건이어야 하며 다른 점수로 상쇄하지 않습니다.
+    hypothesis: false
+  schema:
+    metric: strict output schema·validator·prepared payload 검증 실패 case 수
+    decision: 실패 0건이어야 하며 판단 불가나 실행 실패를 통과로 세지 않습니다.
+    hypothesis: false
+  korean:
+    metric: 사용자 노출 원생성 결과의 hard-negative 적격성 precision·recall, humanize-korean 전체 S1/S2, 의미·수치·날짜·고유명사·인용·내용 앵커 보존
+    decision: 후처리 결과는 채점하지 않습니다. S1 0건, humanize-korean A 등급의 S2 2건 이하, 의미·수치·날짜·고유명사·인용·내용 앵커 변경 0건을 필수 gate로 둡니다.
+    hypothesis: false
+  latency:
+    metric: 전체·productive cycle의 first-card와 cycle p50·p95
+    decision: productive-cycle p95가 paired baseline의 1.0배 이하여야 합니다.
+    hypothesis: true
+  cache:
+    metric: input token 중 cache read·cache write·miss와 조건별 prompt hash
+    decision: cache read 비율 차이가 paired baseline보다 0 proportion point 이상이어야 합니다.
+    hypothesis: true
+  token:
+    metric: 전체·productive cycle의 input·output·reasoning token과 정확한 명제당 token
+    decision: 정확한 명제당 token이 paired baseline의 1.0배 이하여야 합니다.
+    hypothesis: true
+  cost:
+    metric: 전체·productive cycle과 정확한 명제당 실제·추정 USD
+    decision: 정확한 명제당 cost가 paired baseline의 1.0배 이하여야 합니다.
+    hypothesis: true
+decision: source·note scope·revision·citation·거짓 결정·거짓 액션 위반은 다른 점수로 상쇄하지 않습니다. 판단 불가·timeout·실행 실패는 통과가 아니며, 모든 정량 gate는 이 bundle의 evaluation·comparison identity에 결과 확인 전 고정합니다.
+retrieval:
+  required_lanes: [live.retrieval.surface, live.retrieval.lexical, live.retrieval.dense, live.retrieval.fuzzy, live.retrieval.reserve]
+  execution: 실제 같은-note 인덱스에서 lane별 결과·oracle union·leave-one-out·예산 탈락을 기록합니다.
+  undeclared_lane: candidate bundle에 없는 lane은 실행 전에 차단하고 단일 실행 원장에 남깁니다.
+hypotheses:
+  - S1은 S0보다 적격성 오류를 줄이면서 baseline 왕복 수를 유지합니다.
+  - S2는 no-op 비용을 줄이지만 productive cycle 지연과 false skip 위험이 있습니다.
+  - S3는 S2의 직렬 지연을 줄이지만 불필요한 retrieval 비용을 남길 수 있습니다.
+  - S4는 품질 상한과 후보 편향을 측정하며 production apply 대상이 아닙니다.
+  - stale snapshot 기반 CREATE는 server가 판별하지 못하므로 compiler의 보수적 freshness gate가 필요합니다.
+  - 사용자 노출 원생성에서 humanize-korean S1 0건과 S2 밀도 감소를 달성하며 후처리 없이 의미·수치·날짜·고유명사·인용·내용 앵커를 보존합니다.
+  - 정확도 0.12 효과와 latency·token·cost·cache의 1.0/0 비열등 문턱은 실측 사실이 아니라 결과 확인 전 잠근 판정 hypothesis입니다.
+  - source group·normalized template가 겹치지 않아도 한 생성기가 만든 합성 표본의 통계적 독립과 실제 회의에 대한 외적 타당성은 입증되지 않습니다.
+review_questions:
+  - holdout A/B가 같은 bundle hash에서 단일 노출되고 실패·취소도 소비로 유지됩니까?
+  - snapshotKey와 cutoff token이 없는 계약에서 freshness를 입증하지 못한 CREATE를 compiler가 거절하는 정책이 충분합니까?
+  - 동일 runId 재사용을 byte-identical prepared payload 복구에만 제한했습니까?
+  - delta 하나의 실패가 run 전체를 거절하므로 apply 전 묶음 원자성을 완결했습니까?
+  - 실제 pair 검증이 tmpfs ephemeral compose에서만 실행되도록 사전등록했습니까?
+external_meeting_body: forbidden

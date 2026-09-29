@@ -1,0 +1,49 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "진행자",
+    "검토자",
+    "서진"
+  ],
+  "session_id": "syn-power-006",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "진행자",
+      "text": "검색 색인 야간 처리 작업과 주변 안건을 구분해 확인하겠습니다."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "서진",
+      "text": "검색 색인 야간 처리 작업은 10월 7일부터 수동 복구 방식으로 운영하기로 확정했습니다."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": null,
+      "text": "화자 표시는 없지만 바로 앞 확정 내용에 대한 보충 설명입니다."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "검토자",
+      "text": "화자 없는 발화를 새 담당자의 지시로 해석하지 않겠습니다."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "검토자",
+      "text": "장비 반납 목록은 검색 색인 야간 처리 작업의 확정 내용과 무관합니다."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": null,
+      "text": "기존 확정 내용에 조건을 추가합니다. 검색 색인 야간 처리 작업은 10월 7일부터 수동 복구 방식으로 운영하기로 확정했습니다. 기존 내용은 유지하며, 야간 장애가 확인된 경우에만 상호 검토를 한 차례 추가합니다."
+    }
+  ]
+}

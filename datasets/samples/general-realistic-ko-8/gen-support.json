@@ -1,0 +1,169 @@
+{
+ "dataset": "general-live-ko",
+ "meeting_type": "synthetic_product",
+ "participants": [
+  "하람",
+  "시우",
+  "가온"
+ ],
+ "session_id": "gen-support",
+ "speaker_state": "NAMED",
+ "utterances": [
+  {
+   "sequence": 1,
+   "speaker": "하람",
+   "text": "시작하겠습니다.",
+   "finalized_after_ms": 3000
+  },
+  {
+   "sequence": 2,
+   "speaker": "시우",
+   "text": "네.",
+   "finalized_after_ms": 6000
+  },
+  {
+   "sequence": 3,
+   "speaker": "가온",
+   "text": "네.",
+   "finalized_after_ms": 9000
+  },
+  {
+   "sequence": 4,
+   "speaker": "하람",
+   "text": "이번 달 문의가 지난달보다 40% 늘었는데, 분류해보니까 절반이 비밀번호 재설정입니다. 그중에서도 재설정 링크가 만료됐다는 문의가 제일 많았어요.",
+   "finalized_after_ms": 12000
+  },
+  {
+   "sequence": 5,
+   "speaker": "시우",
+   "text": "링크 유효기간이 얼마죠? 저는 30분으로 알고 있었는데 아닌가요?",
+   "finalized_after_ms": 15000
+  },
+  {
+   "sequence": 6,
+   "speaker": "하람",
+   "text": "10분입니다.",
+   "finalized_after_ms": 18000
+  },
+  {
+   "sequence": 7,
+   "speaker": "가온",
+   "text": "10분은 짧은데요.",
+   "finalized_after_ms": 21000
+  },
+  {
+   "sequence": 8,
+   "speaker": "시우",
+   "text": "메일이 늦게 도착하는 경우도 있어서, 사용자가 받았을 때 이미 만료돼 있는 일이 생깁니다. 전에 메일 지연이 5분 넘는 걸 본 적이 있어요.",
+   "finalized_after_ms": 24000
+  },
+  {
+   "sequence": 9,
+   "speaker": "하람",
+   "text": "음.",
+   "finalized_after_ms": 27000
+  },
+  {
+   "sequence": 10,
+   "speaker": "가온",
+   "text": "그럼 늘리면 되지 않나요?",
+   "finalized_after_ms": 30000
+  },
+  {
+   "sequence": 11,
+   "speaker": "시우",
+   "text": "보안 쪽 의견을 들어봐야 합니다. 유효기간은 저희가 단독으로 정하는 값이 아니라서요.",
+   "finalized_after_ms": 33000
+  },
+  {
+   "sequence": 12,
+   "speaker": "하람",
+   "text": "제가 물어볼게요. 유효기간을 늘리는 게 아니라 만료됐을 때 그 화면에서 바로 재발송할 수 있게 하는 방법도 있어서, 둘 다 같이 물어보겠습니다.",
+   "finalized_after_ms": 36000
+  },
+  {
+   "sequence": 13,
+   "speaker": "가온",
+   "text": "네.",
+   "finalized_after_ms": 39000
+  },
+  {
+   "sequence": 14,
+   "speaker": "하람",
+   "text": "문의 자동 분류 쪽은 정확도가 82%이고, 오분류된 건은 전부 사람이 다시 봤습니다. 일주일 동안 놓친 건은 없었어요.",
+   "finalized_after_ms": 42000
+  },
+  {
+   "sequence": 15,
+   "speaker": "시우",
+   "text": "괜찮네요. 자동 분류를 넣기 전에는 문의 하나당 사람이 평균 40초를 분류에만 썼는데, 지금은 확인만 하니까 10초 아래입니다.",
+   "finalized_after_ms": 45000
+  },
+  {
+   "sequence": 16,
+   "speaker": "가온",
+   "text": "82%면 쓸 만합니다.",
+   "finalized_after_ms": 48000
+  },
+  {
+   "sequence": 17,
+   "speaker": "하람",
+   "text": "네.",
+   "finalized_after_ms": 51000
+  },
+  {
+   "sequence": 18,
+   "speaker": "시우",
+   "text": "오분류는 어떤 쪽이 많았나요? 특정 분류에 몰려 있으면 거기만 손보면 될 텐데요.",
+   "finalized_after_ms": 54000
+  },
+  {
+   "sequence": 19,
+   "speaker": "하람",
+   "text": "결제랑 환불이 섞입니다. 둘 다 카드 얘기로 시작해서 앞부분만 보면 구분이 안 돼요.",
+   "finalized_after_ms": 57000
+  },
+  {
+   "sequence": 20,
+   "speaker": "가온",
+   "text": "아 그럴 것 같네요. 사용자가 쓰는 말이 겹쳐서요. 카드가 안 긁힌다고 쓰면 결제 문제일 수도 있고 이미 결제된 걸 취소해달라는 뜻일 수도 있습니다.",
+   "finalized_after_ms": 60000
+  },
+  {
+   "sequence": 21,
+   "speaker": "시우",
+   "text": "그 둘은 사람이 봐도 헷갈릴 때가 있어서, 아예 한 분류로 합치고 안에서 나누는 게 나을 수도 있습니다. 지금은 첫 분류에서 갈려서 되돌리기가 번거로워요.",
+   "finalized_after_ms": 63000
+  },
+  {
+   "sequence": 22,
+   "speaker": "하람",
+   "text": "그것도 방법이네요.",
+   "finalized_after_ms": 66000
+  },
+  {
+   "sequence": 23,
+   "speaker": "가온",
+   "text": "다음에 같이 보시죠. 합치는 걸로 갈지 그대로 둘지는 데이터를 좀 더 보고 정하면 좋겠습니다.",
+   "finalized_after_ms": 69000
+  },
+  {
+   "sequence": 24,
+   "speaker": "하람",
+   "text": "네 그렇게 하겠습니다.",
+   "finalized_after_ms": 72000
+  },
+  {
+   "sequence": 25,
+   "speaker": "시우",
+   "text": "네. 제가 이번 주에 오분류 사례를 모아서 표로 만들어 볼 수는 있는데, 언제까지 드릴 수 있을지는 아직 말씀 못 드리겠습니다.",
+   "finalized_after_ms": 75000
+  },
+  {
+   "sequence": 26,
+   "speaker": "하람",
+   "text": "오늘은 여기까지입니다.",
+   "finalized_after_ms": 78000
+  }
+ ]
+}

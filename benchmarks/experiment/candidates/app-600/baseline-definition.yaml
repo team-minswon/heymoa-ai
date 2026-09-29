@@ -1,0 +1,15 @@
+name: app-600-live-s0-paired-baseline
+kind: baseline
+workflow: live
+variable: prompt
+dataset: synthetic-live-power-226
+mode: record
+conditions:
+  - name: baseline
+candidate_bundle: app-600/candidate-bundle.yaml
+design_review: app-600/design-review.yaml
+experimental_lane: live.s0
+phase: holdout_a
+holdout: none
+max_cases: 111
+max_usd: "20"

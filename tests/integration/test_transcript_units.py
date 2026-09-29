@@ -11,11 +11,10 @@ import pytest
 from sqlalchemy import create_engine, text
 
 from heymoa.application.dto.live import Utterance
-from heymoa.application.dto.proposal_changes import FeedCitation, FeedRevision
+from heymoa.application.dto.live.proposal import Proposal
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.transcript_units import BatchUnit
-from heymoa.domain.value_objects.change import CitationRole
-from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.transcript_segment import TranscriptSegment
 from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
 from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
@@ -26,7 +25,7 @@ from heymoa.infrastructure.persistence.search import (
     PgTranscriptUnits,
 )
 from heymoa.infrastructure.policies.loading import load_policies
-from tests.factories.policies import POOL
+from tests.factories.policies import BUDGET, POOL
 
 REVIVAL_BATCHES = load_policies().indexing.revival_batches
 
@@ -76,22 +75,21 @@ def _unit(
     )
 
 
-def _revision() -> FeedRevision:
+def _revision() -> Proposal:
     """`_unit()` 이 적는 구간(1..2) 안에서 태어난 후보입니다."""
-    return FeedRevision(
-        proposal_id=CANDIDATE,
+    return Proposal(
+        id=CANDIDATE,
         revision=1,
         kind=ProposalKind.DECISION,
-        status=ProposalStatus.OPEN,
-        close_reason=None,
         content="금요일에 배포한다",
+        closed=False,
         created_sequence=2,
-        citations=(FeedCitation(SEGMENT, 2, CitationRole.SUPPORTS),),
+        last_evidence_sequence=2,
     )
 
 
 async def _covered(url: str, segment_ids: tuple[str, ...] = (str(SEGMENT),)) -> bool:
-    engine = create_async_engine(url, POOL)
+    engine = create_async_engine(url, POOL, BUDGET)
     index = PgTranscriptIndex(create_session_factory(engine), _FixedEmbeddings())
     try:
         return await index.covered_by_live(str(NOTE), segment_ids)
@@ -121,7 +119,7 @@ def empty(schema: str) -> Iterator[str]:
 
 @pytest.fixture
 async def units(empty: str) -> AsyncIterator[PgTranscriptUnits]:
-    engine = create_async_engine(empty, POOL)
+    engine = create_async_engine(empty, POOL, BUDGET)
     yield PgTranscriptUnits(create_session_factory(engine))
     await engine.dispose()
 
@@ -135,7 +133,7 @@ async def test_먼저_색인된_후보를_배치_삽입이_잇습니다(
     쪽이 안 이으면 그 후보는 되살리기 축에 영영 안 걸립니다 — 어느 쪽이 늦게 와도 남은
     쪽이 연결을 완성해야 합니다.
     """
-    engine = create_async_engine(empty, POOL)
+    engine = create_async_engine(empty, POOL, BUDGET)
     index = PgProposalIndex(create_session_factory(engine), _FixedEmbeddings(), REVIVAL_BATCHES)
     await index.upsert_proposals(NOTE, [_revision()])
 
@@ -322,7 +320,7 @@ async def test_전사가_비면_덮은_것으로_보지_않습니다(units: PgTr
 
 async def test_CHUNK_행만_있으면_커터가_돌아야_합니다(empty: str) -> None:
     """**스킵 오판이 검색 구멍입니다.** 커터가 만든 행을 실시간 단위로 세면 안 됩니다."""
-    engine = create_async_engine(empty, POOL)
+    engine = create_async_engine(empty, POOL, BUDGET)
     index = PgTranscriptIndex(create_session_factory(engine), _FixedEmbeddings())
     await index.reindex(str(NOTE), (_chunk("조각"),))
     await engine.dispose()
@@ -339,7 +337,7 @@ async def test_커터가_전량을_다시_쓸_때_실시간_단위를_지웁니�
     회의가 끝난 시점이라 BATCH 행을 읽을 실시간 소비자도 없습니다.
     """
     await units.record_batch(_unit())
-    engine = create_async_engine(empty, POOL)
+    engine = create_async_engine(empty, POOL, BUDGET)
     index = PgTranscriptIndex(create_session_factory(engine), _FixedEmbeddings())
 
     await index.reindex(str(NOTE), (_chunk("새 조각"),))
@@ -386,3 +384,14 @@ async def test_전사가_줄면_남은_배치가_덮은_것으로_안_봅니다(
     _fill_embeddings(empty)
 
     assert await _covered(empty, (str(SEGMENT),)) is False
+
+
+async def test_남긴_줄을_구간_안에서_sequence_순으로_읽고_없는_줄은_뺍니다(
+    units: PgTranscriptUnits,
+) -> None:
+    await units.record_batch(_unit("셋째", from_sequence=3, to_sequence=3, segment=TAIL))
+    await units.record_batch(_unit("첫째", from_sequence=1, to_sequence=1))
+
+    lines = await units.load_lines(NOTE, 1, 4)
+
+    assert [(line.sequence, line.text) for line in lines] == [(1, "첫째"), (3, "셋째")]

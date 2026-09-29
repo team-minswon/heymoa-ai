@@ -1,0 +1,55 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "action_item",
+    "create",
+    "multiple-candidates",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "유나",
+        "알림 발송 보관 기간",
+        "점검표",
+        "10월 9일"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000152"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "유나",
+        "알림 발송 보관 기간",
+        "점검표",
+        "10월 9일"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000152",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
+      "to_sequence": 22
+    }
+  ],
+  "session_id": "syn-power-152",
+  "why": "multiple-candidates 맥락에서 CREATE와 ACTION_ITEM의 독립 paired correctness를 잽니다."
+}

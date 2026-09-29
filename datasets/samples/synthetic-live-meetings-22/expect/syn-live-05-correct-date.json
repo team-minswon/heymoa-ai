@@ -93,12 +93,14 @@
       "status": "OPEN",
       "close_reason": null,
       "must_mention": [
-        "성호",
         "Orbit 가격표 수정본",
         "9월 18일 오전 11시"
       ],
       "must_not_mention": [
-        "9월 17일"
+        "9월 17일",
+        "성호",
+        "발화자",
+        "화자"
       ]
     },
     {
@@ -107,11 +109,14 @@
       "status": "OPEN",
       "close_reason": null,
       "must_mention": [
-        "미나",
         "고객 안내 메일",
         "9월 18일 오후 3시"
       ],
-      "must_not_mention": []
+      "must_not_mention": [
+        "미나",
+        "발화자",
+        "화자"
+      ]
     }
   ]
 }

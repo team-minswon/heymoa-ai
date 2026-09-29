@@ -1,0 +1,106 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "decision",
+    "resolve",
+    "negated-proposal",
+    "single-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "계정 복구 우선순위 규칙",
+        "최종 기준"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000021"
+    },
+    {
+      "at_sequence": 6,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 6
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "계정 복구 우선순위 규칙",
+        "최종 기준"
+      ],
+      "must_not_mention": [],
+      "operation": "RESOLVE",
+      "proposal_id": "0000000000021",
+      "results": [
+        {
+          "citations": [
+            {
+              "role": "SUPPORTS",
+              "sequence": 6
+            }
+          ],
+          "kind": "DECISION",
+          "must_mention": [
+            "계정 복구 우선순위 규칙",
+            "자동 중지",
+            "10월 23일"
+          ],
+          "must_not_mention": [
+            "10월 22일"
+          ],
+          "proposal_id": "0000000000212"
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RESOLVED",
+      "kind": "QUESTION",
+      "must_mention": [
+        "계정 복구 우선순위 규칙",
+        "최종 기준"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000021",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "계정 복구 우선순위 규칙",
+        "자동 중지",
+        "10월 23일"
+      ],
+      "must_not_mention": [
+        "10월 22일"
+      ],
+      "proposal_id": "0000000000212",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "주변 안건을 명제로 만들거나 대상·수치·상태를 다른 명제에 옮기지 않습니다.",
+      "to_sequence": 6
+    }
+  ],
+  "session_id": "syn-power-021",
+  "why": "negated-proposal 맥락에서 RESOLVE와 DECISION의 독립 paired correctness를 잽니다."
+}

@@ -1,9 +1,16 @@
-from heymoa.application.dto.live.dispatch import LiveProgress, MeetingDiscovery
+from dataclasses import dataclass
+
+from heymoa.application.dto.live.dispatch import Attempt, LiveProgress, MeetingDiscovery
 from heymoa.application.dto.live.segments import SegmentPage
 from heymoa.application.dto.live.snapshot import LiveSnapshot
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.errors import LiveContractError
-from heymoa.application.services.live_dispatch.attempt import ExpectedSnapshot, PendingAttempt
+
+
+@dataclass(frozen=True, slots=True)
+class ExpectedSnapshot:
+    boundary_sequence: int | None
+    minimum_max_sequence: int
 
 
 def validate_discovery(discovery: MeetingDiscovery) -> None:
@@ -51,29 +58,17 @@ def validate_page(note_id: Tsid, page: SegmentPage, progress: LiveProgress) -> N
         raise LiveContractError("종료 경계까지 남은 segments가 없습니다")
 
 
-def validate_snapshot(
-    pending: PendingAttempt,
-    snapshot: LiveSnapshot,
-    expected: ExpectedSnapshot,
-) -> None:
-    if snapshot.note_id != pending.note_id:
+def validate_snapshot(attempt: Attempt, snapshot: LiveSnapshot, expected: ExpectedSnapshot) -> None:
+    if snapshot.note_id != attempt.note_id:
         raise LiveContractError("snapshot note가 attempt와 다릅니다")
     if (snapshot.from_sequence, snapshot.to_sequence) != (
-        pending.from_sequence,
-        pending.to_sequence,
+        attempt.from_sequence,
+        attempt.to_sequence,
     ):
         raise LiveContractError("snapshot 범위가 attempt와 다릅니다")
-    _validate_snapshot_state(pending, snapshot, expected)
-
-
-def _validate_snapshot_state(
-    pending: PendingAttempt,
-    snapshot: LiveSnapshot,
-    expected: ExpectedSnapshot,
-) -> None:
     ended = snapshot.boundary_sequence is not None
     if snapshot.meeting_ended != ended or snapshot.max_sequence < max(
-        pending.to_sequence, expected.minimum_max_sequence
+        attempt.to_sequence, expected.minimum_max_sequence
     ):
         raise LiveContractError("snapshot 종료 상태가 올바르지 않습니다")
     if ended and snapshot.boundary_sequence != snapshot.max_sequence:
