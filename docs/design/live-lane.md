@@ -148,6 +148,13 @@ AI 에 남는 실시간 상태는 노트당 `live_context_progress` 셋(워터�
 끝난 명제까지 `live_context_progress.relation_judged` 에 적어 다시 묻지 않는다. 직전 배치의 경계로
 가르지 않아 재처리로 늦게 선 명제도 빠지지 않는다.
 
+도착의 후보는 같은 cycle 의 도착·안건 전부에 검색 몫 `retrieval_candidates` 개를 더한 것이다. 검색 몫은
+분류 선별과 같은 색인(`ShortlistIndex.measure_related`)·같은 RRF 가중치(`live.yml` 의 `retrieval`)로
+도착마다 고르고, 질의는 도착의 본문과 근거 발화다. 색인 호출은 도착 수와 관계없이 관계 단계 한 번에
+하나이고, 의미 축은 도착이 색인에 가진 임베딩을 써서 임베딩을 새로 사지 않는다. 색인이 실패하면 최근순으로
+덮지 않고 관계 단계를 실패로 올려, 판정받은 것으로 기록되지 않은 도착을 다음 cycle(끝난 회의는 다음 색인
+주기)이 다시 묻는다.
+
 ```
 STARTED ──apply 결과──▶ PROCESSED
    └────실패 사유─────▶ FAILED ──backoff 뒤 relay 가 다시 XADD──▶ STARTED …

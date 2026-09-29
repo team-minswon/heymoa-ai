@@ -150,6 +150,7 @@ readable_statuses: [PROPOSED, APPROVED]
 # 판정이 밀렸거나 진행 중인 회의에 처음 켰을 때 밀린 명제를 cycle마다 나눠 묻는 선입니다.
 max_arrivals: 8
 # 같은 분석 묶음·같은 안건 구간 전부에 검색 상위 retrieval_candidates 를 더하고, 전체를 max_candidates 로 자릅니다.
+# 검색 상위는 분류 선별과 같은 색인·같은 가중치(live.yml 의 retrieval)로 도착마다 고릅니다.
 max_candidates: 30
 retrieval_candidates: 8
 # 질문 하나에 보여 주는 후보 수입니다. 출력 스키마 enum 상한이라 바꾸면 캐시 prefix 가 갈립니다.
