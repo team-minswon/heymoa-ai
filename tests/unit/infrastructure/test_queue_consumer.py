@@ -81,26 +81,29 @@ async def test_처리에_성공한_메시지만_지웁니다() -> None:
     assert client.deleted == ["r0"]
 
 
-async def test_long_poll_20초로_최대_10개를_받습니다() -> None:
-    client = FakeSqs(*[_body("NOTE_DELETED")] * 12)
+async def test_long_poll_20초로_한_개씩_받습니다() -> None:
+    """여럿을 받아 차례로 처리하면 가시성을 늘리지 않는 뒤 메시지가 처리 중에 다시 보여 두 번 돕니다."""
+    client = FakeSqs(*[_body("NOTE_DELETED")] * 3)
 
     await _consumer(client, NOTE_DELETED=Recorder()).poll(URL)
 
     assert client.receives[0] == {
         "QueueUrl": URL,
-        "MaxNumberOfMessages": 10,
+        "MaxNumberOfMessages": 1,
         "WaitTimeSeconds": 20,
         "AttributeNames": ["ApproximateReceiveCount"],
     }
-    assert len(client.deleted) == 10
+    assert len(client.deleted) == 1
 
 
 async def test_처리가_실패하면_지우지_않아_재배달됩니다(caplog: Any) -> None:
     client = FakeSqs(_body("NOTE_DELETED"), _body("NOTE_DELETED"))
     handler = Recorder(RuntimeError("db down"))
 
+    consumer = _consumer(client, NOTE_DELETED=handler)
     with caplog.at_level(logging.WARNING):
-        await _consumer(client, NOTE_DELETED=handler).poll(URL)
+        await consumer.poll(URL)
+        await consumer.poll(URL)
 
     assert len(handler.payloads) == 2, "한 메시지의 실패가 뒤 메시지를 막지 않습니다"
     assert client.deleted == []

@@ -33,7 +33,8 @@ type Handler = Callable[[Mapping[str, Any]], Awaitable[bool | None]]
 type AnalysisHandler = Callable[[Mapping[str, Any]], Awaitable[bool]]
 
 WAIT_SECONDS = 20
-MAX_MESSAGES = 10
+MAX_MESSAGES = 1
+"""한 번에 하나만 받습니다. 여럿을 받아 차례로 돌면 뒤 메시지의 가시성이 처리 중에 끝납니다."""
 ALERT_AFTER_SECONDS = 300
 """받기가 이만큼 이어서 실패하면 ERROR 로 알립니다. 그동안 큐의 요청은 아무도 꺼내지 않습니다."""
 RETURN_TIMEOUT_SECONDS = 3.0
