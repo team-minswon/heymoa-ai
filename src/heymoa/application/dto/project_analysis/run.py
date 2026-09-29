@@ -4,6 +4,7 @@ from enum import StrEnum
 from typing import cast
 
 from heymoa.application.dto.project_analysis.job import ProjectFailure, ProjectPurpose
+from heymoa.application.dto.run_lease import holds_lease, take_stale
 from heymoa.application.identifiers.tsid import Tsid
 
 __all__ = ["ArchivedProjectResult", "ProjectRun", "ProjectRunStatus", "ProjectRunConflictError"]
@@ -76,21 +77,19 @@ class ProjectRun:
         )
 
     def is_leased(self, now: datetime) -> bool:
-        """살아 있는 소유자가 실행 중인지입니다. 임대 시각이 없는 옛 기록은 끊긴 실행으로 봅니다."""
-        return (
-            self.status is ProjectRunStatus.RUNNING
-            and self.lease_expires_at is not None
-            and now < self.lease_expires_at
-        )
+        """살아 있는 소유자가 실행 중인지입니다."""
+        return self.status is ProjectRunStatus.RUNNING and holds_lease(self.lease_expires_at, now)
 
     def interrupt_stale(self, now: datetime) -> "ProjectRun | None":
-        """임대가 지난 실행을 중단으로 닫습니다. 임대가 남았으면 None, 실행 중이 아니면 그대로입니다."""
-        if self.status is not ProjectRunStatus.RUNNING:
-            return self
-        if self.is_leased(now):
-            return None
-        # 실행 중이면 소유자가 있습니다(`__post_init__`).
-        return self.interrupt(cast(Tsid, self.owner))
+        """임대가 지난 실행을 중단으로 닫습니다."""
+        return take_stale(
+            self,
+            self.status is ProjectRunStatus.RUNNING,
+            self.lease_expires_at,
+            now,
+            # 실행 중이면 소유자가 있습니다(`__post_init__`).
+            lambda: self.interrupt(cast(Tsid, self.owner)),
+        )
 
     def drop_lease(self, owner: Tsid, now: datetime) -> "ProjectRun":
         """예외로 끝난 소유자가 임대를 놓습니다. 다음 재요청이 만료를 기다리지 않고 닫습니다."""

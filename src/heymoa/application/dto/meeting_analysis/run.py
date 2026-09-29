@@ -4,6 +4,7 @@ from enum import StrEnum
 from typing import cast
 
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, RegionFailure
+from heymoa.application.dto.run_lease import holds_lease, take_stale
 from heymoa.application.identifiers.tsid import Tsid
 
 __all__ = [
@@ -90,33 +91,24 @@ class MeetingRun:
         )
 
     def is_leased(self, now: datetime) -> bool:
-        """살아 있는 소유자가 실행 중인지입니다. 임대 시각이 없는 옛 기록은 끊긴 실행으로 봅니다."""
-        return (
-            self.status is MeetingRunStatus.RUNNING
-            and self.lease_expires_at is not None
-            and now < self.lease_expires_at
-        )
+        """살아 있는 소유자가 실행 중인지입니다."""
+        return self.status is MeetingRunStatus.RUNNING and holds_lease(self.lease_expires_at, now)
 
     def restart_stale(self, now: datetime) -> "MeetingRun | None":
-        """임대가 지난 실행을 넘겨받습니다. 처음 끊긴 것은 처음부터 다시, 두 번째는 중단으로 닫습니다.
-
-        임대가 남았으면 None 입니다(못 잡음). 실행 중이 아니면 그대로 돌려줍니다.
-        """
-        if self.status is not MeetingRunStatus.RUNNING:
-            return self
-        if self.is_leased(now):
-            return None
-        # 실행 중이면 소유자가 있습니다(`__post_init__`).
-        owner = cast(Tsid, self.owner)
-        return self.interrupt(owner) if self.restarted else self.restart(owner)
+        """임대가 지난 실행을 넘겨받습니다. 처음 끊긴 것은 처음부터 다시, 두 번째는 중단으로 닫습니다."""
+        return take_stale(
+            self, self._is_running, self.lease_expires_at, now, self._restart_or_interrupt
+        )
 
     def interrupt_stale(self, now: datetime) -> "MeetingRun | None":
-        """임대가 지난 실행을 중단으로 닫습니다. 임대가 남았으면 None, 실행 중이 아니면 그대로입니다."""
-        if self.status is not MeetingRunStatus.RUNNING:
-            return self
-        if self.is_leased(now):
-            return None
-        return self.interrupt(cast(Tsid, self.owner))
+        """임대가 지난 실행을 중단으로 닫습니다."""
+        return take_stale(
+            self,
+            self._is_running,
+            self.lease_expires_at,
+            now,
+            lambda: self.interrupt(cast(Tsid, self.owner)),
+        )
 
     def drop_lease(self, owner: Tsid, now: datetime) -> "MeetingRun":
         """예외로 끝난 소유자가 임대를 놓습니다. 다음 수신이 만료를 기다리지 않고 넘겨받습니다."""
@@ -193,6 +185,15 @@ class MeetingRun:
         return replace(
             self, status=MeetingRunStatus.ACCEPTED, owner=None, results=(), lease_expires_at=None
         )
+
+    @property
+    def _is_running(self) -> bool:
+        return self.status is MeetingRunStatus.RUNNING
+
+    def _restart_or_interrupt(self) -> "MeetingRun":
+        # 실행 중이면 소유자가 있습니다(`__post_init__`).
+        owner = cast(Tsid, self.owner)
+        return self.interrupt(owner) if self.restarted else self.restart(owner)
 
     def _require_owner(self, owner: Tsid) -> None:
         if self.owner != owner:
