@@ -42,7 +42,7 @@ class _OpenLock(TurnLock):
     """직렬화는 이 테스트의 관심이 아닙니다."""
 
     @asynccontextmanager
-    async def hold(self, chat_id: str) -> AsyncGenerator[None]:
+    async def hold(self, chat_id: str, turn_id: str) -> AsyncGenerator[None]:
         yield
 
 

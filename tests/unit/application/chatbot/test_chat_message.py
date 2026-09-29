@@ -25,7 +25,7 @@ class _Lock(TurnLock):
         self._lock = asyncio.Lock()
 
     @asynccontextmanager
-    async def hold(self, chat_id: str) -> AsyncIterator[None]:
+    async def hold(self, chat_id: str, turn_id: str) -> AsyncIterator[None]:
         async with self._lock:
             yield
 

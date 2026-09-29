@@ -12,5 +12,9 @@ class SingleFlight(ABC):
 
 class TurnLock(ABC):
     @abstractmethod
-    def hold(self, chat_id: str) -> AbstractAsyncContextManager[None]:
-        """앞의 턴이 끝날 때까지 기다립니다."""
+    def hold(self, chat_id: str, turn_id: str) -> AbstractAsyncContextManager[None]:
+        """같은 채팅의 앞 턴이 끝날 때까지 기다립니다. `turn_id` 는 로그에 남기는 열쇠입니다.
+
+        기다림에 상한이 있고, 넘으면 `DomainError` 입니다. 잡은 뒤에 차례를 잃으면 그 턴을
+        취소합니다.
+        """

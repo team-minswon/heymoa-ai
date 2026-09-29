@@ -416,7 +416,7 @@ def assemble(
             policies, engine, server, models, prompts, tracing, analysis_running
         ),
         chat=build_chat(
-            settings, policies, engine, server, models, prompts, search, checkpointer, tracing
+            settings, policies, stream, server, models, prompts, search, checkpointer, tracing
         ),
         context_classifier=build_live_context_classifier(
             models,

@@ -29,11 +29,11 @@ from heymoa.infrastructure.persistence.checkpoints import (
     setup_checkpoints,
 )
 from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
-from heymoa.infrastructure.persistence.locks import PgTurnLock
 from heymoa.infrastructure.persistence.search import (
     DIMENSIONS,
     PgVectorSearch,
 )
+from heymoa.infrastructure.persistence.turn_lock import ValkeyTurnLock
 from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
@@ -133,6 +133,7 @@ async def assembled(
         checkpointer = create_checkpointer(pool)
         yield _services(
             engine,
+            stream,
             client,
             notifier_client,
             checkpointer,
@@ -151,6 +152,7 @@ async def assembled(
 
 def _services(
     engine: Any,
+    stream: valkey.Redis,
     client: httpx.AsyncClient,
     notifier_client: httpx.AsyncClient,
     checkpointer: AsyncPostgresSaver,
@@ -181,7 +183,7 @@ def _services(
         project_analysis=build_project_analysis(
             load_policies(), engine, notifier_client, models, prompts, list, analysis_running
         ),
-        chat=ChatMessageService(runner, PgTurnLock(engine)),
+        chat=ChatMessageService(runner, ValkeyTurnLock(stream, load_policies().turn_lock)),
         callback_origins=TrustedOrigins.of((SERVER_ORIGIN,), TOKEN),
         turns=turns,
     )

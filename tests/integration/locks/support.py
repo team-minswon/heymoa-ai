@@ -6,7 +6,6 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 ANALYSIS_ID = "01JLOCK000001"
-CHAT_ID = "0K9GVJT2C4Q2A"
 
 
 async def backend_pid(engine: AsyncEngine) -> int:

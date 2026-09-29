@@ -4,6 +4,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
+import redis.asyncio as valkey
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -70,7 +71,6 @@ from heymoa.infrastructure.persistence.deleted_notes import PgDeletedNotes
 from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.live import PgLiveProgressRepository
 from heymoa.infrastructure.persistence.live.analysis_progress import PgMeetingAnalysisProgress
-from heymoa.infrastructure.persistence.locks import PgTurnLock
 from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
 from heymoa.infrastructure.persistence.meeting_archive import input_version
 from heymoa.infrastructure.persistence.project_analysis import PgProjectRuns
@@ -81,6 +81,7 @@ from heymoa.infrastructure.persistence.search import (
     PgProposalIndex,
     PgTranscriptUnits,
 )
+from heymoa.infrastructure.persistence.turn_lock import ValkeyTurnLock
 from heymoa.infrastructure.policies.live import configured_model_version
 from heymoa.infrastructure.policies.loading import Policies
 from heymoa.infrastructure.server.apply_request import JsonApplyRequestWriter
@@ -301,7 +302,7 @@ _CONNECTIONS_PER_RUN = 2
 def build_chat(
     settings: Settings,
     policies: Policies,
-    engine: AsyncEngine,
+    stream: valkey.Redis,
     server: httpx.AsyncClient,
     models: ModelRegistry,
     prompts: PromptSource,
@@ -321,7 +322,7 @@ def build_chat(
         checkpointer=checkpointer,
         tracing=tracing,
     )
-    return ChatMessageService(runner, PgTurnLock(engine))
+    return ChatMessageService(runner, ValkeyTurnLock(stream, policies.turn_lock))
 
 
 def build_meeting_analysis(

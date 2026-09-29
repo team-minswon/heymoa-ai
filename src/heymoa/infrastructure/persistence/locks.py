@@ -14,15 +14,14 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from sqlalchemy.pool import PoolProxiedConnection
 
-from heymoa.application.interfaces.locking import SingleFlight, TurnLock
+from heymoa.application.interfaces.locking import SingleFlight
 
-__all__ = ["PgSingleFlight", "PgTurnLock"]
+__all__ = ["PgSingleFlight"]
 
 logger = logging.getLogger(__name__)
 
 ANALYSIS_SPACE = 1
-TURN_SPACE = 2
-"""용도가 다른 잠금이 같은 키로 부딪히지 않게 공간을 나눕니다."""
+"""용도가 다른 잠금이 같은 키로 부딪히지 않게 공간을 나눕니다. 2 는 옛 채팅 턴 잠금이 썼습니다."""
 
 _CLEANUP_SECONDS = 1.0
 _UNLOCK_SECONDS = 0.4
@@ -229,13 +228,3 @@ class PgSingleFlight(SingleFlight):
     async def claim(self, key: str) -> AsyncGenerator[bool]:
         async with _claim(self._engine, ANALYSIS_SPACE, key, wait=False) as claimed:
             yield claimed
-
-
-class PgTurnLock(TurnLock):
-    def __init__(self, engine: AsyncEngine) -> None:
-        self._engine = engine
-
-    @asynccontextmanager
-    async def hold(self, chat_id: str) -> AsyncGenerator[None]:
-        async with _claim(self._engine, TURN_SPACE, chat_id, wait=True):
-            yield

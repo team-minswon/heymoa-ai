@@ -10,6 +10,7 @@ __all__ = [
     "PromptFetchPolicy",
     "ServerReadRetryPolicy",
     "ToolsPolicy",
+    "TurnLockPolicy",
 ]
 
 
@@ -36,7 +37,7 @@ class DatabasePolicy(BaseModel):
     씁니다. 겹침은 연결을 쥐지 않는 실행 임대가 막습니다."""
 
     chat_share: int = Field(gt=0)
-    """채팅 턴 잠금과 검색이 쓰는 연결 수입니다."""
+    """채팅 검색이 쓰는 연결 수입니다. 턴 잠금은 Valkey 에 있어 연결을 쓰지 않습니다."""
 
     background_share: int = Field(gt=0)
     """색인 작업·지운 노트 청소·큐 소비가 쓰는 연결 수입니다. 셋 다 한 번에 하나씩 돕니다."""
@@ -197,6 +198,24 @@ class ServerReadRetryPolicy(BaseModel):
     max_attempts: int = Field(gt=0)
     initial_backoff_seconds: float = Field(ge=0)
     max_backoff_seconds: float = Field(ge=0)
+
+
+class TurnLockPolicy(BaseModel):
+    """채팅 하나에서 턴 하나만 돌게 하는 잠금입니다. 잠금은 Valkey 키 하나이고 DB 연결을 쓰지 않습니다."""
+
+    model_config = ConfigDict(frozen=True)
+
+    hold_seconds: float = Field(gt=0)
+    """잠금 한 번의 기한입니다. 늘리지 않으므로 턴 하나가 도는 상한보다 길어야 합니다. 프로세스가
+    죽어 놓지 못한 잠금은 이만큼 뒤에 다음 턴이 가져갑니다."""
+
+    wait_seconds: float = Field(gt=0)
+    """같은 채팅의 앞 턴을 기다리는 상한입니다. 넘으면 이 턴이 실패합니다. server 가 조용한 턴을
+    거두는 시간보다 짧아야 사용자에게 실패가 보입니다."""
+
+    poll_initial_seconds: float = Field(gt=0)
+    poll_max_seconds: float = Field(gt=0)
+    """기다리는 동안 다시 잡아 보는 간격입니다. 처음 값에서 두 배씩 늘려 최대 값에서 멈춥니다."""
 
 
 class ToolsPolicy(BaseModel):
