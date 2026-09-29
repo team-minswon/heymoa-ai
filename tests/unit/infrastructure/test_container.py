@@ -167,3 +167,29 @@ async def test_꺼질_때_채팅_턴이_없어도_처리_중인_회의_분석을
 
     assert client.deleted == ["r0"], "마친 분석은 지웁니다 — 재배달로 다시 돌지 않습니다"
     assert len(client.receives) == 2, "끄기 시작한 뒤에는 새로 받지 않습니다"
+
+
+async def test_분석_소비자가_먼저_끝난_뒤에도_나머지를_끄고_돌아온다() -> None:
+    """lifespan 의 stop_intake 로 소비자가 먼저 끝나면 컨테이너의 두 번째 stop() 이 아무것도 안 합니다."""
+    from heymoa.application.services.limited_single_flight import LimitedSingleFlight
+    from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer
+    from tests.unit.infrastructure.test_analysis_queue_consumer import (
+        FakeSqs,
+        Handler,
+        Lock,
+        _until,
+    )
+
+    client = FakeSqs()
+    consumer = AnalysisQueueConsumer(
+        client, "heymoa-meeting-analysis", Handler(), LimitedSingleFlight(Lock(), 3)
+    )
+    analysis = asyncio.create_task(consumer.run())
+    other = asyncio.create_task(_Worker().run())
+    await _until(lambda: client.receives)
+    consumer.stop()
+    await asyncio.wait_for(analysis, 5)
+
+    await asyncio.wait_for(container._stop_workers(consumer, analysis, other), 5)
+
+    assert other.cancelled()

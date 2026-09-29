@@ -35,6 +35,7 @@ class FakeSqs:
         self.deleted: list[str] = []
         self.extended: list[tuple[str, int]] = []
         self.returned_daemon: list[bool] = []
+        self.extend_daemon: list[bool] = []
         self.extend_error: Exception | None = None
         self._hidden: dict[str, dict[str, Any]] = {}
         self._condition = threading.Condition()
@@ -95,6 +96,8 @@ class FakeSqs:
         if self.extend_error is not None:
             raise self.extend_error
         self.extended.append((ReceiptHandle, VisibilityTimeout))
+        if VisibilityTimeout != 0:
+            self.extend_daemon.append(threading.current_thread().daemon)
         if VisibilityTimeout == 0:
             self.returned_daemon.append(threading.current_thread().daemon)
             with self._condition:
@@ -409,6 +412,7 @@ async def test_처리하는_동안_30초마다_가시성을_120초로_늘립니�
 
     assert clock.slept[:2] == [30, 30]
     assert client.extended == [("r0", 120), ("r0", 120)]
+    assert client.extend_daemon == [True, True], "멈춘 연장 호출이 프로세스 종료를 붙잡지 않습니다"
 
 
 async def test_가시성_연장이_실패해도_처리는_이어갑니다() -> None:
@@ -492,3 +496,48 @@ async def test_멈춘_뒤_상한을_넘긴_분석은_취소하고_곧바로_되�
     assert client.deleted == []
     # 되돌린 메시지를 버려진 long poll 이 한 번 더 받았다가 되돌리기도 합니다. 둘 다 가시성 0 입니다.
     assert set(client.extended) == {("r0", 0)}, "지우지 않고 다른 태스크가 곧바로 받게 합니다"
+
+
+async def test_결과를_보낸_뒤_상한_취소가_와도_되돌리지_않고_지웁니다() -> None:
+    """되돌리면 결과를 이미 보낸 요청이 다시 와 LLM 을 한 번 더 돕니다.
+
+    처리기가 참을 돌려준 뒤 가시성 연장이 아직 끝나지 않은 사이에 상한 취소가 오는 자리입니다.
+    """
+    client = FakeSqs(_body("a"))
+    drained = asyncio.Event()
+    extension = asyncio.Event()
+    returned = asyncio.Event()
+
+    async def sleep(seconds: float) -> None:
+        if seconds == 90:
+            await drained.wait()
+            return
+        with anyio.CancelScope(shield=True):
+            await extension.wait()
+
+    async def delivered(payload: Mapping[str, Any], running: SingleFlight) -> bool:
+        returned.set()
+        return True
+
+    consumer = AnalysisQueueConsumer(
+        client,
+        "heymoa-meeting-analysis",
+        delivered,
+        LimitedSingleFlight(Lock(), 3),
+        sleep=sleep,
+        drain_seconds=90,
+    )
+    task = asyncio.create_task(consumer.run())
+    await _until(returned.is_set)
+    await anyio.wait_all_tasks_blocked()
+    assert client.deleted == [], "가시성 연장이 끝나기를 기다리는 중입니다"
+
+    consumer.stop()
+    drained.set()
+    await anyio.wait_all_tasks_blocked()
+    extension.set()
+    done, _ = await asyncio.wait({task}, timeout=5)
+
+    assert done == {task}
+    assert client.deleted == ["r0"]
+    assert ("r0", 0) not in client.extended

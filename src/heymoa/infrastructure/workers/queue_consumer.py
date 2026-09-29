@@ -200,10 +200,12 @@ class SqsConsumer:
     async def _delete(self, queue_url: str, message: Mapping[str, Any]) -> None:
         """못 지우면 한 번 더 받을 뿐입니다. 처리기가 두 번 받아도 같습니다."""
         try:
-            await asyncio.to_thread(
-                self._client.delete_message,
-                QueueUrl=queue_url,
-                ReceiptHandle=message["ReceiptHandle"],
+            await _in_daemon_thread(
+                partial(
+                    self._client.delete_message,
+                    QueueUrl=queue_url,
+                    ReceiptHandle=message["ReceiptHandle"],
+                )
             )
         except Exception as error:  # noqa: BLE001
             logger.warning(
@@ -353,8 +355,12 @@ class AnalysisQueueConsumer(SqsConsumer):
                 self._group = group
                 await super().run()
             deadline.cancel_scope.cancel()
+        self._deadline = None
 
     def stop(self) -> None:
+        """여러 번 불러도 됩니다. lifespan 과 컨테이너가 차례로 부릅니다."""
+        if self._stopped:
+            return
         super().stop()
         if self._deadline is not None:
             self._deadline.start_soon(self._cancel_after_drain)
@@ -393,18 +399,24 @@ class AnalysisQueueConsumer(SqsConsumer):
         handlers: dict[str, Handler] = {
             ANALYSIS_EVENT: lambda payload: self._analysis(payload, running)
         }
+        done = False
         try:
             async with anyio.create_task_group() as group:
                 group.start_soon(self._keep_invisible, queue_url, message)
                 done = await self._handle(message, handlers)
                 group.cancel_scope.cancel()
         except asyncio.CancelledError:
-            # 우리가 꺼질 때 다른 태스크가 가시성 만료(최대 120초)를 기다리지 않고 곧바로 받게 합니다.
-            await self._return_now(queue_url, message)
+            # 결과를 보냈으면 취소돼도 지웁니다. 되돌리면 같은 요청이 다시 와 한 번 더 돕니다.
+            # 보내기 전이면 다른 태스크가 가시성 만료(최대 120초)를 기다리지 않고 곧바로 받게 합니다.
+            await (self._delete_now if done else self._return_now)(queue_url, message)
             raise
         if done:
+            await self._delete_now(queue_url, message)
+
+    async def _delete_now(self, queue_url: str, message: Mapping[str, Any]) -> None:
+        with anyio.CancelScope(shield=True), anyio.move_on_after(RETURN_TIMEOUT_SECONDS):
             await self._delete(queue_url, message)
-            self._redelivery_alerted.discard(str(message.get("MessageId")))
+        self._redelivery_alerted.discard(str(message.get("MessageId")))
 
     def _alert_redelivered(self, message: Mapping[str, Any]) -> None:
         """잠금에 막힌 중복·종료 때 되돌림·배포 중 404 도 받기 횟수를 씁니다. 몇 번은 정상입니다."""
@@ -424,11 +436,13 @@ class AnalysisQueueConsumer(SqsConsumer):
         while True:
             await self._sleep(EXTEND_EVERY_SECONDS)
             try:
-                await asyncio.to_thread(
-                    self._client.change_message_visibility,
-                    QueueUrl=queue_url,
-                    ReceiptHandle=message["ReceiptHandle"],
-                    VisibilityTimeout=VISIBILITY_SECONDS,
+                await _in_daemon_thread(
+                    partial(
+                        self._client.change_message_visibility,
+                        QueueUrl=queue_url,
+                        ReceiptHandle=message["ReceiptHandle"],
+                        VisibilityTimeout=VISIBILITY_SECONDS,
+                    )
                 )
             except Exception as error:  # noqa: BLE001
                 logger.warning(
