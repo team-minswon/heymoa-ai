@@ -9,3 +9,27 @@ def test_live_prompt는_안건과_질의를_새_명제로_만들지_않습니다
     assert "그 상태를 ISSUE로 정규화합니다" in prompt
     assert "- QUESTION:" not in prompt
     assert "- AGENDA:" not in prompt
+
+
+def test_live_prompt의_ISSUE는_지금_다룰_현안입니다() -> None:
+    prompt = load_policies().prompt_fallbacks["live/context"]
+
+    assert (
+        "- ISSUE: 지금 다뤄야 할 쟁점·현안입니다. 이 회의·이 제품의 지금 상태에 매인 문제·막힘입니다."
+        in prompt
+    )
+
+
+def test_live_prompt의_INSIGHT는_회의를_떠나서도_쓸모_있는_지식입니다() -> None:
+    prompt = load_policies().prompt_fallbacks["live/context"]
+
+    assert (
+        "- INSIGHT: 지식이 될 수 있는 정보입니다. 이 회의를 떠나서도 쓸모가 있는 원인·제약·판단 기준·시사점입니다."
+        in prompt
+    )
+
+
+def test_live_prompt는_일반_지식을_INSIGHT에서_빼지_않습니다() -> None:
+    prompt = load_policies().prompt_fallbacks["live/context"]
+
+    assert "일반 지식·기능 설명·예시는 INSIGHT가 아닙니다" not in prompt
