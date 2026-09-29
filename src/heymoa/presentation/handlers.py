@@ -21,7 +21,7 @@ from starlette.status import (
 )
 
 from heymoa.application.dto.project_analysis.run import ProjectRunConflictError
-from heymoa.application.policies.failures import DRAINING, NOT_FOUND, code_of
+from heymoa.application.policies.failures import DRAINING, INTERNAL, NOT_FOUND, code_of
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import DomainError
 from heymoa.presentation.schemas.errors import ErrorResponse
@@ -113,6 +113,18 @@ async def _reply(request: Request, exc: Exception) -> JSONResponse:
     return _error_response(reply.code, reply.message or str(exc) or reply.code, reply.status)
 
 
+async def _reply_unexpected(request: Request, exc: Exception) -> JSONResponse:
+    """표에 없는 예외도 계약의 오류 모양으로 냅니다. 로그와 본문 모두 예외 메시지를 싣지 않습니다."""
+    logger.error(
+        "요청 처리 중 예상 못 한 실패: %s %s error_type=%s %s",
+        request.method,
+        request.url.path,
+        type(exc).__name__,
+        failure_where(exc),
+    )
+    return _error_response(INTERNAL, "요청을 처리하지 못했습니다.", HTTP_500_INTERNAL_SERVER_ERROR)
+
+
 def _reply_for(exc: Exception) -> _Reply:
     if isinstance(exc, DomainError):
         code = code_of(exc)
@@ -129,6 +141,7 @@ def install(app: FastAPI) -> None:
     app.add_exception_handler(DomainError, _reply)
     for kind in _REPLIES:
         app.add_exception_handler(kind, _reply)
+    app.add_exception_handler(Exception, _reply_unexpected)
     _hide_default_422(app)
 
 
