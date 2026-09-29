@@ -11,7 +11,7 @@
 선별 색인을 관계에도 쓰는 것이 다음 자리입니다.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from heymoa.application.dto.live.change import Change
 from heymoa.application.dto.live.proposal import Proposal
@@ -80,19 +80,25 @@ def _arrivals(
         key=lambda item: item.last_evidence_sequence,
         reverse=True,
     )
+    lines = {
+        utterance.sequence: utterance.text for utterance in (*snapshot.window, *snapshot.batch)
+    }
     scope = CandidateScope(
         tuple(item.id.to_string() for item in arrived),
         tuple(item.id.to_string() for item in agendas),
         tuple(item.id.to_string() for item in others)[: policy.retrieval_candidates],
     )
-    return tuple(_arrival(item, scope) for item in arrived)
+    return tuple(_arrival(item, scope, lines) for item in arrived)
 
 
-def _arrival(proposal: Proposal, scope: CandidateScope) -> RelationArrival:
+def _arrival(
+    proposal: Proposal, scope: CandidateScope, lines: Mapping[int, str]
+) -> RelationArrival:
+    """근거 발화는 가장 늦은 하나만 싣습니다. 스냅숏의 앞 맥락·배치 밖이면 비웁니다."""
     return RelationArrival(
         proposal.id.to_string(),
         proposal.content,
-        "",
+        lines.get(proposal.last_evidence_sequence, ""),
         f"sequence:{proposal.last_evidence_sequence}",
         scope,
     )

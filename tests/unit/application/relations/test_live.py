@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 from heymoa.application.dto.live import LiveSnapshot, Proposal, Utterance
 from heymoa.application.dto.live.change import Change
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
@@ -108,3 +110,17 @@ def test_끝점_변화만_있어도_cycle을_냅니다() -> None:
     )
     assert cycle is not None
     assert (cycle.arrivals, len(cycle.changes)) == ((), 1)
+
+
+def test_도착에_가장_늦은_근거_발화의_원문을_싣습니다() -> None:
+    evidence = Utterance(Tsid(200), 3, "캐시를 바꾸기로 했습니다", None)
+    snapshot = replace(_snapshot(_proposal(1, 3)), window=(evidence,))
+    cycle = build_relation_cycle(snapshot, frozenset(), (), _POLICY)
+    assert cycle is not None
+    assert cycle.arrivals[0].utterance == "캐시를 바꾸기로 했습니다"
+
+
+def test_근거_발화가_스냅숏에_없으면_원문을_비웁니다() -> None:
+    cycle = build_relation_cycle(_snapshot(_proposal(1, 3)), frozenset(), (), _POLICY)
+    assert cycle is not None
+    assert cycle.arrivals[0].utterance == ""
