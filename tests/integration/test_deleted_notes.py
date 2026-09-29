@@ -45,8 +45,8 @@ def _seed(url: str, note: str) -> None:
         conn.execute(
             text(
                 "INSERT INTO live_context_attempts"
-                " (run_key, note_id, from_sequence, to_sequence, status, retry_count)"
-                " VALUES (:run, :n, 0, 1, 'STALE', 0)"
+                " (run_key, note_id, from_sequence, to_sequence, status, failure)"
+                " VALUES (:run, :n, 0, 1, 'FAILED', 'TimeoutError')"
             ),
             params,
         )
