@@ -83,6 +83,7 @@ flowchart LR
 | 2026-09-28 | [실시간 lane 은 스트림으로 깨어나고, 시도는 로그이며, 마감은 호출에만 건다](decisions/2026-09-28-live-stream-consumption.md) | service | superseded |
 | 2026-09-29 | [관계를 끈 실시간 배포의 배치 게이트는 300 토큰 / 20 초다](decisions/2026-09-29-live-batch-gate-without-relations.md) | service | active |
 | 2026-09-29 | [실시간 lane 은 폴링으로 읽고, 대기 칸의 재처리도 같은 폴링이 든다](decisions/2026-09-29-live-polling-reprocess.md) | service | active |
+| 2026-09-29 | [실시간 lane 의 회의 겹침은 advisory lock 이 아니라 진행 행 임대로 막는다](decisions/2026-09-29-live-note-lease.md) | service | active |
 
 첫 번째는 결정 넷 중 하나(in-process 큐)가 APP-298에서 뒤집혔다. 나머지 셋이 살아 있어서
 문서 전체를 `superseded`로 두지 않고 본문에 표시했다.

@@ -29,8 +29,18 @@ sequenceDiagram
     Note over L: 실패는 워터마크를 두어 다음 tick 이 다시 들고, 상한을 넘으면 대기 칸에서 backoff 뒤 다시 든다
 ```
 
+**회의 겹침은 진행 행의 임대로 막는다.** cycle 을 시작할 때 `live_context_progress` 의
+`lease_owner`·`lease_until` 을 짧은 쿼리 하나로 잡고, 끝나면 자기 임대만 놓는다. cycle 동안 연결을 쥐지
+않으므로 동시 cycle 수(`max_concurrency`)는 DB 몫이 아니라 게이트웨이 기준이다. 놓지 못하고 죽은 임대는
+`lease_seconds` 뒤 다음 소유자가 잡고, 남은 열린 시도는 기존 회수(`recover_run`)가 닫는다
+([ADR](../decisions/2026-09-29-live-note-lease.md)).
+
+**tick 은 회의를 기다리지 않는다.** 워커가 사는 동안 task group 하나(`LiveDispatchService.serving`)를
+열어 두고 tick 은 거기에 회의를 넣고 돌아온다. 처리 중인 회의는 다음 tick 이 건너뛰고, 끝난 회의의 보고는
+그 뒤 tick 이 낸다.
+
 **잠그기 전에 거릅니다.** tick 머리에서 후보 회의의 상태를 한 번에 읽고(`load_states`), lane 이 선
-회의와 할 일이 없는 회의는 잠그지 않습니다. 할 일이 없다는 것은 끝났거나, 목록의 `maxSequence` 가
+회의, 남이 임대 중인 회의, 할 일이 없는 회의는 잠그지 않습니다. 남이 임대 중인 회의는 보고도 처리하는 쪽이 냅니다. 할 일이 없다는 것은 끝났거나, 목록의 `maxSequence` 가
 워터마크를 안 넘거나, 게이트를 기다리는 꼬리가 그대로인 것입니다. **재처리는 거르지 않습니다** —
 열린 시도와 다시 들 때가 된 대기 칸(`LiveNoteState.waiting_due`)이 있는 회의는 끝났어도 잠급니다.
 대기 칸을 얼마나 자주 보나는 대기 칸의 다음 확인 시각이 정합니다. 새 전사를 안 읽는 회의도 잠근
@@ -123,10 +133,10 @@ server 를 먼저 배포한다. 옛 server 와 짝이면 틀린 판정은 없지
 없다. 그 마감을 색인 작업이 맡는다. 끝난 회의를 색인할 때 남은 도착이 없을 때까지 관계 단계를 한 주기에
 `relation_catchup_rounds` 번까지 돌리고, 남은 도착이 없어야 `indexed_at` 을 올린다. 다 못 물었거나 관계
 이력 쓰기가 실패하면 표시하지 않아 다음 주기가 잇는다. 마지막 cycle 의 관계 단계와 같은 도착을 두 번
-묻지 않도록 cycle 과 같은 회의별 advisory lock 을 잡고, 못 잡으면 그 주기는 건너뛴다. 따라잡은 수는
+묻지 않도록 cycle 과 같은 회의별 임대를 잡고, 못 잡으면 그 주기는 건너뛴다. 따라잡은 수는
 `heymoa.live_context.index.relation_arrival`{outcome=answered·failed·deferred} 로 센다.
 
-인스턴스가 둘이라 겹침을 두 겹으로 막는다. 회의별 advisory lock 이 주기 하나 동안 한 인스턴스만
+인스턴스가 둘이라 겹침을 두 겹으로 막는다. 회의별 임대가 주기 하나 동안 한 인스턴스만
 받게 하고, 뚫려도 색인은 `revision` 이 뒤로 가는 upsert 를 버린다.
 
 ## 상태
@@ -181,6 +191,8 @@ lane 이 서는 자리: 인증 → `BLOCKED_AUTH`(재기동으로만 해제), �
 |---|---|---|
 | `gate` · `gate_with_relations` | 배치 게이트(`token_threshold` / `time_threshold_seconds`). 조립이 `LIVE_RELATIONS_ENABLED` 로 고른다 ([ADR](../decisions/2026-09-29-live-batch-gate-without-relations.md)) | 300 / 25 · 150 / 30 |
 | `poll_interval_seconds` | tick 주기 | 1 |
+| `max_concurrency` | 태스크당 동시 cycle. 게이트웨이 기준이고 DB 몫과 무관하다 | 32 |
+| `lease_seconds` | 회의 임대 시간. 한 cycle 의 호출 마감 합(100초)보다 길게 둔다 | 180 |
 | `delivery_limit` | 한 배치를 바로 다시 드는 횟수. 닿으면 `FAILED` 로 대기 칸에 옮긴다 | 3 |
 | `reprocess_backoff_seconds` · `reprocess_backoff_max_seconds` | `FAILED` 구간을 다시 들기까지의 대기. 회차마다 두 배 | 30 / 1800 |
 | `model_timeout_seconds` · `judge_timeout_seconds` | 호출 마감. 쓰기는 끝까지 간다 | 60 / 10 |

@@ -179,7 +179,7 @@ flowchart LR
 가리키는 `profiles.yml`·`live.yml`이 갖는다(APP-520). 환경변수에는 접속
 정보·시크릿·환경 토글과 DB 연결 대기 시간·TCP 설정을 둔다.
 DB 연결 예산(태스크당 총량·lane 별 몫·최소 유휴·연결 수명)은 정책 `database` 가 갖고, 조립이
-그 몫으로 실시간·분석 동시 실행을 자른다. `DB_POOL_SIZE`·`DB_MAX_OVERFLOW`·
+그 몫으로 분석 동시 실행을 자른다. 실시간 cycle 은 연결을 쥐지 않는 회의 임대를 써서 몫과 무관하다. `DB_POOL_SIZE`·`DB_MAX_OVERFLOW`·
 `DB_CHECKPOINT_POOL_{MIN,MAX}_SIZE` 는 더 읽지 않는다. 예산을 잡는 식은 [serving](serving.md#지금-구성)에 있다.
 
 **`POLICY_MANIFEST_PATH`로 그 manifest를 갈아끼운다.** 비면 이미지에 담긴 것으로 돌고,
