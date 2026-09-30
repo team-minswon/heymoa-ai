@@ -28,10 +28,14 @@ POOLS: dict[str, tuple[str, ...]] = {
         "synthetic-knowledge-overview-cases-24",
     ),
 }
+POOLS["chat-agent-pool-177"] = (
+    *POOLS["chat-agent-pool-129"],
+    "synthetic-agent-execution-cases-48",
+)
 
 
 CARDS = (*POOLS, "synthetic-agent-execution-cases-48")
-"""합본과, 합본에 들 원천입니다. 카드와 색인을 실물과 맞대 봅니다."""
+"""합본과, 합본에 새로 든 원천입니다. 카드와 색인을 실물과 맞대 봅니다."""
 
 
 def _names(folder: Path) -> set[str]:
