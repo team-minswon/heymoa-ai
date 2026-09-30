@@ -17,19 +17,13 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeReadFailure,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.transcript_search import RetrievedHit, TranscriptSearch
+from heymoa.application.interfaces.transcript_search import TranscriptSearch
 from heymoa.application.policies.chat import ContextKind
-from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.application.services.chat_references import KnowledgeHandle
-from heymoa.domain.exceptions import ContextUnavailableError, SearchUnavailableError
+from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.domain.value_objects.search import NoteScope, SearchHit
 from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.agent.chatbot.context.retrievers import build_retriever
-from heymoa.infrastructure.agent.chatbot.context.retrievers.corrective import (
-    SEARCH_FAILED,
-    SEARCHED_HEADING,
-)
 from heymoa.infrastructure.rendering import notes
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
@@ -306,75 +300,6 @@ async def test_할_일을_읽었으면_승인_항목_절에는_싣지_않고_못
     ]
 
     assert [each.count("할 일 2 (진행 중)") for each in blocks] == [1, 1]
-
-
-class _Search(TranscriptSearch):
-    """검색 대역입니다. 무엇을 물었는지와 실패 여부만 가릅니다."""
-
-    def __init__(self, hits: tuple[RetrievedHit, ...] = (), *, breaks: bool = False) -> None:
-        self._hits = hits
-        self.breaks = breaks
-        self.queries: list[str] = []
-
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
-        self.queries.append(query)
-        if self.breaks:
-            raise SearchUnavailableError("검색이 답하지 않습니다")
-        return list(self._hits[:limit])
-
-
-def _hit(text: str) -> RetrievedHit:
-    return RetrievedHit(SearchHit(NOTE_ID, text, 30_000), frozenset({RetrievalChannel.VECTOR}))
-
-
-async def test_보정_리트리버는_근거가_질문에_닿으면_검색을_안_돌린다() -> None:
-    """범위 노트의 전사에 질문의 낱말이 있으면 부족이 아닙니다."""
-    search = _Search((_hit("배포 얘기"),))
-    retriever = build_retriever(ContextKind.CORRECTIVE, TURN, _deps(search=search))
-
-    await retriever.build_sections(
-        _context(
-            Sources(note=snapshot(NOTE_ID), notes=workspace(brief(NOTE_ID))),
-            note_ids=(NOTE_ID,),
-            message="배포 스크립트 고치는 논의 정리",
-        )
-    )
-
-    assert search.queries == []
-
-
-async def test_보정_리트리버는_근거가_모자라면_질문으로_검색해_뒤에_붙인다() -> None:
-    """모델이 검색을 부를지 정하던 자리를 코드가 가져갑니다. 검색 경로는 도구와 같습니다."""
-    search = _Search((_hit("결제 모듈 리팩터링은 트랜잭션 경계를 다시 그린다"),))
-    retriever = build_retriever(ContextKind.CORRECTIVE, TURN, _deps(search=search))
-    ctx = _context(
-        Sources(notes=workspace(brief(NOTE_ID))),
-        message="결제 모듈 리팩터링 얘기가 어디서 나왔나요",
-    )
-
-    block = await _block(retriever, ctx)
-
-    assert (
-        search.queries,
-        SEARCHED_HEADING in block,
-        "트랜잭션 경계" in block,
-        NOTE_ID in ctx.read_notes,
-    ) == (["결제 모듈 리팩터링 얘기가 어디서 나왔나요"], True, True, True)
-
-
-async def test_보정_리트리버는_검색_실패를_빈_결과로_숨기지_않는다() -> None:
-    search = _Search(breaks=True)
-    retriever = build_retriever(ContextKind.CORRECTIVE, TURN, _deps(search=search))
-
-    block = await _block(
-        retriever,
-        _context(
-            Sources(notes=workspace(brief(NOTE_ID))),
-            message="결제 모듈 리팩터링 얘기가 어디서 나왔나요",
-        ),
-    )
-
-    assert SEARCH_FAILED in block
 
 
 async def test_사용자_id_가_없으면_승인_항목만_못_읽었다고_싣고_턴은_산다() -> None:

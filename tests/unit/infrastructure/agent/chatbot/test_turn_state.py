@@ -38,7 +38,7 @@ from heymoa.infrastructure.llm.template import Sections
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools import default_catalog
-from tests.factories.policies import CORRECTION, RENDERING
+from tests.factories.policies import RENDERING
 
 PROMPT = "chat/note"
 
@@ -84,7 +84,6 @@ def _profile() -> ResolvedProfile:
             orchestrator_steps=50,
             history=HistoryLimits(intact_turns=1, max_chars=1000),
             rendering=RENDERING,
-            correction=CORRECTION,
         ),
     )
 

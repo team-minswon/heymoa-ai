@@ -16,7 +16,6 @@ from heymoa.domain.entities.chat import ChatTurn
 
 __all__ = [
     "ChatPolicy",
-    "ContextCorrection",
     "ContextKind",
     "HistoryLimits",
     "IntentSpec",
@@ -38,10 +37,6 @@ class ContextKind(StrEnum):
     범위가 대화가 아니라 턴에 붙게 되면서 예전의 `whole_note`·`note_index` 둘이 하나로
     접혔습니다. 통째로 실은 노트는 검색에서 빠집니다 -- 근거가 두 벌이 되지 않게.
     """
-
-    CORRECTIVE = "corrective"
-    """`scoped` 위에 코드의 부족 판정을 얹습니다. 질문 낱말이 실린 근거에 안 보이면 검색을
-    미리 돌려 뒤에 붙입니다. 모델이 검색을 부를지 정하던 자리를 코드가 가져갑니다."""
 
 
 class HistoryLimits(BaseModel):
@@ -103,22 +98,6 @@ class RenderingLimits(BaseModel):
     실어 할 일이 밀려나므로, 담당·기한·상태를 묻는 턴이 도구 없이 답하게 따로 읽습니다."""
 
 
-class ContextCorrection(BaseModel):
-    """가져온 근거가 질문에 닿는지 코드가 먼저 보고, 모자라면 검색을 미리 돌립니다.
-
-    문턱은 근사입니다. 질문 낱말이 근거에 한 번도 안 나오는 턴을 잡으려는 것이고, 뜻을
-    판단하지 않습니다. 놓친 것은 모델이 도구로 넓힙니다.
-    """
-
-    model_config = ConfigDict(frozen=True)
-
-    min_overlap: float = Field(ge=0.0, le=1.0)
-    """질문 낱말 중 근거 블록에 있는 비율. 이 아래면 부족으로 보고 검색을 미리 돌립니다."""
-
-    search_hits: int = Field(gt=0)
-    """미리 돌리는 검색이 돌려주는 조각 수입니다."""
-
-
 class TurnLimits(BaseModel):
     """한 턴이 태울 수 있는 예산입니다. 역할 정의의 일부라 환경이 아니라 yml에 있습니다."""
 
@@ -126,7 +105,6 @@ class TurnLimits(BaseModel):
 
     history: HistoryLimits
     rendering: RenderingLimits
-    correction: ContextCorrection
     orchestrator_steps: int = Field(gt=0)
     """오케스트레이터가 갈래를 오갈 수 있는 횟수입니다. provider의 `max_steps`와 다릅니다 —
     이쪽은 갈래를 몇 번 갔다 오나이고, 넘으면 그 턴을 실패로 끊습니다."""

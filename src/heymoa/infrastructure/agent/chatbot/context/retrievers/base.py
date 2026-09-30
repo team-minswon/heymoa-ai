@@ -12,7 +12,7 @@ from abc import ABC, abstractmethod
 from heymoa.infrastructure.llm.template import Sections
 from heymoa.infrastructure.runtime import AgentContext
 
-__all__ = ["KNOWLEDGE", "NOTES", "PROJECTS", "SCOPE", "SEARCHED", "Retriever"]
+__all__ = ["KNOWLEDGE", "NOTES", "PROJECTS", "SCOPE", "Retriever"]
 
 SCOPE = "scope"
 """범위에 붙은 회의록의 요약과 짧은 전사."""
@@ -25,9 +25,6 @@ NOTES = "notes"
 
 KNOWLEDGE = "knowledge"
 """선택 프로젝트의 승인 항목 색인."""
-
-SEARCHED = "searched"
-"""근거가 모자라 코드가 미리 검색한 전사 조각."""
 
 
 class Retriever(ABC):
