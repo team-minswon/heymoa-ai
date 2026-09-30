@@ -48,6 +48,7 @@ _SERVER_PATH = "/internal/"
 _RETRIEVER_TOOL = "transcripts.search"
 
 
+# 결과 값 넷은 짝 비교 명령 하나가 같이 읽고 같이 바뀌어 한 파일에 둡니다.
 @dataclass(frozen=True, slots=True)
 class SignTest:
     wins: int

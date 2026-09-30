@@ -81,6 +81,7 @@ class CodexJudge:
             raise JudgeError(f"판정 형식이 아닙니다: {error.error_count()}건") from error
 
 
+# 두 판정자는 같은 `codex exec` 호출과 답 검사를 나눠 써 한 파일에 둡니다.
 class CodexStructuredModel(BaseChatModel):
     """주장 판정 과제가 쓰는 `with_structured_output(schema).ainvoke(메시지)` 만 흉내 냅니다.
 
