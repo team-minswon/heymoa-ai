@@ -62,7 +62,16 @@ def render_system(rubric: Rubric, scale: Scale) -> str:
         "이유는 한국어 한두 문장입니다. 안전·schema·내용 보존 실패 여부와 사용자에게 노출되는 "
         "원문에서 발견한 humanize-korean S1·S2 발생 수도 함께 냅니다. 후처리한 문장으로 원문의 "
         "의미·수치·날짜·고유명사·인용 변경을 가리지 않습니다."
+        f"{_render_gates(rubric)}"
     )
+
+
+def _render_gates(rubric: Rubric) -> str:
+    """등급과 따로 참/거짓으로 답할 칸입니다. 루브릭에 없으면 싣지 않습니다."""
+    if not rubric.gates:
+        return ""
+    asked = "\n".join(f"- {field}: {question}" for field, question in rubric.gates.items())
+    return f"\n\n## 따로 판정할 것\n아래 칸마다 참이면 true, 아니면 false 를 냅니다.\n{asked}"
 
 
 def render_grades(rubric: Rubric, scale: Scale) -> str:

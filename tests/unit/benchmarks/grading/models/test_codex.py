@@ -61,3 +61,10 @@ async def test_범위_밖_등급은_판정_실패다() -> None:
 async def test_json_이_아닌_답은_판정_실패다() -> None:
     with pytest.raises(JudgeError):
         await _judge(_Codex("등급은 5입니다")).grade(SUBJECT)
+
+
+async def test_gate_칸은_스키마에서_필수다() -> None:
+    chat = load_rubric("chat-turn")
+    codex = _Codex(json.dumps({"grade": 5, "fix_tag": "없음", "reason": "맞습니다."}))
+    await CodexJudge(codex, render_system(chat, load_scale()), chat.gates).grade(SUBJECT)
+    assert set(chat.gates) <= set(codex.schemas[0]["required"])

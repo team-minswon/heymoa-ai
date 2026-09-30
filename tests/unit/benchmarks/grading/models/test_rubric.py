@@ -28,3 +28,17 @@ def test_등급이_빠진_루브릭은_거절한다() -> None:
                 "executed": True,
             }
         )
+
+
+def test_판정자가_답할_칸이_없는_gate_는_거절한다() -> None:
+    with pytest.raises(ValidationError, match="gate"):
+        Rubric.model_validate(
+            {
+                "workflow": "x",
+                "unit": "x",
+                "grades": {1: "a", 2: "b", 3: "c", 4: "d", 5: "e"},
+                "missing": [],
+                "executed": True,
+                "gates": {"invented": "질문"},
+            }
+        )

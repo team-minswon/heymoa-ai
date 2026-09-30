@@ -40,6 +40,10 @@ class GradeRecord:
     content_preservation_failure: bool | None = None
     """Candidate gate가 쓰는 구조화 품질 판정입니다. 비면 결측이며 통과로 세지 않습니다."""
 
+    stale_as_current: bool | None = None
+    outside_scope_undisclosed: bool | None = None
+    """루브릭 gate 의 답입니다(`Rubric.gates`). 묻지 않은 자리는 비어 있습니다."""
+
 
 @dataclass(frozen=True, slots=True)
 class RuleCheckRecord:

@@ -52,3 +52,27 @@ async def test_범위_밖_등급은_판정자_오류다() -> None:
 
 def test_등급은_정수_enum_으로_안_나간다() -> None:
     assert "enum" not in Judgment.model_json_schema()["properties"]["grade"]
+
+
+CHAT = load_rubric("chat-turn")
+
+
+def test_채팅_지시에_따로_판정할_칸이_실린다() -> None:
+    assert all(field in render_system(CHAT, load_scale()) for field in CHAT.gates)
+
+
+def test_gate_가_없는_루브릭은_따로_판정할_절이_없다() -> None:
+    assert "따로 판정할 것" not in render_system(RUBRIC, load_scale())
+
+
+async def test_gate_답을_판정에_담는다() -> None:
+    gateway = ToolCallGateway(
+        {
+            "grade": 2,
+            "fix_tag": "근거",
+            "reason": "이력을 현재로 말했습니다",
+            "stale_as_current": True,
+        }
+    )
+    judgment = await _judge(gateway).grade(SUBJECT)
+    assert judgment.stale_as_current is True

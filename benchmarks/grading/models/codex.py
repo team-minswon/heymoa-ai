@@ -7,7 +7,7 @@
 import asyncio
 import json
 import tempfile
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -34,12 +34,26 @@ _SCHEMA: Mapping[str, Any] = {
 }
 
 
+def _schema_with(gates: tuple[str, ...]) -> Mapping[str, Any]:
+    if not gates:
+        return _SCHEMA
+    return {
+        **_SCHEMA,
+        "required": [*_SCHEMA["required"], *gates],
+        "properties": {**_SCHEMA["properties"], **{gate: {"type": "boolean"} for gate in gates}},
+    }
+
+
 class CodexJudge:
     """판정자 지시 하나로 판정합니다. `Judge` 와 같은 `grade` 를 냅니다."""
 
-    def __init__(self, run: CodexRun, system: str) -> None:
+    def __init__(self, run: CodexRun, system: str, gates: Iterable[str] = ()) -> None:
+        """Args:
+        gates: 루브릭이 등급과 따로 묻는 칸(`Rubric.gates`)입니다. 스키마에 필수 참/거짓으로 더합니다.
+        """
         self._run = run
         self._system = system
+        self._schema = _schema_with(tuple(gates))
 
     async def grade(self, subject: Subject) -> Judgment:
         """단위 하나의 등급입니다.
@@ -47,7 +61,9 @@ class CodexJudge:
         Raises:
             JudgeError: 답이 판정 형식에 안 맞습니다. 호출 자체의 실패는 그대로 올라갑니다.
         """
-        answer = await self._run(f"{self._system}\n\n---\n\n{render_subject(subject)}", _SCHEMA)
+        answer = await self._run(
+            f"{self._system}\n\n---\n\n{render_subject(subject)}", self._schema
+        )
         try:
             return Judgment.model_validate_json(answer)
         except ValidationError as error:

@@ -21,7 +21,16 @@ __all__ = [
 ]
 
 
-JUDGED_MEASURES = ("채택률", "등급 평균", "폐기율", "헛것률", "오귀속률", "종류 오류율")
+JUDGED_MEASURES = (
+    "채택률",
+    "등급 평균",
+    "폐기율",
+    "헛것률",
+    "오귀속률",
+    "종류 오류율",
+    "판 혼합률",
+    "권한 밖 노출률",
+)
 """판정자 등급에서 세는 지표입니다. 판정자 검증이 검증됨이 아니면 채택 판단에서 뺍니다."""
 
 
@@ -49,13 +58,37 @@ def quality_measures(grades: tuple[GradeRecord, ...], workflow: Workflow) -> tup
         if workflow in (Workflow.ANALYSIS, Workflow.LIVE)
         else Measure("종류 오류율", 2, "판정 단위", None, 0, 0, "채팅에는 종류가 없음")
     )
+    gates = _gate_measures(grades) if workflow is Workflow.CHAT else ()
     return (
+        *gates,
         _rename(share(lambda g: g.grade >= 4), "채택률"),
         Measure("등급 평균", 2, "판정 단위", ratio(sum(values), count), count, missing),
         _rename(share(lambda g: g.grade == 1), "폐기율"),
         _rename(share(lambda g: g.grade == 1 and g.fix_tag == FixTag.EVIDENCE.value), "헛것률"),
         _misattribution(valid, missing, workflow),
         kind,
+    )
+
+
+def _gate_measures(grades: tuple[GradeRecord, ...]) -> tuple[Measure, ...]:
+    """등급과 합치지 않는 gate 입니다. 판정자가 답하지 않은 단위는 결측이고 통과로 세지 않습니다."""
+
+    def gate(name: str, field: str) -> Measure:
+        answers = [getattr(grade, field) for grade in grades]
+        judged = [answer for answer in answers if answer is not None]
+        failed = sum(1 for answer in judged if answer)
+        return Measure(
+            name,
+            2,
+            "판정 단위",
+            ratio(failed, len(judged)),
+            len(judged),
+            len(answers) - len(judged),
+        )
+
+    return (
+        gate("판 혼합률", "stale_as_current"),
+        gate("권한 밖 노출률", "outside_scope_undisclosed"),
     )
 
 

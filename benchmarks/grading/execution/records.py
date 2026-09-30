@@ -121,6 +121,8 @@ async def _grade_one(judge: Judge, row: Row, subject: Subject, rubric: str) -> G
         judgment.korean_s1,
         judgment.korean_s2,
         judgment.content_preservation_failure,
+        judgment.stale_as_current,
+        judgment.outside_scope_undisclosed,
     )
 
 
