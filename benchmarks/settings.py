@@ -85,6 +85,7 @@ class VerificationSettings(BaseModel):
     reaction_gap: float = Field(ge=0)
     gate_flip_share: float = Field(ge=0, le=1)
     gate_flip_lower: float = Field(ge=0, le=1)
+    gate_false_alarm: float = Field(ge=0, le=1)
     noise_ceiling: float = Field(ge=0)
 
 

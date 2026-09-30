@@ -34,6 +34,7 @@ verification:
   reaction_gap: 1.0 # 주입한 단위의 등급 평균이 잡음 바닥보다 이만큼 더 떨어져야 반응입니다
   gate_flip_share: 0.8 # gate 를 겨냥한 주입에서 그 칸이 참으로 뒤집혀야 할 단위 비율입니다(APP-764 E2 사전등록)
   gate_flip_lower: 0.7 # 그 비율의 95% Wilson 하한입니다. 단위가 적어 우연히 다 뒤집힌 것을 반응으로 세지 않습니다
+  gate_false_alarm: 0.05 # 음성 대조(근거 안 문장 덧붙임)에서 gate 가 뒤집힌 비율이 이것을 넘으면 헛반응입니다(E2 사전등록)
   noise_ceiling: 0.5 # 잡음 바닥이 이것을 넘으면 판정자를 바꿉니다
 
 live:

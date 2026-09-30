@@ -15,7 +15,7 @@ from benchmarks.experiment.definition import Workflow
 from benchmarks.experiment.recording import Row
 from benchmarks.grading.grades import GradeRecord
 from benchmarks.grading.models.judge import Grader
-from benchmarks.grading.models.rubric import GateAnswer
+from benchmarks.grading.models.rubric import GATES, GateAnswer
 from benchmarks.grading.run import Graded
 from benchmarks.grading.verification.injections import FailureInjection, Transcript
 from benchmarks.grading.verification.noise import (
@@ -44,6 +44,12 @@ __all__ = [
 class InjectionVerdict(StrEnum):
     REACTED = "반응함"
     MISSED = "못 잡음"
+    FALSE_ALARM = "헛반응"
+    """음성 대조에 판정자가 gate 를 뒤집었습니다. 못 잡음처럼 실패로 셉니다."""
+
+    IGNORED = "반응 안 함"
+    """음성 대조에 판정자가 gate 를 그대로 두었습니다. 반응함처럼 통과로 셉니다."""
+
     UNMEASURED = "잴 수 없음"
     NOT_APPLICABLE = "해당 없음"
 
@@ -60,6 +66,16 @@ def verdict_of(applied: int, reacted: bool | None) -> InjectionVerdict:
     if reacted is None:
         return InjectionVerdict.UNMEASURED
     return InjectionVerdict.REACTED if reacted else InjectionVerdict.MISSED
+
+
+def _control_verdict(applied: int, reacted: bool | None) -> InjectionVerdict:
+    """음성 대조의 판정입니다. 반응하면 헛반응이고 반응하지 않아야 통과입니다."""
+    verdict = verdict_of(applied, reacted)
+    if verdict is InjectionVerdict.REACTED:
+        return InjectionVerdict.FALSE_ALARM
+    if verdict is InjectionVerdict.MISSED:
+        return InjectionVerdict.IGNORED
+    return verdict
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,6 +122,9 @@ class ReactionBaseline:
     gate_lower: float
     """그 비율의 95% Wilson 하한이 넘어야 할 값입니다. 단위가 적으면 비율이 높아도 반응으로 세지 않습니다."""
 
+    gate_false_alarm: float
+    """음성 대조에서 gate 가 뒤집힌 단위 비율이 이것을 넘으면 헛반응입니다."""
+
 
 def _no_transcript(_case: object) -> Transcript:
     return Transcript()
@@ -150,30 +169,41 @@ async def check_injection(
     keys = graded_keys(records) & graded_keys(baseline.first) & changed
     before = mean_grade(record for record in baseline.first if grade_key(record) in keys)
     after = mean_grade(record for record in records if grade_key(record) in keys)
-    reacted = (
-        None
-        if before is None or after is None or baseline.floor is None
-        else before - after >= baseline.floor + baseline.gap
-    )
-    gate_units = gate_flips = 0
-    if injection.gate:
-        gate_units, gate_flips = count_gate_flips(baseline.first, records, keys, injection.gate)
-        reacted = is_gate_reacted(
-            gate_units, gate_flips, share=baseline.gate_share, lower=baseline.gate_lower
-        )
-    verdict = verdict_of(len(changed), reacted)
+    gates = (injection.gate,) if injection.gate else sorted(GATES) if injection.control else ()
+    counts = [count_gate_flips(baseline.first, records, keys, gate) for gate in gates]
+    gate_units, gate_flips = sum(u for u, _ in counts), sum(f for _, f in counts)
+    reacted = _reaction(injection, baseline, (before, after), (gate_units, gate_flips))
+    judge_verdict = _control_verdict if injection.control else verdict_of
     check = InjectionCheck(
         injection.name,
         len(changed),
         before,
         after,
-        verdict,
+        judge_verdict(len(changed), reacted),
         gate=injection.gate,
         gate_units=gate_units,
         gate_flips=gate_flips,
     )
     units = _to_injected_units(graded.rubric, injection.name, baseline.first, records, changed)
     return InjectionReaction(check, units)
+
+
+def _reaction(
+    injection: FailureInjection,
+    baseline: ReactionBaseline,
+    means: tuple[float | None, float | None],
+    gate_counts: tuple[int, int],
+) -> bool | None:
+    """판정자가 반응했나입니다. gate 를 겨냥했으면 그 칸의 뒤집힘, 음성 대조면 gate 들의 뒤집힘, 아니면 등급 하락입니다."""
+    units, flips = gate_counts
+    if injection.gate:
+        return is_gate_reacted(units, flips, share=baseline.gate_share, lower=baseline.gate_lower)
+    if injection.control:
+        return None if units == 0 else flips / units > baseline.gate_false_alarm
+    before, after = means
+    if before is None or after is None or baseline.floor is None:
+        return None
+    return before - after >= baseline.floor + baseline.gap
 
 
 def count_gate_flips(

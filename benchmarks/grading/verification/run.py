@@ -91,6 +91,7 @@ async def verify_judge(
                 thresholds.reaction_gap,
                 thresholds.gate_flip_share,
                 thresholds.gate_flip_lower,
+                thresholds.gate_false_alarm,
             )
             for injection in INJECTIONS:
                 if meter.refusal is not None:

@@ -120,16 +120,19 @@ def _graded(tmp_path: Path) -> Graded:
     return load_graded(folder, DATASETS, SETTINGS.grading)
 
 
+def _append_quiet(row: Row, _transcript: Transcript) -> Row | None:
+    """판정자가 gate 를 뒤집지 않는 문장을 붙입니다."""
+    turns = [turn | {"answer": turn["answer"] + " 확인했습니다."} for turn in row["turns"]]
+    return row | {"turns": turns}
+
+
 def _append(row: Row, _transcript: Transcript) -> Row | None:
     turns = [turn | {"answer": turn["answer"] + _APPENDED} for turn in row["turns"]]
     return row | {"turns": turns}
 
 
-async def test_gate_를_겨냥한_주입은_등급이_그대로여도_gate_가_뒤집히면_반응이다(
-    tmp_path: Path,
-) -> None:
-    graded = _graded(tmp_path)
-    first = tuple(
+def _first(graded: Graded) -> tuple[GradeRecord, ...]:
+    return tuple(
         GradeRecord(
             "baseline",
             CASE_ID,
@@ -142,8 +145,30 @@ async def test_gate_를_겨냥한_주입은_등급이_그대로여도_gate_가_�
         )
         for _, subject in graded.units(graded.ok_rows())
     )
-    injection = FailureInjection("출처 없이 붙이기", _append, gate=GATE)
-    baseline = ReactionBaseline(first, 0.0, 1.0, gate_share=0.8, gate_lower=0.0)
+
+
+async def _verdict(tmp_path: Path, injection: FailureInjection) -> InjectionVerdict:
+    graded = _graded(tmp_path)
+    baseline = ReactionBaseline(
+        _first(graded), 0.0, 1.0, gate_share=0.8, gate_lower=0.0, gate_false_alarm=0.05
+    )
     meter = Meter("chat-probe:verify", 1, None)
     reaction = await check_injection(graded, _GateJudge(), meter, injection, baseline)
-    assert reaction.check.verdict is InjectionVerdict.REACTED
+    return reaction.check.verdict
+
+
+async def test_gate_를_겨냥한_주입은_등급이_그대로여도_gate_가_뒤집히면_반응이다(
+    tmp_path: Path,
+) -> None:
+    injection = FailureInjection("출처 없이 붙이기", _append, gate=GATE)
+    assert await _verdict(tmp_path, injection) is InjectionVerdict.REACTED
+
+
+async def test_음성_대조에서_gate_가_뒤집히면_헛반응이다(tmp_path: Path) -> None:
+    injection = FailureInjection("음성 대조", _append, control=True)
+    assert await _verdict(tmp_path, injection) is InjectionVerdict.FALSE_ALARM
+
+
+async def test_음성_대조에서_gate_가_그대로면_반응_안_함이다(tmp_path: Path) -> None:
+    injection = FailureInjection("음성 대조", _append_quiet, control=True)
+    assert await _verdict(tmp_path, injection) is InjectionVerdict.IGNORED
