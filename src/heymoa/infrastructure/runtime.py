@@ -42,6 +42,13 @@ class AgentContext:
     여기 있습니다. 판정 범위가 이 턴인 것이 그 자체로 규칙입니다.
     """
 
+    sections: dict[str, str] = field(default_factory=dict)
+    """이 턴에 조립한 근거 섹션입니다. 도구 왕복마다 다시 조립하지 않으려고 턴에 한 번 담습니다.
+
+    승인에서 재개하면 조각마다 새 맥락이라 한 번 다시 조립합니다. 첫 조립에서 못 읽은 것
+    (승인 지식 조회 실패 같은 것)은 그 턴 안에서 다시 읽지 않습니다.
+    """
+
     references: ChatReferences = field(default_factory=ChatReferences)
     """대화의 번호표입니다. 리트리버와 도구가 번호를 매기고 도구가 되돌립니다.
 

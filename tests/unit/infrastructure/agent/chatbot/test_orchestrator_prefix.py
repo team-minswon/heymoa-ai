@@ -142,3 +142,34 @@ async def test_지난_턴의_번호표를_깔고_이번_턴의_표를_다시_쓴
         "N1",
         ["n-old", "n-new"],
     )
+
+
+class _Counting(Retriever):
+    """몇 번 조립했는지 셉니다."""
+
+    def __init__(self) -> None:
+        self.built = 0
+
+    async def build_sections(self, context: AgentContext) -> Sections:
+        self.built += 1
+        return {"notes": BLOCK}
+
+
+async def test_한_턴의_도구_왕복은_근거를_한_번만_조립한다() -> None:
+    """왕복마다 다시 조립하면 승인 지식 HTTP 와 목록 조회가 왕복 수만큼 되풀이됩니다."""
+    profile = _profile()
+    retriever = _Counting()
+    node = build_model_node(
+        profile,
+        _Capturing(),  # type: ignore[arg-type]
+        StaticPrompts({PROMPT: INSTRUCTION}),
+        Binding(profile, []),
+        retriever,
+        profile.limits.history,
+    )
+    runtime = _runtime()
+
+    await node({MESSAGES: [HumanMessage("질문")]}, runtime)
+    await node({MESSAGES: [HumanMessage("질문")]}, runtime)
+
+    assert retriever.built == 1

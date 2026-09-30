@@ -25,7 +25,7 @@ from heymoa.infrastructure.agent.chatbot.state import (
 from heymoa.infrastructure.agent.chatbot.visible_text import to_visible_text
 from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
-from heymoa.infrastructure.llm.template import assemble
+from heymoa.infrastructure.llm.template import Sections, assemble
 from heymoa.infrastructure.observability import ASSEMBLE, CONTEXT_FETCH, MODEL
 from heymoa.infrastructure.runtime import AgentContext
 
@@ -49,7 +49,7 @@ def build_model_node(
             # 둘이 서로를 안 기다립니다. 순차로 두면 왕복 하나가 TTFT에 그대로 붙습니다.
             prompt, sections = await asyncio.gather(
                 prompts.resolve(profile.spec.orchestrator.prompt),
-                retriever.build_sections(runtime.context),
+                _turn_sections(retriever, runtime.context),
             )
         with metrics.stage(ASSEMBLE):
             tools = binding.visible(runtime.context)
@@ -83,3 +83,10 @@ def build_model_node(
         }
 
     return call_model
+
+
+async def _turn_sections(retriever: Retriever, context: AgentContext) -> Sections:
+    """이 턴의 근거입니다. 첫 왕복에만 조립하고 뒤 왕복은 담아 둔 것을 씁니다."""
+    if not context.sections:
+        context.sections.update(await retriever.build_sections(context))
+    return context.sections
