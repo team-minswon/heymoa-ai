@@ -4,8 +4,8 @@
 임대는 시작할 때 한 번 적는 짧은 쿼리입니다. 옛 실행 중 행은 비어 있어 끊긴 실행으로 읽힙니다.
 실시간 회의의 겹침은 0020 의 열린 시도 유니크 인덱스가 막으므로 칸을 더하지 않습니다.
 
-Revision ID: 0021
-Revises: 0020
+Revision ID: 0022
+Revises: 0021
 """
 
 from collections.abc import Sequence
@@ -13,8 +13,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0021"
-down_revision: str | None = "0020"
+revision: str = "0022"
+down_revision: str | None = "0021"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
