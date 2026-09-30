@@ -81,13 +81,6 @@ async def _call(response: Any, runtime: Runtime[AgentContext] | None = None) -> 
 
 
 @pytest.mark.asyncio
-async def test_AIMessage가_아니면_턴을_끊는다() -> None:
-    """빈 답으로 넘어가면 사용자는 아무 말도 없이 끝난 턴을 봅니다."""
-    with pytest.raises(TypeError):
-        await _call("문자열 응답")
-
-
-@pytest.mark.asyncio
 async def test_계획_문장은_답변_본문에_안_쌓인다() -> None:
     """provider 의 계획 문장은 `ThinkingDelta` 로만 나갑니다.
 

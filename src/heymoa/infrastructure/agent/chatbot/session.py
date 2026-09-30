@@ -82,8 +82,13 @@ class GraphSession(AgentSession):
                 yield self._record_event(event)
             async for event in self._conclude_turn(config):
                 yield self._record_event(event)
-        except DomainError as exc:
-            turn = self._context.turn
+        except Exception as exc:
+            yield self._record_event(self._report_failure(exc))
+
+    def _report_failure(self, exc: Exception) -> TurnFailed:
+        """턴을 끊은 예외를 남기고 사용자에게 보일 실패로 옮깁니다. 턴의 예외 경계는 여기 하나입니다."""
+        turn = self._context.turn
+        if isinstance(exc, DomainError):
             logger.warning(
                 "Agent 턴을 거절로 끝냈습니다: chat_id=%s turn_id=%s error_type=%s %s",
                 turn.chat_id,
@@ -91,20 +96,20 @@ class GraphSession(AgentSession):
                 type(exc).__name__,
                 failure_where(exc),
             )
-            yield self._record_event(TurnFailed(exc))
-        except GraphRecursionError:
-            logger.warning("Agent 턴이 한도를 넘었습니다: chat_id=%s", self._context.turn.chat_id)
-            yield self._record_event(TurnFailed(DomainError(TOO_LONG)))
-        except Exception as exc:
-            turn = self._context.turn
-            logger.error(
-                "Agent 턴이 실패했습니다: chat_id=%s turn_id=%s error_type=%s %s",
-                turn.chat_id,
-                turn.turn_id,
-                type(exc).__name__,
-                failure_where(exc),
+            return TurnFailed(exc)
+        if isinstance(exc, GraphRecursionError):
+            logger.warning(
+                "Agent 턴이 한도를 넘었습니다: chat_id=%s turn_id=%s", turn.chat_id, turn.turn_id
             )
-            yield self._record_event(TurnFailed(DomainError(TEMPORARY)))
+            return TurnFailed(DomainError(TOO_LONG))
+        logger.error(
+            "Agent 턴이 실패했습니다: chat_id=%s turn_id=%s error_type=%s %s",
+            turn.chat_id,
+            turn.turn_id,
+            type(exc).__name__,
+            failure_where(exc),
+        )
+        return TurnFailed(DomainError(TEMPORARY))
 
     def _record_event(self, event: TurnEvent) -> TurnEvent:
         """흘리는 것을 그대로 돌려주면서 세기만 합니다.

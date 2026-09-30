@@ -8,7 +8,6 @@ import asyncio
 from typing import Any
 
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage
 from langgraph.runtime import Runtime
 
 from heymoa.application.policies.chat import HistoryLimits, ResolvedProfile
@@ -67,8 +66,6 @@ def build_model_node(
             # 프롬프트가 슬롯으로 근거 자리를 정합니다. 슬롯이 없으면 지시 뒤에 순서대로 붙습니다.
             fixed, shared = assemble(prompt.text, sections)
             response = await call_linked(bound, prompt, fixed, shared, messages)
-        if not isinstance(response, AIMessage):
-            raise TypeError("채팅 모델이 AIMessage를 반환하지 않았습니다")
         metrics.record_usage(response.usage_metadata, response.id)
         # 이 응답이 도구를 부르면 왕복이 하나 더 붙습니다. 호출이 몇 개든 하나입니다.
         if response.tool_calls:

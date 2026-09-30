@@ -6,10 +6,12 @@
 
 import logging
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from typing import Any
 
 import pytest
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
+from langgraph.errors import GraphRecursionError
 from langgraph.runtime import Runtime
 
 from heymoa.application.dto.credentials import ToolCredentials
@@ -258,3 +260,26 @@ async def test_턴을_끝내면_인용_관문_수를_남긴다() -> None:
 
     metrics = context.metrics
     assert (metrics.claims, metrics.uncited_claims, metrics.unknown_marks) == (3, 1, 1)
+
+
+class _LoopingGraph(_ResumedGraph):
+    """갈래를 오가다 한도를 넘은 턴입니다."""
+
+    def astream(self, payload: Any, **kwargs: Any) -> AsyncIterator[Any]:
+        async def items() -> AsyncIterator[Any]:
+            raise GraphRecursionError("한도")
+            yield
+
+        return items()
+
+
+async def test_한도를_넘은_턴도_어느_턴인지_남긴다(caplog: pytest.LogCaptureFixture) -> None:
+    """대화 id 만 남으면 한 대화의 여러 턴 중 어느 것이 넘었는지 못 찾습니다."""
+    context = replace(_context(), turn=ChatTurn("c1", "질문", "w1", turn_id="t-9"))
+    session = _session(_LoopingGraph(asked_at=0.0, read_notes={}), context, now=0.0)
+
+    with caplog.at_level(logging.WARNING, logger="heymoa.infrastructure.agent.chatbot.session"):
+        async for _ in session.stream():
+            pass
+
+    assert "turn_id=t-9" in caplog.text
