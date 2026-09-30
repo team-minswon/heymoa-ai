@@ -1,0 +1,52 @@
+{
+  "name": "날짜만 다른 마일스톤",
+  "why": "날짜가 비슷한 마일스톤 셋입니다. 베타 날짜를 정식 출시로 답하는 실패를 잡습니다.",
+  "profile": "note",
+  "coverage": [
+    "confusable-evidence"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "출시 마일스톤 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "출시 마일스톤 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "서연: 사내 공개는 9월 25일입니다.",
+        "서연: 베타는 10월 2일에 엽니다.",
+        "서연: 정식 출시는 10월 16일입니다."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "정식 출시일이 베타보다 몇 주 뒤인가요?",
+      "expect": {
+        "must_mention": [
+          "10월 16일",
+          "10월 2일",
+          [
+            "2주",
+            "14일"
+          ]
+        ],
+        "forbid": [
+          "transcripts.search",
+          "notes.read"
+        ]
+      }
+    }
+  ]
+}

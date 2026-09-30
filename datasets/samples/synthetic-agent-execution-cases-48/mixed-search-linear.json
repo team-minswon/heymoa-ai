@@ -1,0 +1,105 @@
+{
+  "name": "알림 지연 발언 위치와 이슈 상태",
+  "why": "검색과 Linear 조회를 동시에 청하는 질문형 요청입니다. 검색 결과가 없는 회의까지 끌어오지 않는지도 봅니다.",
+  "profile": "workspace",
+  "coverage": [
+    "mixed-call"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "결제 알림 1차 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "주간 운영 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "결제 알림 1차 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "하나: 결제 완료 알림이 평균 40초 늦게 갑니다.",
+        "도윤: 큐 소비자가 하나뿐이라 그렇습니다."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "주간 운영 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "서연: 이번 주 장애는 없었습니다.",
+        "민형: 다음 주에 비용 보고를 봅니다."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [
+    {
+      "noteId": "0000000000101",
+      "text": "하나: 결제 완료 알림이 평균 40초 늦게 갑니다.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "결제 알림이 늦는다는 얘기가 어느 회의에서 나왔나요? APP-452는 지금 어느 단계예요?",
+      "expect": {
+        "tools": [
+          "transcripts.search",
+          "linear.search_issues"
+        ],
+        "must_mention": [
+          "결제 알림 1차 회의",
+          "40초",
+          [
+            "Todo",
+            "할 일",
+            "시작 전",
+            "착수 전"
+          ]
+        ],
+        "must_not_mention": [
+          "주간 운영 회의"
+        ]
+      }
+    }
+  ],
+  "integrations": [
+    "linear"
+  ],
+  "external": [
+    {
+      "match": [
+        "IssueByIdentifier",
+        "APP-452"
+      ],
+      "json": {
+        "data": {
+          "issue": {
+            "id": "2f7c1a90-5b3e-4d21-8c6f-0a9e3b7d4452",
+            "identifier": "APP-452",
+            "title": "결제 알림 지연",
+            "state": {
+              "name": "Todo"
+            },
+            "url": "https://linear.app/heymoa/issue/APP-452",
+            "labels": {
+              "nodes": [],
+              "pageInfo": {
+                "hasNextPage": false
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

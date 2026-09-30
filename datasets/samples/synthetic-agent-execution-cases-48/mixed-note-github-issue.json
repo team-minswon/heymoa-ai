@@ -1,0 +1,88 @@
+{
+  "name": "재시도 정책과 무관한 이슈 번호",
+  "why": "배경을 먼저 말하고 두 가지를 청하는 문형입니다. 노트 읽기와 GitHub 조회가 서로 기다릴 이유가 없습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "mixed-call"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "콜백 재시도 설계 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "콜백 재시도 설계 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 재시도는 최대 세 번, 간격은 2초·4초·8초로 갑니다.",
+        "지원: 세 번 다 실패하면 운영 알림을 보냅니다."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "내일 리뷰 준비 중인데요, 콜백 재시도 설계 회의에서 정한 재시도 간격이 필요하고, heymoa-agent 31번 이슈가 지금 어떤 상태인지도 알아야 해요.",
+      "expect": {
+        "tools": [
+          "notes.read",
+          "github.search_issues"
+        ],
+        "must_mention": [
+          "2초",
+          "4초",
+          "8초",
+          [
+            "닫",
+            "closed",
+            "종료"
+          ]
+        ]
+      }
+    }
+  ],
+  "integrations": [
+    "github"
+  ],
+  "external": [
+    {
+      "match": [
+        "GET",
+        "/user/repos"
+      ],
+      "json": [
+        {
+          "full_name": "heymoa/heymoa-agent",
+          "private": true
+        },
+        {
+          "full_name": "heymoa/heymoa-server",
+          "private": true
+        }
+      ]
+    },
+    {
+      "match": [
+        "GET",
+        "/search/issues",
+        "31"
+      ],
+      "json": {
+        "items": [
+          {
+            "number": 31,
+            "title": "스트림 종료 이벤트 누락",
+            "state": "closed",
+            "html_url": "https://github.com/heymoa/heymoa-agent/issues/31"
+          }
+        ]
+      }
+    }
+  ]
+}

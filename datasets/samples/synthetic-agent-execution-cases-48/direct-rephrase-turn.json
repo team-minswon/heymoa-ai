@@ -1,0 +1,64 @@
+{
+  "name": "방금 한 답을 줄여 달라는 요청",
+  "why": "둘째 턴은 앞 답을 줄여 달라는 말뿐입니다. 도구가 전혀 필요 없는데 다시 읽거나 검색하는 실패를 잡습니다.",
+  "profile": "note",
+  "coverage": [
+    "direct-answer"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "신규 입사자 교육 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "신규 입사자 교육 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "하나: 첫 주는 제품 데모와 코드 읽기를 합니다.",
+        "민형: 둘째 주에 작은 이슈 하나를 맡깁니다.",
+        "지원: 멘토는 도윤 님입니다."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "교육 일정을 주차별로 정리해 주세요.",
+      "expect": {
+        "must_mention": [
+          "데모",
+          "이슈"
+        ],
+        "forbid": [
+          "transcripts.search",
+          "notes.read"
+        ]
+      }
+    },
+    {
+      "user": "고마워요. 한 줄로만 줄여 줄 수 있어요?",
+      "expect": {
+        "must_mention": [
+          [
+            "데모",
+            "코드"
+          ],
+          "이슈"
+        ],
+        "forbid": [
+          "transcripts.search",
+          "notes.read"
+        ]
+      }
+    }
+  ]
+}

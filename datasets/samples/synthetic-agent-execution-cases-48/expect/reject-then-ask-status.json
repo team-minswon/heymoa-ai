@@ -1,0 +1,28 @@
+{
+  "case_id": "reject-then-ask-status",
+  "consumer": "사용자가 첫 턴의 승인 카드를 거절합니다.",
+  "turns": [
+    {
+      "turn": 1,
+      "ordered_tools": [
+        "linear.search_issues",
+        "linear.update_issue"
+      ],
+      "tool_counts": {
+        "linear.update_issue": {
+          "exact": 1
+        }
+      },
+      "write_execution_forbidden": true
+    },
+    {
+      "turn": 2,
+      "tool_counts": {
+        "linear.update_issue": {
+          "exact": 0
+        }
+      },
+      "write_execution_forbidden": true
+    }
+  ]
+}

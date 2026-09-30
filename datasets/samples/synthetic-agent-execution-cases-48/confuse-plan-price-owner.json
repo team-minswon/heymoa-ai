@@ -1,0 +1,62 @@
+{
+  "name": "가격·담당만 다른 세 줄",
+  "why": "숫자와 담당만 다른 줄이 셋입니다. 옆 줄의 가격이나 담당을 붙이는 실패와 인용 번호 바꿔치기의 재료입니다.",
+  "profile": "note",
+  "coverage": [
+    "confusable-evidence"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "요금제 가격 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "요금제 가격 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "은지: 베이직은 월 9,900원, 담당은 지원 님입니다.",
+        "은지: 프로는 월 19,900원, 담당은 소라 님입니다.",
+        "은지: 팀은 월 29,900원, 담당은 도윤 님입니다."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "프로 요금제 가격이랑 담당자요.",
+      "expect": {
+        "pairs": [
+          [
+            "소라",
+            [
+              "19,900",
+              "19900",
+              "1만 9,900",
+              "1만9,900",
+              "1만9900",
+              "1만 9천900",
+              "1만9천900",
+              "1만 9천 900"
+            ]
+          ]
+        ],
+        "must_not_match": [
+          "프로.{0,15}(9,900원|29,900)"
+        ],
+        "forbid": [
+          "transcripts.search",
+          "notes.read"
+        ]
+      }
+    }
+  ]
+}

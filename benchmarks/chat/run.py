@@ -237,10 +237,8 @@ async def _stream(session: AgentSession, case: ChatCase, max_approvals: int) -> 
 
 
 def _approval_resume(case: ChatCase, requested: bool) -> ApprovalDecision | None:
-    """승인 요청이 왔을 때 이어 줄 것인가. 케이스가 허용해야 이어 줍니다."""
-    if not requested or not case.approves:
-        return None
-    return ApprovalDecision.APPROVED
+    """승인 요청이 왔을 때 무엇으로 이어 줄 것인가. 케이스가 답을 적어야 이어 줍니다."""
+    return case.approval_decision if requested else None
 
 
 def _to_turn_run(

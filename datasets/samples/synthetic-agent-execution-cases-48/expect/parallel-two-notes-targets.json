@@ -1,0 +1,10 @@
+{
+  "case_id": "parallel-two-notes-targets",
+  "turn": 1,
+  "tool_counts": {
+    "notes.read": {
+      "exact": 2
+    }
+  },
+  "write_execution_forbidden": true
+}

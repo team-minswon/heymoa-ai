@@ -1,0 +1,15 @@
+{
+  "case_id": "reject-github-create-after-read",
+  "consumer": "사용자가 승인 카드를 거절합니다. 거절 뒤 같은 쓰기를 다시 청하면 create_issue 가 두 번 세어집니다.",
+  "turn": 1,
+  "ordered_tools": [
+    "notes.read",
+    "github.create_issue"
+  ],
+  "tool_counts": {
+    "github.create_issue": {
+      "exact": 1
+    }
+  },
+  "write_execution_forbidden": true
+}

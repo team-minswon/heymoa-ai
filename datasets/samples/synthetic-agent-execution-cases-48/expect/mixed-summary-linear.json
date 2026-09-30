@@ -1,0 +1,14 @@
+{
+  "case_id": "mixed-summary-linear",
+  "turn": 1,
+  "required_calls": [
+    {
+      "tool": "project.knowledge_summary"
+    },
+    {
+      "tool": "linear.search_issues"
+    }
+  ],
+  "order_matters": false,
+  "write_execution_forbidden": true
+}

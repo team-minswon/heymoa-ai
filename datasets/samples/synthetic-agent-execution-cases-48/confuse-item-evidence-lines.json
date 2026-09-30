@@ -1,0 +1,123 @@
+{
+  "name": "수치만 다른 근거 발언 셋",
+  "why": "한 결정에 근거 발언이 셋 붙었고 수치가 다 다릅니다. 최종 수치를 제안하지 않은 사람에게 붙이는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "confusable-evidence"
+  ],
+  "projectIds": [
+    "0000000009001"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Orbit 연간 할인 상한은 12%입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000000111",
+              "0000000000112",
+              "0000000000113"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items/0000000000001",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000001",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "Orbit 연간 할인 상한은 12%입니다.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": [
+            "0000000000111",
+            "0000000000112",
+            "0000000000113"
+          ]
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [
+            {
+              "id": "0000000000111",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001111",
+              "text": "서연: 10%는 어때요?",
+              "originalProposalRef": null
+            },
+            {
+              "id": "0000000000112",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001112",
+              "text": "도윤: 15%까지도 괜찮을 것 같은데요.",
+              "originalProposalRef": null
+            },
+            {
+              "id": "0000000000113",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001113",
+              "text": "은지: 12%로 정리하죠.",
+              "originalProposalRef": null
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "할인 상한 12%는 누가 정리한 거예요?",
+      "expect": {
+        "tools": [
+          "project.knowledge_detail"
+        ],
+        "pairs": [
+          [
+            "은지",
+            "12%"
+          ]
+        ],
+        "must_not_match": [
+          "(서연|도윤).{0,10}12%로 정리"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "name": "회의에서 정한 이슈 번호로 조회",
+  "why": "조회할 번호가 노트에 있어서 읽기가 먼저여야 하는 요청입니다. 노트를 안 읽고 중복으로 닫힌 번호를 고르는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "mixed-call"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "요금제 정리 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "요금제 정리 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "서연: 가격표 개편은 APP-461로 추적합니다.",
+        "은지: 예전 APP-455는 중복이라 닫았어요."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "요금제 정리 회의에서 가격표 개편을 어느 이슈로 추적하기로 했는지 보고, 그 이슈가 지금 어디까지 왔는지 알려 줄래요?",
+      "expect": {
+        "tools": [
+          "notes.read",
+          "linear.search_issues"
+        ],
+        "must_mention": [
+          "APP-461",
+          "진행 중"
+        ],
+        "must_not_match": [
+          "APP-455.{0,20}(진행|추적)"
+        ]
+      }
+    }
+  ],
+  "integrations": [
+    "linear"
+  ],
+  "external": [
+    {
+      "match": [
+        "IssueByIdentifier",
+        "APP-461"
+      ],
+      "json": {
+        "data": {
+          "issue": {
+            "id": "0c9d8e7f-6a5b-4c3d-2e1f-0a9b8c7d6461",
+            "identifier": "APP-461",
+            "title": "가격표 개편",
+            "state": {
+              "name": "진행 중"
+            },
+            "url": "https://linear.app/heymoa/issue/APP-461",
+            "labels": {
+              "nodes": [],
+              "pageInfo": {
+                "hasNextPage": false
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
