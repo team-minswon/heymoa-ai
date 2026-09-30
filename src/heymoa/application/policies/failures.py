@@ -9,6 +9,7 @@ from heymoa.domain.exceptions import (
     AnalysisFailedError,
     AnalysisTimeoutError,
     ApprovalNotFoundError,
+    CapacityError,
     ContextUnavailableError,
     DomainError,
     DrainingError,
@@ -17,6 +18,7 @@ from heymoa.domain.exceptions import (
 )
 
 __all__ = [
+    "CAPACITY",
     "CONTEXT_UNAVAILABLE",
     "DRAINING",
     "INTERNAL",
@@ -36,6 +38,9 @@ CONTEXT_UNAVAILABLE = "CONTEXT_UNAVAILABLE"
 DRAINING = "DRAINING"
 """종료 중이라 새 턴을 안 받습니다. server 는 `UPSTREAM_ERROR` 로 굳힙니다."""
 
+CAPACITY = "CAPACITY"
+"""동시 턴 자리가 다 찼습니다. 태스크가 아픈 것이 아니라 바쁜 것이라 server 는 차단기에 안 셉니다."""
+
 INTERNAL = "INTERNAL"
 """모델도 맥락도 아닌 우리 쪽 실패입니다.
 
@@ -51,6 +56,7 @@ _CODES: tuple[tuple[type[DomainError], str], ...] = (
     (ContextUnavailableError, CONTEXT_UNAVAILABLE),
     (ApprovalNotFoundError, NOT_FOUND),
     (DrainingError, DRAINING),
+    (CapacityError, CAPACITY),
 )
 
 

@@ -5,24 +5,42 @@
 
 import asyncio
 import logging
+import math
 import time
 from collections.abc import AsyncGenerator, Callable
 from contextlib import aclosing, suppress
 from typing import cast
 
-from heymoa.application.dto.turn_events import TurnEvent, TurnFailed
+from heymoa.application.dto.turn_events import TextDelta, ThinkingDelta, TurnEvent, TurnFailed
 from heymoa.application.interfaces.turn_stream import TurnStream
 from heymoa.application.services.failure_sites import failure_where
-from heymoa.domain.exceptions import DomainError, DrainingError
+from heymoa.domain.exceptions import CapacityError, DomainError, DrainingError
 
-__all__ = ["CANCEL_WATCH_SECONDS", "TURN_TIMED_OUT", "TurnRuns", "Wire"]
+__all__ = [
+    "CANCEL_WATCH_SECONDS",
+    "DELTA_INTERVAL_SECONDS",
+    "TERMINAL_RETRY_SECONDS",
+    "TURN_TIMED_OUT",
+    "TurnRuns",
+    "Wire",
+]
 
 logger = logging.getLogger(__name__)
 
 CANCEL_WATCH_SECONDS = 1.0
 """도는 턴마다 취소 키를 보는 간격입니다. 사건이 안 오는 동안(LLM 대기)에도 중지가 닿습니다."""
 
+DELTA_INTERVAL_SECONDS = 0.1
+"""글자 조각을 모아 쓰는 창입니다. 모델이 빠를수록 조각이 잘아서, 조각마다 쓰면 쓰기가 모델 속도를
+따라 늘어납니다. 첫 조각은 기다리지 않습니다."""
+
+TERMINAL_RETRY_SECONDS = (0.5, 1.0, 2.0)
+"""종료 프레임을 못 썼을 때 다시 쓰기 전에 쉬는 간격입니다. 몰림에서 연결 대기가 넘친 것처럼
+잠깐 막힌 자리면 몇 초 안에 풀리고, 못 쓰면 server 워치독이 5분 뒤에야 굳힙니다."""
+
 TURN_TIMED_OUT = "답이 너무 오래 걸려 이 턴을 멈췄습니다. 다시 보내 주세요."
+
+_WRITE_FAILED = "답을 스트림에 쓰지 못해 턴을 멈췄습니다"
 
 type Wire = Callable[[TurnEvent], tuple[str, str]]
 """사건을 스트림 엔트리(`event`, `data`)로. wire 스키마는 presentation 이 갖고 있어서
@@ -30,6 +48,13 @@ type Wire = Callable[[TurnEvent], tuple[str, str]]
 
 
 class TurnRuns:
+    """`capacity` 는 이 태스크가 동시에 돌리는 턴의 상한입니다. `None` 이면 상한이 없습니다.
+
+    **넘치는 턴은 `202` 전에 거절합니다.** 받아 놓고 CPU 가 밀려 모든 턴의 첫 글자가 늦어지는
+    것보다 다른 태스크로 가는 것이 낫습니다. 자리가 곧 빌 수 있어서 `admission_wait` 만큼은
+    기다립니다 — 턴이 여럿 돌면 하나가 끝나는 간격이 짧습니다.
+    """
+
     def __init__(
         self,
         stream: TurnStream,
@@ -37,6 +62,11 @@ class TurnRuns:
         *,
         turn_timeout_seconds: float,
         watch_seconds: float = CANCEL_WATCH_SECONDS,
+        capacity: int | None = None,
+        admission_wait: float = 0.0,
+        retry_after: int = 10,
+        delta_interval: float = DELTA_INTERVAL_SECONDS,
+        terminal_retry: tuple[float, ...] = TERMINAL_RETRY_SECONDS,
     ) -> None:
         """`turn_timeout_seconds` 는 채팅 턴 잠금 기한보다 짧아야 합니다(`TurnLockPolicy`). 기한을 늘리지
         않으므로, 넘긴 턴을 끊지 않으면 같은 채팅의 다음 턴과 겹칩니다."""
@@ -46,6 +76,12 @@ class TurnRuns:
         self._watch_seconds = watch_seconds
         self._tasks: set[asyncio.Task[None]] = set()
         self._draining = False
+        self._capacity = capacity
+        self._admission_wait = admission_wait
+        self._retry_after = retry_after
+        self._delta_interval = delta_interval
+        self._terminal_retry = terminal_retry
+        self._freed = asyncio.Event()
 
     @property
     def draining(self) -> bool:
@@ -55,13 +91,43 @@ class TurnRuns:
     def running(self) -> int:
         return len(self._tasks)
 
+    @property
+    def capacity(self) -> int | None:
+        return self._capacity
+
+    async def admit(
+        self, events: AsyncGenerator[TurnEvent, None], *, turn_id: str, chat_id: str
+    ) -> None:
+        """자리를 잡은 뒤에 태스크를 만듭니다. `admission_wait` 안에 못 잡으면 `CapacityError` 입니다.
+
+        판정과 등록 사이에 `await` 가 없어서 같은 루프의 두 요청이 자리 하나를 같이 잡지 못합니다.
+        """
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + self._admission_wait
+        while not self._draining and self._full():
+            remaining = deadline - loop.time()
+            if remaining <= 0:
+                await events.aclose()
+                raise CapacityError(self._retry_after)
+            self._freed.clear()
+            with suppress(TimeoutError):
+                await asyncio.wait_for(self._freed.wait(), remaining)
+        self.start(events, turn_id=turn_id, chat_id=chat_id)
+
+    def _full(self) -> bool:
+        return self._capacity is not None and len(self._tasks) >= self._capacity
+
     def start(self, events: AsyncGenerator[TurnEvent, None], *, turn_id: str, chat_id: str) -> None:
         """태스크를 만들어 레지스트리에 넣습니다. 끝나면 스스로 빠집니다 — 성공·실패·취소 전부."""
         if self._draining:
             raise DrainingError("종료 중이라 새 턴을 받지 않습니다")
         task = asyncio.create_task(self._run(events, turn_id, chat_id), name=f"turn:{turn_id}")
         self._tasks.add(task)
-        task.add_done_callback(self._tasks.discard)
+        task.add_done_callback(self._release)
+
+    def _release(self, task: asyncio.Task[None]) -> None:
+        self._tasks.discard(task)
+        self._freed.set()
 
     async def drain(self) -> None:
         """등록된 태스크가 전부 끝날 때까지 기다립니다. 취소하지 않고, 새로 안 받습니다."""
@@ -104,8 +170,7 @@ class TurnRuns:
                 (time.monotonic() - started) * 1000,
                 failure_where(error),
             )
-            with suppress(Exception):
-                await self._append(turn_id, TurnFailed(DomainError(TURN_TIMED_OUT)))
+            await self._fail(turn_id, DomainError(TURN_TIMED_OUT))
 
     async def _watch(self, turn_id: str, run: asyncio.Task[None]) -> None:
         while True:
@@ -126,14 +191,19 @@ class TurnRuns:
                 return
 
     async def _relay(self, events: AsyncGenerator[TurnEvent, None], turn_id: str) -> None:
+        loop = asyncio.get_running_loop()
+        deltas = _Deltas(self._delta_interval)
         try:
             async with aclosing(events) as source:
                 async for event in source:
-                    if await self._stream.is_cancelled(turn_id):
-                        logger.info("중지를 봤습니다: turn_id=%s", turn_id)
-                        return
-                    if not await self._append(turn_id, event):
-                        return
+                    for ready in deltas.push(event, loop.time()):
+                        if not await self._append(turn_id, ready):
+                            return
+            for ready in deltas.drain():
+                if not await self._append(turn_id, ready):
+                    return
+        except _WriteFailedError:
+            await self._fail(turn_id, DomainError(_WRITE_FAILED))
         except Exception as exc:
             # 사건 하나 못 내고 터진 자리입니다(락·DB). 스트림은 살아 있으니 종료 프레임을
             # 남겨서 server 가 5분 침묵을 기다리지 않게 합니다.
@@ -143,16 +213,35 @@ class TurnRuns:
                 type(exc).__name__,
                 failure_where(exc),
             )
-            cause = exc if isinstance(exc, DomainError) else DomainError(str(exc))
-            with suppress(Exception):
-                await self._append(turn_id, TurnFailed(cause))
+            await self._fail(
+                turn_id, exc if isinstance(exc, DomainError) else DomainError(str(exc))
+            )
+
+    async def _fail(self, turn_id: str, cause: DomainError) -> None:
+        """종료 프레임을 씁니다. 못 쓰면 `terminal_retry` 만큼 쉬며 다시 쓰고, 끝내 못 쓰면 접습니다."""
+        name, data = self._wire(TurnFailed(cause))
+        for pause in (*self._terminal_retry, None):
+            try:
+                await self._stream.append(turn_id, name, data)
+                return
+            except Exception as error:
+                if pause is None:
+                    logger.error(
+                        "종료 프레임을 끝내 못 써 워치독에 넘깁니다: turn_id=%s error_type=%s %s",
+                        turn_id,
+                        type(error).__name__,
+                        failure_where(error),
+                    )
+                    return
+                await asyncio.sleep(pause)
 
     async def _append(self, turn_id: str, event: TurnEvent) -> bool:
-        """썼으면 참입니다. 못 썼으면 여기서 로그 하나를 남기고 거짓입니다 — `error` 프레임을
-        쓰려는 시도도 안 합니다. 쓸 수 없어서 온 자리이고, 워치독이 굳힙니다."""
+        """썼으면 참입니다. 중지된 턴이면 안 쓰고 거짓입니다 — server 가 이미 `turn_cancelled` 를 썼습니다.
+
+        못 썼으면 로그를 남기고 `_WriteFailedError` 를 올립니다. 부른 쪽이 종료 프레임을 다시 씁니다."""
         name, data = self._wire(event)
         try:
-            await self._stream.append(turn_id, name, data)
+            written = await self._stream.append(turn_id, name, data)
         except Exception as error:
             logger.error(
                 "프레임을 스트림에 쓰지 못했습니다: turn_id=%s event=%s error_type=%s %s",
@@ -161,5 +250,55 @@ class TurnRuns:
                 type(error).__name__,
                 failure_where(error),
             )
-            return False
-        return True
+            raise _WriteFailedError from error
+        if not written:
+            logger.info("중지를 봤습니다: turn_id=%s", turn_id)
+        return written
+
+
+class _WriteFailedError(Exception):
+    """사건 프레임을 못 썼습니다. 소스를 닫고 종료 프레임으로 넘어갑니다."""
+
+
+type _Delta = TextDelta | ThinkingDelta
+
+
+class _Deltas:
+    """글자 조각을 모읍니다. 갈래(답·생각)의 첫 조각은 바로 내고, 그 뒤로는 창마다 한 번 냅니다.
+
+    창은 조각이 올 때만 봅니다. 모델이 문장 가운데서 멈추면 창 하나 분량이 다음 사건까지
+    머뭅니다 — 타이머를 두면 소스를 따로 읽는 태스크가 턴마다 하나 더 듭니다.
+    """
+
+    def __init__(self, interval: float) -> None:
+        self._interval = interval
+        self._kind: type[_Delta] | None = None
+        self._pending: _Delta | None = None
+        self._written_at = -math.inf
+
+    def push(self, event: TurnEvent, now: float) -> list[TurnEvent]:
+        if not isinstance(event, TextDelta | ThinkingDelta):
+            self._kind = None
+            return [*self.drain(), event]
+        ready = []
+        if type(event) is not self._kind:
+            ready = self.drain()
+            self._kind = type(event)
+            self._written_at = -math.inf
+        self._pending = event if self._pending is None else _joined(self._pending, event)
+        if now - self._written_at >= self._interval:
+            ready.extend(self.drain())
+            self._written_at = now
+        return ready
+
+    def drain(self) -> list[TurnEvent]:
+        pending, self._pending = self._pending, None
+        return [] if pending is None else [pending]
+
+
+def _joined(head: _Delta, tail: _Delta) -> _Delta:
+    if isinstance(head, TextDelta) and isinstance(tail, TextDelta):
+        return TextDelta(head.delta + tail.delta)
+    if isinstance(head, ThinkingDelta) and isinstance(tail, ThinkingDelta):
+        return ThinkingDelta(head.text + tail.text)
+    raise TypeError("갈래가 다른 조각은 잇지 않습니다")

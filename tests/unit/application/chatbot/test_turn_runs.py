@@ -9,14 +9,23 @@ from collections.abc import AsyncGenerator
 
 import pytest
 
-from heymoa.application.dto.turn_events import TextDelta, TurnEvent, TurnFailed, TurnFinished
+from heymoa.application.dto.turn_events import (
+    ApprovalRequested,
+    TextDelta,
+    ThinkingDelta,
+    TurnEvent,
+    TurnFailed,
+    TurnFinished,
+)
 from heymoa.application.services.turn_runs import TurnRuns
-from heymoa.domain.exceptions import DomainError, DrainingError
+from heymoa.domain.exceptions import CapacityError, DomainError, DrainingError
+from heymoa.domain.value_objects.approval import ApprovalRequest
 from tests.doubles.ports import Stream
 
 TURN = "0K9TURN000001"
 OTHER = "0K9TURN000002"
 CHAT = "0K9CHAT000001"
+OTHER_CHAT = "0K9CHAT000002"
 
 
 def _wire(event: TurnEvent) -> tuple[str, str]:
@@ -106,7 +115,7 @@ async def test_append_가_던지면_그_태스크만_끝나고_레지스트리�
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     broken = Stream(breaks=True)
-    runs = TurnRuns(broken, _wire, turn_timeout_seconds=60.0)
+    runs = TurnRuns(broken, _wire, turn_timeout_seconds=60.0, terminal_retry=())
     source = _Source([TextDelta("가"), TextDelta("나")])
 
     with caplog.at_level(logging.ERROR):
@@ -119,13 +128,13 @@ async def test_append_가_던지면_그_태스크만_끝나고_레지스트리�
 
 async def test_한_턴의_실패가_다른_턴을_안_막는다(stream: Stream) -> None:
     class _Flaky(Stream):
-        async def append(self, turn_id: str, event: str, data: str) -> None:
+        async def append(self, turn_id: str, event: str, data: str) -> bool:
             if turn_id == TURN:
                 raise ConnectionError("이 턴만")
-            await super().append(turn_id, event, data)
+            return await super().append(turn_id, event, data)
 
     flaky = _Flaky()
-    runs = TurnRuns(flaky, _wire, turn_timeout_seconds=60.0)
+    runs = TurnRuns(flaky, _wire, turn_timeout_seconds=60.0, terminal_retry=())
     runs.start(_Source([TextDelta("가")]).events(), turn_id=TURN, chat_id=CHAT)
     runs.start(_Source([TextDelta("나")]).events(), turn_id=OTHER, chat_id=CHAT)
     await _settled(runs)
@@ -275,3 +284,292 @@ async def test_턴_상한을_넘기면_error_프레임과_WARNING_으로_끊는�
 
     assert (closed.is_set(), stream.names(TURN)) == (True, ["token", "error"])
     assert f"chat_id={CHAT} turn_id={TURN}" in caplog.text
+
+
+# --- 몰림: 태스크당 동시 턴 상한 (실험 `실험/채팅-몰림`) ---------------------------------
+
+
+async def test_자리가_차면_기다리다_거절한다(stream: Stream) -> None:
+    """상한을 넘는 턴은 `202` 전에 거절돼야 합니다. 받아 놓고 30초 뒤 풀 대기로 죽이면 안 됩니다."""
+    runs = TurnRuns(stream, _wire, turn_timeout_seconds=60.0, capacity=1, admission_wait=0.05)
+    long = _Source([TextDelta("가"), TurnFinished("m", "가")], gap=0.5)
+    late = _Source([TurnFinished("m", "나")])
+    await runs.admit(long.events(), turn_id=TURN, chat_id=CHAT)
+
+    with pytest.raises(CapacityError):
+        await runs.admit(late.events(), turn_id=OTHER, chat_id=OTHER_CHAT)
+
+    assert late.yielded == 0
+    assert runs.running == 1
+    await _settled(runs)
+
+
+async def test_기다리는_사이_자리가_비면_받는다(stream: Stream) -> None:
+    runs = TurnRuns(stream, _wire, turn_timeout_seconds=60.0, capacity=1, admission_wait=1.0)
+    short = _Source([TurnFinished("m", "가")], gap=0.05)
+    next_ = _Source([TurnFinished("m", "나")])
+    await runs.admit(short.events(), turn_id=TURN, chat_id=CHAT)
+
+    await runs.admit(next_.events(), turn_id=OTHER, chat_id=OTHER_CHAT)
+    await _settled(runs)
+
+    assert (short.yielded, next_.yielded) == (1, 1)
+
+
+async def test_거절에는_다시_시도할_시각이_실린다(stream: Stream) -> None:
+    runs = TurnRuns(
+        stream, _wire, turn_timeout_seconds=60.0, capacity=1, admission_wait=0.0, retry_after=10
+    )
+    await runs.admit(
+        _Source([TurnFinished("m", "가")], gap=0.3).events(), turn_id=TURN, chat_id=CHAT
+    )
+
+    with pytest.raises(CapacityError) as rejected:
+        await runs.admit(_Source([]).events(), turn_id=OTHER, chat_id=OTHER_CHAT)
+
+    assert rejected.value.retry_after == 10
+    await _settled(runs)
+
+
+async def test_상한이_없으면_기다리지_않고_받는다(stream: Stream) -> None:
+    runs = TurnRuns(stream, _wire, turn_timeout_seconds=60.0)
+    for i in range(20):
+        await runs.admit(
+            _Source([TurnFinished("m", "가")], gap=0.05).events(), turn_id=f"T{i}", chat_id=f"C{i}"
+        )
+
+    assert runs.running == 20
+    await _settled(runs)
+
+
+async def test_종료_중이면_상한보다_먼저_드레인으로_거절한다(stream: Stream) -> None:
+    runs = TurnRuns(stream, _wire, turn_timeout_seconds=60.0, capacity=5, admission_wait=0.5)
+    await runs.drain()
+
+    with pytest.raises(DrainingError):
+        await runs.admit(_Source([]).events(), turn_id=TURN, chat_id=CHAT)
+
+
+@pytest.mark.parametrize(
+    "events",
+    [
+        [TurnFinished("m", "가")],
+        [ApprovalRequested(ApprovalRequest("a1", "call-1", "create_issue"))],
+    ],
+    ids=["답", "승인 카드"],
+)
+async def test_조각이_끝나면_자리를_돌려준다(stream: Stream, events: list[TurnEvent]) -> None:
+    """승인 카드로 끝난 조각도 끝난 것입니다. 사람을 기다리며 자리를 쥐지 않습니다."""
+    runs = TurnRuns(stream, _wire, turn_timeout_seconds=60.0, capacity=1)
+    await runs.admit(_Source(events).events(), turn_id=TURN, chat_id=CHAT)
+    await _settled(runs)
+
+    assert runs.running == 0
+
+
+async def test_동시에_몰린_요청은_상한만큼만_받는다(stream: Stream) -> None:
+    runs = TurnRuns(stream, _wire, turn_timeout_seconds=60.0, capacity=3, admission_wait=0.0)
+
+    async def one(i: int) -> bool:
+        try:
+            await runs.admit(
+                _Source([TurnFinished("m", "가")], gap=0.1).events(),
+                turn_id=f"T{i}",
+                chat_id=f"C{i}",
+            )
+        except CapacityError:
+            return False
+        return True
+
+    admitted = await asyncio.gather(*(one(i) for i in range(10)))
+
+    assert sum(admitted) == 3
+    await _settled(runs)
+
+
+async def test_자리를_기다리다_끊긴_요청은_자리를_안_쥔다(stream: Stream) -> None:
+    """server 가 5초에 끊으면 기다리던 요청이 취소됩니다. 그 요청의 턴이 뒤늦게 돌면 안 됩니다."""
+    runs = TurnRuns(stream, _wire, turn_timeout_seconds=60.0, capacity=1, admission_wait=5.0)
+    await runs.admit(
+        _Source([TurnFinished("m", "가")], gap=0.2).events(), turn_id=TURN, chat_id=CHAT
+    )
+    late = _Source([TurnFinished("m", "나")])
+    waiting = asyncio.create_task(runs.admit(late.events(), turn_id=OTHER, chat_id=OTHER_CHAT))
+    await asyncio.sleep(0.01)
+
+    waiting.cancel()
+    await asyncio.gather(waiting, return_exceptions=True)
+    await _settled(runs)
+
+    assert (late.yielded, stream.names(OTHER)) == (0, [])
+
+
+# --- 사건마다 드는 왕복 (병목 ④) ------------------------------------------------------------
+
+
+async def test_사건마다_취소를_따로_묻지_않는다(stream: Stream) -> None:
+    """확인은 쓰기와 한 왕복입니다. 사건마다 따로 물으면 조각 200개짜리 턴이 왕복을 400번 합니다."""
+    runs = TurnRuns(stream, _wire, turn_timeout_seconds=60.0, watch_seconds=60)
+    runs.start(
+        _Source([TextDelta("가"), TextDelta("나"), TurnFinished("m", "가나")]).events(),
+        turn_id=TURN,
+        chat_id=CHAT,
+    )
+    await _settled(runs)
+
+    assert (stream.cancel_checks, len(stream.entries)) == (0, 3)
+
+
+# --- 몰림에서 멈춘 턴 (병목 ⑤) ---------------------------------------------------------------
+
+
+class _Choked(Stream):
+    """앞의 `failures` 번은 연결을 못 얻어 던지고 그 뒤로는 씁니다. 풀 대기가 5초를 넘긴 자리입니다."""
+
+    def __init__(self, failures: int) -> None:
+        super().__init__()
+        self.failures = failures
+
+    async def append(self, turn_id: str, event: str, data: str) -> bool:
+        if self.failures:
+            self.failures -= 1
+            raise ConnectionError("No connection available.")
+        return await super().append(turn_id, event, data)
+
+
+async def test_조각_쓰기가_막혀도_error_프레임은_남긴다() -> None:
+    """못 쓴 턴을 조용히 접으면 server 워치독이 5분 뒤에야 굳힙니다. 그동안 사용자는 도는 표시만 봅니다."""
+    choked = _Choked(failures=1)
+    runs = TurnRuns(choked, _wire, turn_timeout_seconds=60.0, terminal_retry=(0.0,))
+
+    runs.start(_Source([TextDelta("가"), TextDelta("나")]).events(), turn_id=TURN, chat_id=CHAT)
+    await _settled(runs)
+
+    assert choked.names(TURN) == ["error"]
+
+
+async def test_종료_프레임은_막힘이_풀릴_때까지_몇_번_더_쓴다() -> None:
+    choked = _Choked(failures=3)
+    runs = TurnRuns(choked, _wire, turn_timeout_seconds=60.0, terminal_retry=(0.0, 0.0, 0.0))
+
+    runs.start(_Source([TextDelta("가")]).events(), turn_id=TURN, chat_id=CHAT)
+    await _settled(runs)
+
+    assert choked.names(TURN) == ["error"]
+
+
+async def test_끝내_못_쓰면_정해진_횟수만에_접는다() -> None:
+    """Valkey 가 정말 죽었으면 쓸 길이 없습니다. 자리를 오래 쥐지 않고 워치독에 넘깁니다."""
+    broken = Stream(breaks=True)
+    runs = TurnRuns(broken, _wire, turn_timeout_seconds=60.0, terminal_retry=(0.0, 0.0))
+
+    runs.start(_Source([TextDelta("가")]).events(), turn_id=TURN, chat_id=CHAT)
+    await asyncio.wait_for(_settled(runs), timeout=0.5)
+
+    assert (runs.running, broken.entries) == (0, [])
+
+
+# --- 조각 묶기 ------------------------------------------------------------------------------
+
+
+async def test_창_안에_몰려_온_델타는_이어_붙여_한_프레임으로_쓴다(stream: Stream) -> None:
+    """첫 조각은 바로 씁니다. 첫 글자가 늦으면 안 됩니다. 그 뒤로 창 안에 온 것은 모아 씁니다."""
+    runs = TurnRuns(stream, _wire, turn_timeout_seconds=60.0, delta_interval=60.0)
+    source = _Source(
+        [TextDelta("가"), TextDelta("나"), TextDelta("다"), TurnFinished("m", "가나다")]
+    )
+
+    runs.start(source.events(), turn_id=TURN, chat_id=CHAT)
+    await _settled(runs)
+
+    assert stream.entries == [
+        (TURN, "token", "가"),
+        (TURN, "token", "나다"),
+        (TURN, "message_end", ""),
+    ]
+
+
+async def test_창이_0_이면_조각마다_쓴다(stream: Stream) -> None:
+    runs = TurnRuns(stream, _wire, turn_timeout_seconds=60.0, delta_interval=0.0)
+
+    runs.start(
+        _Source([TextDelta("가"), TextDelta("나"), TextDelta("다")]).events(),
+        turn_id=TURN,
+        chat_id=CHAT,
+    )
+    await _settled(runs)
+
+    assert [data for _, _, data in stream.entries] == ["가", "나", "다"]
+
+
+async def test_창이_지나서_온_조각은_모아_둔_것과_같이_바로_쓴다(stream: Stream) -> None:
+    runs = TurnRuns(stream, _wire, turn_timeout_seconds=60.0, delta_interval=0.1)
+    source = _Source([TextDelta("가"), TextDelta("나"), TextDelta("다")], gap=0.06)
+
+    runs.start(source.events(), turn_id=TURN, chat_id=CHAT)
+    await _settled(runs)
+
+    assert [data for _, _, data in stream.entries] == ["가", "나다"]
+
+
+async def test_생각과_답은_섞지_않고_갈래가_바뀌면_앞의_것을_먼저_쓴다(stream: Stream) -> None:
+    """생각 문장과 답은 web 이 다른 자리에 그립니다. 답의 첫 조각은 생각 뒤라도 바로 나갑니다."""
+    runs = TurnRuns(stream, _thinking_wire, turn_timeout_seconds=60.0, delta_interval=60.0)
+    source = _Source(
+        [
+            ThinkingDelta("계"),
+            ThinkingDelta("획"),
+            ThinkingDelta("중"),
+            TextDelta("답"),
+            TextDelta("변"),
+            TurnFinished("m", "답변"),
+        ]
+    )
+
+    runs.start(source.events(), turn_id=TURN, chat_id=CHAT)
+    await _settled(runs)
+
+    assert stream.entries == [
+        (TURN, "thinking_delta", "계"),
+        (TURN, "thinking_delta", "획중"),
+        (TURN, "token", "답"),
+        (TURN, "token", "변"),
+        (TURN, "message_end", ""),
+    ]
+
+
+async def test_소스가_끝나면_모아_둔_조각을_쓴다(stream: Stream) -> None:
+    runs = TurnRuns(stream, _wire, turn_timeout_seconds=60.0, delta_interval=60.0)
+
+    runs.start(_Source([TextDelta("가"), TextDelta("나")]).events(), turn_id=TURN, chat_id=CHAT)
+    await _settled(runs)
+
+    assert [data for _, _, data in stream.entries] == ["가", "나"]
+
+
+async def test_중지되면_모아_둔_조각을_버린다(stream: Stream) -> None:
+    """server 가 `turn_cancelled` 를 쓴 뒤입니다. 그 뒤로 한 프레임도 쓰면 안 됩니다."""
+    runs = TurnRuns(
+        stream, _wire, turn_timeout_seconds=60.0, delta_interval=60.0, watch_seconds=0.01
+    )
+    gate = asyncio.Event()
+
+    async def source() -> AsyncGenerator[TurnEvent, None]:
+        yield TextDelta("가")
+        yield TextDelta("나")
+        await gate.wait()
+        yield TextDelta("다")  # pragma: no cover
+
+    runs.start(source(), turn_id=TURN, chat_id=CHAT)
+    while not stream.entries:  # noqa: ASYNC110
+        await asyncio.sleep(0)
+    stream.cancelled.add(TURN)
+    await asyncio.wait_for(_settled(runs), timeout=0.5)
+
+    assert stream.names(TURN) == ["token"]
+
+
+def _thinking_wire(event: TurnEvent) -> tuple[str, str]:
+    if isinstance(event, ThinkingDelta):
+        return "thinking_delta", event.text
+    return _wire(event)

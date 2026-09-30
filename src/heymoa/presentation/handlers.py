@@ -16,15 +16,16 @@ from starlette.status import (
     HTTP_400_BAD_REQUEST,
     HTTP_404_NOT_FOUND,
     HTTP_409_CONFLICT,
+    HTTP_429_TOO_MANY_REQUESTS,
     HTTP_500_INTERNAL_SERVER_ERROR,
     HTTP_503_SERVICE_UNAVAILABLE,
 )
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from heymoa.application.dto.project_analysis.run import ProjectRunConflictError
-from heymoa.application.policies.failures import DRAINING, INTERNAL, NOT_FOUND, code_of
+from heymoa.application.policies.failures import CAPACITY, DRAINING, INTERNAL, NOT_FOUND, code_of
 from heymoa.application.services.failure_sites import failure_where
-from heymoa.domain.exceptions import DomainError
+from heymoa.domain.exceptions import CapacityError, DomainError
 from heymoa.presentation.schemas.errors import ErrorResponse
 
 __all__ = [
@@ -64,8 +65,15 @@ _REPLIES: dict[type[Exception], _Reply] = {
 `DomainError` 는 SSE·callback 과 같은 코드를 내야 해서 코드를 `code_of` 가 정하고 상태만 아래 표가 정합니다.
 """
 
-_DOMAIN_STATUS = {NOT_FOUND: HTTP_404_NOT_FOUND, DRAINING: HTTP_503_SERVICE_UNAVAILABLE}
+_DOMAIN_STATUS = {
+    NOT_FOUND: HTTP_404_NOT_FOUND,
+    DRAINING: HTTP_503_SERVICE_UNAVAILABLE,
+    CAPACITY: HTTP_429_TOO_MANY_REQUESTS,
+}
 """나머지는 500입니다.
+
+`CAPACITY` 가 503 이 아닌 까닭: Service Connect 프록시는 한 태스크에서 5xx 를 30초에 다섯 번 받으면
+그 태스크를 30~300초 뺍니다. 바쁜 태스크가 빠지면 남은 자리가 반이 됩니다. `DRAINING` 은 빠지는 게 맞습니다.
 
 계약이 승인 재개에서 "`404`만 대기 없음이고 그 밖은 전부 500으로 읽는다"고 정했습니다.
 없는 코드를 400으로 내리면 server가 500으로 바꿔서 사용자가 이유를 못 봅니다.
@@ -111,7 +119,10 @@ async def _reply(request: Request, exc: Exception) -> JSONResponse:
             type(cause).__name__,
             failure_where(cause),
         )
-    return _error_response(reply.code, reply.message or str(exc) or reply.code, reply.status)
+    response = _error_response(reply.code, reply.message or str(exc) or reply.code, reply.status)
+    if isinstance(exc, CapacityError):
+        response.headers["Retry-After"] = str(exc.retry_after)
+    return response
 
 
 class _ReplyUnexpected:

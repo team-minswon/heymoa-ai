@@ -198,19 +198,27 @@ class SnapshotShortlistIndex(ShortlistIndex):
 
 
 class Stream(TurnStream):
-    """턴 스트림입니다. 쓴 것을 `entries` 에 남기고, `cancelled` 에 든 턴은 중지된 것입니다."""
+    """턴 스트림입니다. 쓴 것을 `entries` 에 남기고, `cancelled` 에 든 턴은 중지된 것입니다.
+
+    구현처럼 중지된 턴에는 `append` 가 안 쓰고 거짓입니다. `cancel_checks` 는 따로 물은 횟수입니다.
+    """
 
     def __init__(self, *, breaks: bool = False) -> None:
         self.entries: list[tuple[str, str, str]] = []
         self.cancelled: set[str] = set()
         self.breaks = breaks
+        self.cancel_checks = 0
 
-    async def append(self, turn_id: str, event: str, data: str) -> None:
+    async def append(self, turn_id: str, event: str, data: str) -> bool:
         if self.breaks:
             raise ConnectionError("Valkey 가 죽었습니다")
+        if turn_id in self.cancelled:
+            return False
         self.entries.append((turn_id, event, data))
+        return True
 
     async def is_cancelled(self, turn_id: str) -> bool:
+        self.cancel_checks += 1
         return turn_id in self.cancelled
 
     def names(self, turn_id: str) -> list[str]:
