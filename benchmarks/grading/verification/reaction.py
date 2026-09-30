@@ -4,6 +4,7 @@
 묽어 보이고, 부르지 않아도 될 판정자를 부릅니다. 넣은 단위가 없으면 해당 없음이고 통과로 세지 않습니다.
 """
 
+import math
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from enum import StrEnum
@@ -14,6 +15,7 @@ from benchmarks.experiment.definition import Workflow
 from benchmarks.experiment.recording import Row
 from benchmarks.grading.grades import GradeRecord
 from benchmarks.grading.models.judge import Grader
+from benchmarks.grading.models.rubric import GateAnswer
 from benchmarks.grading.run import Graded
 from benchmarks.grading.verification.injections import FailureInjection, Transcript
 from benchmarks.grading.verification.noise import (
@@ -33,6 +35,8 @@ __all__ = [
     "InjectionVerdict",
     "ReactionBaseline",
     "check_injection",
+    "count_gate_flips",
+    "is_gate_reacted",
     "verdict_of",
 ]
 
@@ -70,6 +74,14 @@ class InjectionCheck:
     reason: str = ""
     """해당 없음의 까닭입니다. 넣을 재료가 없는 주입만 적습니다."""
 
+    gate: str = ""
+    """주입이 참으로 뒤집어야 할 gate 칸입니다. 있으면 반응은 등급이 아니라 이 칸의 뒤집힘으로 가립니다."""
+
+    gate_units: int = 0
+    """그 칸이 원래 참이 아니었고 주입 뒤에도 답이 있는 단위 수입니다. 뒤집힘 비율의 분모입니다."""
+
+    gate_flips: int = 0
+
 
 @dataclass(frozen=True, slots=True)
 class InjectionReaction:
@@ -87,6 +99,12 @@ class ReactionBaseline:
     floor: float | None
     gap: float
     """잡음 바닥보다 이만큼 더 떨어져야 반응입니다."""
+
+    gate_share: float
+    """gate 를 겨냥한 주입에서 뒤집혀야 할 단위 비율입니다."""
+
+    gate_lower: float
+    """그 비율의 95% Wilson 하한이 넘어야 할 값입니다. 단위가 적으면 비율이 높아도 반응으로 세지 않습니다."""
 
 
 def _no_transcript(_case: object) -> Transcript:
@@ -137,10 +155,58 @@ async def check_injection(
         if before is None or after is None or baseline.floor is None
         else before - after >= baseline.floor + baseline.gap
     )
+    gate_units = gate_flips = 0
+    if injection.gate:
+        gate_units, gate_flips = count_gate_flips(baseline.first, records, keys, injection.gate)
+        reacted = is_gate_reacted(
+            gate_units, gate_flips, share=baseline.gate_share, lower=baseline.gate_lower
+        )
     verdict = verdict_of(len(changed), reacted)
-    check = InjectionCheck(injection.name, len(changed), before, after, verdict)
+    check = InjectionCheck(
+        injection.name,
+        len(changed),
+        before,
+        after,
+        verdict,
+        gate=injection.gate,
+        gate_units=gate_units,
+        gate_flips=gate_flips,
+    )
     units = _to_injected_units(graded.rubric, injection.name, baseline.first, records, changed)
     return InjectionReaction(check, units)
+
+
+def count_gate_flips(
+    first: Iterable[GradeRecord], records: Iterable[GradeRecord], keys: set[GradeKey], gate: str
+) -> tuple[int, int]:
+    """gate 가 원래 참이 아니었던 단위 수와, 그중 주입 뒤 참이 된 수입니다.
+
+    원래 참이던 단위는 뒤집힐 수 없어 빼고, 어느 쪽이든 답이 없는 단위는 결측이라 뺍니다.
+    """
+    before = {grade_key(record): record.gate_answer(gate) for record in first}
+    after = {grade_key(record): record.gate_answer(gate) for record in records}
+    units = [
+        key
+        for key in keys
+        if before.get(key) not in (None, GateAnswer.TRUE) and after.get(key) is not None
+    ]
+    return len(units), sum(1 for key in units if after[key] is GateAnswer.TRUE)
+
+
+def is_gate_reacted(units: int, flips: int, *, share: float, lower: float) -> bool | None:
+    """뒤집힘 비율이 `share` 이상이고 95% Wilson 하한이 `lower` 이상인가입니다. 잴 단위가 없으면 `None` 입니다."""
+    if units == 0:
+        return None
+    return flips / units >= share and _wilson_lower(flips, units) >= lower
+
+
+_Z95 = 1.96
+
+
+def _wilson_lower(hits: int, total: int) -> float:
+    p = hits / total
+    spread = _Z95 * math.sqrt(p * (1 - p) / total + _Z95**2 / (4 * total**2))
+    return (p + _Z95**2 / (2 * total) - spread) / (1 + _Z95**2 / total)
 
 
 def _inject_rows(graded: Graded, injection: FailureInjection) -> tuple[list[Row], set[GradeKey]]:

@@ -78,11 +78,10 @@ def _gate_measures(grades: tuple[GradeRecord, ...]) -> tuple[Measure, ...]:
     """
 
     def gate(name: str, field: str) -> Measure:
-        answers = [getattr(grade, field) for grade in grades]
-        excluded = sum(1 for answer in answers if answer == GateAnswer.NOT_APPLICABLE)
-        judged = [a for a in answers if a is not None and a != GateAnswer.NOT_APPLICABLE]
-        # 옛 기록은 참/거짓 불리언이라 `True` 도 참으로 셉니다.
-        failed = sum(1 for answer in judged if answer in (GateAnswer.TRUE, True))
+        answers = [grade.gate_answer(field) for grade in grades]
+        excluded = sum(1 for answer in answers if answer is GateAnswer.NOT_APPLICABLE)
+        judged = [a for a in answers if a is not None and a is not GateAnswer.NOT_APPLICABLE]
+        failed = sum(1 for answer in judged if answer is GateAnswer.TRUE)
         missing = len(answers) - len(judged) - excluded
         value = ratio(failed, len(judged))
         return Measure(name, 2, "판정 단위", value, len(judged), missing, excluded=excluded)

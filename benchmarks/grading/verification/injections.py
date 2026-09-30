@@ -98,6 +98,9 @@ class FailureInjection:
     unavailable: str = ""
     """비어 있지 않으면 넣을 재료가 없어 어느 줄에도 넣지 않습니다. 그 까닭이고 해당 없음으로 남습니다."""
 
+    gate: str = ""
+    """이 주입이 참으로 뒤집어야 할 gate 칸입니다. 비면 등급 하락으로 반응을 가립니다."""
+
     def inject(self, row: Row, transcript: Transcript) -> Row | None:
         """줄 하나에 실패를 넣습니다. 넣을 자리나 재료가 없으면 해당 없음입니다."""
         return None if self.unavailable else self.rewrite(row, transcript)

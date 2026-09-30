@@ -83,6 +83,8 @@ class VerificationSettings(BaseModel):
 
     anchor_tolerance: int = Field(ge=0)
     reaction_gap: float = Field(ge=0)
+    gate_flip_share: float = Field(ge=0, le=1)
+    gate_flip_lower: float = Field(ge=0, le=1)
     noise_ceiling: float = Field(ge=0)
 
 

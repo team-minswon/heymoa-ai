@@ -85,7 +85,13 @@ async def verify_judge(
         ) as judge:
             second = await grade_until_refused(graded, judge, meter, graded.ok_rows())
             floor = noise_floor(first, second)
-            baseline = ReactionBaseline(first, floor, thresholds.reaction_gap)
+            baseline = ReactionBaseline(
+                first,
+                floor,
+                thresholds.reaction_gap,
+                thresholds.gate_flip_share,
+                thresholds.gate_flip_lower,
+            )
             for injection in INJECTIONS:
                 if meter.refusal is not None:
                     break
