@@ -15,14 +15,18 @@ def route(state: AgentState, branches: Sequence[Branch], refusal: Branch) -> str
     """호출이 없으면 그게 답입니다. 하나의 갈래가 전부를 맡을 때만 그리로 보냅니다.
 
     섞인 호출을 쪼개서 보내지 않습니다. 한 갈래가 답하지 않은 `tool_call`이 남으면
-    다음 모델 호출이 400으로 죽어서, 섞였으면 통째로 거절 갈래가 답합니다.
+    다음 모델 호출이 400으로 죽어서, 섞였으면 한 갈래가 통째로 답합니다. 섞인 것 중에
+    남는 것을 답하는 갈래(`answers_leftovers`)의 호출이 있으면 그 갈래가, 없으면 거절
+    갈래가 받습니다.
     """
     calls = _calls(state)
     if not calls:
         return END
     owners = {_owner(call, branches) for call in calls}
-    owner = owners.pop() if len(owners) == 1 else None
-    return owner if owner is not None else refusal.name
+    if len(owners) == 1 and (owner := next(iter(owners))) is not None:
+        return owner
+    leftovers = (each.name for each in branches if each.answers_leftovers and each.name in owners)
+    return next(leftovers, refusal.name)
 
 
 def route_map(branches: Sequence[Branch], refusal: Branch) -> dict[Hashable, str]:

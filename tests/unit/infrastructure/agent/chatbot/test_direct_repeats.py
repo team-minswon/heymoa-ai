@@ -101,7 +101,7 @@ async def _run(
     calls: Sequence[tuple[str, str]], context: AgentContext | None = None
 ) -> list[AnyMessage]:
     """직결 갈래의 도구 노드만 그래프에 올려 호출을 차례로 돌립니다."""
-    node = build_branch([_search, _flaky], _catalog(), _duplicate).graph
+    node = build_branch([_search, _flaky], _catalog(), _duplicate, "").graph
     graph = StateGraph(AgentState, context_schema=AgentContext, input_schema=AgentState)
     graph.add_node("tools", node)
     graph.add_edge(START, "tools")

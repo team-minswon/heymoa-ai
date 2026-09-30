@@ -53,7 +53,10 @@ def build_agent_graph(
 ) -> AgentGraph:
     _validate_profile(profile, catalog)
     direct = catalog.build_all_tools(profile.spec.tools, deps)
-    branches = _build_branches(profile, models, prompts, catalog, deps, direct)
+    known = _known_tool_names(direct, profile)
+    branches = _build_branches(
+        profile, models, prompts, catalog, deps, direct, refusal.refusal_text(known)
+    )
     graph = orchestrator.build_orchestrator_graph(
         profile,
         models.chat_model(profile.spec.orchestrator, watch_progress=True),
@@ -62,7 +65,7 @@ def build_agent_graph(
         build_retriever(profile.spec.context, profile.limits, deps),
         profile.limits.history,
         branches,
-        refusal.build_branch(_known_tool_names(direct, profile)),
+        refusal.build_branch(known),
     )
     return graph.compile(checkpointer=checkpointer)
 
@@ -74,6 +77,7 @@ def _build_branches(
     catalog: ToolCatalog,
     deps: ToolDeps,
     direct: list[BaseTool],
+    refused: str,
 ) -> list[Branch]:
     """순서가 판정 순서입니다. 이름으로 정확히 맡는 것이 먼저 옵니다."""
     rejection = _prompt_text(prompts, REJECTION_PROMPT)
@@ -95,7 +99,9 @@ def _build_branches(
     ]
     return [
         *handoffs,
-        direct_tools.build_branch(direct, catalog, _prompt_text(prompts, DUPLICATE_PROMPT)),
+        direct_tools.build_branch(
+            direct, catalog, _prompt_text(prompts, DUPLICATE_PROMPT), refused
+        ),
     ]
 
 

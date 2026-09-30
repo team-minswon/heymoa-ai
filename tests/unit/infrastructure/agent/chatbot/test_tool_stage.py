@@ -141,7 +141,7 @@ def _calling(name: str) -> list[AnyMessage]:
 async def _direct(tool_name: str, metrics: TurnMetrics) -> None:
     """직결 갈래의 도구 노드만 그래프에 올려 돌립니다."""
     catalog = _catalog()
-    node = build_branch([_slow_read, _slow_boom], catalog, _rejection).graph
+    node = build_branch([_slow_read, _slow_boom], catalog, _rejection, "").graph
     graph = StateGraph(AgentState, context_schema=AgentContext, input_schema=AgentState)
     graph.add_node("tools", node)
     graph.add_edge(START, "tools")

@@ -4,7 +4,8 @@
 `claims`가 갖고 라우터는 "누가 맡나"만 묻습니다.
 
 답 없는 `tool_call`이 남으면 다음 모델 호출이 400으로 죽습니다. 그래서 섞인 호출은
-쪼개지 않고 통째로 거절 갈래가 받습니다.
+쪼개지 않고 한 갈래가 통째로 받습니다. 읽기가 섞였으면 남는 것까지 답하는 직결 갈래가,
+아니면 거절 갈래가 받습니다.
 """
 
 from langchain_core.messages import AIMessage, HumanMessage
@@ -14,8 +15,13 @@ from heymoa.infrastructure.agent.chatbot.orchestrator.branch import Branch, Tool
 from heymoa.infrastructure.agent.chatbot.orchestrator.routing import route, route_map
 
 
-def _branch(name: str, owns: str) -> Branch:
-    return Branch(name=name, graph=object(), claims_call=lambda call: call.get("name") == owns)
+def _branch(name: str, owns: str, *, answers_leftovers: bool = False) -> Branch:
+    return Branch(
+        name=name,
+        graph=object(),
+        claims_call=lambda call: call.get("name") == owns,
+        answers_leftovers=answers_leftovers,
+    )
 
 
 def _state(*names: str) -> dict[str, object]:
@@ -23,7 +29,7 @@ def _state(*names: str) -> dict[str, object]:
     return {"messages": [HumanMessage("질문"), AIMessage("", tool_calls=calls)]}
 
 
-SEARCH = _branch("direct_tools", "transcripts_search")
+SEARCH = _branch("direct_tools", "transcripts_search", answers_leftovers=True)
 LINEAR = _branch("handoff_linear", "handoff_linear")
 REFUSAL = Branch(name="refusal", graph=object(), claims_call=lambda call: False)
 
@@ -42,10 +48,27 @@ def test_한_갈래가_여러_호출을_다_맡으면_그리로_보낸다() -> N
     assert route(state, [SEARCH, LINEAR], REFUSAL) == "direct_tools"  # type: ignore[arg-type]
 
 
-def test_서로_다른_갈래가_섞이면_거절이_통째로_받는다() -> None:
-    """쪼개서 보내면 한 갈래가 답하지 않은 호출이 남고 다음 호출이 400으로 죽습니다."""
+def test_읽기와_핸드오프가_섞이면_직결_갈래가_통째로_받는다() -> None:
+    """읽기는 실행하고 핸드오프에만 실패로 답합니다. 거절 갈래로 보내면 멀쩡한 읽기까지 버립니다."""
     state = _state("handoff_linear", "transcripts_search")
+    assert route(state, [SEARCH, LINEAR], REFUSAL) == "direct_tools"  # type: ignore[arg-type]
+
+
+def test_읽기와_지어낸_이름이_섞이면_직결_갈래가_받는다() -> None:
+    state = _state("notion_create", "transcripts_search")
+    assert route(state, [SEARCH, LINEAR], REFUSAL) == "direct_tools"  # type: ignore[arg-type]
+
+
+def test_읽기_없이_핸드오프와_지어낸_이름이_섞이면_거절로_간다() -> None:
+    """남는 것을 답하는 갈래가 맡은 호출이 없으면 그 갈래로 갈 이유가 없습니다."""
+    state = _state("handoff_linear", "notion_create")
     assert route(state, [SEARCH, LINEAR], REFUSAL) == "refusal"  # type: ignore[arg-type]
+
+
+def test_서로_다른_핸드오프_둘은_거절로_간다() -> None:
+    github = _branch("handoff_github", "handoff_github")
+    state = _state("handoff_linear", "handoff_github")
+    assert route(state, [SEARCH, LINEAR, github], REFUSAL) == "refusal"  # type: ignore[arg-type]
 
 
 def test_지어낸_이름은_거절로_간다() -> None:
