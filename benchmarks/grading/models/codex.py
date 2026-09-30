@@ -1,22 +1,30 @@
-"""등급 판정자를 Codex 구독(`codex exec`)으로 부릅니다. 게이트웨이 과금을 안 지납니다.
+"""판정자를 Codex 구독(`codex exec`)으로 부릅니다. 게이트웨이 과금을 안 지납니다.
 
-`Judge` 와 같은 답(`Judgment`)이고 나가는 길만 다릅니다. 지시는 부르는 쪽이 만들어 넘깁니다. 호출마다
+등급 판정자(`CodexJudge`)는 `Judge` 와 같은 답(`Judgment`)이고 나가는 길만 다릅니다. 주장 판정 과제는
+`ask_judge` 로 구조화 출력을 받으므로 그 자리만 흉내 내는 대역(`CodexStructuredModel`)을 씁니다. 호출마다
 `codex exec` 프로세스 하나를 띄우고 지시는 stdin 으로 넣습니다. 답 모양은 `--output-schema` 가 강제합니다.
+
+**계측(원장·녹음)을 지나지 않습니다.** 그래서 `--replay` 로 다시 채점할 수 없고 판정마다 다시 부릅니다.
 """
 
 import asyncio
 import json
 import tempfile
-from collections.abc import Awaitable, Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from pydantic import ValidationError
+from langchain_core.language_models import BaseChatModel, LanguageModelInput
+from langchain_core.messages import AIMessage, BaseMessage
+from langchain_core.outputs import ChatResult
+from langchain_core.runnables import Runnable, RunnableLambda
+from langchain_core.utils.function_calling import convert_to_openai_function
+from pydantic import BaseModel, ValidationError
 
 from benchmarks.grading.models.judge import JudgeError, Subject, render_subject
 from benchmarks.grading.models.rubric import FixTag, GateAnswer, Judgment
 
-__all__ = ["CodexJudge", "CodexRun", "run_codex"]
+__all__ = ["CodexJudge", "CodexRun", "CodexStructuredModel", "run_codex"]
 
 type CodexRun = Callable[[str, Mapping[str, Any]], Awaitable[str]]
 """지시와 출력 스키마를 받아 codex 의 마지막 답 문자열을 돌려줍니다."""
@@ -71,6 +79,63 @@ class CodexJudge:
             return Judgment.model_validate_json(answer)
         except ValidationError as error:
             raise JudgeError(f"판정 형식이 아닙니다: {error.error_count()}건") from error
+
+
+class CodexStructuredModel(BaseChatModel):
+    """주장 판정 과제가 쓰는 `with_structured_output(schema).ainvoke(메시지)` 만 흉내 냅니다.
+
+    스키마는 Codex 가 받는 엄격한 모양(모든 칸 필수, 모르는 칸 금지)으로 바꿔 넘기고, 답은 스키마로 검사해
+    `ask_judge` 가 읽는 `raw`·`parsed`·`parsing_error` 로 돌려줍니다. 그 밖의 호출은 받지 않습니다.
+    """
+
+    run: Callable[[str, Mapping[str, Any]], Awaitable[str]]
+
+    @property
+    def _llm_type(self) -> str:
+        return "codex-exec"
+
+    def _generate(self, messages: list[BaseMessage], *args: Any, **kwargs: Any) -> ChatResult:
+        raise NotImplementedError("Codex 대역은 구조화 출력만 냅니다")
+
+    def with_structured_output(
+        self, schema: dict[str, Any] | type, *, include_raw: bool = False, **kwargs: Any
+    ) -> Runnable[LanguageModelInput, dict[str, Any] | BaseModel]:
+        if not (isinstance(schema, type) and issubclass(schema, BaseModel)):
+            raise TypeError(f"Codex 대역은 pydantic 스키마만 받습니다: {schema!r}")
+        shape = schema
+        strict = convert_to_openai_function(shape, strict=True)["parameters"]
+
+        async def answer(messages: LanguageModelInput) -> dict[str, Any] | BaseModel:
+            text = await self.run(_prompt_of(messages), strict)
+            try:
+                parsed: BaseModel | None = shape.model_validate_json(text)
+                error: Exception | None = None
+            except ValidationError as failed:
+                parsed, error = None, failed
+            if not include_raw:
+                if parsed is None:
+                    raise JudgeError(f"판정 형식이 아닙니다: {error}")
+                return parsed
+            return {"raw": _as_tool_call(shape, text), "parsed": parsed, "parsing_error": error}
+
+        return RunnableLambda(answer)
+
+
+def _prompt_of(messages: LanguageModelInput) -> str:
+    """메시지들을 지시 하나로 잇습니다. 시스템 지시가 앞에 옵니다."""
+    listed = messages if isinstance(messages, Sequence) and not isinstance(messages, str) else []
+    return "\n\n---\n\n".join(str(m.content) for m in listed if isinstance(m, BaseMessage))
+
+
+def _as_tool_call(shape: type[BaseModel], text: str) -> AIMessage:
+    """`ask_judge` 가 판정자 원문을 도구 인자로 남기므로 같은 모양으로 싣습니다. JSON 이 아니면 인자가 없습니다."""
+    try:
+        args = json.loads(text)
+    except json.JSONDecodeError:
+        return AIMessage(content=text)
+    if not isinstance(args, dict):
+        return AIMessage(content=text)
+    return AIMessage(content="", tool_calls=[{"name": shape.__name__, "args": args, "id": "codex"}])
 
 
 async def run_codex(

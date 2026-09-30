@@ -9,10 +9,12 @@ import json
 from collections.abc import AsyncIterator
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
 import httpx
 import yaml
+from langchain_core.language_models import BaseChatModel
 
 from benchmarks.budget.meter import Budget, Meter
 from benchmarks.cassette.calls import ModelCalls, calls_for
@@ -35,11 +37,12 @@ from benchmarks.grading.execution.records import (
 )
 from benchmarks.grading.grades import ClaimLog, GradeLog, RuleCheckLog
 from benchmarks.grading.models.client import build_gateway_judge, open_judge_http
-from benchmarks.grading.models.judge import Judge
+from benchmarks.grading.models.codex import CodexJudge, CodexRun, CodexStructuredModel, run_codex
+from benchmarks.grading.models.judge import Grader, Judge, render_system
 from benchmarks.grading.models.rubric import RUBRICS, Rubric, Scale, load_rubric, load_scale
 from benchmarks.grading.seats import load_claim_seat, load_rule_layer, record_rule_checks
 from benchmarks.report.comparison.baseline import fetch_baseline
-from benchmarks.settings import BenchmarkSettings, JudgeSettings
+from benchmarks.settings import BenchmarkSettings, JudgeSource
 from benchmarks.storage.archive import ResultArchive
 
 __all__ = [
@@ -58,23 +61,39 @@ __all__ = [
 async def judging(
     graded: Graded,
     *,
-    judge: JudgeSettings,
+    settings: BenchmarkSettings,
     meter: Meter,
     gateway: Gateway,
     mode: Mode,
     touched: Touched,
-) -> AsyncIterator[Judge]:
-    """지정한 호출 전략으로 판정자를 세웁니다."""
-    async with _judging(graded, judge, meter, calls_for(mode, gateway), touched) as found:
-        yield found
-
-
-@asynccontextmanager
-async def _judging(
-    graded: Graded, judge: JudgeSettings, meter: Meter, calls: ModelCalls, touched: Touched
-) -> AsyncIterator[Judge]:
+) -> AsyncIterator[Grader]:
+    """지정한 호출 전략과 설정의 판정자 출처로 등급 판정자를 세웁니다."""
+    calls = calls_for(mode, gateway)
     async with _open_folder_judges(graded, meter, calls, touched) as client:
-        yield Judge(build_gateway_judge(client, judge), load_rubric(graded.rubric), load_scale())
+        yield _grader(client, settings, load_rubric(graded.rubric), load_scale())
+
+
+def _grader(
+    client: httpx.AsyncClient, settings: BenchmarkSettings, rubric: Rubric, scale: Scale
+) -> Grader:
+    """설정의 출처로 등급 판정자를 세웁니다."""
+    if settings.judge_source is JudgeSource.CODEX:
+        return CodexJudge(_codex_run(settings), render_system(rubric, scale), rubric.gates)
+    return Judge(build_gateway_judge(client, settings.judge), rubric, scale)
+
+
+def _claim_model(client: httpx.AsyncClient, settings: BenchmarkSettings) -> BaseChatModel:
+    """설정의 출처로 주장 판정자를 세웁니다."""
+    if settings.judge_source is JudgeSource.CODEX:
+        return CodexStructuredModel(run=_codex_run(settings))
+    return build_gateway_judge(client, settings.claim_judge)
+
+
+def _codex_run(settings: BenchmarkSettings) -> CodexRun:
+    codex = settings.codex_judge
+    return partial(
+        run_codex, model=codex.model, effort=codex.effort, timeout_seconds=codex.timeout_seconds
+    )
 
 
 def _open_folder_judges(
@@ -140,12 +159,13 @@ async def grade_folder(
             if judged is not None
             else mark_interrupted(graded, log, meter)
         )
-        write_summary(directory, outcome, settings.judge.model, graded.rubric, meter, billed)
+        judge_model = settings.judge_in_use.model
+        write_summary(directory, outcome, judge_model, graded.rubric, meter, billed)
         record_judge_calls(
             folder,
             calls.mode,
             touched,
-            settings.claim_judge.model,
+            settings.claim_judge_in_use.model,
             prompt_hashes(inputs.claim_prompts.texts),
         )
         if binding is not None:
@@ -184,17 +204,18 @@ def _grading_inputs(graded: Graded, settings: BenchmarkSettings) -> _GradingInpu
         )
     rubric = RUBRICS / f"{binding.rubric}.yaml"
     rubric_bytes = rubric.read_bytes() if rubric.is_file() else b""
-    judge_values = settings.judge.model_dump(mode="json")
-    judge_sha = _settings_sha(judge_values)
-    if settings.judge.model != binding.judge or judge_sha != binding.judge_settings_sha256:
+    judge = settings.judge_in_use
+    judge_sha = _settings_sha(judge.model_dump(mode="json"))
+    if judge.model != binding.judge or judge_sha != binding.judge_settings_sha256:
         raise ValueError("candidate grading judge model·settings가 실행 binding과 다릅니다")
     if not rubric_bytes or hashlib.sha256(rubric_bytes).hexdigest() != binding.rubric_sha256:
         raise ValueError("candidate grading rubric bytes가 실행 binding과 다릅니다")
     if graded.rubric != binding.rubric:
         raise ValueError("candidate grading rubric 이름이 실행 binding과 다릅니다")
-    claim_values = settings.claim_judge.model_dump(mode="json")
+    claim_judge = settings.claim_judge_in_use
+    claim_values = claim_judge.model_dump(mode="json")
     if (
-        settings.claim_judge.model != binding.claim_judge
+        claim_judge.model != binding.claim_judge
         or _settings_sha(claim_values) != binding.claim_judge_settings_sha256
     ):
         raise ValueError("candidate grading claim judge model·settings가 실행 binding과 다릅니다")
@@ -245,13 +266,13 @@ async def _judge_folder(
 ) -> tuple[tuple[int, int], ClaimCounts]:
     """등급과 주장 판정이 같은 계측·예산·HTTP 클라이언트를 나눠 씁니다."""
     async with _open_folder_judges(graded, meter, calls, touched) as client:
-        judge = Judge(build_gateway_judge(client, settings.judge), inputs.rubric, inputs.scale)
+        judge = _grader(client, settings, inputs.rubric, inputs.scale)
         counts = await log_grades(graded, judge, GradeLog(graded.folder), meter)
         claims = await judge_claims(
             seat,
             graded.ok_rows(),
             graded.cases,
-            model=build_gateway_judge(client, settings.claim_judge),
+            model=_claim_model(client, settings),
             meter=meter,
             log=ClaimLog(graded.folder),
             comparison_rows=comparison_rows,

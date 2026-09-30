@@ -4,6 +4,7 @@
 코드에도 있으면 두 벌 중 어느 쪽이 쓰였는지 결과에서 가릴 수 없습니다.
 """
 
+from enum import StrEnum
 from pathlib import Path
 
 import yaml
@@ -15,8 +16,10 @@ __all__ = [
     "AnnotationSettings",
     "BenchmarkEnv",
     "BenchmarkSettings",
+    "CodexJudgeSettings",
     "GradingSettings",
     "JudgeSettings",
+    "JudgeSource",
     "ReviewQueueSettings",
     "StorageSettings",
     "load_settings",
@@ -55,6 +58,23 @@ class JudgeSettings(BaseModel):
     model_config = _STRICT
 
     model: str = Field(min_length=1)
+    timeout_seconds: float = Field(gt=0)
+
+
+class JudgeSource(StrEnum):
+    """판정자가 나가는 길입니다. 게이트웨이는 과금되고, Codex 는 구독(`codex exec`)이라 과금되지 않습니다."""
+
+    GATEWAY = "gateway"
+    CODEX = "codex"
+
+
+class CodexJudgeSettings(BaseModel):
+    """판정자 출처가 Codex 일 때 등급·주장 판정자 둘이 같이 쓰는 모델입니다."""
+
+    model_config = _STRICT
+
+    model: str = Field(min_length=1)
+    effort: str = Field(min_length=1)
     timeout_seconds: float = Field(gt=0)
 
 
@@ -150,6 +170,8 @@ class BenchmarkSettings(BaseModel):
     claim_judge: JudgeSettings
     """주장 분해·라벨·포함·관계 판정자입니다. 등급 판정자와 따로 바꿔 잽니다."""
 
+    judge_source: JudgeSource
+    codex_judge: CodexJudgeSettings
     verification: VerificationSettings
     live: LiveSettings
     grading: GradingSettings
@@ -158,6 +180,22 @@ class BenchmarkSettings(BaseModel):
     review_queue: ReviewQueueSettings
     report: ReportSettings
     storage: StorageSettings
+
+    @property
+    def judge_in_use(self) -> JudgeSettings:
+        """등급 판정자입니다. 출처가 Codex 면 `codex_judge` 의 모델입니다."""
+        return self._codex_or(self.judge)
+
+    @property
+    def claim_judge_in_use(self) -> JudgeSettings:
+        """주장 판정자입니다. 출처가 Codex 면 등급 판정자와 같은 Codex 모델입니다."""
+        return self._codex_or(self.claim_judge)
+
+    def _codex_or(self, gateway: JudgeSettings) -> JudgeSettings:
+        if self.judge_source is JudgeSource.GATEWAY:
+            return gateway
+        codex = self.codex_judge
+        return JudgeSettings(model=codex.model, timeout_seconds=codex.timeout_seconds)
 
     @model_validator(mode="after")
     def require_annotators_apart_from_judge(self) -> "BenchmarkSettings":

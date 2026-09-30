@@ -65,7 +65,7 @@ async def verify_judge(
     # 30줄을 넘깁니다. 중단돼도 이미 잰 결과를 finally 가 남기려면 결과가 이 함수의 지역 변수에 있어야 합니다.
     thresholds = settings.verification
     graded = load_graded(folder, datasets, settings.grading)
-    first = _read_first_grading(folder, settings.judge.model)
+    first = _read_first_grading(folder, settings.judge_in_use.model)
     meter = judge_meter(graded, "verify", budget)
     _remove_previous(ExperimentFolder(folder))
     floor: float | None = None
@@ -77,7 +77,7 @@ async def verify_judge(
         # 잡음 바닥은 같은 입력으로 판정자를 실제로 다시 불러 재므로 채점 녹음을 재생하지도 덮지도 않습니다.
         async with judging(
             graded,
-            judge=settings.judge,
+            settings=settings,
             meter=meter,
             gateway=gateway,
             mode=Mode.LIVE,
@@ -102,7 +102,7 @@ async def verify_judge(
         agreement = measure_agreement(annotations) if annotations else None
         ceiling = thresholds.noise_ceiling
         result = Verification(floor, ceiling, anchor_checks, checks, stopped, agreement)
-        write_verification(folder, result, meter, settings.judge.model)
+        write_verification(folder, result, meter, settings.judge_in_use.model)
     return result
 
 

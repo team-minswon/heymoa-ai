@@ -5,8 +5,11 @@ from collections.abc import Mapping
 from typing import Any
 
 import pytest
+from langchain_core.messages import HumanMessage
 
-from benchmarks.grading.models.codex import CodexJudge
+from benchmarks.grading.claims.model_io.outputs import ClaimLabel, SupportLabel
+from benchmarks.grading.models.client import ask_judge
+from benchmarks.grading.models.codex import CodexJudge, CodexStructuredModel
 from benchmarks.grading.models.judge import JudgeError, Subject, render_system
 from benchmarks.grading.models.rubric import FixTag, load_rubric, load_scale
 
@@ -75,3 +78,34 @@ async def test_gate_칸은_해당_없음을_고를_수_있다() -> None:
     codex = _Codex(json.dumps({"grade": 5, "fix_tag": "없음", "reason": "맞습니다."}))
     await CodexJudge(codex, render_system(chat, load_scale()), chat.gates).grade(SUBJECT)
     assert "해당 없음" in codex.schemas[0]["properties"]["stale_as_current"]["enum"]
+
+
+def _structured(codex: _Codex) -> CodexStructuredModel:
+    return CodexStructuredModel(run=codex)
+
+
+_LABEL = {"reason": "[1] 이 말합니다.", "status": "판정함", "label": "인용이 뒷받침함"}
+
+
+async def test_구조화_출력_대역은_답을_스키마로_읽는다() -> None:
+    codex = _Codex(json.dumps(_LABEL | {"evidence_numbers": [1]}))
+    answer = await ask_judge(_structured(codex), ClaimLabel, [HumanMessage("주장")])
+    assert answer.output is not None and answer.output.label is SupportLabel.CITED
+
+
+async def test_구조화_출력_대역은_엄격한_스키마를_넘긴다() -> None:
+    codex = _Codex(json.dumps(_LABEL | {"evidence_numbers": [1]}))
+    await ask_judge(_structured(codex), ClaimLabel, [HumanMessage("주장")])
+    assert codex.schemas[0]["additionalProperties"] is False
+
+
+async def test_구조화_출력_대역은_메시지를_지시로_싣는다() -> None:
+    codex = _Codex(json.dumps(_LABEL | {"evidence_numbers": [1]}))
+    await ask_judge(_structured(codex), ClaimLabel, [HumanMessage("배포는 금요일입니다")])
+    assert "배포는 금요일입니다" in codex.prompts[0]
+
+
+async def test_구조화_출력_대역의_형식_틀린_답은_판정_실패다() -> None:
+    codex = _Codex(json.dumps({"reason": "칸이 빠졌습니다"}))
+    answer = await ask_judge(_structured(codex), ClaimLabel, [HumanMessage("주장")])
+    assert answer.output is None and answer.error
