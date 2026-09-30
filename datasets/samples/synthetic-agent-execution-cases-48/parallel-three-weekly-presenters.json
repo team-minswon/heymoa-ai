@@ -1,0 +1,91 @@
+{
+  "name": "세 주간 회의 발표자",
+  "why": "회의록 셋을 모두 읽어야 하는 요청입니다. 호출을 하나씩 이어 가며 왕복을 늘리는지는 기록으로 봅니다.",
+  "profile": "workspace",
+  "coverage": [
+    "parallel-read"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "9월 1주 주간 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "9월 2주 주간 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000103",
+      "title": "9월 3주 주간 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "9월 1주 주간 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 이번 주 발표는 지원 님이 합니다.",
+        "지원: 재연결 지표를 보여 드릴게요."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "9월 2주 주간 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 오늘 발표는 소라 님 차례입니다.",
+        "소라: 색인 지연 원인을 정리했습니다."
+      ],
+      "analysis": null
+    },
+    "0000000000103": {
+      "title": "9월 3주 주간 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 발표는 하나 님입니다.",
+        "하나: 결제 알림 개선 결과를 공유합니다."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "9월 첫째 주부터 셋째 주까지 주간 회의에서 누가 무슨 주제로 발표했는지 표로 만들어 주실래요?",
+      "expect": {
+        "tools": [
+          "notes.read"
+        ],
+        "pairs": [
+          [
+            "지원",
+            [
+              "재연결"
+            ]
+          ],
+          [
+            "소라",
+            [
+              "색인"
+            ]
+          ],
+          [
+            "하나",
+            [
+              "결제 알림"
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

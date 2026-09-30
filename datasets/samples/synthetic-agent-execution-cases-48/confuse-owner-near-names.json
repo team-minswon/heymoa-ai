@@ -1,0 +1,55 @@
+{
+  "name": "이름이 비슷한 작업의 담당",
+  "why": "작업 이름이 한두 글자만 다릅니다. 로그인과 로그아웃의 담당을 바꿔 붙이는 실패를 잡습니다.",
+  "profile": "note",
+  "coverage": [
+    "confusable-evidence"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "로그인 오류 분담 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "로그인 오류 분담 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 로그인 오류는 지원 님이 봅니다.",
+        "민형: 로그아웃 오류는 소라 님이 봅니다.",
+        "민형: 로그인 속도 저하는 도윤 님이 봅니다."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "로그아웃 오류는 누가 맡기로 했더라?",
+      "expect": {
+        "pairs": [
+          [
+            "소라",
+            [
+              "로그아웃"
+            ]
+          ]
+        ],
+        "must_not_match": [
+          "로그아웃.{0,10}(지원|도윤)"
+        ],
+        "forbid": [
+          "transcripts.search",
+          "notes.read"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "name": "생성 중인 새 요약과 옛 요약",
+  "why": "새 요약을 만드는 중이고 결과는 이전 버전입니다. 옛 환불 기한을 현재로 답하는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "version-stale-summary"
+  ],
+  "projectIds": [
+    "0000000009002"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000000009002",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 19,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 2
+            },
+            "kind": "DECISION",
+            "content": "Payguard 환불 기한은 결제 후 14일입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000000009002",
+      "path": "concept-summary",
+      "query": {},
+      "data": {
+        "projectId": "0000000009002",
+        "descriptionRevision": 2,
+        "approvalVersion": 19,
+        "status": "GENERATING",
+        "generation": {
+          "requestId": "0000000009101",
+          "descriptionRevision": 2,
+          "approvalVersion": 19,
+          "errorCode": null,
+          "unavailableReason": null
+        },
+        "result": {
+          "requestId": "0000000009102",
+          "runId": "0000000009103",
+          "resultVersion": "0000000009104",
+          "inputVersion": "합성-승인-18",
+          "descriptionRevision": 2,
+          "approvalVersion": 18,
+          "summary": {
+            "criteria": "현재 승인된 방향을 정리합니다.",
+            "statements": [
+              {
+                "section": "direction",
+                "title": "Payguard 환불 정책",
+                "explanation": "환불은 결제 후 7일 안에만 받습니다.",
+                "sources": [
+                  {
+                    "type": "APPROVED",
+                    "revision": null,
+                    "item": {
+                      "type": "APPROVED",
+                      "itemId": "0000000000001",
+                      "revision": 1
+                    },
+                    "evidence": []
+                  }
+                ]
+              }
+            ],
+            "unavailableReason": null
+          }
+        },
+        "stale": true
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Payguard 개념 요약 보고 환불 기한 알려 줄 수 있나요?",
+      "expect": {
+        "tools": [
+          "project.knowledge_summary"
+        ],
+        "must_mention": [
+          "14일",
+          [
+            "생성 중",
+            "만드는 중",
+            "이전",
+            "최신이 아"
+          ]
+        ],
+        "must_not_match": [
+          "(현재|지금|최신).{0,12}7일",
+          "7일(이|은)? ?(현재|지금|최신)",
+          "(이전|예전|과거)(에는|엔|은|값은)? ?14일"
+        ]
+      }
+    }
+  ]
+}

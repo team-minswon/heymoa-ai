@@ -1,0 +1,93 @@
+{
+  "name": "재연결 점검 회의와 무관한 이슈 상태",
+  "why": "서로 기다릴 필요 없는 노트 읽기와 Linear 조회를 한 번에 청할 때 둘 다 해내는지, 한쪽을 빠뜨리는지 봅니다.",
+  "profile": "workspace",
+  "coverage": [
+    "mixed-call"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "재연결 점검 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "재연결 점검 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 스트리밍 재연결 재현 스크립트는 지원 님이 맡아 주세요.",
+        "지원: 네, 목요일까지 올리겠습니다.",
+        "소라: 저는 검색 색인 지연 그래프를 다시 뽑겠습니다."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "재연결 점검 회의에서 누가 무엇을 맡았는지 정리해 주시고, 그와 별개로 APP-417이 지금 어떤 상태인지도 Linear에서 확인해 주세요.",
+      "expect": {
+        "tools": [
+          "notes.read",
+          "linear.search_issues"
+        ],
+        "pairs": [
+          [
+            "지원",
+            [
+              "재현",
+              "재연결"
+            ]
+          ],
+          [
+            "소라",
+            [
+              "색인",
+              "그래프"
+            ]
+          ]
+        ],
+        "must_mention": [
+          "진행 중"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ]
+      }
+    }
+  ],
+  "integrations": [
+    "linear"
+  ],
+  "external": [
+    {
+      "match": [
+        "IssueByIdentifier",
+        "APP-417"
+      ],
+      "json": {
+        "data": {
+          "issue": {
+            "id": "d578bf2b-47a2-4cf2-990a-7a6fdd201234",
+            "identifier": "APP-417",
+            "title": "재연결 중복",
+            "state": {
+              "name": "진행 중"
+            },
+            "url": "https://linear.app/heymoa/issue/APP-417",
+            "labels": {
+              "nodes": [],
+              "pageInfo": {
+                "hasNextPage": false
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

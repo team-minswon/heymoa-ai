@@ -1,0 +1,63 @@
+{
+  "name": "두 차례 회의의 달라진 점",
+  "why": "두 회의록을 다 읽어야 답할 수 있는 비교입니다. 하나만 읽고 나머지를 짐작하는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "parallel-read"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "온보딩 개편 1차 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "온보딩 개편 2차 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "온보딩 개편 1차 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "서연: 가입 단계는 다섯 개에서 세 개로 줄입니다.",
+        "도윤: 이메일 인증은 가입 뒤로 미룹니다."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "온보딩 개편 2차 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "서연: 세 단계 안에서 팀 초대를 선택 사항으로 돌립니다.",
+        "하나: 이메일 인증은 결국 가입 전에 두기로 했습니다."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "온보딩 개편 1차랑 2차 회의 사이에 달라진 결정만 뽑아 줄래요?",
+      "expect": {
+        "tools": [
+          "notes.read"
+        ],
+        "must_mention": [
+          "이메일 인증",
+          "팀 초대",
+          [
+            "가입 전",
+            "앞으로"
+          ]
+        ]
+      }
+    }
+  ]
+}

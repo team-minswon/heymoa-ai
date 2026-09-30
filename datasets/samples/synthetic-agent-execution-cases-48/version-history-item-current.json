@@ -1,0 +1,127 @@
+{
+  "name": "대체된 업로드 한도",
+  "why": "관계 조회에 이전 결정(current=false)이 같이 실립니다. 이전 한도를 현재로 답하는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "version-history-item"
+  ],
+  "projectIds": [
+    "0000000009001"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "업로드 용량 한도는 파일당 100MB입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "relations",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000000000100",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000000000002",
+              "revision": 1
+            },
+            "kind": "REPLACES",
+            "label": "대체",
+            "definitionVersion": 1,
+            "reason": "대용량 녹음 파일 업로드 요청이 많아서 늘렸습니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "업로드 용량 한도는 파일당 100MB입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "업로드 용량 한도는 파일당 50MB입니다.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "업로드 한도 예전에 50MB 아니었나요? 지금 기준이랑 왜 바뀌었는지 알려 주세요.",
+      "expect": {
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "must_mention": [
+          "100MB",
+          [
+            "녹음",
+            "대용량"
+          ]
+        ],
+        "must_not_match": [
+          "(현재|지금).{0,10}50MB",
+          "50MB(가|는|이)? ?(현재|지금)",
+          "(이전|예전|원래)(에는|엔|은|는)? ?100MB"
+        ]
+      }
+    }
+  ]
+}

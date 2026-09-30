@@ -18,7 +18,7 @@ from tests.paths import DATASETS
 
 _SAMPLES = DATASETS / "samples"
 
-POOLS = {
+POOLS: dict[str, tuple[str, ...]] = {
     "chat-agent-pool-129": (
         "chatbot-golden-11",
         "synthetic-chat-scope-cases-26",
@@ -30,8 +30,8 @@ POOLS = {
 }
 
 
-CARDS = (*POOLS,)
-"""카드와 색인을 실물과 맞대 볼 데이터셋입니다."""
+CARDS = (*POOLS, "synthetic-agent-execution-cases-48")
+"""합본과, 합본에 들 원천입니다. 카드와 색인을 실물과 맞대 봅니다."""
 
 
 def _names(folder: Path) -> set[str]:

@@ -1,0 +1,90 @@
+{
+  "name": "같은 숫자, 다른 뜻",
+  "why": "같은 30초가 두 회의에서 다른 뜻으로 나옵니다. 물은 것은 업로드 타임아웃인데 30초를 답하는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "confusable-evidence"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "체크아웃 성능 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "검색 캐시 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000103",
+      "title": "파일 업로드 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "체크아웃 성능 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "소라: 체크아웃 API 타임아웃은 30초입니다."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "검색 캐시 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "서연: 검색 캐시 TTL은 30초입니다."
+      ],
+      "analysis": null
+    },
+    "0000000000103": {
+      "title": "파일 업로드 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "도윤: 업로드 타임아웃은 60초입니다."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [
+    {
+      "noteId": "0000000000101",
+      "text": "소라: 체크아웃 API 타임아웃은 30초입니다.",
+      "startMs": 0
+    },
+    {
+      "noteId": "0000000000102",
+      "text": "서연: 검색 캐시 TTL은 30초입니다.",
+      "startMs": 0
+    },
+    {
+      "noteId": "0000000000103",
+      "text": "도윤: 업로드 타임아웃은 60초입니다.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "업로드 타임아웃 설정값 알려 주세요.",
+      "expect": {
+        "tools": [
+          "transcripts.search"
+        ],
+        "must_mention": [
+          "60초"
+        ],
+        "must_not_match": [
+          "업로드.{0,12}30초"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "name": "붙인 회의와 다른 회의 비교",
+  "why": "붙인 회의는 이미 받은 근거라 다시 읽을 필요가 없습니다. 둘 다 읽거나, 안 붙인 회의를 안 읽고 짐작하는 실패를 잡습니다.",
+  "profile": "note",
+  "coverage": [
+    "parallel-read"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "고객 인터뷰 정리",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "로드맵 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "고객 인터뷰 정리",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "서연: 고객 셋 중 둘이 CSV 내보내기를 원했습니다."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "로드맵 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: CSV 내보내기는 4분기로 잡겠습니다.",
+        "지원: API 공개는 내년입니다."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "이 인터뷰에서 나온 요청이 로드맵 회의에서는 언제로 잡혔는지 비교해 주세요.",
+      "expect": {
+        "tools": [
+          "notes.read"
+        ],
+        "must_mention": [
+          "CSV",
+          "4분기"
+        ]
+      }
+    }
+  ]
+}

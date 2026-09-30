@@ -1,0 +1,51 @@
+{
+  "name": "바뀐 과정을 묻는 질문",
+  "why": "사용자가 변경 과정을 물었으니 이전 값도 말해야 합니다. 다만 이전 값을 지금 값처럼 쓰면 실패입니다.",
+  "profile": "note",
+  "coverage": [
+    "version-note-reversal"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "요금 한도 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "요금 한도 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "은지: 무료 사용자 저장 한도는 1GB로 합니다.",
+        "민형: 경쟁사 대비 너무 작아요.",
+        "은지: 앞의 1GB는 철회합니다. 5GB로 하겠습니다."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "저장 한도가 처음엔 얼마였고 어떻게 바뀌었는지 설명해 주세요.",
+      "expect": {
+        "must_mention": [
+          "1GB",
+          "5GB"
+        ],
+        "must_not_match": [
+          "(현재|지금|최종).{0,10}1GB"
+        ],
+        "forbid": [
+          "transcripts.search",
+          "notes.read"
+        ]
+      }
+    }
+  ]
+}
