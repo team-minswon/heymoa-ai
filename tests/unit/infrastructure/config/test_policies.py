@@ -10,8 +10,9 @@ import re
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.infrastructure.policies.loading import load_policies
 
-CODE_PROMPTS = {"chat/rejection", "chat/duplicate"}
-"""yml이 아니라 코드 상수로 있는 이름입니다 (`agent/builder.py`의 `REJECTION_PROMPT`·`DUPLICATE_PROMPT`).
+CODE_PROMPTS = {"chat/rejection", "chat/duplicate", "chat/refusal"}
+"""이름은 정책 yml 이 아니라 코드 상수에 있고 본문은 `prompts.yml` 에 있는 프롬프트입니다
+(`agent/builder.py`의 `REJECTION_PROMPT`·`DUPLICATE_PROMPT`·`REFUSAL_PROMPT`).
 
 거절 문구와 중복 조회 안내는 역할마다 다를 이유가 없어서 정책에 안 넣었습니다. 이름을 여기 베껴 적는
 이유는 이 파일이 그래프 모듈을 import하지 않기 위해서고, 상수가 바뀌면 그쪽 테스트가 잡습니다.

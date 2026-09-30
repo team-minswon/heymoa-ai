@@ -119,8 +119,12 @@ async def _duplicate() -> str:
 REFUSED = "그 호출은 실행하지 않았습니다"
 
 
+async def _refused() -> str:
+    return REFUSED
+
+
 def _compiled(runs: list[str]) -> Any:
-    node = build_branch(_tools(runs), _catalog(), _duplicate, REFUSED).graph
+    node = build_branch(_tools(runs), _catalog(), _duplicate, _refused).graph
     graph = StateGraph(AgentState, context_schema=AgentContext, input_schema=AgentState)
     graph.add_node("tools", node)
     graph.add_edge(START, "tools")

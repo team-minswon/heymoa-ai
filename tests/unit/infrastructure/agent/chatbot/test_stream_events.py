@@ -183,7 +183,7 @@ def test_핸드오프_도구의_결과는_안_흘린다() -> None:
 
 
 def test_거절_카드에_도구_명단을_안_싣는다() -> None:
-    """`REFUSED`는 모델에게 주는 지시문입니다. 우리 도구 이름이 화면에 나가면 안 됩니다."""
+    """거절 본문은 모델에게 주는 지시문입니다. 우리 도구 이름이 화면에 나가면 안 됩니다."""
     refused = ToolMessage(
         content="부를 수 있는 도구: linear_list_teams, handoff__notion",
         tool_call_id="c1",
@@ -196,12 +196,16 @@ def test_거절_카드에_도구_명단을_안_싣는다() -> None:
     assert "linear_list_teams" not in str(event.summary)
 
 
+async def _instruction() -> str:
+    return "이 호출은 실행하지 않았습니다."
+
+
 def _runtime() -> Any:
     """거절 노드가 계측에 닿는 길만 채운 대역입니다."""
     return SimpleNamespace(context=SimpleNamespace(metrics=TurnMetrics(feature=CHAT, run_key="c")))
 
 
-def test_진짜_거절_노드의_답은_고정_문구가_된다() -> None:
+async def test_진짜_거절_노드의_답은_고정_문구가_된다() -> None:
     """**손으로 만든 `ToolMessage`로만 보면 갈래가 바뀌어도 안 빨개집니다.**
 
     거절 갈래가 `artifact`를 달거나 `status`를 안 실으면 고정 문구 자리가 지나가고
@@ -211,7 +215,8 @@ def test_진짜_거절_노드의_답은_고정_문구가_된다() -> None:
     call = {"name": "지어낸도구", "id": "c1", "args": {}}
     asked = AIMessage(content="", tool_calls=[call])
     list(events.from_updates(ROOT, {ANSWERS: {MESSAGES: [asked]}}))
-    refused = refusal.build_branch(["linear_list_teams", "handoff__notion"]).graph(
+    body = refusal.refusal_body(_instruction, ["linear_list_teams", "handoff__notion"])
+    refused = await refusal.build_branch(body).graph(
         cast(AgentState, {MESSAGES: [asked]}), _runtime()
     )
 

@@ -25,6 +25,7 @@ __all__ = [
     "ANSWER_NODES",
     "DUPLICATE_PROMPT",
     "NARRATION_NODES",
+    "REFUSAL_PROMPT",
     "REJECTION_PROMPT",
     "build_agent_graph",
 ]
@@ -32,6 +33,10 @@ __all__ = [
 REJECTION_PROMPT = "chat/rejection"
 """거절 `ToolMessage`의 본문입니다. 빈 문자열이면 모델이 거절을 무시하고 같은 호출을
 다시 시도합니다. 그래서 코드에 박지 않고 프롬프트로 둡니다."""
+
+REFUSAL_PROMPT = "chat/refusal"
+"""아무 갈래도 맡지 않았거나 섞여 들어와 실행하지 않은 호출에 답하는 본문입니다. 다시 부르는 법을
+가르치는 지시라 프롬프트이고, 부를 수 있는 도구 목록은 코드가 뒤에 붙입니다."""
 
 DUPLICATE_PROMPT = "chat/duplicate"
 """같은 조회를 다시 부른 직결 도구에 돌려주는 본문입니다. 거절과 같은 이유로 프롬프트입니다."""
@@ -53,10 +58,10 @@ def build_agent_graph(
 ) -> AgentGraph:
     _validate_profile(profile, catalog)
     direct = catalog.build_all_tools(profile.spec.tools, deps)
-    known = _known_tool_names(direct, profile)
-    branches = _build_branches(
-        profile, models, prompts, catalog, deps, direct, refusal.refusal_text(known)
+    refused = refusal.refusal_body(
+        _prompt_text(prompts, REFUSAL_PROMPT), _known_tool_names(direct, profile)
     )
+    branches = _build_branches(profile, models, prompts, catalog, deps, direct, refused)
     graph = orchestrator.build_orchestrator_graph(
         profile,
         models.chat_model(profile.spec.orchestrator, watch_progress=True),
@@ -65,7 +70,7 @@ def build_agent_graph(
         build_retriever(profile.spec.context, profile.limits, deps),
         profile.limits.history,
         branches,
-        refusal.build_branch(known),
+        refusal.build_branch(refused),
     )
     return graph.compile(checkpointer=checkpointer)
 
@@ -77,7 +82,7 @@ def _build_branches(
     catalog: ToolCatalog,
     deps: ToolDeps,
     direct: list[BaseTool],
-    refused: str,
+    refused: refusal.Body,
 ) -> list[Branch]:
     """순서가 판정 순서입니다. 이름으로 정확히 맡는 것이 먼저 옵니다."""
     rejection = _prompt_text(prompts, REJECTION_PROMPT)

@@ -36,7 +36,7 @@ async def test_도구는_토큰을_받지만_입력_직렬화와_결과에는_�
 
     catalog = ToolCatalog((ToolSpec("probe.read", "probe", "read", "probe", lambda _: probe, 100),))
     graph = StateGraph(AgentState, context_schema=AgentContext, input_schema=AgentState)
-    graph.add_node("tools", build_branch([probe], catalog, duplicate, "").graph)
+    graph.add_node("tools", build_branch([probe], catalog, duplicate, duplicate).graph)
     graph.add_edge(START, "tools")
     graph.add_edge("tools", END)
     compiled = graph.compile()

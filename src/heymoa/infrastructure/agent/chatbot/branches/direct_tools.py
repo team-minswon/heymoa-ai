@@ -51,11 +51,12 @@ UNAVAILABLE = "그 도구를 지금 쓸 수 없습니다. 그 결과 없이 답�
 """
 
 type ExecuteTool = Callable[[ToolCallRequest], Awaitable[ToolOutput]]
-type Duplicate = Callable[[], Awaitable[str]]
+type Reply = Callable[[], Awaitable[str]]
+"""실행하지 않은 호출에 답할 본문을 부를 때 받아 옵니다. 프롬프트라 Langfuse 갱신을 봅니다."""
 
 
 def build_branch(
-    tools: list[BaseTool], catalog: ToolCatalog, duplicate: Duplicate, refused: str
+    tools: list[BaseTool], catalog: ToolCatalog, duplicate: Reply, refused: Reply
 ) -> Branch:
     """`refused` 는 섞여 들어온, 바인딩하지 않은 호출에 답하는 본문입니다."""
     bound = frozenset(each.name for each in tools)
@@ -73,7 +74,7 @@ def build_branch(
 
 
 def _build_tool_node(
-    tools: list[BaseTool], catalog: ToolCatalog, duplicate: Duplicate, refused: str
+    tools: list[BaseTool], catalog: ToolCatalog, duplicate: Reply, refused: Reply
 ) -> ToolNode:
     bound = frozenset(each.name for each in tools)
 
@@ -84,7 +85,7 @@ def _build_tool_node(
             # 섞여 들어온 호출입니다. 지문을 예약하기 전에 답하고, 거절은 메시지당 한 번 셉니다.
             if call.get("id") == _first_unbound(request, bound):
                 context.metrics.count_refusal()
-            return refuse_call(call, refused, status="error")
+            return refuse_call(call, await refused(), status="error")
         mark = fingerprint(call.get("name"), call.get("args"))
         if mark in context.executed_tools:
             return refuse_call(call, await duplicate())
