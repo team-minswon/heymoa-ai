@@ -1,6 +1,6 @@
 """agent 채팅. `202` 로 끊고 프레임은 턴 스트림으로 씁니다.
 
-검증은 전부 `202` 전에 끝납니다 — 스키마 400, 재개의 404, 종료 중 503. 그 뒤의 실패는
+검증은 전부 `202` 전에 끝납니다 — 스키마 400, 재개의 404, 자리 없음 429, 종료 중 503. 그 뒤의 실패는
 스트림의 `error` 프레임이 알립니다.
 """
 
@@ -26,8 +26,12 @@ type ApprovalId = Annotated[str, Path(alias="approvalId", description="승인 id
 """경로는 계약이 camelCase로 고정했고 코드는 snake_case로 씁니다. 별칭이 그 사이를 잇습니다."""
 
 ACCEPTED = 202
-DRAINING: dict[int | str, dict[str, Any]] = {
-    503: {"model": ErrorResponse, "description": "종료 중이라 새 턴을 받지 않는다"}
+REFUSED: dict[int | str, dict[str, Any]] = {
+    429: {
+        "model": ErrorResponse,
+        "description": "동시 턴 자리가 다 찼다(`CAPACITY`). `Retry-After` 초 뒤에 다시",
+    },
+    503: {"model": ErrorResponse, "description": "종료 중이라 새 턴을 받지 않는다"},
 }
 
 
@@ -36,7 +40,7 @@ DRAINING: dict[int | str, dict[str, Any]] = {
     operation_id="sendAgentChatMessage",
     summary="agent 채팅 턴 시작 (202, 프레임은 Valkey Stream)",
     status_code=ACCEPTED,
-    responses=DRAINING,
+    responses=REFUSED,
 )
 async def send_message(
     chat_id: ChatId, payload: AgentChatMessageRequest, chat: ChatDep, turns: TurnRunsDep
@@ -50,7 +54,7 @@ async def send_message(
         len(payload.project_ids),
         sorted(payload.tool_credentials),
     )
-    turns.start(
+    await turns.admit(
         chat(payload.to_turn(chat_id), payload.credentials()),
         turn_id=payload.turn_id,
         chat_id=chat_id,
@@ -65,7 +69,7 @@ async def send_message(
     status_code=ACCEPTED,
     responses={
         404: {"model": ErrorResponse, "description": "대기 중인 승인 요청 없음"},
-        **DRAINING,
+        **REFUSED,
     },
 )
 async def resolve_approval(
@@ -92,5 +96,5 @@ async def resolve_approval(
         payload.credentials(),
         ApprovalResolution(approval_id, payload.decision),
     )
-    turns.start(events, turn_id=payload.turn_id, chat_id=chat_id)
+    await turns.admit(events, turn_id=payload.turn_id, chat_id=chat_id)
     return Response(status_code=ACCEPTED)

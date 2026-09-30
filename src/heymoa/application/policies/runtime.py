@@ -4,6 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 __all__ = [
     "BatchGatePolicy",
+    "ChatAdmissionPolicy",
     "DatabasePolicy",
     "IndexingPolicy",
     "LiveLanePolicy",
@@ -12,6 +13,27 @@ __all__ = [
     "ToolsPolicy",
     "TurnLockPolicy",
 ]
+
+
+class ChatAdmissionPolicy(BaseModel):
+    """채팅 턴을 받을지입니다. 태스크 하나가 동시에 돌리는 턴의 상한과, 넘칠 때의 거절입니다.
+
+    상한을 넘는 턴은 `202` 전에 429 `CAPACITY` 로 거절합니다. 받아 놓고 CPU 가 밀려 모든 턴의
+    첫 글자가 늦어지는 것보다 다른 태스크로 가는 것이 낫습니다.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    max_running_turns: int = Field(default=16, gt=0)
+    """태스크당 동시 턴 상한입니다. 연결 몫과 상관없습니다 — 턴 잠금이 연결을 안 쥐고, 검색은
+    풀에서 짧게 빌립니다. 넘는 턴을 막는 까닭은 CPU 입니다(몰림 실험)."""
+
+    wait_seconds: float = Field(default=0.0, ge=0)
+    """자리가 없을 때 빌 때까지 기다리는 시간입니다. 턴이 여럿 돌면 하나가 끝나는 간격이
+    짧아서, 이 안에 빈 자리가 거절보다 낫습니다. server 의 ai 호출 타임아웃보다 짧아야 합니다."""
+
+    retry_after_seconds: int = Field(default=10, gt=0)
+    """거절 응답의 `Retry-After` 입니다. 턴 하나의 길이쯤이면 그 사이 자리가 빕니다."""
 
 
 class DatabasePolicy(BaseModel):

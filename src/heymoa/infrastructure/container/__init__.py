@@ -24,6 +24,7 @@ from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequest
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.turn_stream import TurnStream
 from heymoa.application.policies.callback import TrustedOrigins
+from heymoa.application.policies.runtime import ChatAdmissionPolicy
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.limited_single_flight import LimitedSingleFlight
@@ -35,7 +36,6 @@ from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
 from heymoa.infrastructure.config.settings import (
     ObservabilitySettings,
     RuntimeSettings,
-    StreamSettings,
 )
 from heymoa.infrastructure.container.adapters import (
     build_embeddings_source,
@@ -83,6 +83,7 @@ from heymoa.infrastructure.persistence.checkpoints import (
 from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.persistence.search import Embeddings
 from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
+from heymoa.infrastructure.persistence.valkey import create_valkey
 from heymoa.infrastructure.policies.loading import Policies, load_policies
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
 from heymoa.infrastructure.workers.live_index import LiveIndexWorker
@@ -120,6 +121,9 @@ class Container:
 
     analysis_slots: LimitedSingleFlight
     """회의·프로젝트 분석이 나눠 쓰는 실행 자리입니다. 분석 큐 소비자가 받기 전에 여기서 잡습니다."""
+
+    chat_admission: ChatAdmissionPolicy
+    """채팅 턴 상한과 거절입니다. `main` 이 `TurnRuns` 에 넘깁니다."""
 
     stop_intake: Callable[[], None] = lambda: None
     """분석 큐에서 새 메시지를 더 받지 않게 합니다. 분석 큐가 꺼져 있으면 할 일이 없습니다."""
@@ -184,7 +188,7 @@ async def container(
         resolved, policy, http=embedding_http, sync_http=embedding_sync_http
     )
     judge_http = build_judge_client(resolved, policy)
-    stream = _build_valkey(resolved.stream)
+    stream = create_valkey(resolved.stream)
     fallbacks = policy.prompt_fallbacks
     prompts = build_prompts(resolved.observability, policy, fallbacks)
     audit = _start_prompt_audit(resolved.observability, policy, fallbacks)
@@ -367,18 +371,6 @@ async def _stop_background(*tasks: asyncio.Task[None] | None) -> None:
             )
 
 
-def _build_valkey(settings: StreamSettings) -> valkey.Redis:
-    """붙어 보지 않습니다. Valkey 가 죽어도 앱은 떠 있어야 하고, 실패는 첫 `XADD` 가 냅니다."""
-    return valkey.Redis.from_url(
-        settings.url,
-        password=settings.password.get_secret_value() or None,
-        decode_responses=True,
-        socket_timeout=settings.socket_timeout_seconds,
-        socket_connect_timeout=settings.connect_timeout_seconds,
-        health_check_interval=settings.health_check_seconds,
-    )
-
-
 async def _verify_standard(settings: Settings, policies: Policies, embeddings: Embeddings) -> None:
     """설정이 게이트웨이와 맞는지 봅니다. 어긋나면 여기서 기동이 끝납니다.
 
@@ -449,4 +441,5 @@ def assemble(
         ),
         turn_timeout_seconds=policies.turn_lock.turn_timeout_seconds,
         analysis_slots=analysis_running,
+        chat_admission=policies.chat_admission,
     )

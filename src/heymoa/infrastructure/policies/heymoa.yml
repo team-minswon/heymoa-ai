@@ -104,6 +104,15 @@ server_reads:
   initial_backoff_seconds: 0.2
   max_backoff_seconds: 1.0
 
+# 채팅 턴을 받을지입니다. 넘는 턴은 202 전에 429 입니다.
+chat_admission:
+  # 태스크(1 vCPU)당 동시 턴. 운영 조각 속도(초당 125)에서 동시 60 까지 SLO 를 지켰다(09-30 c5).
+  # 운영에만 있는 Langfuse 콜백 · Graviton 코어 몫을 3분의 1 뺐다. CPU 70% 가 넘는 판이 보이면 줄인다
+  max_running_turns: 40
+  # 자리가 빌 때까지 기다리는 시간. server 가 한 번 더 보내니 거절까지 사용자가 기다리는 것은 이 두 배입니다
+  wait_seconds: 0.3
+  retry_after_seconds: 10
+
 # 자리별 정책 파일입니다. 자리 정의와 그 자리의 설정이 갈라지지 않게 한 파일에 둡니다.
 policies:
   chat: profiles.yml

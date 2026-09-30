@@ -1,5 +1,7 @@
 """키가 곧 스위치입니다 — 있을 때만 Langfuse 콜백이 붙습니다."""
 
+import inspect
+
 from pydantic import SecretStr
 
 from heymoa.infrastructure.config.settings import ObservabilitySettings
@@ -34,6 +36,35 @@ def test_턴마다_다른_핸들러를_준다() -> None:
     factory = build_callback_factory(settings)
 
     assert factory()[0] is not factory()[0]
+
+
+def test_조각_콜백은_스레드_풀을_거치지_않는다() -> None:
+    """langchain 은 동기 콜백을 사건마다 스레드 풀로 넘깁니다. 조각은 턴당 수백 개라 그 왕복이
+    운영 채팅 CPU 를 먹습니다. 코루틴이면 루프에서 바로 부릅니다."""
+    settings = ObservabilitySettings(
+        langfuse_public_key=SecretStr("pk-lf-test"),
+        langfuse_secret_key=SecretStr("sk-lf-test"),
+    )
+
+    handler = build_callback_factory(settings)()[0]
+
+    assert inspect.iscoroutinefunction(handler.on_llm_new_token)
+
+
+def test_시작과_끝_콜백은_지금처럼_복사한_컨텍스트에서_돈다() -> None:
+    """시작 콜백이 OTel 컨텍스트를 붙입니다. 루프에서 바로 돌리면 그 span 이 우리 태스크의 부모가
+    되어 Tempo trace 가 Langfuse 에만 있는 span 을 가리킵니다."""
+    settings = ObservabilitySettings(
+        langfuse_public_key=SecretStr("pk-lf-test"),
+        langfuse_secret_key=SecretStr("sk-lf-test"),
+    )
+
+    handler = build_callback_factory(settings)()[0]
+
+    assert (handler.run_inline, inspect.iscoroutinefunction(handler.on_chain_start)) == (
+        False,
+        False,
+    )
 
 
 def test_클라이언트가_없어도_flush는_안_터진다() -> None:

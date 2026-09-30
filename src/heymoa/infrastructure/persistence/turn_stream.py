@@ -19,19 +19,28 @@ def cancel_key(turn_id: str) -> str:
     return f"{stream_key(turn_id)}:cancel"
 
 
+_APPEND = """
+if redis.call('EXISTS', KEYS[2]) == 1 then return 0 end
+redis.call('XADD', KEYS[1], 'MAXLEN', '~', ARGV[1], '*', 'event', ARGV[2], 'data', ARGV[3])
+redis.call('EXPIRE', KEYS[1], ARGV[4])
+return 1
+"""
+"""중지 확인 · 쓰기 · 수명을 한 왕복에 합니다. `XADD` 는 TTL 을 안 갱신해서 `EXPIRE` 를 같이 보냅니다."""
+
+
 class ValkeyTurnStream(TurnStream):
     def __init__(self, client: valkey.Redis, *, ttl_seconds: int, maxlen: int) -> None:
         self._client = client
         self._ttl_seconds = ttl_seconds
         self._maxlen = maxlen
+        self._append = client.register_script(_APPEND)
 
-    async def append(self, turn_id: str, event: str, data: str) -> None:
-        # `XADD` 는 TTL 을 안 갱신합니다. 둘을 파이프라인 하나로 보내야 왕복이 하나입니다.
-        key = stream_key(turn_id)
-        async with self._client.pipeline(transaction=False) as pipe:
-            pipe.xadd(key, {"event": event, "data": data}, maxlen=self._maxlen, approximate=True)
-            pipe.expire(key, self._ttl_seconds)
-            await pipe.execute()
+    async def append(self, turn_id: str, event: str, data: str) -> bool:
+        written = await self._append(
+            keys=[stream_key(turn_id), cancel_key(turn_id)],
+            args=[self._maxlen, event, data, self._ttl_seconds],
+        )
+        return int(written) == 1
 
     async def is_cancelled(self, turn_id: str) -> bool:
         found = await self._client.exists(cancel_key(turn_id))

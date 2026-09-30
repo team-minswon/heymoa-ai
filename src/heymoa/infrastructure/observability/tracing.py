@@ -28,6 +28,16 @@ def build_callback_factory(settings: ObservabilitySettings) -> Callbacks:
     from langfuse import Langfuse
     from langfuse.langchain import CallbackHandler
 
+    class _TokensOnLoop(CallbackHandler):
+        """조각 콜백만 루프에서 바로 부릅니다. 동기 콜백은 langchain 이 사건마다 스레드 풀로
+        넘기는데, 조각은 턴당 수백 개고 하는 일은 첫 조각 시각을 적는 것뿐입니다.
+
+        시작 · 끝 콜백은 그대로 둡니다. OTel 컨텍스트를 붙이는 자리라 루프에서 돌리면 그 span 이
+        우리 태스크의 부모가 됩니다."""
+
+        async def on_llm_new_token(self, token: Any, **kwargs: Any) -> None:
+            super().on_llm_new_token(token, **kwargs)
+
     # 연결은 기동 때 한 번만 엽니다. 아래 핸들러가 이것을 찾아 씁니다.
     Langfuse(
         public_key=settings.langfuse_public_key.get_secret_value(),
@@ -35,7 +45,7 @@ def build_callback_factory(settings: ObservabilitySettings) -> Callbacks:
         base_url=settings.langfuse_base_url,
         environment=settings.langfuse_environment,
     )
-    return lambda: [CallbackHandler()]
+    return lambda: [_TokensOnLoop()]
 
 
 def flush() -> None:
