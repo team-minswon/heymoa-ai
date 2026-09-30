@@ -18,6 +18,8 @@ from httpx import ASGITransport
 from langchain_core.messages import AIMessage, ToolCall
 from sqlalchemy import create_engine, text
 
+from heymoa.infrastructure.agent.chatbot.builder import REJECTION_PROMPT
+from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import FakeEmbeddings
 from tests.integration.conftest import (
     OUR_NOTE,
@@ -376,8 +378,9 @@ async def test_거절하면_실행_없이_대화가_이어진다(approval_db: st
     assert resolved["decision"] == "REJECTED"
     assert events[-1]["event"] == "message_end"
     assert external.calls == []
-    # 모델이 거절을 보고 답을 이어갑니다
-    assert "거절" in _seen(model)
+    # 모델이 승인 거절 본문을 보고 답을 이어갑니다. 문구는 프롬프트가 갖습니다.
+    rejection = load_policies().prompt_fallbacks[REJECTION_PROMPT].splitlines()[0]
+    assert rejection in _seen(model)
 
 
 async def test_멈춰_선_적이_없으면_404이고_스트림에_아무것도_없다(
