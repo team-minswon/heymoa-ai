@@ -1,0 +1,40 @@
+name: chat-agent-pool-129
+unit: case
+size: 129
+visibility: full
+access: public
+redistributable: true
+fetch: |
+  이 레포에 들어 있습니다. datasets/samples/chat-agent-pool-129/ 의 파일은 원천 여섯 데이터셋의 케이스·기대값
+  파일로 가는 심볼릭 링크입니다.
+format: json
+tier: bronze
+license: 내부 합성. 재배포 제한 없음(원천 여섯이 모두 내부 합성)
+source: 채팅 합성 데이터셋 여섯의 합본입니다. 새 본문은 없습니다.
+collected_by: 원천 파일 링크
+data_class: synthetic
+description: |
+  채팅 비교 실험이 표본 하한(`benchmarks/settings.yml` 의 `minimum_samples` 100)을 넘도록 채팅 합성 데이터셋
+  여섯을 한 이름으로 묶었습니다(APP-764 D1). 129 케이스, 143 턴이고 규칙 층 기대값(`expect/`)이 66 케이스에
+  있습니다. 원천끼리 파일 이름이 겹치지 않아 케이스 id 는 원천 그대로입니다. 색인의 `source` 가 원천입니다.
+  - language: ko
+
+  **복사하지 않고 파일마다 심볼릭 링크를 겁니다.** 로더(`load_cases`)와 규칙 층(`load_expectations`)과 띄우기 전
+  지문 검사(`find_stale_sample_cases`)가 모두 `samples/<이름>/*.json` 과 `expect/*.json` 하나만 읽어서, 링크면
+  코드를 안 바꾸고 합본이 읽힙니다. 복사하면 원천을 고칠 때 합본이 조용히 낡고, 카드에 원천 목록을 두고 로더가
+  합치게 하면 로더·검증기·채점 자리 셋을 같이 고쳐야 합니다. 폴더 하나를 링크로 거는 것
+  (`synthetic-meeting-smoke-cases-6`)은 원천이 여섯이라 안 됩니다.
+
+  원천 케이스를 고치면 합본 색인의 `content_sha` 도 다시 적어야 합니다. 안 적으면 띄우기 전 검사가 막습니다.
+  원천에 케이스를 더하면 합본에 링크를 더해야 들어옵니다. `tests/unit/benchmarks/chat/test_pool.py` 가 합본이
+  원천의 합인지, 링크가 원천으로 가는지, 턴 수가 하한을 넘는지 봅니다.
+
+  | 원천 | 케이스 | 턴 | expect/ |
+  |---|---:|---:|---:|
+  | chatbot-golden-11 | 11 | 13 | 0 |
+  | synthetic-chat-scope-cases-26 | 26 | 33 | 0 |
+  | synthetic-tool-chain-cases-24 | 24 | 26 | 22 |
+  | synthetic-knowledge-hop-cases-24 | 24 | 26 | 24 |
+  | synthetic-knowledge-isolation-cases-20 | 20 | 20 | 20 |
+  | synthetic-knowledge-overview-cases-24 | 24 | 25 | 0 |
+  | 합계 | 129 | 143 | 66 |
