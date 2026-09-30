@@ -17,9 +17,11 @@ from typing import Any
 
 import anyio
 import pytest
+from opentelemetry.sdk.metrics import MeterProvider
+from opentelemetry.sdk.metrics.export import Histogram, InMemoryMetricReader, Sum
 
-from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.services.limited_single_flight import LimitedSingleFlight
+from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
 from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer
 
 URL = "https://sqs.local/000/heymoa-meeting-analysis"
@@ -114,12 +116,6 @@ def _delivered(message: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-class Lock(SingleFlight):
-    @asynccontextmanager
-    async def claim(self, key: str) -> AsyncGenerator[bool]:
-        yield True
-
-
 def _body(request_id: str) -> str:
     return json.dumps(
         {
@@ -141,17 +137,15 @@ class Handler:
     def __init__(self, **results: bool | Exception) -> None:
         self.results = results
         self.entered: list[str] = []
-        self.locks: list[SingleFlight] = []
         self.gates: dict[str, anyio.Event] = {}
         self.arrived = anyio.Event()
 
     def gate(self, request_id: str) -> anyio.Event:
         return self.gates.setdefault(request_id, anyio.Event())
 
-    async def __call__(self, payload: Mapping[str, Any], running: SingleFlight) -> bool:
+    async def __call__(self, payload: Mapping[str, Any]) -> bool:
         request_id = payload["requestId"]
         self.entered.append(request_id)
-        self.locks.append(running)
         self.arrived.set()
         await self.gate(request_id).wait()
         result = self.results.get(request_id, True)
@@ -177,7 +171,11 @@ class Clock:
 
 @asynccontextmanager
 async def running(
-    client: FakeSqs, handler: Handler, slots: LimitedSingleFlight, clock: Clock | None = None
+    client: FakeSqs,
+    handler: Handler,
+    slots: LimitedSingleFlight,
+    clock: Clock | None = None,
+    observer: QueueConsumerObserver | None = None,
 ) -> AsyncGenerator[None]:
     consumer = AnalysisQueueConsumer(
         client,
@@ -185,6 +183,7 @@ async def running(
         handler,
         slots,
         sleep=(clock or Clock()).sleep,
+        observer=observer or QueueConsumerObserver(),
     )
     task = asyncio.create_task(consumer.run())
     try:
@@ -205,7 +204,7 @@ async def _until(condition: Any) -> None:
 async def test_자리를_먼저_잡고_한_개씩_long_poll_로_받습니다() -> None:
     client = FakeSqs(_body("a"))
     handler = Handler()
-    slots = LimitedSingleFlight(Lock(), 2)
+    slots = LimitedSingleFlight(2)
 
     async with running(client, handler, slots):
         await _until(lambda: handler.entered)
@@ -225,7 +224,7 @@ async def test_자리가_없으면_받지_않고_큐에서_기다리게_둡니�
     """소비자 몫은 전체보다 하나 적습니다. 자리 셋이면 둘까지 받고 셋째는 큐에 둡니다."""
     client = FakeSqs(_body("a"), _body("b"), _body("c"))
     handler = Handler()
-    slots = LimitedSingleFlight(Lock(), 3)
+    slots = LimitedSingleFlight(3)
 
     async with running(client, handler, slots):
         await _until(lambda: len(handler.entered) == 2)
@@ -241,7 +240,7 @@ async def test_자리가_없으면_받지_않고_큐에서_기다리게_둡니�
 async def test_큐가_밀려_있어도_프로젝트_분석은_자리_하나를_얻습니다() -> None:
     client = FakeSqs(_body("a"), _body("b"), _body("c"))
     handler = Handler()
-    slots = LimitedSingleFlight(Lock(), 2)
+    slots = LimitedSingleFlight(2)
 
     async with running(client, handler, slots):
         await _until(lambda: handler.entered)
@@ -256,7 +255,7 @@ async def test_큐가_밀려_있어도_프로젝트_분석은_자리_하나를_�
 
 async def test_빈_long_poll_은_공유_자리를_쥐지_않습니다() -> None:
     client = FakeSqs()
-    slots = LimitedSingleFlight(Lock(), 1)
+    slots = LimitedSingleFlight(1)
 
     async with running(client, Handler(), slots):
         await _until(lambda: client.receives)
@@ -268,7 +267,7 @@ async def test_받은_뒤_자리가_없으면_곧바로_되돌리고_자리가_�
     client = FakeSqs()
     handler = Handler()
     handler.gate("a").set()
-    slots = LimitedSingleFlight(Lock(), 2)
+    slots = LimitedSingleFlight(2)
 
     projects_done = anyio.Event()
     held: list[bool] = []
@@ -304,7 +303,7 @@ async def test_받기_횟수가_10_이상이면_요청마다_ERROR_를_한_번_�
     handler = Handler(young=False, old=False)
     handler.gate("young").set()
     handler.gate("old").set()
-    slots = LimitedSingleFlight(Lock(), 2)
+    slots = LimitedSingleFlight(2)
 
     with caplog.at_level(logging.INFO):
         async with running(client, handler, slots):
@@ -324,7 +323,11 @@ async def test_멈추면_받던_long_poll_을_버리고_늦게_온_메시지는_
     client = FakeSqs()
     handler = Handler()
     consumer = AnalysisQueueConsumer(
-        client, "heymoa-meeting-analysis", handler, LimitedSingleFlight(Lock(), 2)
+        client,
+        "heymoa-meeting-analysis",
+        handler,
+        LimitedSingleFlight(2),
+        observer=QueueConsumerObserver(),
     )
     task = asyncio.create_task(consumer.run())
     await _until(lambda: client.receives)
@@ -349,7 +352,11 @@ async def test_멈춰도_처리_중인_분석은_끝내고_지웁니다() -> Non
     client = FakeSqs(_body("a"))
     handler = Handler()
     consumer = AnalysisQueueConsumer(
-        client, "heymoa-meeting-analysis", handler, LimitedSingleFlight(Lock(), 3)
+        client,
+        "heymoa-meeting-analysis",
+        handler,
+        LimitedSingleFlight(3),
+        observer=QueueConsumerObserver(),
     )
     task = asyncio.create_task(consumer.run())
     await _until(lambda: handler.entered and len(client.receives) == 2)
@@ -372,7 +379,7 @@ async def test_처리기가_참일_때만_지웁니다(result: bool | Exception,
     client = FakeSqs(_body("a"))
     handler = Handler(a=result)
     handler.gate("a").set()
-    slots = LimitedSingleFlight(Lock(), 1)
+    slots = LimitedSingleFlight(1)
 
     async with running(client, handler, slots):
         await _until(lambda: handler.entered)
@@ -381,24 +388,11 @@ async def test_처리기가_참일_때만_지웁니다(result: bool | Exception,
     assert client.deleted == deleted
 
 
-async def test_처리기는_자리를_다시_세지_않는_잠금을_받습니다() -> None:
-    client = FakeSqs(_body("a"))
-    handler = Handler()
-    slots = LimitedSingleFlight(Lock(), 1)
-
-    async with running(client, handler, slots):
-        await _until(lambda: handler.entered)
-        async with handler.locks[0].claim("meeting-analysis:1") as acquired:
-            assert acquired, "자리 1개를 소비자가 쥔 채로도 잠금은 잡힙니다"
-        handler.gate("a").set()
-        await _until(lambda: client.deleted)
-
-
 async def test_처리하는_동안_30초마다_가시성을_120초로_늘립니다() -> None:
     client = FakeSqs(_body("a"))
     handler = Handler()
     clock = Clock()
-    slots = LimitedSingleFlight(Lock(), 1)
+    slots = LimitedSingleFlight(1)
 
     async with running(client, handler, slots, clock):
         await _until(lambda: handler.entered and clock.slept)
@@ -420,7 +414,7 @@ async def test_가시성_연장이_실패해도_처리는_이어갑니다() -> N
     client.extend_error = ConnectionError("sqs down")
     handler = Handler()
     clock = Clock()
-    slots = LimitedSingleFlight(Lock(), 1)
+    slots = LimitedSingleFlight(1)
 
     async with running(client, handler, slots, clock):
         await _until(lambda: handler.entered and clock.slept)
@@ -433,7 +427,7 @@ async def test_가시성_연장이_실패해도_처리는_이어갑니다() -> N
 async def test_도중에_꺼지면_지우지_않아_메시지가_다시_나타납니다() -> None:
     client = FakeSqs(_body("a"))
     handler = Handler()
-    slots = LimitedSingleFlight(Lock(), 1)
+    slots = LimitedSingleFlight(1)
 
     async with running(client, handler, slots):
         await _until(lambda: handler.entered)
@@ -451,7 +445,7 @@ async def test_꺼질_때_가시성을_못_돌려도_종료는_막히지_않습�
     client = FakeSqs(_body("a"))
     client.extend_error = ConnectionError("sqs down")
     handler = Handler()
-    slots = LimitedSingleFlight(Lock(), 1)
+    slots = LimitedSingleFlight(1)
 
     with caplog.at_level(logging.WARNING):
         async with running(client, handler, slots):
@@ -476,9 +470,10 @@ async def test_멈춘_뒤_상한을_넘긴_분석은_취소하고_곧바로_되�
         client,
         "heymoa-meeting-analysis",
         handler,
-        LimitedSingleFlight(Lock(), 3),
+        LimitedSingleFlight(3),
         sleep=sleep,
         drain_seconds=90,
+        observer=QueueConsumerObserver(),
     )
     task = asyncio.create_task(consumer.run())
     await _until(lambda: handler.entered and len(client.receives) == 2)
@@ -515,7 +510,7 @@ async def test_결과를_보낸_뒤_상한_취소가_와도_되돌리지_않고_
         with anyio.CancelScope(shield=True):
             await extension.wait()
 
-    async def delivered(payload: Mapping[str, Any], running: SingleFlight) -> bool:
+    async def delivered(payload: Mapping[str, Any]) -> bool:
         returned.set()
         return True
 
@@ -523,9 +518,10 @@ async def test_결과를_보낸_뒤_상한_취소가_와도_되돌리지_않고_
         client,
         "heymoa-meeting-analysis",
         delivered,
-        LimitedSingleFlight(Lock(), 3),
+        LimitedSingleFlight(3),
         sleep=sleep,
         drain_seconds=90,
+        observer=QueueConsumerObserver(),
     )
     task = asyncio.create_task(consumer.run())
     await _until(returned.is_set)
@@ -541,3 +537,162 @@ async def test_결과를_보낸_뒤_상한_취소가_와도_되돌리지_않고_
     assert done == {task}
     assert client.deleted == ["r0"]
     assert ("r0", 0) not in client.extended
+
+
+class Metrics:
+    """메모리에 쌓은 지표입니다. 합계는 레이블 묶음별로, 히스토그램은 건수만 봅니다."""
+
+    def __init__(self) -> None:
+        self.reader = InMemoryMetricReader()
+        self.provider = MeterProvider(metric_readers=[self.reader])
+        self.observer = QueueConsumerObserver(self.provider.get_meter("test"))
+
+    def sums(self, name: str) -> dict[tuple[tuple[str, Any], ...], int]:
+        return {
+            tuple(sorted((point.attributes or {}).items())): int(point.value)
+            for metric in self._metrics(name)
+            if isinstance(metric.data, Sum)
+            for point in metric.data.data_points
+        }
+
+    def histogram_count(self, name: str) -> int:
+        return sum(
+            point.count
+            for metric in self._metrics(name)
+            if isinstance(metric.data, Histogram)
+            for point in metric.data.data_points
+        )
+
+    def _metrics(self, name: str) -> list[Any]:
+        data = self.reader.get_metrics_data()
+        return [
+            metric
+            for resource in (data.resource_metrics if data else ())
+            for scope in resource.scope_metrics
+            for metric in scope.metrics
+            if metric.name == name
+        ]
+
+
+def _outcome(outcome: str, reason: str) -> tuple[tuple[str, Any], ...]:
+    return (("outcome", outcome), ("queue", "heymoa-meeting-analysis"), ("reason", reason))
+
+
+async def test_지운_메시지와_남긴_메시지를_사유와_함께_셉니다() -> None:
+    """ERROR 로그 없이 남는 메시지(다른 쪽이 도는 중·처리 실패)가 지표에만 보입니다."""
+    client = FakeSqs(_body("a"), _body("b"), _body("c"))
+    handler = Handler(b=False, c=RuntimeError("callback 실패"))
+    metrics = Metrics()
+    for request_id in "abc":
+        handler.gate(request_id).set()
+
+    async with running(client, handler, LimitedSingleFlight(4), observer=metrics.observer):
+        await _until(lambda: sum(metrics.sums("heymoa.queue.message").values()) == 3)
+
+    assert metrics.sums("heymoa.queue.message") == {
+        _outcome("deleted", "handled"): 1,
+        _outcome("kept", "busy"): 1,
+        _outcome("kept", "failed"): 1,
+    }
+
+
+async def test_지우지_못한_메시지는_따로_셉니다() -> None:
+    class Undeletable(FakeSqs):
+        def delete_message(self, *, QueueUrl: str, ReceiptHandle: str) -> None:  # noqa: N803
+            raise OSError("sqs down")
+
+    client = Undeletable(_body("a"))
+    handler = Handler()
+    handler.gate("a").set()
+    metrics = Metrics()
+
+    async with running(client, handler, LimitedSingleFlight(2), observer=metrics.observer):
+        await _until(lambda: metrics.sums("heymoa.queue.message"))
+
+    assert metrics.sums("heymoa.queue.message") == {_outcome("delete_failed", "handled"): 1}
+
+
+async def test_받기_실패를_셉니다() -> None:
+    class Unreachable(FakeSqs):
+        def get_queue_url(self, *, QueueName: str) -> dict[str, str]:  # noqa: N803
+            raise OSError("sqs down")
+
+    metrics = Metrics()
+    clock = Clock()
+
+    async with running(Unreachable(), Handler(), LimitedSingleFlight(2), clock, metrics.observer):
+        await _until(lambda: clock.slept)
+
+    assert metrics.sums("heymoa.queue.receive_failure") == {
+        (("error_type", "OSError"), ("queue", "heymoa-meeting-analysis")): 1
+    }
+
+
+async def test_처리_실패를_오류_유형과_함께_셉니다() -> None:
+    """남긴 이유가 `failed` 하나로 뭉치면 무엇이 DLQ 로 가고 있는지 지표로 못 가립니다."""
+    client = FakeSqs(_body("a"))
+    handler = Handler(a=RuntimeError("callback 실패"))
+    handler.gate("a").set()
+    metrics = Metrics()
+
+    async with running(client, handler, LimitedSingleFlight(2), observer=metrics.observer):
+        await _until(lambda: metrics.sums("heymoa.queue.handler_failure"))
+
+    assert metrics.sums("heymoa.queue.handler_failure") == {
+        (("error_type", "RuntimeError"), ("queue", "heymoa-meeting-analysis")): 1
+    }
+
+
+async def test_지우기가_시간을_넘기면_지우지_못한_것으로_셉니다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    release = threading.Event()
+
+    class Slow(FakeSqs):
+        def delete_message(self, *, QueueUrl: str, ReceiptHandle: str) -> None:  # noqa: N803
+            release.wait()
+
+    monkeypatch.setattr("heymoa.infrastructure.workers.queue_consumer.RETURN_TIMEOUT_SECONDS", 0.05)
+    handler = Handler()
+    handler.gate("a").set()
+    metrics = Metrics()
+
+    try:
+        async with running(
+            Slow(_body("a")), handler, LimitedSingleFlight(2), observer=metrics.observer
+        ):
+            await _until(lambda: metrics.sums("heymoa.queue.message"))
+        counted = metrics.sums("heymoa.queue.message")
+    finally:
+        release.set()
+
+    assert counted == {_outcome("delete_failed", "handled"): 1}
+
+
+async def test_시간을_넘긴_되돌리기가_늦게_끝나도_한_번만_셉니다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    release = threading.Event()
+    finished = threading.Event()
+
+    class Late(FakeSqs):
+        def change_message_visibility(self, **kwargs: Any) -> None:
+            if kwargs["VisibilityTimeout"] == 0:
+                release.wait()
+                finished.set()
+
+    monkeypatch.setattr("heymoa.infrastructure.workers.queue_consumer.RETURN_TIMEOUT_SECONDS", 0.05)
+    handler = Handler()
+    metrics = Metrics()
+
+    try:
+        async with running(
+            Late(_body("a")), handler, LimitedSingleFlight(1), observer=metrics.observer
+        ):
+            await _until(lambda: handler.entered)
+        await _until(lambda: metrics.sums("heymoa.queue.message"))
+    finally:
+        release.set()
+    await _until(finished.is_set)
+
+    assert metrics.sums("heymoa.queue.message") == {_outcome("return_failed", "shutdown"): 1}

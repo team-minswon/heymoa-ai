@@ -5,6 +5,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import timedelta
 
+import anyio
+
 from tests.unit.application.live.dispatch.data import *
 from tests.unit.application.live.dispatch.fakes import *
 
@@ -17,7 +19,7 @@ from heymoa.application.services.relations.stage import RelationStage
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import RelationEvent
 from heymoa.infrastructure.policies.loading import load_policies
-from tests.doubles.ports import Deleted, Running
+from tests.doubles.ports import Deleted
 from heymoa.application.interfaces.deleted_notes import DeletedNotes
 from tests.doubles.relations import FakeRelationLedger
 from tests.doubles.ports import SnapshotShortlistIndex
@@ -48,7 +50,6 @@ def _service_with(
         runs or _ScriptedRuns(snapshots=[_snapshot(ended=True)]),
         repository,
         index,
-        running=Running(),
         lane=LANE,
         deleted_notes=deleted or Deleted(),
     )
@@ -258,7 +259,6 @@ def _catching_up(
         runs,
         repository,
         _Index(),
-        running=Running(),
         lane=LANE,
         deleted_notes=Deleted(),
         relations=stage,
@@ -296,3 +296,34 @@ async def test_마지막_cycle_에서_생긴_명제를_색인_작업이_묻습�
     await _catching_up(repository, runs, judge).tick()
 
     assert judge.asked == ["명제 1"]
+
+
+class _HeldSnapshot(_ScriptedRuns):
+    """놓아 줄 때까지 스냅숏 읽기가 끝나지 않습니다."""
+
+    def __init__(self) -> None:
+        super().__init__(snapshots=[_snapshot(ended=True), _snapshot(ended=True)])
+        self.release = anyio.Event()
+
+    async def load_batch_snapshot(
+        self, note_id: Tsid, *, from_sequence: int, to_sequence: int
+    ) -> LiveSnapshot:
+        snapshot = await super().load_batch_snapshot(
+            note_id, from_sequence=from_sequence, to_sequence=to_sequence
+        )
+        await self.release.wait()
+        return snapshot
+
+
+async def test_일하는_동안에는_표시하지_않아_도중에_죽어도_다음_주기가_다시_듭니다() -> None:
+    """먼저 표시하면 그 사이 프로세스가 죽은 끝난 회의가 대기열에서 영영 빠집니다."""
+    repository, runs = _ended_repository(), _HeldSnapshot()
+
+    with anyio.fail_after(5):
+        async with anyio.create_task_group() as group:
+            group.start_soon(_service_with(repository, _Index(), runs).tick)
+            await anyio.wait_all_tasks_blocked()
+            pending = await repository.find_unindexed_notes(8)
+            runs.release.set()
+
+    assert [note.note_id for note in pending] == [NOTE]

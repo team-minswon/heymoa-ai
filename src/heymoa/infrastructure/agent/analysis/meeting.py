@@ -25,6 +25,7 @@ from heymoa.application.policies.meeting_analysis import (
     MeetingCall,
     require_input_budget,
 )
+from heymoa.application.services.failure_sites import failure_where
 from heymoa.infrastructure.agent.analysis.assignment_output import AssignmentOutput
 from heymoa.infrastructure.agent.analysis.meeting_output import EvaluationOutput, RelationOutput
 from heymoa.infrastructure.agent.analysis.project_relation_output import ProjectRelationOutput
@@ -171,11 +172,12 @@ class LangChainMeetingGenerator:
                 raise
             except Exception as error:
                 logger.warning(
-                    "회의 영역 생성 실패: run_id=%s region=%s call=%s error_type=%s",
+                    "회의 영역 생성 실패: run_id=%s region=%s call=%s error_type=%s %s",
                     run_id,
                     region.value,
                     call,
                     type(error).__name__,
+                    failure_where(error),
                 )
                 metrics.outcome = ERROR
                 raise

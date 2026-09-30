@@ -53,15 +53,19 @@ class NoteIntake:
         self._clock = clock
         self._warned: str | None = None
 
-    async def take(self, note_id: Tsid, progress: LiveProgress, *, read_new: bool) -> Intake | None:
+    async def take(
+        self, note_id: Tsid, progress: LiveProgress, *, read_new: bool, waiting_due: bool
+    ) -> Intake | None:
         """Args:
             read_new: 새 전사를 읽을 때인가입니다. 끝난 회의나 새 것이 없는 회의면 거짓이고,
                 그때는 대기 칸만 봅니다.
+            waiting_due: 다시 들 때가 된 대기 칸이 있나입니다(`LiveNoteState.waiting_due`).
+                거짓이면 대기 칸을 조회하지 않습니다.
 
         Returns:
             들 것. 들 것이 없으면 `None` 입니다.
         """
-        waiting = await self._take_waiting(note_id, progress)
+        waiting = await self._take_waiting(note_id, progress) if waiting_due else None
         if waiting is not None or not read_new:
             return waiting
         page = await self._source.load_segments(note_id, after_sequence=progress.watermark_sequence)
@@ -118,7 +122,8 @@ class NoteIntake:
             # 한 페이지로 안 끝나는 긴 구간도 끝까지 읽습니다. 모자라게 들고 들었다고 하면 잃습니다.
             while after < attempt.to_sequence:
                 page = await self._source.load_segments(note_id, after_sequence=after)
-                if not page.segments:
+                # 앞으로 가지 않는 페이지면 멈춥니다. 같은 줄을 되돌려 주는 서버에 매달리지 않습니다.
+                if not page.segments or page.segments[-1].sequence <= after:
                     break
                 segments += [s for s in page.segments if s.sequence <= attempt.to_sequence]
                 after = page.segments[-1].sequence

@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager, contextmanager
 import anyio
 
 from heymoa.application.interfaces.locking import SingleFlight
+from heymoa.application.services.failure_sites import failure_where
 
 __all__ = ["LimitedSingleFlight"]
 
@@ -12,15 +13,16 @@ logger = logging.getLogger(__name__)
 
 
 class LimitedSingleFlight(SingleFlight):
-    """잠금을 잡기 전에 실행 자리를 확보합니다. 자리가 없으면 재접수에서 다시 시도합니다."""
+    """회의·프로젝트 분석이 함께 쓰는 실행 자리입니다. 자리가 없으면 재접수에서 다시 시도합니다.
+
+    자리만 셉니다. 같은 실행의 겹침은 실행 임대(`lease_expires_at`)가 막습니다.
+    """
 
     def __init__(
         self,
-        inner: SingleFlight,
         max_concurrency: int,
         report_claim: Callable[[bool], None] | None = None,
     ) -> None:
-        self._inner = inner
         self._capacity = anyio.CapacityLimiter(max_concurrency)
         # 자리가 하나뿐이면 몫을 남길 수 없습니다. 그때는 큐가 밀리면 프로젝트 분석이 밀립니다.
         self._queue_share = anyio.CapacityLimiter(max(1, max_concurrency - 1))
@@ -37,8 +39,7 @@ class LimitedSingleFlight(SingleFlight):
             return
         try:
             self._report(True)
-            async with self._inner.claim(key) as acquired:
-                yield acquired
+            yield True
         finally:
             self._capacity.release()
 
@@ -56,20 +57,17 @@ class LimitedSingleFlight(SingleFlight):
             yield
 
     @contextmanager
-    def take(self) -> Iterator[SingleFlight | None]:
-        """받은 메시지의 자리를 기다리지 않고 잡습니다. 없으면 `None` 이라 메시지를 되돌립니다.
-
-        받은 `SingleFlight` 는 이 자리 안에서 잠금만 잡습니다 — 자리를 두 번 세지 않습니다.
-        """
+    def take(self) -> Iterator[bool]:
+        """받은 메시지의 자리를 기다리지 않고 잡습니다. 없으면 거짓이라 메시지를 되돌립니다."""
         try:
             self._capacity.acquire_nowait()
         except anyio.WouldBlock:
             self._report(False)
-            yield None
+            yield False
             return
         try:
             self._report(True)
-            yield self._inner
+            yield True
         finally:
             self._capacity.release()
 
@@ -79,4 +77,8 @@ class LimitedSingleFlight(SingleFlight):
         try:
             self._report_claim(available)
         except Exception as error:
-            logger.debug("분석 실행 한도 관측 실패: error_type=%s", type(error).__name__)
+            logger.debug(
+                "분석 실행 한도 관측 실패: error_type=%s %s",
+                type(error).__name__,
+                failure_where(error),
+            )

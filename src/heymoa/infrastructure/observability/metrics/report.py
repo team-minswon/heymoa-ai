@@ -4,6 +4,7 @@ import logging
 import time
 from typing import TYPE_CHECKING
 
+from heymoa.application.services.failure_sites import failure_where
 from heymoa.infrastructure.observability.metrics.names import MODEL, NONE, SEQUENCE_LIMIT
 from heymoa.infrastructure.observability.metrics.units import ms
 
@@ -21,7 +22,11 @@ def emit(metrics: TurnMetrics) -> None:
     try:
         _emit(metrics)
     except Exception as exc:  # noqa: BLE001 — 계측이 본 기능을 끊으면 안 됩니다.
-        logger.debug("실행 지표를 남기지 못했습니다: %s", exc)
+        logger.debug(
+            "실행 지표를 남기지 못했습니다: error_type=%s %s",
+            type(exc).__name__,
+            failure_where(exc),
+        )
 
 
 def _emit(metrics: TurnMetrics) -> None:
@@ -128,7 +133,11 @@ def _score(metrics: TurnMetrics, total: float) -> None:
         for name, value in _scores(metrics, total):
             client.create_score(name=name, value=value, trace_id=metrics.trace_id)
     except Exception as exc:  # noqa: BLE001 — 계측이 본 기능을 끊으면 안 됩니다.
-        logger.debug("실행 지표를 trace에 못 남겼습니다: %s", exc)
+        logger.debug(
+            "실행 지표를 trace에 못 남겼습니다: error_type=%s %s",
+            type(exc).__name__,
+            failure_where(exc),
+        )
 
 
 def _scores(metrics: TurnMetrics, total: float) -> list[tuple[str, float]]:

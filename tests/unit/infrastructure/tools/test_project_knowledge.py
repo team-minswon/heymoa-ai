@@ -3,7 +3,6 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from typing import cast
-from unittest.mock import Mock
 
 import httpx
 import pytest
@@ -13,15 +12,14 @@ from pydantic import BaseModel
 
 from heymoa.application.dto.project_analysis.input import ApprovedReference
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.interfaces.transcript_search import TranscriptSearch
+from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
 from heymoa.application.policies.chat import RenderingLimits
 from heymoa.application.services.chat_references import KnowledgeHandle
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
-from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.project_knowledge import build_detail, build_list, build_summary
 from tests.factories.chat import context
-from tests.factories.policies import RENDERING, transport
+from tests.factories.policies import RENDERING
 
 PROJECT = "0HZX2K7M9Q4AE"
 ITEM = "0HZX2K7M9Q4AN"
@@ -63,7 +61,7 @@ def runtime(projects: tuple[str, ...] = (PROJECT,)) -> ToolRuntime[AgentContext]
     ],
 )
 async def test_runtime에서_실제_조회_어댑터로_권한_정보를_전달합니다(
-    build: Callable[[ToolDeps, RenderingLimits], BaseTool], name: str, args: dict[str, str]
+    build: Callable[[ProjectKnowledge, RenderingLimits], BaseTool], name: str, args: dict[str, str]
 ) -> None:
     calls: list[httpx.Request] = []
 
@@ -74,12 +72,7 @@ async def test_runtime에서_실제_조회_어댑터로_권한_정보를_전달�
     async with httpx.AsyncClient(
         base_url="https://server", transport=httpx.MockTransport(respond)
     ) as client:
-        deps = ToolDeps(
-            search=Mock(spec=TranscriptSearch),
-            external=transport(),
-            knowledge=HttpProjectKnowledge(client, "test"),
-        )
-        tool = build(deps, RENDERING)
+        tool = build(HttpProjectKnowledge(client, "test"), RENDERING)
         properties = cast(type[BaseModel], tool.tool_call_schema).model_json_schema()["properties"]
         assert (
             "requested_by" not in properties
@@ -105,11 +98,7 @@ async def test_선택_프로젝트_밖으로_조회하지_않습니다(projects:
         transport=httpx.MockTransport(unexpected),
     ) as client:
         tool = build_list(
-            ToolDeps(
-                search=Mock(spec=TranscriptSearch),
-                external=transport(),
-                knowledge=HttpProjectKnowledge(client, "test"),
-            ),
+            HttpProjectKnowledge(client, "test"),
             RENDERING,
         )
         text = await tool.ainvoke({"project": "P1", "runtime": runtime(projects)})
@@ -128,7 +117,7 @@ async def test_선택_프로젝트_밖으로_조회하지_않습니다(projects:
 async def test_제공자_거절은_실패_artifact로_반환합니다(
     status: int,
     code: str,
-    build: Callable[[ToolDeps, RenderingLimits], BaseTool],
+    build: Callable[[ProjectKnowledge, RenderingLimits], BaseTool],
     args: dict[str, str],
 ) -> None:
     async with httpx.AsyncClient(
@@ -136,11 +125,7 @@ async def test_제공자_거절은_실패_artifact로_반환합니다(
         transport=httpx.MockTransport(lambda _: httpx.Response(status, text="Service Unavailable")),
     ) as client:
         tool = build(
-            ToolDeps(
-                search=Mock(spec=TranscriptSearch),
-                external=transport(),
-                knowledge=HttpProjectKnowledge(client, "test"),
-            ),
+            HttpProjectKnowledge(client, "test"),
             RENDERING,
         )
         message = await tool.ainvoke(
@@ -166,11 +151,7 @@ async def test_상세_생략과_after를_함께_요청하면_HTTP_전에_실패�
         transport=httpx.MockTransport(unexpected),
     ) as client:
         tool = build_detail(
-            ToolDeps(
-                search=Mock(spec=TranscriptSearch),
-                external=transport(),
-                knowledge=HttpProjectKnowledge(client, "test"),
-            ),
+            HttpProjectKnowledge(client, "test"),
             RENDERING,
         )
         ctx = runtime()
@@ -190,7 +171,7 @@ async def test_상세_생략과_after를_함께_요청하면_HTTP_전에_실패�
     ],
 )
 async def test_목록에_없는_번호는_HTTP_전에_거절합니다(
-    build: Callable[[ToolDeps, RenderingLimits], BaseTool], args: dict[str, str]
+    build: Callable[[ProjectKnowledge, RenderingLimits], BaseTool], args: dict[str, str]
 ) -> None:
     """번호표 밖의 번호는 모델의 실수입니다. 서버에 묻지 않고 어디서 고를지 알립니다."""
     calls: list[httpx.Request] = []
@@ -203,11 +184,7 @@ async def test_목록에_없는_번호는_HTTP_전에_거절합니다(
         base_url="https://server", transport=httpx.MockTransport(unexpected)
     ) as client:
         tool = build(
-            ToolDeps(
-                search=Mock(spec=TranscriptSearch),
-                external=transport(),
-                knowledge=HttpProjectKnowledge(client, "test"),
-            ),
+            HttpProjectKnowledge(client, "test"),
             RENDERING,
         )
         text = await tool.ainvoke({"runtime": runtime(), **args})
@@ -226,11 +203,7 @@ async def test_다른_프로젝트의_항목_번호로는_이어_읽지_않습�
         base_url="https://server", transport=httpx.MockTransport(unexpected)
     ) as client:
         tool = build_list(
-            ToolDeps(
-                search=Mock(spec=TranscriptSearch),
-                external=transport(),
-                knowledge=HttpProjectKnowledge(client, "test"),
-            ),
+            HttpProjectKnowledge(client, "test"),
             RENDERING,
         )
         ctx = runtime()

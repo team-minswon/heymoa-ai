@@ -57,8 +57,13 @@ class LiveProgressRepository(ABC):
         """이 자리에서 시작하는 구간을 지금까지 몇 번 들었나입니다. 다음 시도의 배달 횟수는 이 값 더하기 1 입니다."""
 
     @abstractmethod
-    async def save_started(self, attempt: Attempt) -> None:
-        """시도를 로그에 세웁니다. 진행 행이 없으면 같이 만듭니다."""
+    async def save_started(self, attempt: Attempt) -> bool:
+        """시도를 로그에 엽니다. 진행 행이 없으면 같이 만듭니다.
+
+        Returns:
+            열었으면 참. 그 회의에 이미 열린 시도가 있으면(다른 태스크가 처리 중) 아무것도 안 넣고
+            거짓입니다 — 회의당 열린 시도 하나가 겹침 막이입니다.
+        """
 
     @abstractmethod
     async def record_processed(self, attempt: Attempt) -> None:

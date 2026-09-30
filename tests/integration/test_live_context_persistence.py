@@ -99,6 +99,17 @@ async def test_실패로_닫으면_watermark가_그대로이고_배달_횟수가
     assert await store.count_deliveries(NOTE, 4) == 0
 
 
+async def test_서버가_받지_못한_실패는_배달_횟수에_들지_않는다(
+    repository: RepositoryFixture,
+) -> None:
+    store, _ = repository
+    await store.save_started(_attempt())
+
+    await store.record_failed(_attempt().as_failed("LiveRetryableError"), advance_watermark=False)
+
+    assert await store.count_deliveries(NOTE, 1) == 0
+
+
 async def test_상한을_넘긴_실패는_watermark를_전진시키고_다시_들_시각을_남긴다(
     repository: RepositoryFixture,
 ) -> None:
@@ -322,3 +333,42 @@ async def test_관계_판정받은_명제를_덧붙이고_집합으로_읽는다
     assert await store.load_judged_propositions(NOTE) == frozenset(
         {"01JEEEEEEEEEE", "01JFFFFFFFFFF"}
     )
+
+
+async def test_진행_상태에_판정받은_명제가_실린다(repository: RepositoryFixture) -> None:
+    """관계 단계가 cycle 마다 같은 행을 다시 읽지 않고 잠근 뒤 읽은 상태에서 가져갑니다."""
+    store, _ = repository
+    await store.record_judged_propositions(NOTE, ["01JEEEEEEEEEE"])
+
+    state = await store.load_state(NOTE)
+
+    assert state.progress is not None
+    assert state.progress.relation_judged == frozenset({"01JEEEEEEEEEE"})
+
+
+async def test_회의에_열린_시도가_있으면_새_시도를_열지_않는다(
+    repository: RepositoryFixture,
+) -> None:
+    """회의당 열린 시도 하나가 겹침 막이입니다. 다른 태스크는 여기서 멈춥니다."""
+    store, _ = repository
+    assert await store.save_started(_attempt())
+
+    assert await store.save_started(Attempt(RUN_2, NOTE, 1, 1)) is False
+
+
+async def test_시도를_닫으면_다음_시도를_연다(repository: RepositoryFixture) -> None:
+    store, _ = repository
+    await store.save_started(_attempt())
+    await store.record_processed(_attempt().as_processed())
+
+    assert await store.save_started(Attempt(RUN_2, NOTE, 2, 2)) is True
+
+
+async def test_열린_시도는_연_시각과_함께_읽힌다(repository: RepositoryFixture) -> None:
+    """오래됐는지로 죽은 태스크의 시도를 가립니다."""
+    store, _ = repository
+    await store.save_started(_attempt())
+
+    state = await store.load_state(NOTE)
+
+    assert state.attempt is not None and state.attempt.started_at is not None

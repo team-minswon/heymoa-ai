@@ -1,13 +1,18 @@
 import logging
 
-from fastapi import BackgroundTasks, Response, status
+from fastapi import Response, status
 from fastapi.exceptions import RequestValidationError
 
 from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequest
 from heymoa.application.dto.project_analysis.run import ProjectRunConflictError, ProjectRunStatus
+from heymoa.application.services.boundaries import on_error
 from heymoa.application.services.project_execution import ProjectExecution
 from heymoa.presentation.api.v1.router import internal_router
-from heymoa.presentation.dependencies import ProjectAnalysisDep, TrustedOriginsDep
+from heymoa.presentation.dependencies import (
+    BackgroundRunsDep,
+    ProjectAnalysisDep,
+    TrustedOriginsDep,
+)
 from heymoa.presentation.handlers import ProjectAnalysisUnavailableError
 from heymoa.presentation.schemas.errors import ErrorResponse
 from heymoa.presentation.schemas.project_analysis import (
@@ -36,7 +41,7 @@ async def create_project_analysis(
     payload: CreateProjectAnalysisRequest,
     origins: TrustedOriginsDep,
     project: ProjectAnalysisDep,
-    background: BackgroundTasks,
+    analyses: BackgroundRunsDep,
     response: Response,
 ) -> ProjectAnalysisResponse:
     # 접수 전 검증부터 응답 상태·실행 예약까지의 순서를 한 경계에서 유지합니다.
@@ -52,17 +57,12 @@ async def create_project_analysis(
         ) from error
     try:
         run = await project.accept(request)
-        receipt = ProjectAnalysisResponse.of(run)
-    except ProjectRunConflictError as error:
-        logger.info("프로젝트 분석 접수 충돌: request_id=%s reason=%s", request.request_id, error)
+    except ProjectRunConflictError:
         raise
     except Exception as error:
-        logger.warning(
-            "프로젝트 분석 접수 실패: request_id=%s error=%s",
-            request.request_id,
-            type(error).__name__,
-        )
-        raise ProjectAnalysisUnavailableError() from error
+        # 계약이 접수 기록의 조회·복원·저장 실패를 모두 503 으로 읽습니다. 충돌은 표가 409 로 냅니다.
+        raise ProjectAnalysisUnavailableError from error
+    receipt = ProjectAnalysisResponse.of(run)
     logger.info(
         "프로젝트 분석 접수 상태: request_id=%s run_id=%s status=%s",
         run.request_id,
@@ -72,17 +72,15 @@ async def create_project_analysis(
     if run.status is ProjectRunStatus.TERMINAL:
         response.status_code = status.HTTP_200_OK
     # 200 본문에는 생성 결과가 없으므로 종결된 요청도 보관 callback을 다시 보냅니다.
-    background.add_task(_execute, project, request)
+    analyses.start(
+        _execute_project_analysis(project, request), name=f"project-analysis:{request.request_id}"
+    )
     return receipt
 
 
-async def _execute(project: ProjectExecution, request: ProjectAnalysisRequest) -> None:
-    try:
-        await project.execute(request)
-    except Exception as error:
-        # 응답 후 실패는 같은 POST로 관측·복구합니다. 원본과 자격 증명은 남기지 않습니다.
-        logger.error(
-            "프로젝트 분석 백그라운드 처리 실패: request_id=%s error=%s",
-            request.request_id,
-            type(error).__name__,
-        )
+@on_error(key=lambda project, request: f"request_id={request.request_id}")
+async def _execute_project_analysis(
+    project: ProjectExecution, request: ProjectAnalysisRequest
+) -> None:
+    """응답 뒤의 실패는 같은 POST 로 관측·복구합니다. 원본과 자격 증명은 로그에 남기지 않습니다."""
+    await project.execute(request)

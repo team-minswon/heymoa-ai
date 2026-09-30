@@ -30,6 +30,7 @@ from tests.unit.application.project_analysis import test_references as reference
 snapshot = references.snapshot
 inputs = references.inputs
 OWNER = Tsid(901)
+LEASE = 60.0
 
 
 @pytest.fixture
@@ -114,7 +115,7 @@ async def test_종결_재전달은_바이트와_결과_버전을_유지합니다
 ) -> None:
     runs = PgProjectRuns(factory)
     await runs.accept(job)
-    await runs.start(job.run_id, OWNER)
+    await runs.start(job.run_id, OWNER, LEASE)
     saved = await runs.save_result(job.run_id, OWNER, success())
     assert await PgProjectRuns(factory).load(job.run_id) == saved
     assert await runs.save_result(job.run_id, OWNER, success()) == saved
@@ -127,11 +128,11 @@ async def test_중단_실행은_같은_요청으로_재생성하지_않습니다
 ) -> None:
     runs = PgProjectRuns(factory)
     await runs.accept(job)
-    await runs.start(job.run_id, OWNER)
-    terminal = await runs.interrupt(job.run_id, OWNER)
-    assert await runs.accept(job) == terminal
+    await runs.start(job.run_id, OWNER, -1)
+    terminal = await runs.interrupt_stale(job.run_id)
+    assert terminal is not None and await runs.accept(job) == terminal
     with pytest.raises(ProjectRunConflictError):
-        await runs.start(job.run_id, new_tsid())
+        await runs.start(job.run_id, new_tsid(), LEASE)
 
 
 async def test_보관_오류는_성공이나_종결로_바뀌지_않습니다(
@@ -139,7 +140,7 @@ async def test_보관_오류는_성공이나_종결로_바뀌지_않습니다(
 ) -> None:
     runs = PgProjectRuns(factory)
     await runs.accept(job)
-    started = await runs.start(job.run_id, OWNER)
+    started = await runs.start(job.run_id, OWNER, LEASE)
     engine = factory.kw["bind"].sync_engine
 
     def fail(*args: Any) -> None:
@@ -160,7 +161,7 @@ async def test_과거_결과의_열린_어휘는_현재_enum으로_재검증하�
 ) -> None:
     runs = PgProjectRuns(factory)
     await runs.accept(job)
-    await runs.start(job.run_id, OWNER)
+    await runs.start(job.run_id, OWNER, LEASE)
     await runs.save_result(job.run_id, OWNER, success())
     body = json.dumps(
         {"format_version": 1, "kind": "FUTURE_KIND", "label": "외부 관계", "definition_version": 8}

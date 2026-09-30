@@ -4,7 +4,7 @@
 하는데, 그 상태가 지표에 안 남으면 두 축으로 도는 회의를 세 축으로 착각합니다.
 """
 
-from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
+from heymoa.infrastructure.agent.live.inputs.vectors import QUERY_SAMPLES, QueryVectors
 
 
 class _Source:
@@ -38,4 +38,14 @@ async def test_실패한_호출도_소요를_표본에_남깁니다() -> None:
 
     await vectors.embed_query("배포 일정")
 
-    assert vectors.query_ms == [12]
+    assert list(vectors.query_ms) == [12]
+
+
+async def test_소요_표본은_상한까지만_남깁니다() -> None:
+    """운영 프로세스는 오래 살아 cycle 마다 쌓으면 메모리가 끝없이 늘어납니다."""
+    vectors = QueryVectors(_Source(), monotonic=lambda: 0.0)
+
+    for _ in range(QUERY_SAMPLES + 1):
+        await vectors.embed_query("배포 일정")
+
+    assert len(vectors.query_ms) == QUERY_SAMPLES

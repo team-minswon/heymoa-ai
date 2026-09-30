@@ -18,6 +18,7 @@ from heymoa.application.dto.project_knowledge import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
+from heymoa.application.services.failure_sites import failure_where
 
 __all__ = [
     "KnowledgeReadObserver",
@@ -120,4 +121,8 @@ class MeasuredProjectKnowledge:
             try:
                 self._recorder.record(operation, outcome, error_type, elapsed_ms)
             except Exception as error:
-                logger.debug("프로젝트 지식 관측 실패: error_type=%s", type(error).__name__)
+                logger.debug(
+                    "프로젝트 지식 관측 실패: error_type=%s %s",
+                    type(error).__name__,
+                    failure_where(error),
+                )

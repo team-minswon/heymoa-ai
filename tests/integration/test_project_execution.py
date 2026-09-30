@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import time
 from collections.abc import Callable
 from dataclasses import replace
@@ -12,12 +13,13 @@ from heymoa.application.dto.project_analysis.job import ProjectAnalysisJob, Proj
 from heymoa.application.dto.project_analysis.report import ProjectStageReport
 from heymoa.application.dto.project_analysis.run import ProjectRun, ProjectRunStatus
 from heymoa.application.dto.project_analysis.summary import ProjectSummary
-from heymoa.application.identifiers.tsid import new_tsid
+from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.project_execution import ProjectExecution
-from heymoa.infrastructure.persistence.locks import PgSingleFlight
 from heymoa.infrastructure.persistence.project_analysis import PgProjectRuns
 from heymoa.infrastructure.persistence.project_archive import input_version
+from tests.doubles.ports import Running
+from tests.factories.policies import RUN_LEASE
 from tests.integration import test_project_analysis_runs as storage
 
 factory = storage.factory
@@ -57,14 +59,17 @@ def build(
     notifier: Notifier,
     report_stage: Callable[[ProjectStageReport], None] | None = None,
     monotonic: Callable[[], float] = time.perf_counter,
+    lease_seconds: float = RUN_LEASE,
+    runs: PgProjectRuns | None = None,
 ) -> ProjectExecution:
     return ProjectExecution(
-        PgProjectRuns(factory),
-        PgSingleFlight(factory.kw["bind"]),
+        runs or PgProjectRuns(factory),
+        Running(),
         generation,
         notifier,
         identifier_factory=new_tsid,
         input_version_factory=input_version,
+        lease_seconds=lease_seconds,
         report_stage=report_stage,
         monotonic=monotonic,
     )
@@ -95,12 +100,12 @@ async def test_ACK_유실도_새_생성을_유발하지_않습니다(
     assert notifier.runs == [result, result] and generation.calls == 1
 
 
-async def test_lock_없는_미완료_실행은_접수에서_중단을_알립니다(
+async def test_임대가_지난_미완료_실행은_접수에서_중단을_알립니다(
     factory: Any, job: ProjectAnalysisJob
 ) -> None:
     runs = PgProjectRuns(factory)
     await runs.accept(job)
-    await runs.start(job.run_id, new_tsid())
+    await runs.start(job.run_id, new_tsid(), -1)
     generation, notifier = Generation(), Notifier()
     service = build(factory, generation, notifier)
     terminal = await service.accept(job.request)
@@ -252,3 +257,49 @@ async def test_관측_실패가_종결_보관과_재전달을_깨지_않습니�
     run = await service.execute(job.request)
     assert await service.execute(job.request) == run
     assert generation.calls == 1 and notifier.runs == [run, run]
+
+
+async def test_임대가_남은_미완료_실행은_접수에서_건드리지_않습니다(
+    factory: Any, job: ProjectAnalysisJob
+) -> None:
+    runs = PgProjectRuns(factory)
+    await runs.accept(job)
+    await runs.start(job.run_id, new_tsid(), 60)
+    generation = Generation()
+    service = build(factory, generation, Notifier())
+
+    run = await service.execute(job.request)
+
+    assert (run.status, generation.calls) == (ProjectRunStatus.RUNNING, 0)
+
+
+async def test_생성이_실패하면_그_자리에서_임대를_놓아_재접수가_곧바로_종결합니다(
+    factory: Any, job: ProjectAnalysisJob
+) -> None:
+    class Broken(Generation):
+        async def generate(self, job: ProjectAnalysisJob) -> ProjectSummary | ProjectFailure:
+            raise RuntimeError("모델 경로가 깨졌습니다")
+
+    with pytest.raises(RuntimeError):
+        await build(factory, Broken(), Notifier()).execute(job.request)
+
+    run = await build(factory, Generation(), Notifier()).accept(job.request)
+    assert run.status is ProjectRunStatus.TERMINAL
+
+
+async def test_임대를_못_놓아도_원래_예외를_올리고_WARNING_을_남깁니다(
+    factory: Any, job: ProjectAnalysisJob, caplog: pytest.LogCaptureFixture
+) -> None:
+    class Broken(Generation):
+        async def generate(self, job: ProjectAnalysisJob) -> ProjectSummary | ProjectFailure:
+            raise RuntimeError("모델 경로가 깨졌습니다")
+
+    class StuckDrop(PgProjectRuns):
+        async def drop_lease(self, run_id: Tsid, owner: Tsid) -> ProjectRun:
+            raise OSError("db down")
+
+    service = build(factory, Broken(), Notifier(), runs=StuckDrop(factory))
+    with caplog.at_level(logging.WARNING), pytest.raises(RuntimeError):
+        await service.execute(job.request)
+
+    assert "임대를 못 놓았습니다" in caplog.text and "where=" in caplog.text

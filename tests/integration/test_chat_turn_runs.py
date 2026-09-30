@@ -13,6 +13,8 @@ import httpx
 from fastapi import FastAPI
 from httpx import ASGITransport
 from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import BaseMessage, SystemMessage
+from sqlalchemy import create_engine, text
 
 from heymoa.presentation.dependencies import STATE_KEY
 from tests.integration.conftest import (
@@ -55,9 +57,9 @@ def _app(db: str, valkey_url: str, model: BaseChatModel) -> FastAPI:
     return chat_app(db, model=model, valkey_url=valkey_url, server=httpx.MockTransport(_server))
 
 
-def _body(turn_id: str) -> dict[str, Any]:
+def _body(turn_id: str, message: str = "정리해 주세요") -> dict[str, Any]:
     return {
-        "message": "정리해 주세요",
+        "message": message,
         "workspaceId": WORKSPACE_ID,
         "noteIds": [NOTE_ID],
         "requestedBy": "이민형",
@@ -66,9 +68,9 @@ def _body(turn_id: str) -> dict[str, Any]:
     }
 
 
-async def _post(app: FastAPI, turn_id: str) -> httpx.Response:
+async def _post(app: FastAPI, turn_id: str, message: str = "정리해 주세요") -> httpx.Response:
     async with httpx.AsyncClient(transport=ASGITransport(app=app), base_url="http://ai") as client:
-        return await client.post(MESSAGES, json=_body(turn_id))
+        return await client.post(MESSAGES, json=_body(turn_id, message))
 
 
 async def _names(app: FastAPI, turn_id: str) -> list[str]:
@@ -187,6 +189,69 @@ async def test_취소된_턴이_락을_풀어_다음_턴이_돈다(
         names = await _names(app, following)
 
     assert names[-1] == "message_end"
+
+
+async def test_중지된_턴_뒤의_다음_턴은_사용자_말을_잇고_끊긴_답은_안_본다(
+    checkpoint_db: str, valkey_url: str, timed_model: Build
+) -> None:
+    """중지된 턴의 질문은 이력에 남고, 끝나지 않은 모델 답은 state 에 들지 않습니다."""
+    model = timed_model([(0.0, "첫"), (TICK * 3, "둘째")])
+    app = _app(checkpoint_db, valkey_url, model)
+    cancelled, following = new_turn_id(), new_turn_id()
+
+    async with app.router.lifespan_context(app):
+        await _post(app, cancelled)
+        await _first_delta(app, cancelled)
+        await cancel_turn(app, cancelled)
+        await _until_idle(app)
+        await _post(app, following, message="이어서 물어봅니다")
+        await _names(app, following)
+
+    last: list[BaseMessage] = model.prompts[-1]  # type: ignore[attr-defined]
+    history = [(type(m).__name__, m.content) for m in last if not isinstance(m, SystemMessage)]
+    assert history == [("HumanMessage", "정리해 주세요"), ("HumanMessage", "이어서 물어봅니다")]
+
+
+async def test_모델이_답하는_동안_DB_연결을_쥐지_않는다(
+    checkpoint_db: str, valkey_url: str, timed_model: Build
+) -> None:
+    """턴 잠금이 연결을 쥐면 동시 턴 수가 풀 크기에 묶이고, 매달린 턴 하나가 연결을 놓지 않습니다."""
+    app = _app(checkpoint_db, valkey_url, timed_model([(0.0, "첫"), (TICK * 3, "둘째")]))
+    turn_id = new_turn_id()
+
+    async with app.router.lifespan_context(app):
+        await _post(app, turn_id)
+        await _first_delta(app, turn_id)
+        busy = _busy_connections(checkpoint_db)
+        await _names(app, turn_id)
+
+    assert busy == 0
+
+
+def _busy_connections(db: str) -> int:
+    """앱 연결 중 쉬고 있지 않은 것입니다. 잠금을 쥔 채 쉬는 연결은 트랜잭션 안에 있어 여기 셉니다."""
+    engine = create_engine(db)
+    try:
+        with engine.connect() as connection:
+            return int(
+                connection.execute(
+                    text(
+                        "SELECT count(*) FROM pg_stat_activity"
+                        " WHERE application_name = 'heymoa-ai' AND state <> 'idle'"
+                    )
+                ).scalar_one()
+            )
+    finally:
+        engine.dispose()
+
+
+async def _until_idle(app: FastAPI) -> None:
+    """도는 턴이 없을 때까지 기다립니다. 드레인은 새 요청을 막아서 쓰지 않습니다."""
+    deadline = time.monotonic() + 5
+    while getattr(app.state, STATE_KEY).turns.running:  # noqa: ASYNC110 — 끝을 알리는 사건이 없습니다
+        if time.monotonic() > deadline:
+            raise AssertionError("중지된 턴이 끝나지 않았습니다")
+        await asyncio.sleep(0.02)
 
 
 async def test_종료_중에도_도는_턴은_message_end_까지_쓴다(

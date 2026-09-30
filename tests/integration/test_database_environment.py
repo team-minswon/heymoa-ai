@@ -197,6 +197,7 @@ async def test_조립은_정책의_분석_몫을_회의와_프로젝트의_공�
                 StaticPrompts(policies.prompt_fallbacks),
                 TiktokenCodec(),
                 stream,
+                embeddings=cast(Any, None),
             )
             # 모델 실행 없이 두 서비스가 같은 잠금 자원을 공유하는지 확인합니다.
             meeting: SingleFlight = cast(Any, assembled.meeting_analysis)._running

@@ -1,15 +1,20 @@
+import logging
+
 import httpx
 from pydantic import BaseModel
 
 from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.application.policies.runtime import ServerReadRetryPolicy
+from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.read_retry import get_with_retry
 from heymoa.infrastructure.server.schemas import NoteContextBody, WorkspaceNotesBody
 
 __all__ = ["HttpContextSource"]
+
+logger = logging.getLogger(__name__)
 
 
 class HttpContextSource(ContextSource):
@@ -59,4 +64,11 @@ class HttpContextSource(ContextSource):
         except Exception as exc:
             # 예외 원문을 메시지에 넣지 않습니다. 검증 실패 문자열에는 전사 본문이
             # 통째로 담겨서 일반 로그에 회의 녹취가 섞입니다. 원인은 `__cause__`로만.
+            # 채팅은 이 예외를 '못 읽음' 으로 접고 로그를 안 남겨서, 어긋난 자리는 여기서 남깁니다.
+            logger.warning(
+                "서버 컨텍스트를 읽지 못했습니다: path=%s error_type=%s %s",
+                path,
+                type(exc).__name__,
+                failure_where(exc),
+            )
             raise ContextUnavailableError(f"{path}: {type(exc).__name__}") from exc

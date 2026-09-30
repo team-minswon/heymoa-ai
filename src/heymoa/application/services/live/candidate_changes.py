@@ -26,7 +26,6 @@ from heymoa.application.services.live.interpretation import (
 )
 from heymoa.domain.exceptions import InvalidChangeError
 from heymoa.domain.value_objects.change import (
-    MAX_CITATIONS,
     MAX_RESOLVE_RESULTS,
     CitationRole,
     DropReason,
@@ -234,8 +233,6 @@ def _citations(
         references = cite_references(model_input, draft.references)
         for citation in (*evidence, *references):
             citations.setdefault((citation.utterance.segment_id, citation.role), citation)
-    if not 1 <= len(citations) <= MAX_CITATIONS:
-        raise InvalidChangeError(DropReason.INVALID_EVIDENCE_ROLE)
     return tuple(citations.values())
 
 

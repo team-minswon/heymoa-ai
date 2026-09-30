@@ -9,6 +9,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 from heymoa.application.policies.callback import TrustedOrigins
+from heymoa.application.services.background_runs import BackgroundRuns
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.project_execution import ProjectExecution
 from heymoa.application.services.turn_runs import TurnRuns
@@ -17,6 +18,7 @@ from heymoa.presentation.services import Services
 __all__ = [
     "STATE_KEY",
     "ChatDep",
+    "BackgroundRunsDep",
     "ProjectAnalysisDep",
     "TrustedOriginsDep",
     "TurnRunsDep",
@@ -38,6 +40,10 @@ async def get_project_analysis(services: ServicesDep) -> ProjectExecution:
     return services.project_analysis
 
 
+async def get_analyses(services: ServicesDep) -> BackgroundRuns:
+    return services.analyses
+
+
 async def get_chat(services: ServicesDep) -> ChatMessageService:
     return services.chat
 
@@ -51,6 +57,7 @@ async def get_turns(services: ServicesDep) -> TurnRuns:
 
 
 ProjectAnalysisDep = Annotated[ProjectExecution, Depends(get_project_analysis)]
+BackgroundRunsDep = Annotated[BackgroundRuns, Depends(get_analyses)]
 ChatDep = Annotated[ChatMessageService, Depends(get_chat)]
 TrustedOriginsDep = Annotated[TrustedOrigins, Depends(get_callback_origins)]
 TurnRunsDep = Annotated[TurnRuns, Depends(get_turns)]

@@ -1,8 +1,6 @@
 """큐로 온 회의 분석 요청 — 본문을 되묻고 실행에 넘깁니다 (APP-751)."""
 
 import logging
-from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Any
 
@@ -14,7 +12,6 @@ from heymoa.application.dto.meeting_analysis.run import (
     MeetingRunConflictError,
 )
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.services.meeting_analysis_queue import QueuedMeetingAnalysis
 
 REQUEST_ID = "0000000000001"
@@ -23,12 +20,6 @@ PAYLOAD = {
     "noteId": "0000000000009",
     "requestedAt": "2026-09-29T10:00:00Z",
 }
-
-
-class Lock(SingleFlight):
-    @asynccontextmanager
-    async def claim(self, key: str) -> AsyncGenerator[bool]:
-        yield True
 
 
 class Requests:
@@ -44,12 +35,10 @@ class Requests:
 class Execution:
     def __init__(self, outcome: bool | Exception = True) -> None:
         self.outcome = outcome
-        self.calls: list[tuple[Any, SingleFlight, datetime]] = []
+        self.calls: list[tuple[Any, datetime]] = []
 
-    async def execute_queued(
-        self, request: MeetingAnalysisRequest, running: SingleFlight, requested_at: datetime
-    ) -> bool:
-        self.calls.append((request, running, requested_at))
+    async def execute_queued(self, request: MeetingAnalysisRequest, requested_at: datetime) -> bool:
+        self.calls.append((request, requested_at))
         if isinstance(self.outcome, Exception):
             raise self.outcome
         return self.outcome
@@ -69,15 +58,14 @@ def _handler(request: Any = None, outcome: bool | Exception = True) -> Any:
 
 
 @pytest.mark.parametrize("outcome", [True, False])
-async def test_본문을_되물어_잡은_잠금과_요청_시각으로_실행에_넘깁니다(outcome: bool) -> None:
+async def test_본문을_되물어_요청_시각과_함께_실행에_넘깁니다(outcome: bool) -> None:
     handler, requests, execution = _handler(outcome=outcome)
-    lock = Lock()
 
-    assert await handler(PAYLOAD, lock) is outcome
+    assert await handler(PAYLOAD) is outcome
 
     assert requests.fetched == [parse_tsid(REQUEST_ID)]
-    [(request, running, requested_at)] = execution.calls
-    assert request.request_id == parse_tsid(REQUEST_ID) and running is lock
+    [(request, requested_at)] = execution.calls
+    assert request.request_id == parse_tsid(REQUEST_ID)
     assert requested_at == datetime(2026, 9, 29, 10, tzinfo=UTC)
 
 
@@ -87,7 +75,7 @@ async def test_server_에_없는_요청은_INFO_로_남기고_지웁니다(caplo
     handler = QueuedMeetingAnalysis(requests, execution)  # type: ignore[arg-type]
 
     with caplog.at_level(logging.INFO):
-        assert await handler(PAYLOAD, Lock()) is True
+        assert await handler(PAYLOAD) is True
 
     assert execution.calls == []
     assert [record.levelno for record in caplog.records] == [logging.INFO]
@@ -98,16 +86,16 @@ async def test_지운_노트의_요청은_INFO_로_남기고_지웁니다(caplog
     handler, _, _ = _handler(outcome=MeetingNoteDeletedError("지운 노트"))
 
     with caplog.at_level(logging.INFO):
-        assert await handler(PAYLOAD, Lock()) is True
+        assert await handler(PAYLOAD) is True
 
     assert [record.levelno for record in caplog.records] == [logging.INFO]
 
 
 async def test_다른_실패는_올려_메시지를_남깁니다() -> None:
-    handler, _, _ = _handler(outcome=MeetingRunConflictError("입력이 다릅니다"))
+    handler, _, _ = _handler(outcome=OSError("db down"))
 
-    with pytest.raises(MeetingRunConflictError):
-        await handler(PAYLOAD, Lock())
+    with pytest.raises(OSError):
+        await handler(PAYLOAD)
 
 
 @pytest.mark.parametrize(
@@ -124,7 +112,7 @@ async def test_모양이_틀린_메시지는_ValueError_로_남깁니다(payload
     handler, requests, _ = _handler()
 
     with pytest.raises(ValueError):  # noqa: PT011
-        await handler(payload, Lock())
+        await handler(payload)
 
     assert requests.fetched == []
 
@@ -135,6 +123,16 @@ async def test_되물은_본문이_다른_요청이면_실행하지_않습니다
     handler, _, execution = _handler(request=other)
 
     with pytest.raises(ValueError):  # noqa: PT011
-        await handler(PAYLOAD, Lock())
+        await handler(PAYLOAD)
 
     assert execution.calls == []
+
+
+async def test_같은_요청의_다른_입력은_ERROR_로_남기고_지웁니다(caplog: Any) -> None:
+    """다시 받아도 같습니다. 남기면 약 40분 재배달하다 DLQ 로 갑니다."""
+    handler, _, _ = _handler(outcome=MeetingRunConflictError("입력이 다릅니다"))
+
+    with caplog.at_level(logging.INFO):
+        assert await handler(PAYLOAD) is True
+
+    assert [record.levelno for record in caplog.records] == [logging.ERROR]

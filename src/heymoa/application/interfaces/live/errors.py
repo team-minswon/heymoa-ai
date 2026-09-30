@@ -2,6 +2,7 @@ __all__ = [
     "LiveAuthError",
     "LiveContextError",
     "LiveContractError",
+    "LiveModelRetryableError",
     "LiveRecoveryTransientError",
     "LiveRetryableError",
     "LiveSnapshotRequeryError",
@@ -27,6 +28,10 @@ class LiveContractError(LiveContextError):
 
 class LiveRetryableError(LiveContextError):
     pass
+
+
+class LiveModelRetryableError(LiveRetryableError):
+    """모델 호출이 다시 하라고 끝났습니다. 서버는 받았으니 배달 횟수에 듭니다(`counts_as_delivery`)."""
 
 
 class LiveSnapshotStoppedError(LiveContextError):

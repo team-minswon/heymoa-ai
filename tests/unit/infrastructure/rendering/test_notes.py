@@ -26,12 +26,12 @@ from heymoa.domain.value_objects.search import SearchHit
 from heymoa.infrastructure.agent.chatbot.tool_output import normalize_output
 from heymoa.infrastructure.rendering import notes, transcripts
 from heymoa.infrastructure.runtime import AgentContext
-from heymoa.infrastructure.tools.catalog import TRUNCATED, ToolCatalog, ToolDeps
+from heymoa.infrastructure.tools.catalog import TRUNCATED, ToolCatalog
 from heymoa.infrastructure.tools.notes import build_notes_read
 from heymoa.infrastructure.tools.notes import tool_specs as note_specs
 from tests.factories.chat import context as turn_context
 from tests.factories.notes import SPOKEN, TITLE, brief, snapshot, workspace
-from tests.factories.policies import RENDERING, transport
+from tests.factories.policies import RENDERING, tool_deps
 
 LIMIT = RENDERING.summary_chars
 MAX_NOTE_CHARS = RENDERING.note_chars
@@ -115,7 +115,7 @@ async def tool_message(note: NoteSnapshot) -> ToolMessage:
         "name": "notes_read",
         "args": {"note": context.references.notes.label_of(note.note_id), "runtime": runtime},
     }
-    deps = ToolDeps(search=None, external=transport())  # type: ignore[arg-type]
+    deps = tool_deps()
     message = await build_notes_read(deps, LIMIT).ainvoke(call)
     assert isinstance(message, ToolMessage)
     return message

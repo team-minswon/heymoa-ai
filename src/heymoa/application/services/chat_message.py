@@ -49,7 +49,7 @@ class ChatMessageService:
         credentials: ToolCredentials,
         resume: ApprovalResolution | None = None,
     ) -> AsyncGenerator[TurnEvent, None]:
-        async with self._lock.hold(turn.chat_id):
+        async with self._lock.hold(turn.chat_id, turn.turn_id):
             # 락 밖 대조를 둘 다 통과한 재개가 있습니다. 늦은 쪽은 앞 재개가 세운 다음
             # 카드에 이 결정을 넣게 되니, 락 안에서 다시 보고 다르면 아무것도 안 냅니다.
             if resume is not None and not await self._still_pending(turn, resume):

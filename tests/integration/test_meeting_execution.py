@@ -28,10 +28,10 @@ from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.application.services.meeting_generation import MeetingGeneration
 from heymoa.domain.entities.transcript import Transcript
-from heymoa.infrastructure.persistence.locks import PgSingleFlight
 from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
 from heymoa.infrastructure.persistence.meeting_archive import input_version
-from tests.doubles.ports import EmptyProjects, UnreachableProjects, idle_indexing
+from tests.doubles.ports import EmptyProjects, Running, UnreachableProjects, idle_indexing
+from tests.factories.policies import RUN_LEASE
 from tests.integration import test_meeting_analysis_runs as storage
 
 # 같은 Postgres 수명과 원본 fixture로 저장·lock·실행 재진입을 함께 검증합니다.
@@ -49,8 +49,11 @@ class Generation:
         self.release: anyio.Event | None = None
         self.closed = False
 
-    async def generate(
-        self, job: MeetingAnalysisJob
+    async def find_failure(self, job: MeetingAnalysisJob) -> RegionFailure | None:
+        return None
+
+    async def generate_regions(
+        self, job: MeetingAnalysisJob, failure: RegionFailure | None
     ) -> AsyncGenerator[
         tuple[AnalysisRegion, RegionSuccess[RelationResult | EvaluationResult] | RegionFailure]
     ]:
@@ -129,13 +132,14 @@ def _execution(
     notifier = Notifier(runs)
     service = MeetingExecution(
         runs,
-        PgSingleFlight(factory.kw["bind"]),
+        Running(),
         generation,
         notifier,
         identifier_factory=new_tsid,
         input_version_factory=input_version,
         indexing=indexing,
         indexing_timeout_seconds=timeout,
+        lease_seconds=RUN_LEASE,
         report_regions=report_regions,
     )
     return service, generation, notifier
@@ -309,7 +313,7 @@ async def test_준비_실패는_보관하고_재요청에_관측됩니다(
     notifier = Notifier(runs)
     service = MeetingExecution(
         runs,
-        PgSingleFlight(factory.kw["bind"]),
+        Running(),
         MeetingGeneration(
             Readiness(),
             Model(),
@@ -322,6 +326,7 @@ async def test_준비_실패는_보관하고_재요청에_관측됩니다(
         input_version_factory=input_version,
         indexing=idle_indexing(),
         indexing_timeout_seconds=1.0,
+        lease_seconds=RUN_LEASE,
     )
     terminal = await service.execute(request_body)
     assert all(item.failure is not None and item.failure.code == code for item in terminal.results)
@@ -393,13 +398,14 @@ async def test_단순_재접수가_예약된_생성을_막지_않습니다(facto
     notifier = Notifier(runs)
     service = MeetingExecution(
         runs,
-        PgSingleFlight(factory.kw["bind"]),
+        Running(),
         generation,
         notifier,
         identifier_factory=new_tsid,
         input_version_factory=input_version,
         indexing=idle_indexing(),
         indexing_timeout_seconds=1.0,
+        lease_seconds=RUN_LEASE,
     )
 
     async def accept() -> None:
@@ -446,7 +452,7 @@ async def test_한_판_기한을_넘기면_끝난_영역을_실어_종결_콜백
     notifier = Notifier(runs)
     service = MeetingExecution(
         runs,
-        PgSingleFlight(factory.kw["bind"]),
+        Running(),
         MeetingGeneration(
             Ready(),
             HangingEvaluation(),
@@ -460,6 +466,7 @@ async def test_한_판_기한을_넘기면_끝난_영역을_실어_종결_콜백
         input_version_factory=input_version,
         indexing=idle_indexing(),
         indexing_timeout_seconds=1.0,
+        lease_seconds=RUN_LEASE,
     )
     async with asyncio.timeout(5):
         terminal = await service.execute(request_body)

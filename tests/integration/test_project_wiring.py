@@ -37,7 +37,7 @@ async def test_실제_조립의_요약_모델_출력을_PG에_보관하고_같�
             _FixedRegistry(model),
             StaticPrompts(policies.prompt_fallbacks),
             list,
-            build_analysis_running(factory.kw["bind"], policies.database),
+            build_analysis_running(policies.database),
         )
         first = await service.execute(job.request)
         second = await service.execute(job.request)

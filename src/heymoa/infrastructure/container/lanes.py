@@ -1,10 +1,10 @@
-import logging
 import os
 from collections.abc import Callable, Mapping
 from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
+import redis.asyncio as valkey
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -40,7 +40,6 @@ from heymoa.infrastructure.agent.analysis.project import LangChainProjectGenerat
 from heymoa.infrastructure.agent.chatbot.runner import build_chat_runner
 from heymoa.infrastructure.agent.live.relations.jev_judge import JevRelationJudge
 from heymoa.infrastructure.agent.live.relations.judge import LiveRelationJudge
-from heymoa.infrastructure.container.adapters import build_embeddings_source
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.llm.decisions import JevDecisions
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
@@ -67,20 +66,22 @@ from heymoa.infrastructure.observability.project_knowledge_index import (
     KnowledgeIndexObserver,
     MeasuredProjectKnowledgeIndex,
 )
+from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
 from heymoa.infrastructure.persistence.deleted_notes import PgDeletedNotes
 from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.live import PgLiveProgressRepository
 from heymoa.infrastructure.persistence.live.analysis_progress import PgMeetingAnalysisProgress
-from heymoa.infrastructure.persistence.locks import PgSingleFlight, PgTurnLock
 from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
 from heymoa.infrastructure.persistence.meeting_archive import input_version
 from heymoa.infrastructure.persistence.project_analysis import PgProjectRuns
 from heymoa.infrastructure.persistence.project_archive import input_version as project_input_version
 from heymoa.infrastructure.persistence.search import (
+    Embeddings,
     PgProjectKnowledgeIndex,
     PgProposalIndex,
     PgTranscriptUnits,
 )
+from heymoa.infrastructure.persistence.turn_lock import ValkeyTurnLock
 from heymoa.infrastructure.policies.live import configured_model_version
 from heymoa.infrastructure.policies.loading import Policies
 from heymoa.infrastructure.server.apply_request import JsonApplyRequestWriter
@@ -104,6 +105,7 @@ __all__ = [
     "analysis_queue_consumer",
     "build_analysis_running",
     "build_chat",
+    "build_judge_client",
     "build_meeting_analysis",
     "build_project_analysis",
     "build_project_candidates",
@@ -122,15 +124,18 @@ def live_dispatch(
     classifier: ContextClassifier,
     tokenizer: TiktokenCodec,
     models: ModelRegistry,
+    *,
+    embeddings: Embeddings,
+    judge_client: httpx.AsyncClient | None,
 ) -> LiveDispatchWorker:
     lane = policies.lane
     remote = HttpLiveClient(server, policies.live.max_context_segments)
     session_factory = create_session_factory(engine)
-    judge = _judge(settings, policies)
+    judge = _judge(policies, judge_client)
     progress = PgLiveProgressRepository(session_factory)
     index = PgProposalIndex(
         session_factory,
-        build_embeddings_source(settings, policies),
+        embeddings,
         policies.indexing.revival_batches,
     )
     service = LiveDispatchService(
@@ -140,7 +145,6 @@ def live_dispatch(
         JsonApplyRequestWriter(),
         progress,
         tokenizer,
-        PgSingleFlight(engine),
         PgTranscriptUnits(session_factory),
         index,
         judge=judge,
@@ -148,7 +152,7 @@ def live_dispatch(
         deleted_notes=PgDeletedNotes(session_factory),
         lane=lane,
         gate=lane.gate_with_relations if settings.runtime.live_relations_enabled else lane.gate,
-        max_concurrency=_share_capped("실시간", lane.max_concurrency, policies.database.live_share),
+        max_concurrency=lane.max_concurrency,
         context_lines=policies.live.max_context_segments,
         relations=_relations(settings, policies, server, progress, index, models, judge),
     )
@@ -165,6 +169,9 @@ def live_index(
     engine: AsyncEngine,
     server: httpx.AsyncClient,
     models: ModelRegistry,
+    *,
+    embeddings: Embeddings,
+    judge_client: httpx.AsyncClient | None,
 ) -> LiveIndexWorker:
     """실시간 cycle 밖에서 색인을 따라잡는 작업입니다. 서버에는 끝난 회의에만 한 번 묻습니다.
 
@@ -174,18 +181,17 @@ def live_index(
     progress = PgLiveProgressRepository(session_factory)
     index = PgProposalIndex(
         session_factory,
-        build_embeddings_source(settings, policies),
+        embeddings,
         policies.indexing.revival_batches,
     )
     service = LiveIndexService(
         HttpLiveClient(server, policies.live.max_context_segments),
         progress,
         index,
-        running=PgSingleFlight(engine),
         lane=policies.lane,
         deleted_notes=PgDeletedNotes(session_factory),
         relations=_relations(
-            settings, policies, server, progress, index, models, _judge(settings, policies)
+            settings, policies, server, progress, index, models, _judge(policies, judge_client)
         ),
     )
     return LiveIndexWorker(
@@ -193,15 +199,23 @@ def live_index(
     )
 
 
-def _judge(settings: Settings, policies: Policies) -> PropositionJudge | None:
-    """명제 판정자입니다. 회의 본문이 판정 제공자로 나가므로 스위치가 꺼져 있으면 만들지 않습니다."""
+def build_judge_client(settings: Settings, policies: Policies) -> httpx.AsyncClient | None:
+    """명제 판정 요청 한 벌입니다. 회의 본문이 판정 제공자로 나가므로 스위치가 꺼져 있으면 만들지 않습니다.
+
+    실시간 cycle 과 색인 작업이 나눠 쓰고, 닫는 것은 만든 `container()` 입니다.
+    """
     if not policies.lane.judge_enabled:
         return None
     origin = urlsplit(settings.llm.base_url)
-    client = httpx.AsyncClient(
+    return httpx.AsyncClient(
         base_url=f"{origin.scheme}://{origin.netloc}",
         headers={"Authorization": f"Bearer {settings.llm.api_key.get_secret_value()}"},
     )
+
+
+def _judge(policies: Policies, client: httpx.AsyncClient | None) -> PropositionJudge | None:
+    if client is None:
+        return None
     return JevDecisions(
         client,
         model=policies.live.judge.model,
@@ -250,6 +264,7 @@ def queue_consumer(settings: Settings, engine: AsyncEngine) -> SqsConsumer:
         _sqs_client(),
         settings.runtime.queue_name,
         {"NOTE_DELETED": NoteDeletedHandler(deleted)},
+        observer=QueueConsumerObserver(),
     )
 
 
@@ -265,6 +280,7 @@ def analysis_queue_consumer(
         settings.runtime.analysis_queue_name,
         QueuedMeetingAnalysis(HttpMeetingAnalysisRequests(server, parse), execution),
         slots,
+        observer=QueueConsumerObserver(),
     )
 
 
@@ -279,16 +295,14 @@ def deleted_note_sweep(engine: AsyncEngine) -> DeletedNoteSweepWorker:
     return DeletedNoteSweepWorker(service, interval_seconds=SWEEP_INTERVAL_SECONDS)
 
 
-logger = logging.getLogger(__name__)
-
 _CONNECTIONS_PER_RUN = 2
-"""잠금을 쥐는 실행 하나가 쓰는 연결 수입니다. 잠금 하나와 그 안의 쓰기 하나입니다."""
+"""분석 실행 하나가 쓰는 연결 수입니다. 상태 쓰기와 곁 색인입니다."""
 
 
 def build_chat(
     settings: Settings,
     policies: Policies,
-    engine: AsyncEngine,
+    stream: valkey.Redis,
     server: httpx.AsyncClient,
     models: ModelRegistry,
     prompts: PromptSource,
@@ -304,33 +318,11 @@ def build_chat(
         token=settings.server.internal_token.get_secret_value(),
         search=search,
         provider=None,
+        external_writes=settings.runtime.external_writes_enabled,
         checkpointer=checkpointer,
         tracing=tracing,
     )
-    return ChatMessageService(runner, PgTurnLock(engine))
-
-
-def _share_capped(lane: str, configured: int, share: int) -> int:
-    """**설정이 연결 몫보다 크면 상한이 아무것도 안 막습니다.**
-
-    회의들이 lock 으로 풀을 다 먹고, 그 다음 원장 쓰기가 커넥션을 기다리는데 그 쓰기가
-    끝나야 lock 이 풀립니다. 설정을 믿지 않고 여기서 자릅니다.
-
-    **하한이 하나입니다.** 자르기가 lane 을 세우면 안 됩니다 — 상한이 0 이면 첫 회의가
-    limiter 에서 영원히 기다려 tick 이 끝나지 않습니다. 몫이 회의 하나도 못 감당하는
-    것은 정책의 문제이고, 그쪽은 커넥션 대기로 드러납니다.
-    """
-    safe = max(1, share // _CONNECTIONS_PER_RUN)
-    if configured <= safe:
-        return configured
-    logger.warning(
-        "%s 동시 실행 상한을 연결 몫에 맞춰 낮춥니다: configured=%d capped=%d share=%d",
-        lane,
-        configured,
-        safe,
-        share,
-    )
-    return safe
+    return ChatMessageService(runner, ValkeyTurnLock(stream, policies.turn_lock))
 
 
 def build_meeting_analysis(
@@ -365,19 +357,24 @@ def build_meeting_analysis(
             policies.indexing.max_chunk_size,
         ),
         indexing_timeout_seconds=policies.indexing.timeout_seconds,
+        lease_seconds=policies.meeting_analysis.lease_seconds,
         report_regions=MeetingAnalysisObserver().report_regions,
     )
 
 
 def build_project_candidates(
-    settings: Settings, policies: Policies, engine: AsyncEngine, server: httpx.AsyncClient
+    settings: Settings,
+    policies: Policies,
+    engine: AsyncEngine,
+    server: httpx.AsyncClient,
+    embeddings: Embeddings,
 ) -> ProjectCandidates:
     token = settings.server.internal_token.get_secret_value()
     policy = policies.meeting_analysis.project_candidates
     index = MeasuredProjectKnowledgeIndex(
         PgProjectKnowledgeIndex(
             create_session_factory(engine),
-            build_embeddings_source(settings, policies),
+            embeddings,
             policy.index_embedding_batch,
         ),
         KnowledgeIndexObserver(),
@@ -420,13 +417,13 @@ def build_project_analysis(
         HttpProjectResultNotifier(server),
         identifier_factory=new_tsid,
         input_version_factory=project_input_version,
+        lease_seconds=policies.project_analysis.lease_seconds,
         report_stage=ProjectAnalysisObserver().report_stage,
     )
 
 
-def build_analysis_running(engine: AsyncEngine, pool: DatabasePolicy) -> LimitedSingleFlight:
+def build_analysis_running(pool: DatabasePolicy) -> LimitedSingleFlight:
     return LimitedSingleFlight(
-        PgSingleFlight(engine),
         max(1, pool.analysis_share // _CONNECTIONS_PER_RUN),
         AnalysisCapacityObserver().report_claim,
     )

@@ -63,6 +63,9 @@ ENV_NAMES = {
     "VALKEY_PASSWORD",
     "TURN_STREAM_TTL_SECONDS",
     "TURN_STREAM_MAXLEN",
+    "VALKEY_SOCKET_TIMEOUT_SECONDS",
+    "VALKEY_CONNECT_TIMEOUT_SECONDS",
+    "VALKEY_HEALTH_CHECK_SECONDS",
 }
 """배포와 `.env.example`이 아는 이름 전부입니다. 여기서 빠지면 운영 설정이 조용히 무시됩니다."""
 

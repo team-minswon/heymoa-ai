@@ -1,5 +1,6 @@
 """승인 지식 읽기 도구. 모델은 번호(`P1`·`K7`·`R2`·`E5`)로 부르고 여기서 id 로 되돌립니다."""
 
+import logging
 from collections.abc import Hashable
 
 from langchain.tools import ToolRuntime, tool
@@ -18,13 +19,15 @@ from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
 from heymoa.application.policies.chat import RenderingLimits
 from heymoa.application.services.chat_references import KnowledgeHandle
+from heymoa.application.services.failure_sites import failure_where
+from heymoa.infrastructure.external.http import FailureError
 from heymoa.infrastructure.rendering.project_knowledge import (
     render_item,
     render_items,
     render_summary,
 )
 from heymoa.infrastructure.runtime import AgentContext
-from heymoa.infrastructure.tools.catalog import ToolDeps
+from heymoa.infrastructure.tools.boundary import ToolReturn
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
 from heymoa.infrastructure.tools.spec import ToolSpec
 
@@ -36,19 +39,22 @@ __all__ = [
     "build_list",
     "build_summary",
     "failure_text",
+    "invalid_request",
     "reader_for",
+    "rejected",
     "require_handle",
     "require_project",
     "tool_specs",
 ]
+
+logger = logging.getLogger(__name__)
 
 
 class UnknownReferenceError(ValueError):
     """번호표에 없는 번호입니다. 서버에 묻기 전에 여기서 끝납니다."""
 
 
-def build_list(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
-    knowledge = _knowledge(deps)
+def build_list(knowledge: ProjectKnowledge, limits: RenderingLimits) -> BaseTool:
 
     @tool("project_knowledge_list", response_format="content_and_artifact")
     async def read_items(
@@ -64,7 +70,7 @@ def build_list(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
             reader, project_tsid = reader_for(context, project_id)
             cursor = _cursor(context.references.items, after)
             if cursor is not None and cursor.project_id != project_id:
-                raise ValueError("이어 읽을 항목이 다른 프로젝트의 것입니다")
+                raise invalid_request("이어 읽을 항목이 다른 프로젝트의 것입니다")
             query = KnowledgeItemsRead(
                 project_tsid,
                 cursor.approval_version if cursor else None,
@@ -74,17 +80,23 @@ def build_list(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
             text = render_items(result, project_id, limits.tool_result_chars, context.references)
             return succeeded_with(text)
         except KnowledgeReadError as error:
+            logger.debug(
+                "승인 지식을 못 읽어 모델에게 돌려줍니다: code=%s %s",
+                error.code,
+                failure_where(error),
+            )
             return failed_with(failure_text(error.code))
-        except UnknownReferenceError:
-            return failed_with(UNKNOWN_REFERENCE)
-        except ValueError:
-            return failed_with(INVALID_REQUEST)
+        except UnknownReferenceError as error:
+            return rejected("project_knowledge_list", error, UNKNOWN_REFERENCE)
+        except FailureError as error:
+            return rejected("project_knowledge_list", error, str(error))
+        except ValueError as error:
+            return rejected("project_knowledge_list", error, INVALID_REQUEST)
 
     return read_items
 
 
-def build_detail(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
-    knowledge = _knowledge(deps)
+def build_detail(knowledge: ProjectKnowledge, limits: RenderingLimits) -> BaseTool:
 
     @tool("project_knowledge_detail", response_format="content_and_artifact")
     async def read_item(
@@ -113,17 +125,23 @@ def build_detail(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
             )
             return succeeded_with(text)
         except KnowledgeReadError as error:
+            logger.debug(
+                "승인 지식을 못 읽어 모델에게 돌려줍니다: code=%s %s",
+                error.code,
+                failure_where(error),
+            )
             return failed_with(failure_text(error.code))
-        except UnknownReferenceError:
-            return failed_with(UNKNOWN_REFERENCE)
-        except ValueError:
-            return failed_with(INVALID_REQUEST)
+        except UnknownReferenceError as error:
+            return rejected("project_knowledge_detail", error, UNKNOWN_REFERENCE)
+        except FailureError as error:
+            return rejected("project_knowledge_detail", error, str(error))
+        except ValueError as error:
+            return rejected("project_knowledge_detail", error, INVALID_REQUEST)
 
     return read_item
 
 
-def build_summary(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
-    knowledge = _knowledge(deps)
+def build_summary(knowledge: ProjectKnowledge, limits: RenderingLimits) -> BaseTool:
 
     @tool("project_knowledge_summary", response_format="content_and_artifact")
     async def read_summary(
@@ -138,11 +156,18 @@ def build_summary(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
             text = render_summary(result, project_id, limits.tool_result_chars, context.references)
             return succeeded_with(text)
         except KnowledgeReadError as error:
+            logger.debug(
+                "승인 지식을 못 읽어 모델에게 돌려줍니다: code=%s %s",
+                error.code,
+                failure_where(error),
+            )
             return failed_with(failure_text(error.code))
-        except UnknownReferenceError:
-            return failed_with(UNKNOWN_REFERENCE)
-        except ValueError:
-            return failed_with(INVALID_REQUEST)
+        except UnknownReferenceError as error:
+            return rejected("project_knowledge_summary", error, UNKNOWN_REFERENCE)
+        except FailureError as error:
+            return rejected("project_knowledge_summary", error, str(error))
+        except ValueError as error:
+            return rejected("project_knowledge_summary", error, INVALID_REQUEST)
 
     return read_summary
 
@@ -175,6 +200,22 @@ def failure_text(code: KnowledgeReadFailure) -> str:
 INVALID_REQUEST = failure_text(KnowledgeReadFailure.INVALID_REQUEST)
 
 
+def invalid_request(reason: str) -> FailureError:
+    """모델이 인자를 잘못 준 실패입니다. 어느 규칙인지 모델에게 그대로 돌려줘 고쳐 부르게 합니다."""
+    return FailureError(f"{KnowledgeReadFailure.INVALID_REQUEST}: {reason}")
+
+
+def rejected(tool: str, error: Exception, text: str) -> ToolReturn:
+    """모델 입력을 거절하고 모델에게 `text` 를 돌려줍니다. 어느 규칙에 걸렸는지 한 줄 남깁니다."""
+    logger.warning(
+        "도구가 모델 입력을 거절했습니다: tool=%s error_type=%s %s",
+        tool,
+        type(error).__name__,
+        failure_where(error),
+    )
+    return failed_with(text)
+
+
 def reader_for(context: AgentContext, project_id: str) -> tuple[KnowledgeReader, Tsid]:
     """턴의 조회 주체와 선택 프로젝트입니다. 선택 밖 프로젝트는 서버에 묻지 않고 여기서 끝냅니다."""
     if project_id not in context.turn.project_ids:
@@ -196,12 +237,6 @@ def require_handle(context: AgentContext, label: object) -> KnowledgeHandle:
     if handle is None:
         raise UnknownReferenceError(label)
     return handle
-
-
-def _knowledge(deps: ToolDeps) -> ProjectKnowledge:
-    if deps.knowledge is None:
-        raise ValueError("프로젝트 지식 도구에는 조회 제공자가 필요합니다")
-    return deps.knowledge
 
 
 def _cursor[T: Hashable](table: OrdinalTable[T], label: str | None) -> T | None:
@@ -235,7 +270,7 @@ def _item_read(
 def _optional_page(after: Tsid | None, limit: int) -> KnowledgePage | None:
     if limit == 0:
         if after is not None:
-            raise ValueError("생략한 페이지의 이어 읽기 위치는 사용할 수 없습니다")
+            raise invalid_request("생략한 페이지의 이어 읽기 위치는 사용할 수 없습니다")
         return None
     return KnowledgePage(after, limit)
 
@@ -248,7 +283,7 @@ def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
             "project.knowledge",
             "read",
             None,
-            lambda deps: build_list(deps, limits),
+            lambda deps: build_list(deps.knowledge, limits),
             budget,
             summarize=lambda _: "프로젝트 승인 항목 읽기",
         ),
@@ -257,7 +292,7 @@ def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
             "project.knowledge",
             "read",
             None,
-            lambda deps: build_detail(deps, limits),
+            lambda deps: build_detail(deps.knowledge, limits),
             budget,
             summarize=lambda _: "승인 관계와 근거 읽기",
         ),
@@ -266,7 +301,7 @@ def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
             "project.knowledge",
             "read",
             None,
-            lambda deps: build_summary(deps, limits),
+            lambda deps: build_summary(deps.knowledge, limits),
             budget,
             summarize=lambda _: "프로젝트 개념 요약 읽기",
         ),

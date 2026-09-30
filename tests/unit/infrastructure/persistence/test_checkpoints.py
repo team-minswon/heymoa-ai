@@ -7,12 +7,18 @@
 세 설정이 겹쳐야 막힙니다. 하나라도 빠지면 그 사고가 그대로 재현되므로 값까지 못박습니다.
 """
 
+from enum import StrEnum
 from typing import Any
 
+from langgraph.checkpoint.serde.event_hooks import register_serde_event_listener
 from psycopg_pool import AsyncConnectionPool
 
+from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.infrastructure.config.settings import DatabaseSettings
-from heymoa.infrastructure.persistence.checkpoints import create_checkpoint_pool
+from heymoa.infrastructure.persistence.checkpoints import (
+    create_checkpoint_pool,
+    create_checkpointer,
+)
 from heymoa.infrastructure.policies.loading import load_policies
 
 URL = "postgresql+psycopg://u:p@localhost/db"
@@ -50,6 +56,13 @@ def test_보낸_데이터가_ACK를_못_받을_때의_상한이_있다() -> None
     assert 0 < _kwargs()["tcp_user_timeout"] <= 30_000, "십수 분씩 매달리지 않도록 짧게 둡니다"
 
 
+def test_쿼리_하나에_정책의_상한을_건다() -> None:
+    """상한이 없으면 매달린 쿼리 하나가 풀 연결을 쥔 채 다른 채팅을 세웁니다."""
+    seconds = load_policies().database.checkpoint_statement_timeout_seconds
+
+    assert _kwargs()["options"] == f"-c statement_timeout={round(seconds * 1000)}"
+
+
 def test_LangGraph가_요구하는_kwargs를_그대로_유지한다() -> None:
     """`from_conn_string`이 쓰는 값들입니다. 빠지면 checkpointer가 깨집니다."""
     kwargs = _kwargs()
@@ -78,3 +91,38 @@ def test_크기와_수명이_checkpoint_몫에서_온다() -> None:
         budget.checkpoint_share,
         budget.max_lifetime_seconds,
     )
+
+
+async def _round_trip(value: object) -> tuple[object, list[str]]:
+    """checkpointer 의 직렬화기로 한 번 쓰고 읽어, 되읽은 값과 그동안 난 허용 목록 사건을 줍니다."""
+    kinds: list[str] = []
+    unregister = register_serde_event_listener(lambda event: kinds.append(event["kind"]))
+    try:
+        serde = create_checkpointer(_pool()).serde
+        return serde.loads_typed(serde.dumps_typed(value)), kinds
+    finally:
+        unregister()
+
+
+async def test_승인_결정을_허용_목록_경고_없이_되읽는다() -> None:
+    """허용 목록에 없으면 되읽을 때마다 운영 로그에 경고가 한 줄씩 납니다."""
+    _, kinds = await _round_trip({"call-1": ApprovalDecision.APPROVED})
+
+    assert kinds == []
+
+
+class _Unlisted(StrEnum):
+    VALUE = "VALUE"
+
+
+async def test_승인_결정을_enum_으로_되읽는다() -> None:
+    restored, _ = await _round_trip({"call-1": ApprovalDecision.REJECTED})
+
+    assert type(restored["call-1"]) is ApprovalDecision  # type: ignore[index]
+
+
+async def test_허용_목록에_없는_타입은_엄격_모드처럼_막는다() -> None:
+    """환경 변수 `LANGGRAPH_STRICT_MSGPACK` 와 LangGraph 기본값이 바뀌어도 같은 동작이 되게 합니다."""
+    restored, _ = await _round_trip({"x": _Unlisted.VALUE})
+
+    assert type(restored["x"]) is str  # type: ignore[index]

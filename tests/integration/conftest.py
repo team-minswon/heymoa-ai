@@ -31,12 +31,6 @@ TERMINAL = frozenset({"message_end", "error", "tool_approval_request"})
 """ai 가 쓰는 종료 프레임입니다. 이 뒤로 이 조각은 아무것도 안 씁니다."""
 
 
-@pytest.fixture(autouse=True)
-def _enable_external_writes_in_integration_tests(monkeypatch: pytest.MonkeyPatch) -> None:
-    """도구 승인을 검증하는 통합 테스트에서는 외부 쓰기 경계를 명시적으로 엽니다."""
-    monkeypatch.setenv("EXTERNAL_WRITES_ENABLED", "true")
-
-
 VALKEY_URL_KEY = "valkey_url"
 """`chat_app` 이 앱에 남겨 두는 자리입니다. 프로덕션 코드는 이 키를 모릅니다 — 테스트가
 스트림을 되읽으려고 잡아두는 것입니다."""
@@ -204,6 +198,9 @@ class TimedChatModel(BaseChatModel):
     fail_with: str = ""
     """비어 있지 않으면 청크를 다 흘린 뒤 이 메시지로 터집니다. 무종료 경로 검증용입니다."""
 
+    prompts: list[list[BaseMessage]] = []
+    """부를 때마다 받은 메시지입니다. 앞 턴이 이력에 어떻게 남았는지 봅니다."""
+
     @property
     def _llm_type(self) -> str:
         return "timed"
@@ -227,6 +224,7 @@ class TimedChatModel(BaseChatModel):
         run_manager: AsyncCallbackManagerForLLMRun | None = None,
         **kwargs: Any,
     ) -> AsyncIterator[ChatGenerationChunk]:
+        self.prompts.append(list(messages))
         for delay, chunk in self.script:
             await asyncio.sleep(delay)
             yield ChatGenerationChunk(message=AIMessageChunk(content=chunk))

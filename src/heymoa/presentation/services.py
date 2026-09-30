@@ -5,9 +5,10 @@
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from heymoa.application.policies.callback import TrustedOrigins
+from heymoa.application.services.background_runs import BackgroundRuns
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.project_execution import ProjectExecution
 from heymoa.application.services.turn_runs import TurnRuns
@@ -28,6 +29,9 @@ class Services:
 
     turns: TurnRuns
     """턴을 백그라운드로 돌리는 자리입니다. 종료 때 lifespan 이 여기를 기다립니다."""
+
+    analyses: BackgroundRuns = field(default_factory=BackgroundRuns)
+    """응답 뒤에 도는 프로젝트 분석입니다. 종료 때 lifespan 이 턴과 함께 기다립니다."""
 
     stop_intake: Callable[[], None] = lambda: None
     """큐에서 새 일을 더 받지 않게 합니다. 종료 때 턴을 기다리기 전에 부릅니다."""

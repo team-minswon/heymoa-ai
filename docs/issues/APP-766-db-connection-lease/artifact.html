@@ -1,0 +1,543 @@
+<title>DB 연결 정리</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f4f1ea;
+    --surface: #fffdf8;
+    --surface-raised: #ffffff;
+    --text: #17211d;
+    --muted: #64706a;
+    --line: #d9ded9;
+    --accent: #0f766e;
+    --accent-soft: #dff4ef;
+    --warn: #9a5b13;
+    --warn-soft: #fff2d8;
+    --danger: #b23a3a;
+    --danger-soft: #fbe8e6;
+    --code: #eef1ed;
+    --shadow: 0 16px 50px rgb(30 45 38 / 9%);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]),
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #111714;
+      --surface: #18201c;
+      --surface-raised: #1e2823;
+      --text: #edf4f0;
+      --muted: #a5b3ab;
+      --line: #33423a;
+      --accent: #67d5c6;
+      --accent-soft: #173a34;
+      --warn: #f2bd70;
+      --warn-soft: #3c2d17;
+      --danger: #ff9e98;
+      --danger-soft: #402322;
+      --code: #222d27;
+      --shadow: 0 18px 55px rgb(0 0 0 / 28%);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-width: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Inter, Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+  }
+  main {
+    width: min(1120px, calc(100% - 32px));
+    margin: 0 auto;
+    padding: 56px 0 72px;
+  }
+  h1, h2, h3, p { margin-top: 0; }
+  h1 {
+    margin-bottom: 14px;
+    font-size: clamp(2.25rem, 7vw, 4.75rem);
+    line-height: .98;
+    letter-spacing: -.065em;
+    max-width: 880px;
+  }
+  h2 {
+    margin-bottom: 18px;
+    font-size: clamp(1.4rem, 3vw, 2rem);
+    letter-spacing: -.035em;
+  }
+  h3 {
+    margin-bottom: 8px;
+    font-size: 1.05rem;
+  }
+  p { color: var(--muted); }
+  a { color: var(--accent); }
+  code {
+    padding: .1em .36em;
+    border-radius: 5px;
+    background: var(--code);
+    color: var(--text);
+    font-size: .9em;
+  }
+  ul {
+    margin: 0;
+    padding-left: 1.25rem;
+  }
+  li + li { margin-top: 7px; }
+
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 22px;
+    color: var(--accent);
+    font-size: .77rem;
+    font-weight: 800;
+    letter-spacing: .15em;
+    text-transform: uppercase;
+  }
+  .eyebrow::before {
+    content: "";
+    width: 25px;
+    height: 2px;
+    background: currentColor;
+  }
+  .lede {
+    max-width: 790px;
+    margin-bottom: 26px;
+    font-size: clamp(1.05rem, 2.5vw, 1.35rem);
+  }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .chip {
+    display: inline-flex;
+    padding: 7px 11px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--muted);
+    font-size: .8rem;
+    font-weight: 700;
+  }
+  .hero {
+    padding: 10px 0 44px;
+    border-bottom: 1px solid var(--line);
+  }
+  .section { padding: 50px 0 0; }
+  .section-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 420px);
+    gap: 28px;
+    align-items: end;
+    margin-bottom: 22px;
+  }
+  .section-head p { margin-bottom: 3px; }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .card {
+    min-width: 0;
+    padding: 22px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--surface);
+  }
+  .card p:last-child { margin-bottom: 0; }
+  .number {
+    display: block;
+    margin-bottom: 25px;
+    color: var(--accent);
+    font-size: .78rem;
+    font-weight: 800;
+    letter-spacing: .12em;
+  }
+  .metric {
+    display: block;
+    margin: 6px 0 2px;
+    color: var(--text);
+    font-size: clamp(1.75rem, 4vw, 2.55rem);
+    font-weight: 820;
+    letter-spacing: -.055em;
+    line-height: 1.05;
+  }
+  .diagram {
+    padding: 18px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--surface-raised);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  pre.mermaid {
+    max-width: 100%;
+    margin: 0;
+    padding: 10px;
+    background: transparent;
+    color: var(--text);
+    font: 600 .82rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    white-space: pre;
+    overflow-x: auto;
+  }
+  .path-card {
+    position: relative;
+    padding-top: 58px;
+  }
+  .path-card::before {
+    position: absolute;
+    top: 20px;
+    left: 22px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: .72rem;
+    font-weight: 850;
+    letter-spacing: .08em;
+  }
+  .path-card.live::before { content: "REALTIME"; }
+  .path-card.analysis::before { content: "ANALYSIS"; }
+  .path-card.chat::before { content: "CHAT"; }
+  .table-wrap {
+    width: 100%;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--surface);
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  table {
+    width: 100%;
+    min-width: 660px;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+  th, td {
+    padding: 15px 18px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    color: var(--muted);
+    font-size: .75rem;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+  tr:last-child td { border-bottom: 0; }
+  td strong { color: var(--text); }
+  .before { color: var(--danger); }
+  .after { color: var(--accent); }
+  .callout {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 14px;
+    margin-top: 14px;
+    padding: 18px 20px;
+    border-radius: 14px;
+    background: var(--accent-soft);
+  }
+  .callout strong { color: var(--accent); }
+  .callout p { margin: 0; color: var(--text); }
+  .callout.warn { background: var(--warn-soft); }
+  .callout.warn strong { color: var(--warn); }
+  .plain-list {
+    display: grid;
+    gap: 10px;
+    padding: 0;
+    list-style: none;
+  }
+  .plain-list li {
+    padding: 14px 16px;
+    border-left: 3px solid var(--accent);
+    background: var(--surface);
+  }
+  .stamp {
+    margin-top: 54px;
+    padding-top: 22px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: .84rem;
+  }
+  .stamp strong { color: var(--text); }
+
+  @media (max-width: 760px) {
+    main {
+      width: min(100% - 22px, 1120px);
+      padding: 34px 0 48px;
+    }
+    .section { padding-top: 38px; }
+    .section-head,
+    .grid-3,
+    .grid-2 { grid-template-columns: minmax(0, 1fr); }
+    .section-head { gap: 4px; }
+    .card { padding: 18px; }
+    .diagram { padding: 8px; }
+    pre.mermaid { font-size: .7rem; }
+  }
+</style>
+
+<main>
+  <header class="hero">
+    <div class="eyebrow">APP-766 · 구조 정리</div>
+    <h1>모델을 기다리는 동안<br>DB 연결은 쉬게 합니다</h1>
+    <p class="lede">advisory lock이 모델 호출 전체를 감싸던 구조를 경로별로 가장 작은 겹침 방지 장치로 바꿨습니다. 회의 100건의 DB 잠금 지연을 없애고, 실패 위치와 유지보수 경계를 함께 정리했습니다.</p>
+    <div class="meta">
+      <span class="chip">fix/app-766/db-connection-lease → dev</span>
+      <span class="chip">HEAD 40c28270</span>
+      <span class="chip">코드·마이그레이션 103파일</span>
+      <span class="chip">전체 230파일</span>
+    </div>
+  </header>
+
+  <section class="section">
+    <div class="section-head">
+      <h2>성공 기준은 세 가지입니다</h2>
+      <p>속도만 고치는 일이 아니라, 장애를 찾고 다음 사람이 바꿀 수 있는 구조까지 한 범위로 보았습니다.</p>
+    </div>
+    <div class="grid-3">
+      <article class="card">
+        <span class="number">01 · 처리</span>
+        <h3>회의 100건</h3>
+        <p>DB 잠금 때문에 기다리지 않고 각 회의가 준비되는 대로 다음 cycle로 갑니다.</p>
+      </article>
+      <article class="card">
+        <span class="number">02 · 관측</span>
+        <h3>오류 위치</h3>
+        <p>경계 로그에 우리 코드 위치와 필요한 필드만 남겨 어디서 실패했는지 찾습니다.</p>
+      </article>
+      <article class="card">
+        <span class="number">03 · 유지보수</span>
+        <h3>규칙 한 벌</h3>
+        <p>예외 매핑, 반복 로그, 클라이언트와 작은 정책을 중복 없이 한곳에서 관리합니다.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <h2>하나의 긴 잠금을 세 경로에 맞게 풀었습니다</h2>
+      <p>겹침만 막고 연결은 즉시 돌려줍니다. 모델 호출을 기다리는 동안 Postgres 연결은 0입니다.</p>
+    </div>
+    <div class="diagram">
+      <pre class="mermaid">flowchart LR
+    subgraph BEFORE[전]
+        B1[실시간·분석·채팅] --&gt; B2[advisory lock]
+        B2 ==&gt; B3[모델 호출 내내&lt;br/&gt;DB 연결 점유]
+    end
+
+    subgraph AFTER[후]
+        A0{요청 경로} --&gt; A1[실시간&lt;br/&gt;열린 시도 행]
+        A0 --&gt; A2[분석&lt;br/&gt;한 번 적는 만료]
+        A0 --&gt; A3[채팅&lt;br/&gt;Valkey 키]
+        A1 --&gt; A4[모델 호출]
+        A2 --&gt; A4
+        A3 --&gt; A4
+        A4 ==&gt; A5[모델 호출 동안&lt;br/&gt;DB 연결 0]
+    end
+
+    B3 --&gt;|교체| A0</pre>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="grid-3">
+      <article class="card path-card live">
+        <h3>열린 시도 하나</h3>
+        <p>0020 부분 유니크 인덱스가 회의별 열린 <code>STARTED</code> 시도를 하나로 제한합니다. 새 칸이나 연장 없이 180초 지난 시도만 회수합니다.</p>
+        <p>tick 장벽을 없애고 동시 상한을 연결 몫과 분리해 32로 올렸습니다. 관계 이력은 cycle마다 전체를 다시 읽지 않고 증분 조회합니다.</p>
+      </article>
+      <article class="card path-card analysis">
+        <h3>한 번 적는 만료</h3>
+        <p>회의·프로젝트 실행은 시작할 때 DB <code>now()</code>에 한 판 기한과 여유를 더한 만료를 한 번 기록합니다. 회의는 360초, 프로젝트는 150초입니다.</p>
+        <p>SQS 가시성 연장이 임대 역할을 하고, 결과는 주인이 같은 실행만 씁니다. 큐 소비 결과·사유·처리 시간을 재며, 409는 재배달하지 않고 <code>ERROR</code>로 끝냅니다.</p>
+      </article>
+      <article class="card path-card chat">
+        <h3>Postgres 대신 Valkey</h3>
+        <p><code>SET NX PX</code>와 TTL 300초로 턴 겹침을 막습니다. 운영 30일의 최장 턴은 42초였습니다.</p>
+        <p>Valkey 소켓·연결 상한을 두고, 체크포인트는 라이브러리 저장기를 유지한 채 풀 연결의 <code>statement_timeout</code>으로 쿼리 상한만 둡니다.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <h2>100건에서도 연결 대기가 사라졌습니다</h2>
+      <p>부하 하네스와 모의 LLM으로 관계를 켠 상태를 측정했습니다. 모델 API는 호출하지 않았습니다.</p>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>지표</th>
+            <th>전 · 기준선</th>
+            <th>후 · N=100</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>cycle 간격 p95</strong></td>
+            <td class="before">105.9초</td>
+            <td class="after"><strong>56.7초</strong></td>
+          </tr>
+          <tr>
+            <td><strong>트랜잭션 중 대기 연결 평균</strong></td>
+            <td class="before">7.54</td>
+            <td class="after"><strong>0.15</strong></td>
+          </tr>
+          <tr>
+            <td><strong>체감 지연 p95</strong></td>
+            <td>기준선 측정값 없음</td>
+            <td class="after"><strong>36.6초</strong></td>
+          </tr>
+          <tr>
+            <td><strong>풀 대기 타임아웃</strong></td>
+            <td>기준선 측정값 없음</td>
+            <td class="after"><strong>0</strong></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout">
+      <strong>규모 대조</strong>
+      <p>N=25의 체감 지연 p95는 36.5초, N=100은 36.6초로 +0.3%였습니다. 기준선 처리량은 1.62 cycle/s였습니다.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <h2>실패는 안쪽에서 숨기지 않습니다</h2>
+      <p>안쪽은 예외를 올리고, 복구 방법을 아는 경계만 잡습니다. 자세한 원칙은 <code>docs/design/boundaries.md</code>에 있습니다.</p>
+    </div>
+    <div class="grid-2">
+      <article class="card">
+        <h3>경계에서 한 번</h3>
+        <ul>
+          <li>백그라운드 항목은 <code>@on_error(skip=, retry=, key=)</code>에서 실패를 격리합니다.</li>
+          <li>HTTP 예외 매핑표 밖의 예외는 ASGI 미들웨어 하나가 계약 모양 500으로 바꿉니다.</li>
+          <li>모델 입력 거절은 <code>FailureError</code>와 WARNING, 잡지 못한 도구 예외는 위치를 포함한 ERROR입니다.</li>
+          <li>워커 취소 전파, 삭제된 노트 404, 회의별 오류, 페이지 종료와 관계 단계 상한을 바로잡았습니다.</li>
+        </ul>
+      </article>
+      <article class="card">
+        <h3>로그에 필요한 것만</h3>
+        <ul>
+          <li><code>failure_sites</code>를 격리·실패 로그 36곳에 적용했습니다.</li>
+          <li><code>where</code>는 우리 코드 안쪽 프레임, 스키마 거절은 필드만 기록합니다.</li>
+          <li>같은 위치의 첫 스택만 남기며 메시지와 본문은 기록하지 않습니다.</li>
+          <li>세 벌이던 반복 로그 접기를 <code>FailureStreaks</code> 하나로 합쳤습니다.</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <h2>새 구조를 더하기 전에 중복을 걷었습니다</h2>
+      <p>기능 추가가 포함되어 전체로는 +2,423/−1,002줄입니다. 부하 하네스 <code>tests/load</code> 약 1,200줄과 테스트·문서를 포함합니다.</p>
+    </div>
+    <div class="grid-2">
+      <article class="card">
+        <h3>한 벌로 정리</h3>
+        <ul>
+          <li>임베딩 클라이언트 8벌을 1벌로 줄였습니다.</li>
+          <li>판정용 httpx도 한 벌만 만들고 종료 때 닫습니다.</li>
+          <li>종료 사유·인용 수·승인 버전·빈 workspace 규칙을 각각 한곳으로 모았습니다.</li>
+          <li>advisory lock 구현인 <code>PgSingleFlight</code>를 삭제했습니다.</li>
+        </ul>
+      </article>
+      <article class="card">
+        <h3>불필요한 작업 제거</h3>
+        <ul>
+          <li>삭제 스윕은 지운 노트가 없으면 본문을 풀지 않습니다.</li>
+          <li>백그라운드 작업이 죽으면 한 줄로 남깁니다.</li>
+          <li><code>ToolDeps</code>를 필수화하고 바깥 쓰기 설정을 조립에서 주입합니다.</li>
+          <li><code>ApprovalDecision</code>만 직렬화 허용 목록에 두고 나머지는 경고합니다.</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <h2>판정 가능한 검증만 남겼습니다</h2>
+      <p>HEAD <code>40c28270</code>에서 수행했습니다.</p>
+    </div>
+    <div class="grid-3">
+      <article class="card">
+        <span class="number">정적 검사</span>
+        <span class="metric">4 / 4</span>
+        <p>검사 넷 모두 통과</p>
+      </article>
+      <article class="card">
+        <span class="number">전체 테스트</span>
+        <span class="metric">3,399</span>
+        <p>passed · 0 failed</p>
+      </article>
+      <article class="card">
+        <span class="number">PAIR</span>
+        <span class="metric">32</span>
+        <p>passed · 서버 dev <code>12027ce6</code></p>
+      </article>
+    </div>
+    <div class="callout">
+      <strong>합치는 절차</strong>
+      <p>여러 갈래를 병렬 구현한 뒤, 그 갈래를 구현한 적 없는 독립 검토자가 커밋마다 합침·뺌·고쳐서 합침을 판정한 것만 모았습니다.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <h2>병합 뒤와 후속 범위</h2>
+      <p>이 변경에서는 배포하지 않습니다.</p>
+    </div>
+    <ul class="plain-list">
+      <li><strong>마이그레이션:</strong> 배포 migrate가 0021을 적용해 회의·프로젝트 실행에 <code>lease_expires_at</code>을 추가합니다.</li>
+      <li><strong>설정:</strong> <code>VALKEY_SOCKET_TIMEOUT_SECONDS</code>, <code>VALKEY_CONNECT_TIMEOUT_SECONDS</code>, <code>VALKEY_HEALTH_CHECK_SECONDS</code>는 기본값이 있습니다.</li>
+      <li><strong>후속 삭제:</strong> 운영 호출이 없는 회의 분석 <code>execute()</code>·<code>accept()</code> 큐 밖 경로는 시험 약 25건이 기대고 있어 후속으로 걷습니다.</li>
+      <li><strong>30초 목표:</strong> 관계 켬 체감 지연 36.6초는 150/30 게이트의 영향이며 APP-761에서 실험합니다.</li>
+      <li><strong>운영 확인:</strong> 고정 풀과 <code>max_connections</code>는 운영 DB 조회가 허용된 뒤 확인합니다.</li>
+      <li><strong>흡수:</strong> APP-737을 이 이슈에 흡수했습니다. 관계 스위치는 서버 relation-events(APP-606) 전까지 꺼 둡니다.</li>
+    </ul>
+    <div class="callout warn">
+      <strong>주의</strong>
+      <p>성능 목표의 잠금 지연은 해소됐지만 체감 지연 30초 목표는 아직 넘습니다. 이 수치를 이 PR의 완료로 부풀리지 않습니다.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <h2>결정 근거</h2>
+      <p>구현보다 오래 남아야 하는 결정과 되돌림 근거를 별도 문서에 두었습니다.</p>
+    </div>
+    <div class="grid-2">
+      <article class="card">
+        <h3>레포 안 기록</h3>
+        <ul>
+          <li><code>docs/decisions/2026-09-30-live-open-attempt-guard.md</code></li>
+          <li><code>docs/decisions/2026-09-29-analysis-run-lease.md</code></li>
+          <li><code>plan.md</code>의 「결정과 합의」「ponytail 재검토」「필요성 판단」「큰 그림 점검」</li>
+        </ul>
+      </article>
+      <article class="card">
+        <h3>조사 축</h3>
+        <p>HikariCP 풀 크기, SQLAlchemy asyncio, FastAPI yield dependency, River·Oban·pg-boss·procrastinate의 행 잡기와 fencing, langgraph#7259, LangGraph Agent Server·Dify 스트림, AWS SQS 가시성을 대조했습니다.</p>
+      </article>
+    </div>
+  </section>
+
+  <footer class="stamp">
+    <strong>APP-766 · DB connection lease</strong><br>
+    회의 100건의 DB 잠금 지연 제거, 실패 위치 관측, 유지보수 경계 정리.
+  </footer>
+</main>

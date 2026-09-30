@@ -52,37 +52,51 @@ async def discover_notes(
     discovered = await _discover(source, pending, log)
     if discovered is None:
         return None
-    discoveries, error_type = discovered
+    discoveries, malformed, error_type = discovered
     by_note: dict[Tsid, DiscoveredNote] = {}
     for discovery in discoveries:
         note_id = discovery.note_id
         by_note.setdefault(note_id, DiscoveredNote(note_id, discovery))
-    for note_id in pending:
+    for note_id in (*pending, *malformed):
         by_note.setdefault(note_id, DiscoveredNote(note_id, None))
     return Discovery(tuple(by_note.values()), error_type)
 
 
 async def _discover(
     source: LiveSource, pending: tuple[Tsid, ...], log: FailureLog
-) -> tuple[tuple[MeetingDiscovery, ...], str | None] | None:
+) -> tuple[tuple[MeetingDiscovery, ...], tuple[Tsid, ...], str | None] | None:
+    """목록을 읽습니다. 모양이 어긋난 회의 줄은 버리고 그 회의를 따로 돌려줍니다.
+
+    한 회의의 줄 하나로 tick 전체를 건너뛰면 모든 회의가 멈춥니다. 버린 회의는 목록이 답하지 못한
+    회의처럼 `/transcript` 로 직접 봅니다.
+    """
     discoveries: tuple[MeetingDiscovery, ...] = ()
+    malformed: dict[Tsid, LiveContractError] = {}
     remaining = pending
     try:
         while True:
             chunk, remaining = remaining[-MAX_FOLLOWING:], remaining[:-MAX_FOLLOWING]
             received = await source.discover_meetings(chunk)
             for discovery in received:
-                validate_discovery(discovery)
-            discoveries += received
+                try:
+                    validate_discovery(discovery)
+                except LiveContractError as error:
+                    malformed[discovery.note_id] = error
+                    continue
+                discoveries += (discovery,)
             answered = {discovery.note_id for discovery in received}
             remaining = tuple(note_id for note_id in remaining if note_id not in answered)
             if not remaining:
                 break
+        if malformed:
+            first = next(iter(malformed.values()))
+            log("실시간 discovery 의 회의 줄이 계약과 달라 그 회의는 전사로 직접 봅니다", first)
+            return discoveries, tuple(malformed), type(first).__name__
         log("", None)
-        return discoveries, None
+        return discoveries, (), None
     except LiveRetryableError as error:
         log("실시간 discovery 실패를 격리했습니다", error)
-        return discoveries, type(error).__name__
+        return discoveries, tuple(malformed), type(error).__name__
     except (LiveAuthError, LiveContractError, ValueError) as error:
         log("실시간 discovery 계약 위반으로 주기를 중단했습니다", error)
         return None

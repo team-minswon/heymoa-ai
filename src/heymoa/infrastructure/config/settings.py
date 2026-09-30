@@ -74,8 +74,10 @@ class DatabaseSettings(EnvSettings):
     echo: bool = Field(default=False, alias="DB_ECHO")
     pool_timeout_seconds: float = Field(default=30, gt=0, alias="DB_POOL_TIMEOUT_SECONDS")
     checkpoint_pool_timeout_seconds: float = Field(
-        default=30, gt=0, alias="DB_CHECKPOINT_POOL_TIMEOUT_SECONDS"
+        default=10, gt=0, alias="DB_CHECKPOINT_POOL_TIMEOUT_SECONDS"
     )
+    """checkpoint 연결을 기다리는 상한입니다. 쿼리 하나의 상한(정책)과 같은 크기라, 앞 쿼리가
+    끊길 때까지 기다린 뒤에도 못 받으면 그 턴만 실패합니다."""
     checkpoint_keepalives: bool = Field(default=True, alias="DB_CHECKPOINT_KEEPALIVES")
     checkpoint_keepalives_idle_seconds: int = Field(
         default=30, ge=0, alias="DB_CHECKPOINT_KEEPALIVES_IDLE_SECONDS"
@@ -139,6 +141,16 @@ class StreamSettings(EnvSettings):
 
     maxlen: int = Field(default=20_000, gt=0, alias="TURN_STREAM_MAXLEN")
     """`MAXLEN ~`. 상한이 아니라 안전밸브입니다."""
+
+    socket_timeout_seconds: float = Field(default=5.0, gt=0, alias="VALKEY_SOCKET_TIMEOUT_SECONDS")
+    """명령 하나의 응답 상한입니다. 넘으면 그 프레임 쓰기가 실패하고 턴이 거기서 끝납니다.
+    상한이 없으면 응답 없는 소켓에서 턴이 끝나지도 못하고 매달립니다."""
+
+    connect_timeout_seconds: float = Field(
+        default=5.0, gt=0, alias="VALKEY_CONNECT_TIMEOUT_SECONDS"
+    )
+    health_check_seconds: int = Field(default=30, ge=0, alias="VALKEY_HEALTH_CHECK_SECONDS")
+    """이만큼 쉰 연결은 쓰기 전에 살아 있는지 봅니다. 중간 장비가 조용히 버린 연결을 거릅니다."""
 
 
 class RuntimeSettings(EnvSettings):

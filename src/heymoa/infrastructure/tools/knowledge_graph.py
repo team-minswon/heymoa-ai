@@ -1,3 +1,4 @@
+import logging
 from typing import Literal
 
 from langchain.tools import ToolRuntime, tool
@@ -8,16 +9,19 @@ from heymoa.application.dto.project_analysis.input import ApprovedReference
 from heymoa.application.dto.project_knowledge import KnowledgeReadError
 from heymoa.application.interfaces.knowledge_graph import GraphTraverser
 from heymoa.application.policies.chat import RenderingLimits
+from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection
+from heymoa.infrastructure.external.http import FailureError
 from heymoa.infrastructure.rendering.knowledge_graph import render_traversal
 from heymoa.infrastructure.runtime import AgentContext
-from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.project_knowledge import (
     INVALID_REQUEST,
     UNKNOWN_REFERENCE,
     UnknownReferenceError,
     failure_text,
+    invalid_request,
     reader_for,
+    rejected,
     require_handle,
 )
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
@@ -25,11 +29,14 @@ from heymoa.infrastructure.tools.spec import ToolSpec
 
 __all__ = ["build_traverse", "tool_specs"]
 
+logger = logging.getLogger(__name__)
 
-def build_traverse(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
-    graph = _graph(deps)
+_NAME = "project_knowledge_graph"
 
-    @tool("project_knowledge_graph", response_format="content_and_artifact")
+
+def build_traverse(graph: GraphTraverser, limits: RenderingLimits) -> BaseTool:
+
+    @tool(_NAME, response_format="content_and_artifact")
     async def traverse_graph(
         start: list[str],
         depth: int,
@@ -50,11 +57,18 @@ def build_traverse(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
             )
             return succeeded_with(text, found=len(result.items))
         except KnowledgeReadError as error:
+            logger.debug(
+                "승인 지식을 못 읽어 모델에게 돌려줍니다: code=%s %s",
+                error.code,
+                failure_where(error),
+            )
             return failed_with(failure_text(error.code))
-        except UnknownReferenceError:
-            return failed_with(UNKNOWN_REFERENCE)
-        except ValueError:
-            return failed_with(INVALID_REQUEST)
+        except UnknownReferenceError as error:
+            return rejected(_NAME, error, UNKNOWN_REFERENCE)
+        except FailureError as error:
+            return rejected(_NAME, error, str(error))
+        except ValueError as error:
+            return rejected(_NAME, error, INVALID_REQUEST)
 
     return traverse_graph
 
@@ -67,14 +81,8 @@ def _frontier(
     projects = {handle.project_id for handle in handles}
     versions = {handle.approval_version for handle in handles}
     if len(projects) != 1 or len(versions) != 1:
-        raise ValueError("시작 항목은 한 프로젝트, 한 승인 버전의 것이어야 합니다")
+        raise invalid_request("시작 항목은 한 프로젝트, 한 승인 버전의 것이어야 합니다")
     return projects.pop(), versions.pop(), tuple(handle.reference for handle in handles)
-
-
-def _graph(deps: ToolDeps) -> GraphTraverser:
-    if deps.graph is None:
-        raise ValueError("승인 지식 탐색 도구에는 Graph Retriever 가 필요합니다")
-    return deps.graph
 
 
 def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
@@ -84,7 +92,7 @@ def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
             "project.knowledge",
             "read",
             None,
-            lambda deps: build_traverse(deps, limits),
+            lambda deps: build_traverse(deps.graph, limits),
             limits.tool_result_chars,
             summarize=lambda _: "승인 지식 여러 단계 읽기",
         ),

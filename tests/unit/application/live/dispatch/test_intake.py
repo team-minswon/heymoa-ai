@@ -6,6 +6,8 @@ from tests.unit.application.live.dispatch.fakes import *
 
 from datetime import timedelta
 
+import anyio
+
 from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.domain.value_objects.live_dispatch import DeliveryPhase
 
@@ -328,3 +330,53 @@ async def test_대기_칸을_못_당겨도_회의_종료_경계는_섭니다() -
     await _service(source=source, repository=repository).tick()
 
     assert repository.progress[NOTE].boundary_sequence == 1
+
+
+class _CountingWaiting(FakeLiveProgressRepository):
+    def __init__(self) -> None:
+        super().__init__()
+        self.waiting_calls = 0
+
+    async def find_waiting(self, note_id: Tsid, now: datetime) -> tuple[Attempt, ...]:
+        self.waiting_calls += 1
+        return await super().find_waiting(note_id, now)
+
+
+async def test_다시_들_대기_칸이_없으면_대기_칸을_조회하지_않습니다() -> None:
+    """잠근 뒤 읽은 상태가 이미 `waiting_due` 를 알려 줍니다. 매 cycle 한 번씩 헛조회였습니다."""
+    repository = _CountingWaiting()
+
+    await _service(repository=repository).tick()
+
+    assert repository.waiting_calls == 0
+
+
+async def test_다시_들_대기_칸이_있으면_대기_칸을_조회합니다() -> None:
+    repository = _CountingWaiting()
+    repository.log.append(Attempt(RUN, NOTE, 1, 1).as_failed("TimeoutError", next_attempt_at=NOW))
+    repository.progress[NOTE] = LiveProgress(NOTE, 1, None)
+
+    await _service(repository=repository, run_keys=_RunKeys(RUN_2)).tick()
+
+    assert repository.waiting_calls == 1
+
+
+async def test_앞으로_가지_않는_페이지를_받으면_재처리_읽기를_멈춥니다() -> None:
+    """서버가 `after` 를 어기고 같은 줄을 되돌려 주면 읽기가 끝나지 않고 tick 이 멈춥니다."""
+
+    class _Stuck(FakeLiveSource):
+        async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
+            self.segment_calls.append((note_id, after_sequence))
+            return SegmentPage(NOTE, True, 3, (_short(1),))
+
+    source = _Stuck((MeetingDiscovery(NOTE, True, 3, 3),))
+
+    with anyio.fail_after(5):
+        await _service(
+            source=source,
+            runs=_applied(),
+            repository=_ended_repository(_waiting(RUN, 1, 3), watermark=3),
+            run_keys=_RunKeys(RUN_2),
+        ).tick()
+
+    assert len(source.segment_calls) == 2

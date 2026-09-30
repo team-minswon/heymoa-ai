@@ -111,6 +111,15 @@ def test_실시간_호출_마감과_배달_상한이_정책에서_온다() -> No
     ) == (60.0, 10.0, 3, 30.0, 1800.0, 64, 10.0)
 
 
+def test_열린_시도의_회수_나이는_한_cycle_의_호출_마감을_다_덮는다() -> None:
+    """cycle 보다 먼저 오래됐다고 보면 살아 있는 태스크의 시도를 남이 회수합니다."""
+    lane = load_policies().lane
+
+    assert lane.attempt_stale_seconds > (
+        lane.model_timeout_seconds + lane.judge_timeout_seconds + lane.relation_timeout_seconds
+    )
+
+
 def test_판정은_켜져_있다() -> None:
     """판정은 회의 본문 전송을 정한 뒤라 켭니다."""
     assert load_policies().lane.judge_enabled is True
@@ -134,8 +143,12 @@ def test_프롬프트_대조_주기가_정책에서_온다() -> None:
 
 
 def test_실시간_lane_이_가져갈_연결_몫이_정책에서_온다() -> None:
-    """설정이 몫보다 크면 상한이 아무것도 안 막습니다. 자를 기준이 여기 있습니다."""
-    assert load_policies().database.live_share == 8
+    """cycle 이 연결을 쥐지 않아 짧은 쿼리 몫만 둡니다."""
+    assert load_policies().database.live_share == 4
+
+
+def test_실시간_동시_실행_상한이_정책에서_온다() -> None:
+    assert load_policies().lane.max_concurrency == 32
 
 
 def test_외부_도구_호출_상한이_정책에서_온다() -> None:

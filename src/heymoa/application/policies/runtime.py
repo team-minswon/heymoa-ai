@@ -10,14 +10,15 @@ __all__ = [
     "PromptFetchPolicy",
     "ServerReadRetryPolicy",
     "ToolsPolicy",
+    "TurnLockPolicy",
 ]
 
 
 class DatabasePolicy(BaseModel):
     """태스크 하나가 DB 에 여는 연결의 예산과 그 안의 lane 별 몫입니다.
 
-    **몫은 동시 실행 상한으로 지킵니다.** 풀은 하나이고, 잠금을 쥐는 lane(실시간·분석)은 조립이
-    몫으로 동시 실행을 자릅니다. 채팅·배경 작업은 상한이 없어 몫이 예산 계산에만 쓰입니다.
+    **몫은 동시 실행 상한으로 지킵니다.** 풀은 하나이고, 분석은 조립이
+    몫으로 동시 실행을 자릅니다. 실시간·채팅·배경 작업은 연결을 쥐고 기다리지 않아 몫이 예산 계산에만 쓰입니다.
     몫이 모자라면 풀 대기(`DB_POOL_TIMEOUT_SECONDS`)로 드러납니다.
     """
 
@@ -28,20 +29,28 @@ class DatabasePolicy(BaseModel):
     DB 가 버틸 연결 수 안에 들어야 합니다(`docs/design/serving.md`)."""
 
     live_share: int = Field(gt=0)
-    """실시간 lane 의 연결 수입니다. 회의 하나가 advisory lock 을 cycle 내내 쥐고 그 안에서 원장
-    쓰기를 하나 더 씁니다."""
+    """실시간 lane 의 연결 수입니다. cycle 은 회의당 열린 시도를 짧은 쿼리로 열고 닫아 연결을 쥐지 않으므로
+    동시 cycle 수가 아니라 짧은 쿼리가 겹치는 정도로 잡습니다."""
 
     analysis_share: int = Field(ge=2)
-    """회의·프로젝트 분석이 함께 쓰는 연결 수입니다. 분석 하나가 잠금과 상태 쓰기로 둘을 씁니다."""
+    """회의·프로젝트 분석이 함께 쓰는 연결 수입니다. 분석 하나가 상태 쓰기와 곁 색인으로 둘까지
+    씁니다. 겹침은 연결을 쥐지 않는 실행 임대가 막습니다."""
 
     chat_share: int = Field(gt=0)
-    """채팅 턴 잠금과 검색이 쓰는 연결 수입니다."""
+    """채팅 검색이 쓰는 연결 수입니다. 턴 잠금은 Valkey 에 있어 연결을 쓰지 않습니다."""
 
     background_share: int = Field(gt=0)
     """색인 작업·지운 노트 청소·큐 소비가 쓰는 연결 수입니다. 셋 다 한 번에 하나씩 돕니다."""
 
     checkpoint_share: int = Field(gt=0)
-    """LangGraph checkpoint 풀의 크기입니다. 따로 된 풀이라 일반 풀 크기에 들지 않습니다."""
+    """LangGraph checkpoint 풀의 크기입니다. 따로 된 풀이라 일반 풀 크기에 들지 않습니다.
+
+    LangGraph 저장기가 인스턴스 잠금으로 쿼리를 한 줄로 세워, 태스크 하나에서 동시에 쓰는 연결은
+    하나입니다. 나머지는 끊긴 연결을 바꿔 끼울 여유입니다."""
+
+    checkpoint_statement_timeout_seconds: float = Field(gt=0)
+    """checkpoint 쿼리 하나의 상한입니다. 넘으면 DB 가 그 쿼리를 끊고 그 턴만 실패합니다. 매달린
+    쿼리가 풀 연결을 쥔 채 다른 채팅을 세우지 않게 합니다."""
 
     minimum_idle: int = Field(gt=0)
     """풀마다 쉬는 동안 붙들어 두는 연결 수입니다. 넘는 연결은 반납할 때 닫습니다.
@@ -82,12 +91,9 @@ class LiveLanePolicy(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     max_concurrency: int = Field(gt=0)
-    """한 tick 이 동시에 끄는 회의 수입니다. **회의 수이지 커넥션 수가 아닙니다** —
-    회의 하나가 advisory lock 을 cycle 내내 쥐고 그 안에서 원장 쓰기가 하나 더 씁니다.
-
-    **조립이 연결 몫(`DatabasePolicy.live_share`)에 맞춰 한 번 더 자릅니다.** 여기 큰 값을
-    줘도 상한이 무의미해지지 않게 하려는 것입니다.
-    """
+    """태스크 하나가 동시에 끄는 회의 수입니다. **회의 수이지 커넥션 수가 아닙니다** — cycle 은
+    열린 시도를 짧은 쿼리로 열고 닫아 연결을 쥐지 않고, 시간의 대부분은 모델 호출입니다. 그래서
+    상한은 DB 몫이 아니라 게이트웨이가 받는 동시 호출로 정합니다."""
 
     gate: BatchGatePolicy
     """관계를 끈 배포의 게이트입니다(ADR 2026-09-29)."""
@@ -111,10 +117,20 @@ class LiveLanePolicy(BaseModel):
     """분류 호출 하나의 상한입니다. 마감은 호출에만 걸고 쓰기는 끝까지 갑니다.
     처리 지연 목표 p95 15 초는 지표이지 이 값이 아닙니다 — ADR 2026-09-28."""
 
+    attempt_stale_seconds: float = Field(gt=0)
+    """열린 시도가 이보다 오래되면 연 태스크가 죽은 것으로 보고 회수합니다. **한 cycle 의 호출
+    마감(분류·판정·관계)을 다 덮게 둡니다.** cycle 이 이보다 길면 살아 있는 태스크의 시도를 남이
+    회수합니다. 대가는 죽은 태스크의 회의가 이만큼 늦게 이어지는 것입니다."""
+
     relation_timeout_seconds: float = Field(gt=0)
     """한 cycle 의 관계 판정 전체의 상한입니다. 도착 명제마다 판정 호출이 하나라 한 호출보다
     넉넉히 둡니다. 넘으면 끝난 도착의 관계는 남기고, 남은 도착은 다음 cycle 이 잇습니다. 끝난 회의는 색인 작업이
     `relation_catchup_rounds` 번씩 잇고, 한 번마다 이 상한을 씁니다."""
+
+    relation_ledger_seconds: float = Field(gt=0)
+    """관계 단계에서 판정 밖(이력 읽기·쓰기, 판정 기록)에 주는 시간입니다. 판정 상한에 더해 단계
+    전체의 상한이 됩니다. 단계는 취소를 막고 돌아서, 상한이 없으면 답하지 않는 서버를 종료가 끝없이
+    기다립니다. 이력 서버가 느린 배포에서 늘립니다."""
 
     relation_catchup_rounds: int = Field(gt=0)
     """색인 작업이 끝난 회의 하나에 한 주기 동안 관계 단계를 몇 번 돌리나입니다. 한 번에
@@ -187,6 +203,34 @@ class ServerReadRetryPolicy(BaseModel):
     max_attempts: int = Field(gt=0)
     initial_backoff_seconds: float = Field(ge=0)
     max_backoff_seconds: float = Field(ge=0)
+
+
+class TurnLockPolicy(BaseModel):
+    """채팅 하나에서 턴 하나만 돌게 하는 잠금입니다. 잠금은 Valkey 키 하나이고 DB 연결을 쓰지 않습니다."""
+
+    model_config = ConfigDict(frozen=True)
+
+    hold_seconds: float = Field(gt=0)
+    """잠금 한 번의 기한입니다. 늘리지 않으므로 턴 하나가 도는 상한보다 길어야 합니다. 프로세스가
+    죽어 놓지 못한 잠금은 이만큼 뒤에 다음 턴이 가져갑니다."""
+
+    wait_seconds: float = Field(gt=0)
+    """같은 채팅의 앞 턴을 기다리는 상한입니다. 넘으면 이 턴이 실패합니다. server 가 조용한 턴을
+    거두는 시간보다 짧아야 사용자에게 실패가 보입니다."""
+
+    poll_initial_seconds: float = Field(gt=0)
+    poll_max_seconds: float = Field(gt=0)
+    """기다리는 동안 다시 잡아 보는 간격입니다. 처음 값에서 두 배씩 늘려 최대 값에서 멈춥니다."""
+
+    turn_timeout_seconds: float = Field(gt=0)
+    """턴 하나(기다림 포함)의 상한입니다. 잠금 기한을 늘리지 않으므로 기한보다 짧아야 합니다. 넘긴 턴은
+    끊고 error 프레임을 냅니다 — 안 끊으면 기한이 지난 뒤 같은 채팅의 다음 턴과 겹칩니다."""
+
+    @model_validator(mode="after")
+    def _ends_before_hold(self) -> "TurnLockPolicy":
+        if self.turn_timeout_seconds >= self.hold_seconds:
+            raise ValueError("turn_timeout_seconds 는 hold_seconds 보다 짧아야 합니다")
+        return self
 
 
 class ToolsPolicy(BaseModel):

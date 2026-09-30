@@ -115,3 +115,20 @@ async def test_관계마다_같은_번호를_써도_후보_본문이_서로_덮�
     shown = judge.states[0]["후보 명제"]
     assert isinstance(shown, dict)
     assert sorted(map(str, shown.values())) == sorted(query.contents.values())
+
+
+class _Partial(PropositionJudge):
+    """물음 중 첫째 답만 돌려줍니다."""
+
+    async def score(
+        self, state: Mapping[str, JsonValue], questions: Sequence[JudgeQuestion]
+    ) -> Mapping[str, float]:
+        return {questions[0].key: 1.0}
+
+
+async def test_답이_빠진_후보는_관계_없음입니다() -> None:
+    query = _query()
+
+    answers = await JevRelationJudge(_Partial(), threshold=0.3).judge_relations(query)
+
+    assert sum(len(numbers) for numbers in answers.values()) == 1

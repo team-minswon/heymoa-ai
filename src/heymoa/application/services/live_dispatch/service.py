@@ -5,13 +5,16 @@
 「왜 이번 tick 에 안 돌았나」를 파일 셋에서 맞춰야 합니다.
 """
 
+import asyncio
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 
 import anyio
+from anyio.abc import TaskGroup
 
 from heymoa.application.dto.live.dispatch import Attempt, LiveNoteState, LiveProgress
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
@@ -29,12 +32,12 @@ from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.live.source import LiveSource
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
-from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.interfaces.proposal_index import ProposalIndex
 from heymoa.application.interfaces.transcript_units import TranscriptUnits
 from heymoa.application.policies.judgement import JudgementPolicy
 from heymoa.application.policies.live_batching import WaitingTail, select_batch
 from heymoa.application.policies.runtime import BatchGatePolicy, LiveLanePolicy
+from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.live_dispatch.cycle import AttemptExecutor
 from heymoa.application.services.live_dispatch.discovery import (
     DiscoveredNote,
@@ -55,12 +58,13 @@ from heymoa.application.services.live_dispatch.validation import (
 )
 from heymoa.application.services.relations.stage import RelationStage
 from heymoa.application.services.repeated_failures import (
+    FailureStreaks,
     RepeatedFailureLog,
     level_by_transience,
 )
 from heymoa.application.services.task_groups import unwrap_error
 from heymoa.domain.value_objects.live_batching import BatchGate
-from heymoa.domain.value_objects.live_dispatch import LaneStatus, delivery_phase
+from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus, delivery_phase
 
 __all__ = ["LiveDispatchService"]
 
@@ -68,31 +72,48 @@ logger = logging.getLogger(__name__)
 
 _NO_STATE = LiveNoteState(None, None)
 
-_LANE_BLOCKING = (LiveSnapshotStoppedError, LiveAuthError, LiveContractError, ValueError)
+_LANE_BLOCKING = (LiveSnapshotStoppedError, LiveAuthError, LiveContractError)
 """전사를 읽다 만나면 lane 을 세우는 실패입니다. 다시 읽어도 같은 답이 옵니다."""
 
 
-class _FoldedLog:
-    """목록 실패를 처음과 유형이 바뀔 때만 냅니다. 회복(`error=None`)이 접기를 풉니다.
+_QUIET_SECONDS = 60.0
+"""목록 실패가 이만큼 없으면 한 번의 장애가 끝난 것으로 보고 회복 줄을 냅니다. 로그 모양만 정합니다."""
 
-    1초마다 도는 루프라 접지 않으면 하루 86,400줄입니다.
+
+class _FoldedLog:
+    """목록 실패를 장애 하나에 첫 줄·회복 줄 둘로 찍습니다. 접기 규칙은 `FailureStreaks` 가 갖습니다.
+
+    1초마다 도는 루프라 접지 않으면 하루 86,400줄입니다. 서버가 실패와 성공을 번갈아 내는 동안에도
+    같은 장애로 보고 `_QUIET_SECONDS` 동안 실패가 없어야 회복 줄(횟수·지속 시간)을 냅니다.
     """
 
-    def __init__(self) -> None:
-        self._repeated: str | None = None
+    def __init__(self, monotonic: Callable[[], float] = time.monotonic) -> None:
+        self._streaks = FailureStreaks(level_of=level_by_transience, monotonic=monotonic)
 
     def __call__(self, message: str, error: Exception | None) -> None:
         if error is None:
-            self._repeated = None
+            settled = self._streaks.settle(_DISCOVERY, quiet_seconds=_QUIET_SECONDS)
+            if settled is not None:
+                logger.info(
+                    "실시간 discovery 가 회복했습니다: error_type=%s failures=%d seconds=%d",
+                    settled.error_type,
+                    settled.failures,
+                    round(settled.seconds),
+                )
             return
-        error_type = type(error).__name__
-        if self._repeated == error_type:
-            return
-        self._repeated = error_type
-        # retryable 은 격리되고 다음 tick 에 회복됩니다. server 배포 창마다 나는 것을
-        # ERROR 로 두면 배포가 곧 경보입니다 (APP-620).
-        level = logging.WARNING if isinstance(error, LiveRetryableError) else logging.ERROR
-        logger.log(level, "%s: error_type=%s", message, error_type)
+        line = self._streaks.count_failure(_DISCOVERY, error)
+        if line is not None:
+            logger.log(
+                line.level,
+                "%s: error_type=%s %s",
+                message,
+                type(error).__name__,
+                failure_where(error),
+            )
+
+
+_DISCOVERY = "discovery"
+_STATES = "states"
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,14 +121,17 @@ class _Dependencies:
     source: LiveSource
     repository: LiveProgressRepository
     tokenizer: TokenCodec
-    running: SingleFlight
     token_threshold: int
     time_threshold: timedelta
 
 
 class LiveDispatchService:
-    """한 tick 의 순서를 갖습니다 — discovery → 잠그기 전 거르기 → 잠금 → 열린 시도 회수 →
-    전사 읽기 → batch 게이트 → 스냅샷 → 분류 → apply 한 줄입니다."""
+    """한 tick 의 순서를 갖습니다 — discovery → 거르기 → 열린 시도 회수 → 전사 읽기 → batch 게이트 →
+    시도 열기 → 스냅샷 → 분류 → apply 한 줄입니다.
+
+    **회의당 열린 시도 하나가 겹침 막이입니다.** 모델을 부르기 전에 시도를 열고, 이미 열린 시도가
+    있으면 그 회의는 다른 태스크가 처리 중이라 멈춥니다. 열기 전의 읽기(전사·상태)는 겹쳐도 됩니다.
+    """
 
     def __init__(
         self,
@@ -117,7 +141,6 @@ class LiveDispatchService:
         writer: ApplyRequestWriter,
         repository: LiveProgressRepository,
         tokenizer: TokenCodec,
-        running: SingleFlight,
         units: TranscriptUnits,
         index: ProposalIndex,
         *,
@@ -138,7 +161,6 @@ class LiveDispatchService:
             source,
             repository,
             tokenizer,
-            running,
             gate.token_threshold,
             timedelta(seconds=gate.time_threshold_seconds),
         )
@@ -148,6 +170,10 @@ class LiveDispatchService:
         self._new_run_key = run_key_factory
         self._enabled = enabled
         self._lane_limit = lane.delivery_limit
+        self._stale_after = timedelta(seconds=lane.attempt_stale_seconds)
+        # 이 인스턴스가 열고 아직 닫지 못한 시도의 회의별 run key 입니다(결과 불명·도중 취소). 남의 것이
+        # 아니라서 오래되기를 기다리지 않고 다음 tick 에 서버에 되묻습니다.
+        self._left_open: dict[Tsid, Tsid] = {}
         self._limiter = anyio.CapacityLimiter(max_concurrency)
         # 1초마다 도는 루프라 접지 않으면 회의 하나가 하루 86,400줄을 냅니다.
         self._isolated = RepeatedFailureLog(
@@ -157,10 +183,18 @@ class LiveDispatchService:
             monotonic=monotonic,
         )
         self._discovery_log = _FoldedLog()
-        self._repeated_states: str | None = None
+        self._states_log = RepeatedFailureLog(
+            logger,
+            "잠그기 전 상태를 못 읽어 회의마다 잠급니다",
+            level_of=lambda _: logging.WARNING,
+            monotonic=monotonic,
+        )
         # 인스턴스마다 따로 기억합니다. 다른 인스턴스가 그 꼬리를 처리하면 워터마크가
         # 올라 기억과 안 맞고, 그때는 다시 읽습니다.
         self._waiting: dict[Tsid, WaitingTail] = {}
+        self._inflight: set[Tsid] = set()
+        self._finished: list[DispatchNoteReport] = []
+        self._group: TaskGroup | None = None
         self._intake = NoteIntake(source, repository, lane, self._clock)
         self._executor = AttemptExecutor(
             runs,
@@ -184,6 +218,21 @@ class LiveDispatchService:
             return 0
         return len(await self._deps.repository.resume_auth_blocked())
 
+    @asynccontextmanager
+    async def serving(self) -> AsyncIterator[None]:
+        """워커가 사는 동안 cycle 을 받아 둘 자리를 엽니다. 이 안에서는 tick 이 회의를 기다리지 않습니다.
+
+        처리 중인 회의는 다음 tick 이 건너뛰고, 끝난 회의의 보고는 그 뒤 tick 이 돌려줍니다. 자리 밖
+        (재생·테스트)에서는 tick 마다 자리를 열고 닫아 그 tick 의 회의가 끝날 때까지 기다립니다.
+        종료 때 처리 중인 cycle 은 취소되고, 원장 기록은 cycle 의 규칙대로 끝까지 갑니다.
+        """
+        async with anyio.create_task_group() as group:
+            self._group = group
+            try:
+                yield
+            finally:
+                self._group = None
+
     async def tick(self) -> DispatchTickReport:
         if not self._enabled:
             return DispatchTickReport()
@@ -194,78 +243,92 @@ class LiveDispatchService:
         )
         if discovered is None:
             return DispatchTickReport(discovery_blocked=True)
-        candidates = discovered.notes
-        listed = {candidate.note_id for candidate in candidates}
+        listed = {candidate.note_id for candidate in discovered.notes}
         self._waiting = {
             note_id: tail for note_id, tail in self._waiting.items() if note_id in listed
         }
         # 목록을 못 읽은 tick 은 회의가 빠진 것이 아닙니다.
         if discovered.error_type is None:
-            self._isolated.retain(str(candidate.note_id) for candidate in candidates)
-        states = await self._load_states(candidates)
-        reports: list[DispatchNoteReport | None] = [None] * len(candidates)
-        cancelled: list[BaseException] = []
-        try:
-            async with anyio.create_task_group() as group:
-                for index, candidate in enumerate(candidates):
-                    state = None if states is None else states.get(candidate.note_id, _NO_STATE)
-                    group.start_soon(
-                        self._tick_note_isolated, candidate, state, index, reports, cancelled
-                    )
-        except BaseExceptionGroup as group_error:
-            raise unwrap_error(group_error) from None
-        # **task group 이 자식의 취소를 삼킵니다.** 진짜 취소는 위에서 이미 올라갔고, 여기
-        # 남는 것은 모델 호출이 취소된 판입니다 — 그것을 실패로 바꾸지 않는 것이 이 lane 의 약속입니다.
-        if cancelled:
-            raise cancelled[0]
-        return DispatchTickReport(
-            tuple(report for report in reports if report is not None),
-            discovery_error_type=discovered.error_type,
+            self._isolated.retain(str(candidate.note_id) for candidate in discovered.notes)
+            self._left_open = {
+                note_id: run_key
+                for note_id, run_key in self._left_open.items()
+                if note_id in listed
+            }
+        candidates = tuple(
+            candidate for candidate in discovered.notes if candidate.note_id not in self._inflight
         )
+        states = await self._load_states(candidates)
+        if self._group is not None:
+            self._start_notes(self._group, candidates, states)
+        else:
+            try:
+                async with anyio.create_task_group() as group:
+                    self._start_notes(group, candidates, states)
+            except BaseExceptionGroup as group_error:
+                raise unwrap_error(group_error) from None
+        finished, self._finished = self._finished, []
+        return DispatchTickReport(tuple(finished), discovery_error_type=discovered.error_type)
+
+    def _start_notes(
+        self,
+        group: TaskGroup,
+        candidates: tuple[DiscoveredNote, ...],
+        states: dict[Tsid, LiveNoteState] | None,
+    ) -> None:
+        for candidate in candidates:
+            state = None if states is None else states.get(candidate.note_id, _NO_STATE)
+            # 다른 태스크가 처리 중인 회의는 건너뜁니다. 보고도 처리하는 쪽이 냅니다.
+            if state is not None and self._held_elsewhere(state.attempt):
+                continue
+            self._inflight.add(candidate.note_id)
+            group.start_soon(self._tick_note_isolated, candidate, state)
 
     async def _tick_note_isolated(
-        self,
-        candidate: DiscoveredNote,
-        state: LiveNoteState | None,
-        index: int,
-        reports: list[DispatchNoteReport | None],
-        cancelled: list[BaseException],
+        self, candidate: DiscoveredNote, state: LiveNoteState | None
     ) -> None:
         """회의 하나를 끝까지 봅니다. **실패는 여기서 멈춥니다.**
 
         회의마다 task 하나라 뒤쪽 회의가 앞쪽 호출 시간만큼 늦게 시작하지 않습니다.
-        취소는 여기서 삼키지 않고 그대로 올라갑니다(`Exception` 만 잡습니다).
+        바깥의 취소(종료)는 그대로 올라갑니다. 바깥이 취소하지 않았는데 안에서 올라온 취소는 이
+        회의의 오류로 보고합니다 — 올리면 같은 자리의 다른 회의가 함께 끊기고 워커가 조용히 끝납니다.
+        apply 를 보낸 뒤의 취소면 시도를 열어 두어 다음 tick 이 서버에 결과를 되묻습니다.
         """
         timings = DispatchTimings()
+        try:
+            report = await self._tick_note_reported(candidate, state, timings)
+        finally:
+            self._inflight.discard(candidate.note_id)
+        self._finished.append(replace(report, timings=timings))
+
+    async def _tick_note_reported(
+        self, candidate: DiscoveredNote, state: LiveNoteState | None, timings: DispatchTimings
+    ) -> DispatchNoteReport:
         try:
             idle = None if state is None else self._idle_report(candidate, state)
             if idle is not None:
                 report = idle
             else:
-                # **lock 을 잡기 전에 줄을 섭니다.** 안쪽에서 세면 연결을 쥔 채 기다립니다.
                 async with self._limiter:
                     with timings.measure("total_ms", self._monotonic):
-                        async with self._deps.running.claim(str(candidate.note_id)) as claimed:
-                            if claimed:
-                                report = await self._tick_note(candidate, timings)
-                            else:
-                                report = DispatchNoteReport(candidate.note_id, lock_missed=True)
+                        report = await self._tick_note(candidate, timings)
             if report.lane_status is LaneStatus.STOPPED_NOT_FOUND:
                 # lane 을 세운 뒤라, 표식이 있으면 그 행까지 다시 지웁니다 (APP-711).
                 deleted = await self._deleted.purge_if_deleted(candidate.note_id)
                 report = replace(report, note_deleted=deleted)
-            # 한 번 지나갔으면 다음 실패는 다시 냅니다. 남이 잠금을 잡았거나 실패 보고로 끝난
+            # 한 번 지나갔으면 다음 실패는 다시 냅니다. 남이 처리 중이었거나 실패 보고로 끝난
             # tick 은 지나간 것이 아닙니다 — 거기서 풀면 이어진 실패가 60초를 못 채웁니다.
             if not report.lock_missed and report.error_type is None:
                 self._isolated.clear(str(candidate.note_id))
         except anyio.get_cancelled_exc_class() as error:
-            cancelled.append(error)
-            raise
+            if _cancelled_from_outside():
+                raise
+            report = DispatchNoteReport(candidate.note_id, error_type=type(error).__name__)
         except Exception as error:  # noqa: BLE001
             note = str(candidate.note_id)
             self._isolated.record(note, error, note_id=note)
             report = DispatchNoteReport(candidate.note_id, error_type=type(error).__name__)
-        reports[index] = replace(report, timings=timings)
+        return report
 
     async def _load_states(
         self, candidates: tuple[DiscoveredNote, ...]
@@ -279,14 +342,9 @@ class LiveDispatchService:
                 [candidate.note_id for candidate in candidates]
             )
         except Exception as error:  # noqa: BLE001
-            error_type = type(error).__name__
-            if self._repeated_states != error_type:
-                logger.warning(
-                    "잠그기 전 상태를 못 읽어 회의마다 잠급니다: error_type=%s", error_type
-                )
-            self._repeated_states = error_type
+            self._states_log.record(_STATES, error)
             return None
-        self._repeated_states = None
+        self._states_log.clear(_STATES)
         return states
 
     def _idle_report(
@@ -351,19 +409,33 @@ class LiveDispatchService:
                 return checked
             candidate = DiscoveredNote(candidate.note_id, None)
         if state.attempt is not None:
+            if self._held_elsewhere(state.attempt):
+                return self._missed(candidate.note_id, "열린 시도가 있습니다")
             outcome = await self._executor.recover_attempt(state.attempt, timings)
+            if outcome.attempt_status is not AttemptStatus.STARTED:
+                self._left_open.pop(state.attempt.note_id, None)
             return _note_report(state.attempt, None, outcome)
         return await self._start_attempt(
-            candidate, progress or LiveProgress(candidate.note_id, 0, None), timings
+            candidate,
+            progress or LiveProgress(candidate.note_id, 0, None),
+            timings,
+            waiting_due=state.waiting_due,
         )
 
     async def _start_attempt(
-        self, candidate: DiscoveredNote, progress: LiveProgress, timings: DispatchTimings
+        self,
+        candidate: DiscoveredNote,
+        progress: LiveProgress,
+        timings: DispatchTimings,
+        *,
+        waiting_due: bool,
     ) -> DispatchNoteReport:
         note_id = candidate.note_id
         read_new = self._reads_new(candidate, progress)
         self._waiting.pop(note_id, None)
-        taken = await self._take(note_id, progress, timings, read_new=read_new)
+        taken = await self._take(
+            note_id, progress, timings, read_new=read_new, waiting_due=waiting_due
+        )
         if isinstance(taken, DispatchNoteReport):
             return taken
         progress, intake = taken
@@ -405,19 +477,34 @@ class LiveDispatchService:
         )
         minimum = page.segments[-1].sequence if page.segments else attempt.to_sequence
         expected = ExpectedSnapshot(progress.boundary_sequence, minimum)
-        outcome = await self._executor.execute_attempt(attempt, expected, timings)
+        self._left_open[note_id] = attempt.run_key
+        outcome = await self._executor.execute_attempt(
+            attempt, expected, timings, judged=progress.relation_judged
+        )
+        if outcome is None or outcome.attempt_status is not AttemptStatus.STARTED:
+            self._left_open.pop(note_id, None)
+        if outcome is None:
+            return self._missed(note_id, "시도를 먼저 연 태스크가 있습니다")
         return replace(
             _note_report(attempt, selection.gate, outcome),
             delivery=delivery_phase(attempt.delivery_count, self._lane_limit),
         )
 
     async def _take(
-        self, note_id: Tsid, progress: LiveProgress, timings: DispatchTimings, *, read_new: bool
+        self,
+        note_id: Tsid,
+        progress: LiveProgress,
+        timings: DispatchTimings,
+        *,
+        read_new: bool,
+        waiting_due: bool,
     ) -> tuple[LiveProgress, Intake | None] | DispatchNoteReport:
         """이번 tick 에 들 전사를 가져옵니다. 계약 위반이면 lane 을 세웁니다."""
         try:
             with timings.measure("segments_fetch_ms", self._monotonic):
-                intake = await self._intake.take(note_id, progress, read_new=read_new)
+                intake = await self._intake.take(
+                    note_id, progress, read_new=read_new, waiting_due=waiting_due
+                )
             if intake is None:
                 return progress, None
             if not intake.reprocess:
@@ -450,6 +537,23 @@ class LiveDispatchService:
             return await self._block_lane_report(note_id, lane_status_for(error), error)
         return None
 
+    def _held_elsewhere(self, attempt: Attempt | None) -> bool:
+        """다른 태스크가 이 회의의 시도를 열고 처리 중인가입니다. 오래된 열린 시도는 죽은 태스크의 것이고,
+        이 인스턴스가 열어 두고 온 시도는 남의 것이 아닙니다."""
+        return (
+            attempt is not None
+            and self._left_open.get(attempt.note_id) != attempt.run_key
+            and not attempt.is_stale(self._clock(), self._stale_after)
+        )
+
+    @staticmethod
+    def _missed(note_id: Tsid, reason: str) -> DispatchNoteReport:
+        """다른 태스크가 처리 중이라 멈춘 자리입니다. 오류가 아니라 결과입니다."""
+        logger.info(
+            "다른 태스크가 처리 중인 회의라 건너뜁니다: note_id=%s reason=%s", note_id, reason
+        )
+        return DispatchNoteReport(note_id, lock_missed=True)
+
     @staticmethod
     def _is_complete(progress: LiveProgress | None) -> bool:
         return (
@@ -466,6 +570,12 @@ class LiveDispatchService:
 
     async def _block_lane(self, note_id: Tsid, status: LaneStatus, error: BaseException) -> None:
         await self._deps.repository.block_lane(note_id, status=status, failure=type(error).__name__)
+
+
+def _cancelled_from_outside() -> bool:
+    """이 태스크를 바깥(종료·자리 닫기)이 취소했나입니다. 안에서 새어 나온 취소와 가릅니다."""
+    task = asyncio.current_task()
+    return task is not None and task.cancelling() > 0
 
 
 def _discovery_error(

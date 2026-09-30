@@ -29,4 +29,7 @@ class LiveIndexProgress(ABC):
 
     @abstractmethod
     async def mark_indexed(self, note_id: Tsid, processed_at: datetime) -> None:
-        """그 처리 시각까지 넣었다고 표시합니다. 그 사이 새로 처리됐으면 다음에 다시 듭니다."""
+        """그 처리 시각까지 넣었다고 표시합니다. 그 사이 새로 처리됐으면 다음에 다시 듭니다.
+
+        색인 작업은 다 한 뒤에 표시합니다. 이미 그 시각 이후로 표시돼 있으면 그대로 둡니다.
+        """

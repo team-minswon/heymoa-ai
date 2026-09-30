@@ -19,7 +19,7 @@ from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.errors import (
     LiveAuthError,
     LiveContractError,
-    LiveRetryableError,
+    LiveModelRetryableError,
 )
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.interfaces.proposal_index import ShortlistIndex
@@ -86,7 +86,7 @@ class LiveContextClassifier(ContextClassifier):
         except Exception as error:
             failure = translate(error)
             if failure.retryable:
-                raise LiveRetryableError("분류 모델 호출을 다시 시도해야 합니다") from error
+                raise LiveModelRetryableError("분류 모델 호출을 다시 시도해야 합니다") from error
             if failure.kind is FailureKind.PERMISSION_DENIED:
                 raise LiveAuthError("분류 모델 자격 증명이 거부됐습니다") from error
             # 나머지는 이 cycle 만 실패합니다. **잔액 소진도 lane 을 안 세웁니다** —

@@ -1,4 +1,5 @@
 import asyncio
+import time
 from dataclasses import replace
 from datetime import UTC, datetime
 
@@ -411,3 +412,44 @@ def test_뒤의_처리로_닫힌_대기_칸은_지금과_같이_읽습니다(
     )
 
     assert assess_readiness(meeting, closed) is None
+
+
+def test_반영_이력이_길어도_준비_판정은_선형_시간입니다(
+    meeting: MeetingInput, history: AnalysisProgress
+) -> None:
+    """반영 사실마다 읽힌 목록 전체를 다시 훑으면 긴 회의의 폴링마다 제곱 시간이 듭니다."""
+    count = 20_000
+    facts = tuple(AppliedRange(Tsid(1000 + i), 1, 4, ApplyStatus.APPLIED) for i in range(count))
+    source = replace(meeting, read=replace(meeting.read, applies=facts))
+    observed = replace(
+        history,
+        attempts=tuple(
+            AnalysisAttempt(item.run_id, meeting.note_id, 1, 4, AttemptStatus.PROCESSED)
+            for item in facts
+        ),
+    )
+    started = time.perf_counter()
+
+    assert assess_readiness(source, observed) is None
+    assert time.perf_counter() - started < 1.0
+
+
+def test_긴_대기_칸이_뒤의_처리로_덮였는지는_줄마다_처리_목록을_다시_훑지_않습니다(
+    meeting: MeetingInput,
+) -> None:
+    lines = 20_000
+    waiting = AnalysisAttempt(
+        WAITING_RUN, meeting.note_id, 1, lines, AttemptStatus.FAILED, next_attempt_at=NOW
+    )
+    processed = tuple(
+        AnalysisAttempt(Tsid(10_000 + line), meeting.note_id, line, line, AttemptStatus.PROCESSED)
+        for line in range(lines, 0, -1)
+    )
+    source = replace(meeting, read=replace(meeting.read, applies=()))
+    history = AnalysisProgress(LiveProgress(meeting.note_id, 4, 4), (waiting, *processed))
+    started = time.perf_counter()
+
+    failure = assess_readiness(source, history)
+
+    assert failure is not None and failure.code != "NOT_READY", "덮인 대기 칸은 기다리지 않습니다"
+    assert time.perf_counter() - started < 1.0
