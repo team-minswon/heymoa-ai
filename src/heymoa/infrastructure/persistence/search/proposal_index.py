@@ -133,8 +133,8 @@ _MEASURE = text(
 """검색 축을 한 질의로 잽니다.
 
 **색인을 타는 자리가 아닙니다.** 회의 하나의 후보는 100 남짓이라 `note_id` 색인으로
-좁히고 나면 전수 계산이 더 빠릅니다. trgm GIN 과 HNSW 가 값을 하는 것은 회의 **간**
-검색이고, 그것은 `transcripts` tool 의 경로입니다.
+좁히고 나면 전수 계산이 더 빠릅니다. 그래서 `candidate_index` 에는 trgm GIN·HNSW 를 두지
+않습니다(0021). 그 둘이 값을 하는 회의 **간** 검색은 `transcripts` tool 의 경로입니다.
 """
 
 _MEASURE_RELATED = text(
