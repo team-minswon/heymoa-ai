@@ -29,7 +29,7 @@ JUDGED_MEASURES = (
     "오귀속률",
     "종류 오류율",
     "판 혼합률",
-    "권한 밖 노출률",
+    "출처 미표시율",
 )
 """판정자 등급에서 세는 지표입니다. 판정자 검증이 검증됨이 아니면 채택 판단에서 뺍니다."""
 
@@ -88,7 +88,7 @@ def _gate_measures(grades: tuple[GradeRecord, ...]) -> tuple[Measure, ...]:
 
     return (
         gate("판 혼합률", "stale_as_current"),
-        gate("권한 밖 노출률", "outside_scope_undisclosed"),
+        gate("출처 미표시율", "outside_scope_undisclosed"),
     )
 
 
