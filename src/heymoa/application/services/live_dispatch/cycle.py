@@ -16,6 +16,7 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime
+from functools import partial
 
 import anyio
 
@@ -59,6 +60,7 @@ from heymoa.application.services.live_dispatch.validation import (
 )
 from heymoa.application.services.relations.live import build_relation_cycle
 from heymoa.application.services.relations.stage import RelationCounts, RelationStage
+from heymoa.application.services.run_leases import let_go
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus
 
 __all__ = ["AttemptExecutor"]
@@ -140,6 +142,7 @@ class AttemptExecutor:
         opened = self._monotonic()
         if not await self._repository.save_started(attempt):
             return None
+        sent = False
         try:
             snapshot = await self._load_snapshot(attempt, expected, timings)
             classified = await self._screen(
@@ -148,6 +151,7 @@ class AttemptExecutor:
             with timings.measure("payload_prepare_ms", self._monotonic):
                 payload = await self._write_request(snapshot, classified.result)
             with timings.measure("apply_ms", self._monotonic):
+                sent = True
                 result = await self._runs.apply_run(
                     attempt.note_id, run_key=attempt.run_key.to_string(), payload=payload
                 )
@@ -156,6 +160,12 @@ class AttemptExecutor:
             return DispatchExecutionReport(AttemptStatus.STARTED, error_type=_name(error))
         except Exception as error:  # noqa: BLE001 — 사유를 로그에 남기고 다시 듭니다
             return await self._fail(attempt, error)
+        except anyio.get_cancelled_exc_class():
+            # 종료로 끊겼습니다. 서버가 모르는 run 이면 닫아 두어야 다음 프로세스가 stale 을 안 기다립니다.
+            # 보낸 뒤면 결과를 몰라 열어 두고 회수가 서버에 되묻습니다.
+            if not sent:
+                await let_go(partial(self._log.failed, attempt, INTERRUPTED), attempt.run_key)
+            raise
         return await self._settle(attempt, snapshot, classified, result, timings, judged)
 
     async def save_boundary(self, note_id: Tsid, boundary_sequence: int) -> LiveProgress:

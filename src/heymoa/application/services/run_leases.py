@@ -1,4 +1,4 @@
-"""끝난 분석 실행의 임대를 놓는 정리입니다. 회의·프로젝트 분석이 같이 씁니다."""
+"""끝난 실행의 임대를 놓는 정리입니다. 회의·프로젝트 분석과 실시간 시도가 같이 씁니다."""
 
 import logging
 from collections.abc import Awaitable, Callable
@@ -26,7 +26,7 @@ async def let_go(drop: Callable[[], Awaitable[object]], run_id: Tsid) -> None:
             await drop()
         except Exception as error:  # noqa: BLE001
             logger.warning(
-                "끝난 분석 실행의 임대를 못 놓았습니다: run_id=%s error_type=%s %s",
+                "끝난 실행의 임대를 못 놓았습니다: run_id=%s error_type=%s %s",
                 run_id,
                 type(error).__name__,
                 failure_where(error),

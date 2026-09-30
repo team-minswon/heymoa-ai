@@ -254,17 +254,18 @@ async def test_바깥이_취소하지_않은_취소는_그_회의의_오류로_�
     assert report.notes[0].error_type == "CancelledError"
 
 
-async def test_바깥이_취소하지_않은_취소도_시도는_실패로_닫지_않고_열어_둡니다() -> None:
-    """결과를 모르는 채 닫으면 서버에 적용된 run 을 한 번 더 듭니다. 다음 tick 이 서버에 되묻습니다."""
+async def test_보내기_전의_취소는_시도를_닫습니다() -> None:
+    """서버가 모르는 run 이라 닫아도 두 번 반영되지 않습니다. 열어 두면 stale 까지 아무도 못 잇습니다."""
     repository = FakeLiveProgressRepository()
     classifier = _ScriptedClassifier([asyncio.CancelledError()])
 
     await _service(classifier=classifier, repository=repository, run_keys=_RunKeys(RUN)).tick()
 
-    assert repository.find(RUN) == Attempt(RUN, NOTE, 1, 1)
+    assert [item.failure for item in repository.log] == ["INTERRUPTED"]
 
 
-async def test_바깥의_취소는_그대로_올라가고_시도는_열린_채_남습니다() -> None:
+async def test_바깥의_취소는_그대로_올라가고_보내기_전이면_시도를_닫습니다() -> None:
+    """배포 종료입니다. 재기동한 프로세스가 같은 구간을 새 run 으로 바로 잇습니다."""
     repository = FakeLiveProgressRepository()
     blocked = anyio.Event()
 
@@ -280,7 +281,10 @@ async def test_바깥의_취소는_그대로_올라가고_시도는_열린_채_�
     with anyio.move_on_after(0.05) as scope:
         await service.tick()
 
-    assert (scope.cancelled_caught, repository.find(RUN)) == (True, Attempt(RUN, NOTE, 1, 1))
+    assert (scope.cancelled_caught, [item.failure for item in repository.log]) == (
+        True,
+        ["INTERRUPTED"],
+    )
 
 
 @pytest.mark.parametrize(

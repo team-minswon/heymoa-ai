@@ -18,9 +18,11 @@ class _Held(FakeContextClassifier):
     def __init__(self) -> None:
         super().__init__(_result())
         self.release = anyio.Event()
+        self.entered = anyio.Event()
 
     async def classify(self, snapshot: LiveSnapshot, *, run_key: str) -> ClassificationResult:
         self.calls.append((snapshot, run_key))
+        self.entered.set()
         await self.release.wait()
         return self.result
 
@@ -77,3 +79,37 @@ async def test_안에서_새어_나온_취소는_자리를_닫지_않습니다()
             report = await service.tick()
 
     assert [note.error_type for note in report.notes] == ["CancelledError"]
+
+
+class _HeldApply(_ScriptedRuns):
+    """apply 요청을 보낸 뒤 응답이 오지 않습니다."""
+
+    def __init__(self) -> None:
+        super().__init__(snapshots=[_snapshot()])
+        self.sent = anyio.Event()
+
+    async def apply_run(self, note_id: Tsid, *, run_key: str, payload: bytes) -> ApplyResult:
+        self.sent.set()
+        await anyio.sleep_forever()
+        raise AssertionError
+
+
+async def _stop_while(service: LiveDispatchService, blocked: anyio.Event) -> None:
+    """cycle 이 `blocked` 에 선 동안 워커를 멈춥니다(배포 종료)."""
+    with anyio.fail_after(5):
+        with anyio.CancelScope() as worker:
+            async with service.serving():
+                await service.tick()
+                await blocked.wait()
+                worker.cancel()
+
+
+async def test_보낸_뒤에_멈추면_결과를_모르니_시도를_열어_둡니다() -> None:
+    """서버가 이미 반영했을 수 있습니다. 닫고 새 run 으로 다시 들면 두 번 반영됩니다."""
+    runs = _HeldApply()
+    repository = FakeLiveProgressRepository()
+    service = _service(runs=runs, repository=repository)
+
+    await _stop_while(service, runs.sent)
+
+    assert [a.status for a in repository.log] == [AttemptStatus.STARTED]
