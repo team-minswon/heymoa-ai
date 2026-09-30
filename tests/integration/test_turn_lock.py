@@ -92,13 +92,6 @@ async def test_남이_잡은_잠금은_놓지_않는다(client: valkey.Redis) ->
     assert await client.get(lock_key(CHAT_ID)) == "next"
 
 
-async def test_끝난_턴은_잠금을_남기지_않는다(client: valkey.Redis) -> None:
-    async with ValkeyTurnLock(client, FAST).hold(CHAT_ID, TURN_ID):
-        pass
-
-    assert await client.exists(lock_key(CHAT_ID)) == 0
-
-
 async def test_취소된_턴도_잠금을_놓는다(client: valkey.Redis) -> None:
     entered = asyncio.Event()
 

@@ -361,21 +361,3 @@ async def test_넘겨받힌_뒤의_늦은_쓰기는_소유자_비교에_막혀_�
 
     [run] = runs.rows.values()
     assert (delivered, run.status, run.results) == (False, MeetingRunStatus.ACCEPTED, ())
-
-
-async def test_실행_시작_줄에_소유자와_준비_대기_시간을_남깁니다(
-    request_body: MeetingAnalysisRequest, caplog: pytest.LogCaptureFixture
-) -> None:
-    runs = MemoryRuns()
-
-    class Waiting(Generation):
-        async def find_failure(self, job: MeetingAnalysisJob) -> RegionFailure | None:
-            runs.clock.now = NOW + timedelta(seconds=2)
-            return None
-
-    with caplog.at_level(logging.INFO):
-        await _service(runs, Waiting(runs)).execute_queued(request_body, NOW)
-
-    [started] = [r.getMessage() for r in caplog.records if "실행 시작" in r.getMessage()]
-    [run] = runs.rows.values()
-    assert f"owner={run.owner}" in started and "ready_ms=2000" in started

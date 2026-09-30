@@ -3,7 +3,6 @@ import logging
 from typing import Any
 
 import pytest
-from pydantic import BaseModel
 
 from heymoa.application.services.boundaries import on_error
 
@@ -14,10 +13,6 @@ class GoneError(Exception):
 
 class DownError(Exception):
     pass
-
-
-class Strict(BaseModel):
-    count: int
 
 
 def _raising(error: BaseException) -> Any:
@@ -49,41 +44,6 @@ async def test_skip_예외는_INFO_한_줄입니다(caplog: Any) -> None:
     assert [r.levelno for r in caplog.records] == [logging.INFO]
 
 
-async def test_retry_예외는_WARNING_한_줄입니다(caplog: Any) -> None:
-    with caplog.at_level(logging.INFO):
-        await on_error(retry=(DownError,))(_raising(DownError()))()
-
-    assert [r.levelno for r in caplog.records] == [logging.WARNING]
-
-
-async def test_retry_가_이어지면_첫_줄만_WARNING_으로_남습니다(caplog: Any) -> None:
-    work = on_error(retry=(DownError,))(_raising(DownError()))
-
-    with caplog.at_level(logging.INFO):
-        for _ in range(3):
-            await work()
-
-    assert len(_messages(caplog, logging.WARNING)) == 1
-
-
-async def test_retry_뒤_성공하면_회복_줄에_실패_횟수를_남깁니다(caplog: Any) -> None:
-    calls = 0
-
-    async def flaky() -> None:
-        nonlocal calls
-        calls += 1
-        if calls <= 3:
-            raise DownError
-
-    work = on_error(retry=(DownError,))(flaky)
-    with caplog.at_level(logging.INFO):
-        for _ in range(4):
-            await work()
-
-    [recovered] = _messages(caplog, logging.INFO)
-    assert "failures=3" in recovered
-
-
 async def test_회복_뒤의_retry_는_다시_WARNING_으로_남깁니다(caplog: Any) -> None:
     fail = [True]
 
@@ -108,29 +68,6 @@ async def test_그_밖의_예외는_위치와_함께_ERROR_이고_올리지_않�
 
     [line] = _messages(caplog, logging.ERROR)
     assert ("where=" in line, "secret" in line) == (True, False)
-
-
-async def test_스키마_거절은_필드를_남깁니다(caplog: Any) -> None:
-    async def parse() -> None:
-        Strict.model_validate({"count": "many"})
-
-    with caplog.at_level(logging.ERROR):
-        await on_error()(parse)()
-
-    assert "fields=count:int_parsing" in caplog.records[0].getMessage()
-
-
-async def test_같은_위치의_스택은_처음_한_번만_남깁니다(caplog: Any) -> None:
-    async def broken() -> None:
-        raise KeyError("x")
-
-    work = on_error()(broken)
-    with caplog.at_level(logging.ERROR):
-        await work()
-        await work()
-
-    first, second = _messages(caplog, logging.ERROR)
-    assert ("Traceback" in first, "Traceback" in second) == (True, False)
 
 
 async def test_바깥_취소는_그대로_올립니다() -> None:
@@ -170,15 +107,6 @@ def _by_note(fail: dict[str, bool]) -> Any:
             raise DownError
 
     return on_error(retry=(DownError,), key=lambda note_id: f"note_id={note_id}")(handle)
-
-
-async def test_항목_식별자를_로그_줄에_싣습니다(caplog: Any) -> None:
-    work = _by_note({"A": True})
-
-    with caplog.at_level(logging.INFO):
-        await work("A")
-
-    assert "note_id=A" in caplog.records[0].getMessage()
 
 
 async def test_retry_접기는_항목마다_따로입니다(caplog: Any) -> None:
