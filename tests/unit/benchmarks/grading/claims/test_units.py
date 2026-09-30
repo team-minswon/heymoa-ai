@@ -77,3 +77,28 @@ def test_프로젝트_관계는_허용_방향을_어기면_판정자에게_보�
     row = {"ok": True, "relations": [relation], "task_changes": [], "dropped": []}
     (unit,) = project_relation_units(row, PRICE)
     assert unit.rejected_by
+
+
+_SCOPE = "# 이 질문의 범위\n\n### [N1] 결제 회의\n## 요약\n결제를 바꿉니다\n\n### [N2] 배포 회의\n## 요약\n금요일 배포"
+_HITS = "- [N1] [00:10] 결제는 카드만 받습니다\n- [N2] [00:20] 배포는 금요일입니다"
+
+
+def _chat_evidence(*contexts: str) -> list[str]:
+    (unit,) = chat_statements({"turns": [{"answer": "답", "contexts": list(contexts)}]}, CHAT)
+    return [piece.text for piece in unit.evidence]
+
+
+def test_채팅_범위_블록은_회의록_번호표마다_근거_조각이다() -> None:
+    assert [text.splitlines()[0] for text in _chat_evidence(_SCOPE)] == [
+        "# 이 질문의 범위",
+        "### [N1] 결제 회의",
+        "### [N2] 배포 회의",
+    ]
+
+
+def test_채팅_검색_결과는_번호표_줄마다_근거_조각이다() -> None:
+    assert len(_chat_evidence(_HITS)) == 2
+
+
+def test_번호표가_없는_근거는_한_조각_그대로다() -> None:
+    assert _chat_evidence("회의록을 찾지 못했습니다") == ["회의록을 찾지 못했습니다"]
