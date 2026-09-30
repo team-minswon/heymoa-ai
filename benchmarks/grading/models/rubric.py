@@ -78,6 +78,9 @@ class Rubric(BaseModel):
 
     not_executed_reason: str = ""
 
+    quality_checks: bool = True
+    """판정자에게 안전·schema·내용 보존·humanize-korean 칸을 내라고 싣나입니다. 후보 판정(`live-batch`)이 씁니다."""
+
     _five = field_validator("grades")(_require_five)
 
     @field_validator("gates")

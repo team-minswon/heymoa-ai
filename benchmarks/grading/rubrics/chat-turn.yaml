@@ -16,3 +16,4 @@ missing:
   - 턴이 실패해 답이 없음
   - 판정자 입력이 판정자 모델 문맥을 넘음
 executed: true
+quality_checks: false # 채팅 답은 자유 글이고 후처리가 없어 안전·schema·내용 보존 칸이 뜻이 없습니다
