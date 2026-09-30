@@ -18,7 +18,6 @@ from pathlib import Path
 
 from benchmarks.grading.edges.edges import Edge, adopt, read_candidates
 from benchmarks.grading.edges.grading import (
-    Grader,
     GradeStore,
     grade_all,
     render_edge_system,
@@ -27,6 +26,7 @@ from benchmarks.grading.edges.grading import (
 from benchmarks.grading.edges.injections import inject
 from benchmarks.grading.edges.summary import tally, validity
 from benchmarks.grading.models.codex import CodexJudge, run_codex
+from benchmarks.grading.models.judge import Grader
 from benchmarks.grading.models.rubric import load_rubric, load_scale
 from heymoa.application.policies.relations import RelationPolicy
 from heymoa.infrastructure.policies.loading import load_policies

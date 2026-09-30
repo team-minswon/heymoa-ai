@@ -5,6 +5,7 @@
 """
 
 from dataclasses import dataclass
+from typing import Protocol
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -12,7 +13,15 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from benchmarks.grading.models.client import ask_judge
 from benchmarks.grading.models.rubric import FixTag, GateAnswer, Judgment, Rubric, Scale
 
-__all__ = ["Judge", "JudgeError", "Subject", "render_grades", "render_subject", "render_system"]
+__all__ = [
+    "Grader",
+    "Judge",
+    "JudgeError",
+    "Subject",
+    "render_grades",
+    "render_subject",
+    "render_system",
+]
 
 
 class JudgeError(RuntimeError):
@@ -29,6 +38,12 @@ class Subject:
 
     output: str
     """판정할 산출입니다."""
+
+
+class Grader(Protocol):
+    """판정 단위 하나에 등급을 매기는 판정자입니다. `Judge`·`CodexJudge` 가 이 모양입니다."""
+
+    async def grade(self, subject: Subject) -> Judgment: ...
 
 
 class Judge:

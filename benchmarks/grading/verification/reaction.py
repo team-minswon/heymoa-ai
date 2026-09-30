@@ -13,7 +13,7 @@ from benchmarks.budget.meter import Meter
 from benchmarks.experiment.definition import Workflow
 from benchmarks.experiment.recording import Row
 from benchmarks.grading.grades import GradeRecord
-from benchmarks.grading.models.judge import Judge
+from benchmarks.grading.models.judge import Grader
 from benchmarks.grading.run import Graded
 from benchmarks.grading.verification.injections import FailureInjection, Transcript
 from benchmarks.grading.verification.noise import (
@@ -117,7 +117,7 @@ _TRANSCRIPT_OF: dict[Workflow, Callable[[Any], Transcript]] = {
 
 async def check_injection(
     graded: Graded,
-    judge: Judge,
+    judge: Grader,
     meter: Meter,
     injection: FailureInjection,
     baseline: ReactionBaseline,
