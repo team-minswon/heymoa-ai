@@ -10,7 +10,7 @@ pytest 게이트·데이터셋 실행 스크립트·실험이 **같은 함수**�
 import logging
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Self
 
 import httpx
@@ -39,6 +39,7 @@ from heymoa.application.dto.turn_events import (
 from heymoa.application.interfaces.agent import AgentSession
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.value_objects.approval import ApprovalDecision
+from heymoa.infrastructure.agent.chatbot.citation_marks import cited_answer
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner, build_chat_runner
 from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.llm.prompts import PromptSource
@@ -61,6 +62,8 @@ class TurnRun:
     """한 턴의 실제 결과입니다. 평가가 이걸 봅니다."""
 
     answer: str
+    """사용자에게 흘린 답입니다. 인용 표식을 걷어낸 본문입니다."""
+
     tools: list[str]
     results: list[tuple[str, str, str]]
     """(도구 이름, status, summary) — 검색이 진짜 hit를 냈는지 봅니다."""
@@ -91,6 +94,9 @@ class TurnRun:
     requests: list[ServedRequest] = field(default_factory=list)
     """이 턴에 서버·provider 대역이 받은 요청을 받은 순서대로 담습니다. 규칙 층이 읽습니다."""
 
+    cited_answer: str = ""
+    """checkpoint 에 남은 표식 있는 전문입니다. 주장 판정이 인용을 볼 때 이것을 읽습니다."""
+
 
 async def run_case(
     case: ChatCase,
@@ -111,6 +117,8 @@ async def run_case(
     captured: dict[str, None] = {}
     # 두 대역이 받은 요청을 한 줄로 모읍니다. 턴마다 그 턴에 더해진 만큼만 잘라 싣습니다.
     requests: list[ServedRequest] = []
+    # 표식 있는 전문은 checkpoint 에만 남습니다. 턴마다 거기서 꺼냅니다.
+    saver = InMemorySaver()
     client = httpx.AsyncClient(
         transport=context_transport(
             case, requests, line_interval_ms=settings.note_line_interval_ms
@@ -126,14 +134,14 @@ async def run_case(
         search=FakeSearch(case.search_hits, min_term_chars=settings.search_min_term_chars),
         provider=provider_transport(case, requests),
         external_writes=RuntimeSettings().external_writes_enabled,
-        checkpointer=InMemorySaver(),
+        checkpointer=saver,
         tracing=lambda: [*callbacks(), EvidenceCallback(_capture_into(captured))],
     )
     try:
         with _collect_metric_rows() as rows:
             return [
                 await _run_turn(
-                    runner, case, turn.user, captured, rows, settings.max_approvals, requests
+                    runner, saver, case, turn.user, captured, rows, settings.max_approvals, requests
                 )
                 for turn in case.turns
             ]
@@ -168,6 +176,7 @@ def _collect_metric_rows() -> Iterator[MetricRows]:
 
 async def _run_turn(
     runner: LangGraphAgentRunner,
+    saver: InMemorySaver,
     case: ChatCase,
     message: str,
     captured: dict[str, None],
@@ -177,11 +186,21 @@ async def _run_turn(
 ) -> TurnRun:
     served_before = len(requests)
     credentials = ToolCredentials(dict.fromkeys(case.integrations, EVAL_TOKEN))
-    async with runner.session(_case_turn(case, message), credentials) as session:
+    turn = _case_turn(case, message)
+    async with runner.session(turn, credentials) as session:
         events = await _stream(session, case, max_approvals)
     # 컨텍스트는 매 턴 다시 읽히고 이전 턴 도구 결과는 히스토리로 남습니다. 그래서 턴 i의
     # 근거는 턴 i까지 누적된 캡처입니다. 그 시점 스냅숏을 넣습니다 (이후 턴 캡처가 안 섞이게).
-    return _to_turn_run(events, list(captured), rows.last(), requests[served_before:])
+    run = _to_turn_run(events, list(captured), rows.last(), requests[served_before:])
+    return replace(run, cited_answer=await _cited_answer(saver, turn.chat_id))
+
+
+async def _cited_answer(saver: InMemorySaver, chat_id: str) -> str:
+    """이 턴 오케스트레이터 답의 표식 있는 전문입니다. checkpoint 가 없으면 빈 문자열입니다."""
+    saved = await saver.aget_tuple({"configurable": {"thread_id": chat_id}})
+    if saved is None:
+        return ""
+    return cited_answer(saved.checkpoint["channel_values"].get("messages", []))
 
 
 def _case_turn(case: ChatCase, message: str) -> ChatTurn:

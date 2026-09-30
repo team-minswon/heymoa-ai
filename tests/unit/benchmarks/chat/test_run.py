@@ -20,7 +20,7 @@ from benchmarks.settings import DEFAULT_SETTINGS, load_settings
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.paths import DATASETS
-from tests.unit.benchmarks.gateway import SseGateway
+from tests.unit.benchmarks.gateway import SseGateway, StructuredGateway
 
 CASE = load_cases(DATASETS / "samples" / "chatbot-golden-11")["note-refuses-absent"]
 POLICIES = load_policies()
@@ -86,3 +86,21 @@ async def test_채팅_실행이_끝나면_지표_로거_레벨을_되돌린다(t
         Mode.RECORD, FileCassette(tmp_path), SseGateway(), Meter("chat", 1, budget=None)
     )
     assert logger.level == before
+
+
+CITED = "맡기로 했습니다[N1]."
+
+
+async def test_턴_기록에_표식_있는_전문이_실린다(tmp_path: Path) -> None:
+    """화면 답은 표식을 걷었으므로, 주장 판정이 인용을 보려면 checkpoint 의 전문이 따로 필요합니다."""
+    runs = await _run_chat(
+        Mode.RECORD, FileCassette(tmp_path), StructuredGateway(CITED), Meter("chat", 1, budget=None)
+    )
+    assert "[N1]" in runs[0].cited_answer
+
+
+async def test_턴_기록의_화면_답에는_표식이_없다(tmp_path: Path) -> None:
+    runs = await _run_chat(
+        Mode.RECORD, FileCassette(tmp_path), StructuredGateway(CITED), Meter("chat", 1, budget=None)
+    )
+    assert "[N1]" not in runs[0].answer
