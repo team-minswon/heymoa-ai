@@ -1,0 +1,143 @@
+import asyncio
+import logging
+from typing import Any
+
+import pytest
+
+from heymoa.application.services.boundaries import on_error
+
+
+class GoneError(Exception):
+    pass
+
+
+class DownError(Exception):
+    pass
+
+
+def _raising(error: BaseException) -> Any:
+    async def work() -> None:
+        raise error
+
+    return work
+
+
+async def _ok() -> None:
+    return None
+
+
+def _messages(caplog: Any, level: int) -> list[str]:
+    return [record.getMessage() for record in caplog.records if record.levelno == level]
+
+
+async def test_성공하면_아무것도_남기지_않습니다(caplog: Any) -> None:
+    with caplog.at_level(logging.DEBUG):
+        await on_error()(_ok)()
+
+    assert caplog.records == []
+
+
+async def test_skip_예외는_INFO_한_줄입니다(caplog: Any) -> None:
+    with caplog.at_level(logging.INFO):
+        await on_error(skip=(GoneError,))(_raising(GoneError()))()
+
+    assert [r.levelno for r in caplog.records] == [logging.INFO]
+
+
+async def test_회복_뒤의_retry_는_다시_WARNING_으로_남깁니다(caplog: Any) -> None:
+    fail = [True]
+
+    async def flaky() -> None:
+        if fail[0]:
+            raise DownError
+
+    work = on_error(retry=(DownError,))(flaky)
+    with caplog.at_level(logging.INFO):
+        await work()
+        fail[0] = False
+        await work()
+        fail[0] = True
+        await work()
+
+    assert len(_messages(caplog, logging.WARNING)) == 2
+
+
+async def test_그_밖의_예외는_위치와_함께_ERROR_이고_올리지_않습니다(caplog: Any) -> None:
+    with caplog.at_level(logging.INFO):
+        await on_error(retry=(DownError,))(_raising(RuntimeError("secret")))()
+
+    [line] = _messages(caplog, logging.ERROR)
+    assert ("where=" in line, "secret" in line) == (True, False)
+
+
+async def test_바깥_취소는_그대로_올립니다() -> None:
+    started = asyncio.Event()
+
+    async def wait() -> None:
+        started.set()
+        await asyncio.sleep(60)
+
+    task = asyncio.create_task(on_error()(wait)())
+    await started.wait()
+    task.cancel()
+
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+
+async def test_바깥이_아닌_취소는_그_항목의_실패입니다(caplog: Any) -> None:
+    async def inner() -> None:
+        await asyncio.sleep(60)
+
+    async def awaits_cancelled() -> None:
+        child = asyncio.create_task(inner())
+        await asyncio.sleep(0)
+        child.cancel()
+        await child
+
+    with caplog.at_level(logging.ERROR):
+        await on_error()(awaits_cancelled)()
+
+    assert [r.levelno for r in caplog.records] == [logging.ERROR]
+
+
+def _by_note(fail: dict[str, bool]) -> Any:
+    async def handle(note_id: str) -> None:
+        if fail[note_id]:
+            raise DownError
+
+    return on_error(retry=(DownError,), key=lambda note_id: f"note_id={note_id}")(handle)
+
+
+async def test_retry_접기는_항목마다_따로입니다(caplog: Any) -> None:
+    work = _by_note({"A": True, "B": True})
+
+    with caplog.at_level(logging.INFO):
+        for note in ("A", "B", "A", "B"):
+            await work(note)
+
+    assert len(_messages(caplog, logging.WARNING)) == 2
+
+
+async def test_회복_줄은_그_항목의_실패_횟수입니다(caplog: Any) -> None:
+    fail = {"A": True, "B": True}
+    work = _by_note(fail)
+
+    with caplog.at_level(logging.INFO):
+        for note in ("A", "B", "A"):
+            await work(note)
+        fail["A"] = False
+        await work("A")
+
+    [recovered] = _messages(caplog, logging.INFO)
+    assert ("note_id=A" in recovered, "failures=2" in recovered) == (True, True)
+
+
+async def test_그_밖의_실패_줄에도_항목_식별자가_있습니다(caplog: Any) -> None:
+    async def handle(note_id: str) -> None:
+        raise RuntimeError
+
+    with caplog.at_level(logging.ERROR):
+        await on_error(key=lambda note_id: f"note_id={note_id}")(handle)("A")
+
+    assert "note_id=A" in caplog.records[0].getMessage()

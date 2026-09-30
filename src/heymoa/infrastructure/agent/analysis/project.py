@@ -14,6 +14,7 @@ from heymoa.application.policies.project_analysis import (
     ProjectAnalysisPolicy,
     require_input_budget,
 )
+from heymoa.application.services.failure_sites import failure_where
 from heymoa.infrastructure.agent.analysis.project_summary_output import (
     ApprovedOnlySummaryOutput,
     SummaryOutput,
@@ -80,11 +81,12 @@ class LangChainProjectGenerator:
                 raise
             except Exception as error:
                 logger.warning(
-                    "프로젝트 분석 생성 실패: run_id=%s purpose=%s error_type=%s reason=%s",
+                    "프로젝트 분석 생성 실패: run_id=%s purpose=%s error_type=%s reason=%s %s",
                     run_id,
                     _PURPOSE.value,
                     type(error).__name__,
                     _reason(error),
+                    failure_where(error),
                 )
                 metrics.outcome = ERROR
                 raise

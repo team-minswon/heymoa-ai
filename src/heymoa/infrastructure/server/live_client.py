@@ -51,7 +51,6 @@ _READ_ERROR_CODES: ErrorCodes = {
 }
 _APPLY_ERROR_CODES: ErrorCodes = {
     **_READ_ERROR_CODES,
-    404: frozenset({"NOTE_NOT_FOUND"}),
     # 같은 runId 를 다른 노트로 부른 것입니다. lane 을 세우는 것은 같지만, **여기 없으면
     # 진단이 "계약과 다릅니다" 로 나갑니다** — 계약에 있는 코드라서, 보는 사람이 없는
     # 서버 위반을 찾으러 갑니다.
@@ -192,6 +191,10 @@ class HttpLiveClient(LiveSource, LiveRuns):
             raise LiveContractError(failure_message(path, error)) from error
         except httpx.HTTPError as error:
             raise LiveUnknownApplyResultError(failure_message(path, error)) from error
+        # snapshot 과 적용 사이에 노트가 지워질 수 있습니다. 전사 읽기와 같은 신호로 lane 을 멈춥니다.
+        if response.status_code == 404:
+            require_error_code(response, path, "NOTE_NOT_FOUND")
+            raise LiveSnapshotStoppedError(f"{path}: note를 찾을 수 없습니다")
         terminal = terminal_result(response, path)
         if terminal is not None:
             return terminal

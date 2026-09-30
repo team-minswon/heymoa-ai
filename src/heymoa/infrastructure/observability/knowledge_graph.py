@@ -17,6 +17,7 @@ from opentelemetry.metrics import Meter
 from heymoa.application.dto.knowledge_graph import GraphTraversal, TraversalResult
 from heymoa.application.dto.project_knowledge import KnowledgeReader, KnowledgeReadError
 from heymoa.application.interfaces.knowledge_graph import GraphTraverser
+from heymoa.application.services.failure_sites import failure_where
 
 __all__ = ["MeasuredGraphTraverser", "TraversalObserver", "TraversalRecorder"]
 
@@ -115,4 +116,8 @@ class MeasuredGraphTraverser:
             try:
                 self._recorder.record(outcome, result, error_type, elapsed_ms)
             except Exception as error:
-                logger.debug("승인 지식 탐색 관측 실패: error_type=%s", type(error).__name__)
+                logger.debug(
+                    "승인 지식 탐색 관측 실패: error_type=%s %s",
+                    type(error).__name__,
+                    failure_where(error),
+                )

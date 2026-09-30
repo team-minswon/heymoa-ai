@@ -50,13 +50,13 @@ async def test_snapshot_invariant는_contract_error로_번역하고_model을_호
 
 
 @pytest.mark.asyncio
-async def test_parser_error는_retryable_error로_번역한다() -> None:
+async def test_parser_error는_모델_retryable_error로_번역한다() -> None:
     error = OutputParserException("invalid structured output")
 
     with pytest.raises(Exception) as caught:
         await _classifier(FailingModel(error)).classify(_snapshot(), run_key="attempt_1")
 
-    assert type(caught.value).__name__ == "LiveRetryableError"
+    assert type(caught.value).__name__ == "LiveModelRetryableError"
     assert caught.value.__cause__ is error
 
 
@@ -72,7 +72,7 @@ async def test_parser_error는_retryable_error로_번역한다() -> None:
         lambda: _status_error(500),
     ],
 )
-async def test_provider_transient_failure는_retryable_error로_번역한다(
+async def test_provider_transient_failure는_모델_retryable_error로_번역한다(
     make_error: Callable[[], Exception],
 ) -> None:
     error = make_error()
@@ -80,7 +80,7 @@ async def test_provider_transient_failure는_retryable_error로_번역한다(
     with pytest.raises(Exception) as caught:
         await _classifier(FailingModel(error)).classify(_snapshot(), run_key="attempt_1")
 
-    assert type(caught.value).__name__ == "LiveRetryableError"
+    assert type(caught.value).__name__ == "LiveModelRetryableError"
     assert caught.value.__cause__ is error
 
 

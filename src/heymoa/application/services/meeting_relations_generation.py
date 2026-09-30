@@ -25,6 +25,7 @@ from heymoa.application.interfaces.meeting_analysis import (
     ProjectRelationGenerator,
     ProjectRelationTargets,
 )
+from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.meeting_assignments import (
     AssignmentScreening,
     screen_assignments,
@@ -104,10 +105,11 @@ async def _generate_project_relations(
 
 def _report_optional_failure(job: MeetingAnalysisJob, stage: str, error: Exception) -> None:
     logger.warning(
-        "회의 선택 분석 실패: run_id=%s stage=%s exception_type=%s",
+        "회의 선택 분석 실패: run_id=%s stage=%s exception_type=%s %s",
         job.run_id,
         stage,
         type(error).__name__,
+        failure_where(error),
     )
 
 

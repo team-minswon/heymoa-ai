@@ -16,6 +16,7 @@ from heymoa.infrastructure import container
 from heymoa.infrastructure.config.settings import ObservabilitySettings, RuntimeSettings
 from heymoa.infrastructure.llm import drift
 from heymoa.infrastructure.llm.prompts import ProductionPrompts, PromptSource
+from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
 from heymoa.infrastructure.policies.loading import load_policies
 
 POLICIES = load_policies()
@@ -126,12 +127,12 @@ def test_실시간_context를_끄면_worker_factory도_안_부른다() -> None:
         calls += 1
         raise AssertionError("꺼져 있으면 안 부릅니다")
 
-    assert container._start_live_dispatch(RuntimeSettings(), factory) is None
+    assert container._start_live_dispatch(RuntimeSettings(), factory, "live-dispatch") is None
 
 
 async def test_실시간_context를_켜면_worker를_background로_띄운다() -> None:
     task = container._start_live_dispatch(
-        RuntimeSettings(LIVE_CONTEXT_ENABLED=True), lambda: cast(Any, _Worker())
+        RuntimeSettings(LIVE_CONTEXT_ENABLED=True), lambda: cast(Any, _Worker()), "live-dispatch"
     )
 
     assert task is not None
@@ -145,7 +146,6 @@ async def test_꺼질_때_채팅_턴이_없어도_처리_중인_회의_분석을
     from tests.unit.infrastructure.test_analysis_queue_consumer import (
         FakeSqs,
         Handler,
-        Lock,
         _body,
         _until,
     )
@@ -153,7 +153,11 @@ async def test_꺼질_때_채팅_턴이_없어도_처리_중인_회의_분석을
     client = FakeSqs(_body("a"))
     handler = Handler()
     consumer = AnalysisQueueConsumer(
-        client, "heymoa-meeting-analysis", handler, LimitedSingleFlight(Lock(), 3)
+        client,
+        "heymoa-meeting-analysis",
+        handler,
+        LimitedSingleFlight(3),
+        observer=QueueConsumerObserver(),
     )
     analysis = asyncio.create_task(consumer.run())
     other = asyncio.create_task(_Worker().run())
@@ -176,13 +180,16 @@ async def test_분석_소비자가_먼저_끝난_뒤에도_나머지를_끄고_�
     from tests.unit.infrastructure.test_analysis_queue_consumer import (
         FakeSqs,
         Handler,
-        Lock,
         _until,
     )
 
     client = FakeSqs()
     consumer = AnalysisQueueConsumer(
-        client, "heymoa-meeting-analysis", Handler(), LimitedSingleFlight(Lock(), 3)
+        client,
+        "heymoa-meeting-analysis",
+        Handler(),
+        LimitedSingleFlight(3),
+        observer=QueueConsumerObserver(),
     )
     analysis = asyncio.create_task(consumer.run())
     other = asyncio.create_task(_Worker().run())

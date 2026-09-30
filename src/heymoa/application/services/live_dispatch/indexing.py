@@ -7,7 +7,7 @@ cycle 은 머리에서 스냅숏 명제를 넣는 것까지만 합니다. 임베
 관계 단계가 켜져 있으면 끝난 회의의 남은 관계 도착도 여기서 묻습니다. 관계는 성공한 cycle 안에서만
 돌아서, 마지막 cycle 이 상한에 밀려 넘긴 도착과 마지막 cycle 에서 선 명제는 이을 cycle 이 없습니다.
 다 물은 뒤에야 표시하므로 못 물은 도착은 다음 주기가 잇습니다. 마지막 cycle 의 관계 단계와 같은
-명제를 두 번 묻지 않도록 cycle 과 같은 회의별 잠금을 잡습니다.
+명제를 두 번 묻지 않도록 cycle 은 관계까지 마친 뒤 시도를 닫고, 색인 작업은 다 한 뒤에 표시합니다.
 """
 
 import time
@@ -26,7 +26,6 @@ from heymoa.application.interfaces.live.errors import (
 )
 from heymoa.application.interfaces.live.indexing import LiveIndexProgress, UnindexedNote
 from heymoa.application.interfaces.live.runs import LiveRuns
-from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.interfaces.proposal_index import ProposalIndex
 from heymoa.application.policies.runtime import LiveLanePolicy
 from heymoa.application.services.relations.live import build_relation_cycle
@@ -77,7 +76,6 @@ class LiveIndexService:
         progress: LiveIndexProgress,
         index: ProposalIndex,
         *,
-        running: SingleFlight,
         lane: LiveLanePolicy,
         deleted_notes: DeletedNotes,
         relations: RelationStage | None = None,
@@ -86,7 +84,6 @@ class LiveIndexService:
         self._runs = runs
         self._progress = progress
         self._index = index
-        self._running = running
         self._lane = lane
         self._deleted = deleted_notes
         self._relations = relations
@@ -141,8 +138,6 @@ class LiveIndexService:
             except Exception as error:  # noqa: BLE001 — 표시를 안 했으니 다음 주기가 다시 듭니다
                 failures.append(IndexFailure("index", type(error).__name__, note.note_id))
             else:
-                if counts is None:
-                    continue
                 relations.append(counts)
                 if not counts.deferred:
                     indexed += 1
@@ -168,25 +163,23 @@ class LiveIndexService:
             failures.append(IndexFailure("index", type(drop_error).__name__, note.note_id))
         return False
 
-    async def _index_note(self, note: UnindexedNote) -> RelationCounts | None:
+    async def _index_note(self, note: UnindexedNote) -> RelationCounts:
         """마지막 배치를 범위로 스냅숏을 읽어 명제 전부를 넣고 남은 관계 도착을 묻습니다.
 
-        앞 맥락은 필요 없습니다. 관계 도착이 남았으면(`deferred`) 표시하지 않고, 잠금을 못 잡으면
-        아무것도 안 하고 `None` 입니다 — 어느 쪽이든 다음 주기가 다시 듭니다.
+        앞 맥락은 필요 없습니다. **다 한 뒤에 표시합니다** — 도중에 실패하거나 프로세스가 죽으면 표시가
+        없어 다음 주기가 다시 듭니다. 관계 도착이 남았으면(`deferred`) 표시하지 않습니다. 두 태스크가
+        같은 회의를 겹쳐 들 수 있고, 관계 이력 덧붙이기의 길이 검사(409)가 겹친 쓰기를 막습니다.
         """
-        async with self._running.claim(str(note.note_id)) as claimed:
-            if not claimed:
-                return None
-            snapshot = await self._runs.load_batch_snapshot(
-                note.note_id,
-                from_sequence=note.boundary_sequence,
-                to_sequence=note.boundary_sequence,
-            )
-            await self._index.upsert_proposals(note.note_id, snapshot.proposals)
-            counts = await self._catch_up_relations(snapshot)
-            if not counts.deferred:
-                await self._progress.mark_indexed(note.note_id, note.processed_at)
-            return counts
+        snapshot = await self._runs.load_batch_snapshot(
+            note.note_id,
+            from_sequence=note.boundary_sequence,
+            to_sequence=note.boundary_sequence,
+        )
+        await self._index.upsert_proposals(note.note_id, snapshot.proposals)
+        counts = await self._catch_up_relations(snapshot)
+        if not counts.deferred:
+            await self._progress.mark_indexed(note.note_id, note.processed_at)
+        return counts
 
     async def _catch_up_relations(self, snapshot: LiveSnapshot) -> RelationCounts:
         """남은 도착이 없을 때까지 관계 단계를 `relation_catchup_rounds` 번까지 돌립니다.

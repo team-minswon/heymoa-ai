@@ -4,6 +4,7 @@
 승인 게이트를 우회하는 길이 생깁니다.
 """
 
+import logging
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from typing import Any
@@ -15,10 +16,13 @@ from heymoa.application.interfaces.knowledge_graph import GraphTraverser
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
 from heymoa.application.interfaces.transcript_search import TranscriptSearch
 from heymoa.application.services.chat_references import ChatReferences
+from heymoa.application.services.failure_sites import failure_where
 from heymoa.infrastructure.external.http import Transport
 from heymoa.infrastructure.tools.spec import ToolSpec
 
 __all__ = ["ToolCatalog", "ToolDeps"]
+
+logger = logging.getLogger(__name__)
 
 TRUNCATED = "\n\n(결과가 길어 앞부분만 실었습니다)"
 
@@ -34,10 +38,13 @@ class ToolDeps:
     external: Transport
     """외부 provider 호출을 낼 자리입니다. 테스트가 transport를 갈아끼웁니다."""
 
-    knowledge: ProjectKnowledge | None = None
+    knowledge: ProjectKnowledge
 
-    graph: GraphTraverser | None = None
+    graph: GraphTraverser
     """승인 지식을 여러 단계 읽는 서비스입니다. `knowledge` 와 같은 서버를 봅니다."""
+
+    external_writes: bool
+    """쓰기 도구가 바깥 서비스에 실제로 써도 되는지입니다. 랩과 로컬은 막습니다."""
 
 
 class ToolCatalog:
@@ -73,7 +80,13 @@ class ToolCatalog:
             return None
         try:
             return spec.summarize(args)
-        except Exception:
+        except Exception as error:
+            logger.debug(
+                "도구 카드 요약을 못 만들었습니다: tool=%s code=%s %s",
+                model_name,
+                type(error).__name__,
+                failure_where(error),
+            )
             return None
 
     def target(self, model_name: str, args: Any, references: ChatReferences) -> ToolTarget | None:
@@ -83,7 +96,13 @@ class ToolCatalog:
             return None
         try:
             return spec.target(args, references)
-        except Exception:
+        except Exception as error:
+            logger.debug(
+                "도구 카드 대상을 못 찾았습니다: tool=%s code=%s %s",
+                model_name,
+                type(error).__name__,
+                failure_where(error),
+            )
             return None
 
     def has_write(self, bundles: Collection[str]) -> bool:

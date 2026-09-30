@@ -4,14 +4,13 @@ from opentelemetry.sdk.metrics.export import InMemoryMetricReader, Sum
 
 from heymoa.application.services.limited_single_flight import LimitedSingleFlight
 from heymoa.infrastructure.observability.analysis_capacity import AnalysisCapacityObserver
-from tests.unit.application.test_limited_single_flight import Lock
 
 
 async def test_실제_확보와_포화_판정을_서로_다른_지표로_남깁니다() -> None:
     reader = InMemoryMetricReader()
     provider = MeterProvider(metric_readers=[reader])
     observer = AnalysisCapacityObserver(provider.get_meter("test"))
-    running = LimitedSingleFlight(Lock(), 1, observer.report_claim)
+    running = LimitedSingleFlight(1, observer.report_claim)
 
     async def competing() -> None:
         async with running.claim("second"):

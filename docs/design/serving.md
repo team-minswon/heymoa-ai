@@ -56,7 +56,8 @@ Docker가 못 본다. 헬스체크로 다시 메워야 하는데 그건 Docker�
 일은 LLM 응답을 기다리는 것이라 CPU가 아니라 이벤트 루프가 병목을 정한다. 초 단위로 걸리는
 LLM 호출 앞에서 서버의 요청 처리 오버헤드는 반올림하면 사라진다.
 
-**앱 안에도 동시 실행 상한이 없다.** 겹치는 잡은 Postgres advisory lock이 막고,
+**앱 안에도 동시 실행 상한이 없다.** 겹치는 분석 실행은 연결을 쥐지 않는 실행 임대가
+([ADR](../decisions/2026-09-29-analysis-run-lease.md)), 같은 채팅의 턴은 Valkey 키(`heymoa:chat-turn:{chatId}`)가 막고,
 provider rate limit은 아직 잰 적이 없다 —
 [ADR](../decisions/2026-07-31-no-analysis-concurrency-cap.md)에 되돌리는 조건이 있다.
 
@@ -184,7 +185,7 @@ Docker (restart: unless-stopped)
 따라 `127.0.0.1`로 묶으면 server가 영영 못 붙는다.
 
 **DB 연결은 `태스크 수 × 태스크당 예산 + 서버 몫 ≤ DB 가 버틸 연결 수` 로 잡는다.** 태스크당
-예산은 `heymoa.yml` 의 `database.max_connections_per_task`(지금 20: 일반 풀 18 + checkpoint 2)이고
+예산은 `heymoa.yml` 의 `database.max_connections_per_task`(지금 20: 몫의 합은 일반 풀 14 + checkpoint 2)이고
 태스크가 둘이라 AI 몫은 2 × 20 = 40이다. 몫의 합이 예산을 넘으면 기동이 막힌다. 실행 중에
 몫이 모자라면 실패가 아니라 `DB_POOL_TIMEOUT_SECONDS` 만큼 기다린다.
 

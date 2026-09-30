@@ -275,7 +275,6 @@ async def test_apply의_terminal_status를_손실_없이_보존합니다(status:
     ("status", "code"),
     [
         (400, "BAD_REQUEST"),
-        (404, "NOTE_NOT_FOUND"),
         (409, "CONTEXT_RUN_KEY_NOTE_MISMATCH"),
     ],
 )
@@ -283,6 +282,15 @@ async def test_apply_4xx는_정확한_code여도_계약_차단입니다(status: 
     context, _ = _context(_reply(error_response(code), status))
 
     with pytest.raises(LiveContractError):
+        await context.apply_run(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
+
+
+async def test_apply_404는_lane_정지_신호입니다() -> None:
+    """snapshot 과 적용 사이에 노트가 지워진 자리입니다. 계약 위반으로 세우면 「사람이 고쳐야」
+    오류가 나고 지운 노트의 행을 치우지 않습니다."""
+    context, _ = _context(_reply(error_response("NOTE_NOT_FOUND"), 404))
+
+    with pytest.raises(LiveSnapshotStoppedError):
         await context.apply_run(parse_tsid(NOTE_ID), run_key=RUN_KEY, payload=PAYLOAD)
 
 

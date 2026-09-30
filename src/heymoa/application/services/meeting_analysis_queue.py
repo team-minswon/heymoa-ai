@@ -8,9 +8,11 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 
-from heymoa.application.dto.meeting_analysis.run import MeetingNoteDeletedError
+from heymoa.application.dto.meeting_analysis.run import (
+    MeetingNoteDeletedError,
+    MeetingRunConflictError,
+)
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.interfaces.meeting_analysis import MeetingAnalysisRequests
 from heymoa.application.services.meeting_execution import MeetingExecution
 
@@ -24,7 +26,7 @@ class QueuedMeetingAnalysis:
         self._requests = requests
         self._execution = execution
 
-    async def __call__(self, payload: Mapping[str, Any], running: SingleFlight) -> bool:
+    async def __call__(self, payload: Mapping[str, Any]) -> bool:
         """지워도 되면 참입니다. 모양이 틀리면 `ValueError` 라 메시지가 남아 DLQ 로 갑니다."""
         try:
             request_id = parse_tsid(payload["requestId"])
@@ -40,7 +42,15 @@ class QueuedMeetingAnalysis:
         if request.request_id != request_id:
             raise ValueError("되물은 본문의 요청 ID 가 메시지와 다릅니다")
         try:
-            return await self._execution.execute_queued(request, running, requested_at)
+            return await self._execution.execute_queued(request, requested_at)
         except MeetingNoteDeletedError:
             logger.info("지운 노트라 회의 분석을 실행하지 않습니다: request_id=%s", request_id)
+            return True
+        except MeetingRunConflictError as error:
+            # 같은 요청의 다른 입력처럼 다시 받아도 같은 충돌입니다. 남기면 재배달만 하다 DLQ 로 갑니다.
+            logger.error(
+                "다시 받아도 같은 충돌이라 회의 분석 요청을 지웁니다: request_id=%s reason=%s",
+                request_id,
+                error,
+            )
             return True

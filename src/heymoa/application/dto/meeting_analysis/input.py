@@ -56,10 +56,8 @@ class MeetingProposal:
     def __post_init__(self) -> None:
         if not self.content.strip():
             raise ValueError("원본 명제 내용은 비어 있을 수 없습니다")
-        if (self.status is ProposalStatus.OPEN) != (self.close_reason is None):
-            raise ValueError("명제 상태와 종료 사유가 일치하지 않습니다")
-        if self.close_reason is CloseReason.RESOLVED and self.kind is not ProposalKind.QUESTION:
-            raise ValueError("RESOLVED는 QUESTION에만 허용됩니다")
+        if not self.status.accepts_close_reason(self.close_reason, self.kind):
+            raise ValueError("명제 상태·종류와 종료 사유가 맞지 않습니다")
 
 
 @dataclass(frozen=True, slots=True)

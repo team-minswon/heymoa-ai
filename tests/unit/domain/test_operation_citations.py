@@ -39,3 +39,8 @@ def test_인용_역할_표는_APP_547_spec과_같다(operation: Operation, roles
 @pytest.mark.parametrize("operation", list(Operation))
 def test_인용이_없는_변경은_성립하지_않는다(operation: Operation) -> None:
     assert operation.accepts_citations([]) is False
+
+
+def test_인용이_상한을_넘는_변경은_성립하지_않는다() -> None:
+    """역할이 맞아도 발화 넷을 가리키면 서버 `CitationRule.count` 를 넘습니다."""
+    assert Operation.CREATE.accepts_citations([R.SUPPORTS] * 4) is False

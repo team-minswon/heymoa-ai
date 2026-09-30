@@ -38,7 +38,6 @@ __all__ = [
     "build_proposal_index",
     "build_gateway_client",
     "build_index",
-    "build_live_embeddings",
     "build_prompts",
     "build_search",
     "build_server_client",
@@ -56,36 +55,24 @@ def _measured(spec: EmbeddingSpec, inner: OpenAIEmbeddings) -> Embeddings:
     return MeasuredEmbeddings(inner, model=spec.model, size_of=_measure(spec.model).size_of)
 
 
-def build_live_embeddings(settings: Settings, policies: Policies) -> Embeddings:
-    """shortlist 의 의미 축에서 **질의 쪽**입니다.
-
-    후보와 배치 임베딩은 피드 worker 가 같은 모델로 만들어 Postgres 에 남깁니다. 여기서
-    사는 것은 cycle 이 기다리는 질의 하나뿐입니다.
-    """
-    return build_embeddings_source(settings, policies)
-
-
-def build_index(settings: Settings, policies: Policies, engine: AsyncEngine) -> PgTranscriptIndex:
-    return PgTranscriptIndex(
-        create_session_factory(engine), build_embeddings_source(settings, policies)
-    )
+def build_index(engine: AsyncEngine, embeddings: Embeddings) -> PgTranscriptIndex:
+    return PgTranscriptIndex(create_session_factory(engine), embeddings)
 
 
 def build_proposal_index(
-    settings: Settings, policies: Policies, engine: AsyncEngine
+    policies: Policies, engine: AsyncEngine, embeddings: Embeddings
 ) -> PgProposalIndex:
     """선별이 읽는 쪽과 피드가 쓰는 쪽이 같은 표라 구현이 하나입니다."""
     return PgProposalIndex(
         create_session_factory(engine),
-        build_embeddings_source(settings, policies),
+        embeddings,
         policies.indexing.revival_batches,
     )
 
 
 def build_search(
-    settings: Settings,
-    policies: Policies,
     engine: AsyncEngine,
+    embeddings: Embeddings,
     policy: TranscriptSearchPolicy = TRANSCRIPT_SEARCH,
 ) -> TranscriptSearch:
     """정책이 고른 레인만 조립합니다. 둘 이상이면 RRF로 합칩니다."""
@@ -93,7 +80,7 @@ def build_search(
     lanes: list[TranscriptSearch] = []
     for channel in policy.lanes:
         if channel is RetrievalChannel.VECTOR:
-            lanes.append(PgVectorSearch(factory, build_embeddings_source(settings, policies)))
+            lanes.append(PgVectorSearch(factory, embeddings))
         else:
             lanes.append(PgTrigramSearch(factory, policy.trigram_threshold))
     if len(lanes) == 1:
@@ -101,7 +88,17 @@ def build_search(
     return FusedSearch(lanes, policy.rrf_k)
 
 
-def build_embeddings_source(settings: Settings, policies: Policies) -> Embeddings:
+def build_embeddings_source(
+    settings: Settings,
+    policies: Policies,
+    *,
+    http: httpx.AsyncClient,
+    sync_http: httpx.Client,
+) -> Embeddings:
+    """임베딩 호출 한 벌입니다. 요청은 받은 풀로 나가고, 풀을 닫는 것은 만든 쪽입니다.
+
+    동기 풀은 쓰지 않지만 넘기지 않으면 클라이언트가 자기 풀을 만들고 아무도 닫지 않습니다.
+    """
     spec = policies.gateway.embedding
     return _measured(
         spec,
@@ -110,6 +107,8 @@ def build_embeddings_source(settings: Settings, policies: Policies) -> Embedding
             settings.llm.api_key.get_secret_value(),
             settings.llm.base_url,
             spec.providers or policies.gateway.allowed_providers,
+            http_async_client=http,
+            http_client=sync_http,
         ),
     )
 

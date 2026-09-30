@@ -7,12 +7,14 @@
 import asyncio
 import json
 import logging
+import re
 import threading
 from collections.abc import Mapping
 from typing import Any
 
 import pytest
 
+from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
 from heymoa.infrastructure.workers.queue_consumer import SqsConsumer
 
 URL = "https://sqs.local/000/heymoa-ai"
@@ -68,7 +70,7 @@ class Recorder:
 
 
 def _consumer(client: FakeSqs, **handlers: Recorder) -> SqsConsumer:
-    return SqsConsumer(client, "heymoa-ai", handlers)
+    return SqsConsumer(client, "heymoa-ai", handlers, observer=QueueConsumerObserver())
 
 
 async def test_처리에_성공한_메시지만_지웁니다() -> None:
@@ -81,30 +83,42 @@ async def test_처리에_성공한_메시지만_지웁니다() -> None:
     assert client.deleted == ["r0"]
 
 
-async def test_long_poll_20초로_최대_10개를_받습니다() -> None:
-    client = FakeSqs(*[_body("NOTE_DELETED")] * 12)
+async def test_long_poll_20초로_한_개씩_받습니다() -> None:
+    """여럿을 받아 차례로 처리하면 가시성을 늘리지 않는 뒤 메시지가 처리 중에 다시 보여 두 번 돕니다."""
+    client = FakeSqs(*[_body("NOTE_DELETED")] * 3)
 
     await _consumer(client, NOTE_DELETED=Recorder()).poll(URL)
 
     assert client.receives[0] == {
         "QueueUrl": URL,
-        "MaxNumberOfMessages": 10,
+        "MaxNumberOfMessages": 1,
         "WaitTimeSeconds": 20,
         "AttributeNames": ["ApproximateReceiveCount"],
     }
-    assert len(client.deleted) == 10
+    assert len(client.deleted) == 1
 
 
 async def test_처리가_실패하면_지우지_않아_재배달됩니다(caplog: Any) -> None:
     client = FakeSqs(_body("NOTE_DELETED"), _body("NOTE_DELETED"))
     handler = Recorder(RuntimeError("db down"))
 
+    consumer = _consumer(client, NOTE_DELETED=handler)
     with caplog.at_level(logging.WARNING):
-        await _consumer(client, NOTE_DELETED=handler).poll(URL)
+        await consumer.poll(URL)
+        await consumer.poll(URL)
 
     assert len(handler.payloads) == 2, "한 메시지의 실패가 뒤 메시지를 막지 않습니다"
     assert client.deleted == []
     assert "RuntimeError" in caplog.text
+
+
+async def test_처리_실패는_난_자리를_남기고_메시지는_싣지_않습니다(caplog: Any) -> None:
+    client = FakeSqs(_body("NOTE_DELETED"))
+
+    with caplog.at_level(logging.WARNING):
+        await _consumer(client, NOTE_DELETED=Recorder(RuntimeError("회의 본문"))).poll(URL)
+
+    assert re.search(r"error_type=RuntimeError where=queue_consumer\._handle:\d+", caplog.text)
 
 
 async def test_모르는_eventType은_WARN_후_지웁니다(caplog: Any) -> None:
@@ -134,7 +148,11 @@ async def test_루프는_빈_큐에서_long_poll_로_기다리고_취소로_끝�
     async def handler(_: Mapping[str, Any]) -> None:
         handled.set()
 
-    task = asyncio.create_task(SqsConsumer(client, "heymoa-ai", {"NOTE_DELETED": handler}).run())
+    task = asyncio.create_task(
+        SqsConsumer(
+            client, "heymoa-ai", {"NOTE_DELETED": handler}, observer=QueueConsumerObserver()
+        ).run()
+    )
     try:
         await asyncio.wait_for(handled.wait(), 5)
         await asyncio.sleep(0.1)
@@ -157,7 +175,9 @@ async def test_수신이_실패하면_쉬었다가_다시_묻습니다(caplog: A
         if len(sleeps) == 3:
             raise asyncio.CancelledError
 
-    consumer = SqsConsumer(client, "heymoa-ai", {}, retry_seconds=5.0, sleep=sleep)
+    consumer = SqsConsumer(
+        client, "heymoa-ai", {}, retry_seconds=5.0, sleep=sleep, observer=QueueConsumerObserver()
+    )
     with caplog.at_level(logging.DEBUG), pytest.raises(asyncio.CancelledError):
         await consumer.run()
 
@@ -186,11 +206,16 @@ async def test_받기가_5분_넘게_이어서_실패하면_ERROR_를_한_번_�
         retry_seconds=5.0,
         sleep=sleep,
         monotonic=lambda: now[0],
+        observer=QueueConsumerObserver(),
     )
     with caplog.at_level(logging.DEBUG):
         await consumer.run()
 
-    loud = [(r.levelno, r.getMessage()) for r in caplog.records if r.levelno >= logging.INFO]
+    loud = [
+        (r.levelno, r.getMessage().split(" where=")[0])
+        for r in caplog.records
+        if r.levelno >= logging.INFO
+    ]
     assert loud == [
         (logging.WARNING, "큐 수신에 실패했습니다: queue=heymoa-ai error_type=ConnectionError"),
         (
@@ -224,6 +249,7 @@ async def test_5분이_안_된_실패는_ERROR_를_내지_않습니다(caplog: A
         retry_seconds=5.0,
         sleep=sleep,
         monotonic=lambda: now[0],
+        observer=QueueConsumerObserver(),
     )
     with caplog.at_level(logging.DEBUG):
         await consumer.run()

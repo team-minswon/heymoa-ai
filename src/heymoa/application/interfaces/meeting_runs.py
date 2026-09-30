@@ -26,8 +26,22 @@ class MeetingRuns(Protocol):
         """없는 실행만 None입니다. 손상·조회 오류는 전파하고 보관 본문은 재해석하지 않습니다."""
         ...
 
-    async def start(self, run_id: Tsid, owner: Tsid) -> MeetingRun:
-        """외부 실행 lock 소유자만 호출합니다. 접수 실행만 시작하고 다른 상태는 충돌입니다."""
+    async def start(self, run_id: Tsid, owner: Tsid, lease_seconds: float) -> MeetingRun:
+        """접수 실행만 시작하고 소유자와 임대 만료 시각(보관소 시계 + `lease_seconds`)을 한 번 적습니다.
+        다른 상태는 충돌입니다 — 같은 요청을 다른 태스크가 먼저 시작했다는 뜻입니다."""
+        ...
+
+    async def restart_stale(self, run_id: Tsid) -> MeetingRun | None:
+        """임대가 지난 실행을 보관소 시계로 판정해 같은 트랜잭션에서 넘겨받습니다(`MeetingRun.restart_stale`).
+        임대가 남았으면 None 입니다."""
+        ...
+
+    async def interrupt_stale(self, run_id: Tsid) -> MeetingRun | None:
+        """`restart_stale` 과 같되 넘겨받은 실행을 중단으로 닫습니다."""
+        ...
+
+    async def drop_lease(self, run_id: Tsid, owner: Tsid) -> MeetingRun:
+        """소유자가 임대 만료를 보관소 시계의 지금으로 당깁니다. owner 가 다르면 충돌입니다."""
         ...
 
     async def save_region(
@@ -43,17 +57,11 @@ class MeetingRuns(Protocol):
         ...
 
     async def interrupt(self, run_id: Tsid, expected_owner: Tsid) -> MeetingRun:
-        """실행 lock을 새로 획득한 호출자가 보관된 이전 owner를 비교값으로 전달합니다.
-        expected_owner가 다르면 충돌입니다. 기존 결과는 유지하고 미완료 영역만 중단 실패로
-        종결합니다. 이미 종결된 실행은 그대로 반환하며 늦은 변경 쓰기는 거절합니다."""
-        ...
-
-    async def restart(self, run_id: Tsid, expected_owner: Tsid) -> MeetingRun:
-        """`interrupt` 와 같은 자리에서 부릅니다. 부분 결과를 버리고 접수로 돌립니다.
-        이미 한 번 돌렸거나 실행 중이 아니면 충돌입니다."""
+        """소유자가 자기 실행의 남은 영역을 중단으로 닫습니다. expected_owner가 다르면 충돌입니다.
+        기존 결과는 유지하고, 이미 종결된 실행은 그대로 반환하며 늦은 변경 쓰기는 거절합니다."""
         ...
 
     async def release(self, run_id: Tsid, expected_owner: Tsid) -> MeetingRun:
-        """실행 lock 을 쥔 채 우리 종료로 끊긴 실행을 새 접수로 되돌립니다. 재시작 횟수는
+        """우리 종료로 끊긴 실행을 새 접수로 되돌립니다. 재시작 횟수는
         그대로입니다. 실행 중이 아니거나 owner 가 다르면 충돌입니다."""
         ...

@@ -36,14 +36,12 @@ from heymoa.infrastructure.tools.catalog import ToolDeps
 from tests.doubles.ports import Sources
 from tests.factories.chat import NOTE_ID, WORKSPACE_ID, context, turn
 from tests.factories.notes import PROJECT_ID, TITLE, brief, snapshot, workspace
-from tests.factories.policies import RENDERING, TURN, transport
+from tests.factories.policies import RENDERING, TURN, tool_deps
 
 
 def _deps(knowledge: Any = None, search: Any = None) -> ToolDeps:
-    return ToolDeps(
-        search=search if search is not None else Mock(spec=TranscriptSearch),
-        external=transport(),
-        knowledge=knowledge,
+    return tool_deps(
+        search=search if search is not None else Mock(spec=TranscriptSearch), knowledge=knowledge
     )
 
 

@@ -48,9 +48,14 @@ class KnowledgeItemRead:
         _require_version(self.approval_version, (self.relations, self.evidence))
 
 
-def _require_version(version: int | None, pages: tuple[KnowledgePage | None, ...]) -> None:
-    if version is not None and version < 0:
+def require_approval_version(version: int) -> None:
+    if version < 0:
         raise ValueError("승인 버전은 음수일 수 없습니다")
+
+
+def _require_version(version: int | None, pages: tuple[KnowledgePage | None, ...]) -> None:
+    if version is not None:
+        require_approval_version(version)
     if version is None and any(page is not None and page.after is not None for page in pages):
         raise ValueError("지식 이어 읽기에는 최초 승인 버전이 필요합니다")
 

@@ -14,6 +14,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 from sqlalchemy import text
 
@@ -112,7 +113,9 @@ async def _collect(database_url: str) -> tuple[_Hit, ...]:
             )
         index = PgProjectKnowledgeIndex(
             create_session_factory(engine),
-            build_embeddings_source(settings, policies),
+            build_embeddings_source(
+                settings, policies, http=httpx.AsyncClient(), sync_http=httpx.Client()
+            ),
             policy.index_embedding_batch,
         )
         hits: list[_Hit] = []

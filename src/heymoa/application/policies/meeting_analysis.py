@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from heymoa.application.policies.nodes import Capability, NodeSpec
 
@@ -99,8 +99,8 @@ class ProjectCandidatePolicy(BaseModel):
 class ReadinessWaitPolicy(BaseModel):
     """회의 뒤 분석이 AI 진행 기록을 요청의 종료 경계까지 기다리는 상한과 다시 보는 간격입니다.
 
-    목표는 요청에 실린 최종 경계이고 상한은 lane 이 막혔을 때 끝내는 안전장치입니다. 이 대기도 한 판 기한
-    (`run_timeout_seconds`) 안에 듭니다.
+    목표는 요청에 실린 최종 경계이고 상한은 lane 이 막혔을 때 끝내는 안전장치입니다. 이 대기는 실행
+    소유자를 세우기 전에 돌고, 한 판 기한(`run_timeout_seconds`)과 같은 상한으로 따로 끊습니다.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -117,6 +117,11 @@ class MeetingAnalysisPolicy(BaseModel):
     max_input_characters: int = Field(gt=0)
     run_timeout_seconds: float = Field(gt=0)
     """한 판 전체 기한입니다. 넘으면 도는 호출을 취소하고 남은 영역을 `GENERATION_TIMEOUT` 으로 닫습니다."""
+    lease_seconds: float = Field(gt=0)
+    """실행 소유자의 임대입니다. 시작 때 한 번 적고 늘리지 않습니다(ShedLock 의 `lockAtMostFor`).
+    한 판 기한이 코드로 강제되므로 기한에 보관 쓰기 여유를 더한 이 시각을 넘긴 실행은 소유자가 죽은
+    것이고, 다른 태스크가 재시작·중단 경로로 넘겨받습니다. 준비 대기는 소유자를 세우기 전이라 들지
+    않습니다. 소유자가 살아 있다는 신호는 큐 메시지의 가시성 연장이 이미 냅니다."""
     relations: MeetingCall
     assignments: MeetingCall
     project_relations: MeetingCall
@@ -127,6 +132,12 @@ class MeetingAnalysisPolicy(BaseModel):
     project_candidates: ProjectCandidatePolicy
     assignment_window: int = Field(gt=0)
     """할 일 인용 발화 앞뒤로 함께 싣는 발화 수입니다. 한계선이고 담당·기한 골든 셋으로 조입니다."""
+
+    @model_validator(mode="after")
+    def _require_lease_beyond_run(self) -> "MeetingAnalysisPolicy":
+        if self.lease_seconds <= self.run_timeout_seconds:
+            raise ValueError("실행 임대가 한 판 기한보다 길어야 합니다")
+        return self
 
 
 def require_input_budget(rendered: str, policy: MeetingAnalysisPolicy) -> None:

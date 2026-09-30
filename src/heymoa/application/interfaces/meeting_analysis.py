@@ -114,10 +114,16 @@ class TargetCollectionObserver(Protocol):
 
 
 class MeetingRegionGeneration(Protocol):
-    def generate(
-        self, job: MeetingAnalysisJob
+    async def find_failure(self, job: MeetingAnalysisJob) -> RegionFailure | None:
+        """모델 호출 전 준비를 봅니다. 준비가 따라올 때까지 기다리므로 호출자는 실행 소유권 밖에서
+        부릅니다. None 은 준비 완료이고 취소는 전파합니다."""
+        ...
+
+    def generate_regions(
+        self, job: MeetingAnalysisJob, failure: RegionFailure | None
     ) -> AsyncGenerator[tuple[AnalysisRegion, RegionSuccess[RegionResult] | RegionFailure]]:
-        """요청 영역을 한 번씩 반환합니다. 다음 생성 전 호출자가 보관하며 취소는 전파합니다."""
+        """요청 영역을 한 번씩 반환합니다. 다음 생성 전 호출자가 보관하며 취소는 전파합니다.
+        `failure` 가 있으면 모델을 부르지 않고 요청 영역 전부를 그 실패로 닫습니다."""
         ...
 
 

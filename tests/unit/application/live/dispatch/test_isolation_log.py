@@ -1,19 +1,17 @@
 """dispatch 격리 로그의 레벨 — 일시 실패는 WARNING, 60초 이어지면 ERROR 한 번."""
 
 import logging
-from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 
 import pytest
 from tests.doubles.live_context import FakeLiveSource
 from tests.doubles.live_progress.repository import FakeLiveProgressRepository
-from tests.unit.application.live.dispatch.data import NOTE, _discovery, _page
+from tests.unit.application.live.dispatch.data import NOTE, RUN, _discovery, _page
 from tests.unit.application.live.dispatch.fakes import _FailingSource, _service
 
-from heymoa.application.dto.live.dispatch import LiveNoteState, MeetingDiscovery
+from heymoa.application.dto.live.dispatch import Attempt, LiveNoteState, MeetingDiscovery
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.errors import LiveRetryableError
-from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.services.live_dispatch.service import LiveDispatchService
 
 ISOLATED = "실시간 note 처리를 격리했습니다"
@@ -148,26 +146,28 @@ async def test_실패_보고로_끝난_tick은_이어진_실패를_끊지_않습
     assert escalated == [80]
 
 
-class _SharedLock(SingleFlight):
-    """다른 인스턴스와 잠금을 나눠 잡습니다. 대본이 `False` 면 그 tick 은 남이 잡았습니다."""
+class _Alternating(FakeLiveProgressRepository):
+    """다른 인스턴스와 번갈아 처리합니다. 대본이 참이면 그 tick 에 상태를 못 읽고, 거짓이면 남이 연 시도가 보입니다."""
 
-    def __init__(self, *claims: bool) -> None:
-        self._claims = list(claims)
+    def __init__(self, *failures: bool) -> None:
+        super().__init__()
+        self._failures = list(failures)
 
-    @asynccontextmanager
-    async def claim(self, key: str) -> AsyncGenerator[bool]:
-        yield self._claims.pop(0)
+    async def load_state(self, note_id: Tsid) -> LiveNoteState:
+        if self._failures.pop(0):
+            raise TimeoutError
+        return LiveNoteState(None, Attempt(RUN, NOTE, 1, 1, started_at=datetime.now(UTC)))
 
 
-async def test_남이_잠금을_잡은_tick은_이어진_실패를_끊지_않습니다(
+async def test_남이_처리_중이던_tick은_이어진_실패를_끊지_않습니다(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """**인스턴스가 둘이면 잠금을 번갈아 잡습니다.** 놓친 tick 에 풀면 60초가 영영 안 찹니다."""
+    """**인스턴스가 둘이면 번갈아 처리합니다.** 놓친 tick 에 풀면 60초가 영영 안 찹니다."""
     clock = _Clock()
     service = _service(
-        repository=_BrokenState(TimeoutError()),
-        running=_SharedLock(True, False, True, False, True),
+        repository=_Alternating(True, False, True, False, True),
         monotonic=clock,
+        clock=lambda: datetime.now(UTC),
     )
 
     with caplog.at_level(logging.DEBUG):

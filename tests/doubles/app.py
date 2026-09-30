@@ -17,7 +17,7 @@ from heymoa.presentation.schemas.events import entry_of
 from heymoa.presentation.services import Services
 from tests.doubles.ports import Stream
 
-__all__ = ["SERVER_ORIGIN", "app_with"]
+__all__ = ["SERVER_ORIGIN", "app_with", "settled"]
 
 SERVER_ORIGIN = "http://server"
 TOKEN = "internal-token"  # noqa: S105 — 테스트용 자리표시자입니다
@@ -39,7 +39,7 @@ def app_with(
         chat=chat,
         project_analysis=project_analysis,
         callback_origins=TrustedOrigins.of(origins, TOKEN),
-        turns=turns or TurnRuns(Stream(), entry_of),
+        turns=turns or TurnRuns(Stream(), entry_of, turn_timeout_seconds=60.0),
     )
 
     @asynccontextmanager
@@ -49,3 +49,12 @@ def app_with(
     app = create_app(open_services)
     setattr(app.state, STATE_KEY, services)
     return app
+
+
+def settled(app: FastAPI) -> dict[str, list[Any]]:
+    """httpx `event_hooks` 입니다. 응답을 받을 때마다 응답 뒤에 도는 분석이 끝나기를 기다립니다."""
+
+    async def settle(response: Any) -> None:
+        await getattr(app.state, STATE_KEY).analyses.drain()
+
+    return {"response": [settle]}

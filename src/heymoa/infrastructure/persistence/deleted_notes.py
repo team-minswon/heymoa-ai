@@ -23,6 +23,7 @@ _NOTE_ROWS = tuple(
     for table in _NOTE_TABLES
 )
 _RECENT = "SELECT note_id FROM deleted_notes WHERE deleted_at >= :since"
+_HAS_RECENT = text(f"SELECT EXISTS ({_RECENT})")  # noqa: S608
 _SWEEP_ROWS = tuple(
     text(f"DELETE FROM {table} WHERE note_id IN ({_RECENT}) RETURNING note_id")  # noqa: S608
     for table in _NOTE_TABLES
@@ -71,6 +72,9 @@ class PgDeletedNotes(DeletedNotes):
     async def sweep_recent(self, since: datetime) -> Mapping[Tsid, int]:
         swept: Counter[str] = Counter()
         async with self._session_factory() as session, session.begin():
+            # 지운 노트가 없는 대부분의 주기에 분석 실행 본문을 풀지 않습니다.
+            if not await session.scalar(_HAS_RECENT, {"since": since}):
+                return {}
             for statement in (*_SWEEP_ROWS, _SWEEP_RUNS):
                 result = await session.execute(statement, {"since": since})
                 swept.update(note_id for (note_id,) in result)

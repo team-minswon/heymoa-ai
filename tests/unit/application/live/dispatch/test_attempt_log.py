@@ -8,6 +8,7 @@ from tests.unit.application.live.dispatch.fakes import JUDGEMENT
 from datetime import timedelta
 
 from heymoa.application.dto.live import Change, Citation
+from heymoa.application.interfaces.live.errors import LiveModelRetryableError
 from heymoa.application.interfaces.live.judge import (
     JudgeQuestion,
     JudgeUnavailableError,
@@ -114,14 +115,13 @@ async def test_일시_실패는_FAILED로_남기고_watermark를_두어_다음_t
     )
     assert repository.find(RUN) == Attempt(RUN, NOTE, 1, 1).as_failed("LiveRetryableError")
     assert second.notes[0].attempt_status is AttemptStatus.PROCESSED
-    assert repository.find(RUN_2).delivery_count == 2  # type: ignore[union-attr]
 
 
 async def test_배달_상한에_닿으면_watermark를_전진시키고_다시_들_시각을_남깁니다() -> None:
     """버리는 것이 아닙니다. 대기 칸으로 옮겨 다음 배치를 막지 않고, backoff 뒤 다시 듭니다."""
     repository = FakeLiveProgressRepository()
     keys = [RUN, RUN_2, parse_tsid("0K9GVJT2C4Q2F")]
-    runs = _ScriptedRuns(snapshots=[LiveRetryableError("connect")] * LANE.delivery_limit)
+    runs = _ScriptedRuns(snapshots=[TimeoutError("model")] * LANE.delivery_limit)
     service = _service(runs=runs, repository=repository, run_keys=_RunKeys(*keys))
 
     for _ in range(LANE.delivery_limit):
@@ -244,14 +244,47 @@ async def test_예상밖_예외도_시도를_FAILED로_닫아_다음_tick이_다
     assert repository.progress[NOTE].lane_status is LaneStatus.ACTIVE
 
 
-async def test_취소는_실패로_바꾸지_않고_전파하며_시도는_열린_채_남습니다() -> None:
+async def test_바깥이_취소하지_않은_취소는_그_회의의_오류로_보고합니다() -> None:
+    """**올리면 워커가 조용히 끝납니다.** 워커는 `Exception` 만 받아 넘기고, 같은 tick 의 다른
+    회의도 함께 끊깁니다. 바깥이 취소하지 않았으면 그 회의 하나의 오류입니다."""
+    classifier = _ScriptedClassifier([asyncio.CancelledError()])
+
+    report = await _service(classifier=classifier, run_keys=_RunKeys(RUN)).tick()
+
+    assert report.notes[0].error_type == "CancelledError"
+
+
+async def test_보내기_전의_취소는_시도를_닫습니다() -> None:
+    """서버가 모르는 run 이라 닫아도 두 번 반영되지 않습니다. 열어 두면 stale 까지 아무도 못 잇습니다."""
     repository = FakeLiveProgressRepository()
     classifier = _ScriptedClassifier([asyncio.CancelledError()])
 
-    with pytest.raises(asyncio.CancelledError):
-        await _service(classifier=classifier, repository=repository, run_keys=_RunKeys(RUN)).tick()
+    await _service(classifier=classifier, repository=repository, run_keys=_RunKeys(RUN)).tick()
 
-    assert repository.find(RUN) == Attempt(RUN, NOTE, 1, 1)
+    assert [item.failure for item in repository.log] == ["INTERRUPTED"]
+
+
+async def test_바깥의_취소는_그대로_올라가고_보내기_전이면_시도를_닫습니다() -> None:
+    """배포 종료입니다. 재기동한 프로세스가 같은 구간을 새 run 으로 바로 잇습니다."""
+    repository = FakeLiveProgressRepository()
+    blocked = anyio.Event()
+
+    class _Blocking(FakeContextClassifier):
+        async def classify(self, snapshot: LiveSnapshot, *, run_key: str) -> ClassificationResult:
+            await blocked.wait()
+            return self.result
+
+    service = _service(
+        classifier=_Blocking(_result()), repository=repository, run_keys=_RunKeys(RUN)
+    )
+
+    with anyio.move_on_after(0.05) as scope:
+        await service.tick()
+
+    assert (scope.cancelled_caught, [item.failure for item in repository.log]) == (
+        True,
+        ["INTERRUPTED"],
+    )
 
 
 @pytest.mark.parametrize(
@@ -269,16 +302,6 @@ async def test_선_lane은_note_외부호출을_하지_않습니다(lane_status:
 
     assert (source.segment_calls, runs.snapshot_calls) == ([], [])
     assert report.notes[0].lane_status is lane_status
-
-
-async def test_lock을_못_잡으면_note_외부호출을_하지_않습니다() -> None:
-    source = FakeLiveSource((_discovery(),), {NOTE: _page()})
-    runs = _ScriptedRuns()
-
-    report = await _service(source=source, runs=runs, running=Running(taken=True)).tick()
-
-    assert (source.segment_calls, runs.snapshot_calls) == ([], [])
-    assert report.notes[0].lock_missed is True
 
 
 async def test_스냅샷이_먼저_종료를_알리면_분류_전에_경계를_저장합니다() -> None:
@@ -508,3 +531,49 @@ async def test_lane_을_세우다_실패해도_시도는_먼저_닫혀_있습니
     await _service(runs=runs, repository=repository, run_keys=_RunKeys(RUN)).tick()
 
     assert repository.find(RUN).status is AttemptStatus.FAILED  # type: ignore[union-attr]
+
+
+async def test_서버가_받지_못한_시도는_배달_횟수에_들지_않습니다() -> None:
+    """서버 배포 창의 5xx 가 배달로 세이면 멀쩡한 배치가 대기 칸으로 밀립니다. 전사 읽기 실패는
+    처음부터 안 셌습니다 — 같은 규칙입니다."""
+    repository = FakeLiveProgressRepository()
+    runs = _ScriptedRuns(
+        snapshots=[LiveRetryableError("503"), _snapshot()],
+        applies=[ApplyResult(ApplyStatus.APPLIED)],
+    )
+    service = _service(runs=runs, repository=repository, run_keys=_RunKeys(RUN, RUN_2))
+
+    await service.tick()
+    await service.tick()
+
+    assert repository.find(RUN_2).delivery_count == 1  # type: ignore[union-attr]
+
+
+async def test_모델이_다시_하라고_한_실패는_배달_횟수에_듭니다() -> None:
+    """모델이 계속 5xx 를 내면 배달 상한에 닿아 대기 칸으로 가야 합니다. 안 세면 1초마다 모델을 다시 부릅니다."""
+    repository = FakeLiveProgressRepository()
+    runs = _ScriptedRuns(snapshots=[_snapshot(), _snapshot()])
+    classifier = _ScriptedClassifier(
+        [LiveModelRetryableError("500"), LiveModelRetryableError("500")]
+    )
+    service = _service(
+        runs=runs, classifier=classifier, repository=repository, run_keys=_RunKeys(RUN, RUN_2)
+    )
+
+    await service.tick()
+    await service.tick()
+
+    assert repository.find(RUN_2).delivery_count == 2  # type: ignore[union-attr]
+
+
+async def test_전사를_들다_난_계약_밖_ValueError_는_lane_을_세우지_않습니다() -> None:
+    """세운 lane 은 사람이 풀어야 합니다. 계약 검사가 아닌 실패는 그 회의의 오류로 보고 다음 tick 이 다시 봅니다."""
+    repository = FakeLiveProgressRepository()
+
+    class _Broken(FakeLiveSource):
+        async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
+            raise ValueError("버그")
+
+    report = await _service(source=_Broken((_discovery(),)), repository=repository).tick()
+
+    assert (report.notes[0].error_type, repository.progress.get(NOTE)) == ("ValueError", None)

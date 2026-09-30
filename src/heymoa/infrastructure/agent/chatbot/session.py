@@ -23,6 +23,7 @@ from heymoa.application.dto.turn_events import (
     TurnStarted,
 )
 from heymoa.application.interfaces.agent import AgentSession
+from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import DomainError
 from heymoa.domain.value_objects.approval import ApprovalDecision, ApprovalRequest
 from heymoa.infrastructure.agent.chatbot.orchestrator import AgentGraph
@@ -80,12 +81,27 @@ class GraphSession(AgentSession):
             async for event in self._conclude_turn(config):
                 yield self._record_event(event)
         except DomainError as exc:
+            turn = self._context.turn
+            logger.warning(
+                "Agent 턴을 거절로 끝냈습니다: chat_id=%s turn_id=%s error_type=%s %s",
+                turn.chat_id,
+                turn.turn_id,
+                type(exc).__name__,
+                failure_where(exc),
+            )
             yield self._record_event(TurnFailed(exc))
         except GraphRecursionError:
             logger.warning("Agent 턴이 한도를 넘었습니다: chat_id=%s", self._context.turn.chat_id)
             yield self._record_event(TurnFailed(DomainError(TOO_LONG)))
-        except Exception:
-            logger.exception("Agent 턴이 실패했습니다: chat_id=%s", self._context.turn.chat_id)
+        except Exception as exc:
+            turn = self._context.turn
+            logger.error(
+                "Agent 턴이 실패했습니다: chat_id=%s turn_id=%s error_type=%s %s",
+                turn.chat_id,
+                turn.turn_id,
+                type(exc).__name__,
+                failure_where(exc),
+            )
             yield self._record_event(TurnFailed(DomainError(TEMPORARY)))
 
     def _record_event(self, event: TurnEvent) -> TurnEvent:

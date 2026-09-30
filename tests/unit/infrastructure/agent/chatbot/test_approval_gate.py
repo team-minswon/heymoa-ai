@@ -25,10 +25,10 @@ from heymoa.infrastructure.agent.chatbot.providers.nodes.tools import NOT_ALLOWE
 from heymoa.infrastructure.agent.chatbot.state import ProviderState
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
-from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
+from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult, succeeded_with
 from heymoa.infrastructure.tools.spec import ToolSpec
-from tests.factories.policies import RENDERING, transport
+from tests.factories.policies import RENDERING, tool_deps
 
 REJECTED = "사용자가 거절했습니다"
 EXECUTED = "실행됐습니다"
@@ -105,7 +105,7 @@ async def _run(
     node = build_tools_node(
         {"work": ("danger", "safe")},
         catalog,
-        ToolDeps(search=_NoSearch(), external=transport()),
+        tool_deps(search=_NoSearch()),
         _rejection,
         guard,
     )
@@ -179,7 +179,7 @@ async def test_intent에_없는_도구는_실행되지_않는다() -> None:
     node = build_tools_node(
         {"work": ("safe",)},
         catalog,
-        ToolDeps(search=_NoSearch(), external=transport()),
+        tool_deps(search=_NoSearch()),
         _rejection,
         allow_all,
     )

@@ -40,6 +40,7 @@ from heymoa.application.interfaces.agent import AgentSession
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner, build_chat_runner
+from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import Policies
@@ -124,6 +125,7 @@ async def run_case(
         token=_SERVER_TOKEN,
         search=FakeSearch(case.search_hits, min_term_chars=settings.search_min_term_chars),
         provider=provider_transport(case, requests),
+        external_writes=RuntimeSettings().external_writes_enabled,
         checkpointer=InMemorySaver(),
         tracing=lambda: [*callbacks(), EvidenceCallback(_capture_into(captured))],
     )

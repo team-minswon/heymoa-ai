@@ -26,13 +26,14 @@ from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.persistence.checkpoints import (
     create_checkpoint_pool,
     create_checkpointer,
+    setup_checkpoints,
 )
 from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
-from heymoa.infrastructure.persistence.locks import PgTurnLock
 from heymoa.infrastructure.persistence.search import (
     DIMENSIONS,
     PgVectorSearch,
 )
+from heymoa.infrastructure.persistence.turn_lock import ValkeyTurnLock
 from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
@@ -128,17 +129,22 @@ async def assembled(
     notifier_client = httpx.AsyncClient(transport=callback)
     try:
         await pool.open(wait=True)
+        await setup_checkpoints(database_url)
         checkpointer = create_checkpointer(pool)
-        await checkpointer.setup()
         yield _services(
             engine,
+            stream,
             client,
             notifier_client,
             checkpointer,
             model,
             embeddings,
             external,
-            TurnRuns(ValkeyTurnStream(stream, ttl_seconds=600, maxlen=20_000), entry_of),
+            TurnRuns(
+                ValkeyTurnStream(stream, ttl_seconds=600, maxlen=20_000),
+                entry_of,
+                turn_timeout_seconds=60.0,
+            ),
         )
     finally:
         await stream.aclose()
@@ -150,6 +156,7 @@ async def assembled(
 
 def _services(
     engine: Any,
+    stream: valkey.Redis,
     client: httpx.AsyncClient,
     notifier_client: httpx.AsyncClient,
     checkpointer: AsyncPostgresSaver,
@@ -171,15 +178,16 @@ def _services(
         token=TOKEN,
         search=search,
         provider=external,
+        external_writes=True,  # 도구 승인을 검증하는 통합 테스트라 바깥 쓰기를 엽니다
         checkpointer=checkpointer,
         tracing=list,
     )
-    analysis_running = build_analysis_running(engine, load_policies().database)
+    analysis_running = build_analysis_running(load_policies().database)
     return Services(
         project_analysis=build_project_analysis(
             load_policies(), engine, notifier_client, models, prompts, list, analysis_running
         ),
-        chat=ChatMessageService(runner, PgTurnLock(engine)),
+        chat=ChatMessageService(runner, ValkeyTurnLock(stream, load_policies().turn_lock)),
         callback_origins=TrustedOrigins.of((SERVER_ORIGIN,), TOKEN),
         turns=turns,
     )

@@ -35,7 +35,11 @@ def build(settings: Settings | None = None) -> FastAPI:
                 callback_origins=assembled.callback_origins,
                 # 변환기는 하나입니다. 스트림 엔트리의 `data` 가 web 이 받는 wire 스키마와
                 # 같아야 하고, application 은 presentation 을 import 할 수 없어서 여기서 잇습니다.
-                turns=TurnRuns(assembled.turn_stream, entry_of),
+                turns=TurnRuns(
+                    assembled.turn_stream,
+                    entry_of,
+                    turn_timeout_seconds=assembled.turn_timeout_seconds,
+                ),
                 stop_intake=assembled.stop_intake,
             )
 

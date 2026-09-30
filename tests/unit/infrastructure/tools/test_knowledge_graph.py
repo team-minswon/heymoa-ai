@@ -1,7 +1,7 @@
 import json
+import logging
 from dataclasses import replace
 from typing import Any, cast
-from unittest.mock import Mock
 
 import pytest
 from langchain.tools import ToolRuntime
@@ -13,16 +13,14 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeReader,
 )
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
-from heymoa.application.interfaces.transcript_search import TranscriptSearch
 from heymoa.application.policies.knowledge_graph import KnowledgeGraphPolicy
 from heymoa.application.services.chat_references import KnowledgeHandle
 from heymoa.application.services.knowledge_graph import GraphRetriever
 from heymoa.infrastructure.runtime import AgentContext
-from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.knowledge_graph import build_traverse
 from heymoa.infrastructure.tools.project_knowledge import build_detail
 from tests.factories.chat import context
-from tests.factories.policies import RENDERING, transport
+from tests.factories.policies import RENDERING
 from tests.unit.application.knowledge_graph.graph_double import (
     PROJECT,
     READER,
@@ -65,12 +63,8 @@ def runtime(
     )
 
 
-def deps(graph: FakeKnowledgeGraph, limits: KnowledgeGraphPolicy | None = None) -> ToolDeps:
-    return ToolDeps(
-        search=Mock(spec=TranscriptSearch),
-        external=transport(),
-        graph=GraphRetriever(graph, limits or policy()),
-    )
+def deps(graph: FakeKnowledgeGraph, limits: KnowledgeGraphPolicy | None = None) -> GraphRetriever:
+    return GraphRetriever(graph, limits or policy())
 
 
 def args(**overrides: Any) -> dict[str, Any]:
@@ -151,6 +145,18 @@ async def test_한_승인_버전_한_프로젝트가_아닌_시작은_HTTP_전�
     assert text.startswith("INVALID_REQUEST:") and not graph.queries
 
 
+async def test_섞인_시작은_어느_규칙에_걸렸는지_남긴다(caplog: pytest.LogCaptureFixture) -> None:
+    ctx = runtime(known=(TASK,))
+    label = ctx.context.references.items.label_of(
+        KnowledgeHandle(str(PROJECT), 5, DECISION.reference)
+    )
+
+    with caplog.at_level(logging.WARNING, logger="heymoa.infrastructure.tools"):
+        await build_traverse(deps(GRAPH), RENDERING).ainvoke(args(start=["K1", label], runtime=ctx))
+
+    assert "where=knowledge_graph.traverse_graph:" in caplog.text
+
+
 async def test_목록에_없던_이웃_항목도_번호를_받아_상세로_이어_읽습니다() -> None:
     """탐색이 실은 끝점에 번호가 없으면 모델이 그 항목의 근거를 더 읽을 길이 없습니다.
     번호를 표가 되돌리므로 상세 조회는 그 항목의 id 와 승인 버전으로 나가야 합니다."""
@@ -160,11 +166,7 @@ async def test_목록에_없던_이웃_항목도_번호를_받아_상세로_이�
     text = await build_traverse(deps(GRAPH), RENDERING).ainvoke(args(depth=1, runtime=ctx))
     numbers = [each["number"] for each in json.loads(text)["items"]]
     await build_detail(
-        ToolDeps(
-            search=Mock(spec=TranscriptSearch),
-            external=transport(),
-            knowledge=cast(ProjectKnowledge, knowledge),
-        ),
+        cast(ProjectKnowledge, knowledge),
         RENDERING,
     ).ainvoke({"item": numbers[-1], "runtime": ctx})
 

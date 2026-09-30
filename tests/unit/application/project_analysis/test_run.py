@@ -1,4 +1,5 @@
 from dataclasses import replace
+from datetime import UTC, datetime
 
 import pytest
 
@@ -10,6 +11,8 @@ from heymoa.application.dto.project_analysis.run import (
     ProjectRunStatus,
 )
 from heymoa.application.identifiers.tsid import Tsid
+
+LEASE = datetime(2026, 9, 29, 10, 1, tzinfo=UTC)
 
 
 @pytest.fixture
@@ -33,28 +36,28 @@ def success() -> ArchivedProjectResult:
 
 
 def test_종결_결과의_재기록은_같은_버전과_바이트만_허용합니다(accepted: ProjectRun) -> None:
-    terminal = accepted.start(Tsid(6)).record_result(Tsid(6), success())
+    terminal = accepted.start(Tsid(6), LEASE).record_result(Tsid(6), success())
     assert terminal.record_result(Tsid(6), success()) is terminal
     with pytest.raises(ProjectRunConflictError):
         terminal.record_result(Tsid(6), replace(success(), body=b"other"))
 
 
 def test_늦은_중단이_이미_보관한_성공을_바꾸지_않습니다(accepted: ProjectRun) -> None:
-    terminal = accepted.start(Tsid(6)).record_result(Tsid(6), success())
+    terminal = accepted.start(Tsid(6), LEASE).record_result(Tsid(6), success())
     assert terminal.interrupt(Tsid(6)) is terminal
 
 
 def test_미완료_실행은_실패로_종결하며_재시작하지_않습니다(accepted: ProjectRun) -> None:
-    terminal = accepted.start(Tsid(6)).interrupt(Tsid(6))
+    terminal = accepted.start(Tsid(6), LEASE).interrupt(Tsid(6))
     assert terminal.result is not None and terminal.result.failure is not None
     assert terminal.result.failure.code == "EXECUTION_INTERRUPTED"
     with pytest.raises(ProjectRunConflictError):
-        terminal.start(Tsid(7))
+        terminal.start(Tsid(7), LEASE)
 
 
 @pytest.mark.parametrize("operation", ["save", "interrupt"])
 def test_다른_소유자가_기록을_덮지_못합니다(accepted: ProjectRun, operation: str) -> None:
-    run = accepted.start(Tsid(6))
+    run = accepted.start(Tsid(6), LEASE)
     with pytest.raises(ProjectRunConflictError):
         if operation == "save":
             run.record_result(Tsid(7), success())

@@ -306,8 +306,6 @@ def _answer(
     citations = citing.cite(output)
     if not Operation.RESOLVE.accepts_citations([c.role for c in citations]):
         raise InvalidChangeError(DropReason.INVALID_EVIDENCE_ROLE)
-    if not 1 <= len(citations) <= MAX_CITATIONS:
-        raise InvalidChangeError(DropReason.INVALID_EVIDENCE_ROLE)
     _require_agenda_window(output.kind, citations, policy)
     content = validate_content(output.content or "", tokenizer, policy)
     return ChangeResult(ordinal, output.kind, content, citations)
@@ -315,6 +313,6 @@ def _answer(
 
 def _check_citations(change: Change) -> Change:
     roles = [c.role for c in change.citations]
-    if not change.operation.accepts_citations(roles) or not 1 <= len(roles) <= MAX_CITATIONS:
+    if not change.operation.accepts_citations(roles):
         raise InvalidChangeError(DropReason.INVALID_EVIDENCE_ROLE)
     return change

@@ -18,6 +18,7 @@
 | 그래프 노드가 어떻게 이어져 있나, 어디서 멈추나 | [design/agent-graphs.md](design/agent-graphs.md) |
 | 테이블과 마이그레이션 | [design/erd.md](design/erd.md) |
 | 무엇이 앱을 띄우나, 배포는 어떻게 되나 | [design/serving.md](design/serving.md) |
+| 예외를 어디서 잡나, 새 백그라운드 작업·HTTP 실패 응답은 어떻게 더하나 | [design/boundaries.md](design/boundaries.md) |
 | 제품 코드로 실험을 돌리고 무엇을 남기나 | [design/experiments.md](design/experiments.md) |
 | 실험에서 무엇이 나왔나, lane 마다 쌓인 연구 보고서 | [reports/](reports/README.md) |
 | 무엇이 무엇을 막나, 어디가 과하고 어디가 비었나 | [design/gates.md](design/gates.md) |
@@ -49,6 +50,7 @@ flowchart LR
 | [agent-graphs.md](design/agent-graphs.md) | 채팅 그래프의 위상과 상태 전이, 어디서 멈추나, 지금 빈 곳 |
 | [erd.md](design/erd.md) | `analysis_results` · `transcript_units` · `candidate_index` · checkpoint 테이블, 마이그레이션 아홉 |
 | [serving.md](design/serving.md) | uvicorn 단독을 고른 이유, 배포 종료 코드, 프롬프트를 배포가 같이 올리는 이유 |
+| [boundaries.md](design/boundaries.md) | 안쪽은 올리고 경계 셋(어댑터 · HTTP 매핑표 · 백그라운드 `on_error`)에서만 잡기, 새 작업 더하는 법 |
 | [gates.md](design/gates.md) | 편집·커밋·CI·리뷰·배포에서 막는 지점 전부, 우회로, 과한 곳과 빈 곳 |
 
 ## llmops — 품질과 비용
@@ -83,6 +85,8 @@ flowchart LR
 | 2026-09-28 | [실시간 lane 은 스트림으로 깨어나고, 시도는 로그이며, 마감은 호출에만 건다](decisions/2026-09-28-live-stream-consumption.md) | service | superseded |
 | 2026-09-29 | [관계를 끈 실시간 배포의 배치 게이트는 300 토큰 / 20 초다](decisions/2026-09-29-live-batch-gate-without-relations.md) | service | active |
 | 2026-09-29 | [실시간 lane 은 폴링으로 읽고, 대기 칸의 재처리도 같은 폴링이 든다](decisions/2026-09-29-live-polling-reprocess.md) | service | active |
+| 2026-09-29 | [분석 실행의 겹침은 advisory lock 이 아니라 한 번 적는 실행 임대가 막는다](decisions/2026-09-29-analysis-run-lease.md) | service | active |
+| 2026-09-30 | [실시간 lane 의 회의 겹침은 회의당 열린 시도 하나로 막는다](decisions/2026-09-30-live-open-attempt-guard.md) | service | active |
 
 첫 번째는 결정 넷 중 하나(in-process 큐)가 APP-298에서 뒤집혔다. 나머지 셋이 살아 있어서
 문서 전체를 `superseded`로 두지 않고 본문에 표시했다.

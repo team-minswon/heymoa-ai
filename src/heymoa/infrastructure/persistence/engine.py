@@ -5,8 +5,10 @@
 전부 다시 만들 수 있어야 합니다.
 """
 
-from typing import Any
+from datetime import datetime
+from typing import Any, cast
 
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -23,6 +25,7 @@ __all__ = [
     "connect_options",
     "create_engine",
     "create_session_factory",
+    "database_now",
     "psycopg_url",
 ]
 
@@ -71,6 +74,11 @@ def connect_options(settings: DatabaseSettings) -> dict[str, Any]:
 
 def create_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
     return async_sessionmaker(engine, expire_on_commit=False)
+
+
+async def database_now(session: AsyncSession) -> datetime:
+    """DB 시계의 지금입니다. 임대는 태스크마다 다른 앱 시계가 아니라 이것으로 적고 판정합니다."""
+    return cast(datetime, await session.scalar(select(func.now())))
 
 
 def psycopg_url(url: str) -> str:

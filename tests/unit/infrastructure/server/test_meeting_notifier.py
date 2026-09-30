@@ -1,4 +1,5 @@
 import json
+import logging
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -192,6 +193,20 @@ async def test_204가_아니면_재시도와_redirect없이_실패를_전파합�
                 run, CallbackTarget(run.callback_url, None)
             )
     assert len(calls) == 1
+
+
+async def test_409_는_다시_보내도_같은_거절이라_ERROR_로_남기고_끝냅니다(
+    run: MeetingRun, caplog: pytest.LogCaptureFixture
+) -> None:
+    """계약상 409 는 보관한 요청·결과와의 충돌입니다. 같은 결과를 몇 번 다시 보내도 같습니다."""
+    transport = httpx.MockTransport(lambda request: httpx.Response(409))
+    async with httpx.AsyncClient(transport=transport) as client:
+        with caplog.at_level(logging.ERROR):
+            await HttpMeetingResultNotifier(client).notify(
+                run, CallbackTarget(run.callback_url, None)
+            )
+
+    assert str(run.run_id) in caplog.text
 
 
 async def test_target에_없는_토큰은_client_기본값에서도_상속하지_않습니다(run: MeetingRun) -> None:

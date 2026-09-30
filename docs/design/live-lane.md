@@ -29,8 +29,18 @@ sequenceDiagram
     Note over L: 실패는 워터마크를 두어 다음 tick 이 다시 들고, 상한을 넘으면 대기 칸에서 backoff 뒤 다시 든다
 ```
 
-**잠그기 전에 거릅니다.** tick 머리에서 후보 회의의 상태를 한 번에 읽고(`load_states`), lane 이 선
-회의와 할 일이 없는 회의는 잠그지 않습니다. 할 일이 없다는 것은 끝났거나, 목록의 `maxSequence` 가
+**회의 겹침은 회의당 열린 시도 하나로 막는다.** 시도 로그의 부분 유니크 인덱스(`ix_live_context_attempts_open`)가
+곧 잠금이다. 모델을 부르기 전에 `STARTED` 를 넣고, 이미 열린 시도가 있으면 그 태스크는 멈춘다(`lock_missed`,
+INFO 한 줄). 시도는 배치 기록·관계 단계까지 마친 뒤 닫는다. 열린 시도가 `attempt_stale_seconds` 보다 오래됐으면
+죽은 태스크의 것으로 보고 기존 회수(`recover_run`)가 닫는다. cycle 동안 연결을 쥐지 않으므로 동시 cycle 수
+(`max_concurrency`)는 DB 몫이 아니라 게이트웨이 기준이다([ADR](../decisions/2026-09-30-live-open-attempt-guard.md)).
+
+**tick 은 회의를 기다리지 않는다.** 워커가 사는 동안 task group 하나(`LiveDispatchService.serving`)를
+열어 두고 tick 은 거기에 회의를 넣고 돌아온다. 처리 중인 회의는 다음 tick 이 건너뛰고, 끝난 회의의 보고는
+그 뒤 tick 이 낸다.
+
+**처리 전에 거릅니다.** tick 머리에서 후보 회의의 상태를 한 번에 읽고(`load_states`), lane 이 선
+회의, 다른 태스크가 연 시도가 있는 회의, 할 일이 없는 회의는 건너뜁니다. 다른 태스크가 처리 중인 회의는 보고도 처리하는 쪽이 냅니다. 할 일이 없다는 것은 끝났거나, 목록의 `maxSequence` 가
 워터마크를 안 넘거나, 게이트를 기다리는 꼬리가 그대로인 것입니다. **재처리는 거르지 않습니다** —
 열린 시도와 다시 들 때가 된 대기 칸(`LiveNoteState.waiting_due`)이 있는 회의는 끝났어도 잠급니다.
 대기 칸을 얼마나 자주 보나는 대기 칸의 다음 확인 시각이 정합니다. 새 전사를 안 읽는 회의도 잠근
@@ -61,6 +71,9 @@ LiveDispatchWorker.tick()                       poll_interval_seconds 마다
 목록이 답하지 못한 회의(목록을 못 읽은 tick, `noteId` 를 모르는 옛 server, 사라진 노트)만 매 tick
 회의별로 묻는다. 목록은 잠금 밖에서 읽어 낡을 수 있어, 경계를 저장한 뒤의 「안 끝남」은 바로 막지 않고
 `/transcript` 로 가린다. 거기서도 안 끝났거나 끝난 경계가 바뀌었으면 계약 위반이다.
+목록의 회의 줄 하나가 모양부터 어긋나면(종료 표시와 경계 불일치 등) 그 줄만 버리고 그 회의를 목록이
+답하지 못한 회의처럼 `/transcript` 로 본다. 한 줄 때문에 tick 의 모든 회의를 건너뛰지 않는다. 목록 실패
+로그는 장애 하나에 첫 줄과 회복 줄(60초 조용하면, 횟수·지속 시간) 둘로 접는다.
 server 를 먼저 배포한다. 옛 server 와 짝이면 틀린 판정은 없지만 멈춘 회의마다 매 tick `/transcript` 를 묻는다.
 
 분류 노드 넷 (`agent/live/graph.py`). 노드 사이는 `LiveContextState` 딕셔너리로 넘어간다.
@@ -123,11 +136,13 @@ server 를 먼저 배포한다. 옛 server 와 짝이면 틀린 판정은 없지
 없다. 그 마감을 색인 작업이 맡는다. 끝난 회의를 색인할 때 남은 도착이 없을 때까지 관계 단계를 한 주기에
 `relation_catchup_rounds` 번까지 돌리고, 남은 도착이 없어야 `indexed_at` 을 올린다. 다 못 물었거나 관계
 이력 쓰기가 실패하면 표시하지 않아 다음 주기가 잇는다. 마지막 cycle 의 관계 단계와 같은 도착을 두 번
-묻지 않도록 cycle 과 같은 회의별 advisory lock 을 잡고, 못 잡으면 그 주기는 건너뛴다. 따라잡은 수는
+묻지 않도록 cycle 은 관계까지 마친 뒤 시도를 닫는다(그래야 `processed_at` 이 오른다). 색인 작업은
+다 한 뒤에 `indexed_at` 을 올려, 도중에 프로세스가 죽어도 다음 주기가 다시 든다. 두 태스크가 같은
+회의를 겹쳐 들 수 있고, 관계 이력 덧붙이기의 길이 검사(409)가 겹친 쓰기를 막는다. 따라잡은 수는
 `heymoa.live_context.index.relation_arrival`{outcome=answered·failed·deferred} 로 센다.
 
-인스턴스가 둘이라 겹침을 두 겹으로 막는다. 회의별 advisory lock 이 주기 하나 동안 한 인스턴스만
-받게 하고, 뚫려도 색인은 `revision` 이 뒤로 가는 upsert 를 버린다.
+인스턴스가 둘이라 같은 회의를 겹쳐 들 수 있다. 색인은 `revision` 이 뒤로 가는 upsert 를 버리고, 관계
+이력 덧붙이기는 길이 검사(409)가 겹친 쓰기를 막는다.
 
 ## 상태
 
@@ -137,7 +152,13 @@ AI 에 남는 실시간 상태는 노트당 `live_context_progress` 셋(워터�
 관계의 도착은 스냅숏의 열린 명제 중 관계 판정을 아직 안 받은 것이다(먼저 생긴 것부터 cycle 당
 `relations.yml` 의 `max_arrivals`). 관계 이력(서버)에는 간선이 선 명제만 남으므로, 관계 없음으로
 끝난 명제까지 `live_context_progress.relation_judged` 에 적어 다시 묻지 않는다. 직전 배치의 경계로
-가르지 않아 재처리로 늦게 선 명제도 빠지지 않는다.
+가르지 않아 재처리로 늦게 선 명제도 빠지지 않는다. cycle 은 이 목록을 잠근 뒤 읽는 진행 상태에서 받아 따로
+조회하지 않는다.
+
+관계 이력은 이어 받는 자리가 서버 계약에 없어, 이력 어댑터(`HttpRelationLedger`)가 회의별로 기억한다(최근
+256 회의). 처음 한 번 받고 덧붙이기에 성공하면 그 응답(덧붙인 뒤의 전체)으로 갱신하며, 덧붙이기를 시작하면
+기억을 버려 충돌·결과 불명 뒤에는 전체를 다시 받는다. 기억이 낡아도 덧붙이기가 읽은 길이로 막힌다.
+관계 단계는 원장 적용 뒤라 취소를 막고 돌되, 판정 마감에 이력 몫 10초를 더한 상한을 단계 전체에 건다.
 
 도착의 후보는 같은 cycle 의 도착·안건 전부에 검색 몫 `retrieval_candidates` 개를 더한 것이다. 검색 몫은
 분류 선별과 같은 색인(`ShortlistIndex.measure_related`)·같은 RRF 가중치(`live.yml` 의 `retrieval`)로
@@ -151,7 +172,9 @@ STARTED ──apply 결과──▶ PROCESSED
    └────실패 사유─────▶ FAILED ──next_attempt_at 뒤 폴링이 /transcript 로 다시 읽음──▶ STARTED …
 ```
 
-실패한 배치는 워터마크가 그대로라 다음 tick 이 같은 구간을 다시 든다. 배달 횟수가 `delivery_limit` 에
+실패한 배치는 워터마크가 그대로라 다음 tick 이 같은 구간을 다시 든다. 서버가 받지 못한 실패(스냅숏 5xx·
+연결 실패, `UNDELIVERED_FAILURES`)는 배달 횟수에 들지 않는다. 모델이 다시 하라고 끝난 실패
+(`LiveModelRetryableError`)는 든다 — 안 세면 모델이 계속 5xx 를 내는 동안 매 tick 모델을 다시 부른다. 배달 횟수가 `delivery_limit` 에
 닿으면 `FAILED` 로 대기 칸에 옮기고 워터마크를 전진시켜 그 노트의 다음 배치를 막지 않는다. `FAILED`
 는 버리는 칸이 아니다 — 로그가 재처리의 outbox 이고, `next_attempt_at` 이 지나면 그 tick 이 구간을
 `/transcript` 로 다시 읽어 아직 처리 안 된 줄만, 앞에서부터 이어지는 만큼 재처리 배치로 든다. 드는
@@ -181,6 +204,8 @@ lane 이 서는 자리: 인증 → `BLOCKED_AUTH`(재기동으로만 해제), �
 |---|---|---|
 | `gate` · `gate_with_relations` | 배치 게이트(`token_threshold` / `time_threshold_seconds`). 조립이 `LIVE_RELATIONS_ENABLED` 로 고른다 ([ADR](../decisions/2026-09-29-live-batch-gate-without-relations.md)) | 300 / 25 · 150 / 30 |
 | `poll_interval_seconds` | tick 주기 | 1 |
+| `max_concurrency` | 태스크당 동시 cycle. 게이트웨이 기준이고 DB 몫과 무관하다 | 32 |
+| `attempt_stale_seconds` | 열린 시도를 죽은 태스크의 것으로 보는 나이. 한 cycle 의 호출 마감 합(100초)보다 길게 둔다 | 180 |
 | `delivery_limit` | 한 배치를 바로 다시 드는 횟수. 닿으면 `FAILED` 로 대기 칸에 옮긴다 | 3 |
 | `reprocess_backoff_seconds` · `reprocess_backoff_max_seconds` | `FAILED` 구간을 다시 들기까지의 대기. 회차마다 두 배 | 30 / 1800 |
 | `model_timeout_seconds` · `judge_timeout_seconds` | 호출 마감. 쓰기는 끝까지 간다 | 60 / 10 |

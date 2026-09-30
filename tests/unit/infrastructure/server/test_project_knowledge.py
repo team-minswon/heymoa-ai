@@ -1,4 +1,5 @@
 import json
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -294,3 +295,22 @@ async def test_정상_빈_목록과_미접수_요약은_실패가_아닙니다()
         summary = await reader.read_summary(READER, PROJECT)
     assert items.page.items == () and items.page.more is False
     assert summary.result is None and summary.stale is None
+
+
+@pytest.mark.asyncio
+async def test_응답_모양이_깨지면_걸린_필드를_로그에_남깁니다(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """채팅은 이 실패를 '못 읽음' 으로 접고 로그를 안 남깁니다. 어긋난 필드는 여기서만 보입니다."""
+    payload = fixture("items")
+    del payload["data"]["items"][0]["kind"]
+    async with httpx.AsyncClient(
+        base_url="https://server",
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, json=payload)),
+    ) as client:
+        with caplog.at_level(logging.WARNING), pytest.raises(KnowledgeReadError):
+            await HttpProjectKnowledge(client, "t").read_items(
+                READER, KnowledgeItemsRead(PROJECT, 4, PAGE)
+            )
+
+    assert "fields=items.0.kind:missing" in caplog.text

@@ -6,6 +6,7 @@
 """
 
 import asyncio
+import logging
 from collections.abc import Callable
 from copy import deepcopy
 from typing import Any
@@ -290,3 +291,26 @@ async def test_예외_문구에_전사가_안_실린다() -> None:
         await source.note(NOTE_ID)
 
     assert SPOKEN not in str(caught.value)
+
+
+async def test_응답_모양이_깨지면_걸린_필드를_로그에_남긴다(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """채팅은 이 예외를 받아 '못 읽음' 으로 접고 로그를 안 남깁니다. 스키마가 어긋난 자리는 여기서만 보입니다."""
+    broken = {"success": True, "data": {"transcript": [{"text": SPOKEN}]}, "error": None}
+    source, _ = _replying(broken)
+
+    with caplog.at_level(logging.WARNING), pytest.raises(ContextUnavailableError):
+        await source.note(NOTE_ID)
+
+    assert "fields=noteId:missing" in caplog.text
+
+
+async def test_응답_모양_로그에_전사가_안_실린다(caplog: pytest.LogCaptureFixture) -> None:
+    broken = {"success": True, "data": {"transcript": [{"text": SPOKEN}]}, "error": None}
+    source, _ = _replying(broken)
+
+    with caplog.at_level(logging.WARNING), pytest.raises(ContextUnavailableError):
+        await source.note(NOTE_ID)
+
+    assert SPOKEN not in caplog.text

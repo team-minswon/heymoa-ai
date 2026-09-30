@@ -20,6 +20,7 @@ _OBSERVABLE_ERROR_TYPES = frozenset(
         "KeyError",
         "LiveAuthError",
         "LiveContractError",
+        "LiveModelRetryableError",
         "LiveRecoveryTransientError",
         "LiveRetryableError",
         "LiveSnapshotRequeryError",

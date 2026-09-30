@@ -12,16 +12,21 @@ from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.live.indexing import LiveIndexProgress, UnindexedNote
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.interfaces.relations import RelationArrivals
-from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus, next_watermark
+from heymoa.domain.value_objects.live_dispatch import (
+    UNDELIVERED_FAILURES,
+    AttemptStatus,
+    LaneStatus,
+    next_watermark,
+)
 from heymoa.infrastructure.persistence.live.rows import (
     LiveContextAttemptRecord,
     LiveContextProgressRecord,
 )
 from heymoa.infrastructure.persistence.live.statements import (
-    attempt_row,
     boundary_upsert_statement,
     ensure_progress_statement,
     lane_upsert_statement,
+    open_attempt_statement,
     to_attempt,
     to_progress,
 )
@@ -151,6 +156,10 @@ class PgLiveProgressRepository(LiveProgressRepository, LiveIndexProgress, Relati
         statement = select(func.count()).where(
             LiveContextAttemptRecord.note_id == str(note_id),
             LiveContextAttemptRecord.from_sequence == from_sequence,
+            or_(
+                LiveContextAttemptRecord.failure.is_(None),
+                LiveContextAttemptRecord.failure.not_in(UNDELIVERED_FAILURES),
+            ),
         )
         async with self._session_factory() as session:
             return int(await session.scalar(statement) or 0)
@@ -245,12 +254,13 @@ class PgLiveProgressRepository(LiveProgressRepository, LiveIndexProgress, Relati
             rows = (await session.scalars(statement)).all()
         return tuple(sorted((to_attempt(row) for row in rows), key=lambda a: a.from_sequence))
 
-    async def save_started(self, attempt: Attempt) -> None:
+    async def save_started(self, attempt: Attempt) -> bool:
         if attempt.status is not AttemptStatus.STARTED:
             raise ValueError("STARTED 시도만 세울 수 있습니다")
         async with self._session_factory() as session, session.begin():
             await session.execute(ensure_progress_statement(attempt.note_id))
-            session.add(attempt_row(attempt, self._clock()))
+            opened = await session.scalar(open_attempt_statement(attempt, self._clock()))
+        return opened is not None
 
     async def record_processed(self, attempt: Attempt) -> None:
         if attempt.status is not AttemptStatus.PROCESSED:
@@ -325,7 +335,9 @@ def _state_query(
     )
     return (
         select(
-            LiveContextProgressRecord, LiveContextAttemptRecord, waiting_due.label("waiting_due")
+            LiveContextProgressRecord,
+            LiveContextAttemptRecord,
+            waiting_due.label("waiting_due"),
         )
         .select_from(LiveContextProgressRecord)
         .outerjoin(
@@ -336,7 +348,9 @@ def _state_query(
 
 
 def _to_state(
-    progress: LiveContextProgressRecord, attempt: LiveContextAttemptRecord | None, waiting_due: bool
+    progress: LiveContextProgressRecord,
+    attempt: LiveContextAttemptRecord | None,
+    waiting_due: bool,
 ) -> LiveNoteState:
     return LiveNoteState(
         to_progress(progress), None if attempt is None else to_attempt(attempt), waiting_due

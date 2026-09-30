@@ -1,10 +1,8 @@
 import asyncio
 import logging
-import traceback
 from collections.abc import AsyncGenerator, Awaitable, Callable
+from contextlib import aclosing
 from functools import partial
-
-from pydantic import ValidationError
 
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
 from heymoa.application.dto.meeting_analysis.result import (
@@ -34,6 +32,7 @@ from heymoa.application.policies.meeting_analysis import (
     RelationGraphPolicy,
     SummaryLimits,
 )
+from heymoa.application.services.failure_sites import first_stack, raise_site, schema_fields
 from heymoa.application.services.meeting_clusters import build_clusters
 from heymoa.application.services.meeting_references import validate_evaluation
 from heymoa.application.services.meeting_relation_graph import RelationGraph, build_relation_graph
@@ -101,8 +100,39 @@ class MeetingGeneration:
             run_timeout_seconds=policy.run_timeout_seconds,
         )
 
+    async def find_failure(self, job: MeetingAnalysisJob) -> RegionFailure | None:
+        """모델 호출 전 준비를 봅니다. 한 판 기한 안에서 끊습니다.
+
+        실패는 요청 영역 전부에 그대로 쓰이고 모델은 한 번도 안 불립니다 — 그 사실이 여기 안 남으면
+        사용자는 재시도만 반복하고 로그는 조용합니다(APP-643 에서 8번 반복했습니다).
+        """
+        try:
+            async with asyncio.timeout(self._run_timeout):
+                failure = await self._readiness.find_failure(job.inputs)
+        except TimeoutError:
+            failure = _RUN_TIMEOUT
+        if failure is not None:
+            logger.warning(
+                "회의 분석 사전 판정 거절: run_id=%s note_id=%s code=%s regions=%d detail=%s",
+                job.run_id,
+                job.inputs.note_id,
+                failure.code,
+                len(job.requested),
+                failure.detail,
+            )
+        return failure
+
     async def generate(
         self, job: MeetingAnalysisJob
+    ) -> AsyncGenerator[tuple[AnalysisRegion, Outcome[RegionResult]]]:
+        """준비를 보고 이어서 영역을 만듭니다. 실행 소유권이 없는 벤치마크가 씁니다."""
+        failure = await self.find_failure(job)
+        async with aclosing(self.generate_regions(job, failure)) as outcomes:
+            async for item in outcomes:
+                yield item
+
+    async def generate_regions(
+        self, job: MeetingAnalysisJob, failure: RegionFailure | None
     ) -> AsyncGenerator[tuple[AnalysisRegion, Outcome[RegionResult]]]:
         """영역 하나를 끝낼 때마다 반환해 호출자가 다음 생성 전에 보관할 수 있게 합니다.
 
@@ -117,23 +147,6 @@ class MeetingGeneration:
             raise ValueError("요약은 같은 요청의 관계 결과가 필요합니다")
         loop = asyncio.get_running_loop()
         deadline = None if self._run_timeout is None else loop.time() + self._run_timeout
-        try:
-            async with asyncio.timeout_at(deadline):
-                failure = await self._readiness.find_failure(job.inputs)
-        except TimeoutError:
-            failure = _RUN_TIMEOUT
-        if failure is not None:
-            # 이 실패는 아래 루프에서 **요청 영역 전부**에 그대로 쓰인다. 모델은 한 번도 안
-            # 불린다 — 그 사실이 여기 안 남으면 사용자는 재시도만 반복하고 로그는 조용하다
-            # (APP-643 에서 8번 반복했다).
-            logger.warning(
-                "회의 분석 사전 판정 거절: run_id=%s note_id=%s code=%s regions=%d detail=%s",
-                job.run_id,
-                job.inputs.note_id,
-                failure.code,
-                len(job.requested),
-                failure.detail,
-            )
         relations: Outcome[RelationResult] | None = None
         graph: RelationGraph | None = None
         for region in AnalysisRegion:
@@ -249,7 +262,7 @@ class MeetingGeneration:
                     "회의 요약 나눈 단락 합침: run_id=%s cluster=%d rule=%s",
                     job.run_id,
                     cluster,
-                    _raise_site(error),
+                    raise_site(error),
                 )
             return screening.result
 
@@ -297,12 +310,14 @@ class MeetingGeneration:
                     stage,
                 )
                 return RegionFailure("INPUT_TOO_LARGE", "회의 전체 입력이 처리 한도를 넘었습니다.")
-            except TimeoutError:
+            except TimeoutError as error:
                 logger.warning(
-                    "회의 영역 실패: run_id=%s region=%s stage=%s error_type=GENERATION_TIMEOUT",
+                    "회의 영역 실패: run_id=%s region=%s stage=%s error_type=GENERATION_TIMEOUT "
+                    "rule=%s",
                     job.run_id,
                     region.value,
                     stage,
+                    raise_site(error),
                 )
                 return RegionFailure("GENERATION_TIMEOUT", "영역 생성 제한 시간을 넘었습니다.")
             except ValueError as error:
@@ -313,7 +328,7 @@ class MeetingGeneration:
                         "회의 영역 다시 생성: run_id=%s region=%s rule=%s",
                         job.run_id,
                         region.value,
-                        _raise_site(error),
+                        raise_site(error),
                     )
                     continue
                 logger.warning(
@@ -323,53 +338,22 @@ class MeetingGeneration:
                     region.value,
                     stage,
                     type(error).__name__,
-                    _fields(error),
-                    _raise_site(error),
+                    schema_fields(error),
+                    raise_site(error),
                 )
                 return RegionFailure("INVALID_OUTPUT", "영역 출력 검증에 실패했습니다.")
             except Exception as error:
                 logger.warning(
                     "회의 영역 실패: run_id=%s region=%s stage=%s error_type=GENERATION_FAILED "
-                    "exception_type=%s rule=%s",
+                    "exception_type=%s rule=%s%s",
                     job.run_id,
                     region.value,
                     stage,
                     type(error).__name__,
-                    _raise_site(error),
+                    raise_site(error),
+                    first_stack(error),
                 )
                 return RegionFailure("GENERATION_FAILED", "영역을 생성하지 못했습니다.")
-
-
-def _raise_site(error: BaseException) -> str:
-    """어느 규칙에 걸렸는지를 예외가 난 코드 위치로 남깁니다. 안쪽 두 프레임이라 공용 검사의 호출자도 보입니다.
-
-    메시지는 싣지 않습니다. 우리가 내는 메시지는 규칙 문장이지만 `date.fromisoformat`·`int` 같은 표준
-    라이브러리의 `ValueError` 와 `ValidationError` 는 거절한 모델 출력을 메시지에 그대로 담습니다.
-    """
-    sites = [
-        f"{frame.f_globals['__name__'].rsplit('.', 1)[-1]}.{frame.f_code.co_name}:{line}"
-        for frame, line in traceback.walk_tb(error.__traceback__)
-        if str(frame.f_globals.get("__name__", "")).startswith("heymoa.")
-    ]
-    return ">".join(sites[-2:]) or "unknown"
-
-
-def _fields(error: ValueError) -> str:
-    """스키마 거절은 위치가 모두 `model_validate` 라, 걸린 필드와 오류 종류를 더합니다. 입력 값은 뺍니다.
-
-    `extra_forbidden` 의 마지막 위치는 모델이 지어낸 키라 모델 출력 본문일 수 있어 가립니다. 출력 스키마에
-    dict 필드가 없어 입력에서 온 위치는 그것뿐입니다.
-    """
-    if not isinstance(error, ValidationError):
-        return ""
-    failures = error.errors(include_url=False, include_context=False, include_input=False)
-    return " fields=" + ",".join(_field(item["loc"], item["type"]) for item in failures[:5])
-
-
-def _field(loc: tuple[int | str, ...], kind: str) -> str:
-    if kind == "extra_forbidden":
-        loc = (*loc[:-1], "?")
-    return f"{'.'.join(map(str, loc))}:{kind}"
 
 
 def _is_empty(job: MeetingAnalysisJob) -> bool:

@@ -1,18 +1,18 @@
 import asyncio
 import logging
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 
 from heymoa.application.dto.meeting_analysis.input import AppliedRange, MeetingInput
 from heymoa.application.dto.meeting_analysis.progress import AnalysisProgress
 from heymoa.application.dto.meeting_analysis.result import RegionFailure
 from heymoa.application.interfaces.meeting_analysis import MeetingAnalysisProgress
 from heymoa.application.policies.meeting_analysis import ReadinessWaitPolicy
+from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.value_objects.live_dispatch import (
     ApplyStatus,
     AttemptStatus,
     LaneStatus,
-    is_range_covered,
 )
 
 __all__ = ["MeetingReadinessCheck", "assess_readiness"]
@@ -55,9 +55,10 @@ class MeetingReadinessCheck:
             history = await self._progress.load_progress(inputs.note_id)
         except Exception as error:
             logger.warning(
-                "회의 분석 진행 조회 실패: note_id=%s error=%s",
+                "회의 분석 진행 조회 실패: note_id=%s error=%s %s",
                 inputs.note_id,
                 type(error).__name__,
+                failure_where(error),
             )
             return RegionFailure("PROGRESS_READ_FAILED", "AI 진행 이력을 읽지 못했습니다.")
         return assess_readiness(inputs, history)
@@ -154,13 +155,13 @@ def _progress_failure(inputs: MeetingInput, history: AnalysisProgress) -> Region
 
 def _has_pending_reprocess(history: AnalysisProgress) -> bool:
     """대기 칸에 있고 뒤의 처리가 아직 덮지 않은 구간입니다. 폴링이 다시 들어 채울 예정입니다."""
-    processed = tuple(
+    processed = sorted(
         (item.from_sequence, item.to_sequence)
         for item in history.attempts
         if item.status is AttemptStatus.PROCESSED
     )
     return any(
-        item.is_waiting and not is_range_covered(item.from_sequence, item.to_sequence, processed)
+        item.is_waiting and not _covers(item.from_sequence, item.to_sequence, processed)
         for item in history.attempts
     )
 
@@ -185,21 +186,19 @@ def _apply_failure(inputs: MeetingInput, history: AnalysisProgress) -> RegionFai
     attempts = {item.run_id: item for item in history.attempts}
     if failure := _matching_failure(inputs, history):
         return failure
-    readable = tuple(
-        (index, fact)
-        for index, fact in enumerate(facts)
-        if (fact.status, attempts[fact.run_id].status) in _READ_PAIRS
-    )
+    readable = [(fact.status, attempts[fact.run_id].status) in _READ_PAIRS for fact in facts]
     for index, fact in enumerate(facts):
-        if (index, fact) not in readable and not _covers(
+        # 거절된 구간만 뒤의 읽힌 구간을 모읍니다. 거절은 드물어 전체가 제곱이 되지 않습니다.
+        if not readable[index] and not _covers(
             fact.from_sequence,
             fact.to_sequence,
-            tuple(item for order, item in readable if order > index),
+            _spans(item for later, item in enumerate(facts) if later > index and readable[later]),
         ):
             return RegionFailure(
                 "NEW_SOURCE_REQUIRED", "거절된 구간의 후속 복구가 같은 읽기에 없습니다."
             )
-    if not _covers(1, len(inputs.utterances), tuple(item for _, item in readable)):
+    read = tuple(fact for fact, ok in zip(facts, readable, strict=True) if ok)
+    if not _covers(1, len(inputs.utterances), _spans(read)):
         return RegionFailure(
             "NEW_SOURCE_REQUIRED", "전사 전체를 읽은 반영 이력을 확인할 수 없습니다."
         )
@@ -229,10 +228,18 @@ def _matching_failure(inputs: MeetingInput, history: AnalysisProgress) -> Region
     return None
 
 
-def _covers(start: int, end: int, ranges: tuple[AppliedRange, ...]) -> bool:
+def _spans(ranges: Iterable[AppliedRange]) -> list[tuple[int, int]]:
+    return [(item.from_sequence, item.to_sequence) for item in ranges]
+
+
+def _covers(start: int, end: int, spans: Iterable[tuple[int, int]]) -> bool:
+    """`start`..`end` 의 줄이 구간들의 합에 전부 드나입니다. 구간 수에 대해 정렬 한 번입니다.
+
+    `is_range_covered` 와 같은 판정이지만 줄마다 구간 목록을 다시 훑지 않습니다.
+    """
     next_sequence = start
-    for item in sorted(ranges, key=lambda value: value.from_sequence):
-        if item.from_sequence > next_sequence:
+    for from_sequence, to_sequence in sorted(spans):
+        if from_sequence > next_sequence:
             break
-        next_sequence = max(next_sequence, item.to_sequence + 1)
+        next_sequence = max(next_sequence, to_sequence + 1)
     return next_sequence > end

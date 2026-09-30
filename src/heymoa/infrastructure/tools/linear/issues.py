@@ -70,7 +70,7 @@ def build_search_issues(deps: ToolDeps) -> BaseTool:
 
 
 def build_create_issue(deps: ToolDeps) -> BaseTool:
-    @external_tool("linear_create_issue", writes=True)
+    @external_tool("linear_create_issue", writes_allowed=deps.external_writes)
     async def linear_create_issue(
         team_id: str,
         title: str,
@@ -121,7 +121,7 @@ def build_create_issue(deps: ToolDeps) -> BaseTool:
 
 
 def build_update_issue(deps: ToolDeps) -> BaseTool:
-    @external_tool("linear_update_issue", writes=True)
+    @external_tool("linear_update_issue", writes_allowed=deps.external_writes)
     async def linear_update_issue(
         issue_id: str,
         runtime: ToolRuntime[AgentContext],

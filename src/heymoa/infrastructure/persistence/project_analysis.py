@@ -1,6 +1,7 @@
+from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import LargeBinary, Select, String, select
+from sqlalchemy import DateTime, LargeBinary, Select, String, select
 from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
@@ -18,7 +19,7 @@ from heymoa.application.dto.project_analysis.run import (
 )
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.project_analysis import ProjectRuns
-from heymoa.infrastructure.persistence.engine import Base
+from heymoa.infrastructure.persistence.engine import Base, database_now
 from heymoa.infrastructure.persistence.project_archive import (
     archive_result,
     decode_result,
@@ -42,6 +43,7 @@ class ProjectRunRecord(Base):
     status: Mapped[str] = mapped_column(String)
     owner: Mapped[str | None] = mapped_column(String(13))
     result: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class PgProjectRuns(ProjectRuns):
@@ -84,10 +86,26 @@ class PgProjectRuns(ProjectRuns):
             row = await session.scalar(_by_run(run_id))
             return _decode(row) if row is not None else None
 
-    async def start(self, run_id: Tsid, owner: Tsid) -> ProjectRun:
+    async def start(self, run_id: Tsid, owner: Tsid, lease_seconds: float) -> ProjectRun:
         async with self._sessions() as session, session.begin():
             row = await _locked(session, run_id)
-            run = _decode(row).start(owner)
+            expires_at = await database_now(session) + timedelta(seconds=lease_seconds)
+            run = _decode(row).start(owner, expires_at)
+            _store(row, run)
+            return run
+
+    async def interrupt_stale(self, run_id: Tsid) -> ProjectRun | None:
+        async with self._sessions() as session, session.begin():
+            row = await _locked(session, run_id)
+            run = _decode(row).interrupt_stale(await database_now(session))
+            if run is not None:
+                _store(row, run)
+            return run
+
+    async def drop_lease(self, run_id: Tsid, owner: Tsid) -> ProjectRun:
+        async with self._sessions() as session, session.begin():
+            row = await _locked(session, run_id)
+            run = _decode(row).drop_lease(owner, await database_now(session))
             _store(row, run)
             return run
 
@@ -101,13 +119,6 @@ class PgProjectRuns(ProjectRuns):
             row = await _locked(session, run_id)
             run = _decode(row)
             run = run.record_result(owner, archive_result(result))
-            _store(row, run)
-            return run
-
-    async def interrupt(self, run_id: Tsid, expected_owner: Tsid) -> ProjectRun:
-        async with self._sessions() as session, session.begin():
-            row = await _locked(session, run_id)
-            run = _decode(row).interrupt(expected_owner)
             _store(row, run)
             return run
 
@@ -127,6 +138,7 @@ def _store(row: ProjectRunRecord, run: ProjectRun) -> None:
     row.status = run.status.value
     row.owner = str(run.owner) if run.owner is not None else None
     row.result = encode_result(run.result) if run.result is not None else None
+    row.lease_expires_at = run.lease_expires_at
 
 
 def _decode(row: ProjectRunRecord) -> ProjectRun:
@@ -141,4 +153,5 @@ def _decode(row: ProjectRunRecord) -> ProjectRun:
         ProjectRunStatus(row.status),
         parse_tsid(row.owner) if row.owner else None,
         decode_result(row.result) if row.result is not None else None,
+        row.lease_expires_at,
     )

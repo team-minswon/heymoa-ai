@@ -42,7 +42,7 @@ from heymoa.domain.value_objects.live_dispatch import ApplyStatus
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.live_progress import FakeLiveProgressRepository
-from tests.doubles.ports import Deleted, Running
+from tests.doubles.ports import Deleted
 from tests.replay.cli import _ARMS, FakeClassifier, LiveUsage, _live_classifier
 from tests.replay.ledger import ReplayLedger
 from tests.replay.session import _EPOCH, _WINDOW_SEGMENTS, Utterance, _segment
@@ -317,7 +317,6 @@ async def replay_through_lane(
         writer,
         repository,
         TiktokenCodec(),
-        Running(),
         units or _NoUnits(),
         index or _NoIndex(),
         judge=judge,
@@ -340,7 +339,6 @@ async def replay_through_lane(
             runs,
             repository,
             index,
-            running=Running(),
             lane=lane,
             deleted_notes=Deleted(),
             relations=relations,

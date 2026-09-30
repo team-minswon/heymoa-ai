@@ -220,11 +220,18 @@ def test_표준_단위_테이블의_인덱스와_제약이_실제로_생긴다(m
     )
 
 
-def test_후보_색인의_표면형과_의미_축_인덱스가_실제로_생긴다(migrated: str) -> None:
-    indexes = _indexes(migrated, "candidate_index")
+def test_후보_색인과_발화_근거에는_쓰이지_않는_인덱스가_없다(migrated: str) -> None:
+    """APP-767. 후보는 늘 `note_id` 로 좁힌 뒤 전수 계산하고, 발화 근거는 `unit_id` 로만 읽습니다.
 
-    assert "gin_trgm_ops" in indexes.get("ix_candidate_index_trgm", "")
-    assert "hnsw" in indexes.get("ix_candidate_index_hnsw", "")
+    HNSW 는 임베딩을 갱신할 때마다 그래프를 고치는 값만 치렀습니다(운영 idx_scan 0).
+    """
+    candidate = _indexes(migrated, "candidate_index")
+    segments = _indexes(migrated, "transcript_unit_segments")
+
+    assert "ix_candidate_index_trgm" not in candidate
+    assert "ix_candidate_index_hnsw" not in candidate
+    assert "ix_candidate_index_note" in candidate
+    assert "ix_transcript_unit_segments_segment" not in segments
 
 
 def test_이_배포는_옛_임베딩_테이블을_안_지운다(migrated: str) -> None:
@@ -245,6 +252,17 @@ def test_이_배포는_옛_임베딩_테이블을_안_지운다(migrated: str) -
     engine.dispose()
 
     assert present is True
+
+
+def test_0021을_되돌리면_지운_인덱스가_원래_정의로_돌아온다(migrated: str) -> None:
+    _alembic(migrated, "downgrade", "0020")
+    candidate = _indexes(migrated, "candidate_index")
+    segments = _indexes(migrated, "transcript_unit_segments")
+    _alembic(migrated, "upgrade", "head")
+
+    assert "gin_trgm_ops" in candidate.get("ix_candidate_index_trgm", "")
+    assert "hnsw" in candidate.get("ix_candidate_index_hnsw", "")
+    assert "(segment_id)" in segments.get("ix_transcript_unit_segments_segment", "")
 
 
 def _indexes(url: str, table: str) -> dict[str, str]:

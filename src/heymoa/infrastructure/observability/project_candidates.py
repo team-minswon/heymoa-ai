@@ -6,6 +6,7 @@ from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
 from heymoa.application.dto.meeting_analysis.report import TargetCollectionReport
+from heymoa.application.services.failure_sites import failure_where
 
 __all__ = ["ProjectCandidatesObserver"]
 
@@ -28,7 +29,9 @@ class ProjectCandidatesObserver:
             self._report(report)
         except Exception as error:  # noqa: BLE001
             logger.debug(
-                "프로젝트 대비 모으기 지표를 남기지 못했습니다: error_type=%s", type(error).__name__
+                "프로젝트 대비 모으기 지표를 남기지 못했습니다: error_type=%s %s",
+                type(error).__name__,
+                failure_where(error),
             )
 
     def _report(self, report: TargetCollectionReport) -> None:
