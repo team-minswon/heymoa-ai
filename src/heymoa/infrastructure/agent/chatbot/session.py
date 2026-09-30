@@ -23,9 +23,11 @@ from heymoa.application.dto.turn_events import (
     TurnStarted,
 )
 from heymoa.application.interfaces.agent import AgentSession
+from heymoa.application.services.chat_citations import check_citations
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import DomainError
 from heymoa.domain.value_objects.approval import ApprovalDecision, ApprovalRequest
+from heymoa.infrastructure.agent.chatbot.citation_marks import cited_answer, claims_of
 from heymoa.infrastructure.agent.chatbot.orchestrator import AgentGraph
 from heymoa.infrastructure.agent.chatbot.providers.nodes.approval import ASKED_AT
 from heymoa.infrastructure.agent.chatbot.state import (
@@ -177,6 +179,7 @@ class GraphSession(AgentSession):
             yield ApprovalRequested(to_approval_request(snapshot.interrupts[0].value))
             return
         values = snapshot.values if isinstance(snapshot.values, Mapping) else {}
+        self._record_citations(values.get(MESSAGES, []))
         # 공백만 남은 답은 빈 답과 같게 다룹니다.
         content = str(values.get(TURN_CONTENT, "")).strip()
         if not content:
@@ -186,6 +189,11 @@ class GraphSession(AgentSession):
             content,
             _note_refs(values.get(READ_NOTES, {})),
         )
+
+    def _record_citations(self, messages: list[Any]) -> None:
+        """이번 턴 답의 표식 있는 전문으로 인용 그림자 관문을 돌려 셉니다. 막지 않습니다."""
+        check = check_citations(claims_of(cited_answer(messages)), self._context.references)
+        self._context.metrics.record_citations(check.claims, check.uncited, check.unknown)
 
     def _build_payload(self, resume: ApprovalDecision | None) -> AgentState | Command[Any]:
         if resume is not None:

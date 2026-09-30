@@ -91,3 +91,25 @@ def test_이미_복구한_접두_뒤의_새_checkpoint_항목을_이어_붙인�
     table.merge_state({"notes": ["note-a", "note-b"]})
 
     assert list(table.notes) == ["note-a", "note-b"]
+
+
+def test_실린_번호를_가리키는_표식은_풀린다() -> None:
+    table = ChatReferences()
+    table.projects.label_of("proj")
+
+    assert table.resolves("P1")
+
+
+def test_없는_번호를_가리키는_표식은_안_풀린다() -> None:
+    table = ChatReferences()
+    table.notes.label_of("note-a")
+
+    assert not table.resolves("N2")
+
+
+def test_다른_표의_번호로는_안_풀린다() -> None:
+    """`K1` 이 회의록 N1 을 가리키면 지어낸 번호가 조용히 통과합니다."""
+    table = ChatReferences()
+    table.notes.label_of("note-a")
+
+    assert not table.resolves("K1")

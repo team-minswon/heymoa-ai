@@ -44,7 +44,8 @@ MESSAGE_ID: Final = "message_id"
 TURN_CONTENT: Final = "turn_content"
 """사용자에게 흘린 텍스트를 이어 붙인 것입니다. `TurnFinished`가 이것을 싣습니다.
 
-쓰는 쪽: `orchestrator/model` · `providers/nodes/model`.
+인용 표식을 걷어낸 본문입니다. 표식 있는 전문은 `MESSAGES` 에 남습니다.
+쓰는 쪽: `session`(턴 시작에 비움) · `orchestrator/model`. provider 의 문장은 계획이라 안 씁니다.
 """
 
 READ_NOTES: Final = "read_notes"
@@ -60,8 +61,8 @@ REFERENCES: Final = "references"
 """대화의 번호표(`ChatReferences.to_state()`)입니다. 새 턴의 입력이 비우지 않습니다.
 
 이력에 지난 턴의 `notes_read(note="N1")` 이 남고 승인 재개는 새 프로세스라, 번호가 턴마다 다시
-매겨지면 같은 번호가 다른 회의록을 가리킵니다. `session` 이 턴 시작에 state 의 것을 `AgentContext`
-에 깔고, `orchestrator/model` 이 부를 때마다 통째로 다시 씁니다.
+매겨지면 같은 번호가 다른 회의록을 가리킵니다. `orchestrator/model` 이 부를 때마다 state 의 것을
+`AgentContext` 에 먼저 깔고, 끝에 통째로 다시 씁니다.
 """
 
 HANDOFF: Final = "handoff"

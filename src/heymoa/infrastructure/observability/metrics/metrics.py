@@ -135,6 +135,15 @@ class TurnMetrics:
     거절 왕복이 하나 더 붙습니다. 줄이려던 것을 늘리는 자리라 세어 둡니다.
     """
 
+    claims: int = 0
+    uncited_claims: int = 0
+    unknown_marks: int = 0
+    """채팅 답의 인용 그림자 관문이 센 수입니다(`application/services/chat_citations.py`).
+
+    답의 줄 수, 그중 표식 없는 줄 수, 번호표에 없는 번호를 가리킨 표식 수입니다. 막지 않고
+    세기만 합니다.
+    """
+
     approval_wait: float = 0.0
     approval_since: float | None = None
     closed_awaiting: bool = False
@@ -240,6 +249,12 @@ class TurnMetrics:
 
     def count_refusal(self) -> None:
         self.refusals += 1
+
+    def record_citations(self, claims: int, uncited: int, unknown: int) -> None:
+        """이 턴 답의 인용 관문 수입니다. 턴을 끝낸 조각이 한 번 부릅니다."""
+        self.claims = claims
+        self.uncited_claims = uncited
+        self.unknown_marks = unknown
 
     def approval_requested(self) -> None:
         """사용자에게 승인을 물은 시각입니다. 이미 기다리는 중이면 그대로 둡니다."""

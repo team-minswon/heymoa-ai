@@ -40,6 +40,18 @@ class ChatReferences:
     relations: OrdinalTable[Tsid] = field(default_factory=lambda: OrdinalTable(prefix="R"))
     evidence: OrdinalTable[Tsid] = field(default_factory=lambda: OrdinalTable(prefix="E"))
 
+    def resolves(self, label: str) -> bool:
+        """답의 표식이 가리키는 번호가 이 표에 있나. 접두사가 표를 고릅니다."""
+        tables: dict[str, OrdinalTable[Any]] = {
+            "N": self.notes,
+            "P": self.projects,
+            "K": self.items,
+            "R": self.relations,
+            "E": self.evidence,
+        }
+        table = tables.get(label[:1])
+        return table is not None and table.item_at(label) is not None
+
     def to_state(self) -> dict[str, list[Any]]:
         """checkpoint 에 남길 모양입니다. 번호 순서가 곧 목록 순서라 번호는 안 적습니다."""
         return {

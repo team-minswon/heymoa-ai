@@ -1,6 +1,7 @@
 """LangGraph 스트림을 우리 사건으로 옮깁니다.
 
 노드 이름은 조립하는 쪽이 역할별로 넘깁니다. 도구 카드의 문구는 `tool_cards.py` 가 갖습니다.
+답의 인용 표식(`[N3]`)은 여기서 걷습니다. 세션마다 새로 만들어서 붙잡아 둔 꼬리가 턴을 건너지 않습니다.
 """
 
 from collections.abc import Callable, Iterator, Mapping
@@ -11,6 +12,7 @@ from langgraph.types import StreamMode
 
 from heymoa.application.dto.turn_events import TextDelta, ThinkingDelta, TurnEvent
 from heymoa.application.services.chat_references import ChatReferences
+from heymoa.infrastructure.agent.chatbot.citation_marks import MarkStripper
 from heymoa.infrastructure.agent.chatbot.state import MESSAGES, PROVIDER_MESSAGES
 from heymoa.infrastructure.agent.chatbot.stream.tool_cards import ToolCards
 from heymoa.infrastructure.agent.chatbot.visible_text import to_visible_text
@@ -43,6 +45,7 @@ class GraphEvents:
         self._narration_chars = narration_chars
         self._cards = ToolCards(catalog, skips, references)
         self._narrated: dict[tuple[str, ...], list[str]] = {}
+        self._marks = MarkStripper()
 
     def expect_result(self, tool_call_id: str) -> None:
         """시작 사건을 다른 스트림이 낸 호출입니다. 결과만 이 스트림이 냅니다."""
@@ -69,7 +72,7 @@ class GraphEvents:
             return
         node = str(metadata.get("langgraph_node", ""))
         if node in self._answers:
-            yield TextDelta(text)
+            yield from _text_delta(self._marks.feed(text))
         elif node in self._narrates:
             self._narrated.setdefault(namespace, []).append(text)
 
@@ -87,6 +90,9 @@ class GraphEvents:
         messages = payload.get(MESSAGES) or payload.get(PROVIDER_MESSAGES) or []
         for message in messages:
             if isinstance(message, AIMessage) and node in self._narrates | self._answers:
+                # 답 하나가 끝났습니다. 표식이 되지 못한 꼬리를 도구 카드보다 먼저 흘립니다.
+                if node in self._answers:
+                    yield from _text_delta(self._marks.flush())
                 yield from self._flush_narration(node, namespace, message)
                 yield from self._cards.started_events(message)
             elif isinstance(message, ToolMessage):
@@ -107,6 +113,11 @@ class GraphEvents:
         buffered = "".join(self._narrated.pop(namespace, []))
         if buffered:
             yield ThinkingDelta(_clip(buffered, self._narration_chars))
+
+
+def _text_delta(text: str) -> Iterator[TurnEvent]:
+    if text:
+        yield TextDelta(text)
 
 
 def _clip(text: str, limit: int) -> str:

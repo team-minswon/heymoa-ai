@@ -42,7 +42,8 @@ def _emit(metrics: TurnMetrics) -> None:
         " dropped_duplicated=%d dropped_overflowed=%d dropped_unsupported=%d saturated_sections=%d"
         " unreadable_usage_calls=%d provider_request_ids=%s"
         " events=%d tools=%d tool_batches=%d"
-        " tool_seq=%s tool_repeats=%d refusals=%d outcome=%s",
+        " tool_seq=%s tool_repeats=%d refusals=%d claims=%d uncited_claims=%d unknown_marks=%d"
+        " outcome=%s",
         metrics.feature,
         metrics.run_key,
         NONE if metrics.first_output is None else ms(metrics.first_output - metrics.started),
@@ -70,6 +71,9 @@ def _emit(metrics: TurnMetrics) -> None:
         _sequence(metrics),
         _repeats(metrics),
         metrics.refusals,
+        metrics.claims,
+        metrics.uncited_claims,
+        metrics.unknown_marks,
         metrics.outcome,
     )
     _score(metrics, total)
@@ -163,6 +167,8 @@ def _scores(metrics: TurnMetrics, total: float) -> list[tuple[str, float]]:
     if metrics.prefill_tokens:
         scores.append(("cache_hit_ratio", metrics.cache_read_tokens / metrics.prefill_tokens))
         scores.append(("cache_write_ratio", metrics.cache_write_tokens / metrics.prefill_tokens))
+    if metrics.claims:
+        scores.append(("uncited_ratio", metrics.uncited_claims / metrics.claims))
     if metrics.items:
         scores.append(("evidence_per_item", metrics.evidence / metrics.items))
     if metrics.saturated_sections:

@@ -413,3 +413,27 @@ def test_표에_없는_번호로_불러도_칩만_비고_시작은_나간다() -
     started = _started_note("N9", ChatReferences())
 
     assert (started.target, started.tool) == (None, "notes.read")
+
+
+def _answer_deltas(events: GraphEvents, pieces: list[str]) -> str:
+    """답 노드가 조각을 흘리고 끝낸 것으로 칩니다. 나간 `TextDelta` 를 잇습니다."""
+    from langchain_core.messages import AIMessageChunk
+
+    found: list[TurnEvent] = []
+    for piece in pieces:
+        found += events.from_messages(
+            ROOT, (AIMessageChunk(content=piece), {"langgraph_node": ANSWERS})
+        )
+    done = AIMessage(content="".join(pieces))
+    found += events.from_updates(ROOT, {ANSWERS: {MESSAGES: [done]}})
+    return "".join(each.delta for each in found if isinstance(each, TextDelta))
+
+
+def test_조각_사이에서_갈린_인용_표식이_화면에_안_나간다() -> None:
+    """표식은 checkpoint 에만 남습니다. 조각이 `[N` / `3]` 으로 갈려도 한 글자도 새지 않습니다."""
+    assert _answer_deltas(_events(), ["맡기로 했습니다 [N", "3]."]) == "맡기로 했습니다."
+
+
+def test_답이_끝나면_붙잡아_둔_꼬리를_흘린다() -> None:
+    """닫히지 않은 `[N` 은 표식이 아닙니다. 붙잡은 채 턴이 끝나면 글자가 사라집니다."""
+    assert _answer_deltas(_events(), ["목록은 [N"]) == "목록은 [N"

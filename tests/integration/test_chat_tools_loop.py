@@ -317,3 +317,48 @@ async def test_긴_전사를_읽어도_프롬프트가_무한히_안_커진다(s
     )
     assert len(tool_output) < RENDERING.note_chars + 500
     assert "앞부분만" in tool_output
+
+
+CITED = "결제 모듈 리팩터링은 다음 스프린트에 들어갑니다 [N1]."
+"""대역 모델이 세 글자씩 흘리므로 표식이 조각 사이에서 갈립니다."""
+
+
+def _citing_model() -> ScriptedChatModel:
+    search = ToolCall(name="transcripts_search", args={"query": "결제 모듈 리팩터링"}, id="c1")
+    return ScriptedChatModel(
+        replies=[AIMessage(content="", tool_calls=[search]), AIMessage(content=CITED)],
+        prompts=[],
+    )
+
+
+async def test_인용_표식이_토큰으로_안_샌다(seeded: str, valkey_url: str) -> None:
+    app = _app(seeded, valkey_url, _Server(), _citing_model())
+
+    async with app.router.lifespan_context(app):
+        events = await _send(app, "결제 얘기 있었나요?")
+
+    streamed = "".join(e["delta"] for e in events if e["event"] == "token")
+    assert streamed == "결제 모듈 리팩터링은 다음 스프린트에 들어갑니다."
+
+
+async def test_인용_표식이_저장될_답에_안_남는다(seeded: str, valkey_url: str) -> None:
+    """`message_end.content` 는 server 가 히스토리로 저장하는 답입니다."""
+    app = _app(seeded, valkey_url, _Server(), _citing_model())
+
+    async with app.router.lifespan_context(app):
+        events = await _send(app, "결제 얘기 있었나요?")
+
+    assert "[N" not in events[-1]["content"]
+
+
+async def test_인용_표식은_checkpoint_이력에_남는다(seeded: str, valkey_url: str) -> None:
+    """다음 턴 모델이 앞 답을 표식 있는 채로 받아야 같은 형식을 이어 씁니다."""
+    model = _citing_model()
+    app = _app(seeded, valkey_url, _Server(), model)
+
+    async with app.router.lifespan_context(app):
+        await _send(app, "결제 얘기 있었나요?")
+        await _send(app, "그건 누가 맡았나요?")
+
+    earlier = [m for m in model.prompts[-1] if isinstance(m, AIMessage)]
+    assert any("[N1]" in str(m.content) for m in earlier)

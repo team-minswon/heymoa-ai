@@ -165,10 +165,23 @@ stateDiagram-v2
 
 | 역할 | 노드 | 처리 |
 |---|---|---|
-| `answers` | `orchestrate` | 청크를 즉시 `TextDelta`로 흘린다 |
+| `answers` | `orchestrate` | 청크를 즉시 `TextDelta`로 흘린다. 인용 표식은 걷는다(아래) |
 | `narrates` | provider `model` | **버퍼링**했다가 도구 호출이 확정될 때만 흘린다 |
 
 provider의 마지막 답은 오케스트레이터가 다시 쓰므로, 그냥 흘리면 같은 말이 두 번 나간다.
+
+### 인용 표식
+
+오케스트레이터는 근거에서 가져온 사실을 적은 줄 끝에 번호표를 `[N3]` 처럼 붙인다. 표식이 어디에 남는지가 요점이다.
+
+| 자리 | 내용 |
+|---|---|
+| 스트림 `TextDelta` | 걷어낸 본문. 조각이 `[N` / `3]` 으로 갈려도 `MarkStripper` 가 표식이 될 수 있는 꼬리만 붙잡는다(상한 32자) |
+| `turn_content` → `TurnFinished.content` → server 히스토리 | 걷어낸 본문. 스트림과 한꺼번에 걷기의 결과가 같아 불변식이 선다 |
+| `messages`(checkpoint) | 표식 있는 전문. 번호표가 대화 단위라 다음 턴 모델이 같은 형식을 이어 쓴다 |
+| 계측 | 그림자 관문(`chat_citations.check_citations`)의 `claims`·`uncited_claims`·`unknown_marks`, trace 점수 `uncited_ratio`. 막지 않는다 |
+
+규칙은 `citation_marks.py` 가 갖는다. 표식 모양은 코드 블록 안에서도 걷는다 — 붙여 넣은 글의 `[N3]` 이 사라지는 것은 받아들인 손실이다.
 
 ## profile이 그래프를 고른다
 

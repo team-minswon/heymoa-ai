@@ -12,6 +12,7 @@ from langchain_core.messages import AIMessage
 from langgraph.runtime import Runtime
 
 from heymoa.application.policies.chat import HistoryLimits, ResolvedProfile
+from heymoa.infrastructure.agent.chatbot.citation_marks import strip_marks
 from heymoa.infrastructure.agent.chatbot.context.history import fold_history
 from heymoa.infrastructure.agent.chatbot.context.retrievers import Retriever
 from heymoa.infrastructure.agent.chatbot.orchestrator.binding import Binding
@@ -74,7 +75,9 @@ def build_model_node(
             metrics.count_tool_batch()
         return {
             MESSAGES: [response],
-            TURN_CONTENT: state.get(TURN_CONTENT, "") + to_visible_text(response.content),
+            # 스트림과 같이 표식을 걷은 본문입니다. 표식 있는 전문은 `MESSAGES` 에 남습니다.
+            TURN_CONTENT: state.get(TURN_CONTENT, "")
+            + strip_marks(to_visible_text(response.content)),
             # 갈래는 전부 여기로 돌아오므로 이 노드가 마지막입니다. 승인으로 조각나도
             # 앞 조각의 근거는 state 에, 이번 조각의 근거는 context 에 있습니다.
             READ_NOTES: {**state.get(READ_NOTES, {}), **runtime.context.read_notes},

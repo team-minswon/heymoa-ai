@@ -950,3 +950,29 @@ def test_호출_id가_문자열이_아니어도_실행이_안_죽는다(caplog: 
         metrics.record_usage({"input_tokens": 10}, cast(str, 7))
 
     assert "실행 지표를 남기지 못했습니다" in caplog.text
+
+
+def test_인용_관문_수가_로그_한_줄에_실린다(caplog: pytest.LogCaptureFixture) -> None:
+    """표식 없는 줄과 없는 번호를 따로 세야 프롬프트 문제와 번호표 문제가 갈립니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        metrics.record_citations(claims=4, uncited=1, unknown=2)
+
+    assert (_fields(caplog)["claims"], _fields(caplog)["uncited_claims"]) == ("4", "1")
+
+
+def test_주장_줄이_있으면_표식_없는_비율을_남긴다(client: _Client) -> None:
+    metrics = _metrics()
+    metrics.record_citations(claims=4, uncited=1, unknown=0)
+    metrics.bind_trace([_Handler("trace-abc")])
+    metrics.done()
+
+    assert next(s for s in client.scores if s["name"] == "uncited_ratio")["value"] == 0.25
+
+
+def test_주장_줄이_없으면_비율을_안_남긴다(client: _Client) -> None:
+    """0으로 나누게 되고, 0으로 남기면 "전부 인용했다"로 읽힙니다."""
+    metrics = _metrics()
+    metrics.bind_trace([_Handler("trace-abc")])
+    metrics.done()
+
+    assert "uncited_ratio" not in {score["name"] for score in client.scores}

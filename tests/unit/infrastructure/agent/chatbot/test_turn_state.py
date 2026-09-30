@@ -215,3 +215,46 @@ async def test_거절로_끝난_턴도_어디서_거절했는지_남긴다(caplo
             pass
 
     assert "chat_id=c1" in caplog.text and "where=" in caplog.text
+
+
+class _Citing:
+    async def ainvoke(self, messages: Any, config: Any = None) -> Any:
+        return AIMessage("맡기로 했습니다[N1].")
+
+
+async def test_모델_노드가_턴_본문에는_표식을_걷어_싣는다() -> None:
+    """`TurnFinished.content` 가 server 히스토리가 됩니다. 스트림과 같이 걷어야 불변식이 섭니다."""
+    profile = _profile()
+    node = build_model_node(
+        profile,
+        _Citing(),  # type: ignore[arg-type]
+        StaticPrompts({PROMPT: "지시"}),
+        Binding(profile, []),
+        _Reading(),
+        profile.limits.history,
+    )
+
+    result = await node({MESSAGES: [HumanMessage("질문")]}, Runtime(context=_context()))
+
+    assert result[TURN_CONTENT] == "맡기로 했습니다."
+
+
+class _AnsweredGraph(_ResumedGraph):
+    """표식 있는 답이 checkpoint 에 굳은 턴입니다."""
+
+    async def aget_state(self, config: Any) -> _Snapshot:
+        messages = [HumanMessage("질문"), AIMessage("가[N1].\n나[N9].\n다.")]
+        return _Snapshot({TURN_CONTENT: "가.\n나.\n다.", MESSAGES: messages})
+
+
+async def test_턴을_끝내면_인용_관문_수를_남긴다() -> None:
+    """막지 않고 셉니다. 줄 셋 중 표식 없는 줄 하나, 번호표에 없는 번호 하나입니다."""
+    context = _context()
+    context.references.notes.label_of("n-scoped")
+    session = _session(_AnsweredGraph(asked_at=0.0, read_notes={}), context, now=0.0)
+
+    async for _ in session.stream():
+        pass
+
+    metrics = context.metrics
+    assert (metrics.claims, metrics.uncited_claims, metrics.unknown_marks) == (3, 1, 1)
