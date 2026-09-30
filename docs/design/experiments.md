@@ -148,7 +148,13 @@ uv run python -m benchmarks grade <결과 폴더> --replay          # 녹음에�
 uv run python -m benchmarks verify-judge <결과 폴더> --paid --max-usd 0.50 [--anchors <jsonl>]
 uv run python -m benchmarks report <기준선 폴더> <후보 폴더> [--notes <yaml>]
 uv run python -m benchmarks report <후보 폴더> [--results <결과 자리>]   # 후보 정의가 가리킨 기준선
+uv run python -m benchmarks paired --baseline <폴더>... --candidate <폴더>...  # 회차 여럿의 짝 비교
+uv run python -m benchmarks judge-agreement <판정자 A 폴더> <판정자 B 폴더>    # 같은 기록의 두 계열 일치
 ```
+
+- **판정자 출처**는 설정 `judge_source`(`gateway`·`codex`)나 `--judge-source` 로 고릅니다. `codex` 면 등급·주장 판정자 둘 다
+  `codex_judge` 모델(기본 `gpt-5.6-sol`, 제품 luna 와 다른 모델)로 `codex exec` 를 부르고 과금되지 않습니다. 원장·녹음을 안 지나
+  `--replay` 로 다시 채점할 수 없고, 채점 요약의 `judge_model` 이 codex 모델이라 검증도 같은 출처로 돌려야 합니다.
 
 - **채점**은 성공한 케이스를 판정 단위(분석 항목·채팅 턴·실시간 배치)로 풀어 판정자가 1~5 등급·고칠 곳
   태그·이유를 냅니다. 루브릭은 `benchmarks/grading/rubrics/` 입니다. 판정을 못 한 단위도 한 줄로
@@ -176,12 +182,18 @@ uv run python -m benchmarks report <후보 폴더> [--results <결과 자리>]  
   후보 정의가 가리킨 `analysis` 결과의 전체 전사 요약과 누적 명제 요약을 순서 바꿔 두 번 판정합니다.
 - **판정자 검증**은 녹음을 재생하지도 덮지도 않고 판정자를 실제로 다시 부릅니다. 채점한 폴더에서 잡음 바닥(같은 단위를 다시 채점한 차이), 제품 실패 주입에 대한
   반응, 앵커 재현을 봅니다. 주입은 `benchmarks/grading/verification/injections.py` 의 목록 전부를 모든 자리에 넣고, 판정자에게 보이는 산출이 실제로 바뀐 단위만 원래 채점과 비교합니다.
-  넣을 자리가 없는 주입은 해당 없음이고 통과로 세지 않습니다. 검증마다 통과 조건이 따로이고(잡음 바닥은 천장 안, 넣은 주입마다 반응, 앵커 전부 재현) 전체 상태는
+  넣을 자리가 없는 주입은 해당 없음이고 통과로 세지 않습니다. gate 를 겨냥한 주입(출처 없는 범위 밖 노트·판 혼합)은 등급 하락이 아니라
+  그 칸이 참으로 뒤집힌 비율(`verification.gate_flip_share`)과 그 95% Wilson 하한(`gate_flip_lower`)으로 반응을 가리고, 음성 대조는
+  gate 가 `gate_false_alarm` 넘게 뒤집히면 헛반응으로 실패입니다. 검증마다 통과 조건이 따로이고(잡음 바닥은 천장 안, 넣은 주입마다 반응, 앵커 전부 재현) 전체 상태는
   셋입니다 — 모두 실행해 모두 통과하면 **검증됨**, 모두 실행했는데 일부 실패하면 **부분 검증**(실패한 검증을 적고 판정자 지표를 채택 판단에서 뺍니다), 하나라도
   실행하지 않았거나 멈췄으면 **미검증**입니다. 검증됨이 아니면 exit 1 입니다. `state` 가 없는 옛 `verification.json` 은 통과였어도 미검증으로 읽습니다.
   앵커는 `--anchors` 로 주거나, 안 주면 설정 `annotation.models` 의 두 계열이 후보(`annotation.candidates` 개, 조건·케이스 순)를 따로 매겨 같은 등급이고 불확실 표시가 없는 것만 확정해
   `anchors.jsonl` 에 남깁니다(이유는 모델 초안 표시). 판정자는 앵커를 만드는 데 들어가지 않고, 두 주석 모델의 단가가 없으면 뜨지 않습니다(exit 2).
   두 주석의 일치(exact·±1·이차 가중 κ·결측률)는 `verification.json` 의 `agreement` 에, 사람이 볼 단위(갈린 것·1·5 경계·불확실 표시·주입을 못 잡은 단위, `review_queue.max_items` 까지)는 `review-queue.jsonl` 에 씁니다. 채점한 판정자와 다른 모델로는 검증하지 않고, 요약이 없거나 판정자를 알 수 없는 폴더도 검증하지 않습니다(exit 2). 다시 채점하면 됩니다. 다시 검증하면 앞 결과를 먼저 지우고, 어떻게 끝나든 이번 결과를 남깁니다(멈추거나 중단된 검증은 미검증).
+- **gate** 는 판정자가 참·거짓·해당 없음 중 하나를 냅니다. 보고서는 해당 없음을 분모에서 빼고 결측과 따로 셉니다.
+- **짝 비교**(`paired`)는 기준선·조건 회차 폴더 여럿의 케이스 등급(턴 평균의 회차 중앙값)과 턴당 도구 왕복을 양측 정확 부호 검정으로,
+  gate 를 턴 McNemar(불일치 10 쌍 미만은 방향만)로 맞대고, 폴더마다 턴당 왕복·거절·서버 조회·리트리버(`transcripts.search`) 호출을 냅니다.
+  조건이 둘 이상인 폴더는 거절합니다(exit 2).
 - **보고서**는 결과 폴더 둘만 읽고 모델을 안 부릅니다. 같은 입력이면 같은 보고서입니다. 재생과
   게이트웨이 실행을 섞으면 거절하고, 표본 하한 아래는 구간을 적용하지 않으며(상대 구간은 기준선도 하한을 넘어야 합니다), 주의 구간에 원인이
   적히지 않으면 미해석입니다. 구간은 후보 정의의 `bands`(기본 `bands-initial.yaml`)를 씁니다 — 결과 보기 전에
@@ -282,6 +294,7 @@ criteria: { ... }              # 판정 기준은 이 형태에서도 필수다
 | `prompt` | `prompt_hashes`·`prompt_sources` |
 | `model` | `policy_hashes`·`call_sites`·`served` |
 | `input`·`budget` | `policy_hashes` |
+| `structure` | `policy_hashes`. 코드 구조를 바꾸면서 그 구조가 쓰는 정책 값(`context` 등)도 바꾼 비교 |
 
 `code_rev` 차이는 브랜치 사이 비교의 전제라 표에만 싣고 선언 밖으로 세지 않는다.
 ## 연구 보고서 발행

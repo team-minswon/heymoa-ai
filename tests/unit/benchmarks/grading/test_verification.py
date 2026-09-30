@@ -348,6 +348,16 @@ def test_부분_검증은_실패한_검증을_적는다() -> None:
     assert [check.kind for check in failed] == [CheckKind.INJECTION]
 
 
+def test_음성_대조에_헛반응하면_부분_검증이다() -> None:
+    alarm = _injection(InjectionVerdict.FALSE_ALARM)
+    assert _verification(injections=(_REACTED, alarm)).state is VerificationState.PARTIAL
+
+
+def test_음성_대조에_반응하지_않으면_통과다() -> None:
+    ignored = _injection(InjectionVerdict.IGNORED)
+    assert _verification(injections=(_REACTED, ignored)).state is VerificationState.VERIFIED
+
+
 def test_해당_없음인_주입은_통과로도_실패로도_세지_않는다() -> None:
     assert _verification(injections=(_REACTED, _NOT_APPLICABLE)).state is VerificationState.VERIFIED
 

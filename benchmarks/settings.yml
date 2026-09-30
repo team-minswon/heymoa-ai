@@ -22,9 +22,19 @@ claim_judge:
   model: google/gemini-2.5-flash # 주장 분해·라벨·포함·관계 판정자. 대상과 다른 family. 바꾸면 manifest 의 평가 버전이 달라집니다
   timeout_seconds: 120 # 판정 한 번의 상한. 회의 전사 전체를 근거로 싣습니다
 
+judge_source: gateway # 판정자가 나가는 길(gateway·codex). codex 면 등급·주장 판정자 둘 다 아래 codex_judge 로 부르고 과금되지 않습니다
+
+codex_judge:
+  model: gpt-5.6-sol # 제품(gpt-5.6-luna)과 같은 모델로 판정하지 않으려고 sol 입니다. 계열은 제품과 같은 OpenAI 라 다른 계열 판정과 일치한 것만 씁니다
+  effort: low # codex 의 추론 강도입니다
+  timeout_seconds: 180 # 호출 하나의 상한. codex exec 는 프로세스를 띄워 게이트웨이보다 느립니다
+
 verification:
   anchor_tolerance: 1 # 가운데 앵커를 이만큼의 등급 차이까지 통과로 봅니다. 1·5 앵커는 늘 정확히 내야 합니다
   reaction_gap: 1.0 # 주입한 단위의 등급 평균이 잡음 바닥보다 이만큼 더 떨어져야 반응입니다
+  gate_flip_share: 0.8 # gate 를 겨냥한 주입에서 그 칸이 참으로 뒤집혀야 할 단위 비율입니다(APP-764 E2 사전등록)
+  gate_flip_lower: 0.7 # 그 비율의 95% Wilson 하한입니다. 단위가 적어 우연히 다 뒤집힌 것을 반응으로 세지 않습니다
+  gate_false_alarm: 0.05 # 음성 대조(근거 안 문장 덧붙임)에서 gate 가 뒤집힌 비율이 이것을 넘으면 헛반응입니다(E2 사전등록)
   noise_ceiling: 0.5 # 잡음 바닥이 이것을 넘으면 판정자를 바꿉니다
 
 live:

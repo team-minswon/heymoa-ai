@@ -9,7 +9,7 @@ from contextlib import aclosing
 from benchmarks.budget.meter import Meter
 from benchmarks.experiment.recording import Row
 from benchmarks.grading.grades import GradeRecord
-from benchmarks.grading.models.judge import Judge
+from benchmarks.grading.models.judge import Grader
 from benchmarks.grading.run import Graded, grade_units
 
 __all__ = [
@@ -26,7 +26,7 @@ type GradeKey = tuple[str, str, str]
 
 
 async def grade_until_refused(
-    graded: Graded, judge: Judge, meter: Meter, rows: Iterable[Row]
+    graded: Graded, judge: Grader, meter: Meter, rows: Iterable[Row]
 ) -> list[GradeRecord]:
     """상한에 걸린 단위에서 멈춥니다. 검증은 못 한 단위를 결측으로 채워 비교하지 않습니다."""
     records = []

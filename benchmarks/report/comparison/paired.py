@@ -1,0 +1,246 @@
+"""여러 결과 폴더를 케이스·턴 단위로 맞대어 셉니다. 구간 판정 보고서(`compare`)가 못 하는 짝 비교입니다.
+
+**모델을 부르지 않습니다.** `grades.jsonl` 과 `records.jsonl` 만 읽습니다. 셋을 셉니다.
+
+- 기준선 회차들과 조건 회차들의 케이스 점수(턴 등급 평균의 회차 중앙값)를 맞댄 양측 정확 부호 검정
+- gate 마다 턴을 맞댄 McNemar. 기준선 회차가 모두 깨끗한데 조건에서 참이 된 턴과 그 반대입니다
+- 같은 기록을 두 계열 판정자로 채점한 두 폴더의 일치(gate 는 Cohen κ, 등급은 정확·±1·가중 κ)
+
+턴 구조(왕복·거절·서버 조회·리트리버 호출)는 기록의 `metrics`·`requests`·`tool_args` 에서 셉니다.
+한 폴더에 조건이 둘 이상이면 케이스가 겹쳐 맞댈 수 없어 거절합니다.
+"""
+
+import math
+import statistics
+from collections import Counter, defaultdict
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+from benchmarks.experiment.recording import ExperimentFolder
+from benchmarks.grading.grades import GradeLog, GradeRecord
+from benchmarks.grading.models.rubric import GATES, GateAnswer
+from benchmarks.report.comparison.alignment import ReportError
+from benchmarks.review.agreement import Agreement, measure_grade_agreement
+
+__all__ = [
+    "JudgeComparison",
+    "McNemar",
+    "SignTest",
+    "TurnStructure",
+    "case_grades",
+    "case_round_trips",
+    "compare_judges",
+    "sign_test",
+    "turn_mcnemar",
+    "turn_structure",
+]
+
+type _Turn = tuple[str, str]
+"""케이스 id 와 판정 단위 id 입니다. 조건 이름은 폴더마다 달라 키에 넣지 않습니다."""
+
+_FEW_DISCORDANT = 10
+"""불일치 쌍이 이보다 적으면 McNemar 결과를 방향으로만 읽습니다(APP-764 실험 계획 4절)."""
+
+_SERVER_PATH = "/internal/"
+"""서버 대역이 받는 요청의 경로 머리입니다. provider 대역 요청과 가릅니다."""
+
+_RETRIEVER_TOOL = "transcripts.search"
+
+
+# 결과 값 넷은 짝 비교 명령 하나가 같이 읽고 같이 바뀌어 한 파일에 둡니다.
+@dataclass(frozen=True, slots=True)
+class SignTest:
+    wins: int
+    """조건이 기준선보다 높은 케이스 수입니다."""
+
+    losses: int
+    ties: int
+    p: float | None
+    """양측 정확 p 입니다. 비기지 않은 케이스가 없으면 해당 없음입니다."""
+
+
+@dataclass(frozen=True, slots=True)
+class McNemar:
+    appeared: int
+    """기준선 회차가 모두 깨끗한데 조건 회차 하나라도 참인 턴 수입니다."""
+
+    disappeared: int
+    """기준선 회차 하나라도 참인데 조건 회차가 모두 깨끗한 턴 수입니다."""
+
+    p: float | None
+
+    @property
+    def direction_only(self) -> bool:
+        return self.appeared + self.disappeared < _FEW_DISCORDANT
+
+
+@dataclass(frozen=True, slots=True)
+class JudgeComparison:
+    grades: Agreement
+    gates: dict[str, float | None]
+    """gate 마다 Cohen κ 입니다. 해당 없음도 한 범주로 셉니다. 두 쪽 다 답한 단위가 없으면 해당 없음입니다."""
+
+
+@dataclass(frozen=True, slots=True)
+class TurnStructure:
+    """폴더 하나의 턴 구조 합계입니다. 턴당 값은 `turns` 로 나눠 읽습니다."""
+
+    turns: int
+    metered: int
+    """지표 줄이 남은 턴 수입니다. 왕복·거절은 이 턴들의 합이라 턴당 값은 이것으로 나눕니다."""
+
+    round_trips: int
+    """지표 줄의 `tool_batches` 합입니다."""
+
+    refusals: int
+    server_reads: int
+    retriever_calls: int
+
+
+def case_grades(folders: Sequence[Path]) -> dict[str, float]:
+    """케이스마다 회차별 턴 등급 평균의 중앙값입니다. 등급이 없는 회차는 그 케이스에서 뺍니다."""
+    per_run = [_case_means(_graded_records(folder)) for folder in folders]
+    cases = {case for run in per_run for case in run}
+    return {case: statistics.median(run[case] for run in per_run if case in run) for case in cases}
+
+
+def case_round_trips(folders: Sequence[Path]) -> dict[str, float]:
+    """케이스마다 회차별 턴당 도구 왕복의 중앙값입니다. 부호 검정에 그대로 넘깁니다."""
+    per_run: list[dict[str, float]] = []
+    for folder in folders:
+        trips: dict[str, float] = {}
+        for row in ExperimentFolder(folder).rows():
+            found = [_metric(turn, "tool_batches") for turn in row.get("turns", [])]
+            measured = [value for value in found if value is not None]
+            if row.get("ok") and measured:
+                trips[row["case_id"]] = statistics.mean(measured)
+        per_run.append(trips)
+    cases = {case for run in per_run for case in run}
+    return {case: statistics.median(run[case] for run in per_run if case in run) for case in cases}
+
+
+def sign_test(baseline: Mapping[str, float], candidate: Mapping[str, float]) -> SignTest:
+    """두 쪽에 다 있는 케이스를 맞댑니다. 비긴 케이스는 빼고 양측 정확 이항 검정입니다."""
+    shared = baseline.keys() & candidate.keys()
+    wins = sum(1 for case in shared if candidate[case] > baseline[case])
+    losses = sum(1 for case in shared if candidate[case] < baseline[case])
+    return SignTest(wins, losses, len(shared) - wins - losses, _two_sided(wins, losses))
+
+
+def turn_mcnemar(baseline: Sequence[Path], candidate: Sequence[Path], gate: str) -> McNemar:
+    """gate 하나로 턴을 맞댑니다. 어느 쪽이든 답한 회차가 없는 턴(해당 없음·결측뿐)은 뺍니다."""
+    before, after = _flagged_turns(baseline, gate), _flagged_turns(candidate, gate)
+    shared = before.keys() & after.keys()
+    appeared = sum(1 for turn in shared if after[turn] and not before[turn])
+    disappeared = sum(1 for turn in shared if before[turn] and not after[turn])
+    return McNemar(appeared, disappeared, _two_sided(appeared, disappeared))
+
+
+def compare_judges(first: Path, second: Path) -> JudgeComparison:
+    """같은 기록을 두 판정자로 채점한 두 폴더의 일치입니다. 단위는 케이스·판정 단위로 맞댑니다."""
+    left, right = _by_turn(first), _by_turn(second)
+    shared = sorted(left.keys() & right.keys())
+    grades = measure_grade_agreement((left[turn].grade, right[turn].grade) for turn in shared)
+    gates = {
+        gate: _cohen_kappa(
+            (a, b)
+            for turn in shared
+            if (a := left[turn].gate_answer(gate)) is not None
+            and (b := right[turn].gate_answer(gate)) is not None
+        )
+        for gate in sorted(GATES)
+    }
+    return JudgeComparison(grades, gates)
+
+
+def turn_structure(folder: Path) -> TurnStructure:
+    """성공한 케이스의 턴마다 왕복·거절·서버 조회·리트리버 호출을 더합니다."""
+    turns = [
+        turn for row in ExperimentFolder(folder).rows() if row.get("ok") for turn in row["turns"]
+    ]
+    trips = [value for turn in turns if (value := _metric(turn, "tool_batches")) is not None]
+    refusals = [value for turn in turns if (value := _metric(turn, "refusals")) is not None]
+    return TurnStructure(
+        turns=len(turns),
+        metered=len(trips),
+        round_trips=sum(trips),
+        refusals=sum(refusals),
+        server_reads=sum(
+            1
+            for turn in turns
+            for request in turn.get("requests", [])
+            if request["path"].startswith(_SERVER_PATH)
+        ),
+        retriever_calls=sum(
+            len(turn.get("tool_args", {}).get(_RETRIEVER_TOOL, [])) for turn in turns
+        ),
+    )
+
+
+def _graded_records(folder: Path) -> tuple[GradeRecord, ...]:
+    """폴더의 판정 기록입니다.
+
+    Raises:
+        ReportError: 조건이 둘 이상이라 케이스·턴이 겹칩니다.
+    """
+    records = GradeLog(folder).read()
+    conditions = {record.condition for record in records}
+    if len(conditions) > 1:
+        raise ReportError(f"조건이 둘 이상인 폴더는 맞대지 않습니다: {folder} {sorted(conditions)}")
+    return records
+
+
+def _by_turn(folder: Path) -> dict[_Turn, GradeRecord]:
+    return {(record.case_id, record.unit_id): record for record in _graded_records(folder)}
+
+
+def _case_means(records: Iterable[GradeRecord]) -> dict[str, float]:
+    grades: defaultdict[str, list[int]] = defaultdict(list)
+    for record in records:
+        if record.grade is not None:
+            grades[record.case_id].append(record.grade)
+    return {case: statistics.mean(values) for case, values in grades.items()}
+
+
+def _flagged_turns(folders: Sequence[Path], gate: str) -> dict[_Turn, bool]:
+    """턴마다 회차 하나라도 참인가입니다. 참·거짓으로 답한 회차가 하나도 없는 턴은 없습니다."""
+    answers: defaultdict[_Turn, list[GateAnswer]] = defaultdict(list)
+    for folder in folders:
+        for turn, record in _by_turn(folder).items():
+            answer = record.gate_answer(gate)
+            if answer in (GateAnswer.TRUE, GateAnswer.FALSE):
+                answers[turn].append(answer)
+    return {turn: GateAnswer.TRUE in found for turn, found in answers.items()}
+
+
+def _two_sided(first: int, second: int) -> float | None:
+    """두 수가 반반에서 나왔다는 가설의 양측 정확 이항 p 입니다."""
+    total = first + second
+    if total == 0:
+        return None
+    tail: float = sum(math.comb(total, k) for k in range(min(first, second) + 1)) / 2**total
+    return min(1.0, 2 * tail)
+
+
+def _cohen_kappa(pairs: Iterable[tuple[GateAnswer, GateAnswer]]) -> float | None:
+    """명목 범주 둘의 Cohen κ 입니다. 우연 기대 일치가 1 이면(한 범주뿐이면) 완전 일치일 때만 1 입니다."""
+    listed = list(pairs)
+    if not listed:
+        return None
+    count = len(listed)
+    observed = sum(1 for a, b in listed if a is b) / count
+    left, right = Counter(a for a, _ in listed), Counter(b for _, b in listed)
+    expected = sum(left[c] * right[c] for c in left.keys() | right.keys()) / count**2
+    if expected == 1:
+        return 1.0 if observed == 1 else None
+    return (observed - expected) / (1 - expected)
+
+
+def _metric(turn: Mapping[str, object], name: str) -> int | None:
+    """턴 지표 줄의 정수 값입니다. 지표 줄이 없거나 값이 없으면 0 이 아니라 해당 없음입니다."""
+    metrics = turn.get("metrics")
+    if not isinstance(metrics, Mapping):
+        return None
+    raw = metrics.get(name)
+    return int(raw) if isinstance(raw, str) and raw.isdigit() else None

@@ -2,9 +2,11 @@
 
 import asyncio
 import json
+from collections.abc import Mapping
 from dataclasses import asdict
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
@@ -25,7 +27,7 @@ from benchmarks.experiment.recording import ExperimentFolder
 from benchmarks.grading.grades import GradeLog
 from benchmarks.grading.run import GradingOutcome, grade_experiment, grade_folder, load_graded
 from benchmarks.report.comparison.alignment import ReportError
-from benchmarks.settings import DEFAULT_SETTINGS, load_settings
+from benchmarks.settings import DEFAULT_SETTINGS, JudgeSource, load_settings
 from tests.paths import DATASETS
 from tests.unit.benchmarks.gateway import ToolCallGateway
 
@@ -345,3 +347,45 @@ async def test_채점이_취소돼도_남은_판정_단위가_결측으로_남�
     with pytest.raises(asyncio.CancelledError):
         await task
     assert len(GradeLog(folder).read()) == len(CASES["note-multiturn-coref"].turns)
+
+
+def _unused_gateway() -> ToolCallGateway:
+    return ToolCallGateway({"grade": 1, "fix_tag": "없음", "reason": "불리면 안 됩니다"})
+
+
+async def _fake_codex(prompt: str, schema: Mapping[str, Any], **_: object) -> str:
+    """등급 스키마에는 등급을, 주장 분해 스키마에는 빈 분해를 냅니다."""
+    if "grade" in schema["properties"]:
+        gates = {gate: "해당 없음" for gate in schema["required"] if gate.endswith("_current")}
+        gates |= {gate: "거짓" for gate in schema["required"] if gate.endswith("_undisclosed")}
+        return json.dumps({"grade": 5, "fix_tag": "없음", "reason": "맞습니다"} | gates)
+    return json.dumps({"claims": [], "empty_reason": "주장이 없습니다"})
+
+
+async def test_codex_출처면_채점_기록에_codex_모델을_남긴다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("benchmarks.grading.run.run_codex", _fake_codex)
+    settings = SETTINGS.model_copy(update={"judge_source": JudgeSource.CODEX})
+    folder = _folder(tmp_path)
+    await grade_experiment(
+        folder, DATASETS, settings=settings, budget=_budget(tmp_path), gateway=_unused_gateway
+    )
+    grading = ExperimentFolder(folder).read_grading()
+    assert grading is not None and grading["judge_model"] == settings.codex_judge.model
+
+
+async def test_codex_출처면_게이트웨이를_부르지_않는다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("benchmarks.grading.run.run_codex", _fake_codex)
+    settings = SETTINGS.model_copy(update={"judge_source": JudgeSource.CODEX})
+    gateway = ToolCallGateway({"grade": 1, "fix_tag": "없음", "reason": "불리면 안 됩니다"})
+    await grade_experiment(
+        _folder(tmp_path),
+        DATASETS,
+        settings=settings,
+        budget=_budget(tmp_path),
+        gateway=lambda: gateway,
+    )
+    assert gateway.requests == []

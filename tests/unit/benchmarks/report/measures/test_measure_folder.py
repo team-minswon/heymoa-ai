@@ -160,7 +160,7 @@ def test_지연_표본이_없는_분석은_사유를_붙인_결측이다(tmp_pat
     assert _measure(folder, "분석 섹션 지연 p95").reason.startswith("기록에 지연 표본이 없음")
 
 
-def _chat_grade(stale: bool | None) -> GradeRecord:
+def _chat_grade(stale: str | bool | None) -> GradeRecord:
     return GradeRecord(
         "c", "case", "turn-1", "chat-turn", 5, "없음", "이유", stale_as_current=stale
     )
@@ -170,3 +170,9 @@ def test_채팅_gate_는_답한_단위_중_참인_비율이다() -> None:
     grades = (_chat_grade(True), _chat_grade(False), _chat_grade(None))
     gate = next(m for m in quality_measures(grades, Workflow.CHAT) if m.name == "판 혼합률")
     assert (gate.value, gate.valid, gate.missing) == (0.5, 2, 1)
+
+
+def test_채팅_gate_의_해당_없음은_분모와_결측_어디에도_안_든다() -> None:
+    grades = (_chat_grade("참"), _chat_grade("해당 없음"), _chat_grade(None))
+    gate = next(m for m in quality_measures(grades, Workflow.CHAT) if m.name == "판 혼합률")
+    assert (gate.value, gate.valid, gate.missing, gate.excluded) == (1.0, 1, 1, 1)

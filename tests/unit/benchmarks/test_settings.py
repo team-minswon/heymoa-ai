@@ -1,12 +1,20 @@
 """벤치마크 조정 값을 yml 에서 읽습니다. 모르는 키는 띄우기 전에 거절합니다."""
 
+import hashlib
+import json
 from pathlib import Path
 
 import pytest
 import yaml
 from pydantic import ValidationError
 
-from benchmarks.settings import DEFAULT_SETTINGS, BenchmarkEnv, load_settings
+from benchmarks.settings import (
+    DEFAULT_SETTINGS,
+    BenchmarkEnv,
+    BenchmarkSettings,
+    JudgeSource,
+    load_settings,
+)
 
 
 def test_기본_설정_파일을_읽는다() -> None:
@@ -76,3 +84,30 @@ def test_버킷이_있으면_원격_보관을_한다(monkeypatch: pytest.MonkeyP
     monkeypatch.setenv("BENCHMARK_RESULTS_BUCKET", "heymoa-benchmarks-test")
 
     assert BenchmarkEnv(_env_file=None).is_remote_enabled is True
+
+
+def _codex_settings() -> BenchmarkSettings:
+    return load_settings(DEFAULT_SETTINGS).model_copy(update={"judge_source": JudgeSource.CODEX})
+
+
+def test_codex_출처면_등급_판정자는_codex_모델이다() -> None:
+    settings = _codex_settings()
+    assert settings.judge_in_use.model == settings.codex_judge.model
+
+
+def test_codex_출처면_주장_판정자도_codex_모델이다() -> None:
+    settings = _codex_settings()
+    assert settings.claim_judge_in_use.model == settings.codex_judge.model
+
+
+def test_codex_기본_모델은_제품_모델과_다르다() -> None:
+    assert load_settings(DEFAULT_SETTINGS).codex_judge.model != "gpt-5.6-luna"
+
+
+def test_게이트웨이_판정자_설정은_app600_binding_의_sha_와_같다() -> None:
+    """후보 판정(app-600)이 판정자 설정 sha 를 묶어 둡니다. 칸을 더하면 동결 증거를 다시 채점할 수 없습니다."""
+    values = load_settings(DEFAULT_SETTINGS).judge_in_use.model_dump(mode="json")
+    encoded = json.dumps(values, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    assert hashlib.sha256(encoded.encode()).hexdigest() == (
+        "5338be7303f802a1183f7a441e2cb1c5c8404b3f9da77a74c38b2f17b2872ce9"
+    )
