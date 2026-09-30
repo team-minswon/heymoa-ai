@@ -17,17 +17,25 @@ from benchmarks.grading.models.judge import Subject
 
 
 def chat_subjects(row: dict[str, Any], case: ChatCase) -> tuple[Subject, ...]:
-    """턴마다 앞 질문과 실제 근거·도구 인자를 함께 보여 줍니다."""
+    """턴마다 앞 질문과 답, 실제 근거, 부른 도구를 맥락으로 보여 줍니다.
+
+    부른 도구는 산출이 아니라 맥락에 둡니다. 도구 효율은 등급이 아니라 규칙 층이 셉니다.
+    """
+    runs: list[dict[str, Any]] = row.get("turns", [])
     subjects = []
-    for index, (turn, run) in enumerate(zip(case.turns, row.get("turns", []), strict=False)):
-        asked = "\n".join(f"- {earlier.user}" for earlier in case.turns[:index]) or "없음"
+    for index, (turn, run) in enumerate(zip(case.turns, runs, strict=False)):
+        earlier = zip(case.turns[:index], runs[:index], strict=False)
+        history = "\n".join(f"- 질문: {t.user}\n  답: {r['answer']}" for t, r in earlier) or "없음"
         evidence = "\n---\n".join(run["contexts"]) or "없음"
         tools = json.dumps(run.get("tool_args", {}), ensure_ascii=False) if run["tools"] else "없음"
+        pending = run.get("approval_pending")
+        waiting = f"\n승인 대기로 끝남: {pending}" if pending else ""
         subjects.append(
             Subject(
                 f"turn-{index + 1}",
-                f"## 앞 질문\n{asked}\n\n## 모델이 받은 근거\n{evidence}",
-                f"질문: {turn.user}\n답: {run['answer']}\n부른 도구와 인자: {tools}",
+                f"## 앞 질문과 답\n{history}\n\n## 모델이 받은 근거\n{evidence}\n\n"
+                f"## 부른 도구와 인자\n{tools}",
+                f"질문: {turn.user}\n답: {run['answer']}{waiting}",
             )
         )
     return tuple(subjects)
