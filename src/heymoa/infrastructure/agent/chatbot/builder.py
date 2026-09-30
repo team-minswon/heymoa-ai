@@ -30,9 +30,10 @@ __all__ = [
     "build_agent_graph",
 ]
 
-REJECTION_PROMPT = "chat/rejection"
-"""거절 `ToolMessage`의 본문입니다. 빈 문자열이면 모델이 거절을 무시하고 같은 호출을
-다시 시도합니다. 그래서 코드에 박지 않고 프롬프트로 둡니다."""
+REJECTION_PROMPT = "providers/rejection"
+"""사용자가 승인하지 않은 쓰기에 provider 루프가 답하는 본문입니다. 빈 문자열이면 모델이 거절을
+무시하고 같은 호출을 다시 시도합니다. 그래서 코드에 박지 않고 프롬프트로 둡니다. 읽는 쪽이 provider
+모델이라 `providers/` 아래 있습니다."""
 
 REFUSAL_PROMPT = "chat/refusal"
 """아무 갈래도 맡지 않았거나 섞여 들어와 실행하지 않은 호출에 답하는 본문입니다. 다시 부르는 법을

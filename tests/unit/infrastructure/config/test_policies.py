@@ -10,7 +10,7 @@ import re
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.infrastructure.policies.loading import load_policies
 
-CODE_PROMPTS = {"chat/rejection", "chat/duplicate", "chat/refusal"}
+CODE_PROMPTS = {"providers/rejection", "chat/duplicate", "chat/refusal"}
 """이름은 정책 yml 이 아니라 코드 상수에 있고 본문은 `prompts.yml` 에 있는 프롬프트입니다
 (`agent/builder.py`의 `REJECTION_PROMPT`·`DUPLICATE_PROMPT`·`REFUSAL_PROMPT`).
 

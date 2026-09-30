@@ -123,7 +123,7 @@ flowchart LR
 거절이 `status="success"`인 것이 의도다. 거절을 실패로 세면 사용자가 막은 작업을 provider가
 설명할 기회 없이 `max_failures`에 걸려 끊긴다.
 
-거절 문구는 코드가 아니라 프롬프트(`chat/rejection`)다. 모델이 거절을 무시하고 같은 호출을
+거절 문구는 코드가 아니라 프롬프트(`providers/rejection`)다. 읽는 쪽이 provider 모델이라 `providers/` 아래 있다. 모델이 거절을 무시하고 같은 호출을
 다시 시도할 때 고칠 자리가 배포가 아니라 Langfuse여야 한다.
 
 ## 턴 세션 — 그래프 바깥
