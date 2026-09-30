@@ -1,7 +1,7 @@
 # 안건 경계·병렬 해석 회의 Summary 1단계 — 구현 순서
 
 - 이슈: [APP-603](https://linear.app/minswon/issue/APP-603)
-- spec: docs `docs/app-603/meeting-summary:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-603/spec.md` @ `3a14f77`
+- spec: docs `docs/app-603/meeting-summary:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-603/spec.md` @ `b8d4a9f`
 - 프로젝트 브랜치: `pro-48/명제-관계-온톨로지-재정립` ← `dev`
 - APP 브랜치: `feat/app-603/agenda-summary` ← `pro-48/명제-관계-온톨로지-재정립`
 - 병합: APP → PRO 는 검사 넷과 피어 리뷰 뒤 squash(`merge-worktree.sh`), PRO → `dev` 는 PRO-48 의 다른 APP 이 들어온 뒤 rebase
@@ -80,7 +80,7 @@ flowchart LR
 
 ### 5. 안건 요약 조립
 
-- 바꾸는 것: `meeting_agenda_summary.py` 와 테스트(`SummaryResult` 불변식 통과, 종합 근거 → 안건 순번, 해석·종합·경계 실패 대체, 명제 번호 제거)
+- 바꾸는 것: `meeting_agenda_summary.py` 와 테스트(`SummaryResult` 불변식 통과, 종합 근거 → 안건 순번, 해석·종합·경계 실패 대체, 명제 번호·대체 주어·내부 용어 제거, 도입 후보를 합의 신호로 고르고 한 사람 낭독 구간·회의 진행 결정을 빼기, 미결을 적기 전에 회의 전체에서 답한 명제 찾기, 안건 조각 사이 결론 충돌 검사)
 - 검증: `uv run pytest -q tests/unit/application/meeting_analysis -k agenda`
 - 되돌리기: 부르는 곳이 아직 없다
 
@@ -92,8 +92,8 @@ flowchart LR
 
 ### 7. 벤치마크로 제품 코드 재기와 결과물 펼쳐 보기
 
-- 바꾸는 것: `benchmarks/meeting/run.py` 가 새 경로를 켤 수 있게. exp 의 AMI·우리 회의 정의를 제품 경로로 한 회차씩(구독 모델), 품질은 요약 손실 판정으로 exp 최종 조합과 같은지 본다. **결과물을 사람이 읽는 모양으로 펼친다**: exp 의 렌더러(`benchmarks/meeting_modules/render.py`)를 제품 결과(`SummaryResult`)도 읽게 옮기고, 표시 검사(명제 번호·대체 주어·자투리 단락·결론과 미결 모순·lead 상한)를 모든 회의에 돌린다. 작은·중간·큰 회의 하나씩(AMI 1, 우리 회의 27·161·356명제)은 직접 읽고 발견을 `docs/issues/APP-603-agenda-summary/review.md` 에 적는다
-- 검증: `uv run pytest -q -m "benchmark and not eval" tests/unit/benchmarks`, AMI·우리 회의 한 회차 실행, 표시 검사 전부 0(lead 상한 초과 0), 직접 읽은 세 회의의 발견이 review.md 에 있다
+- 바꾸는 것: `benchmarks/meeting/run.py` 가 새 경로를 켤 수 있게. exp 의 AMI·우리 회의 정의를 제품 경로로 한 회차씩(구독 모델), 품질은 요약 손실 판정으로 exp 최종 조합과 같은지 본다. **결과물을 사람이 읽는 모양으로 펼친다**: exp 의 렌더러(`benchmarks/meeting_modules/render.py`)를 제품 결과(`SummaryResult`)도 읽게 옮기고, 표시 검사(명제 번호·대체 주어·내부 용어·자투리 단락·결론과 미결 모순·같은 대상 결론 둘·lead 상한)를 모든 회의에 돌린다. **결과물 전수 검토**: AMI 20회의(두 경로)와 우리 회의 15회의를 다섯 비즈니스 목표(논의·결정·할 일·미결·읽기)로 원문 대조해 읽고, 문제마다 입력 기원을 가른다. exp 의 검토 기록(`validate/content-review/`)이 기준선이다. 작은·중간·큰 회의 하나씩은 구현자가 직접 읽는다. 발견은 `docs/issues/APP-603-agenda-summary/review.md` 에 적는다
+- 검증: `uv run pytest -q -m "benchmark and not eval" tests/unit/benchmarks`, AMI·우리 회의 한 회차 실행, 표시 검사 전부 0(lead 상한 초과 0), 전수 검토에서 요약 단계가 만든 문제가 exp 기준선(우리 회의 31건·AMI 새 구조만 10건) 이하이고 현행 경로보다 많지 않다, 발견이 review.md 에 있다
 - 되돌리기: 벤치마크 코드만
 
 ## 마지막 관문
@@ -102,6 +102,7 @@ flowchart LR
 
 ## 안 하는 것
 
+- 실시간 lane 명제 분류(DECISION 을 팀 합의로 좁히기·진행 잡음·담당 대체 주어) — 전수 검토 문제의 약 70% 원천, APP-600 후속 이슈로 먼저 하기를 권한다
 - 관계 lane(RELATIONS)의 명제 폭발 대응 — APP-601
 - 회의 사이 선·명제 운명·프로젝트 줄기 — 독립 정답을 세운 뒤 별도 이슈
 - coverage·claim 근거·안건 객체 같은 새 필드 — APP-606 뒤 2단계
