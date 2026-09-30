@@ -14,6 +14,7 @@ __all__ = [
     "GATES",
     "RUBRICS",
     "FixTag",
+    "GateAnswer",
     "Judgment",
     "Rubric",
     "Scale",
@@ -26,7 +27,15 @@ RUBRICS = Path(__file__).parents[1] / "rubrics"
 _GRADES = frozenset({1, 2, 3, 4, 5})
 
 GATES = frozenset({"stale_as_current", "outside_scope_undisclosed"})
-"""루브릭이 등급과 따로 물을 수 있는 참/거짓 칸입니다. `Judgment` 의 같은 이름 칸에 답이 옵니다."""
+"""루브릭이 등급과 따로 물을 수 있는 칸입니다. `Judgment` 의 같은 이름 칸에 답이 옵니다."""
+
+
+class GateAnswer(StrEnum):
+    """gate 칸의 답입니다. 칸이 묻는 내용이 그 단위의 근거에 없으면 해당 없음이고 분모에 넣지 않습니다."""
+
+    TRUE = "참"
+    FALSE = "거짓"
+    NOT_APPLICABLE = "해당 없음"
 
 
 class FixTag(StrEnum):
@@ -104,8 +113,8 @@ class Judgment(BaseModel):
     korean_s1: int | None = Field(default=None, ge=0)
     korean_s2: int | None = Field(default=None, ge=0)
     content_preservation_failure: bool | None = None
-    stale_as_current: bool | None = None
-    outside_scope_undisclosed: bool | None = None
+    stale_as_current: GateAnswer | None = None
+    outside_scope_undisclosed: GateAnswer | None = None
     """Candidate 판정은 이 다섯 값을 모두 요구합니다. 예전 cassette는 읽되 판정 근거로 쓰지 않습니다."""
 
 

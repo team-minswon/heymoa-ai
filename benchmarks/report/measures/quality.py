@@ -8,7 +8,7 @@ from benchmarks.datasets.references import load_references
 from benchmarks.experiment.definition import Workflow
 from benchmarks.experiment.recording import ExperimentFolder
 from benchmarks.grading.grades import GradeRecord, RuleCheckRecord
-from benchmarks.grading.models.rubric import FixTag
+from benchmarks.grading.models.rubric import FixTag, GateAnswer
 from benchmarks.grading.rule_checks import Verdict
 from benchmarks.report.measures.measure import Measure, ratio
 
@@ -71,20 +71,21 @@ def quality_measures(grades: tuple[GradeRecord, ...], workflow: Workflow) -> tup
 
 
 def _gate_measures(grades: tuple[GradeRecord, ...]) -> tuple[Measure, ...]:
-    """등급과 합치지 않는 gate 입니다. 판정자가 답하지 않은 단위는 결측이고 통과로 세지 않습니다."""
+    """등급과 합치지 않는 gate 입니다.
+
+    판정자가 답하지 않은 단위는 결측이고 통과로 세지 않습니다. 해당 없음은 결측이 아니지만 분모에서 뺍니다 —
+    넣으면 그 상황이 없던 턴이 통과로 세어져 비율이 묽어집니다.
+    """
 
     def gate(name: str, field: str) -> Measure:
         answers = [getattr(grade, field) for grade in grades]
-        judged = [answer for answer in answers if answer is not None]
-        failed = sum(1 for answer in judged if answer)
-        return Measure(
-            name,
-            2,
-            "판정 단위",
-            ratio(failed, len(judged)),
-            len(judged),
-            len(answers) - len(judged),
-        )
+        excluded = sum(1 for answer in answers if answer == GateAnswer.NOT_APPLICABLE)
+        judged = [a for a in answers if a is not None and a != GateAnswer.NOT_APPLICABLE]
+        # 옛 기록은 참/거짓 불리언이라 `True` 도 참으로 셉니다.
+        failed = sum(1 for answer in judged if answer in (GateAnswer.TRUE, True))
+        missing = len(answers) - len(judged) - excluded
+        value = ratio(failed, len(judged))
+        return Measure(name, 2, "판정 단위", value, len(judged), missing, excluded=excluded)
 
     return (
         gate("판 혼합률", "stale_as_current"),

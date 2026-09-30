@@ -5,7 +5,13 @@ import pytest
 
 from benchmarks.grading.models.client import build_judge_model
 from benchmarks.grading.models.judge import Judge, JudgeError, Subject, render_system
-from benchmarks.grading.models.rubric import FixTag, Judgment, load_rubric, load_scale
+from benchmarks.grading.models.rubric import (
+    FixTag,
+    GateAnswer,
+    Judgment,
+    load_rubric,
+    load_scale,
+)
 from tests.unit.benchmarks.gateway import ToolCallGateway
 
 RUBRIC = load_rubric("analysis-item")
@@ -73,11 +79,24 @@ async def test_gate_답을_판정에_담는다() -> None:
             "grade": 2,
             "fix_tag": "근거",
             "reason": "이력을 현재로 말했습니다",
-            "stale_as_current": True,
+            "stale_as_current": "참",
         }
     )
     judgment = await _judge(gateway).grade(SUBJECT)
-    assert judgment.stale_as_current is True
+    assert judgment.stale_as_current is GateAnswer.TRUE
+
+
+async def test_gate_는_해당_없음을_답할_수_있다() -> None:
+    gateway = ToolCallGateway(
+        {
+            "grade": 5,
+            "fix_tag": "없음",
+            "reason": "이력이 없는 턴입니다",
+            "stale_as_current": "해당 없음",
+        }
+    )
+    judgment = await _judge(gateway).grade(SUBJECT)
+    assert judgment.stale_as_current is GateAnswer.NOT_APPLICABLE
 
 
 _FROZEN_SYSTEMS = {

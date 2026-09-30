@@ -68,3 +68,10 @@ async def test_gate_칸은_스키마에서_필수다() -> None:
     codex = _Codex(json.dumps({"grade": 5, "fix_tag": "없음", "reason": "맞습니다."}))
     await CodexJudge(codex, render_system(chat, load_scale()), chat.gates).grade(SUBJECT)
     assert set(chat.gates) <= set(codex.schemas[0]["required"])
+
+
+async def test_gate_칸은_해당_없음을_고를_수_있다() -> None:
+    chat = load_rubric("chat-turn")
+    codex = _Codex(json.dumps({"grade": 5, "fix_tag": "없음", "reason": "맞습니다."}))
+    await CodexJudge(codex, render_system(chat, load_scale()), chat.gates).grade(SUBJECT)
+    assert "해당 없음" in codex.schemas[0]["properties"]["stale_as_current"]["enum"]

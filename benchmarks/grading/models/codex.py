@@ -14,7 +14,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from benchmarks.grading.models.judge import JudgeError, Subject, render_subject
-from benchmarks.grading.models.rubric import FixTag, Judgment
+from benchmarks.grading.models.rubric import FixTag, GateAnswer, Judgment
 
 __all__ = ["CodexJudge", "CodexRun", "run_codex"]
 
@@ -34,13 +34,16 @@ _SCHEMA: Mapping[str, Any] = {
 }
 
 
+_GATE: Mapping[str, Any] = {"type": "string", "enum": [answer.value for answer in GateAnswer]}
+
+
 def _schema_with(gates: tuple[str, ...]) -> Mapping[str, Any]:
     if not gates:
         return _SCHEMA
     return {
         **_SCHEMA,
         "required": [*_SCHEMA["required"], *gates],
-        "properties": {**_SCHEMA["properties"], **{gate: {"type": "boolean"} for gate in gates}},
+        "properties": {**_SCHEMA["properties"], **dict.fromkeys(gates, _GATE)},
     }
 
 
@@ -49,7 +52,7 @@ class CodexJudge:
 
     def __init__(self, run: CodexRun, system: str, gates: Iterable[str] = ()) -> None:
         """Args:
-        gates: 루브릭이 등급과 따로 묻는 칸(`Rubric.gates`)입니다. 스키마에 필수 참/거짓으로 더합니다.
+        gates: 루브릭이 등급과 따로 묻는 칸(`Rubric.gates`)입니다. 스키마에 필수 칸(참·거짓·해당 없음)으로 더합니다.
         """
         self._run = run
         self._system = system

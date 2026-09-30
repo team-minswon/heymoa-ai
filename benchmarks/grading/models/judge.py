@@ -10,7 +10,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from benchmarks.grading.models.client import ask_judge
-from benchmarks.grading.models.rubric import FixTag, Judgment, Rubric, Scale
+from benchmarks.grading.models.rubric import FixTag, GateAnswer, Judgment, Rubric, Scale
 
 __all__ = ["Judge", "JudgeError", "Subject", "render_grades", "render_subject", "render_system"]
 
@@ -73,11 +73,16 @@ _QUALITY_CHECKS = (
 
 
 def _render_gates(rubric: Rubric) -> str:
-    """등급과 따로 참/거짓으로 답할 칸입니다. 루브릭에 없으면 싣지 않습니다."""
+    """등급과 따로 참·거짓·해당 없음으로 답할 칸입니다. 루브릭에 없으면 싣지 않습니다."""
     if not rubric.gates:
         return ""
+    answers = "·".join(answer.value for answer in GateAnswer)
     asked = "\n".join(f"- {field}: {question}" for field, question in rubric.gates.items())
-    return f"\n\n## 따로 판정할 것\n아래 칸마다 참이면 true, 아니면 false 를 냅니다.\n{asked}"
+    return (
+        f"\n\n## 따로 판정할 것\n아래 칸마다 {answers} 중 하나를 냅니다. "
+        "참으로 낸 칸은 이유에 그 줄을 적습니다.\n"
+        f"{asked}"
+    )
 
 
 def render_grades(rubric: Rubric, scale: Scale) -> str:
