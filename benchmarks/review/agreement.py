@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 from benchmarks.review.annotation import AnchorAnnotation
 
-__all__ = ["Agreement", "measure_agreement"]
+__all__ = ["Agreement", "measure_agreement", "measure_grade_agreement"]
 
 _GRADES = 5
 
@@ -36,11 +36,14 @@ class Agreement:
 
 
 def measure_agreement(annotations: Iterable[AnchorAnnotation]) -> Agreement:
-    units = list(annotations)
+    return measure_grade_agreement((unit.first.grade, unit.second.grade) for unit in annotations)
+
+
+def measure_grade_agreement(pairs: Iterable[tuple[int | None, int | None]]) -> Agreement:
+    """같은 단위에 두 쪽이 낸 등급의 일치입니다. 한쪽이라도 등급이 없으면 결측입니다."""
+    units = list(pairs)
     graded = [
-        (first, second)
-        for unit in units
-        if (first := unit.first.grade) is not None and (second := unit.second.grade) is not None
+        (first, second) for first, second in units if first is not None and second is not None
     ]
     confusion = [[0] * _GRADES for _ in range(_GRADES)]
     for first, second in graded:
