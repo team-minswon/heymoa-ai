@@ -12,6 +12,7 @@ from typing import Any
 import yaml
 
 from benchmarks.commands.grade import add_grade
+from benchmarks.commands.paired import add_judge_agreement, add_paired
 from benchmarks.commands.publish import add_publish
 from benchmarks.commands.report import add_report
 from benchmarks.commands.run import add_run
@@ -72,6 +73,19 @@ def _register_commands(commands: Any) -> None:
             "report",
             help="실행 폴더 둘, 또는 기준선 결과를 가리킨 후보 폴더 하나로 비교 보고서를 씁니다. "
             "모델을 부르지 않습니다",
+        )
+    )
+    add_paired(
+        commands.add_parser(
+            "paired",
+            help="기준선·조건 회차 여럿을 케이스·턴으로 맞대어 부호 검정·McNemar·턴 구조를 냅니다. "
+            "모델을 부르지 않습니다",
+        )
+    )
+    add_judge_agreement(
+        commands.add_parser(
+            "judge-agreement",
+            help="같은 기록을 두 계열 판정자로 채점한 두 폴더의 일치를 냅니다. 모델을 부르지 않습니다",
         )
     )
     add_storage(commands.add_parser("storage", help="결과를 결과 버킷에 보관하고 받습니다"))
