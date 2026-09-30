@@ -1,7 +1,7 @@
 # 안건 경계·병렬 해석 회의 Summary 1단계 — 구현 순서
 
 - 이슈: [APP-603](https://linear.app/minswon/issue/APP-603)
-- spec: docs `docs/app-603/meeting-summary:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-603/spec.md` @ `0326a68`
+- spec: docs `docs/app-603/meeting-summary:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-603/spec.md` @ `3a14f77`
 - 프로젝트 브랜치: `pro-48/명제-관계-온톨로지-재정립` ← `dev`
 - APP 브랜치: `feat/app-603/agenda-summary` ← `pro-48/명제-관계-온톨로지-재정립`
 - 병합: APP → PRO 는 검사 넷과 피어 리뷰 뒤 squash(`merge-worktree.sh`), PRO → `dev` 는 PRO-48 의 다른 APP 이 들어온 뒤 rebase
@@ -90,15 +90,15 @@ flowchart LR
 - 검증: `uv run pytest -q tests/unit/application/meeting_analysis tests/unit/infrastructure/container -n 4 -m "not eval and not integration and not e2e and not benchmark"`, 그리고 짝 검사 `uv run pytest -m "pair and not eval"`(server 검증 통과 확인)
 - 되돌리기: 스위치 기본값 꺼짐이라 배포돼도 동작이 같다. 커밋 revert 로 원상복구
 
-### 7. 벤치마크로 제품 코드 재기
+### 7. 벤치마크로 제품 코드 재기와 결과물 펼쳐 보기
 
-- 바꾸는 것: `benchmarks/meeting/run.py` 가 새 경로를 켤 수 있게. exp 의 AMI·우리 회의 정의를 제품 경로로 한 회차씩(구독 모델), 품질은 요약 손실 판정으로 exp 최종 조합과 같은지 본다
-- 검증: `uv run pytest -q -m "benchmark and not eval" tests/unit/benchmarks` 와 AMI·우리 회의 한 회차 실행
+- 바꾸는 것: `benchmarks/meeting/run.py` 가 새 경로를 켤 수 있게. exp 의 AMI·우리 회의 정의를 제품 경로로 한 회차씩(구독 모델), 품질은 요약 손실 판정으로 exp 최종 조합과 같은지 본다. **결과물을 사람이 읽는 모양으로 펼친다**: exp 의 렌더러(`benchmarks/meeting_modules/render.py`)를 제품 결과(`SummaryResult`)도 읽게 옮기고, 표시 검사(명제 번호·대체 주어·자투리 단락·결론과 미결 모순·lead 상한)를 모든 회의에 돌린다. 작은·중간·큰 회의 하나씩(AMI 1, 우리 회의 27·161·356명제)은 직접 읽고 발견을 `docs/issues/APP-603-agenda-summary/review.md` 에 적는다
+- 검증: `uv run pytest -q -m "benchmark and not eval" tests/unit/benchmarks`, AMI·우리 회의 한 회차 실행, 표시 검사 전부 0(lead 상한 초과 0), 직접 읽은 세 회의의 발견이 review.md 에 있다
 - 되돌리기: 벤치마크 코드만
 
 ## 마지막 관문
 
-6·7 단계가 끝난 뒤 검사 넷 전문(`uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`)과 짝 검사를 한 번 통째로 돌린다. 그리고 **운영 모델(게이트웨이)로 AMI 20회의 한 회차**를 돌려 Summary 시간 p95 가 1분 안팎인지 잰다. 넘으면 정책의 동시 실행 수부터 조정하고 다시 잰다. 이 레포는 PR 을 쓰므로 CI 가 한 번 더 막지만, 운영 모델 시간과 짝 검사는 CI 가 돌리지 않으므로 여기서 잰다.
+6·7 단계가 끝난 뒤 검사 넷 전문(`uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`)과 짝 검사를 한 번 통째로 돌린다. 그리고 **운영 모델(게이트웨이)로 AMI 20회의와 우리 회의 15회의 한 회차**를 돌려 Summary 시간 p95 가 1분 안팎인지 잰다. 같은 실행의 결과물을 다시 펼쳐 표시 검사와 세 회의 직접 읽기를 한 번 더 한다 — 운영 모델은 구독 모델과 문체·길이가 달라 표시 문제가 새로 날 수 있다. **지표가 통과해도 펼쳐 본 결과물에 문제가 있으면 관문을 통과하지 않는다.** 넘으면 정책의 동시 실행 수부터 조정하고 다시 잰다. 이 레포는 PR 을 쓰므로 CI 가 한 번 더 막지만, 운영 모델 시간과 짝 검사는 CI 가 돌리지 않으므로 여기서 잰다.
 
 ## 안 하는 것
 
