@@ -282,6 +282,7 @@ criteria: { ... }              # 판정 기준은 이 형태에서도 필수다
 | `prompt` | `prompt_hashes`·`prompt_sources` |
 | `model` | `policy_hashes`·`call_sites`·`served` |
 | `input`·`budget` | `policy_hashes` |
+| `structure` | `policy_hashes`. 코드 구조를 바꾸면서 그 구조가 쓰는 정책 값(`context` 등)도 바꾼 비교 |
 
 `code_rev` 차이는 브랜치 사이 비교의 전제라 표에만 싣고 선언 밖으로 세지 않는다.
 ## 연구 보고서 발행

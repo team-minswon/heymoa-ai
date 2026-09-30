@@ -21,6 +21,7 @@ _DECLARED_FIELDS = {
     Variable.MODEL: frozenset({"policy_hashes", "call_sites", "served"}),
     Variable.INPUT: frozenset({"policy_hashes"}),
     Variable.BUDGET: frozenset({"policy_hashes"}),
+    Variable.STRUCTURE: frozenset({"policy_hashes"}),
 }
 """변수마다 달라져도 되는 기록 필드입니다. 모델 설정은 정책 안에 있어 모델을 바꾸면 정책 지문도 바뀝니다."""
 
