@@ -2,108 +2,83 @@
 
 - 이슈: [APP-764](https://linear.app/minswon/issue/APP-764) — 부모 [APP-605](https://linear.app/minswon/issue/APP-605)
 - spec: docs `docs/app-605/agent-lane-orchestration:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-605/spec.md` @ `f3a2894`
-- APP 브랜치: `feat/app-764/agent-execution` ← `feat/app-605/agent-lane`(dev `d2f2e993`, APP-766 착륙 뒤)
+- APP 브랜치: `feat/app-764/agent-execution` ← `feat/app-605/agent-lane`(dev `d2f2e993`)
 - 병합: APP → `feat/app-605/agent-lane` squash(PR 없음, 검사 넷과 짝 검사 통과 뒤). APP-605 자식이 다 들어온 뒤 부모 → `dev` PR
 - 검증: `uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`
 
-## 무엇이 바뀌었나
+## 보조 문서
 
-처음 plan 은 구조 8단계를 곧장 짰다. 사용자 결정으로 세 갈래(검증 · 프롬프트 · 구조)를 모두 하되 **검증을 먼저** 세운다.
-판정이 서야 프롬프트와 구조를 바꾼 뒤 나아졌는지 잴 수 있고, spec 이 미측정이라 적은 세 빈도(섞인 호출 거절 ·
-과소 조회 · 리트리버 반복)도 그 기준선에서 나온다. 뒤쪽 구조(근거 봉투 · 계획 도구 · DYNAMIC · 자리별 모델)는
-기준선 수치를 보고 할지 정한다.
+| 문서 | 무엇 |
+|---|---|
+| [`docs/research.md`](docs/research.md) | 외부 조사. 인용·귀속, LLM 판정자, 계획·실행 구조, 프롬프트 가이드. 끝에 "우리 계획에 대한 판정" 표 |
+| [`docs/experiments.md`](docs/experiments.md) | 실험 E0~E10, 판정 규칙(결과 보기 전), 비용 추정, 통계, 구현 필요 I1~I7, 데이터셋 D1·D2 |
+| [`docs/implementation.md`](docs/implementation.md) | G·S1·P·S2 를 코드와 file:line 으로 대조. LangGraph 소스 확인 |
+| [`docs/prompts.md`](docs/prompts.md) | 프롬프트 개선안 O1~O4(오케스트레이터), J1~J5(판정), C1(인용 규칙). 지금 문장 → 바꿀 전문 |
 
-## 지금 코드에서 확인한 것 (dev `d2f2e993`)
+## 목표에서 거꾸로
 
-| 자리 | 지금 | 갈래 |
-|---|---|---|
-| `orchestrator/model.py` | 도구 왕복마다 `retriever.build_sections` 를 다시 부른다. 노트는 `TurnScopedContext` 가 턴 안에서 캐시하지만 승인 지식은 캐시가 없어 왕복마다 프로젝트당 HTTP 2번 | 구조 |
-| `orchestrator/routing.py`·`branches/refusal.py` | 한 응답에 읽기와 쓰기 핸드오프가 섞이면 통째로 거절. 거절 본문 `REFUSED` 는 "그 도구는 지금 부를 수 없습니다 … 하나씩" 이라 도구가 있는데 없다고 말하고 병렬 호출을 스스로 되돌린다. 본문이 코드에 박혀 있다(`chat/rejection`·`chat/duplicate` 는 프롬프트) | 프롬프트 · 구조 |
-| `chat/scoped` | 곧장 답할 때와 도구를 부를 때를 가르는 기준이 없다. 인용 규칙이 없다 | 프롬프트 |
-| `AgentContext.read_notes` | 무엇을 읽었나만 남기고 답이 인용했는지는 안 본다. 근거 없는 주장은 어디서도 세지 않는다 | 검증 |
-| `benchmarks/grading/rubrics/chat-turn.yaml` | 답 품질과 도구 효율("한 번 불렀다")이 한 등급에 섞였고, 근거 밖 서술이 등급 1 에 합쳐졌다. 완료 기준은 권한 밖 노출 · 허위 인용 · 판 혼합을 따로 보고하라고 한다 | 검증 |
-| `context/retrievers/corrective.py`·`application/services/context_sufficiency.py` | 낱말 겹침으로 충분성 판정 | 구조 |
-| `session.py` `stream` | 예외 분기 셋이 각자 로그를 쓴다. `orchestrator/model.py` 의 `isinstance(response, AIMessage)` → `TypeError` 는 불필요한 방어 | 구조 |
+완료 기준은 넷이다 — 근거 없는 주장 수를 모드별로 남긴다 · 표식이 한 글자도 안 샌다 · 정책 값 하나로 현행으로 돌아간다 ·
+권한 밖 노출·허위 인용·판 혼합을 개별 gate 로 보고한다. 조사가 이 순서를 정했다.
 
-이미 있는 검증 도구: 주장 단위 판정(`benchmarks/grading/claims/`, 채팅은 `chat_statements` 가 답을 줄 단위 주장으로 푼다. 라벨은 모순 · 인용이 뒷받침 · 다른 곳이 뒷받침 · 근거 없음), 판정자 반응 주입(`verification/injections.py` 의 인용 번호 바꿔치기 · 권한 밖 노트 주입 · 낡은 revision · 도구 인자 삭제 · 근거 밖 서술 덧붙이기), 채팅 규칙 검사(`benchmarks/chat/checks.py`: 도구 사슬 · 승인 · 격리), Codex 판정자(`benchmarks/grading/models/codex.py`). 새로 만들지 않고 여기에 잇는다.
+- 검증이 먼저다. 판정자는 실패 주입에 반응해야 하고(FBI 에서 판정자 5종이 평균 50% 넘게 놓침), 두 계열이 일치한 판정만 쓴다
+- 인용은 문장 끝 `[N3]`(ALCE). 코드가 확정하는 것은 없는 번호·인용 없는 사실 문장뿐이고, 뒷받침 여부는 모델 판정(F1 약 80%)이라 그림자 관문으로 둔다
+- 실행 모드·계획 DAG 는 네이티브 병렬 호출 대비 이득이 작다(LLMCompiler 지연 1.35배, 정확도 동률). 다단 읽기가 실측으로 흔할 때만 짠다
+- 합성 11·26 케이스로는 가를 수 없다. 비교 실험의 하한이 100 이라(`benchmarks/settings.yml:15`) 합본과 보강이 필요하다
 
 ## 순서
 
 ```mermaid
 flowchart LR
-    V1[V1 루브릭 분리] --> V2[V2 판정자 검증]
-    V2 --> V3[V3 기준선]
-    V3 --> G[G 인용 표식 · 그림자 관문]
-    V3 --> S1[S1 작은 구조 개선]
-    G --> P[P 오케스트레이터 프롬프트]
-    S1 --> P
-    P --> M[M 재기 · 뒤쪽 구조 판단]
-    M -.필요할 때만.-> S2[S2 근거 봉투 · 계획 도구 · DYNAMIC · 자리별 모델]
+    A[A 선행 구현 · 무료] --> B[B 데이터셋 D1·D2]
+    A --> C[C 제품 코드 G · S1 · P]
+    B --> E1[E1 기준선 제품 3회차]
+    E1 --> E23[E2·E3 판정자 검증 두 계열]
+    E23 --> E4[E4 일치] --> E5[E5 기준선 채점]
+    C --> E67[E6 G · E7 S1]
+    E5 --> E67 --> E8[E8 G+S1 지금 1등] --> E9[E9 P] --> E10[E10 M → S2 판단]
 ```
 
-V 는 차례대로, G 와 S1 은 서로 기다리지 않는다. 판정 프롬프트와 오케스트레이터 프롬프트는 외부 자료 확인 → 초안 →
-Codex 피어 리뷰 → 한국어 윤문 → 사용자 확정 순서를 밟는다. 등급 기준과 gate 정의는 초안을 사용자가 확정한다.
+A·B·C 는 과금이 없고 서로 기다리지 않는다. E 는 차례대로이고 과금 회차는 돌리기 전에 비용을 묻는다.
+판정 프롬프트와 오케스트레이터 프롬프트는 외부 자료 확인 → 초안 → Codex 피어 리뷰 → 한국어 윤문 → 사용자 확정을 밟는다.
 
-### V1. 채팅 루브릭 분리
+### A. 선행 구현 (평가 도구, 무료)
 
-- 바꾸는 것: `chat-turn.yaml` 의 등급은 답 품질(물은 것에 답했나 · 근거 안인가 · 장황한가)만 본다. 도구 효율은
-  규칙 검사(`checks.py`)와 계측(`tool_repeats`·`refusals`)이 이미 보므로 등급에서 뺀다. 개별 gate 셋을 둔다 —
-  허위 인용(주장 판정의 모순 · 근거 없음, G 뒤에는 인용이 가리킨 근거와 불일치), 권한 밖 노출(범위 밖 근거를 밝히지
-  않고 쓴 주장), 판 혼합(이력 · 낡은 revision 을 현재 사실로 쓴 주장). gate 는 등급과 합치지 않고 보고서에 따로 선다
-- 검증: 루브릭 로드 단위 테스트(`uv run pytest -m "benchmark and not eval"`), 초안을 사용자가 확정
-- 되돌리기: 루브릭 파일 revert
+| id | 무엇 | 자리 |
+|---|---|---|
+| V1 | 루브릭 분리 — 끝남 `9acf2c5c` | `benchmarks/grading/rubrics/chat-turn.yaml` |
+| V1b | 루브릭 보완: J1 등급 경계(3 과 1), J2 gate 해당 없음 구분과 `outside_scope_undisclosed` 를 출처 미표시로 좁히기, J3 후보 판정 문장을 루브릭 플래그로, J4 판정 입력에 앞 답 싣고 도구를 산출에서 떼기 | `docs/prompts.md` J1~J4 |
+| I1 | 채점·판정자 검증 경로에 Codex 판정자(구조화 출력 대역 포함) | `benchmarks/grading/run.py:77`·`:248`·`:254`, `verification/run.py:83` |
+| I2 | 주입 반응을 gate 뒤집힘으로도 판정 | `verification/reaction.py:135` |
+| I3 | 채팅 주입: 출처 안 밝힌 범위 밖 노트, 판 혼합, 음성 대조, G 뒤 인용 번호 밀기 | `verification/injections.py:250` |
+| I4 | 집계: 케이스별 부호 검정, 턴 McNemar, 두 계열 κ, 왕복·거절·서버 조회 | 새 `benchmarks/report/comparison/paired.py` |
+| I5 | 구조 변경 `Variable`(`structure`) | `experiment/definition.py:70`, `report/comparison/alignment.py:19` |
+| I6 | 턴 기록에 표식 있는 전문과 관문 결과(G 와 같이) | `benchmarks/chat/run.py:237` |
+| J5 | 주장 판정 `label.md` 채팅 문장과 근거 조각을 번호표 단위로 | `docs/prompts.md` J5 |
 
-### V2. 판정자 검증
+### B. 데이터셋
 
-- 바꾸는 것: 채팅 기록에 주입 셋(권한 밖 노트 · 근거 밖 서술 · 인용 번호 바꿔치기)을 넣었을 때 gate 가 반응하는지
-  잰다. 판정은 모델 계열 둘(Codex 와 게이트웨이 한 계열)로 돌려 일치하는 것만 믿고, 엇갈리면 불확실로 뺀다.
-  사람 판정 게이트는 두지 않는다
-- 검증: 주입마다 반응률, 두 계열 일치율. 반응 못 하는 gate 는 V1 로 돌아가 정의를 고친다
-- 되돌리기: 판정 코드만이라 revert
+- D1 합본: 채팅 데이터셋 여섯(129 케이스, 143 턴)을 한 카드로 묶는다
+- D2 합성 보강 48건: 섞인 호출 · 곧장 답할 턴 · 한 응답 여러 읽기 · 노트 판 혼합 · 번호를 헷갈리기 쉬운 근거. 실제 회의 본문 금지
 
-### V3. 기준선
+### C. 제품 코드 (구현 순서 `S1c ∥ S1b ∥ (S1a → G → S1d)` → P)
 
-- 바꾸는 것: 지금 구조와 프롬프트로 `chatbot-golden-11` 을 재생 모드로 세 회차 돈다. 케이스 11개는 분모가 작아
-  gate 비율은 흔들린다 — 케이스별 부호 검정으로 비교하고, 부족하면 케이스를 늘리는 것을 먼저 제안한다
-- 검증: 보고서에 등급 분포 · gate 셋 · 턴당 왕복 수 · 거절 수 · 서버 조회 수 · 첫 글자 지연
-- 과금: 제품 모델과 판정자는 구독(Codex) 우선. 게이트웨이 회차는 비용을 먼저 묻는다. 브랜치 프롬프트를 재려면
-  Langfuse 키를 비운다
+- **G 인용 표식·그림자 관문**: `citation_marks.py`(infrastructure), `application/services/chat_citations.py`, `stream/events.py` 걷어내기, `session.py` 관문, 계측. 표식 규칙 한 줄을 `chat/scoped` 에 같이 넣는다. 되돌리기는 커밋 하나
+- **S1a 턴 맥락 한 번 조립**: `AgentContext.sections`. 승인 지식 HTTP 와 보정 리트리버 반복이 사라진다
+- **S1b 섞인 호출**: `direct_tools` 래퍼가 읽기는 실행하고 핸드오프에 error 로 답한다. ADR `2026-08-06-parallel-direct-tool-calls.md` 갱신
+- **S1c 낱말 겹침 판정 삭제**: 삭제 범위는 `docs/implementation.md`. **제품 동작이 바뀌므로 E7 에서 따로 잰다**
+- **S1d 세션 예외 경계**: except 셋을 하나로, `isinstance(AIMessage)` 두 자리 삭제
+- **P 프롬프트**: O1 `chat/refusal`(S1b 뒤), O2 `chat/scoped`(G 뒤), O3 `chat/duplicate`, O4 `chat/rejection` → `providers/rejection`
+- 되돌리기: 커밋마다 revert. S2 를 짜면 정책 `execution` 기본 `legacy`
 
-### G. 인용 표식과 그림자 관문
+### E. 실험
 
-- 바꾸는 것: `agent/chatbot/citation_marks.py`(표식 정규식 · 스트림 청크 경계를 넘는 걷어내기 · 전문에서 인용 추출),
-  `application/services/reading/citations.py`(주장 · 인용 · 번호표를 받아 근거 없는 주장 수를 내는 순수 함수).
-  `stream/events.py` 가 흘리기 전에 표식을 걷어내고 `session.py` 가 턴 끝에 관문 결과를 계측에 남긴다.
-  `TURN_CONTENT` 에는 걷어낸 본문, 메시지 이력에는 전문. 막지 않는다
-- 검증: 걷어내기 단위 테스트(청크 경계 분할 전 경우), 관문 단위 테스트(번호표 밖 번호 · 없는 번호 · 주장 없는 답),
-  스트림과 저장된 답에 표식이 한 글자도 없는지 통합 테스트
-- 되돌리기: 이 커밋과 프롬프트 줄만 revert. 저장된 답에는 표식이 없다
+`docs/experiments.md` 5절이 정본이다. 판정 규칙은 결과를 보기 전에 거기 적었다.
+제품은 luna 게이트웨이(케이스당 실비 약 0.0007 달러, 실측), 판정은 Codex sol(구독)과 gemini-2.5-flash(게이트웨이) 두 계열이 일치한 단위만 쓴다.
+재생 모드는 분산을 못 재므로 회차는 녹음 모드로 카세트 폴더를 따로 둔다. 첫 글자 지연은 벤치마크로 못 재므로 짝 검사와 운영 지표로 본다.
 
-### S1. 작은 구조 개선
+### E10 뒤. S2 판단
 
-- 턴 맥락 한 번 조립: `runtime.py` 에 턴 맥락 자리, `orchestrator/model.py` 가 첫 호출에만 리트리버를 부른다.
-  승인 재개는 새 조각에서 한 번 다시 조립한다
-- 섞인 호출: 거절 갈래가 직결 읽기는 실행하고 핸드오프만 "따로 다시 부르라" 고 답한다. 답 없는 `tool_call` 이
-  남지 않으므로 400 이 안 난다
-- 낱말 겹침 판정 제거: `corrective.py`·`context_sufficiency.py` 와 테스트 삭제, `profiles.yml` 의 `context` 를 `scoped` 로
-- 세션 예외 경계 한 자리, `AIMessage` 방어 검사 삭제
-- 검증: 도구를 두 번 오가는 턴에서 리트리버 · 승인 지식 읽기가 한 번씩인 테스트, 섞인 호출에서 읽기 결과가 돌아오는
-  테스트, `grep -rn "context_sufficiency\|Corrective" src tests benchmarks` 0건, 단위 전체
-- 되돌리기: 커밋마다 revert
-
-### P. 오케스트레이터 프롬프트
-
-- 바꾸는 것: `chat/scoped` 에 곧장 답하는 기준, 인용 표식 규칙(G), 한 응답에 여러 읽기를 함께 부르는 규칙.
-  거절 본문을 프롬프트 `chat/refusal` 로 옮기고 "없다" 가 아니라 무엇을 따로 부를지 말한다
-- 검증: V3 과 같은 케이스 · 회차로 돌려 기준선과 케이스별로 맞댄다. 등급이 오르고 gate 셋이 나빠지지 않아야 한다
-- 되돌리기: 프롬프트 revert. 운영 Langfuse 는 배포 yml 을 따른다
-
-### M. 재기와 뒤쪽 구조 판단
-
-- G · S1 · P 뒤 수치(왕복 · 거절 · 서버 조회 · 지연 · 등급 · gate)를 기준선과 비교해 사용자에게 보인다
-- 처음 plan 의 4~8단계(근거 봉투와 Read Skill · 계획 도구와 FIXED_DAG · 합치기 · 충분성 · DYNAMIC · 자리별 모델 ·
-  벤치마크 비교군)는 이 수치로 필요한 것만 S2 로 짠다. 이름 · 배치는 처음 plan 을 따른다
-  (`application/dto/reading.py` 의 `ReadResult`, `agent/chatbot/lanes/`, `application/services/reading/`, 정책 `execution` 기본 `legacy`)
+`docs/experiments.md` 6절의 발동 조건을 넘은 후보만 짠다. 옛 checkpoint 재개 함정(없는 노드 태스크가 조용히 버려짐)은 `docs/implementation.md` S2 절.
 
 ## 마지막 관문
 
@@ -113,10 +88,11 @@ Codex 피어 리뷰 → 한국어 윤문 → 사용자 확정 순서를 밟는�
 ## 안 하는 것
 
 - 명제 · 관계 lane: APP-605 의 다음 자식. 실시간 관계 스위치는 꺼져 있다(APP-606 대기)
+- 앞단 복잡도 라우터: Adaptive-RAG 분류기 정확도 54.5%, 오케스트레이터가 이미 그 결정을 한다
 - 한국어 검색 방식 비교, typed Anchor 와 범위 세 축, Web lane, 다층 cache, 외부 반출 Guardrail, 전역 lane: APP-605 의 뒤 자식
 - 인용 관문을 막는 쪽으로 바꾸기: 그림자 수치를 본 뒤 정한다
 - 쓰기 위임 구조(provider 서브그래프 · 승인 게이트) 변경
-- 채팅 턴 잠금: APP-766 이 Valkey 잠금과 280초 턴 상한으로 끝냈다
+- 채팅 턴 잠금: APP-766 이 끝냈다
 
 ---
 
