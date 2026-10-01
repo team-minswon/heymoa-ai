@@ -366,8 +366,10 @@ def build_meeting_analysis(
 ) -> MeetingExecution:
     sessions = create_session_factory(engine)
     # 모델 호출과 안건 요약 그래프는 회의 그래프 trace 아래로 이어지므로 회의 그래프만 콜백을 받습니다.
-    generator = LangChainMeetingGenerator(policies.meeting_analysis, models, prompts)
     observer = MeetingAnalysisObserver()
+    generator = LangChainMeetingGenerator(
+        policies.meeting_analysis, models, prompts, observer=observer
+    )
     agendas = (
         AgendaRoute(
             LangGraphAgendaSummarizer(generator, policies.meeting_analysis.agenda_summary),

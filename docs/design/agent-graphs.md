@@ -42,7 +42,9 @@ evaluation·summary 가 START 에서 함께 나가고, 관계가 실패하면 �
 RELATIONS → EVALUATION → SUMMARY 순으로 내보낸다. 호출자가 보관하는 동안에도 도는 영역은 계속 돈다.
 
 관계·평가는 같은 회의 입력을 지시 앞에 둬 앞부분 캐시를 나눈다(정책 `shared_input_first`, 끄면 지시가 앞).
-영역 노드 시간은 `heymoa.meeting_analysis.region.duration`(영역·사유)으로 남는다.
+영역 노드 시간은 `heymoa.meeting_analysis.region.duration`(영역·사유), 호출별 토큰은
+`heymoa.meeting_analysis.call.tokens`(영역·호출·종류: prefill·cache_read·cache_write·output)로 남는다.
+안건 요약의 대체 비율은 `agenda_fallback` ÷ `agenda_unit`(단계별)이다.
 
 ---
 

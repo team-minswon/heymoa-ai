@@ -58,6 +58,7 @@ from heymoa.infrastructure.observability import (
     Callbacks,
     measure,
 )
+from heymoa.infrastructure.observability.meeting_analysis import MeetingAnalysisObserver
 from heymoa.infrastructure.rendering.meeting import render_meeting
 from heymoa.infrastructure.rendering.meeting_assignments import render_assignment_input
 from heymoa.infrastructure.rendering.meeting_project_relations import (
@@ -96,8 +97,10 @@ class LangChainMeetingGenerator:
         models: ModelRegistry,
         prompts: PromptSource,
         callbacks: Callbacks = list,
+        observer: MeetingAnalysisObserver | None = None,
     ) -> None:
         self._policy = policy
+        self._observer = observer
         self._models = models
         self._prompts = prompts
         self._callbacks = callbacks
@@ -251,6 +254,9 @@ class LangChainMeetingGenerator:
                 )
                 metrics.outcome = ERROR
                 raise
+            finally:
+                if self._observer is not None:
+                    self._observer.report_call(region, call, metrics)
             metrics.outcome = OK
             metrics.mark_output()
             return result

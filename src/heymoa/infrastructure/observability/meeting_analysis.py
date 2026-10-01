@@ -11,6 +11,7 @@ from heymoa.application.dto.meeting_analysis.result import (
 )
 from heymoa.application.dto.meeting_analysis.run import MeetingRun
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.infrastructure.observability.metrics import TurnMetrics
 
 __all__ = ["MeetingAnalysisObserver"]
 
@@ -26,6 +27,8 @@ class MeetingAnalysisObserver:
         self._region_duration = meter.create_histogram(
             "heymoa.meeting_analysis.region.duration", unit="s"
         )
+        self._call_tokens = meter.create_counter("heymoa.meeting_analysis.call.tokens")
+        self._agenda_units = meter.create_counter("heymoa.meeting_analysis.agenda_unit")
 
     def report_regions(self, run: MeetingRun) -> None:
         """종결한 판의 영역마다 하나를 더합니다. 걸린 규칙은 값이 많아 로그에만 둡니다.
@@ -49,8 +52,24 @@ class MeetingAnalysisObserver:
         code = outcome.code if isinstance(outcome, RegionFailure) else "none"
         self._region_duration.record(seconds, {"region": region.value, "code": code})
 
+    def report_call(self, region: AnalysisRegion, call: str, metrics: TurnMetrics) -> None:
+        """모델 호출 하나의 토큰을 종류별로 더합니다. 캐시 적중률은 `cache_read` ÷ `prefill` 입니다.
+
+        같은 회의 입력을 나누는 관계·평가가 서로의 앞부분을 읽는지가 여기서만 갈립니다.
+        """
+        kinds = {
+            "prefill": metrics.prefill_tokens,
+            "cache_read": metrics.cache_read_tokens,
+            "cache_write": metrics.cache_write_tokens,
+            "output": metrics.output_tokens,
+        }
+        for kind, count in kinds.items():
+            self._call_tokens.add(count, {"region": region.value, "call": call, "kind": kind})
+
     def report_agenda_summary(self, run_id: Tsid, summary: AgendaSummary) -> None:
         """안건 요약에서 대체 결과로 채워진 단위를 단계와 사유로, 버린 모델 출력 항목을 단계로 셉니다.
+
+        단계마다 단위 수(`agenda_unit`)도 세어 대체 비율을 `agenda_fallback` ÷ `agenda_unit` 로 읽습니다.
 
         대체돼도 SUMMARY 영역은 성공이라 영역 지표에는 안 보입니다. 결론이 갈린 안건 수는 로그에만 둡니다.
         """
@@ -65,6 +84,12 @@ class MeetingAnalysisObserver:
             for failure in failures
             if failure is not None
         ]
+        for stage, units in (
+            ("segmentation", 1),
+            ("reading", len(summary.readings)),
+            ("synthesis", 1),
+        ):
+            self._agenda_units.add(units, {"stage": stage})
         for stage, failure in fallbacks:
             self._agenda_fallbacks.add(1, {"stage": stage, "code": failure.value})
         drops = {
