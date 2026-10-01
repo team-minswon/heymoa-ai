@@ -26,7 +26,7 @@ from heymoa.infrastructure.rendering import proposals
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
-from heymoa.infrastructure.tools.search_args import to_note_ids, to_queries
+from heymoa.infrastructure.tools.search_args import gather_queries, to_note_ids, to_queries
 from heymoa.infrastructure.tools.spec import ToolSpec, to_one_line
 
 __all__ = ["build_proposal_open", "summarize_open", "target_open", "tool_specs"]
@@ -87,8 +87,8 @@ def build_proposals_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
         if chosen is None:
             return failed_with(UNKNOWN_NOTES)
         scope = NoteScope(context.turn.workspace_id, chosen or allowed.note_ids)
-        per_query = await asyncio.gather(
-            *(deps.proposals.find_proposals(scope, each, limits.search_hits) for each in asked)
+        per_query = await gather_queries(
+            [deps.proposals.find_proposals(scope, each, limits.search_hits) for each in asked]
         )
         found = fuse_lists(per_query)[: limits.search_hits]
         if not found:

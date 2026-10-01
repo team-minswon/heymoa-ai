@@ -27,7 +27,7 @@ from heymoa.infrastructure.rendering import notes, transcripts
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
-from heymoa.infrastructure.tools.search_args import to_note_ids, to_queries
+from heymoa.infrastructure.tools.search_args import gather_queries, to_note_ids, to_queries
 from heymoa.infrastructure.tools.spec import ToolSpec, to_one_line
 
 __all__ = ["tool_specs"]
@@ -75,8 +75,8 @@ def build_transcripts_search(deps: ToolDeps, limits: RenderingLimits) -> BaseToo
         chosen = to_note_ids(notes, allowed, context.references)
         if chosen is None:
             return failed_with(UNKNOWN_NOTES)
-        per_query = await asyncio.gather(
-            *(_search(deps.search, allowed, context, chosen, each, budget.hits) for each in asked)
+        per_query = await gather_queries(
+            [_search(deps.search, allowed, context, chosen, each, budget.hits) for each in asked]
         )
         found = fuse_hits(per_query)[: budget.hits]
         # 어느 인출 레인이 올렸는지 개수만 남깁니다. 질의도 결과 본문도 안 싣습니다.

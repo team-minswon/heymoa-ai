@@ -1,12 +1,14 @@
 """검색 도구가 받는 인자(질의 여럿, 좁힐 회의)를 읽습니다. 전사 검색과 명제 검색이 같은 규칙을 씁니다."""
 
-from collections.abc import Sequence
+import asyncio
+from collections.abc import Awaitable, Sequence
 from typing import Any
 
 from heymoa.application.dto.notes import WorkspaceNotes
 from heymoa.application.services.chat_references import ChatReferences
+from heymoa.domain.exceptions import DomainError
 
-__all__ = ["MAX_QUERIES", "to_note_ids", "to_queries"]
+__all__ = ["MAX_QUERIES", "gather_queries", "to_note_ids", "to_queries"]
 
 MAX_QUERIES = 3
 """한 번에 받는 질의 수입니다. 도구 설명이 「1~3개」를 약속하고, 넘는 것은 버립니다."""
@@ -32,3 +34,19 @@ def to_note_ids(
     if any(each is None or not allowed.allows(each) for each in ids):
         return None
     return tuple(dict.fromkeys(each for each in ids if each is not None))
+
+
+async def gather_queries[T](searches: Sequence[Awaitable[list[T]]]) -> list[list[T]]:
+    """질의마다 찾은 결과입니다. 질의 하나가 실패해도 나머지 결과는 살리고, 다 실패했을 때만 올립니다.
+
+    질의 여럿은 같은 것을 다른 표현으로 찾는 것이라, 하나의 실패로 찾은 것까지 버리면 안 됩니다.
+    """
+    results = await asyncio.gather(*searches, return_exceptions=True)
+    failures = [each for each in results if isinstance(each, BaseException)]
+    survived = [each for each in results if not isinstance(each, BaseException)]
+    for failure in failures:
+        if not isinstance(failure, DomainError):
+            raise failure
+    if failures and not survived:
+        raise failures[0]
+    return survived

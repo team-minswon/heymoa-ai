@@ -7,7 +7,6 @@
 from collections.abc import Sequence
 from dataclasses import replace
 
-import pytest
 from langchain.tools import ToolRuntime
 
 from heymoa.application.dto.notes import MeetingStatus, NoteSnapshot, SpokenLine
@@ -212,11 +211,6 @@ async def test_질의_하나가_0건이어도_다른_질의의_결과를_싣는�
     assert FIRST in result.text
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=SearchUnavailableError,
-    reason="질의를 gather 로 묶어 하나의 실패가 성공한 질의의 결과까지 버립니다",
-)
 async def test_질의_하나가_실패해도_다른_질의의_결과를_싣는다() -> None:
     """질의 여럿은 같은 것을 다른 표현으로 찾는 것이라, 하나가 실패해도 나머지로 답할 수 있습니다."""
     search = _PartlyBroken({"제출일": [_hit(FIRST)]}, broken="앱 심사 마감")

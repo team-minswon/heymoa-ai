@@ -97,7 +97,7 @@ def _build_retry_node(retry: Reply) -> Node:
         calls = last.tool_calls if isinstance(last, AIMessage) else []
         report = find_report(last) or {}
         asked = "\n".join(f"- {neutralize(str(each))}" for each in report.get("missing") or [])
-        body = f"{(await retry()).rstrip()}\n<missing>\n{asked}\n</missing>"
+        body = f"{(await retry()).rstrip()}\n못 찾은 하위 질문:\n{asked}"
         answers = [
             refuse_call(call, body) if call["name"] == REPORT_TOOL else refuse_call(call, NOT_RUN)
             for call in calls
