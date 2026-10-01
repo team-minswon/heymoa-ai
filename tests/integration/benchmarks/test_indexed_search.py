@@ -1,0 +1,80 @@
+"""채팅 실험의 실물 색인 — 실제 Postgres + pgvector.
+
+마이그레이션부터 올리고 운영 색인기로 넣은 뒤 운영 조립의 검색으로 찾습니다. 임베딩은 가짜입니다.
+"""
+
+from collections.abc import AsyncIterator, Iterator
+from typing import Any
+
+import pytest
+from sqlalchemy import create_engine, inspect, text
+
+from benchmarks.chat.cases import ChatCase, build_case
+from benchmarks.chat.runtime.indexed_search import CaseIndex, open_case_index
+from heymoa.domain.value_objects.search import NoteScope
+from heymoa.infrastructure.policies.loading import load_policies
+from tests.doubles.assembly import FakeEmbeddings
+
+_PAYMENT = "0NOTE0000001"
+_LUNCH = "0NOTE0000002"
+
+
+def _case(payment_line: str = "하나: 결제 환불 한도는 50만 원입니다.") -> ChatCase:
+    bodies: dict[str, Any] = {
+        _PAYMENT: {"title": "결제 회의", "transcript": [payment_line]},
+        _LUNCH: {"title": "점심", "transcript": ["지원: 점심은 국수로 하죠."]},
+    }
+    return build_case(
+        {"name": "c", "why": "w", "profile": "workspace", "turns": [], "note_bodies": bodies}
+    )
+
+
+def _truncate(database_url: str) -> None:
+    engine = create_engine(database_url)
+    with engine.begin() as conn:
+        if inspect(conn).has_table("transcript_units"):
+            conn.execute(text("TRUNCATE transcript_units CASCADE"))
+    engine.dispose()
+
+
+@pytest.fixture
+def empty_db(database_url: str) -> Iterator[str]:
+    _truncate(database_url)
+    yield database_url
+
+
+@pytest.fixture
+def embeddings() -> FakeEmbeddings:
+    return FakeEmbeddings()
+
+
+@pytest.fixture
+async def index(empty_db: str, embeddings: FakeEmbeddings) -> AsyncIterator[CaseIndex]:
+    async with open_case_index(empty_db, embeddings, load_policies(), 1000) as opened:
+        yield opened
+
+
+async def _top(index: CaseIndex, case: ChatCase, query: str) -> tuple[str, str]:
+    search = await index.search_for(case)
+    found = await search.find_similar(NoteScope("0WS", (_PAYMENT, _LUNCH)), query, 1)
+    return found[0].hit.note_id, found[0].hit.text
+
+
+async def test_질의에_맞는_회의록이_케이스의_id_로_맨_위에_온다(index: CaseIndex) -> None:
+    assert await _top(index, _case(), "결제 한도") == (
+        _PAYMENT,
+        "하나: 결제 환불 한도는 50만 원입니다.",
+    )
+
+
+async def test_같은_케이스를_다시_열어도_다시_임베딩하지_않는다(
+    index: CaseIndex, embeddings: FakeEmbeddings
+) -> None:
+    await index.search_for(_case())
+    await index.search_for(_case())
+    assert len(embeddings.batches) == 2
+
+
+async def test_같은_회의록_id_의_다른_본문은_다른_케이스에_안_섞인다(index: CaseIndex) -> None:
+    await index.search_for(_case("하나: 결제 수수료는 3퍼센트입니다."))
+    assert await _top(index, _case(), "결제") == (_PAYMENT, "하나: 결제 환불 한도는 50만 원입니다.")
