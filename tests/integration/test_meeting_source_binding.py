@@ -16,6 +16,7 @@ from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.application.services.meeting_generation import MeetingGeneration
 from heymoa.application.services.meeting_readiness import MeetingReadinessCheck
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus
+from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
 from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
 from heymoa.infrastructure.persistence.meeting_archive import input_version
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
@@ -76,14 +77,16 @@ async def setup(factory: Any, payload: Any) -> Any:
         service = MeetingExecution(
             runs,
             Running(),
-            MeetingGeneration(
-                MeetingReadinessCheck(
-                    _Progress(), ReadinessWaitPolicy(timeout_seconds=0, interval_seconds=1)
-                ),
-                build(model),
-                result_version_factory=new_tsid,
-                projects=EmptyProjects(),
-                assignment_window=3,
+            LangGraphMeetingGeneration(
+                MeetingGeneration(
+                    MeetingReadinessCheck(
+                        _Progress(), ReadinessWaitPolicy(timeout_seconds=0, interval_seconds=1)
+                    ),
+                    build(model),
+                    result_version_factory=new_tsid,
+                    projects=EmptyProjects(),
+                    assignment_window=3,
+                )
             ),
             HttpMeetingResultNotifier(remote),
             identifier_factory=new_tsid,

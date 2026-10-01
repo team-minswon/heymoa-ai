@@ -5,17 +5,44 @@
 여기는 "지금 노드가 어떻게 이어져 있나"만 적는다.
 
 호출이 여럿이거나 병렬·분기·사람 대기가 있는 흐름은 그래프로 짜고, 호출 하나로 끝나는 것만 그래프
-없이 둔다([ADR](../decisions/2026-10-01-dag-flows-use-langgraph.md)). 지금 그래프인 것은 셋이다.
+없이 둔다([ADR](../decisions/2026-10-01-dag-flows-use-langgraph.md)). 지금 그래프인 것은 넷이다.
 
 | 흐름 | 그래프 | 자리 |
 |---|---|---|
 | 채팅 | 순환. 무엇을 몇 번 부를지 모델이 정해 상한과 checkpoint가 따라온다 | `agent/chatbot/` · 아래 |
-| 회의 Summary 안건 경로 | 경계 → 해석(Send)·종합 → 조립. checkpoint 없음 | `agent/analysis/agenda_graph.py` · 아래 |
+| 회의 뒤 분석 | 영역 셋을 의존만큼 함께 돌리고 서버 순서로 냄. checkpoint 없음 | `agent/analysis/meeting_graph.py` · 아래 |
+| 회의 Summary 안건 경로 | 경계 → 해석(Send)·종합 → 조립. 회의 그래프의 SUMMARY 노드 안에서 돈다 | `agent/analysis/agenda_graph.py` · 아래 |
 | 실시간 분류 | 직선 4노드. 임베딩·색인·모델 세 호출이고 노드는 순수 함수를 부른다(APP-452) | `agent/live/graph.py` |
 
-회의 RELATIONS·EVALUATION·기존 SUMMARY 는 호출이 여럿이라 기준 안이지만 아직 `await` 로 이어져 있고
-(`application/services/meeting_generation.py`), 전환 이슈로 옮긴다. 프로젝트 개념 요약은 호출 하나라
-그래프가 없다(`agent/analysis/project.py`).
+프로젝트 개념 요약은 호출 하나라 그래프가 없다(`agent/analysis/project.py`).
+
+---
+
+# 회의 뒤 분석 그래프
+
+```mermaid
+flowchart LR
+    S(["START"]) --> L
+    S --> EV["<b>evaluation</b><br/>관계를 안 읽음"]
+    subgraph L["relations_lane (요약이 관계 위에 설 때)"]
+        R["<b>relations</b>"] --> SU["<b>summary</b><br/>관계 실패면 안 부름"]
+    end
+    L --> G["<b>gate</b><br/>관계 실패면 요약도 같은 사유"]
+    EV --> G
+    G --> E(["END"])
+```
+
+안건 경로에서 관계 해석을 끄면(`MEETING_SUMMARY_RELATIONS_ENABLED` 끔) 하위 그래프 없이 relations·
+evaluation·summary 가 START 에서 함께 나가고, 관계가 실패하면 끝난 요약을 `gate` 가 버린다. 관계 → 요약을
+하위 그래프로 묶은 것은 한 단계의 노드가 모두 끝나야 다음 단계가 서기 때문이다. 묶지 않으면 요약이 평가를 기다린다.
+
+노드는 `MeetingGeneration` 의 영역 단계만 부른다. 한 판 기한·호출 실패는 그 단계 안에서 사유 코드로 바뀌어
+노드 밖으로 예외가 나가지 않는다. 영역이 끝나면 노드가 stream writer 로 결과를 흘리고
+(`stream_mode="custom"`, `subgraphs=True`), `LangGraphMeetingGeneration` 이 앞 영역이 다 나올 때까지 붙잡았다가
+RELATIONS → EVALUATION → SUMMARY 순으로 내보낸다. 호출자가 보관하는 동안에도 도는 영역은 계속 돈다.
+
+관계·평가는 같은 회의 입력을 지시 앞에 둬 앞부분 캐시를 나눈다(정책 `shared_input_first`, 끄면 지시가 앞).
+영역 노드 시간은 `heymoa.meeting_analysis.region.duration`(영역·사유)으로 남는다.
 
 ---
 

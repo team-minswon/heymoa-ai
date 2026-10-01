@@ -28,7 +28,7 @@ def _route(runtime: RuntimeSettings) -> AgendaRoute | None:
         cast(Any, None),
         cast(Any, None),
     )
-    route: AgendaRoute | None = cast(Any, execution)._generation._agendas
+    route: AgendaRoute | None = cast(Any, execution)._generation._generation._agendas
     return route
 
 

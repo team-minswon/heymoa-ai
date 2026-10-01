@@ -1,4 +1,4 @@
-"""회의 하나를 제품의 영역 생성(`MeetingGeneration`)으로 돌립니다.
+"""회의 하나를 제품의 영역 생성(`MeetingGeneration` 과 그것을 엮는 회의 그래프)으로 돌립니다.
 
 **제품 use case 를 그대로 부릅니다.** 관계 → 담당·기한 → 프로젝트 대비 → 평가 → 클러스터 → 요약의 순서와
 선별은 제품이 갖고, 정책 값을 꽂는 조립도 제품 container 와 같은 `MeetingGeneration.from_policy` 입니다. 바깥과 닿는
@@ -32,6 +32,7 @@ from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGeneration
 from heymoa.infrastructure.agent.analysis.agenda_graph import LangGraphAgendaSummarizer
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
+from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import Policies
@@ -69,7 +70,7 @@ async def analyze_meeting(
     meeting: MeetingSettings,
     report: AgendaReport = lambda _run_id, _summary: None,
 ) -> tuple[tuple[AnalysisRegion, RegionOutcome], ...]:
-    """요청한 영역을 제품 순서로 한 번씩 돌립니다. 영역 실패는 예외가 아니라 결과로 돌아옵니다.
+    """요청한 영역을 제품처럼 함께 돌려 영역 순서로 한 번씩 받습니다. 영역 실패는 예외가 아니라 결과로 돌아옵니다.
 
     Args:
         regions: 요약을 요청하면 관계도 같이 요청해야 합니다. 제품 접수 규칙과 같습니다.
@@ -85,8 +86,10 @@ async def analyze_meeting(
         if meeting.agenda_summary
         else None
     )
-    generation = MeetingGeneration.from_policy(
-        _AlwaysReady(), generator, policy, projects=_NoProjectTargets(), agendas=agendas
+    generation = LangGraphMeetingGeneration(
+        MeetingGeneration.from_policy(
+            _AlwaysReady(), generator, policy, projects=_NoProjectTargets(), agendas=agendas
+        )
     )
     job = MeetingAnalysisJob(
         request_id=_RUN_ID,

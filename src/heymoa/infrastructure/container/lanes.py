@@ -39,6 +39,7 @@ from heymoa.application.services.transcript_indexing import TranscriptIndexingSe
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.analysis.agenda_graph import LangGraphAgendaSummarizer
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
+from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
 from heymoa.infrastructure.agent.analysis.project import LangChainProjectGenerator
 from heymoa.infrastructure.agent.chatbot.runner import build_chat_runner
 from heymoa.infrastructure.agent.live.relations.jev_judge import JevRelationJudge
@@ -364,16 +365,12 @@ def build_meeting_analysis(
     projects: ProjectRelationTargets,
 ) -> MeetingExecution:
     sessions = create_session_factory(engine)
-    generator = LangChainMeetingGenerator(policies.meeting_analysis, models, prompts, tracing)
+    # 모델 호출과 안건 요약 그래프는 회의 그래프 trace 아래로 이어지므로 회의 그래프만 콜백을 받습니다.
+    generator = LangChainMeetingGenerator(policies.meeting_analysis, models, prompts)
     observer = MeetingAnalysisObserver()
     agendas = (
         AgendaRoute(
-            # 모델 호출은 그래프 trace 아래로 이어지므로 그래프만 콜백을 받습니다.
-            LangGraphAgendaSummarizer(
-                LangChainMeetingGenerator(policies.meeting_analysis, models, prompts),
-                policies.meeting_analysis.agenda_summary,
-                tracing,
-            ),
+            LangGraphAgendaSummarizer(generator, policies.meeting_analysis.agenda_summary),
             runtime.meeting_summary_relations_enabled,
             observer.report_agenda_summary,
         )
@@ -383,14 +380,18 @@ def build_meeting_analysis(
     return MeetingExecution(
         PgMeetingRuns(sessions),
         running,
-        MeetingGeneration.from_policy(
-            MeetingReadinessCheck(
-                PgMeetingAnalysisProgress(sessions), policies.meeting_analysis.readiness_wait
+        LangGraphMeetingGeneration(
+            MeetingGeneration.from_policy(
+                MeetingReadinessCheck(
+                    PgMeetingAnalysisProgress(sessions), policies.meeting_analysis.readiness_wait
+                ),
+                generator,
+                policies.meeting_analysis,
+                projects=projects,
+                agendas=agendas,
             ),
-            generator,
-            policies.meeting_analysis,
-            projects=projects,
-            agendas=agendas,
+            tracing,
+            observer,
         ),
         HttpMeetingResultNotifier(server),
         identifier_factory=new_tsid,

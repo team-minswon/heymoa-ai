@@ -4,6 +4,11 @@ from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
 from heymoa.application.dto.meeting_analysis.agenda import AgendaSummary, UnitFailure
+from heymoa.application.dto.meeting_analysis.result import (
+    AnalysisRegion,
+    RegionFailure,
+    RegionSuccess,
+)
 from heymoa.application.dto.meeting_analysis.run import MeetingRun
 from heymoa.application.identifiers.tsid import Tsid
 
@@ -18,6 +23,9 @@ class MeetingAnalysisObserver:
         self._regions = meter.create_counter("heymoa.meeting_analysis.region")
         self._agenda_fallbacks = meter.create_counter("heymoa.meeting_analysis.agenda_fallback")
         self._agenda_dropped = meter.create_counter("heymoa.meeting_analysis.agenda_dropped")
+        self._region_duration = meter.create_histogram(
+            "heymoa.meeting_analysis.region.duration", unit="s"
+        )
 
     def report_regions(self, run: MeetingRun) -> None:
         """종결한 판의 영역마다 하나를 더합니다. 걸린 규칙은 값이 많아 로그에만 둡니다.
@@ -33,6 +41,13 @@ class MeetingAnalysisObserver:
                     "code": "none" if item.failure is None else item.failure.code,
                 },
             )
+
+    def report_region_node(
+        self, region: AnalysisRegion, seconds: float, outcome: RegionSuccess[object] | RegionFailure
+    ) -> None:
+        """영역 노드 하나가 걸린 시간을 결과 사유와 함께 남깁니다. 영역이 함께 돌아 합이 한 판보다 깁니다."""
+        code = outcome.code if isinstance(outcome, RegionFailure) else "none"
+        self._region_duration.record(seconds, {"region": region.value, "code": code})
 
     def report_agenda_summary(self, run_id: Tsid, summary: AgendaSummary) -> None:
         """안건 요약에서 대체 결과로 채워진 단위를 단계와 사유로, 버린 모델 출력 항목을 단계로 셉니다.
