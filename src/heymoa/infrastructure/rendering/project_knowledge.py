@@ -42,9 +42,7 @@ __all__ = [
     "render_item",
     "render_items",
     "render_line",
-    "render_relation",
     "render_summary",
-    "render_unit",
     "tasks",
     "tasks_unavailable",
 ]
@@ -208,7 +206,7 @@ def render_items(
             "items": _page(
                 value.page,
                 count,
-                lambda item: render_unit(item, project_id, value.approval_version, references),
+                lambda item: _render_unit(item, project_id, value.approval_version, references),
                 lambda item: _label(item.reference, project_id, value.approval_version, references),
             )
         }
@@ -227,11 +225,11 @@ def render_item(
     version = value.approval_version
     while True:
         body = {
-            "item": render_unit(value.item, project_id, version, references),
+            "item": _render_unit(value.item, project_id, version, references),
             "relations": _optional_page(
                 value.relations,
                 relations,
-                lambda x: render_relation(x.relation, project_id, version, references, x.current),
+                lambda x: _render_relation(x.relation, project_id, version, references, x.current),
                 lambda x: references.relations.label_of(x.relation.id),
             ),
             "evidence": _optional_page(
@@ -320,7 +318,7 @@ def _source(
     }
 
 
-def render_unit(
+def _render_unit(
     item: ApprovedItem, project_id: str, approval_version: int, references: ChatReferences
 ) -> dict[str, object]:
     """승인 항목 하나입니다. 목록·상세·탐색이 같은 모양을 씁니다."""
@@ -336,7 +334,7 @@ def render_unit(
     }
 
 
-def render_relation(
+def _render_relation(
     relation: ApprovedRelation,
     project_id: str,
     approval_version: int,
