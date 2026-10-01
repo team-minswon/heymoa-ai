@@ -74,7 +74,8 @@ RELATIONS 노드 안에서 돈다(안건 요약 그래프가 SUMMARY 노드 안�
 |---|---|
 | `domain/value_objects/meeting_relation.py` | 새 여덟 이름과 `is_parent`. 끝점 규칙은 지우고 `relations.yml` 하나를 쓴다 |
 | `application/dto/meeting_analysis/refinement.py` | 덩어리·호출 입력·호출 초안·다듬기 보고 |
-| `application/services/meeting_relation_refinement.py` | 원장 → 초안, 덩어리·대표, 색인 순위, 호출 입력. 모델 호출이 없다 |
+| `application/services/meeting_relation_refinement.py` | 원장 → 초안, 덩어리·대표, 호출 입력. 모델 호출이 없다 |
+| `application/services/meeting_relation_ranking.py` | 혼자인 명제의 색인 질의와 대표 RRF 순위 |
 | `application/services/meeting_relation_assembly.py` | 호출 초안 → 관계, 한 나무로 모으기, 보고 |
 | `application/interfaces/meeting_analysis.py` | `RelationRefiner` port(`refine_relations`) |
 | `infrastructure/agent/analysis/relation_refinement_graph.py` | 위 그림의 그래프 |
