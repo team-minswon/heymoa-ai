@@ -131,7 +131,7 @@ class DroppedItems:
     """처리 단위 전부를 합친 수입니다."""
     synthesis: int = 0
     reconciliation: int = 0
-    """대조 전부를 합친 수입니다. 범위 밖 번호, 앞뒤가 뒤집힌 짝, 이미 바뀐 결론을 다시 가리킨 항목을 셉니다."""
+    """대조 전부를 합친 수입니다. 범위 밖 번호, 앞뒤가 뒤집힌 짝, 같은 앞 결론의 더 앞선 뒤 결론과의 짝을 셉니다."""
 
 
 @dataclass(frozen=True, slots=True)

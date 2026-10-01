@@ -850,6 +850,23 @@ async def test_이미_뺀_결론을_다시_가리킨_대조_항목은_그_항목
     assert (summary.changed_conclusions, summary.dropped.reconciliation) == (1, 1)
 
 
+async def test_같은_앞_결론을_여러_뒤_결론이_가리키면_가장_뒤_결론의_경위를_남깁니다() -> None:
+    generator = Agendas(
+        reading=by_unit(PICK_A, PICK_B, PICK_C),
+        synthesis=NO_LEAD,
+        reconciliation=ReconciliationDraft(
+            (
+                ConclusionChangeDraft(1, 2, "A 에서 B 로 바꿨습니다."),
+                ConclusionChangeDraft(1, 3, "A 에서 C 로 바꿨습니다."),
+            )
+        ),
+    )
+
+    summary = await summarize(decisions(30), generator)
+
+    assert sentences(summary)[:2] == ["설명입니다.", "A 에서 C 로 바꿨습니다."]
+
+
 async def test_대조가_짝을_내지_않으면_조각_결론을_모두_남기고_성공으로_셉니다() -> None:
     generator = Agendas(reading=by_piece, synthesis=NO_LEAD)
 

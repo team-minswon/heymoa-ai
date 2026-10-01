@@ -55,12 +55,13 @@ def apply_reconciliation(
 ) -> Reconciliation:
     """판정마다 앞 결론을 빼고 경위 문장을 그 조각 설명 끝에 붙입니다.
 
-    번호가 범위 밖이거나 앞이 뒤보다 뒤에 있거나, 이미 뺀 결론을 다시 가리킨 항목은 버리고 셉니다.
+    번호가 범위 밖이거나 앞이 뒤보다 뒤에 있는 항목은 버리고 셉니다. 같은 앞 결론을 여러 항목이
+    가리키면 가장 뒤 결론과의 짝만 남기고 나머지를 버립니다. 경위는 최종 결론까지 바뀐 것이어야 합니다.
     """
     where = [(index, s) for index, piece in enumerate(pieces) for s in piece.conclusions]
     removed: dict[int, SummarySentence | None] = {}
     dropped = 0
-    for change in draft.changes:
+    for change in sorted(draft.changes, key=lambda c: c.later, reverse=True):
         if not _is_valid(change, len(where)) or change.earlier in removed:
             dropped += 1
             continue
