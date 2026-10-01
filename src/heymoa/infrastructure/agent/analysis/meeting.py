@@ -15,7 +15,7 @@ from heymoa.application.dto.meeting_analysis.agenda import (
     DecisionSynthesisDraft,
     DecisionSynthesisInput,
 )
-from heymoa.application.dto.meeting_analysis.assignment import AssignmentDraft, AssignmentInput
+from heymoa.application.dto.meeting_analysis.assignment import AssignmentDrafts, AssignmentInput
 from heymoa.application.dto.meeting_analysis.input import MeetingInput, MeetingProposal
 from heymoa.application.dto.meeting_analysis.project_relation import (
     ProjectRelationDrafts,
@@ -23,7 +23,7 @@ from heymoa.application.dto.meeting_analysis.project_relation import (
 )
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
-    EvaluationResult,
+    EvaluationDrafts,
     RelationDrafts,
 )
 from heymoa.application.dto.meeting_analysis.summary import SummaryDrafts, SummaryInput
@@ -112,7 +112,7 @@ class LangChainMeetingGenerator:
 
     async def generate_region(
         self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
-    ) -> RelationDrafts | EvaluationResult:
+    ) -> RelationDrafts | EvaluationDrafts:
         if region is AnalysisRegion.RELATIONS:
             relations = await self._generate(
                 render_meeting(inputs),
@@ -134,12 +134,10 @@ class LangChainMeetingGenerator:
                 "evaluation",
                 layout=self._meeting_layout,
             )
-            return evaluation.to_result(inputs)
+            return evaluation.to_drafts()
         raise ValueError("요약은 클러스터를 받아 따로 생성합니다")
 
-    async def generate_assignments(
-        self, inputs: AssignmentInput, run_id: Tsid
-    ) -> tuple[AssignmentDraft, ...]:
+    async def generate_assignments(self, inputs: AssignmentInput, run_id: Tsid) -> AssignmentDrafts:
         assignments = await self._generate(
             render_assignment_input(inputs),
             self._policy.assignments,

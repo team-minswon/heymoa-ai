@@ -18,10 +18,12 @@ __all__ = [
     "RelationDraft",
     "RelationDrafts",
     "EvaluationAxis",
+    "EvaluationDrafts",
     "EvaluationObservation",
     "EvaluationResult",
     "MeetingRelation",
     "MeetingResult",
+    "ObservationDraft",
     "RegionFailure",
     "RegionResult",
     "RegionSuccess",
@@ -88,6 +90,8 @@ class ContextDraft:
 class RelationDrafts:
     contexts: tuple[ContextDraft, ...]
     relations: tuple[RelationDraft, ...]
+    rejected: tuple[MeetingRelationKind | None, ...] = ()
+    """출력 스키마를 어겨 옮기지 못한 항목마다 그 목록의 관계 종류 하나입니다. 맥락 설명이면 `None` 입니다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,6 +139,27 @@ class EvaluationObservation:
             raise ValueError("평가에는 관찰과 개선 제안이 필요합니다")
         if not self.proposals and not self.citations:
             raise ValueError("평가 관찰에는 원본 근거가 필요합니다")
+
+
+@dataclass(frozen=True, slots=True)
+class ObservationDraft:
+    """모델이 낸 평가 관찰 하나를 라벨·번호 그대로 옮긴 것입니다. 해석은 `screen_evaluation` 이 합니다."""
+
+    axis: EvaluationAxis
+    observation: str
+    suggestion: str
+    proposals: tuple[str, ...]
+    citations: tuple[int, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class EvaluationDrafts:
+    observations: tuple[ObservationDraft, ...]
+    scope: str
+    criteria: str
+    unavailable_reason: str | None
+    rejected: int = 0
+    """출력 스키마를 어겨 옮기지 못한 관찰 수입니다."""
 
 
 @dataclass(frozen=True, slots=True)

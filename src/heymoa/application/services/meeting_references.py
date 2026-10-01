@@ -7,8 +7,12 @@ from heymoa.application.dto.meeting_analysis.input import (
 )
 from heymoa.application.dto.meeting_analysis.result import (
     ContextAddition,
+    EvaluationAxis,
+    EvaluationDrafts,
+    EvaluationObservation,
     EvaluationResult,
     MeetingRelation,
+    ObservationDraft,
     RelationDrafts,
     RelationResult,
 )
@@ -19,6 +23,7 @@ from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind
 
 __all__ = [
     "KIND_PREFIXES",
+    "REJECTED_BY_SCHEMA",
     "DroppedRelation",
     "RelationScreening",
     "label_of",
@@ -26,9 +31,12 @@ __all__ = [
     "resolve_citations",
     "resolve_label",
     "resolve_slot",
+    "screen_evaluation",
     "screen_relations",
-    "validate_evaluation",
 ]
+
+REJECTED_BY_SCHEMA = "출력 스키마를 어긴 항목입니다"
+"""어댑터가 항목 하나씩 읽다 버린 것의 사유입니다. 세 선별이 같은 문장으로 셉니다."""
 
 KIND_PREFIXES: dict[ProposalKind, str] = {
     ProposalKind.AGENDA: "A",
@@ -125,7 +133,7 @@ def screen_relations(inputs: MeetingInput, drafts: RelationDrafts) -> RelationSc
         tuple[ProposalReference, ProposalReference, MeetingRelationKind], MeetingRelation
     ] = {}
     merged = 0
-    dropped: list[DroppedRelation] = []
+    dropped = [DroppedRelation(kind, REJECTED_BY_SCHEMA) for kind in drafts.rejected]
     for draft in drafts.relations:
         try:
             relation = MeetingRelation(
@@ -185,16 +193,46 @@ def _merge(first: MeetingRelation, second: MeetingRelation) -> MeetingRelation:
     return replace(first, judgment=judgment, citations=citations)
 
 
-def validate_evaluation(inputs: MeetingInput, result: EvaluationResult) -> EvaluationResult:
-    for observation in result.observations:
-        _require_references(inputs, observation.proposals, observation.citations)
-    return result
+@dataclass(frozen=True, slots=True)
+class DroppedObservation:
+    """모델이 낸 평가 관찰 중 되돌리지 못하거나 규칙에 맞지 않아 버린 하나입니다."""
+
+    axis: EvaluationAxis | None
+    """스키마를 어겨 축을 읽지 못했으면 `None` 입니다."""
+    reason: str
 
 
-def _require_references(
-    inputs: MeetingInput, references: tuple[ProposalReference, ...], citations: tuple[Tsid, ...]
-) -> None:
-    if not set(references) <= {item.reference for item in inputs.proposals}:
-        raise ValueError("결과 명제 참조·revision이 입력에 없습니다")
-    if not set(citations) <= {item.id for item in inputs.utterances}:
-        raise ValueError("결과 전사 근거가 입력에 없습니다")
+@dataclass(frozen=True, slots=True)
+class EvaluationScreening:
+    result: EvaluationResult
+    dropped: tuple[DroppedObservation, ...]
+
+
+def screen_evaluation(inputs: MeetingInput, drafts: EvaluationDrafts) -> EvaluationScreening:
+    """라벨·번호 그대로의 관찰을 입력의 참조로 해석하고, 관찰 하나 단위로 받거나 버립니다.
+
+    표 밖 라벨·없는 근거 번호·빈 관찰·근거 없는 관찰은 그 관찰만 버립니다. 관찰을 다 버려 평가 불가
+    사유도 없으면 `EvaluationResult` 가 올리는 오류로 영역이 실패합니다 — 빈 평가를 성공으로 세지 않습니다.
+
+    Raises:
+        ValueError: 남은 관찰과 평가 불가 사유가 평가 결과의 규칙을 어길 때.
+    """
+    dropped = [DroppedObservation(None, REJECTED_BY_SCHEMA) for _ in range(drafts.rejected)]
+    kept: list[EvaluationObservation] = []
+    for draft in drafts.observations:
+        try:
+            kept.append(_to_observation(inputs, draft))
+        except ValueError as error:
+            dropped.append(DroppedObservation(draft.axis, str(error)))
+    result = EvaluationResult(tuple(kept), drafts.scope, drafts.criteria, drafts.unavailable_reason)
+    return EvaluationScreening(result, tuple(dropped))
+
+
+def _to_observation(inputs: MeetingInput, draft: ObservationDraft) -> EvaluationObservation:
+    return EvaluationObservation(
+        draft.axis,
+        draft.observation,
+        draft.suggestion,
+        tuple(resolve_label(inputs, label) for label in draft.proposals),
+        resolve_citations(inputs, draft.citations),
+    )

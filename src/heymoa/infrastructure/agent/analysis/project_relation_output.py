@@ -17,6 +17,7 @@ from heymoa.application.dto.meeting_analysis.project_relation import (
 from heymoa.domain.value_objects.meeting_relation import RelationJudgment
 from heymoa.domain.value_objects.project_relation import ProjectRelationKind
 from heymoa.infrastructure.agent.analysis.assignment_output import AssigneeOutput
+from heymoa.infrastructure.agent.analysis.output_items import ItemListOutput
 
 __all__ = ["ProjectRelationOutput"]
 
@@ -89,7 +90,7 @@ class TaskChangeOutput(BaseModel):
         )
 
 
-class ProjectRelationOutput(BaseModel):
+class ProjectRelationOutput(ItemListOutput):
     """이번 회의 명제와 프로젝트 항목의 관계, 기존 할 일의 변경 제안입니다."""
 
     model_config = STRICT
@@ -100,4 +101,5 @@ class ProjectRelationOutput(BaseModel):
         return ProjectRelationDrafts(
             tuple(item.to_draft() for item in self.relations),
             tuple(item.to_draft() for item in self.task_changes),
+            len(self.rejected_fields()),
         )

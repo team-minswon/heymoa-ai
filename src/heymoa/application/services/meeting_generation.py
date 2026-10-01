@@ -8,6 +8,7 @@ from heymoa.application.dto.meeting_analysis.agenda import AgendaSummary
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
+    EvaluationDrafts,
     EvaluationResult,
     MeetingRelation,
     RegionFailure,
@@ -36,7 +37,7 @@ from heymoa.application.policies.meeting_analysis import (
 )
 from heymoa.application.services.failure_sites import first_stack, raise_site, schema_fields
 from heymoa.application.services.meeting_clusters import build_clusters
-from heymoa.application.services.meeting_references import validate_evaluation
+from heymoa.application.services.meeting_references import screen_evaluation
 from heymoa.application.services.meeting_relation_graph import RelationGraph, build_relation_graph
 from heymoa.application.services.meeting_relations_generation import (
     RelationsDrafts,
@@ -244,17 +245,27 @@ class MeetingGeneration:
         return RegionSuccess(outcome.version, outcome.result.result), outcome.result
 
     async def _evaluation(self, job: MeetingAnalysisJob) -> Outcome[EvaluationResult]:
-        async def generate() -> RelationDrafts | EvaluationResult:
+        async def generate() -> RelationDrafts | EvaluationDrafts | EvaluationResult:
             if _is_empty(job):
                 return _empty_evaluation()
             return await self._generator.generate_region(
                 job.inputs, AnalysisRegion.EVALUATION, job.run_id
             )
 
-        def validate(raw: RelationDrafts | EvaluationResult) -> EvaluationResult:
-            if not isinstance(raw, EvaluationResult):
+        def validate(raw: RelationDrafts | EvaluationDrafts | EvaluationResult) -> EvaluationResult:
+            if isinstance(raw, EvaluationResult):
+                return raw
+            if not isinstance(raw, EvaluationDrafts):
                 raise ValueError("요청 영역과 생성 결과가 다릅니다")
-            return validate_evaluation(job.inputs, raw)
+            screening = screen_evaluation(job.inputs, raw)
+            if screening.dropped:
+                logger.warning(
+                    "회의 평가 선별: run_id=%s dropped=%d reasons=%s",
+                    job.run_id,
+                    len(screening.dropped),
+                    [f"{item.axis}: {item.reason}" for item in screening.dropped],
+                )
+            return screening.result
 
         return await self._attempt(job, AnalysisRegion.EVALUATION, lambda _: generate(), validate)
 

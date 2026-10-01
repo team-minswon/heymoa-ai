@@ -13,7 +13,7 @@ from benchmarks.meeting.cases import read_meeting_input
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
-    EvaluationResult,
+    EvaluationDrafts,
     RelationDrafts,
 )
 from heymoa.application.identifiers.tsid import Tsid
@@ -219,7 +219,7 @@ async def test_평가_불가는_오류와_구분합니다(meeting: MeetingInput)
             }
         )
     ).generate_region(meeting, AnalysisRegion.EVALUATION, Tsid(401))
-    assert isinstance(result, EvaluationResult) and result.unavailable_reason == "근거 부족"
+    assert isinstance(result, EvaluationDrafts) and result.unavailable_reason == "근거 부족"
 
 
 def test_렌더는_종류별로_묶되_철회와_해결된_질문을_빼지_않습니다(meeting: MeetingInput) -> None:

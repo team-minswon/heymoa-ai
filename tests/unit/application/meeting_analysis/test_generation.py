@@ -10,7 +10,7 @@ from tests.doubles.ports import EmptyProjects
 
 from heymoa.application.dto.live.dispatch import LiveProgress
 from heymoa.application.dto.meeting_analysis.agenda import AgendaSummary
-from heymoa.application.dto.meeting_analysis.assignment import AssignmentDraft, AssignmentInput
+from heymoa.application.dto.meeting_analysis.assignment import AssignmentDrafts, AssignmentInput
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
 from heymoa.application.dto.meeting_analysis.progress import AnalysisAttempt, AnalysisProgress
@@ -22,9 +22,10 @@ from heymoa.application.dto.meeting_analysis.project_relation import (
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
     EvaluationAxis,
-    EvaluationObservation,
+    EvaluationDrafts,
     EvaluationResult,
     MeetingRelation,
+    ObservationDraft,
     RegionFailure,
     RegionSuccess,
     RelationDraft,
@@ -82,19 +83,17 @@ class Generator:
 
     async def generate_region(
         self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
-    ) -> RelationDrafts | EvaluationResult:
+    ) -> RelationDrafts | EvaluationDrafts:
         self.calls.append(region)
         if region is self.failed:
             raise self.error
         if region is AnalysisRegion.RELATIONS:
             return RelationDrafts((), ())
-        return EvaluationResult((), "현재 회의", "근거의 충분성", "근거 부족")
+        return EvaluationDrafts((), "현재 회의", "근거의 충분성", "근거 부족")
 
-    async def generate_assignments(
-        self, inputs: AssignmentInput, run_id: Tsid
-    ) -> tuple[AssignmentDraft, ...]:
+    async def generate_assignments(self, inputs: AssignmentInput, run_id: Tsid) -> AssignmentDrafts:
         """판정을 내지 않습니다. 선별이 현재 할 일마다 미정으로 채웁니다."""
-        return ()
+        return AssignmentDrafts(())
 
     async def generate_project_relations(
         self, inputs: ProjectRelationInput, run_id: Tsid
@@ -129,7 +128,7 @@ class Generator:
 class LocalRelationGenerator(Generator):
     async def generate_region(
         self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
-    ) -> RelationDrafts | EvaluationResult:
+    ) -> RelationDrafts | EvaluationDrafts:
         if region is AnalysisRegion.RELATIONS:
             self.calls.append(region)
             return RelationDrafts(
@@ -409,11 +408,11 @@ async def test_출력_거절은_단계를_남기고_응답_본문은_로그에_�
     class InvalidGenerator(Generator):
         async def generate_region(
             self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
-        ) -> RelationDrafts | EvaluationResult:
+        ) -> RelationDrafts | EvaluationDrafts:
             if region is AnalysisRegion.RELATIONS:
                 if stage == "generation":
                     raise ValueError("private-model-response")
-                return EvaluationResult((), "private-model-response", "기준", "근거 부족")
+                return EvaluationDrafts((), "private-model-response", "기준", "근거 부족")
             return await super().generate_region(inputs, region, run_id)
 
     results = dict([item async for item in _generation(InvalidGenerator()).generate(job)])
@@ -430,16 +429,16 @@ async def test_출력_거절_로그는_걸린_규칙의_위치를_남기고_사�
     class UnknownCitation(Generator):
         async def generate_region(
             self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
-        ) -> RelationDrafts | EvaluationResult:
+        ) -> RelationDrafts | EvaluationDrafts:
             if region is AnalysisRegion.EVALUATION:
-                observation = EvaluationObservation(
+                observation = ObservationDraft(
                     EvaluationAxis.DECISION_CLARITY,
                     "private-user-text",
                     "private-user-text",
                     (),
-                    (Tsid(987654321),),
+                    (987654321,),
                 )
-                return EvaluationResult((observation,), "현재 회의", "기준")
+                return EvaluationDrafts((observation,), "현재 회의", "기준", None)
             return await super().generate_region(inputs, region, run_id)
 
     results = dict([item async for item in _generation(UnknownCitation()).generate(job)])
@@ -447,7 +446,7 @@ async def test_출력_거절_로그는_걸린_규칙의_위치를_남기고_사�
     assert isinstance(results[AnalysisRegion.EVALUATION], RegionFailure)
     [record] = [r for r in caplog.records if "출력 거절" in r.getMessage()]
     assert re.search(
-        r"rule=meeting_references\.validate_evaluation:\d+>meeting_references\._require_references:\d+$",
+        r"rule=result\.__init__:\d+>result\.__post_init__:\d+$",
         record.getMessage(),
     )
     assert "private-user-text" not in caplog.text
@@ -508,7 +507,7 @@ async def test_담당_기한_생성_실패는_미정으로_줄이고_다른_분�
     class FailingAssignments(LocalRelationGenerator):
         async def generate_assignments(
             self, inputs: AssignmentInput, run_id: Tsid
-        ) -> tuple[AssignmentDraft, ...]:
+        ) -> AssignmentDrafts:
             raise RuntimeError("private-assignment-response")
 
     results = dict([item async for item in _generation(FailingAssignments()).generate(job)])
@@ -682,7 +681,7 @@ async def test_입력_상한_초과는_조용히_지나가지_않습니다(
     class TooLargeGenerator(Generator):
         async def generate_region(
             self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
-        ) -> RelationDrafts | EvaluationResult:
+        ) -> RelationDrafts | EvaluationDrafts:
             if region is AnalysisRegion.RELATIONS:
                 raise MeetingInputTooLargeError("입력이 큽니다")
             return await super().generate_region(inputs, region, run_id)
@@ -702,7 +701,7 @@ async def test_영역_시간_초과는_조용히_지나가지_않습니다(
     class SlowGenerator(Generator):
         async def generate_region(
             self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
-        ) -> RelationDrafts | EvaluationResult:
+        ) -> RelationDrafts | EvaluationDrafts:
             if region is AnalysisRegion.RELATIONS:
                 raise TimeoutError
             return await super().generate_region(inputs, region, run_id)
@@ -726,7 +725,7 @@ async def test_한_판_기한을_넘기면_남은_영역을_시간_초과로_닫
 
         async def generate_region(
             self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
-        ) -> RelationDrafts | EvaluationResult:
+        ) -> RelationDrafts | EvaluationDrafts:
             if region is AnalysisRegion.EVALUATION:
                 self.calls.append(region)
                 try:

@@ -7,7 +7,12 @@
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr
 
-from heymoa.application.dto.meeting_analysis.assignment import AssigneeDraft, AssignmentDraft
+from heymoa.application.dto.meeting_analysis.assignment import (
+    AssigneeDraft,
+    AssignmentDraft,
+    AssignmentDrafts,
+)
+from heymoa.infrastructure.agent.analysis.output_items import ItemListOutput
 
 __all__ = ["AssigneeOutput", "AssignmentOutput"]
 
@@ -50,11 +55,13 @@ class ActionAssignmentOutput(BaseModel):
         )
 
 
-class AssignmentOutput(BaseModel):
+class AssignmentOutput(ItemListOutput):
     """할 일마다 담당·기한 하나입니다."""
 
     model_config = STRICT
     assignments: list[ActionAssignmentOutput]
 
-    def to_drafts(self) -> tuple[AssignmentDraft, ...]:
-        return tuple(item.to_draft() for item in self.assignments)
+    def to_drafts(self) -> AssignmentDrafts:
+        return AssignmentDrafts(
+            tuple(item.to_draft() for item in self.assignments), len(self.rejected_fields())
+        )
