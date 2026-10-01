@@ -225,3 +225,21 @@ async def test_새_버전에서_끝난_출발_항목은_사라진_것처럼_밝�
     )
 
     assert "확인하지 못했습니다" in text and not graph.queries[1:]
+
+
+class _Unavailable(_Knowledge):
+    """최신판 조회가 모두 실패합니다. 둘 이상이 함께 실패해도 도구 실패 한 줄이어야 합니다."""
+
+    async def read_item(self, reader: KnowledgeReader, query: KnowledgeItemRead) -> KnowledgeItem:
+        raise KnowledgeReadError(KnowledgeReadFailure.UNAVAILABLE)
+
+
+async def test_최신판_조회가_함께_실패해도_도구_실패로_답합니다() -> None:
+    graph = replace(GRAPH, approval_version=5, queries=[])
+
+    runtime = _runtime((START, NEAR))
+    text = await _hop(
+        graph=graph, knowledge=_Unavailable(graph), items=["K1", "K2"], runtime=runtime
+    )
+
+    assert text.startswith("UNAVAILABLE")
