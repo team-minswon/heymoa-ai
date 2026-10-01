@@ -21,17 +21,22 @@
 
 | 파일 | 지금 무엇인가 | 무엇으로 바뀌나 |
 |---|---|---|
-| `src/heymoa/application/policies/meeting_analysis.py` | 영역별 모델·시간·요약 한도 정책 | `AgendaSummaryPolicy`(짧은 구간 하한·안건 상한·단위 시간·동시 실행 수·종합 병렬 여부)를 더한다 |
+| `src/heymoa/application/policies/meeting_analysis.py` | 영역별 모델·시간·요약 한도 정책 | `AgendaSummaryPolicy`(짧은 구간 하한·안건 상한·단위 시간·동시 실행 수·종합 병렬 여부·도입 결정 상한·도입 후보 합의 신호 거르기)를 더하고, `MeetingAnalysisPolicy` 에 호출 자리 셋(`agenda_segmentation`·`agenda_reading`·`decision_synthesis`, 시도 시간 60초)을 더한다 |
+| `src/heymoa/infrastructure/policies/loading.py` | `call_sites` 가 기동 검증에 모델 자리를 낸다 | 위 호출 자리 셋을 더한다 |
 | `src/heymoa/infrastructure/policies/meeting-analysis.yml` | 위 정책 값 | `agenda_summary:` 절. 값은 exp 채택값에서 옮기고 근거 한 줄 |
 | `src/heymoa/infrastructure/config/settings.py` | `LIVE_RELATIONS_ENABLED` 등 런타임 스위치 | `MEETING_AGENDA_SUMMARY_ENABLED`(새 경로), `MEETING_SUMMARY_RELATIONS_ENABLED`(관계 해석) 두 스위치, 기본값 꺼짐 |
 | `src/heymoa/application/services/meeting_agendas.py` | (신규) | 명제 정렬, 모델 경계 → 짧은 구간 병합 → 상한 분할 → `ClusterSet`. 관계 ON 이면 안건 안쪽 관계만 붙인다. 순수 함수 |
-| `src/heymoa/application/services/meeting_units.py` | (신규) | 단위 병렬 실행기: 동시 실행 상한·단위 시간·실패 시 대체 값·사유. 결과 값만 돌려주고 관측은 호출자가 그린다 |
+| `src/heymoa/application/services/meeting_units.py` | (신규) | 단위 병렬 실행기: 동시 실행 상한·단위 시간·실패 시 대체 값·사유(입력에 없는 명제 번호는 `REFERENCE_OUT_OF_RANGE`). 결과 값만 돌려주고 관측은 호출자가 그린다 |
 | `src/heymoa/application/services/meeting_agenda_summary.py` | (신규) | 경계 → 해석(병렬)·종합 → `SummaryResult` 조립. 종합의 명제 근거를 안건 순번으로 옮기고, 실패 단위는 결정적 대체(명제 나열·안건 제목)로 채운다 |
+| `src/heymoa/application/services/meeting_agenda_readings.py` | (신규) | 세 호출의 port 부르기와 모델 출력 번호 → 명제 되돌리기, 해석 실패의 결정적 대체 |
+| `src/heymoa/application/services/meeting_lead_candidates.py` | (신규) | 결정 종합에 싣는 도입 후보를 합의 신호로 고른다. 정책으로 끌 수 있다 |
+| `src/heymoa/application/dto/meeting_analysis/agenda.py` | (신규) | 세 호출이 port 를 건너는 입력·초안(우리 말) |
 | `src/heymoa/application/interfaces/meeting_analysis.py` | `MeetingGenerator` port | 새 port `AgendaSummaryGenerator`(`segment_agendas`·`read_agenda`·`synthesize_decisions`) — 기존 port 를 넓히지 않는다 |
 | `src/heymoa/application/services/meeting_generation.py` | 영역을 RELATIONS → EVALUATION → SUMMARY 순으로 돈다 | 새 경로가 켜지면 SUMMARY 를 그 경로로. 관계 해석 OFF 면 SUMMARY 를 RELATIONS 와 동시에 시작하고 결과만 영역 순서로 내보내며, RELATIONS 실패는 지금처럼 SUMMARY 를 같은 사유로 닫는다 |
 | `src/heymoa/infrastructure/agent/analysis/agenda.py` | (신규) | 세 호출의 프롬프트 렌더·동적 enum 스키마·파싱·명제 번호 제거 |
 | `src/heymoa/infrastructure/policies/prompts.yml` | 영역 프롬프트 폴백 | `meeting/agenda-segmentation`·`meeting/agenda-reading`·`meeting/decision-synthesis` 세 항목(exp 프롬프트 옮김) |
 | `src/heymoa/infrastructure/container/lanes.py` | `build_meeting_analysis` | 스위치에 따라 새 generator 와 경로를 꽂는다 |
+| `src/heymoa/infrastructure/observability/meeting_analysis.py` | 영역 결과 지표 | 안건 요약의 단계별 대체 사유와 결론이 갈린 안건 수를 로그·지표로 그린다 |
 | `benchmarks/meeting/run.py` | 제품 조립으로 영역을 돈다 | 설정으로 새 경로를 켤 수 있게 해 exp 시제품 대신 제품 코드로 잰다 |
 | `tests/unit/application/meeting_analysis/…` | 기존 요약 테스트와 가짜 generator(`test_generation.py`) | 새 서비스 불변식·실패 주입·동시 실행 테스트, 새 port 의 가짜 |
 
@@ -93,6 +98,7 @@ flowchart LR
 ### 7. 벤치마크로 제품 코드 재기와 결과물 펼쳐 보기
 
 - 바꾸는 것: `benchmarks/meeting/run.py` 가 새 경로를 켤 수 있게. exp 의 AMI·우리 회의 정의를 제품 경로로 한 회차씩(구독 모델), 품질은 요약 손실 판정으로 exp 최종 조합과 같은지 본다. **결과물을 사람이 읽는 모양으로 펼친다**: exp 의 렌더러(`benchmarks/meeting_modules/render.py`)를 제품 결과(`SummaryResult`)도 읽게 옮기고, 표시 검사(명제 번호·대체 주어·내부 용어·자투리 단락·결론과 미결 모순·같은 대상 결론 둘·lead 상한)를 모든 회의에 돌린다. **결과물 전수 검토**: AMI 20회의(두 경로)와 우리 회의 15회의를 다섯 비즈니스 목표(논의·결정·할 일·미결·읽기)로 원문 대조해 읽고, 문제마다 입력 기원을 가른다. exp 의 검토 기록(`validate/content-review/`)이 기준선이다. 작은·중간·큰 회의 하나씩은 구현자가 직접 읽는다. 발견은 `docs/issues/APP-603-agenda-summary/review.md` 에 적는다
+- 도입 후보 합의 신호 거르기는 실험으로 검증하지 않은 규칙이라 정책 값으로 켠 것과 끈 것을 같은 회차에서 맞대고, 도입 결정 손실과 표시 검사를 비교한다
 - 검증: `uv run pytest -q -m "benchmark and not eval" tests/unit/benchmarks`, AMI·우리 회의 한 회차 실행, 표시 검사 전부 0(lead 상한 초과 0), 전수 검토에서 요약 단계가 만든 문제가 exp 기준선(우리 회의 31건·AMI 새 구조만 10건) 이하이고 현행 경로보다 많지 않다, 발견이 review.md 에 있다
 - 되돌리기: 벤치마크 코드만
 
