@@ -62,3 +62,9 @@ models:
     cached_input_per_million: '0.40'
     output_per_million: '20.00'
     cache_write_per_million: '5.00'
+  # 실물 색인의 전사·질의 임베딩(2026-10-01, APP-764). endpoint 둘(`openai`·`azure`)이 같은 값이고 출력이 없습니다.
+  openai/text-embedding-3-small:
+    input_per_million: '0.02'
+    cached_input_per_million: '0.02'
+    output_per_million: '0'
+    cache_write_per_million: '0'

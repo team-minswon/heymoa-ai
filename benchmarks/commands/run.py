@@ -14,7 +14,7 @@ from benchmarks.experiment.definition import Experiment, load_experiment
 from benchmarks.experiment.preflight import NotReadyError, Workspace
 from benchmarks.experiment.runner import Outcome, run_experiment
 from benchmarks.report.comparison.compare import ReportError
-from benchmarks.settings import BenchmarkSettings
+from benchmarks.settings import BenchmarkEnv, BenchmarkSettings
 from benchmarks.storage.archive import ResultArchive
 from benchmarks.storage.commands import confirm_remote_access, upload_results
 from benchmarks.storage.errors import StorageError
@@ -97,6 +97,7 @@ def _prepare(
         definitions=args.definition.parent,
         paid=build_paid_run(args, settings) if args.paid else None,
         execution_ledger=args.execution_ledger,
+        index_database=BenchmarkEnv().index_database_url,
     )
     return experiment, workspace
 
