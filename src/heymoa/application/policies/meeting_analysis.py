@@ -98,6 +98,9 @@ class AgendaSummaryPolicy(BaseModel):
     """결정 종합을 안건 해석과 동시에 돌립니다. 끄면 해석이 끝난 뒤에 돕니다."""
     max_lead_decisions: int = Field(gt=0)
     """도입에 싣는 결정 수 상한입니다. 나머지는 안건 단락에 남습니다."""
+    screen_lead_candidates: bool
+    """결정 종합에 합의 신호(다른 사람이 받았거나 신호 있는 할 일이 뒤따름)가 있는 결정·할 일만 싣습니다.
+    실험으로 검증하지 않은 규칙이라 끈 것과 맞대어 잴 수 있게 둡니다."""
 
 
 class ProjectCandidatePolicy(BaseModel):

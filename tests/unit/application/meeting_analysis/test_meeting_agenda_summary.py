@@ -39,6 +39,7 @@ POLICY = AgendaSummaryPolicy(
     max_concurrency=4,
     synthesize_with_reading=True,
     max_lead_decisions=2,
+    screen_lead_candidates=True,
 )
 
 D, T, Q = ProposalKind.DECISION, ProposalKind.ACTION_ITEM, ProposalKind.QUESTION
@@ -338,6 +339,17 @@ async def test_뒤따르는_할_일이_있는_결정은_도입_후보입니다()
 
     (synthesis,) = generator.syntheses
     assert [p.reference for p in synthesis.proposals] == [ref(1), ref(2), ref(3)]
+
+
+async def test_거르기를_끄면_결정과_할_일이_모두_도입_후보입니다() -> None:
+    generator = Agendas()
+    inputs = meeting(proposal(1), proposal(2, sequence=20), proposal(3), speakers={21: "b"})
+    policy = POLICY.model_copy(update={"screen_lead_candidates": False})
+
+    await summarize(inputs, generator, policy)
+
+    (synthesis,) = generator.syntheses
+    assert [p.reference for p in synthesis.proposals] == [ref(1), ref(3), ref(2)]
 
 
 async def test_화자가_한_명뿐이면_도입_후보를_거르지_않습니다() -> None:

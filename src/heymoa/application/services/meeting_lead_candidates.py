@@ -18,7 +18,7 @@ from heymoa.application.services.meeting_agendas import Agendas
 from heymoa.domain.value_objects.meeting_summary import CONCLUSION_KINDS
 from heymoa.domain.value_objects.proposal import ProposalKind
 
-__all__ = ["select_lead_candidates"]
+__all__ = ["list_lead_items", "select_lead_candidates"]
 
 
 def select_lead_candidates(inputs: MeetingInput, agendas: Agendas) -> tuple[MeetingProposal, ...]:
@@ -26,14 +26,11 @@ def select_lead_candidates(inputs: MeetingInput, agendas: Agendas) -> tuple[Meet
 
     회의의 화자가 한 명 이하면 신호가 생길 수 없으므로 거르지 않습니다.
     """
-    order = {ref: i for i, ref in enumerate(r for u in agendas.units for r in u.proposals)}
+    order = _order(agendas)
     agenda_of = {ref: u.agenda for u in agendas.units for ref in u.proposals}
-    items = sorted(
-        (p for p in inputs.current_items if p.kind in CONCLUSION_KINDS),
-        key=lambda p: order[p.reference],
-    )
+    items = list_lead_items(inputs, agendas)
     if len({u.speaker_id for u in inputs.utterances if u.speaker_id is not None}) < 2:
-        return tuple(items)
+        return items
     replied = {p.reference for p in items if _has_reply(inputs.utterances, p)}
     last_action = {
         agenda_of[p.reference]: order[p.reference]
@@ -43,6 +40,21 @@ def select_lead_candidates(inputs: MeetingInput, agendas: Agendas) -> tuple[Meet
     return tuple(
         p for p in items if p.reference in replied or _is_followed(p, agenda_of, order, last_action)
     )
+
+
+def list_lead_items(inputs: MeetingInput, agendas: Agendas) -> tuple[MeetingProposal, ...]:
+    """거르기 전의 도입 후보, 곧 결정·할 일 전부를 발화 순으로 돌려줍니다."""
+    order = _order(agendas)
+    return tuple(
+        sorted(
+            (p for p in inputs.current_items if p.kind in CONCLUSION_KINDS),
+            key=lambda p: order[p.reference],
+        )
+    )
+
+
+def _order(agendas: Agendas) -> dict[ProposalReference, int]:
+    return {ref: i for i, ref in enumerate(r for u in agendas.units for r in u.proposals)}
 
 
 def _is_followed(

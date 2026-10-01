@@ -33,7 +33,10 @@ from heymoa.application.services.meeting_agenda_readings import (
     synthesize_lead,
 )
 from heymoa.application.services.meeting_agendas import Agendas, build_agendas, order_proposals
-from heymoa.application.services.meeting_lead_candidates import select_lead_candidates
+from heymoa.application.services.meeting_lead_candidates import (
+    list_lead_items,
+    select_lead_candidates,
+)
 from heymoa.application.services.meeting_skeleton import build_skeleton
 from heymoa.application.services.meeting_units import Unit, UnitFailure, UnitOutcome, run_units
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
@@ -114,9 +117,12 @@ async def _read_and_synthesize(
         )
         for unit in agendas.units
     ]
-    synthesize = partial(
-        _synthesize, generator, select_lead_candidates(inputs, agendas), policy, run_id
+    candidates = (
+        select_lead_candidates(inputs, agendas)
+        if policy.screen_lead_candidates
+        else list_lead_items(inputs, agendas)
     )
+    synthesize = partial(_synthesize, generator, candidates, policy, run_id)
     timeout = policy.unit_timeout_seconds
     if not policy.synthesize_with_reading:
         readings = await run_units(

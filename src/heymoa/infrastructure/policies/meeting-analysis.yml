@@ -119,6 +119,8 @@ agenda_summary:
   synthesize_with_reading: true
   # 명제 356 개 회의에서 도입 결정이 25 개 나왔습니다. 나머지는 안건 단락에 남습니다.
   max_lead_decisions: 7
+  # 한 사람이 이어 읽은 원고 속 결정을 도입에서 뺍니다. 실험으로 재지 않은 규칙이라 끈 것과 맞대어 봅니다.
+  screen_lead_candidates: true
 # 프로젝트 대비가 도착 항목을 모으는 한계선입니다. 잰 적이 없고 충돌 골든 셋으로 조입니다.
 # 문턱은 두 축 중 하나라도 넘은 항목만 후보 순위에 올리는 선입니다.
 project_candidates:
