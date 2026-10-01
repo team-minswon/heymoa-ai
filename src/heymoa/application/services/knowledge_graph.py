@@ -93,6 +93,7 @@ class _TraversalProgress:
             self._plan_chunks()
         self._level_started = False
         self._clipped = False
+        self._rejection: KnowledgeReadError | None = None
         self._reads = 0
         self._visited: set[ApprovedReference] = set()
         self._items: dict[ApprovedReference, ApprovedItem] = {}
@@ -118,6 +119,7 @@ class _TraversalProgress:
             raise KnowledgeReadError(KnowledgeReadFailure.CONFLICT)
         self._reads += 1
         self._level_started = True
+        self._rejection = None
         chunk = self._chunks.pop(0)
         for item in expansion.endpoints:
             _require_same(self._items.setdefault(item.reference, item), item)
@@ -134,11 +136,14 @@ class _TraversalProgress:
         """서버가 요청 예산 초과로 거절한 조각을 반으로 갈라 다시 읽습니다.
 
         서버는 예산 초과를 다른 형식 오류와 같은 `BAD_REQUEST` 로 답해서 둘을 가를 수 없습니다.
-        항목 하나짜리 조각까지 거절되면 예산 탓이 아니므로 그대로 올립니다.
+        항목 하나짜리 조각까지 거절되면 예산 탓이 아니므로 그대로 올립니다. 거절 뒤 읽기가 하나도
+        받아들여지기 전에 다른 상한에 닿아도 이 거절을 올립니다 — 형식 오류일 수 있는 거절을
+        부분 결과로 덮지 않습니다.
         """
         chunk = self._chunks[0]
         if error.code is not KnowledgeReadFailure.INVALID_REQUEST or len(chunk) == 1:
             raise error
+        self._rejection = error
         self._reads += 1
         self._chunks.pop(0)
         self._requeue_narrower(chunk)
@@ -192,6 +197,8 @@ class _TraversalProgress:
         return TraversalOutcome.COMPLETE if self._relations else TraversalOutcome.NO_RELATIONS
 
     def build_result(self, outcome: TraversalOutcome) -> TraversalResult:
+        if self._rejection is not None:
+            raise self._rejection
         unread = self._unread() if outcome.is_partial else ()
         return TraversalResult(
             self._request.approval_version,

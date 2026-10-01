@@ -359,3 +359,11 @@ async def test_가장_넓은_frontier_와_조각_수를_결과에_남깁니다()
     _, retriever = fresh(WIDE)
     result = await retriever.traverse(READER, traversal(start=WIDE.items))
     assert (result.widest_frontier, result.chunks) == (45, 3)
+
+
+async def test_좁혀_읽는_도중_조회_상한에_닿아도_서버_거절을_부분_결과로_가리지_않습니다() -> None:
+    """서버는 예산 초과와 다른 형식 오류를 같은 400 으로 답합니다. 반으로 좁히는 동안 조회 상한에
+    먼저 닿으면 형식 오류인지 가려지지 않았으므로, 조회 상한 부분 결과가 아니라 거절로 올립니다."""
+    _, retriever = fresh(replace(WIDE, max_frontier=0), max_reads=3)
+    with pytest.raises(KnowledgeReadError):
+        await retriever.traverse(READER, traversal(start=WIDE.items[:20]))
