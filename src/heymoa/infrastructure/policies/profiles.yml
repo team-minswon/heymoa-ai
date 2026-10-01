@@ -30,11 +30,11 @@ limits:
 # intent가 가리키는 묶음은 카탈로그에 실재해야 합니다. 없는 것을 적으면 기동이 막힙니다.
 # projects·cycles·pull_requests는 그 도구가 생길 때 한 줄씩 늘립니다.
 providers:
-  # gpt-5.6-luna/medium: 도구 인자를 정확히 채워야 하는 자리라 강도는 medium을 지킨다.
+  # gpt-6-luna/medium: 도구 인자를 정확히 채워야 하는 자리라 강도는 medium을 지킨다.
   # 모델만 내리는 것은 인자 정확도가 강도에 붙지 모델 등급에 붙는지 확인이 안 돼서다.
   # 틀리면 왕복이 하나 더 붙으므로 eval의 도구 인자 검사가 되돌리는 신호다
   linear:
-    model: openai/gpt-5.6-luna
+    model: openai/gpt-6-luna
     effort: medium
     prompt: providers/linear
     max_steps: 6
@@ -43,9 +43,9 @@ providers:
       issues:
         tools: [linear.issues]
 
-  # gpt-5.6-luna/medium: linear과 같은 이유다. 둘이 갈리면 어느 provider가 느린지 비교가 안 된다
+  # gpt-6-luna/medium: linear과 같은 이유다. 둘이 갈리면 어느 provider가 느린지 비교가 안 된다
   github:
-    model: openai/gpt-5.6-luna
+    model: openai/gpt-6-luna
     effort: medium
     prompt: providers/github
     max_steps: 6
@@ -57,8 +57,8 @@ providers:
 # 검색은 provider가 아닙니다. 읽기 전용이고 승인이 없고 답의 일부라, 오케스트레이터에
 # `tools:`로 직결합니다. 서브그래프를 거치면 가장 흔한 도구 턴이 호출 두 번을 더 뭅니다.
 #
-# 셋 다 gpt-5.6-luna입니다. 같은 전사로 잰 분석 섹션에서 luna가 gpt-5보다 네 배 빨랐고
-# 골든셋 채점은 안 떨어졌습니다 (APP-367). 자리별로 모델을 가르면 어디가 느린지 비교가
+# 셋 다 gpt-6-luna입니다. 같은 전사로 잰 분석 섹션에서 luna가 gpt-5보다 네 배 빨랐고
+# 골든셋 채점은 안 떨어졌습니다 (APP-367, 이 측정은 gpt-5.6-luna 기준입니다. 6 은 배포 뒤 운영 로그로 본다, APP-814). 자리별로 모델을 가르면 어디가 느린지 비교가
 # 안 되므로, 되돌릴 때도 자리 하나가 아니라 근거를 갖고 갈라야 합니다.
 #   meeting    회의 내용을 종합해 답을 씁니다. 품질이 가장 잘 보이는 자리입니다
 #   note       근거가 눈앞에 다 있는 즉답입니다. 가장 흔한 턴이 가장 싸야 합니다
@@ -74,10 +74,10 @@ profiles:
   # 되돌리는 신호는 **범위 유무로 지시가 실제로 달라져야 할 때**입니다. 그때 `when:`과
   # 선택 기구를 되살립니다. 지금은 한 프롬프트가 둘 다 덮습니다.
   #
-  # gpt-5.6-luna/low: 가장 흔한 턴이 가장 싸야 합니다. 되돌리는 신호는 eval의 근거 인용
+  # gpt-6-luna/low: 가장 흔한 턴이 가장 싸야 합니다. 되돌리는 신호는 eval의 근거 인용
   # 규칙입니다 — 답이 범위 밖으로 나가기 시작하면 여기부터 올립니다.
   chat:
     context: corrective
-    orchestrator: { model: openai/gpt-5.6-luna, effort: low, prompt: chat/scoped }
+    orchestrator: { model: openai/gpt-6-luna, effort: low, prompt: chat/scoped }
     tools: [notes.read, transcripts.search, project.knowledge]
     providers: [linear, github]
