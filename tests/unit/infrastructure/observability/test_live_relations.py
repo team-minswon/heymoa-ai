@@ -6,6 +6,7 @@ from heymoa.application.dto.relations import RelationCounts
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.services.relations.flow import (
     RelationRunReport,
+    RelationSkip,
     RelationTickReport,
     RelationTrigger,
 )
@@ -24,7 +25,9 @@ _COUNTS = RelationCounts(
 
 def _report(meter: RecordingMeter) -> None:
     run = RelationRunReport(parse_tsid("0K9GVJT2C4Q2A"), RelationTrigger.APPLIED, 12, _COUNTS)
-    LiveRelationObserver(cast(Meter, meter)).report_tick(RelationTickReport((run,), skipped=1))
+    LiveRelationObserver(cast(Meter, meter)).report_tick(
+        RelationTickReport((run,), skipped={RelationSkip.RUNNING: 1})
+    )
 
 
 def test_관계_도착을_답함_실패_넘김으로_갈라_셉니다() -> None:

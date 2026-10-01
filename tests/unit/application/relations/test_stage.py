@@ -194,17 +194,55 @@ async def test_같은_cycle에_삭제된_명제에는_새_관계를_붙이지_�
     assert judge.queries == []
 
 
-async def test_읽은_뒤_이력이_늘었으면_쓰지_않습니다() -> None:
+async def test_다시_읽은_뒤에도_이력이_늘었으면_쓰지_않습니다() -> None:
+    other = RelationEdge("other", "decision", "SUPPORTS")
+
     class _Racing(FakeRelationLedger):
         async def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
             loaded = await super().load_events(note_id)
             self.events.append(
-                RelationEvent(RelationEventType.ASSERTED, _SUPPORTS, Actor.AI, 1, 1, "race")
+                RelationEvent(RelationEventType.ASSERTED, other, Actor.AI, 1, 1, "race")
             )
             return loaded
 
     with pytest.raises(RelationLedgerConflictError):
         await _run(_Racing(), _Judge({"SUPPORTS": [1]}), _cycle([_arrival()]))
+
+
+async def test_읽은_뒤_이력이_한_번_늘었으면_다시_읽어_덧붙이고_다시_묻지_않습니다() -> None:
+    """다른 흐름이 먼저 덧붙여도 판정을 버리지 않습니다. 버리면 같은 도착을 다음 흐름이 또 묻습니다."""
+
+    class _RacedOnce(FakeRelationLedger):
+        async def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
+            loaded = await super().load_events(note_id)
+            if not self.events:
+                other = RelationEdge("other", "decision", "SUPPORTS")
+                self.events.append(
+                    RelationEvent(RelationEventType.ASSERTED, other, Actor.AI, 1, 1, "race")
+                )
+            return loaded
+
+    arrivals = FakeLiveProgressRepository()
+    await _run(_RacedOnce(), _Judge({"SUPPORTS": [1]}), _cycle([_arrival()]), arrivals)
+    assert await arrivals.load_judged_propositions(_NOTE) == frozenset({"insight"})
+
+
+async def test_충돌_뒤_다시_읽은_이력에_같은_반응이_있으면_다시_쓰지_않습니다() -> None:
+    """다른 흐름이 같은 끝점 변화에 먼저 반응했으면, 재시도는 그 반응을 한 번 더 덧붙이지 않습니다."""
+    asserted = RelationEvent(RelationEventType.ASSERTED, _SUPPORTS, Actor.AI, 1, 1, "u0")
+    flagged = RelationEvent(RelationEventType.FLAGGED, _SUPPORTS, Actor.AI, 1, 1, "CORRECT")
+
+    class _ReactedOnce(FakeRelationLedger):
+        async def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
+            loaded = await super().load_events(note_id)
+            if flagged not in self.events:
+                self.events.append(flagged)
+            return loaded
+
+    ledger = _ReactedOnce([asserted])
+    cycle = _cycle(changes=[ObservedChange("decision", EndpointChange.CORRECT)])
+    await _run(ledger, _Judge({}), cycle)
+    assert ledger.events == [asserted, flagged]
 
 
 def test_판이_빠진_명제가_있으면_cycle을_만들_수_없습니다() -> None:

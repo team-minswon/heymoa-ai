@@ -1,6 +1,6 @@
 # 진행 행과 시도 로그를 같은 트랜잭션 규칙으로 함께 고치는 저장소라 250줄을 넘어도 한 파일에 둡니다.
 from collections.abc import Callable, Mapping, Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
 from sqlalchemy import (
@@ -23,7 +23,7 @@ from heymoa.application.dto.live.dispatch import Attempt, LiveNoteState, LivePro
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.live.indexing import LiveIndexProgress, UnindexedNote
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
-from heymoa.application.interfaces.relations import RelationArrivals, UnjudgedNote
+from heymoa.application.interfaces.relations import RelationArrivals, RelationLeases, UnjudgedNote
 from heymoa.domain.value_objects.live_dispatch import (
     UNDELIVERED_FAILURES,
     AttemptStatus,
@@ -53,7 +53,9 @@ _OPEN = LiveContextAttemptRecord.status == AttemptStatus.STARTED.value
 _ATTEMPTS = cast(Table, LiveContextAttemptRecord.__table__)
 
 
-class PgLiveProgressRepository(LiveProgressRepository, LiveIndexProgress, RelationArrivals):
+class PgLiveProgressRepository(
+    LiveProgressRepository, LiveIndexProgress, RelationArrivals, RelationLeases
+):
     def __init__(
         self,
         session_factory: async_sessionmaker[AsyncSession],
@@ -211,6 +213,7 @@ class PgLiveProgressRepository(LiveProgressRepository, LiveIndexProgress, Relati
             .where(
                 progress.lane_status == LaneStatus.ACTIVE.value,
                 progress.watermark_sequence > 0,
+                progress.boundary_sequence.is_(None),
                 index.status == ProposalStatus.OPEN.value,
                 index.candidate_id != all_(progress.relation_judged),
             )
@@ -238,6 +241,35 @@ class PgLiveProgressRepository(LiveProgressRepository, LiveIndexProgress, Relati
         )
         async with self._session_factory() as session, session.begin():
             await session.execute(ensure_progress_statement(note_id))
+            await session.execute(statement)
+
+    async def take_relation_lease(self, note_id: Tsid, owner: Tsid, seconds: float) -> bool:
+        progress = LiveContextProgressRecord
+        expires_at = progress.relation_lease_expires_at
+        statement = (
+            update(progress)
+            .where(
+                progress.note_id == str(note_id),
+                or_(expires_at.is_(None), expires_at <= func.now()),
+            )
+            .values(
+                relation_lease_owner=str(owner),
+                relation_lease_expires_at=func.now() + timedelta(seconds=seconds),
+            )
+            .returning(progress.note_id)
+        )
+        async with self._session_factory() as session, session.begin():
+            await session.execute(ensure_progress_statement(note_id))
+            return await session.scalar(statement) is not None
+
+    async def release_relation_lease(self, note_id: Tsid, owner: Tsid) -> None:
+        progress = LiveContextProgressRecord
+        statement = (
+            update(progress)
+            .where(progress.note_id == str(note_id), progress.relation_lease_owner == str(owner))
+            .values(relation_lease_owner=None, relation_lease_expires_at=None)
+        )
+        async with self._session_factory() as session, session.begin():
             await session.execute(statement)
 
     async def find_waiting(self, note_id: Tsid, now: datetime) -> tuple[Attempt, ...]:
