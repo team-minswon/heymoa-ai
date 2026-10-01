@@ -1,12 +1,13 @@
 """전사 도구 둘. 운영 전사 색인(의미·표면 두 축)을 질의 여럿으로 찾아 조각마다 후보 줄 하나를 돌려주고
-(`transcripts_search`), 고른 줄의 시각으로 그 앞뒤 전사를 엽니다(`transcript_open`).
+(`transcripts_search`), 고른 줄의 시각에서 한 걸음 엽니다(`transcript_hop`).
 
 찾기는 작게, 읽기는 골라서 합니다. 후보 줄은 짧아 한 결과에 많이 실리고, 앞뒤 맥락은 고른 것만 엽니다.
+한 걸음은 앞뒤 줄과 같은 회의에서 찾는 것과 가까운 상위 줄만 실어, 전사를 통째로 읽지 않고 다음 시각을 고르게 합니다.
 """
 
 import asyncio
 import logging
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from langchain.tools import ToolRuntime, tool
@@ -26,7 +27,7 @@ from heymoa.application.services.chat_references import ChatReferences
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.passages import fuse_hits, open_windows, pick_lines
 from heymoa.application.services.scoped_search import search_scope_first
-from heymoa.domain.exceptions import ContextUnavailableError
+from heymoa.domain.exceptions import ContextUnavailableError, DomainError
 from heymoa.domain.value_objects.search import NoteScope
 from heymoa.infrastructure.observability.retrieval import record_channels
 from heymoa.infrastructure.rendering import transcripts
@@ -34,16 +35,17 @@ from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
 from heymoa.infrastructure.tools.search_args import (
-    MAX_QUERIES,
     gather_queries,
     to_note_ids,
     to_queries,
 )
 from heymoa.infrastructure.tools.spec import ToolSpec, to_one_line
 
-__all__ = ["build_transcript_open", "tool_specs"]
+__all__ = ["HOP", "build_transcript_hop", "tool_specs"]
 
 logger = logging.getLogger(__name__)
+
+HOP = "transcript_hop"
 
 NO_QUERY = "찾을 말을 queries 에 하나 이상 넣어 다시 부릅니다."
 UNKNOWN_NOTES = (
@@ -57,11 +59,13 @@ NOTES_UNAVAILABLE = "회의록 목록을 지금 읽지 못했습니다. 한 번 
 NOTE_UNAVAILABLE = (
     "이 회의의 전사를 지금 읽지 못했습니다. 한 번 더 부르거나, 확인하지 못했다고 밝힙니다."
 )
-NO_TIME = 'at 에 연 시각을 `분:초` 로 넣어 다시 부릅니다. 검색 결과나 명제 이력 줄의 시각입니다. 예: at=["41:20"]'
+NO_TIME = 'at 에 출발 시각을 `분:초` 로 넣어 다시 부릅니다. 검색 결과나 명제 이력 줄의 시각입니다. 예: at="41:20"'
 NO_TRANSCRIPT = "이 회의는 전사가 아직 없습니다."
 OUT_OF_RANGE = "{stamps} 시각은 이 회의 전사({first}~{last})에 없어 열지 못했습니다."
-MAX_OPEN_LINES = 30
-"""한 번에 여는 앞뒤 줄 수의 상한입니다. 결과 글자 상한이 어차피 자르므로, 구간 하나가 상한을 다 쓰지 않게 막습니다."""
+NEAR_HEAD = "### 찾는 것과 가까운 줄 (가까운 순)"
+NEAR_UNAVAILABLE = (
+    "같은 회의에서 가까운 줄은 검색이 답하지 않아 싣지 못했습니다. 앞뒤 줄만 실었습니다."
+)
 NOT_INDEXED = (
     "{labels} 회의는 전사 색인이 아직 없어 찾지 못했습니다. 그 회의에 그런 말이 없다는 뜻이 아닙니다. "
     "확인하지 못했다고 밝히거나 meeting_summary 로 분석을 읽습니다."
@@ -189,29 +193,30 @@ async def _read_note(context: AgentContext, note_id: str) -> NoteSnapshot | None
         return None
 
 
-def build_transcript_open(limits: RenderingLimits) -> BaseTool:
-    @tool("transcript_open", response_format="content_and_artifact")
-    async def transcript_open(
-        note: str,
-        at: list[str],
-        runtime: ToolRuntime[AgentContext],
-        lines: int | None = None,
+def build_transcript_hop(search: TranscriptSearch, limits: RenderingLimits) -> BaseTool:
+    near_budget = LineBudget(
+        limits.hop_neighbors, limits.found_line_chars, limits.tool_result_chars
+    )
+
+    @tool(HOP, response_format="content_and_artifact")
+    async def transcript_hop(
+        note: str, at: str, looking_for: str, runtime: ToolRuntime[AgentContext]
     ) -> tuple[str, ToolResult]:
-        """회의 하나의 전사에서 그 시각에 말하던 줄과 앞뒤 줄을 엽니다.
+        """회의 하나의 전사에서 한 걸음 엽니다. 그 시각 앞뒤 줄과, 같은 회의에서 찾는 것과 가까운 줄을 함께 돌려줍니다.
 
         언제 부르나: transcripts_search 의 후보 줄이나 명제 이력에서 고른 줄의 앞뒤 맥락, 잘린 줄의 전문,
-        누가 그 말을 받았거나 뒤집었는지를 볼 때입니다. 서로 기다리지 않는 열기는 한 응답에 함께 부릅니다.
+        누가 그 말을 받았거나 뒤집었는지를 볼 때입니다. 결과의 가까운 줄에서 다음에 디딜 시각을 골라 다시 부릅니다.
 
         인자:
         - note: 회의록 번호. 예: note="N1"
-        - at: 열 시각 1~3개. 후보 줄 `[N1 83:00]` 의 `83:00` 입니다. 예: at=["83:00", "91:10"]
-        - lines: 앞뒤로 여는 줄 수. 비우면 기본값입니다. 예: lines=10
+        - at: 출발 시각 하나. 후보 줄 `[N1 83:00]` 의 `83:00` 입니다. 예: at="83:00"
+        - looking_for: 이 걸음에서 찾는 것 한 줄. 같은 회의에서 이 말과 가까운 줄을 붙입니다. 예: "제출일을 바꾼 이유"
 
-        결과 읽기: 회의 머리 아래 `[분:초] 화자: 말` 줄이 시간순으로 옵니다. 떨어진 구간 사이에는 `…`
-        줄이 섭니다. 전사에 없는 시각은 안내로 알립니다.
+        결과 읽기: 회의 머리 아래 출발 시각 앞뒤 `[분:초] 화자: 말` 줄이 시간순으로 오고, 그 뒤
+        「찾는 것과 가까운 줄」이 가까운 순서로 옵니다. 전사에 없는 시각은 안내로 알립니다.
         """
-        seconds = _to_seconds(at)
-        if not seconds:
+        second = transcripts.parse_stamp(str(at))
+        if second is None:
             return failed_with(NO_TIME)
         context = runtime.context
         note_id = context.references.notes.item_at(note)
@@ -229,24 +234,48 @@ def build_transcript_open(limits: RenderingLimits) -> BaseTool:
             return failed_with(NOTE_UNAVAILABLE)
         if not snapshot.lines:
             return failed_with(NO_TRANSCRIPT)
-        around = (
-            limits.transcript_open_lines if lines is None else min(max(lines, 0), MAX_OPEN_LINES)
-        )
-        windows, missing = open_windows(snapshot.lines, seconds, around)
+        windows, missing = open_windows(snapshot.lines, [second], limits.hop_window_lines)
+        if missing:
+            return failed_with(_out_of_range(missing, snapshot))
         context.read_notes[note_id] = snapshot.title
-        notice = _out_of_range(missing, snapshot) if missing else ""
-        if not windows:
-            return failed_with(notice)
+        near, notice = await _near_lines(
+            search, context, snapshot, windows[0], looking_for, near_budget
+        )
         head = _note_head(next(each for each in allowed.notes if each.note_id == note_id), context)
-        return succeeded_with(transcripts.opened(head, windows), found=len(windows), notice=notice)
+        text = transcripts.opened(head, windows)
+        if near:
+            text += f"\n\n{transcripts.opened(NEAR_HEAD, [near])}"
+        return succeeded_with(text, found=len(near), notice=notice)
 
-    return transcript_open
+    return transcript_hop
 
 
-def _to_seconds(at: list[str]) -> list[int]:
-    """읽히는 시각만 앞에서 `MAX_QUERIES` 개까지 초로 둡니다. 도구 설명이 「1~3개」를 약속합니다."""
-    parsed = (transcripts.parse_stamp(str(value)) for value in at)
-    return [each for each in parsed if each is not None][:MAX_QUERIES]
+async def _near_lines(
+    search: TranscriptSearch,
+    context: AgentContext,
+    snapshot: NoteSnapshot,
+    window: Sequence[SpokenLine],
+    looking_for: str,
+    budget: LineBudget,
+) -> tuple[list[SpokenLine], str]:
+    """그 회의 안에서 찾는 것과 가까운 줄을 검색 순서로, 출발 앞뒤 구간 밖의 것만 `budget.hits` 개까지 고릅니다.
+
+    검색이 내려가도 앞뒤 구간은 이미 열었으니 한 걸음을 버리지 않고 못 찾았다고만 알립니다.
+    """
+    query = " ".join(looking_for.split())
+    if not query:
+        return [], ""
+    scope = NoteScope(context.turn.workspace_id, (snapshot.note_id,))
+    try:
+        hits = await search.find_similar(scope, query, budget.hits + len(window))
+    except DomainError as error:
+        logger.debug(
+            "가까운 줄을 찾지 못했습니다: code=%s %s", type(error).__name__, failure_where(error)
+        )
+        return [], NEAR_UNAVAILABLE
+    (picked,), _ = pick_lines([(snapshot.lines, [each.hit for each in hits])], [query], budget)
+    first, last = window[0].start_ms, window[-1].start_ms
+    return [line for line in picked if not first <= line.start_ms <= last][: budget.hits], ""
 
 
 def _out_of_range(missing: list[int], snapshot: NoteSnapshot) -> str:
@@ -262,14 +291,13 @@ def _note_head(brief: NoteBrief, context: AgentContext) -> str:
     return f"### [{context.references.notes.label_of(brief.note_id)}] {brief.title}{date}"
 
 
-def summarize_open(args: Mapping[str, Any]) -> str:
-    """연 시각을 말합니다. 시제는 안 씁니다. 어느 회의인지는 칩이 말합니다."""
-    at = args.get("at")
-    stamps = [str(each) for each in at] if isinstance(at, list) else []
-    return f"전사 열기 · {' / '.join(stamps)}" if stamps else "전사 열기"
+def summarize_hop(args: Mapping[str, Any]) -> str:
+    """출발 시각을 말합니다. 시제는 안 씁니다. 어느 회의인지는 칩이 말합니다."""
+    at = to_one_line(args.get("at"))
+    return f"전사 한 걸음 · {at}" if at else "전사 한 걸음"
 
 
-def target_open(args: Mapping[str, Any], references: ChatReferences) -> ToolTarget | None:
+def target_hop(args: Mapping[str, Any], references: ChatReferences) -> ToolTarget | None:
     note_id = references.notes.item_at(args.get("note"))
     return ToolTarget(kind="note", id=note_id) if note_id else None
 
@@ -291,8 +319,8 @@ def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
     def build(deps: ToolDeps) -> BaseTool:
         return build_transcripts_search(deps, limits)
 
-    def build_open(deps: ToolDeps) -> BaseTool:
-        return build_transcript_open(limits)
+    def build_hop(deps: ToolDeps) -> BaseTool:
+        return build_transcript_hop(deps.search, limits)
 
     return (
         ToolSpec(
@@ -306,13 +334,13 @@ def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
             target=target_search,
         ),
         ToolSpec(
-            name="transcript.open",
-            bundle="transcript.open",
+            name="transcript.hop",
+            bundle="transcript.hop",
             kind="read",
             credential=None,
-            build=build_open,
+            build=build_hop,
             max_chars=limits.tool_result_chars,
-            summarize=summarize_open,
-            target=target_open,
+            summarize=summarize_hop,
+            target=target_hop,
         ),
     )
