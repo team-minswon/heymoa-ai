@@ -5,7 +5,7 @@ import time
 from typing import TYPE_CHECKING
 
 from heymoa.application.services.failure_sites import failure_where
-from heymoa.infrastructure.observability.metrics.names import MODEL, NONE, SEQUENCE_LIMIT
+from heymoa.infrastructure.observability.metrics.names import MODEL, NONE, REPAIR, SEQUENCE_LIMIT
 from heymoa.infrastructure.observability.metrics.units import ms
 
 if TYPE_CHECKING:
@@ -43,6 +43,7 @@ def _emit(metrics: TurnMetrics) -> None:
         " unreadable_usage_calls=%d provider_request_ids=%s"
         " events=%d tools=%d tool_batches=%d"
         " tool_seq=%s tool_repeats=%d refusals=%d claims=%d uncited_claims=%d unknown_marks=%d"
+        " repairs=%d repairs_passed=%d repair_prefill_tokens=%d repair_output_tokens=%d"
         " outcome=%s",
         metrics.feature,
         metrics.run_key,
@@ -74,6 +75,10 @@ def _emit(metrics: TurnMetrics) -> None:
         metrics.claims,
         metrics.uncited_claims,
         metrics.unknown_marks,
+        metrics.repairs,
+        metrics.repairs_passed,
+        metrics.repair_prefill_tokens,
+        metrics.repair_output_tokens,
         metrics.outcome,
     )
     _score(metrics, total)
@@ -169,6 +174,11 @@ def _scores(metrics: TurnMetrics, total: float) -> list[tuple[str, float]]:
         scores.append(("cache_write_ratio", metrics.cache_write_tokens / metrics.prefill_tokens))
     if metrics.claims:
         scores.append(("uncited_ratio", metrics.uncited_claims / metrics.claims))
+    if metrics.repairs:
+        # 꺼 둔 배포의 턴이 0 으로 분포를 누르지 않게 고쳐 쓴 턴에만 남깁니다.
+        scores.append(("repairs", float(metrics.repairs)))
+        scores.append(("repairs_passed", float(metrics.repairs_passed)))
+        scores.append(("repair_seconds", metrics.stages.get(REPAIR, 0.0)))
     if metrics.items:
         scores.append(("evidence_per_item", metrics.evidence / metrics.items))
     if metrics.saturated_sections:

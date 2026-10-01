@@ -144,6 +144,17 @@ class TurnMetrics:
     세기만 합니다.
     """
 
+    repairs: int = 0
+    repairs_passed: int = 0
+    """인용 실패로 답을 고쳐 쓰게 한 수와, 고친 답이 관문을 넘은 수입니다(`orchestrator/repair.py`).
+
+    둘의 차이가 고쳐도 안 된 답입니다. 시간이 넘었거나 호출이 실패해 처음 답을 낸 것도 여기 듭니다.
+    """
+
+    repair_prefill_tokens: int = 0
+    repair_output_tokens: int = 0
+    """고쳐 쓴 호출이 쓴 토큰입니다. 합계(`prefill_tokens`·`output_tokens`)에도 들어 있습니다."""
+
     approval_wait: float = 0.0
     approval_since: float | None = None
     closed_awaiting: bool = False
@@ -255,6 +266,23 @@ class TurnMetrics:
         self.claims = claims
         self.uncited_claims = uncited
         self.unknown_marks = unknown
+
+    def count_repair(self) -> None:
+        """답 하나를 고쳐 쓰게 했습니다."""
+        self.repairs += 1
+
+    def count_repair_passed(self) -> None:
+        """고친 답이 인용 관문을 넘었습니다."""
+        self.repairs_passed += 1
+
+    def record_repair_usage(
+        self, usage: Mapping[str, Any] | None, provider_request_id: str | None = None
+    ) -> None:
+        """고쳐 쓴 호출의 사용량입니다. 턴 합계에 더하고 고쳐 쓰기 몫으로도 따로 둡니다."""
+        self.record_usage(usage, provider_request_id)
+        counted = normalize(usage)
+        self.repair_prefill_tokens += counted.input_tokens
+        self.repair_output_tokens += counted.output_tokens
 
     def approval_requested(self) -> None:
         """사용자에게 승인을 물은 시각입니다. 이미 기다리는 중이면 그대로 둡니다."""

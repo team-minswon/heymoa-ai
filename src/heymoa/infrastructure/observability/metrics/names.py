@@ -8,6 +8,7 @@ __all__ = [
     "MODEL",
     "NONE",
     "OK",
+    "REPAIR",
     "SEQUENCE_LIMIT",
     "TOOL",
 ]
@@ -24,6 +25,7 @@ ABORTED = "aborted"
 CONTEXT_FETCH = "context_fetch"
 ASSEMBLE = "assemble"
 MODEL = "model"
+REPAIR = "repair"
 TOOL = "tool"
 """단계 이름이 로그 필드 이름이 됩니다. `context_fetch`는 `context_fetch_ms`로 나갑니다.
 
