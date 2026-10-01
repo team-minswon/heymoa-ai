@@ -5,7 +5,13 @@ from collections.abc import Awaitable, Callable
 import anyio
 import pytest
 
-from heymoa.application.services.meeting_units import Unit, UnitFailure, run_units
+from heymoa.application.policies.meeting_analysis import MeetingInputTooLargeError
+from heymoa.application.services.meeting_units import (
+    ReferenceRangeError,
+    Unit,
+    UnitFailure,
+    run_units,
+)
 
 
 def returning(value: str, seconds: float = 0) -> Callable[[], Awaitable[str]]:
@@ -63,7 +69,9 @@ async def test_시간을_넘긴_단위는_대체_값과_시간_초과_사유를_
 @pytest.mark.parametrize(
     ("error", "failure"),
     [
-        (ValueError("범위 밖 번호"), UnitFailure.INVALID_OUTPUT),
+        (ValueError("스키마 위반"), UnitFailure.INVALID_OUTPUT),
+        (ReferenceRangeError("범위 밖 번호"), UnitFailure.REFERENCE_OUT_OF_RANGE),
+        (MeetingInputTooLargeError(), UnitFailure.INPUT_TOO_LARGE),
         (RuntimeError("연결 실패"), UnitFailure.FAILED),
     ],
 )

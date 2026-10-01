@@ -10,18 +10,25 @@ from enum import StrEnum
 
 import anyio
 
+from heymoa.application.policies.meeting_analysis import MeetingInputTooLargeError
 from heymoa.application.services.task_groups import unwrap_error
 
-__all__ = ["Unit", "UnitFailure", "UnitOutcome", "run_units"]
+__all__ = ["ReferenceRangeError", "Unit", "UnitFailure", "UnitOutcome", "run_units"]
+
+
+class ReferenceRangeError(ValueError):
+    """모델 출력이 그 호출 입력에 없는 명제 번호를 가리킵니다."""
 
 
 # 아래 세 타입은 `run_units` 의 입출력 모양이라 함께 둡니다.
 class UnitFailure(StrEnum):
-    """단위가 대체 값으로 채워진 사유입니다. 회의 영역 실패와 같은 어휘를 씁니다."""
+    """단위가 대체 값으로 채워진 사유입니다. 회의 영역 실패에 있는 어휘는 그대로 씁니다."""
 
     TIMEOUT = "GENERATION_TIMEOUT"
+    INPUT_TOO_LARGE = "INPUT_TOO_LARGE"
     INVALID_OUTPUT = "INVALID_OUTPUT"
-    """출력이 스키마나 참조 범위를 어겼습니다."""
+    """구조화 출력이 스키마를 어겼거나 읽히지 않았습니다."""
+    REFERENCE_OUT_OF_RANGE = "REFERENCE_OUT_OF_RANGE"
     FAILED = "GENERATION_FAILED"
 
 
@@ -44,6 +51,10 @@ class UnitOutcome[T]:
             return None
         if isinstance(self.error, TimeoutError):
             return UnitFailure.TIMEOUT
+        if isinstance(self.error, MeetingInputTooLargeError):
+            return UnitFailure.INPUT_TOO_LARGE
+        if isinstance(self.error, ReferenceRangeError):
+            return UnitFailure.REFERENCE_OUT_OF_RANGE
         if isinstance(self.error, ValueError):
             return UnitFailure.INVALID_OUTPUT
         return UnitFailure.FAILED
