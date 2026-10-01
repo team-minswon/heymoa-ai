@@ -36,6 +36,7 @@ ANSWER_RULES = frozenset({RECALL, FALSE_ABSENCE, FALSE_PRESENCE})
 _UNKNOWN_SIGNALS = (
     "없습니다",
     "없어요",
+    "없었습니다",
     "않았습니다",
     "않습니다",
     "언급되지",
