@@ -79,13 +79,14 @@ profiles:
   # 되돌리는 신호는 **범위 유무로 지시가 실제로 달라져야 할 때**입니다. 그때 `when:`과
   # 선택 기구를 되살립니다. 지금은 한 프롬프트가 둘 다 덮습니다.
   #
-  # gpt-6-luna/low: 가장 흔한 턴이 가장 싸야 합니다. 5.6 보다 입력 단가 절반·출력 58% 낮음. 되돌리는 신호는 eval의 근거 인용
-  # 규칙입니다 — 답이 범위 밖으로 나가기 시작하면 여기부터 올립니다.
+  # gpt-6-luna/medium: 6-luna low 는 5.6 low 보다 거짓 부재(정답이 있는데 「없다」)가 많았고(17 턴 중 3 대 14),
+  # medium 은 5.6 low 와 같은 수준에 비용은 절반 안팎이라 medium 입니다(2026-10-01 합본 201 두 회차).
+  # 되돌리는 신호는 턴 지연 꼬리가 목표(p95 15초)를 넘을 때이고, 그때 low 로 내립니다.
   # auto: 범위가 scoped 상한 안이면 통째로, 넘으면 색인 + 도구입니다. 짧은 회의는 scoped 와
   # 같고 긴 회의만 색인으로 갑니다. 되돌리는 신호는 긴 회의 셋에서 색인이 답을 놓칠 때입니다.
   chat:
     context: auto
-    orchestrator: { model: openai/gpt-6-luna, effort: low, prompt: chat/scoped }
+    orchestrator: { model: openai/gpt-6-luna, effort: medium, prompt: chat/scoped }
     tools: [notes.read, transcripts.search, project.knowledge, proposal.open]
     providers: [linear, github]
     # 인용 실패(번호표에 없는 번호, 문턱을 주면 표식 없는 줄의 비율)가 난 답을 한 번 고쳐 쓰게 합니다.
