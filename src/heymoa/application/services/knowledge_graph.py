@@ -94,6 +94,7 @@ class _TraversalProgress:
         self._level_started = False
         self._clipped = False
         self._rejection: KnowledgeReadError | None = None
+        self._unconfirmed: set[ApprovedReference] = set()
         self._reads = 0
         self._visited: set[ApprovedReference] = set()
         self._items: dict[ApprovedReference, ApprovedItem] = {}
@@ -119,8 +120,10 @@ class _TraversalProgress:
             raise KnowledgeReadError(KnowledgeReadFailure.CONFLICT)
         self._reads += 1
         self._level_started = True
-        self._rejection = None
         chunk = self._chunks.pop(0)
+        self._unconfirmed.difference_update(chunk)
+        if not self._unconfirmed:
+            self._rejection = None
         for item in expansion.endpoints:
             _require_same(self._items.setdefault(item.reference, item), item)
             if item.reference not in self._visited and item.reference not in self._level:
@@ -138,12 +141,14 @@ class _TraversalProgress:
         서버는 예산 초과를 다른 형식 오류와 같은 `BAD_REQUEST` 로 답해서 둘을 가를 수 없습니다.
         항목 하나짜리 조각까지 거절되면 예산 탓이 아니므로 그대로 올립니다. 거절 뒤 읽기가 하나도
         받아들여지기 전에 다른 상한에 닿아도 이 거절을 올립니다 — 형식 오류일 수 있는 거절을
-        부분 결과로 덮지 않습니다.
+        부분 결과로 덮지 않습니다. 거절된 조각의 항목이 전부 다시 읽힐 때까지 거절을 들고 있습니다.
+        반쪽 하나만 받아들여져도 나머지 반쪽에 형식 오류가 남아 있을 수 있습니다.
         """
         chunk = self._chunks[0]
         if error.code is not KnowledgeReadFailure.INVALID_REQUEST or len(chunk) == 1:
             raise error
         self._rejection = error
+        self._unconfirmed.update(chunk)
         self._reads += 1
         self._chunks.pop(0)
         self._requeue_narrower(chunk)

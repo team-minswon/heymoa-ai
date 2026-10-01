@@ -64,6 +64,8 @@ class FakeKnowledgeGraph:
     version_after_reads: int | None = None
     """이만큼 읽은 뒤 승인 버전이 바뀝니다. 페이지 사이의 승인 버전 변경 사례입니다."""
     max_frontier: int | None = None
+    rejected: frozenset[ApprovedReference] = frozenset()
+    """이 항목이 든 조각은 형식 오류처럼 거절합니다."""
     """서버 설정의 frontier 상한입니다. 넘으면 서버처럼 400 `BAD_REQUEST` 로 거절합니다."""
 
     async def expand_frontier(
@@ -71,6 +73,8 @@ class FakeKnowledgeGraph:
     ) -> FrontierExpansion:
         self.queries.append(query)
         if self.max_frontier is not None and len(query.frontier) > self.max_frontier:
+            raise KnowledgeReadError(KnowledgeReadFailure.INVALID_REQUEST)
+        if self.rejected & set(query.frontier):
             raise KnowledgeReadError(KnowledgeReadFailure.INVALID_REQUEST)
         if query.project_id != PROJECT:
             raise KnowledgeReadError(KnowledgeReadFailure.ACCESS_DENIED)
