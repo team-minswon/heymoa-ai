@@ -1,0 +1,59 @@
+<title>APP-821 트레이스 양</title>
+<style>
+:root {
+  --bg: #f6f7f5; --fg: #1d2420; --muted: #5d6862; --line: #d5dbd6; --accent: #2f6f5a; --bad: #a3402e; --box: #ffffff;
+  --sans: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #151a17; --fg: #e3e9e5; --muted: #9aa69f; --line: #2c3530; --accent: #7cc3a8; --bad: #e08a78; --box: #1c2320; color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #151a17; --fg: #e3e9e5; --muted: #9aa69f; --line: #2c3530; --accent: #7cc3a8; --bad: #e08a78; --box: #1c2320; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: 15px/1.65 var(--sans); padding-inline: 16px; padding-block: 32px; margin: 0; }
+main { max-width: 46rem; margin: 0 auto; display: grid; gap: 28px; }
+h1 { font-size: 1.45rem; line-height: 1.3; margin: 0; text-wrap: balance; }
+h2 { font-size: .8rem; letter-spacing: .08em; color: var(--muted); margin: 0 0 8px; }
+p { margin: 0 0 8px; }
+ul { margin: 0; padding-left: 1.2em; }
+.key { font: 600 .8rem var(--mono); color: var(--accent); }
+.bad { color: var(--bad); }
+.muted { color: var(--muted); font-size: .9em; }
+code { font-family: var(--mono); font-size: .88em; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .92em; }
+th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+td.n { font-family: var(--mono); text-align: right; white-space: nowrap; }
+svg { width: 100%; height: auto; display: block; }
+svg text { font: 13px var(--sans); fill: var(--fg); }
+svg .node { fill: var(--box); stroke: var(--line); stroke-width: 1.5; }
+svg .hot { fill: var(--box); stroke: var(--accent); stroke-width: 2; }
+svg .edge { stroke: var(--muted); stroke-width: 1.5; fill: none; marker-end: url(#arr); }
+svg .warn { stroke: var(--bad); stroke-dasharray: 4 3; }
+svg .lab { font-size: 11.5px; fill: var(--muted); }
+svg .badt { fill: var(--bad); font-size: 11.5px; }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<main>
+<main>
+  <header>
+    <div class="key">APP-821 · heymoa-ai · #225 · deploy/ecs/task-definition.json</div>
+    <h1>운영 트레이스의 대부분이던 DB 스팬을 꺼, 부하가 몰려도 전송 한도(429)에 걸리지 않게 했습니다</h1>
+  </header>
+  <section>
+    <h2>15분 동안 나간 스팬</h2>
+    <svg viewBox="0 0 720 130" role="img" aria-label="부하 시 스팬 31316개 중 DB 63퍼센트, 유휴 시 5094개 중 DB 98퍼센트">
+      <text x="10" y="35">10-01 16:40 부하</text>
+      <rect x="200" y="20" width="317" height="22" fill="var(--bad)"/><rect x="517" y="20" width="186" height="22" fill="var(--line)"/>
+      <text class="lab" x="200" y="60">DB 19,800 (63%) · 나머지 11,516 — 이 15분에 429 약 40번</text>
+      <text x="10" y="95">10-01 23:50 유휴</text>
+      <rect x="200" y="80" width="50" height="22" fill="var(--bad)"/><rect x="250" y="80" width="1" height="22" fill="var(--line)"/>
+      <text class="lab" x="260" y="96">DB 4,994 / 5,094 (98%)</text>
+    </svg>
+    <p class="muted">막대는 같은 축입니다. 폴링 tick 마다 <code>connect</code>·<code>SELECT</code> 스팬이 두 개씩 나갑니다.</p>
+  </section>
+  <section>
+    <h2>바꾼 것</h2>
+    <p><code>OTEL_PYTHON_DISABLED_INSTRUMENTATIONS</code> 를 <code>psycopg</code> 에서 <code>psycopg,sqlalchemy</code> 로 바꿨습니다. 앞서 #209(APP-812)가 폴링 HTTP 스팬 제외·Langfuse 스팬 분리·압축을 넣었고, 이것이 남은 몫입니다. DB 지연은 연결 풀 지표와 단계별 <code>stage.duration</code> 이 봅니다.</p>
+    <p>배포 뒤 Loki 에서 429 0건, Tempo 에서 분석·분류 스팬이 그대로 남는지 확인합니다.</p>
+  </section>
+</main>
