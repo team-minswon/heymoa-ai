@@ -5,8 +5,7 @@
 
 실행기(`tests.load.run`)가 부릅니다. 초마다 `proc<i>.csv` 에 풀·tick 수를, cycle 마다
 `proc<i>-cycles.jsonl` 에 한 줄을, 끝나면 `proc<i>-db.json` 에 쿼리 자리별 DB 시간과 풀 대기를 씁니다.
-`--relations` 는 `LIVE_RELATIONS_ENABLED=true` 조립과 같습니다 — 관계 흐름을 세우고 게이트를
-`gate_with_relations` 로 고릅니다. 색인 작업(`live_index`)도 같은 조립으로 같이 돕니다.
+`--relations` 는 `LIVE_RELATIONS_ENABLED=true` 조립과 같습니다 — 관계 흐름을 세웁니다. 색인 작업(`live_index`)도 같은 조립으로 같이 돕니다.
 관측 자리들은 이 실행만 쓰므로 한 파일에 둡니다.
 """
 
@@ -363,8 +362,7 @@ def _service(
         judgement=policies.live.judge,
         deleted_notes=PgDeletedNotes(session_factory),
         lane=lane,
-        # `LIVE_RELATIONS_ENABLED` 로 게이트를 고르는 조립과 같습니다.
-        gate=lane.gate if events is None else lane.gate_with_relations,
+        gate=lane.gate,
         max_concurrency=lane.max_concurrency,
         context_lines=policies.live.max_context_segments,
         relations=relations,

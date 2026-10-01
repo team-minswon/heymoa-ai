@@ -245,7 +245,7 @@ lane 이 서는 자리: 인증 → `BLOCKED_AUTH`(재기동으로만 해제), �
 
 | `policies.live` | 무엇 | 기본 |
 |---|---|---|
-| `gate` · `gate_with_relations` | 배치 게이트(`token_threshold` / `time_threshold_seconds`). 조립이 `LIVE_RELATIONS_ENABLED` 로 고른다 ([ADR](../decisions/2026-09-29-live-batch-gate-without-relations.md)) | 300 / 25 · 150 / 30 |
+| `gate` | 배치 게이트(`token_threshold` / `time_threshold_seconds`). 관계 판정이 cycle 밖이라 `LIVE_RELATIONS_ENABLED` 와 무관하다 ([ADR](../decisions/2026-09-29-live-batch-gate-without-relations.md)) | 300 / 20 |
 | `poll_interval_seconds` | tick 주기 | 1 |
 | `max_concurrency` | 태스크당 동시 cycle. 게이트웨이 기준이고 DB 몫과 무관하다 | 32 |
 | `attempt_stale_seconds` | 열린 시도를 죽은 태스크의 것으로 보는 나이. 한 cycle 의 호출 마감 합(70초)보다 길게 둔다 | 180 |
@@ -255,7 +255,7 @@ lane 이 서는 자리: 인증 → `BLOCKED_AUTH`(재기동으로만 해제), �
 | `relation_timeout_seconds` · `relation_ledger_seconds` | 관계 판정 호출 하나의 상한 · 도착 모으기와 반영 한 단계의 상한 | 30 / 10 |
 | `relation_max_concurrency` · `relation_poll_seconds` · `relation_notes_per_tick` | 흐름 하나의 동시 판정 · 폴링 주기 · 폴링 한 번이 띄우는 흐름 수 | 4 / 5 / 8 |
 | `judge_enabled` | Jev 필터와 Jev 관계 판정. 회의 본문이 판정 제공자로 나간다(2026-09-29 결정). 짝 검사는 가짜 모델에 decisions 가 없어 끈다 | 켬 |
-| `LIVE_RELATIONS_ENABLED`(env) | 관계 흐름. 이력은 `RELATION_LEDGER` 의 원장에 쓰므로 서버 관계 사건 API(APP-737) 배포를 기다리지 않는다. 꺼지면 흐름을 세우지 않는다. 켜면 게이트가 `gate_with_relations` 로 바뀐다. 관계 흐름 실패·명제 수 급변 때만 끈다 | 켬 |
+| `LIVE_RELATIONS_ENABLED`(env) | 관계 흐름. 이력은 `RELATION_LEDGER` 의 원장에 쓰므로 서버 관계 사건 API(APP-737) 배포를 기다리지 않는다. 꺼지면 흐름을 세우지 않는다. 게이트는 바꾸지 않는다. 관계 흐름 실패·명제 수 급변 때만 끈다 | 켬 |
 | `RELATION_LEDGER`(env) | 관계 이력을 쓰는 자리. `database` 는 heymoa-ai DB 작업 원장, `server` 는 서버 관계 사건 API | `database` |
 
 처리 지연 목표는 p95 15 초이고 지표이지 마감이 아니다. 15 초를 넘긴 배치는 느린 것이지 잃는 것이 아니며 손실 목표는 0 이다. 배치 대기를 더한 체감 지연(`heymoa.live_context.stage.duration` 의 stage `perceived`)의 목표는 p95 30 초다([ADR](../decisions/2026-09-28-live-stream-consumption.md)).
