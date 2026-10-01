@@ -62,8 +62,10 @@ async def verify_judge(
 
     Raises:
         ValueError: 아직 채점하지 않았거나, 채점한 판정자를 알 수 없거나 그와 다른 모델로 검증하려 합니다.
-            게이트웨이를 부르는데 예산이 없습니다.
+            앵커를 만들어야 하는데 주석 모델이 판정자와 같은 계열이거나, 게이트웨이를 부르는데 예산이 없습니다.
     """
+    if anchors is None:
+        settings.require_annotators_apart_from_judge_in_use()
     if budget is None and not (settings.judge_source is JudgeSource.CODEX and anchors is not None):
         raise ValueError("게이트웨이를 부르는 검증은 예산 없이 돌지 않습니다")
     # 30줄을 넘깁니다. 중단돼도 이미 잰 결과를 finally 가 남기려면 결과가 이 함수의 지역 변수에 있어야 합니다.

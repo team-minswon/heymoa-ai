@@ -122,6 +122,10 @@ class ChatSettings(BaseModel):
     search_min_term_chars: int = Field(ge=1)
 
 
+_CODEX_FAMILY = "openai"
+"""Codex 구독은 OpenAI 모델로만 답합니다. 모델 이름에 계열 머리가 없어 따로 둡니다."""
+
+
 def _family(model: str) -> str:
     """게이트웨이 모델 이름의 `/` 앞이 계열(provider)입니다."""
     return model.split("/", 1)[0]
@@ -212,6 +216,22 @@ class BenchmarkSettings(BaseModel):
             return gateway
         codex = self.codex_judge
         return JudgeSettings(model=codex.model, timeout_seconds=codex.timeout_seconds)
+
+    def require_annotators_apart_from_judge_in_use(self) -> None:
+        """앵커 주석 모델이 실제로 쓰는 판정자와 다른 계열인지 확인합니다. Codex 판정자는 OpenAI 계열입니다.
+
+        읽을 때의 검사(`require_annotators_apart_from_judge`)는 게이트웨이 판정자만 봅니다. 출처는 명령이
+        덮을 수 있어 주석을 부르기 직전에 이것으로 다시 봅니다.
+
+        Raises:
+            ValueError: 주석 모델 하나가 쓰는 판정자와 같은 계열입니다.
+        """
+        if self.judge_source is JudgeSource.CODEX:
+            judge, family = self.codex_judge.model, _CODEX_FAMILY
+        else:
+            judge, family = self.judge.model, _family(self.judge.model)
+        if any(_family(model) == family for model in self.annotation.models):
+            raise ValueError(f"앵커 주석 모델은 판정자({judge})와 다른 계열이어야 합니다")
 
     @model_validator(mode="after")
     def require_annotators_apart_from_judge(self) -> "BenchmarkSettings":

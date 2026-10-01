@@ -222,3 +222,12 @@ def test_codex_판정자에_앵커를_주면_과금_승인_없이_검증한다(
     args = ["verify-judge", folder, "--judge-source", "codex", "--anchors", anchors]
     main(args, env=_LOCAL)
     assert seen == [None]
+
+
+def test_codex_판정자와_같은_계열의_주석_모델로는_앵커를_만들지_않는다(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """기본 설정의 주석 모델 하나가 OpenAI 라 Codex 판정자가 제 계열이 매긴 앵커를 재현하게 됩니다."""
+    args = [*_verify_args(tmp_path), "--paid", "--judge-source", "codex"]
+    code = main(args, env=_LOCAL)
+    assert (code, "앵커 주석 모델" in capsys.readouterr().out) == (2, True)
