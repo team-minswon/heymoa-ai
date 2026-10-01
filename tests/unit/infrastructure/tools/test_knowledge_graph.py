@@ -1,5 +1,6 @@
 """승인 지식 한 걸음(`project_knowledge_hop`)이 직접 관계만 읽고, 이웃을 찾는 것과 가까운 순서로 세우나."""
 
+import asyncio
 from dataclasses import replace
 from typing import Any, cast
 
@@ -241,5 +242,27 @@ async def test_최신판_조회가_함께_실패해도_도구_실패로_답합�
     text = await _hop(
         graph=graph, knowledge=_Unavailable(graph), items=["K1", "K2"], runtime=runtime
     )
+
+    assert text.startswith("UNAVAILABLE")
+
+
+class _OneFailsOtherHangs(_Knowledge):
+    """K1 은 바로 실패하고 나머지는 끝나지 않습니다. 기다리면 시험이 시간 상한에 걸립니다."""
+
+    async def read_item(self, reader: KnowledgeReader, query: KnowledgeItemRead) -> KnowledgeItem:
+        if query.item_id == START.reference.id:
+            raise KnowledgeReadError(KnowledgeReadFailure.UNAVAILABLE)
+        await asyncio.sleep(3600)
+        raise AssertionError("취소되어야 합니다")
+
+
+async def test_최신판_조회_하나가_실패하면_나머지를_기다리지_않습니다() -> None:
+    graph = replace(GRAPH, approval_version=5, queries=[])
+    runtime = _runtime((START, NEAR))
+
+    async with asyncio.timeout(2):
+        text = await _hop(
+            graph=graph, knowledge=_OneFailsOtherHangs(graph), items=["K1", "K2"], runtime=runtime
+        )
 
     assert text.startswith("UNAVAILABLE")

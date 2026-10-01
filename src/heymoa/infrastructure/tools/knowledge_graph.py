@@ -165,18 +165,19 @@ async def _traverse(
             raise
     current: list[KnowledgeItem | None] = [None] * len(request.start)
     failures: list[KnowledgeReadError] = []
-
-    async def read_current(at: int, reference: ApprovedReference) -> None:
-        try:
-            current[at] = await _current_item(
-                knowledge, context, reader, request.project_id, reference
-            )
-        except KnowledgeReadError as error:
-            failures.append(error)
-
-    # 모든 조회가 끝난 뒤에 나갑니다. 도구가 끝난 뒤까지 읽기 자리를 쥐는 조회가 남지 않습니다.
+    # 첫 실패에서 나머지 조회를 거두고 그 실패 하나로 답합니다. 읽기 자리를 쥔 채 기다리지 않습니다.
     try:
         async with anyio.create_task_group() as group:
+
+            async def read_current(at: int, reference: ApprovedReference) -> None:
+                try:
+                    current[at] = await _current_item(
+                        knowledge, context, reader, request.project_id, reference
+                    )
+                except KnowledgeReadError as error:
+                    failures.append(error)
+                    group.cancel_scope.cancel()
+
             for at, each in enumerate(request.start):
                 group.start_soon(read_current, at, each)
     except BaseExceptionGroup as grouped:
