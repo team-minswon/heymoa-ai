@@ -23,7 +23,9 @@ class LiveRelationObserver:
             "heymoa.live_context.relation_flow.duration", unit="ms"
         )
         self._skipped = self._meter.create_counter("heymoa.live_context.relation_flow.skipped")
-        """같은 회의가 돌고 있어 띄우지 않은 수입니다. 늘 높으면 판정이 적용 주기보다 느린 것입니다."""
+        """같은 회의가 돌고 있어 띄우지 않은 폴링 수입니다."""
+        self._coalesced = self._meter.create_counter("heymoa.live_context.relation_flow.coalesced")
+        """도는 동안 와서 합쳐 둔 신호 수입니다. 늘 높으면 판정이 적용 주기보다 느린 것입니다."""
         self._failures = self._meter.create_counter("heymoa.live_context.relation_flow.failure")
         self._arrivals = self._meter.create_counter("heymoa.live_context.relation_arrival")
         self._judge_failures = self._meter.create_counter(
@@ -41,6 +43,8 @@ class LiveRelationObserver:
         try:
             if report.skipped:
                 self._skipped.add(report.skipped)
+            if report.coalesced:
+                self._coalesced.add(report.coalesced)
             if report.find_error_type is not None:
                 self._fail("find", report.find_error_type, "")
             for run in report.runs:

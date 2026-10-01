@@ -140,7 +140,8 @@ server 를 먼저 배포한다. 옛 server 와 짝이면 틀린 판정은 없지
 flowchart LR
     A[적용 성공 직후 신호<br/>적용 전 스냅숏 · 원장 변경] --> F{같은 회의가<br/>이 프로세스에서 도는가}
     P[폴링 tick<br/>`relation_poll_seconds`] -->|색인에 판정 안 받은 열린 명제| L[스냅숏 다시 읽기<br/>변경 없음] --> F
-    F -->|예| S[건너뜀 · 지표만]
+    F -->|예 · 신호| M[회의별로 합쳐 둠<br/>끝나면 한 번 더] --> G
+    F -->|예 · 폴링| S[건너뜀]
     F -->|아니오| G
     subgraph G[그래프 `agent/live/relations/graph.py`]
       C[도착 모으기<br/>`build_relation_cycle` · `begin`] --> J[도착마다 판정 Send<br/>`ask` · `relation_max_concurrency`] --> R[원장 반영<br/>`finish`]
@@ -150,8 +151,10 @@ flowchart LR
 - 시작은 두 자리다. 적용 직후 cycle 의 신호(`LiveRelationService.start_relations`)와, 판정 안 받은 열린
   명제가 색인(`candidate_index`)에 남은 회의를 집는 폴링(`find_unjudged_notes`). 신호를 놓치거나 프로세스가
   죽어도 폴링이 잇는다. 끝난 회의의 남은 도착도 폴링이 잇는다 — 색인 작업이 마지막 명제를 넣으면 폴링이 본다.
-- 같은 회의가 이 프로세스에서 이미 돌면 건너뛴다. 대기열·잠금은 없다. 건너뛴 신호의 도착은 폴링이 잇지만
-  **그 신호의 끝점 변화(원장 변경)는 잃는다.** 폴링은 변경 없이 돈다.
+- 같은 회의는 이 프로세스에서 하나만 돈다. 도는 동안 온 신호는 대기열 없이 회의별로 합쳐 두고 실행이
+  끝나면 한 번 더 돌린다. 같은 명제의 변경은 마지막 것이 이기고, 앞 신호에만 있던 명제는 닫힌 것으로 남겨
+  끝점 반응에 판을 댈 수 있게 한다. 도는 동안 온 폴링은 건너뛴다. 합쳐 둔 것은 메모리에만 있어 프로세스가
+  죽으면 폴링이 도착만 잇고 **그 끝점 변화는 잃는다.** 폴링은 변경 없이 돈다.
 - 판정은 도착마다 따로 돌고 호출 하나에 `relation_timeout_seconds` 를 건다. 실패·시간 초과는 그 도착의
   관계 없음이고 재시도는 없다. 사유는 `heymoa.live_context.relation_judge_failure`{error_type} 로 센다.
 - 반영은 판정을 도착 순서대로 사건으로 옮겨 한 번에 덧붙이고, 그 뒤에 물은 도착을 `relation_judged` 에 적는다.
@@ -239,7 +242,7 @@ lane 이 서는 자리: 인증 → `BLOCKED_AUTH`(재기동으로만 해제), �
 잘린 수 · `candidate_index` 와 서버 명제 수의 차이. 자리는 `observability/live_dispatch.py`.
 
 관계 흐름은 따로 그린다(`observability/live_relations.py`) — 흐름 지연(`relation_flow.duration`{trigger,outcome}) ·
-건너뜀(`relation_flow.skipped`) · 흐름 실패(`relation_flow.failure`{stage,error_type}) · 도착의 답함·실패·넘김
+합쳐 둔 신호(`relation_flow.coalesced`) · 건너뛴 폴링(`relation_flow.skipped`) · 흐름 실패(`relation_flow.failure`{stage,error_type}) · 도착의 답함·실패·넘김
 (`relation_arrival`) · 관계 없음으로 닫은 사유(`relation_judge_failure`) · 관계 물음·잘림(`relation_question`).
 Langfuse 에는 흐름 한 번이 trace 하나(`live-relations`)로 남는다.
 

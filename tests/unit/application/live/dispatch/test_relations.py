@@ -15,7 +15,17 @@ from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.relations import RelationJudge, RelationJudgeError
 from heymoa.application.services.relations.flow import LiveRelationService
 from heymoa.application.services.relations.stage import RelationStage
+from heymoa.application.dto.live.change import Change
+from heymoa.domain.value_objects.change import Operation
 from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.relation_lifecycle import (
+    Actor,
+    RelationEdge,
+    RelationEvent,
+    RelationEventType,
+    RelationStatus,
+    fold_relation_events,
+)
 from heymoa.infrastructure.agent.live.relations.graph import LangGraphRelationFlow
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.live_progress import FakeLiveProgressRepository
@@ -54,10 +64,13 @@ def _with_arrivals() -> LiveSnapshot:
 
 
 def _relations(
-    repository: FakeLiveProgressRepository, judge: RelationJudge, runs: LiveRuns
+    repository: FakeLiveProgressRepository,
+    judge: RelationJudge,
+    runs: LiveRuns,
+    ledger: FakeRelationLedger | None = None,
 ) -> LiveRelationService:
     stage = RelationStage(
-        FakeRelationLedger(),
+        ledger or FakeRelationLedger(),
         repository,
         judge,
         load_policies().relations,
@@ -90,8 +103,8 @@ async def test_분류_시도는_관계_판정을_기다리지_않고_닫힙니�
     assert report.notes[0].attempt_status is AttemptStatus.PROCESSED
 
 
-async def test_같은_회의의_흐름이_돌고_있으면_새로_띄우지_않습니다() -> None:
-    """겹쳐 띄우면 같은 도착을 두 번 묻습니다."""
+async def test_같은_회의의_흐름이_돌고_있으면_겹쳐_돌리지_않고_합쳐_둡니다() -> None:
+    """겹쳐 띄우면 같은 도착을 두 번 묻습니다. 합쳐 둔 신호의 재실행은 이미 물은 도착을 다시 묻지 않습니다."""
     judge = _GatedJudge()
     relations = _relations(FakeLiveProgressRepository(), judge, _ScriptedRuns())
 
@@ -101,7 +114,27 @@ async def test_같은_회의의_흐름이_돌고_있으면_새로_띄우지_않�
         await relations.start_relations(_with_arrivals(), ())
         judge.release.set()
 
-    assert (judge.asked, (await relations.tick()).skipped) == (1, 1)
+    assert (judge.asked, (await relations.tick()).coalesced) == (1, 1)
+
+
+async def test_도는_동안_온_닫힘은_다음_실행에서_끝점_반응을_냅니다() -> None:
+    decision, action = _with_arrivals().proposals
+    # 출발을 결정에 두어 이력이 가로막지 않게 합니다. 실행 항목의 도착이 판정을 붙잡습니다.
+    edge = RelationEdge(decision.id.to_string(), action.id.to_string(), "IMPLEMENTS")
+    ledger = FakeRelationLedger(
+        [RelationEvent(RelationEventType.ASSERTED, edge, Actor.AI, 1, 1, "u0")]
+    )
+    judge = _GatedJudge()
+    relations = _relations(FakeLiveProgressRepository(), judge, _ScriptedRuns(), ledger)
+    retract = Change(1, Operation.RETRACT, decision, None, None, ())
+
+    async with relations.serving():
+        await relations.start_relations(_with_arrivals(), ())
+        await _until(lambda: judge.asked == 1)
+        await relations.start_relations(_with_arrivals(), (retract,))
+        judge.release.set()
+
+    assert fold_relation_events(ledger.events)[edge].status is RelationStatus.INVALID
 
 
 async def test_신호가_없어도_폴링이_판정_안_받은_명제를_잇습니다() -> None:

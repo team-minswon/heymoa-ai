@@ -160,15 +160,17 @@ class _IndexRecorder:
 
 @dataclass(slots=True)
 class _RelationRecorder:
-    """관계 흐름의 관측 자리입니다. 판정한 도착과 건너뛴 흐름, 실패를 셉니다."""
+    """관계 흐름의 관측 자리입니다. 판정한 도착과 건너뛰거나 합친 흐름, 실패를 셉니다."""
 
     runs: int = 0
     judged: int = 0
     skipped: int = 0
+    coalesced: int = 0
     failures: collections.Counter[str] = field(default_factory=collections.Counter)
 
     def report_tick(self, report: RelationTickReport) -> None:
         self.skipped += report.skipped
+        self.coalesced += report.coalesced
         for run in report.runs:
             self.runs += 1
             self.judged += 0 if run.counts is None else run.counts.judged
@@ -481,6 +483,7 @@ async def _run(args: argparse.Namespace) -> None:
             "runs": relating.runs,
             "judged": relating.judged,
             "skipped": relating.skipped,
+            "coalesced": relating.coalesced,
             "failures": dict(relating.failures),
         },
         "modelCalls": classifier.asked,
