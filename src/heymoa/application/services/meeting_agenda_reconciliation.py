@@ -1,0 +1,100 @@
+"""여러 처리 단위로 나뉜 안건의 조각 결론을 대조한 판정을 조각 해석에 반영합니다. 모델 호출은 없습니다.
+
+조각은 서로를 못 보고 해석돼 같은 대상에 다른 결론을 낼 수 있습니다. 대조가 "앞 결론이 뒤 결론으로
+바뀌었다" 고 판정하면 앞 결론을 결론에서 빼고, 바뀐 경위 문장이 있으면 그 조각의 설명에 남깁니다.
+뒤 결론이 이기는 것은 나중 발화가 최종이라는 회의의 규칙입니다. 틀린 판정 항목은 그 항목만 버립니다.
+"""
+
+from collections import Counter
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
+
+from heymoa.application.dto.meeting_analysis.agenda import (
+    ConclusionChangeDraft,
+    ReconciliationDraft,
+    ReconciliationInput,
+)
+from heymoa.application.dto.meeting_analysis.summary import SummarySentence
+from heymoa.application.services.meeting_agenda_readings import AgendaReading, display_text
+from heymoa.application.services.meeting_agendas import Agendas
+
+__all__ = [
+    "Reconciliation",
+    "apply_reconciliation",
+    "build_reconciliation_input",
+    "split_agendas",
+]
+
+
+@dataclass(frozen=True, slots=True)
+class Reconciliation:
+    pieces: tuple[AgendaReading, ...]
+    """대조를 반영한 조각 해석입니다. 받은 조각 순서 그대로입니다."""
+    changed: int
+    """결론에서 뺀 앞 결론 수입니다."""
+    dropped: int
+
+
+def split_agendas(agendas: Agendas, readings: Sequence[AgendaReading]) -> tuple[int, ...]:
+    """결론이 둘 이상의 처리 단위에서 나온 안건 순번입니다. 대조할 자리가 이 안건들뿐입니다."""
+    concluded = Counter(
+        unit.agenda
+        for unit, reading in zip(agendas.units, readings, strict=True)
+        if reading.conclusions
+    )
+    return tuple(sorted(agenda for agenda, pieces in concluded.items() if pieces > 1))
+
+
+def build_reconciliation_input(pieces: Sequence[AgendaReading]) -> ReconciliationInput:
+    return ReconciliationInput(tuple(piece.conclusions for piece in pieces))
+
+
+def apply_reconciliation(
+    draft: ReconciliationDraft, pieces: Sequence[AgendaReading]
+) -> Reconciliation:
+    """판정마다 앞 결론을 빼고 경위 문장을 그 조각 설명 끝에 붙입니다.
+
+    번호가 범위 밖이거나 앞이 뒤보다 뒤에 있거나, 이미 뺀 결론을 다시 가리킨 항목은 버리고 셉니다.
+    """
+    where = [(index, s) for index, piece in enumerate(pieces) for s in piece.conclusions]
+    removed: dict[int, SummarySentence | None] = {}
+    dropped = 0
+    for change in draft.changes:
+        if not _is_valid(change, len(where)) or change.earlier in removed:
+            dropped += 1
+            continue
+        removed[change.earlier] = _note(change, where)
+    revised = tuple(_revise(index, piece, where, removed) for index, piece in enumerate(pieces))
+    return Reconciliation(revised, len(removed), dropped)
+
+
+def _is_valid(change: ConclusionChangeDraft, count: int) -> bool:
+    return 1 <= change.earlier < change.later <= count
+
+
+def _note(
+    change: ConclusionChangeDraft, where: list[tuple[int, SummarySentence]]
+) -> SummarySentence | None:
+    """경위 문장의 근거는 앞뒤 두 결론의 명제입니다. 글이 남지 않으면 문장 없이 앞 결론만 뺍니다."""
+    text = display_text(change.note)
+    if not text:
+        return None
+    earlier, later = where[change.earlier - 1][1], where[change.later - 1][1]
+    return SummarySentence(text, tuple(dict.fromkeys((*earlier.proposals, *later.proposals))), ())
+
+
+def _revise(
+    index: int,
+    piece: AgendaReading,
+    where: list[tuple[int, SummarySentence]],
+    removed: dict[int, SummarySentence | None],
+) -> AgendaReading:
+    mine = [(n, s) for n, (owner, s) in enumerate(where, start=1) if owner == index]
+    if not any(n in removed for n, _ in mine):
+        return piece
+    notes = tuple(note for n, _ in mine if (note := removed.get(n)) is not None)
+    return replace(
+        piece,
+        description=(*piece.description, *notes),
+        conclusions=tuple(s for n, s in mine if n not in removed),
+    )

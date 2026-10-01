@@ -18,10 +18,13 @@ from heymoa.application.dto.meeting_analysis.agenda import (
     AgendaReadingDraft,
     AgendaReadingInput,
     AgendaSummary,
+    ConclusionChangeDraft,
     DecisionSynthesisDraft,
     DecisionSynthesisInput,
     DroppedItems,
     NumberedSentenceDraft,
+    ReconciliationDraft,
+    ReconciliationInput,
     UnitFailure,
 )
 from heymoa.application.dto.meeting_analysis.input import (
@@ -52,6 +55,7 @@ POLICY = AgendaSummaryPolicy(
     synthesize_with_reading=True,
     max_lead_decisions=2,
     screen_lead_candidates=True,
+    reconcile_split_conclusions=True,
 )
 
 D, T, Q = ProposalKind.DECISION, ProposalKind.ACTION_ITEM, ProposalKind.QUESTION
@@ -132,10 +136,12 @@ class Agendas:
     synthesis: DecisionSynthesisDraft | Exception = DecisionSynthesisDraft(
         "회의 제목", (says("첫 결정입니다.", 1),)
     )
+    reconciliation: ReconciliationDraft | Exception = ReconciliationDraft(())
     pause: float = 0
     slow: frozenset[int] = frozenset()
     readings: list[AgendaReadingInput] = field(default_factory=list)
     syntheses: list[DecisionSynthesisInput] = field(default_factory=list)
+    reconciliations: list[ReconciliationInput] = field(default_factory=list)
     active: int = 0
     peak: int = 0
     """해석·종합 호출이 동시에 돈 최대 수입니다."""
@@ -171,6 +177,15 @@ class Agendas:
         if isinstance(self.synthesis, Exception):
             raise self.synthesis
         return self.synthesis
+
+    async def reconcile_conclusions(
+        self, inputs: ReconciliationInput, run_id: Tsid
+    ) -> ReconciliationDraft:
+        self.reconciliations.append(inputs)
+        await self._call()
+        if isinstance(self.reconciliation, Exception):
+            raise self.reconciliation
+        return self.reconciliation
 
 
 async def summarize(
@@ -634,3 +649,128 @@ async def test_그래프_실행은_실행마다_받은_콜백으로_한_trace_�
     await summarizer.summarize_agendas(decisions(6), (), Tsid(9))
 
     assert runs.started[0] == ("summarize-meeting-agendas", True)
+
+
+def by_piece(inputs: AgendaReadingInput) -> AgendaReadingDraft:
+    """조각마다 다른 결론을 냅니다. 첫 조각은 일반 배터리, 둘째 조각은 손 발전기입니다."""
+    first = inputs.proposals[0].reference == ref(1)
+    text = "일반 배터리를 쓰기로 했습니다." if first else "손 발전기를 쓰기로 했습니다."
+    return AgendaReadingDraft("t", (says("설명입니다.", 2),), (says(text, 1),), ())
+
+
+CHANGED = ConclusionChangeDraft(1, 2, "처음에는 일반 배터리를 검토했으나 손 발전기로 바꿨습니다.")
+
+
+def sentences(summary: AgendaSummary) -> list[str]:
+    return [s.text for p in summary.result.paragraphs for s in p.sentences]
+
+
+async def test_나뉜_안건에서_뒤_조각과_다른_앞_조각의_결론은_바뀐_결정으로_옮깁니다() -> None:
+    generator = Agendas(
+        reading=by_piece, synthesis=NO_LEAD, reconciliation=ReconciliationDraft((CHANGED,))
+    )
+
+    summary = await summarize(decisions(14), generator)
+
+    assert sentences(summary) == [
+        "설명입니다.",
+        "처음에는 일반 배터리를 검토했으나 손 발전기로 바꿨습니다.",
+        "설명입니다.",
+        "손 발전기를 쓰기로 했습니다.",
+    ]
+
+
+async def test_대조는_바꾼_결론_수와_대조한_안건을_남깁니다() -> None:
+    generator = Agendas(
+        reading=by_piece, synthesis=NO_LEAD, reconciliation=ReconciliationDraft((CHANGED,))
+    )
+
+    summary = await summarize(decisions(14), generator)
+
+    assert (summary.reconciliations, summary.changed_conclusions) == ((None,), 1)
+
+
+async def test_대조_입력은_조각_순서의_결론입니다() -> None:
+    generator = Agendas(reading=by_piece, synthesis=NO_LEAD)
+
+    await summarize(decisions(14), generator)
+
+    (inputs,) = generator.reconciliations
+    assert [[s.text for s in piece] for piece in inputs.pieces] == [
+        ["일반 배터리를 쓰기로 했습니다."],
+        ["손 발전기를 쓰기로 했습니다."],
+    ]
+
+
+async def test_대조가_실패하면_조각_결론을_그대로_합칩니다() -> None:
+    generator = Agendas(
+        reading=by_piece, synthesis=NO_LEAD, reconciliation=RuntimeError("연결 실패")
+    )
+
+    summary = await summarize(decisions(14), generator)
+
+    assert (summary.reconciliations, sentences(summary)) == (
+        (UnitFailure.FAILED,),
+        [
+            "설명입니다.",
+            "일반 배터리를 쓰기로 했습니다.",
+            "설명입니다.",
+            "손 발전기를 쓰기로 했습니다.",
+        ],
+    )
+
+
+async def test_앞_결론이_뒤_결론보다_뒤를_가리키는_대조_항목은_그_항목만_버립니다() -> None:
+    backwards = ConclusionChangeDraft(2, 1, "거꾸로 된 항목입니다.")
+    generator = Agendas(
+        reading=by_piece,
+        synthesis=NO_LEAD,
+        reconciliation=ReconciliationDraft((backwards, CHANGED)),
+    )
+
+    summary = await summarize(decisions(14), generator)
+
+    assert (summary.changed_conclusions, summary.dropped.reconciliation) == (1, 1)
+
+
+async def test_나뉘지_않은_안건은_대조를_부르지_않습니다() -> None:
+    generator = Agendas(segments=TWO_AGENDAS)
+
+    summary = await summarize(decisions(6), generator)
+
+    assert (generator.reconciliations, summary.reconciliations) == ([], ())
+
+
+async def test_대조를_끄면_나뉜_안건도_대조를_부르지_않습니다() -> None:
+    generator = Agendas(reading=by_piece, synthesis=NO_LEAD)
+    policy = POLICY.model_copy(update={"reconcile_split_conclusions": False})
+
+    await summarize(decisions(14), generator, policy)
+
+    assert generator.reconciliations == []
+
+
+async def test_해석_뒤_종합은_대조한_결론을_받습니다() -> None:
+    generator = Agendas(reading=by_piece, reconciliation=ReconciliationDraft((CHANGED,)))
+    policy = POLICY.model_copy(update={"synthesize_with_reading": False})
+
+    await summarize(decisions(14), generator, policy)
+
+    assert [[s.text for s in g.conclusions] for g in generator.syntheses] == [
+        ["손 발전기를 쓰기로 했습니다."]
+    ]
+
+
+async def test_해석과_종합을_동시에_돌려도_조립은_대조_뒤에_한_번입니다() -> None:
+    runs = Runs()
+    generator = Agendas(
+        reading=by_piece, synthesis=NO_LEAD, reconciliation=ReconciliationDraft((CHANGED,))
+    )
+    summarizer = LangGraphAgendaSummarizer(generator, POLICY, lambda: [runs])
+
+    await summarizer.summarize_agendas(decisions(14), (), Tsid(9))
+
+    assert [name for name, _ in runs.started if name in {"reconcile", "assemble"}] == [
+        "reconcile",
+        "assemble",
+    ]
