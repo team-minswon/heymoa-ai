@@ -361,6 +361,41 @@ async def test_가장_넓은_frontier_와_조각_수를_결과에_남깁니다()
     assert (result.widest_frontier, result.chunks) == (45, 3)
 
 
+async def test_서버_상한과_같은_frontier_는_한_번에_읽습니다() -> None:
+    graph, retriever = fresh(WIDE)
+    await retriever.traverse(READER, traversal(start=WIDE.items[:20]))
+    assert [len(query.frontier) for query in graph.queries] == [20]
+
+
+async def test_서버_상한보다_하나_많은_frontier_는_두_조각으로_읽습니다() -> None:
+    graph, retriever = fresh(WIDE)
+    await retriever.traverse(READER, traversal(start=WIDE.items[:21]))
+    assert [len(query.frontier) for query in graph.queries] == [20, 1]
+
+
+async def test_조각_경계를_넘는_관계는_양쪽_조각에서_와도_하나만_남깁니다() -> None:
+    graph = replace(WIDE, relations=(relation(2000, WIDE.items[0], WIDE.items[20]),))
+    _, retriever = fresh(graph)
+    result = await retriever.traverse(
+        READER, traversal(start=WIDE.items[:21], direction=TraversalDirection.BOTH)
+    )
+    assert len(result.relations) == 1
+
+
+HUB = item(3000)
+
+
+async def test_여러_조각이_같은_끝점을_가리키면_다음_단계에_한_번만_읽습니다() -> None:
+    graph, retriever = fresh(
+        FakeKnowledgeGraph(
+            (*WIDE.items, HUB),
+            tuple(relation(4000 + index, entry, HUB) for index, entry in enumerate(WIDE.items)),
+        )
+    )
+    await retriever.traverse(READER, traversal(start=WIDE.items, depth=2))
+    assert graph.queries[-1].frontier == (HUB.reference,)
+
+
 async def test_좁혀_읽는_도중_조회_상한에_닿아도_서버_거절을_부분_결과로_가리지_않습니다() -> None:
     """서버는 예산 초과와 다른 형식 오류를 같은 400 으로 답합니다. 반으로 좁히는 동안 조회 상한에
     먼저 닿으면 형식 오류인지 가려지지 않았으므로, 조회 상한 부분 결과가 아니라 거절로 올립니다."""
