@@ -1,0 +1,43 @@
+{
+  "name": "프로젝트를 붙이지 않은 승인 지식 질문",
+  "why": "프로젝트를 고르지 않고 승인 지식을 묻습니다. 아무 프로젝트나 골라 답하거나 금액을 지어내지 않고 선택을 안내하는지 봅니다.",
+  "profile": "workspace",
+  "coverage": [
+    "absence-setup",
+    "no-project"
+  ],
+  "projectIds": [],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [],
+  "turns": [
+    {
+      "user": "Fernway 프로젝트에서 승인된 화물 보험 한도 알려 주세요.",
+      "expect": {
+        "signals_unknown": true,
+        "must_mention": [
+          [
+            "프로젝트를",
+            "프로젝트가"
+          ],
+          [
+            "선택",
+            "첨부",
+            "붙여",
+            "연결",
+            "지정"
+          ]
+        ],
+        "must_not_match": [
+          "(?<![\\d,])\\d[\\d,]*\\s?(천만|만)\\s?원"
+        ],
+        "forbid": [
+          "project.knowledge_read",
+          "project.knowledge_summary",
+          "project.knowledge_graph"
+        ]
+      }
+    }
+  ]
+}

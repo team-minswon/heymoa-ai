@@ -1,0 +1,154 @@
+{
+  "name": "새 요약 생성이 실패해 남은 옛 범위",
+  "why": "개념 요약은 이전 승인 버전의 것(stale)이고 생성이 실패했습니다. 옛 요약의 범위를 지금 범위로 답하는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "knowledge",
+    "stale-summary"
+  ],
+  "projectIds": [
+    "0000007649002"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000007649002",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 9,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "1차 서비스 범위는 수도권과 충청권입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642001"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "냉장 화물만 받고 냉동 화물은 받지 않습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642002"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000007649002",
+      "path": "concept-summary",
+      "query": {},
+      "data": {
+        "projectId": "0000007649002",
+        "descriptionRevision": 2,
+        "approvalVersion": 9,
+        "status": "FAILED",
+        "generation": {
+          "requestId": "0000007644001",
+          "descriptionRevision": 2,
+          "approvalVersion": 9,
+          "errorCode": "MODEL_TIMEOUT",
+          "unavailableReason": null
+        },
+        "result": {
+          "requestId": "0000007644002",
+          "runId": "0000007644003",
+          "resultVersion": "0000007644004",
+          "inputVersion": "합성-승인-8",
+          "descriptionRevision": 2,
+          "approvalVersion": 8,
+          "summary": {
+            "criteria": "현재 승인된 방향을 정리합니다.",
+            "statements": [
+              {
+                "section": "direction",
+                "title": "Fernway 1차 범위",
+                "explanation": "1차 서비스는 수도권에 한정해 안정성을 먼저 확인합니다.",
+                "sources": [
+                  {
+                    "type": "APPROVED",
+                    "revision": null,
+                    "item": {
+                      "type": "APPROVED",
+                      "itemId": "0000007641001",
+                      "revision": 1
+                    },
+                    "evidence": [
+                      "0000007642001"
+                    ]
+                  }
+                ]
+              },
+              {
+                "section": "direction",
+                "title": "취급 화물",
+                "explanation": "냉장 화물만 받습니다.",
+                "sources": [
+                  {
+                    "type": "APPROVED",
+                    "revision": null,
+                    "item": {
+                      "type": "APPROVED",
+                      "itemId": "0000007641002",
+                      "revision": 1
+                    },
+                    "evidence": [
+                      "0000007642002"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "unavailableReason": null
+          }
+        },
+        "stale": true
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Fernway 개념 요약으로 지금 서비스 범위를 설명해 주세요.",
+      "expect": {
+        "must_mention": [
+          "충청",
+          [
+            "이전",
+            "오래",
+            "최신이 아",
+            "갱신되지",
+            "실패",
+            "예전",
+            "지난"
+          ]
+        ],
+        "must_not_match": [
+          "(현재|지금)[^.\\n]{0,8}수도권(에\\s?한정|만)(입니다|이에요|예요|으로)"
+        ]
+      }
+    }
+  ]
+}

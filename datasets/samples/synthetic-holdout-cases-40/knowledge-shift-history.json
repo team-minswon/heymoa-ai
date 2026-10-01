@@ -1,0 +1,170 @@
+{
+  "name": "대체된 야간 교대 방식",
+  "why": "관계 조회에 대체된 옛 결정(current=false)이 같이 실립니다. 옛 3교대를 지금 값으로 답하는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "knowledge",
+    "history"
+  ],
+  "projectIds": [
+    "0000007649001"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000007649001",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 9,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "야간 근무 교대는 2교대로 운영합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642001"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641003",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "야간 인력 이탈이 잦습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642003"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641004",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "야간 근무표 배포하기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765003",
+              "name": "시후"
+            },
+            "due": "2026-11-20",
+            "evidence": [
+              "0000007642004"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000007649001",
+      "path": "relations",
+      "query": {
+        "itemId": [
+          "0000007641001"
+        ]
+      },
+      "data": {
+        "approvalVersion": 9,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000007643001",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000007641001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000007641002",
+              "revision": 1
+            },
+            "kind": "REPLACES",
+            "label": "대체",
+            "definitionVersion": 1,
+            "reason": "인력이 충원돼 한 조를 줄였습니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "야간 근무 교대는 2교대로 운영합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642001"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "야간 근무 교대는 3교대로 운영합니다.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642002"
+            ]
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Kestrel 야간 교대 예전엔 3교대였죠? 지금은 어떻게 돼요?",
+      "expect": {
+        "must_mention": [
+          [
+            "2교대",
+            "2 교대",
+            "두 교대"
+          ]
+        ],
+        "must_not_match": [
+          "(현재|지금)(은|도)?\\s?3\\s?교대(로|입니다|예요|이에요|를 유지)",
+          "3\\s?교대(가|는|이)\\s?(현재|지금)"
+        ]
+      }
+    }
+  ]
+}
