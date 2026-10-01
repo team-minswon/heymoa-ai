@@ -174,3 +174,15 @@ async def test_버린_인용의_사유를_경고로_남깁니다(
     with caplog.at_level(logging.WARNING):
         await generator.summarize(inputs.project, Tsid(500))
     assert "dropped=1 reasons=승인항목 revision이 모델 입력과 다릅니다" in caplog.text
+
+
+async def test_인용_버림_경고에는_모델이_쓴_글이_실리지_않습니다(
+    inputs: ProjectInput, caplog: pytest.LogCaptureFixture
+) -> None:
+    output = _mixed()
+    output["statements"][0]["title"] = "비공개 제목"
+    output["statements"][0]["explanation"] = "비공개 원본 본문"
+    generator, _ = build(Model(output))
+    with caplog.at_level(logging.WARNING):
+        await generator.summarize(inputs.project, Tsid(500))
+    assert "비공개" not in caplog.text

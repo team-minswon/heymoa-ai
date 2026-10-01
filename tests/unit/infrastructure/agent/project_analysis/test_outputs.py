@@ -230,3 +230,67 @@ def test_설명_revision이_다른_인용도_그것만_버립니다(snapshot: Pr
     )
 
     assert len(output.to_reading(described).result.statements[0].sources) == 1
+
+
+def test_근거_없는_인용과_틀린_인용을_각각의_사유로_셉니다(unevidenced: ProjectSnapshot) -> None:
+    """근거 없는 항목 인용은 조용히 빼는 갈래이고 틀린 인용은 거절 갈래입니다. 사유가 섞이면
+    로그로 어느 쪽이 늘었는지 못 가릅니다."""
+    output = SummaryOutput.model_validate(
+        {
+            "statements": [
+                _statement("섞인 문장", _cite(1, 1, [1]), _cite(3, 1, [1]), _cite(2, 999, [1]))
+            ],
+            "criteria": "원본",
+            "unavailable_reason": None,
+        }
+    )
+
+    assert output.to_reading(unevidenced).dropped == (
+        "근거 없는 승인항목을 인용했습니다",
+        "승인항목 revision이 모델 입력과 다릅니다",
+    )
+
+
+def test_문장이_다_빠지면_근거_없는_인용보다_틀린_인용의_사유로_실패합니다(
+    unevidenced: ProjectSnapshot,
+) -> None:
+    """근거 없는 항목 인용이 먼저 나와도 실패 사유는 입력과 어긋난 인용입니다. 거꾸로 되면
+    모델 실수가 「근거 없음」으로 가려집니다."""
+    output = SummaryOutput.model_validate(
+        {
+            "statements": [
+                _statement("빈 항목만 인용", _cite(3, 1, [1])),
+                _statement("틀린 인용만", _cite(2, 999, [1])),
+            ],
+            "criteria": "원본",
+            "unavailable_reason": None,
+        }
+    )
+
+    with pytest.raises(ValueError, match="승인항목 revision이 모델 입력과 다릅니다"):
+        output.to_reading(unevidenced)
+
+
+def test_근거_없는_인용만_빠져_문장이_다_사라지고_사유도_없으면_실패합니다(
+    unevidenced: ProjectSnapshot,
+) -> None:
+    """거절한 인용이 없어도 빈 요약을 성공으로 세지 않습니다."""
+    output = SummaryOutput.model_validate(
+        {
+            "statements": [_statement("빈 항목만 인용", _cite(3, 1, [1]))],
+            "criteria": "원본",
+            "unavailable_reason": None,
+        }
+    )
+
+    with pytest.raises(ValueError, match="요약 불가 사유"):
+        output.to_reading(unevidenced)
+
+
+def test_문장도_사유도_없는_빈_출력은_실패합니다(snapshot: ProjectSnapshot) -> None:
+    output = SummaryOutput.model_validate(
+        {"statements": [], "criteria": "원본", "unavailable_reason": None}
+    )
+
+    with pytest.raises(ValueError, match="요약 불가 사유"):
+        output.to_reading(snapshot)
