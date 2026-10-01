@@ -80,6 +80,17 @@ def test_정정은_직접_걸린_관계만_재확인으로_표시합니다() -> 
     assert [event.edge for event in added] == [_IMPLEMENTS]
 
 
+def test_닫혀서_스냅숏에_없는_끝점의_관계는_반응하지_않습니다() -> None:
+    events = _seeded(_IMPLEMENTS)
+    without_decision = {key: kind for key, kind in _KINDS.items() if key != "decision"}
+    added = react_to_change(
+        _context(events, without_decision),
+        ObservedChange("action", EndpointChange.CORRECT),
+        _policy(),
+    )
+    assert added == ()
+
+
 def test_철회된_끝점의_관계는_무효입니다() -> None:
     events = _seeded(_IMPLEMENTS)
     added = react_to_change(
