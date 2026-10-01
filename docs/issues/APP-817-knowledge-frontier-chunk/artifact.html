@@ -1,0 +1,70 @@
+<title>APP-817 지식 탐색 조각 읽기</title>
+<style>
+:root {
+  --bg: #f6f7f5; --fg: #1d2420; --muted: #5d6862; --line: #d5dbd6; --accent: #2f6f5a; --bad: #a3402e; --box: #ffffff;
+  --sans: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #151a17; --fg: #e3e9e5; --muted: #9aa69f; --line: #2c3530; --accent: #7cc3a8; --bad: #e08a78; --box: #1c2320; color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #151a17; --fg: #e3e9e5; --muted: #9aa69f; --line: #2c3530; --accent: #7cc3a8; --bad: #e08a78; --box: #1c2320; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: 15px/1.65 var(--sans); padding-inline: 16px; padding-block: 32px; margin: 0; }
+main { max-width: 46rem; margin: 0 auto; display: grid; gap: 28px; }
+h1 { font-size: 1.45rem; line-height: 1.3; margin: 0; text-wrap: balance; }
+h2 { font-size: .8rem; letter-spacing: .08em; color: var(--muted); margin: 0 0 8px; }
+p { margin: 0 0 8px; }
+ul { margin: 0; padding-left: 1.2em; }
+.key { font: 600 .8rem var(--mono); color: var(--accent); }
+.bad { color: var(--bad); }
+.muted { color: var(--muted); font-size: .9em; }
+code { font-family: var(--mono); font-size: .88em; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .92em; }
+th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+td.n { font-family: var(--mono); text-align: right; white-space: nowrap; }
+svg { width: 100%; height: auto; display: block; }
+svg text { font: 13px var(--sans); fill: var(--fg); }
+svg .node { fill: var(--box); stroke: var(--line); stroke-width: 1.5; }
+svg .hot { fill: var(--box); stroke: var(--accent); stroke-width: 2; }
+svg .edge { stroke: var(--muted); stroke-width: 1.5; fill: none; marker-end: url(#arr); }
+svg .warn { stroke: var(--bad); stroke-dasharray: 4 3; }
+svg .lab { font-size: 11.5px; fill: var(--muted); }
+svg .badt { fill: var(--bad); font-size: 11.5px; }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<main>
+<main>
+  <header>
+    <div class="key">APP-817 · heymoa-ai · #220 · application/services/knowledge_graph.py</div>
+    <h1>승인 지식 탐색이 서버 상한 20개를 넘는 시작 항목을 조각으로 나눠 읽습니다</h1>
+  </header>
+  <section>
+    <h2>증상</h2>
+    <p>한 단계에서 다음에 읽을 항목이 20개를 넘으면 서버가 <span class="bad">400 <code>ProjectKnowledgeTraversalInvalidException</code></span> 을 내고, 회의 뒤 분석의 프로젝트 맥락과 채팅 <code>project_knowledge_graph</code> 도구가 <code>KnowledgeReadError</code> 로 실패했습니다. 서버 예산은 max-hops 3 · max-frontier 20 · max-relations 100 입니다.</p>
+  </section>
+  <section>
+    <h2>읽는 방법</h2>
+    <svg viewBox="0 0 720 170" role="img" aria-label="frontier 를 20개 이하 조각으로 나누고, 400 이면 반으로 나눠 다시 읽고, 한 항목 조각이 거절되면 실패로 올린다">
+      <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor" style="color:var(--muted)"/></marker></defs>
+      <rect class="node" x="10" y="55" width="130" height="50" rx="8"/><text x="75" y="77" text-anchor="middle">frontier 45개</text><text class="lab" x="75" y="94" text-anchor="middle">한 단계</text>
+      <rect class="hot" x="180" y="55" width="150" height="50" rx="8"/><text x="255" y="77" text-anchor="middle">20 · 20 · 5</text><text class="lab" x="255" y="94" text-anchor="middle">조각으로 읽기</text>
+      <rect class="node" x="380" y="10" width="160" height="44" rx="8"/><text x="460" y="37" text-anchor="middle">성공 → 합치고 중복 제거</text>
+      <rect class="node" x="380" y="106" width="160" height="44" rx="8"/><text x="460" y="133" text-anchor="middle">400 → 반으로 나눠 재시도</text>
+      <rect class="node" x="580" y="106" width="130" height="44" rx="8"/><text x="645" y="126" text-anchor="middle">한 항목도 거절</text><text class="badt" x="645" y="142" text-anchor="middle">실패로 올림</text>
+      <path class="edge" d="M140 80 H176"/><path class="edge" d="M330 72 C355 72 355 32 376 32"/><path class="edge" d="M330 90 C355 90 355 128 376 128"/><path class="edge" d="M540 128 H576"/>
+    </svg>
+  </section>
+  <section>
+    <h2>가려지던 실패</h2>
+    <p>서버가 형식 오류로 모든 조각을 거절할 때, 반으로 나눠 읽는 동안 조회 상한(12)에 먼저 닿으면 예외 없이 <code>READ_LIMIT</code> 부분 결과로 끝났습니다. 이제 성공한 읽기 없이 거절만 남은 채 상한에 닿으면 <code>INVALID_REQUEST</code> 로 올립니다.</p>
+  </section>
+  <section>
+    <h2>확인</h2>
+    <ul>
+      <li>검사 넷 통과, 직렬 전체 3,638 passed</li>
+      <li>채팅 도구와 같은 조립을 서버 대역(20 초과 400) 앞에 두고 <code>[20, 20, 5]</code> 로 나눠 읽는 것 확인</li>
+      <li>Codex(gpt-6-sol) 리뷰 P1·P2 0건. 짝 검사는 돌리지 않았습니다</li>
+    </ul>
+  </section>
+</main>

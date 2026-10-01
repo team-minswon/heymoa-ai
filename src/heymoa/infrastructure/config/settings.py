@@ -10,6 +10,7 @@
 
 import os
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
@@ -178,8 +179,15 @@ class RuntimeSettings(EnvSettings):
     live_relations_enabled: bool = Field(default=False, alias="LIVE_RELATIONS_ENABLED")
     """실시간 lane 이 명제 사이 관계를 제안하는가입니다.
 
-    **server 관계 사건 계약이 확정되기 전이라 기본은 꺼짐입니다.** 켜면 cycle 마다 판정
-    호출이 하나 더 늘고, 관계 사건이 server 이력에 쌓입니다.
+    켜면 cycle 마다 판정 호출이 하나 더 늘고, 관계 사건이 `relation_ledger` 가 고른 원장에
+    쌓입니다. 기본 원장은 heymoa-ai DB 라 server 관계 사건 API 를 기다리지 않습니다.
+    """
+
+    relation_ledger: Literal["database", "server"] = Field(
+        default="database", alias="RELATION_LEDGER"
+    )
+    """관계 이력을 어디에 쓰는가입니다. `database` 는 heymoa-ai DB 의 작업 원장이고, `server` 는
+    heymoa-server 관계 사건 API 입니다. 근거는 `docs/decisions/2026-10-01-relation-ledger-in-ai-db.md`.
     """
 
     meeting_agenda_summary_enabled: bool = Field(

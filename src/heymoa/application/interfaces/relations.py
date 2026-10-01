@@ -6,7 +6,12 @@ from heymoa.application.dto.live.change import Change
 from heymoa.application.dto.live.snapshot import LiveSnapshot
 from heymoa.application.dto.relations import RelationCounts, RelationQuery
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.relation_lifecycle import RelationEvent
+from heymoa.domain.value_objects.relation_lifecycle import (
+    RelationEdge,
+    RelationEvent,
+    RelationState,
+    fold_relation_events,
+)
 
 __all__ = [
     "RelationArrivals",
@@ -21,7 +26,8 @@ __all__ = [
 
 
 class RelationLedger(ABC):
-    """한 회의의 관계 이력입니다. 정본은 heymoa-server가 저장합니다(PRO-48 D11).
+    """한 회의의 관계 이력입니다. 실시간 흐름의 작업 원장이고, 최종 관계는 회의 뒤 분석의
+    RELATIONS 본문으로 server 에 갑니다(`docs/decisions/2026-10-01-relation-ledger-in-ai-db.md`).
 
     이력은 추가만 합니다. 부르는 쪽은 읽은 이력을 접어 현재 상태를 계산합니다.
     """
@@ -42,6 +48,14 @@ class RelationLedger(ABC):
         Raises:
             RelationLedgerConflictError: 저장된 이력 길이가 `expected_length`와 다를 때입니다.
         """
+
+    async def load_relation_states(self, note_id: Tsid) -> dict[RelationEdge, RelationState]:
+        """회의의 관계마다 이력을 접은 현재 상태입니다. 회의 뒤 분석이 읽는 자리입니다.
+
+        Raises:
+            RelationHistoryError: 이력이 관계 생애주기 규칙을 어길 때입니다.
+        """
+        return fold_relation_events(await self.load_events(note_id))
 
 
 @dataclass(frozen=True, slots=True)
