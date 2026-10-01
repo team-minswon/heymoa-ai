@@ -22,8 +22,9 @@
 import asyncio
 import logging
 import re
+from collections.abc import Sequence
 
-from heymoa.application.dto.notes import NoteSnapshot
+from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
 from heymoa.application.dto.project_knowledge import (
     KnowledgeItems,
     KnowledgeItemsRead,
@@ -35,6 +36,7 @@ from heymoa.application.dto.project_knowledge import (
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
 from heymoa.application.policies.chat import RenderingLimits
+from heymoa.application.services.chat_references import ChatReferences
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.domain.value_objects.proposal import ProposalKind
@@ -87,28 +89,33 @@ class Scoped(Retriever):
                 type(error).__name__,
                 failure_where(error),
             )
-            return (
-                notes.scoped(
-                    (),
-                    references,
-                    self._limits.summary_chars,
-                    self._limits.scoped_transcript_chars,
-                    turn.note_ids,
-                ),
-                notes.INDEX_UNAVAILABLE,
-            )
+            return self._scope((), None, references, turn.note_ids), notes.INDEX_UNAVAILABLE
         # 요청의 범위 id는 워크스페이스 밖일 수 있으므로 도구와 같은 권한선으로 거릅니다.
         inside = [note_id for note_id in turn.note_ids if found.allows(note_id)]
         scoped, unavailable = await self._scoped_notes(context, inside)
-        scope = notes.scoped(
-            scoped,
+        scope = self._scope(scoped, found, references, unavailable)
+        # 프로젝트는 펼치지 않고 목록만 좁혀 멤버십 스냅숏을 범위에 굳히지 않습니다.
+        return scope, notes.index(found.within(turn.project_ids), references)
+
+    def _scope(
+        self,
+        snapshots: Sequence[NoteSnapshot],
+        found: WorkspaceNotes | None,
+        references: ChatReferences,
+        unavailable: Sequence[str],
+    ) -> str:
+        """범위 절의 모양입니다. 여기서는 요약 전문과 상한 안의 전사를 싣습니다."""
+        return notes.scoped(
+            snapshots,
             references,
             self._limits.summary_chars,
             self._limits.scoped_transcript_chars,
             unavailable,
         )
-        # 프로젝트는 펼치지 않고 목록만 좁혀 멤버십 스냅숏을 범위에 굳히지 않습니다.
-        return scope, notes.index(found.within(turn.project_ids), references)
+
+    def _listed(self, value: KnowledgeItems) -> KnowledgeItems:
+        """승인 항목·할 일 절에 실을 항목입니다. 여기서는 읽은 그대로입니다."""
+        return value
 
     async def _scoped_notes(
         self, context: AgentContext, note_ids: list[str]
@@ -154,12 +161,14 @@ class Scoped(Retriever):
             # 다 덮습니다. 그때만 색인에서 할 일을 빼 두 번 싣지 않습니다.
             tasks_read = isinstance(tasks, KnowledgeItems) and covers
             blocks.append(
-                project_knowledge.index(project, items, references, without_tasks=tasks_read)
+                project_knowledge.index(
+                    project, self._listed(items), references, without_tasks=tasks_read
+                )
                 if isinstance(items, KnowledgeItems)
                 else project_knowledge.index_unavailable(project, items, references)
             )
             blocks.append(
-                project_knowledge.tasks(project, tasks, references)
+                project_knowledge.tasks(project, self._listed(tasks), references)
                 if isinstance(tasks, KnowledgeItems)
                 else project_knowledge.tasks_unavailable(project, tasks, references)
             )

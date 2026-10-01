@@ -21,6 +21,7 @@ __all__ = [
     "NOTE_UNAVAILABLE",
     "NO_PROJECT",
     "NO_SUMMARY",
+    "SCOPED_INDEX_NOTE",
     "SUMMARY_PENDING",
     "TRANSCRIPT_OMITTED",
     "NO_TRANSCRIPT",
@@ -29,6 +30,7 @@ __all__ = [
     "index",
     "project_label",
     "scoped",
+    "scoped_index",
 ]
 
 NO_TRANSCRIPT = "(전사가 아직 없습니다)"
@@ -40,6 +42,12 @@ EMPTY_INDEX = "# 워크스페이스 노트 목록\n\n(아직 노트가 없습니
 INDEX_UNAVAILABLE = "# 워크스페이스 노트 목록\n\n(지금은 목록을 읽지 못했습니다. 목록에 있어야 할 회의록은 확인하지 못한 것으로 답합니다)"
 NOTE_UNAVAILABLE = "(지금은 이 회의록을 읽지 못했습니다)"
 NO_PROJECT = "(프로젝트 없음)"
+SCOPED_INDEX_NOTE = (
+    "(색인입니다. 요약은 첫머리만 실었고 전사는 싣지 않았습니다. "
+    "요약 전문과 발언은 notes_read 로 읽거나 전사 검색으로 찾습니다)"
+)
+LEAD_LINES = 2
+"""색인에 싣는 요약 첫머리의 줄 수입니다. 글자 상한은 정책(`index_summary_chars`)이 갖습니다."""
 
 MIN_CLIPPED_TAIL = 100
 """행 중간에서 잘라 남길 조각의 최소 길이입니다. 이보다 짧으면 그 행을 통째로 뺍니다."""
@@ -83,6 +91,44 @@ def scoped(
         for note_id in unavailable_note_ids
     ]
     return "# 이 질문의 범위\n\n" + "\n\n".join([*available, *unavailable])
+
+
+def scoped_index(
+    snapshots: Sequence[NoteSnapshot],
+    found: WorkspaceNotes | None,
+    references: ChatReferences,
+    lead_chars: int,
+    unavailable_note_ids: Sequence[str] = (),
+) -> str:
+    """범위에 붙은 회의록의 색인입니다. 번호·제목·날짜·상태와 요약 첫머리만 싣습니다.
+
+    번호를 [scoped] 와 같은 순서로 매깁니다. 근거 방식을 바꿔도 같은 회의록이 같은 번호여야
+    지난 턴의 표식과 도구 인자가 이어집니다. 날짜는 목록(`found`)에서 옵니다. 목록을 못 읽었으면 뺍니다.
+    """
+    if not snapshots and not unavailable_note_ids:
+        return ""
+    dates = {each.note_id: each.created_at[:10] for each in found.notes} if found else {}
+    available = [
+        f"### [{references.notes.label_of(each.note_id)}] {each.title} "
+        f"({', '.join(part for part in (dates.get(each.note_id, ''), each.status) if part)})\n"
+        f"{_lead(each, lead_chars)}"
+        for each in snapshots
+    ]
+    unavailable = [
+        f"### [{references.notes.label_of(note_id)}] {NOTE_UNAVAILABLE}"
+        for note_id in unavailable_note_ids
+    ]
+    return f"# 이 질문의 범위\n{SCOPED_INDEX_NOTE}\n\n" + "\n\n".join([*available, *unavailable])
+
+
+def _lead(snapshot: NoteSnapshot, chars: int) -> str:
+    """요약의 앞 몇 줄입니다. 잘랐으면 말줄임표로 표시합니다 — 전문은 도구로 읽을 수 있습니다."""
+    if snapshot.summary is None:
+        return SUMMARY_PENDING if snapshot.status is MeetingStatus.ENDED else NO_SUMMARY
+    lines = [line for line in snapshot.summary.overview.splitlines() if line.strip()]
+    lead = "\n".join(lines[:LEAD_LINES])
+    clipped = len(lines) > LEAD_LINES or len(lead) > chars
+    return (lead[:chars] + "…" if clipped else lead) or "(요약 개요가 비어 있습니다)"
 
 
 def _scoped_transcript(snapshot: NoteSnapshot, transcript_chars: int) -> str:

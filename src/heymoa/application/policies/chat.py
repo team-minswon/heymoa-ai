@@ -38,6 +38,13 @@ class ContextKind(StrEnum):
     접혔습니다. 통째로 실은 노트는 검색에서 빠집니다 -- 근거가 두 벌이 되지 않게.
     """
 
+    INDEX = "index"
+    """`scoped` 와 같은 것을 읽되 번호·제목·첫머리만 싣습니다. 본문은 모델이 도구로 읽습니다.
+
+    턴 앞 근거를 줄여 지연과 비용을 낮추는 대신 도구 왕복이 늘 수 있습니다. 실험이 `scoped` 와
+    맞대 고르는 스위치입니다.
+    """
+
 
 class HistoryLimits(BaseModel):
     """이력을 언제 접나. 세 겹 중 뒤 둘의 문턱입니다.
@@ -96,6 +103,14 @@ class RenderingLimits(BaseModel):
     knowledge_index_tasks: int = Field(gt=0, le=MAX_PAGE_SIZE)
     """선택 프로젝트마다 승인 항목과 따로 미리 싣는 할 일 수입니다. 항목 색인은 id 순 앞쪽만
     실어 할 일이 밀려나므로, 담당·기한·상태를 묻는 턴이 도구 없이 답하게 따로 읽습니다."""
+
+    index_summary_chars: int = Field(gt=0)
+    """`context: index` 에서 범위 회의록마다 싣는 요약 첫머리의 상한입니다. 두 줄(200자 안팎)이면
+    어느 회의인지 가를 수 있고, 그 이상은 `notes_read` 로 읽습니다."""
+
+    index_item_chars: int = Field(gt=0)
+    """`context: index` 에서 승인 항목·할 일 내용을 자르는 길이입니다. 제목 한 줄(80자 안팎)이면
+    무엇인지 가를 수 있고, 전문은 `project_knowledge_detail` 로 읽습니다."""
 
 
 class TurnLimits(BaseModel):

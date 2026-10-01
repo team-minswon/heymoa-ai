@@ -34,6 +34,8 @@ LIMITS = {
         "knowledge_index_tasks": 50,
         "narration_chars": 40,
         "scoped_transcript_chars": 6000,
+        "index_summary_chars": 200,
+        "index_item_chars": 80,
     },
 }
 

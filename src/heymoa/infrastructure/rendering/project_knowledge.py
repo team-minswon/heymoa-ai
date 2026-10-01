@@ -6,6 +6,7 @@
 
 import json
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 
 from heymoa.application.dto.assignee import PersonAssignee, ProjectAssignee
 from heymoa.application.dto.knowledge_summary import KnowledgeSummary
@@ -33,7 +34,9 @@ from heymoa.infrastructure.rendering.project_assignee import render_due, render_
 
 __all__ = [
     "EMPTY_KNOWLEDGE",
+    "HEADLINES_NOTE",
     "failure_text",
+    "headlines",
     "index",
     "index_unavailable",
     "render_item",
@@ -47,6 +50,10 @@ __all__ = [
 
 EMPTY_KNOWLEDGE = "(승인된 항목이 아직 없습니다)"
 EMPTY_TASKS = "(할 일이 없습니다)"
+HEADLINES_NOTE = (
+    "(색인입니다. 승인 항목·할 일의 내용은 앞부분만 실었습니다. "
+    "전문과 근거는 project_knowledge_detail 로 읽습니다)"
+)
 
 _FAILURE_TEXT = {
     KnowledgeReadFailure.ACCESS_DENIED: "이 프로젝트의 승인 지식을 읽을 권한이 없습니다. 다시 부르지 않습니다.",
@@ -88,6 +95,18 @@ def index(
         EMPTY_KNOWLEDGE if not value.page.items else "(할 일만 있습니다. 「할 일」 절에 있습니다)"
     )
     return _listing(project_id, "승인 항목", value, shown, empty, references)
+
+
+def headlines(value: KnowledgeItems, chars: int) -> KnowledgeItems:
+    """항목 내용을 앞 `chars` 자로 자른 사본입니다. 색인(`context: index`)이 [index]·[tasks] 에 넘깁니다.
+
+    번호·종류·담당·기한·상태는 그대로 두어 두 근거 방식이 같은 줄 모양과 번호를 씁니다.
+    """
+    items = tuple(
+        replace(item, content=item.content[:chars] + "…") if len(item.content) > chars else item
+        for item in value.page.items
+    )
+    return replace(value, page=replace(value.page, items=items))
 
 
 def tasks(project_id: str, value: KnowledgeItems, references: ChatReferences) -> str:

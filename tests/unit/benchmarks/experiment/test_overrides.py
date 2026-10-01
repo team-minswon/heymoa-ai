@@ -7,6 +7,7 @@ import pytest
 from pydantic import BaseModel
 
 from benchmarks.experiment.overrides import OverrideError, apply_overrides
+from heymoa.application.policies.chat import ContextKind
 from heymoa.infrastructure.policies.loading import Policies, load_policies
 
 _PROMPT = "live/context"
@@ -84,3 +85,10 @@ def test_객체를_통째로_덮어쓰면_거부한다(policies: Policies) -> No
     context = policies.live.context.model_dump() | {"effortt": "low"}
     with pytest.raises(OverrideError, match="통째로"):
         apply_overrides(policies, {"live.context": context})
+
+
+def test_채팅_근거_방식을_색인으로_바꾼다(policies: Policies) -> None:
+    """실험이 `chat.profiles.chat.context: index` 로 `scoped` 와 맞댑니다."""
+    updated = apply_overrides(policies, {"chat.profiles.chat.context": "index"})
+
+    assert updated.chat.profiles["chat"].context is ContextKind.INDEX

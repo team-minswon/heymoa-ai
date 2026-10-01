@@ -19,6 +19,7 @@ from httpx import ASGITransport
 from langchain_core.messages import AIMessage, ToolCall
 from sqlalchemy import create_engine, text
 
+from benchmarks.experiment.overrides import apply_overrides
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
@@ -28,6 +29,7 @@ from heymoa.infrastructure.persistence.engine import create_engine as create_asy
 from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.search import PgTranscriptIndex
 from heymoa.infrastructure.policies.loading import load_policies
+from tests.doubles import assembly
 from tests.doubles.assembly import FakeEmbeddings
 from tests.factories.policies import BUDGET, POOL, RENDERING
 from tests.integration.conftest import (
@@ -362,3 +364,24 @@ async def test_인용_표식은_checkpoint_이력에_남는다(seeded: str, valk
 
     earlier = [m for m in model.prompts[-1] if isinstance(m, AIMessage)]
     assert any("[N1]" in str(m.content) for m in earlier)
+
+
+async def test_색인_방식은_범위_전사를_싣지_않고_도구로_읽는다(
+    seeded: str, valkey_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`context: index` 로 같은 루프를 돌립니다. 첫 호출엔 번호·제목만, 전사는 `notes_read` 뒤에 옵니다."""
+    indexed = apply_overrides(load_policies(), {"chat.profiles.chat.context": "index"})
+    monkeypatch.setattr(assembly, "load_policies", lambda: indexed)
+    server, model = _Server(note_ids=[OUR_NOTE]), _reading_model("N1")
+    app = _app(seeded, valkey_url, server, model)
+
+    async with app.router.lifespan_context(app):
+        events = await _send(app, "이 회의에서 뭐 정했어요?", noteIds=[OUR_NOTE])
+
+    first = "".join(str(m.content) for m in model.prompts[0])
+    assert (events[-1]["event"], OUR_TEXT in first, "[N1] 스프린트 회의" in first) == (
+        "message_end",
+        False,
+        True,
+    )
+    assert OUR_TEXT in _seen(model)

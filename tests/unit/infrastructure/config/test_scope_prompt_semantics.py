@@ -18,6 +18,7 @@ import pytest
 from heymoa.infrastructure.agent.chatbot.context.retrievers.scoped import EVIDENCE_TAG
 from heymoa.infrastructure.llm.template import SLOT
 from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.infrastructure.rendering import notes, project_knowledge
 
 PROMPTS = load_policies().prompt_fallbacks
 
@@ -84,3 +85,12 @@ def test_고정_지시는_첫_슬롯_앞에만_있다() -> None:
     first = SLOT.search(body)
 
     assert first is not None and SLOT.sub("", body[first.start() :]).strip() == ""
+
+
+@pytest.mark.parametrize("note", [notes.SCOPED_INDEX_NOTE, project_knowledge.HEADLINES_NOTE])
+def test_색인_안내가_가리키는_도구를_프롬프트도_안다(note: str) -> None:
+    """`context: index` 는 같은 프롬프트로 돕니다. 색인 안내가 부르라는 도구를 프롬프트가 모르면
+    「일부만 실렸으면 더 읽는다」 규칙이 그 안내와 이어지지 않습니다."""
+    named = set(re.findall(r"[a-z]+(?:_[a-z]+)+", note))
+
+    assert named and all(name in PROMPTS["chat/scoped"] for name in named)
