@@ -112,9 +112,11 @@ async def _finish(
     stage: RelationStage, cycle: RelationCycle, seconds: float
 ) -> RelationCycleOutcome:
     """관계 흐름 그래프가 잇는 순서를 차례로 돌립니다. 판정은 도착마다 따로입니다."""
-    round_ = await stage.begin(cycle)
-    judged = [await stage.ask(round_, arrival, seconds=seconds) for arrival in cycle.arrivals]
-    return await stage.finish(round_, judged)
+    round_ = await stage.begin_round(cycle)
+    judged = [
+        await stage.ask_arrival(round_, arrival, seconds=seconds) for arrival in cycle.arrivals
+    ]
+    return await stage.finish_round(round_, judged)
 
 
 async def _run(
