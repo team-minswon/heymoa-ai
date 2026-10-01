@@ -3,9 +3,10 @@ name: Deploy
 # **배포는 사람이 누릅니다.** 이미지가 쌓이는 것은 자동(`image.yml`)이고 나가는 것은 손입니다 (APP-552).
 # 되돌리기도 같은 칸에 옛 SHA 를 넣는 것이라 절차가 하나뿐입니다. heymoa-server 의 deploy.yml 과 같은 모양입니다.
 #
-# 하는 일은 다섯입니다. EC2 시절 deploy.sh 의 순서 그대로입니다.
+# 하는 일은 여섯입니다.
 #   ① ECR 에 그 SHA 의 이미지가 있는지 본다
 #   ② deploy/ecs/task-definition.json 에 그 이미지를 넣어 새 리비전을 등록한다
+#   ②' 필수 설정이 다 있는지 일회성 태스크로 본다. 빠지면 마이그레이션 전에 멈춘다
 #   ③ 마이그레이션을 일회성 태스크로 돌린다 — 서비스 CMD 에 안 넣는다. 태스크가 늘면 동시에 돌아 서로를 밟는다
 #   ④ 서비스를 새 리비전으로 갱신하고 안정될 때까지 기다린다. 서킷 브레이커가 실패를 되돌린다
 #   ⑤ 프롬프트를 등록한다. 실패해도 앱은 안 되돌리고 배포만 실패로 보고한다
@@ -104,9 +105,19 @@ jobs:
           aws ecs wait tasks-stopped --cluster "${CLUSTER}" --tasks "${task}"
           code="$(aws ecs describe-tasks --cluster "${CLUSTER}" --tasks "${task}" --query 'tasks[0].containers[0].exitCode' --output text)"
           echo "exit=${code}"
+          # 태스크의 출력은 CloudWatch 로만 갑니다. 실패 이유(빠진 키 이름 등)를 여기 옮겨 찍습니다.
+          # 수집이 늦어 비어 올 수 있어 위치를 늘 함께 찍습니다.
+          stream="ecs/${CONTAINER}/${task##*/}"
+          echo "출력: CloudWatch /ecs/${CONTAINER} · ${stream}"
+          aws logs get-log-events --log-group-name "/ecs/${CONTAINER}" --log-stream-name "${stream}" \
+            --limit 50 --query 'events[].message' --output text 2>/dev/null || true
           [ "${code}" = "0" ]
           EOS
           chmod +x run_once.sh
+
+      # 운영 컨테이너가 받을 시크릿 그대로 필수 설정을 봅니다. 빠지면 키 이름을 찍고 여기서 멈춥니다(APP-525).
+      - name: Check required settings
+        run: ./run_once.sh "${{ steps.register.outputs.revision }}" python -m scripts.check_settings
 
       - name: Run migrations
         run: ./run_once.sh "${{ steps.register.outputs.revision }}" alembic upgrade head

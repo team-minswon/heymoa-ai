@@ -1,8 +1,10 @@
 ---
 date: 2026-07-26
 scope: service
-status: active
+status: superseded
 ---
+> **superseded** — EC2 경로는 APP-552 가 ECS Fargate 로 옮기며 지웠다. 배포 사전 검사는 APP-525.
+
 # 운영 배포를 EC2 한 대 + SSM CD로 합니다
 
 heymoa-ai를 heymoa-app과 **분리된 EC2**에 올리고, `dev` push에서 GitHub Actions가 OIDC로

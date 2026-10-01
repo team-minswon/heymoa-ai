@@ -1,0 +1,42 @@
+<title>APP-525 배포 사전 검사</title>
+<style>
+:root{--bg:#f6f7f5;--fg:#1d2420;--muted:#5d6862;--line:#d5dbd6;--accent:#2f6f5a;--bad:#a3402e;--box:#fff;--sans:"IBM Plex Sans KR","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151a17;--fg:#e3e9e5;--muted:#9aa69f;--line:#2c3530;--accent:#7cc3a8;--bad:#e08a78;--box:#1c2320;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#151a17;--fg:#e3e9e5;--muted:#9aa69f;--line:#2c3530;--accent:#7cc3a8;--bad:#e08a78;--box:#1c2320;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.65 var(--sans);padding-inline:16px;padding-block:32px;margin:0}
+main{max-width:46rem;margin:0 auto;display:grid;gap:28px}
+h1{font-size:1.45rem;line-height:1.3;margin:0;text-wrap:balance}
+h2{font-size:.8rem;letter-spacing:.08em;color:var(--muted);margin:0 0 8px}
+ul{margin:0;padding-left:1.2em}.key{font:600 .8rem var(--mono);color:var(--accent)}.muted{color:var(--muted);font-size:.9em}
+code{font-family:var(--mono);font-size:.88em}.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.92em}th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}th{color:var(--muted)}
+svg{width:100%;height:auto;display:block}svg text{font:13px var(--sans);fill:var(--fg)}svg .node{fill:var(--box);stroke:var(--line);stroke-width:1.5}svg .hot{fill:var(--box);stroke:var(--accent);stroke-width:2}svg .stop{fill:var(--box);stroke:var(--bad);stroke-width:2;stroke-dasharray:4 3}svg .edge{stroke:var(--muted);stroke-width:1.5;fill:none}svg .lab{font-size:11.5px;fill:var(--muted)}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@600&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<main>
+<header><div class="key">APP-525 · heymoa-ai</div><h1>필수 설정이 빠진 배포는 마이그레이션 전에 키 이름을 대며 멈춥니다</h1></header>
+<section><h2>배포 순서</h2>
+<svg viewBox="0 0 720 150" role="img" aria-label="리비전 등록 뒤 설정 검사, 통과하면 마이그레이션과 교체, 실패하면 멈춤">
+<rect class="node" x="10" y="20" width="120" height="44" rx="8"/><text x="70" y="47" text-anchor="middle">리비전 등록</text>
+<rect class="hot" x="160" y="20" width="140" height="44" rx="8"/><text x="230" y="47" text-anchor="middle">필수 설정 검사</text>
+<rect class="node" x="330" y="20" width="120" height="44" rx="8"/><text x="390" y="47" text-anchor="middle">마이그레이션</text>
+<rect class="node" x="480" y="20" width="110" height="44" rx="8"/><text x="535" y="47" text-anchor="middle">서비스 교체</text>
+<rect class="node" x="610" y="20" width="100" height="44" rx="8"/><text x="660" y="47" text-anchor="middle">프롬프트</text>
+<rect class="stop" x="160" y="96" width="250" height="40" rx="8"/><text x="285" y="121" text-anchor="middle">빠진 키 이름을 찍고 멈춤</text>
+<path class="edge" d="M130 42H158M300 42H328M450 42H478M590 42H608M230 64V94"/>
+</svg></section>
+<section><h2>운영 필수 설정 여덟</h2><div class="scroll"><table>
+<tr><th>영역</th><th>환경변수</th></tr>
+<tr><td>게이트웨이</td><td><code>GATEWAY_BASE_URL</code> · <code>LLM_API_KEY</code></td></tr>
+<tr><td>DB</td><td><code>DATABASE_URL</code> (RDS 시크릿에서 조립)</td></tr>
+<tr><td>서버</td><td><code>INTERNAL_API_TOKEN</code></td></tr>
+<tr><td>Valkey</td><td><code>VALKEY_URL</code> · <code>VALKEY_PASSWORD</code></td></tr>
+<tr><td>Langfuse</td><td><code>LANGFUSE_PUBLIC_KEY</code> · <code>LANGFUSE_SECRET_KEY</code></td></tr>
+</table></div><p class="muted">목록은 코드의 표식(<code>REQUIRED_IN_PROD</code>)에서 나옵니다. 필드에 표식을 달면 검사가 따라옵니다.</p></section>
+<section><h2>확인</h2><ul>
+<li>검사 넷, 직렬 전체 3,682 passed</li>
+<li>로컬 이미지에서 키를 비우면 이름 여덟을 찍고 exit 1, 다 채우면 exit 0</li>
+<li>Codex 5회차까지 P1 2·P2 3 고침, 마지막 0건</li>
+<li>자동 배포(dev 머지 즉시 운영)는 spec 에 있으나 확인을 받은 뒤 붙입니다</li>
+</ul></section>
+</main>

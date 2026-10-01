@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, SecretStr, field_validator
+from pydantic.config import JsonDict
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
 from heymoa.infrastructure.config.aws_secrets import AwsSecretsSource
@@ -24,9 +25,13 @@ __all__ = [
     "RuntimeSettings",
     "ServerSettings",
     "StreamSettings",
+    "missing_in_prod",
 ]
 
 DEFAULT_DATABASE_URL = "postgresql+psycopg://heymoa:heymoa@localhost:5432/heymoa_ai"
+
+REQUIRED_IN_PROD: JsonDict = {"required_in_prod": True}
+"""운영에 값이 꼭 있어야 하는 필드의 표식입니다. 배포 사전 검사(`scripts.check_settings`)가 이것만 봅니다."""
 
 LOG_LEVELS = frozenset({"CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG", "NOTSET"})
 
@@ -70,6 +75,7 @@ class DatabaseSettings(EnvSettings):
     url: str = Field(
         default=DEFAULT_DATABASE_URL,
         alias="DATABASE_URL",
+        json_schema_extra=REQUIRED_IN_PROD,
         description="psycopg3는 같은 URL로 동기·비동기를 처리해서 Alembic과 앱이 하나를 공유합니다.",
     )
     echo: bool = Field(default=False, alias="DB_ECHO")
@@ -97,11 +103,14 @@ class DatabaseSettings(EnvSettings):
 class LlmSettings(EnvSettings):
     """게이트웨이 접속 정보뿐입니다. 모델 이름도 상한도 `policies/`가 정합니다."""
 
-    api_key: SecretStr = Field(default=SecretStr(""), alias="LLM_API_KEY")
+    api_key: SecretStr = Field(
+        default=SecretStr(""), alias="LLM_API_KEY", json_schema_extra=REQUIRED_IN_PROD
+    )
 
     base_url: str = Field(
         default="",
         alias="GATEWAY_BASE_URL",
+        json_schema_extra=REQUIRED_IN_PROD,
         description="채팅·임베딩이 함께 나가는 주소입니다. 한 주소가 세 표면을 다 갖습니다.",
     )
     """**비면 조립이 기동을 막습니다** (`container/adapters.py`). 모델 이름이 게이트웨이
@@ -112,7 +121,9 @@ class ServerSettings(EnvSettings):
     """heymoa-server와 주고받는 것입니다. 공유 시크릿 헤더를 씁니다."""
 
     base_url: str = Field(default="http://localhost:8080", alias="SERVER_BASE_URL")
-    internal_token: SecretStr = Field(default=SecretStr(""), alias="INTERNAL_API_TOKEN")
+    internal_token: SecretStr = Field(
+        default=SecretStr(""), alias="INTERNAL_API_TOKEN", json_schema_extra=REQUIRED_IN_PROD
+    )
     timeout_seconds: float = Field(default=10.0, gt=0, alias="SERVER_TIMEOUT_SECONDS")
 
     trusted_callback_origins: str = Field(
@@ -133,10 +144,14 @@ class ServerSettings(EnvSettings):
 class StreamSettings(EnvSettings):
     """턴 프레임을 쓰는 Valkey 입니다. server 와 같은 클러스터를 봅니다."""
 
-    url: str = Field(default="redis://localhost:6379/0", alias="VALKEY_URL")
+    url: str = Field(
+        default="redis://localhost:6379/0", alias="VALKEY_URL", json_schema_extra=REQUIRED_IN_PROD
+    )
     """운영은 `rediss://` (ElastiCache TLS). 비밀번호는 URL 에 안 넣습니다 — 로그에 남습니다."""
 
-    password: SecretStr = Field(default=SecretStr(""), alias="VALKEY_PASSWORD")
+    password: SecretStr = Field(
+        default=SecretStr(""), alias="VALKEY_PASSWORD", json_schema_extra=REQUIRED_IN_PROD
+    )
     ttl_seconds: int = Field(default=600, gt=0, alias="TURN_STREAM_TTL_SECONDS")
     """스트림의 수명입니다. 프레임을 쓸 때마다 다시 겁니다. server 의 취소 키와 같은 값입니다."""
 
@@ -251,8 +266,12 @@ class ObservabilitySettings(EnvSettings):
         description="비면 파일 로깅을 안 합니다. OTLP가 유실됐을 때 읽는 포렌식 사본입니다.",
     )
 
-    langfuse_public_key: SecretStr = Field(default=SecretStr(""), alias="LANGFUSE_PUBLIC_KEY")
-    langfuse_secret_key: SecretStr = Field(default=SecretStr(""), alias="LANGFUSE_SECRET_KEY")
+    langfuse_public_key: SecretStr = Field(
+        default=SecretStr(""), alias="LANGFUSE_PUBLIC_KEY", json_schema_extra=REQUIRED_IN_PROD
+    )
+    langfuse_secret_key: SecretStr = Field(
+        default=SecretStr(""), alias="LANGFUSE_SECRET_KEY", json_schema_extra=REQUIRED_IN_PROD
+    )
     langfuse_base_url: str = Field(default="https://cloud.langfuse.com", alias="LANGFUSE_BASE_URL")
     langfuse_environment: str = Field(default="development", alias="LANGFUSE_ENVIRONMENT")
 
@@ -277,3 +296,21 @@ class ObservabilitySettings(EnvSettings):
             self.langfuse_public_key.get_secret_value()
             and self.langfuse_secret_key.get_secret_value()
         )
+
+
+def missing_in_prod(*areas: BaseSettings) -> list[str]:
+    """표식 달린 필드 가운데 값이 없거나 빈 것의 환경변수 이름을 돌려줍니다.
+
+    어느 소스도 주지 않은 것(`model_fields_set` 밖)과 빈 값으로 준 것을 함께 셉니다.
+    환경변수 `X=` 는 준 것으로 잡히지만 값이 비어 있습니다.
+    """
+    missing = []
+    for area in areas:
+        for name, field in type(area).model_fields.items():
+            if field.json_schema_extra != REQUIRED_IN_PROD:
+                continue
+            value = getattr(area, name)
+            text = value.get_secret_value() if isinstance(value, SecretStr) else str(value)
+            if name not in area.model_fields_set or not text.strip():
+                missing.append(field.alias or name)
+    return missing
