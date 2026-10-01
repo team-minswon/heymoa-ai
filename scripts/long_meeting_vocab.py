@@ -266,6 +266,24 @@ class Plant:
 
 
 @dataclass(frozen=True)
+class Revision:
+    """명제의 판 하나입니다. `line` 은 이 판이 인용하는 심은 줄 그대로이고, 생성기가 그 줄의 sequence 를 찾습니다."""
+
+    content: str
+    line: str
+    operation: str = "CREATE"
+    """`CREATE`·`AMEND`·`CORRECT` 는 열린 판, `RETRACT` 는 철회로 닫힌 판을 만듭니다."""
+
+
+@dataclass(frozen=True)
+class Proposal:
+    """실시간 lane 이 이 회의에서 정리했다고 칠 명제 하나입니다."""
+
+    kind: str
+    revisions: tuple[Revision, ...]
+
+
+@dataclass(frozen=True)
 class Meeting:
     note_id: str
     title: str
@@ -278,6 +296,10 @@ class Meeting:
     analysis: dict[str, str] | None = None
     short_lines: tuple[str, ...] = ()
     """비면 잡담으로 채웁니다. 있으면 이 줄만으로 된 짧은 회의입니다."""
+
+    proposals: tuple[Proposal, ...] | None = None
+    """`None` 이면 실시간 lane 이 안 돈 회의라 명제 피드가 비어 있습니다. 튜플이면 lane 이 돈 회의이고,
+    생성기가 잡담 줄을 인용한 명제를 섞어 지도에서 고르게 합니다."""
 
 
 @dataclass(frozen=True)

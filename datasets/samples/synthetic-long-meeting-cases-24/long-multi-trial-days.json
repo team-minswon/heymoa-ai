@@ -721,6 +721,292 @@
       "startMs": 7530000
     }
   ],
+  "proposal_changes": {
+    "0000006401001": [
+      {
+        "cursor": "1",
+        "operation": "CREATE",
+        "proposalId": "0000065100102",
+        "revisions": [
+          {
+            "proposalId": "0000065100102",
+            "revision": 1,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "하나만 덧붙이면 학생 할인 이야기는 다음 안건이랑도 연결돼요. 청구서 양식이랑 팀 플랜이 서로 얽혀 있어서 순서를 먼저 정해야 할 것 같습니다.",
+            "createdSequence": 38,
+            "citations": [
+              {
+                "segmentId": "0006610010038",
+                "sequence": 38,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "2",
+        "operation": "CREATE",
+        "proposalId": "0000065100103",
+        "revisions": [
+          {
+            "proposalId": "0000065100103",
+            "revision": 1,
+            "kind": "ACTION_ITEM",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "그건 그렇고 경쟁사 비교 문서는 아직 초안이라 다들 한 번씩 봐 주시면 좋겠어요. 다들 괜찮으시죠?",
+            "createdSequence": 70,
+            "citations": [
+              {
+                "segmentId": "0006610010070",
+                "sequence": 70,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "3",
+        "operation": "CREATE",
+        "proposalId": "0000065100104",
+        "revisions": [
+          {
+            "proposalId": "0000065100104",
+            "revision": 1,
+            "kind": "ISSUE",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "정리하면 청구서 양식 안을 두세 가지로 나눠서 비교해 보면 어떨까요? 어떻게 생각하세요?",
+            "createdSequence": 129,
+            "citations": [
+              {
+                "segmentId": "0006610010129",
+                "sequence": 129,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "4",
+        "operation": "CREATE",
+        "proposalId": "0000065100101",
+        "revisions": [
+          {
+            "proposalId": "0000065100101",
+            "revision": 1,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "무료 체험은 14일로 한다",
+            "createdSequence": 164,
+            "citations": [
+              {
+                "segmentId": "0006610010164",
+                "sequence": 164,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "5",
+        "operation": "CREATE",
+        "proposalId": "0000065100105",
+        "revisions": [
+          {
+            "proposalId": "0000065100105",
+            "revision": 1,
+            "kind": "STATUS_REPORT",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "하나만 덧붙이면 학생 할인을 지금 손대면 팀 플랜까지 같이 흔들릴 수 있어요. 학생 할인 쪽에서 반대 의견이 있었는데 이유가 꽤 타당했어요.",
+            "createdSequence": 283,
+            "citations": [
+              {
+                "segmentId": "0006610010283",
+                "sequence": 283,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      }
+    ],
+    "0000006401002": [
+      {
+        "cursor": "1",
+        "operation": "CREATE",
+        "proposalId": "0000065100202",
+        "revisions": [
+          {
+            "proposalId": "0000065100202",
+            "revision": 1,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "솔직히 간편 결제는 사용자 입장에서 한 번 더 생각해 보면 좋겠어요.",
+            "createdSequence": 52,
+            "citations": [
+              {
+                "segmentId": "0006610020052",
+                "sequence": 52,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "2",
+        "operation": "CREATE",
+        "proposalId": "0000065100203",
+        "revisions": [
+          {
+            "proposalId": "0000065100203",
+            "revision": 1,
+            "kind": "ACTION_ITEM",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "영수증 메일 관련해서 외부 의견도 들어 보면 어떨까 싶어요. 결제 완료 화면은 사용자 입장에서 한 번 더 생각해 보면 좋겠어요.",
+            "createdSequence": 182,
+            "citations": [
+              {
+                "segmentId": "0006610020182",
+                "sequence": 182,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "3",
+        "operation": "CREATE",
+        "proposalId": "0000065100201",
+        "revisions": [
+          {
+            "proposalId": "0000065100201",
+            "revision": 1,
+            "kind": "ISSUE",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "결제 화면에서 체험 기간을 7일로 안내할지, 가격 정책 회의의 숫자와 다르다",
+            "createdSequence": 251,
+            "citations": [
+              {
+                "segmentId": "0006610020251",
+                "sequence": 251,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "4",
+        "operation": "CREATE",
+        "proposalId": "0000065100204",
+        "revisions": [
+          {
+            "proposalId": "0000065100204",
+            "revision": 1,
+            "kind": "ISSUE",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "잠깐만요, 결제 완료 화면 일정은 다른 팀 상황도 봐야 해서 아직 열려 있어요.",
+            "createdSequence": 261,
+            "citations": [
+              {
+                "segmentId": "0006610020261",
+                "sequence": 261,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "5",
+        "operation": "CREATE",
+        "proposalId": "0000065100205",
+        "revisions": [
+          {
+            "proposalId": "0000065100205",
+            "revision": 1,
+            "kind": "STATUS_REPORT",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "그러니까 결제 완료 화면 건은 은지 님 의견을 한 번 더 듣고 정하면 좋겠어요. 카드 등록 쪽은 큰 고비는 넘겼고 이제 정리만 남았어요. 다들 괜찮으시죠?",
+            "createdSequence": 266,
+            "citations": [
+              {
+                "segmentId": "0006610020266",
+                "sequence": 266,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      }
+    ]
+  },
   "turns": [
     {
       "user": "두 회의에서 무료 체험 기간을 각각 며칠로 얘기했는지 정리해 주세요.",

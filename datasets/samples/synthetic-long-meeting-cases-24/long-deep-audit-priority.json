@@ -375,6 +375,178 @@
       "startMs": 6480000
     }
   ],
+  "proposal_changes": {
+    "0000006400401": [
+      {
+        "cursor": "1",
+        "operation": "CREATE",
+        "proposalId": "0000065040103",
+        "revisions": [
+          {
+            "proposalId": "0000065040103",
+            "revision": 1,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "하나만 덧붙이면 개인정보 처리 방침 부분은 저도 정확히 기억이 안 나서 확인이 필요해요. 일단 그 정도로 보죠.",
+            "createdSequence": 8,
+            "citations": [
+              {
+                "segmentId": "0006604010008",
+                "sequence": 8,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "2",
+        "operation": "CREATE",
+        "proposalId": "0000065040104",
+        "revisions": [
+          {
+            "proposalId": "0000065040104",
+            "revision": 1,
+            "kind": "ACTION_ITEM",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "근데 백업 암호화 범위를 좁히면 개인정보 처리 방침도 같이 정리될 것 같아요.",
+            "createdSequence": 108,
+            "citations": [
+              {
+                "segmentId": "0006604010108",
+                "sequence": 108,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "3",
+        "operation": "CREATE",
+        "proposalId": "0000065040105",
+        "revisions": [
+          {
+            "proposalId": "0000065040105",
+            "revision": 1,
+            "kind": "ISSUE",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "음, 취약점 점검이 생각보다 손이 많이 가더라고요. 보안 교육 관련해서 법무 쪽 확인이 필요할 수도 있어요.",
+            "createdSequence": 151,
+            "citations": [
+              {
+                "segmentId": "0006604010151",
+                "sequence": 151,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "4",
+        "operation": "CREATE",
+        "proposalId": "0000065040101",
+        "revisions": [
+          {
+            "proposalId": "0000065040101",
+            "revision": 1,
+            "kind": "ISSUE",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "감사 지적 중 가장 급한 것은 퇴사자 계정이 열흘 넘게 살아 있던 것",
+            "createdSequence": 216,
+            "citations": [
+              {
+                "segmentId": "0006604010216",
+                "sequence": 216,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "5",
+        "operation": "CREATE",
+        "proposalId": "0000065040102",
+        "revisions": [
+          {
+            "proposalId": "0000065040102",
+            "revision": 1,
+            "kind": "ACTION_ITEM",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "소라: 퇴사 처리 당일에 계정을 잠그는 절차를 만든다",
+            "createdSequence": 217,
+            "citations": [
+              {
+                "segmentId": "0006604010217",
+                "sequence": 217,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "6",
+        "operation": "CREATE",
+        "proposalId": "0000065040106",
+        "revisions": [
+          {
+            "proposalId": "0000065040106",
+            "revision": 1,
+            "kind": "STATUS_REPORT",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "근데 네트워크 분리 때문에 외부 업체 계정 일정이 밀리지 않게 조심해야 해요.",
+            "createdSequence": 240,
+            "citations": [
+              {
+                "segmentId": "0006604010240",
+                "sequence": 240,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      }
+    ]
+  },
   "turns": [
     {
       "user": "감사 지적 중에 제일 급하다고 본 게 뭐였죠?",

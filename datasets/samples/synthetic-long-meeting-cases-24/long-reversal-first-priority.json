@@ -594,6 +594,206 @@
       "startMs": 13320000
     }
   ],
+  "proposal_changes": {
+    "0000006400901": [
+      {
+        "cursor": "1",
+        "operation": "CREATE",
+        "proposalId": "0000065090103",
+        "revisions": [
+          {
+            "proposalId": "0000065090103",
+            "revision": 1,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "정리하면 파트너 연동 자료는 2페이지부터 보시면 돼요. 알림 센터를 지금 손대면 사용자 인터뷰까지 같이 흔들릴 수 있어요.",
+            "createdSequence": 12,
+            "citations": [
+              {
+                "segmentId": "0006609010012",
+                "sequence": 12,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "2",
+        "operation": "CREATE",
+        "proposalId": "0000065090104",
+        "revisions": [
+          {
+            "proposalId": "0000065090104",
+            "revision": 1,
+            "kind": "ACTION_ITEM",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "아 네, 민형 님 말씀대로 실험 플랫폼은 조금 더 지켜보는 게 맞겠네요. 어떻게 생각하세요?",
+            "createdSequence": 73,
+            "citations": [
+              {
+                "segmentId": "0006609010073",
+                "sequence": 73,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "3",
+        "operation": "CREATE",
+        "proposalId": "0000065090101",
+        "revisions": [
+          {
+            "proposalId": "0000065090101",
+            "revision": 1,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "4분기 1순위는 위젯 기능이다",
+            "createdSequence": 162,
+            "citations": [
+              {
+                "segmentId": "0006609010162",
+                "sequence": 162,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "4",
+        "operation": "CREATE",
+        "proposalId": "0000065090105",
+        "revisions": [
+          {
+            "proposalId": "0000065090105",
+            "revision": 1,
+            "kind": "ISSUE",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "그러니까 사용자 인터뷰 때문에 검색 개선 일정이 밀리지 않게 조심해야 해요. 협업 기능 문제는 지난 분기에도 비슷하게 나왔던 거죠. 나중에 다시 얘기해요.",
+            "createdSequence": 172,
+            "citations": [
+              {
+                "segmentId": "0006609010172",
+                "sequence": 172,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "5",
+        "operation": "CREATE",
+        "proposalId": "0000065090106",
+        "revisions": [
+          {
+            "proposalId": "0000065090106",
+            "revision": 1,
+            "kind": "STATUS_REPORT",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "아까 얘기 이어서 하면 기술 부채는 아직 결론 내기 이르니까 자료를 더 모아 보죠. 알림 센터는 사용자 입장에서 한 번 더 생각해 보면 좋겠어요. 다들 괜찮으시죠?",
+            "createdSequence": 201,
+            "citations": [
+              {
+                "segmentId": "0006609010201",
+                "sequence": 201,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "6",
+        "operation": "RETRACT",
+        "proposalId": "0000065090101",
+        "revisions": [
+          {
+            "proposalId": "0000065090101",
+            "revision": 2,
+            "kind": "DECISION",
+            "status": "CLOSED",
+            "closeReason": "RETRACTED",
+            "content": "4분기 1순위는 위젯 기능이다",
+            "createdSequence": 162,
+            "citations": [
+              {
+                "segmentId": "0006609010444",
+                "sequence": 444,
+                "role": "RETRACTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "7",
+        "operation": "CREATE",
+        "proposalId": "0000065090102",
+        "revisions": [
+          {
+            "proposalId": "0000065090102",
+            "revision": 1,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "4분기 1순위는 오프라인 모드다",
+            "createdSequence": 444,
+            "citations": [
+              {
+                "segmentId": "0006609010444",
+                "sequence": 444,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      }
+    ]
+  },
   "turns": [
     {
       "user": "워크숍 초반에 1순위로 처음 거론됐던 기능이 뭐였는지 기억이 안 나네요.",
