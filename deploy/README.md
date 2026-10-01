@@ -70,6 +70,7 @@ run_once() {
     --network-configuration 'awsvpcConfiguration={subnets=[subnet-0b7a79a21fbaf14df,subnet-0677c2d75152dc14a],securityGroups=[sg-089179d9e8038f959],assignPublicIp=ENABLED}' \
     --overrides "{\"containerOverrides\":[{\"name\":\"heymoa-ai\",\"command\":$1}]}" --query 'tasks[0].taskArn' --output text)
   aws ecs wait tasks-stopped --cluster heymoa --tasks "$t"
+  echo "출력: CloudWatch /ecs/heymoa-ai · ecs/heymoa-ai/${t##*/}"   # 수집이 늦어 아래가 비면 여기를 본다
   aws logs get-log-events --log-group-name /ecs/heymoa-ai --log-stream-name "ecs/heymoa-ai/${t##*/}" --query 'events[].message' --output text
   [ "$(aws ecs describe-tasks --cluster heymoa --tasks "$t" --query 'tasks[0].containers[0].exitCode' --output text)" = 0 ]
 }
