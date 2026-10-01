@@ -22,6 +22,7 @@
 import asyncio
 import logging
 from collections.abc import Sequence
+from functools import partial
 
 from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
 from heymoa.application.dto.project_knowledge import (
@@ -99,18 +100,29 @@ class Scoped(Retriever):
         references: ChatReferences,
         unavailable: Sequence[str],
     ) -> str:
-        """범위 절의 모양입니다. 여기서는 요약 전문과 상한 안의 전사를 싣습니다."""
-        return notes.scoped(
-            snapshots,
-            references,
-            self._limits.summary_chars,
-            self._limits.scoped_transcript_chars,
-            unavailable,
+        if self._loads_whole_scope(snapshots):
+            return notes.scoped(
+                snapshots,
+                references,
+                self._limits.summary_chars,
+                self._limits.scoped_transcript_chars,
+                unavailable,
+            )
+        return notes.scoped_index(
+            snapshots, found, references, self._limits.index_summary_chars, unavailable
         )
 
-    def _listed(self, value: KnowledgeItems) -> KnowledgeItems:
-        """승인 항목·할 일 절에 실을 항목입니다. 여기서는 읽은 그대로입니다."""
-        return value
+    def _loads_whole_scope(self, snapshots: Sequence[NoteSnapshot]) -> bool:
+        """범위 절에 요약 전문과 상한 안의 전사를 싣나, 색인만 싣나. 여기서는 늘 싣습니다."""
+        return True
+
+    def _loads_whole_knowledge(
+        self,
+        items: Sequence[KnowledgeItems | KnowledgeReadFailure],
+        tasks: Sequence[KnowledgeItems | KnowledgeReadFailure],
+    ) -> bool:
+        """승인 항목·할 일을 읽은 그대로 싣나, 앞부분만 잘라 싣나. 여기서는 늘 그대로입니다."""
+        return True
 
     async def _scoped_notes(
         self, context: AgentContext, note_ids: list[str]
@@ -138,18 +150,15 @@ class Scoped(Retriever):
         읽기는 한꺼번에 기다리고, 싣기는 프로젝트·절 순서대로 해서 번호(K)가 턴마다 같게 붙습니다.
         """
         projects = context.turn.project_ids
-        found = await asyncio.gather(
-            *(
-                self._read(knowledge, context, project, kind, limit)
-                for project in projects
-                for kind, limit in (
-                    (None, self._limits.knowledge_index_items),
-                    (ProposalKind.ACTION_ITEM, self._limits.knowledge_index_tasks),
-                )
-            )
-        )
+        found = await self._read_approved(knowledge, context)
         references = context.references
         covers = self._limits.knowledge_index_tasks >= self._limits.knowledge_index_items
+        whole = self._loads_whole_knowledge(found[::2], found[1::2])
+        listed = (
+            _as_read
+            if whole
+            else partial(project_knowledge.headlines, chars=self._limits.index_item_chars)
+        )
         blocks = []
         for project, items, tasks in zip(projects, found[::2], found[1::2], strict=True):
             # 할 일 읽기가 항목 색인보다 크면, kind 로 걸렀든 옛 서버의 섞인 앞쪽이든 색인의 할 일을
@@ -157,17 +166,33 @@ class Scoped(Retriever):
             tasks_read = isinstance(tasks, KnowledgeItems) and covers
             blocks.append(
                 project_knowledge.index(
-                    project, self._listed(items), references, without_tasks=tasks_read
+                    project, listed(items), references, without_tasks=tasks_read
                 )
                 if isinstance(items, KnowledgeItems)
                 else project_knowledge.index_unavailable(project, items, references)
             )
             blocks.append(
-                project_knowledge.tasks(project, self._listed(tasks), references)
+                project_knowledge.tasks(project, listed(tasks), references)
                 if isinstance(tasks, KnowledgeItems)
                 else project_knowledge.tasks_unavailable(project, tasks, references)
             )
-        return "\n\n".join(blocks)
+        body = "\n\n".join(blocks)
+        return body if whole else f"{project_knowledge.HEADLINES_NOTE}\n\n{body}"
+
+    async def _read_approved(
+        self, knowledge: ProjectKnowledge, context: AgentContext
+    ) -> list[KnowledgeItems | KnowledgeReadFailure]:
+        """프로젝트마다 승인 항목과 할 일을 차례로 번갈아 둔 읽기 결과입니다."""
+        return await asyncio.gather(
+            *(
+                self._read(knowledge, context, project, kind, limit)
+                for project in context.turn.project_ids
+                for kind, limit in (
+                    (None, self._limits.knowledge_index_items),
+                    (ProposalKind.ACTION_ITEM, self._limits.knowledge_index_tasks),
+                )
+            )
+        )
 
     @staticmethod
     async def _read(
@@ -197,3 +222,7 @@ class Scoped(Retriever):
                 "승인 목록 요청을 못 만들어 실패로 싣습니다: code=%s %s", code, failure_where(error)
             )
             return code
+
+
+def _as_read(value: KnowledgeItems) -> KnowledgeItems:
+    return value

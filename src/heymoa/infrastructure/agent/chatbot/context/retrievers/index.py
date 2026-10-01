@@ -10,32 +10,20 @@
 
 from collections.abc import Sequence
 
-from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
-from heymoa.application.dto.project_knowledge import KnowledgeItems
-from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
-from heymoa.application.services.chat_references import ChatReferences
+from heymoa.application.dto.notes import NoteSnapshot
+from heymoa.application.dto.project_knowledge import KnowledgeItems, KnowledgeReadFailure
 from heymoa.infrastructure.agent.chatbot.context.retrievers.scoped import Scoped
-from heymoa.infrastructure.rendering import notes, project_knowledge
-from heymoa.infrastructure.runtime import AgentContext
 
 __all__ = ["Index"]
 
 
 class Index(Scoped):
-    def _scope(
+    def _loads_whole_scope(self, snapshots: Sequence[NoteSnapshot]) -> bool:
+        return False
+
+    def _loads_whole_knowledge(
         self,
-        snapshots: Sequence[NoteSnapshot],
-        found: WorkspaceNotes | None,
-        references: ChatReferences,
-        unavailable: Sequence[str],
-    ) -> str:
-        return notes.scoped_index(
-            snapshots, found, references, self._limits.index_summary_chars, unavailable
-        )
-
-    def _listed(self, value: KnowledgeItems) -> KnowledgeItems:
-        return project_knowledge.headlines(value, self._limits.index_item_chars)
-
-    async def _approved(self, knowledge: ProjectKnowledge, context: AgentContext) -> str:
-        listed = await super()._approved(knowledge, context)
-        return f"{project_knowledge.HEADLINES_NOTE}\n\n{listed}"
+        items: Sequence[KnowledgeItems | KnowledgeReadFailure],
+        tasks: Sequence[KnowledgeItems | KnowledgeReadFailure],
+    ) -> bool:
+        return False
