@@ -18,6 +18,7 @@ from heymoa.domain.value_objects.meeting_relation import RelationJudgment
 from heymoa.domain.value_objects.project_relation import ProjectRelationKind
 from heymoa.infrastructure.agent.analysis.outputs.assignment import AssigneeOutput
 from heymoa.infrastructure.agent.analysis.outputs.items import ItemListOutput
+from heymoa.infrastructure.agent.analysis.outputs.meeting import ProposalLabel
 
 __all__ = ["ProjectRelationOutput"]
 
@@ -31,7 +32,7 @@ class ProjectLinkOutput(BaseModel):
     종류와 방향을 따르고, judgment 는 발화 근거가 분명하면 PROPOSED, 애매하면 UNCERTAIN 입니다."""
 
     model_config = STRICT
-    source: StrictStr = Field(description=_SOURCE)
+    source: ProposalLabel = Field(description=_SOURCE)
     target: StrictInt = Field(description="project_items 의 number")
     kind: ProjectRelationKind
     judgment: RelationJudgment
@@ -69,7 +70,7 @@ class TaskChangeOutput(BaseModel):
     """기존 할 일 하나의 담당·기한 변경입니다. 바꾸지 않는 칸은 null 입니다. 완료·취소는 relations 로 냅니다."""
 
     model_config = STRICT
-    source: StrictStr = Field(description=_SOURCE)
+    source: ProposalLabel = Field(description=_SOURCE)
     target: StrictInt = Field(description="바꿀 할 일의 project_items number")
     assignee: AssigneeChangeOutput | None
     due: DueChangeOutput | None

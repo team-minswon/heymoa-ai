@@ -113,7 +113,7 @@ class LiveRelationService:
         self._group: TaskGroup | None = None
 
     @asynccontextmanager
-    async def serving(self) -> AsyncIterator[None]:
+    async def open_slots(self) -> AsyncIterator[None]:
         """워커가 사는 동안 흐름을 띄울 자리를 엽니다. 이 안에서는 신호와 tick 이 흐름을 기다리지 않습니다.
 
         자리 밖(재생·테스트)에서는 흐름을 끝까지 돌리고 돌아옵니다.
