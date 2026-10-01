@@ -3,6 +3,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from heymoa.application.policies.nodes import Capability, NodeSpec
 
 __all__ = [
+    "AgendaSummaryPolicy",
     "MeetingAnalysisPolicy",
     "MeetingRetryPolicy",
     "ProjectCandidatePolicy",
@@ -76,6 +77,29 @@ class SummaryLimits(BaseModel):
     """나눈 단락이 나누기 규칙에 걸리면 요약을 버리지 않고 그 묶음만 안 나눈 단락 하나로 합칩니다."""
 
 
+class AgendaSummaryPolicy(BaseModel):
+    """안건 경계로 명제를 나눠 안건마다 병렬로 해석하는 요약 경로의 값입니다.
+
+    경계·병합·분할은 이 값과 입력만으로 정해집니다. 동시 실행 수와 단위 시간은 운영 모델의
+    Summary 시간을 재며 고르는 값이라 정책에 둡니다.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    min_agenda_proposals: int = Field(gt=0)
+    """명제가 이보다 적은 안건은 앞 안건에 붙입니다. 모델 경계의 한두 명제짜리 자투리를 막습니다."""
+    max_unit_proposals: int = Field(gt=0)
+    """해석 호출 하나에 싣는 명제 수 상한입니다. 넘는 안건은 처리 단위로만 고르게 나누고 안건은 그대로입니다."""
+    unit_timeout_seconds: float = Field(gt=0)
+    """경계·해석·종합 호출 하나의 시간 상한입니다. 넘으면 그 단위만 대체 결과로 채웁니다."""
+    max_concurrency: int = Field(gt=0)
+    """동시에 나가는 해석·종합 호출 수입니다. 큰 회의의 안건 수를 덮어야 나눠 기다리지 않습니다."""
+    synthesize_with_reading: bool
+    """결정 종합을 안건 해석과 동시에 돌립니다. 끄면 해석이 끝난 뒤에 돕니다."""
+    max_lead_decisions: int = Field(gt=0)
+    """도입에 싣는 결정 수 상한입니다. 나머지는 안건 단락에 남습니다."""
+
+
 class ProjectCandidatePolicy(BaseModel):
     """프로젝트 대비가 도착 항목을 모으는 한계선입니다. 목표가 아니라 한계선이고 충돌 골든 셋으로 조입니다."""
 
@@ -129,6 +153,7 @@ class MeetingAnalysisPolicy(BaseModel):
     summary: MeetingCall
     graph: RelationGraphPolicy
     summary_limits: SummaryLimits
+    agenda_summary: AgendaSummaryPolicy
     project_candidates: ProjectCandidatePolicy
     assignment_window: int = Field(gt=0)
     """할 일 인용 발화 앞뒤로 함께 싣는 발화 수입니다. 한계선이고 담당·기한 골든 셋으로 조입니다."""
@@ -137,6 +162,12 @@ class MeetingAnalysisPolicy(BaseModel):
     def _require_lease_beyond_run(self) -> "MeetingAnalysisPolicy":
         if self.lease_seconds <= self.run_timeout_seconds:
             raise ValueError("실행 임대가 한 판 기한보다 길어야 합니다")
+        return self
+
+    @model_validator(mode="after")
+    def _require_unit_within_run(self) -> "MeetingAnalysisPolicy":
+        if self.agenda_summary.unit_timeout_seconds >= self.run_timeout_seconds:
+            raise ValueError("안건 요약의 단위 시간이 한 판 기한보다 짧아야 합니다")
         return self
 
 
