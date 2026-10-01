@@ -5,7 +5,7 @@
 `ItemListOutput` 과 같은 규약입니다 — 항목이 있었는데 전부 어겼으면 호출이 실패한 것으로 봅니다.
 """
 
-from typing import Literal
+from typing import Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, StrictInt, ValidationError
 
@@ -14,16 +14,17 @@ from heymoa.domain.value_objects.proposal import ProposalKind
 
 __all__ = ["build_precision_schema", "parse_precision_output"]
 
-_VERDICTS = [verdict.value for verdict in PrecisionVerdict]
-_KINDS = ["DECISION", "ACTION_ITEM", "ISSUE", "STATUS_REPORT", "INSIGHT"]
+_Kind = Literal["DECISION", "ACTION_ITEM", "ISSUE", "STATUS_REPORT", "INSIGHT"]
 """새 명제가 될 수 있는 종류입니다. 추출 프롬프트가 AGENDA·QUESTION 을 새로 만들지 않습니다."""
+_KINDS = list(get_args(_Kind))
+_VERDICTS = [verdict.value for verdict in PrecisionVerdict]
 
 
 class _VerdictOutput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     item: StrictInt
-    verdict: Literal["KEEP", "RECLASSIFY", "DROP"]
-    kind: Literal["DECISION", "ACTION_ITEM", "ISSUE", "STATUS_REPORT", "INSIGHT"] | None
+    verdict: PrecisionVerdict
+    kind: _Kind | None
 
 
 class _PrecisionOutput(BaseModel):
@@ -67,7 +68,7 @@ def parse_precision_output(body: object) -> dict[int, PrecisionJudgement]:
     judged: dict[int, PrecisionJudgement] = {}
     for item in valid:
         kind = None if item.kind is None else ProposalKind(item.kind)
-        judged.setdefault(item.item, PrecisionJudgement(PrecisionVerdict(item.verdict), kind))
+        judged.setdefault(item.item, PrecisionJudgement(item.verdict, kind))
     return judged
 
 
