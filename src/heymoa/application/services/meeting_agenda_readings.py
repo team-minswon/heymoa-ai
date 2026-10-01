@@ -111,9 +111,7 @@ def to_reading(draft: AgendaReadingDraft, unit: AgendaUnit) -> AgendaReading:
 def fallback_reading(inputs: MeetingInput, unit: AgendaUnit) -> AgendaReading:
     """명제를 발화 순으로 늘어놓습니다."""
     proposals = _proposals(inputs)
-    listed = tuple(
-        SummarySentence(display_text(proposals[r].content), (r,), ()) for r in unit.proposals
-    )
+    listed = tuple(SummarySentence(proposals[r].content, (r,), ()) for r in unit.proposals)
     return AgendaReading(None, listed, (), (), 0)
 
 
