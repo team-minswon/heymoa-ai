@@ -69,17 +69,23 @@ class ToolCatalog:
         spec = self._by_model_name.get(model_name)
         return spec.name if spec else model_name
 
-    def summarize_call(self, model_name: str, args: Any) -> str | None:
+    def summarize_call(
+        self, model_name: str, args: Any, references: ChatReferences | None = None
+    ) -> str | None:
         """승인 카드 한 줄입니다. 모르는 도구나 잘못된 JSON도 실행을 막지 않습니다.
+
+        번호표를 주면 번호로 무엇을 여는지 말하는 도구(`describe`)가 그것을 씁니다.
 
         `Exception`을 통째로 잡습니다. 카드를 못 만드는 것이 승인을 못 받는 것보다
         가벼운데, 좁게 잡으면 어느 provider가 새 예외를 내는 날 턴이 죽습니다.
         """
         spec = self._by_model_name.get(model_name)
-        if spec is None or spec.summarize is None or not isinstance(args, dict):
+        if spec is None or not isinstance(args, dict):
             return None
         try:
-            return spec.summarize(args)
+            if spec.describe is not None and references is not None:
+                return spec.describe(args, references)
+            return spec.summarize(args) if spec.summarize is not None else None
         except Exception as error:
             logger.debug(
                 "도구 카드 요약을 못 만들었습니다: tool=%s code=%s %s",

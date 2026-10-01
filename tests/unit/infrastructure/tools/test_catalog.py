@@ -8,6 +8,7 @@ from typing import Any
 
 from langchain_core.tools import tool
 
+from heymoa.application.services.chat_references import ChatReferences
 from heymoa.infrastructure.tools.catalog import TRUNCATED, ToolCatalog
 from heymoa.infrastructure.tools.spec import ToolSpec
 from tests.factories.policies import RENDERING, tool_deps
@@ -104,6 +105,20 @@ def test_잘못된_인자로도_카드를_만들다_안_터진다() -> None:
     broken = _spec("linear.x", "b", "write", summarize=_boom)
 
     assert ToolCatalog((broken,)).summarize_call("linear_x", {"a": 1}) is None
+
+
+def test_번호표를_주면_번호로_말하는_카드를_쓴다() -> None:
+    """번호만 받는 도구가 무엇을 여는지 말하려면 번호표가 필요합니다."""
+    spec = _spec("notes.x", "n", summarize=lambda _: "이름만", describe=lambda _a, _r: "내용까지")
+
+    assert ToolCatalog((spec,)).summarize_call("notes_x", {}, ChatReferences()) == "내용까지"
+
+
+def test_번호표가_없으면_이름만_말한다() -> None:
+    """승인 카드는 번호표 없이 부릅니다."""
+    spec = _spec("notes.x", "n", summarize=lambda _: "이름만", describe=lambda _a, _r: "내용까지")
+
+    assert ToolCatalog((spec,)).summarize_call("notes_x", {}) == "이름만"
 
 
 def test_인자가_dict가_아니면_카드를_안_만든다() -> None:

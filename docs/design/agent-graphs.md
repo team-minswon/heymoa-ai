@@ -212,7 +212,7 @@ profile당 그래프 하나이고 첫 턴에 컴파일한다. 지금은 profile 
 
 | profile | `when` | context | 직결 도구 | providers |
 |---|---|---|---|---|
-| `chat` | `{}` | `scoped` (범위 회의록 → 선택 프로젝트 → 노트 목록 → 승인 항목 색인. 더 넓힐지는 모델이 도구로 정함) | `notes.read` · `transcripts.search` · `project.knowledge` | linear · github |
+| `chat` | `{}` | `scoped` (범위 회의록 → 선택 프로젝트 → 노트 목록 → 승인 항목 색인. 더 넓힐지는 모델이 도구로 정함) | `notes.read` · `transcripts.search` · `project.knowledge` · `proposal.open` | linear · github |
 
 `project.knowledge` 묶음은 도구 셋이다. **같은 것을 다른 깊이로 읽는 도구는 하나로 둔다** — 모델이 이름 사이에서
 고르는 판단을 한 번 덜고, 무엇을 넣느냐(번호를 아는가)로만 가른다. 돌려주는 것의 종류가 다르면 나눈다.
@@ -256,7 +256,9 @@ profile당 그래프 하나이고 첫 턴에 컴파일한다. 지금은 profile 
 
 명제 지도는 근거 방식과 따로 켜는 실험 스위치다(`chat.profiles.chat.proposal_map.enabled`). 켜면 범위 회의마다
 `proposal-changes` 피드를 처음부터 읽어 명제별 최신 판으로 접고(`NoteProposals.from_revisions`), `proposals` 섹션에
-번호(`D3`)·종류·상태·내용 첫 줄만 싣는다. 판 이력과 인용 발화 앞뒤 전사는 모델이 `proposal_open` 으로 연다. 명제가 없는
+번호(`D3`)·종류·상태·내용 첫 줄만 싣는다. 판 이력과 인용 발화 앞뒤 전사는 모델이 `proposal_open` 으로 연다.
+도구는 스위치와 상관없이 늘 바인딩한다 — 지도가 없으면 부를 번호가 없다. 단계 줄은 번호표가 기억한 종류·내용으로
+「결정 ‘…’ 이력 보기」를 쓴다(`ToolSpec.describe`). 명제가 없는
 회의(실시간 lane 이 안 돈 회의)는 줄을 안 만들고 요약·전사 경로로 둔다. 왜 이 모양인지는
 [ideal.md](../issues/APP-764-agent-execution/docs/ideal.md) 1단계.
 

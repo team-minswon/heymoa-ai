@@ -83,7 +83,7 @@ profiles:
   chat:
     context: auto
     orchestrator: { model: openai/gpt-5.6-luna, effort: low, prompt: chat/scoped }
-    tools: [notes.read, transcripts.search, project.knowledge]
+    tools: [notes.read, transcripts.search, project.knowledge, proposal.open]
     providers: [linear, github]
     # 인용 실패(번호표에 없는 번호, 문턱을 주면 표식 없는 줄의 비율)가 난 답을 한 번 고쳐 쓰게 합니다.
     # 켜면 답을 다 쓸 때까지 모아 두었다 흘려 첫 글자가 늦습니다. 실험이
