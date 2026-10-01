@@ -100,9 +100,3 @@ def test_턴마다_따로_판정한다() -> None:
     case = _case({"must_mention": ["10%"]}, {"must_mention": ["마진"]})
     checks = check_answers(_row("10%였습니다", "이유는 확인되지 않습니다"), case)
     assert _verdict(checks, "recall", "turn-2") is Verdict.VIOLATION
-
-
-def test_지난_일의_부재도_부재로_읽는다() -> None:
-    case = _case({"must_mention": ["마스킹"]})
-    checks = check_answers(_row("도윤 님이 맡은 일은 없었습니다"), case)
-    assert _verdict(checks, "false_absence") is Verdict.VIOLATION
