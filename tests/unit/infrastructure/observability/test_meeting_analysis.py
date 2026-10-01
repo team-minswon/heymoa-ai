@@ -7,7 +7,10 @@ from heymoa.application.dto.meeting_analysis.run import (
     MeetingRun,
     MeetingRunStatus,
 )
+from heymoa.application.dto.meeting_analysis.summary import ClusterSet, SummaryResult
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.services.meeting_agenda_summary import AgendaSummary
+from heymoa.application.services.meeting_units import UnitFailure
 from heymoa.infrastructure.observability.meeting_analysis import MeetingAnalysisObserver
 
 
@@ -80,4 +83,37 @@ def test_요약만_실패한_판은_요약을_실패_코드로_세고_규칙은_
         _key("RELATIONS", "succeeded", "none"): 1,
         _key("EVALUATION", "succeeded", "none"): 1,
         _key("SUMMARY", "failed", "INVALID_OUTPUT"): 1,
+    }
+
+
+def _agenda_counts(summary: AgendaSummary) -> dict[_Key, int]:
+    reader = InMemoryMetricReader()
+    provider = MeterProvider(metric_readers=[reader])
+    try:
+        MeetingAnalysisObserver(provider.get_meter("test")).report_agenda_summary(Tsid(1), summary)
+        result = reader.get_metrics_data()
+        return {
+            tuple(sorted((point.attributes or {}).items())): int(point.value)
+            for resource in (result.resource_metrics if result else ())
+            for scope in resource.scope_metrics
+            for metric in scope.metrics
+            if metric.name == "heymoa.meeting_analysis.agenda_fallback"
+            and isinstance(metric.data, Sum)
+            for point in metric.data.data_points
+        }
+    finally:
+        provider.shutdown()
+
+
+def test_안건_요약은_대체된_단위만_단계와_사유로_셉니다() -> None:
+    summary = AgendaSummary(
+        SummaryResult(ClusterSet(()), None, (), ()),
+        UnitFailure.TIMEOUT,
+        (None, UnitFailure.INVALID_OUTPUT, None),
+        None,
+        0,
+    )
+    assert _agenda_counts(summary) == {
+        (("code", "GENERATION_TIMEOUT"), ("stage", "segmentation")): 1,
+        (("code", "INVALID_OUTPUT"), ("stage", "reading")): 1,
     }
