@@ -20,6 +20,7 @@ from benchmarks.project.cases import (
 from benchmarks.project.run import relate, summarize
 from heymoa.application.dto.project_analysis.job import ProjectFailure
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.project import LangChainProjectGenerator
 from heymoa.infrastructure.llm.prompts import StaticPrompts
@@ -46,7 +47,10 @@ class ProjectRelationAdapter:
     async def rows(self, cases: CaseSet[RelationCase], run: RunContext) -> AsyncGenerator[Row]:
         policies = run.policies
         generator = LangChainMeetingGenerator(
-            policies.meeting_analysis, run.models, StaticPrompts(policies.prompt_fallbacks)
+            policies.meeting_analysis,
+            run.models,
+            StaticPrompts(policies.prompt_fallbacks),
+            decision=policies.live.judge.criteria[ProposalKind.DECISION],
         )
         for case_id, case in cases.cases:
             row: Row = {

@@ -379,7 +379,10 @@ async def test_고정_루브릭을_끄면_평가_지시와_입력이_바이트�
 ) -> None:
     policies = load_policies()
     model = Model(EVALUATION)
-    await build(model).generate_region(meeting, AnalysisRegion.EVALUATION, Tsid(401))
+    evaluation = policies.meeting_analysis.evaluation.model_copy(update={"fixed_rubric": False})
+    await build(model, evaluation=evaluation).generate_region(
+        meeting, AnalysisRegion.EVALUATION, Tsid(401)
+    )
     stable, per_run = assemble(
         policies.prompt_fallbacks[policies.meeting_analysis.evaluation.prompt],
         {"input": render_meeting(meeting)},
