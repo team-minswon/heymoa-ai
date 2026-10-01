@@ -36,7 +36,7 @@ svg .badt { fill: var(--bad); font-size: 11.5px; }
 <main>
 <main>
   <header>
-    <div class="key">APP-775 · heymoa-ai · #218 · #226 · migrations 0024_relation_events</div>
+    <div class="key">APP-775 · heymoa-ai · #218 · #226 · #227 · migrations 0024_relation_events</div>
     <h1>실시간 관계 이력을 heymoa-ai DB 에 쌓아, 서버 API 없이도 관계 흐름이 돌 수 있게 했습니다</h1>
   </header>
   <section>
@@ -78,5 +78,16 @@ svg .badt { fill: var(--bad); font-size: 11.5px; }
       <tr><td>150 / 30</td><td class="n">175 (114)</td><td class="n">39~40초</td></tr>
     </table></div>
     <p class="muted">관계 쌍 −10% 는 한 회차·세 회의 중 하나가 반대 부호라 흔들림 안입니다. 150/30 이 더 낸 관계의 상당수는 같은 쌍의 양방향·종류 중복이었습니다. 두 게이트 모두 관계의 약 30% 가 같은 쌍 중복이라 따로 고칩니다.</p>
+  </section>
+  <section>
+    <h2>#227 운영 장애 핫픽스</h2>
+    <p>10-02 01:00 KST 배포에서 실시간 관계를 기본으로 켜자 20분 동안 Jev 관계 판정 3,598회, 대기 40,721건, 원장 충돌 205건이 났습니다. 관계가 꺼져 있던 동안 쌓인 <b>끝난 회의</b>의 명제를 소급 판정했고, 두 태스크가 같은 회의를 겨뤄 한쪽 판정이 버려졌습니다. 운영 시크릿으로 껐고(01:14) 다음을 고쳤습니다.</p>
+    <div class="scroll"><table>
+      <tr><th>고친 것</th><th>어떻게</th></tr>
+      <tr><td>끝난 회의 소급</td><td>폴링·신호 모두 진행 중 회의만. 끝난 회의는 회의 뒤 분석 몫</td></tr>
+      <tr><td>태스크 간 경합</td><td>판정 전 회의 임대(마이그레이션 0025, 조건부 UPDATE). 판정 동안 연결을 쥐지 않음</td></tr>
+      <tr><td>충돌·실패 뒤 변화 유실</td><td>이력을 다시 읽어 한 번 더 덧붙이고, 끝점 변화는 보류해 다음 tick. 변화마다 lane 재시도 상한</td></tr>
+    </table></div>
+    <p class="muted">Codex 리뷰 5회차까지 지적 P1 4·P2 4를 모두 고쳤습니다. 실시간 관계는 APP-601(회의 뒤 다듬기) 뒤에 다시 켭니다.</p>
   </section>
 </main>
