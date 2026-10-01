@@ -501,3 +501,39 @@ def test_모아_두는_답은_노드가_끝낸_답을_표식_걷고_흘린다() 
     found = list(events.from_updates(ROOT, {ANSWERS: {MESSAGES: [done]}}))
 
     assert found == [TextDelta("고친 답입니다.")]
+
+
+def test_왕복_사이의_답은_줄을_바꿔_잇는다() -> None:
+    """handoff 앞 안내와 돌아온 뒤의 답이 띄어쓰기 없이 붙지 않게 합니다."""
+    events = _events()
+    first = _answer_deltas(events, ["요청드리겠습니다."])
+
+    second = _answer_deltas(events, ["접근 가능한 저장소는 둘입니다."])
+
+    assert first + second == "요청드리겠습니다.\n접근 가능한 저장소는 둘입니다."
+
+
+def test_앞_답이_공백으로_끝나면_줄을_더하지_않는다() -> None:
+    events = _events()
+    first = _answer_deltas(events, ["요청드리겠습니다.\n"])
+
+    second = _answer_deltas(events, ["둘입니다."])
+
+    assert first + second == "요청드리겠습니다.\n둘입니다."
+
+
+def test_재개한_답도_앞_조각의_끝을_보고_잇는다() -> None:
+    """승인 뒤 재개는 새 번역기입니다. 앞 조각이 흘린 끝을 모르면 잇는 줄을 빠뜨립니다."""
+    events = _events()
+    events.continue_answer("요청드리겠습니다.")
+
+    assert _answer_deltas(events, ["만들었습니다."]) == "\n만들었습니다."
+
+
+def test_모아_두는_답도_왕복_사이를_줄로_잇는다() -> None:
+    events = _holding_events()
+    list(events.from_updates(ROOT, {ANSWERS: {MESSAGES: [AIMessage(content="찾겠습니다.")]}}))
+
+    found = list(events.from_updates(ROOT, {ANSWERS: {MESSAGES: [AIMessage(content="둘입니다.")]}}))
+
+    assert found == [TextDelta("\n둘입니다.")]

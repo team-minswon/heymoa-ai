@@ -15,7 +15,7 @@ from heymoa.application.services.chat_references import ChatReferences
 from heymoa.infrastructure.agent.chatbot.citation_marks import MarkStripper, strip_marks
 from heymoa.infrastructure.agent.chatbot.state import MESSAGES, PROVIDER_MESSAGES
 from heymoa.infrastructure.agent.chatbot.stream.tool_cards import ToolCards
-from heymoa.infrastructure.agent.chatbot.visible_text import to_visible_text
+from heymoa.infrastructure.agent.chatbot.visible_text import round_break, to_visible_text
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 
 __all__ = ["MODES", "GraphEvents"]
@@ -50,6 +50,14 @@ class GraphEvents:
         self._cards = ToolCards(catalog, skips, references)
         self._narrated: dict[tuple[str, ...], list[str]] = {}
         self._marks = MarkStripper()
+        self._answered = ""
+        """이 턴에 흘린 답의 마지막 글자입니다. 다음 왕복의 답 앞에 줄을 넣을지 봅니다."""
+        self._round_open = True
+
+    def continue_answer(self, answered: str) -> None:
+        """승인 앞 조각이 흘린 답을 알립니다. 재개 조각의 첫 답이 그 끝을 보고 이어집니다."""
+        self._answered = answered[-1:]
+        self._round_open = True
 
     def expect_result(self, tool_call_id: str) -> None:
         """시작 사건을 다른 스트림이 낸 호출입니다. 결과만 이 스트림이 냅니다."""
@@ -76,7 +84,7 @@ class GraphEvents:
             return
         node = str(metadata.get("langgraph_node", ""))
         if node in self._answers:
-            yield from _text_delta(self._marks.feed(text))
+            yield from self._answer_delta(self._marks.feed(text))
         elif node in self._narrates:
             self._narrated.setdefault(namespace, []).append(text)
 
@@ -94,18 +102,30 @@ class GraphEvents:
         messages = payload.get(MESSAGES) or payload.get(PROVIDER_MESSAGES) or []
         for message in messages:
             if isinstance(message, AIMessage) and node in self._holds:
-                yield from _text_delta(strip_marks(to_visible_text(message.content)))
+                yield from self._answer_delta(strip_marks(to_visible_text(message.content)))
+                self._round_open = True
                 yield from self._cards.started_events(message)
             elif isinstance(message, AIMessage) and node in self._narrates | self._answers:
                 # 답 하나가 끝났습니다. 표식이 되지 못한 꼬리를 도구 카드보다 먼저 흘립니다.
                 if node in self._answers:
-                    yield from _text_delta(self._marks.flush())
+                    yield from self._answer_delta(self._marks.flush())
+                    self._round_open = True
                 yield from self._flush_narration(node, namespace, message)
                 yield from self._cards.started_events(message)
             elif isinstance(message, ToolMessage):
                 event = self._cards.finished_event(message)
                 if event is not None:
                     yield event
+
+    def _answer_delta(self, text: str) -> Iterator[TurnEvent]:
+        """답 조각을 흘립니다. 왕복의 첫 조각이면 앞 왕복의 답과 맞닿는 자리에 줄을 넣습니다."""
+        if not text:
+            return
+        if self._round_open:
+            text = round_break(self._answered, text) + text
+            self._round_open = False
+        self._answered = text[-1]
+        yield TextDelta(text)
 
     def _flush_narration(
         self, node: str, namespace: tuple[str, ...], message: AIMessage
@@ -120,11 +140,6 @@ class GraphEvents:
         buffered = "".join(self._narrated.pop(namespace, []))
         if buffered:
             yield ThinkingDelta(_clip(buffered, self._narration_chars))
-
-
-def _text_delta(text: str) -> Iterator[TurnEvent]:
-    if text:
-        yield TextDelta(text)
 
 
 def _clip(text: str, limit: int) -> str:

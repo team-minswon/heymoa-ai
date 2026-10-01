@@ -26,7 +26,7 @@ from heymoa.infrastructure.agent.chatbot.state import (
     TURN_CONTENT,
     AgentState,
 )
-from heymoa.infrastructure.agent.chatbot.visible_text import to_visible_text
+from heymoa.infrastructure.agent.chatbot.visible_text import round_break, to_visible_text
 from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.llm.prompts import (
     PerRun,
@@ -87,11 +87,12 @@ def build_model_node(
         # 이 응답이 도구를 부르면 왕복이 하나 더 붙습니다. 호출이 몇 개든 하나입니다.
         if response.tool_calls:
             metrics.count_tool_batch()
+        before = state.get(TURN_CONTENT, "")
+        answer = strip_marks(to_visible_text(response.content))
         return {
             MESSAGES: [response],
             # 스트림과 같이 표식을 걷은 본문입니다. 표식 있는 전문은 `MESSAGES` 에 남습니다.
-            TURN_CONTENT: state.get(TURN_CONTENT, "")
-            + strip_marks(to_visible_text(response.content)),
+            TURN_CONTENT: before + round_break(before, answer) + answer,
             # 갈래는 전부 여기로 돌아오므로 이 노드가 마지막입니다. 승인으로 조각나도
             # 앞 조각의 근거는 state 에, 이번 조각의 근거는 context 에 있습니다.
             READ_NOTES: {**state.get(READ_NOTES, {}), **runtime.context.read_notes},

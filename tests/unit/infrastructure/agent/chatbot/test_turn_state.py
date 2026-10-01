@@ -10,12 +10,12 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
+from langchain_core.messages import AIMessage, AIMessageChunk, AnyMessage, HumanMessage
 from langgraph.errors import GraphRecursionError
 from langgraph.runtime import Runtime
 
 from heymoa.application.dto.credentials import ToolCredentials
-from heymoa.application.dto.turn_events import TurnFinished
+from heymoa.application.dto.turn_events import TextDelta, TurnFinished
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.application.policies.chat import (
     HistoryLimits,
@@ -43,6 +43,7 @@ from heymoa.infrastructure.tools import default_catalog
 from tests.factories.policies import RENDERING
 
 PROMPT = "chat/note"
+ANSWERS = "orchestrator"
 
 
 class _Answering:
@@ -283,3 +284,48 @@ async def test_한도를_넘은_턴도_어느_턴인지_남긴다(caplog: pytest
             pass
 
     assert "turn_id=t-9" in caplog.text
+
+
+async def test_모델_노드가_앞_왕복의_답과_줄을_바꿔_잇는다() -> None:
+    """스트림이 같은 자리에 줄을 넣으므로 토큰을 이은 결과와 `message_end.content` 가 같습니다."""
+    result = await _model_node(
+        {MESSAGES: [HumanMessage("질문")], TURN_CONTENT: "요청드리겠습니다."}, _context()
+    )
+
+    assert result[TURN_CONTENT] == "요청드리겠습니다.\n답입니다"
+
+
+class _ContinuedGraph(_ResumedGraph):
+    """승인 앞 조각이 안내 문장을 흘린 채 멈춘 턴입니다. 재개 뒤 답이 이어 붙습니다."""
+
+    def astream(self, payload: Any, **kwargs: Any) -> AsyncIterator[Any]:
+        self._resumed = True
+
+        async def items() -> AsyncIterator[Any]:
+            chunk = AIMessageChunk(content="만들었습니다.")
+            yield (), "messages", (chunk, {"langgraph_node": ANSWERS})
+
+        return items()
+
+    async def aget_state(self, config: Any) -> _Snapshot:
+        if not self._resumed:
+            return _Snapshot({TURN_CONTENT: "만들겠습니다."}, (_Interrupt(0.0),))
+        return _Snapshot({TURN_CONTENT: "만들겠습니다.\n만들었습니다."})
+
+
+async def test_재개_조각의_토큰은_앞_조각이_흘린_답과_줄을_바꿔_잇는다() -> None:
+    """승인 앞 조각과 재개 조각의 토큰을 이은 것이 `message_end.content` 와 같아야 합니다."""
+    context = _context()
+    events = GraphEvents(
+        default_catalog(RENDERING),
+        lambda _: False,
+        RENDERING.narration_chars,
+        context.references,
+        answers=frozenset({ANSWERS}),
+    )
+    graph: Any = _ContinuedGraph(0.0, {})
+    session = GraphSession(graph, context, events, 10, [], clock=lambda: 1.0)
+
+    found = [event async for event in session.stream(resume=ApprovalDecision.APPROVED)]
+
+    assert [each.delta for each in found if isinstance(each, TextDelta)] == ["\n만들었습니다."]

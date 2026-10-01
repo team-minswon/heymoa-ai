@@ -153,6 +153,8 @@ class GraphSession(AgentSession):
         asked_here = metrics.approval_since is not None
         metrics.approval_resolved()
         snapshot = await self._graph.aget_state(config)
+        values = snapshot.values if isinstance(snapshot.values, Mapping) else {}
+        self._events.continue_answer(str(values.get(TURN_CONTENT, "")))
         if not snapshot.interrupts:
             return
         value = snapshot.interrupts[0].value
