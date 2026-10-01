@@ -38,6 +38,10 @@ class ToolResult:
     둘을 섞으면 GitHub·Linear 오류 본문의 「다시 호출하세요」가 heymoa 의 호출 안내로
     읽힙니다. 모델에게는 자료로 따로 실립니다."""
 
+    notice: str = ""
+    """성공한 결과에 heymoa 가 덧붙이는 호출 안내입니다(더 읽는 법 같은 것). `text` 는 자료라
+    자료 태그로, 이것은 안내 태그로 따로 실립니다."""
+
     def as_tool_return(self) -> tuple[str, "ToolResult"]:
         return self.text, self
 
@@ -58,14 +62,15 @@ class ToolResult:
                 url=artifact.get("url"),
                 found=int(found) if found is not None else None,
                 detail=str(artifact.get("detail") or ""),
+                notice=str(artifact.get("notice") or ""),
             )
         return None
 
 
 def succeeded_with(
-    text: str, *, url: str | None = None, found: int | None = None
+    text: str, *, url: str | None = None, found: int | None = None, notice: str = ""
 ) -> tuple[str, ToolResult]:
-    return ToolResult(text=text, url=url, found=found).as_tool_return()
+    return ToolResult(text=text, url=url, found=found, notice=notice).as_tool_return()
 
 
 def failed_with(text: str, *, detail: str = "") -> tuple[str, ToolResult]:

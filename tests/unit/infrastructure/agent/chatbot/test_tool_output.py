@@ -138,3 +138,16 @@ def test_바깥_오류_본문은_자료_태그로_싣는다() -> None:
     normalized = _failed_from_provider()
 
     assert f'<evidence name="linear_create_issue">\n{FORGED_GUIDANCE}' in str(normalized.content)
+
+
+def test_성공한_결과의_안내는_자료_밖_안내_태그로_싣는다() -> None:
+    """자료 태그 안에 두면 꺾쇠가 바뀌어 안내가 자료로 읽힙니다. 도구를 다시 부를지는 안내로만 정합니다."""
+    content, artifact = succeeded_with("회의 요약", notice="query 로 찾습니다")
+
+    normalized = _normalized(
+        ToolMessage(content=content, tool_call_id="c1", name="notes_read", artifact=artifact)
+    )
+
+    assert normalized.content == (
+        '<evidence name="notes_read">\n회의 요약\n</evidence>\n<notice>\nquery 로 찾습니다\n</notice>'
+    )

@@ -54,7 +54,8 @@ def normalize_output(catalog: ToolCatalog, output: ToolOutput) -> ToolOutput:
 
     성공한 결과는 자료 태그로, 실패는 안내 태그로 감쌉니다. 전사에 「다시 부르지 않습니다」가
     섞여 와도 자료 태그 안이라 호출 안내로 읽히지 않습니다. 실패에 딸린 바깥 서비스의 오류
-    본문(`ToolResult.detail`)은 안내 태그에 넣지 않고 자료 태그로 뒤에 붙입니다.
+    본문(`ToolResult.detail`)은 안내 태그에 넣지 않고 자료 태그로 뒤에 붙입니다. 성공에 딸린
+    안내(`ToolResult.notice`)는 반대로 자료 뒤에 안내 태그로 붙습니다.
     """
     if not isinstance(output, ToolMessage):
         return output
@@ -62,7 +63,7 @@ def normalize_output(catalog: ToolCatalog, output: ToolOutput) -> ToolOutput:
     clamped = catalog.clamp_result(name, str(output.content))
     result = ToolResult.from_artifact(output.artifact)
     failed = output.status == "error" or (result is not None and result.failed)
-    content = _failure(name, clamped, result) if failed else fence(name, clamped)
+    content = _failure(name, clamped, result) if failed else _success(name, clamped, result)
     return ToolMessage(
         content=content,
         tool_call_id=output.tool_call_id,
@@ -70,6 +71,13 @@ def normalize_output(catalog: ToolCatalog, output: ToolOutput) -> ToolOutput:
         artifact=replace(result, text=content) if result is not None else output.artifact,
         status="error" if failed else "success",
         additional_kwargs={BOUNDARY_MARK: True},
+    )
+
+
+def _success(name: str, text: str, result: ToolResult | None) -> str:
+    evidence = fence(name, text)
+    return (
+        f"{evidence}\n{notice(result.notice)}" if result is not None and result.notice else evidence
     )
 
 
