@@ -26,12 +26,13 @@
 | `src/heymoa/infrastructure/policies/meeting-analysis.yml` | 위 정책 값 | `agenda_summary:` 절. 값은 exp 채택값에서 옮기고 근거 한 줄 |
 | `src/heymoa/infrastructure/config/settings.py` | `LIVE_RELATIONS_ENABLED` 등 런타임 스위치 | `MEETING_AGENDA_SUMMARY_ENABLED`(새 경로), `MEETING_SUMMARY_RELATIONS_ENABLED`(관계 해석) 두 스위치, 기본값 꺼짐 |
 | `src/heymoa/application/services/meeting_agendas.py` | (신규) | 명제 정렬, 모델 경계 → 짧은 구간 병합 → 상한 분할 → `ClusterSet`. 관계 ON 이면 안건 안쪽 관계만 붙인다. 순수 함수 |
-| `src/heymoa/application/services/meeting_units.py` | (신규) | 단위 병렬 실행기: 동시 실행 상한·단위 시간·실패 시 대체 값·사유(입력에 없는 명제 번호는 `REFERENCE_OUT_OF_RANGE`). 결과 값만 돌려주고 관측은 호출자가 그린다 |
-| `src/heymoa/application/services/meeting_agenda_summary.py` | (신규) | 경계 → 해석(병렬)·종합 → `SummaryResult` 조립. 종합의 명제 근거를 안건 순번으로 옮기고, 실패 단위는 결정적 대체(명제 나열·안건 제목)로 채운다 |
-| `src/heymoa/application/services/meeting_agenda_readings.py` | (신규) | 세 호출의 port 부르기와 모델 출력 번호 → 명제 되돌리기, 해석 실패의 결정적 대체 |
+| `src/heymoa/application/services/meeting_units.py` | (신규) | 3단계: 단위 병렬 실행기(동시 실행 상한·단위 시간·실패 시 대체 값·사유). **7단계가 지운다** — 같은 일을 그래프의 Send·`max_concurrency` 가 한다 |
+| `src/heymoa/application/services/meeting_agenda_summary.py` | (신규) | 해석·종합 결과 → `SummaryResult` 조립. 종합의 명제 근거를 안건 순번으로 옮기고, 실패 단위는 결정적 대체(명제 나열·안건 제목)로 채운다. 7단계부터 실행 순서는 그래프가 갖고 여기는 순수 함수만 남는다 |
+| `src/heymoa/application/services/meeting_agenda_readings.py` | (신규) | 모델 출력 번호 → 명제 되돌리기, 해석 실패의 결정적 대체, 실패 사유 분류. 7단계부터 모델을 부르지 않는다 |
 | `src/heymoa/application/services/meeting_lead_candidates.py` | (신규) | 결정 종합에 싣는 도입 후보를 합의 신호로 고른다. 정책으로 끌 수 있다 |
 | `src/heymoa/application/dto/meeting_analysis/agenda.py` | (신규) | 세 호출이 port 를 건너는 입력·초안(우리 말) |
-| `src/heymoa/application/interfaces/meeting_analysis.py` | `MeetingGenerator` port | 새 port `AgendaSummaryGenerator`(`segment_agendas`·`read_agenda`·`synthesize_decisions`) — 기존 port 를 넓히지 않는다 |
+| `src/heymoa/application/interfaces/meeting_analysis.py` | `MeetingGenerator` port | 4단계: 새 port `AgendaSummaryGenerator`(모델 세 호출) — 기존 port 를 넓히지 않는다. 7단계: application 이 부르는 port 는 `AgendaSummarizer`(안건 요약 한 번) 하나가 되고, 모델 세 호출의 모양은 그래프 쪽으로 옮긴다 |
+| `src/heymoa/infrastructure/agent/analysis/agenda_graph.py` | (신규, 7단계) | `LangGraphAgendaSummarizer`. 경계 → 해석(Send)·종합 → 조립 그래프. 노드는 application 함수만 부른다 |
 | `src/heymoa/application/services/meeting_generation.py` | 영역을 RELATIONS → EVALUATION → SUMMARY 순으로 돈다 | 새 경로가 켜지면 SUMMARY 를 그 경로로. 관계 해석 OFF 면 SUMMARY 를 RELATIONS 와 동시에 시작하고 결과만 영역 순서로 내보내며, RELATIONS 실패는 지금처럼 SUMMARY 를 같은 사유로 닫는다 |
 | `src/heymoa/infrastructure/agent/analysis/agenda.py` | (신규) | 세 호출의 프롬프트 렌더·동적 enum 스키마·파싱·명제 번호 제거 |
 | `src/heymoa/infrastructure/policies/prompts.yml` | 영역 프롬프트 폴백 | `meeting/agenda-segmentation`·`meeting/agenda-reading`·`meeting/decision-synthesis` 세 항목(exp 프롬프트 옮김) |
@@ -53,7 +54,8 @@ flowchart LR
     S3 --> S5
     S4 --> S5
     S5 --> S6["6 영역 실행에 꽂기<br/>관계 OFF 는 RELATIONS 와 동시"]
-    S6 --> S7["7 벤치마크로 제품 코드 재기"]
+    S6 --> S6G["7 안건 요약을<br/>LangGraph 서브그래프로"]
+    S6G --> S7["8 벤치마크로 제품 코드 재기"]
     S7 --> G["마지막 관문<br/>검사 넷 · 짝 검사 · 운영 모델 시간"]
 ```
 
@@ -95,7 +97,14 @@ flowchart LR
 - 검증: `uv run pytest -q tests/unit/application/meeting_analysis tests/unit/infrastructure/container -n 4 -m "not eval and not integration and not e2e and not benchmark"`, 그리고 짝 검사 `uv run pytest -m "pair and not eval"`(server 검증 통과 확인)
 - 되돌리기: 스위치 기본값 꺼짐이라 배포돼도 동작이 같다. 커밋 revert 로 원상복구
 
-### 7. 벤치마크로 제품 코드 재기와 결과물 펼쳐 보기
+### 7. 안건 요약을 LangGraph 서브그래프로
+
+- 근거: 호출이 여럿이거나 병렬·분기·사람 대기가 있는 흐름은 LangGraph 그래프로 짠다는 사용자 결정([ADR](../../decisions/2026-10-01-dag-flows-use-langgraph.md))
+- 바꾸는 것: `infrastructure/agent/analysis/agenda_graph.py`(경계 → 해석 Send·종합 → 조립, 동시 실행 상한은 run config `max_concurrency`), application port `AgendaSummarizer`, `meeting_agenda_summary.py`·`meeting_agenda_readings.py` 를 노드가 부르는 순수 함수로, `meeting_units.py` 와 그 테스트 삭제(동시 상한·단위 시간 초과 → 대체·사유·취소 전파는 그래프 테스트로 옮긴다), `AgendaRoute`·`lanes.py` 조립, `docs/design/agent-graphs.md`
+- 검증: 검사 넷 전체와 짝 검사(스위치 꺼짐·안건 경로 켬)
+- 되돌리기: 커밋 revert 로 6단계 상태
+
+### 8. 벤치마크로 제품 코드 재기와 결과물 펼쳐 보기
 
 - 바꾸는 것: `benchmarks/meeting/run.py` 가 새 경로를 켤 수 있게. exp 의 AMI·우리 회의 정의를 제품 경로로 한 회차씩(구독 모델), 품질은 요약 손실 판정으로 exp 최종 조합과 같은지 본다. **결과물을 사람이 읽는 모양으로 펼친다**: exp 의 렌더러(`benchmarks/meeting_modules/render.py`)를 제품 결과(`SummaryResult`)도 읽게 옮기고, 표시 검사(명제 번호·대체 주어·내부 용어·자투리 단락·결론과 미결 모순·같은 대상 결론 둘·lead 상한)를 모든 회의에 돌린다. **결과물 전수 검토**: AMI 20회의(두 경로)와 우리 회의 15회의를 다섯 비즈니스 목표(논의·결정·할 일·미결·읽기)로 원문 대조해 읽고, 문제마다 입력 기원을 가른다. exp 의 검토 기록(`validate/content-review/`)이 기준선이다. 작은·중간·큰 회의 하나씩은 구현자가 직접 읽는다. 발견은 `docs/issues/APP-603-agenda-summary/review.md` 에 적는다
 - 도입 후보 합의 신호 거르기는 실험으로 검증하지 않은 규칙이라 정책 값으로 켠 것과 끈 것을 같은 회차에서 맞대고, 도입 결정 손실과 표시 검사를 비교한다
@@ -104,7 +113,7 @@ flowchart LR
 
 ## 마지막 관문
 
-6·7 단계가 끝난 뒤 검사 넷 전문(`uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`)과 짝 검사를 한 번 통째로 돌린다. 그리고 **운영 모델(게이트웨이)로 AMI 20회의와 우리 회의 15회의 한 회차**를 돌려 Summary 시간 p95 가 1분 안팎인지 잰다. 같은 실행의 결과물을 다시 펼쳐 표시 검사와 세 회의 직접 읽기를 한 번 더 한다 — 운영 모델은 구독 모델과 문체·길이가 달라 표시 문제가 새로 날 수 있다. **지표가 통과해도 펼쳐 본 결과물에 문제가 있으면 관문을 통과하지 않는다.** 넘으면 정책의 동시 실행 수부터 조정하고 다시 잰다. 이 레포는 PR 을 쓰므로 CI 가 한 번 더 막지만, 운영 모델 시간과 짝 검사는 CI 가 돌리지 않으므로 여기서 잰다.
+6~8 단계가 끝난 뒤 검사 넷 전문(`uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`)과 짝 검사를 한 번 통째로 돌린다. 그리고 **운영 모델(게이트웨이)로 AMI 20회의와 우리 회의 15회의 한 회차**를 돌려 Summary 시간 p95 가 1분 안팎인지 잰다. 같은 실행의 결과물을 다시 펼쳐 표시 검사와 세 회의 직접 읽기를 한 번 더 한다 — 운영 모델은 구독 모델과 문체·길이가 달라 표시 문제가 새로 날 수 있다. **지표가 통과해도 펼쳐 본 결과물에 문제가 있으면 관문을 통과하지 않는다.** 넘으면 정책의 동시 실행 수부터 조정하고 다시 잰다. 이 레포는 PR 을 쓰므로 CI 가 한 번 더 막지만, 운영 모델 시간과 짝 검사는 CI 가 돌리지 않으므로 여기서 잰다.
 
 ## 안 하는 것
 
