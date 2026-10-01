@@ -294,3 +294,32 @@ def test_문장도_사유도_없는_빈_출력은_실패합니다(snapshot: Proj
 
     with pytest.raises(ValueError, match="요약 불가 사유"):
         output.to_reading(snapshot)
+
+
+@pytest.fixture
+def split_evidence(snapshot: ProjectSnapshot) -> ProjectSnapshot:
+    """두 승인항목이 서로 다른 근거를 하나씩 가집니다. 근거 번호 1은 항목 1, 2는 항목 2의 것입니다."""
+    other = replace(snapshot.evidence[0], id=Tsid(10))
+    action = replace(snapshot.items[1], evidence=(other.id,))
+    return replace(
+        snapshot,
+        items=(snapshot.items[0], action),
+        relations=(),
+        evidence=(*snapshot.evidence, other),
+    )
+
+
+def test_다른_항목의_근거를_빌린_인용만_버리고_요약은_살립니다(
+    split_evidence: ProjectSnapshot,
+) -> None:
+    output = SummaryOutput.model_validate(
+        {
+            "statements": [_statement("섞인 문장", _cite(1, 1, [1]), _cite(1, 1, [2]))],
+            "criteria": "원본",
+            "unavailable_reason": None,
+        }
+    )
+
+    assert output.to_reading(split_evidence).result.statements[0].sources == (
+        ApprovedSource(split_evidence.items[0].reference, split_evidence.items[0].evidence),
+    )
