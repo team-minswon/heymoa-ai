@@ -2,6 +2,9 @@
 
 관계의 source 는 나중 승인 항목이고 target 은 그것이 가리킨 이전 항목입니다. `source → target`
 화살표를 그대로 보이면 모델이 시간순으로 읽어 이력을 거꾸로 말해서, 관계마다 방향의 뜻을 말로 씁니다.
+
+관계와 사슬 문장의 번호 옆에는 항목 내용 첫머리를 붙입니다. 번호만 이은 줄은 모델이 답에 그대로
+옮기고, 사용자에게 흘릴 때 번호가 걷혀 내용 없는 「→ → →」 가 됩니다.
 """
 
 from collections.abc import Callable, Sequence
@@ -35,7 +38,11 @@ _SENTENCES = {
 
 
 def render_traversal(
-    value: TraversalResult, project_id: str, limit: int, references: ChatReferences
+    value: TraversalResult,
+    project_id: str,
+    limit: int,
+    item_chars: int,
+    references: ChatReferences,
 ) -> str:
     """탐색 결과를 예산 안의 문장으로 만듭니다.
 
@@ -49,6 +56,13 @@ def render_traversal(
         handle = KnowledgeHandle(project_id, value.approval_version, reference)
         return f"[{references.items.label_of(handle)}]"
 
+    contents = {item.reference: item.content for item in value.items}
+
+    def named(reference: ApprovedReference) -> str:
+        content = contents[reference]
+        brief = content[:item_chars] + "…" if len(content) > item_chars else content
+        return f"{label(reference)} {brief}"
+
     version = value.approval_version
     for count in range(len(value.relations), 0 if value.relations else -1, -1):
         relations = value.relations[:count]
@@ -57,7 +71,7 @@ def render_traversal(
         # 번호는 처음 보인 순서로 매겨집니다. 항목 → 관계 → 못 읽은 항목 순으로 불러 번호를 지킵니다.
         item_lines = [_item_line(item, project_id, version, references) for item in items]
         current = {item.reference: item.current for item in items}
-        relation_lines = [_relation_line(each, current, label, references) for each in relations]
+        relation_lines = [_relation_line(each, current, named, references) for each in relations]
         unread = [label(reference) for reference in value.unread]
         lines = [
             *_status(value, unread, len(value.relations) - count),
@@ -65,7 +79,7 @@ def render_traversal(
             *item_lines,
             "# 관계",
             *(relation_lines or ["(이어진 관계가 없습니다)"]),
-            *_chains(relations, label),
+            *_chains(relations, named),
         ]
         text = "\n".join(lines)
         if len(text) <= limit:

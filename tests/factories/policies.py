@@ -39,6 +39,7 @@ LIMITS = {
         "scoped_transcript_chars": 6000,
         "index_summary_chars": 200,
         "index_item_chars": 80,
+        "relation_item_chars": 30,
         "proposal_map_items": 40,
         "proposal_content_chars": 80,
         "proposal_window_lines": 3,

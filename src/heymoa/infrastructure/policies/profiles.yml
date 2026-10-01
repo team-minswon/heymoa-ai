@@ -27,6 +27,7 @@ limits:
     scoped_transcript_chars: 6000 # 범위 회의록의 전사를 통째로 실을 상한. 넘으면 검색으로 닿는다
     index_summary_chars: 200 # context: index 에서 범위 회의록마다 싣는 요약 첫머리. 나머지는 notes_read
     index_item_chars: 80     # context: index 에서 승인 항목·할 일 내용을 자르는 길이. 전문은 project_knowledge_read 에 item
+    relation_item_chars: 30  # 탐색 결과의 관계·사슬 문장에서 번호 옆에 붙이는 항목 내용 길이. 번호만 이으면 답에서 내용이 사라진다
     proposal_map_items: 40   # 명제 지도에 싣는 명제 수(범위 회의 합). 넘으면 실은 수/전체 수를 밝힌다
     proposal_content_chars: 80 # 지도 한 줄의 명제 내용 길이. 전문과 이력은 proposal_open
     proposal_window_lines: 3 # proposal_open 이 인용 발화 앞뒤로 여는 전사 줄 수

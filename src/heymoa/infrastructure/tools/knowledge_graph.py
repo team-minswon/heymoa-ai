@@ -53,7 +53,11 @@ def build_traverse(graph: GraphTraverser, limits: RenderingLimits) -> BaseTool:
             )
             result = await graph.traverse(reader, request)
             text = render_traversal(
-                result, project_id, limits.tool_result_chars, context.references
+                result,
+                project_id,
+                limits.tool_result_chars,
+                limits.relation_item_chars,
+                context.references,
             )
             return succeeded_with(text, found=len(result.items))
         except KnowledgeReadError as error:

@@ -130,6 +130,10 @@ class RenderingLimits(BaseModel):
     """`context: index` 에서 승인 항목·할 일 내용을 자르는 길이입니다. 제목 한 줄(80자 안팎)이면
     무엇인지 가를 수 있고, 전문은 `project_knowledge_read`(item) 로 읽습니다."""
 
+    relation_item_chars: int = Field(gt=0)
+    """탐색 결과의 관계·사슬 문장에서 번호 옆에 붙이는 항목 내용의 길이입니다. 번호만 이으면 모델이
+    그 줄을 답에 옮기고 번호가 걷혀 내용이 사라져서, 무엇인지 가를 만큼만 붙입니다."""
+
     proposal_map_items: int = Field(gt=0)
     """명제 지도 절에 싣는 명제 수입니다. 범위 회의 전체의 합이고, 넘으면 실은 수와 전체 수를 밝힙니다.
     지도는 턴마다 실리므로 회의가 길어지면 이 값이 턴 앞 토큰을 정합니다."""

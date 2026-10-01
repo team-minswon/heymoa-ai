@@ -25,7 +25,7 @@ def replaced(id: int, newer: ApprovedItem, older: ApprovedItem) -> ApprovedRelat
 
 
 def _render(value: TraversalResult, limit: int, references: ChatReferences | None = None) -> str:
-    return render_traversal(value, str(PROJECT), limit, references or ChatReferences())
+    return render_traversal(value, str(PROJECT), limit, 10, references or ChatReferences())
 
 
 def _lines(text: str, prefix: str) -> list[str]:
@@ -86,17 +86,33 @@ def test_대체_관계는_이전_항목에서_나중_항목으로_읽힙니다()
 
     text = _render(value, 10000)
 
-    assert "[K2] 이전(이력) → [K1] 나중(현재)" in text
+    assert "[K2] 내용 이전(이력) → [K1] 내용 나중(현재)" in text
 
 
 def test_대체_사슬은_오래된_것부터_늘어놓습니다() -> None:
-    first, second, third = item(1), replace(item(2), current=False), replace(item(3), current=False)
+    first, second, third = (
+        item(1, content="셋째"),
+        replace(item(2, content="둘째"), current=False),
+        replace(item(3, content="첫째"), current=False),
+    )
     chain = (replaced(10, first, second), replaced(11, second, third))
     value = TraversalResult(4, TraversalOutcome.COMPLETE, (first, second, third), chain, (), 2, 2)
 
     text = _render(value, 10000)
 
-    assert _lines(text, "- [K3] → ") == ["- [K3] → [K2] → [K1]"]
+    assert _lines(text, "- [K3] 첫째 → ") == ["- [K3] 첫째 → [K2] 둘째 → [K1] 셋째"]
+
+
+def test_사슬과_관계의_번호_옆_내용은_상한까지_자릅니다() -> None:
+    """번호만 이으면 모델이 그 줄을 답에 옮기고, 표식 걷기가 번호를 지워 내용이 사라집니다."""
+    newer, older = item(1, content="동시 자동화로 바꿉니다"), item(2, content="배포를 연기합니다")
+    value = TraversalResult(
+        4, TraversalOutcome.COMPLETE, (newer, older), (relation(10, newer, older),), (), 1, 1
+    )
+
+    text = _render(value, 10000)
+
+    assert "[K1] 동시 자동화로 바꿉… 에서 [K2] 배포를 연기합니다 로 이어짐" in text
 
 
 def test_관계를_하나도_못_실으면_빈_그래프_대신_실패입니다() -> None:
