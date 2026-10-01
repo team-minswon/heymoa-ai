@@ -15,6 +15,7 @@ from heymoa.application.dto.meeting_analysis.summary import (
     SummaryDrafts,
 )
 from heymoa.application.policies.meeting_analysis import SummaryLimits
+from heymoa.infrastructure.agent.analysis.outputs.meeting import ProposalLabel
 
 __all__ = ["SummaryOutput", "build_summary_output"]
 
@@ -34,7 +35,7 @@ class SentenceOutput(BaseModel):
 
     model_config = STRICT
     text: StrictStr
-    proposals: list[StrictStr] = Field(description="문장이 말하는 명제의 label. 예: D1·T2·I1")
+    proposals: list[ProposalLabel] = Field(description="문장이 말하는 명제의 label. 예: D1·T2·I1")
     relations: list[StrictInt] = Field(description="문장이 말하는 관계의 number. 없으면 빈 목록")
 
 

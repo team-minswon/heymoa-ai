@@ -1,7 +1,7 @@
 """안건 요약 호출 하나의 출력을 명제로 되돌리고 사용자에게 보일 말로 다듬습니다. 모델 호출은 없습니다.
 
 모델 출력의 틀린 항목(범위 밖 번호, 글이나 근거가 남지 않은 문장)은 그 항목만 버리고 수를 셉니다. 남는
-것이 없을 때만 그 단위를 실패시키고 — 범위 밖 번호가 있었으면 `ReferenceRangeError`, 아니면 `ValueError` —
+것이 없을 때만 그 단위를 실패시키고 — 범위 밖 번호가 있었으면 `_ReferenceRangeError`, 아니면 `ValueError` —
 `to_unit_failure` 가 사유를 가립니다. 실패한 해석은 명제를 발화 순으로 늘어놓은 대체 결과로 채웁니다.
 """
 
@@ -28,10 +28,9 @@ from heymoa.application.services.meeting_agendas import Agendas, AgendaUnit
 __all__ = [
     "AgendaReading",
     "LeadSynthesis",
-    "ReferenceRangeError",
+    "build_fallback_reading",
     "build_reading_input",
     "display_text",
-    "fallback_reading",
     "to_lead_synthesis",
     "to_reading",
     "to_unit_failure",
@@ -45,7 +44,7 @@ _INTERNAL_TERMS = {"묶음": "안건", "명제": "논의"}
 """받침이 같은 말로 바꿔 뒤따르는 조사가 그대로 맞게 합니다."""
 
 
-class ReferenceRangeError(ValueError):
+class _ReferenceRangeError(ValueError):
     """모델 출력이 그 호출 입력에 없는 명제 번호를 가리킵니다."""
 
 
@@ -78,7 +77,7 @@ def validate_agenda_starts(drafts: tuple[AgendaDraft, ...], count: int) -> tuple
         raise ValueError("안건 경계가 비었습니다")
     inside = tuple(d for d in drafts if 1 <= d.start <= count)
     if not inside:
-        raise ReferenceRangeError("안건 경계가 모두 입력에 없는 명제 번호를 가리킵니다")
+        raise _ReferenceRangeError("안건 경계가 모두 입력에 없는 명제 번호를 가리킵니다")
     return inside
 
 
@@ -108,7 +107,7 @@ def to_reading(draft: AgendaReadingDraft, unit: AgendaUnit) -> AgendaReading:
     return reading
 
 
-def fallback_reading(inputs: MeetingInput, unit: AgendaUnit) -> AgendaReading:
+def build_fallback_reading(inputs: MeetingInput, unit: AgendaUnit) -> AgendaReading:
     """명제를 발화 순으로 늘어놓습니다."""
     proposals = _proposals(inputs)
     listed = tuple(SummarySentence(proposals[r].content, (r,), ()) for r in unit.proposals)
@@ -132,7 +131,7 @@ def to_unit_failure(error: Exception) -> UnitFailure:
         return UnitFailure.TIMEOUT
     if isinstance(error, MeetingInputTooLargeError):
         return UnitFailure.INPUT_TOO_LARGE
-    if isinstance(error, ReferenceRangeError):
+    if isinstance(error, _ReferenceRangeError):
         return UnitFailure.REFERENCE_OUT_OF_RANGE
     if isinstance(error, ValueError):
         return UnitFailure.INVALID_OUTPUT
@@ -165,7 +164,7 @@ def _nothing_left(
 ) -> ValueError:
     """남는 문장이 없을 때의 거절입니다. 범위 밖 번호가 있었으면 참조 범위 위반으로 가립니다."""
     if any(not 1 <= n <= len(refs) for d in drafts for n in d.proposals):
-        return ReferenceRangeError("모델 출력이 입력에 없는 명제 번호만 가리킵니다")
+        return _ReferenceRangeError("모델 출력이 입력에 없는 명제 번호만 가리킵니다")
     return ValueError("모델 출력에 글과 근거를 갖춘 문장이 없습니다")
 
 

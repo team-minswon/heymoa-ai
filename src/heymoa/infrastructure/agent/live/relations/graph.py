@@ -4,7 +4,7 @@
                      └─────────────────────┴→ settle → END
 
 노드는 `RelationStage` 와 `build_relation_cycle` 만 부릅니다. 판정의 동시 실행 상한은 run config 의
-`max_concurrency` 가 겁니다. 도착 하나의 실패·시간 초과는 `RelationStage.ask` 가 그 도착의 관계 없음으로
+`max_concurrency` 가 겁니다. 도착 하나의 실패·시간 초과는 `RelationStage.ask_arrival` 가 그 도착의 관계 없음으로
 바꿔 나머지 도착을 막지 않습니다. 왜 노드 안에서 잡는지는
 [ADR](../../../../../../docs/decisions/2026-10-01-dag-flows-use-langgraph.md)에 있습니다.
 """
@@ -101,7 +101,7 @@ def _collect_node(stage: RelationStage, seconds: float) -> Any:
         async with asyncio.timeout(seconds):
             judged = await stage.load_judged_propositions(snapshot.note_id)
             cycle = await build_relation_cycle(snapshot, judged, state["changes"], stage)
-            round_ = None if cycle is None else await stage.begin(cycle)
+            round_ = None if cycle is None else await stage.begin_round(cycle)
         return {"round": round_}
 
     return node
@@ -122,7 +122,7 @@ def _fan_out(state: _State) -> list[Send] | str:
 def _ask_node(stage: RelationStage, seconds: float) -> Any:
     async def node(task: _AskTask) -> _State:
         round_, index = task["round"], task["index"]
-        judged = await stage.ask(round_, round_.cycle.arrivals[index], seconds=seconds)
+        judged = await stage.ask_arrival(round_, round_.cycle.arrivals[index], seconds=seconds)
         return {"judged": [(index, judged)]}
 
     return node
@@ -137,7 +137,7 @@ def _settle_node(stage: RelationStage, seconds: float) -> Any:
             return {"counts": None}
         judged = [item for _, item in sorted(state.get("judged", []), key=_index)]
         async with asyncio.timeout(seconds):
-            outcome = await stage.finish(round_, judged)
+            outcome = await stage.finish_round(round_, judged)
         return {"counts": outcome.counts}
 
     return node

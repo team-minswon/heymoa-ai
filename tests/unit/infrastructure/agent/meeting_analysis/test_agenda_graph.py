@@ -42,7 +42,6 @@ from heymoa.application.policies.meeting_analysis import (
     AgendaSummaryPolicy,
     MeetingInputTooLargeError,
 )
-from heymoa.application.services.meeting_agenda_readings import ReferenceRangeError
 from heymoa.domain.value_objects.change import CitationRole
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.infrastructure.agent.analysis.agenda_graph import LangGraphAgendaSummarizer
@@ -453,7 +452,6 @@ async def test_시간을_넘긴_해석은_시간_초과입니다() -> None:
     ("error", "failure"),
     [
         (ValueError("스키마 위반"), UnitFailure.INVALID_OUTPUT),
-        (ReferenceRangeError("범위 밖 번호"), UnitFailure.REFERENCE_OUT_OF_RANGE),
         (MeetingInputTooLargeError(), UnitFailure.INPUT_TOO_LARGE),
         (TimeoutError(), UnitFailure.TIMEOUT),
         (RuntimeError("연결 실패"), UnitFailure.FAILED),
@@ -465,6 +463,15 @@ async def test_해석_실패의_사유는_예외_종류를_따릅니다(
     summary = await summarize(decisions(3), Agendas(reading=error))
 
     assert summary.readings == (failure,)
+
+
+async def test_입력에_없는_번호만_가리킨_해석은_참조_범위_위반으로_셉니다() -> None:
+    def outside(inputs: AgendaReadingInput) -> AgendaReadingDraft:
+        return AgendaReadingDraft("해석 제목", (), (says("없는 결정입니다.", 99),), ())
+
+    summary = await summarize(decisions(3), Agendas(reading=outside))
+
+    assert summary.readings == (UnitFailure.REFERENCE_OUT_OF_RANGE,)
 
 
 async def test_자리를_기다린_시간은_단위_시간에_들지_않습니다() -> None:

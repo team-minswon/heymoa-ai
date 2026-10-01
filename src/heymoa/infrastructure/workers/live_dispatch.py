@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 
 
 class DispatchService(Protocol):
-    def serving(self) -> AbstractAsyncContextManager[None]: ...
+    def open_slots(self) -> AbstractAsyncContextManager[None]: ...
 
     async def tick(self) -> DispatchTickReport: ...
 
@@ -50,7 +50,7 @@ class LiveDispatchWorker:
     async def run(self) -> None:
         self._resume_pending = True
         # tick 이 느린 회의를 기다리지 않게, 워커가 사는 동안 cycle 을 받아 둘 자리를 엽니다.
-        async with self._service.serving():
+        async with self._service.open_slots():
             while True:
                 # 성공할 때까지 매 tick 다시 봅니다. 한 번 실패하고 접으면 그 회의들은
                 # 다음 재기동까지 안 돌아옵니다 — 폴링이 ACTIVE 만 고르기 때문입니다.
