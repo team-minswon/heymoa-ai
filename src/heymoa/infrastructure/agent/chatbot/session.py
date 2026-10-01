@@ -131,6 +131,8 @@ class GraphSession(AgentSession):
             shown = event.delta if isinstance(event, TextDelta) else event.text
             if shown.strip():
                 metrics.mark_output()
+            if shown.strip() and isinstance(event, TextDelta):
+                metrics.mark_answer()
         elif isinstance(event, ToolStarted):
             metrics.count_tool(event.tool, event.args)
         elif isinstance(event, ApprovalRequested):

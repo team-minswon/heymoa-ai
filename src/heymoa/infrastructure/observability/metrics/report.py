@@ -36,7 +36,8 @@ def _emit(metrics: TurnMetrics) -> None:
     metrics.approval_resolved()
     total = time.perf_counter() - metrics.started
     logger.info(
-        "실행 지표: feature=%s run_key=%s first_token_ms=%s total_ms=%d entry_ms=%d %s %s"
+        "실행 지표: feature=%s run_key=%s first_token_ms=%s first_answer_ms=%s total_ms=%d"
+        " entry_ms=%d %s %s"
         " approval_wait_ms=%d residual_ms=%d prefill_tokens=%d cache_read_tokens=%d"
         " cache_write_tokens=%d reasoning_tokens=%d output_tokens=%d dropped_unknown=%d"
         " dropped_duplicated=%d dropped_overflowed=%d dropped_unsupported=%d saturated_sections=%d"
@@ -49,6 +50,7 @@ def _emit(metrics: TurnMetrics) -> None:
         metrics.feature,
         metrics.run_key,
         NONE if metrics.first_output is None else ms(metrics.first_output - metrics.started),
+        NONE if metrics.first_answer is None else ms(metrics.first_answer - metrics.started),
         ms(total),
         ms(metrics.entry or 0.0),
         _stage_fields(metrics),

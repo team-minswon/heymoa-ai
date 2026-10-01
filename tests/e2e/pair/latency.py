@@ -21,6 +21,9 @@ START_EVENT = "message_start"
 TEXT_EVENT = "token"
 """사용자에게 보이는 답 글자를 싣는 프레임입니다."""
 
+THINKING_EVENT = "thinking_delta"
+"""도구 앞 계획 문장을 싣는 진행 줄 프레임입니다. 도구를 부르는 턴에서 사용자가 처음 보는 것입니다."""
+
 
 def measure_turn(sent_ms: int, frames: Sequence[Mapping[str, Any]]) -> dict[str, int | None]:
     """턴 시작부터 첫 텍스트 프레임·끝 프레임까지, 그리고 요청부터 턴 시작까지의 밀리초입니다.
@@ -30,9 +33,11 @@ def measure_turn(sent_ms: int, frames: Sequence[Mapping[str, Any]]) -> dict[str,
     """
     start = next((_at(frame) for frame in frames if frame["event"] == START_EVENT), _at(frames[0]))
     first = next((_at(frame) for frame in frames if frame["event"] == TEXT_EVENT), None)
+    thinking = next((_at(frame) for frame in frames if frame["event"] == THINKING_EVENT), None)
     return {
         "start_ms": start - sent_ms,
         "first_token_ms": None if first is None else first - start,
+        "first_thinking_ms": None if thinking is None else thinking - start,
         "end_ms": _at(frames[-1]) - start,
     }
 
