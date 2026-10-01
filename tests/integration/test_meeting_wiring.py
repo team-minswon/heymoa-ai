@@ -8,7 +8,10 @@ from heymoa.application.dto.meeting_analysis.run import MeetingRunStatus
 from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.infrastructure.config.settings import RuntimeSettings
-from heymoa.infrastructure.container.lanes import build_analysis_running, build_meeting_analysis
+from heymoa.infrastructure.container.analysis_lanes import (
+    build_analysis_running,
+    build_meeting_analysis,
+)
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import _FixedRegistry
