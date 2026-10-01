@@ -45,7 +45,7 @@ async def test_빈_discovery_tick을_반복하고_취소하면_task가_끝난다
 
     engine = create_engine(migrated, POOL, BUDGET)
     server = httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(handler))
-    worker = live_dispatch(
+    worker, _ = live_dispatch(
         SETTINGS,
         load_policies(),
         engine,
@@ -55,6 +55,7 @@ async def test_빈_discovery_tick을_반복하고_취소하면_task가_끝난다
         cast(Any, None),
         embeddings=cast(Any, None),
         judge_client=None,
+        tracing=list,
     )
     task = asyncio.create_task(worker.run())
     try:

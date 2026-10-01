@@ -56,7 +56,7 @@ from heymoa.application.services.live_dispatch.validation import (
     validate_page,
     validate_stored_boundary,
 )
-from heymoa.application.services.relations.stage import RelationStage
+from heymoa.application.services.relations.flow import LiveRelationService
 from heymoa.application.services.repeated_failures import (
     FailureStreaks,
     RepeatedFailureLog,
@@ -155,7 +155,7 @@ class LiveDispatchService:
         gate: BatchGatePolicy,
         max_concurrency: int,
         context_lines: int,
-        relations: RelationStage | None = None,
+        relations: LiveRelationService | None = None,
     ) -> None:
         self._deps = _Dependencies(
             source,
@@ -478,9 +478,7 @@ class LiveDispatchService:
         minimum = page.segments[-1].sequence if page.segments else attempt.to_sequence
         expected = ExpectedSnapshot(progress.boundary_sequence, minimum)
         self._left_open[note_id] = attempt.run_key
-        outcome = await self._executor.execute_attempt(
-            attempt, expected, timings, judged=progress.relation_judged
-        )
+        outcome = await self._executor.execute_attempt(attempt, expected, timings)
         if outcome is None or outcome.attempt_status is not AttemptStatus.STARTED:
             self._left_open.pop(note_id, None)
         if outcome is None:
@@ -615,8 +613,6 @@ def _note_report(
         unit_record_error_type=outcome.unit_record_error_type,
         cycle_record_error_type=outcome.cycle_record_error_type,
         index_error_type=outcome.index_error_type,
-        relation_error_type=outcome.relation_error_type,
-        relations=outcome.relations,
         screened_answers=outcome.screened_answers,
         screened_judge=outcome.screened_judge,
         judge_truncated=outcome.judge_truncated,

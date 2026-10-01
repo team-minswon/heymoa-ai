@@ -127,15 +127,15 @@ def test_실시간_context를_끄면_worker_factory도_안_부른다() -> None:
         calls += 1
         raise AssertionError("꺼져 있으면 안 부릅니다")
 
-    assert container._start_live_dispatch(RuntimeSettings(), factory, "live-dispatch") is None
+    assert container._start_live_lane(RuntimeSettings(), factory) == ()
 
 
 async def test_실시간_context를_켜면_worker를_background로_띄운다() -> None:
-    task = container._start_live_dispatch(
-        RuntimeSettings(LIVE_CONTEXT_ENABLED=True), lambda: cast(Any, _Worker()), "live-dispatch"
+    (task,) = container._start_live_lane(
+        RuntimeSettings(LIVE_CONTEXT_ENABLED=True),
+        lambda: [(cast(Any, _Worker()), "live-dispatch")],
     )
 
-    assert task is not None
     task.cancel()
 
 

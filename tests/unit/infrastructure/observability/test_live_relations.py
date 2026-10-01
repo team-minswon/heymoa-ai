@@ -1,0 +1,54 @@
+from typing import cast
+
+from opentelemetry.metrics import Meter
+
+from heymoa.application.dto.relations import RelationCounts
+from heymoa.application.identifiers.tsid import parse_tsid
+from heymoa.application.services.relations.flow import (
+    RelationRunReport,
+    RelationTickReport,
+    RelationTrigger,
+)
+from heymoa.infrastructure.observability.live_relations import LiveRelationObserver
+from tests.unit.infrastructure.observability.test_live_dispatch import RecordingMeter
+
+_COUNTS = RelationCounts(
+    judged=3,
+    failed=1,
+    deferred=2,
+    questions=10,
+    truncated_questions=4,
+    failure_types=("TimeoutError",),
+)
+
+
+def _report(meter: RecordingMeter) -> None:
+    run = RelationRunReport(parse_tsid("0K9GVJT2C4Q2A"), RelationTrigger.APPLIED, 12, _COUNTS)
+    LiveRelationObserver(cast(Meter, meter)).report_tick(RelationTickReport((run,), skipped=1))
+
+
+def test_관계_도착을_답함_실패_넘김으로_갈라_셉니다() -> None:
+    meter = RecordingMeter()
+    _report(meter)
+    assert meter.counters["heymoa.live_context.relation_arrival"].calls == [
+        (2, {"outcome": "answered"}),
+        (1, {"outcome": "failed"}),
+        (2, {"outcome": "deferred"}),
+    ]
+
+
+def test_관계_물음을_물음과_잘림으로_갈라_셉니다() -> None:
+    meter = RecordingMeter()
+    _report(meter)
+    assert meter.counters["heymoa.live_context.relation_question"].calls == [
+        (10, {"outcome": "asked"}),
+        (4, {"outcome": "truncated"}),
+    ]
+
+
+def test_관계_없음으로_닫은_도착의_사유를_셉니다() -> None:
+    meter = RecordingMeter()
+    _report(meter)
+    assert meter.counters["heymoa.live_context.relation_judge_failure"].calls == [
+        (1, {"error_type": "TimeoutError"})
+    ]

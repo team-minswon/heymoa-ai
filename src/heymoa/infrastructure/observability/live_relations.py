@@ -1,0 +1,100 @@
+import logging
+
+from opentelemetry import metrics
+from opentelemetry.metrics import Meter
+
+from heymoa.application.dto.relations import RelationCounts
+from heymoa.application.services.relations.flow import RelationRunReport, RelationTickReport
+
+__all__ = ["LiveRelationObserver"]
+
+logger = logging.getLogger(__name__)
+
+
+class LiveRelationObserver:
+    """관계 흐름의 지연·건너뜀·실패 사유·판정 수를 지표로 남깁니다.
+
+    로그는 실패가 처음 나거나 종류가 바뀔 때만 냅니다. 5 초 주기라 같은 실패를 매번 내면 진짜 신호가 묻힙니다.
+    """
+
+    def __init__(self, meter: Meter | None = None) -> None:
+        self._meter = meter or metrics.get_meter(__name__)
+        self._duration = self._meter.create_histogram(
+            "heymoa.live_context.relation_flow.duration", unit="ms"
+        )
+        self._skipped = self._meter.create_counter("heymoa.live_context.relation_flow.skipped")
+        """같은 회의가 돌고 있어 띄우지 않은 수입니다. 늘 높으면 판정이 적용 주기보다 느린 것입니다."""
+        self._failures = self._meter.create_counter("heymoa.live_context.relation_flow.failure")
+        self._arrivals = self._meter.create_counter("heymoa.live_context.relation_arrival")
+        self._judge_failures = self._meter.create_counter(
+            "heymoa.live_context.relation_judge_failure"
+        )
+        """관계 없음으로 닫은 도착의 사유입니다. 재시도가 없어 이것이 잃은 판정의 전부입니다."""
+        self._questions = self._meter.create_counter("heymoa.live_context.relation_question")
+        """잘린 물음이 물은 물음의 1할을 넘으면 질문 수 상한을 다시 봅니다(ADR 2026-09-28)."""
+        self._failing: dict[str, str] = {}
+        """단계·회의별로 마지막에 낸 실패 종류입니다. 이번 주기에 안 난 것은 지웁니다."""
+        self._current: dict[str, str] = {}
+
+    def report_tick(self, report: RelationTickReport) -> None:
+        self._current = {}
+        try:
+            if report.skipped:
+                self._skipped.add(report.skipped)
+            if report.find_error_type is not None:
+                self._fail("find", report.find_error_type, "")
+            for run in report.runs:
+                self._observe_run(run)
+            self._failing = self._current
+        except Exception as error:  # noqa: BLE001
+            logger.debug("관계 흐름 지표를 남기지 못했습니다: error_type=%s", type(error).__name__)
+
+    def report_failure(self, error: BaseException) -> None:
+        """관측이 실패해도 작업을 멈추지 않습니다. 이 호출이 올리면 워커 task 가 끝납니다."""
+        self._current = {}
+        try:
+            self._fail("tick", type(error).__name__, "")
+            self._failing = self._current
+        except Exception as observer_error:  # noqa: BLE001
+            logger.debug(
+                "관계 흐름 실패 지표를 남기지 못했습니다: error_type=%s",
+                type(observer_error).__name__,
+            )
+
+    def _observe_run(self, run: RelationRunReport) -> None:
+        outcome = "success" if run.error_type is None else "failure"
+        self._duration.record(run.elapsed_ms, {"trigger": str(run.trigger), "outcome": outcome})
+        if run.error_type is not None:
+            self._fail("run", run.error_type, str(run.note_id))
+        if run.counts is not None:
+            self._observe_counts(run.counts)
+
+    def _observe_counts(self, counts: RelationCounts) -> None:
+        for count, outcome in (
+            (counts.judged - counts.failed, "answered"),
+            (counts.failed, "failed"),
+            (counts.deferred, "deferred"),
+        ):
+            if count:
+                self._arrivals.add(count, {"outcome": outcome})
+        for error_type in counts.failure_types:
+            self._judge_failures.add(1, {"error_type": error_type})
+        for count, outcome in (
+            (counts.questions, "asked"),
+            (counts.truncated_questions, "truncated"),
+        ):
+            if count:
+                self._questions.add(count, {"outcome": outcome})
+
+    def _fail(self, stage: str, error_type: str, note_id: str) -> None:
+        self._failures.add(1, {"stage": stage, "error_type": error_type})
+        key = f"{stage}:{note_id or '-'}"
+        self._current[key] = error_type
+        if self._failing.get(key) == error_type:
+            return
+        logger.warning(
+            "실시간 관계 흐름이 실패했습니다: stage=%s error_type=%s",
+            stage,
+            error_type,
+            extra={"note_id": note_id},
+        )

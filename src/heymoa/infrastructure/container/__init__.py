@@ -13,7 +13,7 @@ from collections.abc import AsyncGenerator, Callable, Coroutine, Mapping, Sequen
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from functools import partial
-from typing import Any
+from typing import Any, Protocol
 
 import httpx
 import redis.asyncio as valkey
@@ -87,17 +87,18 @@ from heymoa.infrastructure.persistence.search import Embeddings
 from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
 from heymoa.infrastructure.persistence.valkey import create_valkey
 from heymoa.infrastructure.policies.loading import Policies, load_policies
-from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
-from heymoa.infrastructure.workers.live_index import LiveIndexWorker
 from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer
 
 __all__ = ["Container", "Settings", "assemble", "container"]
 
-type _Worker = LiveDispatchWorker | LiveIndexWorker
 type MeetingRequestParser = Callable[[Mapping[str, Any], TrustedOrigins], MeetingAnalysisRequest]
 type ProjectRequestParser = Callable[[Mapping[str, Any], TrustedOrigins], ProjectAnalysisRequest]
 
 logger = logging.getLogger(__name__)
+
+
+class _Worker(Protocol):
+    async def run(self) -> None: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -197,8 +198,7 @@ async def container(
     fallbacks = policy.prompt_fallbacks
     prompts = build_prompts(resolved.observability, policy, fallbacks)
     audit = _start_prompt_audit(resolved.observability, policy, fallbacks)
-    worker: asyncio.Task[None] | None = None
-    indexer: asyncio.Task[None] | None = None
+    live: tuple[asyncio.Task[None], ...] = ()
     queue: asyncio.Task[None] | None = None
     sweep: asyncio.Task[None] | None = None
     consumers: list[tuple[AnalysisQueueConsumer, asyncio.Task[None]]] = []
@@ -211,6 +211,8 @@ async def container(
         tokenizer = TiktokenCodec()
         await _verify_standard(resolved, policy, embeddings)
         models = build_models(resolved, policy)
+        # 하나를 만들어 조립과 실시간 lane 에 같이 넘깁니다. Langfuse 연결이 한 벌이어야 합니다.
+        tracing = observability.build_callback_factory(resolved.observability)
         assembled = assemble(
             resolved,
             policy,
@@ -222,10 +224,11 @@ async def container(
             stream,
             models,
             embeddings=embeddings,
+            tracing=tracing,
         )
-        worker = _start_live_dispatch(
-            resolved.runtime,
-            lambda: live_dispatch(
+
+        def live_workers() -> list[tuple[_Worker, str]]:
+            dispatch, relations = live_dispatch(
                 resolved,
                 policy,
                 engine,
@@ -235,22 +238,16 @@ async def container(
                 models,
                 embeddings=embeddings,
                 judge_client=judge_http,
-            ),
-            "live-dispatch",
-        )
-        indexer = _start_live_dispatch(
-            resolved.runtime,
-            lambda: live_index(
-                resolved,
-                policy,
-                engine,
-                server,
-                models,
-                embeddings=embeddings,
-                judge_client=judge_http,
-            ),
-            "live-index",
-        )
+                tracing=tracing,
+            )
+            # 관계 자리가 먼저 열려야 cycle 의 첫 신호가 자리 밖에서 cycle 을 붙잡지 않습니다.
+            first: list[tuple[_Worker, str]] = (
+                [] if relations is None else [(relations, "live-relations")]
+            )
+            indexer = live_index(policy, engine, server, embeddings=embeddings)
+            return [*first, (dispatch, "live-dispatch"), (indexer, "live-index")]
+
+        live = _start_live_lane(resolved.runtime, live_workers)
         if resolved.runtime.queue_consumer_enabled:
             queue = _spawn(queue_consumer(resolved, engine).run(), "queue")
             sweep = _spawn(deleted_note_sweep(engine).run(), "deleted-note-sweep")
@@ -283,7 +280,7 @@ async def container(
             assembled = replace(assembled, stop_intake=partial(_stop_intake, consumers))
         yield assembled
     finally:
-        await _stop_workers(consumers, worker, indexer, queue, sweep, audit)
+        await _stop_workers(consumers, *live, queue, sweep, audit)
         # 안 보낸 trace를 밀어냅니다. 안 부르면 마지막 몇 실행이 Langfuse에 안 뜹니다.
         observability.flush()
         await server.aclose()
@@ -331,15 +328,13 @@ def build_models(settings: Settings, policies: Policies) -> ModelRegistry:
     )
 
 
-def _start_live_dispatch(
-    settings: RuntimeSettings,
-    factory: Callable[[], _Worker],
-    name: str,
-) -> asyncio.Task[None] | None:
-    """실시간 lane 이 꺼져 있으면 색인 작업도 안 돕니다 — 색인을 읽는 쪽이 없습니다."""
+def _start_live_lane(
+    settings: RuntimeSettings, factory: Callable[[], Sequence[tuple[_Worker, str]]]
+) -> tuple[asyncio.Task[None], ...]:
+    """실시간 lane 이 꺼져 있으면 색인 작업도 관계 흐름도 안 돕니다 — 그것을 읽는 쪽이 없습니다."""
     if not settings.live_context_enabled:
-        return None
-    return _spawn(factory().run(), name)
+        return ()
+    return tuple(_spawn(worker.run(), name) for worker, name in factory())
 
 
 def _spawn(
@@ -421,13 +416,17 @@ def assemble(
     models: ModelRegistry | None = None,
     *,
     embeddings: Embeddings,
+    tracing: observability.Callbacks | None = None,
 ) -> Container:
-    """서비스를 엮습니다. 테스트도 같은 조립 함수로 자원 공유를 검증합니다."""
+    """서비스를 엮습니다. 테스트도 같은 조립 함수로 자원 공유를 검증합니다.
+
+    `tracing` 을 안 주면 여기서 한 벌 만듭니다. Langfuse 연결이 한 벌이어야 하니 실시간 lane 과 나눠 쓰는
+    쪽은 만들어 넘깁니다.
+    """
     models = models or build_models(settings, policies)
     search = build_search(engine, embeddings)
     index = build_index(engine, embeddings)
-    # 하나를 만들어 둘에 같이 넘깁니다. Langfuse 연결이 한 벌이어야 합니다.
-    tracing = observability.build_callback_factory(settings.observability)
+    tracing = tracing or observability.build_callback_factory(settings.observability)
     analysis_running = build_analysis_running(policies.database)
     return Container(
         settings=settings,

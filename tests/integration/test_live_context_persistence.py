@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from heymoa.application.dto.live.dispatch import Attempt, LiveProgress
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
+from heymoa.application.interfaces.relations import UnjudgedNote
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
 from heymoa.infrastructure.persistence.live import PgLiveProgressRepository
@@ -335,15 +336,42 @@ async def test_관계_판정받은_명제를_덧붙이고_집합으로_읽는다
     )
 
 
-async def test_진행_상태에_판정받은_명제가_실린다(repository: RepositoryFixture) -> None:
-    """관계 단계가 cycle 마다 같은 행을 다시 읽지 않고 잠근 뒤 읽은 상태에서 가져갑니다."""
-    store, _ = repository
+async def test_색인에_열린_명제가_판정을_안_받았으면_그_회의를_찾는다(
+    repository: RepositoryFixture,
+) -> None:
+    """닫힌 명제와 판정받은 명제는 빼고, 스냅숏을 읽을 자리(워터마크)와 함께 냅니다."""
+    store, factory = repository
+    async with factory() as session, session.begin():
+        await session.execute(
+            text(
+                "INSERT INTO live_context_progress (note_id, watermark_sequence, lane_status) "
+                "VALUES (:note, 3, 'ACTIVE')"
+            ),
+            {"note": str(NOTE)},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO candidate_index (candidate_id, note_id, created_sequence, content, "
+                "embedding_status, revision, kind, status, metadata) "
+                "VALUES (:id, :note, 1, '본문', 'PENDING', 1, 'DECISION', :status, '{}')"
+            ),
+            [
+                {"id": "01JEEEEEEEEEE", "note": str(NOTE), "status": "OPEN"},
+                {"id": "01JFFFFFFFFFF", "note": str(NOTE), "status": "OPEN"},
+                {"id": "01JGGGGGGGGGG", "note": str(NOTE), "status": "CLOSED"},
+            ],
+        )
     await store.record_judged_propositions(NOTE, ["01JEEEEEEEEEE"])
 
-    state = await store.load_state(NOTE)
+    try:
+        found = await store.find_unjudged_notes(8)
+    finally:
+        async with factory() as session, session.begin():
+            await session.execute(
+                text("DELETE FROM candidate_index WHERE note_id = :note"), {"note": str(NOTE)}
+            )
 
-    assert state.progress is not None
-    assert state.progress.relation_judged == frozenset({"01JEEEEEEEEEE"})
+    assert found == (UnjudgedNote(NOTE, 3, frozenset({"01JFFFFFFFFFF"})),)
 
 
 async def test_회의에_열린_시도가_있으면_새_시도를_열지_않는다(
