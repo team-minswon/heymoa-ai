@@ -120,6 +120,15 @@ class Agendas:
     pause: float = 0
     readings: list[AgendaReadingInput] = field(default_factory=list)
     syntheses: list[DecisionSynthesisInput] = field(default_factory=list)
+    active: int = 0
+    peak: int = 0
+    """해석·종합 호출이 동시에 돈 최대 수입니다."""
+
+    async def _call(self) -> None:
+        self.active += 1
+        self.peak = max(self.peak, self.active)
+        await anyio.sleep(self.pause)
+        self.active -= 1
 
     async def segment_agendas(
         self, proposals: tuple[MeetingProposal, ...], run_id: Tsid
@@ -130,7 +139,7 @@ class Agendas:
 
     async def read_agenda(self, inputs: AgendaReadingInput, run_id: Tsid) -> AgendaReadingDraft:
         self.readings.append(inputs)
-        await anyio.sleep(self.pause)
+        await self._call()
         if isinstance(self.reading, Exception):
             raise self.reading
         return self.reading(inputs)
@@ -139,6 +148,7 @@ class Agendas:
         self, inputs: DecisionSynthesisInput, run_id: Tsid
     ) -> DecisionSynthesisDraft:
         self.syntheses.append(inputs)
+        await self._call()
         if isinstance(self.synthesis, Exception):
             raise self.synthesis
         return self.synthesis
@@ -382,6 +392,18 @@ async def test_종합이_해석_뒤에_돌면_해석_결론을_싣습니다() ->
     await summarize(decisions(3), generator, policy)
 
     assert [s.text for s in generator.syntheses[0].conclusions] == ["첫 결정을 정했습니다."]
+
+
+@pytest.mark.parametrize("max_concurrency", [1, 2])
+async def test_종합을_해석과_동시에_돌려도_동시_호출은_상한을_넘지_않습니다(
+    max_concurrency: int,
+) -> None:
+    generator = Agendas(pause=0.01)
+    policy = POLICY.model_copy(update={"max_concurrency": max_concurrency})
+
+    await summarize(decisions(30), generator, policy)
+
+    assert generator.peak == max_concurrency
 
 
 async def test_명제가_없으면_모델을_부르지_않고_빈_요약입니다() -> None:

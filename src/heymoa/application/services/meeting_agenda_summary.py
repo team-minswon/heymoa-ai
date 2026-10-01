@@ -108,7 +108,10 @@ async def _read_and_synthesize(
     policy: AgendaSummaryPolicy,
     run_id: Tsid,
 ) -> tuple[tuple[UnitOutcome[AgendaReading], ...], UnitOutcome[LeadSynthesis | None]]:
-    """종합을 해석과 동시에 돌리면 종합 자리 하나를 빼고 해석에 동시 실행 수를 나눕니다."""
+    """종합을 해석과 동시에 돌리면 종합 자리 하나를 빼고 해석에 동시 실행 수를 나눕니다.
+
+    동시 실행 수가 하나면 뺄 자리가 없어 종합을 해석 뒤에 돌립니다. 결론은 동시일 때처럼 싣지 않습니다.
+    """
     proposals = {p.reference: p for p in inputs.current_items}
     units = [
         Unit(
@@ -129,9 +132,12 @@ async def _read_and_synthesize(
             units, max_concurrency=policy.max_concurrency, timeout_seconds=timeout
         )
         return readings, await synthesize(tuple(s for o in readings for s in o.value.conclusions))
-    concurrency = max(1, policy.max_concurrency - 1)
+    if policy.max_concurrency == 1:
+        readings = await run_units(units, max_concurrency=1, timeout_seconds=timeout)
+        return readings, await synthesize(())
     return await asyncio.gather(
-        run_units(units, max_concurrency=concurrency, timeout_seconds=timeout), synthesize(())
+        run_units(units, max_concurrency=policy.max_concurrency - 1, timeout_seconds=timeout),
+        synthesize(()),
     )
 
 
