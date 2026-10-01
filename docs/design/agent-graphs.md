@@ -11,7 +11,7 @@
 |---|---|---|
 | 채팅 | 순환. 무엇을 몇 번 부를지 모델이 정해 상한과 checkpoint가 따라온다 | `agent/chatbot/` · 아래 |
 | 회의 뒤 분석 | 영역 셋을 의존만큼 함께 돌리고 서버 순서로 냄. checkpoint 없음 | `agent/analysis/meeting_graph.py` · 아래 |
-| 회의 Summary 안건 경로 | 경계 → 해석(Send)·종합 → 조립. 회의 그래프의 SUMMARY 노드 안에서 돈다 | `agent/analysis/agenda_graph.py` · 아래 |
+| 회의 Summary 안건 경로 | 경계 → 해석(Send)·종합 → 나뉜 안건의 조각 결론 대조(Send) → 조립. 회의 그래프의 SUMMARY 노드 안에서 돈다 | `agent/analysis/agenda_graph.py` · 아래 |
 | 실시간 분류 | 직선 4노드. 임베딩·색인·모델 세 호출이고 노드는 순수 함수를 부른다(APP-452) | `agent/live/graph.py` |
 | 실시간 관계 | 도착 모으기 → 도착마다 판정(Send) → 이력 반영. 분류 cycle 밖에서 돈다(APP-775) | `agent/live/relations/graph.py` · [live-lane](live-lane.md#관계-흐름) |
 
@@ -33,7 +33,7 @@ flowchart LR
     G --> E(["END"])
 ```
 
-안건 경로에서 관계 해석을 끄면(`MEETING_SUMMARY_RELATIONS_ENABLED` 끔) 하위 그래프 없이 relations·
+안건 경로(`MEETING_AGENDA_SUMMARY_ENABLED`, 기본 켬)에서 관계 해석을 끄면(`MEETING_SUMMARY_RELATIONS_ENABLED`, 기본 끔) 하위 그래프 없이 relations·
 evaluation·summary 가 START 에서 함께 나가고, 관계가 실패하면 끝난 요약을 `gate` 가 버린다. 관계 → 요약을
 하위 그래프로 묶은 것은 한 단계의 노드가 모두 끝나야 다음 단계가 서기 때문이다. 묶지 않으면 요약이 평가를 기다린다.
 
@@ -42,10 +42,11 @@ evaluation·summary 가 START 에서 함께 나가고, 관계가 실패하면 �
 (`stream_mode="custom"`, `subgraphs=True`), `LangGraphMeetingGeneration` 이 앞 영역이 다 나올 때까지 붙잡았다가
 RELATIONS → EVALUATION → SUMMARY 순으로 내보낸다. 호출자가 보관하는 동안에도 도는 영역은 계속 돈다.
 
-관계·평가는 같은 회의 입력을 지시 앞에 둬 앞부분 캐시를 나눈다(정책 `shared_input_first`, 끄면 지시가 앞. 품질·캐시 적중을 재기 전까지 기본 끔).
+관계·평가는 같은 회의 입력을 지시 앞에 둬 앞부분 캐시를 나눈다(정책 `shared_input_first`, 기본 켬. 끄면 지시가 앞). 사용자가 읽는 글에 명제 label·전사 번호를 적지 말라는 문장을 두 지시에 둔다.
 영역 노드 시간은 `heymoa.meeting_analysis.region.duration`(영역·사유), 호출별 토큰은
 `heymoa.meeting_analysis.call.tokens`(영역·호출·종류: prefill·cache_read·cache_write·output)로 남는다.
-안건 요약의 대체 비율은 `agenda_fallback` ÷ `agenda_unit`(단계별)이다.
+안건 요약의 대체 비율은 `agenda_fallback` ÷ `agenda_unit`(단계별)이다. 대조 단계의 단위는 대조한 안건이고,
+대조가 결론에서 뺀 앞 결론 수는 `agenda_changed_conclusion` 이다.
 평가는 판마다 로그 한 줄(`회의 평가: run_id·rubric·prompt·축별 수·버린 것·unavailable`, 본문 없음)과
 `heymoa.meeting_analysis.evaluation.observation`(축·루브릭 버전), `evaluation.dropped`(축·사유 코드
 schema·reference·content), `evaluation.unavailable`(루브릭 버전)로 남는다. 루브릭을 끈 판은 `rubric=none` 이다.
@@ -59,15 +60,23 @@ flowchart LR
     S(["START"]) --> SEG["<b>segment</b><br/>안건 경계 호출 하나<br/>실패면 개수로 자름"]
     SEG -->|"처리 단위마다 Send"| R["<b>read</b><br/>안건 해석<br/>실패면 명제 나열"]
     SEG -->|"종합이 해석과 동시"| SY["<b>synthesize</b><br/>결정 종합<br/>후보 없으면 안 부름"]
-    R -->|"동시면"| A["<b>assemble</b><br/>SummaryResult 조립"]
-    R -.->|"해석 뒤면"| SY
+    R --> G["<b>gather</b><br/>해석이 다 끝난 자리"]
+    G -->|"결론이 두 조각 이상인 안건마다 Send"| RC["<b>reconcile</b><br/>조각 결론 대조<br/>실패면 그대로 합침"]
+    G -->|"나뉜 안건이 없거나 끔"| ST["<b>settle</b><br/>대조가 다 끝난 자리"]
+    RC --> ST
+    ST ==>|"동시면 종합과 함께 기다림"| A["<b>assemble</b><br/>SummaryResult 조립"]
+    ST -.->|"해석 뒤면"| SY
     SY --> A
     A --> E(["END"])
 ```
 
-해석·종합은 run config `max_concurrency`(정책 `agenda_summary.max_concurrency`) 안에서 함께 돈다.
+나뉜 안건(명제가 `max_unit_proposals` 를 넘어 처리 단위 여럿으로 해석된 안건)은 조각끼리 서로를 못 봐 같은 대상에
+다른 결론을 낼 수 있다. 대조는 그 조각 결론을 한 호출로 맞대어, 바뀐 앞 결론을 결론에서 빼고 경위 문장을 그 조각
+설명에 남긴다. 뒤 결론이 이긴다. 스위치는 `agenda_summary.reconcile_split_conclusions`(기본 켬).
+
+해석·종합·대조는 run config `max_concurrency`(정책 `agenda_summary.max_concurrency`) 안에서 함께 돈다.
 단위 실패·시간 초과(`unit_timeout_seconds`)는 노드 안에서 대체 결과와 사유로 바뀌어 다른 단위를 막지 않고,
-바깥 취소는 그대로 올라간다. 모델 출력의 틀린 항목(범위 밖 경계·근거 번호, 근거가 빈 문장)은
+바깥 취소는 그대로 올라간다. 모델 출력의 틀린 항목(범위 밖 경계·근거 번호, 근거가 빈 문장, 앞뒤가 뒤집힌 대조 짝)은
 그 항목만 버리고 단계별 수를 센다(`agenda_dropped`). 남는 것이 없을 때만 단위가 대체된다. 노드 밖으로 나가는 예외는 조립이 불변식에 걸린 것뿐이고 영역 실패가 된다.
 
 ---

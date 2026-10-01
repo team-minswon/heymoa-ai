@@ -35,7 +35,7 @@ svg .badt { fill: var(--bad); font-size: 11.5px; }
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
 <main>
   <header>
-    <div class="key">APP-781 · heymoa-ai · #207 d07c1567 · #213 269ae0d0</div>
+    <div class="key">APP-781 · heymoa-ai · #207 d07c1567 · #213 269ae0d0 · #219</div>
     <h1>회의 평가 루브릭을 고정해 기본으로 켜고, 요약에서 같은 결론을 두 번 찍지 않게 했습니다</h1>
   </header>
   <section>
@@ -82,5 +82,17 @@ svg .badt { fill: var(--bad); font-size: 11.5px; }
       <li>관찰이 <b>전부</b> 스키마를 어기면 출력 검증이 통째로 실패해 버린 관찰이 관측에 남지 않습니다. 운영 strict 모드에서는 오지 않는 경우라 받아 두었습니다</li>
       <li>측정 학생은 Codex gpt-5.6-sol 한 회차였고 운영 모델은 gpt-6-luna 입니다. 배포 뒤 평가 관찰 수와 영역 실패를 지표로 봅니다</li>
     </ul>
+  </section>
+  <section>
+    <h2>#219 나뉜 안건의 조각 결론 대조 (G12)</h2>
+    <p>명제가 12개를 넘어 여러 조각으로 나뉜 안건은 조각끼리 서로를 못 보고 해석돼, 앞 조각의 결론과 뒤 조각에서 바뀐 결론이 둘 다 남았습니다. 결론이 두 조각 이상에서 나온 안건만 대조 호출을 한 번 더 돌려 바뀐 앞 결론을 빼고 경위 문장을 남깁니다.</p>
+    <div class="scroll"><table>
+      <tr><th>판정</th><th>처리</th></tr>
+      <tr><td>앞 조각 결론 → 뒤 조각 결론</td><td>앞 결론을 빼고, 그 조각 설명 끝에 경위 문장</td></tr>
+      <tr><td>같은 앞 결론에 뒤 결론이 여럿</td><td>가장 뒤 결론과의 짝만</td></tr>
+      <tr><td>같은 조각 안의 짝 · 빈 경위 문장 · 범위 밖 번호</td><td class="bad">그 항목만 버림 (Codex 리뷰 P1 둘을 고침)</td></tr>
+      <tr><td>대조 호출 실패 · 시간 초과</td><td>조각 결론을 그대로 합침 (지금 동작)</td></tr>
+    </table></div>
+    <p>Codex 구독(gpt-6-luna)으로 AMI TS3006d 를 다시 돌렸습니다. 고친 뒤에는 「스크롤 휠 하나로 조작 → 버튼 여덟 개 유지」 하나만 바꿨고, 경위 문장은 「처음에는 누를 수 있는 스크롤 휠 하나로 메뉴와 채널을 조작하기로 했으나, 버튼 여덟 개를 유지하기로 했습니다.」였습니다. 평가 대상이 다른 「3점 / 5점」을 짝지은 오탐은 사라졌지만 한 회차에서만 확인했습니다. 노리던 「일반 배터리 / 손 발전기」 모순은 네 번 모두 서로 다른 안건으로 갈려 이 대조 범위 밖이었습니다.</p>
   </section>
 </main>

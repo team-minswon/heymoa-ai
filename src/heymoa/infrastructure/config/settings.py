@@ -10,6 +10,7 @@
 
 import os
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
@@ -175,19 +176,28 @@ class RuntimeSettings(EnvSettings):
     `BLOCKED_CONTRACT` 로 서고, 회의 목록 응답이면 그 tick 이 통째로 멈춰 모든 회의가
     한 주기를 건너뜁니다."""
 
-    live_relations_enabled: bool = Field(default=False, alias="LIVE_RELATIONS_ENABLED")
+    live_relations_enabled: bool = Field(default=True, alias="LIVE_RELATIONS_ENABLED")
     """실시간 lane 이 명제 사이 관계를 제안하는가입니다.
 
-    **server 관계 사건 계약이 확정되기 전이라 기본은 꺼짐입니다.** 켜면 cycle 마다 판정
-    호출이 하나 더 늘고, 관계 사건이 server 이력에 쌓입니다.
+    켜면 도착 명제마다 판정 호출이 하나 늘고, 관계 사건이 `relation_ledger` 가 고른 원장에
+    쌓입니다. 기본 원장은 heymoa-ai DB 라 server 관계 사건 API 를 기다리지 않습니다. 게이트는
+    `gate_with_relations` 로 바뀝니다. 켬이 기본이고 문제는 관계 흐름 안에서 고칩니다.
+    관계 흐름 실패·명제 수 급변이 운영 지표에 보일 때만 끕니다.
+    """
+
+    relation_ledger: Literal["database", "server"] = Field(
+        default="database", alias="RELATION_LEDGER"
+    )
+    """관계 이력을 어디에 쓰는가입니다. `database` 는 heymoa-ai DB 의 작업 원장이고, `server` 는
+    heymoa-server 관계 사건 API 입니다. 근거는 `docs/decisions/2026-10-01-relation-ledger-in-ai-db.md`.
     """
 
     meeting_agenda_summary_enabled: bool = Field(
-        default=False, alias="MEETING_AGENDA_SUMMARY_ENABLED"
+        default=True, alias="MEETING_AGENDA_SUMMARY_ENABLED"
     )
     """회의 Summary 를 안건 경계·안건별 병렬 해석 경로로 만듭니다. 끄면 현행 경로입니다.
 
-    운영 모델의 Summary 시간을 재기 전이라 기본은 꺼짐입니다(APP-603).
+    켬이 기본이고 문제는 이 경로 안에서 고칩니다. 영역 실패·대체 비율이 나빠질 때만 끕니다.
     """
 
     meeting_summary_relations_enabled: bool = Field(

@@ -54,3 +54,12 @@
 - 범위: 전체(PR base 대비). 규칙 점검(`~/heymoa-experiments/bigpicture/rules-audit-2026-10-01.md`)의 지금 고칠 것 다섯, 동작 변경 없음
 - 지적: P1·P2 0건
 - 남은 P1·P2: 0
+
+## #222 이상 구조 기본 켬
+
+- 기준: `c1d2966f` (병합 직전 `dev`) · 대상: `89643a85` (PR head)
+- 범위: 전체(PR base 대비). 스위치 넷 기본 켬, 거르기 정책, 짝 대역
+- 리뷰어: Codex gpt-6-sol (read-only)
+- 지적: P1·P2 0건
+- 확인을 맡긴 것: 명제 하나뿐인 회의에서 출력 스키마에 `const` 가 생기는 것을 운영 provider 가 받는가. 리뷰어는 호출로 검증하지 못했다. 운영 프로젝트 개념 요약 스키마가 이미 `Literal["DESCRIPTION"]`(`const`)로 strict 호출에 성공하고 있어 받는 것으로 본다
+- 남은 P1·P2: 0

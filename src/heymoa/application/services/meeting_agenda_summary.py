@@ -28,7 +28,7 @@ from heymoa.application.services.meeting_skeleton import build_skeleton
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
 from heymoa.domain.value_objects.proposal import ProposalStatus
 
-__all__ = ["build_summary", "count_split_conclusions"]
+__all__ = ["build_summary"]
 
 _FALLBACK_TOPIC_CHARACTERS = 30
 """모델 제목이 없을 때 안건 첫 명제에서 잘라 쓰는 길이입니다. 경계 프롬프트의 제목 길이(20자 안팎)에 맞춥니다."""
@@ -60,15 +60,6 @@ def build_summary(
     )
     headline, lead = _lead(agendas, paragraphs, kept, synthesis, policy)
     return SummaryResult(agendas.clustering, headline, lead, paragraphs)
-
-
-def count_split_conclusions(agendas: Agendas, readings: Sequence[AgendaReading]) -> int:
-    """결론이 둘 이상의 처리 단위에서 나온 안건 수입니다."""
-    pieces = tuple(readings)
-    return sum(
-        sum(bool(r.conclusions) for r in _pieces(agendas, pieces, c.ordinal)) > 1
-        for c in agendas.clustering.clusters
-    )
 
 
 def _drop_answered_open(
