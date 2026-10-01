@@ -79,8 +79,6 @@ class Scoped(Retriever):
         if turn.project_ids:
             labels = ", ".join(notes.project_label(each, references) for each in turn.project_ids)
             sections[PROJECTS] = "선택 프로젝트: " + labels
-        else:
-            sections[PROJECTS] = project_knowledge.NO_SELECTED_PROJECT
         if turn.project_ids and self._knowledge is not None:
             sections[KNOWLEDGE] = await self._approved(self._knowledge, context)
         return {name: fence(name, body) for name, body in sections.items()}

@@ -35,7 +35,6 @@ from heymoa.infrastructure.rendering.project_assignee import render_due, render_
 __all__ = [
     "EMPTY_KNOWLEDGE",
     "HEADLINES_NOTE",
-    "NO_SELECTED_PROJECT",
     "failure_text",
     "headlines",
     "index",
@@ -50,8 +49,6 @@ __all__ = [
 
 EMPTY_KNOWLEDGE = "(승인된 항목이 아직 없습니다)"
 EMPTY_TASKS = "(할 일이 없습니다)"
-NO_SELECTED_PROJECT = "선택된 프로젝트가 없습니다. 승인 지식은 프로젝트를 선택해야 읽습니다."
-"""비워 두면 모델이 프로젝트 승인 지식을 「자료에 없다」고 답해서, 선택을 안내하게 알립니다."""
 HEADLINES_NOTE = (
     "(색인입니다. 승인 항목·할 일의 내용은 앞부분만 실었습니다. "
     "전문과 근거는 project_knowledge_read 에 item 을 주어 읽습니다)"
