@@ -15,6 +15,8 @@ import re
 
 import pytest
 
+from heymoa.infrastructure.agent.chatbot.context.retrievers.scoped import EVIDENCE_TAG
+from heymoa.infrastructure.llm.template import SLOT
 from heymoa.infrastructure.policies.loading import load_policies
 
 PROMPTS = load_policies().prompt_fallbacks
@@ -69,3 +71,16 @@ def test_넓혀_봤으면_어디서_찾았는지_밝히라고_말한다() -> Non
     body = PROMPTS["chat/scoped"]
 
     assert "어느 회의" in body, "범위 밖에서 찾았을 때 출처를 밝히라는 지시가 없습니다."
+
+
+def test_근거_태그를_자료라고_알린다() -> None:
+    """리트리버가 근거 절을 감싸는 태그와 프롬프트가 가리키는 태그가 같아야 감싼 뜻이 섭니다."""
+    assert f"<{EVIDENCE_TAG}>" in PROMPTS["chat/scoped"]
+
+
+def test_고정_지시는_첫_슬롯_앞에만_있다() -> None:
+    """슬롯 뒤의 글은 실행마다 바뀌는 자리에 붙어 캐시 접두사를 잃습니다(`llm/template.py`)."""
+    body = PROMPTS["chat/scoped"]
+    first = SLOT.search(body)
+
+    assert first is not None and SLOT.sub("", body[first.start() :]).strip() == ""
