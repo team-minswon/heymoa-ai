@@ -32,13 +32,15 @@ from heymoa.application.services.meeting_relation_assembly import (
     assemble_relations,
     to_relations,
 )
+from heymoa.application.services.meeting_relation_ranking import (
+    rank_representatives,
+    related_probes,
+)
 from heymoa.application.services.meeting_relation_refinement import (
     build_link_inputs,
     build_relation,
     inherit_relations,
     plan_clusters,
-    rank_representatives,
-    related_probes,
 )
 from heymoa.domain.value_objects.change import CitationRole
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment

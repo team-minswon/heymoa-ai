@@ -118,17 +118,7 @@ def render_links(call: LinkInput, policy: RelationPolicy) -> str:
     numbers = meeting.utterance_numbers()
     cited = {c.segment_id for p in call.proposals for c in p.citations}
     names = {s.id: s.name for s in meeting.speakers}
-    lines = ["[관계 종류] 출발이 자식, 도착이 부모입니다"]
-    for kind in MeetingRelationKind:
-        rule = policy.rule(kind.value)
-        role = "부모 관계" if kind.is_parent() else "곁가지(challenges 칸)"
-        lines.append(
-            f"- {kind.value}({rule.label}, {role}): {rule.definition} 성립: {rule.holds} "
-            f"불성립: {rule.not_holds} 반례: {rule.counter_example} "
-            f"출발 {'·'.join(sorted(rule.sources))} → 도착 {'·'.join(sorted(rule.targets))}"
-            + (" (같은 종류끼리만)" if rule.same_kind_only else "")
-        )
-    lines.append("[명제]")
+    lines = ["[관계 종류] 출발이 자식, 도착이 부모입니다", *_kind_lines(policy), "[명제]"]
     lines += [
         f"{label[p.reference]} ({p.kind.value}) {p.content}  근거 발화 "
         f"{sorted(numbers.number_of(c.segment_id) for c in p.citations if c.segment_id in numbers)}"
@@ -150,6 +140,20 @@ def render_links(call: LinkInput, policy: RelationPolicy) -> str:
         if u.id in cited
     ]
     return "\n".join(lines)
+
+
+def _kind_lines(policy: RelationPolicy) -> list[str]:
+    lines = []
+    for kind in MeetingRelationKind:
+        rule = policy.rule(kind.value)
+        role = "부모 관계" if kind.is_parent() else "곁가지(challenges 칸)"
+        lines.append(
+            f"- {kind.value}({rule.label}, {role}): {rule.definition} 성립: {rule.holds} "
+            f"불성립: {rule.not_holds} 반례: {rule.counter_example} "
+            f"출발 {'·'.join(sorted(rule.sources))} → 도착 {'·'.join(sorted(rule.targets))}"
+            + (" (같은 종류끼리만)" if rule.same_kind_only else "")
+        )
+    return lines
 
 
 def _parent_kinds(policy: RelationPolicy, child: ProposalKind) -> str:

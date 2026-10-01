@@ -6,10 +6,10 @@
 """
 
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import replace
 
-from heymoa.application.dto.meeting_analysis.input import ProposalReference
+from heymoa.application.dto.meeting_analysis.input import MeetingProposal, ProposalReference
 from heymoa.application.dto.meeting_analysis.refinement import (
     InheritedRelations,
     LinkDraft,
@@ -40,9 +40,20 @@ def to_relations(
     근거 번호가 입력에 없으면 버립니다. 부모가 None 이거나 판단 보류인 판정은 "부모 없음" 이라 세지 않습니다.
     """
     numbered = dict(enumerate(call.proposals, start=1))
+    parents, lost_parents = _parent_relations(call, numbered, drafts, policy)
+    challenges, lost_challenges = _challenge_relations(call, numbered, drafts, policy)
+    return (*parents, *challenges), drafts.rejected + lost_parents + lost_challenges
+
+
+def _parent_relations(
+    call: LinkInput,
+    numbered: Mapping[int, MeetingProposal],
+    drafts: LinkDrafts,
+    policy: RelationPolicy,
+) -> tuple[list[MeetingRelation], int]:
     children, parents = set(call.children), set(call.parents)
     kept: list[MeetingRelation] = []
-    dropped = drafts.rejected
+    dropped = 0
     for link in drafts.links:
         # 부모가 확실하지 않은 명제는 접지 않고 최상위 바로 아래에 둡니다(부모 없음).
         if link.parent is None or link.judgment is RelationJudgment.UNCERTAIN:
@@ -59,9 +70,20 @@ def to_relations(
             kept.append(_relation(call, policy, child.reference, parent.reference, kind, link))
         except ValueError:
             dropped += 1
+    return kept, dropped
+
+
+def _challenge_relations(
+    call: LinkInput,
+    numbered: Mapping[int, MeetingProposal],
+    drafts: LinkDrafts,
+    policy: RelationPolicy,
+) -> tuple[list[MeetingRelation], int]:
+    kind = MeetingRelationKind.CHALLENGES
+    kept: list[MeetingRelation] = []
+    dropped = 0
     for challenge in drafts.challenges:
         source, target = numbered.get(challenge.source), numbered.get(challenge.target)
-        kind = MeetingRelationKind.CHALLENGES
         try:
             if source is None or target is None:
                 raise ValueError("입력에 없는 번호입니다")
@@ -80,7 +102,7 @@ def to_relations(
             )
         except ValueError:
             dropped += 1
-    return tuple(kept), dropped
+    return kept, dropped
 
 
 def _relation(

@@ -36,12 +36,14 @@ from heymoa.application.policies.meeting_analysis import RelationRefinementPolic
 from heymoa.application.policies.relations import RelationPolicy
 from heymoa.application.services.meeting_agenda_readings import to_unit_failure
 from heymoa.application.services.meeting_relation_assembly import assemble_relations
+from heymoa.application.services.meeting_relation_ranking import (
+    rank_representatives,
+    related_probes,
+)
 from heymoa.application.services.meeting_relation_refinement import (
     build_link_inputs,
     inherit_relations,
     plan_clusters,
-    rank_representatives,
-    related_probes,
 )
 from heymoa.infrastructure.observability import Callbacks
 
