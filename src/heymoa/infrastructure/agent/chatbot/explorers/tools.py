@@ -25,22 +25,32 @@ from heymoa.infrastructure.agent.chatbot.tool_output import (
 )
 from heymoa.infrastructure.observability import TOOL
 from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.tools import knowledge_graph, transcripts
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult
 
-__all__ = ["NOT_BOUND", "STILL_UNAVAILABLE", "build_tools_node", "is_unavailable"]
+__all__ = ["HOP_DEPTH", "NOT_BOUND", "STILL_UNAVAILABLE", "build_tools_node", "is_unavailable"]
 
 logger = logging.getLogger(__name__)
 
 NOT_BOUND = "이 탐색에서 쓸 수 없는 도구입니다. 바인딩된 도구로 찾거나, 찾은 것을 report_findings 로 보고합니다."
 STILL_UNAVAILABLE = "이 탐색에서 이미 지금 쓸 수 없다고 알린 도구라 다시 부르지 않았습니다. 다른 도구로 찾거나, 찾은 것을 report_findings 로 보고합니다."
 
+HOP_DEPTH = "최대 깊이에 닿았습니다. 지금까지 찾은 것으로 report_findings 로 보고합니다."
+HOP_TOOLS = frozenset({knowledge_graph.HOP, transcripts.HOP})
+"""이어 타는 횟수를 세는 한 걸음 도구입니다."""
+
 type ExecuteTool = Callable[[ToolCallRequest], Awaitable[ToolOutput]]
 type Reply = Callable[[], Awaitable[str]]
 
 
-def build_tools_node(tools: list[BaseTool], catalog: ToolCatalog, duplicate: Reply) -> ToolNode:
-    """`duplicate` 는 같은 조회를 다시 부른 호출에 답할 본문입니다. 프롬프트라 Langfuse 갱신을 봅니다."""
+def build_tools_node(
+    tools: list[BaseTool], catalog: ToolCatalog, duplicate: Reply, max_hops: int
+) -> ToolNode:
+    """`duplicate` 는 같은 조회를 다시 부른 호출에 답할 본문입니다. 프롬프트라 Langfuse 갱신을 봅니다.
+
+    `max_hops` 는 한 걸음 도구를 이 탐색에서 이어 탈 수 있는 횟수입니다. 넘은 걸음은 실행하지 않고 보고하라고 답합니다.
+    """
 
     async def execute_once(request: ToolCallRequest, execute: ExecuteTool) -> ToolOutput:
         context = cast(AgentContext, request.runtime.context)
@@ -52,6 +62,8 @@ def build_tools_node(tools: list[BaseTool], catalog: ToolCatalog, duplicate: Rep
             return refuse_call(call, STILL_UNAVAILABLE)
         if _is_repeated(call, messages):
             return refuse_call(call, await duplicate())
+        if call["name"] in HOP_TOOLS and _hops_before(call, messages) >= max_hops:
+            return refuse_call(call, HOP_DEPTH)
         with context.metrics.stage(TOOL):
             try:
                 output = await execute(request)
@@ -78,6 +90,14 @@ def _is_repeated(call: Mapping[str, Any], messages: Sequence[AnyMessage]) -> boo
         for each in message.tool_calls
     ]
     return any(fingerprint(each.get("name"), each.get("args")) == mark for each in earlier)
+
+
+def _hops_before(call: Mapping[str, Any], messages: Sequence[AnyMessage]) -> int:
+    """이 호출 앞에 이 탐색이 부른 한 걸음 도구 수입니다. 같은 응답 안에서 앞선 형제 호출도 셉니다."""
+    calls = [each for m in messages if isinstance(m, AIMessage) for each in m.tool_calls]
+    ids = [each.get("id") for each in calls]
+    before = calls[: ids.index(call.get("id"))] if call.get("id") in ids else calls
+    return sum(1 for each in before if each["name"] in HOP_TOOLS)
 
 
 def is_unavailable(message: object) -> bool:

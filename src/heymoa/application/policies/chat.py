@@ -195,6 +195,10 @@ class ExplorerSpec(NodeSpec):
     max_reports: int = Field(gt=0, default=2)
     """보고를 몇 번까지 받나입니다. 못 찾은 하위 질문이 남은 보고는 이 안에서 다시 찾게 돌려보냅니다."""
 
+    max_hop_depth: int = Field(gt=0, default=6)
+    """한 걸음 도구(`project_knowledge_hop`·`transcript_hop`)를 이 탐색에서 이어 탈 수 있는 횟수입니다.
+    걸음마다 서버·DB 를 읽으므로, 다음 걸음을 모델이 정하는 구조에서 읽기 수의 상한이 이것입니다."""
+
     requires_projects: bool = False
     """선택 프로젝트가 있어야 쓸 수 있는 agent 입니다. 없는 턴에는 오케스트레이터에게 안 보입니다."""
 

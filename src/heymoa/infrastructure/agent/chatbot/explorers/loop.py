@@ -61,7 +61,7 @@ def build_explorer_loop(
     duplicate, retry = replies
     graph = StateGraph(ExplorerState, context_schema=AgentContext)
     graph.add_node(MODEL, build_model_node(spec, model, prompts, tools))
-    graph.add_node(TOOLS, build_tools_node(tools, catalog, duplicate))
+    graph.add_node(TOOLS, build_tools_node(tools, catalog, duplicate, spec.max_hop_depth))
     graph.add_node(RETRY, _build_retry_node(retry))
     graph.add_edge(START, MODEL)
     routes: dict[Hashable, str] = {TOOLS: TOOLS, RETRY: RETRY, END: END}

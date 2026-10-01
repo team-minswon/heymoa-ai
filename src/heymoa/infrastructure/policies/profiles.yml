@@ -74,6 +74,7 @@ explorers:
     max_steps: 16       # 안전장치. 마지막 걸음에는 보고만 하게 해서 찾은 것은 남는다
     max_failures: 4     # 안전장치. 다시 불러도 안 바뀌는 실패(색인·검색 없음)는 세지 않는다
     max_reports: 3      # 못 찾은 하위 질문이 남은 보고를 다시 찾게 돌려보낸다
+    max_hop_depth: 6    # 안전장치. 한 걸음 도구를 이어 타는 횟수. 넘으면 보고하게 한다
   knowledge:
     model: openai/gpt-6-luna
     effort: medium
@@ -82,6 +83,7 @@ explorers:
     max_steps: 12       # 안전장치
     max_failures: 4
     max_reports: 3
+    max_hop_depth: 6    # 안전장치
     requires_projects: true
 
 # 오케스트레이터가 탐색 agent 에 맡기는 구조를 쓰나입니다. 끄면(`chat.delegation.enabled: false`) 탐색 agent 의
