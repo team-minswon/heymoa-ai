@@ -9,7 +9,7 @@ paths:
   reports: docs/reports # 발행한 연구 보고서. lane 마다 쌓이고 exp 브랜치에서 커밋합니다
 
 pricing:
-  snapshot: benchmarks/budget/pricing-snapshot-2026-09-14.yaml # 단가를 새로 확인하면 파일을 더하고 이 줄을 옮깁니다
+  snapshot: benchmarks/budget/pricing-snapshot-2026-10-01.yaml # 단가를 새로 확인하면 파일을 더하고 이 줄을 옮깁니다
 
 experiment:
   minimum_samples: 100 # 판정 기준 n_min 과 보고서 구간 적용의 하한. 검정력을 다시 잡으면 바꿉니다
