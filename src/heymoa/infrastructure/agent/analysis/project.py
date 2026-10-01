@@ -141,10 +141,14 @@ def _schema_for(project: ProjectSnapshot) -> type[SummaryOutput]:
 
 
 def _report_dropped(reading: SummaryReading, run_id: Tsid, metrics: TurnMetrics) -> None:
-    """버린 인용 수를 실행 지표에 더하고 사유를 경고로 남깁니다. 버린 것이 없으면 조용합니다."""
+    """버린 인용 수를 실행 지표에 더하고 사유를 경고로 남깁니다. 버린 것이 없으면 조용합니다.
+
+    항목을 받치지 않는 인용은 `unsupported`, 입력에 없는 번호·revision 은 `unknown` 칸입니다.
+    """
     if not reading.dropped:
         return
-    metrics.count_dropped(len(reading.dropped), 0, 0)
+    unsupported = reading.unsupported
+    metrics.count_dropped(len(reading.dropped) - unsupported, 0, 0, unsupported)
     logger.warning(
         "프로젝트 요약 인용 버림: run_id=%s purpose=%s dropped=%d reasons=%s",
         run_id,

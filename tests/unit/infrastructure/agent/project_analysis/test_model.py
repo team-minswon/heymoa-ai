@@ -159,6 +159,26 @@ async def test_버린_인용_수를_실행_지표에_남깁니다(
     assert "dropped_unknown=1" in caplog.text
 
 
+async def test_근거_없는_항목_인용은_unsupported_로_셉니다(
+    inputs: ProjectInput, caplog: pytest.LogCaptureFixture
+) -> None:
+    """근거 없는 항목 인용은 입력에 없는 번호가 아니라 받쳐 주지 않는 인용입니다."""
+    project = replace(
+        inputs.project,
+        items=(inputs.project.items[0], replace(inputs.project.items[1], evidence=())),
+    )
+    output = summary()
+    output["statements"][0]["sources"].append(
+        {"type": "APPROVED", "number": 2, "revision": 2, "evidence": [1]}
+    )
+    generator, _ = build(Model(output))
+    with caplog.at_level(logging.INFO):
+        await generator.summarize(project, Tsid(500))
+    assert "dropped_unknown=0 dropped_duplicated=0 dropped_overflowed=0 dropped_unsupported=1" in (
+        caplog.text
+    )
+
+
 async def test_버린_인용의_사유를_경고로_남깁니다(
     inputs: ProjectInput, caplog: pytest.LogCaptureFixture
 ) -> None:

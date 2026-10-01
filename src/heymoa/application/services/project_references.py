@@ -22,6 +22,10 @@ __all__ = [
 ]
 
 
+class _UnsupportedCitationError(ValueError):
+    """인용한 근거가 입력에는 있지만 그 승인항목을 받치지 않습니다."""
+
+
 def resolve_approved(project: ProjectSnapshot, number: int, revision: int) -> ApprovedReference:
     reference = project.item_numbers().require_item(number, "승인항목")
     if reference.revision != revision:
@@ -57,7 +61,7 @@ def resolve_approved_citation(
     # 요약을 통째로 버려 사용자가 아무것도 못 본다. 순서는 모델이 적은 그대로 둔다 (APP-683)
     cited = tuple(dict.fromkeys(resolve_project_evidence(project, evidence)))
     if not set(cited) <= set(item.evidence):
-        raise ValueError("승인 근거가 인용한 승인항목의 것이 아닙니다")
+        raise _UnsupportedCitationError("승인 근거가 인용한 승인항목의 것이 아닙니다")
     return ApprovedSource(reference, cited)
 
 
@@ -73,6 +77,9 @@ class SummaryReading:
     result: ProjectSummary
     dropped: tuple[str, ...]
     """버린 인용마다 사유 하나입니다. 사유는 고정 문자열이라 모델이 쓴 글이 안 실립니다."""
+    unsupported: int
+    """버린 인용 중 그 승인항목을 받치지 않는 것(근거 없는 항목, 남의 근거)의 수입니다.
+    나머지는 입력에 없는 번호·revision 을 적은 것입니다."""
 
 
 _UNCITABLE = "근거 없는 승인항목을 인용했습니다"
@@ -90,6 +97,7 @@ def to_summary_reading(project: ProjectSnapshot, draft: ProjectSummaryDraft) -> 
     statements = []
     dropped: list[str] = []
     rejected: list[ValueError] = []
+    unsupported = 0
     for item in draft.statements:
         sources = []
         for citation in item.sources:
@@ -98,9 +106,11 @@ def to_summary_reading(project: ProjectSnapshot, draft: ProjectSummaryDraft) -> 
             except ValueError as error:
                 rejected.append(error)
                 dropped.append(str(error))
+                unsupported += isinstance(error, _UnsupportedCitationError)
                 continue
             if source is None:
                 dropped.append(_UNCITABLE)
+                unsupported += 1
             else:
                 sources.append(source)
         if sources:
@@ -116,7 +126,7 @@ def to_summary_reading(project: ProjectSnapshot, draft: ProjectSummaryDraft) -> 
         # 못 한다」 같은 단서를 적는다. 문장은 출처 검증을 따로 받는다
         None if statements else draft.unavailable_reason,
     )
-    return SummaryReading(result, tuple(dropped))
+    return SummaryReading(result, tuple(dropped), unsupported)
 
 
 def _to_source(

@@ -9,6 +9,7 @@ from heymoa.application.dto.project_analysis.summary import (
     SummarySection,
     SummaryStatementDraft,
 )
+from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.services.project_references import (
     resolve_approved_citation,
     to_summary_reading,
@@ -52,3 +53,29 @@ def test_입력과_어긋난_인용만_버리고_사유를_남깁니다(snapshot
         1,
         ("승인항목 revision이 모델 입력과 다릅니다",),
     )
+
+
+def test_다른_항목의_근거를_빌린_인용은_받치지_않는_인용으로_셉니다(
+    snapshot: ProjectSnapshot,
+) -> None:
+    other = replace(snapshot.evidence[0], id=Tsid(10))
+    split = replace(
+        snapshot,
+        items=(snapshot.items[0], replace(snapshot.items[1], evidence=(other.id,))),
+        relations=(),
+        evidence=(*snapshot.evidence, other),
+    )
+    draft = ProjectSummaryDraft(
+        (
+            SummaryStatementDraft(
+                SummarySection.DIRECTION,
+                "섞인 문장",
+                "설명",
+                (ApprovedCitationDraft(1, 1, (1,)), ApprovedCitationDraft(1, 1, (2,))),
+            ),
+        ),
+        "원본",
+        None,
+    )
+
+    assert to_summary_reading(split, draft).unsupported == 1
