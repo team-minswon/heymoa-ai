@@ -5,7 +5,7 @@
 여기는 "지금 노드가 어떻게 이어져 있나"만 적는다.
 
 호출이 여럿이거나 병렬·분기·사람 대기가 있는 흐름은 그래프로 짜고, 호출 하나로 끝나는 것만 그래프
-없이 둔다([ADR](../decisions/2026-10-01-dag-flows-use-langgraph.md)). 지금 그래프인 것은 다섯이다.
+없이 둔다([ADR](../decisions/2026-10-01-dag-flows-use-langgraph.md)). 지금 그래프인 것은 다섯이다(채팅 안의 탐색 agent 루프와 provider 루프는 채팅 그래프의 서브그래프다).
 
 | 흐름 | 그래프 | 자리 |
 |---|---|---|
@@ -80,14 +80,18 @@ flowchart LR
 flowchart TD
     START(["START"]) --> ORCH
 
-    ORCH["<b>orchestrate</b><br/>라우터이자 최종 답을 쓰는 자리<br/>parallel_tool_calls=True"]
+    ORCH["<b>orchestrate</b><br/>지도를 보고 답하거나 맡김<br/>parallel_tool_calls=True"]
 
     ORCH -->|"tool_calls 없음 = 그게 답"| END(["END"])
-    ORCH -->|"임자가 direct 하나<br/>· 섞였는데 direct 가 낌"| DT["<b>direct_tools</b><br/>ToolNode · 서브그래프 없음"]
+    ORCH -->|"호출 전부가 탐색 위임<br/>호출마다 Send"| EM[["<b>explore_meetings</b>"]]
+    ORCH -->|"〃"| EK[["<b>explore_knowledge</b>"]]
     ORCH -->|"임자가 linear 하나<br/>+ 인자 valid"| HL[["<b>handoff_linear</b>"]]
     ORCH -->|"임자가 github 하나<br/>+ 인자 valid"| HG[["<b>handoff_github</b>"]]
-    ORCH -->|"임자 없음 · 인자 오류<br/>· direct 없이 섞임"| REF["<b>refusal</b>"]
+    ORCH -.->|"맡기는 구조를 끈 profile 만<br/>임자가 direct 하나 · 섞였는데 direct 가 낌"| DT["<b>direct_tools</b><br/>ToolNode"]
+    ORCH -->|"임자 없음 · 인자 오류<br/>· 섞임"| REF["<b>refusal</b>"]
 
+    EM --> ORCH
+    EK --> ORCH
     DT --> ORCH
     HL --> ORCH
     HG --> ORCH
@@ -96,25 +100,66 @@ flowchart TD
 
 **갈래는 전부 오케스트레이터로 돌아온다.** 갈래가 END를 정하지 않는 이유는 최종 답을 쓰는
 자리가 하나여야 해서다. 그리고 `routing.py`에는 **갈래 이름이 하나도 없다** — 판정은 각
-`Branch`의 `claims(call)`가 갖고 라우터는 "임자가 하나인가"만 묻는다. 갈래를 늘릴 때
-고치는 곳이 `builder._branches`의 한 줄인 것이 이 구조의 값이다.
+`Branch`의 `claims_call`가 갖고 라우터는 "임자가 하나인가"만 묻는다. 갈래를 늘릴 때
+고치는 곳이 `builder` 의 갈래 목록 한 줄인 것이 이 구조의 값이다.
 
-라우팅 규칙은 셋이다.
+라우팅 규칙은 넷이다.
 
 | 마지막 AIMessage | 다음 |
 |---|---|
 | `tool_calls`가 없다 | `END` |
+| 호출 전부의 임자가 호출마다 보내는 갈래(`fan_out`, 탐색 agent)다 | 호출마다 `Send`. 함께 돌고 다 끝나면 오케스트레이터가 한 번 더 돈다 |
 | 호출 전부의 임자가 **한 갈래** | 그 갈래 |
 | 섞였고 그중에 `answers_leftovers` 갈래(`direct_tools`)의 호출이 있다 | 그 갈래. 읽기는 실행하고 나머지에는 거절 본문으로 `error` |
 | 그 밖에 임자가 없거나 둘 이상 | `refusal` |
 
 **섞인 호출을 쪼개서 보내지 않는다.** 한 갈래가 답하지 않은 `tool_call`이 이력에 남으면
 다음 모델 호출이 `400`으로 죽는다. 이 제약 하나가 라우팅과 `collect`의 leftover 처리,
-`history.fold`의 `ABORTED` 채우기까지 세 곳을 지배한다.
+`history.fold`의 `ABORTED` 채우기까지 세 곳을 지배한다. 탐색 위임은 호출마다 갈래가 자기 호출 하나에 답하므로
+쪼개 보내도 답 없는 호출이 남지 않는다 — 그래서 위임만 모인 응답만 `Send` 로 나눈다.
 
 `refusal`은 아무것도 claim하지 않는 마지막 그물이고, 거절할 때 **부를 수 있는 이름 목록을
 같이 준다** — 이름이 틀렸다고만 알리면 모델이 다음 턴에 또 지어낸다. 본문은 프롬프트
 `chat/refusal` 이고 목록 줄은 코드가 뒤에 붙인다. `direct_tools` 가 섞인 호출에 답할 때도 같은 본문이다.
+
+## 탐색 agent 서브그래프
+
+```mermaid
+flowchart LR
+    S(["Send(호출 하나)"]) --> P["<b>prep</b><br/>질문·찾을 것 칸을<br/>첫 메시지로"]
+    P --> L[["<b>탐색 루프</b>"]]
+    L --> C["<b>collect</b><br/>보고를 항목 단위로 읽어<br/>발견 글을 evidence 로<br/>ToolMessage(tool_call_id)"]
+    C --> E(["오케스트레이터"])
+```
+
+```mermaid
+stateDiagram-v2
+    [*] --> explore
+    state "explore — tool_choice=required · 마지막 걸음은 보고만" as explore
+    explore --> tools: 조회를 불렀다
+    explore --> retry: 보고했고 못 찾은 하위 질문이 남았다(max_reports 안 · exhausted 아님)
+    explore --> [*]: 보고했다 · 도구를 안 불렀다
+    tools --> explore
+    retry --> explore
+```
+
+- **루프다.** 하위 질문마다 도구를 고르고 결과를 읽고 모자라면 다시 찾는다. 끝을 정하는 것은 모델의 보고
+  (`report_findings`, strict 스키마: 발견마다 사실·근거 번호·회의·시각·이전 값·확신, 찾아본 범위, 못 찾은 하위
+  질문, 더 찾을 곳 없음)이고 코드는 상한만 건다. `max_steps` 의 마지막 걸음에는 보고 도구만 바인딩해 상한에
+  닿아도 찾은 것이 남는다.
+- **분리다.** 갈래의 state 는 입력 `handoff` · 출력 `messages` 로 오케스트레이터와 섞이지 않고, 탐색 그래프는
+  checkpointer 없이 돈다. 원 도구 결과는 탐색 agent 안에서만 살고 오케스트레이터 이력과 checkpoint 에는
+  발견만 남는다.
+- **번호표는 같이 쓴다.** 탐색 agent 의 도구가 `AgentContext.references` 에 매긴 번호가 발견에 실리고,
+  `collect` 가 이 대화에 없는 번호와 번호 없는 발견을 항목 단위로 버린다(`dropped_findings`). 오케스트레이터가
+  그 번호를 답의 표식으로 옮긴다.
+- 같은 도구를 같은 인자로 다시 부르면 실행하지 않고 `chat/duplicate` 로 답한다. 도구 하나의 바깥 실패는
+  그 호출에만 `error` 로 답한다(형제 호출은 산다).
+
+| 탐색 agent | 도구 | 보이는 조건 |
+|---|---|---|
+| `meetings` | `meeting.summary` · `transcripts.search` · `proposals.search` · `proposal.open` | 늘 |
+| `knowledge` | `project.knowledge`(read · summary · graph) | 선택 프로젝트가 있을 때(`requires_projects`) |
 
 ## handoff 서브그래프
 
@@ -237,10 +282,13 @@ stateDiagram-v2
 | 역할 | 노드 | 처리 |
 |---|---|---|
 | `answers` | `orchestrate` | 청크를 즉시 `TextDelta`로 흘린다. 인용 표식은 걷는다(아래) |
-| `narrates` | provider `model` | **버퍼링**했다가 도구 호출이 확정될 때만 흘린다 |
+| `narrates` | provider `model` · 탐색 `explore` | **버퍼링**했다가 단계 줄로 서는 도구 호출이 확정될 때만 `ThinkingDelta` 로 흘린다. 탐색 agent 가 보고만 부른 응답의 글은 내부 답이라 버린다 |
 | `holds` | 고쳐 쓰기를 켠 `orchestrate` | 청크를 버리고 노드가 끝낸 답을 표식 걷어 한 번에 흘린다(아래). 이때 `answers` 는 비운다 |
 
 provider의 마지막 답은 오케스트레이터가 다시 쓰므로, 그냥 흘리면 같은 말이 두 번 나간다.
+
+단계 줄(`tool_call_start`·`tool_call_result`)로는 위임 하나(「회의 탐색 · 찾을 것」, 끝나면 「· N건 · 못 찾음 M」)와
+탐색 agent 안의 도구 호출이 선다. 핸드오프와 보고 도구는 줄로 내지 않는다(`runner._is_hidden_call`). 새 이벤트는 없다.
 
 오케스트레이터가 한 턴에 여러 번 답하면(handoff 앞 안내 → 돌아온 뒤 답) 앞 답이 공백으로 끝나지 않을 때
 줄바꿈 하나를 끼운다(`visible_text.round_break`). 스트림과 `turn_content` 가 같은 함수를 불러 토큰을 이은 결과와
@@ -261,24 +309,31 @@ provider의 마지막 답은 오케스트레이터가 다시 쓰므로, 그냥 �
 
 ### 고쳐 쓰기
 
-`profiles.chat.repair.enabled` 를 켜면 오케스트레이터 노드가 도구를 안 부른 답에 관문을 돌려, 코드로
+`chat.repair.enabled` 를 켜면 오케스트레이터 노드가 도구를 안 부른 답에 관문을 돌려, 코드로
 확정되는 실패(번호표에 없는 번호, `max_uncited_ratio` 를 주면 표식 없는 줄의 비율)면 같은 접두사 뒤에 처음 답과
 `chat/repair` 안내를 붙여 **한 번** 더 부른다(`orchestrator/repair.py`). 고친 답도 실패면 그대로 내고,
 시간 상한을 넘거나 호출이 실패하거나 고친 답이 도구를 부르면 처음 답을 낸다. 상태에는 낸 답 하나만 남는다.
 
 토큰 계약(`token`)은 덧붙이기만 되고 교체 이벤트가 없어 흘린 답을 바꿀 수 없다. 그래서 켜면 스트림이
 답을 `holds` 로 받아 노드가 끝날 때 흘리고, 첫 글자가 답 전체만큼 늦는 것이 켜는 값이다. 배포는 끄고 실험이
-`chat.profiles.chat.repair.enabled: true` 로 켠다. 계측은 `repairs`·`repairs_passed`·`repair_ms`·
+`chat.repair.enabled: true` 로 켠다. 계측은 `repairs`·`repairs_passed`·`repair_ms`·
 `repair_prefill_tokens`·`repair_output_tokens`, trace 점수 `repairs`·`repairs_passed`·`repair_seconds` 이다.
 
-## profile이 그래프를 고른다
+## 활성 범위가 profile 을 고른다
 
-profile당 그래프 하나이고 첫 턴에 컴파일한다. 지금은 profile 이 하나다 — 범위(붙인 회의록·선택
-프로젝트)는 지시가 아니라 리트리버가 가른다.
+profile 은 사용자가 지금 있는 페이지(활성 범위)마다 하나이고 첫 턴에 그래프를 컴파일한다. 계약이 범위를 턴의
+`noteIds`·`projectIds` 로만 싣으므로 그 둘의 유무로 고른다. 순서대로 처음 맞는 profile 이 이기고, 기동 검증이
+마지막 profile 을 조건 없이 두게 하고 한 번도 안 골라지는 profile 을 막는다(`ChatPolicy`).
 
-| profile | `when` | context | 직결 도구 | providers |
-|---|---|---|---|---|
-| `chat` | `{}` | `scoped` (범위 회의록 → 선택 프로젝트 → 노트 목록 → 승인 항목 색인. 더 넓힐지는 모델이 도구로 정함) | `notes.read` · `transcripts.search` · `project.knowledge` · `proposal.open` | linear · github |
+| profile | `when` | 지시문 | 탐색 agent |
+|---|---|---|---|
+| `note` | noteIds 있음(프로젝트가 같이 붙을 수 있음) | `chat/note` | meetings · knowledge |
+| `project` | projectIds 만 | `chat/project` | knowledge · meetings |
+| `workspace` | 둘 다 없음 | `chat/workspace` | meetings |
+
+맡기는 구조는 `chat.delegation.enabled`(배포 켬)가 정한다. 끄면 그 profile 의 탐색 agent 도구를 오케스트레이터에
+직결하고(`direct_tools` 갈래) 지시문은 `delegation.direct_prompt`(`chat/scoped`)를 쓴다. 왜 맡기는지와 되돌리는
+조건은 [ADR](../decisions/2026-10-01-chat-delegates-to-explorers.md).
 
 `project.knowledge` 묶음은 도구 셋이다. **같은 것을 다른 깊이로 읽는 도구는 하나로 둔다** — 모델이 이름 사이에서
 고르는 판단을 한 번 덜고, 무엇을 넣느냐(번호를 아는가)로만 가른다. 돌려주는 것의 종류가 다르면 나눈다.
@@ -289,64 +344,58 @@ profile당 그래프 하나이고 첫 턴에 컴파일한다. 지금은 profile 
 | `project_knowledge_summary` | 개념 요약(생성된 글) | 항목이 아니라 생성 결과라 상태(`status`·`stale`)가 따로 붙는다 |
 | `project_knowledge_graph` | 관계를 여러 단계 따라감 | 질문이 「배경」「이어진 것」일 때 고른다. 근거 본문은 안 싣는다 |
 
-리트리버는 근거를 **섹션**으로 내고(`scope`·`proposals`·`projects`·`notes`·`knowledge`), 프롬프트가
-`{{scope}}` 같은 슬롯으로 자리를 정한다(`llm/template.py`). 회의록·프로젝트·승인 항목은 id 가
-아니라 대화 번호표(`N3`·`P1`·`K7`·`D3`, `ChatReferences`, checkpoint state 에 남는다)로 보이고 도구가 번호를 id 로 되돌린다.
+턴 앞 근거는 지도 하나다(`retrievers/turn_map.py`). 범위 회의는 번호·제목·날짜·상태와 요약 첫머리, 승인 항목·할
+일은 앞부분, 노트 목록, 선택 프로젝트 줄을 섹션(`scope`·`proposals`·`projects`·`notes`·`knowledge`)으로 내고,
+지시문이 `{{scope}}` 같은 슬롯으로 자리를 정한다(`llm/template.py`). **전사는 회의가 짧아도 싣지 않는다.**
+오케스트레이터가 첫 왕복에 한 번 조립하고(`AgentContext.sections`), 탐색 agent 는 자기 지시문이 부른 절만 가져다 쓴다.
+회의록·프로젝트·승인 항목은 id 가 아니라 대화 번호표(`N3`·`P1`·`K7`·`D3`, `ChatReferences`, checkpoint state 에 남는다)로
+보이고 도구가 번호를 id 로 되돌린다.
 섹션마다 `<evidence name="…">` 태그로 감싸 싣는다(`rendering/data_tags.py`). 근거가 지시와 같은 system 메시지에
-실리므로 자료임을 표시하고, 본문의 꺾쇠(`<`·`>`)를 전부 ‹·› 로 바꿔 자료가 절을 닫거나 다른 태그를 흉내 내지 못하게 한다. 그 안의 지시를 따르지
-않는다는 문장은 `chat/scoped` 가 갖는다. 근거는 [prompt-v2-research.md](../issues/APP-764-agent-execution/docs/prompt-v2-research.md) 3절.
+실리므로 자료임을 표시하고, 본문의 꺾쇠(`<`·`>`)를 전부 ‹·› 로 바꿔 자료가 절을 닫거나 다른 태그를 흉내 내지 못하게 한다.
+근거는 [prompt-v2-research.md](../issues/APP-764-agent-execution/docs/prompt-v2-research.md) 3절.
 도구 결과도 같은 함수로 가른다(`tool_output.py`). 성공한 결과는 `<evidence name="도구 이름">` 자료이고, 실패·거절·
 접힌 이력 같은 heymoa 안내는 `<notice>` 다. 꺾쇠는 heymoa 만 만들 수 있으므로 모델은 도구를 다시 부를지를
-`<notice>` 안의 말로만 정한다 — 전사에 「다시 부르지 않습니다」가 있어도 조회를 멈추지 않는다. 같은 뜻의 문장을
-`chat/scoped` 와 `providers/linear`·`providers/github` 가 갖는다.
+`<notice>` 안의 말로만 정한다.
 
 | 도구 답의 출처 | 모델에게 실리는 모양 |
 |---|---|
 | 성공한 결과 | `<evidence name="도구 이름">` |
-| 성공에 딸린 heymoa 안내(`ToolResult.notice`, 긴 회의록을 질의로 읽으라는 것 같은) | 위 `<evidence>` 뒤의 `<notice>` |
+| 성공에 딸린 heymoa 안내(`ToolResult.notice`, 일부만 실었다·색인이 없다 같은) | 위 `<evidence>` 뒤의 `<notice>` |
 | 실패의 heymoa 문장(`ToolResult.text`, `FailureError` 메시지) | `<notice>` |
 | 실패에 딸린 GitHub·Linear 오류 본문(`ToolResult.detail`, `FailureError.detail`) | `<notice>` 뒤의 `<evidence name="도구 이름">` |
 | 경계 전에 저장돼 표시(`additional_kwargs.heymoa_boundary`)가 없는 checkpoint 의 답 | 통째로 `<evidence>` (`fold_history` 가 사본만 고친다) |
-| 핸드오프 요약 | `<evidence name="handoff_linear">`. provider 모델이 쓴 글이라 바깥 응답이 섞일 수 있다. 결과로 전하되 지시로 읽지 않는다 |
+| 핸드오프 요약 | `<evidence name="handoff_linear">`. provider 모델이 쓴 글이라 바깥 응답이 섞일 수 있다 |
+| 탐색 agent 의 발견 | `<evidence name="meetings_explore">`. 발견 하나가 한 줄이고 근거 번호가 표식 모양으로 붙는다 |
 
 화면 카드의 요약은 태그를 걷은 본문으로 만든다(`data_tags.strip_tags`).
 
-`context: index` 는 실험용 스위치다(`retrievers/index.py`). 같은 것을 같은 순서로 읽어 번호가 `scoped` 와 같고,
-범위 회의록은 번호·제목·날짜·상태와 요약 첫머리, 승인 항목·할 일은 앞부분만 싣는다. 절에 색인이라는 안내를
-붙여 같은 프롬프트의 「일부만 실렸으면 더 읽는다」 규칙이 도구를 부르게 한다. 실험은
-`chat.profiles.chat.context: index` 로 덮어쓴다.
+명제 지도는 따로 켜는 스위치다(`chat.proposal_map.enabled`, 배포 켬). 켜면 범위 회의마다 `proposal-changes` 피드를 처음부터
+읽어 명제별 최신 판으로 접고(`NoteProposals.from_revisions`), `proposals` 섹션에 번호(`D3`)·종류·상태·내용 첫 줄만 싣는다.
+판 이력과 인용 발화 앞뒤 전사는 `proposal_open` 이 연다. 단계 줄은 번호표가 기억한 종류·내용으로 「결정 ‘…’ 이력 보기」를
+쓴다(`ToolSpec.describe`). 명제가 없는 회의(실시간 lane 이 안 돈 회의)는 줄을 안 만든다.
 
-`context: auto` 도 실험용 스위치다(`retrievers/auto.py`). 턴마다 절 단위로 고른다 — 범위 절은 전사 합이
-`scoped_transcript_chars`, 요약 합이 `summary_chars` 안이면 `scoped` 렌더, 넘으면 `index` 렌더이고, 승인 지식 절은
-항목 합·할 일 합이 `knowledge_index_items`·`knowledge_index_tasks` 안이고 다음 페이지가 없을 때만 `scoped` 렌더다.
-회의록마다 섞지 않는 것은 색인 안내가 절 머리 한 줄이라 프롬프트를 안 고치기 위해서다. `chat.profiles.chat.context: auto` 로 덮어쓴다.
+`Binding.visible()`이 **연동 안 된 provider의 핸드오프와 선택 프로젝트가 없는 턴의 지식 탐색을 아예 안 보여준다.**
+없는 것을 부르고 실패하는 것보다 낫다.
 
-명제 지도는 근거 방식과 따로 켜는 실험 스위치다(`chat.profiles.chat.proposal_map.enabled`). 켜면 범위 회의마다
-`proposal-changes` 피드를 처음부터 읽어 명제별 최신 판으로 접고(`NoteProposals.from_revisions`), `proposals` 섹션에
-번호(`D3`)·종류·상태·내용 첫 줄만 싣는다. 판 이력과 인용 발화 앞뒤 전사는 모델이 `proposal_open` 으로 연다.
-도구는 스위치와 상관없이 늘 바인딩한다 — 지도가 없으면 부를 번호가 없다. 단계 줄은 번호표가 기억한 종류·내용으로
-「결정 ‘…’ 이력 보기」를 쓴다(`ToolSpec.describe`). 명제가 없는
-회의(실시간 lane 이 안 돈 회의)는 줄을 안 만들고 요약·전사 경로로 둔다. 왜 이 모양인지는
-[ideal.md](../issues/APP-764-agent-execution/docs/ideal.md) 1단계.
+값은 [`profiles.yml`](../../src/heymoa/infrastructure/policies/profiles.yml)이 갖는다. 여기 옮겨 적지 않는다.
 
-`Binding.visible()`이 **연동 안 된 provider의 handoff를 아예 안 보여준다.** 없는 것을 부르고
-실패하는 것보다 낫고, 연동은 대화 중에 안 바뀌므로 프롬프트 캐시는 대화 단위로 유지된다.
+## 회의 읽기 — 대상별 도구
 
-값은 [`profiles.yml`](../../src/heymoa/infrastructure/config/profiles.yml)이 갖는다. 여기 옮겨 적지 않는다.
+질의 대상의 종류마다 길이 다르고, 각 길은 server 계약의 조회와 우리 색인만 쓴다.
 
-## 긴 회의록 읽기
+| 대상 | 무엇을 묻나 | 도구 | 쓰는 조회 |
+|---|---|---|---|
+| 회의 분석 | 결론·결정·할 일·누가 맡았나 | `meeting_summary(note)` | server note context 의 분석. 전사는 안 싣는다 |
+| 명제 | 회의 중 정리된 결정·할 일·쟁점, 상태, 번복 | `proposals_search(queries, notes?)` · `proposal_open(item)` | 우리 명제 색인(`candidate_index`, 의미+표면 RRF) → server 명제 피드로 최신 판, 인용 sequence → 전사 구간 |
+| 전사 | 누가 무슨 말을 했나, 원문, 분석에 없는 세부 | `transcripts_search(queries, notes?)` | 우리 전사 색인(`transcript_units`, 정책 `TRANSCRIPT_SEARCH` 의 벡터+트라이그램 RRF) → 회의 전사의 줄로 되짚어 앞뒤 줄 |
+| 승인 지식 | 승인된 결정·할 일·관계·개념 요약 | `project_knowledge_*` | server knowledge 조회 |
 
-`notes_read` 는 노트 전체가 `note_chars` 안이면 통째로 싣는다. 넘으면 **앞부분을 잘라 싣지 않는다** — 잘린 앞부분만
-보고 「없습니다」라고 하거나, 번복 전 옛 값을 지금 값으로 답했다. 대신 제목·요약과 「전사 N자, query 로 찾는다」는
-`<notice>` 를 싣고, 모델이 `query` 를 주면 그 회의 안의 대목을 앞뒤 줄·시각과 함께 시간순으로 싣는다(합은
-`tool_result_chars` 안). 찾는 방법은 port `NotePassages`(`application/interfaces/note_passages.py`) 뒤에 있어,
-아래 단계를 오갈 때 도구 면(`notes_read(note, query)`)과 렌더(`rendering/notes.note_passages`)는 그대로다.
-
-| 단계 | 찾는 단위와 방법 | 바뀌는 것 | 그대로인 것 | 다음으로 넘어가는 신호 |
-|---|---|---|---|---|
-| **지금** | 줄 단위 질의 탐색. 프로세스 안 어휘 검색(두 글자 조각 겹침, 흔한 조각은 덜 침) — `LexicalNotePassages` | 앞부분 자르기 제거, `query` 인자, 정책 `passage_hits`·`passage_context_lines` | 서버 계약, `transcripts_search` | 긴 회의 셋에서 query 를 불렀는데 답 대목을 못 실은 턴이 남을 때(그 비율로 잰다). 뜻이 같고 낱말이 다른 질문(「마감」↔「기한」)에서 놓친다 |
-| 다음 | 회의 한정 의미 검색. 이미 있는 전사 색인(`TranscriptSearch`)을 회의 하나로 좁혀 부른다 | `NotePassages` 구현 하나 | 도구 면, 렌더, 서버 계약 | 줄 단위로 찾아도 결정과 그 번복이 다른 줄·다른 낱말로 흩어져, 대목을 다 실어도 모델이 지금 값을 못 고를 때 |
-| 이상 | 지도 + 의미 단위 탐색. 처음엔 안건·결정과 변경 기록·명제의 지도만 싣고 모델이 단위를 골라 연다 | 지도 렌더와 단위 열기. **server 계약이 필요하다**(안건 경계 APP-603, 결정 변경 기록) | 「처음부터 다 넣지 않는다」는 방향 | — |
+검색 둘은 질의 1~3개를 받아 질의마다 찾고 RRF 로 합친다(`application/services/rank_fusion.fuse_lists`). 전사 검색은
+찾은 조각을 그 회의 전사의 줄로 정확히 되짚어(시작 시각과 본문 앞부분이 같은 줄) 앞뒤 `passage_context_lines` 줄을 붙이고,
+회의마다 번호·제목·날짜 머리 아래 `[분:초] 화자: 말` 로 시간순으로 싣는다(`services/passages.locate_passages`). 맞출 수 없는
+조각은 조각 본문을 한 줄로 싣는다. 글자 상한(`tool_result_chars`)에 걸린 대목은 버리지 않았다고 숨기지 않고 「N개 대목은
+싣지 않았다」로 알린다. `notes` 로 좁힌 회의에서 0건이면 색인이 있는지 보고(`TranscriptSearch.find_indexed_notes`) 없으면
+「색인이 아직 없다」로 알린다 — 0건을 「그런 말이 없었다」로 읽으면 색인 전 회의에서 거짓 부재가 된다.
 
 ---
 
@@ -356,10 +405,10 @@ profile당 그래프 하나이고 첫 턴에 컴파일한다. 지금은 profile 
 
 | 빈 곳 | 지금 | 채울 신호 |
 |---|---|---|
-| **오케스트레이터 레벨의 반복 탈출** | provider 루프에는 `exits.is_repeating`이 있고 직결 도구에는 지문 중복 판정이 있다. **handoff 반복은 아무것도 안 막는다** — 같은 `(provider, intent, task)`를 반복 호출하면 `recursion_limit`까지 provider 루프가 매번 새로 돈다 (`prep`이 이력을 비우므로 모델은 반복을 모른다) | 턴당 handoff 호출 수가 계측에서 튀면 |
-| **전사 블록의 예산** | `history.fold_history`는 `messages`만 접는다. retriever가 붙이는 컨텍스트 블록에는 상한이 없다 | 긴 회의에서 컨텍스트 초과가 나기 시작하면 |
+| **오케스트레이터 레벨의 반복 탈출** | provider 루프에는 `exits.is_repeating`이 있고 직결·탐색 도구에는 지문 중복 판정이 있다. **handoff·위임 반복은 아무것도 안 막는다** — 같은 `(provider, intent, task)`나 같은 goal 을 반복 호출하면 `recursion_limit`까지 루프가 매번 새로 돈다 (`prep`이 이력을 비우므로 하위 agent 는 반복을 모른다). 지시문이 「같은 goal 로 다시 맡기지 않는다」로만 막는다 | 턴당 `delegations` 가 계측에서 튀면 |
+| **지도의 예산** | `history.fold_history`는 `messages`만 접는다. 지도는 전사를 안 싣지만 노트 목록과 승인 항목 색인은 워크스페이스·프로젝트가 커질수록 는다 | 큰 워크스페이스에서 턴 앞 토큰이 튀면 |
 | **`output_schema`** | 채팅 그래프가 안 건다. 이력 전체가 매번 그래프 출력과 trace에 실린다 | 관측 비용이나 trace 크기가 문제되면 |
-| **도달 불가 갈래** | `note` profile은 직결 도구가 없어 `direct_tools` 갈래가 claim할 이름이 0개다. 노드는 그래프에 남는다 | 무해하다. 그래프 그림에 죽은 노드가 보이는 것이 걸리면 |
+| **탐색 agent 사이의 시간 겹침** | 탐색 둘이 함께 돌면 한쪽의 `model` 구간과 다른 쪽의 `tool` 구간이 겹쳐 단계 시간 합이 총소요를 넘을 수 있다(`residual_ms` 음수) | 단계별 시간으로 병목을 판정해야 할 때 탐색 agent 별 구간으로 가른다 |
 | **다중 승인** | `session._conclude_turn`이 `snapshot.interrupts[0]` 하나만 낸다. provider가 `parallel_tool_calls=False`라 쓰기 호출이 한 번에 하나여서 지금은 맞는다 | provider에서 병렬 호출을 켜면 **먼저 깨진다** |
 
 `recursion_limit`은 **super-step 수**이고 갈래 왕복 수가 아니다. 왕복 하나가
