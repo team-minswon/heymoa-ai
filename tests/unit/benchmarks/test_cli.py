@@ -205,3 +205,20 @@ def test_codex_판정자는_녹음_재생_채점을_거절한다(
     folder = str(tmp_path / "result")
     code = main(["grade", folder, "--replay", "--judge-source", "codex"], env=_LOCAL)
     assert (code, seen) == (2, [])
+
+
+def test_codex_판정자에_앵커를_주면_과금_승인_없이_검증한다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[object] = []
+
+    async def verified(*args: object, **kwargs: object) -> object:
+        seen.append(kwargs["budget"])
+        raise ValueError("검증까지 왔습니다")
+
+    monkeypatch.setattr("benchmarks.commands.verify.verify_judge", verified)
+    anchors = str(tmp_path / "anchors.jsonl")
+    folder = str(tmp_path / "result")
+    args = ["verify-judge", folder, "--judge-source", "codex", "--anchors", anchors]
+    main(args, env=_LOCAL)
+    assert seen == [None]
