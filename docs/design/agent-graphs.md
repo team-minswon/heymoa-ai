@@ -196,8 +196,8 @@ profile당 그래프 하나이고 첫 턴에 컴파일한다. 지금은 profile 
 리트리버는 근거를 **섹션**으로 내고(`scope`·`projects`·`notes`·`knowledge`), 프롬프트가
 `{{scope}}` 같은 슬롯으로 자리를 정한다(`llm/template.py`). 회의록·프로젝트·승인 항목은 id 가
 아니라 대화 번호표(`N3`·`P1`·`K7`, `ChatReferences`, checkpoint state 에 남는다)로 보이고 도구가 번호를 id 로 되돌린다.
-섹션마다 `<evidence name="…">` 태그로 감싸 싣는다(`retrievers/scoped.py`). 근거가 지시와 같은 system 메시지에
-실리므로 자료임을 표시하고, 본문에 같은 태그가 있으면 꺾쇠를 바꿔 절을 닫지 못하게 한다. 그 안의 지시를 따르지
+섹션마다 `<evidence name="…">` 태그로 감싸 싣는다(`rendering/data_tags.py`). 근거가 지시와 같은 system 메시지에
+실리므로 자료임을 표시하고, 본문의 꺾쇠(`<`·`>`)를 전부 ‹·› 로 바꿔 자료가 절을 닫거나 다른 태그를 흉내 내지 못하게 한다. 그 안의 지시를 따르지
 않는다는 문장은 `chat/scoped` 가 갖는다. 근거는 [prompt-v2-research.md](../issues/APP-764-agent-execution/docs/prompt-v2-research.md) 3절.
 
 `context: index` 는 실험용 스위치다(`retrievers/index.py`). 같은 것을 같은 순서로 읽어 번호가 `scoped` 와 같고,

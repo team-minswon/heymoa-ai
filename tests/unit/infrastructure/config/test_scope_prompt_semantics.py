@@ -15,10 +15,10 @@ import re
 
 import pytest
 
-from heymoa.infrastructure.agent.chatbot.context.retrievers.scoped import EVIDENCE_TAG
 from heymoa.infrastructure.llm.template import SLOT
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.rendering import notes, project_knowledge
+from heymoa.infrastructure.rendering.data_tags import EVIDENCE_TAG
 
 PROMPTS = load_policies().prompt_fallbacks
 
