@@ -31,7 +31,7 @@ class ScriptedService:
         return step
 
     @asynccontextmanager
-    async def serving(self) -> AsyncIterator[None]:
+    async def open_slots(self) -> AsyncIterator[None]:
         self._serving = True
         try:
             yield
