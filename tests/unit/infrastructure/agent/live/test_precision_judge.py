@@ -193,9 +193,10 @@ async def test_판정_실패를_관측에_넘깁니다() -> None:
 @pytest.mark.asyncio
 async def test_상한_밖_명제는_판정이_그_번호를_가리켜도_남습니다() -> None:
     creates = tuple(_create(content=f"명제 {n}") for n in (1, 2, 3))
-    judge = CapturingModel(
-        _verdicts(*({"item": n, "verdict": "DROP", "kind": None} for n in (1, 2, 3)))
-    )
+    drops: list[dict[str, object]] = [
+        {"item": n, "verdict": "DROP", "kind": None} for n in (1, 2, 3)
+    ]
+    judge = CapturingModel(_verdicts(*drops))
     spec = PRECISION.model_copy(update={"max_items": 2})
 
     result = await _classifier(judge, spec=spec, creates=creates).classify(
