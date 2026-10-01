@@ -1,7 +1,8 @@
 """안건 요약 호출 하나의 출력을 명제로 되돌리고 사용자에게 보일 말로 다듬습니다. 모델 호출은 없습니다.
 
-모델 번호가 입력 범위 밖이면 `ReferenceRangeError`, 문장이 비었으면 `ValueError` 로 그 단위를 실패시키고
-`to_unit_failure` 가 사유를 가릅니다. 실패한 해석은 명제를 발화 순으로 늘어놓은 대체 결과로 채웁니다.
+모델 출력의 틀린 항목(범위 밖 번호, 글이나 근거가 남지 않은 문장)은 그 항목만 버리고 수를 셉니다. 남는
+것이 없을 때만 그 단위를 실패시키고 — 범위 밖 번호가 있었으면 `ReferenceRangeError`, 아니면 `ValueError` —
+`to_unit_failure` 가 사유를 가립니다. 실패한 해석은 명제를 발화 순으로 늘어놓은 대체 결과로 채웁니다.
 """
 
 import re
@@ -54,6 +55,8 @@ class AgendaReading:
     description: tuple[SummarySentence, ...]
     conclusions: tuple[SummarySentence, ...]
     open_items: tuple[SummarySentence, ...]
+    dropped: int
+    """모델 출력에서 버린 근거 번호와 문장 수입니다."""
 
     @property
     def sentences(self) -> tuple[SummarySentence, ...]:
@@ -64,15 +67,17 @@ class AgendaReading:
 class LeadSynthesis:
     headline: str
     decisions: tuple[SummarySentence, ...]
+    dropped: int
 
 
 def validate_agenda_starts(drafts: tuple[AgendaDraft, ...], count: int) -> tuple[AgendaDraft, ...]:
-    """명제 `count` 개에 받은 안건 시작 번호를 확인합니다. 빈 경계와 범위 밖 번호는 거절합니다."""
+    """명제 `count` 개에 받은 안건 시작 번호 중 범위 안의 것만 남깁니다. 남는 것이 없으면 거절합니다."""
     if not drafts:
         raise ValueError("안건 경계가 비었습니다")
-    if any(not 1 <= d.start <= count for d in drafts):
-        raise ReferenceRangeError("안건 경계가 입력에 없는 명제 번호를 가리킵니다")
-    return drafts
+    inside = tuple(d for d in drafts if 1 <= d.start <= count)
+    if not inside:
+        raise ReferenceRangeError("안건 경계가 모두 입력에 없는 명제 번호를 가리킵니다")
+    return inside
 
 
 def build_reading_input(
@@ -87,16 +92,17 @@ def build_reading_input(
 
 
 def to_reading(draft: AgendaReadingDraft, unit: AgendaUnit) -> AgendaReading:
-    """해석 초안의 번호를 그 단위의 명제로 되돌립니다. 문장이 하나도 없으면 거절합니다."""
+    """해석 초안의 번호를 그 단위의 명제로 되돌립니다. 남는 문장이 하나도 없으면 거절합니다."""
     refs = unit.proposals
+    (description, a), (conclusions, b), (open_items, c) = (
+        _resolve(section, refs)
+        for section in (draft.description, draft.conclusions, draft.open_items)
+    )
     reading = AgendaReading(
-        display_text(draft.title) or None,
-        _resolve(draft.description, refs),
-        _resolve(draft.conclusions, refs),
-        _resolve(draft.open_items, refs),
+        display_text(draft.title) or None, description, conclusions, open_items, a + b + c
     )
     if not reading.sentences:
-        raise ValueError("안건 해석에 문장이 없습니다")
+        raise _nothing_left((*draft.description, *draft.conclusions, *draft.open_items), refs)
     return reading
 
 
@@ -104,15 +110,18 @@ def fallback_reading(inputs: MeetingInput, unit: AgendaUnit) -> AgendaReading:
     """명제를 발화 순으로 늘어놓습니다."""
     proposals = _proposals(inputs)
     listed = tuple(SummarySentence(proposals[r].content, (r,), ()) for r in unit.proposals)
-    return AgendaReading(None, listed, (), ())
+    return AgendaReading(None, listed, (), (), 0)
 
 
 def to_lead_synthesis(
     draft: DecisionSynthesisDraft, candidates: tuple[MeetingProposal, ...]
 ) -> LeadSynthesis:
-    """종합 초안의 근거 번호를 도입 후보 명제로 되돌립니다."""
+    """종합 초안의 근거 번호를 도입 후보 명제로 되돌립니다. 낸 결정이 모두 버려지면 거절합니다."""
     refs = tuple(p.reference for p in candidates)
-    return LeadSynthesis(display_text(draft.headline), _resolve(draft.decisions, refs))
+    decisions, dropped = _resolve(draft.decisions, refs)
+    if draft.decisions and not decisions:
+        raise _nothing_left(draft.decisions, refs)
+    return LeadSynthesis(display_text(draft.headline), decisions, dropped)
 
 
 def to_unit_failure(error: Exception) -> UnitFailure:
@@ -134,14 +143,28 @@ def _proposals(inputs: MeetingInput) -> dict[ProposalReference, MeetingProposal]
 
 def _resolve(
     drafts: tuple[NumberedSentenceDraft, ...], refs: tuple[ProposalReference, ...]
-) -> tuple[SummarySentence, ...]:
-    """모델 번호를 명제로 되돌립니다. 문장이 비었거나 근거가 없으면 `SummarySentence` 가 거절합니다."""
+) -> tuple[tuple[SummarySentence, ...], int]:
+    """모델 번호를 명제로 되돌립니다. 범위 밖 번호와 글이나 근거가 남지 않은 문장은 버리고 그 수를 셉니다."""
+    kept: list[SummarySentence] = []
+    dropped = 0
+    for draft in drafts:
+        inside = tuple(refs[n - 1] for n in draft.proposals if 1 <= n <= len(refs))
+        dropped += len(draft.proposals) - len(inside)
+        text = display_text(draft.text)
+        if text and inside:
+            kept.append(SummarySentence(text, inside, ()))
+        else:
+            dropped += 1
+    return tuple(kept), dropped
+
+
+def _nothing_left(
+    drafts: tuple[NumberedSentenceDraft, ...], refs: tuple[ProposalReference, ...]
+) -> ValueError:
+    """남는 문장이 없을 때의 거절입니다. 범위 밖 번호가 있었으면 참조 범위 위반으로 가립니다."""
     if any(not 1 <= n <= len(refs) for d in drafts for n in d.proposals):
-        raise ReferenceRangeError("모델 출력이 입력에 없는 명제 번호를 가리킵니다")
-    return tuple(
-        SummarySentence(display_text(d.text), tuple(refs[n - 1] for n in d.proposals), ())
-        for d in drafts
-    )
+        return ReferenceRangeError("모델 출력이 입력에 없는 명제 번호만 가리킵니다")
+    return ValueError("모델 출력에 글과 근거를 갖춘 문장이 없습니다")
 
 
 def display_text(text: str) -> str:

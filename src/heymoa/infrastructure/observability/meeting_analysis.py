@@ -17,6 +17,7 @@ class MeetingAnalysisObserver:
         meter = meter or metrics.get_meter(__name__)
         self._regions = meter.create_counter("heymoa.meeting_analysis.region")
         self._agenda_fallbacks = meter.create_counter("heymoa.meeting_analysis.agenda_fallback")
+        self._agenda_dropped = meter.create_counter("heymoa.meeting_analysis.agenda_dropped")
 
     def report_regions(self, run: MeetingRun) -> None:
         """종결한 판의 영역마다 하나를 더합니다. 걸린 규칙은 값이 많아 로그에만 둡니다.
@@ -34,7 +35,7 @@ class MeetingAnalysisObserver:
             )
 
     def report_agenda_summary(self, run_id: Tsid, summary: AgendaSummary) -> None:
-        """안건 요약에서 대체 결과로 채워진 단위를 단계와 사유로 셉니다.
+        """안건 요약에서 대체 결과로 채워진 단위를 단계와 사유로, 버린 모델 출력 항목을 단계로 셉니다.
 
         대체돼도 SUMMARY 영역은 성공이라 영역 지표에는 안 보입니다. 결론이 갈린 안건 수는 로그에만 둡니다.
         """
@@ -51,11 +52,21 @@ class MeetingAnalysisObserver:
         ]
         for stage, failure in fallbacks:
             self._agenda_fallbacks.add(1, {"stage": stage, "code": failure.value})
-        if fallbacks or summary.split_conclusions:
+        drops = {
+            "segmentation": summary.dropped.segmentation,
+            "reading": summary.dropped.reading,
+            "synthesis": summary.dropped.synthesis,
+        }
+        for stage, count in drops.items():
+            if count:
+                self._agenda_dropped.add(count, {"stage": stage})
+        if fallbacks or summary.split_conclusions or any(drops.values()):
             logger.info(
-                "회의 안건 요약 대체: run_id=%s fallbacks=%s readings=%d split_conclusions=%d",
+                "회의 안건 요약 대체: run_id=%s fallbacks=%s readings=%d split_conclusions=%d "
+                "dropped=%s",
                 run_id,
                 ",".join(f"{stage}:{failure.value}" for stage, failure in fallbacks) or "none",
                 len(summary.readings),
                 summary.split_conclusions,
+                ",".join(f"{stage}:{count}" for stage, count in drops.items() if count) or "none",
             )

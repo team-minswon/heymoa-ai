@@ -117,10 +117,11 @@ def test_명제_번호는_입력에_실린_번호만_고를_수_있습니다() -
     assert start["enum"] == ["P1", "P2", "P3"]
 
 
-def test_해석_근거_번호는_하나_이상입니다() -> None:
+def test_해석_근거_번호는_입력_번호만_고르고_빈_배열도_받습니다() -> None:
+    """근거가 빈 문장은 application 이 그 문장만 버립니다. 스키마가 막으면 해석 전체가 떨어집니다."""
     schema = reading_output(2).model_json_schema()
     proposals = schema["$defs"]["SentenceOutput"]["properties"]["proposals"]
-    assert (proposals["items"]["enum"], proposals["minItems"]) == (["P1", "P2"], 1)
+    assert (proposals["items"]["enum"], "minItems" in proposals) == (["P1", "P2"], False)
 
 
 def test_결정_목록은_도입_상한까지입니다() -> None:

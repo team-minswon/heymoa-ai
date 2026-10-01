@@ -20,6 +20,7 @@ from heymoa.application.dto.meeting_analysis.agenda import (
     AgendaSummary,
     DecisionSynthesisDraft,
     DecisionSynthesisInput,
+    DroppedItems,
     NumberedSentenceDraft,
     UnitFailure,
 )
@@ -290,6 +291,86 @@ async def test_경계가_입력에_없는_번호를_가리키면_참조_범위_�
     summary = await summarize(decisions(3), Agendas(segments=(AgendaDraft(9, "범위 밖"),)))
 
     assert summary.segmentation is UnitFailure.REFERENCE_OUT_OF_RANGE
+
+
+async def test_범위_밖_번호만_버리고_남은_근거로_문장을_씁니다() -> None:
+    generator = Agendas(
+        reading=lambda _: AgendaReadingDraft("제목", (says("일부만 맞습니다.", 1, 99),), (), ())
+    )
+
+    summary = await summarize(decisions(3), generator)
+
+    assert [s.proposals for s in summary.result.paragraphs[0].sentences] == [(ref(1),)]
+
+
+async def test_근거가_다_틀린_문장만_버리고_해석은_성공합니다() -> None:
+    generator = Agendas(
+        reading=lambda _: AgendaReadingDraft(
+            "제목", (says("없는 번호", 99), says("근거 없음"), says("맞습니다.", 2)), (), ()
+        )
+    )
+
+    summary = await summarize(decisions(3), generator)
+
+    assert (summary.readings, [s.text for s in summary.result.paragraphs[0].sentences]) == (
+        (None,),
+        ["맞습니다."],
+    )
+
+
+async def test_해석에서_버린_번호와_문장을_셉니다() -> None:
+    generator = Agendas(
+        reading=lambda _: AgendaReadingDraft(
+            "제목", (says("없는 번호", 99), says("근거 없음"), says("맞습니다.", 2, 98)), (), ()
+        )
+    )
+
+    summary = await summarize(decisions(3), generator)
+
+    assert summary.dropped == DroppedItems(reading=4)
+
+
+async def test_근거가_모두_빈_해석은_구조화_출력_거절입니다() -> None:
+    generator = Agendas(reading=lambda _: AgendaReadingDraft("제목", (says("근거 없음"),), (), ()))
+
+    summary = await summarize(decisions(3), generator)
+
+    assert summary.readings == (UnitFailure.INVALID_OUTPUT,)
+
+
+async def test_범위_밖_경계만_버리고_나머지_경계로_나눕니다() -> None:
+    segments = (*TWO_AGENDAS, AgendaDraft(9, "범위 밖"))
+
+    summary = await summarize(decisions(6), Agendas(segments=segments))
+
+    assert (summary.segmentation, [p.topic for p in summary.result.paragraphs]) == (
+        None,
+        ["일정", "예산"],
+    )
+
+
+async def test_버린_경계를_셉니다() -> None:
+    segments = (*TWO_AGENDAS, AgendaDraft(9, "범위 밖"))
+
+    summary = await summarize(decisions(6), Agendas(segments=segments))
+
+    assert summary.dropped == DroppedItems(segmentation=1)
+
+
+async def test_종합은_틀린_결정만_버립니다() -> None:
+    synthesis = DecisionSynthesisDraft("회의 제목", (says("없는 번호", 99), says("맞습니다.", 1)))
+
+    summary = await summarize(decisions(3), Agendas(synthesis=synthesis))
+
+    assert (summary.synthesis, [s.text for s in summary.result.lead]) == (None, ["맞습니다."])
+
+
+async def test_종합의_결정이_모두_틀리면_참조_범위_위반입니다() -> None:
+    synthesis = DecisionSynthesisDraft("회의 제목", (says("없는 번호", 99),))
+
+    summary = await summarize(decisions(3), Agendas(synthesis=synthesis))
+
+    assert summary.synthesis is UnitFailure.REFERENCE_OUT_OF_RANGE
 
 
 async def test_문장이_없는_해석은_구조화_출력_거절입니다() -> None:

@@ -144,8 +144,8 @@ def synthesis_output(count: int, max_decisions: int) -> type[SynthesisOutput]:
 
 
 def _proposals(prefix: str, count: int) -> tuple[Any, Any]:
-    """근거 번호 칸입니다. 입력 번호만 하나 이상 고릅니다."""
-    return list.__class_getitem__(_labels(prefix, count)), Field(min_length=1)
+    """근거 번호 칸입니다. 입력 번호만 고릅니다. 근거가 빈 문장은 application 이 그 문장만 버립니다."""
+    return list.__class_getitem__(_labels(prefix, count)), ...
 
 
 def _labels(prefix: str, count: int) -> Any:

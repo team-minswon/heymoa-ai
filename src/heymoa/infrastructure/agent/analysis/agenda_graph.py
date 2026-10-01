@@ -26,6 +26,7 @@ from heymoa.application.dto.meeting_analysis.agenda import (
     AgendaSummary,
     DecisionSynthesisDraft,
     DecisionSynthesisInput,
+    DroppedItems,
     UnitFailure,
 )
 from heymoa.application.dto.meeting_analysis.input import MeetingInput, MeetingProposal
@@ -86,6 +87,7 @@ class _State(TypedDict, total=False):
     run_id: Tsid
     agendas: Agendas
     segmentation: UnitFailure | None
+    segmentation_dropped: int
     readings: Annotated[list[_Reading], operator.add]
     synthesis: LeadSynthesis | None
     synthesis_failure: UnitFailure | None
@@ -163,22 +165,24 @@ def _build_graph(generator: AgendaSummaryGenerator, policy: AgendaSummaryPolicy)
 def _segment_node(
     generator: AgendaSummaryGenerator, policy: AgendaSummaryPolicy, seconds: float
 ) -> Any:
-    """명제가 없으면 경계를 부르지 않습니다. 경계가 실패하면 개수로 자릅니다."""
+    """명제가 없으면 경계를 부르지 않습니다. 남는 경계가 없으면 개수로 자릅니다."""
 
     async def node(state: _State) -> _State:
         inputs = state["inputs"]
         ordered = order_proposals(inputs)
-        drafts: tuple[AgendaDraft, ...] | None = None
+        kept: tuple[tuple[AgendaDraft, ...], int] | None = None
         failure: UnitFailure | None = None
         if ordered:
 
-            async def segment() -> tuple[AgendaDraft, ...]:
+            async def segment() -> tuple[tuple[AgendaDraft, ...], int]:
                 found = await generator.segment_agendas(ordered, state["run_id"])
-                return validate_agenda_starts(found, len(ordered))
+                drafts = validate_agenda_starts(found, len(ordered))
+                return drafts, len(found) - len(drafts)
 
-            drafts, failure = await _attempt(segment, seconds)
+            kept, failure = await _attempt(segment, seconds)
+        drafts, dropped = kept or (None, 0)
         agendas = build_agendas(inputs, drafts, policy, state["relations"])
-        return {"agendas": agendas, "segmentation": failure}
+        return {"agendas": agendas, "segmentation": failure, "segmentation_dropped": dropped}
 
     return node
 
@@ -242,8 +246,9 @@ def _assemble_node(policy: AgendaSummaryPolicy) -> Any:
     def node(state: _State) -> _State:
         agendas = state["agendas"]
         readings = _ordered(state)
+        synthesis = state["synthesis"]
         result = build_summary(
-            state["inputs"], state["relations"], agendas, readings, state["synthesis"], policy
+            state["inputs"], state["relations"], agendas, readings, synthesis, policy
         )
         summary = AgendaSummary(
             result,
@@ -251,6 +256,11 @@ def _assemble_node(policy: AgendaSummaryPolicy) -> Any:
             tuple(failure for _, _, failure in sorted(state.get("readings", []), key=_unit)),
             state["synthesis_failure"],
             count_split_conclusions(agendas, readings),
+            DroppedItems(
+                state["segmentation_dropped"],
+                sum(r.dropped for r in readings),
+                synthesis.dropped if synthesis else 0,
+            ),
         )
         return {"summary": summary}
 

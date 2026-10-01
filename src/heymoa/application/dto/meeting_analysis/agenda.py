@@ -22,6 +22,7 @@ __all__ = [
     "AgendaSummary",
     "DecisionSynthesisDraft",
     "DecisionSynthesisInput",
+    "DroppedItems",
     "NumberedSentenceDraft",
     "UnitFailure",
 ]
@@ -90,6 +91,19 @@ class UnitFailure(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
+class DroppedItems:
+    """모델 출력에서 틀려서 버린 항목 수입니다. 단위는 버린 것이 있어도 남은 항목으로 성공합니다.
+
+    경계는 범위 밖 시작 번호, 해석·종합은 범위 밖 근거 번호와 글이나 근거가 남지 않은 문장을 셉니다.
+    """
+
+    segmentation: int = 0
+    reading: int = 0
+    """처리 단위 전부를 합친 수입니다."""
+    synthesis: int = 0
+
+
+@dataclass(frozen=True, slots=True)
 class AgendaSummary:
     """안건 요약 한 번의 결과와 단계별 대체 사유입니다. 대체 결과도 영역으로는 성공입니다."""
 
@@ -103,3 +117,5 @@ class AgendaSummary:
     split_conclusions: int
     """결론이 둘 이상의 처리 단위에서 나온 안건 수입니다. 단위끼리 서로를 못 보고 썼으므로 같은
     대상에 결론이 둘 남았을 수 있는 자리입니다."""
+    dropped: DroppedItems = DroppedItems()
+    """대체되지 않은 단위에서 버린 항목 수입니다. 대체된 단위는 사유로만 셉니다."""
