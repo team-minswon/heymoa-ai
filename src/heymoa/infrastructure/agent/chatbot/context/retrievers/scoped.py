@@ -14,10 +14,14 @@
 닿을 길이 없어집니다. 짧은 전사가 실린 회의를 검색이 다시 찾으면 근거가 두 벌이지만, 그건
 프롬프트가 "전사가 실린 회의록은 다시 읽지 않는다" 로 막습니다. 검색 경계(붙인 범위 먼저, 그다음
 워크스페이스)는 도구와 보정 리트리버가 같이 쓰는 `services/scoped_search.py` 에 있습니다.
+
+절마다 `<evidence>` 태그로 감쌉니다. 근거는 지시와 같은 system 메시지에 실려서, 감싸지 않으면
+전사 속 문장이 지시와 같은 자리에 섭니다. 근거는 `docs/issues/APP-764-agent-execution/docs/prompt-v2-research.md` 3절.
 """
 
 import asyncio
 import logging
+import re
 
 from heymoa.application.dto.notes import NoteSnapshot
 from heymoa.application.dto.project_knowledge import (
@@ -45,9 +49,14 @@ from heymoa.infrastructure.llm.template import Sections
 from heymoa.infrastructure.rendering import notes, project_knowledge
 from heymoa.infrastructure.runtime import AgentContext
 
-__all__ = ["Scoped"]
+__all__ = ["EVIDENCE_TAG", "Scoped"]
 
 logger = logging.getLogger(__name__)
+
+EVIDENCE_TAG = "evidence"
+"""근거 절을 감싸는 태그 이름입니다. `chat/scoped` 가 이 이름으로 자료라고 알립니다."""
+
+_FORGED_TAG = re.compile(rf"<(/?){EVIDENCE_TAG}", re.IGNORECASE)
 
 
 class Scoped(Retriever):
@@ -65,7 +74,7 @@ class Scoped(Retriever):
             sections[PROJECTS] = "선택 프로젝트: " + labels
         if turn.project_ids and self._knowledge is not None:
             sections[KNOWLEDGE] = await self._approved(self._knowledge, context)
-        return sections
+        return {name: _fenced(name, body) for name, body in sections.items()}
 
     async def _note_sections(self, context: AgentContext) -> tuple[str, str]:
         turn = context.turn
@@ -184,3 +193,11 @@ class Scoped(Retriever):
                 "승인 목록 요청을 못 만들어 실패로 싣습니다: code=%s %s", code, failure_where(error)
             )
             return code
+
+
+def _fenced(name: str, body: str) -> str:
+    """근거 한 절을 자료 태그로 감쌉니다. 본문에 같은 태그가 있으면 꺾쇠를 바꿔 절을 닫지 못하게 합니다."""
+    if not body:
+        return body
+    inner = _FORGED_TAG.sub(rf"‹\1{EVIDENCE_TAG}", body)
+    return f'<{EVIDENCE_TAG} name="{name}">\n{inner}\n</{EVIDENCE_TAG}>'
