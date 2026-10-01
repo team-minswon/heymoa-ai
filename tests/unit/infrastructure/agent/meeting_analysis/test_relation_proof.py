@@ -5,7 +5,7 @@ import pytest
 
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.services.meeting_references import screen_relations
-from heymoa.infrastructure.agent.analysis.meeting_output import RelationOutput
+from heymoa.infrastructure.agent.analysis.outputs.meeting import RelationOutput
 from heymoa.infrastructure.server.schemas.meeting_relation import MeetingRelationBody
 
 

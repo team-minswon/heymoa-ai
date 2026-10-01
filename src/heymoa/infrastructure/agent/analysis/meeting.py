@@ -43,10 +43,10 @@ from heymoa.infrastructure.agent.analysis.agenda import (
     segmentation_output,
     synthesis_output,
 )
-from heymoa.infrastructure.agent.analysis.assignment_output import AssignmentOutput
-from heymoa.infrastructure.agent.analysis.meeting_output import EvaluationOutput, RelationOutput
-from heymoa.infrastructure.agent.analysis.project_relation_output import ProjectRelationOutput
-from heymoa.infrastructure.agent.analysis.summary_output import build_summary_output
+from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOutput
+from heymoa.infrastructure.agent.analysis.outputs.meeting import EvaluationOutput, RelationOutput
+from heymoa.infrastructure.agent.analysis.outputs.project_relation import ProjectRelationOutput
+from heymoa.infrastructure.agent.analysis.outputs.summary import build_summary_output
 from heymoa.infrastructure.llm.failures import FailureKind, translate
 from heymoa.infrastructure.llm.prompts import PerRun, PromptSource, Stable, call_linked
 from heymoa.infrastructure.llm.registry import ModelRegistry

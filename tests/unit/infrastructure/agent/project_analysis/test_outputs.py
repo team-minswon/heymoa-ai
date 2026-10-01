@@ -8,7 +8,7 @@ from heymoa.application.dto.project_analysis.input import ApprovedReference, Pro
 from heymoa.application.dto.project_analysis.summary import ApprovedSource
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.infrastructure.agent.analysis.project_summary_output import SummaryOutput
+from heymoa.infrastructure.agent.analysis.outputs.project_summary import SummaryOutput
 
 snapshot = values.snapshot
 

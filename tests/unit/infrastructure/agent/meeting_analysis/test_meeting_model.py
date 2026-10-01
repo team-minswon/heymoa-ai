@@ -22,7 +22,7 @@ from heymoa.application.policies.meeting_analysis import EvaluationCall, Meeting
 from heymoa.application.services.meeting_references import resolve_label, screen_relations
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
-from heymoa.infrastructure.agent.analysis.meeting_output import EvaluationOutput, RelationOutput
+from heymoa.infrastructure.agent.analysis.outputs.meeting import EvaluationOutput, RelationOutput
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.template import assemble
