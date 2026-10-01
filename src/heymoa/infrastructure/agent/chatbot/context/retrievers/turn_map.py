@@ -1,22 +1,14 @@
-"""붙인 것을 먼저, 나머지는 목록으로.
+"""턴마다 싣는 지도입니다. 본문은 싣지 않고, 무엇이 어디 있는지만 번호로 싣습니다.
 
-무엇을 통째로 싣고 무엇을 검색으로 닿을지는 계약에 없습니다. server 도 web 도 범위 목록만
-넘기고 그 해석은 여기 있습니다. 그래서 이 규칙을 바꿔도 저쪽 둘은 안 바뀝니다.
+지도에 오는 것: 범위 회의록(번호·제목·날짜·상태·요약 첫머리), 명제 지도, 선택 프로젝트, 워크스페이스
+노트 목록, 승인 항목·할 일 색인. **전사는 회의가 짧아도 싣지 않습니다.** 통째로 실은 근거는 모델이 그것을
+전부로 믿고 「없습니다」라고 답하는 자리였고, 발언은 검색 도구가 찾아 오는 것이 맞는 길입니다.
 
-지금 규칙: 요약은 통째로, 전사는 상한 안이면 통째로 아니면 검색으로, 승인 항목은 색인으로.
-요약은 이미 상한(4,000자)이 있어 노트 수에 선형이지만 전사는 상한이 없습니다. 범위에 긴
-회의록을 서넛 붙이면 그대로 provider 400 이라 `scoped_transcript_chars` 를 넘는 전사는 안 싣고
-그 사실을 블록에 적습니다. 승인 항목은 질문과 무관하게 늘 필요한 근거라 모델이 목록 도구를
-부를지 고를 일이 아니고, 정책 상한만큼 코드가 싣습니다. 할 일은 id 순 앞쪽에 안 들 수 있어
-따로 읽어 싣습니다.
+무엇을 지도에 싣고 무엇을 도구로 꺼낼지는 계약에 없습니다. server 도 web 도 범위 목록만 넘기고 그 해석은
+여기 있습니다. 읽는 순서가 번호(N·D·P·K)를 매기므로 순서를 바꾸면 지난 턴의 번호와 어긋납니다.
 
-범위에 붙은 노트를 검색에서 빼지 않습니다. 긴 전사는 여기 안 실리므로 빼면 그 회의의 전사에
-닿을 길이 없어집니다. 짧은 전사가 실린 회의를 검색이 다시 찾으면 근거가 두 벌이지만, 그건
-프롬프트가 "전사가 실린 회의록은 다시 읽지 않는다" 로 막습니다. 검색 경계(붙인 범위 먼저, 그다음
-워크스페이스)는 도구와 보정 리트리버가 같이 쓰는 `services/scoped_search.py` 에 있습니다.
-
-절마다 `<evidence>` 태그로 감쌉니다(`rendering/data_tags.py`). 근거는 지시와 같은 system 메시지에
-실려서, 감싸지 않으면 전사 속 문장이 지시와 같은 자리에 섭니다. 근거는 `docs/issues/APP-764-agent-execution/docs/prompt-v2-research.md` 3절.
+절마다 `<evidence>` 태그로 감쌉니다(`rendering/data_tags.py`). 근거는 지시와 같은 system 메시지에 실려서,
+감싸지 않으면 자료 속 문장이 지시와 같은 자리에 섭니다. 근거는 `docs/issues/APP-764-agent-execution/docs/prompt-v2-research.md` 3절.
 """
 
 import asyncio
@@ -53,14 +45,14 @@ from heymoa.infrastructure.rendering import notes, project_knowledge, proposals
 from heymoa.infrastructure.rendering.data_tags import fence
 from heymoa.infrastructure.runtime import AgentContext
 
-__all__ = ["Scoped"]
+__all__ = ["TurnMap"]
 
 logger = logging.getLogger(__name__)
 
 NO_PROJECT_SELECTED = "선택 프로젝트: 없음. 프로젝트 승인 지식은 프로젝트를 선택해야 읽습니다."
 
 
-class Scoped(Retriever):
+class TurnMap(Retriever):
     def __init__(
         self,
         limits: RenderingLimits,
@@ -130,29 +122,9 @@ class Scoped(Retriever):
         references: ChatReferences,
         unavailable: Sequence[str],
     ) -> str:
-        if self._loads_whole_scope(snapshots):
-            return notes.scoped(
-                snapshots,
-                references,
-                self._limits.summary_chars,
-                self._limits.scoped_transcript_chars,
-                unavailable,
-            )
         return notes.scoped_index(
             snapshots, found, references, self._limits.index_summary_chars, unavailable
         )
-
-    def _loads_whole_scope(self, snapshots: Sequence[NoteSnapshot]) -> bool:
-        """범위 절에 요약 전문과 상한 안의 전사를 싣나, 색인만 싣나. 여기서는 늘 싣습니다."""
-        return True
-
-    def _loads_whole_knowledge(
-        self,
-        items: Sequence[KnowledgeItems | KnowledgeReadFailure],
-        tasks: Sequence[KnowledgeItems | KnowledgeReadFailure],
-    ) -> bool:
-        """승인 항목·할 일을 읽은 그대로 싣나, 앞부분만 잘라 싣나. 여기서는 늘 그대로입니다."""
-        return True
 
     async def _scoped_notes(
         self, context: AgentContext, note_ids: list[str]
@@ -183,12 +155,7 @@ class Scoped(Retriever):
         found = await self._read_approved(knowledge, context)
         references = context.references
         covers = self._limits.knowledge_index_tasks >= self._limits.knowledge_index_items
-        whole = self._loads_whole_knowledge(found[::2], found[1::2])
-        listed = (
-            _as_read
-            if whole
-            else partial(project_knowledge.headlines, chars=self._limits.index_item_chars)
-        )
+        listed = partial(project_knowledge.headlines, chars=self._limits.index_item_chars)
         blocks = []
         for project, items, tasks in zip(projects, found[::2], found[1::2], strict=True):
             # 할 일 읽기가 항목 색인보다 크면, kind 로 걸렀든 옛 서버의 섞인 앞쪽이든 색인의 할 일을
@@ -206,8 +173,7 @@ class Scoped(Retriever):
                 if isinstance(tasks, KnowledgeItems)
                 else project_knowledge.tasks_unavailable(project, tasks, references)
             )
-        body = "\n\n".join(blocks)
-        return body if whole else f"{project_knowledge.HEADLINES_NOTE}\n\n{body}"
+        return f"{project_knowledge.HEADLINES_NOTE}\n\n" + "\n\n".join(blocks)
 
     async def _read_approved(
         self, knowledge: ProjectKnowledge, context: AgentContext
@@ -265,7 +231,3 @@ async def _read_proposals(context: AgentContext, note_id: str) -> NoteProposals 
             failure_where(error),
         )
         return None
-
-
-def _as_read(value: KnowledgeItems) -> KnowledgeItems:
-    return value

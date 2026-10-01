@@ -5,7 +5,6 @@
 """
 
 from collections.abc import Collection, Mapping
-from enum import StrEnum
 from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -16,7 +15,6 @@ from heymoa.domain.entities.chat import ChatTurn
 
 __all__ = [
     "ChatPolicy",
-    "ContextKind",
     "HistoryLimits",
     "IntentSpec",
     "OrchestratorSpec",
@@ -28,32 +26,6 @@ __all__ = [
     "ResolvedProfile",
     "TurnLimits",
 ]
-
-
-class ContextKind(StrEnum):
-    """무엇을 읽어 근거로 삼나."""
-
-    SCOPED = "scoped"
-    """붙인 것은 통째로, 나머지는 목록으로. **한 턴 안에서 둘 다 합니다.**
-
-    범위가 대화가 아니라 턴에 붙게 되면서 예전의 `whole_note`·`note_index` 둘이 하나로
-    접혔습니다. 통째로 실은 노트는 검색에서 빠집니다 -- 근거가 두 벌이 되지 않게.
-    """
-
-    INDEX = "index"
-    """`scoped` 와 같은 것을 읽되 번호·제목·첫머리만 싣습니다. 본문은 모델이 도구로 읽습니다.
-
-    턴 앞 근거를 줄여 지연과 비용을 낮추는 대신 도구 왕복이 늘 수 있습니다. 실험이 `scoped` 와
-    맞대 고르는 스위치입니다.
-    """
-
-    AUTO = "auto"
-    """범위 회의록·승인 지식이 `scoped` 상한 안이면 `scoped` 처럼, 넘으면 `index` 처럼 싣습니다.
-
-    짧은 회의는 도구 왕복 없이 답하고 긴 회의만 도구로 읽게 하려는 중간 값입니다. 절마다 따로
-    고르고, 문턱은 `RenderingLimits` 의 `scoped` 상한을 그대로 씁니다. 기본값이 아니라 실험이
-    맞대는 스위치입니다.
-    """
 
 
 class HistoryLimits(BaseModel):
@@ -82,10 +54,6 @@ class RenderingLimits(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    note_chars: int = Field(gt=0)
-    """노트 하나를 통째로 읽을 때의 상한입니다. 전사 전문이 와서 다른 도구보다 넉넉합니다.
-    넘는 회의록은 앞부분을 자르지 않고 요약만 싣고, 전사는 `notes_read` 의 질의로 찾아 읽습니다."""
-
     passage_hits: int = Field(gt=0)
     """긴 회의록을 질의로 찾을 때 고르는 줄 수입니다. 같은 대상에 대한 말이 여러 번 나와도
     다 실릴 만큼 잡습니다 — 하나만 실리면 번복된 옛 값을 지금 값으로 답합니다."""
@@ -94,7 +62,7 @@ class RenderingLimits(BaseModel):
     """찾은 줄 앞뒤로 같이 싣는 줄 수입니다. 「그걸로 하죠」 같은 맞장구가 무엇을 받는지 보이게 합니다."""
 
     summary_chars: int = Field(gt=0)
-    """요약 세 절을 합친 덩어리의 상한입니다. 요약이 전사를 밀어내지 못하게 잡습니다."""
+    """`notes_read` 가 싣는 요약 세 절(개요·액션아이템·결정사항)을 합친 덩어리의 상한입니다."""
 
     tool_result_chars: int = Field(gt=0)
     """도구 결과 하나의 상한입니다. 결과는 checkpoint 에 남아 이후 턴에 계속 실립니다."""
@@ -105,10 +73,6 @@ class RenderingLimits(BaseModel):
     knowledge_page_items: int = Field(gt=0, le=MAX_PAGE_SIZE)
     """승인 지식 목록·관계·근거를 도구가 한 번에 읽는 수입니다. 한 번 읽기 계약 상한을 넘게
     적으면 기동이 막힙니다."""
-
-    scoped_transcript_chars: int = Field(gt=0)
-    """범위에 붙은 회의록의 전사를 통째로 실을 상한입니다. 이 안이면 코드가 싣고, 넘으면
-    검색으로 닿게 둡니다 — 전사가 있는데 안 실려서 모델이 "확인할 수 없다" 고 답하던 자리입니다."""
 
     narration_chars: int = Field(gt=0)
     """도구를 부르기 직전에 흘리는 계획 문장의 상한입니다. 화면의 단계 줄에 그대로 서는
@@ -123,11 +87,11 @@ class RenderingLimits(BaseModel):
     실어 할 일이 밀려나므로, 담당·기한·상태를 묻는 턴이 도구 없이 답하게 따로 읽습니다."""
 
     index_summary_chars: int = Field(gt=0)
-    """`context: index` 에서 범위 회의록마다 싣는 요약 첫머리의 상한입니다. 두 줄(200자 안팎)이면
+    """지도에서 범위 회의록마다 싣는 요약 첫머리의 상한입니다. 두 줄(200자 안팎)이면
     어느 회의인지 가를 수 있고, 그 이상은 `notes_read` 로 읽습니다."""
 
     index_item_chars: int = Field(gt=0)
-    """`context: index` 에서 승인 항목·할 일 내용을 자르는 길이입니다. 제목 한 줄(80자 안팎)이면
+    """지도에서 승인 항목·할 일 내용을 싣는 길이입니다. 제목 한 줄(80자 안팎)이면
     무엇인지 가를 수 있고, 전문은 `project_knowledge_read`(item) 로 읽습니다."""
 
     relation_item_chars: int = Field(gt=0)
@@ -240,7 +204,6 @@ class ProposalMapSpec(BaseModel):
 class ProfileSpec(BaseModel):
     model_config = ConfigDict(frozen=True)
 
-    context: ContextKind
     orchestrator: OrchestratorSpec
     """라우터이면서 최종 답을 쓰는 쪽입니다. 별도 프리앰블 노드는 없습니다 — 핸드오프
     도구를 부르기 전에 흘리는 텍스트가 그 역할을 하고, 도구를 안 부르면 그게 곧 답입니다."""

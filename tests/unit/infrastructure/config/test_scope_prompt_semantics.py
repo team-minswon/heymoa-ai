@@ -89,7 +89,7 @@ def test_고정_지시는_첫_슬롯_앞에만_있다() -> None:
 
 @pytest.mark.parametrize("note", [notes.SCOPED_INDEX_NOTE, project_knowledge.HEADLINES_NOTE])
 def test_색인_안내가_가리키는_도구를_프롬프트도_안다(note: str) -> None:
-    """`context: index` 는 같은 프롬프트로 돕니다. 색인 안내가 부르라는 도구를 프롬프트가 모르면
+    """지도의 색인 안내가 부르라는 도구를 프롬프트가 모르면
     「일부만 실렸으면 더 읽는다」 규칙이 그 안내와 이어지지 않습니다."""
     named = set(re.findall(r"[a-z]+(?:_[a-z]+)+", note))
 

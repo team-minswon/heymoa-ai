@@ -97,7 +97,7 @@ def index(
 
 
 def headlines(value: KnowledgeItems, chars: int) -> KnowledgeItems:
-    """항목 내용을 앞 `chars` 자로 자른 사본입니다. 색인(`context: index`)이 [index]·[tasks] 에 넘깁니다.
+    """항목 내용을 앞 `chars` 자로 자른 사본입니다. 턴 지도가 [index]·[tasks] 에 넘깁니다.
 
     번호·종류·담당·기한·상태는 그대로 두어 두 근거 방식이 같은 줄 모양과 번호를 씁니다.
     """

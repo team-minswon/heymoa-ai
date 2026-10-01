@@ -14,19 +14,17 @@ limits:
     max_chars: 24000     # 이력만의 예산. 전사 블록에는 아직 상한이 없다
   orchestrator_steps: 50 # 갈래를 몇 번 갔다 오나. provider의 max_steps와 다르다
   rendering:
-    note_chars: 8000       # 노트 하나를 통째로 읽을 때. 넘으면 요약만 싣고 전사는 notes_read 의 query 로 찾는다
     passage_hits: 6        # 긴 회의록을 query 로 찾을 때 고르는 줄 수. 번복이 둘 다 실릴 만큼
     passage_context_lines: 2 # 찾은 줄 앞뒤로 같이 싣는 줄 수. 결과 합은 tool_result_chars 안
-    summary_chars: 4000    # 요약 세 절의 합. 요약이 전사를 밀어내지 못하게 잡는다
+    summary_chars: 4000    # notes_read 가 싣는 요약 세 절의 합
     tool_result_chars: 4000 # 도구 결과 하나. checkpoint 에 남아 이후 턴에 계속 실린다
     search_hits: 10        # 전사 검색이 한 번에 돌려주는 조각 수
     knowledge_page_items: 50 # 승인 지식 목록·관계·근거를 한 번에 읽는 수. 한 번 읽기 계약 상한(100) 안
     knowledge_index_items: 30 # 선택 프로젝트마다 턴 앞에 미리 싣는 승인 항목 수. 넘치면 목록 도구로 이어 읽는다
     knowledge_index_tasks: 50 # 위와 따로 싣는 할 일 수. 담당·기한·상태 포함. 넘치면 목록 도구로 이어 읽는다
     narration_chars: 40      # 도구 앞에 흘리는 계획 문장. 화면 단계 줄 한 줄이라 넘치면 코드가 자른다
-    scoped_transcript_chars: 6000 # 범위 회의록의 전사를 통째로 실을 상한. 넘으면 검색으로 닿는다
-    index_summary_chars: 200 # context: index 에서 범위 회의록마다 싣는 요약 첫머리. 나머지는 notes_read
-    index_item_chars: 80     # context: index 에서 승인 항목·할 일 내용을 자르는 길이. 전문은 project_knowledge_read 에 item
+    index_summary_chars: 200 # 지도에서 범위 회의록마다 싣는 요약 첫머리. 나머지는 notes_read
+    index_item_chars: 80     # 지도에서 승인 항목·할 일 내용을 싣는 길이. 전문은 project_knowledge_read 에 item
     relation_item_chars: 30  # 탐색 결과의 관계·사슬 문장에서 번호 옆에 붙이는 항목 내용 길이. 번호만 이으면 답에서 내용이 사라진다
     proposal_map_items: 40   # 명제 지도에 싣는 명제 수(범위 회의 합). 넘으면 실은 수/전체 수를 밝힌다
     proposal_content_chars: 80 # 지도 한 줄의 명제 내용 길이. 전문과 이력은 proposal_open
@@ -72,9 +70,8 @@ profiles:
   # 역할이 하나입니다. 예전에는 `(scope, kind)`로 meeting·note·workspace 셋을 갈랐는데
   # 공유 챗봇이 사라지면서 kind가, 범위가 턴에 붙으면서 scope가 없어졌습니다.
   #
-  # 갈림은 리트리버(`context: scoped`)가 합니다 — 붙인 회의록은 요약과 짧은 전사를
-  # 통째로, 나머지는 목록으로 싣고, 더 넓힐지는 모델이 도구로 정합니다. 붙은 것이
-  # 없으면 옛 workspace 역할과 같은 모양이 됩니다.
+  # 턴 앞에는 지도(범위 회의록 번호·제목·요약 첫머리, 명제 지도, 노트 목록, 승인 항목 색인)만
+  # 싣습니다. 전사는 회의가 짧아도 싣지 않고 모델이 검색 도구로 찾습니다.
   #
   # 되돌리는 신호는 **범위 유무로 지시가 실제로 달라져야 할 때**입니다. 그때 `when:`과
   # 선택 기구를 되살립니다. 지금은 한 프롬프트가 둘 다 덮습니다.
@@ -82,10 +79,7 @@ profiles:
   # gpt-6-luna/medium: 6-luna low 는 5.6 low 보다 거짓 부재(정답이 있는데 「없다」)가 많았고(17 턴 중 3 대 14),
   # medium 은 5.6 low 와 같은 수준에 비용은 절반 안팎이라 medium 입니다(2026-10-01 합본 201 두 회차).
   # 되돌리는 신호는 턴 지연 꼬리가 목표(p95 15초)를 넘을 때이고, 그때 low 로 내립니다.
-  # auto: 범위가 scoped 상한 안이면 통째로, 넘으면 색인 + 도구입니다. 짧은 회의는 scoped 와
-  # 같고 긴 회의만 색인으로 갑니다. 되돌리는 신호는 긴 회의 셋에서 색인이 답을 놓칠 때입니다.
   chat:
-    context: auto
     orchestrator: { model: openai/gpt-6-luna, effort: medium, prompt: chat/scoped }
     tools: [notes.read, transcripts.search, project.knowledge, proposal.open]
     providers: [linear, github]

@@ -19,7 +19,6 @@ from heymoa.application.dto.project_knowledge import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.transcript_search import TranscriptSearch
-from heymoa.application.policies.chat import ContextKind
 from heymoa.application.services.chat_references import KnowledgeHandle
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.domain.value_objects.proposal import ProposalKind
@@ -54,7 +53,7 @@ async def test_범위가_없으면_워크스페이스_목록만_묻는다() -> N
     """붙은 것이 없으면 옛 `note_index` 역할과 같은 모양입니다."""
     sources = Sources(notes=workspace())
 
-    await build_retriever(ContextKind.SCOPED, TURN, _deps()).build_sections(_context(sources))
+    await build_retriever(TURN, _deps()).build_sections(_context(sources))
 
     assert sources.asked == [WORKSPACE_ID]
 
@@ -62,9 +61,7 @@ async def test_범위가_없으면_워크스페이스_목록만_묻는다() -> N
 async def test_범위가_있으면_목록과_그_노트를_같이_묻는다() -> None:
     sources = Sources(note=snapshot(NOTE_ID), notes=workspace(brief(NOTE_ID)))
 
-    block = await _block(
-        build_retriever(ContextKind.SCOPED, TURN, _deps()), _context(sources, note_ids=(NOTE_ID,))
-    )
+    block = await _block(build_retriever(TURN, _deps()), _context(sources, note_ids=(NOTE_ID,)))
 
     assert sources.asked == [WORKSPACE_ID, NOTE_ID]
     assert "이 질문의 범위" in block
@@ -77,7 +74,7 @@ async def test_범위_노트를_근거로_기록한다() -> None:
     sources = Sources(note=snapshot(NOTE_ID), notes=workspace(brief(NOTE_ID)))
     ctx = _context(sources, note_ids=(NOTE_ID,))
 
-    await build_retriever(ContextKind.SCOPED, TURN, _deps()).build_sections(ctx)
+    await build_retriever(TURN, _deps()).build_sections(ctx)
 
     assert NOTE_ID in ctx.read_notes
 
@@ -86,7 +83,7 @@ async def test_워크스페이스_목록_실패는_본문을_묻지_않고_자�
     sources = Sources(breaks=True)
 
     block = await _block(
-        build_retriever(ContextKind.SCOPED, TURN, _deps()),
+        build_retriever(TURN, _deps()),
         _context(sources, note_ids=(NOTE_ID,)),
     )
 
@@ -98,7 +95,7 @@ async def test_선택_회의록_하나의_실패는_목록과_다른_자료를_�
     sources = Sources(notes=workspace(brief(NOTE_ID)))
     ctx = _context(sources, note_ids=(NOTE_ID,))
 
-    block = await _block(build_retriever(ContextKind.SCOPED, TURN, _deps()), ctx)
+    block = await _block(build_retriever(TURN, _deps()), ctx)
 
     assert sources.asked == [WORKSPACE_ID, NOTE_ID]
     assert notes.NOTE_UNAVAILABLE in block and "워크스페이스 노트 목록" in block
@@ -119,7 +116,7 @@ async def test_선택_회의록_하나가_실패해도_다른_선택_회의록�
     sources = SelectiveSources(notes=workspace(brief(failed), brief(available)))
     ctx = _context(sources, note_ids=(failed, available))
 
-    block = await _block(build_retriever(ContextKind.SCOPED, TURN, _deps()), ctx)
+    block = await _block(build_retriever(TURN, _deps()), ctx)
 
     assert (
         notes.NOTE_UNAVAILABLE in block,
@@ -135,22 +132,17 @@ async def test_프로젝트_범위는_목록의_앞에_서고_나머지도_남�
     sources = Sources(notes=workspace(other, mine))
 
     block = await _block(
-        build_retriever(ContextKind.SCOPED, TURN, _deps()),
+        build_retriever(TURN, _deps()),
         _context(sources, project_ids=(PROJECT_ID,)),
     )
 
     assert -1 < block.find(TITLE) < block.find("다른 것")
 
 
-def test_근거_방식마다_리트리버가_하나씩_있다() -> None:
-    """**profile이 `context:` 한 줄로 고릅니다.** 짝이 없으면 그 역할의 첫 요청에서 `KeyError`입니다."""
-    assert all(build_retriever(kind, TURN, _deps()) is not None for kind in ContextKind)
-
-
 async def test_회의록이_없는_선택_프로젝트도_지식_조회_ID를_제공합니다() -> None:
     sources = Sources(notes=workspace())
     block = await _block(
-        build_retriever(ContextKind.SCOPED, TURN, _deps()),
+        build_retriever(TURN, _deps()),
         _context(sources, project_ids=(PROJECT_ID,)),
     )
     assert "선택 프로젝트: [P1]" in block
@@ -196,7 +188,7 @@ def _knowledge_context(sources: Sources, **turn_kwargs: object) -> AgentContext:
 
 async def test_선택_프로젝트의_승인_항목을_번호로_미리_싣고_표가_id_와_revision_을_든다() -> None:
     knowledge = _Knowledge(KnowledgeItems(4, KnowledgeEntries((_approved(7),), False, None)))
-    retriever = cast(Any, build_retriever(ContextKind.SCOPED, TURN, _deps(cast(Any, knowledge))))
+    retriever = cast(Any, build_retriever(TURN, _deps(cast(Any, knowledge))))
 
     ctx = _knowledge_context(Sources(notes=workspace()), project_ids=("0HZX2K7M9Q4AE",))
 
@@ -209,9 +201,7 @@ async def test_선택_프로젝트의_승인_항목을_번호로_미리_싣고_�
 
 
 async def test_승인_항목_읽기_실패는_빈_목록이_아니라_실패로_싣는다() -> None:
-    retriever = cast(
-        Any, build_retriever(ContextKind.SCOPED, TURN, _deps(cast(Any, _Knowledge(None))))
-    )
+    retriever = cast(Any, build_retriever(TURN, _deps(cast(Any, _Knowledge(None)))))
 
     block = await _block(
         retriever, _knowledge_context(Sources(notes=workspace()), project_ids=("0HZX2K7M9Q4AE",))
@@ -223,9 +213,9 @@ async def test_승인_항목_읽기_실패는_빈_목록이_아니라_실패로_
 async def test_선택_프로젝트가_없으면_승인_항목을_묻지_않는다() -> None:
     knowledge = _Knowledge(KnowledgeItems(4, KnowledgeEntries((), False, None)))
 
-    await cast(
-        Any, build_retriever(ContextKind.SCOPED, TURN, _deps(cast(Any, knowledge)))
-    ).build_sections(_knowledge_context(Sources(notes=workspace())))
+    await cast(Any, build_retriever(TURN, _deps(cast(Any, knowledge)))).build_sections(
+        _knowledge_context(Sources(notes=workspace()))
+    )
 
     assert knowledge.asked == []
 
@@ -233,9 +223,9 @@ async def test_선택_프로젝트가_없으면_승인_항목을_묻지_않는�
 async def test_승인_항목_페이지_크기는_정책_값이다() -> None:
     knowledge = _Knowledge(KnowledgeItems(4, KnowledgeEntries((), False, None)))
 
-    await cast(
-        Any, build_retriever(ContextKind.SCOPED, TURN, _deps(cast(Any, knowledge)))
-    ).build_sections(_knowledge_context(Sources(notes=workspace()), project_ids=("0HZX2K7M9Q4AE",)))
+    await cast(Any, build_retriever(TURN, _deps(cast(Any, knowledge)))).build_sections(
+        _knowledge_context(Sources(notes=workspace()), project_ids=("0HZX2K7M9Q4AE",))
+    )
 
     assert knowledge.asked[0].page.limit == RENDERING.knowledge_index_items
 
@@ -256,9 +246,9 @@ def _task(number: int, status: TaskStatus) -> ApprovedItem:
 async def test_할_일은_승인_항목과_따로_kind_와_정책_크기로_묻는다() -> None:
     knowledge = _Knowledge(KnowledgeItems(4, KnowledgeEntries((), False, None)))
 
-    await cast(
-        Any, build_retriever(ContextKind.SCOPED, TURN, _deps(cast(Any, knowledge)))
-    ).build_sections(_knowledge_context(Sources(notes=workspace()), project_ids=("0HZX2K7M9Q4AE",)))
+    await cast(Any, build_retriever(TURN, _deps(cast(Any, knowledge)))).build_sections(
+        _knowledge_context(Sources(notes=workspace()), project_ids=("0HZX2K7M9Q4AE",))
+    )
 
     assert sorted((str(each.kind), each.page.limit) for each in knowledge.asked) == sorted(
         [
@@ -272,7 +262,7 @@ async def test_섞인_목록을_받아도_할_일_절에는_할_일만_진행_�
     """kind 를 모르는 옛 서버는 섞인 목록을 줍니다. 할 일 절은 따로 실려야 합니다."""
     mixed = (_approved(1), _task(2, TaskStatus.COMPLETED), _task(3, TaskStatus.OPEN))
     knowledge = _Knowledge(KnowledgeItems(4, KnowledgeEntries(mixed, False, None)))
-    retriever = cast(Any, build_retriever(ContextKind.SCOPED, TURN, _deps(cast(Any, knowledge))))
+    retriever = cast(Any, build_retriever(TURN, _deps(cast(Any, knowledge))))
 
     block = await _block(
         retriever, _knowledge_context(Sources(notes=workspace()), project_ids=("0HZX2K7M9Q4AE",))
@@ -294,7 +284,7 @@ async def test_할_일을_읽었으면_승인_항목_절에는_싣지_않고_못
 
     blocks = [
         await _block(
-            cast(Any, build_retriever(ContextKind.SCOPED, TURN, _deps(cast(Any, each)))),
+            cast(Any, build_retriever(TURN, _deps(cast(Any, each)))),
             replace(ctx, references=type(ctx.references)()),
         )
         for each in (read, failed)
@@ -307,7 +297,7 @@ async def test_사용자_id_가_없으면_승인_항목만_못_읽었다고_싣�
     """서버가 `requestedByUserId` 를 싣기 전 요청과 eval 경로는 표시 이름뿐입니다. 지식 조회를 만들 수
     없어도 회의록 목록은 실려야 하고 턴이 죽으면 안 됩니다."""
     knowledge = _Knowledge(KnowledgeItems(4, KnowledgeEntries((_approved(7),), False, None)))
-    retriever = build_retriever(ContextKind.SCOPED, TURN, _deps(cast(Any, knowledge)))
+    retriever = build_retriever(TURN, _deps(cast(Any, knowledge)))
     ctx = _context(Sources(notes=workspace()), project_ids=("0HZX2K7M9Q4AE",))
     ctx = replace(
         ctx,
@@ -334,7 +324,7 @@ async def test_근거_절마다_자료_태그로_감싼다() -> None:
     sources = Sources(note=snapshot(NOTE_ID), notes=workspace(brief(NOTE_ID)))
     ctx = _context(sources, note_ids=(NOTE_ID,))
 
-    sections = await build_retriever(ContextKind.SCOPED, TURN, _deps()).build_sections(ctx)
+    sections = await build_retriever(TURN, _deps()).build_sections(ctx)
 
     assert all(
         body.startswith(f'<evidence name="{name}">') and body.endswith("</evidence>")
@@ -351,7 +341,7 @@ async def test_전사_속_태그는_근거_절을_닫지_못한다() -> None:
     sources = Sources(note=forged, notes=workspace(brief(NOTE_ID)))
     ctx = _context(sources, note_ids=(NOTE_ID,))
 
-    sections = await build_retriever(ContextKind.SCOPED, TURN, _deps()).build_sections(ctx)
+    sections = await build_retriever(TURN, _deps()).build_sections(ctx)
 
     scope = sections["scope"]
     assert scope.find("</evidence>") == len(scope) - len("</evidence>")
@@ -361,6 +351,6 @@ async def test_선택_프로젝트가_없으면_없다고_싣는다() -> None:
     """절이 비면 모델이 승인 지식을 「없다」로 읽습니다. 선택이 없다는 사실을 싣습니다."""
     sources = Sources(notes=workspace())
 
-    block = await _block(build_retriever(ContextKind.SCOPED, TURN, _deps()), _context(sources))
+    block = await _block(build_retriever(TURN, _deps()), _context(sources))
 
     assert "선택 프로젝트: 없음" in block

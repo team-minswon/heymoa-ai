@@ -110,7 +110,8 @@ async def test_찾지_못하면_못_찾았다고_안내한다() -> None:
     assert result.found == 0
 
 
-async def test_짧은_전사는_질의가_있어도_통째로_싣는다() -> None:
-    result = await _read(snapshot(NOTE_ID), query="없는 말")
+async def test_짧은_전사도_질의가_없으면_싣지_않는다() -> None:
+    """통째로 실은 전사는 모델이 전부로 믿습니다. 회의가 짧아도 발언은 질의로 찾습니다."""
+    result = await _read(snapshot(NOTE_ID))
 
-    assert result.text.endswith("배포 스크립트를 고칩시다") and not result.notice
+    assert ("배포 스크립트를 고칩시다" in result.text, bool(result.notice)) == (False, True)

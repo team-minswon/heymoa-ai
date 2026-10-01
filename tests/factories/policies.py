@@ -26,7 +26,6 @@ LIMITS = {
     "history": {"intact_turns": 1, "max_chars": 8000},
     "orchestrator_steps": 6,
     "rendering": {
-        "note_chars": 8000,
         "passage_hits": 6,
         "passage_context_lines": 2,
         "summary_chars": 4000,
@@ -36,7 +35,6 @@ LIMITS = {
         "knowledge_index_items": 30,
         "knowledge_index_tasks": 50,
         "narration_chars": 40,
-        "scoped_transcript_chars": 6000,
         "index_summary_chars": 200,
         "index_item_chars": 80,
         "relation_item_chars": 30,
@@ -65,7 +63,6 @@ def chat_policy(**profiles: dict[str, object]) -> ChatPolicy:
 
 def profile(**overrides: object) -> dict[str, object]:
     return {
-        "context": "scoped",
         "orchestrator": {"model": "openai/gpt-5", "prompt": "chat/scoped"},
         **overrides,
     }

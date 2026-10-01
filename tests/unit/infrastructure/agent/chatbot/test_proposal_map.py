@@ -7,7 +7,7 @@
 from dataclasses import replace
 
 from heymoa.application.dto.notes import NoteProposals, ProposalRevision
-from heymoa.application.policies.chat import ContextKind, ProposalMapSpec, TurnLimits
+from heymoa.application.policies.chat import ProposalMapSpec, TurnLimits
 from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
 from heymoa.infrastructure.agent.chatbot.context.retrievers import build_retriever
 from heymoa.infrastructure.agent.chatbot.context.retrievers.base import PROPOSALS
@@ -65,7 +65,7 @@ def _sources(*proposals: NoteProposals, unreadable: tuple[str, ...] = ()) -> Sou
 async def _section(
     sources: Sources, *note_ids: str, spec: ProposalMapSpec = ON, limits: TurnLimits = TURN
 ) -> str:
-    retriever = build_retriever(ContextKind.SCOPED, limits, tool_deps(), spec)
+    retriever = build_retriever(limits, tool_deps(), spec)
     return (await retriever.build_sections(_context(sources, *note_ids)))[PROPOSALS]
 
 
@@ -149,7 +149,7 @@ async def test_내용은_첫_줄을_상한까지만_싣는다() -> None:
 async def test_지도가_실은_명제의_제목을_번호표에_남긴다() -> None:
     """단계 줄이 「결정 ‘…’ 이력 보기」 처럼 무엇을 여는지 말하는 재료입니다."""
     ctx = _context(_sources(REVERSED), FIRST)
-    retriever = build_retriever(ContextKind.SCOPED, TURN, tool_deps(), ON)
+    retriever = build_retriever(TURN, tool_deps(), ON)
 
     await retriever.build_sections(ctx)
 

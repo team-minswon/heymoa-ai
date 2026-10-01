@@ -29,7 +29,6 @@ from heymoa.infrastructure.persistence.engine import create_engine as create_asy
 from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.search import PgTranscriptIndex
 from heymoa.infrastructure.policies.loading import load_policies
-from heymoa.infrastructure.rendering.notes import SCOPED_INDEX_NOTE
 from tests.doubles import assembly
 from tests.doubles.assembly import FakeEmbeddings
 from tests.factories.policies import BUDGET, POOL, RENDERING
@@ -318,7 +317,7 @@ async def test_긴_전사를_읽어도_프롬프트가_무한히_안_커진다(s
         for m in batch
         if type(m).__name__ == "ToolMessage"
     )
-    assert len(tool_output) < RENDERING.note_chars + 500
+    assert len(tool_output) < RENDERING.summary_chars + RENDERING.tool_result_chars + 500
     assert "query" in tool_output
 
 
@@ -412,12 +411,8 @@ async def test_고쳐_쓰면_고친_답이_표식_없이_저장될_답이_된다
     assert events[-1]["content"] == REPAIRED
 
 
-async def test_색인_방식은_범위_전사를_싣지_않고_도구로_읽는다(
-    seeded: str, valkey_url: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """`context: index` 로 같은 루프를 돌립니다. 첫 호출엔 번호·제목만, 전사는 `notes_read` 뒤에 옵니다."""
-    indexed = apply_overrides(load_policies(), {"chat.profiles.chat.context": "index"})
-    monkeypatch.setattr(assembly, "load_policies", lambda: indexed)
+async def test_지도는_범위_전사를_싣지_않고_도구로_읽는다(seeded: str, valkey_url: str) -> None:
+    """첫 호출엔 번호·제목만 실리고, 전사는 회의가 짧아도 도구 뒤에 옵니다."""
     server, model = _Server(note_ids=[OUR_NOTE]), _reading_model("N1")
     app = _app(seeded, valkey_url, server, model)
 
@@ -428,48 +423,6 @@ async def test_색인_방식은_범위_전사를_싣지_않고_도구로_읽는�
     assert (events[-1]["event"], OUR_TEXT in first, "[N1] 스프린트 회의" in first) == (
         "message_end",
         False,
-        True,
-    )
-    assert OUR_TEXT in _seen(model)
-
-
-async def test_자동_방식은_짧은_범위의_전사를_첫_호출에_싣는다(
-    seeded: str, valkey_url: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """`context: auto` 는 상한 안의 범위를 `scoped` 처럼 통째로 싣습니다."""
-    auto = apply_overrides(load_policies(), {"chat.profiles.chat.context": "auto"})
-    monkeypatch.setattr(assembly, "load_policies", lambda: auto)
-    server, model = _Server(note_ids=[OUR_NOTE]), _reading_model("N1")
-    app = _app(seeded, valkey_url, server, model)
-
-    async with app.router.lifespan_context(app):
-        await _send(app, "이 회의에서 뭐 정했어요?", noteIds=[OUR_NOTE])
-
-    assert OUR_TEXT in "".join(str(m.content) for m in model.prompts[0])
-
-
-async def test_자동_방식은_긴_범위를_색인으로_싣고_도구로_읽는다(
-    seeded: str, valkey_url: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """전사 상한을 전사보다 작게 낮추면 같은 범위가 `index` 처럼 실리고 전사는 `notes_read` 뒤에 옵니다."""
-    auto = apply_overrides(
-        load_policies(),
-        {
-            "chat.profiles.chat.context": "auto",
-            "chat.limits.rendering.scoped_transcript_chars": len(OUR_TEXT) - 1,
-        },
-    )
-    monkeypatch.setattr(assembly, "load_policies", lambda: auto)
-    server, model = _Server(note_ids=[OUR_NOTE]), _reading_model("N1")
-    app = _app(seeded, valkey_url, server, model)
-
-    async with app.router.lifespan_context(app):
-        await _send(app, "이 회의에서 뭐 정했어요?", noteIds=[OUR_NOTE])
-
-    first = "".join(str(m.content) for m in model.prompts[0])
-    assert (OUR_TEXT in first, SCOPED_INDEX_NOTE in first, OUR_TEXT in _seen(model)) == (
-        False,
-        True,
         True,
     )
 

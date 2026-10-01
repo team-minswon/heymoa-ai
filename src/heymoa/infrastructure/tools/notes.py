@@ -78,8 +78,6 @@ def build_notes_read(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
             )
             return failed_with(NOTE_UNAVAILABLE)
         context.read_notes[note_id] = snapshot.title
-        if notes.fits_note(snapshot, limits.summary_chars, limits.note_chars):
-            return succeeded_with(notes.note(snapshot, limits.summary_chars))
         if not query:
             return succeeded_with(
                 notes.note_outline(snapshot, limits.summary_chars),
@@ -122,7 +120,7 @@ def target_read(args: Mapping[str, Any], references: ChatReferences) -> ToolTarg
 
 
 def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
-    """예산을 얹은 선언입니다. 노트는 전사 전문이 와서 다른 도구보다 넉넉합니다."""
+    """예산을 얹은 선언입니다."""
 
     def build(deps: ToolDeps) -> BaseTool:
         return build_notes_read(deps, limits)
@@ -134,7 +132,8 @@ def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
             kind="read",
             credential=None,
             build=build,
-            max_chars=limits.note_chars,
+            # 요약 하나와 찾은 대목 하나가 같이 실립니다.
+            max_chars=limits.summary_chars + limits.tool_result_chars,
             summarize=summarize_read,
             target=target_read,
         ),
