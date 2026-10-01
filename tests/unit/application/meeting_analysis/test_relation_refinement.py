@@ -14,6 +14,7 @@ from heymoa.application.dto.meeting_analysis.refinement import (
     LinkPurpose,
 )
 from heymoa.application.dto.meeting_analysis.result import MeetingRelation
+from heymoa.application.interfaces.proposal_index import IndexedProposal
 from heymoa.application.services.meeting_references import resolve_label
 from heymoa.application.services.meeting_relation_assembly import (
     assemble_relations,
@@ -23,6 +24,8 @@ from heymoa.application.services.meeting_relation_refinement import (
     build_relation,
     inherit_relations,
     plan_clusters,
+    rank_representatives,
+    related_probes,
 )
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 from heymoa.domain.value_objects.relation_lifecycle import (
@@ -227,3 +230,19 @@ def test_판단_보류한_부모는_부모_없음입니다(meeting: MeetingInput
     """부모가 확실하지 않은 명제는 접지 않고 최상위 바로 아래에 둡니다."""
     uncertain = LinkDraft(2, 1, "IMPLEMENTS", RelationJudgment.UNCERTAIN, "약합니다.", ())
     assert to_relations(refine_call(meeting), LinkDrafts((uncertain,), ()), POLICY) == ((), 0)
+
+
+def test_혼자인_명제마다_대표를_색인_순위로_세웁니다(meeting: MeetingInput) -> None:
+    clusters, alone = plan_clusters(meeting, ())
+    issue = ref(meeting, "I1")
+    measured = [(IndexedProposal(issue.id, 0.9, None),) for _ in alone]
+    ranked = rank_representatives(
+        meeting, alone, clusters, measured, load_policies().live.retrieval
+    )
+    assert all(order[0] == issue for order in ranked.values())
+
+
+def test_색인_질의는_명제_본문과_근거_발화입니다(meeting: MeetingInput) -> None:
+    (probe,) = related_probes(meeting, (ref(meeting, "T1"),))
+    item = next(p for p in meeting.proposals if p.reference == ref(meeting, "T1"))
+    assert probe.text.startswith(item.content)

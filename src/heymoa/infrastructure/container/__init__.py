@@ -437,6 +437,7 @@ def assemble(
             analysis_running.meeting,
             index,
             build_project_candidates(settings, policies, engine, server, embeddings),
+            build_proposal_index(policies, engine, embeddings),
         ),
         project_analysis=build_project_analysis(policies, engine, server, models, prompts, tracing),
         chat=build_chat(

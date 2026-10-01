@@ -30,6 +30,7 @@ def _route(runtime: RuntimeSettings) -> AgendaRoute:
         build_analysis_running(POLICIES.database).meeting,
         cast(Any, None),
         cast(Any, None),
+        cast(Any, None),
     )
     route: AgendaRoute = cast(Any, execution)._generation._generation._agendas
     return route

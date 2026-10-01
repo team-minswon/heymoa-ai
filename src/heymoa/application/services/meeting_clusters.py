@@ -5,6 +5,7 @@ from heymoa.application.dto.meeting_analysis.input import (
     MeetingProposal,
     ProposalReference,
 )
+from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 
 __all__ = ["ClusterItems"]
@@ -30,6 +31,9 @@ class ClusterItems:
 
     def status(self, reference: ProposalReference) -> ProposalStatus:
         return self._items[reference].status
+
+    def sequence_of(self, segment_id: Tsid) -> int:
+        return self._sequences.get(segment_id, 0)
 
     def first_sequence(self, reference: ProposalReference) -> float:
         item = self._items[reference]

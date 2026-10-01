@@ -11,13 +11,14 @@
 
 import asyncio
 import operator
+from dataclasses import dataclass
 from typing import Annotated, Any, Protocol, TypedDict
 
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
 
-from heymoa.application.dto.meeting_analysis.input import MeetingInput
+from heymoa.application.dto.meeting_analysis.input import MeetingInput, ProposalReference
 from heymoa.application.dto.meeting_analysis.refinement import (
     InheritedRelations,
     LinkDrafts,
@@ -28,7 +29,9 @@ from heymoa.application.dto.meeting_analysis.refinement import (
 )
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.interfaces.proposal_index import ShortlistIndex
 from heymoa.application.interfaces.relations import RelationLedger
+from heymoa.application.policies.classification import RetrievalPolicy
 from heymoa.application.policies.meeting_analysis import RelationRefinementPolicy
 from heymoa.application.policies.relations import RelationPolicy
 from heymoa.application.services.meeting_agenda_readings import to_unit_failure
@@ -37,10 +40,12 @@ from heymoa.application.services.meeting_relation_refinement import (
     build_link_inputs,
     inherit_relations,
     plan_clusters,
+    rank_representatives,
+    related_probes,
 )
 from heymoa.infrastructure.observability import Callbacks
 
-__all__ = ["LangGraphRelationRefiner", "RelationLinkGenerator"]
+__all__ = ["LangGraphRelationRefiner", "RelatedRanking", "RelationLinkGenerator"]
 
 
 class RelationLinkGenerator(Protocol):
@@ -66,10 +71,19 @@ class _Task(TypedDict):
     run_id: Tsid
 
 
+@dataclass(frozen=True, slots=True)
+class RelatedRanking:
+    """혼자인 명제의 후보를 실시간 관계와 같은 색인·같은 RRF 가중치로 세웁니다."""
+
+    index: ShortlistIndex
+    policy: RetrievalPolicy
+
+
 class LangGraphRelationRefiner:
     """`callbacks` 는 그래프 실행 하나의 trace 를 엽니다. 노드 안의 모델 호출은 그 아래로 이어집니다.
 
-    `ledger` 가 없으면 초안 없이 다듬습니다. 실시간 원장이 없는 벤치마크가 그렇게 돕니다.
+    `ledger` 가 없으면 초안 없이 다듬습니다. `ranking` 이 없으면 혼자인 명제의 후보를 가까운 범위로만
+    줄입니다. 실시간 원장과 색인이 없는 벤치마크가 그렇게 돕니다.
     """
 
     def __init__(
@@ -78,10 +92,11 @@ class LangGraphRelationRefiner:
         relations: RelationPolicy,
         limits: RelationRefinementPolicy,
         ledger: RelationLedger | None = None,
+        ranking: RelatedRanking | None = None,
         callbacks: Callbacks = list,
     ) -> None:
         self._max_concurrency = limits.max_concurrency
-        self._graph = _build_graph(generator, relations, limits, ledger)
+        self._graph = _build_graph(generator, relations, limits, ledger, ranking)
         self._callbacks = callbacks
 
     async def refine_relations(self, inputs: MeetingInput, run_id: Tsid) -> RefinedRelations:
@@ -101,10 +116,11 @@ def _build_graph(
     relations: RelationPolicy,
     limits: RelationRefinementPolicy,
     ledger: RelationLedger | None,
+    ranking: RelatedRanking | None,
 ) -> Any:
     graph = StateGraph(_State)
     graph.add_node("inherit", _inherit_node(ledger, relations))
-    graph.add_node("plan", _plan_node(relations, limits))
+    graph.add_node("plan", _plan_node(relations, limits, ranking))
     graph.add_node("link", _link_node(generator, limits.unit_timeout_seconds), input_schema=_Task)
     graph.add_node("assemble", _assemble_node(relations))
     graph.add_edge(START, "inherit")
@@ -131,11 +147,24 @@ def _inherit_node(ledger: RelationLedger | None, relations: RelationPolicy) -> A
     return node
 
 
-def _plan_node(relations: RelationPolicy, limits: RelationRefinementPolicy) -> Any:
-    def node(state: _State) -> _State:
+def _plan_node(
+    relations: RelationPolicy, limits: RelationRefinementPolicy, ranking: RelatedRanking | None
+) -> Any:
+    """색인을 못 읽으면 가까운 범위 후보만으로 같은 길을 갑니다."""
+
+    async def node(state: _State) -> _State:
         inputs, inherited = state["inputs"], state["inherited"]
         clusters, alone = plan_clusters(inputs, (*inherited.approved, *inherited.drafts))
-        calls = build_link_inputs(inputs, clusters, alone, relations, limits, {})
+        retrieved: dict[ProposalReference, tuple[ProposalReference, ...]] = {}
+        if ranking is not None and alone and clusters:
+            try:
+                measured = await ranking.index.measure_related(
+                    inputs.note_id, related_probes(inputs, alone)
+                )
+                retrieved = rank_representatives(inputs, alone, clusters, measured, ranking.policy)
+            except Exception:  # noqa: BLE001 — 색인은 후보를 좁히는 보조라 못 읽어도 다듬기는 섭니다.
+                retrieved = {}
+        calls = build_link_inputs(inputs, clusters, alone, relations, limits, retrieved)
         return {"clusters": clusters, "calls": calls}
 
     return node
