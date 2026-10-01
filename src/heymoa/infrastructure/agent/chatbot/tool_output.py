@@ -42,7 +42,8 @@ def normalize_output(catalog: ToolCatalog, output: ToolOutput) -> ToolOutput:
     같이 반영해서, 재개된 대화가 상한 전 본문을 보지 않게 합니다.
 
     성공한 결과는 자료 태그로, 실패는 안내 태그로 감쌉니다. 전사에 「다시 부르지 않습니다」가
-    섞여 와도 자료 태그 안이라 호출 안내로 읽히지 않습니다.
+    섞여 와도 자료 태그 안이라 호출 안내로 읽히지 않습니다. 실패에 딸린 바깥 서비스의 오류
+    본문(`ToolResult.detail`)은 안내 태그에 넣지 않고 자료 태그로 뒤에 붙입니다.
     """
     if not isinstance(output, ToolMessage):
         return output
@@ -50,7 +51,7 @@ def normalize_output(catalog: ToolCatalog, output: ToolOutput) -> ToolOutput:
     clamped = catalog.clamp_result(name, str(output.content))
     result = ToolResult.from_artifact(output.artifact)
     failed = output.status == "error" or (result is not None and result.failed)
-    content = notice(clamped) if failed else fence(name, clamped)
+    content = _failure(name, clamped, result) if failed else fence(name, clamped)
     return ToolMessage(
         content=content,
         tool_call_id=output.tool_call_id,
@@ -58,3 +59,8 @@ def normalize_output(catalog: ToolCatalog, output: ToolOutput) -> ToolOutput:
         artifact=replace(result, text=content) if result is not None else output.artifact,
         status="error" if failed else "success",
     )
+
+
+def _failure(name: str, guidance: str, result: ToolResult | None) -> str:
+    detail = fence(name, result.detail) if result is not None else ""
+    return f"{notice(guidance)}\n{detail}" if detail else notice(guidance)

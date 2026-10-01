@@ -32,6 +32,12 @@ class ToolResult:
 
     `None` 은 「안 셌다」이고 `0` 은 「찾아봤는데 없었다」입니다. 둘을 섞지 않습니다."""
 
+    detail: str = ""
+    """바깥 서비스가 돌려준 실패 본문입니다. `text` 는 heymoa 가 쓴 문장만 둡니다.
+
+    둘을 섞으면 GitHub·Linear 오류 본문의 「다시 호출하세요」가 heymoa 의 호출 안내로
+    읽힙니다. 모델에게는 자료로 따로 실립니다."""
+
     def as_tool_return(self) -> tuple[str, "ToolResult"]:
         return self.text, self
 
@@ -51,6 +57,7 @@ class ToolResult:
                 failed=bool(artifact.get("failed", False)),
                 url=artifact.get("url"),
                 found=int(found) if found is not None else None,
+                detail=str(artifact.get("detail") or ""),
             )
         return None
 
@@ -61,5 +68,5 @@ def succeeded_with(
     return ToolResult(text=text, url=url, found=found).as_tool_return()
 
 
-def failed_with(text: str) -> tuple[str, ToolResult]:
-    return ToolResult(text=text, failed=True).as_tool_return()
+def failed_with(text: str, *, detail: str = "") -> tuple[str, ToolResult]:
+    return ToolResult(text=text, failed=True, detail=detail).as_tool_return()
