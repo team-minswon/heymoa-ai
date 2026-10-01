@@ -47,11 +47,16 @@ def _cassette_models(
     return _models(build_cassette_transport(mode, cassette, gateway, meter=meter))
 
 
-async def test_영역_셋의_호출을_한_번씩_부른다() -> None:
+async def test_안건_요약을_끄면_영역_셋의_호출을_한_번씩_부른다() -> None:
     """평가는 관계와 함께 돌아 호출 순서는 매번 다릅니다."""
     gateway = MeetingGateway()
     await analyze_meeting(
-        CASE, ALL, policies=POLICIES, models=_models(gateway), prompts=PROMPTS, meeting=MEETING
+        CASE,
+        ALL,
+        policies=POLICIES,
+        models=_models(gateway),
+        prompts=PROMPTS,
+        meeting=MeetingSettings(agenda_summary=False, summary_relations=False),
     )
     assert sorted(gateway.formats) == [
         "AssignmentOutput",

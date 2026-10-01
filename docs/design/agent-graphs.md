@@ -33,7 +33,7 @@ flowchart LR
     G --> E(["END"])
 ```
 
-안건 경로에서 관계 해석을 끄면(`MEETING_SUMMARY_RELATIONS_ENABLED` 끔) 하위 그래프 없이 relations·
+안건 경로(`MEETING_AGENDA_SUMMARY_ENABLED`, 기본 켬)에서 관계 해석을 끄면(`MEETING_SUMMARY_RELATIONS_ENABLED`, 기본 끔) 하위 그래프 없이 relations·
 evaluation·summary 가 START 에서 함께 나가고, 관계가 실패하면 끝난 요약을 `gate` 가 버린다. 관계 → 요약을
 하위 그래프로 묶은 것은 한 단계의 노드가 모두 끝나야 다음 단계가 서기 때문이다. 묶지 않으면 요약이 평가를 기다린다.
 

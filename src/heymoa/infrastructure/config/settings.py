@@ -183,11 +183,11 @@ class RuntimeSettings(EnvSettings):
     """
 
     meeting_agenda_summary_enabled: bool = Field(
-        default=False, alias="MEETING_AGENDA_SUMMARY_ENABLED"
+        default=True, alias="MEETING_AGENDA_SUMMARY_ENABLED"
     )
     """회의 Summary 를 안건 경계·안건별 병렬 해석 경로로 만듭니다. 끄면 현행 경로입니다.
 
-    운영 모델의 Summary 시간을 재기 전이라 기본은 꺼짐입니다(APP-603).
+    켬이 기본이고 문제는 이 경로 안에서 고칩니다. 영역 실패·대체 비율이 나빠질 때만 끕니다.
     """
 
     meeting_summary_relations_enabled: bool = Field(
