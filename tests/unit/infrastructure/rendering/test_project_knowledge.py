@@ -32,6 +32,7 @@ from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.rendering import notes
 from heymoa.infrastructure.rendering.project_knowledge import (
+    failure_text,
     index,
     index_unavailable,
     render_item,
@@ -252,7 +253,14 @@ def test_할_일_절이_넘치면_목록_도구로_이어_읽으라고_알리고
         "project_knowledge_list 에 project=P1, after=K1" in more,
         "할 일이 없습니다" in empty,
         failed.splitlines(),
-    ) == (True, True, ["# 선택 프로젝트 [P1] 의 할 일", "(읽지 못했습니다: UNAVAILABLE)"])
+    ) == (
+        True,
+        True,
+        [
+            "# 선택 프로젝트 [P1] 의 할 일",
+            f"(읽지 못했습니다: {failure_text(KnowledgeReadFailure.UNAVAILABLE)})",
+        ],
+    )
 
 
 def test_할_일을_뺀_색인은_할_일만_있을_때_없다고_하지_않는다() -> None:

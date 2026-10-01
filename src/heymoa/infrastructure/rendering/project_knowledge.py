@@ -33,6 +33,7 @@ from heymoa.infrastructure.rendering.project_assignee import render_due, render_
 
 __all__ = [
     "EMPTY_KNOWLEDGE",
+    "failure_text",
     "index",
     "index_unavailable",
     "render_item",
@@ -46,6 +47,25 @@ __all__ = [
 
 EMPTY_KNOWLEDGE = "(승인된 항목이 아직 없습니다)"
 EMPTY_TASKS = "(할 일이 없습니다)"
+
+_FAILURE_TEXT = {
+    KnowledgeReadFailure.ACCESS_DENIED: "이 프로젝트의 승인 지식을 읽을 권한이 없습니다.",
+    KnowledgeReadFailure.CONFLICT: "승인 버전이 바뀌었습니다. 이전 페이지를 버리고 after 없이 처음부터 읽으세요.",
+    KnowledgeReadFailure.GRAPH_TOO_LARGE: "탐색 결과가 너무 큽니다. depth 나 시작 항목을 줄여 다시 읽으세요.",
+    KnowledgeReadFailure.INPUT_TOO_LARGE: "요청이 서버 상한을 넘었습니다. 범위를 줄여 다시 읽으세요.",
+    KnowledgeReadFailure.INVALID_REQUEST: "요청 인자가 올바르지 않습니다. 번호와 페이지 인자를 확인하세요.",
+    KnowledgeReadFailure.INVALID_RESPONSE: "서버 응답이 계약과 달라 읽지 못했습니다.",
+    KnowledgeReadFailure.ITEM_TOO_LARGE: "결과가 너무 큽니다. limit 을 줄여 다시 읽으세요.",
+    KnowledgeReadFailure.NOT_FOUND: "요청한 항목이나 프로젝트가 없습니다.",
+    KnowledgeReadFailure.PROJECT_NOT_SELECTED: "선택 프로젝트가 아닙니다. 「선택 프로젝트」 번호로만 읽을 수 있습니다.",
+    KnowledgeReadFailure.SUMMARY_TOO_LARGE: "요약이 너무 커서 실을 수 없습니다.",
+    KnowledgeReadFailure.UNAVAILABLE: "서버가 응답하지 않아 읽지 못했습니다. 잠시 뒤 다시 시도하세요.",
+}
+
+
+def failure_text(code: KnowledgeReadFailure) -> str:
+    """모델에게 주는 실패 문장입니다. 도구 결과와 근거 절이 같은 문장으로 무엇을 할지 알립니다."""
+    return f"{code}: {_FAILURE_TEXT[code]}"
 
 
 def index(
@@ -84,7 +104,7 @@ def tasks(project_id: str, value: KnowledgeItems, references: ChatReferences) ->
 def tasks_unavailable(
     project_id: str, code: KnowledgeReadFailure, references: ChatReferences
 ) -> str:
-    return f"{_heading(project_id, '할 일', references)}\n(읽지 못했습니다: {code})"
+    return f"{_heading(project_id, '할 일', references)}\n(읽지 못했습니다: {failure_text(code)})"
 
 
 def _listing(
@@ -149,7 +169,9 @@ def index_unavailable(
     project_id: str, code: KnowledgeReadFailure, references: ChatReferences
 ) -> str:
     """읽기 실패를 빈 목록으로 숨기지 않습니다. 모델이 '없다' 와 '못 읽었다' 를 가르게 합니다."""
-    return f"{_heading(project_id, '승인 항목', references)}\n(읽지 못했습니다: {code})"
+    return (
+        f"{_heading(project_id, '승인 항목', references)}\n(읽지 못했습니다: {failure_text(code)})"
+    )
 
 
 def render_items(
