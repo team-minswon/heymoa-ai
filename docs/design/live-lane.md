@@ -36,7 +36,7 @@ INFO 한 줄). 시도는 배치 기록까지 마친 뒤 닫는다. 열린 시도
 죽은 태스크의 것으로 보고 기존 회수(`recover_run`)가 닫는다. cycle 동안 연결을 쥐지 않으므로 동시 cycle 수
 (`max_concurrency`)는 DB 몫이 아니라 게이트웨이 기준이다([ADR](../decisions/2026-09-30-live-open-attempt-guard.md)).
 
-**tick 은 회의를 기다리지 않는다.** 워커가 사는 동안 task group 하나(`LiveDispatchService.serving`)를
+**tick 은 회의를 기다리지 않는다.** 워커가 사는 동안 task group 하나(`LiveDispatchService.open_slots`)를
 열어 두고 tick 은 거기에 회의를 넣고 돌아온다. 처리 중인 회의는 다음 tick 이 건너뛰고, 끝난 회의의 보고는
 그 뒤 tick 이 낸다.
 
@@ -144,7 +144,7 @@ flowchart LR
     F -->|예 · 폴링| S[건너뜀]
     F -->|아니오| G
     subgraph G[그래프 `agent/live/relations/graph.py`]
-      C[도착 모으기<br/>`build_relation_cycle` · `begin`] --> J[도착마다 판정 Send<br/>`ask` · `relation_max_concurrency`] --> R[원장 반영<br/>`finish`]
+      C[도착 모으기<br/>`build_relation_cycle` · `begin_round`] --> J[도착마다 판정 Send<br/>`ask_arrival` · `relation_max_concurrency`] --> R[원장 반영<br/>`finish_round`]
     end
 ```
 

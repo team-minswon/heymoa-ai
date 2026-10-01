@@ -28,9 +28,9 @@ from heymoa.application.services.meeting_agendas import Agendas, AgendaUnit
 __all__ = [
     "AgendaReading",
     "LeadSynthesis",
+    "build_fallback_reading",
     "build_reading_input",
     "display_text",
-    "fallback_reading",
     "to_lead_synthesis",
     "to_reading",
     "to_unit_failure",
@@ -107,7 +107,7 @@ def to_reading(draft: AgendaReadingDraft, unit: AgendaUnit) -> AgendaReading:
     return reading
 
 
-def fallback_reading(inputs: MeetingInput, unit: AgendaUnit) -> AgendaReading:
+def build_fallback_reading(inputs: MeetingInput, unit: AgendaUnit) -> AgendaReading:
     """명제를 발화 순으로 늘어놓습니다."""
     proposals = _proposals(inputs)
     listed = tuple(SummarySentence(proposals[r].content, (r,), ()) for r in unit.proposals)

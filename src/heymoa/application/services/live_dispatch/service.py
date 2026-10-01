@@ -219,7 +219,7 @@ class LiveDispatchService:
         return len(await self._deps.repository.resume_auth_blocked())
 
     @asynccontextmanager
-    async def serving(self) -> AsyncIterator[None]:
+    async def open_slots(self) -> AsyncIterator[None]:
         """워커가 사는 동안 cycle 을 받아 둘 자리를 엽니다. 이 안에서는 tick 이 회의를 기다리지 않습니다.
 
         처리 중인 회의는 다음 tick 이 건너뛰고, 끝난 회의의 보고는 그 뒤 tick 이 돌려줍니다. 자리 밖
