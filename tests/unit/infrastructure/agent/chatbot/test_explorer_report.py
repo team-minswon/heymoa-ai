@@ -92,3 +92,17 @@ def test_보고_도구의_칸은_전부_필수다() -> None:
     item = report_tool()["function"]["parameters"]["properties"]["findings"]["items"]
 
     assert set(item["required"]) == set(item["properties"])
+
+
+def test_사실이_비면_근거_번호가_있어도_버린다() -> None:
+    assert _parse(_finding(fact="  ")).dropped == 1
+
+
+def test_소문자_번호도_번호표의_번호로_맞춘다() -> None:
+    assert _parse(_finding(refs=["n1"])).findings[0].refs == ["N1"]
+
+
+def test_객체가_아닌_항목은_그_항목만_버린다() -> None:
+    parsed = _parse("제출은 11월 17일", _finding())  # type: ignore[arg-type]
+
+    assert (len(parsed.findings), parsed.dropped) == (1, 1)

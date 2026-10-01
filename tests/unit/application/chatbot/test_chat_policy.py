@@ -7,6 +7,7 @@
 import pytest
 from pydantic import ValidationError
 
+from heymoa.application.policies.chat import DelegationSpec
 from tests.factories.chat import turn as _turn
 from tests.factories.policies import chat_policy, profile
 
@@ -112,3 +113,15 @@ def test_override가_얹힌_provider가_기동_검증_대상이다() -> None:
     )
 
     assert "openai/gpt-5-mini" in {spec.model for spec in policy.call_specs()}
+
+
+def test_맡기는_구조를_켜도_탐색_agent_가_없는_범위는_직결_지시문을_쓴다() -> None:
+    """맡길 곳이 없는데 맡기는 지시문을 쓰면 모델이 보이지 않는 위임 도구를 부르려 합니다."""
+    on = DelegationSpec(enabled=True, direct_prompt="chat/direct")
+    policy = chat_policy(
+        chat=profile(orchestrator={"model": "openai/gpt-5", "prompt": "chat/note"})
+    )
+
+    chosen = policy.model_copy(update={"delegation": on}).select_profile(_turn())
+
+    assert chosen.orchestrator().prompt == "chat/direct"
