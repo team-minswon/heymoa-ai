@@ -21,6 +21,7 @@ __all__ = [
     "IntentSpec",
     "OrchestratorSpec",
     "ProfileSpec",
+    "ProposalMapSpec",
     "ProviderSpec",
     "RenderingLimits",
     "RepairSpec",
@@ -121,6 +122,17 @@ class RenderingLimits(BaseModel):
     """`context: index` 에서 승인 항목·할 일 내용을 자르는 길이입니다. 제목 한 줄(80자 안팎)이면
     무엇인지 가를 수 있고, 전문은 `project_knowledge_read`(item) 로 읽습니다."""
 
+    proposal_map_items: int = Field(gt=0)
+    """명제 지도 절에 싣는 명제 수입니다. 범위 회의 전체의 합이고, 넘으면 실은 수와 전체 수를 밝힙니다.
+    지도는 턴마다 실리므로 회의가 길어지면 이 값이 턴 앞 토큰을 정합니다."""
+
+    proposal_content_chars: int = Field(gt=0)
+    """지도 한 줄에 싣는 명제 내용의 길이입니다. 첫 줄만 이 길이까지 싣고 전문은 `proposal_open` 이 엽니다."""
+
+    proposal_window_lines: int = Field(gt=0, le=100)
+    """`proposal_open` 이 인용 발화 앞뒤로 여는 전사 줄 수입니다. 구간 하나가 전사 한 번 읽기
+    상한(500줄) 안에 들어야 해서 100 을 넘지 않습니다."""
+
 
 class TurnLimits(BaseModel):
     """한 턴이 태울 수 있는 예산입니다. 역할 정의의 일부라 환경이 아니라 yml에 있습니다."""
@@ -201,6 +213,18 @@ class RepairSpec(BaseModel):
     """이보다 긴 답은 고쳐 쓰지 않습니다. 고쳐 쓰는 호출의 출력이 처음 답 길이만큼 들어서, 비용의 상한입니다."""
 
 
+class ProposalMapSpec(BaseModel):
+    """범위 회의의 명제 지도를 싣을지입니다. 배포는 끄고 실험이 켭니다.
+
+    켜면 범위 회의마다 명제 변경 피드를 처음부터 읽어 턴 앞에 지도를 싣습니다. 그 읽기와 토큰이
+    켜는 값이고, 정답 회수율과 거짓 부재율로 판정합니다.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    enabled: bool = False
+
+
 class ProfileSpec(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -217,6 +241,8 @@ class ProfileSpec(BaseModel):
     """이 역할이 넘길 수 있는 곳입니다. 좁히면 오케스트레이터가 읽는 스키마도 줄어듭니다."""
 
     repair: RepairSpec = Field(default_factory=RepairSpec)
+
+    proposal_map: ProposalMapSpec = Field(default_factory=ProposalMapSpec)
 
     overrides: Mapping[str, Mapping[str, object]] = Field(default_factory=dict)
 

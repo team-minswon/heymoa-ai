@@ -9,23 +9,13 @@ from dataclasses import dataclass
 
 from heymoa.application.dto.relations import RelationQuestion
 from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.infrastructure.rendering.proposals import KIND_LABELS
 
 __all__ = [
-    "KIND_LABELS",
     "RelationPromptInput",
     "render_relation_input",
     "render_relation_instructions",
 ]
-
-KIND_LABELS: Mapping[ProposalKind, str] = {
-    ProposalKind.AGENDA: "안건",
-    ProposalKind.DECISION: "결정",
-    ProposalKind.ACTION_ITEM: "할 일",
-    ProposalKind.ISSUE: "이슈",
-    ProposalKind.QUESTION: "질문",
-    ProposalKind.STATUS_REPORT: "현황",
-    ProposalKind.INSIGHT: "인사이트",
-}
 
 
 @dataclass(frozen=True, slots=True)

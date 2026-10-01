@@ -223,9 +223,9 @@ profile당 그래프 하나이고 첫 턴에 컴파일한다. 지금은 profile 
 | `project_knowledge_summary` | 개념 요약(생성된 글) | 항목이 아니라 생성 결과라 상태(`status`·`stale`)가 따로 붙는다 |
 | `project_knowledge_graph` | 관계를 여러 단계 따라감 | 질문이 「배경」「이어진 것」일 때 고른다. 근거 본문은 안 싣는다 |
 
-리트리버는 근거를 **섹션**으로 내고(`scope`·`projects`·`notes`·`knowledge`), 프롬프트가
+리트리버는 근거를 **섹션**으로 내고(`scope`·`proposals`·`projects`·`notes`·`knowledge`), 프롬프트가
 `{{scope}}` 같은 슬롯으로 자리를 정한다(`llm/template.py`). 회의록·프로젝트·승인 항목은 id 가
-아니라 대화 번호표(`N3`·`P1`·`K7`, `ChatReferences`, checkpoint state 에 남는다)로 보이고 도구가 번호를 id 로 되돌린다.
+아니라 대화 번호표(`N3`·`P1`·`K7`·`D3`, `ChatReferences`, checkpoint state 에 남는다)로 보이고 도구가 번호를 id 로 되돌린다.
 섹션마다 `<evidence name="…">` 태그로 감싸 싣는다(`rendering/data_tags.py`). 근거가 지시와 같은 system 메시지에
 실리므로 자료임을 표시하고, 본문의 꺾쇠(`<`·`>`)를 전부 ‹·› 로 바꿔 자료가 절을 닫거나 다른 태그를 흉내 내지 못하게 한다. 그 안의 지시를 따르지
 않는다는 문장은 `chat/scoped` 가 갖는다. 근거는 [prompt-v2-research.md](../issues/APP-764-agent-execution/docs/prompt-v2-research.md) 3절.
@@ -253,6 +253,12 @@ profile당 그래프 하나이고 첫 턴에 컴파일한다. 지금은 profile 
 `scoped_transcript_chars`, 요약 합이 `summary_chars` 안이면 `scoped` 렌더, 넘으면 `index` 렌더이고, 승인 지식 절은
 항목 합·할 일 합이 `knowledge_index_items`·`knowledge_index_tasks` 안이고 다음 페이지가 없을 때만 `scoped` 렌더다.
 회의록마다 섞지 않는 것은 색인 안내가 절 머리 한 줄이라 프롬프트를 안 고치기 위해서다. `chat.profiles.chat.context: auto` 로 덮어쓴다.
+
+명제 지도는 근거 방식과 따로 켜는 실험 스위치다(`chat.profiles.chat.proposal_map.enabled`). 켜면 범위 회의마다
+`proposal-changes` 피드를 처음부터 읽어 명제별 최신 판으로 접고(`NoteProposals.from_revisions`), `proposals` 섹션에
+번호(`D3`)·종류·상태·내용 첫 줄만 싣는다. 판 이력과 인용 발화 앞뒤 전사는 모델이 `proposal_open` 으로 연다. 명제가 없는
+회의(실시간 lane 이 안 돈 회의)는 줄을 안 만들고 요약·전사 경로로 둔다. 왜 이 모양인지는
+[ideal.md](../issues/APP-764-agent-execution/docs/ideal.md) 1단계.
 
 `Binding.visible()`이 **연동 안 된 provider의 handoff를 아예 안 보여준다.** 없는 것을 부르고
 실패하는 것보다 낫고, 연동은 대화 중에 안 바뀌므로 프롬프트 캐시는 대화 단위로 유지된다.

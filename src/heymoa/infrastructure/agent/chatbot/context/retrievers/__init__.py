@@ -9,20 +9,33 @@ profile이 `context:` 한 줄로 고릅니다. 새 근거 방식은 모듈 하�
 
 from collections.abc import Callable, Mapping
 
-from heymoa.application.policies.chat import ContextKind, TurnLimits
+from heymoa.application.policies.chat import ContextKind, ProposalMapSpec, TurnLimits
 from heymoa.infrastructure.agent.chatbot.context.retrievers import auto, index, scoped
 from heymoa.infrastructure.agent.chatbot.context.retrievers.base import Retriever
 from heymoa.infrastructure.tools.catalog import ToolDeps
 
 __all__ = ["RETRIEVERS", "Retriever", "build_retriever"]
 
-RETRIEVERS: Mapping[ContextKind, Callable[[TurnLimits, ToolDeps], Retriever]] = {
-    ContextKind.SCOPED: lambda limits, deps: scoped.Scoped(limits.rendering, deps.knowledge),
-    ContextKind.INDEX: lambda limits, deps: index.Index(limits.rendering, deps.knowledge),
-    ContextKind.AUTO: lambda limits, deps: auto.Auto(limits.rendering, deps.knowledge),
+RETRIEVERS: Mapping[ContextKind, Callable[[TurnLimits, ToolDeps, ProposalMapSpec], Retriever]] = {
+    ContextKind.SCOPED: lambda limits, deps, map_: scoped.Scoped(
+        limits.rendering, deps.knowledge, map_
+    ),
+    ContextKind.INDEX: lambda limits, deps, map_: index.Index(
+        limits.rendering, deps.knowledge, map_
+    ),
+    ContextKind.AUTO: lambda limits, deps, map_: auto.Auto(limits.rendering, deps.knowledge, map_),
 }
-"""근거 방식 하나 = 이 표의 한 줄입니다. 받는 값은 턴 예산과 도구가 물고 있는 조회 창구입니다."""
+"""근거 방식 하나 = 이 표의 한 줄입니다. 받는 값은 턴 예산과 도구가 물고 있는 조회 창구,
+명제 지도 스위치입니다. 지도는 근거 방식과 따로 켜고 끕니다."""
 
 
-def build_retriever(kind: ContextKind, limits: TurnLimits, deps: ToolDeps) -> Retriever:
-    return RETRIEVERS[kind](limits, deps)
+_MAP_OFF = ProposalMapSpec()
+
+
+def build_retriever(
+    kind: ContextKind,
+    limits: TurnLimits,
+    deps: ToolDeps,
+    proposal_map: ProposalMapSpec = _MAP_OFF,
+) -> Retriever:
+    return RETRIEVERS[kind](limits, deps, proposal_map)

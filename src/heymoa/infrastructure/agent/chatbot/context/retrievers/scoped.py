@@ -24,7 +24,7 @@ import logging
 from collections.abc import Sequence
 from functools import partial
 
-from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
+from heymoa.application.dto.notes import NoteProposals, NoteSnapshot, WorkspaceNotes
 from heymoa.application.dto.project_knowledge import (
     KnowledgeItems,
     KnowledgeItemsRead,
@@ -35,7 +35,7 @@ from heymoa.application.dto.project_knowledge import (
 )
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
-from heymoa.application.policies.chat import RenderingLimits
+from heymoa.application.policies.chat import ProposalMapSpec, RenderingLimits
 from heymoa.application.services.chat_references import ChatReferences
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import ContextUnavailableError
@@ -44,11 +44,12 @@ from heymoa.infrastructure.agent.chatbot.context.retrievers.base import (
     KNOWLEDGE,
     NOTES,
     PROJECTS,
+    PROPOSALS,
     SCOPE,
     Retriever,
 )
 from heymoa.infrastructure.llm.template import Sections
-from heymoa.infrastructure.rendering import notes, project_knowledge
+from heymoa.infrastructure.rendering import notes, project_knowledge, proposals
 from heymoa.infrastructure.rendering.data_tags import fence
 from heymoa.infrastructure.runtime import AgentContext
 
@@ -58,15 +59,23 @@ logger = logging.getLogger(__name__)
 
 
 class Scoped(Retriever):
-    def __init__(self, limits: RenderingLimits, knowledge: ProjectKnowledge | None) -> None:
+    def __init__(
+        self,
+        limits: RenderingLimits,
+        knowledge: ProjectKnowledge | None,
+        proposal_map: ProposalMapSpec,
+    ) -> None:
         self._limits = limits
         self._knowledge = knowledge
+        self._proposal_map = proposal_map
 
     async def build_sections(self, context: AgentContext) -> Sections:
         turn = context.turn
         references = context.references
-        sections: dict[str, str] = {SCOPE: "", PROJECTS: "", NOTES: "", KNOWLEDGE: ""}
+        sections = dict.fromkeys((SCOPE, PROPOSALS, PROJECTS, NOTES, KNOWLEDGE), "")
         sections[SCOPE], sections[NOTES] = await self._note_sections(context)
+        if self._proposal_map.enabled:
+            sections[PROPOSALS] = await self._proposals(context)
         if turn.project_ids:
             labels = ", ".join(notes.project_label(each, references) for each in turn.project_ids)
             sections[PROJECTS] = "선택 프로젝트: " + labels
@@ -92,6 +101,23 @@ class Scoped(Retriever):
         scope = self._scope(scoped, found, references, unavailable)
         # 프로젝트는 펼치지 않고 목록만 좁혀 멤버십 스냅숏을 범위에 굳히지 않습니다.
         return scope, notes.index(found.within(turn.project_ids), references)
+
+    async def _proposals(self, context: AgentContext) -> str:
+        """범위 회의마다 명제 지도를 싣습니다. 범위 절이 이미 회의 번호를 매긴 뒤라 번호가 같습니다."""
+        try:
+            found = await context.sources.workspace_notes(context.turn.workspace_id)
+        except ContextUnavailableError:
+            return ""
+        inside = [note_id for note_id in context.turn.note_ids if found.allows(note_id)]
+        read = await asyncio.gather(*(_read_proposals(context, note_id) for note_id in inside))
+        titles = {brief.note_id: brief.title for brief in found.notes}
+        return proposals.proposal_map(
+            list(zip(inside, read, strict=True)),
+            titles,
+            context.references,
+            self._limits.proposal_map_items,
+            self._limits.proposal_content_chars,
+        )
 
     def _scope(
         self,
@@ -222,6 +248,19 @@ class Scoped(Retriever):
                 "승인 목록 요청을 못 만들어 실패로 싣습니다: code=%s %s", code, failure_where(error)
             )
             return code
+
+
+async def _read_proposals(context: AgentContext, note_id: str) -> NoteProposals | None:
+    """못 읽은 회의는 `None` 입니다. 한 회의의 실패가 다른 회의의 지도를 막지 않습니다."""
+    try:
+        return await context.sources.read_proposals(note_id)
+    except ContextUnavailableError as error:
+        logger.debug(
+            "명제를 못 읽어 읽지 못했다고 싣습니다: code=%s %s",
+            type(error).__name__,
+            failure_where(error),
+        )
+        return None
 
 
 def _as_read(value: KnowledgeItems) -> KnowledgeItems:

@@ -142,6 +142,7 @@ class Sources(ContextSource):
         breaks: bool = False,
         proposals: Mapping[str, NoteProposals] | None = None,
         lines: Sequence[SpokenLine] = (),
+        unreadable: Sequence[str] = (),
     ) -> None:
         self._note = note
         self._notes = notes
@@ -150,6 +151,8 @@ class Sources(ContextSource):
         """회의마다의 명제입니다. 없는 회의는 실시간 lane 이 안 돈 회의처럼 비어 있습니다."""
         self._lines = tuple(lines)
         """전사 구간 조회가 좌표로 골라 줄 전사입니다."""
+        self._unreadable = frozenset(unreadable)
+        """명제와 전사 구간만 못 읽는 회의입니다. 목록과 노트는 읽힙니다."""
         self.asked: list[str] = []
 
     async def note(self, note_id: str) -> NoteSnapshot:
@@ -166,13 +169,13 @@ class Sources(ContextSource):
 
     async def read_proposals(self, note_id: str) -> NoteProposals:
         self.asked.append(f"proposals:{note_id}")
-        if self.breaks:
+        if self.breaks or note_id in self._unreadable:
             raise ContextUnavailableError(f"명제를 못 읽었습니다: {note_id}")
         return self._proposals.get(note_id, NoteProposals(note_id))
 
     async def read_lines(self, note_id: str, *, first: int, last: int) -> tuple[SpokenLine, ...]:
         self.asked.append(f"lines:{note_id}:{first}-{last}")
-        if self.breaks:
+        if self.breaks or note_id in self._unreadable:
             raise ContextUnavailableError(f"전사를 못 읽었습니다: {note_id}")
         return tuple(line for line in self._lines if first <= line.sequence <= last)
 

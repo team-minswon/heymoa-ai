@@ -16,7 +16,7 @@ from benchmarks.grading.claims.model_io.inputs import (
 )
 from benchmarks.grading.models.judge import Subject
 
-_LABELED = re.compile(r"^(?:#{1,3} |- )\[[NPKRE]\d+\]")
+_LABELED = re.compile(r"^(?:#{1,3} |- )\[[NPKRED]\d+\]")
 """번호표가 머리에 붙은 줄입니다. 범위 블록의 `### [N1]`, 목록·검색 결과의 `- [N1]` 입니다."""
 
 
