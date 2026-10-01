@@ -7,13 +7,34 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
+from enum import StrEnum
 
 from heymoa.application.dto.live import Change, ClassificationResult, Dropped
-from heymoa.application.dto.live.precision import PrecisionJudgement, PrecisionVerdict
 from heymoa.application.policies.classification import PrecisionJudgeSpec
 from heymoa.domain.value_objects.change import DropReason, Operation
+from heymoa.domain.value_objects.proposal import ProposalKind
 
-__all__ = ["PrecisionOutcome", "apply_judgements", "select_precision_items"]
+__all__ = [
+    "PrecisionJudgement",
+    "PrecisionOutcome",
+    "PrecisionVerdict",
+    "apply_judgements",
+    "select_precision_items",
+]
+
+
+class PrecisionVerdict(StrEnum):
+    KEEP = "KEEP"
+    RECLASSIFY = "RECLASSIFY"
+    DROP = "DROP"
+
+
+@dataclass(frozen=True, slots=True)
+class PrecisionJudgement:
+    """정밀 판정이 새 명제 하나에 낸 판정입니다. `kind` 는 종류를 바꿀 때만 씁니다."""
+
+    verdict: PrecisionVerdict
+    kind: ProposalKind | None = None
 
 
 @dataclass(frozen=True, slots=True)

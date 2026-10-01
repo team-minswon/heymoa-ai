@@ -3,11 +3,12 @@
 from typing import cast
 
 from heymoa.application.dto.live import Change, Citation, ClassificationResult, ModelInput
-from heymoa.application.dto.live.precision import PrecisionJudgement, PrecisionVerdict
 from heymoa.application.dto.live.utterance import Utterance
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.policies.classification import PrecisionJudgeSpec
 from heymoa.application.services.live.precision import (
+    PrecisionJudgement,
+    PrecisionVerdict,
     apply_judgements,
     select_precision_items,
 )

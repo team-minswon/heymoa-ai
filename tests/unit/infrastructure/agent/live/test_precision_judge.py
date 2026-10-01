@@ -7,9 +7,12 @@ import pytest
 from langchain_core.language_models import BaseChatModel
 from pydantic import ValidationError
 
-from heymoa.application.dto.live.precision import PrecisionJudgement, PrecisionVerdict
 from heymoa.application.policies.classification import ClassificationPolicy, PrecisionJudgeSpec
-from heymoa.application.services.live.precision import PrecisionOutcome
+from heymoa.application.services.live.precision import (
+    PrecisionJudgement,
+    PrecisionOutcome,
+    PrecisionVerdict,
+)
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.live.classifier import LiveContextClassifier
 from heymoa.infrastructure.agent.live.model_io.precision_output import parse_precision_output

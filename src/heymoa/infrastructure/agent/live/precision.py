@@ -15,9 +15,9 @@ from langchain_core.runnables import RunnableConfig
 from langchain_core.runnables.config import merge_configs
 
 from heymoa.application.dto.live import Change, LiveSnapshot, Utterance
-from heymoa.application.dto.live.precision import PrecisionJudgement
 from heymoa.application.policies.classification import PrecisionJudgeSpec
 from heymoa.application.services.live.precision import (
+    PrecisionJudgement,
     PrecisionOutcome,
     apply_judgements,
     select_precision_items,
