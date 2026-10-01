@@ -332,3 +332,30 @@ async def test_조회와_항목_상한에_함께_닿으면_조회_상한이_사�
     _, retriever = fresh(CHAIN, max_reads=1, max_items=1)
     result = await retriever.traverse(READER, traversal())
     assert result.outcome is TraversalOutcome.READ_LIMIT
+
+
+WIDE = FakeKnowledgeGraph(tuple(item(1000 + index) for index in range(45)), ())
+
+
+async def test_넓은_frontier_는_서버_상한_이하의_조각으로_나눠_읽습니다() -> None:
+    graph, retriever = fresh(WIDE)
+    await retriever.traverse(READER, traversal(start=WIDE.items))
+    assert [len(query.frontier) for query in graph.queries] == [20, 20, 5]
+
+
+async def test_서버가_frontier_예산_초과로_거절하면_반으로_나눠_다시_읽습니다() -> None:
+    graph, retriever = fresh(replace(WIDE, max_frontier=10))
+    await retriever.traverse(READER, traversal(start=WIDE.items[:20]))
+    assert [len(query.frontier) for query in graph.queries] == [20, 10, 10]
+
+
+async def test_항목_하나도_거절되면_좁히지_않고_실패로_올립니다() -> None:
+    _, retriever = fresh(replace(WIDE, max_frontier=0))
+    with pytest.raises(KnowledgeReadError):
+        await retriever.traverse(READER, traversal(start=WIDE.items[:2]))
+
+
+async def test_가장_넓은_frontier_와_조각_수를_결과에_남깁니다() -> None:
+    _, retriever = fresh(WIDE)
+    result = await retriever.traverse(READER, traversal(start=WIDE.items))
+    assert (result.widest_frontier, result.chunks) == (45, 3)

@@ -4,6 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from heymoa.application.dto.knowledge_graph import (
+    MAX_FRONTIER,
     FrontierExpansion,
     FrontierRead,
     GraphTraversal,
@@ -27,7 +28,7 @@ def traversal() -> GraphTraversal:
 def result(
     outcome: TraversalOutcome, unread: tuple[ApprovedReference, ...] = ()
 ) -> TraversalResult:
-    return TraversalResult(4, outcome, (TASK, DECISION), (LINK,), unread, 1, 1)
+    return TraversalResult(4, outcome, (TASK, DECISION), (LINK,), unread, 1, 1, 1, 1)
 
 
 def test_탐색은_시작_항목이_하나는_있어야_합니다() -> None:
@@ -88,7 +89,7 @@ def test_관계가_있으면_빈_관계_종료가_아닙니다() -> None:
 
 def test_조회_횟수와_도달_깊이는_음수일_수_없습니다() -> None:
     with pytest.raises(ValueError, match="음수"):
-        TraversalResult(4, TraversalOutcome.COMPLETE, (TASK, DECISION), (LINK,), (), -1, 1)
+        TraversalResult(4, TraversalOutcome.COMPLETE, (TASK, DECISION), (LINK,), (), -1, 1, 1, 1)
 
 
 def test_예산_정책은_모든_값이_필수입니다() -> None:
@@ -109,3 +110,9 @@ def test_계약_상한을_넘는_페이지는_기동에서_거절합니다() -> 
 
 def test_계약_상한과_같은_페이지는_받습니다() -> None:
     assert policy(page_limit=MAX_PAGE_SIZE).page_limit == MAX_PAGE_SIZE
+
+
+def test_서버_상한을_넘는_frontier_조각은_기동에서_거절합니다() -> None:
+    """넘겨 두면 기동은 통과하고 넓은 단계마다 서버가 400 으로 거절합니다."""
+    with pytest.raises(ValidationError):
+        policy(max_frontier=MAX_FRONTIER + 1)
