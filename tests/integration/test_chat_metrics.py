@@ -212,6 +212,7 @@ async def _send_workspace(db: str, valkey_url: str, model: ScriptedChatModel) ->
         await _turn(app, new_turn_id(), message="무슨 회의였나요?", noteIds=[])
 
 
+@pytest.mark.usefixtures("direct_tools")
 async def test_도구를_돈_턴에는_도구_시간이_남는다(
     checkpoint_db: str, valkey_url: str, caplog: pytest.LogCaptureFixture
 ) -> None:

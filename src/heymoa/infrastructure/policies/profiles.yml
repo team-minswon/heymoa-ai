@@ -56,12 +56,37 @@ providers:
       issues:
         tools: [github.issues]
 
-# 검색은 provider가 아닙니다. 읽기 전용이고 승인이 없고 답의 일부라, 오케스트레이터에
-# `tools:`로 직결합니다. 서브그래프를 거치면 가장 흔한 도구 턴이 호출 두 번을 더 뭅니다.
+# 탐색 agent 는 회의나 승인 지식에서 답을 찾는 하위 agent 입니다. 오케스트레이터가 질문과 찾을 것을 맡기면
+# 하위 질문마다 도구를 고르고, 결과를 읽고, 모자라면 다시 찾다가 근거 번호가 붙은 발견을 보고합니다.
+# 원 도구 결과는 탐색 agent 안에서만 살고 오케스트레이터에는 발견만 돌아갑니다. 읽기 전용이라 승인이 없습니다.
 #
-# 셋 다 gpt-6-luna입니다. 같은 전사로 잰 분석 섹션에서 luna가 gpt-5보다 네 배 빨랐고
-# 골든셋 채점은 안 떨어졌습니다 (APP-367, 이 측정은 gpt-5.6-luna 기준입니다. 6 은 배포 뒤 운영 로그로 본다, APP-814). 자리별로 모델을 가르면 어디가 느린지 비교가
-# 안 되므로, 되돌릴 때도 자리 하나가 아니라 근거를 갖고 갈라야 합니다.
+# gpt-6-luna/low: 도구를 고르고 결과를 요약하는 자리라 추론을 적게 쓰고, 한 턴에 호출이 여럿이라 지연이
+# 그대로 쌓입니다. 되돌리는 신호는 발견의 근거 번호가 틀려 버려지는 비율(dropped_findings)이나 「못 찾음」이
+# 늘 때이고, 그때 medium 으로 올립니다.
+explorers:
+  meetings:
+    model: openai/gpt-6-luna
+    effort: low
+    prompt: explorers/meetings
+    tools: [meeting.summary, transcripts.search, proposals.search, proposal.open]
+    max_steps: 8        # 안전장치. 마지막 걸음에는 보고만 하게 해서 찾은 것은 남는다
+    max_failures: 2
+    max_reports: 2      # 못 찾은 하위 질문이 남은 보고를 한 번 더 찾게 돌려보낸다
+  knowledge:
+    model: openai/gpt-6-luna
+    effort: low
+    prompt: explorers/knowledge
+    tools: [project.knowledge]
+    max_steps: 6
+    max_failures: 2
+    max_reports: 2
+    requires_projects: true
+
+# 오케스트레이터가 탐색 agent 에 맡기는 구조를 쓰나입니다. 끄면(`chat.delegation.enabled: false`) 탐색 agent 의
+# 도구를 오케스트레이터에 직결하고 지시문은 direct_prompt 를 씁니다. 켜는 값은 오케스트레이터 맥락이 지도와
+# 발견으로 주는 것이고, 대가는 턴마다 모델 호출이 하나둘 느는 것입니다. 되돌리는 신호는 같은 셋에서
+# 턴 지연 p95 가 목표(15초)를 넘거나 거짓 부재가 늘 때입니다.
+delegation: { enabled: true, direct_prompt: chat/scoped }
 
 # 인용 실패(번호표에 없는 번호, 문턱을 주면 표식 없는 줄의 비율)가 난 답을 한 번 고쳐 쓰게 합니다.
 # 켜면 답을 다 쓸 때까지 모아 두었다 흘려 첫 글자가 늦습니다. 실험이
@@ -88,15 +113,15 @@ proposal_map: { enabled: true }
 profiles:
   note:
     when: { notes: true }
-    orchestrator: &orchestrator { model: openai/gpt-6-luna, effort: medium, prompt: chat/scoped }
-    tools: &reads [meeting.summary, transcripts.search, proposals.search, proposal.open, project.knowledge]
+    orchestrator: { model: openai/gpt-6-luna, effort: medium, prompt: chat/note }
+    explorers: [meetings, knowledge]
     providers: &providers [linear, github]
   project:
     when: { projects: true }
-    orchestrator: *orchestrator
-    tools: *reads
+    orchestrator: { model: openai/gpt-6-luna, effort: medium, prompt: chat/project }
+    explorers: [knowledge, meetings]
     providers: *providers
   workspace:
-    orchestrator: *orchestrator
-    tools: *reads
+    orchestrator: { model: openai/gpt-6-luna, effort: medium, prompt: chat/workspace }
+    explorers: [meetings]
     providers: *providers

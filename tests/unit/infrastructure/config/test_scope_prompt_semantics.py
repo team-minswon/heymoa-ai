@@ -22,7 +22,7 @@ from heymoa.infrastructure.rendering.data_tags import EVIDENCE_TAG, NOTICE_TAG
 
 PROMPTS = load_policies().prompt_fallbacks
 
-CHAT_PROMPTS = tuple(name for name in PROMPTS if name.startswith("chat/"))
+CHAT_PROMPTS = tuple(name for name in PROMPTS if name.startswith(("chat/", "explorers/")))
 
 FORBIDDING = (
     # 실제로 있었던 문장과 그 변형입니다. 「밖을 보지 마라」로 읽히는 어법.
@@ -49,6 +49,35 @@ def test_챗_프롬프트가_범위를_담장으로_말하지_않는다(name: st
         f"{name} 에 범위를 담장으로 말하는 어법이 남았습니다 (패턴: {hit}).\n"
         "범위는 먼저 볼 곳이지 못 넘는 선이 아닙니다 — 못 넘는 선은 워크스페이스 하나입니다."
     )
+
+
+WIDENING_PROMPTS = ("chat/scoped", "explorers/meetings")
+"""범위 밖 회의를 직접 여는 자리입니다. 맡기는 구조에서는 회의 탐색 agent 가 엽니다."""
+
+SLOTTED_PROMPTS = tuple(
+    name
+    for name in PROMPTS
+    if name.startswith(("chat/", "explorers/")) and SLOT.search(PROMPTS[name])
+)
+
+
+@pytest.mark.parametrize("name", SLOTTED_PROMPTS)
+def test_슬롯이_있는_지시문은_고정_지시가_첫_슬롯_앞에만_있다(name: str) -> None:
+    """슬롯 뒤의 글은 실행마다 바뀌는 자리에 붙어 캐시 접두사를 잃습니다."""
+    body = PROMPTS[name]
+    first = SLOT.search(body)
+
+    assert first is not None and SLOT.sub("", body[first.start() :]).strip() == ""
+
+
+@pytest.mark.parametrize("name", WIDENING_PROMPTS)
+def test_범위_밖을_여는_자리가_넓혀도_된다고_말한다(name: str) -> None:
+    assert any(phrase in PROMPTS[name] for phrase in ALLOWING)
+
+
+@pytest.mark.parametrize("name", WIDENING_PROMPTS)
+def test_범위_밖을_여는_자리가_어느_회의인지_밝히라고_말한다(name: str) -> None:
+    assert "어느 회의" in PROMPTS[name]
 
 
 def test_범위를_쓰는_프롬프트가_넓혀도_된다고_말한다() -> None:

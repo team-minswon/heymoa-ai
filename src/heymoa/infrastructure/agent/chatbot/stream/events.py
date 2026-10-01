@@ -47,6 +47,7 @@ class GraphEvents:
         self._narrates = narrates
         self._holds = holds
         self._narration_chars = narration_chars
+        self._skips = skips
         self._cards = ToolCards(catalog, skips, references)
         self._narrated: dict[tuple[str, ...], list[str]] = {}
         self._marks = MarkStripper()
@@ -133,11 +134,14 @@ class GraphEvents:
         """모아 둔 계획 문장을 도구 호출이 확정될 때 `ThinkingDelta` 로 흘립니다.
 
         도구를 안 부르는 턴에서는 그 문장이 곧 답이라 `TextDelta` 로 흘러야 합니다. 그 갈림이
-        `message.tool_calls` 조건입니다.
+        `message.tool_calls` 조건입니다. 화면에 단계 줄로 서는 호출이 없으면(탐색 agent 의 보고) 그 앞
+        문장은 내부 답이라 버립니다.
         """
         if node not in self._narrates or not message.tool_calls:
             return
         buffered = "".join(self._narrated.pop(namespace, []))
+        if all(self._skips(str(call["name"])) for call in message.tool_calls):
+            return
         if buffered:
             yield ThinkingDelta(_clip(buffered, self._narration_chars))
 

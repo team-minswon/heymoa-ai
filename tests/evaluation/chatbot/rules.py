@@ -21,13 +21,20 @@ from benchmarks.chat.runtime.metrics import number
 from heymoa.application.dto.turn_events import ToolStatus
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.tools import default_catalog
+from heymoa.infrastructure.tools.explorers import contract_name
 from tests.factories.policies import RENDERING
 
 
 def _direct_tools() -> frozenset[str]:
-    """오케스트레이터에 직결된 도구들입니다. 정책이 정하므로 목록을 여기 안 적습니다."""
+    """오케스트레이터가 직접 부르는 도구들입니다. 맡기는 구조면 위임 선언이고, 끄면 탐색 agent 의 도구입니다."""
     catalog = default_catalog(RENDERING)
-    bundles = {bundle for spec in load_policies().chat.profiles.values() for bundle in spec.tools}
+    chat = load_policies().chat
+    names = {name for spec in chat.profiles.values() for name in spec.explorers}
+    bundles = (
+        {contract_name(name) for name in names}
+        if chat.delegation.enabled
+        else {bundle for name in names for bundle in chat.explorers[name].tools}
+    )
     return frozenset(catalog.contract_name(name) for name in catalog.model_names(bundles, ()))
 
 

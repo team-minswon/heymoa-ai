@@ -155,6 +155,20 @@ class TurnMetrics:
     repair_output_tokens: int = 0
     """고쳐 쓴 호출이 쓴 토큰입니다. 합계(`prefill_tokens`·`output_tokens`)에도 들어 있습니다."""
 
+    delegations: int = 0
+    """탐색 agent 에 맡긴 수입니다. 한 응답에 둘을 맡기면 2입니다."""
+
+    explorer_calls: int = 0
+    explorer_prefill_tokens: int = 0
+    explorer_output_tokens: int = 0
+    """탐색 agent 안의 모델 호출 수와 토큰입니다. 합계(`prefill_tokens`·`output_tokens`)에도 들어 있습니다.
+
+    맡기는 구조의 값은 오케스트레이터 맥락이 주는 대신 호출이 느는 것이라, 늘어난 몫을 따로 봐야 판정합니다.
+    """
+
+    dropped_findings: int = 0
+    """근거 번호가 없거나 틀려 버린 탐색 agent 의 발견 수입니다."""
+
     approval_wait: float = 0.0
     approval_since: float | None = None
     closed_awaiting: bool = False
@@ -183,7 +197,8 @@ class TurnMetrics:
         지속 시간을 더하면 벽시계보다 커져서 `residual_ms`가 음수가 됩니다.
 
         **이름끼리는 안 섞습니다.** 서로 다른 이름이 겹치면 합이 총소요를 넘을 수
-        있습니다. 지금 노드 배치가 그것을 막고 있고, 계산식이 막는 것이 아닙니다.
+        있습니다. 탐색 agent 둘이 함께 돌면 한쪽의 모델 구간과 다른 쪽의 도구 구간이 겹쳐
+        `residual_ms` 가 음수가 될 수 있습니다. 계산식이 막지 않습니다.
         """
         start = time.perf_counter()
         if self.entry is None:
@@ -260,6 +275,23 @@ class TurnMetrics:
 
     def count_refusal(self) -> None:
         self.refusals += 1
+
+    def count_delegation(self) -> None:
+        """탐색 agent 에 하나를 맡겼습니다."""
+        self.delegations += 1
+
+    def record_explorer_usage(
+        self, usage: Mapping[str, Any] | None, provider_request_id: str | None = None
+    ) -> None:
+        """탐색 agent 의 모델 호출 하나입니다. 턴 합계에 더하고 탐색 몫으로도 따로 둡니다."""
+        self.record_usage(usage, provider_request_id)
+        counted = normalize(usage)
+        self.explorer_calls += 1
+        self.explorer_prefill_tokens += counted.input_tokens
+        self.explorer_output_tokens += counted.output_tokens
+
+    def count_dropped_findings(self, dropped: int) -> None:
+        self.dropped_findings += dropped
 
     def record_citations(self, claims: int, uncited: int, unknown: int) -> None:
         """이 턴 답의 인용 관문 수입니다. 턴을 끝낸 조각이 한 번 부릅니다."""

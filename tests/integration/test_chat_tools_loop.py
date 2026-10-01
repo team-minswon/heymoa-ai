@@ -53,6 +53,10 @@ LINEAR_TOKEN = "linear-token"  # noqa: S105 — 테스트용 더미입니다
 """도구를 **바인딩만** 하는 데 쓰는 값입니다. 실행되는 도구가 없어 실제 호출은 안 나갑니다."""
 
 
+pytestmark = pytest.mark.usefixtures("direct_tools")
+"""이 파일은 읽기 도구가 오케스트레이터에 직결된 경로를 봅니다. 맡기는 구조는 `test_chat_explorers.py` 가 봅니다."""
+
+
 @pytest.fixture
 def tools_db(schema: str) -> Iterator[str]:
     engine = create_engine(schema)
@@ -371,9 +375,11 @@ REPAIRED = "결제 모듈 리팩터링은 다음 스프린트에 들어갑니다
 
 
 @pytest.fixture
-def repairing(monkeypatch: pytest.MonkeyPatch) -> None:
-    """실험이 켜는 것과 같은 덮어쓰기로 고쳐 쓰기를 켭니다."""
-    policies = apply_overrides(load_policies(), {"chat.repair.enabled": True})
+def repairing(direct_tools: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    """실험이 켜는 것과 같은 덮어쓰기로 고쳐 쓰기를 켭니다. 직결 경로 위에 얹으려고 그 뒤에 섭니다."""
+    policies = apply_overrides(
+        load_policies(), {"chat.repair.enabled": True, "chat.delegation.enabled": False}
+    )
     monkeypatch.setattr(assembly, "load_policies", lambda: policies)
 
 
@@ -487,9 +493,11 @@ def _feed_server(server: _Server) -> httpx.MockTransport:
 
 
 @pytest.fixture
-def mapping(monkeypatch: pytest.MonkeyPatch) -> None:
+def mapping(direct_tools: None, monkeypatch: pytest.MonkeyPatch) -> None:
     """실험이 켜는 것과 같은 덮어쓰기로 명제 지도를 켭니다."""
-    policies = apply_overrides(load_policies(), {"chat.proposal_map.enabled": True})
+    policies = apply_overrides(
+        load_policies(), {"chat.proposal_map.enabled": True, "chat.delegation.enabled": False}
+    )
     monkeypatch.setattr(assembly, "load_policies", lambda: policies)
 
 

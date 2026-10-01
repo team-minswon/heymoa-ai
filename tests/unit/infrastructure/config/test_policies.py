@@ -10,9 +10,15 @@ import re
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.infrastructure.policies.loading import load_policies
 
-CODE_PROMPTS = {"providers/rejection", "chat/duplicate", "chat/refusal", "chat/repair"}
+CODE_PROMPTS = {
+    "providers/rejection",
+    "chat/duplicate",
+    "chat/refusal",
+    "chat/repair",
+    "explorers/retry",
+}
 """이름은 정책 yml 이 아니라 코드 상수에 있고 본문은 `prompts.yml` 에 있는 프롬프트입니다
-(`agent/builder.py`의 `REJECTION_PROMPT`·`DUPLICATE_PROMPT`·`REFUSAL_PROMPT`,
+(`agent/builder.py`의 `REJECTION_PROMPT`·`DUPLICATE_PROMPT`·`REFUSAL_PROMPT`·`RETRY_PROMPT`,
 `orchestrator/repair.py`의 `REPAIR_PROMPT`).
 
 거절 문구와 중복 조회 안내는 역할마다 다를 이유가 없어서 정책에 안 넣었습니다. 이름을 여기 베껴 적는
@@ -33,6 +39,8 @@ def _used_prompts() -> set[str]:
     chat = load_policies().chat
     return (
         {spec.orchestrator.prompt for spec in chat.profiles.values()}
+        | {chat.delegation.direct_prompt}
+        | {spec.prompt for spec in chat.explorers.values()}
         | {spec.prompt for spec in chat.providers.values()}
         | {ClassificationPolicy().prompt}
         | {

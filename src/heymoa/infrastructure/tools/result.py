@@ -42,6 +42,10 @@ class ToolResult:
     """성공한 결과에 heymoa 가 덧붙이는 호출 안내입니다(더 읽는 법 같은 것). `text` 는 자료라
     자료 태그로, 이것은 안내 태그로 따로 실립니다."""
 
+    missed: int = 0
+    """찾으러 갔는데 근거를 못 찾은 것의 수입니다. 탐색 agent 의 보고가 남긴 「못 찾은 하위 질문」이고,
+    단계 줄이 「3건 · 못 찾음 1」처럼 말하게 합니다."""
+
     def as_tool_return(self) -> tuple[str, "ToolResult"]:
         return self.text, self
 
@@ -63,6 +67,7 @@ class ToolResult:
                 found=int(found) if found is not None else None,
                 detail=str(artifact.get("detail") or ""),
                 notice=str(artifact.get("notice") or ""),
+                missed=int(artifact.get("missed") or 0),
             )
         return None
 

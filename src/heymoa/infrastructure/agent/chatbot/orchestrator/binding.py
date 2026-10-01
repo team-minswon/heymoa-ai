@@ -9,7 +9,7 @@ from collections.abc import Mapping, Sequence
 
 from langchain_core.tools import BaseTool
 
-from heymoa.application.policies.chat import ResolvedProfile
+from heymoa.application.policies.chat import ExplorerSpec, ResolvedProfile
 from heymoa.infrastructure.agent.chatbot.branches.handoff import tool
 from heymoa.infrastructure.rendering.data_tags import fence
 from heymoa.infrastructure.runtime import AgentContext
@@ -23,11 +23,21 @@ _NAMES = {"github": "GitHub", "linear": "Linear"}
 
 
 class Binding:
-    """직결 도구와 핸드오프 선언을 한 번만 만들어 두고 턴마다 골라 냅니다."""
+    """직결 도구·위임 선언·핸드오프 선언을 한 번만 만들어 두고 턴마다 골라 냅니다.
 
-    def __init__(self, profile: ResolvedProfile, direct: Sequence[BaseTool]) -> None:
+    선택 프로젝트가 있어야 하는 탐색 agent(승인 지식)는 프로젝트가 없는 턴에 안 보입니다. 맡겨도 찾을 곳이 없고,
+    「선택 프로젝트: 없음」은 지도가 이미 말합니다.
+    """
+
+    def __init__(
+        self,
+        profile: ResolvedProfile,
+        direct: Sequence[BaseTool],
+        delegations: Sequence[tuple[ExplorerSpec, BaseTool]] = (),
+    ) -> None:
         self._profile = profile
         self._direct = list(direct)
+        self._delegations = list(delegations)
         self._handoffs: Mapping[str, BaseTool] = {
             provider: tool.build_handoff_tool(provider, spec.intents)
             for provider, spec in profile.providers.items()
@@ -35,7 +45,16 @@ class Binding:
 
     def visible(self, context: AgentContext) -> list[BaseTool]:
         connected = self._profile.connected_providers(context.credentials.values)
-        return [*self._direct, *(self._handoffs[provider] for provider in connected)]
+        delegations = [
+            tool
+            for spec, tool in self._delegations
+            if not spec.requires_projects or context.turn.project_ids
+        ]
+        return [
+            *self._direct,
+            *delegations,
+            *(self._handoffs[provider] for provider in connected),
+        ]
 
     def integrations(self, context: AgentContext) -> str:
         """provider 마다 연결 여부입니다. 연결된 것은 부를 핸드오프 이름을 같이 적습니다."""

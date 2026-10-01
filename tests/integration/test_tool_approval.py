@@ -285,6 +285,7 @@ async def test_승인하면_외부_도구가_정확히_한_번_돕니다(approva
     assert events[-1]["event"] == "message_end"
 
 
+@pytest.mark.usefixtures("direct_tools")
 async def test_승인_앞에서_읽은_근거가_재개_뒤에도_남는다(
     approval_db: str, valkey_url: str
 ) -> None:
@@ -306,6 +307,7 @@ async def test_승인_앞에서_읽은_근거가_재개_뒤에도_남는다(
     assert OUR_NOTE in {ref["id"] for ref in end["refs"]}
 
 
+@pytest.mark.usefixtures("direct_tools")
 async def test_다른_runner_가_재개해도_근거가_남는다(approval_db: str, valkey_url: str) -> None:
     """★ **두 대에서 1차와 재개가 다른 프로세스일 수 있습니다.**
 

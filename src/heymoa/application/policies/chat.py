@@ -16,6 +16,8 @@ from heymoa.domain.entities.chat import ChatTurn
 
 __all__ = [
     "ChatPolicy",
+    "DelegationSpec",
+    "ExplorerSpec",
     "HistoryLimits",
     "IntentSpec",
     "OrchestratorSpec",
@@ -156,6 +158,48 @@ class ProviderSpec(NodeSpec):
         return super().required_capabilities() | {Capability.TOOLS}
 
 
+class ExplorerSpec(NodeSpec):
+    """회의나 승인 지식에서 답을 찾는 하위 agent 입니다. 한 번 부르고 끝나는 단계가 아니라 루프입니다.
+
+    받은 목표(원 질문과 찾을 것)를 하위 질문으로 나눠 찾고, 결과를 읽고, 모자라면 질의를 바꾸거나 다른
+    도구로 다시 찾습니다. 멈추는 것은 근거 번호가 붙은 발견을 보고할 때이고, 보고에 「못 찾은 하위
+    질문」이 남았으면 상한(`max_reports`) 안에서 한 번 더 찾게 합니다. `max_steps` 는 안전장치입니다.
+    """
+
+    tools: tuple[str, ...] = Field(min_length=1)
+    """이 agent 가 쓰는 읽기 도구 묶음입니다. **읽기 전용이어야 합니다** — 승인 게이트가 없습니다."""
+
+    max_steps: int = Field(gt=0)
+    """모델 호출 상한입니다. 마지막 걸음에는 도구를 떼고 보고만 하게 해서, 상한에 닿아도 찾은 것은 남습니다."""
+
+    max_failures: int = Field(gt=0, default=2)
+    """도구가 이만큼 잇달아 실패하면 더 찾지 않고 보고하게 합니다."""
+
+    max_reports: int = Field(gt=0, default=2)
+    """보고를 몇 번까지 받나입니다. 못 찾은 하위 질문이 남은 보고는 이 안에서 다시 찾게 돌려보냅니다."""
+
+    requires_projects: bool = False
+    """선택 프로젝트가 있어야 쓸 수 있는 agent 입니다. 없는 턴에는 오케스트레이터에게 안 보입니다."""
+
+    def required_capabilities(self) -> frozenset[Capability]:
+        return super().required_capabilities() | {Capability.TOOLS}
+
+
+class DelegationSpec(BaseModel):
+    """오케스트레이터가 탐색 agent 에 맡기는 구조를 쓰나입니다. 끄면 읽기 도구를 오케스트레이터에 직결합니다.
+
+    켜면 오케스트레이터는 지도와 탐색 agent 의 발견만 보고, 원 도구 결과는 탐색 agent 안에서만 삽니다.
+    턴마다 모델 호출이 하나둘 늘고 오케스트레이터 맥락이 주는 것이 켜는 값입니다.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    enabled: bool = False
+
+    direct_prompt: str = Field(default="chat/scoped", min_length=1)
+    """끈 구조에서 오케스트레이터가 쓰는 지시문입니다. 직결 도구를 직접 부르는 규칙을 갖습니다."""
+
+
 class OrchestratorSpec(NodeSpec):
     """라우터이면서 최종 답을 쓰는 자리입니다. 핸드오프도 도구라 도구 호출이 필요합니다."""
 
@@ -211,10 +255,9 @@ class ProfileSpec(BaseModel):
     """라우터이면서 최종 답을 쓰는 쪽입니다. 별도 프리앰블 노드는 없습니다 — 핸드오프
     도구를 부르기 전에 흘리는 텍스트가 그 역할을 하고, 도구를 안 부르면 그게 곧 답입니다."""
 
-    tools: tuple[str, ...] = ()
-    """오케스트레이터에 직결하는 도구 묶음입니다. 검색처럼 답의 일부인 읽기 도구가
-    여기 옵니다. **읽기 전용이어야 합니다** — 승인 게이트가 provider 루프에만 있어서,
-    쓰기가 여기 섞이면 승인 없이 실행됩니다. 기동 검증이 막습니다."""
+    explorers: tuple[str, ...] = ()
+    """이 범위에서 맡길 수 있는 탐색 agent 입니다. 맡기는 구조를 끄면 이들의 도구가 오케스트레이터에 직결됩니다."""
+
     providers: tuple[str, ...] = ()
     """이 역할이 넘길 수 있는 곳입니다. 좁히면 오케스트레이터가 읽는 스키마도 줄어듭니다."""
 
@@ -230,13 +273,37 @@ class ResolvedProfile(BaseModel):
     spec: ProfileSpec
     providers: Mapping[str, ProviderSpec]
     limits: TurnLimits
+    explorers: Mapping[str, ExplorerSpec] = Field(default_factory=dict)
+    delegation: DelegationSpec = Field(default_factory=DelegationSpec)
     repair: RepairSpec = Field(default_factory=RepairSpec)
     proposal_map: ProposalMapSpec = Field(default_factory=ProposalMapSpec)
+
+    def delegates(self) -> bool:
+        """탐색 agent 에 맡기는 구조인가. 스위치가 켜졌고 이 범위에 탐색 agent 가 있을 때입니다."""
+        return self.delegation.enabled and bool(self.explorers)
+
+    def orchestrator(self) -> OrchestratorSpec:
+        """오케스트레이터 호출 자리입니다. 끈 구조면 직결 도구용 지시문으로 바꿉니다."""
+        if self.delegates():
+            return self.spec.orchestrator
+        return OrchestratorSpec.model_validate(
+            self.spec.orchestrator.model_dump() | {"prompt": self.delegation.direct_prompt}
+        )
+
+    def delegated(self) -> Mapping[str, ExplorerSpec]:
+        """맡길 탐색 agent 입니다. 끈 구조면 비어 있습니다."""
+        return self.explorers if self.delegates() else {}
+
+    def direct_tools(self) -> tuple[str, ...]:
+        """오케스트레이터에 직결하는 읽기 도구 묶음입니다. 맡기는 구조면 비고, 끄면 탐색 agent 들의 도구입니다."""
+        if self.delegates():
+            return ()
+        return tuple(dict.fromkeys(tool for spec in self.explorers.values() for tool in spec.tools))
 
     def connected_providers(self, integrations: Collection[str]) -> Mapping[str, ProviderSpec]:
         """연동된 provider만 남깁니다. 연동 안 된 핸드오프는 모델에게 안 보입니다.
 
-        직결 도구(`spec.tools`)는 내부 것이라 여기 안 걸립니다.
+        탐색 agent 와 직결 도구는 내부 것이라 여기 안 걸립니다.
         """
         return {name: spec for name, spec in self.providers.items() if name in integrations}
 
@@ -248,6 +315,11 @@ class ChatPolicy(BaseModel):
     providers: Mapping[str, ProviderSpec] = Field(min_length=1)
     profiles: Mapping[str, ProfileSpec] = Field(min_length=1)
     """활성 범위마다의 profile 입니다. **순서가 판정 순서입니다** — 처음 맞는 것을 고릅니다."""
+
+    explorers: Mapping[str, ExplorerSpec] = Field(default_factory=dict)
+    """탐색 agent 의 정의입니다. profile 이 이름으로 고릅니다."""
+
+    delegation: DelegationSpec = Field(default_factory=DelegationSpec)
 
     repair: RepairSpec = Field(default_factory=RepairSpec)
     """profile 과 상관없이 같은 스위치입니다. 실험이 한 키로 켜고 끕니다."""
@@ -267,6 +339,8 @@ class ChatPolicy(BaseModel):
             spec=spec,
             providers=self._providers_of(spec),
             limits=self.limits,
+            explorers={name: self.explorers[name] for name in spec.explorers},
+            delegation=self.delegation,
             repair=self.repair,
             proposal_map=self.proposal_map,
         )
@@ -277,7 +351,11 @@ class ChatPolicy(BaseModel):
         return tuple(
             spec
             for profile in self.profiles.values()
-            for spec in (profile.orchestrator, *self._providers_of(profile).values())
+            for spec in (
+                profile.orchestrator,
+                *(self.explorers[name] for name in profile.explorers),
+                *self._providers_of(profile).values(),
+            )
         )
 
     def _providers_of(self, spec: ProfileSpec) -> Mapping[str, ProviderSpec]:
@@ -293,6 +371,7 @@ class ChatPolicy(BaseModel):
     @model_validator(mode="after")
     def _every_conversation_lands_somewhere(self) -> Self:
         _reject_unknown_providers(self.providers, self.profiles)
+        _reject_unknown_explorers(self.explorers, self.profiles)
         _reject_unreachable_profiles(self.profiles)
         # override 를 여기서 한 번 얹어 봅니다. 턴에서 처음 얹으면 그 실패가 기동이 아니라
         # 사용자의 첫 handoff 에서 납니다.
@@ -308,6 +387,14 @@ def _reject_unknown_providers(
             raise ValueError(f"`{key}`가 없는 provider를 가리킵니다: {sorted(unknown)}")
         if stray := set(spec.overrides) - set(spec.providers):
             raise ValueError(f"`{key}`가 안 쓰는 provider를 덮어씁니다: {sorted(stray)}")
+
+
+def _reject_unknown_explorers(
+    explorers: Mapping[str, ExplorerSpec], profiles: Mapping[str, ProfileSpec]
+) -> None:
+    for key, spec in profiles.items():
+        if unknown := set(spec.explorers) - set(explorers):
+            raise ValueError(f"`{key}`가 없는 탐색 agent를 가리킵니다: {sorted(unknown)}")
 
 
 def _reject_unreachable_profiles(profiles: Mapping[str, ProfileSpec]) -> None:

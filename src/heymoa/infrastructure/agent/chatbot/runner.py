@@ -22,6 +22,7 @@ from heymoa.infrastructure.agent.chatbot.builder import (
     NARRATION_NODES,
     build_agent_graph,
 )
+from heymoa.infrastructure.agent.chatbot.explorers import REPORT_TOOL
 from heymoa.infrastructure.agent.chatbot.orchestrator import AgentGraph
 from heymoa.infrastructure.agent.chatbot.session import GraphSession, to_approval_request
 from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents
@@ -137,13 +138,18 @@ class LangGraphAgentRunner(AgentRunner):
         held = profile.repair.enabled
         return GraphEvents(
             self._catalog,
-            is_handoff,
+            _is_hidden_call,
             self._policy.limits.rendering.narration_chars,
             references,
             answers=frozenset() if held else ANSWER_NODES,
             narrates=NARRATION_NODES,
             holds=ANSWER_NODES if held else frozenset(),
         )
+
+
+def _is_hidden_call(name: str) -> bool:
+    """단계 줄로 내지 않는 호출입니다. 핸드오프는 그 안의 호출이, 보고는 위임 카드의 결과가 대신 말합니다."""
+    return is_handoff(name) or name == REPORT_TOOL
 
 
 def build_chat_runner(

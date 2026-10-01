@@ -1,0 +1,94 @@
+"""탐색 agent 의 보고를 항목 단위로 읽는가. 틀린 항목은 그 항목만 버리고 턴은 잇습니다."""
+
+from typing import Any
+
+from heymoa.application.services.chat_references import ChatReferences
+from heymoa.infrastructure.agent.chatbot.explorers.report import (
+    REPORT_TOOL,
+    parse_report,
+    render_report,
+    report_tool,
+)
+
+NOTE = "0NOTEA0000001"
+
+
+def _references() -> ChatReferences:
+    references = ChatReferences()
+    references.notes.label_of(NOTE)
+    return references
+
+
+def _finding(**fields: Any) -> dict[str, Any]:
+    return {
+        "target": "transcript",
+        "certainty": "confirmed",
+        "fact": "제출은 11월 17일입니다",
+        "refs": ["N1"],
+        "meeting": "N1 출시 회의",
+        "when": "41:20",
+        "previous": "11월 3일",
+    } | fields
+
+
+def _parse(*findings: dict[str, Any], **extra: Any) -> Any:
+    args = {"findings": list(findings), "searched": "N1 전사", "missing": [], "exhausted": False}
+    return parse_report(args | extra, _references())
+
+
+def test_근거_번호가_있는_발견을_받는다() -> None:
+    assert len(_parse(_finding()).findings) == 1
+
+
+def test_근거_번호가_없는_발견은_버린다() -> None:
+    assert _parse(_finding(refs=[])).dropped == 1
+
+
+def test_이_대화에_없는_번호만_단_발견은_버린다() -> None:
+    """번호표에 없는 번호는 오케스트레이터 답에서 표식이 되지 못합니다."""
+    assert _parse(_finding(refs=["N9"])).findings == ()
+
+
+def test_없는_번호는_떼고_있는_번호는_남긴다() -> None:
+    assert _parse(_finding(refs=["[N1]", "N9"])).findings[0].refs == ["N1"]
+
+
+def test_모양이_틀린_항목은_그_항목만_버린다() -> None:
+    parsed = _parse(_finding(), _finding(certainty="maybe"))
+
+    assert (len(parsed.findings), parsed.dropped) == (1, 1)
+
+
+def test_발견_목록이_없어도_터지지_않는다() -> None:
+    assert parse_report({"findings": "없음"}, _references()).findings == ()
+
+
+def test_발견_줄에_표식과_어느_회의와_이전_값을_단다() -> None:
+    text = render_report("회의 탐색", _parse(_finding()))
+
+    assert "제출은 11월 17일입니다[N1] (N1 출시 회의 · 41:20) · 이전 값: 11월 3일" in text
+
+
+def test_못_찾은_하위_질문을_싣는다() -> None:
+    text = render_report("회의 탐색", _parse(_finding(), missing=["담당자"]))
+
+    assert "못 찾은 것:\n- 담당자" in text
+
+
+def test_버린_발견이_있으면_그_수를_밝힌다() -> None:
+    text = render_report("회의 탐색", _parse(_finding(refs=[])))
+
+    assert "버린 발견 1개" in text
+
+
+def test_보고_도구는_strict_스키마다() -> None:
+    tool = report_tool()
+
+    assert (tool["function"]["name"], tool["function"]["strict"]) == (REPORT_TOOL, True)
+
+
+def test_보고_도구의_칸은_전부_필수다() -> None:
+    """strict 스키마는 선택 칸을 받지 않습니다. 하나라도 빠지면 provider 가 400 입니다."""
+    item = report_tool()["function"]["parameters"]["properties"]["findings"]["items"]
+
+    assert set(item["required"]) == set(item["properties"])

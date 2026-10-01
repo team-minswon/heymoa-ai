@@ -44,7 +44,8 @@ def _emit(metrics: TurnMetrics) -> None:
         " events=%d tools=%d tool_batches=%d"
         " tool_seq=%s tool_repeats=%d refusals=%d claims=%d uncited_claims=%d unknown_marks=%d"
         " repairs=%d repairs_passed=%d repair_prefill_tokens=%d repair_output_tokens=%d"
-        " outcome=%s",
+        " delegations=%d explorer_calls=%d explorer_prefill_tokens=%d explorer_output_tokens=%d"
+        " dropped_findings=%d outcome=%s",
         metrics.feature,
         metrics.run_key,
         NONE if metrics.first_output is None else ms(metrics.first_output - metrics.started),
@@ -79,6 +80,11 @@ def _emit(metrics: TurnMetrics) -> None:
         metrics.repairs_passed,
         metrics.repair_prefill_tokens,
         metrics.repair_output_tokens,
+        metrics.delegations,
+        metrics.explorer_calls,
+        metrics.explorer_prefill_tokens,
+        metrics.explorer_output_tokens,
+        metrics.dropped_findings,
         metrics.outcome,
     )
     _score(metrics, total)
@@ -179,6 +185,10 @@ def _scores(metrics: TurnMetrics, total: float) -> list[tuple[str, float]]:
         scores.append(("repairs", float(metrics.repairs)))
         scores.append(("repairs_passed", float(metrics.repairs_passed)))
         scores.append(("repair_seconds", metrics.stages.get(REPAIR, 0.0)))
+    if metrics.delegations:
+        # 맡기지 않은 턴이 0 으로 분포를 누르지 않게 맡긴 턴에만 남깁니다.
+        scores.append(("delegations", float(metrics.delegations)))
+        scores.append(("explorer_calls", float(metrics.explorer_calls)))
     if metrics.items:
         scores.append(("evidence_per_item", metrics.evidence / metrics.items))
     if metrics.saturated_sections:

@@ -17,6 +17,7 @@ from heymoa.domain.value_objects.approval import ApprovalDecision
 __all__ = [
     "APPROVALS",
     "REFERENCES",
+    "REPORTS",
     "HANDOFF",
     "MESSAGES",
     "MESSAGE_ID",
@@ -26,6 +27,8 @@ __all__ = [
     "SUMMARY",
     "TURN_CONTENT",
     "AgentState",
+    "ExplorerInput",
+    "ExplorerState",
     "Handoff",
     "ProviderState",
 ]
@@ -81,11 +84,15 @@ SUMMARY: Final = "provider_summary"
 """하위 agent가 위로 올리는 한 줄. `providers/nodes/summary`가 쓰고 `collect`가 읽습니다."""
 
 STEPS: Final = "provider_steps"
-"""모델을 몇 번 불렀나. `providers/nodes/model`이 올리고 `routing`이 읽습니다."""
+"""모델을 몇 번 불렀나. `providers/nodes/model`·`explorers/model` 이 올리고 루프의 라우팅이 읽습니다."""
+
+REPORTS: Final = "explorer_reports"
+"""탐색 agent 가 발견을 몇 번 보고했나. 못 찾은 하위 질문이 남아 돌려보낼 때 `explorers/retry` 가 올립니다."""
 
 
 class Handoff(TypedDict):
     provider: str
+    """넘겨받은 하위 agent 의 이름입니다. 탐색 agent 도 여기에 자기 이름을 둡니다."""
     intent: str
     task: str
     """하위 agent 가 읽는 글입니다. 핸드오프 칸을 `tool.to_intent_brief` 가 정해진 모양으로 이은 것이고,
@@ -114,3 +121,24 @@ class ProviderState(TypedDict, total=False):
     provider_approvals: dict[str, ApprovalDecision]
     provider_summary: str
     provider_steps: int
+
+
+class ExplorerInput(TypedDict):
+    """탐색 agent 갈래가 호출 하나로 받는 입력입니다. 오케스트레이터 이력은 안 받습니다."""
+
+    handoff: Handoff
+
+
+class ExplorerOutput(TypedDict, total=False):
+    """탐색 agent 가 오케스트레이터에 돌려주는 것은 발견을 담은 답 하나뿐입니다.
+
+    원 도구 결과는 탐색 agent 안에서만 삽니다. 오케스트레이터 이력과 checkpoint 에는 발견만 남습니다.
+    """
+
+    messages: Annotated[list[AnyMessage], add_messages]
+
+
+class ExplorerState(ExplorerInput, ExplorerOutput, total=False):
+    provider_messages: Annotated[list[AnyMessage], add_messages]
+    provider_steps: int
+    explorer_reports: int

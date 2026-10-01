@@ -122,4 +122,7 @@ class ToolCards:
         if result is None or result.found is None:
             return None
         label = self._labels.get(call_id)
-        return f"{label} · {result.found}건" if label else None
+        if not label:
+            return None
+        missed = f" · 못 찾음 {result.missed}" if result.missed else ""
+        return f"{label} · {result.found}건{missed}"

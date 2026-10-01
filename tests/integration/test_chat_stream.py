@@ -13,6 +13,7 @@ LLM은 가짜, heymoa-server는 `MockTransport`입니다. 진짜인 것은 앱�
 from typing import Any
 
 import httpx
+import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
@@ -230,6 +231,7 @@ async def test_컨텍스트_조회_실패에도_자료_실패를_싣고_message_
     )
 
 
+@pytest.mark.usefixtures("direct_tools")
 async def test_범위가_붙어도_전사_검색은_붙는다(checkpoint_db: str, valkey_url: str) -> None:
     """**여기서 한 번 되돌렸습니다.**
 

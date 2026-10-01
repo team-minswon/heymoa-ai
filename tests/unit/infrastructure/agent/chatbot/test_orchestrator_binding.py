@@ -78,7 +78,6 @@ def _profile() -> ResolvedProfile:
             model="openai/gpt-5.6-luna", effort=Effort.LOW, prompt=PROMPT
         ),
         scopes=("note",),
-        tools=("notes.read",),
         providers=(),
     )
     return ResolvedProfile(
