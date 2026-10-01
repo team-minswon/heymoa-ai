@@ -54,6 +54,13 @@ description: |
   등급만 봅니다. 여러 턴 두 케이스(`long-deep-first-response`·`long-reversal-annual-discount`)도 둘째 턴이 앞 검색을 다시 쓸지
   새로 찾을지 갈려 같은 이유로 `workspace` 입니다.
 
+  **명제 피드.** 지도 + 탐색 1단계(`proposal_open`, APP-764)를 재려고 번복·깊은 답·여러 회의 케이스 열셋의 회의
+  열일곱에 명제 변경 피드(`proposal_changes`)를 넣었습니다. 답 줄을 인용한 명제와 그 판 이력(번복은 `AMEND`, 처음
+  1순위는 `RETRACT` 뒤 새 명제)을 손으로 쓰고, 긴 회의마다 잡담 줄을 인용한 명제 넷을 시드로 섞어 지도에서 고르게
+  했습니다. 인용 sequence 는 그 줄의 전사 위치(1부터)이고 생성기가 줄을 찾아 정합니다. `long-multi-freeze-short` 의 긴
+  회의 둘과 `long-multi-summary-conclusions`(도구 0 기대)에는 피드를 안 넣어, 실시간 lane 이 안 돈 회의를 대신합니다.
+  기대값은 그대로이고, `ordered_tools` 가 부분열 판정이라 `proposal.open` 을 더 불러도 걸리지 않습니다.
+
   **라벨 출처.** 모든 기대는 케이스 안의 심은 줄·요약·승인 항목에서 손으로 적었습니다. 모델 산출을 굳힌 것이 아닙니다.
   턴마다 손으로 쓴 맞는 답과 틀린 답을 글자 규칙(`tests/evaluation/chatbot/rules.py`)에 대 보아 맞는 답 26 개가 모두
   통과하고 틀린 답 26 개가 모두 걸리는 것을 확인했고, 리뷰가 낸 반례 여섯도 모두 걸립니다. 도구 쪽 기대(`tools`·

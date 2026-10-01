@@ -131,3 +131,10 @@ def test_하위_agent_는_쓰기를_채팅으로_되묻지_않고_도구로_부�
     body = PROMPTS[name]
 
     assert ("쓰기 도구를 부릅니다" in body, "되묻지 않습니다" in body) == (True, True)
+
+
+def test_명제_지도가_있으면_열어_보고_답하라고_말한다() -> None:
+    """지도는 첫 줄만 싣습니다. 열어 보지 않고 답하면 이력과 원문을 안 본 채 단정합니다."""
+    body = PROMPTS["chat/scoped"]
+
+    assert "proposal_open" in body and "{{proposals}}" in body

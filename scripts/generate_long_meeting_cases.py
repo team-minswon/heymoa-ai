@@ -12,6 +12,7 @@ import hashlib
 import json
 import random
 import shutil
+from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -29,6 +30,8 @@ from scripts.long_meeting_vocab import (
     Case,
     Meeting,
     Project,
+    Proposal,
+    Revision,
     fill,
 )
 
@@ -40,6 +43,11 @@ BASE_POOL = "chat-agent-pool-177"
 LINE_INTERVAL_MS = 30000
 """대역이 전사 줄마다 늘리는 시각(`benchmarks/settings.yml` 의 `note_line_interval_ms`)과 같아야 검색 hit 의
 시각이 노트 전사와 맞습니다."""
+
+FILLER_PROPOSALS = 4
+"""실시간 lane 이 돈 긴 회의마다 잡담 줄을 인용해 섞는 명제 수입니다. 지도에 답 명제 하나만 있으면 고를 것이 없습니다."""
+
+_FILLER_KINDS = ("DECISION", "ACTION_ITEM", "ISSUE", "STATUS_REPORT")
 
 APPROVAL_VERSION = 7
 PAGE_ITEMS = 30
@@ -82,10 +90,18 @@ def _check_filler(case: Case, lines: Sequence[str], planted: set[str]) -> None:
             raise ValueError(f"{case.case_id}: 잡담에 답 낱말 {hit!r} 이 섞였습니다: {line}")
 
 
-def _note_body(case: Case, meeting: Meeting) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+def _note_body(
+    case: Case, meeting: Meeting
+) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]] | None]:
+    """노트 본문과 검색 hit, 명제 변경 행입니다. 실시간 lane 이 안 돈 회의는 행이 `None` 입니다."""
     lines = _transcript(meeting, f"{case.case_id}/{meeting.note_id}")
     planted = {line for plant in meeting.plants for line in plant.lines}
     _check_filler(case, lines, planted | set(meeting.short_lines))
+    changes = (
+        None
+        if meeting.proposals is None
+        else _changes(meeting, lines, planted | set(meeting.short_lines), case.case_id)
+    )
     hits = [
         {"noteId": meeting.note_id, "text": line, "startMs": at * LINE_INTERVAL_MS}
         for at, line in enumerate(lines)
@@ -97,7 +113,90 @@ def _note_body(case: Case, meeting: Meeting) -> tuple[dict[str, Any], list[dict[
         "transcript": lines,
         "analysis": meeting.analysis,
     }
-    return body, hits
+    return body, hits, changes
+
+
+def _changes(
+    meeting: Meeting, lines: Sequence[str], planted: set[str], seed: str
+) -> list[dict[str, Any]]:
+    """명제 변경 피드의 행을 오래된 순(인용 sequence 순)으로 만듭니다. 잡담 줄을 인용한 명제를 섞습니다."""
+    proposals = list(meeting.proposals or ())
+    # 맞장구는 명제가 아니고, 여러 번 나오는 줄은 어느 발화를 인용했는지 갈리지 않아 뺍니다.
+    counts = Counter(lines)
+    filler = [
+        line
+        for line in lines
+        if line not in planted and counts[line] == 1 and line.split(": ", 1)[1] not in REPLIES
+    ]
+    if filler:
+        rng = random.Random(f"{seed}/{meeting.note_id}/proposals")  # noqa: S311 — 재현용 시드 표본입니다
+        for number, line in enumerate(
+            sorted(rng.sample(filler, FILLER_PROPOSALS), key=lines.index)
+        ):
+            kind = _FILLER_KINDS[number % len(_FILLER_KINDS)]
+            proposals.append(Proposal(kind, (Revision(line.split(": ", 1)[1], line),)))
+    rows: list[tuple[int, dict[str, Any]]] = []
+    for number, proposal in enumerate(proposals, 1):
+        proposal_id = f"0000065{meeting.note_id[-4:]}{number:02d}"
+        born = _sequence_of(lines, proposal.revisions[0].line, meeting.note_id)
+        for revision_number, revision in enumerate(proposal.revisions, 1):
+            sequence = _sequence_of(lines, revision.line, meeting.note_id)
+            rows.append(
+                (
+                    sequence,
+                    _change(
+                        proposal_id, proposal.kind, revision, revision_number, (born, sequence)
+                    ),
+                )
+            )
+    rows.sort(key=lambda row: row[0])
+    for cursor, (_, row) in enumerate(rows, 1):
+        row["cursor"] = str(cursor)
+    return [row for _, row in rows]
+
+
+def _sequence_of(lines: Sequence[str], line: str, note_id: str) -> int:
+    """인용한 줄의 전사 좌표(1부터)입니다. 같은 줄이 둘이면 어느 발화인지 몰라 거절합니다."""
+    found = [at for at, each in enumerate(lines, 1) if each == line]
+    if len(found) != 1:
+        raise ValueError(f"{note_id}: 인용한 줄이 전사에 {len(found)}번 있습니다: {line}")
+    return found[0]
+
+
+def _change(
+    proposal_id: str, kind: str, revision: Revision, number: int, at: tuple[int, int]
+) -> dict[str, Any]:
+    """행 하나입니다. `at` 은 (명제가 태어난 좌표, 이 판이 인용한 좌표) 입니다."""
+    born, sequence = at
+    closed = revision.operation == "RETRACT"
+    return {
+        "cursor": "",
+        "operation": revision.operation,
+        "proposalId": proposal_id,
+        "revisions": [
+            {
+                "proposalId": proposal_id,
+                "revision": number,
+                "kind": kind,
+                "status": "CLOSED" if closed else "OPEN",
+                "closeReason": "RETRACTED" if closed else None,
+                "content": revision.content,
+                "createdSequence": born,
+                "citations": [
+                    {
+                        "segmentId": f"00066{proposal_id[7:11]}{sequence:04d}",
+                        "sequence": sequence,
+                        "role": "RETRACTS" if closed else "SUPPORTS",
+                        "metadata": {},
+                    }
+                ],
+                "metadata": {},
+            }
+        ],
+        "addedCitationsRevision": None,
+        "addedCitations": [],
+        "metadata": {},
+    }
 
 
 def _item(number: int, kind: str, content: str, *, owner: str | None = None) -> dict[str, Any]:
@@ -202,9 +301,12 @@ def build(case: Case) -> dict[str, Any]:
     """케이스 JSON 한 벌입니다. 키 순서는 기존 합성 케이스와 같습니다."""
     bodies: dict[str, Any] = {}
     hits: list[dict[str, Any]] = []
+    feeds: dict[str, list[dict[str, Any]]] = {}
     for meeting in case.meetings:
-        bodies[meeting.note_id], found = _note_body(case, meeting)
+        bodies[meeting.note_id], found, changes = _note_body(case, meeting)
         hits.extend(found)
+        if changes is not None:
+            feeds[meeting.note_id] = changes
     raw: dict[str, Any] = {
         "name": case.name,
         "why": case.why,
@@ -227,6 +329,8 @@ def build(case: Case) -> dict[str, Any]:
     ]
     raw["note_bodies"] = bodies
     raw["search_hits"] = hits
+    if feeds:
+        raw["proposal_changes"] = feeds
     if case.project:
         raw["knowledge"] = _knowledge(case, case.project)
     raw["turns"] = list(case.turns)

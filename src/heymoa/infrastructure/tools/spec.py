@@ -49,6 +49,12 @@ class ToolSpec:
     와도 문자열을 내야 합니다.
     """
 
+    describe: Callable[[Mapping[str, Any], "ChatReferences"], str] | None = None
+    """번호표를 보고 카드 한 줄을 만듭니다. 있으면 `summarize` 대신 씁니다.
+
+    번호(`D3`)만 받는 도구가 「결정 ‘스토어 제출일’ 이력 보기」처럼 무엇을 여는지 말하려면 그 번호에
+    실린 내용을 알아야 합니다. 받는 인자의 계약은 `summarize` 와 같습니다."""
+
     target: Callable[[Mapping[str, Any], "ChatReferences"], ToolTarget | None] = (
         lambda _args, _references: None
     )

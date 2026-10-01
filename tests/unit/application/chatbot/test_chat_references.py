@@ -2,7 +2,11 @@
 
 from heymoa.application.dto.project_analysis.input import ApprovedReference
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.services.chat_references import ChatReferences, KnowledgeHandle
+from heymoa.application.services.chat_references import (
+    ChatReferences,
+    KnowledgeHandle,
+    ProposalHandle,
+)
 
 
 def test_state_를_오가도_번호가_그대로다() -> None:
@@ -113,3 +117,36 @@ def test_다른_표의_번호로는_안_풀린다() -> None:
     table.notes.label_of("note-a")
 
     assert not table.resolves("K1")
+
+
+def test_명제_번호는_state_를_오가도_같은_명제를_가리킨다() -> None:
+    """이력에 남은 `proposal_open(item="D1")` 이 다음 턴에도 같은 명제를 엽니다."""
+    first = ChatReferences()
+    first.proposals.label_of(ProposalHandle("note-a", "0K9GVJT2C4Q2A"))
+
+    second = ChatReferences()
+    second.merge_state(first.to_state())
+
+    assert second.proposals.item_at("D1") == ProposalHandle("note-a", "0K9GVJT2C4Q2A")
+
+
+def test_명제_번호를_가리키는_표식은_풀린다() -> None:
+    table = ChatReferences()
+    table.proposals.label_of(ProposalHandle("note-a", "0K9GVJT2C4Q2A"))
+
+    assert table.resolves("D1")
+
+
+def test_명제_번호는_다른_표의_글자와_겹치지_않는다() -> None:
+    table = ChatReferences()
+
+    labels = {
+        table.notes.label_of("n")[:1],
+        table.projects.label_of("p")[:1],
+        table.items.label_of(KnowledgeHandle("p", 1, ApprovedReference(Tsid(1), 1)))[:1],
+        table.relations.label_of(Tsid(2))[:1],
+        table.evidence.label_of(Tsid(3))[:1],
+        table.proposals.label_of(ProposalHandle("n", "x"))[:1],
+    }
+
+    assert len(labels) == 6

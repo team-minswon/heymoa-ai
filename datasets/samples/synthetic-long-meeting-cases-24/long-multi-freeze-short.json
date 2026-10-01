@@ -682,6 +682,66 @@
       "startMs": 60000
     }
   ],
+  "proposal_changes": {
+    "0000006401103": [
+      {
+        "cursor": "1",
+        "operation": "CREATE",
+        "proposalId": "0000065110301",
+        "revisions": [
+          {
+            "proposalId": "0000065110301",
+            "revision": 1,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "연말 배포 동결은 12월 20일부터 시작한다",
+            "createdSequence": 3,
+            "citations": [
+              {
+                "segmentId": "0006611030003",
+                "sequence": 3,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "2",
+        "operation": "CREATE",
+        "proposalId": "0000065110302",
+        "revisions": [
+          {
+            "proposalId": "0000065110302",
+            "revision": 1,
+            "kind": "ACTION_ITEM",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "민형: 동결 기간의 긴급 수정을 승인한다",
+            "createdSequence": 5,
+            "citations": [
+              {
+                "segmentId": "0006611030005",
+                "sequence": 5,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      }
+    ]
+  },
   "turns": [
     {
       "user": "배포 동결은 언제부터 시작한다고 했어요?",

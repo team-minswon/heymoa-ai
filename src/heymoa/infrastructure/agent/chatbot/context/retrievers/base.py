@@ -12,10 +12,13 @@ from abc import ABC, abstractmethod
 from heymoa.infrastructure.llm.template import Sections
 from heymoa.infrastructure.runtime import AgentContext
 
-__all__ = ["KNOWLEDGE", "NOTES", "PROJECTS", "SCOPE", "Retriever"]
+__all__ = ["KNOWLEDGE", "NOTES", "PROJECTS", "PROPOSALS", "SCOPE", "Retriever"]
 
 SCOPE = "scope"
 """범위에 붙은 회의록의 요약과 짧은 전사."""
+
+PROPOSALS = "proposals"
+"""범위 회의의 명제 지도. 정책 스위치가 켜졌을 때만 찹니다."""
 
 PROJECTS = "projects"
 """선택 프로젝트 번호."""

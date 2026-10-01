@@ -19,7 +19,7 @@ from langchain_core.tools import tool
 from langgraph.graph import END, START, StateGraph
 
 from heymoa.application.dto.credentials import ToolCredentials
-from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
+from heymoa.application.dto.notes import NoteProposals, NoteSnapshot, SpokenLine, WorkspaceNotes
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.application.interfaces.transcript_search import RetrievedHit, TranscriptSearch
 from heymoa.domain.entities.chat import ChatTurn
@@ -103,6 +103,12 @@ class _NoSources(ContextSource):
         raise AssertionError("도구가 컨텍스트를 부르지 않아야 합니다")
 
     async def workspace_notes(self, workspace_id: str) -> WorkspaceNotes:
+        raise AssertionError("도구가 컨텍스트를 부르지 않아야 합니다")
+
+    async def read_proposals(self, note_id: str) -> NoteProposals:
+        raise AssertionError("도구가 컨텍스트를 부르지 않아야 합니다")
+
+    async def read_lines(self, note_id: str, *, first: int, last: int) -> tuple[SpokenLine, ...]:
         raise AssertionError("도구가 컨텍스트를 부르지 않아야 합니다")
 
 

@@ -421,6 +421,150 @@
       "startMs": 8850000
     }
   ],
+  "proposal_changes": {
+    "0000006400101": [
+      {
+        "cursor": "1",
+        "operation": "CREATE",
+        "proposalId": "0000065010102",
+        "revisions": [
+          {
+            "proposalId": "0000065010102",
+            "revision": 1,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "아 네, 원인 분석 문서 관련해서 법무 쪽 확인이 필요할 수도 있어요.",
+            "createdSequence": 102,
+            "citations": [
+              {
+                "segmentId": "0006601010102",
+                "sequence": 102,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "2",
+        "operation": "CREATE",
+        "proposalId": "0000065010103",
+        "revisions": [
+          {
+            "proposalId": "0000065010103",
+            "revision": 1,
+            "kind": "ACTION_ITEM",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "아까 얘기 이어서 하면 장애 공지 쪽은 지난번에 얘기한 방향 그대로 가도 될 것 같아요.",
+            "createdSequence": 203,
+            "citations": [
+              {
+                "segmentId": "0006601010203",
+                "sequence": 203,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "3",
+        "operation": "CREATE",
+        "proposalId": "0000065010104",
+        "revisions": [
+          {
+            "proposalId": "0000065010104",
+            "revision": 1,
+            "kind": "ISSUE",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "아 네, 모니터링 패널 관련 티켓이 이번 주에만 12건 들어왔어요. 결제 승인 지연 문서는 아직 초안이라 다들 한 번씩 봐 주시면 좋겠어요. 이건 제 의견이고요.",
+            "createdSequence": 239,
+            "citations": [
+              {
+                "segmentId": "0006601010239",
+                "sequence": 239,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "4",
+        "operation": "CREATE",
+        "proposalId": "0000065010101",
+        "revisions": [
+          {
+            "proposalId": "0000065010101",
+            "revision": 1,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "결제 실패율이 3.5%를 넘으면 자동 롤백을 건다",
+            "createdSequence": 295,
+            "citations": [
+              {
+                "segmentId": "0006601010295",
+                "sequence": 295,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "5",
+        "operation": "CREATE",
+        "proposalId": "0000065010105",
+        "revisions": [
+          {
+            "proposalId": "0000065010105",
+            "revision": 1,
+            "kind": "STATUS_REPORT",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "그러니까 트래픽 급증 구간 건은 은지 님 의견을 한 번 더 듣고 정하면 좋겠어요. 장애 공지랑 결제 승인 지연이 서로 얽혀 있어서 순서를 먼저 정해야 할 것 같습니다. 이건 제 의견이고요.",
+            "createdSequence": 318,
+            "citations": [
+              {
+                "segmentId": "0006601010318",
+                "sequence": 318,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      }
+    ]
+  },
   "turns": [
     {
       "user": "회고에서 자동 롤백을 거는 실패율 기준을 몇 퍼센트로 잡았는지 찾아 주세요.",

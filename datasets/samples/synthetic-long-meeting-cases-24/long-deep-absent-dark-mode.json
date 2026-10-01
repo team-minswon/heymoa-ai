@@ -315,6 +315,122 @@
     }
   },
   "search_hits": [],
+  "proposal_changes": {
+    "0000006400501": [
+      {
+        "cursor": "1",
+        "operation": "CREATE",
+        "proposalId": "0000065050101",
+        "revisions": [
+          {
+            "proposalId": "0000065050101",
+            "revision": 1,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "폼 컴포넌트 관련해서 외부 의견도 들어 보면 어떨까 싶어요. 일단 그 정도로 보죠.",
+            "createdSequence": 32,
+            "citations": [
+              {
+                "segmentId": "0006605010032",
+                "sequence": 32,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "2",
+        "operation": "CREATE",
+        "proposalId": "0000065050102",
+        "revisions": [
+          {
+            "proposalId": "0000065050102",
+            "revision": 1,
+            "kind": "ACTION_ITEM",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "제 생각엔 피그마 라이브러리 관련해서 법무 쪽 확인이 필요할 수도 있어요. 문서 사이트 얘기가 길어지는데 일단 메모만 해 두고 넘어가죠. 다들 괜찮으시죠?",
+            "createdSequence": 57,
+            "citations": [
+              {
+                "segmentId": "0006605010057",
+                "sequence": 57,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "3",
+        "operation": "CREATE",
+        "proposalId": "0000065050103",
+        "revisions": [
+          {
+            "proposalId": "0000065050103",
+            "revision": 1,
+            "kind": "ISSUE",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "그러니까 색상 토큰이 생각보다 손이 많이 가더라고요. 다들 괜찮으시죠?",
+            "createdSequence": 111,
+            "citations": [
+              {
+                "segmentId": "0006605010111",
+                "sequence": 111,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "4",
+        "operation": "CREATE",
+        "proposalId": "0000065050104",
+        "revisions": [
+          {
+            "proposalId": "0000065050104",
+            "revision": 1,
+            "kind": "STATUS_REPORT",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "접근성 점검 때문에 폼 컴포넌트 일정이 밀리지 않게 조심해야 해요.",
+            "createdSequence": 127,
+            "citations": [
+              {
+                "segmentId": "0006605010127",
+                "sequence": 127,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      }
+    ]
+  },
   "turns": [
     {
       "user": "이 회의에서 다크 모드 출시 날짜도 정했던가요?",

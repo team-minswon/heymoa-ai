@@ -21,8 +21,8 @@ _SCOPED_NOTE = re.compile(r"^### \[(N\d+)\]", re.MULTILINE)
 _HIT = re.compile(r"^- \[(N\d+)\] \[\d{2}:\d{2}\] (.+)$", re.MULTILINE)
 """검색 결과 한 줄입니다(`rendering/transcripts.py` 의 `hits`). 회의록 번호와 발화 본문입니다."""
 
-_LABEL = re.compile(r"\[([NPKRE]\d{1,4})\]")
-_MARK = re.compile(r"\[([NPKRE]\d{1,4}(?:\s*,\s*[NPKRE]\d{1,4})*)\]")
+_LABEL = re.compile(r"\[([NPKRED]\d{1,4})\]")
+_MARK = re.compile(r"\[([NPKRED]\d{1,4}(?:\s*,\s*[NPKRED]\d{1,4})*)\]")
 """답에 붙은 인용 표식입니다. 쉼표로 이은 모양도 받습니다."""
 
 
@@ -128,6 +128,6 @@ def _shifted_turn(turn: _Json) -> _Json:
         return same[(same.index(label) + 1) % len(same)]
 
     def shift_mark(mark: re.Match[str]) -> str:
-        return "[" + re.sub(r"[NPKRE]\d{1,4}", lambda m: shift(m[0]), mark[1]) + "]"
+        return "[" + re.sub(r"[NPKRED]\d{1,4}", lambda m: shift(m[0]), mark[1]) + "]"
 
     return turn | {"cited_answer": _MARK.sub(shift_mark, cited)}

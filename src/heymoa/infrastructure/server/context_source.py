@@ -1,9 +1,10 @@
 import logging
+from collections.abc import Mapping
 
 import httpx
 from pydantic import BaseModel
 
-from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
+from heymoa.application.dto.notes import NoteProposals, NoteSnapshot, SpokenLine, WorkspaceNotes
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.application.policies.runtime import ServerReadRetryPolicy
 from heymoa.application.services.failure_sites import failure_where
@@ -11,10 +12,22 @@ from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.read_retry import get_with_retry
 from heymoa.infrastructure.server.schemas import NoteContextBody, WorkspaceNotesBody
+from heymoa.infrastructure.server.schemas.context import (
+    FeedRevisionBody,
+    ProposalChangesBody,
+    TranscriptSegmentsBody,
+)
 
 __all__ = ["HttpContextSource"]
 
 logger = logging.getLogger(__name__)
+
+FEED_PAGE_LIMIT = 500
+"""명제 피드와 전사 구간 한 번 읽기의 계약 상한입니다."""
+
+MAX_FEED_PAGES = 20
+"""피드를 몇 쪽까지 따라가나입니다. 회의 하나에 변경 만 건이면 실시간 lane 이 이미 비정상이라
+고정합니다. 넘으면 자르지 않고 읽지 못한 것으로 봅니다 — 앞쪽만 접으면 옛 판이 지금 기준이 됩니다."""
 
 
 class HttpContextSource(ContextSource):
@@ -41,7 +54,28 @@ class HttpContextSource(ContextSource):
             notes=tuple(note.to_brief() for note in body.notes),
         )
 
-    async def _get[B: BaseModel](self, path: str, body_type: type[B]) -> B:
+    async def read_proposals(self, note_id: str) -> NoteProposals:
+        """피드를 처음부터 끝까지 읽어 접습니다. 쪽이 상한보다 덜 차면 끝입니다."""
+        path = f"/internal/v1/notes/{note_id}/proposal-changes"
+        revisions: list[FeedRevisionBody] = []
+        params: dict[str, str | int] = {"limit": FEED_PAGE_LIMIT}
+        for _ in range(MAX_FEED_PAGES):
+            body = await self._get(path, ProposalChangesBody, params)
+            revisions += [each for change in body.changes for each in change.revisions]
+            if len(body.changes) < FEED_PAGE_LIMIT:
+                return _fold(note_id, revisions, path)
+            params["since"] = body.changes[-1].cursor
+        raise ContextUnavailableError(f"{path}: 피드가 {MAX_FEED_PAGES}쪽을 넘었습니다")
+
+    async def read_lines(self, note_id: str, *, first: int, last: int) -> tuple[SpokenLine, ...]:
+        path = f"/internal/v1/notes/{note_id}/transcript"
+        params = {"after": first - 1, "limit": min(last - first + 1, FEED_PAGE_LIMIT)}
+        body = await self._get(path, TranscriptSegmentsBody, params)
+        return tuple(each.to_line() for each in body.segments if first <= each.sequence <= last)
+
+    async def _get[B: BaseModel](
+        self, path: str, body_type: type[B], params: Mapping[str, str | int] | None = None
+    ) -> B:
         """네트워크·상태 코드·JSON·스키마 실패를 전부 여기서 좁힙니다.
 
         하나라도 밖으로 새면 컨텍스트 문제가 다른 실패 코드로 기록됩니다.
@@ -52,6 +86,7 @@ class HttpContextSource(ContextSource):
                 path,
                 self._retry,
                 headers={INTERNAL_TOKEN_HEADER: self._token},
+                params=params,
             )
             response.raise_for_status()
             payload = response.json()
@@ -62,13 +97,30 @@ class HttpContextSource(ContextSource):
         except ContextUnavailableError:
             raise
         except Exception as exc:
-            # 예외 원문을 메시지에 넣지 않습니다. 검증 실패 문자열에는 전사 본문이
-            # 통째로 담겨서 일반 로그에 회의 녹취가 섞입니다. 원인은 `__cause__`로만.
-            # 채팅은 이 예외를 '못 읽음' 으로 접고 로그를 안 남겨서, 어긋난 자리는 여기서 남깁니다.
-            logger.warning(
-                "서버 컨텍스트를 읽지 못했습니다: path=%s error_type=%s %s",
-                path,
-                type(exc).__name__,
-                failure_where(exc),
-            )
-            raise ContextUnavailableError(f"{path}: {type(exc).__name__}") from exc
+            raise _unavailable(path, exc) from exc
+
+
+def _fold(note_id: str, revisions: list[FeedRevisionBody], path: str) -> NoteProposals:
+    """판의 불변식과 같은 판의 일치는 우리 타입이 만들 때 봅니다. 어긋나면 읽지 못한 것입니다."""
+    try:
+        return NoteProposals.from_revisions(
+            note_id, ((each.proposal_id, each.to_revision()) for each in revisions)
+        )
+    except ValueError as error:
+        raise _unavailable(path, error) from error
+
+
+def _unavailable(path: str, error: Exception) -> ContextUnavailableError:
+    """읽지 못한 자리를 로그에 남기고 도메인 예외로 좁힙니다.
+
+    예외 원문을 메시지에 넣지 않습니다. 검증 실패 문자열에는 전사 본문이 통째로 담겨서
+    일반 로그에 회의 녹취가 섞입니다. 원인은 `__cause__`로만. 채팅은 이 예외를 '못 읽음' 으로
+    접고 로그를 안 남겨서, 어긋난 자리는 여기서 남깁니다.
+    """
+    logger.warning(
+        "서버 컨텍스트를 읽지 못했습니다: path=%s error_type=%s %s",
+        path,
+        type(error).__name__,
+        failure_where(error),
+    )
+    return ContextUnavailableError(f"{path}: {type(error).__name__}")

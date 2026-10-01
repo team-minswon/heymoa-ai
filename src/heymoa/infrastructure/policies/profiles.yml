@@ -27,6 +27,9 @@ limits:
     scoped_transcript_chars: 6000 # 범위 회의록의 전사를 통째로 실을 상한. 넘으면 검색으로 닿는다
     index_summary_chars: 200 # context: index 에서 범위 회의록마다 싣는 요약 첫머리. 나머지는 notes_read
     index_item_chars: 80     # context: index 에서 승인 항목·할 일 내용을 자르는 길이. 전문은 project_knowledge_read 에 item
+    proposal_map_items: 40   # 명제 지도에 싣는 명제 수(범위 회의 합). 넘으면 실은 수/전체 수를 밝힌다
+    proposal_content_chars: 80 # 지도 한 줄의 명제 내용 길이. 전문과 이력은 proposal_open
+    proposal_window_lines: 3 # proposal_open 이 인용 발화 앞뒤로 여는 전사 줄 수
 
 # intent가 가리키는 묶음은 카탈로그에 실재해야 합니다. 없는 것을 적으면 기동이 막힙니다.
 # projects·cycles·pull_requests는 그 도구가 생길 때 한 줄씩 늘립니다.
@@ -82,9 +85,12 @@ profiles:
   chat:
     context: auto
     orchestrator: { model: openai/gpt-5.6-luna, effort: low, prompt: chat/scoped }
-    tools: [notes.read, transcripts.search, project.knowledge]
+    tools: [notes.read, transcripts.search, project.knowledge, proposal.open]
     providers: [linear, github]
     # 인용 실패(번호표에 없는 번호, 문턱을 주면 표식 없는 줄의 비율)가 난 답을 한 번 고쳐 쓰게 합니다.
     # 켜면 답을 다 쓸 때까지 모아 두었다 흘려 첫 글자가 늦습니다. 실험이
     # `chat.profiles.chat.repair.enabled: true` 로 켜고, 배포는 그 수치를 본 뒤 정합니다.
     repair: { enabled: false, timeout_seconds: 20, max_answer_chars: 4000 }
+    # 범위 회의의 명제 지도(번호·종류·상태·내용 첫 줄)를 턴 앞에 싣습니다. 회의마다 명제 변경 피드를
+    # 처음부터 읽습니다. 실험이 `chat.profiles.chat.proposal_map.enabled: true` 로 켭니다.
+    proposal_map: { enabled: false }

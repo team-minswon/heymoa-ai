@@ -33,6 +33,9 @@ _KNOWLEDGE_MISSING = {
 
 Handler = Callable[[httpx.Request], httpx.Response]
 
+_DEFAULT_LIMIT = 100
+"""명제 피드와 전사 조회의 계약 기본 건수입니다."""
+
 
 class UnexpectedRequestError(AssertionError):
     """대역이 모르는 요청입니다.
@@ -69,7 +72,7 @@ class ServedRequest:
 def context_transport(
     case: ChatCase, requests: list[ServedRequest], *, line_interval_ms: int
 ) -> httpx.MockTransport:
-    """heymoa-server 대역. 노트 컨텍스트·워크스페이스 목록·승인 지식 조회를 케이스대로 돌려줍니다.
+    """heymoa-server 대역. 노트 컨텍스트·워크스페이스 목록·승인 지식·명제 피드·전사 구간 조회를 케이스대로 돌려줍니다.
 
     **여기서 근거를 기록하지 않습니다.** 모델이 실제로 받은 것은 `EvidenceCallback`이 잡습니다 —
     이 자리에서 잡으려면 도구·컨텍스트 조립이 하는 변환(목록 포맷·전사 자르기)을 손으로
@@ -93,11 +96,18 @@ def context_transport(
             requested[key] += 1
             knowledge = _KnowledgeRequest(project, suffix, request.url.params)
             return _knowledge_response(case, knowledge, requested[key])
-        if not (path.startswith("/internal/v1/notes/") and path.endswith("/context")):
+        if not path.startswith("/internal/v1/notes/"):
+            raise UnexpectedRequestError(f"대역이 모르는 서버 요청입니다: {request.url.path}")
+        note_id, suffix = path.split("/")[-2:]
+        if suffix == "proposal-changes":
+            return _proposal_changes_response(case, note_id, request.url.params)
+        if suffix == "transcript":
+            return _transcript_response(case, note_id, request.url.params, line_interval_ms)
+        if suffix != "context":
             raise UnexpectedRequestError(f"대역이 모르는 서버 요청입니다: {request.url.path}")
         # `/notes/{id}/context` — path의 note_id를 봅니다. workspace에서 모델이 검색 결과의
         # 노트를 `notes.read`로 확인할 때, 요청한 노트를 돌려줘야 실제 서비스와 같습니다.
-        return _note_context_response(case, path.split("/")[-2], line_interval_ms)
+        return _note_context_response(case, note_id, line_interval_ms)
 
     return httpx.MockTransport(_record_requests(handler, requests))
 
@@ -117,6 +127,40 @@ def _note_context_response(case: ChatCase, note_id: str, line_interval_ms: int) 
             "transcript": transcript,
             "analysis": note.get("analysis"),
         }
+    )
+
+
+def _proposal_changes_response(
+    case: ChatCase, note_id: str, params: httpx.QueryParams
+) -> httpx.Response:
+    """케이스가 적은 변경을 서버처럼 커서 뒤부터 `limit` 만큼 줍니다. 모르는 커서면 처음부터입니다."""
+    changes = case.proposal_changes.get(note_id, [])
+    cursors = [str(each.get("cursor")) for each in changes]
+    since = params.get("since")
+    start = cursors.index(since) + 1 if since in cursors else 0
+    limit = int(params.get("limit", _DEFAULT_LIMIT))
+    return _success_response({"changes": changes[start : start + limit]})
+
+
+def _transcript_response(
+    case: ChatCase, note_id: str, params: httpx.QueryParams, line_interval_ms: int
+) -> httpx.Response:
+    """노트 전사를 sequence(줄 번호, 1부터)로 잘라 줍니다. 시각은 노트 컨텍스트와 같은 간격입니다."""
+    note = case.note_bodies.get(note_id, case.note or {})
+    lines: list[str] = note.get("transcript", [])
+    after = int(params.get("after", 0))
+    limit = int(params.get("limit", _DEFAULT_LIMIT))
+    segments = [
+        {
+            "sequence": at + 1,
+            "text": lines[at],
+            "startedAtMs": at * line_interval_ms,
+            "speakerLabel": None,
+        }
+        for at in range(after, min(after + limit, len(lines)))
+    ]
+    return _success_response(
+        {"segments": segments, "meetingEnded": True, "boundarySequence": len(lines)}
     )
 
 

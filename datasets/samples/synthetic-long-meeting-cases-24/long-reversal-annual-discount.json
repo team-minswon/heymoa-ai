@@ -362,6 +362,178 @@
       "startMs": 7410000
     }
   ],
+  "proposal_changes": {
+    "0000006400701": [
+      {
+        "cursor": "1",
+        "operation": "CREATE",
+        "proposalId": "0000065070101",
+        "revisions": [
+          {
+            "proposalId": "0000065070101",
+            "revision": 1,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "연간 요금제 할인은 15%로 한다",
+            "createdSequence": 46,
+            "citations": [
+              {
+                "segmentId": "0006607010046",
+                "sequence": 46,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "2",
+        "operation": "CREATE",
+        "proposalId": "0000065070102",
+        "revisions": [
+          {
+            "proposalId": "0000065070102",
+            "revision": 1,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "근데 요금 안내 메일 시안은 v2가 제일 나아 보여요. 해지 방어 부분은 저도 정확히 기억이 안 나서 확인이 필요해요. 어떻게 생각하세요?",
+            "createdSequence": 135,
+            "citations": [
+              {
+                "segmentId": "0006607010135",
+                "sequence": 135,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "3",
+        "operation": "CREATE",
+        "proposalId": "0000065070103",
+        "revisions": [
+          {
+            "proposalId": "0000065070103",
+            "revision": 1,
+            "kind": "ACTION_ITEM",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "아 네, 경쟁사 비교 건으로 고객 쪽 연락이 몇 번 왔었어요. 다들 괜찮으시죠?",
+            "createdSequence": 152,
+            "citations": [
+              {
+                "segmentId": "0006607010152",
+                "sequence": 152,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "4",
+        "operation": "CREATE",
+        "proposalId": "0000065070104",
+        "revisions": [
+          {
+            "proposalId": "0000065070104",
+            "revision": 1,
+            "kind": "ISSUE",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "그건 그렇고 결제 통화 얘기는 저번 회의록에도 남아 있을 거예요. 경쟁사 비교를 지금 손대면 가격 실험까지 같이 흔들릴 수 있어요. 나중에 다시 얘기해요.",
+            "createdSequence": 163,
+            "citations": [
+              {
+                "segmentId": "0006607010163",
+                "sequence": 163,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "5",
+        "operation": "AMEND",
+        "proposalId": "0000065070101",
+        "revisions": [
+          {
+            "proposalId": "0000065070101",
+            "revision": 2,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "연간 요금제 할인은 마진 때문에 10%로 줄인다",
+            "createdSequence": 46,
+            "citations": [
+              {
+                "segmentId": "0006607010247",
+                "sequence": 247,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "6",
+        "operation": "CREATE",
+        "proposalId": "0000065070105",
+        "revisions": [
+          {
+            "proposalId": "0000065070105",
+            "revision": 1,
+            "kind": "STATUS_REPORT",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "그러니까 해지 방어는 사용자 입장에서 한 번 더 생각해 보면 좋겠어요. 다들 괜찮으시죠?",
+            "createdSequence": 309,
+            "citations": [
+              {
+                "segmentId": "0006607010309",
+                "sequence": 309,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      }
+    ]
+  },
   "turns": [
     {
       "user": "연간 요금제 할인율 결론이 뭐예요?",

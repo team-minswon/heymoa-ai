@@ -62,7 +62,7 @@ class ToolCards:
             if call_id in self._started or self._skips(str(call["name"])):
                 continue
             self._started.add(call_id)
-            label = self._catalog.summarize_call(call["name"], call["args"])
+            label = self._catalog.summarize_call(call["name"], call["args"], self._references)
             if label:
                 self._labels[call_id] = label
             yield ToolStarted(

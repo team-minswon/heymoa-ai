@@ -233,3 +233,56 @@ def test_이미_목록에_있는_회의록은_두_번_세우지_않는다() -> N
     notes = _send_get(case, "/internal/v1/workspaces/0WS/notes").json()["data"]["notes"]
 
     assert len(notes) == 1
+
+
+_NOTE = "0NOTE0000001"
+_CHANGES = [
+    {"cursor": "1", "operation": "CREATE", "revisions": [{"revision": 1}]},
+    {"cursor": "2", "operation": "AMEND", "revisions": [{"revision": 2}]},
+]
+
+
+def test_명제_피드는_케이스에_적은_변경을_돌려준다() -> None:
+    case = _case(proposal_changes={_NOTE: _CHANGES})
+
+    body = _send_get(case, f"/internal/v1/notes/{_NOTE}/proposal-changes").json()
+
+    assert [each["cursor"] for each in body["data"]["changes"]] == ["1", "2"]
+
+
+def test_명제_피드는_커서_뒤를_limit_만큼_준다() -> None:
+    case = _case(proposal_changes={_NOTE: _CHANGES})
+
+    body = _send_get(
+        case, f"/internal/v1/notes/{_NOTE}/proposal-changes", {"since": "1", "limit": 1}
+    ).json()
+
+    assert [each["cursor"] for each in body["data"]["changes"]] == ["2"]
+
+
+def test_명제를_안_적은_회의는_빈_피드다() -> None:
+    """실시간 lane 이 안 돈 회의와 같습니다."""
+    body = _send_get(_case(), f"/internal/v1/notes/{_NOTE}/proposal-changes").json()
+
+    assert body["data"]["changes"] == []
+
+
+def test_전사_구간은_노트_전사를_좌표로_자른다() -> None:
+    case = _case(note_bodies={_NOTE: {"transcript": ["하나", "둘", "셋", "넷"]}})
+
+    body = _send_get(
+        case, f"/internal/v1/notes/{_NOTE}/transcript", {"after": 1, "limit": 2}
+    ).json()
+
+    assert [(each["sequence"], each["text"]) for each in body["data"]["segments"]] == [
+        (2, "둘"),
+        (3, "셋"),
+    ]
+
+
+def test_전사_구간의_시각은_노트_컨텍스트와_같다() -> None:
+    case = _case(note_bodies={_NOTE: {"transcript": ["하나", "둘"]}})
+
+    body = _send_get(case, f"/internal/v1/notes/{_NOTE}/transcript", {"after": 1}).json()
+
+    assert body["data"]["segments"][0]["startedAtMs"] == 30000

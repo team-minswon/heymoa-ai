@@ -105,3 +105,24 @@ def test_합본_턴_수가_비교_실험_하한을_넘는다(pool: str) -> None:
     minimum = load_settings(DEFAULT_SETTINGS).experiment.minimum_samples
 
     assert _turns(_SAMPLES / pool) >= minimum
+
+
+_LONG = _SAMPLES / "synthetic-long-meeting-cases-24"
+
+
+def _citations(path: Path) -> list[tuple[str, int, str]]:
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    return [
+        (note_id, citation["sequence"], revision["content"])
+        for note_id, rows in raw.get("proposal_changes", {}).items()
+        for row in rows
+        for revision in row["revisions"]
+        for citation in revision["citations"]
+        if len(raw["note_bodies"][note_id]["transcript"]) < citation["sequence"]
+    ]
+
+
+@pytest.mark.parametrize("path", sorted(_LONG.glob("long-*.json")), ids=lambda p: p.stem)
+def test_명제_인용은_그_회의_전사_안을_가리킨다(path: Path) -> None:
+    """인용 sequence 가 전사 밖이면 `proposal_open` 이 빈 구간을 엽니다."""
+    assert _citations(path) == []

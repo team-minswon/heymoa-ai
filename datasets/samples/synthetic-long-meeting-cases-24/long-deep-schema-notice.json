@@ -528,6 +528,150 @@
       "startMs": 12360000
     }
   ],
+  "proposal_changes": {
+    "0000006400201": [
+      {
+        "cursor": "1",
+        "operation": "CREATE",
+        "proposalId": "0000065020102",
+        "revisions": [
+          {
+            "proposalId": "0000065020102",
+            "revision": 1,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "아 네, 백필 작업 이야기는 다음 안건이랑도 연결돼요. 어떻게 생각하세요?",
+            "createdSequence": 195,
+            "citations": [
+              {
+                "segmentId": "0006602010195",
+                "sequence": 195,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "2",
+        "operation": "CREATE",
+        "proposalId": "0000065020103",
+        "revisions": [
+          {
+            "proposalId": "0000065020103",
+            "revision": 1,
+            "kind": "ACTION_ITEM",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "제 생각엔 이관 순서 관련해서 법무 쪽 확인이 필요할 수도 있어요.",
+            "createdSequence": 226,
+            "citations": [
+              {
+                "segmentId": "0006602010226",
+                "sequence": 226,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "3",
+        "operation": "CREATE",
+        "proposalId": "0000065020104",
+        "revisions": [
+          {
+            "proposalId": "0000065020104",
+            "revision": 1,
+            "kind": "ISSUE",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "솔직히 권한 분리 건은 민형 님 의견을 한 번 더 듣고 정하면 좋겠어요.",
+            "createdSequence": 246,
+            "citations": [
+              {
+                "segmentId": "0006602010246",
+                "sequence": 246,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "4",
+        "operation": "CREATE",
+        "proposalId": "0000065020105",
+        "revisions": [
+          {
+            "proposalId": "0000065020105",
+            "revision": 1,
+            "kind": "STATUS_REPORT",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "권한 분리에서 걸리는 부분이 뭔지부터 짚고 넘어가죠. 이건 제 의견이고요.",
+            "createdSequence": 288,
+            "citations": [
+              {
+                "segmentId": "0006602010288",
+                "sequence": 288,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "5",
+        "operation": "CREATE",
+        "proposalId": "0000065020101",
+        "revisions": [
+          {
+            "proposalId": "0000065020101",
+            "revision": 1,
+            "kind": "ACTION_ITEM",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "은지: 스키마 변경 공지를 금요일까지 사내 게시판에 올린다",
+            "createdSequence": 412,
+            "citations": [
+              {
+                "segmentId": "0006602010412",
+                "sequence": 412,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      }
+    ]
+  },
   "turns": [
     {
       "user": "이관 회의에서 스키마 변경 공지는 누가 언제까지 올리기로 했나요?",

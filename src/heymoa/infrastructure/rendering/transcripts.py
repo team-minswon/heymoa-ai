@@ -7,7 +7,7 @@ from heymoa.application.interfaces.transcript_search import RetrievedHit
 from heymoa.application.services.chat_references import ChatReferences
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 
-__all__ = ["NOTHING_FOUND", "Rendered", "hits", "markdown"]
+__all__ = ["NOTHING_FOUND", "Rendered", "hits", "markdown", "stamp"]
 
 NOTHING_FOUND = (
     "검색이 찾은 대목이 없습니다. 검색 0건은 회의록이 없다는 뜻이 아닙니다. 목록에 그 회의록이 있으면 notes_read로 "
@@ -23,7 +23,7 @@ def hits(found: list[RetrievedHit], references: ChatReferences) -> str:
     """
     return "\n".join(
         f"- [{references.notes.label_of(retrieved.hit.note_id)}] "
-        f"[{_stamp(retrieved.hit.start_ms)}] {_one_line(retrieved.hit.text)}"
+        f"[{stamp(retrieved.hit.start_ms)}] {_one_line(retrieved.hit.text)}"
         for retrieved in found
     )
 
@@ -32,7 +32,8 @@ def _one_line(text: str) -> str:
     return " ".join(text.split())
 
 
-def _stamp(start_ms: int) -> str:
+def stamp(start_ms: int) -> str:
+    """전사 시각을 `분:초` 로 씁니다. 검색 결과와 명제의 인용 구간이 같은 표기를 씁니다."""
     minutes, seconds = divmod(start_ms // 1000, 60)
     return f"{minutes:02d}:{seconds:02d}"
 

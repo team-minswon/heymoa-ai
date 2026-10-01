@@ -10,7 +10,15 @@
 
 from typing import Any
 
-from scripts.long_meeting_vocab import Case, Meeting, Plant, Project, summary_text
+from scripts.long_meeting_vocab import (
+    Case,
+    Meeting,
+    Plant,
+    Project,
+    Proposal,
+    Revision,
+    summary_text,
+)
 
 __all__ = ["CASES"]
 
@@ -75,6 +83,17 @@ CASES: tuple[Case, ...] = (
         meetings=(
             Meeting(
                 note_id=_note(1, 1),
+                proposals=(
+                    Proposal(
+                        "DECISION",
+                        (
+                            Revision(
+                                "결제 실패율이 3.5%를 넘으면 자동 롤백을 건다",
+                                "도윤: 오늘 결론 하나만 확실히 하죠. 결제 실패율이 3.5%를 넘으면 자동 롤백을 거는 걸로요.",
+                            ),
+                        ),
+                    ),
+                ),
                 title="Payguard 결제 장애 회고",
                 topic="incident",
                 chars=24000,
@@ -116,6 +135,17 @@ CASES: tuple[Case, ...] = (
         meetings=(
             Meeting(
                 note_id=_note(2, 1),
+                proposals=(
+                    Proposal(
+                        "ACTION_ITEM",
+                        (
+                            Revision(
+                                "은지: 스키마 변경 공지를 금요일까지 사내 게시판에 올린다",
+                                "은지: 스키마 변경 공지는 제가 금요일까지 사내 게시판에 올릴게요.",
+                            ),
+                        ),
+                    ),
+                ),
                 title="데이터 파이프라인 이관 회의",
                 topic="migration",
                 chars=30000,
@@ -158,6 +188,26 @@ CASES: tuple[Case, ...] = (
         meetings=(
             Meeting(
                 note_id=_note(3, 1),
+                proposals=(
+                    Proposal(
+                        "DECISION",
+                        (
+                            Revision(
+                                "평일 문의는 영업시간 기준 4시간 안에 첫 응답한다",
+                                "하나: 평일 문의는 영업시간 기준으로 첫 응답을 4시간 안에 하는 걸 목표로 잡읍시다.",
+                            ),
+                        ),
+                    ),
+                    Proposal(
+                        "DECISION",
+                        (
+                            Revision(
+                                "주말 문의는 월요일 오전 10시까지 첫 응답한다",
+                                "서연: 주말에 들어온 문의는 월요일 오전 10시까지 첫 응답하는 걸로 정리하죠.",
+                            ),
+                        ),
+                    ),
+                ),
                 title="고객지원 개선 워크숍",
                 topic="support",
                 chars=16500,
@@ -207,6 +257,26 @@ CASES: tuple[Case, ...] = (
         meetings=(
             Meeting(
                 note_id=_note(4, 1),
+                proposals=(
+                    Proposal(
+                        "ISSUE",
+                        (
+                            Revision(
+                                "감사 지적 중 가장 급한 것은 퇴사자 계정이 열흘 넘게 살아 있던 것",
+                                "민형: 이번 감사 지적 중에 제일 급한 건 퇴사자 계정이 열흘 넘게 살아 있던 거예요. 이것부터 막아야 합니다.",
+                            ),
+                        ),
+                    ),
+                    Proposal(
+                        "ACTION_ITEM",
+                        (
+                            Revision(
+                                "소라: 퇴사 처리 당일에 계정을 잠그는 절차를 만든다",
+                                "소라: 퇴사 처리 당일에 계정을 잠그는 절차를 바로 만들게요.",
+                            ),
+                        ),
+                    ),
+                ),
                 title="보안 감사 대응 회의",
                 topic="audit",
                 chars=20000,
@@ -252,6 +322,7 @@ CASES: tuple[Case, ...] = (
         meetings=(
             Meeting(
                 note_id=_note(5, 1),
+                proposals=(),
                 title="디자인 시스템 정리 회의",
                 topic="design",
                 chars=17000,
@@ -290,6 +361,31 @@ CASES: tuple[Case, ...] = (
         meetings=(
             Meeting(
                 note_id=_note(6, 1),
+                proposals=(
+                    Proposal(
+                        "DECISION",
+                        (
+                            Revision(
+                                "앱 스토어 제출은 11월 3일로 한다",
+                                "서연: 앱 스토어 제출은 11월 3일로 하겠습니다.",
+                            ),
+                            Revision(
+                                "앱 스토어 제출은 심사 일정을 감안해 11월 17일로 한다",
+                                "서연: 아까 말한 11월 3일은 취소할게요. 심사 일정까지 감안해서 제출은 11월 17일로 다시 잡겠습니다.",
+                                "AMEND",
+                            ),
+                        ),
+                    ),
+                    Proposal(
+                        "ACTION_ITEM",
+                        (
+                            Revision(
+                                "도윤: 스토어 스크린샷을 제출 전주까지 준비한다",
+                                "도윤: 그럼 스크린샷은 그 전주까지 준비할게요.",
+                            ),
+                        ),
+                    ),
+                ),
                 title="모바일 앱 출시 준비 회의",
                 topic="launch",
                 chars=38000,
@@ -342,6 +438,22 @@ CASES: tuple[Case, ...] = (
         meetings=(
             Meeting(
                 note_id=_note(7, 1),
+                proposals=(
+                    Proposal(
+                        "DECISION",
+                        (
+                            Revision(
+                                "연간 요금제 할인은 15%로 한다",
+                                "지원: 연간 요금제 할인은 15%로 갑시다.",
+                            ),
+                            Revision(
+                                "연간 요금제 할인은 마진 때문에 10%로 줄인다",
+                                "은지: 15%로는 마진이 안 남아요. 연간 할인은 10%로 줄이는 걸로 정리하겠습니다.",
+                                "AMEND",
+                            ),
+                        ),
+                    ),
+                ),
                 title="Orbit 가격 정책 회의",
                 topic="pricing",
                 chars=18000,
@@ -395,6 +507,22 @@ CASES: tuple[Case, ...] = (
         meetings=(
             Meeting(
                 note_id=_note(8, 1),
+                proposals=(
+                    Proposal(
+                        "ACTION_ITEM",
+                        (
+                            Revision(
+                                "도윤: 정산 대사 스크립트를 맡는다",
+                                "민형: 정산 대사 스크립트는 도윤 님이 맡아 주세요.",
+                            ),
+                            Revision(
+                                "하나: 정산 대사 스크립트를 맡는다(도윤에게서 넘겨받음)",
+                                "도윤: 제가 이번 주부터 장애 대응에 묶여서요, 대사 스크립트는 하나 님께 넘기겠습니다.",
+                                "AMEND",
+                            ),
+                        ),
+                    ),
+                ),
                 title="Payguard 정산 개편 회의",
                 topic="settlement",
                 chars=28000,
@@ -445,6 +573,31 @@ CASES: tuple[Case, ...] = (
         meetings=(
             Meeting(
                 note_id=_note(9, 1),
+                proposals=(
+                    Proposal(
+                        "DECISION",
+                        (
+                            Revision(
+                                "4분기 1순위는 위젯 기능이다",
+                                "지원: 4분기 1순위는 위젯 기능으로 두죠.",
+                            ),
+                            Revision(
+                                "4분기 1순위는 위젯 기능이다",
+                                "지원: 아무래도 위젯은 내리고, 오프라인 모드를 1순위로 올리겠습니다.",
+                                "RETRACT",
+                            ),
+                        ),
+                    ),
+                    Proposal(
+                        "DECISION",
+                        (
+                            Revision(
+                                "4분기 1순위는 오프라인 모드다",
+                                "지원: 아무래도 위젯은 내리고, 오프라인 모드를 1순위로 올리겠습니다.",
+                            ),
+                        ),
+                    ),
+                ),
                 title="Orbit 4분기 로드맵 워크숍",
                 topic="roadmap",
                 chars=32000,
@@ -497,6 +650,17 @@ CASES: tuple[Case, ...] = (
         meetings=(
             Meeting(
                 note_id=_note(10, 1),
+                proposals=(
+                    Proposal(
+                        "DECISION",
+                        (
+                            Revision(
+                                "무료 체험은 14일로 한다",
+                                "지원: 무료 체험은 14일로 가는 걸로 하죠.",
+                            ),
+                        ),
+                    ),
+                ),
                 title="Orbit 가격 정책 회의",
                 topic="pricing",
                 chars=18000,
@@ -518,6 +682,17 @@ CASES: tuple[Case, ...] = (
             ),
             Meeting(
                 note_id=_note(10, 2),
+                proposals=(
+                    Proposal(
+                        "ISSUE",
+                        (
+                            Revision(
+                                "결제 화면에서 체험 기간을 7일로 안내할지, 가격 정책 회의의 숫자와 다르다",
+                                "소라: 결제 화면에서는 체험 기간을 7일로 안내하자는 쪽으로 기울었어요.",
+                            ),
+                        ),
+                    ),
+                ),
                 title="Orbit 결제 화면 회의",
                 topic="checkout",
                 chars=21000,
@@ -585,6 +760,26 @@ CASES: tuple[Case, ...] = (
             ),
             Meeting(
                 note_id=_note(11, 3),
+                proposals=(
+                    Proposal(
+                        "DECISION",
+                        (
+                            Revision(
+                                "연말 배포 동결은 12월 20일부터 시작한다",
+                                "민형: 그리고 연말 배포 동결은 12월 20일부터 시작합니다.",
+                            ),
+                        ),
+                    ),
+                    Proposal(
+                        "ACTION_ITEM",
+                        (
+                            Revision(
+                                "민형: 동결 기간의 긴급 수정을 승인한다",
+                                "민형: 긴급 건은 제가 승인하겠습니다.",
+                            ),
+                        ),
+                    ),
+                ),
                 title="주간 배포 점검",
                 topic="incident",
                 chars=0,
@@ -615,6 +810,17 @@ CASES: tuple[Case, ...] = (
         meetings=(
             Meeting(
                 note_id=_note(12, 1),
+                proposals=(
+                    Proposal(
+                        "ACTION_ITEM",
+                        (
+                            Revision(
+                                "도윤: 결제 로그 마스킹을 이번 주 안에 끝낸다",
+                                "도윤: 결제 로그 마스킹은 제가 이번 주 안에 끝내겠습니다.",
+                            ),
+                        ),
+                    ),
+                ),
                 title="Payguard 결제 장애 회고",
                 topic="incident",
                 chars=16000,
@@ -630,6 +836,17 @@ CASES: tuple[Case, ...] = (
             ),
             Meeting(
                 note_id=_note(12, 2),
+                proposals=(
+                    Proposal(
+                        "ACTION_ITEM",
+                        (
+                            Revision(
+                                "도윤: 장애 알림 채널을 정리한다",
+                                "도윤: 장애 알림 채널 정리는 제가 맡을게요.",
+                            ),
+                        ),
+                    ),
+                ),
                 title="Orbit 결제 화면 회의",
                 topic="checkout",
                 chars=16500,
@@ -643,6 +860,26 @@ CASES: tuple[Case, ...] = (
             ),
             Meeting(
                 note_id=_note(12, 3),
+                proposals=(
+                    Proposal(
+                        "ACTION_ITEM",
+                        (
+                            Revision(
+                                "도윤: 상담 화면 권한을 정리한다",
+                                "도윤: 그럼 상담 화면 권한 정리도 제가 같이 볼게요.",
+                            ),
+                        ),
+                    ),
+                    Proposal(
+                        "ACTION_ITEM",
+                        (
+                            Revision(
+                                "소라: 환불 안내 문구를 수정한다",
+                                "소라: 환불 안내 문구 수정은 제가 할게요.",
+                            ),
+                        ),
+                    ),
+                ),
                 title="고객지원 개선 워크숍",
                 topic="support",
                 chars=15500,
@@ -732,6 +969,17 @@ CASES: tuple[Case, ...] = (
         meetings=(
             Meeting(
                 note_id=_note(14, 1),
+                proposals=(
+                    Proposal(
+                        "DECISION",
+                        (
+                            Revision(
+                                "환불은 결제 후 30일까지 받는다",
+                                "은지: 환불은 결제 후 30일까지 받는 걸로 확정하겠습니다.",
+                            ),
+                        ),
+                    ),
+                ),
                 title="환불 정책 1차 회의",
                 topic="refund",
                 chars=16000,
@@ -753,6 +1001,17 @@ CASES: tuple[Case, ...] = (
             ),
             Meeting(
                 note_id=_note(14, 2),
+                proposals=(
+                    Proposal(
+                        "DECISION",
+                        (
+                            Revision(
+                                "환불 가능 기간은 결제 후 10일로 최종 확정한다(지난 회의의 30일 철회)",
+                                "은지: 지난 회의에서 정한 30일은 철회하겠습니다. 환불 가능 기간은 결제 후 10일로 최종 확정합니다.",
+                            ),
+                        ),
+                    ),
+                ),
                 title="환불 정책 2차 회의",
                 topic="refund",
                 chars=19000,

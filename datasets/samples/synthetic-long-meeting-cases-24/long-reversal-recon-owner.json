@@ -520,6 +520,178 @@
       "startMs": 10530000
     }
   ],
+  "proposal_changes": {
+    "0000006400801": [
+      {
+        "cursor": "1",
+        "operation": "CREATE",
+        "proposalId": "0000065080101",
+        "revisions": [
+          {
+            "proposalId": "0000065080101",
+            "revision": 1,
+            "kind": "ACTION_ITEM",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "도윤: 정산 대사 스크립트를 맡는다",
+            "createdSequence": 93,
+            "citations": [
+              {
+                "segmentId": "0006608010093",
+                "sequence": 93,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "2",
+        "operation": "CREATE",
+        "proposalId": "0000065080102",
+        "revisions": [
+          {
+            "proposalId": "0000065080102",
+            "revision": 1,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "그러니까 가맹점 리포트 문서는 아직 초안이라 다들 한 번씩 봐 주시면 좋겠어요. 예외 거래 관련 티켓이 이번 주에만 12건 들어왔어요. 일단 그 정도로 보죠.",
+            "createdSequence": 161,
+            "citations": [
+              {
+                "segmentId": "0006608010161",
+                "sequence": 161,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "3",
+        "operation": "CREATE",
+        "proposalId": "0000065080103",
+        "revisions": [
+          {
+            "proposalId": "0000065080103",
+            "revision": 1,
+            "kind": "ACTION_ITEM",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "하나만 덧붙이면 입금 확인 건으로 고객 쪽 연락이 몇 번 왔었어요.",
+            "createdSequence": 255,
+            "citations": [
+              {
+                "segmentId": "0006608010255",
+                "sequence": 255,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "4",
+        "operation": "CREATE",
+        "proposalId": "0000065080104",
+        "revisions": [
+          {
+            "proposalId": "0000065080104",
+            "revision": 1,
+            "kind": "ISSUE",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "정산 문의 응대 관련 질문 더 있으신 분 계세요? 도윤 님이 가맹점 리포트 얘기를 먼저 꺼냈는데 저도 비슷하게 봤어요. 어떻게 생각하세요?",
+            "createdSequence": 319,
+            "citations": [
+              {
+                "segmentId": "0006608010319",
+                "sequence": 319,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "5",
+        "operation": "AMEND",
+        "proposalId": "0000065080101",
+        "revisions": [
+          {
+            "proposalId": "0000065080101",
+            "revision": 2,
+            "kind": "ACTION_ITEM",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "하나: 정산 대사 스크립트를 맡는다(도윤에게서 넘겨받음)",
+            "createdSequence": 93,
+            "citations": [
+              {
+                "segmentId": "0006608010351",
+                "sequence": 351,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "6",
+        "operation": "CREATE",
+        "proposalId": "0000065080105",
+        "revisions": [
+          {
+            "proposalId": "0000065080105",
+            "revision": 1,
+            "kind": "STATUS_REPORT",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "솔직히 외부 은행 연동은 팀마다 생각이 조금씩 달라서 맞춰 보는 중이에요.",
+            "createdSequence": 353,
+            "citations": [
+              {
+                "segmentId": "0006608010353",
+                "sequence": 353,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      }
+    ]
+  },
   "turns": [
     {
       "user": "정산 대사 스크립트 담당이 지금 누구로 돼 있는지 확인해 줄 수 있어요?",
