@@ -8,15 +8,17 @@ import pytest
 
 from benchmarks.cli import main
 from benchmarks.experiment.recording import ExperimentFolder
-from benchmarks.grading.grades import GradeLog, GradeRecord
+from benchmarks.grading.grades import GradeLog, GradeRecord, RuleCheckLog, RuleCheckRecord
 from benchmarks.report.comparison.alignment import ReportError
 from benchmarks.report.comparison.paired import (
     Better,
     case_grades,
     case_round_trips,
+    case_rule_rates,
     compare_judges,
     sign_test,
     turn_mcnemar,
+    turn_rule_mcnemar,
     turn_structure,
 )
 from benchmarks.settings import BenchmarkEnv
@@ -56,6 +58,54 @@ def _records(root: Path, name: str, turns: list[dict[str, Any]]) -> Path:
     row = {"condition": "c", "case_id": "a", "ok": True, "turns": turns}
     ExperimentFolder(folder).records.write_text(json.dumps(row) + "\n", encoding="utf-8")
     return folder
+
+
+def _ruled(
+    root: Path, name: str, verdicts: dict[str, tuple[str, ...]], rule: str = "recall"
+) -> Path:
+    """케이스마다 턴의 규칙 판정을 적은 폴더입니다."""
+    folder = root / name
+    folder.mkdir()
+    ExperimentFolder(folder).records.write_text("", encoding="utf-8")
+    log = RuleCheckLog(folder)
+    for case, turns in verdicts.items():
+        for index, verdict in enumerate(turns, 1):
+            log.append(RuleCheckRecord("c", case, rule, f"turn-{index}", verdict, "", False))
+    return folder
+
+
+def test_케이스_정답_회수율은_판정한_턴_가운데_회수한_비율의_회차_중앙값이다(
+    tmp_path: Path,
+) -> None:
+    runs = [
+        _ruled(tmp_path, "r1", {"a": ("satisfied", "violation")}),
+        _ruled(tmp_path, "r2", {"a": ("satisfied", "not_applied")}),
+        _ruled(tmp_path, "r3", {"a": ("violation", "violation")}),
+    ]
+    assert case_rule_rates(runs, "recall", "satisfied") == {"a": 0.5}
+
+
+def test_정답을_놓친_턴이_조건에서_사라지면_McNemar_가_센다(tmp_path: Path) -> None:
+    baseline = [_ruled(tmp_path, "b1", {"a": ("violation",), "b": ("satisfied",)})]
+    candidate = [_ruled(tmp_path, "c1", {"a": ("satisfied",), "b": ("satisfied",)})]
+    result = turn_rule_mcnemar(baseline, candidate, "recall")
+    assert (result.appeared, result.disappeared) == (0, 1)
+
+
+def test_규칙_McNemar_는_미적용_턴을_뺀다(tmp_path: Path) -> None:
+    baseline = [_ruled(tmp_path, "b1", {"a": ("not_applied",)})]
+    candidate = [_ruled(tmp_path, "c1", {"a": ("violation",)})]
+    assert turn_rule_mcnemar(baseline, candidate, "recall").appeared == 0
+
+
+def test_짝_비교_명령은_정답_회수를_등급보다_앞에_낸다(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    baseline = _ruled(tmp_path, "b1", {"a": ("violation",)})
+    candidate = _ruled(tmp_path, "c1", {"a": ("satisfied",)})
+    main(["paired", "--baseline", str(baseline), "--candidate", str(candidate)], env=_LOCAL)
+    out = capsys.readouterr().out
+    assert out.index("| 케이스 정답 회수율 | 1 | 0 |") < out.index("케이스 등급")
 
 
 def test_케이스_점수는_회차별_턴_평균의_중앙값이다(tmp_path: Path) -> None:

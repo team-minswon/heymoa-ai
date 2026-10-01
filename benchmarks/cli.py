@@ -11,7 +11,7 @@ from typing import Any
 
 import yaml
 
-from benchmarks.commands.grade import add_grade
+from benchmarks.commands.grade import add_grade, add_rules
 from benchmarks.commands.paired import add_judge_agreement, add_paired
 from benchmarks.commands.publish import add_publish
 from benchmarks.commands.report import add_report
@@ -63,6 +63,11 @@ def _build_parser() -> argparse.ArgumentParser:
 def _register_commands(commands: Any) -> None:
     add_run(commands.add_parser("run", help="실험 하나를 띄웁니다"))
     add_grade(commands.add_parser("grade", help="실행 폴더 하나를 판정자로 채점합니다. 과금됩니다"))
+    add_rules(
+        commands.add_parser(
+            "rules", help="실행 폴더의 규칙 층만 다시 판정합니다. 판정자를 부르지 않습니다"
+        )
+    )
     add_verify(
         commands.add_parser(
             "verify-judge", help="채점한 실행 폴더로 판정자를 검증합니다. 과금됩니다"

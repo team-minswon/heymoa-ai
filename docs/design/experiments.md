@@ -27,7 +27,7 @@
 | `workflow` | 케이스 | 부르는 것 | 한계 |
 |---|---|---|---|
 | `analysis` | 전사 세션 하나 | 이 트리에서 돌지 않습니다 | pro-34 병합으로 3섹션 분석기가 지워졌습니다. 기준 기록은 병합 전 커밋에서 뜨고, 여기서는 그 기록을 채점만 합니다. 띄우기 전 검사가 막고 보고서에 "실행 안 함"으로 나옵니다 |
-| `chat` | 케이스 JSON 하나(여러 턴) | `benchmarks.chat.run.run_case`(pytest 채팅 게이트와 같은 조립) | 검색은 대역입니다 |
+| `chat` | 케이스 JSON 하나(여러 턴) | `benchmarks.chat.run.run_case`(pytest 채팅 게이트와 같은 조립) | 검색은 대역입니다. 케이스 회의록 전사(와 심은 `search_hits`)에서 질의 낱말의 2·3글자 조각이 겹치는 줄을 점수순으로 줍니다. 순위는 pgvector 가 아니라 어휘 겹침입니다 |
 | `live` | 전사 세션 하나를 6줄씩 자른 배치 | 제품 실시간 분류기 | 배치의 변경을 메모리 원장(`benchmarks/live/ledger.py`)에 쌓아 다음 스냅숏에 싣습니다(`live.feed_proposals`). **원장은 서버 적용 규칙의 근사**라 기록 `ledger.approximate` 와 보고서 한계에 적습니다. 워터마크·재시도·apply 왕복은 없습니다 |
 | `meeting_relation` · `meeting_evaluation` · `meeting_summary` | 명제·발화를 굳힌 회의 JSON 하나(`benchmarks/meeting/cases.py`) | 제품 `MeetingGeneration` 이 요청 영역(관계 / 평가 / 관계+요약)을 운영 순서로 | 준비 확인은 늘 준비됨이고 프로젝트 대비 도착 항목이 비어 그 호출을 건너뜁니다. 회의 → 프로젝트 관계는 따로 재는 자리입니다 |
 | `summary_loss` | 전사 세션 하나 | 실시간 분류의 누적 명제를 `MeetingInput`으로 옮긴 뒤 제품 관계+요약 경로 | 병합 전 `analysis` 결과를 기준선으로 가리키는 비교만 받습니다. 누적 원장은 `live`와 같은 근사입니다 |
@@ -148,6 +148,7 @@ uv run python -m benchmarks grade <결과 폴더> --replay          # 녹음에�
 uv run python -m benchmarks grade <결과 폴더> --judge-source codex   # Codex 판정자. 과금 승인 없이 뜸
 uv run python -m benchmarks grade <결과 폴더> ... --grades-only                      # 주장 판정을 건너뛰고 등급만
 uv run python -m benchmarks grade <결과 폴더> ... --claims-sample 20 [--claims-seed 0]  # 주장 판정은 케이스 표본으로만
+uv run python -m benchmarks rules <결과 폴더>                   # 규칙 층만 다시 판정. 판정자를 안 부름
 uv run python -m benchmarks verify-judge <결과 폴더> --paid --max-usd 0.50 [--anchors <jsonl>]
 uv run python -m benchmarks report <기준선 폴더> <후보 폴더> [--notes <yaml>]
 uv run python -m benchmarks report <후보 폴더> [--results <결과 자리>]   # 후보 정의가 가리킨 기준선
@@ -169,6 +170,13 @@ uv run python -m benchmarks judge-agreement <판정자 A 폴더> <판정자 B �
 - **규칙 층**은 채점이 판정자를 세우기 전에 모든 케이스(실패 포함)에 자리의 규칙 층(`benchmarks/grading/seats.py`)을
   돌려 `rule-checks.jsonl` 에 판정마다 한 줄(`condition·case_id·rule·unit·verdict·reason·needs_judge`)을 씁니다. 모델을
   부르지 않아 `--replay` 에서도 다시 씁니다. 규칙 층이 줄 하나를 못 읽으면 그 줄만 미적용이고, `needs_judge` 인 판정은 통과로 세지 않습니다.
+  `rules` 는 이 규칙 층만 다시 돌려 `rule-checks.jsonl` 을 새로 쓰고 등급·주장 판정은 건드리지 않습니다 — 규칙을 더한 뒤
+  이미 채점한 폴더에 과금 없이 반영하는 길입니다.
+- **채팅의 주 지표는 정답 회수율·거짓 부재율**입니다(`benchmarks/chat/answers.py`). 등급은 근거에 충실한 「없습니다」에도
+  높게 줘서, 긴 회의 스모크(v3) 26턴 중 14턴이 정답을 놓쳤는데 등급 평균이 4.81 이었습니다. 규칙 층이 턴마다
+  `recall`(`must_mention` 그룹마다 하나 — 그룹 안 OR·그룹 사이 AND — 와 금지어·금지 정규식 없음),
+  `false_absence`(정답을 놓친 채 부재 표현), `false_presence`(`signals_unknown` 턴에서 부재를 말하지 않음)를 남기고,
+  보고서는 이 셋을 등급보다 앞에 둡니다. 등급 평균은 채팅에서 보조 지표입니다. 기대가 없는 턴은 분모에서 빠지고, 실패한 턴은 결측입니다.
 - **주장 판정**은 등급 판정 뒤 같은 계측·녹음·상한으로 설정의 `claim_judge` 를 불러 `claims.jsonl` 에 과제 호출마다 한 줄
   (`condition·case_id·unit_id·task·role·claim_id·claim·outcome·reason·output·raw·cited·recovered_by_proposal`)을
   씁니다. 판정자를 부르지
@@ -202,8 +210,9 @@ uv run python -m benchmarks judge-agreement <판정자 A 폴더> <판정자 B �
   `anchors.jsonl` 에 남깁니다(이유는 모델 초안 표시). 판정자는 앵커를 만드는 데 들어가지 않고, 두 주석 모델의 단가가 없으면 뜨지 않습니다(exit 2).
   두 주석의 일치(exact·±1·이차 가중 κ·결측률)는 `verification.json` 의 `agreement` 에, 사람이 볼 단위(갈린 것·1·5 경계·불확실 표시·주입을 못 잡은 단위, `review_queue.max_items` 까지)는 `review-queue.jsonl` 에 씁니다. 채점한 판정자와 다른 모델로는 검증하지 않고, 요약이 없거나 판정자를 알 수 없는 폴더도 검증하지 않습니다(exit 2). 다시 채점하면 됩니다. 다시 검증하면 앞 결과를 먼저 지우고, 어떻게 끝나든 이번 결과를 남깁니다(멈추거나 중단된 검증은 미검증).
 - **gate** 는 판정자가 참·거짓·해당 없음 중 하나를 냅니다. 보고서는 해당 없음을 분모에서 빼고 결측과 따로 셉니다.
-- **짝 비교**(`paired`)는 기준선·조건 회차 폴더 여럿의 케이스 등급(턴 평균의 회차 중앙값)과 턴당 도구 왕복을 양측 정확 부호 검정으로,
-  gate 를 턴 McNemar(불일치 10 쌍 미만은 방향만)로 맞대고(조건 우세는 지표의 좋은 방향 기준입니다 — 등급은 높을수록, 왕복은 적을수록), 폴더마다 턴당 왕복·거절·서버 조회·리트리버(`transcripts.search`) 호출을 냅니다.
+- **짝 비교**(`paired`)는 기준선·조건 회차 폴더 여럿의 케이스 정답 회수율·거짓 부재율(규칙 층 턴 판정 비율의 회차 중앙값)을 앞에,
+  케이스 등급(보조)과 턴당 도구 왕복을 뒤에 두고 양측 정확 부호 검정으로, 정답 놓침·거짓 부재·gate 를 턴 McNemar(불일치 10 쌍 미만은 방향만)로
+  맞대고(조건 우세는 지표의 좋은 방향 기준입니다 — 회수율·등급은 높을수록, 거짓 부재·왕복은 적을수록), 폴더마다 턴당 왕복·거절·서버 조회·리트리버(`transcripts.search`) 호출을 냅니다.
   조건이 둘 이상인 폴더는 거절합니다(exit 2).
 - **보고서**는 결과 폴더 둘만 읽고 모델을 안 부릅니다. 같은 입력이면 같은 보고서입니다. 재생과
   게이트웨이 실행을 섞으면 거절하고, 표본 하한 아래는 구간을 적용하지 않으며(상대 구간은 기준선도 하한을 넘어야 합니다), 주의 구간에 원인이
@@ -379,6 +388,7 @@ store 색인의 `content_sha` 는 변환 전 원천(AMI XML·ontology 행·회�
 | `sample_split` | `name`(색인 `split` 열의 분할 이름)·`cases_sha`(돈 케이스 식별자 목록의 sha256)·`reason`. 분할 열이 없거나 여러 분할에 걸치면 `name` 이 `null` 이고 이유가 있다 |
 | `prompt_hashes`·`prompt_sources` | 조건별 주입 프롬프트 지문과 원천(위 「조건별 프롬프트」) |
 | `served` | 제품 호출 응답이 밝힌 실제 모델·provider. 요청한 값은 `call_sites` |
+| `search_double` | 채팅 전사 검색 대역의 방식(`benchmarks/chat/runtime/search.py` 의 `SEARCH_DOUBLE`). 비면 질의와 무관하게 케이스의 고정 `search_hits` 를 주던 옛 대역이다. 보고서는 이 칸이 다르면 선언 밖 차이로 표시한다 |
 | `cassette_keys` | 이 실행이 녹음·재생한 카세트 키(재생 못 한 키 제외). 결과 보관이 이 카세트만 올리고 받는다 |
 | `judge_mode`·`judge_served` | 마지막 채점이 판정자를 녹음(`record`)했나 녹음에서 재생(`replay`)했나, 판정자 응답이 밝힌 실제 모델·provider |
 | `claim_judge_model`·`claim_prompt_hashes` | 마지막 채점의 주장 판정자 모델과, 과제 프롬프트·무리별 관계 종류 설명(도메인 정의로 렌더한 것)의 sha256. `label` 은 파일이 아니라 그 실행의 lane 에서 렌더되는 템플릿(다른 lane 의 근거 범위 줄을 지운 것, `lane_prompt_texts`)으로 센다 — 한 lane 의 문장을 고쳐도 다른 lane 의 동결은 안 깨진다. 바뀌면 평가 버전이 다르다 |

@@ -123,6 +123,10 @@ class ExperimentRecord:
     """제품 호출의 응답이 밝힌 실제 모델·provider 입니다. `call_sites` 는 요청한 값이라, 게이트웨이가 다른 곳으로
     보냈으면 여기서 갈립니다. 조건을 가리지 않고 실험 전체에서 모읍니다."""
 
+    search_double: str = ""
+    """채팅 전사 검색 대역의 방식입니다(`benchmarks.chat.runtime.search.SEARCH_DOUBLE`). 비면 질의와 무관하게
+    케이스의 고정 결과를 주던 옛 대역이거나 채팅이 아닌 자리입니다. 다르면 두 결과의 검색이 다른 것을 줍니다."""
+
     correspondence: dict[str, str] = field(default_factory=dict)
     """조건마다 배포와 어떻게 다른지입니다. "동작 같음"이 아닌 조건의 결과를 제품 동작으로 읽지 않습니다."""
 

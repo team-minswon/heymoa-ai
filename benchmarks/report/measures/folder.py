@@ -20,6 +20,7 @@ from benchmarks.report.measures.claim_metrics import claim_measures
 from benchmarks.report.measures.latency import latency_measure
 from benchmarks.report.measures.measure import Measure, Measured
 from benchmarks.report.measures.quality import (
+    answer_measures,
     quality_measures,
     rule_measures,
     uncomputed_measures,
@@ -41,8 +42,10 @@ def measure_folder(folder: Path, datasets: Path) -> Measured:
     grades = GradeLog(folder).read()
     grading = directory.read_grading()
     workflow = experiment.workflow
+    rule_checks = RuleCheckLog(folder).read()
     measures = (
         *structure_measures(record, grading),
+        *(answer_measures(rule_checks) if workflow is Workflow.CHAT else ()),
         *quality_measures(grades, workflow),
         *uncomputed_measures(workflow, datasets, experiment.dataset),
         latency_measure(workflow, record.mode),
@@ -51,7 +54,7 @@ def measure_folder(folder: Path, datasets: Path) -> Measured:
             if workflow in (Workflow.LIVE, Workflow.SUMMARY_LOSS)
             else ()
         ),
-        *rule_measures(RuleCheckLog(folder).read()),
+        *rule_measures(rule_checks),
         *_claim_measures(directory, grading, workflow, experiment.dataset, datasets),
     )
     check = directory.read_verification()

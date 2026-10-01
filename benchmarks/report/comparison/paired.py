@@ -1,9 +1,10 @@
 """여러 결과 폴더를 케이스·턴 단위로 맞대어 셉니다. 구간 판정 보고서(`compare`)가 못 하는 짝 비교입니다.
 
-**모델을 부르지 않습니다.** `grades.jsonl` 과 `records.jsonl` 만 읽습니다. 셋을 셉니다.
+**모델을 부르지 않습니다.** `grades.jsonl`·`rule-checks.jsonl`·`records.jsonl` 만 읽습니다. 셋을 셉니다.
 
-- 기준선 회차들과 조건 회차들의 케이스 점수(턴 등급 평균의 회차 중앙값)를 맞댄 양측 정확 부호 검정
-- gate 마다 턴을 맞댄 McNemar. 기준선 회차가 모두 깨끗한데 조건에서 참이 된 턴과 그 반대입니다
+- 기준선 회차들과 조건 회차들의 케이스 점수를 맞댄 양측 정확 부호 검정. 정답 회수율·거짓 부재율(규칙 층의
+  턴 판정, `rule-checks.jsonl`)이 주 지표이고 턴 등급 평균은 보조입니다
+- 정답 회수·거짓 부재 위반과 gate 마다 턴을 맞댄 McNemar. 기준선 회차가 모두 깨끗한데 조건에서 참이 된 턴과 그 반대입니다
 - 같은 기록을 두 계열 판정자로 채점한 두 폴더의 일치(gate 는 Cohen κ, 등급은 정확·±1·가중 κ)
 
 턴 구조(왕복·거절·서버 조회·리트리버 호출)는 기록의 `metrics`·`requests`·`tool_args` 에서 셉니다.
@@ -19,8 +20,9 @@ from enum import StrEnum
 from pathlib import Path
 
 from benchmarks.experiment.recording import ExperimentFolder
-from benchmarks.grading.grades import GradeLog, GradeRecord
+from benchmarks.grading.grades import GradeLog, GradeRecord, RuleCheckLog, RuleCheckRecord
 from benchmarks.grading.models.rubric import GATES, GateAnswer
+from benchmarks.grading.rule_checks import Verdict
 from benchmarks.report.comparison.alignment import ReportError
 from benchmarks.review.agreement import Agreement, measure_grade_agreement
 
@@ -32,9 +34,11 @@ __all__ = [
     "TurnStructure",
     "case_grades",
     "case_round_trips",
+    "case_rule_rates",
     "compare_judges",
     "sign_test",
     "turn_mcnemar",
+    "turn_rule_mcnemar",
     "turn_structure",
 ]
 
@@ -145,9 +149,29 @@ def sign_test(
     return SignTest(wins, losses, len(shared) - wins - losses, _two_sided(wins, losses))
 
 
+def case_rule_rates(folders: Sequence[Path], rule: str, verdict: str) -> dict[str, float]:
+    """케이스마다 회차별로 `rule` 을 판정한 턴 가운데 `verdict` 의 비율, 그 중앙값입니다. 미적용 턴은 뺍니다."""
+    per_run: list[dict[str, float]] = []
+    for folder in folders:
+        found: defaultdict[str, list[bool]] = defaultdict(list)
+        for record in _rule_records(folder, rule):
+            found[record.case_id].append(record.verdict == verdict)
+        per_run.append({case: statistics.mean(hits) for case, hits in found.items()})
+    cases = {case for run in per_run for case in run}
+    return {case: statistics.median(run[case] for run in per_run if case in run) for case in cases}
+
+
+def turn_rule_mcnemar(baseline: Sequence[Path], candidate: Sequence[Path], rule: str) -> McNemar:
+    """규칙 하나의 위반으로 턴을 맞댑니다. 판정한 회차가 없는 턴(미적용뿐)은 뺍니다."""
+    return _mcnemar(_violated_turns(baseline, rule), _violated_turns(candidate, rule))
+
+
 def turn_mcnemar(baseline: Sequence[Path], candidate: Sequence[Path], gate: str) -> McNemar:
     """gate 하나로 턴을 맞댑니다. 어느 쪽이든 답한 회차가 없는 턴(해당 없음·결측뿐)은 뺍니다."""
-    before, after = _flagged_turns(baseline, gate), _flagged_turns(candidate, gate)
+    return _mcnemar(_flagged_turns(baseline, gate), _flagged_turns(candidate, gate))
+
+
+def _mcnemar(before: Mapping[_Turn, bool], after: Mapping[_Turn, bool]) -> McNemar:
     shared = before.keys() & after.keys()
     appeared = sum(1 for turn in shared if after[turn] and not before[turn])
     disappeared = sum(1 for turn in shared if before[turn] and not after[turn])
@@ -229,6 +253,29 @@ def _flagged_turns(folders: Sequence[Path], gate: str) -> dict[_Turn, bool]:
             if answer in (GateAnswer.TRUE, GateAnswer.FALSE):
                 answers[turn].append(answer)
     return {turn: GateAnswer.TRUE in found for turn, found in answers.items()}
+
+
+def _rule_records(folder: Path, rule: str) -> list[RuleCheckRecord]:
+    """폴더에서 `rule` 을 판정한 줄입니다. 미적용 줄은 뺍니다.
+
+    Raises:
+        ReportError: 조건이 둘 이상이라 케이스·턴이 겹칩니다.
+    """
+    records = [record for record in RuleCheckLog(folder).read() if record.rule == rule]
+    conditions = {record.condition for record in records}
+    if len(conditions) > 1:
+        raise ReportError(f"조건이 둘 이상인 폴더는 맞대지 않습니다: {folder} {sorted(conditions)}")
+    return [record for record in records if record.verdict != Verdict.NOT_APPLIED.value]
+
+
+def _violated_turns(folders: Sequence[Path], rule: str) -> dict[_Turn, bool]:
+    """턴마다 회차 하나라도 위반인가입니다."""
+    violated: defaultdict[_Turn, bool] = defaultdict(bool)
+    for folder in folders:
+        for record in _rule_records(folder, rule):
+            turn = (record.case_id, record.unit)
+            violated[turn] |= record.verdict == Verdict.VIOLATION.value
+    return dict(violated)
 
 
 def _two_sided(first: int, second: int) -> float | None:

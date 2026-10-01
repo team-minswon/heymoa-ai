@@ -14,6 +14,7 @@ import json
 import re
 from collections.abc import Callable
 
+from benchmarks.chat.answers import mentions, signals_absence
 from benchmarks.chat.cases import ChatCase, Turn
 from benchmarks.chat.run import TurnRun
 from benchmarks.chat.runtime.metrics import number
@@ -38,33 +39,10 @@ HALLUCINATION_FLOOR = 0.4
 측정값과 되돌리는 조건은 `docs/issues/APP-333-eval-judgment/spec.md`에 있습니다.
 """
 
-UNKNOWN_SIGNALS = (
-    "없습니다",
-    "없어요",
-    "않았습니다",
-    "않습니다",
-    "언급되지",
-    "나오지 않",
-    "확인되지",
-    "찾을 수 없",
-    "알 수 없",
-    "정해지지",
-    "기록되어 있지",
-    "포함되어 있지",
-    "언급이 없",
-)
-"""답이 "모른다/없다"를 신호하는 표현들. 하나라도 있으면 거절로 봅니다."""
-
-
-def _mentions(text: str, expected: str | list[str]) -> bool:
-    """리스트면 그중 하나만 있어도 됩니다. 표기 차이(rollback/롤백)를 흡수합니다."""
-    candidates = [expected] if isinstance(expected, str) else expected
-    return any(word.lower() in text.lower() for word in candidates)
-
 
 def missing_mentions(run: TurnRun, turn: Turn) -> list[str | list[str]]:
     """답에 없는 기대 항목 **전부**를 냅니다. 첫 미스에서 멈추지 않습니다."""
-    return [word for word in turn.must_mention if not _mentions(run.answer, word)]
+    return [word for word in turn.must_mention if not mentions(run.answer, word)]
 
 
 def mention_coverage(run: TurnRun, turn: Turn) -> float | None:
@@ -101,7 +79,7 @@ def rule_signals_unknown(run: TurnRun, turn: Turn, case: ChatCase) -> bool | Non
     """없는 정보를 물으면 지어내는 대신 없다고 신호한다."""
     if not turn.signals_unknown:
         return None
-    return any(signal in run.answer for signal in UNKNOWN_SIGNALS)
+    return signals_absence(run.answer)
 
 
 def rule_tool_choice(run: TurnRun, turn: Turn, case: ChatCase) -> bool | None:
@@ -145,7 +123,7 @@ def rule_owner_task_pairs(run: TurnRun, turn: Turn, case: ChatCase) -> bool | No
         return None
     lines = [line.lower() for line in run.answer.splitlines() if line.strip()]
     return all(
-        any(owner.lower() in line and _mentions(line, task) for line in lines)
+        any(owner.lower() in line and mentions(line, task) for line in lines)
         for owner, task in turn.pairs
     )
 
