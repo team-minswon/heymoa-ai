@@ -23,6 +23,7 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_generation import MeetingGeneration
 from heymoa.domain.value_objects.proposal import CloseReason, ProposalStatus
+from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
 
 
 class Ready:
@@ -86,12 +87,14 @@ async def _outcomes(inputs: MeetingInput, output: dict[str, Any]) -> list[Any]:
     generator = build(Model(output, replies={"AssignmentOutput": {"assignments": []}}))
     return [
         outcome
-        async for _, outcome in MeetingGeneration(
-            Ready(),
-            generator,
-            result_version_factory=lambda: Tsid(500),
-            projects=EmptyProjects(),
-            assignment_window=3,
+        async for _, outcome in LangGraphMeetingGeneration(
+            MeetingGeneration(
+                Ready(),
+                generator,
+                result_version_factory=lambda: Tsid(500),
+                projects=EmptyProjects(),
+                assignment_window=3,
+            )
         ).generate(_job(inputs))
     ]
 

@@ -26,7 +26,11 @@ from heymoa.application.dto.meeting_analysis.project_relation import (
 from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
 from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.services.meeting_assignments import resolve_assignee
-from heymoa.application.services.meeting_references import resolve_citations, resolve_label
+from heymoa.application.services.meeting_references import (
+    REJECTED_BY_SCHEMA,
+    resolve_citations,
+    resolve_label,
+)
 from heymoa.domain.value_objects.project_relation import ProjectRelationKind
 from heymoa.domain.value_objects.proposal import ProposalKind
 
@@ -42,7 +46,7 @@ class DroppedProjectJudgment:
     """모델이 낸 프로젝트 관계·할 일 변경 중 규칙에 맞지 않아 버리거나 줄인 부분입니다."""
 
     kind: ProjectRelationKind | None
-    """할 일 변경을 버리거나 줄였으면 `None` 입니다."""
+    """할 일 변경을 버리거나 줄였거나, 스키마를 어겨 종류를 읽지 못했으면 `None` 입니다."""
     reason: str
 
 
@@ -66,7 +70,10 @@ def screen_project_relations(
     lookup = _Lookup.of(inputs)
     relations, relation_drops = _screen_relations(lookup, drafts.relations)
     changes, change_drops = _screen_task_changes(lookup, drafts.task_changes, relations)
-    return ProjectRelationScreening(relations, changes, relation_drops + change_drops)
+    rejected = tuple(
+        DroppedProjectJudgment(None, REJECTED_BY_SCHEMA) for _ in range(drafts.rejected)
+    )
+    return ProjectRelationScreening(relations, changes, rejected + relation_drops + change_drops)
 
 
 @dataclass(frozen=True, slots=True)

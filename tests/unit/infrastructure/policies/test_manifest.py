@@ -115,9 +115,7 @@ def test_열린_시도의_회수_나이는_한_cycle_의_호출_마감을_다_�
     """cycle 보다 먼저 오래됐다고 보면 살아 있는 태스크의 시도를 남이 회수합니다."""
     lane = load_policies().lane
 
-    assert lane.attempt_stale_seconds > (
-        lane.model_timeout_seconds + lane.judge_timeout_seconds + lane.relation_timeout_seconds
-    )
+    assert lane.attempt_stale_seconds > lane.model_timeout_seconds + lane.judge_timeout_seconds
 
 
 def test_판정은_켜져_있다() -> None:

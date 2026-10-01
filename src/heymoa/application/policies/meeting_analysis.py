@@ -163,6 +163,9 @@ class MeetingAnalysisPolicy(BaseModel):
     project_candidates: ProjectCandidatePolicy
     assignment_window: int = Field(gt=0)
     """할 일 인용 발화 앞뒤로 함께 싣는 발화 수입니다. 한계선이고 담당·기한 골든 셋으로 조입니다."""
+    shared_input_first: bool
+    """같은 회의 입력을 나누는 호출(관계·평가)이 입력을 지시 앞에 둡니다. 두 호출이 앞부분 캐시를
+    나누려는 배치이고, 끄면 지시가 앞에 서는 예전 순서입니다. 캐시 적중을 재며 고르는 값입니다."""
 
     @model_validator(mode="after")
     def _require_lease_beyond_run(self) -> "MeetingAnalysisPolicy":
@@ -174,6 +177,23 @@ class MeetingAnalysisPolicy(BaseModel):
     def _require_unit_within_run(self) -> "MeetingAnalysisPolicy":
         if self.agenda_summary.unit_timeout_seconds >= self.run_timeout_seconds:
             raise ValueError("안건 요약의 단위 시간이 한 판 기한보다 짧아야 합니다")
+        return self
+
+    @model_validator(mode="after")
+    def _require_attempt_within_node(self) -> "MeetingAnalysisPolicy":
+        """시도 하나의 상한이 그 시도를 감싼 자리의 상한보다 짧아야 재시도가 설 자리가 있습니다.
+
+        같으면 첫 시도가 시간을 다 쓰는 순간 자리도 함께 끝나 재시도 예산이 말뿐입니다.
+        """
+        regions = (self.relations, self.assignments, self.project_relations, self.evaluation)
+        agendas = (self.agenda_segmentation, self.agenda_reading, self.decision_synthesis)
+        if any(
+            call.timeout_seconds >= self.run_timeout_seconds for call in (*regions, self.summary)
+        ):
+            raise ValueError("영역 호출 한 번의 시간이 한 판 기한보다 짧아야 합니다")
+        unit = self.agenda_summary.unit_timeout_seconds
+        if any(call.timeout_seconds >= unit for call in agendas):
+            raise ValueError("안건 요약 호출 한 번의 시간이 단위 시간보다 짧아야 합니다")
         return self
 
 

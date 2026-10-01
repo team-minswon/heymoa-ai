@@ -2,7 +2,7 @@ from collections.abc import AsyncGenerator, Sequence
 from typing import Protocol
 
 from heymoa.application.dto.meeting_analysis.agenda import AgendaSummary
-from heymoa.application.dto.meeting_analysis.assignment import AssignmentDraft, AssignmentInput
+from heymoa.application.dto.meeting_analysis.assignment import AssignmentDrafts, AssignmentInput
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob, MeetingAnalysisRequest
 from heymoa.application.dto.meeting_analysis.progress import AnalysisProgress
@@ -13,7 +13,7 @@ from heymoa.application.dto.meeting_analysis.project_relation import (
 from heymoa.application.dto.meeting_analysis.report import TargetCollectionReport
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
-    EvaluationResult,
+    EvaluationDrafts,
     MeetingRelation,
     RegionFailure,
     RegionResult,
@@ -73,14 +73,12 @@ class ProjectRelationGenerator(Protocol):
 class MeetingGenerator(ProjectRelationGenerator, Protocol):
     async def generate_region(
         self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
-    ) -> RelationDrafts | EvaluationResult:
-        """관계·평가 영역의 출력을 파싱합니다. 관계는 라벨 그대로의 초안이고 해석·선별은 호출자가 합니다.
+    ) -> RelationDrafts | EvaluationDrafts:
+        """관계·평가 영역의 출력을 파싱합니다. 둘 다 라벨 그대로의 초안이고 해석·선별은 호출자가 합니다.
         파싱·호출 실패와 취소는 전파합니다."""
         ...
 
-    async def generate_assignments(
-        self, inputs: AssignmentInput, run_id: Tsid
-    ) -> tuple[AssignmentDraft, ...]:
+    async def generate_assignments(self, inputs: AssignmentInput, run_id: Tsid) -> AssignmentDrafts:
         """할 일마다 담당·기한을 번호 그대로의 초안으로 받습니다. 해석·선별은 호출자가 합니다.
         파싱·호출 실패와 취소는 전파합니다."""
         ...

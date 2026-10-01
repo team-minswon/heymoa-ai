@@ -14,6 +14,7 @@ from heymoa.application.dto.meeting_analysis.assignment import (
     AssigneeDraft,
     Assignment,
     AssignmentDraft,
+    AssignmentDrafts,
 )
 from heymoa.application.dto.meeting_analysis.input import (
     MeetingInput,
@@ -58,7 +59,7 @@ def _draft(
 
 
 def _screen(meeting: MeetingInput, *drafts: AssignmentDraft) -> AssignmentScreening:
-    return screen_assignments(meeting, drafts)
+    return screen_assignments(meeting, AssignmentDrafts(drafts))
 
 
 def _undetermined(proposal: ProposalReference) -> Assignment:

@@ -45,7 +45,7 @@ def _limit(configured: int, live_share: int = LIVE_SHARE) -> int:
     lane = POLICIES.lane.model_copy(update={"max_concurrency": configured})
     database = POLICIES.database.model_copy(update={"live_share": live_share})
     engine = create_engine(settings.database.url, settings.database, database)
-    worker = live_dispatch(
+    worker, _ = live_dispatch(
         settings,
         dataclasses.replace(POLICIES, lane=lane, database=database),
         engine,
@@ -55,6 +55,7 @@ def _limit(configured: int, live_share: int = LIVE_SHARE) -> int:
         cast(Any, None),
         embeddings=cast(Any, None),
         judge_client=build_judge_client(settings, POLICIES),
+        tracing=list,
     )
     return int(cast(Any, worker)._service._limiter.total_tokens)
 
@@ -94,7 +95,7 @@ def test_열린_시도의_회수_나이는_정책에서_옵니다() -> None:
     )
     policies = dataclasses.replace(POLICIES, lane=lane)
     engine = create_engine(settings.database.url, settings.database, policies.database)
-    worker = live_dispatch(
+    worker, _ = live_dispatch(
         settings,
         policies,
         engine,
@@ -102,6 +103,7 @@ def test_열린_시도의_회수_나이는_정책에서_옵니다() -> None:
         *(cast(Any, None),) * 3,
         embeddings=cast(Any, None),
         judge_client=None,
+        tracing=list,
     )
 
     assert cast(Any, worker)._service._stale_after.total_seconds() == 123.0

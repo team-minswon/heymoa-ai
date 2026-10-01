@@ -1,7 +1,6 @@
 import asyncio
 import logging
-from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
-from contextlib import aclosing
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from functools import partial
 
@@ -9,10 +8,10 @@ from heymoa.application.dto.meeting_analysis.agenda import AgendaSummary
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
+    EvaluationDrafts,
     EvaluationResult,
     MeetingRelation,
     RegionFailure,
-    RegionResult,
     RegionSuccess,
     RelationDrafts,
     RelationResult,
@@ -38,7 +37,7 @@ from heymoa.application.policies.meeting_analysis import (
 )
 from heymoa.application.services.failure_sites import first_stack, raise_site, schema_fields
 from heymoa.application.services.meeting_clusters import build_clusters
-from heymoa.application.services.meeting_references import validate_evaluation
+from heymoa.application.services.meeting_references import screen_evaluation
 from heymoa.application.services.meeting_relation_graph import RelationGraph, build_relation_graph
 from heymoa.application.services.meeting_relations_generation import (
     RelationsDrafts,
@@ -47,7 +46,7 @@ from heymoa.application.services.meeting_relations_generation import (
 )
 from heymoa.application.services.meeting_summary_screening import screen_summary
 
-__all__ = ["AgendaRoute", "MeetingGeneration"]
+__all__ = ["AgendaRoute", "MeetingGeneration", "Outcome", "close_summary", "require_relations"]
 
 logger = logging.getLogger(__name__)
 
@@ -68,6 +67,11 @@ class AgendaRoute:
 
 
 class MeetingGeneration:
+    """회의 뒤 분석의 영역 하나씩을 한 판 기한 안에서 만들고 실패를 사유 코드로 옮깁니다.
+
+    영역을 어떤 순서로, 무엇과 함께 돌릴지는 이것을 부르는 흐름(`MeetingRegionGeneration` 구현)이 정합니다.
+    """
+
     def __init__(
         self,
         readiness: MeetingReadiness,
@@ -142,88 +146,52 @@ class MeetingGeneration:
             )
         return failure
 
-    async def generate(
-        self, job: MeetingAnalysisJob
-    ) -> AsyncGenerator[tuple[AnalysisRegion, Outcome[RegionResult]]]:
-        """준비를 보고 이어서 영역을 만듭니다. 실행 소유권이 없는 벤치마크가 씁니다."""
-        failure = await self.find_failure(job)
-        async with aclosing(self.generate_regions(job, failure)) as outcomes:
-            async for item in outcomes:
-                yield item
+    @property
+    def summary_follows_relations(self) -> bool:
+        """SUMMARY 가 같은 run 의 RELATIONS 결과 위에 서는가. 아니면 셋이 함께 시작합니다."""
+        return self._agendas is None or self._agendas.with_relations
 
-    # 영역 순서와 관계 → 요약 의존을 한 루프에서 읽도록 30줄을 넘겨도 쪼개지 않습니다.
-    async def generate_regions(
-        self, job: MeetingAnalysisJob, failure: RegionFailure | None
-    ) -> AsyncGenerator[tuple[AnalysisRegion, Outcome[RegionResult]]]:
-        """영역 하나를 끝낼 때마다 반환해 호출자가 다음 생성 전에 보관할 수 있게 합니다.
-
-        요약은 같은 요청의 관계 결과 위에 섭니다. 관계가 실패하면 요약도 같은 사유로 실패하고,
-        관계 없이 요약만 요청하는 것은 접수가 막으므로 여기서는 오류입니다. 관계를 읽지 않는 안건
-        경로는 요약을 관계와 함께 시작하되 결과는 영역 순서대로 내고, 관계가 실패하면 요약을 멈춥니다.
-        한 판 기한을 넘기면 도는 호출을 취소하고 남은 영역을 시간 초과로 닫습니다. 끝난 영역은 그대로입니다.
-        """
-        if (
-            AnalysisRegion.SUMMARY in job.requested
-            and AnalysisRegion.RELATIONS not in job.requested
-        ):
-            raise ValueError("요약은 같은 요청의 관계 결과가 필요합니다")
-        loop = asyncio.get_running_loop()
-        deadline = None if self._run_timeout is None else loop.time() + self._run_timeout
-        early = self._start_summary(job, failure, deadline)
-        relations: Outcome[RelationResult] | None = None
-        graph: RelationGraph | None = None
-        try:
-            for region in AnalysisRegion:
-                if region not in job.requested:
-                    continue
-                outcome: Outcome[RegionResult]
-                if failure is not None:
-                    outcome = failure
-                elif region is AnalysisRegion.RELATIONS:
-                    within = await self._before(job, region, deadline, self._relations)
-                    relations, graph = (
-                        (within, None) if isinstance(within, RegionFailure) else within
-                    )
-                    if early is not None and graph is None:
-                        early.cancel()
-                    outcome = relations
-                elif region is AnalysisRegion.EVALUATION:
-                    outcome = await self._before(job, region, deadline, self._evaluation)
-                elif isinstance(relations, RegionFailure):
-                    outcome = relations
-                elif early is not None:
-                    outcome = await early
-                elif graph is not None:
-                    outcome = await self._before(job, region, deadline, self._summary_on(graph))
-                else:
-                    raise ValueError("요약은 같은 요청의 관계 결과가 필요합니다")
-                yield region, outcome
-        finally:
-            if early is not None and not early.done():
-                early.cancel()
-                await asyncio.wait([early])
-
-    def _start_summary(
-        self, job: MeetingAnalysisJob, failure: RegionFailure | None, deadline: float | None
-    ) -> asyncio.Task[Outcome[SummaryResult]] | None:
-        """관계를 읽지 않는 안건 경로면 SUMMARY 를 지금 시작합니다. 결과는 영역 순서가 오면 꺼냅니다."""
-        route = self._agendas
-        if (
-            route is None
-            or route.with_relations
-            or failure is not None
-            or AnalysisRegion.SUMMARY not in job.requested
-        ):
+    def find_deadline(self) -> float | None:
+        """지금부터 한 판 기한이 끝나는 이벤트 루프 시각입니다. 기한이 없으면 None 입니다."""
+        if self._run_timeout is None:
             return None
-        work = partial(self._agenda_summary, route=route, relations=())
-        return asyncio.create_task(self._before(job, AnalysisRegion.SUMMARY, deadline, work))
+        return asyncio.get_running_loop().time() + self._run_timeout
 
-    def _summary_on(
-        self, graph: RelationGraph
-    ) -> Callable[[MeetingAnalysisJob], Awaitable[Outcome[SummaryResult]]]:
-        if self._agendas is None:
-            return partial(self._summary, graph=graph)
-        return partial(self._agenda_summary, route=self._agendas, relations=graph.result.relations)
+    async def generate_relations(
+        self, job: MeetingAnalysisJob, deadline: float | None
+    ) -> tuple[Outcome[RelationResult], RelationGraph | None]:
+        """관계를 만들고 SUMMARY 가 설 그래프를 함께 돌려줍니다. 실패하면 그래프는 None 입니다."""
+        within = await self._before(job, AnalysisRegion.RELATIONS, deadline, self._relations)
+        return (within, None) if isinstance(within, RegionFailure) else within
+
+    async def generate_evaluation(
+        self, job: MeetingAnalysisJob, deadline: float | None
+    ) -> Outcome[EvaluationResult]:
+        """평가는 관계 결과를 읽지 않아 관계와 함께 돌 수 있습니다."""
+        return await self._before(job, AnalysisRegion.EVALUATION, deadline, self._evaluation)
+
+    async def generate_summary_on(
+        self, job: MeetingAnalysisJob, graph: RelationGraph, deadline: float | None
+    ) -> Outcome[SummaryResult]:
+        """관계 결과 위에 SUMMARY 를 만듭니다. 안건 경로면 관계를 안건 해석에 넘깁니다."""
+        work: Callable[[MeetingAnalysisJob], Awaitable[Outcome[SummaryResult]]] = (
+            partial(self._summary, graph=graph)
+            if self._agendas is None
+            else partial(
+                self._agenda_summary, route=self._agendas, relations=graph.result.relations
+            )
+        )
+        return await self._before(job, AnalysisRegion.SUMMARY, deadline, work)
+
+    async def generate_summary(
+        self, job: MeetingAnalysisJob, deadline: float | None
+    ) -> Outcome[SummaryResult]:
+        """관계를 읽지 않는 안건 경로의 SUMMARY 입니다. 관계와 함께 시작합니다."""
+        route = self._agendas
+        if route is None or route.with_relations:
+            raise ValueError("이 요약 경로는 관계 결과가 필요합니다")
+        work = partial(self._agenda_summary, route=route, relations=())
+        return await self._before(job, AnalysisRegion.SUMMARY, deadline, work)
 
     async def _before[T](
         self,
@@ -277,17 +245,27 @@ class MeetingGeneration:
         return RegionSuccess(outcome.version, outcome.result.result), outcome.result
 
     async def _evaluation(self, job: MeetingAnalysisJob) -> Outcome[EvaluationResult]:
-        async def generate() -> RelationDrafts | EvaluationResult:
+        async def generate() -> RelationDrafts | EvaluationDrafts | EvaluationResult:
             if _is_empty(job):
                 return _empty_evaluation()
             return await self._generator.generate_region(
                 job.inputs, AnalysisRegion.EVALUATION, job.run_id
             )
 
-        def validate(raw: RelationDrafts | EvaluationResult) -> EvaluationResult:
-            if not isinstance(raw, EvaluationResult):
+        def validate(raw: RelationDrafts | EvaluationDrafts | EvaluationResult) -> EvaluationResult:
+            if isinstance(raw, EvaluationResult):
+                return raw
+            if not isinstance(raw, EvaluationDrafts):
                 raise ValueError("요청 영역과 생성 결과가 다릅니다")
-            return validate_evaluation(job.inputs, raw)
+            screening = screen_evaluation(job.inputs, raw)
+            if screening.dropped:
+                logger.warning(
+                    "회의 평가 선별: run_id=%s dropped=%d reasons=%s",
+                    job.run_id,
+                    len(screening.dropped),
+                    [f"{item.axis}: {item.reason}" for item in screening.dropped],
+                )
+            return screening.result
 
         return await self._attempt(job, AnalysisRegion.EVALUATION, lambda _: generate(), validate)
 
@@ -422,6 +400,26 @@ class MeetingGeneration:
                     first_stack(error),
                 )
                 return RegionFailure("GENERATION_FAILED", "영역을 생성하지 못했습니다.")
+
+
+def require_relations(job: MeetingAnalysisJob) -> None:
+    """SUMMARY 는 같은 요청의 관계 결과 위에 섭니다. 관계 없이 요약만 요청하는 것은 접수가 막으므로 오류입니다."""
+    if AnalysisRegion.SUMMARY in job.requested and AnalysisRegion.RELATIONS not in job.requested:
+        raise ValueError("요약은 같은 요청의 관계 결과가 필요합니다")
+
+
+def close_summary(
+    relations: Outcome[RelationResult] | None, summary: Outcome[SummaryResult] | None
+) -> Outcome[SummaryResult]:
+    """관계가 실패하면 요약도 같은 사유로 닫습니다. 서버도 관계 실패를 요약 실패로 읽습니다.
+
+    요약이 관계와 함께 돌아 이미 끝났어도 버립니다. 관계 없이 선 요약을 사용자에게 내지 않습니다.
+    """
+    if isinstance(relations, RegionFailure):
+        return relations
+    if summary is None:
+        raise ValueError("요약은 같은 요청의 관계 결과가 필요합니다")
+    return summary
 
 
 def _is_empty(job: MeetingAnalysisJob) -> bool:

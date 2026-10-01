@@ -4,19 +4,15 @@ cycle 은 머리에서 스냅숏 명제를 넣는 것까지만 합니다. 임베
 두지 않고(`persistence.md` 「계산은 hot loop 밖」), 끝난 회의의 마지막 명제는 뒤따를 cycle 이
 없어 여기서 넣습니다. 둘 다 DB 만 보고 도는 주기 작업이라 실패해도 다음 주기가 다시 합니다.
 
-관계 단계가 켜져 있으면 끝난 회의의 남은 관계 도착도 여기서 묻습니다. 관계는 성공한 cycle 안에서만
-돌아서, 마지막 cycle 이 상한에 밀려 넘긴 도착과 마지막 cycle 에서 선 명제는 이을 cycle 이 없습니다.
-다 물은 뒤에야 표시하므로 못 물은 도착은 다음 주기가 잇습니다. 마지막 cycle 의 관계 단계와 같은
-명제를 두 번 묻지 않도록 cycle 은 관계까지 마친 뒤 시도를 닫고, 색인 작업은 다 한 뒤에 표시합니다.
+끝난 회의의 남은 관계 도착은 여기서 묻지 않습니다. 여기서 넣은 명제를 관계 흐름의 폴링이 봅니다.
 """
 
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import anyio
 
-from heymoa.application.dto.live.snapshot import LiveSnapshot
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.deleted_notes import DeletedNotes
 from heymoa.application.interfaces.live.errors import (
@@ -28,8 +24,6 @@ from heymoa.application.interfaces.live.indexing import LiveIndexProgress, Unind
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.proposal_index import ProposalIndex
 from heymoa.application.policies.runtime import LiveLanePolicy
-from heymoa.application.services.relations.live import build_relation_cycle
-from heymoa.application.services.relations.stage import RelationCounts, RelationStage
 
 __all__ = ["EmbeddingCall", "IndexFailure", "IndexTickReport", "LiveIndexService"]
 
@@ -59,8 +53,6 @@ class IndexTickReport:
     failures: tuple[IndexFailure, ...] = ()
     embeddings: tuple[EmbeddingCall, ...] = ()
     elapsed_ms: int = 0
-    relations: RelationCounts = RelationCounts()
-    """끝난 회의에서 따라잡은 관계 도착입니다. `deferred` 는 이번 주기에 다 못 물어 남긴 수입니다."""
     deleted_notes: tuple[Tsid, ...] = ()
     """스냅숏이 404 인데 삭제 표식이 있어 행까지 다시 지운 회의입니다. server 가 지운 노트라 실패가 아닙니다."""
 
@@ -78,7 +70,6 @@ class LiveIndexService:
         *,
         lane: LiveLanePolicy,
         deleted_notes: DeletedNotes,
-        relations: RelationStage | None = None,
         monotonic: Callable[[], float] = time.perf_counter,
     ) -> None:
         self._runs = runs
@@ -86,7 +77,6 @@ class LiveIndexService:
         self._index = index
         self._lane = lane
         self._deleted = deleted_notes
-        self._relations = relations
         self._monotonic = monotonic
         self._embedding_blocked = False
         self._snapshot_blocked = False
@@ -97,36 +87,28 @@ class LiveIndexService:
         started = self._monotonic()
         failures: list[IndexFailure] = []
         deleted: list[Tsid] = []
-        indexed, relations = await self._index_ended(failures, deleted)
+        indexed = await self._index_ended(failures, deleted)
         embeddings = await self._fill_embeddings(failures)
         return IndexTickReport(
-            indexed,
-            tuple(failures),
-            embeddings,
-            self._elapsed_ms(started),
-            _sum(relations, deferred=sum(counts.deferred for counts in relations)),
-            tuple(deleted),
+            indexed, tuple(failures), embeddings, self._elapsed_ms(started), tuple(deleted)
         )
 
     def _elapsed_ms(self, started: float) -> int:
         return round((self._monotonic() - started) * 1000)
 
-    async def _index_ended(
-        self, failures: list[IndexFailure], deleted: list[Tsid]
-    ) -> tuple[int, list[RelationCounts]]:
-        """표시한 회의 수와, 회의마다 따라잡은 관계 도착 수입니다."""
+    async def _index_ended(self, failures: list[IndexFailure], deleted: list[Tsid]) -> int:
+        """표시한 회의 수입니다."""
         if self._snapshot_blocked:
-            return 0, []
+            return 0
         try:
             notes = await self._progress.find_unindexed_notes(self._lane.index_notes_per_tick)
         except Exception as error:  # noqa: BLE001 — 다음 주기가 다시 찾습니다
             failures.append(IndexFailure("find_unindexed", type(error).__name__))
-            return 0, []
+            return 0
         indexed = 0
-        relations: list[RelationCounts] = []
         for note in notes:
             try:
-                counts = await self._index_note(note)
+                await self._index_note(note)
             except (LiveSnapshotStoppedError, LiveContractError) as error:
                 if await self._drop(note, error, failures):
                     deleted.append(note.note_id)
@@ -138,10 +120,8 @@ class LiveIndexService:
             except Exception as error:  # noqa: BLE001 — 표시를 안 했으니 다음 주기가 다시 듭니다
                 failures.append(IndexFailure("index", type(error).__name__, note.note_id))
             else:
-                relations.append(counts)
-                if not counts.deferred:
-                    indexed += 1
-        return indexed, relations
+                indexed += 1
+        return indexed
 
     async def _drop(
         self, note: UnindexedNote, error: Exception, failures: list[IndexFailure]
@@ -163,12 +143,11 @@ class LiveIndexService:
             failures.append(IndexFailure("index", type(drop_error).__name__, note.note_id))
         return False
 
-    async def _index_note(self, note: UnindexedNote) -> RelationCounts:
-        """마지막 배치를 범위로 스냅숏을 읽어 명제 전부를 넣고 남은 관계 도착을 묻습니다.
+    async def _index_note(self, note: UnindexedNote) -> None:
+        """마지막 배치를 범위로 스냅숏을 읽어 명제 전부를 넣습니다.
 
         앞 맥락은 필요 없습니다. **다 한 뒤에 표시합니다** — 도중에 실패하거나 프로세스가 죽으면 표시가
-        없어 다음 주기가 다시 듭니다. 관계 도착이 남았으면(`deferred`) 표시하지 않습니다. 두 태스크가
-        같은 회의를 겹쳐 들 수 있고, 관계 이력 덧붙이기의 길이 검사(409)가 겹친 쓰기를 막습니다.
+        없어 다음 주기가 다시 듭니다.
         """
         snapshot = await self._runs.load_batch_snapshot(
             note.note_id,
@@ -176,32 +155,7 @@ class LiveIndexService:
             to_sequence=note.boundary_sequence,
         )
         await self._index.upsert_proposals(note.note_id, snapshot.proposals)
-        counts = await self._catch_up_relations(snapshot)
-        if not counts.deferred:
-            await self._progress.mark_indexed(note.note_id, note.processed_at)
-        return counts
-
-    async def _catch_up_relations(self, snapshot: LiveSnapshot) -> RelationCounts:
-        """남은 도착이 없을 때까지 관계 단계를 `relation_catchup_rounds` 번까지 돌립니다.
-
-        한 번 돌 때마다 물은 도착이 판정받은 명제로 기록돼 다음 번 도착에서 빠집니다. 이력 쓰기
-        실패는 그대로 올려 표시를 막습니다. 판정자 실패는 그 도착의 관계 없음으로 닫혀 진행됩니다.
-        """
-        if self._relations is None:
-            return RelationCounts()
-        rounds: list[RelationCounts] = []
-        for _ in range(self._lane.relation_catchup_rounds):
-            judged = await self._relations.load_judged_propositions(snapshot.note_id)
-            cycle = await build_relation_cycle(snapshot, judged, (), self._relations)
-            if cycle is None:
-                break
-            outcome = await self._relations.run(
-                cycle, judging_seconds=self._lane.relation_timeout_seconds
-            )
-            rounds.append(outcome.counts)
-            if not outcome.counts.deferred:
-                break
-        return _sum(rounds, deferred=rounds[-1].deferred if rounds else 0)
+        await self._progress.mark_indexed(note.note_id, note.processed_at)
 
     async def _fill_embeddings(self, failures: list[IndexFailure]) -> tuple[EmbeddingCall, ...]:
         if self._embedding_blocked:
@@ -236,14 +190,3 @@ class LiveIndexService:
                 note_id, self._elapsed_ms(started), error_type=type(error).__name__
             )
         return EmbeddingCall(note_id, self._elapsed_ms(started), fill.filled)
-
-
-def _sum(counts: Sequence[RelationCounts], *, deferred: int) -> RelationCounts:
-    """관계 단계 여러 번의 수를 합칩니다. 남긴 수는 합이 아니라 부르는 쪽이 정합니다."""
-    return RelationCounts(
-        judged=sum(item.judged for item in counts),
-        failed=sum(item.failed for item in counts),
-        deferred=deferred,
-        questions=sum(item.questions for item in counts),
-        truncated_questions=sum(item.truncated_questions for item in counts),
-    )

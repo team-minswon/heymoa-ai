@@ -100,6 +100,8 @@ class TaskChangeDraft:
 class ProjectRelationDrafts:
     relations: tuple[ProjectRelationDraft, ...]
     task_changes: tuple[TaskChangeDraft, ...]
+    rejected: int = 0
+    """출력 스키마를 어겨 옮기지 못한 관계·할 일 변경 수입니다."""
 
 
 @dataclass(frozen=True, slots=True)

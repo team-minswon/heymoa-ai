@@ -1,7 +1,7 @@
-"""한 회의의 cycle 하나를 끝까지 돌립니다 — 스냅숏 → 색인 → 분류 → 요청 쓰기 → 적용 → 기록 → 임베딩.
+"""한 회의의 cycle 하나를 끝까지 돌립니다 — 스냅숏 → 색인 → 분류 → 요청 쓰기 → 적용 → 기록 → 관계 신호.
 
 **쪼개는 선(250줄)을 넘겼는데 안 쪼갭니다.** 스냅숏부터 색인까지가 한 시도의 순서이고,
-단계마다의 부가 기록(전사 단위·관계·색인)이 그 순서의 끝에 붙어 있어 가르면 순서가 파일 둘에
+단계마다의 부가 기록(전사 단위·색인)이 그 순서의 끝에 붙어 있어 가르면 순서가 파일 둘에
 걸쳐 읽힙니다. 부가 기록 하나가 자기 이유로 바뀌기 시작하면 그때 가릅니다.
 
 색인은 cycle 이 직접 씁니다. 서버 스냅숏이 명제의 정본이라 cycle 머리에서 그것을 넣고,
@@ -58,8 +58,7 @@ from heymoa.application.services.live_dispatch.validation import (
     ExpectedSnapshot,
     validate_snapshot,
 )
-from heymoa.application.services.relations.live import build_relation_cycle
-from heymoa.application.services.relations.stage import RelationCounts, RelationStage
+from heymoa.application.services.relations.flow import LiveRelationService
 from heymoa.application.services.run_leases import let_go
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus
 
@@ -100,7 +99,7 @@ class AttemptExecutor:
         clock: Callable[[], datetime],
         monotonic: Callable[[], float],
         lane: LiveLanePolicy,
-        relations: RelationStage | None,
+        relations: LiveRelationService | None,
         context_lines: int,
     ) -> None:
         """Args:
@@ -126,13 +125,8 @@ class AttemptExecutor:
         attempt: Attempt,
         expected: ExpectedSnapshot,
         timings: DispatchTimings,
-        *,
-        judged: frozenset[str],
     ) -> DispatchExecutionReport | None:
         """새 배치를 스냅샷부터 적용까지 돌립니다.
-
-        Args:
-            judged: 관계 판정을 이미 받은 명제입니다(`LiveProgress.relation_judged`).
 
         Returns:
             시도 상태·lane 상태·실패 유형·선별 요약을 묶은 보고서. 결과 불명이면 시도를
@@ -166,7 +160,7 @@ class AttemptExecutor:
             if not sent:
                 await let_go(partial(self._log.failed, attempt, INTERRUPTED), attempt.run_key)
             raise
-        return await self._settle(attempt, snapshot, classified, result, timings, judged)
+        return await self._settle(attempt, snapshot, classified, result, timings)
 
     async def save_boundary(self, note_id: Tsid, boundary_sequence: int) -> LiveProgress:
         """회의 종료를 처음 본 자리입니다. 경계를 저장하고 대기 칸을 당깁니다(`AttemptLog`)."""
@@ -227,30 +221,24 @@ class AttemptExecutor:
         classified: _Classified,
         result: ApplyResult,
         timings: DispatchTimings,
-        judged: frozenset[str],
     ) -> DispatchExecutionReport:
-        """적용된 배치의 부가 기록을 마친 **뒤에** 시도를 닫습니다.
+        """적용된 배치를 단위로 남기고 시도를 닫은 뒤 관계 흐름에 신호를 줍니다.
 
-        열린 시도가 겹침 막이라, 먼저 닫으면 다른 태스크가 다음 시도를 열어 같은 회의의 관계를 겹쳐
-        묻습니다. 부가 기록 도중 죽으면 시도가 열린 채 남고, 회수가 서버 결과로 닫습니다 — 그 배치의
-        관계는 판정받은 것으로 안 적혀 다음 cycle 의 도착으로 다시 듭니다.
+        관계는 시도 밖에서 따로 돕니다. 관계 판정 시간이 이 회의의 다음 분류 cycle 을 막지 않습니다.
         """
-        unit_record_failure = relation_failure = relations = None
+        unit_record_failure = None
         if result.status.is_applied:
             with timings.measure("unit_record_ms", self._monotonic):
                 unit_record_failure = await self._record_batch(snapshot, attempt)
-            relations, relation_failure = await self._run_relations(
-                snapshot, classified.result, judged
-            )
         status = await self._log.applied(attempt, result, classified.record)
+        if result.status.is_applied and self._relations is not None:
+            await self._relations.start_relations(snapshot, classified.result.changes)
         return DispatchExecutionReport(
             status,
             error_type=_rejection(result),
             unit_record_error_type=unit_record_failure,
             cycle_record_error_type=classified.record_failure,
             index_error_type=classified.index_failure,
-            relation_error_type=relation_failure,
-            relations=relations,
             screened_answers=classified.answers,
             screened_judge=classified.judged_out,
             judge_truncated=classified.judge_truncated,
@@ -341,38 +329,6 @@ class AttemptExecutor:
             return await self._writer.write(snapshot, result)
         except Exception as error:
             raise LiveContractError("apply 요청을 만들지 못했습니다") from error
-
-    async def _run_relations(
-        self, snapshot: LiveSnapshot, result: ClassificationResult, judged: frozenset[str]
-    ) -> tuple[RelationCounts | None, str | None]:
-        """관계 단계를 돌립니다. **실패해도 cycle 은 계속 돕니다** — 원장 적용은 이미 끝났습니다.
-
-        판정에는 `relation_timeout_seconds` 만 쓰고, 남은 도착은 다음 cycle 이 잇습니다. 끝난
-        회의는 이을 cycle 이 없어 색인 작업(`LiveIndexService`)이 잇습니다. 이력 쓰기는 마감 없이
-        끝까지 갑니다.
-
-        Returns:
-            관계 단계가 한 일의 수와, 실패했으면 그 예외 유형. 본문이 섞일 수 있어 메시지와
-            스택은 남기지 않습니다.
-        """
-        if self._relations is None:
-            return None, None
-        try:
-            with anyio.fail_after(
-                self._lane.relation_timeout_seconds + self._lane.relation_ledger_seconds,
-                shield=True,
-            ):
-                cycle = await build_relation_cycle(
-                    snapshot, judged, result.changes, self._relations
-                )
-                if cycle is None:
-                    return None, None
-                outcome = await self._relations.run(
-                    cycle, judging_seconds=self._lane.relation_timeout_seconds
-                )
-        except Exception as error:  # noqa: BLE001
-            return None, _name(error)
-        return outcome.counts, None
 
     async def _record_batch(self, snapshot: LiveSnapshot, attempt: Attempt) -> str | None:
         """적용된 구간을 표준 단위로 남깁니다. **실패해도 cycle 은 계속 돕니다.**

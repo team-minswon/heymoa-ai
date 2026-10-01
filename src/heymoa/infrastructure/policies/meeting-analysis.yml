@@ -69,7 +69,8 @@ summary:
   prompt: meeting/summary
   timeout_seconds: 90
 # 안건 요약 경로의 호출 셋입니다(APP-603). 호출 하나가 재시도까지 `agenda_summary.unit_timeout_seconds`
-# 안에서 끝나야 하므로 시도 하나의 상한은 그와 같게 두고, 넘으면 그 단위만 대체 결과로 채웁니다.
+# 안에서 끝나야 합니다. 시도 하나의 상한은 단위 시간보다 짧아야 재시도가 설 자리가 있어 정책이 검사합니다
+# (APP-780). 넘으면 그 단위만 대체 결과로 채웁니다.
 agenda_segmentation:
   model: openai/gpt-5.6-luna
   effort: low
@@ -112,7 +113,8 @@ agenda_summary:
   # 12 로 나눈 해석이 현행 대비 요약 손실 5%p 비열등이었습니다(AMI 60회의, 판정 계열 둘).
   max_unit_proposals: 12
   # 단위 하나가 회의 전체를 붙잡지 않게 합니다. 실험의 단위 실패는 0 이었고 운영 모델로 다시 잽니다.
-  unit_timeout_seconds: 60
+  # 시도 하나(60 초)보다 길어야 재시도가 들어갑니다(APP-780). 시도 상한을 줄이면 지금 성공하던 느린 호출이 실패해 늘렸습니다.
+  unit_timeout_seconds: 90
   # 16 에서 우리 회의 p95 162 초, 6 에서 304 초였습니다(Codex). 큰 회의의 안건 수를 덮는 값입니다.
   max_concurrency: 16
   # 해석 뒤에 돌린 것과 품질이 같았습니다(+0.2%p). 종합 호출 시간을 순차로 더하지 않습니다.
@@ -131,6 +133,9 @@ project_candidates:
   # 모으는 도중 승인 버전이 오르거나 다른 분석이 색인을 옮기면 현재 버전으로 다시 모으는 횟수 상한입니다.
   max_recollections: 2
   index_embedding_batch: 64
+# 관계·평가가 같은 회의 입력을 지시 앞에 두어 앞부분 캐시를 나눕니다(APP-780). 끄면 지시가 앞에 서는 예전 순서입니다.
+# 프롬프트 모양이 바뀌므로 품질·캐시 적중을 재기 전까지 끕니다.
+shared_input_first: false
 # 할 일 인용 발화 앞뒤로 함께 싣는 발화 수입니다. 한계선이고 담당·기한 골든 셋으로 조입니다.
 assignment_window: 3
 # 요청의 종료 경계까지 AI 진행 기록이 따라오기를 기다리는 상한과 간격입니다. lane 이 막혔을 때 끝내는 안전장치이고,

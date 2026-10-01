@@ -22,16 +22,17 @@ sequenceDiagram
     L->>L: 배치 게이트 (policies.live 토큰·시간·경계)
     L->>M: 분리 — 명제·종류·근거 (호출 1, model_timeout_seconds)
     L->>L: 답변 규칙 (코드)
-    L->>J: 필터 Noul × 새 명제 ＋ 관계 Noul × (판정 안 받은 도착 × 후보 × 관계) (호출 1, judge_timeout_seconds)
-    L->>S: apply(runId) · relation-events
+    L->>J: 필터 Noul × 새 명제 (호출 1, judge_timeout_seconds)
+    L->>S: apply(runId)
     S-->>L: 적용 결과
+    Note over L: 시도를 닫고 관계 흐름에 신호만 준다. 관계 판정을 기다리지 않는다(아래 「관계 흐름」)
     Note over L: 색인은 cycle 머리에서 스냅숏 명제로, 임베딩은 색인 작업이 (피드 루프 없음)
     Note over L: 실패는 워터마크를 두어 다음 tick 이 다시 들고, 상한을 넘으면 대기 칸에서 backoff 뒤 다시 든다
 ```
 
 **회의 겹침은 회의당 열린 시도 하나로 막는다.** 시도 로그의 부분 유니크 인덱스(`ix_live_context_attempts_open`)가
 곧 잠금이다. 모델을 부르기 전에 `STARTED` 를 넣고, 이미 열린 시도가 있으면 그 태스크는 멈춘다(`lock_missed`,
-INFO 한 줄). 시도는 배치 기록·관계 단계까지 마친 뒤 닫는다. 열린 시도가 `attempt_stale_seconds` 보다 오래됐으면
+INFO 한 줄). 시도는 배치 기록까지 마친 뒤 닫는다. 열린 시도가 `attempt_stale_seconds` 보다 오래됐으면
 죽은 태스크의 것으로 보고 기존 회수(`recover_run`)가 닫는다. cycle 동안 연결을 쥐지 않으므로 동시 cycle 수
 (`max_concurrency`)는 DB 몫이 아니라 게이트웨이 기준이다([ADR](../decisions/2026-09-30-live-open-attempt-guard.md)).
 
@@ -104,7 +105,7 @@ server 를 먼저 배포한다. 옛 server 와 짝이면 틀린 판정은 없지
 `index_interval_seconds` 주기)이 합니다 — 임베딩 채우기(`embedding_batch`·`embedding_timeout_seconds`)와
 끝난 회의의 마지막 명제 넣기입니다. 마지막 명제는 뒤따를 cycle 이 없어서, 진행 표의 `processed_at` 이
 `indexed_at` 보다 늦은 끝난 회의를 앞 맥락 없는 스냅숏으로 한 번 읽어 넣고 `indexed_at` 을 올립니다.
-관계 단계가 켜져 있으면 같은 스냅숏으로 남은 관계 도착도 묻습니다(아래 「필터와 판정」). 실패하면 표시를 안 하므로 다음 주기가 다시 합니다. 임베딩은 외부 호출이라 잠금 경로에 두지 않습니다
+실패하면 표시를 안 하므로 다음 주기가 다시 합니다. 임베딩은 외부 호출이라 잠금 경로에 두지 않습니다
 (`persistence.md` 「계산은 hot loop 밖」). cycle 머리의 색인 실패는 시도 결과와 갈라 `index_error_type` 으로 셉니다.
 
 **조회는 증분입니다.** 앞 맥락(`max_context_segments`)은 AI 가 배치로 남긴 줄(`transcript_unit_segments`)로
@@ -128,18 +129,39 @@ server 를 먼저 배포한다. 옛 server 와 짝이면 틀린 판정은 없지
 | Jev 필터 | 새 명제마다 Noul 하나. 문턱 아래는 `SCREENED_JUDGE` 로 버리고, 통과분 점수는 revision `metadata` 에 내부용으로만 싣는다. 점수는 확률이 아니라 순위다. 물음 상한(`max_questions_per_call`)을 넘은 명제는 싣지 않고 판정 없이 통과시키며, 그 수를 `heymoa.live_context.judge_truncated` 로 센다 | `PropositionJudge` port · `llm/decisions.py` |
 | Jev 관계 | 도착 명제마다 Jev 한 호출, 그 안에서 관계 × 후보마다 Noul 하나. 필터 질문과는 따로 부른다(Jev 는 호출 예산에 안 센다, 09-28). 기준 문장은 `relations.yml` 의 `holds`·`not_holds`. 질문 하나의 후보 상한(`max_candidates_per_question`)에 잘려 못 물은 수를 `heymoa.live_context.relation_question`{outcome=truncated} 로 센다 | `agent/live/relations/jev_judge.py` |
 
-판정 실패·timeout 은 전부 통과·관계 없음이고 lane 은 계속 돈다. 관계는 도착마다 따로 물어,
-판정자가 답하지 못한 도착 하나만 관계 없음으로 닫고 앞서 끝난 도착의 사건은 남긴다. 판정 전체의
-상한(`relation_timeout_seconds`)에 걸린 도착은 판정받지 않은 채 다음 cycle 로 넘긴다.
+판정 실패·timeout 은 전부 통과이고 lane 은 계속 돈다.
 
-관계는 성공한 cycle 안에서만 돌아서, 끝난 회의는 넘긴 도착과 마지막 cycle 에서 선 명제를 이을 cycle 이
-없다. 그 마감을 색인 작업이 맡는다. 끝난 회의를 색인할 때 남은 도착이 없을 때까지 관계 단계를 한 주기에
-`relation_catchup_rounds` 번까지 돌리고, 남은 도착이 없어야 `indexed_at` 을 올린다. 다 못 물었거나 관계
-이력 쓰기가 실패하면 표시하지 않아 다음 주기가 잇는다. 마지막 cycle 의 관계 단계와 같은 도착을 두 번
-묻지 않도록 cycle 은 관계까지 마친 뒤 시도를 닫는다(그래야 `processed_at` 이 오른다). 색인 작업은
-다 한 뒤에 `indexed_at` 을 올려, 도중에 프로세스가 죽어도 다음 주기가 다시 든다. 두 태스크가 같은
-회의를 겹쳐 들 수 있고, 관계 이력 덧붙이기의 길이 검사(409)가 겹친 쓰기를 막는다. 따라잡은 수는
-`heymoa.live_context.index.relation_arrival`{outcome=answered·failed·deferred} 로 센다.
+## 관계 흐름
+
+관계는 분류 cycle 과 따로 도는 LangGraph 그래프다(APP-775, [ADR](../decisions/2026-10-01-dag-flows-use-langgraph.md)).
+관계 판정 시간이 그 회의의 다음 분류 cycle 을 막지 않는다.
+
+```mermaid
+flowchart LR
+    A[적용 성공 직후 신호<br/>적용 전 스냅숏 · 원장 변경] --> F{같은 회의가<br/>이 프로세스에서 도는가}
+    P[폴링 tick<br/>`relation_poll_seconds`] -->|색인에 판정 안 받은 열린 명제| L[스냅숏 다시 읽기<br/>변경 없음] --> F
+    F -->|예 · 신호| M[회의별로 합쳐 둠<br/>끝나면 한 번 더] --> G
+    F -->|예 · 폴링| S[건너뜀]
+    F -->|아니오| G
+    subgraph G[그래프 `agent/live/relations/graph.py`]
+      C[도착 모으기<br/>`build_relation_cycle` · `begin`] --> J[도착마다 판정 Send<br/>`ask` · `relation_max_concurrency`] --> R[원장 반영<br/>`finish`]
+    end
+```
+
+- 시작은 두 자리다. 적용 직후 cycle 의 신호(`LiveRelationService.start_relations`)와, 판정 안 받은 열린
+  명제가 색인(`candidate_index`)에 남은 회의를 집는 폴링(`find_unjudged_notes`). 신호를 놓치거나 프로세스가
+  죽어도 폴링이 잇는다. 끝난 회의의 남은 도착도 폴링이 잇는다 — 색인 작업이 마지막 명제를 넣으면 폴링이 본다.
+- 같은 회의는 이 프로세스에서 하나만 돈다. 도는 동안 온 신호는 대기열 없이 회의별로 합쳐 두고 실행이
+  끝나면 한 번 더 돌린다. 같은 명제의 변경은 마지막 것이 이기고, 앞 신호에만 있던 명제는 닫힌 것으로 남겨
+  끝점 반응에 판을 댈 수 있게 한다. 도는 동안 온 폴링은 건너뛴다. 합쳐 둔 것은 메모리에만 있어 프로세스가
+  죽으면 폴링이 도착만 잇고 **그 끝점 변화는 잃는다.** 폴링은 변경 없이 돈다.
+- 판정은 도착마다 따로 돌고 호출 하나에 `relation_timeout_seconds` 를 건다. 실패·시간 초과는 그 도착의
+  관계 없음이고 재시도는 없다. 사유는 `heymoa.live_context.relation_judge_failure`{error_type} 로 센다.
+- 반영은 판정을 도착 순서대로 사건으로 옮겨 한 번에 덧붙이고, 그 뒤에 물은 도착을 `relation_judged` 에 적는다.
+  도착 모으기와 반영에는 단계마다 `relation_ledger_seconds` 를 건다. 이력을 못 쓰면 흐름이 실패하고 적지 않아
+  다음 흐름이 다시 묻는다.
+- 색인은 열렸다는데 다시 읽은 스냅숏에 없는 명제는 그사이 닫힌 것이라 판정받은 것으로 적는다. 안 적으면
+  폴링이 그 회의를 매번 집는다.
 
 인스턴스가 둘이라 같은 회의를 겹쳐 들 수 있다. 색인은 `revision` 이 뒤로 가는 upsert 를 버리고, 관계
 이력 덧붙이기는 길이 검사(409)가 겹친 쓰기를 막는다.
@@ -152,20 +174,17 @@ AI 에 남는 실시간 상태는 노트당 `live_context_progress` 셋(워터�
 관계의 도착은 스냅숏의 열린 명제 중 관계 판정을 아직 안 받은 것이다(먼저 생긴 것부터 cycle 당
 `relations.yml` 의 `max_arrivals`). 관계 이력(서버)에는 간선이 선 명제만 남으므로, 관계 없음으로
 끝난 명제까지 `live_context_progress.relation_judged` 에 적어 다시 묻지 않는다. 직전 배치의 경계로
-가르지 않아 재처리로 늦게 선 명제도 빠지지 않는다. cycle 은 이 목록을 잠근 뒤 읽는 진행 상태에서 받아 따로
-조회하지 않는다.
+가르지 않아 재처리로 늦게 선 명제도 빠지지 않는다. 관계 흐름이 도착을 모을 때 읽는다.
 
 관계 이력은 이어 받는 자리가 서버 계약에 없어, 이력 어댑터(`HttpRelationLedger`)가 회의별로 기억한다(최근
 256 회의). 처음 한 번 받고 덧붙이기에 성공하면 그 응답(덧붙인 뒤의 전체)으로 갱신하며, 덧붙이기를 시작하면
 기억을 버려 충돌·결과 불명 뒤에는 전체를 다시 받는다. 기억이 낡아도 덧붙이기가 읽은 길이로 막힌다.
-관계 단계는 원장 적용 뒤라 취소를 막고 돌되, 판정 마감에 이력 몫 10초를 더한 상한을 단계 전체에 건다.
 
 도착의 후보는 같은 cycle 의 도착·안건 전부에 검색 몫 `retrieval_candidates` 개를 더한 것이다. 검색 몫은
 분류 선별과 같은 색인(`ShortlistIndex.measure_related`)·같은 RRF 가중치(`live.yml` 의 `retrieval`)로
-도착마다 고르고, 질의는 도착의 본문과 근거 발화다. 색인 호출은 도착 수와 관계없이 관계 단계 한 번에
+도착마다 고르고, 질의는 도착의 본문과 근거 발화다. 색인 호출은 도착 수와 관계없이 관계 흐름 한 번에
 하나이고, 의미 축은 도착이 색인에 가진 임베딩을 써서 임베딩을 새로 사지 않는다. 색인이 실패하면 최근순으로
-덮지 않고 관계 단계를 실패로 올려, 판정받은 것으로 기록되지 않은 도착을 다음 cycle(끝난 회의는 다음 색인
-주기)이 다시 묻는다.
+덮지 않고 관계 흐름을 실패로 올려, 판정받은 것으로 기록되지 않은 도착을 다음 흐름(폴링)이 다시 묻는다.
 
 ```
 STARTED ──apply 결과──▶ PROCESSED
@@ -205,12 +224,14 @@ lane 이 서는 자리: 인증 → `BLOCKED_AUTH`(재기동으로만 해제), �
 | `gate` · `gate_with_relations` | 배치 게이트(`token_threshold` / `time_threshold_seconds`). 조립이 `LIVE_RELATIONS_ENABLED` 로 고른다 ([ADR](../decisions/2026-09-29-live-batch-gate-without-relations.md)) | 300 / 25 · 150 / 30 |
 | `poll_interval_seconds` | tick 주기 | 1 |
 | `max_concurrency` | 태스크당 동시 cycle. 게이트웨이 기준이고 DB 몫과 무관하다 | 32 |
-| `attempt_stale_seconds` | 열린 시도를 죽은 태스크의 것으로 보는 나이. 한 cycle 의 호출 마감 합(100초)보다 길게 둔다 | 180 |
+| `attempt_stale_seconds` | 열린 시도를 죽은 태스크의 것으로 보는 나이. 한 cycle 의 호출 마감 합(70초)보다 길게 둔다 | 180 |
 | `delivery_limit` | 한 배치를 바로 다시 드는 횟수. 닿으면 `FAILED` 로 대기 칸에 옮긴다 | 3 |
 | `reprocess_backoff_seconds` · `reprocess_backoff_max_seconds` | `FAILED` 구간을 다시 들기까지의 대기. 회차마다 두 배 | 30 / 1800 |
 | `model_timeout_seconds` · `judge_timeout_seconds` | 호출 마감. 쓰기는 끝까지 간다 | 60 / 10 |
+| `relation_timeout_seconds` · `relation_ledger_seconds` | 관계 판정 호출 하나의 상한 · 도착 모으기와 반영 한 단계의 상한 | 30 / 10 |
+| `relation_max_concurrency` · `relation_poll_seconds` · `relation_notes_per_tick` | 흐름 하나의 동시 판정 · 폴링 주기 · 폴링 한 번이 띄우는 흐름 수 | 4 / 5 / 8 |
 | `judge_enabled` | Jev 필터와 Jev 관계 판정. 회의 본문이 판정 제공자로 나간다(2026-09-29 결정). 짝 검사는 가짜 모델에 decisions 가 없어 끈다 | 켬 |
-| `LIVE_RELATIONS_ENABLED`(env) | 관계 판정. 서버 관계 이력 API(APP-737) 배포 전이라 끈다. 켜면 게이트가 `gate_with_relations` 로 바뀐다 | 꺼짐 |
+| `LIVE_RELATIONS_ENABLED`(env) | 관계 흐름. 서버 관계 이력 API(APP-737) 배포 전이라 끈다. 꺼지면 흐름을 세우지 않는다. 켜면 게이트가 `gate_with_relations` 로 바뀐다 | 꺼짐 |
 
 처리 지연 목표는 p95 15 초이고 지표이지 마감이 아니다. 15 초를 넘긴 배치는 느린 것이지 잃는 것이 아니며 손실 목표는 0 이다. 배치 대기를 더한 체감 지연(`heymoa.live_context.stage.duration` 의 stage `perceived`)의 목표는 p95 30 초다([ADR](../decisions/2026-09-28-live-stream-consumption.md)).
 
@@ -218,7 +239,12 @@ lane 이 서는 자리: 인증 → `BLOCKED_AUTH`(재기동으로만 해제), �
 
 `FAILED` 잔량과 같은 구간의 재처리 회차(`delivery=reprocess`) · `recover_run` 호출 수 · 판정 실패율 ·
 처리 지연 p95 와 15 초 초과 비율 · 버림 비율(규칙·판정) · 분류 프롬프트 토큰 p95·최대 · 판정 질문 수와
-잘린 수 · 관계 도착의 답함·실패·넘김(`relation_arrival`)과 관계 물음·잘림(`relation_question`) · `candidate_index` 와 서버 명제 수의 차이. 자리는 `observability/live_dispatch.py`.
+잘린 수 · `candidate_index` 와 서버 명제 수의 차이. 자리는 `observability/live_dispatch.py`.
+
+관계 흐름은 따로 그린다(`observability/live_relations.py`) — 흐름 지연(`relation_flow.duration`{trigger,outcome}) ·
+합쳐 둔 신호(`relation_flow.coalesced`) · 건너뛴 폴링(`relation_flow.skipped`) · 흐름 실패(`relation_flow.failure`{stage,error_type}) · 도착의 답함·실패·넘김
+(`relation_arrival`) · 관계 없음으로 닫은 사유(`relation_judge_failure`) · 관계 물음·잘림(`relation_question`).
+Langfuse 에는 흐름 한 번이 trace 하나(`live-relations`)로 남는다.
 
 ## 아직 어긋난 자리
 

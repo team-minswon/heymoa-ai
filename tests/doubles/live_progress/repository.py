@@ -8,7 +8,7 @@ from heymoa.application.dto.live.dispatch import Attempt, LiveNoteState, LivePro
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.indexing import LiveIndexProgress, UnindexedNote
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
-from heymoa.application.interfaces.relations import RelationArrivals
+from heymoa.application.interfaces.relations import RelationArrivals, UnjudgedNote
 from heymoa.domain.value_objects.live_dispatch import (
     AttemptStatus,
     LaneStatus,
@@ -37,6 +37,8 @@ class FakeLiveProgressRepository(LiveProgressRepository, LiveIndexProgress, Rela
         self.processed_at: dict[Tsid, datetime] = {}
         self.indexed_at: dict[Tsid, datetime] = {}
         self.relation_judged: dict[Tsid, set[str]] = {}
+        self.indexed_open: dict[Tsid, set[str]] = {}
+        """색인이 열렸다고 아는 명제입니다. 저장소에서는 `candidate_index` 가 이 자리입니다."""
         for note_id, attempt in (attempts or {}).items():
             if note_id != attempt.note_id or attempt.status is not AttemptStatus.STARTED:
                 raise ValueError("attempt fixture 는 그 note 의 STARTED 시도여야 합니다")
@@ -51,17 +53,10 @@ class FakeLiveProgressRepository(LiveProgressRepository, LiveIndexProgress, Rela
 
     async def load_state(self, note_id: Tsid) -> LiveNoteState:
         return LiveNoteState(
-            self._with_judged(self.progress.get(note_id)),
+            self.progress.get(note_id),
             self.open_attempt(note_id),
             self._has_waiting(note_id),
         )
-
-    def _with_judged(self, progress: LiveProgress | None) -> LiveProgress | None:
-        """저장소처럼 진행 행에 판정받은 명제를 실어 돌려줍니다."""
-        if progress is None:
-            return None
-        judged = frozenset(self.relation_judged.get(progress.note_id, ()))
-        return replace(progress, relation_judged=judged)
 
     async def load_states(self, note_ids: Sequence[Tsid]) -> dict[Tsid, LiveNoteState]:
         return {
@@ -247,6 +242,20 @@ class FakeLiveProgressRepository(LiveProgressRepository, LiveIndexProgress, Rela
 
     async def load_judged_propositions(self, note_id: Tsid) -> frozenset[str]:
         return frozenset(self.relation_judged.get(note_id, ()))
+
+    async def find_unjudged_notes(self, limit: int) -> tuple[UnjudgedNote, ...]:
+        found = []
+        for note_id, progress in self.progress.items():
+            waiting = self.indexed_open.get(note_id, set()) - self.relation_judged.get(
+                note_id, set()
+            )
+            if (
+                progress.lane_status is LaneStatus.ACTIVE
+                and progress.watermark_sequence
+                and waiting
+            ):
+                found.append(UnjudgedNote(note_id, progress.watermark_sequence, frozenset(waiting)))
+        return tuple(found[:limit])
 
     async def record_judged_propositions(self, note_id: Tsid, propositions: Sequence[str]) -> None:
         self.relation_judged.setdefault(note_id, set()).update(propositions)

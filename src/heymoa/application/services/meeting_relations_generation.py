@@ -7,7 +7,7 @@
 import logging
 from dataclasses import dataclass, replace
 
-from heymoa.application.dto.meeting_analysis.assignment import AssignmentDraft
+from heymoa.application.dto.meeting_analysis.assignment import AssignmentDrafts
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
 from heymoa.application.dto.meeting_analysis.project_relation import (
     ProjectRelationDrafts,
@@ -15,7 +15,7 @@ from heymoa.application.dto.meeting_analysis.project_relation import (
 )
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
-    EvaluationResult,
+    EvaluationDrafts,
     RelationDrafts,
     RelationResult,
 )
@@ -51,9 +51,9 @@ logger = logging.getLogger(__name__)
 class RelationsDrafts:
     """RELATIONS 영역의 세 호출이 낸 초안입니다. 선별 전이라 참조는 아직 라벨·번호입니다."""
 
-    relations: RelationDrafts | EvaluationResult
-    """생성기가 다른 영역의 결과를 돌려주면 평가 결과가 옵니다. 선별이 거절합니다."""
-    assignments: tuple[AssignmentDraft, ...]
+    relations: RelationDrafts | EvaluationDrafts
+    """생성기가 다른 영역의 결과를 돌려주면 평가 초안이 옵니다. 선별이 거절합니다."""
+    assignments: AssignmentDrafts
     project: ProjectRelationInput
     project_relations: ProjectRelationDrafts
 
@@ -77,15 +77,15 @@ async def generate_relations_drafts(
 
 async def _generate_assignments(
     generator: MeetingGenerator, job: MeetingAnalysisJob, assignment_window: int
-) -> tuple[AssignmentDraft, ...]:
+) -> AssignmentDrafts:
     windows = select_assignment_windows(job.inputs, assignment_window)
     if not windows.windows:
-        return ()
+        return AssignmentDrafts(())
     try:
         return await generator.generate_assignments(windows, job.run_id)
     except Exception as error:
         _report_optional_failure(job, "assignments", error)
-        return ()
+        return AssignmentDrafts(())
 
 
 async def _generate_project_relations(
@@ -128,7 +128,7 @@ def screen_relations_drafts(job: MeetingAnalysisJob, drafts: RelationsDrafts) ->
     Raises:
         ValueError: 관계 호출이 관계 초안이 아닌 것을 돌려줬을 때.
     """
-    if isinstance(drafts.relations, EvaluationResult):
+    if isinstance(drafts.relations, EvaluationDrafts):
         raise ValueError("요청 영역과 생성 결과가 다릅니다")
     relations = screen_relations(job.inputs, drafts.relations)
     assignments = screen_assignments(job.inputs, drafts.assignments)
@@ -162,7 +162,7 @@ def _report_dropped(
             "회의 담당·기한 선별: run_id=%s dropped=%d reasons=%s",
             job.run_id,
             len(assignments.dropped),
-            [f"T{item.action_item}: {item.reason}" for item in assignments.dropped],
+            [f"T{item.action_item or '?'}: {item.reason}" for item in assignments.dropped],
         )
     if project.dropped:
         logger.warning(

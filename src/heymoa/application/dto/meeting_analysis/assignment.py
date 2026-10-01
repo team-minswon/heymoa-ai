@@ -14,6 +14,7 @@ __all__ = [
     "AssigneeDraft",
     "Assignment",
     "AssignmentDraft",
+    "AssignmentDrafts",
     "AssignmentInput",
     "AssignmentWindow",
 ]
@@ -51,6 +52,13 @@ class AssignmentDraft:
     due: str | None
     due_candidates: tuple[str, ...]
     citations: tuple[int, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class AssignmentDrafts:
+    items: tuple[AssignmentDraft, ...]
+    rejected: int = 0
+    """출력 스키마를 어겨 옮기지 못한 판정 수입니다."""
 
 
 @dataclass(frozen=True, slots=True)

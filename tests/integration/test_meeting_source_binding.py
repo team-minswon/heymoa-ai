@@ -16,6 +16,7 @@ from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.application.services.meeting_generation import MeetingGeneration
 from heymoa.application.services.meeting_readiness import MeetingReadinessCheck
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus
+from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
 from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
 from heymoa.infrastructure.persistence.meeting_archive import input_version
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
@@ -76,14 +77,16 @@ async def setup(factory: Any, payload: Any) -> Any:
         service = MeetingExecution(
             runs,
             Running(),
-            MeetingGeneration(
-                MeetingReadinessCheck(
-                    _Progress(), ReadinessWaitPolicy(timeout_seconds=0, interval_seconds=1)
-                ),
-                build(model),
-                result_version_factory=new_tsid,
-                projects=EmptyProjects(),
-                assignment_window=3,
+            LangGraphMeetingGeneration(
+                MeetingGeneration(
+                    MeetingReadinessCheck(
+                        _Progress(), ReadinessWaitPolicy(timeout_seconds=0, interval_seconds=1)
+                    ),
+                    build(model),
+                    result_version_factory=new_tsid,
+                    projects=EmptyProjects(),
+                    assignment_window=3,
+                )
             ),
             HttpMeetingResultNotifier(remote),
             identifier_factory=new_tsid,
@@ -109,7 +112,9 @@ async def test_화자_대상_검증을_통과한_원본만_모델에_전달하�
     terminal = await service.execute(_request(payload))
     stored = await runs.load(terminal.run_id)
     relations = model.sent.get("RelationOutput")
-    rendered = json.loads(relations[-1].content) if relations else None
+    rendered = (
+        json.loads(next(m.content for m in relations if m.type == "human")) if relations else None
+    )
     [result] = terminal.results
     assert (
         json.loads(stored.snapshot)["inputs"]["read"].get("speaker_source_segment_ids"),

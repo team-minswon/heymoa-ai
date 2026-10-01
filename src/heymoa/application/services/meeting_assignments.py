@@ -11,6 +11,7 @@ from heymoa.application.dto.meeting_analysis.assignment import (
     AssigneeDraft,
     Assignment,
     AssignmentDraft,
+    AssignmentDrafts,
     AssignmentInput,
     AssignmentWindow,
 )
@@ -20,7 +21,11 @@ from heymoa.application.dto.meeting_analysis.input import (
     ProposalReference,
 )
 from heymoa.application.identifiers.ordinals import OrdinalTable
-from heymoa.application.services.meeting_references import resolve_citations, resolve_slot
+from heymoa.application.services.meeting_references import (
+    REJECTED_BY_SCHEMA,
+    resolve_citations,
+    resolve_slot,
+)
 from heymoa.domain.value_objects.proposal import ProposalKind
 
 __all__ = [
@@ -36,7 +41,8 @@ __all__ = [
 class DroppedAssignment:
     """모델이 낸 담당·기한 중 규칙에 맞지 않아 버리거나 미정으로 돌린 부분입니다."""
 
-    action_item: int
+    action_item: int | None
+    """스키마를 어겨 할 일 번호를 읽지 못했으면 `None` 입니다."""
     reason: str
 
 
@@ -75,9 +81,7 @@ def select_assignment_windows(inputs: MeetingInput, window: int) -> AssignmentIn
     return AssignmentInput(inputs, tuple(windows))
 
 
-def screen_assignments(
-    inputs: MeetingInput, drafts: tuple[AssignmentDraft, ...]
-) -> AssignmentScreening:
+def screen_assignments(inputs: MeetingInput, drafts: AssignmentDrafts) -> AssignmentScreening:
     """번호 그대로의 초안을 입력의 참조로 해석하고, 규칙을 어긴 부분만 버리거나 미정으로 돌립니다.
 
     출력이 할 일 번호를 받으므로 할 일이 아닌 명제의 담당·기한은 출력에 없습니다. 표 밖 번호·철회한
@@ -86,8 +90,8 @@ def screen_assignments(
     """
     current = tuple(item.reference for item in _current_action_items(inputs))
     kept: dict[ProposalReference, Assignment] = {}
-    dropped: list[DroppedAssignment] = []
-    for draft in drafts:
+    dropped = [DroppedAssignment(None, REJECTED_BY_SCHEMA) for _ in range(drafts.rejected)]
+    for draft in drafts.items:
         assignment, reasons = _judge_assignment(inputs, current, tuple(kept), draft)
         dropped.extend(DroppedAssignment(draft.action_item, reason) for reason in reasons)
         if assignment is not None:

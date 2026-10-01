@@ -1,17 +1,22 @@
 from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 
-from heymoa.application.dto.relations import RelationQuery
+from heymoa.application.dto.live.change import Change
+from heymoa.application.dto.live.snapshot import LiveSnapshot
+from heymoa.application.dto.relations import RelationCounts, RelationQuery
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.relation_lifecycle import RelationEvent
 
 __all__ = [
     "RelationArrivals",
+    "RelationFlow",
     "RelationJudge",
     "RelationJudgeError",
     "RelationLedger",
     "RelationLedgerConflictError",
     "RelationLedgerError",
+    "UnjudgedNote",
 ]
 
 
@@ -39,11 +44,26 @@ class RelationLedger(ABC):
         """
 
 
+@dataclass(frozen=True, slots=True)
+class UnjudgedNote:
+    """색인에 열린 명제가 있는데 관계 판정을 아직 안 받은 회의입니다."""
+
+    note_id: Tsid
+    watermark_sequence: int
+    """마지막으로 적용한 전사입니다. 스냅숏을 이 자리로 읽습니다."""
+    propositions: frozenset[str]
+    """색인이 열렸다고 아는, 판정을 안 받은 명제입니다."""
+
+
 class RelationArrivals(ABC):
     """관계 판정을 받은 명제입니다. 관계 없음으로 끝난 명제도 들어 있어 다시 묻지 않습니다.
 
     관계 이력에는 간선이 생긴 명제만 남으므로 따로 둡니다.
     """
+
+    @abstractmethod
+    async def find_unjudged_notes(self, limit: int) -> tuple[UnjudgedNote, ...]:
+        """lane 이 서 있고 적용한 전사가 있는 회의만 냅니다. 신호를 놓친 회의를 폴링이 잇는 자리입니다."""
 
     @abstractmethod
     async def load_judged_propositions(self, note_id: Tsid) -> frozenset[str]: ...
@@ -74,4 +94,19 @@ class RelationJudge(ABC):
 
         Raises:
             RelationJudgeError: 응답이 질문 모양이 아닐 때입니다.
+        """
+
+
+class RelationFlow(ABC):
+    @abstractmethod
+    async def run_relations(
+        self, snapshot: LiveSnapshot, changes: Sequence[Change]
+    ) -> RelationCounts | None:
+        """스냅숏에서 판정 안 받은 명제의 관계를 묻고, `changes` 의 끝점 변화에 반응해 이력에 덧붙입니다.
+
+        도착 하나의 판정 실패·시간 초과는 그 도착의 관계 없음입니다. 이력을 읽거나 쓰지 못하면
+        올립니다 — 판정받은 것으로 안 적혀 다음 흐름이 다시 묻습니다.
+
+        Returns:
+            한 일의 수. 도착도 끝점 변화도 없어 부르지 않았으면 `None` 입니다.
         """

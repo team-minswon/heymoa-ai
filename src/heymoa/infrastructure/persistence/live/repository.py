@@ -3,7 +3,19 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any, cast
 
-from sqlalchemy import Select, Table, Update, and_, bindparam, exists, func, or_, select, update
+from sqlalchemy import (
+    Select,
+    Table,
+    Update,
+    all_,
+    and_,
+    bindparam,
+    exists,
+    func,
+    or_,
+    select,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import aliased
 
@@ -11,13 +23,14 @@ from heymoa.application.dto.live.dispatch import Attempt, LiveNoteState, LivePro
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.live.indexing import LiveIndexProgress, UnindexedNote
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
-from heymoa.application.interfaces.relations import RelationArrivals
+from heymoa.application.interfaces.relations import RelationArrivals, UnjudgedNote
 from heymoa.domain.value_objects.live_dispatch import (
     UNDELIVERED_FAILURES,
     AttemptStatus,
     LaneStatus,
     next_watermark,
 )
+from heymoa.domain.value_objects.proposal import ProposalStatus
 from heymoa.infrastructure.persistence.live.rows import (
     LiveContextAttemptRecord,
     LiveContextProgressRecord,
@@ -30,6 +43,7 @@ from heymoa.infrastructure.persistence.live.statements import (
     to_attempt,
     to_progress,
 )
+from heymoa.infrastructure.persistence.search.rows.proposal import ProposalIndexRecord
 
 __all__ = ["PgLiveProgressRepository"]
 
@@ -184,6 +198,32 @@ class PgLiveProgressRepository(LiveProgressRepository, LiveIndexProgress, Relati
         async with self._session_factory() as session:
             judged = await session.scalar(statement)
         return frozenset(judged or ())
+
+    async def find_unjudged_notes(self, limit: int) -> tuple[UnjudgedNote, ...]:
+        progress, index = LiveContextProgressRecord, ProposalIndexRecord
+        statement = (
+            select(
+                progress.note_id,
+                progress.watermark_sequence,
+                func.array_agg(index.candidate_id),
+            )
+            .join(index, index.note_id == progress.note_id)
+            .where(
+                progress.lane_status == LaneStatus.ACTIVE.value,
+                progress.watermark_sequence > 0,
+                index.status == ProposalStatus.OPEN.value,
+                index.candidate_id != all_(progress.relation_judged),
+            )
+            .group_by(progress.note_id, progress.watermark_sequence)
+            .order_by(progress.note_id)
+            .limit(limit)
+        )
+        async with self._session_factory() as session:
+            rows = (await session.execute(statement)).all()
+        return tuple(
+            UnjudgedNote(parse_tsid(note_id), watermark, frozenset(ids))
+            for note_id, watermark, ids in rows
+        )
 
     async def record_judged_propositions(self, note_id: Tsid, propositions: Sequence[str]) -> None:
         column = LiveContextProgressRecord.relation_judged

@@ -36,7 +36,7 @@ def _gate(*, relations: bool) -> tuple[int, timedelta]:
         observability=ObservabilitySettings(),
         stream=StreamSettings(),
     )
-    worker = live_dispatch(
+    worker, _ = live_dispatch(
         settings,
         POLICIES,
         create_engine(settings.database.url, settings.database, POLICIES.database),
@@ -46,6 +46,7 @@ def _gate(*, relations: bool) -> tuple[int, timedelta]:
         cast(Any, None),
         embeddings=cast(Any, None),
         judge_client=build_judge_client(settings, POLICIES),
+        tracing=list,
     )
     deps = cast(Any, worker)._service._deps
     return deps.token_threshold, deps.time_threshold

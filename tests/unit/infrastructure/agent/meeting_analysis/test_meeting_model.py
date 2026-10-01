@@ -13,7 +13,7 @@ from benchmarks.meeting.cases import read_meeting_input
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
-    EvaluationResult,
+    EvaluationDrafts,
     RelationDrafts,
 )
 from heymoa.application.identifiers.tsid import Tsid
@@ -219,7 +219,7 @@ async def test_평가_불가는_오류와_구분합니다(meeting: MeetingInput)
             }
         )
     ).generate_region(meeting, AnalysisRegion.EVALUATION, Tsid(401))
-    assert isinstance(result, EvaluationResult) and result.unavailable_reason == "근거 부족"
+    assert isinstance(result, EvaluationDrafts) and result.unavailable_reason == "근거 부족"
 
 
 def test_렌더는_종류별로_묶되_철회와_해결된_질문을_빼지_않습니다(meeting: MeetingInput) -> None:
@@ -342,3 +342,24 @@ def test_모델이_보는_라벨은_모두_그_명제로_되돌아갑니다(path
         == content
         for label, content in shown.items()
     )
+
+
+EVALUATION = {
+    "observations": [],
+    "scope": "회의",
+    "criteria": "기준",
+    "unavailable_reason": "근거 부족",
+}
+
+
+@pytest.mark.parametrize("first", [True, False])
+async def test_입력을_앞에_두면_관계와_평가의_첫_메시지가_바이트까지_같습니다(
+    meeting: MeetingInput, first: bool
+) -> None:
+    """같은 회의 입력을 나누는 두 영역이 앞부분 캐시를 나눕니다. 끄면 영역마다 다른 지시가 앞에 섭니다."""
+    model = Model(relations(), replies={"EvaluationOutput": EVALUATION})
+    generator = build(model, shared_input_first=first)
+    await generator.generate_region(meeting, AnalysisRegion.RELATIONS, Tsid(401))
+    await generator.generate_region(meeting, AnalysisRegion.EVALUATION, Tsid(401))
+    heads = [model.sent[name][0].content for name in ("RelationOutput", "EvaluationOutput")]
+    assert (heads[0] == heads[1], heads[0] == render_meeting(meeting)) == (first, first)

@@ -5,7 +5,7 @@
 
 실행기(`tests.load.run`)가 부릅니다. 초마다 `proc<i>.csv` 에 풀·tick 수를, cycle 마다
 `proc<i>-cycles.jsonl` 에 한 줄을, 끝나면 `proc<i>-db.json` 에 쿼리 자리별 DB 시간과 풀 대기를 씁니다.
-`--relations` 는 `LIVE_RELATIONS_ENABLED=true` 조립과 같습니다 — 관계 단계를 세우고 게이트를
+`--relations` 는 `LIVE_RELATIONS_ENABLED=true` 조립과 같습니다 — 관계 흐름을 세우고 게이트를
 `gate_with_relations` 로 고릅니다. 색인 작업(`live_index`)도 같은 조립으로 같이 돕니다.
 관측 자리들은 이 실행만 쓰므로 한 파일에 둡니다.
 """
@@ -35,8 +35,10 @@ from heymoa.application.services.live_dispatch.reports import (
     DispatchNoteReport,
     DispatchTickReport,
 )
+from heymoa.application.services.relations.flow import LiveRelationService, RelationTickReport
 from heymoa.application.services.relations.stage import RelationStage
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus
+from heymoa.infrastructure.agent.live.relations.graph import LangGraphRelationFlow
 from heymoa.infrastructure.config.settings import DatabaseSettings
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.persistence.deleted_notes import PgDeletedNotes
@@ -47,6 +49,7 @@ from heymoa.infrastructure.policies.loading import Policies, load_policies
 from heymoa.infrastructure.server.relation_ledger import HttpRelationLedger
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
 from heymoa.infrastructure.workers.live_index import LiveIndexWorker
+from heymoa.infrastructure.workers.live_relations import LiveRelationWorker
 from tests.load.server import (
     LoadClassifier,
     LoadJudge,
@@ -127,8 +130,6 @@ class _Recorder:
             "status": str(note.attempt_status),
             "totalMs": timings.total_ms,
             "feltMs": felt,
-            "relJudged": None if note.relations is None else note.relations.judged,
-            "relError": note.relation_error_type,
             "error": note.error_type,
         }
         self.cycles.write(json.dumps(row) + "\n")
@@ -141,19 +142,42 @@ class _Recorder:
 
 @dataclass(slots=True)
 class _IndexRecorder:
-    """색인 작업의 관측 자리입니다. 끝난 회의를 몇 개 색인했고 관계를 얼마나 따라잡았나를 셉니다."""
+    """색인 작업의 관측 자리입니다. 끝난 회의를 몇 개 색인했나를 셉니다."""
 
     ticks: int = 0
     indexed: int = 0
-    relations_judged: int = 0
     failures: collections.Counter[str] = field(default_factory=collections.Counter)
 
     def report_tick(self, report: IndexTickReport) -> None:
         self.ticks += 1
         self.indexed += report.indexed_notes
-        self.relations_judged += report.relations.judged
         for failure in report.failures:
             self.failures[str(failure.error_type)] += 1
+
+    def report_failure(self, error: BaseException) -> None:
+        self.failures[type(error).__name__] += 1
+
+
+@dataclass(slots=True)
+class _RelationRecorder:
+    """관계 흐름의 관측 자리입니다. 판정한 도착과 건너뛰거나 합친 흐름, 실패를 셉니다."""
+
+    runs: int = 0
+    judged: int = 0
+    skipped: int = 0
+    coalesced: int = 0
+    failures: collections.Counter[str] = field(default_factory=collections.Counter)
+
+    def report_tick(self, report: RelationTickReport) -> None:
+        self.skipped += report.skipped
+        self.coalesced += report.coalesced
+        if report.find_error_type is not None:
+            self.failures[report.find_error_type] += 1
+        for run in report.runs:
+            self.runs += 1
+            self.judged += 0 if run.counts is None else run.counts.judged
+            if run.error_type is not None:
+                self.failures[run.error_type] += 1
 
     def report_failure(self, error: BaseException) -> None:
         self.failures[type(error).__name__] += 1
@@ -283,19 +307,29 @@ def _relations(
     index: PgProposalIndex,
     events: LoadRelationEvents,
     rng: random.Random,
-) -> RelationStage:
-    """`container/lanes.py` 의 `_relations` 와 같은 조립입니다. 판정과 이력 서버만 대역입니다.
-
-    운영처럼 cycle 과 색인 작업이 이력 어댑터를 따로 갖고, 서버(이력 대역)는 같이 봅니다.
-    """
+    server: LoadServer,
+) -> LiveRelationService:
+    """`container/lanes.py` 의 관계 흐름과 같은 조립입니다. 판정과 이력 서버만 대역입니다."""
     client = httpx.AsyncClient(transport=httpx.MockTransport(events), base_url="http://server")
-    return RelationStage(
+    stage = RelationStage(
         HttpRelationLedger(client),
         progress,
         LoadRelationJudge(rng),
         policies.relations,
         index,
         policies.live.retrieval,
+    )
+    lane = policies.lane
+    return LiveRelationService(
+        LangGraphRelationFlow(
+            stage,
+            judge_seconds=lane.relation_timeout_seconds,
+            ledger_seconds=lane.relation_ledger_seconds,
+            max_concurrency=lane.relation_max_concurrency,
+        ),
+        server,
+        progress,
+        notes_per_tick=lane.relation_notes_per_tick,
     )
 
 
@@ -304,7 +338,7 @@ def _service(
     server: LoadServer,
     rng: random.Random,
     events: LoadRelationEvents | None,
-) -> tuple[LiveDispatchService, LoadClassifier]:
+) -> tuple[LiveDispatchService, LoadClassifier, LiveRelationService | None]:
     """`container/lanes.py` 의 `live_dispatch` 와 같은 조립입니다. 서버·모델 자리만 대역입니다."""
     policies = load_policies()
     lane = policies.lane
@@ -312,6 +346,10 @@ def _service(
     vectors = LoadVectors()
     index = PgProposalIndex(session_factory, vectors, policies.indexing.revival_batches)
     classifier = LoadClassifier(index, vectors, rng)
+    progress = PgLiveProgressRepository(session_factory)
+    relations = (
+        None if events is None else _relations(policies, progress, index, events, rng, server)
+    )
     service = LiveDispatchService(
         server,
         server,
@@ -329,19 +367,13 @@ def _service(
         gate=lane.gate if events is None else lane.gate_with_relations,
         max_concurrency=lane.max_concurrency,
         context_lines=policies.live.max_context_segments,
-        relations=None
-        if events is None
-        else _relations(policies, PgLiveProgressRepository(session_factory), index, events, rng),
+        relations=relations,
     )
-    return service, classifier
+    return service, classifier, relations
 
 
 def _index_worker(
-    engine: AsyncEngine,
-    server: LoadServer,
-    events: LoadRelationEvents | None,
-    recorder: _IndexRecorder,
-    rng: random.Random,
+    engine: AsyncEngine, server: LoadServer, recorder: _IndexRecorder
 ) -> LiveIndexWorker:
     """`container/lanes.py` 의 `live_index` 와 같은 조립입니다."""
     policies = load_policies()
@@ -354,7 +386,6 @@ def _index_worker(
         index,
         lane=policies.lane,
         deleted_notes=PgDeletedNotes(session_factory),
-        relations=None if events is None else _relations(policies, progress, index, events, rng),
     )
     return LiveIndexWorker(service, recorder, interval_seconds=policies.lane.index_interval_seconds)
 
@@ -403,6 +434,7 @@ async def _run(args: argparse.Namespace) -> None:
     clock = _DbClock(engine)
     events = LoadRelationEvents() if args.relations else None
     indexing = _IndexRecorder()
+    relating = _RelationRecorder()
     out = Path(args.out)
     with (
         (out / f"proc{args.index}.csv").open("w", encoding="utf-8") as seconds,
@@ -410,14 +442,27 @@ async def _run(args: argparse.Namespace) -> None:
     ):
         recorder = _Recorder(cycles)
         rng = random.Random(args.index)
-        service, classifier = _service(engine, server, rng, events)
+        service, classifier, relations = _service(engine, server, rng, events)
         worker = LiveDispatchWorker(
             service,
             recorder,
             interval_seconds=policies.lane.poll_interval_seconds,
         )
-        index_worker = _index_worker(engine, server, events, indexing, rng)
+        index_worker = _index_worker(engine, server, indexing)
         tasks = [
+            *(
+                []
+                if relations is None
+                else [
+                    asyncio.create_task(
+                        LiveRelationWorker(
+                            relations,
+                            relating,
+                            interval_seconds=policies.lane.relation_poll_seconds,
+                        ).run()
+                    )
+                ]
+            ),
             asyncio.create_task(worker.run()),
             asyncio.create_task(index_worker.run()),
             asyncio.create_task(_sample(recorder, gauge, seconds, started.timestamp())),
@@ -434,8 +479,14 @@ async def _run(args: argparse.Namespace) -> None:
         "index": {
             "ticks": indexing.ticks,
             "indexed": indexing.indexed,
-            "relationsJudged": indexing.relations_judged,
             "failures": dict(indexing.failures),
+        },
+        "relations": {
+            "runs": relating.runs,
+            "judged": relating.judged,
+            "skipped": relating.skipped,
+            "coalesced": relating.coalesced,
+            "failures": dict(relating.failures),
         },
         "modelCalls": classifier.asked,
         "relationEvents": None
