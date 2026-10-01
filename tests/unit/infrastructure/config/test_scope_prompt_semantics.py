@@ -122,3 +122,12 @@ def test_하위_agent_task_기준을_풀어_쓴다() -> None:
 def test_하위_agent_도_도구_결과의_태그를_가른다(name: str, tag: str) -> None:
     """provider 도구 결과도 같은 경계로 감쌉니다. 하위 agent 가 태그의 뜻을 모르면 자료 속 안내를 따릅니다."""
     assert f"<{tag}>" in PROMPTS[name]
+
+
+@pytest.mark.parametrize("name", ["providers/linear", "providers/github"])
+def test_하위_agent_는_쓰기를_채팅으로_되묻지_않고_도구로_부른다(name: str) -> None:
+    """조회만 하고 「변경할까요?」로 되물으면 승인 카드가 안 서고 작업도 안 됩니다.
+    실행 전 승인은 쓰기 도구 호출에서 heymoa 가 받습니다."""
+    body = PROMPTS[name]
+
+    assert ("쓰기 도구를 부릅니다" in body, "되묻지 않습니다" in body) == (True, True)
