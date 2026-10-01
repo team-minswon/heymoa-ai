@@ -1,12 +1,41 @@
 # agent 그래프
 
-`infrastructure/agent/`가 조립하는 채팅 그래프의 **위상과 상태 전이**다.
-왜 이 구조를 골랐는지는 [APP-298 agent-design.md](../issues/APP-298-layer-restructure/agent-design.md)가 갖는다.
+`infrastructure/agent/`가 조립하는 그래프의 **위상과 상태 전이**다.
+채팅 구조를 고른 이유는 [APP-298 agent-design.md](../issues/APP-298-layer-restructure/agent-design.md)가 갖는다.
 여기는 "지금 노드가 어떻게 이어져 있나"만 적는다.
 
-회의·프로젝트 분석은 그래프를 세우지 않는다. 입력이 통째로 주어지고 답이 정해진 모양이라
-영역마다 구조화 출력 호출 하나로 끝난다(`agent/analysis/meeting.py`·`project.py`).
-채팅은 무엇을 몇 번 부를지를 모델이 정하므로 순환이고, 순환이면 상한과 checkpoint가 따라온다.
+호출이 여럿이거나 병렬·분기·사람 대기가 있는 흐름은 그래프로 짜고, 호출 하나로 끝나는 것만 그래프
+없이 둔다([ADR](../decisions/2026-10-01-dag-flows-use-langgraph.md)). 지금 그래프인 것은 셋이다.
+
+| 흐름 | 그래프 | 자리 |
+|---|---|---|
+| 채팅 | 순환. 무엇을 몇 번 부를지 모델이 정해 상한과 checkpoint가 따라온다 | `agent/chatbot/` · 아래 |
+| 회의 Summary 안건 경로 | 경계 → 해석(Send)·종합 → 조립. checkpoint 없음 | `agent/analysis/agenda_graph.py` · 아래 |
+| 실시간 분류 | 직선 4노드. 임베딩·색인·모델 세 호출이고 노드는 순수 함수를 부른다(APP-452) | `agent/live/graph.py` |
+
+회의 RELATIONS·EVALUATION·기존 SUMMARY 는 호출이 여럿이라 기준 안이지만 아직 `await` 로 이어져 있고
+(`application/services/meeting_generation.py`), 전환 이슈로 옮긴다. 프로젝트 개념 요약은 호출 하나라
+그래프가 없다(`agent/analysis/project.py`).
+
+---
+
+# 회의 Summary 안건 그래프
+
+```mermaid
+flowchart LR
+    S(["START"]) --> SEG["<b>segment</b><br/>안건 경계 호출 하나<br/>실패면 개수로 자름"]
+    SEG -->|"처리 단위마다 Send"| R["<b>read</b><br/>안건 해석<br/>실패면 명제 나열"]
+    SEG -->|"종합이 해석과 동시"| SY["<b>synthesize</b><br/>결정 종합<br/>후보 없으면 안 부름"]
+    R -->|"동시면"| A["<b>assemble</b><br/>SummaryResult 조립"]
+    R -.->|"해석 뒤면"| SY
+    SY --> A
+    A --> E(["END"])
+```
+
+해석·종합은 run config `max_concurrency`(정책 `agenda_summary.max_concurrency`) 안에서 함께 돈다.
+단위 실패·시간 초과(`unit_timeout_seconds`)는 노드 안에서 대체 결과와 사유로 바뀌어 다른 단위를 막지 않고,
+바깥 취소는 그대로 올라간다. 모델 출력의 틀린 항목(범위 밖 경계·근거 번호, 근거가 빈 문장)은
+그 항목만 버리고 단계별 수를 센다(`agenda_dropped`). 남는 것이 없을 때만 단위가 대체된다. 노드 밖으로 나가는 예외는 조립이 불변식에 걸린 것뿐이고 영역 실패가 된다.
 
 ---
 

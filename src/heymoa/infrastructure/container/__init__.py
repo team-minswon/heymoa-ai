@@ -432,6 +432,7 @@ def assemble(
     return Container(
         settings=settings,
         meeting_analysis=build_meeting_analysis(
+            settings.runtime,
             policies,
             engine,
             server,

@@ -13,6 +13,7 @@ from benchmarks.experiment.recording import Row
 from benchmarks.experiment.workflows.port import CaseSet, RunContext
 from benchmarks.meeting.cases import MeetingCase, load_cases
 from benchmarks.meeting.run import RegionOutcome, analyze_meeting
+from heymoa.application.dto.meeting_analysis.agenda import AgendaSummary
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, RegionFailure
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 
@@ -41,13 +42,32 @@ class MeetingAdapter:
             yield row | await self._analyze(case, run, prompts)
 
     async def _analyze(self, case: MeetingCase, run: RunContext, prompts: StaticPrompts) -> Row:
+        agendas: list[AgendaSummary] = []
         try:
             outcomes = await analyze_meeting(
-                case, self._regions, policies=run.policies, models=run.models, prompts=prompts
+                case,
+                self._regions,
+                policies=run.policies,
+                models=run.models,
+                prompts=prompts,
+                meeting=run.settings.meeting,
+                report=lambda _run_id, summary: agendas.append(summary),
             )
         except Exception as error:  # noqa: BLE001 — 실패를 기록하고 다음 회의로 갑니다.
             return {"ok": False, "error": f"{type(error).__name__}: {error}"}
-        return region_row(outcomes)
+        row = region_row(outcomes)
+        return row | {"agenda": agenda_value(agendas[-1])} if agendas else row
+
+
+def agenda_value(summary: AgendaSummary) -> Row:
+    """안건 요약의 단계별 대체 사유입니다. 대체 결과도 영역으로는 성공이라 채점 전에 이것부터 셉니다."""
+    return {
+        "segmentation": summary.segmentation,
+        "readings": list(summary.readings),
+        "synthesis": summary.synthesis,
+        "split_conclusions": summary.split_conclusions,
+        "dropped": asdict(summary.dropped),
+    }
 
 
 def region_row(outcomes: tuple[tuple[AnalysisRegion, RegionOutcome], ...]) -> Row:

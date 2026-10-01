@@ -1,7 +1,7 @@
 import asyncio
 import logging
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 
 import pytest
@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from tests.doubles.ports import EmptyProjects
 
 from heymoa.application.dto.live.dispatch import LiveProgress
+from heymoa.application.dto.meeting_analysis.agenda import AgendaSummary
 from heymoa.application.dto.meeting_analysis.assignment import AssignmentDraft, AssignmentInput
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
@@ -23,6 +24,7 @@ from heymoa.application.dto.meeting_analysis.result import (
     EvaluationAxis,
     EvaluationObservation,
     EvaluationResult,
+    MeetingRelation,
     RegionFailure,
     RegionSuccess,
     RelationDraft,
@@ -31,6 +33,7 @@ from heymoa.application.dto.meeting_analysis.result import (
 )
 from heymoa.application.dto.meeting_analysis.summary import (
     ClusterSentenceDraft,
+    ClusterSet,
     ParagraphDraft,
     SentenceDraft,
     SummaryDrafts,
@@ -51,7 +54,7 @@ from heymoa.application.policies.meeting_analysis import (
     ReadinessWaitPolicy,
     SummaryLimits,
 )
-from heymoa.application.services.meeting_generation import MeetingGeneration
+from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGeneration
 from heymoa.application.services.meeting_readiness import MeetingReadinessCheck
 from heymoa.application.services.meeting_references import label_of
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus
@@ -164,6 +167,7 @@ def _generation(
     projects: ProjectRelationTargets | None = None,
     run_timeout_seconds: float | None = None,
     summary_limits: SummaryLimits | None = None,
+    agendas: AgendaRoute | None = None,
 ) -> MeetingGeneration:
     return MeetingGeneration(
         readiness or MeetingReadinessCheck(Progress(), NO_WAIT),
@@ -171,6 +175,7 @@ def _generation(
         result_version_factory=_versions(),
         projects=projects or EmptyProjects(),
         summary_limits=summary_limits,
+        agendas=agendas,
         assignment_window=3,
         run_timeout_seconds=run_timeout_seconds,
     )
@@ -914,3 +919,117 @@ async def test_합치기를_끄면_나눈_단락_규칙에_걸린_요약은_거�
     )
     summary = results[AnalysisRegion.SUMMARY]
     assert isinstance(summary, RegionFailure) and summary.code == "INVALID_OUTPUT"
+
+
+AGENDA_SUMMARY = AgendaSummary(SummaryResult(ClusterSet(()), None, (), ()), None, (), None, 0)
+
+
+class AgendaSummaries:
+    """`AgendaSummarizer` 의 가짜입니다. 받은 관계를 남기고 빈 요약을 돌려줍니다."""
+
+    def __init__(self) -> None:
+        self.started = asyncio.Event()
+        """안건 요약이 시작되면 섭니다."""
+        self.relations: list[tuple[MeetingRelation, ...]] = []
+
+    async def summarize_agendas(
+        self, inputs: MeetingInput, relations: Sequence[MeetingRelation], run_id: Tsid
+    ) -> AgendaSummary:
+        self.started.set()
+        self.relations.append(tuple(relations))
+        return AGENDA_SUMMARY
+
+
+def _route(
+    agendas: AgendaSummaries,
+    *,
+    with_relations: bool = False,
+    reported: list[tuple[Tsid, AgendaSummary]] | None = None,
+) -> AgendaRoute:
+    sink = [] if reported is None else reported
+    return AgendaRoute(agendas, with_relations, lambda run_id, s: sink.append((run_id, s)))
+
+
+class RelationsAfterAgendas(Generator):
+    """관계 생성이 안건 경계 호출을 기다립니다. 요약이 관계 뒤에 시작하면 관계가 시간을 넘깁니다."""
+
+    def __init__(self, agendas: AgendaSummaries) -> None:
+        super().__init__()
+        self.agendas = agendas
+
+    async def generate_region(
+        self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
+    ) -> RelationDrafts | EvaluationResult:
+        if region is AnalysisRegion.RELATIONS:
+            async with asyncio.timeout(1):
+                await self.agendas.started.wait()
+        return await super().generate_region(inputs, region, run_id)
+
+
+async def test_안건_경로를_켜면_요약을_안건_경로로_만들고_기존_요약_모델은_부르지_않습니다(
+    job: MeetingAnalysisJob,
+) -> None:
+    generator = Generator()
+    generation = _generation(generator, agendas=_route(AgendaSummaries()))
+
+    results = dict([item async for item in generation.generate(job)])
+
+    summary = results[AnalysisRegion.SUMMARY]
+    assert (
+        generator.calls.count(AnalysisRegion.SUMMARY),
+        isinstance(summary, RegionSuccess) and summary.result,
+    ) == (0, AGENDA_SUMMARY.result)
+
+
+async def test_관계_해석을_끈_안건_경로는_요약을_관계와_동시에_시작합니다(
+    job: MeetingAnalysisJob,
+) -> None:
+    agendas = AgendaSummaries()
+    generation = _generation(RelationsAfterAgendas(agendas), agendas=_route(agendas))
+
+    results = dict([item async for item in generation.generate(job)])
+
+    assert isinstance(results[AnalysisRegion.RELATIONS], RegionSuccess)
+
+
+async def test_요약을_관계와_동시에_시작해도_결과는_영역_순서로_냅니다(
+    job: MeetingAnalysisJob,
+) -> None:
+    generation = _generation(Generator(), agendas=_route(AgendaSummaries()))
+
+    regions = [region async for region, _ in generation.generate(job)]
+
+    assert regions == list(AnalysisRegion)
+
+
+async def test_요약을_관계와_동시에_시작해도_관계가_실패하면_요약은_같은_사유입니다(
+    job: MeetingAnalysisJob,
+) -> None:
+    generation = _generation(Generator(AnalysisRegion.RELATIONS), agendas=_route(AgendaSummaries()))
+
+    results = dict([item async for item in generation.generate(job)])
+
+    assert results[AnalysisRegion.SUMMARY] == results[AnalysisRegion.RELATIONS]
+
+
+@pytest.mark.parametrize(("with_relations", "expected"), [(True, 1), (False, 0)])
+async def test_관계_해석을_켜야_안건_해석이_관계를_읽습니다(
+    job: MeetingAnalysisJob, with_relations: bool, expected: int
+) -> None:
+    agendas = AgendaSummaries()
+    generation = _generation(
+        LocalRelationGenerator(), agendas=_route(agendas, with_relations=with_relations)
+    )
+
+    _ = [item async for item in generation.generate(job)]
+
+    assert sum(len(r) for r in agendas.relations) == expected
+
+
+async def test_안건_요약의_단계별_결과를_관측에_넘깁니다(job: MeetingAnalysisJob) -> None:
+    reported: list[tuple[Tsid, AgendaSummary]] = []
+    generation = _generation(Generator(), agendas=_route(AgendaSummaries(), reported=reported))
+
+    _ = [item async for item in generation.generate(job)]
+
+    assert [run_id for run_id, _ in reported] == [job.run_id]

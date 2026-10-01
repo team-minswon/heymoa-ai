@@ -48,6 +48,8 @@ ENV_NAMES = {
     "EXTERNAL_WRITES_ENABLED",
     "LIVE_CONTEXT_ENABLED",
     "LIVE_RELATIONS_ENABLED",
+    "MEETING_AGENDA_SUMMARY_ENABLED",
+    "MEETING_SUMMARY_RELATIONS_ENABLED",
     "POLICY_MANIFEST_PATH",
     "SQS_CONSUMER_ENABLED",
     "SQS_QUEUE_NAME",
@@ -195,6 +197,16 @@ def test_내부_토큰은_찍어도_안_샌다() -> None:
 
 def test_실시간_context는_server_계약을_pin하기_전까지_기본으로_꺼져_있다() -> None:
     assert RuntimeSettings().live_context_enabled is False
+
+
+def test_안건_요약_경로는_기본으로_꺼져_있다() -> None:
+    """끄면 현행 SUMMARY 경로로 돕니다. 운영 모델 시간을 재기 전에는 켜지 않습니다."""
+    assert RuntimeSettings().meeting_agenda_summary_enabled is False
+
+
+def test_요약의_관계_해석은_기본으로_꺼져_있다() -> None:
+    """켜고 끈 요약 품질에 차이가 없어(APP-603 spec) 호출 입력이 작은 쪽이 기본입니다."""
+    assert RuntimeSettings().meeting_summary_relations_enabled is False
 
 
 def test_정책_manifest_경로는_기본으로_비어_있다() -> None:

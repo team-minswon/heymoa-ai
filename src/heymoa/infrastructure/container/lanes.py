@@ -26,7 +26,7 @@ from heymoa.application.services.live_dispatch import LiveDispatchService
 from heymoa.application.services.live_dispatch.indexing import LiveIndexService
 from heymoa.application.services.meeting_analysis_queue import QueuedMeetingAnalysis
 from heymoa.application.services.meeting_execution import MeetingExecution
-from heymoa.application.services.meeting_generation import MeetingGeneration
+from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGeneration
 from heymoa.application.services.meeting_readiness import MeetingReadinessCheck
 from heymoa.application.services.note_deletion import DeletedNoteSweep, NoteDeletedHandler
 from heymoa.application.services.project_analysis_queue import QueuedProjectAnalysis
@@ -37,11 +37,13 @@ from heymoa.application.services.project_index_sync import ProjectIndexSync
 from heymoa.application.services.relations.stage import RelationStage
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.infrastructure import observability
+from heymoa.infrastructure.agent.analysis.agenda_graph import LangGraphAgendaSummarizer
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.project import LangChainProjectGenerator
 from heymoa.infrastructure.agent.chatbot.runner import build_chat_runner
 from heymoa.infrastructure.agent.live.relations.jev_judge import JevRelationJudge
 from heymoa.infrastructure.agent.live.relations.judge import LiveRelationJudge
+from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.llm.decisions import JevDecisions
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
@@ -350,6 +352,7 @@ def build_chat(
 
 
 def build_meeting_analysis(
+    runtime: RuntimeSettings,
     policies: Policies,
     engine: AsyncEngine,
     server: httpx.AsyncClient,
@@ -361,6 +364,22 @@ def build_meeting_analysis(
     projects: ProjectRelationTargets,
 ) -> MeetingExecution:
     sessions = create_session_factory(engine)
+    generator = LangChainMeetingGenerator(policies.meeting_analysis, models, prompts, tracing)
+    observer = MeetingAnalysisObserver()
+    agendas = (
+        AgendaRoute(
+            # 모델 호출은 그래프 trace 아래로 이어지므로 그래프만 콜백을 받습니다.
+            LangGraphAgendaSummarizer(
+                LangChainMeetingGenerator(policies.meeting_analysis, models, prompts),
+                policies.meeting_analysis.agenda_summary,
+                tracing,
+            ),
+            runtime.meeting_summary_relations_enabled,
+            observer.report_agenda_summary,
+        )
+        if runtime.meeting_agenda_summary_enabled
+        else None
+    )
     return MeetingExecution(
         PgMeetingRuns(sessions),
         running,
@@ -368,9 +387,10 @@ def build_meeting_analysis(
             MeetingReadinessCheck(
                 PgMeetingAnalysisProgress(sessions), policies.meeting_analysis.readiness_wait
             ),
-            LangChainMeetingGenerator(policies.meeting_analysis, models, prompts, tracing),
+            generator,
             policies.meeting_analysis,
             projects=projects,
+            agendas=agendas,
         ),
         HttpMeetingResultNotifier(server),
         identifier_factory=new_tsid,
@@ -382,7 +402,7 @@ def build_meeting_analysis(
         ),
         indexing_timeout_seconds=policies.indexing.timeout_seconds,
         lease_seconds=policies.meeting_analysis.lease_seconds,
-        report_regions=MeetingAnalysisObserver().report_regions,
+        report_regions=observer.report_regions,
     )
 
 
