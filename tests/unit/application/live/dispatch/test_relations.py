@@ -167,7 +167,7 @@ async def test_관계_이력을_못_읽어도_분류_시도는_처리로_닫힙�
     repository, runs = FakeLiveProgressRepository(), _applying()
     relations = _relations(repository, _GatedJudge(), runs, _UnreadableLedger())
 
-    async with relations.serving():
+    async with relations.open_slots():
         report = await _service(runs=runs, repository=repository, relations=relations).tick()
 
     assert report.notes[0].attempt_status is AttemptStatus.PROCESSED
