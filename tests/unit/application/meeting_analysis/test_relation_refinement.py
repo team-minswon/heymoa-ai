@@ -3,8 +3,19 @@
 fixture 의 라벨: I1 이슈, D1 결정, T1·T2·T3 할 일, D2 철회된 결정, Q1 해결된 질문.
 """
 
+from collections.abc import Sequence
+from dataclasses import replace
+
+import pytest
+
 from heymoa.application.dto.meeting_analysis.agenda import UnitFailure
-from heymoa.application.dto.meeting_analysis.input import MeetingInput, ProposalReference
+from heymoa.application.dto.meeting_analysis.input import (
+    MeetingInput,
+    MeetingProposal,
+    MeetingUtterance,
+    OriginalCitation,
+    ProposalReference,
+)
 from heymoa.application.dto.meeting_analysis.refinement import (
     InheritedRelations,
     LinkDraft,
@@ -14,6 +25,7 @@ from heymoa.application.dto.meeting_analysis.refinement import (
     LinkPurpose,
 )
 from heymoa.application.dto.meeting_analysis.result import MeetingRelation
+from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.proposal_index import IndexedProposal
 from heymoa.application.services.meeting_references import resolve_label
 from heymoa.application.services.meeting_relation_assembly import (
@@ -21,13 +33,16 @@ from heymoa.application.services.meeting_relation_assembly import (
     to_relations,
 )
 from heymoa.application.services.meeting_relation_refinement import (
+    build_link_inputs,
     build_relation,
     inherit_relations,
     plan_clusters,
     rank_representatives,
     related_probes,
 )
+from heymoa.domain.value_objects.change import CitationRole
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
+from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.domain.value_objects.relation_lifecycle import (
     RelationEdge,
     RelationState,
@@ -186,14 +201,32 @@ def test_다듬기가_부모를_비우면_끊은_수로_셉니다(meeting: Meeti
 
 
 def test_원장_초안은_판을_이번_명제의_현재_판으로_붙입니다(meeting: MeetingInput) -> None:
-    inherited = inherit_relations(
-        {edge(meeting, "T1", "D1", "IMPLEMENTS"): state(edge(meeting, "T1", "D1", "IMPLEMENTS"))},
+    """원장은 판 1 에서 판정했고 job 의 명제는 판 2 입니다."""
+    revised = replace(
         meeting,
-        POLICY,
+        proposals=tuple(
+            replace(
+                p,
+                reference=ProposalReference(p.reference.id, 2),
+                resolves=p.resolves and ProposalReference(p.resolves.id, 2),
+            )
+            for p in meeting.proposals
+        ),
     )
-    assert [(r.source, r.target) for r in inherited.drafts] == [
-        (ref(meeting, "T1"), ref(meeting, "D1"))
-    ]
+    found = edge(revised, "T1", "D1", "IMPLEMENTS")
+    inherited = inherit_relations({found: state(found)}, revised, POLICY)
+    assert [(r.source.revision, r.target.revision) for r in inherited.drafts] == [(2, 2)]
+
+
+def test_이번_job_에_없는_명제의_원장_관계는_이어받지_않습니다(meeting: MeetingInput) -> None:
+    gone = RelationEdge("999999", str(ref(meeting, "D1").id), "IMPLEMENTS")
+    assert inherit_relations({gone: state(gone)}, meeting, POLICY).drafts == ()
+
+
+def test_철회한_명제의_원장_관계는_이어받지_않습니다(meeting: MeetingInput) -> None:
+    """D2 는 철회된 결정이라 job 의 현재 명제가 아닙니다."""
+    retracted = edge(meeting, "T1", "D2", "IMPLEMENTS")
+    assert inherit_relations({retracted: state(retracted)}, meeting, POLICY).drafts == ()
 
 
 def test_사람이_기각한_쌍은_다시_만들지_않습니다(meeting: MeetingInput) -> None:
@@ -226,6 +259,31 @@ def test_정의에_맞지_않는_원장_관계는_이어받지_않습니다(meet
     assert inherited.drafts == ()
 
 
+def test_입력_밖_번호의_부모_판정은_버린_수로_셉니다(meeting: MeetingInput) -> None:
+    assert to_relations(refine_call(meeting), LinkDrafts((link(9, 1),), ()), POLICY) == ((), 1)
+
+
+def test_부모를_따라_올라가_자기에게_닿는_관계는_버립니다(meeting: MeetingInput) -> None:
+    """T1→T2→T3 가 승인돼 있으면 T3→T1 은 cycle 을 닫습니다. 같은 쌍 규칙에는 걸리지 않습니다."""
+    approved = (
+        draft(meeting, "T1", "T2", MeetingRelationKind.DETAILS),
+        draft(meeting, "T2", "T3", MeetingRelationKind.DETAILS),
+    )
+    proposals = tuple(
+        p
+        for label in ("T1", "T2", "T3")
+        for p in meeting.proposals
+        if p.reference == ref(meeting, label)
+    )
+    refs = tuple(p.reference for p in proposals)
+    call = LinkInput(meeting, LinkPurpose.REFINE, proposals, refs, refs)
+    outcome = LinkOutcome(LinkDrafts((link(3, 1, "DETAILS"),), ()), None)
+    refined = assemble_relations(InheritedRelations((), approved), (), (call,), (outcome,), POLICY)
+    assert (ref(meeting, "T3"), ref(meeting, "T1")) not in [
+        (r.source, r.target) for r in refined.relations
+    ]
+
+
 def test_판단_보류한_부모는_부모_없음입니다(meeting: MeetingInput) -> None:
     """부모가 확실하지 않은 명제는 접지 않고 최상위 바로 아래에 둡니다."""
     uncertain = LinkDraft(2, 1, "IMPLEMENTS", RelationJudgment.UNCERTAIN, "약합니다.", ())
@@ -246,3 +304,86 @@ def test_색인_질의는_명제_본문과_근거_발화입니다(meeting: Meeti
     (probe,) = related_probes(meeting, (ref(meeting, "T1"),))
     item = next(p for p in meeting.proposals if p.reference == ref(meeting, "T1"))
     assert probe.text.startswith(item.content)
+
+
+LIMITS = load_policies().meeting_analysis.relation_refinement
+INTERLEAVED = ([ProposalKind.DECISION] * 10 + [ProposalKind.ACTION_ITEM]) * 30
+"""결정 열 개마다 할 일 하나가 끼는 명제 330개입니다. 이웃한 할 일끼리도 가까운 대표가 다릅니다."""
+
+
+def crowded(meeting: MeetingInput, kinds: Sequence[ProposalKind]) -> MeetingInput:
+    """`kinds` 순서로 명제가 발화 하나씩을 근거로 이어지는 회의입니다."""
+    return replace(
+        meeting,
+        proposals=tuple(
+            MeetingProposal(
+                ProposalReference(Tsid(1000 + n), 1),
+                kind,
+                f"명제 {n}",
+                ProposalStatus.OPEN,
+                None,
+                (OriginalCitation(Tsid(5000 + n), CitationRole.SUPPORTS),),
+            )
+            for n, kind in enumerate(kinds)
+        ),
+        utterances=tuple(
+            MeetingUtterance(Tsid(5000 + n), n + 1, f"발화 {n}", None, n * 1000)
+            for n in range(len(kinds))
+        ),
+    )
+
+
+def implements(child: int, parent: int) -> MeetingRelation:
+    return build_relation(
+        POLICY,
+        ProposalReference(Tsid(1000 + child), 1),
+        ProposalReference(Tsid(1000 + parent), 1),
+        MeetingRelationKind.IMPLEMENTS,
+        RelationJudgment.UNCERTAIN,
+        "초안입니다.",
+        (),
+    )
+
+
+def test_덩어리가_상한보다_크면_다듬기_호출을_만들지_않습니다(meeting: MeetingInput) -> None:
+    size = LIMITS.max_cluster_proposals
+    big = crowded(meeting, [ProposalKind.DECISION] + [ProposalKind.ACTION_ITEM] * size)
+    clusters, alone = plan_clusters(big, [implements(n, 0) for n in range(1, size + 1)])
+    calls = build_link_inputs(big, clusters, alone, POLICY, LIMITS, {})
+    assert [c for c in calls if c.purpose is LinkPurpose.REFINE] == []
+
+
+def test_명제_300개_회의에서_호출_하나에_싣는_명제는_정책_상한_안입니다(
+    meeting: MeetingInput,
+) -> None:
+    big = crowded(meeting, INTERLEAVED)
+    clusters, alone = plan_clusters(big, ())
+    calls = build_link_inputs(big, clusters, alone, POLICY, LIMITS, {})
+    bound = {
+        LinkPurpose.ATTACH: LIMITS.attach_batch_size + LIMITS.max_attach_parents,
+        LinkPurpose.CONNECT: LIMITS.max_connect_proposals,
+    }
+    assert [len(c.proposals) for c in calls if len(c.proposals) > bound[c.purpose]] == []
+
+
+def test_명제_300개_회의의_호출_수는_묶음과_창_수를_넘지_않습니다(meeting: MeetingInput) -> None:
+    big = crowded(meeting, INTERLEAVED)
+    clusters, alone = plan_clusters(big, ())
+    calls = build_link_inputs(big, clusters, alone, POLICY, LIMITS, {})
+    batches = -(-len(alone) // LIMITS.attach_batch_size)
+    windows = -(-len(clusters) // LIMITS.max_connect_proposals)
+    assert len(calls) <= batches + windows
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="APP-601 결함: 가까운 범위에 대표 전부를 넣어 compose_candidates 가 검색 몫을 늘 비웁니다",
+)
+def test_검색이_고른_먼_대표도_부모_후보에_듭니다(meeting: MeetingInput) -> None:
+    """대표가 후보 상한보다 많은 회의에서 맨 끝 할 일의 검색 1위가 맨 앞 결정입니다."""
+    big = crowded(meeting, [ProposalKind.DECISION] * 80 + [ProposalKind.ACTION_ITEM])
+    clusters, alone = plan_clusters(big, ())
+    first = clusters[0].representative
+    calls = build_link_inputs(big, clusters, alone, POLICY, LIMITS, {alone[0]: (first,)})
+    (attach,) = [c for c in calls if c.purpose is LinkPurpose.ATTACH]
+    assert first in attach.parents
