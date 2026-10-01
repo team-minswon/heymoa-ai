@@ -27,14 +27,42 @@
 | `workflow` | 케이스 | 부르는 것 | 한계 |
 |---|---|---|---|
 | `analysis` | 전사 세션 하나 | 이 트리에서 돌지 않습니다 | pro-34 병합으로 3섹션 분석기가 지워졌습니다. 기준 기록은 병합 전 커밋에서 뜨고, 여기서는 그 기록을 채점만 합니다. 띄우기 전 검사가 막고 보고서에 "실행 안 함"으로 나옵니다 |
-| `chat` | 케이스 JSON 하나(여러 턴) | `benchmarks.chat.run.run_case`(pytest 채팅 게이트와 같은 조립) | 검색은 대역입니다. 케이스 회의록 전사(와 심은 `search_hits`)에서 질의 낱말의 2·3글자 조각이 겹치는 줄을 점수순으로 줍니다. 순위는 pgvector 가 아니라 어휘 겹침입니다 |
+| `chat` | 케이스 JSON 하나(여러 턴) | `benchmarks.chat.run.run_case`(pytest 채팅 게이트와 같은 조립) | 검색은 기본이 대역입니다. 케이스 회의록 전사(와 심은 `search_hits`)에서 질의 낱말의 2·3글자 조각이 겹치는 줄을 점수순으로 줍니다. 순위는 pgvector 가 아니라 어휘 겹침입니다. `needs_index: true` 면 아래 「실물 색인 모드」로 돕니다 |
 | `live` | 전사 세션 하나를 6줄씩 자른 배치 | 제품 실시간 분류기 | 배치의 변경을 메모리 원장(`benchmarks/live/ledger.py`)에 쌓아 다음 스냅숏에 싣습니다(`live.feed_proposals`). **원장은 서버 적용 규칙의 근사**라 기록 `ledger.approximate` 와 보고서 한계에 적습니다. 워터마크·재시도·apply 왕복은 없습니다 |
 | `meeting_relation` · `meeting_evaluation` · `meeting_summary` | 명제·발화를 굳힌 회의 JSON 하나(`benchmarks/meeting/cases.py`) | 제품 회의 그래프(`LangGraphMeetingGeneration`)가 요청 영역(관계 / 평가 / 관계+요약)을 운영처럼 함께 돌려 영역 순서로 | 준비 확인은 늘 준비됨이고 프로젝트 대비 도착 항목이 비어 그 호출을 건너뜁니다. 회의 → 프로젝트 관계는 따로 재는 자리입니다. 요약을 안건 경로로 만들려면 설정 `meeting.agenda_summary` 를 켭니다(제품 스위치와 같은 조립). 기록 `agenda` 에 단계별 대체 사유가 실립니다 — 대체도 영역으로는 성공이라 채점 전에 이것부터 셉니다 |
 | `summary_loss` | 전사 세션 하나 | 실시간 분류의 누적 명제를 `MeetingInput`으로 옮긴 뒤 제품 관계+요약 경로 | 병합 전 `analysis` 결과를 기준선으로 가리키는 비교만 받습니다. 누적 원장은 `live`와 같은 근사입니다 |
 | `project_relation` | 회의 명제·프로젝트 스냅숏·명제별 후보를 고정한 JSON 하나(`benchmarks/project/cases.py`) | 제품 회의 생성기의 프로젝트 대비 호출과 `screen_project_relations` | 후보 수집(색인·그래프)은 재지 않습니다. 회의 입력 규칙은 회의 자리와 같은 로더를 씁니다 |
 | `project_summary` | 프로젝트 분석 요청 JSON 하나 | 제품 `ProjectGeneration` | 모델을 안 부르고 끝나는 실패(불완전한 스냅숏 등)도 운영과 같은 실패 코드로 기록합니다 |
 
-검색은 벡터 저장과 실물 인덱스가 없어 실행 자리가 없고, 보고서에 "실행 안 함"과 사유로 나옵니다.
+검색만 따로 재는 자리는 없습니다. 검색 품질은 채팅의 실물 색인 모드로 잽니다.
+
+## 실물 색인 모드
+
+`needs_index: true` 인 채팅 실험은 전사 검색을 대역 대신 운영 코드로 돌립니다. 전용 Postgres(pgvector)에 운영
+마이그레이션을 올리고, 케이스가 내놓는 말(`case_passages` — 전사 줄과 심은 `search_hits`)을 운영 색인기
+(`TranscriptIndexingService` → `PgTranscriptIndex`: 같은 자르기·같은 임베딩 모델·같은 적재)로 넣은 뒤, 운영 정책 그대로
+조립한 검색(운영 `build_search` 와 같은 조립, 지금은 의미 축 하나)을 채팅 runner 에 주입합니다(`benchmarks/chat/runtime/indexed_search.py`).
+
+| 무엇 | 규칙 |
+|---|---|
+| DB | `BENCHMARK_INDEX_DATABASE_URL`. 개발 DB 를 주지 않습니다. 없으면 띄우기 전 검사가 막습니다. 채팅이 아닌 자리도 막습니다 |
+| 회의록 id | 케이스 id 를 그대로 넣지 않고 (id·본문·임베딩 모델·자르기 크기)의 해시로 바꿔 넣습니다. 케이스마다 같은 id 에 다른 본문을 싣기 때문입니다. 검색 결과는 케이스의 id 로 되돌립니다 |
+| 캐시 | 그 해시 id 의 행이 이미 있으면 다시 넣지 않습니다. 같은 회의록은 케이스·조건·회차를 건너 한 번만 임베딩합니다 |
+| 임베딩 호출 | 전사·질의 임베딩 모두 그 조건의 카세트 transport 를 지납니다. 녹음이면 카세트에 남아 재생이 과금 없이 같은 벡터를 받습니다. 원장에는 제품 호출로 적힙니다 |
+| 재현 | 같은 색인·같은 질의면 같은 결과입니다. 질의 임베딩도 재생되므로 재생 회차는 녹음 회차와 같은 순위를 봅니다 |
+| 기록 | `search_double` 이 `real-index-v1:<운영 레인>`(예: `real-index-v1:vector`), `search_index` 에 조건마다 임베딩 모델과 색인 지문. 대역 회차와 비교하면 선언 밖 차이로 나옵니다 |
+
+**색인만 먼저 채웁니다.** 실험이 케이스마다 색인을 채우며 돌 수도 있지만, 그러면 임베딩을 사려고 채팅 모델까지 부릅니다.
+`index` 명령은 임베딩만 부릅니다. 녹음으로 한 번 채우면 DB 를 지운 뒤에도 `--mode replay` 로 과금 없이 다시 채웁니다.
+
+```bash
+BENCHMARK_INDEX_DATABASE_URL=postgresql+psycopg://heymoa:heymoa@localhost:55512/heymoa_ai_test \
+  uv run python -m benchmarks index <정의.yaml> --mode record --paid   # 정의에 needs_index·max_usd
+BENCHMARK_INDEX_DATABASE_URL=... uv run python -m benchmarks run <정의.yaml>       # 재생이면 과금 없음
+```
+
+명제 색인(`candidate_index`)은 채우지 않습니다. 채팅 runner 가 아직 명제 검색 도구를 받지 않아 채워도 읽는 쪽이 없습니다.
+조건이 임베딩 모델이나 자르기 크기를 덮어쓰면 `index` 명령은 배포 정책 기준으로만 채우므로, 그 조건은 실험 중에 다시 임베딩합니다.
 
 ## 실험 한 번
 
@@ -388,7 +416,8 @@ store 색인의 `content_sha` 는 변환 전 원천(AMI XML·ontology 행·회�
 | `sample_split` | `name`(색인 `split` 열의 분할 이름)·`cases_sha`(돈 케이스 식별자 목록의 sha256)·`reason`. 분할 열이 없거나 여러 분할에 걸치면 `name` 이 `null` 이고 이유가 있다 |
 | `prompt_hashes`·`prompt_sources` | 조건별 주입 프롬프트 지문과 원천(위 「조건별 프롬프트」) |
 | `served` | 제품 호출 응답이 밝힌 실제 모델·provider. 요청한 값은 `call_sites` |
-| `search_double` | 채팅 전사 검색 대역의 방식(`benchmarks/chat/runtime/search.py` 의 `SEARCH_DOUBLE`). 비면 질의와 무관하게 케이스의 고정 `search_hits` 를 주던 옛 대역이다. 보고서는 이 칸이 다르면 선언 밖 차이로 표시한다 |
+| `search_double` | 채팅 전사 검색 대역의 방식(`benchmarks/chat/runtime/search.py` 의 `SEARCH_DOUBLE`). 비면 질의와 무관하게 케이스의 고정 `search_hits` 를 주던 옛 대역이다. 실물 색인이면 `real-index-v1:<레인>` 이다. 보고서는 이 칸이 다르면 선언 밖 차이로 표시한다 |
+| `search_index` | 실물 색인 회차의 조건별 임베딩 모델과 색인 지문(케이스 회의록의 해시 id 를 정렬한 목록의 sha256). 대역 회차는 비어 있다 |
 | `cassette_keys` | 이 실행이 녹음·재생한 카세트 키(재생 못 한 키 제외). 결과 보관이 이 카세트만 올리고 받는다 |
 | `judge_mode`·`judge_served` | 마지막 채점이 판정자를 녹음(`record`)했나 녹음에서 재생(`replay`)했나, 판정자 응답이 밝힌 실제 모델·provider |
 | `claim_judge_model`·`claim_prompt_hashes` | 마지막 채점의 주장 판정자 모델과, 과제 프롬프트·무리별 관계 종류 설명(도메인 정의로 렌더한 것)의 sha256. `label` 은 파일이 아니라 그 실행의 lane 에서 렌더되는 템플릿(다른 lane 의 근거 범위 줄을 지운 것, `lane_prompt_texts`)으로 센다 — 한 lane 의 문장을 고쳐도 다른 lane 의 동결은 안 깨진다. 바뀌면 평가 버전이 다르다 |
@@ -416,7 +445,7 @@ store 색인의 `content_sha` 는 변환 전 원천(AMI XML·ontology 행·회�
 ## 아직 없는 것
 
 - 제품 cycle 루프(워터마크·재시도·apply 왕복)를 옮기는 실시간 adapter 와 `tests/replay/` 이동. 명제 누적은 근사 원장이 대신합니다
-- 벡터 저장과 실물 인덱스, 검색 실행
+- 채팅 실물 색인 모드의 명제 색인, 검색 결과만 떼어 보는 채점
 - 놓침률을 셀 참조 대응 판정, 도구 정확도·거절 오류율 계산
 - 번복 위치 라벨(`meetings-retraction-cases-60`)을 읽는 데이터셋 로더. 없어서 `번복 전 문장으로 교체` 주입이 해당 없음입니다
 - 실시간 배치의 참조 명제. 없어서 실시간 자리의 앵커 주석은 확정하지 않습니다
