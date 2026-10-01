@@ -15,7 +15,11 @@ from heymoa.infrastructure.agent.nodes import Node
 
 __all__ = ["ONE_AT_A_TIME", "collect_summary"]
 
-ONE_AT_A_TIME = "핸드오프와 다른 도구를 같이 부를 수 없습니다. 하나씩 불러 주세요."
+ONE_AT_A_TIME = (
+    "외부 작업은 한 응답에 하나만 넘깁니다. 이 작업은 넘기지 않았습니다. "
+    "같은 서비스의 작업이면 task 하나에 묶고, 아니면 앞 작업의 결과를 받은 뒤 이 호출만 다시 부릅니다."
+)
+"""한 서비스에 넘긴 핸드오프가 한 응답에 둘 이상일 때 첫째 말고의 호출에 답합니다."""
 
 
 def _collect_summary(state: AgentState) -> dict[str, Any]:
