@@ -37,7 +37,7 @@ NO_SUMMARY = "이 회의는 아직 진행 중이라 요약이 없습니다."
 SUMMARY_PENDING = "이 회의는 끝났지만 요약이 아직 없습니다."
 TRANSCRIPT_OMITTED = "(전사가 길어 싣지 않았습니다. 발언 내용은 전사 검색으로 찾습니다)"
 EMPTY_INDEX = "# 워크스페이스 노트 목록\n\n(아직 노트가 없습니다)"
-INDEX_UNAVAILABLE = "# 워크스페이스 노트 목록\n\n(지금은 목록을 읽지 못했습니다)"
+INDEX_UNAVAILABLE = "# 워크스페이스 노트 목록\n\n(지금은 목록을 읽지 못했습니다. 목록에 있어야 할 회의록은 확인하지 못한 것으로 답합니다)"
 NOTE_UNAVAILABLE = "(지금은 이 회의록을 읽지 못했습니다)"
 NO_PROJECT = "(프로젝트 없음)"
 

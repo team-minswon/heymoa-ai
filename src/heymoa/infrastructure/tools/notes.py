@@ -29,8 +29,8 @@ NOT_IN_WORKSPACE = "그 노트는 이 워크스페이스에 없습니다."
 UNKNOWN_NOTE = "그 번호의 회의록이 이 턴의 목록에 없습니다. 목록이나 검색 결과의 N 번호를 넘기세요."
 """번호표에 없는 번호입니다. 서버에 묻기 전에 여기서 끝나고 모델에게 어디서 고를지 알립니다."""
 
-NOTES_UNAVAILABLE = "회의록 목록을 지금 읽지 못했습니다. 다른 자료로 답을 계속하세요."
-NOTE_UNAVAILABLE = "회의록을 지금 읽지 못했습니다. 다른 자료로 답을 계속하세요."
+NOTES_UNAVAILABLE = "회의록 목록을 지금 읽지 못했습니다. 한 번 더 부르거나, 확인하지 못했다고 밝히고 다른 자료로 답합니다."
+NOTE_UNAVAILABLE = "회의록을 지금 읽지 못했습니다. 한 번 더 부르거나, 확인하지 못했다고 밝히고 다른 자료로 답합니다."
 
 
 def build_notes_read(deps: ToolDeps, summary_chars: int) -> BaseTool:

@@ -9,7 +9,7 @@ from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 
 __all__ = ["NOTHING_FOUND", "Rendered", "hits", "markdown"]
 
-NOTHING_FOUND = "찾은 것이 없습니다. 다른 말로 다시 찾아보거나 노트를 직접 읽어 보세요."
+NOTHING_FOUND = "찾은 것이 없습니다. 뜻이 다른 말로 한 번 더 찾거나 목록의 회의록을 직접 읽고, 그래도 없으면 없다고 답합니다."
 
 
 def hits(found: list[RetrievedHit], references: ChatReferences) -> str:

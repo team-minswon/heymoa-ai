@@ -61,7 +61,16 @@ def build_handoff_tool(provider: str, intents: Collection[str]) -> BaseTool:
     schema = create_model(
         f"{provider.title()}Handoff",
         intent=(str, Field(pattern=pattern, description=f"허용값: {', '.join(choices)}")),
-        task=(str, Field(min_length=1, description="하위 agent가 수행할 독립적인 작업")),
+        task=(
+            str,
+            Field(
+                min_length=1,
+                description=(
+                    "하위 agent가 이 대화와 근거 없이 이것만 읽고 수행할 작업입니다. "
+                    "번호표(N3·K7) 대신 내용을 풀어 대상·바꿀 내용·기대 결과를 적습니다."
+                ),
+            ),
+        ),
     )
 
     def handoff(intent: str, task: str) -> str:
@@ -70,6 +79,9 @@ def build_handoff_tool(provider: str, intents: Collection[str]) -> BaseTool:
     return StructuredTool.from_function(
         func=handoff,
         name=tool_name(provider),
-        description=f"{provider}에서 외부 작업을 조회하거나 변경합니다.",
+        description=(
+            f"{provider} 작업(조회·만들기·고치기)을 하위 agent에 넘깁니다. "
+            "쓰기는 사용자가 승인해야 실행되고, 결과는 요약으로 돌아옵니다."
+        ),
         args_schema=schema,
     )

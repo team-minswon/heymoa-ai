@@ -43,7 +43,7 @@ def build_traverse(graph: GraphTraverser, limits: RenderingLimits) -> BaseTool:
         runtime: ToolRuntime[AgentContext],
         direction: Literal["OUTGOING", "INCOMING", "BOTH"] = "BOTH",
     ) -> tuple[str, ToolResult]:
-        """시작 항목에서 승인된 관계를 depth 단계까지 따라가 연결된 항목과 관계를 한 번에 읽습니다. 결정·할 일·이슈가 몇 단계로 이어진 배경이 필요할 때 씁니다. start 는 앞에 실린 승인 항목 목록의 번호(K7)들이고 한 프로젝트의 것이어야 합니다. depth 는 직접 관계만이면 1, 배경까지면 2~3 입니다. partial=true 면 상한에 잘린 결과이고 unread 가 읽지 못한 항목입니다. 근거 본문은 project_knowledge_detail 로 따로 읽습니다."""
+        """시작 항목에서 승인된 관계를 depth 단계까지 따라가 연결된 항목과 관계를 한 번에 읽습니다. 결정·할 일·이슈가 몇 단계로 이어진 배경이 필요할 때 씁니다. start 는 근거에 실린 승인 항목 목록의 번호(K7)들이고 한 프로젝트의 것이어야 합니다. depth 는 직접 관계만이면 1, 배경까지면 2~3 입니다. partial=true 면 상한에 잘린 결과이고 unread 가 읽지 못한 항목입니다. 근거 본문은 project_knowledge_detail 로 따로 읽습니다."""
         context = runtime.context
         try:
             project_id, version, frontier = _frontier(context, start)
