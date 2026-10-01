@@ -1,6 +1,6 @@
 import asyncio
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from langchain_core.messages import AnyMessage, HumanMessage
@@ -47,9 +47,9 @@ from heymoa.infrastructure.agent.analysis.meeting_output import EvaluationOutput
 from heymoa.infrastructure.agent.analysis.project_relation_output import ProjectRelationOutput
 from heymoa.infrastructure.agent.analysis.summary_output import build_summary_output
 from heymoa.infrastructure.llm.failures import FailureKind, translate
-from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
+from heymoa.infrastructure.llm.prompts import PerRun, PromptSource, Stable, call_linked
 from heymoa.infrastructure.llm.registry import ModelRegistry
-from heymoa.infrastructure.llm.template import assemble
+from heymoa.infrastructure.llm.template import Sections, assemble, assemble_input_first
 from heymoa.infrastructure.observability import (
     ABORTED,
     ERROR,
@@ -78,6 +78,14 @@ _CORRECTION = (
 
 __all__ = ["LangChainMeetingGenerator"]
 
+type _Layout = Callable[[str, Sections], tuple[Stable, PerRun]]
+"""지시와 입력을 메시지로 늘어놓는 순서입니다."""
+
+
+def _instructions_first(text: str, sections: Sections) -> tuple[Stable, PerRun]:
+    return assemble(text, sections, trailing=HumanMessage)
+
+
 logger = logging.getLogger(__name__)
 
 
@@ -94,6 +102,10 @@ class LangChainMeetingGenerator:
         self._prompts = prompts
         self._callbacks = callbacks
         self._summary_output = build_summary_output(policy.summary_limits)
+        self._meeting_layout: _Layout = (
+            assemble_input_first if policy.shared_input_first else _instructions_first
+        )
+        """관계·평가는 같은 회의 입력을 나눕니다. 나머지 호출은 입력이 저마다라 지시가 앞에 섭니다."""
 
     async def generate_region(
         self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
@@ -106,6 +118,7 @@ class LangChainMeetingGenerator:
                 region,
                 run_id,
                 "relations",
+                layout=self._meeting_layout,
             )
             return relations.to_drafts()
         if region is AnalysisRegion.EVALUATION:
@@ -116,6 +129,7 @@ class LangChainMeetingGenerator:
                 region,
                 run_id,
                 "evaluation",
+                layout=self._meeting_layout,
             )
             return evaluation.to_result(inputs)
         raise ValueError("요약은 클러스터를 받아 따로 생성합니다")
@@ -208,6 +222,8 @@ class LangChainMeetingGenerator:
         run_id: Tsid,
         call: str,
         history: Sequence[AnyMessage] = (),
+        *,
+        layout: _Layout = _instructions_first,
     ) -> T:
         """`call` 은 호출 하나의 이름입니다. 한 영역 안의 호출 여럿을 지표·trace 가 이것으로 가릅니다."""
         callbacks = self._callbacks()
@@ -216,7 +232,7 @@ class LangChainMeetingGenerator:
                 require_input_budget(rendered, self._policy)
                 with metrics.stage(MODEL):
                     response = await self._invoke(
-                        rendered, spec, schema, region, call, run_id, callbacks, history
+                        rendered, spec, schema, region, call, run_id, callbacks, history, layout
                     )
                 raw = response.get("raw") if isinstance(response, dict) else None
                 metrics.record_usage(getattr(raw, "usage_metadata", None), getattr(raw, "id", None))
@@ -249,6 +265,7 @@ class LangChainMeetingGenerator:
         run_id: Tsid,
         callbacks: list[Any],
         history: Sequence[AnyMessage],
+        layout: _Layout,
     ) -> Any:
         # SDK가 숨겨서 반복하지 않게 하고, YAML에 드러난 예산만 사용합니다.
         model = self._models.chat_model(spec, max_retries=0)
@@ -268,7 +285,7 @@ class LangChainMeetingGenerator:
             method="json_schema",
             include_raw=True,
         )
-        messages = assemble(prompt.text, {INPUT_SLOT: rendered}, trailing=HumanMessage)
+        messages = layout(prompt.text, {INPUT_SLOT: rendered})
         retry = self._policy.retry
         for attempt in range(1, retry.max_attempts + 1):
             try:

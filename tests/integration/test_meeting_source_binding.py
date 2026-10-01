@@ -109,7 +109,9 @@ async def test_화자_대상_검증을_통과한_원본만_모델에_전달하�
     terminal = await service.execute(_request(payload))
     stored = await runs.load(terminal.run_id)
     relations = model.sent.get("RelationOutput")
-    rendered = json.loads(relations[-1].content) if relations else None
+    rendered = (
+        json.loads(next(m.content for m in relations if m.type == "human")) if relations else None
+    )
     [result] = terminal.results
     assert (
         json.loads(stored.snapshot)["inputs"]["read"].get("speaker_source_segment_ids"),

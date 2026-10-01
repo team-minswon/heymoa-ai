@@ -163,6 +163,9 @@ class MeetingAnalysisPolicy(BaseModel):
     project_candidates: ProjectCandidatePolicy
     assignment_window: int = Field(gt=0)
     """할 일 인용 발화 앞뒤로 함께 싣는 발화 수입니다. 한계선이고 담당·기한 골든 셋으로 조입니다."""
+    shared_input_first: bool
+    """같은 회의 입력을 나누는 호출(관계·평가)이 입력을 지시 앞에 둡니다. 두 호출이 앞부분 캐시를
+    나누려는 배치이고, 끄면 지시가 앞에 서는 예전 순서입니다. 캐시 적중을 재며 고르는 값입니다."""
 
     @model_validator(mode="after")
     def _require_lease_beyond_run(self) -> "MeetingAnalysisPolicy":
