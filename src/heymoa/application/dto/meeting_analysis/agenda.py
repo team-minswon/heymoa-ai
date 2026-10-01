@@ -146,8 +146,8 @@ class AgendaSummary:
     synthesis: UnitFailure | None
     """결정 종합이 안건 제목과 결론으로 대신된 사유입니다. 도입 후보가 없어 부르지 않았으면 None 입니다."""
     split_conclusions: int
-    """결론이 둘 이상의 처리 단위에서 나온 안건 수입니다. 단위끼리 서로를 못 보고 썼으므로 같은
-    대상에 결론이 둘 남았을 수 있는 자리입니다."""
+    """결론이 둘 이상의 처리 단위에서 나온 안건 수입니다. 대조 전 해석으로 셉니다. 단위끼리 서로를 못 보고
+    썼으므로 같은 대상에 결론이 둘 나왔을 수 있는 자리이고, 대조를 켜면 이 안건들을 대조합니다."""
     dropped: DroppedItems = DroppedItems()
     """대체되지 않은 단위에서 버린 항목 수입니다. 대체된 단위는 사유로만 셉니다."""
     reconciliations: tuple[UnitFailure | None, ...] = ()

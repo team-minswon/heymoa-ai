@@ -268,7 +268,7 @@ def _reconcile_fan_out(policy: AgendaSummaryPolicy) -> Callable[[_State], list[S
     def route(state: _State) -> list[Send] | str:
         if not policy.reconcile_split_conclusions:
             return "settle"
-        readings = _read(state)
+        readings = _raw_readings(state)
         units = state["agendas"].units
         sends = [
             Send(
@@ -347,7 +347,7 @@ def _assemble_node(policy: AgendaSummaryPolicy) -> Any:
             state["segmentation"],
             tuple(failure for _, _, failure in sorted(state.get("readings", []), key=_unit)),
             state["synthesis_failure"],
-            len(split_agendas(agendas, _read(state))),
+            len(split_agendas(agendas, _raw_readings(state))),
             DroppedItems(
                 state["segmentation_dropped"],
                 sum(r.dropped for r in readings),
@@ -365,10 +365,10 @@ def _assemble_node(policy: AgendaSummaryPolicy) -> Any:
 def _ordered(state: _State) -> tuple[AgendaReading, ...]:
     """처리 단위 순서의 해석에 대조가 고친 것을 덮습니다."""
     revised = dict(state.get("revisions", []))
-    return tuple(revised.get(index, reading) for index, reading in enumerate(_read(state)))
+    return tuple(revised.get(index, reading) for index, reading in enumerate(_raw_readings(state)))
 
 
-def _read(state: _State) -> tuple[AgendaReading, ...]:
+def _raw_readings(state: _State) -> tuple[AgendaReading, ...]:
     """해석을 끝난 순서가 아니라 처리 단위 순서로 늘어놓습니다. 대조 전의 해석입니다."""
     return tuple(reading for _, reading, _ in sorted(state.get("readings", []), key=_unit))
 

@@ -33,6 +33,7 @@ class Reconciliation:
     changed: int
     """결론에서 뺀 앞 결론 수입니다."""
     dropped: int
+    """버린 판정 항목 수입니다."""
 
 
 def split_agendas(agendas: Agendas, readings: Sequence[AgendaReading]) -> tuple[int, ...]:
