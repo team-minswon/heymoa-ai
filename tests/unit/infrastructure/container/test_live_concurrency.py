@@ -114,7 +114,7 @@ def test_열린_시도의_회수_나이는_정책에서_옵니다() -> None:
         httpx.AsyncClient(),
         *(cast(Any, None),) * 3,
         embeddings=cast(Any, None),
-        judge_client=None,
+        judge_client=build_judge_client(settings, POLICIES),
         tracing=list,
     )
 

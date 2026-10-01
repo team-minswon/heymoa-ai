@@ -199,6 +199,11 @@ def test_실시간_context는_server_계약을_pin하기_전까지_기본으로_
     assert RuntimeSettings().live_context_enabled is False
 
 
+def test_실시간_관계는_기본으로_켜져_있다() -> None:
+    """관계 흐름은 분류 cycle 밖에서 돌아, 켠 채 문제를 고칩니다."""
+    assert RuntimeSettings().live_relations_enabled is True
+
+
 def test_안건_요약_경로는_기본으로_켜져_있다() -> None:
     """단위 실패는 대체 결과로 깎여서, 켠 채 문제를 고칩니다."""
     assert RuntimeSettings().meeting_agenda_summary_enabled is True
