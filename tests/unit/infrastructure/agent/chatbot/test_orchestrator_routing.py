@@ -96,3 +96,35 @@ def test_인자가_틀린_핸드오프는_그_갈래가_안_맡는다() -> None:
 
     picky = Branch(name="handoff_linear", graph=object(), claims_call=strict)
     assert route(_state("handoff_linear"), [picky], REFUSAL) == "refusal"  # type: ignore[arg-type]
+
+
+def _fanning(name: str, owns: str) -> Branch:
+    return Branch(
+        name=name,
+        graph=object(),
+        claims_call=lambda call: call.get("name") == owns,
+        fan_out=lambda call: {"call": call["id"]},
+    )
+
+
+MEETINGS = _fanning("explore_meetings", "explore_meetings")
+KNOWLEDGE = _fanning("explore_knowledge", "explore_knowledge")
+
+
+def test_호출마다_보내는_갈래는_호출_수만큼_따로_보낸다() -> None:
+    """탐색 둘을 한 응답에 부르면 서로를 기다리지 않고 함께 돕니다."""
+    state = _state("explore_meetings", "explore_knowledge")
+
+    sent = route(state, [MEETINGS, KNOWLEDGE, LINEAR], REFUSAL)  # type: ignore[arg-type]
+
+    assert [(each.node, each.arg) for each in sent] == [  # type: ignore[union-attr]
+        ("explore_meetings", {"call": "c0"}),
+        ("explore_knowledge", {"call": "c1"}),
+    ]
+
+
+def test_호출마다_보내는_갈래와_다른_갈래가_섞이면_거절한다() -> None:
+    """외부 작업은 다른 호출 없이 하나만 부릅니다. 쪼개 보내면 답 없는 호출이 남습니다."""
+    state = _state("explore_meetings", "handoff_linear")
+
+    assert route(state, [MEETINGS, LINEAR], REFUSAL) == "refusal"  # type: ignore[arg-type]
