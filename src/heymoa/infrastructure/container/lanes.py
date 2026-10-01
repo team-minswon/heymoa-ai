@@ -395,7 +395,7 @@ def build_meeting_analysis(
         models,
         prompts,
         observer=observer,
-        decision=policies.live.judge.criteria[ProposalKind.DECISION],
+        decision=policies.live.judge.criteria.get(ProposalKind.DECISION),
     )
     agendas = (
         AgendaRoute(
