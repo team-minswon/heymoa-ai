@@ -833,7 +833,7 @@ async def test_세_조각에서_연쇄로_바뀐_결론은_마지막_결론만_�
     ]
 
 
-async def test_이미_뺀_결론을_다시_가리킨_대조_항목은_그_항목만_버립니다() -> None:
+async def test_같은_앞_결론을_가리킨_더_앞선_짝은_버린_항목으로_셉니다() -> None:
     generator = Agendas(
         reading=by_unit(PICK_A, PICK_B, PICK_C),
         synthesis=NO_LEAD,
