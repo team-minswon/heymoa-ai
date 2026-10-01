@@ -210,15 +210,45 @@ def build_link_inputs(
     ]
     representatives = tuple(c.representative for c in clusters)
     calls += _attach_inputs(inputs, items, alone, representatives, relations, limits, retrieved)
-    connectable = [r for r in representatives if items.kind(r) is not ProposalKind.AGENDA]
-    size = limits.max_connect_proposals
-    agendas = tuple(r for r in representatives if items.kind(r) is ProposalKind.AGENDA)
-    for start in range(0, len(connectable), size):
-        window = tuple(connectable[start : start + size])
-        shown = tuple(sorted({*window, *agendas}, key=lambda r: items.first_sequence(r)))
-        if len(window) > 1 or agendas:
-            calls.append(LinkInput(inputs, LinkPurpose.CONNECT, proposals(shown), window, shown))
+    calls += _connect_inputs(inputs, items, representatives, limits)
     return tuple(calls)
+
+
+def _connect_inputs(
+    inputs: MeetingInput,
+    items: ClusterItems,
+    representatives: tuple[ProposalReference, ...],
+    limits: RelationRefinementPolicy,
+) -> list[LinkInput]:
+    """대표를 발화 순 창으로 나눠 잇습니다. 창마다 가까운 안건을 더하되 호출 하나는 상한을 넘지 않습니다.
+
+    안건 몫은 상한의 절반까지입니다. 안건이 그보다 많으면 창 가운데와 발화가 가까운 안건만 싣습니다.
+    """
+    by_reference = {item.reference: item for item in inputs.current_items}
+    connectable = [r for r in representatives if items.kind(r) is not ProposalKind.AGENDA]
+    agendas = [r for r in representatives if items.kind(r) is ProposalKind.AGENDA]
+    size = limits.max_connect_proposals
+    agenda_slots = min(len(agendas), size // 2)
+    step = max(1, size - agenda_slots)
+    calls: list[LinkInput] = []
+    for start in range(0, len(connectable), step):
+        window = tuple(connectable[start : start + step])
+        middle = items.first_sequence(window[len(window) // 2])
+        near = sorted(agendas, key=lambda a: abs(items.first_sequence(a) - middle))
+        shown = tuple(
+            sorted({*window, *near[:agenda_slots]}, key=lambda r: items.first_sequence(r))
+        )
+        if len(window) > 1 or agenda_slots:
+            calls.append(
+                LinkInput(
+                    inputs,
+                    LinkPurpose.CONNECT,
+                    tuple(by_reference[r] for r in shown),
+                    window,
+                    shown,
+                )
+            )
+    return calls
 
 
 def _attach_inputs(
@@ -244,9 +274,17 @@ def _attach_inputs(
         children: list[ProposalReference] = []
         for child in batch:
             here = items.first_sequence(child)
-            near = sorted(representatives, key=lambda r: abs(items.first_sequence(r) - here))
+            allowed = relations.targets_of(items.kind(child))
+            near = sorted(
+                (r for r in representatives if r != child and items.kind(r) in allowed),
+                key=lambda r: abs(items.first_sequence(r) - here),
+            )
+            # 가까운 몫을 검색 몫만큼 비워 둡니다. 다 넣으면 compose_candidates 가 검색 몫을 빼 버립니다.
+            room = relations.max_candidates - min(
+                relations.retrieval_candidates, relations.max_candidates
+            )
             scope = CandidateScope(
-                tuple(str(r.id) for r in near),
+                tuple(str(r.id) for r in near[:room]),
                 (),
                 tuple(str(r.id) for r in retrieved.get(child, ())),
             )

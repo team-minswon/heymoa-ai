@@ -6,8 +6,6 @@ fixture 의 라벨: I1 이슈, D1 결정, T1·T2·T3 할 일, D2 철회된 결�
 from collections.abc import Sequence
 from dataclasses import replace
 
-import pytest
-
 from heymoa.application.dto.meeting_analysis.agenda import UnitFailure
 from heymoa.application.dto.meeting_analysis.input import (
     MeetingInput,
@@ -377,10 +375,6 @@ def test_명제_300개_회의의_호출_수는_묶음과_창_수를_넘지_않�
     assert len(calls) <= batches + windows
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="APP-601 결함: 가까운 범위에 대표 전부를 넣어 compose_candidates 가 검색 몫을 늘 비웁니다",
-)
 def test_검색이_고른_먼_대표도_부모_후보에_듭니다(meeting: MeetingInput) -> None:
     """대표가 후보 상한보다 많은 회의에서 맨 끝 할 일의 검색 1위가 맨 앞 결정입니다."""
     big = crowded(meeting, [ProposalKind.DECISION] * 80 + [ProposalKind.ACTION_ITEM])
@@ -389,3 +383,21 @@ def test_검색이_고른_먼_대표도_부모_후보에_듭니다(meeting: Meet
     calls = build_link_inputs(big, clusters, alone, POLICY, LIMITS, {alone[0]: (first,)})
     (attach,) = [c for c in calls if c.purpose is LinkPurpose.ATTACH]
     assert first in attach.parents
+
+
+def test_안건이_많아도_대표끼리_잇는_호출은_상한을_넘지_않습니다(meeting: MeetingInput) -> None:
+    size = LIMITS.max_connect_proposals
+    big = crowded(meeting, ([ProposalKind.AGENDA] + [ProposalKind.DECISION]) * size)
+    clusters, alone = plan_clusters(big, ())
+    calls = build_link_inputs(big, clusters, alone, POLICY, LIMITS, {})
+    connects = [c for c in calls if c.purpose is LinkPurpose.CONNECT]
+    assert connects and max(len(c.proposals) for c in connects) <= size
+
+
+def test_안건이_많아도_모든_결정이_대표끼리_잇기에_실립니다(meeting: MeetingInput) -> None:
+    size = LIMITS.max_connect_proposals
+    big = crowded(meeting, ([ProposalKind.AGENDA] + [ProposalKind.DECISION]) * size)
+    clusters, alone = plan_clusters(big, ())
+    calls = build_link_inputs(big, clusters, alone, POLICY, LIMITS, {})
+    children = {r for c in calls if c.purpose is LinkPurpose.CONNECT for r in c.children}
+    assert len(children) == size
