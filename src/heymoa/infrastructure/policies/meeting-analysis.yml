@@ -106,6 +106,11 @@ decision_synthesis:
   effort: low
   prompt: meeting/decision-synthesis
   timeout_seconds: 60
+agenda_reconciliation:
+  model: openai/gpt-6-luna
+  effort: low
+  prompt: meeting/agenda-reconciliation
+  timeout_seconds: 60
 # 관계 그래프의 차수 상한입니다. 한계선이고 실측(여섯 회의)으로 조입니다.
 # 넘치면 근거 겹침 → 판단 → 발화 순으로 순위가 낮은 것부터 내립니다.
 graph:
@@ -143,6 +148,9 @@ agenda_summary:
   max_lead_decisions: 7
   # 한 사람이 이어 읽은 원고 속 결정을 도입에서 뺍니다. 35 회의 실측에서 원고는 걸렀지만 짧은 팀 회의의 실제 할 일도 버려 끕니다.
   screen_lead_candidates: false
+  # 나뉜 안건(우리 회의 32~39%)의 조각이 서로를 못 보고 같은 대상에 다른 결론을 냈습니다(G12, TS3006d).
+  # 나뉜 안건에만 대조 호출 하나를 더하고, 실패하면 조각 결론을 그대로 합칩니다 (APP-781).
+  reconcile_split_conclusions: true
 # 프로젝트 대비가 도착 항목을 모으는 한계선입니다. 잰 적이 없고 충돌 골든 셋으로 조입니다.
 # 문턱은 두 축 중 하나라도 넘은 항목만 후보 순위에 올리는 선입니다.
 project_candidates:
