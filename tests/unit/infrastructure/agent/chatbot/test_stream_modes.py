@@ -127,6 +127,7 @@ def _session(graph: _FakeGraph, context: AgentContext) -> GraphSession:
         RENDERING.narration_chars,
         context.references,
         answers=frozenset({ANSWERS}),
+        hold_chars=RENDERING.plan_hold_chars,
     )
     return GraphSession(cast(Any, graph), context, events, max_steps=10, callbacks=[])
 
@@ -146,7 +147,7 @@ async def test_모드_목록을_그대로_넘긴다() -> None:
 
 
 async def test_모드마다_다른_번역기가_붙는다() -> None:
-    """답은 `updates` 모드로 온 완성 응답이 `TextDelta`가 됩니다. `messages` 조각은 흘리지 않습니다."""
+    """`messages` 모드로 온 조각이 `TextDelta`가 됩니다."""
     found = await _run(_FakeGraph())
 
     assert TextDelta("답") in found

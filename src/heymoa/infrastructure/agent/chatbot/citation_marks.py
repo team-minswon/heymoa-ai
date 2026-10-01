@@ -3,6 +3,9 @@
 모델은 근거에서 가져온 사실을 적은 줄 끝에 그 근거의 번호표를 `[N3]` 처럼 붙입니다. 표식은
 checkpoint 의 이력에만 남고 사용자에게 흘리는 본문과 server 가 저장하는 답에서는 걷어냅니다.
 표식 모양은 어디서든 걷습니다 — 사용자가 붙여 넣은 글의 `[N3]` 도 사라지는 것은 받아들인 손실입니다.
+
+스트림 조각은 표식 가운데서 갈릴 수 있습니다(`[N` / `3]`). 그래서 `MarkStripper` 가 표식이 될 수
+있는 꼬리만 붙잡아 두고, 흘린 것을 이은 결과가 `strip_marks` 로 한꺼번에 걷은 것과 같게 합니다.
 """
 
 import re
@@ -12,17 +15,20 @@ from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
 
 from heymoa.infrastructure.agent.chatbot.visible_text import to_visible_text
 
-__all__ = ["cited_answer", "claims_of", "strip_marks"]
+__all__ = ["MarkStripper", "cited_answer", "claims_of", "strip_marks"]
 
 _LABEL = re.compile(r"[NPKRED]\d+")
 
 _MARK = re.compile(r"[ \t]?\[[NPKRED]\d+(?:\s*,\s*[NPKRED]\d+)*\]")
 """표식 하나와 바로 앞 공백 하나입니다. 줄바꿈은 먹지 않습니다."""
 
-MAX_MARK_CHARS = 32
-"""표식으로 보는 글자 수의 상한입니다. 이보다 긴 것은 표식으로 보지 않고 그대로 둡니다.
+_PARTIAL = re.compile(r"[ \t]?(?:\[(?:[NPKRED]\d*(?:\s*,\s*[NPKRED]?\d*)*\s*)?)?")
+"""더 받으면 표식이 될 수도 있는 꼬리입니다. 넉넉하게 받아도 됩니다 — 더 붙잡을 뿐입니다."""
 
-`[N9999, K9999]` 가 14자라 여유가 있습니다.
+MAX_MARK_CHARS = 32
+"""스트림이 붙잡아 두는 글자 수의 상한입니다. 이보다 긴 것은 표식으로 보지 않고 그대로 둡니다.
+
+`[N9999, K9999]` 가 14자라 여유가 있습니다. 상한이 없으면 닫히지 않은 `[N1, N2, …` 가 답을 끝까지 붙잡습니다.
 """
 
 
@@ -49,6 +55,33 @@ def cited_answer(messages: Sequence[AnyMessage]) -> str:
     )
     # 답이 여럿이면 문장 하나로 읽혀 인용 대조가 어긋납니다. 스트림처럼 줄로 가릅니다.
     return "\n".join(text for text in texts if text)
+
+
+class MarkStripper:
+    """스트림 조각에서 표식을 걷습니다. 답 하나마다 `flush` 로 끝냅니다."""
+
+    def __init__(self) -> None:
+        self._held = ""
+
+    def feed(self, chunk: str) -> str:
+        """흘려도 되는 만큼을 돌려줍니다. 표식이 될 수 있는 꼬리는 다음 조각까지 붙잡습니다."""
+        text = self._held + chunk
+        cut = _held_from(text)
+        released, self._held = strip_marks(text[:cut]), text[cut:]
+        if len(self._held) >= MAX_MARK_CHARS:
+            released, self._held = released + self._held, ""
+        return released
+
+    def flush(self) -> str:
+        """답이 끝났습니다. 붙잡은 꼬리는 닫히지 않은 것이라 그대로 흘립니다."""
+        held, self._held = self._held, ""
+        return held
+
+
+def _held_from(text: str) -> int:
+    """표식이 될 수 있는 꼬리가 시작하는 자리입니다. 없으면 끝입니다."""
+    start = max(0, len(text) - MAX_MARK_CHARS)
+    return next(at for at in range(start, len(text) + 1) if _PARTIAL.fullmatch(text, at))
 
 
 def _drop(match: re.Match[str]) -> str:

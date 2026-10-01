@@ -179,6 +179,7 @@ def _session(graph: Any, context: AgentContext, now: float) -> GraphSession:
         RENDERING.narration_chars,
         context.references,
         answers=frozenset(),
+        hold_chars=RENDERING.plan_hold_chars,
     )
     return GraphSession(graph, context, events, 10, [], clock=lambda: now)
 
@@ -329,6 +330,7 @@ async def test_재개_조각의_토큰은_앞_조각이_흘린_답과_줄을_바
         RENDERING.narration_chars,
         context.references,
         answers=frozenset({ANSWERS}),
+        hold_chars=RENDERING.plan_hold_chars,
     )
     graph: Any = _ContinuedGraph(0.0, {})
     session = GraphSession(graph, context, events, 10, [], clock=lambda: 1.0)

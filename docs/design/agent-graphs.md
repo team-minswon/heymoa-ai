@@ -313,14 +313,18 @@ stateDiagram-v2
 `.cache/pair/chat-latency.jsonl`(`PAIR_LATENCY_FILE`)에 턴마다 한 줄 쌓는다. 측정이라 실패로 만들지 않는다.
 짝의 모델은 가짜라 모델 시간은 빠지고 그래프·큐·스트림 몫만 보인다.
 
-`GraphEvents`도 **노드 이름을 모른다.** 조립 루트(`builder.py`)가 역할별 노드 이름 집합(`answers`·`narrates`)을 넘긴다.
+`GraphEvents`도 **노드 이름을 모른다.** 조립 루트(`builder.py`)가 역할별 노드 이름 집합(`answers`·`narrates`·`holds`)을 넘긴다.
 
 | 역할 | 노드 | 처리 |
 |---|---|---|
-| `answers` | `orchestrate` | 청크를 버리고 노드가 끝낸 응답을 본다. 도구를 같이 불렀으면 그 글은 계획 문장이라 `ThinkingDelta`(진행 줄)로, 아니면 표식을 걷어 `TextDelta` 로 한 번에 흘린다. `turn_content`·인용 대조도 도구를 부른 응답의 글을 빼서 저장된 답에 계획 문장이 없다 |
+| `answers` | `orchestrate` | 응답의 앞머리 `plan_hold_chars`(80자)까지 붙잡는다. 그 안에 도구 호출 조각이 오면 그 글은 계획 문장이라 `ThinkingDelta`(진행 줄)로 보내고 나머지 글도 답으로 안 흘린다. 넘거나 호출 없이 끝나면 붙잡은 것부터 `TextDelta` 로 흘리고 이후는 조각마다 흘린다. 인용 표식은 걷는다(아래). 넘긴 뒤 도구를 부르면 긴 계획 문장이 샌 것이라 `narration_leaked` 로 센다 |
+| `holds` | 고쳐 쓰기를 켠 `orchestrate` | 청크를 버리고 노드가 끝낸 응답을 본다. 도구를 같이 불렀으면 진행 줄로, 아니면 표식 걷어 한 번에 흘린다(아래). 이때 `answers` 는 비운다 |
 | `narrates` | provider `model` · 탐색 `explore` | **버퍼링**했다가 단계 줄로 서는 도구 호출이 확정될 때만 `ThinkingDelta` 로 흘린다. 탐색 agent 가 보고만 부른 응답의 글은 내부 답이라 버린다 |
 
 provider의 마지막 답은 오케스트레이터가 다시 쓰므로, 그냥 흘리면 같은 말이 두 번 나간다.
+
+`turn_content`·인용 대조(`cited_answer`)는 도구를 같이 부른 응답의 글을 빼서, 저장된 답에 계획 문장이 없다.
+앞머리를 넘는 계획 문장이 샌 턴(`narration_leaked`)만 스트림과 `message_end.content` 가 다르다.
 
 단계 줄(`tool_call_start`·`tool_call_result`)로는 위임 하나(「회의 탐색 · 찾을 것」, 끝나면 「· N건 · 못 찾음 M」)와
 탐색 agent 안의 도구 호출이 선다. 핸드오프와 보고 도구는 줄로 내지 않는다(`runner._is_hidden_call`). 새 이벤트는 없다.
@@ -335,7 +339,7 @@ provider의 마지막 답은 오케스트레이터가 다시 쓰므로, 그냥 �
 
 | 자리 | 내용 |
 |---|---|
-| 스트림 `TextDelta` | 걷어낸 본문. 노드가 끝낸 응답을 한꺼번에 걷는다 |
+| 스트림 `TextDelta` | 걷어낸 본문. 조각이 `[N` / `3]` 으로 갈려도 `MarkStripper` 가 표식이 될 수 있는 꼬리만 붙잡는다(상한 32자) |
 | `turn_content` → `TurnFinished.content` → server 히스토리 | 걷어낸 본문. 스트림과 한꺼번에 걷기의 결과가 같아 불변식이 선다 |
 | `messages`(checkpoint) | 표식 있는 전문. 번호표가 대화 단위라 다음 턴 모델이 같은 형식을 이어 쓴다 |
 | 계측 | 그림자 관문(`chat_citations.check_citations`)의 `claims`·`uncited_claims`·`unknown_marks`, trace 점수 `uncited_ratio`. 막지 않는다 |
@@ -349,8 +353,9 @@ provider의 마지막 답은 오케스트레이터가 다시 쓰므로, 그냥 �
 `chat/repair` 안내를 붙여 **한 번** 더 부른다(`orchestrator/repair.py`). 고친 답도 실패면 그대로 내고,
 시간 상한을 넘거나 호출이 실패하거나 고친 답이 도구를 부르면 처음 답을 낸다. 상태에는 낸 답 하나만 남는다.
 
-토큰 계약(`token`)은 덧붙이기만 되고 교체 이벤트가 없어 흘린 답을 바꿀 수 없다. 답은 늘 노드가 끝날 때
-흘리므로(`answers`) 고친 답만 나간다. 배포는 끄고 실험이 `chat.repair.enabled: true` 로 켠다. 계측은 `repairs`·`repairs_passed`·`repair_ms`·
+토큰 계약(`token`)은 덧붙이기만 되고 교체 이벤트가 없어 흘린 답을 바꿀 수 없다. 그래서 켜면 스트림이
+답을 `holds` 로 받아 노드가 끝날 때 흘리고, 첫 글자가 답 전체만큼 늦는 것이 켜는 값이다. 배포는 끄고 실험이
+`chat.repair.enabled: true` 로 켠다. 계측은 `repairs`·`repairs_passed`·`repair_ms`·
 `repair_prefill_tokens`·`repair_output_tokens`, trace 점수 `repairs`·`repairs_passed`·`repair_seconds` 이다.
 
 ## 활성 범위가 profile 을 고른다

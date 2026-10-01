@@ -44,6 +44,7 @@ def _emit(metrics: TurnMetrics) -> None:
         " unreadable_usage_calls=%d provider_request_ids=%s"
         " events=%d tools=%d tool_batches=%d"
         " tool_seq=%s tool_repeats=%d refusals=%d claims=%d uncited_claims=%d unknown_marks=%d"
+        " narration_leaked=%d"
         " repairs=%d repairs_passed=%d repair_prefill_tokens=%d repair_output_tokens=%d"
         " delegations=%d explorer_calls=%d explorer_prefill_tokens=%d explorer_output_tokens=%d"
         " dropped_findings=%d outcome=%s",
@@ -78,6 +79,7 @@ def _emit(metrics: TurnMetrics) -> None:
         metrics.claims,
         metrics.uncited_claims,
         metrics.unknown_marks,
+        metrics.narration_leaked,
         metrics.repairs,
         metrics.repairs_passed,
         metrics.repair_prefill_tokens,
