@@ -30,6 +30,7 @@ from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGeneration
+from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.analysis.agenda_graph import LangGraphAgendaSummarizer
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
@@ -76,7 +77,9 @@ async def analyze_meeting(
         regions: 요약을 요청하면 관계도 같이 요청해야 합니다. 제품 접수 규칙과 같습니다.
     """
     policy = policies.meeting_analysis
-    generator = LangChainMeetingGenerator(policy, models, prompts)
+    generator = LangChainMeetingGenerator(
+        policy, models, prompts, decision=policies.live.judge.criteria[ProposalKind.DECISION]
+    )
     agendas = (
         AgendaRoute(
             LangGraphAgendaSummarizer(generator, policy.agenda_summary),

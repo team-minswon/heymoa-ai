@@ -37,6 +37,7 @@ from heymoa.application.services.project_index_sync import ProjectIndexSync
 from heymoa.application.services.relations.flow import LiveRelationService
 from heymoa.application.services.relations.stage import RelationStage
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
+from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.analysis.agenda_graph import LangGraphAgendaSummarizer
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
@@ -390,7 +391,11 @@ def build_meeting_analysis(
     # 모델 호출과 안건 요약 그래프는 회의 그래프 trace 아래로 이어지므로 회의 그래프만 콜백을 받습니다.
     observer = MeetingAnalysisObserver()
     generator = LangChainMeetingGenerator(
-        policies.meeting_analysis, models, prompts, observer=observer
+        policies.meeting_analysis,
+        models,
+        prompts,
+        observer=observer,
+        decision=policies.live.judge.criteria.get(ProposalKind.DECISION),
     )
     agendas = (
         AgendaRoute(
@@ -413,6 +418,7 @@ def build_meeting_analysis(
                 policies.meeting_analysis,
                 projects=projects,
                 agendas=agendas,
+                report_evaluation=observer.report_evaluation,
             ),
             tracing,
             observer,

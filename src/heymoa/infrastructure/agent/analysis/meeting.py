@@ -28,6 +28,7 @@ from heymoa.application.dto.meeting_analysis.result import (
 )
 from heymoa.application.dto.meeting_analysis.summary import SummaryDrafts, SummaryInput
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.policies.judgement import KindCriteria
 from heymoa.application.policies.meeting_analysis import (
     MeetingAnalysisPolicy,
     MeetingCall,
@@ -59,7 +60,7 @@ from heymoa.infrastructure.observability import (
     measure,
 )
 from heymoa.infrastructure.observability.meeting_analysis import MeetingAnalysisObserver
-from heymoa.infrastructure.rendering.meeting import render_meeting
+from heymoa.infrastructure.rendering.meeting import render_meeting, render_rubric
 from heymoa.infrastructure.rendering.meeting_assignments import render_assignment_input
 from heymoa.infrastructure.rendering.meeting_project_relations import (
     render_project_relation_input,
@@ -98,7 +99,10 @@ class LangChainMeetingGenerator:
         prompts: PromptSource,
         callbacks: Callbacks = list,
         observer: MeetingAnalysisObserver | None = None,
+        *,
+        decision: KindCriteria | None = None,
     ) -> None:
+        """`decision` 은 고정 루브릭이 결정의 정의로 싣는 실시간 판정의 기준입니다. 루브릭을 켜면 필요합니다."""
         self._policy = policy
         self._observer = observer
         self._models = models
@@ -109,6 +113,7 @@ class LangChainMeetingGenerator:
             assemble_input_first if policy.shared_input_first else _instructions_first
         )
         """관계·평가는 같은 회의 입력을 나눕니다. 나머지 호출은 입력이 저마다라 지시가 앞에 섭니다."""
+        self._evaluation_layout = self._rubric_layout(decision)
 
     async def generate_region(
         self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
@@ -132,10 +137,21 @@ class LangChainMeetingGenerator:
                 region,
                 run_id,
                 "evaluation",
-                layout=self._meeting_layout,
+                layout=self._evaluation_layout,
             )
             return evaluation.to_drafts()
         raise ValueError("요약은 클러스터를 받아 따로 생성합니다")
+
+    def _rubric_layout(self, decision: KindCriteria | None) -> _Layout:
+        """고정 루브릭을 켜면 평가 지시 뒤에 루브릭을 붙입니다. 끄면 관계와 같은 배치 그대로입니다."""
+        evaluation = self._policy.evaluation
+        if not evaluation.fixed_rubric:
+            return self._meeting_layout
+        if decision is None:
+            raise ValueError("고정 루브릭에는 결정 정의가 필요합니다")
+        rubric = render_rubric(evaluation.rubric, decision)
+        layout = self._meeting_layout
+        return lambda text, sections: layout(f"{text.rstrip()}\n\n{rubric}", sections)
 
     async def generate_assignments(self, inputs: AssignmentInput, run_id: Tsid) -> AssignmentDrafts:
         assignments = await self._generate(

@@ -5,7 +5,7 @@ from typing import Any
 from unittest.mock import Mock
 
 import pytest
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.runnables import RunnableLambda
 from tests.paths import ROOT
 
@@ -13,16 +13,19 @@ from benchmarks.meeting.cases import read_meeting_input
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
+    EvaluationAxis,
     EvaluationDrafts,
     RelationDrafts,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.policies.meeting_analysis import MeetingInputTooLargeError
+from heymoa.application.policies.meeting_analysis import EvaluationCall, MeetingInputTooLargeError
 from heymoa.application.services.meeting_references import resolve_label, screen_relations
+from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.meeting_output import EvaluationOutput, RelationOutput
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
+from heymoa.infrastructure.llm.template import assemble
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.rendering.meeting import render_meeting
 
@@ -82,7 +85,13 @@ def build(model: Model, **updates: Any) -> LangChainMeetingGenerator:
         policies.meeting_analysis.model_copy(update=updates),
         registry,
         StaticPrompts(policies.prompt_fallbacks),
+        decision=policies.live.judge.criteria[ProposalKind.DECISION],
     )
+
+
+def rubric_on() -> EvaluationCall:
+    evaluation = load_policies().meeting_analysis.evaluation
+    return evaluation.model_copy(update={"fixed_rubric": True})
 
 
 EMPTY_GROUPS: dict[str, list[Any]] = {
@@ -363,3 +372,55 @@ async def test_입력을_앞에_두면_관계와_평가의_첫_메시지가_바�
     await generator.generate_region(meeting, AnalysisRegion.EVALUATION, Tsid(401))
     heads = [model.sent[name][0].content for name in ("RelationOutput", "EvaluationOutput")]
     assert (heads[0] == heads[1], heads[0] == render_meeting(meeting)) == (first, first)
+
+
+async def test_고정_루브릭을_끄면_평가_지시와_입력이_바이트까지_예전과_같습니다(
+    meeting: MeetingInput,
+) -> None:
+    policies = load_policies()
+    model = Model(EVALUATION)
+    await build(model).generate_region(meeting, AnalysisRegion.EVALUATION, Tsid(401))
+    stable, per_run = assemble(
+        policies.prompt_fallbacks[policies.meeting_analysis.evaluation.prompt],
+        {"input": render_meeting(meeting)},
+        trailing=HumanMessage,
+    )
+    expected = [message.content for message in (*stable, *per_run)]
+    assert [message.content for message in model.messages] == expected
+
+
+async def test_고정_루브릭을_켜면_축별_기준을_평가_지시에_싣습니다(meeting: MeetingInput) -> None:
+    evaluation = rubric_on()
+    model = Model(EVALUATION)
+    await build(model, evaluation=evaluation).generate_region(
+        meeting, AnalysisRegion.EVALUATION, Tsid(401)
+    )
+    sentence = evaluation.rubric.axes[EvaluationAxis.ACTION_SPECIFICITY].needs_fix
+    assert sentence in model.messages[0].content
+
+
+async def test_고정_루브릭은_실시간_판정의_결정_정의를_함께_싣습니다(meeting: MeetingInput) -> None:
+    model = Model(EVALUATION)
+    await build(model, evaluation=rubric_on()).generate_region(
+        meeting, AnalysisRegion.EVALUATION, Tsid(401)
+    )
+    holds = load_policies().live.judge.criteria[ProposalKind.DECISION].holds
+    assert holds in model.messages[0].content
+
+
+async def test_고정_루브릭은_관계_지시에는_붙지_않습니다(meeting: MeetingInput) -> None:
+    model = Model(relations())
+    await build(model, evaluation=rubric_on()).generate_region(
+        meeting, AnalysisRegion.RELATIONS, Tsid(401)
+    )
+    assert load_policies().meeting_analysis.evaluation.rubric.version not in str(model.messages)
+
+
+def test_결정_정의_없이_고정_루브릭을_켜면_조립에서_거절합니다() -> None:
+    policies = load_policies()
+    with pytest.raises(ValueError, match="결정 정의"):
+        LangChainMeetingGenerator(
+            policies.meeting_analysis.model_copy(update={"evaluation": rubric_on()}),
+            Mock(spec=ModelRegistry),
+            StaticPrompts(policies.prompt_fallbacks),
+        )

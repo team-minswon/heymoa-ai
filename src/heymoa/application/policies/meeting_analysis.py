@@ -1,9 +1,12 @@
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from heymoa.application.dto.meeting_analysis.result import EvaluationAxis
 from heymoa.application.policies.nodes import Capability, NodeSpec
 
 __all__ = [
     "AgendaSummaryPolicy",
+    "EvaluationCall",
+    "EvaluationRubric",
     "MeetingAnalysisPolicy",
     "MeetingRetryPolicy",
     "ProjectCandidatePolicy",
@@ -23,6 +26,40 @@ class MeetingCall(NodeSpec):
 
     def required_capabilities(self) -> frozenset[Capability]:
         return super().required_capabilities() | {Capability.STRUCTURED_OUTPUTS}
+
+
+class RubricAxis(BaseModel):
+    """평가 축 하나에서 관찰로 낼 문제 두 갈래입니다. 잘된 점은 관찰로 내지 않습니다."""
+
+    model_config = ConfigDict(frozen=True)
+
+    label: str = Field(min_length=1)
+    needs_fix: str = Field(min_length=1)
+    """회의 기록을 고쳐야 하는 문제입니다."""
+    check: str = Field(min_length=1)
+    """기록은 맞지만 사람이 확인해 채울 것이 있는 문제입니다."""
+
+
+class EvaluationRubric(BaseModel):
+    """회의마다 같은 기준으로 평가하려고 고정한 축별 기준입니다. 문장을 바꾸면 `version` 을 올립니다."""
+
+    model_config = ConfigDict(frozen=True)
+
+    version: str = Field(min_length=1)
+    axes: dict[EvaluationAxis, RubricAxis]
+
+    @model_validator(mode="after")
+    def _require_every_axis(self) -> "EvaluationRubric":
+        if set(self.axes) != set(EvaluationAxis):
+            raise ValueError("루브릭은 평가 축마다 기준이 하나씩 있어야 합니다")
+        return self
+
+
+class EvaluationCall(MeetingCall):
+    rubric: EvaluationRubric
+    fixed_rubric: bool = False
+    """켜면 루브릭을 지시에 붙이고 scope·criteria 를 코드가 채웁니다. 끄면 모델이 기준을 서술하는 예전 평가입니다.
+    루브릭 평가의 품질을 재기 전까지 끕니다."""
 
 
 class MeetingRetryPolicy(BaseModel):
@@ -152,7 +189,7 @@ class MeetingAnalysisPolicy(BaseModel):
     relations: MeetingCall
     assignments: MeetingCall
     project_relations: MeetingCall
-    evaluation: MeetingCall
+    evaluation: EvaluationCall
     summary: MeetingCall
     agenda_segmentation: MeetingCall
     agenda_reading: MeetingCall

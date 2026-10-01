@@ -37,7 +37,17 @@ from heymoa.application.policies.meeting_analysis import (
 )
 from heymoa.application.services.failure_sites import first_stack, raise_site, schema_fields
 from heymoa.application.services.meeting_clusters import build_clusters
-from heymoa.application.services.meeting_references import screen_evaluation
+from heymoa.application.services.meeting_evaluation import (
+    EvaluationReport,
+    EvaluationRoute,
+    apply_rubric,
+    build_evaluation_report,
+)
+from heymoa.application.services.meeting_references import (
+    DroppedObservation,
+    EvaluationRejectedError,
+    screen_evaluation,
+)
 from heymoa.application.services.meeting_relation_graph import RelationGraph, build_relation_graph
 from heymoa.application.services.meeting_relations_generation import (
     RelationsDrafts,
@@ -84,6 +94,7 @@ class MeetingGeneration:
         assignment_window: int,
         run_timeout_seconds: float | None = None,
         agendas: AgendaRoute | None = None,
+        evaluation: EvaluationRoute | None = None,
     ) -> None:
         self._readiness = readiness
         self._result_version_factory = result_version_factory
@@ -100,6 +111,8 @@ class MeetingGeneration:
         """한 판 전체 기한입니다. 없으면 영역별 기한만 둡니다."""
         self._agendas = agendas
         """SUMMARY 를 안건 경로로 만듭니다. 없으면 관계 클러스터 위의 현행 요약입니다."""
+        self._evaluation_route = evaluation
+        """평가의 고정 루브릭과 관측입니다. 없으면 모델이 쓴 기준 그대로이고 관측하지 않습니다."""
 
     @classmethod
     def from_policy(
@@ -110,8 +123,10 @@ class MeetingGeneration:
         *,
         projects: ProjectRelationTargets,
         agendas: AgendaRoute | None = None,
+        report_evaluation: Callable[[Tsid, EvaluationReport], None] = lambda _run, _report: None,
     ) -> "MeetingGeneration":
         """회의 분석 정책으로 영역 생성을 세웁니다. 제품 조립과 벤치마크가 같은 정책 값을 같은 자리에 꽂습니다."""
+        evaluation = policy.evaluation
         return cls(
             readiness,
             generator,
@@ -122,6 +137,11 @@ class MeetingGeneration:
             assignment_window=policy.assignment_window,
             run_timeout_seconds=policy.run_timeout_seconds,
             agendas=agendas,
+            evaluation=EvaluationRoute(
+                evaluation.prompt,
+                evaluation.rubric if evaluation.fixed_rubric else None,
+                report_evaluation,
+            ),
         )
 
     async def find_failure(self, job: MeetingAnalysisJob) -> RegionFailure | None:
@@ -253,19 +273,30 @@ class MeetingGeneration:
             )
 
         def validate(raw: RelationDrafts | EvaluationDrafts | EvaluationResult) -> EvaluationResult:
+            dropped: tuple[DroppedObservation, ...] = ()
             if isinstance(raw, EvaluationResult):
-                return raw
-            if not isinstance(raw, EvaluationDrafts):
+                result = raw
+            elif isinstance(raw, EvaluationDrafts):
+                try:
+                    screening = screen_evaluation(job.inputs, raw)
+                except EvaluationRejectedError as error:
+                    # 영역은 실패하지만 무엇을 버려 실패했는지는 관측에 남깁니다.
+                    if self._evaluation_route is not None:
+                        report = build_evaluation_report(
+                            self._evaluation_route, None, error.dropped
+                        )
+                        self._evaluation_route.report(job.run_id, report)
+                    raise
+                result, dropped = screening.result, screening.dropped
+            else:
                 raise ValueError("요청 영역과 생성 결과가 다릅니다")
-            screening = screen_evaluation(job.inputs, raw)
-            if screening.dropped:
-                logger.warning(
-                    "회의 평가 선별: run_id=%s dropped=%d reasons=%s",
-                    job.run_id,
-                    len(screening.dropped),
-                    [f"{item.axis}: {item.reason}" for item in screening.dropped],
-                )
-            return screening.result
+            route = self._evaluation_route
+            if route is None:
+                return result
+            if route.rubric is not None:
+                result = apply_rubric(job.inputs, result, route.rubric)
+            route.report(job.run_id, build_evaluation_report(route, result, dropped))
+            return result
 
         return await self._attempt(job, AnalysisRegion.EVALUATION, lambda _: generate(), validate)
 
