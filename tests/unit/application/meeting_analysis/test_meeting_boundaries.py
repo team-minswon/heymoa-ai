@@ -159,6 +159,13 @@ def test_표_밖_라벨의_사유에_그_라벨과_그_종류_표의_크기가_�
         resolve_label(meeting, "D3")
 
 
+@pytest.mark.parametrize("label", ["D1(결정): 배터리 선택을 잠정안으로 구분", "[D1] 배터리", " D1"])
+def test_라벨_뒤에_붙은_설명은_읽지_않고_앞의_라벨로_되돌립니다(
+    meeting: MeetingInput, label: str
+) -> None:
+    assert resolve_label(meeting, label) == resolve_label(meeting, "D1")
+
+
 def test_라벨은_종류마다_따로_매겨집니다(meeting: MeetingInput) -> None:
     """전역 순서로 셋째인 할 일이 T1 입니다. 철회된 결정도 표에는 있어 D2 입니다."""
     assert (resolve_label(meeting, "T1"), resolve_label(meeting, "d2")) == (
