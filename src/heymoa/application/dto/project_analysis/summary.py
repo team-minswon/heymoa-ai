@@ -5,6 +5,10 @@ from heymoa.application.dto.project_analysis.input import ApprovedReference
 from heymoa.application.identifiers.tsid import Tsid
 
 __all__ = [
+    "ApprovedCitationDraft",
+    "DescriptionCitationDraft",
+    "ProjectSummaryDraft",
+    "SummaryStatementDraft",
     "DescriptionSource",
     "ApprovedSource",
     "SummarySection",
@@ -74,3 +78,36 @@ class ProjectSummary:
                 raise ValueError("요약 근거가 없으면 요약 불가 사유를 남겨야 합니다")
         elif self.statements or not self.unavailable_reason.strip():
             raise ValueError("요약 불가는 설명 대신 사유를 남겨야 합니다")
+
+
+@dataclass(frozen=True, slots=True)
+class DescriptionCitationDraft:
+    """모델이 적은 원본 설명 인용입니다. 입력과 맞는지는 아직 모릅니다."""
+
+    revision: int
+
+
+@dataclass(frozen=True, slots=True)
+class ApprovedCitationDraft:
+    """모델이 적은 승인항목 인용입니다. 번호는 모델 입력의 번호표 번호입니다."""
+
+    number: int
+    revision: int
+    evidence: tuple[int, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class SummaryStatementDraft:
+    section: SummarySection
+    title: str
+    explanation: str
+    sources: tuple[DescriptionCitationDraft | ApprovedCitationDraft, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ProjectSummaryDraft:
+    """출처를 되돌리기 전의 모델 출력입니다."""
+
+    statements: tuple[SummaryStatementDraft, ...]
+    criteria: str
+    unavailable_reason: str | None

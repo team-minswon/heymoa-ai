@@ -7,10 +7,15 @@ from tests.unit.application.project_analysis import test_values as values
 from heymoa.application.dto.project_analysis.input import ApprovedReference, ProjectSnapshot
 from heymoa.application.dto.project_analysis.summary import ApprovedSource
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.services.project_references import SummaryReading, to_summary_reading
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.analysis.outputs.project_summary import SummaryOutput
 
 snapshot = values.snapshot
+
+
+def _read(output: SummaryOutput, project: ProjectSnapshot) -> SummaryReading:
+    return to_summary_reading(project, output.to_draft())
 
 
 def test_요약의_승인_출처는_실제_항목과_근거로_복원됩니다(snapshot: ProjectSnapshot) -> None:
@@ -28,7 +33,7 @@ def test_요약의_승인_출처는_실제_항목과_근거로_복원됩니다(s
             "unavailable_reason": None,
         }
     )
-    assert output.to_result(snapshot).statements[0].sources == (
+    assert _read(output, snapshot).result.statements[0].sources == (
         ApprovedSource(snapshot.items[0].reference, snapshot.items[0].evidence),
     )
 
@@ -67,7 +72,7 @@ def test_같은_근거를_두_번_쓴_것은_접고_요약을_버리지_않습�
     사용자는 만들어진 설명을 못 봅니다 (APP-683)."""
     output = SummaryOutput.model_validate(_approved([1, 1]))
 
-    source = output.to_result(snapshot).statements[0].sources[0]
+    source = _read(output, snapshot).result.statements[0].sources[0]
 
     assert isinstance(source, ApprovedSource)
     assert source.evidence == snapshot.items[0].evidence
@@ -121,7 +126,7 @@ def test_문장이_있으면_모델이_단서로_적은_사유는_버립니다(s
         }
     )
 
-    result = output.to_result(snapshot)
+    result = _read(output, snapshot).result
 
     assert (len(result.statements), result.unavailable_reason) == (1, None)
 
@@ -131,7 +136,7 @@ def test_문장이_없으면_사유는_그대로_남습니다(snapshot: ProjectS
         {"statements": [], "criteria": "원본", "unavailable_reason": "승인항목이 없습니다."}
     )
 
-    assert output.to_result(snapshot).unavailable_reason == "승인항목이 없습니다."
+    assert _read(output, snapshot).result.unavailable_reason == "승인항목이 없습니다."
 
 
 def test_근거_없는_승인항목을_인용한_출처만_뺍니다(unevidenced: ProjectSnapshot) -> None:
@@ -148,7 +153,7 @@ def test_근거_없는_승인항목을_인용한_출처만_뺍니다(unevidenced
         }
     )
 
-    result = output.to_result(unevidenced)
+    result = _read(output, unevidenced).result
 
     assert [s.title for s in result.statements] == ["섞인 문장"]
     assert result.statements[0].sources == (
@@ -166,4 +171,160 @@ def test_근거_있는_항목의_없는_근거_번호는_여전히_거절합니�
     )
 
     with pytest.raises(ValueError, match="승인 근거"):
-        output.to_result(unevidenced)
+        _read(output, unevidenced)
+
+
+def test_revision이_다른_인용만_버리고_문장은_살립니다(snapshot: ProjectSnapshot) -> None:
+    """모델이 인용 하나를 입력에 없는 revision 으로 적어도 요약 전체를 버리지 않습니다."""
+    output = SummaryOutput.model_validate(
+        {
+            "statements": [
+                _statement("섞인 문장", _cite(1, 1, [1]), _cite(2, 999, [1])),
+                _statement("틀린 인용만", _cite(1, 999, [1])),
+            ],
+            "criteria": "원본",
+            "unavailable_reason": None,
+        }
+    )
+
+    reading = _read(output, snapshot)
+
+    assert [(s.title, len(s.sources)) for s in reading.result.statements] == [("섞인 문장", 1)]
+
+
+def test_버린_인용마다_사유를_하나씩_남깁니다(snapshot: ProjectSnapshot) -> None:
+    output = SummaryOutput.model_validate(
+        {
+            "statements": [
+                _statement("섞인 문장", _cite(1, 1, [1]), _cite(2, 999, [1]), _cite(9, 1, [1]))
+            ],
+            "criteria": "원본",
+            "unavailable_reason": None,
+        }
+    )
+
+    assert _read(output, snapshot).dropped == (
+        "승인항목 revision이 모델 입력과 다릅니다",
+        "승인항목 번호가 모델 입력에 없습니다",
+    )
+
+
+def test_인용이_전부_틀리면_지금처럼_실패합니다(snapshot: ProjectSnapshot) -> None:
+    output = SummaryOutput.model_validate(
+        {
+            "statements": [_statement("문장", _cite(1, 999, [1]))],
+            "criteria": "원본",
+            "unavailable_reason": "사유",
+        }
+    )
+
+    with pytest.raises(ValueError, match="revision"):
+        _read(output, snapshot)
+
+
+def test_설명_revision이_다른_인용도_그것만_버립니다(snapshot: ProjectSnapshot) -> None:
+    described = replace(snapshot, description="프로젝트 설명", description_revision=3)
+    output = SummaryOutput.model_validate(
+        {
+            "statements": [
+                _statement("섞인 문장", {"type": "DESCRIPTION", "revision": 2}, _cite(1, 1, [1]))
+            ],
+            "criteria": "원본",
+            "unavailable_reason": None,
+        }
+    )
+
+    assert len(_read(output, described).result.statements[0].sources) == 1
+
+
+def test_근거_없는_인용과_틀린_인용을_각각의_사유로_셉니다(unevidenced: ProjectSnapshot) -> None:
+    """근거 없는 항목 인용은 조용히 빼는 갈래이고 틀린 인용은 거절 갈래입니다. 사유가 섞이면
+    로그로 어느 쪽이 늘었는지 못 가릅니다."""
+    output = SummaryOutput.model_validate(
+        {
+            "statements": [
+                _statement("섞인 문장", _cite(1, 1, [1]), _cite(3, 1, [1]), _cite(2, 999, [1]))
+            ],
+            "criteria": "원본",
+            "unavailable_reason": None,
+        }
+    )
+
+    assert _read(output, unevidenced).dropped == (
+        "근거 없는 승인항목을 인용했습니다",
+        "승인항목 revision이 모델 입력과 다릅니다",
+    )
+
+
+def test_문장이_다_빠지면_근거_없는_인용보다_틀린_인용의_사유로_실패합니다(
+    unevidenced: ProjectSnapshot,
+) -> None:
+    """근거 없는 항목 인용이 먼저 나와도 실패 사유는 입력과 어긋난 인용입니다. 거꾸로 되면
+    모델 실수가 「근거 없음」으로 가려집니다."""
+    output = SummaryOutput.model_validate(
+        {
+            "statements": [
+                _statement("빈 항목만 인용", _cite(3, 1, [1])),
+                _statement("틀린 인용만", _cite(2, 999, [1])),
+            ],
+            "criteria": "원본",
+            "unavailable_reason": None,
+        }
+    )
+
+    with pytest.raises(ValueError, match="승인항목 revision이 모델 입력과 다릅니다"):
+        _read(output, unevidenced)
+
+
+def test_근거_없는_인용만_빠져_문장이_다_사라지고_사유도_없으면_실패합니다(
+    unevidenced: ProjectSnapshot,
+) -> None:
+    """거절한 인용이 없어도 빈 요약을 성공으로 세지 않습니다."""
+    output = SummaryOutput.model_validate(
+        {
+            "statements": [_statement("빈 항목만 인용", _cite(3, 1, [1]))],
+            "criteria": "원본",
+            "unavailable_reason": None,
+        }
+    )
+
+    with pytest.raises(ValueError, match="요약 불가 사유"):
+        _read(output, unevidenced)
+
+
+def test_문장도_사유도_없는_빈_출력은_실패합니다(snapshot: ProjectSnapshot) -> None:
+    output = SummaryOutput.model_validate(
+        {"statements": [], "criteria": "원본", "unavailable_reason": None}
+    )
+
+    with pytest.raises(ValueError, match="요약 불가 사유"):
+        _read(output, snapshot)
+
+
+@pytest.fixture
+def split_evidence(snapshot: ProjectSnapshot) -> ProjectSnapshot:
+    """두 승인항목이 서로 다른 근거를 하나씩 가집니다. 근거 번호 1은 항목 1, 2는 항목 2의 것입니다."""
+    other = replace(snapshot.evidence[0], id=Tsid(10))
+    action = replace(snapshot.items[1], evidence=(other.id,))
+    return replace(
+        snapshot,
+        items=(snapshot.items[0], action),
+        relations=(),
+        evidence=(*snapshot.evidence, other),
+    )
+
+
+def test_다른_항목의_근거를_빌린_인용만_버리고_요약은_살립니다(
+    split_evidence: ProjectSnapshot,
+) -> None:
+    output = SummaryOutput.model_validate(
+        {
+            "statements": [_statement("섞인 문장", _cite(1, 1, [1]), _cite(1, 1, [2]))],
+            "criteria": "원본",
+            "unavailable_reason": None,
+        }
+    )
+
+    assert _read(output, split_evidence).result.statements[0].sources == (
+        ApprovedSource(split_evidence.items[0].reference, split_evidence.items[0].evidence),
+    )
