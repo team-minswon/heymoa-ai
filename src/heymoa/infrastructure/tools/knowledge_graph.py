@@ -43,7 +43,20 @@ def build_traverse(graph: GraphTraverser, limits: RenderingLimits) -> BaseTool:
         runtime: ToolRuntime[AgentContext],
         direction: Literal["OUTGOING", "INCOMING", "BOTH"] = "BOTH",
     ) -> tuple[str, ToolResult]:
-        """시작 항목에서 승인된 관계를 depth 단계까지 따라가 연결된 항목과 관계를 한 번에 읽습니다. 결정·할 일·이슈가 몇 단계로 이어진 배경이 필요할 때 씁니다. start 는 근거에 실린 승인 항목 목록의 번호(K7)들이고 한 프로젝트의 것이어야 합니다. depth 는 직접 관계만이면 1, 배경까지면 2~3 입니다. 결과 머리에 「일부입니다」가 있으면 상한에 잘린 것이고, 「더 따라가지 못한 항목」을 start 로 주어 이어 읽습니다. 근거 본문은 project_knowledge_read 에 item 을 주어 따로 읽습니다."""
+        """승인 항목 사이의 관계를 여러 단계 따라가 이어진 항목과 관계를 한 번에 읽습니다.
+
+        언제 부르나: 「이 결정이 왜 나왔나」「이 이슈 때문에 바뀐 것」처럼 결정·할 일·이슈가 몇 단계로
+        이어진 배경을 물을 때입니다. 항목 하나의 직접 관계만이면 project_knowledge_read(item) 로 충분합니다.
+
+        인자:
+        - start: 시작 항목 번호들. 한 프로젝트의 것이어야 합니다. 예: start=["K7"]
+        - depth: 몇 단계까지 따라가나. 직접 관계만이면 1, 배경까지면 2~3. 예: depth=2
+        - direction: OUTGOING(이 항목이 가리키는 쪽), INCOMING(이 항목을 가리키는 쪽), BOTH(기본)
+
+        결과 읽기: 관계는 시간순으로 읽고, 나중 관계가 앞의 것을 바꿨으면 나중 것이 지금 기준입니다.
+        머리에 「일부입니다」가 있으면 상한에 잘린 것이니 「더 따라가지 못한 항목」을 start 로 주어 이어
+        읽습니다. 근거 본문은 실리지 않으니 project_knowledge_read(item) 로 따로 읽습니다.
+        """
         context = runtime.context
         try:
             project_id, version, frontier = _frontier(context, start)

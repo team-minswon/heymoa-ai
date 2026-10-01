@@ -81,7 +81,23 @@ def build_read(knowledge: ProjectKnowledge, limits: RenderingLimits) -> BaseTool
         relation_limit: int = limits.knowledge_page_items,
         evidence_limit: int = limits.knowledge_page_items,
     ) -> tuple[str, ToolResult]:
-        """선택 프로젝트의 승인 항목을 읽습니다. item(K7)을 주면 그 항목 하나와 직접 관계·전사 근거를, 안 주면 project(P1)의 현재 승인 항목 목록을 읽습니다. 할 일은 담당·기한·상태를 포함합니다. 목록을 이어 읽을 때 after 는 근거에 실린 목록이나 이전 결과가 알려 준 마지막 항목 번호(K30)이고, 승인 버전이 바뀌면 CONFLICT 로 끝나니 after 없이 처음부터 읽습니다. 상세의 관계와 근거는 독립 페이지이고 한쪽 limit=0 은 생략, after_relation·after_evidence 는 이전 결과의 next_after 입니다. current=false 인 관계는 이력이라 현재 사실로 쓰지 않습니다."""
+        """프로젝트에서 사람이 승인한 지식(결정·할 일·이슈)을 읽습니다.
+
+        언제 부르나: 승인된 결정의 전문과 근거, 할 일의 담당·기한·상태를 확인할 때와, 지도의 승인 항목
+        색인에 없는 뒤쪽 항목을 이어 읽을 때입니다. 회의에서 아직 승인되지 않은 정리는 이 도구가 아니라
+        회의 쪽 도구가 찾습니다.
+
+        인자:
+        - item: 항목 하나를 열 때의 번호. 그 항목과 직접 관계, 전사 근거를 돌려줍니다. 예: item="K7"
+        - project: 목록을 읽을 때의 프로젝트 번호. 예: project="P1"
+        - after: 목록을 이어 읽을 때 앞 결과가 알려 준 마지막 항목 번호. 예: after="K30"
+        - after_relation·after_evidence: 상세의 관계·근거 페이지를 이어 읽을 때 앞 결과의 next_after
+        - limit·relation_limit·evidence_limit: 한 번에 읽는 수. 관계나 근거가 필요 없으면 그쪽만 0
+
+        결과 읽기: current=false 인 관계와 stale=true 는 이력이라 지금 사실로 쓰지 않고 이력으로 밝힙니다.
+        「다음 페이지가 있습니다」가 붙으면 일부만 읽은 것입니다. CONFLICT 는 승인 버전이 바뀐 것이니
+        after 없이 처음부터 다시 읽습니다.
+        """
         context = runtime.context
         try:
             if item is not None:
@@ -156,7 +172,16 @@ def build_summary(knowledge: ProjectKnowledge, limits: RenderingLimits) -> BaseT
     async def read_summary(
         project: str, runtime: ToolRuntime[AgentContext]
     ) -> tuple[str, ToolResult]:
-        """프로젝트 개념 요약을 읽습니다. 생성하지 않습니다. project 는 프로젝트 번호(P1)입니다. status 는 최신 생성 상태이고 result 는 마지막 성공 결과라 둘은 별개입니다. stale=true 면 이전 승인 기준의 요약입니다."""
+        """프로젝트의 개념 요약(승인 지식을 묶어 쓴 글)을 읽습니다. 새로 만들지 않습니다.
+
+        언제 부르나: 「이 프로젝트가 뭐 하는 거예요」처럼 프로젝트 전체 그림을 물을 때입니다. 항목 하나의
+        사실은 project_knowledge_read 가 정확합니다.
+
+        인자: project 는 프로젝트 번호입니다. 예: project="P1"
+
+        결과 읽기: status 는 최신 생성 상태이고 result 는 마지막 성공 결과라 둘은 별개입니다. stale=true 면
+        이전 승인 기준의 요약이니 「이전 기준」이라고 밝힙니다. 요약 문장에 번호가 없으면 출처를 말로 밝힙니다.
+        """
         try:
             context = runtime.context
             project_id = require_project(context, project)
