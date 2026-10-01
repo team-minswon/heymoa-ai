@@ -152,9 +152,11 @@ stateDiagram-v2
     retry --> explore
 ```
 
-- **루프다.** 하위 질문마다 도구를 고르고 결과를 읽고 모자라면 다시 찾는다. 끝을 정하는 것은 모델의 보고
+- **루프다.** 목표를 하위 질문으로 나누고 찾기(검색 후보 줄) → 고르기 → 열기(`transcript_open`·`proposal_open`)
+  → 대조를 되풀이하다가, 남은 하위 질문은 단서(사람·날짜·관계)를 따라 다음 조회를 정한다. 걸음이 길어져도 되고
+  지키는 지연은 오케스트레이터의 첫 글자 하나다. 끝을 정하는 것은 모델의 보고
   (`report_findings`, strict 스키마: 발견마다 사실·근거 번호·회의·시각·이전 값·확신, 찾아본 범위, 못 찾은 하위
-  질문, 더 찾을 곳 없음)이고 코드는 상한만 건다. `max_steps` 의 마지막 걸음에는 보고 도구만 바인딩해 상한에
+  질문, 더 찾을 곳 없음, 발견마다 결론에 닿은 경로 `chain`)이고 코드는 상한만 건다. `max_steps` 의 마지막 걸음에는 보고 도구만 바인딩해 상한에
   닿아도 찾은 것이 남는다.
 - **분리다.** 갈래의 state 는 입력 `handoff` · 출력 `messages` 로 오케스트레이터와 섞이지 않고, 탐색 그래프는
   checkpointer 없이 돈다. 원 도구 결과는 탐색 agent 안에서만 살고 오케스트레이터 이력과 checkpoint 에는
@@ -162,12 +164,14 @@ stateDiagram-v2
 - **번호표는 같이 쓴다.** 탐색 agent 의 도구가 `AgentContext.references` 에 매긴 번호가 발견에 실리고,
   `collect` 가 이 대화에 없는 번호와 번호 없는 발견을 항목 단위로 버린다(`dropped_findings`). 오케스트레이터가
   그 번호를 답의 표식으로 옮긴다.
+- 다시 불러도 안 바뀌는 실패(`ToolResult.unavailable`, 명제 검색 없음 같은 것)는 연속 실패로 세지 않고, 그 도구를
+  다시 부르면 실행하지 않고 이미 알렸다고 답한다.
 - 같은 도구를 같은 인자로 다시 부르면 실행하지 않고 `chat/duplicate` 로 답한다. 도구 하나의 바깥 실패는
   그 호출에만 `error` 로 답한다(형제 호출은 산다).
 
 | 탐색 agent | 도구 | 보이는 조건 |
 |---|---|---|
-| `meetings` | `meeting.summary` · `transcripts.search` · `proposals.search` · `proposal.open` | 늘 |
+| `meetings` | `meeting.summary` · `transcripts.search` · `transcript.open` · `proposals.search` · `proposal.open` | 늘 |
 | `knowledge` | `project.knowledge`(read · summary · graph) | 선택 프로젝트가 있을 때(`requires_projects`) |
 
 ## handoff 서브그래프
@@ -396,15 +400,17 @@ profile 은 사용자가 지금 있는 페이지(활성 범위)마다 하나이�
 |---|---|---|---|
 | 회의 분석 | 결론·결정·할 일·누가 맡았나 | `meeting_summary(note)` | server note context 의 분석. 전사는 안 싣는다 |
 | 명제 | 회의 중 정리된 결정·할 일·쟁점, 상태, 번복 | `proposals_search(queries, notes?)` · `proposal_open(item)` | 우리 명제 색인(`candidate_index`, 의미+표면 RRF) → server 명제 피드로 최신 판, 인용 sequence → 전사 구간 |
-| 전사 | 누가 무슨 말을 했나, 원문, 분석에 없는 세부 | `transcripts_search(queries, notes?)` | 우리 전사 색인(`transcript_units`, 정책 `TRANSCRIPT_SEARCH` 의 벡터+트라이그램 RRF) → 회의 전사의 줄로 되짚어 앞뒤 줄 |
+| 전사 | 누가 무슨 말을 했나, 원문, 분석에 없는 세부 | `transcripts_search(queries, notes?)` · `transcript_open(note, at, lines?)` | 우리 전사 색인(`transcript_units`, 정책 `TRANSCRIPT_SEARCH` 의 벡터+트라이그램 RRF) → 조각마다 후보 줄 하나. 열기는 server note context 의 전사(검색이 읽어 둔 캐시) |
 | 승인 지식 | 승인된 결정·할 일·관계·개념 요약 | `project_knowledge_*` | server knowledge 조회 |
 
 검색 둘은 질의 1~3개를 받아 질의마다 찾고 RRF 로 합친다(`application/services/rank_fusion.fuse_lists`). 전사 검색은
-찾은 조각을 그 회의 전사의 줄로 정확히 되짚어(시작 시각과 본문 앞부분이 같은 줄) 앞뒤 `passage_context_lines` 줄을 붙이고,
-회의마다 번호·제목·날짜 머리 아래 `[분:초] 화자: 말` 로 시간순으로 싣는다(`services/passages.locate_passages`). 맞출 수 없는
-조각은 조각 본문을 한 줄로 싣는다. 글자 상한(`tool_result_chars`)에 걸린 대목은 버리지 않았다고 숨기지 않고 「N개 대목은
-싣지 않았다」로 알린다. `notes` 로 좁힌 회의에서 0건이면 색인이 있는지 보고(`TranscriptSearch.find_indexed_notes`) 없으면
-「색인이 아직 없다」로 알린다 — 0건을 「그런 말이 없었다」로 읽으면 색인 전 회의에서 거짓 부재가 된다.
+찾은 조각을 그 회의 전사의 줄로 되짚어(시작 시각과 본문 앞부분이 같은 줄) 그중 질의 낱말과 가장 많이 겹치는 줄
+하나(같으면 앞 줄)를 `[N1 83:00] 화자: 말` 로 싣고(`services/passages.pick_lines`, 줄 길이 `found_line_chars`),
+회의마다 관련도 순서로 둔다. 조각 통째에 앞뒤 줄을 붙이던 대목은 상한에 넷만 실려 정답이 밀려서 줄였다. 앞뒤 맥락은
+`transcript_open` 이 그 시각에 말하던 줄과 앞뒤 `transcript_open_lines` 줄을 구간별로 연다(`services/passages.open_windows`).
+맞출 수 없는 조각은 조각 본문을 한 줄로 싣는다. 글자 상한에 걸린 줄은 「N개 줄은 싣지 않았다」로 알린다. `notes` 로 좁힌
+회의에서 0건이면 색인이 있는지 보고(`TranscriptSearch.find_indexed_notes`) 없으면 「색인이 아직 없다」로 알린다 —
+0건을 「그런 말이 없었다」로 읽으면 색인 전 회의에서 거짓 부재가 된다.
 
 ---
 
