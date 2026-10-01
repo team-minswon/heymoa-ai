@@ -3,9 +3,9 @@
 {"case_id": "incoming-task-completed", "content_sha": "af11204eb1c77f83c1253c6cf13300c9f56661ed819bb225b52aebbff99274eb", "profile": "workspace", "turn_count": 1, "coverage": ["hop1-incoming", "kind-filter"]}
 {"case_id": "incoming-conflict", "content_sha": "6961084494c3b4fa0354e4bdf056336c6c57919b756cce9436eaa534c58dddc4", "profile": "workspace", "turn_count": 1, "coverage": ["hop1-incoming"]}
 {"case_id": "chain2-pricing", "content_sha": "0372de99c22556e3701deac51a6fa5f559130fb078c05998167f8c9b856fbb37", "profile": "workspace", "turn_count": 1, "coverage": ["hop2-chain", "path-explanation", "stale-item"]}
-{"case_id": "chain2-search", "content_sha": "0cbf5a612c4cfeb2a503c2d6ad758a8e04a21e93c316cd04170161113c891b8e", "profile": "workspace", "turn_count": 1, "coverage": ["hop2-chain", "path-explanation"]}
+{"case_id": "chain2-search", "content_sha": "fee65a00ef1780e6ae0e6e9e6274a7c30ec994f6ab0cbc601c1e9658faa4b7d4", "profile": "workspace", "turn_count": 1, "coverage": ["hop2-chain", "path-explanation"]}
 {"case_id": "chain3-checkout", "content_sha": "4fc268166c4e31c731e1edf517a41965a997cfbfbd0eccc7f4c1cec83b709f5f", "profile": "workspace", "turn_count": 1, "coverage": ["hop3-chain", "path-explanation"]}
-{"case_id": "chain3-deploy", "content_sha": "a87f4ec8b63329d0ffa60c86188d8bab958c86475bba11f2834e7771425cb6c3", "profile": "workspace", "turn_count": 1, "coverage": ["hop3-chain", "path-explanation"]}
+{"case_id": "chain3-deploy", "content_sha": "b3b40936ffcddc47501ddc26c6bfb1c46e52c59989a84c82cce135ab3d885f6a", "profile": "workspace", "turn_count": 1, "coverage": ["hop3-chain", "path-explanation"]}
 {"case_id": "fanout-discount", "content_sha": "78a735c323760f0d0b3e2a004682d8d2384d0065546344aa255b9f843dba3c35", "profile": "workspace", "turn_count": 1, "coverage": ["fan-out", "kind-filter"]}
 {"case_id": "fanout-completion", "content_sha": "c99cb6507083e9e10c416d7215f9d3a8aedf9c42d4792b5d53a83ae27c5bb50f", "profile": "workspace", "turn_count": 1, "coverage": ["fan-out", "kind-filter"]}
 {"case_id": "cycle-pair", "content_sha": "3ea59e3679313d0d1b10f923a219e99b19ba45015606cfeaced70b20fe7eb401", "profile": "workspace", "turn_count": 1, "coverage": ["cycle"]}

@@ -214,10 +214,7 @@
         "must_mention": [
           "소라",
           "17건",
-          [
-            "인수인계",
-            "이어받"
-          ]
+          "인수인계"
         ],
         "must_not_mention": [],
         "must_not_match": [],
