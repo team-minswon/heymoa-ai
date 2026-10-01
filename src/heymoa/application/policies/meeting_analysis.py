@@ -5,7 +5,6 @@ from heymoa.application.policies.nodes import Capability, NodeSpec
 
 __all__ = [
     "AgendaSummaryPolicy",
-    "EvaluationCall",
     "EvaluationRubric",
     "MeetingAnalysisPolicy",
     "MeetingRetryPolicy",
