@@ -12,13 +12,15 @@ from typing import Any
 import httpx
 import pytest
 
-from heymoa.application.dto.knowledge_graph import FrontierExpansion, FrontierRead
+from heymoa.application.dto.knowledge_graph import FrontierExpansion, FrontierRead, GraphTraversal
 from heymoa.application.dto.project_analysis.input import ApprovedReference
 from heymoa.application.dto.project_knowledge import KnowledgeReader, KnowledgeReadError
-from heymoa.application.identifiers.tsid import parse_tsid
+from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.knowledge_graph import KnowledgeGraph
+from heymoa.application.services.knowledge_graph import GraphRetriever
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection
 from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server.knowledge_graph import HttpKnowledgeGraph
 from heymoa.infrastructure.server.schemas.knowledge_graph import KnowledgeGraphBody
 
@@ -202,3 +204,35 @@ async def test_인자_승인_버전_존재_순의_거절을_사유로_읽습니�
 
     with pytest.raises(KnowledgeReadError, match=failure):
         await expand(lambda _: error, read())
+
+
+SERVER_MAX_FRONTIER = 20
+"""서버 application.yml `max-frontier` 입니다. 넘으면 400 `BAD_REQUEST` 로 거절합니다."""
+
+
+@pytest.mark.asyncio
+async def test_채팅_도구와_같은_조립은_넓은_frontier_를_서버_상한_안에서_나눠_읽습니다() -> None:
+    """채팅 runner 가 엮는 그대로 운영 정책·HTTP 어댑터·코어를 묶고, 서버처럼 상한을 넘으면 거절합니다."""
+    calls: list[httpx.Request] = []
+
+    def server(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        if len(request.url.params.get_list("itemId")) > SERVER_MAX_FRONTIER:
+            error = {"code": "BAD_REQUEST"}
+            return httpx.Response(400, json={"success": False, "data": None, "error": error})
+        body = payload()
+        body["data"].update(relations=[], items=[])
+        return httpx.Response(200, json=body)
+
+    start = tuple(ApprovedReference(Tsid(5000 + index), 1) for index in range(45))
+    async with httpx.AsyncClient(
+        base_url="https://server", transport=httpx.MockTransport(server)
+    ) as client:
+        retriever = GraphRetriever(
+            HttpKnowledgeGraph(client, "internal-test"), load_policies().knowledge_graph
+        )
+        await retriever.traverse(
+            READER, GraphTraversal(PROJECT, 4, start, TraversalDirection.BOTH, 1)
+        )
+
+    assert [len(x.url.params.get_list("itemId")) for x in calls] == [20, 20, 5]

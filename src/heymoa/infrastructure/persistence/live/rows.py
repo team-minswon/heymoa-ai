@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import BigInteger, DateTime, Integer, String, Text
+from sqlalchemy import BigInteger, DateTime, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -45,3 +45,20 @@ class LiveContextAttemptRecord(Base):
     """대기 칸으로 옮긴 구간을 다시 들 시각입니다. 폴링이 이 시각이 지난 구간을 다시 읽어 듭니다."""
     relayed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     """마지막으로 다시 든 시각입니다. 같은 구간의 재처리 회차를 되짚을 때 봅니다."""
+
+
+class RelationEventRecord(Base):
+    """관계 작업 원장의 사건 하나입니다. `seq` 는 회의 안에서 0 부터 매긴 이력 위치입니다."""
+
+    __tablename__ = "relation_events"
+
+    note_id: Mapped[str] = mapped_column(String(13), primary_key=True)
+    seq: Mapped[int] = mapped_column(Integer, primary_key=True)
+    type: Mapped[str] = mapped_column(String(16))
+    source_proposal_id: Mapped[str] = mapped_column(String(13))
+    target_proposal_id: Mapped[str] = mapped_column(String(13))
+    kind: Mapped[str] = mapped_column(String(32))
+    actor: Mapped[str] = mapped_column(String(8))
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    """판·근거·재판정 유지 여부·병합 원래 끝점입니다. 키 이름은 server wire 와 같습니다."""
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

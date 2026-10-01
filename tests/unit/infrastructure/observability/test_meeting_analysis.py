@@ -144,6 +144,37 @@ def test_안건_요약에서_버린_항목을_단계별로_셉니다() -> None:
     }
 
 
+def _reconciled(*failures: UnitFailure | None, changed: int = 0) -> AgendaSummary:
+    return AgendaSummary(
+        SummaryResult(ClusterSet(()), None, (), ()),
+        None,
+        (None, None, None),
+        None,
+        len(failures),
+        reconciliations=failures,
+        changed_conclusions=changed,
+    )
+
+
+def test_조각_결론을_대조한_안건_수를_대조_단계의_단위로_셉니다() -> None:
+    summary = _reconciled(None, UnitFailure.TIMEOUT)
+    counts = _agenda_counts(summary, "heymoa.meeting_analysis.agenda_unit")
+    assert counts[(("stage", "reconciliation"),)] == 2
+
+
+def test_대조가_실패한_안건은_대조_단계의_대체로_셉니다() -> None:
+    assert _agenda_counts(_reconciled(None, UnitFailure.TIMEOUT)) == {
+        (("code", "GENERATION_TIMEOUT"), ("stage", "reconciliation")): 1,
+    }
+
+
+def test_대조가_바꾼_결론_수를_셉니다() -> None:
+    counts = _agenda_counts(
+        _reconciled(None, changed=2), "heymoa.meeting_analysis.agenda_changed_conclusion"
+    )
+    assert counts == {(): 2}
+
+
 def test_호출의_캐시_읽기와_쓰기를_영역과_호출로_가릅니다() -> None:
     reader = InMemoryMetricReader()
     provider = MeterProvider(metric_readers=[reader])

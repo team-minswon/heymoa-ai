@@ -17,6 +17,7 @@ _NOTE_TABLES = (
     "transcript_units",
     "candidate_index",
     "transcript_embeddings",
+    "relation_events",
 )
 _NOTE_ROWS = tuple(
     text(f"DELETE FROM {table} WHERE note_id = :note_id")  # noqa: S608 — 표 이름은 상수입니다
