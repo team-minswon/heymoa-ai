@@ -23,7 +23,7 @@
 # **후보표는 좁히는 데까지입니다. 판정은 골든셋과 cycle 실측입니다.** 카탈로그의 지연은
 # 남의 트래픽 통계라 우리 프롬프트·강도·출력 길이의 값이 아닙니다.
 context:
-  model: openai/gpt-5.6-luna
+  model: openai/gpt-6-luna
   effort: none
   prompt: live/context
   output_format: changes
