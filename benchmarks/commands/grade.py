@@ -16,7 +16,10 @@ from benchmarks.commands.judging import (
     with_judge_model,
 )
 from benchmarks.grading.claims.sampling import ClaimSampling
+from benchmarks.grading.execution.context import load_graded
+from benchmarks.grading.grades import RuleCheckLog
 from benchmarks.grading.run import GradingOutcome, grade_folder
+from benchmarks.grading.seats import load_rule_layer, record_rule_checks
 from benchmarks.settings import BenchmarkSettings
 from benchmarks.storage.archive import ResultArchive
 from benchmarks.storage.commands import confirm_remote_access
@@ -87,6 +90,34 @@ def grade(args: argparse.Namespace, settings: BenchmarkSettings, archive: Result
     elif not outcome.graded:
         print("판정한 단위가 없습니다. 판정 대상이 없거나 grades.jsonl 에 결측만 있습니다")
     return upload_judged(archive, args, settings, grade_exit_code(outcome))
+
+
+def add_rules(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--datasets", type=Path, default=None)
+    parser.set_defaults(handler=rules)
+
+
+def rules(args: argparse.Namespace, settings: BenchmarkSettings, archive: ResultArchive) -> int:
+    """규칙 층만 다시 돌려 `rule-checks.jsonl` 을 새로 씁니다. 판정자를 부르지 않고 등급·주장은 그대로 둡니다."""
+    try:
+        graded = load_graded(
+            args.folder, args.datasets or settings.paths.datasets, settings.grading
+        )
+        experiment, binding = graded.experiment, graded.candidate_binding
+        layer = load_rule_layer(
+            experiment.workflow,
+            experiment.dataset,
+            args.datasets or settings.paths.datasets,
+            case_ids=binding.case_ids if binding is not None else None,
+            expectation_sha256=binding.expectation_sha256 if binding is not None else None,
+        )
+        receipt = record_rule_checks(layer, graded.rows, graded.cases, RuleCheckLog(args.folder))
+    except (OSError, ValueError, yaml.YAMLError) as error:
+        print(error)
+        return 2
+    print(f"규칙 판정 {len(receipt.records)}줄")
+    return 0
 
 
 def _claim_sampling(args: argparse.Namespace) -> ClaimSampling:
