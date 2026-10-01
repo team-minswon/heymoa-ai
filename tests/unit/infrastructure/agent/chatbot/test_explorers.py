@@ -285,6 +285,21 @@ async def test_맡기는_구조를_끄면_읽기_도구가_오케스트레이터
     ) == (True, False)
 
 
+async def test_맡기는_구조를_끄면_직결용_지시문으로_답한다() -> None:
+    """끈 구조에서 위임용 지시문을 읽으면 바인딩되지 않은 탐색 도구를 불러 거절만 받습니다."""
+    off = replace(
+        POLICIES,
+        chat=POLICIES.chat.model_copy(
+            update={"delegation": POLICIES.chat.delegation.model_copy(update={"enabled": False})}
+        ),
+    )
+    direct = ScriptedModel(replies=[AIMessage("답입니다")])
+    await _turn(_runner({"chat/scoped": direct}, off))
+
+    head = POLICIES.prompt_fallbacks["chat/scoped"][:40]
+    assert head in str(direct.prompts[0][0].content)
+
+
 async def test_맡긴_수와_탐색_호출을_센다() -> None:
     runner = _runner({"chat/note": _orchestrator(), "explorers/meetings": _explorer(_report())})
     chat_turn = turn(message=QUESTION, note_ids=(NOTE,))
@@ -537,3 +552,11 @@ async def test_탐색_하나가_예외로_끝나도_턴은_답까지_갑니다()
     await _turn(_runner({"chat/note": orchestrator, "explorers/meetings": _BrokenModel()}))
 
     assert NO_REPORT.split("{label}")[1][:20] in str(_answers(orchestrator, 1)[0].content)
+
+
+async def test_거절_안내의_도구_목록에_계획_도구가_있다() -> None:
+    """바인딩된 계획 도구가 목록에서 빠지면 모델이 계획을 다시 부르지 못합니다."""
+    orchestrator = _orchestrator(_call("없는_도구", {}, "x1"))
+    await _turn(_runner({"chat/note": orchestrator, "explorers/meetings": _explorer(_report())}))
+
+    assert "plan_write" in str(_answers(orchestrator, 1)[0].content)

@@ -68,10 +68,19 @@ class HttpContextSource(ContextSource):
         raise ContextUnavailableError(f"{path}: 피드가 {MAX_FEED_PAGES}쪽을 넘었습니다")
 
     async def read_lines(self, note_id: str, *, first: int, last: int) -> tuple[SpokenLine, ...]:
+        """`first..last` 전부를 읽습니다. 한 번 읽기 상한(500줄)을 넘는 구간은 이어 읽습니다."""
         path = f"/internal/v1/notes/{note_id}/transcript"
-        params = {"after": first - 1, "limit": min(last - first + 1, FEED_PAGE_LIMIT)}
-        body = await self._get(path, TranscriptSegmentsBody, params)
-        return tuple(each.to_line() for each in body.segments if first <= each.sequence <= last)
+        lines: list[SpokenLine] = []
+        after = first - 1
+        while after < last:
+            params = {"after": after, "limit": min(last - after, FEED_PAGE_LIMIT)}
+            body = await self._get(path, TranscriptSegmentsBody, params)
+            inside = [each for each in body.segments if after < each.sequence <= last]
+            if not inside:
+                break
+            lines += [each.to_line() for each in inside]
+            after = inside[-1].sequence
+        return tuple(lines)
 
     async def _get[B: BaseModel](
         self, path: str, body_type: type[B], params: Mapping[str, str | int] | None = None

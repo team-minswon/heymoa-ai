@@ -61,7 +61,7 @@ def build_model_node(
         with metrics.stage(CONTEXT_FETCH):
             # 둘이 서로를 안 기다립니다. 순차로 두면 왕복 하나가 TTFT에 그대로 붙습니다.
             prompt, sections = await asyncio.gather(
-                prompts.resolve(profile.spec.orchestrator.prompt),
+                prompts.resolve(profile.orchestrator().prompt),
                 _turn_sections(retriever, binding, runtime.context),
             )
         with metrics.stage(ASSEMBLE):

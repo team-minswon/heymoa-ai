@@ -29,7 +29,7 @@ from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
 from heymoa.infrastructure.tools.explorers import SUFFIX, contract_name, label_of
-from heymoa.infrastructure.tools.plan import plan_tool
+from heymoa.infrastructure.tools.plan import WRITE_PLAN, plan_tool
 
 __all__ = [
     "ANSWER_NODES",
@@ -77,11 +77,12 @@ def build_agent_graph(
         (spec, catalog.build_all_tools([contract_name(name)], deps)[0])
         for name, spec in profile.delegated().items()
     ]
+    loops = _build_explorer_loops(profile, models, prompts, deps)
+    planned = (WRITE_PLAN,) if loops else ()
     refused = refusal.refusal_body(
         _prompt_text(prompts, REFUSAL_PROMPT),
-        _known_tool_names([*direct, *(tool for _, tool in delegations)], profile),
+        (*_known_tool_names([*direct, *(tool for _, tool in delegations)], profile), *planned),
     )
-    loops = _build_explorer_loops(profile, models, prompts, deps)
     branches = [
         *_build_handoffs(profile, models, prompts, catalog, deps),
         *_build_explorers(loops),
