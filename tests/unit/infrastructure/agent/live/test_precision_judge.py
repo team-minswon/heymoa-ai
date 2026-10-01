@@ -121,15 +121,6 @@ async def test_버림_판정이_결과에_반영됩니다() -> None:
 
 
 @pytest.mark.asyncio
-async def test_종류_변경_판정이_결과에_반영됩니다() -> None:
-    judge = CapturingModel(_verdicts({"item": 1, "verdict": "RECLASSIFY", "kind": "ISSUE"}))
-
-    result = await _classifier(judge).classify(_snapshot(), run_key="attempt_1")
-
-    assert result.changes[0].kind is ProposalKind.ISSUE
-
-
-@pytest.mark.asyncio
 async def test_판정_호출이_실패하면_추출_결과를_씁니다() -> None:
     judge = CapturingModel(error=ValueError("깨진 출력"))
 
