@@ -82,7 +82,7 @@ def apply_judgements(
                 Dropped(change.output_ordinal, DropReason.SCREENED_PRECISION, change.content)
             )
             dropped += 1
-        elif _reclassifies(change, judgement):
+        elif _is_reclassification(change, judgement):
             changes.append(replace(change, kind=judgement.kind))
             changed += 1
         else:
@@ -93,7 +93,7 @@ def apply_judgements(
     )
 
 
-def _reclassifies(change: Change, judgement: PrecisionJudgement) -> bool:
+def _is_reclassification(change: Change, judgement: PrecisionJudgement) -> bool:
     return (
         judgement.verdict is PrecisionVerdict.RECLASSIFY
         and judgement.kind is not None
