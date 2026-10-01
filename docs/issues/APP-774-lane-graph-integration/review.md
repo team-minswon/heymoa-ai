@@ -20,3 +20,15 @@
 리뷰어가 보고 문제를 찾지 못한 항목: 영역 결과 순서 보존(`generate_regions` 의 held/order), 관계 실패 시 SUMMARY gate, `ItemListOutput` 격리, `_Pending.add` 합치기, `container/lanes.py` Langfuse 콜백 조립, 정책 기본값(`shared_input_first: false`·`screen_lead_candidates: false`).
 
 남은 P1·P2: 2 (load 측정 도구 둘). 고친 뒤 증분 회차, 마지막에 전체 범위 회차가 필요하다.
+
+### 1회차 처리 — 주 세션
+
+| 지적 | 처리 |
+|---|---|
+| 관계 그래프 두 번째 `ainvoke` 가 멈춤(P1) | 반려. 샌드박스 밖에서 합치기 테스트 둘이 3회 모두 통과 |
+| `find_unjudged_notes` 고정 정렬(P2) | P3 로 낮춰 후속. 판정 실패는 판정받은 것으로 적혀, 흐름 전체가 결정적으로 실패하는 활성 회의가 8개 넘을 때만 생깁니다 |
+| gate 뒤 노드 지표 사유, 취소된 노드 표본(P2 둘) | P3, 후속. 최종 영역 결과는 `region` 카운터가 gate 이후 값으로 셉니다 |
+| 부하 도구 집계가 지운 cycle 필드를 읽음(P2) | 고침. `proc<i>-db.json` 의 `relations` 를 읽습니다. 관계 수는 이제 예열 구간을 빼지 않은 실행 전체 값입니다 |
+| 부하 도구가 폴링 조회 실패를 버림(P2) | 고침. `find_error_type` 을 `failures` 에 더합니다 |
+
+남은 P1·P2: 0

@@ -171,6 +171,8 @@ class _RelationRecorder:
     def report_tick(self, report: RelationTickReport) -> None:
         self.skipped += report.skipped
         self.coalesced += report.coalesced
+        if report.find_error_type is not None:
+            self.failures[report.find_error_type] += 1
         for run in report.runs:
             self.runs += 1
             self.judged += 0 if run.counts is None else run.counts.judged
