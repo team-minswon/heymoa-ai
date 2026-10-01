@@ -155,7 +155,7 @@ def test_탐색은_덮어쓰기가_있어도_돈다(tmp_path: Path) -> None:
     assert problems_of(experiment, workspace, minimum_samples=_MINIMUM) == ()
 
 
-def _paid(tmp_path: Path, model: str = "openai/gpt-5.6-luna") -> PaidRun:
+def _paid(tmp_path: Path, model: str = "openai/gpt-6-luna") -> PaidRun:
     pricing = tmp_path / "pricing.yaml"
     pricing.write_text(
         "as_of: '2026-09-12'\n"

@@ -40,7 +40,7 @@ _PRICING = """\
 as_of: '2026-09-12'
 source_url: https://example.test/pricing
 models:
-  openai/gpt-5.6-luna:
+  openai/gpt-6-luna:
     input_per_million: '1'
     cached_input_per_million: '0.1'
     output_per_million: '2'
@@ -58,7 +58,7 @@ def _paid_workspace(tmp_path: Path, *, already_spent: str | None = None) -> Work
                 "live-prompt",
                 0,
                 Role.PRODUCT,
-                "openai/gpt-5.6-luna",
+                "openai/gpt-6-luna",
                 0,
                 0,
                 0,
@@ -253,7 +253,7 @@ def billed(tmp_path_factory: pytest.TempPathFactory) -> tuple[Outcome, Path]:
 
 
 def test_응답이_밝힌_실제_모델을_기록에_남긴다(billed: tuple[Outcome, Path]) -> None:
-    assert {served["model"] for served in billed[0].record.served} == {"openai/gpt-5.6-luna"}
+    assert {served["model"] for served in billed[0].record.served} == {"openai/gpt-6-luna"}
 
 
 def test_케이스마다_색인의_본문_지문을_기록에_남긴다(outcome: Outcome) -> None:
