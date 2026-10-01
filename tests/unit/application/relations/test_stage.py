@@ -227,6 +227,24 @@ async def test_읽은_뒤_이력이_한_번_늘었으면_다시_읽어_덧붙이
     assert await arrivals.load_judged_propositions(_NOTE) == frozenset({"insight"})
 
 
+async def test_충돌_뒤_다시_읽은_이력에_같은_반응이_있으면_다시_쓰지_않습니다() -> None:
+    """다른 흐름이 같은 끝점 변화에 먼저 반응했으면, 재시도는 그 반응을 한 번 더 덧붙이지 않습니다."""
+    asserted = RelationEvent(RelationEventType.ASSERTED, _SUPPORTS, Actor.AI, 1, 1, "u0")
+    flagged = RelationEvent(RelationEventType.FLAGGED, _SUPPORTS, Actor.AI, 1, 1, "CORRECT")
+
+    class _ReactedOnce(FakeRelationLedger):
+        async def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
+            loaded = await super().load_events(note_id)
+            if flagged not in self.events:
+                self.events.append(flagged)
+            return loaded
+
+    ledger = _ReactedOnce([asserted])
+    cycle = _cycle(changes=[ObservedChange("decision", EndpointChange.CORRECT)])
+    await _run(ledger, _Judge({}), cycle)
+    assert ledger.events == [asserted, flagged]
+
+
 def test_판이_빠진_명제가_있으면_cycle을_만들_수_없습니다() -> None:
     with pytest.raises(ValueError, match="판"):
         RelationCycle(_NOTE, (), (), _KINDS, {}, _CONTENTS)

@@ -178,11 +178,17 @@ class RelationStage:
         return tuple(rank_proposals(pool, axes, self._ranking) for axes in measured)
 
     async def begin_round(self, cycle: RelationCycle) -> RelationRound:
-        """이력을 읽고 끝점 변화에 반응합니다. 이력을 못 읽으면 올립니다."""
+        """이력을 읽고 끝점 변화에 반응합니다. 이력을 못 읽으면 올립니다.
+
+        같은 판의 같은 반응이 이력에 이미 있으면 다시 만들지 않습니다. 충돌 뒤 다시 읽었을 때 다른 흐름이
+        같은 변화에 먼저 반응해 둔 자리입니다.
+        """
         history = await self._ledger.load_events(cycle.note_id)
+        recorded = set(history)
         reactions: list[RelationEvent] = []
         for change in cycle.changes:
-            reactions += react_to_change(_context(cycle, history, reactions), change, self._policy)
+            reacted = react_to_change(_context(cycle, history, reactions), change, self._policy)
+            reactions += [event for event in reacted if event not in recorded]
         return RelationRound(
             cycle,
             history,
