@@ -146,6 +146,8 @@ conditions:
 uv run python -m benchmarks grade <결과 폴더> --paid --max-usd 0.50
 uv run python -m benchmarks grade <결과 폴더> --replay          # 녹음에서 과금 없이 다시 채점
 uv run python -m benchmarks grade <결과 폴더> --judge-source codex   # Codex 판정자. 과금 승인 없이 뜸
+uv run python -m benchmarks grade <결과 폴더> ... --grades-only                      # 주장 판정을 건너뛰고 등급만
+uv run python -m benchmarks grade <결과 폴더> ... --claims-sample 20 [--claims-seed 0]  # 주장 판정은 케이스 표본으로만
 uv run python -m benchmarks verify-judge <결과 폴더> --paid --max-usd 0.50 [--anchors <jsonl>]
 uv run python -m benchmarks report <기준선 폴더> <후보 폴더> [--notes <yaml>]
 uv run python -m benchmarks report <후보 폴더> [--results <결과 자리>]   # 후보 정의가 가리킨 기준선
@@ -171,6 +173,12 @@ uv run python -m benchmarks judge-agreement <판정자 A 폴더> <판정자 B �
   (`condition·case_id·unit_id·task·role·claim_id·claim·outcome·reason·output·raw·cited·recovered_by_proposal`)을
   씁니다. 판정자를 부르지
   않은 단위(빈 요약의 빠짐·규칙 위반·정의 버전 불일치의 입력 불충분·계산 불가)와 형식·검사를 어긴 답의 원문도 한 줄입니다.
+
+  `--grades-only` 는 주장 판정을 부르지 않고, `--claims-sample N` 은 케이스 id 를 정렬한 뒤 `--claims-seed` 로 N 개를 뽑아
+  그 케이스만 주장 판정합니다(모든 조건·회차가 같은 시드면 같은 케이스). 건너뛴 케이스는 `claims.jsonl` 에 줄을 남기지 않고
+  `grading.json` 의 `claims.skipped_cases`·`claims.sample` 에만 적어 결측으로 세지 않습니다. 보고서는 등급만 채점한 폴더에 주장
+  지표 행을 세우지 않고, 표본 폴더의 주장 지표에는 건너뛴 케이스 수를 사유로 붙입니다. 후보 채점(후보 정의가 묶인 실행)은
+  모든 케이스의 주장 판정을 요구해 두 옵션을 거절합니다(exit 2).
 
   | 자리 | 과제 |
   |---|---|

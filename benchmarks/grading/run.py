@@ -25,6 +25,7 @@ from benchmarks.experiment.manifest import prompt_hashes
 from benchmarks.experiment.recording import ExperimentFolder, Row
 from benchmarks.grading.claims.judging import ClaimCounts, ClaimSeat, judge_claims
 from benchmarks.grading.claims.model_io.rendering import lane_prompt_texts
+from benchmarks.grading.claims.sampling import EVERY_CASE, ClaimSampling
 from benchmarks.grading.claims.templates import ClaimPromptSnapshot
 from benchmarks.grading.execution.context import Graded, GradingOutcome, judge_meter, load_graded
 from benchmarks.grading.execution.receipt import build_grading_receipt
@@ -126,16 +127,24 @@ async def grade_folder(
     budget: Budget | None,
     calls: ModelCalls,
     archive: ResultArchive | None = None,
+    claim_sampling: ClaimSampling = EVERY_CASE,
 ) -> GradingOutcome:
-    """채점 결과와 호출 근거를 실행 폴더에 기록합니다."""
+    """채점 결과와 호출 근거를 실행 폴더에 기록합니다.
+
+    Raises:
+        ValueError: 후보 채점인데 주장 판정을 건너뛰라고 했습니다. 후보 근거는 모든 케이스의 주장 판정을 요구합니다.
+    """
     # 앞 결과를 지운 뒤의 상태를 한 try/finally에 두어 취소돼도 결측·요약·호출 근거를 남깁니다.
     directory = ExperimentFolder(folder)
     graded = load_graded(folder, datasets, settings.grading)
+    binding = graded.candidate_binding
+    if binding is not None and not claim_sampling.is_full:
+        raise ValueError("후보 채점은 주장 판정을 건너뛰거나 표본으로 줄일 수 없습니다")
     inputs = _grading_inputs(graded, settings)
     experiment = graded.experiment
     seat = load_claim_seat(experiment.workflow, experiment.dataset, datasets)
-    comparison_rows = _comparison_rows(graded, archive) if seat.pair is not None else {}
-    binding = graded.candidate_binding
+    wants_pair = seat.pair is not None and claim_sampling.cases != 0
+    comparison_rows = _comparison_rows(graded, archive) if wants_pair else {}
     layer = load_rule_layer(
         experiment.workflow,
         experiment.dataset,
@@ -152,7 +161,7 @@ async def grade_folder(
     judged: tuple[tuple[int, int], ClaimCounts] | None = None
     try:
         judged = await _judge_folder(
-            graded, settings, seat, meter, calls, touched, comparison_rows, inputs
+            graded, settings, seat, meter, calls, touched, comparison_rows, inputs, claim_sampling
         )
     finally:
         outcome = (
@@ -161,7 +170,7 @@ async def grade_folder(
             else mark_interrupted(graded, log, meter)
         )
         judge_model = settings.judge_in_use.model
-        write_summary(directory, outcome, judge_model, graded.rubric, meter, billed)
+        write_summary(directory, outcome, judge_model, graded.rubric, meter, billed, claim_sampling)
         record_judge_calls(
             folder,
             calls.mode,
@@ -261,6 +270,7 @@ async def _judge_folder(
     touched: Touched,
     comparison_rows: dict[str, Row],
     inputs: _GradingInputs,
+    claim_sampling: ClaimSampling,
 ) -> tuple[tuple[int, int], ClaimCounts]:
     """등급과 주장 판정이 같은 계측·예산·HTTP 클라이언트를 나눠 씁니다."""
     async with _open_folder_judges(graded, meter, calls, touched) as client:
@@ -275,6 +285,7 @@ async def _judge_folder(
             log=ClaimLog(graded.folder),
             comparison_rows=comparison_rows,
             prompt_snapshot=inputs.claim_prompts,
+            sampling=claim_sampling,
         )
     return counts, claims
 

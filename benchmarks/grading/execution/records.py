@@ -14,6 +14,7 @@ from benchmarks.experiment.manifest import (
     usage_of,
 )
 from benchmarks.experiment.recording import ExperimentFolder, Row
+from benchmarks.grading.claims.sampling import ClaimSampling
 from benchmarks.grading.execution.context import Graded, GradingOutcome
 from benchmarks.grading.grades import ClaimLog, GradeLog, GradeRecord
 from benchmarks.grading.models.judge import Grader, Subject
@@ -83,6 +84,7 @@ def write_summary(
     rubric: str,
     meter: Meter,
     budget: Budget | None,
+    sampling: ClaimSampling,
 ) -> None:
     summary = {
         "judge_model": judge_model,
@@ -90,7 +92,12 @@ def write_summary(
         "graded": outcome.graded,
         "missing": outcome.missing,
         "stopped_by": outcome.stopped_by,
-        "claims": {"judged": outcome.claims.judged, "missing": outcome.claims.missing},
+        "claims": {
+            "judged": outcome.claims.judged,
+            "missing": outcome.claims.missing,
+            "skipped_cases": outcome.claims.skipped_cases,
+            "sample": {"cases": sampling.cases, "seed": sampling.seed},
+        },
         "usage": usage_of(meter),
         "pricing_hash": budget.pricing.fingerprint if budget else NOT_BILLED,
         "cap_usd": str(budget.cap_usd) if budget else NOT_BILLED,

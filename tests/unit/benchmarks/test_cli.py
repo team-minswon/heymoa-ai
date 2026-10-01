@@ -7,6 +7,7 @@ import pytest
 from benchmarks.cassette.calls import GatewayFreeCalls
 from benchmarks.cli import main
 from benchmarks.commands.grade import grade_exit_code
+from benchmarks.grading.claims.sampling import EVERY_CASE, ClaimSampling
 from benchmarks.grading.run import GradingOutcome
 from benchmarks.settings import DEFAULT_SETTINGS, BenchmarkEnv, load_settings
 from benchmarks.storage.errors import StorageError
@@ -41,6 +42,43 @@ def test_codex_판정자는_과금_승인_없이_채점한다(
     monkeypatch.setattr("benchmarks.commands.grade.upload_judged", lambda *args: args[-1])
     main(["grade", str(tmp_path / "result"), "--judge-source", "codex"], env=_LOCAL)
     assert [type(calls) for calls in seen] == [GatewayFreeCalls]
+
+
+def _sampling_of(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, *extra: str) -> object:
+    seen: list[object] = []
+
+    async def judged(*args: object, **kwargs: object) -> GradingOutcome:
+        seen.append(kwargs["claim_sampling"])
+        return GradingOutcome(graded=1, missing=0, stopped_by="")
+
+    monkeypatch.setattr("benchmarks.commands.grade.grade_folder", judged)
+    monkeypatch.setattr("benchmarks.commands.grade.upload_judged", lambda *args: args[-1])
+    main(["grade", str(tmp_path / "result"), "--replay", *extra], env=_LOCAL)
+    return seen[0]
+
+
+def test_등급만_채점은_주장_판정_케이스를_0_으로_넘긴다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert _sampling_of(monkeypatch, tmp_path, "--grades-only") == ClaimSampling(cases=0)
+
+
+def test_주장_판정_표본은_케이스_수와_시드를_넘긴다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    extra = ("--claims-sample", "3", "--claims-seed", "7")
+    assert _sampling_of(monkeypatch, tmp_path, *extra) == ClaimSampling(cases=3, seed=7)
+
+
+def test_옵션이_없으면_모든_케이스의_주장을_판정한다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert _sampling_of(monkeypatch, tmp_path) == EVERY_CASE
+
+
+def test_등급만과_주장_표본은_같이_줄_수_없다(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit):
+        main(["grade", str(tmp_path), "--replay", "--grades-only", "--claims-sample", "2"])
 
 
 def test_단가표에_없는_판정자_모델이면_채점이_안_뜬다(tmp_path: Path) -> None:

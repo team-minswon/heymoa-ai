@@ -14,6 +14,7 @@ from benchmarks.budget.ledger import Ledger
 from benchmarks.budget.meter import Budget
 from benchmarks.budget.pricing import load_pricing
 from benchmarks.cassette.calls import RecordedCalls
+from benchmarks.grading.claims.sampling import EVERY_CASE, ClaimSampling
 from benchmarks.grading.run import GradingOutcome, grade_folder
 from benchmarks.settings import DEFAULT_SETTINGS, load_settings
 from tests.paths import DATASETS
@@ -123,7 +124,11 @@ def reference_answers(
 
 
 async def grade_recorded(
-    tmp_path: Path, folder: Path, datasets: Path, gateway: ToolRouteGateway
+    tmp_path: Path,
+    folder: Path,
+    datasets: Path,
+    gateway: ToolRouteGateway,
+    claim_sampling: ClaimSampling | None = None,
 ) -> GradingOutcome:
     pricing = tmp_path / "pricing.yaml"
     model = SETTINGS.judge.model
@@ -135,5 +140,10 @@ async def grade_recorded(
     )
     budget = Budget(Decimal(1), load_pricing(pricing), Ledger(tmp_path / "ledger.jsonl"))
     return await grade_folder(
-        folder, datasets, settings=SETTINGS, budget=budget, calls=RecordedCalls(lambda: gateway)
+        folder,
+        datasets,
+        settings=SETTINGS,
+        budget=budget,
+        calls=RecordedCalls(lambda: gateway),
+        claim_sampling=claim_sampling or EVERY_CASE,
     )

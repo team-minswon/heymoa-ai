@@ -15,6 +15,7 @@ from benchmarks.commands.judging import (
     upload_judged,
     with_judge_model,
 )
+from benchmarks.grading.claims.sampling import ClaimSampling
 from benchmarks.grading.run import GradingOutcome, grade_folder
 from benchmarks.settings import BenchmarkSettings
 from benchmarks.storage.archive import ResultArchive
@@ -30,12 +31,27 @@ def add_grade(parser: argparse.ArgumentParser) -> None:
         action="store_true",
         help="폴더에 녹음한 판정자 응답으로 과금 없이 다시 채점합니다. --paid·--max-usd 가 필요 없습니다",
     )
+    claims = parser.add_mutually_exclusive_group()
+    claims.add_argument(
+        "--grades-only",
+        action="store_true",
+        help="주장 판정을 건너뛰고 등급만 채점합니다. 건너뛴 케이스는 결측이 아니라 건너뜀으로 남습니다",
+    )
+    claims.add_argument(
+        "--claims-sample",
+        type=int,
+        default=None,
+        metavar="N",
+        help="주장 판정을 케이스 N 개 표본으로만 합니다. 케이스 id 를 정렬한 뒤 --claims-seed 로 뽑습니다",
+    )
+    parser.add_argument("--claims-seed", type=int, default=0, help="주장 판정 표본의 시드입니다")
     parser.set_defaults(handler=grade)
 
 
 def grade(args: argparse.Namespace, settings: BenchmarkSettings, archive: ResultArchive) -> int:
     try:
         settings = with_judge_model(args, settings)
+        sampling = _claim_sampling(args)
         unbilled = args.replay or is_gateway_free(settings)
         budget = None if unbilled else build_judge_budget(args, settings)
     except (OSError, ValueError, yaml.YAMLError) as error:
@@ -54,6 +70,7 @@ def grade(args: argparse.Namespace, settings: BenchmarkSettings, archive: Result
                 budget=budget,
                 calls=_grading_calls(args, settings),
                 archive=archive,
+                claim_sampling=sampling,
             )
         )
     except (OSError, ValueError, yaml.YAMLError, StorageError) as error:
@@ -62,13 +79,19 @@ def grade(args: argparse.Namespace, settings: BenchmarkSettings, archive: Result
     claims = outcome.claims
     print(
         f"판정 {outcome.graded} · 결측 {outcome.missing} · "
-        f"주장 판정 {claims.judged} · 주장 결측 {claims.missing}"
+        f"주장 판정 {claims.judged} · 주장 결측 {claims.missing} · "
+        f"주장 건너뛴 케이스 {claims.skipped_cases}"
     )
     if outcome.stopped_by:
         print(f"멈춤: {outcome.stopped_by}")
     elif not outcome.graded:
         print("판정한 단위가 없습니다. 판정 대상이 없거나 grades.jsonl 에 결측만 있습니다")
     return upload_judged(archive, args, settings, grade_exit_code(outcome))
+
+
+def _claim_sampling(args: argparse.Namespace) -> ClaimSampling:
+    cases = 0 if args.grades_only else args.claims_sample
+    return ClaimSampling(cases=cases, seed=args.claims_seed)
 
 
 def _grading_calls(args: argparse.Namespace, settings: BenchmarkSettings) -> ModelCalls:
