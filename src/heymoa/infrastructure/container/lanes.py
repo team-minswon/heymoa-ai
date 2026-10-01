@@ -498,12 +498,14 @@ def build_project_analysis(
 def build_analysis_running(pool: DatabasePolicy) -> AnalysisSlots:
     """분석 자리를 회의·프로젝트로 나눕니다. 합은 연결 예산이 허락한 총 자리 그대로입니다.
 
-    프로젝트 분석은 자리 하나이고 회의가 나머지입니다. 총 자리가 하나면 각각 하나라 예산을 조금 넘깁니다.
+    프로젝트가 총 자리의 절반(내림, 최소 하나)을 갖고 회의가 나머지입니다. 총 자리가 하나면 각각 하나라
+    예산을 조금 넘깁니다.
     """
     total = max(1, pool.analysis_share // _CONNECTIONS_PER_RUN)
+    project = max(1, total // 2)
     return AnalysisSlots(
         meeting=LimitedSingleFlight(
-            max(1, total - 1), AnalysisCapacityObserver("meeting").report_claim
+            max(1, total - project), AnalysisCapacityObserver("meeting").report_claim
         ),
-        project=LimitedSingleFlight(1, AnalysisCapacityObserver("project").report_claim),
+        project=LimitedSingleFlight(project, AnalysisCapacityObserver("project").report_claim),
     )

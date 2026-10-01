@@ -67,10 +67,10 @@ def test_실시간_동시_실행은_연결_몫에_잘리지_않습니다() -> No
 
 @pytest.mark.parametrize(
     ("share", "meeting", "project"),
-    [(6, 2, 1), (4, 1, 1), (2, 1, 1), (0, 1, 1)],
-    ids=["셋에서_회의_둘", "둘에서_회의_하나", "하나면_각_하나", "몫이_없어도_각_하나"],
+    [(8, 2, 2), (6, 2, 1), (4, 1, 1), (2, 1, 1), (0, 1, 1)],
+    ids=["넷에서_둘씩", "셋에서_회의_둘", "둘에서_하나씩", "하나면_각_하나", "몫이_없어도_각_하나"],
 )
-def test_분석_자리는_몫의_절반에서_프로젝트_하나를_떼고_회의가_나머지를_갖습니다(
+def test_분석_자리는_프로젝트가_절반을_내림해_갖고_회의가_나머지를_갖습니다(
     share: int, meeting: int, project: int
 ) -> None:
     """분석 하나가 상태 쓰기와 곁 색인으로 연결 둘까지 씁니다. 총 자리는 몫의 절반이고 합은 그대로입니다."""
@@ -81,6 +81,18 @@ def test_분석_자리는_몫의_절반에서_프로젝트_하나를_떼고_회�
         int(cast(Any, slots.meeting)._capacity.total_tokens),
         int(cast(Any, slots.project)._capacity.total_tokens),
     ) == (meeting, project)
+
+
+def test_배포_정책은_회의와_프로젝트에_같은_수의_자리를_주고_몫이_예산_안에_남습니다() -> None:
+    database = POLICIES.database
+    slots = build_analysis_running(database)
+
+    assert int(cast(Any, slots.meeting)._capacity.total_tokens) == int(
+        cast(Any, slots.project)._capacity.total_tokens
+    )
+    assert (
+        database.engine_connections + database.checkpoint_share <= database.max_connections_per_task
+    )
 
 
 def test_열린_시도의_회수_나이는_정책에서_옵니다() -> None:

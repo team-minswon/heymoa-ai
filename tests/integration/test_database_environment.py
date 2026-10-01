@@ -193,7 +193,7 @@ async def test_조립은_정책의_분석_몫을_회의와_프로젝트의_자�
             assert (
                 int(cast(Any, slots.meeting)._capacity.total_tokens),
                 int(cast(Any, slots.project)._capacity.total_tokens),
-            ) == (2, 1), "총 자리 셋에서 프로젝트 하나를 떼고 회의가 나머지를 갖습니다"
+            ) == (2, 1), "총 자리 셋에서 프로젝트가 절반을 내림해 하나, 회의가 나머지를 갖습니다"
     finally:
         await stream.aclose()
         await checkpoint.close()
