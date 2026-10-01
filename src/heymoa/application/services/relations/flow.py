@@ -175,6 +175,7 @@ class LiveRelationService:
         note_id = snapshot.note_id
         if note_id in self._running:
             self._coalesced += 1
+            self._forget_failures(note_id, changes)
             _merge(self._pending, snapshot, changes)
             return
         if note_id in self._held:
@@ -259,6 +260,7 @@ class LiveRelationService:
             if snapshot.meeting_ended:
                 self._skipped[RelationSkip.ENDED] += 1
                 self._failures.pop(note_id, None)
+                self._held.pop(note_id, None)
                 return
             owner = self._identifier()
             if not await self._leases.take_relation_lease(note_id, owner, self._lease_seconds):

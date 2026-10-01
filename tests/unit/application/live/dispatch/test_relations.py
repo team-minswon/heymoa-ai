@@ -288,3 +288,27 @@ async def test_앞_변화가_실패를_쌓아도_새_끝점_변화는_자기_상
         await relations.tick()
 
     assert flow.calls == 5
+
+
+async def test_회의가_끝나면_보류된_끝점_변화를_다시_띄우지_않는다() -> None:
+    """끝난 회의의 관계는 회의 뒤 분석이 맡습니다. 보류를 남기면 다음 tick 이 끝나기 전 스냅숏으로 다시 돕니다."""
+    repository = FakeLiveProgressRepository()
+    flow = _AlwaysFailingFlow()
+    relations = LiveRelationService(
+        flow,
+        _ScriptedRuns(),
+        repository,
+        repository,
+        notes_per_tick=8,
+        lease_seconds=60,
+        retry_limit=3,
+    )
+    correct = Change(1, Operation.CORRECT, _proposal(1, ProposalKind.DECISION), None, None, ())
+
+    await relations.start_relations(_with_arrivals(), (correct,))
+    await relations.start_relations(
+        replace(_with_arrivals(), meeting_ended=True, boundary_sequence=1), ()
+    )
+    await relations.tick()
+
+    assert flow.calls == 1
