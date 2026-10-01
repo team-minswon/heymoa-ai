@@ -7,6 +7,7 @@ from typing import Protocol
 from benchmarks.experiment.recording import Row
 from benchmarks.settings import BenchmarkSettings
 from heymoa.infrastructure.llm.registry import ModelRegistry
+from heymoa.infrastructure.persistence.search import Embeddings
 from heymoa.infrastructure.policies.loading import Policies
 
 
@@ -19,6 +20,14 @@ class CaseSet[T]:
 
 
 @dataclass(frozen=True, slots=True)
+class SearchIndex:
+    """검색이 판정 대상인 실험의 실물 색인 자리입니다. 임베딩은 조건의 카세트를 지납니다."""
+
+    database_url: str
+    embeddings: Embeddings
+
+
+@dataclass(frozen=True, slots=True)
 class RunContext:
     """조건 하나를 도는 동안 workflow 실행기가 쓰는 의존입니다."""
 
@@ -27,6 +36,8 @@ class RunContext:
     policies: Policies
     models: ModelRegistry
     settings: BenchmarkSettings
+    index: SearchIndex | None = None
+    """비면 검색은 대역입니다."""
 
 
 class WorkflowAdapter[T](Protocol):

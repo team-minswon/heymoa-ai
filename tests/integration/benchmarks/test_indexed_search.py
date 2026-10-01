@@ -4,6 +4,8 @@
 """
 
 from collections.abc import AsyncIterator, Iterator
+from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -11,9 +13,11 @@ from sqlalchemy import create_engine, inspect, text
 
 from benchmarks.chat.cases import ChatCase, build_case
 from benchmarks.chat.runtime.indexed_search import CaseIndex, open_case_index
+from benchmarks.experiment.runner import Outcome, run_experiment
 from heymoa.domain.value_objects.search import NoteScope
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import FakeEmbeddings
+from tests.unit.benchmarks.experiment.execution import scenario
 
 _PAYMENT = "0NOTE0000001"
 _LUNCH = "0NOTE0000002"
@@ -78,3 +82,29 @@ async def test_같은_케이스를_다시_열어도_다시_임베딩하지_않�
 async def test_같은_회의록_id_의_다른_본문은_다른_케이스에_안_섞인다(index: CaseIndex) -> None:
     await index.search_for(_case("하나: 결제 수수료는 3퍼센트입니다."))
     assert await _top(index, _case(), "결제") == (_PAYMENT, "하나: 결제 환불 한도는 50만 원입니다.")
+
+
+@pytest.fixture
+async def indexed_run(empty_db: str, tmp_path: Path) -> Outcome:
+    """재생 카세트에 임베딩이 없어 케이스가 색인에서 터지는 실험입니다. 그래도 실험은 끝까지 갑니다."""
+    experiment = scenario.experiment(
+        workflow="chat",
+        dataset="synthetic-chat-scope-cases-26",
+        conditions=[{"name": "baseline"}],
+        max_cases=1,
+        needs_index=True,
+    )
+    workspace = replace(scenario.workspace(tmp_path), index_database=empty_db)
+    return await run_experiment(experiment, workspace, on=scenario.ON, settings=scenario.SETTINGS)
+
+
+def test_실물_색인으로_돈_실험은_검색_방식을_남긴다(indexed_run: Outcome) -> None:
+    assert indexed_run.record.search_double == "real-index-v1:vector"
+
+
+def test_실물_색인으로_돈_실험은_조건마다_색인_지문을_남긴다(indexed_run: Outcome) -> None:
+    assert indexed_run.record.search_index["baseline"]["fingerprint"]
+
+
+def test_색인에서_터진_케이스도_한_줄로_남는다(indexed_run: Outcome) -> None:
+    assert indexed_run.record.failed == 1

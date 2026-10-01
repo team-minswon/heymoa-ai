@@ -115,6 +115,10 @@ def align_records(
         ),
         "served": (_distinct([baseline.served]), _distinct([candidate.served])),
         "search_double": (baseline.search_double, candidate.search_double),
+        "search_index": (
+            _distinct(baseline.search_index.values()),
+            _distinct(candidate.search_index.values()),
+        ),
     }
     differences = tuple(
         Difference(field, left, right, field.split(".", 1)[0] in declared)

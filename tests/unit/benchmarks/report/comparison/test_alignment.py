@@ -70,3 +70,9 @@ def test_검색_대역이_다른_두_결과는_선언_밖_차이로_표시한다
     candidate = replace(_BASELINE, search_double="lexical-ngram-v1")
     fields = [each.field for each in align_records(_BASELINE, candidate).undeclared_differences]
     assert fields == ["search_double"]
+
+
+def test_색인이_다른_두_결과는_선언_밖_차이로_표시한다() -> None:
+    candidate = replace(_BASELINE, search_index={"candidate": {"fingerprint": "f2"}})
+    fields = [each.field for each in align_records(_BASELINE, candidate).undeclared_differences]
+    assert fields == ["search_index"]
