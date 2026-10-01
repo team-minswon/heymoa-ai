@@ -59,7 +59,7 @@ schema·reference·content), `evaluation.unavailable`(루브릭 버전)로 남�
 ```mermaid
 flowchart LR
     S(["START"]) --> I["<b>inherit</b><br/>원장 현재 관계 → 초안<br/>못 읽으면 초안 없이"]
-    I --> P["<b>plan</b><br/>부모 관계로 덩어리·대표"]
+    I --> P["<b>plan</b><br/>부모 관계로 덩어리·대표<br/>혼자인 명제 후보(색인 RRF)"]
     P -->|"Send × 호출"| K["<b>link</b><br/>덩어리 다듬기 · 혼자인 명제 잇기 · 대표끼리 잇기<br/>실패면 그 덩어리 초안"]
     P -->|"호출 없음"| A
     K --> A["<b>assemble</b><br/>부모 하나 · 쌍 하나 · cycle 없음 · 반박 상한"]

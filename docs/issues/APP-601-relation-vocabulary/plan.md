@@ -3,11 +3,12 @@
 **APP-815(회의 뒤 RELATIONS 가 실시간 원장을 이어받기)를 흡수했다.** 어휘 이전과 다듬기를 이 이슈
 하나로 한 브랜치에서 구현한다(10-02 사용자 지시 "2·3 을 묶거나 크게 크게").
 
+- spec: docs `origin/docs/app-601/relation-vocabulary @ 7aa2f09` 의
+  `projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-601/spec.md`(「회의 관계의 단일 어휘와 회의 뒤 다듬기」)
+
 관계 어휘가 두 벌이었다. 실시간 원장은 `infrastructure/policies/relations.yml`(application 정책
 `RelationPolicy`, 종류는 문자열)이고, 회의 뒤 RELATIONS 는 domain 열거형 `MeetingRelationKind` 와
-그 옆 `_DEFINITIONS`(라벨·끝점·정의 버전)였다. 이전표의 정본은 docs
-`origin/docs/pro-48/proposition-relation-ontology` 의 `projects/PRO-48-…/spec/APP-601/spec.md`
-"회의 의미 관계" 절이다.
+그 옆 `_DEFINITIONS`(라벨·끝점·정의 버전)였다.
 
 ## 배경 — 회의 결과는 나무로 보인다 (10-02 사용자 결정)
 
@@ -55,35 +56,45 @@
 
 ```mermaid
 flowchart TD
-    L["원장 현재 관계<br/>`load_relation_states`"] --> D["초안<br/>읽을 상태만, 판은 job 의 현재 판"]
-    D --> U["부모 관계로만 union-find<br/>덩어리·대표 (코드)"]
-    U -->|"Send × 덩어리"| R["덩어리 다듬기<br/>유지·끊기·종류 수정·부모 하나·빠진 부모"]
-    U -->|"Send × 묶음"| A["혼자인 명제 → 대표 중 부모"]
-    U --> C["대표끼리 잇기 한 번"]
-    R --> F["모으기 (코드)<br/>부모 하나·같은 쌍 하나·cycle·곁가지 상한"]
+    L["inherit: 원장 현재 관계<br/>읽을 상태만, 판은 job 의 현재 판<br/>못 읽으면 초안 없이"] --> U["plan: 부모 관계로만 union-find<br/>덩어리·대표 + 혼자인 명제 후보(색인 RRF)"]
+    U -->|"Send × 덩어리"| R["link: 덩어리 다듬기"]
+    U -->|"Send × 묶음"| A["link: 혼자인 명제 → 대표 중 부모"]
+    U -->|"Send × 창"| C["link: 대표끼리 잇기"]
+    R --> F["assemble: 부모 하나·같은 쌍 하나·cycle 없음·반박 상한<br/>호출 실패면 그 덩어리 초안"]
     A --> F
     C --> F
     F --> O["RELATIONS callback 본문 그대로"]
 ```
 
+전부 `infrastructure/agent/analysis/relation_refinement_graph.py` 의 LangGraph 그래프이고, 회의 뒤 분석 그래프의
+RELATIONS 노드 안에서 돈다(안건 요약 그래프가 SUMMARY 노드 안에서 도는 것과 같은 자리). 노드는 application 의
+순수 함수와 원장 읽기·색인·모델 호출만 부른다.
+
 | 자리 | 무엇 |
 |---|---|
 | `domain/value_objects/meeting_relation.py` | 새 여덟 이름과 `is_parent`. 끝점 규칙은 지우고 `relations.yml` 하나를 쓴다 |
 | `application/dto/meeting_analysis/refinement.py` | 덩어리·호출 입력·호출 초안·다듬기 보고 |
-| `application/services/meeting_relation_refinement.py` | 원장 → 초안, 덩어리·대표, 후보, 초안 되돌리기, 모으기. 모델 호출이 없다 |
-| `application/interfaces/meeting_analysis.py` | `RelationRefiner` port |
-| `infrastructure/agent/analysis/relation_refinement_graph.py` | LangGraph Send 로 세 호출을 함께 돌린다. 호출 하나의 실패는 그 덩어리의 초안을 그대로 둔다 |
-| `infrastructure/agent/analysis/outputs/relation_links.py` | 세 호출이 같이 쓰는 strict 출력 스키마 |
+| `application/services/meeting_relation_refinement.py` | 원장 → 초안, 덩어리·대표, 색인 순위, 호출 입력. 모델 호출이 없다 |
+| `application/services/meeting_relation_assembly.py` | 호출 초안 → 관계, 한 나무로 모으기, 보고 |
+| `application/interfaces/meeting_analysis.py` | `RelationRefiner` port(`refine_relations`) |
+| `infrastructure/agent/analysis/relation_refinement_graph.py` | 위 그림의 그래프 |
+| `infrastructure/agent/analysis/relation_links.py` | 세 호출의 입력 렌더와 strict 출력 스키마 |
 | `policies/prompts.yml` | `meeting/relation-refine`·`meeting/relation-attach`·`meeting/relation-connect`. 옛 `meeting/relations` 는 지운다 |
 | `policies/meeting-analysis.yml` | 세 호출의 모델·시간, 혼자인 명제 묶음 크기·후보 수 |
 
-- 대표는 덩어리에서 부모가 없는 결정, 없으면 현안, 없으면 가장 이른 명제다. 혼자인 결정·현안·안건은
-  자기 자신이 대표인 한 명짜리 덩어리로 본다. 초안이 없을 때도 나무가 서게 하려는 것이다
+- 대표는 덩어리에서 부모가 없는 결정, 없으면 현안·질문, 없으면 가장 이른 명제다. 혼자인 결정·현안·질문·안건은
+  자기 자신이 대표인 한 명짜리 덩어리로 본다. 초안이 없을 때도 나무가 서게 하려는 것이고, 질문이 들어
+  있어야 답(ADDRESSES)이 질문 아래 매달린다(품질 확인 1회차에서 찾은 구조적 손실)
 - 혼자인 명제의 후보는 실시간과 같은 `compose_candidates` 로 줄인다. 가까운 범위는 발화 거리 순 대표,
-  검색 상위는 색인이 있으면 `rank_proposals` RRF 다. 회의 뒤에는 색인이 없을 수 있어 그때는 가까운 범위만 쓴다
+  검색 상위는 실시간 명제 색인(`measure_related`)과 `rank_proposals` RRF(`live.yml` retrieval)다. 색인을 못
+  읽으면 가까운 범위만 쓴다
+- 판단 보류(UNCERTAIN) 부모는 부모 없음이다. 부모가 확실하지 않은 명제는 최상위 바로 아래 보인다(spec)
 - 사람이 판단한 관계(D4)는 덮지 않는다. 승인된 것은 그대로 내고, 기각된 쌍은 다시 만들지 않는다
 - 명제마다 부모는 하나이고 같은 쌍에 관계는 하나다(APP-823 의 중복이 여기서 사라진다)
-- 지표: 이어받은 수·끊은 수·바꾼 수·새로 채운 부모 수·덩어리 수와 크기를 로그와 OTel 로 남긴다
+- 지표: 이어받은 수·끊은 수·바꾼 수·새로 채운 부모 수·덩어리 수와 크기·호출 실패·원장 읽기 실패를 로그 한 줄과
+  OTel(`heymoa.meeting_analysis.relation_refinement`, `…cluster_size`)로 남긴다
+- 안건 경계는 다듬기에 쓰지 않는다. 경계는 SUMMARY 의 안건 그래프가 만들고 RELATIONS 는 그것을 기다리지 않아서,
+  "안건을 넘는 연결은 곁가지" 규칙은 이번에 넣지 않았다(spec 과 어긋나는 한 곳, 아래 "남은 것")
 - 맥락 설명(`contexts`)은 옛 한 번 호출이 내던 것이라 비어서 나간다. wire 는 빈 목록을 받는다
 - 옛 관계 클러스터 요약 경로(`build_clusters`·`split_cluster`·`screen_summary`, `MEETING_AGENDA_SUMMARY_ENABLED` 끔)는 운영에서 안 돌아 지운다
 
@@ -160,6 +171,13 @@ dev(옛 어휘, 한 번 호출)와 새 경로(실시간 초안이 없어 초안 
   접힌 수, 부모를 얻은 비율을 레포 밖 스크립트로 센다
 - **요약에 나무를 쓰면 나아지는가:** 요약 코드는 바꾸지 않고 `MEETING_SUMMARY_RELATIONS_ENABLED` 를 켜고 꺼서
   다듬기 출력을 안건 해석 입력에 실은 것과 안 실은 것의 요약 손실을 맞댄다
+
+## 남은 것 (spec 과 어긋나거나 이번에 못 한 것)
+
+- 안건 경계를 다듬기 입력으로 쓰지 않는다. 안건을 넘는 연결을 곁가지로 돌리는 규칙이 없다
+- 최상위 묶음(안건 또는 종류)은 RELATIONS 결과에 따로 싣지 않는다. 안건 소속은 BELONGS_TO 관계와 SUMMARY 의
+  안건 경계로만 나온다
+- 실시간 원장이 비어 있는 동안(실시간 관계를 켜기 전) 다듬기는 초안 없이 돌아 부모를 얻는 명제가 적다
 
 ## 하지 않는 것
 
