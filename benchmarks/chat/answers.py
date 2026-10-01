@@ -31,6 +31,7 @@ __all__ = [
 RECALL = "recall"
 FALSE_ABSENCE = "false_absence"
 FALSE_PRESENCE = "false_presence"
+ANSWER_RULES = frozenset({RECALL, FALSE_ABSENCE, FALSE_PRESENCE})
 
 _UNKNOWN_SIGNALS = (
     "없습니다",
