@@ -12,7 +12,7 @@ from langgraph.types import StreamMode
 
 from heymoa.application.dto.turn_events import TextDelta, ThinkingDelta, TurnEvent
 from heymoa.application.services.chat_references import ChatReferences
-from heymoa.infrastructure.agent.chatbot.citation_marks import MarkStripper
+from heymoa.infrastructure.agent.chatbot.citation_marks import MarkStripper, strip_marks
 from heymoa.infrastructure.agent.chatbot.state import MESSAGES, PROVIDER_MESSAGES
 from heymoa.infrastructure.agent.chatbot.stream.tool_cards import ToolCards
 from heymoa.infrastructure.agent.chatbot.visible_text import to_visible_text
@@ -35,13 +35,17 @@ class GraphEvents:
         *,
         answers: frozenset[str],
         narrates: frozenset[str] = frozenset(),
+        holds: frozenset[str] = frozenset(),
     ) -> None:
         """Args:
         answers: 텍스트를 바로 흘리는 노드. 최종 답을 쓰는 자리입니다.
         narrates: 도구를 부르기 전 계획을 쓰는 노드. 모아 두고 호출이 확정될 때 흘립니다.
+        holds: 답을 쓰지만 노드가 끝낼 때 한 번에 흘리는 노드. 노드 안에서 답을 고쳐 쓰는 자리라
+            조각을 흘리면 고치기 전 답이 나갑니다.
         """
         self._answers = answers
         self._narrates = narrates
+        self._holds = holds
         self._narration_chars = narration_chars
         self._cards = ToolCards(catalog, skips, references)
         self._narrated: dict[tuple[str, ...], list[str]] = {}
@@ -89,7 +93,10 @@ class GraphEvents:
     ) -> Iterator[TurnEvent]:
         messages = payload.get(MESSAGES) or payload.get(PROVIDER_MESSAGES) or []
         for message in messages:
-            if isinstance(message, AIMessage) and node in self._narrates | self._answers:
+            if isinstance(message, AIMessage) and node in self._holds:
+                yield from _text_delta(strip_marks(to_visible_text(message.content)))
+                yield from self._cards.started_events(message)
+            elif isinstance(message, AIMessage) and node in self._narrates | self._answers:
                 # 답 하나가 끝났습니다. 표식이 되지 못한 꼬리를 도구 카드보다 먼저 흘립니다.
                 if node in self._answers:
                     yield from _text_delta(self._marks.flush())

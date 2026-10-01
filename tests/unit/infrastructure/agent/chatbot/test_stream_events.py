@@ -464,3 +464,40 @@ def test_쓰기_카드_요약의_상한은_태그를_뺀_본문으로_센다() -
     event = _finished(_bounded_write("가" * 1000))
 
     assert event.summary == "가" * SUMMARY_CHARS
+
+
+def _holding_events() -> GraphEvents:
+    """고쳐 쓰기를 켠 조립입니다. 답 노드의 글을 끝날 때까지 모아 둡니다."""
+    return GraphEvents(
+        default_catalog(RENDERING),
+        lambda name: False,
+        RENDERING.narration_chars,
+        ChatReferences(),
+        answers=frozenset(),
+        narrates=frozenset({NARRATES}),
+        holds=frozenset({ANSWERS}),
+    )
+
+
+def test_모아_두는_답은_조각을_흘리지_않는다() -> None:
+    """조각은 고치기 전 답의 것입니다. 흘리면 고친 답과 이어 붙어 두 벌이 나갑니다."""
+    from langchain_core.messages import AIMessageChunk
+
+    found = list(
+        _holding_events().from_messages(
+            ROOT, (AIMessageChunk(content="처음 답"), {"langgraph_node": ANSWERS})
+        )
+    )
+
+    assert found == []
+
+
+def test_모아_두는_답은_노드가_끝낸_답을_표식_걷고_흘린다() -> None:
+    """노드가 고쳐 썼으면 상태에 남는 것은 고친 답입니다. 그것이 저장될 답과 같은 글입니다."""
+    events = _holding_events()
+    events.from_messages(ROOT, (AIMessage(content="처음 답 [N99]"), {"langgraph_node": ANSWERS}))
+    done = AIMessage(content="고친 답입니다 [N1].")
+
+    found = list(events.from_updates(ROOT, {ANSWERS: {MESSAGES: [done]}}))
+
+    assert found == [TextDelta("고친 답입니다.")]
