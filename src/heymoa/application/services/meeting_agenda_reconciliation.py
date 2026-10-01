@@ -55,29 +55,33 @@ def apply_reconciliation(
 ) -> Reconciliation:
     """판정마다 앞 결론을 빼고 경위 문장을 그 조각 설명 끝에 붙입니다.
 
-    번호가 범위 밖이거나 앞이 뒤보다 뒤에 있는 항목은 버리고 셉니다. 같은 앞 결론을 여러 항목이
+    번호가 범위 밖이거나, 앞이 뒤 조각보다 앞 조각에 있지 않거나, 경위 문장이 비면 버리고 셉니다. 같은 앞 결론을 여러 항목이
     가리키면 가장 뒤 결론과의 짝만 남기고 나머지를 버립니다. 경위는 최종 결론까지 바뀐 것이어야 합니다.
     """
     where = [(index, s) for index, piece in enumerate(pieces) for s in piece.conclusions]
-    removed: dict[int, SummarySentence | None] = {}
+    removed: dict[int, SummarySentence] = {}
     dropped = 0
     for change in sorted(draft.changes, key=lambda c: c.later, reverse=True):
-        if not _is_valid(change, len(where)) or change.earlier in removed:
+        note = _note(change, where) if _is_valid(change, where) else None
+        if note is None or change.earlier in removed:
             dropped += 1
             continue
-        removed[change.earlier] = _note(change, where)
+        removed[change.earlier] = note
     revised = tuple(_revise(index, piece, where, removed) for index, piece in enumerate(pieces))
     return Reconciliation(revised, len(removed), dropped)
 
 
-def _is_valid(change: ConclusionChangeDraft, count: int) -> bool:
-    return 1 <= change.earlier < change.later <= count
+def _is_valid(change: ConclusionChangeDraft, where: list[tuple[int, SummarySentence]]) -> bool:
+    """대조 대상은 서로 못 본 다른 조각의 결론입니다. 같은 조각 안의 순서는 발화 순서가 아닙니다."""
+    if not 1 <= change.earlier < change.later <= len(where):
+        return False
+    return where[change.earlier - 1][0] < where[change.later - 1][0]
 
 
 def _note(
     change: ConclusionChangeDraft, where: list[tuple[int, SummarySentence]]
 ) -> SummarySentence | None:
-    """경위 문장의 근거는 앞뒤 두 결론의 명제입니다. 글이 남지 않으면 문장 없이 앞 결론만 뺍니다."""
+    """경위 문장의 근거는 앞뒤 두 결론의 명제입니다. 글이 남지 않으면 경위 없이 결론을 빼지 않도록 없음입니다."""
     text = display_text(change.note)
     if not text:
         return None
@@ -89,7 +93,7 @@ def _revise(
     index: int,
     piece: AgendaReading,
     where: list[tuple[int, SummarySentence]],
-    removed: dict[int, SummarySentence | None],
+    removed: dict[int, SummarySentence],
 ) -> AgendaReading:
     mine = [(n, s) for n, (owner, s) in enumerate(where, start=1) if owner == index]
     if not any(n in removed for n, _ in mine):
