@@ -139,3 +139,38 @@ def test_설명이_없으면_설명_인용을_제시하지_않습니다(inputs: 
     assert schema is ApprovedOnlySummaryOutput
     assert "DescriptionOutput" not in json.dumps(schema.model_json_schema(), ensure_ascii=False)
     assert _schema_for(replace(inputs.project, description="프로젝트 설명")) is SummaryOutput
+
+
+def _mixed() -> dict[str, Any]:
+    """revision 이 다른 인용 하나가 섞인 출력입니다."""
+    output = summary()
+    output["statements"][0]["sources"].append(
+        {"type": "APPROVED", "number": 2, "revision": 999, "evidence": [1]}
+    )
+    return output
+
+
+async def test_revision이_다른_인용_하나가_섞여도_요약은_성공합니다(inputs: ProjectInput) -> None:
+    generator, _ = build(Model(_mixed()))
+
+    result = await generator.summarize(inputs.project, Tsid(500))
+
+    assert len(result.statements[0].sources) == 1
+
+
+async def test_버린_인용_수를_실행_지표에_남깁니다(
+    inputs: ProjectInput, caplog: pytest.LogCaptureFixture
+) -> None:
+    generator, _ = build(Model(_mixed()))
+    with caplog.at_level(logging.INFO):
+        await generator.summarize(inputs.project, Tsid(500))
+    assert "dropped_unknown=1" in caplog.text
+
+
+async def test_버린_인용의_사유를_경고로_남깁니다(
+    inputs: ProjectInput, caplog: pytest.LogCaptureFixture
+) -> None:
+    generator, _ = build(Model(_mixed()))
+    with caplog.at_level(logging.WARNING):
+        await generator.summarize(inputs.project, Tsid(500))
+    assert "dropped=1 reasons=승인항목 revision이 모델 입력과 다릅니다" in caplog.text

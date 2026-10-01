@@ -18,6 +18,7 @@ from heymoa.application.services.failure_sites import failure_where
 from heymoa.infrastructure.agent.analysis.outputs.project_summary import (
     ApprovedOnlySummaryOutput,
     SummaryOutput,
+    SummaryReading,
 )
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -28,6 +29,7 @@ from heymoa.infrastructure.observability import (
     MODEL,
     OK,
     Callbacks,
+    TurnMetrics,
     measure,
 )
 from heymoa.infrastructure.rendering.project import render_project
@@ -75,7 +77,8 @@ class LangChainProjectGenerator:
                     response = await self._invoke(rendered, run_id, callbacks, schema)
                 raw = response.get("raw") if isinstance(response, dict) else None
                 metrics.record_usage(getattr(raw, "usage_metadata", None), getattr(raw, "id", None))
-                result = _read_result(response, project, schema)
+                reading = _read_result(response, project, schema)
+                _report_dropped(reading, run_id, metrics)
             except asyncio.CancelledError:
                 metrics.outcome = ABORTED
                 raise
@@ -92,7 +95,7 @@ class LangChainProjectGenerator:
                 raise
             metrics.outcome = OK
             metrics.mark_output()
-            return result
+            return reading.result
 
     async def _invoke(
         self, rendered: str, run_id: Tsid, callbacks: list[Any], schema: type[SummaryOutput]
@@ -137,14 +140,28 @@ def _schema_for(project: ProjectSnapshot) -> type[SummaryOutput]:
     return SummaryOutput if (project.description or "").strip() else ApprovedOnlySummaryOutput
 
 
+def _report_dropped(reading: SummaryReading, run_id: Tsid, metrics: TurnMetrics) -> None:
+    """버린 인용 수를 실행 지표에 더하고 사유를 경고로 남깁니다. 버린 것이 없으면 조용합니다."""
+    if not reading.dropped:
+        return
+    metrics.count_dropped(len(reading.dropped), 0, 0)
+    logger.warning(
+        "프로젝트 요약 인용 버림: run_id=%s purpose=%s dropped=%d reasons=%s",
+        run_id,
+        _PURPOSE.value,
+        len(reading.dropped),
+        ",".join(sorted(set(reading.dropped))),
+    )
+
+
 def _read_result(
     response: Any, project: ProjectSnapshot, schema: type[SummaryOutput]
-) -> ProjectSummary:
+) -> SummaryReading:
     parsed = response.get("parsed") if isinstance(response, dict) else None
     if isinstance(response, dict) and response.get("parsing_error") is not None:
         raise ValueError("프로젝트 구조화 출력을 읽지 못했습니다")
     if isinstance(parsed, dict):
         parsed = schema.model_validate(parsed)
     if isinstance(parsed, schema):
-        return parsed.to_result(project)
+        return parsed.to_reading(project)
     raise ValueError("요청 목적의 구조화 출력이 누락되었습니다")
