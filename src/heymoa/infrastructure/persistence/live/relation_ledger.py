@@ -43,7 +43,7 @@ class PgRelationLedger(RelationLedger):
             async with self._session_factory() as session:
                 rows = (await session.scalars(statement)).all()
             return tuple(_to_event(row) for row in rows)
-        except (SQLAlchemyError, ValueError, KeyError) as error:
+        except (SQLAlchemyError, ValueError, KeyError, TypeError, AttributeError) as error:
             raise RelationLedgerError(f"{note_id}: 이력을 읽지 못했습니다") from error
 
     async def append_events(

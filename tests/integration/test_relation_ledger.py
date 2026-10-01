@@ -168,10 +168,15 @@ async def test_DB에_닿지_못하면_읽기가_원장_오류입니다() -> None
     await engine.dispose()
 
 
-async def test_payload_에_키가_없으면_읽기가_원장_오류입니다(
-    ledger: PgRelationLedger, empty: str
+@pytest.mark.parametrize(
+    "payload",
+    ["{}", "null", _FULL_PAYLOAD.replace('"source_revision": 1', '"source_revision": "1"')],
+    ids=["키_없음", "null", "revision_문자열"],
+)
+async def test_payload_가_어긋나면_읽기가_원장_오류입니다(
+    ledger: PgRelationLedger, empty: str, payload: str
 ) -> None:
-    _insert_raw(empty, "ASSERTED", "{}")
+    _insert_raw(empty, "ASSERTED", payload)
 
     with pytest.raises(RelationLedgerError):
         await ledger.load_events(NOTE)
