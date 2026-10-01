@@ -266,6 +266,9 @@ def _minimal(node: dict[str, Any], root: dict[str, Any], depth: int = 0) -> Any:
         return _minimal(root.get("$defs", {}).get(name, {}), root, depth)
     if "enum" in node:
         return node["enum"][0]
+    # 고를 값이 하나뿐인 Literal 은 enum 이 아니라 const 로 옵니다(명제 하나뿐인 회의의 `P1`).
+    if "const" in node:
+        return node["const"]
     kind = node.get("type")
     if isinstance(kind, list):
         kind = next((item for item in kind if item != "null"), "null")
