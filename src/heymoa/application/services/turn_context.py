@@ -9,7 +9,7 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any
 
-from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
+from heymoa.application.dto.notes import NoteProposals, NoteSnapshot, SpokenLine, WorkspaceNotes
 from heymoa.application.interfaces.context import ContextSource, TurnContext
 
 __all__ = ["TurnScopedContext", "TurnScopedContexts"]
@@ -43,6 +43,7 @@ class TurnScopedContext(ContextSource):
         self._source = source
         self._notes: dict[str, asyncio.Task[NoteSnapshot]] = {}
         self._workspaces: dict[str, asyncio.Task[WorkspaceNotes]] = {}
+        self._proposals: dict[str, asyncio.Task[NoteProposals]] = {}
 
     async def note(self, note_id: str) -> NoteSnapshot:
         # shield는 기다리던 한쪽이 취소돼도 나머지의 조회를 살리려는 것입니다.
@@ -57,15 +58,26 @@ class TurnScopedContext(ContextSource):
             )
         return await asyncio.shield(self._workspaces[workspace_id])
 
+    async def read_proposals(self, note_id: str) -> NoteProposals:
+        """지도를 실을 때 읽은 피드를 모델이 명제를 열 때 다시 씁니다."""
+        if note_id not in self._proposals:
+            self._proposals[note_id] = asyncio.ensure_future(self._source.read_proposals(note_id))
+        return await asyncio.shield(self._proposals[note_id])
+
+    async def read_lines(self, note_id: str, *, first: int, last: int) -> tuple[SpokenLine, ...]:
+        return await self._source.read_lines(note_id, first=first, last=last)
+
     async def aclose(self) -> None:
         """턴이 끝나면 부릅니다. 안 부르면 취소된 턴의 조회가 혼자 남아 계속 돕니다."""
         # 취소하고 비우기만 하니 무엇을 조회하던 것인지는 안 봅니다.
         pending: list[asyncio.Task[Any]] = [
             *self._notes.values(),
             *self._workspaces.values(),
+            *self._proposals.values(),
         ]
         for task in pending:
             task.cancel()
         await asyncio.gather(*pending, return_exceptions=True)
         self._notes.clear()
         self._workspaces.clear()
+        self._proposals.clear()

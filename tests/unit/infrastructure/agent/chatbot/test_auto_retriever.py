@@ -3,7 +3,13 @@
 from dataclasses import replace
 from typing import Any, cast
 
-from heymoa.application.dto.notes import NoteSnapshot, NoteSummary, SpokenLine, WorkspaceNotes
+from heymoa.application.dto.notes import (
+    NoteProposals,
+    NoteSnapshot,
+    NoteSummary,
+    SpokenLine,
+    WorkspaceNotes,
+)
 from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
 from heymoa.application.dto.project_knowledge import KnowledgeEntries, KnowledgeItems
 from heymoa.application.identifiers.tsid import Tsid
@@ -32,6 +38,12 @@ class _Notes(ContextSource):
 
     async def workspace_notes(self, workspace_id: str) -> WorkspaceNotes:
         return workspace(*(brief(note_id) for note_id in self._found))
+
+    async def read_proposals(self, note_id: str) -> NoteProposals:
+        return NoteProposals(note_id)
+
+    async def read_lines(self, note_id: str, *, first: int, last: int) -> tuple[SpokenLine, ...]:
+        return ()
 
 
 class _Knowledge:

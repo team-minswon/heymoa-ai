@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from contextlib import AbstractAsyncContextManager
 
-from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
+from heymoa.application.dto.notes import NoteProposals, NoteSnapshot, SpokenLine, WorkspaceNotes
 
 __all__ = ["ContextSource", "TurnContext"]
 
@@ -19,6 +19,14 @@ class ContextSource(ABC):
     @abstractmethod
     async def workspace_notes(self, workspace_id: str) -> WorkspaceNotes:
         """이 목록에 없는 노트는 이 대화에서 읽을 수 없습니다."""
+
+    @abstractmethod
+    async def read_proposals(self, note_id: str) -> NoteProposals:
+        """회의 하나의 명제와 판 이력 전부입니다. 실시간 lane 이 안 돈 회의는 비어 있습니다."""
+
+    @abstractmethod
+    async def read_lines(self, note_id: str, *, first: int, last: int) -> tuple[SpokenLine, ...]:
+        """전사 좌표 `first`..`last` 의 확정 전사입니다. 없는 좌표는 건너뜁니다."""
 
 
 class TurnContext(ABC):

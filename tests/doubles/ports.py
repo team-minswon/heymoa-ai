@@ -12,7 +12,7 @@ from datetime import datetime
 from heymoa.application.dto.live import LiveSnapshot, Proposal
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.project_relation import ProjectRelationInput
-from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
+from heymoa.application.dto.notes import NoteProposals, NoteSnapshot, SpokenLine, WorkspaceNotes
 from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.context import ContextSource
@@ -140,10 +140,16 @@ class Sources(ContextSource):
         notes: WorkspaceNotes | None = None,
         *,
         breaks: bool = False,
+        proposals: Mapping[str, NoteProposals] | None = None,
+        lines: Sequence[SpokenLine] = (),
     ) -> None:
         self._note = note
         self._notes = notes
         self.breaks = breaks
+        self._proposals = proposals or {}
+        """회의마다의 명제입니다. 없는 회의는 실시간 lane 이 안 돈 회의처럼 비어 있습니다."""
+        self._lines = tuple(lines)
+        """전사 구간 조회가 좌표로 골라 줄 전사입니다."""
         self.asked: list[str] = []
 
     async def note(self, note_id: str) -> NoteSnapshot:
@@ -157,6 +163,18 @@ class Sources(ContextSource):
         if self.breaks or self._notes is None:
             raise ContextUnavailableError(f"목록을 못 읽었습니다: {workspace_id}")
         return self._notes
+
+    async def read_proposals(self, note_id: str) -> NoteProposals:
+        self.asked.append(f"proposals:{note_id}")
+        if self.breaks:
+            raise ContextUnavailableError(f"명제를 못 읽었습니다: {note_id}")
+        return self._proposals.get(note_id, NoteProposals(note_id))
+
+    async def read_lines(self, note_id: str, *, first: int, last: int) -> tuple[SpokenLine, ...]:
+        self.asked.append(f"lines:{note_id}:{first}-{last}")
+        if self.breaks:
+            raise ContextUnavailableError(f"전사를 못 읽었습니다: {note_id}")
+        return tuple(line for line in self._lines if first <= line.sequence <= last)
 
 
 class SnapshotShortlistIndex(ShortlistIndex):

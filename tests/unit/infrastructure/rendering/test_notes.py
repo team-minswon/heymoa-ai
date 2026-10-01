@@ -13,6 +13,7 @@ from langchain_core.messages import ToolMessage
 
 from heymoa.application.dto.notes import (
     MeetingStatus,
+    NoteProposals,
     NoteSnapshot,
     NoteSummary,
     SpokenLine,
@@ -92,6 +93,12 @@ class _OneNote(ContextSource):
 
     async def workspace_notes(self, workspace_id: str) -> WorkspaceNotes:
         return workspace(brief(self._note.note_id), workspace_id=workspace_id)
+
+    async def read_proposals(self, note_id: str) -> NoteProposals:
+        return NoteProposals(note_id)
+
+    async def read_lines(self, note_id: str, *, first: int, last: int) -> tuple[SpokenLine, ...]:
+        return ()
 
 
 def turn_for(note: NoteSnapshot) -> AgentContext:

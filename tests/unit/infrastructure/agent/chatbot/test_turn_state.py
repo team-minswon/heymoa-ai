@@ -15,6 +15,7 @@ from langgraph.errors import GraphRecursionError
 from langgraph.runtime import Runtime
 
 from heymoa.application.dto.credentials import ToolCredentials
+from heymoa.application.dto.notes import NoteProposals, SpokenLine
 from heymoa.application.dto.turn_events import TurnFinished
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.application.policies.chat import (
@@ -66,6 +67,12 @@ class _NoSources(ContextSource):
         raise AssertionError("조회를 안 씁니다")
 
     async def workspace_notes(self, workspace_id: str) -> Any:
+        raise AssertionError("조회를 안 씁니다")
+
+    async def read_proposals(self, note_id: str) -> NoteProposals:
+        raise AssertionError("조회를 안 씁니다")
+
+    async def read_lines(self, note_id: str, *, first: int, last: int) -> tuple[SpokenLine, ...]:
         raise AssertionError("조회를 안 씁니다")
 
 
