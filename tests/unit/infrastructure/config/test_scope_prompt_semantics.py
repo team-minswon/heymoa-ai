@@ -99,3 +99,14 @@ def test_색인_안내가_가리키는_도구를_프롬프트도_안다(note: st
 def test_호출_안내_태그를_알린다() -> None:
     """도구 결과의 자료와 heymoa 안내를 태그로 가른 것은 프롬프트가 그 태그를 말해야 섭니다."""
     assert f"<{NOTICE_TAG}>" in PROMPTS["chat/scoped"]
+
+
+def test_번호_없는_출처의_사실도_출처를_밝혀_쓰게_한다() -> None:
+    """개념 요약의 statement 는 출처가 프로젝트 설명뿐이거나 비어 번호를 못 붙입니다. 번호 없는 사실을
+    일괄 금지하면 그 내용이 답에서 빠집니다."""
+    body = PROMPTS["chat/scoped"]
+
+    assert (
+        re.search(r"번호가 없는 사실은 쓰지 않", body) is None,
+        "출처를 말로 밝힙니다" in body,
+    ) == (True, True)
