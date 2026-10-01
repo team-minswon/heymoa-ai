@@ -1,6 +1,9 @@
-"""live 그래프. 4노드 · 모델 호출 하나.
+"""live 그래프. 추출과 정밀 판정 두 단계입니다(APP-773).
 
-    START → build-context → retrieve → invoke-model → validate-resolve → END
+    START → build-context → retrieve → invoke-model → validate-resolve → precision-judge → END
+
+정밀 판정은 판정자를 줄 때만 붙고, 실패하거나 상한을 넘으면 추출 결과를 그대로 씁니다.
+아래는 추출 단계의 경위입니다.
 
 호출을 둘로 가른 판(detect → link)을 되돌린 것입니다. 가른 판이 산 것은 빈 cycle(실측 62%)
 에서 후보 12개(~1,500 tok)를 안 싣는 것이었고, 낸 대가는 **productive cycle 의 왕복 하나**
@@ -13,11 +16,9 @@
 두 판의 실측 비교는 `.worktrees/measure` 가 고정한 회차에 있습니다.
 """
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models import BaseChatModel
 from langchain_core.runnables import RunnableConfig
@@ -49,6 +50,11 @@ from heymoa.infrastructure.agent.live.model_io.output import (
     build_output_schema,
     parse_output,
 )
+from heymoa.infrastructure.agent.live.precision import (
+    ModelCallbacks,
+    ModelPrecisionJudge,
+    build_precision_node,
+)
 from heymoa.infrastructure.agent.live.resolve import resolve_output
 from heymoa.infrastructure.agent.live.state import (
     INPUT,
@@ -67,8 +73,6 @@ __all__ = ["LiveContextGraph", "build_live_context_graph"]
 type LiveContextGraph = CompiledStateGraph[
     LiveContextState, None, LiveContextState, LiveContextState
 ]
-type ModelCallbacks = Callable[[str, str], list[BaseCallbackHandler]]
-"""(run_key, model_version) 입니다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,8 +90,9 @@ def build_live_context_graph(
     policy: ClassificationPolicy,
     model_spec: NodeSpec,
     index: ShortlistIndex,
-    model_callbacks: ModelCallbacks = lambda _run, _version: [],
+    model_callbacks: ModelCallbacks = lambda _run, _call, _version: [],
     vectors: QueryVectors | None = None,
+    precision: ModelPrecisionJudge | None = None,
 ) -> LiveContextGraph:
     if model_spec.prompt != policy.prompt:
         raise ValueError("model spec과 policy의 prompt가 다릅니다")
@@ -110,7 +115,12 @@ def build_live_context_graph(
     graph.add_edge("build-context", "retrieve")
     graph.add_edge("retrieve", "invoke-model")
     graph.add_edge("invoke-model", "validate-resolve")
-    graph.add_edge("validate-resolve", END)
+    if precision is None:
+        graph.add_edge("validate-resolve", END)
+        return graph.compile()
+    graph.add_node("precision-judge", build_precision_node(precision, model_callbacks))
+    graph.add_edge("validate-resolve", "precision-judge")
+    graph.add_edge("precision-judge", END)
     return graph.compile()
 
 
@@ -277,6 +287,6 @@ def _trace(
                 "run_key": run_key,
             },
             "tags": ["live-context-classifier"],
-            "callbacks": model_callbacks(run_key, model_version),
+            "callbacks": model_callbacks(run_key, "context", model_version),
         },
     )

@@ -44,11 +44,15 @@ def test_색인_작업은_받은_임베딩을_씁니다() -> None:
 
 
 def test_실시간_cycle_은_받은_판정_클라이언트를_씁니다() -> None:
+    """Jev 가 새 명제를 거르는 배포(`judge_source: jev`)에서 봅니다."""
     client = httpx.AsyncClient()
+    precision = POLICIES.live.precision_judge.model_copy(update={"judge_source": "jev"})
     worker, _ = live_dispatch(
         SETTINGS,
         dataclasses.replace(
-            POLICIES, lane=POLICIES.lane.model_copy(update={"judge_enabled": True})
+            POLICIES,
+            lane=POLICIES.lane.model_copy(update={"judge_enabled": True}),
+            live=POLICIES.live.model_copy(update={"precision_judge": precision}),
         ),
         _engine(),
         httpx.AsyncClient(),

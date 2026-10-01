@@ -99,6 +99,7 @@ class Policies:
         return (
             *self.chat.call_specs(),
             self.live.context,
+            self.live.precision_judge,
             self.meeting_analysis.relations,
             self.meeting_analysis.assignments,
             self.meeting_analysis.project_relations,

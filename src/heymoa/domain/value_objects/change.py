@@ -99,3 +99,5 @@ class DropReason(StrEnum):
     """물음 바로 뒤의 대답을 옮긴 새 명제입니다(답변 규칙)."""
     SCREENED_JUDGE = "SCREENED_JUDGE"
     """판정자(Jev)가 문턱 아래로 본 새 명제입니다."""
+    SCREENED_PRECISION = "SCREENED_PRECISION"
+    """정밀 판정 모델이 버린 새 명제입니다."""
