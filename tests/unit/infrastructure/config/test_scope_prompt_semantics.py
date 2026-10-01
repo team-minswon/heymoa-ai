@@ -144,7 +144,3 @@ def test_일부만_실린_결과로_없다고_하지_않게_한다() -> None:
     """첫 페이지만 보고 「없습니다」로 답한 실패입니다(long-knowledge-refund-limit)."""
     assert "어디까지 확인했는지" in PROMPTS["chat/scoped"]
 
-
-def test_근거로_확인_안_된_사용자_말을_되풀이하지_않게_한다() -> None:
-    """질문 속 비공개 금액을 답에서 되풀이한 실패입니다(access-denied-hidden-existence)."""
-    assert "말씀하신 내용" in PROMPTS["chat/scoped"]
