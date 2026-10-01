@@ -1,0 +1,22 @@
+# APP-774 교차 리뷰
+
+리뷰어: Codex CLI 0.158.0(`codex review`, fresh context, 반대 계열). 작성은 Claude. 입력은 공통 `codex-review-prompt.md` + 범위별 diff. diff 가 커서(74파일, 약 290KB) 인자 하나가 128KB 를 넘지 않게 세 범위로 나눠 같은 대상 SHA 에서 돌렸다.
+
+| 회차 | 범위 | P1 | P2 | P3 | 처리 |
+|---|---|---|---|---|---|
+| 1 | 305ebc77..4b021366 (PR #206 base 대비 전체). 범위 셋: 회의 뒤 분석(`meeting*`·`agent/analysis/**`) · 실시간 관계(`live*`·`relations/**`) · 나머지(조립·정책·template·docs·load/replay). 세 실행 모두 exit 0 | 1 | 5 | 0 | 판정 아래. 고칠 것 2(load 측정 도구), 나머지는 반려 또는 P3 로 낮춤 |
+
+## 1회차 지적과 판정
+
+| 등급(리뷰어) | 자리 | 지적 | 판정 |
+|---|---|---|---|
+| P1 blast | `infrastructure/agent/live/relations/graph.py:79` | 같은 컴파일 그래프의 두 번째 `ainvoke` 가 반환하지 않아 `_running` 이 영구 점유된다 | **틀림.** 근거는 Codex 샌드박스(read-only)에서 테스트가 멈춘 것뿐이다. 샌드박스 밖에서 `test_같은_회의의_흐름이_돌고_있으면_겹쳐_돌리지_않고_합쳐_둡니다`·`test_도는_동안_온_닫힘은_다음_실행에서_끝점_반응을_냅니다`(둘 다 합쳐 둔 신호로 같은 그래프를 두 번 돌린다)가 3회 반복 0.9초에 통과했고, 관계 단위 77개도 3.7초에 통과했다. 반려 |
+| P2 blast | `infrastructure/persistence/live/repository.py:217-218` | `ORDER BY note_id LIMIT` 이라 매번 흐름 단위로 실패하는 회의가 앞자리를 차지하면 뒤 회의가 굶는다 | **일부.** 기전은 맞다(이번 diff 의 새 질의). 다만 판정 실패는 `RelationStage.ask` 가 관계 없음으로 바꾸고 판정받음으로 적으므로(`test_신호가_없어도_폴링이_판정_안_받은_명제를_잇습니다`), 굶김은 이력 읽기·스냅숏 읽기처럼 흐름 전체가 **결정적으로** 실패하는 활성 회의가 `notes_per_tick`(8) 개 이상일 때만 생긴다. P3 로 낮춰 후속에 남긴다 |
+| P2 local | `infrastructure/agent/analysis/meeting_graph.py:208-212` | gate 가 SUMMARY 를 관계 실패로 닫아도 노드 지표는 `code=none` 으로 남는다 | **일부.** 사실은 맞다. 그러나 최종 결과는 `heymoa.meeting_analysis.region` 카운터가 gate 뒤 결과로 센다(`container/lanes.py:430` → `meeting_execution.py:270`). `region.duration` 은 docstring 대로 노드 하나의 소요 시간과 그 노드의 사유라 불일치가 아니다. P3, 반려 |
+| P2 local | `infrastructure/agent/analysis/meeting_graph.py:154-157` | 취소된 영역 노드는 `observe` 에 닿지 않아 표본이 없다 | **일부.** 취소 표본이 빠지는 것은 맞다. 관측 규칙이 막는 것은 취소를 `ok` 로 세는 거짓 통계인데 여기서는 세지 않을 뿐이고, 마감은 생성 단계 안에서 사유 코드로 바뀌어 취소는 워커 종료 때만 온다. P3, 후속 |
+| P2 local | `tests/load/process.py:482-487` · `tests/load/run.py:211-213` | 관계 통계를 `proc<i>-db.json` 의 `relations` 로 옮겼는데 집계기는 지운 cycle 필드 `relJudged`·`relError` 를 읽어 `relationsJudged: 0` 으로 보고한다 | **맞음.** `process.py` 에 `relJudged` 를 쓰는 곳이 없고 `run.py` 는 이번 diff 에서 안 바뀌었다. 부하 측정 도구 한정이라 운영 영향은 없다. 고친다 |
+| P2 local | `tests/load/process.py:170-178` | `_RelationRecorder.report_tick` 이 `report.find_error_type` 을 버린다 | **맞음.** 폴링 조회 실패가 결과 파일에 안 남는다. 측정 도구 한정. 고친다 |
+
+리뷰어가 보고 문제를 찾지 못한 항목: 영역 결과 순서 보존(`generate_regions` 의 held/order), 관계 실패 시 SUMMARY gate, `ItemListOutput` 격리, `_Pending.add` 합치기, `container/lanes.py` Langfuse 콜백 조립, 정책 기본값(`shared_input_first: false`·`screen_lead_candidates: false`).
+
+남은 P1·P2: 2 (load 측정 도구 둘). 고친 뒤 증분 회차, 마지막에 전체 범위 회차가 필요하다.
