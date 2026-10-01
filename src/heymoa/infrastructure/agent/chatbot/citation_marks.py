@@ -4,8 +4,13 @@
 checkpoint 의 이력에만 남고 사용자에게 흘리는 본문과 server 가 저장하는 답에서는 걷어냅니다.
 표식 모양은 어디서든 걷습니다 — 사용자가 붙여 넣은 글의 `[N3]` 도 사라지는 것은 받아들인 손실입니다.
 
+**번호를 명사로 쓴 자리는 남깁니다.** 조사가 바로 붙거나(`[K1]에서`) 화살표의 끝(`[K1] → [K2]`)에
+선 번호는 걷으면 「출발점인에서」·「→ → →」 처럼 내용이 사라집니다. 판정은 표식 바로 앞 세 글자와
+뒤 두 글자만 봅니다.
+
 스트림 조각은 표식 가운데서 갈릴 수 있습니다(`[N` / `3]`). 그래서 `MarkStripper` 가 표식이 될 수
-있는 꼬리만 붙잡아 두고, 흘린 것을 이은 결과가 `strip_marks` 로 한꺼번에 걷은 것과 같게 합니다.
+있는 꼬리와, 다 닫혔어도 뒤 글자를 아직 못 본 표식을 붙잡아 두고, 흘린 것을 이은 결과가
+`strip_marks` 로 한꺼번에 걷은 것과 같게 합니다.
 """
 
 import re
@@ -22,8 +27,21 @@ _LABEL = re.compile(r"[NPKRED]\d+")
 _MARK = re.compile(r"[ \t]?\[\s*[NPKRED]\d+(?:\s*,\s*[NPKRED]\d+)*\s*\]")
 """표식 하나와 바로 앞 공백 하나입니다. 줄바꿈은 먹지 않습니다. 괄호 안 앞뒤 공백(`[ D1 ]`)도 표식입니다."""
 
-_PARTIAL = re.compile(r"[ \t]?(?:\[\s*(?:[NPKRED]\d*(?:\s*,\s*[NPKRED]?\d*)*\s*)?)?")
-"""더 받으면 표식이 될 수도 있는 꼬리입니다. 넉넉하게 받아도 됩니다 — 더 붙잡을 뿐입니다."""
+_PARTIAL = re.compile(
+    r"[ \t]?(?:\[\s*(?:[NPKRED]\d+(?:\s*,\s*[NPKRED]\d+)*\s*\][ \t]?"
+    r"|[NPKRED]\d*(?:\s*,\s*[NPKRED]?\d*)*\s*)?)?"
+)
+"""더 받으면 표식이 될 수도 있는 꼬리, 또는 뒤 글자를 아직 못 본 표식입니다. 넉넉하게 받아도
+됩니다 — 더 붙잡을 뿐입니다."""
+
+_NOUN_AFTER = re.compile(r"[가-힣]|[ \t]?→")
+"""표식 바로 뒤가 조사이거나 화살표면 명사로 쓴 번호입니다."""
+
+_ARROW_BEFORE = re.compile(r"→[ \t]?$")
+_BARE_ARROW_BEFORE = re.compile(r"\][ \t]?→[ \t]?$")
+_TEXT_AFTER = re.compile(r"[ \t]?\w")
+"""화살표 뒤 번호라도, 화살표 앞이 내용이고 뒤에도 내용이 이어지면(`연기 → [K3] 동시 자동화`)
+걷어도 읽힙니다. 화살표 앞이 번호면(`[K1] → [K2] 순서`) 번호끼리 이은 사슬이라 남깁니다."""
 
 MAX_MARK_CHARS = 32
 """스트림이 붙잡아 두는 글자 수의 상한입니다. 이보다 긴 것은 표식으로 보지 않고 그대로 둡니다.
@@ -34,7 +52,7 @@ MAX_MARK_CHARS = 32
 
 def strip_marks(text: str) -> str:
     """표식을 걷은 본문입니다."""
-    return _MARK.sub(_drop, text)
+    return _strip(text, len(text), "")
 
 
 def claims_of(text: str) -> tuple[tuple[str, ...], ...]:
@@ -59,20 +77,22 @@ class MarkStripper:
 
     def __init__(self) -> None:
         self._held = ""
+        self._before = ""
 
     def feed(self, chunk: str) -> str:
         """흘려도 되는 만큼을 돌려줍니다. 표식이 될 수 있는 꼬리는 다음 조각까지 붙잡습니다."""
         text = self._held + chunk
         cut = _held_from(text)
-        released, self._held = strip_marks(text[:cut]), text[cut:]
-        if len(self._held) >= MAX_MARK_CHARS:
-            released, self._held = released + self._held, ""
+        if len(text) - cut > MAX_MARK_CHARS + 1:
+            cut = len(text)
+        released = _strip(text, cut, self._before)
+        self._held, self._before = text[cut:], (self._before + text[:cut])[-3:]
         return released
 
     def flush(self) -> str:
-        """답이 끝났습니다. 붙잡은 꼬리는 닫히지 않은 것이라 그대로 흘립니다."""
+        """답이 끝났습니다. 붙잡은 꼬리를 글 끝으로 보고 걷습니다."""
         held, self._held = self._held, ""
-        return held
+        return _strip(held, len(held), self._before)
 
 
 def _held_from(text: str) -> int:
@@ -81,9 +101,25 @@ def _held_from(text: str) -> int:
     return next(at for at in range(start, len(text) + 1) if _PARTIAL.fullmatch(text, at))
 
 
-def _drop(match: re.Match[str]) -> str:
-    mark = match.group(0)
-    return "" if len(mark) <= MAX_MARK_CHARS else mark
+def _strip(text: str, cut: int, before: str) -> str:
+    """`text[:cut]` 에서 표식을 걷습니다. 판정은 `cut` 너머와 이미 흘린 `before` 까지 봅니다."""
+    kept, at = [], 0
+    for mark in _MARK.finditer(text, 0, cut):
+        if len(mark.group(0)) <= MAX_MARK_CHARS and not _is_noun(text, mark, before):
+            kept.append(text[at : mark.start()])
+            at = mark.end()
+    kept.append(text[at:cut])
+    return "".join(kept)
+
+
+def _is_noun(text: str, mark: re.Match[str], before: str) -> bool:
+    after = text[mark.end() : mark.end() + 2]
+    if _NOUN_AFTER.match(after):
+        return True
+    preceding = (before + text[: mark.start()])[-3:]
+    if not _ARROW_BEFORE.search(preceding):
+        return False
+    return bool(_BARE_ARROW_BEFORE.search(preceding)) or not _TEXT_AFTER.match(after)
 
 
 def _labels(line: str) -> list[str]:
