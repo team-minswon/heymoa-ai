@@ -1,0 +1,97 @@
+<title>APP-774 분석 lane 그래프</title>
+<style>
+:root {
+  --bg: #f6f7f5; --fg: #1d2420; --muted: #5d6862; --line: #d5dbd6; --accent: #2f6f5a; --bad: #a3402e; --box: #ffffff;
+  --sans: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #151a17; --fg: #e3e9e5; --muted: #9aa69f; --line: #2c3530; --accent: #7cc3a8; --bad: #e08a78; --box: #1c2320; color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #151a17; --fg: #e3e9e5; --muted: #9aa69f; --line: #2c3530; --accent: #7cc3a8; --bad: #e08a78; --box: #1c2320; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: 15px/1.65 var(--sans); padding-inline: 16px; padding-block: 32px; margin: 0; }
+main { max-width: 46rem; margin: 0 auto; display: grid; gap: 28px; }
+h1 { font-size: 1.45rem; line-height: 1.3; margin: 0; text-wrap: balance; }
+h2 { font-size: .8rem; letter-spacing: .08em; color: var(--muted); margin: 0 0 8px; }
+p { margin: 0 0 8px; }
+ul { margin: 0; padding-left: 1.2em; }
+.key { font: 600 .8rem var(--mono); color: var(--accent); }
+.bad { color: var(--bad); }
+.muted { color: var(--muted); font-size: .9em; }
+code { font-family: var(--mono); font-size: .88em; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .92em; }
+th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+td.n { font-family: var(--mono); text-align: right; white-space: nowrap; }
+svg { width: 100%; height: auto; display: block; }
+svg text { font: 13px var(--sans); fill: var(--fg); }
+svg .node { fill: var(--box); stroke: var(--line); stroke-width: 1.5; }
+svg .hot { fill: var(--box); stroke: var(--accent); stroke-width: 2; }
+svg .edge { stroke: var(--muted); stroke-width: 1.5; fill: none; marker-end: url(#arr); }
+svg .warn { stroke: var(--bad); stroke-dasharray: 4 3; }
+svg .lab { font-size: 11.5px; fill: var(--muted); }
+svg .badt { fill: var(--bad); font-size: 11.5px; }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<main>
+  <header>
+    <div class="key">APP-774 · heymoa-ai · #206 d19d264a · #215 01d1242b · #216 172612d2</div>
+    <h1>회의 뒤 분석을 그래프 하나로 돌리고, 실시간 관계 판정을 분류 cycle 밖으로 뺐습니다</h1>
+  </header>
+  <section>
+    <h2>한눈에</h2>
+    <svg viewBox="0 0 720 270" role="img" aria-label="왼쪽은 회의 뒤 분석 그래프, 오른쪽은 실시간 관계 흐름">
+      <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor" style="color:var(--muted)"/></marker></defs>
+      <text class="lab" x="10" y="16">회의 뒤 분석 (#206)</text>
+      <rect class="node" x="10" y="95" width="70" height="40" rx="8"/><text x="45" y="120" text-anchor="middle">시작</text>
+      <rect class="hot" x="120" y="40" width="150" height="44" rx="8"/><text x="195" y="67" text-anchor="middle">관계 → 요약</text>
+      <rect class="hot" x="120" y="150" width="150" height="44" rx="8"/><text x="195" y="177" text-anchor="middle">평가</text>
+      <text class="lab" x="195" y="128" text-anchor="middle">함께 돕니다</text>
+      <rect class="node" x="300" y="90" width="80" height="50" rx="8"/><text x="340" y="112" text-anchor="middle">gate</text><text class="lab" x="340" y="128" text-anchor="middle">서버 순서</text>
+      <path class="edge" d="M80 108 C100 108 100 62 115 62"/>
+      <path class="edge" d="M80 122 C100 122 100 172 115 172"/>
+      <path class="edge" d="M270 62 C290 62 285 105 296 105"/>
+      <path class="edge" d="M270 172 C290 172 285 125 296 125"/>
+      <text class="badt" x="10" y="225">관계가 실패하면 gate 가 요약을 같은 사유로 닫습니다</text>
+      <text class="lab" x="10" y="245">결과는 RELATIONS → EVALUATION → SUMMARY 순으로 냅니다</text>
+      <line x1="400" y1="10" x2="400" y2="260" stroke="var(--line)"/>
+      <text class="lab" x="420" y="16">실시간 lane (#206)</text>
+      <rect class="node" x="420" y="40" width="130" height="40" rx="8"/><text x="485" y="65" text-anchor="middle">분류 cycle 적용</text>
+      <rect class="node" x="420" y="150" width="130" height="40" rx="8"/><text x="485" y="175" text-anchor="middle">폴링 5초</text>
+      <rect class="hot" x="580" y="90" width="130" height="50" rx="8"/><text x="645" y="112" text-anchor="middle">관계 흐름 그래프</text><text class="lab" x="645" y="128" text-anchor="middle">회의당 하나</text>
+      <path class="edge" d="M550 60 C570 60 565 105 576 105"/><text class="lab" x="560" y="52">신호</text>
+      <path class="edge" d="M550 170 C570 170 565 125 576 125"/>
+      <text class="lab" x="420" y="225">도는 사이 온 변화는 합쳐 두었다가 한 번 더 돕니다</text>
+      <text class="lab" x="420" y="245">LIVE_RELATIONS_ENABLED 기본 꺼짐</text>
+    </svg>
+  </section>
+  <section>
+    <h2>#206 회의 뒤 분석 그래프·항목 단위 격리·관계 흐름 분리</h2>
+    <ul>
+      <li><b>영역을 LangGraph 그래프 하나로 돌립니다.</b> 평가(EVALUATION)가 관계(RELATIONS)를 기다리지 않고 함께 돌고, 결과만 서버가 기대하는 순서로 냅니다. 손으로 짠 루프와 <code>create_task</code> 를 지웠고, 호출별 캐시 토큰·영역 시간 지표와 그래프 trace 를 더했습니다</li>
+      <li><b>항목 하나가 틀리면 그 항목만 버립니다.</b> 관계·평가·담당 매핑·프로젝트 대비 넷이 대상입니다. 전부 틀렸을 때만 지금처럼 실패합니다</li>
+      <li><b>실시간 관계 판정을 분류 cycle 밖 그래프로 뺐습니다.</b> 판정이 실패해도 관계 없이 넘어가고, 분류 지연에 관계 판정 시간이 더해지지 않습니다</li>
+      <li>회의 입력을 지시문 앞에 두는 배치(<code>shared_input_first</code>)는 품질과 캐시를 재기 전까지 기본 끔입니다</li>
+    </ul>
+    <p class="muted">회의 뒤 분석 p95 81초 → 55~60초는 기준선 호출별 p50 합으로 낸 추정입니다. 실측은 <code>region.duration</code> 지표로 합니다.</p>
+  </section>
+  <section>
+    <h2>#215 조립 분리 · #216 규칙 점검 수정 (동작 변경 없음)</h2>
+    <div class="scroll"><table>
+      <tr><th>무엇</th><th>전</th><th>후</th></tr>
+      <tr><td>lane 조립</td><td><code>container/lanes.py</code> 469줄</td><td>분석 <code>analysis_lanes.py</code> · 실시간 <code>live_lanes.py</code> · 나머지 75줄</td></tr>
+      <tr><td>분석 출력 스키마</td><td><code>agent/analysis/</code> 직속 12파일</td><td>6개를 <code>analysis/outputs/</code> 로, 직속 6</td></tr>
+      <tr><td>명제 라벨 정규화</td><td>application 에서</td><td>출력 스키마 타입 <code>ProposalLabel</code> 에서. 모델 JSON 스키마 바이트는 같습니다</td></tr>
+      <tr><td>이름</td><td><code>_load</code> · <code>begin/ask/finish</code> · <code>serving</code></td><td><code>_load_snapshot_marking_closed</code> · <code>begin_round/ask_arrival/finish_round</code> · <code>open_slots</code></td></tr>
+      <tr><td>공개면·주석</td><td>테스트만 쓰던 공개 이름, 주석 속 정책 숫자</td><td><code>_</code> 이름으로, 정책 키 이름으로</td></tr>
+    </table></div>
+  </section>
+  <section>
+    <h2>확인</h2>
+    <ul>
+      <li>#206: 검사 넷, 직렬 전체 3,558 passed, 짝 검사 32 passed. 실패 2건은 로컬 서버 이미지가 09-29 빌드라 생긴 프로젝트 개념 요약 시험으로, 이 변경이 닿지 않는 경로입니다. Codex 리뷰 2회차까지 남은 P1·P2 0</li>
+      <li>#215: 직렬 전체 3,610 passed. #216: 3,627 passed. 둘 다 Codex(gpt-6-sol) 리뷰 P1·P2 0건</li>
+      <li>품질 비열등과 실제 시간 단축은 아직 판정하지 못했습니다. 빅 테스트에서 잽니다</li>
+    </ul>
+  </section>
+</main>

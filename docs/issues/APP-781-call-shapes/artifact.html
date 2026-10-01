@@ -1,0 +1,86 @@
+<title>APP-781 평가 루브릭과 요약</title>
+<style>
+:root {
+  --bg: #f6f7f5; --fg: #1d2420; --muted: #5d6862; --line: #d5dbd6; --accent: #2f6f5a; --bad: #a3402e; --box: #ffffff;
+  --sans: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #151a17; --fg: #e3e9e5; --muted: #9aa69f; --line: #2c3530; --accent: #7cc3a8; --bad: #e08a78; --box: #1c2320; color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #151a17; --fg: #e3e9e5; --muted: #9aa69f; --line: #2c3530; --accent: #7cc3a8; --bad: #e08a78; --box: #1c2320; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: 15px/1.65 var(--sans); padding-inline: 16px; padding-block: 32px; margin: 0; }
+main { max-width: 46rem; margin: 0 auto; display: grid; gap: 28px; }
+h1 { font-size: 1.45rem; line-height: 1.3; margin: 0; text-wrap: balance; }
+h2 { font-size: .8rem; letter-spacing: .08em; color: var(--muted); margin: 0 0 8px; }
+p { margin: 0 0 8px; }
+ul { margin: 0; padding-left: 1.2em; }
+.key { font: 600 .8rem var(--mono); color: var(--accent); }
+.bad { color: var(--bad); }
+.muted { color: var(--muted); font-size: .9em; }
+code { font-family: var(--mono); font-size: .88em; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .92em; }
+th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+td.n { font-family: var(--mono); text-align: right; white-space: nowrap; }
+svg { width: 100%; height: auto; display: block; }
+svg text { font: 13px var(--sans); fill: var(--fg); }
+svg .node { fill: var(--box); stroke: var(--line); stroke-width: 1.5; }
+svg .hot { fill: var(--box); stroke: var(--accent); stroke-width: 2; }
+svg .edge { stroke: var(--muted); stroke-width: 1.5; fill: none; marker-end: url(#arr); }
+svg .warn { stroke: var(--bad); stroke-dasharray: 4 3; }
+svg .lab { font-size: 11.5px; fill: var(--muted); }
+svg .badt { fill: var(--bad); font-size: 11.5px; }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<main>
+  <header>
+    <div class="key">APP-781 · heymoa-ai · #207 d07c1567 · #213 269ae0d0</div>
+    <h1>회의 평가 루브릭을 고정해 기본으로 켜고, 요약에서 같은 결론을 두 번 찍지 않게 했습니다</h1>
+  </header>
+  <section>
+    <h2>회의 평가가 지나는 길</h2>
+    <svg viewBox="0 0 720 200" role="img" aria-label="평가 호출의 프롬프트에 루브릭을 붙이고, 출력 라벨을 해석해 틀린 관찰만 버린 뒤 관측을 남기는 흐름">
+      <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor" style="color:var(--muted)"/></marker></defs>
+      <rect class="hot" x="10" y="40" width="150" height="56" rx="8"/><text x="85" y="63" text-anchor="middle">프롬프트 + 루브릭</text><text class="lab" x="85" y="81" text-anchor="middle">#207 고정 · #213 기본 켬</text>
+      <rect class="node" x="190" y="40" width="110" height="56" rx="8"/><text x="245" y="72" text-anchor="middle">평가 모델</text>
+      <rect class="hot" x="330" y="40" width="150" height="56" rx="8"/><text x="405" y="63" text-anchor="middle">라벨 해석</text><text class="lab" x="405" y="81" text-anchor="middle">「D1(결정): …」→ D1</text>
+      <rect class="node" x="510" y="40" width="200" height="56" rx="8"/><text x="610" y="63" text-anchor="middle">틀린 관찰만 버림</text><text class="lab" x="610" y="81" text-anchor="middle">criteria·scope 는 코드가 채움</text>
+      <path class="edge" d="M160 68 H186"/><path class="edge" d="M300 68 H326"/><path class="edge" d="M480 68 H506"/>
+      <rect class="node" x="330" y="130" width="380" height="50" rx="8"/><text x="520" y="152" text-anchor="middle">관측: 판마다 로그 한 줄 + 지표 셋</text><text class="lab" x="520" y="169" text-anchor="middle">observation{axis,rubric} · dropped{axis,reason} · unavailable{rubric}</text>
+      <path class="edge" d="M610 96 V126"/>
+      <text class="badt" x="10" y="130">전: 라벨 뒤에 설명이 붙으면</text>
+      <text class="badt" x="10" y="148">관찰이 전부 버려져 EVALUATION</text>
+      <text class="badt" x="10" y="166">영역이 통째 실패했습니다</text>
+    </svg>
+  </section>
+  <section>
+    <h2>#207 루브릭 고정과 관측</h2>
+    <div class="scroll"><table>
+      <tr><th></th><th>루브릭 끔</th><th>루브릭 켬 (<code>evaluation.fixed_rubric</code>)</th></tr>
+      <tr><td>프롬프트</td><td>전과 바이트까지 같음</td><td>지시 뒤에 축별 고칠 것·확인할 것과 결정 정의(<code>live.yml</code> 의 DECISION 정본)를 붙임. 좋은 점은 관찰로 내지 않고, 같은 종류는 하나로 묶음</td></tr>
+      <tr><td>criteria·scope</td><td>모델이 낸 값</td><td>코드가 루브릭 버전과 명제·발화 수로 채움</td></tr>
+      <tr><td>관측</td><td><code>rubric=none</code></td><td><code>rubric=v1</code></td></tr>
+    </table></div>
+    <p class="muted">로그에는 회의 본문을 싣지 않습니다. 서버 계약은 바뀌지 않았습니다. 할 일의 담당·기한 공백을 평가 입력에 넣는 것은 보류했습니다. 넣으려면 평가를 관계 뒤로 옮겨야 해 #206 의 병렬 이득을 잃습니다.</p>
+  </section>
+  <section>
+    <h2>#213 품질 개선 셋 (Codex 측정, AMI 20 · 우리 회의 15)</h2>
+    <div class="scroll"><table>
+      <tr><th>변경</th><th>근거</th></tr>
+      <tr><td>평가 관찰 라벨 뒤 설명을 버리고 앞 라벨로 읽음</td><td>스모크에서 라벨이 안 읽혀 관찰이 전부 버려지고 EVALUATION 영역이 통째 실패한 경우</td></tr>
+      <tr><td>도입 결정이 이미 말한 명제만 가리키는 안건 결론을 단락에서 뺌. 도입 문장마다 따로 대조하고, 단락을 비우지 않음</td><td>안건 결론 210개 중 119개가 도입과 같은 명제를 다시 찍음. 빼도 요약 손실 −0.7%p [−4.9, +3.0]로 비열등, 단락 문장 862 → 743</td></tr>
+      <tr><td>고정 루브릭 기본 켬</td><td>회의당 관찰 8.2 → 5.3, 칭찬 관찰 0. 조언·사례가 할 일로 잘못 오른 것을 짚는 관찰 4 → 12건, 원문과 대조해 실제 문제를 가리킴</td></tr>
+    </table></div>
+    <p>넣지 않은 것: 안건 해석에 결정·할 일 기준 넣기(손실 하한 −6.1%p, 실제 결정·할 일도 빠짐), 회의 입력을 앞에 두는 배치(라벨 누출 증가).</p>
+  </section>
+  <section>
+    <h2>확인과 한계</h2>
+    <ul>
+      <li>#207: 직렬 전체 3,577 passed. Codex 리뷰 P2 2건 중 1건 고침, 1건은 한계로 받음(아래)</li>
+      <li>#213: 직렬 전체 3,609 passed, 벤치마크 단위 1,681 passed. Codex(gpt-6-sol) 리뷰 P2 1건 고침, 회귀 테스트 추가</li>
+      <li>관찰이 <b>전부</b> 스키마를 어기면 출력 검증이 통째로 실패해 버린 관찰이 관측에 남지 않습니다. 운영 strict 모드에서는 오지 않는 경우라 받아 두었습니다</li>
+      <li>측정 학생은 Codex gpt-5.6-sol 한 회차였고 운영 모델은 gpt-6-luna 입니다. 배포 뒤 평가 관찰 수와 영역 실패를 지표로 봅니다</li>
+    </ul>
+  </section>
+</main>
