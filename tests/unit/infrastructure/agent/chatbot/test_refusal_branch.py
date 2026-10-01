@@ -19,6 +19,7 @@ from heymoa.domain.entities.chat import ChatTurn
 from heymoa.infrastructure.agent.chatbot.branches.refusal import build_branch, refusal_body
 from heymoa.infrastructure.agent.chatbot.state import MESSAGES, AgentState
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
+from heymoa.infrastructure.rendering.data_tags import NOTICE_TAG
 from heymoa.infrastructure.runtime import AgentContext
 
 KNOWN = ("transcripts_search", "notes_read")
@@ -143,4 +144,4 @@ async def test_거절_본문은_프롬프트_본문을_그대로_싣는다() -> 
     """본문을 `format` 하면 프롬프트의 중괄호가 변수로 읽혀 턴이 죽습니다."""
     result = await _refuse(_state("notion_create"), _context())
 
-    assert str(_answers(result)[0].content).startswith(INSTRUCTION)
+    assert str(_answers(result)[0].content).startswith(f"<{NOTICE_TAG}>\n{INSTRUCTION}")

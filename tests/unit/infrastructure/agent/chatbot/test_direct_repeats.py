@@ -21,6 +21,7 @@ from heymoa.domain.entities.chat import ChatTurn
 from heymoa.infrastructure.agent.chatbot.branches.direct_tools import build_branch
 from heymoa.infrastructure.agent.chatbot.state import AgentState
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
+from heymoa.infrastructure.rendering.data_tags import notice
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
@@ -145,7 +146,7 @@ async def test_막힌_호출은_앞의_결과를_보라고_답한다() -> None:
 
     messages = await _run([("search", "회의"), ("search", "회의")])
 
-    assert _answers(messages)[-1].content == ALREADY
+    assert _answers(messages)[-1].content == notice(ALREADY)
 
 
 async def test_인자가_다르면_둘_다_돈다() -> None:

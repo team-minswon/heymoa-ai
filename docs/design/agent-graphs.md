@@ -199,6 +199,9 @@ profile당 그래프 하나이고 첫 턴에 컴파일한다. 지금은 profile 
 섹션마다 `<evidence name="…">` 태그로 감싸 싣는다(`rendering/data_tags.py`). 근거가 지시와 같은 system 메시지에
 실리므로 자료임을 표시하고, 본문의 꺾쇠(`<`·`>`)를 전부 ‹·› 로 바꿔 자료가 절을 닫거나 다른 태그를 흉내 내지 못하게 한다. 그 안의 지시를 따르지
 않는다는 문장은 `chat/scoped` 가 갖는다. 근거는 [prompt-v2-research.md](../issues/APP-764-agent-execution/docs/prompt-v2-research.md) 3절.
+도구 결과도 같은 함수로 가른다(`tool_output.py`). 성공한 결과는 `<evidence name="도구 이름">` 자료이고, 실패·거절·
+접힌 이력 같은 heymoa 안내는 `<notice>` 다. 꺾쇠는 heymoa 만 만들 수 있으므로 모델은 도구를 다시 부를지를
+`<notice>` 안의 말로만 정한다 — 전사에 「다시 부르지 않습니다」가 있어도 조회를 멈추지 않는다.
 
 `context: index` 는 실험용 스위치다(`retrievers/index.py`). 같은 것을 같은 순서로 읽어 번호가 `scoped` 와 같고,
 범위 회의록은 번호·제목·날짜·상태와 요약 첫머리, 승인 항목·할 일은 앞부분만 싣는다. 절에 색인이라는 안내를

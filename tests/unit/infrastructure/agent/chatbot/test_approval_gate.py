@@ -24,6 +24,7 @@ from heymoa.infrastructure.agent.chatbot.providers.guards import allow_all
 from heymoa.infrastructure.agent.chatbot.providers.nodes.tools import NOT_ALLOWED, build_tools_node
 from heymoa.infrastructure.agent.chatbot.state import ProviderState
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
+from heymoa.infrastructure.rendering.data_tags import notice
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult, succeeded_with
@@ -143,7 +144,7 @@ async def _rejection() -> str:
 async def test_승인이_없으면_거절_문구가_답으로_남는다() -> None:
     """호출을 지우지 않습니다. 지우면 대응 없는 tool_call이 남습니다."""
     messages = await _run("danger_write", {})
-    assert messages[-1].content == REJECTED
+    assert messages[-1].content == notice(REJECTED)
 
 
 async def test_거절도_같은_tool_call_id로_답한다() -> None:
@@ -154,7 +155,7 @@ async def test_거절도_같은_tool_call_id로_답한다() -> None:
 @pytest.mark.parametrize("decision", [ApprovalDecision.REJECTED, ApprovalDecision("REJECTED")])
 async def test_거절_결정이면_실행되지_않는다(decision: ApprovalDecision) -> None:
     messages = await _run("danger_write", {"c1": decision})
-    assert messages[-1].content == REJECTED
+    assert messages[-1].content == notice(REJECTED)
 
 
 async def test_승인하면_쓰기가_실행된다() -> None:
@@ -195,7 +196,7 @@ async def test_intent에_없는_도구는_실행되지_않는다() -> None:
         "provider_approvals": {"c1": ApprovalDecision.APPROVED},
     }
     result = await graph.compile().ainvoke(state, context=_context())
-    assert result["provider_messages"][-1].content == NOT_ALLOWED
+    assert result["provider_messages"][-1].content == notice(NOT_ALLOWED)
 
 
 async def test_provider_규칙이_막으면_승인해도_실행되지_않는다() -> None:
@@ -203,4 +204,4 @@ async def test_provider_규칙이_막으면_승인해도_실행되지_않는다(
         return "이 작업에서는 안 됩니다"
 
     messages = await _run("danger_write", {"c1": ApprovalDecision.APPROVED}, guard=block)
-    assert messages[-1].content == "이 작업에서는 안 됩니다"
+    assert messages[-1].content == notice("이 작업에서는 안 됩니다")

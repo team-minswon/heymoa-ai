@@ -10,6 +10,7 @@ from langgraph.graph import END, START, StateGraph
 from heymoa.application.dto.credentials import ToolCredentials
 from heymoa.infrastructure.agent.chatbot.branches.direct_tools import build_branch
 from heymoa.infrastructure.agent.chatbot.state import AgentState
+from heymoa.infrastructure.rendering.data_tags import fence
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult, succeeded_with
@@ -57,5 +58,5 @@ async def test_도구는_토큰을_받지만_입력_직렬화와_결과에는_�
         True,
         False,
         False,
-        ["확인확인"],
+        [fence("probe_read", "확인확인")],
     )

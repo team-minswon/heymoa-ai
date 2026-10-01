@@ -23,6 +23,7 @@ from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.infrastructure.agent.chatbot.branches.direct_tools import UNAVAILABLE, build_branch
 from heymoa.infrastructure.agent.chatbot.state import AgentState
 from heymoa.infrastructure.observability import CHAT, TOOL, TurnMetrics
+from heymoa.infrastructure.rendering.data_tags import fence, notice
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
@@ -239,7 +240,7 @@ async def test_예외를_올린_옆의_성공한_답은_본문이_그대로다()
     messages = await _once([("gone", "n1"), ("read", "n2")], runs)
     kept = next(answer for answer in _answers(messages) if answer.tool_call_id == "c1")
 
-    assert kept.content == "n2 본문"
+    assert kept.content == fence("read", "n2 본문")
 
 
 async def test_예외를_올린_호출은_그_호출에만_실패로_답한다() -> None:
@@ -248,7 +249,7 @@ async def test_예외를_올린_호출은_그_호출에만_실패로_답한다()
     messages = await _once([("gone", "n1"), ("read", "n2")], runs)
     broken = next(answer for answer in _answers(messages) if answer.tool_call_id == "c0")
 
-    assert (broken.status, broken.content) == ("error", UNAVAILABLE)
+    assert (broken.status, broken.content) == ("error", notice(UNAVAILABLE))
 
 
 async def test_우리_버그는_문구로_안_덮고_그대로_올린다() -> None:
@@ -292,7 +293,7 @@ async def test_한_메시지에서_막힌_호출도_같은_id로_답한다() -> 
     messages = await _once([("read", "n1"), ("read", "n1")], runs)
     blocked = next(answer for answer in _answers(messages) if answer.tool_call_id == "c1")
 
-    assert blocked.content == ALREADY
+    assert blocked.content == notice(ALREADY)
 
 
 async def test_한_메시지의_첫째가_실패하면_둘째는_그_왕복에서_안_돈다() -> None:
@@ -319,7 +320,7 @@ async def test_섞인_호출의_핸드오프는_실패로_답한다() -> None:
     messages = await _once([("handoff_linear", "n1"), ("read", "n2")], runs)
     handed = next(answer for answer in _answers(messages) if answer.tool_call_id == "c0")
 
-    assert (handed.status, handed.content) == ("error", REFUSED)
+    assert (handed.status, handed.content) == ("error", notice(REFUSED))
 
 
 async def test_바인딩_안_된_호출이_여럿이어도_거절은_메시지당_한_번_센다() -> None:

@@ -18,7 +18,7 @@ import pytest
 from heymoa.infrastructure.llm.template import SLOT
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.rendering import notes, project_knowledge
-from heymoa.infrastructure.rendering.data_tags import EVIDENCE_TAG
+from heymoa.infrastructure.rendering.data_tags import EVIDENCE_TAG, NOTICE_TAG
 
 PROMPTS = load_policies().prompt_fallbacks
 
@@ -94,3 +94,8 @@ def test_색인_안내가_가리키는_도구를_프롬프트도_안다(note: st
     named = set(re.findall(r"[a-z]+(?:_[a-z]+)+", note))
 
     assert named and all(name in PROMPTS["chat/scoped"] for name in named)
+
+
+def test_호출_안내_태그를_알린다() -> None:
+    """도구 결과의 자료와 heymoa 안내를 태그로 가른 것은 프롬프트가 그 태그를 말해야 섭니다."""
+    assert f"<{NOTICE_TAG}>" in PROMPTS["chat/scoped"]

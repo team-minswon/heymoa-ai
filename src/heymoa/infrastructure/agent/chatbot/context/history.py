@@ -13,6 +13,7 @@ from typing import Any
 from langchain_core.messages import AnyMessage, HumanMessage, SystemMessage, ToolMessage
 
 from heymoa.infrastructure.agent.chatbot.visible_text import to_visible_text
+from heymoa.infrastructure.rendering.data_tags import notice
 
 __all__ = ["ABORTED", "fold_history"]
 
@@ -82,7 +83,7 @@ def _missing_answers(calls: Sequence[Any], responded: set[str]) -> Iterator[Tool
         call_id = str(call.get("id") or "")
         if call_id and call_id not in responded:
             yield ToolMessage(
-                content=ABORTED, tool_call_id=call_id, name=call.get("name"), status="error"
+                content=notice(ABORTED), tool_call_id=call_id, name=call.get("name"), status="error"
             )
 
 
@@ -115,7 +116,7 @@ def _turn_start(messages: Sequence[AnyMessage], intact_turns: int) -> int:
 def _demoted_line(message: ToolMessage) -> ToolMessage:
     """같은 `tool_call_id`를 지킵니다. 지우면 대응 없는 `tool_call`이 남습니다."""
     return ToolMessage(
-        content=DEMOTED.format(tool=message.name or "도구"),
+        content=notice(DEMOTED.format(tool=message.name or "도구")),
         tool_call_id=message.tool_call_id,
         name=message.name,
         status=message.status,

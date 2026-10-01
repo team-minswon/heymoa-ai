@@ -10,6 +10,7 @@ from dataclasses import replace
 from langchain_core.messages import ToolMessage
 from langgraph.types import Command
 
+from heymoa.infrastructure.rendering.data_tags import fence, notice
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult
 
@@ -24,10 +25,10 @@ def refuse_call(
     """실행하지 않고 답만 답니다.
 
     답 없는 `tool_call`이 이력에 남으면 다음 모델 호출이 400으로 죽습니다.
-    실행을 막는 것과 답을 안 하는 것은 다릅니다.
+    실행을 막는 것과 답을 안 하는 것은 다릅니다. 답은 heymoa 의 안내라 안내 태그로 감쌉니다.
     """
     return ToolMessage(
-        content=content,
+        content=notice(content),
         tool_call_id=str(call["id"]),
         name=str(call["name"]),
         status=status,
@@ -39,12 +40,17 @@ def normalize_output(catalog: ToolCatalog, output: ToolOutput) -> ToolOutput:
 
     성패가 문자열 규약이 아니라 `artifact`에 있습니다. 잘린 본문을 `artifact`에도
     같이 반영해서, 재개된 대화가 상한 전 본문을 보지 않게 합니다.
+
+    성공한 결과는 자료 태그로, 실패는 안내 태그로 감쌉니다. 전사에 「다시 부르지 않습니다」가
+    섞여 와도 자료 태그 안이라 호출 안내로 읽히지 않습니다.
     """
     if not isinstance(output, ToolMessage):
         return output
-    content = catalog.clamp_result(str(output.name or ""), str(output.content))
+    name = str(output.name or "")
+    clamped = catalog.clamp_result(name, str(output.content))
     result = ToolResult.from_artifact(output.artifact)
     failed = output.status == "error" or (result is not None and result.failed)
+    content = notice(clamped) if failed else fence(name, clamped)
     return ToolMessage(
         content=content,
         tool_call_id=output.tool_call_id,
