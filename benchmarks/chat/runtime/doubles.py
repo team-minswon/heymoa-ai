@@ -1,31 +1,23 @@
 """채팅 턴을 DB도 heymoa-server도 없이 돌리기 위한 대역들입니다.
 
 **port 가 아니라 transport 를 바꿉니다.** 서버 컨텍스트와 provider 호출은 제품의 http 어댑터가
-그대로 부르고, 대역은 그 밑에서 케이스가 적은 응답만 줍니다. 검색만 port 대역입니다 — 실물
-인덱스가 없고, 여기서 재는 것은 검색 정확도가 아니라 모델의 행동입니다.
+그대로 부르고, 대역은 그 밑에서 케이스가 적은 응답만 줍니다. 검색만 port 대역이고
+`benchmarks/chat/runtime/search.py` 에 있습니다.
 
 **대역은 받은 요청을 모으기만 합니다.** 호출 순서·외부 쓰기·프로젝트 격리를 판정하는 것은
 규칙 층(`benchmarks/chat/checks.py`)입니다.
 """
 
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
 import httpx
 
 from benchmarks.chat.cases import EVAL_NOTE_ID, ChatCase, KnowledgeStub
-from heymoa.application.interfaces.transcript_search import (
-    RetrievedHit,
-    TranscriptIndex,
-    TranscriptSearch,
-)
-from heymoa.application.policies.retrieval import RetrievalChannel
-from heymoa.domain.value_objects.search import NoteScope, SearchHit
 
 __all__ = [
-    "FakeSearch",
     "ServedRequest",
     "UnexpectedRequestError",
     "context_transport",
@@ -255,51 +247,3 @@ def _workspace_notes(case: ChatCase) -> list[dict[str, Any]]:
             }
         )
     return listed
-
-
-class FakeSearch(TranscriptIndex, TranscriptSearch):
-    """검색 결과를 케이스가 준 대로 돌려줍니다.
-
-    **실제 pgvector가 아닙니다.** 평가가 보는 건 임베딩 검색의 정확도가 아니라 모델의 행동입니다 —
-    본문 질문에 `transcripts.search`를 고르는가, 결과에 근거해 답하는가.
-
-    **검색어가 hit 본문과 단어를 공유할 때만 답합니다.** 항상 주면 모델이 `query="회의"`처럼
-    핵심어 없는 값으로 불러도 hit가 나와서, 무엇을 검색했는지가 검증되지 않습니다.
-    """
-
-    def __init__(self, hits: list[dict[str, Any]], *, min_term_chars: int) -> None:
-        """
-        Args:
-            min_term_chars: 본문과 대조할 검색어 한 단어의 최소 길이입니다. 이보다 짧은 단어는
-                조사처럼 아무 본문에나 우연히 들어 있어 대조에서 뺍니다.
-        """
-        # **`RetrievedHit` 으로 감쌉니다.** 실물 lane 이 그것을 내고 RRF 가 `channels` 를
-        # 읽습니다 — 맨 `SearchHit` 을 주면 도구가 AttributeError 로 터집니다.
-        self._hits = [
-            RetrievedHit(
-                SearchHit(
-                    note_id=str(h["noteId"]), text=str(h["text"]), start_ms=int(h["startMs"])
-                ),
-                frozenset({RetrievalChannel.VECTOR}),
-            )
-            for h in hits
-        ]
-        self._joined = " ".join(str(h["text"]) for h in hits)
-        self._min_term_chars = min_term_chars
-
-    async def covered_by_live(self, note_id: str, segment_ids: Sequence[str]) -> bool:
-        return False
-
-    async def reindex(self, note_id: str, chunks: Sequence[Any]) -> None:
-        """평가는 색인을 안 합니다. hit를 미리 들고 시작합니다."""
-
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
-        # **부분 문자열로 봅니다.** 정확 토큰 비교는 조사에서 깨집니다 — 검색어 "리팩터링"이
-        # 본문 "리팩터링은"과 안 맞아 올바른 검색을 틀렸다고 봅니다.
-        terms = (w for w in query.split() if len(w) >= self._min_term_chars)
-        if not any(w in self._joined for w in terms):
-            return []
-        ids = set(scope.note_ids)
-        # 실제 구현처럼 limit을 지킵니다 — 안 지키면 모델이 limit=0으로 잘못 불러도
-        # 평가만 hit를 줘서 실제 경로와 갈라집니다.
-        return [found for found in self._hits if found.hit.note_id in ids][:limit]

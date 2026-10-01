@@ -7,13 +7,11 @@ import pytest
 
 from benchmarks.chat.cases import EVAL_NOTE_ID, ChatCase, build_case
 from benchmarks.chat.runtime.doubles import (
-    FakeSearch,
     ServedRequest,
     UnexpectedRequestError,
     context_transport,
     provider_transport,
 )
-from heymoa.domain.value_objects.search import NoteScope
 
 _KNOWLEDGE = "/internal/v1/projects/0PR0JECT00001/knowledge"
 
@@ -213,15 +211,6 @@ def test_노트_컨텍스트는_받은_간격으로_전사_시각을_매긴다()
         body = client.get("/internal/v1/notes/0NOTE0000001/context").json()
 
     assert [line["startMs"] for line in body["data"]["transcript"]] == [0, 1000]
-
-
-async def test_검색_대역은_받은_길이보다_짧은_검색어로는_답하지_않는다() -> None:
-    hits = [{"noteId": "0NOTE0000001", "text": "배포 일정", "startMs": 0}]
-    search = FakeSearch(hits, min_term_chars=3)
-
-    found = await search.find_similar(NoteScope("0WS", ("0NOTE0000001",)), "배포", 5)
-
-    assert found == []
 
 
 def test_모르는_서버_경로는_실패로_드러낸다() -> None:

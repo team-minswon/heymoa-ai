@@ -26,6 +26,7 @@ from benchmarks.budget.meter import Budget, Meter
 from benchmarks.cassette.registry import CassetteRegistry
 from benchmarks.cassette.store import FileCassette, Mode
 from benchmarks.cassette.transport import Gateway, Touched, build_cassette_transport
+from benchmarks.chat.runtime.search import SEARCH_DOUBLE
 from benchmarks.correspondence import correspondence_of
 from benchmarks.datasets.card import DatasetCard, load_card
 from benchmarks.datasets.fingerprint import (
@@ -39,7 +40,7 @@ from benchmarks.experiment.adapters import ADAPTERS, CASE_LOADERS, CASE_SELECTOR
 from benchmarks.experiment.candidate_binding import candidate_run_binding
 from benchmarks.experiment.candidate_gate import case_ids_of, load_candidate
 from benchmarks.experiment.candidate_lanes import adapter_for as candidate_adapter_for
-from benchmarks.experiment.definition import Experiment
+from benchmarks.experiment.definition import Experiment, Workflow
 from benchmarks.experiment.execution_ledger import AlreadyConsumedError, ExecutionStatus
 from benchmarks.experiment.manifest import (
     ExperimentRecord,
@@ -369,6 +370,7 @@ def _prepare_recording(
             for condition in experiment.conditions
         },
         call_sites={name: call_site_settings(each) for name, each in applied.items()},
+        search_double=SEARCH_DOUBLE if experiment.workflow is Workflow.CHAT else "",
         correspondence=correspondence_of(declared, applied, load_policies()),
         started_at=now(),
     )

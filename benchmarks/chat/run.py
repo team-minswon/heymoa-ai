@@ -18,14 +18,10 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langgraph.checkpoint.memory import InMemorySaver
 
 from benchmarks.chat.cases import EVAL_NOTE_ID, EVAL_USER_ID, EVAL_WORKSPACE_ID, ChatCase
-from benchmarks.chat.runtime.doubles import (
-    FakeSearch,
-    ServedRequest,
-    context_transport,
-    provider_transport,
-)
+from benchmarks.chat.runtime.doubles import ServedRequest, context_transport, provider_transport
 from benchmarks.chat.runtime.evidence import EvidenceCallback
 from benchmarks.chat.runtime.metrics import METRIC_LOGGER, MetricRows
+from benchmarks.chat.runtime.search import FakeSearch
 from benchmarks.settings import ChatSettings
 from heymoa.application.dto.credentials import ToolCredentials
 from heymoa.application.dto.turn_events import (
@@ -131,7 +127,11 @@ async def run_case(
         prompts,
         server=client,
         token=_SERVER_TOKEN,
-        search=FakeSearch(case.search_hits, min_term_chars=settings.search_min_term_chars),
+        search=FakeSearch.from_case(
+            case,
+            min_term_chars=settings.search_min_term_chars,
+            line_interval_ms=settings.note_line_interval_ms,
+        ),
         provider=provider_transport(case, requests),
         external_writes=RuntimeSettings().external_writes_enabled,
         checkpointer=saver,
