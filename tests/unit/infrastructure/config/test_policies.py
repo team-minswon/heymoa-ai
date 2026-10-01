@@ -32,7 +32,7 @@ def _used_prompts() -> set[str]:
     return (
         {spec.orchestrator.prompt for spec in chat.profiles.values()}
         | {spec.prompt for spec in chat.providers.values()}
-        | {ClassificationPolicy().prompt}
+        | {ClassificationPolicy().prompt, load_policies().live.precision_judge.prompt}
         | {
             load_policies().meeting_analysis.relations.prompt,
             load_policies().meeting_analysis.assignments.prompt,
