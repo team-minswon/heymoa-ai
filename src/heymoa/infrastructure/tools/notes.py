@@ -99,9 +99,13 @@ async def _find_in_note(
     )
     found = await passages.find_passages(snapshot, query, budget)
     if not found:
-        return succeeded_with(f"# {snapshot.title}", found=0, notice=notes.NO_PASSAGES)
+        return succeeded_with(
+            notes.note_outline(snapshot, limits.summary_chars), found=0, notice=notes.NO_PASSAGES
+        )
     return succeeded_with(
-        notes.note_passages(snapshot, found), found=len(found), notice=notes.PASSAGES_FOUND
+        notes.note_passages(snapshot, found, limits.summary_chars),
+        found=len(found),
+        notice=notes.PASSAGES_FOUND,
     )
 
 

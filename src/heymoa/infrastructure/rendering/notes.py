@@ -98,13 +98,15 @@ def transcript_withheld(snapshot: NoteSnapshot) -> str:
     return TRANSCRIPT_WITHHELD.format(chars=len(_transcript(snapshot)))
 
 
-def note_passages(snapshot: NoteSnapshot, passages: Sequence[Passage]) -> str:
-    """질의로 찾은 대목입니다. 발화 시각이 있는 회의면 줄마다 시각을 답니다."""
+def note_passages(snapshot: NoteSnapshot, passages: Sequence[Passage], summary_chars: int) -> str:
+    """요약 뒤에 질의로 찾은 대목입니다. 할 일·결정은 요약에만 있는 회의가 있어 요약을 버리지 않습니다.
+    발화 시각이 있는 회의면 줄마다 시각을 답니다."""
     timed = any(line.start_ms for line in snapshot.lines)
     blocks = [
         "\n".join(_passage_line(line, timed) for line in passage.lines) for passage in passages
     ]
-    return f"# {snapshot.title}\n\n{PASSAGES_HEADER}\n" + f"\n{PASSAGE_GAP}\n".join(blocks)
+    outline = note_outline(snapshot, summary_chars)
+    return f"{outline}\n\n{PASSAGES_HEADER}\n" + f"\n{PASSAGE_GAP}\n".join(blocks)
 
 
 def scoped(

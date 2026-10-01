@@ -85,6 +85,13 @@ async def test_질의를_주면_뒤쪽의_번복까지_시간순으로_싣는다
     assert FIRST in text and LATER in text and text.index(FIRST) < text.index(LATER)
 
 
+async def test_질의로_찾아도_요약의_할_일은_버리지_않는다() -> None:
+    """할 일이 요약에만 있는 회의에서 질의 결과가 요약을 버려 「할 일이 없다」고 답했습니다."""
+    text = (await _read(_long_meeting(), query="소라 할 일")).text
+
+    assert DEFAULT_SUMMARY.action_items in text
+
+
 async def test_찾은_대목에는_발화_시각을_단다() -> None:
     text = (await _read(_long_meeting(), query="제출일")).text
 
