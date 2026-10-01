@@ -23,11 +23,16 @@ from heymoa.application.interfaces.live.errors import (
 )
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.interfaces.proposal_index import ShortlistIndex
-from heymoa.application.policies.classification import ClassificationPolicy, LiveContextSpec
+from heymoa.application.policies.classification import (
+    ClassificationPolicy,
+    LiveContextSpec,
+    PrecisionJudgeSpec,
+)
 from heymoa.application.policies.nodes import Effort, NodeSpec
 from heymoa.infrastructure.agent.live.graph import build_live_context_graph
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
-from heymoa.infrastructure.agent.live.state import RESULT, RUN_KEY, SNAPSHOT
+from heymoa.infrastructure.agent.live.precision import ModelPrecisionJudge
+from heymoa.infrastructure.agent.live.state import PRECISION, RESULT, RUN_KEY, SNAPSHOT
 from heymoa.infrastructure.llm.failures import FailureKind, translate
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -52,6 +57,7 @@ class LiveContextClassifier(ContextClassifier):
         model_observer: LiveClassifierObserver | None = None,
         monotonic: Callable[[], float] = time.perf_counter,
         vectors: QueryVectors | None = None,
+        precision: ModelPrecisionJudge | None = None,
     ) -> None:
         self._model_observer = model_observer or LiveClassifierObserver()
         self._monotonic = monotonic
@@ -64,6 +70,7 @@ class LiveContextClassifier(ContextClassifier):
             index,
             self._model_callbacks,
             vectors=vectors,
+            precision=precision,
         )
         self._callbacks = callbacks
 
@@ -93,6 +100,8 @@ class LiveContextClassifier(ContextClassifier):
             # 거절은 과금되지 않고, 충전하면 다음 주기가 저절로 통과합니다.
             raise
         result = cast(ClassificationResult, state[RESULT])
+        if PRECISION in state:
+            self._model_observer.judged(run_key=run_key, outcome=state[PRECISION])
         self._model_observer.classified(
             run_key=run_key,
             result=result,
@@ -100,17 +109,15 @@ class LiveContextClassifier(ContextClassifier):
         )
         return result
 
-    def _model_callbacks(self, run_key: str, model_version: str) -> list[BaseCallbackHandler]:
-        """호출이 하나라 `call` 은 상수입니다.
-
-        관측자 서명에서 빼지 않습니다. 호출을 다시 가르는 안이 살아 있고, 뺐다가 되돌리면
-        그동안의 지표가 갈래 없이 쌓여 비교가 끊깁니다.
-        """
+    def _model_callbacks(
+        self, run_key: str, call: str, model_version: str
+    ) -> list[BaseCallbackHandler]:
+        """추출(`context`)과 정밀 판정(`precision`)의 호출 지표를 갈래로 나눠 셉니다."""
         return [
             _LiveModelHandler(
                 self._model_observer,
                 run_key,
-                "context",
+                call,
                 model_version,
                 self._monotonic,
             )
@@ -206,6 +213,7 @@ def build_live_context_classifier(
     shortlist_items: int | None = None,
     window_tokens: int | None = None,
     retrieval: Mapping[str, Any] | None = None,
+    precision: PrecisionJudgeSpec | None = None,
 ) -> ContextClassifier:
     """배포가 정한 모델·토크나이저·정책을 한 자리에서 조립합니다.
 
@@ -222,6 +230,8 @@ def build_live_context_classifier(
 
     **`QueryVectors` 를 여기서 만들지 않습니다.** 부르는 쪽이 만들어 참조를 쥐고 있어야
     소요 표본(`query_ms`)을 읽을 수 있습니다.
+
+    `precision` 의 정밀 판정이 켜져 있고 판정자가 `model` 이면 추출 뒤에 판정 노드를 붙입니다.
     """
     # `effort` override 는 **재보기 위한 것**입니다. 같은 표본을 다른 강도로 돌려야
     # 강도가 행동을 바꾸는지 갈립니다. 얹은 뒤에 다시 검증합니다 — 갈아 끼우는 자리가
@@ -260,4 +270,14 @@ def build_live_context_classifier(
         index=index,
         model_observer=model_observer,
         vectors=vectors,
+        precision=_precision_judge(models, prompts, precision),
     )
+
+
+def _precision_judge(
+    models: ModelRegistry, prompts: PromptSource, spec: PrecisionJudgeSpec | None
+) -> ModelPrecisionJudge | None:
+    if spec is None or not spec.has_model_judge():
+        return None
+    model = models.chat_model(spec, max_retries=0, output_token_limit=spec.output_token_limit)
+    return ModelPrecisionJudge(model, spec, prompts)

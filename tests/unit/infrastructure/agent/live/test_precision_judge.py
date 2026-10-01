@@ -1,0 +1,196 @@
+"""정밀 판정 노드: 추출 → 판정 두 단계. 판정이 실패해도 추출 결과가 섭니다."""
+
+import asyncio
+from typing import Any, cast
+
+import pytest
+from langchain_core.language_models import BaseChatModel
+from pydantic import ValidationError
+
+from heymoa.application.dto.live.precision import PrecisionJudgement, PrecisionVerdict
+from heymoa.application.policies.classification import ClassificationPolicy, PrecisionJudgeSpec
+from heymoa.application.services.live.precision import PrecisionOutcome
+from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.infrastructure.agent.live.classifier import LiveContextClassifier
+from heymoa.infrastructure.agent.live.model_io.precision_output import parse_precision_output
+from heymoa.infrastructure.agent.live.precision import ModelPrecisionJudge
+from heymoa.infrastructure.llm.prompts import StaticPrompts
+from tests.doubles.ports import SnapshotShortlistIndex
+from tests.unit.infrastructure.agent.live.test_classifier import (
+    SPEC,
+    CapturingModel,
+    RecordingModelObserver,
+    WordCodec,
+    _create,
+    _output,
+    _snapshot,
+)
+
+PRECISION = PrecisionJudgeSpec(
+    model="test/model-v1",
+    prompt="live/precision",
+    enabled=True,
+    timeout_seconds=1,
+    output_token_limit=256,
+    max_items=8,
+    judged_kinds=frozenset({ProposalKind.DECISION, ProposalKind.ACTION_ITEM, ProposalKind.ISSUE}),
+)
+PROMPTS = StaticPrompts({"live/context": "system prompt", "live/precision": "판정 기준"})
+
+
+class SlowModel(CapturingModel):
+    async def ainvoke(self, messages: object, config: object = None) -> dict[str, object]:
+        await asyncio.sleep(5)
+        raise AssertionError("상한에서 끊겨야 합니다")
+
+
+class PrecisionObserver(RecordingModelObserver):
+    def __init__(self) -> None:
+        super().__init__()
+        self.judged_calls: list[dict[str, object]] = []
+
+    def judged(self, **values: object) -> None:
+        self.judged_calls.append(values)
+
+
+def _verdicts(*items: dict[str, object]) -> dict[str, object]:
+    return {"verdicts": list(items)}
+
+
+def _classifier(
+    judge_model: CapturingModel | None,
+    observer: RecordingModelObserver | None = None,
+    spec: PrecisionJudgeSpec = PRECISION,
+) -> LiveContextClassifier:
+    extractor = CapturingModel(_output(creates=[_create()]))
+    return LiveContextClassifier(
+        cast(BaseChatModel, extractor),
+        SPEC,
+        PROMPTS,
+        WordCodec(),
+        ClassificationPolicy(max_window_tokens=300),
+        index=SnapshotShortlistIndex(_snapshot().proposals),
+        model_observer=cast(Any, observer),
+        precision=None
+        if judge_model is None
+        else ModelPrecisionJudge(cast(BaseChatModel, judge_model), spec, PROMPTS),
+    )
+
+
+# --- 출력 해석 -----------------------------------------------------------
+
+
+def test_틀린_항목만_버립니다() -> None:
+    body = _verdicts(
+        {"item": 1, "verdict": "DROP", "kind": None},
+        {"item": 2, "verdict": "MAYBE", "kind": None},
+    )
+
+    assert parse_precision_output(body) == {1: PrecisionJudgement(PrecisionVerdict.DROP)}
+
+
+def test_같은_항목의_판정이_둘이면_첫_판정을_씁니다() -> None:
+    body = _verdicts(
+        {"item": 1, "verdict": "KEEP", "kind": None},
+        {"item": 1, "verdict": "DROP", "kind": None},
+    )
+
+    assert parse_precision_output(body)[1].verdict is PrecisionVerdict.KEEP
+
+
+def test_종류_변경은_새_종류를_읽습니다() -> None:
+    body = _verdicts({"item": 1, "verdict": "RECLASSIFY", "kind": "ACTION_ITEM"})
+
+    assert parse_precision_output(body)[1].kind is ProposalKind.ACTION_ITEM
+
+
+# --- 그래프 --------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_버림_판정이_결과에_반영됩니다() -> None:
+    judge = CapturingModel(_verdicts({"item": 1, "verdict": "DROP", "kind": None}))
+
+    result = await _classifier(judge).classify(_snapshot(), run_key="attempt_1")
+
+    assert result.changes == ()
+
+
+@pytest.mark.asyncio
+async def test_종류_변경_판정이_결과에_반영됩니다() -> None:
+    judge = CapturingModel(_verdicts({"item": 1, "verdict": "RECLASSIFY", "kind": "ISSUE"}))
+
+    result = await _classifier(judge).classify(_snapshot(), run_key="attempt_1")
+
+    assert result.changes[0].kind is ProposalKind.ISSUE
+
+
+@pytest.mark.asyncio
+async def test_판정_호출이_실패하면_추출_결과를_씁니다() -> None:
+    judge = CapturingModel(error=ValueError("깨진 출력"))
+
+    result = await _classifier(judge).classify(_snapshot(), run_key="attempt_1")
+
+    assert len(result.changes) == 1
+
+
+@pytest.mark.asyncio
+async def test_판정이_상한을_넘으면_추출_결과를_씁니다() -> None:
+    spec = PRECISION.model_copy(update={"timeout_seconds": 0.01})
+
+    result = await _classifier(SlowModel(), spec=spec).classify(_snapshot(), run_key="attempt_1")
+
+    assert len(result.changes) == 1
+
+
+@pytest.mark.asyncio
+async def test_판정이_없으면_지금처럼_추출_결과를_씁니다() -> None:
+    result = await _classifier(None).classify(_snapshot(), run_key="attempt_1")
+
+    assert len(result.changes) == 1
+
+
+@pytest.mark.asyncio
+async def test_판정할_명제가_없으면_부르지_않습니다() -> None:
+    judge = CapturingModel(_verdicts())
+    spec = PRECISION.model_copy(update={"judged_kinds": frozenset({ProposalKind.ISSUE})})
+
+    await _classifier(judge, spec=spec).classify(_snapshot(), run_key="attempt_1")
+
+    assert judge.calls == 0
+
+
+@pytest.mark.asyncio
+async def test_판정에는_명제와_발화를_싣습니다() -> None:
+    judge = CapturingModel(_verdicts())
+
+    await _classifier(judge).classify(_snapshot(), run_key="attempt_1")
+
+    assert "금요일에 배포한다" in judge.messages[0]
+
+
+@pytest.mark.asyncio
+async def test_판정_수를_관측에_넘깁니다() -> None:
+    observer = PrecisionObserver()
+    judge = CapturingModel(_verdicts({"item": 1, "verdict": "DROP", "kind": None}))
+
+    await _classifier(judge, observer).classify(_snapshot(), run_key="attempt_1")
+
+    assert cast(PrecisionOutcome, observer.judged_calls[0]["outcome"]).dropped == 1
+
+
+@pytest.mark.asyncio
+async def test_판정_실패를_관측에_넘깁니다() -> None:
+    observer = PrecisionObserver()
+    judge = CapturingModel(error=ValueError("깨진 출력"))
+
+    await _classifier(judge, observer).classify(_snapshot(), run_key="attempt_1")
+
+    assert cast(PrecisionOutcome, observer.judged_calls[0]["outcome"]).error == "ValueError"
+
+
+def test_항목이_전부_틀리면_판정_실패입니다() -> None:
+    body = _verdicts({"item": 1, "verdict": "MAYBE", "kind": None})
+
+    with pytest.raises(ValidationError):
+        parse_precision_output(body)
