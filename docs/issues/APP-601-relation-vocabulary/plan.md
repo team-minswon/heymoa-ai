@@ -1,14 +1,22 @@
-# 회의 뒤 RELATIONS 를 실시간 관계 어휘로 옮기기
+# 회의 뒤 RELATIONS 를 실시간 어휘의 다듬기로 바꾸기
 
-관계 어휘가 두 벌이다. 실시간 원장은 `infrastructure/policies/relations.yml`(application 정책
+**APP-815(회의 뒤 RELATIONS 가 실시간 원장을 이어받기)를 흡수했다.** 어휘 이전과 다듬기를 이 이슈
+하나로 한 브랜치에서 구현한다(10-02 사용자 지시 "2·3 을 묶거나 크게 크게").
+
+관계 어휘가 두 벌이었다. 실시간 원장은 `infrastructure/policies/relations.yml`(application 정책
 `RelationPolicy`, 종류는 문자열)이고, 회의 뒤 RELATIONS 는 domain 열거형 `MeetingRelationKind` 와
-그 옆 `_DEFINITIONS`(라벨·끝점·정의 버전)다. APP-815(회의 뒤 RELATIONS 가 실시간 원장을 이어받기)는
-어휘가 하나여야 설 수 있어서, 10-02 사용자 결정으로 회의 뒤 쪽을 실시간 어휘로 옮긴다.
+그 옆 `_DEFINITIONS`(라벨·끝점·정의 버전)였다. 이전표의 정본은 docs
+`origin/docs/pro-48/proposition-relation-ontology` 의 `projects/PRO-48-…/spec/APP-601/spec.md`
+"회의 의미 관계" 절이다.
 
-이전표의 정본은 docs `origin/docs/pro-48/proposition-relation-ontology` 의
-`projects/PRO-48-…/spec/APP-601/spec.md` "회의 의미 관계" 절이다.
+## 배경 — 회의 결과는 나무로 보인다 (10-02 사용자 결정)
 
-**상태: 계획만 확정. 구현은 아래 "정해야 하는 칸"(칸 H 는 "바뀌는 자리" 끝)과 관계 요약·클러스터 설계 논의가 끝난 뒤 착수한다.**
+대전제는 사용자가 보기 좋은 구조다. 최상위는 바꿔 끼울 수 있는 묶음(안건 경계가 정상이면 안건, 아니면
+종류)이고, 그 아래에 **부모가 하나인 나무**를 둔다. 보고·통찰은 기본으로 접는다. 관계는 부모 관계
+(`BELONGS_TO`·`IMPLEMENTS`·`SUPPORTS`·`EXPLAINS`·`DETAILS`·`ADDRESSES`·`UPDATES`)와 곁가지
+(`CHALLENGES`, 다른 안건·회의와의 연결)로 나뉜다. 관계를 만드는 쪽은 실시간 하나이고, 회의 뒤는
+덩어리별로 다듬기만 한다. 요약이 나무를 쓰는 일은 이 이슈 밖이고, 다듬기 출력(부모가 하나인 관계)이
+그대로 나무가 되게 둔다.
 
 ## 이전표
 
@@ -18,30 +26,68 @@
 | `REPORTS_PROGRESS` | 현황 → 결정·할 일·이슈 | `UPDATES` | 현황 → 결정·할 일·이슈 | 같음 |
 | `EXECUTES` | 결정 → 할 일 | `IMPLEMENTS` | 할 일 → 결정 | **뒤집힘** |
 | `RESOLVES` | 결정 → 이슈·질문 | `ADDRESSES` | 결정·할 일·인사이트 → 이슈·질문 | 같음. 끝점이 넓어짐 |
-| `RESPONDS_TO` | 이슈 → 할 일 | `ADDRESSES` | 위와 같음 | **뒤집힘** (지시문에 없던 사실. spec 표의 방향이 이렇다) |
+| `RESPONDS_TO` | 이슈 → 할 일 | `ADDRESSES` | 위와 같음 | **뒤집힘** |
 | `EXPLAINS` | 인사이트 → 이슈·질문 | `EXPLAINS` | 인사이트 → 이슈·질문·현황 | 같음. 도착에 현황이 더해짐 |
 | `BELONGS_TO` | 안건 아닌 전부 → 안건 | `BELONGS_TO` | 같음 | 같음 |
-| `BACKGROUND` | 이슈 → 결정 | 원인이면 `EXPLAINS`, 채택 근거면 `SUPPORTS`, 같은 맥락일 뿐이면 topic affinity | 아래 칸 A | — |
-| (없음) | — | `CHALLENGES`·`DETAILS` | `relations.yml` | 칸 B |
+| `BACKGROUND` | 이슈 → 결정 | `SUPPORTS` | 이슈 → 결정 | 같음. 원인·근접 갈래는 버림 |
+| (없음) | — | `CHALLENGES`(곁가지)·`DETAILS`(부모) | `relations.yml` | — |
 
-새 판정에서는 모델이 새 어휘로 직접 고르므로 옛 결과를 새 이름으로 바꿔 쓰는 변환 코드는 두지 않는다.
+새 판정에서는 모델이 새 어휘로 직접 고르므로 제품 코드에는 바꿔 읽기가 없다. 바꿔 읽기는 벤치마크 기록(칸 H)뿐이다.
 이미 server 에 보낸 결과는 server 가 그대로 갖고 있고(아래 "server 영향"), AI 는 그것을 되읽지 않는다.
 
-## 정해야 하는 칸 — 구현 전에 사람이 답한다
+## 칸별 결정 (10-02)
 
-정답의 모양을 새로 정해야 해서 구현하지 않고 멈춘 칸이다. 각 칸에 기본안을 적었지만 승인 전에는 쓰지 않는다.
+| 칸 | 결정 |
+|---|---|
+| A. `BACKGROUND` | `SUPPORTS` 로 옮긴다(이슈 → 결정, 결정 아래 근거). 원인·근접 갈래는 버린다 |
+| B. `CHALLENGES`·`DETAILS` | 회의 뒤도 새 어휘 그대로 낸다. `CHALLENGES` 는 곁가지, `DETAILS` 는 부모 관계다 |
+| C. 차수 상한 두 벌 | 정책 하나로 합친다. 부모 관계는 "명제마다 부모 하나"가 상한이고, 곁가지에만 `relations.yml` 의 `max_targets` 를 쓴다. 회의 쪽 `relation_graph` 상한은 지운다 |
+| D. 요약 골격 칸 | 새 어휘로 이름만 옮겨 동작을 유지한다(`SUPPORTS`→결정의 근거, `UPDATES`→할 일 진행, 이슈 → 결정 `SUPPORTS`→이슈의 배경, `ADDRESSES`→이슈의 대응). 나무로 바꾸는 것은 이 이슈 밖이다 |
+| E. 라벨 | `relations.yml` 규칙에 `label`·`version` 을 더하고 wire 의 `label`·`definitionVersion` 을 거기서 채운다 |
+| F. spec 어휘와의 차이 | 실시간 어휘가 정본이다. spec 고치기는 하지 않는다 |
+| G. 답이 나온 미결 | 현안·질문에 `ADDRESSES` 로 들어오는 대응이 있으면 답이 나온 것이다. `EXPLAINS` 도 지금처럼 센다 |
+| H. 벤치마크 옛 이름 | 기록·기대값을 읽을 때 옛 이름을 새 이름으로 바꿔 읽는다. 바꿔 읽기 표는 `benchmarks/meeting/` 한 곳이고, 방향이 뒤집힌 둘(`EXECUTES`·`RESPONDS_TO`)은 끝점도 뒤집어 읽는다. 기대값 37 파일과 `relation-kinds.yaml` 은 고치지 않는다 |
 
-| 칸 | 무엇이 안 맞나 | 기본안 |
-|---|---|---|
-| A. `BACKGROUND` 의 셋 갈래 | 옛 끝점은 이슈 → 결정이다. 실시간 `EXPLAINS` 는 출발이 인사이트뿐이고 도착에 결정이 없어서 "원인" 갈래가 갈 곳이 없다. topic affinity 는 회의 RELATIONS 결과에 표현할 칸이 없다(`MEMBER_OF_TOPIC`·`TOPICAL_AFFINITY` 는 spec 에만 있다) | 이슈 → 결정은 `SUPPORTS`(실시간 끝점이 이미 허용) 하나로만 남기고, 원인 갈래와 affinity 갈래는 관계 없음으로 둔다. 원인 설명이 필요하면 실시간 `EXPLAINS` 끝점을 넓히는 것은 별개 결정이다 |
-| B. `CHALLENGES`·`DETAILS` | 합치면 회의 뒤 RELATIONS 가 지금 안 내던 두 종류를 내기 시작한다. 결과 모양과 요약 골격이 바뀐다 | 여덟 종류를 다 낸다(어휘 하나가 목표라서). 요약 골격은 두 종류를 칸에 앉히지 않는다 |
-| C. 차수 상한 두 벌 | 회의 쪽 `relation_graph`(meeting-analysis.yml)는 진행 3·근거 3·소속 2(출발 기준)와 해결 2·설명 2(**도착 기준**)다. 실시간 `max_targets` 는 출발 기준만이고 값이 2·2·1 이다. 같은 규칙이 두 벌이 된다 | 출발 기준은 `relations.yml` 의 `max_targets` 하나를 쓴다. 도착 기준 둘(`ADDRESSES`·`EXPLAINS` 도착당 2)은 실시간에 없는 규칙이라 회의 정책에 남기고 이름을 새 종류로 바꾼다 |
-| D. 요약 골격 칸 | `SkeletonSlot` 이 옛 종류 넷에 묶여 있다. `ISSUE_BACKGROUND` 는 옛 `BACKGROUND` 하나에서만 채워지고, `DECISION_INSIGHTS` 는 새 `SUPPORTS` 로 오면 출발에 현황·이슈, 도착에 인사이트가 더해진다 | **관계 요약·클러스터 설계 논의에서 정한다.** 이 이슈는 그 결과를 따른다 |
-| E. wire 의 `label`·`definitionVersion` | 회의 결과는 관계마다 `label`("실행으로 구체화" 등)과 정의 버전을 보낸다. `relations.yml` 에는 라벨 칸이 없다 | `relations.yml` 규칙에 `label` 칸을 더하고 버전은 새 이름이라 1 부터 센다 |
-| F. spec 어휘와 실시간 어휘의 차이 | spec 의 새 어휘는 `ELABORATES`·`DEPENDS_ON` 이 있고 `BELONGS_TO` 는 의미 관계가 아니다(topic membership). 실시간 어휘는 `DETAILS`·`BELONGS_TO` 이고 `DEPENDS_ON` 이 없다 | 10-02 결정대로 실시간 어휘를 따른다. spec 쪽 표는 `/moa:spec` 이 맞춘다 |
-| G. 요약의 "답이 나온 미결" 판정 | `meeting_agenda_summary._ANSWERING = {RESOLVES, EXPLAINS}` 다. `ADDRESSES` 로 바꾸면 옛 `RESPONDS_TO`(이슈에 대응하는 할 일)도 "답이 나왔다"로 세게 된다 | `ADDRESSES` 중 출발이 결정·인사이트인 것만 답으로 센다 |
+## 다듬기 — 회의 뒤 RELATIONS 의 새 모양
 
-## 지금 세 파일이 관계 어휘를 쓰는 모양
+옛 RELATIONS 는 명제 전부를 넣은 한 번의 호출이 관계를 새로 만들었다. 이제는 실시간 원장의 초안을
+이어받아 덩어리마다 다듬는다. 원장이 비었거나 읽기에 실패하면 초안 없이 같은 길로 간다.
+
+```mermaid
+flowchart TD
+    L["원장 현재 관계<br/>`load_relation_states`"] --> D["초안<br/>읽을 상태만, 판은 job 의 현재 판"]
+    D --> U["부모 관계로만 union-find<br/>덩어리·대표 (코드)"]
+    U -->|"Send × 덩어리"| R["덩어리 다듬기<br/>유지·끊기·종류 수정·부모 하나·빠진 부모"]
+    U -->|"Send × 묶음"| A["혼자인 명제 → 대표 중 부모"]
+    U --> C["대표끼리 잇기 한 번"]
+    R --> F["모으기 (코드)<br/>부모 하나·같은 쌍 하나·cycle·곁가지 상한"]
+    A --> F
+    C --> F
+    F --> O["RELATIONS callback 본문 그대로"]
+```
+
+| 자리 | 무엇 |
+|---|---|
+| `domain/value_objects/meeting_relation.py` | 새 여덟 이름과 `is_parent`. 끝점 규칙은 지우고 `relations.yml` 하나를 쓴다 |
+| `application/dto/meeting_analysis/refinement.py` | 덩어리·호출 입력·호출 초안·다듬기 보고 |
+| `application/services/meeting_relation_refinement.py` | 원장 → 초안, 덩어리·대표, 후보, 초안 되돌리기, 모으기. 모델 호출이 없다 |
+| `application/interfaces/meeting_analysis.py` | `RelationRefiner` port |
+| `infrastructure/agent/analysis/relation_refinement_graph.py` | LangGraph Send 로 세 호출을 함께 돌린다. 호출 하나의 실패는 그 덩어리의 초안을 그대로 둔다 |
+| `infrastructure/agent/analysis/outputs/relation_links.py` | 세 호출이 같이 쓰는 strict 출력 스키마 |
+| `policies/prompts.yml` | `meeting/relation-refine`·`meeting/relation-attach`·`meeting/relation-connect`. 옛 `meeting/relations` 는 지운다 |
+| `policies/meeting-analysis.yml` | 세 호출의 모델·시간, 혼자인 명제 묶음 크기·후보 수 |
+
+- 대표는 덩어리에서 부모가 없는 결정, 없으면 현안, 없으면 가장 이른 명제다. 혼자인 결정·현안·안건은
+  자기 자신이 대표인 한 명짜리 덩어리로 본다. 초안이 없을 때도 나무가 서게 하려는 것이다
+- 혼자인 명제의 후보는 실시간과 같은 `compose_candidates` 로 줄인다. 가까운 범위는 발화 거리 순 대표,
+  검색 상위는 색인이 있으면 `rank_proposals` RRF 다. 회의 뒤에는 색인이 없을 수 있어 그때는 가까운 범위만 쓴다
+- 사람이 판단한 관계(D4)는 덮지 않는다. 승인된 것은 그대로 내고, 기각된 쌍은 다시 만들지 않는다
+- 명제마다 부모는 하나이고 같은 쌍에 관계는 하나다(APP-823 의 중복이 여기서 사라진다)
+- 지표: 이어받은 수·끊은 수·바꾼 수·새로 채운 부모 수·덩어리 수와 크기를 로그와 OTel 로 남긴다
+- 맥락 설명(`contexts`)은 옛 한 번 호출이 내던 것이라 비어서 나간다. wire 는 빈 목록을 받는다
+- 옛 관계 클러스터 요약 경로(`build_clusters`·`split_cluster`·`screen_summary`, `MEETING_AGENDA_SUMMARY_ENABLED` 끔)는 운영에서 안 돌아 지운다
+
+## 바꾸기 전 세 파일이 관계 어휘를 쓰던 모양
 
 | 파일 | 쓰는 종류 | 무엇에 쓰나 |
 |---|---|---|
@@ -73,54 +119,6 @@ flowchart TD
 - 안건 경로의 클러스터는 `meeting_agendas._cluster` 가 모델 경계로 만든다. `BELONGS_TO` 를 경계에 쓰지 않는다. 관계는 스위치가 켜졌을 때만 안건 안쪽 것을 싣고, 기본 끔이라 `relations=()` 다
 - 그래서 지금 운영에서 `_ANSWERING`·`SkeletonSlot` 은 관계를 하나도 받지 않는다. 골격의 관계 칸은 비고, 미결 문장은 결론 근거·원장 `resolves`·닫힌 상태로만 걸러진다
 
-## 바뀌는 자리
-
-칸 A~H 가 정해진 뒤의 목록이다. 칸 D 의 답에 따라 클러스터·골격 줄이 바뀔 수 있다.
-
-| 계층 | 자리 | 바뀌는 것 |
-|---|---|---|
-| domain | `value_objects/meeting_relation.py` | `MeetingRelationKind` 를 새 여덟 이름으로. 끝점·라벨을 든 `_DEFINITIONS` 는 지운다 — 끝점 규칙은 `relations.yml` 하나다. `RelationJudgment` 는 남긴다 |
-| domain | `value_objects/meeting_summary.py` | `_SLOTS` 를 칸 D 의 답으로 |
-| application | `services/meeting_references.py` | 끝점 검사 `relation.kind.accepts` → 주입받은 `RelationPolicy.accepts` |
-| application | `services/meeting_relation_graph.py` | 왕복 쌍을 `SUPPORTS`(이슈 → 결정)·`ADDRESSES`(결정 → 이슈)로, 상한을 칸 C 대로 |
-| application | `services/meeting_clusters.py` | 이름으로 보는 것이 `BELONGS_TO` 뿐이라 코드 변경이 없을 수 있다. 칸 D 의 답을 따른다 |
-| application | `services/meeting_agenda_summary.py` | `_ANSWERING` 을 칸 G 대로 |
-| application | `policies/relations.py`·`policies/meeting_analysis.py` | 칸 E 의 `label`, 칸 C 의 상한 필드 이름 |
-| infrastructure | `policies/relations.yml` | `label` 칸 |
-| infrastructure | `agent/analysis/outputs/meeting.py` | 종류별 출력 클래스 여덟. `IMPLEMENTS` 는 `action_item → decision`, `ADDRESSES` 는 출발·도착 칸 하나씩. 끝점 상수는 정책과 대조하는 테스트로 묶는다(spec 의 "동적 타입 생성기를 만들지 않는다") |
-| infrastructure | `policies/prompts.yml` `meeting/relations` | 칸 이름 목록과 종류 설명. 설명 문장은 `relations.yml` 의 `definition`·`counter_example` 을 렌더해 싣는다 |
-| infrastructure | `rendering/relations.py` | `describe_relations` 가 회의 종류를 정책에서 읽게 |
-| infrastructure | `container/` | `RelationPolicy` 를 회의 생성기와 선별에 주입 |
-| 테스트 | `tests/unit/domain/test_meeting_relation.py` 외 옛 이름을 쓰는 단위 테스트 스무 파일 | 새 이름으로. `IMPLEMENTS` 방향 경계(결정 → 할 일은 버림), `ADDRESSES` 의 옛 `RESPONDS_TO` 방향(이슈 → 할 일은 버림) |
-| 테스트 | `tests/unit/infrastructure/agent/test_output_schemas.py` | strict 스키마. enum 칸에 description 을 달지 않는다 |
-
-`benchmarks/`·`datasets/` 도 옛 이름을 쓴다(`benchmarks/meeting/outputs.py` 의 `MeetingRelationKind(value["kind"])`, 합성 표본 두 묶음의 서른일곱 파일, `grading/claims/prompts/relation-kinds.yaml`). 열거형을 바꾸면 옛 기록을 못 읽고 기대값이 무효가 된다. 실험 코드를 고치는 일이라 이 이슈에 넣을지는 칸으로 남긴다(칸 H, 기본안: 기대값은 이전표로 기계 변환하되 `BACKGROUND` 기대값은 사람이 다시 판정).
-
-## 순서
-
-```mermaid
-flowchart LR
-    Q[칸 A~H 답<br/>+ 클러스터 설계 논의] --> P1[정책: label·상한]
-    P1 --> D1[domain 열거형<br/>끝점 규칙 제거]
-    D1 --> A1[선별·그래프·요약<br/>정책 주입]
-    A1 --> I1[출력 스키마·프롬프트·렌더]
-    I1 --> T[테스트 이전·IMPLEMENTS 경계]
-    T --> V[품질 확인<br/>옛·새 어휘 각 한 번]
-    V --> C[검사 넷]
-```
-
-커밋은 열거형과 출력 스키마가 함께 바뀌어야 레포가 돈다. 정책 칸 추가 → 어휘 이전(domain·application·
-infrastructure·테스트 한 묶음) → 프롬프트 문장 → 문서 순으로 자른다.
-
-## 판정
-
-- `MeetingRelationKind` 와 `relations.yml` 의 종류 집합이 같다(테스트로 대조)
-- 끝점 규칙이 코드에 한 벌뿐이다 — `grep -n "frozenset({ProposalKind" src/heymoa/domain/value_objects/meeting_relation.py` 가 비고, 출력 클래스의 끝점 상수는 정책과 대조 테스트를 통과한다
-- 할 일 → 결정 `IMPLEMENTS` 는 남고 결정 → 할 일은 끝점 위반으로 버려진다
-- `test_output_schemas` 통과
-- 품질 확인(Codex 구독 gpt-6-luna, AMI 서너 회의 + 우리 회의 서너 회의, 옛·새 어휘 각 한 번): 옛 결과의 관계가 가리키던 사실이 새 결과에서 사라진 사례를 원문과 대조해 센다. 기록은 `~/heymoa-experiments/meeting-modules/validate/app-601/`
-- 검사 넷과 전체 직렬 pytest, 벤치마크 단위
-
 ## server 영향
 
 heymoa-server `origin/dev @ d62b4503` 기준. `src/main` 에 회의 관계 종류 문자열이 하나도 없다.
@@ -131,11 +129,42 @@ heymoa-server `origin/dev @ d62b4503` 기준. `src/main` 에 회의 관계 종�
 나오므로 서로 맞는다. 이미 저장된 옛 이름 결과는 server 에 그대로 남고, 같은 화면에 옛·새 이름이 섞여
 보일 수 있다. heymoa-web 이 종류 이름을 해석하는지는 확인하지 않았다.
 
+## 순서
+
+```mermaid
+flowchart LR
+    P[plan] --> X[옛 관계 클러스터<br/>요약 경로 삭제]
+    X --> V[어휘 이전 + 다듬기<br/>옛 한 번 호출 삭제]
+    V --> B[벤치마크<br/>옛 이름 바꿔 읽기]
+    B --> Q[품질 확인]
+    Q --> K[검사 넷]
+```
+
+## 판정
+
+- `MeetingRelationKind` 와 `relations.yml` 의 종류 집합이 같고 끝점 규칙은 `relations.yml` 한 벌이다
+- 할 일 → 결정 `IMPLEMENTS` 는 남고 결정 → 할 일은 끝점 위반으로 버려진다
+- 다듬기 결과에서 명제마다 부모 관계가 하나 이하이고 같은 쌍에 관계가 하나 이하다
+- 다듬기 호출 하나가 실패해도 영역은 성공하고 그 덩어리의 초안이 남는다
+- `test_output_schemas` 통과, 검사 넷·전체 직렬·벤치마크 단위 통과
+
+## 품질 확인 (Codex 구독 gpt-6-luna, 무료)
+
+같은 회의(AMI 셋: ES2011c·ES2002c·TS3006d, 우리 회의 셋: 0RFVDC2ENSRVC·0RK3EDZZ3C0T7·0RN8YWVR05MYD(명제 356))를
+dev(옛 어휘, 한 번 호출)와 새 경로(실시간 초안이 없어 초안 없이 다듬기)로 돌린다. 기록은
+`~/heymoa-experiments/meeting-modules/validate/app-601-815/`.
+
+- 관계 수, 서로 다른 쌍 수와 같은 쌍 중복 수, 부모를 얻은 명제 비율, 덩어리 크기, 호출 수와 시간
+- 관계 결과물을 원문과 맞대 손실과 잡음을 읽는다. 명제 300개 이상 회의에서 옛 경로가 무엇을 놓치는지가 핵심
+- **보기 좋은 구조:** 다듬기 출력을 나무로 펼쳐 처음 화면에 보이는 수(묶음 아래 펼친 결정·할 일·현안),
+  접힌 수, 부모를 얻은 비율을 레포 밖 스크립트로 센다
+- **요약에 나무를 쓰면 나아지는가:** 요약 코드는 바꾸지 않고 `MEETING_SUMMARY_RELATIONS_ENABLED` 를 켜고 꺼서
+  다듬기 출력을 안건 해석 입력에 실은 것과 안 실은 것의 요약 손실을 맞댄다
+
 ## 하지 않는 것
 
-- server·web 코드 수정
-- 이미 저장된 옛 결과를 새 이름으로 바꾸기
-- spec 의 `MEMBER_OF_TOPIC`·`TOPICAL_AFFINITY`·`ELABORATES`·`DEPENDS_ON`·관계 registry 의 역방향 문구·GraphRAG 탐색 역할(APP-601 spec 의 나머지 범위)
-- 회의 뒤 RELATIONS 가 실시간 원장을 이어받기(APP-815)
+- server·web 코드 수정, 이미 저장된 옛 결과를 새 이름으로 바꾸기
+- docs spec 의 어휘(`ELABORATES`·`DEPENDS_ON`·`MEMBER_OF_TOPIC`)에 맞추기 — 실시간 어휘가 정본이다
+- 요약이 나무를 쓰게 바꾸기, 다른 회의와의 연결
 - `relations/flow.py`·`stage.py`(PR #227 이 고치는 중)
 - 유료 eval
