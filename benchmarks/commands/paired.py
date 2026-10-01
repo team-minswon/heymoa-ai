@@ -7,6 +7,7 @@ from pathlib import Path
 from benchmarks.grading.models.rubric import GATES
 from benchmarks.report.comparison.alignment import ReportError
 from benchmarks.report.comparison.paired import (
+    Better,
     McNemar,
     SignTest,
     TurnStructure,
@@ -66,7 +67,7 @@ def judge_agreement(
 
 def _paired_lines(baseline: Sequence[Path], candidate: Sequence[Path]) -> list[str]:
     grades = sign_test(case_grades(baseline), case_grades(candidate))
-    trips = sign_test(case_round_trips(baseline), case_round_trips(candidate))
+    trips = sign_test(case_round_trips(baseline), case_round_trips(candidate), Better.LOWER)
     return [
         "| 지표 | 조건 우세 | 기준선 우세 | 비김·뺌 | 양측 p |",
         "|---|---|---|---|---|",

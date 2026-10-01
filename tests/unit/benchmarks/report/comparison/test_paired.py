@@ -11,6 +11,7 @@ from benchmarks.experiment.recording import ExperimentFolder
 from benchmarks.grading.grades import GradeLog, GradeRecord
 from benchmarks.report.comparison.alignment import ReportError
 from benchmarks.report.comparison.paired import (
+    Better,
     case_grades,
     case_round_trips,
     compare_judges,
@@ -82,6 +83,11 @@ def test_여덟_케이스가_모두_나아지면_양측_p_는_0_0078_이다() ->
     baseline = {str(n): 3.0 for n in range(8)}
     result = sign_test(baseline, dict.fromkeys(baseline, 4.0))
     assert result.p == pytest.approx(0.0078125)
+
+
+def test_적을수록_좋은_지표는_조건_값이_크면_기준선_우세다() -> None:
+    result = sign_test({"a": 1.0}, {"a": 2.0}, Better.LOWER)
+    assert (result.wins, result.losses) == (0, 1)
 
 
 def test_맞댈_케이스가_없으면_p_가_없다() -> None:
@@ -169,3 +175,15 @@ def test_짝_비교_명령은_표를_낸다(tmp_path: Path, capsys: pytest.Captu
     candidate = _records(tmp_path, "c1", [{"requests": [], "tool_args": {}, "metrics": None}])
     main(["paired", "--baseline", str(baseline), "--candidate", str(candidate)], env=_LOCAL)
     assert "케이스 등급" in capsys.readouterr().out
+
+
+def test_짝_비교_명령은_조건의_왕복이_많으면_기준선_우세로_센다(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def trips(value: str) -> list[dict[str, Any]]:
+        return [{"requests": [], "tool_args": {}, "metrics": {"tool_batches": value}}]
+
+    baseline = _records(tmp_path, "b1", trips("1"))
+    candidate = _records(tmp_path, "c1", trips("3"))
+    main(["paired", "--baseline", str(baseline), "--candidate", str(candidate)], env=_LOCAL)
+    assert "| 턴당 도구 왕복 | 0 | 1 | 0 |" in capsys.readouterr().out

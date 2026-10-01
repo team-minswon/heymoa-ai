@@ -15,6 +15,7 @@ import statistics
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 
 from benchmarks.experiment.recording import ExperimentFolder
@@ -24,6 +25,7 @@ from benchmarks.report.comparison.alignment import ReportError
 from benchmarks.review.agreement import Agreement, measure_grade_agreement
 
 __all__ = [
+    "Better",
     "JudgeComparison",
     "McNemar",
     "SignTest",
@@ -48,11 +50,22 @@ _SERVER_PATH = "/internal/"
 _RETRIEVER_TOOL = "transcripts.search"
 
 
+class Better(StrEnum):
+    """지표의 좋은 방향입니다. 등급은 높을수록, 턴당 도구 왕복은 적을수록 좋습니다."""
+
+    HIGHER = "higher"
+    LOWER = "lower"
+
+    def prefers(self, first: float, second: float) -> bool:
+        """`first` 가 `second` 보다 나은 값인가입니다."""
+        return first > second if self is Better.HIGHER else first < second
+
+
 # 결과 값 넷은 짝 비교 명령 하나가 같이 읽고 같이 바뀌어 한 파일에 둡니다.
 @dataclass(frozen=True, slots=True)
 class SignTest:
     wins: int
-    """조건이 기준선보다 높은 케이스 수입니다."""
+    """조건이 기준선보다 나은 케이스 수입니다. 무엇이 나은지는 지표의 `Better` 가 정합니다."""
 
     losses: int
     ties: int
@@ -106,7 +119,7 @@ def case_grades(folders: Sequence[Path]) -> dict[str, float]:
 
 
 def case_round_trips(folders: Sequence[Path]) -> dict[str, float]:
-    """케이스마다 회차별 턴당 도구 왕복의 중앙값입니다. 부호 검정에 그대로 넘깁니다."""
+    """케이스마다 회차별 턴당 도구 왕복의 중앙값입니다. 적을수록 좋아 부호 검정에 `Better.LOWER` 로 넘깁니다."""
     per_run: list[dict[str, float]] = []
     for folder in folders:
         trips: dict[str, float] = {}
@@ -120,11 +133,15 @@ def case_round_trips(folders: Sequence[Path]) -> dict[str, float]:
     return {case: statistics.median(run[case] for run in per_run if case in run) for case in cases}
 
 
-def sign_test(baseline: Mapping[str, float], candidate: Mapping[str, float]) -> SignTest:
+def sign_test(
+    baseline: Mapping[str, float],
+    candidate: Mapping[str, float],
+    better: Better = Better.HIGHER,
+) -> SignTest:
     """두 쪽에 다 있는 케이스를 맞댑니다. 비긴 케이스는 빼고 양측 정확 이항 검정입니다."""
     shared = baseline.keys() & candidate.keys()
-    wins = sum(1 for case in shared if candidate[case] > baseline[case])
-    losses = sum(1 for case in shared if candidate[case] < baseline[case])
+    wins = sum(1 for case in shared if better.prefers(candidate[case], baseline[case]))
+    losses = sum(1 for case in shared if better.prefers(baseline[case], candidate[case]))
     return SignTest(wins, losses, len(shared) - wins - losses, _two_sided(wins, losses))
 
 
