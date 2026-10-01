@@ -72,8 +72,9 @@ PROVIDER_PROMPTS = ("providers/linear", "providers/github")
 
 
 def _narration(name: str) -> list[str]:
-    """자리 설명인 첫 줄 뒤에 오는 서술 규칙입니다. 그 뒤는 자리마다 다릅니다."""
-    return load_policies().prompt_fallbacks[name].strip().splitlines()[1:3]
+    """「한 문장」으로 알리는 서술 규칙 줄입니다. 역할 줄과 서비스별 줄은 자리마다 다릅니다."""
+    lines = load_policies().prompt_fallbacks[name].splitlines()
+    return [line for line in lines if "한 문장" in line]
 
 
 def test_provider가_호출마다_알리라고_시키지_않는다() -> None:
