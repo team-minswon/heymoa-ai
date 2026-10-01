@@ -190,13 +190,12 @@ provider의 마지막 답은 오케스트레이터가 다시 쓰므로, 그냥 �
 
 | 자리 | 내용 |
 |---|---|
-| 스트림 `TextDelta` | 걷어낸 본문. 조각이 `[N` / `3]` 으로 갈려도 `MarkStripper` 가 표식이 될 수 있는 꼬리와 뒤 글자를 아직 못 본 표식만 붙잡는다(상한 32자 + 공백 하나) |
+| 스트림 `TextDelta` | 걷어낸 본문. 조각이 `[N` / `3]` 으로 갈려도 `MarkStripper` 가 표식이 될 수 있는 꼬리만 붙잡는다(상한 32자) |
 | `turn_content` → `TurnFinished.content` → server 히스토리 | 걷어낸 본문. 스트림과 한꺼번에 걷기의 결과가 같아 불변식이 선다 |
 | `messages`(checkpoint) | 표식 있는 전문. 번호표가 대화 단위라 다음 턴 모델이 같은 형식을 이어 쓴다 |
 | 계측 | 그림자 관문(`chat_citations.check_citations`)의 `claims`·`uncited_claims`·`unknown_marks`, trace 점수 `uncited_ratio`. 막지 않는다 |
 
 규칙은 `citation_marks.py` 가 갖는다. 표식 모양은 코드 블록 안에서도 걷는다 — 붙여 넣은 글의 `[N3]` 이 사라지는 것은 받아들인 손실이다.
-**명사로 쓴 번호는 남긴다** — 조사가 바로 붙거나(`[K1]에서`) 번호끼리 화살표로 이은 사슬(`[K1] → [K2]`)은 걷으면 내용이 사라진다(cycle-triangle). 그래서 탐색 결과도 관계·사슬의 번호 옆에 항목 내용 첫머리를 붙인다(`relation_item_chars`).
 
 ### 고쳐 쓰기
 
