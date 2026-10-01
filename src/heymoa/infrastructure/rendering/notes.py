@@ -10,7 +10,6 @@ from heymoa.application.dto.notes import (
     MeetingStatus,
     NoteBrief,
     NoteSnapshot,
-    Passage,
     SpokenLine,
     WorkspaceNotes,
 )
@@ -22,14 +21,11 @@ __all__ = [
     "NOTE_UNAVAILABLE",
     "NO_PROJECT",
     "NO_SUMMARY",
-    "PASSAGES_FOUND",
-    "PASSAGES_OMITTED",
     "SCOPED_INDEX_NOTE",
     "SUMMARY_PENDING",
     "NO_TRANSCRIPT",
     "SUMMARY_CLIPPED",
     "note_outline",
-    "found_passages",
     "transcript_withheld",
     "index",
     "project_label",
@@ -56,18 +52,10 @@ MIN_CLIPPED_TAIL = 100
 SUMMARY_CLIPPED = "\n\n(요약은 여기까지가 전부입니다)"
 """다시 읽어도 같은 텍스트가 오니 재시도를 유도하지 않습니다."""
 
-LATER_WINS = "같은 것에 대한 말이 여러 번이면 나중 것이 지금 기준입니다."
 TRANSCRIPT_WITHHELD = (
     "이 회의의 분석(요약·액션아이템·결정사항)입니다. 전사({chars}자)는 싣지 않았습니다. "
     "누가 무엇을 말했는지는 transcripts_search 에 notes 로 이 회의 번호를 주어 찾습니다."
 )
-PASSAGES_FOUND = "질의에 맞는 대목과 그 앞뒤 줄을 회의마다 시간순으로 실었습니다. " + LATER_WINS
-PASSAGES_OMITTED = (
-    "글자 상한에 걸려 {count}개 대목은 싣지 않았습니다. 일부만 본 것이니, 질의를 좁히거나 "
-    "notes 로 회의를 좁혀 다시 찾습니다."
-)
-PASSAGE_GAP = "…"
-"""떨어진 대목 사이에 두는 줄입니다. 사이에 실리지 않은 발언이 있다는 표시입니다."""
 
 
 def note_outline(snapshot: NoteSnapshot, summary_chars: int) -> str:
@@ -78,29 +66,6 @@ def note_outline(snapshot: NoteSnapshot, summary_chars: int) -> str:
 def transcript_withheld(snapshot: NoteSnapshot) -> str:
     """전사를 안 실었다는 안내입니다. 길이를 밝혀 모델이 일부만 본 것을 압니다."""
     return TRANSCRIPT_WITHHELD.format(chars=len(_transcript(snapshot)))
-
-
-def found_passages(
-    groups: Sequence[tuple[NoteBrief, Sequence[Passage]]], references: ChatReferences
-) -> str:
-    """회의마다 번호·제목·날짜를 머리에 달고 찾은 대목을 시간순으로 싣습니다.
-
-    대목은 앞뒤 줄을 달고 오므로 「그걸로 하죠」 같은 맞장구가 무엇을 받는지 보입니다. 발화 시각이 있는
-    회의면 줄마다 시각을 답니다. 떨어진 대목 사이에는 `…` 줄을 둡니다.
-    """
-    return "\n\n".join(_passage_block(brief, passages, references) for brief, passages in groups)
-
-
-def _passage_block(
-    brief: NoteBrief, passages: Sequence[Passage], references: ChatReferences
-) -> str:
-    timed = any(line.start_ms for passage in passages for line in passage.lines)
-    date = f" ({brief.created_at[:10]})" if brief.created_at else ""
-    head = f"### [{references.notes.label_of(brief.note_id)}] {brief.title}{date}"
-    blocks = [
-        "\n".join(_passage_line(line, timed) for line in passage.lines) for passage in passages
-    ]
-    return f"{head}\n" + f"\n{PASSAGE_GAP}\n".join(blocks)
 
 
 def scoped_index(
@@ -220,16 +185,6 @@ def _clip(text: str, limit: int) -> str:
 
 def _transcript(snapshot: NoteSnapshot) -> str:
     return "\n".join(_line(line) for line in snapshot.lines) or NO_TRANSCRIPT
-
-
-def _passage_line(line: SpokenLine, timed: bool) -> str:
-    return f"[{_clock(line.start_ms)}] {_line(line)}" if timed else _line(line)
-
-
-def _clock(start_ms: int) -> str:
-    minutes, seconds = divmod(start_ms // 1000, 60)
-    hours, minutes = divmod(minutes, 60)
-    return f"{hours}:{minutes:02}:{seconds:02}" if hours else f"{minutes}:{seconds:02}"
 
 
 def _line(line: SpokenLine) -> str:

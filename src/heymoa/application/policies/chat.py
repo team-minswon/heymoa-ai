@@ -57,8 +57,9 @@ class RenderingLimits(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    passage_context_lines: int = Field(ge=0)
-    """전사 검색이 찾은 말 앞뒤로 같이 싣는 줄 수입니다. 「그걸로 하죠」 같은 맞장구가 무엇을 받는지 보이게 합니다."""
+    found_line_chars: int = Field(gt=0)
+    """전사 검색이 조각마다 싣는 후보 줄 하나의 본문 길이입니다. 줄이 짧아야 결과 하나에 후보가 많이 실려
+    정답 줄이 상한 밖으로 밀리지 않습니다. 전문은 그 시각을 열어 읽습니다."""
 
     summary_chars: int = Field(gt=0)
     """`meeting_summary` 가 싣는 요약 세 절(개요·액션아이템·결정사항)을 합친 덩어리의 상한입니다."""

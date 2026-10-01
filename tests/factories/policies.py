@@ -25,7 +25,7 @@ LIMITS = {
     "history": {"intact_turns": 1, "max_chars": 8000},
     "orchestrator_steps": 6,
     "rendering": {
-        "passage_context_lines": 2,
+        "found_line_chars": 120,
         "summary_chars": 4000,
         "tool_result_chars": 4000,
         "explorer_result_chars": 12000,

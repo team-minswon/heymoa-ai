@@ -13,8 +13,7 @@ __all__ = [
     "NoteProposals",
     "NoteSnapshot",
     "NoteSummary",
-    "Passage",
-    "PassageBudget",
+    "LineBudget",
     "ProposalRevision",
     "SpokenLine",
 ]
@@ -62,28 +61,17 @@ class NoteSnapshot:
 
 
 @dataclass(frozen=True, slots=True)
-class Passage:
-    """회의 하나 안에서 찾은 대목입니다. 이어진 발화 몇 줄입니다."""
-
-    lines: tuple[SpokenLine, ...]
-
-    def __post_init__(self) -> None:
-        if not self.lines:
-            raise ValueError("빈 대목은 없습니다")
-
-
-@dataclass(frozen=True, slots=True)
-class PassageBudget:
-    """대목을 얼마나 찾나입니다. 값은 정책(`RenderingLimits`)에서 옵니다."""
+class LineBudget:
+    """전사 검색이 후보 줄을 얼마나 싣나입니다. 값은 정책(`RenderingLimits`)에서 옵니다."""
 
     hits: int
-    """질의에 맞는 줄을 몇 개까지 고르나입니다."""
+    """질의를 합친 뒤 몇 조각까지 보나입니다. 조각마다 후보 줄이 하나입니다."""
 
-    around: int
-    """고른 줄 앞뒤로 같이 싣는 줄 수입니다."""
+    line_chars: int
+    """후보 줄 하나의 본문 길이입니다. 넘으면 자르고, 전문은 그 시각을 열어 읽습니다."""
 
     chars: int
-    """대목에 실린 발화(화자·본문) 글자 합의 상한입니다."""
+    """실린 후보 줄(화자·본문) 글자 합의 상한입니다."""
 
 
 @dataclass(frozen=True, slots=True)

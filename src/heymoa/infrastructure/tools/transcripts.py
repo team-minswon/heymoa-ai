@@ -1,4 +1,4 @@
-"""전사 검색 도구. 운영 전사 색인(의미·표면 두 축)을 질의 여럿으로 찾고, 찾은 말을 앞뒤 줄과 함께 돌려줍니다."""
+"""전사 검색 도구. 운영 전사 색인(의미·표면 두 축)을 질의 여럿으로 찾고, 찾은 조각마다 후보 줄 하나를 돌려줍니다."""
 
 import asyncio
 from collections.abc import Mapping
@@ -8,22 +8,22 @@ from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 
 from heymoa.application.dto.notes import (
+    LineBudget,
     NoteBrief,
     NoteSnapshot,
-    Passage,
-    PassageBudget,
+    SpokenLine,
     WorkspaceNotes,
 )
 from heymoa.application.dto.turn_events import ToolTarget
 from heymoa.application.interfaces.transcript_search import RetrievedHit, TranscriptSearch
 from heymoa.application.policies.chat import RenderingLimits
 from heymoa.application.services.chat_references import ChatReferences
-from heymoa.application.services.passages import fuse_hits, locate_passages
+from heymoa.application.services.passages import fuse_hits, pick_lines
 from heymoa.application.services.scoped_search import search_scope_first
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.domain.value_objects.search import NoteScope
 from heymoa.infrastructure.observability.retrieval import record_channels
-from heymoa.infrastructure.rendering import notes, transcripts
+from heymoa.infrastructure.rendering import transcripts
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
@@ -43,15 +43,13 @@ NOT_INDEXED = (
 
 
 def build_transcripts_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
-    budget = PassageBudget(
-        limits.search_hits, limits.passage_context_lines, limits.tool_result_chars
-    )
+    budget = LineBudget(limits.search_hits, limits.found_line_chars, limits.tool_result_chars)
 
     @tool("transcripts_search", response_format="content_and_artifact")
     async def transcripts_search(
         queries: list[str], runtime: ToolRuntime[AgentContext], notes: list[str] | None = None
     ) -> tuple[str, ToolResult]:
-        """회의 전사에서 그 말이 나온 대목을 찾아, 앞뒤 발언과 함께 회의마다 시간순으로 돌려줍니다.
+        """회의 전사에서 그 말이 나온 자리를 찾아, 찾은 자리마다 후보 줄 하나를 회의마다 돌려줍니다.
 
         언제 부르나: 누가 무엇을 말했는지, 정확한 원문, 분석에 없는 세부를 찾을 때입니다.
         회의 전체의 결론은 meeting_summary, 결정·할 일의 최신 상태와 번복은 proposals_search 가 맞습니다.
@@ -62,9 +60,10 @@ def build_transcripts_search(deps: ToolDeps, limits: RenderingLimits) -> BaseToo
         - notes: 이 회의들 안에서만 찾을 때의 회의록 번호. 비우면 붙인 범위를 먼저, 모자라면
           워크스페이스 전체를 찾습니다. 예: ["N2"]
 
-        결과 읽기: 회의 머리 `### [N2] 제목 (날짜)` 아래 `[분:초] 화자: 말` 줄입니다. 같은 것에 대한
-        말이 여러 번이면 나중 것이 지금 기준입니다. 0건이면 그 말이 없다는 뜻이 아니니, 다른 표현으로
-        한 번 더 찾은 뒤에 없다고 답합니다. 「일부만」 안내가 붙으면 질의나 notes 를 좁혀 다시 찾습니다.
+        결과 읽기: 회의 머리 `### [N2] 제목 (날짜)` 아래 `[N2 41:20] 화자: 말` 줄이 관련도 순서로 옵니다.
+        긴 줄은 잘렸습니다. 같은 것에 대한 말이 여러 번이면 시각이 늦은 것이 지금 기준입니다. 0건이면 그
+        말이 없다는 뜻이 아니니, 다른 표현으로 한 번 더 찾은 뒤에 없다고 답합니다. 「일부만」 안내가
+        붙으면 질의나 notes 를 좁혀 다시 찾습니다.
         """
         asked = to_queries(queries)
         if not asked:
@@ -85,7 +84,7 @@ def build_transcripts_search(deps: ToolDeps, limits: RenderingLimits) -> BaseToo
             return succeeded_with(
                 "", found=0, notice=await _nothing_found(deps.search, chosen, context.references)
             )
-        return await _render(found, allowed, context, budget)
+        return await _render(found, asked, allowed, context, budget)
 
     return transcripts_search
 
@@ -124,33 +123,35 @@ async def _nothing_found(
 
 async def _render(
     found: list[RetrievedHit],
+    queries: list[str],
     allowed: WorkspaceNotes,
     context: AgentContext,
-    budget: PassageBudget,
+    budget: LineBudget,
 ) -> tuple[str, ToolResult]:
     """찾은 조각을 회의마다 묶어 그 회의 전사의 줄로 되짚습니다. 관련도가 높은 회의가 앞에 섭니다."""
     by_note: dict[str, list[RetrievedHit]] = {}
     for each in found:
         by_note.setdefault(each.hit.note_id, []).append(each)
     snapshots = await asyncio.gather(*(_read_note(context, note_id) for note_id in by_note))
-    located, omitted = locate_passages(
+    picked, omitted = pick_lines(
         [
             (snapshot.lines if snapshot is not None else (), [each.hit for each in hits])
             for hits, snapshot in zip(by_note.values(), snapshots, strict=True)
         ],
+        queries,
         budget,
     )
     briefs = {brief.note_id: brief for brief in allowed.notes}
-    groups: list[tuple[NoteBrief, list[Passage]]] = []
-    for note_id, passages in zip(by_note, located, strict=True):
+    groups: list[tuple[NoteBrief, list[SpokenLine]]] = []
+    for note_id, lines in zip(by_note, picked, strict=True):
         context.read_notes[note_id] = briefs[note_id].title
-        if passages:
-            groups.append((briefs[note_id], passages))
-    notice = notes.PASSAGES_FOUND
+        if lines:
+            groups.append((briefs[note_id], lines))
+    notice = transcripts.LINES_FOUND
     if omitted:
-        notice = f"{notice} {notes.PASSAGES_OMITTED.format(count=omitted)}"
+        notice = f"{notice} {transcripts.LINES_OMITTED.format(count=omitted)}"
     return succeeded_with(
-        notes.found_passages(groups, context.references), found=len(found), notice=notice
+        transcripts.found_lines(groups, context.references), found=len(found), notice=notice
     )
 
 

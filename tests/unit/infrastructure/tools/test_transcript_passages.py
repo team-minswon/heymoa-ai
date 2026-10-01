@@ -1,7 +1,7 @@
 """회의 요약과 전사 검색이 무엇을 싣는가.
 
-회의 요약은 전사를 싣지 않고, 발언은 운영 전사 색인으로 찾아 앞뒤 줄과 함께 시간순으로 싣습니다.
-긴 회의의 번복(앞의 값과 뒤의 값)이 둘 다 실려야 나중 값을 지금 기준으로 고릅니다.
+회의 요약은 전사를 싣지 않고, 발언은 운영 전사 색인으로 찾아 찾은 조각마다 후보 줄 하나를 싣습니다.
+긴 회의의 번복(앞의 값과 뒤의 값)이 둘 다 실리고 시각이 붙어야 나중 값을 지금 기준으로 고릅니다.
 """
 
 from collections.abc import Sequence
@@ -14,7 +14,7 @@ from heymoa.application.interfaces.transcript_search import RetrievedHit
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
-from heymoa.infrastructure.rendering import notes
+from heymoa.infrastructure.rendering import transcripts
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.notes import build_meeting_summary
 from heymoa.infrastructure.tools.result import ToolResult
@@ -120,21 +120,28 @@ async def test_질의_여럿의_결과를_합쳐_번복_둘을_다_싣는다() -
     assert (FIRST in result.text, LATER in result.text) == (True, True)
 
 
-async def test_찾은_대목은_시간순이다() -> None:
-    """관련도 순으로 실으면 나중 값이 위에 서서 번복 순서가 거꾸로 읽힙니다."""
+async def test_찾은_줄은_관련도_순서다() -> None:
+    """시각은 줄마다 붙으니 번복은 시각으로 가립니다. 관련도가 높은 줄이 상한 앞에 섭니다."""
     search = _Search({"제출": [_hit(LATER), _hit(FIRST)]})
 
     result, _ = await _search(search, ["제출"])
 
-    assert result.text.index(FIRST) < result.text.index(LATER)
+    assert result.text.index(LATER) < result.text.index(FIRST)
 
 
-async def test_찾은_말에_앞뒤_줄과_화자_시각을_붙인다() -> None:
+async def test_찾은_줄에_회의_번호와_시각과_화자를_붙인다() -> None:
     search = _Search({"제출": [_hit(FIRST)]})
 
     result, _ = await _search(search, ["제출"])
 
-    assert f"[10:00] 서연: {FIRST}" in result.text and result.text.count(FILLER) == 4
+    assert f"[N1 10:00] 서연: {FIRST}" in result.text
+
+
+async def test_찾은_줄의_앞뒤_발언은_싣지_않는다() -> None:
+    """앞뒤를 실으면 대목 하나가 커져 상한에 몇 개밖에 안 실리고, 정답 줄이 밀려납니다."""
+    result, _ = await _search(_Search({"제출": [_hit(FIRST)]}), ["제출"])
+
+    assert FILLER not in result.text
 
 
 async def test_회의_머리에_번호와_제목을_단다() -> None:
@@ -170,18 +177,17 @@ async def test_색인된_회의에서_못_찾으면_못_찾았다고_알린다()
     assert (result.found, "색인" in result.notice) == (0, False)
 
 
-async def test_글자_상한을_넘는_대목은_일부라고_알린다() -> None:
-    """잘린 것을 전부로 믿지 않게, 싣지 못한 대목이 있으면 그 수를 밝힙니다."""
-    many = [_hit(text) for text in (FIRST, LATER)] + [
-        RetrievedHit(
-            SearchHit(NOTE_ID, "가" * RENDERING.tool_result_chars, 1),
-            frozenset({RetrievalChannel.VECTOR}),
-        )
-    ]
+async def test_글자_상한을_넘는_줄은_일부라고_알린다() -> None:
+    """잘린 것을 전부로 믿지 않게, 싣지 못한 줄이 있으면 그 수를 밝힙니다."""
+    ctx = _context()
+    narrow = RENDERING.model_copy(update={"tool_result_chars": len("서연" + FIRST)})
+    tool = build_transcripts_search(
+        tool_deps(search=_Search({"제출": [_hit(FIRST), _hit(LATER)]})), narrow
+    )
 
-    result, _ = await _search(_Search({"제출": many}), ["제출"])
+    result = await _call(tool, ctx, "transcripts_search", {"queries": ["제출"]})
 
-    assert notes.PASSAGES_OMITTED.format(count=1) in result.notice
+    assert transcripts.LINES_OMITTED.format(count=1) in result.notice
 
 
 async def test_질의가_비면_찾지_않고_다시_부르라고_한다() -> None:

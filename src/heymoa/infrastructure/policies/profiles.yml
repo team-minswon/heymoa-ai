@@ -14,11 +14,11 @@ limits:
     max_chars: 24000     # 이력만의 예산. 전사 블록에는 아직 상한이 없다
   orchestrator_steps: 50 # 갈래를 몇 번 갔다 오나. provider의 max_steps와 다르다
   rendering:
-    passage_context_lines: 2 # 전사 검색이 찾은 말 앞뒤로 같이 싣는 줄 수. 결과 합은 tool_result_chars 안
+    found_line_chars: 120  # 전사 검색이 조각마다 싣는 후보 줄 하나의 길이. 후보 20 개가 tool_result_chars 안에 실리는 크기
     summary_chars: 4000    # meeting_summary 가 싣는 요약 세 절의 합
     tool_result_chars: 4000 # 도구 결과 하나. checkpoint 에 남아 이후 턴에 계속 실린다
-    explorer_result_chars: 12000 # 탐색 agent 의 도구 결과 하나. 보고 뒤 버려져 이후 턴에 안 쌓인다. 대목 열 개가 다 실리는 크기
-    search_hits: 10        # 전사·명제 검색이 질의를 합친 뒤 돌려주는 수. 번복이 둘 다 실릴 만큼
+    explorer_result_chars: 12000 # 탐색 agent 의 도구 결과 하나. 보고 뒤 버려져 이후 턴에 안 쌓인다
+    search_hits: 20        # 전사·명제 검색이 질의를 합친 뒤 돌려주는 수. 전사는 조각마다 후보 줄 하나라 20 개가 실린다
     knowledge_page_items: 50 # 승인 지식 목록·관계·근거를 한 번에 읽는 수. 한 번 읽기 계약 상한(100) 안
     knowledge_index_items: 30 # 선택 프로젝트마다 턴 앞에 미리 싣는 승인 항목 수. 넘치면 목록 도구로 이어 읽는다
     knowledge_index_tasks: 50 # 위와 따로 싣는 할 일 수. 담당·기한·상태 포함. 넘치면 목록 도구로 이어 읽는다

@@ -4,16 +4,12 @@
 컨텍스트로 실릴 때 다른 모양이 됩니다.
 """
 
-from dataclasses import replace
-
 import pytest
 
 from heymoa.application.dto.notes import (
     MeetingStatus,
     NoteSnapshot,
     NoteSummary,
-    Passage,
-    SpokenLine,
     WorkspaceNotes,
 )
 from heymoa.application.interfaces.transcript_search import RetrievedHit
@@ -250,15 +246,3 @@ def test_검색_결과의_회의록도_목록과_같은_번호를_받는다() ->
     )
 
     assert (f"- [N2] {TITLE}" in listed, found.startswith("- [N2] ")) == (True, True)
-
-
-def test_전사_줄에_화자_이름을_앞에_붙인다() -> None:
-    """「누가 말했나」를 모델이 답하려면 줄마다 사람이 있어야 합니다. 라벨이 없는 줄은 본문만 싣습니다."""
-    note = replace(
-        snapshot(),
-        lines=(SpokenLine("배포는 목요일에 합시다", 0, "김민수"), SpokenLine("네", 1)),
-    )
-
-    found = notes.found_passages([(brief(), [Passage(note.lines)])], ChatReferences())
-
-    assert ("] 김민수: 배포는 목요일에 합시다\n" in found, found.endswith("] 네")) == (True, True)

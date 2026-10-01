@@ -1,18 +1,59 @@
 """전사 검색 결과를 모델이 읽는 텍스트로 옮깁니다."""
 
+from collections.abc import Sequence
 from typing import NamedTuple
 
+from heymoa.application.dto.notes import NoteBrief, SpokenLine
 from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.interfaces.transcript_search import RetrievedHit
 from heymoa.application.services.chat_references import ChatReferences
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 
-__all__ = ["NOTHING_FOUND", "Rendered", "hits", "markdown", "stamp"]
+__all__ = [
+    "LINES_FOUND",
+    "LINES_OMITTED",
+    "NOTHING_FOUND",
+    "Rendered",
+    "found_lines",
+    "hits",
+    "markdown",
+    "stamp",
+]
 
 NOTHING_FOUND = (
     "검색이 찾은 대목이 없습니다. 검색 0건은 그런 말이 없었다는 뜻이 아닙니다. 뜻이 같은 다른 표현으로 "
     "한 번 더 찾고, 회의의 결론은 meeting_summary 로 읽은 뒤에 없다고 답합니다."
 )
+
+LINES_FOUND = (
+    "질의에 맞는 말을 찾은 조각마다 한 줄씩, 회의마다 관련도 순서로 실었습니다. 긴 줄은 잘렸습니다. "
+    "같은 것에 대한 말이 여러 번이면 시각이 늦은 것이 지금 기준입니다."
+)
+LINES_OMITTED = (
+    "글자 상한에 걸려 {count}개 줄은 싣지 않았습니다. 일부만 본 것이니, 질의를 좁히거나 "
+    "notes 로 회의를 좁혀 다시 찾습니다."
+)
+
+
+def found_lines(
+    groups: Sequence[tuple[NoteBrief, Sequence[SpokenLine]]], references: ChatReferences
+) -> str:
+    """회의마다 번호·제목·날짜를 머리에 달고 후보 줄을 받은 순서대로 싣습니다.
+
+    줄마다 `[N1 41:20]` 처럼 회의 번호와 시각을 앞에 답니다. 그 둘이 그 줄을 열어 읽는 인자입니다.
+    """
+    return "\n\n".join(_line_block(brief, lines, references) for brief, lines in groups)
+
+
+def _line_block(brief: NoteBrief, lines: Sequence[SpokenLine], references: ChatReferences) -> str:
+    label = references.notes.label_of(brief.note_id)
+    date = f" ({brief.created_at[:10]})" if brief.created_at else ""
+    rows = [f"[{label} {stamp(line.start_ms)}] {_spoken(line)}" for line in lines]
+    return f"### [{label}] {brief.title}{date}\n" + "\n".join(rows)
+
+
+def _spoken(line: SpokenLine) -> str:
+    return f"{line.speaker}: {line.text}" if line.speaker else line.text
 
 
 def hits(found: list[RetrievedHit], references: ChatReferences) -> str:
