@@ -401,3 +401,27 @@ def test_안건이_많아도_모든_결정이_대표끼리_잇기에_실립니�
     calls = build_link_inputs(big, clusters, alone, POLICY, LIMITS, {})
     children = {r for c in calls if c.purpose is LinkPurpose.CONNECT for r in c.children}
     assert len(children) == size
+
+
+def test_규칙에_걸려_버린_부모_판정은_초안을_지우지_않습니다(meeting: MeetingInput) -> None:
+    """할 일 T1 에 다른 종류끼리 DETAILS 를 내면 그 판정만 버리고 초안 T1 → D1 은 남습니다."""
+    initial = draft(meeting, "T1", "D1", MeetingRelationKind.IMPLEMENTS)
+    call = refine_call(meeting, initial)
+    outcome = LinkOutcome(LinkDrafts((link(2, 1, "DETAILS"),), ()), None)
+    refined = assemble_relations(InheritedRelations((initial,)), (), (call,), (outcome,), POLICY)
+    assert refined.relations == (initial,)
+
+
+def test_묶음의_뒤쪽_자식도_부모_후보_몫을_받습니다(meeting: MeetingInput) -> None:
+    """앞쪽 자식의 가까운 대표가 상한을 다 채워도 뒤쪽 자식의 가장 가까운 대표가 실립니다."""
+    kinds = (
+        [ProposalKind.DECISION] * 40 + [ProposalKind.ACTION_ITEM] * 2 + [ProposalKind.DECISION] * 40
+    )
+    kinds[1] = ProposalKind.ACTION_ITEM
+    big = crowded(meeting, kinds)
+    clusters, alone = plan_clusters(big, ())
+    limits = LIMITS.model_copy(update={"attach_batch_size": 8, "max_attach_parents": 10})
+    calls = build_link_inputs(big, clusters, alone, POLICY, limits, {})
+    (attach,) = [c for c in calls if c.purpose is LinkPurpose.ATTACH]
+    nearest_to_last = ProposalReference(Tsid(1000 + 42), 1)
+    assert nearest_to_last in attach.parents

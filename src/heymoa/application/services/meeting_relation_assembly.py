@@ -153,17 +153,30 @@ def assemble_relations(
         dropped += lost
         proposed += relations
         if call.purpose is LinkPurpose.REFINE:
-            decided = _decided_children(call, outcome.drafts)
+            decided = _decided_children(call, outcome.drafts, relations)
             proposed += [r for r in call.drafts if r.source not in decided]
     kept = _tree(proposed, inherited.rejected, policy)
     report = _report(inherited.drafts, kept, clusters, calls, outcomes, dropped)
     return RefinedRelations(kept, replace(report, ledger_failed=ledger_failed))
 
 
-def _decided_children(call: LinkInput, drafts: LinkDrafts) -> set[ProposalReference]:
-    """모델이 부모를 정한(비운 것 포함) 자식입니다. 나머지 자식은 초안의 부모를 그대로 둡니다."""
+def _decided_children(
+    call: LinkInput, drafts: LinkDrafts, accepted: Sequence[MeetingRelation]
+) -> set[ProposalReference]:
+    """초안을 대신하는 판정을 받은 자식입니다. 검사를 지난 부모와, 부모를 비우거나 보류한 판정만 셉니다.
+
+    검사에서 버려진 판정(정의 밖 종류·표 밖 번호)은 대신하지 못해 그 자식은 초안의 부모를 그대로 둡니다.
+    """
     numbered = dict(enumerate(call.proposals, start=1))
-    return {numbered[link.child].reference for link in drafts.links if link.child in numbered}
+    children = set(call.children)
+    emptied = {
+        numbered[link.child].reference
+        for link in drafts.links
+        if link.child in numbered
+        and (link.parent is None or link.judgment is RelationJudgment.UNCERTAIN)
+    }
+    parented = {r.source for r in accepted if r.kind.is_parent()}
+    return (emptied | parented) & children
 
 
 def _tree(

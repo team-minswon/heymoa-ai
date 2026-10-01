@@ -7,6 +7,7 @@
 
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
+from itertools import zip_longest
 
 from heymoa.application.dto.meeting_analysis.input import (
     MeetingInput,
@@ -214,6 +215,24 @@ def build_link_inputs(
     return tuple(calls)
 
 
+def _alternate(near: list[str], searched: list[str]) -> list[str]:
+    """가까운 후보와 검색 후보를 번갈아 늘어놓습니다. 상한에 잘려도 두 몫이 함께 남습니다."""
+    merged: list[str] = []
+    for pair in zip_longest(near, searched):
+        merged += [item for item in pair if item is not None]
+    return merged
+
+
+def _round_robin(per_child: list[list[ProposalReference]], limit: int) -> list[ProposalReference]:
+    """자식마다 앞 후보부터 한 개씩 돌아가며 고릅니다. 앞쪽 자식이 상한을 다 쓰지 않게 합니다."""
+    chosen: dict[ProposalReference, None] = {}
+    for rank in zip_longest(*per_child):
+        for candidate in rank:
+            if candidate is not None and len(chosen) < limit:
+                chosen.setdefault(candidate, None)
+    return list(chosen)
+
+
 def _connect_inputs(
     inputs: MeetingInput,
     items: ClusterItems,
@@ -270,7 +289,7 @@ def _attach_inputs(
     calls: list[LinkInput] = []
     for start in range(0, len(alone), limits.attach_batch_size):
         batch = alone[start : start + limits.attach_batch_size]
-        parents: dict[ProposalReference, None] = {}
+        per_child: list[list[ProposalReference]] = []
         children: list[ProposalReference] = []
         for child in batch:
             here = items.first_sequence(child)
@@ -291,9 +310,20 @@ def _attach_inputs(
             found = compose_candidates(str(child.id), items.kind(child), scope, kinds, relations)
             if found:
                 children.append(child)
-                parents.update((reference_of[f], None) for f in found if f in reference_of)
+                searched = set(scope.retrieved)
+                per_child.append(
+                    [
+                        reference_of[f]
+                        for f in _alternate(
+                            [f for f in found if f not in searched],
+                            [f for f in found if f in searched],
+                        )
+                        if f in reference_of
+                    ]
+                )
         chosen = sorted(
-            list(parents)[: limits.max_attach_parents], key=lambda r: items.first_sequence(r)
+            _round_robin(per_child, limits.max_attach_parents),
+            key=lambda r: items.first_sequence(r),
         )
         if children and chosen:
             shown = sorted({*children, *chosen}, key=lambda r: items.first_sequence(r))
