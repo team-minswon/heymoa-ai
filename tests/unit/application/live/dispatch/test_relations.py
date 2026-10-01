@@ -84,7 +84,7 @@ def _relations(
     )
     flow = LangGraphRelationFlow(stage, judge_seconds=5, ledger_seconds=5, max_concurrency=2)
     return LiveRelationService(
-        flow, runs, repository, repository, notes_per_tick=8, lease_seconds=60
+        flow, runs, repository, repository, notes_per_tick=8, lease_seconds=60, retry_limit=3
     )
 
 
@@ -214,7 +214,13 @@ async def test_흐름이_실패한_끝점_변화는_다음_tick_에_다시_돈�
     repository = FakeLiveProgressRepository()
     flow = _FailingOnceFlow()
     relations = LiveRelationService(
-        flow, _ScriptedRuns(), repository, repository, notes_per_tick=8, lease_seconds=60
+        flow,
+        _ScriptedRuns(),
+        repository,
+        repository,
+        notes_per_tick=8,
+        lease_seconds=60,
+        retry_limit=3,
     )
     correct = Change(1, Operation.CORRECT, _proposal(1, ProposalKind.DECISION), None, None, ())
 
@@ -222,3 +228,38 @@ async def test_흐름이_실패한_끝점_변화는_다음_tick_에_다시_돈�
     await relations.tick()
 
     assert flow.changes == [correct]
+
+
+class _AlwaysFailingFlow(RelationFlow):
+    """이력 쓰기가 계속 실패합니다. 불린 횟수를 셉니다."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def run_relations(
+        self, snapshot: LiveSnapshot, changes: Sequence[Change]
+    ) -> RelationCounts | None:
+        self.calls += 1
+        raise RelationLedgerError("이력을 쓰지 못했습니다")
+
+
+async def test_계속_실패하는_끝점_변화는_재시도_상한까지만_다시_돈다() -> None:
+    """상한이 없으면 tick 마다 판정 호출까지 되풀이됩니다."""
+    repository = FakeLiveProgressRepository()
+    flow = _AlwaysFailingFlow()
+    relations = LiveRelationService(
+        flow,
+        _ScriptedRuns(),
+        repository,
+        repository,
+        notes_per_tick=8,
+        lease_seconds=60,
+        retry_limit=3,
+    )
+    correct = Change(1, Operation.CORRECT, _proposal(1, ProposalKind.DECISION), None, None, ())
+
+    await relations.start_relations(_with_arrivals(), (correct,))
+    for _ in range(5):
+        await relations.tick()
+
+    assert flow.calls == 3

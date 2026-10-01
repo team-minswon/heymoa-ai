@@ -63,6 +63,8 @@ class RelationSkip(StrEnum):
     """다른 태스크가 같은 회의의 임대를 쥐고 있습니다."""
     ENDED = "ended"
     """회의가 끝났습니다. 회의 뒤 분석이 관계를 맡습니다."""
+    EXHAUSTED = "exhausted"
+    """실패한 흐름의 끝점 변화를 다시 띄울 횟수를 다 썼습니다. 그 변화는 버립니다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,11 +127,14 @@ class LiveRelationService:
         *,
         notes_per_tick: int,
         lease_seconds: float,
+        retry_limit: int,
         identifier: Callable[[], Tsid] = new_tsid,
         monotonic: Callable[[], float] = time.perf_counter,
     ) -> None:
         """Args:
         lease_seconds: 회의 임대의 길이입니다. 흐름 한 번보다 길어야 남이 도는 중에 넘겨받지 않습니다.
+        retry_limit: 실패한 흐름의 끝점 변화를 띄우는 최대 횟수입니다. 이력 쓰기가 계속 실패할 때
+            판정 호출이 tick 마다 되풀이되지 않게 합니다.
         """
         self._flow = flow
         self._runs = runs
@@ -137,6 +142,8 @@ class LiveRelationService:
         self._leases = leases
         self._notes_per_tick = notes_per_tick
         self._lease_seconds = lease_seconds
+        self._retry_limit = retry_limit
+        self._failures: dict[Tsid, int] = {}
         self._identifier = identifier
         self._monotonic = monotonic
         self._running: set[Tsid] = set()
@@ -260,13 +267,25 @@ class LiveRelationService:
                 counts = await self._flow.run_relations(snapshot, changes)
             finally:
                 await self._leases.release_relation_lease(note_id, owner)
+            self._failures.pop(note_id, None)
         except Exception as error:  # noqa: BLE001
             error_type = type(error).__name__
-            # 폴링은 끝점 변화를 다시 찾지 못해, 실패한 흐름의 변화는 다음 tick 이 다시 띄우게 둡니다.
             if given is not None and given[1]:
-                _merge(self._held, *given)
+                self._hold_failed(note_id, *given)
         elapsed = max(0, round((self._monotonic() - started) * 1000))
         self._finished.append(RelationRunReport(note_id, trigger, elapsed, counts, error_type))
+
+    def _hold_failed(
+        self, note_id: Tsid, snapshot: LiveSnapshot, changes: Sequence[Change]
+    ) -> None:
+        """폴링은 끝점 변화를 다시 찾지 못해, 실패한 흐름의 변화는 상한까지 다음 tick 이 다시 띄웁니다."""
+        failures = self._failures.get(note_id, 0) + 1
+        if failures >= self._retry_limit:
+            self._failures.pop(note_id, None)
+            self._skipped[RelationSkip.EXHAUSTED] += 1
+            return
+        self._failures[note_id] = failures
+        _merge(self._held, snapshot, changes)
 
     async def _load_snapshot_marking_closed(
         self, note: UnjudgedNote

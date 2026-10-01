@@ -331,6 +331,7 @@ def _relations(
         progress,
         notes_per_tick=lane.relation_notes_per_tick,
         lease_seconds=lane.relation_lease_seconds,
+        retry_limit=lane.delivery_limit,
     )
 
 
