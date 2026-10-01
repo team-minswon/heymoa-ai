@@ -155,17 +155,20 @@ def test_탐색은_덮어쓰기가_있어도_돈다(tmp_path: Path) -> None:
     assert problems_of(experiment, workspace, minimum_samples=_MINIMUM) == ()
 
 
-def _paid(tmp_path: Path, model: str = "openai/gpt-5.6-luna") -> PaidRun:
+def _paid(
+    tmp_path: Path, models: tuple[str, ...] = ("openai/gpt-5.6-luna", "openai/gpt-6-luna")
+) -> PaidRun:
     pricing = tmp_path / "pricing.yaml"
-    pricing.write_text(
-        "as_of: '2026-09-12'\n"
-        "source_url: https://example.test/pricing\n"
-        "models:\n"
+    entries = "".join(
         f"  {model}:\n"
         "    input_per_million: '1'\n"
         "    cached_input_per_million: '0.1'\n"
         "    output_per_million: '2'\n"
-        "    cache_write_per_million: '1'\n",
+        "    cache_write_per_million: '1'\n"
+        for model in models
+    )
+    pricing.write_text(
+        "as_of: '2026-09-12'\nsource_url: https://example.test/pricing\nmodels:\n" + entries,
         encoding="utf-8",
     )
     return PaidRun(pricing=pricing, ledger=tmp_path / "ledger.jsonl")
@@ -199,7 +202,7 @@ def test_단가_스냅숏이_없으면_막는다(tmp_path: Path) -> None:
 
 
 def test_단가표에_없는_모델은_막는다(tmp_path: Path) -> None:
-    workspace = replace(_workspace(tmp_path), paid=_paid(tmp_path, model="다른/모델"))
+    workspace = replace(_workspace(tmp_path), paid=_paid(tmp_path, models=("다른/모델",)))
     with pytest.raises(NotReadyError, match="단가표에 없는 모델"):
         require_ready(
             _experiment(mode=Mode.RECORD, max_usd="1"), workspace, minimum_samples=_MINIMUM

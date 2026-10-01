@@ -9,7 +9,7 @@ paths:
   reports: docs/reports # 발행한 연구 보고서. lane 마다 쌓이고 exp 브랜치에서 커밋합니다
 
 pricing:
-  snapshot: benchmarks/budget/pricing-snapshot-2026-09-14.yaml # 단가를 새로 확인하면 파일을 더하고 이 줄을 옮깁니다
+  snapshot: benchmarks/budget/pricing-snapshot-2026-10-01.yaml # 단가를 새로 확인하면 파일을 더하고 이 줄을 옮깁니다
 
 experiment:
   minimum_samples: 100 # 판정 기준 n_min 과 보고서 구간 적용의 하한. 검정력을 다시 잡으면 바꿉니다
@@ -25,7 +25,7 @@ claim_judge:
 judge_source: gateway # 판정자가 나가는 길(gateway·codex). codex 면 등급·주장 판정자 둘 다 아래 codex_judge 로 부르고 과금되지 않습니다
 
 codex_judge:
-  model: gpt-5.6-sol # 제품(gpt-5.6-luna)과 같은 모델로 판정하지 않으려고 sol 입니다. 계열은 제품과 같은 OpenAI 라 다른 계열 판정과 일치한 것만 씁니다
+  model: gpt-6-sol # 제품(gpt-6-luna)과 같은 모델로 판정하지 않으려고 sol 입니다. 계열은 제품과 같은 OpenAI 라 다른 계열 판정과 일치한 것만 씁니다
   effort: low # codex 의 추론 강도입니다
   timeout_seconds: 180 # 호출 하나의 상한. codex exec 는 프로세스를 띄워 게이트웨이보다 느립니다
 
@@ -51,8 +51,8 @@ chat:
 
 annotation:
   models: # 앵커 초안을 따로 매기는 두 계열. 판정자와도 계열이 달라야 합니다. 게이트웨이 이름과 단가를 확인한 뒤 돌립니다
-    - openai/gpt-5.1-codex
-    - anthropic/claude-sonnet-4.5
+    - openai/gpt-6-sol
+    - anthropic/claude-sonnet-5.5
   candidates: 40 # 한 번 검증에서 두 모델이 주석할 판정 단위 수. 조건·케이스 순으로 앞에서 고릅니다. 자리마다 등급마다 둘을 확정하지 못하면 늘립니다
   timeout_seconds: 120 # 주석 한 번의 상한. 판정자처럼 전사 전체를 맥락으로 봅니다
 
