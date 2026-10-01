@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 
 from heymoa.application.identifiers.tsid import new_tsid
+from heymoa.infrastructure.policies.loading import load_policies
 
 pytestmark = [pytest.mark.e2e, pytest.mark.pair]
 
@@ -26,6 +27,9 @@ STRANGER = "0K9GVJT2C4B02"
 """워크스페이스 멤버가 아닌 사용자입니다. 서버가 거절해야 합니다."""
 DECISION = "목요일에 배포한다"
 """확정한 결정입니다. 항목 id 순이라 할 일보다 먼저 와서 K1 이 됩니다."""
+
+IMPLEMENTS_LABEL = load_policies().relations.rule("IMPLEMENTS").label
+"""할 일 → 결정 실행 관계의 표시 이름입니다. 승인 관계에는 AI 가 보낸 이름이 그대로 저장됩니다."""
 
 Call = Callable[..., tuple[int, list[str]]]
 Frames = Callable[[str], list[dict[str, Any]]]
@@ -123,6 +127,9 @@ def test_관계_확장_조회가_서버의_승인_관계와_끝점을_돌려줍�
 ) -> None:
     """K1 의 실행인 할 일은 관계 확장 조회로 도구 결과에 들어옵니다.
 
+    관계는 할 일 → 결정(IMPLEMENTS)이라 K1 로 들어오는 관계입니다. 한 단계 확장은 들어오고 나가는
+    관계를 함께 따라가므로 할 일이 들어옵니다.
+
     도구 본문은 프레임이 아니라 다음 모델 입력(`function_call_output`)에 실리므로 가짜 모델이 본
     입력에서 확인합니다.
     """
@@ -131,5 +138,5 @@ def test_관계_확장_조회가_서버의_승인_관계와_끝점을_돌려줍�
 
     assert (
         [frame["event"] for frame in frames][:3],
-        "실행으로 구체화" in output and "배포 체크리스트는 제가 할게요" in output,
+        IMPLEMENTS_LABEL in output and "배포 체크리스트는 제가 할게요" in output,
     ) == (["message_start", "tool_call_start", "tool_call_result"], True)
