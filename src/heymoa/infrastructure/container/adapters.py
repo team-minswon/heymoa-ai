@@ -1,5 +1,7 @@
+import os
 from collections.abc import Mapping
 from functools import lru_cache
+from typing import Any
 
 import httpx
 from langchain_openai import OpenAIEmbeddings
@@ -41,6 +43,7 @@ __all__ = [
     "build_prompts",
     "build_search",
     "build_server_client",
+    "build_sqs_client",
 ]
 
 
@@ -153,3 +156,9 @@ def build_prompts(
 def build_host_of(url: str) -> str:
     """로그에 자격증명을 싣지 않습니다. `@` 뒤만 남깁니다."""
     return url.rsplit("@", 1)[-1]
+
+
+def build_sqs_client() -> Any:
+    import boto3  # 꺼 둔 배포는 싣지 않습니다
+
+    return boto3.client("sqs", region_name=os.environ.get("AWS_REGION") or None)

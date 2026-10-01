@@ -20,7 +20,6 @@ from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
 from heymoa.infrastructure.agent.analysis.agenda import (
     reading_output,
     segmentation_output,
-    strip_labels,
     synthesis_output,
 )
 
@@ -138,8 +137,14 @@ def test_결정_목록은_도입_상한까지입니다() -> None:
         ("PDF 파일을 공유합니다.", "PDF 파일을 공유합니다."),
     ],
 )
-def test_명제_번호만_지우고_다른_글자는_남깁니다(text: str, stripped: str) -> None:
-    assert strip_labels(text) == stripped
+async def test_명제_번호만_지우고_다른_글자는_남깁니다(
+    meeting: MeetingInput, text: str, stripped: str
+) -> None:
+    model = Model({"agendas": [{"start": "P1", "title": text}]})
+
+    drafts = await build(model).segment_agendas(ordered(meeting), Tsid(9))
+
+    assert drafts[0].title == stripped
 
 
 class Nested(BaseCallbackHandler):

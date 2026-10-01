@@ -17,7 +17,7 @@ from heymoa.infrastructure.config.settings import (
     StreamSettings,
 )
 from heymoa.infrastructure.container.config import Settings
-from heymoa.infrastructure.container.lanes import build_judge_client, live_dispatch, live_index
+from heymoa.infrastructure.container.live_lanes import build_judge_client, live_dispatch, live_index
 from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.policies.loading import load_policies
 

@@ -7,7 +7,10 @@ import pytest
 
 from heymoa.application.services.meeting_generation import AgendaRoute
 from heymoa.infrastructure.config.settings import DatabaseSettings, RuntimeSettings
-from heymoa.infrastructure.container.lanes import build_analysis_running, build_meeting_analysis
+from heymoa.infrastructure.container.analysis_lanes import (
+    build_analysis_running,
+    build_meeting_analysis,
+)
 from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.policies.loading import load_policies
 

@@ -3,7 +3,7 @@
 명제는 입력에 실린 순서의 번호로 부릅니다. 경계·해석은 `P1`, 종합은 `D1` 입니다. 스키마는 그 호출의
 입력 번호만 enum 으로 받아 입력에 없는 번호를 낼 길을 막습니다. 출력은 번호를 숫자로만 옮기고, 명제로
 되돌리는 것은 application 이 합니다. enum 필드에 `Field(description=…)` 을 달지 않습니다
-(`meeting_output.py` 와 같은 이유). 세 호출이 같은 번호 규칙을 나눠 써서 한 파일에 둡니다.
+(`outputs/meeting.py` 와 같은 이유). 세 호출이 같은 번호 규칙을 나눠 써서 한 파일에 둡니다.
 """
 
 import re
@@ -28,7 +28,6 @@ __all__ = [
     "render_segmentation",
     "render_synthesis",
     "segmentation_output",
-    "strip_labels",
     "synthesis_output",
 ]
 
@@ -39,7 +38,7 @@ _READING = "P"
 _SYNTHESIS = "D"
 
 
-def strip_labels(text: str) -> str:
+def _strip_labels(text: str) -> str:
     """사용자에게 보이는 글에 새어 나온 명제 번호(`(P1, P2)`·`D3`)를 지웁니다. 근거는 따로 담깁니다."""
     return " ".join(_LABELS.sub("", text).split())
 
@@ -63,7 +62,7 @@ class SegmentationOutput(BaseModel):
     agendas: list[AgendaStartOutput]
 
     def to_drafts(self) -> tuple[AgendaDraft, ...]:
-        return tuple(AgendaDraft(_number(a.start), strip_labels(a.title)) for a in self.agendas)
+        return tuple(AgendaDraft(_number(a.start), _strip_labels(a.title)) for a in self.agendas)
 
 
 class SentenceOutput(BaseModel):
@@ -75,7 +74,7 @@ class SentenceOutput(BaseModel):
 
     def to_draft(self) -> NumberedSentenceDraft:
         numbers = tuple(dict.fromkeys(_number(label) for label in self.proposals))
-        return NumberedSentenceDraft(strip_labels(self.text), numbers)
+        return NumberedSentenceDraft(_strip_labels(self.text), numbers)
 
 
 class ReadingOutput(BaseModel):
@@ -89,7 +88,7 @@ class ReadingOutput(BaseModel):
 
     def to_draft(self) -> AgendaReadingDraft:
         return AgendaReadingDraft(
-            strip_labels(self.title),
+            _strip_labels(self.title),
             tuple(s.to_draft() for s in self.description),
             tuple(s.to_draft() for s in self.conclusions),
             tuple(s.to_draft() for s in self.open_items),
@@ -105,7 +104,7 @@ class SynthesisOutput(BaseModel):
 
     def to_draft(self) -> DecisionSynthesisDraft:
         return DecisionSynthesisDraft(
-            strip_labels(self.headline), tuple(s.to_draft() for s in self.decisions)
+            _strip_labels(self.headline), tuple(s.to_draft() for s in self.decisions)
         )
 
 

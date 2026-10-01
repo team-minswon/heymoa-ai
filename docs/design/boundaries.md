@@ -53,7 +53,7 @@ class DeletedNoteSweepWorker:
 ```
 
 고치는 곳은 서비스 메서드(application), 저장소 메서드(port + 어댑터), 워커(루프와 분류),
-`container/lanes.py` 조립 함수, `container()` 의 `_spawn` 한 줄이다. 루프 자체를 틀로 올리는
+`container/` 의 lane 조립 함수(`lanes.py`·`analysis_lanes.py`·`live_lanes.py`), `container()` 의 `_spawn` 한 줄이다. 루프 자체를 틀로 올리는
 `@periodic` 은 보류했다(주기 작업이 이것 하나라 틀이 코드보다 길다).
 
 ## 새 HTTP 실패 응답을 더할 때

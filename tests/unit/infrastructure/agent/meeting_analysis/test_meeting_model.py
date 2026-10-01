@@ -18,11 +18,14 @@ from heymoa.application.dto.meeting_analysis.result import (
     RelationDrafts,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.policies.meeting_analysis import EvaluationCall, MeetingInputTooLargeError
+from heymoa.application.policies.meeting_analysis import (
+    MeetingAnalysisPolicy,
+    MeetingInputTooLargeError,
+)
 from heymoa.application.services.meeting_references import resolve_label, screen_relations
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
-from heymoa.infrastructure.agent.analysis.meeting_output import EvaluationOutput, RelationOutput
+from heymoa.infrastructure.agent.analysis.outputs.meeting import EvaluationOutput, RelationOutput
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.template import assemble
@@ -89,9 +92,10 @@ def build(model: Model, **updates: Any) -> LangChainMeetingGenerator:
     )
 
 
-def rubric_on() -> EvaluationCall:
-    evaluation = load_policies().meeting_analysis.evaluation
-    return evaluation.model_copy(update={"fixed_rubric": True})
+def rubric_on() -> MeetingAnalysisPolicy:
+    policy = load_policies().meeting_analysis
+    evaluation = policy.evaluation.model_copy(update={"fixed_rubric": True})
+    return policy.model_copy(update={"evaluation": evaluation})
 
 
 EMPTY_GROUPS: dict[str, list[Any]] = {
@@ -394,7 +398,7 @@ async def test_고정_루브릭을_끄면_평가_지시와_입력이_바이트�
 
 
 async def test_고정_루브릭을_켜면_축별_기준을_평가_지시에_싣습니다(meeting: MeetingInput) -> None:
-    evaluation = rubric_on()
+    evaluation = rubric_on().evaluation
     model = Model(EVALUATION)
     await build(model, evaluation=evaluation).generate_region(
         meeting, AnalysisRegion.EVALUATION, Tsid(401)
@@ -405,7 +409,7 @@ async def test_고정_루브릭을_켜면_축별_기준을_평가_지시에_싣�
 
 async def test_고정_루브릭은_실시간_판정의_결정_정의를_함께_싣습니다(meeting: MeetingInput) -> None:
     model = Model(EVALUATION)
-    await build(model, evaluation=rubric_on()).generate_region(
+    await build(model, evaluation=rubric_on().evaluation).generate_region(
         meeting, AnalysisRegion.EVALUATION, Tsid(401)
     )
     holds = load_policies().live.judge.criteria[ProposalKind.DECISION].holds
@@ -414,7 +418,7 @@ async def test_고정_루브릭은_실시간_판정의_결정_정의를_함께_�
 
 async def test_고정_루브릭은_관계_지시에는_붙지_않습니다(meeting: MeetingInput) -> None:
     model = Model(relations())
-    await build(model, evaluation=rubric_on()).generate_region(
+    await build(model, evaluation=rubric_on().evaluation).generate_region(
         meeting, AnalysisRegion.RELATIONS, Tsid(401)
     )
     assert load_policies().meeting_analysis.evaluation.rubric.version not in str(model.messages)
@@ -424,7 +428,7 @@ def test_결정_정의_없이_고정_루브릭을_켜면_조립에서_거절합�
     policies = load_policies()
     with pytest.raises(ValueError, match="결정 정의"):
         LangChainMeetingGenerator(
-            policies.meeting_analysis.model_copy(update={"evaluation": rubric_on()}),
+            rubric_on(),
             Mock(spec=ModelRegistry),
             StaticPrompts(policies.prompt_fallbacks),
         )

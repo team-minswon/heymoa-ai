@@ -5,7 +5,6 @@ from heymoa.application.policies.nodes import Capability, NodeSpec
 
 __all__ = [
     "AgendaSummaryPolicy",
-    "EvaluationCall",
     "EvaluationRubric",
     "MeetingAnalysisPolicy",
     "MeetingRetryPolicy",
@@ -58,8 +57,7 @@ class EvaluationRubric(BaseModel):
 class EvaluationCall(MeetingCall):
     rubric: EvaluationRubric
     fixed_rubric: bool = False
-    """켜면 루브릭을 지시에 붙이고 scope·criteria 를 코드가 채웁니다. 끄면 모델이 기준을 서술하는 예전 평가입니다.
-    루브릭 평가의 품질을 재기 전까지 끕니다."""
+    """켜면 루브릭을 지시에 붙이고 scope·criteria 를 코드가 채웁니다. 끄면 모델이 기준을 서술하는 예전 평가입니다."""
 
 
 class MeetingRetryPolicy(BaseModel):

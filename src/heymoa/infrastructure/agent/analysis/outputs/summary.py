@@ -3,7 +3,7 @@
 명제는 종류 라벨(`D1`), 관계는 클러스터 표 안의 번호(`R1` 의 1), 클러스터는 순번으로 가리킵니다.
 개수·길이 상한은 정책(`SummaryLimits`)이 정하므로 스키마는 정책값으로 만듭니다 — 상한을 코드에
 박으면 eval 로 조일 때 배포해야 합니다. enum 필드에 `Field(description=…)` 을 달지 않습니다
-(`meeting_output.py` 와 같은 이유).
+(`meeting.py` 와 같은 이유).
 """
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, create_model
@@ -15,6 +15,7 @@ from heymoa.application.dto.meeting_analysis.summary import (
     SummaryDrafts,
 )
 from heymoa.application.policies.meeting_analysis import SummaryLimits
+from heymoa.infrastructure.agent.analysis.outputs.meeting import ProposalLabel
 
 __all__ = ["SummaryOutput", "build_summary_output"]
 
@@ -34,7 +35,7 @@ class SentenceOutput(BaseModel):
 
     model_config = STRICT
     text: StrictStr
-    proposals: list[StrictStr] = Field(description="문장이 말하는 명제의 label. 예: D1·T2·I1")
+    proposals: list[ProposalLabel] = Field(description="문장이 말하는 명제의 label. 예: D1·T2·I1")
     relations: list[StrictInt] = Field(description="문장이 말하는 관계의 number. 없으면 빈 목록")
 
 

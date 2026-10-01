@@ -32,7 +32,7 @@ async def test_느린_회의가_끝나기_전에_tick_이_돌아옵니다() -> N
     service = _service(classifier=classifier)
 
     with anyio.fail_after(5):
-        async with service.serving():
+        async with service.open_slots():
             report = await service.tick()
             classifier.release.set()
 
@@ -44,7 +44,7 @@ async def test_처리_중인_회의는_다음_tick_이_다시_띄우지_않습�
     service = _service(classifier=classifier)
 
     with anyio.fail_after(5):
-        async with service.serving():
+        async with service.open_slots():
             await service.tick()
             await anyio.wait_all_tasks_blocked()
             await service.tick()
@@ -59,7 +59,7 @@ async def test_끝난_회의의_보고는_다음_tick_이_돌려줍니다() -> N
     service = _service(classifier=classifier)
 
     with anyio.fail_after(5):
-        async with service.serving():
+        async with service.open_slots():
             await service.tick()
             classifier.release.set()
             await anyio.wait_all_tasks_blocked()
@@ -73,7 +73,7 @@ async def test_안에서_새어_나온_취소는_자리를_닫지_않습니다()
     service = _service(classifier=_ScriptedClassifier([asyncio.CancelledError()]))
 
     with anyio.fail_after(5):
-        async with service.serving():
+        async with service.open_slots():
             await service.tick()
             await anyio.wait_all_tasks_blocked()
             report = await service.tick()
@@ -98,7 +98,7 @@ async def _stop_while(service: LiveDispatchService, blocked: anyio.Event) -> Non
     """cycle 이 `blocked` 에 선 동안 워커를 멈춥니다(배포 종료)."""
     with anyio.fail_after(5):
         with anyio.CancelScope() as worker:
-            async with service.serving():
+            async with service.open_slots():
                 await service.tick()
                 await blocked.wait()
                 worker.cancel()

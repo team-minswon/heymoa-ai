@@ -15,7 +15,7 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import SummaryLimits
 from heymoa.application.services.meeting_clusters import build_clusters
 from heymoa.application.services.meeting_relation_graph import build_relation_graph
-from heymoa.infrastructure.agent.analysis.summary_output import build_summary_output
+from heymoa.infrastructure.agent.analysis.outputs.summary import build_summary_output
 from heymoa.infrastructure.rendering.meeting_summary import summary_content
 
 meeting = cluster_meeting

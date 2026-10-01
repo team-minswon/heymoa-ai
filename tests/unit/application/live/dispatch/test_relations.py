@@ -95,7 +95,7 @@ async def test_분류_시도는_관계_판정을_기다리지_않고_닫힙니�
     repository, judge, runs = FakeLiveProgressRepository(), _GatedJudge(), _applying()
     relations = _relations(repository, judge, runs)
 
-    async with relations.serving():
+    async with relations.open_slots():
         with anyio.fail_after(2):
             report = await _service(runs=runs, repository=repository, relations=relations).tick()
         judge.release.set()
@@ -108,7 +108,7 @@ async def test_같은_회의의_흐름이_돌고_있으면_겹쳐_돌리지_않�
     judge = _GatedJudge()
     relations = _relations(FakeLiveProgressRepository(), judge, _ScriptedRuns())
 
-    async with relations.serving():
+    async with relations.open_slots():
         await relations.start_relations(_with_arrivals(), ())
         await _until(lambda: judge.asked == 1)
         await relations.start_relations(_with_arrivals(), ())
@@ -128,7 +128,7 @@ async def test_도는_동안_온_닫힘은_다음_실행에서_끝점_반응을_
     relations = _relations(FakeLiveProgressRepository(), judge, _ScriptedRuns(), ledger)
     retract = Change(1, Operation.RETRACT, decision, None, None, ())
 
-    async with relations.serving():
+    async with relations.open_slots():
         await relations.start_relations(_with_arrivals(), ())
         await _until(lambda: judge.asked == 1)
         await relations.start_relations(_with_arrivals(), (retract,))
@@ -151,7 +151,7 @@ async def test_관계_판정이_실패해도_분류_시도는_처리로_닫힙�
     repository, runs = FakeLiveProgressRepository(), _applying()
     relations = _relations(repository, _BrokenJudge(), runs)
 
-    async with relations.serving():
+    async with relations.open_slots():
         report = await _service(runs=runs, repository=repository, relations=relations).tick()
 
     assert report.notes[0].attempt_status is AttemptStatus.PROCESSED

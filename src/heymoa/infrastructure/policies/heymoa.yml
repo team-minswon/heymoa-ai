@@ -65,7 +65,7 @@ live:
   # 마감은 호출에만 겁니다. 지연 목표(p95 15초)는 지표이고 여기 값이 아닙니다.
   model_timeout_seconds: 60.0
   judge_timeout_seconds: 10.0
-  # 열린 시도를 죽은 태스크의 것으로 보는 나이입니다. 분류·판정 마감의 합(70초)에 서버 왕복을 더해도 남게 둡니다.
+  # 열린 시도를 죽은 태스크의 것으로 보는 나이입니다. 분류·판정 마감의 합(`model_timeout_seconds` + `judge_timeout_seconds`)에 서버 왕복을 더해도 남게 둡니다.
   attempt_stale_seconds: 180.0
   # 관계 흐름은 분류 cycle 밖에서 돕니다(APP-775). 판정 상한은 도착 하나의 호출에 겁니다.
   relation_timeout_seconds: 30.0

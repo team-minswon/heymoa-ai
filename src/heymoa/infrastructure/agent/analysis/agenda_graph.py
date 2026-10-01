@@ -36,8 +36,8 @@ from heymoa.application.policies.meeting_analysis import AgendaSummaryPolicy
 from heymoa.application.services.meeting_agenda_readings import (
     AgendaReading,
     LeadSynthesis,
+    build_fallback_reading,
     build_reading_input,
-    fallback_reading,
     to_lead_synthesis,
     to_reading,
     to_unit_failure,
@@ -213,7 +213,7 @@ def _read_node(generator: AgendaSummaryGenerator, seconds: float) -> Any:
 
         reading, failure = await _attempt(read, seconds)
         if reading is None:
-            reading = fallback_reading(inputs, unit)
+            reading = build_fallback_reading(inputs, unit)
         return {"readings": [(task["unit"], reading, failure)]}
 
     return node
