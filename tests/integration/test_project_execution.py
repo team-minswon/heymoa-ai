@@ -14,6 +14,7 @@ from itertools import count
 from typing import Any
 
 import anyio
+import httpx
 import pytest
 
 from heymoa.application.dto.project_analysis.job import ProjectAnalysisJob, ProjectFailure
@@ -29,6 +30,7 @@ from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.project_execution import ProjectExecution
 from heymoa.infrastructure.persistence.project_analysis import PgProjectRuns
 from heymoa.infrastructure.persistence.project_archive import input_version
+from heymoa.infrastructure.server.project_notifier import HttpProjectResultNotifier
 from tests.factories.policies import RUN_LEASE
 from tests.integration import test_project_analysis_runs as storage
 
@@ -367,3 +369,32 @@ async def test_관측_실패가_종결_보관과_재전달을_깨지_않습니�
     assert await service.execute_queued(job.request, REQUESTED_AT) is True
 
     assert generation.calls == 1 and len(notifier.runs) == 2
+
+
+def _server_answering(status: int) -> httpx.AsyncClient:
+    return httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(status)))
+
+
+@pytest.mark.parametrize("status", [400, 404, 409])
+async def test_다시_보내도_같은_거절이면_종결로_두고_메시지를_닫습니다(
+    factory: Any, job: ProjectAnalysisJob, status: int
+) -> None:
+    generation = Generation()
+    async with _server_answering(status) as client:
+        service = build(factory, generation, HttpProjectResultNotifier(client))  # type: ignore[arg-type]
+
+        assert await service.execute_queued(job.request, REQUESTED_AT) is True
+        assert await service.execute_queued(job.request, REQUESTED_AT) is True
+
+    run = await PgProjectRuns(factory).accept(job)
+    assert (run.status, generation.calls) == (ProjectRunStatus.TERMINAL, 1)
+
+
+@pytest.mark.parametrize("status", [401, 403, 500])
+async def test_거절이_아닌_실패는_예외로_올려_메시지를_남깁니다(
+    factory: Any, job: ProjectAnalysisJob, status: int
+) -> None:
+    async with _server_answering(status) as client:
+        service = build(factory, Generation(), HttpProjectResultNotifier(client))  # type: ignore[arg-type]
+        with pytest.raises(httpx.HTTPStatusError):
+            await service.execute_queued(job.request, REQUESTED_AT)
