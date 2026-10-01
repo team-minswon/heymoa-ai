@@ -49,6 +49,12 @@ class Finding(BaseModel):
     )
     when: str = Field(description="발언 시각이나 날짜입니다. 예: 10:12. 모르면 빈 문자열.")
     previous: str = Field(description="번복된 것이면 바뀌기 전 값입니다. 아니면 빈 문자열.")
+    chain: str = Field(
+        description=(
+            "이 사실에 닿은 경로 한 줄입니다. 무엇을 찾고 무엇을 열어 확인했는지입니다. "
+            "예: D3 2판 → 41:20 발언으로 확인. 바로 확인했으면 빈 문자열."
+        )
+    )
 
 
 class Report(BaseModel):
@@ -140,7 +146,10 @@ def _finding(item: object, references: ChatReferences) -> Finding | None:
 
 
 def render_report(label: str, report: ParsedReport) -> str:
-    """오케스트레이터가 읽는 발견입니다. 발견 하나가 한 줄이고, 근거 번호를 답에 옮겨 쓸 표식 모양으로 답니다."""
+    """오케스트레이터가 읽는 발견입니다. 발견 하나가 한 줄이고, 근거 번호를 답에 옮겨 쓸 표식 모양으로 답니다.
+
+    결론에 닿은 경로(`chain`)를 줄 끝에 달아, 오케스트레이터가 어떻게 확인했는지를 답의 근거 설명에 씁니다.
+    """
     lines = [f"# {label} 결과"]
     if report.searched:
         lines.append(f"찾아본 범위: {report.searched}")
@@ -157,5 +166,6 @@ def _line(finding: Finding) -> str:
     where = " · ".join(part for part in (finding.meeting, finding.when) if part)
     tail = f" ({where})" if where else ""
     before = f" · 이전 값: {finding.previous}" if finding.previous else ""
+    path = f" · 경로: {finding.chain}" if finding.chain.strip() else ""
     head = f"{_CERTAINTY[finding.certainty]}·{_TARGETS[finding.target]}"
-    return f"- [{head}] {finding.fact}{marks}{tail}{before}"
+    return f"- [{head}] {finding.fact}{marks}{tail}{before}{path}"

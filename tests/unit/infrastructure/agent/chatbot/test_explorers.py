@@ -80,6 +80,7 @@ def _report(
         "meeting": "N1 출시 회의",
         "when": "1:00",
         "previous": "",
+        "chain": "",
     } | fields
     args = {
         "findings": [finding],

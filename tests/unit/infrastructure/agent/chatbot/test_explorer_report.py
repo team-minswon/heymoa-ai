@@ -28,6 +28,7 @@ def _finding(**fields: Any) -> dict[str, Any]:
         "meeting": "N1 출시 회의",
         "when": "41:20",
         "previous": "11월 3일",
+        "chain": "",
     } | fields
 
 
@@ -106,3 +107,20 @@ def test_객체가_아닌_항목은_그_항목만_버린다() -> None:
     parsed = _parse("제출은 11월 17일", _finding())  # type: ignore[arg-type]
 
     assert (len(parsed.findings), parsed.dropped) == (1, 1)
+
+
+def test_발견_줄에_결론에_닿은_경로를_단다() -> None:
+    """오케스트레이터가 「어떻게 확인했나」를 답의 근거 설명에 옮길 수 있게 합니다."""
+    text = render_report("회의 탐색", _parse(_finding(chain="D3 2판 → 41:20 발언으로 확인")))
+
+    assert "· 경로: D3 2판 → 41:20 발언으로 확인" in text
+
+
+def test_경로가_비면_경로를_달지_않는다() -> None:
+    assert "경로" not in render_report("회의 탐색", _parse(_finding()))
+
+
+def test_보고_도구의_발견에는_경로_칸이_있다() -> None:
+    finding = report_tool()["function"]["parameters"]["properties"]["findings"]["items"]
+
+    assert "chain" in finding["required"]

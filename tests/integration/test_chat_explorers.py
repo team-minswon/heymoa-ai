@@ -94,6 +94,7 @@ def _delegating_model() -> ScriptedChatModel:
         "meeting": "N1 스프린트 회의",
         "when": "2:00",
         "previous": "",
+        "chain": "",
     }
     report = ToolCall(
         name="report_findings",
