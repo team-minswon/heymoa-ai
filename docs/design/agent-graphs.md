@@ -162,12 +162,13 @@ stateDiagram-v2
 `interrupt`가 provider 서브그래프 안에서 났는데도 최상위 snapshot에 보인다. 그래서
 `session.py`가 서브그래프 구조를 몰라도 승인을 집어낸다.
 
-`GraphEvents`도 **노드 이름을 모른다.** 조립 루트(`builder.py`)가 역할별 노드 이름 집합(`answers`·`narrates`)을 넘긴다.
+`GraphEvents`도 **노드 이름을 모른다.** 조립 루트(`builder.py`)가 역할별 노드 이름 집합(`answers`·`narrates`·`holds`)을 넘긴다.
 
 | 역할 | 노드 | 처리 |
 |---|---|---|
 | `answers` | `orchestrate` | 청크를 즉시 `TextDelta`로 흘린다. 인용 표식은 걷는다(아래) |
 | `narrates` | provider `model` | **버퍼링**했다가 도구 호출이 확정될 때만 흘린다 |
+| `holds` | 고쳐 쓰기를 켠 `orchestrate` | 청크를 버리고 노드가 끝낸 답을 표식 걷어 한 번에 흘린다(아래). 이때 `answers` 는 비운다 |
 
 provider의 마지막 답은 오케스트레이터가 다시 쓰므로, 그냥 흘리면 같은 말이 두 번 나간다.
 
@@ -183,6 +184,18 @@ provider의 마지막 답은 오케스트레이터가 다시 쓰므로, 그냥 �
 | 계측 | 그림자 관문(`chat_citations.check_citations`)의 `claims`·`uncited_claims`·`unknown_marks`, trace 점수 `uncited_ratio`. 막지 않는다 |
 
 규칙은 `citation_marks.py` 가 갖는다. 표식 모양은 코드 블록 안에서도 걷는다 — 붙여 넣은 글의 `[N3]` 이 사라지는 것은 받아들인 손실이다.
+
+### 고쳐 쓰기
+
+`profiles.chat.repair.enabled` 를 켜면 오케스트레이터 노드가 도구를 안 부른 답에 관문을 돌려, 코드로
+확정되는 실패(번호표에 없는 번호, `max_uncited_ratio` 를 주면 표식 없는 줄의 비율)면 같은 접두사 뒤에 처음 답과
+`chat/repair` 안내를 붙여 **한 번** 더 부른다(`orchestrator/repair.py`). 고친 답도 실패면 그대로 내고,
+시간 상한을 넘거나 호출이 실패하거나 고친 답이 도구를 부르면 처음 답을 낸다. 상태에는 낸 답 하나만 남는다.
+
+토큰 계약(`token`)은 덧붙이기만 되고 교체 이벤트가 없어 흘린 답을 바꿀 수 없다. 그래서 켜면 스트림이
+답을 `holds` 로 받아 노드가 끝날 때 흘리고, 첫 글자가 답 전체만큼 늦는 것이 켜는 값이다. 배포는 끄고 실험이
+`chat.profiles.chat.repair.enabled: true` 로 켠다. 계측은 `repairs`·`repairs_passed`·`repair_ms`·
+`repair_prefill_tokens`·`repair_output_tokens`, trace 점수 `repairs`·`repairs_passed`·`repair_seconds` 이다.
 
 ## profile이 그래프를 고른다
 
