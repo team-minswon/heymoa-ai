@@ -172,13 +172,15 @@ AI 에 남는 실시간 상태는 노트당 `live_context_progress` 셋(워터�
 `live_context_attempts` 하나다. 워터마크는 처리했거나 대기 칸으로 넘긴 마지막 sequence 다.
 
 관계의 도착은 스냅숏의 열린 명제 중 관계 판정을 아직 안 받은 것이다(먼저 생긴 것부터 cycle 당
-`relations.yml` 의 `max_arrivals`). 관계 이력(서버)에는 간선이 선 명제만 남으므로, 관계 없음으로
+`relations.yml` 의 `max_arrivals`). 관계 이력에는 간선이 선 명제만 남으므로, 관계 없음으로
 끝난 명제까지 `live_context_progress.relation_judged` 에 적어 다시 묻지 않는다. 직전 배치의 경계로
 가르지 않아 재처리로 늦게 선 명제도 빠지지 않는다. 관계 흐름이 도착을 모을 때 읽는다.
 
-관계 이력은 이어 받는 자리가 서버 계약에 없어, 이력 어댑터(`HttpRelationLedger`)가 회의별로 기억한다(최근
-256 회의). 처음 한 번 받고 덧붙이기에 성공하면 그 응답(덧붙인 뒤의 전체)으로 갱신하며, 덧붙이기를 시작하면
-기억을 버려 충돌·결과 불명 뒤에는 전체를 다시 받는다. 기억이 낡아도 덧붙이기가 읽은 길이로 막힌다.
+관계 이력은 heymoa-ai DB 의 작업 원장 `relation_events`(회의·순번이 키)에 쓰고, 최종 관계는 회의 뒤 분석의
+RELATIONS 본문으로 서버에 간다([ADR](../decisions/2026-10-01-relation-ledger-in-ai-db.md)). 덧붙이기는 회의별
+트랜잭션 잠금 안에서 길이를 세어 읽은 길이와 다르면 충돌로 거절한다. 원장은 `RELATION_LEDGER`(env)로
+서버 관계 사건 API(`HttpRelationLedger`)로 바꿔 끼울 수 있다. 그쪽은 이어 받는 자리가 없어 회의별 이력을
+기억하고(최근 256 회의), 덧붙이기를 시작하면 기억을 버려 충돌·결과 불명 뒤에는 전체를 다시 받는다.
 
 도착의 후보는 같은 cycle 의 도착·안건 전부에 검색 몫 `retrieval_candidates` 개를 더한 것이다. 검색 몫은
 분류 선별과 같은 색인(`ShortlistIndex.measure_related`)·같은 RRF 가중치(`live.yml` 의 `retrieval`)로
@@ -231,7 +233,8 @@ lane 이 서는 자리: 인증 → `BLOCKED_AUTH`(재기동으로만 해제), �
 | `relation_timeout_seconds` · `relation_ledger_seconds` | 관계 판정 호출 하나의 상한 · 도착 모으기와 반영 한 단계의 상한 | 30 / 10 |
 | `relation_max_concurrency` · `relation_poll_seconds` · `relation_notes_per_tick` | 흐름 하나의 동시 판정 · 폴링 주기 · 폴링 한 번이 띄우는 흐름 수 | 4 / 5 / 8 |
 | `judge_enabled` | Jev 필터와 Jev 관계 판정. 회의 본문이 판정 제공자로 나간다(2026-09-29 결정). 짝 검사는 가짜 모델에 decisions 가 없어 끈다 | 켬 |
-| `LIVE_RELATIONS_ENABLED`(env) | 관계 흐름. 서버 관계 이력 API(APP-737) 배포 전이라 끈다. 꺼지면 흐름을 세우지 않는다. 켜면 게이트가 `gate_with_relations` 로 바뀐다 | 꺼짐 |
+| `LIVE_RELATIONS_ENABLED`(env) | 관계 흐름. 이력은 `RELATION_LEDGER` 의 원장에 쓰므로 서버 관계 사건 API(APP-737) 배포를 기다리지 않는다. 꺼지면 흐름을 세우지 않는다. 켜면 게이트가 `gate_with_relations` 로 바뀐다 | 꺼짐 |
+| `RELATION_LEDGER`(env) | 관계 이력을 쓰는 자리. `database` 는 heymoa-ai DB 작업 원장, `server` 는 서버 관계 사건 API | `database` |
 
 처리 지연 목표는 p95 15 초이고 지표이지 마감이 아니다. 15 초를 넘긴 배치는 느린 것이지 잃는 것이 아니며 손실 목표는 0 이다. 배치 대기를 더한 체감 지연(`heymoa.live_context.stage.duration` 의 stage `perceived`)의 목표는 p95 30 초다([ADR](../decisions/2026-09-28-live-stream-consumption.md)).
 

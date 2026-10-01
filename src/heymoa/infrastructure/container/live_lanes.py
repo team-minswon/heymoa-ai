@@ -3,12 +3,16 @@
 from urllib.parse import urlsplit
 
 import httpx
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.judge import PropositionJudge
 from heymoa.application.interfaces.proposal_index import ShortlistIndex
-from heymoa.application.interfaces.relations import RelationArrivals, RelationJudge
+from heymoa.application.interfaces.relations import (
+    RelationArrivals,
+    RelationJudge,
+    RelationLedger,
+)
 from heymoa.application.services.live_dispatch import LiveDispatchService
 from heymoa.application.services.live_dispatch.indexing import LiveIndexService
 from heymoa.application.services.relations.flow import LiveRelationService
@@ -17,6 +21,7 @@ from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.live.relations.graph import LangGraphRelationFlow
 from heymoa.infrastructure.agent.live.relations.jev_judge import JevRelationJudge
 from heymoa.infrastructure.agent.live.relations.judge import LiveRelationJudge
+from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.llm.decisions import JevDecisions
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -27,6 +32,7 @@ from heymoa.infrastructure.observability.live_relations import LiveRelationObser
 from heymoa.infrastructure.persistence.deleted_notes import PgDeletedNotes
 from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.live import PgLiveProgressRepository
+from heymoa.infrastructure.persistence.live.relation_ledger import PgRelationLedger
 from heymoa.infrastructure.persistence.search import (
     Embeddings,
     PgProposalIndex,
@@ -75,7 +81,8 @@ def live_dispatch(
         embeddings,
         policies.indexing.revival_batches,
     )
-    stage = _relations(settings, policies, server, progress, index, models, judge)
+    ledger = _relation_ledger(settings.runtime, server, session_factory)
+    stage = _relations(settings, policies, ledger, progress, index, models, judge)
     relations = (
         None
         if stage is None
@@ -173,10 +180,21 @@ def _judge(policies: Policies, client: httpx.AsyncClient | None) -> PropositionJ
     )
 
 
+def _relation_ledger(
+    runtime: RuntimeSettings,
+    server: httpx.AsyncClient,
+    session_factory: async_sessionmaker[AsyncSession],
+) -> RelationLedger:
+    """`server` 는 heymoa-server 가 실시간 관계를 보여 줘야 할 때 고릅니다."""
+    if runtime.relation_ledger == "server":
+        return HttpRelationLedger(server)
+    return PgRelationLedger(session_factory)
+
+
 def _relations(
     settings: Settings,
     policies: Policies,
-    server: httpx.AsyncClient,
+    ledger: RelationLedger,
     arrivals: RelationArrivals,
     index: ShortlistIndex,
     models: ModelRegistry,
@@ -199,7 +217,7 @@ def _relations(
             policies.relations,
         )
     return RelationStage(
-        HttpRelationLedger(server),
+        ledger,
         arrivals,
         relation_judge,
         policies.relations,
