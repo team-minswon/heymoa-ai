@@ -26,7 +26,8 @@ SETTINGS = Settings(
         SERVER_BASE_URL="http://server:8080",
         INTERNAL_API_TOKEN="t",  # noqa: S106 — 통합 검사용 더미입니다
     ),
-    runtime=RuntimeSettings(),
+    # 분류 cycle 의 discovery 만 봅니다. 관계 흐름은 판정 모델을 세워야 해서 끕니다.
+    runtime=RuntimeSettings(LIVE_RELATIONS_ENABLED=False),
     observability=ObservabilitySettings(),
     stream=StreamSettings(),
 )

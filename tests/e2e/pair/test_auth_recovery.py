@@ -39,7 +39,8 @@ def _restart(**env: str) -> None:
     )
 
 
-def _wait(read: Callable[[], str], expected: str, *, seconds: int = 40) -> str:
+def _wait(read: Callable[[], str], expected: str, *, seconds: int = 90) -> str:
+    """관계를 켠 게이트(시간 상한 30초)에서는 발화 뒤 배치까지 40초 남짓 걸려, 게이트보다 넉넉히 기다립니다."""
     deadline = time.monotonic() + seconds
     seen = ""
     while time.monotonic() < deadline:

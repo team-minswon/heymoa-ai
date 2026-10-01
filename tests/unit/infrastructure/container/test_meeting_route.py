@@ -35,8 +35,8 @@ def _route(runtime: RuntimeSettings) -> AgendaRoute | None:
     return route
 
 
-def test_스위치를_안_켠_배포는_현행_요약_경로입니다() -> None:
-    assert _route(RuntimeSettings()) is None
+def test_스위치를_끈_배포는_현행_요약_경로입니다() -> None:
+    assert _route(RuntimeSettings(MEETING_AGENDA_SUMMARY_ENABLED=False)) is None
 
 
 @pytest.mark.parametrize("relations", [True, False])
