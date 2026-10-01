@@ -43,6 +43,7 @@ from heymoa.infrastructure.server.knowledge_graph import HttpKnowledgeGraph
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
+from heymoa.infrastructure.tools.note_passages import LexicalNotePassages
 
 __all__ = ["LangGraphAgentRunner", "build_chat_runner"]
 
@@ -189,6 +190,7 @@ def build_chat_runner(
                 TraversalObserver(),
             ),
             external_writes=external_writes,
+            passages=LexicalNotePassages(),
         ),
         TurnScopedContexts(HttpContextSource(server, token, policies.server_reads)),
         checkpointer,

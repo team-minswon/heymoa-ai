@@ -82,7 +82,15 @@ class RenderingLimits(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     note_chars: int = Field(gt=0)
-    """노트 하나를 통째로 읽을 때의 상한입니다. 전사 전문이 와서 다른 도구보다 넉넉합니다."""
+    """노트 하나를 통째로 읽을 때의 상한입니다. 전사 전문이 와서 다른 도구보다 넉넉합니다.
+    넘는 회의록은 앞부분을 자르지 않고 요약만 싣고, 전사는 `notes_read` 의 질의로 찾아 읽습니다."""
+
+    passage_hits: int = Field(gt=0)
+    """긴 회의록을 질의로 찾을 때 고르는 줄 수입니다. 같은 대상에 대한 말이 여러 번 나와도
+    다 실릴 만큼 잡습니다 — 하나만 실리면 번복된 옛 값을 지금 값으로 답합니다."""
+
+    passage_context_lines: int = Field(ge=0)
+    """찾은 줄 앞뒤로 같이 싣는 줄 수입니다. 「그걸로 하죠」 같은 맞장구가 무엇을 받는지 보이게 합니다."""
 
     summary_chars: int = Field(gt=0)
     """요약 세 절을 합친 덩어리의 상한입니다. 요약이 전사를 밀어내지 못하게 잡습니다."""

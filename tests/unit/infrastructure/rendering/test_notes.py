@@ -116,7 +116,7 @@ async def tool_message(note: NoteSnapshot) -> ToolMessage:
         "args": {"note": context.references.notes.label_of(note.note_id), "runtime": runtime},
     }
     deps = tool_deps()
-    message = await build_notes_read(deps, LIMIT).ainvoke(call)
+    message = await build_notes_read(deps, RENDERING).ainvoke(call)
     assert isinstance(message, ToolMessage)
     return message
 

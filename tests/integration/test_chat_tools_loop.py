@@ -319,7 +319,7 @@ async def test_긴_전사를_읽어도_프롬프트가_무한히_안_커진다(s
         if type(m).__name__ == "ToolMessage"
     )
     assert len(tool_output) < RENDERING.note_chars + 500
-    assert "앞부분만" in tool_output
+    assert "query" in tool_output
 
 
 CITED = "결제 모듈 리팩터링은 다음 스프린트에 들어갑니다 [N1]."

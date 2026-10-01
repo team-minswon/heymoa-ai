@@ -11,6 +11,7 @@ from heymoa.infrastructure.config.settings import DatabaseSettings
 from heymoa.infrastructure.external.http import Transport
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.tools.catalog import ToolDeps
+from heymoa.infrastructure.tools.note_passages import LexicalNotePassages
 
 __all__ = [
     "MAX_CONTEXT_SEGMENTS",
@@ -26,6 +27,8 @@ LIMITS = {
     "orchestrator_steps": 6,
     "rendering": {
         "note_chars": 8000,
+        "passage_hits": 6,
+        "passage_context_lines": 2,
         "summary_chars": 4000,
         "tool_result_chars": 4000,
         "search_hits": 10,
@@ -97,6 +100,7 @@ def tool_deps(**fields: Any) -> ToolDeps:
             "knowledge": None,
             "graph": None,
             "external_writes": False,
+            "passages": LexicalNotePassages(),
             **fields,
         }
     )

@@ -14,7 +14,9 @@ limits:
     max_chars: 24000     # 이력만의 예산. 전사 블록에는 아직 상한이 없다
   orchestrator_steps: 50 # 갈래를 몇 번 갔다 오나. provider의 max_steps와 다르다
   rendering:
-    note_chars: 8000       # 노트 하나를 통째로 읽을 때. 전사 전문이 와서 넉넉하다
+    note_chars: 8000       # 노트 하나를 통째로 읽을 때. 넘으면 요약만 싣고 전사는 notes_read 의 query 로 찾는다
+    passage_hits: 6        # 긴 회의록을 query 로 찾을 때 고르는 줄 수. 번복이 둘 다 실릴 만큼
+    passage_context_lines: 2 # 찾은 줄 앞뒤로 같이 싣는 줄 수. 결과 합은 tool_result_chars 안
     summary_chars: 4000    # 요약 세 절의 합. 요약이 전사를 밀어내지 못하게 잡는다
     tool_result_chars: 4000 # 도구 결과 하나. checkpoint 에 남아 이후 턴에 계속 실린다
     search_hits: 10        # 전사 검색이 한 번에 돌려주는 조각 수

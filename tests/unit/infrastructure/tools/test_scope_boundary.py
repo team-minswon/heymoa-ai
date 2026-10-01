@@ -86,7 +86,7 @@ def _runtime(ctx: AgentContext) -> ToolRuntime[AgentContext]:
 
 async def _read(ctx: AgentContext, note_id: str) -> str:
     deps = tool_deps(search=_Search())
-    tool = build_notes_read(deps, RENDERING.summary_chars)
+    tool = build_notes_read(deps, RENDERING)
     runtime = _runtime(ctx)
     # 모델은 번호로 부릅니다. 목록에 실렸을 때 받는 번호를 여기서 미리 줍니다.
     label = ctx.references.notes.label_of(note_id)
@@ -243,7 +243,7 @@ async def test_목록에_없는_번호는_서버에_묻지_않고_거절한다()
     """번호표 밖의 번호는 모델의 실수입니다. 어디서 고를지를 알리고 끝냅니다."""
     ctx = _context(note_ids=(IN_SCOPE,))
     deps = tool_deps(search=_Search())
-    tool = build_notes_read(deps, RENDERING.summary_chars)
+    tool = build_notes_read(deps, RENDERING)
 
     text = str(await tool.ainvoke({"note": "N9", "runtime": _runtime(ctx)}))
 

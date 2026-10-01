@@ -10,6 +10,7 @@ from heymoa.application.dto.notes import (
     MeetingStatus,
     NoteBrief,
     NoteSnapshot,
+    Passage,
     SpokenLine,
     WorkspaceNotes,
 )
@@ -19,15 +20,21 @@ __all__ = [
     "EMPTY_INDEX",
     "INDEX_UNAVAILABLE",
     "NOTE_UNAVAILABLE",
+    "NO_PASSAGES",
     "NO_PROJECT",
     "NO_SUMMARY",
+    "PASSAGES_FOUND",
     "SCOPED_INDEX_NOTE",
     "SUMMARY_PENDING",
     "TRANSCRIPT_OMITTED",
     "NO_TRANSCRIPT",
     "SUMMARY_CLIPPED",
+    "fits_note",
     "fits_whole",
     "note",
+    "note_outline",
+    "note_passages",
+    "transcript_withheld",
     "index",
     "project_label",
     "scoped",
@@ -38,14 +45,16 @@ NO_TRANSCRIPT = "(전사가 아직 없습니다)"
 TRANSCRIPT_HEADER = "## 전사"
 NO_SUMMARY = "이 회의는 아직 진행 중이라 요약이 없습니다."
 SUMMARY_PENDING = "이 회의는 끝났지만 요약이 아직 없습니다."
-TRANSCRIPT_OMITTED = "(전사가 길어 싣지 않았습니다. 발언 내용은 전사 검색으로 찾습니다)"
+TRANSCRIPT_OMITTED = (
+    "(전사가 길어 싣지 않았습니다. 발언은 notes_read 에 query 를 주어 이 회의 안에서 찾습니다)"
+)
 EMPTY_INDEX = "# 워크스페이스 노트 목록\n\n(아직 노트가 없습니다)"
 INDEX_UNAVAILABLE = "# 워크스페이스 노트 목록\n\n(지금은 목록을 읽지 못했습니다. 목록에 있어야 할 회의록은 확인하지 못한 것으로 답합니다)"
 NOTE_UNAVAILABLE = "(지금은 이 회의록을 읽지 못했습니다)"
 NO_PROJECT = "(프로젝트 없음)"
 SCOPED_INDEX_NOTE = (
     "(색인입니다. 요약은 첫머리만 실었고 전사는 싣지 않았습니다. "
-    "요약 전문과 발언은 notes_read 로 읽거나 전사 검색으로 찾습니다)"
+    "요약 전문은 notes_read 로 읽고, 발언은 notes_read 에 query 를 주어 그 회의 안에서 찾습니다)"
 )
 LEAD_LINES = 2
 """색인에 싣는 요약 첫머리의 줄 수입니다. 글자 상한은 정책(`index_summary_chars`)이 갖습니다."""
@@ -56,11 +65,46 @@ MIN_CLIPPED_TAIL = 100
 SUMMARY_CLIPPED = "\n\n(요약은 여기까지가 전부입니다)"
 """다시 읽어도 같은 텍스트가 오니 재시도를 유도하지 않습니다."""
 
+LATER_WINS = "같은 것에 대한 말이 여러 번이면 나중 것이 지금 기준입니다."
+TRANSCRIPT_WITHHELD = (
+    "전사가 {chars}자라 싣지 않았습니다. 찾을 내용을 query 로 주면 그 회의 안에서 찾아 "
+    "시간순으로 돌려줍니다. " + LATER_WINS
+)
+PASSAGES_FOUND = "질의에 맞는 대목과 그 앞뒤만 시간순으로 실었습니다. " + LATER_WINS
+NO_PASSAGES = "이 회의 전사에서 질의에 맞는 대목을 찾지 못했습니다. 다른 낱말로 한 번 더 찾거나, 없다고 답합니다."
+PASSAGES_HEADER = "## 전사에서 찾은 대목 (시간순)"
+PASSAGE_GAP = "…"
+"""떨어진 대목 사이에 두는 줄입니다. 사이에 실리지 않은 발언이 있다는 표시입니다."""
+
 
 def note(snapshot: NoteSnapshot, summary_chars: int) -> str:
     """제목, 요약, 전사 순서입니다. 자라는 것이 맨 뒤여야 프롬프트 캐시가 삽니다."""
     summary = _summary(snapshot, summary_chars)
     return f"# {snapshot.title}\n\n{summary}\n\n{TRANSCRIPT_HEADER}\n{_transcript(snapshot)}"
+
+
+def fits_note(snapshot: NoteSnapshot, summary_chars: int, note_chars: int) -> bool:
+    """[note] 가 상한 안인가. 넘으면 앞부분을 자르지 않고 [note_outline] 과 질의로 나눠 읽습니다."""
+    return len(note(snapshot, summary_chars)) <= note_chars
+
+
+def note_outline(snapshot: NoteSnapshot, summary_chars: int) -> str:
+    """제목과 요약만입니다. 전사가 길어 통째로 못 실을 때 씁니다."""
+    return f"# {snapshot.title}\n\n{_summary(snapshot, summary_chars)}"
+
+
+def transcript_withheld(snapshot: NoteSnapshot) -> str:
+    """전사를 안 실었다는 안내입니다. 길이를 밝혀 모델이 일부만 본 것을 압니다."""
+    return TRANSCRIPT_WITHHELD.format(chars=len(_transcript(snapshot)))
+
+
+def note_passages(snapshot: NoteSnapshot, passages: Sequence[Passage]) -> str:
+    """질의로 찾은 대목입니다. 발화 시각이 있는 회의면 줄마다 시각을 답니다."""
+    timed = any(line.start_ms for line in snapshot.lines)
+    blocks = [
+        "\n".join(_passage_line(line, timed) for line in passage.lines) for passage in passages
+    ]
+    return f"# {snapshot.title}\n\n{PASSAGES_HEADER}\n" + f"\n{PASSAGE_GAP}\n".join(blocks)
 
 
 def scoped(
@@ -227,6 +271,16 @@ def _clip(text: str, limit: int) -> str:
 
 def _transcript(snapshot: NoteSnapshot) -> str:
     return "\n".join(_line(line) for line in snapshot.lines) or NO_TRANSCRIPT
+
+
+def _passage_line(line: SpokenLine, timed: bool) -> str:
+    return f"[{_clock(line.start_ms)}] {_line(line)}" if timed else _line(line)
+
+
+def _clock(start_ms: int) -> str:
+    minutes, seconds = divmod(start_ms // 1000, 60)
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours}:{minutes:02}:{seconds:02}" if hours else f"{minutes}:{seconds:02}"
 
 
 def _line(line: SpokenLine) -> str:
