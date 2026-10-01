@@ -165,6 +165,11 @@ stateDiagram-v2
 `interrupt`가 provider 서브그래프 안에서 났는데도 최상위 snapshot에 보인다. 그래서
 `session.py`가 서브그래프 구조를 몰라도 승인을 집어낸다.
 
+지연은 짝 검사가 잰다(`tests/e2e/pair/latency.py`). 벤치마크는 그래프를 프로세스 안에서 돌려 큐·스트림을 거친
+지연을 못 본다. `message_start` 부터 첫 `token`·끝 프레임까지의 밀리초를 Valkey 스트림 항목 id 의 시각으로 재고,
+`.cache/pair/chat-latency.jsonl`(`PAIR_LATENCY_FILE`)에 턴마다 한 줄 쌓는다. 측정이라 실패로 만들지 않는다.
+짝의 모델은 가짜라 모델 시간은 빠지고 그래프·큐·스트림 몫만 보인다.
+
 `GraphEvents`도 **노드 이름을 모른다.** 조립 루트(`builder.py`)가 역할별 노드 이름 집합(`answers`·`narrates`)을 넘긴다.
 
 | 역할 | 노드 | 처리 |
