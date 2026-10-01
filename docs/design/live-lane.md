@@ -189,7 +189,9 @@ flowchart LR
 
 인스턴스가 둘이라 같은 회의를 겹쳐 들 수 있다. 색인은 `revision` 이 뒤로 가는 upsert 를 버린다. 관계 흐름은
 판정 **전에** 회의 임대(`live_context_progress.relation_lease_*`, `relation_lease_seconds`)를 짧은 트랜잭션으로
-잡고 끝나면 놓는다. 남이 쥐고 있으면 건너뛰고 `heymoa.live_context.relation_flow.skipped`{reason=leased} 로 센다
+잡고 끝나면 놓는다. 남이 쥐고 있으면 건너뛰고 `heymoa.live_context.relation_flow.skipped`{reason=leased} 로 센다.
+막힌 신호의 끝점 변화는 회의별로 합쳐 두었다가 다음 tick 에 다시 임대를 잡는다 — 폴링은 판정 안 받은 명제만
+집어 끝점 변화를 다시 찾지 못한다. 합쳐 둔 것과 같이 메모리에만 있어 프로세스가 죽으면 잃는다
 (끝난 회의는 `ended`, 이 프로세스에서 도는 중이면 `running`). 판정 동안 연결을 쥐지 않으려고 세션 advisory
 lock 대신 행 임대를 쓴다(APP-766). 임대가 지나 겹쳐도 이력 덧붙이기의 길이 검사가 겹친 쓰기를 막고, 충돌하면
 이력을 다시 읽어 판정은 그대로 한 번 더 덧붙인다. 두 번째도 충돌하면 흐름이 실패하고 다음 흐름이 다시 묻는다.

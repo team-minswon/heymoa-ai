@@ -10,7 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from heymoa.application.dto.live import LiveSnapshot, Utterance
+from heymoa.application.dto.live import LiveSnapshot, Proposal, Utterance
 from heymoa.application.dto.live.change import Change
 from heymoa.application.dto.live.dispatch import Attempt, LiveProgress
 from heymoa.application.dto.relations import RelationCounts
@@ -18,7 +18,9 @@ from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.relations import RelationFlow, UnjudgedNote
 from heymoa.application.services.relations.flow import LiveRelationService
+from heymoa.domain.value_objects.change import Operation
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
+from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
 from heymoa.infrastructure.persistence.live import PgLiveProgressRepository
 from tests.factories.policies import BUDGET, POOL
@@ -396,6 +398,35 @@ async def test_끝난_회의는_판정을_안_받은_명제가_있어도_찾지_
     assert await _find_unjudged(repository, 3) == ()
 
 
+_DECISION = Proposal(Tsid(1), 1, ProposalKind.DECISION, "결제 모듈을 옮깁니다", False, 1, 1)
+
+
+def _relation_snapshot() -> LiveSnapshot:
+    return LiveSnapshot(
+        note_id=NOTE,
+        meeting_ended=False,
+        max_sequence=1,
+        boundary_sequence=None,
+        from_sequence=1,
+        to_sequence=1,
+        context_from_sequence=None,
+        window=(),
+        batch=(Utterance(RUN_1, 1, "민수가 옮기기로 했습니다", None),),
+        proposals=(_DECISION,),
+    )
+
+
+class _RecordingFlow(RelationFlow):
+    def __init__(self) -> None:
+        self.changes: list[Change] = []
+
+    async def run_relations(
+        self, snapshot: LiveSnapshot, changes: Sequence[Change]
+    ) -> RelationCounts | None:
+        self.changes += changes
+        return None
+
+
 class _GatedFlow(RelationFlow):
     """풀어 주기 전까지 끝나지 않습니다. 불린 횟수를 셉니다."""
 
@@ -426,18 +457,7 @@ async def test_두_태스크가_같은_회의의_관계_흐름을_띄우면_판�
     store, _ = repository
     flow = _GatedFlow()
     first, second = _relation_service(store, flow), _relation_service(store, flow)
-    snapshot = LiveSnapshot(
-        note_id=NOTE,
-        meeting_ended=False,
-        max_sequence=1,
-        boundary_sequence=None,
-        from_sequence=1,
-        to_sequence=1,
-        context_from_sequence=None,
-        window=(),
-        batch=(Utterance(RUN_1, 1, "민수가 옮기기로 했습니다", None),),
-        proposals=(),
-    )
+    snapshot = _relation_snapshot()
 
     async with first.open_slots():
         await first.start_relations(snapshot, ())
@@ -477,3 +497,23 @@ async def test_열린_시도는_연_시각과_함께_읽힌다(repository: Repos
     state = await store.load_state(NOTE)
 
     assert state.attempt is not None and state.attempt.started_at is not None
+
+
+async def test_임대에_막힌_신호의_끝점_변화는_다음_tick_에_다시_돈다(
+    repository: RepositoryFixture,
+) -> None:
+    """폴링은 판정 안 받은 명제만 집어 끝점 변화를 다시 찾지 못합니다. 막힌 신호가 버리면 그 변화는 사라집니다."""
+    store, _ = repository
+    holding, recording = _GatedFlow(), _RecordingFlow()
+    first, second = _relation_service(store, holding), _relation_service(store, recording)
+    correct = Change(1, Operation.CORRECT, _DECISION, None, None, ())
+
+    async with first.open_slots():
+        await first.start_relations(_relation_snapshot(), ())
+        with anyio.fail_after(5):
+            await holding.entered.wait()
+        await second.start_relations(_relation_snapshot(), (correct,))
+        holding.release.set()
+    await second.tick()
+
+    assert recording.changes == [correct]

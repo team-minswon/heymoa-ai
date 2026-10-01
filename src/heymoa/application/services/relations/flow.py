@@ -8,7 +8,8 @@
 
 같은 회의는 이 프로세스에서 하나만 돕니다. 태스크 사이는 판정 전에 잡는 회의 임대(`RelationLeases`)가
 막습니다. 도는 동안 온 신호는 대기열에 쌓지 않고 회의별로 합쳐 두었다가 (같은 명제의 변경은 마지막 것)
-실행이 끝나면 한 번 더 돌립니다. 도는 동안 온 폴링은 건너뜁니다 — 도는
+실행이 끝나면 한 번 더 돌립니다. 다른 태스크의 임대에 막힌 신호의 끝점 변화도 같은 식으로 합쳐 두었다가
+다음 tick 에 다시 임대를 잡습니다 — 폴링은 판정 안 받은 명제만 집어 끝점 변화를 다시 찾지 못합니다. 도는 동안 온 폴링은 건너뜁니다 — 도는
 흐름이 같은 도착을 봅니다. 프로세스가 죽어 합쳐 둔 것을 잃으면 폴링이 도착만 잇고 끝점 변화는 잃습니다.
 """
 
@@ -141,6 +142,8 @@ class LiveRelationService:
         self._running: set[Tsid] = set()
         self._finished: list[RelationRunReport] = []
         self._pending: dict[Tsid, _Pending] = {}
+        self._held: dict[Tsid, _Pending] = {}
+        """다른 태스크의 임대에 막혀 아직 반응하지 못한 끝점 변화입니다. 다음 tick 이 다시 띄웁니다."""
         self._skipped: Counter[RelationSkip] = Counter()
         self._coalesced = 0
         self._group: TaskGroup | None = None
@@ -164,9 +167,11 @@ class LiveRelationService:
         note_id = snapshot.note_id
         if note_id in self._running:
             self._coalesced += 1
-            if (pending := self._pending.get(note_id)) is None:
-                self._pending[note_id] = pending = _Pending(snapshot)
-            pending.add(snapshot, changes)
+            _merge(self._pending, snapshot, changes)
+            return
+        if note_id in self._held:
+            _merge(self._held, snapshot, changes)
+            await self._start(note_id, RelationTrigger.APPLIED, self._held.pop(note_id).take)
             return
 
         async def given() -> tuple[LiveSnapshot, Sequence[Change]]:
@@ -175,6 +180,8 @@ class LiveRelationService:
         await self._start(note_id, RelationTrigger.APPLIED, given)
 
     async def tick(self) -> RelationTickReport:
+        for note_id in [note_id for note_id in self._held if note_id not in self._running]:
+            await self._start(note_id, RelationTrigger.APPLIED, self._held.pop(note_id).take)
         try:
             notes = await self._arrivals.find_unjudged_notes(self._notes_per_tick)
         except Exception as error:  # noqa: BLE001 — 다음 tick 이 다시 찾습니다
@@ -244,6 +251,8 @@ class LiveRelationService:
             owner = self._identifier()
             if not await self._leases.take_relation_lease(note_id, owner, self._lease_seconds):
                 self._skipped[RelationSkip.LEASED] += 1
+                if changes:
+                    _merge(self._held, snapshot, changes)
                 return
             try:
                 counts = await self._flow.run_relations(snapshot, changes)
@@ -271,3 +280,10 @@ class LiveRelationService:
         if closed := sorted(note.propositions - open_ids):
             await self._arrivals.record_judged_propositions(note.note_id, closed)
         return snapshot, ()
+
+
+def _merge(store: dict[Tsid, _Pending], snapshot: LiveSnapshot, changes: Sequence[Change]) -> None:
+    """회의별로 합쳐 둔 신호에 이 신호를 더합니다."""
+    if (pending := store.get(snapshot.note_id)) is None:
+        store[snapshot.note_id] = pending = _Pending(snapshot)
+    pending.add(snapshot, changes)
