@@ -80,3 +80,7 @@ profiles:
     orchestrator: { model: openai/gpt-5.6-luna, effort: low, prompt: chat/scoped }
     tools: [notes.read, transcripts.search, project.knowledge]
     providers: [linear, github]
+    # 인용 실패(번호표에 없는 번호, 문턱을 주면 표식 없는 줄의 비율)가 난 답을 한 번 고쳐 쓰게 합니다.
+    # 켜면 답을 다 쓸 때까지 모아 두었다 흘려 첫 글자가 늦습니다. 실험이
+    # `chat.profiles.chat.repair.enabled: true` 로 켜고, 배포는 그 수치를 본 뒤 정합니다.
+    repair: { enabled: false, timeout_seconds: 20, max_answer_chars: 4000 }

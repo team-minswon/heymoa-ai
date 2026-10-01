@@ -23,6 +23,7 @@ __all__ = [
     "ProfileSpec",
     "ProviderSpec",
     "RenderingLimits",
+    "RepairSpec",
     "ResolvedProfile",
     "TurnLimits",
 ]
@@ -168,6 +169,30 @@ class OrchestratorSpec(NodeSpec):
         return super().required_capabilities() | {Capability.TOOLS}
 
 
+class RepairSpec(BaseModel):
+    """코드로 확정되는 인용 실패가 난 답을 한 번 고쳐 쓰게 할지입니다. 배포는 끄고 실험이 켭니다.
+
+    켜면 오케스트레이터의 답을 다 쓸 때까지 모아 두었다 흘립니다. 토큰은 덧붙이기만 되는 계약이라
+    이미 흘린 답을 바꿀 수 없어서입니다. 그만큼 첫 글자가 늦어지는 것이 켜는 값입니다.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    enabled: bool = False
+
+    max_uncited_ratio: float | None = Field(default=None, gt=0, le=1)
+    """표식 없는 줄의 비율이 이 값에 닿으면 고쳐 씁니다. 비우면 번호표에 없는 번호만 봅니다.
+
+    인사·되묻기처럼 표식이 없어야 맞는 줄도 같이 세므로, 문턱은 실험으로 잡습니다.
+    """
+
+    timeout_seconds: float = Field(default=20.0, gt=0)
+    """고쳐 쓰는 호출 하나를 기다리는 상한입니다. 넘으면 처음 답을 냅니다."""
+
+    max_answer_chars: int = Field(default=4000, gt=0)
+    """이보다 긴 답은 고쳐 쓰지 않습니다. 고쳐 쓰는 호출의 출력이 처음 답 길이만큼 들어서, 비용의 상한입니다."""
+
+
 class ProfileSpec(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -182,6 +207,8 @@ class ProfileSpec(BaseModel):
     쓰기가 여기 섞이면 승인 없이 실행됩니다. 기동 검증이 막습니다."""
     providers: tuple[str, ...] = ()
     """이 역할이 넘길 수 있는 곳입니다. 좁히면 오케스트레이터가 읽는 스키마도 줄어듭니다."""
+
+    repair: RepairSpec = Field(default_factory=RepairSpec)
 
     overrides: Mapping[str, Mapping[str, object]] = Field(default_factory=dict)
 
