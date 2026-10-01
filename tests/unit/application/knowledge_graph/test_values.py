@@ -4,7 +4,6 @@ import pytest
 from pydantic import ValidationError
 
 from heymoa.application.dto.knowledge_graph import (
-    MAX_FRONTIER,
     FrontierExpansion,
     FrontierRead,
     GraphTraversal,
@@ -115,4 +114,4 @@ def test_계약_상한과_같은_페이지는_받습니다() -> None:
 def test_서버_상한을_넘는_frontier_조각은_기동에서_거절합니다() -> None:
     """넘겨 두면 기동은 통과하고 넓은 단계마다 서버가 400 으로 거절합니다."""
     with pytest.raises(ValidationError):
-        policy(max_frontier=MAX_FRONTIER + 1)
+        policy(max_frontier=21)

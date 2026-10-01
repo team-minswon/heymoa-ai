@@ -349,7 +349,7 @@ async def test_서버가_frontier_예산_초과로_거절하면_반으로_나눠
     assert [len(query.frontier) for query in graph.queries] == [20, 10, 10]
 
 
-async def test_항목_하나도_거절되면_좁히지_않고_실패로_올립니다() -> None:
+async def test_항목_하나짜리_조각까지_거절되면_실패로_올립니다() -> None:
     _, retriever = fresh(replace(WIDE, max_frontier=0))
     with pytest.raises(KnowledgeReadError):
         await retriever.traverse(READER, traversal(start=WIDE.items[:2]))
