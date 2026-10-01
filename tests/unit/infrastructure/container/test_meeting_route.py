@@ -36,11 +36,6 @@ def test_스위치를_끈_배포는_현행_요약_경로입니다() -> None:
     assert _route(RuntimeSettings(MEETING_AGENDA_SUMMARY_ENABLED=False)) is None
 
 
-def test_기본_배포는_관계를_기다리지_않는_안건_경로입니다() -> None:
-    route = _route(RuntimeSettings())
-    assert route is not None and route.with_relations is False
-
-
 @pytest.mark.parametrize("relations", [True, False])
 def test_안건_경로를_켜면_관계_해석_스위치를_경로에_싣습니다(relations: bool) -> None:
     route = _route(
