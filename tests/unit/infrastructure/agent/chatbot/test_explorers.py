@@ -478,3 +478,15 @@ async def test_배포_profile_은_활성_범위마다_제_지시문으로_답한
     await _turn(_runner({prompt: answer}), project_ids=project_ids, note_ids=note_ids)
 
     assert answer.calls == 1
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="재탐색 안내를 refuse_call 이 notice 로 감싸며 꺾쇠를 바꿔 <missing> 이 ‹missing› 으로 갑니다",
+)
+async def test_다시_찾게_돌려보낼_때_못_찾은_질문을_missing_태그로_감싼다() -> None:
+    """`explorers/retry` 지시문이 「<missing> 안」을 가리키므로, 태그가 바뀌면 그 경계가 모델에게 안 보입니다."""
+    explorer = ScriptedModel(replies=[_report(missing=["담당자"]), _report(call_id="e3")])
+    await _turn(_runner({"chat/note": _orchestrator(), "explorers/meetings": explorer}))
+
+    assert "<missing>" in str(_answers(explorer, 1)[0].content)
