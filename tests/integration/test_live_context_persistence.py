@@ -446,7 +446,13 @@ class _GatedFlow(RelationFlow):
 
 def _relation_service(store: PgLiveProgressRepository, flow: RelationFlow) -> LiveRelationService:
     return LiveRelationService(
-        flow, cast(LiveRuns, None), store, store, notes_per_tick=8, lease_seconds=60
+        flow,
+        cast(LiveRuns, None),
+        store,
+        store,
+        notes_per_tick=8,
+        lease_seconds=60,
+        retry_limit=3,
     )
 
 
