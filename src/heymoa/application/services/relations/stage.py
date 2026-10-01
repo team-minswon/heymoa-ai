@@ -24,6 +24,7 @@ from heymoa.application.interfaces.relations import (
     RelationArrivals,
     RelationJudge,
     RelationLedger,
+    RelationLedgerConflictError,
 )
 from heymoa.application.policies.classification import RetrievalPolicy
 from heymoa.application.policies.relations import RelationPolicy
@@ -216,12 +217,29 @@ class RelationStage:
     async def finish_round(
         self, round_: RelationRound, judged: Sequence[JudgedArrival]
     ) -> RelationCycleOutcome:
-        """판정을 도착 순서대로 사건으로 옮겨 한 번에 덧붙이고, 물은 도착을 판정받은 것으로 적습니다."""
+        """판정을 도착 순서대로 사건으로 옮겨 한 번에 덧붙이고, 물은 도착을 판정받은 것으로 적습니다.
+
+        읽은 뒤 다른 흐름이 이력을 덧붙였으면 이력을 다시 읽어 판정은 그대로 한 번 더 덧붙입니다.
+        버리면 같은 도착을 다음 흐름이 또 묻습니다. 두 번째도 충돌하면 올립니다.
+        """
+        try:
+            return await self._write_round(round_, judged)
+        except RelationLedgerConflictError:
+            return await self._write_round(await self.begin_round(round_.cycle), judged)
+
+    async def _write_round(
+        self, round_: RelationRound, judged: Sequence[JudgedArrival]
+    ) -> RelationCycleOutcome:
         cycle = round_.cycle
         added = list(round_.reactions)
         rejections: list[AnswerRejection] = []
         for item in judged:
-            if item.query is None or item.answers is None:
+            # 다시 읽은 이력에 이미 관계를 남긴 도착은 다른 흐름이 먼저 반영한 것입니다.
+            if (
+                item.query is None
+                or item.answers is None
+                or item.arrival.proposition in round_.asked
+            ):
                 continue
             events, rejected = self._apply_answers(
                 cycle, round_.history, added, item.arrival, item.query, item.answers
