@@ -16,11 +16,15 @@ from benchmarks.datasets.loading import Origin
 from benchmarks.experiment.definition import Workflow
 from benchmarks.experiment.recording import Row
 from benchmarks.experiment.workflows.port import CaseSet, RunContext
+from heymoa.application.interfaces.proposal_search import ProposalSearch
 from heymoa.application.interfaces.transcript_search import TranscriptSearch
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 
 SearchFor = Callable[[ChatCase], Awaitable[TranscriptSearch]]
 """케이스 하나가 쓸 전사 검색을 만듭니다."""
+
+type Searches = tuple[SearchFor, ProposalSearch | None]
+"""케이스마다의 전사 검색과, 조건 하나 동안 같이 쓰는 명제 검색입니다. 대역 모드는 명제 검색이 없습니다."""
 
 
 def load_chat_cases(dataset: str, root: Path) -> CaseSet[ChatCase]:
@@ -34,18 +38,18 @@ class ChatAdapter:
 
     async def rows(self, cases: CaseSet[ChatCase], run: RunContext) -> AsyncGenerator[Row]:
         prompts = StaticPrompts(run.policies.prompt_fallbacks)
-        async with _searches(run) as search_for:
+        async with _searches(run) as (search_for, proposals):
             for case_id, case in cases.cases:
                 row: Row = {
                     "condition": run.condition,
                     "case_id": case_id,
                     "workflow": Workflow.CHAT.value,
                 }
-                yield row | await _chat(case, run, prompts, search_for)
+                yield row | await _chat(case, run, prompts, search_for, proposals)
 
 
 @asynccontextmanager
-async def _searches(run: RunContext) -> AsyncIterator[SearchFor]:
+async def _searches(run: RunContext) -> AsyncIterator[Searches]:
     """조건 하나 동안 쓸 검색입니다. 색인이 있으면 실물, 없으면 대역입니다."""
     if run.index is None:
         chat = run.settings.chat
@@ -57,18 +61,22 @@ async def _searches(run: RunContext) -> AsyncIterator[SearchFor]:
                 line_interval_ms=chat.note_line_interval_ms,
             )
 
-        yield double
+        yield double, None
         return
     index = run.index
     line_interval_ms = run.settings.chat.note_line_interval_ms
     async with open_case_index(
         index.database_url, index.embeddings, run.policies, line_interval_ms
     ) as opened:
-        yield opened.search_for
+        yield opened.search_for, opened.proposals
 
 
 async def _chat(
-    case: ChatCase, run: RunContext, prompts: StaticPrompts, search_for: SearchFor
+    case: ChatCase,
+    run: RunContext,
+    prompts: StaticPrompts,
+    search_for: SearchFor,
+    proposals: ProposalSearch | None,
 ) -> Row:
     try:
         # 색인 실패도 그 케이스의 실패로 남깁니다. 다음 케이스는 계속 돕니다.
@@ -81,6 +89,7 @@ async def _chat(
             callbacks=_no_callbacks,
             settings=run.settings.chat,
             search=search,
+            proposals=proposals,
         )
     except Exception as error:  # noqa: BLE001 — 실패를 기록하고 다음 케이스로 갑니다.
         return {"ok": False, "error": f"{type(error).__name__}: {error}"}

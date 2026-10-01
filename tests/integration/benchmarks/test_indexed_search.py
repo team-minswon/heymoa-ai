@@ -138,3 +138,11 @@ async def test_DB_를_지워도_재생으로_과금_없이_다시_채운다(empt
     gateway = EmbeddingGateway(DIMENSIONS)
     report = await _fill(empty_db, cassette, Mode.REPLAY, gateway)
     assert (report.failures, gateway.calls) == ([], 0)
+
+
+async def test_실물_색인은_운영과_같은_명제_검색을_색인_DB_로_붙인다(index: CaseIndex) -> None:
+    """대역 모드처럼 비우면 명제 검색이 「쓸 수 없다」로 답해, 운영에 없는 실패를 잽니다. 빈 색인은 0건입니다."""
+    proposals = index.proposals
+    assert proposals is not None
+
+    assert await proposals.find_proposals(NoteScope("0WS", (_PAYMENT,)), "결제", 5) == []

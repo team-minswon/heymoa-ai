@@ -25,6 +25,7 @@ from tsidpy import TSID
 
 from benchmarks.chat.cases import ChatCase
 from benchmarks.chat.runtime.search import case_passages
+from heymoa.application.interfaces.proposal_search import ProposalSearch
 from heymoa.application.interfaces.transcript_search import (
     RetrievedHit,
     TranscriptIndexer,
@@ -40,6 +41,7 @@ from heymoa.infrastructure.persistence.engine import create_engine, create_sessi
 from heymoa.infrastructure.persistence.search import (
     Embeddings,
     FusedSearch,
+    PgProposalSearch,
     PgTranscriptIndex,
     PgTrigramSearch,
     PgVectorSearch,
@@ -111,11 +113,14 @@ class CaseIndex:
         search: TranscriptSearch,
         shape: IndexShape,
         is_indexed: IsIndexed,
+        proposals: ProposalSearch | None = None,
     ) -> None:
+        """`proposals` 는 운영과 같은 명제 검색입니다. 케이스 명제를 넣지 않으므로 비어 있으면 0건입니다."""
         self._indexer = indexer
         self._search = search
         self._shape = shape
         self._is_indexed = is_indexed
+        self.proposals = proposals
 
     async def search_for(self, case: ChatCase) -> TranscriptSearch:
         """이미 들어 있는 회의록은 건너뜁니다. 녹음 모드에서 다시 넣으면 그때마다 임베딩을 삽니다."""
@@ -148,7 +153,9 @@ async def open_case_index(
             shape.max_chunk_size,
         )
         search = _build_search(factory, embeddings, TRANSCRIPT_SEARCH)
-        yield CaseIndex(indexer, search, shape, _rows_in(factory))
+        # 운영 `build_proposal_search` 와 같은 조립입니다.
+        proposals = PgProposalSearch(factory, embeddings, TRANSCRIPT_SEARCH.trigram_threshold)
+        yield CaseIndex(indexer, search, shape, _rows_in(factory), proposals)
     finally:
         await engine.dispose()
 
