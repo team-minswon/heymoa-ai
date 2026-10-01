@@ -46,6 +46,14 @@ class ContextKind(StrEnum):
     맞대 고르는 스위치입니다.
     """
 
+    AUTO = "auto"
+    """범위 회의록·승인 지식이 `scoped` 상한 안이면 `scoped` 처럼, 넘으면 `index` 처럼 싣습니다.
+
+    짧은 회의는 도구 왕복 없이 답하고 긴 회의만 도구로 읽게 하려는 중간 값입니다. 절마다 따로
+    고르고, 문턱은 `RenderingLimits` 의 `scoped` 상한을 그대로 씁니다. 기본값이 아니라 실험이
+    맞대는 스위치입니다.
+    """
+
 
 class HistoryLimits(BaseModel):
     """이력을 언제 접나. 세 겹 중 뒤 둘의 문턱입니다.
