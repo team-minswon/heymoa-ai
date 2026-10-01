@@ -2,6 +2,13 @@
 
 import inspect
 
+import pytest
+from langfuse import get_client
+from langfuse._client.resource_manager import LangfuseResourceManager
+from opentelemetry import trace
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from pydantic import SecretStr
 
 from heymoa.infrastructure.config.settings import ObservabilitySettings
@@ -69,3 +76,42 @@ def test_시작과_끝_콜백은_지금처럼_복사한_컨텍스트에서_돈�
 
 def test_클라이언트가_없어도_flush는_안_터진다() -> None:
     flush()
+
+
+def test_Langfuse_span은_Langfuse_로만_가고_전역_exporter_는_일반_span_만_받는다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """**전역 provider 를 나눠 쓰면 LLM 입출력 속성이 Grafana Tempo 로도 나갑니다.**
+
+    opentelemetry-instrument 가 만든 전역 provider 의 OTLP exporter 는 바이트 속도 한도(초당
+    500KB)가 있어서, 입출력이 실린 span 이 몰리면 429 로 버려집니다. Langfuse span 은 자기
+    provider 로만 가고, 다른 계측(httpx 등)의 span 은 전역 provider 로 그대로 가야 합니다.
+    """
+    LangfuseResourceManager.reset()
+    global_exporter = InMemorySpanExporter()
+    global_provider = TracerProvider()
+    global_provider.add_span_processor(SimpleSpanProcessor(global_exporter))
+    monkeypatch.setattr(trace, "get_tracer_provider", lambda: global_provider)
+    build_callback_factory(
+        ObservabilitySettings(
+            langfuse_public_key=SecretStr("pk-lf-test"),
+            langfuse_secret_key=SecretStr("sk-lf-test"),
+            langfuse_base_url="http://127.0.0.1:9",
+        )
+    )
+    client = get_client()
+    langfuse_exporter = InMemorySpanExporter()
+    resources = client._resources  # noqa: SLF001 — SDK 가 provider 를 이 필드로만 보인다
+    assert resources is not None
+    assert resources.tracer_provider is not None
+    resources.tracer_provider.add_span_processor(SimpleSpanProcessor(langfuse_exporter))
+
+    with client.start_as_current_observation(name="llm-call", as_type="generation", input="입력"):
+        pass
+    with trace.get_tracer("httpx-like").start_as_current_span("GET"):
+        pass
+
+    assert (
+        [span.name for span in global_exporter.get_finished_spans()],
+        [span.name for span in langfuse_exporter.get_finished_spans()],
+    ) == (["GET"], ["llm-call"])

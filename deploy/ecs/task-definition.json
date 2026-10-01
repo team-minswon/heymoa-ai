@@ -40,6 +40,8 @@
         { "name": "OTEL_PYTHON_LOG_CORRELATION", "value": "true" },
         { "name": "OTEL_BLRP_MAX_QUEUE_SIZE", "value": "8192" },
         { "name": "OTEL_PYTHON_EXCLUDED_URLS", "value": "health" },
+        { "name": "OTEL_PYTHON_HTTPX_EXCLUDED_URLS", "value": "/internal/v1/notes/transcript-cursors" },
+        { "name": "OTEL_EXPORTER_OTLP_COMPRESSION", "value": "gzip" },
         { "name": "OTEL_PYTHON_DISABLED_INSTRUMENTATIONS", "value": "psycopg" }
       ],
       "secrets": [
