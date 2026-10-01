@@ -110,3 +110,8 @@ def test_번호_없는_출처의_사실도_출처를_밝혀_쓰게_한다() -> N
         re.search(r"번호가 없는 사실은 쓰지 않", body) is None,
         "출처를 말로 밝힙니다" in body,
     ) == (True, True)
+
+
+def test_하위_agent_task_기준을_풀어_쓴다() -> None:
+    """「할 일이 서게」는 task 가 혼자 읽혀야 한다는 뜻인지 작업을 만든다는 뜻인지 갈렸습니다."""
+    assert "할 일이 서게" not in PROMPTS["chat/scoped"]
