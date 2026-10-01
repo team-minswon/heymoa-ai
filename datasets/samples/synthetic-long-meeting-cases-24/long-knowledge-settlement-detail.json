@@ -1,0 +1,863 @@
+{
+  "name": "긴 항목 뒤쪽의 조건",
+  "why": "정산 주기 항목은 길어서 색인 줄로 자르면 뒤쪽 조건이 잘립니다. 통째로 실리면 곧장, 잘려 실리면 상세를 읽어야 해 도구 기대를 두지 않습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "large-knowledge"
+  ],
+  "projectIds": [
+    "0000006423001"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000006423001",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "가맹점 리포트 기준은 문서로 남기고 그대로 따릅니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410001"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "수수료 계산은 분기마다 다시 검토합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410002"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "정산 지연 알림은 지금 방식을 유지합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410003"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400004",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "세금계산서에서 간헐적으로 지연이 생깁니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410004"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400005",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "정산 화면 담당 팀이 아직 정해지지 않았습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410005"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400006",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "예외 거래 관련 문의가 월말에 몰립니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410006"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400007",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "외부 은행 연동 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008002",
+              "name": "지원"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410007"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400008",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "입금 확인 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008006",
+              "name": "하나"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410008"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400009",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "DB 커넥션 풀 기준은 문서로 남기고 그대로 따릅니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410009"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400010",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "경보 채널은 분기마다 다시 검토합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410010"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400011",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "장애 공지는 지금 방식을 유지합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410011"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400012",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "가맹점 정산 주기는 기본 주 1회로 운영합니다. 다만 월 거래액이 1억 원을 넘는 가맹점은 신청하면 일 단위 정산으로 바꿀 수 있고, 바꾼 뒤 3개월 동안은 주 단위로 되돌릴 수 없습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410012"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400013",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "월말 마감 담당 팀이 아직 정해지지 않았습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410013"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400014",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "가맹점 리포트 관련 문의가 월말에 몰립니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410014"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400015",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "수수료 계산 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008001",
+              "name": "민형"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410015"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400016",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "정산 지연 알림 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008001",
+              "name": "민형"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410016"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400017",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "세금계산서 기준은 문서로 남기고 그대로 따릅니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410017"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400018",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "정산 화면은 분기마다 다시 검토합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410018"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400019",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "예외 거래는 지금 방식을 유지합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410019"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400020",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "외부 은행 연동에서 간헐적으로 지연이 생깁니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410020"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400021",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "입금 확인 담당 팀이 아직 정해지지 않았습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410021"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400022",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "DB 커넥션 풀 관련 문의가 월말에 몰립니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410022"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400023",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "경보 채널 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008004",
+              "name": "서연"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410023"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400024",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "장애 공지 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008004",
+              "name": "서연"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410024"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400025",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "온콜 순번 기준은 문서로 남기고 그대로 따릅니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410025"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400026",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "월말 마감은 분기마다 다시 검토합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410026"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400027",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "가맹점 리포트는 지금 방식을 유지합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410027"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400028",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "수수료 계산에서 간헐적으로 지연이 생깁니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410028"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400029",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "정산 지연 알림 담당 팀이 아직 정해지지 않았습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410029"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400030",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "세금계산서 관련 문의가 월말에 몰립니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410030"
+            ]
+          }
+        ],
+        "hasMore": true,
+        "nextAfterId": "0000006400030"
+      }
+    },
+    {
+      "projectId": "0000006423001",
+      "path": "items",
+      "query": {
+        "afterItemId": "0000006400030",
+        "approvalVersion": "7"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400031",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "정산 화면 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008003",
+              "name": "소라"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410031"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400032",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "예외 거래 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008004",
+              "name": "서연"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410032"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400033",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "외부 은행 연동 기준은 문서로 남기고 그대로 따릅니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410033"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400034",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "입금 확인은 분기마다 다시 검토합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410034"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400035",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "DB 커넥션 풀은 지금 방식을 유지합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410035"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000006423001",
+      "path": "items",
+      "query": {
+        "kind": "ACTION_ITEM"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400007",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "외부 은행 연동 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008002",
+              "name": "지원"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410007"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400008",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "입금 확인 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008006",
+              "name": "하나"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410008"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400015",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "수수료 계산 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008001",
+              "name": "민형"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410015"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400016",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "정산 지연 알림 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008001",
+              "name": "민형"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410016"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400023",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "경보 채널 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008004",
+              "name": "서연"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410023"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400024",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "장애 공지 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008004",
+              "name": "서연"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410024"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400031",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "정산 화면 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008003",
+              "name": "소라"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410031"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400032",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "예외 거래 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008004",
+              "name": "서연"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410032"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000006423001",
+      "path": "items/0000006400012",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000006400012",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "가맹점 정산 주기는 기본 주 1회로 운영합니다. 다만 월 거래액이 1억 원을 넘는 가맹점은 신청하면 일 단위 정산으로 바꿀 수 있고, 바꾼 뒤 3개월 동안은 주 단위로 되돌릴 수 없습니다.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": [
+            "0000006410012"
+          ]
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [
+            {
+              "id": "0000006410012",
+              "noteId": "0000006499001",
+              "segmentId": "0000006420012",
+              "text": "서연: 큰 가맹점만 일 단위로 열어 주고, 바꿨다 돌렸다 하는 건 막읍시다.",
+              "originalProposalRef": null
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "정산 주기 결정, 세부 조건까지 다 말해 줄래요?",
+      "expect": {
+        "must_mention": [
+          "주 1회",
+          "1억",
+          "3개월"
+        ]
+      }
+    }
+  ]
+}

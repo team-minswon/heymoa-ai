@@ -32,9 +32,13 @@ POOLS["chat-agent-pool-177"] = (
     *POOLS["chat-agent-pool-129"],
     "synthetic-agent-execution-cases-48",
 )
+POOLS["chat-agent-pool-201"] = (
+    *POOLS["chat-agent-pool-177"],
+    "synthetic-long-meeting-cases-24",
+)
 
 
-CARDS = (*POOLS, "synthetic-agent-execution-cases-48")
+CARDS = (*POOLS, "synthetic-agent-execution-cases-48", "synthetic-long-meeting-cases-24")
 """합본과, 합본에 새로 든 원천입니다. 카드와 색인을 실물과 맞대 봅니다."""
 
 
