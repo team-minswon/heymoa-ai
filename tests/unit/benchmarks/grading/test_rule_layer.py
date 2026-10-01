@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from benchmarks.cassette.calls import ReplayedCalls
+from benchmarks.chat.cases import build_case
 from benchmarks.experiment.definition import Workflow
 from benchmarks.experiment.recording import ExperimentFolder
 from benchmarks.grading.grades import RuleCheckLog
@@ -50,3 +51,12 @@ def test_기대값이_없는_채팅_케이스는_미적용이다() -> None:
     layer = load_rule_layer(Workflow.CHAT, "chatbot-golden-11", DATASETS)
     (check,) = layer({"case_id": "note-refuses-absent", "turns": []}, None)
     assert check.verdict is Verdict.NOT_APPLIED
+
+
+def test_채팅_규칙_층은_턴마다_정답_회수를_남긴다() -> None:
+    layer = load_rule_layer(Workflow.CHAT, "chatbot-golden-11", DATASETS)
+    turns = [{"user": "q", "expect": {"must_mention": ["14일"]}}]
+    case = build_case({"name": "c", "why": "w", "profile": "workspace", "turns": turns})
+    row = {"case_id": "c", "ok": True, "turns": [{"answer": "14일입니다", "failed": None}]}
+    found = {(check.rule, check.unit): check.verdict for check in layer(row, case)}
+    assert found[("recall", "turn-1")] is Verdict.SATISFIED
