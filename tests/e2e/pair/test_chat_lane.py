@@ -101,7 +101,7 @@ def read_tool(fake_model: Callable[..., dict[str, Any]]) -> Iterator[None]:
         "/configure",
         {
             "TOOLCALL": "1",
-            "TOOLCALL_NAME": "notes_read",
+            "TOOLCALL_NAME": "meeting_summary",
             "TOOLCALL_ARGS": json.dumps({"note": "N1"}),
         },
     )

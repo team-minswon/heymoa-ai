@@ -4,7 +4,7 @@
 못 넘는 선은 워크스페이스 하나입니다 — 그것은 범위가 아니라 **권한**입니다.
 
 넓힌 것을 조용히 넓히지 않는 자리는 `message_end.refs` 하나이고, 그래서 새 프레임이 없습니다.
-그 판단이 세 곳에 흩어져 있어서 여기서 한 번에 봅니다 — 도구 둘과 근거 줄.
+그 판단이 세 곳에 흩어져 있어서 여기서 한 번에 봅니다 — 회의 요약·전사 검색 도구와 근거 줄.
 """
 
 from dataclasses import replace
@@ -21,9 +21,9 @@ from heymoa.infrastructure.tools.notes import (
     NOTE_UNAVAILABLE,
     NOTES_UNAVAILABLE,
     UNKNOWN_NOTE,
-    build_notes_read,
+    build_meeting_summary,
 )
-from heymoa.infrastructure.tools.transcripts import build_transcripts_search
+from heymoa.infrastructure.tools.transcripts import UNKNOWN_NOTES, build_transcripts_search
 from tests.doubles.ports import Sources
 from tests.factories.chat import context, turn
 from tests.factories.notes import PROJECT_ID, brief, snapshot, workspace
@@ -56,6 +56,9 @@ class _Search:
         allowed = set(scope.note_ids)
         return [found for found in self._hits if found.hit.note_id in allowed][:limit]
 
+    async def find_indexed_notes(self, note_ids: Any) -> frozenset[str]:
+        return frozenset(note_ids)
+
 
 OTHER_PROJECT = "01JPROJECT002"
 
@@ -85,8 +88,7 @@ def _runtime(ctx: AgentContext) -> ToolRuntime[AgentContext]:
 
 
 async def _read(ctx: AgentContext, note_id: str) -> str:
-    deps = tool_deps(search=_Search())
-    tool = build_notes_read(deps, RENDERING)
+    tool = build_meeting_summary(RENDERING)
     runtime = _runtime(ctx)
     # 모델은 번호로 부릅니다. 목록에 실렸을 때 받는 번호를 여기서 미리 줍니다.
     label = ctx.references.notes.label_of(note_id)
@@ -94,11 +96,11 @@ async def _read(ctx: AgentContext, note_id: str) -> str:
     return str(await tool.ainvoke({"note": label, "runtime": runtime}))
 
 
-async def _search(ctx: AgentContext, search: _Search, query: str = "배포", limit: int = 5) -> None:
+async def _search(ctx: AgentContext, search: _Search, notes: list[str] | None = None) -> str:
     deps = tool_deps(search=search)
-    tool = build_transcripts_search(deps, RENDERING.search_hits)
+    tool = build_transcripts_search(deps, RENDERING)
     runtime = _runtime(ctx)
-    await tool.ainvoke({"query": query, "limit": limit, "runtime": runtime})
+    return str(await tool.ainvoke({"queries": ["배포"], "notes": notes, "runtime": runtime}))
 
 
 async def test_범위_밖_회의록도_열린다() -> None:
@@ -196,9 +198,9 @@ async def test_모자라면_워크스페이스로_넓힌다() -> None:
 
 async def test_범위_안에서_다_채우면_안_넓힌다() -> None:
     """넓힐 이유가 없을 때 왕복을 더 돌지 않습니다."""
-    search = _Search([_retrieved(IN_SCOPE)])
+    search = _Search([_retrieved(IN_SCOPE)] * RENDERING.search_hits)
 
-    await _search(_context(note_ids=(IN_SCOPE,)), search, limit=1)
+    await _search(_context(note_ids=(IN_SCOPE,)), search)
 
     assert len(search.scopes) == 1
 
@@ -242,9 +244,17 @@ async def test_범위_밖에서_찾은_회의록도_근거로_남는다() -> Non
 async def test_목록에_없는_번호는_서버에_묻지_않고_거절한다() -> None:
     """번호표 밖의 번호는 모델의 실수입니다. 어디서 고를지를 알리고 끝냅니다."""
     ctx = _context(note_ids=(IN_SCOPE,))
-    deps = tool_deps(search=_Search())
-    tool = build_notes_read(deps, RENDERING)
+    tool = build_meeting_summary(RENDERING)
 
     text = str(await tool.ainvoke({"note": "N9", "runtime": _runtime(ctx)}))
 
     assert text == UNKNOWN_NOTE and ctx.sources.asked == []  # type: ignore[attr-defined]
+
+
+async def test_검색을_워크스페이스_밖_회의로_좁히면_거절한다() -> None:
+    """`notes` 도 요청 범위처럼 워크스페이스 안이어야 합니다. 번호표에 남은 옛 회의일 수 있습니다."""
+    ctx = _context(note_ids=(IN_SCOPE,))
+    outside = ctx.references.notes.label_of(ELSEWHERE)
+    search = _Search()
+
+    assert (await _search(ctx, search, [outside]), search.scopes) == (UNKNOWN_NOTES, [])

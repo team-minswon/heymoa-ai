@@ -20,16 +20,16 @@ __all__ = [
     "EMPTY_INDEX",
     "INDEX_UNAVAILABLE",
     "NOTE_UNAVAILABLE",
-    "NO_PASSAGES",
     "NO_PROJECT",
     "NO_SUMMARY",
     "PASSAGES_FOUND",
+    "PASSAGES_OMITTED",
     "SCOPED_INDEX_NOTE",
     "SUMMARY_PENDING",
     "NO_TRANSCRIPT",
     "SUMMARY_CLIPPED",
     "note_outline",
-    "note_passages",
+    "found_passages",
     "transcript_withheld",
     "index",
     "project_label",
@@ -45,7 +45,7 @@ NOTE_UNAVAILABLE = "(지금은 이 회의록을 읽지 못했습니다)"
 NO_PROJECT = "(프로젝트 없음)"
 SCOPED_INDEX_NOTE = (
     "(색인입니다. 요약은 첫머리만 실었고 전사는 싣지 않았습니다. "
-    "요약 전문은 notes_read 로 읽고, 발언은 notes_read 에 query 를 주어 그 회의 안에서 찾습니다)"
+    "분석 전문은 meeting_summary 로 읽고, 발언은 transcripts_search 에 notes 로 그 회의를 주어 찾습니다)"
 )
 LEAD_LINES = 2
 """색인에 싣는 요약 첫머리의 줄 수입니다. 글자 상한은 정책(`index_summary_chars`)이 갖습니다."""
@@ -58,12 +58,14 @@ SUMMARY_CLIPPED = "\n\n(요약은 여기까지가 전부입니다)"
 
 LATER_WINS = "같은 것에 대한 말이 여러 번이면 나중 것이 지금 기준입니다."
 TRANSCRIPT_WITHHELD = (
-    "전사({chars}자)는 싣지 않았습니다. 찾을 내용을 query 로 주면 그 회의 안에서 찾아 "
-    "시간순으로 돌려줍니다. " + LATER_WINS
+    "이 회의의 분석(요약·액션아이템·결정사항)입니다. 전사({chars}자)는 싣지 않았습니다. "
+    "누가 무엇을 말했는지는 transcripts_search 에 notes 로 이 회의 번호를 주어 찾습니다."
 )
-PASSAGES_FOUND = "질의에 맞는 대목과 그 앞뒤만 시간순으로 실었습니다. " + LATER_WINS
-NO_PASSAGES = "이 회의 전사에서 질의에 맞는 대목을 찾지 못했습니다. 다른 낱말로 한 번 더 찾거나, 없다고 답합니다."
-PASSAGES_HEADER = "## 전사에서 찾은 대목 (시간순)"
+PASSAGES_FOUND = "질의에 맞는 대목과 그 앞뒤 줄을 회의마다 시간순으로 실었습니다. " + LATER_WINS
+PASSAGES_OMITTED = (
+    "글자 상한에 걸려 {count}개 대목은 싣지 않았습니다. 일부만 본 것이니, 질의를 좁히거나 "
+    "notes 로 회의를 좁혀 다시 찾습니다."
+)
 PASSAGE_GAP = "…"
 """떨어진 대목 사이에 두는 줄입니다. 사이에 실리지 않은 발언이 있다는 표시입니다."""
 
@@ -78,15 +80,27 @@ def transcript_withheld(snapshot: NoteSnapshot) -> str:
     return TRANSCRIPT_WITHHELD.format(chars=len(_transcript(snapshot)))
 
 
-def note_passages(snapshot: NoteSnapshot, passages: Sequence[Passage], summary_chars: int) -> str:
-    """요약 뒤에 질의로 찾은 대목입니다. 할 일·결정은 요약에만 있는 회의가 있어 요약을 버리지 않습니다.
-    발화 시각이 있는 회의면 줄마다 시각을 답니다."""
-    timed = any(line.start_ms for line in snapshot.lines)
+def found_passages(
+    groups: Sequence[tuple[NoteBrief, Sequence[Passage]]], references: ChatReferences
+) -> str:
+    """회의마다 번호·제목·날짜를 머리에 달고 찾은 대목을 시간순으로 싣습니다.
+
+    대목은 앞뒤 줄을 달고 오므로 「그걸로 하죠」 같은 맞장구가 무엇을 받는지 보입니다. 발화 시각이 있는
+    회의면 줄마다 시각을 답니다. 떨어진 대목 사이에는 `…` 줄을 둡니다.
+    """
+    return "\n\n".join(_passage_block(brief, passages, references) for brief, passages in groups)
+
+
+def _passage_block(
+    brief: NoteBrief, passages: Sequence[Passage], references: ChatReferences
+) -> str:
+    timed = any(line.start_ms for passage in passages for line in passage.lines)
+    date = f" ({brief.created_at[:10]})" if brief.created_at else ""
+    head = f"### [{references.notes.label_of(brief.note_id)}] {brief.title}{date}"
     blocks = [
         "\n".join(_passage_line(line, timed) for line in passage.lines) for passage in passages
     ]
-    outline = note_outline(snapshot, summary_chars)
-    return f"{outline}\n\n{PASSAGES_HEADER}\n" + f"\n{PASSAGE_GAP}\n".join(blocks)
+    return f"{head}\n" + f"\n{PASSAGE_GAP}\n".join(blocks)
 
 
 def scoped_index(

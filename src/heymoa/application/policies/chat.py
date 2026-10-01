@@ -54,21 +54,18 @@ class RenderingLimits(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    passage_hits: int = Field(gt=0)
-    """긴 회의록을 질의로 찾을 때 고르는 줄 수입니다. 같은 대상에 대한 말이 여러 번 나와도
-    다 실릴 만큼 잡습니다 — 하나만 실리면 번복된 옛 값을 지금 값으로 답합니다."""
-
     passage_context_lines: int = Field(ge=0)
-    """찾은 줄 앞뒤로 같이 싣는 줄 수입니다. 「그걸로 하죠」 같은 맞장구가 무엇을 받는지 보이게 합니다."""
+    """전사 검색이 찾은 말 앞뒤로 같이 싣는 줄 수입니다. 「그걸로 하죠」 같은 맞장구가 무엇을 받는지 보이게 합니다."""
 
     summary_chars: int = Field(gt=0)
-    """`notes_read` 가 싣는 요약 세 절(개요·액션아이템·결정사항)을 합친 덩어리의 상한입니다."""
+    """`meeting_summary` 가 싣는 요약 세 절(개요·액션아이템·결정사항)을 합친 덩어리의 상한입니다."""
 
     tool_result_chars: int = Field(gt=0)
     """도구 결과 하나의 상한입니다. 결과는 checkpoint 에 남아 이후 턴에 계속 실립니다."""
 
     search_hits: int = Field(gt=0)
-    """전사 검색이 한 번에 돌려주는 조각 수입니다."""
+    """전사·명제 검색이 질의를 합친 뒤 돌려주는 조각 수입니다. 같은 대상에 대한 말이 여러 번 나와도
+    다 실릴 만큼 잡습니다 — 하나만 실리면 번복된 옛 값을 지금 값으로 답합니다."""
 
     knowledge_page_items: int = Field(gt=0, le=MAX_PAGE_SIZE)
     """승인 지식 목록·관계·근거를 도구가 한 번에 읽는 수입니다. 한 번 읽기 계약 상한을 넘게
@@ -88,7 +85,7 @@ class RenderingLimits(BaseModel):
 
     index_summary_chars: int = Field(gt=0)
     """지도에서 범위 회의록마다 싣는 요약 첫머리의 상한입니다. 두 줄(200자 안팎)이면
-    어느 회의인지 가를 수 있고, 그 이상은 `notes_read` 로 읽습니다."""
+    어느 회의인지 가를 수 있고, 그 이상은 `meeting_summary` 로 읽습니다."""
 
     index_item_chars: int = Field(gt=0)
     """지도에서 승인 항목·할 일 내용을 싣는 길이입니다. 제목 한 줄(80자 안팎)이면

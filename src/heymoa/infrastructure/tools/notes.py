@@ -1,4 +1,4 @@
-"""노트 읽기 도구. 연동 없이 쓰는 내부 도구라 `credential`이 없습니다."""
+"""회의 분석 읽기 도구. 연동 없이 쓰는 내부 도구라 `credential`이 없습니다."""
 
 import logging
 from collections.abc import Mapping
@@ -7,9 +7,7 @@ from typing import Any
 from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 
-from heymoa.application.dto.notes import NoteSnapshot, PassageBudget
 from heymoa.application.dto.turn_events import ToolTarget
-from heymoa.application.interfaces.note_passages import NotePassages
 from heymoa.application.policies.chat import RenderingLimits
 from heymoa.application.services.chat_references import ChatReferences
 from heymoa.application.services.failure_sites import failure_where
@@ -35,18 +33,21 @@ NOTES_UNAVAILABLE = "회의록 목록을 지금 읽지 못했습니다. 한 번 
 NOTE_UNAVAILABLE = "회의록을 지금 읽지 못했습니다. 한 번 더 부르거나, 확인하지 못했다고 밝히고 다른 자료로 답합니다."
 
 
-def build_notes_read(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
-    @tool("notes_read", response_format="content_and_artifact")
-    async def notes_read(
-        note: str, runtime: ToolRuntime[AgentContext], query: str | None = None
+def build_meeting_summary(limits: RenderingLimits) -> BaseTool:
+    @tool("meeting_summary", response_format="content_and_artifact")
+    async def meeting_summary(
+        note: str, runtime: ToolRuntime[AgentContext]
     ) -> tuple[str, ToolResult]:
-        """노트 하나의 요약과 전사를 읽습니다.
+        """회의 하나의 분석 결과(요약·액션아이템·결정사항)를 읽습니다.
 
-        `note` 는 노트 목록이나 전사 검색 결과에 적힌 번호(`N3`)입니다.
-        전사가 길면 요약만 오고 전사는 안 옵니다. 그때 `query` 에 찾을 내용(예: "제출일")을 주면
-        그 회의 전사 안에서 맞는 대목을 앞뒤 발언과 함께 시간순으로 돌려줍니다.
-        일부만 실린 회의록에 답이 안 보이면 없다고 하기 전에 query 를 주어 찾습니다.
-        요약은 길면 뒤가 잘리고, 잘린 데까지가 전부라 다시 읽어도 더 오지 않습니다.
+        언제 부르나: 「이 회의 결론이 뭐예요」「누가 무엇을 맡았나요」처럼 회의 전체의 정리를 물을 때입니다.
+        누가 정확히 무슨 말을 했는지는 이 도구가 아니라 transcripts_search 로 찾습니다.
+
+        인자: note 는 지도·노트 목록·검색 결과에 적힌 회의록 번호입니다. 예: note="N3"
+
+        결과 읽기: 전사는 싣지 않습니다. 진행 중이거나 분석 전인 회의는 「요약이 없습니다」로 오고,
+        그때는 transcripts_search 에 notes=["N3"] 을 주어 발언을 찾습니다. 요약 끝의
+        「(요약은 여기까지가 전부입니다)」는 다시 불러도 같다는 뜻입니다.
         """
         context = runtime.context
         note_id = context.references.notes.item_at(note)
@@ -66,10 +67,7 @@ def build_notes_read(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
             return succeeded_with(NOT_IN_WORKSPACE)
         # ★ **범위는 힌트입니다.** 붙인 회의록은 먼저 볼 곳이지 못 넘는 담장이 아니라,
         # 모델이 범위 밖 노트를 지목해도 엽니다. 못 넘는 선은 위의 워크스페이스 하나입니다.
-        #
-        # **넓힌 것을 조용히 넓히지 않습니다.** 아래 `read_notes` 가 곧 알림입니다 --
-        # 범위 밖 노트가 `message_end.refs` 에 서는 것으로 사용자가 압니다. 그래서
-        # 새 프레임을 만들지 않습니다.
+        # 넓힌 것은 아래 `read_notes` 가 `message_end.refs` 로 알립니다.
         try:
             snapshot = await context.sources.note(note_id)
         except ContextUnavailableError as error:
@@ -78,39 +76,18 @@ def build_notes_read(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
             )
             return failed_with(NOTE_UNAVAILABLE)
         context.read_notes[note_id] = snapshot.title
-        if not query:
-            return succeeded_with(
-                notes.note_outline(snapshot, limits.summary_chars),
-                notice=notes.transcript_withheld(snapshot),
-            )
-        return await _find_in_note(deps.passages, snapshot, query, limits)
-
-    return notes_read
-
-
-async def _find_in_note(
-    passages: NotePassages, snapshot: NoteSnapshot, query: str, limits: RenderingLimits
-) -> tuple[str, ToolResult]:
-    """긴 회의록 안에서 질의에 맞는 대목만 싣습니다. 대목 합은 도구 결과 상한 안입니다."""
-    budget = PassageBudget(
-        limits.passage_hits, limits.passage_context_lines, limits.tool_result_chars
-    )
-    found = await passages.find_passages(snapshot, query, budget)
-    if not found:
         return succeeded_with(
-            notes.note_outline(snapshot, limits.summary_chars), found=0, notice=notes.NO_PASSAGES
+            notes.note_outline(snapshot, limits.summary_chars),
+            notice=notes.transcript_withheld(snapshot),
         )
-    return succeeded_with(
-        notes.note_passages(snapshot, found, limits.summary_chars),
-        found=len(found),
-        notice=notes.PASSAGES_FOUND,
-    )
+
+    return meeting_summary
 
 
 def summarize_read(args: Mapping[str, Any]) -> str:
     """★ **시제도 번호도 안 씁니다.** 시제는 완료된 줄에서 거짓말이 되고, 번호는 사람 말이
     아닙니다 — 어느 회의록인지는 바로 아래 칩(`target`)이 이미 말합니다."""
-    return "회의록 읽기"
+    return "회의 요약 읽기"
 
 
 def target_read(args: Mapping[str, Any], references: ChatReferences) -> ToolTarget | None:
@@ -123,17 +100,16 @@ def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
     """예산을 얹은 선언입니다."""
 
     def build(deps: ToolDeps) -> BaseTool:
-        return build_notes_read(deps, limits)
+        return build_meeting_summary(limits)
 
     return (
         ToolSpec(
-            name="notes.read",
-            bundle="notes.read",
+            name="meeting.summary",
+            bundle="meeting.summary",
             kind="read",
             credential=None,
             build=build,
-            # 요약 하나와 찾은 대목 하나가 같이 실립니다.
-            max_chars=limits.summary_chars + limits.tool_result_chars,
+            max_chars=limits.tool_result_chars,
             summarize=summarize_read,
             target=target_read,
         ),

@@ -16,6 +16,7 @@ from heymoa.application.interfaces.live.judge import PropositionJudge
 from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.interfaces.meeting_analysis import ProjectRelationTargets
 from heymoa.application.interfaces.proposal_index import ShortlistIndex
+from heymoa.application.interfaces.proposal_search import ProposalSearch
 from heymoa.application.interfaces.relations import RelationArrivals, RelationJudge
 from heymoa.application.interfaces.transcript_search import TranscriptIndex, TranscriptSearch
 from heymoa.application.policies.runtime import DatabasePolicy
@@ -356,10 +357,12 @@ def build_chat(
     server: httpx.AsyncClient,
     models: ModelRegistry,
     prompts: PromptSource,
-    search: TranscriptSearch,
+    searches: tuple[TranscriptSearch, ProposalSearch],
     checkpointer: AsyncPostgresSaver,
     tracing: observability.Callbacks,
 ) -> ChatMessageService:
+    """`searches` 는 채팅 도구가 찾는 두 색인(전사, 명제)입니다."""
+    search, proposals = searches
     runner = build_chat_runner(
         policies,
         models,
@@ -367,6 +370,7 @@ def build_chat(
         server=server,
         token=settings.server.internal_token.get_secret_value(),
         search=search,
+        proposals=proposals,
         provider=None,
         external_writes=settings.runtime.external_writes_enabled,
         checkpointer=checkpointer,

@@ -5,6 +5,8 @@
 못 알아보면 한 노트가 두 줄로 나와서 예산을 두 배로 먹습니다.
 """
 
+from collections.abc import Sequence
+
 import pytest
 
 from heymoa.application.interfaces.transcript_search import RetrievedHit, TranscriptSearch
@@ -25,6 +27,9 @@ class _Lane(TranscriptSearch):
     async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
         self.asked_limit = limit
         return [RetrievedHit(hit, frozenset({self._channel})) for hit in self._hits[:limit]]
+
+    async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:
+        return frozenset(hit.note_id for hit in self._hits if hit.note_id in note_ids)
 
 
 def _hit(start_ms: int, text: str = "본문", note_id: str = "0NOTE00000001") -> SearchHit:
@@ -99,6 +104,9 @@ def test_레인_없이는_만들_수_없다() -> None:
 
 class _Broken(TranscriptSearch):
     async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
+        raise SearchUnavailableError("OperationalError")
+
+    async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:
         raise SearchUnavailableError("OperationalError")
 
 

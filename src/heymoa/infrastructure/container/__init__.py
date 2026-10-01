@@ -45,6 +45,7 @@ from heymoa.infrastructure.container.adapters import (
     build_index,
     build_prompts,
     build_proposal_index,
+    build_proposal_search,
     build_search,
     build_server_client,
 )
@@ -444,7 +445,15 @@ def assemble(
         ),
         project_analysis=build_project_analysis(policies, engine, server, models, prompts, tracing),
         chat=build_chat(
-            settings, policies, stream, server, models, prompts, search, checkpointer, tracing
+            settings,
+            policies,
+            stream,
+            server,
+            models,
+            prompts,
+            (search, build_proposal_search(engine, embeddings)),
+            checkpointer,
+            tracing,
         ),
         context_classifier=build_live_context_classifier(
             models,

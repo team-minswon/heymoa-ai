@@ -133,7 +133,7 @@ def _searching_model() -> ScriptedChatModel:
                 content="",
                 tool_calls=[
                     ToolCall(
-                        name="transcripts_search", args={"query": "결제 모듈 리팩터링"}, id="c1"
+                        name="transcripts_search", args={"queries": ["결제 모듈 리팩터링"]}, id="c1"
                     )
                 ],
             ),
@@ -218,7 +218,7 @@ def _reading_model(note: str) -> ScriptedChatModel:
         replies=[
             AIMessage(
                 content="",
-                tool_calls=[ToolCall(name="notes_read", args={"note": note}, id="c1")],
+                tool_calls=[ToolCall(name="meeting_summary", args={"note": note}, id="c1")],
             ),
             AIMessage(content="확인했습니다"),
         ],
@@ -256,7 +256,7 @@ async def test_바인딩_안_된_도구는_실행되지_않는다(seeded: str, v
     바인딩이 비고, 그러면 이 테스트는 경계가 아니라 자격 없음을 확인하게 됩니다.
 
     프로필이 하나로 접히면서 **겨누는 도구를 바꿨습니다.** 예전에는 `note` 프로필이
-    안 갖던 `notes_read`를 불렀는데 지금은 그게 붙습니다. 오케스트레이터에 끝까지 안 붙는
+    안 갖던 회의 읽기 도구를 불렀는데 지금은 그게 붙습니다. 오케스트레이터에 끝까지 안 붙는
     것은 `linear_*` 자신입니다 — 그건 provider 안에서만 붙고, 그래야 승인 게이트가
     그 앞에 섭니다.
     """
@@ -317,8 +317,8 @@ async def test_긴_전사를_읽어도_프롬프트가_무한히_안_커진다(s
         for m in batch
         if type(m).__name__ == "ToolMessage"
     )
-    assert len(tool_output) < RENDERING.summary_chars + RENDERING.tool_result_chars + 500
-    assert "query" in tool_output
+    assert len(tool_output) < RENDERING.tool_result_chars + 500
+    assert "transcripts_search" in tool_output
 
 
 CITED = "결제 모듈 리팩터링은 다음 스프린트에 들어갑니다 [N1]."
@@ -326,7 +326,7 @@ CITED = "결제 모듈 리팩터링은 다음 스프린트에 들어갑니다 [N
 
 
 def _citing_model() -> ScriptedChatModel:
-    search = ToolCall(name="transcripts_search", args={"query": "결제 모듈 리팩터링"}, id="c1")
+    search = ToolCall(name="transcripts_search", args={"queries": ["결제 모듈 리팩터링"]}, id="c1")
     return ScriptedChatModel(
         replies=[AIMessage(content="", tool_calls=[search]), AIMessage(content=CITED)],
         prompts=[],
@@ -379,7 +379,7 @@ def repairing(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def _miscited_model() -> ScriptedChatModel:
     """검색한 뒤 없는 번호를 단 답을 쓰고, 고쳐 쓰라면 맞는 번호로 다시 씁니다."""
-    search = ToolCall(name="transcripts_search", args={"query": "결제 모듈 리팩터링"}, id="c1")
+    search = ToolCall(name="transcripts_search", args={"queries": ["결제 모듈 리팩터링"]}, id="c1")
     return ScriptedChatModel(
         replies=[
             AIMessage(content="", tool_calls=[search]),

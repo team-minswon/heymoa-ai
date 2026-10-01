@@ -142,6 +142,9 @@ class _NoSearch(TranscriptSearch):
     async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
         return []
 
+    async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:
+        return frozenset()
+
 
 async def _rejection() -> str:
     return REJECTED

@@ -398,7 +398,7 @@ def test_한_건도_못_찾은_것도_말한다() -> None:
 
 def _started_note(note: str, references: ChatReferences) -> ToolStarted:
     message = AIMessage(
-        content="", tool_calls=[{"name": "notes_read", "id": "c1", "args": {"note": note}}]
+        content="", tool_calls=[{"name": "meeting_summary", "id": "c1", "args": {"note": note}}]
     )
     found = list(
         _events(references=references).from_updates(ROOT, {ANSWERS: {MESSAGES: [message]}})
@@ -418,7 +418,7 @@ def test_표에_없는_번호로_불러도_칩만_비고_시작은_나간다() -
     """모델이 지어낸 번호에 스트림이 죽으면 그 턴 전체가 사라집니다. 도구가 실패로 답합니다."""
     started = _started_note("N9", ChatReferences())
 
-    assert (started.target, started.tool) == (None, "notes.read")
+    assert (started.target, started.tool) == (None, "meeting.summary")
 
 
 def _answer_deltas(events: GraphEvents, pieces: list[str]) -> str:

@@ -40,7 +40,7 @@ from heymoa.infrastructure.tools.project_knowledge import (
 from heymoa.infrastructure.tools.transcripts import summarize_search
 
 ALL_LABELS = [
-    summarize_search({"query": "배포"}),
+    summarize_search({"queries": ["배포"]}),
     summarize_search({}),
     summarize_read({"note": "N1"}),
     summarize_read({}),
@@ -70,7 +70,7 @@ def test_비어_있지_않다(label: str) -> None:
 
 def test_질의는_남긴다() -> None:
     """무엇을 찾았는지가 이 줄의 값입니다."""
-    assert "배포" in summarize_search({"query": "배포"})
+    assert "배포" in summarize_search({"queries": ["배포"]})
 
 
 def test_회의록_번호는_안_싣는다() -> None:

@@ -9,6 +9,7 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from heymoa.application.dto.credentials import ToolCredentials
 from heymoa.application.interfaces.agent import AgentRunner, AgentSession
 from heymoa.application.interfaces.context import TurnContext
+from heymoa.application.interfaces.proposal_search import ProposalSearch
 from heymoa.application.interfaces.transcript_search import TranscriptSearch
 from heymoa.application.policies.chat import ChatPolicy, ResolvedProfile
 from heymoa.application.services.chat_references import ChatReferences
@@ -43,7 +44,6 @@ from heymoa.infrastructure.server.knowledge_graph import HttpKnowledgeGraph
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
-from heymoa.infrastructure.tools.note_passages import LexicalNotePassages
 
 __all__ = ["LangGraphAgentRunner", "build_chat_runner"]
 
@@ -154,6 +154,7 @@ def build_chat_runner(
     server: httpx.AsyncClient,
     token: str,
     search: TranscriptSearch,
+    proposals: ProposalSearch | None,
     provider: httpx.AsyncBaseTransport | None,
     external_writes: bool,
     checkpointer: BaseCheckpointSaver[str],
@@ -168,6 +169,7 @@ def build_chat_runner(
         server: heymoa-server 로 나가는 클라이언트입니다. 벤치마크는 대역 transport 를 문 것을 넘깁니다.
         token: 서버 내부 호출 토큰입니다.
         search: 전사 검색입니다. 벤치마크는 케이스가 준 hit 를 돌려주는 대역을 넘깁니다.
+        proposals: 명제 검색입니다. 비우면 `proposals_search` 가 쓸 수 없다고 답합니다.
         provider: Linear·GitHub 호출의 transport 입니다. 비우면 실제 provider 로 나갑니다.
         external_writes: 쓰기 도구가 provider 에 실제로 써도 되는지입니다.
     """
@@ -190,7 +192,7 @@ def build_chat_runner(
                 TraversalObserver(),
             ),
             external_writes=external_writes,
-            passages=LexicalNotePassages(),
+            proposals=proposals,
         ),
         TurnScopedContexts(HttpContextSource(server, token, policies.server_reads)),
         checkpointer,

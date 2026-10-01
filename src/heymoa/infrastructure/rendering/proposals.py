@@ -11,7 +11,14 @@ from heymoa.application.services.chat_references import ChatReferences, Proposal
 from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
 from heymoa.infrastructure.rendering.transcripts import stamp
 
-__all__ = ["KIND_LABELS", "MAP_UNAVAILABLE", "history", "proposal_map", "revision_line"]
+__all__ = [
+    "KIND_LABELS",
+    "MAP_UNAVAILABLE",
+    "found_proposals",
+    "history",
+    "proposal_map",
+    "revision_line",
+]
 
 KIND_LABELS: Mapping[ProposalKind, str] = {
     ProposalKind.AGENDA: "안건",
@@ -75,6 +82,29 @@ def proposal_map(
             f"(명제 {total}개 중 {max_items}개만 실었습니다. 나머지는 전사 검색으로 찾습니다)"
         )
     return "\n\n".join((MAP_HEADER, *blocks))
+
+
+def found_proposals(
+    found: Sequence[tuple[str, Sequence[NoteProposal]]],
+    titles: Mapping[str, str],
+    references: ChatReferences,
+    content_chars: int,
+) -> str:
+    """검색이 찾은 명제를 회의마다 묶어 지도와 같은 줄 모양으로 싣습니다. 관련도가 높은 회의가 앞입니다.
+
+    Args:
+        found: `(회의 id, 그 회의에서 찾은 명제)`. 명제는 관련도 순입니다.
+        titles: 회의 id → 제목.
+    """
+    return "\n\n".join(
+        "\n".join(
+            (
+                f"## [{references.notes.label_of(note_id)}] {titles.get(note_id, '')}",
+                *(_map_line(note_id, each, references, content_chars) for each in proposals),
+            )
+        )
+        for note_id, proposals in found
+    )
 
 
 def _map_line(

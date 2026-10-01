@@ -155,6 +155,6 @@ def test_히트_본문의_앞뒤_공백은_남지_않는다() -> None:
     assert rendered == "- [N1] [01:01] 민수: 롤백 기준"
 
 
-def test_검색_0건_안내는_목록의_회의록을_열라고_한다() -> None:
+def test_검색_0건_안내는_회의_분석을_읽으라고_한다() -> None:
     """0건을 「없다」로 읽고 목록에 있는 회의록을 안 연 턴이 있었습니다(compare-*-approval)."""
-    assert "notes_read" in transcripts.NOTHING_FOUND
+    assert "meeting_summary" in transcripts.NOTHING_FOUND

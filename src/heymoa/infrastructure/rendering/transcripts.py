@@ -10,8 +10,8 @@ from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 __all__ = ["NOTHING_FOUND", "Rendered", "hits", "markdown", "stamp"]
 
 NOTHING_FOUND = (
-    "검색이 찾은 대목이 없습니다. 검색 0건은 회의록이 없다는 뜻이 아닙니다. 목록에 그 회의록이 있으면 notes_read로 "
-    "열고, 없으면 뜻이 다른 말로 한 번 더 찾은 뒤에 없다고 답합니다."
+    "검색이 찾은 대목이 없습니다. 검색 0건은 그런 말이 없었다는 뜻이 아닙니다. 뜻이 같은 다른 표현으로 "
+    "한 번 더 찾고, 회의의 결론은 meeting_summary 로 읽은 뒤에 없다고 답합니다."
 )
 
 

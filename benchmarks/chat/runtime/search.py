@@ -68,6 +68,10 @@ class FakeSearch(TranscriptIndex, TranscriptSearch):
     async def reindex(self, note_id: str, chunks: Sequence[Any]) -> None:
         """평가는 색인을 안 합니다. 케이스 전사를 들고 시작합니다."""
 
+    async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:
+        """케이스가 줄이나 검색 결과를 심은 회의는 색인된 것으로 봅니다."""
+        return frozenset(hit.note_id for hit in self._passages if hit.note_id in note_ids)
+
     async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
         grams = _query_grams(query, self._min_term_chars)
         ids = set(scope.note_ids)

@@ -1,0 +1,191 @@
+"""회의 요약과 전사 검색이 무엇을 싣는가.
+
+회의 요약은 전사를 싣지 않고, 발언은 운영 전사 색인으로 찾아 앞뒤 줄과 함께 시간순으로 싣습니다.
+긴 회의의 번복(앞의 값과 뒤의 값)이 둘 다 실려야 나중 값을 지금 기준으로 고릅니다.
+"""
+
+from collections.abc import Sequence
+from dataclasses import replace
+
+from langchain.tools import ToolRuntime
+
+from heymoa.application.dto.notes import MeetingStatus, NoteSnapshot, SpokenLine
+from heymoa.application.interfaces.transcript_search import RetrievedHit
+from heymoa.application.policies.retrieval import RetrievalChannel
+from heymoa.domain.value_objects.search import NoteScope, SearchHit
+from heymoa.infrastructure.rendering import notes
+from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.tools.notes import build_meeting_summary
+from heymoa.infrastructure.tools.result import ToolResult
+from heymoa.infrastructure.tools.transcripts import build_transcripts_search
+from tests.doubles.ports import Sources
+from tests.factories.chat import context
+from tests.factories.notes import DEFAULT_SUMMARY, TITLE, brief, workspace
+from tests.factories.policies import RENDERING, tool_deps
+
+NOTE_ID = "0NOTEA0000001"
+FILLER = "다음 주 일정은 그대로 갑니다."
+FIRST = "앱 스토어 제출은 11월 3일로 하겠습니다."
+LATER = "아까 말한 11월 3일은 취소할게요. 제출은 11월 17일로 다시 잡겠습니다."
+LINES = tuple(
+    SpokenLine(text, start_ms=at * 30_000, speaker="서연")
+    for at, text in enumerate([FILLER] * 20 + [FIRST] + [FILLER] * 300 + [LATER] + [FILLER] * 5)
+)
+MEETING = NoteSnapshot(NOTE_ID, "출시 회의", MeetingStatus.ENDED, LINES, DEFAULT_SUMMARY)
+
+
+def _hit(text: str) -> RetrievedHit:
+    line = next(each for each in LINES if each.text == text)
+    return RetrievedHit(
+        SearchHit(NOTE_ID, text, line.start_ms), frozenset({RetrievalChannel.TRIGRAM})
+    )
+
+
+class _Search:
+    """질의마다 정해 둔 조각을 돌려줍니다. 색인된 회의는 `indexed` 입니다."""
+
+    def __init__(self, by_query: dict[str, list[RetrievedHit]], indexed: bool = True) -> None:
+        self._by_query = by_query
+        self._indexed = indexed
+        self.scopes: list[NoteScope] = []
+
+    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
+        self.scopes.append(scope)
+        return self._by_query.get(query, [])[:limit]
+
+    async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:
+        return frozenset(note_ids) if self._indexed else frozenset()
+
+
+def _context() -> AgentContext:
+    return replace(context(), sources=Sources(note=MEETING, notes=workspace(brief(NOTE_ID))))
+
+
+def _runtime(ctx: AgentContext) -> ToolRuntime[AgentContext]:
+    return ToolRuntime(
+        state={},
+        context=ctx,
+        config={},
+        stream_writer=lambda _: None,
+        tool_call_id="c1",
+        store=None,
+    )
+
+
+async def _call(tool: object, ctx: AgentContext, name: str, args: dict[str, object]) -> ToolResult:
+    message = await tool.ainvoke(  # type: ignore[attr-defined]
+        {"type": "tool_call", "id": "c1", "name": name, "args": {**args, "runtime": _runtime(ctx)}}
+    )
+    result = ToolResult.from_artifact(message.artifact)
+    assert result is not None
+    return result
+
+
+async def _summary() -> ToolResult:
+    ctx = _context()
+    label = ctx.references.notes.label_of(NOTE_ID)
+    return await _call(build_meeting_summary(RENDERING), ctx, "meeting_summary", {"note": label})
+
+
+async def _search(
+    search: _Search, queries: list[str], *, narrowed: bool = True
+) -> tuple[ToolResult, AgentContext]:
+    ctx = _context()
+    args: dict[str, object] = {"queries": queries}
+    if narrowed:
+        args["notes"] = [ctx.references.notes.label_of(NOTE_ID)]
+    tool = build_transcripts_search(tool_deps(search=search), RENDERING)
+    return await _call(tool, ctx, "transcripts_search", args), ctx
+
+
+async def test_회의_요약은_전사를_싣지_않는다() -> None:
+    assert FIRST not in (await _summary()).text
+
+
+async def test_회의_요약은_분석_세_절을_싣는다() -> None:
+    assert "## 결정사항" in (await _summary()).text
+
+
+async def test_회의_요약은_발언을_전사_검색으로_찾으라고_안내한다() -> None:
+    assert "transcripts_search" in (await _summary()).notice
+
+
+async def test_질의_여럿의_결과를_합쳐_번복_둘을_다_싣는다() -> None:
+    """질의 하나가 앞의 값만, 다른 하나가 뒤의 값만 찾아도 한 결과에 둘 다 있어야 지금 값을 고릅니다."""
+    search = _Search({"제출일": [_hit(FIRST)], "제출 다시": [_hit(LATER)]})
+
+    result, _ = await _search(search, ["제출일", "제출 다시"])
+
+    assert (FIRST in result.text, LATER in result.text) == (True, True)
+
+
+async def test_찾은_대목은_시간순이다() -> None:
+    """관련도 순으로 실으면 나중 값이 위에 서서 번복 순서가 거꾸로 읽힙니다."""
+    search = _Search({"제출": [_hit(LATER), _hit(FIRST)]})
+
+    result, _ = await _search(search, ["제출"])
+
+    assert result.text.index(FIRST) < result.text.index(LATER)
+
+
+async def test_찾은_말에_앞뒤_줄과_화자_시각을_붙인다() -> None:
+    search = _Search({"제출": [_hit(FIRST)]})
+
+    result, _ = await _search(search, ["제출"])
+
+    assert f"[10:00] 서연: {FIRST}" in result.text and result.text.count(FILLER) == 4
+
+
+async def test_회의_머리에_번호와_제목을_단다() -> None:
+    result, _ = await _search(_Search({"제출": [_hit(FIRST)]}), ["제출"])
+
+    assert result.text.startswith(f"### [N1] {TITLE} (2026-07-22)")
+
+
+async def test_찾은_회의는_근거_줄에_선다() -> None:
+    _, ctx = await _search(_Search({"제출": [_hit(FIRST)]}), ["제출"])
+
+    assert NOTE_ID in ctx.read_notes
+
+
+async def test_좁힌_회의_안에서만_찾는다() -> None:
+    search = _Search({"제출": [_hit(FIRST)]})
+
+    await _search(search, ["제출"])
+
+    assert [scope.note_ids for scope in search.scopes] == [(NOTE_ID,)]
+
+
+async def test_색인이_없는_회의는_없다고_하지_않고_색인이_없다고_알린다() -> None:
+    """검색 0건을 「그런 말이 없었다」로 읽으면 색인 전 회의에서 거짓 부재가 됩니다."""
+    result, _ = await _search(_Search({}, indexed=False), ["제출"])
+
+    assert "색인이 아직 없어" in result.notice
+
+
+async def test_색인된_회의에서_못_찾으면_못_찾았다고_알린다() -> None:
+    result, _ = await _search(_Search({}), ["제출"])
+
+    assert (result.found, "색인" in result.notice) == (0, False)
+
+
+async def test_글자_상한을_넘는_대목은_일부라고_알린다() -> None:
+    """잘린 것을 전부로 믿지 않게, 싣지 못한 대목이 있으면 그 수를 밝힙니다."""
+    many = [_hit(text) for text in (FIRST, LATER)] + [
+        RetrievedHit(
+            SearchHit(NOTE_ID, "가" * RENDERING.tool_result_chars, 1),
+            frozenset({RetrievalChannel.VECTOR}),
+        )
+    ]
+
+    result, _ = await _search(_Search({"제출": many}), ["제출"])
+
+    assert notes.PASSAGES_OMITTED.format(count=1) in result.notice
+
+
+async def test_질의가_비면_찾지_않고_다시_부르라고_한다() -> None:
+    search = _Search({})
+
+    result, _ = await _search(search, ["  "])
+
+    assert (result.failed, search.scopes) == (True, [])

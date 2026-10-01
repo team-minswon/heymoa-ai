@@ -259,6 +259,6 @@ def test_전사_줄에_화자_이름을_앞에_붙인다() -> None:
         lines=(SpokenLine("배포는 목요일에 합시다", 0, "김민수"), SpokenLine("네", 1)),
     )
 
-    found = notes.note_passages(note, [Passage(note.lines)], LIMIT)
+    found = notes.found_passages([(brief(), [Passage(note.lines)])], ChatReferences())
 
     assert ("] 김민수: 배포는 목요일에 합시다\n" in found, found.endswith("] 네")) == (True, True)

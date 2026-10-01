@@ -107,8 +107,8 @@ async def test_턴_기록의_화면_답에는_표식이_없다(tmp_path: Path) -
     assert "[N1]" not in runs[0].answer
 
 
-def _traced(args: dict[str, str]) -> list[str]:
-    started = ToolStarted(tool_call_id="k1", tool="project.knowledge_read", args=args)
+def _traced(args: dict[str, object], tool: str = "project.knowledge_read") -> list[str]:
+    started = ToolStarted(tool_call_id="k1", tool=tool, args=args)
     return _ToolTrace.from_events([started]).names  # noqa: SLF001 — 기록 이름이 기대와 맞닿는 자리입니다
 
 
@@ -119,3 +119,16 @@ def test_승인_지식_읽기는_항목_번호가_있으면_상세로_기록한�
 
 def test_승인_지식_읽기는_항목_번호가_없으면_목록으로_기록한다() -> None:
     assert _traced({"project": "P1"}) == ["project.knowledge_list"]
+
+
+def test_회의_요약은_옛_회의록_읽기로_기록한다() -> None:
+    assert _traced({"note": "N1"}, "meeting.summary") == ["notes.read"]
+
+
+def test_회의_안으로_좁힌_전사_검색은_옛_회의록_읽기로_기록한다() -> None:
+    """범위 회의 안을 찾은 것을 워크스페이스 검색으로 기록하면 `forbid: transcripts.search` 가 잘못 걸립니다."""
+    assert _traced({"queries": ["제출"], "notes": ["N1"]}, "transcripts.search") == ["notes.read"]
+
+
+def test_좁히지_않은_전사_검색은_그대로_기록한다() -> None:
+    assert _traced({"queries": ["제출"]}, "transcripts.search") == ["transcripts.search"]

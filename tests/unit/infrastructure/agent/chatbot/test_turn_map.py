@@ -98,7 +98,7 @@ async def test_요약이_없으면_없다고_싣는다() -> None:
 async def test_지도는_본문을_도구로_읽으라고_알린다() -> None:
     scope = (await _sections(_context()))["scope"]
 
-    assert "notes_read" in scope
+    assert "transcripts_search" in scope
 
 
 async def test_지도는_승인_항목_내용을_제목_길이로_자른다() -> None:

@@ -60,7 +60,7 @@ state 의 것과 이번 실행의 것(`AgentContext.read_notes`)을 합쳐 반�
 REFERENCES: Final = "references"
 """대화의 번호표(`ChatReferences.to_state()`)입니다. 새 턴의 입력이 비우지 않습니다.
 
-이력에 지난 턴의 `notes_read(note="N1")` 이 남고 승인 재개는 새 프로세스라, 번호가 턴마다 다시
+이력에 지난 턴의 `meeting_summary(note="N1")` 이 남고 승인 재개는 새 프로세스라, 번호가 턴마다 다시
 매겨지면 같은 번호가 다른 회의록을 가리킵니다. `orchestrator/model` 이 부를 때마다 state 의 것을
 `AgentContext` 에 먼저 깔고, 끝에 통째로 다시 씁니다.
 """

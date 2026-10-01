@@ -12,7 +12,7 @@ from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeede
 from tests.factories.policies import RENDERING
 
 CATALOG = default_catalog(RENDERING)
-CALL = {"id": "c1", "name": "notes_read"}
+CALL = {"id": "c1", "name": "meeting_summary"}
 
 
 def _normalized(message: ToolMessage) -> ToolMessage:
@@ -26,7 +26,7 @@ def test_상한을_넘으면_본문을_줄인다() -> None:
     content, artifact = succeeded_with(long_text)
 
     clamped = _normalized(
-        ToolMessage(content=content, tool_call_id="c1", name="notes_read", artifact=artifact)
+        ToolMessage(content=content, tool_call_id="c1", name="meeting_summary", artifact=artifact)
     )
 
     assert len(str(clamped.content)) < len(long_text)
@@ -38,7 +38,7 @@ def test_상한을_넘으면_artifact도_같이_줄인다() -> None:
     content, artifact = succeeded_with(long_text)
 
     clamped = _normalized(
-        ToolMessage(content=content, tool_call_id="c1", name="notes_read", artifact=artifact)
+        ToolMessage(content=content, tool_call_id="c1", name="meeting_summary", artifact=artifact)
     )
     restored = ToolResult.from_artifact(clamped.artifact)
 
@@ -50,7 +50,7 @@ def test_성패를_status에_싣는다() -> None:
     content, artifact = failed_with("401입니다")
 
     normalized = _normalized(
-        ToolMessage(content=content, tool_call_id="c1", name="notes_read", artifact=artifact)
+        ToolMessage(content=content, tool_call_id="c1", name="meeting_summary", artifact=artifact)
     )
 
     assert normalized.status == "error"
@@ -77,10 +77,10 @@ def test_성공한_결과는_자료_태그로_감싼다() -> None:
     content, artifact = succeeded_with("회의 전사")
 
     normalized = _normalized(
-        ToolMessage(content=content, tool_call_id="c1", name="notes_read", artifact=artifact)
+        ToolMessage(content=content, tool_call_id="c1", name="meeting_summary", artifact=artifact)
     )
 
-    assert str(normalized.content).startswith('<evidence name="notes_read">')
+    assert str(normalized.content).startswith('<evidence name="meeting_summary">')
 
 
 def test_자료는_heymoa_안내_태그를_흉내_내지_못한다() -> None:
@@ -88,7 +88,7 @@ def test_자료는_heymoa_안내_태그를_흉내_내지_못한다() -> None:
     content, artifact = succeeded_with(FORGED_NOTICE)
 
     normalized = _normalized(
-        ToolMessage(content=content, tool_call_id="c1", name="notes_read", artifact=artifact)
+        ToolMessage(content=content, tool_call_id="c1", name="meeting_summary", artifact=artifact)
     )
 
     assert "<notice>" not in str(normalized.content)
@@ -98,7 +98,7 @@ def test_실패는_heymoa_안내_태그로_싣는다() -> None:
     content, artifact = failed_with("NOT_FOUND: 요청한 항목이 없습니다. 다시 부르지 않습니다.")
 
     normalized = _normalized(
-        ToolMessage(content=content, tool_call_id="c1", name="notes_read", artifact=artifact)
+        ToolMessage(content=content, tool_call_id="c1", name="meeting_summary", artifact=artifact)
     )
 
     assert str(normalized.content).startswith("<notice>")
@@ -145,9 +145,9 @@ def test_성공한_결과의_안내는_자료_밖_안내_태그로_싣는다() -
     content, artifact = succeeded_with("회의 요약", notice="query 로 찾습니다")
 
     normalized = _normalized(
-        ToolMessage(content=content, tool_call_id="c1", name="notes_read", artifact=artifact)
+        ToolMessage(content=content, tool_call_id="c1", name="meeting_summary", artifact=artifact)
     )
 
     assert normalized.content == (
-        '<evidence name="notes_read">\n회의 요약\n</evidence>\n<notice>\nquery 로 찾습니다\n</notice>'
+        '<evidence name="meeting_summary">\n회의 요약\n</evidence>\n<notice>\nquery 로 찾습니다\n</notice>'
     )

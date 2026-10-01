@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -50,4 +52,22 @@ class PgVectorSearch(TranscriptSearch):
             ]
         except Exception as exc:
             # 예외 원문을 메시지에 넣지 않습니다. 질의와 전사 본문이 일반 로그에 섞입니다.
+            raise SearchUnavailableError(type(exc).__name__) from exc
+
+    async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:
+        """임베딩이 채워진 단위가 있는 회의입니다. 이 레인은 그 단위만 찾습니다."""
+        if not note_ids:
+            return frozenset()
+        try:
+            async with self._session_factory() as session:
+                rows = await session.execute(
+                    select(TranscriptUnitRecord.note_id)
+                    .where(
+                        TranscriptUnitRecord.note_id.in_(note_ids),
+                        TranscriptUnitRecord.embedding.is_not(None),
+                    )
+                    .distinct()
+                )
+            return frozenset(row[0] for row in rows.all())
+        except Exception as exc:
             raise SearchUnavailableError(type(exc).__name__) from exc
