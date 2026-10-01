@@ -102,3 +102,13 @@ def test_채팅_검색_결과는_번호표_줄마다_근거_조각이다() -> No
 
 def test_번호표가_없는_근거는_한_조각_그대로다() -> None:
     assert _chat_evidence("회의록을 찾지 못했습니다") == ["회의록을 찾지 못했습니다"]
+
+
+def test_채팅_답의_인용_표식은_그_번호표의_근거_조각_번호로_싣는다() -> None:
+    turn = {
+        "answer": "배포는 금요일입니다",
+        "cited_answer": "배포는 금요일입니다 [N2]",
+        "contexts": [_HITS],
+    }
+    (unit,) = chat_statements({"turns": [turn]}, CHAT)
+    assert unit.citations[("answer", 1)] == (2,)

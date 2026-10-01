@@ -15,8 +15,9 @@ from benchmarks.grading.claims.model_io.inputs import (
     Statements,
 )
 from benchmarks.grading.models.judge import Subject
+from heymoa.infrastructure.agent.chatbot.citation_marks import claims_of, strip_marks
 
-_LABELED = re.compile(r"^(?:#{1,3} |- )\[[NPKRED]\d+\]")
+_LABELED = re.compile(r"^(?:#{1,3} |- )\[([NPKRED]\d+)\]")
 """번호표가 머리에 붙은 줄입니다. 범위 블록의 `### [N1]`, 목록·검색 결과의 `- [N1]` 입니다."""
 
 
@@ -50,11 +51,12 @@ def chat_statements(row: dict[str, Any], case: ChatCase) -> tuple[Statements, ..
     runs: list[dict[str, Any]] = row.get("turns", [])
     units = []
     for index, run in enumerate(runs):
-        answer = [line for line in run["answer"].splitlines() if line.strip()]
+        answer, marks = _answer_lines(run)
         if not answer:
             continue
         pieces = [piece for context in run["contexts"] for piece in _labeled_pieces(context)]
         evidence = tuple(Numbered(n, text) for n, text in enumerate(pieces, 1))
+        citations = _cited_pieces(marks, pieces)
         span = Span(1, len(evidence)) if evidence else None
         earlier = zip(case.turns[:index], runs[:index], strict=False)
         history = tuple(Exchange(turn.user, previous["answer"]) for turn, previous in earlier)
@@ -66,10 +68,42 @@ def chat_statements(row: dict[str, Any], case: ChatCase) -> tuple[Statements, ..
                 Workflow.CHAT,
                 EvidenceScope(span, span),
                 evidence,
-                history=history,
+                citations,
+                history,
             )
         )
     return tuple(units)
+
+
+def _answer_lines(run: dict[str, Any]) -> tuple[list[str], tuple[tuple[str, ...], ...]]:
+    """답의 줄과 줄마다 붙은 인용 번호표입니다.
+
+    표식 있는 전문(`cited_answer`)이 있으면 그것을 걷어 줄로 씁니다. 줄과 번호표가 같은 글에서 나와야
+    줄 번호가 어긋나지 않습니다. 없으면 흘린 답을 쓰고 인용은 비웁니다.
+    """
+    cited = run.get("cited_answer") or ""
+    if not cited.strip():
+        return [line for line in run["answer"].splitlines() if line.strip()], ()
+    lines = [text for line in cited.splitlines() if (text := strip_marks(line)).strip()]
+    return lines, claims_of(cited)
+
+
+def _cited_pieces(
+    marks: tuple[tuple[str, ...], ...], pieces: list[str]
+) -> dict[tuple[str, int], tuple[int, ...]]:
+    """줄마다 인용한 번호표를 그 번호표가 머리에 붙은 근거 조각 번호로 바꿉니다.
+
+    같은 번호표가 범위 블록과 검색 결과에 다 머리로 오면 그 조각 전부입니다. 근거에 없는 번호표는 버립니다.
+    """
+    numbers: dict[str, list[int]] = {}
+    for number, piece in enumerate(pieces, 1):
+        if head := _LABELED.match(piece):
+            numbers.setdefault(head[1], []).append(number)
+    return {
+        ("answer", line): cited
+        for line, labels in enumerate(marks, 1)
+        if (cited := tuple(sorted({n for label in labels for n in numbers.get(label, ())})))
+    }
 
 
 def _labeled_pieces(context: str) -> list[str]:
