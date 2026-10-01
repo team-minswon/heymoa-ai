@@ -27,6 +27,8 @@ def build_callback_factory(settings: ObservabilitySettings) -> Callbacks:
 
     from langfuse import Langfuse
     from langfuse.langchain import CallbackHandler
+    from opentelemetry.sdk.resources import Resource
+    from opentelemetry.sdk.trace import TracerProvider
 
     class _TokensOnLoop(CallbackHandler):
         """조각 콜백만 루프에서 바로 부릅니다. 동기 콜백은 langchain 이 사건마다 스레드 풀로
@@ -39,11 +41,16 @@ def build_callback_factory(settings: ObservabilitySettings) -> Callbacks:
             super().on_llm_new_token(token, **kwargs)
 
     # 연결은 기동 때 한 번만 엽니다. 아래 핸들러가 이것을 찾아 씁니다.
+    # 전역 provider 를 나눠 쓰면 LLM 입출력이 실린 span 이 Grafana OTLP 로도 나가 초당 수신
+    # 한도(500KB)에 걸립니다. 전역 샘플러는 그대로 둡니다 — SDK 가 점수를 낼지 그것으로 정합니다.
     Langfuse(
         public_key=settings.langfuse_public_key.get_secret_value(),
         secret_key=settings.langfuse_secret_key.get_secret_value(),
         base_url=settings.langfuse_base_url,
         environment=settings.langfuse_environment,
+        tracer_provider=TracerProvider(
+            resource=Resource.create({"langfuse.environment": settings.langfuse_environment})
+        ),
     )
     return lambda: [_TokensOnLoop()]
 
