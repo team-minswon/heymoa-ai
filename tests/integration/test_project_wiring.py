@@ -5,7 +5,7 @@ from typing import Any
 import httpx
 
 from heymoa.application.dto.project_analysis.job import ProjectAnalysisJob
-from heymoa.infrastructure.container.lanes import build_project_analysis
+from heymoa.infrastructure.container.analysis_lanes import build_project_analysis
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import _FixedRegistry

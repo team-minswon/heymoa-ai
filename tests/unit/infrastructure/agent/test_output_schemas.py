@@ -14,20 +14,21 @@ from heymoa.application.policies.meeting_analysis import SummaryLimits
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
 from heymoa.infrastructure.agent.analysis.agenda import (
     reading_output,
+    reconciliation_output,
     segmentation_output,
     synthesis_output,
 )
-from heymoa.infrastructure.agent.analysis.assignment_output import AssignmentOutput
-from heymoa.infrastructure.agent.analysis.meeting_output import (
+from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOutput
+from heymoa.infrastructure.agent.analysis.outputs.meeting import (
     LINK_OUTPUTS,
     EvaluationOutput,
     RelationOutput,
 )
-from heymoa.infrastructure.agent.analysis.project_relation_output import (
+from heymoa.infrastructure.agent.analysis.outputs.project_relation import (
     ProjectRelationOutput,
 )
-from heymoa.infrastructure.agent.analysis.project_summary_output import SummaryOutput
-from heymoa.infrastructure.agent.analysis.summary_output import build_summary_output
+from heymoa.infrastructure.agent.analysis.outputs.project_summary import SummaryOutput
+from heymoa.infrastructure.agent.analysis.outputs.summary import build_summary_output
 from heymoa.infrastructure.agent.live.model_io.output import RawOutput
 
 
@@ -63,6 +64,7 @@ def _ref_siblings(node: Any, path: str = "") -> list[str]:
         segmentation_output(3),
         reading_output(3),
         synthesis_output(3, 2),
+        reconciliation_output(3),
     ],
 )
 def test_출력_스키마의_참조_옆에_키워드가_없습니다(schema: type[BaseModel]) -> None:

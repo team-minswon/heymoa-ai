@@ -10,7 +10,7 @@ from sqlalchemy import event
 
 from heymoa.application.dto.project_analysis.run import ProjectRunConflictError
 from heymoa.application.policies.callback import TrustedOrigins
-from heymoa.infrastructure.container.lanes import build_project_analysis
+from heymoa.infrastructure.container.analysis_lanes import build_project_analysis
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.presentation.schemas.project_analysis import project_analysis_request

@@ -12,7 +12,7 @@ from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.limited_single_flight import LimitedSingleFlight
 from heymoa.application.services.meeting_execution import MeetingExecution
-from heymoa.infrastructure.container.lanes import build_analysis_running
+from heymoa.infrastructure.container.analysis_lanes import build_analysis_running
 from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
 from heymoa.infrastructure.persistence.meeting_archive import input_version as meeting_input_version
 from heymoa.infrastructure.policies.loading import load_policies

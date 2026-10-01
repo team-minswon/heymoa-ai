@@ -10,17 +10,19 @@ from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import 
 from heymoa.application.dto.meeting_analysis.agenda import (
     AgendaDraft,
     AgendaReadingInput,
+    ConclusionChangeDraft,
     DecisionSynthesisInput,
     NumberedSentenceDraft,
+    ReconciliationInput,
 )
 from heymoa.application.dto.meeting_analysis.input import MeetingInput, MeetingProposal
-from heymoa.application.dto.meeting_analysis.summary import RelationKey
+from heymoa.application.dto.meeting_analysis.summary import RelationKey, SummarySentence
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
 from heymoa.infrastructure.agent.analysis.agenda import (
     reading_output,
+    reconciliation_output,
     segmentation_output,
-    strip_labels,
     synthesis_output,
 )
 
@@ -111,6 +113,46 @@ async def test_스키마에_없는_출력은_구조화_출력_거절입니다(me
         await build(model).segment_agendas(ordered(meeting), Tsid(9))
 
 
+def pieces(meeting: MeetingInput) -> ReconciliationInput:
+    first, second, *_ = meeting.current_items
+    return ReconciliationInput(
+        (
+            (SummarySentence("일반 배터리를 씁니다.", (first.reference,), ()),),
+            (SummarySentence("손 발전기를 씁니다.", (second.reference,), ()),),
+        )
+    )
+
+
+async def test_조각_결론_대조의_번호를_옮기고_경위의_결론_번호를_지웁니다(
+    meeting: MeetingInput,
+) -> None:
+    model = Model(
+        {"changes": [{"earlier": "C1", "later": "C2", "note": "C1 에서 바꿨습니다 (C2)."}]}
+    )
+
+    draft = await build(model).reconcile_conclusions(pieces(meeting), Tsid(9))
+
+    assert draft.changes == (ConclusionChangeDraft(1, 2, "에서 바꿨습니다."),)
+
+
+async def test_대조_렌더는_조각마다_결론을_이어_붙인_번호로_싣습니다(meeting: MeetingInput) -> None:
+    model = Model({"changes": []})
+
+    await build(model).reconcile_conclusions(pieces(meeting), Tsid(9))
+
+    rendered = model.messages[-1].content
+    assert (
+        "[조각 1]\nC1 일반 배터리를 씁니다." in rendered,
+        "[조각 2]\nC2 손 발전기를 씁니다." in rendered,
+    ) == (True, True)
+
+
+def test_대조_번호는_입력_결론_번호만_고를_수_있습니다() -> None:
+    schema = reconciliation_output(2).model_json_schema()
+    change = schema["$defs"]["ConclusionChangeOutput"]["properties"]
+    assert (change["earlier"]["enum"], change["later"]["enum"]) == (["C1", "C2"], ["C1", "C2"])
+
+
 def test_명제_번호는_입력에_실린_번호만_고를_수_있습니다() -> None:
     schema = segmentation_output(3).model_json_schema()
     start = schema["$defs"]["AgendaStartOutput"]["properties"]["start"]
@@ -138,8 +180,14 @@ def test_결정_목록은_도입_상한까지입니다() -> None:
         ("PDF 파일을 공유합니다.", "PDF 파일을 공유합니다."),
     ],
 )
-def test_명제_번호만_지우고_다른_글자는_남깁니다(text: str, stripped: str) -> None:
-    assert strip_labels(text) == stripped
+async def test_명제_번호만_지우고_다른_글자는_남깁니다(
+    meeting: MeetingInput, text: str, stripped: str
+) -> None:
+    model = Model({"agendas": [{"start": "P1", "title": text}]})
+
+    drafts = await build(model).segment_agendas(ordered(meeting), Tsid(9))
+
+    assert drafts[0].title == stripped
 
 
 class Nested(BaseCallbackHandler):

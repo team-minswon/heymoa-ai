@@ -1,11 +1,15 @@
-"""안건 요약 그래프. 경계 하나 → 안건 해석(처리 단위마다 Send)·결정 종합 → 조립.
+"""안건 요약 그래프. 경계 하나 → 안건 해석(처리 단위마다 Send)·결정 종합 → 나뉜 안건의 조각 결론 대조 → 조립.
 
-    START → segment ─┬─ Send × 처리 단위 → read ─┐
-                     └─ synthesize ──────────────┴→ assemble → END   (종합이 해석과 동시)
-    START → segment → Send × 처리 단위 → read → synthesize → assemble → END   (종합이 해석 뒤)
+    START → segment ─┬─ Send × 처리 단위 → read → gather ─┬─ Send × 나뉜 안건 → reconcile ─┐
+                     │                                    └────────────────────────────────┴→ settle ─┐
+                     └─ synthesize ───────────────────────────────────────────────────────────────────┴→ assemble   (종합이 해석과 동시)
+    START → segment → Send × 처리 단위 → read → gather → (reconcile) → settle → synthesize → assemble   (종합이 해석 뒤)
+
+`gather` 는 해석이 다 끝난 자리, `settle` 은 대조가 다 끝난 자리입니다. 대조할 안건이 없어도 `settle` 을
+지나므로 조립이 해석·대조·종합을 모두 기다린 뒤 한 번 돕니다. 나뉘지 않은 안건은 대조를 지나지 않습니다.
 
 노드는 application 의 순수 함수와 모델 호출만 부릅니다. 동시 실행 상한은 run config 의
-`max_concurrency` 가 해석·종합을 합쳐 겁니다. 호출 단위 하나의 실패·시간 초과는 노드 안에서 그
+`max_concurrency` 가 해석·종합·대조를 합쳐 겁니다. 호출 단위 하나의 실패·시간 초과는 노드 안에서 그
 단위의 대체 결과와 사유로 바꿔 나머지 단위를 막지 않고, 바깥 취소는 그대로 올립니다. 왜 노드 안에서
 잡는지는 [ADR](../../../../../docs/decisions/2026-10-01-dag-flows-use-langgraph.md)에 있습니다.
 """
@@ -27,6 +31,8 @@ from heymoa.application.dto.meeting_analysis.agenda import (
     DecisionSynthesisDraft,
     DecisionSynthesisInput,
     DroppedItems,
+    ReconciliationDraft,
+    ReconciliationInput,
     UnitFailure,
 )
 from heymoa.application.dto.meeting_analysis.input import MeetingInput, MeetingProposal
@@ -36,27 +42,32 @@ from heymoa.application.policies.meeting_analysis import AgendaSummaryPolicy
 from heymoa.application.services.meeting_agenda_readings import (
     AgendaReading,
     LeadSynthesis,
+    build_fallback_reading,
     build_reading_input,
-    fallback_reading,
     to_lead_synthesis,
     to_reading,
     to_unit_failure,
     validate_agenda_starts,
 )
-from heymoa.application.services.meeting_agenda_summary import (
-    build_summary,
-    count_split_conclusions,
+from heymoa.application.services.meeting_agenda_reconciliation import (
+    Reconciliation,
+    apply_reconciliation,
+    build_reconciliation_input,
+    split_agendas,
 )
+from heymoa.application.services.meeting_agenda_summary import build_summary
 from heymoa.application.services.meeting_agendas import Agendas, build_agendas, order_proposals
 from heymoa.application.services.meeting_lead_candidates import lead_candidates
 from heymoa.infrastructure.observability import ABORTED, ERROR, OK, Callbacks, measure
 
 __all__ = ["AgendaSummaryGenerator", "LangGraphAgendaSummarizer"]
 
+# 250 줄을 넘지만 나누지 않습니다. 노드들이 그래프 상태 타입과 단위 실패 처리를 함께 써서, 나누면 그 둘을 공개면에 올려야 합니다.
+
 
 # 모델 호출 port 와 그래프 상태 두 타입은 이 그래프만 쓰는 모양이라 구현과 함께 둡니다.
 class AgendaSummaryGenerator(Protocol):
-    """안건 요약의 모델 호출 셋입니다. 출력은 번호 그대로의 초안이고, 번호를 명제로 되돌리고 범위를
+    """안건 요약의 모델 호출 넷입니다. 출력은 번호 그대로의 초안이고, 번호를 명제로 되돌리고 범위를
     검사하는 것은 부르는 쪽이 합니다. 사용자에게 보이는 글에 새어 나온 명제 번호는 지워서 돌려줍니다.
     시간 상한은 부르는 쪽이 두며, 파싱·호출 실패와 취소는 전파합니다."""
 
@@ -76,9 +87,21 @@ class AgendaSummaryGenerator(Protocol):
         """도입 후보에서 회의 제목 한 줄과 최종 결정 목록을 받습니다. 목록은 정책 상한 이하입니다."""
         ...
 
+    async def reconcile_conclusions(
+        self, inputs: ReconciliationInput, run_id: Tsid
+    ) -> ReconciliationDraft:
+        """나뉜 안건 하나의 조각 결론에서 뒤 결론으로 바뀐 앞 결론의 짝을 받습니다."""
+        ...
+
 
 type _Reading = tuple[int, AgendaReading, UnitFailure | None]
 """처리 단위 순번, 해석(실패면 대체 결과), 대체 사유입니다."""
+
+type _Revision = tuple[int, AgendaReading]
+"""대조가 고친 처리 단위 순번과 고친 해석입니다. 같은 순번의 해석을 대신합니다."""
+
+type _Reconciled = tuple[int, Reconciliation | None, UnitFailure | None]
+"""대조한 안건 순번, 대조 결과(실패면 None), 실패 사유입니다."""
 
 
 class _State(TypedDict, total=False):
@@ -89,6 +112,8 @@ class _State(TypedDict, total=False):
     segmentation: UnitFailure | None
     segmentation_dropped: int
     readings: Annotated[list[_Reading], operator.add]
+    revisions: Annotated[list[_Revision], operator.add]
+    reconciled: Annotated[list[_Reconciled], operator.add]
     synthesis: LeadSynthesis | None
     synthesis_failure: UnitFailure | None
     summary: AgendaSummary
@@ -99,6 +124,13 @@ class _ReadTask(TypedDict):
     agendas: Agendas
     run_id: Tsid
     unit: int
+
+
+class _ReconcileTask(TypedDict):
+    run_id: Tsid
+    agenda: int
+    pieces: tuple[tuple[int, AgendaReading], ...]
+    """그 안건의 처리 단위 순번과 해석입니다. 처리 단위 순입니다."""
 
 
 class LangGraphAgendaSummarizer:
@@ -143,23 +175,34 @@ class LangGraphAgendaSummarizer:
 
 
 def _build_graph(generator: AgendaSummaryGenerator, policy: AgendaSummaryPolicy) -> Any:
-    """종합을 해석과 동시에 돌리면 둘이 한 단계에 서고, 아니면 종합이 해석 뒤 단계에 섭니다."""
+    """종합을 해석과 동시에 돌리면 조립이 대조와 종합을 함께 기다리고, 아니면 종합이 대조 뒤에 섭니다."""
     seconds = policy.unit_timeout_seconds
     graph = StateGraph(_State)
     graph.add_node("segment", _segment_node(generator, policy, seconds))
     graph.add_node("read", _read_node(generator, seconds), input_schema=_ReadTask)
+    graph.add_node("gather", _pass)
+    graph.add_node("reconcile", _reconcile_node(generator, seconds), input_schema=_ReconcileTask)
+    graph.add_node("settle", _pass)
     graph.add_node("synthesize", _synthesize_node(generator, policy, seconds))
     graph.add_node("assemble", _assemble_node(policy))
     graph.add_edge(START, "segment")
-    graph.add_conditional_edges("segment", _fan_out, ["read", "synthesize"])
+    graph.add_conditional_edges("segment", _fan_out, ["read", "gather"])
+    graph.add_edge("read", "gather")
+    graph.add_conditional_edges("gather", _reconcile_fan_out(policy), ["reconcile", "settle"])
+    graph.add_edge("reconcile", "settle")
     if policy.synthesize_with_reading:
         graph.add_edge("segment", "synthesize")
-        graph.add_edge("read", "assemble")
+        graph.add_edge(["settle", "synthesize"], "assemble")
     else:
-        graph.add_edge("read", "synthesize")
-    graph.add_edge("synthesize", "assemble")
+        graph.add_edge("settle", "synthesize")
+        graph.add_edge("synthesize", "assemble")
     graph.add_edge("assemble", END)
     return graph.compile()
+
+
+def _pass(state: _State) -> _State:
+    """앞 단계가 다 끝난 것을 기다리는 자리입니다. 상태는 바꾸지 않습니다."""
+    return {}
 
 
 def _segment_node(
@@ -188,7 +231,7 @@ def _segment_node(
 
 
 def _fan_out(state: _State) -> list[Send] | str:
-    """처리 단위마다 해석을 하나씩 보냅니다. 단위가 없으면 바로 종합으로 갑니다."""
+    """처리 단위마다 해석을 하나씩 보냅니다. 단위가 없으면 해석이 끝난 자리로 바로 갑니다."""
     agendas = state["agendas"]
     sends = [
         Send(
@@ -197,7 +240,7 @@ def _fan_out(state: _State) -> list[Send] | str:
         )
         for index in range(len(agendas.units))
     ]
-    return sends or "synthesize"
+    return sends or "gather"
 
 
 def _read_node(generator: AgendaSummaryGenerator, seconds: float) -> Any:
@@ -213,8 +256,56 @@ def _read_node(generator: AgendaSummaryGenerator, seconds: float) -> Any:
 
         reading, failure = await _attempt(read, seconds)
         if reading is None:
-            reading = fallback_reading(inputs, unit)
+            reading = build_fallback_reading(inputs, unit)
         return {"readings": [(task["unit"], reading, failure)]}
+
+    return node
+
+
+def _reconcile_fan_out(policy: AgendaSummaryPolicy) -> Callable[[_State], list[Send] | str]:
+    """결론이 둘 이상의 처리 단위에서 나온 안건마다 대조를 하나씩 보냅니다. 끄면 보내지 않습니다."""
+
+    def route(state: _State) -> list[Send] | str:
+        if not policy.reconcile_split_conclusions:
+            return "settle"
+        readings = _raw_readings(state)
+        units = state["agendas"].units
+        sends = [
+            Send(
+                "reconcile",
+                _ReconcileTask(
+                    run_id=state["run_id"],
+                    agenda=agenda,
+                    pieces=tuple(
+                        (index, reading)
+                        for index, (unit, reading) in enumerate(zip(units, readings, strict=True))
+                        if unit.agenda == agenda
+                    ),
+                ),
+            )
+            for agenda in split_agendas(state["agendas"], readings)
+        ]
+        return sends or "settle"
+
+    return route
+
+
+def _reconcile_node(generator: AgendaSummaryGenerator, seconds: float) -> Any:
+    """대조가 실패하면 조각 해석을 그대로 둡니다. 지금처럼 조각 결론을 모두 합치는 자리로 돌아갑니다."""
+
+    async def node(task: _ReconcileTask) -> _State:
+        units = tuple(index for index, _ in task["pieces"])
+        pieces = tuple(reading for _, reading in task["pieces"])
+
+        async def reconcile() -> Reconciliation:
+            draft = await generator.reconcile_conclusions(
+                build_reconciliation_input(pieces), task["run_id"]
+            )
+            return apply_reconciliation(draft, pieces)
+
+        result, failure = await _attempt(reconcile, seconds)
+        revisions = list(zip(units, result.pieces, strict=True)) if result else []
+        return {"revisions": revisions, "reconciled": [(task["agenda"], result, failure)]}
 
     return node
 
@@ -246,6 +337,7 @@ def _assemble_node(policy: AgendaSummaryPolicy) -> Any:
     def node(state: _State) -> _State:
         agendas = state["agendas"]
         readings = _ordered(state)
+        reconciled = sorted(state.get("reconciled", []), key=_agenda)
         synthesis = state["synthesis"]
         result = build_summary(
             state["inputs"], state["relations"], agendas, readings, synthesis, policy
@@ -255,12 +347,15 @@ def _assemble_node(policy: AgendaSummaryPolicy) -> Any:
             state["segmentation"],
             tuple(failure for _, _, failure in sorted(state.get("readings", []), key=_unit)),
             state["synthesis_failure"],
-            count_split_conclusions(agendas, readings),
+            len(split_agendas(agendas, _raw_readings(state))),
             DroppedItems(
                 state["segmentation_dropped"],
                 sum(r.dropped for r in readings),
                 synthesis.dropped if synthesis else 0,
+                sum(result.dropped for _, result, _ in reconciled if result),
             ),
+            tuple(failure for _, _, failure in reconciled),
+            sum(result.changed for _, result, _ in reconciled if result),
         )
         return {"summary": summary}
 
@@ -268,12 +363,22 @@ def _assemble_node(policy: AgendaSummaryPolicy) -> Any:
 
 
 def _ordered(state: _State) -> tuple[AgendaReading, ...]:
-    """해석을 끝난 순서가 아니라 처리 단위 순서로 늘어놓습니다."""
+    """처리 단위 순서의 해석에 대조가 고친 것을 덮습니다."""
+    revised = dict(state.get("revisions", []))
+    return tuple(revised.get(index, reading) for index, reading in enumerate(_raw_readings(state)))
+
+
+def _raw_readings(state: _State) -> tuple[AgendaReading, ...]:
+    """해석을 끝난 순서가 아니라 처리 단위 순서로 늘어놓습니다. 대조 전의 해석입니다."""
     return tuple(reading for _, reading, _ in sorted(state.get("readings", []), key=_unit))
 
 
 def _unit(reading: _Reading) -> int:
     return reading[0]
+
+
+def _agenda(reconciled: _Reconciled) -> int:
+    return reconciled[0]
 
 
 async def _attempt[T](

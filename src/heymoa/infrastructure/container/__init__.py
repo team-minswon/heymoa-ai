@@ -48,21 +48,17 @@ from heymoa.infrastructure.container.adapters import (
     build_search,
     build_server_client,
 )
-from heymoa.infrastructure.container.config import Settings
-from heymoa.infrastructure.container.lanes import (
+from heymoa.infrastructure.container.analysis_lanes import (
     build_analysis_running,
-    build_chat,
-    build_judge_client,
     build_meeting_analysis,
     build_project_analysis,
     build_project_candidates,
-    deleted_note_sweep,
-    live_dispatch,
-    live_index,
     meeting_queue_consumer,
     project_queue_consumer,
-    queue_consumer,
 )
+from heymoa.infrastructure.container.config import Settings
+from heymoa.infrastructure.container.lanes import build_chat, deleted_note_sweep, queue_consumer
+from heymoa.infrastructure.container.live_lanes import build_judge_client, live_dispatch, live_index
 from heymoa.infrastructure.llm import drift
 from heymoa.infrastructure.llm.prompts import (
     ProductionPrompts,

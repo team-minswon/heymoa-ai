@@ -113,7 +113,7 @@ class LiveRelationService:
         self._group: TaskGroup | None = None
 
     @asynccontextmanager
-    async def serving(self) -> AsyncIterator[None]:
+    async def open_slots(self) -> AsyncIterator[None]:
         """워커가 사는 동안 흐름을 띄울 자리를 엽니다. 이 안에서는 신호와 tick 이 흐름을 기다리지 않습니다.
 
         자리 밖(재생·테스트)에서는 흐름을 끝까지 돌리고 돌아옵니다.
@@ -147,7 +147,11 @@ class LiveRelationService:
         except Exception as error:  # noqa: BLE001 — 다음 tick 이 다시 찾습니다
             return self._drain(type(error).__name__)
         for note in notes:
-            await self._start(note.note_id, RelationTrigger.POLL, partial(self._load, note))
+            await self._start(
+                note.note_id,
+                RelationTrigger.POLL,
+                partial(self._load_snapshot_marking_closed, note),
+            )
         return self._drain(None)
 
     def _drain(self, find_error_type: str | None) -> RelationTickReport:
@@ -204,7 +208,9 @@ class LiveRelationService:
         elapsed = max(0, round((self._monotonic() - started) * 1000))
         self._finished.append(RelationRunReport(note_id, trigger, elapsed, counts, error_type))
 
-    async def _load(self, note: UnjudgedNote) -> tuple[LiveSnapshot, Sequence[Change]]:
+    async def _load_snapshot_marking_closed(
+        self, note: UnjudgedNote
+    ) -> tuple[LiveSnapshot, Sequence[Change]]:
         """마지막으로 적용한 전사 자리의 스냅숏을 읽습니다.
 
         색인은 열렸다는데 스냅숏에 없는 명제는 그사이 닫힌 것이라 판정받은 것으로 적습니다. 안 적으면

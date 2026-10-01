@@ -138,4 +138,6 @@ async def test_지표에_종료_사유와_조회_횟수_깊이가_남습니다()
         "heymoa.knowledge_graph.duration": (attributes, 125.0),
         "heymoa.knowledge_graph.reads": (attributes, result.reads),
         "heymoa.knowledge_graph.depth": (attributes, result.depth),
+        "heymoa.knowledge_graph.frontier": (attributes, result.widest_frontier),
+        "heymoa.knowledge_graph.chunks": (attributes, result.chunks),
     }

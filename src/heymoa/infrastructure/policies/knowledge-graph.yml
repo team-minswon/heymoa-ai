@@ -11,6 +11,8 @@ max_reads: 12
 # 한 홉 읽기 하나의 관계 상한(서버 limit). 넘치면 서버가 잘라 알리고 코어가 frontier 를 갈라 다시 읽습니다.
 # 한 번 읽기 계약 상한(100)을 넘게 적으면 기동이 막힙니다.
 page_limit: 50
+# 한 읽기에 싣는 frontier 항목 수. 서버 설정 상한(max-frontier: 20)과 같은 값이고, 넘게 적으면 기동이 막힙니다.
+max_frontier: 20
 # 선택한 경로의 근거 본문을 문맥에 실을 때의 문자 상한입니다.
 max_evidence_characters: 12000
 # 읽기 사이에만 봅니다. 진행 중인 조회는 HTTP timeout 이 자릅니다.

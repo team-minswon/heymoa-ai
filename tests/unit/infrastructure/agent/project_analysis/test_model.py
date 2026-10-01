@@ -13,11 +13,11 @@ from heymoa.application.dto.project_analysis.input import ProjectInput
 from heymoa.application.dto.project_analysis.summary import ProjectSummary
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.project_analysis import ProjectInputTooLargeError
-from heymoa.infrastructure.agent.analysis.project import LangChainProjectGenerator, _schema_for
-from heymoa.infrastructure.agent.analysis.project_summary_output import (
+from heymoa.infrastructure.agent.analysis.outputs.project_summary import (
     ApprovedOnlySummaryOutput,
     SummaryOutput,
 )
+from heymoa.infrastructure.agent.analysis.project import LangChainProjectGenerator, _schema_for
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies

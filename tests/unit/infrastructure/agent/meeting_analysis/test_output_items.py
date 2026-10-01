@@ -9,10 +9,10 @@ import pytest
 from pydantic import ValidationError
 
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
-from heymoa.infrastructure.agent.analysis.assignment_output import AssignmentOutput
-from heymoa.infrastructure.agent.analysis.meeting_output import EvaluationOutput, RelationOutput
-from heymoa.infrastructure.agent.analysis.output_items import ItemListOutput
-from heymoa.infrastructure.agent.analysis.project_relation_output import ProjectRelationOutput
+from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOutput
+from heymoa.infrastructure.agent.analysis.outputs.items import ItemListOutput
+from heymoa.infrastructure.agent.analysis.outputs.meeting import EvaluationOutput, RelationOutput
+from heymoa.infrastructure.agent.analysis.outputs.project_relation import ProjectRelationOutput
 
 _EXECUTES = {
     "judgment": "PROPOSED",

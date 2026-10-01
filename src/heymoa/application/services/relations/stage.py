@@ -1,6 +1,6 @@
 """관계 흐름 한 번의 규칙입니다. 끝점 변화에 반응하고, 새 명제의 관계를 물어 이력에 덧붙입니다.
 
-세 단계로 나눕니다 — 읽기(`begin`) → 도착마다 판정(`ask`) → 반영(`finish`). 판정은 서로를 보지 않아
+세 단계로 나눕니다 — 읽기(`begin_round`) → 도착마다 판정(`ask_arrival`) → 반영(`finish_round`). 판정은 서로를 보지 않아
 도착마다 따로 돌 수 있고, 반영은 도착 순서대로 앞 도착의 사건을 보며 한 번에 씁니다. 순서를 잇는
 것은 관계 흐름 그래프입니다(`infrastructure/agent/live/relations/graph.py`).
 
@@ -176,7 +176,7 @@ class RelationStage:
         measured = await self._index.measure_related(note_id, probes)
         return tuple(rank_proposals(pool, axes, self._ranking) for axes in measured)
 
-    async def begin(self, cycle: RelationCycle) -> RelationRound:
+    async def begin_round(self, cycle: RelationCycle) -> RelationRound:
         """이력을 읽고 끝점 변화에 반응합니다. 이력을 못 읽으면 올립니다."""
         history = await self._ledger.load_events(cycle.note_id)
         reactions: list[RelationEvent] = []
@@ -190,7 +190,7 @@ class RelationStage:
             frozenset(event.edge.source for event in history),
         )
 
-    async def ask(
+    async def ask_arrival(
         self, round_: RelationRound, arrival: RelationArrival, *, seconds: float
     ) -> JudgedArrival:
         """도착 하나의 관계를 묻습니다. 판정자 장애·시간 초과는 이 도착의 관계 없음입니다(09-28 결정).
@@ -213,7 +213,7 @@ class RelationStage:
             )
         return JudgedArrival(arrival, query, answers, truncated_questions=cut)
 
-    async def finish(
+    async def finish_round(
         self, round_: RelationRound, judged: Sequence[JudgedArrival]
     ) -> RelationCycleOutcome:
         """판정을 도착 순서대로 사건으로 옮겨 한 번에 덧붙이고, 물은 도착을 판정받은 것으로 적습니다."""

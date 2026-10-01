@@ -1,0 +1,72 @@
+<title>APP-775 관계 작업 원장</title>
+<style>
+:root {
+  --bg: #f6f7f5; --fg: #1d2420; --muted: #5d6862; --line: #d5dbd6; --accent: #2f6f5a; --bad: #a3402e; --box: #ffffff;
+  --sans: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #151a17; --fg: #e3e9e5; --muted: #9aa69f; --line: #2c3530; --accent: #7cc3a8; --bad: #e08a78; --box: #1c2320; color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #151a17; --fg: #e3e9e5; --muted: #9aa69f; --line: #2c3530; --accent: #7cc3a8; --bad: #e08a78; --box: #1c2320; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: 15px/1.65 var(--sans); padding-inline: 16px; padding-block: 32px; margin: 0; }
+main { max-width: 46rem; margin: 0 auto; display: grid; gap: 28px; }
+h1 { font-size: 1.45rem; line-height: 1.3; margin: 0; text-wrap: balance; }
+h2 { font-size: .8rem; letter-spacing: .08em; color: var(--muted); margin: 0 0 8px; }
+p { margin: 0 0 8px; }
+ul { margin: 0; padding-left: 1.2em; }
+.key { font: 600 .8rem var(--mono); color: var(--accent); }
+.bad { color: var(--bad); }
+.muted { color: var(--muted); font-size: .9em; }
+code { font-family: var(--mono); font-size: .88em; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .92em; }
+th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+td.n { font-family: var(--mono); text-align: right; white-space: nowrap; }
+svg { width: 100%; height: auto; display: block; }
+svg text { font: 13px var(--sans); fill: var(--fg); }
+svg .node { fill: var(--box); stroke: var(--line); stroke-width: 1.5; }
+svg .hot { fill: var(--box); stroke: var(--accent); stroke-width: 2; }
+svg .edge { stroke: var(--muted); stroke-width: 1.5; fill: none; marker-end: url(#arr); }
+svg .warn { stroke: var(--bad); stroke-dasharray: 4 3; }
+svg .lab { font-size: 11.5px; fill: var(--muted); }
+svg .badt { fill: var(--bad); font-size: 11.5px; }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<main>
+<main>
+  <header>
+    <div class="key">APP-775 · heymoa-ai · #218 · migrations 0024_relation_events</div>
+    <h1>실시간 관계 이력을 heymoa-ai DB 에 쌓아, 서버 API 없이도 관계 흐름이 돌 수 있게 했습니다</h1>
+  </header>
+  <section>
+    <h2>어디에 쌓나</h2>
+    <svg viewBox="0 0 720 190" role="img" aria-label="관계 흐름 그래프가 스위치를 거쳐 DB 원장에 읽고 쓰고, 최종 관계는 RELATIONS 콜백으로 서버에 간다">
+      <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor" style="color:var(--muted)"/></marker></defs>
+      <rect class="node" x="10" y="60" width="140" height="50" rx="8"/><text x="80" y="82" text-anchor="middle">관계 흐름 그래프</text><text class="lab" x="80" y="99" text-anchor="middle">회의당 하나</text>
+      <rect class="node" x="200" y="60" width="130" height="50" rx="8"/><text x="265" y="82" text-anchor="middle">RELATION_LEDGER</text><text class="lab" x="265" y="99" text-anchor="middle">스위치</text>
+      <rect class="hot" x="390" y="20" width="200" height="50" rx="8"/><text x="490" y="42" text-anchor="middle">relation_events (기본)</text><text class="lab" x="490" y="59" text-anchor="middle">회의별 잠금 · 길이 대조</text>
+      <rect class="node" x="390" y="100" width="200" height="50" rx="8"/><text x="490" y="130" text-anchor="middle">server (서버 API 생길 때)</text>
+      <path class="edge" d="M150 85 H196"/><path class="edge" d="M330 78 C360 78 360 45 386 45"/><path class="edge warn" d="M330 92 C360 92 360 125 386 125"/>
+      <text class="lab" x="10" y="175">최종 관계는 지금처럼 RELATIONS 콜백 본문으로 서버에 갑니다. 서버 계약은 그대로입니다.</text>
+    </svg>
+  </section>
+  <section>
+    <h2>지키는 것</h2>
+    <div class="scroll"><table>
+      <tr><th>상황</th><th>동작</th></tr>
+      <tr><td>두 흐름이 같은 회의에 동시에 덧붙임</td><td>회의별 잠금으로 한 줄로 세우고, 읽은 길이와 다르면 충돌로 돌려보냄</td></tr>
+      <tr><td>사람이 승인한 관계에 AI 차이 기록이 옴</td><td>승인 유지 (D4)</td></tr>
+      <tr><td>회의 삭제</td><td>원장 행도 함께 지움</td></tr>
+      <tr><td>DB 오류·깨진 payload</td><td><code>RelationLedgerError</code> 로 옮김</td></tr>
+    </table></div>
+    <p class="muted"><code>LIVE_RELATIONS_ENABLED</code> 는 여전히 기본 꺼짐입니다. 회의 뒤 RELATIONS 가 이 원장을 이어받는 일은 APP-815 입니다.</p>
+  </section>
+  <section>
+    <h2>확인</h2>
+    <ul>
+      <li>검사 넷 통과, 직렬 전체 3,651 passed, 원장 통합 24 passed</li>
+      <li>tester 가 변이 다섯으로 테스트가 실제로 깨지는 것을 확인</li>
+    </ul>
+  </section>
+</main>

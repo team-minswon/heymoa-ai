@@ -9,7 +9,7 @@ __all__ = ["LiveRelationWorker"]
 
 
 class RelationService(Protocol):
-    def serving(self) -> AbstractAsyncContextManager[None]: ...
+    def open_slots(self) -> AbstractAsyncContextManager[None]: ...
 
     async def tick(self) -> RelationTickReport: ...
 
@@ -41,7 +41,7 @@ class LiveRelationWorker:
         self._sleep = sleep
 
     async def run(self) -> None:
-        async with self._service.serving():
+        async with self._service.open_slots():
             while True:
                 try:
                     report = await self._service.tick()
