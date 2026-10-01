@@ -13,10 +13,13 @@ prep ──▶ 탐색 루프 ──▶ collect
 발견에 실리고, 오케스트레이터가 그 번호를 답의 표식으로 옮깁니다.
 """
 
+import logging
 from collections.abc import Mapping, Sequence
 from typing import Any
 
 from langchain_core.messages import HumanMessage, ToolMessage
+from langchain_core.runnables import RunnableConfig
+from langgraph.errors import GraphBubbleUp
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
@@ -49,6 +52,8 @@ from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.result import ToolResult
 
 __all__ = ["NO_REPORT", "TodoGraph", "build_branch", "build_todo_graph", "node_name", "to_brief"]
+
+_LOGGER = logging.getLogger(__name__)
 
 PREP = "prep"
 LOOP = "loop"
@@ -128,7 +133,7 @@ def _build_graph(
         output_schema=output,
     )
     graph.add_node(PREP, _prep)
-    graph.add_node(LOOP, loop)
+    graph.add_node(LOOP, _isolate(loop))
     graph.add_node(COLLECT, collect)
     graph.add_edge(START, PREP)
     graph.add_edge(PREP, LOOP)
@@ -136,6 +141,22 @@ def _build_graph(
     graph.add_edge(COLLECT, END)
     # 탐색에는 승인 대기가 없어 재개할 일이 없습니다. 원 도구 결과를 checkpoint 에 남기지 않습니다.
     return graph.compile(checkpointer=False)
+
+
+def _isolate(loop: ExplorerLoop) -> Node:
+    """탐색 하나가 예외로 끝나도 턴과 다른 탐색은 잇습니다. 보고가 없는 것으로 다뤄 그 일만 실패가 됩니다."""
+
+    async def run(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]:
+        try:
+            result: dict[str, Any] = await loop.ainvoke(state, config)
+        except GraphBubbleUp:
+            raise
+        except Exception:  # noqa: BLE001 — 탐색 하나의 실패를 그 일의 실패로 가둡니다.
+            _LOGGER.exception("탐색 agent 가 보고 없이 끝났습니다")
+            return {}
+        return result
+
+    return run
 
 
 def _prep(state: ExplorerState, runtime: Runtime[AgentContext]) -> dict[str, Any]:

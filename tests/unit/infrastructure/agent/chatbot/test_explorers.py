@@ -27,7 +27,7 @@ from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.application.services.turn_context import TurnScopedContexts
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
-from heymoa.infrastructure.agent.chatbot.branches.explore import to_brief
+from heymoa.infrastructure.agent.chatbot.branches.explore import NO_REPORT, to_brief
 from heymoa.infrastructure.agent.chatbot.explorers.tools import NOT_BOUND, STILL_UNAVAILABLE
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
 from heymoa.infrastructure.llm.prompts import StaticPrompts
@@ -523,3 +523,17 @@ async def test_쓸_수_없다고_답한_도구를_다시_부르면_이미_알렸
     await _turn(_runner({"chat/note": _orchestrator(), "explorers/meetings": explorer}))
 
     assert STILL_UNAVAILABLE in str(_answers(explorer, 2)[-1].content)
+
+
+class _BrokenModel(ScriptedModel):
+    """부를 때마다 예외를 냅니다. 탐색 agent 의 모델이 죽은 경우입니다."""
+
+    def _stream(self, *args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("게이트웨이가 끊겼습니다")
+
+
+async def test_탐색_하나가_예외로_끝나도_턴은_답까지_갑니다() -> None:
+    orchestrator = _orchestrator()
+    await _turn(_runner({"chat/note": orchestrator, "explorers/meetings": _BrokenModel()}))
+
+    assert NO_REPORT.split("{label}")[1][:20] in str(_answers(orchestrator, 1)[0].content)
