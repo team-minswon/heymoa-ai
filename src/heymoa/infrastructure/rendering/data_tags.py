@@ -38,7 +38,8 @@ def fence(name: str, body: str) -> str:
 def notice(text: str) -> str:
     """heymoa 의 호출 안내 한 덩어리를 안내 태그로 감쌉니다.
 
-    안의 글도 꺾쇠를 바꿉니다. 바깥 API 의 오류 문장이 실패 사유로 섞여 올 수 있습니다.
+    바깥 API 의 오류 본문은 여기 넣지 않고 `fence` 로 따로 싣습니다. 안의 글도 꺾쇠를 바꿔
+    안내 문장이 태그를 만들지 못하게 합니다.
     """
     return f"<{NOTICE_TAG}>\n{neutralize(text)}\n</{NOTICE_TAG}>"
 
