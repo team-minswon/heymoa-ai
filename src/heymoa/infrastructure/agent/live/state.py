@@ -1,12 +1,14 @@
 from typing import Final, TypedDict
 
 from heymoa.application.dto.live import ClassificationResult, LiveSnapshot, ModelInput
+from heymoa.application.services.live.precision import PrecisionOutcome
 from heymoa.infrastructure.agent.live.model_io.candidate_output import ParsedCandidateOutput
 from heymoa.infrastructure.agent.live.model_io.output import Parsed
 
 __all__ = [
     "INPUT",
     "OUTPUT",
+    "PRECISION",
     "PROMPT_VERSION",
     "RESULT",
     "RUN_KEY",
@@ -20,6 +22,7 @@ INPUT: Final = "input"
 OUTPUT: Final = "output"
 PROMPT_VERSION: Final = "prompt_version"
 RESULT: Final = "result"
+PRECISION: Final = "precision"
 
 
 class LiveContextState(TypedDict, total=False):
@@ -31,3 +34,5 @@ class LiveContextState(TypedDict, total=False):
     output: Parsed | ParsedCandidateOutput
     prompt_version: str
     result: ClassificationResult
+    precision: PrecisionOutcome
+    """정밀 판정을 불렀을 때만 있습니다. 관측이 판정 수와 실패를 읽습니다."""

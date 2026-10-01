@@ -83,7 +83,7 @@ flowchart LR
 | 2026-09-06 | [Codex도 같은 하네스를 쓰고 상대 CLI가 리뷰한다](decisions/2026-09-06-codex-harness-cross-review.md) | harness | active |
 | 2026-09-10 | [안건은 틀이고, 실시간은 시작 선언만 잡으며, 주제는 요약이 낸다](decisions/2026-09-10-agenda-is-user-set-topics-are-summary-output.md) | service | active |
 | 2026-09-28 | [실시간 lane 은 스트림으로 깨어나고, 시도는 로그이며, 마감은 호출에만 건다](decisions/2026-09-28-live-stream-consumption.md) | service | superseded |
-| 2026-09-29 | [관계를 끈 실시간 배포의 배치 게이트는 300 토큰 / 20 초다](decisions/2026-09-29-live-batch-gate-without-relations.md) | service | active |
+| 2026-09-29 | [실시간 배치 게이트는 300 토큰 / 20 초다](decisions/2026-09-29-live-batch-gate-without-relations.md) | service | active |
 | 2026-09-29 | [실시간 lane 은 폴링으로 읽고, 대기 칸의 재처리도 같은 폴링이 든다](decisions/2026-09-29-live-polling-reprocess.md) | service | active |
 | 2026-09-29 | [분석 실행의 겹침은 advisory lock 이 아니라 한 번 적는 실행 임대가 막는다](decisions/2026-09-29-analysis-run-lease.md) | service | active |
 | 2026-09-30 | [실시간 lane 의 회의 겹침은 회의당 열린 시도 하나로 막는다](decisions/2026-09-30-live-open-attempt-guard.md) | service | active |

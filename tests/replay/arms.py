@@ -71,6 +71,14 @@ ARMS: dict[str, dict[str, Any]] = {
         "relations": "off",
     },
     "deploy-after": {"gate": (300, 20.0), "answer_rule": True, "judge": True, "relations": "off"},
+    # 두 단계(APP-773): 운영 배포에서 Jev 거름 대신 정밀 판정 모델이 새 결정·할 일·현안을 다시 봅니다.
+    "two-stage": {
+        "gate": (300, 20.0),
+        "answer_rule": True,
+        "judge": False,
+        "relations": "off",
+        "precision": True,
+    },
     # 도입 후에서 거름만 끈 조건입니다. 게이트와 거름의 몫을 가릅니다.
     "after-nofilter": {
         "gate": (150, 30.0),
@@ -265,6 +273,7 @@ async def _run(arm_name: str, limit: int | None, concurrency: int) -> None:
         model_observer=usage,
         vectors=QueryVectors(embeddings),
         retrieval={**policies.live.retrieval.model_dump(), **arm.get("retrieval", {})},
+        precision=policies.live.precision_judge if arm.get("precision") else None,
     )
     origin = urlsplit(settings.base_url)
     jev_client = httpx.AsyncClient(

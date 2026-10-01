@@ -42,7 +42,7 @@ def _used_prompts() -> set[str]:
         | {chat.delegation.direct_prompt}
         | {spec.prompt for spec in chat.explorers.values()}
         | {spec.prompt for spec in chat.providers.values()}
-        | {ClassificationPolicy().prompt}
+        | {ClassificationPolicy().prompt, load_policies().live.precision_judge.prompt}
         | {
             load_policies().meeting_analysis.relations.prompt,
             load_policies().meeting_analysis.assignments.prompt,

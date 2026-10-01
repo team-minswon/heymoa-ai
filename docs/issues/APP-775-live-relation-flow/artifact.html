@@ -36,7 +36,7 @@ svg .badt { fill: var(--bad); font-size: 11.5px; }
 <main>
 <main>
   <header>
-    <div class="key">APP-775 · heymoa-ai · #218 · migrations 0024_relation_events</div>
+    <div class="key">APP-775 · heymoa-ai · #218 · #226 · migrations 0024_relation_events</div>
     <h1>실시간 관계 이력을 heymoa-ai DB 에 쌓아, 서버 API 없이도 관계 흐름이 돌 수 있게 했습니다</h1>
   </header>
   <section>
@@ -68,5 +68,15 @@ svg .badt { fill: var(--bad); font-size: 11.5px; }
       <li>검사 넷 통과, 직렬 전체 3,651 passed, 원장 통합 24 passed</li>
       <li>tester 가 변이 다섯으로 테스트가 실제로 깨지는 것을 확인</li>
     </ul>
+  </section>
+  <section>
+    <h2>#226 배치 게이트 하나로 통합</h2>
+    <p>관계 판정이 cycle 밖으로 빠져, 관계를 켤 때 쓰던 작은 게이트(150 토큰 / 30초)를 지우고 300 / 20 하나로 합쳤습니다. 운영 모델로 우리 회의 셋을 두 게이트로 재생해 정했습니다.</p>
+    <div class="scroll"><table>
+      <tr><th>게이트</th><th>관계(서로 다른 쌍)</th><th>체감 지연 p95</th></tr>
+      <tr><td><b>300 / 20</b></td><td class="n">144 (102)</td><td class="n"><b>30~32초</b></td></tr>
+      <tr><td>150 / 30</td><td class="n">175 (114)</td><td class="n">39~40초</td></tr>
+    </table></div>
+    <p class="muted">관계 쌍 −10% 는 한 회차·세 회의 중 하나가 반대 부호라 흔들림 안입니다. 150/30 이 더 낸 관계의 상당수는 같은 쌍의 양방향·종류 중복이었습니다. 두 게이트 모두 관계의 약 30% 가 같은 쌍 중복이라 따로 고칩니다.</p>
   </section>
 </main>

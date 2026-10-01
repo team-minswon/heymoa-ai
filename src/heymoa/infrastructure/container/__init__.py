@@ -462,6 +462,7 @@ def assemble(
             callbacks=tracing,
             vectors=QueryVectors(embeddings),
             retrieval=policies.live.retrieval.model_dump(),
+            precision=policies.live.precision_judge,
         ),
         callback_origins=TrustedOrigins.of(
             settings.server.callback_origins, settings.server.internal_token.get_secret_value()
