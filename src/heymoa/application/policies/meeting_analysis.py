@@ -176,6 +176,23 @@ class MeetingAnalysisPolicy(BaseModel):
             raise ValueError("안건 요약의 단위 시간이 한 판 기한보다 짧아야 합니다")
         return self
 
+    @model_validator(mode="after")
+    def _require_attempt_within_node(self) -> "MeetingAnalysisPolicy":
+        """시도 하나의 상한이 그 시도를 감싼 자리의 상한보다 짧아야 재시도가 설 자리가 있습니다.
+
+        같으면 첫 시도가 시간을 다 쓰는 순간 자리도 함께 끝나 재시도 예산이 말뿐입니다.
+        """
+        regions = (self.relations, self.assignments, self.project_relations, self.evaluation)
+        agendas = (self.agenda_segmentation, self.agenda_reading, self.decision_synthesis)
+        if any(
+            call.timeout_seconds >= self.run_timeout_seconds for call in (*regions, self.summary)
+        ):
+            raise ValueError("영역 호출 한 번의 시간이 한 판 기한보다 짧아야 합니다")
+        unit = self.agenda_summary.unit_timeout_seconds
+        if any(call.timeout_seconds >= unit for call in agendas):
+            raise ValueError("안건 요약 호출 한 번의 시간이 단위 시간보다 짧아야 합니다")
+        return self
+
 
 def require_input_budget(rendered: str, policy: MeetingAnalysisPolicy) -> None:
     """전체 입력이 한도를 넘으면 자르지 않고 거절합니다. 토큰 용량 보증은 아닙니다."""
