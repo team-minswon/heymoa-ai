@@ -88,6 +88,8 @@ class Handoff(TypedDict):
     provider: str
     intent: str
     task: str
+    """하위 agent 가 읽는 글입니다. 핸드오프 칸을 `tool.to_intent_brief` 가 정해진 모양으로 이은 것이고,
+    옛 checkpoint 에는 `task` 인자 그대로 남아 있습니다."""
     tool_call_id: str
 
 

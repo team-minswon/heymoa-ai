@@ -12,13 +12,14 @@ from pydantic import Field, create_model
 
 from heymoa.application.policies.chat import ProviderSpec
 from heymoa.infrastructure.agent.chatbot.orchestrator.branch import ToolCall
+from heymoa.infrastructure.rendering.data_tags import fence, neutralize
 
 __all__ = [
     "build_handoff_tool",
     "is_handoff",
     "is_valid_call",
     "provider_from_tool",
-    "to_intent_task",
+    "to_intent_brief",
     "tool_name",
 ]
 
@@ -49,10 +50,28 @@ def is_valid_call(call: ToolCall, spec: ProviderSpec) -> bool:
     return args.get("intent") in spec.intents and bool(str(args.get("task", "")).strip())
 
 
-def to_intent_task(call: ToolCall) -> tuple[str, str]:
-    """`(intent, task)`입니다. `is_valid_call`을 통과한 호출에만 씁니다."""
+_LABELS = (("target", "대상"), ("task", "할 일"), ("expected", "기대 결과"))
+"""하위 agent 가 읽는 칸과 그 제목입니다. provider 프롬프트가 이 제목으로 칸을 가리킵니다."""
+
+BACKGROUND = "background"
+"""근거 요약 칸입니다. 회의에서 옮긴 말이라 지시 칸과 달리 자료 태그로 감쌉니다."""
+
+
+def to_intent_brief(call: ToolCall) -> tuple[str, str]:
+    """`(intent, 하위 agent 가 읽을 글)`입니다. `is_valid_call`을 통과한 호출에만 씁니다.
+
+    옛 checkpoint 의 호출은 `task` 하나뿐이라 「할 일」 칸만 섭니다. 칸 안의 꺾쇠는 바꿔서
+    오케스트레이터가 옮긴 말이 태그를 만들지 못하게 합니다.
+    """
     args = call["args"]
-    return str(args["intent"]), str(args.get("task", "")).strip()
+    sections = [
+        f"## {label}\n{neutralize(text)}"
+        for key, label in _LABELS
+        if (text := str(args.get(key) or "").strip())
+    ]
+    if background := str(args.get(BACKGROUND) or "").strip():
+        sections.append(f"## 근거 요약\n{fence(BACKGROUND, background)}")
+    return str(args["intent"]), "\n\n".join(sections)
 
 
 def build_handoff_tool(provider: str, intents: Collection[str]) -> BaseTool:
@@ -61,19 +80,25 @@ def build_handoff_tool(provider: str, intents: Collection[str]) -> BaseTool:
     schema = create_model(
         f"{provider.title()}Handoff",
         intent=(str, Field(pattern=pattern, description=f"허용값: {', '.join(choices)}")),
+        target=(str, Field(description="대상입니다. 팀·저장소·이슈를 이름으로 적습니다.")),
         task=(
             str,
             Field(
                 min_length=1,
-                description=(
-                    "하위 agent가 이 대화와 근거 없이 이것만 읽고 수행할 작업입니다. "
-                    "번호표(N3·K7) 대신 내용을 풀어 대상·바꿀 내용·기대 결과를 적습니다."
-                ),
+                description="할 일입니다. 만들거나 바꿀 내용(제목·본문·담당·기한)을 풀어 적습니다.",
+            ),
+        ),
+        expected=(str, Field(description="기대 결과입니다. 돌려받을 것을 한 줄로 적습니다.")),
+        background=(
+            str,
+            Field(
+                default="",
+                description="근거 요약입니다. 할 일에 필요한 회의 내용만 몇 줄로 옮깁니다.",
             ),
         ),
     )
 
-    def handoff(intent: str, task: str) -> str:
+    def handoff(intent: str, target: str, task: str, expected: str, background: str = "") -> str:
         return f"{provider}:{intent}:{task}"
 
     return StructuredTool.from_function(
@@ -81,6 +106,7 @@ def build_handoff_tool(provider: str, intents: Collection[str]) -> BaseTool:
         name=tool_name(provider),
         description=(
             f"{provider} 작업(조회·만들기·고치기)을 하위 agent에 넘깁니다. "
+            "하위 agent는 이 대화를 못 보고 칸만 읽으니 번호표(N3·K7) 대신 내용을 풀어 적습니다. "
             "쓰기는 사용자가 승인해야 실행되고, 결과는 요약으로 돌아옵니다."
         ),
         args_schema=schema,

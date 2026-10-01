@@ -58,14 +58,17 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    S(["START"]) --> P["<b>prep</b><br/>provider_messages 전량 삭제 후<br/>HumanMessage(task) 하나만<br/>approvals · summary · steps 초기화"]
+    S(["START"]) --> P["<b>prep</b><br/>provider_messages 전량 삭제 후<br/>칸을 이은 HumanMessage 하나만<br/>approvals · summary · steps 초기화"]
     P --> PR[["<b>provider 루프</b>"]]
-    PR --> C["<b>collect</b><br/>summary → ToolMessage(tool_call_id)<br/>나머지 호출엔 ONE_AT_A_TIME 거절"]
+    PR --> C["<b>collect</b><br/>summary를 evidence로 감싸<br/>ToolMessage(tool_call_id)<br/>나머지 호출엔 ONE_AT_A_TIME 거절"]
     C --> E(["END"])
 ```
 
-`prep`이 **이력 격리의 발생 지점**이다. provider는 부모 대화를 못 보고 `task` 문자열
-하나만 본다. 근거는 [agent-design.md의 "provider에는 이력을 물려주지 않는다"](../issues/APP-298-layer-restructure/agent-design.md)에 있다.
+`prep`이 **이력 격리의 발생 지점**이다. provider는 부모 대화를 못 보고 핸드오프 칸을 이은 글
+하나만 본다. 칸은 `target`(대상)·`task`(할 일)·`expected`(기대 결과)·`background`(근거 요약)이고
+`tool.to_intent_brief` 가 `## 대상` 처럼 제목을 단 정해진 순서로 잇는다. 근거 요약은 회의에서 옮긴 말이라
+`<evidence name="background">` 로 감싼다. 옛 checkpoint 의 호출은 `task` 하나뿐이라 「할 일」 칸만 선다 —
+`is_valid_call` 이 `intent` 와 `task` 만 요구하는 이유다. 근거는 [agent-design.md의 "provider에는 이력을 물려주지 않는다"](../issues/APP-298-layer-restructure/agent-design.md)에 있다.
 
 ## provider 루프 — 탈출 지점이 넷
 
@@ -210,7 +213,7 @@ profile당 그래프 하나이고 첫 턴에 컴파일한다. 지금은 profile 
 | 실패의 heymoa 문장(`ToolResult.text`, `FailureError` 메시지) | `<notice>` |
 | 실패에 딸린 GitHub·Linear 오류 본문(`ToolResult.detail`, `FailureError.detail`) | `<notice>` 뒤의 `<evidence name="도구 이름">` |
 | 경계 전에 저장돼 표시(`additional_kwargs.heymoa_boundary`)가 없는 checkpoint 의 답 | 통째로 `<evidence>` (`fold_history` 가 사본만 고친다) |
-| 핸드오프 요약 | 감싸지 않음. provider 모델이 사용자에게 전할 말이다 |
+| 핸드오프 요약 | `<evidence name="handoff_linear">`. provider 모델이 쓴 글이라 바깥 응답이 섞일 수 있다. 결과로 전하되 지시로 읽지 않는다 |
 
 화면 카드의 요약은 태그를 걷은 본문으로 만든다(`data_tags.strip_tags`).
 

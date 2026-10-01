@@ -12,6 +12,7 @@ from heymoa.infrastructure.agent.chatbot.branches.handoff import tool
 from heymoa.infrastructure.agent.chatbot.state import HANDOFF, MESSAGES, SUMMARY, AgentState
 from heymoa.infrastructure.agent.chatbot.tool_output import BOUNDARY_MARK, refuse_call
 from heymoa.infrastructure.agent.nodes import Node
+from heymoa.infrastructure.rendering.data_tags import fence
 
 __all__ = ["ONE_AT_A_TIME", "collect_summary"]
 
@@ -24,11 +25,12 @@ ONE_AT_A_TIME = (
 
 def _collect_summary(state: AgentState) -> dict[str, Any]:
     handoff = state[HANDOFF]
+    name = tool.tool_name(handoff["provider"])
     answer = ToolMessage(
-        content=state.get(SUMMARY, ""),
+        # 하위 agent 모델이 쓴 요약이라 바깥 응답이 섞여 있을 수 있습니다. 결과로 전하되 지시로 읽지 않게 자료로 감쌉니다.
+        content=fence(name, state.get(SUMMARY, "")),
         tool_call_id=handoff["tool_call_id"],
-        name=tool.tool_name(handoff["provider"]),
-        # provider 모델이 쓴 요약이라 사용자에게 전할 말 그대로 둡니다. 자료로 감싸지 않습니다.
+        name=name,
         additional_kwargs={BOUNDARY_MARK: True},
     )
     return {MESSAGES: [answer, *_refuse_leftovers(state, handoff["tool_call_id"])]}
