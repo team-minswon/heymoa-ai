@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "ActionSlot",
+    "AgendaDraft",
     "ClusterMember",
     "ClusterSentence",
     "ClusterSentenceDraft",
@@ -291,3 +292,14 @@ class SummaryDrafts:
     headline: ClusterSentenceDraft
     lead: tuple[ClusterSentenceDraft, ...]
     paragraphs: tuple[ParagraphDraft, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class AgendaDraft:
+    """안건 하나가 시작하는 자리와 제목입니다.
+
+    자리는 명제를 첫 인용 발화 순으로 늘어놓은 목록의 1 기반 번호입니다(`order_proposals`).
+    """
+
+    start: int
+    title: str
