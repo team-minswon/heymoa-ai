@@ -546,6 +546,17 @@ async def test_한_사람이_이어서_말한_할_일도_도입_후보에_남깁
     assert [p.reference for p in synthesis.proposals] == [ref(3), ref(2)]
 
 
+async def test_받는_말이_없는_할_일이_뒤따라도_결정은_도입_후보에서_뺍니다() -> None:
+    """할 일은 거르지 않아도 결정을 살리는 신호는 아닙니다. 살리면 원고 속 결정이 모두 돌아옵니다."""
+    generator = Agendas()
+    inputs = meeting(proposal(1), proposal(2, T), speakers={21: "b"})
+
+    await summarize(inputs, generator)
+
+    (synthesis,) = generator.syntheses
+    assert [p.reference for p in synthesis.proposals] == [ref(2)]
+
+
 async def test_뒤따르는_할_일이_있는_결정은_도입_후보입니다() -> None:
     generator = Agendas()
     inputs = meeting(proposal(1), proposal(2), proposal(3, T, sequence=20), speakers={21: "b"})
