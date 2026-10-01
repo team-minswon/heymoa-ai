@@ -15,7 +15,7 @@ database:
   # 태스크 하나의 연결 예산입니다(HikariCP 의 maximumPoolSize). 몫의 합이 넘으면 기동이 막힙니다.
   max_connections_per_task: 20
   live_share: 4        # cycle 이 쥐지 않는 짧은 쿼리 몫(cycle 5초 중 DB 0.1초)
-  analysis_share: 6    # 분석 자리 셋(회의 2 · 프로젝트 1) × 연결 둘(잠금 + 상태 쓰기)
+  analysis_share: 8    # 분석 자리(프로젝트 절반 내림, 회의 나머지) × 연결 둘(상태 쓰기 + 곁 색인). 겹침은 임대라 연결을 쥐지 않음
   chat_share: 2
   background_share: 2  # 색인 작업·지운 노트 청소·큐 소비
   checkpoint_share: 2
