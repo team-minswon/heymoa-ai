@@ -14,6 +14,7 @@
 
 import json
 import os
+import re
 import time
 from typing import Any
 
@@ -234,6 +235,8 @@ def _output(payload: dict[str, Any]) -> dict[str, Any]:
     name = declared.get("name")
     if name == LIVE_SCHEMA:
         return _live_output(payload)
+    if name == PRECISION_SCHEMA:
+        return _precision_output(payload)
     if name in MEETING_OUTPUTS:
         return MEETING_OUTPUTS[name](_rendered_input(payload))
     return _minimal(declared.get("schema") or {}, declared.get("schema") or {})
@@ -244,6 +247,28 @@ LIVE_SCHEMA = "live_context"
 
 **클래스 이름이 아닙니다.** 한 번 `RawOutput` 으로 짐작해 두었다가 실시간 lane 이
 조용히 `schema_invalid` 로 전부 떨어졌습니다."""
+
+
+PRECISION_SCHEMA = "live_precision"
+"""정밀 판정의 선언 이름입니다(`precision_output.py`). 실은 명제를 전부 유지로 답합니다."""
+
+
+def _precision_output(payload: dict[str, Any]) -> dict[str, Any]:
+    """`## 판정할 명제` 아래 번호마다 KEEP 입니다. 짝은 판정 노드가 추출 결과를 그대로 넘기는지만 봅니다."""
+    text = _last_text(payload)
+    listed = text.split("## 판정할 명제", 1)[-1] if "## 판정할 명제" in text else ""
+    numbers = [int(m.group(1)) for m in re.finditer(r"^(\d+)\. ", listed, re.MULTILINE)]
+    return {"verdicts": [{"item": n, "verdict": "KEEP", "kind": None} for n in numbers]}
+
+
+def _last_text(payload: dict[str, Any]) -> str:
+    for message in reversed(payload.get("input", ())):
+        content = message.get("content")
+        if isinstance(content, list):
+            content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
+        if isinstance(content, str):
+            return content
+    return ""
 
 
 def _declared_schema(payload: dict[str, Any]) -> dict[str, Any]:
