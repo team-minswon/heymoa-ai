@@ -5,7 +5,13 @@ from collections import Counter
 
 import httpx
 
-__all__ = ["SseGateway", "StructuredGateway", "ToolCallGateway", "ToolRouteGateway"]
+__all__ = [
+    "EmbeddingGateway",
+    "SseGateway",
+    "StructuredGateway",
+    "ToolCallGateway",
+    "ToolRouteGateway",
+]
 
 _USAGE = {
     "input_tokens": 100,
@@ -195,3 +201,23 @@ def _tool_reply(
         "usage": {"prompt_tokens": 300, "completion_tokens": 20, "total_tokens": 320, "cost": cost},
     }
     return httpx.Response(200, json=reply)
+
+
+class EmbeddingGateway(httpx.AsyncBaseTransport):
+    """임베딩을 답하는 게이트웨이입니다. 입력마다 같은 벡터를 주고 나간 횟수를 셉니다."""
+
+    def __init__(self, dimensions: int = 2) -> None:
+        self.calls = 0
+        self._vector = [0.5] * dimensions
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        self.calls += 1
+        sent = json.loads(request.content)
+        data = [
+            {"object": "embedding", "index": at, "embedding": self._vector}
+            for at in range(len(sent["input"]))
+        ]
+        usage = {"prompt_tokens": 3, "total_tokens": 3}
+        return httpx.Response(
+            200, json={"object": "list", "data": data, "model": sent["model"], "usage": usage}
+        )

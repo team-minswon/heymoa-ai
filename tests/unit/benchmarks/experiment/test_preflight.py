@@ -115,11 +115,34 @@ def test_미커밋_변경이_있으면_막는다(tmp_path: Path) -> None:
         require_ready(experiment, workspace, minimum_samples=_MINIMUM)
 
 
-def test_검색이_걸린_실험은_아직_막는다(tmp_path: Path) -> None:
-    experiment = _experiment(needs_index=True)
+def _chat_with_index() -> Experiment:
+    return _experiment(
+        needs_index=True,
+        workflow="chat",
+        dataset="synthetic-chat-scope-cases-26",
+        conditions=[{"name": "baseline"}],
+    )
+
+
+def test_색인_DB_가_있으면_검색이_걸린_채팅_실험이_뜬다(tmp_path: Path) -> None:
+    workspace = replace(
+        _workspace(tmp_path, cassettes=_with_cassette(tmp_path)), index_database="postgresql://x"
+    )
+    assert problems_of(_chat_with_index(), workspace, minimum_samples=_MINIMUM) == ()
+
+
+def test_색인_DB_가_없으면_검색이_걸린_실험을_막는다(tmp_path: Path) -> None:
     workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
-    with pytest.raises(NotReadyError, match="벡터도 실물 인덱스도"):
-        require_ready(experiment, workspace, minimum_samples=_MINIMUM)
+    with pytest.raises(NotReadyError, match="BENCHMARK_INDEX_DATABASE_URL"):
+        require_ready(_chat_with_index(), workspace, minimum_samples=_MINIMUM)
+
+
+def test_채팅이_아닌_실험은_검색이_걸리면_막는다(tmp_path: Path) -> None:
+    workspace = replace(
+        _workspace(tmp_path, cassettes=_with_cassette(tmp_path)), index_database="postgresql://x"
+    )
+    with pytest.raises(NotReadyError, match="채팅"):
+        require_ready(_experiment(needs_index=True), workspace, minimum_samples=_MINIMUM)
 
 
 def _comparison_with(overrides: dict[str, object]) -> Experiment:

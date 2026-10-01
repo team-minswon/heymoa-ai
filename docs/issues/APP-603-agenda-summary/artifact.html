@@ -1,0 +1,96 @@
+<title>APP-603 안건 단위 요약</title>
+<style>
+:root {
+  --bg: #f6f7f5; --fg: #1d2420; --muted: #5d6862; --line: #d5dbd6; --accent: #2f6f5a; --bad: #a3402e; --box: #ffffff;
+  --sans: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #151a17; --fg: #e3e9e5; --muted: #9aa69f; --line: #2c3530; --accent: #7cc3a8; --bad: #e08a78; --box: #1c2320; color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #151a17; --fg: #e3e9e5; --muted: #9aa69f; --line: #2c3530; --accent: #7cc3a8; --bad: #e08a78; --box: #1c2320; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: 15px/1.65 var(--sans); padding-inline: 16px; padding-block: 32px; margin: 0; }
+main { max-width: 46rem; margin: 0 auto; display: grid; gap: 28px; }
+h1 { font-size: 1.45rem; line-height: 1.3; margin: 0; text-wrap: balance; }
+h2 { font-size: .8rem; letter-spacing: .08em; color: var(--muted); margin: 0 0 8px; }
+p { margin: 0 0 8px; }
+ul { margin: 0; padding-left: 1.2em; }
+.key { font: 600 .8rem var(--mono); color: var(--accent); }
+.bad { color: var(--bad); }
+.muted { color: var(--muted); font-size: .9em; }
+code { font-family: var(--mono); font-size: .88em; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .92em; }
+th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+td.n { font-family: var(--mono); text-align: right; white-space: nowrap; }
+svg { width: 100%; height: auto; display: block; }
+svg text { font: 13px var(--sans); fill: var(--fg); }
+svg .node { fill: var(--box); stroke: var(--line); stroke-width: 1.5; }
+svg .hot { fill: var(--box); stroke: var(--accent); stroke-width: 2; }
+svg .edge { stroke: var(--muted); stroke-width: 1.5; fill: none; marker-end: url(#arr); }
+svg .warn { stroke: var(--bad); stroke-dasharray: 4 3; }
+svg .lab { font-size: 11.5px; fill: var(--muted); }
+svg .badt { fill: var(--bad); font-size: 11.5px; }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<main>
+  <header>
+    <div class="key">APP-603 · heymoa-ai · #203 305ebc77 · agenda_graph.py</div>
+    <h1>회의 요약을 안건 단위로 만드는 LangGraph 경로를 더했습니다 (스위치 기본 꺼짐)</h1>
+  </header>
+  <section>
+    <h2>무엇이 바뀌었나</h2>
+    <p>회의 뒤 분석의 SUMMARY 영역을 만드는 새 경로입니다. 모델이 명제 전부를 보고 안건 경계(시작 번호·제목)를 정하고, 짧은 안건은 앞 안건에 붙이며, 명제가 12개를 넘는 안건은 고르게 나눠 처리 단위마다 병렬로 해석합니다. 도입 결정은 해석과 동시에 종합합니다.</p>
+    <p><code>MEETING_AGENDA_SUMMARY_ENABLED</code>·<code>MEETING_SUMMARY_RELATIONS_ENABLED</code> 둘 다 기본 꺼짐이라 <b>병합만으로 운영 동작은 바뀌지 않습니다.</b> 서버·웹 계약도 그대로입니다.</p>
+  </section>
+  <section>
+    <h2>그래프 모양</h2>
+    <svg viewBox="0 0 720 270" role="img" aria-label="안건 경계 호출 뒤 처리 단위마다 해석을 병렬로 돌리고 결정 종합과 함께 조립하는 그래프">
+      <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor" style="color:var(--muted)"/></marker></defs>
+      <rect class="hot" x="10" y="95" width="120" height="50" rx="8"/><text x="70" y="117" text-anchor="middle">안건 경계</text><text class="lab" x="70" y="134" text-anchor="middle">모델 1회</text>
+      <rect class="node" x="185" y="95" width="120" height="50" rx="8"/><text x="245" y="117" text-anchor="middle">합치기·나누기</text><text class="lab" x="245" y="134" text-anchor="middle">짧은 것 붙임·긴 것 분할</text>
+      <rect class="hot" x="370" y="20" width="130" height="40" rx="8"/><text x="435" y="45" text-anchor="middle">안건 해석 단위 1</text>
+      <rect class="hot" x="370" y="75" width="130" height="40" rx="8"/><text x="435" y="100" text-anchor="middle">안건 해석 단위 N</text>
+      <text class="lab" x="435" y="132" text-anchor="middle">Send 로 병렬 · max_concurrency</text>
+      <rect class="hot" x="370" y="170" width="130" height="40" rx="8"/><text x="435" y="195" text-anchor="middle">결정 종합</text>
+      <rect class="node" x="560" y="95" width="150" height="50" rx="8"/><text x="635" y="117" text-anchor="middle">조립</text><text class="lab" x="635" y="134" text-anchor="middle">SUMMARY 결과</text>
+      <path class="edge" d="M130 120 H180"/>
+      <path class="edge" d="M305 115 C340 115 340 40 365 40"/>
+      <path class="edge" d="M305 120 C340 120 340 95 365 95"/>
+      <path class="edge" d="M130 135 C200 190 300 190 365 190"/>
+      <path class="edge" d="M500 40 C535 40 535 110 555 110"/>
+      <path class="edge" d="M500 95 H555"/>
+      <path class="edge" d="M500 190 C535 190 535 130 555 130"/>
+      <text class="badt" x="10" y="240">틀린 항목은 그 항목만 버리고 agenda_dropped{stage} 로 셉니다.</text><text class="badt" x="10" y="260">남는 것이 없을 때만 그 단위를 대체 결과로 채웁니다.</text>
+    </svg>
+  </section>
+  <section>
+    <h2>모델 출력이 틀리면</h2>
+    <div class="scroll"><table>
+      <tr><th>자리</th><th>전</th><th>후</th></tr>
+      <tr><td>근거가 빈 문장</td><td>스키마 <code>minItems: 1</code> 로 단위 전체 실패</td><td>그 문장만 버림</td></tr>
+      <tr><td>범위 밖 근거 번호</td><td>단위 전체 <code>REFERENCE_OUT_OF_RANGE</code></td><td>그 번호만 버리고, 근거가 다 사라진 문장만 버림</td></tr>
+      <tr><td>범위 밖 안건 경계</td><td>회의 전체를 개수로 자름</td><td>그 경계만 버리고, 남는 경계가 없을 때만 개수로 자름</td></tr>
+    </table></div>
+    <p class="muted">짝 검사에서 가짜 모델이 근거를 빈 배열로 내자 해석 전체가 대체로 떨어진 것이 계기입니다. 최악은 지금 동작입니다.</p>
+  </section>
+  <section>
+    <h2>제품 코드로 잰 결과 (plan 8단계 실행 기록, 10-01)</h2>
+    <p>Codex 학생으로 AMI 20회의를 돌리고, 기준 요약 문장이 결과에 담긴 비율을 판정했습니다. 높을수록 덜 잃은 것입니다.</p>
+    <div class="scroll"><table>
+      <tr><th>조건</th><th>담긴 비율 전체</th><th>할 일</th><th>결정</th></tr>
+      <tr><td>실험 최종 조합 세 회차</td><td class="n">71.3 · 74.4 · 72.0%</td><td class="n">53.2 · 63.0 · 52.2%</td><td class="n">73.9 · 75.2 · 76.3%</td></tr>
+      <tr><td><b>제품 경로, 도입 후보 거르기 끔</b></td><td class="n"><b>74.0%</b></td><td class="n"><b>58.4%</b></td><td class="n">74.8%</td></tr>
+      <tr><td>제품 경로, 거르기 켬</td><td class="n">71.9%</td><td class="n">55.5%</td><td class="n">73.5%</td></tr>
+    </table></div>
+    <ul>
+      <li>실험 세 회차 평균과 비교하면 켬 −0.6%p, 끔 +1.4%p로 둘 다 5%p 비열등 선 안입니다. 결정·할 일만 뗀 판정은 구간이 넓어 미판정입니다</li>
+      <li><b>거르기는 기본 끔입니다.</b> AMI 20·우리 회의 15에서 켬·끔을 맞댔더니, 켬이 실제 할 일을 도입 후보에서 버렸습니다. 예: AMI ES2011c 에서 끔은 「두 사람은 외관과 느낌 및 사용자 인터페이스를 디자인한다」「두 사람은 제품 평가를 수행한다」를 남겼고 켬은 둘 다 버렸습니다</li>
+      <li>네 회차(AMI·우리 회의 × 켬·끔) 모두 호출 실패 0, 대체로 채운 단위 0이었습니다</li>
+    </ul>
+  </section>
+  <section>
+    <h2>남은 것</h2>
+    <p>운영 모델(gpt-6-luna) 기준 Summary 시간 p95와 첫 시도 실패율은 아직 재지 않았습니다. 위 시간은 Codex 학생 기준(AMI p50 73초)이라 운영 값이 아닙니다. 스위치를 켜기 전 마지막 관문에서 게이트웨이로 잽니다. 피어 리뷰는 2회차까지 돌았고 남은 P1·P2 는 0건입니다.</p>
+  </section>
+</main>

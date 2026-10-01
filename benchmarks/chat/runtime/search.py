@@ -18,7 +18,7 @@ from heymoa.application.interfaces.transcript_search import (
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
 
-__all__ = ["SEARCH_DOUBLE", "FakeSearch"]
+__all__ = ["SEARCH_DOUBLE", "FakeSearch", "case_passages"]
 
 SEARCH_DOUBLE = "lexical-ngram-v1"
 """manifest 에 남기는 검색 대역의 방식입니다. 찾는 법을 바꾸면 이름도 바꿉니다. manifest 에 이 칸이 비었으면
@@ -45,22 +45,8 @@ class FakeSearch(TranscriptIndex, TranscriptSearch):
 
     @classmethod
     def from_case(cls, case: ChatCase, *, min_term_chars: int, line_interval_ms: int) -> Self:
-        """케이스 전사와 심은 검색 결과로 만듭니다.
-
-        Args:
-            line_interval_ms: 전사 줄의 시각 간격입니다. 노트 컨텍스트 대역과 같은 값이어야 검색 결과의 시각이
-                `notes.read` 의 시각과 맞습니다.
-        """
-        bodies = dict(case.note_bodies)
-        if case.profile == "note" and case.note and EVAL_NOTE_ID not in bodies:
-            bodies[EVAL_NOTE_ID] = case.note
-        lines = [
-            SearchHit(note_id, str(line), at * line_interval_ms)
-            for note_id, body in bodies.items()
-            for at, line in enumerate(body.get("transcript", []))
-        ]
-        planted = [_to_hit(each) for each in case.search_hits]
-        return cls([*lines, *planted], min_term_chars=min_term_chars)
+        """케이스 전사와 심은 검색 결과로 만듭니다(`case_passages`)."""
+        return cls(case_passages(case, line_interval_ms), min_term_chars=min_term_chars)
 
     async def covered_by_live(self, note_id: str, segment_ids: Sequence[str]) -> bool:
         return False
@@ -85,6 +71,26 @@ class FakeSearch(TranscriptIndex, TranscriptSearch):
         return [
             RetrievedHit(hit, frozenset({RetrievalChannel.VECTOR})) for *_, hit in scored[:limit]
         ]
+
+
+def case_passages(case: ChatCase, line_interval_ms: int) -> list[SearchHit]:
+    """케이스가 검색에 내놓는 말 전부입니다. 회의록 전사 줄과 케이스가 심은 검색 결과입니다.
+
+    대역과 실물 색인이 같은 것을 찾게 하려고 둘이 이 함수 하나로 읽습니다.
+
+    Args:
+        line_interval_ms: 전사 줄의 시각 간격입니다. 노트 컨텍스트 대역과 같은 값이어야 검색 결과의 시각이
+            `notes.read` 의 시각과 맞습니다.
+    """
+    bodies = dict(case.note_bodies)
+    if case.profile == "note" and case.note and EVAL_NOTE_ID not in bodies:
+        bodies[EVAL_NOTE_ID] = case.note
+    lines = [
+        SearchHit(note_id, str(line), at * line_interval_ms)
+        for note_id, body in bodies.items()
+        for at, line in enumerate(body.get("transcript", []))
+    ]
+    return [*lines, *(_to_hit(each) for each in case.search_hits)]
 
 
 def _to_hit(raw: dict[str, Any]) -> SearchHit:

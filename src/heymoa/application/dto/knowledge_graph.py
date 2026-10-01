@@ -10,7 +10,16 @@ from heymoa.application.dto.project_knowledge import MAX_PAGE_SIZE, require_appr
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection, TraversalOutcome
 
-__all__ = ["FrontierExpansion", "FrontierRead", "GraphTraversal", "TraversalResult"]
+__all__ = [
+    "MAX_FRONTIER",
+    "FrontierExpansion",
+    "FrontierRead",
+    "GraphTraversal",
+    "TraversalResult",
+]
+
+# 관계 확장 한 번에 서버가 받는 frontier 항목 수 상한입니다(서버 application.yml `max-frontier`).
+MAX_FRONTIER = 20
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,6 +58,8 @@ class FrontierRead:
         _require_frontier(self.frontier)
         if not 1 <= self.limit <= MAX_PAGE_SIZE:
             raise ValueError("한 번 읽기 관계 상한은 1~100이어야 합니다")
+        if len(self.frontier) > MAX_FRONTIER:
+            raise ValueError("한 번 읽기 frontier 는 서버 상한 이하여야 합니다")
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,9 +85,11 @@ class FrontierExpansion:
 class TraversalResult:
     """읽은 항목과 원래 방향의 관계 집합입니다. 경로는 여기서 실제 관계로 복원합니다.
 
-    `reads` 와 `depth` 는 답변에 쓰이지 않고 관측이 그립니다 — 어느 상한에 잘렸는지는
-    `outcome` 이, 얼마나 읽고 멈췄는지는 이 둘이 말합니다. `depth` 는 읽기 시작한 단계
-    수라 조각 중간에 멈춘 단계도 셉니다.
+    `reads`·`depth`·`widest_frontier`·`chunks` 는 답변에 쓰이지 않고 관측이 그립니다 — 어느
+    상한에 잘렸는지는 `outcome` 이, 얼마나 읽고 멈췄는지는 이 넷이 말합니다. `depth` 는 읽기
+    시작한 단계 수라 조각 중간에 멈춘 단계도 셉니다. `widest_frontier` 는 한 단계 frontier 의
+    최대 항목 수, `chunks` 는 그 단계들을 서버 상한으로 나눈 조각 수입니다 — 잘려서 다시 읽은
+    것은 `reads` 에만 셉니다.
     """
 
     approval_version: int
@@ -86,6 +99,8 @@ class TraversalResult:
     unread: tuple[ApprovedReference, ...]
     reads: int
     depth: int
+    widest_frontier: int
+    chunks: int
 
     def __post_init__(self) -> None:
         require_approval_version(self.approval_version)
@@ -95,8 +110,8 @@ class TraversalResult:
             raise ValueError("부분 결과에만 읽지 못한 frontier 가 남습니다")
         if self.outcome is TraversalOutcome.NO_RELATIONS and self.relations:
             raise ValueError("관계가 있으면 빈 관계로 끝난 것이 아닙니다")
-        if min(self.reads, self.depth) < 0:
-            raise ValueError("조회 횟수와 도달 깊이는 음수일 수 없습니다")
+        if min(self.reads, self.depth, self.widest_frontier, self.chunks) < 0:
+            raise ValueError("조회 횟수·도달 깊이·frontier 크기·조각 수는 음수일 수 없습니다")
 
 
 def _require_frontier(frontier: tuple[ApprovedReference, ...]) -> None:

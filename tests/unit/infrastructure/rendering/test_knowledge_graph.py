@@ -17,7 +17,9 @@ BLOCKED = relation(11, ISSUE, TASK)
 
 def result(outcome: TraversalOutcome = TraversalOutcome.COMPLETE) -> TraversalResult:
     unread = (item(4).reference,) if outcome.is_partial else ()
-    return TraversalResult(4, outcome, (TASK, DECISION, ISSUE), (CAUSED, BLOCKED), unread, 2, 1)
+    return TraversalResult(
+        4, outcome, (TASK, DECISION, ISSUE), (CAUSED, BLOCKED), unread, 2, 1, 1, 1
+    )
 
 
 def replaced(id: int, newer: ApprovedItem, older: ApprovedItem) -> ApprovedRelation:
@@ -81,7 +83,7 @@ def test_대체_관계는_이전_항목에서_나중_항목으로_읽힙니다()
     """서버 관계의 source 는 나중 항목입니다. 화살표를 시간순으로 읽으면 이력이 거꾸로 됩니다."""
     current, old = item(1), replace(item(2), current=False)
     value = TraversalResult(
-        4, TraversalOutcome.COMPLETE, (current, old), (replaced(10, current, old),), (), 1, 1
+        4, TraversalOutcome.COMPLETE, (current, old), (replaced(10, current, old),), (), 1, 1, 1, 1
     )
 
     text = _render(value, 10000)
@@ -96,7 +98,9 @@ def test_대체_사슬은_오래된_것부터_늘어놓습니다() -> None:
         replace(item(3, content="첫째"), current=False),
     )
     chain = (replaced(10, first, second), replaced(11, second, third))
-    value = TraversalResult(4, TraversalOutcome.COMPLETE, (first, second, third), chain, (), 2, 2)
+    value = TraversalResult(
+        4, TraversalOutcome.COMPLETE, (first, second, third), chain, (), 2, 2, 1, 2
+    )
 
     text = _render(value, 10000)
 
@@ -107,7 +111,7 @@ def test_사슬과_관계의_번호_옆_내용은_상한까지_자릅니다() ->
     """번호만 이으면 모델이 그 줄을 답에 옮기고, 표식 걷기가 번호를 지워 내용이 사라집니다."""
     newer, older = item(1, content="동시 자동화로 바꿉니다"), item(2, content="배포를 연기합니다")
     value = TraversalResult(
-        4, TraversalOutcome.COMPLETE, (newer, older), (relation(10, newer, older),), (), 1, 1
+        4, TraversalOutcome.COMPLETE, (newer, older), (relation(10, newer, older),), (), 1, 1, 1, 1
     )
 
     text = _render(value, 10000)
@@ -117,7 +121,9 @@ def test_사슬과_관계의_번호_옆_내용은_상한까지_자릅니다() ->
 
 def test_관계를_하나도_못_실으면_빈_그래프_대신_실패입니다() -> None:
     """탐색은 COMPLETE 여도 모델이 본 것이 비었으면 완전한 결과가 아닙니다."""
-    single = TraversalResult(4, TraversalOutcome.COMPLETE, (TASK, DECISION), (CAUSED,), (), 1, 1)
+    single = TraversalResult(
+        4, TraversalOutcome.COMPLETE, (TASK, DECISION), (CAUSED,), (), 1, 1, 1, 1
+    )
     smallest = len(_render(single, 10000))
 
     with pytest.raises(KnowledgeReadError, match="GRAPH_TOO_LARGE"):

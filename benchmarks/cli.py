@@ -12,6 +12,7 @@ from typing import Any
 import yaml
 
 from benchmarks.commands.grade import add_grade, add_rules
+from benchmarks.commands.index import add_index
 from benchmarks.commands.paired import add_judge_agreement, add_paired
 from benchmarks.commands.publish import add_publish
 from benchmarks.commands.report import add_report
@@ -62,6 +63,11 @@ def _build_parser() -> argparse.ArgumentParser:
 
 def _register_commands(commands: Any) -> None:
     add_run(commands.add_parser("run", help="실험 하나를 띄웁니다"))
+    add_index(
+        commands.add_parser(
+            "index", help="채팅 실험의 실물 색인을 임베딩만 불러 채웁니다. 녹음이면 과금됩니다"
+        )
+    )
     add_grade(commands.add_parser("grade", help="실행 폴더 하나를 판정자로 채점합니다. 과금됩니다"))
     add_rules(
         commands.add_parser(

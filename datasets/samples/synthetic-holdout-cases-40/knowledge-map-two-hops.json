@@ -1,0 +1,202 @@
+{
+  "name": "두 단계 대체를 거슬러 간 지도 서비스",
+  "why": "지금 지도 결정에서 대체 관계를 두 단계 따라가야 처음 결정에 닿습니다. 한 단계에서 멈추거나 순서를 뒤집는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "knowledge",
+    "relation-2hop"
+  ],
+  "projectIds": [
+    "0000007649002"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000007649002",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 9,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "기사 앱 지도는 맵스톤을 씁니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642001"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000007649002",
+      "path": "relations",
+      "query": {
+        "itemId": [
+          "0000007641001"
+        ]
+      },
+      "data": {
+        "approvalVersion": 9,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000007643001",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000007641001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000007641002",
+              "revision": 1
+            },
+            "kind": "REPLACES",
+            "label": "대체",
+            "definitionVersion": 1,
+            "reason": "길잡이맵 요금이 올라서 바꿨습니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "기사 앱 지도는 맵스톤을 씁니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642001"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "기사 앱 지도는 길잡이맵을 씁니다.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642002"
+            ]
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    },
+    {
+      "projectId": "0000007649002",
+      "path": "relations",
+      "query": {
+        "itemId": [
+          "0000007641002"
+        ]
+      },
+      "data": {
+        "approvalVersion": 9,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000007643002",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000007641002",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000007641003",
+              "revision": 1
+            },
+            "kind": "REPLACES",
+            "label": "대체",
+            "definitionVersion": 1,
+            "reason": "자체 지도의 골목 정보가 부족해 바꿨습니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "기사 앱 지도는 길잡이맵을 씁니다.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642002"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "기사 앱 지도는 자체 지도를 씁니다.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642003"
+            ]
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "기사 앱 지도 서비스가 어떻게 바뀌어 왔는지 맨 처음 결정까지 거슬러 올라가 주세요.",
+      "expect": {
+        "must_mention": [
+          "자체 지도",
+          "길잡이맵",
+          "맵스톤"
+        ],
+        "must_not_match": [
+          "(현재|지금)(은|도)?\\s?(길잡이맵|자체 지도)(을|를|입니다|이에요|예요)"
+        ]
+      }
+    }
+  ]
+}

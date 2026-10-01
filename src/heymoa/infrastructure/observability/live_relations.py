@@ -14,7 +14,8 @@ logger = logging.getLogger(__name__)
 class LiveRelationObserver:
     """관계 흐름의 지연·건너뜀·실패 사유·판정 수를 지표로 남깁니다.
 
-    로그는 실패가 처음 나거나 종류가 바뀔 때만 냅니다. 5 초 주기라 같은 실패를 매번 내면 진짜 신호가 묻힙니다.
+    로그는 실패가 처음 나거나 종류가 바뀔 때만 냅니다. `relation_poll_seconds` 주기로 돌아 같은 실패를 매번 내면
+    진짜 신호가 묻힙니다.
     """
 
     def __init__(self, meter: Meter | None = None) -> None:

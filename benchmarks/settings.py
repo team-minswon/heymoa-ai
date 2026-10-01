@@ -242,6 +242,9 @@ class BenchmarkEnv(BaseSettings):
     aws_profile: str = ""
     aws_region: str = ""
     results_bucket: str = ""
+    index_database_url: str = ""
+    """검색이 판정 대상인 실험이 실물 색인을 올릴 전용 Postgres(pgvector) 입니다. 개발 DB 를 주면 안 됩니다 —
+    색인 행이 섞입니다."""
 
     @property
     def is_remote_enabled(self) -> bool:

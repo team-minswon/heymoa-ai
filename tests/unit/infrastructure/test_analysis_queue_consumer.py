@@ -21,7 +21,7 @@ from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import Histogram, InMemoryMetricReader, Sum
 
 from heymoa.application.services.limited_single_flight import LimitedSingleFlight
-from heymoa.infrastructure.container.lanes import build_analysis_running
+from heymoa.infrastructure.container.analysis_lanes import build_analysis_running
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer

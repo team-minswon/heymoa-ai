@@ -125,7 +125,11 @@ class ExperimentRecord:
 
     search_double: str = ""
     """채팅 전사 검색 대역의 방식입니다(`benchmarks.chat.runtime.search.SEARCH_DOUBLE`). 비면 질의와 무관하게
-    케이스의 고정 결과를 주던 옛 대역이거나 채팅이 아닌 자리입니다. 다르면 두 결과의 검색이 다른 것을 줍니다."""
+    케이스의 고정 결과를 주던 옛 대역이거나 채팅이 아닌 자리입니다. 다르면 두 결과의 검색이 다른 것을 줍니다.
+    실물 색인이면 `real-index-v1:<운영 레인>` 입니다(`benchmarks.chat.runtime.indexed_search`)."""
+
+    search_index: dict[str, dict[str, str]] = field(default_factory=dict)
+    """조건마다 실물 색인의 임베딩 모델과 지문입니다. 대역으로 돈 실험은 비어 있습니다."""
 
     correspondence: dict[str, str] = field(default_factory=dict)
     """조건마다 배포와 어떻게 다른지입니다. "동작 같음"이 아닌 조건의 결과를 제품 동작으로 읽지 않습니다."""

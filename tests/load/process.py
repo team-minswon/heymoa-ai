@@ -309,7 +309,7 @@ def _relations(
     rng: random.Random,
     server: LoadServer,
 ) -> LiveRelationService:
-    """`container/lanes.py` 의 관계 흐름과 같은 조립입니다. 판정과 이력 서버만 대역입니다."""
+    """`container/live_lanes.py` 의 관계 흐름과 같은 조립입니다. 판정과 이력 서버만 대역입니다."""
     client = httpx.AsyncClient(transport=httpx.MockTransport(events), base_url="http://server")
     stage = RelationStage(
         HttpRelationLedger(client),
@@ -339,7 +339,7 @@ def _service(
     rng: random.Random,
     events: LoadRelationEvents | None,
 ) -> tuple[LiveDispatchService, LoadClassifier, LiveRelationService | None]:
-    """`container/lanes.py` 의 `live_dispatch` 와 같은 조립입니다. 서버·모델 자리만 대역입니다."""
+    """`container/live_lanes.py` 의 `live_dispatch` 와 같은 조립입니다. 서버·모델 자리만 대역입니다."""
     policies = load_policies()
     lane = policies.lane
     session_factory = create_session_factory(engine)
@@ -375,7 +375,7 @@ def _service(
 def _index_worker(
     engine: AsyncEngine, server: LoadServer, recorder: _IndexRecorder
 ) -> LiveIndexWorker:
-    """`container/lanes.py` 의 `live_index` 와 같은 조립입니다."""
+    """`container/live_lanes.py` 의 `live_index` 와 같은 조립입니다."""
     policies = load_policies()
     session_factory = create_session_factory(engine)
     progress = PgLiveProgressRepository(session_factory)

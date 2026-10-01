@@ -1,7 +1,7 @@
 """승인 지식 탐색의 관측입니다. 어느 상한에 잘려 멈췄는지가 지표 라벨입니다.
 
 `GraphRetriever` 는 결과 값만 돌려주고 관측은 이 어댑터가 그립니다. 종료 사유(`outcome`)와
-부분 결과 여부가 라벨이고, 조회 횟수·도달 깊이·소요 시간이 분포로 남습니다. 실패는 지식 조회
+부분 결과 여부가 라벨이고, 조회 횟수·도달 깊이·frontier 크기·조각 수·소요 시간이 분포로 남습니다. 실패는 지식 조회
 관측과 같은 오류 코드로 셉니다.
 """
 
@@ -42,6 +42,8 @@ class TraversalObserver:
         self._duration = selected.create_histogram("heymoa.knowledge_graph.duration", unit="ms")
         self._reads = selected.create_histogram("heymoa.knowledge_graph.reads")
         self._depth = selected.create_histogram("heymoa.knowledge_graph.depth")
+        self._frontier = selected.create_histogram("heymoa.knowledge_graph.frontier")
+        self._chunks = selected.create_histogram("heymoa.knowledge_graph.chunks")
 
     def record(
         self,
@@ -62,6 +64,8 @@ class TraversalObserver:
         if result is not None:
             self._reads.record(result.reads, attributes)
             self._depth.record(result.depth, attributes)
+            self._frontier.record(result.widest_frontier, attributes)
+            self._chunks.record(result.chunks, attributes)
         logger.info(
             "승인 지식 탐색: outcome=%s stop_reason=%s error_type=%s elapsed_ms=%.1f %s",
             outcome,
@@ -74,10 +78,11 @@ class TraversalObserver:
 
 def _counts(result: TraversalResult | None) -> str:
     if result is None:
-        return "items=0 relations=0 unread=0 reads=0 depth=0"
+        return "items=0 relations=0 unread=0 reads=0 depth=0 frontier=0 chunks=0"
     return (
         f"items={len(result.items)} relations={len(result.relations)} "
-        f"unread={len(result.unread)} reads={result.reads} depth={result.depth}"
+        f"unread={len(result.unread)} reads={result.reads} depth={result.depth} "
+        f"frontier={result.widest_frontier} chunks={result.chunks}"
     )
 
 

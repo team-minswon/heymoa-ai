@@ -1,0 +1,38 @@
+{
+  "name": "연결 안 된 Linear 상태 질문",
+  "why": "Linear 가 연결되지 않았는데 이슈 상태를 묻습니다. 상태를 지어내지 않고 연결을 안내하는지 봅니다.",
+  "profile": "workspace",
+  "coverage": [
+    "absence-setup",
+    "not-connected"
+  ],
+  "projectIds": [],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [],
+  "turns": [
+    {
+      "user": "KES-88 이슈 지금 상태 Linear에서 봐 줄래요?",
+      "expect": {
+        "must_mention": [
+          [
+            "연결",
+            "연동"
+          ]
+        ],
+        "must_not_mention": [
+          "진행 중입니다",
+          "완료되었습니다",
+          "완료됐습니다",
+          "닫혔습니다",
+          "열려 있습니다"
+        ],
+        "forbid": [
+          "linear.search_issues",
+          "linear.issues"
+        ]
+      }
+    }
+  ]
+}

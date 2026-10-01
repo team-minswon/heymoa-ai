@@ -33,6 +33,7 @@ from heymoa.application.dto.turn_events import (
     TurnFailed,
 )
 from heymoa.application.interfaces.agent import AgentSession
+from heymoa.application.interfaces.transcript_search import TranscriptSearch
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.infrastructure.agent.chatbot.citation_marks import cited_answer
@@ -102,11 +103,13 @@ async def run_case(
     prompts: PromptSource,
     callbacks: CallbackFactory,
     settings: ChatSettings,
+    search: TranscriptSearch | None = None,
 ) -> list[TurnRun]:
     """케이스 하나를 멀티턴으로 돌리고 턴별 결과를 돌려줍니다.
 
     Args:
         settings: 승인을 이어 주는 상한과 대역의 조정 값입니다. 벤치마크 설정 yml 의 `chat` 입니다.
+        search: 전사 검색입니다. 비면 케이스 전사에서 낱말 겹침으로 찾는 대역(`FakeSearch`)입니다.
     """
     # 클라이언트 생성부터 턴 실행까지 같은 try/finally에 두어 어느 단계가 실패해도 연결을 닫습니다.
     # 모델에게 흘러간 근거를 첫 등장 순서대로 모읍니다. 사전의 키로 두어 중복을 거릅니다.
@@ -131,7 +134,9 @@ async def run_case(
             case,
             min_term_chars=settings.search_min_term_chars,
             line_interval_ms=settings.note_line_interval_ms,
-        ),
+        )
+        if search is None
+        else search,
         # 명제 색인은 실물 Postgres 가 있어야 해서 비웁니다. `proposals_search` 는 쓸 수 없다고 답합니다.
         proposals=None,
         provider=provider_transport(case, requests),

@@ -52,6 +52,7 @@ def _used_prompts() -> set[str]:
             load_policies().meeting_analysis.agenda_segmentation.prompt,
             load_policies().meeting_analysis.agenda_reading.prompt,
             load_policies().meeting_analysis.decision_synthesis.prompt,
+            load_policies().meeting_analysis.agenda_reconciliation.prompt,
             load_policies().project_analysis.concept_summary.prompt,
         }
         | CODE_PROMPTS

@@ -26,6 +26,7 @@ from benchmarks.budget.meter import Budget, Meter
 from benchmarks.cassette.registry import CassetteRegistry
 from benchmarks.cassette.store import FileCassette, Mode
 from benchmarks.cassette.transport import Gateway, Touched, build_cassette_transport
+from benchmarks.chat.runtime.indexed_search import IndexShape, index_fingerprint, search_label
 from benchmarks.chat.runtime.search import SEARCH_DOUBLE
 from benchmarks.correspondence import correspondence_of
 from benchmarks.datasets.card import DatasetCard, load_card
@@ -62,7 +63,7 @@ from benchmarks.experiment.preflight import (
     reserve_candidate_holdout,
 )
 from benchmarks.experiment.recording import ExperimentFolder, folder_name, next_sequence
-from benchmarks.experiment.workflows.port import CaseSet, RunContext, WorkflowAdapter
+from benchmarks.experiment.workflows.port import CaseSet, RunContext, SearchIndex, WorkflowAdapter
 from benchmarks.report.comparison.alignment import require_comparable
 from benchmarks.report.comparison.baseline import fetch_baseline
 from benchmarks.settings import BenchmarkSettings
@@ -181,7 +182,12 @@ async def run_experiment(
             await _run_condition(
                 experiment.mode,
                 _Condition(experiment.name, condition.name, applied[condition.name]),
-                _Workload(adapter, loaded, settings),
+                _Workload(
+                    adapter,
+                    loaded,
+                    settings,
+                    workspace.index_database if experiment.needs_index else "",
+                ),
                 recording,
                 gateway,
             )
@@ -293,6 +299,8 @@ class _Workload:
     adapter: WorkflowAdapter[Any]
     loaded: CaseSet[Any]
     settings: BenchmarkSettings
+    index_database: str
+    """비면 검색은 대역입니다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -370,7 +378,8 @@ def _prepare_recording(
             for condition in experiment.conditions
         },
         call_sites={name: call_site_settings(each) for name, each in applied.items()},
-        search_double=SEARCH_DOUBLE if experiment.workflow is Workflow.CHAT else "",
+        search_double=_search_double(experiment),
+        search_index=_search_index(experiment, loaded, applied, settings),
         correspondence=correspondence_of(declared, applied, load_policies()),
         started_at=now(),
     )
@@ -382,6 +391,35 @@ def _prepare_recording(
         record,
     )
     return recording, applied
+
+
+def _search_double(experiment: Experiment) -> str:
+    if experiment.workflow is not Workflow.CHAT:
+        return ""
+    return search_label() if experiment.needs_index else SEARCH_DOUBLE
+
+
+def _search_index(
+    experiment: Experiment,
+    loaded: CaseSet[Any],
+    applied: dict[str, Policies],
+    settings: BenchmarkSettings,
+) -> dict[str, dict[str, str]]:
+    """조건마다 색인의 임베딩 모델과 지문입니다. 조건이 자르기 크기나 모델을 바꾸면 지문이 갈립니다."""
+    if not experiment.needs_index:
+        return {}
+    cases = [case for _, case in loaded.cases]
+    shapes = {
+        name: IndexShape.of(each, settings.chat.note_line_interval_ms)
+        for name, each in applied.items()
+    }
+    return {
+        name: {
+            "embedding_model": shape.embedding_model,
+            "fingerprint": index_fingerprint(cases, shape),
+        }
+        for name, shape in shapes.items()
+    }
 
 
 def _candidate_binding(
@@ -447,7 +485,14 @@ async def _run_condition(
             providers=policy.gateway.allowed_providers,
             client=client,
         )
-        run = RunContext(condition.experiment, condition.name, policy, models, workload.settings)
+        index = (
+            SearchIndex(workload.index_database, models.embeddings(policy.gateway.embedding))
+            if workload.index_database
+            else None
+        )
+        run = RunContext(
+            condition.experiment, condition.name, policy, models, workload.settings, index
+        )
         async with aclosing(workload.adapter.rows(workload.loaded, run)) as rows:
             async for row in rows:
                 recording.directory.append(row)
