@@ -103,6 +103,7 @@ flowchart LR
 - 바꾸는 것: `infrastructure/agent/analysis/agenda_graph.py`(경계 → 해석 Send·종합 → 조립, 동시 실행 상한은 run config `max_concurrency`), application port `AgendaSummarizer`, `meeting_agenda_summary.py`·`meeting_agenda_readings.py` 를 노드가 부르는 순수 함수로, `meeting_units.py` 와 그 테스트 삭제(동시 상한·단위 시간 초과 → 대체·사유·취소 전파는 그래프 테스트로 옮긴다), `AgendaRoute`·`lanes.py` 조립, `docs/design/agent-graphs.md`
 - 검증: 검사 넷 전체와 짝 검사(스위치 꺼짐·안건 경로 켬)
 - 되돌리기: 커밋 revert 로 6단계 상태
+- 추가(짝 검사 뒤 사용자 지시 "터지지 않는 구조"): 모델 출력의 틀린 항목은 그 항목만 버린다 — 근거 칸 `minItems` 를 빼고, 범위 밖 경계·근거 번호와 근거가 빈 문장을 하나씩 버리고 단계별 버린 수를 관측한다. 남는 것이 없을 때만 지금처럼 단위를 대체로 채운다
 
 ### 8. 벤치마크로 제품 코드 재기와 결과물 펼쳐 보기
 
