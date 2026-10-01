@@ -7,7 +7,7 @@ EP="http://ministack:4566"
 q() { aws --endpoint-url "$EP" --region "$AWS_REGION" sqs "$@"; }
 
 # server 가 보내기만 하는 큐입니다. 짝에는 받는 쪽이 없어 DLQ 를 두지 않습니다.
-for name in heymoa-outbound heymoa-media heymoa-ai; do
+for name in heymoa-outbound heymoa-ai; do
   q create-queue --queue-name "$name" >/dev/null
 done
 
