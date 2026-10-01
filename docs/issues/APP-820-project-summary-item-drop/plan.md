@@ -8,7 +8,7 @@
 
 ```mermaid
 flowchart LR
-    A[모델 출력 문장] --> B{인용 하나씩 되돌리기<br/>`resolve_citation`}
+    A[모델 출력 문장] --> B{인용 하나씩 되돌리기<br/>`to_summary_reading`}
     B -->|입력과 맞음| C[출처로 남김]
     B -->|번호·revision·근거가 입력에 없음| D[그 인용만 버리고 사유를 셈]
     C --> E{문장에 출처가 남았나}
@@ -23,8 +23,8 @@ flowchart LR
 
 | 단계 | 자리 | 내용 |
 |---|---|---|
-| 1 | `application/services/project_references.py` | 인용 하나를 출처로 되돌리는 `resolve_citation`·`resolve_description`. 어긋나면 `ValueError`, 근거 없는 항목이면 `None`(지금처럼 조용히 뺌) |
-| 2 | `infrastructure/agent/analysis/outputs/project_summary.py` | `to_reading` 이 인용마다 예외를 격리해 버리고 사유를 모은다. 남은 문장이 없고 거절이 있으면 첫 사유로 올린다(최악이 지금 동작) |
+| 1 | `application/services/project_references.py` | 인용 하나를 출처로 되돌리는 `resolve_approved_citation`·`resolve_description_citation`. 번호·revision·근거가 입력에 없거나 근거가 그 항목의 것이 아니면 `ValueError`, 근거 없는 항목이면 `None`(조용히 뺌). 요약 끝의 같은 검사는 두지 않는다 |
+| 2 | 같은 파일 `to_summary_reading` | 인용마다 예외를 격리해 버리고 사유를 모은다. 남은 문장이 없고 거절이 있으면 첫 사유로 올린다(최악이 지금 동작). 어댑터 `outputs/project_summary.py` 는 모델 출력을 `ProjectSummaryDraft` 로 옮기기만 한다 |
 | 3 | `infrastructure/agent/analysis/project.py` | 버린 수를 `metrics.count_dropped`(실행 지표 줄·`evidence_dropped` 점수)와 경고 로그 한 줄로 남긴다 |
 
 ## 판정
