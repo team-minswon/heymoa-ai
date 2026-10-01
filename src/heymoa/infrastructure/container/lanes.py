@@ -418,6 +418,7 @@ def build_meeting_analysis(
                 policies.meeting_analysis,
                 projects=projects,
                 agendas=agendas,
+                report_evaluation=observer.report_evaluation,
             ),
             tracing,
             observer,

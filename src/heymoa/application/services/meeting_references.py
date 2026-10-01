@@ -1,4 +1,5 @@
 from dataclasses import dataclass, replace
+from enum import StrEnum
 
 from heymoa.application.dto.meeting_analysis.input import (
     MeetingInput,
@@ -12,7 +13,6 @@ from heymoa.application.dto.meeting_analysis.result import (
     EvaluationObservation,
     EvaluationResult,
     MeetingRelation,
-    ObservationDraft,
     RelationDrafts,
     RelationResult,
 )
@@ -24,7 +24,10 @@ from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind
 __all__ = [
     "KIND_PREFIXES",
     "REJECTED_BY_SCHEMA",
+    "DroppedObservation",
     "DroppedRelation",
+    "EvaluationScreening",
+    "ObservationDrop",
     "RelationScreening",
     "label_of",
     "proposal_tables",
@@ -193,12 +196,24 @@ def _merge(first: MeetingRelation, second: MeetingRelation) -> MeetingRelation:
     return replace(first, judgment=judgment, citations=citations)
 
 
+class ObservationDrop(StrEnum):
+    """평가 관찰을 버린 갈래입니다. 지표가 이것으로 셉니다. 사유 문장은 모델이 지은 라벨을 담을 수 있습니다."""
+
+    SCHEMA = "schema"
+    """출력 스키마를 어겼습니다."""
+    REFERENCE = "reference"
+    """명제 라벨이나 근거 번호가 입력에 없습니다."""
+    CONTENT = "content"
+    """관찰·제안이 비었거나 근거가 없습니다."""
+
+
 @dataclass(frozen=True, slots=True)
 class DroppedObservation:
     """모델이 낸 평가 관찰 중 되돌리지 못하거나 규칙에 맞지 않아 버린 하나입니다."""
 
     axis: EvaluationAxis | None
     """스키마를 어겨 축을 읽지 못했으면 `None` 입니다."""
+    code: ObservationDrop
     reason: str
 
 
@@ -217,22 +232,25 @@ def screen_evaluation(inputs: MeetingInput, drafts: EvaluationDrafts) -> Evaluat
     Raises:
         ValueError: 남은 관찰과 평가 불가 사유가 평가 결과의 규칙을 어길 때.
     """
-    dropped = [DroppedObservation(None, REJECTED_BY_SCHEMA) for _ in range(drafts.rejected)]
+    dropped = [
+        DroppedObservation(None, ObservationDrop.SCHEMA, REJECTED_BY_SCHEMA)
+        for _ in range(drafts.rejected)
+    ]
     kept: list[EvaluationObservation] = []
     for draft in drafts.observations:
         try:
-            kept.append(_to_observation(inputs, draft))
+            proposals = tuple(resolve_label(inputs, label) for label in draft.proposals)
+            citations = resolve_citations(inputs, draft.citations)
         except ValueError as error:
-            dropped.append(DroppedObservation(draft.axis, str(error)))
+            dropped.append(DroppedObservation(draft.axis, ObservationDrop.REFERENCE, str(error)))
+            continue
+        try:
+            kept.append(
+                EvaluationObservation(
+                    draft.axis, draft.observation, draft.suggestion, proposals, citations
+                )
+            )
+        except ValueError as error:
+            dropped.append(DroppedObservation(draft.axis, ObservationDrop.CONTENT, str(error)))
     result = EvaluationResult(tuple(kept), drafts.scope, drafts.criteria, drafts.unavailable_reason)
     return EvaluationScreening(result, tuple(dropped))
-
-
-def _to_observation(inputs: MeetingInput, draft: ObservationDraft) -> EvaluationObservation:
-    return EvaluationObservation(
-        draft.axis,
-        draft.observation,
-        draft.suggestion,
-        tuple(resolve_label(inputs, label) for label in draft.proposals),
-        resolve_citations(inputs, draft.citations),
-    )

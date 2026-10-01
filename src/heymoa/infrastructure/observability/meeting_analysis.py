@@ -11,6 +11,7 @@ from heymoa.application.dto.meeting_analysis.result import (
 )
 from heymoa.application.dto.meeting_analysis.run import MeetingRun
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.services.meeting_evaluation import EvaluationReport
 from heymoa.infrastructure.observability.metrics import TurnMetrics
 
 __all__ = ["MeetingAnalysisObserver"]
@@ -29,6 +30,15 @@ class MeetingAnalysisObserver:
         )
         self._call_tokens = meter.create_counter("heymoa.meeting_analysis.call.tokens")
         self._agenda_units = meter.create_counter("heymoa.meeting_analysis.agenda_unit")
+        self._evaluation_observations = meter.create_counter(
+            "heymoa.meeting_analysis.evaluation.observation"
+        )
+        self._evaluation_dropped = meter.create_counter(
+            "heymoa.meeting_analysis.evaluation.dropped"
+        )
+        self._evaluation_unavailable = meter.create_counter(
+            "heymoa.meeting_analysis.evaluation.unavailable"
+        )
 
     def report_regions(self, run: MeetingRun) -> None:
         """종결한 판의 영역마다 하나를 더합니다. 걸린 규칙은 값이 많아 로그에만 둡니다.
@@ -110,3 +120,30 @@ class MeetingAnalysisObserver:
                 summary.split_conclusions,
                 ",".join(f"{stage}:{count}" for stage, count in drops.items() if count) or "none",
             )
+
+    def report_evaluation(self, run_id: Tsid, report: EvaluationReport) -> None:
+        """평가 한 판을 로그 한 줄과 축별 지표로 남깁니다. 버린 관찰은 축과 사유 코드만 싣습니다.
+
+        사유 문장은 모델이 지은 라벨을 담을 수 있어 싣지 않습니다. 루브릭을 끈 판은 `rubric=none` 입니다.
+        """
+        rubric = report.rubric or "none"
+        for axis, count in report.observations:
+            self._evaluation_observations.add(count, {"axis": axis.value, "rubric": rubric})
+        dropped = [
+            ("unknown" if item.axis is None else item.axis.value, item.code.value)
+            for item in report.dropped
+        ]
+        for axis_name, reason in dropped:
+            self._evaluation_dropped.add(1, {"axis": axis_name, "reason": reason})
+        if report.unavailable:
+            self._evaluation_unavailable.add(1, {"rubric": rubric})
+        logger.log(
+            logging.WARNING if report.dropped else logging.INFO,
+            "회의 평가: run_id=%s rubric=%s prompt=%s observations=%s dropped=%s unavailable=%s",
+            run_id,
+            rubric,
+            report.prompt,
+            ",".join(f"{axis.value}:{count}" for axis, count in report.observations),
+            ",".join(f"{axis_name}:{reason}" for axis_name, reason in dropped) or "none",
+            report.unavailable,
+        )
