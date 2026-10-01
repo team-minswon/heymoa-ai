@@ -79,7 +79,7 @@ def build_model_node(
         metrics.record_usage(response.usage_metadata, response.id)
         response = await repair_answer(
             response,
-            profile.spec.repair,
+            profile.repair,
             _asker(bound, prompt, fixed, shared, messages),
             prompts,
             runtime.context,

@@ -87,16 +87,16 @@ def test_객체를_통째로_덮어쓰면_거부한다(policies: Policies) -> No
 
 
 def test_채팅_고쳐_쓰기는_배포에서_꺼져_있다(policies: Policies) -> None:
-    assert policies.chat.profiles["chat"].repair.enabled is False
+    assert policies.chat.repair.enabled is False
 
 
 def test_실험이_채팅_고쳐_쓰기를_켠다(policies: Policies) -> None:
-    updated = apply_overrides(policies, {"chat.profiles.chat.repair.enabled": True})
+    updated = apply_overrides(policies, {"chat.repair.enabled": True})
 
-    assert updated.chat.profiles["chat"].repair.enabled is True
+    assert updated.chat.repair.enabled is True
 
 
 def test_실험이_표식_없는_줄의_문턱을_준다(policies: Policies) -> None:
-    updated = apply_overrides(policies, {"chat.profiles.chat.repair.max_uncited_ratio": 0.5})
+    updated = apply_overrides(policies, {"chat.repair.max_uncited_ratio": 0.5})
 
-    assert updated.chat.profiles["chat"].repair.max_uncited_ratio == 0.5
+    assert updated.chat.repair.max_uncited_ratio == 0.5

@@ -53,7 +53,7 @@ PROVIDERS = {
 
 
 def chat_policy(**profiles: dict[str, object]) -> ChatPolicy:
-    """역할을 안 주면 지금 `profiles.yml`과 같습니다 — **하나뿐입니다.**"""
+    """profile 을 안 주면 조건 없는 것 하나입니다. 범위로 고르는 것은 정책 테스트가 봅니다."""
     return ChatPolicy.model_validate(
         {"limits": LIMITS, "providers": PROVIDERS, "profiles": profiles or {"chat": profile()}}
     )

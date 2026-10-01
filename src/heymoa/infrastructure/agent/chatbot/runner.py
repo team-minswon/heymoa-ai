@@ -134,7 +134,7 @@ class LangGraphAgentRunner(AgentRunner):
 
     def _build_events(self, profile: ResolvedProfile, references: ChatReferences) -> GraphEvents:
         """고쳐 쓰기를 켜면 답을 노드가 끝낼 때 흘립니다. 토큰은 덧붙이기만 되는 계약이라 흘린 답은 못 바꿉니다."""
-        held = profile.spec.repair.enabled
+        held = profile.repair.enabled
         return GraphEvents(
             self._catalog,
             is_handoff,

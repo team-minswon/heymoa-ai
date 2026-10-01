@@ -58,7 +58,6 @@ def _profile() -> ResolvedProfile:
         orchestrator=OrchestratorSpec(
             model="openai/gpt-5.6-luna", effort=Effort.LOW, prompt=PROMPT
         ),
-        context="scoped",
         tools=(),
         providers=(),
     )

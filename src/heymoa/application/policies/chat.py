@@ -10,6 +10,7 @@ from typing import Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from heymoa.application.dto.project_knowledge import MAX_PAGE_SIZE
+from heymoa.application.policies.chat_scope import SCOPES, ProfileMatch
 from heymoa.application.policies.nodes import Capability, NodeSpec
 from heymoa.domain.entities.chat import ChatTurn
 
@@ -199,7 +200,12 @@ class ProposalMapSpec(BaseModel):
 
 
 class ProfileSpec(BaseModel):
+    """활성 범위 하나에서 무엇으로 답하나입니다."""
+
     model_config = ConfigDict(frozen=True)
+
+    when: ProfileMatch = Field(default_factory=ProfileMatch)
+    """이 profile 을 고르는 활성 범위입니다. 순서대로 처음 맞는 것이 이기고, 마지막은 조건이 없어야 합니다."""
 
     orchestrator: OrchestratorSpec
     """라우터이면서 최종 답을 쓰는 쪽입니다. 별도 프리앰블 노드는 없습니다 — 핸드오프
@@ -211,10 +217,6 @@ class ProfileSpec(BaseModel):
     쓰기가 여기 섞이면 승인 없이 실행됩니다. 기동 검증이 막습니다."""
     providers: tuple[str, ...] = ()
     """이 역할이 넘길 수 있는 곳입니다. 좁히면 오케스트레이터가 읽는 스키마도 줄어듭니다."""
-
-    repair: RepairSpec = Field(default_factory=RepairSpec)
-
-    proposal_map: ProposalMapSpec = Field(default_factory=ProposalMapSpec)
 
     overrides: Mapping[str, Mapping[str, object]] = Field(default_factory=dict)
 
@@ -228,6 +230,8 @@ class ResolvedProfile(BaseModel):
     spec: ProfileSpec
     providers: Mapping[str, ProviderSpec]
     limits: TurnLimits
+    repair: RepairSpec = Field(default_factory=RepairSpec)
+    proposal_map: ProposalMapSpec = Field(default_factory=ProposalMapSpec)
 
     def connected_providers(self, integrations: Collection[str]) -> Mapping[str, ProviderSpec]:
         """연동된 provider만 남깁니다. 연동 안 된 핸드오프는 모델에게 안 보입니다.
@@ -243,20 +247,28 @@ class ChatPolicy(BaseModel):
     limits: TurnLimits
     providers: Mapping[str, ProviderSpec] = Field(min_length=1)
     profiles: Mapping[str, ProfileSpec] = Field(min_length=1)
+    """활성 범위마다의 profile 입니다. **순서가 판정 순서입니다** — 처음 맞는 것을 고릅니다."""
+
+    repair: RepairSpec = Field(default_factory=RepairSpec)
+    """profile 과 상관없이 같은 스위치입니다. 실험이 한 키로 켜고 끕니다."""
+
+    proposal_map: ProposalMapSpec = Field(default_factory=ProposalMapSpec)
 
     def select_profile(self, turn: ChatTurn) -> ResolvedProfile:
-        """역할이 하나뿐입니다. **고를 축이 없어졌습니다.**
+        """턴의 활성 범위(`noteIds`·`projectIds` 유무)에 처음 맞는 profile 을 고릅니다.
 
-        예전에는 `(scope, kind)`로 셋 중 하나를 골랐는데 공유 챗봇이 사라지면서 `kind`가,
-        범위가 턴에 붙으면서 `scope`가 없어졌습니다. 조건 0개인 선택 기구는 분기 없는 분기라
-        `when:`과 함께 지웠습니다.
-
-        갈림은 리트리버 안으로 갔습니다 -- 거기가 "무엇을 근거로 삼나"를 이미 한 곳에
-        모아 둔 자리입니다. 되살릴 신호는 **범위 유무로 프롬프트가 실제로 달라져야 할 때**입니다.
+        기동 검증이 마지막 profile 을 조건 없이 두게 해서 고르지 못하는 범위는 없습니다.
         """
-        key, spec = next(iter(self.profiles.items()))
+        scope = (bool(turn.note_ids), bool(turn.project_ids))
+        key = next(key for key, spec in self.profiles.items() if spec.when.accepts(scope))
+        spec = self.profiles[key]
         return ResolvedProfile(
-            key=key, spec=spec, providers=self._providers_of(spec), limits=self.limits
+            key=key,
+            spec=spec,
+            providers=self._providers_of(spec),
+            limits=self.limits,
+            repair=self.repair,
+            proposal_map=self.proposal_map,
         )
 
     def call_specs(self) -> tuple[NodeSpec, ...]:
@@ -281,9 +293,7 @@ class ChatPolicy(BaseModel):
     @model_validator(mode="after")
     def _every_conversation_lands_somewhere(self) -> Self:
         _reject_unknown_providers(self.providers, self.profiles)
-        if len(self.profiles) != 1:
-            # 고를 축이 없으므로 둘 이상이면 어느 것이 도는지 파일만 봐서는 모릅니다.
-            raise ValueError(f"역할은 하나여야 합니다: {sorted(self.profiles)}")
+        _reject_unreachable_profiles(self.profiles)
         # override 를 여기서 한 번 얹어 봅니다. 턴에서 처음 얹으면 그 실패가 기동이 아니라
         # 사용자의 첫 handoff 에서 납니다.
         self.call_specs()
@@ -298,3 +308,21 @@ def _reject_unknown_providers(
             raise ValueError(f"`{key}`가 없는 provider를 가리킵니다: {sorted(unknown)}")
         if stray := set(spec.overrides) - set(spec.providers):
             raise ValueError(f"`{key}`가 안 쓰는 provider를 덮어씁니다: {sorted(stray)}")
+
+
+def _reject_unreachable_profiles(profiles: Mapping[str, ProfileSpec]) -> None:
+    """마지막 profile 은 조건이 없어야 하고, 모든 profile 이 어떤 범위에서든 한 번은 골라져야 합니다.
+
+    앞 profile 이 범위를 다 가져가 뒤 profile 이 한 번도 안 골라지면, 그 profile 의 지시문과 도구는
+    배포돼도 아무도 안 씁니다. 파일만 봐서는 알 수 없어 기동이 막습니다.
+    """
+    *_, last = profiles.values()
+    if not last.when.is_unconditional():
+        raise ValueError(
+            "마지막 profile 은 조건(when)이 없어야 합니다. 고르지 못하는 범위가 생깁니다"
+        )
+    chosen = {
+        next(key for key, spec in profiles.items() if spec.when.accepts(scope)) for scope in SCOPES
+    }
+    if unreachable := set(profiles) - chosen:
+        raise ValueError(f"어떤 범위에서도 안 골라지는 profile 입니다: {sorted(unreachable)}")

@@ -373,7 +373,7 @@ REPAIRED = "결제 모듈 리팩터링은 다음 스프린트에 들어갑니다
 @pytest.fixture
 def repairing(monkeypatch: pytest.MonkeyPatch) -> None:
     """실험이 켜는 것과 같은 덮어쓰기로 고쳐 쓰기를 켭니다."""
-    policies = apply_overrides(load_policies(), {"chat.profiles.chat.repair.enabled": True})
+    policies = apply_overrides(load_policies(), {"chat.repair.enabled": True})
     monkeypatch.setattr(assembly, "load_policies", lambda: policies)
 
 
@@ -489,7 +489,7 @@ def _feed_server(server: _Server) -> httpx.MockTransport:
 @pytest.fixture
 def mapping(monkeypatch: pytest.MonkeyPatch) -> None:
     """실험이 켜는 것과 같은 덮어쓰기로 명제 지도를 켭니다."""
-    policies = apply_overrides(load_policies(), {"chat.profiles.chat.proposal_map.enabled": True})
+    policies = apply_overrides(load_policies(), {"chat.proposal_map.enabled": True})
     monkeypatch.setattr(assembly, "load_policies", lambda: policies)
 
 

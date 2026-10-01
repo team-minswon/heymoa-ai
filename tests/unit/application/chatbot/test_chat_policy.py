@@ -1,8 +1,7 @@
-"""역할을 어떻게 고르나, 그리고 잘못된 정책이 기동을 막나.
+"""활성 범위로 profile 을 어떻게 고르나, 그리고 잘못된 정책이 기동을 막나.
 
-**고를 축이 없어졌습니다.** 예전에는 `(scope, kind)`로 셋 중 하나를 골랐는데 공유 챗봇이
-사라지면서 `kind`가, 범위가 턴에 붙으면서 `scope`가 없어졌습니다. 그래서 여기서 보는 것은
-"어느 역할로 가나"가 아니라 **"역할이 하나뿐인가"** 와 provider 검증입니다.
+활성 범위는 턴의 `noteIds`·`projectIds` 유무입니다. 순서대로 처음 맞는 profile 을 고르고, 마지막은
+조건이 없어야 합니다.
 """
 
 import pytest
@@ -11,29 +10,47 @@ from pydantic import ValidationError
 from tests.factories.chat import turn as _turn
 from tests.factories.policies import chat_policy, profile
 
-
-def test_역할이_하나뿐이다() -> None:
-    """조건 0개인 선택 기구는 분기 없는 분기라 `when:`과 함께 지웠습니다."""
-    assert chat_policy().select_profile(_turn()).key == "chat"
+NOTE = ("0NOTE00000001",)
+PROJECT = ("0PROJECT00001",)
 
 
-def test_범위가_있든_없든_같은_역할이다() -> None:
-    """갈림은 리트리버(`context: scoped`) 안으로 갔습니다.
-
-    되살릴 신호는 **범위 유무로 지시가 실제로 달라져야 할 때**입니다.
-    """
-    policy = chat_policy()
-
-    assert (
-        policy.select_profile(_turn()).key
-        == policy.select_profile(_turn(note_ids=("0NOTE00000001",))).key
+def _scoped() -> object:
+    return chat_policy(
+        note=profile(when={"notes": True}),
+        project=profile(when={"projects": True}),
+        workspace=profile(),
     )
 
 
-def test_역할이_둘이면_거절한다() -> None:
-    """**기동 때 막습니다.** 고를 축이 없으므로 둘이면 어느 것이 도는지 파일만 봐서는 모릅니다."""
-    with pytest.raises(ValidationError, match="역할은 하나여야"):
-        chat_policy(a=profile(), b=profile())
+@pytest.mark.parametrize(
+    ("note_ids", "project_ids", "expected"),
+    [
+        (NOTE, (), "note"),
+        (NOTE, PROJECT, "note"),
+        ((), PROJECT, "project"),
+        ((), (), "workspace"),
+    ],
+)
+def test_활성_범위에_처음_맞는_profile_을_고른다(
+    note_ids: tuple[str, ...], project_ids: tuple[str, ...], expected: str
+) -> None:
+    policy = _scoped()
+
+    chosen = policy.select_profile(_turn(note_ids=note_ids, project_ids=project_ids))  # type: ignore[attr-defined]
+
+    assert chosen.key == expected
+
+
+def test_마지막_profile_에_조건이_있으면_거절한다() -> None:
+    """고르지 못하는 범위가 생기면 그 턴은 갈 곳이 없습니다."""
+    with pytest.raises(ValidationError, match="마지막 profile"):
+        chat_policy(note=profile(when={"notes": True}))
+
+
+def test_한_번도_안_골라지는_profile_을_거절한다() -> None:
+    """앞 profile 이 범위를 다 가져가면 뒤 profile 의 지시문과 도구는 아무도 안 씁니다."""
+    with pytest.raises(ValidationError, match="안 골라지는"):
+        chat_policy(any=profile(), never=profile())
 
 
 def test_없는_provider를_가리키면_거절한다() -> None:

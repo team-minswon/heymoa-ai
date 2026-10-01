@@ -75,13 +75,12 @@ def _profile(repair: RepairSpec) -> ResolvedProfile:
         orchestrator=OrchestratorSpec(
             model="openai/gpt-5.6-luna", effort=Effort.LOW, prompt=PROMPT
         ),
-        context="scoped",
-        repair=repair,
     )
     return ResolvedProfile(
         key="chat",
         spec=spec,
         providers={},
+        repair=repair,
         limits=TurnLimits(
             orchestrator_steps=50,
             history=HistoryLimits(intact_turns=1, max_chars=1000),
