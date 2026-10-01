@@ -4,7 +4,15 @@ from collections.abc import Collection
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-__all__ = ["MeetingStatus", "NoteBrief", "NoteSnapshot", "NoteSummary", "SpokenLine"]
+__all__ = [
+    "MeetingStatus",
+    "NoteBrief",
+    "NoteSnapshot",
+    "NoteSummary",
+    "Passage",
+    "PassageBudget",
+    "SpokenLine",
+]
 
 
 class MeetingStatus(StrEnum):
@@ -44,6 +52,31 @@ class NoteSnapshot:
     lines: tuple[SpokenLine, ...] = ()
     summary: NoteSummary | None = None
     """진행 중인 회의는 None입니다. 빈 요약과 다릅니다."""
+
+
+@dataclass(frozen=True, slots=True)
+class Passage:
+    """회의 하나 안에서 찾은 대목입니다. 이어진 발화 몇 줄입니다."""
+
+    lines: tuple[SpokenLine, ...]
+
+    def __post_init__(self) -> None:
+        if not self.lines:
+            raise ValueError("빈 대목은 없습니다")
+
+
+@dataclass(frozen=True, slots=True)
+class PassageBudget:
+    """대목을 얼마나 찾나입니다. 값은 정책(`RenderingLimits`)에서 옵니다."""
+
+    hits: int
+    """질의에 맞는 줄을 몇 개까지 고르나입니다."""
+
+    around: int
+    """고른 줄 앞뒤로 같이 싣는 줄 수입니다."""
+
+    chars: int
+    """대목에 실린 발화(화자·본문) 글자 합의 상한입니다."""
 
 
 @dataclass(frozen=True, slots=True)
