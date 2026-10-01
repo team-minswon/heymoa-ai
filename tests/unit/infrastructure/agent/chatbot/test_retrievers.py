@@ -336,11 +336,11 @@ async def test_근거_절마다_자료_태그로_감싼다() -> None:
 
     sections = await build_retriever(ContextKind.SCOPED, TURN, _deps()).build_sections(ctx)
 
-    assert [
-        (body.startswith(f'<evidence name="{name}">'), body.endswith("</evidence>"))
+    assert all(
+        body.startswith(f'<evidence name="{name}">') and body.endswith("</evidence>")
         for name, body in sections.items()
         if body
-    ] == [(True, True), (True, True)]
+    )
 
 
 async def test_전사_속_태그는_근거_절을_닫지_못한다() -> None:
@@ -355,3 +355,12 @@ async def test_전사_속_태그는_근거_절을_닫지_못한다() -> None:
 
     scope = sections["scope"]
     assert scope.find("</evidence>") == len(scope) - len("</evidence>")
+
+
+async def test_선택_프로젝트가_없으면_없다고_싣는다() -> None:
+    """절이 비면 모델이 승인 지식을 「없다」로 읽습니다. 선택이 없다는 사실을 싣습니다."""
+    sources = Sources(notes=workspace())
+
+    block = await _block(build_retriever(ContextKind.SCOPED, TURN, _deps()), _context(sources))
+
+    assert "선택 프로젝트: 없음" in block

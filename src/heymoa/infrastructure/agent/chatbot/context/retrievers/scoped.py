@@ -57,6 +57,8 @@ __all__ = ["Scoped"]
 
 logger = logging.getLogger(__name__)
 
+NO_PROJECT_SELECTED = "선택 프로젝트: 없음. 프로젝트 승인 지식은 프로젝트를 선택해야 읽습니다."
+
 
 class Scoped(Retriever):
     def __init__(
@@ -79,6 +81,8 @@ class Scoped(Retriever):
         if turn.project_ids:
             labels = ", ".join(notes.project_label(each, references) for each in turn.project_ids)
             sections[PROJECTS] = "선택 프로젝트: " + labels
+        else:
+            sections[PROJECTS] = NO_PROJECT_SELECTED
         if turn.project_ids and self._knowledge is not None:
             sections[KNOWLEDGE] = await self._approved(self._knowledge, context)
         return {name: fence(name, body) for name, body in sections.items()}

@@ -11,9 +11,15 @@ from langchain_core.tools import BaseTool
 
 from heymoa.application.policies.chat import ResolvedProfile
 from heymoa.infrastructure.agent.chatbot.branches.handoff import tool
+from heymoa.infrastructure.rendering.data_tags import fence
 from heymoa.infrastructure.runtime import AgentContext
 
-__all__ = ["Binding"]
+__all__ = ["INTEGRATIONS", "Binding"]
+
+INTEGRATIONS = "integrations"
+"""외부 도구 연결 상태 절입니다. 숨긴 핸드오프를 모델이 「없는 것」이 아니라 「연결 안 된 것」으로 압니다."""
+
+_NAMES = {"github": "GitHub", "linear": "Linear"}
 
 
 class Binding:
@@ -30,3 +36,15 @@ class Binding:
     def visible(self, context: AgentContext) -> list[BaseTool]:
         connected = self._profile.connected_providers(context.credentials.values)
         return [*self._direct, *(self._handoffs[provider] for provider in connected)]
+
+    def integrations(self, context: AgentContext) -> str:
+        """provider 마다 연결 여부입니다. 연결된 것은 부를 핸드오프 이름을 같이 적습니다."""
+        if not self._profile.providers:
+            return ""
+        connected = self._profile.connected_providers(context.credentials.values)
+        lines = [
+            f"- {_NAMES.get(provider, provider)}: "
+            + (f"연결됨 ({tool.tool_name(provider)})" if provider in connected else "연결 안 됨")
+            for provider in self._profile.providers
+        ]
+        return fence(INTEGRATIONS, "# 외부 도구 연결\n" + "\n".join(lines))

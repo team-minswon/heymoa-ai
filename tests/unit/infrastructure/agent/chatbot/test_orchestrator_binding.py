@@ -155,3 +155,20 @@ async def test_게이트웨이_호출_id를_실행_지표에_남긴다() -> None
     await _answered(0, runtime)
 
     assert runtime.context.metrics.provider_request_ids == ["gen-1"]
+
+
+def _integrations(*connected: str) -> str:
+    from tests.factories.chat import context, turn
+    from tests.factories.policies import chat_policy, profile
+
+    resolved = chat_policy(chat=profile(providers=["linear"])).select_profile(turn())
+    return Binding(resolved, []).integrations(context(*connected))
+
+
+def test_연결_안_된_도구도_연결_상태_절에는_선다() -> None:
+    """핸드오프를 숨기면 모델이 그 도구를 「없는 것」으로 읽어 「연결해 달라」고 못 합니다."""
+    assert "Linear: 연결 안 됨" in _integrations()
+
+
+def test_연결된_도구는_부를_핸드오프_이름과_선다() -> None:
+    assert "Linear: 연결됨 (handoff_linear)" in _integrations("linear")

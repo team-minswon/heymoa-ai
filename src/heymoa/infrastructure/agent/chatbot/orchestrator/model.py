@@ -17,7 +17,7 @@ from heymoa.application.policies.chat import HistoryLimits, ResolvedProfile
 from heymoa.infrastructure.agent.chatbot.citation_marks import strip_marks
 from heymoa.infrastructure.agent.chatbot.context.history import fold_history
 from heymoa.infrastructure.agent.chatbot.context.retrievers import Retriever
-from heymoa.infrastructure.agent.chatbot.orchestrator.binding import Binding
+from heymoa.infrastructure.agent.chatbot.orchestrator.binding import INTEGRATIONS, Binding
 from heymoa.infrastructure.agent.chatbot.orchestrator.repair import Ask, repair_answer
 from heymoa.infrastructure.agent.chatbot.state import (
     MESSAGES,
@@ -59,7 +59,7 @@ def build_model_node(
             # 둘이 서로를 안 기다립니다. 순차로 두면 왕복 하나가 TTFT에 그대로 붙습니다.
             prompt, sections = await asyncio.gather(
                 prompts.resolve(profile.spec.orchestrator.prompt),
-                _turn_sections(retriever, runtime.context),
+                _turn_sections(retriever, binding, runtime.context),
             )
         with metrics.stage(ASSEMBLE):
             tools = binding.visible(runtime.context)
@@ -118,8 +118,9 @@ def _asker(
     return ask
 
 
-async def _turn_sections(retriever: Retriever, context: AgentContext) -> Sections:
+async def _turn_sections(retriever: Retriever, binding: Binding, context: AgentContext) -> Sections:
     """이 턴의 근거입니다. 첫 왕복에만 조립하고 뒤 왕복은 담아 둔 것을 씁니다."""
     if not context.sections:
         context.sections.update(await retriever.build_sections(context))
+        context.sections[INTEGRATIONS] = binding.integrations(context)
     return context.sections
