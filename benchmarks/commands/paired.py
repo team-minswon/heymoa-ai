@@ -4,7 +4,9 @@ import argparse
 from collections.abc import Sequence
 from pathlib import Path
 
+from benchmarks.chat.answers import FALSE_ABSENCE, RECALL
 from benchmarks.grading.models.rubric import GATES
+from benchmarks.grading.rule_checks import Verdict
 from benchmarks.report.comparison.alignment import ReportError
 from benchmarks.report.comparison.paired import (
     Better,
@@ -13,9 +15,11 @@ from benchmarks.report.comparison.paired import (
     TurnStructure,
     case_grades,
     case_round_trips,
+    case_rule_rates,
     compare_judges,
     sign_test,
     turn_mcnemar,
+    turn_rule_mcnemar,
     turn_structure,
 )
 from benchmarks.settings import BenchmarkSettings
@@ -66,12 +70,26 @@ def judge_agreement(
 
 
 def _paired_lines(baseline: Sequence[Path], candidate: Sequence[Path]) -> list[str]:
+    """정답 회수·거짓 부재가 주 지표라 앞에 두고, 등급은 보조로 뒤에 둡니다."""
+    satisfied, violation = Verdict.SATISFIED.value, Verdict.VIOLATION.value
+    recall = sign_test(
+        case_rule_rates(baseline, RECALL, satisfied), case_rule_rates(candidate, RECALL, satisfied)
+    )
+    absence = sign_test(
+        case_rule_rates(baseline, FALSE_ABSENCE, violation),
+        case_rule_rates(candidate, FALSE_ABSENCE, violation),
+        Better.LOWER,
+    )
     grades = sign_test(case_grades(baseline), case_grades(candidate))
     trips = sign_test(case_round_trips(baseline), case_round_trips(candidate), Better.LOWER)
     return [
         "| 지표 | 조건 우세 | 기준선 우세 | 비김·뺌 | 양측 p |",
         "|---|---|---|---|---|",
-        _sign_line("케이스 등급", grades),
+        _sign_line("케이스 정답 회수율", recall),
+        _sign_line("케이스 거짓 부재율", absence),
+        _mcnemar_line("정답 놓침", turn_rule_mcnemar(baseline, candidate, RECALL)),
+        _mcnemar_line("거짓 부재", turn_rule_mcnemar(baseline, candidate, FALSE_ABSENCE)),
+        _sign_line("케이스 등급(보조)", grades),
         _sign_line("턴당 도구 왕복", trips),
         *(_mcnemar_line(gate, turn_mcnemar(baseline, candidate, gate)) for gate in sorted(GATES)),
         "",
@@ -86,7 +104,7 @@ def _sign_line(name: str, result: SignTest) -> str:
 
 
 def _mcnemar_line(gate: str, result: McNemar) -> str:
-    """조건에서 참이 된 턴이 나빠진 쪽이라 기준선 우세 칸에 둡니다."""
+    """조건에서 참(위반)이 된 턴이 나빠진 쪽이라 기준선 우세 칸에 둡니다."""
     note = " (방향만)" if result.direction_only else ""
     return (
         f"| {gate} 턴 McNemar{note} | {result.disappeared} | {result.appeared} | - "
