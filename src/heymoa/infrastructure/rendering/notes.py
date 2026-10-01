@@ -43,6 +43,10 @@ __all__ = [
 
 NO_TRANSCRIPT = "(전사가 아직 없습니다)"
 TRANSCRIPT_HEADER = "## 전사"
+SPEAKERLESS = (
+    "(화자를 구분하지 못한 줄이 있습니다. 이름 없이 시작하는 줄은 누가 말했는지 모르고, "
+    "그 안의 이름은 언급된 사람입니다)"
+)
 NO_SUMMARY = "이 회의는 아직 진행 중이라 요약이 없습니다."
 SUMMARY_PENDING = "이 회의는 끝났지만 요약이 아직 없습니다."
 TRANSCRIPT_OMITTED = (
@@ -272,7 +276,10 @@ def _clip(text: str, limit: int) -> str:
 
 
 def _transcript(snapshot: NoteSnapshot) -> str:
-    return "\n".join(_line(line) for line in snapshot.lines) or NO_TRANSCRIPT
+    text = "\n".join(_line(line) for line in snapshot.lines) or NO_TRANSCRIPT
+    if any(not line.speaker for line in snapshot.lines):
+        return f"{SPEAKERLESS}\n{text}"
+    return text
 
 
 def _passage_line(line: SpokenLine, timed: bool) -> str:

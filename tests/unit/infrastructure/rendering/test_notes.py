@@ -476,4 +476,11 @@ def test_전사_줄에_화자_이름을_앞에_붙인다() -> None:
         lines=(SpokenLine("배포는 목요일에 합시다", 0, "김민수"), SpokenLine("네", 1)),
     )
 
-    assert _note(note).endswith(f"{TRANSCRIPT_HEADER}\n김민수: 배포는 목요일에 합시다\n네")
+    assert _note(note).endswith("\n김민수: 배포는 목요일에 합시다\n네")
+
+
+def test_화자_없는_줄이_있으면_발화_속_이름이_말한_사람이_아니라고_알린다() -> None:
+    """화자 없는 전사에서 언급된 이름을 담당으로 단정했습니다(speakerless-mentioned-name)."""
+    note = replace(snapshot(), lines=(SpokenLine("소라님이 만든 표를 참고했습니다", 0),))
+
+    assert f"{TRANSCRIPT_HEADER}\n(화자를 구분하지 못한 줄이 있습니다." in _note(note)
