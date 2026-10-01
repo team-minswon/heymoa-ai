@@ -326,7 +326,9 @@ async def replay_through_lane(
             ),
             runs,
             repository,
+            repository,
             notes_per_tick=lane.relation_notes_per_tick,
+            lease_seconds=lane.relation_lease_seconds,
         )
     )
     service = LiveDispatchService(

@@ -24,7 +24,7 @@ class LiveRelationObserver:
             "heymoa.live_context.relation_flow.duration", unit="ms"
         )
         self._skipped = self._meter.create_counter("heymoa.live_context.relation_flow.skipped")
-        """같은 회의가 돌고 있어 띄우지 않은 폴링 수입니다."""
+        """사유(`reason`)별로 띄우지 않은 흐름 수입니다. `leased` 는 다른 태스크가 같은 회의를 도는 것입니다."""
         self._coalesced = self._meter.create_counter("heymoa.live_context.relation_flow.coalesced")
         """도는 동안 와서 합쳐 둔 신호 수입니다. 늘 높으면 판정이 적용 주기보다 느린 것입니다."""
         self._failures = self._meter.create_counter("heymoa.live_context.relation_flow.failure")
@@ -42,8 +42,8 @@ class LiveRelationObserver:
     def report_tick(self, report: RelationTickReport) -> None:
         self._current = {}
         try:
-            if report.skipped:
-                self._skipped.add(report.skipped)
+            for reason, count in report.skipped.items():
+                self._skipped.add(count, {"reason": str(reason)})
             if report.coalesced:
                 self._coalesced.add(report.coalesced)
             if report.find_error_type is not None:

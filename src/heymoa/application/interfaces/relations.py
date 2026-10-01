@@ -21,6 +21,7 @@ __all__ = [
     "RelationLedger",
     "RelationLedgerConflictError",
     "RelationLedgerError",
+    "RelationLeases",
     "UnjudgedNote",
 ]
 
@@ -77,7 +78,10 @@ class RelationArrivals(ABC):
 
     @abstractmethod
     async def find_unjudged_notes(self, limit: int) -> tuple[UnjudgedNote, ...]:
-        """lane 이 서 있고 적용한 전사가 있는 회의만 냅니다. 신호를 놓친 회의를 폴링이 잇는 자리입니다."""
+        """lane 이 서 있고 적용한 전사가 있는 **진행 중** 회의만 냅니다. 신호를 놓친 회의를 폴링이 잇는 자리입니다.
+
+        분류 lane 이 종료 경계를 적은 회의는 끝난 것이라 내지 않습니다. 그 관계는 회의 뒤 분석이 맡습니다.
+        """
 
     @abstractmethod
     async def load_judged_propositions(self, note_id: Tsid) -> frozenset[str]: ...
@@ -85,6 +89,18 @@ class RelationArrivals(ABC):
     @abstractmethod
     async def record_judged_propositions(self, note_id: Tsid, propositions: Sequence[str]) -> None:
         """덧붙이기만 합니다. 이미 기록된 명제를 다시 넣어도 됩니다."""
+
+
+class RelationLeases(ABC):
+    """회의 하나의 관계 흐름을 태스크 하나만 돌리게 하는 임대입니다. 판정 동안 연결을 쥐지 않습니다."""
+
+    @abstractmethod
+    async def take_relation_lease(self, note_id: Tsid, owner: Tsid, seconds: float) -> bool:
+        """임대가 비었거나 지났으면 `owner` 가 `seconds` 동안 잡고 참을 냅니다. 남이 쥐고 있으면 거짓입니다."""
+
+    @abstractmethod
+    async def release_relation_lease(self, note_id: Tsid, owner: Tsid) -> None:
+        """`owner` 가 쥔 임대만 놓습니다. 지나서 남이 넘겨받은 임대는 건드리지 않습니다."""
 
 
 class RelationLedgerError(Exception):

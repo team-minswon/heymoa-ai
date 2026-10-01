@@ -168,7 +168,7 @@ class _RelationRecorder:
     failures: collections.Counter[str] = field(default_factory=collections.Counter)
 
     def report_tick(self, report: RelationTickReport) -> None:
-        self.skipped += report.skipped
+        self.skipped += sum(report.skipped.values())
         self.coalesced += report.coalesced
         if report.find_error_type is not None:
             self.failures[report.find_error_type] += 1
@@ -328,7 +328,9 @@ def _relations(
         ),
         server,
         progress,
+        progress,
         notes_per_tick=lane.relation_notes_per_tick,
+        lease_seconds=lane.relation_lease_seconds,
     )
 
 

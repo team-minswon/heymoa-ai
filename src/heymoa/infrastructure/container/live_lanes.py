@@ -96,7 +96,9 @@ def live_dispatch(
             ),
             remote,
             progress,
+            progress,
             notes_per_tick=lane.relation_notes_per_tick,
+            lease_seconds=lane.relation_lease_seconds,
         )
     )
     service = LiveDispatchService(

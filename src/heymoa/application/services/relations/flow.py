@@ -4,14 +4,18 @@
 폴링 tick 은 색인에 판정 안 받은 명제가 남은 회의를 집어 새 스냅숏으로 띄웁니다. 신호를 놓치거나
 프로세스가 죽어도 tick 이 잇습니다.
 
-같은 회의는 이 프로세스에서 하나만 돕니다. 도는 동안 온 신호는 대기열에 쌓지 않고 회의별로 합쳐 두었다가
-(같은 명제의 변경은 마지막 것) 실행이 끝나면 한 번 더 돌립니다. 도는 동안 온 폴링은 건너뜁니다 — 도는
+진행 중인 회의만 돌립니다. 끝난 회의의 관계는 회의 뒤 분석의 RELATIONS 가 맡습니다.
+
+같은 회의는 이 프로세스에서 하나만 돕니다. 태스크 사이는 판정 전에 잡는 회의 임대(`RelationLeases`)가
+막습니다. 도는 동안 온 신호는 대기열에 쌓지 않고 회의별로 합쳐 두었다가 (같은 명제의 변경은 마지막 것)
+실행이 끝나면 한 번 더 돌립니다. 도는 동안 온 폴링은 건너뜁니다 — 도는
 흐름이 같은 도착을 봅니다. 프로세스가 죽어 합쳐 둔 것을 잃으면 폴링이 도착만 잇고 끝점 변화는 잃습니다.
 """
 
 import logging
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
+from collections import Counter
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
@@ -23,11 +27,22 @@ from anyio.abc import TaskGroup
 from heymoa.application.dto.live.change import Change
 from heymoa.application.dto.live.snapshot import LiveSnapshot
 from heymoa.application.dto.relations import RelationCounts
-from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.live.runs import LiveRuns
-from heymoa.application.interfaces.relations import RelationArrivals, RelationFlow, UnjudgedNote
+from heymoa.application.interfaces.relations import (
+    RelationArrivals,
+    RelationFlow,
+    RelationLeases,
+    UnjudgedNote,
+)
 
-__all__ = ["LiveRelationService", "RelationRunReport", "RelationTickReport", "RelationTrigger"]
+__all__ = [
+    "LiveRelationService",
+    "RelationRunReport",
+    "RelationSkip",
+    "RelationTickReport",
+    "RelationTrigger",
+]
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +53,15 @@ class RelationTrigger(StrEnum):
     """배치 적용 직후 cycle 이 준 신호입니다."""
     POLL = "poll"
     """폴링 tick 이 판정 안 받은 명제를 보고 집었습니다."""
+
+
+class RelationSkip(StrEnum):
+    RUNNING = "running"
+    """이 프로세스에서 같은 회의가 돌고 있습니다."""
+    LEASED = "leased"
+    """다른 태스크가 같은 회의의 임대를 쥐고 있습니다."""
+    ENDED = "ended"
+    """회의가 끝났습니다. 회의 뒤 분석이 관계를 맡습니다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,8 +79,8 @@ class RelationRunReport:
 class RelationTickReport:
     runs: tuple[RelationRunReport, ...] = ()
     """지난 tick 뒤에 끝난 흐름입니다. 신호로 띄운 것도 들어 있습니다."""
-    skipped: int = 0
-    """같은 회의가 돌고 있어 건너뛴 폴링 수입니다."""
+    skipped: Mapping[RelationSkip, int] = field(default_factory=dict)
+    """사유별로 띄우지 않은 흐름 수입니다."""
     coalesced: int = 0
     """같은 회의가 돌고 있어 합쳐 둔 신호 수입니다. 실행이 끝나면 한 번 더 돌립니다."""
     find_error_type: str | None = None
@@ -96,19 +120,28 @@ class LiveRelationService:
         flow: RelationFlow,
         runs: LiveRuns,
         arrivals: RelationArrivals,
+        leases: RelationLeases,
         *,
         notes_per_tick: int,
+        lease_seconds: float,
+        identifier: Callable[[], Tsid] = new_tsid,
         monotonic: Callable[[], float] = time.perf_counter,
     ) -> None:
+        """Args:
+        lease_seconds: 회의 임대의 길이입니다. 흐름 한 번보다 길어야 남이 도는 중에 넘겨받지 않습니다.
+        """
         self._flow = flow
         self._runs = runs
         self._arrivals = arrivals
+        self._leases = leases
         self._notes_per_tick = notes_per_tick
+        self._lease_seconds = lease_seconds
+        self._identifier = identifier
         self._monotonic = monotonic
         self._running: set[Tsid] = set()
         self._finished: list[RelationRunReport] = []
         self._pending: dict[Tsid, _Pending] = {}
-        self._skipped = 0
+        self._skipped: Counter[RelationSkip] = Counter()
         self._coalesced = 0
         self._group: TaskGroup | None = None
 
@@ -156,7 +189,7 @@ class LiveRelationService:
 
     def _drain(self, find_error_type: str | None) -> RelationTickReport:
         finished, self._finished = self._finished, []
-        skipped, self._skipped = self._skipped, 0
+        skipped, self._skipped = dict(self._skipped), Counter()
         coalesced, self._coalesced = self._coalesced, 0
         return RelationTickReport(tuple(finished), skipped, coalesced, find_error_type)
 
@@ -167,7 +200,7 @@ class LiveRelationService:
         source: Callable[[], Awaitable[tuple[LiveSnapshot, Sequence[Change]]]],
     ) -> None:
         if note_id in self._running:
-            self._skipped += 1
+            self._skipped[RelationSkip.RUNNING] += 1
             return
         self._running.add(note_id)
         if self._group is not None:
@@ -196,13 +229,26 @@ class LiveRelationService:
         trigger: RelationTrigger,
         source: Callable[[], Awaitable[tuple[LiveSnapshot, Sequence[Change]]]],
     ) -> None:
-        """흐름 하나를 돌립니다. **실패는 여기서 멈춥니다** — 다른 회의와 분류 cycle 은 계속 돕니다."""
+        """흐름 하나를 돌립니다. **실패는 여기서 멈춥니다** — 다른 회의와 분류 cycle 은 계속 돕니다.
+
+        끝난 회의와 남이 임대를 쥔 회의는 판정하지 않고 건너뜁니다.
+        """
         started = self._monotonic()
         counts: RelationCounts | None = None
         error_type: str | None = None
         try:
             snapshot, changes = await source()
-            counts = await self._flow.run_relations(snapshot, changes)
+            if snapshot.meeting_ended:
+                self._skipped[RelationSkip.ENDED] += 1
+                return
+            owner = self._identifier()
+            if not await self._leases.take_relation_lease(note_id, owner, self._lease_seconds):
+                self._skipped[RelationSkip.LEASED] += 1
+                return
+            try:
+                counts = await self._flow.run_relations(snapshot, changes)
+            finally:
+                await self._leases.release_relation_lease(note_id, owner)
         except Exception as error:  # noqa: BLE001
             error_type = type(error).__name__
         elapsed = max(0, round((self._monotonic() - started) * 1000))

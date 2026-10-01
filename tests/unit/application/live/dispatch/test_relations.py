@@ -13,7 +13,7 @@ from heymoa.application.dto.live import Proposal
 from heymoa.application.dto.relations import RelationQuery
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.relations import RelationJudge, RelationJudgeError
-from heymoa.application.services.relations.flow import LiveRelationService
+from heymoa.application.services.relations.flow import LiveRelationService, RelationSkip
 from heymoa.application.services.relations.stage import RelationStage
 from heymoa.application.dto.live.change import Change
 from heymoa.domain.value_objects.change import Operation
@@ -78,7 +78,9 @@ def _relations(
         load_policies().live.retrieval,
     )
     flow = LangGraphRelationFlow(stage, judge_seconds=5, ledger_seconds=5, max_concurrency=2)
-    return LiveRelationService(flow, runs, repository, notes_per_tick=8)
+    return LiveRelationService(
+        flow, runs, repository, repository, notes_per_tick=8, lease_seconds=60
+    )
 
 
 def _applying() -> _ScriptedRuns:
@@ -115,6 +117,18 @@ async def test_같은_회의의_흐름이_돌고_있으면_겹쳐_돌리지_않�
         judge.release.set()
 
     assert (judge.asked, (await relations.tick()).coalesced) == (1, 1)
+
+
+async def test_끝난_회의의_신호로는_판정하지_않습니다() -> None:
+    """끝난 회의의 관계는 회의 뒤 분석의 RELATIONS 가 맡습니다."""
+    judge = _GatedJudge()
+    judge.release.set()
+    relations = _relations(FakeLiveProgressRepository(), judge, _ScriptedRuns())
+    ended = replace(_with_arrivals(), meeting_ended=True, boundary_sequence=1)
+
+    await relations.start_relations(ended, ())
+
+    assert (judge.asked, (await relations.tick()).skipped) == (0, {RelationSkip.ENDED: 1})
 
 
 async def test_도는_동안_온_닫힘은_다음_실행에서_끝점_반응을_냅니다() -> None:

@@ -172,7 +172,9 @@ flowchart LR
 
 - 시작은 두 자리다. 적용 직후 cycle 의 신호(`LiveRelationService.start_relations`)와, 판정 안 받은 열린
   명제가 색인(`candidate_index`)에 남은 회의를 집는 폴링(`find_unjudged_notes`). 신호를 놓치거나 프로세스가
-  죽어도 폴링이 잇는다. 끝난 회의의 남은 도착도 폴링이 잇는다 — 색인 작업이 마지막 명제를 넣으면 폴링이 본다.
+  죽어도 폴링이 잇는다. **진행 중인 회의만 돈다** — 분류 lane 이 종료 경계(`boundary_sequence`)를 적은 회의는
+  폴링이 집지 않고, 스냅숏이 끝난 회의(`meeting_ended`)면 신호도 판정하지 않는다. 끝난 회의의 관계는 회의 뒤
+  분석의 RELATIONS 가 맡는다(APP-815). 관계가 꺼져 있던 동안 끝난 회의를 소급 판정하지 않으려는 것이다.
 - 같은 회의는 이 프로세스에서 하나만 돈다. 도는 동안 온 신호는 대기열 없이 회의별로 합쳐 두고 실행이
   끝나면 한 번 더 돌린다. 같은 명제의 변경은 마지막 것이 이기고, 앞 신호에만 있던 명제는 닫힌 것으로 남겨
   끝점 반응에 판을 댈 수 있게 한다. 도는 동안 온 폴링은 건너뛴다. 합쳐 둔 것은 메모리에만 있어 프로세스가
@@ -185,8 +187,12 @@ flowchart LR
 - 색인은 열렸다는데 다시 읽은 스냅숏에 없는 명제는 그사이 닫힌 것이라 판정받은 것으로 적는다. 안 적으면
   폴링이 그 회의를 매번 집는다.
 
-인스턴스가 둘이라 같은 회의를 겹쳐 들 수 있다. 색인은 `revision` 이 뒤로 가는 upsert 를 버리고, 관계
-이력 덧붙이기는 길이 검사(409)가 겹친 쓰기를 막는다.
+인스턴스가 둘이라 같은 회의를 겹쳐 들 수 있다. 색인은 `revision` 이 뒤로 가는 upsert 를 버린다. 관계 흐름은
+판정 **전에** 회의 임대(`live_context_progress.relation_lease_*`, `relation_lease_seconds`)를 짧은 트랜잭션으로
+잡고 끝나면 놓는다. 남이 쥐고 있으면 건너뛰고 `heymoa.live_context.relation_flow.skipped`{reason=leased} 로 센다
+(끝난 회의는 `ended`, 이 프로세스에서 도는 중이면 `running`). 판정 동안 연결을 쥐지 않으려고 세션 advisory
+lock 대신 행 임대를 쓴다(APP-766). 임대가 지나 겹쳐도 이력 덧붙이기의 길이 검사가 겹친 쓰기를 막고, 충돌하면
+이력을 다시 읽어 판정은 그대로 한 번 더 덧붙인다. 두 번째도 충돌하면 흐름이 실패하고 다음 흐름이 다시 묻는다.
 
 ## 상태
 
@@ -254,6 +260,7 @@ lane 이 서는 자리: 인증 → `BLOCKED_AUTH`(재기동으로만 해제), �
 | `model_timeout_seconds` · `judge_timeout_seconds` | 호출 마감. 쓰기는 끝까지 간다 | 60 / 10 |
 | `relation_timeout_seconds` · `relation_ledger_seconds` | 관계 판정 호출 하나의 상한 · 도착 모으기와 반영 한 단계의 상한 | 30 / 10 |
 | `relation_max_concurrency` · `relation_poll_seconds` · `relation_notes_per_tick` | 흐름 하나의 동시 판정 · 폴링 주기 · 폴링 한 번이 띄우는 흐름 수 | 4 / 5 / 8 |
+| `relation_lease_seconds` | 관계 흐름의 회의 임대. 흐름이 끝나면 놓으므로 태스크가 죽었을 때 그 회의의 관계가 멈추는 시간이다 | 300 |
 | `judge_enabled` | Jev 필터와 Jev 관계 판정. 회의 본문이 판정 제공자로 나간다(2026-09-29 결정). 짝 검사는 가짜 모델에 decisions 가 없어 끈다 | 켬 |
 | `LIVE_RELATIONS_ENABLED`(env) | 관계 흐름. 이력은 `RELATION_LEDGER` 의 원장에 쓰므로 서버 관계 사건 API(APP-737) 배포를 기다리지 않는다. 꺼지면 흐름을 세우지 않는다. 게이트는 바꾸지 않는다. 관계 흐름 실패·명제 수 급변 때만 끈다 | 켬 |
 | `RELATION_LEDGER`(env) | 관계 이력을 쓰는 자리. `database` 는 heymoa-ai DB 작업 원장, `server` 는 서버 관계 사건 API | `database` |
