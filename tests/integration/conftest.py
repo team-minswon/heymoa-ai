@@ -99,7 +99,6 @@ def chat_app(
     *,
     valkey_url: str,
     server: httpx.AsyncBaseTransport | None = None,
-    callback: httpx.AsyncBaseTransport | None = None,
     external: httpx.AsyncBaseTransport | None = None,
     embeddings: Any = None,
 ) -> FastAPI:
@@ -113,7 +112,6 @@ def chat_app(
         model=model,
         embeddings=embeddings if embeddings is not None else FakeEmbeddings(),
         server=server,
-        callback=callback,
         external=external,
         valkey_url=valkey_url,
     )

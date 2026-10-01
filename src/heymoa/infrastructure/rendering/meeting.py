@@ -2,14 +2,37 @@ import json
 from typing import Any
 
 from heymoa.application.dto.meeting_analysis.input import MeetingInput, ProposalReference
+from heymoa.application.policies.judgement import KindCriteria
+from heymoa.application.policies.meeting_analysis import EvaluationRubric
 from heymoa.application.services.meeting_references import label_of
 from heymoa.infrastructure.rendering.meeting_transcript import render_speakers
 
-__all__ = ["render_meeting"]
+__all__ = ["render_meeting", "render_rubric"]
+
+_RUBRIC_HEAD = """평가 루브릭 {version}
+관찰은 아래 축마다 「고칠 것」이나 「확인할 것」에 해당하는 것만 씁니다. 잘된 점은 관찰로 쓰지 않습니다.
+같은 축에서 같은 종류의 문제는 관찰 하나로 묶고, 그 관찰의 proposals 에 해당 명제를 모두 적습니다."""
+
+_DECISION = "결정의 정의 — 결정이다: {holds} 결정이 아니다: {not_holds}"
 
 
 def render_meeting(inputs: MeetingInput) -> str:
     return json.dumps(_meeting_content(inputs), ensure_ascii=False, separators=(",", ":"))
+
+
+def render_rubric(rubric: EvaluationRubric, decision: KindCriteria) -> str:
+    """평가 지시 뒤에 붙는 축별 기준입니다. 결정의 정의는 실시간 판정과 같은 문장을 씁니다."""
+    axes = (
+        f"- {axis.value} ({item.label})\n  - 고칠 것: {item.needs_fix}\n  - 확인할 것: {item.check}"
+        for axis, item in rubric.axes.items()
+    )
+    return "\n".join(
+        (
+            _RUBRIC_HEAD.format(version=rubric.version),
+            *axes,
+            _DECISION.format(holds=decision.holds, not_holds=decision.not_holds),
+        )
+    )
 
 
 # 모델 입력 한 덩어리의 모양을 한 자리에서 읽히게 두려고 쪼개지 않습니다.

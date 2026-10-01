@@ -81,18 +81,3 @@ async def test_받은_뒤_잡은_자리는_세고_안의_잠금은_자리를_다
         assert others == [False, False], "받은 메시지가 자리를 쥐고, 없으면 기다리지 않습니다"
     async with running.claim("next") as acquired:
         assert acquired
-
-
-async def test_큐_몫은_전체보다_하나_적습니다() -> None:
-    running = LimitedSingleFlight(2)
-    entered = anyio.Event()
-
-    async def second_turn() -> None:
-        async with running.queue_turn():
-            entered.set()
-
-    async with anyio.create_task_group() as tasks, running.queue_turn():
-        tasks.start_soon(second_turn)
-        await anyio.wait_all_tasks_blocked()
-        assert not entered.is_set(), "큐 몫 하나를 이미 썼습니다"
-    assert entered.is_set()

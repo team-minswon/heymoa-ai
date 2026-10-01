@@ -187,8 +187,15 @@ def _repoint(
 
 
 def _open_touching(context: RelationContext, proposition: str) -> list[RelationEdge]:
+    """명제에 걸린 열린 관계입니다. 다른 끝점이 닫혀 이번 cycle 에 보이지 않으면 뺍니다.
+
+    스냅숏은 열린 명제만 싣습니다. 닫힌 끝점은 종류도 판도 없어 다시 판정할 수 없습니다.
+    """
     return [
         edge
         for edge, state in context.states.items()
-        if proposition in (edge.source, edge.target) and not state.status.is_closed()
+        if proposition in (edge.source, edge.target)
+        and not state.status.is_closed()
+        and edge.source in context.revisions
+        and edge.target in context.revisions
     ]

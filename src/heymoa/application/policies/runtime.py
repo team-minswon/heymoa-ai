@@ -4,6 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 __all__ = [
     "BatchGatePolicy",
+    "ChatAdmissionPolicy",
     "DatabasePolicy",
     "IndexingPolicy",
     "LiveLanePolicy",
@@ -12,6 +13,27 @@ __all__ = [
     "ToolsPolicy",
     "TurnLockPolicy",
 ]
+
+
+class ChatAdmissionPolicy(BaseModel):
+    """채팅 턴을 받을지입니다. 태스크 하나가 동시에 돌리는 턴의 상한과, 넘칠 때의 거절입니다.
+
+    상한을 넘는 턴은 `202` 전에 429 `CAPACITY` 로 거절합니다. 받아 놓고 CPU 가 밀려 모든 턴의
+    첫 글자가 늦어지는 것보다 다른 태스크로 가는 것이 낫습니다.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    max_running_turns: int = Field(default=16, gt=0)
+    """태스크당 동시 턴 상한입니다. 연결 몫과 상관없습니다 — 턴 잠금이 연결을 안 쥐고, 검색은
+    풀에서 짧게 빌립니다. 넘는 턴을 막는 까닭은 CPU 입니다(몰림 실험)."""
+
+    wait_seconds: float = Field(default=0.0, ge=0)
+    """자리가 없을 때 빌 때까지 기다리는 시간입니다. 턴이 여럿 돌면 하나가 끝나는 간격이
+    짧아서, 이 안에 빈 자리가 거절보다 낫습니다. server 의 ai 호출 타임아웃보다 짧아야 합니다."""
+
+    retry_after_seconds: int = Field(default=10, gt=0)
+    """거절 응답의 `Retry-After` 입니다. 턴 하나의 길이쯤이면 그 사이 자리가 빕니다."""
 
 
 class DatabasePolicy(BaseModel):
@@ -33,8 +55,9 @@ class DatabasePolicy(BaseModel):
     동시 cycle 수가 아니라 짧은 쿼리가 겹치는 정도로 잡습니다."""
 
     analysis_share: int = Field(ge=2)
-    """회의·프로젝트 분석이 함께 쓰는 연결 수입니다. 분석 하나가 상태 쓰기와 곁 색인으로 둘까지
-    씁니다. 겹침은 연결을 쥐지 않는 실행 임대가 막습니다."""
+    """회의·프로젝트 분석이 연결 풀에서 나눠 가지는 연결 수입니다. 분석 하나가 상태 쓰기와 곁 색인으로
+    둘까지 쓰므로 `// 2` 가 동시 실행 자리의 총수이고, 자리는 프로젝트(절반, 내림)와 회의(나머지)가 따로 쥡니다.
+    풀은 나누지 않고 자리 수로만 몫을 지킵니다. 겹침은 연결을 쥐지 않는 실행 임대가 막습니다."""
 
     chat_share: int = Field(gt=0)
     """채팅 검색이 쓰는 연결 수입니다. 턴 잠금은 Valkey 에 있어 연결을 쓰지 않습니다."""
@@ -119,23 +142,26 @@ class LiveLanePolicy(BaseModel):
 
     attempt_stale_seconds: float = Field(gt=0)
     """열린 시도가 이보다 오래되면 연 태스크가 죽은 것으로 보고 회수합니다. **한 cycle 의 호출
-    마감(분류·판정·관계)을 다 덮게 둡니다.** cycle 이 이보다 길면 살아 있는 태스크의 시도를 남이
+    마감(분류·판정)을 다 덮게 둡니다.** cycle 이 이보다 길면 살아 있는 태스크의 시도를 남이
     회수합니다. 대가는 죽은 태스크의 회의가 이만큼 늦게 이어지는 것입니다."""
 
     relation_timeout_seconds: float = Field(gt=0)
-    """한 cycle 의 관계 판정 전체의 상한입니다. 도착 명제마다 판정 호출이 하나라 한 호출보다
-    넉넉히 둡니다. 넘으면 끝난 도착의 관계는 남기고, 남은 도착은 다음 cycle 이 잇습니다. 끝난 회의는 색인 작업이
-    `relation_catchup_rounds` 번씩 잇고, 한 번마다 이 상한을 씁니다."""
+    """관계 판정 호출 하나의 상한입니다. 넘으면 그 도착만 관계 없음으로 닫습니다. 분류 cycle 은
+    관계를 기다리지 않으므로 이 값이 분류 지연에 들지 않습니다."""
 
     relation_ledger_seconds: float = Field(gt=0)
-    """관계 단계에서 판정 밖(이력 읽기·쓰기, 판정 기록)에 주는 시간입니다. 판정 상한에 더해 단계
-    전체의 상한이 됩니다. 단계는 취소를 막고 돌아서, 상한이 없으면 답하지 않는 서버를 종료가 끝없이
-    기다립니다. 이력 서버가 느린 배포에서 늘립니다."""
+    """관계 흐름에서 판정 밖 한 단계(도착 모으기·이력 쓰기)의 상한입니다. 답하지 않는 이력 서버가
+    그 회의의 관계 흐름을 끝없이 붙잡지 않게 합니다. 이력 서버가 느린 배포에서 늘립니다."""
 
-    relation_catchup_rounds: int = Field(gt=0)
-    """색인 작업이 끝난 회의 하나에 한 주기 동안 관계 단계를 몇 번 돌리나입니다. 한 번에
-    `max_arrivals` 만큼 묻습니다. 다 못 물으면 표시하지 않아 다음 주기가 잇고, 그동안 같은
-    주기의 다른 회의와 임베딩 채우기가 한 번에 `relation_timeout_seconds` 씩 늦어집니다."""
+    relation_max_concurrency: int = Field(gt=0)
+    """관계 흐름 한 번이 동시에 부르는 판정 호출 수입니다. 도착이 많은 회의의 관계 지연과 게이트웨이
+    동시 호출 사이에서 고릅니다."""
+
+    relation_poll_seconds: float = Field(gt=0)
+    """판정 안 받은 명제가 남은 회의를 찾는 주기입니다. 신호를 놓친 회의가 이만큼 늦게 이어집니다."""
+
+    relation_notes_per_tick: int = Field(gt=0)
+    """폴링 한 번이 띄우는 관계 흐름 수입니다. 남은 회의는 다음 주기가 봅니다."""
 
     judge_timeout_seconds: float = Field(gt=0)
     """판정(Jev) 호출 하나의 상한입니다. 넘으면 전부 통과·관계 없음이고 lane 은 계속 돕니다."""

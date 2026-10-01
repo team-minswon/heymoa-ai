@@ -7,6 +7,7 @@ from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequest
 from heymoa.application.dto.meeting_analysis.run import MeetingRunStatus
 from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.container.lanes import build_analysis_running, build_meeting_analysis
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
@@ -41,13 +42,14 @@ async def test_실제_조립은_빈_회의를_보관하고_동일_결과를_재�
     policies = load_policies()
     async with httpx.AsyncClient(transport=httpx.MockTransport(receive)) as client:
         service = build_meeting_analysis(
+            RuntimeSettings(),
             policies,
             factory.kw["bind"],
             client,
             _FixedRegistry(None),
             StaticPrompts(policies.prompt_fallbacks),
             list,
-            build_analysis_running(policies.database),
+            build_analysis_running(policies.database).meeting,
             Search(),  # type: ignore[arg-type]
             UnreachableProjects(),
         )

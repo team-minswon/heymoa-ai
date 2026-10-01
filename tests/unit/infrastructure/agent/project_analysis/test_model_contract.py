@@ -12,6 +12,7 @@ from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.dto.project_analysis.input import ProjectSnapshot
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.project import LangChainProjectGenerator
 from heymoa.infrastructure.llm.models import ClientOptions, build
@@ -53,7 +54,10 @@ async def test_실제_모델_HTTP는_strict_없이_출력_스키마를_전달합
         with pytest.raises(BadRequestError):
             if purpose in ("relations", "evaluation"):
                 await LangChainMeetingGenerator(
-                    policies.meeting_analysis, registry, prompts
+                    policies.meeting_analysis,
+                    registry,
+                    prompts,
+                    decision=policies.live.judge.criteria[ProposalKind.DECISION],
                 ).generate_region(meeting, AnalysisRegion(purpose.upper()), Tsid(500))
             else:
                 await LangChainProjectGenerator(

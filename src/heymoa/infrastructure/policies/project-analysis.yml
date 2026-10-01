@@ -20,7 +20,7 @@ max_input_characters: 500000
 # 보관 쓰기 여유 60 초를 더했습니다. 지난 실행은 server 의 재요청이 끊긴 실행으로 닫습니다.
 lease_seconds: 150
 concept_summary:
-  model: openai/gpt-5.6-luna
+  model: openai/gpt-6-luna
   effort: low
   prompt: project/concept-summary
   timeout_seconds: 90

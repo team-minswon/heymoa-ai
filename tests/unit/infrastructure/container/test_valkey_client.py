@@ -6,11 +6,11 @@
 from typing import Any
 
 from heymoa.infrastructure.config.settings import StreamSettings
-from heymoa.infrastructure.container import _build_valkey
+from heymoa.infrastructure.persistence.valkey import create_valkey
 
 
 def _connection_kwargs() -> dict[str, Any]:
-    return dict(_build_valkey(StreamSettings()).connection_pool.connection_kwargs)
+    return dict(create_valkey(StreamSettings()).connection_pool.connection_kwargs)
 
 
 def test_응답과_연결에_상한을_두고_유휴_연결을_확인한다() -> None:

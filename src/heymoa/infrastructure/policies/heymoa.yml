@@ -23,7 +23,7 @@ database:
   # 태스크 하나의 연결 예산입니다(HikariCP 의 maximumPoolSize). 몫의 합이 넘으면 기동이 막힙니다.
   max_connections_per_task: 20
   live_share: 4        # cycle 이 쥐지 않는 짧은 쿼리 몫(cycle 5초 중 DB 0.1초)
-  analysis_share: 6    # 회의·프로젝트 분석 셋 × (잠금 + 상태 쓰기)
+  analysis_share: 8    # 분석 자리(프로젝트 절반 내림, 회의 나머지) × 연결 둘(상태 쓰기 + 곁 색인). 겹침은 임대라 연결을 쥐지 않음
   chat_share: 2
   background_share: 2  # 색인 작업·지운 노트 청소·큐 소비
   checkpoint_share: 2
@@ -65,12 +65,14 @@ live:
   # 마감은 호출에만 겁니다. 지연 목표(p95 15초)는 지표이고 여기 값이 아닙니다.
   model_timeout_seconds: 60.0
   judge_timeout_seconds: 10.0
-  relation_timeout_seconds: 30.0
-  relation_ledger_seconds: 10.0  # 판정 밖(이력 읽기·쓰기) 몫. 판정 상한에 더해 관계 단계 전체의 상한
-  # 열린 시도를 죽은 태스크의 것으로 보는 나이입니다. 위 마감의 합(100초)에 서버 왕복을 더해도 남게 둡니다.
+  # 열린 시도를 죽은 태스크의 것으로 보는 나이입니다. 분류·판정 마감의 합(70초)에 서버 왕복을 더해도 남게 둡니다.
   attempt_stale_seconds: 180.0
-  # 끝난 회의의 남은 관계 도착을 색인 작업이 한 주기에 몇 번 묻나입니다(한 번에 max_arrivals).
-  relation_catchup_rounds: 2
+  # 관계 흐름은 분류 cycle 밖에서 돕니다(APP-775). 판정 상한은 도착 하나의 호출에 겁니다.
+  relation_timeout_seconds: 30.0
+  relation_ledger_seconds: 10.0  # 판정 밖(도착 모으기·이력 쓰기) 한 단계의 상한
+  relation_max_concurrency: 4
+  relation_poll_seconds: 5.0
+  relation_notes_per_tick: 8
   # 색인 작업이 한 회의에 한 주기 동안 채우는 임베딩입니다.
   embedding_batch: 64
   embedding_timeout_seconds: 10.0
@@ -103,6 +105,15 @@ server_reads:
   max_attempts: 3
   initial_backoff_seconds: 0.2
   max_backoff_seconds: 1.0
+
+# 채팅 턴을 받을지입니다. 넘는 턴은 202 전에 429 입니다.
+chat_admission:
+  # 태스크(1 vCPU)당 동시 턴. 운영 조각 속도(초당 125)에서 동시 60 까지 SLO 를 지켰다(09-30 c5).
+  # 운영에만 있는 Langfuse 콜백 · Graviton 코어 몫을 3분의 1 뺐다. CPU 70% 가 넘는 판이 보이면 줄인다
+  max_running_turns: 40
+  # 자리가 빌 때까지 기다리는 시간. server 가 한 번 더 보내니 거절까지 사용자가 기다리는 것은 이 두 배입니다
+  wait_seconds: 0.3
+  retry_after_seconds: 10
 
 # 자리별 정책 파일입니다. 자리 정의와 그 자리의 설정이 갈라지지 않게 한 파일에 둡니다.
 policies:

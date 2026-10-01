@@ -105,7 +105,16 @@ async def _outcome(
         SnapshotShortlistIndex(),
         load_policies().live.retrieval,
     )
-    return await stage.run(cycle, judging_seconds=judging_seconds)
+    return await _finish(stage, cycle, judging_seconds)
+
+
+async def _finish(
+    stage: RelationStage, cycle: RelationCycle, seconds: float
+) -> RelationCycleOutcome:
+    """관계 흐름 그래프가 잇는 순서를 차례로 돌립니다. 판정은 도착마다 따로입니다."""
+    round_ = await stage.begin(cycle)
+    judged = [await stage.ask(round_, arrival, seconds=seconds) for arrival in cycle.arrivals]
+    return await stage.finish(round_, judged)
 
 
 async def _run(
@@ -251,25 +260,20 @@ async def test_판정에_실패한_도착_수를_결과에_남깁니다() -> Non
     assert (outcome.counts.judged, outcome.counts.failed) == (2, 1)
 
 
-async def test_판정_상한에_걸린_도착은_판정받지_않은_것으로_둡니다() -> None:
+async def test_판정_상한을_넘긴_도착은_관계_없음으로_닫습니다() -> None:
+    """재시도 장치가 없습니다. 다시 묻지 않고 사유만 지표에 남깁니다."""
     arrivals = FakeLiveProgressRepository()
     judge = _BrokenOn(_BOTH_ANSWERS, "insight", hang=True)
     await _run(FakeRelationLedger(), judge, _cycle(_TWO_ARRIVALS), arrivals, judging_seconds=0.05)
-    assert await arrivals.load_judged_propositions(_NOTE) == frozenset({"action"})
+    assert await arrivals.load_judged_propositions(_NOTE) == frozenset({"action", "insight"})
 
 
-async def test_판정_상한_앞에서_끝난_도착의_관계는_남습니다() -> None:
-    judge = _BrokenOn(_BOTH_ANSWERS, "insight", hang=True)
-    states = await _run(FakeRelationLedger(), judge, _cycle(_TWO_ARRIVALS), judging_seconds=0.05)
-    assert states == {RelationEdge("action", "decision", "IMPLEMENTS"): RelationStatus.PROPOSED}
-
-
-async def test_판정_상한에_걸려_넘긴_도착_수를_결과에_남깁니다() -> None:
+async def test_판정_상한을_넘긴_도착의_사유를_결과에_남깁니다() -> None:
     judge = _BrokenOn(_BOTH_ANSWERS, "insight", hang=True)
     outcome = await _outcome(
         FakeRelationLedger(), judge, _cycle(_TWO_ARRIVALS), judging_seconds=0.05
     )
-    assert outcome.counts.deferred == 1
+    assert outcome.counts.failure_types == ("TimeoutError",)
 
 
 async def test_질문_후보_상한에_잘린_물음_수를_결과에_남깁니다() -> None:
@@ -286,5 +290,5 @@ async def test_질문_후보_상한에_잘린_물음_수를_결과에_남깁니�
         rule.accepts(ProposalKind.INSIGHT, ProposalKind.DECISION)
         for _, rule in policy.for_source(ProposalKind.INSIGHT)
     )
-    outcome = await stage.run(_cycle([_arrival(cycle=("decision", "other"))]), judging_seconds=5.0)
+    outcome = await _finish(stage, _cycle([_arrival(cycle=("decision", "other"))]), 5.0)
     assert (outcome.counts.questions, outcome.counts.truncated_questions) == (cut, cut)

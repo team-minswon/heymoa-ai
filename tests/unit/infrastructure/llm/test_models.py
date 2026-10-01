@@ -16,7 +16,7 @@ from langchain_openai import ChatOpenAI
 from heymoa.application.policies.nodes import Capability, Effort, NodeSpec
 from heymoa.infrastructure.llm.models import ClientOptions, build
 
-SPEC = NodeSpec(model="openai/gpt-5.6-luna", effort=Effort.LOW, prompt="chat/note")
+SPEC = NodeSpec(model="openai/gpt-6-luna", effort=Effort.LOW, prompt="chat/note")
 
 
 class StructuredSpec(NodeSpec):

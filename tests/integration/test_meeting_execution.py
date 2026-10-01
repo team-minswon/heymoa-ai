@@ -7,9 +7,11 @@ import anyio
 import pytest
 from sqlalchemy import event
 
+from heymoa.application.dto.meeting_analysis.assignment import AssignmentDrafts
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob, MeetingAnalysisRequest
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
+    EvaluationDrafts,
     EvaluationResult,
     RegionFailure,
     RegionSuccess,
@@ -28,6 +30,7 @@ from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.application.services.meeting_generation import MeetingGeneration
 from heymoa.domain.entities.transcript import Transcript
+from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
 from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
 from heymoa.infrastructure.persistence.meeting_archive import input_version
 from tests.doubles.ports import EmptyProjects, Running, UnreachableProjects, idle_indexing
@@ -297,10 +300,10 @@ async def test_준비_실패는_보관하고_재요청에_관측됩니다(
             return RegionFailure(code, "준비에 실패했습니다.")
 
     class Model:
-        async def generate_region(self, *args: Any) -> RelationDrafts | EvaluationResult:
+        async def generate_region(self, *args: Any) -> RelationDrafts | EvaluationDrafts:
             pytest.fail("준비 실패 뒤 모델을 호출했습니다")
 
-        async def generate_assignments(self, *args: Any) -> tuple[Any, ...]:
+        async def generate_assignments(self, *args: Any) -> AssignmentDrafts:
             pytest.fail("준비 실패 뒤 모델을 호출했습니다")
 
         async def generate_project_relations(self, *args: Any) -> Any:
@@ -314,12 +317,14 @@ async def test_준비_실패는_보관하고_재요청에_관측됩니다(
     service = MeetingExecution(
         runs,
         Running(),
-        MeetingGeneration(
-            Readiness(),
-            Model(),
-            result_version_factory=new_tsid,
-            projects=UnreachableProjects(),
-            assignment_window=3,
+        LangGraphMeetingGeneration(
+            MeetingGeneration(
+                Readiness(),
+                Model(),
+                result_version_factory=new_tsid,
+                projects=UnreachableProjects(),
+                assignment_window=3,
+            )
         ),
         notifier,
         identifier_factory=new_tsid,
@@ -434,32 +439,35 @@ async def test_한_판_기한을_넘기면_끝난_영역을_실어_종결_콜백
     class HangingEvaluation:
         async def generate_region(
             self, inputs: Any, region: AnalysisRegion, run_id: Tsid
-        ) -> RelationDrafts | EvaluationResult:
+        ) -> RelationDrafts | EvaluationDrafts:
             if region is AnalysisRegion.EVALUATION:
                 await asyncio.sleep(3600)
             return RelationDrafts((), ())
 
-        async def generate_assignments(self, *args: Any) -> tuple[Any, ...]:
-            return ()
+        async def generate_assignments(self, *args: Any) -> AssignmentDrafts:
+            return AssignmentDrafts(())
 
         async def generate_project_relations(self, *args: Any) -> Any:
             raise AssertionError("도착 항목이 없어 부르지 않습니다")
 
         async def generate_summary(self, *args: Any) -> SummaryDrafts:
-            raise AssertionError("기한이 지난 뒤 요약을 부르지 않습니다")
+            await asyncio.sleep(3600)
+            raise AssertionError("기한이 먼저 끊습니다")
 
     runs = PgMeetingRuns(factory)
     notifier = Notifier(runs)
     service = MeetingExecution(
         runs,
         Running(),
-        MeetingGeneration(
-            Ready(),
-            HangingEvaluation(),
-            result_version_factory=new_tsid,
-            projects=EmptyProjects(),
-            assignment_window=3,
-            run_timeout_seconds=0.2,
+        LangGraphMeetingGeneration(
+            MeetingGeneration(
+                Ready(),
+                HangingEvaluation(),
+                result_version_factory=new_tsid,
+                projects=EmptyProjects(),
+                assignment_window=3,
+                run_timeout_seconds=0.2,
+            )
         ),
         notifier,
         identifier_factory=new_tsid,

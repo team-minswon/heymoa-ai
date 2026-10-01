@@ -1,24 +1,36 @@
+"""큐로 온 프로젝트 분석 실행 — 실행 임대·재전달·끊긴 실행 재시작 (APP-786).
+
+결과를 보냈는지를 돌려주어 소비자가 그때만 메시지를 지웁니다. 끊긴 실행은 한 번 처음부터 다시 돌고,
+종료로 취소된 실행은 그 한 번을 쓰지 않고 접수로 돌아갑니다.
+"""
+
 import asyncio
 import logging
 import time
 from collections.abc import Callable
 from dataclasses import replace
+from datetime import UTC, datetime
 from itertools import count
 from typing import Any
 
 import anyio
+import httpx
 import pytest
 
 from heymoa.application.dto.project_analysis.job import ProjectAnalysisJob, ProjectFailure
 from heymoa.application.dto.project_analysis.report import ProjectStageReport
-from heymoa.application.dto.project_analysis.run import ProjectRun, ProjectRunStatus
+from heymoa.application.dto.project_analysis.run import (
+    ProjectRun,
+    ProjectRunConflictError,
+    ProjectRunStatus,
+)
 from heymoa.application.dto.project_analysis.summary import ProjectSummary
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.project_execution import ProjectExecution
 from heymoa.infrastructure.persistence.project_analysis import PgProjectRuns
 from heymoa.infrastructure.persistence.project_archive import input_version
-from tests.doubles.ports import Running
+from heymoa.infrastructure.server.project_notifier import HttpProjectResultNotifier
 from tests.factories.policies import RUN_LEASE
 from tests.integration import test_project_analysis_runs as storage
 
@@ -26,6 +38,8 @@ factory = storage.factory
 job = storage.job
 inputs = storage.inputs
 snapshot = storage.snapshot
+
+REQUESTED_AT = datetime(2026, 10, 1, 10, tzinfo=UTC)
 
 
 class Generation:
@@ -40,6 +54,12 @@ class Generation:
         if self.release:
             await self.release.wait()
         return ProjectSummary((), "원본", "근거 부족")
+
+
+class Crashing(Generation):
+    async def generate(self, job: ProjectAnalysisJob) -> ProjectSummary | ProjectFailure:
+        self.calls += 1
+        raise RuntimeError("process stopped")
 
 
 class Notifier:
@@ -59,132 +79,232 @@ def build(
     notifier: Notifier,
     report_stage: Callable[[ProjectStageReport], None] | None = None,
     monotonic: Callable[[], float] = time.perf_counter,
-    lease_seconds: float = RUN_LEASE,
     runs: PgProjectRuns | None = None,
 ) -> ProjectExecution:
     return ProjectExecution(
         runs or PgProjectRuns(factory),
-        Running(),
         generation,
         notifier,
         identifier_factory=new_tsid,
         input_version_factory=input_version,
-        lease_seconds=lease_seconds,
+        lease_seconds=RUN_LEASE,
         report_stage=report_stage,
         monotonic=monotonic,
     )
 
 
-async def test_재전달은_새_모델_호출_없이_종결_본문을_보냅니다(
+async def test_새_요청은_생성하고_전달한_뒤_참입니다(factory: Any, job: ProjectAnalysisJob) -> None:
+    generation, notifier = Generation(), Notifier()
+    service = build(factory, generation, notifier)
+
+    assert await service.execute_queued(job.request, REQUESTED_AT) is True
+
+    run = await PgProjectRuns(factory).accept(job)
+    assert (run.status, generation.calls, notifier.runs) == (
+        ProjectRunStatus.TERMINAL,
+        1,
+        [run],
+    )
+
+
+async def test_다른_태스크의_임대가_남았으면_생성도_전달도_없이_거짓입니다(
+    factory: Any, job: ProjectAnalysisJob
+) -> None:
+    runs = PgProjectRuns(factory)
+    await runs.accept(job)
+    await runs.start(job.run_id, new_tsid(), 60)
+    generation, notifier = Generation(), Notifier()
+
+    assert (
+        await build(factory, generation, notifier).execute_queued(job.request, REQUESTED_AT)
+        is False
+    )
+
+    assert (generation.calls, notifier.runs) == (0, [])
+
+
+async def test_종결한_요청은_모델을_다시_부르지_않고_보관_결과를_다시_보내고_참입니다(
     factory: Any, job: ProjectAnalysisJob
 ) -> None:
     generation, notifier = Generation(), Notifier()
     service = build(factory, generation, notifier)
-    accepted = await service.accept(job.request)
-    assert accepted.status is ProjectRunStatus.ACCEPTED and generation.calls == 0
-    first = await service.execute(job.request)
-    assert await service.execute(job.request) == first
-    assert generation.calls == 1 and notifier.runs == [first, first]
+    await service.execute_queued(job.request, REQUESTED_AT)
+
+    assert await service.execute_queued(job.request, REQUESTED_AT) is True
+
+    assert generation.calls == 1
+    assert len(notifier.runs) == 2 and notifier.runs[0] == notifier.runs[1]
 
 
-async def test_ACK_유실도_새_생성을_유발하지_않습니다(
+async def test_전달이_실패하면_예외를_올리고_다시_받으면_생성_없이_다시_보냅니다(
     factory: Any, job: ProjectAnalysisJob
 ) -> None:
     generation, notifier = Generation(), Notifier()
     service = build(factory, generation, notifier)
     notifier.fail = True
-    with pytest.raises(OSError):
-        await service.execute(job.request)
+    with pytest.raises(OSError, match="ACK 유실"):
+        await service.execute_queued(job.request, REQUESTED_AT)
     notifier.fail = False
-    result = await service.execute(job.request)
-    assert notifier.runs == [result, result] and generation.calls == 1
+
+    assert await service.execute_queued(job.request, REQUESTED_AT) is True
+
+    assert generation.calls == 1 and len(notifier.runs) == 2
 
 
-async def test_임대가_지난_미완료_실행은_접수에서_중단을_알립니다(
+async def test_새_요청_식별자는_종결_뒤에도_새로_생성합니다(
+    factory: Any, job: ProjectAnalysisJob
+) -> None:
+    generation, notifier = Generation(), Notifier()
+    service = build(factory, generation, notifier)
+    await service.execute_queued(job.request, REQUESTED_AT)
+
+    await service.execute_queued(replace(job.request, request_id=new_tsid()), REQUESTED_AT)
+
+    assert generation.calls == 2
+    assert notifier.runs[0].run_id != notifier.runs[1].run_id
+
+
+async def test_끊긴_실행은_처음부터_한_번_다시_돕니다(
     factory: Any, job: ProjectAnalysisJob
 ) -> None:
     runs = PgProjectRuns(factory)
     await runs.accept(job)
     await runs.start(job.run_id, new_tsid(), -1)
     generation, notifier = Generation(), Notifier()
-    service = build(factory, generation, notifier)
-    terminal = await service.accept(job.request)
-    assert terminal.result is not None and terminal.result.failure is not None
-    assert terminal.result.failure.code == "EXECUTION_INTERRUPTED"
-    assert await service.execute(job.request) == terminal and generation.calls == 0
+
+    assert await build(factory, generation, notifier).execute_queued(job.request, REQUESTED_AT)
+
+    [run] = notifier.runs
+    assert generation.calls == 1
+    assert run.run_id == job.run_id and run.status is ProjectRunStatus.TERMINAL
+    assert run.result is not None and run.result.failure is None
 
 
-async def test_새_요청만_종결_뒤_재생성을_진행합니다(factory: Any, job: ProjectAnalysisJob) -> None:
-    generation, notifier = Generation(), Notifier()
-    service = build(factory, generation, notifier)
-    original = await service.execute(job.request)
-    request = replace(job.request, request_id=new_tsid())
-    next_run = await service.execute(request)
-    assert next_run.run_id != original.run_id
-    assert generation.calls == 2
-
-
-async def test_동시_재접수는_진행_중_실행을_중단하지_않습니다(
+async def test_두_번째로_끊기면_중단으로_종결해_보냅니다(
     factory: Any, job: ProjectAnalysisJob
 ) -> None:
+    runs = PgProjectRuns(factory)
+    await runs.accept(job)
+    await runs.start(job.run_id, new_tsid(), -1)
+    assert await runs.restart_stale(job.run_id) is not None
+    await runs.start(job.run_id, new_tsid(), -1)
     generation, notifier = Generation(), Notifier()
-    generation.release = anyio.Event()
-    service = build(factory, generation, notifier)
-    async with anyio.create_task_group() as group:
-        group.start_soon(service.execute, job.request)
-        await generation.entered.wait()
-        try:
-            assert (await service.accept(job.request)).status is ProjectRunStatus.RUNNING
-            assert (await service.execute(job.request)).status is ProjectRunStatus.RUNNING
-        finally:
-            generation.release.set()
+
+    assert await build(factory, generation, notifier).execute_queued(job.request, REQUESTED_AT)
+
+    [run] = notifier.runs
+    assert generation.calls == 0, "다시 돌리는 것은 한 번뿐입니다"
+    assert run.result is not None and run.result.failure is not None
+    assert run.result.failure.code == "EXECUTION_INTERRUPTED"
+
+
+async def test_생성이_실패하면_그_자리에서_임대를_놓아_다음_수신이_곧바로_다시_돕니다(
+    factory: Any, job: ProjectAnalysisJob
+) -> None:
+    with pytest.raises(RuntimeError, match="process stopped"):
+        await build(factory, Crashing(), Notifier()).execute_queued(job.request, REQUESTED_AT)
+    generation, notifier = Generation(), Notifier()
+
+    assert await build(factory, generation, notifier).execute_queued(job.request, REQUESTED_AT)
+
     assert generation.calls == 1 and len(notifier.runs) == 1
 
 
-async def test_생성_도중_취소된_실행은_재접수에서_실패로_종결합니다(
+async def test_임대를_못_놓아도_원래_예외를_올리고_WARNING_을_남깁니다(
+    factory: Any, job: ProjectAnalysisJob, caplog: pytest.LogCaptureFixture
+) -> None:
+    class StuckDrop(PgProjectRuns):
+        async def drop_lease(self, run_id: Tsid, owner: Tsid) -> ProjectRun:
+            raise OSError("db down")
+
+    service = build(factory, Crashing(), Notifier(), runs=StuckDrop(factory))
+    with caplog.at_level(logging.WARNING), pytest.raises(RuntimeError, match="process stopped"):
+        await service.execute_queued(job.request, REQUESTED_AT)
+
+    assert "임대를 못 놓았습니다" in caplog.text and "where=" in caplog.text
+
+
+async def _cancel_mid_run(
+    service: ProjectExecution, generation: Generation, job: ProjectAnalysisJob
+) -> None:
+    generation.entered = anyio.Event()
+    generation.release = anyio.Event()
+    task = asyncio.create_task(service.execute_queued(job.request, REQUESTED_AT))
+    await generation.entered.wait()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    generation.release = None
+
+
+async def test_종료로_취소된_실행은_재시작_횟수를_쓰지_않고_접수로_돌아갑니다(
+    factory: Any, job: ProjectAnalysisJob
+) -> None:
+    generation = Generation()
+    service = build(factory, generation, Notifier())
+
+    await _cancel_mid_run(service, generation, job)
+
+    run = await PgProjectRuns(factory).accept(job)
+    assert (run.status, run.owner, run.restarted) == (ProjectRunStatus.ACCEPTED, None, False)
+
+
+async def test_두_번_연달아_종료돼도_다음_수신은_결과를_냅니다(
     factory: Any, job: ProjectAnalysisJob
 ) -> None:
     generation, notifier = Generation(), Notifier()
-    generation.release = anyio.Event()
     service = build(factory, generation, notifier)
-    async with anyio.create_task_group() as group:
-        group.start_soon(service.execute, job.request)
-        await generation.entered.wait()
-        group.cancel_scope.cancel()
-    with anyio.fail_after(5):
-        recovered = await service.accept(job.request)
-        await service.execute(job.request)
-    assert (
-        recovered.status,
-        recovered.result.failure.code if recovered.result and recovered.result.failure else None,
-        generation.calls,
-        notifier.runs,
-    ) == (ProjectRunStatus.TERMINAL, "EXECUTION_INTERRUPTED", 1, [recovered])
+    await _cancel_mid_run(service, generation, job)
+    await _cancel_mid_run(service, generation, job)
+
+    assert await service.execute_queued(job.request, REQUESTED_AT) is True
+
+    [run] = notifier.runs
+    assert run.result is not None and run.result.failure is None
 
 
-async def test_callback_도중_취소해도_보관된_성공을_재전달합니다(
-    factory: Any, job: ProjectAnalysisJob
+async def test_종료_정리가_실패하면_WARNING_만_남기고_취소를_올립니다(
+    factory: Any, job: ProjectAnalysisJob, caplog: pytest.LogCaptureFixture
 ) -> None:
-    entered = anyio.Event()
-    release = anyio.Event()
+    class BrokenRelease(PgProjectRuns):
+        async def release(self, run_id: Tsid, expected_owner: Tsid) -> ProjectRun:
+            raise OSError("db down")
 
-    class InterruptedNotifier(Notifier):
-        async def notify(self, run: ProjectRun, target: CallbackTarget) -> None:
-            await super().notify(run, target)
-            entered.set()
-            await release.wait()
+    runs = BrokenRelease(factory)
+    generation = Generation()
+    service = build(factory, generation, Notifier(), runs=runs)
 
-    generation, notifier = Generation(), InterruptedNotifier()
-    service = build(factory, generation, notifier)
-    async with anyio.create_task_group() as group:
-        group.start_soon(service.execute, job.request)
-        await entered.wait()
-        group.cancel_scope.cancel()
-    first = notifier.runs[0]
-    release.set()
-    with anyio.fail_after(5):
-        recovered = await service.execute(job.request)
-    assert (recovered, generation.calls, notifier.runs) == (first, 1, [first, first])
+    with caplog.at_level(logging.WARNING):
+        await _cancel_mid_run(service, generation, job)
+
+    run = await runs.accept(job)
+    assert (run.status, run.is_leased(datetime.now(UTC))) == (ProjectRunStatus.RUNNING, True), (
+        "못 되돌렸으니 다음 수신이 임대 만료 뒤에 끊긴 실행으로 넘겨받습니다"
+    )
+    assert "OSError" in caplog.text
+
+
+@pytest.mark.parametrize("step", ["start", "save_result"])
+async def test_다른_태스크가_먼저_넘겨받았으면_전달_없이_거짓입니다(
+    factory: Any, job: ProjectAnalysisJob, step: str
+) -> None:
+    class Taken(PgProjectRuns):
+        async def start(self, run_id: Tsid, owner: Tsid, lease_seconds: float) -> ProjectRun:
+            if step == "start":
+                raise ProjectRunConflictError("다른 태스크가 먼저 시작")
+            return await super().start(run_id, owner, lease_seconds)
+
+        async def save_result(self, run_id: Tsid, owner: Tsid, result: Any) -> ProjectRun:
+            if step == "save_result":
+                raise ProjectRunConflictError("다른 태스크가 넘겨받음")
+            return await super().save_result(run_id, owner, result)
+
+    notifier = Notifier()
+    service = build(factory, Generation(), notifier, runs=Taken(factory))
+
+    assert await service.execute_queued(job.request, REQUESTED_AT) is False
+
+    assert notifier.runs == []
 
 
 async def test_실패_결과의_생성과_정상_callback을_구분해_관측합니다(
@@ -198,31 +318,20 @@ async def test_실패_결과의_생성과_정상_callback을_구분해_관측합
     service = build(
         factory, FailedGeneration(), Notifier(), reports.append, count(0, 0.125).__next__
     )
-    run = await service.execute(job.request)
+    await service.execute_queued(job.request, REQUESTED_AT)
     first = tuple(reports)
-    await service.execute(job.request)
+    await service.execute_queued(job.request, REQUESTED_AT)
     stages = {report.stage: report for report in first}
+
     assert (
         stages["generation"].outcome,
         stages["generation"].error_type,
         stages["callback"].outcome,
         stages["save_result"].outcome,
-        {report.run_id for report in reports},
-        {report.elapsed_ms for report in reports},
         sum(report.stage == "generation" for report in reports),
         sum(report.stage == "callback" for report in reports),
         "private-source-detail" in repr(reports),
-    ) == (
-        "failure",
-        "NEW_SOURCE_REQUIRED",
-        "success",
-        "success",
-        {run.run_id},
-        {125.0},
-        1,
-        2,
-        False,
-    )
+    ) == ("failure", "NEW_SOURCE_REQUIRED", "success", "success", 1, 2, False)
 
 
 @pytest.mark.parametrize("error", [OSError("private-error-detail"), asyncio.CancelledError()])
@@ -236,13 +345,14 @@ async def test_callback_실패와_취소를_성공과_구분합니다(
     reports: list[ProjectStageReport] = []
     service = build(factory, Generation(), FailedNotifier(), reports.append)
     with pytest.raises(type(error)):
-        await service.execute(job.request)
-    report = reports[-1]
-    assert report.stage == "callback"
-    assert report.outcome == (
-        "cancelled" if isinstance(error, asyncio.CancelledError) else "failure"
+        await service.execute_queued(job.request, REQUESTED_AT)
+
+    [report] = [r for r in reports if r.stage == "callback"]
+    assert (report.stage, report.outcome, report.error_type) == (
+        "callback",
+        "cancelled" if isinstance(error, asyncio.CancelledError) else "failure",
+        type(error).__name__,
     )
-    assert report.error_type == type(error).__name__
     assert "private-error-detail" not in repr(reports)
 
 
@@ -254,52 +364,37 @@ async def test_관측_실패가_종결_보관과_재전달을_깨지_않습니�
 
     generation, notifier = Generation(), Notifier()
     service = build(factory, generation, notifier, fail)
-    run = await service.execute(job.request)
-    assert await service.execute(job.request) == run
-    assert generation.calls == 1 and notifier.runs == [run, run]
+
+    assert await service.execute_queued(job.request, REQUESTED_AT) is True
+    assert await service.execute_queued(job.request, REQUESTED_AT) is True
+
+    assert generation.calls == 1 and len(notifier.runs) == 2
 
 
-async def test_임대가_남은_미완료_실행은_접수에서_건드리지_않습니다(
-    factory: Any, job: ProjectAnalysisJob
+def _server_answering(status: int) -> httpx.AsyncClient:
+    return httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(status)))
+
+
+@pytest.mark.parametrize("status", [400, 404, 409])
+async def test_다시_보내도_같은_거절이면_종결로_두고_메시지를_닫습니다(
+    factory: Any, job: ProjectAnalysisJob, status: int
 ) -> None:
-    runs = PgProjectRuns(factory)
-    await runs.accept(job)
-    await runs.start(job.run_id, new_tsid(), 60)
     generation = Generation()
-    service = build(factory, generation, Notifier())
+    async with _server_answering(status) as client:
+        service = build(factory, generation, HttpProjectResultNotifier(client))  # type: ignore[arg-type]
 
-    run = await service.execute(job.request)
+        assert await service.execute_queued(job.request, REQUESTED_AT) is True
+        assert await service.execute_queued(job.request, REQUESTED_AT) is True
 
-    assert (run.status, generation.calls) == (ProjectRunStatus.RUNNING, 0)
+    run = await PgProjectRuns(factory).accept(job)
+    assert (run.status, generation.calls) == (ProjectRunStatus.TERMINAL, 1)
 
 
-async def test_생성이_실패하면_그_자리에서_임대를_놓아_재접수가_곧바로_종결합니다(
-    factory: Any, job: ProjectAnalysisJob
+@pytest.mark.parametrize("status", [401, 403, 500])
+async def test_거절이_아닌_실패는_예외로_올려_메시지를_남깁니다(
+    factory: Any, job: ProjectAnalysisJob, status: int
 ) -> None:
-    class Broken(Generation):
-        async def generate(self, job: ProjectAnalysisJob) -> ProjectSummary | ProjectFailure:
-            raise RuntimeError("모델 경로가 깨졌습니다")
-
-    with pytest.raises(RuntimeError):
-        await build(factory, Broken(), Notifier()).execute(job.request)
-
-    run = await build(factory, Generation(), Notifier()).accept(job.request)
-    assert run.status is ProjectRunStatus.TERMINAL
-
-
-async def test_임대를_못_놓아도_원래_예외를_올리고_WARNING_을_남깁니다(
-    factory: Any, job: ProjectAnalysisJob, caplog: pytest.LogCaptureFixture
-) -> None:
-    class Broken(Generation):
-        async def generate(self, job: ProjectAnalysisJob) -> ProjectSummary | ProjectFailure:
-            raise RuntimeError("모델 경로가 깨졌습니다")
-
-    class StuckDrop(PgProjectRuns):
-        async def drop_lease(self, run_id: Tsid, owner: Tsid) -> ProjectRun:
-            raise OSError("db down")
-
-    service = build(factory, Broken(), Notifier(), runs=StuckDrop(factory))
-    with caplog.at_level(logging.WARNING), pytest.raises(RuntimeError):
-        await service.execute(job.request)
-
-    assert "임대를 못 놓았습니다" in caplog.text and "where=" in caplog.text
+    async with _server_answering(status) as client:
+        service = build(factory, Generation(), HttpProjectResultNotifier(client))  # type: ignore[arg-type]
+        with pytest.raises(httpx.HTTPStatusError):
+            await service.execute_queued(job.request, REQUESTED_AT)

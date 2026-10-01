@@ -7,14 +7,17 @@ EP="http://ministack:4566"
 q() { aws --endpoint-url "$EP" --region "$AWS_REGION" sqs "$@"; }
 
 # server 가 보내기만 하는 큐입니다. 짝에는 받는 쪽이 없어 DLQ 를 두지 않습니다.
-for name in heymoa-outbound heymoa-media heymoa-ai; do
+for name in heymoa-outbound heymoa-ai; do
   q create-queue --queue-name "$name" >/dev/null
 done
 
-# 운영 heymoa-meeting-analysis 와 같은 값 — 소비자 visibility 120초, maxReceiveCount 20(APP-756).
-q create-queue --queue-name heymoa-meeting-analysis-dlq >/dev/null
-arn=$(q get-queue-attributes --queue-url "$EP/000000000000/heymoa-meeting-analysis-dlq" \
-      --attribute-names QueueArn --query 'Attributes.QueueArn' --output text)
-q create-queue --queue-name heymoa-meeting-analysis --attributes \
-  "{\"RedrivePolicy\":\"{\\\"deadLetterTargetArn\\\":\\\"$arn\\\",\\\"maxReceiveCount\\\":\\\"20\\\"}\",\"VisibilityTimeout\":\"120\"}" >/dev/null
+# 운영 heymoa-meeting-analysis·heymoa-project-analysis 와 같은 값 — 소비자 visibility 120초,
+# maxReceiveCount 20(APP-756, APP-786).
+for name in heymoa-meeting-analysis heymoa-project-analysis; do
+  q create-queue --queue-name "$name-dlq" >/dev/null
+  arn=$(q get-queue-attributes --queue-url "$EP/000000000000/$name-dlq" \
+        --attribute-names QueueArn --query 'Attributes.QueueArn' --output text)
+  q create-queue --queue-name "$name" --attributes \
+    "{\"RedrivePolicy\":\"{\\\"deadLetterTargetArn\\\":\\\"$arn\\\",\\\"maxReceiveCount\\\":\\\"20\\\"}\",\"VisibilityTimeout\":\"120\"}" >/dev/null
+done
 echo "큐 준비됨"

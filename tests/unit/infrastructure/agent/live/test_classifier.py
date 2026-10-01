@@ -576,10 +576,10 @@ async def test_production_factory는_canonical_model과_tokenizer를_같이_조�
     result = await classifier.classify(_snapshot(), run_key="0K9GVJT2C4Q2A")
 
     assert registry.requests == [(DEPLOYED, 0, DEPLOYED.output_token_limit)]
-    assert DEPLOYED.effort is Effort.NONE, (
-        "추론을 끕니다 — `low` 로 재봤을 때 reasoning_tokens 가 0 이었습니다"
+    assert DEPLOYED.effort is Effort.MINIMAL, (
+        "gpt-6-luna 는 `none` 에서 JSON 대신 생각 글을 내는 응답이 있어 `minimal` 로 둡니다"
     )
-    assert result.model_version == f"{DEPLOYED.model}/none"
+    assert result.model_version == f"{DEPLOYED.model}/minimal"
     assert result.tokenizer_version.startswith("tiktoken:")
 
 

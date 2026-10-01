@@ -37,8 +37,10 @@ from heymoa.application.policies.judgement import JudgementPolicy
 from heymoa.application.policies.runtime import BatchGatePolicy
 from heymoa.application.services.live_dispatch import LiveDispatchService
 from heymoa.application.services.live_dispatch.indexing import LiveIndexService
+from heymoa.application.services.relations.flow import LiveRelationService
 from heymoa.application.services.relations.stage import RelationStage
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus
+from heymoa.infrastructure.agent.live.relations.graph import LangGraphRelationFlow
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.live_progress import FakeLiveProgressRepository
@@ -310,9 +312,26 @@ async def replay_through_lane(
     writer = _Writer()
     repository = FakeLiveProgressRepository()
     lane = load_policies().lane
+    runs = _Runs(meeting, ledger, writer, recorder)
+    # 자리를 열지 않아 관계 흐름은 cycle 의 신호 자리에서 끝까지 돕니다. 재생이 한 cycle 씩 세므로 그렇게 둡니다.
+    flow = (
+        None
+        if relations is None
+        else LiveRelationService(
+            LangGraphRelationFlow(
+                relations,
+                judge_seconds=lane.relation_timeout_seconds,
+                ledger_seconds=lane.relation_ledger_seconds,
+                max_concurrency=lane.relation_max_concurrency,
+            ),
+            runs,
+            repository,
+            notes_per_tick=lane.relation_notes_per_tick,
+        )
+    )
     service = LiveDispatchService(
         _Source(meeting),
-        runs := _Runs(meeting, ledger, writer, recorder),
+        runs,
         classifier,
         writer,
         repository,
@@ -322,7 +341,7 @@ async def replay_through_lane(
         judge=judge,
         judgement=judgement or load_policies().live.judge,
         deleted_notes=Deleted(),
-        relations=relations,
+        relations=flow,
         clock=lambda: meeting.now,
         monotonic=time.perf_counter,
         lane=lane,
@@ -341,7 +360,6 @@ async def replay_through_lane(
             index,
             lane=lane,
             deleted_notes=Deleted(),
-            relations=relations,
         )
         if index is not None
         else None
@@ -356,6 +374,12 @@ async def replay_through_lane(
         if indexer is not None and meeting.now - indexed_at >= index_every:
             await indexer.tick()
             indexed_at = meeting.now
+            if flow is not None:
+                # 운영의 폴링처럼 색인이 아는 열린 명제 중 판정 안 받은 것을 잇습니다.
+                repository.indexed_open[note_id] = {
+                    item.id.to_string() for item in ledger.open_candidates
+                }
+                await flow.tick()
         for note in tick.notes:
             if note.run_key is None:
                 continue

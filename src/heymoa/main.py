@@ -15,6 +15,7 @@ from heymoa.infrastructure.container import Settings, container
 from heymoa.presentation.app import create_app
 from heymoa.presentation.schemas.events import entry_of
 from heymoa.presentation.schemas.meeting_analysis import meeting_analysis_request
+from heymoa.presentation.schemas.project_analysis import project_analysis_request
 from heymoa.presentation.services import Services
 
 __all__ = ["app", "build"]
@@ -28,17 +29,22 @@ def build(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def open_services() -> AsyncGenerator[Services]:
-        async with container(resolved, meeting_request=meeting_analysis_request) as assembled:
+        async with container(
+            resolved,
+            meeting_request=meeting_analysis_request,
+            project_request=project_analysis_request,
+        ) as assembled:
             yield Services(
-                project_analysis=assembled.project_analysis,
                 chat=assembled.chat,
-                callback_origins=assembled.callback_origins,
                 # 변환기는 하나입니다. 스트림 엔트리의 `data` 가 web 이 받는 wire 스키마와
                 # 같아야 하고, application 은 presentation 을 import 할 수 없어서 여기서 잇습니다.
                 turns=TurnRuns(
                     assembled.turn_stream,
                     entry_of,
                     turn_timeout_seconds=assembled.turn_timeout_seconds,
+                    capacity=assembled.chat_admission.max_running_turns,
+                    admission_wait=assembled.chat_admission.wait_seconds,
+                    retry_after=assembled.chat_admission.retry_after_seconds,
                 ),
                 stop_intake=assembled.stop_intake,
             )

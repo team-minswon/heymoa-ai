@@ -9,6 +9,7 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequest
+from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequest
 from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.judge import PropositionJudge
@@ -20,26 +21,33 @@ from heymoa.application.interfaces.transcript_search import TranscriptIndex, Tra
 from heymoa.application.policies.runtime import DatabasePolicy
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.knowledge_graph import GraphRetriever
-from heymoa.application.services.limited_single_flight import LimitedSingleFlight
+from heymoa.application.services.limited_single_flight import AnalysisSlots, LimitedSingleFlight
 from heymoa.application.services.live_dispatch import LiveDispatchService
 from heymoa.application.services.live_dispatch.indexing import LiveIndexService
 from heymoa.application.services.meeting_analysis_queue import QueuedMeetingAnalysis
 from heymoa.application.services.meeting_execution import MeetingExecution
-from heymoa.application.services.meeting_generation import MeetingGeneration
+from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGeneration
 from heymoa.application.services.meeting_readiness import MeetingReadinessCheck
 from heymoa.application.services.note_deletion import DeletedNoteSweep, NoteDeletedHandler
+from heymoa.application.services.project_analysis_queue import QueuedProjectAnalysis
 from heymoa.application.services.project_candidates import ProjectCandidates
 from heymoa.application.services.project_execution import ProjectExecution
 from heymoa.application.services.project_generation import ProjectGeneration
 from heymoa.application.services.project_index_sync import ProjectIndexSync
+from heymoa.application.services.relations.flow import LiveRelationService
 from heymoa.application.services.relations.stage import RelationStage
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
+from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure import observability
+from heymoa.infrastructure.agent.analysis.agenda_graph import LangGraphAgendaSummarizer
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
+from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
 from heymoa.infrastructure.agent.analysis.project import LangChainProjectGenerator
 from heymoa.infrastructure.agent.chatbot.runner import build_chat_runner
+from heymoa.infrastructure.agent.live.relations.graph import LangGraphRelationFlow
 from heymoa.infrastructure.agent.live.relations.jev_judge import JevRelationJudge
 from heymoa.infrastructure.agent.live.relations.judge import LiveRelationJudge
+from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.llm.decisions import JevDecisions
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
@@ -55,6 +63,7 @@ from heymoa.infrastructure.observability.knowledge_graph import (
 )
 from heymoa.infrastructure.observability.live_dispatch import LiveDispatchObserver
 from heymoa.infrastructure.observability.live_index import LiveIndexObserver
+from heymoa.infrastructure.observability.live_relations import LiveRelationObserver
 from heymoa.infrastructure.observability.meeting_analysis import MeetingAnalysisObserver
 from heymoa.infrastructure.observability.project_analysis import ProjectAnalysisObserver
 from heymoa.infrastructure.observability.project_candidates import ProjectCandidatesObserver
@@ -91,6 +100,7 @@ from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotif
 from heymoa.infrastructure.server.meeting_requests import HttpMeetingAnalysisRequests
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.infrastructure.server.project_notifier import HttpProjectResultNotifier
+from heymoa.infrastructure.server.project_requests import HttpProjectAnalysisRequests
 from heymoa.infrastructure.server.relation_ledger import HttpRelationLedger
 from heymoa.infrastructure.workers.deleted_note_sweep import (
     SWEEP_INTERVAL_SECONDS,
@@ -98,11 +108,11 @@ from heymoa.infrastructure.workers.deleted_note_sweep import (
 )
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
 from heymoa.infrastructure.workers.live_index import LiveIndexWorker
+from heymoa.infrastructure.workers.live_relations import LiveRelationWorker
 from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer, SqsConsumer
 
 # lane 마다 조립 함수가 하나라 250줄을 넘어도 한 파일에 둡니다. 무엇이 무엇에 꽂히는지 한곳에서 읽기 위해서입니다.
 __all__ = [
-    "analysis_queue_consumer",
     "build_analysis_running",
     "build_chat",
     "build_judge_client",
@@ -112,6 +122,8 @@ __all__ = [
     "deleted_note_sweep",
     "live_dispatch",
     "live_index",
+    "meeting_queue_consumer",
+    "project_queue_consumer",
     "queue_consumer",
 ]
 
@@ -127,7 +139,12 @@ def live_dispatch(
     *,
     embeddings: Embeddings,
     judge_client: httpx.AsyncClient | None,
-) -> LiveDispatchWorker:
+    tracing: observability.Callbacks,
+) -> tuple[LiveDispatchWorker, LiveRelationWorker | None]:
+    """분류 cycle 과 관계 흐름입니다. 관계 흐름은 cycle 의 신호를 받아야 해서 같은 자리에서 세웁니다.
+
+    관계 스위치가 꺼져 있으면 관계 흐름을 세우지 않습니다.
+    """
     lane = policies.lane
     remote = HttpLiveClient(server, policies.live.max_context_segments)
     session_factory = create_session_factory(engine)
@@ -137,6 +154,23 @@ def live_dispatch(
         session_factory,
         embeddings,
         policies.indexing.revival_batches,
+    )
+    stage = _relations(settings, policies, server, progress, index, models, judge)
+    relations = (
+        None
+        if stage is None
+        else LiveRelationService(
+            LangGraphRelationFlow(
+                stage,
+                judge_seconds=lane.relation_timeout_seconds,
+                ledger_seconds=lane.relation_ledger_seconds,
+                max_concurrency=lane.relation_max_concurrency,
+                callbacks=tracing,
+            ),
+            remote,
+            progress,
+            notes_per_tick=lane.relation_notes_per_tick,
+        )
     )
     service = LiveDispatchService(
         remote,
@@ -154,29 +188,28 @@ def live_dispatch(
         gate=lane.gate_with_relations if settings.runtime.live_relations_enabled else lane.gate,
         max_concurrency=lane.max_concurrency,
         context_lines=policies.live.max_context_segments,
-        relations=_relations(settings, policies, server, progress, index, models, judge),
+        relations=relations,
     )
-    return LiveDispatchWorker(
+    worker = LiveDispatchWorker(
         service,
         LiveDispatchObserver(),
         interval_seconds=lane.poll_interval_seconds,
     )
+    if relations is None:
+        return worker, None
+    return worker, LiveRelationWorker(
+        relations, LiveRelationObserver(), interval_seconds=lane.relation_poll_seconds
+    )
 
 
 def live_index(
-    settings: Settings,
     policies: Policies,
     engine: AsyncEngine,
     server: httpx.AsyncClient,
-    models: ModelRegistry,
     *,
     embeddings: Embeddings,
-    judge_client: httpx.AsyncClient | None,
 ) -> LiveIndexWorker:
-    """실시간 cycle 밖에서 색인을 따라잡는 작업입니다. 서버에는 끝난 회의에만 한 번 묻습니다.
-
-    관계 단계는 cycle 과 같은 조립으로 따로 세웁니다. 끝난 회의의 남은 관계 도착을 여기서 묻습니다.
-    """
+    """실시간 cycle 밖에서 색인을 따라잡는 작업입니다. 서버에는 끝난 회의에만 한 번 묻습니다."""
     session_factory = create_session_factory(engine)
     progress = PgLiveProgressRepository(session_factory)
     index = PgProposalIndex(
@@ -190,9 +223,6 @@ def live_index(
         index,
         lane=policies.lane,
         deleted_notes=PgDeletedNotes(session_factory),
-        relations=_relations(
-            settings, policies, server, progress, index, models, _judge(policies, judge_client)
-        ),
     )
     return LiveIndexWorker(
         service, LiveIndexObserver(), interval_seconds=policies.lane.index_interval_seconds
@@ -232,7 +262,7 @@ def _relations(
     models: ModelRegistry,
     judge: PropositionJudge | None,
 ) -> RelationStage | None:
-    """관계 단계입니다. 스위치가 꺼져 있으면 실시간 lane 은 관계를 만들지 않습니다.
+    """관계 흐름의 규칙입니다. 스위치가 꺼져 있으면 실시간 lane 은 관계를 만들지 않습니다.
 
     판정자가 `jev` 이고 판정자가 조립돼 있으면 Jev 로, 아니면 LLM 으로 판정합니다.
     """
@@ -268,7 +298,7 @@ def queue_consumer(settings: Settings, engine: AsyncEngine) -> SqsConsumer:
     )
 
 
-def analysis_queue_consumer(
+def meeting_queue_consumer(
     settings: Settings,
     server: httpx.AsyncClient,
     execution: MeetingExecution,
@@ -280,6 +310,26 @@ def analysis_queue_consumer(
         settings.runtime.analysis_queue_name,
         QueuedMeetingAnalysis(HttpMeetingAnalysisRequests(server, parse), execution),
         slots,
+        event_type="MEETING_ANALYSIS_REQUESTED",
+        label="회의 분석",
+        observer=QueueConsumerObserver(),
+    )
+
+
+def project_queue_consumer(
+    settings: Settings,
+    server: httpx.AsyncClient,
+    execution: ProjectExecution,
+    slots: LimitedSingleFlight,
+    parse: Callable[[Mapping[str, Any]], ProjectAnalysisRequest],
+) -> AnalysisQueueConsumer:
+    return AnalysisQueueConsumer(
+        _sqs_client(),
+        settings.runtime.project_queue_name,
+        QueuedProjectAnalysis(HttpProjectAnalysisRequests(server, parse), execution),
+        slots,
+        event_type="PROJECT_ANALYSIS_REQUESTED",
+        label="프로젝트 분석",
         observer=QueueConsumerObserver(),
     )
 
@@ -326,6 +376,7 @@ def build_chat(
 
 
 def build_meeting_analysis(
+    runtime: RuntimeSettings,
     policies: Policies,
     engine: AsyncEngine,
     server: httpx.AsyncClient,
@@ -337,16 +388,40 @@ def build_meeting_analysis(
     projects: ProjectRelationTargets,
 ) -> MeetingExecution:
     sessions = create_session_factory(engine)
+    # 모델 호출과 안건 요약 그래프는 회의 그래프 trace 아래로 이어지므로 회의 그래프만 콜백을 받습니다.
+    observer = MeetingAnalysisObserver()
+    generator = LangChainMeetingGenerator(
+        policies.meeting_analysis,
+        models,
+        prompts,
+        observer=observer,
+        decision=policies.live.judge.criteria.get(ProposalKind.DECISION),
+    )
+    agendas = (
+        AgendaRoute(
+            LangGraphAgendaSummarizer(generator, policies.meeting_analysis.agenda_summary),
+            runtime.meeting_summary_relations_enabled,
+            observer.report_agenda_summary,
+        )
+        if runtime.meeting_agenda_summary_enabled
+        else None
+    )
     return MeetingExecution(
         PgMeetingRuns(sessions),
         running,
-        MeetingGeneration.from_policy(
-            MeetingReadinessCheck(
-                PgMeetingAnalysisProgress(sessions), policies.meeting_analysis.readiness_wait
+        LangGraphMeetingGeneration(
+            MeetingGeneration.from_policy(
+                MeetingReadinessCheck(
+                    PgMeetingAnalysisProgress(sessions), policies.meeting_analysis.readiness_wait
+                ),
+                generator,
+                policies.meeting_analysis,
+                projects=projects,
+                agendas=agendas,
+                report_evaluation=observer.report_evaluation,
             ),
-            LangChainMeetingGenerator(policies.meeting_analysis, models, prompts, tracing),
-            policies.meeting_analysis,
-            projects=projects,
+            tracing,
+            observer,
         ),
         HttpMeetingResultNotifier(server),
         identifier_factory=new_tsid,
@@ -358,7 +433,7 @@ def build_meeting_analysis(
         ),
         indexing_timeout_seconds=policies.indexing.timeout_seconds,
         lease_seconds=policies.meeting_analysis.lease_seconds,
-        report_regions=MeetingAnalysisObserver().report_regions,
+        report_regions=observer.report_regions,
     )
 
 
@@ -405,12 +480,10 @@ def build_project_analysis(
     models: ModelRegistry,
     prompts: PromptSource,
     tracing: observability.Callbacks,
-    running: SingleFlight,
 ) -> ProjectExecution:
     sessions = create_session_factory(engine)
     return ProjectExecution(
         PgProjectRuns(sessions),
-        running,
         ProjectGeneration(
             LangChainProjectGenerator(policies.project_analysis, models, prompts, tracing)
         ),
@@ -422,8 +495,17 @@ def build_project_analysis(
     )
 
 
-def build_analysis_running(pool: DatabasePolicy) -> LimitedSingleFlight:
-    return LimitedSingleFlight(
-        max(1, pool.analysis_share // _CONNECTIONS_PER_RUN),
-        AnalysisCapacityObserver().report_claim,
+def build_analysis_running(pool: DatabasePolicy) -> AnalysisSlots:
+    """분석 자리를 회의·프로젝트로 나눕니다. 합은 연결 예산이 허락한 총 자리 그대로입니다.
+
+    프로젝트가 총 자리의 절반(내림, 최소 하나)을 갖고 회의가 나머지입니다. 총 자리가 하나면 각각 하나라
+    예산을 조금 넘깁니다.
+    """
+    total = max(1, pool.analysis_share // _CONNECTIONS_PER_RUN)
+    project = max(1, total // 2)
+    return AnalysisSlots(
+        meeting=LimitedSingleFlight(
+            max(1, total - project), AnalysisCapacityObserver("meeting").report_claim
+        ),
+        project=LimitedSingleFlight(project, AnalysisCapacityObserver("project").report_claim),
     )

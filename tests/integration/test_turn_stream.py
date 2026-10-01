@@ -78,3 +78,18 @@ async def test_취소_키를_세우면_참이다(stream: ValkeyTurnStream, clien
     await client.set(cancel_key(TURN_ID), "1", ex=TTL_SECONDS)
 
     assert await stream.is_cancelled(TURN_ID) is True
+
+
+async def test_append_는_쓰면_참이다(stream: ValkeyTurnStream) -> None:
+    assert await stream.append(TURN_ID, "token", "{}") is True
+
+
+async def test_취소_키가_서면_append_는_안_쓰고_거짓이다(
+    stream: ValkeyTurnStream, client: valkey.Redis
+) -> None:
+    """확인과 쓰기가 한 왕복입니다. 따로 물으면 사건마다 왕복이 둘이고, 그 사이에 선 취소는 못 봅니다."""
+    await client.set(cancel_key(TURN_ID), "1", ex=TTL_SECONDS)
+
+    written = await stream.append(TURN_ID, "token", "{}")
+
+    assert (written, await client.exists(stream_key(TURN_ID))) == (False, 0)

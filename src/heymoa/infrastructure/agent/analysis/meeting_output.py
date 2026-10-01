@@ -11,22 +11,21 @@ JSON schema 가 거절합니다. 설명은 클래스 docstring(object descriptio
 """
 
 from collections.abc import Iterable
-from typing import ClassVar
+from typing import ClassVar, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr
 
-from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.result import (
     ContextDraft,
     EvaluationAxis,
-    EvaluationObservation,
-    EvaluationResult,
+    EvaluationDrafts,
+    ObservationDraft,
     RelationDraft,
     RelationDrafts,
 )
-from heymoa.application.services.meeting_references import resolve_citations, resolve_label
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.infrastructure.agent.analysis.output_items import ItemListOutput
 
 __all__ = ["RelationOutput", "EvaluationOutput", "LinkOutput"]
 
@@ -170,7 +169,7 @@ class SupportsDecisionOutput(LinkOutput):
         return self.insight, self.decision
 
 
-class RelationOutput(BaseModel):
+class RelationOutput(ItemListOutput):
     """회의 안 관계 제안입니다. 관계는 종류별 목록에 넣고, 없는 종류는 빈 목록입니다."""
 
     model_config = STRICT
@@ -202,6 +201,7 @@ class RelationOutput(BaseModel):
                 for item in self.contexts
             ),
             tuple(item.to_draft() for item in self.links()),
+            tuple(_KIND_BY_FIELD.get(name) for name in self.rejected_fields()),
         )
 
 
@@ -217,6 +217,14 @@ LINK_OUTPUTS: tuple[type[LinkOutput], ...] = (
 )
 """관계 종류 하나에 출력 클래스 하나입니다. domain 정의와 어긋나면 테스트가 잡습니다."""
 
+_KIND_BY_FIELD: dict[str, MeetingRelationKind] = {
+    name: item.KIND
+    for name, field in RelationOutput.model_fields.items()
+    for item in get_args(field.annotation)
+    if isinstance(item, type) and issubclass(item, LinkOutput)
+}
+"""스키마를 어겨 버린 관계가 어느 종류의 목록에 있었는지입니다. 맥락 설명 목록은 없습니다."""
+
 
 class ObservationOutput(BaseModel):
     model_config = STRICT
@@ -227,26 +235,28 @@ class ObservationOutput(BaseModel):
     citations: list[StrictInt]
 
 
-class EvaluationOutput(BaseModel):
+class EvaluationOutput(ItemListOutput):
     model_config = STRICT
     observations: list[ObservationOutput]
     scope: str
     criteria: str
     unavailable_reason: str | None
 
-    def to_result(self, inputs: MeetingInput) -> EvaluationResult:
-        return EvaluationResult(
+    def to_drafts(self) -> EvaluationDrafts:
+        """라벨·번호 그대로 옮깁니다. 해석과 선별은 application 의 `screen_evaluation` 몫입니다."""
+        return EvaluationDrafts(
             tuple(
-                EvaluationObservation(
+                ObservationDraft(
                     item.axis,
                     item.observation,
                     item.suggestion,
-                    tuple(resolve_label(inputs, label) for label in item.proposals),
-                    resolve_citations(inputs, tuple(item.citations)),
+                    tuple(item.proposals),
+                    tuple(item.citations),
                 )
                 for item in self.observations
             ),
             self.scope,
             self.criteria,
             self.unavailable_reason,
+            len(self.rejected_fields()),
         )

@@ -86,3 +86,56 @@ def test_동일_요청의_바뀐_본문은_충돌입니다(accepted: ProjectRun)
 def test_실패_결과에_성공_본문을_섞지_못합니다() -> None:
     with pytest.raises(ValueError):
         ArchivedProjectResult(Tsid(5), b"body", ProjectFailure("FAILED", "실패"))
+
+
+NOW_LATE = datetime(2026, 9, 29, 10, 2, tzinfo=UTC)
+NOW_EARLY = datetime(2026, 9, 29, 10, 0, tzinfo=UTC)
+
+
+def test_임대가_남은_실행은_넘겨받지_않습니다(accepted: ProjectRun) -> None:
+    assert accepted.start(Tsid(6), LEASE).restart_stale(NOW_EARLY) is None
+
+
+def test_끊긴_실행은_처음_한_번만_접수로_돌리고_두_번째는_중단으로_닫습니다(
+    accepted: ProjectRun,
+) -> None:
+    first = accepted.start(Tsid(6), LEASE).restart_stale(NOW_LATE)
+
+    assert first is not None
+    assert (first.status, first.owner, first.lease_expires_at, first.restarted) == (
+        ProjectRunStatus.ACCEPTED,
+        None,
+        None,
+        True,
+    )
+    second = first.start(Tsid(7), LEASE).restart_stale(NOW_LATE)
+    assert second is not None and second.result is not None and second.result.failure is not None
+    assert (second.status, second.result.failure.code) == (
+        ProjectRunStatus.TERMINAL,
+        "EXECUTION_INTERRUPTED",
+    )
+
+
+def test_실행_중이_아니면_그대로입니다(accepted: ProjectRun) -> None:
+    assert accepted.restart_stale(NOW_LATE) is accepted
+    terminal = accepted.start(Tsid(6), LEASE).record_result(Tsid(6), success())
+    assert terminal.restart_stale(NOW_LATE) is terminal
+
+
+def test_종료로_끊긴_실행은_재시작_횟수를_쓰지_않고_접수로_되돌립니다(
+    accepted: ProjectRun,
+) -> None:
+    released = accepted.start(Tsid(6), LEASE).release(Tsid(6))
+
+    assert (released.status, released.owner, released.restarted) == (
+        ProjectRunStatus.ACCEPTED,
+        None,
+        False,
+    )
+    with pytest.raises(ProjectRunConflictError):
+        released.release(Tsid(6))
+
+
+def test_다른_소유자는_접수로_되돌리지_못합니다(accepted: ProjectRun) -> None:
+    with pytest.raises(ProjectRunConflictError):
+        accepted.start(Tsid(6), LEASE).release(Tsid(7))

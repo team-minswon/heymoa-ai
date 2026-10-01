@@ -205,3 +205,30 @@ async def test_종료_중이면_503이다(
     await draining
 
     assert (response.status_code, response.json()["code"]) == (503, "DRAINING")
+
+
+@pytest.mark.parametrize(
+    ("path", "body"),
+    [(MESSAGES, _message()), (APPROVALS, _decision())],
+    ids=["messages", "resolve"],
+)
+async def test_자리가_없으면_429_CAPACITY와_다시_시도_시각이다(
+    chat: _Chat, stream: Stream, path: str, body: dict[str, Any]
+) -> None:
+    """5xx 가 아니어야 Service Connect 가 바쁜 태스크를 아픈 태스크로 빼지 않습니다."""
+    turns = TurnRuns(
+        stream, entry_of, turn_timeout_seconds=60.0, capacity=1, admission_wait=0.0, retry_after=10
+    )
+
+    async def long() -> Any:
+        await asyncio.sleep(0.3)
+        yield TurnFinished("m", "가")
+
+    await turns.admit(long(), turn_id="0K9TURN000009", chat_id="0K9CHAT000009")
+
+    response = await _post(app_with(chat=chat, turns=turns), path, body)
+
+    assert (response.status_code, response.json()["code"]) == (429, "CAPACITY")
+    assert response.headers["retry-after"] == "10"
+    while turns.running:  # noqa: ASYNC110
+        await asyncio.sleep(0.01)

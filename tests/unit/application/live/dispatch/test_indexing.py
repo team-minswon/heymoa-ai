@@ -1,8 +1,6 @@
 """실시간 cycle 밖의 색인 작업 — 끝난 회의의 마지막 명제와 임베딩을 따라잡습니다."""
 
 # ruff: noqa: F403, F405, I001
-from collections.abc import Mapping, Sequence
-from dataclasses import replace
 from datetime import timedelta
 
 import anyio
@@ -10,19 +8,10 @@ import anyio
 from tests.unit.application.live.dispatch.data import *
 from tests.unit.application.live.dispatch.fakes import *
 
-from heymoa.application.dto.live import Proposal
-from heymoa.application.dto.relations import RelationQuery
 from heymoa.application.interfaces.proposal_index import EmbeddingFill
-from heymoa.application.interfaces.relations import RelationJudge, RelationLedgerError
 from heymoa.application.services.live_dispatch.indexing import LiveIndexService
-from heymoa.application.services.relations.stage import RelationStage
-from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.domain.value_objects.relation_lifecycle import RelationEvent
-from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.ports import Deleted
 from heymoa.application.interfaces.deleted_notes import DeletedNotes
-from tests.doubles.relations import FakeRelationLedger
-from tests.doubles.ports import SnapshotShortlistIndex
 
 
 class _Index(_RecordingIndex):
@@ -209,93 +198,6 @@ async def test_서버가_스냅숏_자격_증명을_거절하면_재기동까지
         1,
     )
     assert len(await repository.find_unindexed_notes(8)) == 1
-
-
-class _AskedJudge(RelationJudge):
-    """물은 명제를 남기고 정해 둔 답을 냅니다."""
-
-    def __init__(self, answers: Mapping[str, Sequence[int]] | None = None) -> None:
-        self._answers = answers or {}
-        self.asked: list[str] = []
-
-    async def judge_relations(self, query: RelationQuery) -> Mapping[str, Sequence[int]]:
-        self.asked.append(query.content)
-        return self._answers
-
-
-class _UnwritableLedger(FakeRelationLedger):
-    async def append_events(
-        self, note_id: Tsid, expected_length: int, events: Sequence[RelationEvent]
-    ) -> None:
-        raise RelationLedgerError("503")
-
-
-def _proposal(number: int, kind: ProposalKind) -> Proposal:
-    return Proposal(Tsid(number), 1, kind, f"명제 {number}", False, number, 1)
-
-
-def _ended_with(*proposals: Proposal) -> _ScriptedRuns:
-    return _ScriptedRuns(snapshots=[replace(_snapshot(ended=True), proposals=proposals)])
-
-
-def _catching_up(
-    repository: FakeLiveProgressRepository,
-    runs: _ScriptedRuns,
-    judge: RelationJudge,
-    *,
-    ledger: FakeRelationLedger | None = None,
-    max_arrivals: int = 8,
-) -> LiveIndexService:
-    policy = load_policies().relations.model_copy(update={"max_arrivals": max_arrivals})
-    stage = RelationStage(
-        ledger or FakeRelationLedger(),
-        repository,
-        judge,
-        policy,
-        SnapshotShortlistIndex(),
-        load_policies().live.retrieval,
-    )
-    return LiveIndexService(
-        runs,
-        repository,
-        _Index(),
-        lane=LANE,
-        deleted_notes=Deleted(),
-        relations=stage,
-    )
-
-
-async def test_끝난_회의에_상한보다_많은_도착이_남으면_전부_판정한_뒤_표시합니다() -> None:
-    repository = _ended_repository()
-    proposals = (_proposal(1, ProposalKind.DECISION), _proposal(2, ProposalKind.DECISION))
-
-    await _catching_up(repository, _ended_with(*proposals), _AskedJudge(), max_arrivals=1).tick()
-
-    assert (repository.relation_judged[NOTE], await repository.find_unindexed_notes(8)) == (
-        {item.id.to_string() for item in proposals},
-        (),
-    )
-
-
-async def test_관계_이력을_못_쓰면_표시하지_않아_다음_주기가_다시_듭니다() -> None:
-    repository = _ended_repository()
-    runs = _ended_with(_proposal(1, ProposalKind.INSIGHT), _proposal(2, ProposalKind.DECISION))
-
-    await _catching_up(
-        repository, runs, _AskedJudge({"SUPPORTS": [1]}), ledger=_UnwritableLedger()
-    ).tick()
-
-    assert len(await repository.find_unindexed_notes(8)) == 1
-
-
-async def test_마지막_cycle_에서_생긴_명제를_색인_작업이_묻습니다() -> None:
-    repository = _ended_repository()
-    judge = _AskedJudge()
-    runs = _ended_with(_proposal(1, ProposalKind.INSIGHT), _proposal(2, ProposalKind.DECISION))
-
-    await _catching_up(repository, runs, judge).tick()
-
-    assert judge.asked == ["명제 1"]
 
 
 class _HeldSnapshot(_ScriptedRuns):

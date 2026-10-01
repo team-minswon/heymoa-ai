@@ -39,21 +39,13 @@ def _engine() -> Any:
 
 
 def test_색인_작업은_받은_임베딩을_씁니다() -> None:
-    worker = live_index(
-        SETTINGS,
-        POLICIES,
-        _engine(),
-        httpx.AsyncClient(),
-        cast(Any, None),
-        embeddings=EMBEDDINGS,
-        judge_client=None,
-    )
+    worker = live_index(POLICIES, _engine(), httpx.AsyncClient(), embeddings=EMBEDDINGS)
     assert cast(Any, worker)._service._index._embeddings is EMBEDDINGS
 
 
 def test_실시간_cycle_은_받은_판정_클라이언트를_씁니다() -> None:
     client = httpx.AsyncClient()
-    worker = live_dispatch(
+    worker, _ = live_dispatch(
         SETTINGS,
         dataclasses.replace(
             POLICIES, lane=POLICIES.lane.model_copy(update={"judge_enabled": True})
@@ -65,6 +57,7 @@ def test_실시간_cycle_은_받은_판정_클라이언트를_씁니다() -> Non
         cast(Any, None),
         embeddings=EMBEDDINGS,
         judge_client=client,
+        tracing=list,
     )
     assert cast(Any, worker)._service._executor._judge._client is client
 

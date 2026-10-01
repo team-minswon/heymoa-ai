@@ -195,8 +195,7 @@ def summarize(out: Path, processes: int, warmup: float, seconds: float) -> dict[
     sessions_started = _started_at(out)
     ends: dict[int, list[float]] = defaultdict(list)
     felt: list[float] = []
-    relation_errors: dict[str, int] = defaultdict(int)
-    cycles = processed = relations_judged = 0
+    cycles = processed = 0
     for i in range(processes):
         for line in (out / f"proc{i}-cycles.jsonl").open(encoding="utf-8"):
             row = json.loads(line)
@@ -208,9 +207,6 @@ def summarize(out: Path, processes: int, warmup: float, seconds: float) -> dict[
             ends[int(row["note"])].append(at)
             if row.get("feltMs") is not None:
                 felt.append(row["feltMs"] / 1000)
-            relations_judged += row.get("relJudged") or 0
-            if row.get("relError"):
-                relation_errors[row["relError"]] += 1
     gaps = [b - a for times in ends.values() for a, b in itertools.pairwise(sorted(times))]
     errors: dict[str, int] = defaultdict(int)
     for i in range(processes):
@@ -218,10 +214,14 @@ def summarize(out: Path, processes: int, warmup: float, seconds: float) -> dict[
             errors[name] += count
     totals = [row["total"] for row in pg]
     db = [json.loads((out / f"proc{i}-db.json").read_text()) for i in range(processes)]
+    relation_errors: dict[str, int] = defaultdict(int)
+    for item in db:
+        for name, count in item["relations"]["failures"].items():
+            relation_errors[name] += count
     return {
         "feltP50": _percentile(felt, 0.5),
         "feltP95": _percentile(felt, 0.95),
-        "relationsJudged": relations_judged,
+        "relationsJudged": sum(item["relations"]["judged"] for item in db),
         "relationErrors": dict(relation_errors),
         "dbPlaces": _merge_places(db),
         "poolWait": [item["poolWaitMs"] for item in db],

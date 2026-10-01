@@ -127,15 +127,15 @@ def test_실시간_context를_끄면_worker_factory도_안_부른다() -> None:
         calls += 1
         raise AssertionError("꺼져 있으면 안 부릅니다")
 
-    assert container._start_live_dispatch(RuntimeSettings(), factory, "live-dispatch") is None
+    assert container._start_live_lane(RuntimeSettings(), factory) == ()
 
 
 async def test_실시간_context를_켜면_worker를_background로_띄운다() -> None:
-    task = container._start_live_dispatch(
-        RuntimeSettings(LIVE_CONTEXT_ENABLED=True), lambda: cast(Any, _Worker()), "live-dispatch"
+    (task,) = container._start_live_lane(
+        RuntimeSettings(LIVE_CONTEXT_ENABLED=True),
+        lambda: [(cast(Any, _Worker()), "live-dispatch")],
     )
 
-    assert task is not None
     task.cancel()
 
 
@@ -157,13 +157,15 @@ async def test_꺼질_때_채팅_턴이_없어도_처리_중인_회의_분석을
         "heymoa-meeting-analysis",
         handler,
         LimitedSingleFlight(3),
+        event_type="MEETING_ANALYSIS_REQUESTED",
+        label="회의 분석",
         observer=QueueConsumerObserver(),
     )
     analysis = asyncio.create_task(consumer.run())
     other = asyncio.create_task(_Worker().run())
     await _until(lambda: handler.entered and len(client.receives) == 2)
 
-    shutdown = asyncio.create_task(container._stop_workers(consumer, analysis, other))
+    shutdown = asyncio.create_task(container._stop_workers([(consumer, analysis)], other))
     await _until(lambda: other.done())
     assert not analysis.done(), "나머지 배경 작업을 끄는 동안에도 분석은 돕니다"
     handler.gate("a").set()
@@ -189,6 +191,8 @@ async def test_분석_소비자가_먼저_끝난_뒤에도_나머지를_끄고_�
         "heymoa-meeting-analysis",
         Handler(),
         LimitedSingleFlight(3),
+        event_type="MEETING_ANALYSIS_REQUESTED",
+        label="회의 분석",
         observer=QueueConsumerObserver(),
     )
     analysis = asyncio.create_task(consumer.run())
@@ -197,6 +201,46 @@ async def test_분석_소비자가_먼저_끝난_뒤에도_나머지를_끄고_�
     consumer.stop()
     await asyncio.wait_for(analysis, 5)
 
-    await asyncio.wait_for(container._stop_workers(consumer, analysis, other), 5)
+    await asyncio.wait_for(container._stop_workers([(consumer, analysis)], other), 5)
 
     assert other.cancelled()
+
+
+async def test_분석_소비자_둘을_함께_멈추고_둘_다_끝나길_기다립니다() -> None:
+    """회의·프로젝트 소비자가 각자 자기 자리 풀로 돕니다. 어느 쪽도 취소해 버리지 않고 끝내게 합니다."""
+    from heymoa.application.services.limited_single_flight import LimitedSingleFlight
+    from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer
+    from tests.unit.infrastructure.test_analysis_queue_consumer import (
+        FakeSqs,
+        Handler,
+        _body,
+        _until,
+    )
+
+    clients = {"meeting": FakeSqs(_body("a")), "project": FakeSqs(queue="heymoa-project-analysis")}
+    handlers = {"meeting": Handler(), "project": Handler()}
+    consumers = [
+        AnalysisQueueConsumer(
+            clients[kind],
+            "heymoa-meeting-analysis" if kind == "meeting" else "heymoa-project-analysis",
+            handlers[kind],
+            LimitedSingleFlight(2),
+            event_type="MEETING_ANALYSIS_REQUESTED",
+            label=kind,
+            observer=QueueConsumerObserver(),
+        )
+        for kind in ("meeting", "project")
+    ]
+    tasks = [asyncio.create_task(consumer.run()) for consumer in consumers]
+    await _until(lambda: handlers["meeting"].entered and clients["project"].receives)
+
+    shutdown = asyncio.create_task(
+        container._stop_workers(list(zip(consumers, tasks, strict=True)), None)
+    )
+    await _until(lambda: tasks[1].done())
+    assert not tasks[0].done(), "도는 회의 분석이 끝나길 기다립니다"
+    assert all(consumer.is_stopped() for consumer in consumers)
+    handlers["meeting"].gate("a").set()
+    await asyncio.wait_for(shutdown, 5)
+
+    assert all(task.done() for task in tasks)

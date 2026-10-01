@@ -50,6 +50,14 @@ class DrainingError(DomainError):
     """종료 중이라 새 턴을 받지 않습니다. 도는 턴을 마치는 중입니다."""
 
 
+class CapacityError(DomainError):
+    """태스크의 동시 턴 자리가 다 찼습니다. `202` 전에 거절하고 다시 시도할 시각을 싣습니다."""
+
+    def __init__(self, retry_after: int) -> None:
+        super().__init__("동시 턴 자리가 다 찼습니다")
+        self.retry_after = retry_after
+
+
 class InvalidChangeError(DomainError):
     """모델이 낸 변경 하나가 규칙을 어겼습니다. 그 하나만 사유와 함께 버립니다."""
 

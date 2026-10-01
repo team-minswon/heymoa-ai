@@ -1,12 +1,14 @@
-"""한 cycle의 관계 단계입니다. 끝점 변화에 반응하고, 새 명제의 관계를 물어 이력에 덧붙입니다.
+"""관계 흐름 한 번의 규칙입니다. 끝점 변화에 반응하고, 새 명제의 관계를 물어 이력에 덧붙입니다.
+
+세 단계로 나눕니다 — 읽기(`begin`) → 도착마다 판정(`ask`) → 반영(`finish`). 판정은 서로를 보지 않아
+도착마다 따로 돌 수 있고, 반영은 도착 순서대로 앞 도착의 사건을 보며 한 번에 씁니다. 순서를 잇는
+것은 관계 흐름 그래프입니다(`infrastructure/agent/live/relations/graph.py`).
 
 쪼개는 선(250줄)을 조금 넘깁니다. 입력·결과 모양과 도착 하나의 판정 순서가 같은 이유로 바뀌어
-한 파일에서 읽히게 둡니다. 입력 모양이 다른 lane 과 갈리면 그때 `dto/` 로 옮깁니다.
+한 파일에서 읽히게 둡니다.
 
-이력은 cycle 끝에 한 번만 덧붙입니다. 판정자 장애는 그 도착 하나만 관계 없음으로 닫고, 판정
-상한에 걸린 도착은 판정받지 않은 채 다음 cycle로 넘깁니다 — 어느 쪽이든 앞서 끝난 도착의 사건과
-끝점 반응은 남습니다. 판정받은 명제는 이력을 쓴 **뒤에** 기록합니다 —
-기록이 빠지면 같은 명제를 한 번 더 물을 뿐이지만, 먼저 기록하고 이력을 못 쓰면 판정을 잃습니다.
+판정자 장애·시간 초과는 그 도착 하나만 관계 없음으로 닫습니다. 판정받은 명제는 이력을 쓴 **뒤에**
+기록합니다 — 기록이 빠지면 같은 명제를 한 번 더 물을 뿐이지만, 먼저 기록하고 이력을 못 쓰면 판정을 잃습니다.
 """
 
 from collections.abc import Mapping, Sequence
@@ -15,7 +17,7 @@ from dataclasses import dataclass
 import anyio
 
 from heymoa.application.dto.live.proposal import Proposal
-from heymoa.application.dto.relations import RelationQuery
+from heymoa.application.dto.relations import RelationCounts, RelationQuery
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.proposal_index import RelatedProbe, ShortlistIndex
 from heymoa.application.interfaces.relations import (
@@ -54,10 +56,11 @@ from heymoa.domain.value_objects.relation_lifecycle import (
 )
 
 __all__ = [
+    "JudgedArrival",
     "RelationArrival",
-    "RelationCounts",
     "RelationCycle",
     "RelationCycleOutcome",
+    "RelationRound",
     "RelationStage",
 ]
 
@@ -93,22 +96,6 @@ class RelationCycle:
 
 
 @dataclass(frozen=True, slots=True)
-class RelationCounts:
-    """관계 단계가 한 cycle에 한 일의 수입니다. 관측 어댑터가 그립니다."""
-
-    judged: int = 0
-    """판정을 부른 새 명제 수입니다. 물을 후보가 없거나 이미 물어본 명제는 세지 않습니다."""
-    failed: int = 0
-    """판정자가 답하지 못해 관계 없음으로 닫은 도착 수입니다. `judged`에 들어 있습니다."""
-    deferred: int = 0
-    """도착 상한이나 판정 상한에 걸려 다음 cycle로 넘긴 도착 수입니다."""
-    questions: int = 0
-    """판정자에게 물은 관계 × 후보 수입니다."""
-    truncated_questions: int = 0
-    """질문 하나의 후보 상한에 잘려 묻지 못한 관계 × 후보 수입니다."""
-
-
-@dataclass(frozen=True, slots=True)
 class RelationCycleOutcome:
     events: tuple[RelationEvent, ...]
     rejections: tuple[AnswerRejection, ...]
@@ -116,15 +103,35 @@ class RelationCycleOutcome:
 
 
 @dataclass(frozen=True, slots=True)
-class _Judged:
-    """도착 하나를 판정한 결과입니다."""
+class RelationRound:
+    """판정 전에 읽어 둔 것입니다. 도착마다의 판정은 이것만 봅니다."""
 
-    events: tuple[RelationEvent, ...] = ()
-    rejections: tuple[AnswerRejection, ...] = ()
-    called: bool = False
-    failed: bool = False
-    questions: int = 0
+    cycle: RelationCycle
+    history: tuple[RelationEvent, ...]
+    reactions: tuple[RelationEvent, ...]
+    """끝점 변화에 반응한 사건입니다. 도착의 사건보다 먼저 덧붙입니다."""
+    gone: frozenset[str]
+    """이번에 사라진 명제입니다. 새 관계의 끝점이 될 수 없습니다."""
+    asked: frozenset[str]
+    """이력에 관계를 이미 남긴 명제입니다. 다시 묻지 않습니다."""
+
+
+@dataclass(frozen=True, slots=True)
+class JudgedArrival:
+    """도착 하나를 판정한 결과입니다. 묻지 않았으면 `query` 가 비어 있습니다."""
+
+    arrival: RelationArrival
+    query: RelationQuery | None = None
+    answers: Mapping[str, Sequence[int]] | None = None
+    failure: str | None = None
+    """판정자가 답하지 못한 예외 유형입니다. 이 도착은 관계 없음으로 닫힙니다."""
     truncated_questions: int = 0
+
+    @property
+    def questions(self) -> int:
+        if self.query is None:
+            return 0
+        return sum(len(question.candidates) for question in self.query.questions)
 
 
 class RelationStage:
@@ -169,60 +176,65 @@ class RelationStage:
         measured = await self._index.measure_related(note_id, probes)
         return tuple(rank_proposals(pool, axes, self._ranking) for axes in measured)
 
-    async def run(self, cycle: RelationCycle, *, judging_seconds: float) -> RelationCycleOutcome:
-        """끝점 변화에 반응하고 도착마다 관계를 물어 이력에 덧붙입니다.
+    async def begin(self, cycle: RelationCycle) -> RelationRound:
+        """이력을 읽고 끝점 변화에 반응합니다. 이력을 못 읽으면 올립니다."""
+        history = await self._ledger.load_events(cycle.note_id)
+        reactions: list[RelationEvent] = []
+        for change in cycle.changes:
+            reactions += react_to_change(_context(cycle, history, reactions), change, self._policy)
+        return RelationRound(
+            cycle,
+            history,
+            tuple(reactions),
+            self._gone(cycle),
+            frozenset(event.edge.source for event in history),
+        )
+
+    async def ask(
+        self, round_: RelationRound, arrival: RelationArrival, *, seconds: float
+    ) -> JudgedArrival:
+        """도착 하나의 관계를 묻습니다. 판정자 장애·시간 초과는 이 도착의 관계 없음입니다(09-28 결정).
 
         Args:
-            judging_seconds: 도착 판정 전체에 쓰는 시간입니다. 이력 읽기·쓰기는 여기 들지 않습니다.
+            seconds: 판정 호출 하나의 상한입니다.
         """
-        history = await self._ledger.load_events(cycle.note_id)
-        added: list[RelationEvent] = []
-        for change in cycle.changes:
-            added += react_to_change(_context(cycle, history, added), change, self._policy)
-        gone = self._gone(cycle)
-        asked = frozenset(event.edge.source for event in history)
-        results: list[_Judged] = []
-        with anyio.move_on_after(judging_seconds):
-            for arrival in cycle.arrivals:
-                result = await self._judge_arrival(cycle, history, added, arrival, gone, asked)
-                added += result.events
-                results.append(result)
-        settled = [arrival.proposition for arrival in cycle.arrivals[: len(results)]]
-        if added:
-            await self._ledger.append_events(cycle.note_id, len(history), added)
-        if settled:
-            await self._arrivals.record_judged_propositions(cycle.note_id, settled)
-        return RelationCycleOutcome(
-            tuple(added),
-            tuple(rejection for result in results for rejection in result.rejections),
-            _count(results, cycle.deferred + len(cycle.arrivals) - len(results)),
-        )
-
-    async def _judge_arrival(
-        self,
-        cycle: RelationCycle,
-        history: Sequence[RelationEvent],
-        added: Sequence[RelationEvent],
-        arrival: RelationArrival,
-        gone: frozenset[str],
-        asked: frozenset[str],
-    ) -> _Judged:
-        """도착 하나의 관계를 묻습니다. 판정자 장애는 이 도착의 관계 없음입니다(09-28 결정)."""
-        if arrival.proposition in asked:
-            return _Judged()
-        prepared = self._query(cycle, arrival, gone)
+        if arrival.proposition in round_.asked:
+            return JudgedArrival(arrival)
+        prepared = self._query(round_.cycle, arrival, round_.gone)
         if prepared is None:
-            return _Judged()
+            return JudgedArrival(arrival)
         query, cut = prepared
-        questions = sum(len(question.candidates) for question in query.questions)
         try:
-            answers = await self._judge.judge_relations(query)
-        except Exception:  # noqa: BLE001 — 한 도착의 장애가 다른 도착의 관계를 지우지 않게 합니다
-            return _Judged(called=True, failed=True, questions=questions, truncated_questions=cut)
-        events, rejections = self._apply_answers(cycle, history, added, arrival, query, answers)
-        return _Judged(
-            events, rejections, called=True, questions=questions, truncated_questions=cut
-        )
+            with anyio.fail_after(seconds):
+                answers = await self._judge.judge_relations(query)
+        except Exception as error:  # noqa: BLE001 — 한 도착의 장애가 다른 도착의 관계를 지우지 않게 합니다
+            return JudgedArrival(
+                arrival, query, failure=type(error).__name__, truncated_questions=cut
+            )
+        return JudgedArrival(arrival, query, answers, truncated_questions=cut)
+
+    async def finish(
+        self, round_: RelationRound, judged: Sequence[JudgedArrival]
+    ) -> RelationCycleOutcome:
+        """판정을 도착 순서대로 사건으로 옮겨 한 번에 덧붙이고, 물은 도착을 판정받은 것으로 적습니다."""
+        cycle = round_.cycle
+        added = list(round_.reactions)
+        rejections: list[AnswerRejection] = []
+        for item in judged:
+            if item.query is None or item.answers is None:
+                continue
+            events, rejected = self._apply_answers(
+                cycle, round_.history, added, item.arrival, item.query, item.answers
+            )
+            added += events
+            rejections += rejected
+        if added:
+            await self._ledger.append_events(cycle.note_id, len(round_.history), added)
+        if judged:
+            await self._arrivals.record_judged_propositions(
+                cycle.note_id, [item.arrival.proposition for item in judged]
+            )
+        return RelationCycleOutcome(tuple(added), tuple(rejections), _count(judged, cycle.deferred))
 
     def _apply_answers(
         self,
@@ -327,13 +339,15 @@ class RelationStage:
         return events
 
 
-def _count(results: Sequence[_Judged], deferred: int) -> RelationCounts:
+def _count(judged: Sequence[JudgedArrival], deferred: int) -> RelationCounts:
+    failures = tuple(item.failure for item in judged if item.failure is not None)
     return RelationCounts(
-        judged=sum(result.called for result in results),
-        failed=sum(result.failed for result in results),
+        judged=sum(item.query is not None for item in judged),
+        failed=len(failures),
         deferred=deferred,
-        questions=sum(result.questions for result in results),
-        truncated_questions=sum(result.truncated_questions for result in results),
+        questions=sum(item.questions for item in judged),
+        truncated_questions=sum(item.truncated_questions for item in judged),
+        failure_types=failures,
     )
 
 

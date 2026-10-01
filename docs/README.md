@@ -47,7 +47,7 @@ flowchart LR
 |---|---|
 | [architecture.md](design/architecture.md) | 3-서비스 구도, 우리가 여는 엔드포인트, 레이어와 모듈 배치, 설정 영역 |
 | [live-lane.md](design/live-lane.md) | 폴링 → 배치 → 분류 → 필터·판정 → apply 의 흐름, 시도 로그와 대기 칸 재처리, 정책 스위치와 지표 |
-| [agent-graphs.md](design/agent-graphs.md) | 채팅 그래프의 위상과 상태 전이, 어디서 멈추나, 지금 빈 곳 |
+| [agent-graphs.md](design/agent-graphs.md) | 어떤 흐름이 그래프인가, 회의 Summary 안건 그래프와 채팅 그래프의 위상·상태 전이, 어디서 멈추나, 지금 빈 곳 |
 | [erd.md](design/erd.md) | `analysis_results` · `transcript_units` · `candidate_index` · checkpoint 테이블, 마이그레이션 아홉 |
 | [serving.md](design/serving.md) | uvicorn 단독을 고른 이유, 배포 종료 코드, 프롬프트를 배포가 같이 올리는 이유 |
 | [boundaries.md](design/boundaries.md) | 안쪽은 올리고 경계 셋(어댑터 · HTTP 매핑표 · 백그라운드 `on_error`)에서만 잡기, 새 작업 더하는 법 |
@@ -87,9 +87,10 @@ flowchart LR
 | 2026-09-29 | [실시간 lane 은 폴링으로 읽고, 대기 칸의 재처리도 같은 폴링이 든다](decisions/2026-09-29-live-polling-reprocess.md) | service | active |
 | 2026-09-29 | [분석 실행의 겹침은 advisory lock 이 아니라 한 번 적는 실행 임대가 막는다](decisions/2026-09-29-analysis-run-lease.md) | service | active |
 | 2026-09-30 | [실시간 lane 의 회의 겹침은 회의당 열린 시도 하나로 막는다](decisions/2026-09-30-live-open-attempt-guard.md) | service | active |
+| 2026-10-01 | [호출이 여럿인 흐름은 LangGraph 그래프로 짠다](decisions/2026-10-01-dag-flows-use-langgraph.md) | service | active |
 
-첫 번째는 결정 넷 중 하나(in-process 큐)가 APP-298에서 뒤집혔다. 나머지 셋이 살아 있어서
-문서 전체를 `superseded`로 두지 않고 본문에 표시했다.
+첫 번째는 결정 넷 중 셋(in-process 큐·fan-out 그래프·`CachedPrompt`)이 APP-298에서 뒤집히거나
+사라졌다. 결정 3(OpenAI)이 살아 있어서 문서 전체를 `superseded`로 두지 않고 본문에 표시했다.
 
 ## archive — 안 고치는 것
 

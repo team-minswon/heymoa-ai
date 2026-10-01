@@ -7,10 +7,12 @@ from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
     ContextDraft,
     EvaluationAxis,
+    EvaluationDrafts,
     EvaluationObservation,
     EvaluationResult,
     MeetingRelation,
     MeetingResult,
+    ObservationDraft,
     RegionFailure,
     RegionSuccess,
     RelationDraft,
@@ -21,8 +23,8 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.services.meeting_references import (
     resolve_citations,
     resolve_label,
+    screen_evaluation,
     screen_relations,
-    validate_evaluation,
 )
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 from heymoa.domain.value_objects.proposal import CloseReason, ProposalStatus
@@ -73,21 +75,35 @@ def test_이슈_해결_제안은_원본_상태를_닫지_않습니다(meeting: M
     assert meeting.proposals[0].status is ProposalStatus.OPEN
 
 
-def test_해결된_질문을_평가_근거로_보존합니다(meeting: MeetingInput) -> None:
-    evaluation = EvaluationResult(
-        (
-            EvaluationObservation(
-                EvaluationAxis.REMAINING_QUESTIONS,
-                "캐시 위치 질문은 해소되었습니다.",
-                "적용 이후 결과를 확인해 주세요.",
-                (resolve_label(meeting, "Q1"),),
-                resolve_citations(meeting, (3,)),
-            ),
-        ),
-        "전체 회의",
-        "질문의 명시적 답변을 확인합니다.",
+def observation(proposals: tuple[str, ...] = ("Q1",)) -> ObservationDraft:
+    return ObservationDraft(
+        EvaluationAxis.REMAINING_QUESTIONS,
+        "캐시 위치 질문은 해소되었습니다.",
+        "적용 이후 결과를 확인해 주세요.",
+        proposals,
+        (3,),
     )
-    assert validate_evaluation(meeting, evaluation) == evaluation
+
+
+def evaluation(*observations: ObservationDraft) -> EvaluationDrafts:
+    return EvaluationDrafts(observations, "전체 회의", "질문의 명시적 답변을 확인합니다.", None)
+
+
+def test_해결된_질문을_평가_근거로_보존합니다(meeting: MeetingInput) -> None:
+    expected = EvaluationObservation(
+        EvaluationAxis.REMAINING_QUESTIONS,
+        "캐시 위치 질문은 해소되었습니다.",
+        "적용 이후 결과를 확인해 주세요.",
+        (resolve_label(meeting, "Q1"),),
+        resolve_citations(meeting, (3,)),
+    )
+    assert screen_evaluation(meeting, evaluation(observation())).result.observations == (expected,)
+
+
+def test_평가에서_되돌리지_못한_관찰만_버리고_나머지는_남깁니다(meeting: MeetingInput) -> None:
+    """관찰 하나의 라벨이 표 밖이라고 평가 영역 전체를 버리지 않습니다(APP-781)."""
+    screening = screen_evaluation(meeting, evaluation(observation(("D99",)), observation()))
+    assert (len(screening.result.observations), len(screening.dropped)) == (1, 1)
 
 
 def test_철회한_명제를_끝점으로_쓴_관계만_버리고_나머지는_남깁니다(meeting: MeetingInput) -> None:
@@ -141,6 +157,13 @@ def test_표_밖_라벨의_사유에_그_라벨과_그_종류_표의_크기가_�
     """운영 로그만으로 모델이 어느 칸에 어떤 번호를 냈는지 가릴 수 있어야 합니다(APP-732)."""
     with pytest.raises(ValueError, match=r"^명제 D3 이 모델 입력에 없습니다\(DECISION 2개\)$"):
         resolve_label(meeting, "D3")
+
+
+@pytest.mark.parametrize("label", ["D1(결정): 배터리 선택을 잠정안으로 구분", "[D1] 배터리", " D1"])
+def test_라벨_뒤에_붙은_설명은_읽지_않고_앞의_라벨로_되돌립니다(
+    meeting: MeetingInput, label: str
+) -> None:
+    assert resolve_label(meeting, label) == resolve_label(meeting, "D1")
 
 
 def test_라벨은_종류마다_따로_매겨집니다(meeting: MeetingInput) -> None:
@@ -281,15 +304,6 @@ def test_빈_회의의_관계_없음을_실패로_바꾸지_않습니다(meeting
     assert screen_relations(empty, RelationDrafts((), ())).result == RelationResult((), ())
 
 
-def test_평가의_없는_명제_근거를_성공으로_버리지_않습니다(meeting: MeetingInput) -> None:
-    observation = EvaluationObservation(
-        EvaluationAxis.DECISION_CLARITY,
-        "결정이 모호합니다.",
-        "범위를 확인해 주세요.",
-        (ProposalReference(Tsid(999), 1),),
-        (),
-    )
-    with pytest.raises(ValueError, match="명제 참조"):
-        validate_evaluation(
-            meeting, EvaluationResult((observation,), "전체 회의", "명확성을 확인합니다.")
-        )
+def test_평가의_관찰을_전부_버리면_빈_평가를_성공으로_세지_않습니다(meeting: MeetingInput) -> None:
+    with pytest.raises(ValueError, match="평가 불가"):
+        screen_evaluation(meeting, evaluation(observation(("D99",))))

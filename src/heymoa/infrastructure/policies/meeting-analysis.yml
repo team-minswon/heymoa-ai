@@ -15,7 +15,7 @@
 # 그래서 「발화 N개까지」로는 상한을 못 잡고, 최악 밀도로 잡아야 합니다.
 # 500000 은 최악 밀도(144)에서 약 3,470 발화까지 덮습니다.
 #
-# 모델은 병목이 아닙니다 — `openai/gpt-5.6-luna` 컨텍스트가 1,050,000 토큰이라
+# 모델은 병목이 아닙니다 — `openai/gpt-6-luna` 컨텍스트가 1,050,000 토큰(5.6 과 같다)이라
 # 50만 자(대략 33~42만 토큰)는 그 40% 안쪽이고, 입력 단가 기준 회의당 $0.2 수준입니다.
 # **남는 병목은 아래 영역별 `timeout_seconds` 하나뿐이라 같이 올렸습니다.**
 max_input_characters: 500000
@@ -44,30 +44,68 @@ retry:
   initial_backoff_seconds: 0.5
   max_backoff_seconds: 2
 relations:
-  model: openai/gpt-5.6-luna
+  model: openai/gpt-6-luna
   effort: low
   prompt: meeting/relations
   timeout_seconds: 90
 assignments:
-  model: openai/gpt-5.6-luna
+  model: openai/gpt-6-luna
   effort: low
   prompt: meeting/assignments
   timeout_seconds: 90
 project_relations:
-  model: openai/gpt-5.6-luna
+  model: openai/gpt-6-luna
   effort: low
   prompt: meeting/project-relations
   timeout_seconds: 90
 evaluation:
-  model: openai/gpt-5.6-luna
+  model: openai/gpt-6-luna
   effort: low
   prompt: meeting/evaluation
   timeout_seconds: 90
+  # 켜면 아래 루브릭을 지시에 붙이고 scope·criteria 를 코드가 채웁니다(APP-781). Codex 로 잰 35회의에서 관찰이
+  # 회의당 8.2→5.3 개로 묶이고, 조언·사례가 할 일·결정으로 오른 것을 짚은 관찰이 4→12 건이라 켭니다.
+  fixed_rubric: true
+  # 축마다 고칠 것·확인할 것만 관찰로 냅니다. 결정의 정의는 live.yml 의 judge.criteria.DECISION 을 함께 싣습니다.
+  # 문장을 바꾸면 version 을 올립니다. 지표 heymoa.meeting_analysis.evaluation.* 가 이 값으로 갈립니다.
+  rubric:
+    version: v1
+    axes:
+      DECISION_CLARITY:
+        label: 결정 명확성
+        needs_fix: 정한 것과 제안·조언이 섞였거나, 무엇을 정했는지 발화로 확인되지 않습니다.
+        check: 정했지만 범위나 조건이 빠졌습니다.
+      ACTION_SPECIFICITY:
+        label: 할 일 구체성
+        needs_fix: 할 일이 아닌 것(조언·일반 절차·필요·구상·이미 한 일)이 할 일로 올랐거나 무엇을 할지 대상이 모호합니다.
+        check: 할 일은 분명한데 담당이나 기한이 발화에 없습니다.
+      REMAINING_QUESTIONS:
+        label: 남은 논점
+        needs_fix: 열린 물음이 결정처럼 기록됐습니다.
+        check: 열린 물음은 있지만 다음 처리(누가·언제)가 없습니다.
 summary:
-  model: openai/gpt-5.6-luna
+  model: openai/gpt-6-luna
   effort: low
   prompt: meeting/summary
   timeout_seconds: 90
+# 안건 요약 경로의 호출 셋입니다(APP-603). 호출 하나가 재시도까지 `agenda_summary.unit_timeout_seconds`
+# 안에서 끝나야 합니다. 시도 하나의 상한은 단위 시간보다 짧아야 재시도가 설 자리가 있어 정책이 검사합니다
+# (APP-780). 넘으면 그 단위만 대체 결과로 채웁니다.
+agenda_segmentation:
+  model: openai/gpt-6-luna
+  effort: low
+  prompt: meeting/agenda-segmentation
+  timeout_seconds: 60
+agenda_reading:
+  model: openai/gpt-6-luna
+  effort: low
+  prompt: meeting/agenda-reading
+  timeout_seconds: 60
+decision_synthesis:
+  model: openai/gpt-6-luna
+  effort: low
+  prompt: meeting/decision-synthesis
+  timeout_seconds: 60
 # 관계 그래프의 차수 상한입니다. 한계선이고 실측(여섯 회의)으로 조입니다.
 # 넘치면 근거 겹침 → 판단 → 발화 순으로 순위가 낮은 것부터 내립니다.
 graph:
@@ -87,6 +125,24 @@ summary_limits:
   # 벤치마크는 조건의 덮어쓰기로 끄고 잽니다. 다시 생성도 위 `run_timeout_seconds` 안에서만 합니다.
   max_regenerations: 1
   merge_rejected_splits: true
+# 안건 경계로 나눠 안건마다 병렬로 해석하는 요약 경로입니다 (APP-603). 런타임 스위치
+# MEETING_AGENDA_SUMMARY_ENABLED 가 켜질 때만 읽습니다. 값은 exp/meeting-modules-dev 의 채택 조합입니다.
+agenda_summary:
+  # 3 보다 짧은 안건을 앞에 붙여 우리 회의 과분할을 67 → 27 안건으로 줄였습니다.
+  min_agenda_proposals: 3
+  # 12 로 나눈 해석이 현행 대비 요약 손실 5%p 비열등이었습니다(AMI 60회의, 판정 계열 둘).
+  max_unit_proposals: 12
+  # 단위 하나가 회의 전체를 붙잡지 않게 합니다. 실험의 단위 실패는 0 이었고 운영 모델로 다시 잽니다.
+  # 시도 하나(60 초)보다 길어야 재시도가 들어갑니다(APP-780). 시도 상한을 줄이면 지금 성공하던 느린 호출이 실패해 늘렸습니다.
+  unit_timeout_seconds: 90
+  # 16 에서 우리 회의 p95 162 초, 6 에서 304 초였습니다(Codex). 큰 회의의 안건 수를 덮는 값입니다.
+  max_concurrency: 16
+  # 해석 뒤에 돌린 것과 품질이 같았습니다(+0.2%p). 종합 호출 시간을 순차로 더하지 않습니다.
+  synthesize_with_reading: true
+  # 명제 356 개 회의에서 도입 결정이 25 개 나왔습니다. 나머지는 안건 단락에 남습니다.
+  max_lead_decisions: 7
+  # 한 사람이 이어 읽은 원고 속 결정을 도입에서 뺍니다. 35 회의 실측에서 원고는 걸렀지만 짧은 팀 회의의 실제 할 일도 버려 끕니다.
+  screen_lead_candidates: false
 # 프로젝트 대비가 도착 항목을 모으는 한계선입니다. 잰 적이 없고 충돌 골든 셋으로 조입니다.
 # 문턱은 두 축 중 하나라도 넘은 항목만 후보 순위에 올리는 선입니다.
 project_candidates:
@@ -97,6 +153,9 @@ project_candidates:
   # 모으는 도중 승인 버전이 오르거나 다른 분석이 색인을 옮기면 현재 버전으로 다시 모으는 횟수 상한입니다.
   max_recollections: 2
   index_embedding_batch: 64
+# 관계·평가가 같은 회의 입력을 지시 앞에 두어 앞부분 캐시를 나눕니다(APP-780). 끄면 지시가 앞에 서는 예전 순서입니다.
+# 프롬프트 모양이 바뀌므로 품질·캐시 적중을 재기 전까지 끕니다.
+shared_input_first: false
 # 할 일 인용 발화 앞뒤로 함께 싣는 발화 수입니다. 한계선이고 담당·기한 골든 셋으로 조입니다.
 assignment_window: 3
 # 요청의 종료 경계까지 AI 진행 기록이 따라오기를 기다리는 상한과 간격입니다. lane 이 막혔을 때 끝내는 안전장치이고,

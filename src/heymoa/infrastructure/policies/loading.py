@@ -25,6 +25,7 @@ from heymoa.application.policies.nodes import ModelSpec
 from heymoa.application.policies.project_analysis import ProjectAnalysisPolicy
 from heymoa.application.policies.relations import RelationPolicy
 from heymoa.application.policies.runtime import (
+    ChatAdmissionPolicy,
     DatabasePolicy,
     IndexingPolicy,
     LiveLanePolicy,
@@ -64,6 +65,7 @@ class Manifest(BaseModel):
     prompt_fetch: PromptFetchPolicy
     tools: ToolsPolicy
     server_reads: ServerReadRetryPolicy
+    chat_admission: ChatAdmissionPolicy = ChatAdmissionPolicy()
     policies: PolicyFiles
 
 
@@ -79,6 +81,7 @@ class Policies:
     prompt_fetch: PromptFetchPolicy
     tools: ToolsPolicy
     server_reads: ServerReadRetryPolicy
+    chat_admission: ChatAdmissionPolicy
     chat: ChatPolicy
     live: LiveContextPolicy
     meeting_analysis: MeetingAnalysisPolicy
@@ -100,6 +103,9 @@ class Policies:
             self.meeting_analysis.assignments,
             self.meeting_analysis.project_relations,
             self.meeting_analysis.evaluation,
+            self.meeting_analysis.agenda_segmentation,
+            self.meeting_analysis.agenda_reading,
+            self.meeting_analysis.decision_synthesis,
             self.project_analysis.concept_summary,
         )
 
@@ -122,6 +128,7 @@ def load_policies(path: Path | None = None) -> Policies:
         prompt_fetch=manifest.prompt_fetch,
         tools=manifest.tools,
         server_reads=manifest.server_reads,
+        chat_admission=manifest.chat_admission,
         chat=_load(ChatPolicy, files.chat, beside),
         live=_load(LiveContextPolicy, files.live, beside),
         meeting_analysis=_load(MeetingAnalysisPolicy, files.meeting_analysis, beside),

@@ -182,6 +182,22 @@ class RuntimeSettings(EnvSettings):
     호출이 하나 더 늘고, 관계 사건이 server 이력에 쌓입니다.
     """
 
+    meeting_agenda_summary_enabled: bool = Field(
+        default=False, alias="MEETING_AGENDA_SUMMARY_ENABLED"
+    )
+    """회의 Summary 를 안건 경계·안건별 병렬 해석 경로로 만듭니다. 끄면 현행 경로입니다.
+
+    운영 모델의 Summary 시간을 재기 전이라 기본은 꺼짐입니다(APP-603).
+    """
+
+    meeting_summary_relations_enabled: bool = Field(
+        default=False, alias="MEETING_SUMMARY_RELATIONS_ENABLED"
+    )
+    """안건 해석이 같은 run 의 RELATIONS 결과 중 안건 안쪽 관계를 읽습니다.
+
+    켜고 끈 요약 품질 차이가 없어 기본은 꺼짐입니다. 켜면 SUMMARY 가 RELATIONS 뒤에 돕니다.
+    """
+
     policy_manifest_path: Path | None = Field(default=None, alias="POLICY_MANIFEST_PATH")
     """정책 manifest 를 다른 파일로 바꿉니다. 비면 이미지에 담긴 것으로 돕니다.
 
@@ -212,10 +228,17 @@ class RuntimeSettings(EnvSettings):
     """이름으로 `GetQueueUrl` 합니다. server 설정의 `aws.sqs.queues.ai` 와 같은 값입니다."""
 
     analysis_consumer_enabled: bool = Field(default=False, alias="ANALYSIS_CONSUMER_ENABLED")
-    """회의 분석 요청을 큐에서 받습니다 (APP-751). 켜도 HTTP 접수는 그대로라 server 보다 먼저 나갑니다."""
+    """회의 분석 요청을 큐에서 받습니다 (APP-751)."""
 
     analysis_queue_name: str = Field(default="heymoa-meeting-analysis", alias="ANALYSIS_QUEUE_NAME")
     """server 설정의 회의 분석 큐와 같은 값입니다."""
+
+    project_consumer_enabled: bool = Field(default=False, alias="PROJECT_CONSUMER_ENABLED")
+    """프로젝트 분석 요청을 큐에서 받습니다 (APP-786). 이것을 켠 ai 가 나가기 전에 server 가 먼저 나가야
+    합니다 — ai 가 먼저 나가면 옛 server 의 HTTP 요청이 받을 곳이 없습니다."""
+
+    project_queue_name: str = Field(default="heymoa-project-analysis", alias="PROJECT_QUEUE_NAME")
+    """server 설정의 프로젝트 분석 큐(`aws.sqs.queues.project-analysis`)와 같은 값입니다."""
 
 
 class ObservabilitySettings(EnvSettings):

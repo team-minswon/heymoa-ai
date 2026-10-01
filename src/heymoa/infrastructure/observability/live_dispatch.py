@@ -10,7 +10,6 @@ from heymoa.application.services.live_dispatch.reports import (
     ShortlistReport,
     observable_error_type,
 )
-from heymoa.application.services.relations.stage import RelationCounts
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 
 logger = logging.getLogger(__name__)
@@ -37,11 +36,6 @@ class LiveDispatchObserver:
         self._judge_truncated = self._meter.create_counter("heymoa.live_context.judge_truncated")
         """물음 상한에 잘려 판정 없이 통과한 새 명제 수입니다. cycle 의 1할을 넘으면 상한을 다시 잡습니다
         (`docs/decisions/2026-09-28-live-stream-consumption.md`)."""
-        self._relation_arrivals = self._meter.create_counter("heymoa.live_context.relation_arrival")
-        self._relation_questions = self._meter.create_counter(
-            "heymoa.live_context.relation_question"
-        )
-        """잘린 물음이 물은 물음의 1할을 넘으면 질문 수 상한을 다시 봅니다(ADR 2026-09-28)."""
         self._unindexed = self._meter.create_counter("heymoa.live_context.shortlist_unindexed")
         """색인이 아직 모르는 후보 수입니다. 검색 축 없이 식별자 축으로만 순위에 선 것입니다.
 
@@ -87,9 +81,7 @@ class LiveDispatchObserver:
                 "실시간 dispatch 결과: note_id=%s run_key=%s from_sequence=%s "
                 "to_sequence=%s gate=%s attempt_status=%s lane_status=%s note_deleted=%s "
                 "lock_missed=%s delivery=%s error_type=%s unit_record_error_type=%s "
-                "cycle_record_error_type=%s index_error_type=%s relation_error_type=%s "
-                "relation_judged=%s relation_failed=%s relation_deferred=%s "
-                "relation_questions=%s relation_truncated=%s judge_error_type=%s "
+                "cycle_record_error_type=%s index_error_type=%s judge_error_type=%s "
                 "screened_answers=%s screened_judge=%s judge_truncated=%s batch_wait_ms=%s "
                 "segments_fetch_ms=%s snapshot_ms=%s model_ms=%s judge_ms=%s "
                 "payload_prepare_ms=%s apply_ms=%s unit_record_ms=%s index_ms=%s recovery_ms=%s "
@@ -109,8 +101,6 @@ class LiveDispatchObserver:
                 _observed(note.unit_record_error_type) or "none",
                 _observed(note.cycle_record_error_type) or "none",
                 _observed(note.index_error_type) or "none",
-                _observed(note.relation_error_type) or "none",
-                *_relation_fields(note.relations),
                 _observed(note.judge_error_type) or "none",
                 note.screened_answers,
                 note.screened_judge,
@@ -132,7 +122,6 @@ class LiveDispatchObserver:
             )
             self._observe_shortlist(note.shortlist)
             self._observe_screening(note)
-            self._observe_relations(note.relations)
             self._notes.add(1, _note_attributes(note, error_type))
             for stage, value in note.timings.observed():
                 self._stage_duration.record(
@@ -151,24 +140,6 @@ class LiveDispatchObserver:
             self._screened.add(note.screened_judge, {"reason": "judge"})
         if note.judge_truncated:
             self._judge_truncated.add(note.judge_truncated)
-
-    def _observe_relations(self, relations: RelationCounts | None) -> None:
-        """도착은 답함·실패·넘김으로, 물음은 물음·잘림으로 셉니다. 실패는 관계 없음으로 닫힌 것입니다."""
-        if relations is None:
-            return
-        for count, outcome in (
-            (relations.judged - relations.failed, "answered"),
-            (relations.failed, "failed"),
-            (relations.deferred, "deferred"),
-        ):
-            if count:
-                self._relation_arrivals.add(count, {"outcome": outcome})
-        for count, outcome in (
-            (relations.questions, "asked"),
-            (relations.truncated_questions, "truncated"),
-        ):
-            if count:
-                self._relation_questions.add(count, {"outcome": outcome})
 
     def _level(self, note: DispatchNoteReport) -> int:
         """**레벨이 곧 소음 예산입니다.** 1초 루프라 전부 올리면 아무것도 안 올린 것과 같습니다.
@@ -264,25 +235,11 @@ def _idle(note: DispatchNoteReport) -> bool:
         and note.unit_record_error_type is None
         and note.cycle_record_error_type is None
         and note.index_error_type is None
-        and note.relation_error_type is None
-        and note.relations is None
         and note.judge_error_type is None
         and note.screened_answers == 0
         and note.screened_judge == 0
         and note.judge_truncated == 0
         and note.shortlist is None
-    )
-
-
-def _relation_fields(relations: RelationCounts | None) -> tuple[int | str, ...]:
-    if relations is None:
-        return ("none",) * 5
-    return (
-        relations.judged,
-        relations.failed,
-        relations.deferred,
-        relations.questions,
-        relations.truncated_questions,
     )
 
 
@@ -300,7 +257,6 @@ def _note_attributes(note: DispatchNoteReport, error_type: str | None) -> dict[s
         "unit_record_error_type": _observed(note.unit_record_error_type) or "none",
         "cycle_record_error_type": _observed(note.cycle_record_error_type) or "none",
         "index_error_type": _observed(note.index_error_type) or "none",
-        "relation_error_type": _observed(note.relation_error_type) or "none",
         "judge_error_type": _observed(note.judge_error_type) or "none",
     }
 

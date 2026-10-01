@@ -7,12 +7,13 @@ from benchmarks.datasets.loading import TranscriptSession
 from benchmarks.experiment.definition import Workflow
 from benchmarks.experiment.recording import Row
 from benchmarks.experiment.workflows.live import classify_session
-from benchmarks.experiment.workflows.meeting import region_row
+from benchmarks.experiment.workflows.meeting import agenda_value, region_row
 from benchmarks.experiment.workflows.port import CaseSet, RunContext
 from benchmarks.live.ledger import ProposalLedger
 from benchmarks.meeting.cases import MeetingCase, meeting_input_from_session
 from benchmarks.meeting.run import analyze_meeting
 from benchmarks.server.responses import note_id_of
+from heymoa.application.dto.meeting_analysis.agenda import AgendaSummary
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 
@@ -44,12 +45,15 @@ class SummaryLossAdapter:
                         head.to_meeting_proposal() for head in ledger.proposals(note_id)
                     )
                     case = MeetingCase(meeting_input_from_session(session, proposals), None)
+                    agendas: list[AgendaSummary] = []
                     outcomes = await analyze_meeting(
                         case,
                         frozenset({AnalysisRegion.RELATIONS, AnalysisRegion.SUMMARY}),
                         policies=run.policies,
                         models=run.models,
                         prompts=prompts,
+                        meeting=run.settings.meeting,
+                        report=lambda _run_id, summary: agendas.append(summary),  # noqa: B023 — 같은 회의 안에서만 불립니다.
                     )
                 except Exception as error:  # noqa: BLE001 — 한 회의의 실패를 다음 회의와 격리합니다.
                     yield (
@@ -61,4 +65,5 @@ class SummaryLossAdapter:
                         }
                     )
                     continue
-                yield base | live | region_row(outcomes)
+                row = base | live | region_row(outcomes)
+                yield row | {"agenda": agenda_value(agendas[-1])} if agendas else row

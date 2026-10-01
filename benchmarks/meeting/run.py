@@ -1,4 +1,4 @@
-"""회의 하나를 제품의 영역 생성(`MeetingGeneration`)으로 돌립니다.
+"""회의 하나를 제품의 영역 생성(`MeetingGeneration` 과 그것을 엮는 회의 그래프)으로 돌립니다.
 
 **제품 use case 를 그대로 부릅니다.** 관계 → 담당·기한 → 프로젝트 대비 → 평가 → 클러스터 → 요약의 순서와
 선별은 제품이 갖고, 정책 값을 꽂는 조립도 제품 container 와 같은 `MeetingGeneration.from_policy` 입니다. 바깥과 닿는
@@ -7,9 +7,16 @@
 
 요약 복구(나눈 단락 합치기·다시 생성)도 제품처럼 돕니다. 첫 출력의 합격률은 조건의 덮어쓰기
 `meeting_analysis.summary_limits.max_regenerations: 0`·`…merge_rejected_splits: false` 로 끄고 잽니다.
+
+요약을 안건 경계·안건별 해석으로 만드는 경로는 설정의 `meeting` 절이 켭니다. 제품 container 의 스위치와 같은
+조립이고, 도입 후보 거르기 같은 그 경로의 정책 값은 조건의 덮어쓰기(`meeting_analysis.agenda_summary.…`)로 바꿉니다.
 """
 
+from collections.abc import Callable
+
 from benchmarks.meeting.cases import MeetingCase
+from benchmarks.settings import MeetingSettings
+from heymoa.application.dto.meeting_analysis.agenda import AgendaSummary
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
 from heymoa.application.dto.meeting_analysis.project_relation import ProjectRelationInput
@@ -22,15 +29,21 @@ from heymoa.application.dto.meeting_analysis.result import (
 from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
-from heymoa.application.services.meeting_generation import MeetingGeneration
+from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGeneration
+from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.infrastructure.agent.analysis.agenda_graph import LangGraphAgendaSummarizer
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
+from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import Policies
 
-__all__ = ["RegionOutcome", "analyze_meeting"]
+__all__ = ["AgendaReport", "RegionOutcome", "analyze_meeting"]
 
 type RegionOutcome = RegionSuccess[RegionResult] | RegionFailure
+
+type AgendaReport = Callable[[Tsid, AgendaSummary], None]
+"""안건 요약의 단계별 대체 사유를 받습니다. 대체 결과도 영역으로는 성공이라 여기서만 보입니다."""
 
 _RUN_ID = Tsid(9)
 """모델 요청 본문에 실리지 않는 값이라 고정합니다. 케이스끼리 같아도 카세트 키가 갈리지 않습니다."""
@@ -55,18 +68,31 @@ async def analyze_meeting(
     policies: Policies,
     models: ModelRegistry,
     prompts: PromptSource,
+    meeting: MeetingSettings,
+    report: AgendaReport = lambda _run_id, _summary: None,
 ) -> tuple[tuple[AnalysisRegion, RegionOutcome], ...]:
-    """요청한 영역을 제품 순서로 한 번씩 돌립니다. 영역 실패는 예외가 아니라 결과로 돌아옵니다.
+    """요청한 영역을 제품처럼 함께 돌려 영역 순서로 한 번씩 받습니다. 영역 실패는 예외가 아니라 결과로 돌아옵니다.
 
     Args:
         regions: 요약을 요청하면 관계도 같이 요청해야 합니다. 제품 접수 규칙과 같습니다.
     """
     policy = policies.meeting_analysis
-    generation = MeetingGeneration.from_policy(
-        _AlwaysReady(),
-        LangChainMeetingGenerator(policy, models, prompts),
-        policy,
-        projects=_NoProjectTargets(),
+    generator = LangChainMeetingGenerator(
+        policy, models, prompts, decision=policies.live.judge.criteria[ProposalKind.DECISION]
+    )
+    agendas = (
+        AgendaRoute(
+            LangGraphAgendaSummarizer(generator, policy.agenda_summary),
+            meeting.summary_relations,
+            report,
+        )
+        if meeting.agenda_summary
+        else None
+    )
+    generation = LangGraphMeetingGeneration(
+        MeetingGeneration.from_policy(
+            _AlwaysReady(), generator, policy, projects=_NoProjectTargets(), agendas=agendas
+        )
     )
     job = MeetingAnalysisJob(
         request_id=_RUN_ID,

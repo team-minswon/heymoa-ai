@@ -1,18 +1,21 @@
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import httpx
 
-from heymoa.infrastructure.container.lanes import build_analysis_running, build_project_analysis
+from heymoa.application.policies.callback import TrustedOrigins
+from heymoa.infrastructure.container.lanes import build_project_analysis
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
-from tests.doubles.app import app_with, settled
+from heymoa.presentation.schemas.project_analysis import project_analysis_request
 from tests.doubles.assembly import _FixedRegistry
 from tests.integration import test_project_analysis_runs as storage
 from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import Model
 
 factory = storage.factory
+REQUESTED_AT = datetime(2026, 10, 1, 10, tzinfo=UTC)
 EXCHANGE = Path(__file__).parents[1] / "fixtures/project_analysis/summary_exchange"
 
 
@@ -44,6 +47,7 @@ async def test_서버_원본_요청으로_수신된_요약_형식과_재전달�
         return httpx.Response(204)
 
     policies = load_policies()
+    origins = TrustedOrigins.of(("http://localhost:8080",), "internal-token")
     async with httpx.AsyncClient(transport=httpx.MockTransport(receive)) as remote:
         service = build_project_analysis(
             policies,
@@ -52,30 +56,10 @@ async def test_서버_원본_요청으로_수신된_요약_형식과_재전달�
             _FixedRegistry(model),
             StaticPrompts(policies.prompt_fallbacks),
             list,
-            build_analysis_running(policies.database),
         )
-        app = app_with(project_analysis=service, origins=("http://localhost:8080",))
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://ai", event_hooks=settled(app)
-        ) as client:
-            responses = [
-                await client.post(
-                    "/internal/v1/project-analyses",
-                    content=original,
-                    headers={"Content-Type": "application/json"},
-                )
-                for _ in range(2)
-            ]
-    assert ([item.status_code for item in responses], len(callbacks), model.calls) == (
-        [202, 200],
-        2,
-        1,
-    )
+        parsed = project_analysis_request(request, origins)
+        delivered = [await service.execute_queued(parsed, REQUESTED_AT) for _ in range(2)]
+    assert (delivered, len(callbacks), model.calls) == ([True, True], 2, 1)
     actual = json.loads(callbacks[0])
     expected.update(runId=actual["runId"], resultVersion=actual["resultVersion"])
     assert (actual, callbacks[0] == callbacks[1]) == (expected, True)
-    assert (
-        responses[0].json()["runId"],
-        responses[1].json()["runId"],
-        responses[1].json()["resultVersion"],
-    ) == (actual["runId"], actual["runId"], actual["resultVersion"])

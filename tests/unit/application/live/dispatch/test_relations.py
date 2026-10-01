@@ -1,25 +1,50 @@
-"""관계 단계가 cycle 안에서 어떻게 끝나는가. 판정 장애가 적용된 cycle 을 흔들지 않는가."""
+"""관계 흐름이 분류 cycle 과 따로 도는가. cycle 이 판정을 기다리지 않고, 판정 장애가 cycle 을 흔들지 않는가."""
 
 # ruff: noqa: F403, F405, I001
 from tests.unit.application.live.dispatch.data import *
 from tests.unit.application.live.dispatch.fakes import *
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 
 import anyio
 
-from dataclasses import replace
-
 from heymoa.application.dto.live import Proposal
 from heymoa.application.dto.relations import RelationQuery
+from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.relations import RelationJudge, RelationJudgeError
-from heymoa.application.services.relations.stage import RelationCounts, RelationStage
+from heymoa.application.services.relations.flow import LiveRelationService
+from heymoa.application.services.relations.stage import RelationStage
+from heymoa.application.dto.live.change import Change
+from heymoa.domain.value_objects.change import Operation
 from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.domain.value_objects.relation_lifecycle import RelationEvent
+from heymoa.domain.value_objects.relation_lifecycle import (
+    Actor,
+    RelationEdge,
+    RelationEvent,
+    RelationEventType,
+    RelationStatus,
+    fold_relation_events,
+)
+from heymoa.infrastructure.agent.live.relations.graph import LangGraphRelationFlow
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.live_progress import FakeLiveProgressRepository
 from tests.doubles.relations import FakeRelationLedger
 from tests.doubles.ports import SnapshotShortlistIndex
+import anyio.lowlevel
+
+
+class _GatedJudge(RelationJudge):
+    """풀어 주기 전까지 답하지 않습니다. 물은 횟수를 셉니다."""
+
+    def __init__(self) -> None:
+        self.release = anyio.Event()
+        self.asked = 0
+
+    async def judge_relations(self, query: RelationQuery) -> Mapping[str, Sequence[int]]:
+        self.asked += 1
+        await self.release.wait()
+        return {}
 
 
 class _BrokenJudge(RelationJudge):
@@ -31,121 +56,102 @@ def _proposal(number: int, kind: ProposalKind) -> Proposal:
     return Proposal(Tsid(number), 1, kind, f"명제 {number}", False, 1, 1)
 
 
-async def test_관계_판정에_실패한_도착_수를_note_보고에_싣습니다() -> None:
-    snapshot = replace(
+def _with_arrivals() -> LiveSnapshot:
+    return replace(
         _snapshot(),
         proposals=(_proposal(1, ProposalKind.DECISION), _proposal(2, ProposalKind.ACTION_ITEM)),
     )
-    repository = FakeLiveProgressRepository()
+
+
+def _relations(
+    repository: FakeLiveProgressRepository,
+    judge: RelationJudge,
+    runs: LiveRuns,
+    ledger: FakeRelationLedger | None = None,
+) -> LiveRelationService:
     stage = RelationStage(
-        FakeRelationLedger(),
+        ledger or FakeRelationLedger(),
         repository,
-        _BrokenJudge(),
+        judge,
         load_policies().relations,
         SnapshotShortlistIndex(),
         load_policies().live.retrieval,
     )
-    runs = _ScriptedRuns(snapshots=[snapshot], applies=[ApplyResult(ApplyStatus.APPLIED)])
-
-    report = await _service(runs=runs, repository=repository, relations=stage).tick()
-
-    assert report.notes[0].relations == RelationCounts(judged=1, failed=1, questions=1)
+    flow = LangGraphRelationFlow(stage, judge_seconds=5, ledger_seconds=5, max_concurrency=2)
+    return LiveRelationService(flow, runs, repository, notes_per_tick=8)
 
 
-class _CountingJudged(FakeLiveProgressRepository):
-    def __init__(self) -> None:
-        super().__init__()
-        self.judged_calls = 0
-
-    async def load_judged_propositions(self, note_id: Tsid) -> frozenset[str]:
-        self.judged_calls += 1
-        return await super().load_judged_propositions(note_id)
+def _applying() -> _ScriptedRuns:
+    return _ScriptedRuns(snapshots=[_with_arrivals()], applies=[ApplyResult(ApplyStatus.APPLIED)])
 
 
-def _judged_cycle(repository: FakeLiveProgressRepository) -> LiveDispatchService:
-    snapshot = replace(
-        _snapshot(),
-        proposals=(_proposal(1, ProposalKind.DECISION), _proposal(2, ProposalKind.ACTION_ITEM)),
+async def _until(condition: Callable[[], bool]) -> None:
+    with anyio.fail_after(2):
+        while not condition():
+            await anyio.lowlevel.checkpoint()
+
+
+async def test_분류_시도는_관계_판정을_기다리지_않고_닫힙니다() -> None:
+    repository, judge, runs = FakeLiveProgressRepository(), _GatedJudge(), _applying()
+    relations = _relations(repository, judge, runs)
+
+    async with relations.serving():
+        with anyio.fail_after(2):
+            report = await _service(runs=runs, repository=repository, relations=relations).tick()
+        judge.release.set()
+
+    assert report.notes[0].attempt_status is AttemptStatus.PROCESSED
+
+
+async def test_같은_회의의_흐름이_돌고_있으면_겹쳐_돌리지_않고_합쳐_둡니다() -> None:
+    """겹쳐 띄우면 같은 도착을 두 번 묻습니다. 합쳐 둔 신호의 재실행은 이미 물은 도착을 다시 묻지 않습니다."""
+    judge = _GatedJudge()
+    relations = _relations(FakeLiveProgressRepository(), judge, _ScriptedRuns())
+
+    async with relations.serving():
+        await relations.start_relations(_with_arrivals(), ())
+        await _until(lambda: judge.asked == 1)
+        await relations.start_relations(_with_arrivals(), ())
+        judge.release.set()
+
+    assert (judge.asked, (await relations.tick()).coalesced) == (1, 1)
+
+
+async def test_도는_동안_온_닫힘은_다음_실행에서_끝점_반응을_냅니다() -> None:
+    decision, action = _with_arrivals().proposals
+    # 출발을 결정에 두어 이력이 가로막지 않게 합니다. 실행 항목의 도착이 판정을 붙잡습니다.
+    edge = RelationEdge(decision.id.to_string(), action.id.to_string(), "IMPLEMENTS")
+    ledger = FakeRelationLedger(
+        [RelationEvent(RelationEventType.ASSERTED, edge, Actor.AI, 1, 1, "u0")]
     )
-    stage = RelationStage(
-        FakeRelationLedger(),
-        repository,
-        _BrokenJudge(),
-        load_policies().relations,
-        SnapshotShortlistIndex(),
-        load_policies().live.retrieval,
-    )
-    runs = _ScriptedRuns(snapshots=[snapshot], applies=[ApplyResult(ApplyStatus.APPLIED)])
-    return _service(runs=runs, repository=repository, relations=stage)
+    judge = _GatedJudge()
+    relations = _relations(FakeLiveProgressRepository(), judge, _ScriptedRuns(), ledger)
+    retract = Change(1, Operation.RETRACT, decision, None, None, ())
+
+    async with relations.serving():
+        await relations.start_relations(_with_arrivals(), ())
+        await _until(lambda: judge.asked == 1)
+        await relations.start_relations(_with_arrivals(), (retract,))
+        judge.release.set()
+
+    assert fold_relation_events(ledger.events)[edge].status is RelationStatus.INVALID
 
 
-async def test_판정받은_명제는_진행_상태에서_읽고_따로_조회하지_않습니다() -> None:
-    """잠근 뒤 읽은 진행 행에 이미 있습니다. 같은 행을 cycle 마다 한 번 더 읽던 자리입니다."""
-    repository = _CountingJudged()
+async def test_신호가_없어도_폴링이_판정_안_받은_명제를_잇습니다() -> None:
+    repository = FakeLiveProgressRepository({NOTE: LiveProgress(NOTE, 1, None)})
+    repository.indexed_open[NOTE] = {Tsid(1).to_string(), Tsid(2).to_string()}
+    runs = _ScriptedRuns(snapshots=[_with_arrivals()])
 
-    await _judged_cycle(repository).tick()
+    await _relations(repository, _BrokenJudge(), runs).tick()
 
-    assert repository.judged_calls == 0
-
-
-async def test_진행_상태에_판정받았다고_남은_명제는_다시_묻지_않습니다() -> None:
-    repository = FakeLiveProgressRepository({NOTE: LiveProgress(NOTE, 0, None)})
-    repository.relation_judged[NOTE] = {Tsid(1).to_string(), Tsid(2).to_string()}
-
-    report = await _judged_cycle(repository).tick()
-
-    assert report.notes[0].relations is None
+    assert repository.relation_judged[NOTE] == {Tsid(1).to_string(), Tsid(2).to_string()}
 
 
-class _HangingLedger(FakeRelationLedger):
-    """관계 이력 서버가 답하지 않습니다."""
+async def test_관계_판정이_실패해도_분류_시도는_처리로_닫힙니다() -> None:
+    repository, runs = FakeLiveProgressRepository(), _applying()
+    relations = _relations(repository, _BrokenJudge(), runs)
 
-    async def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
-        await anyio.sleep_forever()
-        raise AssertionError
+    async with relations.serving():
+        report = await _service(runs=runs, repository=repository, relations=relations).tick()
 
-
-async def test_관계_단계는_답하지_않는_이력_서버를_끝없이_기다리지_않습니다() -> None:
-    """관계 단계는 취소를 막고 돕니다. 상한이 없으면 종료가 끝없이 기다리고 임대가 먼저 끝납니다."""
-    lane = LANE.model_copy(
-        update={"relation_timeout_seconds": 0.01, "relation_ledger_seconds": 0.01}
-    )
-    stage = RelationStage(
-        _HangingLedger(),
-        FakeLiveProgressRepository(),
-        _BrokenJudge(),
-        load_policies().relations,
-        SnapshotShortlistIndex(),
-        load_policies().live.retrieval,
-    )
-    snapshot = replace(
-        _snapshot(),
-        proposals=(_proposal(1, ProposalKind.DECISION), _proposal(2, ProposalKind.ACTION_ITEM)),
-    )
-    runs = _ScriptedRuns(snapshots=[snapshot], applies=[ApplyResult(ApplyStatus.APPLIED)])
-
-    with anyio.fail_after(5):
-        report = await _service(runs=runs, relations=stage, lane=lane).tick()
-
-    assert report.notes[0].relation_error_type == "TimeoutError"
-
-
-class _WatchingClose(FakeLiveProgressRepository):
-    """관계 판정을 기록할 때 이 cycle 의 시도가 아직 열려 있었나를 남깁니다."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.open_while_judging: list[bool] = []
-
-    async def record_judged_propositions(self, note_id: Tsid, propositions: Sequence[str]) -> None:
-        self.open_while_judging.append(self.open_attempt(note_id) is not None)
-        await super().record_judged_propositions(note_id, propositions)
-
-
-async def test_시도는_관계_단계까지_마친_뒤에_닫습니다() -> None:
-    """먼저 닫으면 다른 태스크가 다음 시도를 열어 같은 회의의 관계를 겹쳐 묻습니다."""
-    repository = _WatchingClose()
-
-    await _judged_cycle(repository).tick()
-
-    assert repository.open_while_judging == [True]
+    assert report.notes[0].attempt_status is AttemptStatus.PROCESSED

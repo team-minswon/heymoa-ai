@@ -7,7 +7,7 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.relations import RelationRule
 from heymoa.domain.value_objects.proposal import ProposalKind
 
-__all__ = ["RelationQuery", "RelationQuestion"]
+__all__ = ["RelationCounts", "RelationQuery", "RelationQuestion"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,3 +37,21 @@ class RelationQuery:
         candidates = {item for question in self.questions for item in question.candidates}
         if missing := candidates - set(self.contents):
             raise ValueError(f"본문이 없는 후보가 있습니다: {sorted(missing)}")
+
+
+@dataclass(frozen=True, slots=True)
+class RelationCounts:
+    """관계 흐름 한 번이 한 일의 수입니다. 관측 어댑터가 그립니다."""
+
+    judged: int = 0
+    """판정을 부른 새 명제 수입니다. 물을 후보가 없거나 이미 물어본 명제는 세지 않습니다."""
+    failed: int = 0
+    """판정자가 답하지 못해 관계 없음으로 닫은 도착 수입니다. `judged`에 들어 있습니다."""
+    deferred: int = 0
+    """도착 상한(`max_arrivals`)에 밀려 다음 흐름으로 넘긴 도착 수입니다."""
+    questions: int = 0
+    """판정자에게 물은 관계 × 후보 수입니다."""
+    truncated_questions: int = 0
+    """질문 하나의 후보 상한에 잘려 묻지 못한 관계 × 후보 수입니다."""
+    failure_types: tuple[str, ...] = ()
+    """관계 없음으로 닫은 도착마다 판정자가 실패한 예외 유형입니다. 상한을 넘으면 `TimeoutError` 입니다."""

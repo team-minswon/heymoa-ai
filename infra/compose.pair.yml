@@ -151,6 +151,9 @@ services:
       # 회의 하나의 응답이면 그 lane 만 BLOCKED_CONTRACT 로 서고, 회의 목록 응답이면
       # 그 tick 이 통째로 멈춰 어느 lane 도 안 바뀝니다.
       LIVE_CONTEXT_ENABLED: "true"
+      # 회의 Summary 를 안건 경로로 만들어 짝을 돌릴 때 켭니다. 기본은 운영과 같은 꺼짐입니다.
+      MEETING_AGENDA_SUMMARY_ENABLED: "${MEETING_AGENDA_SUMMARY_ENABLED:-false}"
+      MEETING_SUMMARY_RELATIONS_ENABLED: "${MEETING_SUMMARY_RELATIONS_ENABLED:-false}"
       # **정책은 환경변수가 아니라 manifest 로 밉니다.** 배치 문턱과 동시 실행 상한이
       # 정책으로 옮겨 가서(APP-518), 이 통로가 없으면 짝이 그 값을 못 바꿉니다.
       POLICY_MANIFEST_PATH: /app/src/heymoa/infrastructure/policies/pair.yml
@@ -163,6 +166,9 @@ services:
       # 지운 노트 메시지(APP-711)도 같은 엔드포인트의 heymoa-ai 큐에서 받습니다.
       SQS_CONSUMER_ENABLED: "true"
       ANALYSIS_QUEUE_NAME: heymoa-meeting-analysis
+      # 프로젝트 분석(개념 요약) 요청도 큐로 받습니다(APP-786).
+      PROJECT_CONSUMER_ENABLED: "true"
+      PROJECT_QUEUE_NAME: heymoa-project-analysis
       AWS_ENDPOINT_URL_SQS: http://ministack:4566
       AWS_ACCESS_KEY_ID: pair
       AWS_SECRET_ACCESS_KEY: pair

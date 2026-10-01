@@ -14,6 +14,7 @@ from benchmarks.cassette.store import FileCassette, Mode
 from benchmarks.cassette.transport import build_cassette_transport
 from benchmarks.meeting.cases import load_cases
 from benchmarks.meeting.run import analyze_meeting
+from benchmarks.settings import DEFAULT_SETTINGS, MeetingSettings, load_settings
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, RegionFailure
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
@@ -26,6 +27,7 @@ CASE = load_cases(DATASETS / "samples" / "synthetic-meeting-proposal-cases-22")[
 POLICIES = load_policies()
 PROMPTS = StaticPrompts(POLICIES.prompt_fallbacks)
 ALL = frozenset(AnalysisRegion)
+MEETING = load_settings(DEFAULT_SETTINGS).meeting
 
 
 def _models(transport: httpx.AsyncBaseTransport) -> CassetteRegistry:
@@ -45,15 +47,31 @@ def _cassette_models(
     return _models(build_cassette_transport(mode, cassette, gateway, meter=meter))
 
 
-async def test_영역_셋을_운영_순서로_부른다() -> None:
+async def test_영역_셋의_호출을_한_번씩_부른다() -> None:
+    """평가는 관계와 함께 돌아 호출 순서는 매번 다릅니다."""
     gateway = MeetingGateway()
-    await analyze_meeting(CASE, ALL, policies=POLICIES, models=_models(gateway), prompts=PROMPTS)
-    assert gateway.formats == [
-        "RelationOutput",
+    await analyze_meeting(
+        CASE, ALL, policies=POLICIES, models=_models(gateway), prompts=PROMPTS, meeting=MEETING
+    )
+    assert sorted(gateway.formats) == [
         "AssignmentOutput",
         "EvaluationOutput",
+        "RelationOutput",
         "SummaryOutput",
     ]
+
+
+async def test_안건_요약을_켜면_요약을_한_번에_만들지_않고_안건마다_해석한다() -> None:
+    gateway = MeetingGateway()
+    await analyze_meeting(
+        CASE,
+        frozenset({AnalysisRegion.RELATIONS, AnalysisRegion.SUMMARY}),
+        policies=POLICIES,
+        models=_models(gateway),
+        prompts=PROMPTS,
+        meeting=MeetingSettings(agenda_summary=True, summary_relations=False),
+    )
+    assert {"SummaryOutput", "ReadingOutput"} & set(gateway.formats) == {"ReadingOutput"}
 
 
 async def test_요청한_영역만_결과로_낸다() -> None:
@@ -63,6 +81,7 @@ async def test_요청한_영역만_결과로_낸다() -> None:
         policies=POLICIES,
         models=_models(MeetingGateway()),
         prompts=PROMPTS,
+        meeting=MEETING,
     )
     assert [region for region, _ in outcomes] == [AnalysisRegion.EVALUATION]
 
@@ -70,19 +89,27 @@ async def test_요청한_영역만_결과로_낸다() -> None:
 async def test_재생은_게이트웨이로_안_나간다(tmp_path: Path) -> None:
     cassette = FileCassette(tmp_path)
     recorded = _cassette_models(Mode.RECORD, cassette, MeetingGateway())
-    await analyze_meeting(CASE, ALL, policies=POLICIES, models=recorded, prompts=PROMPTS)
+    await analyze_meeting(
+        CASE, ALL, policies=POLICIES, models=recorded, prompts=PROMPTS, meeting=MEETING
+    )
     gateway = MeetingGateway()
     replayed = _cassette_models(Mode.REPLAY, cassette, gateway)
-    await analyze_meeting(CASE, ALL, policies=POLICIES, models=replayed, prompts=PROMPTS)
+    await analyze_meeting(
+        CASE, ALL, policies=POLICIES, models=replayed, prompts=PROMPTS, meeting=MEETING
+    )
     assert gateway.formats == []
 
 
 async def test_재생은_녹음과_같은_영역_결과를_낸다(tmp_path: Path) -> None:
     cassette = FileCassette(tmp_path)
     recorded = _cassette_models(Mode.RECORD, cassette, MeetingGateway())
-    first = await analyze_meeting(CASE, ALL, policies=POLICIES, models=recorded, prompts=PROMPTS)
+    first = await analyze_meeting(
+        CASE, ALL, policies=POLICIES, models=recorded, prompts=PROMPTS, meeting=MEETING
+    )
     replayed = _cassette_models(Mode.REPLAY, cassette, None)
-    second = await analyze_meeting(CASE, ALL, policies=POLICIES, models=replayed, prompts=PROMPTS)
+    second = await analyze_meeting(
+        CASE, ALL, policies=POLICIES, models=replayed, prompts=PROMPTS, meeting=MEETING
+    )
     assert [(region, _result_of(outcome)) for region, outcome in second] == [
         (region, _result_of(outcome)) for region, outcome in first
     ]
@@ -96,6 +123,7 @@ async def test_녹음이_없으면_재생한_영역이_실패로_남는다(tmp_p
         policies=POLICIES,
         models=replayed,
         prompts=PROMPTS,
+        meeting=MEETING,
     )
     assert isinstance(outcomes[0][1], RegionFailure)
 

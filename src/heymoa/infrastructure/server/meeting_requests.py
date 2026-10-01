@@ -8,7 +8,7 @@ from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequest
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.meeting_analysis import MeetingAnalysisRequests
 
-__all__ = ["HttpMeetingAnalysisRequests"]
+__all__ = ["HttpMeetingAnalysisRequests", "error_code"]
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +29,7 @@ class HttpMeetingAnalysisRequests(MeetingAnalysisRequests):
     async def fetch(self, request_id: Tsid) -> MeetingAnalysisRequest | None:
         response = await self._client.get(f"/internal/v1/meeting-analyses/{request_id.to_string()}")
         if response.status_code == httpx.codes.NOT_FOUND:
-            code = _error_code(response)
+            code = error_code(response)
             if code == REQUEST_GONE:
                 return None
             # 롤링 배포 중 옛 server 태스크는 이 경로가 없어 일반 404 를 줍니다. 버리면 요청이 사라집니다.
@@ -42,7 +42,7 @@ class HttpMeetingAnalysisRequests(MeetingAnalysisRequests):
         return self._parse(response.json())
 
 
-def _error_code(response: httpx.Response) -> str | None:
+def error_code(response: httpx.Response) -> str | None:
     """본문은 로그에 싣지 않습니다. 코드만 꺼냅니다."""
     try:
         error = response.json().get("error")

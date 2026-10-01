@@ -1,4 +1,6 @@
+import re
 from dataclasses import dataclass, replace
+from enum import StrEnum
 
 from heymoa.application.dto.meeting_analysis.input import (
     MeetingInput,
@@ -7,6 +9,9 @@ from heymoa.application.dto.meeting_analysis.input import (
 )
 from heymoa.application.dto.meeting_analysis.result import (
     ContextAddition,
+    EvaluationAxis,
+    EvaluationDrafts,
+    EvaluationObservation,
     EvaluationResult,
     MeetingRelation,
     RelationDrafts,
@@ -17,18 +22,29 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind
 
+_LEADING_LABEL = re.compile(r"\s*\[?([A-Za-z]\d+)\b")
+"""모델이 라벨 뒤에 종류 이름이나 설명을 붙여 써도(`D1(결정): …`) 앞의 라벨만 읽습니다."""
+
 __all__ = [
     "KIND_PREFIXES",
+    "REJECTED_BY_SCHEMA",
+    "DroppedObservation",
     "DroppedRelation",
+    "EvaluationRejectedError",
+    "EvaluationScreening",
+    "ObservationDrop",
     "RelationScreening",
     "label_of",
     "proposal_tables",
     "resolve_citations",
     "resolve_label",
     "resolve_slot",
+    "screen_evaluation",
     "screen_relations",
-    "validate_evaluation",
 ]
+
+REJECTED_BY_SCHEMA = "출력 스키마를 어긴 항목입니다"
+"""어댑터가 항목 하나씩 읽다 버린 것의 사유입니다. 세 선별이 같은 문장으로 셉니다."""
 
 KIND_PREFIXES: dict[ProposalKind, str] = {
     ProposalKind.AGENDA: "A",
@@ -70,6 +86,8 @@ def resolve_label(inputs: MeetingInput, label: str) -> ProposalReference:
     Raises:
         ValueError: 종류 글자가 없거나 그 표에 없는 번호일 때.
     """
+    if found_label := _LEADING_LABEL.match(label):
+        label = found_label.group(1)
     kind = _KIND_BY_PREFIX.get(label[:1].upper()) if label else None
     if kind is None:
         raise ValueError("명제 라벨은 종류 글자로 시작해야 합니다")
@@ -125,7 +143,7 @@ def screen_relations(inputs: MeetingInput, drafts: RelationDrafts) -> RelationSc
         tuple[ProposalReference, ProposalReference, MeetingRelationKind], MeetingRelation
     ] = {}
     merged = 0
-    dropped: list[DroppedRelation] = []
+    dropped = [DroppedRelation(kind, REJECTED_BY_SCHEMA) for kind in drafts.rejected]
     for draft in drafts.relations:
         try:
             relation = MeetingRelation(
@@ -185,16 +203,76 @@ def _merge(first: MeetingRelation, second: MeetingRelation) -> MeetingRelation:
     return replace(first, judgment=judgment, citations=citations)
 
 
-def validate_evaluation(inputs: MeetingInput, result: EvaluationResult) -> EvaluationResult:
-    for observation in result.observations:
-        _require_references(inputs, observation.proposals, observation.citations)
-    return result
+class ObservationDrop(StrEnum):
+    """평가 관찰을 버린 갈래입니다. 지표가 이것으로 셉니다. 사유 문장은 모델이 지은 라벨을 담을 수 있습니다."""
+
+    SCHEMA = "schema"
+    """출력 스키마를 어겼습니다."""
+    REFERENCE = "reference"
+    """명제 라벨이나 근거 번호가 입력에 없습니다."""
+    CONTENT = "content"
+    """관찰·제안이 비었거나 근거가 없습니다."""
 
 
-def _require_references(
-    inputs: MeetingInput, references: tuple[ProposalReference, ...], citations: tuple[Tsid, ...]
-) -> None:
-    if not set(references) <= {item.reference for item in inputs.proposals}:
-        raise ValueError("결과 명제 참조·revision이 입력에 없습니다")
-    if not set(citations) <= {item.id for item in inputs.utterances}:
-        raise ValueError("결과 전사 근거가 입력에 없습니다")
+@dataclass(frozen=True, slots=True)
+class DroppedObservation:
+    """모델이 낸 평가 관찰 중 되돌리지 못하거나 규칙에 맞지 않아 버린 하나입니다."""
+
+    axis: EvaluationAxis | None
+    """스키마를 어겨 축을 읽지 못했으면 `None` 입니다."""
+    code: ObservationDrop
+    reason: str
+
+
+class EvaluationRejectedError(ValueError):
+    """남은 관찰로 평가 결과가 서지 않았습니다. 버린 관찰을 실어 영역이 실패해도 관측에 남게 합니다."""
+
+    def __init__(self, message: str, dropped: tuple[DroppedObservation, ...]) -> None:
+        super().__init__(message)
+        self.dropped = dropped
+
+
+@dataclass(frozen=True, slots=True)
+class EvaluationScreening:
+    result: EvaluationResult
+    dropped: tuple[DroppedObservation, ...]
+
+
+def screen_evaluation(inputs: MeetingInput, drafts: EvaluationDrafts) -> EvaluationScreening:
+    """라벨·번호 그대로의 관찰을 입력의 참조로 해석하고, 관찰 하나 단위로 받거나 버립니다.
+
+    표 밖 라벨·없는 근거 번호·빈 관찰·근거 없는 관찰은 그 관찰만 버립니다. 관찰을 다 버려 평가 불가
+    사유도 없으면 `EvaluationResult` 가 올리는 오류로 영역이 실패합니다 — 빈 평가를 성공으로 세지 않습니다.
+
+    Raises:
+        EvaluationRejectedError: 남은 관찰과 평가 불가 사유가 평가 결과의 규칙을 어길 때.
+    """
+    dropped = [
+        DroppedObservation(None, ObservationDrop.SCHEMA, REJECTED_BY_SCHEMA)
+        for _ in range(drafts.rejected)
+    ]
+    kept: list[EvaluationObservation] = []
+    for draft in drafts.observations:
+        try:
+            proposals = tuple(resolve_label(inputs, label) for label in draft.proposals)
+            citations = resolve_citations(inputs, draft.citations)
+        except ValueError as error:
+            dropped.append(DroppedObservation(draft.axis, ObservationDrop.REFERENCE, str(error)))
+            continue
+        try:
+            kept.append(
+                EvaluationObservation(
+                    draft.axis, draft.observation, draft.suggestion, proposals, citations
+                )
+            )
+        except ValueError as error:
+            dropped.append(DroppedObservation(draft.axis, ObservationDrop.CONTENT, str(error)))
+    try:
+        result = EvaluationResult(
+            tuple(kept), drafts.scope, drafts.criteria, drafts.unavailable_reason
+        )
+    except ValueError as error:
+        # 걸린 규칙의 위치가 실패 로그에 남도록 원래 자리의 traceback 을 잇습니다.
+        rejected = EvaluationRejectedError(str(error), tuple(dropped))
+        raise rejected.with_traceback(error.__traceback__) from error
+    return EvaluationScreening(result, tuple(dropped))

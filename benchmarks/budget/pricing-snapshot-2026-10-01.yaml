@@ -12,31 +12,14 @@
 as_of: '2026-10-01'
 source_url: https://openrouter.ai/api/v1/models/{slug}/endpoints
 models:
-  # 판정자(2026-10-01). 모든 endpoint 중 가장 비싼 값입니다. 추론 토큰은 출력 단가와 같습니다.
-  google/gemini-3.8-flash:
-    input_per_million: '1.35'
-    cached_input_per_million: '0.135'
-    output_per_million: '6.75'
-    cache_write_per_million: '0.075'
-  # 앵커 주석 두 계열(2026-10-01). 모든 endpoint 중 가장 비싼 값입니다.
-  anthropic/claude-sonnet-5.5:
-    input_per_million: '2.20'
-    cached_input_per_million: '0.22'
-    output_per_million: '11.00'
-    cache_write_per_million: '2.75'
-  openai/gpt-6-sol:
-    input_per_million: '4.00'
-    cached_input_per_million: '0.40'
-    output_per_million: '20.00'
-    cache_write_per_million: '5.00'
-  # gpt-6-luna. 허용 provider(openai·azure) 중 가장 비싼 endpoint 는 `openai/fast` 입니다.
+  # 제품 호출. 정책의 허용 provider(openai·azure) 중 가장 비싼 endpoint 는 `openai/fast` 입니다.
+  # 272,000 토큰을 넘는 프롬프트는 단가가 두 배인 구간이 따로 있고 여기 적지 않았습니다.
   openai/gpt-6-luna:
     input_per_million: '0.20'
     cached_input_per_million: '0.02'
     output_per_million: '1.00'
     cache_write_per_million: '0.25'
-  # 제품 호출. 정책의 허용 provider(openai·azure) 중 가장 비싼 endpoint 는 `openai/fast` 입니다.
-  # 272,000 토큰을 넘는 프롬프트는 단가가 두 배인 구간이 따로 있고 여기 적지 않았습니다.
+  # 이전 제품 모델. 옛 회차를 다시 채점·재생할 때 씁니다.
   openai/gpt-5.6-luna:
     input_per_million: '0.40'
     cached_input_per_million: '0.04'
@@ -62,3 +45,20 @@ models:
     cached_input_per_million: '0.13'
     output_per_million: '10.00'
     cache_write_per_million: '0'
+  # 판정자 후보(2026-10-01, APP-764). 모든 endpoint 중 가장 비싼 값입니다. 추론 토큰은 출력 단가와 같습니다.
+  google/gemini-3.8-flash:
+    input_per_million: '1.35'
+    cached_input_per_million: '0.135'
+    output_per_million: '6.75'
+    cache_write_per_million: '0.075'
+  # 앵커 주석 두 계열(2026-10-01, APP-764). 모든 endpoint 중 가장 비싼 값입니다.
+  anthropic/claude-sonnet-5.5:
+    input_per_million: '2.20'
+    cached_input_per_million: '0.22'
+    output_per_million: '11.00'
+    cache_write_per_million: '2.75'
+  openai/gpt-6-sol:
+    input_per_million: '4.00'
+    cached_input_per_million: '0.40'
+    output_per_million: '20.00'
+    cache_write_per_million: '5.00'

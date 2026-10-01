@@ -1,0 +1,58 @@
+<title>APP-784 닫힌 끝점 반응</title>
+<style>
+/* 한 장짜리 버그 기록: 증상 → 원인 → 수정 → 확인을 위에서 아래로 */
+:root {
+  --bg: #f6f7f5; --fg: #1d2420; --muted: #5d6862; --line: #d5dbd6; --accent: #2f6f5a; --bad: #a3402e;
+  --sans: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #151a17; --fg: #e3e9e5; --muted: #9aa69f; --line: #2c3530; --accent: #7cc3a8; --bad: #e08a78; color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #151a17; --fg: #e3e9e5; --muted: #9aa69f; --line: #2c3530; --accent: #7cc3a8; --bad: #e08a78; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: 15px/1.65 var(--sans); padding-inline: 16px; padding-block: 32px; }
+main { max-width: 44rem; margin: 0 auto; display: grid; gap: 28px; }
+h1 { font-size: 1.45rem; line-height: 1.3; margin: 0; text-wrap: balance; }
+h2 { font-size: .8rem; letter-spacing: .08em; color: var(--muted); margin: 0 0 6px; }
+p { margin: 0; }
+.key { font: 600 .8rem var(--mono); color: var(--accent); }
+.flow { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: baseline; }
+.flow b { font: 600 .8rem var(--mono); }
+.bad { color: var(--bad); }
+pre { margin: 0; overflow-x: auto; background: color-mix(in srgb, var(--line) 35%, transparent); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; font: 13px/1.5 var(--mono); }
+code { font-family: var(--mono); font-size: .9em; }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<main>
+  <header>
+    <div class="key">APP-784 · heymoa-ai · relations/lifecycle.py</div>
+    <h1>다른 끝점이 먼저 닫힌 관계에서 끝점 반응이 KeyError 로 멈추던 것을 막았습니다</h1>
+  </header>
+  <section>
+    <h2>증상</h2>
+    <p>관계 A–Q 의 Q 가 먼저 닫힌 뒤 A 가 바뀌면, 실시간 관계 단계가 <code class="bad">KeyError</code> 로 통째로 실패했습니다. 운영 명제 재생에서 우리 회의 20개 중 3개가 걸렸습니다. 관계 스위치가 꺼져 있어 지금 운영 영향은 없지만, 켜는 순간 걸립니다.</p>
+  </section>
+  <section>
+    <h2>원인</h2>
+    <div class="flow">
+      <b>1</b><span>스냅숏은 열린 명제만 싣습니다. 닫힌 Q 는 없습니다</span>
+      <b>2</b><span>A 가 바뀌면 끝점 반응이 A 에 걸린 열린 관계마다 사건을 씁니다</span>
+      <b class="bad">3</b><span>A–Q 관계의 사건을 쓰려고 Q 의 판을 스냅숏에서 찾다가 없어서 실패합니다</span>
+    </div>
+  </section>
+  <section>
+    <h2>수정</h2>
+    <pre>def _open_touching(context, proposition):
+    return [
+        edge for edge, state in context.states.items()
+        if proposition in (edge.source, edge.target)
+        and not state.status.is_closed()
+        and edge.source in context.revisions   # 새로
+        and edge.target in context.revisions   # 새로
+    ]</pre>
+    <p>다른 끝점이 이번 cycle 에 보이지 않는 관계는 반응에서 뺍니다. 닫힌 끝점은 종류도 판도 없어 다시 판정할 수 없습니다.</p>
+  </section>
+  <section>
+    <h2>확인</h2>
+    <p>회귀 테스트 <code>test_닫혀서_스냅숏에_없는_끝점의_관계는_반응하지_않습니다</code> 가 수정 전 코드에서 실패하고 수정 뒤 통과합니다. 검사 넷과 단위 테스트 3,124건이 통과했습니다.</p>
+  </section>
+</main>

@@ -1,10 +1,11 @@
 import json
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
 
 from heymoa.application.dto.project_analysis.job import ProjectAnalysisJob
-from heymoa.infrastructure.container.lanes import build_analysis_running, build_project_analysis
+from heymoa.infrastructure.container.lanes import build_project_analysis
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import _FixedRegistry
@@ -15,6 +16,7 @@ factory = storage.factory
 job = storage.job
 inputs = storage.inputs
 snapshot = storage.snapshot
+REQUESTED_AT = datetime(2026, 10, 1, 10, tzinfo=UTC)
 
 
 async def test_실제_조립의_요약_모델_출력을_PG에_보관하고_같은_callback을_보냅니다(
@@ -37,11 +39,10 @@ async def test_실제_조립의_요약_모델_출력을_PG에_보관하고_같�
             _FixedRegistry(model),
             StaticPrompts(policies.prompt_fallbacks),
             list,
-            build_analysis_running(policies.database),
         )
-        first = await service.execute(job.request)
-        second = await service.execute(job.request)
-    assert first == second and callbacks[0] == callbacks[1]
+        assert await service.execute_queued(job.request, REQUESTED_AT)
+        assert await service.execute_queued(job.request, REQUESTED_AT)
+    assert callbacks[0] == callbacks[1]
     body = json.loads(callbacks[0])
     assert (body["purpose"], body["outcome"], body["result"]["unavailableReason"]) == (
         "CONCEPT_SUMMARY",

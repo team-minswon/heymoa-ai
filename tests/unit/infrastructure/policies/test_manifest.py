@@ -9,7 +9,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from heymoa.application.policies.nodes import Capability, Effort
+from heymoa.application.policies.nodes import Capability
 from heymoa.infrastructure.policies import loading
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.paths import ROOT
@@ -52,11 +52,9 @@ def test_자리별_정책_파일은_manifest_옆에서_찾는다(tmp_path: Path)
         load_policies(manifest)
 
 
-def test_추론을_끈_자리도_추론_기능을_요구한다() -> None:
-    """`none` 도 인자를 싣습니다. 요구를 비우면 기동은 통과하고 첫 호출이 거절됩니다."""
-    spec = load_policies().live.context
-
-    assert spec.effort is Effort.NONE and Capability.REASONING in spec.required_capabilities()
+def test_실시간_분류는_추론_기능을_요구한다() -> None:
+    """강도 인자를 싣습니다. 요구를 비우면 기동은 통과하고 첫 호출이 거절됩니다."""
+    assert Capability.REASONING in load_policies().live.context.required_capabilities()
 
 
 def test_실시간_분류는_구조화_출력을_요구한다() -> None:
@@ -115,9 +113,7 @@ def test_열린_시도의_회수_나이는_한_cycle_의_호출_마감을_다_�
     """cycle 보다 먼저 오래됐다고 보면 살아 있는 태스크의 시도를 남이 회수합니다."""
     lane = load_policies().lane
 
-    assert lane.attempt_stale_seconds > (
-        lane.model_timeout_seconds + lane.judge_timeout_seconds + lane.relation_timeout_seconds
-    )
+    assert lane.attempt_stale_seconds > lane.model_timeout_seconds + lane.judge_timeout_seconds
 
 
 def test_판정은_켜져_있다() -> None:

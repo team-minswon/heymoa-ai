@@ -1,7 +1,8 @@
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Sequence
 from typing import Protocol
 
-from heymoa.application.dto.meeting_analysis.assignment import AssignmentDraft, AssignmentInput
+from heymoa.application.dto.meeting_analysis.agenda import AgendaSummary
+from heymoa.application.dto.meeting_analysis.assignment import AssignmentDrafts, AssignmentInput
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob, MeetingAnalysisRequest
 from heymoa.application.dto.meeting_analysis.progress import AnalysisProgress
@@ -12,7 +13,8 @@ from heymoa.application.dto.meeting_analysis.project_relation import (
 from heymoa.application.dto.meeting_analysis.report import TargetCollectionReport
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
-    EvaluationResult,
+    EvaluationDrafts,
+    MeetingRelation,
     RegionFailure,
     RegionResult,
     RegionSuccess,
@@ -25,6 +27,7 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
 
 __all__ = [
+    "AgendaSummarizer",
     "MeetingAnalysisRequests",
     "MeetingAnalysisProgress",
     "MeetingGenerator",
@@ -70,14 +73,12 @@ class ProjectRelationGenerator(Protocol):
 class MeetingGenerator(ProjectRelationGenerator, Protocol):
     async def generate_region(
         self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
-    ) -> RelationDrafts | EvaluationResult:
-        """관계·평가 영역의 출력을 파싱합니다. 관계는 라벨 그대로의 초안이고 해석·선별은 호출자가 합니다.
+    ) -> RelationDrafts | EvaluationDrafts:
+        """관계·평가 영역의 출력을 파싱합니다. 둘 다 라벨 그대로의 초안이고 해석·선별은 호출자가 합니다.
         파싱·호출 실패와 취소는 전파합니다."""
         ...
 
-    async def generate_assignments(
-        self, inputs: AssignmentInput, run_id: Tsid
-    ) -> tuple[AssignmentDraft, ...]:
+    async def generate_assignments(self, inputs: AssignmentInput, run_id: Tsid) -> AssignmentDrafts:
         """할 일마다 담당·기한을 번호 그대로의 초안으로 받습니다. 해석·선별은 호출자가 합니다.
         파싱·호출 실패와 취소는 전파합니다."""
         ...
@@ -89,6 +90,21 @@ class MeetingGenerator(ProjectRelationGenerator, Protocol):
 
         Args:
             correction: 앞 출력이 걸린 검증 규칙 문장입니다. 주면 같은 입력 뒤에 교정 지시로 붙입니다.
+        """
+        ...
+
+
+class AgendaSummarizer(Protocol):
+    async def summarize_agendas(
+        self, inputs: MeetingInput, relations: Sequence[MeetingRelation], run_id: Tsid
+    ) -> AgendaSummary:
+        """회의를 안건 경계로 나눠 해석하고 결정을 종합한 요약을 만듭니다.
+
+        호출 단위 하나의 실패·시간 초과는 그 단위의 대체 결과로 채우고 사유를 결과에 남깁니다. 조립이
+        불변식에 걸린 것과 취소는 전파합니다.
+
+        Args:
+            relations: 같은 run 의 RELATIONS 결과입니다. 관계 해석을 끄면 비웁니다.
         """
         ...
 
