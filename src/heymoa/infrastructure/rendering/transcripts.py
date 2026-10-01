@@ -9,7 +9,10 @@ from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 
 __all__ = ["NOTHING_FOUND", "Rendered", "hits", "markdown"]
 
-NOTHING_FOUND = "찾은 것이 없습니다. 뜻이 다른 말로 한 번 더 찾거나 목록의 회의록을 직접 읽고, 그래도 없으면 없다고 답합니다."
+NOTHING_FOUND = (
+    "검색이 찾은 대목이 없습니다. 검색 0건은 회의록이 없다는 뜻이 아닙니다. 목록에 그 회의록이 있으면 notes_read로 "
+    "열고, 없으면 뜻이 다른 말로 한 번 더 찾은 뒤에 없다고 답합니다."
+)
 
 
 def hits(found: list[RetrievedHit], references: ChatReferences) -> str:
@@ -18,8 +21,6 @@ def hits(found: list[RetrievedHit], references: ChatReferences) -> str:
     히트 하나가 한 줄입니다. 본문에 줄바꿈이 있으면 빈칸으로 접습니다 -- 둘째 줄부터는
     회의록 번호가 없어 다음 히트와 한 덩어리로 읽히고, 행 단위 절단이 히트 중간을 자릅니다.
     """
-    if not found:
-        return NOTHING_FOUND
     return "\n".join(
         f"- [{references.notes.label_of(retrieved.hit.note_id)}] "
         f"[{_stamp(retrieved.hit.start_ms)}] {_one_line(retrieved.hit.text)}"
