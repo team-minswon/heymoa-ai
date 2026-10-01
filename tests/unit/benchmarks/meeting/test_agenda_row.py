@@ -13,9 +13,7 @@ SETTINGS = load_settings(DEFAULT_SETTINGS)
 
 
 async def test_안건_요약을_켜면_기록에_단계별_대체_사유가_실린다() -> None:
-    settings = SETTINGS.model_copy(
-        update={"meeting": MeetingSettings(agenda_summary=True, summary_relations=False)}
-    )
+    settings = SETTINGS.model_copy(update={"meeting": MeetingSettings(summary_relations=False)})
     run = RunContext("e", "c", load_policies(), _models(MeetingGateway()), settings)
     adapter = MeetingAdapter(
         Workflow.MEETING_SUMMARY, frozenset({AnalysisRegion.RELATIONS, AnalysisRegion.SUMMARY})

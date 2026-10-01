@@ -27,6 +27,7 @@ from benchmarks.grading.rule_checks import RuleCheck, Verdict
 from benchmarks.grading.subjects import PROPOSAL_KIND_LABELS
 from benchmarks.meeting.cases import MeetingCase
 from benchmarks.meeting.checks import MeetingRule, check_outputs
+from benchmarks.meeting.vocabulary import read_kind
 from heymoa.application.dto.meeting_analysis.input import MeetingInput, MeetingProposal
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 
@@ -191,13 +192,14 @@ def relation_units(row: Row, case: MeetingCase) -> tuple[RelationUnit, ...]:
 def _relation_unit(
     unit_id: str, item: _Json, transcript: MeetingTranscript, rejected: tuple[str, ...]
 ) -> RelationUnit:
-    source = transcript.proposition(item["source"]["id"])
-    target = transcript.proposition(item["target"]["id"])
+    kind, flipped = read_kind(item["kind"])
+    ends = (item["target"], item["source"]) if flipped else (item["source"], item["target"])
+    source, target = (transcript.proposition(end["id"]) for end in ends)
     if source is None or target is None:
         return RelationUnit(unit_id, None)
     subject = RelationInput(
         family=RelationFamily.MEETING,
-        kind=item["kind"],
+        kind=kind.value,
         definition_version=int(item["definition_version"]),
         judgment=item["judgment"],
         conditions=None,

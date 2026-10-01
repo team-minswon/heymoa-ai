@@ -58,16 +58,19 @@ class SkeletonSlot(StrEnum):
         return _OWNERS[self]
 
     @classmethod
-    def of(cls, relation: MeetingRelationKind) -> "SkeletonSlot | None":
+    def of(cls, relation: MeetingRelationKind, source: ProposalKind) -> "SkeletonSlot | None":
+        """관계 종류와 출발 종류가 앉히는 칸입니다. 이슈가 결정을 받치는 근거면 이슈의 배경 칸입니다."""
+        if relation is MeetingRelationKind.SUPPORTS and source is ProposalKind.ISSUE:
+            return SkeletonSlot.ISSUE_BACKGROUND
         return _SLOTS.get(relation)
 
 
 _SLOTS = {
-    MeetingRelationKind.SUPPORTS_DECISION: SkeletonSlot.DECISION_INSIGHTS,
-    MeetingRelationKind.REPORTS_PROGRESS: SkeletonSlot.ACTION_PROGRESS,
-    MeetingRelationKind.BACKGROUND: SkeletonSlot.ISSUE_BACKGROUND,
-    MeetingRelationKind.RESOLVES: SkeletonSlot.ISSUE_RESOLVED_BY,
+    MeetingRelationKind.SUPPORTS: SkeletonSlot.DECISION_INSIGHTS,
+    MeetingRelationKind.UPDATES: SkeletonSlot.ACTION_PROGRESS,
+    MeetingRelationKind.ADDRESSES: SkeletonSlot.ISSUE_RESOLVED_BY,
 }
+"""관계 종류가 앉히는 칸입니다. 칸의 주인 종류가 관계의 어느 끝인지 정합니다."""
 _OWNERS = {
     SkeletonSlot.DECISION_INSIGHTS: ProposalKind.DECISION,
     SkeletonSlot.ACTION_PROGRESS: ProposalKind.ACTION_ITEM,

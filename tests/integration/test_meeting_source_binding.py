@@ -13,15 +13,17 @@ from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.policies.callback import TrustedOrigins
 from heymoa.application.policies.meeting_analysis import ReadinessWaitPolicy
 from heymoa.application.services.meeting_execution import MeetingExecution
-from heymoa.application.services.meeting_generation import MeetingGeneration
+from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGeneration
 from heymoa.application.services.meeting_readiness import MeetingReadinessCheck
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
+from heymoa.infrastructure.agent.analysis.relation_refinement_graph import LangGraphRelationRefiner
 from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
 from heymoa.infrastructure.persistence.meeting_archive import input_version
+from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
 from heymoa.presentation.schemas.meeting_analysis import meeting_analysis_request
-from tests.doubles.ports import EmptyProjects, Running, idle_indexing
+from tests.doubles.ports import EmptyAgendas, EmptyProjects, Running, idle_indexing
 from tests.factories.policies import RUN_LEASE
 from tests.integration import test_meeting_analysis_runs as storage
 from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import Model, build
@@ -53,19 +55,10 @@ class _Progress:
 async def setup(factory: Any, payload: Any) -> Any:
     payload["requestedRegions"] = ["RELATIONS"]
     model = Model(
-        {
-            "contexts": [],
-            "executes": [],
-            "background": [],
-            "resolves": [],
-            "explains": [],
-            "responds_to": [],
-            "belongs_to": [],
-            "reports_progress": [],
-            "supports_decision": [],
-        },
+        {"parents": [], "challenges": []},
         replies={"AssignmentOutput": {"assignments": []}},
     )
+    generator = build(model)
     callbacks: list[bytes] = []
     runs = PgMeetingRuns(factory)
 
@@ -82,9 +75,15 @@ async def setup(factory: Any, payload: Any) -> Any:
                     MeetingReadinessCheck(
                         _Progress(), ReadinessWaitPolicy(timeout_seconds=0, interval_seconds=1)
                     ),
-                    build(model),
+                    generator,
                     result_version_factory=new_tsid,
                     projects=EmptyProjects(),
+                    refiner=LangGraphRelationRefiner(
+                        generator,
+                        load_policies().relations,
+                        load_policies().meeting_analysis.relation_refinement,
+                    ),
+                    agendas=AgendaRoute(EmptyAgendas(), False, lambda _run, _summary: None),
                     assignment_window=3,
                 )
             ),

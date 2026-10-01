@@ -1,7 +1,7 @@
 from collections.abc import Iterator
 
 import pytest
-from tests.doubles.ports import EmptyProjects
+from tests.doubles.ports import EmptyAgendas, EmptyProjects, NoRelations
 
 from heymoa.application.dto.meeting_analysis.assignment import AssignmentDrafts, AssignmentInput
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
@@ -18,15 +18,13 @@ from heymoa.application.dto.meeting_analysis.result import (
     ObservationDraft,
     RegionFailure,
     RegionSuccess,
-    RelationDrafts,
 )
-from heymoa.application.dto.meeting_analysis.summary import SummaryDrafts, SummaryInput
 from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.policies.meeting_analysis import EvaluationRubric
 from heymoa.application.services.meeting_evaluation import EvaluationReport, EvaluationRoute
-from heymoa.application.services.meeting_generation import MeetingGeneration
+from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGeneration
 from heymoa.application.services.meeting_references import ObservationDrop
 from heymoa.infrastructure.policies.loading import load_policies
 
@@ -41,9 +39,7 @@ class Generator:
     def __init__(self, *observations: ObservationDraft) -> None:
         self.drafts = EvaluationDrafts(observations, "모델이 쓴 범위", "모델이 쓴 기준", None)
 
-    async def generate_region(
-        self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
-    ) -> RelationDrafts | EvaluationDrafts:
+    async def generate_evaluation(self, inputs: MeetingInput, run_id: Tsid) -> EvaluationDrafts:
         return self.drafts
 
     async def generate_assignments(self, inputs: AssignmentInput, run_id: Tsid) -> AssignmentDrafts:
@@ -52,11 +48,6 @@ class Generator:
     async def generate_project_relations(
         self, inputs: ProjectRelationInput, run_id: Tsid
     ) -> ProjectRelationDrafts:
-        raise AssertionError
-
-    async def generate_summary(
-        self, inputs: SummaryInput, run_id: Tsid, correction: str | None = None
-    ) -> SummaryDrafts:
         raise AssertionError
 
 
@@ -95,6 +86,8 @@ def generation_of(
         generator,
         result_version_factory=_versions().__next__,
         projects=EmptyProjects(),
+        refiner=NoRelations(),
+        agendas=AgendaRoute(EmptyAgendas(), False, lambda _run, _summary: None),
         assignment_window=3,
         evaluation=EvaluationRoute(
             "meeting/evaluation", rubric, lambda _run_id, report: sink.append(report)

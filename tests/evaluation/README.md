@@ -39,7 +39,7 @@ LANGFUSE_ENVIRONMENT=eval uv run pytest -m eval
 데이터인지 경로만 봐도 안다.
 
 ```
-meeting_analysis/  cases/ · transcripts/ · conftest.py · test_relations_smoke.py · test_summary_smoke.py
+meeting_analysis/  cases/ · transcripts/ · conftest.py
              test_assignments.py · test_project_relations.py · test_project_candidates.py
 chatbot/     golden.py · deployed.py · rules.py (케이스는 datasets/samples/chatbot-golden-11, 조립은 benchmarks/chat)
              test_quality.py · test_generation_quality.py

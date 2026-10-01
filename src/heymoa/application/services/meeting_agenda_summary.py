@@ -33,7 +33,8 @@ __all__ = ["build_summary"]
 _FALLBACK_TOPIC_CHARACTERS = 30
 """모델 제목이 없을 때 안건 첫 명제에서 잘라 쓰는 길이입니다. 경계 프롬프트의 제목 길이(20자 안팎)에 맞춥니다."""
 
-_ANSWERING = frozenset({MeetingRelationKind.RESOLVES, MeetingRelationKind.EXPLAINS})
+_ANSWERING = frozenset({MeetingRelationKind.ADDRESSES, MeetingRelationKind.EXPLAINS})
+"""도착 명제에 답이 나왔다고 보는 관계입니다. 대응(결정·할 일·답)이 현안·질문에 들어오면 답이 나온 것입니다."""
 
 
 def build_summary(
@@ -67,7 +68,7 @@ def _drop_answered_open(
 ) -> tuple[AgendaReading, ...]:
     """회의 어디선가 답이 나온 명제만 가리키는 미결 문장을 뺍니다.
 
-    답은 결론 문장의 근거, 원장이 표시한 해결(`resolves`)과 닫힘, 해결·설명 관계의 도착입니다.
+    답은 결론 문장의 근거, 원장이 표시한 해결(`resolves`)과 닫힘, 대응·설명 관계의 도착입니다.
     """
     answered = (
         {ref for r in readings for s in r.conclusions for ref in s.proposals}

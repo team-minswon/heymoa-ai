@@ -21,7 +21,7 @@ AGENDA = ProposalReference(Tsid(1), 1)
 DECISION = ProposalReference(Tsid(2), 1)
 INSIGHT = ProposalReference(Tsid(3), 1)
 OUTSIDE = ProposalReference(Tsid(9), 1)
-SUPPORTS = RelationKey(INSIGHT, DECISION, MeetingRelationKind.SUPPORTS_DECISION)
+SUPPORTS = RelationKey(INSIGHT, DECISION, MeetingRelationKind.SUPPORTS)
 EMPTY_SLOTS = ParagraphSlots((), (), (), ())
 
 
@@ -48,7 +48,7 @@ def test_클러스터_신호는_구성원에서_센_값과_같아야_합니다()
 
 def test_클러스터_관계는_클러스터_밖을_가리킬_수_없습니다() -> None:
     with pytest.raises(ValueError, match="밖"):
-        cluster(relations=(RelationKey(OUTSIDE, DECISION, MeetingRelationKind.BACKGROUND),))
+        cluster(relations=(RelationKey(OUTSIDE, DECISION, MeetingRelationKind.SUPPORTS),))
 
 
 def test_뿌리_없는_클러스터에는_안건_발화_순이_없습니다() -> None:

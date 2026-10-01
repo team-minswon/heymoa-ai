@@ -31,9 +31,11 @@ from heymoa.infrastructure.agent.analysis.agenda_graph import LangGraphAgendaSum
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
 from heymoa.infrastructure.agent.analysis.project import LangChainProjectGenerator
+from heymoa.infrastructure.agent.analysis.relation_refinement_graph import LangGraphRelationRefiner
 from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.container.adapters import build_sqs_client
 from heymoa.infrastructure.container.config import Settings
+from heymoa.infrastructure.container.live_lanes import relation_ledger
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.llm.prompts import (
     PromptSource,
@@ -145,16 +147,13 @@ def build_meeting_analysis(
         models,
         prompts,
         observer=observer,
+        relations=policies.relations,
         decision=policies.live.judge.criteria.get(ProposalKind.DECISION),
     )
-    agendas = (
-        AgendaRoute(
-            LangGraphAgendaSummarizer(generator, policies.meeting_analysis.agenda_summary),
-            runtime.meeting_summary_relations_enabled,
-            observer.report_agenda_summary,
-        )
-        if runtime.meeting_agenda_summary_enabled
-        else None
+    agendas = AgendaRoute(
+        LangGraphAgendaSummarizer(generator, policies.meeting_analysis.agenda_summary),
+        runtime.meeting_summary_relations_enabled,
+        observer.report_agenda_summary,
     )
     return MeetingExecution(
         PgMeetingRuns(sessions),
@@ -167,6 +166,12 @@ def build_meeting_analysis(
                 generator,
                 policies.meeting_analysis,
                 projects=projects,
+                refiner=LangGraphRelationRefiner(
+                    generator,
+                    policies.relations,
+                    policies.meeting_analysis.relation_refinement,
+                    relation_ledger(runtime, server, sessions),
+                ),
                 agendas=agendas,
                 report_evaluation=observer.report_evaluation,
             ),

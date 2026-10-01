@@ -1,4 +1,4 @@
-"""회의 뒤 분석 호출 넷의 출력이 스키마를 어긴 항목만 버리고 나머지로 성공하는지 봅니다(APP-781).
+"""회의 뒤 분석 호출의 출력이 스키마를 어긴 항목만 버리고 나머지로 성공하는지 봅니다(APP-781).
 
 봉투(목록 칸·스칼라 칸)는 그대로 엄격합니다. 항목이 전부 틀리면 지금처럼 호출 전체가 실패합니다.
 """
@@ -8,18 +8,19 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
 from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOutput
 from heymoa.infrastructure.agent.analysis.outputs.items import ItemListOutput
-from heymoa.infrastructure.agent.analysis.outputs.meeting import EvaluationOutput, RelationOutput
+from heymoa.infrastructure.agent.analysis.outputs.meeting import EvaluationOutput
 from heymoa.infrastructure.agent.analysis.outputs.project_relation import ProjectRelationOutput
+from heymoa.infrastructure.agent.analysis.relation_links import LinksOutput
 
-_EXECUTES = {
+_PARENT = {
+    "child": "P2",
+    "parent": "P1",
+    "kind": "IMPLEMENTS",
     "judgment": "PROPOSED",
     "reason": "결정을 실행합니다",
     "citations": [1],
-    "decision": "D1",
-    "action_item": "T1",
 }
 _ASSIGNMENT = {
     "action_item": 1,
@@ -47,18 +48,8 @@ _OBSERVATION = {
 }
 
 
-def _relations(*executes: object) -> dict[str, Any]:
-    empty = (
-        "contexts",
-        "background",
-        "resolves",
-        "responds_to",
-        "explains",
-        "belongs_to",
-        "reports_progress",
-        "supports_decision",
-    )
-    return {"executes": list(executes), **{name: [] for name in empty}}
+def _links(*parents: object) -> dict[str, Any]:
+    return {"parents": list(parents), "challenges": []}
 
 
 def _evaluation(*observations: object) -> dict[str, Any]:
@@ -71,7 +62,7 @@ def _evaluation(*observations: object) -> dict[str, Any]:
 
 
 _CASES: list[tuple[type[ItemListOutput], str, Any, object, object]] = [
-    (RelationOutput, "executes", _relations, _EXECUTES, {**_EXECUTES, "judgment": "MAYBE"}),
+    (LinksOutput, "parents", _links, _PARENT, {**_PARENT, "judgment": "MAYBE"}),
     (
         AssignmentOutput,
         "assignments",
@@ -106,11 +97,9 @@ def test_항목이_전부_틀리면_지금처럼_호출이_실패합니다(
         schema.model_validate(payload(invalid, invalid))
 
 
-def test_버린_관계는_목록의_종류로_초안에_남습니다() -> None:
-    drafts = RelationOutput.model_validate(
-        _relations(_EXECUTES, {**_EXECUTES, "citations": "1"})
-    ).to_drafts()
-    assert (len(drafts.relations), drafts.rejected) == (1, (MeetingRelationKind.EXECUTES,))
+def test_버린_부모_판정은_초안에_수로_남습니다() -> None:
+    drafts = LinksOutput.model_validate(_links(_PARENT, {**_PARENT, "citations": "1"})).to_drafts()
+    assert (len(drafts.links), drafts.rejected) == (1, 1)
 
 
 def test_버린_담당_기한은_초안에_수로_남습니다() -> None:
@@ -135,7 +124,7 @@ def test_버린_평가_관찰은_초안에_수로_남습니다() -> None:
 
 
 def test_봉투의_칸이_빠지면_지금처럼_호출이_실패합니다() -> None:
-    payload = _relations(_EXECUTES)
-    del payload["contexts"]
+    payload = _links(_PARENT)
+    del payload["challenges"]
     with pytest.raises(ValidationError):
-        RelationOutput.model_validate(payload)
+        LinksOutput.model_validate(payload)

@@ -51,17 +51,17 @@ def relation() -> MeetingRelation:
     return MeetingRelation(
         ProposalReference(Tsid(2), 1),
         ProposalReference(Tsid(3), 1),
-        MeetingRelationKind.EXECUTES,
+        MeetingRelationKind.IMPLEMENTS,
         RelationJudgment.PROPOSED,
         "결정의 실행입니다.",
         (Tsid(101),),
+        "결정 실행",
+        1,
     )
 
 
-def test_정의가_변경돼도_생성_당시의_관계_정보를_보관합니다(monkeypatch: Any) -> None:
-    result = relation()
-    changed = replace(result.kind.definition, label="변경한 이름", version=2)
-    monkeypatch.setattr(MeetingRelationKind, "definition", property(lambda _: changed))
+def test_만든_당시의_관계_정의_이름과_버전을_보관합니다() -> None:
+    result = replace(relation(), label="당시 이름", definition_version=2)
     archived = archive_region(
         AnalysisRegion.RELATIONS, RegionSuccess(Tsid(500), RelationResult((), (result,)))
     )
@@ -71,7 +71,7 @@ def test_정의가_변경돼도_생성_당시의_관계_정보를_보관합니�
         stored["format_version"],
         stored["relations"][0]["label"],
         stored["relations"][0]["definition_version"],
-    ) == (1, "실행으로 구체화", 1)
+    ) == (1, "당시 이름", 2)
 
 
 def test_서버_전송_변환이_실패해도_내부_보관은_영향받지_않습니다(monkeypatch: Any) -> None:
@@ -105,7 +105,7 @@ def summary() -> SummaryResult:
         ProposalReference(Tsid(2), 1),
         ProposalReference(Tsid(3), 2),
     )
-    supports = RelationKey(insight, decision, MeetingRelationKind.SUPPORTS_DECISION)
+    supports = RelationKey(insight, decision, MeetingRelationKind.SUPPORTS)
     cluster = MeetingCluster(
         1,
         agenda,
@@ -147,7 +147,7 @@ def test_요약_보관은_같은_봉투이고_참조만_wire_모양으로_돌아
     ) == (
         RelationReferenceBody(proposal_id=str(Tsid(1)), revision=1),
         RelationReferenceBody(proposal_id=str(Tsid(3)), revision=2),
-        "SUPPORTS_DECISION",
+        "SUPPORTS",
         {"proposalId": str(Tsid(3)), "revision": 2},
     )
 
@@ -175,14 +175,16 @@ def test_요약_왕복은_보관_본문을_바꾸지_않습니다() -> None:
                     MeetingRelation(
                         ProposalReference(Tsid(1), 2),
                         ProposalReference(Tsid(4), 1),
-                        MeetingRelationKind.EXECUTES,
+                        MeetingRelationKind.IMPLEMENTS,
                         RelationJudgment.UNCERTAIN,
                         "이유",
                         (),
+                        "결정 실행",
+                        1,
                     ),
                 ),
             ),
-            "20fde3313fe721be80f4fa7fc89df94d4a762a46fd385cf96c16cac21f8b1f62",
+            "0aff23642dba2496a9f075aeb74492c8c71fe27a9bad660b66b821c5f6a759b0",
         ),
         (
             AnalysisRegion.EVALUATION,

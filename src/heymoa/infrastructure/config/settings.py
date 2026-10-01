@@ -192,14 +192,6 @@ class RuntimeSettings(EnvSettings):
     heymoa-server 관계 사건 API 입니다. 근거는 `docs/decisions/2026-10-01-relation-ledger-in-ai-db.md`.
     """
 
-    meeting_agenda_summary_enabled: bool = Field(
-        default=True, alias="MEETING_AGENDA_SUMMARY_ENABLED"
-    )
-    """회의 Summary 를 안건 경계·안건별 병렬 해석 경로로 만듭니다. 끄면 현행 경로입니다.
-
-    켬이 기본이고 문제는 이 경로 안에서 고칩니다. 영역 실패·대체 비율이 나빠질 때만 끕니다.
-    """
-
     meeting_summary_relations_enabled: bool = Field(
         default=False, alias="MEETING_SUMMARY_RELATIONS_ENABLED"
     )

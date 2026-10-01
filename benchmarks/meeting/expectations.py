@@ -6,13 +6,14 @@
 """
 
 from dataclasses import dataclass, replace
-from typing import Protocol
+from typing import Any, Protocol
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from benchmarks.grading.rule_checks import RuleCheck, Verdict
 from benchmarks.meeting.checks import MeetingRule
 from benchmarks.meeting.outputs import ProducedObservation, ProducedRelation, RegionOutputs
+from benchmarks.meeting.vocabulary import read_kind
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, EvaluationAxis
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 
@@ -33,6 +34,21 @@ class _PairExpectation(BaseModel):
     required: bool
     judgments: frozenset[RelationJudgment] = Field(min_length=1)
     citations_any: tuple[str, ...]
+
+    @model_validator(mode="before")
+    @classmethod
+    def _read_legacy_kinds(cls, data: Any) -> Any:
+        """옛 이름 기대값을 지금 종류로 바꿔 읽습니다. 방향이 뒤집힌 종류면 source·target 을 바꿉니다."""
+        if not isinstance(data, dict) or not isinstance(data.get("kinds"), list):
+            return data
+        read = [read_kind(name) for name in data["kinds"]]
+        flipped = {reverse for _, reverse in read}
+        if len(flipped) > 1:
+            raise ValueError("방향이 뒤집힌 옛 종류와 아닌 종류를 한 쌍에 섞을 수 없습니다")
+        data = {**data, "kinds": [kind.value for kind, _ in read]}
+        if True in flipped:
+            data["source"], data["target"] = data["target"], data["source"]
+        return data
 
     def check(self, relations: tuple[ProducedRelation, ...]) -> RuleCheck:
         """같은 방향의 관계 중 하나라도 기대를 다 만족하면 통과입니다. 필수가 아닌 쌍이 없으면 미적용입니다."""

@@ -27,5 +27,6 @@ def meeting_generator() -> LangChainMeetingGenerator:
         policies.meeting_analysis,
         models,
         StaticPrompts(policies.prompt_fallbacks),
+        relations=policies.relations,
         decision=policies.live.judge.criteria[ProposalKind.DECISION],
     )

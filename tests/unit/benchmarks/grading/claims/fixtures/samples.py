@@ -75,7 +75,7 @@ def label(lane: Workflow = Workflow.ANALYSIS, history: tuple[Exchange, ...] = ()
 
 def relation(
     family: RelationFamily = RelationFamily.MEETING,
-    kind: str = "EXECUTES",
+    kind: str = "IMPLEMENTS",
     *,
     version: int = 1,
     conditions: str | None = None,

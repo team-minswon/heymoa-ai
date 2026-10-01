@@ -25,11 +25,12 @@ from heymoa.application.dto.meeting_analysis.run import (
 from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.policies.callback import CallbackTarget
-from heymoa.application.services.meeting_references import screen_relations
-from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
-from heymoa.infrastructure.agent.analysis.outputs.meeting import RelationOutput
+from heymoa.application.services.meeting_references import resolve_citations, resolve_label
+from heymoa.application.services.meeting_relation_refinement import build_relation
+from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
 from heymoa.infrastructure.persistence.meeting_analysis import MeetingRunRecord, PgMeetingRuns
+from heymoa.infrastructure.policies.loading import load_policies
 from tests.factories.policies import BUDGET, POOL
 from tests.unit.application.meeting_analysis import conftest as base
 
@@ -190,40 +191,27 @@ async def test_없는_보관과_손상된_보관을_구분합니다(factory: Any
         await runs.load(job.run_id)
 
 
-async def test_관계_정의가_바뀌어도_보관_본문은_그대로입니다(
-    factory: Any, job: MeetingAnalysisJob, monkeypatch: Any
+async def test_관계를_보관하고_다시_읽어도_만든_당시의_정의_그대로입니다(
+    factory: Any, job: MeetingAnalysisJob
 ) -> None:
     runs = PgMeetingRuns(factory)
     await runs.accept(job)
     await runs.start(job.run_id, OWNER, LEASE)
-    output = RelationOutput.model_validate(
-        {
-            "contexts": [],
-            "executes": [
-                {
-                    "decision": "D1",
-                    "action_item": "T1",
-                    "judgment": "PROPOSED",
-                    "reason": "결정의 실행입니다.",
-                    "citations": [1],
-                }
-            ],
-            "background": [],
-            "resolves": [],
-            "explains": [],
-            "responds_to": [],
-            "belongs_to": [],
-            "reports_progress": [],
-            "supports_decision": [],
-        }
+    relation = build_relation(
+        load_policies().relations,
+        resolve_label(job.inputs, "T1"),
+        resolve_label(job.inputs, "D1"),
+        MeetingRelationKind.IMPLEMENTS,
+        RelationJudgment.PROPOSED,
+        "결정의 실행입니다.",
+        resolve_citations(job.inputs, (1,)),
     )
     saved = await runs.save_region(
         job.run_id,
         OWNER,
         AnalysisRegion.RELATIONS,
-        RegionSuccess(Tsid(902), screen_relations(job.inputs, output.to_drafts()).result),
+        RegionSuccess(Tsid(902), RelationResult((), (replace(relation, label="당시 이름"),))),
     )
-    monkeypatch.setattr(MeetingRelationKind, "definition", property(lambda _: None))
     reread = await PgMeetingRuns(factory).load(job.run_id)
     assert reread == saved
 
