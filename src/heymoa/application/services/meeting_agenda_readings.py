@@ -38,7 +38,9 @@ __all__ = [
     "validate_agenda_starts",
 ]
 
-_PLACEHOLDER_SUBJECT = re.compile(r"(?<![가-힣])(?:발화자|화자|상대방)(?:께서|이|가|은|는|도)?\s+")
+_PLACEHOLDER_SUBJECT = re.compile(
+    r"(?<![가-힣])(?:발화자|화자|상대방|참석자)(?:께서|이|가|은|는|도)?\s+"
+)
 _INTERNAL_TERMS = {"묶음": "안건", "명제": "논의"}
 """받침이 같은 말로 바꿔 뒤따르는 조사가 그대로 맞게 합니다."""
 
@@ -109,7 +111,9 @@ def to_reading(draft: AgendaReadingDraft, unit: AgendaUnit) -> AgendaReading:
 def fallback_reading(inputs: MeetingInput, unit: AgendaUnit) -> AgendaReading:
     """명제를 발화 순으로 늘어놓습니다."""
     proposals = _proposals(inputs)
-    listed = tuple(SummarySentence(proposals[r].content, (r,), ()) for r in unit.proposals)
+    listed = tuple(
+        SummarySentence(display_text(proposals[r].content), (r,), ()) for r in unit.proposals
+    )
     return AgendaReading(None, listed, (), (), 0)
 
 

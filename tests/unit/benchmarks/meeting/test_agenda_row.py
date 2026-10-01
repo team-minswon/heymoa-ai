@@ -23,4 +23,10 @@ async def test_안건_요약을_켜면_기록에_단계별_대체_사유가_실�
 
     rows = [row async for row in adapter.rows(CaseSet("samples", (("c1", CASE),)), run)]
 
-    assert set(rows[0]["agenda"]) == {"segmentation", "readings", "synthesis", "split_conclusions"}
+    assert set(rows[0]["agenda"]) == {
+        "segmentation",
+        "readings",
+        "synthesis",
+        "split_conclusions",
+        "dropped",
+    }

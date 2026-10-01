@@ -19,3 +19,16 @@
 | B4 | P2 local | 벤치마크 `agenda` 행에 `AgendaSummary.dropped` 가 없습니다 | `benchmarks/experiment/workflows/meeting.py:64-68` | 맞음. 제품 관측(`observability/meeting_analysis.py:56-62`)에는 있고 벤치마크 행에만 빠졌습니다 |
 
 남은 P1·P2: P1 2 · P2 4 (리뷰어 등급 기준, 수용·반려 판단 전)
+
+### 1회차 처리 — 주 세션
+
+| # | 처리 |
+|---|---|
+| A1 | 고침. 정규식에 `참석자` |
+| A2 | 고침. 대체 해석과 `_topic` 본문 대체도 `display_text` 를 거칩니다 |
+| B1 | 반려. 8단계는 커밋하지 않는 실행기로 수행했고(plan 8단계 실행 기록), 렌더러 이관은 APP-781 로 넘깁니다 |
+| B2 | 반려. 기존 `live` 스위치와 같은 상태이고 제품 영향이 없습니다. manifest 에 실행 스위치를 싣는 것은 스위치 전부를 같이 다룰 때 합니다 |
+| B3 | 고침. `summary_loss` 도 `report` 를 넘겨 `agenda` 행을 남깁니다 |
+| B4 | 고침. `agenda` 행에 `dropped` |
+
+남은 P1·P2: 0 (반려 2건은 사유를 위에 적음)

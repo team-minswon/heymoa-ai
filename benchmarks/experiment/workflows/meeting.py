@@ -66,6 +66,7 @@ def agenda_value(summary: AgendaSummary) -> Row:
         "readings": list(summary.readings),
         "synthesis": summary.synthesis,
         "split_conclusions": summary.split_conclusions,
+        "dropped": asdict(summary.dropped),
     }
 
 

@@ -121,7 +121,7 @@ def _topic(inputs: MeetingInput, agendas: Agendas, ordinal: int, first: AgendaRe
             return shown
     head = next(u for u in agendas.units if u.agenda == ordinal).proposals[0]
     content = next(p.content for p in inputs.current_items if p.reference == head)
-    return content[:_FALLBACK_TOPIC_CHARACTERS].strip()
+    return display_text(content)[:_FALLBACK_TOPIC_CHARACTERS].strip()
 
 
 def _lead(

@@ -229,7 +229,7 @@ async def test_경계와_해석이_모두_실패하면_주제는_안건_첫_명�
 
     summary = await summarize(decisions(6), generator)
 
-    assert summary.result.paragraphs[0].topic.startswith("명제 1 의")
+    assert summary.result.paragraphs[0].topic.startswith("논의 1 의")
 
 
 async def test_해석이_실패한_단위는_명제를_발화_순으로_늘어놓습니다() -> None:
