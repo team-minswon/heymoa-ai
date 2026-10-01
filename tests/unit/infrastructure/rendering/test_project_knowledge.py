@@ -159,6 +159,18 @@ def test_색인은_번호_kind_내용을_한_줄에_싣고_다음_페이지를_�
     ) == (True, True, KnowledgeHandle(PROJECT, 7, ApprovedReference(Tsid(1), 1)))
 
 
+def test_색인이_잘렸으면_절_머리에서_일부라고_밝히고_이어_읽는_법을_알린다() -> None:
+    """목록 끝의 한 줄은 모델이 지나쳐 「없다」고 답했습니다(long-knowledge-refund-limit)."""
+    value = KnowledgeItems(7, KnowledgeEntries((item(1), item(2)), True, Tsid(2)))
+
+    lines = index(PROJECT, value, ChatReferences()).splitlines()
+
+    assert lines[1] == (
+        "(일부입니다 — 앞 2개만 읽었고 더 있습니다. 여기 없다고 없는 것이 아니니, "
+        "찾는 것이 없으면 project_knowledge_read 에 project=P1, after=K2 로 이어 읽습니다)"
+    )
+
+
 def task(
     number: int,
     status: TaskStatus = TaskStatus.OPEN,

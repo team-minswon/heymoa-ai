@@ -140,12 +140,15 @@ def _listing(
     ] or [empty]
     if value.page.more and value.page.items:
         # 이어 읽을 자리는 보인 줄이 아니라 서버 페이지의 마지막입니다. 정렬·거름과 무관합니다.
+        # 목록 끝에 두면 모델이 지나쳐 없다고 답해서 절 머리에 둡니다.
         last = _label(
             value.page.items[-1].reference, project_id, value.approval_version, references
         )
-        lines.append(
-            f"(더 있습니다 — project_knowledge_read 에 "
-            f"project={references.projects.label_of(project_id)}, after={last})"
+        lines.insert(
+            0,
+            f"(일부입니다 — 앞 {len(value.page.items)}개만 읽었고 더 있습니다. "
+            "여기 없다고 없는 것이 아니니, 찾는 것이 없으면 project_knowledge_read 에 "
+            f"project={references.projects.label_of(project_id)}, after={last} 로 이어 읽습니다)",
         )
     return f"{_heading(project_id, what, references)}\n" + "\n".join(lines)
 
