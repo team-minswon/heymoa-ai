@@ -286,10 +286,11 @@ class _ToolTrace:
         pending: dict[str, str] = {}  # 승인 요청이 온 도구 → 아직 안 끝난 것만 남습니다
         for at, event in enumerate(events):
             if isinstance(event, ToolStarted):
-                names.append(event.tool)
-                called[event.tool_call_id] = event.tool
-                args.setdefault(event.tool, []).append(dict(event.args or {}))
-                starts.setdefault(event.tool, at)
+                name = _recorded_name(event)
+                names.append(name)
+                called[event.tool_call_id] = name
+                args.setdefault(name, []).append(dict(event.args or {}))
+                starts.setdefault(name, at)
             elif isinstance(event, ToolFinished):
                 name = called.get(event.tool_call_id, "?")
                 results.append((name, event.status, event.summary or ""))
@@ -297,6 +298,18 @@ class _ToolTrace:
             elif isinstance(event, ApprovalRequested):
                 pending[event.request.tool_call_id] = event.request.tool
         return cls(names, args, starts, results, next(iter(pending.values()), None))
+
+
+def _recorded_name(event: ToolStarted) -> str:
+    """기록할 도구 이름입니다. 승인 지식 읽기는 데이터셋이 목록과 상세를 갈라 기대하므로 인자로 가릅니다.
+
+    도구는 `project.knowledge_read` 하나로 합쳤지만 기대 파일은 옛 두 이름을 씁니다. 한 이름으로
+    접으면 `list-due` 처럼 목록을 기대하고 상세를 막는 케이스가 모순이 됩니다.
+    """
+    if event.tool != "project.knowledge_read":
+        return event.tool
+    item = (event.args or {}).get("item")
+    return "project.knowledge_detail" if item else "project.knowledge_list"
 
 
 def _failure_of(events: Sequence[TurnEvent]) -> str | None:

@@ -196,6 +196,15 @@ profile당 그래프 하나이고 첫 턴에 컴파일한다. 지금은 profile 
 |---|---|---|---|---|
 | `chat` | `{}` | `scoped` (범위 회의록 → 선택 프로젝트 → 노트 목록 → 승인 항목 색인. 더 넓힐지는 모델이 도구로 정함) | `notes.read` · `transcripts.search` · `project.knowledge` | linear · github |
 
+`project.knowledge` 묶음은 도구 셋이다. **같은 것을 다른 깊이로 읽는 도구는 하나로 둔다** — 모델이 이름 사이에서
+고르는 판단을 한 번 덜고, 무엇을 넣느냐(번호를 아는가)로만 가른다. 돌려주는 것의 종류가 다르면 나눈다.
+
+| 도구 | 무엇 | 왜 따로인가 |
+|---|---|---|
+| `project_knowledge_read` | `item`(K7)을 주면 그 항목과 직접 관계·근거, 안 주면 `project`(P1)의 승인 항목 목록 | 옛 `_list`·`_detail` 을 합쳤다. 벤치마크는 기대 파일이 둘을 갈라 적어 `item` 유무로 옛 이름을 기록한다(`benchmarks/chat/run.py`) |
+| `project_knowledge_summary` | 개념 요약(생성된 글) | 항목이 아니라 생성 결과라 상태(`status`·`stale`)가 따로 붙는다 |
+| `project_knowledge_graph` | 관계를 여러 단계 따라감 | 질문이 「배경」「이어진 것」일 때 고른다. 근거 본문은 안 싣는다 |
+
 리트리버는 근거를 **섹션**으로 내고(`scope`·`projects`·`notes`·`knowledge`), 프롬프트가
 `{{scope}}` 같은 슬롯으로 자리를 정한다(`llm/template.py`). 회의록·프로젝트·승인 항목은 id 가
 아니라 대화 번호표(`N3`·`P1`·`K7`, `ChatReferences`, checkpoint state 에 남는다)로 보이고 도구가 번호를 id 로 되돌린다.

@@ -250,7 +250,7 @@ def test_할_일_절이_넘치면_목록_도구로_이어_읽으라고_알리고
     failed = tasks_unavailable(PROJECT, KnowledgeReadFailure.UNAVAILABLE, references)
 
     assert (
-        "project_knowledge_list 에 project=P1, after=K1" in more,
+        "project_knowledge_read 에 project=P1, after=K1" in more,
         "할 일이 없습니다" in empty,
         failed.splitlines(),
     ) == (

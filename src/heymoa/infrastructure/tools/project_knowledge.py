@@ -1,7 +1,8 @@
 """승인 지식 읽기 도구. 모델은 번호(`P1`·`K7`·`R2`·`E5`)로 부르고 여기서 id 로 되돌립니다."""
 
 import logging
-from collections.abc import Hashable
+from collections.abc import Hashable, Mapping
+from typing import Any
 
 from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
@@ -36,8 +37,7 @@ __all__ = [
     "INVALID_REQUEST",
     "UNKNOWN_REFERENCE",
     "UnknownReferenceError",
-    "build_detail",
-    "build_list",
+    "build_read",
     "build_summary",
     "failure_text",
     "invalid_request",
@@ -45,6 +45,7 @@ __all__ = [
     "rejected",
     "require_handle",
     "require_project",
+    "summarize_read",
     "tool_specs",
 ]
 
@@ -55,76 +56,36 @@ class UnknownReferenceError(ValueError):
     """번호표에 없는 번호입니다. 서버에 묻기 전에 여기서 끝납니다."""
 
 
-def build_list(knowledge: ProjectKnowledge, limits: RenderingLimits) -> BaseTool:
+_READ = "project_knowledge_read"
 
-    @tool("project_knowledge_list", response_format="content_and_artifact")
-    async def read_items(
-        project: str,
+
+def build_read(knowledge: ProjectKnowledge, limits: RenderingLimits) -> BaseTool:
+    """목록과 상세를 한 도구로 냅니다. 같은 승인 항목을 다른 깊이로 읽는 것이라, 모델은 항목 번호를
+    아는지만 보고 고르면 됩니다. 이름이 둘이면 둘 사이에서 고르는 판단이 한 번 더 듭니다."""
+
+    @tool(_READ, response_format="content_and_artifact")
+    async def read_knowledge(
         runtime: ToolRuntime[AgentContext],
+        project: str | None = None,
+        item: str | None = None,
         after: str | None = None,
         limit: int = limits.knowledge_page_items,
-    ) -> tuple[str, ToolResult]:
-        """선택 프로젝트의 현재 승인 항목을 읽습니다. 할 일은 담당·기한·상태를 포함합니다. 근거에 실린 목록에서 넘친 것을 이어 읽을 때 씁니다. project 는 프로젝트 번호(P1), after 는 근거에 실린 목록이나 이전 결과가 알려 준 마지막 항목 번호(K30)입니다. 승인 버전이 바뀌면 CONFLICT 로 끝나니 after 없이 처음부터 읽습니다."""
-        context = runtime.context
-        try:
-            project_id = require_project(context, project)
-            reader, project_tsid = reader_for(context, project_id)
-            cursor = _cursor(context.references.items, after)
-            if cursor is not None and cursor.project_id != project_id:
-                raise invalid_request("이어 읽을 항목이 다른 프로젝트의 것입니다")
-            query = KnowledgeItemsRead(
-                project_tsid,
-                cursor.approval_version if cursor else None,
-                KnowledgePage(cursor.reference.id if cursor else None, limit),
-            )
-            result = await knowledge.read_items(reader, query)
-            text = render_items(result, project_id, limits.tool_result_chars, context.references)
-            return succeeded_with(text)
-        except KnowledgeReadError as error:
-            logger.debug(
-                "승인 지식을 못 읽어 모델에게 돌려줍니다: code=%s %s",
-                error.code,
-                failure_where(error),
-            )
-            return failed_with(failure_text(error.code))
-        except UnknownReferenceError as error:
-            return rejected("project_knowledge_list", error, UNKNOWN_REFERENCE)
-        except FailureError as error:
-            return rejected("project_knowledge_list", error, str(error))
-        except ValueError as error:
-            return rejected("project_knowledge_list", error, INVALID_REQUEST)
-
-    return read_items
-
-
-def build_detail(knowledge: ProjectKnowledge, limits: RenderingLimits) -> BaseTool:
-
-    @tool("project_knowledge_detail", response_format="content_and_artifact")
-    async def read_item(
-        item: str,
-        runtime: ToolRuntime[AgentContext],
         after_relation: str | None = None,
         after_evidence: str | None = None,
         relation_limit: int = limits.knowledge_page_items,
         evidence_limit: int = limits.knowledge_page_items,
     ) -> tuple[str, ToolResult]:
-        """승인 항목 하나와 직접 관계·전사 근거를 읽습니다. item 은 항목 번호(K7)입니다. 관계와 근거는 독립 페이지이고 한쪽 limit=0 은 생략, after_relation·after_evidence 는 이전 결과의 next_after 입니다. current=false 인 관계는 이력이라 현재 사실로 쓰지 않습니다. 근거 본문이 필요할 때 이 도구로 읽습니다."""
+        """선택 프로젝트의 승인 항목을 읽습니다. item(K7)을 주면 그 항목 하나와 직접 관계·전사 근거를, 안 주면 project(P1)의 현재 승인 항목 목록을 읽습니다. 할 일은 담당·기한·상태를 포함합니다. 목록을 이어 읽을 때 after 는 근거에 실린 목록이나 이전 결과가 알려 준 마지막 항목 번호(K30)이고, 승인 버전이 바뀌면 CONFLICT 로 끝나니 after 없이 처음부터 읽습니다. 상세의 관계와 근거는 독립 페이지이고 한쪽 limit=0 은 생략, after_relation·after_evidence 는 이전 결과의 next_after 입니다. current=false 인 관계는 이력이라 현재 사실로 쓰지 않습니다."""
         context = runtime.context
         try:
-            handle = require_handle(context, item)
-            reader, project = reader_for(context, handle.project_id)
-            query = _item_read(
-                context,
-                project,
-                handle,
-                (after_relation, relation_limit),
-                (after_evidence, evidence_limit),
+            if item is not None:
+                pages = ((after_relation, relation_limit), (after_evidence, evidence_limit))
+                return succeeded_with(await _read_item(knowledge, limits, context, item, pages))
+            if project is None:
+                raise invalid_request("project 나 item 중 하나를 줍니다")
+            return succeeded_with(
+                await _read_items(knowledge, limits, context, project, (after, limit))
             )
-            result = await knowledge.read_item(reader, query)
-            text = render_item(
-                result, handle.project_id, limits.tool_result_chars, context.references
-            )
-            return succeeded_with(text)
         except KnowledgeReadError as error:
             logger.debug(
                 "승인 지식을 못 읽어 모델에게 돌려줍니다: code=%s %s",
@@ -133,13 +94,52 @@ def build_detail(knowledge: ProjectKnowledge, limits: RenderingLimits) -> BaseTo
             )
             return failed_with(failure_text(error.code))
         except UnknownReferenceError as error:
-            return rejected("project_knowledge_detail", error, UNKNOWN_REFERENCE)
+            return rejected(_READ, error, UNKNOWN_REFERENCE)
         except FailureError as error:
-            return rejected("project_knowledge_detail", error, str(error))
+            return rejected(_READ, error, str(error))
         except ValueError as error:
-            return rejected("project_knowledge_detail", error, INVALID_REQUEST)
+            return rejected(_READ, error, INVALID_REQUEST)
 
-    return read_item
+    return read_knowledge
+
+
+type _Page = tuple[str | None, int]
+"""이어 읽을 자리(모델이 적은 번호)와 크기입니다."""
+
+
+async def _read_items(
+    knowledge: ProjectKnowledge,
+    limits: RenderingLimits,
+    context: AgentContext,
+    project: str,
+    page: _Page,
+) -> str:
+    project_id = require_project(context, project)
+    reader, project_tsid = reader_for(context, project_id)
+    cursor = _cursor(context.references.items, page[0])
+    if cursor is not None and cursor.project_id != project_id:
+        raise invalid_request("이어 읽을 항목이 다른 프로젝트의 것입니다")
+    query = KnowledgeItemsRead(
+        project_tsid,
+        cursor.approval_version if cursor else None,
+        KnowledgePage(cursor.reference.id if cursor else None, page[1]),
+    )
+    result = await knowledge.read_items(reader, query)
+    return render_items(result, project_id, limits.tool_result_chars, context.references)
+
+
+async def _read_item(
+    knowledge: ProjectKnowledge,
+    limits: RenderingLimits,
+    context: AgentContext,
+    item: str,
+    pages: tuple[_Page, _Page],
+) -> str:
+    handle = require_handle(context, item)
+    reader, project = reader_for(context, handle.project_id)
+    query = _item_read(context, project, handle, *pages)
+    result = await knowledge.read_item(reader, query)
+    return render_item(result, handle.project_id, limits.tool_result_chars, context.references)
 
 
 def build_summary(knowledge: ProjectKnowledge, limits: RenderingLimits) -> BaseTool:
@@ -234,8 +234,8 @@ def _item_read(
     context: AgentContext,
     project: Tsid,
     handle: KnowledgeHandle,
-    relations: tuple[str | None, int],
-    evidence: tuple[str | None, int],
+    relations: _Page,
+    evidence: _Page,
 ) -> KnowledgeItemRead:
     """상세 조회 하나입니다. 이어 읽을 자리는 각 페이지의 (번호, 크기) 입니다."""
     references = context.references
@@ -260,22 +260,13 @@ def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
     budget = limits.tool_result_chars
     return (
         ToolSpec(
-            "project.knowledge_list",
+            "project.knowledge_read",
             "project.knowledge",
             "read",
             None,
-            lambda deps: build_list(deps.knowledge, limits),
+            lambda deps: build_read(deps.knowledge, limits),
             budget,
-            summarize=lambda _: "프로젝트 승인 항목 읽기",
-        ),
-        ToolSpec(
-            "project.knowledge_detail",
-            "project.knowledge",
-            "read",
-            None,
-            lambda deps: build_detail(deps.knowledge, limits),
-            budget,
-            summarize=lambda _: "승인 관계와 근거 읽기",
+            summarize=summarize_read,
         ),
         ToolSpec(
             "project.knowledge_summary",
@@ -287,3 +278,8 @@ def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
             summarize=lambda _: "프로젝트 개념 요약 읽기",
         ),
     )
+
+
+def summarize_read(args: Mapping[str, Any]) -> str:
+    """항목 번호가 있으면 상세, 없으면 목록입니다. 도구가 하나라도 화면 한 줄은 하는 일대로 씁니다."""
+    return "승인 관계와 근거 읽기" if args.get("item") else "프로젝트 승인 항목 읽기"

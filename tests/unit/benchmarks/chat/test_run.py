@@ -14,9 +14,10 @@ from benchmarks.cassette.registry import CassetteRegistry
 from benchmarks.cassette.store import FileCassette, Mode
 from benchmarks.cassette.transport import build_cassette_transport
 from benchmarks.chat.cases import load_cases
-from benchmarks.chat.run import TurnRun, run_case
+from benchmarks.chat.run import TurnRun, _ToolTrace, run_case
 from benchmarks.chat.runtime.metrics import METRIC_LOGGER
 from benchmarks.settings import DEFAULT_SETTINGS, load_settings
+from heymoa.application.dto.turn_events import ToolStarted
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.paths import DATASETS
@@ -104,3 +105,17 @@ async def test_턴_기록의_화면_답에는_표식이_없다(tmp_path: Path) -
         Mode.RECORD, FileCassette(tmp_path), StructuredGateway(CITED), Meter("chat", 1, budget=None)
     )
     assert "[N1]" not in runs[0].answer
+
+
+def _traced(args: dict[str, str]) -> list[str]:
+    started = ToolStarted(tool_call_id="k1", tool="project.knowledge_read", args=args)
+    return _ToolTrace.from_events([started]).names  # noqa: SLF001 — 기록 이름이 기대와 맞닿는 자리입니다
+
+
+def test_승인_지식_읽기는_항목_번호가_있으면_상세로_기록한다() -> None:
+    """데이터셋 기대는 목록과 상세를 갈라 적습니다(`list-due` 는 목록을 기대하고 상세를 막습니다)."""
+    assert _traced({"item": "K1"}) == ["project.knowledge_detail"]
+
+
+def test_승인_지식_읽기는_항목_번호가_없으면_목록으로_기록한다() -> None:
+    assert _traced({"project": "P1"}) == ["project.knowledge_list"]

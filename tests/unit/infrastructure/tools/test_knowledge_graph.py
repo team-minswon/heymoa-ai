@@ -18,7 +18,7 @@ from heymoa.application.services.chat_references import KnowledgeHandle
 from heymoa.application.services.knowledge_graph import GraphRetriever
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.knowledge_graph import build_traverse
-from heymoa.infrastructure.tools.project_knowledge import build_detail
+from heymoa.infrastructure.tools.project_knowledge import build_read
 from tests.factories.chat import context
 from tests.factories.policies import RENDERING
 from tests.unit.application.knowledge_graph.graph_double import (
@@ -165,7 +165,7 @@ async def test_목록에_없던_이웃_항목도_번호를_받아_상세로_이�
 
     text = await build_traverse(deps(GRAPH), RENDERING).ainvoke(args(depth=1, runtime=ctx))
     numbers = [each["number"] for each in json.loads(text)["items"]]
-    await build_detail(
+    await build_read(
         cast(ProjectKnowledge, knowledge),
         RENDERING,
     ).ainvoke({"item": numbers[-1], "runtime": ctx})

@@ -52,7 +52,7 @@ EMPTY_KNOWLEDGE = "(승인된 항목이 아직 없습니다)"
 EMPTY_TASKS = "(할 일이 없습니다)"
 HEADLINES_NOTE = (
     "(색인입니다. 승인 항목·할 일의 내용은 앞부분만 실었습니다. "
-    "전문과 근거는 project_knowledge_detail 로 읽습니다)"
+    "전문과 근거는 project_knowledge_read 에 item 을 주어 읽습니다)"
 )
 
 _FAILURE_TEXT = {
@@ -143,7 +143,7 @@ def _listing(
             value.page.items[-1].reference, project_id, value.approval_version, references
         )
         lines.append(
-            f"(더 있습니다 — project_knowledge_list 에 "
+            f"(더 있습니다 — project_knowledge_read 에 "
             f"project={references.projects.label_of(project_id)}, after={last})"
         )
     return f"{_heading(project_id, what, references)}\n" + "\n".join(lines)

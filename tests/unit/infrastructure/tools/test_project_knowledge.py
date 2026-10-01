@@ -17,7 +17,8 @@ from heymoa.application.policies.chat import RenderingLimits
 from heymoa.application.services.chat_references import KnowledgeHandle
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
-from heymoa.infrastructure.tools.project_knowledge import build_detail, build_list, build_summary
+from heymoa.infrastructure.tools import default_catalog
+from heymoa.infrastructure.tools.project_knowledge import build_read, build_summary
 from tests.factories.chat import context
 from tests.factories.policies import RENDERING
 
@@ -55,8 +56,8 @@ def runtime(projects: tuple[str, ...] = (PROJECT,)) -> ToolRuntime[AgentContext]
 @pytest.mark.parametrize(
     "build,name,args",
     [
-        (build_list, "items", {"project": "P1"}),
-        (build_detail, "item", {"item": "K1"}),
+        (build_read, "items", {"project": "P1"}),
+        (build_read, "item", {"item": "K1"}),
         (build_summary, "summary", {"project": "P1"}),
     ],
 )
@@ -97,7 +98,7 @@ async def test_선택_프로젝트_밖으로_조회하지_않습니다(projects:
         base_url="https://server",
         transport=httpx.MockTransport(unexpected),
     ) as client:
-        tool = build_list(
+        tool = build_read(
             HttpProjectKnowledge(client, "test"),
             RENDERING,
         )
@@ -109,8 +110,8 @@ async def test_선택_프로젝트_밖으로_조회하지_않습니다(projects:
 @pytest.mark.parametrize(
     "build,args",
     [
-        (build_list, {"project": "P1"}),
-        (build_detail, {"item": "K1"}),
+        (build_read, {"project": "P1"}),
+        (build_read, {"item": "K1"}),
         (build_summary, {"project": "P1"}),
     ],
 )
@@ -150,7 +151,7 @@ async def test_상세_생략과_after를_함께_요청하면_HTTP_전에_실패�
         base_url="https://server",
         transport=httpx.MockTransport(unexpected),
     ) as client:
-        tool = build_detail(
+        tool = build_read(
             HttpProjectKnowledge(client, "test"),
             RENDERING,
         )
@@ -165,9 +166,9 @@ async def test_상세_생략과_after를_함께_요청하면_HTTP_전에_실패�
 @pytest.mark.parametrize(
     "build,args",
     [
-        (build_list, {"project": "P9"}),
-        (build_detail, {"item": "K9"}),
-        (build_list, {"project": "P1", "after": "K9"}),
+        (build_read, {"project": "P9"}),
+        (build_read, {"item": "K9"}),
+        (build_read, {"project": "P1", "after": "K9"}),
     ],
 )
 async def test_목록에_없는_번호는_HTTP_전에_거절합니다(
@@ -202,7 +203,7 @@ async def test_다른_프로젝트의_항목_번호로는_이어_읽지_않습�
     async with httpx.AsyncClient(
         base_url="https://server", transport=httpx.MockTransport(unexpected)
     ) as client:
-        tool = build_list(
+        tool = build_read(
             HttpProjectKnowledge(client, "test"),
             RENDERING,
         )
@@ -212,3 +213,59 @@ async def test_다른_프로젝트의_항목_번호로는_이어_읽지_않습�
         )
         text = await tool.ainvoke({"project": "P1", "after": "K2", "runtime": ctx})
     assert text.startswith("INVALID_REQUEST:") and not calls
+
+
+@pytest.mark.parametrize(
+    "args,path",
+    [
+        ({"project": "P1"}, f"/internal/v1/projects/{PROJECT}/knowledge/items"),
+        ({"item": "K1"}, f"/internal/v1/projects/{PROJECT}/knowledge/items/{ITEM}"),
+        (
+            {"project": "P1", "item": "K1"},
+            f"/internal/v1/projects/{PROJECT}/knowledge/items/{ITEM}",
+        ),
+    ],
+)
+async def test_항목_번호를_주면_상세를_안_주면_목록을_읽습니다(
+    args: dict[str, str], path: str
+) -> None:
+    """목록과 상세는 같은 것을 다른 깊이로 읽습니다. 모델은 번호를 아는지만 보고 고릅니다."""
+    calls: list[httpx.Request] = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        name = "item" if "item" in args else "items"
+        return httpx.Response(200, content=(FIXTURES / f"{name}.json").read_bytes())
+
+    async with httpx.AsyncClient(
+        base_url="https://server", transport=httpx.MockTransport(respond)
+    ) as client:
+        tool = build_read(HttpProjectKnowledge(client, "test"), RENDERING)
+        await tool.ainvoke({"runtime": runtime(), **args})
+    assert calls[0].url.path == path
+
+
+async def test_프로젝트도_항목도_없으면_HTTP_전에_거절합니다() -> None:
+    calls: list[httpx.Request] = []
+
+    def unexpected(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        raise AssertionError("무엇을 읽을지 모르면 HTTP 전에 거절해야 합니다")
+
+    async with httpx.AsyncClient(
+        base_url="https://server", transport=httpx.MockTransport(unexpected)
+    ) as client:
+        tool = build_read(HttpProjectKnowledge(client, "test"), RENDERING)
+        text = await tool.ainvoke({"runtime": runtime()})
+    assert text.startswith("INVALID_REQUEST:") and not calls
+
+
+def test_승인_지식_도구는_읽기_요약_탐색_셋이다() -> None:
+    """목록과 상세를 하나로 합쳤습니다. 다시 갈리면 모델이 고를 이름이 늘어납니다."""
+    names = default_catalog(RENDERING).model_names({"project.knowledge"}, ())
+
+    assert names == {
+        "project_knowledge_read",
+        "project_knowledge_summary",
+        "project_knowledge_graph",
+    }
