@@ -333,3 +333,13 @@ def test_녹음과_다른_한_방향이면_그_방향의_관계만_남긴다() -
     data = _graph(_case(knowledge=[out]), "INCOMING")
 
     assert (data["relations"], data["items"]) == ([], [])
+
+
+def test_시작_항목이_여럿이면_그중_하나를_덮는_녹음도_합친다() -> None:
+    """모델이 녹음된 시작 항목에 다른 항목을 더해 부르면 NOT_FOUND 로 거짓 부재가 됐습니다(incoming-task-completed)."""
+    into = _recorded("INCOMING", _edge("R1", "0ITEM0000000B", "0ITEM0000000A"))
+    params = {"itemId": ["0ITEM0000000B", "0ITEM0000000A"], "direction": "INCOMING", "hops": 1}
+
+    data = _send_get(_case(knowledge=[into]), f"{_KNOWLEDGE}/relations", params).json()["data"]
+
+    assert [each["id"] for each in data["relations"]] == ["R1"]

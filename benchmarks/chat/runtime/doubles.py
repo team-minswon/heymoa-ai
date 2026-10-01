@@ -257,18 +257,24 @@ def _knowledge_response(case: ChatCase, request: _KnowledgeRequest, attempt: int
 def _relations_in_direction(
     case: ChatCase, request: _KnowledgeRequest, attempt: int
 ) -> dict[str, Any] | None:
-    """같은 시작 항목의 녹음된 관계 조회를 요청한 방향에 맞게 거르고 합칩니다. 녹음이 없으면 `None` 입니다.
+    """요청한 시작 항목들을 덮는 녹음된 관계 조회를 요청한 방향에 맞게 거르고 합칩니다. 녹음이 없으면 `None` 입니다.
 
-    모델이 녹음과 다른 방향(`BOTH` 등)으로 부르면 서버는 그 방향의 관계를 주는데, 대역이 `NOT_FOUND` 로
-    답하면 모델이 승인 지식이 없다고 답해 거짓 부재가 됩니다. 녹음에 없는 방향의 관계는 없는 것으로 칩니다.
+    모델이 녹음과 다른 방향(`BOTH` 등)으로 부르거나 녹음된 시작 항목에 다른 항목을 더해 부르면 서버는
+    그 frontier 의 관계를 주는데, 대역이 `NOT_FOUND` 로 답하면 모델이 승인 지식이 없다고 답해 거짓
+    부재가 됩니다. 녹음에 없는 방향·시작 항목의 관계는 없는 것으로 칩니다.
     """
+    frontier = set(request.params.get_list("itemId"))
     recorded = [
         stub.data
         for stub in case.knowledge
         if stub.status == 200
         and stub.data is not None
+        and _covers(stub, frontier)
         and _stub_matches(
-            replace(stub, query={k: v for k, v in stub.query.items() if k != "direction"}),
+            replace(
+                stub,
+                query={k: v for k, v in stub.query.items() if k not in ("direction", "itemId")},
+            ),
             request,
             attempt,
         )
@@ -276,7 +282,6 @@ def _relations_in_direction(
     if not recorded:
         return None
     direction = request.params.get("direction", "BOTH")
-    frontier = set(request.params.get_list("itemId"))
     relations = {
         relation["id"]: relation
         for data in recorded
@@ -296,6 +301,12 @@ def _relations_in_direction(
         "relations": list(relations.values()),
         "truncated": truncated,
     }
+
+
+def _covers(stub: KnowledgeStub, frontier: set[str]) -> bool:
+    """녹음의 시작 항목이 모두 요청 frontier 안에 있는가. 시작 항목을 안 적은 녹음은 무엇에나 맞습니다."""
+    recorded = stub.query.get("itemId", [])
+    return set([recorded] if isinstance(recorded, str) else recorded) <= frontier
 
 
 def _faces(direction: str, relation: dict[str, Any], frontier: set[str]) -> bool:
