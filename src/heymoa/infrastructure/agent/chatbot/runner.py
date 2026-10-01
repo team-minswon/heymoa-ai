@@ -101,7 +101,7 @@ class LangGraphAgentRunner(AgentRunner):
                 yield GraphSession(
                     graph,
                     context,
-                    self._build_events(context.references),
+                    self._build_events(profile, context.references),
                     profile.limits.orchestrator_steps,
                     callbacks,
                 )
@@ -131,14 +131,17 @@ class LangGraphAgentRunner(AgentRunner):
             )
         return self._graphs[profile.key]
 
-    def _build_events(self, references: ChatReferences) -> GraphEvents:
+    def _build_events(self, profile: ResolvedProfile, references: ChatReferences) -> GraphEvents:
+        """고쳐 쓰기를 켜면 답을 노드가 끝낼 때 흘립니다. 토큰은 덧붙이기만 되는 계약이라 흘린 답은 못 바꿉니다."""
+        held = profile.spec.repair.enabled
         return GraphEvents(
             self._catalog,
             is_handoff,
             self._policy.limits.rendering.narration_chars,
             references,
-            answers=ANSWER_NODES,
+            answers=frozenset() if held else ANSWER_NODES,
             narrates=NARRATION_NODES,
+            holds=ANSWER_NODES if held else frozenset(),
         )
 
 

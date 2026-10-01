@@ -366,6 +366,51 @@ async def test_인용_표식은_checkpoint_이력에_남는다(seeded: str, valk
     assert any("[N1]" in str(m.content) for m in earlier)
 
 
+REPAIRED = "결제 모듈 리팩터링은 다음 스프린트에 들어갑니다."
+"""`CITED` 에서 표식을 걷은 답입니다. 고쳐 쓴 뒤 화면과 저장에 나가야 하는 글입니다."""
+
+
+@pytest.fixture
+def repairing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """실험이 켜는 것과 같은 덮어쓰기로 고쳐 쓰기를 켭니다."""
+    policies = apply_overrides(load_policies(), {"chat.profiles.chat.repair.enabled": True})
+    monkeypatch.setattr(assembly, "load_policies", lambda: policies)
+
+
+def _miscited_model() -> ScriptedChatModel:
+    """검색한 뒤 없는 번호를 단 답을 쓰고, 고쳐 쓰라면 맞는 번호로 다시 씁니다."""
+    search = ToolCall(name="transcripts_search", args={"query": "결제 모듈 리팩터링"}, id="c1")
+    return ScriptedChatModel(
+        replies=[
+            AIMessage(content="", tool_calls=[search]),
+            AIMessage(content="결제 모듈은 취소됐습니다 [N99]."),
+            AIMessage(content=CITED),
+        ],
+        prompts=[],
+    )
+
+
+@pytest.mark.usefixtures("repairing")
+async def test_고쳐_쓰면_고친_답만_토큰으로_나간다(seeded: str, valkey_url: str) -> None:
+    """고치기 전 답의 조각이 섞이면 화면에 두 답이 이어 붙습니다."""
+    app = _app(seeded, valkey_url, _Server(), _miscited_model())
+
+    async with app.router.lifespan_context(app):
+        events = await _send(app, "결제 얘기 있었나요?")
+
+    assert "".join(e["delta"] for e in events if e["event"] == "token") == REPAIRED
+
+
+@pytest.mark.usefixtures("repairing")
+async def test_고쳐_쓰면_고친_답이_표식_없이_저장될_답이_된다(seeded: str, valkey_url: str) -> None:
+    app = _app(seeded, valkey_url, _Server(), _miscited_model())
+
+    async with app.router.lifespan_context(app):
+        events = await _send(app, "결제 얘기 있었나요?")
+
+    assert events[-1]["content"] == REPAIRED
+
+
 async def test_색인_방식은_범위_전사를_싣지_않고_도구로_읽는다(
     seeded: str, valkey_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
