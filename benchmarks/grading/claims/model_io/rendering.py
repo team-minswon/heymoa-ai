@@ -17,6 +17,7 @@ from benchmarks.grading.claims.model_io.inputs import (
     PairInput,
     Proposition,
     RelationInput,
+    SourceText,
     Span,
     Summary,
 )
@@ -54,6 +55,12 @@ _LANE_NAME = {
 
 _KINDS_SLOT = "관계의 정의 버전에 맞는 종류마다 이름·뜻·방향 한 줄"
 
+_BARE_SOURCE_LANES = frozenset({Workflow.LIVE})
+"""원천 머리를 `원천 {id}` 한 줄로 싣는 lane 입니다. APP-600 이 이 모양의 입력으로 판정 기준을 동결했습니다.
+
+나머지 lane 은 `<원천 id="…">` 로 싣습니다. 한 줄 머리는 판정자가 `source_id` 에 "원천 answer" 를 베껴 적게 합니다. 동결이 풀리면 이 집합을 비웁니다.
+"""
+
 
 def lane_prompt_texts(snapshot: ClaimPromptSnapshot, workflow: Workflow) -> dict[str, str]:
     """`workflow` 자리의 판정자에게 실제로 보이는 판정자 소유 문장입니다. 평가 버전은 이것에 묶습니다.
@@ -71,9 +78,7 @@ def lane_prompt_texts(snapshot: ClaimPromptSnapshot, workflow: Workflow) -> dict
 def render_decomposition(
     subject: DecompositionInput, snapshot: ClaimPromptSnapshot | None = None
 ) -> str:
-    text = "\n\n".join(
-        f"원천 {source.source_id}\n{_numbered(source.lines)}" for source in subject.sources
-    )
+    text = "\n\n".join(_source(source, subject.lane) for source in subject.sources)
     template = (
         snapshot.prompt(ClaimTask.DECOMPOSITION)
         if snapshot
@@ -172,6 +177,13 @@ def _lane_template(template: str, workflow: Workflow) -> str:
     if template.count(slot) != 1:
         raise KeyError(f"프롬프트 자리가 하나가 아닙니다: {_LANE_SLOT}")
     return _LANE_OPTION.sub("", template).replace(slot, sentences[_LANE_NAME[workflow]])
+
+
+def _source(source: SourceText, lane: Workflow) -> str:
+    lines = _numbered(source.lines)
+    if lane in _BARE_SOURCE_LANES:
+        return f"원천 {source.source_id}\n{lines}"
+    return f'<원천 id="{source.source_id}">\n{lines}\n</원천>'
 
 
 def _relation(subject: RelationInput) -> str:

@@ -159,7 +159,7 @@ class _ClaimJudging:
             await self._judge_pair(row, pair)
 
     async def _label(self, unit: Statements) -> _Labeled:
-        subject = DecompositionInput(unit.sources)
+        subject = DecompositionInput(unit.sources, unit.lane)
         decomposition = await self._ask(
             partial(decompose, self._model, subject, self._prompt_snapshot),
             Outcome.DECOMPOSITION_FAILED,
