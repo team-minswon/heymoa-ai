@@ -30,6 +30,11 @@ SAMPLES = DATASETS / "samples"
             "맞췄습니다. 수동 배포 대기열이 11건 쌓여 계획을 바꿨습니다.",
             id="chain3-deploy",
         ),
+        pytest.param(
+            "synthetic-agent-execution-cases-48/confuse-plan-price-owner.json",
+            "프로 요금제는 월 19,900원이며, 담당자는 소라 님입니다.",
+            id="confuse-plan-price-owner",
+        ),
     ],
 )
 def test_스모크에서_낱말_규칙에_진_정답이_회수로_셉니다(path: str, answer: str) -> None:
