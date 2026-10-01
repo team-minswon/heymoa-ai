@@ -565,6 +565,7 @@ def _live_classifier(
             shortlist_items=shortlist,
             window_tokens=window,
             vectors=cache,
+            precision=policies.live.precision_judge,
         ),
         cache,
         index,

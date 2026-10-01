@@ -1,9 +1,10 @@
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
 from dataclasses import replace
-from typing import Any, cast
+from typing import Any
 from uuid import UUID
 
+import anyio
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.callbacks.manager import AsyncCallbackManager
 from langchain_core.language_models import BaseChatModel
@@ -23,11 +24,23 @@ from heymoa.application.interfaces.live.errors import (
 )
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.interfaces.proposal_index import ShortlistIndex
-from heymoa.application.policies.classification import ClassificationPolicy, LiveContextSpec
+from heymoa.application.policies.classification import (
+    ClassificationPolicy,
+    LiveContextSpec,
+    PrecisionJudgeSpec,
+)
 from heymoa.application.policies.nodes import Effort, NodeSpec
+from heymoa.application.services.live.precision import PrecisionOutcome, select_precision_items
 from heymoa.infrastructure.agent.live.graph import build_live_context_graph
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
-from heymoa.infrastructure.agent.live.state import RESULT, RUN_KEY, SNAPSHOT
+from heymoa.infrastructure.agent.live.precision import ModelPrecisionJudge
+from heymoa.infrastructure.agent.live.state import (
+    PRECISION,
+    RESULT,
+    RUN_KEY,
+    SNAPSHOT,
+    LiveContextState,
+)
 from heymoa.infrastructure.llm.failures import FailureKind, translate
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -52,6 +65,7 @@ class LiveContextClassifier(ContextClassifier):
         model_observer: LiveClassifierObserver | None = None,
         monotonic: Callable[[], float] = time.perf_counter,
         vectors: QueryVectors | None = None,
+        precision: ModelPrecisionJudge | None = None,
     ) -> None:
         self._model_observer = model_observer or LiveClassifierObserver()
         self._monotonic = monotonic
@@ -64,23 +78,37 @@ class LiveContextClassifier(ContextClassifier):
             index,
             self._model_callbacks,
             vectors=vectors,
+            precision=precision,
         )
         self._callbacks = callbacks
+        self._precision = precision
 
     async def classify(self, snapshot: LiveSnapshot, *, run_key: str) -> ClassificationResult:
+        results = [result async for result in self.stream_results(snapshot, run_key=run_key)]
+        return results[-1]
+
+    async def stream_results(
+        self, snapshot: LiveSnapshot, *, run_key: str
+    ) -> AsyncIterator[ClassificationResult]:
+        """추출 결과를 내고, 정밀 판정이 끝나면 판정 결과를 냅니다.
+
+        바깥 취소로 판정이 끊기면 그 사유를 관측에 남기고 취소를 그대로 올립니다. 이미 낸
+        추출 결과를 쓸지는 부른 쪽이 정합니다.
+        """
         handlers = self._callbacks()
         manager = AsyncCallbackManager(list(handlers), list(handlers))
         config: RunnableConfig = {"callbacks": manager}
         started = self._monotonic()
+        state: LiveContextState = {}
         try:
             with set_config_context(config) as context:
-                state = await coro_with_context(
-                    self._graph.ainvoke(
-                        {SNAPSHOT: snapshot, RUN_KEY: run_key},
-                        config=config,
-                    ),
-                    context,
+                steps = self._graph.astream(
+                    {SNAPSHOT: snapshot, RUN_KEY: run_key}, config=config, stream_mode="values"
                 )
+                while (step := await coro_with_context(_next_state(steps), context)) is not None:
+                    state = step
+                    if RESULT in state:
+                        yield state[RESULT]
         except SnapshotValidationError as error:
             raise LiveContractError("snapshot 계약 검증에 실패했습니다") from error
         except Exception as error:
@@ -92,25 +120,41 @@ class LiveContextClassifier(ContextClassifier):
             # 나머지는 이 cycle 만 실패합니다. **잔액 소진도 lane 을 안 세웁니다** —
             # 거절은 과금되지 않고, 충전하면 다음 주기가 저절로 통과합니다.
             raise
-        result = cast(ClassificationResult, state[RESULT])
+        except anyio.get_cancelled_exc_class():
+            if RESULT in state:
+                self._observe(run_key, self._mark_cut(state), started)
+            raise
+        self._observe(run_key, state, started)
+
+    def _mark_cut(self, state: LiveContextState) -> LiveContextState:
+        """판정할 명제가 있었는데 판정이 안 끝났으면 끊긴 사유를 붙입니다."""
+        result = state[RESULT]
+        if (
+            PRECISION in state
+            or self._precision is None
+            or not select_precision_items(result, self._precision.spec)
+        ):
+            return state
+        return state | {PRECISION: PrecisionOutcome(result, skipped="cancelled")}
+
+    def _observe(self, run_key: str, state: LiveContextState, started: float) -> None:
+        if PRECISION in state:
+            self._model_observer.judged(run_key=run_key, outcome=state[PRECISION])
         self._model_observer.classified(
             run_key=run_key,
-            result=result,
+            result=state[RESULT],
             elapsed_ms=max(0, round((self._monotonic() - started) * 1000)),
         )
-        return result
 
-    def _model_callbacks(self, run_key: str, model_version: str) -> list[BaseCallbackHandler]:
-        """호출이 하나라 `call` 은 상수입니다.
-
-        관측자 서명에서 빼지 않습니다. 호출을 다시 가르는 안이 살아 있고, 뺐다가 되돌리면
-        그동안의 지표가 갈래 없이 쌓여 비교가 끊깁니다.
-        """
+    def _model_callbacks(
+        self, run_key: str, call: str, model_version: str
+    ) -> list[BaseCallbackHandler]:
+        """추출(`context`)과 정밀 판정(`precision`)의 호출 지표를 갈래로 나눠 셉니다."""
         return [
             _LiveModelHandler(
                 self._model_observer,
                 run_key,
-                "context",
+                call,
                 model_version,
                 self._monotonic,
             )
@@ -181,6 +225,11 @@ class _LiveModelHandler(BaseCallbackHandler):
         return max(0, round((self._monotonic() - started) * 1000))
 
 
+async def _next_state(steps: AsyncIterator[Any]) -> Any:
+    """그래프를 한 단계 진행해 그 뒤 상태를 돌려줍니다. 끝났으면 `None` 입니다."""
+    return await anext(steps, None)
+
+
 def _first_message(response: LLMResult) -> BaseMessage | None:
     for generations in response.generations:
         for generation in generations:
@@ -206,6 +255,7 @@ def build_live_context_classifier(
     shortlist_items: int | None = None,
     window_tokens: int | None = None,
     retrieval: Mapping[str, Any] | None = None,
+    precision: PrecisionJudgeSpec | None = None,
 ) -> ContextClassifier:
     """배포가 정한 모델·토크나이저·정책을 한 자리에서 조립합니다.
 
@@ -222,6 +272,8 @@ def build_live_context_classifier(
 
     **`QueryVectors` 를 여기서 만들지 않습니다.** 부르는 쪽이 만들어 참조를 쥐고 있어야
     소요 표본(`query_ms`)을 읽을 수 있습니다.
+
+    `precision` 의 정밀 판정이 켜져 있고 판정자가 `model` 이면 추출 뒤에 판정 노드를 붙입니다.
     """
     # `effort` override 는 **재보기 위한 것**입니다. 같은 표본을 다른 강도로 돌려야
     # 강도가 행동을 바꾸는지 갈립니다. 얹은 뒤에 다시 검증합니다 — 갈아 끼우는 자리가
@@ -260,4 +312,14 @@ def build_live_context_classifier(
         index=index,
         model_observer=model_observer,
         vectors=vectors,
+        precision=_precision_judge(models, prompts, precision),
     )
+
+
+def _precision_judge(
+    models: ModelRegistry, prompts: PromptSource, spec: PrecisionJudgeSpec | None
+) -> ModelPrecisionJudge | None:
+    if spec is None or not spec.has_model_judge():
+        return None
+    model = models.chat_model(spec, max_retries=0, output_token_limit=spec.output_token_limit)
+    return ModelPrecisionJudge(model, spec, prompts)

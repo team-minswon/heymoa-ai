@@ -32,6 +32,24 @@ context:
   # reasoning tail 이 처리 지연 목표를 넘지 않게 하는 상한입니다. minimal 의 출력 최대 855 를 덮습니다.
   output_token_limit: 1536
 
+# 정밀 판정: 추출(`context`)이 낸 새 결정·할 일·현안을 한 호출로 다시 보고 유지·종류 변경·버림을 정합니다(APP-773).
+# 추출은 재현율, 여기는 정밀도입니다. 한 프롬프트에 둘을 시키면 잡음은 55~70% 줄었지만 놓친 결정·할 일이 2.4배였습니다.
+# 판정 호출이 실패하거나 `timeout_seconds` 를 넘으면 추출 결과를 그대로 씁니다.
+# `judge_source: model` 이면 이 자리가 Jev 의 명제 거름을 대신합니다(답변 규칙은 그대로). `jev` 로 두거나 끄면 지금처럼 Jev 가 거릅니다.
+# 되돌리는 조건: 실제 회의 재생에서 놓친 결정·할 일이 판정 없는 추출보다 늘면 `jev` 로 돌립니다.
+precision_judge:
+  enabled: true
+  judge_source: model
+  model: openai/gpt-6-luna
+  effort: minimal
+  prompt: live/precision
+  timeout_seconds: 15.0
+  # minimal 의 추론 토큰까지 덮는 상한입니다. 판정 항목 8 개는 200 tok 안팎입니다.
+  output_token_limit: 1024
+  # 한 cycle 의 새 명제 상한(`max_deltas` 7)을 덮습니다.
+  max_items: 8
+  judged_kinds: [DECISION, ACTION_ITEM, ISSUE]
+
 # 선별: 모델에게 보일 명제 후보를 어떻게 고르나입니다. 표면형·식별자·의미·되살리기 네 축을 RRF 로
 # 합칩니다. 가중치 0 은 그 축을 안 세웁니다. 실제 회의 재생(`tests/replay/arms.py`)으로 재서 바꿉니다.
 retrieval:

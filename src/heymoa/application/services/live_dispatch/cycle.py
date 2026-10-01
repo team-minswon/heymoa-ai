@@ -313,15 +313,26 @@ class AttemptExecutor:
     ) -> _Classified:
         with timings.measure("index_ms", self._monotonic):
             index_failure = await self._index_snapshot(snapshot)
-        with (
-            timings.measure("model_ms", self._monotonic),
-            anyio.fail_after(self._lane.model_timeout_seconds),
-        ):
-            result = await self._classifier.classify(snapshot, run_key=attempt.run_key.to_string())
+        with timings.measure("model_ms", self._monotonic):
+            result = await self._latest_result(snapshot, attempt.run_key.to_string())
         record, record_failure = _build_cycle_record(result)
         return _Classified(
             result, record, record_failure, _build_shortlist_report(result), index_failure
         )
+
+    async def _latest_result(self, snapshot: LiveSnapshot, run_key: str) -> ClassificationResult:
+        """모델 마감 안에 나온 마지막 결과입니다. 정밀 판정이 마감에 끊기면 추출 결과로 섭니다.
+
+        Raises:
+            TimeoutError: 마감까지 결과가 하나도 나오지 않았을 때.
+        """
+        latest: ClassificationResult | None = None
+        with anyio.move_on_after(self._lane.model_timeout_seconds):
+            async for result in self._classifier.stream_results(snapshot, run_key=run_key):
+                latest = result
+        if latest is None:
+            raise TimeoutError
+        return latest
 
     async def _write_request(self, snapshot: LiveSnapshot, result: ClassificationResult) -> bytes:
         """요청 본문을 만듭니다. 여기서 깨지는 것은 우리 계약이라 lane 을 세웁니다."""

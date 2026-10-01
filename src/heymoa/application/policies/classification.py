@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from heymoa.application.policies.judgement import JudgementPolicy
 from heymoa.application.policies.nodes import Capability, NodeSpec
+from heymoa.domain.value_objects.proposal import ProposalKind
 
 __all__ = [
     "ClassificationPolicy",
@@ -12,11 +13,13 @@ __all__ = [
     "LiveContextPolicy",
     "LiveContextSpec",
     "OutputFormat",
+    "PrecisionJudgeSpec",
     "RetrievalScope",
 ]
 
 type RetrievalScope = Literal["batch", "window+batch"]
 type OutputFormat = Literal["changes", "candidate"]
+type JudgeSource = Literal["model", "jev"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,6 +94,31 @@ class LiveContextSpec(NodeSpec):
         return super().required_capabilities() | {Capability.STRUCTURED_OUTPUTS}
 
 
+class PrecisionJudgeSpec(NodeSpec):
+    """추출된 새 명제 중 결정·할 일·현안을 다시 보는 정밀 판정 호출 자리입니다(APP-773).
+
+    추출은 재현율을, 이 자리는 정밀도를 맡습니다. 한 프롬프트에 둘을 시키면 놓친 결정·할 일이
+    2.4배로 늘었습니다.
+    """
+
+    enabled: bool
+    judge_source: JudgeSource = "model"
+    """새 명제를 거르는 판정자입니다. `model` 이면 이 자리가 Jev 의 명제 거름을 대신합니다."""
+    timeout_seconds: float = Field(gt=0)
+    """판정 호출 하나의 상한입니다. 넘으면 추출 결과를 그대로 씁니다."""
+    output_token_limit: int = Field(gt=0)
+    max_items: int = Field(gt=0)
+    """한 호출에 싣는 명제 수이자 출력 항목 번호 enum 의 상한입니다. 넘는 명제는 판정 없이 남습니다."""
+    judged_kinds: frozenset[ProposalKind]
+
+    def has_model_judge(self) -> bool:
+        """정밀 판정 모델이 새 명제를 거르나입니다. 아니면 Jev 가 지금처럼 거릅니다."""
+        return self.enabled and self.judge_source == "model"
+
+    def required_capabilities(self) -> frozenset[Capability]:
+        return super().required_capabilities() | {Capability.STRUCTURED_OUTPUTS}
+
+
 class RetrievalPolicy(BaseModel):
     """선별이 모델에게 무엇을 얼마나 보이나입니다. 실제 회의 재생으로 재서 바꾸는 값이라 `live.yml` 에 둡니다.
 
@@ -120,3 +148,4 @@ class LiveContextPolicy(BaseModel):
     agenda_window_utterances: int = Field(gt=0)
     """안건 선언을 받아 주는 회의 앞부분의 발화 수입니다. 그 밖의 AGENDA 는 코드가 버립니다."""
     judge: JudgementPolicy
+    precision_judge: PrecisionJudgeSpec

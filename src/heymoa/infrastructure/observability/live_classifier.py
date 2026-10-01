@@ -7,6 +7,7 @@ from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
 from heymoa.application.dto.live import ClassificationResult
+from heymoa.application.services.live.precision import PrecisionOutcome
 from heymoa.domain.value_objects.change import DropReason
 from heymoa.infrastructure.llm.usage import GatewayUsage, normalize
 
@@ -25,6 +26,39 @@ class LiveClassifierObserver:
         self._cycles = selected.create_counter("heymoa.live_context.cycle")
         self._deltas = selected.create_counter("heymoa.live_context.delta")
         self._drops = selected.create_counter("heymoa.live_context.drop")
+        self._verdicts = selected.create_counter("heymoa.live_context.precision.verdict")
+        self._judge_failures = selected.create_counter("heymoa.live_context.precision.failure")
+        self._judge_skips = selected.create_counter("heymoa.live_context.precision.skipped")
+
+    def judged(self, *, run_key: str, outcome: PrecisionOutcome) -> None:
+        """정밀 판정이 유지·변경·버린 수와 실패·건너뜀입니다. 그 둘은 추출 결과로 섰습니다."""
+        try:
+            logger.info(
+                "실시간 정밀 판정: run_key=%s kept=%d changed=%d dropped=%d error_type=%s "
+                "skipped=%s",
+                run_key,
+                outcome.kept,
+                outcome.changed,
+                outcome.dropped,
+                outcome.error or "none",
+                outcome.skipped or "none",
+            )
+            if outcome.skipped is not None:
+                self._judge_skips.add(1, {"reason": outcome.skipped})
+                return
+            if outcome.error is not None:
+                self._judge_failures.add(1, {"error_type": outcome.error})
+                return
+            for verdict, count in (
+                ("kept", outcome.kept),
+                ("changed", outcome.changed),
+                ("dropped", outcome.dropped),
+            ):
+                self._verdicts.add(count, {"verdict": verdict})
+        except Exception as error:  # noqa: BLE001
+            logger.debug(
+                "실시간 정밀 판정 지표를 남기지 못했습니다: error_type=%s", type(error).__name__
+            )
 
     def classified(self, *, run_key: str, result: ClassificationResult, elapsed_ms: int) -> None:
         """cycle 하나가 무엇을 냈는지입니다.

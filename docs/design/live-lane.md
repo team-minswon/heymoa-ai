@@ -15,14 +15,15 @@
 sequenceDiagram
     participant S as heymoa-server
     participant L as live lane
-    participant M as LLM(분류)
+    participant M as LLM(추출·정밀 판정)
     participant J as 판정(Jev)
     L->>S: discovery (진행 중 회의 ＋ 원장의 회의를 noteId 로)
     L->>S: /transcript (대기 칸 구간 또는 워터마크 다음)
     L->>L: 배치 게이트 (policies.live 토큰·시간·경계)
-    L->>M: 분리 — 명제·종류·근거 (호출 1, model_timeout_seconds)
+    L->>M: 추출 — 명제·종류·근거 (호출 1, model_timeout_seconds)
+    L->>M: 정밀 판정 — 새 결정·할 일·현안 (호출 1, precision_judge.timeout_seconds)
     L->>L: 답변 규칙 (코드)
-    L->>J: 필터 Noul × 새 명제 (호출 1, judge_timeout_seconds)
+    L->>J: 필터 Noul × 새 명제 (judge_source: jev 일 때만, judge_timeout_seconds)
     L->>S: apply(runId)
     S-->>L: 적용 결과
     Note over L: 시도를 닫고 관계 흐름에 신호만 준다. 관계 판정을 기다리지 않는다(아래 「관계 흐름」)
@@ -121,12 +122,33 @@ server 를 먼저 배포한다. 옛 server 와 짝이면 틀린 판정은 없지
 처리로 읽습니다(`ApplyStatus.is_applied`) — 다시 들면 같은 발화로 모델을 또 부르는 가짜 실패입니다.
 회의 뒤 준비 판정도 그 run 을 성공 반영으로 셉니다.
 
+## 두 단계 분류
+
+분류 그래프는 추출과 정밀 판정 두 단계다(APP-773). 추출(`live/context`)은 재현율을, 정밀 판정(`live/precision`)은
+정밀도를 맡는다. 한 프롬프트에 둘을 시키면 잡음과 없는 결정은 55~70% 줄었지만 놓친 결정·할 일이 2.4배였다.
+
+```mermaid
+flowchart LR
+    A[맥락 만들기<br/>build-context] --> B[선별<br/>retrieve] --> C[추출 호출<br/>invoke-model] --> D[해석<br/>validate-resolve]
+    D --> E[정밀 판정<br/>precision-judge]
+    E -->|유지·종류 변경·버림| F[결과]
+    E -.->|호출 실패·상한 초과| G[추출 결과 그대로]
+    D -.->|판정 끔·jev| F
+```
+
+- 판정 대상은 새 명제 중 `judged_kinds`(결정·할 일·현안)이고, 한 호출에 `max_items` 까지 싣는다. 넘는 명제는 판정 없이 남는다
+- 출력은 항목 번호(정책 상한까지의 enum)마다 `KEEP`·`RECLASSIFY`·`DROP` 이다. 스키마가 상수라 지시가 캐시된다. 틀린 항목만 버리고 그 명제는 남긴다. 항목이 전부 틀리면 호출 실패로 본다
+- 버림은 `SCREENED_PRECISION` 으로 탈락에 남는다
+- 기준은 「확신이 없으면 남긴다」, 「자기 약속과 진행자 배정은 할 일」, 그리고 진행 잡음·받아들이는 말 없는 외부 권유·허락하는 조언·투표 중 개인 선호를 버린다
+- 정책은 `live.yml` 의 `precision_judge` 다(모델·강도·프롬프트·`timeout_seconds`·켬 여부·`judge_source`). `judge_source: model` 이고 켜져 있으면 Jev 는 새 명제를 거르지 않고 관계에만 쓴다. 끄거나 `jev` 면 지금처럼 Jev 가 거른다
+
 ## 필터와 판정
 
 | 단계 | 무엇 | 자리 |
 |---|---|---|
 | 답변 규칙 | 근거 발화 바로 앞이 물음이고 근거 발화 자체는 물음이 아닌 명제를 버린다 | `application/services/live/screening.py` |
-| Jev 필터 | 새 명제마다 Noul 하나. 문턱 아래는 `SCREENED_JUDGE` 로 버리고, 통과분 점수는 revision `metadata` 에 내부용으로만 싣는다. 점수는 확률이 아니라 순위다. 물음 상한(`max_questions_per_call`)을 넘은 명제는 싣지 않고 판정 없이 통과시키며, 그 수를 `heymoa.live_context.judge_truncated` 로 센다 | `PropositionJudge` port · `llm/decisions.py` |
+| 정밀 판정 | 위 「두 단계 분류」. 분류 그래프 안의 노드이고, 분류기는 노드가 끝날 때마다 결과를 낸다(`stream_results`: 추출 → 판정). cycle 은 `model_timeout_seconds` 안에 나온 마지막 결과를 쓴다 — 판정이 그 마감에 끊기면 추출 결과로 서고 `precision.skipped{reason=cancelled}` 로 센다. 추출 전에 끊기면 실패다. 판정 자체 상한(`precision_judge.timeout_seconds`)은 따로 건다 | `agent/live/precision.py` · `agent/live/classifier.py` · `application/services/live_dispatch/cycle.py` |
+| Jev 필터 | `precision_judge` 가 모델 판정이 아닐 때만. 새 명제마다 Noul 하나. 문턱 아래는 `SCREENED_JUDGE` 로 버리고, 통과분 점수는 revision `metadata` 에 내부용으로만 싣는다. 점수는 확률이 아니라 순위다. 물음 상한(`max_questions_per_call`)을 넘은 명제는 싣지 않고 판정 없이 통과시키며, 그 수를 `heymoa.live_context.judge_truncated` 로 센다 | `PropositionJudge` port · `llm/decisions.py` |
 | Jev 관계 | 도착 명제마다 Jev 한 호출, 그 안에서 관계 × 후보마다 Noul 하나. 필터 질문과는 따로 부른다(Jev 는 호출 예산에 안 센다, 09-28). 기준 문장은 `relations.yml` 의 `holds`·`not_holds`. 질문 하나의 후보 상한(`max_candidates_per_question`)에 잘려 못 물은 수를 `heymoa.live_context.relation_question`{outcome=truncated} 로 센다 | `agent/live/relations/jev_judge.py` |
 
 판정 실패·timeout 은 전부 통과이고 lane 은 계속 돈다.
@@ -244,6 +266,9 @@ lane 이 서는 자리: 인증 → `BLOCKED_AUTH`(재기동으로만 해제), �
 처리 지연 p95 와 15 초 초과 비율 · 버림 비율(규칙·판정) · 분류 프롬프트 토큰 p95·최대 · 판정 질문 수와
 잘린 수 · `candidate_index` 와 서버 명제 수의 차이. 자리는 `observability/live_dispatch.py`.
 
+정밀 판정은 `observability/live_classifier.py` 가 그린다 — 판정 수(`live_context.precision.verdict`{verdict=kept·changed·dropped}) ·
+실패(`live_context.precision.failure`{error_type}) · 호출 지표(`live_context.model.*`{call=precision}). 로그는 `실시간 정밀 판정:` 한 줄이다.
+
 관계 흐름은 따로 그린다(`observability/live_relations.py`) — 흐름 지연(`relation_flow.duration`{trigger,outcome}) ·
 합쳐 둔 신호(`relation_flow.coalesced`) · 건너뛴 폴링(`relation_flow.skipped`) · 흐름 실패(`relation_flow.failure`{stage,error_type}) · 도착의 답함·실패·넘김
 (`relation_arrival`) · 관계 없음으로 닫은 사유(`relation_judge_failure`) · 관계 물음·잘림(`relation_question`).
@@ -252,7 +277,7 @@ Langfuse 에는 흐름 한 번이 trace 하나(`live-relations`)로 남는다.
 ## 아직 어긋난 자리
 
 - `LiveSnapshot` 이 `from_sequence`·`to_sequence`·`meeting_ended`·`context_from_sequence` 를 필드로 든다. 전부 `batch`·`boundary_sequence`·`window` 에서 파생되는 값이라 property 로 바꾸면 불변식 검사 넷이 셋으로 준다.
-- `application/dto/live/` 직속 파일이 13개다. 하위 폴더로 가를 자리.
+- `application/dto/live/` 직속 파일이 14개다. 하위 폴더로 가를 자리.
 - public smoke 가 한 회차 판정이라 추론 없는 모델에서 케이스 열 곳이 회차마다 뒤집힌다(`docs/issues/APP-554-live-inner-cleanup/docs/eval.md`). 다수결이나 회차 평균으로 바꿀 자리.
 - `LiveContextState` 가 문자열 키라 어느 노드가 어느 키를 채우는지 타입으로 못 잡는다.
 - `TranscriptAnalysis*` 가 회의 뒤 분석의 이름인데 서버 계약에서는 실시간 lane 을 그렇게 부른다. 뒤집으려면 ADR 과 별도 이슈.
