@@ -119,7 +119,7 @@ class RenderingLimits(BaseModel):
 
     index_item_chars: int = Field(gt=0)
     """`context: index` 에서 승인 항목·할 일 내용을 자르는 길이입니다. 제목 한 줄(80자 안팎)이면
-    무엇인지 가를 수 있고, 전문은 `project_knowledge_detail` 로 읽습니다."""
+    무엇인지 가를 수 있고, 전문은 `project_knowledge_read`(item) 로 읽습니다."""
 
 
 class TurnLimits(BaseModel):
