@@ -4,6 +4,7 @@
 `ToolMessage.content`에는 그대로 담기고, 여기서 만드는 요약이 그 사본입니다.
 """
 
+from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -37,15 +38,25 @@ UUID = "d64901ac-1111-4a2b-8c3d-000000000001"
 ROOT: tuple[str, ...] = ()
 
 
-def _events(skips: tuple[str, ...] = (), references: ChatReferences | None = None) -> GraphEvents:
+def _events(
+    skips: tuple[str, ...] = (),
+    references: ChatReferences | None = None,
+    report_leak: Callable[[], None] = lambda: None,
+) -> GraphEvents:
     return GraphEvents(
         default_catalog(RENDERING),
         lambda name: name in skips,
         RENDERING.narration_chars,
         references or ChatReferences(),
         answers=frozenset({ANSWERS}),
+        hold_chars=RENDERING.plan_hold_chars,
         narrates=frozenset({NARRATES}),
+        report_leak=report_leak,
     )
+
+
+LONG = "가" * (RENDERING.plan_hold_chars + 1)
+"""붙잡는 앞머리보다 긴 글입니다. 답 노드가 이만큼 쓰면 답으로 흘리기 시작합니다."""
 
 
 def _call(
@@ -271,14 +282,68 @@ def test_핸드오프는_도구로_안_보인다() -> None:
     assert found == []
 
 
-def test_답을_쓰는_노드의_텍스트는_바로_흘린다() -> None:
+def _chunk(content: str, calls: bool = False) -> tuple[Any, dict[str, str]]:
+    """답 노드가 흘린 조각입니다. `calls` 면 도구 호출 조각을 같이 싣습니다."""
     from langchain_core.messages import AIMessageChunk
 
-    found = list(
-        _events().from_messages(ROOT, (AIMessageChunk(content="답"), {"langgraph_node": ANSWERS}))
+    pieces = [{"name": "linear_list_teams", "args": "", "id": "c1", "index": 0}] if calls else []
+    return AIMessageChunk(content=content, tool_call_chunks=pieces), {"langgraph_node": ANSWERS}
+
+
+def test_답_노드가_앞머리를_넘기면_바로_흘린다() -> None:
+    """첫 글자 지연 기준이 답 본문에도 걸립니다. 도구 없이 답하는 턴도 끝까지 기다리지 않습니다."""
+    found = list(_events().from_messages(ROOT, _chunk(LONG)))
+
+    assert found == [TextDelta(LONG)]
+
+
+def test_답_노드의_앞머리는_도구를_부르는지_드러날_때까지_붙잡는다() -> None:
+    found = list(_events().from_messages(ROOT, _chunk("출시일을 찾아보겠습니다.")))
+
+    assert found == []
+
+
+def test_붙잡은_앞머리는_도구_없이_끝나면_답으로_흘린다() -> None:
+    events = _events()
+    list(events.from_messages(ROOT, _chunk("둘입니다.")))
+
+    found = list(events.from_updates(ROOT, {ANSWERS: {MESSAGES: [AIMessage("둘입니다.")]}}))
+
+    assert found == [TextDelta("둘입니다.")]
+
+
+def test_붙잡는_동안_도구_호출이_오면_그_글은_진행_줄로_흘린다() -> None:
+    """도구 앞 계획 문장이 답 본문에 섞이면 답이 두 덩어리로 읽힙니다."""
+    events = _events()
+    list(events.from_messages(ROOT, _chunk("출시일을 찾아보겠습니다.")))
+    list(events.from_messages(ROOT, _chunk("", calls=True)))
+    message = AIMessage(
+        "출시일을 찾아보겠습니다.",
+        tool_calls=[{"name": "linear_list_teams", "id": "c1", "args": {}}],
     )
 
-    assert found == [TextDelta("답")]
+    found = list(events.from_updates(ROOT, {ANSWERS: {MESSAGES: [message]}}))
+
+    assert found[0] == ThinkingDelta("출시일을 찾아보겠습니다.")
+
+
+def test_도구_호출을_본_응답의_뒤_글은_답으로_흘리지_않는다() -> None:
+    events = _events()
+    list(events.from_messages(ROOT, _chunk("찾겠습니다.", calls=True)))
+
+    assert list(events.from_messages(ROOT, _chunk(LONG))) == []
+
+
+def test_답으로_흘린_뒤_도구를_부르면_샌_계획_문장으로_센다() -> None:
+    """앞머리보다 긴 계획 문장은 답에 샙니다. 지시문은 한 문장을 요구하니 새면 지표로 봅니다."""
+    leaks: list[int] = []
+    events = _events(report_leak=lambda: leaks.append(1))
+    list(events.from_messages(ROOT, _chunk(LONG)))
+    message = AIMessage(LONG, tool_calls=[{"name": "linear_list_teams", "id": "c1", "args": {}}])
+
+    list(events.from_updates(ROOT, {ANSWERS: {MESSAGES: [message]}}))
+
+    assert leaks == [1]
 
 
 def test_계획_문장은_호출이_확정될_때_생각으로_흘린다() -> None:
@@ -333,11 +398,11 @@ def test_블록_목록에서도_텍스트를_흘린다() -> None:
     """`content`가 블록으로 오면 텍스트 블록만 흘립니다."""
     from langchain_core.messages import AIMessageChunk
 
-    chunk = AIMessageChunk(content=[{"type": "text", "text": "답"}])
+    chunk = AIMessageChunk(content=[{"type": "text", "text": LONG}])
 
     found = list(_events().from_messages(ROOT, (chunk, {"langgraph_node": ANSWERS})))
 
-    assert found == [TextDelta("답")]
+    assert found == [TextDelta(LONG)]
 
 
 def test_빈_결과는_실패가_아니다() -> None:
@@ -437,12 +502,14 @@ def _answer_deltas(events: GraphEvents, pieces: list[str]) -> str:
 
 def test_조각_사이에서_갈린_인용_표식이_화면에_안_나간다() -> None:
     """표식은 checkpoint 에만 남습니다. 조각이 `[N` / `3]` 으로 갈려도 한 글자도 새지 않습니다."""
-    assert _answer_deltas(_events(), ["맡기로 했습니다 [N", "3]."]) == "맡기로 했습니다."
+    pieces = [LONG + "맡기로 했습니다 [N", "3]."]
+
+    assert _answer_deltas(_events(), pieces) == LONG + "맡기로 했습니다."
 
 
 def test_답이_끝나면_붙잡아_둔_꼬리를_흘린다() -> None:
     """닫히지 않은 `[N` 은 표식이 아닙니다. 붙잡은 채 턴이 끝나면 글자가 사라집니다."""
-    assert _answer_deltas(_events(), ["목록은 [N"]) == "목록은 [N"
+    assert _answer_deltas(_events(), [LONG + "목록은 [N"]) == LONG + "목록은 [N"
 
 
 def _bounded_write(text: str) -> ToolMessage:
@@ -474,6 +541,7 @@ def _holding_events() -> GraphEvents:
         RENDERING.narration_chars,
         ChatReferences(),
         answers=frozenset(),
+        hold_chars=RENDERING.plan_hold_chars,
         narrates=frozenset({NARRATES}),
         holds=frozenset({ANSWERS}),
     )

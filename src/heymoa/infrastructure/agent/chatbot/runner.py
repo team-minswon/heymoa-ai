@@ -14,7 +14,6 @@ from heymoa.application.interfaces.project_knowledge_index import ProjectKnowled
 from heymoa.application.interfaces.proposal_search import ProposalSearch
 from heymoa.application.interfaces.transcript_search import TranscriptSearch
 from heymoa.application.policies.chat import ChatPolicy, ResolvedProfile
-from heymoa.application.services.chat_references import ChatReferences
 from heymoa.application.services.knowledge_graph import GraphRetriever
 from heymoa.application.services.turn_context import TurnScopedContexts
 from heymoa.domain.entities.chat import ChatTurn
@@ -110,7 +109,7 @@ class LangGraphAgentRunner(AgentRunner):
                 yield GraphSession(
                     graph,
                     context,
-                    self._build_events(profile, context.references),
+                    self._build_events(profile, context),
                     profile.limits.orchestrator_steps,
                     callbacks,
                 )
@@ -140,17 +139,20 @@ class LangGraphAgentRunner(AgentRunner):
             )
         return self._graphs[profile.key]
 
-    def _build_events(self, profile: ResolvedProfile, references: ChatReferences) -> GraphEvents:
+    def _build_events(self, profile: ResolvedProfile, context: AgentContext) -> GraphEvents:
         """고쳐 쓰기를 켜면 답을 노드가 끝낼 때 흘립니다. 토큰은 덧붙이기만 되는 계약이라 흘린 답은 못 바꿉니다."""
         held = profile.repair.enabled
+        rendering = self._policy.limits.rendering
         return GraphEvents(
             self._catalog,
             _is_hidden_call,
-            self._policy.limits.rendering.narration_chars,
-            references,
+            rendering.narration_chars,
+            context.references,
             answers=frozenset() if held else ANSWER_NODES,
+            hold_chars=rendering.plan_hold_chars,
             narrates=NARRATION_NODES,
             holds=ANSWER_NODES if held else frozenset(),
+            report_leak=context.metrics.count_narration_leak,
         )
 
 

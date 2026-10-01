@@ -10,13 +10,13 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-from langchain_core.messages import AIMessage, AIMessageChunk, AnyMessage, HumanMessage
+from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
 from langgraph.errors import GraphRecursionError
 from langgraph.runtime import Runtime
 
 from heymoa.application.dto.credentials import ToolCredentials
 from heymoa.application.dto.notes import NoteProposals, SpokenLine
-from heymoa.application.dto.turn_events import TextDelta, TurnFinished
+from heymoa.application.dto.turn_events import TextDelta, ThinkingDelta, TurnFinished
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.application.policies.chat import (
     HistoryLimits,
@@ -179,6 +179,7 @@ def _session(graph: Any, context: AgentContext, now: float) -> GraphSession:
         RENDERING.narration_chars,
         context.references,
         answers=frozenset(),
+        hold_chars=RENDERING.plan_hold_chars,
     )
     return GraphSession(graph, context, events, 10, [], clock=lambda: now)
 
@@ -310,8 +311,7 @@ class _ContinuedGraph(_ResumedGraph):
         self._resumed = True
 
         async def items() -> AsyncIterator[Any]:
-            chunk = AIMessageChunk(content="만들었습니다.")
-            yield (), "messages", (chunk, {"langgraph_node": ANSWERS})
+            yield (), "updates", {ANSWERS: {MESSAGES: [AIMessage("만들었습니다.")]}}
 
         return items()
 
@@ -330,6 +330,7 @@ async def test_재개_조각의_토큰은_앞_조각이_흘린_답과_줄을_바
         RENDERING.narration_chars,
         context.references,
         answers=frozenset({ANSWERS}),
+        hold_chars=RENDERING.plan_hold_chars,
     )
     graph: Any = _ContinuedGraph(0.0, {})
     session = GraphSession(graph, context, events, 10, [], clock=lambda: 1.0)
@@ -337,3 +338,38 @@ async def test_재개_조각의_토큰은_앞_조각이_흘린_답과_줄을_바
     found = [event async for event in session.stream(resume=ApprovalDecision.APPROVED)]
 
     assert [each.delta for each in found if isinstance(each, TextDelta)] == ["\n만들었습니다."]
+
+
+class _Planning:
+    async def ainvoke(self, messages: Any, config: Any = None) -> Any:
+        return AIMessage(
+            "회의록을 찾아보겠습니다.",
+            tool_calls=[{"name": "meeting_summary", "id": "c1", "args": {}}],
+        )
+
+
+async def test_도구를_부르는_응답의_글은_턴_본문에_안_싣는다() -> None:
+    """계획 문장은 단계 줄로만 보입니다. 본문에 실으면 저장된 답이 두 덩어리가 됩니다."""
+    profile = _profile()
+    node = build_model_node(
+        profile,
+        _Planning(),  # type: ignore[arg-type]
+        StaticPrompts({PROMPT: "지시"}),
+        Binding(profile, []),
+        _Reading(),
+        profile.limits.history,
+    )
+
+    result = await node({MESSAGES: [HumanMessage("질문")]}, Runtime(context=_context()))
+
+    assert result[TURN_CONTENT] == ""
+
+
+def test_생각_문장은_첫_답_시각으로_세지_않는다() -> None:
+    """첫 표시(`first_token_ms`)는 진행 줄도 셉니다. 답 본문이 언제 떴는지는 따로 남깁니다."""
+    context = _context()
+    session = _session(_ResumedGraph(asked_at=0.0, read_notes={}), context, now=0.0)
+
+    session._record_event(ThinkingDelta("찾아보겠습니다"))
+
+    assert (context.metrics.first_output is not None, context.metrics.first_answer) == (True, None)

@@ -33,6 +33,9 @@ MESSAGES = f"/internal/v1/agent-chats/{CHAT_ID}/messages"
 
 Build = Callable[..., BaseChatModel]
 
+OPENING = "회의에서 정한 액션아이템을 정리했습니다." * 5
+"""답의 첫 조각입니다. 답 노드가 앞머리(`plan_hold_chars`)를 붙잡으므로, 그보다 길어야 바로 흐릅니다."""
+
 TICK = 0.12
 """시나리오의 시간 단위입니다. 판정이 전부 하한 비교라 이 값이 흔들려도 결과는 안 바뀝니다."""
 
@@ -117,7 +120,7 @@ async def test_토큰이_뭉치지_않고_스트림에_흘러온다(
     app = _app(
         checkpoint_db,
         valkey_url,
-        timed_model([(0.0, "액션"), (TICK, "아이템은"), (TICK, " 배포 수정")]),
+        timed_model([(0.0, OPENING), (TICK, "아이템은"), (TICK, " 배포 수정")]),
     )
     turn_id = new_turn_id()
 
@@ -158,7 +161,7 @@ async def test_취소_키를_보면_그_뒤로_아무것도_안_쓴다(
     app = _app(
         checkpoint_db,
         valkey_url,
-        timed_model([(0.0, "첫"), (TICK * 3, "둘째"), (TICK, "셋째")]),
+        timed_model([(0.0, OPENING), (TICK * 3, "둘째"), (TICK, "셋째")]),
     )
     turn_id = new_turn_id()
 
@@ -171,7 +174,7 @@ async def test_취소_키를_보면_그_뒤로_아무것도_안_쓴다(
 
     names = [frame["event"] for frame in frames]
     assert "message_end" not in names, names
-    assert "".join(f.get("delta", "") for f in frames) == "첫"
+    assert "".join(f.get("delta", "") for f in frames) == OPENING
 
 
 async def test_취소된_턴이_락을_풀어_다음_턴이_돈다(
@@ -195,7 +198,7 @@ async def test_중지된_턴_뒤의_다음_턴은_사용자_말을_잇고_끊긴
     checkpoint_db: str, valkey_url: str, timed_model: Build
 ) -> None:
     """중지된 턴의 질문은 이력에 남고, 끝나지 않은 모델 답은 state 에 들지 않습니다."""
-    model = timed_model([(0.0, "첫"), (TICK * 3, "둘째")])
+    model = timed_model([(0.0, OPENING), (TICK * 3, "둘째")])
     app = _app(checkpoint_db, valkey_url, model)
     cancelled, following = new_turn_id(), new_turn_id()
 
@@ -216,7 +219,7 @@ async def test_모델이_답하는_동안_DB_연결을_쥐지_않는다(
     checkpoint_db: str, valkey_url: str, timed_model: Build
 ) -> None:
     """턴 잠금이 연결을 쥐면 동시 턴 수가 풀 크기에 묶이고, 매달린 턴 하나가 연결을 놓지 않습니다."""
-    app = _app(checkpoint_db, valkey_url, timed_model([(0.0, "첫"), (TICK * 3, "둘째")]))
+    app = _app(checkpoint_db, valkey_url, timed_model([(0.0, OPENING), (TICK * 3, "둘째")]))
     turn_id = new_turn_id()
 
     async with app.router.lifespan_context(app):

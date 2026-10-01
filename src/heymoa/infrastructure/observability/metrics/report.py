@@ -36,19 +36,22 @@ def _emit(metrics: TurnMetrics) -> None:
     metrics.approval_resolved()
     total = time.perf_counter() - metrics.started
     logger.info(
-        "실행 지표: feature=%s run_key=%s first_token_ms=%s total_ms=%d entry_ms=%d %s %s"
+        "실행 지표: feature=%s run_key=%s first_token_ms=%s first_answer_ms=%s total_ms=%d"
+        " entry_ms=%d %s %s"
         " approval_wait_ms=%d residual_ms=%d prefill_tokens=%d cache_read_tokens=%d"
         " cache_write_tokens=%d reasoning_tokens=%d output_tokens=%d dropped_unknown=%d"
         " dropped_duplicated=%d dropped_overflowed=%d dropped_unsupported=%d saturated_sections=%d"
         " unreadable_usage_calls=%d provider_request_ids=%s"
         " events=%d tools=%d tool_batches=%d"
         " tool_seq=%s tool_repeats=%d refusals=%d claims=%d uncited_claims=%d unknown_marks=%d"
+        " narration_leaked=%d"
         " repairs=%d repairs_passed=%d repair_prefill_tokens=%d repair_output_tokens=%d"
         " delegations=%d explorer_calls=%d explorer_prefill_tokens=%d explorer_output_tokens=%d"
         " dropped_findings=%d outcome=%s",
         metrics.feature,
         metrics.run_key,
         NONE if metrics.first_output is None else ms(metrics.first_output - metrics.started),
+        NONE if metrics.first_answer is None else ms(metrics.first_answer - metrics.started),
         ms(total),
         ms(metrics.entry or 0.0),
         _stage_fields(metrics),
@@ -76,6 +79,7 @@ def _emit(metrics: TurnMetrics) -> None:
         metrics.claims,
         metrics.uncited_claims,
         metrics.unknown_marks,
+        metrics.narration_leaked,
         metrics.repairs,
         metrics.repairs_passed,
         metrics.repair_prefill_tokens,

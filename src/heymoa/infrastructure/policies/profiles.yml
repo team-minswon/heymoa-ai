@@ -25,6 +25,7 @@ limits:
     knowledge_index_items: 30 # 선택 프로젝트마다 턴 앞에 미리 싣는 승인 항목 수. 넘치면 목록 도구로 이어 읽는다
     knowledge_index_tasks: 50 # 위와 따로 싣는 할 일 수. 담당·기한·상태 포함. 넘치면 목록 도구로 이어 읽는다
     narration_chars: 40      # 도구 앞에 흘리는 계획 문장. 화면 단계 줄 한 줄이라 넘치면 코드가 자른다
+    plan_hold_chars: 80      # 오케스트레이터 응답 앞머리를 붙잡는 길이. 안에 도구 호출이 오면 진행 줄, 넘으면 답으로 흘린다
     index_summary_chars: 200 # 지도에서 범위 회의록마다 싣는 요약 첫머리. 나머지는 meeting_summary
     index_item_chars: 80     # 지도에서 승인 항목·할 일 내용을 싣는 길이. 전문은 project_knowledge_read 에 item
     hop_neighbors: 8         # 한 걸음 도구가 찾는 것과 가까운 순서로 싣는 이웃 수. 다음 걸음은 모델이 이 안에서 고른다

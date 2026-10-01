@@ -36,6 +36,7 @@ LIMITS = {
         "knowledge_index_items": 30,
         "knowledge_index_tasks": 50,
         "narration_chars": 40,
+        "plan_hold_chars": 80,
         "index_summary_chars": 200,
         "index_item_chars": 80,
         "relation_item_chars": 30,

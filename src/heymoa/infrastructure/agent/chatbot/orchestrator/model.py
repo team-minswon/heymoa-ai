@@ -91,7 +91,8 @@ def build_model_node(
         if response.tool_calls:
             metrics.count_tool_batch()
         before = state.get(TURN_CONTENT, "")
-        answer = strip_marks(to_visible_text(response.content))
+        # 도구를 같이 부른 응답의 글은 계획 문장입니다. 단계 줄로만 보이고 답에는 들지 않습니다.
+        answer = "" if response.tool_calls else strip_marks(to_visible_text(response.content))
         return {
             MESSAGES: [response],
             # 스트림과 같이 표식을 걷은 본문입니다. 표식 있는 전문은 `MESSAGES` 에 남습니다.

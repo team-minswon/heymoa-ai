@@ -7,14 +7,22 @@
 import logging
 from typing import Literal
 
+import anyio
 from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 
-from heymoa.application.dto.knowledge_graph import GraphTraversal
+from heymoa.application.dto.knowledge_graph import GraphTraversal, TraversalResult
 from heymoa.application.dto.project_analysis.input import ApprovedReference
-from heymoa.application.dto.project_knowledge import KnowledgeReadError
+from heymoa.application.dto.project_knowledge import (
+    KnowledgeItem,
+    KnowledgeItemRead,
+    KnowledgeReader,
+    KnowledgeReadError,
+    KnowledgeReadFailure,
+)
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.knowledge_graph import GraphTraverser
+from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
 from heymoa.application.interfaces.project_knowledge_index import (
     KnowledgeAxes,
     ProjectKnowledgeIndex,
@@ -22,6 +30,7 @@ from heymoa.application.interfaces.project_knowledge_index import (
 from heymoa.application.policies.chat import RenderingLimits
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.knowledge_graph import rank_neighbors
+from heymoa.application.services.task_groups import unwrap_error
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection
 from heymoa.infrastructure.external.http import FailureError
 from heymoa.infrastructure.rendering.knowledge_graph import render_hop
@@ -48,9 +57,23 @@ HOP = "project_knowledge_hop"
 
 UNSORTED = "이웃을 찾는 것과의 가까움으로 정렬하지 못해 관계 순서로 실었습니다."
 
+CHANGED = "승인 지식이 그사이 바뀌어 확인하지 못했습니다. 다시 부르지 않고 그렇게 답합니다."
+GONE = "출발 항목 {labels} 은 지금 승인 버전에 없어 확인하지 못했습니다."
+
+
+class _ChangedError(Exception):
+    """현재 승인 버전으로 맞춰 다시 읽어도 버전이 맞지 않았습니다."""
+
+
+class _GoneError(Exception):
+    """출발 항목이 모두 현재 승인 버전에 없습니다."""
+
 
 def build_hop(
-    graph: GraphTraverser, index: ProjectKnowledgeIndex | None, limits: RenderingLimits
+    graph: GraphTraverser,
+    knowledge: ProjectKnowledge,
+    index: ProjectKnowledgeIndex | None,
+    limits: RenderingLimits,
 ) -> BaseTool:
     """`index` 가 없으면(색인을 안 둔 환경) 이웃을 관계 순서로 싣고 그렇다고 알립니다."""
 
@@ -75,11 +98,13 @@ def build_hop(
         바꿨으면 나중 것이 지금 기준입니다. 근거 본문은 project_knowledge_read(item) 로 따로 읽습니다.
         """
         context = runtime.context
+        labels = items[:MAX_QUERIES]
+        # 30줄을 넘지만 실패마다 모델에게 줄 문장이 달라 한 자리에 모아 둡니다.
         try:
-            project_id, version, frontier = _frontier(context, items[:MAX_QUERIES])
+            project_id, version, frontier = _frontier(context, labels)
             reader, project = reader_for(context, project_id)
             request = GraphTraversal(project, version, frontier, TraversalDirection(direction), 1)
-            result = await context.read(graph.traverse(reader, request))
+            result, frontier, gone = await _traverse(graph, knowledge, context, reader, request)
             ends = (end for each in result.relations for end in (each.source, each.target))
             neighbors = list(dict.fromkeys(end for end in ends if end not in frontier))
             axes = await _measure(index, context, project, looking_for)
@@ -93,7 +118,13 @@ def build_hop(
                 context.references,
             )
             notice = UNSORTED if axes is None and neighbors else ""
+            if gone:
+                text += "\n" + GONE.format(labels=", ".join(labels[at] for at in gone))
             return succeeded_with(text, found=len(ranked), notice=notice)
+        except _GoneError:
+            return failed_with(GONE.format(labels=", ".join(labels)))
+        except _ChangedError:
+            return failed_with(CHANGED)
         except KnowledgeReadError as error:
             logger.debug(
                 "승인 지식을 못 읽어 모델에게 돌려줍니다: code=%s %s",
@@ -109,6 +140,86 @@ def build_hop(
             return rejected(HOP, error, INVALID_REQUEST)
 
     return hop
+
+
+async def _traverse(
+    graph: GraphTraverser,
+    knowledge: ProjectKnowledge,
+    context: AgentContext,
+    reader: KnowledgeReader,
+    request: GraphTraversal,
+) -> tuple[TraversalResult, tuple[ApprovedReference, ...], list[int]]:
+    """한 걸음을 읽습니다. 승인 버전이 그사이 바뀌었으면 출발 항목을 현재 버전으로 맞춰 한 번만 다시 읽습니다.
+
+    Returns:
+        결과, 실제로 읽은 출발 항목, 현재 버전에서 사라져 뺀 출발 항목의 자리입니다.
+
+    Raises:
+        _GoneError: 출발 항목이 모두 현재 버전에 없을 때.
+        _ChangedError: 맞춰 다시 읽는 사이에도 버전이 바뀌었을 때. 더 쫓지 않습니다.
+    """
+    try:
+        return await context.read(graph.traverse(reader, request)), request.start, []
+    except KnowledgeReadError as error:
+        if error.code is not KnowledgeReadFailure.CONFLICT:
+            raise
+    current: list[KnowledgeItem | None] = [None] * len(request.start)
+    failures: list[KnowledgeReadError] = []
+    # 첫 실패에서 나머지 조회를 거두고 그 실패 하나로 답합니다. 읽기 자리를 쥔 채 기다리지 않습니다.
+    try:
+        async with anyio.create_task_group() as group:
+
+            async def read_current(at: int, reference: ApprovedReference) -> None:
+                try:
+                    current[at] = await _current_item(
+                        knowledge, context, reader, request.project_id, reference
+                    )
+                except KnowledgeReadError as error:
+                    failures.append(error)
+                    group.cancel_scope.cancel()
+
+            for at, each in enumerate(request.start):
+                group.start_soon(read_current, at, each)
+    except BaseExceptionGroup as grouped:
+        raise unwrap_error(grouped) from None
+    if failures:
+        raise failures[0]
+    found = [each for each in current if each is not None]
+    if not found:
+        raise _GoneError
+    versions = {each.approval_version for each in found}
+    if len(versions) != 1:
+        raise _ChangedError
+    start = tuple(each.item.reference for each in found)
+    retry = GraphTraversal(
+        request.project_id, versions.pop(), start, request.direction, request.depth
+    )
+    try:
+        result = await context.read(graph.traverse(reader, retry))
+    except KnowledgeReadError as error:
+        if error.code is KnowledgeReadFailure.CONFLICT:
+            raise _ChangedError from error
+        raise
+    return result, start, [at for at, each in enumerate(current) if each is None]
+
+
+async def _current_item(
+    knowledge: ProjectKnowledge,
+    context: AgentContext,
+    reader: KnowledgeReader,
+    project: Tsid,
+    reference: ApprovedReference,
+) -> KnowledgeItem | None:
+    """출발 항목의 현재 승인 버전입니다. 그 버전에서 사라졌거나 끝났으면 없다고 돌려줍니다."""
+    query = KnowledgeItemRead(project, reference.id, None, None, None)
+    try:
+        item = await context.read(knowledge.read_item(reader, query))
+    except KnowledgeReadError as error:
+        if error.code is KnowledgeReadFailure.NOT_FOUND:
+            return None
+        raise
+    # 지금 버전에서 끝난 항목은 404 가 아니라 current=false 로 옵니다. 사라진 것과 같게 다룹니다.
+    return item if item.item.current else None
 
 
 async def _measure(
@@ -157,7 +268,7 @@ def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
             "project.knowledge",
             "read",
             None,
-            lambda deps: build_hop(deps.graph, deps.knowledge_index, limits),
+            lambda deps: build_hop(deps.graph, deps.knowledge, deps.knowledge_index, limits),
             limits.tool_result_chars,
             summarize=_summarize,
         ),

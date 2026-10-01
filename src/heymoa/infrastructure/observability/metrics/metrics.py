@@ -39,6 +39,9 @@ class TurnMetrics:
     안 셉니다. 항상 0에 가까워서 아무것도 안 알려줍니다.
     """
 
+    first_answer: float | None = None
+    """채팅 답 본문의 첫 글자가 나간 시각입니다. `first_output` 은 진행 줄도 세어 더 이를 수 있습니다."""
+
     stages: dict[str, float] = field(default_factory=dict)
     """단계 이름 → 누적 초. `stage()`만 씁니다."""
 
@@ -144,6 +147,9 @@ class TurnMetrics:
     세기만 합니다.
     """
 
+    narration_leaked: int = 0
+    """답으로 흘리기 시작한 오케스트레이터 응답이 도구를 부르고 끝난 수입니다. 긴 계획 문장이 답에 샌 것입니다."""
+
     repairs: int = 0
     repairs_passed: int = 0
     """인용 실패로 답을 고쳐 쓰게 한 수와, 고친 답이 관문을 넘은 수입니다(`orchestrator/repair.py`).
@@ -219,6 +225,15 @@ class TurnMetrics:
         if self.first_output is None:
             self.first_output = time.perf_counter()
             self.ttft_stages = dict(self.stages)
+
+    def count_narration_leak(self) -> None:
+        """붙잡는 앞머리보다 긴 계획 문장이 답으로 흘렀습니다."""
+        self.narration_leaked += 1
+
+    def mark_answer(self) -> None:
+        """처음 부른 것만 남습니다."""
+        if self.first_answer is None:
+            self.first_answer = time.perf_counter()
 
     def record_usage(
         self, usage: Mapping[str, Any] | None, provider_request_id: str | None = None

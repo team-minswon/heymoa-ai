@@ -1,11 +1,19 @@
 """승인 지식 한 걸음(`project_knowledge_hop`)이 직접 관계만 읽고, 이웃을 찾는 것과 가까운 순서로 세우나."""
 
+import asyncio
 from dataclasses import replace
 from typing import Any, cast
 
 from langchain.tools import ToolRuntime
 
 from heymoa.application.dto.project_analysis.input import ApprovedItem
+from heymoa.application.dto.project_knowledge import (
+    KnowledgeItem,
+    KnowledgeItemRead,
+    KnowledgeReader,
+    KnowledgeReadError,
+    KnowledgeReadFailure,
+)
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.project_knowledge_index import (
     KnowledgeAxes,
@@ -91,8 +99,35 @@ def _runtime(known: tuple[ApprovedItem, ...] = (START,)) -> ToolRuntime[AgentCon
     )
 
 
-async def _hop(index: Any = INDEX, graph: FakeKnowledgeGraph = GRAPH, **args: Any) -> str:
-    tool = build_hop(GraphRetriever(graph, policy()), index, RENDERING)
+class _Knowledge:
+    """현재 승인 버전의 항목을 돌려주는 읽기 대역입니다. 없는 항목은 서버처럼 `NOT_FOUND` 입니다."""
+
+    def __init__(
+        self,
+        graph: FakeKnowledgeGraph,
+        gone: frozenset[Tsid] = frozenset(),
+        ended: frozenset[Tsid] = frozenset(),
+    ) -> None:
+        self._graph = graph
+        self._gone = gone
+        self._ended = ended
+
+    async def read_item(self, reader: KnowledgeReader, query: KnowledgeItemRead) -> KnowledgeItem:
+        for each in self._graph.items:
+            if each.reference.id == query.item_id and each.reference.id not in self._gone:
+                item = replace(each, current=False) if each.reference.id in self._ended else each
+                return KnowledgeItem(self._graph.approval_version, item, None, None)
+        raise KnowledgeReadError(KnowledgeReadFailure.NOT_FOUND)
+
+
+async def _hop(
+    index: Any = INDEX,
+    graph: FakeKnowledgeGraph = GRAPH,
+    knowledge: _Knowledge | None = None,
+    **args: Any,
+) -> str:
+    reads = cast(Any, knowledge or _Knowledge(graph))
+    tool = build_hop(GraphRetriever(graph, policy()), reads, index, RENDERING)
     text: str = await tool.ainvoke(
         {"items": ["K1"], "looking_for": "출시 심사", "runtime": _runtime(), **args}
     )
@@ -126,7 +161,10 @@ async def test_직접_관계만_읽어_두_걸음_밖_항목은_싣지_않습니
 
 async def test_정책_수를_넘는_이웃은_가까운_것만_싣고_전체_수를_밝힙니다() -> None:
     tool = build_hop(
-        GraphRetriever(GRAPH, policy()), INDEX, RENDERING.model_copy(update={"hop_neighbors": 1})
+        GraphRetriever(GRAPH, policy()),
+        cast(Any, _Knowledge(GRAPH)),
+        INDEX,
+        RENDERING.model_copy(update={"hop_neighbors": 1}),
     )
 
     text = await tool.ainvoke({"items": ["K1"], "looking_for": "출시 심사", "runtime": _runtime()})
@@ -135,7 +173,8 @@ async def test_정책_수를_넘는_이웃은_가까운_것만_싣고_전체_수
 
 
 async def test_색인이_없으면_관계_순서로_싣고_정렬하지_못했다고_알립니다() -> None:
-    message = await build_hop(GraphRetriever(GRAPH, policy()), None, RENDERING).ainvoke(
+    hop = build_hop(GraphRetriever(GRAPH, policy()), cast(Any, _Knowledge(GRAPH)), None, RENDERING)
+    message = await hop.ainvoke(
         {
             "type": "tool_call",
             "id": "h1",
@@ -156,3 +195,74 @@ async def test_목록에_없는_번호는_서버에_묻지_않습니다() -> Non
     text = await _hop(graph=graph, items=["K9"])
 
     assert text.startswith("UNKNOWN_REFERENCE:") and not graph.queries
+
+
+async def test_승인_버전이_바뀌면_현재_버전으로_맞춰_한_번_다시_읽습니다() -> None:
+    """출발 항목은 이전 버전(4)으로 적혀 있고 서버는 이미 5 입니다. 그대로 끝내면 턴이 현재를 못 봅니다."""
+    graph = replace(GRAPH, approval_version=5, queries=[])
+
+    text = await _hop(graph=graph)
+
+    assert (_neighbors(text), len(graph.queries)) == (
+        ["스토어 심사", "사무실 이전", "색인 없음"],
+        2,
+    )
+
+
+async def test_새_버전에서_사라진_출발_항목은_결과에_밝힙니다() -> None:
+    graph = replace(GRAPH, approval_version=5, queries=[])
+
+    text = await _hop(graph=graph, knowledge=_Knowledge(graph, frozenset({START.reference.id})))
+
+    assert "확인하지 못했습니다" in text and not graph.queries[1:]
+
+
+async def test_새_버전에서_끝난_출발_항목은_사라진_것처럼_밝힙니다() -> None:
+    """끝난 항목은 404 가 아니라 current=false 로 옵니다. 출발에 남기면 그 항목을 지금 것으로 읽습니다."""
+    graph = replace(GRAPH, approval_version=5, queries=[])
+
+    text = await _hop(
+        graph=graph, knowledge=_Knowledge(graph, ended=frozenset({START.reference.id}))
+    )
+
+    assert "확인하지 못했습니다" in text and not graph.queries[1:]
+
+
+class _Unavailable(_Knowledge):
+    """최신판 조회가 모두 실패합니다. 둘 이상이 함께 실패해도 도구 실패 한 줄이어야 합니다."""
+
+    async def read_item(self, reader: KnowledgeReader, query: KnowledgeItemRead) -> KnowledgeItem:
+        raise KnowledgeReadError(KnowledgeReadFailure.UNAVAILABLE)
+
+
+async def test_최신판_조회가_함께_실패해도_도구_실패로_답합니다() -> None:
+    graph = replace(GRAPH, approval_version=5, queries=[])
+
+    runtime = _runtime((START, NEAR))
+    text = await _hop(
+        graph=graph, knowledge=_Unavailable(graph), items=["K1", "K2"], runtime=runtime
+    )
+
+    assert text.startswith("UNAVAILABLE")
+
+
+class _OneFailsOtherHangs(_Knowledge):
+    """K1 은 바로 실패하고 나머지는 끝나지 않습니다. 기다리면 시험이 시간 상한에 걸립니다."""
+
+    async def read_item(self, reader: KnowledgeReader, query: KnowledgeItemRead) -> KnowledgeItem:
+        if query.item_id == START.reference.id:
+            raise KnowledgeReadError(KnowledgeReadFailure.UNAVAILABLE)
+        await asyncio.sleep(3600)
+        raise AssertionError("취소되어야 합니다")
+
+
+async def test_최신판_조회_하나가_실패하면_나머지를_기다리지_않습니다() -> None:
+    graph = replace(GRAPH, approval_version=5, queries=[])
+    runtime = _runtime((START, NEAR))
+
+    async with asyncio.timeout(2):
+        text = await _hop(
+            graph=graph, knowledge=_OneFailsOtherHangs(graph), items=["K1", "K2"], runtime=runtime
+        )
+
+    assert text.startswith("UNAVAILABLE")

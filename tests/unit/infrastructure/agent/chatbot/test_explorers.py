@@ -206,7 +206,7 @@ async def test_답의_표식이_발견의_번호로_이어진다() -> None:
     )
 
     finished = next(event for event in events if isinstance(event, TurnFinished))
-    assert finished.content == "제출일을 찾아볼게요.\n제출일은 11월 17일입니다."
+    assert finished.content == "제출일은 11월 17일입니다."
 
 
 async def test_checkpoint_에_탐색_안의_원_결과가_남지_않는다() -> None:

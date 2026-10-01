@@ -14,6 +14,7 @@ def _frame(event: str, at: int) -> dict[str, object]:
 
 FRAMES = [
     _frame("message_start", 1_200),
+    _frame("thinking_delta", 1_250),
     _frame("tool_call_start", 1_300),
     _frame("token", 1_750),
     _frame("token", 1_800),
@@ -24,6 +25,11 @@ FRAMES = [
 def test_첫_텍스트_프레임까지의_시간은_턴_시작부터_잰다() -> None:
     """요청을 보낸 시각은 호스트의 `docker compose exec` 기동이 섞여 기준으로 못 씁니다."""
     assert measure_turn(SENT, FRAMES)["first_token_ms"] == 550
+
+
+def test_첫_진행_줄까지의_시간도_턴_시작부터_잰다() -> None:
+    """도구 앞 계획 문장은 답이 아니라 진행 줄로 섭니다. 사용자가 처음 보는 것은 이 줄입니다."""
+    assert measure_turn(SENT, FRAMES)["first_thinking_ms"] == 50
 
 
 def test_끝_프레임까지의_시간은_턴_시작부터_잰다() -> None:

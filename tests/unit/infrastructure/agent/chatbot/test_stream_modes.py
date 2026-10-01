@@ -90,6 +90,7 @@ class _FakeGraph:
                     "messages",
                     (AIMessageChunk(content=content), {"langgraph_node": ANSWERS}),
                 )
+                yield ((), "updates", {ANSWERS: {MESSAGES: [AIMessage(content)]}})
             for index, (name, args) in enumerate(calls):
                 asked = AIMessage("", tool_calls=[{"name": name, "args": args, "id": f"c{index}"}])
                 yield ((), "updates", {ANSWERS: {MESSAGES: [asked]}})
@@ -126,6 +127,7 @@ def _session(graph: _FakeGraph, context: AgentContext) -> GraphSession:
         RENDERING.narration_chars,
         context.references,
         answers=frozenset({ANSWERS}),
+        hold_chars=RENDERING.plan_hold_chars,
     )
     return GraphSession(cast(Any, graph), context, events, max_steps=10, callbacks=[])
 

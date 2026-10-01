@@ -57,7 +57,7 @@ RETRY_PROMPT = "explorers/retry"
 """못 찾은 하위 질문이 남은 보고에 답하는 본문입니다. 다시 찾게 하는 지시라 프롬프트입니다."""
 
 ANSWER_NODES = frozenset({orchestrator.MODEL})
-"""출력이 곧 사용자에게 가는 답인 노드입니다."""
+"""도구를 안 부른 출력이 곧 사용자에게 가는 답인 노드입니다. 도구를 같이 부른 출력의 글은 단계 줄로 섭니다."""
 
 NARRATION_NODES = frozenset({providers.MODEL, explorers.MODEL})
 """도구를 부르기 전 계획을 쓰는 노드입니다. 탐색 agent 의 그 문장이 단계 줄로 섭니다."""

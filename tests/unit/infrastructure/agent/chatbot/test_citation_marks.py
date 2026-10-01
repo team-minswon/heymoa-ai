@@ -111,12 +111,14 @@ def test_명제_표식도_걷는다() -> None:
     assert strip_marks("제출일은 11월 17일입니다[D3].") == "제출일은 11월 17일입니다."
 
 
-def test_계획_문장과_답은_다른_줄로_이어_붙여_문장이_섞이지_않습니다() -> None:
+def test_도구를_부른_응답의_계획_문장은_답에_넣지_않습니다() -> None:
+    """계획 문장은 단계 줄로만 보입니다. 인용 대조도 사용자가 본 답만 셉니다."""
+    call = {"name": "meeting_summary", "id": "c1", "args": {}}
     messages: list[AnyMessage] = [
         HumanMessage("제출일이 언제예요?"),
-        AIMessage("제출일을 찾아보겠습니다."),
+        AIMessage("제출일을 찾아보겠습니다.", tool_calls=[call]),
         AIMessage(""),
         AIMessage("제출은 11월 17일입니다[N2]."),
     ]
 
-    assert cited_answer(messages) == "제출일을 찾아보겠습니다.\n제출은 11월 17일입니다[N2]."
+    assert cited_answer(messages) == "제출은 11월 17일입니다[N2]."

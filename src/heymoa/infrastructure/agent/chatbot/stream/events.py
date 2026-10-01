@@ -35,14 +35,20 @@ class GraphEvents:
         references: ChatReferences,
         *,
         answers: frozenset[str],
+        hold_chars: int,
         narrates: frozenset[str] = frozenset(),
         holds: frozenset[str] = frozenset(),
+        report_leak: Callable[[], None] = lambda: None,
     ) -> None:
         """Args:
-        answers: 텍스트를 바로 흘리는 노드. 최종 답을 쓰는 자리입니다.
+        answers: 최종 답을 쓰는 노드. 응답의 앞머리 `hold_chars` 자까지는 붙잡고, 그 안에 도구 호출
+            조각이 오면 그 글은 계획 문장이라 진행 줄로 보냅니다. 넘거나 호출 없이 끝나면 답으로 흘립니다.
+        hold_chars: 답 노드 응답의 앞머리를 붙잡는 글자 수입니다.
         narrates: 도구를 부르기 전 계획을 쓰는 노드. 모아 두고 호출이 확정될 때 흘립니다.
         holds: 답을 쓰지만 노드가 끝낼 때 한 번에 흘리는 노드. 노드 안에서 답을 고쳐 쓰는 자리라
             조각을 흘리면 고치기 전 답이 나갑니다.
+        report_leak: 답으로 흘리기 시작한 응답이 도구를 부르고 끝났을 때 부릅니다. 앞머리보다 긴
+            계획 문장이 답에 샌 것입니다.
         """
         self._answers = answers
         self._narrates = narrates
@@ -52,6 +58,12 @@ class GraphEvents:
         self._cards = ToolCards(catalog, skips, references)
         self._narrated: dict[tuple[str, ...], list[str]] = {}
         self._marks = MarkStripper()
+        self._hold_chars = hold_chars
+        self._report_leak = report_leak
+        self._opening: str | None = ""
+        """답 노드 응답의 붙잡은 앞머리입니다. `None` 이면 이미 답으로 흘리는 중입니다."""
+        self._planning = False
+        """붙잡는 동안 이 응답의 도구 호출 조각을 봤습니다."""
         self._answered = ""
         """이 턴에 흘린 답의 마지막 글자입니다. 다음 왕복의 답 앞에 줄을 넣을지 봅니다."""
         self._round_open = True
@@ -84,12 +96,10 @@ class GraphEvents:
         if not isinstance(chunk, AIMessageChunk) or not isinstance(metadata, Mapping):
             return
         text = to_visible_text(chunk.content)
-        if not text:
-            return
         node = str(metadata.get("langgraph_node", ""))
         if node in self._answers:
-            yield from self._answer_delta(self._marks.feed(text))
-        elif node in self._narrates:
+            yield from self._answer_chunk(text, bool(chunk.tool_call_chunks))
+        elif text and node in self._narrates:
             self._narrated.setdefault(namespace, []).append(text)
 
     def from_updates(self, namespace: tuple[str, ...], item: Any) -> Iterator[TurnEvent]:
@@ -107,14 +117,12 @@ class GraphEvents:
         messages = payload.get(MESSAGES) or payload.get(PROVIDER_MESSAGES) or []
         for message in messages:
             if isinstance(message, AIMessage) and node in self._holds:
-                yield from self._answer_delta(strip_marks(to_visible_text(message.content)))
-                self._round_open = True
+                yield from self._settle_answer(message)
                 yield from self._cards.started_events(message)
-            elif isinstance(message, AIMessage) and node in self._narrates | self._answers:
-                # 답 하나가 끝났습니다. 표식이 되지 못한 꼬리를 도구 카드보다 먼저 흘립니다.
-                if node in self._answers:
-                    yield from self._answer_delta(self._marks.flush())
-                    self._round_open = True
+            elif isinstance(message, AIMessage) and node in self._answers:
+                yield from self._finish_answer(message)
+                yield from self._cards.started_events(message)
+            elif isinstance(message, AIMessage) and node in self._narrates:
                 yield from self._flush_narration(node, namespace, message)
                 yield from self._cards.started_events(message)
             elif isinstance(message, ToolMessage):
@@ -131,6 +139,46 @@ class GraphEvents:
                 continue
             self._settled.add(key)
             yield ThinkingDelta(todo_line(at, todo))
+
+    def _answer_chunk(self, text: str, calls: bool) -> Iterator[TurnEvent]:
+        """답 노드의 조각입니다. 앞머리는 도구를 부르는 응답인지 드러날 때까지 붙잡습니다."""
+        if self._opening is None:
+            yield from self._answer_delta(self._marks.feed(text))
+            return
+        self._planning = self._planning or calls
+        if self._planning:
+            return
+        self._opening += text
+        if len(self._opening) > self._hold_chars:
+            opening, self._opening = self._opening, None
+            yield from self._answer_delta(self._marks.feed(opening))
+
+    def _finish_answer(self, message: AIMessage) -> Iterator[TurnEvent]:
+        """답 노드의 응답 하나가 끝났습니다. 붙잡은 채 끝났으면 완성된 응답으로 어느 쪽인지 정합니다."""
+        streamed = self._opening is None
+        self._opening, self._planning = "", False
+        if not streamed:
+            yield from self._settle_answer(message)
+            return
+        # 표식이 되지 못한 꼬리를 도구 카드보다 먼저 흘립니다.
+        yield from self._answer_delta(self._marks.flush())
+        self._round_open = True
+        if message.tool_calls:
+            self._report_leak()
+
+    def _settle_answer(self, message: AIMessage) -> Iterator[TurnEvent]:
+        """완성된 응답 하나를 흘립니다. 도구를 같이 불렀으면 그 글은 계획 문장이라 진행 줄로 흘립니다.
+
+        핸드오프처럼 단계 줄로 서지 않는 호출이어도 흘립니다. 탐색 agent 의 보고 앞 문장과 달리
+        오케스트레이터의 계획 문장은 사용자에게 하는 말입니다.
+        """
+        text = strip_marks(to_visible_text(message.content))
+        if message.tool_calls:
+            if text.strip():
+                yield ThinkingDelta(_clip(text.strip(), self._narration_chars))
+            return
+        yield from self._answer_delta(text)
+        self._round_open = True
 
     def _answer_delta(self, text: str) -> Iterator[TurnEvent]:
         """답 조각을 흘립니다. 왕복의 첫 조각이면 앞 왕복의 답과 맞닿는 자리에 줄을 넣습니다."""

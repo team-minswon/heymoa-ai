@@ -309,7 +309,7 @@ stateDiagram-v2
 `session.py`가 서브그래프 구조를 몰라도 승인을 집어낸다.
 
 지연은 짝 검사가 잰다(`tests/e2e/pair/latency.py`). 벤치마크는 그래프를 프로세스 안에서 돌려 큐·스트림을 거친
-지연을 못 본다. `message_start` 부터 첫 `token`·끝 프레임까지의 밀리초를 Valkey 스트림 항목 id 의 시각으로 재고,
+지연을 못 본다. `message_start` 부터 첫 `thinking_delta`(진행 줄)·첫 `token`·끝 프레임까지의 밀리초를 Valkey 스트림 항목 id 의 시각으로 재고,
 `.cache/pair/chat-latency.jsonl`(`PAIR_LATENCY_FILE`)에 턴마다 한 줄 쌓는다. 측정이라 실패로 만들지 않는다.
 짝의 모델은 가짜라 모델 시간은 빠지고 그래프·큐·스트림 몫만 보인다.
 
@@ -317,16 +317,19 @@ stateDiagram-v2
 
 | 역할 | 노드 | 처리 |
 |---|---|---|
-| `answers` | `orchestrate` | 청크를 즉시 `TextDelta`로 흘린다. 인용 표식은 걷는다(아래) |
+| `answers` | `orchestrate` | 응답의 앞머리 `plan_hold_chars`(80자)까지 붙잡는다. 그 안에 도구 호출 조각이 오면 그 글은 계획 문장이라 `ThinkingDelta`(진행 줄)로 보내고 나머지 글도 답으로 안 흘린다. 넘거나 호출 없이 끝나면 붙잡은 것부터 `TextDelta` 로 흘리고 이후는 조각마다 흘린다. 인용 표식은 걷는다(아래). 넘긴 뒤 도구를 부르면 긴 계획 문장이 샌 것이라 `narration_leaked` 로 센다 |
+| `holds` | 고쳐 쓰기를 켠 `orchestrate` | 청크를 버리고 노드가 끝낸 응답을 본다. 도구를 같이 불렀으면 진행 줄로, 아니면 표식 걷어 한 번에 흘린다(아래). 이때 `answers` 는 비운다 |
 | `narrates` | provider `model` · 탐색 `explore` | **버퍼링**했다가 단계 줄로 서는 도구 호출이 확정될 때만 `ThinkingDelta` 로 흘린다. 탐색 agent 가 보고만 부른 응답의 글은 내부 답이라 버린다 |
-| `holds` | 고쳐 쓰기를 켠 `orchestrate` | 청크를 버리고 노드가 끝낸 답을 표식 걷어 한 번에 흘린다(아래). 이때 `answers` 는 비운다 |
 
 provider의 마지막 답은 오케스트레이터가 다시 쓰므로, 그냥 흘리면 같은 말이 두 번 나간다.
+
+`turn_content`·인용 대조(`cited_answer`)는 도구를 같이 부른 응답의 글을 빼서, 저장된 답에 계획 문장이 없다.
+앞머리를 넘는 계획 문장이 샌 턴(`narration_leaked`)만 스트림과 `message_end.content` 가 다르다.
 
 단계 줄(`tool_call_start`·`tool_call_result`)로는 위임 하나(「회의 탐색 · 찾을 것」, 끝나면 「· N건 · 못 찾음 M」)와
 탐색 agent 안의 도구 호출이 선다. 핸드오프와 보고 도구는 줄로 내지 않는다(`runner._is_hidden_call`). 새 이벤트는 없다.
 
-오케스트레이터가 한 턴에 여러 번 답하면(handoff 앞 안내 → 돌아온 뒤 답) 앞 답이 공백으로 끝나지 않을 때
+오케스트레이터가 한 턴에 여러 번 답하면 앞 답이 공백으로 끝나지 않을 때
 줄바꿈 하나를 끼운다(`visible_text.round_break`). 스트림과 `turn_content` 가 같은 함수를 불러 토큰을 이은 결과와
 `message_end.content` 가 같고, 승인 뒤 재개 조각은 checkpoint 의 `turn_content` 끝을 번역기에 알려(`continue_answer`) 이어진다.
 
