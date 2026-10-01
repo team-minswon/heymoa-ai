@@ -286,3 +286,50 @@ def test_전사_구간의_시각은_노트_컨텍스트와_같다() -> None:
     body = _send_get(case, f"/internal/v1/notes/{_NOTE}/transcript", {"after": 1}).json()
 
     assert body["data"]["segments"][0]["startedAtMs"] == 30000
+
+
+def _edge(relation_id: str, source: str, target: str) -> dict[str, Any]:
+    return {
+        "id": relation_id,
+        "source": {"type": "APPROVED", "itemId": source, "revision": 1},
+        "target": {"type": "APPROVED", "itemId": target, "revision": 1},
+    }
+
+
+def _recorded(direction: str, *edges: dict[str, Any]) -> dict[str, Any]:
+    ends = sorted({edge[end]["itemId"] for edge in edges for end in ("source", "target")})
+    items = [{"reference": {"type": "APPROVED", "itemId": end, "revision": 1}} for end in ends]
+    return {
+        "path": "relations",
+        "query": {"itemId": ["0ITEM0000000A"], "direction": direction, "hops": "1"},
+        "data": {
+            "approvalVersion": 7,
+            "items": items,
+            "relations": list(edges),
+            "truncated": False,
+        },
+    }
+
+
+def _graph(case: ChatCase, direction: str) -> dict[str, Any]:
+    params = {"itemId": "0ITEM0000000A", "direction": direction, "hops": 1}
+    data: dict[str, Any] = _send_get(case, f"{_KNOWLEDGE}/relations", params).json()["data"]
+    return data
+
+
+def test_방향이_BOTH_면_녹음된_나가는_관계와_들어오는_관계를_합친다() -> None:
+    """모델이 BOTH 로 불렀다고 녹음이 있는 시작 항목을 없다고 하면 거짓 부재입니다(chain2-pricing)."""
+    out = _recorded("OUTGOING", _edge("R1", "0ITEM0000000A", "0ITEM0000000B"))
+    into = _recorded("INCOMING", _edge("R2", "0ITEM0000000C", "0ITEM0000000A"))
+
+    data = _graph(_case(knowledge=[out, into]), "BOTH")
+
+    assert ([each["id"] for each in data["relations"]], len(data["items"])) == (["R1", "R2"], 3)
+
+
+def test_녹음과_다른_한_방향이면_그_방향의_관계만_남긴다() -> None:
+    out = _recorded("OUTGOING", _edge("R1", "0ITEM0000000A", "0ITEM0000000B"))
+
+    data = _graph(_case(knowledge=[out]), "INCOMING")
+
+    assert (data["relations"], data["items"]) == ([], [])

@@ -10,7 +10,7 @@
 
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import httpx
@@ -241,6 +241,10 @@ def _knowledge_response(case: ChatCase, request: _KnowledgeRequest, attempt: int
     앞에 둔 일반 응답이 뒤의 `attempt=2` 응답을 가려 재조회 흐름을 잴 수 없습니다.
     """
     matched = [stub for stub in case.knowledge if _stub_matches(stub, request, attempt)]
+    if not matched and request.suffix == "relations":
+        composed = _relations_in_direction(case, request, attempt)
+        if composed is not None:
+            return _success_response(composed)
     if not matched:
         return httpx.Response(404, json=_KNOWLEDGE_MISSING)
     stub = max(matched, key=lambda each: each.specificity)
@@ -248,6 +252,57 @@ def _knowledge_response(case: ChatCase, request: _KnowledgeRequest, attempt: int
         return _success_response(stub.data)
     error = {"code": stub.error_code, "message": "케이스가 적은 실패 응답입니다"}
     return httpx.Response(stub.status, json={"success": False, "data": None, "error": error})
+
+
+def _relations_in_direction(
+    case: ChatCase, request: _KnowledgeRequest, attempt: int
+) -> dict[str, Any] | None:
+    """같은 시작 항목의 녹음된 관계 조회를 요청한 방향에 맞게 거르고 합칩니다. 녹음이 없으면 `None` 입니다.
+
+    모델이 녹음과 다른 방향(`BOTH` 등)으로 부르면 서버는 그 방향의 관계를 주는데, 대역이 `NOT_FOUND` 로
+    답하면 모델이 승인 지식이 없다고 답해 거짓 부재가 됩니다. 녹음에 없는 방향의 관계는 없는 것으로 칩니다.
+    """
+    recorded = [
+        stub.data
+        for stub in case.knowledge
+        if stub.status == 200
+        and stub.data is not None
+        and _stub_matches(
+            replace(stub, query={k: v for k, v in stub.query.items() if k != "direction"}),
+            request,
+            attempt,
+        )
+    ]
+    if not recorded:
+        return None
+    direction = request.params.get("direction", "BOTH")
+    frontier = set(request.params.get_list("itemId"))
+    relations = {
+        relation["id"]: relation
+        for data in recorded
+        for relation in data["relations"]
+        if _faces(direction, relation, frontier)
+    }
+    touched = {each[end]["itemId"] for each in relations.values() for end in ("source", "target")}
+    items = {
+        item["reference"]["itemId"]: item
+        for data in recorded
+        for item in data["items"]
+        if item["reference"]["itemId"] in touched
+    }
+    truncated = any(data.get("truncated") for data in recorded)
+    return recorded[0] | {
+        "items": list(items.values()),
+        "relations": list(relations.values()),
+        "truncated": truncated,
+    }
+
+
+def _faces(direction: str, relation: dict[str, Any], frontier: set[str]) -> bool:
+    """frontier 에서 그 방향으로 볼 때 직접 관계인가입니다(`TraversalDirection.accepts_endpoints`)."""
+    outgoing = relation["source"]["itemId"] in frontier
+    incoming = relation["target"]["itemId"] in frontier
+    return {"OUTGOING": outgoing, "INCOMING": incoming}.get(direction, outgoing or incoming)
 
 
 def _stub_matches(stub: KnowledgeStub, request: _KnowledgeRequest, attempt: int) -> bool:
