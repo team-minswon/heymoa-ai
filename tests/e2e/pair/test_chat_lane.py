@@ -88,10 +88,20 @@ def test_노트를_집은_턴은_컨텍스트를_서버에서_읽습니다(seede
 
 
 def test_노트를_안_집은_턴은_도구를_거쳐_갑니다(seeded: None, turn: Turn) -> None:
-    """노트를 안 집으면 워크스페이스 범위라 검색 도구가 붙습니다."""
-    _, frames = turn()
+    """노트를 안 집으면 워크스페이스 범위라 검색 도구가 붙습니다.
 
-    assert _events(frames)[:3] == ["message_start", "tool_call_start", "tool_call_result"]
+    위임 도구 안에서 탐색 agent 가 부른 조회도 단계 줄로 흐르므로, 시작과 결과가 짝을 이루는지 봅니다.
+    """
+    _, frames = turn()
+    events = _events(frames)
+
+    assert (
+        events[:2],
+        events.count("tool_call_start") == events.count("tool_call_result") > 0,
+    ) == (
+        ["message_start", "tool_call_start"],
+        True,
+    )
 
 
 @pytest.fixture
@@ -101,8 +111,13 @@ def read_tool(fake_model: Callable[..., dict[str, Any]]) -> Iterator[None]:
         "/configure",
         {
             "TOOLCALL": "1",
-            "TOOLCALL_NAME": "meeting_summary",
-            "TOOLCALL_ARGS": json.dumps({"note": "N1"}),
+            "TOOLCALL_PLAN": json.dumps(
+                [
+                    {"name": "meetings_explore", "args": {"question": "짝 회의 요약", "goal": ""}},
+                    {"name": "meeting_summary", "args": {"note": "N1"}},
+                    {"name": "report_findings", "args": None},
+                ]
+            ),
         },
     )
     try:
@@ -111,8 +126,14 @@ def read_tool(fake_model: Callable[..., dict[str, Any]]) -> Iterator[None]:
         fake_model("/configure", {})
 
 
-def test_도구_결과가_서버의_실제_노트를_담습니다(seeded: None, read_tool: None, turn: Turn) -> None:
-    """**우리 픽스처가 아니라 heymoa-server 가 돌려준 것이어야 합니다.**"""
-    _, frames = turn()
+def test_도구_결과가_서버의_실제_노트를_담습니다(
+    seeded: None, read_tool: None, turn: Turn, fake_model: Callable[..., dict[str, Any]]
+) -> None:
+    """**우리 픽스처가 아니라 heymoa-server 가 돌려준 것이어야 합니다.**
 
-    assert any("짝 회의" in json.dumps(frame, ensure_ascii=False) for frame in frames)
+    도구 본문은 탐색 agent 의 다음 모델 입력에만 실리므로 가짜 모델이 이 턴에 본 입력 전체에서 찾습니다.
+    """
+    since = fake_model("/seen")["count"]
+    turn()
+
+    assert "짝 회의" in json.dumps(fake_model(f"/seen?since={since}")["inputs"], ensure_ascii=False)

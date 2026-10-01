@@ -76,15 +76,17 @@ async def embeddings(request: Request) -> dict[str, Any]:
 
 
 @app.get("/seen")
-async def recorded() -> dict[str, Any]:
-    return {"count": len(seen), "last": seen[-1] if seen else None}
+async def recorded(since: int = 0) -> dict[str, Any]:
+    """`since` 뒤로 받은 요청의 입력도 돌려줍니다. 탐색 agent 가 본 도구 결과는 마지막 요청에 없습니다."""
+    inputs = [each.get("input") for each in seen[since:]]
+    return {"count": len(seen), "last": seen[-1] if seen else None, "inputs": inputs}
 
 
 @app.post("/configure")
 async def configure(request: Request) -> dict[str, str]:
     """손잡이를 통째로 바꿉니다. 빈 본문이면 환경변수 값으로 돌아갑니다.
 
-    짝 검사가 도구 하나를 골라 부르게 할 때 씁니다(`TOOLCALL_NAME`·`TOOLCALL_ARGS`). 컨테이너를
+    짝 검사가 도구를 골라 부르게 할 때 씁니다(`TOOLCALL_NAME`·`TOOLCALL_ARGS`·`TOOLCALL_PLAN`). 컨테이너를
     다시 띄우면 ai 쪽의 살아 있는 연결이 끊긴 컨테이너를 가리키므로 실행 중에 바꿉니다.
     """
     knobs.clear()
@@ -145,6 +147,8 @@ def _tool_call(payload: dict[str, Any]) -> dict[str, Any] | None:
     if _knob("TOOLCALL") != "1":
         return None
     tools = payload.get("tools") or []
+    if _knob("TOOLCALL_PLAN"):
+        return _planned_call(payload, tools)
     if not tools or _has_tool_output(payload):
         return None
     # `TOOLCALL_NAME` 이 있으면 그 이름의 도구를, 없으면 첫 도구를 부릅니다.
@@ -160,6 +164,35 @@ def _tool_call(payload: dict[str, Any]) -> dict[str, Any] | None:
         "arguments": json.dumps(_arguments(tool), ensure_ascii=False),
         "status": "completed",
     }
+
+
+def _planned_call(payload: dict[str, Any], tools: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """`TOOLCALL_PLAN` 의 순서대로, 이 요청에 묶인 도구 중 아직 안 부른 첫 도구를 부릅니다.
+
+    맡기는 구조는 오케스트레이터와 탐색 agent 가 같은 가짜 모델을 부르므로 도구 하나로는 위임 도구와
+    그 안의 조회를 둘 다 지나가게 못 합니다. 항목은 `{"name": ..., "args": ...}` 이고 args 가 없으면
+    스키마로 채웁니다.
+    """
+    called = {
+        item.get("name")
+        for item in payload.get("input") or []
+        if isinstance(item, dict) and item.get("type") == "function_call"
+    }
+    by_name = {tool.get("name"): tool for tool in tools}
+    for step in json.loads(_knob("TOOLCALL_PLAN") or "[]"):
+        tool = by_name.get(step["name"])
+        if tool is None or step["name"] in called:
+            continue
+        args = step.get("args")
+        return {
+            "id": f"fc_pair_{len(seen)}",
+            "call_id": f"call_pair_{len(seen)}",
+            "type": "function_call",
+            "name": step["name"],
+            "arguments": json.dumps(_arguments(tool) if args is None else args, ensure_ascii=False),
+            "status": "completed",
+        }
+    return None
 
 
 def _has_tool_output(payload: dict[str, Any]) -> bool:

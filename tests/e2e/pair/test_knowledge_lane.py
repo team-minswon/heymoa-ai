@@ -95,7 +95,7 @@ def test_멤버가_아닌_조회_주체는_서버가_거절하고_턴은_죽지_
 
 @pytest.fixture
 def graph_tool(fake_model: FakeModel) -> Iterator[None]:
-    """가짜 모델이 K1 에서 한 단계 관계 확장을 부르게 합니다. 끝나면 컨테이너 환경변수 값으로 돌립니다.
+    """가짜 모델이 승인 지식 탐색을 맡기고, 탐색 agent 가 K1 에서 한 단계 관계 확장을 부르게 합니다. 끝나면 컨테이너 환경변수 값으로 돌립니다.
 
     `TOOLCALL` 도 같이 켭니다 — 앞선 모듈이 다른 환경으로 짝을 다시 띄우면 컨테이너는 도구 호출이
     꺼진 채 남고(`TOOLCALL=0`), 그러면 이 검사가 도구를 한 번도 안 부르고 빨갛게 됩니다.
@@ -104,8 +104,13 @@ def graph_tool(fake_model: FakeModel) -> Iterator[None]:
         "/configure",
         {
             "TOOLCALL": "1",
-            "TOOLCALL_NAME": "project_knowledge_graph",
-            "TOOLCALL_ARGS": json.dumps({"start": ["K1"], "depth": 1}),
+            "TOOLCALL_PLAN": json.dumps(
+                [
+                    {"name": "knowledge_explore", "args": {"question": "K1 의 실행", "goal": ""}},
+                    {"name": "project_knowledge_graph", "args": {"start": ["K1"], "depth": 1}},
+                    {"name": "report_findings", "args": None},
+                ]
+            ),
         },
     )
     try:
@@ -123,13 +128,16 @@ def test_관계_확장_조회가_서버의_승인_관계와_끝점을_돌려줍�
 ) -> None:
     """K1 의 실행인 할 일은 관계 확장 조회로 도구 결과에 들어옵니다.
 
-    도구 본문은 프레임이 아니라 다음 모델 입력(`function_call_output`)에 실리므로 가짜 모델이 본
-    입력에서 확인합니다.
+    도구 본문은 프레임이 아니라 탐색 agent 의 다음 모델 입력(`function_call_output`)에 실리므로 가짜
+    모델이 이 턴에 본 입력 전체에서 확인합니다.
     """
+    since = fake_model("/seen")["count"]
     _, frames = _turn(ai_call, turn_frames, USER)
-    output = _context(fake_model)
+    output = json.dumps(fake_model(f"/seen?since={since}")["inputs"], ensure_ascii=False)
+
+    events = [frame["event"] for frame in frames]
 
     assert (
-        [frame["event"] for frame in frames][:3],
+        events.count("tool_call_start") == events.count("tool_call_result") > 1,
         "실행으로 구체화" in output and "배포 체크리스트는 제가 할게요" in output,
-    ) == (["message_start", "tool_call_start", "tool_call_result"], True)
+    ) == (True, True)
