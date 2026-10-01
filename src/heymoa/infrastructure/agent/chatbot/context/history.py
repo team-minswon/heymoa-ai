@@ -12,8 +12,9 @@ from typing import Any
 
 from langchain_core.messages import AnyMessage, HumanMessage, SystemMessage, ToolMessage
 
+from heymoa.infrastructure.agent.chatbot.tool_output import is_bounded
 from heymoa.infrastructure.agent.chatbot.visible_text import to_visible_text
-from heymoa.infrastructure.rendering.data_tags import notice
+from heymoa.infrastructure.rendering.data_tags import fence, notice
 
 __all__ = ["ABORTED", "fold_history"]
 
@@ -44,9 +45,18 @@ def fold_history(
     예산은 부르는 쪽이 줍니다. 기본값을 두면 `profiles.yml` 의 `limits.history` 와
     정본이 둘이 되어, 한쪽만 고친 배포가 조용히 옛 값으로 돕니다.
     """
-    return _fold_to_budget(
-        _demote_old_results(_with_missing_answers(messages), intact_turns), max_chars
-    )
+    answered = _with_missing_answers(_fence_unbounded(messages))
+    return _fold_to_budget(_demote_old_results(answered, intact_turns), max_chars)
+
+
+def _fence_unbounded(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
+    """경계 전에 저장된 도구 답을 통째로 자료로 감쌉니다. 원문의 `<notice>` 가 안내로 읽히지 않습니다."""
+    return [
+        message.model_copy(update={"content": fence(message.name or "도구", str(message.content))})
+        if isinstance(message, ToolMessage) and not is_bounded(message)
+        else message
+        for message in messages
+    ]
 
 
 def _with_missing_answers(messages: Sequence[AnyMessage]) -> list[AnyMessage]:

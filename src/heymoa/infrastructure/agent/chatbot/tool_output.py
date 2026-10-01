@@ -14,9 +14,19 @@ from heymoa.infrastructure.rendering.data_tags import fence, notice
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult
 
-__all__ = ["ToolOutput", "normalize_output", "refuse_call"]
+__all__ = ["BOUNDARY_MARK", "ToolOutput", "is_bounded", "normalize_output", "refuse_call"]
 
 type ToolOutput = ToolMessage | Command[object]
+
+BOUNDARY_MARK = "heymoa_boundary"
+"""heymoa 가 태그를 정한 도구 답이라는 표시입니다. `additional_kwargs` 에 답니다.
+
+본문이 아니라 메시지 필드라 전사나 바깥 응답이 흉내 내지 못합니다. 표시가 없는 답은
+이 경계 전에 checkpoint 에 남은 것이라 모델에 넘길 때 통째로 자료로 감쌉니다(`fold_history`)."""
+
+
+def is_bounded(message: ToolMessage) -> bool:
+    return message.additional_kwargs.get(BOUNDARY_MARK) is True
 
 
 def refuse_call(
@@ -32,6 +42,7 @@ def refuse_call(
         tool_call_id=str(call["id"]),
         name=str(call["name"]),
         status=status,
+        additional_kwargs={BOUNDARY_MARK: True},
     )
 
 
@@ -58,6 +69,7 @@ def normalize_output(catalog: ToolCatalog, output: ToolOutput) -> ToolOutput:
         name=output.name,
         artifact=replace(result, text=content) if result is not None else output.artifact,
         status="error" if failed else "success",
+        additional_kwargs={BOUNDARY_MARK: True},
     )
 
 
