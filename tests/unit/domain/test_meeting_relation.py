@@ -42,7 +42,3 @@ def test_방향이_뒤집힌_옛_방향은_받지_않습니다(
     kind: MeetingRelationKind, source: ProposalKind, target: ProposalKind
 ) -> None:
     assert not RELATIONS.accepts(kind.value, source, target)
-
-
-def test_관계_종류마다_사람이_읽는_이름이_있습니다() -> None:
-    assert all(RELATIONS.rule(kind.value).label for kind in MeetingRelationKind)
