@@ -245,6 +245,10 @@ def _knowledge_response(case: ChatCase, request: _KnowledgeRequest, attempt: int
         composed = _relations_in_direction(case, request, attempt)
         if composed is not None:
             return _success_response(composed)
+    if not matched and request.suffix.startswith("items/"):
+        detail = _detail_from_recorded(case, request.suffix.removeprefix("items/"), request)
+        if detail is not None:
+            return _success_response(detail)
     if not matched:
         return httpx.Response(404, json=_KNOWLEDGE_MISSING)
     stub = max(matched, key=lambda each: each.specificity)
@@ -300,6 +304,43 @@ def _relations_in_direction(
         "items": list(items.values()),
         "relations": list(relations.values()),
         "truncated": truncated,
+    }
+
+
+def _detail_from_recorded(
+    case: ChatCase, item_id: str, request: _KnowledgeRequest
+) -> dict[str, Any] | None:
+    """녹음된 목록·관계 조회에서 항목 상세를 서버와 같은 모양으로 엮습니다. 그 항목이 녹음에 없으면 `None` 입니다.
+
+    케이스가 관계 조회만 녹음했는데 모델이 항목 상세로 직접 관계를 읽으면, 서버는 같은 항목과
+    관계를 주지만 대역은 `NOT_FOUND` 로 답해 거짓 부재가 됩니다. 녹음에 없는 근거 본문은 비웁니다.
+    """
+    recorded = [stub.data for stub in case.knowledge if stub.status == 200 and stub.data]
+    items = [
+        item
+        for data in recorded
+        for item in data.get("items", [])
+        if item.get("reference", {}).get("itemId") == item_id
+    ]
+    if not items:
+        return None
+    relations = {
+        relation["id"]: {key: value for key, value in relation.items() if key != "hop"}
+        for data in recorded
+        for relation in data.get("relations", [])
+        if isinstance(relation, dict)
+        and item_id in (relation["source"]["itemId"], relation["target"]["itemId"])
+    }
+    if request.params.get("relationLimit") == "0":
+        relations = {}
+    page = {"hasMore": False, "nextAfterId": None}
+    return {
+        "approvalVersion": next(
+            (data["approvalVersion"] for data in recorded if "approvalVersion" in data), None
+        ),
+        "item": items[0],
+        "relations": {"items": list(relations.values()), **page},
+        "evidence": {"items": [], **page},
     }
 
 

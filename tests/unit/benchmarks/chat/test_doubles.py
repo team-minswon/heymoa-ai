@@ -343,3 +343,41 @@ def test_시작_항목이_여럿이면_그중_하나를_덮는_녹음도_합친�
     data = _send_get(_case(knowledge=[into]), f"{_KNOWLEDGE}/relations", params).json()["data"]
 
     assert [each["id"] for each in data["relations"]] == ["R1"]
+
+
+def _graph_stub(item_id: str, other: str) -> dict[str, Any]:
+    ref = {"type": "APPROVED", "revision": 1}
+    relation = {
+        "id": "0R1",
+        "current": True,
+        "source": ref | {"itemId": item_id},
+        "target": ref | {"itemId": other},
+        "kind": "REPLACES",
+        "label": "대체",
+        "reason": "r",
+        "conditions": None,
+        "evidence": [],
+        "hop": 1,
+    }
+    items = [
+        {"reference": ref | {"itemId": each}, "kind": "DECISION", "content": each, "current": True}
+        for each in (item_id, other)
+    ]
+    data = {"approvalVersion": 7, "relations": [relation], "items": items}
+    return {"path": "relations", "query": {"itemId": [item_id]}, "data": data}
+
+
+def test_관계만_녹음된_항목의_상세는_녹음에서_서버_모양으로_엮어_답한다() -> None:
+    """관계 조회만 녹음된 케이스에서 모델이 항목 상세로 관계를 읽으면 서버는 답하는데 대역이 `NOT_FOUND`
+    로 답해 거짓 부재가 됐습니다(kind-refinement·stale-timeout)."""
+    case = _case(knowledge=[_graph_stub("0I1", "0I2")])
+
+    data = _send_get(case, f"{_KNOWLEDGE}/items/0I1").json()["data"]
+
+    assert [r["target"]["itemId"] for r in data["relations"]["items"]] == ["0I2"]
+
+
+def test_녹음에_없는_항목의_상세는_여전히_찾지_못함으로_답한다() -> None:
+    case = _case(knowledge=[_graph_stub("0I1", "0I2")])
+
+    assert _send_get(case, f"{_KNOWLEDGE}/items/0I9").status_code == 404
