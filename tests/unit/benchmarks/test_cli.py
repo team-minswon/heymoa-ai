@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from benchmarks.cassette.calls import GatewayFreeCalls
 from benchmarks.cli import main
 from benchmarks.commands.grade import grade_exit_code
 from benchmarks.grading.run import GradingOutcome
@@ -25,6 +26,21 @@ def _grade(tmp_path: Path, *extra: str) -> int:
 
 def test_승인_없이_채점은_안_뜬다(tmp_path: Path) -> None:
     assert _grade(tmp_path) == 2
+
+
+def test_codex_판정자는_과금_승인_없이_채점한다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[object] = []
+
+    async def judged(*args: object, **kwargs: object) -> GradingOutcome:
+        seen.append(kwargs["calls"])
+        return GradingOutcome(graded=1, missing=0, stopped_by="")
+
+    monkeypatch.setattr("benchmarks.commands.grade.grade_folder", judged)
+    monkeypatch.setattr("benchmarks.commands.grade.upload_judged", lambda *args: args[-1])
+    main(["grade", str(tmp_path / "result"), "--judge-source", "codex"], env=_LOCAL)
+    assert [type(calls) for calls in seen] == [GatewayFreeCalls]
 
 
 def test_단가표에_없는_판정자_모델이면_채점이_안_뜬다(tmp_path: Path) -> None:

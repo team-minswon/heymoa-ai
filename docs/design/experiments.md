@@ -145,6 +145,7 @@ conditions:
 ```bash
 uv run python -m benchmarks grade <결과 폴더> --paid --max-usd 0.50
 uv run python -m benchmarks grade <결과 폴더> --replay          # 녹음에서 과금 없이 다시 채점
+uv run python -m benchmarks grade <결과 폴더> --judge-source codex   # Codex 판정자. 과금 승인 없이 뜸
 uv run python -m benchmarks verify-judge <결과 폴더> --paid --max-usd 0.50 [--anchors <jsonl>]
 uv run python -m benchmarks report <기준선 폴더> <후보 폴더> [--notes <yaml>]
 uv run python -m benchmarks report <후보 폴더> [--results <결과 자리>]   # 후보 정의가 가리킨 기준선
@@ -153,7 +154,9 @@ uv run python -m benchmarks judge-agreement <판정자 A 폴더> <판정자 B �
 ```
 
 - **판정자 출처**는 설정 `judge_source`(`gateway`·`codex`)나 `--judge-source` 로 고릅니다. `codex` 면 등급·주장 판정자 둘 다
-  `codex_judge` 모델(기본 `gpt-5.6-sol`, 제품 luna 와 다른 모델)로 `codex exec` 를 부르고 과금되지 않습니다. 원장·녹음을 안 지나
+  `codex_judge` 모델(기본 `gpt-5.6-sol`, 제품 luna 와 다른 모델)로 `codex exec` 를 부르고 과금되지 않습니다. 그래서 `grade` 는
+  `--paid`·`--max-usd` 없이 뜨고, 게이트웨이를 아예 만들지 않아 게이트웨이로 나가려는 요청은 막습니다(`judge_mode` 는 `live`).
+  게이트웨이 주석 모델을 섞는 `verify-judge` 는 지금처럼 과금 승인이 필요합니다. 원장·녹음을 안 지나
   `--replay` 로 다시 채점할 수 없고, 채점 요약의 `judge_model` 이 codex 모델이라 검증도 같은 출처로 돌려야 합니다.
 
 - **채점**은 성공한 케이스를 판정 단위(분석 항목·채팅 턴·실시간 배치)로 풀어 판정자가 1~5 등급·고칠 곳

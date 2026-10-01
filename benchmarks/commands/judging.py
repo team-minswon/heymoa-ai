@@ -27,7 +27,7 @@ def add_judge_options(parser: argparse.ArgumentParser) -> None:
         "--max-usd",
         type=Decimal,
         default=None,
-        help="판정자 호출이 쓸 수 있는 추정 USD. 판정자를 부르면 필수입니다",
+        help="판정자 호출이 쓸 수 있는 추정 USD. 게이트웨이 판정자를 부르면 필수입니다",
     )
     parser.add_argument("--judge-model", default=None, help="설정의 판정자 모델을 덮어씁니다")
     parser.add_argument(
@@ -55,6 +55,11 @@ def with_judge_model(args: argparse.Namespace, settings: BenchmarkSettings) -> B
         return settings.model_copy(update={"codex_judge": codex})
     judge = settings.judge.model_copy(update={"model": args.judge_model})
     return settings.model_copy(update={"judge": judge})
+
+
+def is_gateway_free(settings: BenchmarkSettings) -> bool:
+    """등급·주장 판정자가 모두 게이트웨이 밖(Codex)에서 답하는가입니다. 그러면 과금 승인이 필요 없습니다."""
+    return settings.judge_source is JudgeSource.CODEX
 
 
 def build_judge_budget(args: argparse.Namespace, settings: BenchmarkSettings) -> Budget | None:
