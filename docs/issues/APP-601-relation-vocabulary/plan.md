@@ -47,7 +47,7 @@
 | E. 라벨 | `relations.yml` 규칙에 `label`·`version` 을 더하고 wire 의 `label`·`definitionVersion` 을 거기서 채운다 |
 | F. spec 어휘와의 차이 | 실시간 어휘가 정본이다. spec 고치기는 하지 않는다 |
 | G. 답이 나온 미결 | 현안·질문에 `ADDRESSES` 로 들어오는 대응이 있으면 답이 나온 것이다. `EXPLAINS` 도 지금처럼 센다 |
-| H. 벤치마크 옛 이름 | 기록·기대값을 읽을 때 옛 이름을 새 이름으로 바꿔 읽는다. 바꿔 읽기 표는 `benchmarks/meeting/` 한 곳이고, 방향이 뒤집힌 둘(`EXECUTES`·`RESPONDS_TO`)은 끝점도 뒤집어 읽는다. 기대값 37 파일과 `relation-kinds.yaml` 은 고치지 않는다 |
+| H. 벤치마크 옛 이름 | 기록·기대값을 읽을 때 옛 이름을 새 이름으로 바꿔 읽는다. 바꿔 읽기 표는 `benchmarks/meeting/` 한 곳이고, 방향이 뒤집힌 둘(`EXECUTES`·`RESPONDS_TO`)은 끝점도 뒤집어 읽는다. 기대값 37 파일은 고치지 않는다. `relation-kinds.yaml` 의 meeting 절은 판정자 설명이 도메인 종류와 키가 같아야 해서(대조 테스트) 새 어휘로 바꿨고, 그 판정자 설명 해시가 바뀌어 app-600 후보 묶음(`candidate-bundle.yaml`·`phase-plan.yaml`·`design-review.yaml`)의 해시를 다시 묶었다 |
 
 ## 다듬기 — 회의 뒤 RELATIONS 의 새 모양
 
