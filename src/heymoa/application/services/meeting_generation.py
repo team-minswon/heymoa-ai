@@ -5,6 +5,7 @@ from contextlib import aclosing
 from dataclasses import dataclass
 from functools import partial
 
+from heymoa.application.dto.meeting_analysis.agenda import AgendaSummary
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
@@ -24,20 +25,18 @@ from heymoa.application.dto.meeting_analysis.summary import (
 )
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.meeting_analysis import (
-    AgendaSummaryGenerator,
+    AgendaSummarizer,
     MeetingGenerator,
     MeetingReadiness,
     ProjectRelationTargets,
 )
 from heymoa.application.policies.meeting_analysis import (
-    AgendaSummaryPolicy,
     MeetingAnalysisPolicy,
     MeetingInputTooLargeError,
     RelationGraphPolicy,
     SummaryLimits,
 )
 from heymoa.application.services.failure_sites import first_stack, raise_site, schema_fields
-from heymoa.application.services.meeting_agenda_summary import AgendaSummary, summarize_agendas
 from heymoa.application.services.meeting_clusters import build_clusters
 from heymoa.application.services.meeting_references import validate_evaluation
 from heymoa.application.services.meeting_relation_graph import RelationGraph, build_relation_graph
@@ -61,8 +60,7 @@ _RUN_TIMEOUT = RegionFailure("GENERATION_TIMEOUT", "회의 분석 전체 제한 
 class AgendaRoute:
     """SUMMARY 를 안건 경계·안건별 병렬 해석으로 만드는 경로입니다."""
 
-    generator: AgendaSummaryGenerator
-    policy: AgendaSummaryPolicy
+    summarizer: AgendaSummarizer
     with_relations: bool
     """안건 해석이 같은 run 의 관계를 읽습니다. 끄면 SUMMARY 가 관계를 기다리지 않고 RELATIONS 와 함께 시작합니다."""
     report: Callable[[Tsid, AgendaSummary], None]
@@ -331,9 +329,7 @@ class MeetingGeneration:
         """단위 실패는 대체 결과로 채워 영역은 성공입니다. 조립이 불변식에 걸린 것만 영역 실패입니다."""
 
         async def generate(_: str | None) -> AgendaSummary:
-            return await summarize_agendas(
-                route.generator, job.inputs, relations, route.policy, job.run_id
-            )
+            return await route.summarizer.summarize_agendas(job.inputs, relations, job.run_id)
 
         def validate(summary: AgendaSummary) -> SummaryResult:
             route.report(job.run_id, summary)

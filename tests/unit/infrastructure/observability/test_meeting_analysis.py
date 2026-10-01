@@ -1,6 +1,7 @@
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader, Sum
 
+from heymoa.application.dto.meeting_analysis.agenda import AgendaSummary, UnitFailure
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, RegionFailure
 from heymoa.application.dto.meeting_analysis.run import (
     ArchivedRegion,
@@ -9,8 +10,6 @@ from heymoa.application.dto.meeting_analysis.run import (
 )
 from heymoa.application.dto.meeting_analysis.summary import ClusterSet, SummaryResult
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.services.meeting_agenda_summary import AgendaSummary
-from heymoa.application.services.meeting_units import UnitFailure
 from heymoa.infrastructure.observability.meeting_analysis import MeetingAnalysisObserver
 
 

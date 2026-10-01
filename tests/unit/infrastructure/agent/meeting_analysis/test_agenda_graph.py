@@ -1,5 +1,9 @@
-"""안건 경계 → 안건 해석·결정 종합 → `SummaryResult` 조립입니다. 단위 하나가 실패해도 결과는 나옵니다."""
+"""안건 요약 그래프입니다. 경계 → 안건 해석(단위마다 병렬)·결정 종합 → `SummaryResult` 조립.
 
+단위 하나가 실패하거나 시간을 넘겨도 결과는 나오고, 바깥 취소는 대체 결과로 삼키지 않습니다.
+"""
+
+import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
@@ -11,9 +15,11 @@ from heymoa.application.dto.meeting_analysis.agenda import (
     AgendaDraft,
     AgendaReadingDraft,
     AgendaReadingInput,
+    AgendaSummary,
     DecisionSynthesisDraft,
     DecisionSynthesisInput,
     NumberedSentenceDraft,
+    UnitFailure,
 )
 from heymoa.application.dto.meeting_analysis.input import (
     MeetingInput,
@@ -26,11 +32,14 @@ from heymoa.application.dto.meeting_analysis.input import (
 )
 from heymoa.application.dto.meeting_analysis.summary import ClusterSentence
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.policies.meeting_analysis import AgendaSummaryPolicy
-from heymoa.application.services.meeting_agenda_summary import AgendaSummary, summarize_agendas
-from heymoa.application.services.meeting_units import UnitFailure
+from heymoa.application.policies.meeting_analysis import (
+    AgendaSummaryPolicy,
+    MeetingInputTooLargeError,
+)
+from heymoa.application.services.meeting_agenda_readings import ReferenceRangeError
 from heymoa.domain.value_objects.change import CitationRole
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
+from heymoa.infrastructure.agent.analysis.agenda_graph import LangGraphAgendaSummarizer
 
 POLICY = AgendaSummaryPolicy(
     min_agenda_proposals=3,
@@ -110,7 +119,10 @@ def concluding(inputs: AgendaReadingInput) -> AgendaReadingDraft:
 
 @dataclass
 class Agendas:
-    """`AgendaSummaryGenerator` 의 가짜입니다. 값 대신 예외를 주면 그 호출이 실패합니다."""
+    """`AgendaSummaryGenerator` 의 가짜입니다. 값 대신 예외를 주면 그 호출이 실패합니다.
+
+    `slow` 에 든 처리 단위 순번(0 기반)의 해석은 `pause` 만큼 더 기다립니다.
+    """
 
     segments: tuple[AgendaDraft, ...] | Exception = (AgendaDraft(1, "안건 제목"),)
     reading: Callable[[AgendaReadingInput], AgendaReadingDraft] | Exception = concluding
@@ -118,6 +130,7 @@ class Agendas:
         "회의 제목", (says("첫 결정입니다.", 1),)
     )
     pause: float = 0
+    slow: frozenset[int] = frozenset()
     readings: list[AgendaReadingInput] = field(default_factory=list)
     syntheses: list[DecisionSynthesisInput] = field(default_factory=list)
     active: int = 0
@@ -138,8 +151,11 @@ class Agendas:
         return self.segments
 
     async def read_agenda(self, inputs: AgendaReadingInput, run_id: Tsid) -> AgendaReadingDraft:
+        order = len(self.readings)
         self.readings.append(inputs)
         await self._call()
+        if order in self.slow:
+            await anyio.sleep(self.pause)
         if isinstance(self.reading, Exception):
             raise self.reading
         return self.reading(inputs)
@@ -157,7 +173,7 @@ class Agendas:
 async def summarize(
     inputs: MeetingInput, generator: Agendas, policy: AgendaSummaryPolicy = POLICY
 ) -> AgendaSummary:
-    return await summarize_agendas(generator, inputs, (), policy, Tsid(9))
+    return await LangGraphAgendaSummarizer(generator, policy).summarize_agendas(inputs, (), Tsid(9))
 
 
 TWO_AGENDAS = (AgendaDraft(1, "일정"), AgendaDraft(4, "예산"))
@@ -291,6 +307,63 @@ async def test_시간을_넘긴_해석은_시간_초과입니다() -> None:
 
 
 @pytest.mark.parametrize(
+    ("error", "failure"),
+    [
+        (ValueError("스키마 위반"), UnitFailure.INVALID_OUTPUT),
+        (ReferenceRangeError("범위 밖 번호"), UnitFailure.REFERENCE_OUT_OF_RANGE),
+        (MeetingInputTooLargeError(), UnitFailure.INPUT_TOO_LARGE),
+        (TimeoutError(), UnitFailure.TIMEOUT),
+        (RuntimeError("연결 실패"), UnitFailure.FAILED),
+    ],
+)
+async def test_해석_실패의_사유는_예외_종류를_따릅니다(
+    error: Exception, failure: UnitFailure
+) -> None:
+    summary = await summarize(decisions(3), Agendas(reading=error))
+
+    assert summary.readings == (failure,)
+
+
+async def test_자리를_기다린_시간은_단위_시간에_들지_않습니다() -> None:
+    policy = POLICY.model_copy(update={"unit_timeout_seconds": 0.08, "max_concurrency": 1})
+
+    summary = await summarize(decisions(14), Agendas(pause=0.05), policy)
+
+    assert summary.readings == (None, None)
+
+
+async def test_한_단위의_실패가_다른_단위를_막지_않습니다() -> None:
+    def reading(inputs: AgendaReadingInput) -> AgendaReadingDraft:
+        if inputs.proposals[0].reference == ref(1):
+            raise RuntimeError("연결 실패")
+        return concluding(inputs)
+
+    summary = await summarize(decisions(14), Agendas(reading=reading))
+
+    assert summary.readings == (UnitFailure.FAILED, None)
+
+
+async def test_해석_결과는_끝난_순서가_아니라_처리_단위_순서입니다() -> None:
+    generator = Agendas(pause=0.03, slow=frozenset({0}))
+
+    summary = await summarize(decisions(14), generator)
+
+    (paragraph,) = summary.result.paragraphs
+    conclusions = [s.proposals for s in paragraph.sentences if s.text == "첫 결정을 정했습니다."]
+    assert conclusions == [(ref(1),), (ref(8),)]
+
+
+async def test_바깥_취소는_대체_결과로_삼키지_않습니다() -> None:
+    policy = POLICY.model_copy(update={"unit_timeout_seconds": 10})
+    task = asyncio.create_task(summarize(decisions(3), Agendas(pause=1), policy))
+    await asyncio.sleep(0.05)
+    task.cancel()
+
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+
+@pytest.mark.parametrize(
     ("text", "shown"),
     [
         ("발화자가 일정을 정리합니다.", "일정을 정리합니다."),
@@ -392,6 +465,15 @@ async def test_종합이_해석_뒤에_돌면_해석_결론을_싣습니다() ->
     await summarize(decisions(3), generator, policy)
 
     assert [s.text for s in generator.syntheses[0].conclusions] == ["첫 결정을 정했습니다."]
+
+
+async def test_종합이_해석_뒤에_돌면_모든_처리_단위의_해석을_기다려_한_번_돕니다() -> None:
+    generator = Agendas()
+    policy = POLICY.model_copy(update={"synthesize_with_reading": False})
+
+    await summarize(decisions(14), generator, policy)
+
+    assert [len(s.conclusions) for s in generator.syntheses] == [2]
 
 
 @pytest.mark.parametrize("max_concurrency", [1, 2])

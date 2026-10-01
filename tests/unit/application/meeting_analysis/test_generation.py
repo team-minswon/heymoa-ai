@@ -1,7 +1,7 @@
 import asyncio
 import logging
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 
 import pytest
@@ -9,16 +9,9 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from tests.doubles.ports import EmptyProjects
 
 from heymoa.application.dto.live.dispatch import LiveProgress
-from heymoa.application.dto.meeting_analysis.agenda import (
-    AgendaDraft,
-    AgendaReadingDraft,
-    AgendaReadingInput,
-    DecisionSynthesisDraft,
-    DecisionSynthesisInput,
-    NumberedSentenceDraft,
-)
+from heymoa.application.dto.meeting_analysis.agenda import AgendaSummary
 from heymoa.application.dto.meeting_analysis.assignment import AssignmentDraft, AssignmentInput
-from heymoa.application.dto.meeting_analysis.input import MeetingInput, MeetingProposal
+from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
 from heymoa.application.dto.meeting_analysis.progress import AnalysisAttempt, AnalysisProgress
 from heymoa.application.dto.meeting_analysis.project_relation import (
@@ -31,6 +24,7 @@ from heymoa.application.dto.meeting_analysis.result import (
     EvaluationAxis,
     EvaluationObservation,
     EvaluationResult,
+    MeetingRelation,
     RegionFailure,
     RegionSuccess,
     RelationDraft,
@@ -39,6 +33,7 @@ from heymoa.application.dto.meeting_analysis.result import (
 )
 from heymoa.application.dto.meeting_analysis.summary import (
     ClusterSentenceDraft,
+    ClusterSet,
     ParagraphDraft,
     SentenceDraft,
     SummaryDrafts,
@@ -55,12 +50,10 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.meeting_analysis import MeetingReadiness, ProjectRelationTargets
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.policies.meeting_analysis import (
-    AgendaSummaryPolicy,
     MeetingInputTooLargeError,
     ReadinessWaitPolicy,
     SummaryLimits,
 )
-from heymoa.application.services.meeting_agenda_summary import AgendaSummary
 from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGeneration
 from heymoa.application.services.meeting_readiness import MeetingReadinessCheck
 from heymoa.application.services.meeting_references import label_of
@@ -928,41 +921,23 @@ async def test_합치기를_끄면_나눈_단락_규칙에_걸린_요약은_거�
     assert isinstance(summary, RegionFailure) and summary.code == "INVALID_OUTPUT"
 
 
-AGENDA_POLICY = AgendaSummaryPolicy(
-    min_agenda_proposals=1,
-    max_unit_proposals=12,
-    unit_timeout_seconds=1,
-    max_concurrency=4,
-    synthesize_with_reading=True,
-    max_lead_decisions=3,
-    screen_lead_candidates=True,
-)
+AGENDA_SUMMARY = AgendaSummary(SummaryResult(ClusterSet(()), None, (), ()), None, (), None, 0)
 
 
 class AgendaSummaries:
-    """`AgendaSummaryGenerator` 의 가짜입니다. 안건 하나에 첫 명제를 결론으로 씁니다."""
+    """`AgendaSummarizer` 의 가짜입니다. 받은 관계를 남기고 빈 요약을 돌려줍니다."""
 
     def __init__(self) -> None:
         self.started = asyncio.Event()
-        """안건 경계 호출이 시작되면 섭니다."""
-        self.readings: list[AgendaReadingInput] = []
+        """안건 요약이 시작되면 섭니다."""
+        self.relations: list[tuple[MeetingRelation, ...]] = []
 
-    async def segment_agendas(
-        self, proposals: tuple[MeetingProposal, ...], run_id: Tsid
-    ) -> tuple[AgendaDraft, ...]:
+    async def summarize_agendas(
+        self, inputs: MeetingInput, relations: Sequence[MeetingRelation], run_id: Tsid
+    ) -> AgendaSummary:
         self.started.set()
-        return (AgendaDraft(1, "안건 제목"),)
-
-    async def read_agenda(self, inputs: AgendaReadingInput, run_id: Tsid) -> AgendaReadingDraft:
-        self.readings.append(inputs)
-        return AgendaReadingDraft(
-            "해석 제목", (), (NumberedSentenceDraft("정했습니다.", (1,)),), ()
-        )
-
-    async def synthesize_decisions(
-        self, inputs: DecisionSynthesisInput, run_id: Tsid
-    ) -> DecisionSynthesisDraft:
-        return DecisionSynthesisDraft("회의 제목", ())
+        self.relations.append(tuple(relations))
+        return AGENDA_SUMMARY
 
 
 def _route(
@@ -972,9 +947,7 @@ def _route(
     reported: list[tuple[Tsid, AgendaSummary]] | None = None,
 ) -> AgendaRoute:
     sink = [] if reported is None else reported
-    return AgendaRoute(
-        agendas, AGENDA_POLICY, with_relations, lambda run_id, s: sink.append((run_id, s))
-    )
+    return AgendaRoute(agendas, with_relations, lambda run_id, s: sink.append((run_id, s)))
 
 
 class RelationsAfterAgendas(Generator):
@@ -1004,10 +977,8 @@ async def test_안건_경로를_켜면_요약을_안건_경로로_만들고_기�
     summary = results[AnalysisRegion.SUMMARY]
     assert (
         generator.calls.count(AnalysisRegion.SUMMARY),
-        isinstance(summary, RegionSuccess)
-        and isinstance(summary.result, SummaryResult)
-        and summary.result.paragraphs[0].topic,
-    ) == (0, "안건 제목")
+        isinstance(summary, RegionSuccess) and summary.result,
+    ) == (0, AGENDA_SUMMARY.result)
 
 
 async def test_관계_해석을_끈_안건_경로는_요약을_관계와_동시에_시작합니다(
@@ -1052,7 +1023,7 @@ async def test_관계_해석을_켜야_안건_해석이_관계를_읽습니다(
 
     _ = [item async for item in generation.generate(job)]
 
-    assert sum(len(r.relations) for r in agendas.readings) == expected
+    assert sum(len(r) for r in agendas.relations) == expected
 
 
 async def test_안건_요약의_단계별_결과를_관측에_넘깁니다(job: MeetingAnalysisJob) -> None:

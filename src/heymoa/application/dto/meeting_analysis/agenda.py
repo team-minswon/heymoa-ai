@@ -1,4 +1,4 @@
-"""안건 경계·안건 해석·결정 종합 호출이 주고받는 값입니다.
+"""안건 경계·안건 해석·결정 종합 호출이 주고받는 값과 안건 요약의 결과입니다.
 
 모델은 명제를 입력에 실린 순서의 1 기반 번호로 가리킵니다. 초안은 번호를 그대로 옮기고, 번호를
 명제로 되돌리고 범위를 검사하는 것은 application 의 몫입니다. 세 호출이 같은 번호 규칙을 나눠 써서
@@ -6,17 +6,24 @@
 """
 
 from dataclasses import dataclass
+from enum import StrEnum
 
 from heymoa.application.dto.meeting_analysis.input import MeetingInput, MeetingProposal
-from heymoa.application.dto.meeting_analysis.summary import RelationKey, SummarySentence
+from heymoa.application.dto.meeting_analysis.summary import (
+    RelationKey,
+    SummaryResult,
+    SummarySentence,
+)
 
 __all__ = [
     "AgendaDraft",
     "AgendaReadingDraft",
     "AgendaReadingInput",
+    "AgendaSummary",
     "DecisionSynthesisDraft",
     "DecisionSynthesisInput",
     "NumberedSentenceDraft",
+    "UnitFailure",
 ]
 
 
@@ -69,3 +76,30 @@ class DecisionSynthesisInput:
 class DecisionSynthesisDraft:
     headline: str
     decisions: tuple[NumberedSentenceDraft, ...]
+
+
+class UnitFailure(StrEnum):
+    """호출 단위가 대체 결과로 채워진 사유입니다. 회의 영역 실패에 있는 어휘는 그대로 씁니다."""
+
+    TIMEOUT = "GENERATION_TIMEOUT"
+    INPUT_TOO_LARGE = "INPUT_TOO_LARGE"
+    INVALID_OUTPUT = "INVALID_OUTPUT"
+    """구조화 출력이 스키마를 어겼거나 읽히지 않았습니다."""
+    REFERENCE_OUT_OF_RANGE = "REFERENCE_OUT_OF_RANGE"
+    FAILED = "GENERATION_FAILED"
+
+
+@dataclass(frozen=True, slots=True)
+class AgendaSummary:
+    """안건 요약 한 번의 결과와 단계별 대체 사유입니다. 대체 결과도 영역으로는 성공입니다."""
+
+    result: SummaryResult
+    segmentation: UnitFailure | None
+    """안건 경계가 개수 경계로 대신된 사유입니다. 명제가 없어 부르지 않았으면 None 입니다."""
+    readings: tuple[UnitFailure | None, ...]
+    """처리 단위마다 해석이 대체 결과로 채워진 사유입니다."""
+    synthesis: UnitFailure | None
+    """결정 종합이 안건 제목과 결론으로 대신된 사유입니다. 도입 후보가 없어 부르지 않았으면 None 입니다."""
+    split_conclusions: int
+    """결론이 둘 이상의 처리 단위에서 나온 안건 수입니다. 단위끼리 서로를 못 보고 썼으므로 같은
+    대상에 결론이 둘 남았을 수 있는 자리입니다."""

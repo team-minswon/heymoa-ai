@@ -3,10 +3,9 @@ import logging
 from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
+from heymoa.application.dto.meeting_analysis.agenda import AgendaSummary, UnitFailure
 from heymoa.application.dto.meeting_analysis.run import MeetingRun
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.services.meeting_agenda_summary import AgendaSummary
-from heymoa.application.services.meeting_units import UnitFailure
 
 __all__ = ["MeetingAnalysisObserver"]
 

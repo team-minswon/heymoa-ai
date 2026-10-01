@@ -14,21 +14,31 @@ from heymoa.application.dto.meeting_analysis.input import (
     MeetingUtterance,
     ProposalReference,
 )
+from heymoa.application.policies.meeting_analysis import AgendaSummaryPolicy
 from heymoa.application.services.meeting_agendas import Agendas
 from heymoa.domain.value_objects.meeting_summary import CONCLUSION_KINDS
 from heymoa.domain.value_objects.proposal import ProposalKind
 
-__all__ = ["list_lead_items", "select_lead_candidates"]
+__all__ = ["lead_candidates"]
 
 
-def select_lead_candidates(inputs: MeetingInput, agendas: Agendas) -> tuple[MeetingProposal, ...]:
+def lead_candidates(
+    inputs: MeetingInput, agendas: Agendas, policy: AgendaSummaryPolicy
+) -> tuple[MeetingProposal, ...]:
+    """결정 종합에 싣는 도입 후보입니다. 정책이 거르기를 끄면 결정·할 일 전부입니다."""
+    if policy.screen_lead_candidates:
+        return _select_lead_candidates(inputs, agendas)
+    return _list_lead_items(inputs, agendas)
+
+
+def _select_lead_candidates(inputs: MeetingInput, agendas: Agendas) -> tuple[MeetingProposal, ...]:
     """결정·할 일 중 합의 신호가 있는 것을 발화 순으로 돌려줍니다.
 
     회의의 화자가 한 명 이하면 신호가 생길 수 없으므로 거르지 않습니다.
     """
     order = _order(agendas)
     agenda_of = {ref: u.agenda for u in agendas.units for ref in u.proposals}
-    items = list_lead_items(inputs, agendas)
+    items = _list_lead_items(inputs, agendas)
     if len({u.speaker_id for u in inputs.utterances if u.speaker_id is not None}) < 2:
         return items
     replied = {p.reference for p in items if _has_reply(inputs.utterances, p)}
@@ -42,7 +52,7 @@ def select_lead_candidates(inputs: MeetingInput, agendas: Agendas) -> tuple[Meet
     )
 
 
-def list_lead_items(inputs: MeetingInput, agendas: Agendas) -> tuple[MeetingProposal, ...]:
+def _list_lead_items(inputs: MeetingInput, agendas: Agendas) -> tuple[MeetingProposal, ...]:
     """거르기 전의 도입 후보, 곧 결정·할 일 전부를 발화 순으로 돌려줍니다."""
     order = _order(agendas)
     return tuple(

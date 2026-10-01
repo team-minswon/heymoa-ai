@@ -35,6 +35,7 @@ from heymoa.application.services.project_index_sync import ProjectIndexSync
 from heymoa.application.services.relations.stage import RelationStage
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.infrastructure import observability
+from heymoa.infrastructure.agent.analysis.agenda_graph import LangGraphAgendaSummarizer
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.project import LangChainProjectGenerator
 from heymoa.infrastructure.agent.chatbot.runner import build_chat_runner
@@ -343,8 +344,7 @@ def build_meeting_analysis(
     observer = MeetingAnalysisObserver()
     agendas = (
         AgendaRoute(
-            generator,
-            policies.meeting_analysis.agenda_summary,
+            LangGraphAgendaSummarizer(generator, policies.meeting_analysis.agenda_summary),
             runtime.meeting_summary_relations_enabled,
             observer.report_agenda_summary,
         )
