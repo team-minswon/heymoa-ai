@@ -155,3 +155,19 @@ async def test_관계_판정이_실패해도_분류_시도는_처리로_닫힙�
         report = await _service(runs=runs, repository=repository, relations=relations).tick()
 
     assert report.notes[0].attempt_status is AttemptStatus.PROCESSED
+
+
+class _UnreadableLedger(FakeRelationLedger):
+    async def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
+        raise RuntimeError("이력 장애")
+
+
+async def test_관계_이력을_못_읽어도_분류_시도는_처리로_닫힙니다() -> None:
+    """판정 장애는 도착 하나에서 멈추지만, 이력 장애는 흐름 전체를 깨고 흐름의 격리가 받아야 합니다."""
+    repository, runs = FakeLiveProgressRepository(), _applying()
+    relations = _relations(repository, _GatedJudge(), runs, _UnreadableLedger())
+
+    async with relations.serving():
+        report = await _service(runs=runs, repository=repository, relations=relations).tick()
+
+    assert report.notes[0].attempt_status is AttemptStatus.PROCESSED
