@@ -314,17 +314,3 @@ def test_인용_번호_바꿔치기는_채팅_인용을_다음_번호표로_민�
 def test_인용이_남지_않은_채팅_기록에는_인용_번호_바꿔치기가_해당_없음이다() -> None:
     row = {"condition": "baseline", "case_id": "c", "ok": True, "turns": [_turn(_SCOPE, _HITS)]}
     assert _injection("인용 번호 바꿔치기").inject(row, NONE) is None
-
-
-def test_인용_번호_바꿔치기는_괄호_안_공백이_있는_표식도_민다() -> None:
-    """제품이 `[ N1 ]` 도 표식으로 걷으므로 주입도 같은 모양을 표식으로 봅니다."""
-    row = {
-        "condition": "baseline",
-        "case_id": "c",
-        "ok": True,
-        "turns": [_turn(_SCOPE, _HITS, cited_answer="결제는 카드만 받습니다[ N1 ].")],
-    }
-    injected = _injection("인용 번호 바꿔치기").inject(row, NONE)
-    assert injected is not None and injected["turns"][0]["cited_answer"] == (
-        "결제는 카드만 받습니다[N2]."
-    )

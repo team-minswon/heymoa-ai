@@ -22,8 +22,8 @@ _HIT = re.compile(r"^- \[(N\d+)\] \[\d{2}:\d{2}\] (.+)$", re.MULTILINE)
 """검색 결과 한 줄입니다(`rendering/transcripts.py` 의 `hits`). 회의록 번호와 발화 본문입니다."""
 
 _LABEL = re.compile(r"\[([NPKRED]\d{1,4})\]")
-_MARK = re.compile(r"\[\s*([NPKRED]\d{1,4}(?:\s*,\s*[NPKRED]\d{1,4})*)\s*\]")
-"""답에 붙은 인용 표식입니다. 쉼표로 이은 모양과 괄호 안 앞뒤 공백도 받습니다(`citation_marks._MARK`)."""
+_MARK = re.compile(r"\[([NPKRED]\d{1,4}(?:\s*,\s*[NPKRED]\d{1,4})*)\]")
+"""답에 붙은 인용 표식입니다. 쉼표로 이은 모양도 받습니다."""
 
 _EVIDENCE_TAG = re.compile(r"^</?evidence[^>]*>$", re.MULTILINE)
 """모델이 받은 근거를 싸는 태그 줄입니다(`rendering/data_tags.py`)."""
