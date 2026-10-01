@@ -63,6 +63,25 @@ evaluation:
   effort: low
   prompt: meeting/evaluation
   timeout_seconds: 90
+  # 켜면 아래 루브릭을 지시에 붙이고 scope·criteria 를 코드가 채웁니다(APP-781). 품질을 재기 전까지 끕니다.
+  fixed_rubric: false
+  # 축마다 고칠 것·확인할 것만 관찰로 냅니다. 결정의 정의는 live.yml 의 judge.criteria.DECISION 을 함께 싣습니다.
+  # 문장을 바꾸면 version 을 올립니다. 지표 heymoa.meeting_analysis.evaluation.* 가 이 값으로 갈립니다.
+  rubric:
+    version: v1
+    axes:
+      DECISION_CLARITY:
+        label: 결정 명확성
+        needs_fix: 정한 것과 제안·조언이 섞였거나, 무엇을 정했는지 발화로 확인되지 않습니다.
+        check: 정했지만 범위나 조건이 빠졌습니다.
+      ACTION_SPECIFICITY:
+        label: 할 일 구체성
+        needs_fix: 할 일이 아닌 것(조언·일반 절차·필요·구상·이미 한 일)이 할 일로 올랐거나 무엇을 할지 대상이 모호합니다.
+        check: 할 일은 분명한데 담당이나 기한이 발화에 없습니다.
+      REMAINING_QUESTIONS:
+        label: 남은 논점
+        needs_fix: 열린 물음이 결정처럼 기록됐습니다.
+        check: 열린 물음은 있지만 다음 처리(누가·언제)가 없습니다.
 summary:
   model: openai/gpt-5.6-luna
   effort: low
