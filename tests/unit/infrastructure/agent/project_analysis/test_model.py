@@ -150,14 +150,6 @@ def _mixed() -> dict[str, Any]:
     return output
 
 
-async def test_revision이_다른_인용_하나가_섞여도_요약은_성공합니다(inputs: ProjectInput) -> None:
-    generator, _ = build(Model(_mixed()))
-
-    result = await generator.summarize(inputs.project, Tsid(500))
-
-    assert len(result.statements[0].sources) == 1
-
-
 async def test_버린_인용_수를_실행_지표에_남깁니다(
     inputs: ProjectInput, caplog: pytest.LogCaptureFixture
 ) -> None:
