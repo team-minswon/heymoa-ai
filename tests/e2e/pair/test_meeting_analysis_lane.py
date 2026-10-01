@@ -2,14 +2,16 @@
 
 회의 종료 → 화자 분리(가짜 SUCCEEDED) → 분석 요청 → 콜백 → 검토 → 확정 → 다음 회의의 프로젝트 관계까지
 한 흐름입니다. 모델 판단은 여기서 재지 않고(평가 셋의 일), 가짜 모델이 입력의 라벨·번호로 낸 답이
-양쪽의 선별과 저장을 지나는지만 봅니다. 확정은 AI 를 부르지 않고, 개념 요약(`project-analyses`)은 서버에
-요청을 여는 계기가 없어 보지 않습니다.
+양쪽의 선별과 저장을 지나는지만 봅니다. 확정은 AI 를 부르지 않지만 프로젝트 지식이 바뀌어 개념 요약 요청을 엽니다. 그 요청은 큐를 거쳐 ai 가
+되묻고 결과 callback 까지 오는지 봅니다(APP-786).
 """
 
 from collections.abc import Callable
 from typing import Any
 
 import pytest
+
+from tests.e2e.pair.conftest import wait_until
 
 pytestmark = [pytest.mark.e2e, pytest.mark.pair]
 
@@ -52,6 +54,31 @@ def test_분석_요청은_큐를_거쳐_나갔습니다(analysed: str, server_sq
         )
         == "PUBLISHED"
     )
+
+
+def test_확정이_연_프로젝트_개념_요약_요청은_큐를_거쳐_나갑니다(
+    approved: int, server_sql: Sql
+) -> None:
+    """프로젝트 지식이 바뀌면 server 가 요청과 아웃박스 행을 같은 트랜잭션에 남기고 발행기가 큐로 보냅니다."""
+    published = wait_until(
+        lambda: server_sql(
+            "SELECT coalesce(string_agg(DISTINCT status, ','), '') FROM outbox_events "
+            "WHERE event_type='PROJECT_ANALYSIS_REQUESTED'"
+        ),
+        lambda value: value == "PUBLISHED",
+    )
+    assert (approved, published) == (200, "PUBLISHED")
+
+
+def test_프로젝트_개념_요약_결과가_callback_으로_돌아옵니다(approved: int, server_sql: Sql) -> None:
+    """ai 가 큐 메시지를 받아 server 에 되묻고 요약을 만든 뒤 callback 으로 보낸 것은 요청 행의 callback_body 로 보입니다."""
+    answered = wait_until(
+        lambda: server_sql(
+            "SELECT count(*) FROM project_analysis_requests WHERE callback_body IS NOT NULL"
+        ),
+        lambda count: int(count) > 0,
+    )
+    assert (approved, int(answered) > 0) == (200, True)
 
 
 def test_분석한_회의의_세_영역이_모두_성공합니다(analysed: str, server_sql: Sql) -> None:

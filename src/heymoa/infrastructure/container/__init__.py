@@ -9,7 +9,7 @@ async인 이유는 `AsyncPostgresSaver`가 만들 때 실행 중인 루프를 �
 
 import asyncio
 import logging
-from collections.abc import AsyncGenerator, Callable, Coroutine, Mapping
+from collections.abc import AsyncGenerator, Callable, Coroutine, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from functools import partial
@@ -21,13 +21,14 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequest
+from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequest
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.turn_stream import TurnStream
 from heymoa.application.policies.callback import TrustedOrigins
 from heymoa.application.policies.runtime import ChatAdmissionPolicy
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.failure_sites import failure_where
-from heymoa.application.services.limited_single_flight import LimitedSingleFlight
+from heymoa.application.services.limited_single_flight import AnalysisSlots
 from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.application.services.project_execution import ProjectExecution
 from heymoa.infrastructure import observability
@@ -49,7 +50,6 @@ from heymoa.infrastructure.container.adapters import (
 )
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.lanes import (
-    analysis_queue_consumer,
     build_analysis_running,
     build_chat,
     build_judge_client,
@@ -59,6 +59,8 @@ from heymoa.infrastructure.container.lanes import (
     deleted_note_sweep,
     live_dispatch,
     live_index,
+    meeting_queue_consumer,
+    project_queue_consumer,
     queue_consumer,
 )
 from heymoa.infrastructure.llm import drift
@@ -93,6 +95,7 @@ __all__ = ["Container", "Settings", "assemble", "container"]
 
 type _Worker = LiveDispatchWorker | LiveIndexWorker
 type MeetingRequestParser = Callable[[Mapping[str, Any], TrustedOrigins], MeetingAnalysisRequest]
+type ProjectRequestParser = Callable[[Mapping[str, Any], TrustedOrigins], ProjectAnalysisRequest]
 
 logger = logging.getLogger(__name__)
 
@@ -119,14 +122,14 @@ class Container:
     turn_timeout_seconds: float
     """턴 하나의 상한입니다(`TurnLockPolicy.turn_timeout_seconds`). `TurnRuns` 가 이것으로 턴을 끊습니다."""
 
-    analysis_slots: LimitedSingleFlight
-    """회의·프로젝트 분석이 나눠 쓰는 실행 자리입니다. 분석 큐 소비자가 받기 전에 여기서 잡습니다."""
+    analysis_slots: AnalysisSlots
+    """분석 종류마다 따로 쥔 실행 자리입니다. 큐 소비자가 받기 전에 자기 풀에서 잡습니다."""
 
     chat_admission: ChatAdmissionPolicy
     """채팅 턴 상한과 거절입니다. `main` 이 `TurnRuns` 에 넘깁니다."""
 
     stop_intake: Callable[[], None] = lambda: None
-    """분석 큐에서 새 메시지를 더 받지 않게 합니다. 분석 큐가 꺼져 있으면 할 일이 없습니다."""
+    """분석 큐들에서 새 메시지를 더 받지 않게 합니다. 분석 큐가 꺼져 있으면 할 일이 없습니다."""
 
 
 @asynccontextmanager
@@ -135,6 +138,7 @@ async def container(
     policies: Policies | None = None,
     *,
     meeting_request: MeetingRequestParser | None = None,
+    project_request: ProjectRequestParser | None = None,
 ) -> AsyncGenerator[Container]:
     """자원을 열고 서비스를 엮고, 나갈 때 역순으로 닫습니다.
 
@@ -142,7 +146,8 @@ async def container(
 
     `policies`를 주면 그것으로 돕니다. 계측 스크립트가 한 축만 바꿔 돌리는 자리입니다.
 
-    `meeting_request` 는 분석 큐가 되물은 본문을 읽는 웹 표면의 스키마입니다. 진입점이 넘깁니다.
+    `meeting_request`·`project_request` 는 분석 큐가 되물은 본문을 읽는 웹 표면의 스키마입니다. 진입점이
+    넘깁니다.
     """
     resolved = settings or Settings.from_env()
     policy = policies or load_policies(resolved.runtime.policy_manifest_path)
@@ -196,8 +201,7 @@ async def container(
     indexer: asyncio.Task[None] | None = None
     queue: asyncio.Task[None] | None = None
     sweep: asyncio.Task[None] | None = None
-    analysis: asyncio.Task[None] | None = None
-    consumer: AnalysisQueueConsumer | None = None
+    consumers: list[tuple[AnalysisQueueConsumer, asyncio.Task[None]]] = []
     try:
         await pool.open(wait=True)
         # checkpoint 테이블을 만듭니다. 안 부르면 첫 채팅 요청에서 죽습니다.
@@ -250,22 +254,36 @@ async def container(
         if resolved.runtime.queue_consumer_enabled:
             queue = _spawn(queue_consumer(resolved, engine).run(), "queue")
             sweep = _spawn(deleted_note_sweep(engine).run(), "deleted-note-sweep")
+        origins = assembled.callback_origins
         if resolved.runtime.analysis_consumer_enabled:
             if meeting_request is None:
                 raise ValueError("분석 큐를 켜려면 요청 스키마가 필요합니다")
-            parse, origins = meeting_request, assembled.callback_origins
-            consumer = analysis_queue_consumer(
+            parse_meeting = meeting_request
+            meeting = meeting_queue_consumer(
                 resolved,
                 server,
                 assembled.meeting_analysis,
-                assembled.analysis_slots,
-                lambda body: parse(body, origins),
+                assembled.analysis_slots.meeting,
+                lambda body: parse_meeting(body, origins),
             )
-            analysis = _spawn(consumer.run(), "analysis-queue", stop_requested=consumer.is_stopped)
-            assembled = replace(assembled, stop_intake=consumer.stop)
+            consumers.append((meeting, _spawn_consumer(meeting, "analysis-queue")))
+        if resolved.runtime.project_consumer_enabled:
+            if project_request is None:
+                raise ValueError("프로젝트 분석 큐를 켜려면 요청 스키마가 필요합니다")
+            parse_project = project_request
+            project = project_queue_consumer(
+                resolved,
+                server,
+                assembled.project_analysis,
+                assembled.analysis_slots.project,
+                lambda body: parse_project(body, origins),
+            )
+            consumers.append((project, _spawn_consumer(project, "project-analysis-queue")))
+        if consumers:
+            assembled = replace(assembled, stop_intake=partial(_stop_intake, consumers))
         yield assembled
     finally:
-        await _stop_workers(consumer, analysis, worker, indexer, queue, sweep, audit)
+        await _stop_workers(consumers, worker, indexer, queue, sweep, audit)
         # 안 보낸 trace를 밀어냅니다. 안 부르면 마지막 몇 실행이 Langfuse에 안 뜹니다.
         observability.flush()
         await server.aclose()
@@ -336,9 +354,17 @@ def _spawn(
     return task
 
 
+def _spawn_consumer(consumer: AnalysisQueueConsumer, name: str) -> asyncio.Task[None]:
+    return _spawn(consumer.run(), name, stop_requested=consumer.is_stopped)
+
+
+def _stop_intake(consumers: Sequence[tuple[AnalysisQueueConsumer, asyncio.Task[None]]]) -> None:
+    for consumer, _ in consumers:
+        consumer.stop()
+
+
 async def _stop_workers(
-    consumer: AnalysisQueueConsumer | None,
-    analysis: asyncio.Task[None] | None,
+    consumers: Sequence[tuple[AnalysisQueueConsumer, asyncio.Task[None]]],
     *tasks: asyncio.Task[None] | None,
 ) -> None:
     """분석 큐는 취소하지 않고 멈춘 뒤 끝나길 기다립니다. 상한은 소비자가 갖습니다.
@@ -346,12 +372,13 @@ async def _stop_workers(
     lifespan 의 턴 드레인은 채팅만 기다려서, 여기서 곧바로 취소하면 LLM 생성 중인 분석이 끊겨
     재배달로 처음부터 다시 돕니다. 나머지는 그동안 끕니다.
     """
-    if consumer is None or analysis is None:
-        await _stop_background(*tasks, analysis)
+    analyses = [analysis for _, analysis in consumers]
+    if not analyses:
+        await _stop_background(*tasks)
         return
-    consumer.stop()
-    await asyncio.gather(asyncio.wait({analysis}), _stop_background(*tasks))
-    await _stop_background(analysis)
+    _stop_intake(consumers)
+    await asyncio.gather(asyncio.wait(analyses), _stop_background(*tasks))
+    await _stop_background(*analyses)
 
 
 async def _stop_background(*tasks: asyncio.Task[None] | None) -> None:
@@ -412,13 +439,11 @@ def assemble(
             models,
             prompts,
             tracing,
-            analysis_running,
+            analysis_running.meeting,
             index,
             build_project_candidates(settings, policies, engine, server, embeddings),
         ),
-        project_analysis=build_project_analysis(
-            policies, engine, server, models, prompts, tracing, analysis_running
-        ),
+        project_analysis=build_project_analysis(policies, engine, server, models, prompts, tracing),
         chat=build_chat(
             settings, policies, stream, server, models, prompts, search, checkpointer, tracing
         ),

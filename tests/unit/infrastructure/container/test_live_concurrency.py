@@ -8,6 +8,7 @@ import dataclasses
 from typing import Any, cast
 
 import httpx
+import pytest
 
 from heymoa.infrastructure.config.settings import (
     DatabaseSettings,
@@ -63,12 +64,22 @@ def test_실시간_동시_실행은_연결_몫에_잘리지_않습니다() -> No
     assert _limit(LIVE_SHARE * 10) == LIVE_SHARE * 10
 
 
-def test_분석_동시_실행은_분석_몫의_절반입니다() -> None:
-    """분석 하나가 상태 쓰기와 곁 색인으로 연결 둘까지 씁니다."""
-    database = POLICIES.database.model_copy(update={"analysis_share": 6})
-    running = build_analysis_running(database)
+@pytest.mark.parametrize(
+    ("share", "meeting", "project"),
+    [(6, 2, 1), (4, 1, 1), (2, 1, 1), (0, 1, 1)],
+    ids=["셋에서_회의_둘", "둘에서_회의_하나", "하나면_각_하나", "몫이_없어도_각_하나"],
+)
+def test_분석_자리는_몫의_절반에서_프로젝트_하나를_떼고_회의가_나머지를_갖습니다(
+    share: int, meeting: int, project: int
+) -> None:
+    """분석 하나가 상태 쓰기와 곁 색인으로 연결 둘까지 씁니다. 총 자리는 몫의 절반이고 합은 그대로입니다."""
+    database = POLICIES.database.model_copy(update={"analysis_share": share})
+    slots = build_analysis_running(database)
 
-    assert int(cast(Any, running)._capacity.total_tokens) == 3
+    assert (
+        int(cast(Any, slots.meeting)._capacity.total_tokens),
+        int(cast(Any, slots.project)._capacity.total_tokens),
+    ) == (meeting, project)
 
 
 def test_열린_시도의_회수_나이는_정책에서_옵니다() -> None:

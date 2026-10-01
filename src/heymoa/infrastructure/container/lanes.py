@@ -9,6 +9,7 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequest
+from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequest
 from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.judge import PropositionJudge
@@ -20,7 +21,7 @@ from heymoa.application.interfaces.transcript_search import TranscriptIndex, Tra
 from heymoa.application.policies.runtime import DatabasePolicy
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.knowledge_graph import GraphRetriever
-from heymoa.application.services.limited_single_flight import LimitedSingleFlight
+from heymoa.application.services.limited_single_flight import AnalysisSlots, LimitedSingleFlight
 from heymoa.application.services.live_dispatch import LiveDispatchService
 from heymoa.application.services.live_dispatch.indexing import LiveIndexService
 from heymoa.application.services.meeting_analysis_queue import QueuedMeetingAnalysis
@@ -28,6 +29,7 @@ from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGeneration
 from heymoa.application.services.meeting_readiness import MeetingReadinessCheck
 from heymoa.application.services.note_deletion import DeletedNoteSweep, NoteDeletedHandler
+from heymoa.application.services.project_analysis_queue import QueuedProjectAnalysis
 from heymoa.application.services.project_candidates import ProjectCandidates
 from heymoa.application.services.project_execution import ProjectExecution
 from heymoa.application.services.project_generation import ProjectGeneration
@@ -93,6 +95,7 @@ from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotif
 from heymoa.infrastructure.server.meeting_requests import HttpMeetingAnalysisRequests
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.infrastructure.server.project_notifier import HttpProjectResultNotifier
+from heymoa.infrastructure.server.project_requests import HttpProjectAnalysisRequests
 from heymoa.infrastructure.server.relation_ledger import HttpRelationLedger
 from heymoa.infrastructure.workers.deleted_note_sweep import (
     SWEEP_INTERVAL_SECONDS,
@@ -104,7 +107,6 @@ from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer, 
 
 # lane 마다 조립 함수가 하나라 250줄을 넘어도 한 파일에 둡니다. 무엇이 무엇에 꽂히는지 한곳에서 읽기 위해서입니다.
 __all__ = [
-    "analysis_queue_consumer",
     "build_analysis_running",
     "build_chat",
     "build_judge_client",
@@ -114,6 +116,8 @@ __all__ = [
     "deleted_note_sweep",
     "live_dispatch",
     "live_index",
+    "meeting_queue_consumer",
+    "project_queue_consumer",
     "queue_consumer",
 ]
 
@@ -270,7 +274,7 @@ def queue_consumer(settings: Settings, engine: AsyncEngine) -> SqsConsumer:
     )
 
 
-def analysis_queue_consumer(
+def meeting_queue_consumer(
     settings: Settings,
     server: httpx.AsyncClient,
     execution: MeetingExecution,
@@ -282,6 +286,26 @@ def analysis_queue_consumer(
         settings.runtime.analysis_queue_name,
         QueuedMeetingAnalysis(HttpMeetingAnalysisRequests(server, parse), execution),
         slots,
+        event_type="MEETING_ANALYSIS_REQUESTED",
+        label="회의 분석",
+        observer=QueueConsumerObserver(),
+    )
+
+
+def project_queue_consumer(
+    settings: Settings,
+    server: httpx.AsyncClient,
+    execution: ProjectExecution,
+    slots: LimitedSingleFlight,
+    parse: Callable[[Mapping[str, Any]], ProjectAnalysisRequest],
+) -> AnalysisQueueConsumer:
+    return AnalysisQueueConsumer(
+        _sqs_client(),
+        settings.runtime.project_queue_name,
+        QueuedProjectAnalysis(HttpProjectAnalysisRequests(server, parse), execution),
+        slots,
+        event_type="PROJECT_ANALYSIS_REQUESTED",
+        label="프로젝트 분석",
         observer=QueueConsumerObserver(),
     )
 
@@ -425,12 +449,10 @@ def build_project_analysis(
     models: ModelRegistry,
     prompts: PromptSource,
     tracing: observability.Callbacks,
-    running: SingleFlight,
 ) -> ProjectExecution:
     sessions = create_session_factory(engine)
     return ProjectExecution(
         PgProjectRuns(sessions),
-        running,
         ProjectGeneration(
             LangChainProjectGenerator(policies.project_analysis, models, prompts, tracing)
         ),
@@ -442,8 +464,15 @@ def build_project_analysis(
     )
 
 
-def build_analysis_running(pool: DatabasePolicy) -> LimitedSingleFlight:
-    return LimitedSingleFlight(
-        max(1, pool.analysis_share // _CONNECTIONS_PER_RUN),
-        AnalysisCapacityObserver().report_claim,
+def build_analysis_running(pool: DatabasePolicy) -> AnalysisSlots:
+    """분석 자리를 회의·프로젝트로 나눕니다. 합은 연결 예산이 허락한 총 자리 그대로입니다.
+
+    프로젝트 분석은 자리 하나이고 회의가 나머지입니다. 총 자리가 하나면 각각 하나라 예산을 조금 넘깁니다.
+    """
+    total = max(1, pool.analysis_share // _CONNECTIONS_PER_RUN)
+    return AnalysisSlots(
+        meeting=LimitedSingleFlight(
+            max(1, total - 1), AnalysisCapacityObserver("meeting").report_claim
+        ),
+        project=LimitedSingleFlight(1, AnalysisCapacityObserver("project").report_claim),
     )

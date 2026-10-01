@@ -15,14 +15,12 @@ from starlette.requests import Request
 from starlette.status import (
     HTTP_400_BAD_REQUEST,
     HTTP_404_NOT_FOUND,
-    HTTP_409_CONFLICT,
     HTTP_429_TOO_MANY_REQUESTS,
     HTTP_500_INTERNAL_SERVER_ERROR,
     HTTP_503_SERVICE_UNAVAILABLE,
 )
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from heymoa.application.dto.project_analysis.run import ProjectRunConflictError
 from heymoa.application.policies.failures import CAPACITY, DRAINING, INTERNAL, NOT_FOUND, code_of
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import CapacityError, DomainError
@@ -30,7 +28,6 @@ from heymoa.presentation.schemas.errors import ErrorResponse
 
 __all__ = [
     "INVALID_REQUEST",
-    "ProjectAnalysisUnavailableError",
     "install",
 ]
 
@@ -40,37 +37,19 @@ INVALID_REQUEST = "INVALID_REQUEST"
 logger = logging.getLogger(__name__)
 
 
-class ProjectAnalysisUnavailableError(Exception):
-    """접수 기록을 조회·복원·저장하지 못했습니다. 계약이 성공 접수로 읽지 않는 503 입니다."""
-
-
 @dataclass(frozen=True, slots=True)
 class _Reply:
     status: int
     code: str
-    message: str | None = None
-    """없으면 예외 메시지를 싣습니다. 우리 예외의 메시지는 규칙 문장입니다."""
 
-
-_REPLIES: dict[type[Exception], _Reply] = {
-    ProjectRunConflictError: _Reply(HTTP_409_CONFLICT, "PROJECT_ANALYSIS_CONFLICT"),
-    ProjectAnalysisUnavailableError: _Reply(
-        HTTP_503_SERVICE_UNAVAILABLE,
-        "PROJECT_ANALYSIS_UNAVAILABLE",
-        "프로젝트 분석 기록을 처리하지 못했습니다.",
-    ),
-}
-"""예외 → 응답 매핑표입니다. 라우트는 잡지 않고 올리며, 새 실패 응답은 여기 한 줄입니다.
-
-`DomainError` 는 SSE·callback 과 같은 코드를 내야 해서 코드를 `code_of` 가 정하고 상태만 아래 표가 정합니다.
-"""
 
 _DOMAIN_STATUS = {
     NOT_FOUND: HTTP_404_NOT_FOUND,
     DRAINING: HTTP_503_SERVICE_UNAVAILABLE,
     CAPACITY: HTTP_429_TOO_MANY_REQUESTS,
 }
-"""나머지는 500입니다.
+"""`DomainError` 는 SSE·callback 과 같은 코드를 내야 해서 코드를 `code_of` 가 정하고 상태만 이 표가 정합니다.
+나머지는 500입니다.
 
 `CAPACITY` 가 503 이 아닌 까닭: Service Connect 프록시는 한 태스크에서 5xx 를 30초에 다섯 번 받으면
 그 태스크를 30~300초 뺍니다. 바쁜 태스크가 빠지면 남은 자리가 반이 됩니다. `DRAINING` 은 빠지는 게 맞습니다.
@@ -106,8 +85,8 @@ async def _reject_invalid(request: Request, exc: Exception) -> JSONResponse:
 
 
 async def _reply(request: Request, exc: Exception) -> JSONResponse:
-    """매핑표대로 계약의 코드와 상태를 냅니다. 바깥 예외를 옮긴 것이면 원인의 위치를 남깁니다."""
-    reply = _reply_for(exc)
+    """도메인 실패를 계약의 코드와 상태로 냅니다. 바깥 예외를 옮긴 것이면 원인의 위치를 남깁니다."""
+    reply = _reply_for(cast(DomainError, exc))
     cause = exc.__cause__
     if cause is None:
         logger.info("요청을 처리하지 못했습니다: %s %s %s", request.url.path, reply.code, exc)
@@ -119,7 +98,7 @@ async def _reply(request: Request, exc: Exception) -> JSONResponse:
             type(cause).__name__,
             failure_where(cause),
         )
-    response = _error_response(reply.code, reply.message or str(exc) or reply.code, reply.status)
+    response = _error_response(reply.code, str(exc) or reply.code, reply.status)
     if isinstance(exc, CapacityError):
         response.headers["Retry-After"] = str(exc.retry_after)
     return response
@@ -164,11 +143,9 @@ class _ReplyUnexpected:
             await response(scope, receive, send)
 
 
-def _reply_for(exc: Exception) -> _Reply:
-    if isinstance(exc, DomainError):
-        code = code_of(exc)
-        return _Reply(_DOMAIN_STATUS.get(code, HTTP_500_INTERNAL_SERVER_ERROR), code)
-    return next(reply for kind, reply in _REPLIES.items() if isinstance(exc, kind))
+def _reply_for(exc: DomainError) -> _Reply:
+    code = code_of(exc)
+    return _Reply(_DOMAIN_STATUS.get(code, HTTP_500_INTERNAL_SERVER_ERROR), code)
 
 
 def install(app: FastAPI) -> None:
@@ -178,8 +155,6 @@ def install(app: FastAPI) -> None:
     """
     app.add_exception_handler(RequestValidationError, _reject_invalid)
     app.add_exception_handler(DomainError, _reply)
-    for kind in _REPLIES:
-        app.add_exception_handler(kind, _reply)
     app.add_middleware(_ReplyUnexpected)
     _hide_default_422(app)
 

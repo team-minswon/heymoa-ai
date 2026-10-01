@@ -228,10 +228,17 @@ class RuntimeSettings(EnvSettings):
     """이름으로 `GetQueueUrl` 합니다. server 설정의 `aws.sqs.queues.ai` 와 같은 값입니다."""
 
     analysis_consumer_enabled: bool = Field(default=False, alias="ANALYSIS_CONSUMER_ENABLED")
-    """회의 분석 요청을 큐에서 받습니다 (APP-751). 켜도 HTTP 접수는 그대로라 server 보다 먼저 나갑니다."""
+    """회의 분석 요청을 큐에서 받습니다 (APP-751)."""
 
     analysis_queue_name: str = Field(default="heymoa-meeting-analysis", alias="ANALYSIS_QUEUE_NAME")
     """server 설정의 회의 분석 큐와 같은 값입니다."""
+
+    project_consumer_enabled: bool = Field(default=False, alias="PROJECT_CONSUMER_ENABLED")
+    """프로젝트 분석 요청을 큐에서 받습니다 (APP-786). 이것을 켠 ai 가 나가기 전에 server 가 먼저 나가야
+    합니다 — ai 가 먼저 나가면 옛 server 의 HTTP 요청이 받을 곳이 없습니다."""
+
+    project_queue_name: str = Field(default="heymoa-project-analysis", alias="PROJECT_QUEUE_NAME")
+    """server 설정의 프로젝트 분석 큐(`aws.sqs.queues.project-analysis`)와 같은 값입니다."""
 
 
 class ObservabilitySettings(EnvSettings):

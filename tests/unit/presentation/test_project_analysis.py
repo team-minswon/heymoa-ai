@@ -7,8 +7,14 @@ from pydantic import ValidationError
 from heymoa.application.dto.assignee import SpeakerLabelAssignee
 from heymoa.application.dto.project_analysis.job import ProjectPurpose
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.policies.callback import CallbackTarget
-from heymoa.presentation.schemas.project_analysis import CreateProjectAnalysisRequest
+from heymoa.application.policies.callback import CallbackTarget, TrustedOrigins
+from heymoa.presentation.schemas.project_analysis import (
+    CreateProjectAnalysisRequest,
+    project_analysis_request,
+)
+
+TOKEN = "internal-token"  # noqa: S105 — 테스트용 자리표시자입니다
+ORIGINS = TrustedOrigins.of(("https://server.test",), TOKEN)
 
 
 @pytest.fixture
@@ -174,3 +180,28 @@ def test_승인_관계의_조건을_원문_그대로_받습니다(
     model = CreateProjectAnalysisRequest.model_validate(payload)
     request = model.to_request(CallbackTarget(str(model.callback_url), None))
     assert request.inputs.project.relations[0].conditions == conditions
+
+
+def test_되물은_본문은_신뢰하는_출처의_callback_이면_토큰을_실어_요청으로_읽습니다(
+    payload: dict[str, Any],
+) -> None:
+    request = project_analysis_request(payload, ORIGINS)
+
+    assert request.purpose is ProjectPurpose.CONCEPT_SUMMARY
+    assert request.callback.url == payload["callbackUrl"] and request.callback.token == TOKEN
+
+
+@pytest.mark.parametrize("invalid", ["origin", "path", "purpose", "source"])
+def test_되물은_본문이_틀리면_ValueError_입니다(payload: dict[str, Any], invalid: str) -> None:
+    """큐 경로에는 400 응답이 없습니다. 올려서 메시지를 남기고 DLQ 로 보냅니다."""
+    if invalid == "origin":
+        payload["callbackUrl"] = payload["callbackUrl"].replace("server.test", "untrusted.test")
+    elif invalid == "path":
+        payload["callbackUrl"] += "/other"
+    elif invalid == "purpose":
+        payload["purpose"] = "COMPARISON"
+    else:
+        payload["inputs"]["project"]["approvalVersion"] = True
+
+    with pytest.raises(ValueError):  # noqa: PT011
+        project_analysis_request(payload, ORIGINS)

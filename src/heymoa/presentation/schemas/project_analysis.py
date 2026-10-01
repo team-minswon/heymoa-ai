@@ -1,16 +1,16 @@
-from typing import Literal
+from collections.abc import Mapping
+from typing import Any
 from urllib.parse import urlsplit
 
 from pydantic import AnyHttpUrl, field_validator, model_validator
 
 from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequest, ProjectPurpose
-from heymoa.application.dto.project_analysis.run import ProjectRun, ProjectRunStatus
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.policies.callback import CallbackTarget
+from heymoa.application.policies.callback import CallbackTarget, TrustedOrigins
 from heymoa.presentation.schemas.base import Wire
 from heymoa.presentation.schemas.project_input import ProjectInputBody, ProjectTsid
 
-__all__ = ["CreateProjectAnalysisRequest", "ProjectAnalysisResponse"]
+__all__ = ["CreateProjectAnalysisRequest", "project_analysis_request"]
 
 
 class CreateProjectAnalysisRequest(Wire):
@@ -45,44 +45,17 @@ class CreateProjectAnalysisRequest(Wire):
             callback,
         )
 
+    def trusted_request(self, origins: TrustedOrigins) -> ProjectAnalysisRequest:
+        """신뢰 목록 밖의 callback 이면 `ValueError` 입니다. 결과가 임의 서버로 나가지 않게 막습니다."""
+        url = str(self.callback_url)
+        target = origins.target_for(url) if origins.trusts(url) else None
+        if target is None:
+            raise ValueError("허용된 callback 출처가 아닙니다.")
+        return self.to_request(target)
 
-class _ProjectErrorReceipt(Wire):
-    code: str
-    message: str
 
-
-class ProjectAnalysisResponse(Wire):
-    request_id: ProjectTsid
-    run_id: ProjectTsid
-    project_id: ProjectTsid
-    note_id: ProjectTsid | None
-    input_version: str
-    purpose: ProjectPurpose
-    status: ProjectRunStatus
-    outcome: Literal["PENDING", "SUCCEEDED", "FAILED"]
-    result_version: ProjectTsid | None
-    error: _ProjectErrorReceipt | None
-
-    @classmethod
-    def of(cls, run: ProjectRun) -> "ProjectAnalysisResponse":
-        result = run.result
-        return cls(
-            request_id=str(run.request_id),
-            run_id=str(run.run_id),
-            project_id=str(run.project_id),
-            note_id=None,
-            input_version=run.input_version,
-            purpose=run.purpose,
-            status=run.status,
-            outcome="PENDING"
-            if result is None
-            else "FAILED"
-            if result.failure is not None
-            else "SUCCEEDED",
-            result_version=str(result.version)
-            if result is not None and result.version is not None
-            else None,
-            error=_ProjectErrorReceipt(code=result.failure.code, message=result.failure.detail)
-            if result is not None and result.failure is not None
-            else None,
-        )
+def project_analysis_request(
+    body: Mapping[str, Any], origins: TrustedOrigins
+) -> ProjectAnalysisRequest:
+    """큐 경로가 server 에 되물은 본문입니다. callback 출처까지 검사합니다."""
+    return CreateProjectAnalysisRequest.model_validate(body).trusted_request(origins)
