@@ -236,6 +236,8 @@ def _output(payload: dict[str, Any]) -> dict[str, Any]:
         return _live_output(payload)
     if name in MEETING_OUTPUTS:
         return MEETING_OUTPUTS[name](_rendered_input(payload))
+    if name in AGENDA_OUTPUTS:
+        return AGENDA_OUTPUTS[name](declared["schema"])
     return _minimal(declared.get("schema") or {}, declared.get("schema") or {})
 
 
@@ -575,6 +577,35 @@ MEETING_OUTPUTS = {
 
 **최소 인스턴스로는 선별을 못 지납니다.** `"짝 확인용 값"` 라벨은 표 밖이라 평가·요약이
 `INVALID_OUTPUT` 으로 떨어졌고, 담당·프로젝트 관계는 한 건도 서버까지 안 갔습니다."""
+
+
+def _reading(schema: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "title": "짝 확인용 안건",
+        "description": [],
+        "conclusions": [_sentence(schema)],
+        "open_items": [],
+    }
+
+
+SYNTHESIS_HEADLINE = "짝 확인용 종합 제목"
+"""현행 요약의 헤드라인과 다르게 둡니다. 짝이 서버에 간 요약에서 이 말을 찾아 안건 경로가 돌았는지 봅니다."""
+
+
+def _synthesis(schema: dict[str, Any]) -> dict[str, Any]:
+    return {"headline": SYNTHESIS_HEADLINE, "decisions": [_sentence(schema)]}
+
+
+def _sentence(schema: dict[str, Any]) -> Any:
+    """입력 첫 번호(`P1`·`D1`)를 근거로 든 문장입니다. 번호는 스키마의 enum 이 갖습니다."""
+    return _minimal(schema["$defs"]["SentenceOutput"], schema)
+
+
+AGENDA_OUTPUTS = {"ReadingOutput": _reading, "SynthesisOutput": _synthesis}
+"""안건 요약의 해석·종합입니다. 입력이 JSON 이 아니라 번호를 스키마에서 읽습니다. 경계는 최소 인스턴스로 충분합니다.
+
+**최소 인스턴스로는 대체 결과로 떨어집니다.** 배열 깊이 제한에 근거 번호가 비어, 해석은 문장이 없다는
+거절, 종합은 범위 위반이 됩니다. 영역은 성공이라 짝이 초록인 채 안건 경로가 한 번도 안 돕니다."""
 
 
 def _stream(response: dict[str, Any]) -> Any:
