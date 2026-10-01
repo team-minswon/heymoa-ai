@@ -56,8 +56,9 @@ description: |
 
   **명제 피드.** 지도 + 탐색 1단계(`proposal_open`, APP-764)를 재려고 번복·깊은 답·여러 회의 케이스 열셋의 회의
   열일곱에 명제 변경 피드(`proposal_changes`)를 넣었습니다. 답 줄을 인용한 명제와 그 판 이력(번복은 `AMEND`, 처음
-  1순위는 `RETRACT` 뒤 새 명제)을 손으로 쓰고, 긴 회의마다 잡담 줄을 인용한 명제 넷을 시드로 섞어 지도에서 고르게
-  했습니다. 인용 sequence 는 그 줄의 전사 위치(1부터)이고 생성기가 줄을 찾아 정합니다. `long-multi-freeze-short` 의 긴
+  1순위는 `RETRACT` 뒤 새 명제)을 손으로 쓰고, 긴 회의마다 명제 넷을 시드로 섞어 지도에서 고르게 했습니다. 섞음
+  명제는 명제가 될 만한 잡담 틀(`long_meeting_vocab.PROPOSITIONS`)로 만든 줄을 골라 그 줄을 인용하는 짧은 명제
+  문장(「요금 안내 메일은 3단계로 나눠 본다」)입니다. 2026-10-01 전에는 잡담 줄을 그대로 명제 내용으로 썼습니다. 인용 sequence 는 그 줄의 전사 위치(1부터)이고 생성기가 줄을 찾아 정합니다. `long-multi-freeze-short` 의 긴
   회의 둘과 `long-multi-summary-conclusions`(도구 0 기대)에는 피드를 안 넣어, 실시간 lane 이 안 돈 회의를 대신합니다.
   기대값은 그대로이고, `ordered_tools` 가 부분열 판정이라 `proposal.open` 을 더 불러도 걸리지 않습니다.
 

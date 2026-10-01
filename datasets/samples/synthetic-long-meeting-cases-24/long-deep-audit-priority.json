@@ -385,15 +385,15 @@
           {
             "proposalId": "0000065040103",
             "revision": 1,
-            "kind": "DECISION",
+            "kind": "ISSUE",
             "status": "OPEN",
             "closeReason": null,
-            "content": "하나만 덧붙이면 개인정보 처리 방침 부분은 저도 정확히 기억이 안 나서 확인이 필요해요. 일단 그 정도로 보죠.",
-            "createdSequence": 8,
+            "content": "보안 교육을 지금 바꾸면 백업 암호화까지 흔들린다",
+            "createdSequence": 10,
             "citations": [
               {
-                "segmentId": "0006604010008",
-                "sequence": 8,
+                "segmentId": "0006604010010",
+                "sequence": 10,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -416,12 +416,12 @@
             "kind": "ACTION_ITEM",
             "status": "OPEN",
             "closeReason": null,
-            "content": "근데 백업 암호화 범위를 좁히면 개인정보 처리 방침도 같이 정리될 것 같아요.",
-            "createdSequence": 108,
+            "content": "취약점 점검은 법무 확인을 받는다",
+            "createdSequence": 119,
             "citations": [
               {
-                "segmentId": "0006604010108",
-                "sequence": 108,
+                "segmentId": "0006604010119",
+                "sequence": 119,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -441,15 +441,15 @@
           {
             "proposalId": "0000065040105",
             "revision": 1,
-            "kind": "ISSUE",
+            "kind": "STATUS_REPORT",
             "status": "OPEN",
             "closeReason": null,
-            "content": "음, 취약점 점검이 생각보다 손이 많이 가더라고요. 보안 교육 관련해서 법무 쪽 확인이 필요할 수도 있어요.",
-            "createdSequence": 151,
+            "content": "보안 교육 티켓이 이번 주 12건 들어왔다",
+            "createdSequence": 152,
             "citations": [
               {
-                "segmentId": "0006604010151",
-                "sequence": 151,
+                "segmentId": "0006604010152",
+                "sequence": 152,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -525,15 +525,15 @@
           {
             "proposalId": "0000065040106",
             "revision": 1,
-            "kind": "STATUS_REPORT",
+            "kind": "ISSUE",
             "status": "OPEN",
             "closeReason": null,
-            "content": "근데 네트워크 분리 때문에 외부 업체 계정 일정이 밀리지 않게 조심해야 해요.",
-            "createdSequence": 240,
+            "content": "백업 암호화를 지금 바꾸면 감사 로그까지 흔들린다",
+            "createdSequence": 232,
             "citations": [
               {
-                "segmentId": "0006604010240",
-                "sequence": 240,
+                "segmentId": "0006604010232",
+                "sequence": 232,
                 "role": "SUPPORTS",
                 "metadata": {}
               }

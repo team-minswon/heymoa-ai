@@ -325,15 +325,15 @@
           {
             "proposalId": "0000065050101",
             "revision": 1,
-            "kind": "DECISION",
+            "kind": "ACTION_ITEM",
             "status": "OPEN",
             "closeReason": null,
-            "content": "폼 컴포넌트 관련해서 외부 의견도 들어 보면 어떨까 싶어요. 일단 그 정도로 보죠.",
-            "createdSequence": 32,
+            "content": "모션 가이드 논의를 30분 따로 잡는다",
+            "createdSequence": 33,
             "citations": [
               {
-                "segmentId": "0006605010032",
-                "sequence": 32,
+                "segmentId": "0006605010033",
+                "sequence": 33,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -353,15 +353,15 @@
           {
             "proposalId": "0000065050102",
             "revision": 1,
-            "kind": "ACTION_ITEM",
+            "kind": "DECISION",
             "status": "OPEN",
             "closeReason": null,
-            "content": "제 생각엔 피그마 라이브러리 관련해서 법무 쪽 확인이 필요할 수도 있어요. 문서 사이트 얘기가 길어지는데 일단 메모만 해 두고 넘어가죠. 다들 괜찮으시죠?",
-            "createdSequence": 57,
+            "content": "타이포그래피는 3단계로 나눠 본다",
+            "createdSequence": 71,
             "citations": [
               {
-                "segmentId": "0006605010057",
-                "sequence": 57,
+                "segmentId": "0006605010071",
+                "sequence": 71,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -381,15 +381,15 @@
           {
             "proposalId": "0000065050103",
             "revision": 1,
-            "kind": "ISSUE",
+            "kind": "ACTION_ITEM",
             "status": "OPEN",
             "closeReason": null,
-            "content": "그러니까 색상 토큰이 생각보다 손이 많이 가더라고요. 다들 괜찮으시죠?",
-            "createdSequence": 111,
+            "content": "접근성 점검은 법무 확인을 받는다",
+            "createdSequence": 181,
             "citations": [
               {
-                "segmentId": "0006605010111",
-                "sequence": 111,
+                "segmentId": "0006605010181",
+                "sequence": 181,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -409,15 +409,15 @@
           {
             "proposalId": "0000065050104",
             "revision": 1,
-            "kind": "STATUS_REPORT",
+            "kind": "DECISION",
             "status": "OPEN",
             "closeReason": null,
-            "content": "접근성 점검 때문에 폼 컴포넌트 일정이 밀리지 않게 조심해야 해요.",
-            "createdSequence": 127,
+            "content": "색상 토큰 시안은 v2로 한다",
+            "createdSequence": 203,
             "citations": [
               {
-                "segmentId": "0006605010127",
-                "sequence": 127,
+                "segmentId": "0006605010203",
+                "sequence": 203,
                 "role": "SUPPORTS",
                 "metadata": {}
               }

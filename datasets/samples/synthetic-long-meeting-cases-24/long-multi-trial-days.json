@@ -734,12 +734,12 @@
             "kind": "DECISION",
             "status": "OPEN",
             "closeReason": null,
-            "content": "하나만 덧붙이면 학생 할인 이야기는 다음 안건이랑도 연결돼요. 청구서 양식이랑 팀 플랜이 서로 얽혀 있어서 순서를 먼저 정해야 할 것 같습니다.",
-            "createdSequence": 38,
+            "content": "가격 페이지는 3단계로 나눠 본다",
+            "createdSequence": 42,
             "citations": [
               {
-                "segmentId": "0006610010038",
-                "sequence": 38,
+                "segmentId": "0006610010042",
+                "sequence": 42,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -759,15 +759,15 @@
           {
             "proposalId": "0000065100103",
             "revision": 1,
-            "kind": "ACTION_ITEM",
+            "kind": "ISSUE",
             "status": "OPEN",
             "closeReason": null,
-            "content": "그건 그렇고 경쟁사 비교 문서는 아직 초안이라 다들 한 번씩 봐 주시면 좋겠어요. 다들 괜찮으시죠?",
-            "createdSequence": 70,
+            "content": "청구서 양식을 지금 바꾸면 가격 페이지까지 흔들린다",
+            "createdSequence": 74,
             "citations": [
               {
-                "segmentId": "0006610010070",
-                "sequence": 70,
+                "segmentId": "0006610010074",
+                "sequence": 74,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -790,12 +790,12 @@
             "kind": "ISSUE",
             "status": "OPEN",
             "closeReason": null,
-            "content": "정리하면 청구서 양식 안을 두세 가지로 나눠서 비교해 보면 어떨까요? 어떻게 생각하세요?",
-            "createdSequence": 129,
+            "content": "팀 플랜을 지금 바꾸면 쿠폰 정책까지 흔들린다",
+            "createdSequence": 125,
             "citations": [
               {
-                "segmentId": "0006610010129",
-                "sequence": 129,
+                "segmentId": "0006610010125",
+                "sequence": 125,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -843,15 +843,15 @@
           {
             "proposalId": "0000065100105",
             "revision": 1,
-            "kind": "STATUS_REPORT",
+            "kind": "ACTION_ITEM",
             "status": "OPEN",
             "closeReason": null,
-            "content": "하나만 덧붙이면 학생 할인을 지금 손대면 팀 플랜까지 같이 흔들릴 수 있어요. 학생 할인 쪽에서 반대 의견이 있었는데 이유가 꽤 타당했어요.",
-            "createdSequence": 283,
+            "content": "요금 안내 메일 논의를 30분 따로 잡는다",
+            "createdSequence": 292,
             "citations": [
               {
-                "segmentId": "0006610010283",
-                "sequence": 283,
+                "segmentId": "0006610010292",
+                "sequence": 292,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -876,12 +876,12 @@
             "kind": "DECISION",
             "status": "OPEN",
             "closeReason": null,
-            "content": "솔직히 간편 결제는 사용자 입장에서 한 번 더 생각해 보면 좋겠어요.",
-            "createdSequence": 52,
+            "content": "약관 동의 시안은 v2로 한다",
+            "createdSequence": 80,
             "citations": [
               {
-                "segmentId": "0006610020052",
-                "sequence": 52,
+                "segmentId": "0006610020080",
+                "sequence": 80,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -901,15 +901,15 @@
           {
             "proposalId": "0000065100203",
             "revision": 1,
-            "kind": "ACTION_ITEM",
+            "kind": "STATUS_REPORT",
             "status": "OPEN",
             "closeReason": null,
-            "content": "영수증 메일 관련해서 외부 의견도 들어 보면 어떨까 싶어요. 결제 완료 화면은 사용자 입장에서 한 번 더 생각해 보면 좋겠어요.",
-            "createdSequence": 182,
+            "content": "주소 입력 티켓이 이번 주 12건 들어왔다",
+            "createdSequence": 207,
             "citations": [
               {
-                "segmentId": "0006610020182",
-                "sequence": 182,
+                "segmentId": "0006610020207",
+                "sequence": 207,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -957,15 +957,15 @@
           {
             "proposalId": "0000065100204",
             "revision": 1,
-            "kind": "ISSUE",
+            "kind": "DECISION",
             "status": "OPEN",
             "closeReason": null,
-            "content": "잠깐만요, 결제 완료 화면 일정은 다른 팀 상황도 봐야 해서 아직 열려 있어요.",
-            "createdSequence": 261,
+            "content": "결제 실패 안내는 3단계로 나눠 본다",
+            "createdSequence": 283,
             "citations": [
               {
-                "segmentId": "0006610020261",
-                "sequence": 261,
+                "segmentId": "0006610020283",
+                "sequence": 283,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -985,15 +985,15 @@
           {
             "proposalId": "0000065100205",
             "revision": 1,
-            "kind": "STATUS_REPORT",
+            "kind": "ACTION_ITEM",
             "status": "OPEN",
             "closeReason": null,
-            "content": "그러니까 결제 완료 화면 건은 은지 님 의견을 한 번 더 듣고 정하면 좋겠어요. 카드 등록 쪽은 큰 고비는 넘겼고 이제 정리만 남았어요. 다들 괜찮으시죠?",
-            "createdSequence": 266,
+            "content": "카드 등록 논의를 30분 따로 잡는다",
+            "createdSequence": 293,
             "citations": [
               {
-                "segmentId": "0006610020266",
-                "sequence": 266,
+                "segmentId": "0006610020293",
+                "sequence": 293,
                 "role": "SUPPORTS",
                 "metadata": {}
               }

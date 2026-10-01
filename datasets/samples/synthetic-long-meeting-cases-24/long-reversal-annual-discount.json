@@ -400,15 +400,15 @@
           {
             "proposalId": "0000065070102",
             "revision": 1,
-            "kind": "DECISION",
+            "kind": "ISSUE",
             "status": "OPEN",
             "closeReason": null,
-            "content": "근데 요금 안내 메일 시안은 v2가 제일 나아 보여요. 해지 방어 부분은 저도 정확히 기억이 안 나서 확인이 필요해요. 어떻게 생각하세요?",
-            "createdSequence": 135,
+            "content": "쿠폰 정책의 가장 큰 위험은 일정이다",
+            "createdSequence": 133,
             "citations": [
               {
-                "segmentId": "0006607010135",
-                "sequence": 135,
+                "segmentId": "0006607010133",
+                "sequence": 133,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -428,15 +428,15 @@
           {
             "proposalId": "0000065070103",
             "revision": 1,
-            "kind": "ACTION_ITEM",
+            "kind": "STATUS_REPORT",
             "status": "OPEN",
             "closeReason": null,
-            "content": "아 네, 경쟁사 비교 건으로 고객 쪽 연락이 몇 번 왔었어요. 다들 괜찮으시죠?",
-            "createdSequence": 152,
+            "content": "해지 방어 테스트 결과가 공유 폴더에 올라갔다",
+            "createdSequence": 151,
             "citations": [
               {
-                "segmentId": "0006607010152",
-                "sequence": 152,
+                "segmentId": "0006607010151",
+                "sequence": 151,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -456,15 +456,15 @@
           {
             "proposalId": "0000065070104",
             "revision": 1,
-            "kind": "ISSUE",
+            "kind": "DECISION",
             "status": "OPEN",
             "closeReason": null,
-            "content": "그건 그렇고 결제 통화 얘기는 저번 회의록에도 남아 있을 거예요. 경쟁사 비교를 지금 손대면 가격 실험까지 같이 흔들릴 수 있어요. 나중에 다시 얘기해요.",
-            "createdSequence": 163,
+            "content": "요금 안내 메일은 3단계로 나눠 본다",
+            "createdSequence": 169,
             "citations": [
               {
-                "segmentId": "0006607010163",
-                "sequence": 163,
+                "segmentId": "0006607010169",
+                "sequence": 169,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -512,15 +512,15 @@
           {
             "proposalId": "0000065070105",
             "revision": 1,
-            "kind": "STATUS_REPORT",
+            "kind": "ACTION_ITEM",
             "status": "OPEN",
             "closeReason": null,
-            "content": "그러니까 해지 방어는 사용자 입장에서 한 번 더 생각해 보면 좋겠어요. 다들 괜찮으시죠?",
-            "createdSequence": 309,
+            "content": "팀 플랜 논의를 30분 따로 잡는다",
+            "createdSequence": 298,
             "citations": [
               {
-                "segmentId": "0006607010309",
-                "sequence": 309,
+                "segmentId": "0006607010298",
+                "sequence": 298,
                 "role": "SUPPORTS",
                 "metadata": {}
               }

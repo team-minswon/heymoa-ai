@@ -558,15 +558,15 @@
           {
             "proposalId": "0000065080102",
             "revision": 1,
-            "kind": "DECISION",
+            "kind": "ISSUE",
             "status": "OPEN",
             "closeReason": null,
-            "content": "그러니까 가맹점 리포트 문서는 아직 초안이라 다들 한 번씩 봐 주시면 좋겠어요. 예외 거래 관련 티켓이 이번 주에만 12건 들어왔어요. 일단 그 정도로 보죠.",
-            "createdSequence": 161,
+            "content": "입금 확인을 지금 바꾸면 수수료 계산까지 흔들린다",
+            "createdSequence": 140,
             "citations": [
               {
-                "segmentId": "0006608010161",
-                "sequence": 161,
+                "segmentId": "0006608010140",
+                "sequence": 140,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -586,15 +586,15 @@
           {
             "proposalId": "0000065080103",
             "revision": 1,
-            "kind": "ACTION_ITEM",
+            "kind": "STATUS_REPORT",
             "status": "OPEN",
             "closeReason": null,
-            "content": "하나만 덧붙이면 입금 확인 건으로 고객 쪽 연락이 몇 번 왔었어요.",
-            "createdSequence": 255,
+            "content": "정산 지연 알림 테스트 결과가 공유 폴더에 올라갔다",
+            "createdSequence": 247,
             "citations": [
               {
-                "segmentId": "0006608010255",
-                "sequence": 255,
+                "segmentId": "0006608010247",
+                "sequence": 247,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -614,15 +614,15 @@
           {
             "proposalId": "0000065080104",
             "revision": 1,
-            "kind": "ISSUE",
+            "kind": "STATUS_REPORT",
             "status": "OPEN",
             "closeReason": null,
-            "content": "정산 문의 응대 관련 질문 더 있으신 분 계세요? 도윤 님이 가맹점 리포트 얘기를 먼저 꺼냈는데 저도 비슷하게 봤어요. 어떻게 생각하세요?",
-            "createdSequence": 319,
+            "content": "세금계산서 테스트 결과가 공유 폴더에 올라갔다",
+            "createdSequence": 312,
             "citations": [
               {
-                "segmentId": "0006608010319",
-                "sequence": 319,
+                "segmentId": "0006608010312",
+                "sequence": 312,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -636,6 +636,34 @@
       },
       {
         "cursor": "5",
+        "operation": "CREATE",
+        "proposalId": "0000065080105",
+        "revisions": [
+          {
+            "proposalId": "0000065080105",
+            "revision": 1,
+            "kind": "STATUS_REPORT",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "수수료 계산 테스트 결과가 공유 폴더에 올라갔다",
+            "createdSequence": 330,
+            "citations": [
+              {
+                "segmentId": "0006608010330",
+                "sequence": 330,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "6",
         "operation": "AMEND",
         "proposalId": "0000065080101",
         "revisions": [
@@ -651,34 +679,6 @@
               {
                 "segmentId": "0006608010351",
                 "sequence": 351,
-                "role": "SUPPORTS",
-                "metadata": {}
-              }
-            ],
-            "metadata": {}
-          }
-        ],
-        "addedCitationsRevision": null,
-        "addedCitations": [],
-        "metadata": {}
-      },
-      {
-        "cursor": "6",
-        "operation": "CREATE",
-        "proposalId": "0000065080105",
-        "revisions": [
-          {
-            "proposalId": "0000065080105",
-            "revision": 1,
-            "kind": "STATUS_REPORT",
-            "status": "OPEN",
-            "closeReason": null,
-            "content": "솔직히 외부 은행 연동은 팀마다 생각이 조금씩 달라서 맞춰 보는 중이에요.",
-            "createdSequence": 353,
-            "citations": [
-              {
-                "segmentId": "0006608010353",
-                "sequence": 353,
                 "role": "SUPPORTS",
                 "metadata": {}
               }

@@ -538,15 +538,15 @@
           {
             "proposalId": "0000065020102",
             "revision": 1,
-            "kind": "DECISION",
+            "kind": "ACTION_ITEM",
             "status": "OPEN",
             "closeReason": null,
-            "content": "아 네, 백필 작업 이야기는 다음 안건이랑도 연결돼요. 어떻게 생각하세요?",
-            "createdSequence": 195,
+            "content": "보존 정책 논의를 30분 따로 잡는다",
+            "createdSequence": 174,
             "citations": [
               {
-                "segmentId": "0006602010195",
-                "sequence": 195,
+                "segmentId": "0006602010174",
+                "sequence": 174,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -566,15 +566,15 @@
           {
             "proposalId": "0000065020103",
             "revision": 1,
-            "kind": "ACTION_ITEM",
+            "kind": "DECISION",
             "status": "OPEN",
             "closeReason": null,
-            "content": "제 생각엔 이관 순서 관련해서 법무 쪽 확인이 필요할 수도 있어요.",
-            "createdSequence": 226,
+            "content": "스트리밍 수집 시안은 v2로 한다",
+            "createdSequence": 214,
             "citations": [
               {
-                "segmentId": "0006602010226",
-                "sequence": 226,
+                "segmentId": "0006602010214",
+                "sequence": 214,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -594,15 +594,15 @@
           {
             "proposalId": "0000065020104",
             "revision": 1,
-            "kind": "ISSUE",
+            "kind": "ACTION_ITEM",
             "status": "OPEN",
             "closeReason": null,
-            "content": "솔직히 권한 분리 건은 민형 님 의견을 한 번 더 듣고 정하면 좋겠어요.",
-            "createdSequence": 246,
+            "content": "백필 작업은 법무 확인을 받는다",
+            "createdSequence": 231,
             "citations": [
               {
-                "segmentId": "0006602010246",
-                "sequence": 246,
+                "segmentId": "0006602010231",
+                "sequence": 231,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -616,34 +616,6 @@
       },
       {
         "cursor": "4",
-        "operation": "CREATE",
-        "proposalId": "0000065020105",
-        "revisions": [
-          {
-            "proposalId": "0000065020105",
-            "revision": 1,
-            "kind": "STATUS_REPORT",
-            "status": "OPEN",
-            "closeReason": null,
-            "content": "권한 분리에서 걸리는 부분이 뭔지부터 짚고 넘어가죠. 이건 제 의견이고요.",
-            "createdSequence": 288,
-            "citations": [
-              {
-                "segmentId": "0006602010288",
-                "sequence": 288,
-                "role": "SUPPORTS",
-                "metadata": {}
-              }
-            ],
-            "metadata": {}
-          }
-        ],
-        "addedCitationsRevision": null,
-        "addedCitations": [],
-        "metadata": {}
-      },
-      {
-        "cursor": "5",
         "operation": "CREATE",
         "proposalId": "0000065020101",
         "revisions": [
@@ -659,6 +631,34 @@
               {
                 "segmentId": "0006602010412",
                 "sequence": 412,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "5",
+        "operation": "CREATE",
+        "proposalId": "0000065020105",
+        "revisions": [
+          {
+            "proposalId": "0000065020105",
+            "revision": 1,
+            "kind": "STATUS_REPORT",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "백필 작업 테스트 결과가 공유 폴더에 올라갔다",
+            "createdSequence": 464,
+            "citations": [
+              {
+                "segmentId": "0006602010464",
+                "sequence": 464,
                 "role": "SUPPORTS",
                 "metadata": {}
               }

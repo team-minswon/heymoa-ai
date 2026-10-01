@@ -756,15 +756,15 @@
           {
             "proposalId": "0000065060103",
             "revision": 1,
-            "kind": "DECISION",
+            "kind": "STATUS_REPORT",
             "status": "OPEN",
             "closeReason": null,
-            "content": "그건 그렇고 스토어 설명문에서 제일 큰 위험은 일정이라고 봐요. 일단 그 정도로 보죠.",
-            "createdSequence": 306,
+            "content": "스토어 스크린샷 티켓이 이번 주 12건 들어왔다",
+            "createdSequence": 336,
             "citations": [
               {
-                "segmentId": "0006606010306",
-                "sequence": 306,
+                "segmentId": "0006606010336",
+                "sequence": 336,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -784,15 +784,15 @@
           {
             "proposalId": "0000065060104",
             "revision": 1,
-            "kind": "ACTION_ITEM",
+            "kind": "DECISION",
             "status": "OPEN",
             "closeReason": null,
-            "content": "그건 그렇고 베타 테스터랑 온보딩 화면이 서로 얽혀 있어서 순서를 먼저 정해야 할 것 같습니다. 버전 관리 테스트 결과는 공유 폴더에 올라가 있어요. 다들 괜찮으시죠?",
-            "createdSequence": 412,
+            "content": "크래시 리포트는 3단계로 나눠 본다",
+            "createdSequence": 457,
             "citations": [
               {
-                "segmentId": "0006606010412",
-                "sequence": 412,
+                "segmentId": "0006606010457",
+                "sequence": 457,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -812,15 +812,15 @@
           {
             "proposalId": "0000065060105",
             "revision": 1,
-            "kind": "ISSUE",
+            "kind": "STATUS_REPORT",
             "status": "OPEN",
             "closeReason": null,
-            "content": "음, 버전 관리는 3단계로 나눠서 보는 게 좋겠어요. 푸시 알림 문구에서 제일 큰 위험은 일정이라고 봐요. 다들 괜찮으시죠?",
-            "createdSequence": 474,
+            "content": "크래시 리포트 테스트 결과가 공유 폴더에 올라갔다",
+            "createdSequence": 528,
             "citations": [
               {
-                "segmentId": "0006606010474",
-                "sequence": 474,
+                "segmentId": "0006606010528",
+                "sequence": 528,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -834,34 +834,6 @@
       },
       {
         "cursor": "6",
-        "operation": "CREATE",
-        "proposalId": "0000065060106",
-        "revisions": [
-          {
-            "proposalId": "0000065060106",
-            "revision": 1,
-            "kind": "STATUS_REPORT",
-            "status": "OPEN",
-            "closeReason": null,
-            "content": "릴리스 노트는 팀마다 생각이 조금씩 달라서 맞춰 보는 중이에요. 인앱 결제 문제는 지난 분기에도 비슷하게 나왔던 거죠.",
-            "createdSequence": 552,
-            "citations": [
-              {
-                "segmentId": "0006606010552",
-                "sequence": 552,
-                "role": "SUPPORTS",
-                "metadata": {}
-              }
-            ],
-            "metadata": {}
-          }
-        ],
-        "addedCitationsRevision": null,
-        "addedCitations": [],
-        "metadata": {}
-      },
-      {
-        "cursor": "7",
         "operation": "AMEND",
         "proposalId": "0000065060101",
         "revisions": [
@@ -877,6 +849,34 @@
               {
                 "segmentId": "0006606010560",
                 "sequence": 560,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "7",
+        "operation": "CREATE",
+        "proposalId": "0000065060106",
+        "revisions": [
+          {
+            "proposalId": "0000065060106",
+            "revision": 1,
+            "kind": "ACTION_ITEM",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "인앱 결제는 법무 확인을 받는다",
+            "createdSequence": 597,
+            "citations": [
+              {
+                "segmentId": "0006606010597",
+                "sequence": 597,
                 "role": "SUPPORTS",
                 "metadata": {}
               }

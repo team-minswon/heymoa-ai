@@ -905,90 +905,6 @@
       {
         "cursor": "1",
         "operation": "CREATE",
-        "proposalId": "0000065120102",
-        "revisions": [
-          {
-            "proposalId": "0000065120102",
-            "revision": 1,
-            "kind": "DECISION",
-            "status": "OPEN",
-            "closeReason": null,
-            "content": "잠깐만요, 결제 승인 지연 관련해서 외부 의견도 들어 보면 어떨까 싶어요. DB 커넥션 풀은 비용 대비 효과를 따져 봐야 할 것 같아요.",
-            "createdSequence": 102,
-            "citations": [
-              {
-                "segmentId": "0006612010102",
-                "sequence": 102,
-                "role": "SUPPORTS",
-                "metadata": {}
-              }
-            ],
-            "metadata": {}
-          }
-        ],
-        "addedCitationsRevision": null,
-        "addedCitations": [],
-        "metadata": {}
-      },
-      {
-        "cursor": "2",
-        "operation": "CREATE",
-        "proposalId": "0000065120103",
-        "revisions": [
-          {
-            "proposalId": "0000065120103",
-            "revision": 1,
-            "kind": "ACTION_ITEM",
-            "status": "OPEN",
-            "closeReason": null,
-            "content": "제 생각엔 DB 커넥션 풀은 예전에 시도했던 거라 같은 실수는 피해야죠. 나중에 다시 얘기해요.",
-            "createdSequence": 144,
-            "citations": [
-              {
-                "segmentId": "0006612010144",
-                "sequence": 144,
-                "role": "SUPPORTS",
-                "metadata": {}
-              }
-            ],
-            "metadata": {}
-          }
-        ],
-        "addedCitationsRevision": null,
-        "addedCitations": [],
-        "metadata": {}
-      },
-      {
-        "cursor": "3",
-        "operation": "CREATE",
-        "proposalId": "0000065120104",
-        "revisions": [
-          {
-            "proposalId": "0000065120104",
-            "revision": 1,
-            "kind": "ISSUE",
-            "status": "OPEN",
-            "closeReason": null,
-            "content": "아 네, 결제 승인 지연 얘기는 30분만 따로 잡아서 하죠. 온콜 순번 관련 문의가 요즘 부쩍 늘었다는 얘기를 들었습니다. 다들 괜찮으시죠?",
-            "createdSequence": 151,
-            "citations": [
-              {
-                "segmentId": "0006612010151",
-                "sequence": 151,
-                "role": "SUPPORTS",
-                "metadata": {}
-              }
-            ],
-            "metadata": {}
-          }
-        ],
-        "addedCitationsRevision": null,
-        "addedCitations": [],
-        "metadata": {}
-      },
-      {
-        "cursor": "4",
-        "operation": "CREATE",
         "proposalId": "0000065120101",
         "revisions": [
           {
@@ -1015,6 +931,90 @@
         "metadata": {}
       },
       {
+        "cursor": "2",
+        "operation": "CREATE",
+        "proposalId": "0000065120102",
+        "revisions": [
+          {
+            "proposalId": "0000065120102",
+            "revision": 1,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "원인 분석 문서는 3단계로 나눠 본다",
+            "createdSequence": 164,
+            "citations": [
+              {
+                "segmentId": "0006612010164",
+                "sequence": 164,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "3",
+        "operation": "CREATE",
+        "proposalId": "0000065120103",
+        "revisions": [
+          {
+            "proposalId": "0000065120103",
+            "revision": 1,
+            "kind": "STATUS_REPORT",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "트래픽 급증 구간 테스트 결과가 공유 폴더에 올라갔다",
+            "createdSequence": 183,
+            "citations": [
+              {
+                "segmentId": "0006612010183",
+                "sequence": 183,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "4",
+        "operation": "CREATE",
+        "proposalId": "0000065120104",
+        "revisions": [
+          {
+            "proposalId": "0000065120104",
+            "revision": 1,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "결제 승인 지연은 3단계로 나눠 본다",
+            "createdSequence": 244,
+            "citations": [
+              {
+                "segmentId": "0006612010244",
+                "sequence": 244,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
         "cursor": "5",
         "operation": "CREATE",
         "proposalId": "0000065120105",
@@ -1022,15 +1022,15 @@
           {
             "proposalId": "0000065120105",
             "revision": 1,
-            "kind": "STATUS_REPORT",
+            "kind": "ISSUE",
             "status": "OPEN",
             "closeReason": null,
-            "content": "아 네, 온콜 순번 쪽 상황을 모르면 장애 공지를 판단하기 어렵네요. 배포 이력 자료는 2페이지부터 보시면 돼요. 나중에 다시 얘기해요.",
-            "createdSequence": 211,
+            "content": "경보 채널의 가장 큰 위험은 일정이다",
+            "createdSequence": 254,
             "citations": [
               {
-                "segmentId": "0006612010211",
-                "sequence": 211,
+                "segmentId": "0006612010254",
+                "sequence": 254,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -1055,12 +1055,12 @@
             "kind": "DECISION",
             "status": "OPEN",
             "closeReason": null,
-            "content": "아 네, 간편 결제는 사용자 입장에서 한 번 더 생각해 보면 좋겠어요. 결제 실패 안내 범위를 좁히면 간편 결제도 같이 정리될 것 같아요. 이건 제 의견이고요.",
-            "createdSequence": 91,
+            "content": "약관 동의는 3단계로 나눠 본다",
+            "createdSequence": 88,
             "citations": [
               {
-                "segmentId": "0006612020091",
-                "sequence": 91,
+                "segmentId": "0006612020088",
+                "sequence": 88,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -1080,15 +1080,15 @@
           {
             "proposalId": "0000065120203",
             "revision": 1,
-            "kind": "ACTION_ITEM",
+            "kind": "STATUS_REPORT",
             "status": "OPEN",
             "closeReason": null,
-            "content": "음, 주소 입력 쪽은 지난번에 얘기한 방향 그대로 가도 될 것 같아요. 일단 그 정도로 보죠.",
-            "createdSequence": 162,
+            "content": "결제 버튼 위치 테스트 결과가 공유 폴더에 올라갔다",
+            "createdSequence": 132,
             "citations": [
               {
-                "segmentId": "0006612020162",
-                "sequence": 162,
+                "segmentId": "0006612020132",
+                "sequence": 132,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -1108,15 +1108,15 @@
           {
             "proposalId": "0000065120204",
             "revision": 1,
-            "kind": "ISSUE",
+            "kind": "DECISION",
             "status": "OPEN",
             "closeReason": null,
-            "content": "아까 얘기 이어서 하면 결제 실패 안내 쪽 수치는 아직 정리가 덜 돼서 참고만 해 주세요. 일단 그 정도로 보죠.",
-            "createdSequence": 176,
+            "content": "주소 입력은 3단계로 나눠 본다",
+            "createdSequence": 149,
             "citations": [
               {
-                "segmentId": "0006612020176",
-                "sequence": 176,
+                "segmentId": "0006612020149",
+                "sequence": 149,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -1167,12 +1167,12 @@
             "kind": "STATUS_REPORT",
             "status": "OPEN",
             "closeReason": null,
-            "content": "카드 등록은 아직 결론 내기 이르니까 자료를 더 모아 보죠. 결제 버튼 위치를 지금 손대면 전환율까지 같이 흔들릴 수 있어요. 어떻게 생각하세요?",
-            "createdSequence": 277,
+            "content": "주소 입력 테스트 결과가 공유 폴더에 올라갔다",
+            "createdSequence": 241,
             "citations": [
               {
-                "segmentId": "0006612020277",
-                "sequence": 277,
+                "segmentId": "0006612020241",
+                "sequence": 241,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -1188,6 +1188,62 @@
     "0000006401203": [
       {
         "cursor": "1",
+        "operation": "CREATE",
+        "proposalId": "0000065120303",
+        "revisions": [
+          {
+            "proposalId": "0000065120303",
+            "revision": 1,
+            "kind": "STATUS_REPORT",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "상담 매크로 티켓이 이번 주 12건 들어왔다",
+            "createdSequence": 119,
+            "citations": [
+              {
+                "segmentId": "0006612030119",
+                "sequence": 119,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "2",
+        "operation": "CREATE",
+        "proposalId": "0000065120304",
+        "revisions": [
+          {
+            "proposalId": "0000065120304",
+            "revision": 1,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "답변 템플릿은 3단계로 나눠 본다",
+            "createdSequence": 158,
+            "citations": [
+              {
+                "segmentId": "0006612030158",
+                "sequence": 158,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "3",
         "operation": "CREATE",
         "proposalId": "0000065120301",
         "revisions": [
@@ -1215,22 +1271,22 @@
         "metadata": {}
       },
       {
-        "cursor": "2",
+        "cursor": "4",
         "operation": "CREATE",
-        "proposalId": "0000065120303",
+        "proposalId": "0000065120305",
         "revisions": [
           {
-            "proposalId": "0000065120303",
+            "proposalId": "0000065120305",
             "revision": 1,
             "kind": "DECISION",
             "status": "OPEN",
             "closeReason": null,
-            "content": "음, FAQ 개편 얘기는 저번 회의록에도 남아 있을 거예요. 이건 제 의견이고요.",
-            "createdSequence": 166,
+            "content": "에스컬레이션 기준은 3단계로 나눠 본다",
+            "createdSequence": 162,
             "citations": [
               {
-                "segmentId": "0006612030166",
-                "sequence": 166,
+                "segmentId": "0006612030162",
+                "sequence": 162,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -1243,22 +1299,22 @@
         "metadata": {}
       },
       {
-        "cursor": "3",
+        "cursor": "5",
         "operation": "CREATE",
-        "proposalId": "0000065120304",
+        "proposalId": "0000065120306",
         "revisions": [
           {
-            "proposalId": "0000065120304",
+            "proposalId": "0000065120306",
             "revision": 1,
             "kind": "ACTION_ITEM",
             "status": "OPEN",
             "closeReason": null,
-            "content": "제 생각엔 상담 매크로 일정은 다른 팀 상황도 봐야 해서 아직 열려 있어요. 이건 제 의견이고요.",
-            "createdSequence": 197,
+            "content": "FAQ 개편은 법무 확인을 받는다",
+            "createdSequence": 183,
             "citations": [
               {
-                "segmentId": "0006612030197",
-                "sequence": 197,
+                "segmentId": "0006612030183",
+                "sequence": 183,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -1271,7 +1327,7 @@
         "metadata": {}
       },
       {
-        "cursor": "4",
+        "cursor": "6",
         "operation": "CREATE",
         "proposalId": "0000065120302",
         "revisions": [
@@ -1287,62 +1343,6 @@
               {
                 "segmentId": "0006612030201",
                 "sequence": 201,
-                "role": "SUPPORTS",
-                "metadata": {}
-              }
-            ],
-            "metadata": {}
-          }
-        ],
-        "addedCitationsRevision": null,
-        "addedCitations": [],
-        "metadata": {}
-      },
-      {
-        "cursor": "5",
-        "operation": "CREATE",
-        "proposalId": "0000065120305",
-        "revisions": [
-          {
-            "proposalId": "0000065120305",
-            "revision": 1,
-            "kind": "ISSUE",
-            "status": "OPEN",
-            "closeReason": null,
-            "content": "VIP 고객 관리 관련 질문 더 있으신 분 계세요? 일단 그 정도로 보죠.",
-            "createdSequence": 244,
-            "citations": [
-              {
-                "segmentId": "0006612030244",
-                "sequence": 244,
-                "role": "SUPPORTS",
-                "metadata": {}
-              }
-            ],
-            "metadata": {}
-          }
-        ],
-        "addedCitationsRevision": null,
-        "addedCitations": [],
-        "metadata": {}
-      },
-      {
-        "cursor": "6",
-        "operation": "CREATE",
-        "proposalId": "0000065120306",
-        "revisions": [
-          {
-            "proposalId": "0000065120306",
-            "revision": 1,
-            "kind": "STATUS_REPORT",
-            "status": "OPEN",
-            "closeReason": null,
-            "content": "답변 템플릿 안을 두세 가지로 나눠서 비교해 보면 어떨까요? 챗봇 응대 쪽 수치는 아직 정리가 덜 돼서 참고만 해 주세요. 일단 그 정도로 보죠.",
-            "createdSequence": 252,
-            "citations": [
-              {
-                "segmentId": "0006612030252",
-                "sequence": 252,
                 "role": "SUPPORTS",
                 "metadata": {}
               }

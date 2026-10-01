@@ -675,12 +675,12 @@
             "kind": "DECISION",
             "status": "OPEN",
             "closeReason": null,
-            "content": "솔직히 환불 요청 양식 안을 두세 가지로 나눠서 비교해 보면 어떨까요? 부분 환불 쪽 피드백은 대체로 긍정적이었습니다. 다들 괜찮으시죠?",
-            "createdSequence": 111,
+            "content": "환불 요청 양식 시안은 v2로 한다",
+            "createdSequence": 106,
             "citations": [
               {
-                "segmentId": "0006614010111",
-                "sequence": 111,
+                "segmentId": "0006614010106",
+                "sequence": 106,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -700,15 +700,15 @@
           {
             "proposalId": "0000065140103",
             "revision": 1,
-            "kind": "ACTION_ITEM",
+            "kind": "DECISION",
             "status": "OPEN",
             "closeReason": null,
-            "content": "잠깐만요, 환불 요청 양식 부분은 저도 정확히 기억이 안 나서 확인이 필요해요. 이건 제 의견이고요.",
-            "createdSequence": 132,
+            "content": "결제 대행사 시안은 v2로 한다",
+            "createdSequence": 120,
             "citations": [
               {
-                "segmentId": "0006614010132",
-                "sequence": 132,
+                "segmentId": "0006614010120",
+                "sequence": 120,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -731,12 +731,12 @@
             "kind": "ISSUE",
             "status": "OPEN",
             "closeReason": null,
-            "content": "분쟁 처리 관련해서 외부 의견도 들어 보면 어떨까 싶어요. 고객 공지 쪽은 큰 고비는 넘겼고 이제 정리만 남았어요. 이건 제 의견이고요.",
-            "createdSequence": 190,
+            "content": "결제 대행사의 가장 큰 위험은 일정이다",
+            "createdSequence": 164,
             "citations": [
               {
-                "segmentId": "0006614010190",
-                "sequence": 190,
+                "segmentId": "0006614010164",
+                "sequence": 164,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -756,15 +756,15 @@
           {
             "proposalId": "0000065140105",
             "revision": 1,
-            "kind": "STATUS_REPORT",
+            "kind": "ACTION_ITEM",
             "status": "OPEN",
             "closeReason": null,
-            "content": "솔직히 분쟁 처리 시안은 v2가 제일 나아 보여요. 부분 환불은 사용자 입장에서 한 번 더 생각해 보면 좋겠어요. 나중에 다시 얘기해요.",
-            "createdSequence": 192,
+            "content": "결제 대행사 논의를 30분 따로 잡는다",
+            "createdSequence": 195,
             "citations": [
               {
-                "segmentId": "0006614010192",
-                "sequence": 192,
+                "segmentId": "0006614010195",
+                "sequence": 195,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -786,15 +786,15 @@
           {
             "proposalId": "0000065140202",
             "revision": 1,
-            "kind": "DECISION",
+            "kind": "STATUS_REPORT",
             "status": "OPEN",
             "closeReason": null,
-            "content": "제 생각엔 고객 공지 쪽은 지난번에 얘기한 방향 그대로 가도 될 것 같아요. 환불 사유 분류 얘기는 30분만 따로 잡아서 하죠.",
-            "createdSequence": 28,
+            "content": "환불 사유 분류 테스트 결과가 공유 폴더에 올라갔다",
+            "createdSequence": 25,
             "citations": [
               {
-                "segmentId": "0006614020028",
-                "sequence": 28,
+                "segmentId": "0006614020025",
+                "sequence": 25,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -814,15 +814,15 @@
           {
             "proposalId": "0000065140203",
             "revision": 1,
-            "kind": "ACTION_ITEM",
+            "kind": "DECISION",
             "status": "OPEN",
             "closeReason": null,
-            "content": "음, 고객 공지랑 환불 요청 양식이 서로 얽혀 있어서 순서를 먼저 정해야 할 것 같습니다. 이건 제 의견이고요.",
-            "createdSequence": 39,
+            "content": "환불 통계 시안은 v2로 한다",
+            "createdSequence": 240,
             "citations": [
               {
-                "segmentId": "0006614020039",
-                "sequence": 39,
+                "segmentId": "0006614020240",
+                "sequence": 240,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -836,34 +836,6 @@
       },
       {
         "cursor": "3",
-        "operation": "CREATE",
-        "proposalId": "0000065140204",
-        "revisions": [
-          {
-            "proposalId": "0000065140204",
-            "revision": 1,
-            "kind": "ISSUE",
-            "status": "OPEN",
-            "closeReason": null,
-            "content": "아까 얘기 이어서 하면 환불 승인 단계 건은 도윤 님 의견을 한 번 더 듣고 정하면 좋겠어요.",
-            "createdSequence": 241,
-            "citations": [
-              {
-                "segmentId": "0006614020241",
-                "sequence": 241,
-                "role": "SUPPORTS",
-                "metadata": {}
-              }
-            ],
-            "metadata": {}
-          }
-        ],
-        "addedCitationsRevision": null,
-        "addedCitations": [],
-        "metadata": {}
-      },
-      {
-        "cursor": "4",
         "operation": "CREATE",
         "proposalId": "0000065140201",
         "revisions": [
@@ -891,6 +863,34 @@
         "metadata": {}
       },
       {
+        "cursor": "4",
+        "operation": "CREATE",
+        "proposalId": "0000065140204",
+        "revisions": [
+          {
+            "proposalId": "0000065140204",
+            "revision": 1,
+            "kind": "STATUS_REPORT",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "약관 문구 티켓이 이번 주 12건 들어왔다",
+            "createdSequence": 290,
+            "citations": [
+              {
+                "segmentId": "0006614020290",
+                "sequence": 290,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
         "cursor": "5",
         "operation": "CREATE",
         "proposalId": "0000065140205",
@@ -898,15 +898,15 @@
           {
             "proposalId": "0000065140205",
             "revision": 1,
-            "kind": "STATUS_REPORT",
+            "kind": "DECISION",
             "status": "OPEN",
             "closeReason": null,
-            "content": "하나만 덧붙이면 상담 스크립트 쪽 피드백은 대체로 긍정적이었습니다. 이건 제 의견이고요.",
-            "createdSequence": 300,
+            "content": "환불 요청 양식은 3단계로 나눠 본다",
+            "createdSequence": 294,
             "citations": [
               {
-                "segmentId": "0006614020300",
-                "sequence": 300,
+                "segmentId": "0006614020294",
+                "sequence": 294,
                 "role": "SUPPORTS",
                 "metadata": {}
               }

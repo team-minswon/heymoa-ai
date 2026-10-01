@@ -431,15 +431,15 @@
           {
             "proposalId": "0000065010102",
             "revision": 1,
-            "kind": "DECISION",
+            "kind": "ISSUE",
             "status": "OPEN",
             "closeReason": null,
-            "content": "아 네, 원인 분석 문서 관련해서 법무 쪽 확인이 필요할 수도 있어요.",
-            "createdSequence": 102,
+            "content": "트래픽 급증 구간을 지금 바꾸면 모니터링 패널까지 흔들린다",
+            "createdSequence": 95,
             "citations": [
               {
-                "segmentId": "0006601010102",
-                "sequence": 102,
+                "segmentId": "0006601010095",
+                "sequence": 95,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -459,15 +459,15 @@
           {
             "proposalId": "0000065010103",
             "revision": 1,
-            "kind": "ACTION_ITEM",
+            "kind": "DECISION",
             "status": "OPEN",
             "closeReason": null,
-            "content": "아까 얘기 이어서 하면 장애 공지 쪽은 지난번에 얘기한 방향 그대로 가도 될 것 같아요.",
-            "createdSequence": 203,
+            "content": "DB 커넥션 풀 시안은 v2로 한다",
+            "createdSequence": 199,
             "citations": [
               {
-                "segmentId": "0006601010203",
-                "sequence": 203,
+                "segmentId": "0006601010199",
+                "sequence": 199,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -487,15 +487,15 @@
           {
             "proposalId": "0000065010104",
             "revision": 1,
-            "kind": "ISSUE",
+            "kind": "DECISION",
             "status": "OPEN",
             "closeReason": null,
-            "content": "아 네, 모니터링 패널 관련 티켓이 이번 주에만 12건 들어왔어요. 결제 승인 지연 문서는 아직 초안이라 다들 한 번씩 봐 주시면 좋겠어요. 이건 제 의견이고요.",
-            "createdSequence": 239,
+            "content": "장애 공지 시안은 v2로 한다",
+            "createdSequence": 234,
             "citations": [
               {
-                "segmentId": "0006601010239",
-                "sequence": 239,
+                "segmentId": "0006601010234",
+                "sequence": 234,
                 "role": "SUPPORTS",
                 "metadata": {}
               }
@@ -543,15 +543,15 @@
           {
             "proposalId": "0000065010105",
             "revision": 1,
-            "kind": "STATUS_REPORT",
+            "kind": "DECISION",
             "status": "OPEN",
             "closeReason": null,
-            "content": "그러니까 트래픽 급증 구간 건은 은지 님 의견을 한 번 더 듣고 정하면 좋겠어요. 장애 공지랑 결제 승인 지연이 서로 얽혀 있어서 순서를 먼저 정해야 할 것 같습니다. 이건 제 의견이고요.",
-            "createdSequence": 318,
+            "content": "온콜 순번 시안은 v2로 한다",
+            "createdSequence": 305,
             "citations": [
               {
-                "segmentId": "0006601010318",
-                "sequence": 318,
+                "segmentId": "0006601010305",
+                "sequence": 305,
                 "role": "SUPPORTS",
                 "metadata": {}
               }

@@ -24,6 +24,7 @@ from scripts.long_meeting_vocab import (
     CLOSERS,
     ITEM_FORMS,
     OPENERS,
+    PROPOSITIONS,
     REPLIES,
     SPEAKERS,
     TOPICS,
@@ -46,8 +47,6 @@ LINE_INTERVAL_MS = 30000
 
 FILLER_PROPOSALS = 4
 """실시간 lane 이 돈 긴 회의마다 잡담 줄을 인용해 섞는 명제 수입니다. 지도에 답 명제 하나만 있으면 고를 것이 없습니다."""
-
-_FILLER_KINDS = ("DECISION", "ACTION_ITEM", "ISSUE", "STATUS_REPORT")
 
 APPROVAL_VERSION = 7
 PAGE_ITEMS = 30
@@ -100,7 +99,7 @@ def _note_body(
     changes = (
         None
         if meeting.proposals is None
-        else _changes(meeting, lines, planted | set(meeting.short_lines), case.case_id)
+        else _changes(case, meeting, lines, planted | set(meeting.short_lines))
     )
     hits = [
         {"noteId": meeting.note_id, "text": line, "startMs": at * LINE_INTERVAL_MS}
@@ -117,24 +116,31 @@ def _note_body(
 
 
 def _changes(
-    meeting: Meeting, lines: Sequence[str], planted: set[str], seed: str
+    case: Case, meeting: Meeting, lines: Sequence[str], planted: set[str]
 ) -> list[dict[str, Any]]:
-    """명제 변경 피드의 행을 오래된 순(인용 sequence 순)으로 만듭니다. 잡담 줄을 인용한 명제를 섞습니다."""
+    """명제 변경 피드의 행을 오래된 순(인용 sequence 순)으로 만듭니다. 잡담 줄에서 뽑은 명제를 섞습니다."""
     proposals = list(meeting.proposals or ())
-    # 맞장구는 명제가 아니고, 여러 번 나오는 줄은 어느 발화를 인용했는지 갈리지 않아 뺍니다.
+    # 여러 번 나오는 줄은 어느 발화를 인용했는지 갈리지 않아 뺍니다.
     counts = Counter(lines)
-    filler = [
-        line
+    candidates = [
+        (line, found)
         for line in lines
-        if line not in planted and counts[line] == 1 and line.split(": ", 1)[1] not in REPLIES
+        if line not in planted
+        and counts[line] == 1
+        and (found := _proposition(line, TOPICS[meeting.topic]))
     ]
-    if filler:
-        rng = random.Random(f"{seed}/{meeting.note_id}/proposals")  # noqa: S311 — 재현용 시드 표본입니다
-        for number, line in enumerate(
-            sorted(rng.sample(filler, FILLER_PROPOSALS), key=lines.index)
-        ):
-            kind = _FILLER_KINDS[number % len(_FILLER_KINDS)]
-            proposals.append(Proposal(kind, (Revision(line.split(": ", 1)[1], line),)))
+    if candidates:
+        seed = f"{case.case_id}/{meeting.note_id}/proposals"
+        rng = random.Random(seed)  # noqa: S311 — 재현용 시드 표본입니다
+        picked = sorted(
+            rng.sample(candidates, FILLER_PROPOSALS), key=lambda each: lines.index(each[0])
+        )
+        for line, (kind, content) in picked:
+            if hit := next((word for word in case.banned if word in content), None):
+                raise ValueError(
+                    f"{case.case_id}: 섞음 명제에 답 낱말 {hit!r} 이 섞였습니다: {content}"
+                )
+            proposals.append(Proposal(kind, (Revision(content, line),)))
     rows: list[tuple[int, dict[str, Any]]] = []
     for number, proposal in enumerate(proposals, 1):
         proposal_id = f"0000065{meeting.note_id[-4:]}{number:02d}"
@@ -153,6 +159,24 @@ def _changes(
     for cursor, (_, row) in enumerate(rows, 1):
         row["cursor"] = str(cursor)
     return [row for _, row in rows]
+
+
+def _proposition(line: str, subjects: Sequence[str]) -> tuple[str, str] | None:
+    """잡담 줄이 명제가 될 만한 틀로 만들어졌으면 (명제 종류, 명제 문장) 입니다.
+
+    긴 대상 이름부터 대 봅니다. 짧은 이름이 긴 이름의 꼬리면 엉뚱한 대상으로 읽힙니다.
+    """
+    ordered = sorted(subjects, key=len, reverse=True)
+    for clause, kind, form in PROPOSITIONS:
+        pairs = (
+            [(s, o) for s in ordered for o in ordered if s != o]
+            if "{o}" in clause
+            else [(s, s) for s in ordered]
+        )
+        for s, o in pairs:
+            if fill(clause, s=s, o=o) in line:
+                return kind, fill(form, s=s, o=o)
+    return None
 
 
 def _sequence_of(lines: Sequence[str], line: str, note_id: str) -> int:
