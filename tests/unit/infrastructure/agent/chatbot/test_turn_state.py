@@ -44,7 +44,7 @@ from heymoa.infrastructure.tools import default_catalog
 from tests.factories.chat import turn_reads
 from tests.factories.policies import RENDERING
 
-PROMPT = "chat/note"
+PROMPT = "chat/scoped"  # 탐색 agent 가 없는 profile 이라 직결용 지시문입니다
 ANSWERS = "orchestrator"
 
 
