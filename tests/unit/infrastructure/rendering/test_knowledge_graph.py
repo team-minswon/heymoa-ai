@@ -16,7 +16,9 @@ BLOCKED = relation(11, ISSUE, TASK)
 
 def result(outcome: TraversalOutcome = TraversalOutcome.COMPLETE) -> TraversalResult:
     unread = (item(4).reference,) if outcome.is_partial else ()
-    return TraversalResult(4, outcome, (TASK, DECISION, ISSUE), (CAUSED, BLOCKED), unread, 2, 1)
+    return TraversalResult(
+        4, outcome, (TASK, DECISION, ISSUE), (CAUSED, BLOCKED), unread, 2, 1, 1, 1
+    )
 
 
 def _render(value: TraversalResult, limit: int, references: ChatReferences | None = None) -> str:

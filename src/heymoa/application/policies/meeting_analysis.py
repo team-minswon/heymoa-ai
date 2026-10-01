@@ -134,8 +134,11 @@ class AgendaSummaryPolicy(BaseModel):
     max_lead_decisions: int = Field(gt=0)
     """도입에 싣는 결정 수 상한입니다. 나머지는 안건 단락에 남습니다."""
     screen_lead_candidates: bool
-    """결정 종합에 합의 신호(다른 사람이 받았거나 신호 있는 할 일이 뒤따름)가 있는 결정·할 일만 싣습니다.
+    """결정 종합에 할 일 전부와 합의 신호(다른 사람이 받았거나 신호 있는 할 일이 뒤따름)가 있는 결정만 싣습니다.
     실험으로 검증하지 않은 규칙이라 끈 것과 맞대어 잴 수 있게 둡니다."""
+    reconcile_split_conclusions: bool
+    """여러 처리 단위로 나뉜 안건의 조각 결론을 한 호출로 대조해, 같은 대상에 다른 결론이 있으면 뒤의 것만
+    결론으로 남깁니다. 호출이 하나 늘어 품질과 시간을 끈 것과 맞대어 잴 수 있게 둡니다."""
 
 
 class ProjectCandidatePolicy(BaseModel):
@@ -192,6 +195,7 @@ class MeetingAnalysisPolicy(BaseModel):
     agenda_segmentation: MeetingCall
     agenda_reading: MeetingCall
     decision_synthesis: MeetingCall
+    agenda_reconciliation: MeetingCall
     graph: RelationGraphPolicy
     summary_limits: SummaryLimits
     agenda_summary: AgendaSummaryPolicy
@@ -221,7 +225,12 @@ class MeetingAnalysisPolicy(BaseModel):
         같으면 첫 시도가 시간을 다 쓰는 순간 자리도 함께 끝나 재시도 예산이 말뿐입니다.
         """
         regions = (self.relations, self.assignments, self.project_relations, self.evaluation)
-        agendas = (self.agenda_segmentation, self.agenda_reading, self.decision_synthesis)
+        agendas = (
+            self.agenda_segmentation,
+            self.agenda_reading,
+            self.decision_synthesis,
+            self.agenda_reconciliation,
+        )
         if any(
             call.timeout_seconds >= self.run_timeout_seconds for call in (*regions, self.summary)
         ):

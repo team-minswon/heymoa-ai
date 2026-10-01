@@ -139,3 +139,62 @@ def test_설명이_없으면_설명_인용을_제시하지_않습니다(inputs: 
     assert schema is ApprovedOnlySummaryOutput
     assert "DescriptionOutput" not in json.dumps(schema.model_json_schema(), ensure_ascii=False)
     assert _schema_for(replace(inputs.project, description="프로젝트 설명")) is SummaryOutput
+
+
+def _mixed() -> dict[str, Any]:
+    """revision 이 다른 인용 하나가 섞인 출력입니다."""
+    output = summary()
+    output["statements"][0]["sources"].append(
+        {"type": "APPROVED", "number": 2, "revision": 999, "evidence": [1]}
+    )
+    return output
+
+
+async def test_버린_인용_수를_실행_지표에_남깁니다(
+    inputs: ProjectInput, caplog: pytest.LogCaptureFixture
+) -> None:
+    generator, _ = build(Model(_mixed()))
+    with caplog.at_level(logging.INFO):
+        await generator.summarize(inputs.project, Tsid(500))
+    assert "dropped_unknown=1" in caplog.text
+
+
+async def test_근거_없는_항목_인용은_unsupported_로_셉니다(
+    inputs: ProjectInput, caplog: pytest.LogCaptureFixture
+) -> None:
+    """근거 없는 항목 인용은 입력에 없는 번호가 아니라 받쳐 주지 않는 인용입니다."""
+    project = replace(
+        inputs.project,
+        items=(inputs.project.items[0], replace(inputs.project.items[1], evidence=())),
+    )
+    output = summary()
+    output["statements"][0]["sources"].append(
+        {"type": "APPROVED", "number": 2, "revision": 2, "evidence": [1]}
+    )
+    generator, _ = build(Model(output))
+    with caplog.at_level(logging.INFO):
+        await generator.summarize(project, Tsid(500))
+    assert "dropped_unknown=0 dropped_duplicated=0 dropped_overflowed=0 dropped_unsupported=1" in (
+        caplog.text
+    )
+
+
+async def test_버린_인용의_사유를_경고로_남깁니다(
+    inputs: ProjectInput, caplog: pytest.LogCaptureFixture
+) -> None:
+    generator, _ = build(Model(_mixed()))
+    with caplog.at_level(logging.WARNING):
+        await generator.summarize(inputs.project, Tsid(500))
+    assert "dropped=1 reasons=승인항목 revision이 모델 입력과 다릅니다" in caplog.text
+
+
+async def test_인용_버림_경고에는_모델이_쓴_글이_실리지_않습니다(
+    inputs: ProjectInput, caplog: pytest.LogCaptureFixture
+) -> None:
+    output = _mixed()
+    output["statements"][0]["title"] = "비공개 제목"
+    output["statements"][0]["explanation"] = "비공개 원본 본문"
+    generator, _ = build(Model(output))
+    with caplog.at_level(logging.WARNING):
+        await generator.summarize(inputs.project, Tsid(500))
+    assert "비공개" not in caplog.text

@@ -31,6 +31,7 @@ POLICY = AgendaSummaryPolicy(
     synthesize_with_reading=True,
     max_lead_decisions=7,
     screen_lead_candidates=True,
+    reconcile_split_conclusions=True,
 )
 
 

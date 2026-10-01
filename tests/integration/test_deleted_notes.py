@@ -31,6 +31,7 @@ _TABLES = (
     "candidate_index",
     "transcript_embeddings",
     "meeting_analysis_runs",
+    "relation_events",
 )
 
 
@@ -76,6 +77,14 @@ def _seed(url: str, note: str) -> None:
             text(
                 "INSERT INTO transcript_embeddings (note_id, chunk_index, text, start_ms, embedding)"
                 " VALUES (:n, 0, 't', 0, CAST(:v AS vector))"
+            ),
+            params,
+        )
+        conn.execute(
+            text(
+                "INSERT INTO relation_events"
+                " (note_id, seq, type, source_proposal_id, target_proposal_id, kind, actor, payload)"
+                " VALUES (:n, 0, 'ASSERTED', 'P1', 'P2', 'supports', 'AI', '{}')"
             ),
             params,
         )
@@ -146,7 +155,7 @@ async def test_그_노트의_행만_모두_지웁니다(notes: PgDeletedNotes, e
 
     assert _counts(empty, NOTE) == dict.fromkeys(_TABLES, 0)
     assert _counts(empty, OTHER) == dict.fromkeys(_TABLES, 1)
-    assert rows == 6, "cascade 로 지워진 조각은 세지 않습니다"
+    assert rows == 7, "cascade 로 지워진 조각은 세지 않습니다"
 
 
 async def test_두_번_받아도_같습니다(notes: PgDeletedNotes, empty: str) -> None:
@@ -192,7 +201,7 @@ async def test_안전망이_최근_표식_노트의_되살아난_행을_모두_�
 
     swept = await notes.sweep_recent(since=DELETED_AT - timedelta(hours=1))
 
-    assert swept == {parse_tsid(NOTE): 6}
+    assert swept == {parse_tsid(NOTE): 7}
     assert _counts(empty, NOTE) == dict.fromkeys(_TABLES, 0)
     assert _counts(empty, OTHER) == dict.fromkeys(_TABLES, 1)
 

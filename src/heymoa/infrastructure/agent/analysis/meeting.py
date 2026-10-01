@@ -14,6 +14,8 @@ from heymoa.application.dto.meeting_analysis.agenda import (
     AgendaReadingInput,
     DecisionSynthesisDraft,
     DecisionSynthesisInput,
+    ReconciliationDraft,
+    ReconciliationInput,
 )
 from heymoa.application.dto.meeting_analysis.assignment import AssignmentDrafts, AssignmentInput
 from heymoa.application.dto.meeting_analysis.input import MeetingInput, MeetingProposal
@@ -37,7 +39,9 @@ from heymoa.application.policies.meeting_analysis import (
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.infrastructure.agent.analysis.agenda import (
     reading_output,
+    reconciliation_output,
     render_reading,
+    render_reconciliation,
     render_segmentation,
     render_synthesis,
     segmentation_output,
@@ -229,6 +233,19 @@ class LangChainMeetingGenerator:
             "decision_synthesis",
         )
         return synthesis.to_draft()
+
+    async def reconcile_conclusions(
+        self, inputs: ReconciliationInput, run_id: Tsid
+    ) -> ReconciliationDraft:
+        reconciliation = await self._generate(
+            render_reconciliation(inputs),
+            self._policy.agenda_reconciliation,
+            reconciliation_output(sum(len(piece) for piece in inputs.pieces)),
+            AnalysisRegion.SUMMARY,
+            run_id,
+            "agenda_reconciliation",
+        )
+        return reconciliation.to_draft()
 
     async def _generate[T: BaseModel](
         self,
