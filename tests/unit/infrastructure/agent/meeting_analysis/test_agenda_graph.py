@@ -180,6 +180,8 @@ async def summarize(
 
 
 TWO_AGENDAS = (AgendaDraft(1, "일정"), AgendaDraft(4, "예산"))
+NO_LEAD = DecisionSynthesisDraft("회의 제목", ())
+"""도입 결정이 없는 종합입니다. 안건 결론이 도입과 겹쳐 빠지지 않습니다."""
 
 
 async def test_안건_하나가_단락_하나이고_주제는_안건_제목입니다() -> None:
@@ -189,10 +191,46 @@ async def test_안건_하나가_단락_하나이고_주제는_안건_제목입�
 
 
 async def test_처리_단위로_나눈_안건의_해석은_한_단락으로_합칩니다() -> None:
-    summary = await summarize(decisions(14), Agendas())
+    summary = await summarize(decisions(14), Agendas(synthesis=NO_LEAD))
 
     (paragraph,) = summary.result.paragraphs
     assert [s.text for s in paragraph.sentences].count("첫 결정을 정했습니다.") == 2
+
+
+async def test_도입이_말한_명제만_가리키는_안건_결론은_단락에서_뺍니다() -> None:
+    summary = await summarize(decisions(6), Agendas(segments=TWO_AGENDAS))
+
+    first, second = summary.result.paragraphs
+    assert ([s.text for s in first.sentences], [s.text for s in second.sentences]) == (
+        ["설명입니다."],
+        ["설명입니다.", "첫 결정을 정했습니다."],
+    )
+
+
+async def test_도입_문장_둘의_명제를_묶은_안건_결론은_남깁니다() -> None:
+    generator = Agendas(
+        reading=lambda inputs: AgendaReadingDraft(
+            "t", (says("설명입니다.", 1),), (says("둘을 묶어 정했습니다.", 1, 2),), ()
+        ),
+        synthesis=DecisionSynthesisDraft(
+            "회의 제목", (says("첫 결정입니다.", 1), says("둘째 결정입니다.", 2))
+        ),
+    )
+
+    summary = await summarize(decisions(2), generator)
+
+    assert "둘을 묶어 정했습니다." in [s.text for s in summary.result.paragraphs[0].sentences]
+
+
+async def test_결론을_빼면_비는_단락은_결론을_그대로_둡니다() -> None:
+    generator = Agendas(
+        segments=(AgendaDraft(1, "일정"),),
+        reading=lambda inputs: AgendaReadingDraft("t", (), (says("결정입니다.", 1),), ()),
+    )
+
+    summary = await summarize(decisions(1), generator)
+
+    assert [s.text for s in summary.result.paragraphs[0].sentences] == ["결정입니다."]
 
 
 async def test_종합의_근거_명제를_그_명제가_속한_안건_순번으로_옮깁니다() -> None:
@@ -427,7 +465,7 @@ async def test_한_단위의_실패가_다른_단위를_막지_않습니다() ->
 
 
 async def test_해석_결과는_끝난_순서가_아니라_처리_단위_순서입니다() -> None:
-    generator = Agendas(pause=0.03, slow=frozenset({0}))
+    generator = Agendas(pause=0.03, slow=frozenset({0}), synthesis=NO_LEAD)
 
     summary = await summarize(decisions(14), generator)
 

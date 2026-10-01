@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass, replace
 from enum import StrEnum
 
@@ -20,6 +21,9 @@ from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind
+
+_LEADING_LABEL = re.compile(r"\s*\[?([A-Za-z]\d+)\b")
+"""모델이 라벨 뒤에 종류 이름이나 설명을 붙여 써도(`D1(결정): …`) 앞의 라벨만 읽습니다."""
 
 __all__ = [
     "KIND_PREFIXES",
@@ -82,6 +86,8 @@ def resolve_label(inputs: MeetingInput, label: str) -> ProposalReference:
     Raises:
         ValueError: 종류 글자가 없거나 그 표에 없는 번호일 때.
     """
+    if found_label := _LEADING_LABEL.match(label):
+        label = found_label.group(1)
     kind = _KIND_BY_PREFIX.get(label[:1].upper()) if label else None
     if kind is None:
         raise ValueError("명제 라벨은 종류 글자로 시작해야 합니다")

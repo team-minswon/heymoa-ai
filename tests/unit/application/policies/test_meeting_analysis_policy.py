@@ -14,8 +14,8 @@ def test_안건_해석_단위_시간이_한_판_기한보다_길면_거절한다
         MeetingAnalysisPolicy.model_validate(values)
 
 
-def test_고정_루브릭은_기본으로_꺼져_있다() -> None:
-    assert load_policies().meeting_analysis.evaluation.fixed_rubric is False
+def test_고정_루브릭은_기본으로_켜져_있다() -> None:
+    assert load_policies().meeting_analysis.evaluation.fixed_rubric is True
 
 
 def test_루브릭이_평가_축을_하나라도_빠뜨리면_거절한다() -> None:
