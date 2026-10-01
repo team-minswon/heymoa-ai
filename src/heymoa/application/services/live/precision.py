@@ -48,7 +48,7 @@ class PrecisionOutcome:
     error: str | None = None
     """판정 호출이 실패한 사유입니다. 실패하면 결과는 추출 그대로입니다."""
     skipped: str | None = None
-    """판정을 부르지 않은 사유입니다. 건너뛰면 결과는 추출 그대로입니다."""
+    """판정을 마치지 못한 사유입니다. `cancelled` 는 바깥 취소(대개 cycle 모델 마감)이고, 결과는 추출 그대로입니다."""
 
 
 def select_precision_items(

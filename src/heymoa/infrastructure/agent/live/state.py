@@ -6,7 +6,6 @@ from heymoa.infrastructure.agent.live.model_io.candidate_output import ParsedCan
 from heymoa.infrastructure.agent.live.model_io.output import Parsed
 
 __all__ = [
-    "DEADLINE",
     "INPUT",
     "OUTPUT",
     "PRECISION",
@@ -24,7 +23,6 @@ OUTPUT: Final = "output"
 PROMPT_VERSION: Final = "prompt_version"
 RESULT: Final = "result"
 PRECISION: Final = "precision"
-DEADLINE: Final = "deadline"
 
 
 class LiveContextState(TypedDict, total=False):
@@ -38,5 +36,3 @@ class LiveContextState(TypedDict, total=False):
     result: ClassificationResult
     precision: PrecisionOutcome
     """정밀 판정을 불렀을 때만 있습니다. 관측이 판정 수와 실패를 읽습니다."""
-    deadline: float
-    """부른 쪽의 마감(anyio 시계)입니다. 노드는 별도 태스크에서 돌아 부른 쪽 마감을 직접 못 봅니다."""

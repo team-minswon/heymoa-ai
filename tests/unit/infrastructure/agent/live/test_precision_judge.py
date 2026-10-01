@@ -3,7 +3,6 @@
 import asyncio
 from typing import Any, cast
 
-import anyio
 import pytest
 from langchain_core.language_models import BaseChatModel
 from pydantic import ValidationError
@@ -22,7 +21,7 @@ from heymoa.infrastructure.agent.live.precision import ModelPrecisionJudge
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from tests.doubles.ports import SnapshotShortlistIndex
 from tests.factories.policies import LANE
-from tests.unit.application.live.dispatch.data import RUN, _RunKeys
+from tests.unit.application.live.dispatch.data import PAYLOAD, RUN, FakeApplyRequestWriter, _RunKeys
 from tests.unit.application.live.dispatch.fakes import _service
 from tests.unit.infrastructure.agent.live.test_classifier import (
     SPEC,
@@ -70,8 +69,9 @@ def _classifier(
     observer: RecordingModelObserver | None = None,
     spec: PrecisionJudgeSpec = PRECISION,
     creates: tuple[dict[str, Any], ...] = (_create(),),
+    extractor: CapturingModel | None = None,
 ) -> LiveContextClassifier:
-    extractor = CapturingModel(_output(creates=list(creates)))
+    extractor = extractor or CapturingModel(_output(creates=list(creates)))
     return LiveContextClassifier(
         cast(BaseChatModel, extractor),
         SPEC,
@@ -223,36 +223,66 @@ def test_항목이_전부_틀리면_판정_실패입니다() -> None:
 
 # --- 바깥 마감 ------------------------------------------------------------
 
+_OUTER = LANE.model_copy(update={"model_timeout_seconds": 0.5})
+_LONG_JUDGE = PRECISION.model_copy(update={"timeout_seconds": 30})
+
+
+async def _tick(
+    classifier: LiveContextClassifier,
+) -> tuple[AttemptStatus | None, FakeApplyRequestWriter]:
+    writer = FakeApplyRequestWriter(PAYLOAD)
+    report = await _service(
+        classifier=classifier, writer=writer, lane=_OUTER, run_keys=_RunKeys(RUN)
+    ).tick()
+    return report.notes[0].attempt_status, writer
+
 
 @pytest.mark.asyncio
 async def test_바깥_마감이_판정_상한보다_먼저_오면_cycle_은_추출_결과로_처리됩니다() -> None:
-    spec = PRECISION.model_copy(update={"timeout_seconds": 30})
-    lane = LANE.model_copy(update={"model_timeout_seconds": 1.5})
+    status, _ = await _tick(_classifier(SlowModel(), spec=_LONG_JUDGE))
 
-    report = await _service(
-        classifier=_classifier(SlowModel(), spec=spec), lane=lane, run_keys=_RunKeys(RUN)
-    ).tick()
-
-    assert report.notes[0].attempt_status is AttemptStatus.PROCESSED
+    assert status is AttemptStatus.PROCESSED
 
 
 @pytest.mark.asyncio
-async def test_바깥_마감까지_여유가_없으면_판정을_부르지_않습니다() -> None:
-    judge = CapturingModel(_verdicts())
+async def test_바깥_마감에_끊긴_판정은_추출_결과를_적용합니다() -> None:
+    _, writer = await _tick(_classifier(SlowModel(), spec=_LONG_JUDGE))
 
-    with anyio.fail_after(0.5):
-        await _classifier(judge).classify(_snapshot(), run_key="attempt_1")
-
-    assert judge.calls == 0
+    assert len(writer.calls[0][1].changes) == 1
 
 
 @pytest.mark.asyncio
-async def test_마감으로_건너뛴_판정은_사유를_관측에_넘깁니다() -> None:
+async def test_바깥_마감에_끊긴_판정은_사유를_관측에_넘깁니다() -> None:
     observer = PrecisionObserver()
 
-    with anyio.fail_after(0.5):
-        await _classifier(CapturingModel(_verdicts()), observer).classify(
-            _snapshot(), run_key="attempt_1"
-        )
+    await _tick(_classifier(SlowModel(), observer, spec=_LONG_JUDGE))
 
-    assert cast(PrecisionOutcome, observer.judged_calls[0]["outcome"]).skipped == "deadline"
+    assert cast(PrecisionOutcome, observer.judged_calls[0]["outcome"]).skipped == "cancelled"
+
+
+@pytest.mark.asyncio
+async def test_추출_전에_바깥_마감이_오면_cycle_은_실패합니다() -> None:
+    status, _ = await _tick(_classifier(CapturingModel(_verdicts()), extractor=SlowModel()))
+
+    assert status is AttemptStatus.FAILED
+
+
+@pytest.mark.asyncio
+async def test_판정이_마감_안에_끝나면_판정_결과를_적용합니다() -> None:
+    judge = CapturingModel(_verdicts({"item": 1, "verdict": "DROP", "kind": None}))
+
+    _, writer = await _tick(_classifier(judge))
+
+    assert writer.calls[0][1].changes == ()
+
+
+@pytest.mark.asyncio
+async def test_결과는_추출_뒤_판정_순서로_나옵니다() -> None:
+    judge = CapturingModel(_verdicts({"item": 1, "verdict": "DROP", "kind": None}))
+
+    results = [
+        result
+        async for result in _classifier(judge).stream_results(_snapshot(), run_key="attempt_1")
+    ]
+
+    assert [len(result.changes) for result in results] == [1, 0]

@@ -4,7 +4,6 @@
 스키마가 정책 상한으로만 정해져 프롬프트 접두사가 매 cycle 캐시됩니다.
 """
 
-import math
 from collections.abc import Callable, Sequence
 from typing import Any
 
@@ -30,7 +29,6 @@ from heymoa.infrastructure.agent.live.model_io.precision_output import (
     parse_precision_output,
 )
 from heymoa.infrastructure.agent.live.state import (
-    DEADLINE,
     PRECISION,
     RESULT,
     RUN_KEY,
@@ -41,9 +39,6 @@ from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.policies.live import configured_model_version
 
 __all__ = ["ModelCallbacks", "ModelPrecisionJudge", "build_precision_node"]
-
-_DEADLINE_MARGIN_SECONDS = 1.0
-"""판정을 끊은 뒤 그래프가 추출 결과를 돌려줄 몫입니다. 이보다 덜 남으면 판정을 부르지 않습니다."""
 
 type ModelCallbacks = Callable[[str, str, str], list[BaseCallbackHandler]]
 """(run_key, call, model_version) 입니다. `call` 은 `context`(추출)·`precision`(정밀 판정)입니다."""
@@ -78,8 +73,7 @@ def build_precision_node(judge: ModelPrecisionJudge, model_callbacks: ModelCallb
     """새 결정·할 일·현안을 한 호출로 판정합니다. **실패해도 cycle 은 추출 결과로 섭니다.**
 
     최악이 판정 없는 지금 동작이어야 해서, 판정 호출의 어떤 실패도 이 노드 밖으로 내지 않습니다.
-    취소는 실패가 아니라 그대로 올라갑니다. 그래서 판정 상한을 부른 쪽 마감보다 앞에 둡니다 —
-    바깥 마감이 먼저 오면 추출 결과까지 잃습니다.
+    취소는 실패가 아니라 그대로 올라갑니다. 바깥 마감에 끊기면 부른 쪽이 이미 받은 추출 결과로 섭니다.
     """
 
     async def node(state: LiveContextState, config: RunnableConfig) -> LiveContextState:
@@ -87,12 +81,6 @@ def build_precision_node(judge: ModelPrecisionJudge, model_callbacks: ModelCallb
         items = select_precision_items(result, judge.spec)
         if not items:
             return {}
-        budget = min(
-            judge.spec.timeout_seconds,
-            state.get(DEADLINE, math.inf) - anyio.current_time() - _DEADLINE_MARGIN_SECONDS,
-        )
-        if budget <= 0:
-            return {PRECISION: PrecisionOutcome(result, skipped="deadline")}
         run_key = state[RUN_KEY]
         trace = merge_configs(
             config,
@@ -104,7 +92,7 @@ def build_precision_node(judge: ModelPrecisionJudge, model_callbacks: ModelCallb
             },
         )
         try:
-            with anyio.fail_after(budget):
+            with anyio.fail_after(judge.spec.timeout_seconds):
                 judged = await judge.judge_items(state[SNAPSHOT], items, trace)
         except Exception as error:  # noqa: BLE001 — 판정 실패는 추출 결과로 받습니다
             return {PRECISION: PrecisionOutcome(result, error=type(error).__name__)}
