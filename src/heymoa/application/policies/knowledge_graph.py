@@ -1,5 +1,6 @@
 from pydantic import BaseModel, ConfigDict, Field
 
+from heymoa.application.dto.knowledge_graph import MAX_FRONTIER
 from heymoa.application.dto.project_knowledge import MAX_PAGE_SIZE
 
 __all__ = ["KnowledgeGraphPolicy"]
@@ -27,6 +28,11 @@ class KnowledgeGraphPolicy(BaseModel):
     page_limit: int = Field(gt=0, le=MAX_PAGE_SIZE)
     """한 홉 읽기 하나에 서버에 시키는 관계 상한(`limit`)입니다. 넘치면 서버가 잘라 알리고 코어가
     frontier 를 갈라 다시 읽습니다. 계약 상한을 넘게 적으면 기동이 막힙니다."""
+
+    max_frontier: int = Field(gt=0, le=MAX_FRONTIER)
+    """한 읽기에 싣는 frontier 항목 수 상한입니다. 한 단계 frontier 를 이 크기 이하의 조각으로
+    나눠 읽습니다. 서버 설정 상한을 넘게 적으면 기동이 막힙니다 — 넘기면 넓은 단계마다 서버가
+    400 으로 거절합니다."""
 
     max_evidence_characters: int = Field(gt=0)
     """선택한 경로의 근거 본문을 문맥에 실을 때의 문자 상한입니다."""

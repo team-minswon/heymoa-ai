@@ -89,7 +89,7 @@ class _NoRelations:
 
     async def traverse(self, reader: KnowledgeReader, request: GraphTraversal) -> TraversalResult:
         return TraversalResult(
-            request.approval_version, TraversalOutcome.NO_RELATIONS, (), (), (), 1, 1
+            request.approval_version, TraversalOutcome.NO_RELATIONS, (), (), (), 1, 1, 1, 1
         )
 
 

@@ -48,6 +48,7 @@ def policy(**overrides: int | float) -> KnowledgeGraphPolicy:
         "max_relations": 100,
         "max_reads": 20,
         "page_limit": 50,
+        "max_frontier": 20,
         "max_evidence_characters": 8000,
         "timeout_seconds": 10.0,
     }
@@ -62,11 +63,15 @@ class FakeKnowledgeGraph:
     queries: list[FrontierRead] = field(default_factory=list)
     version_after_reads: int | None = None
     """이만큼 읽은 뒤 승인 버전이 바뀝니다. 페이지 사이의 승인 버전 변경 사례입니다."""
+    max_frontier: int | None = None
+    """서버 설정의 frontier 상한입니다. 넘으면 서버처럼 400 `BAD_REQUEST` 로 거절합니다."""
 
     async def expand_frontier(
         self, reader: KnowledgeReader, query: FrontierRead
     ) -> FrontierExpansion:
         self.queries.append(query)
+        if self.max_frontier is not None and len(query.frontier) > self.max_frontier:
+            raise KnowledgeReadError(KnowledgeReadFailure.INVALID_REQUEST)
         if query.project_id != PROJECT:
             raise KnowledgeReadError(KnowledgeReadFailure.ACCESS_DENIED)
         known = {entry.reference for entry in self.items}
