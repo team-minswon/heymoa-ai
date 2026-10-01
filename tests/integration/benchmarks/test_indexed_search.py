@@ -11,13 +11,19 @@ from typing import Any
 import pytest
 from sqlalchemy import create_engine, inspect, text
 
+from benchmarks.budget.meter import Meter
+from benchmarks.cassette.store import FileCassette, Mode
 from benchmarks.chat.cases import ChatCase, build_case
 from benchmarks.chat.runtime.indexed_search import CaseIndex, open_case_index
+from benchmarks.commands.index import IndexReport, fill_index
 from benchmarks.experiment.runner import Outcome, run_experiment
 from heymoa.domain.value_objects.search import NoteScope
+from heymoa.infrastructure.config.settings import LlmSettings
+from heymoa.infrastructure.persistence.search import DIMENSIONS
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import FakeEmbeddings
 from tests.unit.benchmarks.experiment.execution import scenario
+from tests.unit.benchmarks.gateway import EmbeddingGateway
 
 _PAYMENT = "0NOTE0000001"
 _LUNCH = "0NOTE0000002"
@@ -108,3 +114,27 @@ def test_실물_색인으로_돈_실험은_조건마다_색인_지문을_남긴�
 
 def test_색인에서_터진_케이스도_한_줄로_남는다(indexed_run: Outcome) -> None:
     assert indexed_run.record.failed == 1
+
+
+async def _fill(
+    empty_db: str, cassette: FileCassette, mode: Mode, gateway: EmbeddingGateway
+) -> IndexReport:
+    return await fill_index(
+        [_case()],
+        mode=mode,
+        cassette=cassette,
+        meter=Meter("index", 0, budget=None),
+        database_url=empty_db,
+        line_interval_ms=1000,
+        llm=LlmSettings(_env_file=None, GATEWAY_BASE_URL="http://gateway.benchmark/v1"),
+        gateway=lambda: gateway,
+    )
+
+
+async def test_DB_를_지워도_재생으로_과금_없이_다시_채운다(empty_db: str, tmp_path: Path) -> None:
+    cassette = FileCassette(tmp_path)
+    await _fill(empty_db, cassette, Mode.RECORD, EmbeddingGateway(DIMENSIONS))
+    _truncate(empty_db)
+    gateway = EmbeddingGateway(DIMENSIONS)
+    report = await _fill(empty_db, cassette, Mode.REPLAY, gateway)
+    assert (report.failures, gateway.calls) == ([], 0)
