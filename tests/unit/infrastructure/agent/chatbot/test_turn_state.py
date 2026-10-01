@@ -10,7 +10,7 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-from langchain_core.messages import AIMessage, AIMessageChunk, AnyMessage, HumanMessage
+from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
 from langgraph.errors import GraphRecursionError
 from langgraph.runtime import Runtime
 
@@ -310,8 +310,7 @@ class _ContinuedGraph(_ResumedGraph):
         self._resumed = True
 
         async def items() -> AsyncIterator[Any]:
-            chunk = AIMessageChunk(content="만들었습니다.")
-            yield (), "messages", (chunk, {"langgraph_node": ANSWERS})
+            yield (), "updates", {ANSWERS: {MESSAGES: [AIMessage("만들었습니다.")]}}
 
         return items()
 
@@ -337,6 +336,31 @@ async def test_재개_조각의_토큰은_앞_조각이_흘린_답과_줄을_바
     found = [event async for event in session.stream(resume=ApprovalDecision.APPROVED)]
 
     assert [each.delta for each in found if isinstance(each, TextDelta)] == ["\n만들었습니다."]
+
+
+class _Planning:
+    async def ainvoke(self, messages: Any, config: Any = None) -> Any:
+        return AIMessage(
+            "회의록을 찾아보겠습니다.",
+            tool_calls=[{"name": "meeting_summary", "id": "c1", "args": {}}],
+        )
+
+
+async def test_도구를_부르는_응답의_글은_턴_본문에_안_싣는다() -> None:
+    """계획 문장은 단계 줄로만 보입니다. 본문에 실으면 저장된 답이 두 덩어리가 됩니다."""
+    profile = _profile()
+    node = build_model_node(
+        profile,
+        _Planning(),  # type: ignore[arg-type]
+        StaticPrompts({PROMPT: "지시"}),
+        Binding(profile, []),
+        _Reading(),
+        profile.limits.history,
+    )
+
+    result = await node({MESSAGES: [HumanMessage("질문")]}, Runtime(context=_context()))
+
+    assert result[TURN_CONTENT] == ""
 
 
 def test_생각_문장은_첫_답_시각으로_세지_않는다() -> None:

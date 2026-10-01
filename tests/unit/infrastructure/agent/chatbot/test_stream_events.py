@@ -271,12 +271,14 @@ def test_핸드오프는_도구로_안_보인다() -> None:
     assert found == []
 
 
-def test_답을_쓰는_노드의_텍스트는_바로_흘린다() -> None:
+def test_답_노드의_조각은_노드가_끝날_때까지_흘리지_않는다() -> None:
+    """도구를 같이 부를지는 응답이 끝나야 압니다. 조각을 먼저 흘리면 계획 문장이 답에 섞입니다."""
     from langchain_core.messages import AIMessageChunk
 
-    found = list(
-        _events().from_messages(ROOT, (AIMessageChunk(content="답"), {"langgraph_node": ANSWERS}))
-    )
+    events = _events()
+    events.from_messages(ROOT, (AIMessageChunk(content="처음 답"), {"langgraph_node": ANSWERS}))
+
+    found = list(events.from_updates(ROOT, {ANSWERS: {MESSAGES: [AIMessage(content="답")]}}))
 
     assert found == [TextDelta("답")]
 
@@ -290,11 +292,7 @@ def test_계획_문장은_호출이_확정될_때_생각으로_흘린다() -> No
     from langchain_core.messages import AIMessageChunk
 
     events = _events()
-    list(
-        events.from_messages(
-            ROOT, (AIMessageChunk(content="찾아볼게요"), {"langgraph_node": NARRATES})
-        )
-    )
+    events.from_messages(ROOT, (AIMessageChunk(content="찾아볼게요"), {"langgraph_node": NARRATES}))
     message = AIMessage(
         content="", tool_calls=[{"name": "linear_list_teams", "id": "c1", "args": {}}]
     )
@@ -310,7 +308,7 @@ def test_계획_문장이_정책_상한을_넘으면_코드가_자른다() -> No
 
     events = _events()
     long = "가" * (RENDERING.narration_chars + 20)
-    list(events.from_messages(ROOT, (AIMessageChunk(content=long), {"langgraph_node": NARRATES})))
+    events.from_messages(ROOT, (AIMessageChunk(content=long), {"langgraph_node": NARRATES}))
     message = AIMessage(
         content="", tool_calls=[{"name": "linear_list_teams", "id": "c1", "args": {}}]
     )
@@ -320,22 +318,11 @@ def test_계획_문장이_정책_상한을_넘으면_코드가_자른다() -> No
     assert found[0] == ThinkingDelta("가" * RENDERING.narration_chars + "…")
 
 
-def test_완성된_메시지는_다시_안_흘린다() -> None:
-    """노드가 반환한 메시지도 이 스트림으로 옵니다. 같이 흘리면 답이 두 벌 나갑니다."""
-    found = list(
-        _events().from_messages(ROOT, (AIMessage(content="답"), {"langgraph_node": ANSWERS}))
-    )
-
-    assert found == []
-
-
 def test_블록_목록에서도_텍스트를_흘린다() -> None:
     """`content`가 블록으로 오면 텍스트 블록만 흘립니다."""
-    from langchain_core.messages import AIMessageChunk
+    message = AIMessage(content=[{"type": "text", "text": "답"}])
 
-    chunk = AIMessageChunk(content=[{"type": "text", "text": "답"}])
-
-    found = list(_events().from_messages(ROOT, (chunk, {"langgraph_node": ANSWERS})))
+    found = list(_events().from_updates(ROOT, {ANSWERS: {MESSAGES: [message]}}))
 
     assert found == [TextDelta("답")]
 
@@ -425,11 +412,9 @@ def _answer_deltas(events: GraphEvents, pieces: list[str]) -> str:
     """답 노드가 조각을 흘리고 끝낸 것으로 칩니다. 나간 `TextDelta` 를 잇습니다."""
     from langchain_core.messages import AIMessageChunk
 
-    found: list[TurnEvent] = []
     for piece in pieces:
-        found += events.from_messages(
-            ROOT, (AIMessageChunk(content=piece), {"langgraph_node": ANSWERS})
-        )
+        events.from_messages(ROOT, (AIMessageChunk(content=piece), {"langgraph_node": ANSWERS}))
+    found: list[TurnEvent] = []
     done = AIMessage(content="".join(pieces))
     found += events.from_updates(ROOT, {ANSWERS: {MESSAGES: [done]}})
     return "".join(each.delta for each in found if isinstance(each, TextDelta))
@@ -466,35 +451,9 @@ def test_쓰기_카드_요약의_상한은_태그를_뺀_본문으로_센다() -
     assert event.summary == "가" * SUMMARY_CHARS
 
 
-def _holding_events() -> GraphEvents:
-    """고쳐 쓰기를 켠 조립입니다. 답 노드의 글을 끝날 때까지 모아 둡니다."""
-    return GraphEvents(
-        default_catalog(RENDERING),
-        lambda name: False,
-        RENDERING.narration_chars,
-        ChatReferences(),
-        answers=frozenset(),
-        narrates=frozenset({NARRATES}),
-        holds=frozenset({ANSWERS}),
-    )
-
-
-def test_모아_두는_답은_조각을_흘리지_않는다() -> None:
-    """조각은 고치기 전 답의 것입니다. 흘리면 고친 답과 이어 붙어 두 벌이 나갑니다."""
-    from langchain_core.messages import AIMessageChunk
-
-    found = list(
-        _holding_events().from_messages(
-            ROOT, (AIMessageChunk(content="처음 답"), {"langgraph_node": ANSWERS})
-        )
-    )
-
-    assert found == []
-
-
-def test_모아_두는_답은_노드가_끝낸_답을_표식_걷고_흘린다() -> None:
+def test_답_노드는_고쳐_쓴_답을_표식_걷고_흘린다() -> None:
     """노드가 고쳐 썼으면 상태에 남는 것은 고친 답입니다. 그것이 저장될 답과 같은 글입니다."""
-    events = _holding_events()
+    events = _events()
     events.from_messages(ROOT, (AIMessage(content="처음 답 [N99]"), {"langgraph_node": ANSWERS}))
     done = AIMessage(content="고친 답입니다 [N1].")
 
@@ -530,10 +489,13 @@ def test_재개한_답도_앞_조각의_끝을_보고_잇는다() -> None:
     assert _answer_deltas(events, ["만들었습니다."]) == "\n만들었습니다."
 
 
-def test_모아_두는_답도_왕복_사이를_줄로_잇는다() -> None:
-    events = _holding_events()
-    list(events.from_updates(ROOT, {ANSWERS: {MESSAGES: [AIMessage(content="찾겠습니다.")]}}))
+def test_도구를_부르는_답_노드의_글은_답이_아니라_단계_줄로_흘린다() -> None:
+    """도구 앞 계획 문장이 답 본문에 섞이면 답이 두 덩어리로 읽힙니다. 도구 없는 마지막 응답만 답입니다."""
+    message = AIMessage(
+        content="출시일을 찾아보겠습니다.",
+        tool_calls=[{"name": "linear_list_teams", "id": "c1", "args": {}}],
+    )
 
-    found = list(events.from_updates(ROOT, {ANSWERS: {MESSAGES: [AIMessage(content="둘입니다.")]}}))
+    found = list(_events().from_updates(ROOT, {ANSWERS: {MESSAGES: [message]}}))
 
-    assert found == [TextDelta("\n둘입니다.")]
+    assert found[0] == ThinkingDelta("출시일을 찾아보겠습니다.")

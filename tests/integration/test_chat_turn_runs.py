@@ -77,16 +77,12 @@ async def _names(app: FastAPI, turn_id: str) -> list[str]:
     return [frame["event"] for frame in await turn_frames(app, turn_id)]
 
 
-async def _first_delta(app: FastAPI, turn_id: str, *, wait_seconds: float = 5.0) -> None:
-    """첫 델타가 스트림에 설 때까지 기다립니다.
-
-    턴 준비(체크포인터·서버 왕복)가 `TICK` 보다 길면 sleep 은 첫 토큰 전에 취소 키를 세우고,
-    그러면 "그 뒤로 안 쓴다" 가 아니라 "아무것도 안 썼다" 를 보게 됩니다.
-    """
+async def _started(app: FastAPI, turn_id: str, *, wait_seconds: float = 5.0) -> None:
+    """턴이 첫 프레임을 쓸 때까지 기다립니다. 답은 모델이 끝낼 때 한 번에 서므로 그 전에 끊을 자리입니다."""
     deadline = time.monotonic() + wait_seconds
-    while not any(frame.get("delta") for frame in await written_frames(app, turn_id)):
+    while not await written_frames(app, turn_id):
         if time.monotonic() > deadline:
-            raise AssertionError("첫 델타가 안 왔습니다")
+            raise AssertionError("첫 프레임이 안 왔습니다")
         await asyncio.sleep(0.02)
 
 
@@ -106,13 +102,13 @@ async def test_202가_턴이_끝나기_전에_돌아온다(
     assert names[0] == "message_start" and names[-1] == "message_end"
 
 
-async def test_토큰이_뭉치지_않고_스트림에_흘러온다(
+async def test_프레임이_뭉치지_않고_스트림에_흘러온다(
     checkpoint_db: str, valkey_url: str, timed_model: Build
 ) -> None:
-    """모델이 세 청크를 `TICK` 간격으로 흘리면 엔트리 id 의 시각도 그만큼 벌어져야 합니다.
+    """시작 프레임은 모델 전에, 답은 모델이 끝낸 뒤에 서야 합니다. 엔트리 id 의 시각도 그만큼 벌어집니다.
 
-    어딘가에서 모았다가 한꺼번에 쓰면 셋이 같은 밀리초에 찍힙니다. 간격의 **하한**으로
-    판정합니다 — 느린 기계는 간격을 늘릴 뿐입니다.
+    어딘가에서 모았다가 한꺼번에 쓰면 둘이 같은 밀리초에 찍힙니다. 간격의 **하한**으로
+    판정합니다 — 느린 기계는 간격을 늘릴 뿐입니다. 답은 도구를 부를지 확정된 뒤 한 번에 섭니다.
     """
     app = _app(
         checkpoint_db,
@@ -125,10 +121,9 @@ async def test_토큰이_뭉치지_않고_스트림에_흘러온다(
         await _post(app, turn_id)
         frames = await turn_frames(app, turn_id)
 
-    tokens = [f for f in frames if f["event"] == "token" and f.get("delta")]
-    assert len(tokens) >= 2, f"토큰이 하나로 합쳐졌습니다: {[f['event'] for f in frames]}"
-    spread_ms = entry_ms(tokens[-1]["id"]) - entry_ms(tokens[0]["id"])
-    assert spread_ms >= TICK * 1000, f"토큰이 뭉쳐서 쓰였습니다 (간격 {spread_ms}ms)"
+    token = next(f for f in frames if f["event"] == "token" and f.get("delta"))
+    spread_ms = entry_ms(token["id"]) - entry_ms(frames[0]["id"])
+    assert spread_ms >= 2 * TICK * 1000, f"프레임이 뭉쳐서 쓰였습니다 (간격 {spread_ms}ms)"
 
 
 async def test_모델이_터져도_error_프레임으로_닫는다(
@@ -164,14 +159,14 @@ async def test_취소_키를_보면_그_뒤로_아무것도_안_쓴다(
 
     async with app.router.lifespan_context(app):
         await _post(app, turn_id)
-        await _first_delta(app, turn_id)
+        await _started(app, turn_id)
         await cancel_turn(app, turn_id)
         await getattr(app.state, STATE_KEY).turns.drain()
         frames = await written_frames(app, turn_id)
 
     names = [frame["event"] for frame in frames]
     assert "message_end" not in names, names
-    assert "".join(f.get("delta", "") for f in frames) == "첫"
+    assert "".join(f.get("delta", "") for f in frames) == ""
 
 
 async def test_취소된_턴이_락을_풀어_다음_턴이_돈다(
@@ -201,7 +196,7 @@ async def test_중지된_턴_뒤의_다음_턴은_사용자_말을_잇고_끊긴
 
     async with app.router.lifespan_context(app):
         await _post(app, cancelled)
-        await _first_delta(app, cancelled)
+        await _started(app, cancelled)
         await cancel_turn(app, cancelled)
         await _until_idle(app)
         await _post(app, following, message="이어서 물어봅니다")
@@ -221,7 +216,8 @@ async def test_모델이_답하는_동안_DB_연결을_쥐지_않는다(
 
     async with app.router.lifespan_context(app):
         await _post(app, turn_id)
-        await _first_delta(app, turn_id)
+        await _started(app, turn_id)
+        await asyncio.sleep(TICK)  # 모델이 둘째 청크를 기다리는 중입니다
         busy = _busy_connections(checkpoint_db)
         await _names(app, turn_id)
 

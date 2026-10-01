@@ -90,6 +90,7 @@ class _FakeGraph:
                     "messages",
                     (AIMessageChunk(content=content), {"langgraph_node": ANSWERS}),
                 )
+                yield ((), "updates", {ANSWERS: {MESSAGES: [AIMessage(content)]}})
             for index, (name, args) in enumerate(calls):
                 asked = AIMessage("", tool_calls=[{"name": name, "args": args, "id": f"c{index}"}])
                 yield ((), "updates", {ANSWERS: {MESSAGES: [asked]}})
@@ -145,7 +146,7 @@ async def test_모드_목록을_그대로_넘긴다() -> None:
 
 
 async def test_모드마다_다른_번역기가_붙는다() -> None:
-    """`messages` 모드로 온 조각이 `TextDelta`가 됩니다."""
+    """답은 `updates` 모드로 온 완성 응답이 `TextDelta`가 됩니다. `messages` 조각은 흘리지 않습니다."""
     found = await _run(_FakeGraph())
 
     assert TextDelta("답") in found

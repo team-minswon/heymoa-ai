@@ -1,7 +1,7 @@
 """LangGraph 스트림을 우리 사건으로 옮깁니다.
 
 노드 이름은 조립하는 쪽이 역할별로 넘깁니다. 도구 카드의 문구는 `tool_cards.py` 가 갖습니다.
-답의 인용 표식(`[N3]`)은 여기서 걷습니다. 세션마다 새로 만들어서 붙잡아 둔 꼬리가 턴을 건너지 않습니다.
+답의 인용 표식(`[N3]`)은 여기서 걷습니다.
 """
 
 from collections.abc import Callable, Iterator, Mapping
@@ -12,7 +12,7 @@ from langgraph.types import StreamMode
 
 from heymoa.application.dto.turn_events import TextDelta, ThinkingDelta, TurnEvent
 from heymoa.application.services.chat_references import ChatReferences
-from heymoa.infrastructure.agent.chatbot.citation_marks import MarkStripper, strip_marks
+from heymoa.infrastructure.agent.chatbot.citation_marks import strip_marks
 from heymoa.infrastructure.agent.chatbot.state import MESSAGES, PLAN, PROVIDER_MESSAGES
 from heymoa.infrastructure.agent.chatbot.stream.tool_cards import ToolCards
 from heymoa.infrastructure.agent.chatbot.visible_text import round_break, to_visible_text
@@ -36,22 +36,19 @@ class GraphEvents:
         *,
         answers: frozenset[str],
         narrates: frozenset[str] = frozenset(),
-        holds: frozenset[str] = frozenset(),
     ) -> None:
         """Args:
-        answers: 텍스트를 바로 흘리는 노드. 최종 답을 쓰는 자리입니다.
+        answers: 최종 답을 쓰는 노드. 노드가 끝낼 때 한 번에 흘립니다 — 도구를 같이 부른 응답의 글은
+            답이 아니라 계획 문장이라, 호출 여부가 확정되기 전에는 어느 쪽으로 흘릴지 모릅니다.
+            노드 안에서 답을 고쳐 쓰기도 해서 조각을 흘리면 고치기 전 답이 나갑니다.
         narrates: 도구를 부르기 전 계획을 쓰는 노드. 모아 두고 호출이 확정될 때 흘립니다.
-        holds: 답을 쓰지만 노드가 끝낼 때 한 번에 흘리는 노드. 노드 안에서 답을 고쳐 쓰는 자리라
-            조각을 흘리면 고치기 전 답이 나갑니다.
         """
         self._answers = answers
         self._narrates = narrates
-        self._holds = holds
         self._narration_chars = narration_chars
         self._skips = skips
         self._cards = ToolCards(catalog, skips, references)
         self._narrated: dict[tuple[str, ...], list[str]] = {}
-        self._marks = MarkStripper()
         self._answered = ""
         """이 턴에 흘린 답의 마지막 글자입니다. 다음 왕복의 답 앞에 줄을 넣을지 봅니다."""
         self._round_open = True
@@ -72,11 +69,12 @@ class GraphEvents:
     ) -> Iterator[TurnEvent]:
         """어느 스트림에서 온 것인지로 번역기를 고릅니다. 부르는 쪽은 모드를 모릅니다."""
         if mode == MODES[0]:
-            yield from self.from_messages(namespace, item)
+            self.from_messages(namespace, item)
         else:
             yield from self.from_updates(namespace, item)
 
-    def from_messages(self, namespace: tuple[str, ...], item: Any) -> Iterator[TurnEvent]:
+    def from_messages(self, namespace: tuple[str, ...], item: Any) -> None:
+        """조각은 흘리지 않고 계획 문장만 모읍니다. 답은 노드가 끝낼 때 `from_updates` 가 흘립니다."""
         if not isinstance(item, tuple) or len(item) != 2:
             return
         chunk, metadata = item
@@ -86,10 +84,7 @@ class GraphEvents:
         text = to_visible_text(chunk.content)
         if not text:
             return
-        node = str(metadata.get("langgraph_node", ""))
-        if node in self._answers:
-            yield from self._answer_delta(self._marks.feed(text))
-        elif node in self._narrates:
+        if str(metadata.get("langgraph_node", "")) in self._narrates:
             self._narrated.setdefault(namespace, []).append(text)
 
     def from_updates(self, namespace: tuple[str, ...], item: Any) -> Iterator[TurnEvent]:
@@ -106,16 +101,11 @@ class GraphEvents:
         yield from self._todo_progress(payload.get(PLAN))
         messages = payload.get(MESSAGES) or payload.get(PROVIDER_MESSAGES) or []
         for message in messages:
-            if isinstance(message, AIMessage) and node in self._holds:
-                yield from self._answer_delta(strip_marks(to_visible_text(message.content)))
-                self._round_open = True
+            if isinstance(message, AIMessage) and node in self._answers:
+                yield from self._settle_answer(message)
                 yield from self._cards.started_events(message)
-            elif isinstance(message, AIMessage) and node in self._narrates | self._answers:
-                # 답 하나가 끝났습니다. 표식이 되지 못한 꼬리를 도구 카드보다 먼저 흘립니다.
-                if node in self._answers:
-                    yield from self._answer_delta(self._marks.flush())
-                    self._round_open = True
-                yield from self._flush_narration(node, namespace, message)
+            elif isinstance(message, AIMessage) and node in self._narrates:
+                yield from self._flush_narration(namespace, message)
                 yield from self._cards.started_events(message)
             elif isinstance(message, ToolMessage):
                 event = self._cards.finished_event(message)
@@ -132,6 +122,20 @@ class GraphEvents:
             self._settled.add(key)
             yield ThinkingDelta(todo_line(at, todo))
 
+    def _settle_answer(self, message: AIMessage) -> Iterator[TurnEvent]:
+        """답 노드의 응답 하나를 흘립니다. 도구를 같이 불렀으면 그 글은 계획 문장이라 단계 줄로 흘립니다.
+
+        핸드오프처럼 단계 줄로 서지 않는 호출이어도 흘립니다. 탐색 agent 의 보고 앞 문장과 달리
+        오케스트레이터의 계획 문장은 사용자에게 하는 말입니다.
+        """
+        text = strip_marks(to_visible_text(message.content))
+        if message.tool_calls:
+            if text.strip():
+                yield ThinkingDelta(_clip(text.strip(), self._narration_chars))
+            return
+        yield from self._answer_delta(text)
+        self._round_open = True
+
     def _answer_delta(self, text: str) -> Iterator[TurnEvent]:
         """답 조각을 흘립니다. 왕복의 첫 조각이면 앞 왕복의 답과 맞닿는 자리에 줄을 넣습니다."""
         if not text:
@@ -143,7 +147,7 @@ class GraphEvents:
         yield TextDelta(text)
 
     def _flush_narration(
-        self, node: str, namespace: tuple[str, ...], message: AIMessage
+        self, namespace: tuple[str, ...], message: AIMessage
     ) -> Iterator[TurnEvent]:
         """모아 둔 계획 문장을 도구 호출이 확정될 때 `ThinkingDelta` 로 흘립니다.
 
@@ -151,7 +155,7 @@ class GraphEvents:
         `message.tool_calls` 조건입니다. 화면에 단계 줄로 서는 호출이 없으면(탐색 agent 의 보고) 그 앞
         문장은 내부 답이라 버립니다.
         """
-        if node not in self._narrates or not message.tool_calls:
+        if not message.tool_calls:
             return
         buffered = "".join(self._narrated.pop(namespace, []))
         if all(self._skips(str(call["name"])) for call in message.tool_calls):
