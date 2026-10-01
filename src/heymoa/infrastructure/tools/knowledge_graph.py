@@ -4,10 +4,10 @@
 걸음마다 상위 이웃만 실어 결과가 프로젝트 크기만큼 커지지 않게 합니다.
 """
 
-import asyncio
 import logging
 from typing import Literal
 
+import anyio
 from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 
@@ -30,6 +30,7 @@ from heymoa.application.interfaces.project_knowledge_index import (
 from heymoa.application.policies.chat import RenderingLimits
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.knowledge_graph import rank_neighbors
+from heymoa.application.services.task_groups import unwrap_error
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection
 from heymoa.infrastructure.external.http import FailureError
 from heymoa.infrastructure.rendering.knowledge_graph import render_hop
@@ -162,12 +163,18 @@ async def _traverse(
     except KnowledgeReadError as error:
         if error.code is not KnowledgeReadFailure.CONFLICT:
             raise
-    current = await asyncio.gather(
-        *(
-            _current_item(knowledge, context, reader, request.project_id, each)
-            for each in request.start
-        )
-    )
+    current: list[KnowledgeItem | None] = [None] * len(request.start)
+
+    async def read_current(at: int, reference: ApprovedReference) -> None:
+        current[at] = await _current_item(knowledge, context, reader, request.project_id, reference)
+
+    # 하나가 실패하면 나머지 조회도 거둡니다. 남기면 도구가 끝난 뒤에도 읽기 자리를 쥡니다.
+    try:
+        async with anyio.create_task_group() as group:
+            for at, each in enumerate(request.start):
+                group.start_soon(read_current, at, each)
+    except BaseExceptionGroup as grouped:
+        raise unwrap_error(grouped) from None
     found = [each for each in current if each is not None]
     if not found:
         raise _GoneError
@@ -194,14 +201,16 @@ async def _current_item(
     project: Tsid,
     reference: ApprovedReference,
 ) -> KnowledgeItem | None:
-    """출발 항목의 현재 승인 버전입니다. 그 버전에서 사라졌으면 없다고 돌려줍니다."""
+    """출발 항목의 현재 승인 버전입니다. 그 버전에서 사라졌거나 끝났으면 없다고 돌려줍니다."""
     query = KnowledgeItemRead(project, reference.id, None, None, None)
     try:
-        return await context.read(knowledge.read_item(reader, query))
+        item = await context.read(knowledge.read_item(reader, query))
     except KnowledgeReadError as error:
         if error.code is KnowledgeReadFailure.NOT_FOUND:
             return None
         raise
+    # 지금 버전에서 끝난 항목은 404 가 아니라 current=false 로 옵니다. 사라진 것과 같게 다룹니다.
+    return item if item.item.current else None
 
 
 async def _measure(

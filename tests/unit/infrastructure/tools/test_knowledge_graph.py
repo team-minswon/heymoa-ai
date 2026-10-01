@@ -101,14 +101,21 @@ def _runtime(known: tuple[ApprovedItem, ...] = (START,)) -> ToolRuntime[AgentCon
 class _Knowledge:
     """현재 승인 버전의 항목을 돌려주는 읽기 대역입니다. 없는 항목은 서버처럼 `NOT_FOUND` 입니다."""
 
-    def __init__(self, graph: FakeKnowledgeGraph, gone: frozenset[Tsid] = frozenset()) -> None:
+    def __init__(
+        self,
+        graph: FakeKnowledgeGraph,
+        gone: frozenset[Tsid] = frozenset(),
+        ended: frozenset[Tsid] = frozenset(),
+    ) -> None:
         self._graph = graph
         self._gone = gone
+        self._ended = ended
 
     async def read_item(self, reader: KnowledgeReader, query: KnowledgeItemRead) -> KnowledgeItem:
         for each in self._graph.items:
             if each.reference.id == query.item_id and each.reference.id not in self._gone:
-                return KnowledgeItem(self._graph.approval_version, each, None, None)
+                item = replace(each, current=False) if each.reference.id in self._ended else each
+                return KnowledgeItem(self._graph.approval_version, item, None, None)
         raise KnowledgeReadError(KnowledgeReadFailure.NOT_FOUND)
 
 
@@ -205,5 +212,16 @@ async def test_새_버전에서_사라진_출발_항목은_결과에_밝힙니�
     graph = replace(GRAPH, approval_version=5, queries=[])
 
     text = await _hop(graph=graph, knowledge=_Knowledge(graph, frozenset({START.reference.id})))
+
+    assert "확인하지 못했습니다" in text and not graph.queries[1:]
+
+
+async def test_새_버전에서_끝난_출발_항목은_사라진_것처럼_밝힙니다() -> None:
+    """끝난 항목은 404 가 아니라 current=false 로 옵니다. 출발에 남기면 그 항목을 지금 것으로 읽습니다."""
+    graph = replace(GRAPH, approval_version=5, queries=[])
+
+    text = await _hop(
+        graph=graph, knowledge=_Knowledge(graph, ended=frozenset({START.reference.id}))
+    )
 
     assert "확인하지 못했습니다" in text and not graph.queries[1:]
