@@ -13,14 +13,9 @@ import httpx
 import redis.asyncio as valkey
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
-from heymoa.application.policies.callback import TrustedOrigins
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.turn_runs import TurnRuns
 from heymoa.infrastructure.agent.chatbot.runner import build_chat_runner
-from heymoa.infrastructure.container.lanes import (
-    build_analysis_running,
-    build_project_analysis,
-)
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.persistence.checkpoints import (
@@ -110,11 +105,10 @@ async def assembled(
     model: Any,
     embeddings: Any = None,
     server: httpx.AsyncBaseTransport | None = None,
-    callback: httpx.AsyncBaseTransport | None = None,
     external: httpx.AsyncBaseTransport | None = None,
     valkey_url: str = "",
 ) -> AsyncGenerator[Services]:
-    """`container()`가 엮는 것을 같은 순서로 엮습니다. 밖으로 나가는 넷만 대역입니다.
+    """`container()`가 엮는 것을 같은 순서로 엮습니다. 밖으로 나가는 셋만 대역입니다.
 
     턴 스트림은 대역이 아닙니다 — server 가 읽는 모양이 계약이라 실제 Valkey 에 씁니다.
     """
@@ -126,7 +120,6 @@ async def assembled(
         transport=server,
         headers={INTERNAL_TOKEN_HEADER: TOKEN},
     )
-    notifier_client = httpx.AsyncClient(transport=callback)
     try:
         await pool.open(wait=True)
         await setup_checkpoints(database_url)
@@ -135,7 +128,6 @@ async def assembled(
             engine,
             stream,
             client,
-            notifier_client,
             checkpointer,
             model,
             embeddings,
@@ -148,7 +140,6 @@ async def assembled(
         )
     finally:
         await stream.aclose()
-        await notifier_client.aclose()
         await client.aclose()
         await pool.close()
         await engine.dispose()
@@ -158,7 +149,6 @@ def _services(
     engine: Any,
     stream: valkey.Redis,
     client: httpx.AsyncClient,
-    notifier_client: httpx.AsyncClient,
     checkpointer: AsyncPostgresSaver,
     model: Any,
     embeddings: Any,
@@ -182,13 +172,8 @@ def _services(
         checkpointer=checkpointer,
         tracing=list,
     )
-    analysis_running = build_analysis_running(load_policies().database)
     return Services(
-        project_analysis=build_project_analysis(
-            load_policies(), engine, notifier_client, models, prompts, list, analysis_running
-        ),
         chat=ChatMessageService(runner, ValkeyTurnLock(stream, load_policies().turn_lock)),
-        callback_origins=TrustedOrigins.of((SERVER_ORIGIN,), TOKEN),
         turns=turns,
     )
 

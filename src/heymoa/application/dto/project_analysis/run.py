@@ -46,6 +46,8 @@ class ProjectRun:
     status: ProjectRunStatus
     owner: Tsid | None
     result: ArchivedProjectResult | None
+    restarted: bool = False
+    """끊긴 실행을 한 번 처음부터 다시 돌렸는지입니다. 두 번째로 끊기면 중단으로 종결합니다."""
     lease_expires_at: datetime | None = None
     """실행 소유자가 이때까지만 실행을 가집니다. 시작 때 한 번 적고 늘리지 않습니다. 지나면 소유자가 죽은
     것으로 보고 끊긴 실행으로 닫습니다."""
@@ -80,15 +82,14 @@ class ProjectRun:
         """살아 있는 소유자가 실행 중인지입니다."""
         return self.status is ProjectRunStatus.RUNNING and holds_lease(self.lease_expires_at, now)
 
-    def interrupt_stale(self, now: datetime) -> "ProjectRun | None":
-        """임대가 지난 실행을 중단으로 닫습니다."""
+    def restart_stale(self, now: datetime) -> "ProjectRun | None":
+        """임대가 지난 실행을 넘겨받습니다. 처음 끊긴 것은 처음부터 다시, 두 번째는 중단으로 닫습니다."""
         return take_stale(
             self,
             self.status is ProjectRunStatus.RUNNING,
             self.lease_expires_at,
             now,
-            # 실행 중이면 소유자가 있습니다(`__post_init__`).
-            lambda: self.interrupt(cast(Tsid, self.owner)),
+            self._restart_or_interrupt,
         )
 
     def drop_lease(self, owner: Tsid, now: datetime) -> "ProjectRun":
@@ -122,6 +123,31 @@ class ProjectRun:
                 ),
             ),
         )
+
+    def restart(self, expected_owner: Tsid) -> "ProjectRun":
+        """끊긴 실행을 접수로 돌립니다. 한 번뿐입니다."""
+        self._require_owner(expected_owner)
+        if self.status is not ProjectRunStatus.RUNNING or self.restarted:
+            raise ProjectRunConflictError("끊긴 실행은 한 번만 다시 돌릴 수 있습니다")
+        return replace(
+            self,
+            status=ProjectRunStatus.ACCEPTED,
+            owner=None,
+            restarted=True,
+            lease_expires_at=None,
+        )
+
+    def release(self, expected_owner: Tsid) -> "ProjectRun":
+        """우리 종료로 끊긴 실행을 새 접수로 되돌립니다. 재시작 횟수는 쓰지 않습니다."""
+        self._require_owner(expected_owner)
+        if self.status is not ProjectRunStatus.RUNNING:
+            raise ProjectRunConflictError("실행 중 기록만 접수로 되돌릴 수 있습니다")
+        return replace(self, status=ProjectRunStatus.ACCEPTED, owner=None, lease_expires_at=None)
+
+    def _restart_or_interrupt(self) -> "ProjectRun":
+        # 실행 중이면 소유자가 있습니다(`__post_init__`).
+        owner = cast(Tsid, self.owner)
+        return self.interrupt(owner) if self.restarted else self.restart(owner)
 
     def _require_owner(self, owner: Tsid) -> None:
         if self.owner != owner:

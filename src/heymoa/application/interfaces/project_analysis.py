@@ -3,6 +3,7 @@ from typing import Protocol
 from heymoa.application.dto.project_analysis.input import ProjectSnapshot
 from heymoa.application.dto.project_analysis.job import (
     ProjectAnalysisJob,
+    ProjectAnalysisRequest,
     ProjectFailure,
     ProjectSuccess,
 )
@@ -11,7 +12,20 @@ from heymoa.application.dto.project_analysis.summary import ProjectSummary
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
 
-__all__ = ["ProjectGenerator", "ProjectResultGeneration", "ProjectResultNotifier", "ProjectRuns"]
+__all__ = [
+    "ProjectAnalysisRequests",
+    "ProjectGenerator",
+    "ProjectResultGeneration",
+    "ProjectResultNotifier",
+    "ProjectRuns",
+]
+
+
+class ProjectAnalysisRequests(Protocol):
+    async def fetch(self, request_id: Tsid) -> ProjectAnalysisRequest | None:
+        """큐 메시지에는 요청 ID 만 있어 본문을 server 에 되묻습니다.
+        요청이 없거나 더 새 요청에 밀렸으면 None 이고, 다른 실패는 전파합니다."""
+        ...
 
 
 class ProjectGenerator(Protocol):
@@ -48,9 +62,14 @@ class ProjectRuns(Protocol):
         다른 상태는 충돌입니다."""
         ...
 
-    async def interrupt_stale(self, run_id: Tsid) -> ProjectRun | None:
-        """임대가 지난 실행을 보관소 시계로 판정해 같은 트랜잭션에서 중단으로 닫습니다. 임대가 남았으면
-        None 입니다."""
+    async def restart_stale(self, run_id: Tsid) -> ProjectRun | None:
+        """임대가 지난 실행을 보관소 시계로 판정해 같은 트랜잭션에서 넘겨받습니다(`ProjectRun.restart_stale`).
+        처음 끊긴 것은 접수로, 두 번째는 중단으로 닫습니다. 임대가 남았으면 None 입니다."""
+        ...
+
+    async def release(self, run_id: Tsid, expected_owner: Tsid) -> ProjectRun:
+        """우리 종료로 끊긴 실행을 새 접수로 되돌립니다. 재시작 횟수는 그대로입니다. 실행 중이 아니거나
+        owner 가 다르면 충돌입니다."""
         ...
 
     async def drop_lease(self, run_id: Tsid, owner: Tsid) -> ProjectRun:

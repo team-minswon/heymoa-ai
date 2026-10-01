@@ -21,16 +21,21 @@ from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import Histogram, InMemoryMetricReader, Sum
 
 from heymoa.application.services.limited_single_flight import LimitedSingleFlight
+from heymoa.infrastructure.container.lanes import build_analysis_running
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
+from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer
 
 URL = "https://sqs.local/000/heymoa-meeting-analysis"
+EVENT = "MEETING_ANALYSIS_REQUESTED"
+LABEL = "회의 분석"
 
 
 class FakeSqs:
     """받을 때마다 `ApproximateReceiveCount` 를 올리고, 가시성을 0 으로 돌리면 큐 앞에 다시 둡니다."""
 
-    def __init__(self, *bodies: str) -> None:
+    def __init__(self, *bodies: str, queue: str = "heymoa-meeting-analysis") -> None:
+        self.url = f"https://sqs.local/000/{queue}"
         self.messages: list[dict[str, Any]] = []
         self.receives: list[dict[str, Any]] = []
         self.daemon: list[bool] = []
@@ -83,7 +88,7 @@ class FakeSqs:
             self._condition.notify_all()
 
     def delete_message(self, *, QueueUrl: str, ReceiptHandle: str) -> None:  # noqa: N803
-        assert QueueUrl == URL
+        assert QueueUrl == self.url
         self.deleted.append(ReceiptHandle)
         self._hidden.pop(ReceiptHandle, None)
 
@@ -94,7 +99,7 @@ class FakeSqs:
         ReceiptHandle: str,  # noqa: N803
         VisibilityTimeout: int,  # noqa: N803
     ) -> None:
-        assert QueueUrl == URL
+        assert QueueUrl == self.url
         if self.extend_error is not None:
             raise self.extend_error
         self.extended.append((ReceiptHandle, VisibilityTimeout))
@@ -116,11 +121,11 @@ def _delivered(message: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _body(request_id: str) -> str:
+def _body(request_id: str, event: str = EVENT) -> str:
     return json.dumps(
         {
             "eventId": 7,
-            "eventType": "MEETING_ANALYSIS_REQUESTED",
+            "eventType": event,
             "aggregateId": request_id,
             "payload": {
                 "requestId": request_id,
@@ -183,6 +188,8 @@ async def running(
         handler,
         slots,
         sleep=(clock or Clock()).sleep,
+        event_type=EVENT,
+        label=LABEL,
         observer=observer or QueueConsumerObserver(),
     )
     task = asyncio.create_task(consumer.run())
@@ -221,10 +228,10 @@ async def test_자리를_먼저_잡고_한_개씩_long_poll_로_받습니다() -
 
 
 async def test_자리가_없으면_받지_않고_큐에서_기다리게_둡니다() -> None:
-    """소비자 몫은 전체보다 하나 적습니다. 자리 셋이면 둘까지 받고 셋째는 큐에 둡니다."""
+    """풀을 소비자 하나가 쓰니 자리 전부를 씁니다. 자리 둘이면 둘까지 받고 셋째는 큐에 둡니다."""
     client = FakeSqs(_body("a"), _body("b"), _body("c"))
     handler = Handler()
-    slots = LimitedSingleFlight(3)
+    slots = LimitedSingleFlight(2)
 
     async with running(client, handler, slots):
         await _until(lambda: len(handler.entered) == 2)
@@ -237,20 +244,95 @@ async def test_자리가_없으면_받지_않고_큐에서_기다리게_둡니�
         await _until(lambda: len(client.deleted) == 3)
 
 
-async def test_큐가_밀려_있어도_프로젝트_분석은_자리_하나를_얻습니다() -> None:
-    client = FakeSqs(_body("a"), _body("b"), _body("c"))
+async def test_자리가_하나여도_그_자리로_받아_처리합니다() -> None:
+    client = FakeSqs(_body("a"), _body("b"))
     handler = Handler()
-    slots = LimitedSingleFlight(2)
+    slots = LimitedSingleFlight(1)
 
     async with running(client, handler, slots):
-        await _until(lambda: handler.entered)
+        await _until(lambda: handler.entered == ["a"])
+        handler.gate("a").set()
+        await _until(lambda: handler.entered == ["a", "b"])
+        handler.gate("b").set()
+        await _until(lambda: len(client.deleted) == 2)
+
+
+async def test_다른_이벤트와_라벨로_세운_소비자는_자기_이벤트만_처리하고_라벨을_로그에_씁니다(
+    caplog: Any,
+) -> None:
+    project_url = "https://sqs.local/000/heymoa-project-analysis"
+    client = FakeSqs(
+        _body("p", "PROJECT_ANALYSIS_REQUESTED"),
+        _body("m", "MEETING_ANALYSIS_REQUESTED"),
+        queue="heymoa-project-analysis",
+    )
+    client.arrive(_body("old", "PROJECT_ANALYSIS_REQUESTED"), received=9)
+    handler = Handler(old=False)
+    handler.gate("p").set()
+    handler.gate("old").set()
+    consumer = AnalysisQueueConsumer(
+        client,
+        "heymoa-project-analysis",
+        handler,
+        LimitedSingleFlight(2),
+        event_type="PROJECT_ANALYSIS_REQUESTED",
+        label="프로젝트 분석",
+        observer=QueueConsumerObserver(),
+    )
+
+    with caplog.at_level(logging.INFO):
+        task = asyncio.create_task(consumer.run())
+        try:
+            await _until(lambda: len(client.deleted) == 2 and "old" in handler.entered)
+        finally:
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+
+    assert client.receives[0]["QueueUrl"] == project_url
+    assert handler.entered[:1] == ["p"] and "m" not in handler.entered
+    assert set(client.deleted) == {"r0", "r1"}, "처리기가 없는 이벤트는 모르는 것이라 지웁니다"
+    errors = [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR]
+    assert errors == [
+        "프로젝트 분석 요청이 여러 번 되돌아와 곧 DLQ 로 갈 수 있습니다: request_id=old receive_count=10"
+    ]
+
+
+async def test_회의가_몰려_회의_자리가_다_차도_프로젝트_소비자는_자기_자리로_받습니다() -> None:
+    """풀이 둘이라 회의 큐가 밀려도 프로젝트 분석의 자리는 비지 않습니다."""
+    database = load_policies().database.model_copy(update={"analysis_share": 4})
+    slots = build_analysis_running(database)
+    meeting_client = FakeSqs(_body("m1"), _body("m2"))
+    meeting = Handler()
+    project_client = FakeSqs(
+        _body("p", "PROJECT_ANALYSIS_REQUESTED"), queue="heymoa-project-analysis"
+    )
+    project = Handler()
+    project.gate("p").set()
+    project_consumer = AnalysisQueueConsumer(
+        project_client,
+        "heymoa-project-analysis",
+        project,
+        slots.project,
+        event_type="PROJECT_ANALYSIS_REQUESTED",
+        label="프로젝트 분석",
+        observer=QueueConsumerObserver(),
+    )
+
+    async with running(meeting_client, meeting, slots.meeting):
+        await _until(lambda: meeting.entered == ["m1"])
         await anyio.wait_all_tasks_blocked()
-        async with slots.claim("project") as acquired:
-            assert acquired, "큐 소비자는 마지막 자리를 가져가지 않습니다"
-        assert handler.entered == ["a"]
-        for request_id in "abc":
-            handler.gate(request_id).set()
-        await _until(lambda: len(client.deleted) == 3)
+        assert len(meeting_client.receives) == 1, "회의 자리가 다 차서 m2 는 큐에 둡니다"
+        task = asyncio.create_task(project_consumer.run())
+        try:
+            await _until(lambda: project_client.deleted == ["r0"])
+        finally:
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+
+    assert project.entered == ["p"]
+    assert meeting.entered == ["m1"]
 
 
 async def test_빈_long_poll_은_공유_자리를_쥐지_않습니다() -> None:
@@ -327,6 +409,8 @@ async def test_멈추면_받던_long_poll_을_버리고_늦게_온_메시지는_
         "heymoa-meeting-analysis",
         handler,
         LimitedSingleFlight(2),
+        event_type=EVENT,
+        label=LABEL,
         observer=QueueConsumerObserver(),
     )
     task = asyncio.create_task(consumer.run())
@@ -356,6 +440,8 @@ async def test_멈춰도_처리_중인_분석은_끝내고_지웁니다() -> Non
         "heymoa-meeting-analysis",
         handler,
         LimitedSingleFlight(3),
+        event_type=EVENT,
+        label=LABEL,
         observer=QueueConsumerObserver(),
     )
     task = asyncio.create_task(consumer.run())
@@ -473,6 +559,8 @@ async def test_멈춘_뒤_상한을_넘긴_분석은_취소하고_곧바로_되�
         LimitedSingleFlight(3),
         sleep=sleep,
         drain_seconds=90,
+        event_type=EVENT,
+        label=LABEL,
         observer=QueueConsumerObserver(),
     )
     task = asyncio.create_task(consumer.run())
@@ -521,6 +609,8 @@ async def test_결과를_보낸_뒤_상한_취소가_와도_되돌리지_않고_
         LimitedSingleFlight(3),
         sleep=sleep,
         drain_seconds=90,
+        event_type=EVENT,
+        label=LABEL,
         observer=QueueConsumerObserver(),
     )
     task = asyncio.create_task(consumer.run())
