@@ -1,5 +1,6 @@
 """`AgentRunner` 구현. 그래프를 profile마다 한 번 컴파일해 두고 턴마다 세션을 엽니다."""
 
+import asyncio
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
@@ -97,9 +98,14 @@ class LangGraphAgentRunner(AgentRunner):
         # server 없이 부르는 eval 경로는 turn_id가 비어서 대화로 떨어집니다.
         key = turn.turn_id or turn.chat_id
         with measure(CHAT, key, callbacks, session=turn.chat_id) as metrics:
-            async with self._contexts.session() as sources:
+            reads = asyncio.Semaphore(profile.limits.max_concurrent_reads)
+            async with self._contexts.session(reads) as sources:
                 context = AgentContext(
-                    turn=turn, credentials=credentials, sources=sources, metrics=metrics
+                    turn=turn,
+                    credentials=credentials,
+                    sources=sources,
+                    metrics=metrics,
+                    reads=reads,
                 )
                 yield GraphSession(
                     graph,

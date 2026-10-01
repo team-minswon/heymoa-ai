@@ -29,6 +29,7 @@ from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult, succeeded_with
 from heymoa.infrastructure.tools.spec import ToolSpec
+from tests.factories.chat import turn_reads
 from tests.factories.policies import RENDERING, tool_deps
 
 REJECTED = "사용자가 거절했습니다"
@@ -82,6 +83,7 @@ def _context() -> AgentContext:
         credentials=ToolCredentials({}),
         sources=_NoSources(),
         metrics=TurnMetrics(feature=CHAT, run_key=turn.chat_id),
+        reads=turn_reads(),
     )
 
 

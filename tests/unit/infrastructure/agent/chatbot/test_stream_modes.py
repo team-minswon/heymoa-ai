@@ -24,6 +24,7 @@ from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools import default_catalog
+from tests.factories.chat import turn_reads
 from tests.factories.policies import RENDERING
 
 ANSWERS = "orchestrator"
@@ -114,6 +115,7 @@ def _context() -> AgentContext:
         credentials=ToolCredentials({}),
         sources=_NoSources(),
         metrics=TurnMetrics(feature=CHAT, run_key=turn.chat_id),
+        reads=turn_reads(),
     )
 
 

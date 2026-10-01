@@ -5,7 +5,7 @@
 """
 
 import asyncio
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Awaitable
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -25,8 +25,8 @@ class TurnScopedContexts(TurnContext):
         self._source = source
 
     @asynccontextmanager
-    async def session(self) -> AsyncGenerator[ContextSource]:
-        scoped = TurnScopedContext(self._source)
+    async def session(self, reads: asyncio.Semaphore) -> AsyncGenerator[ContextSource]:
+        scoped = TurnScopedContext(self._source, reads)
         try:
             yield scoped
         finally:
@@ -39,8 +39,10 @@ class TurnScopedContext(ContextSource):
     조립과 도구가 같은 것을 두세 번 당기지 않게 하고, 같은 경계를 보게 합니다.
     """
 
-    def __init__(self, source: ContextSource) -> None:
+    def __init__(self, source: ContextSource, reads: asyncio.Semaphore) -> None:
         self._source = source
+        self._reads = reads
+        """턴의 읽기 동시 상한입니다. 도구의 검색 읽기와 같은 자리를 나눠 씁니다."""
         self._notes: dict[str, asyncio.Task[NoteSnapshot]] = {}
         self._workspaces: dict[str, asyncio.Task[WorkspaceNotes]] = {}
         self._proposals: dict[str, asyncio.Task[NoteProposals]] = {}
@@ -48,24 +50,30 @@ class TurnScopedContext(ContextSource):
     async def note(self, note_id: str) -> NoteSnapshot:
         # shield는 기다리던 한쪽이 취소돼도 나머지의 조회를 살리려는 것입니다.
         if note_id not in self._notes:
-            self._notes[note_id] = asyncio.ensure_future(self._source.note(note_id))
+            self._notes[note_id] = asyncio.ensure_future(self._bounded(self._source.note(note_id)))
         return await asyncio.shield(self._notes[note_id])
 
     async def workspace_notes(self, workspace_id: str) -> WorkspaceNotes:
         if workspace_id not in self._workspaces:
             self._workspaces[workspace_id] = asyncio.ensure_future(
-                self._source.workspace_notes(workspace_id)
+                self._bounded(self._source.workspace_notes(workspace_id))
             )
         return await asyncio.shield(self._workspaces[workspace_id])
 
     async def read_proposals(self, note_id: str) -> NoteProposals:
-        """지도를 실을 때 읽은 피드를 모델이 명제를 열 때 다시 씁니다."""
+        """같은 회의의 피드는 한 턴에 한 번만 읽습니다. 명제를 여럿 열어도 피드를 처음부터 다시 읽지 않습니다."""
         if note_id not in self._proposals:
-            self._proposals[note_id] = asyncio.ensure_future(self._source.read_proposals(note_id))
+            self._proposals[note_id] = asyncio.ensure_future(
+                self._bounded(self._source.read_proposals(note_id))
+            )
         return await asyncio.shield(self._proposals[note_id])
 
     async def read_lines(self, note_id: str, *, first: int, last: int) -> tuple[SpokenLine, ...]:
-        return await self._source.read_lines(note_id, first=first, last=last)
+        return await self._bounded(self._source.read_lines(note_id, first=first, last=last))
+
+    async def _bounded[T](self, pending: Awaitable[T]) -> T:
+        async with self._reads:
+            return await pending
 
     async def aclose(self) -> None:
         """턴이 끝나면 부릅니다. 안 부르면 취소된 턴의 조회가 혼자 남아 계속 돕니다."""

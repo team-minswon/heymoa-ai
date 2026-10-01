@@ -93,7 +93,10 @@ def build_proposals_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
             return failed_with(UNKNOWN_NOTES)
         scope = NoteScope(context.turn.workspace_id, chosen or allowed.note_ids)
         per_query = await gather_queries(
-            [deps.proposals.find_proposals(scope, each, limits.search_hits) for each in asked]
+            [
+                context.read(deps.proposals.find_proposals(scope, each, limits.search_hits))
+                for each in asked
+            ]
         )
         found = fuse_lists(per_query)[: limits.search_hits]
         if not found:

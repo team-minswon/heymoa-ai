@@ -105,14 +105,17 @@ def build_transcripts_search(deps: ToolDeps, limits: RenderingLimits) -> BaseToo
         if chosen is None:
             return failed_with(UNKNOWN_NOTES)
         per_query = await gather_queries(
-            [_search(deps.search, allowed, context, chosen, each, budget.hits) for each in asked]
+            [
+                context.read(_search(deps.search, allowed, context, chosen, each, budget.hits))
+                for each in asked
+            ]
         )
         found = fuse_hits(per_query)[: budget.hits]
         # 어느 인출 레인이 올렸는지 개수만 남깁니다. 질의도 결과 본문도 안 싣습니다.
         record_channels(found)
         if not found:
             return succeeded_with(
-                "", found=0, notice=await _nothing_found(deps.search, chosen, context.references)
+                "", found=0, notice=await _nothing_found(deps.search, chosen, context)
             )
         return await _render(found, asked, allowed, context, budget)
 
@@ -138,16 +141,16 @@ async def _search(
 
 
 async def _nothing_found(
-    search: TranscriptSearch, chosen: tuple[str, ...], references: ChatReferences
+    search: TranscriptSearch, chosen: tuple[str, ...], context: AgentContext
 ) -> str:
     """좁힌 회의 중 색인이 아직 없는 것이 있으면 그 사실을, 아니면 못 찾았다는 안내를 돌려줍니다."""
     if not chosen:
         return transcripts.NOTHING_FOUND
-    indexed = await search.find_indexed_notes(chosen)
+    indexed = await context.read(search.find_indexed_notes(chosen))
     unindexed = [each for each in chosen if each not in indexed]
     if not unindexed:
         return transcripts.NOTHING_FOUND
-    labels = ", ".join(references.notes.label_of(each) for each in unindexed)
+    labels = ", ".join(context.references.notes.label_of(each) for each in unindexed)
     return NOT_INDEXED.format(labels=labels)
 
 
@@ -267,7 +270,7 @@ async def _near_lines(
         return [], ""
     scope = NoteScope(context.turn.workspace_id, (snapshot.note_id,))
     try:
-        hits = await search.find_similar(scope, query, budget.hits + len(window))
+        hits = await context.read(search.find_similar(scope, query, budget.hits + len(window)))
     except DomainError as error:
         logger.debug(
             "가까운 줄을 찾지 못했습니다: code=%s %s", type(error).__name__, failure_where(error)

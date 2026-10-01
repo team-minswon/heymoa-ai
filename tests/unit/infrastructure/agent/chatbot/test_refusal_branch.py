@@ -21,6 +21,7 @@ from heymoa.infrastructure.agent.chatbot.state import MESSAGES, AgentState
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.rendering.data_tags import NOTICE_TAG
 from heymoa.infrastructure.runtime import AgentContext
+from tests.factories.chat import turn_reads
 
 KNOWN = ("transcripts_search", "notes_read")
 INSTRUCTION = "이 호출은 실행하지 않았습니다. {중괄호도 그대로}"
@@ -56,6 +57,7 @@ def _context() -> AgentContext:
         credentials=ToolCredentials({}),
         sources=_NoSources(),
         metrics=TurnMetrics(feature=CHAT, run_key=turn.chat_id),
+        reads=turn_reads(),
     )
 
 

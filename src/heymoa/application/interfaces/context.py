@@ -1,3 +1,4 @@
+import asyncio
 from abc import ABC, abstractmethod
 from contextlib import AbstractAsyncContextManager
 
@@ -37,5 +38,8 @@ class TurnContext(ABC):
     """
 
     @abstractmethod
-    def session(self) -> AbstractAsyncContextManager[ContextSource]:
-        """빠져나가면 이 턴이 시작한 조회를 전부 정리합니다. 턴을 넘겨 사는 것은 없습니다."""
+    def session(self, reads: asyncio.Semaphore) -> AbstractAsyncContextManager[ContextSource]:
+        """빠져나가면 이 턴이 시작한 조회를 전부 정리합니다. 턴을 넘겨 사는 것은 없습니다.
+
+        `reads` 는 이 턴의 읽기 동시 상한입니다. 창구의 읽기마다 한 자리를 쥡니다.
+        """

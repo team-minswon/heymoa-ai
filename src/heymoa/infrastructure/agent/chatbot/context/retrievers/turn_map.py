@@ -181,7 +181,7 @@ class TurnMap(Retriever):
             query = KnowledgeItemsRead(
                 parse_tsid(project_id), None, KnowledgePage(None, limit), kind
             )
-            return await knowledge.read_items(reader, query)
+            return await context.read(knowledge.read_items(reader, query))
         except KnowledgeReadError as error:
             logger.debug(
                 "승인 목록을 못 읽어 실패로 싣습니다: code=%s %s", error.code, failure_where(error)

@@ -13,6 +13,7 @@ limits:
     intact_turns: 1      # 이 턴 수만큼만 도구 결과를 온전히 둔다. 지난 턴 것은 한 줄로 접는다
     max_chars: 24000     # 이력만의 예산. 전사 블록에는 아직 상한이 없다
   orchestrator_steps: 50 # 갈래를 몇 번 갔다 오나. provider의 max_steps와 다르다
+  max_concurrent_reads: 6 # 한 턴 안에서 함께 도는 서버·DB 읽기 수. 넘는 읽기는 기다린다
   rendering:
     found_line_chars: 120  # 전사 검색이 조각마다 싣는 후보 줄 하나의 길이. 후보 20 개가 tool_result_chars 안에 실리는 크기
     hop_window_lines: 6      # transcript_hop 이 출발 시각 줄 앞뒤로 늘 여는 줄 수

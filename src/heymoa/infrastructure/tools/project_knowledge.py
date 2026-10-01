@@ -148,7 +148,7 @@ async def _read_items(
         cursor.approval_version if cursor else None,
         KnowledgePage(cursor.reference.id if cursor else None, page[1]),
     )
-    result = await knowledge.read_items(reader, query)
+    result = await context.read(knowledge.read_items(reader, query))
     return render_items(result, project_id, limits.tool_result_chars, context.references)
 
 
@@ -162,7 +162,7 @@ async def _read_item(
     handle = require_handle(context, item)
     reader, project = reader_for(context, handle.project_id)
     query = _item_read(context, project, handle, *pages)
-    result = await knowledge.read_item(reader, query)
+    result = await context.read(knowledge.read_item(reader, query))
     return render_item(result, handle.project_id, limits.tool_result_chars, context.references)
 
 
@@ -186,7 +186,7 @@ def build_summary(knowledge: ProjectKnowledge, limits: RenderingLimits) -> BaseT
             context = runtime.context
             project_id = require_project(context, project)
             reader, project_tsid = reader_for(context, project_id)
-            result = await knowledge.read_summary(reader, project_tsid, None)
+            result = await context.read(knowledge.read_summary(reader, project_tsid, None))
             text = render_summary(result, project_id, limits.tool_result_chars, context.references)
             return succeeded_with(text)
         except KnowledgeReadError as error:

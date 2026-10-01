@@ -21,6 +21,7 @@ from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
+from tests.factories.chat import turn_reads
 from tests.factories.policies import tool_deps
 
 SPEC = ProviderSpec(
@@ -61,6 +62,7 @@ def _runtime() -> Runtime[AgentContext]:
         # 이 노드는 조회 창구도 검색도 안 씁니다.
         sources=None,  # type: ignore[arg-type]
         metrics=TurnMetrics(feature=CHAT, run_key="chat-1"),
+        reads=turn_reads(),
     )
     return Runtime(context=context)
 

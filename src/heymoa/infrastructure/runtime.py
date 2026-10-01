@@ -6,6 +6,8 @@
 `agent/`가 아니라 여기 있는 것은 그래프도 도구도 이것을 읽기 때문입니다.
 """
 
+import asyncio
+from collections.abc import Awaitable
 from dataclasses import dataclass, field
 from typing import Annotated
 
@@ -33,6 +35,11 @@ class AgentContext:
     """이 턴의 계측입니다. 노드가 지표에 닿는 길이 이것뿐입니다.
 
     그래프는 기동 때 한 번 컴파일되니, 클로저에 담으면 턴끼리 섞입니다.
+    """
+
+    reads: asyncio.Semaphore
+    """이 턴의 서버·DB 읽기 동시 상한입니다(정책 `max_concurrent_reads`). 조회 창구(`sources`)와 검색 도구가
+    같은 자리를 나눠 씁니다. 도구는 `read` 로 감싸고, 창구는 스스로 감쌉니다 — 겹쳐 쥐면 자리가 모자라 멈춥니다.
     """
 
     executed_tools: set[str] = field(default_factory=set)
@@ -68,6 +75,11 @@ class AgentContext:
     **안 봅니다** — 그건 판정이 필요하고, 지금 계약이 답하는 것은 "무엇을 봤나"입니다.
     번호 각주는 다음 단계입니다.
     """
+
+    async def read[T](self, pending: Awaitable[T]) -> T:
+        """검색·승인 지식 읽기 하나를 턴의 동시 상한 안에서 기다립니다. 조회 창구 읽기는 감싸지 않습니다."""
+        async with self.reads:
+            return await pending
 
     def token(self, provider: str) -> str:
         """그 연동의 단기 토큰입니다. 없으면 빈 문자열입니다.

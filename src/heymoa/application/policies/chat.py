@@ -133,6 +133,10 @@ class TurnLimits(BaseModel):
     """오케스트레이터가 갈래를 오갈 수 있는 횟수입니다. provider의 `max_steps`와 다릅니다 —
     이쪽은 갈래를 몇 번 갔다 오나이고, 넘으면 그 턴을 실패로 끊습니다."""
 
+    max_concurrent_reads: int = Field(gt=0)
+    """한 턴 안에서 함께 도는 서버·DB 읽기 수입니다. 탐색이 여럿 병렬로 돌고 각자 조회를 한 응답에 몰아
+    부르면 한 턴이 서버와 DB 를 수십 갈래로 칩니다. 넘는 읽기는 버리지 않고 자리가 날 때까지 기다립니다."""
+
 
 class IntentSpec(BaseModel):
     """provider 안에서 무슨 일을 하러 들어왔나. 그 일에 필요한 도구만 붙습니다."""

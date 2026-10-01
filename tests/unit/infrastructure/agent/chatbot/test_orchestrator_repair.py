@@ -31,6 +31,7 @@ from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.template import Sections
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
+from tests.factories.chat import turn_reads
 from tests.factories.policies import RENDERING
 
 PROMPT = "chat/scoped"
@@ -83,6 +84,7 @@ def _profile(repair: RepairSpec) -> ResolvedProfile:
         repair=repair,
         limits=TurnLimits(
             orchestrator_steps=50,
+            max_concurrent_reads=6,
             history=HistoryLimits(intact_turns=1, max_chars=1000),
             rendering=RENDERING,
         ),
@@ -95,6 +97,7 @@ def _context() -> AgentContext:
         credentials=ToolCredentials(values={}),
         sources=_NoSources(),
         metrics=TurnMetrics(feature=CHAT, run_key="c1"),
+        reads=turn_reads(),
     )
     context.references.notes.label_of("note-a")
     return context

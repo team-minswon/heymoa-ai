@@ -79,10 +79,10 @@ def build_hop(
             project_id, version, frontier = _frontier(context, items[:MAX_QUERIES])
             reader, project = reader_for(context, project_id)
             request = GraphTraversal(project, version, frontier, TraversalDirection(direction), 1)
-            result = await graph.traverse(reader, request)
+            result = await context.read(graph.traverse(reader, request))
             ends = (end for each in result.relations for end in (each.source, each.target))
             neighbors = list(dict.fromkeys(end for end in ends if end not in frontier))
-            axes = await _measure(index, project, looking_for)
+            axes = await _measure(index, context, project, looking_for)
             ranked = rank_neighbors(neighbors, axes or ())[: limits.hop_neighbors]
             text = render_hop(
                 result,
@@ -112,7 +112,7 @@ def build_hop(
 
 
 async def _measure(
-    index: ProjectKnowledgeIndex | None, project: Tsid, looking_for: str
+    index: ProjectKnowledgeIndex | None, context: AgentContext, project: Tsid, looking_for: str
 ) -> tuple[KnowledgeAxes, ...] | None:
     """찾는 것과 프로젝트 항목의 가까움입니다. 못 재면 없다고 돌려줘 관계 순서로 싣게 합니다.
 
@@ -122,7 +122,7 @@ async def _measure(
     if index is None or not query:
         return None
     try:
-        measured = await index.measure_axes(project, (query,))
+        measured = await context.read(index.measure_axes(project, (query,)))
     except Exception as error:  # 임베딩 제공자의 실패는 종류가 열려 있습니다
         logger.warning(
             "이웃 가까움을 재지 못해 관계 순서로 싣습니다: error_type=%s %s",

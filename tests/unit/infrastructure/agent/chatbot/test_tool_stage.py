@@ -35,6 +35,7 @@ from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult, succeeded_with
 from heymoa.infrastructure.tools.spec import ToolSpec
+from tests.factories.chat import turn_reads
 from tests.factories.policies import RENDERING, tool_deps
 
 WORK = 0.02
@@ -137,6 +138,7 @@ def _context(metrics: TurnMetrics) -> AgentContext:
         credentials=ToolCredentials({}),
         sources=_NoSources(),
         metrics=metrics,
+        reads=turn_reads(),
     )
 
 

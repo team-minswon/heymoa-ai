@@ -24,6 +24,7 @@ __all__ = [
 LIMITS = {
     "history": {"intact_turns": 1, "max_chars": 8000},
     "orchestrator_steps": 6,
+    "max_concurrent_reads": 6,
     "rendering": {
         "found_line_chars": 120,
         "hop_window_lines": 6,
