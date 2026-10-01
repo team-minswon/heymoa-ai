@@ -38,9 +38,7 @@ __all__ = ["build_proposal_open", "summarize_open", "target_open", "tool_specs"]
 
 logger = logging.getLogger(__name__)
 
-UNKNOWN_PROPOSAL = (
-    "그 번호의 명제가 이 대화에 없습니다. 명제 지도나 proposals_search 결과의 D 번호를 넘기세요."
-)
+UNKNOWN_PROPOSAL = "그 번호의 명제가 이 대화에 없습니다. proposals_search 결과의 D 번호를 넘기세요."
 NOT_IN_WORKSPACE = "그 명제가 딸린 회의록은 이 워크스페이스에 없습니다."
 NOTES_UNAVAILABLE = "회의록 목록을 지금 읽지 못했습니다. 한 번 더 부르거나, 확인하지 못했다고 밝히고 다른 자료로 답합니다."
 PROPOSALS_UNAVAILABLE = "명제를 지금 읽지 못했습니다. 한 번 더 부르거나, 확인하지 못했다고 밝히고 전사 검색으로 찾습니다."
@@ -49,7 +47,9 @@ NO_QUERY = "찾을 말을 queries 에 하나 이상 넣어 다시 부릅니다."
 UNKNOWN_NOTES = (
     "notes 에 이 턴의 목록에 없는 번호가 있습니다. 지도나 노트 목록의 N 번호를 넘기세요."
 )
-SEARCH_UNAVAILABLE = "명제 검색을 지금 쓸 수 없습니다. 명제 지도와 transcripts_search 로 찾습니다."
+SEARCH_UNAVAILABLE = (
+    "명제 검색을 지금 쓸 수 없습니다. meeting_summary 와 transcripts_search 로 찾습니다."
+)
 NOTHING_FOUND = (
     "질의에 맞는 명제를 찾지 못했습니다. 실시간 정리가 안 돈 회의에는 명제가 없을 수 있으니 "
     "transcripts_search 로 발언을 찾습니다."
@@ -65,8 +65,8 @@ def build_proposals_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
     ) -> tuple[str, ToolResult]:
         """회의 중에 정리된 명제(결정·할 일·이슈·질문 등)를 뜻으로 찾아 최신 상태로 돌려줍니다.
 
-        언제 부르나: 사람별 할 일, 주제별 결정, 아직 열린 쟁점처럼 정리된 항목을 모을 때와, 명제 지도에
-        안 실린 회의(범위 밖)의 결정을 찾을 때입니다. 발언 원문은 transcripts_search 로 찾습니다.
+        언제 부르나: 사람별 할 일, 주제별 결정, 아직 열린 쟁점처럼 정리된 항목을 모을 때입니다. 명제는 턴 앞에
+        실리지 않아 이 도구로 찾고 proposal_open 으로 엽니다. 발언 원문은 transcripts_search 로 찾습니다.
 
         인자:
         - queries: 찾을 말 1~3개. 원 질문과 뜻이 같은 다른 표현을 같이 넣습니다.
@@ -155,7 +155,7 @@ def build_proposal_open(deps: ToolDeps, around: int) -> BaseTool:
         언제 부르나: 결정·할 일이 바뀌었는지(번복), 누가 언제 그렇게 말했는지, 지금 기준이 무엇인지
         확인할 때입니다. 지도 줄에 「n번 바뀜」이 붙은 명제는 답하기 전에 엽니다.
 
-        인자: item 은 명제 지도나 proposals_search 결과의 번호입니다. 예: item="D3"
+        인자: item 은 proposals_search 결과의 번호입니다. 예: item="D3"
 
         결과 읽기: 판 이력의 마지막 판이 지금 기준이고 앞의 판은 이력입니다. `#번호 [분:초] 화자: 말`
         줄 중 「(인용)」이 붙은 줄이 그 판의 근거 발언입니다. 「이 구간의 전사를 지금 읽지 못했습니다」는

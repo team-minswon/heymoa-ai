@@ -111,3 +111,14 @@ async def test_지도도_할_일의_담당_기한_상태를_싣는다() -> None:
     knowledge = (await _sections(_context()))["knowledge"]
 
     assert "배포 스크립트 고치기 (진행 중)" in knowledge
+
+
+async def test_턴_앞에는_명제_피드를_읽지_않는다() -> None:
+    """명제는 proposals_search 와 proposal_open 으로만 꺼냅니다. 턴마다 회의 피드를 처음부터 읽지 않습니다."""
+    ctx = _context()
+
+    await _sections(ctx)
+
+    assert [
+        each for each in cast(Sources, ctx.sources).asked if each.startswith("proposals:")
+    ] == []

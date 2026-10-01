@@ -1,22 +1,20 @@
 """명제를 모델이 읽는 텍스트로 옮깁니다.
 
-리트리버의 지도와 `proposal_open` 의 이력이 같은 줄 모양을 써서, 지도에서 고른 명제가 열었을 때
+명제 검색 결과와 `proposal_open` 의 이력이 같은 줄 모양을 써서, 검색에서 고른 명제가 열었을 때
 같은 말로 보입니다.
 """
 
 from collections.abc import Mapping, Sequence
 
-from heymoa.application.dto.notes import NoteProposal, NoteProposals, ProposalRevision, SpokenLine
+from heymoa.application.dto.notes import NoteProposal, ProposalRevision, SpokenLine
 from heymoa.application.services.chat_references import ChatReferences, ProposalHandle
 from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
 from heymoa.infrastructure.rendering.transcripts import stamp
 
 __all__ = [
     "KIND_LABELS",
-    "MAP_UNAVAILABLE",
     "found_proposals",
     "history",
-    "proposal_map",
     "revision_line",
 ]
 
@@ -35,53 +33,10 @@ _CLOSED: Mapping[CloseReason, str] = {
     CloseReason.RESOLVED: "닫힘(해결)",
 }
 
-MAP_HEADER = (
-    "# 명제 지도\n"
-    "회의 중에 정리된 결정·할 일·이슈입니다. 줄마다 지금 기준인 최신 판이고, "
-    "판 이력과 인용 발화는 proposal_open 으로 엽니다."
-)
-MAP_UNAVAILABLE = "(명제를 지금 읽지 못했습니다)"
 WINDOW_UNAVAILABLE = "(이 구간의 전사를 지금 읽지 못했습니다)"
 
 type Window = tuple[tuple[int, int], tuple[SpokenLine, ...] | None]
 """인용 구간 `(첫 좌표, 끝 좌표)` 와 그 전사입니다. 전사가 `None` 이면 못 읽은 구간입니다."""
-
-
-def proposal_map(
-    found: Sequence[tuple[str, NoteProposals | None]],
-    titles: Mapping[str, str],
-    references: ChatReferences,
-    max_items: int,
-    content_chars: int,
-) -> str:
-    """범위 회의마다 명제를 한 줄씩 싣습니다. 명제가 없는 회의는 빼고, 못 읽은 회의는 그렇다고 씁니다.
-
-    Args:
-        found: 범위 순서의 `(회의 id, 명제)`. 명제가 `None` 이면 읽지 못한 회의입니다.
-        titles: 회의 id → 제목.
-        max_items: 범위 전체에 싣는 명제 수. 넘으면 실은 수와 전체 수를 밝힙니다.
-    """
-    blocks: list[str] = []
-    room = max_items
-    for note_id, proposals in found:
-        if proposals is not None and not proposals.proposals:
-            continue
-        head = f"## [{references.notes.label_of(note_id)}] {titles.get(note_id, '')}"
-        if proposals is None:
-            blocks.append(f"{head}\n{MAP_UNAVAILABLE}")
-            continue
-        shown = proposals.proposals[: max(room, 0)]
-        room -= len(shown)
-        lines = (_map_line(note_id, each, references, content_chars) for each in shown)
-        blocks.append("\n".join((head, *lines)))
-    if not blocks:
-        return ""
-    total = sum(len(each.proposals) for _, each in found if each is not None)
-    if total > max_items:
-        blocks.append(
-            f"(명제 {total}개 중 {max_items}개만 실었습니다. 나머지는 전사 검색으로 찾습니다)"
-        )
-    return "\n\n".join((MAP_HEADER, *blocks))
 
 
 def found_proposals(

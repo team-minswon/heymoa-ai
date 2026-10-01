@@ -17,7 +17,7 @@ CATALOG = default_catalog(POLICIES.chat.limits.rendering)
 
 @pytest.mark.parametrize(
     ("name", "slots"),
-    [("meetings", ("scope", "proposals", "notes")), ("knowledge", ("projects", "knowledge"))],
+    [("meetings", ("scope", "notes")), ("knowledge", ("projects", "knowledge"))],
 )
 def test_탐색_지시문은_자기_지도_절만_부른다(name: str, slots: tuple[str, ...]) -> None:
     """탐색 agent 는 오케스트레이터가 조립한 절 중 지시문이 부른 것만 싣습니다. 이름이 틀리면 빈 절이 됩니다."""

@@ -22,7 +22,6 @@ __all__ = [
     "IntentSpec",
     "OrchestratorSpec",
     "ProfileSpec",
-    "ProposalMapSpec",
     "ProviderSpec",
     "RenderingLimits",
     "RepairSpec",
@@ -115,12 +114,8 @@ class RenderingLimits(BaseModel):
     """한 걸음 도구(`project_knowledge_hop`·`transcript_hop`)가 찾는 것과 가까운 순서로 싣는 이웃 수입니다.
     이웃을 다 실으면 한 걸음 결과가 회의·프로젝트 크기만큼 커져, 다음 걸음을 고를 판단이 묻힙니다."""
 
-    proposal_map_items: int = Field(gt=0)
-    """명제 지도 절에 싣는 명제 수입니다. 범위 회의 전체의 합이고, 넘으면 실은 수와 전체 수를 밝힙니다.
-    지도는 턴마다 실리므로 회의가 길어지면 이 값이 턴 앞 토큰을 정합니다."""
-
     proposal_content_chars: int = Field(gt=0)
-    """지도 한 줄에 싣는 명제 내용의 길이입니다. 첫 줄만 이 길이까지 싣고 전문은 `proposal_open` 이 엽니다."""
+    """명제 검색 결과 한 줄에 싣는 명제 내용의 길이입니다. 첫 줄만 이 길이까지 싣고 전문은 `proposal_open` 이 엽니다."""
 
     proposal_window_lines: int = Field(gt=0, le=100)
     """`proposal_open` 이 인용 발화 앞뒤로 여는 전사 줄 수입니다. 구간 하나가 전사 한 번 읽기
@@ -252,18 +247,6 @@ class RepairSpec(BaseModel):
     """이보다 긴 답은 고쳐 쓰지 않습니다. 고쳐 쓰는 호출의 출력이 처음 답 길이만큼 들어서, 비용의 상한입니다."""
 
 
-class ProposalMapSpec(BaseModel):
-    """범위 회의의 명제 지도를 싣을지입니다. 배포는 끄고 실험이 켭니다.
-
-    켜면 범위 회의마다 명제 변경 피드를 처음부터 읽어 턴 앞에 지도를 싣습니다. 그 읽기와 토큰이
-    켜는 값이고, 정답 회수율과 거짓 부재율로 판정합니다.
-    """
-
-    model_config = ConfigDict(frozen=True)
-
-    enabled: bool = False
-
-
 class ProfileSpec(BaseModel):
     """활성 범위 하나에서 무엇으로 답하나입니다."""
 
@@ -297,7 +280,6 @@ class ResolvedProfile(BaseModel):
     explorers: Mapping[str, ExplorerSpec] = Field(default_factory=dict)
     delegation: DelegationSpec = Field(default_factory=DelegationSpec)
     repair: RepairSpec = Field(default_factory=RepairSpec)
-    proposal_map: ProposalMapSpec = Field(default_factory=ProposalMapSpec)
 
     def delegates(self) -> bool:
         """탐색 agent 에 맡기는 구조인가. 스위치가 켜졌고 이 범위에 탐색 agent 가 있을 때입니다."""
@@ -345,8 +327,6 @@ class ChatPolicy(BaseModel):
     repair: RepairSpec = Field(default_factory=RepairSpec)
     """profile 과 상관없이 같은 스위치입니다. 실험이 한 키로 켜고 끕니다."""
 
-    proposal_map: ProposalMapSpec = Field(default_factory=ProposalMapSpec)
-
     def select_profile(self, turn: ChatTurn) -> ResolvedProfile:
         """턴의 활성 범위(`noteIds`·`projectIds` 유무)에 처음 맞는 profile 을 고릅니다.
 
@@ -363,7 +343,6 @@ class ChatPolicy(BaseModel):
             explorers={name: self.explorers[name] for name in spec.explorers},
             delegation=self.delegation,
             repair=self.repair,
-            proposal_map=self.proposal_map,
         )
 
     def call_specs(self) -> tuple[NodeSpec, ...]:

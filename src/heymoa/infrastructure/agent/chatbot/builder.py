@@ -86,7 +86,7 @@ def build_agent_graph(
         models.chat_model(profile.orchestrator(), watch_progress=True),
         prompts,
         Binding(profile, direct, delegations),
-        build_retriever(profile.limits, deps, profile.proposal_map),
+        build_retriever(profile.limits, deps),
         profile.limits.history,
         branches,
         refusal.build_branch(refused),

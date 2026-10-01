@@ -175,9 +175,9 @@ async def test_2턴이_이어지고_턴마다_컨텍스트를_다시_당긴다(
     assert "".join(e["delta"] for e in second if e["event"] == "token") == "두 번째 답입니다"
     # 턴마다 다시 당겨야 진행 중 회의의 최신 전사가 반영됩니다.
     # **턴당 둘입니다** — 워크스페이스 노트 목록(범위를 그 안에서만 본다)과 그 노트 컨텍스트.
-    # 명제 지도가 켜져 있으면 범위 회의의 명제 피드도 턴마다 다시 읽습니다.
+    # 명제 피드는 턴 앞에 읽지 않습니다. 모델이 명제를 열 때만 읽습니다.
     paths = [request.url.path.split("/")[-1] for request in server.calls]
-    assert [path for path in paths if path != "proposal-changes"] == [
+    assert paths == [
         "notes",
         "context",
         "notes",
