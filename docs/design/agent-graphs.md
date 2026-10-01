@@ -94,6 +94,7 @@ flowchart TD
     ORCH -->|"tool_calls 없음 = 그게 답"| END(["END"])
     ORCH -->|"호출 전부가 탐색 위임<br/>호출마다 Send"| EM[["<b>explore_meetings</b>"]]
     ORCH -->|"〃"| EK[["<b>explore_knowledge</b>"]]
+    ORCH -->|"plan_write"| PL[["<b>planning</b><br/>할 일 목록 → 의존이 풀린 것을<br/>탐색에 함께 Send"]]
     ORCH -->|"임자가 linear 하나<br/>+ 인자 valid"| HL[["<b>handoff_linear</b>"]]
     ORCH -->|"임자가 github 하나<br/>+ 인자 valid"| HG[["<b>handoff_github</b>"]]
     ORCH -.->|"맡기는 구조를 끈 profile 만<br/>임자가 direct 하나 · 섞였는데 direct 가 낌"| DT["<b>direct_tools</b><br/>ToolNode"]
@@ -101,6 +102,7 @@ flowchart TD
 
     EM --> ORCH
     EK --> ORCH
+    PL --> ORCH
     DT --> ORCH
     HL --> ORCH
     HG --> ORCH
@@ -131,6 +133,25 @@ flowchart TD
 같이 준다** — 이름이 틀렸다고만 알리면 모델이 다음 턴에 또 지어낸다. 본문은 프롬프트
 `chat/refusal` 이고 목록 줄은 코드가 뒤에 붙인다. `direct_tools` 가 섞인 호출에 답할 때도 같은 본문이다.
 
+## 계획 서브그래프
+
+```mermaid
+flowchart LR
+    A["<b>accept</b><br/>plan_write 를 목록으로<br/>상한 넘으면 안내만"] --> D["<b>dispatch</b><br/>결과를 할 일에 붙임<br/>못 도는 것은 blocked"]
+    D -->|"의존이 풀린 대기 할 일<br/>max_parallel_workers 까지 Send"| W[["<b>worker_meetings · worker_knowledge</b><br/>탐색 루프 + 할 일 collect"]]
+    W --> D
+    D -->|"풀린 것 없음"| E(["오케스트레이터"])
+```
+
+- 여러 회의·여러 자료·이어지는 단계가 걸린 질문은 오케스트레이터가 `plan_write`(계약 `plan.write`, strict)로 할 일 목록을
+  만든다. 목록은 그래프 상태 `plan` 에 두고 메시지 이력에 쌓지 않는다. 오케스트레이터는 `{{plan}}` 절로 할 일마다
+  번호·목표·상태·발견 줄만 읽는다(`rendering/plan.py`). 다시 부르면 목록을 바꾸고 done 으로 적은 할 일의 발견은 지킨다.
+- 실행 순서는 코드가 정한다(`services/chat_plan`): 의존이 풀린 대기 할 일을 상한까지 함께 보내고, 보고하면 done,
+  보고가 없으면 failed, 앞 할 일이 실패했거나 서로 기다리면 blocked. 탐색 결과는 갈래 안 `todo_results` 에만 모은다.
+- 할 일의 `notes` 는 탐색 안의 전사·명제 검색을 그 회의로 좁힌다(`explorers/tools._narrowed`).
+- 상한은 `chat.plan`(`max_todos`·`max_replans`·`max_parallel_workers`). 넘으면 실행하지 않고 안내한다. 계획은 단계 줄로,
+  끝난 할 일은 「① 완료 — 목표」 생각 줄로 흐른다. 맡김을 끄면 계획 도구도 안 보인다.
+
 ## 탐색 agent 서브그래프
 
 ```mermaid
@@ -152,7 +173,7 @@ stateDiagram-v2
     retry --> explore
 ```
 
-- **루프다.** 목표를 하위 질문으로 나누고 찾기(검색 후보 줄) → 고르기 → 열기(`transcript_open`·`proposal_open`)
+- **루프다.** 목표를 하위 질문으로 나누고 찾기(검색 후보 줄) → 고르기 → 한 걸음씩 읽기(`transcript_hop`·`project_knowledge_hop`·`proposal_open`)
   → 대조를 되풀이하다가, 남은 하위 질문은 단서(사람·날짜·관계)를 따라 다음 조회를 정한다. 걸음이 길어져도 되고
   지키는 지연은 오케스트레이터의 첫 글자 하나다. 끝을 정하는 것은 모델의 보고
   (`report_findings`, strict 스키마: 발견마다 사실·근거 번호·회의·시각·이전 값·확신, 찾아본 범위, 못 찾은 하위
@@ -166,13 +187,15 @@ stateDiagram-v2
   그 번호를 답의 표식으로 옮긴다.
 - 다시 불러도 안 바뀌는 실패(`ToolResult.unavailable`, 명제 검색 없음 같은 것)는 연속 실패로 세지 않고, 그 도구를
   다시 부르면 실행하지 않고 이미 알렸다고 답한다.
+- 한 걸음 도구를 이어 타는 수는 `max_hop_depth`(6)까지다. 넘은 걸음은 실행하지 않고 보고하라고 답한다.
+- 한 턴의 서버·DB 읽기는 세마포어 하나(`AgentContext.reads`, `limits.max_concurrent_reads`)를 나눠 쓴다. 넘는 읽기는 기다린다.
 - 같은 도구를 같은 인자로 다시 부르면 실행하지 않고 `chat/duplicate` 로 답한다. 도구 하나의 바깥 실패는
   그 호출에만 `error` 로 답한다(형제 호출은 산다).
 
 | 탐색 agent | 도구 | 보이는 조건 |
 |---|---|---|
-| `meetings` | `meeting.summary` · `transcripts.search` · `transcript.open` · `proposals.search` · `proposal.open` | 늘 |
-| `knowledge` | `project.knowledge`(read · summary · graph) | 선택 프로젝트가 있을 때(`requires_projects`) |
+| `meetings` | `meeting.summary` · `transcripts.search` · `transcript.hop` · `proposals.search` · `proposal.open` | 늘 |
+| `knowledge` | `project.knowledge`(read · summary · hop) | 선택 프로젝트가 있을 때(`requires_projects`) |
 
 ## handoff 서브그래프
 
@@ -355,10 +378,10 @@ profile 은 사용자가 지금 있는 페이지(활성 범위)마다 하나이�
 |---|---|---|
 | `project_knowledge_read` | `item`(K7)을 주면 그 항목과 직접 관계·근거, 안 주면 `project`(P1)의 승인 항목 목록 | 옛 `_list`·`_detail` 을 합쳤다. 벤치마크는 기대 파일이 둘을 갈라 적어 `item` 유무로 옛 이름을 기록한다(`benchmarks/chat/run.py`) |
 | `project_knowledge_summary` | 개념 요약(생성된 글) | 항목이 아니라 생성 결과라 상태(`status`·`stale`)가 따로 붙는다 |
-| `project_knowledge_graph` | 관계를 여러 단계 따라감 | 질문이 「배경」「이어진 것」일 때 고른다. 근거 본문은 안 싣는다 |
+| `project_knowledge_hop` | 출발 항목의 직접 관계만 한 번 읽고, 이웃을 `looking_for` 와 승인 항목 색인 임베딩의 가까움으로 정렬해 `hop_neighbors` 개만 싣는다(색인에 없는 이웃은 뒤에 관계 순서로) | 여러 단계는 모델이 한 걸음씩 고른다. 근거 본문은 안 싣는다 |
 
 턴 앞 근거는 지도 하나다(`retrievers/turn_map.py`). 범위 회의는 번호·제목·날짜·상태와 요약 첫머리, 승인 항목·할
-일은 앞부분, 노트 목록, 선택 프로젝트 줄을 섹션(`scope`·`proposals`·`projects`·`notes`·`knowledge`)으로 내고,
+일은 앞부분, 노트 목록, 선택 프로젝트 줄을 섹션(`scope`·`projects`·`notes`·`knowledge`)으로 내고,
 지시문이 `{{scope}}` 같은 슬롯으로 자리를 정한다(`llm/template.py`). **전사는 회의가 짧아도 싣지 않는다.**
 오케스트레이터가 첫 왕복에 한 번 조립하고(`AgentContext.sections`), 탐색 agent 는 자기 지시문이 부른 절만 가져다 쓴다.
 회의록·프로젝트·승인 항목은 id 가 아니라 대화 번호표(`N3`·`P1`·`K7`·`D3`, `ChatReferences`, checkpoint state 에 남는다)로
@@ -382,10 +405,9 @@ profile 은 사용자가 지금 있는 페이지(활성 범위)마다 하나이�
 
 화면 카드의 요약은 태그를 걷은 본문으로 만든다(`data_tags.strip_tags`).
 
-명제 지도는 따로 켜는 스위치다(`chat.proposal_map.enabled`, 배포 켬). 켜면 범위 회의마다 `proposal-changes` 피드를 처음부터
-읽어 명제별 최신 판으로 접고(`NoteProposals.from_revisions`), `proposals` 섹션에 번호(`D3`)·종류·상태·내용 첫 줄만 싣는다.
-판 이력과 인용 발화 앞뒤 전사는 `proposal_open` 이 연다. 단계 줄은 번호표가 기억한 종류·내용으로 「결정 ‘…’ 이력 보기」를
-쓴다(`ToolSpec.describe`). 명제가 없는 회의(실시간 lane 이 안 돈 회의)는 줄을 안 만든다.
+명제는 턴 앞에 싣지 않는다(명제 지도는 APP-764 에서 지웠다 — 턴마다 회의 피드를 처음부터 읽었다). `proposals_search`(우리 DB)로
+찾고 `proposal_open` 이 판 이력과 인용 발화 앞뒤 전사를 읽는다. 피드는 턴 캐시(`TurnScopedContext.read_proposals`)가 회의마다
+한 번만 읽는다. 단계 줄은 번호표가 기억한 종류·내용으로 「결정 ‘…’ 이력 보기」를 쓴다(`ToolSpec.describe`).
 
 `Binding.visible()`이 **연동 안 된 provider의 핸드오프와 선택 프로젝트가 없는 턴의 지식 탐색을 아예 안 보여준다.**
 없는 것을 부르고 실패하는 것보다 낫다.
@@ -400,14 +422,15 @@ profile 은 사용자가 지금 있는 페이지(활성 범위)마다 하나이�
 |---|---|---|---|
 | 회의 분석 | 결론·결정·할 일·누가 맡았나 | `meeting_summary(note)` | server note context 의 분석. 전사는 안 싣는다 |
 | 명제 | 회의 중 정리된 결정·할 일·쟁점, 상태, 번복 | `proposals_search(queries, notes?)` · `proposal_open(item)` | 우리 명제 색인(`candidate_index`, 의미+표면 RRF) → server 명제 피드로 최신 판, 인용 sequence → 전사 구간 |
-| 전사 | 누가 무슨 말을 했나, 원문, 분석에 없는 세부 | `transcripts_search(queries, notes?)` · `transcript_open(note, at, lines?)` | 우리 전사 색인(`transcript_units`, 정책 `TRANSCRIPT_SEARCH` 의 벡터+트라이그램 RRF) → 조각마다 후보 줄 하나. 열기는 server note context 의 전사(검색이 읽어 둔 캐시) |
+| 전사 | 누가 무슨 말을 했나, 원문, 분석에 없는 세부 | `transcripts_search(queries, notes?)` · `transcript_hop(note, at, looking_for)` | 우리 전사 색인(`transcript_units`, 정책 `TRANSCRIPT_SEARCH` 의 벡터+트라이그램 RRF) → 조각마다 후보 줄 하나. 열기는 server note context 의 전사(검색이 읽어 둔 캐시) |
 | 승인 지식 | 승인된 결정·할 일·관계·개념 요약 | `project_knowledge_*` | server knowledge 조회 |
 
 검색 둘은 질의 1~3개를 받아 질의마다 찾고 RRF 로 합친다(`application/services/rank_fusion.fuse_lists`). 전사 검색은
 찾은 조각을 그 회의 전사의 줄로 되짚어(시작 시각과 본문 앞부분이 같은 줄) 그중 질의 낱말과 가장 많이 겹치는 줄
 하나(같으면 앞 줄)를 `[N1 83:00] 화자: 말` 로 싣고(`services/passages.pick_lines`, 줄 길이 `found_line_chars`),
 회의마다 관련도 순서로 둔다. 조각 통째에 앞뒤 줄을 붙이던 대목은 상한에 넷만 실려 정답이 밀려서 줄였다. 앞뒤 맥락은
-`transcript_open` 이 그 시각에 말하던 줄과 앞뒤 `transcript_open_lines` 줄을 구간별로 연다(`services/passages.open_windows`).
+`transcript_hop` 이 그 시각에 말하던 줄과 앞뒤 `hop_window_lines` 줄을 늘 싣고(`services/passages.open_windows`), 같은 회의에서
+`looking_for` 로 찾은 줄 중 그 구간 밖의 것을 `hop_neighbors` 개까지 붙인다. 모델이 그 줄에서 다음 시각을 고른다.
 맞출 수 없는 조각은 조각 본문을 한 줄로 싣는다. 글자 상한에 걸린 줄은 「N개 줄은 싣지 않았다」로 알린다. `notes` 로 좁힌
 회의에서 0건이면 색인이 있는지 보고(`TranscriptSearch.find_indexed_notes`) 없으면 「색인이 아직 없다」로 알린다 —
 0건을 「그런 말이 없었다」로 읽으면 색인 전 회의에서 거짓 부재가 된다.
