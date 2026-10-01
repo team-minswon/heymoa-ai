@@ -1,6 +1,8 @@
 # 실시간 맥락 분류가 어느 모델로 도는지입니다.
 #
-# 강도가 `none` 인 것은 이 판단이 추론 토큰을 안 쓰기 때문입니다. 근거는 APP-452 입니다.
+# 강도는 `minimal` 입니다. gpt-6-luna 는 `none` 에서 응답의 0~19%(세 번 잰 44 회 중 5 회)를 JSON 대신 생각 글로
+# 내서 cycle 이 실패합니다. `minimal` 은 48 회 모두 정상이었고 지연 p50 3.5→7.0 초, 출력 토큰은 두 배지만 단가가
+# 낮아 5.6/none 보다 쌉니다(10-01 실측). `none` 으로 되돌리는 조건은 그 실패가 사라진 것을 재생으로 확인했을 때입니다.
 #
 # **이 자리를 지배하는 축은 TTFT 입니다.** 처리 지연 목표가 p95 15 초라 품질보다 먼저 보는 것이
 # 첫 토큰까지의 시간입니다. 마감은 `policies.live.model_timeout_seconds` 로 호출에만 겁니다.
@@ -24,11 +26,11 @@
 # 남의 트래픽 통계라 우리 프롬프트·강도·출력 길이의 값이 아닙니다.
 context:
   model: openai/gpt-6-luna
-  effort: none
+  effort: minimal
   prompt: live/context
   output_format: changes
-  # reasoning tail 이 처리 지연 목표를 넘지 않게 하는 상한입니다.
-  output_token_limit: 1024
+  # reasoning tail 이 처리 지연 목표를 넘지 않게 하는 상한입니다. minimal 의 출력 최대 855 를 덮습니다.
+  output_token_limit: 1536
 
 # 선별: 모델에게 보일 명제 후보를 어떻게 고르나입니다. 표면형·식별자·의미·되살리기 네 축을 RRF 로
 # 합칩니다. 가중치 0 은 그 축을 안 세웁니다. 실제 회의 재생(`tests/replay/arms.py`)으로 재서 바꿉니다.
