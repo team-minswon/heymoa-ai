@@ -93,5 +93,6 @@ profiles:
     # `chat.profiles.chat.repair.enabled: true` 로 켜고, 배포는 그 수치를 본 뒤 정합니다.
     repair: { enabled: false, timeout_seconds: 20, max_answer_chars: 4000 }
     # 범위 회의의 명제 지도(번호·종류·상태·내용 첫 줄)를 턴 앞에 싣습니다. 회의마다 명제 변경 피드를
-    # 처음부터 읽습니다. 실험이 `chat.profiles.chat.proposal_map.enabled: true` 로 켭니다.
-    proposal_map: { enabled: false }
+    # 처음부터 읽습니다. 긴 회의 정답 회수를 올리고 짧은 회의에서 손해가 없어 켭니다(2026-10-01 최종 비교).
+    # 되돌리는 신호는 피드 읽기가 턴 지연 꼬리를 늘리거나 server 부하가 될 때입니다.
+    proposal_map: { enabled: true }
