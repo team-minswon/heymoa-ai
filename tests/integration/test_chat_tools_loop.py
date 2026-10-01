@@ -472,3 +472,125 @@ async def test_자동_방식은_긴_범위를_색인으로_싣고_도구로_읽�
         True,
         True,
     )
+
+
+PROPOSAL = "0K9GVJT2C4Q2A"
+SPOKEN = [
+    "서연: 제출은 11월 3일로 하죠.",
+    "도윤: 네.",
+    "하나: 일정 확인할게요.",
+    "서연: 3일은 취소하고 17일로 잡겠습니다.",
+]
+
+
+def _revision(number: int, content: str, sequence: int) -> dict[str, Any]:
+    return {
+        "proposalId": PROPOSAL,
+        "revision": number,
+        "kind": "DECISION",
+        "status": "OPEN",
+        "closeReason": None,
+        "content": content,
+        "createdSequence": 1,
+        "citations": [{"segmentId": "0HZX2K7M9Q4AH", "sequence": sequence, "role": "SUPPORTS"}],
+        "metadata": {},
+    }
+
+
+def _feed_server(server: _Server) -> httpx.MockTransport:
+    """노트·목록은 `_Server` 가, 명제 피드와 전사 구간은 여기서 답합니다."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path.endswith("/proposal-changes"):
+            changes = [
+                {
+                    "cursor": "1",
+                    "operation": "CREATE",
+                    "revisions": [_revision(1, "제출은 11월 3일", 1)],
+                },
+                {
+                    "cursor": "2",
+                    "operation": "AMEND",
+                    "revisions": [_revision(2, "제출은 11월 17일", 4)],
+                },
+            ]
+            data: dict[str, Any] = {"changes": changes}
+        elif path.endswith("/transcript"):
+            after, limit = int(request.url.params["after"]), int(request.url.params["limit"])
+            data = {
+                "segments": [
+                    {"sequence": at + 1, "text": SPOKEN[at], "startedAtMs": at * 1000}
+                    for at in range(after, min(after + limit, len(SPOKEN)))
+                ],
+                "meetingEnded": True,
+                "boundarySequence": len(SPOKEN),
+            }
+        else:
+            return server(request)
+        return httpx.Response(200, json={"success": True, "data": data, "error": None})
+
+    return httpx.MockTransport(handler)
+
+
+@pytest.fixture
+def mapping(monkeypatch: pytest.MonkeyPatch) -> None:
+    """실험이 켜는 것과 같은 덮어쓰기로 명제 지도를 켭니다."""
+    policies = apply_overrides(load_policies(), {"chat.profiles.chat.proposal_map.enabled": True})
+    monkeypatch.setattr(assembly, "load_policies", lambda: policies)
+
+
+def _opening_model() -> ScriptedChatModel:
+    return ScriptedChatModel(
+        replies=[
+            AIMessage(
+                content="",
+                tool_calls=[ToolCall(name="proposal_open", args={"item": "D1"}, id="c1")],
+            ),
+            AIMessage(content="제출일은 11월 17일입니다."),
+        ],
+        prompts=[],
+    )
+
+
+@pytest.mark.usefixtures("mapping")
+async def test_명제_지도가_범위_회의의_최신_판을_싣는다(seeded: str, valkey_url: str) -> None:
+    model = _opening_model()
+    app = _app(seeded, valkey_url, _Server(), model, transport=_feed_server(_Server()))
+
+    async with app.router.lifespan_context(app):
+        await _send(app, "제출일 언제예요?", noteIds=[OUR_NOTE])
+
+    first = "".join(str(m.content) for m in model.prompts[0])
+    assert '<evidence name="proposals">' in first
+    assert "- [D1] 결정 · 열림 · 제출은 11월 17일 · 1번 바뀜" in first
+
+
+@pytest.mark.usefixtures("mapping")
+async def test_proposal_open이_판_이력과_인용_구간을_돌려준다(seeded: str, valkey_url: str) -> None:
+    model = _opening_model()
+    app = _app(seeded, valkey_url, _Server(), model, transport=_feed_server(_Server()))
+
+    async with app.router.lifespan_context(app):
+        events = await _send(app, "제출일 언제예요?", noteIds=[OUR_NOTE])
+
+    tool_output = next(
+        str(m.content)
+        for batch in model.prompts
+        for m in batch
+        if type(m).__name__ == "ToolMessage"
+    )
+    assert "- 1판 · 열림 · 제출은 11월 3일 (인용 #1)" in tool_output
+    assert "#4 [00:03] 서연: 3일은 취소하고 17일로 잡겠습니다. (인용)" in tool_output
+    assert events[-1]["content"] == "제출일은 11월 17일입니다."
+
+
+@pytest.mark.usefixtures("mapping")
+async def test_명제를_여는_단계_줄은_무엇을_여는지_말한다(seeded: str, valkey_url: str) -> None:
+    app = _app(seeded, valkey_url, _Server(), _opening_model(), transport=_feed_server(_Server()))
+
+    async with app.router.lifespan_context(app):
+        events = await _send(app, "제출일 언제예요?", noteIds=[OUR_NOTE])
+
+    started = next(e for e in events if e["event"] == "tool_call_start")
+    assert started["summary"] == "결정 ‘제출은 11월 17일’ 이력 보기"
