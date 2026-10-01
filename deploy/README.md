@@ -48,6 +48,8 @@ aws ecs update-service --cluster heymoa --service heymoa-ai --force-new-deployme
 | `OTEL_EXPORTER_OTLP_HEADERS` | `heymoa/ai/prod`의 같은 이름 키 (`Authorization=Basic …`) | `opentelemetry-instrument`가 시작 시점에 읽는다. 옛 `GRAFANA_CLOUD_OTLP_TOKEN` 키는 EC2 `deploy.sh` 몫이었고 그 스크립트와 함께 쓰임이 사라져 **2026-09-04 에 시크릿에서 지웠다** |
 | `VALKEY_PASSWORD` | `heymoa/valkey/auth` 통째 | Valkey 클라이언트가 설정에서 읽는다 (PRO-44) |
 
+**어느 키가 꼭 있어야 하는지는 코드가 정본이다** — `settings.py` 의 `REQUIRED_IN_PROD` 표식. 배포가 마이그레이션 앞에서 `scripts.check_settings` 로 보고, 빠지면 키 이름을 찍고 멈춘다 (APP-525).
+
 ## 손으로 할 때 (Actions 가 안 뜰 때)
 
 `deploy.yml` 과 같은 순서를 같은 명령으로 한다. 자격증명을 먼저 얻는다 (`AWS_PROFILE=heymoa`).
@@ -62,7 +64,8 @@ docker buildx build --platform linux/arm64 --provenance=false -f infra/Dockerfil
 sed "s|IMAGE_PLACEHOLDER|$REG/heymoa-ai:$SHA|" deploy/ecs/task-definition.json > /tmp/td.json
 aws ecs register-task-definition --cli-input-json file:///tmp/td.json --query 'taskDefinition.revision'
 
-# 마이그레이션 (일회성 태스크. deploy.yml 의 run_once 와 같다)
+# 필수 설정 검사 → 마이그레이션 (일회성 태스크. deploy.yml 의 run_once 와 같다. command 만 바꿔 두 번)
+#   ["python","-m","scripts.check_settings"]  →  ["alembic","upgrade","head"]
 aws ecs run-task --cluster heymoa --launch-type FARGATE --task-definition heymoa-ai:<rev> \
   --network-configuration 'awsvpcConfiguration={subnets=[subnet-0b7a79a21fbaf14df,subnet-0677c2d75152dc14a],securityGroups=[sg-089179d9e8038f959],assignPublicIp=ENABLED}' \
   --overrides '{"containerOverrides":[{"name":"heymoa-ai","command":["alembic","upgrade","head"]}]}'
@@ -86,6 +89,8 @@ aws logs tail /ecs/heymoa-ai --since 10m --follow
 
 | 증상 | 볼 곳 |
 |---|---|
+| 배포가 `Check required settings` 에서 멈춤 | 그 단계 로그에 빠진 키 이름이 있다. `heymoa/ai/prod` 에 채우고 다시 누른다 |
+| 서킷 브레이커가 켜져 있나 | `aws ecs describe-services --cluster heymoa --services heymoa-ai --query 'services[0].deploymentConfiguration.deploymentCircuitBreaker'` |
 | 태스크가 `STOPPED` | `describe-tasks`의 `stoppedReason`. 시크릿 주입 실패면 실행 롤의 `heymoa-ecs-secrets-read` |
 | `AccessDeniedException` 로그 | 태스크 롤 `heymoa-ai-task-role`의 시크릿 읽기 |
 | server가 `heymoa-ai`를 못 푼다 | server 서비스의 Service Connect가 켜져 있나, 같은 네임스페이스인가. 태스크 SG의 8000 자기 참조 인바운드 |
