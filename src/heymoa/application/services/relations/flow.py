@@ -238,13 +238,15 @@ class LiveRelationService:
     ) -> None:
         """흐름 하나를 돌립니다. **실패는 여기서 멈춥니다** — 다른 회의와 분류 cycle 은 계속 돕니다.
 
-        끝난 회의와 남이 임대를 쥔 회의는 판정하지 않고 건너뜁니다.
+        끝난 회의와 남이 임대를 쥔 회의는 판정하지 않고 건너뜁니다. 임대에 막히거나 실패한 흐름의
+        끝점 변화는 합쳐 두었다가 다음 tick 이 다시 띄웁니다.
         """
         started = self._monotonic()
         counts: RelationCounts | None = None
         error_type: str | None = None
+        given: tuple[LiveSnapshot, Sequence[Change]] | None = None
         try:
-            snapshot, changes = await source()
+            given = snapshot, changes = await source()
             if snapshot.meeting_ended:
                 self._skipped[RelationSkip.ENDED] += 1
                 return
@@ -260,6 +262,9 @@ class LiveRelationService:
                 await self._leases.release_relation_lease(note_id, owner)
         except Exception as error:  # noqa: BLE001
             error_type = type(error).__name__
+            # 폴링은 끝점 변화를 다시 찾지 못해, 실패한 흐름의 변화는 다음 tick 이 다시 띄우게 둡니다.
+            if given is not None and given[1]:
+                _merge(self._held, *given)
         elapsed = max(0, round((self._monotonic() - started) * 1000))
         self._finished.append(RelationRunReport(note_id, trigger, elapsed, counts, error_type))
 

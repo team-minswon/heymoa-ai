@@ -10,9 +10,14 @@ from dataclasses import replace
 import anyio
 
 from heymoa.application.dto.live import Proposal
-from heymoa.application.dto.relations import RelationQuery
+from heymoa.application.dto.relations import RelationCounts, RelationQuery
 from heymoa.application.interfaces.live.runs import LiveRuns
-from heymoa.application.interfaces.relations import RelationJudge, RelationJudgeError
+from heymoa.application.interfaces.relations import (
+    RelationFlow,
+    RelationJudge,
+    RelationJudgeError,
+    RelationLedgerError,
+)
 from heymoa.application.services.relations.flow import LiveRelationService, RelationSkip
 from heymoa.application.services.relations.stage import RelationStage
 from heymoa.application.dto.live.change import Change
@@ -185,3 +190,35 @@ async def test_관계_이력을_못_읽어도_분류_시도는_처리로_닫힙�
         report = await _service(runs=runs, repository=repository, relations=relations).tick()
 
     assert report.notes[0].attempt_status is AttemptStatus.PROCESSED
+
+
+class _FailingOnceFlow(RelationFlow):
+    """첫 흐름은 이력을 못 써 실패하고, 그 뒤로는 받은 끝점 변화를 기록합니다."""
+
+    def __init__(self) -> None:
+        self.failed = False
+        self.changes: list[Change] = []
+
+    async def run_relations(
+        self, snapshot: LiveSnapshot, changes: Sequence[Change]
+    ) -> RelationCounts | None:
+        if not self.failed:
+            self.failed = True
+            raise RelationLedgerError("이력을 쓰지 못했습니다")
+        self.changes += changes
+        return None
+
+
+async def test_흐름이_실패한_끝점_변화는_다음_tick_에_다시_돈다() -> None:
+    """폴링은 끝점 변화를 다시 찾지 못합니다. 실패한 흐름이 변화를 버리면 그 변화는 사라집니다."""
+    repository = FakeLiveProgressRepository()
+    flow = _FailingOnceFlow()
+    relations = LiveRelationService(
+        flow, _ScriptedRuns(), repository, repository, notes_per_tick=8, lease_seconds=60
+    )
+    correct = Change(1, Operation.CORRECT, _proposal(1, ProposalKind.DECISION), None, None, ())
+
+    await relations.start_relations(_with_arrivals(), (correct,))
+    await relations.tick()
+
+    assert flow.changes == [correct]
