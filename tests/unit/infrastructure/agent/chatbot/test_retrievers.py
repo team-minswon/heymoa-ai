@@ -156,6 +156,14 @@ async def test_회의록이_없는_선택_프로젝트도_지식_조회_ID를_�
     assert "선택 프로젝트: [P1]" in block
 
 
+async def test_선택_프로젝트가_없으면_선택해야_승인_지식을_읽는다고_알린다() -> None:
+    """없으면 projects 절이 비어, 모델이 프로젝트 승인 지식을 「자료에 없다」고 답했습니다(no-selected-project)."""
+    block = await _block(
+        build_retriever(ContextKind.SCOPED, TURN, _deps()), _context(Sources(notes=workspace()))
+    )
+    assert "선택된 프로젝트가 없습니다. 승인 지식은 프로젝트를 선택해야 읽습니다." in block
+
+
 class _Knowledge:
     """승인 항목 목록만 답하는 조회 창구입니다. 무엇을 물었는지와 실패 여부만 가릅니다."""
 
@@ -340,7 +348,7 @@ async def test_근거_절마다_자료_태그로_감싼다() -> None:
         (body.startswith(f'<evidence name="{name}">'), body.endswith("</evidence>"))
         for name, body in sections.items()
         if body
-    ] == [(True, True), (True, True)]
+    ] == [(True, True)] * 3
 
 
 async def test_전사_속_태그는_근거_절을_닫지_못한다() -> None:
