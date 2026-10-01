@@ -1,74 +1,65 @@
-import json
-
-import pytest
+from dataclasses import replace
 
 from heymoa.application.dto.knowledge_graph import TraversalResult
-from heymoa.application.dto.project_knowledge import KnowledgeReadError
+from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedRelation
 from heymoa.application.services.chat_references import ChatReferences, KnowledgeHandle
 from heymoa.domain.value_objects.knowledge_graph import TraversalOutcome
-from heymoa.infrastructure.rendering.knowledge_graph import render_traversal
+from heymoa.infrastructure.rendering.knowledge_graph import render_hop
 from tests.unit.application.knowledge_graph.graph_double import PROJECT, item, relation
 
-TASK, DECISION, ISSUE = item(1), item(2), item(3)
-CAUSED = relation(10, TASK, DECISION)
-BLOCKED = relation(11, ISSUE, TASK)
+START, NEAR, FAR = item(1, content="출발"), item(2, content="가까움"), item(3, content="멂")
 
 
-def result(outcome: TraversalOutcome = TraversalOutcome.COMPLETE) -> TraversalResult:
-    unread = (item(4).reference,) if outcome.is_partial else ()
-    return TraversalResult(
-        4, outcome, (TASK, DECISION, ISSUE), (CAUSED, BLOCKED), unread, 2, 1, 1, 1
+def result(
+    *relations: ApprovedRelation, outcome: TraversalOutcome = TraversalOutcome.COMPLETE
+) -> TraversalResult:
+    touched = {end for each in relations for end in (each.source, each.target)}
+    items = tuple(each for each in (START, NEAR, FAR) if each.reference in touched)
+    unread = (item(9).reference,) if outcome.is_partial else ()
+    return TraversalResult(4, outcome, items, relations, unread, 1, 1, 1, 1)
+
+
+def replaced(id: int, newer: ApprovedItem, older: ApprovedItem) -> ApprovedRelation:
+    return replace(relation(id, newer, older), kind="REPLACES", label="대체")
+
+
+def _render(value: TraversalResult, ranked: tuple[ApprovedItem, ...], total: int = 2) -> str:
+    references = ChatReferences()
+    references.items.label_of(KnowledgeHandle(str(PROJECT), 4, START.reference))
+    return render_hop(
+        value, [each.reference for each in ranked], total, str(PROJECT), 80, references
     )
 
 
-def _render(value: TraversalResult, limit: int, references: ChatReferences | None = None) -> str:
-    return render_traversal(value, str(PROJECT), limit, references or ChatReferences())
+def test_이웃은_받은_순서로_서고_줄_아래에_출발_항목과_잇는_관계가_붙습니다() -> None:
+    text = _render(result(relation(10, START, FAR), relation(11, START, NEAR)), (NEAR, FAR))
+
+    assert [line[:6] for line in text.splitlines()[1:]] == ["- [K2]", "  - [R", "- [K3]", "  - [R"]
 
 
-def test_예산_안이면_관계와_항목을_전부_싣습니다() -> None:
-    body = json.loads(_render(result(), 10000))
+def test_줄인_이웃은_전체_수를_머리에_밝힙니다() -> None:
+    text = _render(result(relation(10, START, FAR), relation(11, START, NEAR)), (NEAR,))
 
-    assert (len(body["items"]), len(body["relations"]), body["omitted_relations"]) == (3, 2, 0)
-
-
-def test_항목과_관계는_id_가_아니라_번호로_보입니다() -> None:
-    """모델은 번호를 옮기고 표가 id·revision·승인 버전으로 되돌립니다."""
-    references = ChatReferences()
-
-    body = json.loads(_render(result(), 10000, references))
-
-    assert (
-        body["relations"][0]["source"],
-        body["relations"][0]["number"],
-        references.items.item_at(body["relations"][0]["source"]),
-    ) == ("K1", "R1", KnowledgeHandle(str(PROJECT), 4, TASK.reference))
+    assert text.splitlines()[0] == "직접 이어진 이웃 2개 중 찾는 것과 가까운 1개입니다."
 
 
-def test_종료_사유와_읽지_못한_항목을_함께_알립니다() -> None:
-    body = json.loads(_render(result(TraversalOutcome.DEPTH_LIMIT), 10000))
+def test_서버_상한에_잘렸으면_더_있을_수_있다고_밝힙니다() -> None:
+    value = result(relation(10, START, NEAR), outcome=TraversalOutcome.RELATION_LIMIT)
 
-    assert (body["outcome"], body["partial"], body["unread"]) == ("DEPTH_LIMIT", True, ["K4"])
-
-
-def test_예산을_넘으면_뒤쪽_관계와_그것만_가리키던_항목을_뺍니다() -> None:
-    full = _render(result(), 10000)
-
-    body = json.loads(_render(result(), len(full) - 1))
-
-    assert (
-        [x["number"] for x in body["relations"]],
-        {x["number"] for x in body["items"]},
-        body["omitted_relations"],
-        body["partial"],
-    ) == (["R1"], {"K1", "K2"}, 1, True)
+    assert "다 읽지 못했으니" in _render(value, (NEAR,), 1)
 
 
-def test_관계를_하나도_못_실으면_빈_그래프_대신_실패입니다() -> None:
-    """탐색은 COMPLETE 여도 모델이 본 것이 비었으면 완전한 결과가 아닙니다."""
-    with pytest.raises(KnowledgeReadError, match="GRAPH_TOO_LARGE"):
-        _render(result(), 150)
+def test_대체_관계는_이전_항목에서_나중_항목으로_읽힙니다() -> None:
+    """서버 관계의 source 는 나중 항목입니다. 화살표를 시간순으로 읽으면 이력이 거꾸로 됩니다."""
+    old = replace(NEAR, current=False)
+    value = TraversalResult(
+        4, TraversalOutcome.COMPLETE, (START, old), (replaced(10, START, old),), (), 1, 1, 1, 1
+    )
+
+    assert "[K2] 가까움 이전(이력) → [K1] 출발 나중(현재)" in _render(value, (old,), 1)
 
 
-def test_관계를_다_빼도_예산을_넘으면_실패입니다() -> None:
-    with pytest.raises(KnowledgeReadError, match="GRAPH_TOO_LARGE"):
-        _render(result(), 10)
+def test_관계가_없으면_없다고_답합니다() -> None:
+    value = TraversalResult(4, TraversalOutcome.NO_RELATIONS, (), (), (), 1, 1, 1, 1)
+
+    assert _render(value, (), 0) == "이 항목들에 이어진 관계가 없습니다."

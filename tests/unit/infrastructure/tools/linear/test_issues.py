@@ -207,7 +207,7 @@ async def test_없는_이슈가_아닌_graphql_오류는_원문이_나온다() -
     result = await _run(build_search_issues, _replies(body, []), term="APP-249")
 
     assert result.failed
-    assert "Argument Validation Error" in result.text, f"원인이 사라졌습니다: {result.text}"
+    assert "Argument Validation Error" in result.detail, f"원인이 사라졌습니다: {result.detail}"
 
 
 async def test_식별자_조회의_401은_못_찾음으로_안_둔갑한다() -> None:
@@ -497,4 +497,4 @@ async def test_거절_사유가_문구에_실린다() -> None:
 
     result = await _run(build_search_issues, _replies(body, []), term="APP-249")
 
-    assert "description가 너무 깁니다" in result.text, f"사유가 사라졌습니다: {result.text}"
+    assert "description가 너무 깁니다" in result.detail, f"사유가 사라졌습니다: {result.detail}"

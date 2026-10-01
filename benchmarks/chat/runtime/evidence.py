@@ -24,11 +24,14 @@ def _evidence_texts(model_input: Any) -> Iterator[str]:
 
     **유저 메시지와 모델 자기 답은 뺍니다** — 질문은 채점 대상이고 답은 산출물입니다.
     근거로 세면 자기 답으로 자기를 정당화하게 됩니다.
+
+    **맨 앞 지시문(`Stable`)도 뺍니다.** `call_linked` 가 지시문을 늘 첫 메시지로 싣습니다.
+    지시문의 합성 예시를 근거로 세면 지어낸 답이 근거 있는 답으로 채점됩니다.
     """
     messages = (
         model_input if isinstance(model_input, list) else getattr(model_input, "messages", [])
     )
-    for message in messages:
+    for message in messages[1:]:
         if isinstance(message, SystemMessage | ToolMessage):
             yield str(message.content)
 

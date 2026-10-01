@@ -1,24 +1,20 @@
-import json
-import logging
+"""승인 지식 한 걸음(`project_knowledge_hop`)이 직접 관계만 읽고, 이웃을 찾는 것과 가까운 순서로 세우나."""
+
 from dataclasses import replace
 from typing import Any, cast
 
-import pytest
 from langchain.tools import ToolRuntime
 
 from heymoa.application.dto.project_analysis.input import ApprovedItem
-from heymoa.application.dto.project_knowledge import (
-    KnowledgeItem,
-    KnowledgeItemRead,
-    KnowledgeReader,
+from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.interfaces.project_knowledge_index import (
+    KnowledgeAxes,
+    ProjectKnowledgeIndex,
 )
-from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
-from heymoa.application.policies.knowledge_graph import KnowledgeGraphPolicy
 from heymoa.application.services.chat_references import KnowledgeHandle
 from heymoa.application.services.knowledge_graph import GraphRetriever
 from heymoa.infrastructure.runtime import AgentContext
-from heymoa.infrastructure.tools.knowledge_graph import build_traverse
-from heymoa.infrastructure.tools.project_knowledge import build_detail
+from heymoa.infrastructure.tools.knowledge_graph import build_hop
 from tests.factories.chat import context
 from tests.factories.policies import RENDERING
 from tests.unit.application.knowledge_graph.graph_double import (
@@ -30,27 +26,59 @@ from tests.unit.application.knowledge_graph.graph_double import (
     relation,
 )
 
-TASK, DECISION, ISSUE = item(1), item(2), item(3)
+START = item(1, content="출시일 결정")
+NEAR, FAR, UNINDEXED, DEEP = (
+    item(2, content="스토어 심사"),
+    item(3, content="사무실 이전"),
+    item(4, content="색인 없음"),
+    item(5, content="두 걸음 밖"),
+)
 GRAPH = FakeKnowledgeGraph(
-    (TASK, DECISION, ISSUE), (relation(10, TASK, DECISION), relation(11, DECISION, ISSUE))
+    (START, NEAR, FAR, UNINDEXED, DEEP),
+    (
+        relation(10, START, FAR),
+        relation(11, START, UNINDEXED),
+        relation(12, START, NEAR),
+        relation(13, NEAR, DEEP),
+    ),
 )
 
 
-def runtime(
-    projects: tuple[str, ...] = (str(PROJECT),),
-    known: tuple[ApprovedItem, ...] = (TASK, DECISION, ISSUE),
-) -> ToolRuntime[AgentContext]:
+class _Index:
+    """질의와 항목의 의미 축을 정해 둔 색인입니다. 색인에 없는 항목은 축이 없습니다."""
+
+    def __init__(self, semantic: dict[Tsid, float]) -> None:
+        self._semantic = semantic
+        self.asked: list[tuple[str, ...]] = []
+
+    async def measure_axes(
+        self, project_id: Tsid, queries: tuple[str, ...]
+    ) -> tuple[tuple[KnowledgeAxes, ...], ...]:
+        self.asked.append(queries)
+        axes = tuple(
+            KnowledgeAxes(each.reference, 0.0, self._semantic.get(each.reference.id))
+            for each in GRAPH.items
+        )
+        return tuple(axes for _ in queries)
+
+
+INDEX = cast(
+    ProjectKnowledgeIndex,
+    _Index({NEAR.reference.id: 0.9, FAR.reference.id: 0.1, START.reference.id: 1.0}),
+)
+
+
+def _runtime(known: tuple[ApprovedItem, ...] = (START,)) -> ToolRuntime[AgentContext]:
     ctx = context()
     ctx = replace(
         ctx,
         turn=replace(
             ctx.turn,
-            project_ids=projects,
+            project_ids=(str(PROJECT),),
             workspace_id=str(READER.workspace_id),
             requested_by_user_id=str(READER.requested_by),
         ),
     )
-    # 리트리버가 목록을 실으며 매기는 번호입니다. TASK 가 K1 입니다.
     for each in known:
         ctx.references.items.label_of(KnowledgeHandle(str(PROJECT), 4, each.reference))
     return ToolRuntime(
@@ -58,131 +86,73 @@ def runtime(
         context=ctx,
         config={},
         stream_writer=lambda _: None,
-        tool_call_id="g1",
+        tool_call_id="h1",
         store=None,
     )
 
 
-def deps(graph: FakeKnowledgeGraph, limits: KnowledgeGraphPolicy | None = None) -> GraphRetriever:
-    return GraphRetriever(graph, limits or policy())
-
-
-def args(**overrides: Any) -> dict[str, Any]:
-    return {"start": ["K1"], "depth": 2, "runtime": runtime(), **overrides}
-
-
-async def test_시작_항목에서_depth_만큼_읽어_항목과_관계를_돌려줍니다() -> None:
-    message = await build_traverse(deps(GRAPH), RENDERING).ainvoke(
-        {"type": "tool_call", "id": "g1", "name": "project_knowledge_graph", "args": args(depth=3)}
+async def _hop(index: Any = INDEX, graph: FakeKnowledgeGraph = GRAPH, **args: Any) -> str:
+    tool = build_hop(GraphRetriever(graph, policy()), index, RENDERING)
+    text: str = await tool.ainvoke(
+        {"items": ["K1"], "looking_for": "출시 심사", "runtime": _runtime(), **args}
     )
-
-    body = json.loads(message.content)
-    assert (
-        body["outcome"],
-        len(body["items"]),
-        len(body["relations"]),
-        message.artifact.found,
-    ) == (
-        "COMPLETE",
-        3,
-        2,
-        3,
-    )
+    return text
 
 
-async def test_정책_깊이를_넘는_요청은_거절하지_않고_잘린_결과로_돌려줍니다() -> None:
-    text = await build_traverse(deps(GRAPH, policy(max_depth=1)), RENDERING).ainvoke(args())
+def _neighbors(text: str) -> list[str]:
+    """이웃 줄의 내용입니다. 줄 모양은 `- [K2] [DECISION] 내용 · 현재` 입니다."""
+    return [
+        line.split("] ", 2)[2].split(" · ")[0]
+        for line in text.splitlines()
+        if line.startswith("- [K")
+    ]
 
-    body = json.loads(text)
-    assert (body["outcome"], body["unread"]) == ("DEPTH_LIMIT", ["K2"])
+
+async def test_이웃을_찾는_것과_가까운_순서로_세우고_색인에_없는_이웃은_뒤에_관계_순서로_둡니다() -> (
+    None
+):
+    text = await _hop()
+
+    assert _neighbors(text) == ["스토어 심사", "사무실 이전", "색인 없음"]
 
 
-async def test_선택_프로젝트_밖이면_서버에_묻지_않습니다() -> None:
+async def test_직접_관계만_읽어_두_걸음_밖_항목은_싣지_않습니다() -> None:
     graph = replace(GRAPH, queries=[])
 
-    text = await build_traverse(deps(graph), RENDERING).ainvoke(args(runtime=runtime(())))
+    text = await _hop(graph=graph)
 
-    assert text.startswith("PROJECT_NOT_SELECTED:") and not graph.queries
+    assert ("두 걸음 밖" not in text, len(graph.queries)) == (True, 1)
 
 
-async def test_목록에_없는_시작_번호는_HTTP_전에_실패합니다() -> None:
+async def test_정책_수를_넘는_이웃은_가까운_것만_싣고_전체_수를_밝힙니다() -> None:
+    tool = build_hop(
+        GraphRetriever(GRAPH, policy()), INDEX, RENDERING.model_copy(update={"hop_neighbors": 1})
+    )
+
+    text = await tool.ainvoke({"items": ["K1"], "looking_for": "출시 심사", "runtime": _runtime()})
+
+    assert (_neighbors(text), "3개 중" in text) == (["스토어 심사"], True)
+
+
+async def test_색인이_없으면_관계_순서로_싣고_정렬하지_못했다고_알립니다() -> None:
+    message = await build_hop(GraphRetriever(GRAPH, policy()), None, RENDERING).ainvoke(
+        {
+            "type": "tool_call",
+            "id": "h1",
+            "name": "project_knowledge_hop",
+            "args": {"items": ["K1"], "looking_for": "출시 심사", "runtime": _runtime()},
+        }
+    )
+
+    assert (_neighbors(message.content), message.artifact.notice != "") == (
+        ["사무실 이전", "색인 없음", "스토어 심사"],
+        True,
+    )
+
+
+async def test_목록에_없는_번호는_서버에_묻지_않습니다() -> None:
     graph = replace(GRAPH, queries=[])
 
-    text = await build_traverse(deps(graph), RENDERING).ainvoke(args(start=["K9"]))
+    text = await _hop(graph=graph, items=["K9"])
 
     assert text.startswith("UNKNOWN_REFERENCE:") and not graph.queries
-
-
-async def test_같은_시작_항목을_두_번_적으면_HTTP_전에_실패합니다() -> None:
-    graph = replace(GRAPH, queries=[])
-
-    text = await build_traverse(deps(graph), RENDERING).ainvoke(args(start=["K1", "K1"]))
-
-    assert text.startswith("INVALID_REQUEST:") and not graph.queries
-
-
-@pytest.mark.parametrize(
-    "other",
-    [
-        KnowledgeHandle(str(PROJECT), 5, ISSUE.reference),
-        KnowledgeHandle("0HZX2K7M9Q4AE", 4, ISSUE.reference),
-    ],
-    ids=["승인 버전이 다름", "프로젝트가 다름"],
-)
-async def test_한_승인_버전_한_프로젝트가_아닌_시작은_HTTP_전에_실패합니다(
-    other: KnowledgeHandle,
-) -> None:
-    """섞인 시작을 그대로 보내면 서버는 한 승인 버전으로만 읽어, 다른 쪽 항목이 조용히
-    빠진 그래프가 사실처럼 돌아옵니다."""
-    graph = replace(GRAPH, queries=[])
-    ctx = runtime(known=(TASK,))
-    label = ctx.context.references.items.label_of(other)
-
-    text = await build_traverse(deps(graph), RENDERING).ainvoke(
-        args(start=["K1", label], runtime=ctx)
-    )
-
-    assert text.startswith("INVALID_REQUEST:") and not graph.queries
-
-
-async def test_섞인_시작은_어느_규칙에_걸렸는지_남긴다(caplog: pytest.LogCaptureFixture) -> None:
-    ctx = runtime(known=(TASK,))
-    label = ctx.context.references.items.label_of(
-        KnowledgeHandle(str(PROJECT), 5, DECISION.reference)
-    )
-
-    with caplog.at_level(logging.WARNING, logger="heymoa.infrastructure.tools"):
-        await build_traverse(deps(GRAPH), RENDERING).ainvoke(args(start=["K1", label], runtime=ctx))
-
-    assert "where=knowledge_graph.traverse_graph:" in caplog.text
-
-
-async def test_목록에_없던_이웃_항목도_번호를_받아_상세로_이어_읽습니다() -> None:
-    """탐색이 실은 끝점에 번호가 없으면 모델이 그 항목의 근거를 더 읽을 길이 없습니다.
-    번호를 표가 되돌리므로 상세 조회는 그 항목의 id 와 승인 버전으로 나가야 합니다."""
-    ctx = runtime(known=(TASK,))
-    knowledge = _OneItem()
-
-    text = await build_traverse(deps(GRAPH), RENDERING).ainvoke(args(depth=1, runtime=ctx))
-    numbers = [each["number"] for each in json.loads(text)["items"]]
-    await build_detail(
-        cast(ProjectKnowledge, knowledge),
-        RENDERING,
-    ).ainvoke({"item": numbers[-1], "runtime": ctx})
-
-    assert (numbers, knowledge.asked[0].item_id, knowledge.asked[0].approval_version) == (
-        ["K1", "K2"],
-        DECISION.reference.id,
-        4,
-    )
-
-
-class _OneItem:
-    """상세 조회가 무엇을 물었는지만 남기는 창구입니다."""
-
-    def __init__(self) -> None:
-        self.asked: list[KnowledgeItemRead] = []
-
-    async def read_item(self, reader: KnowledgeReader, query: KnowledgeItemRead) -> KnowledgeItem:
-        self.asked.append(query)
-        return KnowledgeItem(4, DECISION, None, None)

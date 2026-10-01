@@ -178,7 +178,7 @@ async def issue_by_identifier(transport: Transport, token: str, term: str) -> di
     try:
         data = await execute(transport, token, ISSUE_BY_IDENTIFIER_QUERY, {"id": term.upper()})
     except LinearError as exc:
-        if any(marker in str(exc).lower() for marker in NOT_FOUND_MARKERS):
+        if any(marker in exc.detail.lower() for marker in NOT_FOUND_MARKERS):
             return None
         raise
     return child(data, "issue")

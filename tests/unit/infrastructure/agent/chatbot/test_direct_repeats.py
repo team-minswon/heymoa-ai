@@ -15,16 +15,18 @@ from langchain_core.tools import tool
 from langgraph.graph import END, START, StateGraph
 
 from heymoa.application.dto.credentials import ToolCredentials
-from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
+from heymoa.application.dto.notes import NoteProposals, NoteSnapshot, SpokenLine, WorkspaceNotes
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.infrastructure.agent.chatbot.branches.direct_tools import build_branch
 from heymoa.infrastructure.agent.chatbot.state import AgentState
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
+from heymoa.infrastructure.rendering.data_tags import notice
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
 from heymoa.infrastructure.tools.spec import ToolSpec
+from tests.factories.chat import turn_reads
 from tests.factories.policies import RENDERING
 
 ALREADY = "같은 조회를 이미 했습니다"
@@ -77,6 +79,12 @@ class _NoSources(ContextSource):
     async def workspace_notes(self, workspace_id: str) -> WorkspaceNotes:
         raise AssertionError("이 테스트는 컨텍스트를 안 씁니다")
 
+    async def read_proposals(self, note_id: str) -> NoteProposals:
+        raise AssertionError("이 테스트는 컨텍스트를 안 씁니다")
+
+    async def read_lines(self, note_id: str, *, first: int, last: int) -> tuple[SpokenLine, ...]:
+        raise AssertionError("이 테스트는 컨텍스트를 안 씁니다")
+
 
 def _context() -> AgentContext:
     turn = ChatTurn(
@@ -90,6 +98,7 @@ def _context() -> AgentContext:
         credentials=ToolCredentials({}),
         sources=_NoSources(),
         metrics=TurnMetrics(feature=CHAT, run_key=turn.chat_id),
+        reads=turn_reads(),
     )
 
 
@@ -101,7 +110,7 @@ async def _run(
     calls: Sequence[tuple[str, str]], context: AgentContext | None = None
 ) -> list[AnyMessage]:
     """직결 갈래의 도구 노드만 그래프에 올려 호출을 차례로 돌립니다."""
-    node = build_branch([_search, _flaky], _catalog(), _duplicate).graph
+    node = build_branch([_search, _flaky], _catalog(), _duplicate, _duplicate).graph
     graph = StateGraph(AgentState, context_schema=AgentContext, input_schema=AgentState)
     graph.add_node("tools", node)
     graph.add_edge(START, "tools")
@@ -145,7 +154,7 @@ async def test_막힌_호출은_앞의_결과를_보라고_답한다() -> None:
 
     messages = await _run([("search", "회의"), ("search", "회의")])
 
-    assert _answers(messages)[-1].content == ALREADY
+    assert _answers(messages)[-1].content == notice(ALREADY)
 
 
 async def test_인자가_다르면_둘_다_돈다() -> None:

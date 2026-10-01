@@ -45,11 +45,13 @@ from heymoa.infrastructure.container.adapters import (
     build_index,
     build_prompts,
     build_proposal_index,
+    build_proposal_search,
     build_search,
     build_server_client,
 )
 from heymoa.infrastructure.container.analysis_lanes import (
     build_analysis_running,
+    build_knowledge_index,
     build_meeting_analysis,
     build_project_analysis,
     build_project_candidates,
@@ -440,7 +442,19 @@ def assemble(
         ),
         project_analysis=build_project_analysis(policies, engine, server, models, prompts, tracing),
         chat=build_chat(
-            settings, policies, stream, server, models, prompts, search, checkpointer, tracing
+            settings,
+            policies,
+            stream,
+            server,
+            models,
+            prompts,
+            (
+                search,
+                build_proposal_search(engine, embeddings),
+                build_knowledge_index(policies, engine, embeddings),
+            ),
+            checkpointer,
+            tracing,
         ),
         context_classifier=build_live_context_classifier(
             models,

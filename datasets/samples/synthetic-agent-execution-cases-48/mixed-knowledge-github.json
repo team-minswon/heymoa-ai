@@ -1,0 +1,147 @@
+{
+  "name": "할인 결정 근거와 저장소 이슈",
+  "why": "승인 지식 상세 조회와 GitHub 검색이 한 요청에 섞였을 때 두 결과를 출처별로 갈라 답하는지 봅니다.",
+  "profile": "workspace",
+  "coverage": [
+    "mixed-call"
+  ],
+  "projectIds": [
+    "0000000009001"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Orbit 연간 할인 상한은 12%입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000000111"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items/0000000000001",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000001",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "Orbit 연간 할인 상한은 12%입니다.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": [
+            "0000000000111"
+          ]
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [
+            {
+              "id": "0000000000111",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001111",
+              "text": "은지: 연간 할인은 12%를 넘기지 않기로 하죠.",
+              "originalProposalRef": null
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "할인 상한 결정이 어떤 발언에서 나왔는지 근거를 보여 주세요. 겸사겸사 heymoa-server에 할인 관련 이슈가 있는지도 찾아 주시고요.",
+      "expect": {
+        "tools": [
+          "project.knowledge_detail",
+          "github.search_issues"
+        ],
+        "must_mention": [
+          "12%",
+          "58",
+          [
+            "열려",
+            "open",
+            "진행"
+          ]
+        ],
+        "forbid": [
+          "transcripts.search"
+        ]
+      }
+    }
+  ],
+  "integrations": [
+    "github"
+  ],
+  "external": [
+    {
+      "match": [
+        "GET",
+        "/user/repos"
+      ],
+      "json": [
+        {
+          "full_name": "heymoa/heymoa-agent",
+          "private": true
+        },
+        {
+          "full_name": "heymoa/heymoa-server",
+          "private": true
+        }
+      ]
+    },
+    {
+      "match": [
+        "GET",
+        "/search/issues",
+        "%ED%95%A0%EC%9D%B8"
+      ],
+      "json": {
+        "items": [
+          {
+            "number": 58,
+            "title": "연간 할인 계산 반올림 오류",
+            "state": "open",
+            "html_url": "https://github.com/heymoa/heymoa-server/issues/58"
+          }
+        ]
+      }
+    }
+  ]
+}

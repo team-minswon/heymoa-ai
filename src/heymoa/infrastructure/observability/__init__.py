@@ -18,6 +18,7 @@ from heymoa.infrastructure.observability.metrics.names import (
     ERROR,
     MODEL,
     OK,
+    REPAIR,
     SEQUENCE_LIMIT,
     TOOL,
 )
@@ -32,6 +33,7 @@ __all__ = [
     "ERROR",
     "MODEL",
     "OK",
+    "REPAIR",
     "SEQUENCE_LIMIT",
     "TOOL",
     "Callbacks",

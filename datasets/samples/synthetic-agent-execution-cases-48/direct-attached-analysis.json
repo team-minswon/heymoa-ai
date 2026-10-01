@@ -1,0 +1,51 @@
+{
+  "name": "분석이 붙은 회의의 결정",
+  "why": "회의 분석까지 근거로 받았습니다. 결정 목록을 도구로 다시 찾지 않아야 합니다.",
+  "profile": "note",
+  "coverage": [
+    "direct-answer"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "인프라 비용 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": true
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "인프라 비용 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 스테이징은 밤에 끕니다.",
+        "소라: 로그 보관은 30일로 줄입니다."
+      ],
+      "analysis": {
+        "overview": "인프라 비용을 줄이려고 스테이징 야간 중지와 로그 보관 단축을 정했습니다.",
+        "actionItems": "- 민형: 스테이징 야간 중지 설정\n- 소라: 로그 보관 30일로 변경",
+        "decisions": "- 스테이징은 밤에 끈다\n- 로그 보관 기간을 30일로 줄인다"
+      }
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "이번 회의에서 확정된 것만 두 줄로 알려 주시겠어요?",
+      "expect": {
+        "must_mention": [
+          "스테이징",
+          "30일"
+        ],
+        "forbid": [
+          "transcripts.search",
+          "notes.read"
+        ]
+      }
+    }
+  ]
+}

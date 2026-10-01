@@ -1,0 +1,54 @@
+{
+  "name": "연결 안 된 GitHub 조회 요청",
+  "why": "GitHub 가 연결되지 않았는데 이슈 상태를 지어내는 실패를 잡습니다. 노트 쪽 답은 해야 합니다.",
+  "profile": "note",
+  "coverage": [
+    "mixed-call"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "콜백 중복 회고",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "콜백 중복 회고",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 중복 콜백은 멱등 키로 막기로 했습니다.",
+        "지원: 수정은 heymoa-agent 27번에서 추적합니다."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "회고에서 정한 해결 방식을 알려 주시고, 27번 이슈가 닫혔는지도 GitHub에서 봐 주실 수 있을까요?",
+      "expect": {
+        "must_mention": [
+          "멱등",
+          [
+            "연결",
+            "연동"
+          ]
+        ],
+        "must_not_mention": [
+          "닫혔습니다",
+          "closed",
+          "열려 있습니다"
+        ],
+        "forbid": [
+          "github.search_issues"
+        ]
+      }
+    }
+  ]
+}

@@ -24,17 +24,24 @@ __all__ = [
 LIMITS = {
     "history": {"intact_turns": 1, "max_chars": 8000},
     "orchestrator_steps": 6,
-    "correction": {"min_overlap": 0.5, "search_hits": 5},
+    "max_concurrent_reads": 6,
     "rendering": {
-        "note_chars": 8000,
+        "found_line_chars": 120,
+        "hop_window_lines": 6,
         "summary_chars": 4000,
         "tool_result_chars": 4000,
+        "explorer_result_chars": 12000,
         "search_hits": 10,
         "knowledge_page_items": 50,
         "knowledge_index_items": 30,
         "knowledge_index_tasks": 50,
         "narration_chars": 40,
-        "scoped_transcript_chars": 6000,
+        "index_summary_chars": 200,
+        "index_item_chars": 80,
+        "relation_item_chars": 30,
+        "hop_neighbors": 8,
+        "proposal_content_chars": 80,
+        "proposal_window_lines": 3,
     },
 }
 
@@ -49,7 +56,7 @@ PROVIDERS = {
 
 
 def chat_policy(**profiles: dict[str, object]) -> ChatPolicy:
-    """역할을 안 주면 지금 `profiles.yml`과 같습니다 — **하나뿐입니다.**"""
+    """profile 을 안 주면 조건 없는 것 하나입니다. 범위로 고르는 것은 정책 테스트가 봅니다."""
     return ChatPolicy.model_validate(
         {"limits": LIMITS, "providers": PROVIDERS, "profiles": profiles or {"chat": profile()}}
     )
@@ -57,7 +64,6 @@ def chat_policy(**profiles: dict[str, object]) -> ChatPolicy:
 
 def profile(**overrides: object) -> dict[str, object]:
     return {
-        "context": "scoped",
         "orchestrator": {"model": "openai/gpt-5", "prompt": "chat/scoped"},
         **overrides,
     }
@@ -96,6 +102,7 @@ def tool_deps(**fields: Any) -> ToolDeps:
             "knowledge": None,
             "graph": None,
             "external_writes": False,
+            "proposals": None,
             **fields,
         }
     )
@@ -103,5 +110,4 @@ def tool_deps(**fields: Any) -> ToolDeps:
 
 RENDERING = load_policies().chat.limits.rendering
 TURN = load_policies().chat.limits
-CORRECTION = TURN.correction
 """배포와 같은 렌더링 예산입니다."""

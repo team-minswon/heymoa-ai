@@ -16,17 +16,19 @@ from langchain_core.tools import BaseTool, tool
 from langgraph.graph import END, START, StateGraph
 
 from heymoa.application.dto.credentials import ToolCredentials
-from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
+from heymoa.application.dto.notes import NoteProposals, NoteSnapshot, SpokenLine, WorkspaceNotes
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.infrastructure.agent.chatbot.branches.direct_tools import UNAVAILABLE, build_branch
 from heymoa.infrastructure.agent.chatbot.state import AgentState
 from heymoa.infrastructure.observability import CHAT, TOOL, TurnMetrics
+from heymoa.infrastructure.rendering.data_tags import fence, notice
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
 from heymoa.infrastructure.tools.spec import ToolSpec
+from tests.factories.chat import turn_reads
 from tests.factories.policies import RENDERING
 
 ALREADY = "같은 조회를 이미 했습니다"
@@ -96,6 +98,12 @@ class _NoSources(ContextSource):
     async def workspace_notes(self, workspace_id: str) -> WorkspaceNotes:
         raise AssertionError("이 테스트는 컨텍스트를 안 씁니다")
 
+    async def read_proposals(self, note_id: str) -> NoteProposals:
+        raise AssertionError("이 테스트는 컨텍스트를 안 씁니다")
+
+    async def read_lines(self, note_id: str, *, first: int, last: int) -> tuple[SpokenLine, ...]:
+        raise AssertionError("이 테스트는 컨텍스트를 안 씁니다")
+
 
 def _context() -> AgentContext:
     turn = ChatTurn(
@@ -109,6 +117,7 @@ def _context() -> AgentContext:
         credentials=ToolCredentials({}),
         sources=_NoSources(),
         metrics=TurnMetrics(feature=CHAT, run_key=turn.chat_id),
+        reads=turn_reads(),
     )
 
 
@@ -116,8 +125,15 @@ async def _duplicate() -> str:
     return ALREADY
 
 
+REFUSED = "그 호출은 실행하지 않았습니다"
+
+
+async def _refused() -> str:
+    return REFUSED
+
+
 def _compiled(runs: list[str]) -> Any:
-    node = build_branch(_tools(runs), _catalog(), _duplicate).graph
+    node = build_branch(_tools(runs), _catalog(), _duplicate, _refused).graph
     graph = StateGraph(AgentState, context_schema=AgentContext, input_schema=AgentState)
     graph.add_node("tools", node)
     graph.add_edge(START, "tools")
@@ -232,7 +248,7 @@ async def test_예외를_올린_옆의_성공한_답은_본문이_그대로다()
     messages = await _once([("gone", "n1"), ("read", "n2")], runs)
     kept = next(answer for answer in _answers(messages) if answer.tool_call_id == "c1")
 
-    assert kept.content == "n2 본문"
+    assert kept.content == fence("read", "n2 본문")
 
 
 async def test_예외를_올린_호출은_그_호출에만_실패로_답한다() -> None:
@@ -241,7 +257,7 @@ async def test_예외를_올린_호출은_그_호출에만_실패로_답한다()
     messages = await _once([("gone", "n1"), ("read", "n2")], runs)
     broken = next(answer for answer in _answers(messages) if answer.tool_call_id == "c0")
 
-    assert (broken.status, broken.content) == ("error", UNAVAILABLE)
+    assert (broken.status, broken.content) == ("error", notice(UNAVAILABLE))
 
 
 async def test_우리_버그는_문구로_안_덮고_그대로_올린다() -> None:
@@ -285,7 +301,7 @@ async def test_한_메시지에서_막힌_호출도_같은_id로_답한다() -> 
     messages = await _once([("read", "n1"), ("read", "n1")], runs)
     blocked = next(answer for answer in _answers(messages) if answer.tool_call_id == "c1")
 
-    assert blocked.content == ALREADY
+    assert blocked.content == notice(ALREADY)
 
 
 async def test_한_메시지의_첫째가_실패하면_둘째는_그_왕복에서_안_돈다() -> None:
@@ -295,3 +311,40 @@ async def test_한_메시지의_첫째가_실패하면_둘째는_그_왕복에�
     await _once([("down", "n1"), ("down", "n1")], runs)
 
     assert runs == ["n1"]
+
+
+async def test_섞인_호출에서_읽기는_돈다() -> None:
+    """핸드오프가 같이 실렸다고 읽기까지 버리면 모델이 같은 읽기를 다음 왕복에 또 부릅니다."""
+    runs: list[str] = []
+
+    await _once([("handoff_linear", "n1"), ("read", "n2")], runs)
+
+    assert runs == ["n2"]
+
+
+async def test_섞인_호출의_핸드오프는_실패로_답한다() -> None:
+    runs: list[str] = []
+
+    messages = await _once([("handoff_linear", "n1"), ("read", "n2")], runs)
+    handed = next(answer for answer in _answers(messages) if answer.tool_call_id == "c0")
+
+    assert (handed.status, handed.content) == ("error", notice(REFUSED))
+
+
+async def test_바인딩_안_된_호출이_여럿이어도_거절은_메시지당_한_번_센다() -> None:
+    """세는 단위는 답을 못 낸 왕복입니다. 호출로 세면 되돌리는 조건의 분자가 부풀려집니다."""
+    runs: list[str] = []
+    context = _context()
+
+    await _once([("handoff_linear", "n1"), ("notion_create", "n2"), ("read", "n3")], runs, context)
+
+    assert context.metrics.refusals == 1
+
+
+async def test_바인딩한_호출만_있으면_거절로_안_센다() -> None:
+    runs: list[str] = []
+    context = _context()
+
+    await _once([("read", "n1"), ("read", "n2")], runs, context)
+
+    assert context.metrics.refusals == 0

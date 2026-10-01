@@ -11,7 +11,7 @@
 | heymoa-ontology `4e2f86a` | 17장 | 외부 공개 넷은 ontology 고정 커밋, 운영 DB 에서 뽑은 아홉은 받는 길을 아직 정하지 않았습니다 |
 | 공개 회의록 시리즈 | 9장 | 상류 공개 git 과 고정 커밋 |
 | AMI Meeting Corpus 1.7 | 1장 | AMI 배포처. CC BY 4.0 |
-| 합성 | 2장 | 이 레포. 회의 둘(`synthetic-meetings-2`)과 채팅 케이스 열하나(`chatbot-golden-11`) |
+| 합성 | 32장 | 이 레포. 채팅 합본 셋(`chat-agent-pool-129`·`chat-agent-pool-177`·`chat-agent-pool-201`)은 원천 파일로 가는 링크입니다(아래 「합본」). 채팅 보류 셋 `synthetic-holdout-cases-40` 은 튜닝에 쓰지 않아 합본에 넣지 않습니다(규칙은 그 카드) |
 
 카드는 `scripts.migrate_datasets` 의 하위 명령이 만듭니다. 손으로 고치지 않고 원본과 변환을
 고쳐 다시 돌립니다.
@@ -82,6 +82,10 @@ datasets/
 
 `store/` 는 기계마다 다릅니다. 받을 수 있는 원본만 찹니다 — 운영 DB 에서 뽑은 원본은 팀이 받는 길이
 아직 없어, 그 원본을 가진 기계에서만 `raw/` 와 세션이 섭니다.
+
+**합본은 원천 파일마다 심볼릭 링크를 겁니다.** 로더·규칙 층·띄우기 전 지문 검사가 모두 `samples/<이름>/*.json` 과
+`expect/*.json` 한 폴더만 읽어, 링크면 코드를 안 바꾸고 여러 데이터셋이 한 이름으로 읽힙니다. 복사본은 원천을 고칠 때
+조용히 낡습니다. 원천을 고치면 그 원천을 담은 합본의 색인 `content_sha` 도 다시 적습니다.
 
 **색인 파일 이름은 카드의 단위 그대로입니다** — `unit: session` 이면 `session.jsonl`. 복수형을
 만들지 않습니다(`query` 가 `querys` 가 됩니다).

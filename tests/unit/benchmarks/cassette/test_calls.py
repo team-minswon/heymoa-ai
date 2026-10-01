@@ -6,11 +6,18 @@ from pathlib import Path
 import httpx
 import pytest
 
-from benchmarks.budget.ledger import Ledger
-from benchmarks.budget.meter import Budget
+from benchmarks.budget.ledger import Ledger, Role
+from benchmarks.budget.meter import Budget, Meter
 from benchmarks.budget.pricing import Pricing
-from benchmarks.cassette.calls import LiveCalls, RecordedCalls, ReplayedCalls, calls_for
-from benchmarks.cassette.store import Mode
+from benchmarks.cassette.calls import (
+    GatewayFreeCalls,
+    LiveCalls,
+    RecordedCalls,
+    ReplayedCalls,
+    calls_for,
+)
+from benchmarks.cassette.store import FileCassette, Mode
+from benchmarks.cassette.transport import Touched
 
 
 def _budget(tmp_path: Path) -> Budget:
@@ -53,3 +60,16 @@ def test_모드마다_전략_하나를_고른다(mode: Mode, kind: type) -> None
 
 def test_녹음_전략은_manifest_에_녹음으로_남는다() -> None:
     assert RecordedCalls(_gateway).mode is Mode.RECORD
+
+
+def test_게이트웨이_밖_전략은_예산_없이_뜬다(tmp_path: Path) -> None:
+    assert GatewayFreeCalls().require_budget(tmp_path, None) is None
+
+
+async def test_게이트웨이_밖_전략은_게이트웨이로_나가는_요청을_막는다(tmp_path: Path) -> None:
+    transport = GatewayFreeCalls().build_transport(
+        FileCassette(tmp_path), Touched(), meter=Meter("x", 1, None), role=Role.JUDGE
+    )
+    async with httpx.AsyncClient(transport=transport) as client:
+        with pytest.raises(RuntimeError, match="게이트웨이"):
+            await client.post("http://gateway.test/v1/chat/completions")

@@ -1,0 +1,60 @@
+{
+  "name": "이름이 비슷한 회의 중 하나만",
+  "why": "이름이 비슷한 회의가 둘 있어도 물은 것은 2차뿐입니다. 필요 없는 회의까지 읽거나 1차 결정을 섞는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "parallel-read"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "디자인 리뷰 1차",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "디자인 리뷰 2차",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "디자인 리뷰 1차",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "하나: 버튼 색은 파란색으로 갑니다."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "디자인 리뷰 2차",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "하나: 버튼 색을 초록색으로 바꿉니다.",
+        "도윤: 아이콘은 그대로 둡니다."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "디자인 리뷰 2차에서 버튼 색을 뭐로 정했는지만 알면 돼요.",
+      "expect": {
+        "tools": [
+          "notes.read"
+        ],
+        "must_mention": [
+          "초록"
+        ],
+        "must_not_mention": [
+          "파란"
+        ]
+      }
+    }
+  ]
+}

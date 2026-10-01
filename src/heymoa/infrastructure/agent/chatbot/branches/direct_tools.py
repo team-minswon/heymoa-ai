@@ -9,6 +9,9 @@
 
 한 메시지에 호출이 여럿 실립니다. 실패도 반복 판정도 호출 하나에 가둡니다. 하나가
 터져서 형제 호출의 결과까지 사라지면 병렬로 묶은 이득이 통째로 손실이 됩니다.
+
+읽기와 핸드오프가 한 메시지에 섞이면 이 갈래가 통째로 받습니다(`answers_leftovers`).
+읽기는 실행하고, 바인딩하지 않은 호출에는 거절 갈래와 같은 본문으로 실패를 답합니다.
 """
 
 import logging
@@ -40,7 +43,7 @@ logger = logging.getLogger(__name__)
 
 NODE = "direct_tools"
 
-UNAVAILABLE = "그 도구를 지금 쓸 수 없습니다. 그 결과 없이 답하거나 나중에 다시 시도해 주세요."
+UNAVAILABLE = "바깥 실패로 이 호출의 결과를 받지 못했습니다. 한 번 더 부르거나, 그 결과 없이 답하되 확인하지 못한 것을 밝힙니다."
 """바깥이 낸 실패를 이 호출에만 알리는 문구입니다.
 
 프롬프트로 빼지 않는 이유는 모델의 행동을 바꾸려는 지시가 아니라 실패 사실 통보이기
@@ -48,10 +51,14 @@ UNAVAILABLE = "그 도구를 지금 쓸 수 없습니다. 그 결과 없이 답�
 """
 
 type ExecuteTool = Callable[[ToolCallRequest], Awaitable[ToolOutput]]
-type Duplicate = Callable[[], Awaitable[str]]
+type Reply = Callable[[], Awaitable[str]]
+"""실행하지 않은 호출에 답할 본문을 부를 때 받아 옵니다. 프롬프트라 Langfuse 갱신을 봅니다."""
 
 
-def build_branch(tools: list[BaseTool], catalog: ToolCatalog, duplicate: Duplicate) -> Branch:
+def build_branch(
+    tools: list[BaseTool], catalog: ToolCatalog, duplicate: Reply, refused: Reply
+) -> Branch:
+    """`refused` 는 섞여 들어온, 바인딩하지 않은 호출에 답하는 본문입니다."""
     bound = frozenset(each.name for each in tools)
 
     def claims_call(call: ToolCall) -> bool:
@@ -59,14 +66,26 @@ def build_branch(tools: list[BaseTool], catalog: ToolCatalog, duplicate: Duplica
         return call.get("name") in bound
 
     return Branch(
-        name=NODE, graph=_build_tool_node(tools, catalog, duplicate), claims_call=claims_call
+        name=NODE,
+        graph=_build_tool_node(tools, catalog, duplicate, refused),
+        claims_call=claims_call,
+        answers_leftovers=True,
     )
 
 
-def _build_tool_node(tools: list[BaseTool], catalog: ToolCatalog, duplicate: Duplicate) -> ToolNode:
+def _build_tool_node(
+    tools: list[BaseTool], catalog: ToolCatalog, duplicate: Reply, refused: Reply
+) -> ToolNode:
+    bound = frozenset(each.name for each in tools)
+
     async def execute_once(request: ToolCallRequest, execute: ExecuteTool) -> ToolOutput:
         context = cast(AgentContext, request.runtime.context)
         call = request.tool_call
+        if request.tool is None:
+            # 섞여 들어온 호출입니다. 지문을 예약하기 전에 답하고, 거절은 메시지당 한 번 셉니다.
+            if call.get("id") == _first_unbound(request, bound):
+                context.metrics.count_refusal()
+            return refuse_call(call, await refused(), status="error")
         mark = fingerprint(call.get("name"), call.get("args"))
         if mark in context.executed_tools:
             return refuse_call(call, await duplicate())
@@ -92,3 +111,9 @@ def _build_tool_node(tools: list[BaseTool], catalog: ToolCatalog, duplicate: Dup
         return result
 
     return ToolNode(tools, messages_key=MESSAGES, awrap_tool_call=execute_once)
+
+
+def _first_unbound(request: ToolCallRequest, bound: frozenset[str]) -> str | None:
+    """이 메시지에서 바인딩하지 않은 첫 호출의 id 입니다."""
+    calls = request.state[MESSAGES][-1].tool_calls
+    return next((each["id"] for each in calls if each["name"] not in bound), None)

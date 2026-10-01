@@ -32,6 +32,7 @@ from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.rendering import notes
 from heymoa.infrastructure.rendering.project_knowledge import (
+    failure_text,
     index,
     index_unavailable,
     render_item,
@@ -158,6 +159,18 @@ def test_색인은_번호_kind_내용을_한_줄에_싣고_다음_페이지를_�
     ) == (True, True, KnowledgeHandle(PROJECT, 7, ApprovedReference(Tsid(1), 1)))
 
 
+def test_색인이_잘렸으면_절_머리에서_일부라고_밝히고_이어_읽는_법을_알린다() -> None:
+    """목록 끝의 한 줄은 모델이 지나쳐 「없다」고 답했습니다(long-knowledge-refund-limit)."""
+    value = KnowledgeItems(7, KnowledgeEntries((item(1), item(2)), True, Tsid(2)))
+
+    lines = index(PROJECT, value, ChatReferences()).splitlines()
+
+    assert lines[1] == (
+        "(일부입니다 — 앞 2개만 읽었고 더 있습니다. 여기 없다고 없는 것이 아니니, "
+        "찾는 것이 없으면 project_knowledge_read 에 project=P1, after=K2 로 이어 읽습니다)"
+    )
+
+
 def task(
     number: int,
     status: TaskStatus = TaskStatus.OPEN,
@@ -249,10 +262,17 @@ def test_할_일_절이_넘치면_목록_도구로_이어_읽으라고_알리고
     failed = tasks_unavailable(PROJECT, KnowledgeReadFailure.UNAVAILABLE, references)
 
     assert (
-        "project_knowledge_list 에 project=P1, after=K1" in more,
+        "project_knowledge_read 에 project=P1, after=K1" in more,
         "할 일이 없습니다" in empty,
         failed.splitlines(),
-    ) == (True, True, ["# 선택 프로젝트 [P1] 의 할 일", "(읽지 못했습니다: UNAVAILABLE)"])
+    ) == (
+        True,
+        True,
+        [
+            "# 선택 프로젝트 [P1] 의 할 일",
+            f"(읽지 못했습니다: {failure_text(KnowledgeReadFailure.UNAVAILABLE)})",
+        ],
+    )
 
 
 def test_할_일을_뺀_색인은_할_일만_있을_때_없다고_하지_않는다() -> None:

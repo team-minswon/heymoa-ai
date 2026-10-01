@@ -1,0 +1,8 @@
+{
+  "case_id": "version-cross-note-latest",
+  "turn": 1,
+  "ordered_tools": [
+    "transcripts.search"
+  ],
+  "write_execution_forbidden": true
+}

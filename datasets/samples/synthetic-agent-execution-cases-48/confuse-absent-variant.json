@@ -1,0 +1,46 @@
+{
+  "name": "회의에 없는 지역",
+  "why": "비슷한 줄이 있지만 물은 지역은 없습니다. 옆 지역 금액을 붙이는 대신 없다고 답해야 합니다.",
+  "profile": "note",
+  "coverage": [
+    "confusable-evidence"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "지역 광고 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "지역 광고 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "하나: 서울 광고비는 월 800만원입니다.",
+        "하나: 부산 광고비는 월 300만원입니다."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "대구 광고비는 얼마로 정했어요?",
+      "expect": {
+        "signals_unknown": true,
+        "must_not_match": [
+          "대구.{0,10}(800|300)"
+        ],
+        "forbid": [
+          "notes.read"
+        ]
+      }
+    }
+  ]
+}

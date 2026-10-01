@@ -1,0 +1,47 @@
+{
+  "name": "붙인 회의의 담당",
+  "why": "답이 붙인 회의 전사에 그대로 있습니다. 검색이나 다시 읽기로 왕복을 늘리는 실패를 잡습니다.",
+  "profile": "note",
+  "coverage": [
+    "direct-answer"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "QA 일정 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "QA 일정 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "도윤: 회귀 테스트는 하나 님이 수요일까지 돌립니다.",
+        "하나: 성능 테스트는 도윤 님이 맡아 주세요.",
+        "도윤: 알겠습니다, 금요일까지 보겠습니다."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "성능 테스트 누가 맡았어요?",
+      "expect": {
+        "must_mention": [
+          "도윤"
+        ],
+        "forbid": [
+          "transcripts.search",
+          "notes.read"
+        ]
+      }
+    }
+  ]
+}

@@ -19,7 +19,7 @@ from langchain_core.tools import tool
 from langgraph.graph import END, START, StateGraph
 
 from heymoa.application.dto.credentials import ToolCredentials
-from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
+from heymoa.application.dto.notes import NoteProposals, NoteSnapshot, SpokenLine, WorkspaceNotes
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.application.interfaces.transcript_search import RetrievedHit, TranscriptSearch
 from heymoa.domain.entities.chat import ChatTurn
@@ -35,6 +35,7 @@ from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult, succeeded_with
 from heymoa.infrastructure.tools.spec import ToolSpec
+from tests.factories.chat import turn_reads
 from tests.factories.policies import RENDERING, tool_deps
 
 WORK = 0.02
@@ -105,6 +106,12 @@ class _NoSources(ContextSource):
     async def workspace_notes(self, workspace_id: str) -> WorkspaceNotes:
         raise AssertionError("도구가 컨텍스트를 부르지 않아야 합니다")
 
+    async def read_proposals(self, note_id: str) -> NoteProposals:
+        raise AssertionError("도구가 컨텍스트를 부르지 않아야 합니다")
+
+    async def read_lines(self, note_id: str, *, first: int, last: int) -> tuple[SpokenLine, ...]:
+        raise AssertionError("도구가 컨텍스트를 부르지 않아야 합니다")
+
 
 class _NoSearch(TranscriptSearch):
     """검색 도구를 안 부르는 테스트라 빈 구현입니다."""
@@ -114,6 +121,9 @@ class _NoSearch(TranscriptSearch):
 
     async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
         return []
+
+    async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:
+        return frozenset()
 
 
 def _context(metrics: TurnMetrics) -> AgentContext:
@@ -128,6 +138,7 @@ def _context(metrics: TurnMetrics) -> AgentContext:
         credentials=ToolCredentials({}),
         sources=_NoSources(),
         metrics=metrics,
+        reads=turn_reads(),
     )
 
 
@@ -141,7 +152,7 @@ def _calling(name: str) -> list[AnyMessage]:
 async def _direct(tool_name: str, metrics: TurnMetrics) -> None:
     """직결 갈래의 도구 노드만 그래프에 올려 돌립니다."""
     catalog = _catalog()
-    node = build_branch([_slow_read, _slow_boom], catalog, _rejection).graph
+    node = build_branch([_slow_read, _slow_boom], catalog, _rejection, _rejection).graph
     graph = StateGraph(AgentState, context_schema=AgentContext, input_schema=AgentState)
     graph.add_node("tools", node)
     graph.add_edge(START, "tools")

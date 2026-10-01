@@ -25,7 +25,8 @@ from benchmarks.experiment.candidate_workflows import candidate_workflow_binding
 from benchmarks.experiment.definition import Condition, Experiment, Workflow
 from benchmarks.experiment.manifest import prompt_hashes
 from benchmarks.experiment.overrides import apply_overrides, with_prompt_files
-from benchmarks.grading.claims.templates import claim_prompt_texts
+from benchmarks.grading.claims.model_io.rendering import lane_prompt_texts
+from benchmarks.grading.claims.templates import ClaimPromptSnapshot
 from benchmarks.grading.models.rubric import RUBRICS
 from benchmarks.settings import BenchmarkSettings
 from heymoa.application.policies.classification import ClassificationPolicy
@@ -249,8 +250,9 @@ def problems_of(
         or hashlib.sha256(scale.read_bytes()).hexdigest() != bundle.evaluation.scale_sha256
     ):
         problems.append("candidate grading scale bytes가 승인 binding과 다릅니다")
-    if prompt_hashes(claim_prompt_texts()) != bundle.evaluation.claim_prompt_hashes:
-        problems.append("candidate claim prompt bytes가 승인 binding과 다릅니다")
+    claim_prompts = lane_prompt_texts(ClaimPromptSnapshot.load(), bundle.runtime_binding.workflow)
+    if prompt_hashes(claim_prompts) != bundle.evaluation.claim_prompt_hashes:
+        problems.append("candidate claim prompt 문장이 승인 binding과 다릅니다")
     if (
         bundle.retrieval is not None
         and experiment.experimental_lane in bundle.retrieval.required_lanes

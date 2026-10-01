@@ -6,14 +6,17 @@
 
 import logging
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from typing import Any
 
 import pytest
-from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
+from langchain_core.messages import AIMessage, AIMessageChunk, AnyMessage, HumanMessage
+from langgraph.errors import GraphRecursionError
 from langgraph.runtime import Runtime
 
 from heymoa.application.dto.credentials import ToolCredentials
-from heymoa.application.dto.turn_events import TurnFinished
+from heymoa.application.dto.notes import NoteProposals, SpokenLine
+from heymoa.application.dto.turn_events import TextDelta, TurnFinished
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.application.policies.chat import (
     HistoryLimits,
@@ -38,9 +41,11 @@ from heymoa.infrastructure.llm.template import Sections
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools import default_catalog
-from tests.factories.policies import CORRECTION, RENDERING
+from tests.factories.chat import turn_reads
+from tests.factories.policies import RENDERING
 
-PROMPT = "chat/note"
+PROMPT = "chat/scoped"  # 탐색 agent 가 없는 profile 이라 직결용 지시문입니다
+ANSWERS = "orchestrator"
 
 
 class _Answering:
@@ -66,14 +71,18 @@ class _NoSources(ContextSource):
     async def workspace_notes(self, workspace_id: str) -> Any:
         raise AssertionError("조회를 안 씁니다")
 
+    async def read_proposals(self, note_id: str) -> NoteProposals:
+        raise AssertionError("조회를 안 씁니다")
+
+    async def read_lines(self, note_id: str, *, first: int, last: int) -> tuple[SpokenLine, ...]:
+        raise AssertionError("조회를 안 씁니다")
+
 
 def _profile() -> ResolvedProfile:
     spec = ProfileSpec(
         orchestrator=OrchestratorSpec(
             model="openai/gpt-5.6-luna", effort=Effort.LOW, prompt=PROMPT
         ),
-        context="scoped",
-        tools=(),
         providers=(),
     )
     return ResolvedProfile(
@@ -82,9 +91,9 @@ def _profile() -> ResolvedProfile:
         providers={},
         limits=TurnLimits(
             orchestrator_steps=50,
+            max_concurrent_reads=6,
             history=HistoryLimits(intact_turns=1, max_chars=1000),
             rendering=RENDERING,
-            correction=CORRECTION,
         ),
     )
 
@@ -95,6 +104,7 @@ def _context() -> AgentContext:
         credentials=ToolCredentials(values={}),
         sources=_NoSources(),
         metrics=TurnMetrics(feature=CHAT, run_key="c1"),
+        reads=turn_reads(),
     )
 
 
@@ -216,3 +226,114 @@ async def test_거절로_끝난_턴도_어디서_거절했는지_남긴다(caplo
             pass
 
     assert "chat_id=c1" in caplog.text and "where=" in caplog.text
+
+
+class _Citing:
+    async def ainvoke(self, messages: Any, config: Any = None) -> Any:
+        return AIMessage("맡기로 했습니다[N1].")
+
+
+async def test_모델_노드가_턴_본문에는_표식을_걷어_싣는다() -> None:
+    """`TurnFinished.content` 가 server 히스토리가 됩니다. 스트림과 같이 걷어야 불변식이 섭니다."""
+    profile = _profile()
+    node = build_model_node(
+        profile,
+        _Citing(),  # type: ignore[arg-type]
+        StaticPrompts({PROMPT: "지시"}),
+        Binding(profile, []),
+        _Reading(),
+        profile.limits.history,
+    )
+
+    result = await node({MESSAGES: [HumanMessage("질문")]}, Runtime(context=_context()))
+
+    assert result[TURN_CONTENT] == "맡기로 했습니다."
+
+
+class _AnsweredGraph(_ResumedGraph):
+    """표식 있는 답이 checkpoint 에 굳은 턴입니다."""
+
+    async def aget_state(self, config: Any) -> _Snapshot:
+        messages = [HumanMessage("질문"), AIMessage("가[N1].\n나[N9].\n다.")]
+        return _Snapshot({TURN_CONTENT: "가.\n나.\n다.", MESSAGES: messages})
+
+
+async def test_턴을_끝내면_인용_관문_수를_남긴다() -> None:
+    """막지 않고 셉니다. 줄 셋 중 표식 없는 줄 하나, 번호표에 없는 번호 하나입니다."""
+    context = _context()
+    context.references.notes.label_of("n-scoped")
+    session = _session(_AnsweredGraph(asked_at=0.0, read_notes={}), context, now=0.0)
+
+    async for _ in session.stream():
+        pass
+
+    metrics = context.metrics
+    assert (metrics.claims, metrics.uncited_claims, metrics.unknown_marks) == (3, 1, 1)
+
+
+class _LoopingGraph(_ResumedGraph):
+    """갈래를 오가다 한도를 넘은 턴입니다."""
+
+    def astream(self, payload: Any, **kwargs: Any) -> AsyncIterator[Any]:
+        async def items() -> AsyncIterator[Any]:
+            raise GraphRecursionError("한도")
+            yield
+
+        return items()
+
+
+async def test_한도를_넘은_턴도_어느_턴인지_남긴다(caplog: pytest.LogCaptureFixture) -> None:
+    """대화 id 만 남으면 한 대화의 여러 턴 중 어느 것이 넘었는지 못 찾습니다."""
+    context = replace(_context(), turn=ChatTurn("c1", "질문", "w1", turn_id="t-9"))
+    session = _session(_LoopingGraph(asked_at=0.0, read_notes={}), context, now=0.0)
+
+    with caplog.at_level(logging.WARNING, logger="heymoa.infrastructure.agent.chatbot.session"):
+        async for _ in session.stream():
+            pass
+
+    assert "turn_id=t-9" in caplog.text
+
+
+async def test_모델_노드가_앞_왕복의_답과_줄을_바꿔_잇는다() -> None:
+    """스트림이 같은 자리에 줄을 넣으므로 토큰을 이은 결과와 `message_end.content` 가 같습니다."""
+    result = await _model_node(
+        {MESSAGES: [HumanMessage("질문")], TURN_CONTENT: "요청드리겠습니다."}, _context()
+    )
+
+    assert result[TURN_CONTENT] == "요청드리겠습니다.\n답입니다"
+
+
+class _ContinuedGraph(_ResumedGraph):
+    """승인 앞 조각이 안내 문장을 흘린 채 멈춘 턴입니다. 재개 뒤 답이 이어 붙습니다."""
+
+    def astream(self, payload: Any, **kwargs: Any) -> AsyncIterator[Any]:
+        self._resumed = True
+
+        async def items() -> AsyncIterator[Any]:
+            chunk = AIMessageChunk(content="만들었습니다.")
+            yield (), "messages", (chunk, {"langgraph_node": ANSWERS})
+
+        return items()
+
+    async def aget_state(self, config: Any) -> _Snapshot:
+        if not self._resumed:
+            return _Snapshot({TURN_CONTENT: "만들겠습니다."}, (_Interrupt(0.0),))
+        return _Snapshot({TURN_CONTENT: "만들겠습니다.\n만들었습니다."})
+
+
+async def test_재개_조각의_토큰은_앞_조각이_흘린_답과_줄을_바꿔_잇는다() -> None:
+    """승인 앞 조각과 재개 조각의 토큰을 이은 것이 `message_end.content` 와 같아야 합니다."""
+    context = _context()
+    events = GraphEvents(
+        default_catalog(RENDERING),
+        lambda _: False,
+        RENDERING.narration_chars,
+        context.references,
+        answers=frozenset({ANSWERS}),
+    )
+    graph: Any = _ContinuedGraph(0.0, {})
+    session = GraphSession(graph, context, events, 10, [], clock=lambda: 1.0)
+
+    found = [event async for event in session.stream(resume=ApprovalDecision.APPROVED)]
+
+    assert [each.delta for each in found if isinstance(each, TextDelta)] == ["\n만들었습니다."]

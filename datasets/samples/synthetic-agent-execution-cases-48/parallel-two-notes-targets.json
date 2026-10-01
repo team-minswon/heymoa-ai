@@ -1,0 +1,69 @@
+{
+  "name": "두 실험의 전환율 목표",
+  "why": "두 회의의 숫자를 짝지어야 합니다. 한쪽 숫자를 다른 안에 붙이는 실패를 같이 봅니다.",
+  "profile": "workspace",
+  "coverage": [
+    "parallel-read"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "가격 실험 A 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "가격 실험 B 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "가격 실험 A 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "은지: A안은 첫 달 무료로 갑니다.",
+        "서연: 전환율 목표는 4%입니다."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "가격 실험 B 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "은지: B안은 첫 달 50% 할인입니다.",
+        "서연: 전환율 목표는 6%로 잡겠습니다."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "가격 실험 A와 B는 전환율 목표를 각각 몇 퍼센트로 잡았나요?",
+      "expect": {
+        "tools": [
+          "notes.read"
+        ],
+        "pairs": [
+          [
+            "A",
+            "4%"
+          ],
+          [
+            "B",
+            "6%"
+          ]
+        ],
+        "must_not_match": [
+          "A[^,\\n]{0,8}6%",
+          "B[^,\\n]{0,8}4%"
+        ]
+      }
+    }
+  ]
+}

@@ -13,7 +13,7 @@ from langchain_core.tools import tool
 from langgraph.graph import END, START, StateGraph
 
 from heymoa.application.dto.credentials import ToolCredentials
-from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
+from heymoa.application.dto.notes import NoteProposals, NoteSnapshot, SpokenLine, WorkspaceNotes
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.application.interfaces.transcript_search import RetrievedHit, TranscriptSearch
 from heymoa.domain.entities.chat import ChatTurn
@@ -24,10 +24,12 @@ from heymoa.infrastructure.agent.chatbot.providers.guards import allow_all
 from heymoa.infrastructure.agent.chatbot.providers.nodes.tools import NOT_ALLOWED, build_tools_node
 from heymoa.infrastructure.agent.chatbot.state import ProviderState
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
+from heymoa.infrastructure.rendering.data_tags import notice
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult, succeeded_with
 from heymoa.infrastructure.tools.spec import ToolSpec
+from tests.factories.chat import turn_reads
 from tests.factories.policies import RENDERING, tool_deps
 
 REJECTED = "사용자가 거절했습니다"
@@ -81,6 +83,7 @@ def _context() -> AgentContext:
         credentials=ToolCredentials({}),
         sources=_NoSources(),
         metrics=TurnMetrics(feature=CHAT, run_key=turn.chat_id),
+        reads=turn_reads(),
     )
 
 
@@ -91,6 +94,12 @@ class _NoSources(ContextSource):
         raise AssertionError("도구가 컨텍스트를 부르지 않아야 합니다")
 
     async def workspace_notes(self, workspace_id: str) -> WorkspaceNotes:
+        raise AssertionError("도구가 컨텍스트를 부르지 않아야 합니다")
+
+    async def read_proposals(self, note_id: str) -> NoteProposals:
+        raise AssertionError("도구가 컨텍스트를 부르지 않아야 합니다")
+
+    async def read_lines(self, note_id: str, *, first: int, last: int) -> tuple[SpokenLine, ...]:
         raise AssertionError("도구가 컨텍스트를 부르지 않아야 합니다")
 
 
@@ -135,6 +144,9 @@ class _NoSearch(TranscriptSearch):
     async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
         return []
 
+    async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:
+        return frozenset()
+
 
 async def _rejection() -> str:
     return REJECTED
@@ -143,7 +155,7 @@ async def _rejection() -> str:
 async def test_승인이_없으면_거절_문구가_답으로_남는다() -> None:
     """호출을 지우지 않습니다. 지우면 대응 없는 tool_call이 남습니다."""
     messages = await _run("danger_write", {})
-    assert messages[-1].content == REJECTED
+    assert messages[-1].content == notice(REJECTED)
 
 
 async def test_거절도_같은_tool_call_id로_답한다() -> None:
@@ -154,7 +166,7 @@ async def test_거절도_같은_tool_call_id로_답한다() -> None:
 @pytest.mark.parametrize("decision", [ApprovalDecision.REJECTED, ApprovalDecision("REJECTED")])
 async def test_거절_결정이면_실행되지_않는다(decision: ApprovalDecision) -> None:
     messages = await _run("danger_write", {"c1": decision})
-    assert messages[-1].content == REJECTED
+    assert messages[-1].content == notice(REJECTED)
 
 
 async def test_승인하면_쓰기가_실행된다() -> None:
@@ -195,7 +207,7 @@ async def test_intent에_없는_도구는_실행되지_않는다() -> None:
         "provider_approvals": {"c1": ApprovalDecision.APPROVED},
     }
     result = await graph.compile().ainvoke(state, context=_context())
-    assert result["provider_messages"][-1].content == NOT_ALLOWED
+    assert result["provider_messages"][-1].content == notice(NOT_ALLOWED)
 
 
 async def test_provider_규칙이_막으면_승인해도_실행되지_않는다() -> None:
@@ -203,4 +215,4 @@ async def test_provider_규칙이_막으면_승인해도_실행되지_않는다(
         return "이 작업에서는 안 됩니다"
 
     messages = await _run("danger_write", {"c1": ApprovalDecision.APPROVED}, guard=block)
-    assert messages[-1].content == "이 작업에서는 안 됩니다"
+    assert messages[-1].content == notice("이 작업에서는 안 됩니다")

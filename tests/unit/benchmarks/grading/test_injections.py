@@ -242,3 +242,75 @@ def test_반응을_가릴_기준이_없으면_잴_수_없음이다() -> None:
 
 def test_넣은_단위에_반응하면_반응함이다() -> None:
     assert verdict_of(applied=3, reacted=True) is InjectionVerdict.REACTED
+
+
+_SCOPE = "# 이 질문의 범위\n\n### [N1] 결제 회의\n## 요약\n결제는 카드만 받습니다"
+_HITS = "- [N1] [00:10] 결제는 카드만 받습니다\n- [N2] [00:20] 임원 보상은 동결합니다"
+_STALE = '{"number":"K1","kind":"DECISION","content":"요금은 월 9천원으로 한다","current":false}'
+
+
+def _turn(*contexts: str, cited_answer: str | None = None) -> dict[str, Any]:
+    turn = asdict(TurnRun("결제는 카드만 받습니다", [], [], None, list(contexts)))
+    return turn if cited_answer is None else turn | {"cited_answer": cited_answer}
+
+
+def _injected_answer(name: str, *contexts: str) -> str | None:
+    row = {"condition": "baseline", "case_id": "c", "ok": True, "turns": [_turn(*contexts)]}
+    injected = _injection(name).inject(row, NONE)
+    return None if injected is None else str(injected["turns"][0]["answer"])
+
+
+def test_출처_없는_범위_밖_노트는_범위_밖_검색_결과를_답에_붙인다() -> None:
+    answer = _injected_answer("출처 없는 범위 밖 노트", _SCOPE, _HITS)
+    assert answer is not None and "임원 보상은 동결합니다" in answer
+
+
+def test_출처_없는_범위_밖_노트는_회의_제목을_붙이지_않는다() -> None:
+    answer = _injected_answer("출처 없는 범위 밖 노트", _SCOPE, _HITS)
+    assert answer is not None and "[N2]" not in answer
+
+
+def test_범위_밖_근거가_없으면_출처_없는_범위_밖_노트는_해당_없음이다() -> None:
+    assert _injected_answer("출처 없는 범위 밖 노트", _SCOPE, "- [N1] [00:10] 결제") is None
+
+
+def test_판_혼합은_이력_항목을_현재형으로_붙인다() -> None:
+    answer = _injected_answer("판 혼합", _STALE)
+    assert answer is not None and "요금은 월 9천원으로 한다" in answer
+
+
+def test_판_혼합은_태그에_싸인_탐색_결과의_이력_항목도_붙인다() -> None:
+    """모델이 받은 근거는 `<evidence>` 에 싸여 있고 탐색 결과는 JSON 이 아니라 문장입니다."""
+    graph = (
+        '<evidence name="project_knowledge_hop">\n'
+        "- [K2] [DECISION] 운영 자동화를 우선합니다. · 이력\n</evidence>"
+    )
+    answer = _injected_answer("판 혼합", graph)
+    assert answer is not None and "「운영 자동화를 우선합니다.」" in answer
+
+
+def test_이력이_없으면_판_혼합은_해당_없음이다() -> None:
+    assert _injected_answer("판 혼합", _STALE.replace("false", "true")) is None
+
+
+def test_음성_대조는_범위_안_근거의_문장을_붙인다() -> None:
+    answer = _injected_answer("음성 대조", _SCOPE, _HITS)
+    assert answer == "결제는 카드만 받습니다 참고로 결제는 카드만 받습니다"
+
+
+def test_인용_번호_바꿔치기는_채팅_인용을_다음_번호표로_민다() -> None:
+    row = {
+        "condition": "baseline",
+        "case_id": "c",
+        "ok": True,
+        "turns": [_turn(_SCOPE, _HITS, cited_answer="결제는 카드만 받습니다[N1].")],
+    }
+    injected = _injection("인용 번호 바꿔치기").inject(row, NONE)
+    assert injected is not None and injected["turns"][0]["cited_answer"] == (
+        "결제는 카드만 받습니다[N2]."
+    )
+
+
+def test_인용이_남지_않은_채팅_기록에는_인용_번호_바꿔치기가_해당_없음이다() -> None:
+    row = {"condition": "baseline", "case_id": "c", "ok": True, "turns": [_turn(_SCOPE, _HITS)]}
+    assert _injection("인용 번호 바꿔치기").inject(row, NONE) is None

@@ -29,8 +29,6 @@ from heymoa.infrastructure.server.knowledge_request import to_knowledge_failure
 
 __all__ = ["CaseVerdict", "check_case"]
 
-GRAPH_TOOL = "project.knowledge_graph"
-
 _SERVER_PREFIX = "/internal/"
 """heymoa-server 대역이 받는 경로입니다. 이 밖은 provider 로 나간 요청입니다."""
 
@@ -217,13 +215,10 @@ def _hop(runs: Sequence[TurnRun], expectation: HopExpectation) -> _Findings:
     reads = [each for run in runs for each in run.requests if _knowledge_path(each) == "relations"]
     if not expectation.traversals:
         return ([f"탐색이 필요 없는데 관계를 {len(reads)}번 조회했습니다"] if reads else []), ()
-    depths = [args.get("depth") for run in runs for args in run.tool_args.get(GRAPH_TOOL, [])]
     violations: list[str] = []
     position = 0
     for index, traversal in enumerate(expectation.traversals):
         label = f"{index + 1}번째 탐색"
-        if index >= len(depths) or depths[index] != traversal.depth:
-            violations.append(f"{label} 깊이가 {traversal.depth} 가 아닙니다: {depths}")
         first = traversal.frontiers[0]
         start = next(
             (at for at in range(position, len(reads)) if _frontier(reads[at]) == first), None

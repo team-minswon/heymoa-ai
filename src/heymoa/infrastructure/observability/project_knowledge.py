@@ -30,7 +30,7 @@ __all__ = [
 logger = logging.getLogger(__name__)
 type Operation = Literal["items", "item", "summary"]
 type Outcome = Literal["success", "failure", "cancelled"]
-type Rendering = Literal["items", "relations", "evidence", "traversal"]
+type Rendering = Literal["items", "relations", "evidence"]
 
 _clipped = metrics.get_meter(__name__).create_counter("heymoa.project_knowledge.clipped")
 """도구 결과 예산에 밀려 모델에게 안 보인 항목 수입니다. 서버는 줬는데 모델은 못 본 것입니다."""

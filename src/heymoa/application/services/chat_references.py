@@ -1,10 +1,10 @@
 """한 대화에서 모델이 번호로 가리키는 것들의 표입니다.
 
-회의록·프로젝트·승인 항목·관계·근거는 TSID 로 옵니다. 모델에게는 실린 순서의 번호
-(`N3`·`P1`·`K7`·`R2`·`E5`)로 보이고, 도구는 그 번호를 받아 여기서 id 로 되돌립니다. 번호는 먼저 실린
+회의록·프로젝트·승인 항목·관계·근거·명제는 TSID 로 옵니다. 모델에게는 실린 순서의 번호
+(`N3`·`P1`·`K7`·`R2`·`E5`·`D4`)로 보이고, 도구는 그 번호를 받아 여기서 id 로 되돌립니다. 번호는 먼저 실린
 순서이고 같은 것이 다시 실려도(목록과 검색 결과에 같은 회의록) 바뀌지 않습니다.
 
-**대화 단위입니다.** 이력에는 지난 턴의 도구 호출(`notes_read(note="N1")`)이 그대로 남고 승인
+**대화 단위입니다.** 이력에는 지난 턴의 도구 호출(`meeting_summary(note="N1")`)이 그대로 남고 승인
 재개는 새 프로세스일 수 있어, 번호가 턴마다 다시 매겨지면 같은 번호가 다른 회의록을 가리킵니다.
 그래서 표를 checkpoint state 에 남기고 턴마다 이어 받습니다(`to_state`·`merge_state`).
 
@@ -20,7 +20,7 @@ from heymoa.application.dto.project_analysis.input import ApprovedReference
 from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 
-__all__ = ["ChatReferences", "KnowledgeHandle"]
+__all__ = ["ChatReferences", "KnowledgeHandle", "ProposalHandle"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,6 +32,14 @@ class KnowledgeHandle:
     reference: ApprovedReference
 
 
+@dataclass(frozen=True, slots=True)
+class ProposalHandle:
+    """모델이 번호로 가리키는 명제입니다. 명제는 회의에 딸려서, 열 때 그 회의의 피드를 읽습니다."""
+
+    note_id: str
+    proposal_id: str
+
+
 @dataclass(slots=True)
 class ChatReferences:
     notes: OrdinalTable[str] = field(default_factory=lambda: OrdinalTable(prefix="N"))
@@ -39,6 +47,27 @@ class ChatReferences:
     items: OrdinalTable[KnowledgeHandle] = field(default_factory=lambda: OrdinalTable(prefix="K"))
     relations: OrdinalTable[Tsid] = field(default_factory=lambda: OrdinalTable(prefix="R"))
     evidence: OrdinalTable[Tsid] = field(default_factory=lambda: OrdinalTable(prefix="E"))
+    proposals: OrdinalTable[ProposalHandle] = field(
+        default_factory=lambda: OrdinalTable(prefix="D")
+    )
+    proposal_titles: dict[str, str] = field(default_factory=dict)
+    """명제 번호(`D3`) → 이 턴의 지도가 실은 종류와 내용 앞부분입니다. 단계 줄이 무엇을 여는지 말할 때 씁니다.
+
+    번호와 달리 턴마다 지도에서 다시 채우므로 state 에 남기지 않습니다. 열쇠를 `ProposalHandle` 로
+    바꾸지 않습니다 — 도구 호출이 실행 맥락을 통째로 복사할 때 값 객체 열쇠는 턴을 깨뜨립니다."""
+
+    def resolves(self, label: str) -> bool:
+        """답의 표식이 가리키는 번호가 이 표에 있나. 접두사가 표를 고릅니다."""
+        tables: dict[str, OrdinalTable[Any]] = {
+            "N": self.notes,
+            "P": self.projects,
+            "K": self.items,
+            "R": self.relations,
+            "E": self.evidence,
+            "D": self.proposals,
+        }
+        table = tables.get(label[:1])
+        return table is not None and table.item_at(label) is not None
 
     def to_state(self) -> dict[str, list[Any]]:
         """checkpoint 에 남길 모양입니다. 번호 순서가 곧 목록 순서라 번호는 안 적습니다."""
@@ -48,6 +77,10 @@ class ChatReferences:
             "items": [_handle_state(handle) for handle in self.items],
             "relations": [str(each) for each in self.relations],
             "evidence": [str(each) for each in self.evidence],
+            "proposals": [
+                {"note_id": each.note_id, "proposal_id": each.proposal_id}
+                for each in self.proposals
+            ],
         }
 
     def merge_state(self, value: object) -> None:
@@ -63,6 +96,7 @@ class ChatReferences:
         _restore(self.items, value.get("items"), _handle_of)
         _restore(self.relations, value.get("relations"), _tsid_of)
         _restore(self.evidence, value.get("evidence"), _tsid_of)
+        _restore(self.proposals, value.get("proposals"), _proposal_of)
 
 
 def _handle_state(handle: KnowledgeHandle) -> dict[str, Any]:
@@ -100,6 +134,15 @@ def _handle_of(entry: object) -> KnowledgeHandle | None:
         )
     except ValueError:
         return None
+
+
+def _proposal_of(entry: object) -> ProposalHandle | None:
+    if not isinstance(entry, Mapping):
+        return None
+    note_id, proposal_id = entry.get("note_id"), entry.get("proposal_id")
+    if not isinstance(note_id, str) or not note_id or not isinstance(proposal_id, str):
+        return None
+    return ProposalHandle(note_id, proposal_id) if proposal_id else None
 
 
 def _restore[T: Hashable](

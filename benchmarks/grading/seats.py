@@ -10,6 +10,8 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
+from benchmarks.chat.answers import check_answers
+from benchmarks.chat.cases import ChatCase
 from benchmarks.chat.checks import CaseVerdict, check_case
 from benchmarks.chat.expectations import Expectation
 from benchmarks.chat.expectations import load_expectations as load_chat_expectations
@@ -198,7 +200,9 @@ def _meeting_checks(row: Row, case: MeetingCase) -> tuple[RuleCheck, ...]:
 def _chat_checks(
     expectations: Mapping[str, Expectation], row: Row, case: object
 ) -> tuple[RuleCheck, ...]:
-    return _to_checks(check_case(row, expectations.get(row["case_id"])))
+    """케이스 기대 대조와 턴마다의 정답 회수입니다. 케이스를 못 읽은 줄은 정답 회수를 판정하지 않습니다."""
+    answers = check_answers(row, case) if isinstance(case, ChatCase) else ()
+    return (*_to_checks(check_case(row, expectations.get(row["case_id"]))), *answers)
 
 
 def _to_checks(verdict: CaseVerdict) -> tuple[RuleCheck, ...]:

@@ -5,6 +5,7 @@
 """
 
 import re
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,7 @@ from benchmarks.report.measures.claim_metrics import claim_measures
 from benchmarks.report.measures.latency import latency_measure
 from benchmarks.report.measures.measure import Measure, Measured
 from benchmarks.report.measures.quality import (
+    answer_measures,
     quality_measures,
     rule_measures,
     uncomputed_measures,
@@ -40,8 +42,10 @@ def measure_folder(folder: Path, datasets: Path) -> Measured:
     grades = GradeLog(folder).read()
     grading = directory.read_grading()
     workflow = experiment.workflow
+    rule_checks = RuleCheckLog(folder).read()
     measures = (
         *structure_measures(record, grading),
+        *(answer_measures(rule_checks) if workflow is Workflow.CHAT else ()),
         *quality_measures(grades, workflow),
         *uncomputed_measures(workflow, datasets, experiment.dataset),
         latency_measure(workflow, record.mode),
@@ -50,8 +54,8 @@ def measure_folder(folder: Path, datasets: Path) -> Measured:
             if workflow in (Workflow.LIVE, Workflow.SUMMARY_LOSS)
             else ()
         ),
-        *rule_measures(RuleCheckLog(folder).read()),
-        *_claim_measures(directory, workflow, experiment.dataset, datasets),
+        *rule_measures(rule_checks),
+        *_claim_measures(directory, grading, workflow, experiment.dataset, datasets),
     )
     check = directory.read_verification()
     return Measured(
@@ -70,13 +74,30 @@ def measure_folder(folder: Path, datasets: Path) -> Measured:
 
 
 def _claim_measures(
-    directory: ExperimentFolder, workflow: Workflow, dataset: str, datasets: Path
+    directory: ExperimentFolder,
+    grading: dict[str, Any] | None,
+    workflow: Workflow,
+    dataset: str,
+    datasets: Path,
 ) -> tuple[Measure, ...]:
-    """주장 판정을 남긴 폴더만 셉니다. 채점 전이나 주장 판정 전의 기록과 비교할 때 행이 한쪽에만 서지 않게 합니다."""
-    if not directory.claims.is_file():
+    """주장 판정을 남긴 폴더만 셉니다. 채점 전이나 주장 판정 전의 기록과 비교할 때 행이 한쪽에만 서지 않게 합니다.
+
+    등급만 채점한 폴더도 주장 판정 전과 같게 행을 세우지 않습니다. 표본으로 판정했으면 건너뛴 케이스를
+    사유에 적습니다 — 건너뛴 케이스는 결측이 아니라 분모 밖입니다.
+    """
+    claims = (grading or {}).get("claims") or {}
+    if not directory.claims.is_file() or claims.get("sample", {}).get("cases") == 0:
         return ()
     tasks = load_claim_seat(workflow, dataset, datasets).tasks
-    return claim_measures(ClaimLog(directory.folder).read(), tasks)
+    measures = claim_measures(ClaimLog(directory.folder).read(), tasks)
+    skipped = int(claims.get("skipped_cases", 0))
+    if not skipped:
+        return measures
+    note = f"주장 판정은 케이스 표본입니다(건너뛴 케이스 {skipped})"
+    return tuple(
+        replace(measure, reason="; ".join(filter(None, (measure.reason, note))))
+        for measure in measures
+    )
 
 
 def _verification(check: dict[str, Any] | None) -> str:

@@ -80,3 +80,11 @@ class TranscriptSearch(ABC):
         못 찾으면 `SearchUnavailableError`입니다. 부르는 쪽이 도구 하나의 실패로
         다룰 수 있게, 구현 쪽 예외를 그대로 올리지 않습니다.
         """
+
+    @abstractmethod
+    async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:
+        """그중 찾아볼 단위가 하나라도 색인된 회의입니다.
+
+        검색 0건이 「그 말이 없다」인지 「아직 색인이 없다」인지 가를 때 씁니다. 둘을 같은 0건으로
+        두면 모델이 색인 전 회의를 「그런 말은 없었다」로 답합니다. 못 읽으면 `SearchUnavailableError` 입니다.
+        """

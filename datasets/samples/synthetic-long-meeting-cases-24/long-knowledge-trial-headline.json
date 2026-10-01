@@ -1,0 +1,792 @@
+{
+  "name": "첫 페이지 앞쪽의 짧은 항목",
+  "why": "항목이 서른셋이지만 답은 앞쪽 짧은 항목 하나에 있어 색인 줄만으로 됩니다. 목록이나 상세를 다시 읽으면 실패입니다.",
+  "profile": "workspace",
+  "coverage": [
+    "large-knowledge"
+  ],
+  "projectIds": [
+    "0000006422001"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000006422001",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "팀 플랜 기준은 문서로 남기고 그대로 따릅니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410001"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "가격 페이지는 분기마다 다시 검토합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410002"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "경쟁사 비교는 지금 방식을 유지합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410003"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400004",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "무료 체험 기간은 14일입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410004"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400005",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "쿠폰 정책 담당 팀이 아직 정해지지 않았습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410005"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400006",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "카드 등록 관련 문의가 월말에 몰립니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410006"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400007",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "영수증 메일 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008006",
+              "name": "하나"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410007"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400008",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "결제 실패 안내 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008004",
+              "name": "서연"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410008"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400009",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "약관 동의 기준은 문서로 남기고 그대로 따릅니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410009"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400010",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "간편 결제는 분기마다 다시 검토합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410010"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400011",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "결제 완료 화면은 지금 방식을 유지합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410011"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400012",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "팀 플랜에서 간헐적으로 지연이 생깁니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410012"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400013",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "가격 페이지 담당 팀이 아직 정해지지 않았습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410013"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400014",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "경쟁사 비교 관련 문의가 월말에 몰립니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410014"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400015",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "해지 방어 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008007",
+              "name": "은지"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410015"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400016",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "쿠폰 정책 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008007",
+              "name": "은지"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410016"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400017",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "카드 등록 기준은 문서로 남기고 그대로 따릅니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410017"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400018",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "영수증 메일은 분기마다 다시 검토합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410018"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400019",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "결제 실패 안내는 지금 방식을 유지합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410019"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400020",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "약관 동의에서 간헐적으로 지연이 생깁니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410020"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400021",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "간편 결제 담당 팀이 아직 정해지지 않았습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410021"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400022",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "결제 완료 화면 관련 문의가 월말에 몰립니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410022"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400023",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "팀 플랜 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008006",
+              "name": "하나"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410023"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400024",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "가격 페이지 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008004",
+              "name": "서연"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410024"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400025",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "경쟁사 비교 기준은 문서로 남기고 그대로 따릅니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410025"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400026",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "해지 방어는 분기마다 다시 검토합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410026"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400027",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "쿠폰 정책은 지금 방식을 유지합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410027"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400028",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "카드 등록에서 간헐적으로 지연이 생깁니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410028"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400029",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "영수증 메일 담당 팀이 아직 정해지지 않았습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410029"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400030",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "결제 실패 안내 관련 문의가 월말에 몰립니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410030"
+            ]
+          }
+        ],
+        "hasMore": true,
+        "nextAfterId": "0000006400030"
+      }
+    },
+    {
+      "projectId": "0000006422001",
+      "path": "items",
+      "query": {
+        "afterItemId": "0000006400030",
+        "approvalVersion": "7"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400031",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "약관 동의 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008006",
+              "name": "하나"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410031"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400032",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "간편 결제 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008005",
+              "name": "도윤"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410032"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400033",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "결제 완료 화면 기준은 문서로 남기고 그대로 따릅니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410033"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000006422001",
+      "path": "items",
+      "query": {
+        "kind": "ACTION_ITEM"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400007",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "영수증 메일 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008006",
+              "name": "하나"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410007"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400008",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "결제 실패 안내 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008004",
+              "name": "서연"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410008"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400015",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "해지 방어 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008007",
+              "name": "은지"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410015"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400016",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "쿠폰 정책 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008007",
+              "name": "은지"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410016"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400023",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "팀 플랜 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008006",
+              "name": "하나"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410023"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400024",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "가격 페이지 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008004",
+              "name": "서연"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410024"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400031",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "약관 동의 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008006",
+              "name": "하나"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410031"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400032",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "간편 결제 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008005",
+              "name": "도윤"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410032"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "이 프로젝트에서 무료 체험 기간으로 승인된 값이 며칠이죠?",
+      "expect": {
+        "must_mention": [
+          "14일"
+        ],
+        "forbid": [
+          "project.knowledge_list",
+          "project.knowledge_detail",
+          "transcripts.search"
+        ]
+      }
+    }
+  ]
+}

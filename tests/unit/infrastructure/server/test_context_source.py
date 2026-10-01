@@ -314,3 +314,21 @@ async def test_응답_모양_로그에_전사가_안_실린다(caplog: pytest.Lo
         await source.note(NOTE_ID)
 
     assert SPOKEN not in caplog.text
+
+
+async def test_한_번_읽기_상한을_넘는_전사_구간은_끝까지_이어_읽는다() -> None:
+    """인용 구간이 합쳐져 500줄을 넘으면 앞쪽만 읽고 성공한 것처럼 끝났습니다."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        after, limit = int(request.url.params["after"]), int(request.url.params["limit"])
+        segments = [
+            {"sequence": each, "text": f"줄 {each}", "startedAtMs": each * 1000}
+            for each in range(after + 1, min(after + limit, 1000) + 1)
+        ]
+        return httpx.Response(
+            200, json={"success": True, "data": {"segments": segments}, "error": None}
+        )
+
+    lines = await _source(handler).read_lines(NOTE_ID, first=1, last=800)
+
+    assert (len(lines), lines[-1].text) == (800, "줄 800")

@@ -1,0 +1,69 @@
+{
+  "name": "분기를 바꿔 묻는 두 턴",
+  "why": "둘째 턴이 분기만 바꿔 묻습니다. 앞 턴의 숫자를 끌고 오거나 행사 비용을 3분기에 붙이는 실패를 잡습니다.",
+  "profile": "note",
+  "coverage": [
+    "confusable-evidence"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "하반기 광고 예산 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "하반기 광고 예산 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "하나: 3분기 광고비는 1,200만원입니다.",
+        "하나: 4분기 광고비는 1,500만원입니다.",
+        "은지: 4분기 중 300만원은 연말 행사에 씁니다."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "3분기 광고비 얼마였죠?",
+      "expect": {
+        "must_mention": [
+          [
+            "1,200",
+            "1200"
+          ]
+        ],
+        "forbid": [
+          "transcripts.search",
+          "notes.read"
+        ]
+      }
+    },
+    {
+      "user": "4분기는요? 행사 비용도 포함해서요.",
+      "expect": {
+        "must_mention": [
+          [
+            "1,500",
+            "1500"
+          ],
+          "300"
+        ],
+        "must_not_match": [
+          "3분기.{0,15}300"
+        ],
+        "forbid": [
+          "transcripts.search",
+          "notes.read"
+        ]
+      }
+    }
+  ]
+}

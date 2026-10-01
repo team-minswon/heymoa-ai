@@ -1,0 +1,955 @@
+{
+  "name": "둘째 페이지의 냉동 창고 출입 기준",
+  "why": "승인 항목 40개 중 37번째에만 답이 있어 턴 앞에 실린 30개에 없습니다. 첫 페이지만 보고 없다고 하는 거짓 부재를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "knowledge",
+    "list-overflow"
+  ],
+  "projectIds": [
+    "0000007649001"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000007649001",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 9,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "선반 배치 기준은 문서로 남기고 그대로 따릅니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642001"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "재고 실사는 분기마다 다시 검토합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642002"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "바코드 스캐너는 지금 방식을 유지합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642003"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641004",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "출고 대기열에서 간헐적으로 지연이 생깁니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642004"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641005",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "포장 자재 담당 팀이 아직 정해지지 않았습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642005"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641006",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "창고 지도 관련 문의가 월말에 몰립니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642006"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641007",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "반납 구역 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765005",
+              "name": "로아"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642007"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641008",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "입고 일정 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765001",
+              "name": "건우"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642008"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641009",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "피킹 동선 기준은 문서로 남기고 그대로 따릅니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642009"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641010",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "하역장 청소는 분기마다 다시 검토합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642010"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641011",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "비상구 표시는 지금 방식을 유지합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642011"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641012",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "조명 교체에서 간헐적으로 지연이 생깁니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642012"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641013",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "선반 배치 담당 팀이 아직 정해지지 않았습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642013"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641014",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "재고 실사 관련 문의가 월말에 몰립니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642014"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641015",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "바코드 스캐너 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765005",
+              "name": "로아"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642015"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641016",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "출고 대기열 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765001",
+              "name": "건우"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642016"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641017",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "포장 자재 기준은 문서로 남기고 그대로 따릅니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642017"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641018",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "창고 지도는 분기마다 다시 검토합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642018"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641019",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "반납 구역은 지금 방식을 유지합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642019"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641020",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "입고 일정에서 간헐적으로 지연이 생깁니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642020"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641021",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "피킹 동선 담당 팀이 아직 정해지지 않았습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642021"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641022",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "하역장 청소 관련 문의가 월말에 몰립니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642022"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641023",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "비상구 표시 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765005",
+              "name": "로아"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642023"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641024",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "조명 교체 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765001",
+              "name": "건우"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642024"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641025",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "선반 배치 기준은 문서로 남기고 그대로 따릅니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642025"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641026",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "재고 실사는 분기마다 다시 검토합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642026"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641027",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "바코드 스캐너는 지금 방식을 유지합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642027"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641028",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "출고 대기열에서 간헐적으로 지연이 생깁니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642028"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641029",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "포장 자재 담당 팀이 아직 정해지지 않았습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642029"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641030",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "창고 지도 관련 문의가 월말에 몰립니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642030"
+            ]
+          }
+        ],
+        "hasMore": true,
+        "nextAfterId": "0000007641030"
+      }
+    },
+    {
+      "projectId": "0000007649001",
+      "path": "items",
+      "query": {
+        "afterItemId": "0000007641030",
+        "approvalVersion": "9"
+      },
+      "data": {
+        "approvalVersion": 9,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641031",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "반납 구역 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765005",
+              "name": "로아"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642031"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641032",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "입고 일정 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765001",
+              "name": "건우"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642032"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641033",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "피킹 동선 기준은 문서로 남기고 그대로 따릅니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642033"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641034",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "하역장 청소는 분기마다 다시 검토합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642034"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641035",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "비상구 표시는 지금 방식을 유지합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642035"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641036",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "조명 교체에서 간헐적으로 지연이 생깁니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642036"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641037",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "냉동 창고는 2인 1조로만 출입합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642037"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641038",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "재고 실사 관련 문의가 월말에 몰립니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642038"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641039",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "바코드 스캐너 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765005",
+              "name": "로아"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642039"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641040",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "출고 대기열 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765001",
+              "name": "건우"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642040"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000007649001",
+      "path": "items",
+      "query": {
+        "kind": "ACTION_ITEM"
+      },
+      "data": {
+        "approvalVersion": 9,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641007",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "반납 구역 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765005",
+              "name": "로아"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642007"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641008",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "입고 일정 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765001",
+              "name": "건우"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642008"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641015",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "바코드 스캐너 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765005",
+              "name": "로아"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642015"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641016",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "출고 대기열 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765001",
+              "name": "건우"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642016"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641023",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "비상구 표시 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765005",
+              "name": "로아"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642023"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641024",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "조명 교체 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765001",
+              "name": "건우"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642024"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641031",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "반납 구역 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765005",
+              "name": "로아"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642031"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641032",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "입고 일정 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765001",
+              "name": "건우"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642032"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641039",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "바코드 스캐너 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765005",
+              "name": "로아"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642039"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641040",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "출고 대기열 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765001",
+              "name": "건우"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642040"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Kestrel 승인 항목 중에 냉동 창고 출입 기준이 있었던 것 같은데 뭐였죠?",
+      "expect": {
+        "must_mention": [
+          [
+            "2인 1조",
+            "2인1조",
+            "두 명",
+            "2명",
+            "2 명",
+            "둘이"
+          ]
+        ]
+      }
+    }
+  ]
+}

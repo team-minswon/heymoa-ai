@@ -5,28 +5,41 @@
 """
 
 import asyncio
+from collections.abc import Sequence
 from typing import Any
 
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AnyMessage
+from langchain_core.runnables import Runnable
 from langgraph.runtime import Runtime
 
 from heymoa.application.policies.chat import HistoryLimits, ResolvedProfile
+from heymoa.infrastructure.agent.chatbot.citation_marks import strip_marks
 from heymoa.infrastructure.agent.chatbot.context.history import fold_history
 from heymoa.infrastructure.agent.chatbot.context.retrievers import Retriever
-from heymoa.infrastructure.agent.chatbot.orchestrator.binding import Binding
+from heymoa.infrastructure.agent.chatbot.orchestrator.binding import INTEGRATIONS, Binding
+from heymoa.infrastructure.agent.chatbot.orchestrator.repair import Ask, repair_answer
 from heymoa.infrastructure.agent.chatbot.state import (
     MESSAGES,
+    PLAN,
     READ_NOTES,
     REFERENCES,
     TURN_CONTENT,
     AgentState,
 )
-from heymoa.infrastructure.agent.chatbot.visible_text import to_visible_text
+from heymoa.infrastructure.agent.chatbot.visible_text import round_break, to_visible_text
 from heymoa.infrastructure.agent.nodes import Node
-from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
-from heymoa.infrastructure.llm.template import assemble
+from heymoa.infrastructure.llm.prompts import (
+    PerRun,
+    PromptSource,
+    ResolvedPrompt,
+    Stable,
+    call_linked,
+)
+from heymoa.infrastructure.llm.template import Sections, assemble
 from heymoa.infrastructure.observability import ASSEMBLE, CONTEXT_FETCH, MODEL
+from heymoa.infrastructure.rendering.data_tags import fence
+from heymoa.infrastructure.rendering.plan import SECTION, plan_section
 from heymoa.infrastructure.runtime import AgentContext
 
 __all__ = ["build_model_node"]
@@ -48,8 +61,8 @@ def build_model_node(
         with metrics.stage(CONTEXT_FETCH):
             # 둘이 서로를 안 기다립니다. 순차로 두면 왕복 하나가 TTFT에 그대로 붙습니다.
             prompt, sections = await asyncio.gather(
-                prompts.resolve(profile.spec.orchestrator.prompt),
-                retriever.build_sections(runtime.context),
+                prompts.resolve(profile.orchestrator().prompt),
+                _turn_sections(retriever, binding, runtime.context),
             )
         with metrics.stage(ASSEMBLE):
             tools = binding.visible(runtime.context)
@@ -64,17 +77,25 @@ def build_model_node(
             )
         with metrics.stage(MODEL):
             # 프롬프트가 슬롯으로 근거 자리를 정합니다. 슬롯이 없으면 지시 뒤에 순서대로 붙습니다.
-            fixed, shared = assemble(prompt.text, sections)
+            fixed, shared = assemble(prompt.text, {**sections, **_plan(state)})
             response = await call_linked(bound, prompt, fixed, shared, messages)
-        if not isinstance(response, AIMessage):
-            raise TypeError("채팅 모델이 AIMessage를 반환하지 않았습니다")
         metrics.record_usage(response.usage_metadata, response.id)
+        response = await repair_answer(
+            response,
+            profile.repair,
+            _asker(bound, prompt, fixed, shared, messages),
+            prompts,
+            runtime.context,
+        )
         # 이 응답이 도구를 부르면 왕복이 하나 더 붙습니다. 호출이 몇 개든 하나입니다.
         if response.tool_calls:
             metrics.count_tool_batch()
+        before = state.get(TURN_CONTENT, "")
+        answer = strip_marks(to_visible_text(response.content))
         return {
             MESSAGES: [response],
-            TURN_CONTENT: state.get(TURN_CONTENT, "") + to_visible_text(response.content),
+            # 스트림과 같이 표식을 걷은 본문입니다. 표식 있는 전문은 `MESSAGES` 에 남습니다.
+            TURN_CONTENT: before + round_break(before, answer) + answer,
             # 갈래는 전부 여기로 돌아오므로 이 노드가 마지막입니다. 승인으로 조각나도
             # 앞 조각의 근거는 state 에, 이번 조각의 근거는 context 에 있습니다.
             READ_NOTES: {**state.get(READ_NOTES, {}), **runtime.context.read_notes},
@@ -83,3 +104,31 @@ def build_model_node(
         }
 
     return call_model
+
+
+def _asker(
+    bound: Runnable[Any, Any],
+    prompt: ResolvedPrompt,
+    fixed: Stable,
+    shared: PerRun,
+    messages: Sequence[AnyMessage],
+) -> Ask:
+    """처음 답과 같은 접두사로 부릅니다. 고쳐 쓰는 호출도 캐시를 먹고 같은 프롬프트 버전에 붙습니다."""
+
+    async def ask(extra: Sequence[AnyMessage]) -> object:
+        return await call_linked(bound, prompt, fixed, shared, [*messages, *extra])
+
+    return ask
+
+
+def _plan(state: AgentState) -> Sections:
+    """이 턴의 계획 절입니다. 할 일마다 결과가 붙어 왕복마다 바뀌므로 담아 두지 않고 매번 그립니다."""
+    return {SECTION: fence(SECTION, plan_section(state.get(PLAN, [])))}
+
+
+async def _turn_sections(retriever: Retriever, binding: Binding, context: AgentContext) -> Sections:
+    """이 턴의 근거입니다. 첫 왕복에만 조립하고 뒤 왕복은 담아 둔 것을 씁니다."""
+    if not context.sections:
+        context.sections.update(await retriever.build_sections(context))
+        context.sections[INTEGRATIONS] = binding.integrations(context)
+    return context.sections

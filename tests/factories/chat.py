@@ -1,8 +1,11 @@
 """채팅 턴과 맥락. 도메인부터 도구까지 같이 씁니다."""
 
+import asyncio
+
 from heymoa.application.dto.credentials import ToolCredentials
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
+from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.runtime import AgentContext
 
 __all__ = [
@@ -14,6 +17,7 @@ __all__ = [
     "credentials",
     "token_for",
     "turn",
+    "turn_reads",
 ]
 
 CHAT_ID = "0K9GVJT2C4Q2A"
@@ -53,6 +57,11 @@ def credentials(*providers: str) -> ToolCredentials:
     return ToolCredentials({name: token_for(name) for name in providers})
 
 
+def turn_reads() -> asyncio.Semaphore:
+    """배포 정책과 같은 턴 읽기 동시 상한입니다."""
+    return asyncio.Semaphore(load_policies().chat.limits.max_concurrent_reads)
+
+
 def context(*providers: str, run_key: str = "t", **turn_kwargs: object) -> AgentContext:
     """턴 하나의 실행 맥락입니다. 조회 창구는 안 씁니다 — 필요하면 테스트가 갈아끼웁니다."""
     return AgentContext(
@@ -60,4 +69,5 @@ def context(*providers: str, run_key: str = "t", **turn_kwargs: object) -> Agent
         credentials=credentials(*providers),
         sources=None,  # type: ignore[arg-type]
         metrics=TurnMetrics(feature=CHAT, run_key=run_key),
+        reads=turn_reads(),
     )

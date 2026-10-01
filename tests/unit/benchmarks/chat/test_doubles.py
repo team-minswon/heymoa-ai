@@ -7,13 +7,11 @@ import pytest
 
 from benchmarks.chat.cases import EVAL_NOTE_ID, ChatCase, build_case
 from benchmarks.chat.runtime.doubles import (
-    FakeSearch,
     ServedRequest,
     UnexpectedRequestError,
     context_transport,
     provider_transport,
 )
-from heymoa.domain.value_objects.search import NoteScope
 
 _KNOWLEDGE = "/internal/v1/projects/0PR0JECT00001/knowledge"
 
@@ -215,15 +213,6 @@ def test_노트_컨텍스트는_받은_간격으로_전사_시각을_매긴다()
     assert [line["startMs"] for line in body["data"]["transcript"]] == [0, 1000]
 
 
-async def test_검색_대역은_받은_길이보다_짧은_검색어로는_답하지_않는다() -> None:
-    hits = [{"noteId": "0NOTE0000001", "text": "배포 일정", "startMs": 0}]
-    search = FakeSearch(hits, min_term_chars=3)
-
-    found = await search.find_similar(NoteScope("0WS", ("0NOTE0000001",)), "배포", 5)
-
-    assert found == []
-
-
 def test_모르는_서버_경로는_실패로_드러낸다() -> None:
     with pytest.raises(UnexpectedRequestError):
         _send_get(_case(), "/internal/v1/unknown")
@@ -244,3 +233,169 @@ def test_이미_목록에_있는_회의록은_두_번_세우지_않는다() -> N
     notes = _send_get(case, "/internal/v1/workspaces/0WS/notes").json()["data"]["notes"]
 
     assert len(notes) == 1
+
+
+_NOTE = "0NOTE0000001"
+_CHANGES = [
+    {"cursor": "1", "operation": "CREATE", "revisions": [{"revision": 1}]},
+    {"cursor": "2", "operation": "AMEND", "revisions": [{"revision": 2}]},
+]
+
+
+def test_명제_피드는_케이스에_적은_변경을_돌려준다() -> None:
+    case = _case(proposal_changes={_NOTE: _CHANGES})
+
+    body = _send_get(case, f"/internal/v1/notes/{_NOTE}/proposal-changes").json()
+
+    assert [each["cursor"] for each in body["data"]["changes"]] == ["1", "2"]
+
+
+def test_명제_피드는_커서_뒤를_limit_만큼_준다() -> None:
+    case = _case(proposal_changes={_NOTE: _CHANGES})
+
+    body = _send_get(
+        case, f"/internal/v1/notes/{_NOTE}/proposal-changes", {"since": "1", "limit": 1}
+    ).json()
+
+    assert [each["cursor"] for each in body["data"]["changes"]] == ["2"]
+
+
+def test_명제를_안_적은_회의는_빈_피드다() -> None:
+    """실시간 lane 이 안 돈 회의와 같습니다."""
+    body = _send_get(_case(), f"/internal/v1/notes/{_NOTE}/proposal-changes").json()
+
+    assert body["data"]["changes"] == []
+
+
+def test_전사_구간은_노트_전사를_좌표로_자른다() -> None:
+    case = _case(note_bodies={_NOTE: {"transcript": ["하나", "둘", "셋", "넷"]}})
+
+    body = _send_get(
+        case, f"/internal/v1/notes/{_NOTE}/transcript", {"after": 1, "limit": 2}
+    ).json()
+
+    assert [(each["sequence"], each["text"]) for each in body["data"]["segments"]] == [
+        (2, "둘"),
+        (3, "셋"),
+    ]
+
+
+def test_전사_구간의_시각은_노트_컨텍스트와_같다() -> None:
+    case = _case(note_bodies={_NOTE: {"transcript": ["하나", "둘"]}})
+
+    body = _send_get(case, f"/internal/v1/notes/{_NOTE}/transcript", {"after": 1}).json()
+
+    assert body["data"]["segments"][0]["startedAtMs"] == 30000
+
+
+def _edge(relation_id: str, source: str, target: str) -> dict[str, Any]:
+    return {
+        "id": relation_id,
+        "source": {"type": "APPROVED", "itemId": source, "revision": 1},
+        "target": {"type": "APPROVED", "itemId": target, "revision": 1},
+    }
+
+
+def _recorded(direction: str, *edges: dict[str, Any]) -> dict[str, Any]:
+    ends = sorted({edge[end]["itemId"] for edge in edges for end in ("source", "target")})
+    items = [{"reference": {"type": "APPROVED", "itemId": end, "revision": 1}} for end in ends]
+    return {
+        "path": "relations",
+        "query": {"itemId": ["0ITEM0000000A"], "direction": direction, "hops": "1"},
+        "data": {
+            "approvalVersion": 7,
+            "items": items,
+            "relations": list(edges),
+            "truncated": False,
+        },
+    }
+
+
+def _graph(case: ChatCase, direction: str) -> dict[str, Any]:
+    params = {"itemId": "0ITEM0000000A", "direction": direction, "hops": 1}
+    data: dict[str, Any] = _send_get(case, f"{_KNOWLEDGE}/relations", params).json()["data"]
+    return data
+
+
+def test_방향이_BOTH_면_녹음된_나가는_관계와_들어오는_관계를_합친다() -> None:
+    """모델이 BOTH 로 불렀다고 녹음이 있는 시작 항목을 없다고 하면 거짓 부재입니다(chain2-pricing)."""
+    out = _recorded("OUTGOING", _edge("R1", "0ITEM0000000A", "0ITEM0000000B"))
+    into = _recorded("INCOMING", _edge("R2", "0ITEM0000000C", "0ITEM0000000A"))
+
+    data = _graph(_case(knowledge=[out, into]), "BOTH")
+
+    assert ([each["id"] for each in data["relations"]], len(data["items"])) == (["R1", "R2"], 3)
+
+
+def test_녹음과_다른_한_방향이면_그_방향의_관계만_남긴다() -> None:
+    out = _recorded("OUTGOING", _edge("R1", "0ITEM0000000A", "0ITEM0000000B"))
+
+    data = _graph(_case(knowledge=[out]), "INCOMING")
+
+    assert (data["relations"], data["items"]) == ([], [])
+
+
+def test_시작_항목이_여럿이면_그중_하나를_덮는_녹음도_합친다() -> None:
+    """모델이 녹음된 시작 항목에 다른 항목을 더해 부르면 NOT_FOUND 로 거짓 부재가 됐습니다(incoming-task-completed)."""
+    into = _recorded("INCOMING", _edge("R1", "0ITEM0000000B", "0ITEM0000000A"))
+    params = {"itemId": ["0ITEM0000000B", "0ITEM0000000A"], "direction": "INCOMING", "hops": 1}
+
+    data = _send_get(_case(knowledge=[into]), f"{_KNOWLEDGE}/relations", params).json()["data"]
+
+    assert [each["id"] for each in data["relations"]] == ["R1"]
+
+
+def test_녹음된_끝점을_frontier_로_읽으면_그_항목에_닿는_관계로_답한다() -> None:
+    """두 단계 탐색은 첫 단계의 끝점을 다시 읽습니다. 서버는 그 항목의 관계를 주는데 대역이
+    `NOT_FOUND` 로 답해 탐색 전체가 실패했습니다(knowledge-map-two-hops)."""
+    out = _recorded("OUTGOING", _edge("R1", "0ITEM0000000A", "0ITEM0000000B"))
+    params = {"itemId": "0ITEM0000000B", "direction": "BOTH", "hops": 1}
+
+    data = _send_get(_case(knowledge=[out]), f"{_KNOWLEDGE}/relations", params).json()["data"]
+
+    assert [each["id"] for each in data["relations"]] == ["R1"]
+
+
+def test_녹음에_없는_항목을_frontier_로_읽으면_여전히_찾지_못함으로_답한다() -> None:
+    out = _recorded("OUTGOING", _edge("R1", "0ITEM0000000A", "0ITEM0000000B"))
+    params = {"itemId": "0ITEM0000000Z", "direction": "BOTH", "hops": 1}
+
+    assert _send_get(_case(knowledge=[out]), f"{_KNOWLEDGE}/relations", params).status_code == 404
+
+
+def _graph_stub(item_id: str, other: str) -> dict[str, Any]:
+    ref = {"type": "APPROVED", "revision": 1}
+    relation = {
+        "id": "0R1",
+        "current": True,
+        "source": ref | {"itemId": item_id},
+        "target": ref | {"itemId": other},
+        "kind": "REPLACES",
+        "label": "대체",
+        "reason": "r",
+        "conditions": None,
+        "evidence": [],
+        "hop": 1,
+    }
+    items = [
+        {"reference": ref | {"itemId": each}, "kind": "DECISION", "content": each, "current": True}
+        for each in (item_id, other)
+    ]
+    data = {"approvalVersion": 7, "relations": [relation], "items": items}
+    return {"path": "relations", "query": {"itemId": [item_id]}, "data": data}
+
+
+def test_관계만_녹음된_항목의_상세는_녹음에서_서버_모양으로_엮어_답한다() -> None:
+    """관계 조회만 녹음된 케이스에서 모델이 항목 상세로 관계를 읽으면 서버는 답하는데 대역이 `NOT_FOUND`
+    로 답해 거짓 부재가 됐습니다(kind-refinement·stale-timeout)."""
+    case = _case(knowledge=[_graph_stub("0I1", "0I2")])
+
+    data = _send_get(case, f"{_KNOWLEDGE}/items/0I1").json()["data"]
+
+    assert [r["target"]["itemId"] for r in data["relations"]["items"]] == ["0I2"]
+
+
+def test_녹음에_없는_항목의_상세는_여전히_찾지_못함으로_답한다() -> None:
+    case = _case(knowledge=[_graph_stub("0I1", "0I2")])
+
+    assert _send_get(case, f"{_KNOWLEDGE}/items/0I9").status_code == 404

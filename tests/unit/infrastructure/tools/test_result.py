@@ -53,3 +53,11 @@ def test_dict가_돼도_실패를_읽는다() -> None:
 def test_남의_artifact는_우리_것이_아니다() -> None:
     """도구가 artifact를 안 실었거나 다른 규약으로 실은 경우입니다."""
     assert ToolResult.from_artifact({"무관한": "값"}) is None
+
+
+def test_dict가_돼도_안내를_읽는다() -> None:
+    _, result = succeeded_with("본문", notice="안내")
+
+    restored = ToolResult.from_artifact({"text": "본문", "notice": result.notice})
+
+    assert restored is not None and restored.notice == "안내"

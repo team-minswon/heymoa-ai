@@ -18,6 +18,8 @@ from httpx import ASGITransport
 from langchain_core.messages import AIMessage, ToolCall
 from sqlalchemy import create_engine, text
 
+from heymoa.infrastructure.agent.chatbot.builder import REJECTION_PROMPT
+from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import FakeEmbeddings
 from tests.integration.conftest import (
     OUR_NOTE,
@@ -134,7 +136,7 @@ def _reading_then_creating_model() -> ScriptedChatModel:
     """
     return ScriptedChatModel(
         replies=[
-            _call("notes_read", {"note": "N1"}, call_id="r1"),
+            _call("meeting_summary", {"note": "N1"}, call_id="r1"),
             _call("handoff_linear", {"intent": "issues", "task": "이슈를 만들어 주세요"}),
             _call("linear_create_issue", {"team_id": "T1", "title": "배포 스크립트 수정"}),
             AIMessage(content="처리했습니다"),
@@ -283,6 +285,7 @@ async def test_승인하면_외부_도구가_정확히_한_번_돕니다(approva
     assert events[-1]["event"] == "message_end"
 
 
+@pytest.mark.usefixtures("direct_tools")
 async def test_승인_앞에서_읽은_근거가_재개_뒤에도_남는다(
     approval_db: str, valkey_url: str
 ) -> None:
@@ -304,6 +307,7 @@ async def test_승인_앞에서_읽은_근거가_재개_뒤에도_남는다(
     assert OUR_NOTE in {ref["id"] for ref in end["refs"]}
 
 
+@pytest.mark.usefixtures("direct_tools")
 async def test_다른_runner_가_재개해도_근거가_남는다(approval_db: str, valkey_url: str) -> None:
     """★ **두 대에서 1차와 재개가 다른 프로세스일 수 있습니다.**
 
@@ -376,8 +380,9 @@ async def test_거절하면_실행_없이_대화가_이어진다(approval_db: st
     assert resolved["decision"] == "REJECTED"
     assert events[-1]["event"] == "message_end"
     assert external.calls == []
-    # 모델이 거절을 보고 답을 이어갑니다
-    assert "거절" in _seen(model)
+    # 모델이 승인 거절 본문을 보고 답을 이어갑니다. 문구는 프롬프트가 갖습니다.
+    rejection = load_policies().prompt_fallbacks[REJECTION_PROMPT].splitlines()[0]
+    assert rejection in _seen(model)
 
 
 async def test_멈춰_선_적이_없으면_404이고_스트림에_아무것도_없다(

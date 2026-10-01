@@ -84,3 +84,19 @@ def test_객체를_통째로_덮어쓰면_거부한다(policies: Policies) -> No
     context = policies.live.context.model_dump() | {"effortt": "low"}
     with pytest.raises(OverrideError, match="통째로"):
         apply_overrides(policies, {"live.context": context})
+
+
+def test_채팅_고쳐_쓰기는_배포에서_꺼져_있다(policies: Policies) -> None:
+    assert policies.chat.repair.enabled is False
+
+
+def test_실험이_채팅_고쳐_쓰기를_켠다(policies: Policies) -> None:
+    updated = apply_overrides(policies, {"chat.repair.enabled": True})
+
+    assert updated.chat.repair.enabled is True
+
+
+def test_실험이_표식_없는_줄의_문턱을_준다(policies: Policies) -> None:
+    updated = apply_overrides(policies, {"chat.repair.max_uncited_ratio": 0.5})
+
+    assert updated.chat.repair.max_uncited_ratio == 0.5

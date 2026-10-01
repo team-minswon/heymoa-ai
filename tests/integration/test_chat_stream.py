@@ -13,6 +13,7 @@ LLM은 가짜, heymoa-server는 `MockTransport`입니다. 진짜인 것은 앱�
 from typing import Any
 
 import httpx
+import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
@@ -174,7 +175,9 @@ async def test_2턴이_이어지고_턴마다_컨텍스트를_다시_당긴다(
     assert "".join(e["delta"] for e in second if e["event"] == "token") == "두 번째 답입니다"
     # 턴마다 다시 당겨야 진행 중 회의의 최신 전사가 반영됩니다.
     # **턴당 둘입니다** — 워크스페이스 노트 목록(범위를 그 안에서만 본다)과 그 노트 컨텍스트.
-    assert [request.url.path.split("/")[-1] for request in server.calls] == [
+    # 명제 피드는 턴 앞에 읽지 않습니다. 모델이 명제를 열 때만 읽습니다.
+    paths = [request.url.path.split("/")[-1] for request in server.calls]
+    assert paths == [
         "notes",
         "context",
         "notes",
@@ -228,6 +231,7 @@ async def test_컨텍스트_조회_실패에도_자료_실패를_싣고_message_
     )
 
 
+@pytest.mark.usefixtures("direct_tools")
 async def test_범위가_붙어도_전사_검색은_붙는다(checkpoint_db: str, valkey_url: str) -> None:
     """**여기서 한 번 되돌렸습니다.**
 

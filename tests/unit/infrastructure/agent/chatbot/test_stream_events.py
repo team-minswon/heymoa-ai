@@ -23,6 +23,7 @@ from heymoa.infrastructure.agent.chatbot.branches import refusal
 from heymoa.infrastructure.agent.chatbot.state import MESSAGES, AgentState
 from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents
 from heymoa.infrastructure.agent.chatbot.stream.tool_cards import SUMMARY_CHARS, TOOL_FAILED
+from heymoa.infrastructure.agent.chatbot.tool_output import normalize_output
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.result import succeeded_with
@@ -183,7 +184,7 @@ def test_핸드오프_도구의_결과는_안_흘린다() -> None:
 
 
 def test_거절_카드에_도구_명단을_안_싣는다() -> None:
-    """`REFUSED`는 모델에게 주는 지시문입니다. 우리 도구 이름이 화면에 나가면 안 됩니다."""
+    """거절 본문은 모델에게 주는 지시문입니다. 우리 도구 이름이 화면에 나가면 안 됩니다."""
     refused = ToolMessage(
         content="부를 수 있는 도구: linear_list_teams, handoff__notion",
         tool_call_id="c1",
@@ -196,12 +197,16 @@ def test_거절_카드에_도구_명단을_안_싣는다() -> None:
     assert "linear_list_teams" not in str(event.summary)
 
 
+async def _instruction() -> str:
+    return "이 호출은 실행하지 않았습니다."
+
+
 def _runtime() -> Any:
     """거절 노드가 계측에 닿는 길만 채운 대역입니다."""
     return SimpleNamespace(context=SimpleNamespace(metrics=TurnMetrics(feature=CHAT, run_key="c")))
 
 
-def test_진짜_거절_노드의_답은_고정_문구가_된다() -> None:
+async def test_진짜_거절_노드의_답은_고정_문구가_된다() -> None:
     """**손으로 만든 `ToolMessage`로만 보면 갈래가 바뀌어도 안 빨개집니다.**
 
     거절 갈래가 `artifact`를 달거나 `status`를 안 실으면 고정 문구 자리가 지나가고
@@ -211,7 +216,8 @@ def test_진짜_거절_노드의_답은_고정_문구가_된다() -> None:
     call = {"name": "지어낸도구", "id": "c1", "args": {}}
     asked = AIMessage(content="", tool_calls=[call])
     list(events.from_updates(ROOT, {ANSWERS: {MESSAGES: [asked]}}))
-    refused = refusal.build_branch(["linear_list_teams", "handoff__notion"]).graph(
+    body = refusal.refusal_body(_instruction, ["linear_list_teams", "handoff__notion"])
+    refused = await refusal.build_branch(body).graph(
         cast(AgentState, {MESSAGES: [asked]}), _runtime()
     )
 
@@ -392,7 +398,7 @@ def test_한_건도_못_찾은_것도_말한다() -> None:
 
 def _started_note(note: str, references: ChatReferences) -> ToolStarted:
     message = AIMessage(
-        content="", tool_calls=[{"name": "notes_read", "id": "c1", "args": {"note": note}}]
+        content="", tool_calls=[{"name": "meeting_summary", "id": "c1", "args": {"note": note}}]
     )
     found = list(
         _events(references=references).from_updates(ROOT, {ANSWERS: {MESSAGES: [message]}})
@@ -412,4 +418,122 @@ def test_표에_없는_번호로_불러도_칩만_비고_시작은_나간다() -
     """모델이 지어낸 번호에 스트림이 죽으면 그 턴 전체가 사라집니다. 도구가 실패로 답합니다."""
     started = _started_note("N9", ChatReferences())
 
-    assert (started.target, started.tool) == (None, "notes.read")
+    assert (started.target, started.tool) == (None, "meeting.summary")
+
+
+def _answer_deltas(events: GraphEvents, pieces: list[str]) -> str:
+    """답 노드가 조각을 흘리고 끝낸 것으로 칩니다. 나간 `TextDelta` 를 잇습니다."""
+    from langchain_core.messages import AIMessageChunk
+
+    found: list[TurnEvent] = []
+    for piece in pieces:
+        found += events.from_messages(
+            ROOT, (AIMessageChunk(content=piece), {"langgraph_node": ANSWERS})
+        )
+    done = AIMessage(content="".join(pieces))
+    found += events.from_updates(ROOT, {ANSWERS: {MESSAGES: [done]}})
+    return "".join(each.delta for each in found if isinstance(each, TextDelta))
+
+
+def test_조각_사이에서_갈린_인용_표식이_화면에_안_나간다() -> None:
+    """표식은 checkpoint 에만 남습니다. 조각이 `[N` / `3]` 으로 갈려도 한 글자도 새지 않습니다."""
+    assert _answer_deltas(_events(), ["맡기로 했습니다 [N", "3]."]) == "맡기로 했습니다."
+
+
+def test_답이_끝나면_붙잡아_둔_꼬리를_흘린다() -> None:
+    """닫히지 않은 `[N` 은 표식이 아닙니다. 붙잡은 채 턴이 끝나면 글자가 사라집니다."""
+    assert _answer_deltas(_events(), ["목록은 [N"]) == "목록은 [N"
+
+
+def _bounded_write(text: str) -> ToolMessage:
+    """상태에 들어간 모양 그대로의 쓰기 결과입니다. 경계가 자료 태그를 붙였습니다."""
+    content, artifact = succeeded_with(text)
+    output = normalize_output(default_catalog(RENDERING), _tool_message(content, WRITES, artifact))
+    assert isinstance(output, ToolMessage)
+    return output
+
+
+def test_쓰기_카드_요약에_자료_태그가_안_나간다() -> None:
+    event = _finished(_bounded_write("APP-1 이슈를 만들었습니다"))
+
+    assert "<evidence" not in str(event.summary)
+
+
+def test_쓰기_카드_요약의_상한은_태그를_뺀_본문으로_센다() -> None:
+    """태그째로 자르면 상한의 앞자리를 태그가 먹어 실제 결과가 그만큼 잘립니다."""
+    event = _finished(_bounded_write("가" * 1000))
+
+    assert event.summary == "가" * SUMMARY_CHARS
+
+
+def _holding_events() -> GraphEvents:
+    """고쳐 쓰기를 켠 조립입니다. 답 노드의 글을 끝날 때까지 모아 둡니다."""
+    return GraphEvents(
+        default_catalog(RENDERING),
+        lambda name: False,
+        RENDERING.narration_chars,
+        ChatReferences(),
+        answers=frozenset(),
+        narrates=frozenset({NARRATES}),
+        holds=frozenset({ANSWERS}),
+    )
+
+
+def test_모아_두는_답은_조각을_흘리지_않는다() -> None:
+    """조각은 고치기 전 답의 것입니다. 흘리면 고친 답과 이어 붙어 두 벌이 나갑니다."""
+    from langchain_core.messages import AIMessageChunk
+
+    found = list(
+        _holding_events().from_messages(
+            ROOT, (AIMessageChunk(content="처음 답"), {"langgraph_node": ANSWERS})
+        )
+    )
+
+    assert found == []
+
+
+def test_모아_두는_답은_노드가_끝낸_답을_표식_걷고_흘린다() -> None:
+    """노드가 고쳐 썼으면 상태에 남는 것은 고친 답입니다. 그것이 저장될 답과 같은 글입니다."""
+    events = _holding_events()
+    events.from_messages(ROOT, (AIMessage(content="처음 답 [N99]"), {"langgraph_node": ANSWERS}))
+    done = AIMessage(content="고친 답입니다 [N1].")
+
+    found = list(events.from_updates(ROOT, {ANSWERS: {MESSAGES: [done]}}))
+
+    assert found == [TextDelta("고친 답입니다.")]
+
+
+def test_왕복_사이의_답은_줄을_바꿔_잇는다() -> None:
+    """handoff 앞 안내와 돌아온 뒤의 답이 띄어쓰기 없이 붙지 않게 합니다."""
+    events = _events()
+    first = _answer_deltas(events, ["요청드리겠습니다."])
+
+    second = _answer_deltas(events, ["접근 가능한 저장소는 둘입니다."])
+
+    assert first + second == "요청드리겠습니다.\n접근 가능한 저장소는 둘입니다."
+
+
+def test_앞_답이_공백으로_끝나면_줄을_더하지_않는다() -> None:
+    events = _events()
+    first = _answer_deltas(events, ["요청드리겠습니다.\n"])
+
+    second = _answer_deltas(events, ["둘입니다."])
+
+    assert first + second == "요청드리겠습니다.\n둘입니다."
+
+
+def test_재개한_답도_앞_조각의_끝을_보고_잇는다() -> None:
+    """승인 뒤 재개는 새 번역기입니다. 앞 조각이 흘린 끝을 모르면 잇는 줄을 빠뜨립니다."""
+    events = _events()
+    events.continue_answer("요청드리겠습니다.")
+
+    assert _answer_deltas(events, ["만들었습니다."]) == "\n만들었습니다."
+
+
+def test_모아_두는_답도_왕복_사이를_줄로_잇는다() -> None:
+    events = _holding_events()
+    list(events.from_updates(ROOT, {ANSWERS: {MESSAGES: [AIMessage(content="찾겠습니다.")]}}))
+
+    found = list(events.from_updates(ROOT, {ANSWERS: {MESSAGES: [AIMessage(content="둘입니다.")]}}))
+
+    assert found == [TextDelta("\n둘입니다.")]

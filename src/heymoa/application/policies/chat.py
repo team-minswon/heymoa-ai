@@ -5,43 +5,30 @@
 """
 
 from collections.abc import Collection, Mapping
-from enum import StrEnum
 from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from heymoa.application.dto.project_knowledge import MAX_PAGE_SIZE
+from heymoa.application.policies.chat_scope import SCOPES, ProfileMatch
 from heymoa.application.policies.nodes import Capability, NodeSpec
 from heymoa.domain.entities.chat import ChatTurn
 
 __all__ = [
     "ChatPolicy",
-    "ContextCorrection",
-    "ContextKind",
+    "DelegationSpec",
+    "ExplorerSpec",
     "HistoryLimits",
     "IntentSpec",
     "OrchestratorSpec",
+    "PlanSpec",
     "ProfileSpec",
     "ProviderSpec",
     "RenderingLimits",
+    "RepairSpec",
     "ResolvedProfile",
     "TurnLimits",
 ]
-
-
-class ContextKind(StrEnum):
-    """무엇을 읽어 근거로 삼나."""
-
-    SCOPED = "scoped"
-    """붙인 것은 통째로, 나머지는 목록으로. **한 턴 안에서 둘 다 합니다.**
-
-    범위가 대화가 아니라 턴에 붙게 되면서 예전의 `whole_note`·`note_index` 둘이 하나로
-    접혔습니다. 통째로 실은 노트는 검색에서 빠집니다 -- 근거가 두 벌이 되지 않게.
-    """
-
-    CORRECTIVE = "corrective"
-    """`scoped` 위에 코드의 부족 판정을 얹습니다. 질문 낱말이 실린 근거에 안 보이면 검색을
-    미리 돌려 뒤에 붙입니다. 모델이 검색을 부를지 정하던 자리를 코드가 가져갑니다."""
 
 
 class HistoryLimits(BaseModel):
@@ -70,25 +57,35 @@ class RenderingLimits(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    note_chars: int = Field(gt=0)
-    """노트 하나를 통째로 읽을 때의 상한입니다. 전사 전문이 와서 다른 도구보다 넉넉합니다."""
+    found_line_chars: int = Field(gt=0)
+    """전사 검색이 조각마다 싣는 후보 줄 하나의 본문 길이입니다. 줄이 짧아야 결과 하나에 후보가 많이 실려
+    정답 줄이 상한 밖으로 밀리지 않습니다. 전문은 그 시각을 읽어 읽습니다."""
+
+    hop_window_lines: int = Field(ge=0)
+    """`transcript_hop` 이 출발 시각 줄 앞뒤로 늘 읽는 줄 수입니다. 「그걸로 하죠」 같은 맞장구가 무엇을 받는지,
+    앞의 값을 누가 뒤집었는지가 보일 만큼 잡습니다."""
 
     summary_chars: int = Field(gt=0)
-    """요약 세 절을 합친 덩어리의 상한입니다. 요약이 전사를 밀어내지 못하게 잡습니다."""
+    """`meeting_summary` 가 싣는 요약 세 절(개요·액션아이템·결정사항)을 합친 덩어리의 상한입니다."""
 
     tool_result_chars: int = Field(gt=0)
     """도구 결과 하나의 상한입니다. 결과는 checkpoint 에 남아 이후 턴에 계속 실립니다."""
 
+    explorer_result_chars: int = Field(gt=0)
+    """탐색 agent 가 부른 도구 결과 하나의 상한입니다. 그 결과는 탐색 루프 안에서만 살고 보고 뒤
+    버려져 이후 턴에 쌓이지 않으므로, 대목을 많이 실어 한 번에 찾게 넓게 잡습니다."""
+
+    def as_explorer(self) -> "RenderingLimits":
+        """탐색 agent 의 도구가 쓰는 예산입니다. 결과 상한만 탐색 쪽 값으로 바꿉니다."""
+        return self.model_copy(update={"tool_result_chars": self.explorer_result_chars})
+
     search_hits: int = Field(gt=0)
-    """전사 검색이 한 번에 돌려주는 조각 수입니다."""
+    """전사·명제 검색이 질의를 합친 뒤 돌려주는 조각 수입니다. 같은 대상에 대한 말이 여러 번 나와도
+    다 실릴 만큼 잡습니다 — 하나만 실리면 번복된 옛 값을 지금 값으로 답합니다."""
 
     knowledge_page_items: int = Field(gt=0, le=MAX_PAGE_SIZE)
     """승인 지식 목록·관계·근거를 도구가 한 번에 읽는 수입니다. 한 번 읽기 계약 상한을 넘게
     적으면 기동이 막힙니다."""
-
-    scoped_transcript_chars: int = Field(gt=0)
-    """범위에 붙은 회의록의 전사를 통째로 실을 상한입니다. 이 안이면 코드가 싣고, 넘으면
-    검색으로 닿게 둡니다 — 전사가 있는데 안 실려서 모델이 "확인할 수 없다" 고 답하던 자리입니다."""
 
     narration_chars: int = Field(gt=0)
     """도구를 부르기 직전에 흘리는 계획 문장의 상한입니다. 화면의 단계 줄에 그대로 서는
@@ -102,21 +99,28 @@ class RenderingLimits(BaseModel):
     """선택 프로젝트마다 승인 항목과 따로 미리 싣는 할 일 수입니다. 항목 색인은 id 순 앞쪽만
     실어 할 일이 밀려나므로, 담당·기한·상태를 묻는 턴이 도구 없이 답하게 따로 읽습니다."""
 
+    index_summary_chars: int = Field(gt=0)
+    """지도에서 범위 회의록마다 싣는 요약 첫머리의 상한입니다. 두 줄(200자 안팎)이면
+    어느 회의인지 가를 수 있고, 그 이상은 `meeting_summary` 로 읽습니다."""
 
-class ContextCorrection(BaseModel):
-    """가져온 근거가 질문에 닿는지 코드가 먼저 보고, 모자라면 검색을 미리 돌립니다.
+    index_item_chars: int = Field(gt=0)
+    """지도에서 승인 항목·할 일 내용을 싣는 길이입니다. 제목 한 줄(80자 안팎)이면
+    무엇인지 가를 수 있고, 전문은 `project_knowledge_read`(item) 로 읽습니다."""
 
-    문턱은 근사입니다. 질문 낱말이 근거에 한 번도 안 나오는 턴을 잡으려는 것이고, 뜻을
-    판단하지 않습니다. 놓친 것은 모델이 도구로 넓힙니다.
-    """
+    relation_item_chars: int = Field(gt=0)
+    """탐색 결과의 관계·사슬 문장에서 번호 옆에 붙이는 항목 내용의 길이입니다. 번호만 이으면 모델이
+    그 줄을 답에 옮기고 번호가 걷혀 내용이 사라져서, 무엇인지 가를 만큼만 붙입니다."""
 
-    model_config = ConfigDict(frozen=True)
+    hop_neighbors: int = Field(gt=0)
+    """한 걸음 도구(`project_knowledge_hop`·`transcript_hop`)가 찾는 것과 가까운 순서로 싣는 이웃 수입니다.
+    이웃을 다 실으면 한 걸음 결과가 회의·프로젝트 크기만큼 커져, 다음 걸음을 고를 판단이 묻힙니다."""
 
-    min_overlap: float = Field(ge=0.0, le=1.0)
-    """질문 낱말 중 근거 블록에 있는 비율. 이 아래면 부족으로 보고 검색을 미리 돌립니다."""
+    proposal_content_chars: int = Field(gt=0)
+    """명제 검색 결과 한 줄에 싣는 명제 내용의 길이입니다. 첫 줄만 이 길이까지 싣고 전문은 `proposal_open` 이 읽습니다."""
 
-    search_hits: int = Field(gt=0)
-    """미리 돌리는 검색이 돌려주는 조각 수입니다."""
+    proposal_window_lines: int = Field(gt=0, le=100)
+    """`proposal_open` 이 인용 발화 앞뒤로 여는 전사 줄 수입니다. 구간 하나가 전사 한 번 읽기
+    상한(500줄) 안에 들어야 해서 100 을 넘지 않습니다."""
 
 
 class TurnLimits(BaseModel):
@@ -126,10 +130,13 @@ class TurnLimits(BaseModel):
 
     history: HistoryLimits
     rendering: RenderingLimits
-    correction: ContextCorrection
     orchestrator_steps: int = Field(gt=0)
     """오케스트레이터가 갈래를 오갈 수 있는 횟수입니다. provider의 `max_steps`와 다릅니다 —
     이쪽은 갈래를 몇 번 갔다 오나이고, 넘으면 그 턴을 실패로 끊습니다."""
+
+    max_concurrent_reads: int = Field(gt=0)
+    """한 턴 안에서 함께 도는 서버·DB 읽기 수입니다. 탐색이 여럿 병렬로 돌고 각자 조회를 한 응답에 몰아
+    부르면 한 턴이 서버와 DB 를 수십 갈래로 칩니다. 넘는 읽기는 버리지 않고 자리가 날 때까지 기다립니다."""
 
 
 class IntentSpec(BaseModel):
@@ -168,6 +175,52 @@ class ProviderSpec(NodeSpec):
         return super().required_capabilities() | {Capability.TOOLS}
 
 
+class ExplorerSpec(NodeSpec):
+    """회의나 승인 지식에서 답을 찾는 하위 agent 입니다. 한 번 부르고 끝나는 단계가 아니라 루프입니다.
+
+    받은 목표(원 질문과 찾을 것)를 하위 질문으로 나눠 찾고, 결과를 읽고, 모자라면 질의를 바꾸거나 다른
+    도구로 다시 찾습니다. 멈추는 것은 근거 번호가 붙은 발견을 보고할 때이고, 보고에 「못 찾은 하위
+    질문」이 남았으면 상한(`max_reports`) 안에서 한 번 더 찾게 합니다. `max_steps` 는 안전장치입니다.
+    """
+
+    tools: tuple[str, ...] = Field(min_length=1)
+    """이 agent 가 쓰는 읽기 도구 묶음입니다. **읽기 전용이어야 합니다** — 승인 게이트가 없습니다."""
+
+    max_steps: int = Field(gt=0)
+    """모델 호출 상한입니다. 마지막 걸음에는 도구를 떼고 보고만 하게 해서, 상한에 닿아도 찾은 것은 남습니다."""
+
+    max_failures: int = Field(gt=0, default=2)
+    """도구가 이만큼 잇달아 실패하면 더 찾지 않고 보고하게 합니다."""
+
+    max_reports: int = Field(gt=0, default=2)
+    """보고를 몇 번까지 받나입니다. 못 찾은 하위 질문이 남은 보고는 이 안에서 다시 찾게 돌려보냅니다."""
+
+    max_hop_depth: int = Field(gt=0, default=6)
+    """한 걸음 도구(`project_knowledge_hop`·`transcript_hop`)를 이 탐색에서 이어 탈 수 있는 횟수입니다.
+    걸음마다 서버·DB 를 읽으므로, 다음 걸음을 모델이 정하는 구조에서 읽기 수의 상한이 이것입니다."""
+
+    requires_projects: bool = False
+    """선택 프로젝트가 있어야 쓸 수 있는 agent 입니다. 없는 턴에는 오케스트레이터에게 안 보입니다."""
+
+    def required_capabilities(self) -> frozenset[Capability]:
+        return super().required_capabilities() | {Capability.TOOLS}
+
+
+class DelegationSpec(BaseModel):
+    """오케스트레이터가 탐색 agent 에 맡기는 구조를 쓰나입니다. 끄면 읽기 도구를 오케스트레이터에 직결합니다.
+
+    켜면 오케스트레이터는 지도와 탐색 agent 의 발견만 보고, 원 도구 결과는 탐색 agent 안에서만 삽니다.
+    턴마다 모델 호출이 하나둘 늘고 오케스트레이터 맥락이 주는 것이 켜는 값입니다.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    enabled: bool = False
+
+    direct_prompt: str = Field(default="chat/scoped", min_length=1)
+    """끈 구조에서 오케스트레이터가 쓰는 지시문입니다. 직결 도구를 직접 부르는 규칙을 갖습니다."""
+
+
 class OrchestratorSpec(NodeSpec):
     """라우터이면서 최종 답을 쓰는 자리입니다. 핸드오프도 도구라 도구 호출이 필요합니다."""
 
@@ -175,18 +228,63 @@ class OrchestratorSpec(NodeSpec):
         return super().required_capabilities() | {Capability.TOOLS}
 
 
-class ProfileSpec(BaseModel):
+class RepairSpec(BaseModel):
+    """코드로 확정되는 인용 실패가 난 답을 한 번 고쳐 쓰게 할지입니다. 배포는 끄고 실험이 켭니다.
+
+    켜면 오케스트레이터의 답을 다 쓸 때까지 모아 두었다 흘립니다. 토큰은 덧붙이기만 되는 계약이라
+    이미 흘린 답을 바꿀 수 없어서입니다. 그만큼 첫 글자가 늦어지는 것이 켜는 값입니다.
+    """
+
     model_config = ConfigDict(frozen=True)
 
-    context: ContextKind
+    enabled: bool = False
+
+    max_uncited_ratio: float | None = Field(default=None, gt=0, le=1)
+    """표식 없는 줄의 비율이 이 값에 닿으면 고쳐 씁니다. 비우면 번호표에 없는 번호만 봅니다.
+
+    인사·되묻기처럼 표식이 없어야 맞는 줄도 같이 세므로, 문턱은 실험으로 잡습니다.
+    """
+
+    timeout_seconds: float = Field(default=20.0, gt=0)
+    """고쳐 쓰는 호출 하나를 기다리는 상한입니다. 넘으면 처음 답을 냅니다."""
+
+    max_answer_chars: int = Field(default=4000, gt=0)
+    """이보다 긴 답은 고쳐 쓰지 않습니다. 고쳐 쓰는 호출의 출력이 처음 답 길이만큼 들어서, 비용의 상한입니다."""
+
+
+class PlanSpec(BaseModel):
+    """오케스트레이터가 할 일 목록을 만들어 탐색 agent 에 나눠 맡길 때의 상한입니다. 셋 다 안전장치입니다.
+
+    넘는 계획·재계획은 실행하지 않고 안내하며, 상한에 닿아도 지금까지 찾은 것으로 답합니다.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    max_todos: int = Field(default=8, gt=0)
+    """한 계획의 할 일 수입니다. 할 일 하나가 탐색 하나라 턴의 비용과 지연이 이 수를 따라갑니다."""
+
+    max_replans: int = Field(default=3, ge=0)
+    """한 턴에 목록을 고칠 수 있는 횟수입니다. 첫 계획은 세지 않습니다."""
+
+    max_parallel_workers: int = Field(default=4, gt=0)
+    """함께 도는 탐색 수입니다. 넘는 할 일은 앞 묶음이 끝난 뒤 돕니다."""
+
+
+class ProfileSpec(BaseModel):
+    """활성 범위 하나에서 무엇으로 답하나입니다."""
+
+    model_config = ConfigDict(frozen=True)
+
+    when: ProfileMatch = Field(default_factory=ProfileMatch)
+    """이 profile 을 고르는 활성 범위입니다. 순서대로 처음 맞는 것이 이기고, 마지막은 조건이 없어야 합니다."""
+
     orchestrator: OrchestratorSpec
     """라우터이면서 최종 답을 쓰는 쪽입니다. 별도 프리앰블 노드는 없습니다 — 핸드오프
     도구를 부르기 전에 흘리는 텍스트가 그 역할을 하고, 도구를 안 부르면 그게 곧 답입니다."""
 
-    tools: tuple[str, ...] = ()
-    """오케스트레이터에 직결하는 도구 묶음입니다. 검색처럼 답의 일부인 읽기 도구가
-    여기 옵니다. **읽기 전용이어야 합니다** — 승인 게이트가 provider 루프에만 있어서,
-    쓰기가 여기 섞이면 승인 없이 실행됩니다. 기동 검증이 막습니다."""
+    explorers: tuple[str, ...] = ()
+    """이 범위에서 맡길 수 있는 탐색 agent 입니다. 맡기는 구조를 끄면 이들의 도구가 오케스트레이터에 직결됩니다."""
+
     providers: tuple[str, ...] = ()
     """이 역할이 넘길 수 있는 곳입니다. 좁히면 오케스트레이터가 읽는 스키마도 줄어듭니다."""
 
@@ -202,11 +300,37 @@ class ResolvedProfile(BaseModel):
     spec: ProfileSpec
     providers: Mapping[str, ProviderSpec]
     limits: TurnLimits
+    explorers: Mapping[str, ExplorerSpec] = Field(default_factory=dict)
+    delegation: DelegationSpec = Field(default_factory=DelegationSpec)
+    repair: RepairSpec = Field(default_factory=RepairSpec)
+    plan: PlanSpec = Field(default_factory=PlanSpec)
+
+    def delegates(self) -> bool:
+        """탐색 agent 에 맡기는 구조인가. 스위치가 켜졌고 이 범위에 탐색 agent 가 있을 때입니다."""
+        return self.delegation.enabled and bool(self.explorers)
+
+    def orchestrator(self) -> OrchestratorSpec:
+        """오케스트레이터 호출 자리입니다. 끈 구조면 직결 도구용 지시문으로 바꿉니다."""
+        if self.delegates():
+            return self.spec.orchestrator
+        return OrchestratorSpec.model_validate(
+            self.spec.orchestrator.model_dump() | {"prompt": self.delegation.direct_prompt}
+        )
+
+    def delegated(self) -> Mapping[str, ExplorerSpec]:
+        """맡길 탐색 agent 입니다. 끈 구조면 비어 있습니다."""
+        return self.explorers if self.delegates() else {}
+
+    def direct_tools(self) -> tuple[str, ...]:
+        """오케스트레이터에 직결하는 읽기 도구 묶음입니다. 맡기는 구조면 비고, 끄면 탐색 agent 들의 도구입니다."""
+        if self.delegates():
+            return ()
+        return tuple(dict.fromkeys(tool for spec in self.explorers.values() for tool in spec.tools))
 
     def connected_providers(self, integrations: Collection[str]) -> Mapping[str, ProviderSpec]:
         """연동된 provider만 남깁니다. 연동 안 된 핸드오프는 모델에게 안 보입니다.
 
-        직결 도구(`spec.tools`)는 내부 것이라 여기 안 걸립니다.
+        탐색 agent 와 직결 도구는 내부 것이라 여기 안 걸립니다.
         """
         return {name: spec for name, spec in self.providers.items() if name in integrations}
 
@@ -217,20 +341,35 @@ class ChatPolicy(BaseModel):
     limits: TurnLimits
     providers: Mapping[str, ProviderSpec] = Field(min_length=1)
     profiles: Mapping[str, ProfileSpec] = Field(min_length=1)
+    """활성 범위마다의 profile 입니다. **순서가 판정 순서입니다** — 처음 맞는 것을 고릅니다."""
+
+    explorers: Mapping[str, ExplorerSpec] = Field(default_factory=dict)
+    """탐색 agent 의 정의입니다. profile 이 이름으로 고릅니다."""
+
+    delegation: DelegationSpec = Field(default_factory=DelegationSpec)
+
+    repair: RepairSpec = Field(default_factory=RepairSpec)
+    """profile 과 상관없이 같은 스위치입니다. 실험이 한 키로 켜고 끕니다."""
+
+    plan: PlanSpec = Field(default_factory=PlanSpec)
 
     def select_profile(self, turn: ChatTurn) -> ResolvedProfile:
-        """역할이 하나뿐입니다. **고를 축이 없어졌습니다.**
+        """턴의 활성 범위(`noteIds`·`projectIds` 유무)에 처음 맞는 profile 을 고릅니다.
 
-        예전에는 `(scope, kind)`로 셋 중 하나를 골랐는데 공유 챗봇이 사라지면서 `kind`가,
-        범위가 턴에 붙으면서 `scope`가 없어졌습니다. 조건 0개인 선택 기구는 분기 없는 분기라
-        `when:`과 함께 지웠습니다.
-
-        갈림은 리트리버 안으로 갔습니다 -- 거기가 "무엇을 근거로 삼나"를 이미 한 곳에
-        모아 둔 자리입니다. 되살릴 신호는 **범위 유무로 프롬프트가 실제로 달라져야 할 때**입니다.
+        기동 검증이 마지막 profile 을 조건 없이 두게 해서 고르지 못하는 범위는 없습니다.
         """
-        key, spec = next(iter(self.profiles.items()))
+        scope = (bool(turn.note_ids), bool(turn.project_ids))
+        key = next(key for key, spec in self.profiles.items() if spec.when.accepts(scope))
+        spec = self.profiles[key]
         return ResolvedProfile(
-            key=key, spec=spec, providers=self._providers_of(spec), limits=self.limits
+            key=key,
+            spec=spec,
+            providers=self._providers_of(spec),
+            limits=self.limits,
+            explorers={name: self.explorers[name] for name in spec.explorers},
+            delegation=self.delegation,
+            repair=self.repair,
+            plan=self.plan,
         )
 
     def call_specs(self) -> tuple[NodeSpec, ...]:
@@ -239,7 +378,11 @@ class ChatPolicy(BaseModel):
         return tuple(
             spec
             for profile in self.profiles.values()
-            for spec in (profile.orchestrator, *self._providers_of(profile).values())
+            for spec in (
+                profile.orchestrator,
+                *(self.explorers[name] for name in profile.explorers),
+                *self._providers_of(profile).values(),
+            )
         )
 
     def _providers_of(self, spec: ProfileSpec) -> Mapping[str, ProviderSpec]:
@@ -255,9 +398,8 @@ class ChatPolicy(BaseModel):
     @model_validator(mode="after")
     def _every_conversation_lands_somewhere(self) -> Self:
         _reject_unknown_providers(self.providers, self.profiles)
-        if len(self.profiles) != 1:
-            # 고를 축이 없으므로 둘 이상이면 어느 것이 도는지 파일만 봐서는 모릅니다.
-            raise ValueError(f"역할은 하나여야 합니다: {sorted(self.profiles)}")
+        _reject_unknown_explorers(self.explorers, self.profiles)
+        _reject_unreachable_profiles(self.profiles)
         # override 를 여기서 한 번 얹어 봅니다. 턴에서 처음 얹으면 그 실패가 기동이 아니라
         # 사용자의 첫 handoff 에서 납니다.
         self.call_specs()
@@ -272,3 +414,29 @@ def _reject_unknown_providers(
             raise ValueError(f"`{key}`가 없는 provider를 가리킵니다: {sorted(unknown)}")
         if stray := set(spec.overrides) - set(spec.providers):
             raise ValueError(f"`{key}`가 안 쓰는 provider를 덮어씁니다: {sorted(stray)}")
+
+
+def _reject_unknown_explorers(
+    explorers: Mapping[str, ExplorerSpec], profiles: Mapping[str, ProfileSpec]
+) -> None:
+    for key, spec in profiles.items():
+        if unknown := set(spec.explorers) - set(explorers):
+            raise ValueError(f"`{key}`가 없는 탐색 agent를 가리킵니다: {sorted(unknown)}")
+
+
+def _reject_unreachable_profiles(profiles: Mapping[str, ProfileSpec]) -> None:
+    """마지막 profile 은 조건이 없어야 하고, 모든 profile 이 어떤 범위에서든 한 번은 골라져야 합니다.
+
+    앞 profile 이 범위를 다 가져가 뒤 profile 이 한 번도 안 골라지면, 그 profile 의 지시문과 도구는
+    배포돼도 아무도 안 씁니다. 파일만 봐서는 알 수 없어 기동이 막습니다.
+    """
+    *_, last = profiles.values()
+    if not last.when.is_unconditional():
+        raise ValueError(
+            "마지막 profile 은 조건(when)이 없어야 합니다. 고르지 못하는 범위가 생깁니다"
+        )
+    chosen = {
+        next(key for key, spec in profiles.items() if spec.when.accepts(scope)) for scope in SCOPES
+    }
+    if unreachable := set(profiles) - chosen:
+        raise ValueError(f"어떤 범위에서도 안 골라지는 profile 입니다: {sorted(unreachable)}")

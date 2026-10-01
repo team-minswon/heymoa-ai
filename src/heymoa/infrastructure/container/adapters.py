@@ -28,6 +28,7 @@ from heymoa.infrastructure.persistence.search import (
     Embeddings,
     FusedSearch,
     PgProposalIndex,
+    PgProposalSearch,
     PgTranscriptIndex,
     PgTrigramSearch,
     PgVectorSearch,
@@ -38,6 +39,7 @@ from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 
 __all__ = [
     "build_proposal_index",
+    "build_proposal_search",
     "build_gateway_client",
     "build_index",
     "build_prompts",
@@ -71,6 +73,15 @@ def build_proposal_index(
         embeddings,
         policies.indexing.revival_batches,
     )
+
+
+def build_proposal_search(
+    engine: AsyncEngine,
+    embeddings: Embeddings,
+    policy: TranscriptSearchPolicy = TRANSCRIPT_SEARCH,
+) -> PgProposalSearch:
+    """채팅이 명제를 뜻으로 찾는 쪽입니다. 표면 축 문턱은 전사 검색과 같은 값을 씁니다."""
+    return PgProposalSearch(create_session_factory(engine), embeddings, policy.trigram_threshold)
 
 
 def build_search(

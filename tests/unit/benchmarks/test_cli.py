@@ -4,8 +4,10 @@ from pathlib import Path
 
 import pytest
 
+from benchmarks.cassette.calls import GatewayFreeCalls
 from benchmarks.cli import main
 from benchmarks.commands.grade import grade_exit_code
+from benchmarks.grading.claims.sampling import EVERY_CASE, ClaimSampling
 from benchmarks.grading.run import GradingOutcome
 from benchmarks.settings import DEFAULT_SETTINGS, BenchmarkEnv, load_settings
 from benchmarks.storage.errors import StorageError
@@ -25,6 +27,58 @@ def _grade(tmp_path: Path, *extra: str) -> int:
 
 def test_승인_없이_채점은_안_뜬다(tmp_path: Path) -> None:
     assert _grade(tmp_path) == 2
+
+
+def test_codex_판정자는_과금_승인_없이_채점한다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[object] = []
+
+    async def judged(*args: object, **kwargs: object) -> GradingOutcome:
+        seen.append(kwargs["calls"])
+        return GradingOutcome(graded=1, missing=0, stopped_by="")
+
+    monkeypatch.setattr("benchmarks.commands.grade.grade_folder", judged)
+    monkeypatch.setattr("benchmarks.commands.grade.upload_judged", lambda *args: args[-1])
+    main(["grade", str(tmp_path / "result"), "--judge-source", "codex"], env=_LOCAL)
+    assert [type(calls) for calls in seen] == [GatewayFreeCalls]
+
+
+def _sampling_of(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, *extra: str) -> object:
+    seen: list[object] = []
+
+    async def judged(*args: object, **kwargs: object) -> GradingOutcome:
+        seen.append(kwargs["claim_sampling"])
+        return GradingOutcome(graded=1, missing=0, stopped_by="")
+
+    monkeypatch.setattr("benchmarks.commands.grade.grade_folder", judged)
+    monkeypatch.setattr("benchmarks.commands.grade.upload_judged", lambda *args: args[-1])
+    main(["grade", str(tmp_path / "result"), "--replay", *extra], env=_LOCAL)
+    return seen[0]
+
+
+def test_등급만_채점은_주장_판정_케이스를_0_으로_넘긴다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert _sampling_of(monkeypatch, tmp_path, "--grades-only") == ClaimSampling(cases=0)
+
+
+def test_주장_판정_표본은_케이스_수와_시드를_넘긴다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    extra = ("--claims-sample", "3", "--claims-seed", "7")
+    assert _sampling_of(monkeypatch, tmp_path, *extra) == ClaimSampling(cases=3, seed=7)
+
+
+def test_옵션이_없으면_모든_케이스의_주장을_판정한다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert _sampling_of(monkeypatch, tmp_path) == EVERY_CASE
+
+
+def test_등급만과_주장_표본은_같이_줄_수_없다(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit):
+        main(["grade", str(tmp_path), "--replay", "--grades-only", "--claims-sample", "2"])
 
 
 def test_단가표에_없는_판정자_모델이면_채점이_안_뜬다(tmp_path: Path) -> None:
@@ -135,3 +189,45 @@ def test_단가표에_없는_앵커_주석_모델이면_판정자_검증이_안_
     settings.write_text(text.replace(annotator, "anthropic/없는-모델"), encoding="utf-8")
     code = main(["--settings", str(settings), *_verify_args(tmp_path), "--paid"], env=_LOCAL)
     assert (code, "anthropic/없는-모델" in capsys.readouterr().out) == (2, True)
+
+
+def test_codex_판정자는_녹음_재생_채점을_거절한다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Codex 판정자는 녹음을 지나지 않아 `--replay` 가 재생 대신 Codex 를 새로 부르게 됩니다."""
+    seen: list[object] = []
+
+    async def judged(*args: object, **kwargs: object) -> GradingOutcome:
+        seen.append(kwargs["calls"])
+        return GradingOutcome(graded=1, missing=0, stopped_by="")
+
+    monkeypatch.setattr("benchmarks.commands.grade.grade_folder", judged)
+    folder = str(tmp_path / "result")
+    code = main(["grade", folder, "--replay", "--judge-source", "codex"], env=_LOCAL)
+    assert (code, seen) == (2, [])
+
+
+def test_codex_판정자에_앵커를_주면_과금_승인_없이_검증한다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[object] = []
+
+    async def verified(*args: object, **kwargs: object) -> object:
+        seen.append(kwargs["budget"])
+        raise ValueError("검증까지 왔습니다")
+
+    monkeypatch.setattr("benchmarks.commands.verify.verify_judge", verified)
+    anchors = str(tmp_path / "anchors.jsonl")
+    folder = str(tmp_path / "result")
+    args = ["verify-judge", folder, "--judge-source", "codex", "--anchors", anchors]
+    main(args, env=_LOCAL)
+    assert seen == [None]
+
+
+def test_codex_판정자와_같은_계열의_주석_모델로는_앵커를_만들지_않는다(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """기본 설정의 주석 모델 하나가 OpenAI 라 Codex 판정자가 제 계열이 매긴 앵커를 재현하게 됩니다."""
+    args = [*_verify_args(tmp_path), "--paid", "--judge-source", "codex"]
+    code = main(args, env=_LOCAL)
+    assert (code, "앵커 주석 모델" in capsys.readouterr().out) == (2, True)

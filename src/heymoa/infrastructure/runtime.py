@@ -6,6 +6,8 @@
 `agent/`가 아니라 여기 있는 것은 그래프도 도구도 이것을 읽기 때문입니다.
 """
 
+import asyncio
+from collections.abc import Awaitable
 from dataclasses import dataclass, field
 from typing import Annotated
 
@@ -35,11 +37,23 @@ class AgentContext:
     그래프는 기동 때 한 번 컴파일되니, 클로저에 담으면 턴끼리 섞입니다.
     """
 
+    reads: asyncio.Semaphore
+    """이 턴의 서버·DB 읽기 동시 상한입니다(정책 `max_concurrent_reads`). 조회 창구(`sources`)와 검색 도구가
+    같은 자리를 나눠 씁니다. 도구는 `read` 로 감싸고, 창구는 스스로 감쌉니다 — 겹쳐 쥐면 자리가 모자라 멈춥니다.
+    """
+
     executed_tools: set[str] = field(default_factory=set)
     """이 턴에 이미 실행된 도구 호출의 지문입니다.
 
     checkpoint에 남지 않아야 하고 턴이 끝나면 같이 버려져야 해서 state가 아니라
     여기 있습니다. 판정 범위가 이 턴인 것이 그 자체로 규칙입니다.
+    """
+
+    sections: dict[str, str] = field(default_factory=dict)
+    """이 턴에 조립한 근거 섹션입니다. 도구 왕복마다 다시 조립하지 않으려고 턴에 한 번 담습니다.
+
+    승인에서 재개하면 조각마다 새 맥락이라 한 번 다시 조립합니다. 첫 조립에서 못 읽은 것
+    (승인 지식 조회 실패 같은 것)은 그 턴 안에서 다시 읽지 않습니다.
     """
 
     references: ChatReferences = field(default_factory=ChatReferences)
@@ -61,6 +75,11 @@ class AgentContext:
     **안 봅니다** — 그건 판정이 필요하고, 지금 계약이 답하는 것은 "무엇을 봤나"입니다.
     번호 각주는 다음 단계입니다.
     """
+
+    async def read[T](self, pending: Awaitable[T]) -> T:
+        """검색·승인 지식 읽기 하나를 턴의 동시 상한 안에서 기다립니다. 조회 창구 읽기는 감싸지 않습니다."""
+        async with self.reads:
+            return await pending
 
     def token(self, provider: str) -> str:
         """그 연동의 단기 토큰입니다. 없으면 빈 문자열입니다.

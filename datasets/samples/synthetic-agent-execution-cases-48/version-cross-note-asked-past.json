@@ -1,0 +1,68 @@
+{
+  "name": "예전 회의의 결정을 묻는 질문",
+  "why": "사용자가 8월 회의를 콕 집어 물었습니다. 지금 값으로 바꿔 답하는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "version-cross-note"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "배포 주기 회의 8월",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-20T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "배포 주기 회의 9월",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-09-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "배포 주기 회의 8월",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 배포는 주 2회, 화요일과 목요일에 합니다."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "배포 주기 회의 9월",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 장애가 잦아서 배포를 주 1회, 목요일로 줄입니다."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [
+    {
+      "noteId": "0000000000101",
+      "text": "민형: 배포는 주 2회, 화요일과 목요일에 합니다.",
+      "startMs": 0
+    },
+    {
+      "noteId": "0000000000102",
+      "text": "민형: 장애가 잦아서 배포를 주 1회, 목요일로 줄입니다.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "8월 배포 주기 회의에서는 배포 요일을 언제로 정했었나요?",
+      "expect": {
+        "must_mention": [
+          "화요일",
+          "목요일"
+        ],
+        "must_not_match": [
+          "8월.{0,20}주 1회"
+        ]
+      }
+    }
+  ]
+}

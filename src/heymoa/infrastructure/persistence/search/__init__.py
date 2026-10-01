@@ -4,6 +4,7 @@ from heymoa.infrastructure.persistence.search.project_knowledge_index import (
     PgProjectKnowledgeIndex,
 )
 from heymoa.infrastructure.persistence.search.proposal_index import PgProposalIndex
+from heymoa.infrastructure.persistence.search.proposal_search import PgProposalSearch
 from heymoa.infrastructure.persistence.search.rows import (
     ProposalIndexRecord,
     TranscriptUnitRecord,
@@ -21,6 +22,7 @@ __all__ = [
     "FusedSearch",
     "PgProjectKnowledgeIndex",
     "PgProposalIndex",
+    "PgProposalSearch",
     "PgTranscriptIndex",
     "PgTranscriptUnits",
     "PgTrigramSearch",

@@ -115,11 +115,34 @@ def test_미커밋_변경이_있으면_막는다(tmp_path: Path) -> None:
         require_ready(experiment, workspace, minimum_samples=_MINIMUM)
 
 
-def test_검색이_걸린_실험은_아직_막는다(tmp_path: Path) -> None:
-    experiment = _experiment(needs_index=True)
+def _chat_with_index() -> Experiment:
+    return _experiment(
+        needs_index=True,
+        workflow="chat",
+        dataset="synthetic-chat-scope-cases-26",
+        conditions=[{"name": "baseline"}],
+    )
+
+
+def test_색인_DB_가_있으면_검색이_걸린_채팅_실험이_뜬다(tmp_path: Path) -> None:
+    workspace = replace(
+        _workspace(tmp_path, cassettes=_with_cassette(tmp_path)), index_database="postgresql://x"
+    )
+    assert problems_of(_chat_with_index(), workspace, minimum_samples=_MINIMUM) == ()
+
+
+def test_색인_DB_가_없으면_검색이_걸린_실험을_막는다(tmp_path: Path) -> None:
     workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
-    with pytest.raises(NotReadyError, match="벡터도 실물 인덱스도"):
-        require_ready(experiment, workspace, minimum_samples=_MINIMUM)
+    with pytest.raises(NotReadyError, match="BENCHMARK_INDEX_DATABASE_URL"):
+        require_ready(_chat_with_index(), workspace, minimum_samples=_MINIMUM)
+
+
+def test_채팅이_아닌_실험은_검색이_걸리면_막는다(tmp_path: Path) -> None:
+    workspace = replace(
+        _workspace(tmp_path, cassettes=_with_cassette(tmp_path)), index_database="postgresql://x"
+    )
+    with pytest.raises(NotReadyError, match="채팅"):
+        require_ready(_experiment(needs_index=True), workspace, minimum_samples=_MINIMUM)
 
 
 def _comparison_with(overrides: dict[str, object]) -> Experiment:
@@ -155,17 +178,20 @@ def test_탐색은_덮어쓰기가_있어도_돈다(tmp_path: Path) -> None:
     assert problems_of(experiment, workspace, minimum_samples=_MINIMUM) == ()
 
 
-def _paid(tmp_path: Path, model: str = "openai/gpt-6-luna") -> PaidRun:
+def _paid(
+    tmp_path: Path, models: tuple[str, ...] = ("openai/gpt-5.6-luna", "openai/gpt-6-luna")
+) -> PaidRun:
     pricing = tmp_path / "pricing.yaml"
-    pricing.write_text(
-        "as_of: '2026-09-12'\n"
-        "source_url: https://example.test/pricing\n"
-        "models:\n"
+    entries = "".join(
         f"  {model}:\n"
         "    input_per_million: '1'\n"
         "    cached_input_per_million: '0.1'\n"
         "    output_per_million: '2'\n"
-        "    cache_write_per_million: '1'\n",
+        "    cache_write_per_million: '1'\n"
+        for model in models
+    )
+    pricing.write_text(
+        "as_of: '2026-09-12'\nsource_url: https://example.test/pricing\nmodels:\n" + entries,
         encoding="utf-8",
     )
     return PaidRun(pricing=pricing, ledger=tmp_path / "ledger.jsonl")
@@ -199,7 +225,7 @@ def test_단가_스냅숏이_없으면_막는다(tmp_path: Path) -> None:
 
 
 def test_단가표에_없는_모델은_막는다(tmp_path: Path) -> None:
-    workspace = replace(_workspace(tmp_path), paid=_paid(tmp_path, model="다른/모델"))
+    workspace = replace(_workspace(tmp_path), paid=_paid(tmp_path, models=("다른/모델",)))
     with pytest.raises(NotReadyError, match="단가표에 없는 모델"):
         require_ready(
             _experiment(mode=Mode.RECORD, max_usd="1"), workspace, minimum_samples=_MINIMUM

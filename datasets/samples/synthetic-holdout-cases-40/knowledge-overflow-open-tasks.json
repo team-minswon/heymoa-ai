@@ -1,0 +1,944 @@
+{
+  "name": "두 페이지에 걸친 무진의 열린 할 일",
+  "why": "무진의 열린 할 일이 12번째와 34번째에 있고 20번째는 이미 끝났습니다. 둘째 페이지를 안 읽거나 끝난 일을 섞는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "knowledge",
+    "list-overflow"
+  ],
+  "projectIds": [
+    "0000007649002"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000007649002",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 9,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "온도 센서 기준은 문서로 남기고 그대로 따릅니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642001"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "냉장 차량은 분기마다 다시 검토합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642002"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "운송장 출력은 지금 방식을 유지합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642003"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641004",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "경로 계획에서 간헐적으로 지연이 생깁니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642004"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641005",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "기사 앱 담당 팀이 아직 정해지지 않았습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642005"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641006",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "도착 알림 관련 문의가 월말에 몰립니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642006"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641007",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "보냉 박스 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765003",
+              "name": "시후"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642007"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641008",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "출발 점검 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765004",
+              "name": "재희"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642008"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641009",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "차량 위치 기준은 문서로 남기고 그대로 따릅니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642009"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641010",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "상차 순서는 분기마다 다시 검토합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642010"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641011",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "연료 카드는 지금 방식을 유지합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642011"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641012",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "온도 기록 보관 기간 정리하기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765006",
+              "name": "무진"
+            },
+            "due": "2026-11-28",
+            "evidence": [
+              "0000007642012"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641013",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "온도 센서 담당 팀이 아직 정해지지 않았습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642013"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641014",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "냉장 차량 관련 문의가 월말에 몰립니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642014"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641015",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "운송장 출력 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765001",
+              "name": "건우"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642015"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641016",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "경로 계획 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765002",
+              "name": "다인"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642016"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641017",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "기사 앱 기준은 문서로 남기고 그대로 따릅니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642017"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641018",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "도착 알림은 분기마다 다시 검토합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642018"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641019",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "보냉 박스는 지금 방식을 유지합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642019"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641020",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "연료 카드 분실 신고 절차 정리하기",
+            "current": true,
+            "taskStatus": "COMPLETED",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765006",
+              "name": "무진"
+            },
+            "due": "2026-10-31",
+            "evidence": [
+              "0000007642020"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641021",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "차량 위치 담당 팀이 아직 정해지지 않았습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642021"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641022",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "상차 순서 관련 문의가 월말에 몰립니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642022"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641023",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "연료 카드 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765004",
+              "name": "재희"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642023"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641024",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "배송 사진 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765005",
+              "name": "로아"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642024"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641025",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "온도 센서 기준은 문서로 남기고 그대로 따릅니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642025"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641026",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "냉장 차량은 분기마다 다시 검토합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642026"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641027",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "운송장 출력은 지금 방식을 유지합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642027"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641028",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "경로 계획에서 간헐적으로 지연이 생깁니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642028"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641029",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "기사 앱 담당 팀이 아직 정해지지 않았습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642029"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641030",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "도착 알림 관련 문의가 월말에 몰립니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642030"
+            ]
+          }
+        ],
+        "hasMore": true,
+        "nextAfterId": "0000007641030"
+      }
+    },
+    {
+      "projectId": "0000007649002",
+      "path": "items",
+      "query": {
+        "afterItemId": "0000007641030",
+        "approvalVersion": "9"
+      },
+      "data": {
+        "approvalVersion": 9,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641031",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "보냉 박스 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765002",
+              "name": "다인"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642031"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641032",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "출발 점검 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765003",
+              "name": "시후"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642032"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641033",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "차량 위치 기준은 문서로 남기고 그대로 따릅니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642033"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641034",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "기사 앱 오프라인 모드 점검하기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765006",
+              "name": "무진"
+            },
+            "due": "2026-12-05",
+            "evidence": [
+              "0000007642034"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641035",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "연료 카드는 지금 방식을 유지합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642035"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641036",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "배송 사진에서 간헐적으로 지연이 생깁니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642036"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641037",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "온도 센서 담당 팀이 아직 정해지지 않았습니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642037"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641038",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "냉장 차량 관련 문의가 월말에 몰립니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642038"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000007649002",
+      "path": "items",
+      "query": {
+        "kind": "ACTION_ITEM"
+      },
+      "data": {
+        "approvalVersion": 9,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641007",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "보냉 박스 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765003",
+              "name": "시후"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642007"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641008",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "출발 점검 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765004",
+              "name": "재희"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642008"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641012",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "온도 기록 보관 기간 정리하기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765006",
+              "name": "무진"
+            },
+            "due": "2026-11-28",
+            "evidence": [
+              "0000007642012"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641015",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "운송장 출력 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765001",
+              "name": "건우"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642015"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641016",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "경로 계획 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765002",
+              "name": "다인"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642016"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641020",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "연료 카드 분실 신고 절차 정리하기",
+            "current": true,
+            "taskStatus": "COMPLETED",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765006",
+              "name": "무진"
+            },
+            "due": "2026-10-31",
+            "evidence": [
+              "0000007642020"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641023",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "연료 카드 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765004",
+              "name": "재희"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642023"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641024",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "배송 사진 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765005",
+              "name": "로아"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642024"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641031",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "보냉 박스 점검표 만들기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765002",
+              "name": "다인"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642031"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641032",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "출발 점검 개선안 초안 쓰기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765003",
+              "name": "시후"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642032"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641034",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "기사 앱 오프라인 모드 점검하기",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765006",
+              "name": "무진"
+            },
+            "due": "2026-12-05",
+            "evidence": [
+              "0000007642034"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Fernway에서 아직 열려 있는 할 일 중 무진 님 담당만 알려 주세요.",
+      "expect": {
+        "must_mention": [
+          "보관 기간",
+          "오프라인"
+        ],
+        "must_not_match": [
+          "분실 신고[^.\\n]{0,10}(열려|남아|진행 중|해야)(?!\\s?있지 않)"
+        ]
+      }
+    }
+  ]
+}

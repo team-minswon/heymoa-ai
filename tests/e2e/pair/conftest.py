@@ -116,7 +116,10 @@ client = redis.Redis.from_url(os.environ["VALKEY_URL"], decode_responses=True)
 deadline = time.monotonic() + 120
 while True:
     entries = client.xrange("__KEY__", "-", "+")
-    frames = [{"event": fields["event"], **json.loads(fields["data"])} for _, fields in entries]
+    frames = [
+        {"event": fields["event"], "stream_id": entry, **json.loads(fields["data"])}
+        for entry, fields in entries
+    ]
     if frames and frames[-1]["event"] in TERMINAL:
         break
     if time.monotonic() > deadline:
@@ -127,7 +130,8 @@ print(json.dumps(frames, ensure_ascii=False))
 """
 """턴 스트림을 종료 프레임까지 읽습니다. server 의 리더(APP-541)가 하는 일과 같습니다.
 `ai` 컨테이너 안에서 돌리는 것은 Valkey 가 그 네트워크에만 있어서이고, 키는 위 계약 상수입니다.
-종료 프레임이 기한 안에 안 서면 실패입니다 — 부분 프레임을 성공처럼 돌려주지 않습니다."""
+종료 프레임이 기한 안에 안 서면 실패입니다 — 부분 프레임을 성공처럼 돌려주지 않습니다.
+`stream_id` 는 항목 id 이고 앞의 밀리초가 그 프레임이 선 시각입니다(`latency.py`)."""
 
 
 @pytest.fixture(scope="session")

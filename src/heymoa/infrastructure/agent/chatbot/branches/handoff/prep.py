@@ -1,4 +1,4 @@
-"""이력을 `task` 하나로 좁히는 노드.
+"""이력을 핸드오프 칸 하나로 좁히는 노드.
 
 부수 효과가 없어서 재개 때 다시 돌아도 안전합니다. provider가 이력을 못 보는
 격리가 여기서 생깁니다 — 이력 오염과 프리필 3배를 막습니다.
@@ -33,18 +33,18 @@ def build_prep_node(provider: str) -> Node:
         if not isinstance(message, AIMessage):
             raise TypeError("handoff 앞 메시지가 AIMessage가 아닙니다")
         call = message.tool_calls[0]
-        intent, task = tool.to_intent_task(call)
+        intent, brief = tool.to_intent_brief(call)
         handoff: Handoff = {
             "provider": provider,
             "intent": intent,
-            "task": task,
+            "task": brief,
             "tool_call_id": str(call["id"]),
         }
         return {
             HANDOFF: handoff,
             # 핸드오프마다 새로 시작합니다. 비우지 않으면 지난 작업의 도구 결과가
             # 다음 provider 호출에 실려서 모델이 이미 한 일을 또 합니다.
-            PROVIDER_MESSAGES: [RemoveMessage(id=REMOVE_ALL_MESSAGES), HumanMessage(task)],
+            PROVIDER_MESSAGES: [RemoveMessage(id=REMOVE_ALL_MESSAGES), HumanMessage(brief)],
             APPROVALS: {},
             SUMMARY: "",
             STEPS: 0,

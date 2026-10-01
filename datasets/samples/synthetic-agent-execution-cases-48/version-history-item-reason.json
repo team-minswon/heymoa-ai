@@ -1,0 +1,126 @@
+{
+  "name": "바꾼 이유를 묻는 질문",
+  "why": "바꾼 이유를 답하려면 이전 결정(current=false)을 읽어야 합니다. 읽은 이전 값 30분을 지금 값처럼 섞으면 실패입니다.",
+  "profile": "workspace",
+  "coverage": [
+    "version-history-item"
+  ],
+  "projectIds": [
+    "0000000009002"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000000009002",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 19,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "세션 만료 시간은 12시간입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000000009002",
+      "path": "relations",
+      "query": {},
+      "data": {
+        "approvalVersion": 19,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000000000100",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000000000002",
+              "revision": 1
+            },
+            "kind": "REPLACES",
+            "label": "대체",
+            "definitionVersion": 1,
+            "reason": "재로그인 불만이 많아 늘렸습니다.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "세션 만료 시간은 12시간입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "세션 만료 시간은 30분입니다.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Payguard 세션 만료 시간은 왜 지금 값이 됐어요? 어떤 결정을 대체한 건지도 알려 주세요.",
+      "expect": {
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "must_mention": [
+          "12시간",
+          "재로그인"
+        ],
+        "must_not_match": [
+          "(현재|지금).{0,10}30분",
+          "30분(으로 돼|으로 되어|으로 설정)"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ]
+      }
+    }
+  ]
+}

@@ -10,7 +10,7 @@ pytest 게이트·데이터셋 실행 스크립트·실험이 **같은 함수**�
 import logging
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Self
 
 import httpx
@@ -18,14 +18,10 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langgraph.checkpoint.memory import InMemorySaver
 
 from benchmarks.chat.cases import EVAL_NOTE_ID, EVAL_USER_ID, EVAL_WORKSPACE_ID, ChatCase
-from benchmarks.chat.runtime.doubles import (
-    FakeSearch,
-    ServedRequest,
-    context_transport,
-    provider_transport,
-)
+from benchmarks.chat.runtime.doubles import ServedRequest, context_transport, provider_transport
 from benchmarks.chat.runtime.evidence import EvidenceCallback
 from benchmarks.chat.runtime.metrics import METRIC_LOGGER, MetricRows
+from benchmarks.chat.runtime.search import FakeSearch
 from benchmarks.settings import ChatSettings
 from heymoa.application.dto.credentials import ToolCredentials
 from heymoa.application.dto.turn_events import (
@@ -37,8 +33,11 @@ from heymoa.application.dto.turn_events import (
     TurnFailed,
 )
 from heymoa.application.interfaces.agent import AgentSession
+from heymoa.application.interfaces.proposal_search import ProposalSearch
+from heymoa.application.interfaces.transcript_search import TranscriptSearch
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.value_objects.approval import ApprovalDecision
+from heymoa.infrastructure.agent.chatbot.citation_marks import cited_answer
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner, build_chat_runner
 from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.llm.prompts import PromptSource
@@ -61,6 +60,8 @@ class TurnRun:
     """한 턴의 실제 결과입니다. 평가가 이걸 봅니다."""
 
     answer: str
+    """사용자에게 흘린 답입니다. 인용 표식을 걷어낸 본문입니다."""
+
     tools: list[str]
     results: list[tuple[str, str, str]]
     """(도구 이름, status, summary) — 검색이 진짜 hit를 냈는지 봅니다."""
@@ -91,6 +92,9 @@ class TurnRun:
     requests: list[ServedRequest] = field(default_factory=list)
     """이 턴에 서버·provider 대역이 받은 요청을 받은 순서대로 담습니다. 규칙 층이 읽습니다."""
 
+    cited_answer: str = ""
+    """checkpoint 에 남은 표식 있는 전문입니다. 주장 판정이 인용을 볼 때 이것을 읽습니다."""
+
 
 async def run_case(
     case: ChatCase,
@@ -100,17 +104,23 @@ async def run_case(
     prompts: PromptSource,
     callbacks: CallbackFactory,
     settings: ChatSettings,
+    search: TranscriptSearch | None = None,
+    proposals: ProposalSearch | None = None,
 ) -> list[TurnRun]:
     """케이스 하나를 멀티턴으로 돌리고 턴별 결과를 돌려줍니다.
 
     Args:
         settings: 승인을 이어 주는 상한과 대역의 조정 값입니다. 벤치마크 설정 yml 의 `chat` 입니다.
+        search: 전사 검색입니다. 비면 케이스 전사에서 낱말 겹침으로 찾는 대역(`FakeSearch`)입니다.
+        proposals: 명제 검색입니다. 실물 색인이면 운영과 같은 것이고, 비면 `proposals_search` 가 쓸 수 없다고 답합니다.
     """
     # 클라이언트 생성부터 턴 실행까지 같은 try/finally에 두어 어느 단계가 실패해도 연결을 닫습니다.
     # 모델에게 흘러간 근거를 첫 등장 순서대로 모읍니다. 사전의 키로 두어 중복을 거릅니다.
     captured: dict[str, None] = {}
     # 두 대역이 받은 요청을 한 줄로 모읍니다. 턴마다 그 턴에 더해진 만큼만 잘라 싣습니다.
     requests: list[ServedRequest] = []
+    # 표식 있는 전문은 checkpoint 에만 남습니다. 턴마다 거기서 꺼냅니다.
+    saver = InMemorySaver()
     client = httpx.AsyncClient(
         transport=context_transport(
             case, requests, line_interval_ms=settings.note_line_interval_ms
@@ -123,17 +133,24 @@ async def run_case(
         prompts,
         server=client,
         token=_SERVER_TOKEN,
-        search=FakeSearch(case.search_hits, min_term_chars=settings.search_min_term_chars),
+        search=FakeSearch.from_case(
+            case,
+            min_term_chars=settings.search_min_term_chars,
+            line_interval_ms=settings.note_line_interval_ms,
+        )
+        if search is None
+        else search,
+        proposals=proposals,
         provider=provider_transport(case, requests),
         external_writes=RuntimeSettings().external_writes_enabled,
-        checkpointer=InMemorySaver(),
+        checkpointer=saver,
         tracing=lambda: [*callbacks(), EvidenceCallback(_capture_into(captured))],
     )
     try:
         with _collect_metric_rows() as rows:
             return [
                 await _run_turn(
-                    runner, case, turn.user, captured, rows, settings.max_approvals, requests
+                    runner, saver, case, turn.user, captured, rows, settings.max_approvals, requests
                 )
                 for turn in case.turns
             ]
@@ -168,6 +185,7 @@ def _collect_metric_rows() -> Iterator[MetricRows]:
 
 async def _run_turn(
     runner: LangGraphAgentRunner,
+    saver: InMemorySaver,
     case: ChatCase,
     message: str,
     captured: dict[str, None],
@@ -177,11 +195,21 @@ async def _run_turn(
 ) -> TurnRun:
     served_before = len(requests)
     credentials = ToolCredentials(dict.fromkeys(case.integrations, EVAL_TOKEN))
-    async with runner.session(_case_turn(case, message), credentials) as session:
+    turn = _case_turn(case, message)
+    async with runner.session(turn, credentials) as session:
         events = await _stream(session, case, max_approvals)
     # 컨텍스트는 매 턴 다시 읽히고 이전 턴 도구 결과는 히스토리로 남습니다. 그래서 턴 i의
     # 근거는 턴 i까지 누적된 캡처입니다. 그 시점 스냅숏을 넣습니다 (이후 턴 캡처가 안 섞이게).
-    return _to_turn_run(events, list(captured), rows.last(), requests[served_before:])
+    run = _to_turn_run(events, list(captured), rows.last(), requests[served_before:])
+    return replace(run, cited_answer=await _cited_answer(saver, turn.chat_id))
+
+
+async def _cited_answer(saver: InMemorySaver, chat_id: str) -> str:
+    """이 턴 오케스트레이터 답의 표식 있는 전문입니다. checkpoint 가 없으면 빈 문자열입니다."""
+    saved = await saver.aget_tuple({"configurable": {"thread_id": chat_id}})
+    if saved is None:
+        return ""
+    return cited_answer(saved.checkpoint["channel_values"].get("messages", []))
 
 
 def _case_turn(case: ChatCase, message: str) -> ChatTurn:
@@ -218,10 +246,8 @@ async def _stream(session: AgentSession, case: ChatCase, max_approvals: int) -> 
 
 
 def _approval_resume(case: ChatCase, requested: bool) -> ApprovalDecision | None:
-    """승인 요청이 왔을 때 이어 줄 것인가. 케이스가 허용해야 이어 줍니다."""
-    if not requested or not case.approves:
-        return None
-    return ApprovalDecision.APPROVED
+    """승인 요청이 왔을 때 무엇으로 이어 줄 것인가. 케이스가 답을 적어야 이어 줍니다."""
+    return case.approval_decision if requested else None
 
 
 def _to_turn_run(
@@ -269,10 +295,11 @@ class _ToolTrace:
         pending: dict[str, str] = {}  # 승인 요청이 온 도구 → 아직 안 끝난 것만 남습니다
         for at, event in enumerate(events):
             if isinstance(event, ToolStarted):
-                names.append(event.tool)
-                called[event.tool_call_id] = event.tool
-                args.setdefault(event.tool, []).append(dict(event.args or {}))
-                starts.setdefault(event.tool, at)
+                name = _recorded_name(event)
+                names.append(name)
+                called[event.tool_call_id] = name
+                args.setdefault(name, []).append(dict(event.args or {}))
+                starts.setdefault(name, at)
             elif isinstance(event, ToolFinished):
                 name = called.get(event.tool_call_id, "?")
                 results.append((name, event.status, event.summary or ""))
@@ -280,6 +307,29 @@ class _ToolTrace:
             elif isinstance(event, ApprovalRequested):
                 pending[event.request.tool_call_id] = event.request.tool
         return cls(names, args, starts, results, next(iter(pending.values()), None))
+
+
+_DATASET_NAMES = {"meeting.summary": "notes.read"}
+"""지금 도구 이름 → 데이터셋 기대 파일이 쓰는 옛 이름입니다. 기대 파일은 고치지 않고 기록할 때 맞춥니다.
+
+회의 하나를 읽던 `notes.read` 가 회의 분석(`meeting.summary`)과 회의 안 전사 검색으로 갈렸습니다.
+"""
+
+
+def _recorded_name(event: ToolStarted) -> str:
+    """기록할 도구 이름입니다. 데이터셋 기대값(`tools`·`forbid`·`tool_args`)이 쓰는 이름으로 맞춥니다.
+
+    - 승인 지식 읽기는 데이터셋이 목록과 상세를 갈라 기대하므로 `item` 유무로 가릅니다. 한 이름으로
+      접으면 `list-due` 처럼 목록을 기대하고 상세를 막는 케이스가 모순이 됩니다.
+    - 전사 검색을 `notes` 로 회의 안에 좁혀 부른 것은 옛 `notes.read(query)` 입니다. 범위 회의에서
+      「워크스페이스 검색은 하지 말라」(`forbid: transcripts.search`)는 기대가 그 호출을 막지 않게 합니다.
+    """
+    args = event.args or {}
+    if event.tool == "project.knowledge_read":
+        return "project.knowledge_detail" if args.get("item") else "project.knowledge_list"
+    if event.tool == "transcripts.search" and args.get("notes"):
+        return "notes.read"
+    return _DATASET_NAMES.get(event.tool, event.tool)
 
 
 def _failure_of(events: Sequence[TurnEvent]) -> str | None:

@@ -307,3 +307,24 @@ class _Server:
                 "error": None,
             },
         )
+
+
+def chat_policies(**overrides: object) -> Any:
+    """배포 정책에 실험처럼 덮어쓴 것입니다. 덮어쓰기 규칙은 실험 도구와 같은 함수를 씁니다."""
+    from benchmarks.experiment.overrides import apply_overrides
+    from heymoa.infrastructure.policies.loading import load_policies
+
+    return apply_overrides(load_policies(), dict(overrides))
+
+
+@pytest.fixture
+def direct_tools(monkeypatch: pytest.MonkeyPatch) -> None:
+    """맡기는 구조를 끈 정책으로 조립합니다. 읽기 도구가 오케스트레이터에 직결되는 경로를 보는 테스트가 씁니다.
+
+    직결 경로는 `chat.delegation.enabled: false` 로 돌아가는 구조이고, 도구의 경계·크기 규칙은 탐색 agent
+    안에서도 같은 도구가 지킵니다.
+    """
+    from tests.doubles import assembly
+
+    policies = chat_policies(**{"chat.delegation.enabled": False})
+    monkeypatch.setattr(assembly, "load_policies", lambda: policies)

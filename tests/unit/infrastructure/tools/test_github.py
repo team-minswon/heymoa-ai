@@ -103,8 +103,8 @@ async def test_422의_검증_메시지가_사용자에게_닿는다() -> None:
     result = await _run(github.build_create_issue, handler, repo="team/x", title="긴 제목")
 
     assert result.failed
-    assert "Validation Failed" in result.text
-    assert "title is too long" in result.text
+    assert "Validation Failed" in result.detail
+    assert "title is too long" in result.detail
 
 
 async def test_404는_권한_없음도_함께_말한다() -> None:
@@ -122,7 +122,8 @@ async def test_404는_권한_없음도_함께_말한다() -> None:
 
     assert result.failed
     assert "권한" in result.text, f"권한 가능성을 안 알려줍니다: {result.text}"
-    assert "Not Found" in result.text, "GitHub이 준 문구도 남겨야 원인을 좁힐 수 있습니다"
+    assert "권한" not in result.detail, "권한 안내는 heymoa 문장이라 바깥 본문에 섞지 않습니다"
+    assert "Not Found" in result.detail, "GitHub이 준 문구도 남겨야 원인을 좁힐 수 있습니다"
 
 
 async def test_401은_다시_연결하라고_말한다() -> None:

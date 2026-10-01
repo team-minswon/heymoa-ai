@@ -31,9 +31,14 @@ APP-365에서 `orchestrator/model.py`의 `bind_tools(..., parallel_tool_calls=Fa
 
 ## 무엇을 잃을 수 있나
 
-`orchestrator/routing.route()`는 **한 갈래가 전부를 맡을 때만** 그리로 보내고, 섞이면
-통째로 거절 갈래로 간다. 병렬을 켜면 `transcripts_search`와 `handoff_linear`가 한 번에
-나올 수 있고, 그러면 거절 왕복이 하나 더 붙는다. 줄이려던 것을 늘린다.
+`orchestrator/routing.route()`는 **한 갈래가 전부를 맡을 때만** 그리로 보낸다. 병렬을 켜면
+`transcripts_search`와 `handoff_linear`가 한 번에 나올 수 있다. 처음에는 섞이면 통째로 거절
+갈래로 보내서, 멀쩡한 읽기까지 버리고 거절 왕복이 하나 더 붙었다.
+
+APP-764부터 섞인 메시지에 읽기가 있으면 직결 도구 갈래가 통째로 받는다
+(`Branch.answers_leftovers`). 읽기는 실행하고, 바인딩하지 않은 호출(핸드오프·지어낸 이름)에는
+거절 갈래와 같은 본문으로 `error`를 답한다. 거절은 메시지당 한 번 센다. 읽기 없이 핸드오프
+둘이나 지어낸 이름만 섞였으면 전처럼 거절 갈래가 받는다. 잃는 것은 핸드오프 쪽 왕복 하나뿐이다.
 
 쪼개서 보내지는 않는다. 한 갈래가 답하지 않은 `tool_call`이 남으면 다음 모델 호출이
 400으로 죽는다.

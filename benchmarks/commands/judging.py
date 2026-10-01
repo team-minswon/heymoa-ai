@@ -8,7 +8,7 @@ from pathlib import Path
 from benchmarks.budget.meter import Budget
 from benchmarks.budget.pricing import UnknownModelError
 from benchmarks.experiment.preflight import PaidRun
-from benchmarks.settings import BenchmarkSettings
+from benchmarks.settings import BenchmarkSettings, JudgeSource
 from benchmarks.storage.archive import ResultArchive
 from benchmarks.storage.commands import upload_results
 
@@ -27,9 +27,16 @@ def add_judge_options(parser: argparse.ArgumentParser) -> None:
         "--max-usd",
         type=Decimal,
         default=None,
-        help="판정자 호출이 쓸 수 있는 추정 USD. 판정자를 부르면 필수입니다",
+        help="판정자 호출이 쓸 수 있는 추정 USD. 게이트웨이 판정자를 부르면 필수입니다",
     )
     parser.add_argument("--judge-model", default=None, help="설정의 판정자 모델을 덮어씁니다")
+    parser.add_argument(
+        "--judge-source",
+        type=JudgeSource,
+        choices=list(JudgeSource),
+        default=None,
+        help="설정의 판정자 출처(gateway·codex)를 덮어씁니다. codex 면 과금되지 않습니다",
+    )
     parser.add_argument("--datasets", type=Path, default=None)
 
 
@@ -38,10 +45,21 @@ def build_paid_run(args: argparse.Namespace, settings: BenchmarkSettings) -> Pai
 
 
 def with_judge_model(args: argparse.Namespace, settings: BenchmarkSettings) -> BenchmarkSettings:
+    """명령의 판정자 출처와 모델을 설정에 덮습니다. 모델은 쓰는 출처의 등급 판정자 자리에 갑니다."""
+    if args.judge_source is not None:
+        settings = settings.model_copy(update={"judge_source": args.judge_source})
     if args.judge_model is None:
         return settings
+    if settings.judge_source is JudgeSource.CODEX:
+        codex = settings.codex_judge.model_copy(update={"model": args.judge_model})
+        return settings.model_copy(update={"codex_judge": codex})
     judge = settings.judge.model_copy(update={"model": args.judge_model})
     return settings.model_copy(update={"judge": judge})
+
+
+def is_gateway_free(settings: BenchmarkSettings) -> bool:
+    """등급·주장 판정자가 모두 게이트웨이 밖(Codex)에서 답하는가입니다. 그러면 과금 승인이 필요 없습니다."""
+    return settings.judge_source is JudgeSource.CODEX
 
 
 def build_judge_budget(args: argparse.Namespace, settings: BenchmarkSettings) -> Budget | None:
@@ -52,8 +70,10 @@ def build_judge_budget(args: argparse.Namespace, settings: BenchmarkSettings) ->
         print("판정자를 부르려면 --max-usd 로 상한을 적어야 합니다")
         return None
     budget = build_paid_run(args, settings).to_budget(args.max_usd)
+    # Codex 판정자는 게이트웨이를 안 지나 단가가 없습니다. 앵커 주석은 따로 확인합니다.
+    billed = {settings.judge.model, settings.claim_judge.model}
     try:
-        for model in {settings.judge.model, settings.claim_judge.model}:
+        for model in billed if settings.judge_source is JudgeSource.GATEWAY else ():
             budget.pricing.require_rate(model)
     except UnknownModelError as error:
         print(error)

@@ -38,7 +38,14 @@ EXPIRED = "연동이 만료됐습니다. 워크스페이스 설정에서 다시 
 
 
 class FailureError(Exception):
-    """사용자에게 보여줄 실패입니다. 이 계층 밖으로 나가지 않습니다."""
+    """사용자에게 보여줄 실패입니다. 이 계층 밖으로 나가지 않습니다.
+
+    메시지는 heymoa 가 쓴 문장이고, 바깥 서비스가 준 오류 본문은 `detail` 에 따로 둡니다.
+    """
+
+    def __init__(self, message: str, *, detail: str = "") -> None:
+        super().__init__(message)
+        self.detail = detail
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,11 +78,11 @@ async def request(
     headers: dict[str, str],
     json: dict[str, Any] | None = None,
     params: dict[str, str] | None = None,
-    describe: Callable[[int, Json], str] | None = None,
+    describe: Callable[[int, Json], FailureError | None] | None = None,
 ) -> Json:
     """HTTP 한 번. 성공 본문만 돌려주고 실패는 `FailureError`로 올립니다.
 
-    `describe`는 provider가 자기 오류 본문을 사람 말로 옮기는 자리입니다. 없으면
+    `describe`는 provider가 자기 오류 본문을 실패로 옮기는 자리입니다. 없으면
     상태 코드만 나가서 사용자가 무엇을 고쳐야 하는지 모릅니다.
     """
     try:
@@ -84,8 +91,8 @@ async def request(
         if response.status_code in (401, 403):
             raise FailureError(EXPIRED)
         if response.status_code >= 400:
-            detail = describe(response.status_code, _lenient(response)) if describe else ""
-            raise FailureError(detail or f"외부 도구가 {response.status_code}를 돌려줬습니다.")
+            failure = describe(response.status_code, _lenient(response)) if describe else None
+            raise failure or FailureError(f"외부 도구가 {response.status_code}를 돌려줬습니다.")
         # 성공 응답의 파싱 실패는 안 삼킵니다. 빈 값으로 바꾸면 프록시가 200과 함께
         # HTML을 준 상황이 "없습니다"라는 정상 답으로 둔갑합니다.
         parsed: Json = response.json()

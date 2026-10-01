@@ -1,12 +1,16 @@
 """채점이 주장 단위 판정을 불러 `claims.jsonl` 에 남기는지 봅니다. 판정자는 도구 호출 대역입니다."""
 
 import hashlib
+import json
 from pathlib import Path
 from typing import Any
 
 from benchmarks.cassette.calls import ReplayedCalls
+from benchmarks.experiment.definition import Workflow
 from benchmarks.experiment.manifest import ExperimentRecord
-from benchmarks.grading.claims.templates import ClaimTask, load_prompt
+from benchmarks.grading.claims.model_io.rendering import lane_prompt_texts
+from benchmarks.grading.claims.sampling import ClaimSampling
+from benchmarks.grading.claims.templates import ClaimPromptSnapshot
 from benchmarks.grading.grades import ClaimLog, ClaimRecord
 from benchmarks.grading.run import grade_folder
 from tests.paths import DATASETS
@@ -109,6 +113,30 @@ async def test_녹음에서_다시_채점하면_같은_주장_판정이_나온�
     assert ClaimLog(folder).read() == recorded
 
 
+async def _grade_summary_only(tmp_path: Path) -> tuple[Path, ToolRouteGateway]:
+    datasets = tiny_datasets(tmp_path)
+    folder = summary_folder(tmp_path)
+    gateway = ToolRouteGateway(reference_answers())
+    await grade_recorded(tmp_path, folder, datasets, gateway, ClaimSampling(cases=0))
+    return folder, gateway
+
+
+async def test_등급만_채점하면_주장_판정자를_부르지_않는다(tmp_path: Path) -> None:
+    _, gateway = await _grade_summary_only(tmp_path)
+    assert gateway.calls["ClaimDecomposition"] == 0
+
+
+async def test_등급만_채점해도_등급은_판정한다(tmp_path: Path) -> None:
+    _, gateway = await _grade_summary_only(tmp_path)
+    assert gateway.calls["Judgment"] == 1
+
+
+async def test_건너뛴_주장_판정은_결측이_아니라_건너뜀으로_요약에_남는다(tmp_path: Path) -> None:
+    folder, _ = await _grade_summary_only(tmp_path)
+    claims = json.loads((folder / "grading.json").read_text(encoding="utf-8"))["claims"]
+    assert (claims["missing"], claims["skipped_cases"]) == (0, 1)
+
+
 async def test_규칙_층에_걸린_관계는_판정자를_부르지_않는다(tmp_path: Path) -> None:
     _, gateway = await _grade_relation(tmp_path, relation(source=ACTION, target=DECISION))
     assert gateway.calls["RelationValidity"] == 0
@@ -134,9 +162,12 @@ async def test_정의_버전이_다른_관계는_입력_불충분으로_남긴�
     assert [each.outcome for each in _records(folder, "relation")] == ["입력 불충분"]
 
 
-async def test_manifest_에_주장_판정_프롬프트_해시를_남긴다(tmp_path: Path) -> None:
+async def test_manifest_에_주장_판정_프롬프트_해시를_그_lane_문장으로_남긴다(
+    tmp_path: Path,
+) -> None:
     folder, _ = await _grade_summary(tmp_path)
-    expected = hashlib.sha256(load_prompt(ClaimTask.LABEL).encode()).hexdigest()
+    texts = lane_prompt_texts(ClaimPromptSnapshot.load(), Workflow.MEETING_SUMMARY)
+    expected = hashlib.sha256(texts["label"].encode()).hexdigest()
     assert ExperimentRecord.read(folder).claim_prompt_hashes["label"] == expected
 
 

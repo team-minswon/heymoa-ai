@@ -8,7 +8,9 @@ from benchmarks.meeting.subjects import analysis_subjects
 from tests.paths import DATASETS
 
 SESSION = load_sessions(load_card("synthetic-meetings-2", root=DATASETS), root=DATASETS).sessions[0]
-CASE = load_cases(DATASETS / "samples" / "chatbot-golden-11")["note-refuses-absent"]
+CASES = load_cases(DATASETS / "samples" / "chatbot-golden-11")
+CASE = CASES["note-refuses-absent"]
+MULTI_TURN = CASES["note-multiturn-coref"]
 
 
 def _analysis_row() -> dict[str, object]:
@@ -39,17 +41,38 @@ def test_채팅은_턴마다_판정_단위가_하나다() -> None:
     assert len(chat_subjects({"turns": turns}, CASE)) == len(CASE.turns)
 
 
-def test_채팅_판정_단위는_부른_도구의_인자를_보여_준다() -> None:
+def _tool_turns() -> dict[str, object]:
+    turn = {
+        "answer": "답",
+        "contexts": [],
+        "tools": ["notes.read"],
+        "tool_args": {"notes.read": [{"q": "결제"}]},
+    }
+    return {"turns": [turn for _ in CASE.turns]}
+
+
+def test_채팅_판정_단위는_부른_도구의_인자를_맥락에_보여_준다() -> None:
+    assert '"결제"' in chat_subjects(_tool_turns(), CASE)[0].context
+
+
+def test_채팅_판정할_산출에는_부른_도구가_없다() -> None:
+    assert '"결제"' not in chat_subjects(_tool_turns(), CASE)[0].output
+
+
+def test_채팅_판정_단위는_앞_턴의_답을_맥락에_싣는다() -> None:
     turns = [
-        {
-            "answer": "답",
-            "contexts": [],
-            "tools": ["notes.read"],
-            "tool_args": {"notes.read": [{"q": "결제"}]},
-        }
+        {"answer": f"{index}번째 답입니다", "contexts": [], "tools": []}
+        for index in range(len(MULTI_TURN.turns))
+    ]
+    assert "0번째 답입니다" in chat_subjects({"turns": turns}, MULTI_TURN)[1].context
+
+
+def test_승인_대기로_끝난_턴은_산출에_그_사실을_적는다() -> None:
+    turns = [
+        {"answer": "", "contexts": [], "tools": [], "approval_pending": "linear.create_issue"}
         for _ in CASE.turns
     ]
-    assert '"결제"' in chat_subjects({"turns": turns}, CASE)[0].output
+    assert "linear.create_issue" in chat_subjects({"turns": turns}, CASE)[0].output
 
 
 def test_실시간은_분류된_배치마다_판정_단위가_하나다() -> None:

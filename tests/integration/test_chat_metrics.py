@@ -212,13 +212,14 @@ async def _send_workspace(db: str, valkey_url: str, model: ScriptedChatModel) ->
         await _turn(app, new_turn_id(), message="무슨 회의였나요?", noteIds=[])
 
 
+@pytest.mark.usefixtures("direct_tools")
 async def test_도구를_돈_턴에는_도구_시간이_남는다(
     checkpoint_db: str, valkey_url: str, caplog: pytest.LogCaptureFixture
 ) -> None:
     """도구가 먹은 시간이 안 갈리면 느린 턴의 원인이 전부 모델로 몰립니다."""
     caplog.set_level(logging.INFO, logger=METRIC_LOGGER)
 
-    await _send_workspace(checkpoint_db, valkey_url, _calling("notes_read"))
+    await _send_workspace(checkpoint_db, valkey_url, _calling("meeting_summary"))
 
     assert "tool_ms=" in _metric_line(caplog)
 

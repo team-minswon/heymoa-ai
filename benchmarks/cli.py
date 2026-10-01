@@ -11,7 +11,9 @@ from typing import Any
 
 import yaml
 
-from benchmarks.commands.grade import add_grade
+from benchmarks.commands.grade import add_grade, add_rules
+from benchmarks.commands.index import add_index
+from benchmarks.commands.paired import add_judge_agreement, add_paired
 from benchmarks.commands.publish import add_publish
 from benchmarks.commands.report import add_report
 from benchmarks.commands.run import add_run
@@ -61,7 +63,17 @@ def _build_parser() -> argparse.ArgumentParser:
 
 def _register_commands(commands: Any) -> None:
     add_run(commands.add_parser("run", help="실험 하나를 띄웁니다"))
+    add_index(
+        commands.add_parser(
+            "index", help="채팅 실험의 실물 색인을 임베딩만 불러 채웁니다. 녹음이면 과금됩니다"
+        )
+    )
     add_grade(commands.add_parser("grade", help="실행 폴더 하나를 판정자로 채점합니다. 과금됩니다"))
+    add_rules(
+        commands.add_parser(
+            "rules", help="실행 폴더의 규칙 층만 다시 판정합니다. 판정자를 부르지 않습니다"
+        )
+    )
     add_verify(
         commands.add_parser(
             "verify-judge", help="채점한 실행 폴더로 판정자를 검증합니다. 과금됩니다"
@@ -72,6 +84,19 @@ def _register_commands(commands: Any) -> None:
             "report",
             help="실행 폴더 둘, 또는 기준선 결과를 가리킨 후보 폴더 하나로 비교 보고서를 씁니다. "
             "모델을 부르지 않습니다",
+        )
+    )
+    add_paired(
+        commands.add_parser(
+            "paired",
+            help="기준선·조건 회차 여럿을 케이스·턴으로 맞대어 부호 검정·McNemar·턴 구조를 냅니다. "
+            "모델을 부르지 않습니다",
+        )
+    )
+    add_judge_agreement(
+        commands.add_parser(
+            "judge-agreement",
+            help="같은 기록을 두 계열 판정자로 채점한 두 폴더의 일치를 냅니다. 모델을 부르지 않습니다",
         )
     )
     add_storage(commands.add_parser("storage", help="결과를 결과 버킷에 보관하고 받습니다"))
