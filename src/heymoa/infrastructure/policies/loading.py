@@ -103,6 +103,9 @@ class Policies:
             self.meeting_analysis.assignments,
             self.meeting_analysis.project_relations,
             self.meeting_analysis.evaluation,
+            self.meeting_analysis.agenda_segmentation,
+            self.meeting_analysis.agenda_reading,
+            self.meeting_analysis.decision_synthesis,
             self.project_analysis.concept_summary,
         )
 

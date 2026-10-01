@@ -4,6 +4,7 @@ from datetime import date
 
 import pytest
 
+from heymoa.application.dto.meeting_analysis.agenda import AgendaDraft
 from heymoa.application.dto.meeting_analysis.input import (
     MeetingInput,
     MeetingProposal,
@@ -14,7 +15,7 @@ from heymoa.application.dto.meeting_analysis.input import (
     SourceRead,
 )
 from heymoa.application.dto.meeting_analysis.result import MeetingRelation
-from heymoa.application.dto.meeting_analysis.summary import AgendaDraft, RelationKey
+from heymoa.application.dto.meeting_analysis.summary import RelationKey
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import AgendaSummaryPolicy
 from heymoa.application.services.meeting_agendas import build_agendas, order_proposals

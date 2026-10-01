@@ -1,8 +1,15 @@
 from collections.abc import AsyncGenerator
 from typing import Protocol
 
+from heymoa.application.dto.meeting_analysis.agenda import (
+    AgendaDraft,
+    AgendaReadingDraft,
+    AgendaReadingInput,
+    DecisionSynthesisDraft,
+    DecisionSynthesisInput,
+)
 from heymoa.application.dto.meeting_analysis.assignment import AssignmentDraft, AssignmentInput
-from heymoa.application.dto.meeting_analysis.input import MeetingInput
+from heymoa.application.dto.meeting_analysis.input import MeetingInput, MeetingProposal
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob, MeetingAnalysisRequest
 from heymoa.application.dto.meeting_analysis.progress import AnalysisProgress
 from heymoa.application.dto.meeting_analysis.project_relation import (
@@ -25,6 +32,7 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
 
 __all__ = [
+    "AgendaSummaryGenerator",
     "MeetingAnalysisRequests",
     "MeetingAnalysisProgress",
     "MeetingGenerator",
@@ -90,6 +98,28 @@ class MeetingGenerator(ProjectRelationGenerator, Protocol):
         Args:
             correction: 앞 출력이 걸린 검증 규칙 문장입니다. 주면 같은 입력 뒤에 교정 지시로 붙입니다.
         """
+        ...
+
+
+class AgendaSummaryGenerator(Protocol):
+    """안건 경계로 나눈 요약의 모델 호출 셋입니다. 출력은 번호 그대로의 초안이고, 번호를 명제로
+    되돌리고 범위를 검사하는 것은 호출자가 합니다. 사용자에게 보이는 글에 새어 나온 명제 번호는
+    지워서 돌려줍니다. 시간 상한은 호출자가 두며, 파싱·호출 실패와 취소는 전파합니다."""
+
+    async def segment_agendas(
+        self, proposals: tuple[MeetingProposal, ...], run_id: Tsid
+    ) -> tuple[AgendaDraft, ...]:
+        """발화 순으로 늘어놓은 명제에서 안건이 시작하는 번호와 안건 제목을 받습니다."""
+        ...
+
+    async def read_agenda(self, inputs: AgendaReadingInput, run_id: Tsid) -> AgendaReadingDraft:
+        """처리 단위 하나를 읽고 제목·설명·결론·남은 것을 받습니다."""
+        ...
+
+    async def synthesize_decisions(
+        self, inputs: DecisionSynthesisInput, run_id: Tsid
+    ) -> DecisionSynthesisDraft:
+        """도입 후보에서 회의 제목 한 줄과 최종 결정 목록을 받습니다. 목록은 정책 상한 이하입니다."""
         ...
 
 

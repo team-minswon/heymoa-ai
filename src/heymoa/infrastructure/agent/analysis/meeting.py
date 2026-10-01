@@ -7,8 +7,15 @@ from langchain_core.messages import AnyMessage, HumanMessage
 from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel
 
+from heymoa.application.dto.meeting_analysis.agenda import (
+    AgendaDraft,
+    AgendaReadingDraft,
+    AgendaReadingInput,
+    DecisionSynthesisDraft,
+    DecisionSynthesisInput,
+)
 from heymoa.application.dto.meeting_analysis.assignment import AssignmentDraft, AssignmentInput
-from heymoa.application.dto.meeting_analysis.input import MeetingInput
+from heymoa.application.dto.meeting_analysis.input import MeetingInput, MeetingProposal
 from heymoa.application.dto.meeting_analysis.project_relation import (
     ProjectRelationDrafts,
     ProjectRelationInput,
@@ -26,6 +33,14 @@ from heymoa.application.policies.meeting_analysis import (
     require_input_budget,
 )
 from heymoa.application.services.failure_sites import failure_where
+from heymoa.infrastructure.agent.analysis.agenda import (
+    reading_output,
+    render_reading,
+    render_segmentation,
+    render_synthesis,
+    segmentation_output,
+    synthesis_output,
+)
 from heymoa.infrastructure.agent.analysis.assignment_output import AssignmentOutput
 from heymoa.infrastructure.agent.analysis.meeting_output import EvaluationOutput, RelationOutput
 from heymoa.infrastructure.agent.analysis.project_relation_output import ProjectRelationOutput
@@ -144,6 +159,44 @@ class LangChainMeetingGenerator:
             history,
         )
         return summary.to_drafts()
+
+    async def segment_agendas(
+        self, proposals: tuple[MeetingProposal, ...], run_id: Tsid
+    ) -> tuple[AgendaDraft, ...]:
+        segments = await self._generate(
+            render_segmentation(proposals),
+            self._policy.agenda_segmentation,
+            segmentation_output(len(proposals)),
+            AnalysisRegion.SUMMARY,
+            run_id,
+            "agenda_segmentation",
+        )
+        return segments.to_drafts()
+
+    async def read_agenda(self, inputs: AgendaReadingInput, run_id: Tsid) -> AgendaReadingDraft:
+        reading = await self._generate(
+            render_reading(inputs),
+            self._policy.agenda_reading,
+            reading_output(len(inputs.proposals)),
+            AnalysisRegion.SUMMARY,
+            run_id,
+            "agenda_reading",
+        )
+        return reading.to_draft()
+
+    async def synthesize_decisions(
+        self, inputs: DecisionSynthesisInput, run_id: Tsid
+    ) -> DecisionSynthesisDraft:
+        cap = self._policy.agenda_summary.max_lead_decisions
+        synthesis = await self._generate(
+            render_synthesis(inputs, cap),
+            self._policy.decision_synthesis,
+            synthesis_output(len(inputs.proposals), cap),
+            AnalysisRegion.SUMMARY,
+            run_id,
+            "decision_synthesis",
+        )
+        return synthesis.to_draft()
 
     async def _generate[T: BaseModel](
         self,

@@ -151,6 +151,9 @@ class MeetingAnalysisPolicy(BaseModel):
     project_relations: MeetingCall
     evaluation: MeetingCall
     summary: MeetingCall
+    agenda_segmentation: MeetingCall
+    agenda_reading: MeetingCall
+    decision_synthesis: MeetingCall
     graph: RelationGraphPolicy
     summary_limits: SummaryLimits
     agenda_summary: AgendaSummaryPolicy

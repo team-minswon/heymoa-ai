@@ -8,6 +8,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from heymoa.application.dto.meeting_analysis.agenda import AgendaDraft
 from heymoa.application.dto.meeting_analysis.input import (
     MeetingInput,
     MeetingProposal,
@@ -15,7 +16,6 @@ from heymoa.application.dto.meeting_analysis.input import (
 )
 from heymoa.application.dto.meeting_analysis.result import MeetingRelation
 from heymoa.application.dto.meeting_analysis.summary import (
-    AgendaDraft,
     ClusterMember,
     ClusterSet,
     ClusterSignals,
