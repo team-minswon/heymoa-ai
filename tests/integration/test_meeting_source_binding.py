@@ -110,15 +110,17 @@ async def test_화자_대상_검증을_통과한_원본만_모델에_전달하�
     )
     terminal = await service.execute(_request(payload))
     stored = await runs.load(terminal.run_id)
-    relations = model.sent.get("RelationOutput")
+    links = model.sent.get("LinksOutput")
     rendered = (
-        json.loads(next(m.content for m in relations if m.type == "human")) if relations else None
+        next(m.content for m in links if m.type == "human").split("[근거 발화]\n")[1]
+        if links
+        else None
     )
     [result] = terminal.results
     assert (
         json.loads(stored.snapshot)["inputs"]["read"].get("speaker_source_segment_ids"),
         None if result.failure is None else result.failure.code,
-        None if rendered is None else [u["text"] for u in rendered["utterances"]],
+        None if rendered is None else [line.split(": ", 1)[1] for line in rendered.splitlines()],
         len(callbacks),
     ) == (
         [target],

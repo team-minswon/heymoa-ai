@@ -35,11 +35,14 @@ from heymoa.domain.value_objects.relation_lifecycle import (
 
 __all__ = ["build_link_inputs", "build_relation", "inherit_relations", "plan_clusters"]
 
-_ANCHOR_KINDS = (ProposalKind.DECISION, ProposalKind.ISSUE)
+_ANCHOR_KINDS = (ProposalKind.DECISION, ProposalKind.ISSUE, ProposalKind.QUESTION)
 """대표가 되는 종류의 순서입니다. 안건은 덩어리 밖의 묶음이라 대표 순서에 넣지 않습니다."""
 
-_ALONE_ROOTS = frozenset({ProposalKind.AGENDA, ProposalKind.DECISION, ProposalKind.ISSUE})
-"""혼자여도 한 명짜리 덩어리로 서는 종류입니다. 나머지 혼자인 명제는 이들 가운데 부모를 고릅니다."""
+_ALONE_ROOTS = frozenset(
+    {ProposalKind.AGENDA, ProposalKind.DECISION, ProposalKind.ISSUE, ProposalKind.QUESTION}
+)
+"""혼자여도 한 명짜리 덩어리로 서는 종류입니다. 나머지 혼자인 명제는 이들 가운데 부모를 고릅니다.
+질문이 들어 있어야 답(ADDRESSES)과 원인 설명(EXPLAINS)이 질문 아래 매달릴 자리가 생깁니다."""
 
 _INHERITED = "실시간 판정을 이어받은 관계입니다."
 _APPROVED = "사람이 승인한 관계입니다."

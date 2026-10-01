@@ -18,6 +18,7 @@ from heymoa.application.dto.meeting_analysis.refinement import (
 )
 from heymoa.application.policies.relations import RelationPolicy
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
+from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.analysis.outputs.items import ItemListOutput
 
 __all__ = ["link_output", "render_links"]
@@ -122,7 +123,8 @@ def render_links(call: LinkInput, policy: RelationPolicy) -> str:
         rule = policy.rule(kind.value)
         role = "부모 관계" if kind.is_parent() else "곁가지(challenges 칸)"
         lines.append(
-            f"- {kind.value}({rule.label}, {role}): {rule.definition} 반례: {rule.counter_example} "
+            f"- {kind.value}({rule.label}, {role}): {rule.definition} 성립: {rule.holds} "
+            f"불성립: {rule.not_holds} 반례: {rule.counter_example} "
             f"출발 {'·'.join(sorted(rule.sources))} → 도착 {'·'.join(sorted(rule.targets))}"
             + (" (같은 종류끼리만)" if rule.same_kind_only else "")
         )
@@ -132,7 +134,11 @@ def render_links(call: LinkInput, policy: RelationPolicy) -> str:
         f"{sorted(numbers.number_of(c.segment_id) for c in p.citations if c.segment_id in numbers)}"
         for p in call.proposals
     ]
-    lines.append(f"[부모를 정할 명제] {_labels(label, call.children)}")
+    lines.append("[부모를 정할 명제] 명제마다 쓸 수 있는 부모 관계와 그 부모의 종류입니다")
+    kinds = {p.reference: p.kind for p in call.proposals}
+    lines += [
+        f"{label[r]} ({kinds[r].value}): {_parent_kinds(policy, kinds[r])}" for r in call.children
+    ]
     lines.append(f"[부모 후보] {_labels(label, call.parents)}")
     if call.drafts:
         lines.append("[실시간 초안 관계]")
@@ -144,6 +150,16 @@ def render_links(call: LinkInput, policy: RelationPolicy) -> str:
         if u.id in cited
     ]
     return "\n".join(lines)
+
+
+def _parent_kinds(policy: RelationPolicy, child: ProposalKind) -> str:
+    """이 종류의 자식이 가질 수 있는 부모 관계마다 도착 종류입니다. 같은 종류끼리만이면 자기 종류뿐입니다."""
+    found = [
+        f"{name}→{'·'.join(sorted(t.value for t in rule.targets if rule.accepts(child, t)))}"
+        for name, rule in policy.for_source(child)
+        if MeetingRelationKind(name).is_parent()
+    ]
+    return ", ".join(found) or "없음"
 
 
 def _labels(label: dict[ProposalReference, str], references: tuple[ProposalReference, ...]) -> str:

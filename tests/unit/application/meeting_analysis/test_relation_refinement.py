@@ -113,8 +113,8 @@ def test_부모_관계만으로_덩어리를_묶고_혼자인_결정은_한_명�
     clusters, alone = plan_clusters(meeting, drafts)
     assert (
         sorted(len(c.members) for c in clusters),
-        {ref(meeting, label) for label in ("T2", "T3", "Q1")} <= set(alone),
-    ) == ([1, 2], True)
+        {ref(meeting, label) for label in ("T2", "T3")} <= set(alone),
+    ) == ([1, 1, 2], True)
 
 
 def test_덩어리_대표는_결정입니다(meeting: MeetingInput) -> None:
@@ -221,3 +221,9 @@ def test_정의에_맞지_않는_원장_관계는_이어받지_않습니다(meet
     wrong = edge(meeting, "D1", "T1", "IMPLEMENTS")
     inherited = inherit_relations({wrong: state(wrong)}, meeting, POLICY)
     assert inherited.drafts == ()
+
+
+def test_판단_보류한_부모는_부모_없음입니다(meeting: MeetingInput) -> None:
+    """부모가 확실하지 않은 명제는 접지 않고 최상위 바로 아래에 둡니다."""
+    uncertain = LinkDraft(2, 1, "IMPLEMENTS", RelationJudgment.UNCERTAIN, "약합니다.", ())
+    assert to_relations(refine_call(meeting), LinkDrafts((uncertain,), ()), POLICY) == ((), 0)

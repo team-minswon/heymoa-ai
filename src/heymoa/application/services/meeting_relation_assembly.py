@@ -37,14 +37,15 @@ def to_relations(
     """호출 하나의 초안을 관계로 되돌립니다. 규칙에 안 맞는 판정은 그것만 버리고 수를 셉니다.
 
     자식이 아닌 번호가 자식 칸에, 부모 후보가 아닌 번호가 부모 칸에 오거나, 종류·끝점이 정의에 맞지 않거나,
-    근거 번호가 입력에 없으면 버립니다. 부모가 None 인 판정은 관계가 아니라 "부모 없음" 이라 세지 않습니다.
+    근거 번호가 입력에 없으면 버립니다. 부모가 None 이거나 판단 보류인 판정은 "부모 없음" 이라 세지 않습니다.
     """
     numbered = dict(enumerate(call.proposals, start=1))
     children, parents = set(call.children), set(call.parents)
     kept: list[MeetingRelation] = []
     dropped = drafts.rejected
     for link in drafts.links:
-        if link.parent is None:
+        # 부모가 확실하지 않은 명제는 접지 않고 최상위 바로 아래에 둡니다(부모 없음).
+        if link.parent is None or link.judgment is RelationJudgment.UNCERTAIN:
             continue
         child, parent = numbered.get(link.child), numbered.get(link.parent)
         try:
