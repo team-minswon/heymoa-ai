@@ -138,3 +138,9 @@ def test_명제_지도가_있으면_열어_보고_답하라고_말한다() -> No
     body = PROMPTS["chat/scoped"]
 
     assert "proposal_open" in body and "{{proposals}}" in body
+
+
+def test_일부만_실린_결과로_없다고_하지_않게_한다() -> None:
+    """첫 페이지만 보고 「없습니다」로 답한 실패입니다(long-knowledge-refund-limit)."""
+    assert "어디까지 확인했는지" in PROMPTS["chat/scoped"]
+
