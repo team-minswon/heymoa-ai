@@ -140,6 +140,18 @@ async def test_제공자_거절은_실패_artifact로_반환합니다(
     assert message.artifact.failed is True and message.content.startswith(f"{code}:")
 
 
+async def test_목록_이어_읽기가_충돌로_끝나면_일부만_확인했다고_밝히게_합니다() -> None:
+    """첫 페이지만 보고 「없습니다」로 답한 실패입니다(conflict-list-continuation)."""
+    conflict = {"success": False, "data": None, "error": {"code": "PROJECT_KNOWLEDGE_CONFLICT"}}
+    async with httpx.AsyncClient(
+        base_url="https://server",
+        transport=httpx.MockTransport(lambda _: httpx.Response(409, json=conflict)),
+    ) as client:
+        tool = build_read(HttpProjectKnowledge(client, "test"), RENDERING)
+        text = await tool.ainvoke({"project": "P1", "after": "K1", "runtime": runtime()})
+    assert text.startswith("CONFLICT:") and "목록을 끝까지 읽지 못했습니다" in text
+
+
 async def test_상세_생략과_after를_함께_요청하면_HTTP_전에_실패합니다() -> None:
     calls: list[httpx.Request] = []
 

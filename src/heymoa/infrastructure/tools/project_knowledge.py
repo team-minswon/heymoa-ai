@@ -58,6 +58,12 @@ class UnknownReferenceError(ValueError):
 
 _READ = "project_knowledge_read"
 
+_LIST_UNFINISHED = (
+    "목록을 끝까지 읽지 못했습니다. 다시 읽어도 끝까지 못 가면, "
+    "답에서 앞부분만 확인했다고 밝히고 없다고 하지 않습니다."
+)
+"""이어 읽기가 실패하면 앞 페이지만 본 것입니다. 그것을 전체로 여겨 없다고 답하지 않게 합니다."""
+
 
 def build_read(knowledge: ProjectKnowledge, limits: RenderingLimits) -> BaseTool:
     """목록과 상세를 한 도구로 냅니다. 같은 승인 항목을 다른 깊이로 읽는 것이라, 모델은 항목 번호를
@@ -92,7 +98,9 @@ def build_read(knowledge: ProjectKnowledge, limits: RenderingLimits) -> BaseTool
                 error.code,
                 failure_where(error),
             )
-            return failed_with(failure_text(error.code))
+            unfinished = item is None and after is not None
+            text = failure_text(error.code)
+            return failed_with(f"{text} {_LIST_UNFINISHED}" if unfinished else text)
         except UnknownReferenceError as error:
             return rejected(_READ, error, UNKNOWN_REFERENCE)
         except FailureError as error:
