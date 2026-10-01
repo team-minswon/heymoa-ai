@@ -1,7 +1,7 @@
-"""배치 게이트가 관계 스위치를 따라가는가.
+"""배치 게이트가 관계 스위치와 무관한가.
 
-**정책만 보면 안 걸립니다.** 게이트 두 벌은 정책에 있고 고르는 것은 조립입니다.
-고르기가 빠지면 관계를 켠 배포가 관계를 끈 게이트(300/20)로 돌아 관계 호출 예산을 넘깁니다.
+관계 판정은 분류 cycle 밖 흐름에서 돌아 배치 크기가 관계 호출 수를 정하지 않습니다.
+조립이 스위치로 게이트를 다시 고르면 관계를 켠 배포만 배치 대기가 늘어납니다.
 """
 
 from datetime import timedelta
@@ -52,9 +52,5 @@ def _gate(*, relations: bool) -> tuple[int, timedelta]:
     return deps.token_threshold, deps.time_threshold
 
 
-def test_관계를_끈_배포는_관계_없는_게이트로_돕니다() -> None:
-    assert _gate(relations=False) == (300, timedelta(seconds=20))
-
-
-def test_관계를_켠_배포는_관계_게이트로_돕니다() -> None:
-    assert _gate(relations=True) == (150, timedelta(seconds=30))
+def test_관계_스위치와_상관없이_같은_게이트로_돕니다() -> None:
+    assert _gate(relations=True) == _gate(relations=False)

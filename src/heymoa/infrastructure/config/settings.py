@@ -180,8 +180,8 @@ class RuntimeSettings(EnvSettings):
     """실시간 lane 이 명제 사이 관계를 제안하는가입니다.
 
     켜면 도착 명제마다 판정 호출이 하나 늘고, 관계 사건이 `relation_ledger` 가 고른 원장에
-    쌓입니다. 기본 원장은 heymoa-ai DB 라 server 관계 사건 API 를 기다리지 않습니다. 게이트는
-    `gate_with_relations` 로 바뀝니다. 켬이 기본이고 문제는 관계 흐름 안에서 고칩니다.
+    쌓입니다. 기본 원장은 heymoa-ai DB 라 server 관계 사건 API 를 기다리지 않습니다. 배치
+    게이트는 바뀌지 않습니다. 켬이 기본이고 문제는 관계 흐름 안에서 고칩니다.
     관계 흐름 실패·명제 수 급변이 운영 지표에 보일 때만 끕니다.
     """
 

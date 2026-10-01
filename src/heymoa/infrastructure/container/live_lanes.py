@@ -112,7 +112,7 @@ def live_dispatch(
         judgement=policies.live.judge,
         deleted_notes=PgDeletedNotes(session_factory),
         lane=lane,
-        gate=lane.gate_with_relations if settings.runtime.live_relations_enabled else lane.gate,
+        gate=lane.gate,
         max_concurrency=lane.max_concurrency,
         context_lines=policies.live.max_context_segments,
         relations=relations,

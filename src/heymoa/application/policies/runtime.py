@@ -119,11 +119,7 @@ class LiveLanePolicy(BaseModel):
     상한은 DB 몫이 아니라 게이트웨이가 받는 동시 호출로 정합니다."""
 
     gate: BatchGatePolicy
-    """관계를 끈 배포의 게이트입니다(ADR 2026-09-29)."""
-
-    gate_with_relations: BatchGatePolicy
-    """관계를 켠 배포의 게이트입니다. 도착 명제마다 관계 호출이 하나라 배치를 작게 세웁니다.
-    **둘 중 무엇을 쓸지는 조립이 관계 스위치로 고릅니다** — 사람이 스위치와 게이트를 따로 맞추지 않게 하려는 것입니다."""
+    """배치 게이트입니다(ADR 2026-09-29). 관계 판정은 cycle 밖 흐름이라 관계 스위치와 무관합니다."""
 
     poll_interval_seconds: float = Field(gt=0)
 
