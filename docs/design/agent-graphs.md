@@ -219,6 +219,11 @@ profile당 그래프 하나이고 첫 턴에 컴파일한다. 지금은 profile 
 붙여 같은 프롬프트의 「일부만 실렸으면 더 읽는다」 규칙이 도구를 부르게 한다. 실험은
 `chat.profiles.chat.context: index` 로 덮어쓴다.
 
+`context: auto` 도 실험용 스위치다(`retrievers/auto.py`). 턴마다 절 단위로 고른다 — 범위 절은 전사 합이
+`scoped_transcript_chars`, 요약 합이 `summary_chars` 안이면 `scoped` 렌더, 넘으면 `index` 렌더이고, 승인 지식 절은
+항목 합·할 일 합이 `knowledge_index_items`·`knowledge_index_tasks` 안이고 다음 페이지가 없을 때만 `scoped` 렌더다.
+회의록마다 섞지 않는 것은 색인 안내가 절 머리 한 줄이라 프롬프트를 안 고치기 위해서다. `chat.profiles.chat.context: auto` 로 덮어쓴다.
+
 `Binding.visible()`이 **연동 안 된 provider의 handoff를 아예 안 보여준다.** 없는 것을 부르고
 실패하는 것보다 낫고, 연동은 대화 중에 안 바뀌므로 프롬프트 캐시는 대화 단위로 유지된다.
 

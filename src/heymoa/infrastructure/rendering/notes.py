@@ -26,6 +26,7 @@ __all__ = [
     "TRANSCRIPT_OMITTED",
     "NO_TRANSCRIPT",
     "SUMMARY_CLIPPED",
+    "fits_whole",
     "note",
     "index",
     "project_label",
@@ -121,6 +122,15 @@ def scoped_index(
     return f"# 이 질문의 범위\n{SCOPED_INDEX_NOTE}\n\n" + "\n\n".join([*available, *unavailable])
 
 
+def fits_whole(
+    snapshots: Sequence[NoteSnapshot], summary_chars: int, transcript_chars: int
+) -> bool:
+    """요약 합과 전사 합이 각 상한 안인가. 그러면 [scoped] 가 자르거나 빼는 것 없이 싣습니다."""
+    summaries = sum(len(_summary_text(each)) for each in snapshots)
+    transcripts = sum(len(_transcript(each)) for each in snapshots)
+    return summaries <= summary_chars and transcripts <= transcript_chars
+
+
 def _lead(snapshot: NoteSnapshot, chars: int) -> str:
     """요약의 앞 몇 줄입니다. 잘랐으면 말줄임표로 표시합니다 — 전문은 도구로 읽을 수 있습니다."""
     if snapshot.summary is None:
@@ -176,12 +186,17 @@ def _index_line(each: NoteBrief, references: ChatReferences) -> str:
 
 def _summary(snapshot: NoteSnapshot, summary_chars: int) -> str:
     if snapshot.summary is None:
+        return _summary_text(snapshot)
+    return _clip(_summary_text(snapshot), summary_chars)
+
+
+def _summary_text(snapshot: NoteSnapshot) -> str:
+    if snapshot.summary is None:
         return SUMMARY_PENDING if snapshot.status is MeetingStatus.ENDED else NO_SUMMARY
-    return _clip(
+    return (
         f"## 요약\n{snapshot.summary.overview}\n\n"
         f"## 액션아이템\n{snapshot.summary.action_items}\n\n"
-        f"## 결정사항\n{snapshot.summary.decisions}",
-        summary_chars,
+        f"## 결정사항\n{snapshot.summary.decisions}"
     )
 
 
