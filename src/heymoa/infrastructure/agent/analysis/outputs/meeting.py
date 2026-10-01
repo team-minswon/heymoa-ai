@@ -25,7 +25,7 @@ from heymoa.application.dto.meeting_analysis.result import (
 )
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.infrastructure.agent.analysis.output_items import ItemListOutput
+from heymoa.infrastructure.agent.analysis.outputs.items import ItemListOutput
 
 __all__ = ["RelationOutput", "EvaluationOutput", "LinkOutput"]
 

@@ -12,7 +12,7 @@ from heymoa.application.dto.meeting_analysis.assignment import (
     AssignmentDraft,
     AssignmentDrafts,
 )
-from heymoa.infrastructure.agent.analysis.output_items import ItemListOutput
+from heymoa.infrastructure.agent.analysis.outputs.items import ItemListOutput
 
 __all__ = ["AssigneeOutput", "AssignmentOutput"]
 
