@@ -10,12 +10,10 @@ from benchmarks.cassette.transport import Touched
 from benchmarks.experiment.manifest import (
     NOT_BILLED,
     ExperimentRecord,
-    prompt_hashes,
     served_of,
     usage_of,
 )
 from benchmarks.experiment.recording import ExperimentFolder, Row
-from benchmarks.grading.claims.templates import claim_prompt_texts
 from benchmarks.grading.execution.context import Graded, GradingOutcome
 from benchmarks.grading.grades import ClaimLog, GradeLog, GradeRecord
 from benchmarks.grading.models.judge import Grader, Subject
@@ -33,13 +31,13 @@ def record_judge_calls(
     mode: Mode,
     touched: Touched,
     claim_model: str,
-    claim_prompt_hashes: dict[str, str] | None = None,
+    claim_prompt_hashes: dict[str, str],
 ) -> None:
     record = ExperimentRecord.read(folder)
     record.judge_mode = mode.value
     record.judge_served = served_of(touched)
     record.claim_judge_model = claim_model
-    record.claim_prompt_hashes = claim_prompt_hashes or prompt_hashes(claim_prompt_texts())
+    record.claim_prompt_hashes = claim_prompt_hashes
     record.write(folder)
 
 

@@ -24,6 +24,7 @@ from benchmarks.experiment.candidate_evidence import write_candidate_grading
 from benchmarks.experiment.manifest import prompt_hashes
 from benchmarks.experiment.recording import ExperimentFolder, Row
 from benchmarks.grading.claims.judging import ClaimCounts, ClaimSeat, judge_claims
+from benchmarks.grading.claims.model_io.rendering import lane_prompt_texts
 from benchmarks.grading.claims.templates import ClaimPromptSnapshot
 from benchmarks.grading.execution.context import Graded, GradingOutcome, judge_meter, load_graded
 from benchmarks.grading.execution.receipt import build_grading_receipt
@@ -166,7 +167,7 @@ async def grade_folder(
             calls.mode,
             touched,
             settings.claim_judge_in_use.model,
-            prompt_hashes(inputs.claim_prompts.texts),
+            inputs.claim_prompt_hashes,
         )
         if binding is not None:
             receipt = build_grading_receipt(
@@ -189,6 +190,8 @@ class _GradingInputs:
     rubric: Rubric
     scale: Scale
     claim_prompts: ClaimPromptSnapshot
+    claim_prompt_hashes: dict[str, str]
+    """판정 프롬프트를 이 실행의 lane 에서 렌더되는 문장으로 센 해시입니다."""
     consumed_sha256: dict[str, str]
 
 
@@ -196,12 +199,8 @@ def _grading_inputs(graded: Graded, settings: BenchmarkSettings) -> _GradingInpu
     binding = graded.candidate_binding
     if binding is None:
         prompts = ClaimPromptSnapshot.load()
-        return _GradingInputs(
-            load_rubric(graded.rubric),
-            load_scale(),
-            prompts,
-            prompt_hashes(prompts.texts),
-        )
+        hashes = prompt_hashes(lane_prompt_texts(prompts, graded.experiment.workflow))
+        return _GradingInputs(load_rubric(graded.rubric), load_scale(), prompts, hashes, hashes)
     rubric = RUBRICS / f"{binding.rubric}.yaml"
     rubric_bytes = rubric.read_bytes() if rubric.is_file() else b""
     judge = settings.judge_in_use
@@ -230,19 +229,18 @@ def _grading_inputs(graded: Graded, settings: BenchmarkSettings) -> _GradingInpu
     if not scale_bytes or hashlib.sha256(scale_bytes).hexdigest() != binding.scale_sha256:
         raise ValueError("candidate grading scale bytes가 실행 binding과 다릅니다")
     claim_prompts = ClaimPromptSnapshot.load()
-    if prompt_hashes(claim_prompts.texts) != binding.claim_prompt_hashes:
-        raise ValueError("candidate grading claim prompt bytes가 실행 binding과 다릅니다")
+    claim_hashes = prompt_hashes(lane_prompt_texts(claim_prompts, binding.workflow))
+    if claim_hashes != binding.claim_prompt_hashes:
+        raise ValueError("candidate grading claim prompt 문장이 실행 binding과 다릅니다")
     return _GradingInputs(
         Rubric.model_validate(yaml.safe_load(rubric_bytes)),
         Scale.model_validate(yaml.safe_load(scale_bytes)),
         claim_prompts,
+        claim_hashes,
         {
             "rubric": hashlib.sha256(rubric_bytes).hexdigest(),
             "scale": hashlib.sha256(scale_bytes).hexdigest(),
-            **{
-                f"prompt:{name}": digest
-                for name, digest in prompt_hashes(claim_prompts.texts).items()
-            },
+            **{f"prompt:{name}": digest for name, digest in claim_hashes.items()},
             **{f"transcript:{name}": digest for name, digest in binding.case_content_shas.items()},
         },
     )

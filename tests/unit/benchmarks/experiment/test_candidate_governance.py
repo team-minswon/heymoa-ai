@@ -18,6 +18,7 @@ from pydantic import ValidationError
 from scripts.generate_app600_power_dataset import _case, _normalized_template
 
 import benchmarks.experiment.runner as runner_module
+import benchmarks.grading.claims.templates as templates_module
 import benchmarks.grading.run as grading_module
 from benchmarks.budget.ledger import Ledger
 from benchmarks.budget.meter import Budget
@@ -815,6 +816,40 @@ def test_prompt나_policy_override가_승인_binding과_다르면_막는다(tmp_
     assert any(
         "prompt·model·policy override binding" in problem
         for problem in _candidate_problems(changed, workspace)
+    )
+
+
+def _edit_label(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lane: str, edited: str) -> None:
+    """판정 프롬프트 폴더를 복사해 `label.md` 의 `lane` 근거 범위 문장을 바꾼 것으로 읽게 합니다."""
+    prompts = tmp_path / "prompts"
+    shutil.copytree(templates_module._PROMPTS, prompts)
+    label = prompts / "label.md"
+    text = label.read_text(encoding="utf-8")
+    line = next(line for line in text.splitlines() if line.startswith(f"- {lane}: "))
+    label.write_text(text.replace(line, f'- {lane}: "{edited}"'), encoding="utf-8")
+    monkeypatch.setattr(templates_module, "_PROMPTS", prompts)
+    monkeypatch.setattr(templates_module, "_KIND_DESCRIPTIONS", prompts / "relation-kinds.yaml")
+
+
+def test_다른_lane_의_근거_범위_문장만_고치면_claim_prompt_binding이_그대로다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    workspace = _workspace(tmp_path)
+    _approve(workspace)
+    _edit_label(tmp_path, monkeypatch, "채팅", "근거는 고친 문장입니다.")
+    assert not any(
+        "claim prompt" in problem for problem in _candidate_problems(_experiment(), workspace)
+    )
+
+
+def test_묶은_lane_의_근거_범위_문장을_고치면_claim_prompt_binding이_막는다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    workspace = _workspace(tmp_path)
+    _approve(workspace)
+    _edit_label(tmp_path, monkeypatch, "실시간 배치", "근거는 고친 문장입니다.")
+    assert any(
+        "claim prompt" in problem for problem in _candidate_problems(_experiment(), workspace)
     )
 
 

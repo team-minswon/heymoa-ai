@@ -5,8 +5,10 @@ from pathlib import Path
 from typing import Any
 
 from benchmarks.cassette.calls import ReplayedCalls
+from benchmarks.experiment.definition import Workflow
 from benchmarks.experiment.manifest import ExperimentRecord
-from benchmarks.grading.claims.templates import ClaimTask, load_prompt
+from benchmarks.grading.claims.model_io.rendering import lane_prompt_texts
+from benchmarks.grading.claims.templates import ClaimPromptSnapshot
 from benchmarks.grading.grades import ClaimLog, ClaimRecord
 from benchmarks.grading.run import grade_folder
 from tests.paths import DATASETS
@@ -134,9 +136,12 @@ async def test_정의_버전이_다른_관계는_입력_불충분으로_남긴�
     assert [each.outcome for each in _records(folder, "relation")] == ["입력 불충분"]
 
 
-async def test_manifest_에_주장_판정_프롬프트_해시를_남긴다(tmp_path: Path) -> None:
+async def test_manifest_에_주장_판정_프롬프트_해시를_그_lane_문장으로_남긴다(
+    tmp_path: Path,
+) -> None:
     folder, _ = await _grade_summary(tmp_path)
-    expected = hashlib.sha256(load_prompt(ClaimTask.LABEL).encode()).hexdigest()
+    texts = lane_prompt_texts(ClaimPromptSnapshot.load(), Workflow.MEETING_SUMMARY)
+    expected = hashlib.sha256(texts["label"].encode()).hexdigest()
     assert ExperimentRecord.read(folder).claim_prompt_hashes["label"] == expected
 
 

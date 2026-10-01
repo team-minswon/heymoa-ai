@@ -370,7 +370,7 @@ store 색인의 `content_sha` 는 변환 전 원천(AMI XML·ontology 행·회�
 | `served` | 제품 호출 응답이 밝힌 실제 모델·provider. 요청한 값은 `call_sites` |
 | `cassette_keys` | 이 실행이 녹음·재생한 카세트 키(재생 못 한 키 제외). 결과 보관이 이 카세트만 올리고 받는다 |
 | `judge_mode`·`judge_served` | 마지막 채점이 판정자를 녹음(`record`)했나 녹음에서 재생(`replay`)했나, 판정자 응답이 밝힌 실제 모델·provider |
-| `claim_judge_model`·`claim_prompt_hashes` | 마지막 채점의 주장 판정자 모델과, 과제 프롬프트 파일·무리별 관계 종류 설명(도메인 정의로 렌더한 것)의 sha256. 바뀌면 평가 버전이 다르다 |
+| `claim_judge_model`·`claim_prompt_hashes` | 마지막 채점의 주장 판정자 모델과, 과제 프롬프트·무리별 관계 종류 설명(도메인 정의로 렌더한 것)의 sha256. `label` 은 파일이 아니라 그 실행의 lane 에서 렌더되는 템플릿(다른 lane 의 근거 범위 줄을 지운 것, `lane_prompt_texts`)으로 센다 — 한 lane 의 문장을 고쳐도 다른 lane 의 동결은 안 깨진다. 바뀌면 평가 버전이 다르다 |
 
 `manifest.json`이 코드 커밋·프롬프트 해시·정책 해시·카세트 지문·데이터셋 출처·토큰·추정과 실비·
 상한·조건별 모델 설정·제품 대응을 듭니다. 이것이 없으면 기록은 숫자 묶음일 뿐이고 두 실험을 나란히
