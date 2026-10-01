@@ -26,6 +26,7 @@ __all__ = [
     "REJECTED_BY_SCHEMA",
     "DroppedObservation",
     "DroppedRelation",
+    "EvaluationRejectedError",
     "EvaluationScreening",
     "ObservationDrop",
     "RelationScreening",
@@ -217,6 +218,14 @@ class DroppedObservation:
     reason: str
 
 
+class EvaluationRejectedError(ValueError):
+    """남은 관찰로 평가 결과가 서지 않았습니다. 버린 관찰을 실어 영역이 실패해도 관측에 남게 합니다."""
+
+    def __init__(self, message: str, dropped: tuple[DroppedObservation, ...]) -> None:
+        super().__init__(message)
+        self.dropped = dropped
+
+
 @dataclass(frozen=True, slots=True)
 class EvaluationScreening:
     result: EvaluationResult
@@ -230,7 +239,7 @@ def screen_evaluation(inputs: MeetingInput, drafts: EvaluationDrafts) -> Evaluat
     사유도 없으면 `EvaluationResult` 가 올리는 오류로 영역이 실패합니다 — 빈 평가를 성공으로 세지 않습니다.
 
     Raises:
-        ValueError: 남은 관찰과 평가 불가 사유가 평가 결과의 규칙을 어길 때.
+        EvaluationRejectedError: 남은 관찰과 평가 불가 사유가 평가 결과의 규칙을 어길 때.
     """
     dropped = [
         DroppedObservation(None, ObservationDrop.SCHEMA, REJECTED_BY_SCHEMA)
@@ -252,5 +261,12 @@ def screen_evaluation(inputs: MeetingInput, drafts: EvaluationDrafts) -> Evaluat
             )
         except ValueError as error:
             dropped.append(DroppedObservation(draft.axis, ObservationDrop.CONTENT, str(error)))
-    result = EvaluationResult(tuple(kept), drafts.scope, drafts.criteria, drafts.unavailable_reason)
+    try:
+        result = EvaluationResult(
+            tuple(kept), drafts.scope, drafts.criteria, drafts.unavailable_reason
+        )
+    except ValueError as error:
+        # 걸린 규칙의 위치가 실패 로그에 남도록 원래 자리의 traceback 을 잇습니다.
+        rejected = EvaluationRejectedError(str(error), tuple(dropped))
+        raise rejected.with_traceback(error.__traceback__) from error
     return EvaluationScreening(result, tuple(dropped))

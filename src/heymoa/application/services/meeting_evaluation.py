@@ -56,15 +56,18 @@ def apply_rubric(
 
 
 def build_evaluation_report(
-    route: EvaluationRoute, result: EvaluationResult, dropped: tuple[DroppedObservation, ...]
+    route: EvaluationRoute,
+    result: EvaluationResult | None,
+    dropped: tuple[DroppedObservation, ...],
 ) -> EvaluationReport:
-    counts = Counter(item.axis for item in result.observations)
+    """`result` 가 없으면 평가 결과가 서지 않은 판입니다. 남은 관찰은 0 이고 평가 불가도 아닙니다."""
+    counts = Counter(() if result is None else (item.axis for item in result.observations))
     return EvaluationReport(
         route.prompt,
         None if route.rubric is None else route.rubric.version,
         tuple((axis, counts[axis]) for axis in EvaluationAxis),
         dropped,
-        result.unavailable_reason is not None,
+        result is not None and result.unavailable_reason is not None,
     )
 
 

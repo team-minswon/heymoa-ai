@@ -43,7 +43,11 @@ from heymoa.application.services.meeting_evaluation import (
     apply_rubric,
     build_evaluation_report,
 )
-from heymoa.application.services.meeting_references import DroppedObservation, screen_evaluation
+from heymoa.application.services.meeting_references import (
+    DroppedObservation,
+    EvaluationRejectedError,
+    screen_evaluation,
+)
 from heymoa.application.services.meeting_relation_graph import RelationGraph, build_relation_graph
 from heymoa.application.services.meeting_relations_generation import (
     RelationsDrafts,
@@ -273,7 +277,16 @@ class MeetingGeneration:
             if isinstance(raw, EvaluationResult):
                 result = raw
             elif isinstance(raw, EvaluationDrafts):
-                screening = screen_evaluation(job.inputs, raw)
+                try:
+                    screening = screen_evaluation(job.inputs, raw)
+                except EvaluationRejectedError as error:
+                    # 영역은 실패하지만 무엇을 버려 실패했는지는 관측에 남깁니다.
+                    if self._evaluation_route is not None:
+                        report = build_evaluation_report(
+                            self._evaluation_route, None, error.dropped
+                        )
+                        self._evaluation_route.report(job.run_id, report)
+                    raise
                 result, dropped = screening.result, screening.dropped
             else:
                 raise ValueError("요청 영역과 생성 결과가 다릅니다")

@@ -87,14 +87,10 @@ def _versions() -> Iterator[Tsid]:
     return iter((Tsid(500), Tsid(501)))
 
 
-async def evaluate(
-    job: MeetingAnalysisJob,
-    generator: Generator,
-    rubric: EvaluationRubric | None,
-    reports: list[EvaluationReport] | None = None,
-) -> EvaluationResult:
-    sink = [] if reports is None else reports
-    generation = MeetingGeneration(
+def generation_of(
+    generator: Generator, rubric: EvaluationRubric | None, sink: list[EvaluationReport]
+) -> MeetingGeneration:
+    return MeetingGeneration(
         Ready(),
         generator,
         result_version_factory=_versions().__next__,
@@ -104,7 +100,16 @@ async def evaluate(
             "meeting/evaluation", rubric, lambda _run_id, report: sink.append(report)
         ),
     )
-    outcome = await generation.generate_evaluation(job, None)
+
+
+async def evaluate(
+    job: MeetingAnalysisJob,
+    generator: Generator,
+    rubric: EvaluationRubric | None,
+    reports: list[EvaluationReport] | None = None,
+) -> EvaluationResult:
+    sink = [] if reports is None else reports
+    outcome = await generation_of(generator, rubric, sink).generate_evaluation(job, None)
     assert isinstance(outcome, RegionSuccess)
     return outcome.result
 
@@ -160,3 +165,16 @@ async def test_관측_값은_루브릭을_끄면_버전이_없습니다(job: Mee
     reports: list[EvaluationReport] = []
     await evaluate(job, Generator(observation(ACTION, "T1")), None, reports)
     assert reports[0].rubric is None
+
+
+async def test_관찰을_전부_버리면_영역은_실패하고_버린_축과_사유는_관측에_남습니다(
+    job: MeetingAnalysisJob, rubric: EvaluationRubric
+) -> None:
+    """버린 것이 가장 궁금한 판입니다. 평가 불가 사유도 없어 빈 평가를 성공으로 세지 않습니다."""
+    reports: list[EvaluationReport] = []
+    generation = generation_of(Generator(observation(DECISION, "D99")), rubric, reports)
+    outcome = await generation.generate_evaluation(job, None)
+    assert (
+        isinstance(outcome, RegionFailure),
+        [(item.axis, item.code) for report in reports for item in report.dropped],
+    ) == (True, [(DECISION, ObservationDrop.REFERENCE)])
