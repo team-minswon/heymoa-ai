@@ -63,11 +63,7 @@ def validate_project_summary(project: ProjectSnapshot, result: ProjectSummary) -
     for statement in result.statements:
         for source in statement.sources:
             if isinstance(source, DescriptionSource):
-                if (
-                    source.revision != project.description_revision
-                    or not (project.description or "").strip()
-                ):
-                    raise ValueError("요약의 원본 설명·revision이 입력에 없습니다")
+                resolve_description_citation(project, source.revision)
             elif isinstance(source, ApprovedSource):
                 item = approved.get(source.item)
                 if item is None or not set(source.evidence) <= set(item.evidence):
