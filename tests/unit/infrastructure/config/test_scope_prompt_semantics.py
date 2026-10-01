@@ -122,3 +122,10 @@ def test_하위_agent_task_기준을_풀어_쓴다() -> None:
 def test_하위_agent_도_도구_결과의_태그를_가른다(name: str, tag: str) -> None:
     """provider 도구 결과도 같은 경계로 감쌉니다. 하위 agent 가 태그의 뜻을 모르면 자료 속 안내를 따릅니다."""
     assert f"<{tag}>" in PROMPTS[name]
+
+
+def test_명제_지도가_있으면_열어_보고_답하라고_말한다() -> None:
+    """지도는 첫 줄만 싣습니다. 열어 보지 않고 답하면 이력과 원문을 안 본 채 단정합니다."""
+    body = PROMPTS["chat/scoped"]
+
+    assert "proposal_open" in body and "{{proposals}}" in body
