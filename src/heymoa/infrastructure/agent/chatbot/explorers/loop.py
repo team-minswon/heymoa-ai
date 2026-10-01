@@ -32,6 +32,7 @@ from heymoa.infrastructure.agent.chatbot.state import (
 from heymoa.infrastructure.agent.chatbot.tool_output import refuse_call
 from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.llm.prompts import PromptSource
+from heymoa.infrastructure.rendering.data_tags import neutralize
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 
@@ -95,8 +96,8 @@ def _build_retry_node(retry: Reply) -> Node:
         last = state[PROVIDER_MESSAGES][-1]
         calls = last.tool_calls if isinstance(last, AIMessage) else []
         report = find_report(last) or {}
-        asked = "\n".join(f"- {each}" for each in report.get("missing") or [])
-        body = f"{(await retry()).rstrip()}\n{asked}"
+        asked = "\n".join(f"- {neutralize(str(each))}" for each in report.get("missing") or [])
+        body = f"{(await retry()).rstrip()}\n<missing>\n{asked}\n</missing>"
         answers = [
             refuse_call(call, body) if call["name"] == REPORT_TOOL else refuse_call(call, NOT_RUN)
             for call in calls
