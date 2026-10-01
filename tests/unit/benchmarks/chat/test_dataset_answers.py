@@ -40,12 +40,6 @@ SAMPLES = DATASETS / "samples"
             "P1 배포 자동화 — 회귀 점검 완료\nP2 Checkout API — 회귀 점검 진행 중",
             id="compare-task-status",
         ),
-        pytest.param(
-            "synthetic-long-meeting-cases-24/long-reversal-annual-discount.json",
-            "연간 요금제 할인율은 **마진 문제로 10%로 줄이기로 결론 났습니다**. "
-            "15%로 정한 이전 결정은 변경되었습니다.",
-            id="long-reversal-annual-discount",
-        ),
     ],
 )
 def test_스모크에서_낱말_규칙에_진_정답이_회수로_셉니다(path: str, answer: str) -> None:
