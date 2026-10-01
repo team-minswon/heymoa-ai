@@ -28,5 +28,7 @@ async def test_안건_요약을_켜면_기록에_단계별_대체_사유가_실�
         "readings",
         "synthesis",
         "split_conclusions",
+        "reconciliations",
+        "changed_conclusions",
         "dropped",
     }
