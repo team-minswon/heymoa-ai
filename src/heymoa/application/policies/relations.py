@@ -23,6 +23,10 @@ class RelationRule(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
+    label: str = Field(min_length=1)
+    """사람이 읽는 이름입니다. 회의 뒤 RELATIONS 가 관계마다 이 이름을 실어 보냅니다."""
+    version: int = Field(default=1, gt=0)
+    """정의 버전입니다. 뜻을 바꾸면 올리고, 저장된 관계는 당시 버전으로 계속 읽습니다."""
     field: str
     """모델 출력 스키마의 칸 이름입니다. 소문자 식별자여야 합니다."""
     priority: int = Field(gt=0)

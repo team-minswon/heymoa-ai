@@ -8,6 +8,7 @@
 # 순서가 곧 조립기가 묻는 순서입니다. priority 는 판정 순서이고 겹침 처리와는 관계없습니다.
 relations:
   SUPPORTS:
+    label: 판단 근거
     field: supports
     priority: 6
     sources: [INSIGHT, STATUS_REPORT, ISSUE]
@@ -20,6 +21,7 @@ relations:
     not_holds: 같은 대상을 말하거나 찬성만 한 경우는 아닙니다.
 
   CHALLENGES:
+    label: 반대 근거
     field: challenges
     priority: 4
     sources: [INSIGHT, ISSUE]
@@ -32,6 +34,7 @@ relations:
     not_holds: 둘 다 성립할 수 있는 다른 관점이나 선호 차이는 아닙니다.
 
   EXPLAINS:
+    label: 원인 설명
     field: explains
     priority: 5
     sources: [INSIGHT]
@@ -44,6 +47,7 @@ relations:
     not_holds: 해결 방법, 추가 예시, 먼저 일어났다는 사실만으로는 아닙니다.
 
   ADDRESSES:
+    label: 대응
     field: addresses
     priority: 3
     sources: [DECISION, ACTION_ITEM, INSIGHT]
@@ -56,6 +60,7 @@ relations:
     not_holds: 원인만 설명하거나 같은 주제를 언급한 경우는 아닙니다. 대응이 있어도 이슈를 닫지 않습니다.
 
   IMPLEMENTS:
+    label: 결정 실행
     field: implements
     priority: 1
     sources: [ACTION_ITEM]
@@ -68,6 +73,7 @@ relations:
     not_holds: 같은 주제의 별도 작업이나 조사 작업은 아닙니다.
 
   DETAILS:
+    label: 구체화
     field: details
     priority: 8
     sources: [DECISION, ACTION_ITEM, ISSUE, STATUS_REPORT, INSIGHT]
@@ -81,6 +87,7 @@ relations:
     not_holds: 상위와 나란한 별개 항목이거나, 상위를 받치는 근거이거나, 상위를 수행하는 할 일이면 아닙니다.
 
   BELONGS_TO:
+    label: 안건 소속
     field: belongs_to
     priority: 7
     sources: [DECISION, ACTION_ITEM, ISSUE, STATUS_REPORT, INSIGHT, QUESTION]
@@ -93,6 +100,7 @@ relations:
     not_holds: 같은 제품이나 사람을 언급했을 뿐 그 안건의 논의가 아니면 아닙니다.
 
   UPDATES:
+    label: 진행 보고
     field: updates
     priority: 2
     sources: [STATUS_REPORT]

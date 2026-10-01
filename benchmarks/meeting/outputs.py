@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from benchmarks.experiment.recording import Row
+from benchmarks.meeting.vocabulary import read_kind
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, EvaluationAxis
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 
@@ -142,10 +143,15 @@ def _to_reference(value: dict[str, Any]) -> ProducedReference:
 
 
 def _to_relation(value: dict[str, Any]) -> ProducedRelation:
+    """옛 이름 기록은 지금 종류로 바꿔 읽고, 방향이 뒤집힌 종류는 끝점도 뒤집습니다."""
+    kind, flipped = read_kind(value["kind"])
+    source, target = _to_reference(value["source"]), _to_reference(value["target"])
+    if flipped:
+        source, target = target, source
     return ProducedRelation(
-        _to_reference(value["source"]),
-        _to_reference(value["target"]),
-        MeetingRelationKind(value["kind"]),
+        source,
+        target,
+        kind,
         RelationJudgment(value["judgment"]),
         tuple(value["citations"]),
         int(value["definition_version"]),

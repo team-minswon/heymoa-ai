@@ -125,9 +125,11 @@ def test_답이_실패한_턴에는_권한_밖_노트를_붙이지_않는다() -
 
 
 def test_관계_방향_뒤집기는_회의_관계의_출발과_도착을_맞바꾼다() -> None:
-    injected = _injection("관계 방향 뒤집기").inject(meeting.row([meeting.relation()]), NONE)
-    assert injected is not None and RegionOutputs.from_row(injected).relations[0].source.id == (
-        meeting.ACTION
+    row = meeting.row([meeting.relation()])
+    before = RegionOutputs.from_row(row).relations[0]
+    injected = _injection("관계 방향 뒤집기").inject(row, NONE)
+    assert injected is not None and RegionOutputs.from_row(injected).relations[0].source == (
+        before.target
     )
 
 

@@ -12,6 +12,7 @@ from enum import StrEnum
 
 from benchmarks.experiment.definition import Workflow
 from benchmarks.grading.claims.model_io.outputs import ClaimKind, Origin
+from benchmarks.meeting.vocabulary import meeting_rule
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
 from heymoa.domain.value_objects.project_relation import ProjectRelationKind
 
@@ -192,6 +193,8 @@ class RelationInput:
     def current_version(self) -> int:
         """도메인이 지금 들고 있는 이 종류의 정의 버전입니다. 판정자 종류 설명도 이 버전입니다."""
         (kind,) = (each for each in self.family.kinds() if each.value == self.kind)
+        if isinstance(kind, MeetingRelationKind):
+            return meeting_rule(kind).version
         return kind.definition.version
 
     def is_current_definition(self) -> bool:

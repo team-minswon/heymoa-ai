@@ -6,6 +6,7 @@ from functools import partial
 
 from heymoa.application.dto.meeting_analysis.agenda import AgendaSummary
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
+from heymoa.application.dto.meeting_analysis.refinement import RefinedRelations
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
     EvaluationDrafts,
@@ -13,30 +14,22 @@ from heymoa.application.dto.meeting_analysis.result import (
     MeetingRelation,
     RegionFailure,
     RegionSuccess,
-    RelationDrafts,
     RelationResult,
 )
-from heymoa.application.dto.meeting_analysis.summary import (
-    ClusterSet,
-    SummaryDrafts,
-    SummaryInput,
-    SummaryResult,
-)
+from heymoa.application.dto.meeting_analysis.summary import SummaryResult
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.meeting_analysis import (
     AgendaSummarizer,
     MeetingGenerator,
     MeetingReadiness,
     ProjectRelationTargets,
+    RelationRefiner,
 )
 from heymoa.application.policies.meeting_analysis import (
     MeetingAnalysisPolicy,
     MeetingInputTooLargeError,
-    RelationGraphPolicy,
-    SummaryLimits,
 )
 from heymoa.application.services.failure_sites import first_stack, raise_site, schema_fields
-from heymoa.application.services.meeting_clusters import build_clusters
 from heymoa.application.services.meeting_evaluation import (
     EvaluationReport,
     EvaluationRoute,
@@ -48,13 +41,11 @@ from heymoa.application.services.meeting_references import (
     EvaluationRejectedError,
     screen_evaluation,
 )
-from heymoa.application.services.meeting_relation_graph import RelationGraph, build_relation_graph
 from heymoa.application.services.meeting_relations_generation import (
     RelationsDrafts,
     generate_relations_drafts,
     screen_relations_drafts,
 )
-from heymoa.application.services.meeting_summary_screening import screen_summary
 
 __all__ = ["AgendaRoute", "MeetingGeneration", "Outcome", "close_summary", "require_relations"]
 
@@ -89,28 +80,28 @@ class MeetingGeneration:
         *,
         result_version_factory: Callable[[], Tsid],
         projects: ProjectRelationTargets,
-        graph: RelationGraphPolicy | None = None,
-        summary_limits: SummaryLimits | None = None,
+        refiner: RelationRefiner,
         assignment_window: int,
+        agendas: AgendaRoute,
         run_timeout_seconds: float | None = None,
-        agendas: AgendaRoute | None = None,
         evaluation: EvaluationRoute | None = None,
+        report_refinement: Callable[[Tsid, RefinedRelations], None] = lambda _run, _refined: None,
     ) -> None:
         self._readiness = readiness
         self._result_version_factory = result_version_factory
         self._generator = generator
         self._projects = projects
         """프로젝트 대비가 견줄 프로젝트 항목을 모읍니다."""
-        self._graph = graph
-        """관계 차수 상한입니다. 없으면 검증·정렬만 하고 상한은 두지 않습니다."""
-        self._summary_limits = summary_limits
-        """묶음을 주제로 나눌 수 있는 크기와 요약 복구입니다. 없으면 나누지도 복구하지도 않습니다."""
+        self._refiner = refiner
+        """실시간 초안을 이어받아 회의 뒤 관계를 다듬습니다."""
         self._assignment_window = assignment_window
         """할 일 인용 발화 앞뒤로 함께 싣는 발화 수입니다."""
         self._run_timeout = run_timeout_seconds
         """한 판 전체 기한입니다. 없으면 영역별 기한만 둡니다."""
         self._agendas = agendas
-        """SUMMARY 를 안건 경로로 만듭니다. 없으면 관계 클러스터 위의 현행 요약입니다."""
+        """SUMMARY 를 안건 경계·안건별 해석으로 만듭니다."""
+        self._report_refinement = report_refinement
+        """관계 다듬기의 수를 관측에 넘깁니다."""
         self._evaluation_route = evaluation
         """평가의 고정 루브릭과 관측입니다. 없으면 모델이 쓴 기준 그대로이고 관측하지 않습니다."""
 
@@ -122,8 +113,10 @@ class MeetingGeneration:
         policy: MeetingAnalysisPolicy,
         *,
         projects: ProjectRelationTargets,
-        agendas: AgendaRoute | None = None,
+        refiner: RelationRefiner,
+        agendas: AgendaRoute,
         report_evaluation: Callable[[Tsid, EvaluationReport], None] = lambda _run, _report: None,
+        report_refinement: Callable[[Tsid, RefinedRelations], None] = lambda _run, _refined: None,
     ) -> "MeetingGeneration":
         """회의 분석 정책으로 영역 생성을 세웁니다. 제품 조립과 벤치마크가 같은 정책 값을 같은 자리에 꽂습니다."""
         evaluation = policy.evaluation
@@ -132,8 +125,7 @@ class MeetingGeneration:
             generator,
             result_version_factory=new_tsid,
             projects=projects,
-            graph=policy.graph,
-            summary_limits=policy.summary_limits,
+            refiner=refiner,
             assignment_window=policy.assignment_window,
             run_timeout_seconds=policy.run_timeout_seconds,
             agendas=agendas,
@@ -142,6 +134,7 @@ class MeetingGeneration:
                 evaluation.rubric if evaluation.fixed_rubric else None,
                 report_evaluation,
             ),
+            report_refinement=report_refinement,
         )
 
     async def find_failure(self, job: MeetingAnalysisJob) -> RegionFailure | None:
@@ -169,7 +162,7 @@ class MeetingGeneration:
     @property
     def summary_follows_relations(self) -> bool:
         """SUMMARY 가 같은 run 의 RELATIONS 결과 위에 서는가. 아니면 셋이 함께 시작합니다."""
-        return self._agendas is None or self._agendas.with_relations
+        return self._agendas.with_relations
 
     def find_deadline(self) -> float | None:
         """지금부터 한 판 기한이 끝나는 이벤트 루프 시각입니다. 기한이 없으면 None 입니다."""
@@ -179,10 +172,9 @@ class MeetingGeneration:
 
     async def generate_relations(
         self, job: MeetingAnalysisJob, deadline: float | None
-    ) -> tuple[Outcome[RelationResult], RelationGraph | None]:
-        """관계를 만들고 SUMMARY 가 설 그래프를 함께 돌려줍니다. 실패하면 그래프는 None 입니다."""
-        within = await self._before(job, AnalysisRegion.RELATIONS, deadline, self._relations)
-        return (within, None) if isinstance(within, RegionFailure) else within
+    ) -> Outcome[RelationResult]:
+        """원장 초안을 다듬어 관계를 만듭니다."""
+        return await self._before(job, AnalysisRegion.RELATIONS, deadline, self._generate_relations)
 
     async def generate_evaluation(
         self, job: MeetingAnalysisJob, deadline: float | None
@@ -191,15 +183,11 @@ class MeetingGeneration:
         return await self._before(job, AnalysisRegion.EVALUATION, deadline, self._evaluation)
 
     async def generate_summary_on(
-        self, job: MeetingAnalysisJob, graph: RelationGraph, deadline: float | None
+        self, job: MeetingAnalysisJob, relations: RelationResult, deadline: float | None
     ) -> Outcome[SummaryResult]:
-        """관계 결과 위에 SUMMARY 를 만듭니다. 안건 경로면 관계를 안건 해석에 넘깁니다."""
-        work: Callable[[MeetingAnalysisJob], Awaitable[Outcome[SummaryResult]]] = (
-            partial(self._summary, graph=graph)
-            if self._agendas is None
-            else partial(
-                self._agenda_summary, route=self._agendas, relations=graph.result.relations
-            )
+        """관계 결과 위에 SUMMARY 를 만듭니다. 관계를 안건 해석에 넘깁니다."""
+        work: Callable[[MeetingAnalysisJob], Awaitable[Outcome[SummaryResult]]] = partial(
+            self._agenda_summary, route=self._agendas, relations=relations.relations
         )
         return await self._before(job, AnalysisRegion.SUMMARY, deadline, work)
 
@@ -208,7 +196,7 @@ class MeetingGeneration:
     ) -> Outcome[SummaryResult]:
         """관계를 읽지 않는 안건 경로의 SUMMARY 입니다. 관계와 함께 시작합니다."""
         route = self._agendas
-        if route is None or route.with_relations:
+        if route.with_relations:
             raise ValueError("이 요약 경로는 관계 결과가 필요합니다")
         work = partial(self._agenda_summary, route=route, relations=())
         return await self._before(job, AnalysisRegion.SUMMARY, deadline, work)
@@ -234,49 +222,35 @@ class MeetingGeneration:
             )
             return _RUN_TIMEOUT
 
-    async def _relations(
-        self, job: MeetingAnalysisJob
-    ) -> tuple[Outcome[RelationResult], RelationGraph | None]:
-        """기본 관계는 필수이고 담당·기한과 프로젝트 대비 실패는 선택 결과로 격리합니다."""
+    async def _generate_relations(self, job: MeetingAnalysisJob) -> Outcome[RelationResult]:
+        """관계 다듬기는 필수이고 담당·기한과 프로젝트 대비 실패는 선택 결과로 격리합니다."""
 
         async def generate() -> RelationsDrafts | RelationResult:
             if _is_empty(job):
                 return RelationResult((), ())
             return await generate_relations_drafts(
-                self._generator, self._projects, job, self._assignment_window
+                self._generator, self._refiner, self._projects, job, self._assignment_window
             )
 
-        def validate(raw: RelationsDrafts | RelationResult) -> RelationGraph:
-            result = raw if isinstance(raw, RelationResult) else screen_relations_drafts(job, raw)
-            graph = build_relation_graph(job.inputs, result, self._graph)
-            if graph.dropped or graph.round_trips or graph.orphan_agendas:
-                logger.info(
-                    "회의 관계 그래프: run_id=%s dropped=%d round_trips=%d orphan_agendas=%d",
-                    job.run_id,
-                    len(graph.dropped),
-                    len(graph.round_trips),
-                    len(graph.orphan_agendas),
-                )
-            return graph
+        def validate(raw: RelationsDrafts | RelationResult) -> RelationResult:
+            if isinstance(raw, RelationResult):
+                return raw
+            self._report_refinement(job.run_id, raw.relations)
+            return screen_relations_drafts(job, raw)
 
-        outcome = await self._attempt(job, AnalysisRegion.RELATIONS, lambda _: generate(), validate)
-        if isinstance(outcome, RegionFailure):
-            return outcome, None
-        return RegionSuccess(outcome.version, outcome.result.result), outcome.result
+        return await self._attempt(job, AnalysisRegion.RELATIONS, lambda _: generate(), validate)
 
     async def _evaluation(self, job: MeetingAnalysisJob) -> Outcome[EvaluationResult]:
-        async def generate() -> RelationDrafts | EvaluationDrafts | EvaluationResult:
+        async def generate() -> EvaluationDrafts | EvaluationResult:
             if _is_empty(job):
                 return _empty_evaluation()
-            return await self._generator.generate_region(
-                job.inputs, AnalysisRegion.EVALUATION, job.run_id
-            )
+            return await self._generator.generate_evaluation(job.inputs, job.run_id)
 
-        def validate(raw: RelationDrafts | EvaluationDrafts | EvaluationResult) -> EvaluationResult:
+        def validate(raw: EvaluationDrafts | EvaluationResult) -> EvaluationResult:
             dropped: tuple[DroppedObservation, ...] = ()
             if isinstance(raw, EvaluationResult):
                 result = raw
-            elif isinstance(raw, EvaluationDrafts):
+            else:
                 try:
                     screening = screen_evaluation(job.inputs, raw)
                 except EvaluationRejectedError as error:
@@ -288,8 +262,6 @@ class MeetingGeneration:
                         self._evaluation_route.report(job.run_id, report)
                     raise
                 result, dropped = screening.result, screening.dropped
-            else:
-                raise ValueError("요청 영역과 생성 결과가 다릅니다")
             route = self._evaluation_route
             if route is None:
                 return result
@@ -299,38 +271,6 @@ class MeetingGeneration:
             return result
 
         return await self._attempt(job, AnalysisRegion.EVALUATION, lambda _: generate(), validate)
-
-    async def _summary(
-        self, job: MeetingAnalysisJob, graph: RelationGraph
-    ) -> Outcome[SummaryResult]:
-        clustering = build_clusters(job.inputs, graph)
-        inputs = SummaryInput(job.inputs, graph.result, clustering, self._splittable(clustering))
-        limits = self._summary_limits
-        merge = limits is not None and limits.merge_rejected_splits
-
-        async def generate(correction: str | None) -> SummaryDrafts | None:
-            # 클러스터가 없으면(정상 빈 회의) 말할 것이 없어 모델을 부르지 않습니다.
-            if not clustering.clusters:
-                return None
-            return await self._generator.generate_summary(inputs, job.run_id, correction)
-
-        def validate(drafts: SummaryDrafts | None) -> SummaryResult:
-            if drafts is None:
-                return SummaryResult(ClusterSet(()), None, (), ())
-            screening = screen_summary(inputs, drafts)
-            for cluster, error in screening.merged.items():
-                if not merge:
-                    raise error
-                logger.info(
-                    "회의 요약 나눈 단락 합침: run_id=%s cluster=%d rule=%s",
-                    job.run_id,
-                    cluster,
-                    raise_site(error),
-                )
-            return screening.result
-
-        regenerations = 0 if limits is None else limits.max_regenerations
-        return await self._attempt(job, AnalysisRegion.SUMMARY, generate, validate, regenerations)
 
     async def _agenda_summary(
         self, job: MeetingAnalysisJob, route: AgendaRoute, relations: Sequence[MeetingRelation]
@@ -345,15 +285,6 @@ class MeetingGeneration:
             return summary.result
 
         return await self._attempt(job, AnalysisRegion.SUMMARY, generate, validate)
-
-    def _splittable(self, clustering: ClusterSet) -> frozenset[int]:
-        if self._summary_limits is None:
-            return frozenset()
-        return frozenset(
-            cluster.ordinal
-            for cluster in clustering.clusters
-            if len(cluster.members) > self._summary_limits.max_cluster_members
-        )
 
     async def _attempt[R, T](
         self,

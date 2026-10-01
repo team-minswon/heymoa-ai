@@ -276,7 +276,7 @@ async def test_종류가_틀림에_확인된_종류가_없으면_판정_실패�
 
 
 async def test_확인된_종류가_제출한_종류와_같으면_판정_실패다() -> None:
-    gateway = _relation(label="종류가 틀림", judgment_fit=None, confirmed_kind="EXECUTES")
+    gateway = _relation(label="종류가 틀림", judgment_fit=None, confirmed_kind="IMPLEMENTS")
     verdict = await judge_relation(judge_model(gateway), relation())
     assert verdict.outcome is Outcome.JUDGE_FAILED
 
@@ -288,13 +288,13 @@ async def test_확인된_종류가_렌더한_종류_밖이면_판정_실패다()
 
 
 async def test_종류가_틀림에_다른_종류가_있으면_판정함이다() -> None:
-    gateway = _relation(label="종류가 틀림", judgment_fit=None, confirmed_kind="RESPONDS_TO")
+    gateway = _relation(label="종류가 틀림", judgment_fit=None, confirmed_kind="ADDRESSES")
     verdict = await judge_relation(judge_model(gateway), relation())
     assert verdict.outcome is Outcome.JUDGED
 
 
 async def test_타당함이_아닌데_확인된_종류가_있으면_판정_실패다() -> None:
-    gateway = _relation(confirmed_kind="RESPONDS_TO")
+    gateway = _relation(confirmed_kind="ADDRESSES")
     verdict = await judge_relation(judge_model(gateway), relation())
     assert verdict.outcome is Outcome.JUDGE_FAILED
 

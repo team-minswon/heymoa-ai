@@ -177,10 +177,12 @@ def _relation(source: int, target: int) -> MeetingRelation:
     return MeetingRelation(
         ref(source),
         ref(target),
-        MeetingRelationKind.EXECUTES,
+        MeetingRelationKind.IMPLEMENTS,
         RelationJudgment.PROPOSED,
         "이유입니다.",
         (Tsid(1000 + source),),
+        "결정 실행",
+        1,
     )
 
 
@@ -190,7 +192,7 @@ def test_관계는_두_끝이_한_안건_안에_있을_때만_싣는다() -> Non
     clusters = build_agendas(flat(6), drafts, POLICY, relations).clustering.clusters
 
     assert [c.relations for c in clusters] == [
-        (RelationKey(ref(1), ref(2), MeetingRelationKind.EXECUTES),),
+        (RelationKey(ref(1), ref(2), MeetingRelationKind.IMPLEMENTS),),
         (),
     ]
 

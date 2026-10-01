@@ -1,32 +1,23 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
-from heymoa.application.dto.meeting_analysis.input import MeetingInput, ProposalReference
+from heymoa.application.dto.meeting_analysis.input import ProposalReference
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
 from heymoa.domain.value_objects.meeting_summary import CONCLUSION_KINDS
 from heymoa.domain.value_objects.proposal import ProposalKind
-
-if TYPE_CHECKING:
-    from heymoa.application.dto.meeting_analysis.result import RelationResult
 
 __all__ = [
     "ActionSlot",
     "ClusterMember",
     "ClusterSentence",
-    "ClusterSentenceDraft",
     "ClusterSet",
     "ClusterSignals",
     "DecisionSlot",
     "IssueSlot",
     "MeetingCluster",
-    "ParagraphDraft",
     "ParagraphSlots",
     "RelationKey",
-    "SentenceDraft",
-    "SummaryDrafts",
-    "SummaryInput",
     "SummaryParagraph",
     "SummaryResult",
     "SummarySentence",
@@ -248,46 +239,3 @@ class SummaryResult:
             raise ValueError("헤드라인·리드가 없는 클러스터를 가리킵니다")
         for paragraph, cluster in zip(self.paragraphs, clusters, strict=True):
             paragraph.require_within(cluster)
-
-
-@dataclass(frozen=True, slots=True)
-class SummaryInput:
-    """요약 생성에 들어가는 것 전부입니다. 관계는 클러스터가 참조하는 이유·판단을 갖고 있습니다."""
-
-    meeting: MeetingInput
-    relations: RelationResult
-    clustering: ClusterSet
-    splittable: frozenset[int] = frozenset()
-    """주제로 나눠도 되는 묶음의 순번입니다. 상한(정책)을 넘는 묶음이며, 나눌지는 모델이 정합니다."""
-
-
-# 모델이 낸 것을 라벨·번호 그대로 옮긴 초안입니다. 해석과 검증은 application 이 합니다.
-@dataclass(frozen=True, slots=True)
-class ClusterSentenceDraft:
-    text: str
-    clusters: tuple[int, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class SentenceDraft:
-    text: str
-    proposals: tuple[str, ...]
-    relations: tuple[int, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class ParagraphDraft:
-    """묶음 하나의 단락입니다. 나눠도 되는 묶음에 단락이 둘 이상 오면 주제로 나눈 것입니다."""
-
-    cluster: int
-    """모델이 본(나누기 전) 묶음의 순번입니다."""
-    topic: str
-    """모델이 단락마다 씁니다. 안 나눈 묶음에 뿌리 안건이 있으면 코드가 안건 본문으로 바꿉니다."""
-    sentences: tuple[SentenceDraft, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class SummaryDrafts:
-    headline: ClusterSentenceDraft
-    lead: tuple[ClusterSentenceDraft, ...]
-    paragraphs: tuple[ParagraphDraft, ...]

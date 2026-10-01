@@ -51,6 +51,7 @@ __all__ = [
     "build_judge_client",
     "live_dispatch",
     "live_index",
+    "relation_ledger",
 ]
 
 
@@ -81,7 +82,7 @@ def live_dispatch(
         embeddings,
         policies.indexing.revival_batches,
     )
-    ledger = _relation_ledger(settings.runtime, server, session_factory)
+    ledger = relation_ledger(settings.runtime, server, session_factory)
     stage = _relations(settings, policies, ledger, progress, index, models, judge)
     relations = (
         None
@@ -184,7 +185,7 @@ def _judge(policies: Policies, client: httpx.AsyncClient | None) -> PropositionJ
     )
 
 
-def _relation_ledger(
+def relation_ledger(
     runtime: RuntimeSettings,
     server: httpx.AsyncClient,
     session_factory: async_sessionmaker[AsyncSession],

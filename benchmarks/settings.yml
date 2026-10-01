@@ -32,7 +32,6 @@ live:
   feed_proposals: true # 앞 배치까지 쌓은 명제(근사 원장)를 다음 스냅숏에 싣습니다. 끄면 배치마다 명제 없이 분류해 병합 전 기록과 같은 조건입니다
 
 meeting:
-  agenda_summary: true # 요약을 안건 경계·안건별 해석으로 만듭니다. 제품 스위치와 같이 기본은 켬이고, 현행 경로를 잴 때 끕니다
   summary_relations: false # 안건 해석이 같은 run 의 관계를 읽습니다. 끄면 요약이 관계를 기다리지 않습니다
 
 grading:

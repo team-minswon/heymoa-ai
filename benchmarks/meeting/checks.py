@@ -11,6 +11,7 @@ from enum import StrEnum
 from benchmarks.experiment.recording import Row
 from benchmarks.grading.rule_checks import RuleCheck, Verdict
 from benchmarks.meeting.outputs import ProducedReference, ProducedRelation, RegionOutputs
+from benchmarks.meeting.vocabulary import meeting_rule
 from heymoa.application.dto.meeting_analysis.input import MeetingInput, MeetingProposal
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.domain.value_objects.meeting_relation import RelationJudgment
@@ -106,8 +107,10 @@ def _kind_check(
         return RuleCheck(
             MeetingRule.KIND_ACCEPTS, unit, Verdict.NOT_APPLIED, "끝점이 입력에 없습니다"
         )
-    kind, current = relation.kind, relation.kind.definition.version
-    if not kind.accepts(source.kind, target.kind):
+    kind = relation.kind
+    rule = meeting_rule(kind)
+    current = rule.version
+    if not rule.accepts(source.kind, target.kind):
         violation = f"{kind} 는 {source.kind} → {target.kind} 를 받지 않습니다"
     elif relation.definition_version != current:
         violation = f"정의 버전 {relation.definition_version} 이 지금 정의 {current} 와 다릅니다"

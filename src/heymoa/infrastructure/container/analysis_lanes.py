@@ -11,6 +11,7 @@ from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequest
 from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.interfaces.meeting_analysis import ProjectRelationTargets
+from heymoa.application.interfaces.proposal_index import ShortlistIndex
 from heymoa.application.interfaces.transcript_search import TranscriptIndex
 from heymoa.application.policies.runtime import DatabasePolicy
 from heymoa.application.services.knowledge_graph import GraphRetriever
@@ -31,9 +32,14 @@ from heymoa.infrastructure.agent.analysis.agenda_graph import LangGraphAgendaSum
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
 from heymoa.infrastructure.agent.analysis.project import LangChainProjectGenerator
+from heymoa.infrastructure.agent.analysis.relation_refinement_graph import (
+    LangGraphRelationRefiner,
+    RelatedRanking,
+)
 from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.container.adapters import build_sqs_client
 from heymoa.infrastructure.container.config import Settings
+from heymoa.infrastructure.container.live_lanes import relation_ledger
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.llm.prompts import (
     PromptSource,
@@ -136,7 +142,9 @@ def build_meeting_analysis(
     running: SingleFlight,
     index: TranscriptIndex,
     projects: ProjectRelationTargets,
+    proposals: ShortlistIndex,
 ) -> MeetingExecution:
+    """`proposals` 는 실시간 lane 의 명제 색인입니다. 관계 다듬기가 혼자인 명제의 후보를 세우는 데 씁니다."""
     sessions = create_session_factory(engine)
     # 모델 호출과 안건 요약 그래프는 회의 그래프 trace 아래로 이어지므로 회의 그래프만 콜백을 받습니다.
     observer = MeetingAnalysisObserver()
@@ -145,16 +153,13 @@ def build_meeting_analysis(
         models,
         prompts,
         observer=observer,
+        relations=policies.relations,
         decision=policies.live.judge.criteria.get(ProposalKind.DECISION),
     )
-    agendas = (
-        AgendaRoute(
-            LangGraphAgendaSummarizer(generator, policies.meeting_analysis.agenda_summary),
-            runtime.meeting_summary_relations_enabled,
-            observer.report_agenda_summary,
-        )
-        if runtime.meeting_agenda_summary_enabled
-        else None
+    agendas = AgendaRoute(
+        LangGraphAgendaSummarizer(generator, policies.meeting_analysis.agenda_summary),
+        runtime.meeting_summary_relations_enabled,
+        observer.report_agenda_summary,
     )
     return MeetingExecution(
         PgMeetingRuns(sessions),
@@ -167,8 +172,16 @@ def build_meeting_analysis(
                 generator,
                 policies.meeting_analysis,
                 projects=projects,
+                refiner=LangGraphRelationRefiner(
+                    generator,
+                    policies.relations,
+                    policies.meeting_analysis.relation_refinement,
+                    relation_ledger(runtime, server, sessions),
+                    RelatedRanking(proposals, policies.live.retrieval),
+                ),
                 agendas=agendas,
                 report_evaluation=observer.report_evaluation,
+                report_refinement=observer.report_relation_refinement,
             ),
             tracing,
             observer,

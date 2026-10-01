@@ -1,5 +1,5 @@
 from dataclasses import replace
-from typing import Any
+from typing import Any, cast
 
 import httpx
 
@@ -55,6 +55,7 @@ async def test_실제_조립은_빈_회의를_보관하고_동일_결과를_재�
             build_analysis_running(policies.database).meeting,
             Search(),  # type: ignore[arg-type]
             UnreachableProjects(),
+            cast(Any, None),
         )
         assert (await service.accept(request)).status is MeetingRunStatus.ACCEPTED
         terminal = await service.execute(request)

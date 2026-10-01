@@ -11,21 +11,18 @@ from tests.paths import ROOT
 
 from benchmarks.meeting.cases import read_meeting_input
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
-from heymoa.application.dto.meeting_analysis.result import (
-    AnalysisRegion,
-    EvaluationAxis,
-    EvaluationDrafts,
-    RelationDrafts,
-)
+from heymoa.application.dto.meeting_analysis.refinement import LinkInput, LinkPurpose
+from heymoa.application.dto.meeting_analysis.result import EvaluationAxis, EvaluationDrafts
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import (
     MeetingAnalysisPolicy,
     MeetingInputTooLargeError,
 )
-from heymoa.application.services.meeting_references import resolve_label, screen_relations
+from heymoa.application.services.meeting_references import resolve_label
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
-from heymoa.infrastructure.agent.analysis.outputs.meeting import EvaluationOutput, RelationOutput
+from heymoa.infrastructure.agent.analysis.outputs.meeting import EvaluationOutput
+from heymoa.infrastructure.agent.analysis.relation_links import link_output
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.template import assemble
@@ -88,6 +85,7 @@ def build(model: Model, **updates: Any) -> LangChainMeetingGenerator:
         policies.meeting_analysis.model_copy(update=updates),
         registry,
         StaticPrompts(policies.prompt_fallbacks),
+        relations=policies.relations,
         decision=policies.live.judge.criteria[ProposalKind.DECISION],
     )
 
@@ -98,141 +96,112 @@ def rubric_on() -> MeetingAnalysisPolicy:
     return policy.model_copy(update={"evaluation": evaluation})
 
 
-EMPTY_GROUPS: dict[str, list[Any]] = {
-    "executes": [],
-    "background": [],
-    "resolves": [],
-    "explains": [],
-    "responds_to": [],
-    "belongs_to": [],
-    "reports_progress": [],
-    "supports_decision": [],
+EVALUATION = {
+    "observations": [],
+    "scope": "회의",
+    "criteria": "기준",
+    "unavailable_reason": "근거 부족",
 }
 
 
-def relations(**groups: list[dict[str, Any]]) -> dict[str, Any]:
-    """종류별 목록 출력입니다. 안 준 종류는 빈 목록입니다."""
-    return {"contexts": [], **EMPTY_GROUPS, **groups}
+def links_call(meeting: MeetingInput) -> LinkInput:
+    proposals = meeting.current_items[:3]
+    references = tuple(p.reference for p in proposals)
+    return LinkInput(meeting, LinkPurpose.REFINE, proposals, references, references)
 
 
-def link(**fields: Any) -> dict[str, Any]:
-    """결정 D1 → 할 일 T1 의 executes 항목입니다."""
-    return {
-        "decision": "D1",
-        "action_item": "T1",
-        "judgment": "PROPOSED",
-        "reason": "결정의 실행 항목입니다.",
-        "citations": [1],
-        **fields,
-    }
-
-
-async def test_정상_빈_관계와_구조화_출력_설정을_유지합니다(meeting: MeetingInput) -> None:
-    model = Model(relations())
-    result = await build(model).generate_region(meeting, AnalysisRegion.RELATIONS, Tsid(401))
-    assert (result, model.options) == (
-        RelationDrafts((), ()),
+async def test_평가_불가는_오류와_구분하고_구조화_출력_설정을_유지합니다(
+    meeting: MeetingInput,
+) -> None:
+    model = Model(EVALUATION)
+    result = await build(model).generate_evaluation(meeting, Tsid(401))
+    assert (result.unavailable_reason, model.options) == (
+        "근거 부족",
         {"method": "json_schema", "include_raw": True},
     )
 
 
-@pytest.mark.parametrize("change", ["missing", "wrong_number"])
-async def test_스키마로_읽히지_않는_출력은_정상_관계_없음으로_바뀌지_않습니다(
-    meeting: MeetingInput, change: str
-) -> None:
-    """표 밖 번호·근거 없음은 초안까지는 옵니다(선별이 관계 단위로 버립니다). 여기서는 스키마
-    위반만 봅니다 — 종류별 목록 누락과 라벨 자리의 맨 번호."""
-    item = link()
-    if change == "wrong_number":
-        item["decision"] = 1
-    output = relations(executes=[item])
-    if change == "missing":
-        del output["executes"]
+async def test_스키마로_읽히지_않는_출력은_오류입니다(meeting: MeetingInput) -> None:
     with pytest.raises(ValueError):
-        await build(Model(output)).generate_region(meeting, AnalysisRegion.RELATIONS, Tsid(401))
+        await build(Model({"scope": "회의"})).generate_evaluation(meeting, Tsid(401))
 
 
 async def test_입력_예산_초과는_전체를_자르거나_모델을_부르지_않습니다(
     meeting: MeetingInput,
 ) -> None:
-    model = Model(relations())
+    model = Model(EVALUATION)
     with pytest.raises(MeetingInputTooLargeError):
-        await build(model, max_input_characters=1).generate_region(
-            meeting, AnalysisRegion.RELATIONS, Tsid(401)
-        )
+        await build(model, max_input_characters=1).generate_evaluation(meeting, Tsid(401))
     assert model.messages == []
 
 
-async def test_모델_대기는_영역_시간_한도에서_끝납니다(meeting: MeetingInput) -> None:
-    spec = load_policies().meeting_analysis.relations.model_copy(update={"timeout_seconds": 0.01})
+async def test_모델_대기는_호출_시간_한도에서_끝납니다(meeting: MeetingInput) -> None:
+    spec = load_policies().meeting_analysis.evaluation.model_copy(update={"timeout_seconds": 0.01})
     with pytest.raises(TimeoutError):
-        await build(Model({}, pause=True), relations=spec).generate_region(
-            meeting, AnalysisRegion.RELATIONS, Tsid(401)
-        )
+        await build(Model({}, pause=True), evaluation=spec).generate_evaluation(meeting, Tsid(401))
 
 
-async def test_일시적인_모델_실패는_YAML_예산_안에서_복구합니다(
-    meeting: MeetingInput,
-) -> None:
-    model = Model(relations(), failures=[TimeoutError(), TimeoutError()])
-    retry = load_policies().meeting_analysis.retry.model_copy(
+def _retry() -> Any:
+    return load_policies().meeting_analysis.retry.model_copy(
         update={"initial_backoff_seconds": 0, "max_backoff_seconds": 0}
     )
 
-    result = await build(model, retry=retry).generate_region(
-        meeting, AnalysisRegion.RELATIONS, Tsid(401)
-    )
 
-    assert result == RelationDrafts((), ())
-    assert model.invocations == retry.max_attempts
+async def test_일시적인_모델_실패는_YAML_예산_안에서_복구합니다(meeting: MeetingInput) -> None:
+    model = Model(EVALUATION, failures=[TimeoutError(), TimeoutError()])
+    result = await build(model, retry=_retry()).generate_evaluation(meeting, Tsid(401))
+    assert (isinstance(result, EvaluationDrafts), model.invocations) == (
+        True,
+        _retry().max_attempts,
+    )
 
 
 async def test_알_수_없는_모델_실패는_재시도하지_않습니다(meeting: MeetingInput) -> None:
-    model = Model(relations(), failures=[RuntimeError("회의 원문")])
-
+    model = Model(EVALUATION, failures=[RuntimeError("회의 원문")])
     with pytest.raises(RuntimeError):
-        await build(model).generate_region(meeting, AnalysisRegion.RELATIONS, Tsid(401))
-
+        await build(model).generate_evaluation(meeting, Tsid(401))
     assert model.invocations == 1
 
 
 async def test_일시적인_모델_실패가_소진되면_마지막_오류를_돌려줍니다(
     meeting: MeetingInput,
 ) -> None:
-    model = Model(relations(), failures=[TimeoutError(), TimeoutError(), TimeoutError()])
-    retry = load_policies().meeting_analysis.retry.model_copy(
-        update={"initial_backoff_seconds": 0, "max_backoff_seconds": 0}
-    )
-
+    model = Model(EVALUATION, failures=[TimeoutError(), TimeoutError(), TimeoutError()])
     with pytest.raises(TimeoutError):
-        await build(model, retry=retry).generate_region(
-            meeting, AnalysisRegion.RELATIONS, Tsid(401)
-        )
-
-    assert model.invocations == retry.max_attempts
+        await build(model, retry=_retry()).generate_evaluation(meeting, Tsid(401))
+    assert model.invocations == _retry().max_attempts
 
 
 async def test_구조화_출력_실패는_재시도하지_않습니다(meeting: MeetingInput) -> None:
     model = Model({})
-
     with pytest.raises(ValueError):
-        await build(model).generate_region(meeting, AnalysisRegion.RELATIONS, Tsid(401))
-
+        await build(model).generate_evaluation(meeting, Tsid(401))
     assert model.invocations == 1
 
 
-async def test_평가_불가는_오류와_구분합니다(meeting: MeetingInput) -> None:
-    result = await build(
-        Model(
+async def test_관계_다듬기는_자식마다_부모를_번호_그대로_옮깁니다(meeting: MeetingInput) -> None:
+    output = {
+        "parents": [
             {
-                "observations": [],
-                "scope": "현재 회의",
-                "criteria": "원본 근거",
-                "unavailable_reason": "근거 부족",
+                "child": "P2",
+                "parent": "P1",
+                "kind": "IMPLEMENTS",
+                "judgment": "PROPOSED",
+                "reason": "결정의 실행입니다.",
+                "citations": [1],
             }
-        )
-    ).generate_region(meeting, AnalysisRegion.EVALUATION, Tsid(401))
-    assert isinstance(result, EvaluationDrafts) and result.unavailable_reason == "근거 부족"
+        ],
+        "challenges": [],
+    }
+    drafts = await build(Model(output)).link_relations(links_call(meeting), Tsid(401))
+    assert [(d.child, d.parent, d.kind) for d in drafts.links] == [(2, 1, "IMPLEMENTS")]
+
+
+async def test_관계_다듬기_입력은_관계_종류의_정의를_싣습니다(meeting: MeetingInput) -> None:
+    model = Model({"parents": [], "challenges": []})
+    await build(model).link_relations(links_call(meeting), Tsid(401))
+    definition = load_policies().relations.rule("IMPLEMENTS").definition
+    assert any(definition in str(message.content) for message in model.messages)
 
 
 def test_렌더는_종류별로_묶되_철회와_해결된_질문을_빼지_않습니다(meeting: MeetingInput) -> None:
@@ -252,8 +221,11 @@ def test_렌더는_종류별로_묶되_철회와_해결된_질문을_빼지_않�
     )
 
 
-def test_출력_스키마는_중첩_필드도_누락과_추가를_허용하지_않습니다() -> None:
-    schemas = [RelationOutput.model_json_schema(), EvaluationOutput.model_json_schema()]
+def test_출력_스키마는_중첩_필드도_누락과_추가를_허용하지_않습니다(meeting: MeetingInput) -> None:
+    schemas = [
+        EvaluationOutput.model_json_schema(),
+        link_output(links_call(meeting)).model_json_schema(),
+    ]
     objects = [
         item
         for schema in schemas
@@ -263,83 +235,6 @@ def test_출력_스키마는_중첩_필드도_누락과_추가를_허용하지_�
     assert all(
         item["additionalProperties"] is False and set(item["required"]) == set(item["properties"])
         for item in objects
-    )
-
-
-async def test_명제_라벨과_전사_번호를_실제_원본_참조로_되돌립니다(meeting: MeetingInput) -> None:
-    drafts = await build(Model(relations(executes=[link()]))).generate_region(
-        meeting, AnalysisRegion.RELATIONS, Tsid(401)
-    )
-    assert isinstance(drafts, RelationDrafts)
-    result = screen_relations(meeting, drafts).result
-    assert (
-        result.relations[0].source,
-        result.relations[0].target,
-        result.relations[0].citations,
-    ) == (
-        meeting.proposals[1].reference,
-        meeting.proposals[2].reference,
-        (meeting.utterances[0].id,),
-    )
-
-
-@pytest.mark.parametrize(
-    "group,slots,kind,source,target",
-    [
-        ("belongs_to", {"member": "D1", "agenda": "A1", "citations": [1, 5]}, "BELONGS_TO", 2, 8),
-        ("belongs_to", {"member": "Q1", "agenda": "A1", "citations": [3, 5]}, "BELONGS_TO", 6, 8),
-        (
-            "reports_progress",
-            {"status_report": "S1", "target": "T1", "citations": [6]},
-            "REPORTS_PROGRESS",
-            9,
-            3,
-        ),
-        (
-            "supports_decision",
-            {"insight": "N1", "decision": "D1", "citations": [7]},
-            "SUPPORTS_DECISION",
-            10,
-            2,
-        ),
-    ],
-)
-async def test_추가_관계를_생성해도_원본_종류와_상태는_유지합니다(
-    structured_meeting: MeetingInput,
-    group: str,
-    slots: dict[str, Any],
-    kind: str,
-    source: int,
-    target: int,
-) -> None:
-    """종류별 칸이 끝점의 종류와 방향을 정합니다. 라벨 D1·Q1·T1 은 종류별 번호라 전역 번호와 다릅니다."""
-    before = structured_meeting.proposals
-    item = {"judgment": "PROPOSED", "reason": "관계 이유입니다.", **slots}
-    drafts = await build(Model(relations(**{group: [item]}))).generate_region(
-        structured_meeting, AnalysisRegion.RELATIONS, Tsid(401)
-    )
-    assert isinstance(drafts, RelationDrafts)
-    result = screen_relations(structured_meeting, drafts).result
-    assert (
-        result.relations[0].source,
-        result.relations[0].target,
-        result.relations[0].kind.value,
-        structured_meeting.proposals,
-    ) == (before[source - 1].reference, before[target - 1].reference, kind, before)
-
-
-async def test_한_종류_칸에_다른_종류의_라벨이_오면_그_관계만_종류_사유로_버립니다(
-    meeting: MeetingInput,
-) -> None:
-    """모든 끝점이 라벨이라 칸을 뒤바꿔 채운 것이 표 밖 번호가 아니라 종류 어긋남으로 드러납니다."""
-    drafts = await build(
-        Model(relations(executes=[link(decision="T1", action_item="D1")]))
-    ).generate_region(meeting, AnalysisRegion.RELATIONS, Tsid(401))
-    assert isinstance(drafts, RelationDrafts)
-    screening = screen_relations(meeting, drafts)
-    assert (screening.result.relations, [item.reason for item in screening.dropped]) == (
-        (),
-        ["ACTION_ITEM→DECISION 는 정의가 허용하지 않는 종류입니다"],
     )
 
 
@@ -357,27 +252,6 @@ def test_모델이_보는_라벨은_모두_그_명제로_되돌아갑니다(path
     )
 
 
-EVALUATION = {
-    "observations": [],
-    "scope": "회의",
-    "criteria": "기준",
-    "unavailable_reason": "근거 부족",
-}
-
-
-@pytest.mark.parametrize("first", [True, False])
-async def test_입력을_앞에_두면_관계와_평가의_첫_메시지가_바이트까지_같습니다(
-    meeting: MeetingInput, first: bool
-) -> None:
-    """같은 회의 입력을 나누는 두 영역이 앞부분 캐시를 나눕니다. 끄면 영역마다 다른 지시가 앞에 섭니다."""
-    model = Model(relations(), replies={"EvaluationOutput": EVALUATION})
-    generator = build(model, shared_input_first=first)
-    await generator.generate_region(meeting, AnalysisRegion.RELATIONS, Tsid(401))
-    await generator.generate_region(meeting, AnalysisRegion.EVALUATION, Tsid(401))
-    heads = [model.sent[name][0].content for name in ("RelationOutput", "EvaluationOutput")]
-    assert (heads[0] == heads[1], heads[0] == render_meeting(meeting)) == (first, first)
-
-
 async def test_고정_루브릭을_끄면_평가_지시와_입력이_바이트까지_예전과_같습니다(
     meeting: MeetingInput,
 ) -> None:
@@ -385,8 +259,8 @@ async def test_고정_루브릭을_끄면_평가_지시와_입력이_바이트�
     policies = load_policies()
     model = Model(EVALUATION)
     evaluation = policies.meeting_analysis.evaluation.model_copy(update={"fixed_rubric": False})
-    await build(model, evaluation=evaluation, shared_input_first=False).generate_region(
-        meeting, AnalysisRegion.EVALUATION, Tsid(401)
+    await build(model, evaluation=evaluation, shared_input_first=False).generate_evaluation(
+        meeting, Tsid(401)
     )
     stable, per_run = assemble(
         policies.prompt_fallbacks[policies.meeting_analysis.evaluation.prompt],
@@ -400,28 +274,16 @@ async def test_고정_루브릭을_끄면_평가_지시와_입력이_바이트�
 async def test_고정_루브릭을_켜면_축별_기준을_평가_지시에_싣습니다(meeting: MeetingInput) -> None:
     evaluation = rubric_on().evaluation
     model = Model(EVALUATION)
-    await build(model, evaluation=evaluation).generate_region(
-        meeting, AnalysisRegion.EVALUATION, Tsid(401)
-    )
+    await build(model, evaluation=evaluation).generate_evaluation(meeting, Tsid(401))
     sentence = evaluation.rubric.axes[EvaluationAxis.ACTION_SPECIFICITY].needs_fix
     assert any(sentence in message.content for message in model.messages)
 
 
 async def test_고정_루브릭은_실시간_판정의_결정_정의를_함께_싣습니다(meeting: MeetingInput) -> None:
     model = Model(EVALUATION)
-    await build(model, evaluation=rubric_on().evaluation).generate_region(
-        meeting, AnalysisRegion.EVALUATION, Tsid(401)
-    )
+    await build(model, evaluation=rubric_on().evaluation).generate_evaluation(meeting, Tsid(401))
     holds = load_policies().live.judge.criteria[ProposalKind.DECISION].holds
     assert any(holds in message.content for message in model.messages)
-
-
-async def test_고정_루브릭은_관계_지시에는_붙지_않습니다(meeting: MeetingInput) -> None:
-    model = Model(relations())
-    await build(model, evaluation=rubric_on().evaluation).generate_region(
-        meeting, AnalysisRegion.RELATIONS, Tsid(401)
-    )
-    assert load_policies().meeting_analysis.evaluation.rubric.version not in str(model.messages)
 
 
 def test_결정_정의_없이_고정_루브릭을_켜면_조립에서_거절합니다() -> None:
@@ -431,4 +293,5 @@ def test_결정_정의_없이_고정_루브릭을_켜면_조립에서_거절합�
             rubric_on(),
             Mock(spec=ModelRegistry),
             StaticPrompts(policies.prompt_fallbacks),
+            relations=policies.relations,
         )

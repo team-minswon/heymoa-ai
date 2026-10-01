@@ -1,9 +1,9 @@
 """회의 뒤 분석 그래프. 영역 셋을 의존이 허락하는 만큼 함께 돌리고 서버 순서대로 냅니다.
 
-    요약이 관계 위에 설 때 (현행 요약, 안건 경로의 관계 해석 켬)
+    요약이 관계 위에 설 때 (안건 해석이 관계를 읽음)
     START ─┬─ relations_lane[relations → summary] ─┬→ gate → END
            └─ evaluation ──────────────────────────┘
-    요약이 관계를 읽지 않을 때 (안건 경로의 관계 해석 끔)
+    요약이 관계를 읽지 않을 때 (기본)
     START ─┬─ relations ──┬→ gate → END
            ├─ evaluation ─┤
            └─ summary ────┘
@@ -30,6 +30,7 @@ from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
     RegionFailure,
     RegionResult,
+    RegionSuccess,
     RelationResult,
 )
 from heymoa.application.dto.meeting_analysis.summary import SummaryResult
@@ -39,7 +40,6 @@ from heymoa.application.services.meeting_generation import (
     close_summary,
     require_relations,
 )
-from heymoa.application.services.meeting_relation_graph import RelationGraph
 from heymoa.infrastructure.observability import Callbacks
 from heymoa.infrastructure.observability.meeting_analysis import MeetingAnalysisObserver
 
@@ -52,7 +52,6 @@ class _State(TypedDict, total=False):
     job: MeetingAnalysisJob
     deadline: float | None
     relations: Outcome[RelationResult]
-    relation_graph: RelationGraph | None
     summary: Outcome[SummaryResult]
 
 
@@ -152,10 +151,10 @@ def _relations_node(generation: MeetingGeneration, observe: _Observe) -> Any:
         if AnalysisRegion.RELATIONS not in job.requested:
             return {}
         started = time.perf_counter()
-        outcome, graph = await generation.generate_relations(job, state["deadline"])
+        outcome = await generation.generate_relations(job, state["deadline"])
         observe(AnalysisRegion.RELATIONS, started, outcome)
         get_stream_writer()((AnalysisRegion.RELATIONS, outcome))
-        return {"relations": outcome, "relation_graph": graph}
+        return {"relations": outcome}
 
     return node
 
@@ -175,15 +174,15 @@ def _evaluation_node(generation: MeetingGeneration, observe: _Observe) -> Any:
 
 
 def _summary_on_node(generation: MeetingGeneration, observe: _Observe) -> Any:
-    """관계가 실패해 그래프가 없으면 모델을 부르지 않습니다. `gate` 가 같은 사유로 닫습니다."""
+    """관계가 실패하면 모델을 부르지 않습니다. `gate` 가 같은 사유로 닫습니다."""
 
     async def node(state: _State) -> _State:
         job = state["job"]
-        graph = state.get("relation_graph")
-        if AnalysisRegion.SUMMARY not in job.requested or graph is None:
+        relations = state.get("relations")
+        if AnalysisRegion.SUMMARY not in job.requested or not isinstance(relations, RegionSuccess):
             return {}
         started = time.perf_counter()
-        outcome = await generation.generate_summary_on(job, graph, state["deadline"])
+        outcome = await generation.generate_summary_on(job, relations.result, state["deadline"])
         observe(AnalysisRegion.SUMMARY, started, outcome)
         return {"summary": outcome}
 

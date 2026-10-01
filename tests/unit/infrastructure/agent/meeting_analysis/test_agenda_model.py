@@ -36,7 +36,7 @@ def reading_input(meeting: MeetingInput) -> AgendaReadingInput:
     return AgendaReadingInput(
         meeting,
         (first, second),
-        (RelationKey(first.reference, second.reference, MeetingRelationKind.EXECUTES),),
+        (RelationKey(first.reference, second.reference, MeetingRelationKind.IMPLEMENTS),),
     )
 
 
@@ -101,7 +101,7 @@ async def test_해석_렌더는_단위_명제와_그_인용_발화와_관계만_
     assert (
         all(text in rendered for text in texts),
         any(text in rendered for text in others),
-        "P1 EXECUTES P2" in rendered,
+        "P1 IMPLEMENTS P2" in rendered,
         "P3" in rendered,
     ) == (True, False, True, False)
 

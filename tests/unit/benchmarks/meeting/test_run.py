@@ -47,7 +47,7 @@ def _cassette_models(
     return _models(build_cassette_transport(mode, cassette, gateway, meter=meter))
 
 
-async def test_안건_요약을_끄면_영역_셋의_호출을_한_번씩_부른다() -> None:
+async def test_관계는_명제_전부를_한_번에_묻지_않고_다듬기_호출로_묻는다() -> None:
     """평가는 관계와 함께 돌아 호출 순서는 매번 다릅니다."""
     gateway = MeetingGateway()
     await analyze_meeting(
@@ -56,14 +56,12 @@ async def test_안건_요약을_끄면_영역_셋의_호출을_한_번씩_부른
         policies=POLICIES,
         models=_models(gateway),
         prompts=PROMPTS,
-        meeting=MeetingSettings(agenda_summary=False, summary_relations=False),
+        meeting=MeetingSettings(summary_relations=False),
     )
-    assert sorted(gateway.formats) == [
-        "AssignmentOutput",
+    assert {"LinksOutput", "RelationOutput", "EvaluationOutput"} & set(gateway.formats) == {
+        "LinksOutput",
         "EvaluationOutput",
-        "RelationOutput",
-        "SummaryOutput",
-    ]
+    }
 
 
 async def test_안건_요약을_켜면_요약을_한_번에_만들지_않고_안건마다_해석한다() -> None:
@@ -74,7 +72,7 @@ async def test_안건_요약을_켜면_요약을_한_번에_만들지_않고_안
         policies=POLICIES,
         models=_models(gateway),
         prompts=PROMPTS,
-        meeting=MeetingSettings(agenda_summary=True, summary_relations=False),
+        meeting=MeetingSettings(summary_relations=False),
     )
     assert {"SummaryOutput", "ReadingOutput"} & set(gateway.formats) == {"ReadingOutput"}
 

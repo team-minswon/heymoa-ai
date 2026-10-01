@@ -9,8 +9,7 @@ __all__ = [
     "MeetingAnalysisPolicy",
     "MeetingRetryPolicy",
     "ProjectCandidatePolicy",
-    "RelationGraphPolicy",
-    "SummaryLimits",
+    "RelationRefinementPolicy",
     "require_input_budget",
     "MeetingInputTooLargeError",
 ]
@@ -70,46 +69,23 @@ class MeetingRetryPolicy(BaseModel):
     max_backoff_seconds: float = Field(ge=0)
 
 
-class RelationGraphPolicy(BaseModel):
-    """관계 그래프의 차수 상한입니다. 목표가 아니라 한계선이고 실측으로 조입니다.
-
-    출발 명제 하나가 같은 종류의 관계를 몇 개까지 가질 수 있는지입니다. 넘치면 우선순위(근거 겹침 →
-    판단 → 발화 순)가 낮은 것부터 내립니다.
-    """
+class RelationRefinementPolicy(BaseModel):
+    """회의 뒤 관계 다듬기의 호출 크기와 시간입니다. 한계선이고 실측으로 조입니다."""
 
     model_config = ConfigDict(frozen=True)
 
-    max_progress_targets: int = Field(gt=0)
-    """현황 보고 하나가 진행을 보고하는 결정·할 일·이슈 수."""
-    max_supported_decisions: int = Field(gt=0)
-    """인사이트 하나가 근거가 되는 결정 수."""
-    max_agenda_memberships: int = Field(gt=0)
-    """명제 하나가 속하는 안건 수. spec 이 다중 소속을 허용합니다."""
-    max_resolvers: int = Field(gt=0)
-    """이슈·질문 하나를 해결하거나 답하는 결정 수. 도착 명제 기준입니다."""
-    max_explanations: int = Field(gt=0)
-    """이슈·질문 하나의 원인·답이 되는 인사이트 수. 도착 명제 기준입니다."""
-
-
-class SummaryLimits(BaseModel):
-    """요약 서술의 개수·길이 상한과, 검증에 걸린 요약을 버리기 전에 해 보는 복구입니다.
-
-    상한은 목표가 아니라 한계선이고 eval 로 조입니다. 출력 스키마가 이 값을 읽어 모델에게 상한으로
-    보냅니다. 넘친 출력은 자르지 않고 거절합니다. 복구를 끄면 첫 출력 그대로의 합격률이 보입니다.
-    """
-
-    model_config = ConfigDict(frozen=True)
-
-    max_lead_sentences: int = Field(gt=0)
-    max_paragraph_sentences: int = Field(gt=0)
-    max_sentence_characters: int = Field(gt=0)
-    max_headline_characters: int = Field(gt=0)
-    max_cluster_members: int = Field(gt=0)
-    """이 수를 넘는 묶음은 모델이 주제로 나눌 수 있습니다. 단락 하나가 감당할 명제 수입니다."""
-    max_regenerations: int = Field(ge=0)
-    """검증에 걸린 요약을 걸린 규칙과 함께 다시 만드는 횟수입니다. 한 판 기한 안에서만 합니다."""
-    merge_rejected_splits: bool
-    """나눈 단락이 나누기 규칙에 걸리면 요약을 버리지 않고 그 묶음만 안 나눈 단락 하나로 합칩니다."""
+    unit_timeout_seconds: float = Field(gt=0)
+    """다듬기 호출 하나의 시간 상한입니다. 재시도까지 이 안에서 끝나야 하고, 넘으면 그 호출만 초안을 남깁니다."""
+    max_concurrency: int = Field(gt=0)
+    """동시에 나가는 다듬기 호출 수입니다."""
+    max_cluster_proposals: int = Field(gt=0)
+    """이보다 큰 덩어리는 다듬지 않고 초안을 그대로 둡니다. 호출 하나가 감당할 명제 수입니다."""
+    attach_batch_size: int = Field(gt=0)
+    """혼자인 명제를 대표에 잇는 호출 하나에 싣는 명제 수입니다."""
+    max_attach_parents: int = Field(gt=0)
+    """그 호출 하나에 싣는 부모 후보 수입니다. 명제마다의 후보는 `relations.yml` 의 후보 상한이 줄입니다."""
+    max_connect_proposals: int = Field(gt=0)
+    """대표끼리 잇는 호출 하나에 싣는 대표 수입니다. 넘으면 발화 순으로 나눠 따로 묻습니다."""
 
 
 class AgendaSummaryPolicy(BaseModel):
@@ -187,17 +163,17 @@ class MeetingAnalysisPolicy(BaseModel):
     한 판 기한이 코드로 강제되므로 기한에 보관 쓰기 여유를 더한 이 시각을 넘긴 실행은 소유자가 죽은
     것이고, 다른 태스크가 재시작·중단 경로로 넘겨받습니다. 준비 대기는 소유자를 세우기 전이라 들지
     않습니다. 소유자가 살아 있다는 신호는 큐 메시지의 가시성 연장이 이미 냅니다."""
-    relations: MeetingCall
+    relation_refine: MeetingCall
+    relation_attach: MeetingCall
+    relation_connect: MeetingCall
+    relation_refinement: RelationRefinementPolicy
     assignments: MeetingCall
     project_relations: MeetingCall
     evaluation: EvaluationCall
-    summary: MeetingCall
     agenda_segmentation: MeetingCall
     agenda_reading: MeetingCall
     decision_synthesis: MeetingCall
     agenda_reconciliation: MeetingCall
-    graph: RelationGraphPolicy
-    summary_limits: SummaryLimits
     agenda_summary: AgendaSummaryPolicy
     project_candidates: ProjectCandidatePolicy
     assignment_window: int = Field(gt=0)
@@ -224,17 +200,22 @@ class MeetingAnalysisPolicy(BaseModel):
 
         같으면 첫 시도가 시간을 다 쓰는 순간 자리도 함께 끝나 재시도 예산이 말뿐입니다.
         """
-        regions = (self.relations, self.assignments, self.project_relations, self.evaluation)
+        regions = (self.assignments, self.project_relations, self.evaluation)
+        links = (self.relation_refine, self.relation_attach, self.relation_connect)
         agendas = (
             self.agenda_segmentation,
             self.agenda_reading,
             self.decision_synthesis,
             self.agenda_reconciliation,
         )
-        if any(
-            call.timeout_seconds >= self.run_timeout_seconds for call in (*regions, self.summary)
-        ):
+        if any(call.timeout_seconds >= self.run_timeout_seconds for call in regions):
             raise ValueError("영역 호출 한 번의 시간이 한 판 기한보다 짧아야 합니다")
+        if self.relation_refinement.unit_timeout_seconds >= self.run_timeout_seconds:
+            raise ValueError("관계 다듬기의 단위 시간이 한 판 기한보다 짧아야 합니다")
+        if any(
+            call.timeout_seconds >= self.relation_refinement.unit_timeout_seconds for call in links
+        ):
+            raise ValueError("관계 다듬기 호출 한 번의 시간이 단위 시간보다 짧아야 합니다")
         unit = self.agenda_summary.unit_timeout_seconds
         if any(call.timeout_seconds >= unit for call in agendas):
             raise ValueError("안건 요약 호출 한 번의 시간이 단위 시간보다 짧아야 합니다")

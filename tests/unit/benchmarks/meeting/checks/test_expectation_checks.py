@@ -21,7 +21,7 @@ from tests.unit.benchmarks.meeting.checks.rows import (
     verdict_of,
 )
 
-PAIR = f"pair-{DECISION}-{ACTION}"
+PAIR = f"pair-{ACTION}-{DECISION}"
 FORBID = f"forbid-{DECISION}-{RECEIPT}"
 _EDGE = load_cases(DATASETS / "samples" / "synthetic-meeting-edge-cases-27")
 _POOL = load_cases(DATASETS / "samples" / "synthetic-meeting-proposal-cases-22")[
