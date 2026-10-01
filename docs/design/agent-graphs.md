@@ -200,6 +200,11 @@ profile당 그래프 하나이고 첫 턴에 컴파일한다. 지금은 profile 
 실리므로 자료임을 표시하고, 본문에 같은 태그가 있으면 꺾쇠를 바꿔 절을 닫지 못하게 한다. 그 안의 지시를 따르지
 않는다는 문장은 `chat/scoped` 가 갖는다. 근거는 [prompt-v2-research.md](../issues/APP-764-agent-execution/docs/prompt-v2-research.md) 3절.
 
+`context: index` 는 실험용 스위치다(`retrievers/index.py`). 같은 것을 같은 순서로 읽어 번호가 `scoped` 와 같고,
+범위 회의록은 번호·제목·날짜·상태와 요약 첫머리, 승인 항목·할 일은 앞부분만 싣는다. 절에 색인이라는 안내를
+붙여 같은 프롬프트의 「일부만 실렸으면 더 읽는다」 규칙이 도구를 부르게 한다. 실험은
+`chat.profiles.chat.context: index` 로 덮어쓴다.
+
 `Binding.visible()`이 **연동 안 된 provider의 handoff를 아예 안 보여준다.** 없는 것을 부르고
 실패하는 것보다 낫고, 연동은 대화 중에 안 바뀌므로 프롬프트 캐시는 대화 단위로 유지된다.
 
