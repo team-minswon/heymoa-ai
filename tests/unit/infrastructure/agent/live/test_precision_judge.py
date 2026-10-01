@@ -3,6 +3,7 @@
 import asyncio
 from typing import Any, cast
 
+import anyio
 import pytest
 from langchain_core.language_models import BaseChatModel
 from pydantic import ValidationError
@@ -13,12 +14,16 @@ from heymoa.application.services.live.precision import (
     PrecisionOutcome,
     PrecisionVerdict,
 )
+from heymoa.domain.value_objects.live_dispatch import AttemptStatus
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.live.classifier import LiveContextClassifier
 from heymoa.infrastructure.agent.live.model_io.precision_output import parse_precision_output
 from heymoa.infrastructure.agent.live.precision import ModelPrecisionJudge
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from tests.doubles.ports import SnapshotShortlistIndex
+from tests.factories.policies import LANE
+from tests.unit.application.live.dispatch.data import RUN, _RunKeys
+from tests.unit.application.live.dispatch.fakes import _service
 from tests.unit.infrastructure.agent.live.test_classifier import (
     SPEC,
     CapturingModel,
@@ -214,3 +219,40 @@ def test_항목이_전부_틀리면_판정_실패입니다() -> None:
 
     with pytest.raises(ValidationError):
         parse_precision_output(body)
+
+
+# --- 바깥 마감 ------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_바깥_마감이_판정_상한보다_먼저_오면_cycle_은_추출_결과로_처리됩니다() -> None:
+    spec = PRECISION.model_copy(update={"timeout_seconds": 30})
+    lane = LANE.model_copy(update={"model_timeout_seconds": 1.5})
+
+    report = await _service(
+        classifier=_classifier(SlowModel(), spec=spec), lane=lane, run_keys=_RunKeys(RUN)
+    ).tick()
+
+    assert report.notes[0].attempt_status is AttemptStatus.PROCESSED
+
+
+@pytest.mark.asyncio
+async def test_바깥_마감까지_여유가_없으면_판정을_부르지_않습니다() -> None:
+    judge = CapturingModel(_verdicts())
+
+    with anyio.fail_after(0.5):
+        await _classifier(judge).classify(_snapshot(), run_key="attempt_1")
+
+    assert judge.calls == 0
+
+
+@pytest.mark.asyncio
+async def test_마감으로_건너뛴_판정은_사유를_관측에_넘깁니다() -> None:
+    observer = PrecisionObserver()
+
+    with anyio.fail_after(0.5):
+        await _classifier(CapturingModel(_verdicts()), observer).classify(
+            _snapshot(), run_key="attempt_1"
+        )
+
+    assert cast(PrecisionOutcome, observer.judged_calls[0]["outcome"]).skipped == "deadline"

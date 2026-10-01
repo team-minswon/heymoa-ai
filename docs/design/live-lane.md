@@ -147,7 +147,7 @@ flowchart LR
 | 단계 | 무엇 | 자리 |
 |---|---|---|
 | 답변 규칙 | 근거 발화 바로 앞이 물음이고 근거 발화 자체는 물음이 아닌 명제를 버린다 | `application/services/live/screening.py` |
-| 정밀 판정 | 위 「두 단계 분류」. 분류 그래프 안의 노드라 cycle 의 `model_timeout_seconds` 안에서 돈다 | `agent/live/precision.py` · `application/services/live/precision.py` |
+| 정밀 판정 | 위 「두 단계 분류」. 분류 그래프 안의 노드라 cycle 의 `model_timeout_seconds` 안에서 돈다. 판정 상한은 그 마감에서 여유 1초를 뺀 만큼으로 줄고, 그만큼도 안 남으면 판정을 건너뛴다(`precision.skipped`) — 바깥 마감이 먼저 오면 추출 결과까지 잃기 때문이다 | `agent/live/precision.py` · `application/services/live/precision.py` |
 | Jev 필터 | `precision_judge` 가 모델 판정이 아닐 때만. 새 명제마다 Noul 하나. 문턱 아래는 `SCREENED_JUDGE` 로 버리고, 통과분 점수는 revision `metadata` 에 내부용으로만 싣는다. 점수는 확률이 아니라 순위다. 물음 상한(`max_questions_per_call`)을 넘은 명제는 싣지 않고 판정 없이 통과시키며, 그 수를 `heymoa.live_context.judge_truncated` 로 센다 | `PropositionJudge` port · `llm/decisions.py` |
 | Jev 관계 | 도착 명제마다 Jev 한 호출, 그 안에서 관계 × 후보마다 Noul 하나. 필터 질문과는 따로 부른다(Jev 는 호출 예산에 안 센다, 09-28). 기준 문장은 `relations.yml` 의 `holds`·`not_holds`. 질문 하나의 후보 상한(`max_candidates_per_question`)에 잘려 못 물은 수를 `heymoa.live_context.relation_question`{outcome=truncated} 로 센다 | `agent/live/relations/jev_judge.py` |
 

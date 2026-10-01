@@ -28,18 +28,24 @@ class LiveClassifierObserver:
         self._drops = selected.create_counter("heymoa.live_context.drop")
         self._verdicts = selected.create_counter("heymoa.live_context.precision.verdict")
         self._judge_failures = selected.create_counter("heymoa.live_context.precision.failure")
+        self._judge_skips = selected.create_counter("heymoa.live_context.precision.skipped")
 
     def judged(self, *, run_key: str, outcome: PrecisionOutcome) -> None:
-        """정밀 판정이 유지·변경·버린 수와 실패입니다. 실패한 cycle 은 추출 결과로 섰습니다."""
+        """정밀 판정이 유지·변경·버린 수와 실패·건너뜀입니다. 그 둘은 추출 결과로 섰습니다."""
         try:
             logger.info(
-                "실시간 정밀 판정: run_key=%s kept=%d changed=%d dropped=%d error_type=%s",
+                "실시간 정밀 판정: run_key=%s kept=%d changed=%d dropped=%d error_type=%s "
+                "skipped=%s",
                 run_key,
                 outcome.kept,
                 outcome.changed,
                 outcome.dropped,
                 outcome.error or "none",
+                outcome.skipped or "none",
             )
+            if outcome.skipped is not None:
+                self._judge_skips.add(1, {"reason": outcome.skipped})
+                return
             if outcome.error is not None:
                 self._judge_failures.add(1, {"error_type": outcome.error})
                 return

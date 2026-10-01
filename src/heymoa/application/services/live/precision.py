@@ -47,6 +47,8 @@ class PrecisionOutcome:
     dropped: int = 0
     error: str | None = None
     """판정 호출이 실패한 사유입니다. 실패하면 결과는 추출 그대로입니다."""
+    skipped: str | None = None
+    """판정을 부르지 않은 사유입니다. 건너뛰면 결과는 추출 그대로입니다."""
 
 
 def select_precision_items(

@@ -4,6 +4,7 @@ from dataclasses import replace
 from typing import Any, cast
 from uuid import UUID
 
+import anyio
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.callbacks.manager import AsyncCallbackManager
 from langchain_core.language_models import BaseChatModel
@@ -32,7 +33,7 @@ from heymoa.application.policies.nodes import Effort, NodeSpec
 from heymoa.infrastructure.agent.live.graph import build_live_context_graph
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
 from heymoa.infrastructure.agent.live.precision import ModelPrecisionJudge
-from heymoa.infrastructure.agent.live.state import PRECISION, RESULT, RUN_KEY, SNAPSHOT
+from heymoa.infrastructure.agent.live.state import DEADLINE, PRECISION, RESULT, RUN_KEY, SNAPSHOT
 from heymoa.infrastructure.llm.failures import FailureKind, translate
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -83,7 +84,11 @@ class LiveContextClassifier(ContextClassifier):
             with set_config_context(config) as context:
                 state = await coro_with_context(
                     self._graph.ainvoke(
-                        {SNAPSHOT: snapshot, RUN_KEY: run_key},
+                        {
+                            SNAPSHOT: snapshot,
+                            RUN_KEY: run_key,
+                            DEADLINE: anyio.current_effective_deadline(),
+                        },
                         config=config,
                     ),
                     context,
