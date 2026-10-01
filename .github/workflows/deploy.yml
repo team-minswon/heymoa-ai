@@ -105,6 +105,11 @@ jobs:
           aws ecs wait tasks-stopped --cluster "${CLUSTER}" --tasks "${task}"
           code="$(aws ecs describe-tasks --cluster "${CLUSTER}" --tasks "${task}" --query 'tasks[0].containers[0].exitCode' --output text)"
           echo "exit=${code}"
+          # 태스크의 출력은 CloudWatch 로만 갑니다. 실패 이유(빠진 키 이름 등)를 여기 옮겨 찍습니다.
+          stream="ecs/${CONTAINER}/${task##*/}"
+          aws logs get-log-events --log-group-name "/ecs/${CONTAINER}" --log-stream-name "${stream}" \
+            --limit 50 --query 'events[].message' --output text 2>/dev/null \
+            || echo "(출력을 못 읽었습니다. CloudWatch /ecs/${CONTAINER} 의 ${stream} 을 보세요)"
           [ "${code}" = "0" ]
           EOS
           chmod +x run_once.sh

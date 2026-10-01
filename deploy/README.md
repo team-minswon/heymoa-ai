@@ -64,14 +64,19 @@ docker buildx build --platform linux/arm64 --provenance=false -f infra/Dockerfil
 sed "s|IMAGE_PLACEHOLDER|$REG/heymoa-ai:$SHA|" deploy/ecs/task-definition.json > /tmp/td.json
 aws ecs register-task-definition --cli-input-json file:///tmp/td.json --query 'taskDefinition.revision'
 
-# 필수 설정 검사 → 마이그레이션 (일회성 태스크. deploy.yml 의 run_once 와 같다. command 만 바꿔 두 번)
-#   ["python","-m","scripts.check_settings"]  →  ["alembic","upgrade","head"]
-aws ecs run-task --cluster heymoa --launch-type FARGATE --task-definition heymoa-ai:<rev> \
-  --network-configuration 'awsvpcConfiguration={subnets=[subnet-0b7a79a21fbaf14df,subnet-0677c2d75152dc14a],securityGroups=[sg-089179d9e8038f959],assignPublicIp=ENABLED}' \
-  --overrides '{"containerOverrides":[{"name":"heymoa-ai","command":["alembic","upgrade","head"]}]}'
-
-# 교체
-aws ecs update-service --cluster heymoa --service heymoa-ai --task-definition heymoa-ai:<rev>
+# 일회성 태스크 (deploy.yml 의 run_once 와 같다). run-task 는 기다리지 않으므로 끝날 때까지 보고 종료 코드를 확인한다
+run_once() {
+  t=$(aws ecs run-task --cluster heymoa --launch-type FARGATE --task-definition heymoa-ai:<rev> \
+    --network-configuration 'awsvpcConfiguration={subnets=[subnet-0b7a79a21fbaf14df,subnet-0677c2d75152dc14a],securityGroups=[sg-089179d9e8038f959],assignPublicIp=ENABLED}' \
+    --overrides "{\"containerOverrides\":[{\"name\":\"heymoa-ai\",\"command\":$1}]}" --query 'tasks[0].taskArn' --output text)
+  aws ecs wait tasks-stopped --cluster heymoa --tasks "$t"
+  aws logs get-log-events --log-group-name /ecs/heymoa-ai --log-stream-name "ecs/heymoa-ai/${t##*/}" --query 'events[].message' --output text
+  [ "$(aws ecs describe-tasks --cluster heymoa --tasks "$t" --query 'tasks[0].containers[0].exitCode' --output text)" = 0 ]
+}
+# 검사 → 마이그레이션 → 교체. 앞이 실패하면 뒤는 안 돈다. 빠진 키를 채우고 다시
+run_once '["python","-m","scripts.check_settings"]' \
+  && run_once '["alembic","upgrade","head"]' \
+  && aws ecs update-service --cluster heymoa --service heymoa-ai --task-definition heymoa-ai:<rev>
 ```
 
 되돌리기는 이전 리비전으로 `update-service`. 서킷 브레이커가 새 태스크가 못 뜨면 스스로 되돌린다.
