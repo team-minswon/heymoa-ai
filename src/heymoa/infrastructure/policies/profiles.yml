@@ -40,7 +40,7 @@ providers:
     model: openai/gpt-6-luna
     effort: medium
     prompt: providers/linear
-    max_steps: 6
+    max_steps: 12        # 안전장치. 조절값이 아니다 — 헛도는 호출만 끊는다
     max_failures: 2
     intents:
       issues:
@@ -51,7 +51,7 @@ providers:
     model: openai/gpt-6-luna
     effort: medium
     prompt: providers/github
-    max_steps: 6
+    max_steps: 12        # 안전장치. linear 와 같다
     max_failures: 2
     intents:
       issues:
@@ -71,16 +71,16 @@ explorers:
     prompt: explorers/meetings
     tools: [meeting.summary, transcripts.search, proposals.search, proposal.open]
     max_steps: 8        # 안전장치. 마지막 걸음에는 보고만 하게 해서 찾은 것은 남는다
-    max_failures: 2
-    max_reports: 2      # 못 찾은 하위 질문이 남은 보고를 한 번 더 찾게 돌려보낸다
+    max_failures: 4     # 안전장치. 다시 불러도 안 바뀌는 실패(색인·검색 없음)는 세지 않는다
+    max_reports: 3      # 못 찾은 하위 질문이 남은 보고를 다시 찾게 돌려보낸다
   knowledge:
     model: openai/gpt-6-luna
     effort: low
     prompt: explorers/knowledge
     tools: [project.knowledge]
     max_steps: 6
-    max_failures: 2
-    max_reports: 2
+    max_failures: 4
+    max_reports: 3
     requires_projects: true
 
 # 오케스트레이터가 탐색 agent 에 맡기는 구조를 쓰나입니다. 끄면(`chat.delegation.enabled: false`) 탐색 agent 의

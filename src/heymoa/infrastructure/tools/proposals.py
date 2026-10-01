@@ -25,7 +25,12 @@ from heymoa.domain.value_objects.search import NoteScope
 from heymoa.infrastructure.rendering import proposals
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
-from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
+from heymoa.infrastructure.tools.result import (
+    ToolResult,
+    failed_with,
+    succeeded_with,
+    unavailable_with,
+)
 from heymoa.infrastructure.tools.search_args import gather_queries, to_note_ids, to_queries
 from heymoa.infrastructure.tools.spec import ToolSpec, to_one_line
 
@@ -76,7 +81,7 @@ def build_proposals_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
         if not asked:
             return failed_with(NO_QUERY)
         if deps.proposals is None:
-            return failed_with(SEARCH_UNAVAILABLE)
+            return unavailable_with(SEARCH_UNAVAILABLE)
         context = runtime.context
         try:
             allowed = await context.sources.workspace_notes(context.turn.workspace_id)

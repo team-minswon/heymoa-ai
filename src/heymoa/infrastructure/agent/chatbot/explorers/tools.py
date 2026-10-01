@@ -8,7 +8,7 @@ import logging
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any, cast
 
-from langchain_core.messages import AIMessage, AnyMessage
+from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
 from langchain_core.tools import BaseTool
 from langgraph.prebuilt import ToolNode
 from langgraph.prebuilt.tool_node import ToolCallRequest
@@ -26,12 +26,14 @@ from heymoa.infrastructure.agent.chatbot.tool_output import (
 from heymoa.infrastructure.observability import TOOL
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
+from heymoa.infrastructure.tools.result import ToolResult
 
-__all__ = ["NOT_BOUND", "build_tools_node"]
+__all__ = ["NOT_BOUND", "STILL_UNAVAILABLE", "build_tools_node", "is_unavailable"]
 
 logger = logging.getLogger(__name__)
 
 NOT_BOUND = "이 탐색에서 쓸 수 없는 도구입니다. 바인딩된 도구로 찾거나, 찾은 것을 report_findings 로 보고합니다."
+STILL_UNAVAILABLE = "이 탐색에서 이미 지금 쓸 수 없다고 알린 도구라 다시 부르지 않았습니다. 다른 도구로 찾거나, 찾은 것을 report_findings 로 보고합니다."
 
 type ExecuteTool = Callable[[ToolCallRequest], Awaitable[ToolOutput]]
 type Reply = Callable[[], Awaitable[str]]
@@ -45,7 +47,10 @@ def build_tools_node(tools: list[BaseTool], catalog: ToolCatalog, duplicate: Rep
         call = request.tool_call
         if request.tool is None:
             return refuse_call(call, NOT_BOUND, status="error")
-        if _is_repeated(call, request.state[PROVIDER_MESSAGES]):
+        messages = request.state[PROVIDER_MESSAGES]
+        if _was_unavailable(call, messages):
+            return refuse_call(call, STILL_UNAVAILABLE)
+        if _is_repeated(call, messages):
             return refuse_call(call, await duplicate())
         with context.metrics.stage(TOOL):
             try:
@@ -73,3 +78,17 @@ def _is_repeated(call: Mapping[str, Any], messages: Sequence[AnyMessage]) -> boo
         for each in message.tool_calls
     ]
     return any(fingerprint(each.get("name"), each.get("args")) == mark for each in earlier)
+
+
+def is_unavailable(message: object) -> bool:
+    """다시 불러도 안 바뀌는 실패(`ToolResult.unavailable`)의 답인가."""
+    if not isinstance(message, ToolMessage):
+        return False
+    result = ToolResult.from_artifact(message.artifact)
+    return result is not None and result.unavailable
+
+
+def _was_unavailable(call: Mapping[str, Any], messages: Sequence[AnyMessage]) -> bool:
+    """이 탐색에서 같은 도구가 이미 지금 쓸 수 없다고 답했나. 인자가 달라도 결과는 같습니다."""
+    name = call.get("name")
+    return any(is_unavailable(each) and each.name == name for each in messages)

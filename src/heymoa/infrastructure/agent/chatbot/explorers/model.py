@@ -5,14 +5,17 @@
 찾은 것은 버려지지 않습니다.
 """
 
+from collections.abc import Sequence
 from typing import Any
 
 from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import AnyMessage
 from langchain_core.tools import BaseTool
 from langgraph.runtime import Runtime
 
 from heymoa.application.policies.chat import ExplorerSpec
 from heymoa.infrastructure.agent.chatbot.explorers.report import REPORT_TOOL, report_tool
+from heymoa.infrastructure.agent.chatbot.explorers.tools import is_unavailable
 from heymoa.infrastructure.agent.chatbot.providers.exits import consecutive_failures
 from heymoa.infrastructure.agent.chatbot.state import PROVIDER_MESSAGES, STEPS, ExplorerState
 from heymoa.infrastructure.agent.nodes import Node
@@ -36,7 +39,7 @@ def build_model_node(
             prompt = await prompts.resolve(spec.prompt)
         messages = state.get(PROVIDER_MESSAGES, [])
         steps = state.get(STEPS, 0)
-        final = steps + 1 >= spec.max_steps or consecutive_failures(messages) >= spec.max_failures
+        final = steps + 1 >= spec.max_steps or _lasting_failures(messages) >= spec.max_failures
         bound = (
             model.bind_tools([report], tool_choice=REPORT_TOOL)
             if final
@@ -54,3 +57,9 @@ def build_model_node(
         return {PROVIDER_MESSAGES: [response], STEPS: steps + 1}
 
     return explore
+
+
+def _lasting_failures(messages: Sequence[AnyMessage]) -> int:
+    """연속 실패 수입니다. 다시 불러도 안 바뀌는 실패는 빼고 셉니다 — 세면 그 도구가 없는 환경에서
+    다른 도구로 찾을 걸음까지 끊겨, 전사를 한 번도 못 읽은 채 보고로 끝납니다."""
+    return consecutive_failures([each for each in messages if not is_unavailable(each)])

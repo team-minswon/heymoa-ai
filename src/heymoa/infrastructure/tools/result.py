@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-__all__ = ["ToolResult", "failed_with", "succeeded_with"]
+__all__ = ["ToolResult", "failed_with", "succeeded_with", "unavailable_with"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,6 +46,10 @@ class ToolResult:
     """찾으러 갔는데 근거를 못 찾은 것의 수입니다. 탐색 agent 의 보고가 남긴 「못 찾은 하위 질문」이고,
     단계 줄이 「3건 · 못 찾음 1」처럼 말하게 합니다."""
 
+    unavailable: bool = False
+    """다시 불러도 안 바뀌는 실패입니다(이 환경에 그 색인·검색이 없음). 탐색 agent 는 이것을 연속 실패로
+    세지 않고, 같은 도구를 다시 부르면 실행하지 않고 이미 알렸다고 답합니다."""
+
     def as_tool_return(self) -> tuple[str, "ToolResult"]:
         return self.text, self
 
@@ -68,6 +72,7 @@ class ToolResult:
                 detail=str(artifact.get("detail") or ""),
                 notice=str(artifact.get("notice") or ""),
                 missed=int(artifact.get("missed") or 0),
+                unavailable=bool(artifact.get("unavailable", False)),
             )
         return None
 
@@ -80,3 +85,8 @@ def succeeded_with(
 
 def failed_with(text: str, *, detail: str = "") -> tuple[str, ToolResult]:
     return ToolResult(text=text, failed=True, detail=detail).as_tool_return()
+
+
+def unavailable_with(text: str) -> tuple[str, ToolResult]:
+    """다시 불러도 안 바뀌는 실패입니다. 바깥이 잠깐 답하지 않은 실패는 `failed_with` 입니다."""
+    return ToolResult(text=text, failed=True, unavailable=True).as_tool_return()

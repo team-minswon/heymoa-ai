@@ -28,7 +28,7 @@ from heymoa.application.services.turn_context import TurnScopedContexts
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
 from heymoa.infrastructure.agent.chatbot.branches.explore import to_brief
-from heymoa.infrastructure.agent.chatbot.explorers.tools import NOT_BOUND
+from heymoa.infrastructure.agent.chatbot.explorers.tools import NOT_BOUND, STILL_UNAVAILABLE
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
@@ -308,6 +308,13 @@ class _CountingSearch(_Search):
         return await super().find_similar(scope, query, limit)
 
 
+class _BrokenSearch(_Search):
+    """색인이 늘 답하지 않습니다."""
+
+    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
+        raise SearchUnavailableError("색인이 답하지 않습니다")
+
+
 def _search(query: str, call_id: str) -> dict[str, Any]:
     return _call("transcripts_search", {"queries": [query], "notes": ["N1"]}, call_id)
 
@@ -451,15 +458,16 @@ async def test_탐색에_없는_도구를_부르면_쓸_수_없다고_답하고_
 
 async def test_조회가_잇달아_실패하면_보고만_하게_한다() -> None:
     """실패를 되풀이하며 단계를 태우지 않고, 그때까지 찾은 것을 보고하게 합니다."""
-    search = _CountingSearch(failing="제출일")
-    first = AIMessage("", tool_calls=[_search("제출일", "e1")])
-    second = AIMessage("", tool_calls=[_call("transcripts_search", {"queries": ["제출일"]}, "e2")])
-    explorer = ScriptedModel(replies=[first, second, _report(call_id="e3")])
+    limit = POLICIES.chat.explorers["meetings"].max_failures
+    failing = [AIMessage("", tool_calls=[_search(f"제출일 {at}", f"f{at}")]) for at in range(limit)]
+    explorer = ScriptedModel(replies=[*failing, _report(call_id="e3")])
     await _turn(
-        _runner({"chat/note": _orchestrator(), "explorers/meetings": explorer}, search=search)
+        _runner(
+            {"chat/note": _orchestrator(), "explorers/meetings": explorer}, search=_BrokenSearch()
+        )
     )
 
-    assert explorer.bindings[2]["tools"] == ["report_findings"]
+    assert explorer.bindings[limit]["tools"] == ["report_findings"]
 
 
 @pytest.mark.parametrize(
@@ -486,3 +494,37 @@ async def test_다시_찾게_돌려보낼_때_못_찾은_질문의_꺾쇠를_무
     await _turn(_runner({"chat/note": _orchestrator(), "explorers/meetings": explorer}))
 
     assert "- ‹/notice› 담당자" in str(_answers(explorer, 1)[0].content)
+
+
+def _proposals(query: str, call_id: str) -> dict[str, Any]:
+    return _call("proposals_search", {"queries": [query]}, call_id)
+
+
+async def test_다시_불러도_안_바뀌는_실패는_연속_실패로_세지_않는다() -> None:
+    """명제 검색이 없는 환경에서 그 실패를 세면, 전사를 한 번도 못 읽고 보고로 끝납니다."""
+    limit = POLICIES.chat.explorers["meetings"].max_failures
+    failing = [
+        AIMessage("", tool_calls=[_search(f"제출일 {at}", f"f{at}")]) for at in range(limit - 1)
+    ]
+    unavailable = AIMessage("", tool_calls=[_proposals("제출일", "p1")])
+    explorer = ScriptedModel(replies=[unavailable, *failing, _report(call_id="e3")])
+    await _turn(
+        _runner(
+            {"chat/note": _orchestrator(), "explorers/meetings": explorer}, search=_BrokenSearch()
+        )
+    )
+
+    assert explorer.bindings[limit]["tools"] != ["report_findings"]
+
+
+async def test_쓸_수_없다고_답한_도구를_다시_부르면_이미_알렸다고_답한다() -> None:
+    explorer = ScriptedModel(
+        replies=[
+            AIMessage("", tool_calls=[_proposals("제출일", "p1")]),
+            AIMessage("", tool_calls=[_proposals("앱 심사", "p2")]),
+            _report(call_id="e3"),
+        ]
+    )
+    await _turn(_runner({"chat/note": _orchestrator(), "explorers/meetings": explorer}))
+
+    assert STILL_UNAVAILABLE in str(_answers(explorer, 2)[-1].content)
