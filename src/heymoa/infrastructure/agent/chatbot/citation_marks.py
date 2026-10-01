@@ -19,10 +19,10 @@ __all__ = ["MarkStripper", "cited_answer", "claims_of", "strip_marks"]
 
 _LABEL = re.compile(r"[NPKRED]\d+")
 
-_MARK = re.compile(r"[ \t]?\[[NPKRED]\d+(?:\s*,\s*[NPKRED]\d+)*\]")
-"""표식 하나와 바로 앞 공백 하나입니다. 줄바꿈은 먹지 않습니다."""
+_MARK = re.compile(r"[ \t]?\[\s*[NPKRED]\d+(?:\s*,\s*[NPKRED]\d+)*\s*\]")
+"""표식 하나와 바로 앞 공백 하나입니다. 줄바꿈은 먹지 않습니다. 괄호 안 앞뒤 공백(`[ D1 ]`)도 표식입니다."""
 
-_PARTIAL = re.compile(r"[ \t]?(?:\[(?:[NPKRED]\d*(?:\s*,\s*[NPKRED]?\d*)*\s*)?)?")
+_PARTIAL = re.compile(r"[ \t]?(?:\[\s*(?:[NPKRED]\d*(?:\s*,\s*[NPKRED]?\d*)*\s*)?)?")
 """더 받으면 표식이 될 수도 있는 꼬리입니다. 넉넉하게 받아도 됩니다 — 더 붙잡을 뿐입니다."""
 
 MAX_MARK_CHARS = 32
