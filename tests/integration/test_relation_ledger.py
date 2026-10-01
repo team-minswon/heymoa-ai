@@ -96,4 +96,3 @@ async def test_같은_길이로_동시에_덧붙이면_하나만_들어갑니다
 
     conflicts = [r for r in results if isinstance(r, RelationLedgerConflictError)]
     assert (len(conflicts), await ledger.load_events(NOTE)) == (3, (ASSERTED,))
-
