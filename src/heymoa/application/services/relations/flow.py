@@ -143,7 +143,8 @@ class LiveRelationService:
         self._notes_per_tick = notes_per_tick
         self._lease_seconds = lease_seconds
         self._retry_limit = retry_limit
-        self._failures: dict[Tsid, int] = {}
+        self._failures: dict[Tsid, dict[str, int]] = {}
+        """회의 → 끝점 명제 → 그 끝점 변화가 실패한 횟수입니다. 변화마다 세야 새 변화가 앞 변화의 실패를 물려받지 않습니다."""
         self._identifier = identifier
         self._monotonic = monotonic
         self._running: set[Tsid] = set()
@@ -177,6 +178,7 @@ class LiveRelationService:
             _merge(self._pending, snapshot, changes)
             return
         if note_id in self._held:
+            self._forget_failures(note_id, changes)
             _merge(self._held, snapshot, changes)
             await self._start(note_id, RelationTrigger.APPLIED, self._held.pop(note_id).take)
             return
@@ -256,6 +258,7 @@ class LiveRelationService:
             given = snapshot, changes = await source()
             if snapshot.meeting_ended:
                 self._skipped[RelationSkip.ENDED] += 1
+                self._failures.pop(note_id, None)
                 return
             owner = self._identifier()
             if not await self._leases.take_relation_lease(note_id, owner, self._lease_seconds):
@@ -278,14 +281,31 @@ class LiveRelationService:
     def _hold_failed(
         self, note_id: Tsid, snapshot: LiveSnapshot, changes: Sequence[Change]
     ) -> None:
-        """폴링은 끝점 변화를 다시 찾지 못해, 실패한 흐름의 변화는 상한까지 다음 tick 이 다시 띄웁니다."""
-        failures = self._failures.get(note_id, 0) + 1
-        if failures >= self._retry_limit:
+        """폴링은 끝점 변화를 다시 찾지 못해, 실패한 흐름의 변화는 변화마다 상한까지 다음 tick 이 다시 띄웁니다."""
+        counts = self._failures.setdefault(note_id, {})
+        kept: list[Change] = []
+        for change in changes:
+            if change.target is None:
+                continue
+            key = change.target.id.to_string()
+            failures = counts.get(key, 0) + 1
+            if failures >= self._retry_limit:
+                counts.pop(key, None)
+                self._skipped[RelationSkip.EXHAUSTED] += 1
+                continue
+            counts[key] = failures
+            kept.append(change)
+        if not counts:
             self._failures.pop(note_id, None)
-            self._skipped[RelationSkip.EXHAUSTED] += 1
-            return
-        self._failures[note_id] = failures
-        _merge(self._held, snapshot, changes)
+        if kept:
+            _merge(self._held, snapshot, kept)
+
+    def _forget_failures(self, note_id: Tsid, changes: Sequence[Change]) -> None:
+        """같은 명제의 새 변화는 앞 변화를 대신하므로 앞 변화의 실패 횟수를 물려받지 않습니다."""
+        counts = self._failures.get(note_id, {})
+        for change in changes:
+            if change.target is not None:
+                counts.pop(change.target.id.to_string(), None)
 
     async def _load_snapshot_marking_closed(
         self, note: UnjudgedNote

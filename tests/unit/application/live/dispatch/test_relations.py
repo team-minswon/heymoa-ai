@@ -263,3 +263,28 @@ async def test_계속_실패하는_끝점_변화는_재시도_상한까지만_�
         await relations.tick()
 
     assert flow.calls == 3
+
+
+async def test_앞_변화가_실패를_쌓아도_새_끝점_변화는_자기_상한만큼_다시_돈다() -> None:
+    """실패를 회의 단위로 세면 새 변화가 앞 변화의 실패를 물려받아 한 번 만에 버려집니다."""
+    repository = FakeLiveProgressRepository()
+    flow = _AlwaysFailingFlow()
+    relations = LiveRelationService(
+        flow,
+        _ScriptedRuns(),
+        repository,
+        repository,
+        notes_per_tick=8,
+        lease_seconds=60,
+        retry_limit=3,
+    )
+    first = Change(1, Operation.CORRECT, _proposal(1, ProposalKind.DECISION), None, None, ())
+    second = Change(2, Operation.CORRECT, _proposal(2, ProposalKind.ACTION_ITEM), None, None, ())
+
+    await relations.start_relations(_with_arrivals(), (first,))
+    await relations.tick()
+    await relations.start_relations(_with_arrivals(), (second,))
+    for _ in range(5):
+        await relations.tick()
+
+    assert flow.calls == 5
