@@ -46,6 +46,9 @@ RELATIONS → EVALUATION → SUMMARY 순으로 내보낸다. 호출자가 보관
 영역 노드 시간은 `heymoa.meeting_analysis.region.duration`(영역·사유), 호출별 토큰은
 `heymoa.meeting_analysis.call.tokens`(영역·호출·종류: prefill·cache_read·cache_write·output)로 남는다.
 안건 요약의 대체 비율은 `agenda_fallback` ÷ `agenda_unit`(단계별)이다.
+평가는 판마다 로그 한 줄(`회의 평가: run_id·rubric·prompt·축별 수·버린 것·unavailable`, 본문 없음)과
+`heymoa.meeting_analysis.evaluation.observation`(축·루브릭 버전), `evaluation.dropped`(축·사유 코드
+schema·reference·content), `evaluation.unavailable`(루브릭 버전)로 남는다. 루브릭을 끈 판은 `rubric=none` 이다.
 
 ---
 

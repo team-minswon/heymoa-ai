@@ -44,3 +44,32 @@
 - `application/interfaces/meeting_analysis.py`
 - `application/services/meeting_references.py` · `meeting_assignments.py` ·
   `meeting_project_relations.py` · `meeting_relations_generation.py` · `meeting_generation.py`
+
+## 평가 루브릭 고정과 관측
+
+운영 덤프에서 할 일 126개 중 96개가 담당·기한이 비었고 그 대부분이 애초에 할 일이 아니었다. 빈칸을 코드가 세어
+관찰로 내면 할 일이 아닌 것을 "담당을 정하라"고 권하게 된다. 그래서 판정은 모델에 두고 **기준만 고정**한다.
+
+| 무엇 | 스위치 끔(기본) | 스위치 켬(`evaluation.fixed_rubric`) |
+|---|---|---|
+| 평가 지시 | 지금 그대로(바이트까지 같다) | 지시 뒤에 루브릭(축별 고칠 것·확인할 것, 묶음 규칙, 결정 정의)을 붙인다 |
+| `criteria` | 모델 서술 | 코드가 `루브릭 {version} — 축 셋, 고칠 것·확인할 것만 관찰` |
+| `scope` | 모델 서술 | 코드가 `명제 N개(결정 a·할 일 b…), 발화 M개` |
+| 관측 | 켬 | 켬 |
+
+1. 루브릭은 `meeting-analysis.yml` 의 `evaluation.rubric`(version·축별 label·needs_fix·check)이다. 정책이
+   세 축을 다 요구한다. 결정의 정의는 `live.yml` 의 `judge.criteria.DECISION` 을 조립이 생성기에 주입해
+   렌더한다 — 같은 문장을 두 벌 두지 않는다. 루브릭을 켰는데 결정 정의가 없으면 조립에서 거절한다
+2. 루브릭 렌더(`render_rubric`)는 `infrastructure/rendering/meeting.py`, 지시 뒤에 붙이는 것은 생성기의
+   평가 배치(`_rubric_layout`)다. `template.py`·`_invoke` 는 안 고쳤다
+3. 관측은 `AgendaRoute.report` 와 같은 모양이다. application 이 `EvaluationReport`(루브릭 버전·축별 관찰 수·
+   버린 관찰의 축과 사유 코드·평가 불가)를 만들어 주입받은 `report` 에 넘기고, 어댑터
+   `MeetingAnalysisObserver.report_evaluation` 이 로그와 지표를 그린다. application 의 평가 선별 로그는 지웠다.
+   버린 사유 문장은 모델이 지은 라벨을 담을 수 있어 사유 코드(`ObservationDrop`)만 싣는다
+4. **보류: 할 일마다 담당·기한이 비었는지를 사실로 입력에 넣는 것.** 회의 입력(`MeetingInput`·계약의
+   요청 본문)에는 담당·기한이 없고, 그 값은 같은 판의 RELATIONS(담당 매핑)가 만든다. 평가는 관계를 기다리지
+   않고 함께 돌아서 그 값을 읽을 수 없다. 넣으려면 루브릭을 켠 판에서 평가를 관계 뒤로 옮겨야 하고, 그것은
+   평가 지연과 관계 실패 전파가 걸린 결정이라 따로 정한다
+
+되돌리는 조건: 루브릭을 켠 판의 관찰이 끈 판보다 사람이 읽기에 나쁘거나(같은 회의 맞대기), 축별 관찰 수가
+한 축에 몰려 다른 축을 잃으면 스위치를 끈다. 끄면 지시·입력·출력이 이 단계 전과 같다.
