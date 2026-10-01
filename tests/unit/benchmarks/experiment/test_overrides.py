@@ -92,3 +92,19 @@ def test_채팅_근거_방식을_색인으로_바꾼다(policies: Policies) -> N
     updated = apply_overrides(policies, {"chat.profiles.chat.context": "index"})
 
     assert updated.chat.profiles["chat"].context is ContextKind.INDEX
+
+
+def test_채팅_고쳐_쓰기는_배포에서_꺼져_있다(policies: Policies) -> None:
+    assert policies.chat.profiles["chat"].repair.enabled is False
+
+
+def test_실험이_채팅_고쳐_쓰기를_켠다(policies: Policies) -> None:
+    updated = apply_overrides(policies, {"chat.profiles.chat.repair.enabled": True})
+
+    assert updated.chat.profiles["chat"].repair.enabled is True
+
+
+def test_실험이_표식_없는_줄의_문턱을_준다(policies: Policies) -> None:
+    updated = apply_overrides(policies, {"chat.profiles.chat.repair.max_uncited_ratio": 0.5})
+
+    assert updated.chat.profiles["chat"].repair.max_uncited_ratio == 0.5

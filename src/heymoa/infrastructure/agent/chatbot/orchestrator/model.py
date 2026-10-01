@@ -5,9 +5,12 @@
 """
 
 import asyncio
+from collections.abc import Sequence
 from typing import Any
 
 from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import AnyMessage
+from langchain_core.runnables import Runnable
 from langgraph.runtime import Runtime
 
 from heymoa.application.policies.chat import HistoryLimits, ResolvedProfile
@@ -15,6 +18,7 @@ from heymoa.infrastructure.agent.chatbot.citation_marks import strip_marks
 from heymoa.infrastructure.agent.chatbot.context.history import fold_history
 from heymoa.infrastructure.agent.chatbot.context.retrievers import Retriever
 from heymoa.infrastructure.agent.chatbot.orchestrator.binding import Binding
+from heymoa.infrastructure.agent.chatbot.orchestrator.repair import Ask, repair_answer
 from heymoa.infrastructure.agent.chatbot.state import (
     MESSAGES,
     READ_NOTES,
@@ -24,7 +28,13 @@ from heymoa.infrastructure.agent.chatbot.state import (
 )
 from heymoa.infrastructure.agent.chatbot.visible_text import to_visible_text
 from heymoa.infrastructure.agent.nodes import Node
-from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
+from heymoa.infrastructure.llm.prompts import (
+    PerRun,
+    PromptSource,
+    ResolvedPrompt,
+    Stable,
+    call_linked,
+)
 from heymoa.infrastructure.llm.template import Sections, assemble
 from heymoa.infrastructure.observability import ASSEMBLE, CONTEXT_FETCH, MODEL
 from heymoa.infrastructure.runtime import AgentContext
@@ -67,6 +77,13 @@ def build_model_node(
             fixed, shared = assemble(prompt.text, sections)
             response = await call_linked(bound, prompt, fixed, shared, messages)
         metrics.record_usage(response.usage_metadata, response.id)
+        response = await repair_answer(
+            response,
+            profile.spec.repair,
+            _asker(bound, prompt, fixed, shared, messages),
+            prompts,
+            runtime.context,
+        )
         # 이 응답이 도구를 부르면 왕복이 하나 더 붙습니다. 호출이 몇 개든 하나입니다.
         if response.tool_calls:
             metrics.count_tool_batch()
@@ -83,6 +100,21 @@ def build_model_node(
         }
 
     return call_model
+
+
+def _asker(
+    bound: Runnable[Any, Any],
+    prompt: ResolvedPrompt,
+    fixed: Stable,
+    shared: PerRun,
+    messages: Sequence[AnyMessage],
+) -> Ask:
+    """처음 답과 같은 접두사로 부릅니다. 고쳐 쓰는 호출도 캐시를 먹고 같은 프롬프트 버전에 붙습니다."""
+
+    async def ask(extra: Sequence[AnyMessage]) -> object:
+        return await call_linked(bound, prompt, fixed, shared, [*messages, *extra])
+
+    return ask
 
 
 async def _turn_sections(retriever: Retriever, context: AgentContext) -> Sections:
