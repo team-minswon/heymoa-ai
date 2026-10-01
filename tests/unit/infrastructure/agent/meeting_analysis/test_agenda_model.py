@@ -3,6 +3,8 @@
 from typing import Any
 
 import pytest
+from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.runnables import RunnableLambda
 from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import Model, build
 
 from heymoa.application.dto.meeting_analysis.agenda import (
@@ -137,3 +139,29 @@ def test_결정_목록은_도입_상한까지입니다() -> None:
 )
 def test_명제_번호만_지우고_다른_글자는_남깁니다(text: str, stripped: str) -> None:
     assert strip_labels(text) == stripped
+
+
+class Nested(BaseCallbackHandler):
+    """바깥 실행 아래에서 시작한 실행의 이름을 적습니다."""
+
+    def __init__(self) -> None:
+        self.names: list[str | None] = []
+
+    def on_chain_start(self, serialized: Any, inputs: Any, **kwargs: Any) -> None:
+        if kwargs.get("parent_run_id") is not None:
+            self.names.append(kwargs.get("name"))
+
+
+async def test_그래프_노드_안의_모델_호출은_노드의_trace_아래로_이어집니다(
+    meeting: MeetingInput,
+) -> None:
+    model = Model({"title": "t", "description": [], "conclusions": [], "open_items": []})
+    generator = build(model)
+    nested = Nested()
+
+    async def node(_: object) -> None:
+        await generator.read_agenda(reading_input(meeting), Tsid(9))
+
+    await RunnableLambda(node).ainvoke(None, {"callbacks": [nested]})
+
+    assert "generate-meeting-agenda_reading" in nested.names

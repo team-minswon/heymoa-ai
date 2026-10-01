@@ -5,6 +5,7 @@ from typing import Any
 
 from langchain_core.messages import AnyMessage, HumanMessage
 from langchain_core.runnables import RunnableConfig
+from langchain_core.runnables.config import ensure_config, merge_configs
 from pydantic import BaseModel
 
 from heymoa.application.dto.meeting_analysis.agenda import (
@@ -251,11 +252,15 @@ class LangChainMeetingGenerator:
     ) -> Any:
         # SDK가 숨겨서 반복하지 않게 하고, YAML에 드러난 예산만 사용합니다.
         model = self._models.chat_model(spec, max_retries=0)
-        config: RunnableConfig = {
-            "callbacks": callbacks,
-            "run_name": f"generate-meeting-{call}",
-            "metadata": {"run_key": str(run_id), "region": region.value},
-        }
+        # 그래프 노드 안에서 불리면 노드의 실행 아래로 이어 붙여 trace 가 한 그루로 남습니다.
+        config: RunnableConfig = merge_configs(
+            ensure_config(),
+            {
+                "callbacks": callbacks,
+                "run_name": f"generate-meeting-{call}",
+                "metadata": {"run_key": str(run_id), "region": region.value},
+            },
+        )
         prompt = await self._prompts.resolve(spec.prompt)
         config["metadata"] = {**config["metadata"], "prompt_version": prompt.version}
         runnable = model.with_structured_output(

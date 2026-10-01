@@ -15,6 +15,7 @@ import operator
 from collections.abc import Awaitable, Callable, Sequence
 from typing import Annotated, Any, Protocol, TypedDict
 
+from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
 
@@ -28,7 +29,7 @@ from heymoa.application.dto.meeting_analysis.agenda import (
     UnitFailure,
 )
 from heymoa.application.dto.meeting_analysis.input import MeetingInput, MeetingProposal
-from heymoa.application.dto.meeting_analysis.result import MeetingRelation
+from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, MeetingRelation
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import AgendaSummaryPolicy
 from heymoa.application.services.meeting_agenda_readings import (
@@ -47,6 +48,7 @@ from heymoa.application.services.meeting_agenda_summary import (
 )
 from heymoa.application.services.meeting_agendas import Agendas, build_agendas, order_proposals
 from heymoa.application.services.meeting_lead_candidates import lead_candidates
+from heymoa.infrastructure.observability import ABORTED, ERROR, OK, Callbacks, measure
 
 __all__ = ["AgendaSummaryGenerator", "LangGraphAgendaSummarizer"]
 
@@ -98,17 +100,42 @@ class _ReadTask(TypedDict):
 
 
 class LangGraphAgendaSummarizer:
-    def __init__(self, generator: AgendaSummaryGenerator, policy: AgendaSummaryPolicy) -> None:
+    """`callbacks` 는 그래프 실행 하나의 trace 를 엽니다. 노드 안의 모델 호출은 그 아래로 이어지므로
+    `generator` 에 같은 콜백을 또 주면 모델 호출이 trace 에 두 번 남습니다."""
+
+    def __init__(
+        self,
+        generator: AgendaSummaryGenerator,
+        policy: AgendaSummaryPolicy,
+        callbacks: Callbacks = list,
+    ) -> None:
         self._max_concurrency = policy.max_concurrency
         self._graph = _build_graph(generator, policy)
+        self._callbacks = callbacks
 
     async def summarize_agendas(
         self, inputs: MeetingInput, relations: Sequence[MeetingRelation], run_id: Tsid
     ) -> AgendaSummary:
-        state = await self._graph.ainvoke(
-            {"inputs": inputs, "relations": tuple(relations), "run_id": run_id},
-            {"max_concurrency": self._max_concurrency},
-        )
+        callbacks = self._callbacks()
+        config: RunnableConfig = {
+            "callbacks": callbacks,
+            "run_name": "summarize-meeting-agendas",
+            "metadata": {"run_key": str(run_id), "region": AnalysisRegion.SUMMARY.value},
+            "max_concurrency": self._max_concurrency,
+        }
+        with measure("meeting_agenda_summary", str(run_id), callbacks) as metrics:
+            try:
+                state = await self._graph.ainvoke(
+                    {"inputs": inputs, "relations": tuple(relations), "run_id": run_id}, config
+                )
+            except asyncio.CancelledError:
+                metrics.outcome = ABORTED
+                raise
+            except Exception:
+                metrics.outcome = ERROR
+                raise
+            metrics.outcome = OK
+            metrics.mark_output()
         summary: AgendaSummary = state["summary"]
         return summary
 

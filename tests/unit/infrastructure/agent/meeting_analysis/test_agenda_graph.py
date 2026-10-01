@@ -7,9 +7,11 @@ import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
+from typing import Any
 
 import anyio
 import pytest
+from langchain_core.callbacks import BaseCallbackHandler
 
 from heymoa.application.dto.meeting_analysis.agenda import (
     AgendaDraft,
@@ -494,3 +496,22 @@ async def test_명제가_없으면_모델을_부르지_않고_빈_요약입니�
     summary = await summarize(meeting(), generator)
 
     assert (summary.result.headline, generator.readings) == (None, [])
+
+
+class Runs(BaseCallbackHandler):
+    """시작한 실행의 이름과 바깥 실행이 있었는지를 적습니다."""
+
+    def __init__(self) -> None:
+        self.started: list[tuple[str | None, bool]] = []
+
+    def on_chain_start(self, serialized: Any, inputs: Any, **kwargs: Any) -> None:
+        self.started.append((kwargs.get("name"), kwargs.get("parent_run_id") is None))
+
+
+async def test_그래프_실행은_실행마다_받은_콜백으로_한_trace_의_뿌리가_됩니다() -> None:
+    runs = Runs()
+    summarizer = LangGraphAgendaSummarizer(Agendas(), POLICY, lambda: [runs])
+
+    await summarizer.summarize_agendas(decisions(6), (), Tsid(9))
+
+    assert runs.started[0] == ("summarize-meeting-agendas", True)

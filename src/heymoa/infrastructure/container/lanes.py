@@ -344,7 +344,12 @@ def build_meeting_analysis(
     observer = MeetingAnalysisObserver()
     agendas = (
         AgendaRoute(
-            LangGraphAgendaSummarizer(generator, policies.meeting_analysis.agenda_summary),
+            # 모델 호출은 그래프 trace 아래로 이어지므로 그래프만 콜백을 받습니다.
+            LangGraphAgendaSummarizer(
+                LangChainMeetingGenerator(policies.meeting_analysis, models, prompts),
+                policies.meeting_analysis.agenda_summary,
+                tracing,
+            ),
             runtime.meeting_summary_relations_enabled,
             observer.report_agenda_summary,
         )
