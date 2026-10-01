@@ -115,3 +115,10 @@ def test_번호_없는_출처의_사실도_출처를_밝혀_쓰게_한다() -> N
 def test_하위_agent_task_기준을_풀어_쓴다() -> None:
     """「할 일이 서게」는 task 가 혼자 읽혀야 한다는 뜻인지 작업을 만든다는 뜻인지 갈렸습니다."""
     assert "할 일이 서게" not in PROMPTS["chat/scoped"]
+
+
+@pytest.mark.parametrize("name", ["providers/linear", "providers/github"])
+@pytest.mark.parametrize("tag", [EVIDENCE_TAG, NOTICE_TAG])
+def test_하위_agent_도_도구_결과의_태그를_가른다(name: str, tag: str) -> None:
+    """provider 도구 결과도 같은 경계로 감쌉니다. 하위 agent 가 태그의 뜻을 모르면 자료 속 안내를 따릅니다."""
+    assert f"<{tag}>" in PROMPTS[name]
