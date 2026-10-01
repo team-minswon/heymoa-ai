@@ -18,6 +18,10 @@ def test_고정_루브릭은_기본으로_켜져_있다() -> None:
     assert load_policies().meeting_analysis.evaluation.fixed_rubric is True
 
 
+def test_관계와_평가는_기본으로_회의_입력을_지시_앞에_둔다() -> None:
+    assert load_policies().meeting_analysis.shared_input_first is True
+
+
 def test_루브릭이_평가_축을_하나라도_빠뜨리면_거절한다() -> None:
     """축 하나의 기준이 없으면 그 축의 관찰은 회의마다 다른 기준으로 나옵니다."""
     values = load_policies().meeting_analysis.model_dump()

@@ -377,10 +377,11 @@ async def test_입력을_앞에_두면_관계와_평가의_첫_메시지가_바�
 async def test_고정_루브릭을_끄면_평가_지시와_입력이_바이트까지_예전과_같습니다(
     meeting: MeetingInput,
 ) -> None:
+    """예전 순서는 지시가 앞이라 입력 앞 배치를 끄고 견줍니다."""
     policies = load_policies()
     model = Model(EVALUATION)
     evaluation = policies.meeting_analysis.evaluation.model_copy(update={"fixed_rubric": False})
-    await build(model, evaluation=evaluation).generate_region(
+    await build(model, evaluation=evaluation, shared_input_first=False).generate_region(
         meeting, AnalysisRegion.EVALUATION, Tsid(401)
     )
     stable, per_run = assemble(
@@ -399,7 +400,7 @@ async def test_고정_루브릭을_켜면_축별_기준을_평가_지시에_싣�
         meeting, AnalysisRegion.EVALUATION, Tsid(401)
     )
     sentence = evaluation.rubric.axes[EvaluationAxis.ACTION_SPECIFICITY].needs_fix
-    assert sentence in model.messages[0].content
+    assert any(sentence in message.content for message in model.messages)
 
 
 async def test_고정_루브릭은_실시간_판정의_결정_정의를_함께_싣습니다(meeting: MeetingInput) -> None:
@@ -408,7 +409,7 @@ async def test_고정_루브릭은_실시간_판정의_결정_정의를_함께_�
         meeting, AnalysisRegion.EVALUATION, Tsid(401)
     )
     holds = load_policies().live.judge.criteria[ProposalKind.DECISION].holds
-    assert holds in model.messages[0].content
+    assert any(holds in message.content for message in model.messages)
 
 
 async def test_고정_루브릭은_관계_지시에는_붙지_않습니다(meeting: MeetingInput) -> None:
