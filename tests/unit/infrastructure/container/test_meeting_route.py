@@ -24,7 +24,7 @@ def _route(runtime: RuntimeSettings) -> AgendaRoute | None:
         cast(Any, None),
         cast(Any, None),
         list,
-        build_analysis_running(POLICIES.database),
+        build_analysis_running(POLICIES.database).meeting,
         cast(Any, None),
         cast(Any, None),
     )
