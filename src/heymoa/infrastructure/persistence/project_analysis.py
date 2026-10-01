@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import DateTime, LargeBinary, Select, String, select
+from sqlalchemy import Boolean, DateTime, LargeBinary, Select, String, select
 from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
@@ -43,6 +43,7 @@ class ProjectRunRecord(Base):
     status: Mapped[str] = mapped_column(String)
     owner: Mapped[str | None] = mapped_column(String(13))
     result: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    restarted: Mapped[bool] = mapped_column(Boolean, default=False)
     lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
@@ -94,12 +95,19 @@ class PgProjectRuns(ProjectRuns):
             _store(row, run)
             return run
 
-    async def interrupt_stale(self, run_id: Tsid) -> ProjectRun | None:
+    async def restart_stale(self, run_id: Tsid) -> ProjectRun | None:
         async with self._sessions() as session, session.begin():
             row = await _locked(session, run_id)
-            run = _decode(row).interrupt_stale(await database_now(session))
+            run = _decode(row).restart_stale(await database_now(session))
             if run is not None:
                 _store(row, run)
+            return run
+
+    async def release(self, run_id: Tsid, expected_owner: Tsid) -> ProjectRun:
+        async with self._sessions() as session, session.begin():
+            row = await _locked(session, run_id)
+            run = _decode(row).release(expected_owner)
+            _store(row, run)
             return run
 
     async def drop_lease(self, run_id: Tsid, owner: Tsid) -> ProjectRun:
@@ -138,6 +146,7 @@ def _store(row: ProjectRunRecord, run: ProjectRun) -> None:
     row.status = run.status.value
     row.owner = str(run.owner) if run.owner is not None else None
     row.result = encode_result(run.result) if run.result is not None else None
+    row.restarted = run.restarted
     row.lease_expires_at = run.lease_expires_at
 
 
@@ -153,5 +162,6 @@ def _decode(row: ProjectRunRecord) -> ProjectRun:
         ProjectRunStatus(row.status),
         parse_tsid(row.owner) if row.owner else None,
         decode_result(row.result) if row.result is not None else None,
+        row.restarted,
         row.lease_expires_at,
     )

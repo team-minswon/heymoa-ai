@@ -351,7 +351,6 @@ async def _in_daemon_thread[T](call: Callable[[], T]) -> T:
     return await future
 
 
-ANALYSIS_EVENT = "MEETING_ANALYSIS_REQUESTED"
 VISIBILITY_SECONDS = 120
 """큐의 기본 가시성과 같습니다. 태스크가 죽으면 늦어도 이만큼 뒤에 다른 태스크가 받습니다."""
 EXTEND_EVERY_SECONDS = 30
@@ -363,11 +362,13 @@ REDELIVERY_ALERT_COUNT = 10
 
 
 class AnalysisQueueConsumer(SqsConsumer):
-    """회의 분석 큐입니다. **처리할 자리가 있을 때만 받습니다** (APP-751, APP-756).
+    """분석 요청 큐 하나입니다(회의·프로젝트). **처리할 자리가 있을 때만 받습니다** (APP-751, APP-756, APP-786).
 
-    받기 전에 큐 몫을 잡고 빈 자리를 기다립니다. 한가한 long poll 은 자리를 쥐지 않고, 큐 몫이
-    전체보다 하나 적어 큐가 밀려도 프로젝트 분석이 자리를 얻습니다. 받은 메시지는 곧바로 자리를
-    잡아 따로 돌고, 그 사이 자리를 빼앗겼으면 숨겨 두지 않고 곧바로 되돌립니다.
+    받기 전에 빈 자리를 기다립니다. 한가한 long poll 은 자리를 쥐지 않습니다. 받은 메시지는 곧바로
+    자리를 잡아 따로 돌고, 그 사이 자리를 빼앗겼으면 숨겨 두지 않고 곧바로 되돌립니다. 자리 풀은 이
+    소비자 하나가 씁니다 — 다른 분석 종류와 나누지 않아 한쪽이 밀려도 다른 쪽 자리는 비지 않습니다.
+
+    `event_type` 하나만 처리하고 다른 이벤트는 모르는 것으로 지웁니다. `label` 은 로그에 쓰는 이름입니다.
     """
 
     def __init__(
@@ -377,6 +378,8 @@ class AnalysisQueueConsumer(SqsConsumer):
         handler: AnalysisHandler,
         slots: LimitedSingleFlight,
         *,
+        event_type: str,
+        label: str,
         observer: QueueConsumerObserver,
         retry_seconds: float = 5.0,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
@@ -393,6 +396,8 @@ class AnalysisQueueConsumer(SqsConsumer):
             observer=observer,
         )
         self._analysis = handler
+        self._event_type = event_type
+        self._label = label
         self._slots = slots
         self._drain_seconds = drain_seconds
         self._group: TaskGroup | None = None
@@ -421,7 +426,7 @@ class AnalysisQueueConsumer(SqsConsumer):
     async def _cancel_after_drain(self) -> None:
         await self._sleep(self._drain_seconds)
         if self._group is not None:
-            logger.warning("종료 상한 안에 못 끝낸 회의 분석을 취소하고 되돌립니다")
+            logger.warning("종료 상한 안에 못 끝낸 %s을 취소하고 되돌립니다", self._label)
             self._group.cancel_scope.cancel()
 
     async def poll(self, queue_url: str) -> None:
@@ -447,7 +452,7 @@ class AnalysisQueueConsumer(SqsConsumer):
                     await self._process(queue_url, message)
 
     async def _process(self, queue_url: str, message: Mapping[str, Any]) -> None:
-        handlers: dict[str, Handler] = {ANALYSIS_EVENT: self._analysis}
+        handlers: dict[str, Handler] = {self._event_type: self._analysis}
         verdict: Verdict | None = None
         started = self._monotonic()
         try:
@@ -489,7 +494,8 @@ class AnalysisQueueConsumer(SqsConsumer):
             return
         self._redelivery_alerted.add(message_id)
         logger.error(
-            "회의 분석 요청이 여러 번 되돌아와 곧 DLQ 로 갈 수 있습니다: request_id=%s receive_count=%d",
+            "%s 요청이 여러 번 되돌아와 곧 DLQ 로 갈 수 있습니다: request_id=%s receive_count=%d",
+            self._label,
             _request_id(message),
             count,
         )

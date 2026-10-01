@@ -9,7 +9,7 @@ from heymoa.infrastructure.observability.analysis_capacity import AnalysisCapaci
 async def test_실제_확보와_포화_판정을_서로_다른_지표로_남깁니다() -> None:
     reader = InMemoryMetricReader()
     provider = MeterProvider(metric_readers=[reader])
-    observer = AnalysisCapacityObserver(provider.get_meter("test"))
+    observer = AnalysisCapacityObserver("project", provider.get_meter("test"))
     running = LimitedSingleFlight(1, observer.report_claim)
 
     async def competing() -> None:
@@ -31,6 +31,9 @@ async def test_실제_확보와_포화_판정을_서로_다른_지표로_남깁�
             if isinstance(metric.data, Sum)
             for point in metric.data.data_points
         }
-        assert values == {(("available", True),): 2, (("available", False),): 1}
+        assert values == {
+            (("available", True), ("pool", "project")): 2,
+            (("available", False), ("pool", "project")): 1,
+        }
     finally:
         provider.shutdown()

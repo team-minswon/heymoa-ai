@@ -6,7 +6,7 @@ FastAPI + LangGraph, **내부 전용**. 브라우저는 절대 여기 직접 닿
 책임은 셋이다:
 
 1. 회의 분석. SQS 큐에서 요청 ID를 받아 본문을 heymoa-server `GET /internal/v1/meeting-analyses/{requestId}`로 되묻고, 영역(RELATIONS·EVALUATION·SUMMARY)이 끝나면 heymoa-server로 callback
-2. `POST /internal/v1/project-analyses`. 프로젝트 승인 지식을 받아 202로 끊고, 개념 요약이 끝나면 callback
+2. 프로젝트 분석(개념 요약). 별도 SQS 큐에서 요청 ID를 받아 heymoa-server `GET /internal/v1/project-analyses/{requestId}`로 본문을 되묻고, 개념 요약이 끝나면 callback. 회의와 자리 풀을 따로 쥔다
 3. `POST /internal/v1/agent-chats/{chatId}/messages`. 202로 끊고 LangGraph 루프의 프레임을 Valkey Stream `heymoa:turn:{turnId}` 에 쓴다
 
 ## 규칙 6개

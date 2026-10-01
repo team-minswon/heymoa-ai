@@ -163,6 +163,9 @@ services:
       # 지운 노트 메시지(APP-711)도 같은 엔드포인트의 heymoa-ai 큐에서 받습니다.
       SQS_CONSUMER_ENABLED: "true"
       ANALYSIS_QUEUE_NAME: heymoa-meeting-analysis
+      # 프로젝트 분석(개념 요약) 요청도 큐로 받습니다(APP-786).
+      PROJECT_CONSUMER_ENABLED: "true"
+      PROJECT_QUEUE_NAME: heymoa-project-analysis
       AWS_ENDPOINT_URL_SQS: http://ministack:4566
       AWS_ACCESS_KEY_ID: pair
       AWS_SECRET_ACCESS_KEY: pair

@@ -2,7 +2,6 @@ import dataclasses
 import socket
 from contextlib import AsyncExitStack
 from typing import Any, cast
-from uuid import uuid4
 
 import anyio
 import httpx
@@ -12,7 +11,6 @@ from psycopg_pool import PoolTimeout
 from sqlalchemy import text
 from sqlalchemy.exc import TimeoutError as SqlTimeout
 
-from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.infrastructure.config.settings import DatabaseSettings
 from heymoa.infrastructure.container import assemble
 from heymoa.infrastructure.container.config import Settings
@@ -159,7 +157,7 @@ async def test_DB에서_두_풀의_연결이_서비스_이름으로_보입니다
         await engine.dispose()
 
 
-async def test_조립은_정책의_분석_몫을_회의와_프로젝트의_공유_실행에_적용합니다(
+async def test_조립은_정책의_분석_몫을_회의와_프로젝트의_자리_풀_둘로_나눠_적용합니다(
     database_environment: DatabaseSettings,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -171,20 +169,11 @@ async def test_조립은_정책의_분석_몫을_회의와_프로젝트의_공�
     }.items():
         monkeypatch.setenv(name, value)
     settings = Settings.from_env()
-    two_analyses = SMALL.model_copy(update={"analysis_share": 4})
-    policies = dataclasses.replace(load_policies(), database=two_analyses)
-    engine = create_engine(settings.database.url, settings.database, two_analyses)
-    checkpoint = create_checkpoint_pool(settings.database.url, settings.database, two_analyses)
+    three_analyses = SMALL.model_copy(update={"analysis_share": 6})
+    policies = dataclasses.replace(load_policies(), database=three_analyses)
+    engine = create_engine(settings.database.url, settings.database, three_analyses)
+    checkpoint = create_checkpoint_pool(settings.database.url, settings.database, three_analyses)
     stream = valkey.Redis()
-    release, ready = anyio.Event(), anyio.Event()
-    decisions: list[bool] = []
-
-    async def occupy(running: SingleFlight) -> None:
-        async with running.claim(str(uuid4())) as acquired:
-            decisions.append(acquired)
-            if len(decisions) == 2:
-                ready.set()
-            await release.wait()
 
     try:
         async with httpx.AsyncClient() as server:
@@ -199,19 +188,12 @@ async def test_조립은_정책의_분석_몫을_회의와_프로젝트의_공�
                 stream,
                 embeddings=cast(Any, None),
             )
-            # 모델 실행 없이 두 서비스가 같은 잠금 자원을 공유하는지 확인합니다.
-            meeting: SingleFlight = cast(Any, assembled.meeting_analysis)._running
-            project: SingleFlight = cast(Any, assembled.project_analysis)._running
-            with anyio.fail_after(5):
-                async with anyio.create_task_group() as tasks:
-                    tasks.start_soon(occupy, meeting)
-                    tasks.start_soon(occupy, project)
-                    await ready.wait()
-                    try:
-                        async with project.claim(str(uuid4())) as third:
-                            assert (decisions, third) == ([True, True], False)
-                    finally:
-                        release.set()
+            slots = assembled.analysis_slots
+            assert cast(Any, assembled.meeting_analysis)._running is slots.meeting
+            assert (
+                int(cast(Any, slots.meeting)._capacity.total_tokens),
+                int(cast(Any, slots.project)._capacity.total_tokens),
+            ) == (2, 1), "총 자리 셋에서 프로젝트 하나를 떼고 회의가 나머지를 갖습니다"
     finally:
         await stream.aclose()
         await checkpoint.close()

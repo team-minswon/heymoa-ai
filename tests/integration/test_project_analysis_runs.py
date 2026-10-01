@@ -17,7 +17,7 @@ from heymoa.application.dto.project_analysis.job import (
     ProjectPurpose,
     ProjectSuccess,
 )
-from heymoa.application.dto.project_analysis.run import ProjectRunConflictError
+from heymoa.application.dto.project_analysis.run import ProjectRunConflictError, ProjectRunStatus
 from heymoa.application.dto.project_analysis.summary import ProjectSummary
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.policies.callback import CallbackTarget
@@ -123,16 +123,42 @@ async def test_종결_재전달은_바이트와_결과_버전을_유지합니다
         await runs.save_result(job.run_id, OWNER, ProjectFailure("LATE", "늦은 실패"))
 
 
-async def test_중단_실행은_같은_요청으로_재생성하지_않습니다(
+async def test_끊긴_실행은_한_번_접수로_돌리고_두_번째는_중단으로_닫습니다(
     factory: Any, job: ProjectAnalysisJob
 ) -> None:
     runs = PgProjectRuns(factory)
     await runs.accept(job)
     await runs.start(job.run_id, OWNER, -1)
-    terminal = await runs.interrupt_stale(job.run_id)
-    assert terminal is not None and await runs.accept(job) == terminal
+    restarted = await runs.restart_stale(job.run_id)
+    assert restarted is not None and (restarted.status, restarted.restarted) == (
+        ProjectRunStatus.ACCEPTED,
+        True,
+    )
+    assert await runs.accept(job) == restarted
+    await runs.start(job.run_id, new_tsid(), -1)
+    terminal = await runs.restart_stale(job.run_id)
+    assert terminal is not None and terminal.status is ProjectRunStatus.TERMINAL
+    assert await runs.accept(job) == terminal
     with pytest.raises(ProjectRunConflictError):
         await runs.start(job.run_id, new_tsid(), LEASE)
+
+
+async def test_임대가_남은_실행은_넘겨받지_않고_종료로_끊긴_실행은_접수로_되돌립니다(
+    factory: Any, job: ProjectAnalysisJob
+) -> None:
+    runs = PgProjectRuns(factory)
+    await runs.accept(job)
+    await runs.start(job.run_id, OWNER, LEASE)
+    assert await runs.restart_stale(job.run_id) is None
+
+    released = await runs.release(job.run_id, OWNER)
+
+    assert (released.status, released.owner, released.restarted) == (
+        ProjectRunStatus.ACCEPTED,
+        None,
+        False,
+    )
+    assert await runs.load(job.run_id) == released
 
 
 async def test_보관_오류는_성공이나_종결로_바뀌지_않습니다(
