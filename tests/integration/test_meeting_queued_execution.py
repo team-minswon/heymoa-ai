@@ -12,6 +12,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import anyio
+import httpx
 import pytest
 
 from heymoa.application.dto.meeting_analysis.run import MeetingRun, MeetingRunStatus
@@ -20,6 +21,7 @@ from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
 from heymoa.infrastructure.persistence.meeting_archive import input_version
+from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
 from tests.doubles.ports import Running, idle_indexing
 from tests.factories.policies import RUN_LEASE
 from tests.integration import test_meeting_analysis_runs as storage
@@ -243,3 +245,42 @@ async def test_종료_정리가_실패하면_WARN_만_남기고_취소를_올립
         "못 되돌렸으니 다음 수신이 임대 만료 뒤에 끊긴 실행으로 넘겨받습니다"
     )
     assert "OSError" in caplog.text
+
+
+def _answering(factory: Any, client: httpx.AsyncClient) -> MeetingExecution:
+    return MeetingExecution(
+        PgMeetingRuns(factory),
+        Blocked(),
+        Generation(),
+        HttpMeetingResultNotifier(client),
+        identifier_factory=new_tsid,
+        input_version_factory=input_version,
+        indexing=idle_indexing(),
+        indexing_timeout_seconds=1.0,
+        lease_seconds=RUN_LEASE,
+    )
+
+
+@pytest.mark.parametrize("status", [400, 404, 409])
+async def test_다시_보내도_같은_거절이면_종결로_두고_메시지를_닫습니다(
+    factory: Any, request_body: Any, status: int
+) -> None:
+    transport = httpx.MockTransport(lambda request: httpx.Response(status))
+    async with httpx.AsyncClient(transport=transport) as client:
+        service = _answering(factory, client)
+
+        assert await service.execute_queued(request_body, REQUESTED_AT) is True
+        assert await service.execute_queued(request_body, REQUESTED_AT) is True
+
+    run = await service.accept(request_body)
+    assert run.status is MeetingRunStatus.TERMINAL
+
+
+@pytest.mark.parametrize("status", [401, 403, 500])
+async def test_거절이_아닌_실패는_예외로_올려_메시지를_남깁니다(
+    factory: Any, request_body: Any, status: int
+) -> None:
+    transport = httpx.MockTransport(lambda request: httpx.Response(status))
+    async with httpx.AsyncClient(transport=transport) as client:
+        with pytest.raises(httpx.HTTPStatusError):
+            await _answering(factory, client).execute_queued(request_body, REQUESTED_AT)

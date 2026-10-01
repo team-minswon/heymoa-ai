@@ -175,7 +175,7 @@ async def test_미등록_kind와_보관된_표시_이름을_보존합니다(run:
     )
 
 
-@pytest.mark.parametrize("status", [200, 202, 301, 307, 400, 401, 500])
+@pytest.mark.parametrize("status", [200, 202, 301, 307, 401, 403, 500])
 async def test_204가_아니면_재시도와_redirect없이_실패를_전파합니다(
     run: MeetingRun, status: int
 ) -> None:
@@ -195,18 +195,51 @@ async def test_204가_아니면_재시도와_redirect없이_실패를_전파합�
     assert len(calls) == 1
 
 
-async def test_409_는_다시_보내도_같은_거절이라_ERROR_로_남기고_끝냅니다(
-    run: MeetingRun, caplog: pytest.LogCaptureFixture
+def _rejecting(status: int, code: str | None) -> httpx.MockTransport:
+    body = {"success": False, "error": {"code": code, "message": "거절"}} if code else None
+    return httpx.MockTransport(lambda request: httpx.Response(status, json=body))
+
+
+@pytest.mark.parametrize(
+    ("status", "code"), [(400, "BAD_REQUEST"), (404, "PROJECT_NOT_FOUND"), (409, None)]
+)
+async def test_다시_보내도_같은_거절은_로그를_남기고_끝냅니다(
+    run: MeetingRun, caplog: pytest.LogCaptureFixture, status: int, code: str | None
 ) -> None:
-    """계약상 409 는 보관한 요청·결과와의 충돌입니다. 같은 결과를 몇 번 다시 보내도 같습니다."""
-    transport = httpx.MockTransport(lambda request: httpx.Response(409))
-    async with httpx.AsyncClient(transport=transport) as client:
-        with caplog.at_level(logging.ERROR):
+    async with httpx.AsyncClient(transport=_rejecting(status, code)) as client:
+        with caplog.at_level(logging.WARNING):
             await HttpMeetingResultNotifier(client).notify(
                 run, CallbackTarget(run.callback_url, None)
             )
 
-    assert str(run.run_id) in caplog.text
+    [record] = caplog.records
+    assert record.levelno == (logging.WARNING if status == 404 else logging.ERROR)
+    message = record.getMessage()
+    assert f"run_id={run.run_id}" in message and f"note_id={run.note_id}" in message
+    assert f"status={status}" in message
+    if code:
+        assert f"code={code}" in message
+
+
+async def test_범용_409_는_닫지_않고_올립니다(run: MeetingRun) -> None:
+    body = {"success": False, "error": {"code": "CONFLICT", "message": "충돌"}}
+    transport = httpx.MockTransport(lambda request: httpx.Response(409, json=body))
+    async with httpx.AsyncClient(transport=transport) as client:
+        with pytest.raises(httpx.HTTPStatusError):
+            await HttpMeetingResultNotifier(client).notify(
+                run, CallbackTarget(run.callback_url, None)
+            )
+
+
+async def test_시간_초과는_삼키지_않고_올립니다(run: MeetingRun) -> None:
+    def timeout(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("느립니다", request=request)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(timeout)) as client:
+        with pytest.raises(httpx.ReadTimeout):
+            await HttpMeetingResultNotifier(client).notify(
+                run, CallbackTarget(run.callback_url, None)
+            )
 
 
 async def test_target에_없는_토큰은_client_기본값에서도_상속하지_않습니다(run: MeetingRun) -> None:
