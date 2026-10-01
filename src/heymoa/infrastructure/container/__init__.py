@@ -51,6 +51,7 @@ from heymoa.infrastructure.container.adapters import (
 )
 from heymoa.infrastructure.container.analysis_lanes import (
     build_analysis_running,
+    build_knowledge_index,
     build_meeting_analysis,
     build_project_analysis,
     build_project_candidates,
@@ -447,7 +448,11 @@ def assemble(
             server,
             models,
             prompts,
-            (search, build_proposal_search(engine, embeddings)),
+            (
+                search,
+                build_proposal_search(engine, embeddings),
+                build_knowledge_index(policies, engine, embeddings),
+            ),
             checkpointer,
             tracing,
         ),

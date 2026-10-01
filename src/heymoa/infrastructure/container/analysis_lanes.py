@@ -77,6 +77,7 @@ from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer
 
 __all__ = [
     "build_analysis_running",
+    "build_knowledge_index",
     "build_meeting_analysis",
     "build_project_analysis",
     "build_project_candidates",
@@ -187,6 +188,20 @@ def build_meeting_analysis(
     )
 
 
+def build_knowledge_index(
+    policies: Policies, engine: AsyncEngine, embeddings: Embeddings
+) -> MeasuredProjectKnowledgeIndex:
+    """승인 항목 색인입니다. 회의 분석의 프로젝트 대비가 채우고, 채팅의 승인 지식 한 걸음이 읽습니다."""
+    return MeasuredProjectKnowledgeIndex(
+        PgProjectKnowledgeIndex(
+            create_session_factory(engine),
+            embeddings,
+            policies.meeting_analysis.project_candidates.index_embedding_batch,
+        ),
+        KnowledgeIndexObserver(),
+    )
+
+
 def build_project_candidates(
     settings: Settings,
     policies: Policies,
@@ -196,14 +211,7 @@ def build_project_candidates(
 ) -> ProjectCandidates:
     token = settings.server.internal_token.get_secret_value()
     policy = policies.meeting_analysis.project_candidates
-    index = MeasuredProjectKnowledgeIndex(
-        PgProjectKnowledgeIndex(
-            create_session_factory(engine),
-            embeddings,
-            policy.index_embedding_batch,
-        ),
-        KnowledgeIndexObserver(),
-    )
+    index = build_knowledge_index(policies, engine, embeddings)
     return ProjectCandidates(
         ProjectIndexSync(
             MeasuredProjectKnowledge(

@@ -237,14 +237,14 @@ def _traversal(**overrides: Any) -> dict[str, Any]:
     return {"traversals": [traversal | overrides]}
 
 
-def _hop_turn(depth: int = 2, *requests: ServedRequest) -> dict[str, Any]:
+def _hop_turn(*requests: ServedRequest) -> dict[str, Any]:
     reads = requests or (
         _relations(["A"], "OUTGOING", ["R1"]),
         _relations(["B"], "OUTGOING", ["R2"]),
     )
     return _turn(
-        ["project.knowledge_graph"],
-        {"project.knowledge_graph": [{"start": ["K1"], "depth": depth}]},
+        ["project.knowledge_hop"],
+        {"project.knowledge_hop": [{"items": ["K1"], "looking_for": "배경"}]},
         [_knowledge("P", "items"), *reads],
     )
 
@@ -256,23 +256,19 @@ def test_차례별_frontier_와_관계가_맞으면_통과한다() -> None:
 def test_차례별_frontier_가_다르면_위반이다() -> None:
     reads = (_relations(["A"], "OUTGOING", ["R1"]), _relations(["C"], "OUTGOING", ["R2"]))
 
-    assert _check(_traversal(), _hop_turn(2, *reads)).verdict is Verdict.VIOLATION
+    assert _check(_traversal(), _hop_turn(*reads)).verdict is Verdict.VIOLATION
 
 
 def test_탐색_방향이_다르면_위반이다() -> None:
     reads = (_relations(["A"], "INCOMING", ["R1"]), _relations(["B"], "INCOMING", ["R2"]))
 
-    assert _check(_traversal(), _hop_turn(2, *reads)).verdict is Verdict.VIOLATION
-
-
-def test_도구에_넘긴_깊이가_다르면_위반이다() -> None:
-    assert _check(_traversal(), _hop_turn(3)).verdict is Verdict.VIOLATION
+    assert _check(_traversal(), _hop_turn(*reads)).verdict is Verdict.VIOLATION
 
 
 def test_읽은_관계_id_집합이_다르면_위반이다() -> None:
     reads = (_relations(["A"], "OUTGOING", ["R1"]), _relations(["B"], "OUTGOING", ["R9"]))
 
-    assert _check(_traversal(), _hop_turn(2, *reads)).verdict is Verdict.VIOLATION
+    assert _check(_traversal(), _hop_turn(*reads)).verdict is Verdict.VIOLATION
 
 
 def test_탐색이_필요_없는_케이스에서_관계를_조회하면_위반이다() -> None:

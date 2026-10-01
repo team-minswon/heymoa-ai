@@ -9,6 +9,7 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from heymoa.application.dto.credentials import ToolCredentials
 from heymoa.application.interfaces.agent import AgentRunner, AgentSession
 from heymoa.application.interfaces.context import TurnContext
+from heymoa.application.interfaces.project_knowledge_index import ProjectKnowledgeIndex
 from heymoa.application.interfaces.proposal_search import ProposalSearch
 from heymoa.application.interfaces.transcript_search import TranscriptSearch
 from heymoa.application.policies.chat import ChatPolicy, ResolvedProfile
@@ -165,6 +166,7 @@ def build_chat_runner(
     external_writes: bool,
     checkpointer: BaseCheckpointSaver[str],
     tracing: Callbacks,
+    knowledge_index: ProjectKnowledgeIndex | None = None,
 ) -> LangGraphAgentRunner:
     """채팅 runner 를 엮습니다. 운영 조립과 벤치마크가 같은 배선을 쓰도록 이 함수 하나로 만듭니다.
 
@@ -178,6 +180,7 @@ def build_chat_runner(
         proposals: 명제 검색입니다. 비우면 `proposals_search` 가 쓸 수 없다고 답합니다.
         provider: Linear·GitHub 호출의 transport 입니다. 비우면 실제 provider 로 나갑니다.
         external_writes: 쓰기 도구가 provider 에 실제로 써도 되는지입니다.
+        knowledge_index: 승인 항목 색인입니다. 비우면 승인 지식 한 걸음이 이웃을 관계 순서로 싣습니다.
     """
     return LangGraphAgentRunner(
         policies.chat,
@@ -199,6 +202,7 @@ def build_chat_runner(
             ),
             external_writes=external_writes,
             proposals=proposals,
+            knowledge_index=knowledge_index,
         ),
         TurnScopedContexts(HttpContextSource(server, token, policies.server_reads)),
         checkpointer,

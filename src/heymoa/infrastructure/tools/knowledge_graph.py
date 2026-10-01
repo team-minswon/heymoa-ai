@@ -1,3 +1,9 @@
+"""승인 지식 한 걸음(`project_knowledge_hop`). 항목 몇 개의 직접 관계만 읽고, 이웃을 찾는 것과 가까운 순서로 싣습니다.
+
+여러 단계를 코드가 한 번에 훑지 않습니다. 모델이 한 걸음씩 결과를 읽고 다음에 디딜 항목을 고릅니다 —
+걸음마다 상위 이웃만 실어 결과가 프로젝트 크기만큼 커지지 않게 합니다.
+"""
+
 import logging
 from typing import Literal
 
@@ -7,12 +13,18 @@ from langchain_core.tools import BaseTool
 from heymoa.application.dto.knowledge_graph import GraphTraversal
 from heymoa.application.dto.project_analysis.input import ApprovedReference
 from heymoa.application.dto.project_knowledge import KnowledgeReadError
+from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.knowledge_graph import GraphTraverser
+from heymoa.application.interfaces.project_knowledge_index import (
+    KnowledgeAxes,
+    ProjectKnowledgeIndex,
+)
 from heymoa.application.policies.chat import RenderingLimits
 from heymoa.application.services.failure_sites import failure_where
+from heymoa.application.services.knowledge_graph import rank_neighbors
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection
 from heymoa.infrastructure.external.http import FailureError
-from heymoa.infrastructure.rendering.knowledge_graph import render_traversal
+from heymoa.infrastructure.rendering.knowledge_graph import render_hop
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.project_knowledge import (
     INVALID_REQUEST,
@@ -25,54 +37,63 @@ from heymoa.infrastructure.tools.project_knowledge import (
     require_handle,
 )
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
-from heymoa.infrastructure.tools.spec import ToolSpec
+from heymoa.infrastructure.tools.search_args import MAX_QUERIES
+from heymoa.infrastructure.tools.spec import ToolSpec, to_one_line
 
-__all__ = ["build_traverse", "tool_specs"]
+__all__ = ["HOP", "build_hop", "tool_specs"]
 
 logger = logging.getLogger(__name__)
 
-_NAME = "project_knowledge_graph"
+HOP = "project_knowledge_hop"
+
+UNSORTED = "이웃을 찾는 것과의 가까움으로 정렬하지 못해 관계 순서로 실었습니다."
 
 
-def build_traverse(graph: GraphTraverser, limits: RenderingLimits) -> BaseTool:
+def build_hop(
+    graph: GraphTraverser, index: ProjectKnowledgeIndex | None, limits: RenderingLimits
+) -> BaseTool:
+    """`index` 가 없으면(색인을 안 둔 환경) 이웃을 관계 순서로 싣고 그렇다고 알립니다."""
 
-    @tool(_NAME, response_format="content_and_artifact")
-    async def traverse_graph(
-        start: list[str],
-        depth: int,
+    @tool(HOP, response_format="content_and_artifact")
+    async def hop(
+        items: list[str],
+        looking_for: str,
         runtime: ToolRuntime[AgentContext],
         direction: Literal["OUTGOING", "INCOMING", "BOTH"] = "BOTH",
     ) -> tuple[str, ToolResult]:
-        """승인 항목 사이의 관계를 여러 단계 따라가 이어진 항목과 관계를 한 번에 읽습니다.
+        """승인 항목에서 한 걸음, 직접 이어진 항목과 관계를 읽습니다. 이웃은 찾는 것과 가까운 순서로 상위만 옵니다.
 
-        언제 부르나: 「이 결정이 왜 나왔나」「이 이슈 때문에 바뀐 것」처럼 결정·할 일·이슈가 몇 단계로
-        이어진 배경을 물을 때입니다. 항목 하나의 직접 관계만이면 project_knowledge_read(item) 로 충분합니다.
+        언제 부르나: 「이 결정이 왜 나왔나」「이 이슈 때문에 바뀐 것」처럼 항목 사이를 따라가야 할 때입니다.
+        한 번에 한 걸음입니다. 결과에서 다음에 디딜 항목을 골라 그 번호로 다시 부릅니다.
 
         인자:
-        - start: 시작 항목 번호들. 한 프로젝트의 것이어야 합니다. 예: start=["K7"]
-        - depth: 몇 단계까지 따라가나. 직접 관계만이면 1, 배경까지면 2~3. 예: depth=2
-        - direction: OUTGOING(이 항목이 가리키는 쪽), INCOMING(이 항목을 가리키는 쪽), BOTH(기본)
+        - items: 출발 항목 번호 1~3개. 한 프로젝트의 것이어야 합니다. 예: items=["K7"]
+        - looking_for: 이 걸음에서 찾는 것 한 줄. 이웃을 이 말과 가까운 순서로 세웁니다. 예: "수수료를 바꾼 이유"
+        - direction: OUTGOING(출발 항목이 가리키는 쪽), INCOMING(출발 항목을 가리키는 쪽), BOTH(기본)
 
-        결과 읽기: 관계는 시간순으로 읽고, 나중 관계가 앞의 것을 바꿨으면 나중 것이 지금 기준입니다.
-        머리에 「일부입니다」가 있으면 상한에 잘린 것이니 「더 따라가지 못한 항목」을 start 로 주어 이어
-        읽습니다. 근거 본문은 실리지 않으니 project_knowledge_read(item) 로 따로 읽습니다.
+        결과 읽기: 이웃 줄 아래에 출발 항목과 잇는 관계가 붙습니다. 관계는 시간순으로 읽고, 나중 관계가 앞의 것을
+        바꿨으면 나중 것이 지금 기준입니다. 근거 본문은 project_knowledge_read(item) 로 따로 읽습니다.
         """
         context = runtime.context
         try:
-            project_id, version, frontier = _frontier(context, start)
+            project_id, version, frontier = _frontier(context, items[:MAX_QUERIES])
             reader, project = reader_for(context, project_id)
-            request = GraphTraversal(
-                project, version, frontier, TraversalDirection(direction), depth
-            )
+            request = GraphTraversal(project, version, frontier, TraversalDirection(direction), 1)
             result = await graph.traverse(reader, request)
-            text = render_traversal(
+            ends = (end for each in result.relations for end in (each.source, each.target))
+            neighbors = list(dict.fromkeys(end for end in ends if end not in frontier))
+            axes = await _measure(index, project, looking_for)
+            ranked = rank_neighbors(neighbors, axes or ())[: limits.hop_neighbors]
+            text = render_hop(
                 result,
+                ranked,
+                len(neighbors),
                 project_id,
-                limits.tool_result_chars,
-                limits.relation_item_chars,
+                limits.index_item_chars,
                 context.references,
             )
-            return succeeded_with(text, found=len(result.items))
+            notice = UNSORTED if axes is None and neighbors else ""
+            return succeeded_with(text, found=len(ranked), notice=notice)
         except KnowledgeReadError as error:
             logger.debug(
                 "승인 지식을 못 읽어 모델에게 돌려줍니다: code=%s %s",
@@ -81,36 +102,63 @@ def build_traverse(graph: GraphTraverser, limits: RenderingLimits) -> BaseTool:
             )
             return failed_with(failure_text(error.code))
         except UnknownReferenceError as error:
-            return rejected(_NAME, error, UNKNOWN_REFERENCE)
+            return rejected(HOP, error, UNKNOWN_REFERENCE)
         except FailureError as error:
-            return rejected(_NAME, error, str(error))
+            return rejected(HOP, error, str(error))
         except ValueError as error:
-            return rejected(_NAME, error, INVALID_REQUEST)
+            return rejected(HOP, error, INVALID_REQUEST)
 
-    return traverse_graph
+    return hop
+
+
+async def _measure(
+    index: ProjectKnowledgeIndex | None, project: Tsid, looking_for: str
+) -> tuple[KnowledgeAxes, ...] | None:
+    """찾는 것과 프로젝트 항목의 가까움입니다. 못 재면 없다고 돌려줘 관계 순서로 싣게 합니다.
+
+    가까움은 순서에만 쓰입니다. 재지 못했다고 읽은 관계를 버리면 한 걸음이 통째로 사라집니다.
+    """
+    query = " ".join(looking_for.split())
+    if index is None or not query:
+        return None
+    try:
+        measured = await index.measure_axes(project, (query,))
+    except Exception as error:  # 임베딩 제공자의 실패는 종류가 열려 있습니다
+        logger.warning(
+            "이웃 가까움을 재지 못해 관계 순서로 싣습니다: error_type=%s %s",
+            type(error).__name__,
+            failure_where(error),
+        )
+        return None
+    return measured[0] if measured else None
 
 
 def _frontier(
     context: AgentContext, start: list[str]
 ) -> tuple[str, int, tuple[ApprovedReference, ...]]:
-    """시작 번호들을 한 프로젝트·한 승인 버전의 항목 참조로 되돌립니다. 섞이면 요청 오류입니다."""
+    """출발 번호들을 한 프로젝트·한 승인 버전의 항목 참조로 되돌립니다. 섞이면 요청 오류입니다."""
     handles = [require_handle(context, label) for label in start]
     projects = {handle.project_id for handle in handles}
     versions = {handle.approval_version for handle in handles}
     if len(projects) != 1 or len(versions) != 1:
-        raise invalid_request("시작 항목은 한 프로젝트, 한 승인 버전의 것이어야 합니다")
+        raise invalid_request("출발 항목은 한 프로젝트, 한 승인 버전의 것이어야 합니다")
     return projects.pop(), versions.pop(), tuple(handle.reference for handle in handles)
+
+
+def _summarize(args: object) -> str:
+    looking = to_one_line(args.get("looking_for")) if isinstance(args, dict) else ""
+    return f"승인 지식 한 걸음 · {looking}" if looking else "승인 지식 한 걸음"
 
 
 def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
     return (
         ToolSpec(
-            "project.knowledge_graph",
+            "project.knowledge_hop",
             "project.knowledge",
             "read",
             None,
-            lambda deps: build_traverse(deps.graph, limits),
+            lambda deps: build_hop(deps.graph, deps.knowledge_index, limits),
             limits.tool_result_chars,
-            summarize=lambda _: "승인 지식 여러 단계 읽기",
+            summarize=_summarize,
         ),
     )

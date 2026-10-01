@@ -1,13 +1,14 @@
-"""탐색 결과를 모델이 읽는 문장으로 옮깁니다.
+"""한 걸음 탐색 결과를 모델이 읽는 문장으로 옮깁니다.
 
 관계의 source 는 나중 승인 항목이고 target 은 그것이 가리킨 이전 항목입니다. `source → target`
 화살표를 그대로 보이면 모델이 시간순으로 읽어 이력을 거꾸로 말해서, 관계마다 방향의 뜻을 말로 씁니다.
 
-관계와 사슬 문장의 번호 옆에는 항목 내용 첫머리를 붙입니다. 번호만 이은 줄은 모델이 답에 그대로
+관계 문장의 번호 옆에는 항목 내용 첫머리를 붙입니다. 번호만 이은 줄은 모델이 답에 그대로
 옮기고, 사용자에게 흘릴 때 번호가 걷혀 내용 없는 「→ → →」 가 됩니다.
 """
 
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 
 from heymoa.application.dto.knowledge_graph import TraversalResult
 from heymoa.application.dto.project_analysis.input import (
@@ -15,13 +16,12 @@ from heymoa.application.dto.project_analysis.input import (
     ApprovedReference,
     ApprovedRelation,
 )
-from heymoa.application.dto.project_knowledge import KnowledgeReadError, KnowledgeReadFailure
 from heymoa.application.services.chat_references import ChatReferences, KnowledgeHandle
+from heymoa.domain.value_objects.knowledge_graph import TraversalOutcome
 from heymoa.domain.value_objects.project_relation import ProjectRelationKind
-from heymoa.infrastructure.observability.project_knowledge import record_clipped
 from heymoa.infrastructure.rendering.project_knowledge import render_line
 
-__all__ = ["render_traversal"]
+__all__ = ["render_hop"]
 
 type _Label = Callable[[ApprovedReference], str]
 
@@ -37,72 +37,55 @@ _SENTENCES = {
 """이전 항목을 끝내지 않는 관계의 문장입니다. 끝내는 관계(대체·보강)는 이전 → 나중으로 씁니다."""
 
 
-def render_traversal(
+def render_hop(
     value: TraversalResult,
+    ranked: Sequence[ApprovedReference],
+    total: int,
     project_id: str,
-    limit: int,
     item_chars: int,
     references: ChatReferences,
 ) -> str:
-    """탐색 결과를 예산 안의 문장으로 만듭니다.
+    """한 걸음 이웃을 받은 순서(찾는 것과 가까운 순)로 싣고, 이웃마다 시작 항목과 잇는 관계를 바로 아래 둡니다.
 
-    예산을 넘으면 **뒤쪽 관계부터** 뺍니다. 관계는 발견 순서라 뒤쪽이 더 깊은 단계이고,
-    항목은 남은 관계가 가리키는 것만 실어 그래프가 끊기지 않게 합니다. 뺀 수를 알리고
-    일부라고도 밝힙니다 — 탐색이 다 읽었어도 모델이 본 것은 일부입니다. 관계를 하나도 못
-    실으면 빈 그래프 대신 실패입니다.
+    항목 줄의 내용은 첫 줄을 `item_chars` 까지만 싣습니다. 전문은 `project_knowledge_read` 가 엽니다.
+
+    Args:
+        ranked: 실을 이웃입니다. 이미 정책 수로 줄인 것입니다.
+        total: 줄이기 전 이웃 수입니다. 실은 수와 다르면 그 사실을 머리에 밝힙니다.
     """
-
-    def label(reference: ApprovedReference) -> str:
-        handle = KnowledgeHandle(project_id, value.approval_version, reference)
-        return f"[{references.items.label_of(handle)}]"
-
-    contents = {item.reference: item.content for item in value.items}
+    items = {item.reference: item for item in value.items}
+    version = value.approval_version
 
     def named(reference: ApprovedReference) -> str:
-        content = contents[reference]
-        brief = content[:item_chars] + "…" if len(content) > item_chars else content
-        return f"{label(reference)} {brief}"
+        handle = KnowledgeHandle(project_id, version, reference)
+        return f"[{references.items.label_of(handle)}] {_first_line(items[reference].content, item_chars)}"
 
-    version = value.approval_version
-    for count in range(len(value.relations), 0 if value.relations else -1, -1):
-        relations = value.relations[:count]
-        touched = {end for relation in relations for end in (relation.source, relation.target)}
-        items = [item for item in value.items if item.reference in touched]
-        # 번호는 처음 보인 순서로 매겨집니다. 항목 → 관계 → 못 읽은 항목 순으로 불러 번호를 지킵니다.
-        item_lines = [_item_line(item, project_id, version, references) for item in items]
-        current = {item.reference: item.current for item in items}
-        relation_lines = [_relation_line(each, current, named, references) for each in relations]
-        unread = [label(reference) for reference in value.unread]
-        lines = [
-            *_status(value, unread, len(value.relations) - count),
-            "# 항목",
-            *item_lines,
-            "# 관계",
-            *(relation_lines or ["(이어진 관계가 없습니다)"]),
-            *_chains(relations, named),
+    current = {item.reference: item.current for item in value.items}
+    lines = [_hop_status(value, len(ranked), total)]
+    for reference in ranked:
+        brief = replace(items[reference], content=_first_line(items[reference].content, item_chars))
+        lines.append(_item_line(brief, project_id, version, references))
+        lines += [
+            "  " + _relation_line(each, current, named, references)
+            for each in value.relations
+            if reference in (each.source, each.target)
         ]
-        text = "\n".join(lines)
-        if len(text) <= limit:
-            record_clipped("traversal", len(value.relations) - count)
-            return text
-    raise KnowledgeReadError(KnowledgeReadFailure.GRAPH_TOO_LARGE)
+    return "\n".join(lines)
 
 
-def _status(value: TraversalResult, unread: Sequence[str], omitted: int) -> list[str]:
-    """머리 문장입니다. 일부만 실었으면 맨 앞에서 밝혀 모델이 없다고 단정하지 않게 합니다."""
-    if not value.outcome.is_partial and not omitted:
-        return [f"탐색 결과: {value.outcome} — 끝까지 읽었습니다."]
-    lines = [
-        f"탐색 결과: {value.outcome} — 일부입니다. "
-        "이어진 것이 더 있을 수 있으니 없다고 하지 않고 어디까지 확인했는지 밝힙니다."
-    ]
-    if unread:
-        lines.append(
-            f"더 따라가지 못한 항목: {', '.join(unread)} — 그 번호를 start 로 다시 탐색하면 이어 읽습니다."
-        )
-    if omitted:
-        lines.append(f"결과가 길어 뒤쪽 관계 {omitted}개를 뺐습니다.")
-    return lines
+def _hop_status(value: TraversalResult, shown: int, total: int) -> str:
+    """머리 문장입니다. 서버 상한에 잘렸거나 이웃을 줄였으면 맨 앞에서 밝혀 없다고 단정하지 않게 합니다."""
+    if not total:
+        return "이 항목들에 이어진 관계가 없습니다."
+    head = f"직접 이어진 이웃 {total}개 중 찾는 것과 가까운 {shown}개입니다."
+    if value.outcome.is_partial and value.outcome is not TraversalOutcome.DEPTH_LIMIT:
+        head += " 서버 상한에 걸려 직접 관계를 다 읽지 못했으니 이어진 것이 더 있을 수 있습니다."
+    return head
+
+
+def _first_line(content: str, chars: int) -> str:
+    line = content.strip().splitlines()[0] if content.strip() else content
+    return line[:chars] + "…" if len(line) > chars else line
 
 
 def _item_line(
@@ -142,39 +125,6 @@ def _relation_line(
             "근거 " + ", ".join(references.evidence.label_of(e) for e in relation.evidence)
         )
     return " · ".join(parts)
-
-
-def _chains(relations: Sequence[ApprovedRelation], label: _Label) -> list[str]:
-    """대체·보강이 둘 이상 이어지면 오래된 것부터 한 줄로 늘어놓습니다."""
-    newer: dict[ApprovedReference, list[ApprovedReference]] = {}
-    for relation in relations:
-        kind = _known_kind(relation.kind)
-        if kind is not None and kind.definition.ends_target:
-            newer.setdefault(relation.target, []).append(relation.source)
-    replaced = {each for news in newer.values() for each in news}
-    paths = [path for root in newer if root not in replaced for path in _paths(root, newer)]
-    long_paths = [path for path in paths if len(path) > 2]
-    if not long_paths:
-        return []
-    return [
-        "# 대체 사슬 (오래된 것부터, 맨 뒤가 가장 나중입니다)",
-        *("- " + " → ".join(label(each) for each in path) for path in long_paths),
-    ]
-
-
-def _paths(
-    start: ApprovedReference, newer: dict[ApprovedReference, list[ApprovedReference]]
-) -> list[list[ApprovedReference]]:
-    """`start` 에서 나중 항목으로 이어지는 경로마다 하나입니다. 되돌아오는 고리는 끊습니다."""
-    found: list[list[ApprovedReference]] = []
-    stack = [[start]]
-    while stack:
-        path = stack.pop()
-        nexts = [each for each in newer.get(path[-1], []) if each not in path]
-        if not nexts:
-            found.append(path)
-        stack.extend([*path, each] for each in reversed(nexts))
-    return found
 
 
 def _known_kind(kind: str) -> ProjectRelationKind | None:

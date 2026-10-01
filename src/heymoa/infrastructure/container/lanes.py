@@ -5,6 +5,7 @@ import redis.asyncio as valkey
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from heymoa.application.interfaces.project_knowledge_index import ProjectKnowledgeIndex
 from heymoa.application.interfaces.proposal_search import ProposalSearch
 from heymoa.application.interfaces.transcript_search import TranscriptSearch
 from heymoa.application.services.chat_message import ChatMessageService
@@ -57,12 +58,12 @@ def build_chat(
     server: httpx.AsyncClient,
     models: ModelRegistry,
     prompts: PromptSource,
-    searches: tuple[TranscriptSearch, ProposalSearch],
+    searches: tuple[TranscriptSearch, ProposalSearch, ProjectKnowledgeIndex],
     checkpointer: AsyncPostgresSaver,
     tracing: observability.Callbacks,
 ) -> ChatMessageService:
-    """`searches` 는 채팅 도구가 찾는 두 색인(전사, 명제)입니다."""
-    search, proposals = searches
+    """`searches` 는 채팅 도구가 찾는 세 색인(전사, 명제, 승인 항목)입니다."""
+    search, proposals, knowledge_index = searches
     runner = build_chat_runner(
         policies,
         models,
@@ -75,5 +76,6 @@ def build_chat(
         external_writes=settings.runtime.external_writes_enabled,
         checkpointer=checkpointer,
         tracing=tracing,
+        knowledge_index=knowledge_index,
     )
     return ChatMessageService(runner, ValkeyTurnLock(stream, policies.turn_lock))

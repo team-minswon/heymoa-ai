@@ -279,5 +279,5 @@ def test_승인_지식_도구는_읽기_요약_탐색_셋이다() -> None:
     assert names == {
         "project_knowledge_read",
         "project_knowledge_summary",
-        "project_knowledge_graph",
+        "project_knowledge_hop",
     }
