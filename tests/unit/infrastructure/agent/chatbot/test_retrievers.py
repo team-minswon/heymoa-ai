@@ -128,18 +128,18 @@ async def test_선택_회의록_하나가_실패해도_다른_선택_회의록�
     ) == (True, True, {available: "읽힌 회의"})
 
 
-async def test_프로젝트_범위는_목록을_좁힌다() -> None:
-    """**펼치지 않습니다.** 노트가 수천 개일 수 있고 멤버십이 요청 사이에 바뀝니다."""
+async def test_프로젝트_범위는_목록의_앞에_서고_나머지도_남는다() -> None:
+    """목록에서 빠진 회의록을 모델이 「없다」로 읽었습니다(compare-*-approval). 순서만 바꿉니다."""
     mine = brief("0NOTE00000001", project_id=PROJECT_ID)
     other = brief("0NOTE00000002", project_id="01JPROJECT002", project_title="다른 것")
-    sources = Sources(notes=workspace(mine, other))
+    sources = Sources(notes=workspace(other, mine))
 
     block = await _block(
         build_retriever(ContextKind.SCOPED, TURN, _deps()),
         _context(sources, project_ids=(PROJECT_ID,)),
     )
 
-    assert TITLE in block and "다른 것" not in block
+    assert -1 < block.find(TITLE) < block.find("다른 것")
 
 
 def test_근거_방식마다_리트리버가_하나씩_있다() -> None:

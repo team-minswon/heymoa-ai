@@ -90,8 +90,8 @@ class Scoped(Retriever):
         inside = [note_id for note_id in turn.note_ids if found.allows(note_id)]
         scoped, unavailable = await self._scoped_notes(context, inside)
         scope = self._scope(scoped, found, references, unavailable)
-        # 프로젝트는 펼치지 않고 목록만 좁혀 멤버십 스냅숏을 범위에 굳히지 않습니다.
-        return scope, notes.index(found.within(turn.project_ids), references)
+        # 선택 프로젝트의 회의록을 앞에 두되 나머지도 싣습니다. 목록이 지도라 빠진 것은 없는 것으로 읽힙니다.
+        return scope, notes.index(found.focused_on(turn.project_ids), references)
 
     def _scope(
         self,

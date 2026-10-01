@@ -118,6 +118,15 @@ class WorkspaceNotes:
             notes=tuple(note for note in self.notes if note.project_id in wanted),
         )
 
+    def focused_on(self, project_ids: Collection[str]) -> "WorkspaceNotes":
+        """선택 프로젝트의 노트를 앞으로 옮깁니다. 나머지도 버리지 않습니다 — 목록에서 빠진
+        노트를 모델이 「없다」로 읽었습니다."""
+        wanted = frozenset(project_ids)
+        return WorkspaceNotes(
+            workspace_id=self.workspace_id,
+            notes=tuple(sorted(self.notes, key=lambda note: note.project_id not in wanted)),
+        )
+
     @property
     def note_ids(self) -> tuple[str, ...]:
         return tuple(note.note_id for note in self.notes)
