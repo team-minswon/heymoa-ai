@@ -61,8 +61,9 @@ def _classifier(
     judge_model: CapturingModel | None,
     observer: RecordingModelObserver | None = None,
     spec: PrecisionJudgeSpec = PRECISION,
+    creates: tuple[dict[str, Any], ...] = (_create(),),
 ) -> LiveContextClassifier:
-    extractor = CapturingModel(_output(creates=[_create()]))
+    extractor = CapturingModel(_output(creates=list(creates)))
     return LiveContextClassifier(
         cast(BaseChatModel, extractor),
         SPEC,
@@ -187,6 +188,30 @@ async def test_판정_실패를_관측에_넘깁니다() -> None:
     await _classifier(judge, observer).classify(_snapshot(), run_key="attempt_1")
 
     assert cast(PrecisionOutcome, observer.judged_calls[0]["outcome"]).error == "ValueError"
+
+
+@pytest.mark.asyncio
+async def test_상한_밖_명제는_판정이_그_번호를_가리켜도_남습니다() -> None:
+    creates = tuple(_create(content=f"명제 {n}") for n in (1, 2, 3))
+    judge = CapturingModel(
+        _verdicts(*({"item": n, "verdict": "DROP", "kind": None} for n in (1, 2, 3)))
+    )
+    spec = PRECISION.model_copy(update={"max_items": 2})
+
+    result = await _classifier(judge, spec=spec, creates=creates).classify(
+        _snapshot(), run_key="attempt_1"
+    )
+
+    assert [change.content for change in result.changes] == ["명제 3"]
+
+
+@pytest.mark.asyncio
+async def test_새로_만들_수_없는_종류로의_변경은_원래_종류로_남깁니다() -> None:
+    judge = CapturingModel(_verdicts({"item": 1, "verdict": "RECLASSIFY", "kind": "AGENDA"}))
+
+    result = await _classifier(judge).classify(_snapshot(), run_key="attempt_1")
+
+    assert result.changes[0].kind is ProposalKind.DECISION
 
 
 def test_항목이_전부_틀리면_판정_실패입니다() -> None:

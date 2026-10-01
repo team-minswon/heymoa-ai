@@ -97,6 +97,15 @@ def test_같은_종류로의_변경은_유지로_셉니다() -> None:
     assert apply_judgements(result, (_create(1),), judged).kept == 1
 
 
+def test_새_종류_없는_종류_변경은_종류를_바꾸지_않습니다() -> None:
+    result = _result(_create(1))
+    judged = {1: PrecisionJudgement(PrecisionVerdict.RECLASSIFY)}
+
+    outcome = apply_judgements(result, (_create(1),), judged)
+
+    assert outcome.result.changes[0].kind is ProposalKind.DECISION
+
+
 def test_판정이_없는_명제는_남깁니다() -> None:
     result = _result(_create(1), _create(2))
     judged = {2: PrecisionJudgement(PrecisionVerdict.DROP)}

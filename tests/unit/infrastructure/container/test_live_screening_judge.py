@@ -50,8 +50,10 @@ def _screening_judge(policies: Policies) -> object:
     return cast(Any, worker)._service._executor._judge
 
 
-def _with_source(source: str) -> Policies:
-    precision = POLICIES.live.precision_judge.model_copy(update={"judge_source": source})
+def _with_source(source: str, *, enabled: bool = True) -> Policies:
+    precision = POLICIES.live.precision_judge.model_copy(
+        update={"judge_source": source, "enabled": enabled}
+    )
     return replace(POLICIES, live=POLICIES.live.model_copy(update={"precision_judge": precision}))
 
 
@@ -61,3 +63,7 @@ def test_정밀_판정_모델이_켜져_있으면_Jev가_새_명제를_거르지
 
 def test_판정자가_Jev면_Jev가_새_명제를_거릅니다() -> None:
     assert isinstance(_screening_judge(_with_source("jev")), JevDecisions)
+
+
+def test_정밀_판정이_꺼져_있으면_판정자가_model이어도_Jev가_새_명제를_거릅니다() -> None:
+    assert isinstance(_screening_judge(_with_source("model", enabled=False)), JevDecisions)
