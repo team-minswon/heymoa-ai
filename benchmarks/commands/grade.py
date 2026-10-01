@@ -54,6 +54,11 @@ def add_grade(parser: argparse.ArgumentParser) -> None:
 def grade(args: argparse.Namespace, settings: BenchmarkSettings, archive: ResultArchive) -> int:
     try:
         settings = with_judge_model(args, settings)
+        if args.replay and is_gateway_free(settings):
+            raise ValueError(
+                "Codex 판정자는 녹음을 지나지 않아 --replay 로 다시 채점할 수 없습니다. "
+                "--judge-source gateway 로 녹음을 재생하거나 --replay 를 빼고 Codex 로 다시 채점합니다"
+            )
         sampling = _claim_sampling(args)
         unbilled = args.replay or is_gateway_free(settings)
         budget = None if unbilled else build_judge_budget(args, settings)

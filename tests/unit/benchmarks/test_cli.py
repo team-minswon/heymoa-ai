@@ -189,3 +189,19 @@ def test_단가표에_없는_앵커_주석_모델이면_판정자_검증이_안_
     settings.write_text(text.replace(annotator, "anthropic/없는-모델"), encoding="utf-8")
     code = main(["--settings", str(settings), *_verify_args(tmp_path), "--paid"], env=_LOCAL)
     assert (code, "anthropic/없는-모델" in capsys.readouterr().out) == (2, True)
+
+
+def test_codex_판정자는_녹음_재생_채점을_거절한다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Codex 판정자는 녹음을 지나지 않아 `--replay` 가 재생 대신 Codex 를 새로 부르게 됩니다."""
+    seen: list[object] = []
+
+    async def judged(*args: object, **kwargs: object) -> GradingOutcome:
+        seen.append(kwargs["calls"])
+        return GradingOutcome(graded=1, missing=0, stopped_by="")
+
+    monkeypatch.setattr("benchmarks.commands.grade.grade_folder", judged)
+    folder = str(tmp_path / "result")
+    code = main(["grade", folder, "--replay", "--judge-source", "codex"], env=_LOCAL)
+    assert (code, seen) == (2, [])
