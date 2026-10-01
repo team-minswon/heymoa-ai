@@ -35,7 +35,7 @@ svg .badt { fill: var(--bad); font-size: 11.5px; }
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
 <main>
   <header>
-    <div class="key">APP-774 · heymoa-ai · #206 d19d264a · #215 01d1242b · #216 172612d2</div>
+    <div class="key">APP-774 · heymoa-ai · #206 d19d264a · #215 01d1242b · #216 172612d2 · #222</div>
     <h1>회의 뒤 분석을 그래프 하나로 돌리고, 실시간 관계 판정을 분류 cycle 밖으로 뺐습니다</h1>
   </header>
   <section>
@@ -92,6 +92,22 @@ svg .badt { fill: var(--bad); font-size: 11.5px; }
       <li>#206: 검사 넷, 직렬 전체 3,558 passed, 짝 검사 32 passed. 실패 2건은 로컬 서버 이미지가 09-29 빌드라 생긴 프로젝트 개념 요약 시험으로, 이 변경이 닿지 않는 경로입니다. Codex 리뷰 2회차까지 남은 P1·P2 0</li>
       <li>#215: 직렬 전체 3,610 passed. #216: 3,627 passed. 둘 다 Codex(gpt-6-sol) 리뷰 P1·P2 0건</li>
       <li>품질 비열등과 실제 시간 단축은 아직 판정하지 못했습니다. 빅 테스트에서 잽니다</li>
+    </ul>
+  </section>
+  <section>
+    <h2>#222 이상 구조 기본 켬</h2>
+    <p>오늘 들어간 구조를 기본으로 켭니다. 문제가 보이면 끄지 않고 구조 안에서 고치며, 끄는 조건은 설정 옆에 한 줄씩 적었습니다.</p>
+    <div class="scroll"><table>
+      <tr><th>스위치</th><th>후</th><th>끄는 조건</th></tr>
+      <tr><td><code>MEETING_AGENDA_SUMMARY_ENABLED</code></td><td>켬</td><td>영역 실패·대체 비율 악화</td></tr>
+      <tr><td><code>shared_input_first</code></td><td>켬 + label 누출 금지 문장</td><td>품질 회귀</td></tr>
+      <tr><td><code>screen_lead_candidates</code></td><td>켬, 할 일은 거르지 않음</td><td>도입 후보 수 급변</td></tr>
+      <tr><td><code>LIVE_RELATIONS_ENABLED</code></td><td>켬, 이력은 DB 원장(#218)</td><td>관계 흐름 실패·명제 수 급변</td></tr>
+    </table></div>
+    <ul>
+      <li>짝 검사 35 passed(서버 origin/dev 새 이미지). 대역이 안건 해석·종합을 실제로 내게 해 안건 경로가 대체 결과가 아니라 실제로 도는지 확인합니다</li>
+      <li>직렬 전체 3,698 passed, Codex 리뷰 P1·P2 0건</li>
+      <li>운영 시크릿에 <code>*_ENABLED=false</code> 가 적혀 있으면 이 기본값을 덮습니다</li>
     </ul>
   </section>
 </main>
