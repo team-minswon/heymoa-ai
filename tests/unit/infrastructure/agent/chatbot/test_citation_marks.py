@@ -5,8 +5,14 @@
 """
 
 import pytest
+from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
 
-from heymoa.infrastructure.agent.chatbot.citation_marks import MarkStripper, claims_of, strip_marks
+from heymoa.infrastructure.agent.chatbot.citation_marks import (
+    MarkStripper,
+    cited_answer,
+    claims_of,
+    strip_marks,
+)
 
 SAMPLES = (
     "배포는 민수 님이 맡기로 했습니다[N2].",
@@ -103,3 +109,14 @@ def test_표식이_아닌_대괄호는_읽지_않는다() -> None:
 def test_명제_표식도_걷는다() -> None:
     """지도의 명제 번호(`D3`)를 인용하면 그것도 사용자에게 안 보여야 합니다."""
     assert strip_marks("제출일은 11월 17일입니다[D3].") == "제출일은 11월 17일입니다."
+
+
+def test_계획_문장과_답은_다른_줄로_이어_붙여_문장이_섞이지_않습니다() -> None:
+    messages: list[AnyMessage] = [
+        HumanMessage("제출일이 언제예요?"),
+        AIMessage("제출일을 찾아보겠습니다."),
+        AIMessage(""),
+        AIMessage("제출은 11월 17일입니다[N2]."),
+    ]
+
+    assert cited_answer(messages) == "제출일을 찾아보겠습니다.\n제출은 11월 17일입니다[N2]."

@@ -47,11 +47,13 @@ def cited_answer(messages: Sequence[AnyMessage]) -> str:
     start = max(
         (at for at, each in enumerate(messages) if isinstance(each, HumanMessage)), default=-1
     )
-    return "".join(
+    texts = (
         to_visible_text(each.content)
         for each in messages[start + 1 :]
         if isinstance(each, AIMessage)
     )
+    # 계획 문장과 답이 붙으면 문장 하나로 읽혀 인용 대조가 어긋납니다. 스트림처럼 줄로 가릅니다.
+    return "\n".join(text for text in texts if text)
 
 
 class MarkStripper:
