@@ -3,7 +3,16 @@ from dataclasses import replace
 import pytest
 
 from heymoa.application.dto.project_analysis.input import ProjectInput, ProjectSnapshot
-from heymoa.application.services.project_references import resolve_approved_citation
+from heymoa.application.dto.project_analysis.summary import (
+    ApprovedCitationDraft,
+    ProjectSummaryDraft,
+    SummarySection,
+    SummaryStatementDraft,
+)
+from heymoa.application.services.project_references import (
+    resolve_approved_citation,
+    to_summary_reading,
+)
 from tests.unit.application.project_analysis import test_values as values
 
 snapshot = values.snapshot
@@ -21,3 +30,25 @@ def test_이력_항목을_현재_요약의_근거로_승격하지_않습니다(s
     )
     with pytest.raises(ValueError, match="번호"):
         resolve_approved_citation(changed, 2, 1, (1,))
+
+
+def test_입력과_어긋난_인용만_버리고_사유를_남깁니다(snapshot: ProjectSnapshot) -> None:
+    draft = ProjectSummaryDraft(
+        (
+            SummaryStatementDraft(
+                SummarySection.DIRECTION,
+                "섞인 문장",
+                "설명",
+                (ApprovedCitationDraft(1, 1, (1,)), ApprovedCitationDraft(2, 999, (1,))),
+            ),
+        ),
+        "원본",
+        None,
+    )
+
+    reading = to_summary_reading(snapshot, draft)
+
+    assert (len(reading.result.statements[0].sources), reading.dropped) == (
+        1,
+        ("승인항목 revision이 모델 입력과 다릅니다",),
+    )

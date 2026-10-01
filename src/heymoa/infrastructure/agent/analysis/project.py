@@ -15,10 +15,10 @@ from heymoa.application.policies.project_analysis import (
     require_input_budget,
 )
 from heymoa.application.services.failure_sites import failure_where
+from heymoa.application.services.project_references import SummaryReading, to_summary_reading
 from heymoa.infrastructure.agent.analysis.outputs.project_summary import (
     ApprovedOnlySummaryOutput,
     SummaryOutput,
-    SummaryReading,
 )
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -163,5 +163,5 @@ def _read_result(
     if isinstance(parsed, dict):
         parsed = schema.model_validate(parsed)
     if isinstance(parsed, schema):
-        return parsed.to_reading(project)
+        return to_summary_reading(project, parsed.to_draft())
     raise ValueError("요청 목적의 구조화 출력이 누락되었습니다")
