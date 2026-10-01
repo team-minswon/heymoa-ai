@@ -62,24 +62,23 @@ providers:
 # 하위 질문마다 도구를 고르고, 결과를 읽고, 모자라면 다시 찾다가 근거 번호가 붙은 발견을 보고합니다.
 # 원 도구 결과는 탐색 agent 안에서만 살고 오케스트레이터에는 발견만 돌아갑니다. 읽기 전용이라 승인이 없습니다.
 #
-# gpt-6-luna/low: 도구를 고르고 결과를 요약하는 자리라 추론을 적게 쓰고, 한 턴에 호출이 여럿이라 지연이
-# 그대로 쌓입니다. 되돌리는 신호는 발견의 근거 번호가 틀려 버려지는 비율(dropped_findings)이나 「못 찾음」이
-# 늘 때이고, 그때 medium 으로 올립니다.
+# gpt-6-luna/medium: 찾은 것을 읽고 다음에 무엇을 열지 고르는 판단이 이 자리의 일이라 medium 입니다(2026-10-02).
+# 첫 글자는 오케스트레이터의 계획 문장이 정하므로 이 강도와 무관합니다. 걸음 상한은 안전장치이지 조절값이 아닙니다.
 explorers:
   meetings:
     model: openai/gpt-6-luna
-    effort: low
+    effort: medium
     prompt: explorers/meetings
     tools: [meeting.summary, transcripts.search, transcript.open, proposals.search, proposal.open]
-    max_steps: 8        # 안전장치. 마지막 걸음에는 보고만 하게 해서 찾은 것은 남는다
+    max_steps: 16       # 안전장치. 마지막 걸음에는 보고만 하게 해서 찾은 것은 남는다
     max_failures: 4     # 안전장치. 다시 불러도 안 바뀌는 실패(색인·검색 없음)는 세지 않는다
     max_reports: 3      # 못 찾은 하위 질문이 남은 보고를 다시 찾게 돌려보낸다
   knowledge:
     model: openai/gpt-6-luna
-    effort: low
+    effort: medium
     prompt: explorers/knowledge
     tools: [project.knowledge]
-    max_steps: 6
+    max_steps: 12       # 안전장치
     max_failures: 4
     max_reports: 3
     requires_projects: true
@@ -87,7 +86,7 @@ explorers:
 # 오케스트레이터가 탐색 agent 에 맡기는 구조를 쓰나입니다. 끄면(`chat.delegation.enabled: false`) 탐색 agent 의
 # 도구를 오케스트레이터에 직결하고 지시문은 direct_prompt 를 씁니다. 켜는 값은 오케스트레이터 맥락이 지도와
 # 발견으로 주는 것이고, 대가는 턴마다 모델 호출이 하나둘 느는 것입니다. 되돌리는 신호는 같은 셋에서
-# 턴 지연 p95 가 목표(15초)를 넘거나 거짓 부재가 늘 때입니다.
+# 첫 글자 지연(TTFT) p95 가 5초를 넘거나 거짓 부재가 늘 때입니다. 턴 전체 시간은 관찰값입니다.
 delegation: { enabled: true, direct_prompt: chat/scoped }
 
 # 인용 실패(번호표에 없는 번호, 문턱을 주면 표식 없는 줄의 비율)가 난 답을 한 번 고쳐 쓰게 합니다.
@@ -111,7 +110,7 @@ proposal_map: { enabled: true }
 #
 # gpt-6-luna/medium: 6-luna low 는 5.6 low 보다 거짓 부재(정답이 있는데 「없다」)가 많았고(17 턴 중 3 대 14),
 # medium 은 5.6 low 와 같은 수준에 비용은 절반 안팎이라 medium 입니다(2026-10-01 합본 201 두 회차).
-# 되돌리는 신호는 턴 지연 꼬리가 목표(p95 15초)를 넘을 때이고, 그때 low 로 내립니다.
+# 되돌리는 신호는 첫 글자 지연(TTFT) p95 가 5초를 넘거나 거짓 부재가 늘 때이고, 지연이면 low 로 내립니다.
 profiles:
   note:
     when: { notes: true }
