@@ -29,7 +29,7 @@ NOTHING_FOUND = (
 
 LINES_FOUND = (
     "질의에 맞는 말을 찾은 조각마다 한 줄씩, 회의마다 관련도 순서로 실었습니다. 긴 줄은 잘렸습니다. "
-    "앞뒤 발언과 전문은 transcript_hop 에 그 줄의 회의 번호와 시각, 찾는 것을 주어 엽니다. "
+    "앞뒤 발언과 전문은 transcript_hop 에 그 줄의 회의 번호와 시각, 찾는 것을 주어 읽습니다. "
     "같은 것에 대한 말이 여러 번이면 시각이 늦은 것이 지금 기준입니다."
 )
 LINES_OMITTED = (
@@ -46,7 +46,7 @@ def found_lines(
 ) -> str:
     """회의마다 번호·제목·날짜를 머리에 달고 후보 줄을 받은 순서대로 싣습니다.
 
-    줄마다 `[N1 41:20]` 처럼 회의 번호와 시각을 앞에 답니다. 그 둘이 그 줄을 열어 읽는 인자입니다.
+    줄마다 `[N1 41:20]` 처럼 회의 번호와 시각을 앞에 답니다. 그 둘이 그 줄을 읽어 읽는 인자입니다.
     """
     return "\n\n".join(_line_block(brief, lines, references) for brief, lines in groups)
 
@@ -63,7 +63,7 @@ def _spoken(line: SpokenLine) -> str:
 
 
 def opened(head: str, windows: Sequence[Sequence[SpokenLine]]) -> str:
-    """연 구간들을 `[분:초] 화자: 말` 줄로 시간순으로 싣습니다. 떨어진 구간 사이에는 `…` 줄을 둡니다."""
+    """읽은 구간들을 `[분:초] 화자: 말` 줄로 시간순으로 싣습니다. 떨어진 구간 사이에는 `…` 줄을 둡니다."""
     blocks = [
         "\n".join(f"[{stamp(line.start_ms)}] {_spoken(line)}" for line in window)
         for window in windows

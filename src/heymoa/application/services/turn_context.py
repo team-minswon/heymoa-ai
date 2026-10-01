@@ -61,7 +61,7 @@ class TurnScopedContext(ContextSource):
         return await asyncio.shield(self._workspaces[workspace_id])
 
     async def read_proposals(self, note_id: str) -> NoteProposals:
-        """같은 회의의 피드는 한 턴에 한 번만 읽습니다. 명제를 여럿 열어도 피드를 처음부터 다시 읽지 않습니다."""
+        """같은 회의의 피드는 한 턴에 한 번만 읽습니다. 명제를 여럿 읽어도 피드를 처음부터 다시 읽지 않습니다."""
         if note_id not in self._proposals:
             self._proposals[note_id] = asyncio.ensure_future(
                 self._bounded(self._source.read_proposals(note_id))

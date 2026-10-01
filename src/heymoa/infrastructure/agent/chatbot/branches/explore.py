@@ -13,7 +13,7 @@ prep ──▶ 탐색 루프 ──▶ collect
 발견에 실리고, 오케스트레이터가 그 번호를 답의 표식으로 옮깁니다.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from langchain_core.messages import HumanMessage, ToolMessage
@@ -21,6 +21,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 
+from heymoa.application.dto.chat_plan import TodoResult
 from heymoa.infrastructure.agent.chatbot.explorers import ExplorerLoop
 from heymoa.infrastructure.agent.chatbot.explorers.report import (
     find_report,
@@ -34,10 +35,12 @@ from heymoa.infrastructure.agent.chatbot.state import (
     PROVIDER_MESSAGES,
     REPORTS,
     STEPS,
+    TODO_RESULTS,
     ExplorerInput,
     ExplorerOutput,
     ExplorerState,
     Handoff,
+    TodoOutput,
 )
 from heymoa.infrastructure.agent.chatbot.tool_output import BOUNDARY_MARK
 from heymoa.infrastructure.agent.nodes import Node
@@ -45,7 +48,7 @@ from heymoa.infrastructure.rendering.data_tags import fence, neutralize
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.result import ToolResult
 
-__all__ = ["NO_REPORT", "build_branch", "node_name", "to_brief"]
+__all__ = ["NO_REPORT", "TodoGraph", "build_branch", "build_todo_graph", "node_name", "to_brief"]
 
 PREP = "prep"
 LOOP = "loop"
@@ -56,7 +59,8 @@ NO_REPORT = (
     "확인하지 못했다고 밝히거나 목표를 좁혀 다시 맡깁니다."
 )
 
-type ExplorerGraph = CompiledStateGraph[ExplorerState, AgentContext, ExplorerInput, ExplorerOutput]
+type TodoGraph = CompiledStateGraph[ExplorerState, AgentContext, ExplorerInput, Any]
+"""탐색 갈래 그래프입니다. 내놓는 칸은 위임의 답(`ExplorerOutput`)이거나 할 일의 결과(`TodoOutput`)입니다."""
 
 
 def node_name(explorer: str) -> str:
@@ -70,17 +74,19 @@ def build_branch(explorer: str, tool_name: str, label: str, loop: ExplorerLoop) 
         return call.get("name") == tool_name and is_valid_call(call)
 
     def fan_out(call: ToolCall) -> Mapping[str, Any]:
+        args = call["args"]
         handoff: Handoff = {
             "provider": explorer,
             "intent": "",
-            "task": to_brief(call),
+            "task": to_brief(args.get("question"), args.get("goal"), _notes(args)),
             "tool_call_id": str(call["id"]),
+            "notes": _notes(args),
         }
         return {HANDOFF: handoff}
 
     return Branch(
         name=node_name(explorer),
-        graph=_build_graph(tool_name, label, loop),
+        graph=_build_graph(ExplorerOutput, loop, _build_collect_node(tool_name, label)),
         claims_call=claims_call,
         fan_out=fan_out,
     )
@@ -92,10 +98,14 @@ def is_valid_call(call: ToolCall) -> bool:
     return isinstance(args, dict) and bool(str(args.get("question", "")).strip())
 
 
-def to_brief(call: ToolCall) -> str:
+def build_todo_graph(label: str, loop: ExplorerLoop) -> TodoGraph:
+    """할 일 하나를 맡는 탐색입니다. 발견을 호출의 답이 아니라 할 일의 결과(`TODO_RESULTS`)로 돌려줍니다."""
+    return _build_graph(TodoOutput, loop, _build_todo_collect(label))
+
+
+def to_brief(question: object, goal: object, notes: Sequence[str] = ()) -> str:
     """탐색 agent 가 처음 읽는 글입니다. 칸 안의 꺾쇠는 바꿔 옮긴 말이 태그를 만들지 못하게 합니다."""
-    args = call["args"]
-    sections = [("질문", args.get("question")), ("찾을 것", args.get("goal"))]
+    sections = [("질문", question), ("찾을 것", goal), ("좁힐 회의", ", ".join(notes))]
     return "\n\n".join(
         f"## {label}\n{neutralize(text)}"
         for label, value in sections
@@ -103,16 +113,23 @@ def to_brief(call: ToolCall) -> str:
     )
 
 
-def _build_graph(tool_name: str, label: str, loop: ExplorerLoop) -> ExplorerGraph:
+def _notes(args: Mapping[str, Any]) -> list[str]:
+    notes = args.get("notes")
+    return [str(each) for each in notes if str(each).strip()] if isinstance(notes, list) else []
+
+
+def _build_graph(
+    output: type[ExplorerOutput | TodoOutput], loop: ExplorerLoop, collect: Node
+) -> TodoGraph:
     graph = StateGraph(
         ExplorerState,
         context_schema=AgentContext,
         input_schema=ExplorerInput,
-        output_schema=ExplorerOutput,
+        output_schema=output,
     )
     graph.add_node(PREP, _prep)
     graph.add_node(LOOP, loop)
-    graph.add_node(COLLECT, _build_collect_node(tool_name, label))
+    graph.add_node(COLLECT, collect)
     graph.add_edge(START, PREP)
     graph.add_edge(PREP, LOOP)
     graph.add_edge(LOOP, COLLECT)
@@ -151,5 +168,21 @@ def _build_collect_node(tool_name: str, label: str) -> Node:
             additional_kwargs={BOUNDARY_MARK: True},
         )
         return {MESSAGES: [answer]}
+
+    return collect
+
+
+def _build_todo_collect(label: str) -> Node:
+    def collect(state: ExplorerState, runtime: Runtime[AgentContext]) -> dict[str, Any]:
+        """마지막 보고의 발견 줄을 할 일에 붙입니다. 보고가 없으면 그 할 일은 실패입니다."""
+        messages = state.get(PROVIDER_MESSAGES, [])
+        report = find_report(messages[-1]) if messages else None
+        todo = state[HANDOFF]["tool_call_id"]
+        if report is None:
+            return {TODO_RESULTS: [TodoResult(id=todo, status="failed", finding="")]}
+        parsed = parse_report(report, runtime.context.references)
+        runtime.context.metrics.count_dropped_findings(parsed.dropped)
+        finding = "\n".join(render_report(label, parsed).splitlines()[1:])
+        return {TODO_RESULTS: [TodoResult(id=todo, status="done", finding=finding)]}
 
     return collect

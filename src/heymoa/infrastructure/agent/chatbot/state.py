@@ -7,11 +7,13 @@
 채널은 어느 노드의 것도 아닙니다. 그래서 한 자리에 모으고 임자를 아래 주석이 답니다.
 """
 
-from typing import Annotated, Any, Final, TypedDict
+import operator
+from typing import Annotated, Any, Final, NotRequired, TypedDict
 
 from langchain_core.messages import AnyMessage
 from langgraph.graph.message import add_messages
 
+from heymoa.application.dto.chat_plan import Todo, TodoResult
 from heymoa.domain.value_objects.approval import ApprovalDecision
 
 __all__ = [
@@ -21,6 +23,9 @@ __all__ = [
     "HANDOFF",
     "MESSAGES",
     "MESSAGE_ID",
+    "PLAN",
+    "REPLANS",
+    "TODO_RESULTS",
     "PROVIDER_MESSAGES",
     "READ_NOTES",
     "STEPS",
@@ -30,7 +35,10 @@ __all__ = [
     "ExplorerInput",
     "ExplorerState",
     "Handoff",
+    "PlanIO",
+    "PlanState",
     "ProviderState",
+    "TodoOutput",
 ]
 
 MESSAGES: Final = "messages"
@@ -90,6 +98,21 @@ REPORTS: Final = "explorer_reports"
 """탐색 agent 가 발견을 몇 번 보고했나. 못 찾은 하위 질문이 남아 돌려보낼 때 `explorers/retry` 가 올립니다."""
 
 
+PLAN: Final = "plan"
+"""이 턴의 할 일 목록입니다. checkpoint 에 남고 메시지 이력에는 쌓이지 않습니다.
+
+쓰는 쪽: `branches/plan`(계획 받기·결과 붙이기) · `session`(턴 시작에 비움). 오케스트레이터는 지시문의
+계획 절로 읽습니다.
+"""
+
+REPLANS: Final = "plan_revisions"
+"""이 턴에 받은 계획 수입니다. 첫 계획을 넘는 만큼이 재계획입니다. `branches/plan` 이 올리고 `session` 이 비웁니다."""
+
+TODO_RESULTS: Final = "todo_results"
+"""함께 돈 탐색들이 남긴 결과입니다. 같은 걸음에 여럿이 써서 더해 모으고, `branches/plan` 이 할 일에 붙인 뒤 비웁니다.
+계획 갈래 안에서만 살고 오케스트레이터 상태에는 없습니다."""
+
+
 class Handoff(TypedDict):
     provider: str
     """넘겨받은 하위 agent 의 이름입니다. 탐색 agent 도 여기에 자기 이름을 둡니다."""
@@ -98,10 +121,14 @@ class Handoff(TypedDict):
     """하위 agent 가 읽는 글입니다. 핸드오프 칸을 `tool.to_intent_brief` 가 정해진 모양으로 이은 것이고,
     옛 checkpoint 에는 `task` 인자 그대로 남아 있습니다."""
     tool_call_id: str
+    notes: NotRequired[list[str]]
+    """탐색을 좁힐 회의록 번호입니다. 있으면 탐색 안의 전사·명제 검색이 이 회의들로 좁혀집니다."""
 
 
 class AgentState(TypedDict, total=False):
     messages: Annotated[list[AnyMessage], add_messages]
+    plan: list[Todo]
+    plan_revisions: int
     message_id: str
     turn_content: str
     read_notes: dict[str, str]
@@ -136,6 +163,26 @@ class ExplorerOutput(TypedDict, total=False):
     """
 
     messages: Annotated[list[AnyMessage], add_messages]
+
+
+class TodoOutput(TypedDict, total=False):
+    """할 일 하나를 맡은 탐색이 계획 갈래에 돌려주는 것은 결과 하나뿐입니다."""
+
+    todo_results: Annotated[list[TodoResult], operator.add]
+
+
+class PlanIO(TypedDict, total=False):
+    """계획 갈래가 오케스트레이터와 주고받는 칸입니다."""
+
+    messages: Annotated[list[AnyMessage], add_messages]
+    plan: list[Todo]
+    plan_revisions: int
+
+
+class PlanState(PlanIO, total=False):
+    """계획 갈래 안의 상태입니다. 탐색 결과는 안에서만 모았다 할 일에 붙입니다."""
+
+    todo_results: Annotated[list[TodoResult], operator.add]
 
 
 class ExplorerState(ExplorerInput, ExplorerOutput, total=False):

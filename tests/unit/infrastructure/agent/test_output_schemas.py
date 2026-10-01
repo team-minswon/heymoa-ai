@@ -31,6 +31,7 @@ from heymoa.infrastructure.agent.analysis.outputs.project_summary import Summary
 from heymoa.infrastructure.agent.analysis.outputs.summary import build_summary_output
 from heymoa.infrastructure.agent.chatbot.explorers.report import Report
 from heymoa.infrastructure.agent.live.model_io.output import RawOutput
+from heymoa.infrastructure.tools.plan import Plan
 
 
 def _ref_siblings(node: Any, path: str = "") -> list[str]:
@@ -63,6 +64,7 @@ def _ref_siblings(node: Any, path: str = "") -> list[str]:
         SummaryOutput,
         RawOutput,
         Report,
+        Plan,
         segmentation_output(3),
         reading_output(3),
         synthesis_output(3, 2),

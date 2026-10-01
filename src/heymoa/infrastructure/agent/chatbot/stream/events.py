@@ -13,9 +13,10 @@ from langgraph.types import StreamMode
 from heymoa.application.dto.turn_events import TextDelta, ThinkingDelta, TurnEvent
 from heymoa.application.services.chat_references import ChatReferences
 from heymoa.infrastructure.agent.chatbot.citation_marks import MarkStripper, strip_marks
-from heymoa.infrastructure.agent.chatbot.state import MESSAGES, PROVIDER_MESSAGES
+from heymoa.infrastructure.agent.chatbot.state import MESSAGES, PLAN, PROVIDER_MESSAGES
 from heymoa.infrastructure.agent.chatbot.stream.tool_cards import ToolCards
 from heymoa.infrastructure.agent.chatbot.visible_text import round_break, to_visible_text
+from heymoa.infrastructure.rendering.plan import todo_line
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 
 __all__ = ["MODES", "GraphEvents"]
@@ -54,6 +55,8 @@ class GraphEvents:
         self._answered = ""
         """이 턴에 흘린 답의 마지막 글자입니다. 다음 왕복의 답 앞에 줄을 넣을지 봅니다."""
         self._round_open = True
+        self._settled: set[tuple[str, str, str]] = set()
+        """진행 줄로 이미 알린 할 일(번호·목표·상태)입니다. 계획 갈래와 그 바깥 갱신에 같은 목록이 두 번 실립니다."""
 
     def continue_answer(self, answered: str) -> None:
         """승인 앞 조각이 흘린 답을 알립니다. 재개 조각의 첫 답이 그 끝을 보고 이어집니다."""
@@ -100,6 +103,7 @@ class GraphEvents:
     def _from_node(
         self, node: str, namespace: tuple[str, ...], payload: Mapping[str, Any]
     ) -> Iterator[TurnEvent]:
+        yield from self._todo_progress(payload.get(PLAN))
         messages = payload.get(MESSAGES) or payload.get(PROVIDER_MESSAGES) or []
         for message in messages:
             if isinstance(message, AIMessage) and node in self._holds:
@@ -117,6 +121,16 @@ class GraphEvents:
                 event = self._cards.finished_event(message)
                 if event is not None:
                     yield event
+
+    def _todo_progress(self, plan: object) -> Iterator[TurnEvent]:
+        """끝난 할 일마다 진행 줄 하나를 흘립니다. 예: ① 완료 — 계약서 검토."""
+        todos = plan if isinstance(plan, list) else []
+        for at, todo in enumerate(todos):
+            key = (str(todo.get("id")), str(todo.get("goal")), str(todo.get("status")))
+            if todo.get("status") == "pending" or key in self._settled:
+                continue
+            self._settled.add(key)
+            yield ThinkingDelta(todo_line(at, todo))
 
     def _answer_delta(self, text: str) -> Iterator[TurnEvent]:
         """답 조각을 흘립니다. 왕복의 첫 조각이면 앞 왕복의 답과 맞닿는 자리에 줄을 넣습니다."""

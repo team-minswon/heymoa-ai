@@ -6,6 +6,7 @@
 """
 
 from collections.abc import Mapping, Sequence
+from typing import Any
 
 from langchain_core.tools import BaseTool
 
@@ -34,16 +35,19 @@ class Binding:
         profile: ResolvedProfile,
         direct: Sequence[BaseTool],
         delegations: Sequence[tuple[ExplorerSpec, BaseTool]] = (),
+        plan: dict[str, Any] | None = None,
     ) -> None:
+        """`plan` 은 계획 도구입니다. 맡기는 구조일 때만 옵니다."""
         self._profile = profile
         self._direct = list(direct)
         self._delegations = list(delegations)
+        self._plan = [plan] if plan is not None else []
         self._handoffs: Mapping[str, BaseTool] = {
             provider: tool.build_handoff_tool(provider, spec.intents)
             for provider, spec in profile.providers.items()
         }
 
-    def visible(self, context: AgentContext) -> list[BaseTool]:
+    def visible(self, context: AgentContext) -> list[BaseTool | dict[str, Any]]:
         connected = self._profile.connected_providers(context.credentials.values)
         delegations = [
             tool
@@ -53,6 +57,7 @@ class Binding:
         return [
             *self._direct,
             *delegations,
+            *self._plan,
             *(self._handoffs[provider] for provider in connected),
         ]
 

@@ -29,7 +29,7 @@ __all__ = ["GraphRetriever", "rank_neighbors"]
 def rank_neighbors(
     neighbors: Sequence[ApprovedReference], axes: Sequence[KnowledgeAxes]
 ) -> list[ApprovedReference]:
-    """이웃을 찾는 것과 뜻이 가까운 순서로 세웁니다.
+    """이웃을 찾는 것과 뜻이 가까운 순서로 정렬합니다.
 
     가까움은 의미 축 하나입니다. 의미 축이 없는 이웃(색인에 없거나, revision 이 달라 다른 판이거나,
     임베딩 전)은 버리지 않고 뒤에 받은 순서로 둡니다. 같은 값이면 받은 순서입니다.

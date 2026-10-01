@@ -33,7 +33,9 @@ from heymoa.infrastructure.agent.chatbot.providers.nodes.approval import ASKED_A
 from heymoa.infrastructure.agent.chatbot.state import (
     MESSAGE_ID,
     MESSAGES,
+    PLAN,
     READ_NOTES,
+    REPLANS,
     TURN_CONTENT,
     AgentState,
 )
@@ -210,6 +212,8 @@ class GraphSession(AgentSession):
             MESSAGE_ID: self._message_id,
             TURN_CONTENT: "",
             READ_NOTES: {},
+            PLAN: [],
+            REPLANS: 0,
         }
         return payload
 

@@ -30,6 +30,8 @@ DECLARED = {
     state.APPROVALS,
     state.SUMMARY,
     state.STEPS,
+    state.PLAN,
+    state.REPLANS,
 }
 
 

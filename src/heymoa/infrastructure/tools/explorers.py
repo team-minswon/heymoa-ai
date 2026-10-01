@@ -34,6 +34,15 @@ class _Delegation(BaseModel):
     )
 
 
+class _MeetingsDelegation(_Delegation):
+    notes: list[str] = Field(
+        default_factory=list,
+        description='이 회의들 안에서만 찾게 좁힐 회의록 번호입니다. 예: ["N1"]. 좁히지 않으면 비웁니다.',
+    )
+
+
+_SCHEMAS: dict[str, type[_Delegation]] = {"meetings": _MeetingsDelegation}
+
 _DESCRIPTIONS = {
     "meetings": (
         "회의에서 답을 찾는 탐색 agent 에 맡깁니다. 회의 분석(요약·결정·할 일), 회의 중 정리된 명제와 "
@@ -67,14 +76,14 @@ def _spec(explorer: str, limits: RenderingLimits) -> ToolSpec:
     label = _LABELS[explorer]
 
     def build(deps: ToolDeps) -> BaseTool:
-        def delegate(question: str, goal: str) -> str:
+        def delegate(question: str, goal: str, notes: list[str] | None = None) -> str:
             return goal
 
         return StructuredTool.from_function(
             func=delegate,
             name=name.replace(".", "_"),
             description=_DESCRIPTIONS[explorer],
-            args_schema=_Delegation,
+            args_schema=_SCHEMAS.get(explorer, _Delegation),
         )
 
     def summarize(args: Mapping[str, Any]) -> str:

@@ -19,6 +19,7 @@ INTERNAL = (
     "project",
     "proposal",
     "proposals",
+    "plan",
 )
 """연동 없이 쓰는 우리 도구입니다. 나머지는 외부 provider라 자격이 필요합니다."""
 

@@ -17,7 +17,7 @@ from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import DomainError
 from heymoa.domain.value_objects.tool_call import fingerprint
 from heymoa.infrastructure.agent.chatbot.branches.direct_tools import UNAVAILABLE
-from heymoa.infrastructure.agent.chatbot.state import PROVIDER_MESSAGES
+from heymoa.infrastructure.agent.chatbot.state import HANDOFF, PROVIDER_MESSAGES
 from heymoa.infrastructure.agent.chatbot.tool_output import (
     ToolOutput,
     normalize_output,
@@ -39,6 +39,8 @@ STILL_UNAVAILABLE = "이 탐색에서 이미 지금 쓸 수 없다고 알린 도
 HOP_DEPTH = "최대 깊이에 닿았습니다. 지금까지 찾은 것으로 report_findings 로 보고합니다."
 HOP_TOOLS = frozenset({knowledge_graph.HOP, transcripts.HOP})
 """이어 타는 횟수를 세는 한 걸음 도구입니다."""
+NARROWED = frozenset({"transcripts_search", "proposals_search"})
+"""맡은 회의가 정해진 탐색에서 그 회의들로 좁히는 검색입니다."""
 
 type ExecuteTool = Callable[[ToolCallRequest], Awaitable[ToolOutput]]
 type Reply = Callable[[], Awaitable[str]]
@@ -54,6 +56,7 @@ def build_tools_node(
 
     async def execute_once(request: ToolCallRequest, execute: ExecuteTool) -> ToolOutput:
         context = cast(AgentContext, request.runtime.context)
+        request = _narrowed(request)
         call = request.tool_call
         if request.tool is None:
             return refuse_call(call, NOT_BOUND, status="error")
@@ -78,6 +81,15 @@ def build_tools_node(
         return normalize_output(catalog, output)
 
     return ToolNode(tools, messages_key=PROVIDER_MESSAGES, awrap_tool_call=execute_once)
+
+
+def _narrowed(request: ToolCallRequest) -> ToolCallRequest:
+    """맡은 회의(`Handoff.notes`)가 있으면 검색의 `notes` 를 그 회의로 바꿉니다. 할 일이 회의를 정했으면 넓히지 않습니다."""
+    notes = request.state.get(HANDOFF, {}).get("notes")
+    call = request.tool_call
+    if not notes or call["name"] not in NARROWED or not isinstance(call["args"], dict):
+        return request
+    return request.override(tool_call={**call, "args": {**call["args"], "notes": list(notes)}})
 
 
 def _is_repeated(call: Mapping[str, Any], messages: Sequence[AnyMessage]) -> bool:

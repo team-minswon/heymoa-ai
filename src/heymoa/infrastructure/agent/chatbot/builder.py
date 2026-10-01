@@ -12,7 +12,13 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 
 from heymoa.application.policies.chat import ResolvedProfile
 from heymoa.infrastructure.agent.chatbot import explorers, orchestrator, providers
-from heymoa.infrastructure.agent.chatbot.branches import direct_tools, explore, handoff, refusal
+from heymoa.infrastructure.agent.chatbot.branches import (
+    direct_tools,
+    explore,
+    handoff,
+    plan,
+    refusal,
+)
 from heymoa.infrastructure.agent.chatbot.context.retrievers import build_retriever
 from heymoa.infrastructure.agent.chatbot.orchestrator import AgentGraph
 from heymoa.infrastructure.agent.chatbot.orchestrator.binding import Binding
@@ -23,6 +29,7 @@ from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
 from heymoa.infrastructure.tools.explorers import SUFFIX, contract_name, label_of
+from heymoa.infrastructure.tools.plan import plan_tool
 
 __all__ = [
     "ANSWER_NODES",
@@ -74,10 +81,16 @@ def build_agent_graph(
         _prompt_text(prompts, REFUSAL_PROMPT),
         _known_tool_names([*direct, *(tool for _, tool in delegations)], profile),
     )
+    loops = _build_explorer_loops(profile, models, prompts, deps)
     branches = [
         *_build_handoffs(profile, models, prompts, catalog, deps),
-        *_build_explorers(profile, models, prompts, deps),
+        *_build_explorers(loops),
     ]
+    if loops:
+        workers = {
+            name: explore.build_todo_graph(label_of(name), loop) for name, loop in loops.items()
+        }
+        branches.append(plan.build_branch(workers, profile.plan))
     if direct:
         duplicate = _prompt_text(prompts, DUPLICATE_PROMPT)
         branches.append(direct_tools.build_branch(direct, catalog, duplicate, refused))
@@ -85,7 +98,7 @@ def build_agent_graph(
         profile,
         models.chat_model(profile.orchestrator(), watch_progress=True),
         prompts,
-        Binding(profile, direct, delegations),
+        Binding(profile, direct, delegations, plan_tool() if loops else None),
         build_retriever(profile.limits, deps),
         profile.limits.history,
         branches,
@@ -121,33 +134,36 @@ def _build_handoffs(
     ]
 
 
-def _build_explorers(
+def _build_explorer_loops(
     profile: ResolvedProfile,
     models: ModelRegistry,
     prompts: PromptSource,
     deps: ToolDeps,
-) -> list[Branch]:
-    """맡길 탐색 agent 마다 갈래 하나입니다. 끈 구조면 비어 있습니다.
+) -> dict[str, explorers.ExplorerLoop]:
+    """맡길 탐색 agent 마다 루프 하나입니다. 끈 구조면 비어 있습니다. 위임과 계획의 할 일이 같은 루프를 씁니다.
 
     탐색 agent 의 도구는 탐색 쪽 결과 예산으로 만듭니다. 그 결과는 checkpoint 에 남지 않습니다.
     """
     catalog = default_catalog(profile.limits.rendering.as_explorer())
     replies = (_prompt_text(prompts, DUPLICATE_PROMPT), _prompt_text(prompts, RETRY_PROMPT))
-    return [
-        explore.build_branch(
-            name,
-            contract_name(name).replace(".", "_"),
-            label_of(name),
-            explorers.build_explorer_loop(
-                spec,
-                models.chat_model(spec, watch_progress=True),
-                prompts,
-                catalog.build_all_tools(spec.tools, deps),
-                catalog,
-                replies,
-            ),
+    return {
+        name: explorers.build_explorer_loop(
+            spec,
+            models.chat_model(spec, watch_progress=True),
+            prompts,
+            catalog.build_all_tools(spec.tools, deps),
+            catalog,
+            replies,
         )
         for name, spec in profile.delegated().items()
+    }
+
+
+def _build_explorers(loops: dict[str, explorers.ExplorerLoop]) -> list[Branch]:
+    """맡길 탐색 agent 마다 위임 갈래 하나입니다."""
+    return [
+        explore.build_branch(name, contract_name(name).replace(".", "_"), label_of(name), loop)
+        for name, loop in loops.items()
     ]
 
 

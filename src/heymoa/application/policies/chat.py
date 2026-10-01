@@ -21,6 +21,7 @@ __all__ = [
     "HistoryLimits",
     "IntentSpec",
     "OrchestratorSpec",
+    "PlanSpec",
     "ProfileSpec",
     "ProviderSpec",
     "RenderingLimits",
@@ -58,10 +59,10 @@ class RenderingLimits(BaseModel):
 
     found_line_chars: int = Field(gt=0)
     """전사 검색이 조각마다 싣는 후보 줄 하나의 본문 길이입니다. 줄이 짧아야 결과 하나에 후보가 많이 실려
-    정답 줄이 상한 밖으로 밀리지 않습니다. 전문은 그 시각을 열어 읽습니다."""
+    정답 줄이 상한 밖으로 밀리지 않습니다. 전문은 그 시각을 읽어 읽습니다."""
 
     hop_window_lines: int = Field(ge=0)
-    """`transcript_hop` 이 출발 시각 줄 앞뒤로 늘 여는 줄 수입니다. 「그걸로 하죠」 같은 맞장구가 무엇을 받는지,
+    """`transcript_hop` 이 출발 시각 줄 앞뒤로 늘 읽는 줄 수입니다. 「그걸로 하죠」 같은 맞장구가 무엇을 받는지,
     앞의 값을 누가 뒤집었는지가 보일 만큼 잡습니다."""
 
     summary_chars: int = Field(gt=0)
@@ -115,7 +116,7 @@ class RenderingLimits(BaseModel):
     이웃을 다 실으면 한 걸음 결과가 회의·프로젝트 크기만큼 커져, 다음 걸음을 고를 판단이 묻힙니다."""
 
     proposal_content_chars: int = Field(gt=0)
-    """명제 검색 결과 한 줄에 싣는 명제 내용의 길이입니다. 첫 줄만 이 길이까지 싣고 전문은 `proposal_open` 이 엽니다."""
+    """명제 검색 결과 한 줄에 싣는 명제 내용의 길이입니다. 첫 줄만 이 길이까지 싣고 전문은 `proposal_open` 이 읽습니다."""
 
     proposal_window_lines: int = Field(gt=0, le=100)
     """`proposal_open` 이 인용 발화 앞뒤로 여는 전사 줄 수입니다. 구간 하나가 전사 한 번 읽기
@@ -251,6 +252,24 @@ class RepairSpec(BaseModel):
     """이보다 긴 답은 고쳐 쓰지 않습니다. 고쳐 쓰는 호출의 출력이 처음 답 길이만큼 들어서, 비용의 상한입니다."""
 
 
+class PlanSpec(BaseModel):
+    """오케스트레이터가 할 일 목록을 만들어 탐색 agent 에 나눠 맡길 때의 상한입니다. 셋 다 안전장치입니다.
+
+    넘는 계획·재계획은 실행하지 않고 안내하며, 상한에 닿아도 지금까지 찾은 것으로 답합니다.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    max_todos: int = Field(default=8, gt=0)
+    """한 계획의 할 일 수입니다. 할 일 하나가 탐색 하나라 턴의 비용과 지연이 이 수를 따라갑니다."""
+
+    max_replans: int = Field(default=3, ge=0)
+    """한 턴에 목록을 고칠 수 있는 횟수입니다. 첫 계획은 세지 않습니다."""
+
+    max_parallel_workers: int = Field(default=4, gt=0)
+    """함께 도는 탐색 수입니다. 넘는 할 일은 앞 묶음이 끝난 뒤 돕니다."""
+
+
 class ProfileSpec(BaseModel):
     """활성 범위 하나에서 무엇으로 답하나입니다."""
 
@@ -284,6 +303,7 @@ class ResolvedProfile(BaseModel):
     explorers: Mapping[str, ExplorerSpec] = Field(default_factory=dict)
     delegation: DelegationSpec = Field(default_factory=DelegationSpec)
     repair: RepairSpec = Field(default_factory=RepairSpec)
+    plan: PlanSpec = Field(default_factory=PlanSpec)
 
     def delegates(self) -> bool:
         """탐색 agent 에 맡기는 구조인가. 스위치가 켜졌고 이 범위에 탐색 agent 가 있을 때입니다."""
@@ -331,6 +351,8 @@ class ChatPolicy(BaseModel):
     repair: RepairSpec = Field(default_factory=RepairSpec)
     """profile 과 상관없이 같은 스위치입니다. 실험이 한 키로 켜고 끕니다."""
 
+    plan: PlanSpec = Field(default_factory=PlanSpec)
+
     def select_profile(self, turn: ChatTurn) -> ResolvedProfile:
         """턴의 활성 범위(`noteIds`·`projectIds` 유무)에 처음 맞는 profile 을 고릅니다.
 
@@ -347,6 +369,7 @@ class ChatPolicy(BaseModel):
             explorers={name: self.explorers[name] for name in spec.explorers},
             delegation=self.delegation,
             repair=self.repair,
+            plan=self.plan,
         )
 
     def call_specs(self) -> tuple[NodeSpec, ...]:

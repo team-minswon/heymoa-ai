@@ -21,6 +21,7 @@ from heymoa.infrastructure.agent.chatbot.orchestrator.binding import INTEGRATION
 from heymoa.infrastructure.agent.chatbot.orchestrator.repair import Ask, repair_answer
 from heymoa.infrastructure.agent.chatbot.state import (
     MESSAGES,
+    PLAN,
     READ_NOTES,
     REFERENCES,
     TURN_CONTENT,
@@ -37,6 +38,8 @@ from heymoa.infrastructure.llm.prompts import (
 )
 from heymoa.infrastructure.llm.template import Sections, assemble
 from heymoa.infrastructure.observability import ASSEMBLE, CONTEXT_FETCH, MODEL
+from heymoa.infrastructure.rendering.data_tags import fence
+from heymoa.infrastructure.rendering.plan import SECTION, plan_section
 from heymoa.infrastructure.runtime import AgentContext
 
 __all__ = ["build_model_node"]
@@ -74,7 +77,7 @@ def build_model_node(
             )
         with metrics.stage(MODEL):
             # 프롬프트가 슬롯으로 근거 자리를 정합니다. 슬롯이 없으면 지시 뒤에 순서대로 붙습니다.
-            fixed, shared = assemble(prompt.text, sections)
+            fixed, shared = assemble(prompt.text, {**sections, **_plan(state)})
             response = await call_linked(bound, prompt, fixed, shared, messages)
         metrics.record_usage(response.usage_metadata, response.id)
         response = await repair_answer(
@@ -116,6 +119,11 @@ def _asker(
         return await call_linked(bound, prompt, fixed, shared, [*messages, *extra])
 
     return ask
+
+
+def _plan(state: AgentState) -> Sections:
+    """이 턴의 계획 절입니다. 할 일마다 결과가 붙어 왕복마다 바뀌므로 담아 두지 않고 매번 그립니다."""
+    return {SECTION: fence(SECTION, plan_section(state.get(PLAN, [])))}
 
 
 async def _turn_sections(retriever: Retriever, binding: Binding, context: AgentContext) -> Sections:

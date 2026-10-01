@@ -16,7 +16,7 @@ limits:
   max_concurrent_reads: 6 # 한 턴 안에서 함께 도는 서버·DB 읽기 수. 넘는 읽기는 기다린다
   rendering:
     found_line_chars: 120  # 전사 검색이 조각마다 싣는 후보 줄 하나의 길이. 후보 20 개가 tool_result_chars 안에 실리는 크기
-    hop_window_lines: 6      # transcript_hop 이 출발 시각 줄 앞뒤로 늘 여는 줄 수
+    hop_window_lines: 6      # transcript_hop 이 출발 시각 줄 앞뒤로 늘 읽는 줄 수
     summary_chars: 4000    # meeting_summary 가 싣는 요약 세 절의 합
     tool_result_chars: 4000 # 도구 결과 하나. checkpoint 에 남아 이후 턴에 계속 실린다
     explorer_result_chars: 12000 # 탐색 agent 의 도구 결과 하나. 보고 뒤 버려져 이후 턴에 안 쌓인다
@@ -96,6 +96,11 @@ delegation: { enabled: true, direct_prompt: chat/scoped }
 # 켜면 답을 다 쓸 때까지 모아 두었다 흘려 첫 글자가 늦습니다. 실험이
 # `chat.repair.enabled: true` 로 켜고, 배포는 그 수치를 본 뒤 정합니다. profile 과 상관없이 하나입니다.
 repair: { enabled: false, timeout_seconds: 20, max_answer_chars: 4000 }
+
+# 여러 회의·여러 자료·이어지는 단계가 걸린 질문은 오케스트레이터가 할 일 목록(plan_write)을 만들고, 코드가
+# 의존이 풀린 할 일을 탐색 agent 에 나눠 보냅니다. 셋 다 안전장치입니다 — 넘으면 실행하지 않고 안내합니다.
+# 맡김을 끄면(`delegation.enabled: false`) 계획 도구도 안 보입니다.
+plan: { max_todos: 8, max_replans: 3, max_parallel_workers: 4 }
 
 # 활성 범위(사용자가 지금 있는 페이지)마다 profile 하나입니다. 계약이 범위를 턴의 noteIds·projectIds 로만
 # 싣으므로 그 둘의 유무로 고릅니다. 순서대로 처음 맞는 profile 이 이기고, 마지막은 조건이 없습니다.

@@ -1,7 +1,7 @@
 """전사 도구 둘. 운영 전사 색인(의미·표면 두 축)을 질의 여럿으로 찾아 조각마다 후보 줄 하나를 돌려주고
-(`transcripts_search`), 고른 줄의 시각에서 한 걸음 엽니다(`transcript_hop`).
+(`transcripts_search`), 고른 줄의 시각에서 한 걸음 읽습니다(`transcript_hop`).
 
-찾기는 작게, 읽기는 골라서 합니다. 후보 줄은 짧아 한 결과에 많이 실리고, 앞뒤 맥락은 고른 것만 엽니다.
+찾기는 작게, 읽기는 골라서 합니다. 후보 줄은 짧아 한 결과에 많이 실리고, 앞뒤 맥락은 고른 것만 읽습니다.
 한 걸음은 앞뒤 줄과 같은 회의에서 찾는 것과 가까운 상위 줄만 실어, 전사를 통째로 읽지 않고 다음 시각을 고르게 합니다.
 """
 
@@ -205,10 +205,10 @@ def build_transcript_hop(search: TranscriptSearch, limits: RenderingLimits) -> B
     async def transcript_hop(
         note: str, at: str, looking_for: str, runtime: ToolRuntime[AgentContext]
     ) -> tuple[str, ToolResult]:
-        """회의 하나의 전사에서 한 걸음 엽니다. 그 시각 앞뒤 줄과, 같은 회의에서 찾는 것과 가까운 줄을 함께 돌려줍니다.
+        """회의 하나의 전사에서 한 걸음 읽습니다. 그 시각 앞뒤 줄과, 같은 회의에서 찾는 것과 가까운 줄을 함께 돌려줍니다.
 
         언제 부르나: transcripts_search 의 후보 줄이나 명제 이력에서 고른 줄의 앞뒤 맥락, 잘린 줄의 전문,
-        누가 그 말을 받았거나 뒤집었는지를 볼 때입니다. 결과의 가까운 줄에서 다음에 디딜 시각을 골라 다시 부릅니다.
+        누가 그 말을 받았거나 뒤집었는지를 볼 때입니다. 결과의 가까운 줄에서 다음에 볼 시각을 골라 다시 부릅니다.
 
         인자:
         - note: 회의록 번호. 예: note="N1"
