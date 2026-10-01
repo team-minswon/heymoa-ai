@@ -294,7 +294,7 @@ async def test_바깥_취소는_도는_영역까지_취소하고_전파합니다
 
         async def generate_region(
             self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
-        ) -> RelationDrafts | EvaluationResult:
+        ) -> RelationDrafts | EvaluationDrafts:
             try:
                 await asyncio.sleep(3600)
             except asyncio.CancelledError:
@@ -325,7 +325,7 @@ class RelationsAfterEvaluation(Generator):
 
     async def generate_region(
         self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
-    ) -> RelationDrafts | EvaluationResult:
+    ) -> RelationDrafts | EvaluationDrafts:
         if region is AnalysisRegion.RELATIONS:
             async with asyncio.timeout(1):
                 await self.evaluated.wait()
@@ -1008,7 +1008,7 @@ class RelationsAfterAgendas(Generator):
 
     async def generate_region(
         self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
-    ) -> RelationDrafts | EvaluationResult:
+    ) -> RelationDrafts | EvaluationDrafts:
         if region is AnalysisRegion.RELATIONS:
             async with asyncio.timeout(1):
                 await self.agendas.started.wait()
