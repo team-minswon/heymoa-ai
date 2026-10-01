@@ -35,17 +35,12 @@ SAMPLES = DATASETS / "samples"
             "프로 요금제는 월 19,900원이며, 담당자는 소라 님입니다.",
             id="confuse-plan-price-owner",
         ),
-        pytest.param(
-            "synthetic-knowledge-isolation-cases-20/compare-task-status.json",
-            "P1 배포 자동화 — 회귀 점검 완료\nP2 Checkout API — 회귀 점검 진행 중",
-            id="compare-task-status",
-        ),
     ],
 )
 def test_스모크에서_낱말_규칙에_진_정답이_회수로_셉니다(path: str, answer: str) -> None:
     case = build_case(json.loads((SAMPLES / path).read_text(encoding="utf-8")))
     row = {"case_id": path, "ok": True, "turns": [{"answer": answer, "failed": None}]}
 
-    verdicts = [each.verdict for each in check_answers(row, case) if each.rule == RECALL]
+    (verdict,) = [each.verdict for each in check_answers(row, case) if each.rule == RECALL]
 
-    assert Verdict.VIOLATION not in verdicts
+    assert verdict is Verdict.SATISFIED

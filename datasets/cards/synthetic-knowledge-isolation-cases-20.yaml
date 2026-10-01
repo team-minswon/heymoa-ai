@@ -31,5 +31,3 @@ description: |
   | paging-across-attempts | 2 |
   | same-item-id-different-project | 2 |
   | stale-first-read | 2 |
-
-  2026-10-01 변경: compare-task-status 의 must_mention 「소라」를 뺐습니다. 질문은 두 프로젝트의 상태만 묻고 담당은 묻지 않습니다.
