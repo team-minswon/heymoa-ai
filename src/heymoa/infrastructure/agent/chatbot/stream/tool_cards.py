@@ -12,6 +12,7 @@ from langchain_core.messages import AIMessage, ToolMessage
 
 from heymoa.application.dto.turn_events import ToolFinished, ToolStarted, ToolStatus
 from heymoa.application.services.chat_references import ChatReferences
+from heymoa.infrastructure.rendering.data_tags import strip_tags
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult
 
@@ -99,7 +100,7 @@ class ToolCards:
         `summarize_call` 이 이미 말했습니다.
 
         쓰기 도구는 다릅니다. 그쪽 본문은 「APP-1 이슈를 만들었습니다」처럼 처음부터
-        사람에게 쓴 문장이라 그대로 싣습니다.
+        사람에게 쓴 문장이라 그대로 싣되, 모델에게 붙인 태그는 걷어 냅니다.
 
         거절과 예외 본문은 모델에게 다시 시키려고 쓴 문장이라 도구 이름 목록이 들어 있습니다.
         """
@@ -107,7 +108,7 @@ class ToolCards:
             return TOOL_FAILED
         if not self._catalog.is_write(str(message.name)):
             return self._counted_label(str(message.tool_call_id), result)
-        return _UUID.sub("", str(message.content))[:SUMMARY_CHARS]
+        return _UUID.sub("", strip_tags(str(message.content)))[:SUMMARY_CHARS]
 
     def _counted_label(self, call_id: str, result: ToolResult | None) -> str | None:
         """시작이 말한 한 줄에 건수만 더합니다.

@@ -23,6 +23,7 @@ from heymoa.infrastructure.agent.chatbot.branches import refusal
 from heymoa.infrastructure.agent.chatbot.state import MESSAGES, AgentState
 from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents
 from heymoa.infrastructure.agent.chatbot.stream.tool_cards import SUMMARY_CHARS, TOOL_FAILED
+from heymoa.infrastructure.agent.chatbot.tool_output import normalize_output
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.result import succeeded_with
@@ -442,3 +443,24 @@ def test_조각_사이에서_갈린_인용_표식이_화면에_안_나간다() -
 def test_답이_끝나면_붙잡아_둔_꼬리를_흘린다() -> None:
     """닫히지 않은 `[N` 은 표식이 아닙니다. 붙잡은 채 턴이 끝나면 글자가 사라집니다."""
     assert _answer_deltas(_events(), ["목록은 [N"]) == "목록은 [N"
+
+
+def _bounded_write(text: str) -> ToolMessage:
+    """상태에 들어간 모양 그대로의 쓰기 결과입니다. 경계가 자료 태그를 붙였습니다."""
+    content, artifact = succeeded_with(text)
+    output = normalize_output(default_catalog(RENDERING), _tool_message(content, WRITES, artifact))
+    assert isinstance(output, ToolMessage)
+    return output
+
+
+def test_쓰기_카드_요약에_자료_태그가_안_나간다() -> None:
+    event = _finished(_bounded_write("APP-1 이슈를 만들었습니다"))
+
+    assert "<evidence" not in str(event.summary)
+
+
+def test_쓰기_카드_요약의_상한은_태그를_뺀_본문으로_센다() -> None:
+    """태그째로 자르면 상한의 앞자리를 태그가 먹어 실제 결과가 그만큼 잘립니다."""
+    event = _finished(_bounded_write("가" * 1000))
+
+    assert event.summary == "가" * SUMMARY_CHARS
