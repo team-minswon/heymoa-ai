@@ -18,6 +18,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
+from typing import Any
 
 from benchmarks.experiment.recording import ExperimentFolder
 from benchmarks.grading.grades import GradeLog, GradeRecord, RuleCheckLog, RuleCheckRecord
@@ -52,6 +53,12 @@ _SERVER_PATH = "/internal/"
 """서버 대역이 받는 요청의 경로 머리입니다. provider 대역 요청과 가릅니다."""
 
 _RETRIEVER_TOOL = "transcripts.search"
+
+_NARROWED_RETRIEVER_TOOL = "notes.read"
+"""회의 안으로 좁힌(`notes` 를 준) 전사 검색이 기록되는 이름입니다(`benchmarks/chat/run.py` 의 `_recorded_name`).
+
+회의 분석 읽기(`meeting.summary`)도 이 이름으로 기록되므로 `notes` 인자가 있는 것만 셉니다.
+"""
 
 
 class Better(StrEnum):
@@ -213,9 +220,14 @@ def turn_structure(folder: Path) -> TurnStructure:
             for request in turn.get("requests", [])
             if request["path"].startswith(_SERVER_PATH)
         ),
-        retriever_calls=sum(
-            len(turn.get("tool_args", {}).get(_RETRIEVER_TOOL, [])) for turn in turns
-        ),
+        retriever_calls=sum(_retriever_calls(turn.get("tool_args", {})) for turn in turns),
+    )
+
+
+def _retriever_calls(tool_args: dict[str, list[dict[str, Any]]]) -> int:
+    narrowed = tool_args.get(_NARROWED_RETRIEVER_TOOL, [])
+    return len(tool_args.get(_RETRIEVER_TOOL, [])) + sum(
+        1 for args in narrowed if args.get("notes")
     )
 
 

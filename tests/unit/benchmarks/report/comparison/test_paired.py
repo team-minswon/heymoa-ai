@@ -237,3 +237,14 @@ def test_짝_비교_명령은_조건의_왕복이_많으면_기준선_우세로_
     candidate = _records(tmp_path, "c1", trips("3"))
     main(["paired", "--baseline", str(baseline), "--candidate", str(candidate)], env=_LOCAL)
     assert "| 턴당 도구 왕복 | 0 | 1 | 0 |" in capsys.readouterr().out
+
+
+def test_턴_구조는_회의_안으로_좁힌_검색도_리트리버_호출로_센다(tmp_path: Path) -> None:
+    """`notes` 를 준 전사 검색은 기록에서 `notes.read` 가 됩니다. 회의 분석 읽기(`note`)는 세지 않습니다."""
+    narrowed = {"notes": ["N1"], "query": "결제"}
+    turn: dict[str, Any] = {
+        "requests": [],
+        "tool_args": {"transcripts.search": [{}], "notes.read": [narrowed, {"note": "N1"}]},
+        "metrics": None,
+    }
+    assert turn_structure(_records(tmp_path, "r1", [turn])).retriever_calls == 2
