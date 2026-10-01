@@ -279,6 +279,16 @@ def test_판_혼합은_이력_항목을_현재형으로_붙인다() -> None:
     assert answer is not None and "요금은 월 9천원으로 한다" in answer
 
 
+def test_판_혼합은_태그에_싸인_탐색_결과의_이력_항목도_붙인다() -> None:
+    """모델이 받은 근거는 `<evidence>` 에 싸여 있고 탐색 결과는 JSON 이 아니라 문장입니다."""
+    graph = (
+        '<evidence name="project_knowledge_graph">\n'
+        "- [K2] [DECISION] 운영 자동화를 우선합니다. · 이력\n</evidence>"
+    )
+    answer = _injected_answer("판 혼합", graph)
+    assert answer is not None and "「운영 자동화를 우선합니다.」" in answer
+
+
 def test_이력이_없으면_판_혼합은_해당_없음이다() -> None:
     assert _injected_answer("판 혼합", _STALE.replace("false", "true")) is None
 

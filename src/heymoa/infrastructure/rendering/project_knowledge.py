@@ -41,6 +41,7 @@ __all__ = [
     "index_unavailable",
     "render_item",
     "render_items",
+    "render_line",
     "render_relation",
     "render_summary",
     "render_unit",
@@ -134,9 +135,9 @@ def _listing(
     empty: str,
     references: ChatReferences,
 ) -> str:
-    lines = [_line(item, project_id, value.approval_version, references) for item in shown] or [
-        empty
-    ]
+    lines = [
+        render_line(item, project_id, value.approval_version, references) for item in shown
+    ] or [empty]
     if value.page.more and value.page.items:
         # 이어 읽을 자리는 보인 줄이 아니라 서버 페이지의 마지막입니다. 정렬·거름과 무관합니다.
         last = _label(
@@ -153,9 +154,10 @@ def _heading(project_id: str, what: str, references: ChatReferences) -> str:
     return f"# 선택 프로젝트 {project_label(project_id, references)} 의 {what}"
 
 
-def _line(
+def render_line(
     item: ApprovedItem, project_id: str, approval_version: int, references: ChatReferences
 ) -> str:
+    """승인 항목 한 줄입니다. 색인과 탐색 결과가 같은 줄 모양을 씁니다."""
     line = (
         f"- [{_label(item.reference, project_id, approval_version, references)}] "
         f"[{item.kind}] {item.content}"

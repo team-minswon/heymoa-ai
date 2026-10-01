@@ -1,4 +1,3 @@
-import json
 import logging
 from dataclasses import replace
 from typing import Any, cast
@@ -76,25 +75,22 @@ async def test_시작_항목에서_depth_만큼_읽어_항목과_관계를_돌�
         {"type": "tool_call", "id": "g1", "name": "project_knowledge_graph", "args": args(depth=3)}
     )
 
-    body = json.loads(message.content)
+    lines = message.content.splitlines()
     assert (
-        body["outcome"],
-        len(body["items"]),
-        len(body["relations"]),
+        lines[0].startswith("탐색 결과: COMPLETE"),
+        sum(line.startswith("- [K") for line in lines),
+        sum(line.startswith("- [R") for line in lines),
         message.artifact.found,
-    ) == (
-        "COMPLETE",
-        3,
-        2,
-        3,
-    )
+    ) == (True, 3, 2, 3)
 
 
 async def test_정책_깊이를_넘는_요청은_거절하지_않고_잘린_결과로_돌려줍니다() -> None:
     text = await build_traverse(deps(GRAPH, policy(max_depth=1)), RENDERING).ainvoke(args())
 
-    body = json.loads(text)
-    assert (body["outcome"], body["unread"]) == ("DEPTH_LIMIT", ["K2"])
+    assert (text.startswith("탐색 결과: DEPTH_LIMIT"), "더 따라가지 못한 항목: [K2]" in text) == (
+        True,
+        True,
+    )
 
 
 async def test_선택_프로젝트_밖이면_서버에_묻지_않습니다() -> None:
@@ -164,7 +160,7 @@ async def test_목록에_없던_이웃_항목도_번호를_받아_상세로_이�
     knowledge = _OneItem()
 
     text = await build_traverse(deps(GRAPH), RENDERING).ainvoke(args(depth=1, runtime=ctx))
-    numbers = [each["number"] for each in json.loads(text)["items"]]
+    numbers = [line[3:].split("]")[0] for line in text.splitlines() if line.startswith("- [K")]
     await build_read(
         cast(ProjectKnowledge, knowledge),
         RENDERING,

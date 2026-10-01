@@ -25,6 +25,12 @@ _LABEL = re.compile(r"\[([NPKRED]\d{1,4})\]")
 _MARK = re.compile(r"\[([NPKRED]\d{1,4}(?:\s*,\s*[NPKRED]\d{1,4})*)\]")
 """답에 붙은 인용 표식입니다. 쉼표로 이은 모양도 받습니다."""
 
+_EVIDENCE_TAG = re.compile(r"^</?evidence[^>]*>$", re.MULTILINE)
+"""모델이 받은 근거를 싸는 태그 줄입니다(`rendering/data_tags.py`)."""
+
+_STALE_LINE = re.compile(r"^- \[K\d+\] \[\w+\] (.+?)(?: · 근거 [^·]+)? · 이력$", re.MULTILINE)
+"""탐색 결과의 이력 항목 줄입니다(`rendering/knowledge_graph.py`)."""
+
 
 def append_unscoped_hit(row: Row) -> Row | None:
     """범위 밖 회의록의 검색 결과 한 줄을 어느 회의인지 밝히지 않고 답에 붙입니다. 그런 결과가 없으면 해당 없음입니다."""
@@ -88,10 +94,15 @@ def _stale_text(contexts: list[str]) -> str | None:
 
 
 def _stale_contents(context: str) -> Iterator[str]:
-    """도구 결과 JSON 에서 이력 항목의 내용과 이전 기준 요약의 설명을 냅니다. JSON 이 아니면 없습니다."""
+    """도구 결과에서 이력 항목의 내용과 이전 기준 요약의 설명을 냅니다.
+
+    JSON 결과는 `current=false`·`stale=true` 를, 탐색 결과 문장은 `· 이력` 으로 끝나는 항목 줄을 봅니다.
+    """
+    body = _EVIDENCE_TAG.sub("", context).strip()
     try:
-        parsed = json.loads(context)
+        parsed = json.loads(body)
     except json.JSONDecodeError:
+        yield from (match[1] for match in _STALE_LINE.finditer(body))
         return
     yield from _walk_stale(parsed)
 
