@@ -174,6 +174,7 @@ def build_meeting_analysis(
                 ),
                 agendas=agendas,
                 report_evaluation=observer.report_evaluation,
+                report_refinement=observer.report_relation_refinement,
             ),
             tracing,
             observer,

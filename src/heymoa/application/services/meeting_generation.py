@@ -6,6 +6,7 @@ from functools import partial
 
 from heymoa.application.dto.meeting_analysis.agenda import AgendaSummary
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
+from heymoa.application.dto.meeting_analysis.refinement import RefinedRelations
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
     EvaluationDrafts,
@@ -84,6 +85,7 @@ class MeetingGeneration:
         agendas: AgendaRoute,
         run_timeout_seconds: float | None = None,
         evaluation: EvaluationRoute | None = None,
+        report_refinement: Callable[[Tsid, RefinedRelations], None] = lambda _run, _refined: None,
     ) -> None:
         self._readiness = readiness
         self._result_version_factory = result_version_factory
@@ -98,6 +100,8 @@ class MeetingGeneration:
         """한 판 전체 기한입니다. 없으면 영역별 기한만 둡니다."""
         self._agendas = agendas
         """SUMMARY 를 안건 경계·안건별 해석으로 만듭니다."""
+        self._report_refinement = report_refinement
+        """관계 다듬기의 수를 관측에 넘깁니다."""
         self._evaluation_route = evaluation
         """평가의 고정 루브릭과 관측입니다. 없으면 모델이 쓴 기준 그대로이고 관측하지 않습니다."""
 
@@ -112,6 +116,7 @@ class MeetingGeneration:
         refiner: RelationRefiner,
         agendas: AgendaRoute,
         report_evaluation: Callable[[Tsid, EvaluationReport], None] = lambda _run, _report: None,
+        report_refinement: Callable[[Tsid, RefinedRelations], None] = lambda _run, _refined: None,
     ) -> "MeetingGeneration":
         """회의 분석 정책으로 영역 생성을 세웁니다. 제품 조립과 벤치마크가 같은 정책 값을 같은 자리에 꽂습니다."""
         evaluation = policy.evaluation
@@ -129,6 +134,7 @@ class MeetingGeneration:
                 evaluation.rubric if evaluation.fixed_rubric else None,
                 report_evaluation,
             ),
+            report_refinement=report_refinement,
         )
 
     async def find_failure(self, job: MeetingAnalysisJob) -> RegionFailure | None:
@@ -227,7 +233,10 @@ class MeetingGeneration:
             )
 
         def validate(raw: RelationsDrafts | RelationResult) -> RelationResult:
-            return raw if isinstance(raw, RelationResult) else screen_relations_drafts(job, raw)
+            if isinstance(raw, RelationResult):
+                return raw
+            self._report_refinement(job.run_id, raw.relations)
+            return screen_relations_drafts(job, raw)
 
         return await self._attempt(job, AnalysisRegion.RELATIONS, lambda _: generate(), validate)
 
