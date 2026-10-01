@@ -207,6 +207,21 @@ async def test_도입이_말한_명제만_가리키는_안건_결론은_단락�
     )
 
 
+async def test_도입_문장_둘의_명제를_묶은_안건_결론은_남깁니다() -> None:
+    generator = Agendas(
+        reading=lambda inputs: AgendaReadingDraft(
+            "t", (says("설명입니다.", 1),), (says("둘을 묶어 정했습니다.", 1, 2),), ()
+        ),
+        synthesis=DecisionSynthesisDraft(
+            "회의 제목", (says("첫 결정입니다.", 1), says("둘째 결정입니다.", 2))
+        ),
+    )
+
+    summary = await summarize(decisions(2), generator)
+
+    assert "둘을 묶어 정했습니다." in [s.text for s in summary.result.paragraphs[0].sentences]
+
+
 async def test_결론을_빼면_비는_단락은_결론을_그대로_둡니다() -> None:
     generator = Agendas(
         segments=(AgendaDraft(1, "일정"),),

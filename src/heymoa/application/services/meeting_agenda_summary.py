@@ -92,13 +92,11 @@ def _drop_answered_open(
 
 def _lead_proposals(
     synthesis: LeadSynthesis | None, policy: AgendaSummaryPolicy
-) -> frozenset[ProposalReference]:
-    """도입에 실리는 결정 문장들이 근거로 쓴 명제입니다. 종합이 없으면 비어 있습니다."""
+) -> tuple[frozenset[ProposalReference], ...]:
+    """도입에 실리는 결정 문장마다 근거로 쓴 명제입니다. 종합이 없으면 비어 있습니다."""
     if synthesis is None:
-        return frozenset()
-    return frozenset(
-        r for s in synthesis.decisions[: policy.max_lead_decisions] for r in s.proposals
-    )
+        return ()
+    return tuple(frozenset(s.proposals) for s in synthesis.decisions[: policy.max_lead_decisions])
 
 
 def _paragraph(
@@ -106,16 +104,18 @@ def _paragraph(
     agendas: Agendas,
     cluster: MeetingCluster,
     readings: tuple[AgendaReading, ...],
-    led: frozenset[ProposalReference],
+    led: tuple[frozenset[ProposalReference], ...],
 ) -> SummaryParagraph:
     """안건의 조각 해석을 단락 하나로 합칩니다. 골격과 미결 참조는 코드가 채웁니다.
 
-    도입이 이미 말한 명제만 가리키는 결론 문장은 단락에서 뺍니다. 한 결정이 도입과 안건 결론에 두 번
+    도입 문장 하나가 이미 말한 명제만 가리키는 결론 문장은 단락에서 뺍니다. 한 결정이 도입과 안건 결론에 두 번
     찍히지 않게 하려는 것이고, 빼면 단락이 비는 안건은 그대로 둡니다.
     """
     pieces = _pieces(agendas, readings, cluster.ordinal)
     skeleton = build_skeleton(inputs, cluster)
-    repeated = {s for r in pieces for s in r.conclusions if set(s.proposals) <= led}
+    repeated = {
+        s for r in pieces for s in r.conclusions if any(set(s.proposals) <= lead for lead in led)
+    }
     sentences = tuple(s for r in pieces for s in r.sentences if s not in repeated) or tuple(
         s for r in pieces for s in r.sentences
     )
