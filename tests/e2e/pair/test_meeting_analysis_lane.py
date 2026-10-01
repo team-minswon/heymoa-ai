@@ -88,6 +88,19 @@ def test_분석한_회의의_세_영역이_모두_성공합니다(analysed: str,
     )
 
 
+def test_요약은_안건_경로의_결정_종합이_낸_제목으로_나갑니다(
+    analysed: str, server_sql: Sql
+) -> None:
+    """종합이 대체 결과로 떨어지거나 현행 경로로 돌면 영역은 성공인데 이 제목이 없습니다."""
+    assert (
+        server_sql(
+            "SELECT count(*) FROM meeting_analysis_requests "
+            f"WHERE note_id='{analysed}' AND callback_body LIKE '%짝 확인용 종합 제목%'"
+        )
+        == "1"
+    )
+
+
 def test_할_일에_담당과_기한이_검토_항목으로_남습니다(analysed: str, server_sql: Sql) -> None:
     assert (
         server_sql(

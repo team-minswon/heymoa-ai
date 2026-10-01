@@ -402,3 +402,11 @@ async def test_좁혀_읽는_도중_조회_상한에_닿아도_서버_거절을_
     _, retriever = fresh(replace(WIDE, max_frontier=0), max_reads=3)
     with pytest.raises(KnowledgeReadError):
         await retriever.traverse(READER, traversal(start=WIDE.items[:20]))
+
+
+async def test_거절된_조각의_앞쪽_반만_읽혀도_뒤쪽_반을_읽기_전_상한이면_거절을_올립니다() -> None:
+    """뒤쪽 반에 형식 오류가 남아 있을 수 있어, 앞쪽 반의 성공으로 거절을 지우지 않습니다."""
+    bad = replace(WIDE, rejected=frozenset({WIDE.items[15].reference}))
+    _, retriever = fresh(bad, max_reads=2)
+    with pytest.raises(KnowledgeReadError):
+        await retriever.traverse(READER, traversal(start=WIDE.items[:20]))

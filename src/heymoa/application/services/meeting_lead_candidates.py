@@ -4,6 +4,9 @@
 자리에서 받았는가(인용 발화에 화자가 둘 이상이거나, 인용 발화 바로 다음 발화를 다른 사람이 했다),
 같은 안건에서 그 신호가 있는 할 일이 뒤따르는가. 한 사람이 이어서 읽은 원고 속 결정은 둘 다 없어서
 빠집니다. 화자를 모르는 발화는 신호를 판정할 수 없어 받은 것으로 봅니다.
+
+할 일은 거르지 않습니다. 짧은 팀 회의에서는 한 사람이 받는 말 없이 할 일을 정리해서, 신호로 거르면
+실제 할 일이 빠졌습니다.
 """
 
 from collections.abc import Mapping
@@ -32,7 +35,7 @@ def lead_candidates(
 
 
 def _select_lead_candidates(inputs: MeetingInput, agendas: Agendas) -> tuple[MeetingProposal, ...]:
-    """결정·할 일 중 합의 신호가 있는 것을 발화 순으로 돌려줍니다.
+    """할 일 전부와 합의 신호가 있는 결정을 발화 순으로 돌려줍니다.
 
     회의의 화자가 한 명 이하면 신호가 생길 수 없으므로 거르지 않습니다.
     """
@@ -48,7 +51,11 @@ def _select_lead_candidates(inputs: MeetingInput, agendas: Agendas) -> tuple[Mee
         if p.kind is ProposalKind.ACTION_ITEM and p.reference in replied
     }
     return tuple(
-        p for p in items if p.reference in replied or _is_followed(p, agenda_of, order, last_action)
+        p
+        for p in items
+        if p.kind is ProposalKind.ACTION_ITEM
+        or p.reference in replied
+        or _is_followed(p, agenda_of, order, last_action)
     )
 
 

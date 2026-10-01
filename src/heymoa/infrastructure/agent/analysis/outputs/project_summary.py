@@ -3,17 +3,12 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
-from heymoa.application.dto.project_analysis.input import ApprovedReference, ProjectSnapshot
 from heymoa.application.dto.project_analysis.summary import (
-    ApprovedSource,
-    DescriptionSource,
-    ProjectSummary,
+    ApprovedCitationDraft,
+    DescriptionCitationDraft,
+    ProjectSummaryDraft,
     SummarySection,
-    SummaryStatement,
-)
-from heymoa.application.services.project_references import (
-    resolve_approved,
-    resolve_project_evidence,
+    SummaryStatementDraft,
 )
 
 __all__ = ["ApprovedOnlySummaryOutput", "SummaryOutput"]
@@ -60,52 +55,29 @@ class SummaryOutput(SummaryValue):
         description="문장이 있으면 null, statements가 비었으면 근거 부족 사유입니다."
     )
 
-    def to_result(self, project: ProjectSnapshot) -> ProjectSummary:
-        # **근거 0개 승인항목의 출처는 뺀다.** 입력은 빈 근거를 허용하는데 출처는 근거를 하나 이상
-        # 요구해서, 모델은 그 항목을 인용할 때 남의 근거 번호를 빌려 온다. 받쳐 줄 출처가 하나도
-        # 안 남은 문장만 버린다
-        citable = {item.reference for item in project.current_items if item.evidence}
-        statements = []
-        for item in self.statements:
-            sources = tuple(
-                _source(project, source)
-                for source in item.sources
-                if _citable(project, source, citable)
-            )
-            if sources:
-                statements.append(
-                    SummaryStatement(item.section, item.title, item.explanation, sources)
+    def to_draft(self) -> ProjectSummaryDraft:
+        """모델 출력을 안쪽 말로 옮깁니다. 출처를 입력과 맞추는 일은 `to_summary_reading` 이 합니다."""
+        return ProjectSummaryDraft(
+            tuple(
+                SummaryStatementDraft(
+                    item.section,
+                    item.title,
+                    item.explanation,
+                    tuple(_to_citation(value) for value in item.sources),
                 )
-        return ProjectSummary(
-            tuple(statements),
+                for item in self.statements
+            ),
             self.criteria,
-            # **문장이 있으면 사유는 버린다.** 모델은 설명 없는 프로젝트에서 사유 칸에 「목적은 확정
-            # 못 한다」 같은 단서를 적는다. 문장은 출처 검증을 따로 받는다
-            None if statements else self.unavailable_reason,
+            self.unavailable_reason,
         )
 
 
-def _citable(
-    project: ProjectSnapshot,
+def _to_citation(
     value: DescriptionOutput | ApprovedOutput,
-    citable: set[ApprovedReference],
-) -> bool:
+) -> DescriptionCitationDraft | ApprovedCitationDraft:
     if isinstance(value, DescriptionOutput):
-        return True
-    return resolve_approved(project, value.number, value.revision) in citable
-
-
-def _source(
-    project: ProjectSnapshot, value: DescriptionOutput | ApprovedOutput
-) -> DescriptionSource | ApprovedSource:
-    if isinstance(value, DescriptionOutput):
-        return DescriptionSource(value.revision)
-    return ApprovedSource(
-        resolve_approved(project, value.number, value.revision),
-        # **중복은 접는다.** 같은 근거를 두 번 적은 것은 정보 손실이 아닌데, 거절하면 만들어진
-        # 요약을 통째로 버려 사용자가 아무것도 못 본다. 순서는 모델이 적은 그대로 둔다 (APP-683)
-        tuple(dict.fromkeys(resolve_project_evidence(project, tuple(value.evidence)))),
-    )
+        return DescriptionCitationDraft(value.revision)
+    return ApprovedCitationDraft(value.number, value.revision, tuple(value.evidence))
 
 
 class ApprovedOnlyStatementOutput(StatementOutput):
