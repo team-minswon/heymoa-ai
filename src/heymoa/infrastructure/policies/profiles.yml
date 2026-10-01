@@ -15,6 +15,7 @@ limits:
   orchestrator_steps: 50 # 갈래를 몇 번 갔다 오나. provider의 max_steps와 다르다
   rendering:
     found_line_chars: 120  # 전사 검색이 조각마다 싣는 후보 줄 하나의 길이. 후보 20 개가 tool_result_chars 안에 실리는 크기
+    transcript_open_lines: 6 # transcript_open 이 그 시각 줄 앞뒤로 여는 줄 수. 모델이 lines 로 바꿀 수 있다
     summary_chars: 4000    # meeting_summary 가 싣는 요약 세 절의 합
     tool_result_chars: 4000 # 도구 결과 하나. checkpoint 에 남아 이후 턴에 계속 실린다
     explorer_result_chars: 12000 # 탐색 agent 의 도구 결과 하나. 보고 뒤 버려져 이후 턴에 안 쌓인다
@@ -69,7 +70,7 @@ explorers:
     model: openai/gpt-6-luna
     effort: low
     prompt: explorers/meetings
-    tools: [meeting.summary, transcripts.search, proposals.search, proposal.open]
+    tools: [meeting.summary, transcripts.search, transcript.open, proposals.search, proposal.open]
     max_steps: 8        # 안전장치. 마지막 걸음에는 보고만 하게 해서 찾은 것은 남는다
     max_failures: 4     # 안전장치. 다시 불러도 안 바뀌는 실패(색인·검색 없음)는 세지 않는다
     max_reports: 3      # 못 찾은 하위 질문이 남은 보고를 다시 찾게 돌려보낸다

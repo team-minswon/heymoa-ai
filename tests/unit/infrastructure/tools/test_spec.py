@@ -10,7 +10,16 @@ from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.spec import MODEL_NAME_PATTERN, ToolSpec, to_one_line
 from tests.factories.policies import RENDERING
 
-INTERNAL = ("meeting", "meetings", "knowledge", "transcripts", "project", "proposal", "proposals")
+INTERNAL = (
+    "meeting",
+    "meetings",
+    "knowledge",
+    "transcript",
+    "transcripts",
+    "project",
+    "proposal",
+    "proposals",
+)
 """연동 없이 쓰는 우리 도구입니다. 나머지는 외부 provider라 자격이 필요합니다."""
 
 SPECS = default_catalog(RENDERING)._specs  # noqa: SLF001 — 등록된 것 전부가 검증 대상입니다

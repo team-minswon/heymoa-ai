@@ -26,6 +26,7 @@ LIMITS = {
     "orchestrator_steps": 6,
     "rendering": {
         "found_line_chars": 120,
+        "transcript_open_lines": 6,
         "summary_chars": 4000,
         "tool_result_chars": 4000,
         "explorer_result_chars": 12000,

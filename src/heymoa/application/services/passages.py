@@ -2,7 +2,7 @@
 
 검색이 돌려주는 것은 색인 단위(이어진 발화 몇 개)의 본문과 시작 시각뿐입니다. 그 단위를 통째로 실으면 대목
 하나가 수백 자라 결과 상한에 몇 개밖에 안 실리고, 정답이 그 밖으로 밀립니다. 그래서 조각마다 질의와 가장 많이
-겹치는 줄 하나만 후보로 싣습니다. 앞뒤 발언은 고른 줄의 시각으로 따로 엽니다.
+겹치는 줄 하나만 후보로 싣습니다. 앞뒤 발언은 고른 줄의 시각으로 따로 엽니다(`open_windows`).
 """
 
 from collections.abc import Sequence
@@ -13,12 +13,15 @@ from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.application.services.rank_fusion import fuse_lists
 from heymoa.domain.value_objects.search import SearchHit
 
-__all__ = ["Picked", "fuse_hits", "pick_lines"]
+__all__ = ["Opened", "Picked", "fuse_hits", "open_windows", "pick_lines"]
 
 type _HitKey = tuple[str, int, str]
 
 type Picked = tuple[list[list[SpokenLine]], int]
 """회의마다 받은 순서(관련도)의 후보 줄과, 글자 상한에 걸려 싣지 못한 후보 수입니다."""
+
+type Opened = tuple[list[tuple[SpokenLine, ...]], list[int]]
+"""시간순으로 연 구간들과, 전사 범위 밖이라 못 연 시각(초)입니다."""
 
 CLIPPED = "…"
 
@@ -109,6 +112,41 @@ def _span(lines: Sequence[SpokenLine], hit: SearchHit) -> range | None:
             end += 1
         return range(at, end)
     return None
+
+
+def open_windows(lines: Sequence[SpokenLine], seconds: Sequence[int], around: int) -> Opened:
+    """시각마다 그 시각에 말하던 줄과 앞뒤 `around` 줄을 엽니다. 겹치거나 맞닿은 구간은 하나로 묶습니다.
+
+    그 시각에 말하던 줄은 시작 초가 그 시각 이하인 줄 중 가장 늦은 초에 시작한 첫 줄입니다. 후보 줄의
+    시각은 초까지라 같은 초에 시작한 줄이 여럿이면 그중 첫 줄입니다. 첫 줄보다 이르거나 마지막 줄의 시작
+    초보다 늦은 시각은 그 회의 전사에 없는 시각이라 열지 않고 돌려줍니다.
+
+    Args:
+        lines: 회의 전사 줄입니다. 시간순입니다.
+        seconds: 열 시각(초)입니다.
+    """
+    starts = [line.start_ms // 1000 for line in lines]
+    spans: list[tuple[int, int]] = []
+    missing: list[int] = []
+    for second in seconds:
+        if not starts or not starts[0] <= second <= starts[-1]:
+            missing.append(second)
+            continue
+        spoken = max(start for start in starts if start <= second)
+        at = starts.index(spoken)
+        spans.append((max(0, at - around), min(len(lines) - 1, at + around)))
+    return [tuple(lines[first : last + 1]) for first, last in _merge(spans)], missing
+
+
+def _merge(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """겹치거나 맞닿은 줄 구간(양끝 포함)을 묶어 시간순으로 둡니다."""
+    merged: list[tuple[int, int]] = []
+    for first, last in sorted(spans):
+        if merged and first <= merged[-1][1] + 1:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], last))
+        else:
+            merged.append((first, last))
+    return merged
 
 
 def _key(hit: SearchHit) -> _HitKey:

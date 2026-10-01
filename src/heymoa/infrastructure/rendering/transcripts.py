@@ -17,6 +17,8 @@ __all__ = [
     "found_lines",
     "hits",
     "markdown",
+    "opened",
+    "parse_stamp",
     "stamp",
 ]
 
@@ -27,12 +29,16 @@ NOTHING_FOUND = (
 
 LINES_FOUND = (
     "질의에 맞는 말을 찾은 조각마다 한 줄씩, 회의마다 관련도 순서로 실었습니다. 긴 줄은 잘렸습니다. "
+    "앞뒤 발언과 전문은 transcript_open 에 그 줄의 회의 번호와 시각을 주어 엽니다. "
     "같은 것에 대한 말이 여러 번이면 시각이 늦은 것이 지금 기준입니다."
 )
 LINES_OMITTED = (
     "글자 상한에 걸려 {count}개 줄은 싣지 않았습니다. 일부만 본 것이니, 질의를 좁히거나 "
     "notes 로 회의를 좁혀 다시 찾습니다."
 )
+
+GAP = "…"
+"""떨어진 구간 사이에 두는 줄입니다. 사이에 실리지 않은 발언이 있다는 표시입니다."""
 
 
 def found_lines(
@@ -54,6 +60,30 @@ def _line_block(brief: NoteBrief, lines: Sequence[SpokenLine], references: ChatR
 
 def _spoken(line: SpokenLine) -> str:
     return f"{line.speaker}: {line.text}" if line.speaker else line.text
+
+
+def opened(head: str, windows: Sequence[Sequence[SpokenLine]]) -> str:
+    """연 구간들을 `[분:초] 화자: 말` 줄로 시간순으로 싣습니다. 떨어진 구간 사이에는 `…` 줄을 둡니다."""
+    blocks = [
+        "\n".join(f"[{stamp(line.start_ms)}] {_spoken(line)}" for line in window)
+        for window in windows
+    ]
+    return f"{head}\n" + f"\n{GAP}\n".join(blocks)
+
+
+def parse_stamp(text: str) -> int | None:
+    """`분:초`·`시:분:초` 시각을 초로 읽습니다. 앞에 붙은 회의 번호와 꺾쇠는 떼고, 시각이 아니면 없습니다.
+
+    `stamp` 의 거꾸로입니다. 분은 60 을 넘을 수 있습니다(`83:00`).
+    """
+    token = text.strip().strip("[]").split()[-1:] if text.strip() else []
+    parts = token[0].split(":") if token else []
+    if len(parts) not in (2, 3) or not all(part.isdigit() for part in parts):
+        return None
+    seconds = 0
+    for part in parts:
+        seconds = seconds * 60 + int(part)
+    return seconds
 
 
 def hits(found: list[RetrievedHit], references: ChatReferences) -> str:

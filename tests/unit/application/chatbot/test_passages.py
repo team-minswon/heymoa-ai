@@ -3,7 +3,7 @@
 from heymoa.application.dto.notes import LineBudget, SpokenLine
 from heymoa.application.interfaces.transcript_search import RetrievedHit
 from heymoa.application.policies.retrieval import RetrievalChannel
-from heymoa.application.services.passages import fuse_hits, pick_lines
+from heymoa.application.services.passages import fuse_hits, open_windows, pick_lines
 from heymoa.application.services.rank_fusion import fuse_lists
 from heymoa.domain.value_objects.search import SearchHit
 
@@ -97,3 +97,32 @@ def test_글자_상한은_회의_전체에_하나다() -> None:
     found, _ = pick_lines([(LINES, [_chunk(0, 0)]), (LINES, [_chunk(4, 4)])], ["안건"], narrow)
 
     assert [len(each) for each in found] == [1, 0]
+
+
+def _opened(seconds: list[int], around: int = 1) -> tuple[list[list[str]], list[int]]:
+    windows, missing = open_windows(LINES, seconds, around)
+    return [[line.text for line in window] for window in windows], missing
+
+
+def test_시각의_줄과_앞뒤_줄을_연다() -> None:
+    assert _opened([2])[0] == [TEXTS[1:4]]
+
+
+def test_시각이_줄_사이면_그_시각에_말하던_줄을_연다() -> None:
+    """후보 줄의 시각은 초까지라, 그 초 안의 줄이거나 그 전에 시작해 말하던 줄입니다."""
+    late = tuple(SpokenLine(text, start_ms=at * 10_000) for at, text in enumerate(TEXTS))
+    windows, _ = open_windows(late, [25], 0)
+
+    assert [line.text for line in windows[0]] == [TEXTS[2]]
+
+
+def test_겹치거나_맞닿은_구간은_하나로_묶는다() -> None:
+    assert _opened([1, 3])[0] == [TEXTS[0:5]]
+
+
+def test_떨어진_구간은_시간순으로_따로_연다() -> None:
+    assert _opened([5, 0], around=0)[0] == [[TEXTS[0]], [TEXTS[5]]]
+
+
+def test_전사_범위_밖의_시각은_못_연_시각으로_돌려준다() -> None:
+    assert _opened([2, 99])[1] == [99]
