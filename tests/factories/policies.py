@@ -28,6 +28,7 @@ LIMITS = {
         "passage_context_lines": 2,
         "summary_chars": 4000,
         "tool_result_chars": 4000,
+        "explorer_result_chars": 12000,
         "search_hits": 10,
         "knowledge_page_items": 50,
         "knowledge_index_items": 30,

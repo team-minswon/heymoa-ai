@@ -345,6 +345,24 @@ def test_시작_항목이_여럿이면_그중_하나를_덮는_녹음도_합친�
     assert [each["id"] for each in data["relations"]] == ["R1"]
 
 
+def test_녹음된_끝점을_frontier_로_읽으면_그_항목에_닿는_관계로_답한다() -> None:
+    """두 단계 탐색은 첫 단계의 끝점을 다시 읽습니다. 서버는 그 항목의 관계를 주는데 대역이
+    `NOT_FOUND` 로 답해 탐색 전체가 실패했습니다(knowledge-map-two-hops)."""
+    out = _recorded("OUTGOING", _edge("R1", "0ITEM0000000A", "0ITEM0000000B"))
+    params = {"itemId": "0ITEM0000000B", "direction": "BOTH", "hops": 1}
+
+    data = _send_get(_case(knowledge=[out]), f"{_KNOWLEDGE}/relations", params).json()["data"]
+
+    assert [each["id"] for each in data["relations"]] == ["R1"]
+
+
+def test_녹음에_없는_항목을_frontier_로_읽으면_여전히_찾지_못함으로_답한다() -> None:
+    out = _recorded("OUTGOING", _edge("R1", "0ITEM0000000A", "0ITEM0000000B"))
+    params = {"itemId": "0ITEM0000000Z", "direction": "BOTH", "hops": 1}
+
+    assert _send_get(_case(knowledge=[out]), f"{_KNOWLEDGE}/relations", params).status_code == 404
+
+
 def _graph_stub(item_id: str, other: str) -> dict[str, Any]:
     ref = {"type": "APPROVED", "revision": 1}
     relation = {

@@ -66,6 +66,14 @@ class RenderingLimits(BaseModel):
     tool_result_chars: int = Field(gt=0)
     """도구 결과 하나의 상한입니다. 결과는 checkpoint 에 남아 이후 턴에 계속 실립니다."""
 
+    explorer_result_chars: int = Field(gt=0)
+    """탐색 agent 가 부른 도구 결과 하나의 상한입니다. 그 결과는 탐색 루프 안에서만 살고 보고 뒤
+    버려져 이후 턴에 쌓이지 않으므로, 대목을 많이 실어 한 번에 찾게 넓게 잡습니다."""
+
+    def as_explorer(self) -> "RenderingLimits":
+        """탐색 agent 의 도구가 쓰는 예산입니다. 결과 상한만 탐색 쪽 값으로 바꿉니다."""
+        return self.model_copy(update={"tool_result_chars": self.explorer_result_chars})
+
     search_hits: int = Field(gt=0)
     """전사·명제 검색이 질의를 합친 뒤 돌려주는 조각 수입니다. 같은 대상에 대한 말이 여러 번 나와도
     다 실릴 만큼 잡습니다 — 하나만 실리면 번복된 옛 값을 지금 값으로 답합니다."""

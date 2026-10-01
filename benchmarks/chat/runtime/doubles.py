@@ -268,12 +268,12 @@ def _relations_in_direction(
     부재가 됩니다. 녹음에 없는 방향·시작 항목의 관계는 없는 것으로 칩니다.
     """
     frontier = set(request.params.get_list("itemId"))
-    recorded = [
-        stub.data
+    answering = [
+        stub
         for stub in case.knowledge
         if stub.status == 200
         and stub.data is not None
-        and _covers(stub, frontier)
+        and stub.path == "relations"
         and _stub_matches(
             replace(
                 stub,
@@ -283,6 +283,10 @@ def _relations_in_direction(
             attempt,
         )
     ]
+    recorded = [stub.data for stub in answering if _covers(stub, frontier) and stub.data]
+    if not recorded and frontier and frontier <= _known_items(case):
+        # 녹음된 끝점을 frontier 로 다시 읽으면 서버는 그 항목에 닿는 관계를 줍니다(없으면 빈 목록).
+        recorded = [stub.data for stub in answering if stub.data]
     if not recorded:
         return None
     direction = request.params.get("direction", "BOTH")
@@ -341,6 +345,17 @@ def _detail_from_recorded(
         "item": items[0],
         "relations": {"items": list(relations.values()), **page},
         "evidence": {"items": [], **page},
+    }
+
+
+def _known_items(case: ChatCase) -> set[str]:
+    """녹음된 조회 어디엔가 항목으로 나온 id 입니다. 서버에 있는 항목이라 관계 조회가 404 가 아닙니다."""
+    return {
+        item["reference"]["itemId"]
+        for stub in case.knowledge
+        if stub.status == 200 and stub.data
+        for item in stub.data.get("items", [])
+        if isinstance(item, dict) and "reference" in item
     }
 
 

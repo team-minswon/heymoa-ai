@@ -105,7 +105,7 @@ async def indexed_run(empty_db: str, tmp_path: Path) -> Outcome:
 
 
 def test_실물_색인으로_돈_실험은_검색_방식을_남긴다(indexed_run: Outcome) -> None:
-    assert indexed_run.record.search_double == "real-index-v1:vector"
+    assert indexed_run.record.search_double == "real-index-v1:vector+trigram"
 
 
 def test_실물_색인으로_돈_실험은_조건마다_색인_지문을_남긴다(indexed_run: Outcome) -> None:

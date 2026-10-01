@@ -20,6 +20,7 @@ from heymoa.infrastructure.agent.chatbot.orchestrator.branch import Branch
 from heymoa.infrastructure.agent.chatbot.providers.guards import guard_for
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
+from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
 from heymoa.infrastructure.tools.explorers import SUFFIX, contract_name, label_of
 
@@ -75,7 +76,7 @@ def build_agent_graph(
     )
     branches = [
         *_build_handoffs(profile, models, prompts, catalog, deps),
-        *_build_explorers(profile, models, prompts, catalog, deps),
+        *_build_explorers(profile, models, prompts, deps),
     ]
     if direct:
         duplicate = _prompt_text(prompts, DUPLICATE_PROMPT)
@@ -124,10 +125,13 @@ def _build_explorers(
     profile: ResolvedProfile,
     models: ModelRegistry,
     prompts: PromptSource,
-    catalog: ToolCatalog,
     deps: ToolDeps,
 ) -> list[Branch]:
-    """맡길 탐색 agent 마다 갈래 하나입니다. 끈 구조면 비어 있습니다."""
+    """맡길 탐색 agent 마다 갈래 하나입니다. 끈 구조면 비어 있습니다.
+
+    탐색 agent 의 도구는 탐색 쪽 결과 예산으로 만듭니다. 그 결과는 checkpoint 에 남지 않습니다.
+    """
+    catalog = default_catalog(profile.limits.rendering.as_explorer())
     replies = (_prompt_text(prompts, DUPLICATE_PROMPT), _prompt_text(prompts, RETRY_PROMPT))
     return [
         explore.build_branch(

@@ -9,7 +9,7 @@ from pydantic import ValidationError
 
 from heymoa.application.policies.chat import DelegationSpec
 from tests.factories.chat import turn as _turn
-from tests.factories.policies import chat_policy, profile
+from tests.factories.policies import RENDERING, chat_policy, profile
 
 NOTE = ("0NOTE00000001",)
 PROJECT = ("0PROJECT00001",)
@@ -125,3 +125,8 @@ def test_맡기는_구조를_켜도_탐색_agent_가_없는_범위는_직결_지
     chosen = policy.model_copy(update={"delegation": on}).select_profile(_turn())
 
     assert chosen.orchestrator().prompt == "chat/direct"
+
+
+def test_탐색_agent_의_결과_예산은_탐색_쪽_상한을_쓴다() -> None:
+    """탐색 결과는 checkpoint 에 남지 않아 오케스트레이터와 다른 상한을 씁니다. 같으면 긴 회의의 대목이 잘립니다."""
+    assert RENDERING.as_explorer().tool_result_chars == RENDERING.explorer_result_chars
