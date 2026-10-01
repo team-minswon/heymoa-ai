@@ -180,6 +180,10 @@ stateDiagram-v2
 
 provider의 마지막 답은 오케스트레이터가 다시 쓰므로, 그냥 흘리면 같은 말이 두 번 나간다.
 
+오케스트레이터가 한 턴에 여러 번 답하면(handoff 앞 안내 → 돌아온 뒤 답) 앞 답이 공백으로 끝나지 않을 때
+줄바꿈 하나를 끼운다(`visible_text.round_break`). 스트림과 `turn_content` 가 같은 함수를 불러 토큰을 이은 결과와
+`message_end.content` 가 같고, 승인 뒤 재개 조각은 checkpoint 의 `turn_content` 끝을 번역기에 알려(`continue_answer`) 이어진다.
+
 ### 인용 표식
 
 오케스트레이터는 근거에서 가져온 사실을 적은 줄 끝에 번호표를 `[N3]` 처럼 붙인다. 표식이 어디에 남는지가 요점이다.
@@ -237,6 +241,7 @@ profile당 그래프 하나이고 첫 턴에 컴파일한다. 지금은 profile 
 | 도구 답의 출처 | 모델에게 실리는 모양 |
 |---|---|
 | 성공한 결과 | `<evidence name="도구 이름">` |
+| 성공에 딸린 heymoa 안내(`ToolResult.notice`, 긴 회의록을 질의로 읽으라는 것 같은) | 위 `<evidence>` 뒤의 `<notice>` |
 | 실패의 heymoa 문장(`ToolResult.text`, `FailureError` 메시지) | `<notice>` |
 | 실패에 딸린 GitHub·Linear 오류 본문(`ToolResult.detail`, `FailureError.detail`) | `<notice>` 뒤의 `<evidence name="도구 이름">` |
 | 경계 전에 저장돼 표시(`additional_kwargs.heymoa_boundary`)가 없는 checkpoint 의 답 | 통째로 `<evidence>` (`fold_history` 가 사본만 고친다) |
@@ -258,6 +263,20 @@ profile당 그래프 하나이고 첫 턴에 컴파일한다. 지금은 profile 
 실패하는 것보다 낫고, 연동은 대화 중에 안 바뀌므로 프롬프트 캐시는 대화 단위로 유지된다.
 
 값은 [`profiles.yml`](../../src/heymoa/infrastructure/config/profiles.yml)이 갖는다. 여기 옮겨 적지 않는다.
+
+## 긴 회의록 읽기
+
+`notes_read` 는 노트 전체가 `note_chars` 안이면 통째로 싣는다. 넘으면 **앞부분을 잘라 싣지 않는다** — 잘린 앞부분만
+보고 「없습니다」라고 하거나, 번복 전 옛 값을 지금 값으로 답했다. 대신 제목·요약과 「전사 N자, query 로 찾는다」는
+`<notice>` 를 싣고, 모델이 `query` 를 주면 그 회의 안의 대목을 앞뒤 줄·시각과 함께 시간순으로 싣는다(합은
+`tool_result_chars` 안). 찾는 방법은 port `NotePassages`(`application/interfaces/note_passages.py`) 뒤에 있어,
+아래 단계를 오갈 때 도구 면(`notes_read(note, query)`)과 렌더(`rendering/notes.note_passages`)는 그대로다.
+
+| 단계 | 찾는 단위와 방법 | 바뀌는 것 | 그대로인 것 | 다음으로 넘어가는 신호 |
+|---|---|---|---|---|
+| **지금** | 줄 단위 질의 탐색. 프로세스 안 어휘 검색(두 글자 조각 겹침, 흔한 조각은 덜 침) — `LexicalNotePassages` | 앞부분 자르기 제거, `query` 인자, 정책 `passage_hits`·`passage_context_lines` | 서버 계약, `transcripts_search` | 긴 회의 셋에서 query 를 불렀는데 답 대목을 못 실은 턴이 남을 때(그 비율로 잰다). 뜻이 같고 낱말이 다른 질문(「마감」↔「기한」)에서 놓친다 |
+| 다음 | 회의 한정 의미 검색. 이미 있는 전사 색인(`TranscriptSearch`)을 회의 하나로 좁혀 부른다 | `NotePassages` 구현 하나 | 도구 면, 렌더, 서버 계약 | 줄 단위로 찾아도 결정과 그 번복이 다른 줄·다른 낱말로 흩어져, 대목을 다 실어도 모델이 지금 값을 못 고를 때 |
+| 이상 | 지도 + 의미 단위 탐색. 처음엔 안건·결정과 변경 기록·명제의 지도만 싣고 모델이 단위를 골라 연다 | 지도 렌더와 단위 열기. **server 계약이 필요하다**(안건 경계 APP-603, 결정 변경 기록) | 「처음부터 다 넣지 않는다」는 방향 | — |
 
 ---
 
