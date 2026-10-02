@@ -619,10 +619,6 @@ async def _approved_turn(orchestrator: ScriptedModel) -> list[TurnEvent]:
         return events + [event async for event in session.stream(resume=ApprovalDecision.APPROVED)]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="재개가 앞 조각의 답을 TURN_CONTENT 로 이어 받아, 앞머리를 넘겨 흘린 계획 문장이 저장본에서 빠집니다",
-)
 async def test_승인으로_조각난_턴도_저장되는_답은_두_조각의_토큰을_이은_것과_같다() -> None:
     """앞머리 한도를 넘긴 계획 문장은 승인 앞 조각에서 이미 답으로 흘렀습니다. 재개 뒤 저장본도 그 글을 이어야 합니다."""
     handoff = _call("handoff_linear", {"intent": "issues", "task": "이슈를 만들어 주세요"}, "o1")

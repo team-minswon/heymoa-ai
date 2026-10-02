@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 from langchain_core.messages import AIMessage
 from langchain_core.utils.function_calling import convert_to_openai_tool
+from pydantic import Field
 
 from heymoa.application.dto.credentials import ToolCredentials
 from tests.doubles.chat_models import ScriptedModel
@@ -49,7 +50,8 @@ _LITERAL = re.compile(r'"[^"]*"|\b(true|false)\b|\b([a-z_]+):')
 class _Recording(ScriptedModel):
     """바인딩된 도구의 모델용 스키마를 이름별로 남깁니다."""
 
-    schemas: dict[str, dict[str, Any]] = {}
+    schemas: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    """모델마다 따로 둡니다. 공유하면 지시문마다 바인딩이 아니라 모든 바인딩의 합집합을 보게 됩니다."""
 
     def bind_tools(self, tools: Any, **kwargs: Any) -> "ScriptedModel":
         for each in tools:
@@ -249,3 +251,8 @@ def test_예시_보고의_근거_번호는_그_예시의_결과에_실린_번호
 ) -> None:
     """보고 쪽 규칙은 「그 사실이 실린 결과의 번호」입니다. 안 실린 번호를 단 발견은 코드가 버립니다."""
     assert sorted(set(refs) - set(NUMBER.findall(head))) == []
+
+
+def test_지시문마다_바인딩_기록이_따로다(bound: dict[str, dict[str, dict[str, Any]]]) -> None:
+    """홈 범위에는 승인 지식 탐색이 안 붙습니다. 기록을 공유하면 다른 범위의 도구가 섞여 보입니다."""
+    assert "knowledge_explore" not in bound["chat/workspace"]
