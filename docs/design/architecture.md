@@ -178,8 +178,9 @@ flowchart LR
 재시도 한도, 페이지·배치 크기, 렌더링 예산까지 `heymoa.yml`과 그것이
 가리키는 `profiles.yml`·`live.yml`이 갖는다(APP-520). 환경변수에는 접속
 정보·시크릿·환경 토글과 DB 연결 대기 시간·TCP 설정을 둔다.
-DB 연결 예산(태스크당 총량·lane 별 몫·최소 유휴·연결 수명)은 정책 `database` 가 갖고, 조립이
-그 몫으로 분석 동시 실행을 자른다. 실시간 cycle 은 겹침을 회의당 열린 시도 하나로 막아 연결을 쥐지 않으므로 몫과 무관하다.
+DB 연결 예산(태스크당 총량·일반 풀 `pool_size`/`max_overflow`·checkpoint 풀·연결 수명)은 정책 `database` 가 갖는다.
+**기능별로 연결 몫을 나누거나 그 몫으로 동시 실행을 자르지 않는다**(APP-845): 풀은 하나이고, 분석 동시 수는 큐 일꾼 수
+(`ANALYSIS_WORKERS`, 회의·프로젝트 각 2), 실시간은 lane 의 `max_concurrency`, 채팅은 입장 상한(`chat_admission.max_running_turns` 12)이 정한다.
 분석 실행의 겹침은 연결을 쥐지 않는 실행 임대가 막는다([ADR](../decisions/2026-09-29-analysis-run-lease.md)). `DB_POOL_SIZE`·`DB_MAX_OVERFLOW`·
 `DB_CHECKPOINT_POOL_{MIN,MAX}_SIZE` 는 더 읽지 않는다. 예산을 잡는 식은 [serving](serving.md#지금-구성)에 있다.
 

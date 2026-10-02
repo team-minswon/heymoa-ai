@@ -9,13 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequest
 from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequest
 from heymoa.application.identifiers.tsid import new_tsid
-from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.interfaces.meeting_analysis import ProjectRelationTargets
 from heymoa.application.interfaces.proposal_index import ShortlistIndex
 from heymoa.application.interfaces.transcript_search import TranscriptIndex
-from heymoa.application.policies.runtime import DatabasePolicy
 from heymoa.application.services.knowledge_graph import GraphRetriever
-from heymoa.application.services.limited_single_flight import AnalysisSlots, LimitedSingleFlight
 from heymoa.application.services.meeting_analysis_queue import QueuedMeetingAnalysis
 from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGeneration
@@ -37,7 +34,7 @@ from heymoa.infrastructure.agent.analysis.relation_refinement_graph import (
     RelatedRanking,
 )
 from heymoa.infrastructure.config.settings import RuntimeSettings
-from heymoa.infrastructure.container.adapters import build_sqs_client
+from heymoa.infrastructure.container.adapters import build_async_sqs_client
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.live_lanes import relation_ledger
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
@@ -45,7 +42,6 @@ from heymoa.infrastructure.llm.prompts import (
     PromptSource,
 )
 from heymoa.infrastructure.llm.registry import ModelRegistry
-from heymoa.infrastructure.observability.analysis_capacity import AnalysisCapacityObserver
 from heymoa.infrastructure.observability.knowledge_graph import (
     MeasuredGraphTraverser,
     TraversalObserver,
@@ -82,7 +78,6 @@ from heymoa.infrastructure.server.project_requests import HttpProjectAnalysisReq
 from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer
 
 __all__ = [
-    "build_analysis_running",
     "build_knowledge_index",
     "build_meeting_analysis",
     "build_project_analysis",
@@ -96,14 +91,13 @@ def meeting_queue_consumer(
     settings: Settings,
     server: httpx.AsyncClient,
     execution: MeetingExecution,
-    slots: LimitedSingleFlight,
     parse: Callable[[Mapping[str, Any]], MeetingAnalysisRequest],
 ) -> AnalysisQueueConsumer:
     return AnalysisQueueConsumer(
-        build_sqs_client(),
+        build_async_sqs_client,
         settings.runtime.analysis_queue_name,
         QueuedMeetingAnalysis(HttpMeetingAnalysisRequests(server, parse), execution),
-        slots,
+        workers=settings.runtime.analysis_workers,
         event_type="MEETING_ANALYSIS_REQUESTED",
         label="회의 분석",
         observer=QueueConsumerObserver(),
@@ -114,22 +108,17 @@ def project_queue_consumer(
     settings: Settings,
     server: httpx.AsyncClient,
     execution: ProjectExecution,
-    slots: LimitedSingleFlight,
     parse: Callable[[Mapping[str, Any]], ProjectAnalysisRequest],
 ) -> AnalysisQueueConsumer:
     return AnalysisQueueConsumer(
-        build_sqs_client(),
+        build_async_sqs_client,
         settings.runtime.project_queue_name,
         QueuedProjectAnalysis(HttpProjectAnalysisRequests(server, parse), execution),
-        slots,
+        workers=settings.runtime.analysis_workers,
         event_type="PROJECT_ANALYSIS_REQUESTED",
         label="프로젝트 분석",
         observer=QueueConsumerObserver(),
     )
-
-
-_CONNECTIONS_PER_RUN = 2
-"""분석 실행 하나가 쓰는 연결 수입니다. 상태 쓰기와 곁 색인입니다."""
 
 
 def build_meeting_analysis(
@@ -140,7 +129,6 @@ def build_meeting_analysis(
     models: ModelRegistry,
     prompts: PromptSource,
     tracing: observability.Callbacks,
-    running: SingleFlight,
     index: TranscriptIndex,
     projects: ProjectRelationTargets,
     proposals: ShortlistIndex,
@@ -164,7 +152,6 @@ def build_meeting_analysis(
     )
     return MeetingExecution(
         PgMeetingRuns(sessions),
-        running,
         LangGraphMeetingGeneration(
             MeetingGeneration.from_policy(
                 MeetingReadinessCheck(
@@ -263,20 +250,4 @@ def build_project_analysis(
         input_version_factory=project_input_version,
         lease_seconds=policies.project_analysis.lease_seconds,
         report_stage=ProjectAnalysisObserver().report_stage,
-    )
-
-
-def build_analysis_running(pool: DatabasePolicy) -> AnalysisSlots:
-    """분석 자리를 회의·프로젝트로 나눕니다. 합은 연결 예산이 허락한 총 자리 그대로입니다.
-
-    프로젝트가 총 자리의 절반(내림, 최소 하나)을 갖고 회의가 나머지입니다. 총 자리가 하나면 각각 하나라
-    예산을 조금 넘깁니다.
-    """
-    total = max(1, pool.analysis_share // _CONNECTIONS_PER_RUN)
-    project = max(1, total // 2)
-    return AnalysisSlots(
-        meeting=LimitedSingleFlight(
-            max(1, total - project), AnalysisCapacityObserver("meeting").report_claim
-        ),
-        project=LimitedSingleFlight(project, AnalysisCapacityObserver("project").report_claim),
     )

@@ -6,7 +6,6 @@
 import asyncio
 import logging
 from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -27,7 +26,6 @@ from heymoa.application.dto.meeting_analysis.run import (
 )
 from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
-from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_execution import MeetingExecution
 
@@ -148,16 +146,9 @@ class Notifier:
         self.runs.append(run)
 
 
-class Open(SingleFlight):
-    @asynccontextmanager
-    async def claim(self, key: str) -> AsyncGenerator[bool]:
-        yield True
-
-
 def _service(runs: MemoryRuns, generation: Generation) -> MeetingExecution:
     return MeetingExecution(
         runs,
-        Open(),
         generation,
         Notifier(),
         identifier_factory=new_tsid,

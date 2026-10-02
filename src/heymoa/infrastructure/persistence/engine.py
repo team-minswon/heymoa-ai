@@ -42,17 +42,16 @@ def create_engine(
 ) -> AsyncEngine:
     """커넥션을 즉시 열지 않습니다. 기동이 DB 상태에 안 묶입니다.
 
-    풀의 최대 연결은 정책의 일반 풀 몫 합입니다. `minimum_idle` 까지만 쉬는 동안 붙들고, 넘는
-    연결은 반납할 때 닫습니다. SQLAlchemy 에는 유휴 시간으로 닫는 설정이 없어서 붙든 연결은
-    `max_lifetime_seconds` 를 넘긴 뒤 다음 대여 때 갈아끼웁니다.
+    풀은 정책의 `pool_size` 만큼 쉬는 동안 붙들고, `max_overflow` 까지 더 열었다가 반납할 때 닫습니다.
+    SQLAlchemy 에는 유휴 시간으로 닫는 설정이 없어서 붙든 연결은 `max_lifetime_seconds` 를 넘긴 뒤 다음
+    대여 때 갈아끼웁니다.
     """
-    idle = min(budget.minimum_idle, budget.engine_connections)
     return create_async_engine(
         url,
         echo=echo,
         pool_pre_ping=True,
-        pool_size=idle,
-        max_overflow=budget.engine_connections - idle,
+        pool_size=budget.pool_size,
+        max_overflow=budget.max_overflow,
         pool_timeout=settings.pool_timeout_seconds,
         pool_recycle=budget.max_lifetime_seconds,
         connect_args=connect_options(settings),

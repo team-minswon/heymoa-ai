@@ -45,6 +45,7 @@ __all__ = [
     "build_prompts",
     "build_search",
     "build_server_client",
+    "build_async_sqs_client",
     "build_sqs_client",
 ]
 
@@ -173,3 +174,10 @@ def build_sqs_client() -> Any:
     import boto3  # 꺼 둔 배포는 싣지 않습니다
 
     return boto3.client("sqs", region_name=os.environ.get("AWS_REGION") or None)
+
+
+def build_async_sqs_client() -> Any:
+    """`async with` 로 여는 aioboto3 SQS 클라이언트입니다. 분석 큐 소비자가 씁니다."""
+    import aioboto3  # 꺼 둔 배포는 싣지 않습니다
+
+    return aioboto3.Session().client("sqs", region_name=os.environ.get("AWS_REGION") or None)

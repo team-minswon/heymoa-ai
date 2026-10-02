@@ -138,9 +138,9 @@ def test_프롬프트_대조_주기가_정책에서_온다() -> None:
     assert load_policies().prompt_fetch.audit_interval_seconds == 600
 
 
-def test_실시간_lane_이_가져갈_연결_몫이_정책에서_온다() -> None:
-    """cycle 이 연결을 쥐지 않아 짧은 쿼리 몫만 둡니다."""
-    assert load_policies().database.live_share == 4
+def test_일반_풀_크기가_정책에서_온다() -> None:
+    database = load_policies().database
+    assert (database.pool_size, database.max_overflow) == (4, 12)
 
 
 def test_실시간_동시_실행_상한이_정책에서_온다() -> None:
@@ -288,3 +288,20 @@ def test_선별_값이_live_yml_에서_온다() -> None:
         12,
         1.0,
     )
+
+
+def test_채팅_동시_턴_상한이_정책에서_온다() -> None:
+    assert load_policies().chat_admission.max_running_turns == 12
+
+
+def test_채팅_입장_대기와_재시도_안내가_정책에서_온다() -> None:
+    """모델 기본값(대기 0)과 yml(0.3)이 다르다. yml 이 빠지면 기다리지 않고 바로 거절한다."""
+    admission = load_policies().chat_admission
+
+    assert (admission.wait_seconds, admission.retry_after_seconds) == (0.3, 10)
+
+
+def test_일반_풀은_정책_값_그대로_읽힌다() -> None:
+    database = load_policies().database
+
+    assert (database.pool_size, database.max_overflow) == (4, 12)

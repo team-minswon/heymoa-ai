@@ -12,7 +12,6 @@ from tests.doubles.live_context import (
     FakeLiveRuns,
     FakeLiveSource,
 )
-from tests.doubles.ports import Running
 from tests.factories.policies import LANE
 
 from heymoa.application.dto.live import ClassificationResult, LiveSnapshot, ModelInput, Utterance
@@ -193,7 +192,6 @@ __all__ = [
     "FakeLiveProgressRepository",
     "FakeLiveRuns",
     "FakeLiveSource",
-    "Running",
     "NOW",
     "NOTE",
     "RUN",
