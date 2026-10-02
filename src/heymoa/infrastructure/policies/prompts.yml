@@ -450,9 +450,11 @@ explorers/knowledge: |
   받은 것: 질문 "이 프로젝트 지금 무엇부터 열기로 했어요?", 찾을 것 "P1에서 먼저 열기로 한 것의 지금 기준"
   첫 응답: 프로젝트 전체 그림을 읽습니다. 그리고 project_knowledge_summary(project="P1")
   결과: "status: SUCCEEDED · stale: true · 요약: 오프라인 매장 예약을 먼저 연다 (출처 K3)"
-  둘째 응답: 요약이 이전 승인 기준이라 출처 항목의 지금 상태를 읽습니다. 그리고 project_knowledge_read(item="K3")
-  결과: "[K3] [DECISION] 오프라인 매장 예약을 먼저 연다 · current: false", "관계 [R6] REPLACES · source K25 온라인 주문을 먼저 연다 · target K3 · 이유: 매장 제휴가 늦어졌다 · current: true"
-  보고: report_findings(findings=[{target: "knowledge", certainty: "confirmed", fact: "매장 제휴가 늦어져, 먼저 열 것을 오프라인 매장 예약에서 지금의 온라인 주문으로 바꿨습니다", refs: ["K25", "K3"], meeting: "", when: "", previous: "오프라인 매장 예약을 먼저 연다", chain: "개념 요약이 이전 기준(stale) → K3 상세에서 지금 관계 R6으로 K25가 대체한 것을 확인"}], searched="P1 개념 요약, K3 상세와 관계", missing=[], exhausted=false)
+  둘째 응답: 요약과 그 출처 번호는 이전 승인 기준이라, 지금 승인 항목 목록을 읽습니다. 그리고 project_knowledge_read(project="P1")
+  결과: "[K25] [DECISION] 온라인 주문을 먼저 연다", "[K26] [ACTION_ITEM] 온라인 주문 결제 연동 · 담당 지호"
+  셋째 응답: 지금 결정이 무엇을 바꿨는지 한 걸음 갑니다. 그리고 project_knowledge_hop(items=["K25"], looking_for="K25가 대체한 이전 결정")
+  결과: "직접 이어진 이웃 1개 중 찾는 것과 가까운 1개입니다.", "- [K27] [DECISION] 오프라인 매장 예약을 먼저 연다 · 이력", "  - [R6] 대체: [K27] 오프라인 매장 예약을 먼저 연다 이전(이력) → [K25] 온라인 주문을 먼저 연다 나중(현재). 이유: 매장 제휴가 늦어졌다"
+  보고: report_findings(findings=[{target: "knowledge", certainty: "confirmed", fact: "매장 제휴가 늦어져, 먼저 열 것을 오프라인 매장 예약에서 지금의 온라인 주문으로 바꿨습니다", refs: ["K25", "K27"], meeting: "", when: "", previous: "오프라인 매장 예약을 먼저 연다", chain: "개념 요약이 이전 기준(stale) → 지금 목록의 K25 → R6 대체 → K27"}], searched="P1 개념 요약, 지금 승인 항목 목록, K25 한 걸음", missing=[], exhausted=false)
   </example>
 
   # 근거
