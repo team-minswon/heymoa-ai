@@ -19,7 +19,7 @@ sequenceDiagram
     participant J as 판정(Jev)
     L->>S: discovery (진행 중 회의 ＋ 원장의 회의를 noteId 로)
     L->>S: /transcript (대기 칸 구간 또는 워터마크 다음)
-    L->>L: 배치 게이트 (policies.live 토큰·시간·경계)
+    L->>L: 배치 게이트 (policies.live 토큰·시간·조용함·경계)
     L->>M: 추출 — 명제·종류·근거 (호출 1, model_timeout_seconds)
     L->>M: 정밀 판정 — 새 결정·할 일·현안 (호출 1, precision_judge.timeout_seconds)
     L->>L: 답변 규칙 (코드)
@@ -253,7 +253,7 @@ lane 이 서는 자리: 인증 → `BLOCKED_AUTH`(재기동으로만 해제), �
 
 | `policies.live` | 무엇 | 기본 |
 |---|---|---|
-| `gate` | 배치 게이트(`token_threshold` / `time_threshold_seconds`). 관계 판정이 cycle 밖이라 `LIVE_RELATIONS_ENABLED` 와 무관하다 ([ADR](../decisions/2026-09-29-live-batch-gate-without-relations.md)) | 300 / 20 |
+| `gate` | 배치 게이트(`token_threshold` / `time_threshold_seconds` / `quiet_seconds`). 마지막 발화 뒤 `quiet_seconds` 가 지나면 시간 상한 전에 선다(APP-761, 재생에서 체감 p95 29→24초). 관계 판정이 cycle 밖이라 `LIVE_RELATIONS_ENABLED` 와 무관하다 ([ADR](../decisions/2026-09-29-live-batch-gate-without-relations.md)) | 300 / 20 / 6 |
 | `poll_interval_seconds` | tick 주기 | 1 |
 | `max_concurrency` | 태스크당 동시 cycle. 게이트웨이 기준이고 DB 몫과 무관하다 | 32 |
 | `attempt_stale_seconds` | 열린 시도를 죽은 태스크의 것으로 보는 나이. 한 cycle 의 호출 마감 합(70초)보다 길게 둔다 | 180 |
