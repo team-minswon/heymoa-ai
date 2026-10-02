@@ -49,6 +49,7 @@ live:
   gate:
     token_threshold: 300
     time_threshold_seconds: 20.0
+    quiet_seconds: 6.0
   poll_interval_seconds: 1.0
   delivery_limit: 3
   # FAILED 구간을 다시 드는 backoff 입니다. 회차마다 두 배, 상한 30분. 포기하는 선은 없습니다.
