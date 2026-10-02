@@ -177,3 +177,20 @@ def test_명제는_찾아서_열어_보고_답하라고_말한다() -> None:
 def test_일부만_실린_결과로_없다고_하지_않게_한다() -> None:
     """첫 페이지만 보고 「없습니다」로 답한 실패입니다(long-knowledge-refund-limit)."""
     assert "어디까지 확인했는지" in PROMPTS["chat/scoped"]
+
+
+@pytest.mark.parametrize("name", ("chat/note", "chat/project", "chat/workspace"))
+def test_답에_출처_회의의_제목을_쓰라고_말한다(name: str) -> None:
+    """번호 표식은 화면에서 걷힙니다. 계획 문장이 진행 줄로 간 뒤로는 제목이 아니면 출처가 안 보입니다."""
+    assert "회의 제목을 답 문장에" in PROMPTS[name]
+
+
+@pytest.mark.parametrize("name", ("chat/note", "chat/project", "chat/workspace"))
+def test_여러_회의_예시의_답은_회의_제목을_다_쓴다(name: str) -> None:
+    """규칙과 예시가 어긋나면 모델은 예시를 따릅니다. 예시 답이 제목을 줄이면 규칙이 무력해집니다."""
+    answer = next(
+        line
+        for line in PROMPTS[name].splitlines()
+        if line.startswith("답: ") and "미뤘습니다" in line
+    )
+    assert "출시 회의 1차" in answer and "출시 회의 2차" in answer

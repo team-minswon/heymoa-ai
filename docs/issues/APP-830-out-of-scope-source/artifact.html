@@ -1,0 +1,56 @@
+<title>출처 회의 밝히기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* 한 단 문서. 표와 그림이 본문이고 장식은 상태 칩 하나 */
+:root{
+  --bg:#f6f7f5; --surface:#ffffff; --fg:#1d2321; --muted:#5b6662; --line:#d8ddda;
+  --accent:#1f6f5c; --good:#2f7d46; --warn:#a1661a; --bad:#a63b3b;
+  --body:"IBM Plex Sans KR",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#141917; --surface:#1b211f; --fg:#e4e9e6; --muted:#9aa6a1; --line:#2e3633;
+  --accent:#5cc2a6; --good:#6cc487; --warn:#d9a04e; --bad:#e07b7b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141917; --surface:#1b211f; --fg:#e4e9e6; --muted:#9aa6a1; --line:#2e3633;
+  --accent:#5cc2a6; --good:#6cc487; --warn:#d9a04e; --bad:#e07b7b; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.65 var(--body);padding-inline:16px;padding-block:32px 64px}
+main{max-width:860px;margin:0 auto;display:grid;gap:36px}
+h1{font-size:1.9rem;line-height:1.25;margin:0;text-wrap:balance}
+h2{font-size:1.2rem;margin:0 0 10px;text-wrap:balance}
+p{margin:0 0 10px;max-width:68ch}
+.lede{color:var(--muted)}
+.meta{font:12px var(--mono);color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.wrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:6px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:12.5px;letter-spacing:.02em}
+tr:last-child td{border-bottom:0}
+td.n{text-align:right;font-family:var(--mono)}
+.chip{display:inline-block;font:12px var(--mono);padding:1px 7px;border-radius:999px;border:1px solid currentColor}
+.ok{color:var(--good)}.no{color:var(--bad)}.mid{color:var(--warn)}
+code{font-family:var(--mono);font-size:.92em}
+pre.mermaid{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:12px;overflow-x:auto}
+ul{margin:0;padding-left:20px}
+</style>
+<main>
+<header>
+  <div class="meta">APP-830 · heymoa-ai · 2026-10-02</div>
+  <h1>답에 출처 회의 제목을 다시 쓰게</h1>
+  <p class="lede">APP-829 가 도구 앞 계획 문장을 진행 줄로 옮기자, 그 문장이 대신 하던 「어느 회의에서 찾았나」가 답에서 사라졌습니다. 번호 표식은 화면에서 걷히므로 제목이 아니면 출처가 보이지 않습니다. 범위별 지시문 셋의 답 절에 규칙을 넣고 예시를 맞췄습니다.</p>
+</header>
+<section>
+  <h2>합본 201 · Codex 판정자 · 같은 실물 색인</h2>
+  <div class="wrap"><table>
+    <tr><th>판</th><th class="n">턴 등급</th><th class="n">범위 밖 미표시</th><th class="n">정답 회수</th></tr>
+    <tr><td>APP-764</td><td class="n">4.29</td><td class="n">23</td><td class="n">181/217</td></tr>
+    <tr><td>APP-829</td><td class="n">4.70</td><td class="n">35</td><td class="n">180/217</td></tr>
+    <tr><td>APP-830</td><td class="n">4.84</td><td class="n">7</td><td class="n">179/217</td></tr>
+  </table></div>
+  <p>APP-829 대비 턴별 높음 29 · 낮음 14(p≈0.032), APP-764 대비 123 · 8. 조건마다 한 회차입니다.</p>
+</section>
+<section>
+  <h2>리뷰</h2>
+  <p>Codex 2회차. 1회차가 여러 회의 예시가 제목을 줄여 새 규칙과 충돌한다고 짚어 예시와 시험을 함께 고쳤습니다. 남은 P1·P2 없음.</p>
+</section>
+</main>
