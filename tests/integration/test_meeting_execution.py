@@ -36,7 +36,6 @@ from tests.doubles.ports import (
     EmptyAgendas,
     EmptyProjects,
     NoRelations,
-    Running,
     UnreachableProjects,
     idle_indexing,
 )
@@ -141,7 +140,6 @@ def _execution(
     notifier = Notifier(runs)
     service = MeetingExecution(
         runs,
-        Running(),
         generation,
         notifier,
         identifier_factory=new_tsid,
@@ -319,7 +317,6 @@ async def test_준비_실패는_보관하고_재요청에_관측됩니다(
     notifier = Notifier(runs)
     service = MeetingExecution(
         runs,
-        Running(),
         LangGraphMeetingGeneration(
             MeetingGeneration(
                 Readiness(),
@@ -408,7 +405,6 @@ async def test_단순_재접수가_예약된_생성을_막지_않습니다(facto
     notifier = Notifier(runs)
     service = MeetingExecution(
         runs,
-        Running(),
         generation,
         notifier,
         identifier_factory=new_tsid,
@@ -461,7 +457,6 @@ async def test_한_판_기한을_넘기면_끝난_영역을_실어_종결_콜백
     notifier = Notifier(runs)
     service = MeetingExecution(
         runs,
-        Running(),
         LangGraphMeetingGeneration(
             MeetingGeneration(
                 Ready(),

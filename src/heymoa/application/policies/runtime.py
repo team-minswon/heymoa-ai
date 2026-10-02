@@ -37,11 +37,11 @@ class ChatAdmissionPolicy(BaseModel):
 
 
 class DatabasePolicy(BaseModel):
-    """태스크 하나가 DB 에 여는 연결의 예산과 그 안의 lane 별 몫입니다.
+    """태스크 하나가 DB 에 여는 연결의 예산입니다.
 
-    **몫은 동시 실행 상한으로 지킵니다.** 풀은 하나이고, 분석은 조립이
-    몫으로 동시 실행을 자릅니다. 실시간·채팅·배경 작업은 연결을 쥐고 기다리지 않아 몫이 예산 계산에만 쓰입니다.
-    몫이 모자라면 풀 대기(`DB_POOL_TIMEOUT_SECONDS`)로 드러납니다.
+    **풀은 하나이고 기능별로 나누지 않습니다.** 분석 동시 수는 큐 일꾼 수, 실시간은 lane 의
+    `max_concurrency`, 채팅은 입장 상한이 정합니다. 연결이 모자라면 풀 대기
+    (`DB_POOL_TIMEOUT_SECONDS`)로 드러납니다.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -50,20 +50,11 @@ class DatabasePolicy(BaseModel):
     """태스크 하나가 두 풀을 합쳐 여는 연결의 상한입니다. 태스크 수를 곱한 값에 서버 몫을 더해
     DB 가 버틸 연결 수 안에 들어야 합니다(`docs/design/serving.md`)."""
 
-    live_share: int = Field(gt=0)
-    """실시간 lane 의 연결 수입니다. cycle 은 회의당 열린 시도를 짧은 쿼리로 열고 닫아 연결을 쥐지 않으므로
-    동시 cycle 수가 아니라 짧은 쿼리가 겹치는 정도로 잡습니다."""
+    pool_size: int = Field(gt=0)
+    """일반 풀이 쉬는 동안 붙들어 두는 연결 수입니다(SQLAlchemy `pool_size`). 넘는 연결은 반납할 때 닫습니다."""
 
-    analysis_share: int = Field(ge=2)
-    """회의·프로젝트 분석이 연결 풀에서 나눠 가지는 연결 수입니다. 분석 하나가 상태 쓰기와 곁 색인으로
-    둘까지 쓰므로 `// 2` 가 동시 실행 자리의 총수이고, 자리는 프로젝트(절반, 내림)와 회의(나머지)가 따로 쥡니다.
-    풀은 나누지 않고 자리 수로만 몫을 지킵니다. 겹침은 연결을 쥐지 않는 실행 임대가 막습니다."""
-
-    chat_share: int = Field(gt=0)
-    """채팅 검색이 쓰는 연결 수입니다. 턴 잠금은 Valkey 에 있어 연결을 쓰지 않습니다."""
-
-    background_share: int = Field(gt=0)
-    """색인 작업·지운 노트 청소·큐 소비가 쓰는 연결 수입니다. 셋 다 한 번에 하나씩 돕니다."""
+    max_overflow: int = Field(ge=0)
+    """`pool_size` 를 넘어 바쁠 때 더 여는 연결 수입니다(SQLAlchemy `max_overflow`)."""
 
     checkpoint_share: int = Field(gt=0)
     """LangGraph checkpoint 풀의 크기입니다. 따로 된 풀이라 일반 풀 크기에 들지 않습니다.
@@ -96,7 +87,7 @@ class DatabasePolicy(BaseModel):
     @property
     def engine_connections(self) -> int:
         """일반 풀의 최대 연결 수입니다. checkpoint 를 뺀 몫의 합입니다."""
-        return self.live_share + self.analysis_share + self.chat_share + self.background_share
+        return self.pool_size + self.max_overflow
 
 
 class BatchGatePolicy(BaseModel):

@@ -14,14 +14,14 @@ import logging
 import threading
 import time
 from collections.abc import Awaitable, Callable, Mapping
+from contextlib import AbstractAsyncContextManager
 from functools import partial
 from typing import Any, Literal
 
 import anyio
-from anyio.abc import TaskGroup, TaskStatus
+from anyio.abc import TaskGroup
 
 from heymoa.application.services.failure_sites import failure_where
-from heymoa.application.services.limited_single_flight import LimitedSingleFlight
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
 
 __all__ = ["AnalysisQueueConsumer", "Handler", "SqsConsumer"]
@@ -362,22 +362,26 @@ REDELIVERY_ALERT_COUNT = 10
 
 
 class AnalysisQueueConsumer(SqsConsumer):
-    """분석 요청 큐 하나입니다(회의·프로젝트). **처리할 자리가 있을 때만 받습니다** (APP-751, APP-756, APP-786).
+    """분석 요청 큐 하나입니다(회의·프로젝트). **고정 일꾼 `workers` 개가 하나씩 받아 처리합니다** (APP-845).
 
-    받기 전에 빈 자리를 기다립니다. 한가한 long poll 은 자리를 쥐지 않습니다. 받은 메시지는 곧바로
-    자리를 잡아 따로 돌고, 그 사이 자리를 빼앗겼으면 숨겨 두지 않고 곧바로 되돌립니다. 자리 풀은 이
-    소비자 하나가 씁니다 — 다른 분석 종류와 나누지 않아 한쪽이 밀려도 다른 쪽 자리는 비지 않습니다.
+    동시 처리 수는 일꾼 수입니다. 일꾼 하나는 받기 → 처리 → 지우기를 차례로 돌아, 처리 중에는 더 받지
+    않습니다. 큐 종류마다 따로 일꾼을 둬 한쪽이 몰려도 다른 쪽은 비지 않습니다. 연결 몫으로 동시 수를
+    자르지 않습니다 — 풀은 하나이고 모자라면 풀 대기로 드러납니다.
+
+    SQS 는 aioboto3 클라이언트로 부릅니다. `stop()` 은 받던 long poll 을 끊지 않습니다(끊으면 이미
+    받은 메시지가 가시성 만료까지 숨습니다). 받기가 끝나면 새로 받지 않고, 그 사이 받은 메시지는 처리하지
+    않고 곧바로 되돌립니다.
 
     `event_type` 하나만 처리하고 다른 이벤트는 모르는 것으로 지웁니다. `label` 은 로그에 쓰는 이름입니다.
     """
 
     def __init__(
         self,
-        client: Any,
+        client_factory: Callable[[], AbstractAsyncContextManager[Any]],
         queue_name: str,
         handler: AnalysisHandler,
-        slots: LimitedSingleFlight,
         *,
+        workers: int,
         event_type: str,
         label: str,
         observer: QueueConsumerObserver,
@@ -387,7 +391,7 @@ class AnalysisQueueConsumer(SqsConsumer):
         drain_seconds: float = DRAIN_SECONDS,
     ) -> None:
         super().__init__(
-            client,
+            None,
             queue_name,
             {},
             retry_seconds=retry_seconds,
@@ -395,31 +399,36 @@ class AnalysisQueueConsumer(SqsConsumer):
             monotonic=monotonic,
             observer=observer,
         )
+        self._open_client = client_factory
         self._analysis = handler
+        self._workers = workers
         self._event_type = event_type
         self._label = label
-        self._slots = slots
         self._drain_seconds = drain_seconds
         self._group: TaskGroup | None = None
         self._deadline: TaskGroup | None = None
+        self._queue_url_cache: str | None = None
         # ponytail: 프로세스 안에서만 한 번입니다. 태스크가 둘이면 둘 다 한 번씩 낼 수 있습니다.
         self._redelivery_alerted: set[str] = set()
 
     async def run(self) -> None:
         """`stop()` 뒤에는 도는 분석이 끝나야 돌아옵니다. 상한을 넘기면 취소해 곧바로 되돌립니다."""
-        async with anyio.create_task_group() as deadline:
-            self._deadline = deadline
-            async with anyio.create_task_group() as group:
-                self._group = group
-                await super().run()
-            deadline.cancel_scope.cancel()
+        async with self._open_client() as client:
+            self._client = client
+            async with anyio.create_task_group() as deadline:
+                self._deadline = deadline
+                async with anyio.create_task_group() as group:
+                    self._group = group
+                    for _ in range(self._workers):
+                        group.start_soon(self._work)
+                deadline.cancel_scope.cancel()
         self._deadline = None
 
     def stop(self) -> None:
         """여러 번 불러도 됩니다. lifespan 과 컨테이너가 차례로 부릅니다."""
         if self._stopped:
             return
-        super().stop()
+        self._stopped = True
         if self._deadline is not None:
             self._deadline.start_soon(self._cancel_after_drain)
 
@@ -429,27 +438,79 @@ class AnalysisQueueConsumer(SqsConsumer):
             logger.warning("종료 상한 안에 못 끝낸 %s을 취소하고 되돌립니다", self._label)
             self._group.cancel_scope.cancel()
 
-    async def poll(self, queue_url: str) -> None:
-        if self._group is None:
-            raise RuntimeError("run() 안에서만 받습니다")
-        await self._group.start(self._take_one, queue_url)
+    async def _work(self) -> None:
+        """일꾼 하나입니다. 기동에서 큐를 못 찾아도 앱은 뜨고 여기서 다시 찾습니다."""
+        while not self._stopped:
+            try:
+                await self._take_one(await self._queue_url())
+            except Exception as error:  # noqa: BLE001
+                self._report_failure(error)
+                await self._sleep(self._retry_seconds)
+            else:
+                self._report_recovery()
 
-    async def _take_one(self, queue_url: str, *, task_status: TaskStatus[None]) -> None:
-        """받기 실패는 `start` 로 올라가 바닥의 재시도가 받습니다. 받은 뒤의 실패는 여기서 끝납니다."""
-        async with self._slots.queue_turn():
-            messages = await self._receive(queue_url, 1)
-            task_status.started()
-            for message in messages:
-                self._alert_redelivered(message)
-                with self._slots.take() as seated:
-                    if not seated:
-                        logger.info(
-                            "받은 사이 분석 자리가 차서 곧바로 되돌립니다: request_id=%s",
-                            _request_id(message),
-                        )
-                        await self._return_now(queue_url, message, "no_seat")
-                        continue
-                    await self._process(queue_url, message)
+    async def _queue_url(self) -> str:
+        if self._queue_url_cache is None:
+            response = await self._client.get_queue_url(QueueName=self._queue_name)
+            self._queue_url_cache = str(response["QueueUrl"])
+        return self._queue_url_cache
+
+    async def _take_one(self, queue_url: str) -> None:
+        """받기 실패는 올려 바닥의 재시도가 받습니다. 받은 뒤의 실패는 여기서 끝납니다."""
+        response = await self._client.receive_message(
+            QueueUrl=queue_url,
+            MaxNumberOfMessages=1,
+            WaitTimeSeconds=WAIT_SECONDS,
+            AttributeNames=["ApproximateReceiveCount"],
+        )
+        for message in response.get("Messages", ()):
+            if self._stopped:
+                await self._return_now(queue_url, message, "shutdown")
+                continue
+            self._alert_redelivered(message)
+            await self._process(queue_url, message)
+
+    async def _return_now(self, queue_url: str, message: Mapping[str, Any], reason: str) -> None:
+        """받은 메시지를 곧바로 다시 보이게 합니다. 꺼지는 중에도 끝내도록 가립니다."""
+        returned = False
+        with anyio.CancelScope(shield=True), anyio.move_on_after(RETURN_TIMEOUT_SECONDS) as scope:
+            try:
+                await self._client.change_message_visibility(
+                    QueueUrl=queue_url,
+                    ReceiptHandle=message["ReceiptHandle"],
+                    VisibilityTimeout=0,
+                )
+                returned = True
+            except Exception as error:  # noqa: BLE001 — 못 돌리면 가시성 만료 뒤에 다시 옵니다
+                logger.warning(
+                    "큐 메시지를 곧바로 되돌리지 못했습니다: message_id=%s error_type=%s %s",
+                    message.get("MessageId"),
+                    type(error).__name__,
+                    failure_where(error),
+                )
+        if scope.cancelled_caught:
+            logger.warning(
+                "큐 메시지를 되돌리다 시간을 넘겨 가시성 만료를 기다립니다: message_id=%s",
+                message.get("MessageId"),
+            )
+        self._report_return(returned, reason)
+
+    async def _delete(self, queue_url: str, message: Mapping[str, Any], reason: str) -> None:
+        """못 지우면 한 번 더 받을 뿐입니다. 처리기가 두 번 받아도 같습니다."""
+        try:
+            await self._client.delete_message(
+                QueueUrl=queue_url, ReceiptHandle=message["ReceiptHandle"]
+            )
+        except Exception as error:  # noqa: BLE001
+            logger.warning(
+                "처리한 큐 메시지를 못 지웠습니다: message_id=%s error_type=%s %s",
+                message.get("MessageId"),
+                type(error).__name__,
+                failure_where(error),
+            )
+            self._report_message("delete_failed", reason)
+            return
+        self._report_message("deleted", reason)
 
     async def _process(self, queue_url: str, message: Mapping[str, Any]) -> None:
         handlers: dict[str, Handler] = {self._event_type: self._analysis}
@@ -505,13 +566,10 @@ class AnalysisQueueConsumer(SqsConsumer):
         while True:
             await self._sleep(EXTEND_EVERY_SECONDS)
             try:
-                await _in_daemon_thread(
-                    partial(
-                        self._client.change_message_visibility,
-                        QueueUrl=queue_url,
-                        ReceiptHandle=message["ReceiptHandle"],
-                        VisibilityTimeout=VISIBILITY_SECONDS,
-                    )
+                await self._client.change_message_visibility(
+                    QueueUrl=queue_url,
+                    ReceiptHandle=message["ReceiptHandle"],
+                    VisibilityTimeout=VISIBILITY_SECONDS,
                 )
             except Exception as error:  # noqa: BLE001
                 logger.warning(

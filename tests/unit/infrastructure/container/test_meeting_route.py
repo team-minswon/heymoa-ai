@@ -8,7 +8,6 @@ import pytest
 from heymoa.application.services.meeting_generation import AgendaRoute
 from heymoa.infrastructure.config.settings import DatabaseSettings, RuntimeSettings
 from heymoa.infrastructure.container.analysis_lanes import (
-    build_analysis_running,
     build_meeting_analysis,
 )
 from heymoa.infrastructure.persistence.engine import create_engine
@@ -27,7 +26,6 @@ def _route(runtime: RuntimeSettings) -> AgendaRoute:
         cast(Any, None),
         cast(Any, None),
         list,
-        build_analysis_running(POLICIES.database).meeting,
         cast(Any, None),
         cast(Any, None),
         cast(Any, None),

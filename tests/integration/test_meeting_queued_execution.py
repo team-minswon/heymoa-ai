@@ -6,8 +6,6 @@ HTTP 경로와 같은 run·임대 위에서 돕니다. 다른 것은 셋입니�
 
 import asyncio
 import logging
-from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -17,12 +15,11 @@ import pytest
 
 from heymoa.application.dto.meeting_analysis.run import MeetingRun, MeetingRunStatus
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
-from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
 from heymoa.infrastructure.persistence.meeting_archive import input_version
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
-from tests.doubles.ports import Running, idle_indexing
+from tests.doubles.ports import idle_indexing
 from tests.factories.policies import RUN_LEASE
 from tests.integration import test_meeting_analysis_runs as storage
 from tests.integration.test_meeting_execution import Generation, Notifier
@@ -32,14 +29,6 @@ meeting = storage.meeting
 job = storage.job
 
 REQUESTED_AT = datetime(2026, 9, 29, 10, tzinfo=UTC)
-
-
-class Blocked(SingleFlight):
-    """다른 태스크가 같은 요청을 쥐고 있습니다."""
-
-    @asynccontextmanager
-    async def claim(self, key: str) -> AsyncGenerator[bool]:
-        yield False
 
 
 @pytest.fixture
@@ -58,7 +47,6 @@ def setup(factory: Any) -> tuple[MeetingExecution, Generation, Notifier]:
     notifier = Notifier(runs)
     service = MeetingExecution(
         runs,
-        Blocked(),  # HTTP 경로의 자리입니다. 큐 경로는 이것을 쓰지 않아야 합니다
         generation,
         notifier,
         identifier_factory=new_tsid,
@@ -160,7 +148,6 @@ async def test_HTTP_경로의_끊긴_실행은_지금처럼_중단으로_종결�
     notifier = Notifier(runs)
     service = MeetingExecution(
         runs,
-        Running(),
         generation,
         notifier,
         identifier_factory=new_tsid,
@@ -226,7 +213,6 @@ async def test_종료_정리가_실패하면_WARN_만_남기고_취소를_올립
     generation = Generation()
     service = MeetingExecution(
         runs,
-        Blocked(),
         generation,
         Notifier(runs),
         identifier_factory=new_tsid,
@@ -250,7 +236,6 @@ async def test_종료_정리가_실패하면_WARN_만_남기고_취소를_올립
 def _answering(factory: Any, client: httpx.AsyncClient) -> MeetingExecution:
     return MeetingExecution(
         PgMeetingRuns(factory),
-        Blocked(),
         Generation(),
         HttpMeetingResultNotifier(client),
         identifier_factory=new_tsid,

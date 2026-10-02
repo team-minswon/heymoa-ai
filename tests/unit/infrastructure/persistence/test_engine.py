@@ -49,19 +49,19 @@ def test_오래된_연결을_수명_정책대로_갈아끼웁니다() -> None:
     assert engine.pool._recycle == BUDGET.max_lifetime_seconds  # noqa: SLF001 — SQLAlchemy가 공개면을 안 줍니다
 
 
-def test_풀의_최대_연결은_일반_풀_몫의_합입니다() -> None:
+def test_풀의_최대_연결은_쉬는_연결과_넘침의_합입니다() -> None:
     engine = create_engine(URL, DatabaseSettings(), BUDGET)
     pool: Any = engine.pool
 
     assert pool.size() + pool._max_overflow == BUDGET.engine_connections  # noqa: SLF001
 
 
-def test_쉬는_동안_붙들어_두는_연결은_최소_유휴_수입니다() -> None:
+def test_쉬는_동안_붙들어_두는_연결은_정책의_풀_크기입니다() -> None:
     """넘는 연결은 반납할 때 닫힙니다."""
     engine = create_engine(URL, DatabaseSettings(), BUDGET)
     pool: Any = engine.pool
 
-    assert pool.size() == BUDGET.minimum_idle
+    assert pool.size() == BUDGET.pool_size
 
 
 async def test_DB에서_서비스_이름으로_보입니다() -> None:

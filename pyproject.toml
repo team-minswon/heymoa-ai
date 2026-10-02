@@ -41,6 +41,7 @@ dependencies = [
     "uvicorn[standard]>=0.51.0",
     "tsidpy>=1.1.5",
     "redis>=5",
+    "aioboto3>=7.0.0",
 ]
 
 [dependency-groups]
@@ -149,7 +150,7 @@ ignore_missing_imports = true
 # boto3·botocore는 py.typed를 싣지 않는다. 스텁(boto3-stubs)은 서비스별로 무거워서
 # 시크릿 조회와 벤치마크 결과 보관 두 곳 때문에 들이지 않는다.
 [[tool.mypy.overrides]]
-module = ["boto3.*", "botocore.*"]
+module = ["boto3.*", "botocore.*", "aioboto3.*", "aiobotocore.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

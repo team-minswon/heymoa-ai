@@ -9,7 +9,6 @@ from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.container.analysis_lanes import (
-    build_analysis_running,
     build_meeting_analysis,
 )
 from heymoa.infrastructure.llm.prompts import StaticPrompts
@@ -52,7 +51,6 @@ async def test_실제_조립은_빈_회의를_보관하고_동일_결과를_재�
             _FixedRegistry(None),
             StaticPrompts(policies.prompt_fallbacks),
             list,
-            build_analysis_running(policies.database).meeting,
             Search(),  # type: ignore[arg-type]
             UnreachableProjects(),
             cast(Any, None),
