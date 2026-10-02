@@ -106,6 +106,11 @@ class BatchGatePolicy(BaseModel):
 
     token_threshold: int = Field(gt=0)
     time_threshold_seconds: float = Field(gt=0)
+    quiet_seconds: float | None = Field(default=None, gt=0)
+    """발화가 이만큼 끊기면 시간 상한을 기다리지 않고 섭니다. 비우면 끕니다.
+
+    회의마다 도는 cycle 은 하나라, 도는 동안 온 발화는 다음 배치로 모입니다(group commit).
+    그래서 한가할 때는 말이 끊긴 곳에서 바로 서고, 말이 이어지면 시간·토큰 상한이 섭니다."""
 
 
 class LiveLanePolicy(BaseModel):

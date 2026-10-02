@@ -215,3 +215,50 @@ def test_안_찬_꼬리는_같은_구간이고_시간_조건_전일_때만_기�
     tail = WaitingTail.after(_page(_segment(2, "가")), 1, 2, TIME_THRESHOLD)
 
     assert tail.is_waiting(watermark, max_sequence, now) is waiting
+
+
+QUIET = timedelta(seconds=3)
+
+
+def _select_quiet(page: SegmentPage) -> BatchSelection | None:
+    return _select_batch(
+        page,
+        now=NOW,
+        tokenizer=_tokenizer(),
+        token_threshold=TOKEN_THRESHOLD,
+        time_threshold=TIME_THRESHOLD,
+        quiet=QUIET,
+    )
+
+
+def test_발화가_조용함_문턱만큼_끊기면_시간_상한_전에_섭니다() -> None:
+    page = _page(
+        _segment(10, "결정합시다", age=timedelta(seconds=5)), _segment(11, "네", age=QUIET)
+    )
+
+    selection = _select_quiet(page)
+
+    assert selection is not None and selection.gate is BatchGate.QUIET
+
+
+def test_마지막_발화가_아직_이어지는_중이면_서지_않습니다() -> None:
+    page = _page(
+        _segment(10, "결정합시다", age=timedelta(seconds=5)), _segment(11, "네", age=QUIET / 2)
+    )
+
+    assert _select_quiet(page) is None
+
+
+def test_조용함을_끄면_시간_상한까지_기다립니다() -> None:
+    page = _page(_segment(10, "결정합시다", age=timedelta(seconds=5)))
+
+    assert select_batch(page, now=NOW, tokenizer=_tokenizer()) is None
+
+
+def test_기다리는_꼬리는_조용함이_먼저_차는_때에_깹니다() -> None:
+    first = _segment(10, "가", age=timedelta(seconds=5))
+    last = _segment(11, "나", age=timedelta(seconds=1))
+
+    tail = WaitingTail.after(_page(first, last), 9, 11, TIME_THRESHOLD, QUIET)
+
+    assert tail.ready_at == last.finalized_at + QUIET

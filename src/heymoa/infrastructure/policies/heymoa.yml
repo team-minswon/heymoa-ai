@@ -53,6 +53,10 @@ live:
   gate:
     token_threshold: 300
     time_threshold_seconds: 20.0
+    # 발화가 6초 끊기면 20초를 기다리지 않고 섭니다(APP-761). 12 세션 재생에서 체감 p95 29.2→24.0초,
+    # 명제 +8%·토큰 1.44배로 미리 정한 기준을 넘었습니다. 3초는 13.2초였으나 명제 +19%·토큰 1.89배로 넘지 못했습니다.
+    # 되돌리는 조건: 운영에서 cycle 당 토큰이나 명제 수가 재생보다 크게 늘면 비웁니다.
+    quiet_seconds: 6.0
   poll_interval_seconds: 1.0
   delivery_limit: 3
   # FAILED 구간을 다시 드는 backoff 입니다. 회차마다 두 배, 상한 30분. 포기하는 선은 없습니다.
