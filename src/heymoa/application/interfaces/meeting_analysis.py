@@ -10,6 +10,7 @@ from heymoa.application.dto.meeting_analysis.project_relation import (
     ProjectRelationDrafts,
     ProjectRelationInput,
 )
+from heymoa.application.dto.meeting_analysis.refinement import RefinedRelations
 from heymoa.application.dto.meeting_analysis.report import TargetCollectionReport
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
@@ -18,10 +19,8 @@ from heymoa.application.dto.meeting_analysis.result import (
     RegionFailure,
     RegionResult,
     RegionSuccess,
-    RelationDrafts,
 )
 from heymoa.application.dto.meeting_analysis.run import MeetingRun
-from heymoa.application.dto.meeting_analysis.summary import SummaryDrafts, SummaryInput
 from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
@@ -36,6 +35,7 @@ __all__ = [
     "MeetingResultNotifier",
     "ProjectRelationGenerator",
     "ProjectRelationTargets",
+    "RelationRefiner",
     "TargetCollectionObserver",
 ]
 
@@ -71,10 +71,8 @@ class ProjectRelationGenerator(Protocol):
 
 
 class MeetingGenerator(ProjectRelationGenerator, Protocol):
-    async def generate_region(
-        self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
-    ) -> RelationDrafts | EvaluationDrafts:
-        """관계·평가 영역의 출력을 파싱합니다. 둘 다 라벨 그대로의 초안이고 해석·선별은 호출자가 합니다.
+    async def generate_evaluation(self, inputs: MeetingInput, run_id: Tsid) -> EvaluationDrafts:
+        """평가 영역의 출력을 라벨 그대로의 초안으로 받습니다. 해석·선별은 호출자가 합니다.
         파싱·호출 실패와 취소는 전파합니다."""
         ...
 
@@ -83,13 +81,13 @@ class MeetingGenerator(ProjectRelationGenerator, Protocol):
         파싱·호출 실패와 취소는 전파합니다."""
         ...
 
-    async def generate_summary(
-        self, inputs: SummaryInput, run_id: Tsid, correction: str | None = None
-    ) -> SummaryDrafts:
-        """클러스터 골격 위의 서술을 라벨·번호 그대로의 초안으로 받습니다. 해석·검증은 호출자가 합니다.
 
-        Args:
-            correction: 앞 출력이 걸린 검증 규칙 문장입니다. 주면 같은 입력 뒤에 교정 지시로 붙입니다.
+class RelationRefiner(Protocol):
+    async def refine_relations(self, inputs: MeetingInput, run_id: Tsid) -> RefinedRelations:
+        """실시간 원장의 초안을 이어받아 덩어리마다 다듬고 부모가 하나인 나무로 모읍니다.
+
+        원장을 못 읽거나 호출 하나가 실패해도 결과를 냅니다. 그 사실은 보고에 남습니다. 최악은 초안 그대로이고,
+        초안이 없으면 관계 없음입니다. 취소는 전파합니다.
         """
         ...
 

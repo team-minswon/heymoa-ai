@@ -24,7 +24,7 @@ frozen_artifacts:
   - path: korean-rubric.yaml
     sha256: "59c590d6a1023a4de5dd9043059b26106d9eeaf60c4fb2398a87a420f7916ef3"
   - path: phase-plan.yaml
-    sha256: "e77c00057a4b573edf3cd1eba37ce7347dd03470a2a89c0520268af0c37c9821"
+    sha256: "f265ac7cbad07135420f8a1cc69425bf57799958e7451801b77da19cd5e06b3e"
   - path: smoke-1-definition.yaml
     sha256: "8522556c463e2bf96df0f2e70120e3c55f28456348a9c36602d94c43e693d82e"
   - path: smoke-2-definition.yaml
@@ -112,7 +112,7 @@ evaluation:
     label: "5d83856fdc1cf7715bed45512af79ecc07e5c0cf213899f29612769a282984c0"
     pair: "8e6aeead68cb9c51495dc1ed855f8f729ce9cd52d6dcb45c16ea67607de4d438"
     relation: "bc9964b9ea92abb68a78128b61e82d53eb78a05f7dfc2a2f41b06a49071cd7f3"
-    relation-kinds-meeting: "ce1d76d105a91ff83a91f3b53c22b1ca361d85b2495a0fedd6950610351c41c3"
+    relation-kinds-meeting: "a20dd25b73ad5ac6d4e00e7e4b8ef9704ef7171435424081661542b1f2f08a14"
     relation-kinds-project: "16b83e9ebb305710b104456ca70a28a77138c62a3a9e80b7736b58cc9e933968"
   thresholds:
     - {metric: accuracy_mcnemar_p, operator: lte, value: 0.05, unit: probability, hypothesis: true}
@@ -126,7 +126,7 @@ evaluation:
     - {metric: token_per_correct_ratio, operator: lte, value: 1, unit: baseline_ratio, hypothesis: true}
     - {metric: cost_per_correct_ratio, operator: lte, value: 1, unit: baseline_ratio, hypothesis: true}
     - {metric: cache_read_ratio_delta, operator: gte, value: 0, unit: proportion_point, hypothesis: true}
-  comparison_identity: "33d23bfd4509a1741eb120f95562aaa338ee7fadeb804c58c80ea5d8a159c716"
+  comparison_identity: "764b68ab71b5d8910e8ba06cdb9bec482c78611e142792f19b1bf0183b9d8ad5"
 rubrics:
   accuracy:
     metric: 동일 case의 baseline·candidate paired correctness와 exact McNemar p

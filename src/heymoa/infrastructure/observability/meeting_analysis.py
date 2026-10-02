@@ -4,6 +4,7 @@ from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
 from heymoa.application.dto.meeting_analysis.agenda import AgendaSummary, UnitFailure
+from heymoa.application.dto.meeting_analysis.refinement import RefinedRelations
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
     RegionFailure,
@@ -41,6 +42,10 @@ class MeetingAnalysisObserver:
         )
         self._evaluation_unavailable = meter.create_counter(
             "heymoa.meeting_analysis.evaluation.unavailable"
+        )
+        self._refinement = meter.create_counter("heymoa.meeting_analysis.relation_refinement")
+        self._refinement_cluster = meter.create_histogram(
+            "heymoa.meeting_analysis.relation_refinement.cluster_size"
         )
 
     def report_regions(self, run: MeetingRun) -> None:
@@ -132,6 +137,24 @@ class MeetingAnalysisObserver:
                 summary.changed_conclusions,
                 ",".join(f"{stage}:{count}" for stage, count in drops.items() if count) or "none",
             )
+
+    def report_relation_refinement(self, run_id: Tsid, refined: RefinedRelations) -> None:
+        """관계 다듬기 한 판의 수를 종류(`outcome`)별로 더하고 덩어리 크기를 남깁니다."""
+        report = refined.report
+        for outcome, count in (
+            ("relation", len(refined.relations)),
+            ("inherited", report.inherited),
+            ("cut", report.cut),
+            ("changed", report.changed),
+            ("filled", report.filled),
+            ("call", report.calls),
+            ("call_failed", len(report.failures)),
+            ("dropped", report.dropped),
+            ("ledger_failed", int(report.ledger_failed)),
+        ):
+            self._refinement.add(count, {"outcome": outcome})
+        for size in report.cluster_sizes:
+            self._refinement_cluster.record(size)
 
     def report_evaluation(self, run_id: Tsid, report: EvaluationReport) -> None:
         """평가 한 판을 로그 한 줄과 축별 지표로 남깁니다. 버린 관찰은 축과 사유 코드만 싣습니다.

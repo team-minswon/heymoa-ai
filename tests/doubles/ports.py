@@ -10,8 +10,12 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 
 from heymoa.application.dto.live import LiveSnapshot, Proposal
+from heymoa.application.dto.meeting_analysis.agenda import AgendaSummary
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.project_relation import ProjectRelationInput
+from heymoa.application.dto.meeting_analysis.refinement import RefinedRelations, RefinementReport
+from heymoa.application.dto.meeting_analysis.result import MeetingRelation
+from heymoa.application.dto.meeting_analysis.summary import ClusterSet, SummaryResult
 from heymoa.application.dto.notes import NoteProposals, NoteSnapshot, SpokenLine, WorkspaceNotes
 from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid
@@ -32,7 +36,9 @@ from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
 __all__ = [
     "Blocking",
     "Deleted",
+    "EmptyAgendas",
     "EmptyProjects",
+    "NoRelations",
     "UnreachableProjects",
     "Measure",
     "Running",
@@ -267,3 +273,19 @@ class UnreachableProjects:
         self, reader: KnowledgeReader, inputs: MeetingInput
     ) -> ProjectRelationInput:
         raise AssertionError("이 검사는 프로젝트 대비에 닿지 않아야 합니다")
+
+
+class NoRelations:
+    """관계 다듬기가 관계 없음으로 끝나는 자리입니다. 호출 하나 없이 빈 보고를 냅니다."""
+
+    async def refine_relations(self, inputs: MeetingInput, run_id: Tsid) -> RefinedRelations:
+        return RefinedRelations((), RefinementReport(0, 0, 0, 0, (), 0, (), 0))
+
+
+class EmptyAgendas:
+    """안건이 없는 빈 요약을 냅니다. 요약 자리를 채우기만 하는 검사에 씁니다."""
+
+    async def summarize_agendas(
+        self, inputs: MeetingInput, relations: Sequence[MeetingRelation], run_id: Tsid
+    ) -> AgendaSummary:
+        return AgendaSummary(SummaryResult(ClusterSet(()), None, (), ()), None, (), None, 0)

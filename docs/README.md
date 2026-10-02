@@ -73,7 +73,7 @@ flowchart LR
 | 2026-07-23 | [임베딩을 MVP에 넣는다](decisions/2026-07-23-embedding-in-mvp.md) | service | active |
 | 2026-07-23 | [리뷰·아티팩트 skill은 실험으로 둔다](decisions/2026-07-23-experimental-review-artifact-skills.md) | harness | active |
 | 2026-07-25 | [전문가 agent 명단](decisions/2026-07-25-specialist-roster.md) | harness | active |
-| 2026-07-26 | [운영 배포 구성](decisions/2026-07-26-prod-deployment.md) | service | active |
+| 2026-07-26 | [운영 배포 구성](decisions/2026-07-26-prod-deployment.md) | service | superseded |
 | 2026-07-28 | [checkpoint 커넥션 안정화](decisions/2026-07-28-checkpoint-connection-stability.md) | service | active |
 | 2026-07-31 | [분석 동시 실행에 상한을 두지 않는다](decisions/2026-07-31-no-analysis-concurrency-cap.md) | service | active |
 | 2026-08-03 | [OpenAI 모델은 Responses API로 부르되 서버에 상태를 안 남긴다](decisions/2026-08-03-responses-api-without-server-state.md) | service | active |

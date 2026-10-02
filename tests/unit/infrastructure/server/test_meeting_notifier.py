@@ -40,10 +40,12 @@ def run() -> MeetingRun:
     relation = MeetingRelation(
         source,
         target,
-        MeetingRelationKind.EXECUTES,
+        MeetingRelationKind.IMPLEMENTS,
         RelationJudgment.PROPOSED,
         "결정을 실행합니다.",
         (Tsid(31),),
+        "결정 실행",
+        1,
     )
     relations = RelationResult(
         (ContextAddition(source, "캐시 도입 배경입니다.", (Tsid(31),), RelationJudgment.PROPOSED),),
@@ -142,14 +144,6 @@ async def test_부분_실패는_요청한_영역만_전달합니다(run: Meeting
             "error": {"code": "EXECUTION_INTERRUPTED", "message": "중단됐습니다."},
         }
     ]
-
-
-async def test_재전달은_현재_관계_정의에_의존하지_않습니다(
-    run: MeetingRun, monkeypatch: Any
-) -> None:
-    first = (await _deliver(run))[0].content
-    monkeypatch.setattr(MeetingRelationKind, "definition", property(lambda _: None))
-    assert (await _deliver(run))[0].content == first
 
 
 @pytest.mark.parametrize("legacy", [False, True])
@@ -351,7 +345,12 @@ _LEGACY_RESULT = (
 async def test_초기_writer의_실제_보관_본문을_재전달합니다(run: MeetingRun) -> None:
     original = replace(run.results[0], body=_LEGACY_RESULT)
     sent = json.loads((await _deliver(replace(run, results=(original, run.results[1]))))[0].content)
-    assert sent == MeetingAnalysisCallback.of(run).model_dump(mode="json")
+    expected = MeetingAnalysisCallback.of(run).model_dump(mode="json")
+    # 옛 어휘로 보관한 관계는 그때의 종류와 이름 그대로 다시 나갑니다.
+    expected["regions"][0]["result"]["relations"][0].update(
+        kind="EXECUTES", label="실행으로 구체화"
+    )
+    assert sent == expected
 
 
 async def test_요약_성공_본문은_camelCase_로_전달하고_영역_셋을_싣습니다(run: MeetingRun) -> None:

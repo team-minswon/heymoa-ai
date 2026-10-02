@@ -102,8 +102,6 @@ class MeetingSettings(BaseModel):
 
     model_config = _STRICT
 
-    agenda_summary: bool
-    """요약을 안건 경계·안건별 해석으로 만듭니다. 제품의 `MEETING_AGENDA_SUMMARY_ENABLED` 입니다."""
     summary_relations: bool
     """안건 해석이 같은 run 의 관계를 읽습니다. 제품의 `MEETING_SUMMARY_RELATIONS_ENABLED` 입니다."""
 

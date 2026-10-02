@@ -1,4 +1,4 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import StrEnum
 
 from heymoa.application.dto.meeting_analysis.assignment import Assignment
@@ -14,9 +14,6 @@ from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, Re
 __all__ = [
     "AnalysisRegion",
     "ContextAddition",
-    "ContextDraft",
-    "RelationDraft",
-    "RelationDrafts",
     "EvaluationAxis",
     "EvaluationDrafts",
     "EvaluationObservation",
@@ -40,58 +37,30 @@ class AnalysisRegion(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class MeetingRelation:
+    """회의 명제 사이 관계 하나입니다. 출발이 자식, 도착이 부모입니다.
+
+    `label`·`definition_version` 은 만들 때의 정의를 고정해, 보관·전달에서 현재 정의로 다시 해석하지
+    않게 합니다.
+    """
+
     source: ProposalReference
     target: ProposalReference
     kind: MeetingRelationKind
     judgment: RelationJudgment
     reason: str
     citations: tuple[Tsid, ...]
-    label: str = field(init=False)
-    definition_version: int = field(init=False)
+    label: str
+    definition_version: int
 
     def __post_init__(self) -> None:
-        # 생성 당시 정의를 고정해 이후 보관·전달에서 현재 정의로 다시 해석하지 않습니다.
-        definition = self.kind.definition
-        object.__setattr__(self, "label", definition.label)
-        object.__setattr__(self, "definition_version", definition.version)
         if self.source.id == self.target.id or not self.reason.strip():
             raise ValueError("관계에는 서로 다른 끝점과 이유가 필요합니다")
         if type(self.source) is not type(self.target):
             raise ValueError("회의 관계는 같은 종류의 끝점을 참조해야 합니다")
         if self.judgment is RelationJudgment.PROPOSED and not self.citations:
             raise ValueError("관계 제안에는 실제 전사 근거가 필요합니다")
-
-
-@dataclass(frozen=True, slots=True)
-class RelationDraft:
-    """모델이 낸 관계 하나를 라벨 그대로 옮긴 것입니다. 해석과 선별은 application 이 합니다.
-
-    어댑터는 이름만 옮기므로 표 밖 라벨·없는 근거 번호도 여기까지는 옵니다. 그것을 관계 하나의
-    문제로 가르는 것이 `screen_relations` 입니다 — 어댑터가 해석하면 하나가 틀릴 때 영역이 죽습니다.
-    """
-
-    kind: MeetingRelationKind
-    source: str
-    target: str
-    judgment: RelationJudgment
-    reason: str
-    citations: tuple[int, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class ContextDraft:
-    proposal: str
-    explanation: str
-    citations: tuple[int, ...]
-    judgment: RelationJudgment
-
-
-@dataclass(frozen=True, slots=True)
-class RelationDrafts:
-    contexts: tuple[ContextDraft, ...]
-    relations: tuple[RelationDraft, ...]
-    rejected: tuple[MeetingRelationKind | None, ...] = ()
-    """출력 스키마를 어겨 옮기지 못한 항목마다 그 목록의 관계 종류 하나입니다. 맥락 설명이면 `None` 입니다."""
+        if not self.label.strip() or self.definition_version < 1:
+            raise ValueError("관계에는 정의의 이름과 버전이 필요합니다")
 
 
 @dataclass(frozen=True, slots=True)

@@ -1,0 +1,85 @@
+<title>APP-601 관계 다듬기</title>
+<style>
+:root {
+  --bg: #f6f7f5; --fg: #1d2420; --muted: #5d6862; --line: #d5dbd6; --accent: #2f6f5a; --bad: #a3402e; --box: #ffffff;
+  --sans: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #151a17; --fg: #e3e9e5; --muted: #9aa69f; --line: #2c3530; --accent: #7cc3a8; --bad: #e08a78; --box: #1c2320; color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #151a17; --fg: #e3e9e5; --muted: #9aa69f; --line: #2c3530; --accent: #7cc3a8; --bad: #e08a78; --box: #1c2320; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: 15px/1.65 var(--sans); padding-inline: 16px; padding-block: 32px; margin: 0; }
+main { max-width: 46rem; margin: 0 auto; display: grid; gap: 28px; }
+h1 { font-size: 1.45rem; line-height: 1.3; margin: 0; text-wrap: balance; }
+h2 { font-size: .8rem; letter-spacing: .08em; color: var(--muted); margin: 0 0 8px; }
+p { margin: 0 0 8px; }
+ul { margin: 0; padding-left: 1.2em; }
+.key { font: 600 .8rem var(--mono); color: var(--accent); }
+.bad { color: var(--bad); }
+.muted { color: var(--muted); font-size: .9em; }
+code { font-family: var(--mono); font-size: .88em; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .92em; }
+th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+td.n { font-family: var(--mono); text-align: right; white-space: nowrap; }
+svg { width: 100%; height: auto; display: block; }
+svg text { font: 13px var(--sans); fill: var(--fg); }
+svg .node { fill: var(--box); stroke: var(--line); stroke-width: 1.5; }
+svg .hot { fill: var(--box); stroke: var(--accent); stroke-width: 2; }
+svg .edge { stroke: var(--muted); stroke-width: 1.5; fill: none; marker-end: url(#arr); }
+svg .warn { stroke: var(--bad); stroke-dasharray: 4 3; }
+svg .lab { font-size: 11.5px; fill: var(--muted); }
+svg .badt { fill: var(--bad); font-size: 11.5px; }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<main>
+<main>
+  <header>
+    <div class="key">APP-601 · APP-815 흡수 · heymoa-ai · #229</div>
+    <h1>회의 관계를 한 어휘로 맞추고, 회의 뒤에는 실시간 초안을 덩어리별로 다듬습니다</h1>
+  </header>
+  <section>
+    <h2>왜 바꿨나</h2>
+    <ul>
+      <li>관계 어휘가 실시간과 회의 뒤 두 벌이라, 실시간이 만든 관계를 회의 뒤 결과에 이을 수 없었습니다</li>
+      <li>회의 뒤에는 명제 전부를 한 호출에 넣어 처음부터 다시 만들었습니다. <span class="bad">명제 356개 회의에서는 관계가 0건</span>이었습니다</li>
+      <li>사용자는 검토 화면의 정보량이 너무 많다고 봤습니다. 결정 아래 할 일과 근거가 이어진 나무로 읽혀야 합니다</li>
+    </ul>
+  </section>
+  <section>
+    <h2>지금 흐름</h2>
+    <svg viewBox="0 0 720 210" role="img" aria-label="원장 초안을 덩어리로 묶고 덩어리마다 병렬로 다듬은 뒤 조립해 RELATIONS 로 보낸다">
+      <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor" style="color:var(--muted)"/></marker></defs>
+      <rect class="node" x="10" y="80" width="110" height="50" rx="8"/><text x="65" y="102" text-anchor="middle">원장 초안</text><text class="lab" x="65" y="119" text-anchor="middle">실시간 관계</text>
+      <rect class="hot" x="150" y="80" width="130" height="50" rx="8"/><text x="215" y="102" text-anchor="middle">덩어리 묶기</text><text class="lab" x="215" y="119" text-anchor="middle">부모 관계 union-find</text>
+      <rect class="hot" x="320" y="20" width="160" height="40" rx="8"/><text x="400" y="45" text-anchor="middle">덩어리 다듬기</text>
+      <rect class="hot" x="320" y="85" width="160" height="40" rx="8"/><text x="400" y="110" text-anchor="middle">혼자인 명제 → 대표</text>
+      <rect class="hot" x="320" y="150" width="160" height="40" rx="8"/><text x="400" y="175" text-anchor="middle">대표끼리 잇기</text>
+      <rect class="node" x="520" y="80" width="190" height="50" rx="8"/><text x="615" y="102" text-anchor="middle">조립 → RELATIONS</text><text class="lab" x="615" y="119" text-anchor="middle">부모 하나 · 쌍 하나 · 순환 없음</text>
+      <path class="edge" d="M120 105 H146"/><path class="edge" d="M280 100 C300 100 300 40 316 40"/><path class="edge" d="M280 105 H316"/><path class="edge" d="M280 110 C300 110 300 170 316 170"/>
+      <path class="edge" d="M480 40 C500 40 500 100 516 100"/><path class="edge" d="M480 105 H516"/><path class="edge" d="M480 170 C500 170 500 110 516 110"/>
+      <text class="lab" x="320" y="12">LangGraph Send · 판정이 실패한 덩어리는 초안 그대로</text>
+    </svg>
+  </section>
+  <section>
+    <h2>결과 (Codex 구독, 초안 없는 다듬기, AMI 셋 · 우리 회의 셋)</h2>
+    <div class="scroll"><table>
+      <tr><th></th><th>옛 경로</th><th>새 경로</th></tr>
+      <tr><td>명제 356개 회의의 관계</td><td class="n bad">0</td><td class="n">41</td></tr>
+      <tr><td>같은 쌍 중복</td><td class="n">0</td><td class="n">0</td></tr>
+      <tr><td>부모가 둘 이상인 명제</td><td class="n">회의당 최대 12</td><td class="n">0</td></tr>
+      <tr><td>잡음</td><td>옛 경로에만 있던 50건 중 BELONGS_TO 21건 대부분</td><td>회의당 한두 건</td></tr>
+      <tr><td>회의 뒤 호출 · 시간</td><td class="n">2회 · 11~112초</td><td class="n">6~36회 · 29~139초</td></tr>
+    </table></div>
+    <p class="muted">지금은 실시간 관계가 꺼져 초안이 비어 있어, 부모를 얻는 명제가 5~19% 이고 호출이 많습니다. 실시간 관계를 켜면 이미 부모가 정해진 명제는 다시 묻지 않습니다. 켠 뒤 다시 잽니다.</p>
+  </section>
+  <section>
+    <h2>확인</h2>
+    <ul>
+      <li>검사 넷, 직렬 전체 3,677 passed, 벤치마크 단위 1,685 passed, 짝 검사</li>
+      <li>Codex(gpt-6-sol) 1회차 P1 1·P2 1 고침, 2회차 0건. 프롬프트는 세 회차 반복했고 판정 기준은 바꾸지 않았습니다</li>
+      <li>서버는 관계 종류 이름을 해석하지 않아 계약은 그대로입니다</li>
+    </ul>
+  </section>
+</main>

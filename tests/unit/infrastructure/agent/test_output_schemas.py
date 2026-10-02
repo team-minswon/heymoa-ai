@@ -10,8 +10,8 @@ from typing import Any
 import pytest
 from pydantic import BaseModel
 
-from heymoa.application.policies.meeting_analysis import SummaryLimits
-from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
+from heymoa.application.dto.meeting_analysis.input import MeetingInput
+from heymoa.application.dto.meeting_analysis.refinement import LinkInput, LinkPurpose
 from heymoa.infrastructure.agent.analysis.agenda import (
     reading_output,
     reconciliation_output,
@@ -19,19 +19,18 @@ from heymoa.infrastructure.agent.analysis.agenda import (
     synthesis_output,
 )
 from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOutput
-from heymoa.infrastructure.agent.analysis.outputs.meeting import (
-    LINK_OUTPUTS,
-    EvaluationOutput,
-    RelationOutput,
-)
+from heymoa.infrastructure.agent.analysis.outputs.meeting import EvaluationOutput
 from heymoa.infrastructure.agent.analysis.outputs.project_relation import (
     ProjectRelationOutput,
 )
 from heymoa.infrastructure.agent.analysis.outputs.project_summary import SummaryOutput
-from heymoa.infrastructure.agent.analysis.outputs.summary import build_summary_output
+from heymoa.infrastructure.agent.analysis.relation_links import link_output
 from heymoa.infrastructure.agent.chatbot.explorers.report import Report
 from heymoa.infrastructure.agent.live.model_io.output import RawOutput
 from heymoa.infrastructure.tools.plan import Plan
+from tests.unit.application.meeting_analysis.conftest import meeting
+
+__all__ = ["meeting"]
 
 
 def _ref_siblings(node: Any, path: str = "") -> list[str]:
@@ -46,21 +45,9 @@ def _ref_siblings(node: Any, path: str = "") -> list[str]:
 @pytest.mark.parametrize(
     "schema",
     [
-        RelationOutput,
         AssignmentOutput,
         ProjectRelationOutput,
         EvaluationOutput,
-        build_summary_output(
-            SummaryLimits(
-                max_lead_sentences=2,
-                max_paragraph_sentences=6,
-                max_sentence_characters=200,
-                max_headline_characters=60,
-                max_cluster_members=8,
-                max_regenerations=1,
-                merge_rejected_splits=True,
-            )
-        ),
         SummaryOutput,
         RawOutput,
         Report,
@@ -75,8 +62,9 @@ def test_출력_스키마의_참조_옆에_키워드가_없습니다(schema: typ
     assert _ref_siblings(schema.model_json_schema()) == []
 
 
-def test_관계_출력_클래스가_domain_정의와_같은_종류와_방향을_갖습니다() -> None:
-    """칸 이름이 곧 끝점의 종류이므로 domain 정의가 바뀌면 여기서 먼저 깨져야 합니다."""
-    assert {link.KIND: (link.SOURCE_KINDS, link.TARGET_KINDS) for link in LINK_OUTPUTS} == {
-        kind: (kind.definition.sources, kind.definition.targets) for kind in MeetingRelationKind
-    }
+def test_관계_다듬기_출력_스키마의_참조_옆에_키워드가_없습니다(meeting: MeetingInput) -> None:
+    """부모 칸은 enum 과 null 을 함께 받습니다. 그 조합도 참조 옆에 키워드를 남기지 않아야 합니다."""
+    proposals = meeting.current_items[:3]
+    references = tuple(p.reference for p in proposals)
+    call = LinkInput(meeting, LinkPurpose.REFINE, proposals, references, references)
+    assert _ref_siblings(link_output(call).model_json_schema()) == []

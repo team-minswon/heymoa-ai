@@ -6,35 +6,13 @@ from typing import Any
 import pytest
 from pydantic import BaseModel
 
-from heymoa.infrastructure.agent.analysis.outputs.meeting import (
-    ContextOutput,
-    ExecutesOutput,
-    ObservationOutput,
-)
+from heymoa.infrastructure.agent.analysis.outputs.meeting import ObservationOutput
 from heymoa.infrastructure.agent.analysis.outputs.project_relation import (
     ProjectLinkOutput,
     TaskChangeOutput,
 )
-from heymoa.infrastructure.agent.analysis.outputs.summary import SentenceOutput
-
-_LINK = {"judgment": "PROPOSED", "reason": "근거", "citations": [1]}
 
 _CASES: dict[str, tuple[type[BaseModel], Callable[[str], dict[str, Any]], Callable[[Any], str]]] = {
-    "관계 끝점": (
-        ExecutesOutput,
-        lambda label: {**_LINK, "decision": label, "action_item": "T1"},
-        lambda output: output.decision,
-    ),
-    "맥락 설명": (
-        ContextOutput,
-        lambda label: {
-            "proposal": label,
-            "explanation": "설명",
-            "citations": [1],
-            "judgment": "PROPOSED",
-        },
-        lambda output: output.proposal,
-    ),
     "평가 관찰": (
         ObservationOutput,
         lambda label: {
@@ -44,11 +22,6 @@ _CASES: dict[str, tuple[type[BaseModel], Callable[[str], dict[str, Any]], Callab
             "proposals": [label],
             "citations": [1],
         },
-        lambda output: output.proposals[0],
-    ),
-    "요약 문장": (
-        SentenceOutput,
-        lambda label: {"text": "문장", "proposals": [label], "relations": []},
         lambda output: output.proposals[0],
     ),
     "프로젝트 관계": (
@@ -88,5 +61,5 @@ def test_라벨_뒤에_붙은_설명은_걷어_내고_앞의_라벨만_넘깁니
 
 @pytest.mark.parametrize("label", ["결정 D1", "1"])
 def test_라벨로_시작하지_않는_글은_그대로_넘겨_선별이_거절하게_합니다(label: str) -> None:
-    schema, payload, read = _CASES["관계 끝점"]
+    schema, payload, read = _CASES["프로젝트 관계"]
     assert read(schema.model_validate(payload(label))) == label

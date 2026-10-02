@@ -32,7 +32,7 @@ def build_skeleton(inputs: MeetingInput, cluster: MeetingCluster) -> Skeleton:
     )
     seated: set[ProposalReference] = set()
     for key in cluster.relations:
-        slot = SkeletonSlot.of(key.kind)
+        slot = SkeletonSlot.of(key.kind, items.kind(key.source))
         if slot is None:
             continue
         owner, guest = (

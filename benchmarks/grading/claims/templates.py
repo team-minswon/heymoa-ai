@@ -14,6 +14,8 @@ import yaml
 
 from benchmarks.grading.claims.model_io.inputs import RelationFamily, RelationKind
 from benchmarks.grading.subjects import PROPOSAL_KIND_LABELS
+from benchmarks.meeting.vocabulary import meeting_rule
+from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
 from heymoa.domain.value_objects.proposal import ProposalKind
 
 __all__ = [
@@ -112,12 +114,24 @@ def _relation_kinds(
 ) -> dict[str, RelationKindText]:
     return {
         kind.value: RelationKindText(
-            kind.definition.version,
-            kind.definition.label,
-            f"{_endpoints(family, kind)}. {descriptions[kind.value]}",
+            *_version_label(kind), f"{_endpoints(family, kind)}. {descriptions[kind.value]}"
         )
         for kind in family.kinds()
     }
+
+
+def _version_label(kind: RelationKind) -> tuple[int, str]:
+    """회의 관계는 `relations.yml`, 프로젝트 관계는 도메인 정의에서 이름과 버전을 읽습니다."""
+    if isinstance(kind, MeetingRelationKind):
+        rule = meeting_rule(kind)
+        return rule.version, rule.label
+    return kind.definition.version, kind.definition.label
+
+
+def _accepts(kind: RelationKind, source: ProposalKind, target: ProposalKind) -> bool:
+    if isinstance(kind, MeetingRelationKind):
+        return meeting_rule(kind).accepts(source, target)
+    return kind.accepts(source, target)
 
 
 def _endpoints(family: RelationFamily, kind: RelationKind) -> str:
@@ -125,7 +139,7 @@ def _endpoints(family: RelationFamily, kind: RelationKind) -> str:
 
     여러 종류를 같은 종류끼리만 받으면 도착을 "같은 종류" 로 적습니다. 짝이 하나면 그 종류를 그대로 적습니다.
     """
-    pairs = [(s, t) for s in ProposalKind for t in ProposalKind if kind.accepts(s, t)]
+    pairs = [(s, t) for s in ProposalKind for t in ProposalKind if _accepts(kind, s, t)]
     source_prefix, target_prefix, every, item = _ENDPOINT_WORDS[family]
     sources = _kind_names(dict.fromkeys(source for source, _ in pairs), every)
     if len(pairs) > 1 and all(source is target for source, target in pairs):

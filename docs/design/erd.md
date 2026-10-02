@@ -99,13 +99,16 @@ cycle 마다 넣어 쌓은 구체화다. 정본은 server이고, 여기 있는 �
 | `0020` | `live_context_progress` 의 피드 소비 칸(`feed_cursor`·`feed_stopped`)과 그 색인 삭제. `live_context_attempts` 를 시도 로그로. 상태 셋(`STARTED`·`PROCESSED`·`FAILED`), payload·재시도·재전송 칸 삭제, `delivery_count`·시각·`next_attempt_at`·`relayed_at` 추가. 관계 판정을 받은 명제 `live_context_progress.relation_judged` 추가. 열려 있던 옛 시도는 `MIGRATED` 로 닫는다 | APP-736 |
 | `0021` | 쓰이지 않는 검색 인덱스 셋 삭제(`candidate_index` hnsw·trgm, `transcript_unit_segments` segment) | APP-767 |
 | `0022` | 실행 임대. `meeting_analysis_runs`·`project_analysis_runs` 의 `lease_expires_at`. 옛 실행 중 행은 비어 있어 끊긴 실행으로 읽힌다. 실시간 겹침은 0020 의 열린 시도 유니크 인덱스가 막는다 | APP-766 |
+| `0025` | 관계 흐름의 회의 임대. `live_context_progress.relation_lease_owner`·`relation_lease_expires_at`. 판정 전에 잡아 태스크 둘이 같은 회의를 판정하지 않게 한다 | APP-775 |
 
 `0001`은 되돌리지 않는다. 확장을 지우면 그걸 쓰는 다른 스키마까지 깨진다.
 
 **파괴적 마이그레이션은 앱 배포와 분리해 두 번에 나눠 올린다** ([`deploy/README.md`](../../deploy/README.md)).
 `deploy.sh`가 마이그레이션을 컨테이너 교체보다 먼저 돌리고 헬스체크가 실패하면 앱만
 되돌리기 때문이다. 그래서 `0004`는 더하기만 하고, 옛 칼럼을 지우는 마이그레이션은 새 앱이
-운영에서 확인된 뒤에 따로 올린다.
+운영에서 확인된 뒤에 따로 올린다. 롤백이 없어도 같다 — 롤링 교체 중 아직 남은 옛 태스크가
+지워진 칼럼을 읽는다. `0020`이 피드 칼럼 둘을 그것을 안 읽게 바꾼 코드와 같은 배포에서
+지워, 교체 4분 동안 `UndefinedColumn`이 났다(APP-818).
 
 **`transcript_embeddings`가 지금 그 상태다.** 읽는 쪽과 쓰는 쪽은 `0009`에서 전부
 `transcript_units`로 옮겨갔지만 표는 남아 있다 — 같은 배포에서 지우면 아직 도는 옛 앱이

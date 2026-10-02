@@ -50,6 +50,7 @@ class ProjectRelationAdapter:
             policies.meeting_analysis,
             run.models,
             StaticPrompts(policies.prompt_fallbacks),
+            relations=policies.relations,
             decision=policies.live.judge.criteria[ProposalKind.DECISION],
         )
         for case_id, case in cases.cases:

@@ -23,12 +23,8 @@ from heymoa.application.dto.meeting_analysis.project_relation import (
     ProjectRelationDrafts,
     ProjectRelationInput,
 )
-from heymoa.application.dto.meeting_analysis.result import (
-    AnalysisRegion,
-    EvaluationDrafts,
-    RelationDrafts,
-)
-from heymoa.application.dto.meeting_analysis.summary import SummaryDrafts, SummaryInput
+from heymoa.application.dto.meeting_analysis.refinement import LinkDrafts, LinkInput, LinkPurpose
+from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, EvaluationDrafts
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.judgement import KindCriteria
 from heymoa.application.policies.meeting_analysis import (
@@ -36,6 +32,7 @@ from heymoa.application.policies.meeting_analysis import (
     MeetingCall,
     require_input_budget,
 )
+from heymoa.application.policies.relations import RelationPolicy
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.infrastructure.agent.analysis.agenda import (
     reading_output,
@@ -48,9 +45,9 @@ from heymoa.infrastructure.agent.analysis.agenda import (
     synthesis_output,
 )
 from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOutput
-from heymoa.infrastructure.agent.analysis.outputs.meeting import EvaluationOutput, RelationOutput
+from heymoa.infrastructure.agent.analysis.outputs.meeting import EvaluationOutput
 from heymoa.infrastructure.agent.analysis.outputs.project_relation import ProjectRelationOutput
-from heymoa.infrastructure.agent.analysis.outputs.summary import build_summary_output
+from heymoa.infrastructure.agent.analysis.relation_links import link_output, render_links
 from heymoa.infrastructure.llm.failures import FailureKind, translate
 from heymoa.infrastructure.llm.prompts import PerRun, PromptSource, Stable, call_linked
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -69,18 +66,9 @@ from heymoa.infrastructure.rendering.meeting_assignments import render_assignmen
 from heymoa.infrastructure.rendering.meeting_project_relations import (
     render_project_relation_input,
 )
-from heymoa.infrastructure.rendering.meeting_summary import render_summary_input
 
 INPUT_SLOT = "input"
 """프롬프트가 분석 입력 JSON 을 끼울 슬롯 이름입니다. 슬롯이 없으면 지시 뒤 사람 메시지로 갑니다."""
-
-_CORRECTION = (
-    "직전에 이 입력으로 쓴 요약이 검증 규칙에 걸려 쓰이지 못했습니다: {rule}\n"
-    "이 규칙을 지켜 요약 전체를 다시 써 주세요."
-)
-"""걸린 규칙을 모델에게 옮기는 틀입니다. 지시와 입력 뒤에 붙어 앞부분의 캐시를 그대로 씁니다.
-
-요약 지시(프롬프트)가 아니라 다시 만들기의 일부라 프롬프트 정책에 두지 않습니다."""
 
 __all__ = ["LangChainMeetingGenerator"]
 
@@ -104,47 +92,52 @@ class LangChainMeetingGenerator:
         callbacks: Callbacks = list,
         observer: MeetingAnalysisObserver | None = None,
         *,
+        relations: RelationPolicy,
         decision: KindCriteria | None = None,
     ) -> None:
-        """`decision` 은 고정 루브릭이 결정의 정의로 싣는 실시간 판정의 기준입니다. 루브릭을 켜면 필요합니다."""
+        """`decision` 은 고정 루브릭이 결정의 정의로 싣는 실시간 판정의 기준입니다. 루브릭을 켜면 필요합니다.
+
+        `relations` 는 관계 다듬기 호출에 싣는 관계 종류의 정의입니다.
+        """
         self._policy = policy
+        self._relations = relations
         self._observer = observer
         self._models = models
         self._prompts = prompts
         self._callbacks = callbacks
-        self._summary_output = build_summary_output(policy.summary_limits)
         self._meeting_layout: _Layout = (
             assemble_input_first if policy.shared_input_first else _instructions_first
         )
-        """관계·평가는 같은 회의 입력을 나눕니다. 나머지 호출은 입력이 저마다라 지시가 앞에 섭니다."""
+        """같은 회의 입력을 나누는 호출의 배치입니다. 나머지 호출은 입력이 저마다라 지시가 앞에 섭니다."""
         self._evaluation_layout = self._rubric_layout(decision)
 
-    async def generate_region(
-        self, inputs: MeetingInput, region: AnalysisRegion, run_id: Tsid
-    ) -> RelationDrafts | EvaluationDrafts:
-        if region is AnalysisRegion.RELATIONS:
-            relations = await self._generate(
-                render_meeting(inputs),
-                self._policy.relations,
-                RelationOutput,
-                region,
-                run_id,
-                "relations",
-                layout=self._meeting_layout,
-            )
-            return relations.to_drafts()
-        if region is AnalysisRegion.EVALUATION:
-            evaluation = await self._generate(
-                render_meeting(inputs),
-                self._policy.evaluation,
-                EvaluationOutput,
-                region,
-                run_id,
-                "evaluation",
-                layout=self._evaluation_layout,
-            )
-            return evaluation.to_drafts()
-        raise ValueError("요약은 클러스터를 받아 따로 생성합니다")
+    async def generate_evaluation(self, inputs: MeetingInput, run_id: Tsid) -> EvaluationDrafts:
+        evaluation = await self._generate(
+            render_meeting(inputs),
+            self._policy.evaluation,
+            EvaluationOutput,
+            AnalysisRegion.EVALUATION,
+            run_id,
+            "evaluation",
+            layout=self._evaluation_layout,
+        )
+        return evaluation.to_drafts()
+
+    async def link_relations(self, inputs: LinkInput, run_id: Tsid) -> LinkDrafts:
+        spec = {
+            LinkPurpose.REFINE: self._policy.relation_refine,
+            LinkPurpose.ATTACH: self._policy.relation_attach,
+            LinkPurpose.CONNECT: self._policy.relation_connect,
+        }[inputs.purpose]
+        links = await self._generate(
+            render_links(inputs, self._relations),
+            spec,
+            link_output(inputs),
+            AnalysisRegion.RELATIONS,
+            run_id,
+            f"relation_{inputs.purpose.value}",
+        )
+        return links.to_drafts()
 
     def _rubric_layout(self, decision: KindCriteria | None) -> _Layout:
         """고정 루브릭을 켜면 평가 지시 뒤에 루브릭을 붙입니다. 끄면 관계와 같은 배치 그대로입니다."""
@@ -180,21 +173,6 @@ class LangChainMeetingGenerator:
             "project_relations",
         )
         return relations.to_drafts()
-
-    async def generate_summary(
-        self, inputs: SummaryInput, run_id: Tsid, correction: str | None = None
-    ) -> SummaryDrafts:
-        history = () if correction is None else (HumanMessage(_CORRECTION.format(rule=correction)),)
-        summary = await self._generate(
-            render_summary_input(inputs),
-            self._policy.summary,
-            self._summary_output,
-            AnalysisRegion.SUMMARY,
-            run_id,
-            "summary",
-            history,
-        )
-        return summary.to_drafts()
 
     async def segment_agendas(
         self, proposals: tuple[MeetingProposal, ...], run_id: Tsid

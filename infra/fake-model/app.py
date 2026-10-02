@@ -270,6 +270,8 @@ def _output(payload: dict[str, Any]) -> dict[str, Any]:
         return _live_output(payload)
     if name == PRECISION_SCHEMA:
         return _precision_output(payload)
+    if name == LINKS_SCHEMA:
+        return _links(_text_input(payload, "[부모를 정할 명제]"))
     if name in MEETING_OUTPUTS:
         return MEETING_OUTPUTS[name](_rendered_input(payload))
     if name in AGENDA_OUTPUTS:
@@ -463,44 +465,48 @@ def _rendered_input(payload: dict[str, Any], key: str | None = None) -> dict[str
     return {}
 
 
-def _relations(rendered: dict[str, Any]) -> dict[str, Any]:
-    """명제마다 맥락 하나, 결정·할 일이 둘 다 있으면 첫 결정 → 첫 할 일 실행 관계 하나입니다."""
-    groups = rendered.get("proposals") or {}
-    executes = (
-        [
-            {
-                "decision": groups["DECISION"][0]["label"],
-                "action_item": groups["ACTION_ITEM"][0]["label"],
-                **_judged(_first_utterance(rendered)),
-            }
-        ]
-        if groups.get("DECISION") and groups.get("ACTION_ITEM")
-        else []
-    )
-    return {
-        "contexts": [
-            {
-                "proposal": item["label"],
-                "explanation": "짝 확인용 맥락입니다",
-                "citations": [citation["number"] for citation in item.get("citations", [])][:1],
-                "judgment": "PROPOSED",
-            }
-            for item in _labelled(rendered)
-        ],
-        "executes": executes,
-        **{name: [] for name in _EMPTY_LINKS},
+LINKS_SCHEMA = "LinksOutput"
+"""회의 뒤 관계 다듬기의 출력 스키마 이름입니다. 입력은 JSON 이 아니라 표시 글이라 따로 읽습니다."""
+
+
+def _text_input(payload: dict[str, Any], marker: str) -> str:
+    """`marker` 가 든 마지막 입력 글입니다."""
+    for message in reversed(payload.get("input", ())):
+        content = message.get("content")
+        if isinstance(content, list):
+            content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
+        if isinstance(content, str) and marker in content:
+            return content
+    return ""
+
+
+def _links(text: str) -> dict[str, Any]:
+    """할 일마다 부모 후보의 첫 결정을 IMPLEMENTS 부모로, 나머지 자식은 부모 없음으로 냅니다."""
+    kinds = dict(re.findall(r"^(P\d+) \(([A-Z_]+)\) ", text, re.M))
+    cited = {
+        label: [int(n) for n in re.findall(r"\d+", numbers)][:1]
+        for label, numbers in re.findall(r"^(P\d+) \([A-Z_]+\) .*근거 발화 \[(.*)\]$", text, re.M)
     }
+    found = re.search(r"\[부모 후보\] (.*)", text)
+    parents = found.group(1).split() if found else []
+    decision = next((p for p in parents if kinds.get(p) == "DECISION"), None)
+    children = re.findall(r"^(P\d+) \([A-Z_]+\): ", text, re.M)
 
+    def parent_of(child: str) -> dict[str, Any]:
+        if kinds.get(child) == "ACTION_ITEM" and decision is not None and cited.get(child):
+            return {"parent": decision, "kind": "IMPLEMENTS", **_judged(cited[child])}
+        return {
+            "parent": None,
+            "kind": None,
+            "judgment": "UNCERTAIN",
+            "reason": "짝 확인용 부모 없음입니다",
+            "citations": [],
+        }
 
-_EMPTY_LINKS = (
-    "background",
-    "resolves",
-    "responds_to",
-    "explains",
-    "belongs_to",
-    "reports_progress",
-    "supports_decision",
-)
+    return {
+        "parents": [{"child": child, **parent_of(child)} for child in children],
+        "challenges": [],
+    }
 
 
 def _evaluation(rendered: dict[str, Any]) -> dict[str, Any]:
@@ -628,7 +634,6 @@ def _assignee(rendered: dict[str, Any]) -> dict[str, int | None] | None:
 
 
 MEETING_OUTPUTS = {
-    "RelationOutput": _relations,
     "EvaluationOutput": _evaluation,
     "SummaryOutput": _summary,
     "AssignmentOutput": _assignments,

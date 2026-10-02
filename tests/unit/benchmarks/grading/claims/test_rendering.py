@@ -24,6 +24,7 @@ from benchmarks.grading.claims.templates import (
 )
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
 from heymoa.domain.value_objects.project_relation import ProjectRelationKind
+from heymoa.infrastructure.policies.loading import load_policies
 from tests.unit.benchmarks.grading.claims.fixtures.samples import (
     COVERAGE,
     DECOMPOSITION,
@@ -186,8 +187,8 @@ def test_domain_의_관계_종류마다_판정자_설명이_있고_남는_설명
 
 
 def test_관계_종류_설명의_버전은_domain_정의를_따른다() -> None:
-    version = load_relation_kinds(RelationFamily.MEETING)["RESOLVES"].version
-    assert version == MeetingRelationKind.RESOLVES.definition.version
+    version = load_relation_kinds(RelationFamily.MEETING)["ADDRESSES"].version
+    assert version == load_policies().relations.rule(MeetingRelationKind.ADDRESSES.value).version
 
 
 def test_관계_종류_이름은_domain_정의를_따른다() -> None:
@@ -196,8 +197,8 @@ def test_관계_종류_이름은_domain_정의를_따른다() -> None:
 
 
 def test_회의_관계_방향의_끝점은_domain_허용_표에서_온다() -> None:
-    direction = load_relation_kinds(RelationFamily.MEETING)["RESOLVES"].direction
-    assert direction.startswith("결정 → 이슈·질문. ")
+    direction = load_relation_kinds(RelationFamily.MEETING)["IMPLEMENTS"].direction
+    assert direction.startswith("할 일 → 결정. ")
 
 
 def test_같은_종류끼리만_잇는_프로젝트_관계는_같은_종류로_적는다() -> None:

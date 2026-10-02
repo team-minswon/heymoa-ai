@@ -10,10 +10,15 @@ from dataclasses import replace
 import anyio
 
 from heymoa.application.dto.live import Proposal
-from heymoa.application.dto.relations import RelationQuery
+from heymoa.application.dto.relations import RelationCounts, RelationQuery
 from heymoa.application.interfaces.live.runs import LiveRuns
-from heymoa.application.interfaces.relations import RelationJudge, RelationJudgeError
-from heymoa.application.services.relations.flow import LiveRelationService
+from heymoa.application.interfaces.relations import (
+    RelationFlow,
+    RelationJudge,
+    RelationJudgeError,
+    RelationLedgerError,
+)
+from heymoa.application.services.relations.flow import LiveRelationService, RelationSkip
 from heymoa.application.services.relations.stage import RelationStage
 from heymoa.application.dto.live.change import Change
 from heymoa.domain.value_objects.change import Operation
@@ -78,7 +83,9 @@ def _relations(
         load_policies().live.retrieval,
     )
     flow = LangGraphRelationFlow(stage, judge_seconds=5, ledger_seconds=5, max_concurrency=2)
-    return LiveRelationService(flow, runs, repository, notes_per_tick=8)
+    return LiveRelationService(
+        flow, runs, repository, repository, notes_per_tick=8, lease_seconds=60, retry_limit=3
+    )
 
 
 def _applying() -> _ScriptedRuns:
@@ -115,6 +122,18 @@ async def test_같은_회의의_흐름이_돌고_있으면_겹쳐_돌리지_않�
         judge.release.set()
 
     assert (judge.asked, (await relations.tick()).coalesced) == (1, 1)
+
+
+async def test_끝난_회의의_신호로는_판정하지_않습니다() -> None:
+    """끝난 회의의 관계는 회의 뒤 분석의 RELATIONS 가 맡습니다."""
+    judge = _GatedJudge()
+    judge.release.set()
+    relations = _relations(FakeLiveProgressRepository(), judge, _ScriptedRuns())
+    ended = replace(_with_arrivals(), meeting_ended=True, boundary_sequence=1)
+
+    await relations.start_relations(ended, ())
+
+    assert (judge.asked, (await relations.tick()).skipped) == (0, {RelationSkip.ENDED: 1})
 
 
 async def test_도는_동안_온_닫힘은_다음_실행에서_끝점_반응을_냅니다() -> None:
@@ -171,3 +190,125 @@ async def test_관계_이력을_못_읽어도_분류_시도는_처리로_닫힙�
         report = await _service(runs=runs, repository=repository, relations=relations).tick()
 
     assert report.notes[0].attempt_status is AttemptStatus.PROCESSED
+
+
+class _FailingOnceFlow(RelationFlow):
+    """첫 흐름은 이력을 못 써 실패하고, 그 뒤로는 받은 끝점 변화를 기록합니다."""
+
+    def __init__(self) -> None:
+        self.failed = False
+        self.changes: list[Change] = []
+
+    async def run_relations(
+        self, snapshot: LiveSnapshot, changes: Sequence[Change]
+    ) -> RelationCounts | None:
+        if not self.failed:
+            self.failed = True
+            raise RelationLedgerError("이력을 쓰지 못했습니다")
+        self.changes += changes
+        return None
+
+
+async def test_흐름이_실패한_끝점_변화는_다음_tick_에_다시_돈다() -> None:
+    """폴링은 끝점 변화를 다시 찾지 못합니다. 실패한 흐름이 변화를 버리면 그 변화는 사라집니다."""
+    repository = FakeLiveProgressRepository()
+    flow = _FailingOnceFlow()
+    relations = LiveRelationService(
+        flow,
+        _ScriptedRuns(),
+        repository,
+        repository,
+        notes_per_tick=8,
+        lease_seconds=60,
+        retry_limit=3,
+    )
+    correct = Change(1, Operation.CORRECT, _proposal(1, ProposalKind.DECISION), None, None, ())
+
+    await relations.start_relations(_with_arrivals(), (correct,))
+    await relations.tick()
+
+    assert flow.changes == [correct]
+
+
+class _AlwaysFailingFlow(RelationFlow):
+    """이력 쓰기가 계속 실패합니다. 불린 횟수를 셉니다."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def run_relations(
+        self, snapshot: LiveSnapshot, changes: Sequence[Change]
+    ) -> RelationCounts | None:
+        self.calls += 1
+        raise RelationLedgerError("이력을 쓰지 못했습니다")
+
+
+async def test_계속_실패하는_끝점_변화는_재시도_상한까지만_다시_돈다() -> None:
+    """상한이 없으면 tick 마다 판정 호출까지 되풀이됩니다."""
+    repository = FakeLiveProgressRepository()
+    flow = _AlwaysFailingFlow()
+    relations = LiveRelationService(
+        flow,
+        _ScriptedRuns(),
+        repository,
+        repository,
+        notes_per_tick=8,
+        lease_seconds=60,
+        retry_limit=3,
+    )
+    correct = Change(1, Operation.CORRECT, _proposal(1, ProposalKind.DECISION), None, None, ())
+
+    await relations.start_relations(_with_arrivals(), (correct,))
+    for _ in range(5):
+        await relations.tick()
+
+    assert flow.calls == 3
+
+
+async def test_앞_변화가_실패를_쌓아도_새_끝점_변화는_자기_상한만큼_다시_돈다() -> None:
+    """실패를 회의 단위로 세면 새 변화가 앞 변화의 실패를 물려받아 한 번 만에 버려집니다."""
+    repository = FakeLiveProgressRepository()
+    flow = _AlwaysFailingFlow()
+    relations = LiveRelationService(
+        flow,
+        _ScriptedRuns(),
+        repository,
+        repository,
+        notes_per_tick=8,
+        lease_seconds=60,
+        retry_limit=3,
+    )
+    first = Change(1, Operation.CORRECT, _proposal(1, ProposalKind.DECISION), None, None, ())
+    second = Change(2, Operation.CORRECT, _proposal(2, ProposalKind.ACTION_ITEM), None, None, ())
+
+    await relations.start_relations(_with_arrivals(), (first,))
+    await relations.tick()
+    await relations.start_relations(_with_arrivals(), (second,))
+    for _ in range(5):
+        await relations.tick()
+
+    assert flow.calls == 5
+
+
+async def test_회의가_끝나면_보류된_끝점_변화를_다시_띄우지_않는다() -> None:
+    """끝난 회의의 관계는 회의 뒤 분석이 맡습니다. 보류를 남기면 다음 tick 이 끝나기 전 스냅숏으로 다시 돕니다."""
+    repository = FakeLiveProgressRepository()
+    flow = _AlwaysFailingFlow()
+    relations = LiveRelationService(
+        flow,
+        _ScriptedRuns(),
+        repository,
+        repository,
+        notes_per_tick=8,
+        lease_seconds=60,
+        retry_limit=3,
+    )
+    correct = Change(1, Operation.CORRECT, _proposal(1, ProposalKind.DECISION), None, None, ())
+
+    await relations.start_relations(_with_arrivals(), (correct,))
+    await relations.start_relations(
+        replace(_with_arrivals(), meeting_ended=True, boundary_sequence=1), ()
+    )
+    await relations.tick()
+
+    assert flow.calls == 1

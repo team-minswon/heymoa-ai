@@ -899,13 +899,13 @@ def test_candidate_workflow와_lane은_relations_callback으로_확장할수있�
         CandidateWorkflowBinding(
             settings_of=lambda settings: settings.grading.model_dump(mode="json"),
             output_schema_of=lambda policies: {"type": "object", "additionalProperties": False},
-            policy_state_of=lambda policies: policies.meeting_analysis.relations.model_dump(
+            policy_state_of=lambda policies: policies.meeting_analysis.relation_refine.model_dump(
                 mode="json"
             ),
-            model_state_of=lambda policies: policies.meeting_analysis.relations.model_dump(
+            model_state_of=lambda policies: policies.meeting_analysis.relation_refine.model_dump(
                 mode="json"
             ),
-            prompt_names_of=lambda policies: (policies.meeting_analysis.relations.prompt,),
+            prompt_names_of=lambda policies: (policies.meeting_analysis.relation_refine.prompt,),
         ),
     )
     register_lane(
@@ -922,7 +922,7 @@ def test_candidate_workflow와_lane은_relations_callback으로_확장할수있�
         conditions=[
             {
                 "name": "candidate",
-                "prompts": {"meeting/relations": "app-600/compiled-prompt.md"},
+                "prompts": {"meeting/relation-refine": "app-600/compiled-prompt.md"},
             }
         ],
     )
@@ -936,7 +936,7 @@ def test_candidate_workflow와_lane은_relations_callback으로_확장할수있�
 
     assert binding.workflow is Workflow.MEETING_RELATION
     assert binding.lane_implementation.name == "meeting.relations.extension-test"
-    assert set(binding.conditions[0].prompt_hashes) == {"meeting/relations"}
+    assert set(binding.conditions[0].prompt_hashes) == {"meeting/relation-refine"}
     assert binding.benchmark_settings == load_settings(DEFAULT_SETTINGS).grading.model_dump(
         mode="json"
     )

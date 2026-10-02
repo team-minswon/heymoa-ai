@@ -24,6 +24,7 @@ from heymoa.application.interfaces.relations import (
     RelationArrivals,
     RelationJudge,
     RelationLedger,
+    RelationLedgerConflictError,
 )
 from heymoa.application.policies.classification import RetrievalPolicy
 from heymoa.application.policies.relations import RelationPolicy
@@ -177,11 +178,17 @@ class RelationStage:
         return tuple(rank_proposals(pool, axes, self._ranking) for axes in measured)
 
     async def begin_round(self, cycle: RelationCycle) -> RelationRound:
-        """이력을 읽고 끝점 변화에 반응합니다. 이력을 못 읽으면 올립니다."""
+        """이력을 읽고 끝점 변화에 반응합니다. 이력을 못 읽으면 올립니다.
+
+        같은 판의 같은 반응이 이력에 이미 있으면 다시 만들지 않습니다. 충돌 뒤 다시 읽었을 때 다른 흐름이
+        같은 변화에 먼저 반응해 둔 자리입니다.
+        """
         history = await self._ledger.load_events(cycle.note_id)
+        recorded = set(history)
         reactions: list[RelationEvent] = []
         for change in cycle.changes:
-            reactions += react_to_change(_context(cycle, history, reactions), change, self._policy)
+            reacted = react_to_change(_context(cycle, history, reactions), change, self._policy)
+            reactions += [event for event in reacted if event not in recorded]
         return RelationRound(
             cycle,
             history,
@@ -216,12 +223,29 @@ class RelationStage:
     async def finish_round(
         self, round_: RelationRound, judged: Sequence[JudgedArrival]
     ) -> RelationCycleOutcome:
-        """판정을 도착 순서대로 사건으로 옮겨 한 번에 덧붙이고, 물은 도착을 판정받은 것으로 적습니다."""
+        """판정을 도착 순서대로 사건으로 옮겨 한 번에 덧붙이고, 물은 도착을 판정받은 것으로 적습니다.
+
+        읽은 뒤 다른 흐름이 이력을 덧붙였으면 이력을 다시 읽어 판정은 그대로 한 번 더 덧붙입니다.
+        버리면 같은 도착을 다음 흐름이 또 묻습니다. 두 번째도 충돌하면 올립니다.
+        """
+        try:
+            return await self._write_round(round_, judged)
+        except RelationLedgerConflictError:
+            return await self._write_round(await self.begin_round(round_.cycle), judged)
+
+    async def _write_round(
+        self, round_: RelationRound, judged: Sequence[JudgedArrival]
+    ) -> RelationCycleOutcome:
         cycle = round_.cycle
         added = list(round_.reactions)
         rejections: list[AnswerRejection] = []
         for item in judged:
-            if item.query is None or item.answers is None:
+            # 다시 읽은 이력에 이미 관계를 남긴 도착은 다른 흐름이 먼저 반영한 것입니다.
+            if (
+                item.query is None
+                or item.answers is None
+                or item.arrival.proposition in round_.asked
+            ):
                 continue
             events, rejected = self._apply_answers(
                 cycle, round_.history, added, item.arrival, item.query, item.answers

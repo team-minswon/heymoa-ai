@@ -44,11 +44,12 @@ def _used_prompts() -> set[str]:
         | {spec.prompt for spec in chat.providers.values()}
         | {ClassificationPolicy().prompt, load_policies().live.precision_judge.prompt}
         | {
-            load_policies().meeting_analysis.relations.prompt,
+            load_policies().meeting_analysis.relation_refine.prompt,
+            load_policies().meeting_analysis.relation_attach.prompt,
+            load_policies().meeting_analysis.relation_connect.prompt,
             load_policies().meeting_analysis.assignments.prompt,
             load_policies().meeting_analysis.project_relations.prompt,
             load_policies().meeting_analysis.evaluation.prompt,
-            load_policies().meeting_analysis.summary.prompt,
             load_policies().meeting_analysis.agenda_segmentation.prompt,
             load_policies().meeting_analysis.agenda_reading.prompt,
             load_policies().meeting_analysis.decision_synthesis.prompt,
