@@ -12,6 +12,7 @@ import argparse
 import asyncio
 import collections
 import json
+import math
 import sys
 import time
 from collections.abc import Sequence
@@ -420,10 +421,10 @@ async def replay_through_lane(
         ):
             report.complete = True
             break
-        # cycle 은 회의당 하나라 그것이 도는 동안 온 발화는 다음 배치로 모입니다. 그 시간만큼 시계를 밉니다.
-        meeting.now += poll + timedelta(
-            milliseconds=max((n.timings.total_ms or 0 for n in tick.notes), default=0)
-        )
+        # cycle 은 회의당 하나라 그것이 도는 동안 온 발화는 다음 배치로 모입니다. 운영처럼 처리가 끝난 뒤
+        # 첫 폴링 경계까지 시계를 밉니다.
+        busy = timedelta(milliseconds=max((n.timings.total_ms or 0 for n in tick.notes), default=0))
+        meeting.now += poll * max(1, math.ceil(busy / poll))
         meeting.ended = meeting.ended or meeting.now > last_arrival
     report.final_progress = repository.progress.get(note_id)
     report.final = [
