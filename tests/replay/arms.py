@@ -79,6 +79,23 @@ ARMS: dict[str, dict[str, Any]] = {
         "relations": "off",
         "precision": True,
     },
+    # 조용함 게이트(APP-761): 두 단계 위에 발화가 끊기면 시간 상한을 기다리지 않고 섭니다.
+    "quiet-3": {
+        "gate": (300, 20.0),
+        "quiet": 3.0,
+        "answer_rule": True,
+        "judge": False,
+        "relations": "off",
+        "precision": True,
+    },
+    "quiet-6": {
+        "gate": (300, 20.0),
+        "quiet": 6.0,
+        "answer_rule": True,
+        "judge": False,
+        "relations": "off",
+        "precision": True,
+    },
     # 도입 후에서 거름만 끈 조건입니다. 게이트와 거름의 몫을 가릅니다.
     "after-nofilter": {
         "gate": (150, 30.0),
@@ -335,6 +352,7 @@ async def _run(arm_name: str, limit: int | None, concurrency: int) -> None:
                 classifier,
                 token_threshold=token_threshold,
                 time_threshold_seconds=time_threshold,
+                quiet_seconds=arm.get("quiet"),
                 index=index,
                 units=PgTranscriptUnits(sessions),
                 judge=judge,

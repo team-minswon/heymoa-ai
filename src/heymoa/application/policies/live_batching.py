@@ -36,9 +36,17 @@ class WaitingTail:
 
     @classmethod
     def after(
-        cls, page: SegmentPage, watermark: int, max_sequence: int, time_threshold: timedelta
+        cls,
+        page: SegmentPage,
+        watermark: int,
+        max_sequence: int,
+        time_threshold: timedelta,
+        quiet: timedelta | None = None,
     ) -> "WaitingTail":
-        return cls(watermark, max_sequence, page.segments[0].finalized_at + time_threshold)
+        ready_at = page.segments[0].finalized_at + time_threshold
+        if quiet is not None:
+            ready_at = min(ready_at, page.segments[-1].finalized_at + quiet)
+        return cls(watermark, max_sequence, ready_at)
 
     def is_waiting(self, watermark: int, max_sequence: int, now: datetime) -> bool:
         return (watermark, max_sequence) == (self.watermark, self.max_sequence) and (
@@ -53,6 +61,7 @@ def select_batch(
     tokenizer: TokenCodec,
     token_threshold: int,
     time_threshold: timedelta,
+    quiet: timedelta | None = None,
     max_lines: int = _MAX_LINES,
 ) -> BatchSelection | None:
     """무엇을 이번 batch 로 묶을지입니다. `page` 는 계약 검증(`validate_page`)을 지난 것입니다.
@@ -68,6 +77,7 @@ def select_batch(
         tokenizer=tokenizer,
         token_threshold=token_threshold,
         time_threshold=time_threshold,
+        quiet=quiet,
     )
     return None if selected is None else _cap_lines(selected, max_lines)
 
@@ -79,6 +89,7 @@ def _fired_batch(
     tokenizer: TokenCodec,
     token_threshold: int,
     time_threshold: timedelta,
+    quiet: timedelta | None,
 ) -> BatchSelection | None:
     """무엇이 batch 를 터뜨렸는가. 크기는 안 봅니다."""
     prefix = _token_prefix(page.segments, tokenizer, token_threshold)
@@ -90,6 +101,8 @@ def _fired_batch(
         return BatchSelection(page.segments, BatchGate.BACKLOG_PAGE)
     if now - page.segments[0].finalized_at >= time_threshold:
         return BatchSelection(page.segments, BatchGate.TIME)
+    if quiet is not None and now - page.segments[-1].finalized_at >= quiet:
+        return BatchSelection(page.segments, BatchGate.QUIET)
     return None
 
 

@@ -8,5 +8,6 @@ class BatchGate(StrEnum):
 
     TOKEN = "TOKEN"  # noqa: S105
     TIME = "TIME"
+    QUIET = "QUIET"
     BOUNDARY = "BOUNDARY"
     BACKLOG_PAGE = "BACKLOG_PAGE"

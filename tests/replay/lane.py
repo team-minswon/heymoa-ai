@@ -289,6 +289,7 @@ async def replay_through_lane(
     *,
     token_threshold: int,
     time_threshold_seconds: float,
+    quiet_seconds: float | None = None,
     index: ProposalIndex | None = None,
     units: TranscriptUnits | None = None,
     judge: PropositionJudge | None = None,
@@ -349,7 +350,9 @@ async def replay_through_lane(
         monotonic=time.perf_counter,
         lane=lane,
         gate=BatchGatePolicy(
-            token_threshold=token_threshold, time_threshold_seconds=time_threshold_seconds
+            token_threshold=token_threshold,
+            time_threshold_seconds=time_threshold_seconds,
+            quiet_seconds=quiet_seconds,
         ),
         max_concurrency=1,
         context_lines=load_policies().live.max_context_segments,
@@ -417,7 +420,10 @@ async def replay_through_lane(
         ):
             report.complete = True
             break
-        meeting.now += poll
+        # cycle 은 회의당 하나라 그것이 도는 동안 온 발화는 다음 배치로 모입니다. 그 시간만큼 시계를 밉니다.
+        meeting.now += poll + timedelta(
+            milliseconds=max((n.timings.total_ms or 0 for n in tick.notes), default=0)
+        )
         meeting.ended = meeting.ended or meeting.now > last_arrival
     report.final_progress = repository.progress.get(note_id)
     report.final = [

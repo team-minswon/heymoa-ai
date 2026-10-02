@@ -123,6 +123,7 @@ class _Dependencies:
     tokenizer: TokenCodec
     token_threshold: int
     time_threshold: timedelta
+    quiet: timedelta | None
 
 
 class LiveDispatchService:
@@ -163,6 +164,7 @@ class LiveDispatchService:
             tokenizer,
             gate.token_threshold,
             timedelta(seconds=gate.time_threshold_seconds),
+            None if gate.quiet_seconds is None else timedelta(seconds=gate.quiet_seconds),
         )
         self._deleted = deleted_notes
         self._clock = clock or (lambda: datetime.now(UTC))
@@ -450,6 +452,7 @@ class LiveDispatchService:
                 tokenizer=self._deps.tokenizer,
                 token_threshold=self._deps.token_threshold,
                 time_threshold=self._deps.time_threshold,
+                quiet=self._deps.quiet,
             )
         except ValueError as error:
             await self._block_lane(note_id, LaneStatus.BLOCKED_CONTRACT, error)
@@ -461,6 +464,7 @@ class LiveDispatchService:
                     progress.watermark_sequence,
                     candidate.discovery.max_sequence,
                     self._deps.time_threshold,
+                    self._deps.quiet,
                 )
             return DispatchNoteReport(note_id)
         timings.batch_wait_ms = max(
