@@ -1,0 +1,60 @@
+<title>지시문 예시 보강</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* 한 단 문서. 표와 그림이 본문이고 장식은 상태 칩 하나 */
+:root{
+  --bg:#f6f7f5; --surface:#ffffff; --fg:#1d2321; --muted:#5b6662; --line:#d8ddda;
+  --accent:#1f6f5c; --good:#2f7d46; --warn:#a1661a; --bad:#a63b3b;
+  --body:"IBM Plex Sans KR",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#141917; --surface:#1b211f; --fg:#e4e9e6; --muted:#9aa6a1; --line:#2e3633;
+  --accent:#5cc2a6; --good:#6cc487; --warn:#d9a04e; --bad:#e07b7b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141917; --surface:#1b211f; --fg:#e4e9e6; --muted:#9aa6a1; --line:#2e3633;
+  --accent:#5cc2a6; --good:#6cc487; --warn:#d9a04e; --bad:#e07b7b; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.65 var(--body);padding-inline:16px;padding-block:32px 64px}
+main{max-width:860px;margin:0 auto;display:grid;gap:36px}
+h1{font-size:1.9rem;line-height:1.25;margin:0;text-wrap:balance}
+h2{font-size:1.2rem;margin:0 0 10px;text-wrap:balance}
+p{margin:0 0 10px;max-width:68ch}
+.lede{color:var(--muted)}
+.meta{font:12px var(--mono);color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.wrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:6px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:12.5px;letter-spacing:.02em}
+tr:last-child td{border-bottom:0}
+td.n{text-align:right;font-family:var(--mono)}
+.chip{display:inline-block;font:12px var(--mono);padding:1px 7px;border-radius:999px;border:1px solid currentColor}
+.ok{color:var(--good)}.no{color:var(--bad)}.mid{color:var(--warn)}
+code{font-family:var(--mono);font-size:.92em}
+pre.mermaid{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:12px;overflow-x:auto}
+ul{margin:0;padding-left:20px}
+</style>
+<main>
+<header>
+  <div class="meta">APP-834 · heymoa-ai · 2026-10-02</div>
+  <h1>지시문 예시를 실패 경로까지</h1>
+  <p class="lede">채팅·탐색 지시문의 예시가 모두 정상 경로였습니다. 측정에서 틀린 행동마다 지어낸 사례로 예시를 더하고, 세 지시문에 똑같던 계획 예시를 장면별로 바꿨습니다.</p>
+</header>
+<section>
+  <h2>더한 예시</h2>
+  <div class="wrap"><table>
+    <tr><th>행동</th><th>지시문</th></tr>
+    <tr><td>찾아봤지만 없음 · 일부만 확인을 정직하게</td><td>chat/workspace, explorers/meetings</td></tr>
+    <tr><td>관계를 세 걸음 이어 가 처음 결정까지</td><td>explorers/knowledge</td></tr>
+    <tr><td>승인 거절 결과를 첫 문장에</td><td>chat/project</td></tr>
+    <tr><td>범위 밖 회의의 출처 제목</td><td>chat/note</td></tr>
+    <tr><td>질문과 답으로 갈린 담당(앞 줄을 한 걸음으로 읽음)</td><td>explorers/meetings</td></tr>
+    <tr><td>이전 기준 요약 대신 지금 목록에서 한 걸음</td><td>explorers/knowledge</td></tr>
+    <tr><td>빗나간 검색을 다른 표현·도구로 바꿔 찾기</td><td>explorers/meetings</td></tr>
+  </table></div>
+</section>
+<section>
+  <h2>확인</h2>
+  <p>합본 201 한 회차, 222 턴 규칙 판정: 정답 회수 179 → 180, 거짓 부재 16 → 17로 APP-830 과 같은 수준입니다. 판정자 채점은 32 턴에서 멈춰(같은 턴 4.62 → 4.78, 높음 4 · 낮음 3) 효과는 판정하지 못했습니다. 퇴행 없음을 근거로 병합했습니다.</p>
+  <p>지시문은 Codex(gpt-6-sol) 독립 리뷰의 P1 셋·P2 하나를 반영했고, 코드 리뷰 2회차에서 남은 P1·P2가 없습니다.</p>
+</section>
+</main>
