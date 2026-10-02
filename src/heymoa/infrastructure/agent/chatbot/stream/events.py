@@ -69,8 +69,9 @@ class GraphEvents:
         self._planning = False
         """붙잡는 동안 이 응답의 도구 호출 조각을 봤습니다."""
         self._answered = ""
-        self._streamed = ""
         """이 턴에 흘린 답의 마지막 글자입니다. 다음 왕복의 답 앞에 줄을 넣을지 봅니다."""
+        self._streamed = ""
+        """이 턴에 답으로 흘린 글 전부입니다. 저장되는 답이 됩니다."""
         self._round_open = True
         self._settled: set[tuple[str, str, str]] = set()
         """진행 줄로 이미 알린 할 일(번호·목표·상태)입니다. 계획 갈래와 그 바깥 갱신에 같은 목록이 두 번 실립니다."""
