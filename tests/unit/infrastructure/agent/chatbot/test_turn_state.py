@@ -168,7 +168,8 @@ class _ResumedGraph:
 
     async def aget_state(self, config: Any) -> _Snapshot:
         if not self._resumed:
-            return _Snapshot({TURN_CONTENT: ""}, (_Interrupt(self._asked_at),))
+            # 승인 앞 조각이 이미 흘린 답입니다. 재개 뒤에는 더 흘리지 않습니다.
+            return _Snapshot({TURN_CONTENT: "답"}, (_Interrupt(self._asked_at),))
         return _Snapshot({TURN_CONTENT: "답", READ_NOTES: self._read_notes})
 
 

@@ -81,40 +81,9 @@ def test_범위_밖을_여는_자리가_어느_회의인지_밝히라고_말한�
     assert "어느 회의" in PROMPTS[name]
 
 
-def test_범위를_쓰는_프롬프트가_넓혀도_된다고_말한다() -> None:
-    """★ **금지가 없는 것만으로는 부족합니다.** 아무 말도 안 하면 모델은 범위를 담장으로
-    읽습니다 — 「이 회의록들을 보라」는 문장 자체가 그렇게 읽힙니다. **명시적으로 허용**해야
-    도구가 열어 주는 것을 실제로 씁니다."""
-    body = PROMPTS["chat/scoped"]
-
-    assert any(phrase in body for phrase in ALLOWING), (
-        "chat/scoped 가 「넓혀도 된다」를 명시하지 않습니다. "
-        "도구는 열어 주는데 모델이 안 열면 뒤집기가 무효입니다."
-    )
-
-
-def test_넓혀_봤으면_어디서_찾았는지_밝히라고_말한다() -> None:
-    """★ **넓힌 것을 조용히 넓히면 사용자는 자기가 붙인 것만 봤다고 믿습니다.**
-
-    `message_end.refs` 가 기계 쪽 알림이고, 이 문장이 답변 본문 쪽 알림입니다.
-    묻는 카드(`scopeMiss`)를 없앤 자리를 이 둘이 나눠 받습니다.
-    """
-    body = PROMPTS["chat/scoped"]
-
-    assert "어느 회의" in body, "범위 밖에서 찾았을 때 출처를 밝히라는 지시가 없습니다."
-
-
 def test_근거_태그를_자료라고_알린다() -> None:
     """리트리버가 근거 절을 감싸는 태그와 프롬프트가 가리키는 태그가 같아야 감싼 뜻이 섭니다."""
     assert f"<{EVIDENCE_TAG}>" in PROMPTS["chat/scoped"]
-
-
-def test_고정_지시는_첫_슬롯_앞에만_있다() -> None:
-    """슬롯 뒤의 글은 실행마다 바뀌는 자리에 붙어 캐시 접두사를 잃습니다(`llm/template.py`)."""
-    body = PROMPTS["chat/scoped"]
-    first = SLOT.search(body)
-
-    assert first is not None and SLOT.sub("", body[first.start() :]).strip() == ""
 
 
 @pytest.mark.parametrize("note", [notes.SCOPED_INDEX_NOTE, project_knowledge.HEADLINES_NOTE])

@@ -266,3 +266,59 @@ async def test_최신판_조회_하나가_실패하면_나머지를_기다리지
         )
 
     assert text.startswith("UNAVAILABLE")
+
+
+async def test_새_버전에서_일부만_사라지면_사라진_출발_항목의_번호만_밝힙니다() -> None:
+    """뺀 자리를 다른 번호로 옮겨 적으면 모델은 남은 항목을 못 읽은 것으로 압니다."""
+    graph = replace(GRAPH, approval_version=5, queries=[])
+    knowledge = _Knowledge(graph, frozenset({NEAR.reference.id}))
+
+    text = await _hop(
+        graph=graph, knowledge=knowledge, items=["K1", "K2"], runtime=_runtime((START, NEAR))
+    )
+
+    assert text.splitlines()[-1] == "출발 항목 K2 은 지금 승인 버전에 없어 확인하지 못했습니다."
+
+
+async def test_새_버전에서_사라진_출발_항목은_다시_읽는_출발에서_뺍니다() -> None:
+    """사라진 항목을 그대로 넘기면 서버가 다시 읽기를 거절하거나 지난 항목을 지금 것으로 돌려줍니다."""
+    graph = replace(GRAPH, approval_version=5, queries=[])
+    knowledge = _Knowledge(graph, frozenset({NEAR.reference.id}))
+
+    await _hop(
+        graph=graph, knowledge=knowledge, items=["K1", "K2"], runtime=_runtime((START, NEAR))
+    )
+
+    assert graph.queries[1].frontier == (START.reference,)
+
+
+async def test_다시_읽는_사이에도_승인_버전이_바뀌면_더_쫓지_않고_바뀌었다고_답합니다() -> None:
+    """버전이 계속 바뀌는 동안 다시 읽기를 이어 가면 한 걸음이 끝나지 않습니다."""
+    graph = replace(GRAPH, approval_version=5, version_after_reads=1, queries=[])
+
+    text = await _hop(graph=graph)
+
+    assert ("그사이 바뀌어" in text, len(graph.queries)) == (True, 2)
+
+
+class _SplitVersions(_Knowledge):
+    """출발 항목마다 다른 승인 버전을 돌려줍니다. 최신판을 읽는 사이에 승인이 또 난 경우입니다."""
+
+    async def read_item(self, reader: KnowledgeReader, query: KnowledgeItemRead) -> KnowledgeItem:
+        found = await super().read_item(reader, query)
+        version = 6 if query.item_id == NEAR.reference.id else found.approval_version
+        return replace(found, approval_version=version)
+
+
+async def test_출발_항목의_최신판이_서로_다른_버전이면_다시_읽지_않고_바뀌었다고_답합니다() -> None:
+    """한 버전으로 맞출 수 없는 출발로 다시 읽으면 서버가 또 충돌로 답하거나 섞인 결과가 옵니다."""
+    graph = replace(GRAPH, approval_version=5, queries=[])
+
+    text = await _hop(
+        graph=graph,
+        knowledge=_SplitVersions(graph),
+        items=["K1", "K2"],
+        runtime=_runtime((START, NEAR)),
+    )
+
+    assert ("그사이 바뀌어" in text, len(graph.queries)) == (True, 1)

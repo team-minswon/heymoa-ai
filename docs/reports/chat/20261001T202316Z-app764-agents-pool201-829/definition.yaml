@@ -1,0 +1,23 @@
+bands: bands-initial.yaml
+bands_reason: null
+baseline: null
+candidate_bundle: null
+comparison_identity: null
+conditions:
+- name: default
+  overrides: {}
+  prompts: {}
+criteria: null
+dataset: chat-agent-pool-201
+design_review: null
+experimental_lane: null
+holdout: none
+kind: probe
+max_cases: null
+max_usd: '2.0'
+mode: record
+name: app764-agents-pool201-829
+needs_index: true
+phase: null
+variable: structure
+workflow: chat

@@ -15,7 +15,11 @@ from heymoa.application.services.chat_references import ChatReferences
 from heymoa.infrastructure.agent.chatbot.citation_marks import MarkStripper, strip_marks
 from heymoa.infrastructure.agent.chatbot.state import MESSAGES, PLAN, PROVIDER_MESSAGES
 from heymoa.infrastructure.agent.chatbot.stream.tool_cards import ToolCards
-from heymoa.infrastructure.agent.chatbot.visible_text import round_break, to_visible_text
+from heymoa.infrastructure.agent.chatbot.visible_text import (
+    holds_as_plan,
+    round_break,
+    to_visible_text,
+)
 from heymoa.infrastructure.rendering.plan import todo_line
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 
@@ -66,6 +70,8 @@ class GraphEvents:
         """붙잡는 동안 이 응답의 도구 호출 조각을 봤습니다."""
         self._answered = ""
         """이 턴에 흘린 답의 마지막 글자입니다. 다음 왕복의 답 앞에 줄을 넣을지 봅니다."""
+        self._streamed = ""
+        """이 턴에 답으로 흘린 글 전부입니다. 저장되는 답이 됩니다."""
         self._round_open = True
         self._settled: set[tuple[str, str, str]] = set()
         """진행 줄로 이미 알린 할 일(번호·목표·상태)입니다. 계획 갈래와 그 바깥 갱신에 같은 목록이 두 번 실립니다."""
@@ -73,7 +79,13 @@ class GraphEvents:
     def continue_answer(self, answered: str) -> None:
         """승인 앞 조각이 흘린 답을 알립니다. 재개 조각의 첫 답이 그 끝을 보고 이어집니다."""
         self._answered = answered[-1:]
+        self._streamed = answered
         self._round_open = True
+
+    @property
+    def streamed_answer(self) -> str:
+        """이 턴에 답으로 흘린 글 전부입니다(승인 앞 조각 포함). 저장되는 답은 이것과 같아야 합니다."""
+        return self._streamed
 
     def expect_result(self, tool_call_id: str) -> None:
         """시작 사건을 다른 스트림이 낸 호출입니다. 결과만 이 스트림이 냅니다."""
@@ -149,7 +161,7 @@ class GraphEvents:
         if self._planning:
             return
         self._opening += text
-        if len(self._opening) > self._hold_chars:
+        if not holds_as_plan(self._opening, self._hold_chars):
             opening, self._opening = self._opening, None
             yield from self._answer_delta(self._marks.feed(opening))
 
@@ -188,6 +200,7 @@ class GraphEvents:
             text = round_break(self._answered, text) + text
             self._round_open = False
         self._answered = text[-1]
+        self._streamed += text
         yield TextDelta(text)
 
     def _flush_narration(

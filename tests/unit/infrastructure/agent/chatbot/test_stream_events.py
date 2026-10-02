@@ -605,3 +605,44 @@ def test_모아_두는_답도_왕복_사이를_줄로_잇는다() -> None:
     found = list(events.from_updates(ROOT, {ANSWERS: {MESSAGES: [AIMessage(content="둘입니다.")]}}))
 
     assert found == [TextDelta("\n둘입니다.")]
+
+
+def test_앞머리_한도와_같은_길이의_글은_아직_붙잡는다() -> None:
+    """한도까지는 계획 문장일 수 있습니다. 한 글자 일찍 흘리면 그 계획 문장이 답에 섞입니다."""
+    found = list(_events().from_messages(ROOT, _chunk("가" * RENDERING.plan_hold_chars)))
+
+    assert found == []
+
+
+def test_앞머리를_넘긴_순간_붙잡아_둔_조각까지_표식을_걷고_흘린다() -> None:
+    """한도 직전에 표식이 반쯤 걸려 있어도 붙잡은 앞머리 전체가 한 번에 나가야 글자가 안 빠집니다."""
+    head = "가" * (RENDERING.plan_hold_chars - 2) + "[N"
+
+    assert _answer_deltas(_events(), [head, "1]입니다."]) == head[:-2] + "입니다."
+
+
+def test_핸드오프를_부르는_응답의_계획_문장도_진행_줄로_흘린다() -> None:
+    """핸드오프는 단계 줄로 안 서지만, 오케스트레이터의 계획 문장은 사용자에게 하는 말이라 버리지 않습니다."""
+    events = _events(skips=("handoff_linear",))
+    list(events.from_messages(ROOT, _chunk("Linear에 이슈를 만들겠습니다.")))
+    list(events.from_messages(ROOT, _chunk("", calls=True)))
+    message = AIMessage(
+        "Linear에 이슈를 만들겠습니다.",
+        tool_calls=[{"name": "handoff_linear", "id": "c1", "args": {}}],
+    )
+
+    found = list(events.from_updates(ROOT, {ANSWERS: {MESSAGES: [message]}}))
+
+    assert found == [ThinkingDelta("Linear에 이슈를 만들겠습니다.")]
+
+
+def test_모아_두는_답이_도구를_같이_부르면_그_글은_진행_줄로_흘린다() -> None:
+    """고쳐 쓰기를 켠 조립에서도 계획 문장이 답 본문과 저장되는 답에 섞이면 안 됩니다."""
+    message = AIMessage(
+        "출시일을 찾아보겠습니다.",
+        tool_calls=[{"name": "linear_list_teams", "id": "c1", "args": {}}],
+    )
+
+    found = list(_holding_events().from_updates(ROOT, {ANSWERS: {MESSAGES: [message]}}))
+
+    assert found[0] == ThinkingDelta("출시일을 찾아보겠습니다.")

@@ -7,7 +7,7 @@
 from collections.abc import Mapping
 from typing import Any
 
-__all__ = ["ROUND_BREAK", "round_break", "to_visible_text"]
+__all__ = ["ROUND_BREAK", "holds_as_plan", "round_break", "to_visible_text"]
 
 ROUND_BREAK = "\n"
 """왕복 사이에 끼우는 줄바꿈입니다."""
@@ -39,3 +39,12 @@ def round_break(before: str, after: str) -> str:
     if before and after and not before[-1].isspace() and not after[0].isspace():
         return ROUND_BREAK
     return ""
+
+
+def holds_as_plan(text: str, hold_chars: int) -> bool:
+    """응답 앞머리를 계획 문장으로 붙잡아 둘 수 있는 길이인가입니다.
+
+    스트림과 저장되는 답이 같은 규칙을 씁니다. 넘으면 스트림이 이미 답으로 흘렸으므로, 그 응답이
+    도구를 불러도 저장되는 답에 남겨야 화면과 새로고침 뒤가 같습니다.
+    """
+    return len(text) <= hold_chars

@@ -27,7 +27,11 @@ from heymoa.infrastructure.agent.chatbot.state import (
     TURN_CONTENT,
     AgentState,
 )
-from heymoa.infrastructure.agent.chatbot.visible_text import round_break, to_visible_text
+from heymoa.infrastructure.agent.chatbot.visible_text import (
+    holds_as_plan,
+    round_break,
+    to_visible_text,
+)
 from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.llm.prompts import (
     PerRun,
@@ -91,8 +95,14 @@ def build_model_node(
         if response.tool_calls:
             metrics.count_tool_batch()
         before = state.get(TURN_CONTENT, "")
-        # 도구를 같이 부른 응답의 글은 계획 문장입니다. 단계 줄로만 보이고 답에는 들지 않습니다.
-        answer = "" if response.tool_calls else strip_marks(to_visible_text(response.content))
+        # 도구를 같이 부른 응답의 글은 계획 문장이라 답에 들지 않습니다. 앞머리 한도를 넘겨 스트림이
+        # 이미 답으로 흘린 글은 남깁니다 — 승인으로 턴이 끊기면 재개 조각이 이 값을 이어 받습니다.
+        visible = to_visible_text(response.content)
+        planned = bool(response.tool_calls) and (
+            profile.repair.enabled
+            or holds_as_plan(visible, profile.limits.rendering.plan_hold_chars)
+        )
+        answer = "" if planned else strip_marks(visible)
         return {
             MESSAGES: [response],
             # 스트림과 같이 표식을 걷은 본문입니다. 표식 있는 전문은 `MESSAGES` 에 남습니다.

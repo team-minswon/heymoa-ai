@@ -180,6 +180,23 @@ async def test_공백만_남은_턴도_실패로_끝난다() -> None:
     assert str(cast(TurnFailed, found[-1]).cause) == NO_ANSWER
 
 
+class _SilentGraph(_FakeGraph):
+    """상태에는 답이 굳었는데 화면에는 한 글자도 흘리지 않은 턴입니다."""
+
+    def __init__(self) -> None:
+        super().__init__(content="")
+
+    async def aget_state(self, config: Any) -> _Snapshot:
+        return _Snapshot("답")
+
+
+async def test_흘린_답이_없으면_상태에_답이_있어도_실패로_끝난다() -> None:
+    """저장되는 답은 흘린 토큰을 이은 것이어야 합니다. 화면에 없던 답을 저장하면 새로고침 뒤에만 답이 보입니다."""
+    found = await _run(_SilentGraph())
+
+    assert str(cast(TurnFailed, found[-1]).cause) == NO_ANSWER
+
+
 async def test_승인으로_조각나도_출력_토큰이_한_값으로_쌓인다() -> None:
     """사용자가 기다린 한 턴이 지표 두 줄로 갈리면 중앙값이 절반으로 읽힙니다."""
     context = _context()

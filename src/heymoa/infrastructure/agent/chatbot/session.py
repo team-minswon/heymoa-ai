@@ -191,8 +191,9 @@ class GraphSession(AgentSession):
             return
         values = snapshot.values if isinstance(snapshot.values, Mapping) else {}
         self._record_citations(values.get(MESSAGES, []))
+        # 계약은 저장되는 답이 흘린 토큰을 이은 것과 같기를 요구합니다. 실제로 흘린 글로 냅니다.
         # 공백만 남은 답은 빈 답과 같게 다룹니다.
-        content = str(values.get(TURN_CONTENT, "")).strip()
+        content = self._events.streamed_answer.strip()
         if not content:
             raise DomainError(NO_ANSWER)
         yield TurnFinished(
