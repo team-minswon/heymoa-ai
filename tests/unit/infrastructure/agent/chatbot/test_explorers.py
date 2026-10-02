@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from typing import Any
 
+import httpx
 import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
@@ -26,6 +27,7 @@ from heymoa.application.interfaces.transcript_search import RetrievedHit
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.application.services.turn_context import TurnScopedContexts
 from heymoa.domain.exceptions import SearchUnavailableError
+from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
 from heymoa.infrastructure.agent.chatbot.branches.explore import NO_REPORT, to_brief
 from heymoa.infrastructure.agent.chatbot.explorers.tools import NOT_BOUND, STILL_UNAVAILABLE
@@ -37,7 +39,7 @@ from tests.doubles.chat_models import RoleRegistry, ScriptedModel
 from tests.doubles.ports import Sources
 from tests.factories.chat import turn
 from tests.factories.notes import DEFAULT_SUMMARY, brief, workspace
-from tests.factories.policies import tool_deps
+from tests.factories.policies import tool_deps, transport
 
 NOTE = "0NOTEA0000001"
 SAID = "제출은 11월 17일로 다시 잡겠습니다."
@@ -108,7 +110,7 @@ def _orchestrator(*first_calls: dict[str, Any]) -> ScriptedModel:
 
 
 def _runner(
-    models: dict[str, ScriptedModel], policies: Any = POLICIES, search: Any = None
+    models: dict[str, ScriptedModel], policies: Any = POLICIES, search: Any = None, **deps: Any
 ) -> LangGraphAgentRunner:
     note = NoteSnapshot(
         NOTE, "출시 회의", MeetingStatus.ENDED, (SpokenLine(SAID, 60_000, "서연"),), DEFAULT_SUMMARY
@@ -119,7 +121,7 @@ def _runner(
         RoleRegistry(models),
         StaticPrompts(policies.prompt_fallbacks),
         default_catalog(policies.chat.limits.rendering),
-        tool_deps(search=search or _Search()),
+        tool_deps(search=search or _Search(), **deps),
         TurnScopedContexts(sources),
         InMemorySaver(),
     )
@@ -578,6 +580,56 @@ async def test_저장되는_답은_흘린_토큰을_이은_것과_같다() -> No
     )
     events = await _turn(
         _runner({"chat/note": orchestrator, "explorers/meetings": _explorer(_report())})
+    )
+
+    streamed = "".join(event.delta for event in events if isinstance(event, TextDelta))
+    finished = next(event for event in events if isinstance(event, TurnFinished))
+    assert finished.content == streamed.strip()
+
+
+def _created(request: httpx.Request) -> httpx.Response:
+    """Linear 대역입니다. 이슈를 만들면 키를 돌려줍니다."""
+    created = {"issueCreate": {"issue": {"identifier": "APP-1", "url": "http://x/1"}}}
+    return httpx.Response(200, json={"data": created})
+
+
+async def _approved_turn(orchestrator: ScriptedModel) -> list[TurnEvent]:
+    """쓰기 승인 카드에서 멈춘 턴을 승인해 재개합니다. 두 조각이 사용자가 본 한 스트림입니다."""
+    provider = ScriptedModel(
+        replies=[
+            AIMessage(
+                "",
+                tool_calls=[
+                    _call("linear_create_issue", {"team_id": "T1", "title": "제출일"}, "p1")
+                ],
+            ),
+            AIMessage("APP-1 을 만들었습니다."),
+        ]
+    )
+    runner = _runner(
+        {"chat/note": orchestrator, "providers/linear": provider},
+        external=transport(httpx.MockTransport(_created)),
+        external_writes=True,
+    )
+    chat_turn = turn(message=QUESTION, note_ids=(NOTE,))
+    credentials = ToolCredentials({"linear": "linear-token"})
+    async with runner.session(chat_turn, credentials) as session:
+        events = [event async for event in session.stream()]
+    async with runner.session(chat_turn, credentials) as session:
+        return events + [event async for event in session.stream(resume=ApprovalDecision.APPROVED)]
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="재개가 앞 조각의 답을 TURN_CONTENT 로 이어 받아, 앞머리를 넘겨 흘린 계획 문장이 저장본에서 빠집니다",
+)
+async def test_승인으로_조각난_턴도_저장되는_답은_두_조각의_토큰을_이은_것과_같다() -> None:
+    """앞머리 한도를 넘긴 계획 문장은 승인 앞 조각에서 이미 답으로 흘렀습니다. 재개 뒤 저장본도 그 글을 이어야 합니다."""
+    handoff = _call("handoff_linear", {"intent": "issues", "task": "이슈를 만들어 주세요"}, "o1")
+    events = await _approved_turn(
+        ScriptedModel(
+            replies=[AIMessage(LONG_PLAN, tool_calls=[handoff]), AIMessage("이슈를 만들었습니다.")]
+        )
     )
 
     streamed = "".join(event.delta for event in events if isinstance(event, TextDelta))
