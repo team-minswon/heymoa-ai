@@ -1,0 +1,95 @@
+<title>채팅 dev 반영 전 보강</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* 한 단 문서. 표와 그림이 본문이고 장식은 상태 칩 하나 */
+:root{
+  --bg:#f6f7f5; --surface:#ffffff; --fg:#1d2321; --muted:#5b6662; --line:#d8ddda;
+  --accent:#1f6f5c; --good:#2f7d46; --warn:#a1661a; --bad:#a63b3b;
+  --body:"IBM Plex Sans KR",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#141917; --surface:#1b211f; --fg:#e4e9e6; --muted:#9aa6a1; --line:#2e3633;
+  --accent:#5cc2a6; --good:#6cc487; --warn:#d9a04e; --bad:#e07b7b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141917; --surface:#1b211f; --fg:#e4e9e6; --muted:#9aa6a1; --line:#2e3633;
+  --accent:#5cc2a6; --good:#6cc487; --warn:#d9a04e; --bad:#e07b7b; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.65 var(--body);padding-inline:16px;padding-block:32px 64px}
+main{max-width:860px;margin:0 auto;display:grid;gap:36px}
+h1{font-size:1.9rem;line-height:1.25;margin:0;text-wrap:balance}
+h2{font-size:1.2rem;margin:0 0 10px;text-wrap:balance}
+p{margin:0 0 10px;max-width:68ch}
+.lede{color:var(--muted)}
+.meta{font:12px var(--mono);color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.wrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:6px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:12.5px;letter-spacing:.02em}
+tr:last-child td{border-bottom:0}
+td.n{text-align:right;font-family:var(--mono)}
+.chip{display:inline-block;font:12px var(--mono);padding:1px 7px;border-radius:999px;border:1px solid currentColor}
+.ok{color:var(--good)}.no{color:var(--bad)}.mid{color:var(--warn)}
+code{font-family:var(--mono);font-size:.92em}
+pre.mermaid{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:12px;overflow-x:auto}
+ul{margin:0;padding-left:20px}
+</style>
+<main>
+<header>
+  <div class="meta">APP-836 · heymoa-ai · 2026-10-02</div>
+  <h1>채팅을 dev 로 올리기 전 보강</h1>
+  <p class="lede">APP-605 를 dev 로 올리기 전에 server·web 과의 계약을 다시 대조했습니다. 어긋난 곳은 하나였습니다. 저장되는 답(<code>message_end.content</code>)이 화면에 흘린 토큰과 다를 수 있었습니다. 이 PR 은 그 한 곳을 고치고, 빠져 있던 실패 경로 시험과 보고서·plan 정리를 더합니다.</p>
+</header>
+
+<section>
+  <h2>무엇이 어긋났나</h2>
+  <p>계약은 「<code>message_end.content</code> 는 흘린 <code>text_delta</code> 를 이은 것과 같다」입니다. 그런데 저장본은 그래프의 마지막 AI 글로 만들고 있었습니다. 도구 앞 계획 문장이 80자를 넘겨 이미 흘러간 턴에서는 화면에 보인 문장이 저장본에서 빠졌습니다.</p>
+<pre class="mermaid">
+sequenceDiagram
+    participant G as 그래프
+    participant S as 스트림 이벤트
+    participant W as 화면 (web)
+    participant D as 저장 (server)
+    G->>S: 계획 문장 (80자 넘음)
+    S->>W: text_delta 로 흘림
+    G->>S: 도구 호출 → 탐색 → 최종 답
+    S->>W: text_delta (최종 답)
+    rect rgba(166,59,59,.12)
+    Note over S,D: 전: 마지막 AI 글만 저장 → 계획 문장이 빠짐
+    end
+    rect rgba(47,125,70,.12)
+    Note over S,D: 후: 흘린 토큰을 이어 둔 것을 그대로 저장
+    end
+    S->>D: message_end.content
+</pre>
+  <p>승인으로 턴이 끊겼다 이어질 때도 같습니다. 이어지는 조각은 앞 조각에서 흘린 글을 씨앗으로 받아 그 뒤에 잇습니다.</p>
+</section>
+
+<section>
+  <h2>바뀐 것</h2>
+  <div class="wrap"><table>
+    <tr><th>자리</th><th>무엇</th></tr>
+    <tr><td><code>stream/events.py</code></td><td>흘린 답 글자를 모두 모아 <code>streamed_answer</code> 로 냅니다. 승인 뒤 재개는 앞에서 흘린 글로 시작합니다</td></tr>
+    <tr><td><code>session.py</code></td><td>턴을 마칠 때 저장본을 흘린 글에서 만듭니다</td></tr>
+    <tr><td><code>orchestrator/model.py</code></td><td>도구 호출 앞 글이 앞머리 한도 안이면 계획으로 보고 답에서 뺍니다. 넘으면 이미 흘린 답으로 남깁니다</td></tr>
+    <tr><td>시험</td><td>계획 문장 앞머리 경계, 승인 버전 충돌 뒤 다시 읽기, 지시문 예시가 실제 바인딩 스키마와 맞는지(105건), 승인으로 끊긴 턴의 저장본</td></tr>
+    <tr><td>문서</td><td>APP-764 plan 의 「구현에서 바뀐 것」, 채팅 구조 비교 보고서 둘</td></tr>
+  </table></div>
+</section>
+
+<section>
+  <h2>판정</h2>
+  <div class="wrap"><table>
+    <tr><th>검사</th><th>결과</th></tr>
+    <tr><td>검사 넷 (ruff · format · mypy · import-linter)</td><td><span class="chip ok">통과</span></td></tr>
+    <tr><td>전체 pytest</td><td class="n">4199 passed · 3 xfailed</td></tr>
+    <tr><td>벤치마크 단위</td><td class="n">3213 passed</td></tr>
+    <tr><td>짝 검사 (heymoa-server 컨테이너와 함께)</td><td class="n">35 passed</td></tr>
+    <tr><td>Codex 독립 리뷰</td><td>1회차 P1 하나·P2 하나 → 고침. 2회차는 <code>review.md</code></td></tr>
+  </table></div>
+</section>
+
+<section>
+  <h2>남은 한계</h2>
+  <p>도구 호출 조각이 글보다 먼저 오고, 그 글이 80자를 넘고, 같은 턴에 승인까지 끼는 세 조건이 겹칠 때만 저장본과 흘린 글이 다를 수 있습니다. 지금 쓰는 Responses API 는 글을 먼저 내므로 실제로는 드뭅니다. <a href="https://linear.app/minswon/issue/APP-837">APP-837</a> 에 남겼습니다.</p>
+</section>
+</main>
