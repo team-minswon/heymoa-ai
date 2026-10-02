@@ -1038,3 +1038,40 @@ async def test_되돌리기가_시간을_넘기면_되돌리지_못한_것으로
         await _settle()
 
     assert metrics.sums("heymoa.queue.message") == {_outcome("return_failed", "shutdown"): 1}
+
+
+async def test_클라이언트를_못_열어도_쉰_뒤_다시_열어_받습니다() -> None:
+    client = FakeSqs()
+    clock = Clock()
+    opens = 0
+
+    @asynccontextmanager
+    async def flaky() -> AsyncGenerator[FakeSqs]:
+        nonlocal opens
+        opens += 1
+        if opens == 1:
+            raise OSError("sqs down")
+        async with client.open() as opened:
+            yield opened
+
+    consumer = AnalysisQueueConsumer(
+        flaky,
+        client.queue,
+        Handler(),
+        workers=1,
+        event_type=EVENT,
+        label=LABEL,
+        observer=QueueConsumerObserver(),
+        sleep=clock.sleep,
+        monotonic=clock.monotonic,
+    )
+    run = Run(consumer)
+    try:
+        await _settle()
+        clock.advance(5.0)
+        await _settle()
+        assert len(client.receives) == 1
+    finally:
+        run.task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await run.task

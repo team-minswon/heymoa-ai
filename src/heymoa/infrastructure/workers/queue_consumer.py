@@ -408,21 +408,34 @@ class AnalysisQueueConsumer(SqsConsumer):
         self._group: TaskGroup | None = None
         self._deadline: TaskGroup | None = None
         self._queue_url_cache: str | None = None
+        self._failing_workers: set[int] = set()
         # ponytail: 프로세스 안에서만 한 번입니다. 태스크가 둘이면 둘 다 한 번씩 낼 수 있습니다.
         self._redelivery_alerted: set[str] = set()
 
     async def run(self) -> None:
-        """`stop()` 뒤에는 도는 분석이 끝나야 돌아옵니다. 상한을 넘기면 취소해 곧바로 되돌립니다."""
+        """`stop()` 뒤에는 도는 분석이 끝나야 돌아옵니다. 상한을 넘기면 취소해 곧바로 되돌립니다.
+
+        클라이언트를 못 열어도(일시 장애) 돌아가지 않고 쉬었다 다시 엽니다.
+        """
+        async with anyio.create_task_group() as deadline:
+            self._deadline = deadline
+            while not self._stopped:
+                try:
+                    await self._serve()
+                except Exception as error:  # noqa: BLE001
+                    self._report_failure(error)
+                    await self._sleep(self._retry_seconds)
+            deadline.cancel_scope.cancel()
+        self._deadline = None
+
+    async def _serve(self) -> None:
         async with self._open_client() as client:
             self._client = client
-            async with anyio.create_task_group() as deadline:
-                self._deadline = deadline
-                async with anyio.create_task_group() as group:
-                    self._group = group
-                    for _ in range(self._workers):
-                        group.start_soon(self._work)
-                deadline.cancel_scope.cancel()
-        self._deadline = None
+            self._queue_url_cache = None
+            async with anyio.create_task_group() as group:
+                self._group = group
+                for worker in range(self._workers):
+                    group.start_soon(self._work, worker)
 
     def stop(self) -> None:
         """여러 번 불러도 됩니다. lifespan 과 컨테이너가 차례로 부릅니다."""
@@ -438,16 +451,22 @@ class AnalysisQueueConsumer(SqsConsumer):
             logger.warning("종료 상한 안에 못 끝낸 %s을 취소하고 되돌립니다", self._label)
             self._group.cancel_scope.cancel()
 
-    async def _work(self) -> None:
-        """일꾼 하나입니다. 기동에서 큐를 못 찾아도 앱은 뜨고 여기서 다시 찾습니다."""
+    async def _work(self, worker: int) -> None:
+        """일꾼 하나입니다. 기동에서 큐를 못 찾아도 앱은 뜨고 여기서 다시 찾습니다.
+
+        실패는 일꾼마다 따로 셉니다. 한 일꾼이 계속 실패하는데 다른 일꾼의 성공이 알림 시계를 지우지 않게 합니다.
+        """
         while not self._stopped:
             try:
                 await self._take_one(await self._queue_url())
             except Exception as error:  # noqa: BLE001
+                self._failing_workers.add(worker)
                 self._report_failure(error)
                 await self._sleep(self._retry_seconds)
             else:
-                self._report_recovery()
+                self._failing_workers.discard(worker)
+                if not self._failing_workers:
+                    self._report_recovery()
 
     async def _queue_url(self) -> str:
         if self._queue_url_cache is None:
