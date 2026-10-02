@@ -25,7 +25,9 @@ from heymoa.infrastructure.agent.analysis.outputs.project_relation import (
 )
 from heymoa.infrastructure.agent.analysis.outputs.project_summary import SummaryOutput
 from heymoa.infrastructure.agent.analysis.relation_links import link_output
+from heymoa.infrastructure.agent.chatbot.explorers.report import Report
 from heymoa.infrastructure.agent.live.model_io.output import RawOutput
+from heymoa.infrastructure.tools.plan import Plan
 from tests.unit.application.meeting_analysis.conftest import meeting
 
 __all__ = ["meeting"]
@@ -48,6 +50,8 @@ def _ref_siblings(node: Any, path: str = "") -> list[str]:
         EvaluationOutput,
         SummaryOutput,
         RawOutput,
+        Report,
+        Plan,
         segmentation_output(3),
         reading_output(3),
         synthesis_output(3, 2),

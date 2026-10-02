@@ -1,0 +1,23 @@
+bands: bands-initial.yaml
+bands_reason: null
+baseline: null
+candidate_bundle: null
+comparison_identity: null
+conditions:
+- name: default
+  overrides: {}
+  prompts: {}
+criteria: null
+dataset: synthetic-holdout-cases-40
+design_review: null
+experimental_lane: null
+holdout: none
+kind: probe
+max_cases: null
+max_usd: '1.5'
+mode: record
+name: app764-agents-holdout-s2
+needs_index: true
+phase: null
+variable: structure
+workflow: chat

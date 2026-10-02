@@ -12,6 +12,7 @@ import pytest
 from langchain_core.messages import AIMessage, AIMessageChunk
 
 from heymoa.application.dto.credentials import ToolCredentials
+from heymoa.application.dto.notes import NoteProposals, SpokenLine
 from heymoa.application.dto.turn_events import TextDelta, TurnFailed
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.domain.entities.chat import ChatTurn
@@ -23,6 +24,7 @@ from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools import default_catalog
+from tests.factories.chat import turn_reads
 from tests.factories.policies import RENDERING
 
 ANSWERS = "orchestrator"
@@ -35,6 +37,12 @@ class _NoSources(ContextSource):
         raise AssertionError("이 테스트는 컨텍스트를 안 씁니다")
 
     async def workspace_notes(self, workspace_id: str) -> Any:
+        raise AssertionError("이 테스트는 컨텍스트를 안 씁니다")
+
+    async def read_proposals(self, note_id: str) -> NoteProposals:
+        raise AssertionError("이 테스트는 컨텍스트를 안 씁니다")
+
+    async def read_lines(self, note_id: str, *, first: int, last: int) -> tuple[SpokenLine, ...]:
         raise AssertionError("이 테스트는 컨텍스트를 안 씁니다")
 
 
@@ -82,6 +90,7 @@ class _FakeGraph:
                     "messages",
                     (AIMessageChunk(content=content), {"langgraph_node": ANSWERS}),
                 )
+                yield ((), "updates", {ANSWERS: {MESSAGES: [AIMessage(content)]}})
             for index, (name, args) in enumerate(calls):
                 asked = AIMessage("", tool_calls=[{"name": name, "args": args, "id": f"c{index}"}])
                 yield ((), "updates", {ANSWERS: {MESSAGES: [asked]}})
@@ -107,6 +116,7 @@ def _context() -> AgentContext:
         credentials=ToolCredentials({}),
         sources=_NoSources(),
         metrics=TurnMetrics(feature=CHAT, run_key=turn.chat_id),
+        reads=turn_reads(),
     )
 
 
@@ -117,6 +127,7 @@ def _session(graph: _FakeGraph, context: AgentContext) -> GraphSession:
         RENDERING.narration_chars,
         context.references,
         answers=frozenset({ANSWERS}),
+        hold_chars=RENDERING.plan_hold_chars,
     )
     return GraphSession(cast(Any, graph), context, events, max_steps=10, callbacks=[])
 
@@ -165,6 +176,23 @@ async def test_공백만_남은_턴도_실패로_끝난다() -> None:
     서술을 줄이면 provider가 문장 대신 빈 줄만 내는 경우가 늘어납니다.
     """
     found = await _run(_FakeGraph(content="\n  "))
+
+    assert str(cast(TurnFailed, found[-1]).cause) == NO_ANSWER
+
+
+class _SilentGraph(_FakeGraph):
+    """상태에는 답이 굳었는데 화면에는 한 글자도 흘리지 않은 턴입니다."""
+
+    def __init__(self) -> None:
+        super().__init__(content="")
+
+    async def aget_state(self, config: Any) -> _Snapshot:
+        return _Snapshot("답")
+
+
+async def test_흘린_답이_없으면_상태에_답이_있어도_실패로_끝난다() -> None:
+    """저장되는 답은 흘린 토큰을 이은 것이어야 합니다. 화면에 없던 답을 저장하면 새로고침 뒤에만 답이 보입니다."""
+    found = await _run(_SilentGraph())
 
     assert str(cast(TurnFailed, found[-1]).cause) == NO_ANSWER
 

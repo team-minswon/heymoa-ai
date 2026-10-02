@@ -45,3 +45,26 @@ models:
     cached_input_per_million: '0.13'
     output_per_million: '10.00'
     cache_write_per_million: '0'
+  # 판정자 후보(2026-10-01, APP-764). 모든 endpoint 중 가장 비싼 값입니다. 추론 토큰은 출력 단가와 같습니다.
+  google/gemini-3.8-flash:
+    input_per_million: '1.35'
+    cached_input_per_million: '0.135'
+    output_per_million: '6.75'
+    cache_write_per_million: '0.075'
+  # 앵커 주석 두 계열(2026-10-01, APP-764). 모든 endpoint 중 가장 비싼 값입니다.
+  anthropic/claude-sonnet-5.5:
+    input_per_million: '2.20'
+    cached_input_per_million: '0.22'
+    output_per_million: '11.00'
+    cache_write_per_million: '2.75'
+  openai/gpt-6-sol:
+    input_per_million: '4.00'
+    cached_input_per_million: '0.40'
+    output_per_million: '20.00'
+    cache_write_per_million: '5.00'
+  # 실물 색인의 전사·질의 임베딩(2026-10-01, APP-764). endpoint 둘(`openai`·`azure`)이 같은 값이고 출력이 없습니다.
+  openai/text-embedding-3-small:
+    input_per_million: '0.02'
+    cached_input_per_million: '0.02'
+    output_per_million: '0'
+    cache_write_per_million: '0'

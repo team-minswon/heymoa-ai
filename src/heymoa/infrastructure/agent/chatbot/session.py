@@ -23,15 +23,19 @@ from heymoa.application.dto.turn_events import (
     TurnStarted,
 )
 from heymoa.application.interfaces.agent import AgentSession
+from heymoa.application.services.chat_citations import check_citations
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import DomainError
 from heymoa.domain.value_objects.approval import ApprovalDecision, ApprovalRequest
+from heymoa.infrastructure.agent.chatbot.citation_marks import cited_answer, claims_of
 from heymoa.infrastructure.agent.chatbot.orchestrator import AgentGraph
 from heymoa.infrastructure.agent.chatbot.providers.nodes.approval import ASKED_AT
 from heymoa.infrastructure.agent.chatbot.state import (
     MESSAGE_ID,
     MESSAGES,
+    PLAN,
     READ_NOTES,
+    REPLANS,
     TURN_CONTENT,
     AgentState,
 )
@@ -80,8 +84,13 @@ class GraphSession(AgentSession):
                 yield self._record_event(event)
             async for event in self._conclude_turn(config):
                 yield self._record_event(event)
-        except DomainError as exc:
-            turn = self._context.turn
+        except Exception as exc:
+            yield self._record_event(self._report_failure(exc))
+
+    def _report_failure(self, exc: Exception) -> TurnFailed:
+        """턴을 끊은 예외를 남기고 사용자에게 보일 실패로 옮깁니다. 턴의 예외 경계는 여기 하나입니다."""
+        turn = self._context.turn
+        if isinstance(exc, DomainError):
             logger.warning(
                 "Agent 턴을 거절로 끝냈습니다: chat_id=%s turn_id=%s error_type=%s %s",
                 turn.chat_id,
@@ -89,20 +98,20 @@ class GraphSession(AgentSession):
                 type(exc).__name__,
                 failure_where(exc),
             )
-            yield self._record_event(TurnFailed(exc))
-        except GraphRecursionError:
-            logger.warning("Agent 턴이 한도를 넘었습니다: chat_id=%s", self._context.turn.chat_id)
-            yield self._record_event(TurnFailed(DomainError(TOO_LONG)))
-        except Exception as exc:
-            turn = self._context.turn
-            logger.error(
-                "Agent 턴이 실패했습니다: chat_id=%s turn_id=%s error_type=%s %s",
-                turn.chat_id,
-                turn.turn_id,
-                type(exc).__name__,
-                failure_where(exc),
+            return TurnFailed(exc)
+        if isinstance(exc, GraphRecursionError):
+            logger.warning(
+                "Agent 턴이 한도를 넘었습니다: chat_id=%s turn_id=%s", turn.chat_id, turn.turn_id
             )
-            yield self._record_event(TurnFailed(DomainError(TEMPORARY)))
+            return TurnFailed(DomainError(TOO_LONG))
+        logger.error(
+            "Agent 턴이 실패했습니다: chat_id=%s turn_id=%s error_type=%s %s",
+            turn.chat_id,
+            turn.turn_id,
+            type(exc).__name__,
+            failure_where(exc),
+        )
+        return TurnFailed(DomainError(TEMPORARY))
 
     def _record_event(self, event: TurnEvent) -> TurnEvent:
         """흘리는 것을 그대로 돌려주면서 세기만 합니다.
@@ -122,6 +131,8 @@ class GraphSession(AgentSession):
             shown = event.delta if isinstance(event, TextDelta) else event.text
             if shown.strip():
                 metrics.mark_output()
+            if shown.strip() and isinstance(event, TextDelta):
+                metrics.mark_answer()
         elif isinstance(event, ToolStarted):
             metrics.count_tool(event.tool, event.args)
         elif isinstance(event, ApprovalRequested):
@@ -146,6 +157,8 @@ class GraphSession(AgentSession):
         asked_here = metrics.approval_since is not None
         metrics.approval_resolved()
         snapshot = await self._graph.aget_state(config)
+        values = snapshot.values if isinstance(snapshot.values, Mapping) else {}
+        self._events.continue_answer(str(values.get(TURN_CONTENT, "")))
         if not snapshot.interrupts:
             return
         value = snapshot.interrupts[0].value
@@ -177,8 +190,10 @@ class GraphSession(AgentSession):
             yield ApprovalRequested(to_approval_request(snapshot.interrupts[0].value))
             return
         values = snapshot.values if isinstance(snapshot.values, Mapping) else {}
+        self._record_citations(values.get(MESSAGES, []))
+        # 계약은 저장되는 답이 흘린 토큰을 이은 것과 같기를 요구합니다. 실제로 흘린 글로 냅니다.
         # 공백만 남은 답은 빈 답과 같게 다룹니다.
-        content = str(values.get(TURN_CONTENT, "")).strip()
+        content = self._events.streamed_answer.strip()
         if not content:
             raise DomainError(NO_ANSWER)
         yield TurnFinished(
@@ -186,6 +201,11 @@ class GraphSession(AgentSession):
             content,
             _note_refs(values.get(READ_NOTES, {})),
         )
+
+    def _record_citations(self, messages: list[Any]) -> None:
+        """이번 턴 답의 표식 있는 전문으로 인용 그림자 관문을 돌려 셉니다. 막지 않습니다."""
+        check = check_citations(claims_of(cited_answer(messages)), self._context.references)
+        self._context.metrics.record_citations(check.claims, check.uncited, check.unknown)
 
     def _build_payload(self, resume: ApprovalDecision | None) -> AgentState | Command[Any]:
         if resume is not None:
@@ -195,6 +215,8 @@ class GraphSession(AgentSession):
             MESSAGE_ID: self._message_id,
             TURN_CONTENT: "",
             READ_NOTES: {},
+            PLAN: [],
+            REPLANS: 0,
         }
         return payload
 

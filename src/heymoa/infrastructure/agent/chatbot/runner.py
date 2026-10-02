@@ -1,5 +1,6 @@
 """`AgentRunner` 구현. 그래프를 profile마다 한 번 컴파일해 두고 턴마다 세션을 엽니다."""
 
+import asyncio
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
@@ -9,9 +10,10 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from heymoa.application.dto.credentials import ToolCredentials
 from heymoa.application.interfaces.agent import AgentRunner, AgentSession
 from heymoa.application.interfaces.context import TurnContext
+from heymoa.application.interfaces.project_knowledge_index import ProjectKnowledgeIndex
+from heymoa.application.interfaces.proposal_search import ProposalSearch
 from heymoa.application.interfaces.transcript_search import TranscriptSearch
 from heymoa.application.policies.chat import ChatPolicy, ResolvedProfile
-from heymoa.application.services.chat_references import ChatReferences
 from heymoa.application.services.knowledge_graph import GraphRetriever
 from heymoa.application.services.turn_context import TurnScopedContexts
 from heymoa.domain.entities.chat import ChatTurn
@@ -21,6 +23,7 @@ from heymoa.infrastructure.agent.chatbot.builder import (
     NARRATION_NODES,
     build_agent_graph,
 )
+from heymoa.infrastructure.agent.chatbot.explorers import REPORT_TOOL
 from heymoa.infrastructure.agent.chatbot.orchestrator import AgentGraph
 from heymoa.infrastructure.agent.chatbot.session import GraphSession, to_approval_request
 from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents
@@ -94,14 +97,19 @@ class LangGraphAgentRunner(AgentRunner):
         # server 없이 부르는 eval 경로는 turn_id가 비어서 대화로 떨어집니다.
         key = turn.turn_id or turn.chat_id
         with measure(CHAT, key, callbacks, session=turn.chat_id) as metrics:
-            async with self._contexts.session() as sources:
+            reads = asyncio.Semaphore(profile.limits.max_concurrent_reads)
+            async with self._contexts.session(reads) as sources:
                 context = AgentContext(
-                    turn=turn, credentials=credentials, sources=sources, metrics=metrics
+                    turn=turn,
+                    credentials=credentials,
+                    sources=sources,
+                    metrics=metrics,
+                    reads=reads,
                 )
                 yield GraphSession(
                     graph,
                     context,
-                    self._build_events(context.references),
+                    self._build_events(profile, context),
                     profile.limits.orchestrator_steps,
                     callbacks,
                 )
@@ -131,15 +139,26 @@ class LangGraphAgentRunner(AgentRunner):
             )
         return self._graphs[profile.key]
 
-    def _build_events(self, references: ChatReferences) -> GraphEvents:
+    def _build_events(self, profile: ResolvedProfile, context: AgentContext) -> GraphEvents:
+        """고쳐 쓰기를 켜면 답을 노드가 끝낼 때 흘립니다. 토큰은 덧붙이기만 되는 계약이라 흘린 답은 못 바꿉니다."""
+        held = profile.repair.enabled
+        rendering = self._policy.limits.rendering
         return GraphEvents(
             self._catalog,
-            is_handoff,
-            self._policy.limits.rendering.narration_chars,
-            references,
-            answers=ANSWER_NODES,
+            _is_hidden_call,
+            rendering.narration_chars,
+            context.references,
+            answers=frozenset() if held else ANSWER_NODES,
+            hold_chars=rendering.plan_hold_chars,
             narrates=NARRATION_NODES,
+            holds=ANSWER_NODES if held else frozenset(),
+            report_leak=context.metrics.count_narration_leak,
         )
+
+
+def _is_hidden_call(name: str) -> bool:
+    """단계 줄로 내지 않는 호출입니다. 핸드오프는 그 안의 호출이, 보고는 위임 카드의 결과가 대신 말합니다."""
+    return is_handoff(name) or name == REPORT_TOOL
 
 
 def build_chat_runner(
@@ -150,10 +169,12 @@ def build_chat_runner(
     server: httpx.AsyncClient,
     token: str,
     search: TranscriptSearch,
+    proposals: ProposalSearch | None,
     provider: httpx.AsyncBaseTransport | None,
     external_writes: bool,
     checkpointer: BaseCheckpointSaver[str],
     tracing: Callbacks,
+    knowledge_index: ProjectKnowledgeIndex | None = None,
 ) -> LangGraphAgentRunner:
     """채팅 runner 를 엮습니다. 운영 조립과 벤치마크가 같은 배선을 쓰도록 이 함수 하나로 만듭니다.
 
@@ -164,8 +185,10 @@ def build_chat_runner(
         server: heymoa-server 로 나가는 클라이언트입니다. 벤치마크는 대역 transport 를 문 것을 넘깁니다.
         token: 서버 내부 호출 토큰입니다.
         search: 전사 검색입니다. 벤치마크는 케이스가 준 hit 를 돌려주는 대역을 넘깁니다.
+        proposals: 명제 검색입니다. 비우면 `proposals_search` 가 쓸 수 없다고 답합니다.
         provider: Linear·GitHub 호출의 transport 입니다. 비우면 실제 provider 로 나갑니다.
         external_writes: 쓰기 도구가 provider 에 실제로 써도 되는지입니다.
+        knowledge_index: 승인 항목 색인입니다. 비우면 승인 지식 한 걸음이 이웃을 관계 순서로 싣습니다.
     """
     return LangGraphAgentRunner(
         policies.chat,
@@ -186,6 +209,8 @@ def build_chat_runner(
                 TraversalObserver(),
             ),
             external_writes=external_writes,
+            proposals=proposals,
+            knowledge_index=knowledge_index,
         ),
         TurnScopedContexts(HttpContextSource(server, token, policies.server_reads)),
         checkpointer,

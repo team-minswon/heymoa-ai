@@ -6,9 +6,12 @@
 
 import httpx
 from langchain_core.language_models import BaseChatModel
+from langchain_openai import OpenAIEmbeddings
 
+from heymoa.application.policies.gateway import EmbeddingSpec
 from heymoa.application.policies.nodes import NodeSpec
 from heymoa.infrastructure.llm import models
+from heymoa.infrastructure.llm.embeddings import build_embeddings
 from heymoa.infrastructure.llm.registry import ModelRegistry
 
 __all__ = ["CassetteRegistry"]
@@ -54,3 +57,13 @@ class CassetteRegistry(ModelRegistry):
                 http_async_client=self._client,
             )
         return self._models[key]
+
+    def embeddings(self, spec: EmbeddingSpec) -> OpenAIEmbeddings:
+        """임베딩 클라이언트도 카세트 transport 로 나가게 합니다. 운영과 같은 함수로 만듭니다."""
+        return build_embeddings(
+            spec,
+            self._api_key,
+            self._base_url,
+            spec.providers or self._providers,
+            http_async_client=self._client,
+        )

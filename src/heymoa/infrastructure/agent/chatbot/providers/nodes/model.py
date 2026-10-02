@@ -1,7 +1,6 @@
 from typing import Any
 
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage
 from langgraph.runtime import Runtime
 
 from heymoa.application.policies.chat import ProviderSpec
@@ -49,8 +48,6 @@ def build_model_node(
             response = await call_linked(
                 bound, prompt, *assemble(prompt.text, {}), state.get(PROVIDER_MESSAGES, [])
             )
-        if not isinstance(response, AIMessage):
-            raise TypeError("채팅 모델이 AIMessage를 반환하지 않았습니다")
         metrics.record_usage(response.usage_metadata, response.id)
         # provider의 왕복도 사용자가 기다린 왕복입니다. 오케스트레이터와 같이 셉니다.
         if response.tool_calls:

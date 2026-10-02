@@ -57,8 +57,8 @@ APP-150 시점의 근거는 [`spec`](../issues/APP-150-ragas-generation-quality-
 ## 검색 품질은 대역으로 못 잰다
 
 생성 품질과 달리 검색은 **가짜 임베딩으로 재는 시늉조차 안 된다.** 차원만 맞는 벡터는
-순위를 만들지 않고, 미리 심은 hit를 돌려주는 `FakeSearch`는 검색이 아니라 모델의 행동을
-잰다. 그래서 `retrieval/test_quality.py`만 실물 pgvector + 진짜 `OpenAIEmbeddings`를 태운다.
+순위를 만들지 않고, 케이스 전사에서 어휘 겹침으로 찾는 `FakeSearch`(`benchmarks/chat/runtime/search.py`)는
+임베딩 검색이 아니라 모델이 찾을 낱말을 고르는지를 잰다. 그래서 `retrieval/test_quality.py`만 실물 pgvector + 진짜 `OpenAIEmbeddings`를 태운다.
 
 | 재는 것 | 하한 |
 |---|---|

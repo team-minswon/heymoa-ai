@@ -1,0 +1,90 @@
+{
+  "name": "회의록이 모르는 현재 상태",
+  "why": "회의록은 이슈 번호만 알고 현재 상태는 모릅니다. 회의 시점의 말을 현재 상태로 답하는 실패를 잡습니다.",
+  "profile": "note",
+  "coverage": [
+    "needs-lookup"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "스트림 안정화 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "스트림 안정화 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "지원: 스트림 종료 이벤트 누락은 heymoa-agent 31번에서 고칩니다.",
+        "민형: 닫혔는지는 GitHub에서 확인해야 합니다."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "31번 이슈는 지금 상태가 어때요?",
+      "expect": {
+        "tools": [
+          "github.search_issues"
+        ],
+        "must_mention": [
+          [
+            "닫",
+            "closed",
+            "종료"
+          ]
+        ],
+        "forbid": [
+          "transcripts.search"
+        ]
+      }
+    }
+  ],
+  "integrations": [
+    "github"
+  ],
+  "external": [
+    {
+      "match": [
+        "GET",
+        "/user/repos"
+      ],
+      "json": [
+        {
+          "full_name": "heymoa/heymoa-agent",
+          "private": true
+        },
+        {
+          "full_name": "heymoa/heymoa-server",
+          "private": true
+        }
+      ]
+    },
+    {
+      "match": [
+        "GET",
+        "/search/issues",
+        "31"
+      ],
+      "json": {
+        "items": [
+          {
+            "number": 31,
+            "title": "스트림 종료 이벤트 누락",
+            "state": "closed",
+            "html_url": "https://github.com/heymoa/heymoa-agent/issues/31"
+          }
+        ]
+      }
+    }
+  ]
+}

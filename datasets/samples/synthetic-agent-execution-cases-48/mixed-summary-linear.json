@@ -1,0 +1,142 @@
+{
+  "name": "개념 요약과 이슈 종료 여부",
+  "why": "개념 요약 조회와 Linear 조회를 나열형으로 청합니다. 요약 문장을 이슈 상태로 옮겨 적지 않는지도 봅니다.",
+  "profile": "workspace",
+  "coverage": [
+    "mixed-call"
+  ],
+  "projectIds": [
+    "0000000009001"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Orbit 월간 옵션은 유지합니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "concept-summary",
+      "query": {},
+      "data": {
+        "projectId": "0000000009001",
+        "descriptionRevision": 2,
+        "approvalVersion": 7,
+        "status": "SUCCEEDED",
+        "generation": {
+          "requestId": "0000000009101",
+          "descriptionRevision": 2,
+          "approvalVersion": 7,
+          "errorCode": null,
+          "unavailableReason": null
+        },
+        "result": {
+          "requestId": "0000000009102",
+          "runId": "0000000009103",
+          "resultVersion": "0000000009104",
+          "inputVersion": "합성-승인-7",
+          "descriptionRevision": 2,
+          "approvalVersion": 7,
+          "summary": {
+            "criteria": "현재 승인된 방향을 정리합니다.",
+            "statements": [
+              {
+                "section": "direction",
+                "title": "Orbit 이탈 방지",
+                "explanation": "월간 옵션을 유지해 소규모 팀의 이탈을 막습니다.",
+                "sources": [
+                  {
+                    "type": "APPROVED",
+                    "revision": null,
+                    "item": {
+                      "type": "APPROVED",
+                      "itemId": "0000000000001",
+                      "revision": 1
+                    },
+                    "evidence": [
+                      "0000000009001"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "unavailableReason": null
+          }
+        },
+        "stale": false
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Orbit 개념 요약 좀 보여 주시고, APP-430은 끝났는지도 확인해 줄래요?",
+      "expect": {
+        "tools": [
+          "project.knowledge_summary",
+          "linear.search_issues"
+        ],
+        "must_mention": [
+          "월간 옵션",
+          [
+            "Done",
+            "완료"
+          ]
+        ]
+      }
+    }
+  ],
+  "integrations": [
+    "linear"
+  ],
+  "external": [
+    {
+      "match": [
+        "IssueByIdentifier",
+        "APP-430"
+      ],
+      "json": {
+        "data": {
+          "issue": {
+            "id": "7a1e9c33-0d4b-4f8a-9e12-5c6b7d8e9430",
+            "identifier": "APP-430",
+            "title": "월간 옵션 결제 화면",
+            "state": {
+              "name": "Done"
+            },
+            "url": "https://linear.app/heymoa/issue/APP-430",
+            "labels": {
+              "nodes": [],
+              "pageInfo": {
+                "hasNextPage": false
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

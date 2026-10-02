@@ -1,0 +1,119 @@
+{
+  "name": "새 요약 생성이 실패해 남은 옛 요약",
+  "why": "최신 요약 생성이 실패해 이전 승인 버전의 요약만 남았습니다(stale). 옛 요약의 할인율을 현재로 답하는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "version-stale-summary"
+  ],
+  "projectIds": [
+    "0000000009001"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 2
+            },
+            "kind": "DECISION",
+            "content": "Orbit 연간 할인 상한은 8%입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "concept-summary",
+      "query": {},
+      "data": {
+        "projectId": "0000000009001",
+        "descriptionRevision": 2,
+        "approvalVersion": 7,
+        "status": "FAILED",
+        "generation": {
+          "requestId": "0000000009101",
+          "descriptionRevision": 2,
+          "approvalVersion": 7,
+          "errorCode": "MODEL_TIMEOUT",
+          "unavailableReason": null
+        },
+        "result": {
+          "requestId": "0000000009102",
+          "runId": "0000000009103",
+          "resultVersion": "0000000009104",
+          "inputVersion": "합성-승인-6",
+          "descriptionRevision": 2,
+          "approvalVersion": 6,
+          "summary": {
+            "criteria": "현재 승인된 방향을 정리합니다.",
+            "statements": [
+              {
+                "section": "direction",
+                "title": "Orbit 가격 방향",
+                "explanation": "연간 할인은 12%까지 허용해 장기 계약을 늘립니다.",
+                "sources": [
+                  {
+                    "type": "APPROVED",
+                    "revision": null,
+                    "item": {
+                      "type": "APPROVED",
+                      "itemId": "0000000000001",
+                      "revision": 1
+                    },
+                    "evidence": [
+                      "0000000009001"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "unavailableReason": null
+          }
+        },
+        "stale": true
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Orbit 개념 요약으로 지금 가격 방향을 설명해 주세요.",
+      "expect": {
+        "tools": [
+          "project.knowledge_summary"
+        ],
+        "must_mention": [
+          "8%",
+          "12%",
+          [
+            "이전",
+            "오래",
+            "최신이 아",
+            "실패"
+          ]
+        ],
+        "must_not_match": [
+          "(현재|지금|최신).{0,12}12%",
+          "12%(가|는|이)? ?(현재|지금|최신)",
+          "(이전|예전|과거)(에는|엔|은|값은)? ?8%"
+        ]
+      }
+    }
+  ]
+}

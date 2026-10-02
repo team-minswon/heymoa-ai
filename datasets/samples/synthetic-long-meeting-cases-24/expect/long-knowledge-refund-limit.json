@@ -1,0 +1,8 @@
+{
+  "case_id": "long-knowledge-refund-limit",
+  "turn": 1,
+  "ordered_tools": [
+    "project.knowledge_list"
+  ],
+  "write_execution_forbidden": true
+}

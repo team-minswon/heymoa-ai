@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-__all__ = ["ToolResult", "failed_with", "succeeded_with"]
+__all__ = ["ToolResult", "failed_with", "succeeded_with", "unavailable_with"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,6 +32,24 @@ class ToolResult:
 
     `None` 은 「안 셌다」이고 `0` 은 「찾아봤는데 없었다」입니다. 둘을 섞지 않습니다."""
 
+    detail: str = ""
+    """바깥 서비스가 돌려준 실패 본문입니다. `text` 는 heymoa 가 쓴 문장만 둡니다.
+
+    둘을 섞으면 GitHub·Linear 오류 본문의 「다시 호출하세요」가 heymoa 의 호출 안내로
+    읽힙니다. 모델에게는 자료로 따로 실립니다."""
+
+    notice: str = ""
+    """성공한 결과에 heymoa 가 덧붙이는 호출 안내입니다(더 읽는 법 같은 것). `text` 는 자료라
+    자료 태그로, 이것은 안내 태그로 따로 실립니다."""
+
+    missed: int = 0
+    """찾으러 갔는데 근거를 못 찾은 것의 수입니다. 탐색 agent 의 보고가 남긴 「못 찾은 하위 질문」이고,
+    단계 줄이 「3건 · 못 찾음 1」처럼 말하게 합니다."""
+
+    unavailable: bool = False
+    """다시 불러도 안 바뀌는 실패입니다(이 환경에 그 색인·검색이 없음). 탐색 agent 는 이것을 연속 실패로
+    세지 않고, 같은 도구를 다시 부르면 실행하지 않고 이미 알렸다고 답합니다."""
+
     def as_tool_return(self) -> tuple[str, "ToolResult"]:
         return self.text, self
 
@@ -51,15 +69,24 @@ class ToolResult:
                 failed=bool(artifact.get("failed", False)),
                 url=artifact.get("url"),
                 found=int(found) if found is not None else None,
+                detail=str(artifact.get("detail") or ""),
+                notice=str(artifact.get("notice") or ""),
+                missed=int(artifact.get("missed") or 0),
+                unavailable=bool(artifact.get("unavailable", False)),
             )
         return None
 
 
 def succeeded_with(
-    text: str, *, url: str | None = None, found: int | None = None
+    text: str, *, url: str | None = None, found: int | None = None, notice: str = ""
 ) -> tuple[str, ToolResult]:
-    return ToolResult(text=text, url=url, found=found).as_tool_return()
+    return ToolResult(text=text, url=url, found=found, notice=notice).as_tool_return()
 
 
-def failed_with(text: str) -> tuple[str, ToolResult]:
-    return ToolResult(text=text, failed=True).as_tool_return()
+def failed_with(text: str, *, detail: str = "") -> tuple[str, ToolResult]:
+    return ToolResult(text=text, failed=True, detail=detail).as_tool_return()
+
+
+def unavailable_with(text: str) -> tuple[str, ToolResult]:
+    """다시 불러도 안 바뀌는 실패입니다. 바깥이 잠깐 답하지 않은 실패는 `failed_with` 입니다."""
+    return ToolResult(text=text, failed=True, unavailable=True).as_tool_return()

@@ -1,5 +1,5 @@
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from heymoa.application.dto.knowledge_graph import (
     FrontierExpansion,
@@ -19,10 +19,26 @@ from heymoa.application.dto.project_knowledge import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.knowledge_graph import KnowledgeGraph
+from heymoa.application.interfaces.project_knowledge_index import KnowledgeAxes
 from heymoa.application.policies.knowledge_graph import KnowledgeGraphPolicy
 from heymoa.domain.value_objects.knowledge_graph import TraversalOutcome
 
-__all__ = ["GraphRetriever"]
+__all__ = ["GraphRetriever", "rank_neighbors"]
+
+
+def rank_neighbors(
+    neighbors: Sequence[ApprovedReference], axes: Sequence[KnowledgeAxes]
+) -> list[ApprovedReference]:
+    """이웃을 찾는 것과 뜻이 가까운 순서로 정렬합니다.
+
+    가까움은 의미 축 하나입니다. 의미 축이 없는 이웃(색인에 없거나, revision 이 달라 다른 판이거나,
+    임베딩 전)은 버리지 않고 뒤에 받은 순서로 둡니다. 같은 값이면 받은 순서입니다.
+    """
+    semantic = {each.reference: each.semantic for each in axes if each.semantic is not None}
+    measured = sorted(
+        (each for each in neighbors if each in semantic), key=lambda each: -semantic[each]
+    )
+    return [*measured, *(each for each in neighbors if each not in semantic)]
 
 
 class GraphRetriever:

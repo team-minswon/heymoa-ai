@@ -6,6 +6,7 @@
 
 import json
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 
 from heymoa.application.dto.assignee import PersonAssignee, ProjectAssignee
 from heymoa.application.dto.knowledge_summary import KnowledgeSummary
@@ -33,19 +34,44 @@ from heymoa.infrastructure.rendering.project_assignee import render_due, render_
 
 __all__ = [
     "EMPTY_KNOWLEDGE",
+    "HEADLINES_NOTE",
+    "failure_text",
+    "headlines",
     "index",
     "index_unavailable",
     "render_item",
     "render_items",
-    "render_relation",
+    "render_line",
     "render_summary",
-    "render_unit",
     "tasks",
     "tasks_unavailable",
 ]
 
 EMPTY_KNOWLEDGE = "(승인된 항목이 아직 없습니다)"
 EMPTY_TASKS = "(할 일이 없습니다)"
+HEADLINES_NOTE = (
+    "(색인입니다. 승인 항목·할 일의 내용은 앞부분만 실었습니다. "
+    "전문과 근거는 project_knowledge_read 에 item 을 주어 읽습니다)"
+)
+
+_FAILURE_TEXT = {
+    KnowledgeReadFailure.ACCESS_DENIED: "이 프로젝트의 승인 지식을 읽을 권한이 없습니다. 다시 부르지 않습니다.",
+    KnowledgeReadFailure.CONFLICT: "승인 버전이 바뀌었습니다. 이전 페이지를 버리고 after 없이 처음부터 읽습니다.",
+    KnowledgeReadFailure.GRAPH_TOO_LARGE: "탐색 결과가 너무 큽니다. depth 나 시작 항목을 줄여 다시 읽습니다.",
+    KnowledgeReadFailure.INPUT_TOO_LARGE: "요청이 서버 상한을 넘었습니다. 범위를 줄여 다시 읽습니다.",
+    KnowledgeReadFailure.INVALID_REQUEST: "요청 인자가 올바르지 않습니다. 번호와 페이지 인자를 고쳐 다시 부릅니다.",
+    KnowledgeReadFailure.INVALID_RESPONSE: "서버 응답이 계약과 달라 읽지 못했습니다. 다시 불러도 같으니 확인하지 못했다고 밝힙니다.",
+    KnowledgeReadFailure.ITEM_TOO_LARGE: "결과가 너무 큽니다. limit 을 줄여 다시 읽습니다.",
+    KnowledgeReadFailure.NOT_FOUND: "요청한 항목이나 프로젝트가 없습니다. 다시 부르지 않습니다.",
+    KnowledgeReadFailure.PROJECT_NOT_SELECTED: "선택 프로젝트가 아닙니다. 「선택 프로젝트」 번호로만 읽을 수 있습니다.",
+    KnowledgeReadFailure.SUMMARY_TOO_LARGE: "요약이 너무 커서 실을 수 없습니다. 다시 불러도 같으니 승인 항목 목록으로 답합니다.",
+    KnowledgeReadFailure.UNAVAILABLE: "서버가 응답하지 않아 읽지 못했습니다. 한 번 더 부르고, 그래도 안 되면 확인하지 못했다고 밝힙니다.",
+}
+
+
+def failure_text(code: KnowledgeReadFailure) -> str:
+    """모델에게 주는 실패 문장입니다. 도구 결과와 근거 절이 같은 문장으로 무엇을 할지 알립니다."""
+    return f"{code}: {_FAILURE_TEXT[code]}"
 
 
 def index(
@@ -70,6 +96,18 @@ def index(
     return _listing(project_id, "승인 항목", value, shown, empty, references)
 
 
+def headlines(value: KnowledgeItems, chars: int) -> KnowledgeItems:
+    """항목 내용을 앞 `chars` 자로 자른 사본입니다. 턴 지도가 [index]·[tasks] 에 넘깁니다.
+
+    번호·종류·담당·기한·상태는 그대로 두어 두 근거 방식이 같은 줄 모양과 번호를 씁니다.
+    """
+    items = tuple(
+        replace(item, content=item.content[:chars] + "…") if len(item.content) > chars else item
+        for item in value.page.items
+    )
+    return replace(value, page=replace(value.page, items=items))
+
+
 def tasks(project_id: str, value: KnowledgeItems, references: ChatReferences) -> str:
     """선택 프로젝트의 할 일을 진행 중·완료·취소 순으로 싣습니다. 섞인 목록이 와도 할 일만 남깁니다."""
     found = sorted(
@@ -84,7 +122,7 @@ def tasks(project_id: str, value: KnowledgeItems, references: ChatReferences) ->
 def tasks_unavailable(
     project_id: str, code: KnowledgeReadFailure, references: ChatReferences
 ) -> str:
-    return f"{_heading(project_id, '할 일', references)}\n(읽지 못했습니다: {code})"
+    return f"{_heading(project_id, '할 일', references)}\n(읽지 못했습니다: {failure_text(code)})"
 
 
 def _listing(
@@ -95,17 +133,20 @@ def _listing(
     empty: str,
     references: ChatReferences,
 ) -> str:
-    lines = [_line(item, project_id, value.approval_version, references) for item in shown] or [
-        empty
-    ]
+    lines = [
+        render_line(item, project_id, value.approval_version, references) for item in shown
+    ] or [empty]
     if value.page.more and value.page.items:
         # 이어 읽을 자리는 보인 줄이 아니라 서버 페이지의 마지막입니다. 정렬·거름과 무관합니다.
+        # 목록 끝에 두면 모델이 지나쳐 없다고 답해서 절 머리에 둡니다.
         last = _label(
             value.page.items[-1].reference, project_id, value.approval_version, references
         )
-        lines.append(
-            f"(더 있습니다 — project_knowledge_list 에 "
-            f"project={references.projects.label_of(project_id)}, after={last})"
+        lines.insert(
+            0,
+            f"(일부입니다 — 앞 {len(value.page.items)}개만 읽었고 더 있습니다. "
+            "여기 없다고 없는 것이 아니니, 찾는 것이 없으면 project_knowledge_read 에 "
+            f"project={references.projects.label_of(project_id)}, after={last} 로 이어 읽습니다)",
         )
     return f"{_heading(project_id, what, references)}\n" + "\n".join(lines)
 
@@ -114,9 +155,10 @@ def _heading(project_id: str, what: str, references: ChatReferences) -> str:
     return f"# 선택 프로젝트 {project_label(project_id, references)} 의 {what}"
 
 
-def _line(
+def render_line(
     item: ApprovedItem, project_id: str, approval_version: int, references: ChatReferences
 ) -> str:
+    """승인 항목 한 줄입니다. 색인과 탐색 결과가 같은 줄 모양을 씁니다."""
     line = (
         f"- [{_label(item.reference, project_id, approval_version, references)}] "
         f"[{item.kind}] {item.content}"
@@ -149,7 +191,9 @@ def index_unavailable(
     project_id: str, code: KnowledgeReadFailure, references: ChatReferences
 ) -> str:
     """읽기 실패를 빈 목록으로 숨기지 않습니다. 모델이 '없다' 와 '못 읽었다' 를 가르게 합니다."""
-    return f"{_heading(project_id, '승인 항목', references)}\n(읽지 못했습니다: {code})"
+    return (
+        f"{_heading(project_id, '승인 항목', references)}\n(읽지 못했습니다: {failure_text(code)})"
+    )
 
 
 def render_items(
@@ -162,7 +206,7 @@ def render_items(
             "items": _page(
                 value.page,
                 count,
-                lambda item: render_unit(item, project_id, value.approval_version, references),
+                lambda item: _render_unit(item, project_id, value.approval_version, references),
                 lambda item: _label(item.reference, project_id, value.approval_version, references),
             )
         }
@@ -181,11 +225,11 @@ def render_item(
     version = value.approval_version
     while True:
         body = {
-            "item": render_unit(value.item, project_id, version, references),
+            "item": _render_unit(value.item, project_id, version, references),
             "relations": _optional_page(
                 value.relations,
                 relations,
-                lambda x: render_relation(x.relation, project_id, version, references, x.current),
+                lambda x: _render_relation(x.relation, project_id, version, references, x.current),
                 lambda x: references.relations.label_of(x.relation.id),
             ),
             "evidence": _optional_page(
@@ -274,7 +318,7 @@ def _source(
     }
 
 
-def render_unit(
+def _render_unit(
     item: ApprovedItem, project_id: str, approval_version: int, references: ChatReferences
 ) -> dict[str, object]:
     """승인 항목 하나입니다. 목록·상세·탐색이 같은 모양을 씁니다."""
@@ -290,7 +334,7 @@ def render_unit(
     }
 
 
-def render_relation(
+def _render_relation(
     relation: ApprovedRelation,
     project_id: str,
     approval_version: int,

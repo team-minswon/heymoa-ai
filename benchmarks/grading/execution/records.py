@@ -10,15 +10,14 @@ from benchmarks.cassette.transport import Touched
 from benchmarks.experiment.manifest import (
     NOT_BILLED,
     ExperimentRecord,
-    prompt_hashes,
     served_of,
     usage_of,
 )
 from benchmarks.experiment.recording import ExperimentFolder, Row
-from benchmarks.grading.claims.templates import claim_prompt_texts
+from benchmarks.grading.claims.sampling import ClaimSampling
 from benchmarks.grading.execution.context import Graded, GradingOutcome
 from benchmarks.grading.grades import ClaimLog, GradeLog, GradeRecord
-from benchmarks.grading.models.judge import Judge, Subject
+from benchmarks.grading.models.judge import Grader, Subject
 
 
 def clear_judgments(directory: ExperimentFolder, log: GradeLog) -> None:
@@ -33,17 +32,17 @@ def record_judge_calls(
     mode: Mode,
     touched: Touched,
     claim_model: str,
-    claim_prompt_hashes: dict[str, str] | None = None,
+    claim_prompt_hashes: dict[str, str],
 ) -> None:
     record = ExperimentRecord.read(folder)
     record.judge_mode = mode.value
     record.judge_served = served_of(touched)
     record.claim_judge_model = claim_model
-    record.claim_prompt_hashes = claim_prompt_hashes or prompt_hashes(claim_prompt_texts())
+    record.claim_prompt_hashes = claim_prompt_hashes
     record.write(folder)
 
 
-async def log_grades(graded: Graded, judge: Judge, log: GradeLog, meter: Meter) -> tuple[int, int]:
+async def log_grades(graded: Graded, judge: Grader, log: GradeLog, meter: Meter) -> tuple[int, int]:
     graded_count = missing = 0
     async for entry in grade_units(graded, judge, meter, graded.ok_rows()):
         log.append(entry)
@@ -55,7 +54,7 @@ async def log_grades(graded: Graded, judge: Judge, log: GradeLog, meter: Meter) 
 
 
 async def grade_units(
-    graded: Graded, judge: Judge, meter: Meter, rows: Iterable[Row]
+    graded: Graded, judge: Grader, meter: Meter, rows: Iterable[Row]
 ) -> AsyncGenerator[GradeRecord]:
     """상한 이후의 단위도 멈춘 이유가 있는 결측 행으로 남깁니다."""
     for row, subject in graded.units(rows):
@@ -85,6 +84,7 @@ def write_summary(
     rubric: str,
     meter: Meter,
     budget: Budget | None,
+    sampling: ClaimSampling,
 ) -> None:
     summary = {
         "judge_model": judge_model,
@@ -92,7 +92,12 @@ def write_summary(
         "graded": outcome.graded,
         "missing": outcome.missing,
         "stopped_by": outcome.stopped_by,
-        "claims": {"judged": outcome.claims.judged, "missing": outcome.claims.missing},
+        "claims": {
+            "judged": outcome.claims.judged,
+            "missing": outcome.claims.missing,
+            "skipped_cases": outcome.claims.skipped_cases,
+            "sample": {"cases": sampling.cases, "seed": sampling.seed},
+        },
         "usage": usage_of(meter),
         "pricing_hash": budget.pricing.fingerprint if budget else NOT_BILLED,
         "cap_usd": str(budget.cap_usd) if budget else NOT_BILLED,
@@ -103,7 +108,7 @@ def write_summary(
     )
 
 
-async def _grade_one(judge: Judge, row: Row, subject: Subject, rubric: str) -> GradeRecord:
+async def _grade_one(judge: Grader, row: Row, subject: Subject, rubric: str) -> GradeRecord:
     try:
         judgment = await judge.grade(subject)
     except Exception as error:  # noqa: BLE001 — 못 판정한 단위도 결측으로 남기고 계속합니다.
@@ -121,6 +126,8 @@ async def _grade_one(judge: Judge, row: Row, subject: Subject, rubric: str) -> G
         judgment.korean_s1,
         judgment.korean_s2,
         judgment.content_preservation_failure,
+        judgment.stale_as_current,
+        judgment.outside_scope_undisclosed,
     )
 
 

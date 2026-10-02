@@ -10,8 +10,16 @@ import re
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.infrastructure.policies.loading import load_policies
 
-CODE_PROMPTS = {"chat/rejection", "chat/duplicate"}
-"""yml이 아니라 코드 상수로 있는 이름입니다 (`agent/builder.py`의 `REJECTION_PROMPT`·`DUPLICATE_PROMPT`).
+CODE_PROMPTS = {
+    "providers/rejection",
+    "chat/duplicate",
+    "chat/refusal",
+    "chat/repair",
+    "explorers/retry",
+}
+"""이름은 정책 yml 이 아니라 코드 상수에 있고 본문은 `prompts.yml` 에 있는 프롬프트입니다
+(`agent/builder.py`의 `REJECTION_PROMPT`·`DUPLICATE_PROMPT`·`REFUSAL_PROMPT`·`RETRY_PROMPT`,
+`orchestrator/repair.py`의 `REPAIR_PROMPT`).
 
 거절 문구와 중복 조회 안내는 역할마다 다를 이유가 없어서 정책에 안 넣었습니다. 이름을 여기 베껴 적는
 이유는 이 파일이 그래프 모듈을 import하지 않기 위해서고, 상수가 바뀌면 그쪽 테스트가 잡습니다.
@@ -31,6 +39,8 @@ def _used_prompts() -> set[str]:
     chat = load_policies().chat
     return (
         {spec.orchestrator.prompt for spec in chat.profiles.values()}
+        | {chat.delegation.direct_prompt}
+        | {spec.prompt for spec in chat.explorers.values()}
         | {spec.prompt for spec in chat.providers.values()}
         | {ClassificationPolicy().prompt, load_policies().live.precision_judge.prompt}
         | {
@@ -75,8 +85,9 @@ PROVIDER_PROMPTS = ("providers/linear", "providers/github")
 
 
 def _narration(name: str) -> list[str]:
-    """자리 설명인 첫 줄 뒤에 오는 서술 규칙입니다. 그 뒤는 자리마다 다릅니다."""
-    return load_policies().prompt_fallbacks[name].strip().splitlines()[1:3]
+    """「한 문장」으로 알리는 서술 규칙 줄입니다. 역할 줄과 서비스별 줄은 자리마다 다릅니다."""
+    lines = load_policies().prompt_fallbacks[name].splitlines()
+    return [line for line in lines if "한 문장" in line]
 
 
 def test_provider가_호출마다_알리라고_시키지_않는다() -> None:

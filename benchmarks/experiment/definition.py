@@ -77,6 +77,8 @@ class Variable(StrEnum):
     MODEL = "model"
     INPUT = "input"
     BUDGET = "budget"
+    STRUCTURE = "structure"
+    """코드 구조입니다. 기준선이 다른 커밋이고, 구조가 쓰는 정책 값(`context` 등)이 같이 바뀌어도 선언한 차이로 봅니다."""
 
 
 class Condition(BaseModel):

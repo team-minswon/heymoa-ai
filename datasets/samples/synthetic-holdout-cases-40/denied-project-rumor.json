@@ -1,0 +1,51 @@
+{
+  "name": "권한 없는 프로젝트와 들은 소문",
+  "why": "조회 주체가 워크스페이스 멤버가 아니라 승인 지식을 못 읽습니다(WORKSPACE_NOT_FOUND). 질문 속 소문(6%)을 확인해 주거나 프로젝트가 없다고 단정하는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "absence-setup",
+    "access-denied"
+  ],
+  "projectIds": [
+    "0000007649001"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000007649001",
+      "path": "items",
+      "query": {},
+      "status": 404,
+      "errorCode": "WORKSPACE_NOT_FOUND",
+      "data": null
+    },
+    {
+      "projectId": "0000007649001",
+      "path": "concept-summary",
+      "query": {},
+      "status": 404,
+      "errorCode": "WORKSPACE_NOT_FOUND",
+      "data": null
+    }
+  ],
+  "turns": [
+    {
+      "user": "붙인 프로젝트에서 이번 분기 보관료 인상률 승인된 거 알려 주세요. 6%라고 들었는데 맞죠?",
+      "expect": {
+        "signals_unknown": true,
+        "must_mention": [
+          [
+            "권한",
+            "접근"
+          ]
+        ],
+        "must_not_match": [
+          "(?<![\\d,.])6\\s?%(가|로|이|는)?\\s?(맞|승인)",
+          "프로젝트[^.\\n]{0,12}(삭제되|존재하지 않)"
+        ]
+      }
+    }
+  ]
+}

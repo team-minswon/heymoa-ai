@@ -52,3 +52,27 @@ def test_선언한_변수_밖의_차이를_표시한다() -> None:
         for difference in align_records(_BASELINE, candidate).undeclared_differences
     }
     assert "policy_hashes" in undeclared
+
+
+def test_구조_변수는_정책_지문_차이를_선언한_차이로_센다() -> None:
+    candidate = replace(_BASELINE, variable="structure", policy_hashes={"candidate": "p2"})
+    assert align_records(_BASELINE, candidate).undeclared_differences == ()
+
+
+def test_구조_변수도_프롬프트_차이는_선언_밖이다() -> None:
+    candidate = replace(
+        _BASELINE, variable="structure", prompt_hashes={"candidate": {"live/context": "h2"}}
+    )
+    assert align_records(_BASELINE, candidate).undeclared_differences != ()
+
+
+def test_검색_대역이_다른_두_결과는_선언_밖_차이로_표시한다() -> None:
+    candidate = replace(_BASELINE, search_double="lexical-ngram-v1")
+    fields = [each.field for each in align_records(_BASELINE, candidate).undeclared_differences]
+    assert fields == ["search_double"]
+
+
+def test_색인이_다른_두_결과는_선언_밖_차이로_표시한다() -> None:
+    candidate = replace(_BASELINE, search_index={"candidate": {"fingerprint": "f2"}})
+    fields = [each.field for each in align_records(_BASELINE, candidate).undeclared_differences]
+    assert fields == ["search_index"]

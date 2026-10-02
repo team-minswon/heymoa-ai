@@ -17,6 +17,7 @@ from benchmarks.grading.claims.model_io.inputs import (
     PairInput,
     Proposition,
     RelationInput,
+    SourceText,
     Span,
     Summary,
 )
@@ -28,6 +29,7 @@ from benchmarks.grading.claims.templates import (
 )
 
 __all__ = [
+    "lane_prompt_texts",
     "render_coverage",
     "render_decomposition",
     "render_label",
@@ -53,13 +55,30 @@ _LANE_NAME = {
 
 _KINDS_SLOT = "관계의 정의 버전에 맞는 종류마다 이름·뜻·방향 한 줄"
 
+_BARE_SOURCE_LANES = frozenset({Workflow.LIVE})
+"""원천 머리를 `원천 {id}` 한 줄로 싣는 lane 입니다. APP-600 이 이 모양의 입력으로 판정 기준을 동결했습니다.
+
+나머지 lane 은 `<원천 id="…">` 로 싣습니다. 한 줄 머리는 판정자가 `source_id` 에 "원천 answer" 를 베껴 적게 합니다. 동결이 풀리면 이 집합을 비웁니다.
+"""
+
+
+def lane_prompt_texts(snapshot: ClaimPromptSnapshot, workflow: Workflow) -> dict[str, str]:
+    """`workflow` 자리의 판정자에게 실제로 보이는 판정자 소유 문장입니다. 평가 버전은 이것에 묶습니다.
+
+    `label` 은 다른 lane 의 근거 범위 줄을 지우고 이 lane 의 줄을 채운 템플릿이고, 나머지는 파일 그대로입니다.
+    그래서 한 lane 의 문장을 고쳐도 다른 lane 이 묶은 평가 버전은 바뀌지 않습니다. 라벨 판정이 없는 자리는
+    고를 lane 문장이 없으니 파일 그대로입니다.
+    """
+    if workflow not in _LANE_NAME:
+        return dict(snapshot.texts)
+    label = ClaimTask.LABEL.value
+    return snapshot.texts | {label: _lane_template(snapshot.texts[label], workflow)}
+
 
 def render_decomposition(
     subject: DecompositionInput, snapshot: ClaimPromptSnapshot | None = None
 ) -> str:
-    text = "\n\n".join(
-        f"원천 {source.source_id}\n{_numbered(source.lines)}" for source in subject.sources
-    )
+    text = "\n\n".join(_source(source, subject.lane) for source in subject.sources)
     template = (
         snapshot.prompt(ClaimTask.DECOMPOSITION)
         if snapshot
@@ -70,14 +89,13 @@ def render_decomposition(
 
 def render_label(subject: LabelInput, snapshot: ClaimPromptSnapshot | None = None) -> str:
     loaded = snapshot.prompt(ClaimTask.LABEL) if snapshot else load_prompt(ClaimTask.LABEL)
-    template, sentences = _split_lane_options(loaded)
+    template = _lane_template(loaded, subject.lane)
     history = "\n\n".join(
         f"질문: {exchange.question}\n답: {exchange.answer}" for exchange in subject.history
     )
     return _fill(
         template,
         {
-            _LANE_SLOT: sentences[_LANE_NAME[subject.lane]],
             "범위": _scope(subject.scope),
             "대화_이력": history or "없음",
             "근거": _numbered(subject.evidence),
@@ -151,11 +169,21 @@ def _fill(template: str, slots: Mapping[str, str]) -> str:
     return filled
 
 
-def _split_lane_options(template: str) -> tuple[str, dict[str, str]]:
+def _lane_template(template: str, workflow: Workflow) -> str:
     sentences = {found["lane"]: found["sentence"] for found in _LANE_OPTION.finditer(template)}
     if set(sentences) != set(_LANE_NAME.values()):
         raise KeyError(f"프롬프트의 lane 별 근거 범위 문장이 맞지 않습니다: {sorted(sentences)}")
-    return _LANE_OPTION.sub("", template), sentences
+    slot = f"{{{_LANE_SLOT}}}"
+    if template.count(slot) != 1:
+        raise KeyError(f"프롬프트 자리가 하나가 아닙니다: {_LANE_SLOT}")
+    return _LANE_OPTION.sub("", template).replace(slot, sentences[_LANE_NAME[workflow]])
+
+
+def _source(source: SourceText, lane: Workflow) -> str:
+    lines = _numbered(source.lines)
+    if lane in _BARE_SOURCE_LANES:
+        return f"원천 {source.source_id}\n{lines}"
+    return f'<원천 id="{source.source_id}">\n{lines}\n</원천>'
 
 
 def _relation(subject: RelationInput) -> str:

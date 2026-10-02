@@ -7,27 +7,38 @@
 채널은 어느 노드의 것도 아닙니다. 그래서 한 자리에 모으고 임자를 아래 주석이 답니다.
 """
 
-from typing import Annotated, Any, Final, TypedDict
+import operator
+from typing import Annotated, Any, Final, NotRequired, TypedDict
 
 from langchain_core.messages import AnyMessage
 from langgraph.graph.message import add_messages
 
+from heymoa.application.dto.chat_plan import Todo, TodoResult
 from heymoa.domain.value_objects.approval import ApprovalDecision
 
 __all__ = [
     "APPROVALS",
     "REFERENCES",
+    "REPORTS",
     "HANDOFF",
     "MESSAGES",
     "MESSAGE_ID",
+    "PLAN",
+    "REPLANS",
+    "TODO_RESULTS",
     "PROVIDER_MESSAGES",
     "READ_NOTES",
     "STEPS",
     "SUMMARY",
     "TURN_CONTENT",
     "AgentState",
+    "ExplorerInput",
+    "ExplorerState",
     "Handoff",
+    "PlanIO",
+    "PlanState",
     "ProviderState",
+    "TodoOutput",
 ]
 
 MESSAGES: Final = "messages"
@@ -44,7 +55,8 @@ MESSAGE_ID: Final = "message_id"
 TURN_CONTENT: Final = "turn_content"
 """사용자에게 흘린 텍스트를 이어 붙인 것입니다. `TurnFinished`가 이것을 싣습니다.
 
-쓰는 쪽: `orchestrator/model` · `providers/nodes/model`.
+인용 표식을 걷어낸 본문입니다. 표식 있는 전문은 `MESSAGES` 에 남습니다.
+쓰는 쪽: `session`(턴 시작에 비움) · `orchestrator/model`. provider 의 문장은 계획이라 안 씁니다.
 """
 
 READ_NOTES: Final = "read_notes"
@@ -59,9 +71,9 @@ state 의 것과 이번 실행의 것(`AgentContext.read_notes`)을 합쳐 반�
 REFERENCES: Final = "references"
 """대화의 번호표(`ChatReferences.to_state()`)입니다. 새 턴의 입력이 비우지 않습니다.
 
-이력에 지난 턴의 `notes_read(note="N1")` 이 남고 승인 재개는 새 프로세스라, 번호가 턴마다 다시
-매겨지면 같은 번호가 다른 회의록을 가리킵니다. `session` 이 턴 시작에 state 의 것을 `AgentContext`
-에 깔고, `orchestrator/model` 이 부를 때마다 통째로 다시 씁니다.
+이력에 지난 턴의 `meeting_summary(note="N1")` 이 남고 승인 재개는 새 프로세스라, 번호가 턴마다 다시
+매겨지면 같은 번호가 다른 회의록을 가리킵니다. `orchestrator/model` 이 부를 때마다 state 의 것을
+`AgentContext` 에 먼저 깔고, 끝에 통째로 다시 씁니다.
 """
 
 HANDOFF: Final = "handoff"
@@ -80,18 +92,43 @@ SUMMARY: Final = "provider_summary"
 """하위 agent가 위로 올리는 한 줄. `providers/nodes/summary`가 쓰고 `collect`가 읽습니다."""
 
 STEPS: Final = "provider_steps"
-"""모델을 몇 번 불렀나. `providers/nodes/model`이 올리고 `routing`이 읽습니다."""
+"""모델을 몇 번 불렀나. `providers/nodes/model`·`explorers/model` 이 올리고 루프의 라우팅이 읽습니다."""
+
+REPORTS: Final = "explorer_reports"
+"""탐색 agent 가 발견을 몇 번 보고했나. 못 찾은 하위 질문이 남아 돌려보낼 때 `explorers/retry` 가 올립니다."""
+
+
+PLAN: Final = "plan"
+"""이 턴의 할 일 목록입니다. checkpoint 에 남고 메시지 이력에는 쌓이지 않습니다.
+
+쓰는 쪽: `branches/plan`(계획 받기·결과 붙이기) · `session`(턴 시작에 비움). 오케스트레이터는 지시문의
+계획 절로 읽습니다.
+"""
+
+REPLANS: Final = "plan_revisions"
+"""이 턴에 받은 계획 수입니다. 첫 계획을 넘는 만큼이 재계획입니다. `branches/plan` 이 올리고 `session` 이 비웁니다."""
+
+TODO_RESULTS: Final = "todo_results"
+"""함께 돈 탐색들이 남긴 결과입니다. 같은 걸음에 여럿이 써서 더해 모으고, `branches/plan` 이 할 일에 붙인 뒤 비웁니다.
+계획 갈래 안에서만 살고 오케스트레이터 상태에는 없습니다."""
 
 
 class Handoff(TypedDict):
     provider: str
+    """넘겨받은 하위 agent 의 이름입니다. 탐색 agent 도 여기에 자기 이름을 둡니다."""
     intent: str
     task: str
+    """하위 agent 가 읽는 글입니다. 핸드오프 칸을 `tool.to_intent_brief` 가 정해진 모양으로 이은 것이고,
+    옛 checkpoint 에는 `task` 인자 그대로 남아 있습니다."""
     tool_call_id: str
+    notes: NotRequired[list[str]]
+    """탐색을 좁힐 회의록 번호입니다. 있으면 탐색 안의 전사·명제 검색이 이 회의들로 좁혀집니다."""
 
 
 class AgentState(TypedDict, total=False):
     messages: Annotated[list[AnyMessage], add_messages]
+    plan: list[Todo]
+    plan_revisions: int
     message_id: str
     turn_content: str
     read_notes: dict[str, str]
@@ -111,3 +148,44 @@ class ProviderState(TypedDict, total=False):
     provider_approvals: dict[str, ApprovalDecision]
     provider_summary: str
     provider_steps: int
+
+
+class ExplorerInput(TypedDict):
+    """탐색 agent 갈래가 호출 하나로 받는 입력입니다. 오케스트레이터 이력은 안 받습니다."""
+
+    handoff: Handoff
+
+
+class ExplorerOutput(TypedDict, total=False):
+    """탐색 agent 가 오케스트레이터에 돌려주는 것은 발견을 담은 답 하나뿐입니다.
+
+    원 도구 결과는 탐색 agent 안에서만 삽니다. 오케스트레이터 이력과 checkpoint 에는 발견만 남습니다.
+    """
+
+    messages: Annotated[list[AnyMessage], add_messages]
+
+
+class TodoOutput(TypedDict, total=False):
+    """할 일 하나를 맡은 탐색이 계획 갈래에 돌려주는 것은 결과 하나뿐입니다."""
+
+    todo_results: Annotated[list[TodoResult], operator.add]
+
+
+class PlanIO(TypedDict, total=False):
+    """계획 갈래가 오케스트레이터와 주고받는 칸입니다."""
+
+    messages: Annotated[list[AnyMessage], add_messages]
+    plan: list[Todo]
+    plan_revisions: int
+
+
+class PlanState(PlanIO, total=False):
+    """계획 갈래 안의 상태입니다. 탐색 결과는 안에서만 모았다 할 일에 붙입니다."""
+
+    todo_results: Annotated[list[TodoResult], operator.add]
+
+
+class ExplorerState(ExplorerInput, ExplorerOutput, total=False):
+    provider_messages: Annotated[list[AnyMessage], add_messages]
+    provider_steps: int
+    explorer_reports: int

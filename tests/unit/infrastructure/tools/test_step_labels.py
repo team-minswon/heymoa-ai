@@ -34,10 +34,13 @@ from heymoa.infrastructure.tools.linear.options import (
     summarize_list_teams,
 )
 from heymoa.infrastructure.tools.notes import summarize_read
+from heymoa.infrastructure.tools.project_knowledge import (
+    summarize_read as summarize_knowledge_read,
+)
 from heymoa.infrastructure.tools.transcripts import summarize_search
 
 ALL_LABELS = [
-    summarize_search({"query": "배포"}),
+    summarize_search({"queries": ["배포"]}),
     summarize_search({}),
     summarize_read({"note": "N1"}),
     summarize_read({}),
@@ -48,6 +51,8 @@ ALL_LABELS = [
     summarize_list_repos({}),
     summarize_github_search({"term": "버그"}),
     summarize_github_search({}),
+    summarize_knowledge_read({"project": "P1"}),
+    summarize_knowledge_read({"item": "K1"}),
 ]
 
 
@@ -65,7 +70,7 @@ def test_비어_있지_않다(label: str) -> None:
 
 def test_질의는_남긴다() -> None:
     """무엇을 찾았는지가 이 줄의 값입니다."""
-    assert "배포" in summarize_search({"query": "배포"})
+    assert "배포" in summarize_search({"queries": ["배포"]})
 
 
 def test_회의록_번호는_안_싣는다() -> None:
@@ -88,3 +93,8 @@ def test_승인_카드에_계약_이름이_안_샌다(label: str) -> None:
     `linear.create_issue` 같은 함수 이름이 서 있으면 안 됩니다."""
     assert "linear." not in label and "github." not in label, label
     assert "_" not in label, label
+
+
+def test_승인_지식_읽기는_목록과_상세를_다른_줄로_말한다() -> None:
+    """도구는 하나지만 화면의 줄은 하는 일대로입니다. 같은 줄이면 무엇을 읽는지 안 보입니다."""
+    assert summarize_knowledge_read({"project": "P1"}) != summarize_knowledge_read({"item": "K1"})

@@ -15,7 +15,14 @@ from benchmarks.budget.meter import Budget, Meter
 from benchmarks.cassette.store import Cassette, Mode
 from benchmarks.cassette.transport import Gateway, Touched, build_cassette_transport
 
-__all__ = ["LiveCalls", "ModelCalls", "RecordedCalls", "ReplayedCalls", "calls_for"]
+__all__ = [
+    "GatewayFreeCalls",
+    "LiveCalls",
+    "ModelCalls",
+    "RecordedCalls",
+    "ReplayedCalls",
+    "calls_for",
+]
 
 
 class ModelCalls(ABC):
@@ -96,6 +103,33 @@ class ReplayedCalls(ModelCalls):
         if not recordings.is_dir():
             raise ValueError(f"재생할 녹음이 없습니다: {recordings}. 먼저 녹음으로 돌립니다")
         return None
+
+
+@dataclass(frozen=True, slots=True)
+class GatewayFreeCalls(ModelCalls):
+    """게이트웨이를 만들지 않습니다. 판정자가 게이트웨이 밖(Codex)에서 답하는 채점에 씁니다.
+
+    과금되지 않고 녹음하지 않아 모드는 실황입니다. 게이트웨이로 나가는 요청이 생기면 과금 승인 없이
+    나가지 않게 막습니다.
+    """
+
+    @property
+    def mode(self) -> Mode:
+        return Mode.LIVE
+
+    def build_transport(
+        self, cassette: Cassette, touched: Touched, *, meter: Meter, role: Role
+    ) -> httpx.AsyncBaseTransport:
+        return httpx.MockTransport(_refuse_gateway)
+
+    def require_budget(self, recordings: Path, budget: Budget | None) -> Budget | None:
+        return None
+
+
+def _refuse_gateway(request: httpx.Request) -> httpx.Response:
+    raise RuntimeError(
+        f"게이트웨이 밖에서만 부르는 실행이 게이트웨이로 나가려 했습니다: {request.url}"
+    )
 
 
 def calls_for(mode: Mode, gateway: Gateway) -> ModelCalls:

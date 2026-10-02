@@ -47,7 +47,8 @@ DECOMPOSITION = DecompositionInput(
     (
         SourceText("D1", (Numbered(1, "민수가 금요일까지 배포한다"),)),
         SourceText("T2", (Numbered(1, "배포 확인"), Numbered(2, "배포 공지"))),
-    )
+    ),
+    Workflow.ANALYSIS,
 )
 
 COVERAGE = CoverageInput(

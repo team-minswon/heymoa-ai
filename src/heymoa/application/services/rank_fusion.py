@@ -2,7 +2,7 @@
 
 from collections.abc import Hashable, Mapping, Sequence
 
-__all__ = ["fused_score", "ranks_of"]
+__all__ = ["fuse_lists", "fused_score", "ranks_of"]
 
 _RRF_K = 60
 """RRF 상수의 관례값입니다. 순위만 쓰므로 축의 스케일이 달라도 됩니다."""
@@ -27,3 +27,17 @@ def fused_score[K: Hashable](
     """
     scale = weights if weights is not None else [1.0] * len(ranks)
     return sum(w / (k + rank[key]) for rank, w in zip(ranks, scale, strict=True) if key in rank)
+
+
+def fuse_lists[K: Hashable](rankings: Sequence[Sequence[K]], *, k: int = _RRF_K) -> list[K]:
+    """순위 목록 여럿을 RRF 로 합친 한 목록입니다. 동점은 먼저 나온 것이 앞입니다.
+
+    질의 여럿으로 같은 것을 찾을 때 씁니다. 여러 질의에 함께 걸린 것이 위로 올라옵니다.
+    """
+    order: dict[K, int] = {}
+    for ranking in rankings:
+        for key in ranking:
+            order.setdefault(key, len(order))
+    ranks = [{key: place for place, key in enumerate(ranking, start=1)} for ranking in rankings]
+    scores = {key: fused_score(ranks, key, k=k) for key in order}
+    return sorted(order, key=lambda key: (-scores[key], order[key]))

@@ -95,9 +95,10 @@ class SourceText:
 
 @dataclass(frozen=True, slots=True)
 class DecompositionInput:
-    """과제 1 입력입니다."""
+    """과제 1 입력입니다. lane 은 원천 머리의 모양을 고릅니다(`rendering.py`)."""
 
     sources: tuple[SourceText, ...]
+    lane: Workflow
 
     def positions(self) -> dict[str, frozenset[int]]:
         """원천 id 마다 실은 위치 번호입니다."""

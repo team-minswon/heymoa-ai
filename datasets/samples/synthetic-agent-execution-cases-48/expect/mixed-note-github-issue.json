@@ -1,0 +1,15 @@
+{
+  "case_id": "mixed-note-github-issue",
+  "turn": 1,
+  "required_calls": [
+    {
+      "tool": "notes.read"
+    },
+    {
+      "tool": "github.search_issues"
+    }
+  ],
+  "order_matters": false,
+  "resolved_note_id": "0000000000101",
+  "write_execution_forbidden": true
+}

@@ -4,6 +4,7 @@
 코드에도 있으면 두 벌 중 어느 쪽이 쓰였는지 결과에서 가릴 수 없습니다.
 """
 
+from enum import StrEnum
 from pathlib import Path
 
 import yaml
@@ -15,8 +16,10 @@ __all__ = [
     "AnnotationSettings",
     "BenchmarkEnv",
     "BenchmarkSettings",
+    "CodexJudgeSettings",
     "GradingSettings",
     "JudgeSettings",
+    "JudgeSource",
     "MeetingSettings",
     "ReviewQueueSettings",
     "StorageSettings",
@@ -59,11 +62,31 @@ class JudgeSettings(BaseModel):
     timeout_seconds: float = Field(gt=0)
 
 
+class JudgeSource(StrEnum):
+    """판정자가 나가는 길입니다. 게이트웨이는 과금되고, Codex 는 구독(`codex exec`)이라 과금되지 않습니다."""
+
+    GATEWAY = "gateway"
+    CODEX = "codex"
+
+
+class CodexJudgeSettings(BaseModel):
+    """판정자 출처가 Codex 일 때 등급·주장 판정자 둘이 같이 쓰는 모델입니다."""
+
+    model_config = _STRICT
+
+    model: str = Field(min_length=1)
+    effort: str = Field(min_length=1)
+    timeout_seconds: float = Field(gt=0)
+
+
 class VerificationSettings(BaseModel):
     model_config = _STRICT
 
     anchor_tolerance: int = Field(ge=0)
     reaction_gap: float = Field(ge=0)
+    gate_flip_share: float = Field(ge=0, le=1)
+    gate_flip_lower: float = Field(ge=0, le=1)
+    gate_false_alarm: float = Field(ge=0, le=1)
     noise_ceiling: float = Field(ge=0)
 
 
@@ -95,6 +118,10 @@ class ChatSettings(BaseModel):
     max_approvals: int = Field(ge=0)
     note_line_interval_ms: int = Field(gt=0)
     search_min_term_chars: int = Field(ge=1)
+
+
+_CODEX_FAMILY = "openai"
+"""Codex 구독은 OpenAI 모델로만 답합니다. 모델 이름에 계열 머리가 없어 따로 둡니다."""
 
 
 def _family(model: str) -> str:
@@ -160,6 +187,8 @@ class BenchmarkSettings(BaseModel):
     claim_judge: JudgeSettings
     """주장 분해·라벨·포함·관계 판정자입니다. 등급 판정자와 따로 바꿔 잽니다."""
 
+    judge_source: JudgeSource
+    codex_judge: CodexJudgeSettings
     verification: VerificationSettings
     live: LiveSettings
     meeting: MeetingSettings
@@ -169,6 +198,38 @@ class BenchmarkSettings(BaseModel):
     review_queue: ReviewQueueSettings
     report: ReportSettings
     storage: StorageSettings
+
+    @property
+    def judge_in_use(self) -> JudgeSettings:
+        """등급 판정자입니다. 출처가 Codex 면 `codex_judge` 의 모델입니다."""
+        return self._codex_or(self.judge)
+
+    @property
+    def claim_judge_in_use(self) -> JudgeSettings:
+        """주장 판정자입니다. 출처가 Codex 면 등급 판정자와 같은 Codex 모델입니다."""
+        return self._codex_or(self.claim_judge)
+
+    def _codex_or(self, gateway: JudgeSettings) -> JudgeSettings:
+        if self.judge_source is JudgeSource.GATEWAY:
+            return gateway
+        codex = self.codex_judge
+        return JudgeSettings(model=codex.model, timeout_seconds=codex.timeout_seconds)
+
+    def require_annotators_apart_from_judge_in_use(self) -> None:
+        """앵커 주석 모델이 실제로 쓰는 판정자와 다른 계열인지 확인합니다. Codex 판정자는 OpenAI 계열입니다.
+
+        읽을 때의 검사(`require_annotators_apart_from_judge`)는 게이트웨이 판정자만 봅니다. 출처는 명령이
+        덮을 수 있어 주석을 부르기 직전에 이것으로 다시 봅니다.
+
+        Raises:
+            ValueError: 주석 모델 하나가 쓰는 판정자와 같은 계열입니다.
+        """
+        if self.judge_source is JudgeSource.CODEX:
+            judge, family = self.codex_judge.model, _CODEX_FAMILY
+        else:
+            judge, family = self.judge.model, _family(self.judge.model)
+        if any(_family(model) == family for model in self.annotation.models):
+            raise ValueError(f"앵커 주석 모델은 판정자({judge})와 다른 계열이어야 합니다")
 
     @model_validator(mode="after")
     def require_annotators_apart_from_judge(self) -> "BenchmarkSettings":
@@ -199,6 +260,9 @@ class BenchmarkEnv(BaseSettings):
     aws_profile: str = ""
     aws_region: str = ""
     results_bucket: str = ""
+    index_database_url: str = ""
+    """검색이 판정 대상인 실험이 실물 색인을 올릴 전용 Postgres(pgvector) 입니다. 개발 DB 를 주면 안 됩니다 —
+    색인 행이 섞입니다."""
 
     @property
     def is_remote_enabled(self) -> bool:

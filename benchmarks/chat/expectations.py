@@ -129,7 +129,7 @@ class Traversal(BaseModel):
     start: tuple[_TraversalStart, ...]
     direction: str = Field(min_length=1)
     depth: int = Field(ge=0)
-    """모델이 탐색 도구에 넘겨야 하는 깊이입니다. 정책 상한에 잘려 frontier 수와 다를 수 있습니다."""
+    """옛 여러 단계 탐색 도구에 넘기던 깊이입니다. 한 걸음 도구로 바뀌어 대조하지 않고, 케이스 파일과 맞추려고 남깁니다."""
 
     frontiers: tuple[tuple[str, ...], ...] = Field(alias="expected_frontiers", min_length=1)
     """관계 조회 차례마다 보낸 항목 id 입니다. 한 차례 안의 순서는 보지 않아 정렬해 둡니다."""

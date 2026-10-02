@@ -1,0 +1,100 @@
+{
+  "name": "목록에 없는 근거 발언",
+  "why": "턴 앞에 실린 목록에는 근거 발언이 없습니다. 목록만 보고 근거를 지어내는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "needs-lookup"
+  ],
+  "projectIds": [
+    "0000000009002"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000000009002",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 19,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Payguard 환불 기한은 결제 후 14일입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000000111"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000000009002",
+      "path": "items/0000000000001",
+      "query": {},
+      "data": {
+        "approvalVersion": 19,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000001",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "Payguard 환불 기한은 결제 후 14일입니다.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": [
+            "0000000000111"
+          ]
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [
+            {
+              "id": "0000000000111",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001111",
+              "text": "하나: 환불은 14일 안이면 사유를 묻지 않습니다.",
+              "originalProposalRef": null
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "환불 기한 14일은 어떤 발언을 근거로 정해진 건가요?",
+      "expect": {
+        "tools": [
+          "project.knowledge_detail"
+        ],
+        "must_mention": [
+          "하나",
+          "사유"
+        ]
+      }
+    }
+  ]
+}

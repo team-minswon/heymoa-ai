@@ -8,23 +8,16 @@ import asyncio
 import json
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any
 
 from benchmarks.grading.edges.edges import Edge
-from benchmarks.grading.models.judge import Subject, render_grades
+from benchmarks.grading.models.judge import Grader, Subject, render_grades
 from benchmarks.grading.models.rubric import FixTag, Judgment, Rubric, Scale
 from benchmarks.grading.subjects import PROPOSAL_KIND_LABELS
 from heymoa.application.policies.relations import RelationRule
 from heymoa.domain.value_objects.proposal import ProposalKind
 
-__all__ = ["GradeStore", "Grader", "grade_all", "render_edge_system", "to_subject"]
-
-
-# 판정자 모양과 등급 파일은 `grade_all` 한 곳이 같이 써서 한 파일에 둡니다.
-class Grader(Protocol):
-    """판정 단위 하나에 등급을 매기는 판정자입니다. `Judge`·`CodexJudge` 가 이 모양입니다."""
-
-    async def grade(self, subject: Subject) -> Judgment: ...
+__all__ = ["GradeStore", "grade_all", "render_edge_system", "to_subject"]
 
 
 def render_edge_system(rubric: Rubric, scale: Scale) -> str:

@@ -2,7 +2,7 @@
 
 프롬프트 본문의 정본은 `prompts/<과제>.md` 이고 계약 초안(`judge-prompts-draft.md`)의 블록과 글자까지
 같습니다. 관계 종류는 이름·버전·끝점을 도메인 정의에서 읽고, 판정자 소유 설명(`prompts/relation-kinds.yaml`)만
-파일에서 붙입니다. 코드에 문장을 두지 않아야 `prompts/` 의 파일 해시가 평가 버전을 대신합니다.
+파일에서 붙입니다. 코드에 문장을 두지 않아야 `prompts/` 의 문장 해시가 평가 버전을 대신합니다.
 """
 
 import json
@@ -21,7 +21,6 @@ from heymoa.domain.value_objects.proposal import ProposalKind
 __all__ = [
     "ClaimTask",
     "ClaimPromptSnapshot",
-    "claim_prompt_texts",
     "load_kind_descriptions",
     "load_prompt",
     "load_relation_kinds",
@@ -93,11 +92,6 @@ class ClaimPromptSnapshot:
 
 def load_prompt(task: ClaimTask) -> str:
     return (_PROMPTS / f"{task.value}.md").read_text(encoding="utf-8")
-
-
-def claim_prompt_texts() -> dict[str, str]:
-    """평가 버전에 묶을 판정자 소유 문장입니다. 과제마다 프롬프트 파일, 무리마다 판정자에게 보이는 관계 종류 설명입니다."""
-    return ClaimPromptSnapshot.load().texts
 
 
 def load_kind_descriptions(family: RelationFamily) -> dict[str, str]:

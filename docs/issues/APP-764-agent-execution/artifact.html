@@ -1,0 +1,114 @@
+<title>채팅 탐색 agent 구조</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* 한 단 문서. 표와 그림이 본문이고 장식은 상태 칩 하나 */
+:root{
+  --bg:#f6f7f5; --surface:#ffffff; --fg:#1d2321; --muted:#5b6662; --line:#d8ddda;
+  --accent:#1f6f5c; --good:#2f7d46; --warn:#a1661a; --bad:#a63b3b;
+  --body:"IBM Plex Sans KR",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#141917; --surface:#1b211f; --fg:#e4e9e6; --muted:#9aa6a1; --line:#2e3633;
+  --accent:#5cc2a6; --good:#6cc487; --warn:#d9a04e; --bad:#e07b7b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141917; --surface:#1b211f; --fg:#e4e9e6; --muted:#9aa6a1; --line:#2e3633;
+  --accent:#5cc2a6; --good:#6cc487; --warn:#d9a04e; --bad:#e07b7b; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.65 var(--body);padding-inline:16px;padding-block:32px 64px}
+main{max-width:860px;margin:0 auto;display:grid;gap:36px}
+h1{font-size:1.9rem;line-height:1.25;margin:0;text-wrap:balance}
+h2{font-size:1.2rem;margin:0 0 10px;text-wrap:balance}
+p{margin:0 0 10px;max-width:68ch}
+.lede{color:var(--muted)}
+.meta{font:12px var(--mono);color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.wrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:6px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:12.5px;letter-spacing:.02em}
+tr:last-child td{border-bottom:0}
+td.n{text-align:right;font-family:var(--mono)}
+.chip{display:inline-block;font:12px var(--mono);padding:1px 7px;border-radius:999px;border:1px solid currentColor}
+.ok{color:var(--good)}.no{color:var(--bad)}.mid{color:var(--warn)}
+code{font-family:var(--mono);font-size:.92em}
+pre.mermaid{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:12px;overflow-x:auto}
+ul{margin:0;padding-left:20px}
+</style>
+<main>
+<header>
+  <div class="meta">APP-764 · heymoa-ai · 2026-10-02</div>
+  <h1>채팅을 얇은 오케스트레이터와 탐색 agent 로</h1>
+  <p class="lede">채팅 agent 가 회의 전사를 통째로 싣고 한 번에 답하던 구조를, 지도만 받는 오케스트레이터가 탐색 agent 에 조회를 맡기고 그 agent 가 찾기 → 고르기 → 한 걸음 → 대조를 되풀이하는 구조로 바꿨습니다. 서버 변경은 없습니다.</p>
+</header>
+
+<section>
+  <h2>한 턴의 흐름</h2>
+  <pre class="mermaid">
+sequenceDiagram
+    participant U as 사용자
+    participant O as 오케스트레이터
+    participant M as 회의 탐색 agent
+    participant P as 계획 갈래
+    participant K as 승인 지식 탐색 agent
+    U->>O: 질문 (범위: 회의록 · 프로젝트 · 홈)
+    O-->>U: 계획 한 문장 (첫 글자, p95 3.4초)
+    par 서로 기다리지 않음
+      O->>P: plan_write (할 일 ≤ 8)
+      P->>M: 의존이 풀린 할 일 (병렬 ≤ 4)
+      M-->>P: 근거 번호 붙은 보고
+      P-->>O: 할 일마다 발견 한 줄
+    and
+      O->>K: 질문 · 찾을 것
+      K-->>O: 발견 · 근거 경로
+    end
+    O-->>U: 근거 표식 붙은 답
+    Note over M,K: 걸음마다 진행 줄이 화면에 섭니다
+  </pre>
+</section>
+
+<section>
+  <h2>무엇이 바뀌었나</h2>
+  <div class="wrap"><table>
+    <tr><th>자리</th><th>전</th><th>후</th></tr>
+    <tr><td>오케스트레이터 맥락</td><td>범위 회의 전사·명제 지도까지</td><td>지도만 (회의 제목·요약 첫머리·노트 목록·승인 항목 색인). 입력 14.7천 → 3.5천 토큰</td></tr>
+    <tr><td>범위</td><td>profile 하나</td><td>활성 범위마다 profile (회의록 페이지 · 프로젝트 페이지 · 홈)</td></tr>
+    <tr><td>조회</td><td>오케스트레이터가 도구를 직접</td><td>탐색 agent (ReAct 루프, 끝에 구조화 보고 <code>report_findings</code>, 못 찾은 것이 남으면 한 번 더)</td></tr>
+    <tr><td>전사 검색</td><td>청크 통째 + 앞뒤 2줄 (대목당 약 1,000자)</td><td>질의 여럿 RRF (벡터 + 트라이그램), 후보 한 줄씩. 맥락은 고른 곳만 한 걸음씩 엽니다</td></tr>
+    <tr><td>관계 조회</td><td>코드가 깊이 3까지 한 번에</td><td>한 홉씩, 이웃을 찾는 것과의 유사도로 정렬해 상위만. 다음 홉은 LLM 이 정합니다 (최대 깊이 6)</td></tr>
+    <tr><td>지연 기준</td><td>실시간 lane 의 15초를 잘못 옮겨 씀</td><td>첫 글자 p95 5초 하나. 턴 전체 시간은 관찰값</td></tr>
+  </table></div>
+</section>
+
+<section>
+  <h2>보류 셋 40건 측정</h2>
+  <p>튜닝에 쓰지 않은 합성 보류 셋(긴 회의 17천~58천 자), 같은 실물 색인, 회차마다 한 번. 1회차 차이는 잡음 범위이고, 지연·걸음 차이는 회차를 넘어 같은 방향입니다.</p>
+  <div class="wrap"><table>
+    <tr><th>조건</th><th class="n">정답 회수</th><th class="n">거짓 부재</th><th class="n">첫 글자 p95</th><th class="n">턴 p50 / p95</th><th class="n">탐색 걸음</th></tr>
+    <tr><td>단일 구조 1·2회차</td><td class="n">36 · 35</td><td class="n">3 · 2</td><td class="n">5.2초</td><td class="n">7.9 / 23.6초</td><td class="n">–</td></tr>
+    <tr><td>맡김 1회차 (결과 4,000자)</td><td class="n">37</td><td class="n">2</td><td class="n">4.4초</td><td class="n">12.6 / 25.3초</td><td class="n">2.6</td></tr>
+    <tr><td>맡김 2회차 (리뷰·예산·대역 수정)</td><td class="n">38</td><td class="n">1</td><td class="n">3.7초</td><td class="n">9.6 / 17.9초</td><td class="n">1.9</td></tr>
+    <tr><td>1단계 (후보 줄·열기·추론 절차)</td><td class="n">37</td><td class="n">2</td><td class="n">3.4초</td><td class="n">15.9 / 28.7초</td><td class="n">2.9</td></tr>
+    <tr id="final"><td>2단계 (계획·실행·한 걸음·지도 제거)</td><td class="n">38</td><td class="n">1</td><td class="n">3.7초</td><td class="n">15.2 / 43.9초</td><td class="n">계획 9턴</td></tr>
+  </table></div>
+</section>
+
+<section>
+  <h2>지키는 선</h2>
+  <div class="wrap"><table>
+    <tr><th>선</th><th>상태</th><th>어떻게</th></tr>
+    <tr><td>전사 통째 넣기 금지</td><td><span class="chip ok">지킴</span></td><td>지도와 후보 줄·열린 구간만</td></tr>
+    <tr><td>명제 전부 넣기 금지</td><td><span class="chip ok">지킴</span></td><td>명제 지도를 빼고 <code>proposals_search</code> → <code>proposal_open</code> 만</td></tr>
+    <tr><td>상한 없는 홉·팬아웃 금지</td><td><span class="chip ok">지킴</span></td><td>홉 깊이 6, 할 일 8·재계획 3·동시 worker 4, 턴 단위 읽기 동시 6</td></tr>
+    <tr><td>점수 장치 금지</td><td><span class="chip ok">지킴</span></td><td>답을 본 뒤 정규식·동의어·케이스 겨냥 줄을 넣지 않음. 앞서 넣은 11개는 되돌림</td></tr>
+  </table></div>
+</section>
+
+<section>
+  <h2>남은 것</h2>
+  <ul>
+    <li><a href="https://linear.app/minswon/issue/APP-822">APP-822</a> 서버 조회 보강: 회의 분석 항목 단위 인용, 전사 줄 순번, 명제 커버리지, 노트 목록 페이징</li>
+    <li>채점 규칙의 거짓 양성 하나: 부정문 "6%로 승인됐는지는 확인하지 못했습니다" 가 금지 정규식에 걸립니다. 답을 본 뒤라 기대값은 고치지 않았습니다</li>
+    <li>질문과 답으로 갈린 담당 배정(「설명회 자료는 누가?」→「제가 만들게요」)은 분석이 없는 회의에서 아직 못 찾습니다</li>
+    <li>판정자 등급(eval)은 이번에 돌리지 않았습니다. 규칙 판정과 답 판독만입니다</li>
+  </ul>
+</section>
+</main>

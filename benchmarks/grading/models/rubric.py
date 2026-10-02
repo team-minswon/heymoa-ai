@@ -10,11 +10,32 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-__all__ = ["RUBRICS", "FixTag", "Judgment", "Rubric", "Scale", "load_rubric", "load_scale"]
+__all__ = [
+    "GATES",
+    "RUBRICS",
+    "FixTag",
+    "GateAnswer",
+    "Judgment",
+    "Rubric",
+    "Scale",
+    "load_rubric",
+    "load_scale",
+]
 
 RUBRICS = Path(__file__).parents[1] / "rubrics"
 
 _GRADES = frozenset({1, 2, 3, 4, 5})
+
+GATES = frozenset({"stale_as_current", "outside_scope_undisclosed"})
+"""루브릭이 등급과 따로 물을 수 있는 칸입니다. `Judgment` 의 같은 이름 칸에 답이 옵니다."""
+
+
+class GateAnswer(StrEnum):
+    """gate 칸의 답입니다. 칸이 묻는 내용이 그 단위의 근거에 없으면 해당 없음이고 분모에 넣지 않습니다."""
+
+    TRUE = "참"
+    FALSE = "거짓"
+    NOT_APPLICABLE = "해당 없음"
 
 
 class FixTag(StrEnum):
@@ -58,12 +79,25 @@ class Rubric(BaseModel):
     missing: tuple[str, ...]
     """등급을 매기지 않고 결측으로 세는 경우입니다."""
 
+    gates: dict[str, str] = {}
+    """등급과 합치지 않고 따로 보고할 판정입니다(칸 이름 → 판정자에게 묻는 문장). 칸은 `GATES` 안에서 고릅니다."""
+
     executed: bool
     """이 이슈의 실험 실행기가 이 자리를 돌리나입니다. 아니면 보고서에 "실행 안 함"으로 나옵니다."""
 
     not_executed_reason: str = ""
 
+    quality_checks: bool = True
+    """판정자에게 안전·schema·내용 보존·humanize-korean 칸을 내라고 싣나입니다. 후보 판정(`live-batch`)이 씁니다."""
+
     _five = field_validator("grades")(_require_five)
+
+    @field_validator("gates")
+    @classmethod
+    def _known_gates(cls, gates: dict[str, str]) -> dict[str, str]:
+        if unknown := set(gates) - GATES:
+            raise ValueError(f"판정자가 답할 칸이 없는 gate 입니다: {sorted(unknown)}")
+        return gates
 
 
 class Judgment(BaseModel):
@@ -79,6 +113,8 @@ class Judgment(BaseModel):
     korean_s1: int | None = Field(default=None, ge=0)
     korean_s2: int | None = Field(default=None, ge=0)
     content_preservation_failure: bool | None = None
+    stale_as_current: GateAnswer | None = None
+    outside_scope_undisclosed: GateAnswer | None = None
     """Candidate 판정은 이 다섯 값을 모두 요구합니다. 예전 cassette는 읽되 판정 근거로 쓰지 않습니다."""
 
 

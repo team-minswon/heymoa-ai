@@ -46,6 +46,16 @@ class FusedSearch(TranscriptSearch):
             for k in ranked[:limit]
         ]
 
+    async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:
+        """어느 레인으로든 찾을 수 있는 회의입니다. 검색처럼 한 레인이 죽어도 나머지로 답합니다."""
+        settled = await asyncio.gather(
+            *(lane.find_indexed_notes(note_ids) for lane in self._lanes), return_exceptions=True
+        )
+        found = [result for result in settled if not isinstance(result, BaseException)]
+        if not found:
+            raise SearchUnavailableError("모든 레인이 실패했습니다")
+        return frozenset().union(*found)
+
 
 def _key(hit: SearchHit) -> tuple[str, int, str]:
     return (hit.note_id, hit.start_ms, hit.text)

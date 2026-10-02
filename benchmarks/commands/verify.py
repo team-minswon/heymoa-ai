@@ -11,6 +11,7 @@ from benchmarks.budget.pricing import UnknownModelError
 from benchmarks.commands.judging import (
     add_judge_options,
     build_judge_budget,
+    is_gateway_free,
     upload_judged,
     with_judge_model,
 )
@@ -36,11 +37,13 @@ def add_verify(parser: argparse.ArgumentParser) -> None:
 def verify(args: argparse.Namespace, settings: BenchmarkSettings, archive: ResultArchive) -> int:
     try:
         settings = with_judge_model(args, settings)
-        budget = build_judge_budget(args, settings)
+        # 앵커를 안 주면 주석 모델을 게이트웨이로 불러 Codex 판정자여도 과금됩니다.
+        unbilled = is_gateway_free(settings) and args.anchors is not None
+        budget = None if unbilled else build_judge_budget(args, settings)
     except (OSError, ValueError, yaml.YAMLError) as error:
         print(error)
         return 2
-    if budget is None or not _can_price_annotators(args, settings, budget):
+    if not unbilled and (budget is None or not _can_price_annotators(args, settings, budget)):
         return 2
     if not confirm_remote_access(archive):
         return 2

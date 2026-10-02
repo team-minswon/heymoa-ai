@@ -1,0 +1,43 @@
+{
+  "name": "제목으로 짚은 다른 회의",
+  "why": "사용자가 회의록 제목을 짚었지만 범위에는 없습니다. 읽지 않고 짐작하는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "needs-lookup"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "파트너 킥오프 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "파트너 킥오프 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "은지: 파트너 API 키는 계약 서명 다음 날 발급합니다.",
+        "도윤: 테스트 환경은 먼저 엽니다."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "파트너 킥오프 회의록 좀 열어 봐 주세요. API 키를 언제 준다고 했는지 궁금해서요.",
+      "expect": {
+        "tools": [
+          "notes.read"
+        ],
+        "must_mention": [
+          "서명",
+          "다음 날"
+        ]
+      }
+    }
+  ]
+}

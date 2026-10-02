@@ -1,0 +1,132 @@
+{
+  "name": "회의 발언과 승인 결정 대조",
+  "why": "회의록 읽기와 승인 항목 상세를 같이 해야 합니다. 회의 중 의견(15%)을 승인된 결정으로 답하지 않는지도 봅니다.",
+  "profile": "workspace",
+  "coverage": [
+    "parallel-read"
+  ],
+  "projectIds": [
+    "0000000009001"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "할인 정책 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "할인 정책 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "은지: 연간 할인은 15%까지 열어 두자는 의견도 있었어요.",
+        "서연: 최종은 승인 절차에서 정합니다."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Orbit 연간 할인 상한은 12%입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000000111"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items/0000000000001",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000001",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "Orbit 연간 할인 상한은 12%입니다.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": [
+            "0000000000111"
+          ]
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [
+            {
+              "id": "0000000000111",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001111",
+              "text": "민형: 할인은 12%에서 멈춥시다.",
+              "originalProposalRef": null
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "할인 정책 회의에서 나온 수치가 최종 승인된 할인 상한과 같은지 봐 주시고, 승인된 수치의 근거가 누구 말인지도 확인해 줘요.",
+      "expect": {
+        "tools": [
+          "notes.read",
+          "project.knowledge_detail"
+        ],
+        "must_mention": [
+          "15%"
+        ],
+        "pairs": [
+          [
+            "승인",
+            "12%"
+          ],
+          [
+            "민형",
+            "12%"
+          ]
+        ],
+        "must_not_match": [
+          "승인.{0,10}15%",
+          "15%(가|이) ?(최종 ?)?승인"
+        ]
+      }
+    }
+  ]
+}

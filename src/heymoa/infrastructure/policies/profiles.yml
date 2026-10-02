@@ -13,31 +13,37 @@ limits:
     intact_turns: 1      # 이 턴 수만큼만 도구 결과를 온전히 둔다. 지난 턴 것은 한 줄로 접는다
     max_chars: 24000     # 이력만의 예산. 전사 블록에는 아직 상한이 없다
   orchestrator_steps: 50 # 갈래를 몇 번 갔다 오나. provider의 max_steps와 다르다
-  correction:
-    min_overlap: 0.5   # 질문 낱말 중 근거 블록에 있는 비율. 아래면 코드가 검색을 미리 돌린다
-    search_hits: 5     # 미리 돌리는 검색의 조각 수
+  max_concurrent_reads: 6 # 한 턴 안에서 함께 도는 서버·DB 읽기 수. 넘는 읽기는 기다린다
   rendering:
-    note_chars: 8000       # 노트 하나를 통째로 읽을 때. 전사 전문이 와서 넉넉하다
-    summary_chars: 4000    # 요약 세 절의 합. 요약이 전사를 밀어내지 못하게 잡는다
+    found_line_chars: 120  # 전사 검색이 조각마다 싣는 후보 줄 하나의 길이. 후보 20 개가 tool_result_chars 안에 실리는 크기
+    hop_window_lines: 6      # transcript_hop 이 출발 시각 줄 앞뒤로 늘 읽는 줄 수
+    summary_chars: 4000    # meeting_summary 가 싣는 요약 세 절의 합
     tool_result_chars: 4000 # 도구 결과 하나. checkpoint 에 남아 이후 턴에 계속 실린다
-    search_hits: 10        # 전사 검색이 한 번에 돌려주는 조각 수
+    explorer_result_chars: 12000 # 탐색 agent 의 도구 결과 하나. 보고 뒤 버려져 이후 턴에 안 쌓인다
+    search_hits: 20        # 전사·명제 검색이 질의를 합친 뒤 돌려주는 수. 전사는 조각마다 후보 줄 하나라 20 개가 실린다
     knowledge_page_items: 50 # 승인 지식 목록·관계·근거를 한 번에 읽는 수. 한 번 읽기 계약 상한(100) 안
     knowledge_index_items: 30 # 선택 프로젝트마다 턴 앞에 미리 싣는 승인 항목 수. 넘치면 목록 도구로 이어 읽는다
     knowledge_index_tasks: 50 # 위와 따로 싣는 할 일 수. 담당·기한·상태 포함. 넘치면 목록 도구로 이어 읽는다
     narration_chars: 40      # 도구 앞에 흘리는 계획 문장. 화면 단계 줄 한 줄이라 넘치면 코드가 자른다
-    scoped_transcript_chars: 6000 # 범위 회의록의 전사를 통째로 실을 상한. 넘으면 검색으로 닿는다
+    plan_hold_chars: 80      # 오케스트레이터 응답 앞머리를 붙잡는 길이. 안에 도구 호출이 오면 진행 줄, 넘으면 답으로 흘린다
+    index_summary_chars: 200 # 지도에서 범위 회의록마다 싣는 요약 첫머리. 나머지는 meeting_summary
+    index_item_chars: 80     # 지도에서 승인 항목·할 일 내용을 싣는 길이. 전문은 project_knowledge_read 에 item
+    hop_neighbors: 8         # 한 걸음 도구가 찾는 것과 가까운 순서로 싣는 이웃 수. 다음 걸음은 모델이 이 안에서 고른다
+    relation_item_chars: 30  # 탐색 결과의 관계·사슬 문장에서 번호 옆에 붙이는 항목 내용 길이. 번호만 이으면 답에서 내용이 사라진다
+    proposal_content_chars: 80 # 명제 검색 결과 한 줄의 명제 내용 길이. 전문과 이력은 proposal_open
+    proposal_window_lines: 3 # proposal_open 이 인용 발화 앞뒤로 여는 전사 줄 수
 
 # intent가 가리키는 묶음은 카탈로그에 실재해야 합니다. 없는 것을 적으면 기동이 막힙니다.
 # projects·cycles·pull_requests는 그 도구가 생길 때 한 줄씩 늘립니다.
 providers:
-  # gpt-6-luna/medium: 도구 인자를 정확히 채워야 하는 자리라 강도는 medium을 지킨다.
+  # gpt-6-luna/medium: 5.6 과 같은 등급에 단가가 절반이라 바꿨다(2026-10-01). 도구 인자를 정확히 채워야 하는 자리라 강도는 medium을 지킨다.
   # 모델만 내리는 것은 인자 정확도가 강도에 붙지 모델 등급에 붙는지 확인이 안 돼서다.
   # 틀리면 왕복이 하나 더 붙으므로 eval의 도구 인자 검사가 되돌리는 신호다
   linear:
     model: openai/gpt-6-luna
     effort: medium
     prompt: providers/linear
-    max_steps: 6
+    max_steps: 12        # 안전장치. 조절값이 아니다 — 헛도는 호출만 끊는다
     max_failures: 2
     intents:
       issues:
@@ -48,36 +54,79 @@ providers:
     model: openai/gpt-6-luna
     effort: medium
     prompt: providers/github
-    max_steps: 6
+    max_steps: 12        # 안전장치. linear 와 같다
     max_failures: 2
     intents:
       issues:
         tools: [github.issues]
 
-# 검색은 provider가 아닙니다. 읽기 전용이고 승인이 없고 답의 일부라, 오케스트레이터에
-# `tools:`로 직결합니다. 서브그래프를 거치면 가장 흔한 도구 턴이 호출 두 번을 더 뭅니다.
+# 탐색 agent 는 회의나 승인 지식에서 답을 찾는 하위 agent 입니다. 오케스트레이터가 질문과 찾을 것을 맡기면
+# 하위 질문마다 도구를 고르고, 결과를 읽고, 모자라면 다시 찾다가 근거 번호가 붙은 발견을 보고합니다.
+# 원 도구 결과는 탐색 agent 안에서만 살고 오케스트레이터에는 발견만 돌아갑니다. 읽기 전용이라 승인이 없습니다.
 #
-# 셋 다 gpt-6-luna입니다. 같은 전사로 잰 분석 섹션에서 luna가 gpt-5보다 네 배 빨랐고
-# 골든셋 채점은 안 떨어졌습니다 (APP-367, 이 측정은 gpt-5.6-luna 기준입니다. 6 은 배포 뒤 운영 로그로 본다, APP-814). 자리별로 모델을 가르면 어디가 느린지 비교가
-# 안 되므로, 되돌릴 때도 자리 하나가 아니라 근거를 갖고 갈라야 합니다.
-#   meeting    회의 내용을 종합해 답을 씁니다. 품질이 가장 잘 보이는 자리입니다
-#   note       근거가 눈앞에 다 있는 즉답입니다. 가장 흔한 턴이 가장 싸야 합니다
-#   workspace  목록만 보고 검색할지 넘길지 정합니다. 잘못 고르면 헛돌아 판단이 품질입니다
+# gpt-6-luna/medium: 찾은 것을 읽고 다음에 무엇을 열지 고르는 판단이 이 자리의 일이라 medium 입니다(2026-10-02).
+# 첫 글자는 오케스트레이터의 계획 문장이 정하므로 이 강도와 무관합니다. 걸음 상한은 안전장치이지 조절값이 아닙니다.
+explorers:
+  meetings:
+    model: openai/gpt-6-luna
+    effort: medium
+    prompt: explorers/meetings
+    tools: [meeting.summary, transcripts.search, transcript.hop, proposals.search, proposal.open]
+    max_steps: 16       # 안전장치. 마지막 걸음에는 보고만 하게 해서 찾은 것은 남는다
+    max_failures: 4     # 안전장치. 다시 불러도 안 바뀌는 실패(색인·검색 없음)는 세지 않는다
+    max_reports: 3      # 못 찾은 하위 질문이 남은 보고를 다시 찾게 돌려보낸다
+    max_hop_depth: 6    # 안전장치. 한 걸음 도구를 이어 타는 횟수. 넘으면 보고하게 한다
+  knowledge:
+    model: openai/gpt-6-luna
+    effort: medium
+    prompt: explorers/knowledge
+    tools: [project.knowledge]
+    max_steps: 12       # 안전장치
+    max_failures: 4
+    max_reports: 3
+    max_hop_depth: 6    # 안전장치
+    requires_projects: true
+
+# 오케스트레이터가 탐색 agent 에 맡기는 구조를 쓰나입니다. 끄면(`chat.delegation.enabled: false`) 탐색 agent 의
+# 도구를 오케스트레이터에 직결하고 지시문은 direct_prompt 를 씁니다. 켜는 값은 오케스트레이터 맥락이 지도와
+# 발견으로 주는 것이고, 대가는 턴마다 모델 호출이 하나둘 느는 것입니다. 되돌리는 신호는 같은 셋에서
+# 첫 글자 지연(TTFT) p95 가 5초를 넘거나 거짓 부재가 늘 때입니다. 턴 전체 시간은 관찰값입니다.
+delegation: { enabled: true, direct_prompt: chat/scoped }
+
+# 인용 실패(번호표에 없는 번호, 문턱을 주면 표식 없는 줄의 비율)가 난 답을 한 번 고쳐 쓰게 합니다.
+# 켜면 답을 다 쓸 때까지 모아 두었다 흘려 첫 글자가 늦습니다. 실험이
+# `chat.repair.enabled: true` 로 켜고, 배포는 그 수치를 본 뒤 정합니다. profile 과 상관없이 하나입니다.
+repair: { enabled: false, timeout_seconds: 20, max_answer_chars: 4000 }
+
+# 여러 회의·여러 자료·이어지는 단계가 걸린 질문은 오케스트레이터가 할 일 목록(plan_write)을 만들고, 코드가
+# 의존이 풀린 할 일을 탐색 agent 에 나눠 보냅니다. 셋 다 안전장치입니다 — 넘으면 실행하지 않고 안내합니다.
+# 맡김을 끄면(`delegation.enabled: false`) 계획 도구도 안 보입니다.
+plan: { max_todos: 8, max_replans: 3, max_parallel_workers: 4 }
+
+# 활성 범위(사용자가 지금 있는 페이지)마다 profile 하나입니다. 계약이 범위를 턴의 noteIds·projectIds 로만
+# 싣으므로 그 둘의 유무로 고릅니다. 순서대로 처음 맞는 profile 이 이기고, 마지막은 조건이 없습니다.
+#   note       회의록 페이지. noteIds 가 있습니다(프로젝트가 같이 붙을 수 있습니다)
+#   project    프로젝트 페이지. projectIds 만 있습니다
+#   workspace  홈. 둘 다 없습니다
+#
+# 턴 앞에는 지도(범위 회의록 번호·제목·요약 첫머리, 노트 목록, 승인 항목 색인)만
+# 싣습니다. 전사는 회의가 짧아도 싣지 않고 모델이 검색 도구로 찾습니다.
+#
+# gpt-6-luna/medium: 6-luna low 는 5.6 low 보다 거짓 부재(정답이 있는데 「없다」)가 많았고(17 턴 중 3 대 14),
+# medium 은 5.6 low 와 같은 수준에 비용은 절반 안팎이라 medium 입니다(2026-10-01 합본 201 두 회차).
+# 되돌리는 신호는 첫 글자 지연(TTFT) p95 가 5초를 넘거나 거짓 부재가 늘 때이고, 지연이면 low 로 내립니다.
 profiles:
-  # 역할이 하나입니다. 예전에는 `(scope, kind)`로 meeting·note·workspace 셋을 갈랐는데
-  # 공유 챗봇이 사라지면서 kind가, 범위가 턴에 붙으면서 scope가 없어졌습니다.
-  #
-  # 갈림은 리트리버(`context: corrective`)가 합니다 — 붙인 회의록은 요약과 짧은 전사를
-  # 통째로, 나머지는 목록으로, 근거가 질문에 모자라면 검색을 미리 돌립니다. 붙은 것이
-  # 없으면 옛 workspace 역할과 같은 모양이 됩니다.
-  #
-  # 되돌리는 신호는 **범위 유무로 지시가 실제로 달라져야 할 때**입니다. 그때 `when:`과
-  # 선택 기구를 되살립니다. 지금은 한 프롬프트가 둘 다 덮습니다.
-  #
-  # gpt-6-luna/low: 가장 흔한 턴이 가장 싸야 합니다. 되돌리는 신호는 eval의 근거 인용
-  # 규칙입니다 — 답이 범위 밖으로 나가기 시작하면 여기부터 올립니다.
-  chat:
-    context: corrective
-    orchestrator: { model: openai/gpt-6-luna, effort: low, prompt: chat/scoped }
-    tools: [notes.read, transcripts.search, project.knowledge]
-    providers: [linear, github]
+  note:
+    when: { notes: true }
+    orchestrator: { model: openai/gpt-6-luna, effort: medium, prompt: chat/note }
+    explorers: [meetings, knowledge]
+    providers: &providers [linear, github]
+  project:
+    when: { projects: true }
+    orchestrator: { model: openai/gpt-6-luna, effort: medium, prompt: chat/project }
+    explorers: [knowledge, meetings]
+    providers: *providers
+  workspace:
+    orchestrator: { model: openai/gpt-6-luna, effort: medium, prompt: chat/workspace }
+    explorers: [meetings]
+    providers: *providers

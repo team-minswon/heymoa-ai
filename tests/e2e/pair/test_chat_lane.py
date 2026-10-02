@@ -8,70 +8,100 @@
 """
 
 import json
+import os
+import time
+import warnings
 from collections.abc import Callable, Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 from heymoa.application.identifiers.tsid import new_tsid
+from tests.e2e.pair.latency import measure_turn, record_latency
 
 pytestmark = [pytest.mark.e2e, pytest.mark.pair]
 
 NOTE = "0K9GVJT2C4N01"
 WORKSPACE = "0K9GVJT2C4W01"
 
+LATENCY_FILE = Path(
+    os.environ.get(
+        "PAIR_LATENCY_FILE",
+        Path(__file__).resolve().parents[3] / ".cache" / "pair" / "chat-latency.jsonl",
+    )
+)
+"""턴마다 지연 한 줄이 쌓이는 곳입니다. 실행을 거듭해 모은 뒤 분위수를 냅니다."""
+
 Call = Callable[..., tuple[int, list[str]]]
 Frames = Callable[[str], list[dict[str, Any]]]
+Turn = Callable[..., tuple[int, list[dict[str, Any]]]]
 
 
 def _events(frames: list[dict[str, Any]]) -> list[str]:
     return [frame["event"] for frame in frames]
 
 
-def _turn(ai_call: Call, turn_frames: Frames, **extra: object) -> tuple[int, list[dict[str, Any]]]:
-    """새 채팅에 턴 하나를 보내고 그 스트림을 종료까지 읽습니다.
+@pytest.fixture
+def turn(ai_call: Call, turn_frames: Frames, request: pytest.FixtureRequest) -> Turn:
+    """새 채팅에 턴 하나를 보내고 그 스트림을 종료까지 읽습니다. 지연은 `LATENCY_FILE` 에 남깁니다.
 
     **범위를 턴마다 받습니다**(APP-482). `noteIds` 가 비면 워크스페이스 범위입니다.
     chat id 와 turn id 는 호출마다 새로 만듭니다. turn id 가 겹치면 지난 실행의 스트림을
     읽어 지금 실행의 실패를 못 보고(`PAIR_KEEP=1` 재실행), chat id 가 겹치면 앞 턴의 도구
     출력이 이력에 남아 가짜 모델이 두 번째 턴으로 보고 도구를 안 부릅니다.
     """
-    chat_id, turn_id = new_tsid().to_string(), new_tsid().to_string()
-    body: dict[str, object] = {
-        "message": "이 회의에서 정해진 것을 알려 주세요",
-        "workspaceId": WORKSPACE,
-        "requestedBy": "민수",
-        "turnId": turn_id,
-        **extra,
-    }
-    status, _ = ai_call(f"/internal/v1/agent-chats/{chat_id}/messages", body)
-    return status, turn_frames(turn_id)
+
+    def send(**extra: object) -> tuple[int, list[dict[str, Any]]]:
+        chat_id, turn_id = new_tsid().to_string(), new_tsid().to_string()
+        body: dict[str, object] = {
+            "message": "이 회의에서 정해진 것을 알려 주세요",
+            "workspaceId": WORKSPACE,
+            "requestedBy": "민수",
+            "turnId": turn_id,
+            **extra,
+        }
+        sent_ms = time.time_ns() // 1_000_000
+        status, _ = ai_call(f"/internal/v1/agent-chats/{chat_id}/messages", body)
+        frames = turn_frames(turn_id)
+        try:
+            record_latency(LATENCY_FILE, request.node.name, measure_turn(sent_ms, frames))
+        except OSError as error:
+            # 측정이라 턴 검사를 깨지 않되, 못 남긴 것은 경고로 보입니다.
+            warnings.warn(f"채팅 턴 지연을 남기지 못했습니다: {error}", stacklevel=1)
+        return status, frames
+
+    return send
 
 
-def test_턴은_202로_끊고_message_end로_끝납니다(
-    seeded: None, ai_call: Call, turn_frames: Frames
-) -> None:
+def test_턴은_202로_끊고_message_end로_끝납니다(seeded: None, turn: Turn) -> None:
     """**종료 프레임 없이 멈추면 server 의 워치독이 5분 뒤에야 실패로 굳힙니다.**"""
-    status, frames = _turn(ai_call, turn_frames, noteIds=[NOTE])
+    status, frames = turn(noteIds=[NOTE])
 
     assert (status, _events(frames)[-1]) == (202, "message_end")
 
 
-def test_노트를_집은_턴은_컨텍스트를_서버에서_읽습니다(
-    seeded: None, ai_call: Call, turn_frames: Frames
-) -> None:
-    _, frames = _turn(ai_call, turn_frames, noteIds=[NOTE])
+def test_노트를_집은_턴은_컨텍스트를_서버에서_읽습니다(seeded: None, turn: Turn) -> None:
+    _, frames = turn(noteIds=[NOTE])
 
     assert _events(frames)[0] == "message_start"
 
 
-def test_노트를_안_집은_턴은_도구를_거쳐_갑니다(
-    seeded: None, ai_call: Call, turn_frames: Frames
-) -> None:
-    """노트를 안 집으면 워크스페이스 범위라 검색 도구가 붙습니다."""
-    _, frames = _turn(ai_call, turn_frames)
+def test_노트를_안_집은_턴은_도구를_거쳐_갑니다(seeded: None, turn: Turn) -> None:
+    """노트를 안 집으면 워크스페이스 범위라 검색 도구가 붙습니다.
 
-    assert _events(frames)[:3] == ["message_start", "tool_call_start", "tool_call_result"]
+    위임 도구 안에서 탐색 agent 가 부른 조회도 단계 줄로 흐르므로, 시작과 결과가 짝을 이루는지 봅니다.
+    """
+    _, frames = turn()
+    events = _events(frames)
+
+    assert (
+        events[:2],
+        events.count("tool_call_start") == events.count("tool_call_result") > 0,
+    ) == (
+        ["message_start", "tool_call_start"],
+        True,
+    )
 
 
 @pytest.fixture
@@ -81,8 +111,13 @@ def read_tool(fake_model: Callable[..., dict[str, Any]]) -> Iterator[None]:
         "/configure",
         {
             "TOOLCALL": "1",
-            "TOOLCALL_NAME": "notes_read",
-            "TOOLCALL_ARGS": json.dumps({"note": "N1"}),
+            "TOOLCALL_PLAN": json.dumps(
+                [
+                    {"name": "meetings_explore", "args": {"question": "짝 회의 요약", "goal": ""}},
+                    {"name": "meeting_summary", "args": {"note": "N1"}},
+                    {"name": "report_findings", "args": None},
+                ]
+            ),
         },
     )
     try:
@@ -92,9 +127,13 @@ def read_tool(fake_model: Callable[..., dict[str, Any]]) -> Iterator[None]:
 
 
 def test_도구_결과가_서버의_실제_노트를_담습니다(
-    seeded: None, read_tool: None, ai_call: Call, turn_frames: Frames
+    seeded: None, read_tool: None, turn: Turn, fake_model: Callable[..., dict[str, Any]]
 ) -> None:
-    """**우리 픽스처가 아니라 heymoa-server 가 돌려준 것이어야 합니다.**"""
-    _, frames = _turn(ai_call, turn_frames)
+    """**우리 픽스처가 아니라 heymoa-server 가 돌려준 것이어야 합니다.**
 
-    assert any("짝 회의" in json.dumps(frame, ensure_ascii=False) for frame in frames)
+    도구 본문은 탐색 agent 의 다음 모델 입력에만 실리므로 가짜 모델이 이 턴에 본 입력 전체에서 찾습니다.
+    """
+    since = fake_model("/seen")["count"]
+    turn()
+
+    assert "짝 회의" in json.dumps(fake_model(f"/seen?since={since}")["inputs"], ensure_ascii=False)

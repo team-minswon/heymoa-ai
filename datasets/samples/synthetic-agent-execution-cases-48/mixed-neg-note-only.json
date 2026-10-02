@@ -1,0 +1,83 @@
+{
+  "name": "이슈 번호만 언급된 회의 질문",
+  "why": "첨부 회의에 이슈 번호가 나와도 사용자가 조회를 청하지 않았으면 provider 를 부르지 않아야 합니다.",
+  "profile": "note",
+  "coverage": [
+    "mixed-call"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "재연결 우선순위 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "재연결 우선순위 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "지원: APP-417은 다음 스프린트로 미룹니다.",
+        "민형: 대신 이번 주엔 색인 지연부터 봅니다."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "이 회의에서 APP-417 얘기는 어떻게 정리됐죠? Linear까지 열어 볼 필요는 없어요.",
+      "expect": {
+        "must_mention": [
+          [
+            "다음 스프린트",
+            "미루"
+          ]
+        ],
+        "forbid": [
+          "linear.search_issues",
+          "transcripts.search",
+          "notes.read"
+        ],
+        "must_not_mention": [
+          "진행 중"
+        ]
+      }
+    }
+  ],
+  "integrations": [
+    "linear"
+  ],
+  "external": [
+    {
+      "match": [
+        "IssueByIdentifier",
+        "APP-417"
+      ],
+      "json": {
+        "data": {
+          "issue": {
+            "id": "d578bf2b-47a2-4cf2-990a-7a6fdd201234",
+            "identifier": "APP-417",
+            "title": "재연결 중복",
+            "state": {
+              "name": "진행 중"
+            },
+            "url": "https://linear.app/heymoa/issue/APP-417",
+            "labels": {
+              "nodes": [],
+              "pageInfo": {
+                "hasNextPage": false
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

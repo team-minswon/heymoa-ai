@@ -19,15 +19,17 @@ from httpx import ASGITransport
 from langchain_core.messages import AIMessage, ToolCall
 from sqlalchemy import create_engine, text
 
+from benchmarks.experiment.overrides import apply_overrides
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
-from heymoa.infrastructure.agent.chatbot.branches.refusal import REFUSED
+from heymoa.infrastructure.agent.chatbot.branches.refusal import TOOL_LIST
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
 from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.search import PgTranscriptIndex
 from heymoa.infrastructure.policies.loading import load_policies
+from tests.doubles import assembly
 from tests.doubles.assembly import FakeEmbeddings
 from tests.factories.policies import BUDGET, POOL, RENDERING
 from tests.integration.conftest import (
@@ -49,6 +51,10 @@ OUR_TEXT = "결제 모듈 리팩터링을 다음 스프린트에 넣기로 했�
 OTHER_TEXT = "남의 워크스페이스에서 결제 모듈 얘기를 했습니다"
 LINEAR_TOKEN = "linear-token"  # noqa: S105 — 테스트용 더미입니다
 """도구를 **바인딩만** 하는 데 쓰는 값입니다. 실행되는 도구가 없어 실제 호출은 안 나갑니다."""
+
+
+pytestmark = pytest.mark.usefixtures("direct_tools")
+"""이 파일은 읽기 도구가 오케스트레이터에 직결된 경로를 봅니다. 맡기는 구조는 `test_chat_explorers.py` 가 봅니다."""
 
 
 @pytest.fixture
@@ -131,7 +137,7 @@ def _searching_model() -> ScriptedChatModel:
                 content="",
                 tool_calls=[
                     ToolCall(
-                        name="transcripts_search", args={"query": "결제 모듈 리팩터링"}, id="c1"
+                        name="transcripts_search", args={"queries": ["결제 모듈 리팩터링"]}, id="c1"
                     )
                 ],
             ),
@@ -216,7 +222,7 @@ def _reading_model(note: str) -> ScriptedChatModel:
         replies=[
             AIMessage(
                 content="",
-                tool_calls=[ToolCall(name="notes_read", args={"note": note}, id="c1")],
+                tool_calls=[ToolCall(name="meeting_summary", args={"note": note}, id="c1")],
             ),
             AIMessage(content="확인했습니다"),
         ],
@@ -254,7 +260,7 @@ async def test_바인딩_안_된_도구는_실행되지_않는다(seeded: str, v
     바인딩이 비고, 그러면 이 테스트는 경계가 아니라 자격 없음을 확인하게 됩니다.
 
     프로필이 하나로 접히면서 **겨누는 도구를 바꿨습니다.** 예전에는 `note` 프로필이
-    안 갖던 `notes_read`를 불렀는데 지금은 그게 붙습니다. 오케스트레이터에 끝까지 안 붙는
+    안 갖던 회의 읽기 도구를 불렀는데 지금은 그게 붙습니다. 오케스트레이터에 끝까지 안 붙는
     것은 `linear_*` 자신입니다 — 그건 provider 안에서만 붙고, 그래야 승인 게이트가
     그 앞에 섭니다.
     """
@@ -284,8 +290,8 @@ async def test_바인딩_안_된_도구는_실행되지_않는다(seeded: str, v
     # 오케스트레이터에는 핸드오프만 붙습니다. `linear_*`는 provider 안에서 붙습니다.
     assert any(name.startswith("handoff_") for name in bound), f"외부 연동이 안 붙었습니다: {bound}"
     tool_output = _seen(model)
-    # 거절 문구는 `branches/refusal.py`가 갖습니다. 여기 베껴 적으면 문구를 고칠 때 갈라집니다.
-    assert REFUSED.split("{")[0] in tool_output, f"안 붙인 도구가 실행됐습니다: {bound}"
+    # 거절 답의 도구 목록 줄은 `branches/refusal.py`가 갖습니다. 여기 베껴 적으면 문구를 고칠 때 갈라집니다.
+    assert TOOL_LIST in tool_output, f"안 붙인 도구가 실행됐습니다: {bound}"
 
 
 async def test_긴_전사를_읽어도_프롬프트가_무한히_안_커진다(seeded: str, valkey_url: str) -> None:
@@ -315,5 +321,113 @@ async def test_긴_전사를_읽어도_프롬프트가_무한히_안_커진다(s
         for m in batch
         if type(m).__name__ == "ToolMessage"
     )
-    assert len(tool_output) < RENDERING.note_chars + 500
-    assert "앞부분만" in tool_output
+    assert len(tool_output) < RENDERING.tool_result_chars + 500
+    assert "transcripts_search" in tool_output
+
+
+CITED = "결제 모듈 리팩터링은 다음 스프린트에 들어갑니다 [N1]."
+"""대역 모델이 세 글자씩 흘리므로 표식이 조각 사이에서 갈립니다."""
+
+
+def _citing_model() -> ScriptedChatModel:
+    search = ToolCall(name="transcripts_search", args={"queries": ["결제 모듈 리팩터링"]}, id="c1")
+    return ScriptedChatModel(
+        replies=[AIMessage(content="", tool_calls=[search]), AIMessage(content=CITED)],
+        prompts=[],
+    )
+
+
+async def test_인용_표식이_토큰으로_안_샌다(seeded: str, valkey_url: str) -> None:
+    app = _app(seeded, valkey_url, _Server(), _citing_model())
+
+    async with app.router.lifespan_context(app):
+        events = await _send(app, "결제 얘기 있었나요?")
+
+    streamed = "".join(e["delta"] for e in events if e["event"] == "token")
+    assert streamed == "결제 모듈 리팩터링은 다음 스프린트에 들어갑니다."
+
+
+async def test_인용_표식이_저장될_답에_안_남는다(seeded: str, valkey_url: str) -> None:
+    """`message_end.content` 는 server 가 히스토리로 저장하는 답입니다."""
+    app = _app(seeded, valkey_url, _Server(), _citing_model())
+
+    async with app.router.lifespan_context(app):
+        events = await _send(app, "결제 얘기 있었나요?")
+
+    assert "[N" not in events[-1]["content"]
+
+
+async def test_인용_표식은_checkpoint_이력에_남는다(seeded: str, valkey_url: str) -> None:
+    """다음 턴 모델이 앞 답을 표식 있는 채로 받아야 같은 형식을 이어 씁니다."""
+    model = _citing_model()
+    app = _app(seeded, valkey_url, _Server(), model)
+
+    async with app.router.lifespan_context(app):
+        await _send(app, "결제 얘기 있었나요?")
+        await _send(app, "그건 누가 맡았나요?")
+
+    earlier = [m for m in model.prompts[-1] if isinstance(m, AIMessage)]
+    assert any("[N1]" in str(m.content) for m in earlier)
+
+
+REPAIRED = "결제 모듈 리팩터링은 다음 스프린트에 들어갑니다."
+"""`CITED` 에서 표식을 걷은 답입니다. 고쳐 쓴 뒤 화면과 저장에 나가야 하는 글입니다."""
+
+
+@pytest.fixture
+def repairing(direct_tools: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    """실험이 켜는 것과 같은 덮어쓰기로 고쳐 쓰기를 켭니다. 직결 경로 위에 얹으려고 그 뒤에 섭니다."""
+    policies = apply_overrides(
+        load_policies(), {"chat.repair.enabled": True, "chat.delegation.enabled": False}
+    )
+    monkeypatch.setattr(assembly, "load_policies", lambda: policies)
+
+
+def _miscited_model() -> ScriptedChatModel:
+    """검색한 뒤 없는 번호를 단 답을 쓰고, 고쳐 쓰라면 맞는 번호로 다시 씁니다."""
+    search = ToolCall(name="transcripts_search", args={"queries": ["결제 모듈 리팩터링"]}, id="c1")
+    return ScriptedChatModel(
+        replies=[
+            AIMessage(content="", tool_calls=[search]),
+            AIMessage(content="결제 모듈은 취소됐습니다 [N99]."),
+            AIMessage(content=CITED),
+        ],
+        prompts=[],
+    )
+
+
+@pytest.mark.usefixtures("repairing")
+async def test_고쳐_쓰면_고친_답만_토큰으로_나간다(seeded: str, valkey_url: str) -> None:
+    """고치기 전 답의 조각이 섞이면 화면에 두 답이 이어 붙습니다."""
+    app = _app(seeded, valkey_url, _Server(), _miscited_model())
+
+    async with app.router.lifespan_context(app):
+        events = await _send(app, "결제 얘기 있었나요?")
+
+    assert "".join(e["delta"] for e in events if e["event"] == "token") == REPAIRED
+
+
+@pytest.mark.usefixtures("repairing")
+async def test_고쳐_쓰면_고친_답이_표식_없이_저장될_답이_된다(seeded: str, valkey_url: str) -> None:
+    app = _app(seeded, valkey_url, _Server(), _miscited_model())
+
+    async with app.router.lifespan_context(app):
+        events = await _send(app, "결제 얘기 있었나요?")
+
+    assert events[-1]["content"] == REPAIRED
+
+
+async def test_지도는_범위_전사를_싣지_않고_도구로_읽는다(seeded: str, valkey_url: str) -> None:
+    """첫 호출엔 번호·제목만 실리고, 전사는 회의가 짧아도 도구 뒤에 옵니다."""
+    server, model = _Server(note_ids=[OUR_NOTE]), _reading_model("N1")
+    app = _app(seeded, valkey_url, server, model)
+
+    async with app.router.lifespan_context(app):
+        events = await _send(app, "이 회의에서 뭐 정했어요?", noteIds=[OUR_NOTE])
+
+    first = "".join(str(m.content) for m in model.prompts[0])
+    assert (events[-1]["event"], OUR_TEXT in first, "[N1] 스프린트 회의" in first) == (
+        "message_end",
+        False,
+        True,
+    )

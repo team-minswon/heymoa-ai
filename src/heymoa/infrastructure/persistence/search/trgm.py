@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -24,6 +26,10 @@ _SEARCH = text(
 `pg_trgm.similarity_threshold`로 세션에 걸고 연산자가 그것을 읽습니다.
 
 """
+
+
+_INDEXED = text("SELECT DISTINCT note_id FROM transcript_units WHERE note_id = ANY(:note_ids)")
+"""단위가 하나라도 있는 회의입니다. 트라이그램은 임베딩 없이도 본문을 찾으므로 단위가 있으면 찾을 수 있습니다."""
 
 
 class PgTrigramSearch(TranscriptSearch):
@@ -55,5 +61,15 @@ class PgTrigramSearch(TranscriptSearch):
                 RetrievedHit(SearchHit(note_id=r[0], text=r[1], start_ms=r[2]), channels)
                 for r in rows.all()
             ]
+        except Exception as exc:
+            raise SearchUnavailableError(type(exc).__name__) from exc
+
+    async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:
+        if not note_ids:
+            return frozenset()
+        try:
+            async with self._session_factory() as session:
+                rows = await session.execute(_INDEXED, {"note_ids": list(note_ids)})
+            return frozenset(row[0] for row in rows.all())
         except Exception as exc:
             raise SearchUnavailableError(type(exc).__name__) from exc

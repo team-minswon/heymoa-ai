@@ -3,6 +3,7 @@
 from typing import Any
 
 from heymoa.infrastructure.external.http import (
+    FailureError,
     Json,
     Transport,
     as_dict,
@@ -28,9 +29,19 @@ PAGE_SIZE = 100
 """저장소 목록 상한입니다. 전부 긁지 않습니다. 도구 결과는 checkpoint에 남아 이후
 턴에 계속 실려서, 수백 개 계정을 통째로 담으면 대화가 이어질수록 무거워집니다."""
 
+_FAILED = "GitHub 요청에 실패했습니다."
 
-def describe(status: int, body: Json) -> str:
-    """GitHub 오류 본문을 사람 말로 옮깁니다. 무엇이 왜 틀렸는지가 `errors[]`에 있습니다."""
+
+def describe(status: int, body: Json) -> FailureError | None:
+    """GitHub 오류 본문을 실패로 옮깁니다. 무엇이 왜 틀렸는지가 `errors[]`에 있습니다."""
+    reason = _reason(body)[:200]
+    if status == 404:
+        # 권한 없는 저장소도 404로 옵니다. 그대로 옮기면 유저가 있지도 않은 오타를 찾습니다.
+        return FailureError(f"{_FAILED} 그런 저장소가 없거나 접근 권한이 없습니다.", detail=reason)
+    return FailureError(_FAILED, detail=reason) if reason else None
+
+
+def _reason(body: Json) -> str:
     if not isinstance(body, dict):
         return ""
     message = str(body.get("message", "")).strip()
@@ -41,11 +52,7 @@ def describe(status: int, body: Json) -> str:
         if isinstance(error, dict)
     ]
     detail = "; ".join(d for d in details if d)
-    joined = f"{message} ({detail})" if message and detail else message or detail
-    if status == 404:
-        # 권한 없는 저장소도 404로 옵니다. 그대로 옮기면 유저가 있지도 않은 오타를 찾습니다.
-        joined = f"{joined + ' — ' if joined else ''}그런 저장소가 없거나 접근 권한이 없습니다."
-    return f"GitHub 요청에 실패했습니다: {joined}"[:200] if joined else ""
+    return f"{message} ({detail})" if message and detail else message or detail
 
 
 def _headers(token: str) -> dict[str, str]:

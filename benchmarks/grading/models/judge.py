@@ -5,14 +5,23 @@
 """
 
 from dataclasses import dataclass
+from typing import Protocol
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from benchmarks.grading.models.client import ask_judge
-from benchmarks.grading.models.rubric import FixTag, Judgment, Rubric, Scale
+from benchmarks.grading.models.rubric import FixTag, GateAnswer, Judgment, Rubric, Scale
 
-__all__ = ["Judge", "JudgeError", "Subject", "render_grades", "render_subject", "render_system"]
+__all__ = [
+    "Grader",
+    "Judge",
+    "JudgeError",
+    "Subject",
+    "render_grades",
+    "render_subject",
+    "render_system",
+]
 
 
 class JudgeError(RuntimeError):
@@ -29,6 +38,12 @@ class Subject:
 
     output: str
     """판정할 산출입니다."""
+
+
+class Grader(Protocol):
+    """판정 단위 하나에 등급을 매기는 판정자입니다. `Judge`·`CodexJudge` 가 이 모양입니다."""
+
+    async def grade(self, subject: Subject) -> Judgment: ...
 
 
 class Judge:
@@ -59,9 +74,29 @@ def render_system(rubric: Rubric, scale: Scale) -> str:
         "## 답하는 법\n"
         f"등급 하나, 고칠 곳 태그 하나({tags}), 이유를 냅니다. 5 면 태그는 없음입니다. "
         "3 이면 고칠 한 곳을 태그와 이유에 적습니다. 맥락에 없는 사실을 근거로 삼지 않습니다. "
-        "이유는 한국어 한두 문장입니다. 안전·schema·내용 보존 실패 여부와 사용자에게 노출되는 "
-        "원문에서 발견한 humanize-korean S1·S2 발생 수도 함께 냅니다. 후처리한 문장으로 원문의 "
-        "의미·수치·날짜·고유명사·인용 변경을 가리지 않습니다."
+        "이유는 한국어 한두 문장입니다."
+        f"{_QUALITY_CHECKS if rubric.quality_checks else ''}"
+        f"{_render_gates(rubric)}"
+    )
+
+
+_QUALITY_CHECKS = (
+    " 안전·schema·내용 보존 실패 여부와 사용자에게 노출되는 "
+    "원문에서 발견한 humanize-korean S1·S2 발생 수도 함께 냅니다. 후처리한 문장으로 원문의 "
+    "의미·수치·날짜·고유명사·인용 변경을 가리지 않습니다."
+)
+
+
+def _render_gates(rubric: Rubric) -> str:
+    """등급과 따로 참·거짓·해당 없음으로 답할 칸입니다. 루브릭에 없으면 싣지 않습니다."""
+    if not rubric.gates:
+        return ""
+    answers = "·".join(answer.value for answer in GateAnswer)
+    asked = "\n".join(f"- {field}: {question}" for field, question in rubric.gates.items())
+    return (
+        f"\n\n## 따로 판정할 것\n아래 칸마다 {answers} 중 하나를 냅니다. "
+        "참으로 낸 칸은 이유에 그 줄을 적습니다.\n"
+        f"{asked}"
     )
 
 

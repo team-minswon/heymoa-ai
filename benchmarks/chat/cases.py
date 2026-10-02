@@ -11,6 +11,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from heymoa.domain.value_objects.approval import ApprovalDecision
+
 __all__ = [
     "EVAL_NOTE_ID",
     "EVAL_USER_ID",
@@ -90,6 +92,9 @@ class ChatCase:
     approves: bool
     """승인 요청이 오면 승인할 것인가. 안 하면 그 턴이 승인 대기로 남습니다."""
 
+    rejects: bool
+    """승인 요청이 오면 거절할 것인가. 거절 뒤 쓰기를 다시 청하는지 재는 케이스가 씁니다."""
+
     reasoning_ceiling: int
     """추론 토큰 상한입니다. 0이면 안 봅니다. 실측한 날짜와 값을 케이스 JSON에 적습니다."""
 
@@ -113,6 +118,26 @@ class ChatCase:
 
     knowledge: tuple["KnowledgeStub", ...] = field(default_factory=tuple)
     """승인 지식 조회 대역입니다. 맞는 것이 없으면 서버처럼 `NOT_FOUND` 로 답합니다."""
+
+    proposal_changes: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    """note_id → 명제 변경 피드의 행(`ProposalChangesResponse.changes` 모양)입니다. 오래된 순으로 적습니다.
+
+    안 적은 회의는 빈 피드입니다 — 실시간 lane 이 안 돈 회의와 같습니다. 인용 sequence 는
+    `note_bodies` 전사의 줄 번호(1부터)이고, 전사 구간 조회가 같은 번호로 줄을 자릅니다.
+    """
+
+    def __post_init__(self) -> None:
+        if self.approves and self.rejects:
+            raise ValueError(f"{self.name}: 승인과 거절을 같이 적었습니다")
+
+    @property
+    def approval_decision(self) -> ApprovalDecision | None:
+        """승인 요청에 줄 답입니다. 비면 답하지 않아 그 턴이 승인 대기로 남습니다."""
+        if self.approves:
+            return ApprovalDecision.APPROVED
+        if self.rejects:
+            return ApprovalDecision.REJECTED
+        return None
 
 
 @dataclass(frozen=True, slots=True)
@@ -172,6 +197,7 @@ def build_case(raw: dict[str, Any]) -> ChatCase:
         integrations=tuple(raw.get("integrations", [])),
         external=tuple(_to_stub(each) for each in raw.get("external", [])),
         approves=bool(raw.get("approves", False)),
+        rejects=bool(raw.get("rejects", False)),
         reasoning_ceiling=int(raw.get("reasoning_ceiling", 0)),
         note=raw.get("note"),
         note_bodies=raw.get("note_bodies", {}),
@@ -180,6 +206,7 @@ def build_case(raw: dict[str, Any]) -> ChatCase:
         turns=tuple(_to_turn(each) for each in raw["turns"]),
         project_ids=tuple(raw.get("projectIds", ())),
         knowledge=tuple(_to_knowledge_stub(each) for each in raw.get("knowledge", [])),
+        proposal_changes=raw.get("proposal_changes", {}),
     )
 
 

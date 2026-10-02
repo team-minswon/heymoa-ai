@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Self
 
 from benchmarks.experiment.recording import ExperimentFolder, Row
+from benchmarks.grading.models.rubric import GateAnswer
 from benchmarks.grading.rule_checks import RuleCheck
 
 if TYPE_CHECKING:
@@ -39,6 +40,17 @@ class GradeRecord:
     korean_s2: int | None = None
     content_preservation_failure: bool | None = None
     """Candidate gate가 쓰는 구조화 품질 판정입니다. 비면 결측이며 통과로 세지 않습니다."""
+
+    stale_as_current: str | bool | None = None
+    outside_scope_undisclosed: str | bool | None = None
+    """루브릭 gate 의 답(`GateAnswer` 값)입니다. 묻지 않은 자리는 비어 있고, 옛 기록은 참/거짓 불리언입니다."""
+
+    def gate_answer(self, gate: str) -> GateAnswer | None:
+        """gate 칸 하나의 답입니다. 옛 기록의 불리언은 참·거짓으로 읽습니다."""
+        value = getattr(self, gate)
+        if isinstance(value, bool):
+            return GateAnswer.TRUE if value else GateAnswer.FALSE
+        return None if value is None else GateAnswer(value)
 
 
 @dataclass(frozen=True, slots=True)

@@ -85,6 +85,9 @@ class Workspace:
     execution_ledger: Path | None = None
     """candidate bundle의 차단·시작·종료를 한 파일에서 읽고 씁니다."""
 
+    index_database: str = ""
+    """검색이 판정 대상인 실험이 실물 색인을 올릴 전용 Postgres 입니다. 비면 그런 실험을 띄우지 않습니다."""
+
 
 def problems_of(
     experiment: Experiment,
@@ -124,7 +127,7 @@ def problems_of(
         *_tree_problems(workspace),
         *_cassette_problems(experiment, workspace),
         *_gateway_problems(experiment, workspace, policies),
-        *_index_problems(experiment),
+        *_index_problems(experiment, workspace),
     )
 
 
@@ -358,17 +361,23 @@ def _pricing_problems(
         except OverrideError:
             continue  # `_override_problems` 가 이미 보고합니다
         models |= {spec.model for spec in applied.call_sites()}
+        if experiment.needs_index:
+            models.add(applied.gateway.embedding.model)
     if missing := sorted(models - rates.keys()):
         return (f"단가표에 없는 모델입니다: {', '.join(missing)}",)
     return ()
 
 
-def _index_problems(experiment: Experiment) -> tuple[str, ...]:
-    """검색이 판정 대상이면 벡터와 실물 인덱스가 필요합니다.
+def _index_problems(experiment: Experiment, workspace: Workspace) -> tuple[str, ...]:
+    """검색이 판정 대상이면 실물 색인을 올릴 DB 가 있어야 합니다.
 
-    그 둘은 채점을 붙일 때 만듭니다. 지금은 그런 실험을 띄우지 않게 막기만 합니다 — 막지 않으면
-    임베딩이 한 번도 안 돈 결과를 검색 품질로 읽게 됩니다.
+    실물 색인은 채팅만 세웠습니다. 다른 자리를 그냥 띄우면 임베딩이 한 번도 안 돈 결과를 검색 품질로
+    읽게 됩니다.
     """
-    if experiment.needs_index:
-        return ("검색이 걸린 실험은 아직 못 돕니다. 벡터도 실물 인덱스도 없습니다",)
+    if not experiment.needs_index:
+        return ()
+    if experiment.workflow is not Workflow.CHAT:
+        return ("실물 색인은 채팅 실험만 돕니다",)
+    if not workspace.index_database:
+        return ("실물 색인을 올릴 DB 가 없습니다. BENCHMARK_INDEX_DATABASE_URL 을 주세요",)
     return ()

@@ -1,10 +1,12 @@
 """채점이 남긴 `claims.jsonl`·`rule-checks.jsonl` 에서 지표를 세는지 봅니다. 판정자는 도구 호출 대역입니다."""
 
+import json
 from pathlib import Path
 
 from benchmarks.experiment.definition import Experiment
 from benchmarks.experiment.manifest import ExperimentRecord
 from benchmarks.experiment.recording import ExperimentFolder
+from benchmarks.grading.claims.sampling import ClaimSampling
 from benchmarks.grading.grades import ClaimLog, ClaimRecord, RuleCheckRecord
 from benchmarks.report.comparison.compare import compare
 from benchmarks.report.measures.folder import measure_folder
@@ -53,6 +55,26 @@ def test_주장_판정을_하지_않은_폴더에는_주장_지표_행이_없다
     folder = make_folder(tmp_path, "e1", grades=(5,))
     names = {measure.name for measure in measure_folder(folder, DATASETS).measures}
     assert "주장 헛것률" not in names
+
+
+async def test_등급만_채점한_폴더에는_주장_지표_행이_없다(tmp_path: Path) -> None:
+    datasets = tiny_datasets(tmp_path)
+    folder = summary_folder(tmp_path)
+    gateway = ToolRouteGateway(reference_answers())
+    await grade_recorded(tmp_path, folder, datasets, gateway, ClaimSampling(cases=0))
+    names = {measure.name for measure in measure_folder(folder, datasets).measures}
+    assert "주장 헛것률" not in names
+
+
+async def test_표본으로_판정한_주장_지표는_건너뛴_케이스를_사유에_적는다(tmp_path: Path) -> None:
+    datasets = tiny_datasets(tmp_path)
+    folder = summary_folder(tmp_path)
+    await grade_recorded(tmp_path, folder, datasets, ToolRouteGateway(reference_answers()))
+    summary = json.loads(ExperimentFolder(folder).grading.read_text(encoding="utf-8"))
+    summary["claims"] |= {"skipped_cases": 2, "sample": {"cases": 1, "seed": 0}}
+    ExperimentFolder(folder).grading.write_text(json.dumps(summary), encoding="utf-8")
+    measure = _named(measure_folder(folder, datasets).measures, "주장 헛것률")
+    assert "건너뛴 케이스 2" in measure.reason
 
 
 def _check(verdict: str, *, needs_judge: bool = False) -> RuleCheckRecord:

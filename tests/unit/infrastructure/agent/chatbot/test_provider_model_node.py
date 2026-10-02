@@ -21,6 +21,7 @@ from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
+from tests.factories.chat import turn_reads
 from tests.factories.policies import tool_deps
 
 SPEC = ProviderSpec(
@@ -61,6 +62,7 @@ def _runtime() -> Runtime[AgentContext]:
         # 이 노드는 조회 창구도 검색도 안 씁니다.
         sources=None,  # type: ignore[arg-type]
         metrics=TurnMetrics(feature=CHAT, run_key="chat-1"),
+        reads=turn_reads(),
     )
     return Runtime(context=context)
 
@@ -78,13 +80,6 @@ async def _call(response: Any, runtime: Runtime[AgentContext] | None = None) -> 
         PROVIDER_MESSAGES: [HumanMessage("이슈 생성")],
     }
     return await node(state, runtime or _runtime())
-
-
-@pytest.mark.asyncio
-async def test_AIMessage가_아니면_턴을_끊는다() -> None:
-    """빈 답으로 넘어가면 사용자는 아무 말도 없이 끝난 턴을 봅니다."""
-    with pytest.raises(TypeError):
-        await _call("문자열 응답")
 
 
 @pytest.mark.asyncio

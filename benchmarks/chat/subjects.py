@@ -1,6 +1,7 @@
 """채팅 기록 한 줄을 등급·주장 판정 단위로 풉니다."""
 
 import json
+import re
 from typing import Any
 
 from benchmarks.chat.cases import ChatCase
@@ -14,20 +15,32 @@ from benchmarks.grading.claims.model_io.inputs import (
     Statements,
 )
 from benchmarks.grading.models.judge import Subject
+from heymoa.infrastructure.agent.chatbot.citation_marks import claims_of, strip_marks
+
+_LABELED = re.compile(r"^(?:#{1,3} |- )\[([NPKRED]\d+)\]")
+"""번호표가 머리에 붙은 줄입니다. 범위 블록의 `### [N1]`, 목록·검색 결과의 `- [N1]` 입니다."""
 
 
 def chat_subjects(row: dict[str, Any], case: ChatCase) -> tuple[Subject, ...]:
-    """턴마다 앞 질문과 실제 근거·도구 인자를 함께 보여 줍니다."""
+    """턴마다 앞 질문과 답, 실제 근거, 부른 도구를 맥락으로 보여 줍니다.
+
+    부른 도구는 산출이 아니라 맥락에 둡니다. 도구 효율은 등급이 아니라 규칙 층이 셉니다.
+    """
+    runs: list[dict[str, Any]] = row.get("turns", [])
     subjects = []
-    for index, (turn, run) in enumerate(zip(case.turns, row.get("turns", []), strict=False)):
-        asked = "\n".join(f"- {earlier.user}" for earlier in case.turns[:index]) or "없음"
+    for index, (turn, run) in enumerate(zip(case.turns, runs, strict=False)):
+        earlier = zip(case.turns[:index], runs[:index], strict=False)
+        history = "\n".join(f"- 질문: {t.user}\n  답: {r['answer']}" for t, r in earlier) or "없음"
         evidence = "\n---\n".join(run["contexts"]) or "없음"
         tools = json.dumps(run.get("tool_args", {}), ensure_ascii=False) if run["tools"] else "없음"
+        pending = run.get("approval_pending")
+        waiting = f"\n승인 대기로 끝남: {pending}" if pending else ""
         subjects.append(
             Subject(
                 f"turn-{index + 1}",
-                f"## 앞 질문\n{asked}\n\n## 모델이 받은 근거\n{evidence}",
-                f"질문: {turn.user}\n답: {run['answer']}\n부른 도구와 인자: {tools}",
+                f"## 앞 질문과 답\n{history}\n\n## 모델이 받은 근거\n{evidence}\n\n"
+                f"## 부른 도구와 인자\n{tools}",
+                f"질문: {turn.user}\n답: {run['answer']}{waiting}",
             )
         )
     return tuple(subjects)
@@ -38,10 +51,12 @@ def chat_statements(row: dict[str, Any], case: ChatCase) -> tuple[Statements, ..
     runs: list[dict[str, Any]] = row.get("turns", [])
     units = []
     for index, run in enumerate(runs):
-        answer = [line for line in run["answer"].splitlines() if line.strip()]
+        answer, marks = _answer_lines(run)
         if not answer:
             continue
-        evidence = tuple(Numbered(n, text) for n, text in enumerate(run["contexts"], 1))
+        pieces = [piece for context in run["contexts"] for piece in _labeled_pieces(context)]
+        evidence = tuple(Numbered(n, text) for n, text in enumerate(pieces, 1))
+        citations = _cited_pieces(marks, pieces)
         span = Span(1, len(evidence)) if evidence else None
         earlier = zip(case.turns[:index], runs[:index], strict=False)
         history = tuple(Exchange(turn.user, previous["answer"]) for turn, previous in earlier)
@@ -53,7 +68,53 @@ def chat_statements(row: dict[str, Any], case: ChatCase) -> tuple[Statements, ..
                 Workflow.CHAT,
                 EvidenceScope(span, span),
                 evidence,
-                history=history,
+                citations,
+                history,
             )
         )
     return tuple(units)
+
+
+def _answer_lines(run: dict[str, Any]) -> tuple[list[str], tuple[tuple[str, ...], ...]]:
+    """답의 줄과 줄마다 붙은 인용 번호표입니다.
+
+    표식 있는 전문(`cited_answer`)이 있으면 그것을 걷어 줄로 씁니다. 줄과 번호표가 같은 글에서 나와야
+    줄 번호가 어긋나지 않습니다. 없으면 흘린 답을 쓰고 인용은 비웁니다.
+    """
+    cited = run.get("cited_answer") or ""
+    if not cited.strip():
+        return [line for line in run["answer"].splitlines() if line.strip()], ()
+    lines = [text for line in cited.splitlines() if (text := strip_marks(line)).strip()]
+    return lines, claims_of(cited)
+
+
+def _cited_pieces(
+    marks: tuple[tuple[str, ...], ...], pieces: list[str]
+) -> dict[tuple[str, int], tuple[int, ...]]:
+    """줄마다 인용한 번호표를 그 번호표가 머리에 붙은 근거 조각 번호로 바꿉니다.
+
+    같은 번호표가 범위 블록과 검색 결과에 다 머리로 오면 그 조각 전부입니다. 근거에 없는 번호표는 버립니다.
+    """
+    numbers: dict[str, list[int]] = {}
+    for number, piece in enumerate(pieces, 1):
+        if head := _LABELED.match(piece):
+            numbers.setdefault(head[1], []).append(number)
+    return {
+        ("answer", line): cited
+        for line, labels in enumerate(marks, 1)
+        if (cited := tuple(sorted({n for label in labels for n in numbers.get(label, ())})))
+    }
+
+
+def _labeled_pieces(context: str) -> list[str]:
+    """근거 하나를 번호표 머리 단위로 쪼갭니다. 첫 머리 앞의 글은 따로 한 조각입니다.
+
+    한 조각에 회의록이 여럿이면 `[N2]` 를 가리킨 인용과 `[N1]` 을 가리킨 인용이 같은 조각이 되어
+    회의록을 잘못 가리킨 인용을 못 가립니다.
+    """
+    pieces: list[list[str]] = [[]]
+    for line in context.splitlines():
+        if _LABELED.match(line) and pieces[-1]:
+            pieces.append([])
+        pieces[-1].append(line)
+    return [text for piece in pieces if (text := "\n".join(piece).strip())]

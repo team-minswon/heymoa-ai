@@ -1,0 +1,171 @@
+"""탐색 agent 가 끝에 내는 구조화된 발견과, 그것을 오케스트레이터가 읽을 글로 옮기는 자리입니다.
+
+발견은 보고 도구(`report_findings`)의 인자로 받습니다. 도구 호출을 끝내는 신호로 쓰면 보고를 받으려고
+모델을 한 번 더 부르지 않아도 됩니다. 스키마는 strict 라 모양은 provider 가 맞추고, 뜻은 여기서 항목
+단위로 봅니다 — 근거 번호가 없거나 이 대화에 없는 번호만 단 발견은 그 항목만 버리고 턴은 잇습니다.
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any, Literal
+
+from langchain_core.messages import AIMessage
+from langchain_core.utils.function_calling import convert_to_openai_tool
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from heymoa.application.services.chat_references import ChatReferences
+
+__all__ = [
+    "REPORT_TOOL",
+    "Finding",
+    "ParsedReport",
+    "Report",
+    "find_report",
+    "parse_report",
+    "render_report",
+    "report_tool",
+]
+
+REPORT_TOOL = "report_findings"
+
+_STRICT = ConfigDict(extra="forbid")
+
+
+class Finding(BaseModel):
+    """찾은 사실 하나입니다. 근거 번호가 붙은 것만 받습니다."""
+
+    model_config = _STRICT
+
+    target: Literal["meeting", "proposal", "transcript", "knowledge"]
+    certainty: Literal["confirmed", "partial", "not_found"]
+    fact: str = Field(
+        description="찾은 사실 한 줄입니다. 근거에 적힌 날짜·이름·값을 그대로 씁니다."
+    )
+    refs: list[str] = Field(
+        description='이 사실을 뒷받침하는 근거 번호입니다. 예: ["N3", "D1"]. 번호 없는 사실은 적지 않습니다.'
+    )
+    meeting: str = Field(
+        description="어느 회의인지 번호와 제목입니다. 예: N3 출시 회의. 아니면 빈 문자열."
+    )
+    when: str = Field(description="발언 시각이나 날짜입니다. 예: 10:12. 모르면 빈 문자열.")
+    previous: str = Field(description="번복된 것이면 바뀌기 전 값입니다. 아니면 빈 문자열.")
+    chain: str = Field(
+        description=(
+            "이 사실에 닿은 경로 한 줄입니다. 무엇을 찾고 무엇을 열어 확인했는지입니다. "
+            "예: D3 2판 → 41:20 발언으로 확인. 바로 확인했으면 빈 문자열."
+        )
+    )
+
+
+class Report(BaseModel):
+    """탐색을 마치며 보고합니다. 이 호출이 탐색의 끝입니다.
+
+    target 은 그 사실을 어디서 찾았나(meeting 회의 분석, proposal 명제, transcript 전사 발언,
+    knowledge 승인 지식)이고 certainty 는 confirmed(확인함)·partial(일부만 확인)·not_found(찾아봤지만 없음)입니다.
+    """
+
+    model_config = _STRICT
+
+    findings: list[Finding] = Field(description="찾은 사실들입니다. 하위 질문마다 하나 이상입니다.")
+    searched: str = Field(
+        description="어디까지 찾아봤는지 한 줄입니다. 예: N3 전사와 명제, 워크스페이스 전사 검색"
+    )
+    missing: list[str] = Field(
+        description="근거를 찾지 못한 하위 질문입니다. 다 찾았으면 빈 목록입니다."
+    )
+    exhausted: bool = Field(
+        description="못 찾은 하위 질문이 있어도 더 찾을 곳이 없다고 판단했으면 true 입니다."
+    )
+
+
+def report_tool() -> dict[str, Any]:
+    """모델에게 바인딩할 보고 도구입니다. strict 스키마라 칸이 빠지거나 더해지지 않습니다."""
+    tool = convert_to_openai_tool(Report, strict=True)
+    tool["function"]["name"] = REPORT_TOOL
+    return tool
+
+
+_TARGETS = {
+    "meeting": "회의 분석",
+    "proposal": "명제",
+    "transcript": "전사",
+    "knowledge": "승인 지식",
+}
+_CERTAINTY = {"confirmed": "확인됨", "partial": "일부 확인", "not_found": "찾았지만 없음"}
+
+
+@dataclass(frozen=True, slots=True)
+class ParsedReport:
+    findings: tuple[Finding, ...]
+    searched: str
+    missing: tuple[str, ...]
+    exhausted: bool
+    dropped: int
+    """근거 번호가 없거나, 이 대화에 없는 번호만 달았거나, 모양이 틀려 버린 발견 수입니다."""
+
+
+def find_report(message: object) -> Mapping[str, Any] | None:
+    """이 응답이 보고했으면 그 인자입니다."""
+    if not isinstance(message, AIMessage):
+        return None
+    call = next((each for each in message.tool_calls if each["name"] == REPORT_TOOL), None)
+    return call["args"] if call is not None else None
+
+
+def parse_report(args: Mapping[str, Any], references: ChatReferences) -> ParsedReport:
+    """항목마다 따로 읽습니다. 틀린 항목은 그 항목만 버리고, 번호표에 없는 번호는 떼어 냅니다."""
+    raw = args.get("findings")
+    items = raw if isinstance(raw, list) else []
+    kept: list[Finding] = []
+    for item in items:
+        finding = _finding(item, references)
+        if finding is not None:
+            kept.append(finding)
+    missing = args.get("missing")
+    return ParsedReport(
+        findings=tuple(kept),
+        searched=str(args.get("searched") or ""),
+        missing=tuple(str(each) for each in missing if str(each).strip())
+        if isinstance(missing, list)
+        else (),
+        exhausted=args.get("exhausted") is True,
+        dropped=len(items) - len(kept),
+    )
+
+
+def _finding(item: object, references: ChatReferences) -> Finding | None:
+    try:
+        finding = Finding.model_validate(item)
+    except ValidationError:
+        return None
+    refs = [ref.strip().strip("[]").upper() for ref in finding.refs]
+    known = [ref for ref in dict.fromkeys(refs) if references.resolves(ref)]
+    if not known or not finding.fact.strip():
+        return None
+    return finding.model_copy(update={"refs": known})
+
+
+def render_report(label: str, report: ParsedReport) -> str:
+    """오케스트레이터가 읽는 발견입니다. 발견 하나가 한 줄이고, 근거 번호를 답에 옮겨 쓸 표식 모양으로 답니다.
+
+    결론에 닿은 경로(`chain`)를 줄 끝에 달아, 오케스트레이터가 어떻게 확인했는지를 답의 근거 설명에 씁니다.
+    """
+    lines = [f"# {label} 결과"]
+    if report.searched:
+        lines.append(f"찾아본 범위: {report.searched}")
+    lines += [_line(each) for each in report.findings] or ["- (근거가 붙은 발견이 없습니다)"]
+    if report.missing:
+        lines += ["못 찾은 것:", *(f"- {each}" for each in report.missing)]
+    if report.dropped:
+        lines.append(f"(근거 번호가 없거나 틀려 버린 발견 {report.dropped}개)")
+    return "\n".join(lines)
+
+
+def _line(finding: Finding) -> str:
+    marks = "".join(f"[{ref}]" for ref in finding.refs)
+    where = " · ".join(part for part in (finding.meeting, finding.when) if part)
+    tail = f" ({where})" if where else ""
+    before = f" · 이전 값: {finding.previous}" if finding.previous else ""
+    path = f" · 경로: {finding.chain}" if finding.chain.strip() else ""
+    head = f"{_CERTAINTY[finding.certainty]}·{_TARGETS[finding.target]}"
+    return f"- [{head}] {finding.fact}{marks}{tail}{before}{path}"

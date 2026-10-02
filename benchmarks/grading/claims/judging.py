@@ -35,6 +35,7 @@ from benchmarks.grading.claims.model_io.outputs import (
     RelationValidity,
 )
 from benchmarks.grading.claims.pairs import PairOutcome, PairResult, compare_summaries
+from benchmarks.grading.claims.sampling import EVERY_CASE, ClaimSampling
 from benchmarks.grading.claims.tasks import (
     Claim,
     Outcome,
@@ -91,6 +92,9 @@ class ClaimCounts:
     missing: int
     """입력 불충분·판정 실패·분해 실패입니다. 해당 없음·규칙 위반·계산 불가는 결측이 아닙니다."""
 
+    skipped_cases: int = 0
+    """표본에 들지 않아 주장 판정을 부르지 않은 케이스 수입니다. 결측이 아닙니다(`sampling.py`)."""
+
 
 @dataclass(frozen=True, slots=True)
 class _Labeled:
@@ -110,13 +114,21 @@ async def judge_claims(
     log: ClaimLog,
     comparison_rows: Mapping[str, Row] | None = None,
     prompt_snapshot: ClaimPromptSnapshot | None = None,
+    sampling: ClaimSampling = EVERY_CASE,
 ) -> ClaimCounts:
-    """줄마다 자리의 주장 판정 단위를 판정하고 한 줄씩 남깁니다. `log` 는 부르는 쪽이 비워 둡니다."""
+    """표본에 든 케이스의 줄마다 주장 판정 단위를 판정하고 한 줄씩 남깁니다. `log` 는 부르는 쪽이 비워 둡니다.
+
+    표본에 안 든 케이스는 `claims.jsonl` 에 줄을 남기지 않고 건너뛴 케이스 수로만 셉니다.
+    """
     judging = _ClaimJudging(model, meter, log, prompt_snapshot)
+    every = {row["case_id"] for row in rows}
+    chosen = sampling.select(every)
     for row in rows:
+        if row["case_id"] not in chosen:
+            continue
         baseline = (comparison_rows or {}).get(row["case_id"])
         await judging.judge_row(seat, row, cases[row["case_id"]], baseline)
-    return ClaimCounts(judging.judged, judging.missing)
+    return ClaimCounts(judging.judged, judging.missing, len(every) - len(chosen))
 
 
 class _ClaimJudging:
@@ -159,7 +171,7 @@ class _ClaimJudging:
             await self._judge_pair(row, pair)
 
     async def _label(self, unit: Statements) -> _Labeled:
-        subject = DecompositionInput(unit.sources)
+        subject = DecompositionInput(unit.sources, unit.lane)
         decomposition = await self._ask(
             partial(decompose, self._model, subject, self._prompt_snapshot),
             Outcome.DECOMPOSITION_FAILED,

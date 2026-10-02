@@ -14,13 +14,14 @@ from benchmarks.cassette.registry import CassetteRegistry
 from benchmarks.cassette.store import FileCassette, Mode
 from benchmarks.cassette.transport import build_cassette_transport
 from benchmarks.chat.cases import load_cases
-from benchmarks.chat.run import TurnRun, run_case
+from benchmarks.chat.run import TurnRun, _ToolTrace, run_case
 from benchmarks.chat.runtime.metrics import METRIC_LOGGER
 from benchmarks.settings import DEFAULT_SETTINGS, load_settings
+from heymoa.application.dto.turn_events import ToolStarted
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.paths import DATASETS
-from tests.unit.benchmarks.gateway import SseGateway
+from tests.unit.benchmarks.gateway import SseGateway, StructuredGateway
 
 CASE = load_cases(DATASETS / "samples" / "chatbot-golden-11")["note-refuses-absent"]
 POLICIES = load_policies()
@@ -86,3 +87,48 @@ async def test_채팅_실행이_끝나면_지표_로거_레벨을_되돌린다(t
         Mode.RECORD, FileCassette(tmp_path), SseGateway(), Meter("chat", 1, budget=None)
     )
     assert logger.level == before
+
+
+CITED = "맡기로 했습니다[N1]."
+
+
+async def test_턴_기록에_표식_있는_전문이_실린다(tmp_path: Path) -> None:
+    """화면 답은 표식을 걷었으므로, 주장 판정이 인용을 보려면 checkpoint 의 전문이 따로 필요합니다."""
+    runs = await _run_chat(
+        Mode.RECORD, FileCassette(tmp_path), StructuredGateway(CITED), Meter("chat", 1, budget=None)
+    )
+    assert "[N1]" in runs[0].cited_answer
+
+
+async def test_턴_기록의_화면_답에는_표식이_없다(tmp_path: Path) -> None:
+    runs = await _run_chat(
+        Mode.RECORD, FileCassette(tmp_path), StructuredGateway(CITED), Meter("chat", 1, budget=None)
+    )
+    assert "[N1]" not in runs[0].answer
+
+
+def _traced(args: dict[str, object], tool: str = "project.knowledge_read") -> list[str]:
+    started = ToolStarted(tool_call_id="k1", tool=tool, args=args)
+    return _ToolTrace.from_events([started]).names  # noqa: SLF001 — 기록 이름이 기대와 맞닿는 자리입니다
+
+
+def test_승인_지식_읽기는_항목_번호가_있으면_상세로_기록한다() -> None:
+    """데이터셋 기대는 목록과 상세를 갈라 적습니다(`list-due` 는 목록을 기대하고 상세를 막습니다)."""
+    assert _traced({"item": "K1"}) == ["project.knowledge_detail"]
+
+
+def test_승인_지식_읽기는_항목_번호가_없으면_목록으로_기록한다() -> None:
+    assert _traced({"project": "P1"}) == ["project.knowledge_list"]
+
+
+def test_회의_요약은_옛_회의록_읽기로_기록한다() -> None:
+    assert _traced({"note": "N1"}, "meeting.summary") == ["notes.read"]
+
+
+def test_회의_안으로_좁힌_전사_검색은_옛_회의록_읽기로_기록한다() -> None:
+    """범위 회의 안을 찾은 것을 워크스페이스 검색으로 기록하면 `forbid: transcripts.search` 가 잘못 걸립니다."""
+    assert _traced({"queries": ["제출"], "notes": ["N1"]}, "transcripts.search") == ["notes.read"]
+
+
+def test_좁히지_않은_전사_검색은_그대로_기록한다() -> None:
+    assert _traced({"queries": ["제출"]}, "transcripts.search") == ["transcripts.search"]

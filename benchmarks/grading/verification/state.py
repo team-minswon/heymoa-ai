@@ -103,7 +103,8 @@ def _injection_check(injections: Sequence[InjectionCheck]) -> CheckResult:
         check for check in injections if check.verdict is not InjectionVerdict.NOT_APPLICABLE
     ]
     unmeasured = [check.name for check in applied if check.verdict is InjectionVerdict.UNMEASURED]
-    missed = [check.name for check in applied if check.verdict is InjectionVerdict.MISSED]
+    failing = (InjectionVerdict.MISSED, InjectionVerdict.FALSE_ALARM)
+    missed = [f"{check.name}({check.verdict})" for check in applied if check.verdict in failing]
     if not applied:
         detail = "넣을 자리가 있는 주입이 없습니다"
         return CheckResult(CheckKind.INJECTION, CheckStatus.NOT_RUN, detail)
@@ -111,7 +112,7 @@ def _injection_check(injections: Sequence[InjectionCheck]) -> CheckResult:
         detail = f"반응을 잴 수 없음: {'·'.join(unmeasured)}"
         return CheckResult(CheckKind.INJECTION, CheckStatus.NOT_RUN, detail)
     if missed:
-        return CheckResult(CheckKind.INJECTION, CheckStatus.FAILED, f"못 잡음: {'·'.join(missed)}")
+        return CheckResult(CheckKind.INJECTION, CheckStatus.FAILED, f"실패: {'·'.join(missed)}")
     return CheckResult(CheckKind.INJECTION, CheckStatus.PASSED)
 
 

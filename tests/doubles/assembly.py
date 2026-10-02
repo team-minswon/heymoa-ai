@@ -26,11 +26,13 @@ from heymoa.infrastructure.persistence.checkpoints import (
 from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
 from heymoa.infrastructure.persistence.search import (
     DIMENSIONS,
+    PgProposalSearch,
     PgVectorSearch,
 )
 from heymoa.infrastructure.persistence.turn_lock import ValkeyTurnLock
 from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
 from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.infrastructure.policies.retrieval import TRANSCRIPT_SEARCH
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.presentation.app import create_app
 from heymoa.presentation.schemas.events import entry_of
@@ -160,6 +162,7 @@ def _services(
     sessions = create_session_factory(engine)
     vectors = embeddings or FakeEmbeddings()
     search = PgVectorSearch(sessions, vectors)
+    proposals = PgProposalSearch(sessions, vectors, TRANSCRIPT_SEARCH.trigram_threshold)
     runner = build_chat_runner(
         load_policies(),
         models,
@@ -167,6 +170,7 @@ def _services(
         server=client,
         token=TOKEN,
         search=search,
+        proposals=proposals,
         provider=external,
         external_writes=True,  # 도구 승인을 검증하는 통합 테스트라 바깥 쓰기를 엽니다
         checkpointer=checkpointer,

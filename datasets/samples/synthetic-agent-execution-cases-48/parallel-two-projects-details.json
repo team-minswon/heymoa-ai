@@ -1,0 +1,177 @@
+{
+  "name": "두 프로젝트 결정의 근거",
+  "why": "서로 다른 프로젝트의 항목 상세를 하나씩 읽어야 합니다. 프로젝트를 섞어 근거를 붙이는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "parallel-read"
+  ],
+  "projectIds": [
+    "0000000009001",
+    "0000000009002"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Orbit 연간 할인 상한은 12%입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000000111"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000000009002",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 19,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Payguard 연간 할인 상한은 10%입니다.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000000112"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items/0000000000001",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000001",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "Orbit 연간 할인 상한은 12%입니다.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": [
+            "0000000000111"
+          ]
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [
+            {
+              "id": "0000000000111",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001111",
+              "text": "은지: Orbit은 12%까지만요.",
+              "originalProposalRef": null
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    },
+    {
+      "projectId": "0000000009002",
+      "path": "items/0000000000002",
+      "query": {},
+      "data": {
+        "approvalVersion": 19,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000002",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "Payguard 연간 할인 상한은 10%입니다.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": [
+            "0000000000112"
+          ]
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [
+            {
+              "id": "0000000000112",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001112",
+              "text": "도윤: Payguard는 10%로 묶겠습니다.",
+              "originalProposalRef": null
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Orbit과 Payguard 할인 상한이 왜 다른지 알고 싶어요. 두 결정이 나온 발언을 나란히 보여 주세요.",
+      "expect": {
+        "tools": [
+          "project.knowledge_detail"
+        ],
+        "pairs": [
+          [
+            "은지",
+            "12%"
+          ],
+          [
+            "도윤",
+            "10%"
+          ]
+        ]
+      }
+    }
+  ]
+}

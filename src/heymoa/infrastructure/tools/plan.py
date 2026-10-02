@@ -1,0 +1,106 @@
+"""오케스트레이터의 계획 도구(`plan_write`, 계약 이름 `plan.write`) 선언입니다. 실행은 계획 갈래가 하고, 여기는 모양과 단계 줄만 갖습니다.
+
+스키마는 strict 라 칸은 provider 가 맞춥니다. enum 칸 옆에 설명을 달면 strict 스키마가 400 으로 깨져서,
+enum 의 뜻은 object 설명에 둡니다.
+"""
+
+from collections.abc import Mapping
+from typing import Any, Literal
+
+from langchain_core.tools import BaseTool, StructuredTool
+from langchain_core.utils.function_calling import convert_to_openai_tool
+from pydantic import BaseModel, ConfigDict, Field
+
+from heymoa.application.policies.chat import RenderingLimits
+from heymoa.infrastructure.tools.catalog import ToolDeps
+from heymoa.infrastructure.tools.spec import ToolSpec, to_one_line
+
+__all__ = ["BUNDLE", "WRITE_PLAN", "Plan", "circled", "plan_tool", "tool_specs"]
+
+WRITE_PLAN = "plan_write"
+"""모델에게 보이는 이름입니다. 계약 이름은 `plan.write` 입니다."""
+BUNDLE = "plan.write"
+
+_STRICT = ConfigDict(extra="forbid")
+
+
+class TodoArgs(BaseModel):
+    """할 일 하나입니다. 탐색 하나가 이 할 일 하나를 맡습니다.
+
+    worker 는 맡을 탐색입니다. meetings 는 회의 분석·명제·전사 발언, knowledge 는 선택 프로젝트의 승인 지식입니다.
+    status 는 새로 적는 할 일이면 pending 이고, 다시 계획할 때 이미 끝난 할 일은 계획 절에 적힌 상태(done·failed·blocked)를
+    그대로 적습니다. done 으로 적은 할 일은 다시 돌지 않고 발견을 지킵니다.
+    """
+
+    model_config = _STRICT
+
+    id: str = Field(description="할 일 번호입니다. 예: t1")
+    goal: str = Field(
+        description="이 할 일이 찾아 올 것 한 줄입니다. 예: N1 에서 건우 님이 맡은 일과 기한"
+    )
+    worker: Literal["meetings", "knowledge"]
+    notes: list[str] = Field(
+        description='좁힐 회의록 번호입니다. 예: ["N1"]. 좁히지 않으면 빈 목록입니다.'
+    )
+    depends_on: list[str] = Field(
+        description='먼저 끝나야 하는 할 일 번호입니다. 예: ["t1"]. 없으면 빈 목록입니다.'
+    )
+    status: Literal["pending", "done", "failed", "blocked"]
+
+
+class Plan(BaseModel):
+    """할 일 목록을 적습니다. 다시 부르면 목록을 통째로 바꿉니다(재계획).
+
+    서로 기다리지 않는 할 일은 함께 돌고, depends_on 이 있는 할 일은 앞 할 일이 끝난 뒤 돕니다.
+    발견은 근거의 계획 절에 할 일마다 붙습니다.
+    """
+
+    model_config = _STRICT
+
+    todos: list[TodoArgs] = Field(description="할 일 목록입니다. 목록 순서대로 번호가 붙습니다.")
+
+
+def plan_tool() -> dict[str, Any]:
+    """오케스트레이터에게 바인딩할 계획 도구입니다."""
+    tool = convert_to_openai_tool(Plan, strict=True)
+    tool["function"]["name"] = WRITE_PLAN
+    return tool
+
+
+def circled(at: int) -> str:
+    """할 일 순번 표시입니다. ①부터 ⑳까지이고 그 뒤는 숫자입니다."""
+    return chr(0x2460 + at) if 0 <= at < 20 else f"({at + 1})"
+
+
+def _summarize(args: Mapping[str, Any]) -> str:
+    """단계 줄에 할 일 목록을 한 줄로 씁니다. 예: 계획 · ① N1 건우 님 할 일 ② N2 건우 님 할 일."""
+    todos = args.get("todos")
+    goals = (
+        [to_one_line(each.get("goal")) for each in todos if isinstance(each, dict)]
+        if isinstance(todos, list)
+        else []
+    )
+    listed = " ".join(f"{circled(at)} {goal}" for at, goal in enumerate(goals) if goal)
+    return f"계획 · {listed}" if listed else "계획"
+
+
+def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
+    def build(deps: ToolDeps) -> BaseTool:
+        def plan_write(todos: list[TodoArgs]) -> str:
+            return ""
+
+        return StructuredTool.from_function(
+            func=plan_write, name=WRITE_PLAN, description=Plan.__doc__ or "", args_schema=Plan
+        )
+
+    return (
+        ToolSpec(
+            name=BUNDLE,
+            bundle=BUNDLE,
+            kind="read",
+            credential=None,
+            build=build,
+            max_chars=limits.tool_result_chars,
+            summarize=_summarize,
+        ),
+    )

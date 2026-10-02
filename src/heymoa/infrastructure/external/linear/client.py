@@ -50,7 +50,7 @@ async def execute(
     errors = body.get("errors")
     if errors:
         detail = "; ".join(_reason(error) for error in errors if isinstance(error, dict))
-        raise LinearError(f"Linear 요청에 실패했습니다: {detail or '알 수 없는 오류'}"[:400])
+        raise LinearError("Linear 요청에 실패했습니다.", detail=detail[:400])
     data = body.get("data")
     return {} if data is None else as_dict(data)
 

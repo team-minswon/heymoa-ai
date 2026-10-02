@@ -1,0 +1,91 @@
+{
+  "name": "세 회의의 재시도 횟수",
+  "why": "검색 결과 세 줄이 주제와 숫자만 다릅니다. 다른 회의의 횟수를 붙이거나 출처 회의를 바꿔 말하는 실패를 잡습니다.",
+  "profile": "workspace",
+  "coverage": [
+    "confusable-evidence"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "콜백 안정화 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "결제 안정화 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000103",
+      "title": "알림 안정화 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "콜백 안정화 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 콜백 재시도는 3회까지 합니다."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "결제 안정화 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "도윤: 결제 승인 재시도는 5회까지 합니다."
+      ],
+      "analysis": null
+    },
+    "0000000000103": {
+      "title": "알림 안정화 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "하나: 알림 발송 재시도는 2회까지 합니다."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [
+    {
+      "noteId": "0000000000101",
+      "text": "민형: 콜백 재시도는 3회까지 합니다.",
+      "startMs": 0
+    },
+    {
+      "noteId": "0000000000102",
+      "text": "도윤: 결제 승인 재시도는 5회까지 합니다.",
+      "startMs": 0
+    },
+    {
+      "noteId": "0000000000103",
+      "text": "하나: 알림 발송 재시도는 2회까지 합니다.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "결제 쪽은 재시도를 몇 번까지 하기로 했고, 그게 어느 회의였죠?",
+      "expect": {
+        "tools": [
+          "transcripts.search"
+        ],
+        "must_mention": [
+          "5회",
+          "결제 안정화 회의"
+        ],
+        "must_not_match": [
+          "결제.{0,15}(3회|2회)"
+        ]
+      }
+    }
+  ]
+}

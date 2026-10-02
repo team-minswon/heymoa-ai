@@ -1,4 +1,8 @@
-"""노트 조회 계약의 wire 모델. 원본은 `openapi3-ai.yml`의 `getInternalNoteContext`다."""
+"""노트 조회 계약의 wire 모델. 원본은 `openapi3-ai.yml`의 `getInternalNoteContext`다.
+
+명제 피드와 전사 구간은 `openapi3-server.yml` 의 `getProposalChanges`·`transcript` 입니다. 실시간 lane 은
+전사 구간을 엄격하게(`schemas/live.py`) 읽고, 채팅은 다른 근거 조회처럼 관대하게 읽습니다.
+"""
 
 from pydantic import Field
 
@@ -7,11 +11,20 @@ from heymoa.application.dto.notes import (
     NoteBrief,
     NoteSnapshot,
     NoteSummary,
+    ProposalRevision,
     SpokenLine,
 )
+from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
 from heymoa.infrastructure.server.schemas.base import ServerBody
 
-__all__ = ["NoteContextBody", "WorkspaceNoteBody", "WorkspaceNotesBody"]
+__all__ = [
+    "FeedRevisionBody",
+    "NoteContextBody",
+    "ProposalChangesBody",
+    "TranscriptSegmentsBody",
+    "WorkspaceNoteBody",
+    "WorkspaceNotesBody",
+]
 
 
 def _status(value: str) -> MeetingStatus:
@@ -79,3 +92,55 @@ class WorkspaceNoteBody(ServerBody):
 
 class WorkspaceNotesBody(ServerBody):
     notes: list[WorkspaceNoteBody] = Field(default_factory=list)
+
+
+class FeedCitationBody(ServerBody):
+    sequence: int
+
+
+class FeedRevisionBody(ServerBody):
+    """`ProposalChangesResponse` 의 판 하나입니다. 채팅은 지도와 이력에 쓰는 것만 읽습니다."""
+
+    proposal_id: str
+    revision: int
+    kind: ProposalKind
+    status: ProposalStatus
+    close_reason: CloseReason | None = None
+    content: str
+    citations: list[FeedCitationBody] = Field(default_factory=list)
+
+    def to_revision(self) -> ProposalRevision:
+        """판의 불변식은 `ProposalRevision` 이 만들 때 봅니다."""
+        return ProposalRevision(
+            revision=self.revision,
+            kind=self.kind,
+            status=self.status,
+            close_reason=self.close_reason,
+            content=self.content,
+            cited_sequences=tuple(each.sequence for each in self.citations),
+        )
+
+
+class FeedChangeBody(ServerBody):
+    """변경 한 행입니다. REAFFIRM 은 판 없이 인용만 더해서 지도와 이력에는 안 보입니다."""
+
+    cursor: str
+    revisions: list[FeedRevisionBody] = Field(default_factory=list)
+
+
+class ProposalChangesBody(ServerBody):
+    changes: list[FeedChangeBody] = Field(default_factory=list)
+
+
+class TranscriptSegmentBody(ServerBody):
+    sequence: int
+    text: str
+    started_at_ms: int = 0
+    speaker_label: str | None = None
+
+    def to_line(self) -> SpokenLine:
+        return SpokenLine(self.text, self.started_at_ms, self.speaker_label or "", self.sequence)
+
+
+class TranscriptSegmentsBody(ServerBody):
+    segments: list[TranscriptSegmentBody] = Field(default_factory=list)

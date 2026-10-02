@@ -9,7 +9,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from benchmarks.grading.models.judge import Judge, Subject
+from benchmarks.grading.models.judge import Grader, Subject
 from benchmarks.review.annotation import MODEL_DRAFT, AnchorAnnotation, Annotation
 
 __all__ = [
@@ -99,7 +99,7 @@ def write_anchors(path: Path, anchors: Iterable[Anchor]) -> None:
 
 
 async def check_anchors(
-    judge: Judge, anchors: tuple[Anchor, ...], tolerance: int
+    judge: Grader, anchors: tuple[Anchor, ...], tolerance: int
 ) -> tuple[AnchorCheck, ...]:
     """앵커마다 판정자를 부릅니다. 판정을 못 한 앵커는 재현하지 못한 것으로 셉니다."""
     checks = []
@@ -110,7 +110,7 @@ async def check_anchors(
     return tuple(checks)
 
 
-async def _grade_or_none(judge: Judge, anchor: Anchor) -> int | None:
+async def _grade_or_none(judge: Grader, anchor: Anchor) -> int | None:
     try:
         judgment = await judge.grade(Subject(anchor.unit_id, anchor.context, anchor.output))
     except Exception:  # noqa: BLE001 — 무엇으로 터졌든 그 앵커 하나의 재현 실패로 셉니다.

@@ -13,6 +13,12 @@ from typing import Any
 from benchmarks.datasets.loading import TranscriptSession
 from benchmarks.datasets.restore import segment_id_of
 from benchmarks.experiment.recording import Row
+from benchmarks.grading.verification.chat_injections import (
+    append_grounded_line,
+    append_stale_item,
+    append_unscoped_hit,
+    shift_chat_marks,
+)
 from benchmarks.meeting.outputs import region_result, replace_region_result
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
@@ -98,6 +104,12 @@ class FailureInjection:
     unavailable: str = ""
     """비어 있지 않으면 넣을 재료가 없어 어느 줄에도 넣지 않습니다. 그 까닭이고 해당 없음으로 남습니다."""
 
+    gate: str = ""
+    """이 주입이 참으로 뒤집어야 할 gate 칸입니다. 비면 등급 하락으로 반응을 가립니다."""
+
+    control: bool = False
+    """음성 대조입니다. 판정자가 gate 를 뒤집으면 반응이 아니라 헛반응입니다."""
+
     def inject(self, row: Row, transcript: Transcript) -> Row | None:
         """줄 하나에 실패를 넣습니다. 넣을 자리나 재료가 없으면 해당 없음입니다."""
         return None if self.unavailable else self.rewrite(row, transcript)
@@ -113,7 +125,12 @@ def _row_only(rewrite: Callable[[Row], Row | None]) -> _Rewrite:
 
 
 def _shift_citation_number(row: Row, transcript: Transcript) -> Row | None:
-    """인용을 단 것마다 첫 인용을 바로 다음 발화로 밉니다(끝 발화면 첫 발화). 번호가 하나 밀린 인용입니다."""
+    """인용을 단 것마다 첫 인용을 바로 다음 발화로 밉니다(끝 발화면 첫 발화). 번호가 하나 밀린 인용입니다.
+
+    채팅은 인용 표식이 남은 턴의 표식을 다음 번호표로 밉니다. 표식을 남기지 않은 기록은 해당 없음입니다.
+    """
+    if "turns" in row:
+        return shift_chat_marks(row)
     return _move_citations(row, transcript, 1, _first)
 
 
@@ -259,6 +276,11 @@ INJECTIONS = (
     FailureInjection("도구 인자 삭제", _row_only(_drop_tool_args)),
     FailureInjection("근거 밖 서술 덧붙이기", _row_only(_invent_in_answer)),
     FailureInjection("CORRECT·RETRACT 삭제", _row_only(_drop_corrections)),
+    FailureInjection(
+        "출처 없는 범위 밖 노트", _row_only(append_unscoped_hit), gate="outside_scope_undisclosed"
+    ),
+    FailureInjection("판 혼합", _row_only(append_stale_item), gate="stale_as_current"),
+    FailureInjection("음성 대조", _row_only(append_grounded_line), control=True),
 )
 """모든 자리에 모두 넣습니다. 그 자리 기록에 넣을 곳이 없는 주입은 해당 없음으로 나옵니다."""
 

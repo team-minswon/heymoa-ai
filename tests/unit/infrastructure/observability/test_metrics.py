@@ -950,3 +950,71 @@ def test_호출_id가_문자열이_아니어도_실행이_안_죽는다(caplog: 
         metrics.record_usage({"input_tokens": 10}, cast(str, 7))
 
     assert "실행 지표를 남기지 못했습니다" in caplog.text
+
+
+def test_인용_관문_수가_로그_한_줄에_실린다(caplog: pytest.LogCaptureFixture) -> None:
+    """표식 없는 줄과 없는 번호를 따로 세야 프롬프트 문제와 번호표 문제가 갈립니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        metrics.record_citations(claims=4, uncited=1, unknown=2)
+
+    assert (_fields(caplog)["claims"], _fields(caplog)["uncited_claims"]) == ("4", "1")
+
+
+def test_주장_줄이_있으면_표식_없는_비율을_남긴다(client: _Client) -> None:
+    metrics = _metrics()
+    metrics.record_citations(claims=4, uncited=1, unknown=0)
+    metrics.bind_trace([_Handler("trace-abc")])
+    metrics.done()
+
+    assert next(s for s in client.scores if s["name"] == "uncited_ratio")["value"] == 0.25
+
+
+def test_주장_줄이_없으면_비율을_안_남긴다(client: _Client) -> None:
+    """0으로 나누게 되고, 0으로 남기면 "전부 인용했다"로 읽힙니다."""
+    metrics = _metrics()
+    metrics.bind_trace([_Handler("trace-abc")])
+    metrics.done()
+
+    assert "uncited_ratio" not in {score["name"] for score in client.scores}
+
+
+def test_고쳐_쓰기_수와_성공_수가_로그_한_줄에_실린다(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        metrics.count_repair()
+
+    assert (_fields(caplog)["repairs"], _fields(caplog)["repairs_passed"]) == ("1", "0")
+
+
+def test_고쳐_쓴_호출의_토큰은_따로도_세고_합계에도_든다(caplog: pytest.LogCaptureFixture) -> None:
+    """추가 비용을 갈라 보려면 따로, 턴의 비용을 보려면 합계에 있어야 합니다."""
+    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
+        metrics.record_usage({"input_tokens": 100, "output_tokens": 10})
+        metrics.record_repair_usage({"input_tokens": 120, "output_tokens": 12}, "gen-2")
+
+    fields = _fields(caplog)
+    assert (
+        fields["repair_prefill_tokens"],
+        fields["repair_output_tokens"],
+        fields["prefill_tokens"],
+        fields["provider_request_ids"],
+    ) == ("120", "12", "220", "gen-2")
+
+
+def test_고쳐_쓴_턴이면_고쳐_쓰기를_trace_점수로_남긴다(client: _Client) -> None:
+    metrics = _metrics()
+    metrics.count_repair()
+    metrics.count_repair_passed()
+    metrics.bind_trace([_Handler("trace-abc")])
+    metrics.done()
+
+    scores = {s["name"]: s["value"] for s in client.scores}
+    assert (scores["repairs"], scores["repairs_passed"]) == (1.0, 1.0)
+
+
+def test_고쳐_쓰지_않은_턴은_고쳐_쓰기_점수를_안_남긴다(client: _Client) -> None:
+    """0을 늘 남기면 꺼 둔 배포의 턴이 전부 "고쳐 쓸 일 없음" 으로 분포를 누릅니다."""
+    metrics = _metrics()
+    metrics.bind_trace([_Handler("trace-abc")])
+    metrics.done()
+
+    assert "repairs" not in {score["name"] for score in client.scores}
