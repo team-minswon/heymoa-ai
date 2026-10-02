@@ -15,7 +15,11 @@ from heymoa.application.services.chat_references import ChatReferences
 from heymoa.infrastructure.agent.chatbot.citation_marks import MarkStripper, strip_marks
 from heymoa.infrastructure.agent.chatbot.state import MESSAGES, PLAN, PROVIDER_MESSAGES
 from heymoa.infrastructure.agent.chatbot.stream.tool_cards import ToolCards
-from heymoa.infrastructure.agent.chatbot.visible_text import round_break, to_visible_text
+from heymoa.infrastructure.agent.chatbot.visible_text import (
+    holds_as_plan,
+    round_break,
+    to_visible_text,
+)
 from heymoa.infrastructure.rendering.plan import todo_line
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 
@@ -149,7 +153,7 @@ class GraphEvents:
         if self._planning:
             return
         self._opening += text
-        if len(self._opening) > self._hold_chars:
+        if not holds_as_plan(self._opening, self._hold_chars):
             opening, self._opening = self._opening, None
             yield from self._answer_delta(self._marks.feed(opening))
 
