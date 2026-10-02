@@ -168,7 +168,8 @@ class _ResumedGraph:
 
     async def aget_state(self, config: Any) -> _Snapshot:
         if not self._resumed:
-            return _Snapshot({TURN_CONTENT: ""}, (_Interrupt(self._asked_at),))
+            # 승인 앞 조각이 이미 흘린 답입니다. 재개 뒤에는 더 흘리지 않습니다.
+            return _Snapshot({TURN_CONTENT: "답"}, (_Interrupt(self._asked_at),))
         return _Snapshot({TURN_CONTENT: "답", READ_NOTES: self._read_notes})
 
 
@@ -373,33 +374,3 @@ def test_생각_문장은_첫_답_시각으로_세지_않는다() -> None:
     session._record_event(ThinkingDelta("찾아보겠습니다"))
 
     assert (context.metrics.first_output is not None, context.metrics.first_answer) == (True, None)
-
-
-LONG_OPENING = (
-    "회의록 세 개를 차례로 열어 담당과 기한을 하나씩 대조하고, 바뀐 것이 있으면 이전 값까지 함께 찾아보겠습니다. "
-    * 2
-)
-
-
-class _LongPlanning:
-    async def ainvoke(self, messages: Any, config: Any = None) -> Any:
-        return AIMessage(
-            LONG_OPENING, tool_calls=[{"name": "meeting_summary", "id": "c1", "args": {}}]
-        )
-
-
-async def test_앞머리_한도를_넘긴_글은_도구를_불러도_턴_본문에_남긴다() -> None:
-    """스트림은 한도를 넘긴 글을 이미 답으로 흘립니다. 본문에서 빼면 화면과 새로고침 뒤가 달라집니다."""
-    profile = _profile()
-    node = build_model_node(
-        profile,
-        _LongPlanning(),  # type: ignore[arg-type]
-        StaticPrompts({PROMPT: "지시"}),
-        Binding(profile, []),
-        _Reading(),
-        profile.limits.history,
-    )
-
-    result = await node({MESSAGES: [HumanMessage("질문")]}, Runtime(context=_context()))
-
-    assert result[TURN_CONTENT] == LONG_OPENING

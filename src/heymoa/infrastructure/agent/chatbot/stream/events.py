@@ -69,6 +69,7 @@ class GraphEvents:
         self._planning = False
         """붙잡는 동안 이 응답의 도구 호출 조각을 봤습니다."""
         self._answered = ""
+        self._streamed = ""
         """이 턴에 흘린 답의 마지막 글자입니다. 다음 왕복의 답 앞에 줄을 넣을지 봅니다."""
         self._round_open = True
         self._settled: set[tuple[str, str, str]] = set()
@@ -77,7 +78,13 @@ class GraphEvents:
     def continue_answer(self, answered: str) -> None:
         """승인 앞 조각이 흘린 답을 알립니다. 재개 조각의 첫 답이 그 끝을 보고 이어집니다."""
         self._answered = answered[-1:]
+        self._streamed = answered
         self._round_open = True
+
+    @property
+    def streamed_answer(self) -> str:
+        """이 턴에 답으로 흘린 글 전부입니다(승인 앞 조각 포함). 저장되는 답은 이것과 같아야 합니다."""
+        return self._streamed
 
     def expect_result(self, tool_call_id: str) -> None:
         """시작 사건을 다른 스트림이 낸 호출입니다. 결과만 이 스트림이 냅니다."""
@@ -192,6 +199,7 @@ class GraphEvents:
             text = round_break(self._answered, text) + text
             self._round_open = False
         self._answered = text[-1]
+        self._streamed += text
         yield TextDelta(text)
 
     def _flush_narration(

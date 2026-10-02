@@ -560,3 +560,26 @@ async def test_거절_안내의_도구_목록에_계획_도구가_있다() -> No
     await _turn(_runner({"chat/note": orchestrator, "explorers/meetings": _explorer(_report())}))
 
     assert "plan_write" in str(_answers(orchestrator, 1)[0].content)
+
+
+LONG_PLAN = (
+    "회의록 셋을 차례로 열어 담당과 기한을 하나씩 대조하고, 바뀐 것이 있으면 이전 값까지 함께 찾아보겠습니다. "
+    * 2
+)
+
+
+async def test_저장되는_답은_흘린_토큰을_이은_것과_같다() -> None:
+    """계획 문장이 앞머리 한도를 넘겨 이미 답으로 흘렀어도 저장본과 화면이 같아야 합니다."""
+    orchestrator = ScriptedModel(
+        replies=[
+            AIMessage(LONG_PLAN, tool_calls=[_delegate()]),
+            AIMessage("제출일은 11월 17일입니다[N1]."),
+        ]
+    )
+    events = await _turn(
+        _runner({"chat/note": orchestrator, "explorers/meetings": _explorer(_report())})
+    )
+
+    streamed = "".join(event.delta for event in events if isinstance(event, TextDelta))
+    finished = next(event for event in events if isinstance(event, TurnFinished))
+    assert finished.content == streamed.strip()
