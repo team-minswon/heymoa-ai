@@ -1,5 +1,39 @@
 # Agent 실행 구조 — 구현 순서
 
+## 구현에서 바뀐 것
+
+착수 때 계획은 spec의 실행 모드 셋(DIRECT·FIXED_DAG·DYNAMIC)과 Read Skill 코드 검색 사다리였다. 2026-10-01~02
+사용자 결정으로 멀티 에이전트, ReAct 루프, 도구 호출 기반 리트리버로 바꿨다. 실측에서 전사를 통째로 실은 턴이
+「없다」고 답했고(거짓 부재), 여러 회의를 모으는 질문은 탐색 하나가 한 회의만 얕게 보고 끝났다. 결정과 되돌리는
+조건은 [ADR](../../decisions/2026-10-01-chat-delegates-to-explorers.md), 그래프 위상은
+[agent-graphs.md](../../design/agent-graphs.md)의 「채팅 그래프」가 갖는다.
+
+```mermaid
+flowchart LR
+    subgraph 전["착수 때 계획"]
+        A1["답 모델 첫 호출<br/>곧장 답하거나 계획 제출"] --> A2["코드가 계획 검증<br/>실행 모드 셋"]
+        A2 --> A3["Read Skill<br/>코드 검색 사다리"]
+        A3 --> A4["근거 봉투 합치기"]
+        A4 --> A5["답 모델이 답"]
+    end
+    subgraph 후["구현한 구조"]
+        B1["오케스트레이터<br/>지도만 받음"] --> B2["plan_write<br/>할 일 목록"]
+        B2 --> B3["탐색 worker 병렬<br/>찾기 · 고르기 · 한 걸음 · 대조"]
+        B1 --> B3
+        B3 --> B4["근거 번호가 붙은 보고"]
+        B4 --> B1
+    end
+    전 ~~~ 후
+```
+
+이어서 고친 자식 이슈는 [APP-829](https://linear.app/minswon/issue/APP-829)(계획 문장을 진행 줄로, 승인 버전 충돌 뒤
+한 걸음 조회), [APP-830](https://linear.app/minswon/issue/APP-830)(범위 밖 출처 회의 제목),
+[APP-834](https://linear.app/minswon/issue/APP-834)(지시문 예시를 실패 경로까지),
+[APP-836](https://linear.app/minswon/issue/APP-836)(dev 착륙 전 보강)이다. 확정된 설계의 정본은 docs
+`projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-605/spec.md`(브랜치 `docs/app-605/agent-lane-orchestration`)다.
+
+아래는 착수 때의 계획입니다.
+
 - 이슈: [APP-764](https://linear.app/minswon/issue/APP-764) — 부모 [APP-605](https://linear.app/minswon/issue/APP-605)
 - spec: docs `docs/app-605/agent-lane-orchestration:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-605/spec.md` @ `f3a2894`
 - APP 브랜치: `feat/app-764/agent-execution` ← `feat/app-605/agent-lane`(dev `d2f2e993`)
