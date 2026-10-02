@@ -1075,3 +1075,155 @@ async def test_클라이언트를_못_열어도_쉰_뒤_다시_열어_받습니�
         run.task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await run.task
+
+
+# --- 실패 경로: 한 일꾼의 실패가 다른 일꾼과 자기 다음 메시지를 막지 않는다 ---------------------
+
+
+async def test_일꾼이_둘일_때_한_처리기가_던져도_다른_일꾼은_끝까지_처리해_지웁니다() -> None:
+    client = FakeSqs(_body("a"), _body("b"))
+    handler = Handler(a=RuntimeError("callback down"))
+    handler.gate("a").set()
+    handler.gate("b").set()
+
+    async with running(client, handler, workers=2):
+        await _settle()
+
+    assert client.deleted == ["r1"]
+
+
+async def test_일꾼이_둘일_때_한_일꾼이_던진_뒤에도_그_일꾼이_다음_메시지를_받습니다() -> None:
+    client = FakeSqs(_body("a"), _body("b"))
+    handler = Handler(a=RuntimeError("callback down"))
+    handler.gate("a").set()
+
+    async with running(client, handler, workers=2):
+        await _settle()
+        client.arrive(_body("c"))
+        await _settle()
+
+    assert handler.entered == ["a", "b", "c"]
+
+
+async def test_처리기가_던진_뒤에도_같은_일꾼이_다음_메시지를_받아_지웁니다() -> None:
+    client = FakeSqs(_body("a"), _body("b"))
+    handler = Handler(a=RuntimeError("callback down"))
+    handler.gate("a").set()
+    handler.gate("b").set()
+
+    async with running(client, handler, workers=1):
+        await _settle()
+
+    assert client.deleted == ["r1"]
+
+
+async def test_지우기에_실패한_뒤에도_일꾼은_다음_메시지를_처리해_지웁니다() -> None:
+    client = FakeSqs(_body("a"))
+    client.delete_error = OSError("sqs down")
+    handler = Handler()
+    handler.gate("a").set()
+    handler.gate("b").set()
+
+    async with running(client, handler, workers=1):
+        await _settle()
+        client.delete_error = None
+        client.arrive(_body("b"))
+        await _settle()
+
+    assert client.deleted == ["r1"]
+
+
+async def test_처리가_끝나면_가시성_연장_루프도_멈춥니다() -> None:
+    client = FakeSqs(_body("a"))
+    handler = Handler()
+    handler.gate("a").set()
+    clock = Clock()
+
+    async with running(client, handler, clock=clock):
+        await _settle()
+        clock.advance(30)
+        await _settle()
+
+    assert client.extended == []
+
+
+async def test_처리가_던져_끝나도_가시성_연장_루프는_멈춥니다() -> None:
+    client = FakeSqs(_body("a"))
+    handler = Handler(a=RuntimeError("callback down"))
+    handler.gate("a").set()
+    clock = Clock()
+
+    async with running(client, handler, clock=clock):
+        await _settle()
+        clock.advance(30)
+        await _settle()
+
+    assert client.extended == []
+
+
+async def test_본문이_JSON_이_아니면_지우지_않고_남깁니다() -> None:
+    client = FakeSqs("not json")
+
+    async with running(client, Handler()):
+        await _settle()
+
+    assert (client.deleted, list(client.hidden)) == ([], ["r0"])
+
+
+async def test_본문이_JSON_이_아니면_처리기를_부르지_않습니다() -> None:
+    client = FakeSqs("not json")
+    handler = Handler()
+
+    async with running(client, handler):
+        await _settle()
+
+    assert handler.entered == []
+
+
+async def test_본문을_못_읽은_뒤에도_일꾼은_다음_메시지를_처리해_지웁니다() -> None:
+    client = FakeSqs("not json", _body("b"))
+    handler = Handler()
+    handler.gate("b").set()
+
+    async with running(client, handler, workers=1):
+        await _settle()
+
+    assert client.deleted == ["r1"]
+
+
+async def test_payload_가_없는_봉투도_남기고_일꾼은_산다() -> None:
+    client = FakeSqs(json.dumps({"eventType": EVENT}), _body("b"))
+    handler = Handler()
+    handler.gate("b").set()
+
+    async with running(client, handler, workers=1):
+        await _settle()
+
+    assert (list(client.hidden), client.deleted) == (["r0"], ["r1"])
+
+
+async def test_일꾼이_둘이고_한쪽_처리기가_매달려도_다른_일꾼은_이어서_받습니다() -> None:
+    client = FakeSqs(_body("a"), _body("b"))
+    handler = Handler()
+    handler.gate("b").set()
+
+    async with running(client, handler, workers=2):
+        await _settle()
+        client.arrive(_body("c"))
+        handler.gate("c").set()
+        await _settle()
+
+    assert client.deleted == ["r1", "r2"]
+
+
+def test_일꾼이_하나도_없으면_소비자를_만들지_않습니다() -> None:
+    with pytest.raises(ValueError, match="일꾼"):
+        AnalysisQueueConsumer(
+            FakeSqs().open,
+            "q",
+            Handler(),
+            workers=0,
+            event_type=EVENT,
+            label=LABEL,
+            observer=QueueConsumerObserver(),
+        )

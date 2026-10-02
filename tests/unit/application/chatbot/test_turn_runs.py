@@ -573,3 +573,64 @@ def _thinking_wire(event: TurnEvent) -> tuple[str, str]:
     if isinstance(event, ThinkingDelta):
         return "thinking_delta", event.text
     return _wire(event)
+
+
+async def test_상한_12_에서_열두_번째_턴까지는_받는다(stream: Stream) -> None:
+    runs = TurnRuns(stream, _wire, turn_timeout_seconds=60.0, capacity=12, admission_wait=0.0)
+    for i in range(12):
+        await runs.admit(
+            _Source([TurnFinished("m", "가")], gap=0.3).events(), turn_id=f"T{i}", chat_id=f"C{i}"
+        )
+
+    assert runs.running == 12
+    await _settled(runs)
+
+
+async def test_상한_12_에서_열세_번째_턴은_거절한다(stream: Stream) -> None:
+    runs = TurnRuns(stream, _wire, turn_timeout_seconds=60.0, capacity=12, admission_wait=0.0)
+    for i in range(12):
+        await runs.admit(
+            _Source([TurnFinished("m", "가")], gap=0.3).events(), turn_id=f"T{i}", chat_id=f"C{i}"
+        )
+
+    with pytest.raises(CapacityError):
+        await runs.admit(_Source([]).events(), turn_id="T13", chat_id="C13")
+
+    await _settled(runs)
+
+
+async def test_열세_번째_턴은_정책_대기_0_3초를_기다린_뒤_거절한다(stream: Stream) -> None:
+    runs = TurnRuns(stream, _wire, turn_timeout_seconds=60.0, capacity=12, admission_wait=0.3)
+    for i in range(12):
+        await runs.admit(
+            _Source([TurnFinished("m", "가")], gap=1.0).events(), turn_id=f"T{i}", chat_id=f"C{i}"
+        )
+    loop = asyncio.get_running_loop()
+    started = loop.time()
+
+    with pytest.raises(CapacityError):
+        await runs.admit(_Source([]).events(), turn_id="T13", chat_id="C13")
+
+    assert loop.time() - started >= 0.29
+    for task in list(runs._tasks):  # noqa: SLF001
+        task.cancel()
+    await _settled(runs)
+
+
+async def test_열세_번째_턴은_거절_전에_자리가_나면_받는다(stream: Stream) -> None:
+    runs = TurnRuns(stream, _wire, turn_timeout_seconds=60.0, capacity=12, admission_wait=0.3)
+    await runs.admit(
+        _Source([TurnFinished("m", "가")], gap=0.05).events(), turn_id="T0", chat_id="C0"
+    )
+    for i in range(1, 12):
+        await runs.admit(
+            _Source([TurnFinished("m", "가")], gap=1.0).events(), turn_id=f"T{i}", chat_id=f"C{i}"
+        )
+    thirteenth = _Source([TurnFinished("m", "나")])
+
+    await runs.admit(thirteenth.events(), turn_id="T13", chat_id="C13")
+
+    assert runs.running == 12
+    for task in list(runs._tasks):  # noqa: SLF001
+        task.cancel()
+    await _settled(runs)

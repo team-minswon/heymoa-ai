@@ -390,6 +390,8 @@ class AnalysisQueueConsumer(SqsConsumer):
         monotonic: Callable[[], float] = time.monotonic,
         drain_seconds: float = DRAIN_SECONDS,
     ) -> None:
+        if workers < 1:
+            raise ValueError("분석 큐 일꾼은 하나 이상이어야 합니다")
         super().__init__(
             None,
             queue_name,

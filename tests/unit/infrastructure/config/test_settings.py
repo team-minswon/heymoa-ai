@@ -226,3 +226,14 @@ def test_빈_manifest_경로는_안_준_것으로_본다() -> None:
     """**빈 문자열은 `Path(".")` 이 되어 기동이 "디렉터리입니다"로 죽습니다.**
     compose 나 배포가 값을 지울 때 이름을 지우지 않고 비우는 일이 흔합니다."""
     assert RuntimeSettings(POLICY_MANIFEST_PATH="  ").policy_manifest_path is None
+
+
+@pytest.mark.parametrize("workers", [0, -1])
+def test_분석_일꾼_수는_1_미만이면_받지_않는다(workers: int) -> None:
+    """0 이면 분석이 아무도 안 돌고, 소비자의 기동 루프만 헛돕니다."""
+    with pytest.raises(ValidationError):
+        RuntimeSettings(ANALYSIS_WORKERS=workers)
+
+
+def test_분석_일꾼_수의_기본은_둘이다() -> None:
+    assert RuntimeSettings().analysis_workers == 2

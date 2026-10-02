@@ -64,6 +64,13 @@ def test_쉬는_동안_붙들어_두는_연결은_정책의_풀_크기입니다(
     assert pool.size() == BUDGET.pool_size
 
 
+def test_넘침이_0_이면_풀은_풀_크기_이상_열지_않습니다() -> None:
+    engine = create_engine(URL, DatabaseSettings(), BUDGET.model_copy(update={"max_overflow": 0}))
+    pool: Any = engine.pool
+
+    assert pool._max_overflow == 0  # noqa: SLF001
+
+
 async def test_DB에서_서비스_이름으로_보입니다() -> None:
     assert (await _connect_params())["application_name"] == "heymoa-ai"
 
