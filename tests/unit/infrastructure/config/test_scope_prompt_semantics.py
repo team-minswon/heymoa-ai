@@ -185,12 +185,29 @@ def test_답에_출처_회의의_제목을_쓰라고_말한다(name: str) -> Non
     assert "회의 제목을 답 문장에" in PROMPTS[name]
 
 
-@pytest.mark.parametrize("name", ("chat/note", "chat/project", "chat/workspace"))
+PLANNING_PROMPTS = ("chat/note", "chat/project", "chat/workspace")
+
+
+def _plan_example(name: str) -> str:
+    """계획을 세우는 예시 하나입니다."""
+    return next(
+        block for block in PROMPTS[name].split("<example>") if "plan_write(" in block
+    ).split("</example>")[0]
+
+
+@pytest.mark.parametrize("name", PLANNING_PROMPTS)
 def test_여러_회의_예시의_답은_회의_제목을_다_쓴다(name: str) -> None:
     """규칙과 예시가 어긋나면 모델은 예시를 따릅니다. 예시 답이 제목을 줄이면 규칙이 무력해집니다."""
-    answer = next(
-        line
-        for line in PROMPTS[name].splitlines()
-        if line.startswith("답: ") and "미뤘습니다" in line
-    )
-    assert "출시 회의 1차" in answer and "출시 회의 2차" in answer
+    example = _plan_example(name)
+    titles = set(re.findall(r"\(N\d+ ([^()·]+?)(?: · |\))", example))
+    answer = example.split("답: ", 1)[1]
+
+    assert titles and all(title in answer for title in titles), (titles, answer)
+
+
+def test_계획_예시는_지시문마다_장면이_다르다() -> None:
+    """세 자리에 같은 장면을 두면 자리마다 다른 계획(범위 회의와 다른 회의, 승인 지식과 회의,
+    여러 회의 모으기)이 안 보입니다."""
+    scenes = {_plan_example(name).split("첫 응답:")[0] for name in PLANNING_PROMPTS}
+
+    assert len(scenes) == len(PLANNING_PROMPTS)
