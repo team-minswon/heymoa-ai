@@ -24,7 +24,7 @@ class ChatAdmissionPolicy(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    max_running_turns: int = Field(default=16, gt=0)
+    max_running_turns: int = Field(default=12, gt=0)
     """태스크당 동시 턴 상한입니다. 연결 몫과 상관없습니다 — 턴 잠금이 연결을 안 쥐고, 검색은
     풀에서 짧게 빌립니다. 넘는 턴을 막는 까닭은 CPU 입니다(몰림 실험)."""
 

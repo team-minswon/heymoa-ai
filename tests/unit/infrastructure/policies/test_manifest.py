@@ -288,3 +288,7 @@ def test_선별_값이_live_yml_에서_온다() -> None:
         12,
         1.0,
     )
+
+
+def test_채팅_동시_턴_상한이_정책에서_온다() -> None:
+    assert load_policies().chat_admission.max_running_turns == 12
