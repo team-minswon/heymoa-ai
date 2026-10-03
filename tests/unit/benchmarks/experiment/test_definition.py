@@ -1,4 +1,5 @@
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -115,3 +116,31 @@ def test_요약_손실이_아니면_다른_자리_기준선을_거부한다() ->
     )
     with pytest.raises(ValidationError, match="같은 자리"):
         Experiment.model_validate(definition)
+
+
+_RETIRED_EMPTY = {
+    "candidate_bundle": None,
+    "design_review": None,
+    "experimental_lane": None,
+    "phase": None,
+    "holdout": "none",
+    "comparison_identity": None,
+}
+
+
+def _saved(tmp_path: Path, definition: dict[str, Any]) -> Path:
+    path = tmp_path / "definition.yaml"
+    path.write_text(yaml.safe_dump(definition, allow_unicode=True), encoding="utf-8")
+    return path
+
+
+def test_지운_candidate_칸이_빈_값으로_남은_옛_정의를_읽는다(tmp_path: Path) -> None:
+    baseline = _REFERENCE | {"runtime_binding_sha256": None, "result_artifact": None}
+    definition = _definition(conditions=[{"name": "candidate"}], baseline=baseline)
+    assert load_experiment(_saved(tmp_path, definition | _RETIRED_EMPTY)).baseline is not None
+
+
+def test_지운_candidate_칸에_값이_차_있으면_거부한다(tmp_path: Path) -> None:
+    definition = _definition(candidate_bundle="bundles/candidate.yaml")
+    with pytest.raises(ValidationError):
+        load_experiment(_saved(tmp_path, definition))
