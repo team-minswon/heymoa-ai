@@ -102,7 +102,6 @@ async def test_gate_는_해당_없음을_답할_수_있다() -> None:
 _FROZEN_SYSTEMS = {
     "analysis-item": "0975201da89bf85db72e20cc20004f35043e89afa76c427553af69bc0fdb86ba",
     "live-batch": "295a40ebcb0cce5f24e1fd60c9d62113bbe92e3d5035895dec35d0621bea27fd",
-    "live-relation": "d4acf8d0569e62fd9146423c4b114196f79abd2cdcbf5491ba5ffd9ab16b986c",
     "meeting-evaluation": "4dd52d692211e91231ab86dde80026155d7494127416915d47d0d5337aa96daa",
     "meeting-relation": "09149bda9d7cd4b77571a81d21cd2a0f4a7b13122951c0c36943ad56041b8fb2",
     "meeting-summary": "b1411502e47f664f2137936a557fe75027731bdd29af28a60ccfbd24b57b6c1f",

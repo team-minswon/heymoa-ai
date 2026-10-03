@@ -4,6 +4,7 @@
 말할 수 없게 됩니다. 판정 기준 필드가 비면 띄우기 전에 막습니다.
 """
 
+from collections.abc import Mapping
 from decimal import Decimal
 from enum import StrEnum
 from pathlib import Path
@@ -13,7 +14,6 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from benchmarks.cassette.store import Mode
-from benchmarks.experiment.candidate_bundle_phase import ExperimentPhase, HoldoutPart
 
 __all__ = [
     "INITIAL_BANDS",
@@ -127,12 +127,6 @@ class BaselineReference(BaseModel):
     """기준선을 돌린 코드 커밋입니다. 기록의 커밋과 앞에서부터 일치해야 합니다. 결과 폴더 번호는 브랜치마다
     따로 세서 이름만으로는 다른 결과를 가리킬 수 있습니다."""
 
-    runtime_binding_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
-    """Candidate paired baseline이면 실제 실행 설정의 동결 hash입니다."""
-
-    result_artifact: str | None = Field(default=None, pattern=r"^[A-Za-z0-9._-]+\.json$")
-    """Candidate paired baseline의 case별 결과 artifact 이름입니다."""
-
 
 class Experiment(BaseModel):
     """실험 정의 한 장입니다."""
@@ -177,13 +171,6 @@ class Experiment(BaseModel):
 
     bands_reason: str | None = None
     """초기값이 아닌 구간을 고른 이유입니다. 보고서 머리에 그대로 실립니다."""
-
-    candidate_bundle: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_./-]+\.yaml$")
-    design_review: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_./-]+\.yaml$")
-    experimental_lane: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9._-]*$")
-    phase: ExperimentPhase | None = None
-    holdout: HoldoutPart = HoldoutPart.NONE
-    comparison_identity: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
     @model_validator(mode="after")
     def require_unique_condition_names(self) -> "Experiment":
@@ -252,22 +239,31 @@ class Experiment(BaseModel):
             )
         return self
 
-    @model_validator(mode="after")
-    def require_complete_candidate_declaration(self) -> "Experiment":
-        fields = (self.candidate_bundle, self.design_review, self.experimental_lane, self.phase)
-        if not any(fields):
-            if self.holdout is not HoldoutPart.NONE:
-                raise ValueError("holdout은 candidate bundle 실행에만 씁니다")
-            return self
-        if not all(fields):
-            raise ValueError(
-                "candidate_bundle, design_review, experimental_lane, phase를 모두 적어야 합니다"
-            )
-        if self.holdout is HoldoutPart.NONE and self.comparison_identity is not None:
-            raise ValueError("comparison_identity는 candidate holdout 실행에만 씁니다")
-        return self
-
 
 def load_experiment(path: Path) -> Experiment:
     """정의 yaml 을 읽습니다."""
-    return Experiment.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+    saved = yaml.safe_load(path.read_text(encoding="utf-8"))
+    _drop_retired(saved, _RETIRED_KEYS)
+    if isinstance(saved.get("baseline"), dict):
+        _drop_retired(saved["baseline"], _RETIRED_BASELINE_KEYS)
+    return Experiment.model_validate(saved)
+
+
+_RETIRED_KEYS = {
+    "candidate_bundle": None,
+    "design_review": None,
+    "experimental_lane": None,
+    "phase": None,
+    "holdout": "none",
+    "comparison_identity": None,
+}
+"""지운 candidate 실험 장치가 정의 스냅숏에 빈 값으로 남긴 칸입니다. 이전 결과를 다시 읽으려고 버립니다."""
+
+_RETIRED_BASELINE_KEYS = {"runtime_binding_sha256": None, "result_artifact": None}
+
+
+def _drop_retired(saved: dict[str, Any], retired: Mapping[str, object]) -> None:
+    """빈 값인 옛 칸만 버립니다. 값이 찬 칸은 남겨 정의 검사가 거절하게 둡니다."""
+    for key, empty in retired.items():
+        if key in saved and saved[key] == empty:
+            del saved[key]
