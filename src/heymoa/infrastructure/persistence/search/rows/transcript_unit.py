@@ -5,7 +5,7 @@ from sqlalchemy import BigInteger, String, Text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from heymoa.infrastructure.persistence.engine import Base
+from heymoa.infrastructure.persistence.database.columns import Base
 from heymoa.infrastructure.persistence.search.embeddings import DIMENSIONS
 from heymoa.infrastructure.persistence.search.rows.transcript_unit_segment import (
     TranscriptUnitSegmentRecord,

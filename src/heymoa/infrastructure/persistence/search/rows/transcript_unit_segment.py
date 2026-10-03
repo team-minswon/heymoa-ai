@@ -1,7 +1,7 @@
 from sqlalchemy import BigInteger, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from heymoa.infrastructure.persistence.engine import Base
+from heymoa.infrastructure.persistence.database.columns import Base
 
 __all__ = ["TranscriptUnitSegmentRecord"]
 

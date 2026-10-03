@@ -37,12 +37,11 @@ from heymoa.domain.value_objects.knowledge_graph import TraversalOutcome
 from heymoa.infrastructure.container import Settings
 from heymoa.infrastructure.container.adapters import build_embeddings_source
 from heymoa.infrastructure.observability.project_candidates import ProjectCandidatesObserver
-from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
 from heymoa.infrastructure.persistence.search import PgProjectKnowledgeIndex
 from heymoa.infrastructure.policies.loading import load_policies
+from tests.doubles.database import database_for
 from tests.evaluation.execution import require_api_key
 from tests.evaluation.meeting_analysis.test_project_relations import CASES, approved_item
-from tests.factories.policies import BUDGET, POOL
 
 TESTS_ROOT = Path(__file__).resolve().parents[2]
 RECORD_PATH = TESTS_ROOT.parent / ".cache/eval/meeting_project_candidates.json"
@@ -105,14 +104,12 @@ async def _collect(database_url: str) -> tuple[_Hit, ...]:
     settings = Settings.from_env()
     policies = load_policies()
     policy = policies.meeting_analysis.project_candidates
-    engine = create_engine(database_url, POOL, BUDGET)
+    database = database_for(database_url)
     try:
-        async with engine.begin() as connection:
-            await connection.execute(
-                text("TRUNCATE project_knowledge_index, project_knowledge_versions")
-            )
+        with database.engine.begin() as connection:
+            connection.execute(text("TRUNCATE project_knowledge_index, project_knowledge_versions"))
         index = PgProjectKnowledgeIndex(
-            create_session_factory(engine),
+            database,
             build_embeddings_source(
                 settings, policies, http=httpx.AsyncClient(), sync_http=httpx.Client()
             ),
@@ -149,7 +146,7 @@ async def _collect(database_url: str) -> tuple[_Hit, ...]:
             )
         return tuple(hits)
     finally:
-        await engine.dispose()
+        database.engine.dispose()
 
 
 @pytest.fixture(scope="session")

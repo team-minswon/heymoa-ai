@@ -6,16 +6,15 @@
 """
 
 from collections.abc import AsyncIterator, Iterator
+from typing import Any
 
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.value_objects.search import NoteScope
-from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
-from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.search import PgTrigramSearch
-from tests.factories.policies import BUDGET, POOL
+from tests.doubles.database import database_for
 
 NOTE_ID = "0NOTE00000001"
 OTHER_NOTE = "0NOTE00000002"
@@ -51,9 +50,9 @@ def seeded(schema: str) -> Iterator[str]:
 
 @pytest.fixture
 async def lane(seeded: str) -> AsyncIterator[PgTrigramSearch]:
-    engine = create_async_engine(seeded, POOL, BUDGET)
-    yield PgTrigramSearch(create_session_factory(engine), THRESHOLD)
-    await engine.dispose()
+    database = database_for(seeded)
+    yield PgTrigramSearch(database, THRESHOLD)
+    database.engine.dispose()
 
 
 async def test_기본_문턱이면_못_찾을_짧은_질의를_찾는다(lane: PgTrigramSearch) -> None:
@@ -84,14 +83,13 @@ async def test_올린_조각에_키워드_축을_달아_준다(lane: PgTrigramSe
 
 async def test_문턱을_올린_레인은_같은_풀에서도_따로_판정한다(seeded: str) -> None:
     """느슨한 레인이 먼저 돌아도 엄한 레인이 그 문턱을 물려받으면 안 됩니다."""
-    engine = create_async_engine(seeded, POOL, BUDGET)
-    factory = create_session_factory(engine)
-    loose = PgTrigramSearch(factory, THRESHOLD)
-    strict = PgTrigramSearch(factory, 0.9)
+    database = database_for(seeded)
+    loose = PgTrigramSearch(database, THRESHOLD)
+    strict = PgTrigramSearch(database, 0.9)
 
     await loose.find_similar(SCOPE, "롤백", 5)
     found = await strict.find_similar(SCOPE, "롤백", 5)
-    await engine.dispose()
+    database.engine.dispose()
 
     assert found == []
 
@@ -106,3 +104,29 @@ def test_trigram_색인이_실제로_있다(seeded: str) -> None:
     engine.dispose()
 
     assert indexed is not None and "gin_trgm_ops" in indexed
+
+
+async def test_ORM_이_만든_질의도_trigram_연산자를_맨_칸에_겁니다(seeded: str) -> None:
+    """질의를 ORM 식으로 옮기면서 연산자가 색인을 못 타는 모양(캐스트 · 함수 감싸기)이 되면
+    결과는 같고 운영에서만 전수 계산이 됩니다. 실제로 나간 SQL 을 그대로 EXPLAIN 합니다.
+
+    어느 색인을 고를지는 행 수에 달려 작은 시험 표에서는 회의 색인을 고릅니다. 운영 규모의
+    계획은 기준선(`docs/issues/APP-862-db-access-layer/docs/baseline.md`)이 잽니다."""
+    database = database_for(seeded)
+    sent: list[tuple[str, Any]] = []
+
+    def capture(*args: Any) -> None:
+        if "similarity(" in args[2]:
+            sent.append((args[2], args[3]))
+
+    event.listen(database.engine, "before_cursor_execute", capture)
+    try:
+        await PgTrigramSearch(database, THRESHOLD).find_similar(SCOPE, "롤백", 5)
+    finally:
+        event.remove(database.engine, "before_cursor_execute", capture)
+    [(statement, parameters)] = sent
+    with database.engine.begin() as conn:
+        plan = "\n".join(row[0] for row in conn.exec_driver_sql(f"EXPLAIN {statement}", parameters))
+    database.engine.dispose()
+
+    assert "(text % '롤백'::text)" in plan

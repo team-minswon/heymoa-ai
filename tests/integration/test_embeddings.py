@@ -6,25 +6,24 @@
 임베딩 모델은 가짜입니다. 실제 OpenAI는 안 부릅니다 — 과금됩니다.
 """
 
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import Iterator
 
 import pytest
 from sqlalchemy import create_engine, func, select, text
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import Session
 
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
-from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
-from heymoa.infrastructure.persistence.engine import create_session_factory
+from heymoa.infrastructure.persistence.database.gateway import Database
 from heymoa.infrastructure.persistence.search import (
     PgTranscriptIndex,
     TranscriptUnitRecord,
 )
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import FakeEmbeddings
-from tests.factories.policies import BUDGET, POOL
+from tests.doubles.database import database_for
 
 EMBEDDING = load_policies().gateway.embedding
 INDEXING = load_policies().indexing
@@ -43,13 +42,13 @@ def embeddings_db(schema: str) -> Iterator[str]:
 
 
 @pytest.fixture
-async def factory(embeddings_db: str) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
-    engine = create_async_engine(embeddings_db, POOL, BUDGET)
-    yield create_session_factory(engine)
-    await engine.dispose()
+def factory(embeddings_db: str) -> Iterator[Database]:
+    database = database_for(embeddings_db)
+    yield database
+    database.engine.dispose()
 
 
-def _indexing(factory: async_sessionmaker[AsyncSession]) -> TranscriptIndexingService:
+def _indexing(factory: Database) -> TranscriptIndexingService:
     """진짜 검색 구현에 가짜 벡터만 끼웁니다. 조각을 나누는 규칙은 도메인이 갖습니다."""
     store = PgTranscriptIndex(factory, FakeEmbeddings())
     return TranscriptIndexingService(
@@ -57,10 +56,10 @@ def _indexing(factory: async_sessionmaker[AsyncSession]) -> TranscriptIndexingSe
     )
 
 
-async def _count(factory: async_sessionmaker[AsyncSession], note_id: str) -> int:
-    async with factory() as session:
+async def _count(factory: Database, note_id: str) -> int:
+    with Session(factory.engine) as session:
         return (
-            await session.scalar(
+            session.scalar(
                 select(func.count())
                 .select_from(TranscriptUnitRecord)
                 .where(TranscriptUnitRecord.note_id == note_id)
@@ -87,7 +86,7 @@ def _segments(count: int, prefix: str = "발화") -> tuple[TranscriptSegment, ..
 
 
 async def test_분석이_끝나면_임베딩이_쌓인다(
-    factory: async_sessionmaker[AsyncSession],
+    factory: Database,
 ) -> None:
     index = _indexing(factory)
 
@@ -98,15 +97,15 @@ async def test_분석이_끝나면_임베딩이_쌓인다(
 
 
 async def test_분석이_만든_CHUNK에_임베딩_모델이_남는다(
-    factory: async_sessionmaker[AsyncSession],
+    factory: Database,
 ) -> None:
     """모델을 바꾸는 날 어느 행을 다시 색인할지는 이 칸으로 가립니다."""
     index = _indexing(factory)
 
     chunks = await index.index_transcript(NOTE_ID, _transcript(8))
 
-    async with factory() as session:
-        with_model = await session.scalar(
+    with Session(factory.engine) as session:
+        with_model = session.scalar(
             text(
                 "SELECT count(*) FROM transcript_units"
                 " WHERE note_id = :note_id AND embedding_model IS NOT NULL"
@@ -117,14 +116,14 @@ async def test_분석이_만든_CHUNK에_임베딩_모델이_남는다(
 
 
 async def test_CHUNK도_되돌린_옛_앱이_읽는_칸을_채운다(
-    factory: async_sessionmaker[AsyncSession],
+    factory: Database,
 ) -> None:
     index = _indexing(factory)
 
     chunks = await index.index_transcript(NOTE_ID, _transcript(8))
 
-    async with factory() as session:
-        filled = await session.scalar(
+    with Session(factory.engine) as session:
+        filled = session.scalar(
             text(
                 "SELECT count(*) FROM transcript_units WHERE note_id = :note_id"
                 " AND cardinality(segment_ids) > 0 AND metadata ? 'start_ms'"
@@ -135,7 +134,7 @@ async def test_CHUNK도_되돌린_옛_앱이_읽는_칸을_채운다(
 
 
 async def test_같은_분석을_두_번_돌려도_행이_안_늘어난다(
-    factory: async_sessionmaker[AsyncSession],
+    factory: Database,
 ) -> None:
     """재분석은 같은 `note_id`로 옵니다. 안 지우면 검색 결과가 두 배로 나옵니다."""
     index = _indexing(factory)
@@ -147,7 +146,7 @@ async def test_같은_분석을_두_번_돌려도_행이_안_늘어난다(
 
 
 async def test_재분석에서_전사가_줄면_옛_행이_사라진다(
-    factory: async_sessionmaker[AsyncSession],
+    factory: Database,
 ) -> None:
     """지우고 넣기가 아니라 덮어쓰기였다면 여기서 옛 청크가 남습니다."""
     index = _indexing(factory)
@@ -159,7 +158,7 @@ async def test_재분석에서_전사가_줄면_옛_행이_사라진다(
 
 
 async def test_다른_노트의_임베딩은_안_건드린다(
-    factory: async_sessionmaker[AsyncSession],
+    factory: Database,
 ) -> None:
     """`note_id` 필터가 빠지면 한 노트 재분석이 워크스페이스 전체를 지웁니다."""
     index = _indexing(factory)
@@ -172,7 +171,7 @@ async def test_다른_노트의_임베딩은_안_건드린다(
 
 
 async def test_전사가_비면_행이_남지_않는다(
-    factory: async_sessionmaker[AsyncSession],
+    factory: Database,
 ) -> None:
     embeddings = FakeEmbeddings()
     store = PgTranscriptIndex(factory, embeddings)
@@ -187,9 +186,7 @@ async def test_전사가_비면_행이_남지_않는다(
     assert len(embeddings.batches) == 1
 
 
-async def test_청크_시각과_발화가_그대로_저장된다(
-    factory: async_sessionmaker[AsyncSession], embeddings_db: str
-) -> None:
+async def test_청크_시각과_발화가_그대로_저장된다(factory: Database, embeddings_db: str) -> None:
     """검색 결과가 "언제 나온 얘기인가"를 답하는 값입니다."""
     index = _indexing(factory)
     await index.index_transcript(NOTE_ID, _transcript(8))
@@ -221,8 +218,8 @@ async def test_같은_노트에_두_분석이_동시에_와도_최신이_남는�
     """
     import asyncio
 
-    engine = create_async_engine(embeddings_db, POOL, BUDGET)
-    index = _indexing(create_session_factory(engine))
+    database = database_for(embeddings_db)
+    index = _indexing(database)
 
     await asyncio.gather(
         index.index_transcript(NOTE_ID, _transcript(12, prefix="옛날발화")),
@@ -235,7 +232,7 @@ async def test_같은_노트에_두_분석이_동시에_와도_최신이_남는�
             text("SELECT text FROM transcript_units WHERE note_id = :n"), {"n": NOTE_ID}
         ).fetchall()
     sync.dispose()
-    await engine.dispose()
+    database.engine.dispose()
 
     prefixes = {"옛날발화" in r[0] for r in rows}
     assert len(prefixes) == 1, f"두 분석의 청크가 섞였습니다: {rows}"

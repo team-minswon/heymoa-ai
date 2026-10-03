@@ -19,13 +19,11 @@ from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
-from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
-from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.search import PgTranscriptIndex
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles import assembly
 from tests.doubles.assembly import FakeEmbeddings
-from tests.factories.policies import BUDGET, POOL
+from tests.doubles.database import database_for
 from tests.integration.conftest import (
     ScriptedChatModel,
     _Server,
@@ -61,9 +59,9 @@ def explorers_db(schema: str) -> Iterator[str]:
 @pytest.fixture
 async def seeded(explorers_db: str) -> AsyncIterator[str]:
     """두 워크스페이스의 전사를 심습니다. 하나는 우리 것, 하나는 남의 것입니다."""
-    engine = create_async_engine(explorers_db, POOL, BUDGET)
+    database = database_for(explorers_db)
     index = TranscriptIndexingService(
-        PgTranscriptIndex(create_session_factory(engine), FakeEmbeddings()),
+        PgTranscriptIndex(database, FakeEmbeddings()),
         TiktokenMeasure(EMBEDDING.model),
         INDEXING.max_chunk_size,
     )
@@ -72,7 +70,7 @@ async def seeded(explorers_db: str) -> AsyncIterator[str]:
             segment_id=parse_tsid("01JSEG0120000"), text=body, start_ms=120000, end_ms=125000
         )
         await index.index_transcript(note_id, Transcript(segments=(segment,)))
-    await engine.dispose()
+    database.engine.dispose()
     yield explorers_db
 
 

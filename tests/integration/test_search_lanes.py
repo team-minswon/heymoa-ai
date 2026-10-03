@@ -4,7 +4,7 @@
 실제 표로 봅니다.
 """
 
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import Iterator
 
 import pytest
 from sqlalchemy import create_engine, text
@@ -12,9 +12,9 @@ from sqlalchemy import create_engine, text
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.value_objects.search import NoteScope
 from heymoa.infrastructure.container.adapters import build_proposal_search, build_search
-from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
+from heymoa.infrastructure.persistence.database.gateway import Database
 from tests.doubles.assembly import FakeEmbeddings
-from tests.factories.policies import BUDGET, POOL
+from tests.doubles.database import database_for
 
 NOTE_ID = "0NOTE00000001"
 EMBEDDED_ONLY_LATER = "0NOTE00000002"
@@ -66,47 +66,47 @@ def seeded(schema: str) -> Iterator[str]:
 
 
 @pytest.fixture
-async def engine(seeded: str) -> AsyncIterator[object]:
-    engine = create_async_engine(seeded, POOL, BUDGET)
-    yield engine
-    await engine.dispose()
+def database(seeded: str) -> Iterator[Database]:
+    made = database_for(seeded)
+    yield made
+    made.engine.dispose()
 
 
-async def test_운영_조립은_두_레인을_합친다(engine: object) -> None:
+async def test_운영_조립은_두_레인을_합친다(database: Database) -> None:
     """표면 축이 「롤백」을 찾고 의미 축도 같은 조각을 올리면 그 조각에 두 레인이 다 달립니다."""
-    search = build_search(engine, FakeEmbeddings())  # type: ignore[arg-type]
+    search = build_search(database, FakeEmbeddings())
 
     found = await search.find_similar(SCOPE, "롤백", 5)
 
     assert found[0].channels == {RetrievalChannel.VECTOR, RetrievalChannel.TRIGRAM}
 
 
-async def test_임베딩_전_회의도_표면_축으로_찾는다(engine: object) -> None:
-    search = build_search(engine, FakeEmbeddings())  # type: ignore[arg-type]
+async def test_임베딩_전_회의도_표면_축으로_찾는다(database: Database) -> None:
+    search = build_search(database, FakeEmbeddings())
 
     found = await search.find_similar(NoteScope("0WS00000001", (EMBEDDED_ONLY_LATER,)), "롤백", 5)
 
     assert [hit.hit.text for hit in found] == ["롤백 리허설은 금요일에 합니다"]
 
 
-async def test_단위가_없는_회의는_색인되지_않은_것으로_본다(engine: object) -> None:
-    search = build_search(engine, FakeEmbeddings())  # type: ignore[arg-type]
+async def test_단위가_없는_회의는_색인되지_않은_것으로_본다(database: Database) -> None:
+    search = build_search(database, FakeEmbeddings())
 
     indexed = await search.find_indexed_notes([NOTE_ID, EMBEDDED_ONLY_LATER, EMPTY_NOTE])
 
     assert indexed == {NOTE_ID, EMBEDDED_ONLY_LATER}
 
 
-async def test_명제를_뜻과_표면으로_찾는다(engine: object) -> None:
-    proposals = build_proposal_search(engine, FakeEmbeddings())  # type: ignore[arg-type]
+async def test_명제를_뜻과_표면으로_찾는다(database: Database) -> None:
+    proposals = build_proposal_search(database, FakeEmbeddings())
 
     found = await proposals.find_proposals(SCOPE, "롤백 절차", 5)
 
     assert found[0].proposal_id == "0K9GVJT2C4Q2A"
 
 
-async def test_명제_검색도_범위_밖_회의는_안_본다(engine: object) -> None:
-    proposals = build_proposal_search(engine, FakeEmbeddings())  # type: ignore[arg-type]
+async def test_명제_검색도_범위_밖_회의는_안_본다(database: Database) -> None:
+    proposals = build_proposal_search(database, FakeEmbeddings())
 
     found = await proposals.find_proposals(NoteScope("0WS00000001", (EMPTY_NOTE,)), "롤백", 5)
 

@@ -17,15 +17,13 @@ from heymoa.application.interfaces.transcript_units import BatchUnit
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.transcript_segment import TranscriptSegment
 from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
-from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
-from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.search import (
     PgProposalIndex,
     PgTranscriptIndex,
     PgTranscriptUnits,
 )
 from heymoa.infrastructure.policies.loading import load_policies
-from tests.factories.policies import BUDGET, POOL
+from tests.doubles.database import database_for
 
 REVIVAL_BATCHES = load_policies().indexing.revival_batches
 
@@ -89,12 +87,12 @@ def _revision() -> Proposal:
 
 
 async def _covered(url: str, segment_ids: tuple[str, ...] = (str(SEGMENT),)) -> bool:
-    engine = create_async_engine(url, POOL, BUDGET)
-    index = PgTranscriptIndex(create_session_factory(engine), _FixedEmbeddings())
+    database = database_for(url)
+    index = PgTranscriptIndex(database, _FixedEmbeddings())
     try:
         return await index.covered_by_live(str(NOTE), segment_ids)
     finally:
-        await engine.dispose()
+        database.engine.dispose()
 
 
 def _fill_embeddings(url: str) -> None:
@@ -119,9 +117,9 @@ def empty(schema: str) -> Iterator[str]:
 
 @pytest.fixture
 async def units(empty: str) -> AsyncIterator[PgTranscriptUnits]:
-    engine = create_async_engine(empty, POOL, BUDGET)
-    yield PgTranscriptUnits(create_session_factory(engine))
-    await engine.dispose()
+    database = database_for(empty)
+    yield PgTranscriptUnits(database)
+    database.engine.dispose()
 
 
 async def test_먼저_색인된_후보를_배치_삽입이_잇습니다(
@@ -133,12 +131,12 @@ async def test_먼저_색인된_후보를_배치_삽입이_잇습니다(
     쪽이 안 이으면 그 후보는 되살리기 축에 영영 안 걸립니다 — 어느 쪽이 늦게 와도 남은
     쪽이 연결을 완성해야 합니다.
     """
-    engine = create_async_engine(empty, POOL, BUDGET)
-    index = PgProposalIndex(create_session_factory(engine), _FixedEmbeddings(), REVIVAL_BATCHES)
+    database = database_for(empty)
+    index = PgProposalIndex(database, _FixedEmbeddings(), REVIVAL_BATCHES)
     await index.upsert_proposals(NOTE, [_revision()])
 
     await units.record_batch(_unit())
-    await engine.dispose()
+    database.engine.dispose()
 
     engine_sync = create_engine(empty)
     with engine_sync.connect() as conn:
@@ -320,10 +318,10 @@ async def test_전사가_비면_덮은_것으로_보지_않습니다(units: PgTr
 
 async def test_CHUNK_행만_있으면_커터가_돌아야_합니다(empty: str) -> None:
     """**스킵 오판이 검색 구멍입니다.** 커터가 만든 행을 실시간 단위로 세면 안 됩니다."""
-    engine = create_async_engine(empty, POOL, BUDGET)
-    index = PgTranscriptIndex(create_session_factory(engine), _FixedEmbeddings())
+    database = database_for(empty)
+    index = PgTranscriptIndex(database, _FixedEmbeddings())
     await index.reindex(str(NOTE), (_chunk("조각"),))
-    await engine.dispose()
+    database.engine.dispose()
 
     assert await _covered(empty) is False
 
@@ -337,11 +335,11 @@ async def test_커터가_전량을_다시_쓸_때_실시간_단위를_지웁니�
     회의가 끝난 시점이라 BATCH 행을 읽을 실시간 소비자도 없습니다.
     """
     await units.record_batch(_unit())
-    engine = create_async_engine(empty, POOL, BUDGET)
-    index = PgTranscriptIndex(create_session_factory(engine), _FixedEmbeddings())
+    database = database_for(empty)
+    index = PgTranscriptIndex(database, _FixedEmbeddings())
 
     await index.reindex(str(NOTE), (_chunk("새 조각"),))
-    await engine.dispose()
+    database.engine.dispose()
 
     sync = create_engine(empty)
     with sync.connect() as conn:

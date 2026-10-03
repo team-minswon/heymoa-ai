@@ -19,8 +19,6 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from tsidpy import TSID
 
 from benchmarks.chat.cases import ChatCase
@@ -35,9 +33,10 @@ from heymoa.application.policies.retrieval import RetrievalChannel, TranscriptSe
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
-from heymoa.infrastructure.config.settings import DatabaseSettings
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
-from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
+from heymoa.infrastructure.observability.database import DatabaseMetrics
+from heymoa.infrastructure.persistence.database.engine import create_engine
+from heymoa.infrastructure.persistence.database.gateway import Database
 from heymoa.infrastructure.persistence.search import (
     Embeddings,
     FusedSearch,
@@ -64,8 +63,6 @@ INDEXED_SEARCH = "real-index-v1"
 
 _REPO = Path(__file__).resolve().parents[3]
 """`alembic.ini` 가 있는 자리입니다."""
-
-_HAS_ROWS = text("SELECT EXISTS (SELECT 1 FROM transcript_units WHERE note_id = :note_id)")
 
 IsIndexed = Callable[[str], Awaitable[bool]]
 
@@ -143,21 +140,20 @@ async def open_case_index(
         RuntimeError: 마이그레이션이 실패했습니다.
     """
     await _migrate(database_url)
-    engine = create_engine(database_url, DatabaseSettings(_env_file=None), policies.database)
+    database = Database(create_engine(database_url), DatabaseMetrics())
     try:
-        factory = create_session_factory(engine)
         shape = IndexShape.of(policies, line_interval_ms)
         indexer = TranscriptIndexingService(
-            PgTranscriptIndex(factory, embeddings),
+            PgTranscriptIndex(database, embeddings),
             TiktokenMeasure(shape.embedding_model),
             shape.max_chunk_size,
         )
-        search = _build_search(factory, embeddings, TRANSCRIPT_SEARCH)
+        search = _build_search(database, embeddings, TRANSCRIPT_SEARCH)
         # 운영 `build_proposal_search` 와 같은 조립입니다.
-        proposals = PgProposalSearch(factory, embeddings, TRANSCRIPT_SEARCH.trigram_threshold)
-        yield CaseIndex(indexer, search, shape, _rows_in(factory), proposals)
+        proposals = PgProposalSearch(database, embeddings, TRANSCRIPT_SEARCH.trigram_threshold)
+        yield CaseIndex(indexer, search, shape, _rows_in(database), proposals)
     finally:
-        await engine.dispose()
+        database.engine.dispose()
 
 
 class _CaseSearch(TranscriptSearch):
@@ -221,7 +217,7 @@ def _transcript(hits: tuple[SearchHit, ...], shape: IndexShape) -> Transcript:
 
 
 def _build_search(
-    factory: async_sessionmaker[AsyncSession],
+    database: Database,
     embeddings: Embeddings,
     policy: TranscriptSearchPolicy,
 ) -> TranscriptSearch:
@@ -231,18 +227,20 @@ def _build_search(
     여기도 바꿉니다.
     """
     lanes: list[TranscriptSearch] = [
-        PgVectorSearch(factory, embeddings)
+        PgVectorSearch(database, embeddings)
         if channel is RetrievalChannel.VECTOR
-        else PgTrigramSearch(factory, policy.trigram_threshold)
+        else PgTrigramSearch(database, policy.trigram_threshold)
         for channel in policy.lanes
     ]
     return lanes[0] if len(lanes) == 1 else FusedSearch(lanes, policy.rrf_k)
 
 
-def _rows_in(factory: async_sessionmaker[AsyncSession]) -> IsIndexed:
+def _rows_in(database: Database) -> IsIndexed:
+    """단위가 하나라도 있는 회의인가입니다. 트라이그램 레인의 판정과 같습니다."""
+    lane = PgTrigramSearch(database, TRANSCRIPT_SEARCH.trigram_threshold)
+
     async def is_indexed(note_id: str) -> bool:
-        async with factory() as session:
-            return bool(await session.scalar(_HAS_ROWS, {"note_id": note_id}))
+        return note_id in await lane.find_indexed_notes([note_id])
 
     return is_indexed
 

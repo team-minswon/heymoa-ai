@@ -116,6 +116,10 @@
 
 10단계 뒤 한 번: `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`, 이어서 `uv run pytest -m "pair and not eval"`(`heymoa-app:local` 이미지 필요, 없으면 실패로 본다). 그다음 tester → 피어 리뷰 → PR.
 
+## 알고 받는 위험
+
+- **쿼리 상한(statement timeout)을 두지 않는다.** 옛 코드는 checkpoint 풀에만 10초를 걸었다(APP-766 설계 안전장치, 사고로 증명된 것 아님). 일반 풀에는 원래 없었다. 이제 풀이 하나라 멈춘 checkpoint 쿼리도 같은 풀을 잡지만, 취소된 호출은 경계가 `cancel_safe` 로 쿼리를 끊는다. **되돌리는 조건:** 운영에서 `heymoa.db.hold` p99 가 수십 초를 넘거나 풀 대기(`StorageUnavailableError` 풀 시간 초과)가 한 번이라도 생기면 `connect_args` 에 `statement_timeout` 하나를 건다.
+
 ## 안 하는 것
 
 - 되돌린 옛 앱 호환 칸 삭제 — 다음 배포에서 별도 이슈로

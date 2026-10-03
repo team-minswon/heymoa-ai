@@ -24,14 +24,13 @@ from heymoa.domain.value_objects.search import NoteScope
 from heymoa.infrastructure.container import Settings
 from heymoa.infrastructure.llm.embeddings import build_embeddings
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
-from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
 from heymoa.infrastructure.persistence.search import (
     PgTranscriptIndex,
     PgVectorSearch,
 )
 from heymoa.infrastructure.policies.loading import load_policies
+from tests.doubles.database import database_for
 from tests.evaluation.execution import require_api_key
-from tests.factories.policies import BUDGET, POOL
 
 CASES: dict[str, Any] = json.loads(
     (Path(__file__).parent / "cases" / "mixed-workspace.json").read_text(encoding="utf-8")
@@ -94,7 +93,7 @@ def _notes(ranked: list[RetrievedHit]) -> list[str]:
 
 async def _embed_and_search(database_url: str) -> _Ranked:
     settings = Settings.from_env()
-    engine = create_engine(database_url, POOL, BUDGET)
+    database = database_for(database_url)
     try:
         # 진짜 text-embedding-3-small입니다. 여기 말고는 검색 품질을 재는 곳이 없습니다.
         gateway = load_policies().gateway
@@ -105,10 +104,9 @@ async def _embed_and_search(database_url: str) -> _Ranked:
             settings.llm.base_url,
             gateway.allowed_providers,
         )
-        sessions = create_session_factory(engine)
-        search = PgVectorSearch(sessions, embeddings)
+        search = PgVectorSearch(database, embeddings)
         index = TranscriptIndexingService(
-            PgTranscriptIndex(sessions, embeddings),
+            PgTranscriptIndex(database, embeddings),
             TiktokenMeasure(embedding.model),
             load_policies().indexing.max_chunk_size,
         )
@@ -131,7 +129,7 @@ async def _embed_and_search(database_url: str) -> _Ranked:
                 )
         return _Ranked(inside=inside, boundary_all=boundary_all)
     finally:
-        await engine.dispose()
+        database.engine.dispose()
 
 
 @pytest.fixture(scope="session")

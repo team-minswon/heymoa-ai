@@ -1,50 +1,26 @@
 from collections.abc import Sequence
 
-from sqlalchemy import delete, text
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy import delete, exists, select
 
 from heymoa.application.interfaces.transcript_search import TranscriptIndex
 from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
 from heymoa.domain.value_objects.unit_kind import UnitKind
+from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.database.transaction import (
+    READ_ONLY,
+    PgRepository,
+    Purpose,
+    current_session,
+    transactional,
+)
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
+from heymoa.infrastructure.persistence.search.note_lock import lock_note
 from heymoa.infrastructure.persistence.search.rows import (
     TranscriptUnitRecord,
     TranscriptUnitSegmentRecord,
 )
 
 __all__ = ["PgTranscriptIndex"]
-
-_SEGMENT_COVERAGE = text(
-    """
-    WITH batch AS (
-        SELECT id, embedding FROM transcript_units
-        WHERE note_id = :note_id AND kind = :kind
-    )
-    SELECT
-        (SELECT COALESCE(array_agg(DISTINCT s.segment_id::text ORDER BY s.segment_id::text), ARRAY[]::text[])
-         FROM transcript_unit_segments s JOIN batch ON batch.id = s.unit_id)
-        = (SELECT COALESCE(array_agg(DISTINCT wanted ORDER BY wanted), ARRAY[]::text[])
-           FROM unnest(CAST(:segment_ids AS text[])) AS wanted)
-        AND NOT EXISTS (SELECT 1 FROM batch WHERE embedding IS NULL)
-    """
-)
-"""배치가 이 전사를 그대로 덮었는가입니다. **조건은 둘뿐입니다.**
-
-    집합 동등    BATCH 행 발화들의 `segment_id` 합집합 == 지금 전사의 `segment_id` 집합
-    임베딩 완비  모든 BATCH 행의 `embedding` 이 채워져 있다
-
-**부분집합도 상위집합도 거짓입니다.** 모자라면 구멍(복구 경로로 끝난 배치는 행을 안
-남깁니다)이나 꼬리가 빠진 것이고, 넘치면 재분석으로 짧아진 전사에 옛 배치가 남은 것입니다.
-어느 쪽이든 커터가 전량을 다시 자릅니다 — `reindex` 가 kind 를 안 가리고 지우므로 잔존도
-중복도 없습니다.
-
-**sequence 로는 이 판정을 못 합니다.** 연속성만 보면 꼬리가 빠진 것을 못 잡고, 분석 lane 의
-전사에는 sequence 자체가 없습니다(`segment_id` 뿐). 그래서 부르는 쪽이 덮여야 할 id 집합을
-줍니다.
-
-임베딩이 비면 벡터 lane 이 `embedding IS NOT NULL` 로 걸러 그 회의가 의미 검색에서
-빕니다 — BATCH 행은 임베딩 없이 먼저 서므로(마지막 apply 직후) 따로 봐야 합니다.
-"""
 
 
 def _unit(
@@ -78,27 +54,49 @@ def _unit(
     )
 
 
-class PgTranscriptIndex(TranscriptIndex):
-    def __init__(
-        self, session_factory: async_sessionmaker[AsyncSession], embeddings: Embeddings
-    ) -> None:
-        self._session_factory = session_factory
+class PgTranscriptIndex(PgRepository, TranscriptIndex, purpose=Purpose.ANALYSIS):
+    def __init__(self, database: Database, embeddings: Embeddings) -> None:
+        super().__init__(database)
         self._embeddings = embeddings
 
     async def covered_by_live(self, note_id: str, segment_ids: Sequence[str]) -> bool:
         # 덮을 것이 없으면 덮은 것이 아닙니다. 빈 전사에도 커터를 불러야 옛 조각이 지워집니다.
         if not segment_ids:
             return False
-        async with self._session_factory() as session:
-            covered = await session.scalar(
-                _SEGMENT_COVERAGE,
-                {
-                    "note_id": note_id,
-                    "kind": UnitKind.BATCH.value,
-                    "segment_ids": list(segment_ids),
-                },
-            )
-        return bool(covered)
+        return await self._covers(note_id, frozenset(segment_ids))
+
+    @transactional(READ_ONLY)
+    def _covers(self, note_id: str, wanted: frozenset[str]) -> bool:
+        """배치가 이 전사를 그대로 덮었는가입니다. **조건은 둘뿐입니다.**
+
+            집합 동등    BATCH 행 발화들의 `segment_id` 합집합 == 지금 전사의 `segment_id` 집합
+            임베딩 완비  모든 BATCH 행의 `embedding` 이 채워져 있다
+
+        **부분집합도 상위집합도 거짓입니다.** 모자라면 구멍(복구 경로로 끝난 배치는 행을 안
+        남깁니다)이나 꼬리가 빠진 것이고, 넘치면 재분석으로 짧아진 전사에 옛 배치가 남은 것입니다.
+        어느 쪽이든 커터가 전량을 다시 자릅니다 — `reindex` 가 kind 를 안 가리고 지우므로 잔존도
+        중복도 없습니다.
+
+        **sequence 로는 이 판정을 못 합니다.** 연속성만 보면 꼬리가 빠진 것을 못 잡고, 분석 lane 의
+        전사에는 sequence 자체가 없습니다(`segment_id` 뿐). 그래서 부르는 쪽이 덮여야 할 id 집합을
+        줍니다.
+
+        임베딩이 비면 벡터 lane 이 `embedding IS NOT NULL` 로 걸러 그 회의가 의미 검색에서
+        빕니다 — BATCH 행은 임베딩 없이 먼저 서므로(마지막 apply 직후) 따로 봐야 합니다.
+        """
+        unit, segment = TranscriptUnitRecord, TranscriptUnitSegmentRecord
+        batch = (unit.note_id == note_id, unit.kind == UnitKind.BATCH.value)
+        session = current_session()
+        unembedded = exists().where(*batch, unit.embedding.is_(None))
+        if session.scalar(select(unembedded)):
+            return False
+        covered = session.scalars(
+            select(segment.segment_id)
+            .join(unit, segment.unit_id == unit.id)
+            .where(*batch)
+            .distinct()
+        )
+        return frozenset(covered) == wanted
 
     async def reindex(self, note_id: str, chunks: Sequence[TranscriptUnit]) -> None:
         vectors = (
@@ -106,19 +104,21 @@ class PgTranscriptIndex(TranscriptIndex):
             if chunks
             else []
         )
-        async with self._session_factory() as session:
-            # 재적재 둘이 겹치면 두 벌이 들어갑니다. 트랜잭션 잠금으로 한 줄을 세웁니다.
-            await session.execute(
-                text("SELECT pg_advisory_xact_lock(hashtext(:note_id))"), {"note_id": note_id}
-            )
-            # **`kind` 를 안 겁니다.** 커터가 도는 것은 실시간 단위가 전사를 다 못 덮었을
-            # 때뿐이고(`covered_by_live`), 그때 CHUNK 가 전량을 덮습니다. BATCH 행을 남기면
-            # 같은 말이 두 벌 검색됩니다 — 회의가 끝난 시점이라 그 행을 읽을 실시간
-            # 소비자도 없습니다.
-            await session.execute(
-                delete(TranscriptUnitRecord).where(TranscriptUnitRecord.note_id == note_id)
-            )
-            for chunk, vector in zip(chunks, vectors, strict=True):
-                session.add(_unit(note_id, chunk, vector, self._embeddings.model))
-            await session.flush()
-            await session.commit()
+        await self._replace(note_id, chunks, vectors)
+
+    @transactional()
+    def _replace(
+        self, note_id: str, chunks: Sequence[TranscriptUnit], vectors: Sequence[list[float]]
+    ) -> None:
+        session = current_session()
+        # 재적재 둘이 겹치면 두 벌이 들어갑니다. 회의 잠금으로 한 줄을 세웁니다.
+        lock_note(note_id)
+        # **`kind` 를 안 겁니다.** 커터가 도는 것은 실시간 단위가 전사를 다 못 덮었을
+        # 때뿐이고(`covered_by_live`), 그때 CHUNK 가 전량을 덮습니다. BATCH 행을 남기면
+        # 같은 말이 두 벌 검색됩니다 — 회의가 끝난 시점이라 그 행을 읽을 실시간
+        # 소비자도 없습니다.
+        session.execute(delete(TranscriptUnitRecord).where(TranscriptUnitRecord.note_id == note_id))
+        session.add_all(
+            _unit(note_id, chunk, vector, self._embeddings.model)
+            for chunk, vector in zip(chunks, vectors, strict=True)
+        )

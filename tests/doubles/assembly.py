@@ -22,7 +22,6 @@ from heymoa.infrastructure.observability.database import DatabaseMetrics
 from heymoa.infrastructure.persistence.checkpoints.saver import PgCheckpointSaver
 from heymoa.infrastructure.persistence.database.engine import create_engine as create_sync_engine
 from heymoa.infrastructure.persistence.database.gateway import Database
-from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
 from heymoa.infrastructure.persistence.search import (
     DIMENSIONS,
     PgProposalSearch,
@@ -36,7 +35,6 @@ from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.presentation.app import create_app
 from heymoa.presentation.schemas.events import entry_of
 from heymoa.presentation.services import Services
-from tests.factories.policies import BUDGET, POOL
 
 __all__ = [
     "SERVER_ORIGIN",
@@ -113,8 +111,7 @@ async def assembled(
 
     턴 스트림은 대역이 아닙니다 — server 가 읽는 모양이 계약이라 실제 Valkey 에 씁니다.
     """
-    engine = create_engine(database_url, POOL, BUDGET)
-    sync_engine = create_sync_engine(database_url)
+    database = Database(create_sync_engine(database_url), DatabaseMetrics())
     stream = valkey.Redis.from_url(valkey_url, decode_responses=True)
     client = httpx.AsyncClient(
         base_url=SERVER_ORIGIN,
@@ -122,9 +119,9 @@ async def assembled(
         headers={INTERNAL_TOKEN_HEADER: TOKEN},
     )
     try:
-        checkpointer = PgCheckpointSaver(Database(sync_engine, DatabaseMetrics()))
+        checkpointer = PgCheckpointSaver(database)
         yield _services(
-            engine,
+            database,
             stream,
             client,
             checkpointer,
@@ -140,12 +137,11 @@ async def assembled(
     finally:
         await stream.aclose()
         await client.aclose()
-        sync_engine.dispose()
-        await engine.dispose()
+        database.engine.dispose()
 
 
 def _services(
-    engine: Any,
+    database: Database,
     stream: valkey.Redis,
     client: httpx.AsyncClient,
     checkpointer: BaseCheckpointSaver[str],
@@ -156,10 +152,9 @@ def _services(
 ) -> Services:
     models = _FixedRegistry(model)
     prompts = StaticPrompts(load_policies().prompt_fallbacks)
-    sessions = create_session_factory(engine)
     vectors = embeddings or FakeEmbeddings()
-    search = PgVectorSearch(sessions, vectors)
-    proposals = PgProposalSearch(sessions, vectors, TRANSCRIPT_SEARCH.trigram_threshold)
+    search = PgVectorSearch(database, vectors)
+    proposals = PgProposalSearch(database, vectors, TRANSCRIPT_SEARCH.trigram_threshold)
     runner = build_chat_runner(
         load_policies(),
         models,

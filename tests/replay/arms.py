@@ -45,13 +45,12 @@ from heymoa.infrastructure.llm.decisions import JevDecisions
 from heymoa.infrastructure.llm.embeddings import build_embeddings
 from heymoa.infrastructure.llm.prompts import PromptSource, ResolvedPrompt, StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
-from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
 from heymoa.infrastructure.persistence.search import PgProposalIndex
 from heymoa.infrastructure.persistence.search.units import PgTranscriptUnits
 from heymoa.infrastructure.policies.live import configured_model_version
 from heymoa.infrastructure.policies.loading import load_policies
+from tests.doubles.database import database_for
 from tests.doubles.live_progress import FakeLiveProgresses
-from tests.factories.policies import BUDGET, POOL
 from tests.replay import lane
 from tests.replay.cli import LiveUsage
 from tests.replay.session import Utterance
@@ -270,9 +269,8 @@ async def _run(arm_name: str, limit: int | None, concurrency: int) -> None:
     embeddings = build_embeddings(
         policies.gateway.embedding, api_key, settings.base_url, policies.gateway.allowed_providers
     )
-    engine = create_engine(DatabaseSettings().url, POOL, BUDGET)
-    sessions = create_session_factory(engine)
-    index = PgProposalIndex(sessions, embeddings, policies.indexing.revival_batches)
+    database = database_for(DatabaseSettings().url)
+    index = PgProposalIndex(database, embeddings, policies.indexing.revival_batches)
     usage = LiveUsage()
     prompts = RecordingPrompts(StaticPrompts(policies.prompt_fallbacks))
     registry = ModelRegistry(
@@ -354,7 +352,7 @@ async def _run(arm_name: str, limit: int | None, concurrency: int) -> None:
                 time_threshold_seconds=time_threshold,
                 quiet_seconds=arm.get("quiet"),
                 index=index,
-                units=PgTranscriptUnits(sessions),
+                units=PgTranscriptUnits(database),
                 judge=judge,
                 judgement=judgement,
                 relations=relations,
@@ -411,7 +409,7 @@ async def _run(arm_name: str, limit: int | None, concurrency: int) -> None:
         flush=True,
     )
     await jev_client.aclose()
-    await engine.dispose()
+    database.engine.dispose()
 
 
 def main() -> None:

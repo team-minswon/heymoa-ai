@@ -5,7 +5,6 @@ from functools import partial
 from typing import Any
 
 import httpx
-from sqlalchemy.ext.asyncio import AsyncEngine
 
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequest
 from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequest
@@ -61,7 +60,6 @@ from heymoa.infrastructure.observability.project_knowledge_index import (
 )
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
 from heymoa.infrastructure.persistence.database.gateway import Database
-from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.live.analysis_progress import PgMeetingAnalysisProgress
 from heymoa.infrastructure.persistence.runs.meeting import PgMeetingRuns
 from heymoa.infrastructure.persistence.runs.meeting_archive import input_version
@@ -203,12 +201,12 @@ def build_meeting_analysis(
 
 
 def build_knowledge_index(
-    policies: Policies, engine: AsyncEngine, embeddings: Embeddings
+    policies: Policies, database: Database, embeddings: Embeddings
 ) -> MeasuredProjectKnowledgeIndex:
     """승인 항목 색인입니다. 회의 분석의 프로젝트 대비가 채우고, 채팅의 승인 지식 한 걸음이 읽습니다."""
     return MeasuredProjectKnowledgeIndex(
         PgProjectKnowledgeIndex(
-            create_session_factory(engine),
+            database,
             embeddings,
             policies.meeting_analysis.project_candidates.index_embedding_batch,
         ),
@@ -219,13 +217,13 @@ def build_knowledge_index(
 def build_project_candidates(
     settings: Settings,
     policies: Policies,
-    engine: AsyncEngine,
+    database: Database,
     server: httpx.AsyncClient,
     embeddings: Embeddings,
 ) -> ProjectCandidates:
     token = settings.server.internal_token.get_secret_value()
     policy = policies.meeting_analysis.project_candidates
-    index = build_knowledge_index(policies, engine, embeddings)
+    index = build_knowledge_index(policies, database, embeddings)
     return ProjectCandidates(
         ProjectIndexSync(
             MeasuredProjectKnowledge(

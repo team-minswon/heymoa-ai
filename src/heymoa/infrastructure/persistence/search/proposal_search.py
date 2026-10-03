@@ -5,47 +5,34 @@
 """
 
 import asyncio
+from collections.abc import Sequence
 
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from sqlalchemy.sql.elements import TextClause
+from sqlalchemy import Select, func, select
 
 from heymoa.application.interfaces.proposal_search import FoundProposal, ProposalSearch
 from heymoa.application.services.rank_fusion import fuse_lists
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScope
+from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.database.transaction import (
+    READ_ONLY,
+    PgRepository,
+    Purpose,
+    current_session,
+    transactional,
+)
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
+from heymoa.infrastructure.persistence.search.rows import ProposalIndexRecord
 
 __all__ = ["PgProposalSearch"]
 
-_BY_MEANING = text(
-    """
-    SELECT note_id, candidate_id FROM candidate_index
-    WHERE note_id = ANY(:note_ids) AND embedding IS NOT NULL
-    ORDER BY embedding <=> CAST(:embedding AS vector), candidate_id
-    LIMIT :limit
-    """
-)
-_BY_SURFACE = text(
-    """
-    SELECT note_id, candidate_id FROM candidate_index
-    WHERE note_id = ANY(:note_ids) AND similarity(content, :query) >= :threshold
-    ORDER BY similarity(content, :query) DESC, candidate_id
-    LIMIT :limit
-    """
-)
-"""회의 몇 개로 좁힌 뒤의 전수 계산입니다. 회의 하나의 명제가 100 남짓이라 색인 없이 셉니다(0021)."""
+_PROPOSAL = ProposalIndexRecord
 
 
-class PgProposalSearch(ProposalSearch):
-    def __init__(
-        self,
-        session_factory: async_sessionmaker[AsyncSession],
-        embeddings: Embeddings,
-        threshold: float,
-    ) -> None:
+class PgProposalSearch(PgRepository, ProposalSearch, purpose=Purpose.CHAT):
+    def __init__(self, database: Database, embeddings: Embeddings, threshold: float) -> None:
         """`threshold` 는 표면 축이 걸어 줄 최소 유사도입니다. 전사 검색의 트라이그램 문턱을 같이 씁니다."""
-        self._session_factory = session_factory
+        super().__init__(database)
         self._embeddings = embeddings
         self._threshold = threshold
 
@@ -54,7 +41,7 @@ class PgProposalSearch(ProposalSearch):
             return []
         settled = await asyncio.gather(
             self._by_meaning(scope, query, limit),
-            self._by_surface(scope, query, limit),
+            self._by_surface(scope.note_ids, query, limit),
             return_exceptions=True,
         )
         found = [result for result in settled if not isinstance(result, BaseException)]
@@ -64,20 +51,39 @@ class PgProposalSearch(ProposalSearch):
 
     async def _by_meaning(self, scope: NoteScope, query: str, limit: int) -> list[FoundProposal]:
         vector = await self._embeddings.aembed_query(query)
-        literal = "[" + ",".join(str(value) for value in vector) + "]"
-        params = {"note_ids": list(scope.note_ids), "embedding": literal, "limit": limit}
-        return await self._rows(_BY_MEANING, params)
+        return await self._nearest(scope.note_ids, vector, limit)
 
-    async def _by_surface(self, scope: NoteScope, query: str, limit: int) -> list[FoundProposal]:
-        params = {
-            "note_ids": list(scope.note_ids),
-            "query": query,
-            "threshold": self._threshold,
-            "limit": limit,
-        }
-        return await self._rows(_BY_SURFACE, params)
+    @transactional(READ_ONLY)
+    def _nearest(
+        self, note_ids: Sequence[str], vector: list[float], limit: int
+    ) -> list[FoundProposal]:
+        statement = (
+            _found()
+            .where(_PROPOSAL.note_id.in_(note_ids), _PROPOSAL.embedding.is_not(None))
+            .order_by(_PROPOSAL.embedding.cosine_distance(vector), _PROPOSAL.candidate_id)
+            .limit(limit)
+        )
+        return _rows(statement)
 
-    async def _rows(self, statement: TextClause, params: dict[str, object]) -> list[FoundProposal]:
-        async with self._session_factory() as session:
-            rows = await session.execute(statement, params)
-        return [FoundProposal(note_id=row[0], proposal_id=row[1]) for row in rows.all()]
+    @transactional(READ_ONLY)
+    def _by_surface(self, note_ids: Sequence[str], query: str, limit: int) -> list[FoundProposal]:
+        """회의 몇 개로 좁힌 뒤의 전수 계산입니다. 회의 하나의 명제가 100 남짓이라 색인 없이 셉니다(0021)."""
+        score = func.similarity(_PROPOSAL.content, query)
+        statement = (
+            _found()
+            .where(_PROPOSAL.note_id.in_(note_ids), score >= self._threshold)
+            .order_by(score.desc(), _PROPOSAL.candidate_id)
+            .limit(limit)
+        )
+        return _rows(statement)
+
+
+def _found() -> Select[tuple[str, str]]:
+    return select(_PROPOSAL.note_id, _PROPOSAL.candidate_id)
+
+
+def _rows(statement: Select[tuple[str, str]]) -> list[FoundProposal]:
+    return [
+        FoundProposal(note_id=note_id, proposal_id=proposal_id)
+        for note_id, proposal_id in current_session().execute(statement)
+    ]

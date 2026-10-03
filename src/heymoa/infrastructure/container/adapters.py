@@ -5,7 +5,6 @@ from typing import Any
 
 import httpx
 from langchain_openai import OpenAIEmbeddings
-from sqlalchemy.ext.asyncio import AsyncEngine
 
 from heymoa.application.interfaces.transcript_search import TranscriptSearch
 from heymoa.application.policies.gateway import EmbeddingSpec
@@ -23,7 +22,7 @@ from heymoa.infrastructure.llm.prompts import (
     StaticPrompts,
 )
 from heymoa.infrastructure.observability.embeddings import MeasuredEmbeddings
-from heymoa.infrastructure.persistence.engine import create_session_factory
+from heymoa.infrastructure.persistence.database.gateway import Database
 from heymoa.infrastructure.persistence.search import (
     Embeddings,
     FusedSearch,
@@ -61,43 +60,42 @@ def _measured(spec: EmbeddingSpec, inner: OpenAIEmbeddings) -> Embeddings:
     return MeasuredEmbeddings(inner, model=spec.model, size_of=_measure(spec.model).size_of)
 
 
-def build_index(engine: AsyncEngine, embeddings: Embeddings) -> PgTranscriptIndex:
-    return PgTranscriptIndex(create_session_factory(engine), embeddings)
+def build_index(database: Database, embeddings: Embeddings) -> PgTranscriptIndex:
+    return PgTranscriptIndex(database, embeddings)
 
 
 def build_proposal_index(
-    policies: Policies, engine: AsyncEngine, embeddings: Embeddings
+    policies: Policies, database: Database, embeddings: Embeddings
 ) -> PgProposalIndex:
     """선별이 읽는 쪽과 피드가 쓰는 쪽이 같은 표라 구현이 하나입니다."""
     return PgProposalIndex(
-        create_session_factory(engine),
+        database,
         embeddings,
         policies.indexing.revival_batches,
     )
 
 
 def build_proposal_search(
-    engine: AsyncEngine,
+    database: Database,
     embeddings: Embeddings,
     policy: TranscriptSearchPolicy = TRANSCRIPT_SEARCH,
 ) -> PgProposalSearch:
     """채팅이 명제를 뜻으로 찾는 쪽입니다. 표면 축 문턱은 전사 검색과 같은 값을 씁니다."""
-    return PgProposalSearch(create_session_factory(engine), embeddings, policy.trigram_threshold)
+    return PgProposalSearch(database, embeddings, policy.trigram_threshold)
 
 
 def build_search(
-    engine: AsyncEngine,
+    database: Database,
     embeddings: Embeddings,
     policy: TranscriptSearchPolicy = TRANSCRIPT_SEARCH,
 ) -> TranscriptSearch:
     """정책이 고른 레인만 조립합니다. 둘 이상이면 RRF로 합칩니다."""
-    factory = create_session_factory(engine)
     lanes: list[TranscriptSearch] = []
     for channel in policy.lanes:
         if channel is RetrievalChannel.VECTOR:
-            lanes.append(PgVectorSearch(factory, embeddings))
+            lanes.append(PgVectorSearch(database, embeddings))
         else:
-            lanes.append(PgTrigramSearch(factory, policy.trigram_threshold))
+            lanes.append(PgTrigramSearch(database, policy.trigram_threshold))
     if len(lanes) == 1:
         return lanes[0]
     return FusedSearch(lanes, policy.rrf_k)

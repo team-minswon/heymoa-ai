@@ -25,10 +25,8 @@ from heymoa.application.interfaces.project_knowledge_index import (
 )
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.domain.value_objects.task import TaskStatus
-from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
-from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.search import PgProjectKnowledgeIndex
-from tests.factories.policies import BUDGET, POOL
+from tests.doubles.database import database_for
 
 PROJECT = parse_tsid("0K9GVJT2C4Q3A")
 FIRST = parse_tsid("0K9GVJT2C4Q3B")
@@ -91,10 +89,10 @@ async def index(schema: str) -> AsyncIterator[tuple[PgProjectKnowledgeIndex, _Em
     with sync.begin() as conn:
         conn.execute(text("TRUNCATE project_knowledge_index, project_knowledge_versions"))
     sync.dispose()
-    engine = create_async_engine(schema, POOL, BUDGET)
+    database = database_for(schema)
     embeddings = _Embeddings()
-    yield PgProjectKnowledgeIndex(create_session_factory(engine), embeddings, 64), embeddings
-    await engine.dispose()
+    yield PgProjectKnowledgeIndex(database, embeddings, 64), embeddings
+    database.engine.dispose()
 
 
 async def test_교체한_승인_버전을_기록하고_모든_항목의_임베딩을_채웁니다(
@@ -351,8 +349,8 @@ async def scored(schema: str) -> AsyncIterator[PgProjectKnowledgeIndex]:
     sync = create_engine(schema)
     with sync.begin() as conn:
         conn.execute(text("TRUNCATE project_knowledge_index, project_knowledge_versions"))
-    engine = create_async_engine(schema, POOL, BUDGET)
-    store = PgProjectKnowledgeIndex(create_session_factory(engine), _Vectors(), 64)
+    database = database_for(schema)
+    store = PgProjectKnowledgeIndex(database, _Vectors(), 64)
     await store.replace_items(
         PROJECT,
         3,
@@ -369,7 +367,7 @@ async def scored(schema: str) -> AsyncIterator[PgProjectKnowledgeIndex]:
         )
     sync.dispose()
     yield store
-    await engine.dispose()
+    database.engine.dispose()
 
 
 async def test_질의_벡터를_한_번만_바꿔도_축_값은_쌍마다_잰_값과_같습니다(
@@ -444,9 +442,9 @@ async def test_실시간_분류가_같은_명제로_산_임베딩만_다시_사�
     schema: str,
 ) -> None:
     """id·revision·문장·모델이 모두 같은 저장본만 씁니다. 하나라도 다르면 새로 삽니다."""
-    engine = create_async_engine(schema, POOL, BUDGET)
+    database = database_for(schema)
     vectors = _Vectors()
-    store = PgProjectKnowledgeIndex(create_session_factory(engine), vectors, 64)
+    store = PgProjectKnowledgeIndex(database, vectors, 64)
     sync = create_engine(schema)
     with sync.begin() as conn:
         conn.execute(text("TRUNCATE project_knowledge_index, project_knowledge_versions"))
@@ -488,15 +486,15 @@ async def test_실시간_분류가_같은_명제로_산_임베딩만_다시_사�
     )
     floor = AxisFloor(0.0, 0.0)
     await store.measure_eligible(PROJECT, proposals, floor)
-    await engine.dispose()
+    database.engine.dispose()
     assert len(vectors.texts) == 4
 
 
 async def test_저장본과_새로_산_임베딩이_섞여도_축은_자기_명제의_것입니다(schema: str) -> None:
     """저장본을 앞에 몰고 새로 산 것을 뒤에 붙이면 둘째 명제가 셋째 명제의 벡터로 잽니다."""
-    engine = create_async_engine(schema, POOL, BUDGET)
+    database = database_for(schema)
     vectors = _Vectors()
-    store = PgProjectKnowledgeIndex(create_session_factory(engine), vectors, 64)
+    store = PgProjectKnowledgeIndex(database, vectors, 64)
     sync = create_engine(schema)
     with sync.begin() as conn:
         conn.execute(text("TRUNCATE project_knowledge_index, project_knowledge_versions"))
@@ -534,5 +532,5 @@ async def test_저장본과_새로_산_임베딩이_섞여도_축은_자기_명�
         tuple(_proposal(Tsid(921 + offset), c) for offset, c in enumerate(contents)),
         floor,
     )
-    await engine.dispose()
+    database.engine.dispose()
     assert mixed.per_query == fresh.per_query

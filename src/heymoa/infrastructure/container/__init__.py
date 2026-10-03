@@ -407,8 +407,8 @@ def assemble(
     쪽은 만들어 넘깁니다.
     """
     models = models or build_models(settings, policies)
-    search = build_search(engine, embeddings)
-    index = build_index(engine, embeddings)
+    search = build_search(database, embeddings)
+    index = build_index(database, embeddings)
     tracing = tracing or observability.build_callback_factory(settings.observability)
     return Container(
         settings=settings,
@@ -421,8 +421,8 @@ def assemble(
             prompts,
             tracing,
             index,
-            build_project_candidates(settings, policies, engine, server, embeddings),
-            build_proposal_index(policies, engine, embeddings),
+            build_project_candidates(settings, policies, database, server, embeddings),
+            build_proposal_index(policies, database, embeddings),
         ),
         project_analysis=build_project_analysis(
             policies, database, server, models, prompts, tracing
@@ -436,8 +436,8 @@ def assemble(
             prompts,
             (
                 search,
-                build_proposal_search(engine, embeddings),
-                build_knowledge_index(policies, engine, embeddings),
+                build_proposal_search(database, embeddings),
+                build_knowledge_index(policies, database, embeddings),
             ),
             checkpointer,
             tracing,
@@ -446,7 +446,7 @@ def assemble(
             models,
             prompts,
             policies.live.context,
-            build_proposal_index(policies, engine, embeddings),
+            build_proposal_index(policies, database, embeddings),
             window_lines=policies.live.max_context_segments,
             agenda_window=policies.live.agenda_window_utterances,
             tokenizer=tokenizer,

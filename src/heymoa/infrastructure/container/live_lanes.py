@@ -83,7 +83,7 @@ def live_dispatch(
     judge = _judge(policies, judge_client)
     progress = PgLiveProgresses(database)
     index = PgProposalIndex(
-        session_factory,
+        database,
         embeddings,
         policies.indexing.revival_batches,
     )
@@ -116,7 +116,7 @@ def live_dispatch(
         JsonApplyRequestWriter(),
         progress,
         tokenizer,
-        PgTranscriptUnits(session_factory),
+        PgTranscriptUnits(database),
         index,
         # 정밀 판정 모델이 새 명제를 거르면 Jev 는 관계에만 씁니다. 같은 명제를 두 번 거르지 않습니다.
         judge=None if policies.live.precision_judge.has_model_judge() else judge,
@@ -152,7 +152,7 @@ def live_index(
     session_factory = create_session_factory(engine)
     progress = PgLiveIndexProgress(database)
     index = PgProposalIndex(
-        session_factory,
+        database,
         embeddings,
         policies.indexing.revival_batches,
     )

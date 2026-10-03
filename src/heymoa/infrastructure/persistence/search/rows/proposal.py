@@ -5,7 +5,7 @@ from sqlalchemy import BigInteger, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from heymoa.infrastructure.persistence.engine import Base
+from heymoa.infrastructure.persistence.database.columns import Base
 from heymoa.infrastructure.persistence.search.embeddings import DIMENSIONS, EmbeddingStatus
 
 __all__ = ["ProposalIndexRecord"]
