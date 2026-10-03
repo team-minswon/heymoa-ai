@@ -1,0 +1,40 @@
+# 테스트·죽은 코드 정리
+
+테스트가 7,624개까지 불었다. 감사 네 갈래(단위 infrastructure, 단위 나머지, 통합·pair·eval·replay·load,
+benchmarks)의 판정을 사용자가 승인했고, 결정이 필요하던 셋(꺼진 candidate 출력 경로, benchmarks
+candidate 장치·`grading/edges`, `tests/load`·eval `live_context/test_quality`)은 모두 지우기로 했다.
+spec 없이 이 plan 을 직접 쓴다(사용자 결정).
+
+**남기는 기준.** 깨지면 운영 장애·데이터 손상·계약 위반으로 이어지는 행동을 지키는 테스트.
+**지우는 기준.** 죽은 코드를 지키는 것, 정책 yml·설정 기본값·프롬프트 문구·스키마 필드를 다시 적은 것,
+관측 필드마다 하나씩 둔 것, 이름·구조 메타 검사, 같은 행동을 다른 층이 이미 지키는 것.
+감사는 대부분 테스트 이름으로 판정했으므로 지우기 전에 본문을 열어 확인하고, 판정이 틀리면 남긴다.
+
+```mermaid
+flowchart LR
+    S1[1 꺼진 candidate 경로] --> S2[2 benchmarks 죽은 코드]
+    S2 --> S3[3 끝난 측정 도구·지원 코드·마커]
+    S3 --> S4[4 benchmarks 테스트 정리]
+    S4 --> S5[5 단위 application 등]
+    S5 --> S6[6 단위 infrastructure]
+    S6 --> S7[7 통합 중복]
+```
+
+| 단계 | 내용 | 판정 |
+|---|---|---|
+| 1 | 실시간 `output_format` 의 `candidate` 분기와 그것만 쓰는 코드·프롬프트 `live/candidate`·테스트 삭제. `OutputFormat` 은 `changes` 하나가 되면 필드째 걷는다 | `grep '"candidate"' src/heymoa/infrastructure/agent/live` 빔, 단위 통과 |
+| 2 | benchmarks `retrieval/`·`relation/`·`grading/retrieval.py`·`scripts/run_app600_*`, candidate holdout 장치와 실행기 결합부, `generate_app600_power_dataset.py`, `grading/edges`, 호출 없는 `load_prompts`·`spoken_lines_of` 삭제 | `-m "benchmark and not eval"` 통과, lint-imports |
+| 3 | `tests/load` 와 `load` 마커, eval `live_context/test_quality` 와 지원 코드, `tests/replay/normal_form`, `tests/e2e/support/`, 안 읽는 fixture, `tests/paths.py` 의 안 쓰는 이름 삭제. `tests/replay` 마커 추가, pair conftest 의 효과 없는 `pytestmark` 정리 | collect 수, 기본 실행에 replay 가 안 섞임 |
+| 4 | benchmarks 테스트: `chat/test_samples.py` 를 케이스 루프로 묶고, 프롬프트 산출물 바이트·상수·포맷 문자열 단언 삭제, `test_prompt_origin` 은 import-linter 계약으로 옮김 | benchmark 단위 통과 |
+| 5 | 단위 application·domain·presentation·scripts·evaluation·e2e 의 DROP·DUP | 단위 통과 |
+| 6 | 단위 infrastructure 의 DROP·DUP. 중복은 지우기보다 한 테스트로 합치는 쪽 | 단위 통과 |
+| 7 | 통합에서 단위가 같은 분기를 덮는 것 삭제 | 통합 통과 |
+
+마지막에 검사 넷, 통합, pair, benchmark 단위를 한 번씩 돌리고 층별 전후 수를 PR 본문에 적는다.
+
+## 하지 않는 것
+
+- APP-769 범위: DTO 이중 검사, 공개면, 회의 분석 큐 밖 경로, `test_operation_citations`·`tools/test_spec`·
+  `linear/test_summaries`·`test_step_labels`
+- 계약 테스트, 회귀 재현 테스트, pair 테스트, toolCredentials 누출 방지 테스트
+- 테스트를 지우려고 제품 코드 구조를 바꾸는 것
