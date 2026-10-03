@@ -74,12 +74,24 @@ class PgProposalSearch(PgRepository, ProposalSearch, purpose=Purpose.CHAT):
 
     @transactional(READ_ONLY)
     def _by_surface(self, note_ids: Sequence[str], query: str, limit: int) -> list[FoundProposal]:
-        """회의 몇 개로 좁힌 뒤의 전수 계산입니다. 회의 하나의 명제가 100 남짓이라 색인 없이 셉니다(0021)."""
-        score = func.similarity(_PROPOSAL.content, query)
+        """회의 몇 개로 좁힌 뒤의 전수 계산입니다. 회의 하나의 명제가 100 남짓이라 색인 없이 셉니다(0021).
+
+        점수는 한 번만 계산합니다. 문턱 비교와 정렬에 같은 식을 두면 Postgres 가 두 번 계산합니다.
+        """
+        scored = (
+            select(
+                _PROPOSAL.note_id,
+                _PROPOSAL.candidate_id,
+                func.similarity(_PROPOSAL.content, query).label("score"),
+            )
+            .where(_PROPOSAL.note_id.in_(note_ids))
+            .cte("scored")
+            .prefix_with("MATERIALIZED")
+        )
         statement = (
-            _found()
-            .where(_PROPOSAL.note_id.in_(note_ids), score >= self._threshold)
-            .order_by(score.desc(), _PROPOSAL.candidate_id)
+            select(scored.c.note_id, scored.c.candidate_id)
+            .where(scored.c.score >= self._threshold)
+            .order_by(scored.c.score.desc(), scored.c.candidate_id)
             .limit(limit)
         )
         return _rows(statement)

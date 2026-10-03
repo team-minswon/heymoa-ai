@@ -204,11 +204,16 @@ class PgProjectKnowledgeIndex(PgRepository, ProjectKnowledgeIndex, purpose=Purpo
         floor: AxisFloor,
     ) -> tuple[tuple[KnowledgeAxes, ...], ...]:
         measured: list[list[KnowledgeAxes]] = [[] for _ in queries]
+        # 같은 항목이 질의마다 한 줄씩 옵니다. 항목마다 한 번만 풉니다.
+        references: dict[tuple[str, int], ApprovedReference] = {}
         statement = _measure_statement(project_id, queries, vectors, floor)
         for ordinal, item_id, revision, surface, semantic in current_session().execute(statement):
+            key = (item_id, int(revision))
+            if key not in references:
+                references[key] = ApprovedReference(parse_tsid(item_id), key[1])
             measured[int(ordinal) - 1].append(
                 KnowledgeAxes(
-                    ApprovedReference(parse_tsid(item_id), int(revision)),
+                    references[key],
                     float(surface),
                     None if semantic is None else float(semantic),
                 )
@@ -370,6 +375,8 @@ def _measure_statement(
         .join(_ITEM, true())
         .where(_ITEM.project_id == str(project_id))
         .cte("scored")
+        # 펼치면 문턱 비교와 결과 칸에서 두 축을 두 번씩 계산합니다. 한 번만 계산하면 시간이 절반입니다.
+        .prefix_with("MATERIALIZED")
     )
     return (
         select(scored)

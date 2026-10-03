@@ -159,10 +159,14 @@ class PgProposalIndex(PgRepository, ProposalIndex, ShortlistIndex, purpose=Purpo
             .order_by(given.c.ordinal)
         )
         measured: list[list[IndexedProposal]] = [[] for _ in probes]
+        # 같은 명제가 질의마다 한 줄씩 옵니다. 명제마다 한 번만 풉니다.
+        ids: dict[str, Tsid] = {}
         for ordinal, proposal_id, surface, semantic in current_session().execute(statement):
+            if proposal_id not in ids:
+                ids[proposal_id] = parse_tsid(proposal_id)
             measured[int(ordinal) - 1].append(
                 IndexedProposal(
-                    proposal_id=parse_tsid(proposal_id),
+                    proposal_id=ids[proposal_id],
                     surface=float(surface),
                     semantic=None if semantic is None else float(semantic),
                 )

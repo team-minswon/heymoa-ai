@@ -13,7 +13,7 @@ from sqlalchemy import create_engine, event, text
 
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.value_objects.search import NoteScope
-from heymoa.infrastructure.persistence.search import PgTrigramSearch
+from heymoa.infrastructure.persistence.search import PgTrigramSearch, trgm
 from tests.doubles.database import database_for
 
 NOTE_ID = "0NOTE00000001"
@@ -106,12 +106,16 @@ def test_trigram_색인이_실제로_있다(seeded: str) -> None:
     assert indexed is not None and "gin_trgm_ops" in indexed
 
 
-async def test_ORM_이_만든_질의도_trigram_연산자를_맨_칸에_겁니다(seeded: str) -> None:
+async def test_ORM_이_만든_질의도_trigram_연산자를_맨_칸에_겁니다(
+    seeded: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """질의를 ORM 식으로 옮기면서 연산자가 색인을 못 타는 모양(캐스트 · 함수 감싸기)이 되면
     결과는 같고 운영에서만 전수 계산이 됩니다. 실제로 나간 SQL 을 그대로 EXPLAIN 합니다.
 
     어느 색인을 고를지는 행 수에 달려 작은 시험 표에서는 회의 색인을 고릅니다. 운영 규모의
-    계획은 기준선(`docs/issues/APP-862-db-access-layer/docs/baseline.md`)이 잽니다."""
+    계획은 기준선(`docs/issues/APP-862-db-access-layer/docs/baseline.md`)이 잽니다. `%` 는 범위가 커서 표 전체
+    색인으로 가는 갈래만 씁니다."""
+    monkeypatch.setattr(trgm, "_SCOPE_FIRST_MAX_ROWS", 0)
     database = database_for(seeded)
     sent: list[tuple[str, Any]] = []
 
@@ -130,3 +134,18 @@ async def test_ORM_이_만든_질의도_trigram_연산자를_맨_칸에_겁니�
     database.engine.dispose()
 
     assert "(text % '롤백'::text)" in plan
+
+
+async def test_범위가_커서_표_전체_색인으로_가도_결과가_같습니다(
+    seeded: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """범위 크기로 쿼리 모양만 고릅니다. 어느 쪽이든 같은 조각을 같은 순서로 돌려줘야 합니다."""
+    database = database_for(seeded)
+    lane = PgTrigramSearch(database, THRESHOLD)
+    scope_first = await lane.find_similar(SCOPE, "롤백", 5)
+    monkeypatch.setattr(trgm, "_SCOPE_FIRST_MAX_ROWS", 0)
+
+    whole_table = await lane.find_similar(SCOPE, "롤백", 5)
+    database.engine.dispose()
+
+    assert whole_table == scope_first
