@@ -87,8 +87,10 @@ jobs:
         id: mode
         run: |
           # 서비스가 없으면 ECS 는 오류가 아니라 failures 로 답합니다. 권한 오류는 숨기지 않고 배포를 멈춥니다.
-          read -r status running <<< "$(aws ecs describe-services --cluster "${CLUSTER}" --services "${ANALYSIS_SERVICE}" \
+          # 변수에 먼저 받습니다. `read <<< "$(…)"` 는 안쪽 aws 의 실패를 숨겨 빈 값으로 single 을 고릅니다.
+          described="$(aws ecs describe-services --cluster "${CLUSTER}" --services "${ANALYSIS_SERVICE}" \
             --query 'services[0].[status, runningCount]' --output text)"
+          read -r status running <<< "${described}"
           if [ "${status}" = "ACTIVE" ] && [ "${running}" -ge 1 ] 2>/dev/null; then mode=split; else mode=single; fi
           echo "mode=${mode}" >> "${GITHUB_OUTPUT}"
           echo "배포 모드: ${mode} (분석 서비스 ${status}, 도는 태스크 ${running})"

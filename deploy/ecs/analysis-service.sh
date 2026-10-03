@@ -51,6 +51,9 @@ run aws ecs create-service --region "${REGION}" --cluster "${CLUSTER}" \
   --service-name heymoa-ai-analysis --task-definition heymoa-ai-analysis \
   --desired-count 1 --launch-type FARGATE --network-configuration "${NETWORK}" \
   --service-connect-configuration "enabled=true,namespace=${NAMESPACE}"
+# 분석 태스크가 실제로 뜰 때까지 기다립니다. 뜨기 전에 배포하면 배포가 한 서비스 모드를 고릅니다.
+run aws ecs wait services-stable --region "${REGION}" --cluster "${CLUSTER}" \
+  --services heymoa-ai-analysis
 
 scale() {
   local service="$1" min="$2" max="$3"

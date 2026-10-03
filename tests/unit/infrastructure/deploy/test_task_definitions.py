@@ -179,3 +179,9 @@ def test_인프라_스크립트는_SHA_가_아니면_실패합니다(fake_aws: P
         [str(ECS / "analysis-service.sh"), "main"], capture_output=True, text=True, env=env
     )
     assert result.returncode == 2
+
+
+def test_인프라_스크립트는_분석_태스크가_뜰_때까지_기다립니다(fake_aws: Path) -> None:
+    lines = _infra(fake_aws).stdout.splitlines()
+    created = next(i for i, line in enumerate(lines) if "create-service" in line)
+    assert "services-stable" in lines[created + 1]
