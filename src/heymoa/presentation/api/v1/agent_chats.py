@@ -9,7 +9,7 @@ from typing import Annotated, Any
 
 from fastapi import Path, Response
 
-from heymoa.domain.value_objects.approval import ApprovalResolution
+from heymoa.domain.value_objects.approval import ApprovalResolutionVo
 from heymoa.presentation.api.v1.router import internal_router
 from heymoa.presentation.dependencies import ChatDep, TurnRunServiceDep
 from heymoa.presentation.schemas.chat import AgentChatMessageRequest, ResolveToolApprovalRequest
@@ -94,7 +94,7 @@ async def resolve_approval(
     events = await chat.resolve_approval(
         payload.to_turn(chat_id),
         payload.credentials(),
-        ApprovalResolution(approval_id, payload.decision),
+        ApprovalResolutionVo(approval_id, payload.decision),
     )
     await turns.admit(events, turn_id=payload.turn_id, chat_id=chat_id)
     return Response(status_code=ACCEPTED)

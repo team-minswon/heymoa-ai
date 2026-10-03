@@ -18,9 +18,9 @@ from heymoa.application.interfaces.relations import (
 )
 from heymoa.domain.value_objects.relation_lifecycle import (
     Actor,
-    RelationEdge,
-    RelationEvent,
+    RelationEdgeVo,
     RelationEventType,
+    RelationEventVo,
     RelationStatus,
 )
 from heymoa.infrastructure.persistence.deleted_note_dao import DeletedNoteDao
@@ -29,19 +29,19 @@ from tests.doubles.database import database_for
 
 NOTE = parse_tsid("0K9GVJT2C4Q2A")
 OTHER = parse_tsid("0K9GVJT2C4Q2B")
-EDGE = RelationEdge("0K9GVJT2C4Q31", "0K9GVJT2C4Q32", "supports")
+EDGE = RelationEdgeVo("0K9GVJT2C4Q31", "0K9GVJT2C4Q32", "supports")
 
-ASSERTED = RelationEvent(RelationEventType.ASSERTED, EDGE, Actor.AI, 1, 2, reason="근거")
-REJUDGED = RelationEvent(
+ASSERTED = RelationEventVo(RelationEventType.ASSERTED, EDGE, Actor.AI, 1, 2, reason="근거")
+REJUDGED = RelationEventVo(
     RelationEventType.REJUDGED,
     EDGE,
     Actor.AI,
     2,
     2,
     keep=False,
-    origin=RelationEdge("0K9GVJT2C4Q31", "0K9GVJT2C4Q33", "supports"),
+    origin=RelationEdgeVo("0K9GVJT2C4Q31", "0K9GVJT2C4Q33", "supports"),
 )
-APPROVED = RelationEvent(RelationEventType.APPROVED, EDGE, Actor.USER, 1, 2)
+APPROVED = RelationEventVo(RelationEventType.APPROVED, EDGE, Actor.USER, 1, 2)
 
 
 def _insert_raw(url: str, type_: str, payload: str) -> None:
@@ -142,7 +142,7 @@ async def test_모든_사건_종류가_원장_칸에_들어갑니다(
     ledger: RelationEventDao, type_: RelationEventType
 ) -> None:
     actor = Actor.USER if type_.is_human_decision() else Actor.AI
-    event = RelationEvent(type_, EDGE, actor, 1, 1)
+    event = RelationEventVo(type_, EDGE, actor, 1, 1)
 
     await ledger.save_all(NOTE, 0, [event])
 
@@ -150,11 +150,11 @@ async def test_모든_사건_종류가_원장_칸에_들어갑니다(
 
 
 async def test_칸에_안_들어가는_사건은_원장_오류로_올립니다(ledger: RelationEventDao) -> None:
-    too_long = RelationEdge(EDGE.source, EDGE.target, "x" * 33)
+    too_long = RelationEdgeVo(EDGE.source, EDGE.target, "x" * 33)
 
     with pytest.raises(RelationLedgerError):
         await ledger.save_all(
-            NOTE, 0, [RelationEvent(RelationEventType.ASSERTED, too_long, Actor.AI, 1, 1)]
+            NOTE, 0, [RelationEventVo(RelationEventType.ASSERTED, too_long, Actor.AI, 1, 1)]
         )
 
 
@@ -219,7 +219,7 @@ def _seqs(url: str) -> list[int]:
 async def test_사람이_승인한_관계는_AI_차이_기록이_와도_승인으로_읽힙니다(
     ledger: RelationEventDao,
 ) -> None:
-    diff = RelationEvent(RelationEventType.DIFF_FOR_REVIEW, EDGE, Actor.AI, 2, 2)
+    diff = RelationEventVo(RelationEventType.DIFF_FOR_REVIEW, EDGE, Actor.AI, 2, 2)
     await ledger.save_all(NOTE, 0, [ASSERTED, APPROVED, diff])
 
     states = await ledger.find_states_by_note_id(NOTE)

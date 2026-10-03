@@ -12,13 +12,13 @@ import pytest
 from sqlalchemy import create_engine, event, text
 
 from heymoa.application.policies.retrieval import RetrievalChannel
-from heymoa.domain.value_objects.search import NoteScope
+from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.persistence.search import TranscriptTrigramDao, transcript_trigram_dao
 from tests.doubles.database import database_for
 
 NOTE_ID = "0NOTE00000001"
 OTHER_NOTE = "0NOTE00000002"
-SCOPE = NoteScope("0WS00000001", (NOTE_ID,))
+SCOPE = NoteScopeVo("0WS00000001", (NOTE_ID,))
 
 THRESHOLD = 0.03
 

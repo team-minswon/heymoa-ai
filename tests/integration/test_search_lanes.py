@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import create_engine, text
 
 from heymoa.application.policies.retrieval import RetrievalChannel
-from heymoa.domain.value_objects.search import NoteScope
+from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.container.adapters import build_proposal_search, build_search
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from tests.doubles.assembly import FakeEmbeddings
@@ -19,7 +19,7 @@ from tests.doubles.database import database_for, registry_for
 NOTE_ID = "0NOTE00000001"
 EMBEDDED_ONLY_LATER = "0NOTE00000002"
 EMPTY_NOTE = "0NOTE00000003"
-SCOPE = NoteScope("0WS00000001", (NOTE_ID,))
+SCOPE = NoteScopeVo("0WS00000001", (NOTE_ID,))
 
 _UNITS = (
     (NOTE_ID, "배포 파이프라인 롤백 절차를 다시 정합니다", 0, True),
@@ -84,7 +84,7 @@ async def test_운영_조립은_두_레인을_합친다(database: TransactionRun
 async def test_임베딩_전_회의도_표면_축으로_찾는다(database: TransactionRunner) -> None:
     search = build_search(registry_for(database, FakeEmbeddings()))
 
-    found = await search.find_similar(NoteScope("0WS00000001", (EMBEDDED_ONLY_LATER,)), "롤백", 5)
+    found = await search.find_similar(NoteScopeVo("0WS00000001", (EMBEDDED_ONLY_LATER,)), "롤백", 5)
 
     assert [hit.hit.text for hit in found] == ["롤백 리허설은 금요일에 합니다"]
 
@@ -108,6 +108,6 @@ async def test_명제를_뜻과_표면으로_찾는다(database: TransactionRunn
 async def test_명제_검색도_범위_밖_회의는_안_본다(database: TransactionRunner) -> None:
     proposals = build_proposal_search(registry_for(database, FakeEmbeddings()))
 
-    found = await proposals.find_similar(NoteScope("0WS00000001", (EMPTY_NOTE,)), "롤백", 5)
+    found = await proposals.find_similar(NoteScopeVo("0WS00000001", (EMPTY_NOTE,)), "롤백", 5)
 
     assert found == []

@@ -1,15 +1,15 @@
 from dataclasses import dataclass
 
-from heymoa.domain.value_objects.transcript_segment import TranscriptSegment
+from heymoa.domain.value_objects.transcript_segment import TranscriptSegmentVo
 
-__all__ = ["TranscriptUnit"]
+__all__ = ["TranscriptUnitVo"]
 
 
 @dataclass(frozen=True, slots=True)
-class TranscriptUnit:
+class TranscriptUnitVo:
     """전사를 찾아볼 수 있는 단위로 자른 한 조각입니다."""
 
-    segments: tuple[TranscriptSegment, ...]
+    segments: tuple[TranscriptSegmentVo, ...]
 
     def __post_init__(self) -> None:
         if not self.segments:

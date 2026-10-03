@@ -29,8 +29,8 @@ from heymoa.application.services.relations.candidates import CandidateScope, com
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import (
-    RelationEdge,
-    RelationState,
+    RelationEdgeVo,
+    RelationStateVo,
     RelationStatus,
 )
 
@@ -75,7 +75,7 @@ def build_relation(
 
 
 def inherit_relations(
-    states: Mapping[RelationEdge, RelationState], inputs: MeetingInput, policy: RelationPolicy
+    states: Mapping[RelationEdgeVo, RelationStateVo], inputs: MeetingInput, policy: RelationPolicy
 ) -> InheritedRelations:
     """원장의 현재 관계를 이번 job 의 명제 판으로 옮깁니다.
 

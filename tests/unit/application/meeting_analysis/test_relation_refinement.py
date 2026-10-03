@@ -44,8 +44,8 @@ from heymoa.domain.value_objects.change import CitationRole
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.domain.value_objects.relation_lifecycle import (
-    RelationEdge,
-    RelationState,
+    RelationEdgeVo,
+    RelationStateVo,
     RelationStatus,
 )
 from heymoa.infrastructure.policies.loading import load_policies
@@ -86,13 +86,13 @@ def refine_call(meeting: MeetingInput, *drafts: MeetingRelation) -> LinkInput:
 
 
 def state(
-    edge: RelationEdge, *, human: bool = False, status: RelationStatus = RelationStatus.PROPOSED
-) -> RelationState:
-    return RelationState(edge, status, False, human, 1, 1)
+    edge: RelationEdgeVo, *, human: bool = False, status: RelationStatus = RelationStatus.PROPOSED
+) -> RelationStateVo:
+    return RelationStateVo(edge, status, False, human, 1, 1)
 
 
-def edge(meeting: MeetingInput, source: str, target: str, kind: str) -> RelationEdge:
-    return RelationEdge(str(ref(meeting, source).id), str(ref(meeting, target).id), kind)
+def edge(meeting: MeetingInput, source: str, target: str, kind: str) -> RelationEdgeVo:
+    return RelationEdgeVo(str(ref(meeting, source).id), str(ref(meeting, target).id), kind)
 
 
 def test_할_일에서_결정으로_가는_실행만_받습니다(meeting: MeetingInput) -> None:
@@ -219,7 +219,7 @@ def test_원장_초안은_판을_이번_명제의_현재_판으로_붙입니다(
 
 
 def test_이번_job_에_없는_명제의_원장_관계는_이어받지_않습니다(meeting: MeetingInput) -> None:
-    gone = RelationEdge("999999", str(ref(meeting, "D1").id), "IMPLEMENTS")
+    gone = RelationEdgeVo("999999", str(ref(meeting, "D1").id), "IMPLEMENTS")
     assert inherit_relations({gone: state(gone)}, meeting, POLICY).drafts == ()
 
 

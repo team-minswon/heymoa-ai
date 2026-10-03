@@ -27,7 +27,7 @@ from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.application.services.turn_context import TurnScopedContexts
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.approval import ApprovalDecision
-from heymoa.domain.value_objects.search import NoteScope, SearchHit
+from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo
 from heymoa.infrastructure.agent.chatbot.branches.explore import NO_REPORT, to_brief
 from heymoa.infrastructure.agent.chatbot.explorers.tools import NOT_BOUND, STILL_UNAVAILABLE
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
@@ -48,8 +48,10 @@ POLICIES = load_policies()
 
 
 class _Search:
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHitDto]:
-        hit = SearchHit(NOTE, SAID, 60_000)
+    async def find_similar(
+        self, scope: NoteScopeVo, query: str, limit: int
+    ) -> list[RetrievedHitDto]:
+        hit = SearchHitVo(NOTE, SAID, 60_000)
         return [RetrievedHitDto(hit, frozenset({RetrievalChannel.VECTOR}))]
 
     async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:
@@ -311,7 +313,9 @@ class _CountingSearch(_Search):
         self.asked: list[str] = []
         self._failing = failing
 
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHitDto]:
+    async def find_similar(
+        self, scope: NoteScopeVo, query: str, limit: int
+    ) -> list[RetrievedHitDto]:
         self.asked.append(query)
         if query == self._failing:
             raise SearchUnavailableError("색인이 답하지 않습니다")
@@ -321,7 +325,9 @@ class _CountingSearch(_Search):
 class _BrokenSearch(_Search):
     """색인이 늘 답하지 않습니다."""
 
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHitDto]:
+    async def find_similar(
+        self, scope: NoteScopeVo, query: str, limit: int
+    ) -> list[RetrievedHitDto]:
         raise SearchUnavailableError("색인이 답하지 않습니다")
 
 

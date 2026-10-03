@@ -27,8 +27,8 @@ from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.exceptions import ApprovalNotFoundError
 from heymoa.domain.value_objects.approval import (
     ApprovalDecision,
-    ApprovalRequest,
-    ApprovalResolution,
+    ApprovalRequestVo,
+    ApprovalResolutionVo,
 )
 
 CHAT_ID = "0HZX2K7M9Q4AE"
@@ -61,7 +61,7 @@ class _StuckSession(AgentSession):
             return
         yield TurnStarted(CHAT_ID, "m-1")
         yield ApprovalRequested(
-            ApprovalRequest(
+            ApprovalRequestVo(
                 approval_id=APPROVAL_ID, tool_call_id="call_01", tool="linear.create_issue"
             )
         )
@@ -129,7 +129,7 @@ async def test_승인_요청_뒤에_runner_세션이_닫힌다(
 async def test_재개는_승인_확정을_먼저_흘린다(service: ChatMessageService) -> None:
     """**server가 이 사건으로 승인 행을 확정합니다.** 빠지면 사람이 누른 것이 안 남습니다."""
     events = await service.resolve_approval(
-        TURN, ToolCredentials({}), ApprovalResolution(APPROVAL_ID, ApprovalDecision.APPROVED)
+        TURN, ToolCredentials({}), ApprovalResolutionVo(APPROVAL_ID, ApprovalDecision.APPROVED)
     )
 
     seen = [event async for event in events]
@@ -141,7 +141,7 @@ async def test_재개가_결정을_실행으로_넘긴다(
     service: ChatMessageService, runner: _StuckRunner
 ) -> None:
     events = await service.resolve_approval(
-        TURN, ToolCredentials({}), ApprovalResolution(APPROVAL_ID, ApprovalDecision.REJECTED)
+        TURN, ToolCredentials({}), ApprovalResolutionVo(APPROVAL_ID, ApprovalDecision.REJECTED)
     )
     async for _ in events:
         pass
@@ -157,7 +157,7 @@ async def test_멈춰_선_자리가_다르면_재개를_거절한다() -> None:
 
     with pytest.raises(ApprovalNotFoundError):
         await service.resolve_approval(
-            TURN, ToolCredentials({}), ApprovalResolution(APPROVAL_ID, ApprovalDecision.APPROVED)
+            TURN, ToolCredentials({}), ApprovalResolutionVo(APPROVAL_ID, ApprovalDecision.APPROVED)
         )
 
 
@@ -167,7 +167,7 @@ async def test_거절된_재개는_실행을_아예_안_건드린다() -> None:
 
     with pytest.raises(ApprovalNotFoundError):
         await service.resolve_approval(
-            TURN, ToolCredentials({}), ApprovalResolution(APPROVAL_ID, ApprovalDecision.APPROVED)
+            TURN, ToolCredentials({}), ApprovalResolutionVo(APPROVAL_ID, ApprovalDecision.APPROVED)
         )
 
     assert runner.resumed == []

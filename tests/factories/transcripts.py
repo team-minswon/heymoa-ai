@@ -7,7 +7,7 @@
 from tsidpy import TSID
 
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
+from heymoa.domain.entities.transcript import Transcript, TranscriptSegmentVo
 
 __all__ = ["EMPTY", "SPOKEN", "segment", "segment_id", "transcript"]
 
@@ -27,9 +27,9 @@ def segment(
     start_ms: int = 0,
     end_ms: int | None = None,
     segment_id_: TSID | None = None,
-) -> TranscriptSegment:
+) -> TranscriptSegmentVo:
     """id를 안 주면 시작 시각으로 만듭니다. 한 전사 안에서는 그것만으로 안 겹칩니다."""
-    return TranscriptSegment(
+    return TranscriptSegmentVo(
         segment_id=segment_id_ or segment_id(start_ms),
         text=text,
         start_ms=start_ms,

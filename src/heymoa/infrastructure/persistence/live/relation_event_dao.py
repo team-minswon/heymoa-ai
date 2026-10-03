@@ -17,9 +17,9 @@ from heymoa.application.interfaces.relations import (
 from heymoa.application.interfaces.storage import StorageConflictError, StorageError
 from heymoa.domain.value_objects.relation_lifecycle import (
     Actor,
-    RelationEdge,
-    RelationEvent,
+    RelationEdgeVo,
     RelationEventType,
+    RelationEventVo,
 )
 from heymoa.infrastructure.error_mapping import error_mapped
 from heymoa.infrastructure.injection import component
@@ -41,7 +41,7 @@ _UNREADABLE = (ValueError, KeyError, TypeError, AttributeError)
 class RelationEventDao(BaseDao, RelationEventRepository):
     @error_mapped({(StorageError, *_UNREADABLE): RelationLedgerError})
     @transactional(READ_ONLY)
-    def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
+    def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEventVo, ...]:
         statement = (
             select(RelationEventRecord)
             .where(RelationEventRecord.note_id == note_id)
@@ -54,7 +54,7 @@ class RelationEventDao(BaseDao, RelationEventRepository):
     )
     @transactional()
     def save_all(
-        self, note_id: Tsid, expected_length: int, events: Sequence[RelationEvent]
+        self, note_id: Tsid, expected_length: int, events: Sequence[RelationEventVo]
     ) -> None:
         """길이를 센 뒤 그 다음 자리부터 씁니다. 동시에 같은 자리를 쓰면 기본 키가 늦은 쪽을 막습니다."""
         session = current_session()
@@ -69,18 +69,18 @@ class RelationEventDao(BaseDao, RelationEventRepository):
         )
 
 
-def _to_event(row: RelationEventRecord) -> RelationEvent:
+def _to_event(row: RelationEventRecord) -> RelationEventVo:
     payload = row.payload
     origin = None
     if payload.get("origin_kind"):
-        origin = RelationEdge(
+        origin = RelationEdgeVo(
             payload["origin_source_proposal_id"],
             payload["origin_target_proposal_id"],
             payload["origin_kind"],
         )
-    return RelationEvent(
+    return RelationEventVo(
         RelationEventType(row.type),
-        RelationEdge(row.source_proposal_id, row.target_proposal_id, row.kind),
+        RelationEdgeVo(row.source_proposal_id, row.target_proposal_id, row.kind),
         Actor(row.actor),
         payload["source_revision"],
         payload["target_revision"],
@@ -90,7 +90,7 @@ def _to_event(row: RelationEventRecord) -> RelationEvent:
     )
 
 
-def _to_record(note_id: Tsid, seq: int, event: RelationEvent) -> RelationEventRecord:
+def _to_record(note_id: Tsid, seq: int, event: RelationEventVo) -> RelationEventRecord:
     origin = event.origin
     payload: dict[str, Any] = {
         "source_revision": event.source_revision,

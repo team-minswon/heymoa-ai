@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
-from heymoa.domain.value_objects.search import NoteScope
+from heymoa.domain.value_objects.search import NoteScopeVo
 
 __all__ = ["FoundProposalDto", "ProposalReader"]
 
@@ -19,7 +19,7 @@ class ProposalReader(ABC):
 
     @abstractmethod
     async def find_similar(
-        self, scope: NoteScope, query: str, limit: int
+        self, scope: NoteScopeVo, query: str, limit: int
     ) -> list[FoundProposalDto]:
         """범위 안의 명제를 가까운 순으로 돌려줍니다. 범위 밖 회의의 명제는 나오지 않습니다.
 

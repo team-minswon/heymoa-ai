@@ -29,7 +29,7 @@ from heymoa.application.interfaces.proposal_index import (
 from heymoa.application.interfaces.turn_stream import TurnStream
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.domain.exceptions import ContextUnavailableError
-from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
+from heymoa.domain.value_objects.transcript_unit import TranscriptUnitVo
 
 __all__ = [
     "Blocking",
@@ -77,7 +77,7 @@ class Search:
         self.live_covered = False
         """참이면 실시간 단위가 전사를 전부 덮은 회의입니다 — 커터가 안 돕니다."""
         self.coverage_asked: list[tuple[str, tuple[str, ...]]] = []
-        self.calls: list[tuple[str, tuple[TranscriptUnit, ...]]] = []
+        self.calls: list[tuple[str, tuple[TranscriptUnitVo, ...]]] = []
 
     @property
     def indexed(self) -> bool:
@@ -91,7 +91,7 @@ class Search:
         self.coverage_asked.append((note_id, tuple(segment_ids)))
         return self.live_covered
 
-    async def replace_all(self, note_id: str, chunks: Sequence[TranscriptUnit]) -> None:
+    async def replace_all(self, note_id: str, chunks: Sequence[TranscriptUnitVo]) -> None:
         if self.blocking is not None:
             await self.blocking.block()
         if self.breaks:

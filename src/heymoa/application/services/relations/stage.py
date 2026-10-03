@@ -50,9 +50,9 @@ from heymoa.application.services.relations.lifecycle import (
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import (
     Reaction,
-    RelationEdge,
-    RelationEvent,
+    RelationEdgeVo,
     RelationEventType,
+    RelationEventVo,
     fold_relation_events,
 )
 
@@ -98,7 +98,7 @@ class RelationCycle:
 
 @dataclass(frozen=True, slots=True)
 class RelationCycleOutcome:
-    events: tuple[RelationEvent, ...]
+    events: tuple[RelationEventVo, ...]
     rejections: tuple[AnswerRejection, ...]
     counts: RelationCounts
 
@@ -108,8 +108,8 @@ class RelationRound:
     """판정 전에 읽어 둔 것입니다. 도착마다의 판정은 이것만 봅니다."""
 
     cycle: RelationCycle
-    history: tuple[RelationEvent, ...]
-    reactions: tuple[RelationEvent, ...]
+    history: tuple[RelationEventVo, ...]
+    reactions: tuple[RelationEventVo, ...]
     """끝점 변화에 반응한 사건입니다. 도착의 사건보다 먼저 덧붙입니다."""
     gone: frozenset[str]
     """이번에 사라진 명제입니다. 새 관계의 끝점이 될 수 없습니다."""
@@ -185,7 +185,7 @@ class RelationStage:
         """
         history = await self._ledger.find_all_by_note_id(cycle.note_id)
         recorded = set(history)
-        reactions: list[RelationEvent] = []
+        reactions: list[RelationEventVo] = []
         for change in cycle.changes:
             reacted = react_to_change(_context(cycle, history, reactions), change, self._policy)
             reactions += [event for event in reacted if event not in recorded]
@@ -263,12 +263,12 @@ class RelationStage:
     def _apply_answers(
         self,
         cycle: RelationCycle,
-        history: Sequence[RelationEvent],
-        added: Sequence[RelationEvent],
+        history: Sequence[RelationEventVo],
+        added: Sequence[RelationEventVo],
         arrival: RelationArrival,
         query: RelationQuery,
         answers: Mapping[str, Sequence[int]],
-    ) -> tuple[tuple[RelationEvent, ...], tuple[AnswerRejection, ...]]:
+    ) -> tuple[tuple[RelationEventVo, ...], tuple[AnswerRejection, ...]]:
         """답을 겹침 정책으로 풀어 제안·재확인 사건으로 옮깁니다."""
         resolved = resolve_answers(
             arrival.proposition,
@@ -328,20 +328,20 @@ class RelationStage:
     def _propose(
         self,
         cycle: RelationCycle,
-        history: Sequence[RelationEvent],
-        added: Sequence[RelationEvent],
-        edge: RelationEdge,
+        history: Sequence[RelationEventVo],
+        added: Sequence[RelationEventVo],
+        edge: RelationEdgeVo,
         evidence: str,
-    ) -> tuple[RelationEvent, ...]:
+    ) -> tuple[RelationEventVo, ...]:
         return propose_relation(_context(cycle, history, added), edge, evidence, self._policy)
 
     def _recheck(
         self,
         cycle: RelationCycle,
-        history: Sequence[RelationEvent],
-        added: Sequence[RelationEvent],
-        edges: Sequence[RelationEdge],
-    ) -> list[RelationEvent]:
+        history: Sequence[RelationEventVo],
+        added: Sequence[RelationEventVo],
+        edges: Sequence[RelationEdgeVo],
+    ) -> list[RelationEventVo]:
         context = _context(cycle, history, added)
         return [
             context.event(RelationEventType.FLAGGED, edge, reason="PAIR_OVERLAP") for edge in edges
@@ -350,11 +350,11 @@ class RelationStage:
     def _hold(
         self,
         cycle: RelationCycle,
-        history: Sequence[RelationEvent],
-        added: Sequence[RelationEvent],
-        edge: RelationEdge,
+        history: Sequence[RelationEventVo],
+        added: Sequence[RelationEventVo],
+        edge: RelationEdgeVo,
         evidence: str,
-    ) -> list[RelationEvent]:
+    ) -> list[RelationEventVo]:
         """겹침을 정하지 못한 관계는 제안하되 곧바로 재확인으로 보냅니다."""
         context = _context(cycle, history, added)
         events = list(propose_relation(context, edge, evidence, self._policy))
@@ -376,7 +376,7 @@ def _count(judged: Sequence[JudgedArrival], deferred: int) -> RelationCounts:
 
 
 def _context(
-    cycle: RelationCycle, history: Sequence[RelationEvent], added: Sequence[RelationEvent]
+    cycle: RelationCycle, history: Sequence[RelationEventVo], added: Sequence[RelationEventVo]
 ) -> RelationContext:
     # ponytail: 사건마다 이력 전체를 다시 접습니다. 회의 하나의 관계 이력이 수천 건을 넘으면 증분으로 바꿉니다.
     events = [*history, *added]
@@ -393,9 +393,9 @@ def _open_from(source: str, context: RelationContext) -> dict[str, frozenset[str
     return {target: frozenset(found) for target, found in kinds.items()}
 
 
-def _held_for_review(source: str, rejections: Sequence[AnswerRejection]) -> list[RelationEdge]:
+def _held_for_review(source: str, rejections: Sequence[AnswerRejection]) -> list[RelationEdgeVo]:
     return [
-        RelationEdge(source, rejection.target, rejection.relation)
+        RelationEdgeVo(source, rejection.target, rejection.relation)
         for rejection in rejections
         if rejection.reason is RejectionReason.PAIR_REVIEW and rejection.target is not None
     ]

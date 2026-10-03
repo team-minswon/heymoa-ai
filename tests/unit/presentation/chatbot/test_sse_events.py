@@ -24,7 +24,7 @@ from heymoa.application.dto.turn_events import (
     TurnStarted,
 )
 from heymoa.domain.exceptions import AnalysisTimeoutError, ContextUnavailableError, DomainError
-from heymoa.domain.value_objects.approval import ApprovalDecision, ApprovalRequest
+from heymoa.domain.value_objects.approval import ApprovalDecision, ApprovalRequestVo
 from heymoa.presentation.schemas.events import (
     EVENT_WIRES,
     FAILED,
@@ -38,7 +38,7 @@ from heymoa.presentation.schemas.events import (
 )
 from tests.contracts import read_contract
 
-APPROVAL = ApprovalRequest(
+APPROVAL = ApprovalRequestVo(
     approval_id="0K9GVJT2C4Q7F",
     tool_call_id="call_02",
     tool="linear.create_issue",
@@ -150,7 +150,7 @@ def test_TSID가_아닌_승인_id는_거절한다() -> None:
     형식이 틀리면 server가 승인 row 등록을 건너뛰어서 카드는 뜨는데 눌러도 404이고,
     스트림은 상한까지 기다리다 거절로 끝납니다. 여기서 막아 시끄럽게 깨뜨립니다.
     """
-    bad = ApprovalRequest(approval_id="not-a-tsid", tool_call_id="c1", tool="linear.create_issue")
+    bad = ApprovalRequestVo(approval_id="not-a-tsid", tool_call_id="c1", tool="linear.create_issue")
 
     with pytest.raises(ValidationError):
         to_wire(ApprovalRequested(bad))

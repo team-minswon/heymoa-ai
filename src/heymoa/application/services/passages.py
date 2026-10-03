@@ -11,7 +11,7 @@ from heymoa.application.dto.notes import LineBudget, SpokenLine
 from heymoa.application.interfaces.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.application.services.rank_fusion import fuse_lists
-from heymoa.domain.value_objects.search import SearchHit
+from heymoa.domain.value_objects.search import SearchHitVo
 
 __all__ = ["Opened", "Picked", "fuse_hits", "open_windows", "pick_lines"]
 
@@ -37,14 +37,14 @@ def fuse_hits(per_query: Sequence[Sequence[RetrievedHitDto]]) -> list[RetrievedH
         rankings.append(keys)
     return [
         RetrievedHitDto(
-            SearchHit(note_id=key[0], start_ms=key[1], text=key[2]), frozenset(channels[key])
+            SearchHitVo(note_id=key[0], start_ms=key[1], text=key[2]), frozenset(channels[key])
         )
         for key in fuse_lists(rankings)
     ]
 
 
 def pick_lines(
-    notes: Sequence[tuple[Sequence[SpokenLine], Sequence[SearchHit]]],
+    notes: Sequence[tuple[Sequence[SpokenLine], Sequence[SearchHitVo]]],
     queries: Sequence[str],
     budget: LineBudget,
 ) -> Picked:
@@ -85,7 +85,7 @@ def pick_lines(
     return found, omitted
 
 
-def _best_line(lines: Sequence[SpokenLine], hit: SearchHit, terms: frozenset[str]) -> SpokenLine:
+def _best_line(lines: Sequence[SpokenLine], hit: SearchHitVo, terms: frozenset[str]) -> SpokenLine:
     span = _span(lines, hit)
     if span is None:
         return SpokenLine(" ".join(hit.text.split()), hit.start_ms)
@@ -102,7 +102,7 @@ def _clip(line: SpokenLine, chars: int) -> SpokenLine:
     return SpokenLine(line.text[:chars] + CLIPPED, line.start_ms, line.speaker, line.sequence)
 
 
-def _span(lines: Sequence[SpokenLine], hit: SearchHit) -> range | None:
+def _span(lines: Sequence[SpokenLine], hit: SearchHitVo) -> range | None:
     for at, line in enumerate(lines):
         if line.start_ms != hit.start_ms or not hit.text.startswith(line.text):
             continue
@@ -149,5 +149,5 @@ def _merge(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
     return merged
 
 
-def _key(hit: SearchHit) -> _HitKey:
+def _key(hit: SearchHitVo) -> _HitKey:
     return (hit.note_id, hit.start_ms, hit.text)

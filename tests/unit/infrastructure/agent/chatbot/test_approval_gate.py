@@ -18,8 +18,8 @@ from heymoa.application.interfaces.context import ContextSource
 from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.value_objects.approval import ApprovalDecision
-from heymoa.domain.value_objects.search import NoteScope
-from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
+from heymoa.domain.value_objects.search import NoteScopeVo
+from heymoa.domain.value_objects.transcript_unit import TranscriptUnitVo
 from heymoa.infrastructure.agent.chatbot.providers.guards import allow_all
 from heymoa.infrastructure.agent.chatbot.providers.nodes.tools import NOT_ALLOWED, build_tools_node
 from heymoa.infrastructure.agent.chatbot.state import ProviderState
@@ -138,10 +138,12 @@ async def _run(
 class _NoSearch(TranscriptReader):
     """검색 도구를 안 부르는 테스트라 빈 구현입니다."""
 
-    async def replace_all(self, note_id: str, chunks: Sequence[TranscriptUnit]) -> None:
+    async def replace_all(self, note_id: str, chunks: Sequence[TranscriptUnitVo]) -> None:
         return None
 
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHitDto]:
+    async def find_similar(
+        self, scope: NoteScopeVo, query: str, limit: int
+    ) -> list[RetrievedHitDto]:
         return []
 
     async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:

@@ -25,8 +25,8 @@ from heymoa.domain.value_objects.change import Operation
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import (
     Actor,
-    RelationEdge,
-    RelationEvent,
+    RelationEdgeVo,
+    RelationEventVo,
     RelationEventType,
     RelationStatus,
     fold_relation_events,
@@ -139,9 +139,9 @@ async def test_끝난_회의의_신호로는_판정하지_않습니다() -> None
 async def test_도는_동안_온_닫힘은_다음_실행에서_끝점_반응을_냅니다() -> None:
     decision, action = _with_arrivals().proposals
     # 출발을 결정에 두어 이력이 가로막지 않게 합니다. 실행 항목의 도착이 판정을 붙잡습니다.
-    edge = RelationEdge(decision.id.to_string(), action.id.to_string(), "IMPLEMENTS")
+    edge = RelationEdgeVo(decision.id.to_string(), action.id.to_string(), "IMPLEMENTS")
     ledger = FakeRelationLedger(
-        [RelationEvent(RelationEventType.ASSERTED, edge, Actor.AI, 1, 1, "u0")]
+        [RelationEventVo(RelationEventType.ASSERTED, edge, Actor.AI, 1, 1, "u0")]
     )
     judge = _GatedJudge()
     relations = _relations(FakeLiveProgresses(), judge, _ScriptedRuns(), ledger)
@@ -177,7 +177,7 @@ async def test_관계_판정이_실패해도_분류_시도는_처리로_닫힙�
 
 
 class _UnreadableLedger(FakeRelationLedger):
-    async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
+    async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEventVo, ...]:
         raise RuntimeError("이력 장애")
 
 

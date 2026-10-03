@@ -13,7 +13,7 @@ from heymoa.application.dto.notes import MeetingStatus, NoteSnapshot, SpokenLine
 from heymoa.application.interfaces.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.exceptions import SearchUnavailableError
-from heymoa.domain.value_objects.search import NoteScope, SearchHit
+from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo
 from heymoa.infrastructure.rendering import transcripts
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.notes import build_meeting_summary
@@ -38,7 +38,7 @@ MEETING = NoteSnapshot(NOTE_ID, "출시 회의", MeetingStatus.ENDED, LINES, DEF
 def _hit(text: str) -> RetrievedHitDto:
     line = next(each for each in LINES if each.text == text)
     return RetrievedHitDto(
-        SearchHit(NOTE_ID, text, line.start_ms), frozenset({RetrievalChannel.TRIGRAM})
+        SearchHitVo(NOTE_ID, text, line.start_ms), frozenset({RetrievalChannel.TRIGRAM})
     )
 
 
@@ -48,9 +48,11 @@ class _Search:
     def __init__(self, by_query: dict[str, list[RetrievedHitDto]], indexed: bool = True) -> None:
         self._by_query = by_query
         self._indexed = indexed
-        self.scopes: list[NoteScope] = []
+        self.scopes: list[NoteScopeVo] = []
 
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHitDto]:
+    async def find_similar(
+        self, scope: NoteScopeVo, query: str, limit: int
+    ) -> list[RetrievedHitDto]:
         self.scopes.append(scope)
         return self._by_query.get(query, [])[:limit]
 
@@ -205,7 +207,9 @@ class _PartlyBroken(_Search):
         super().__init__(by_query)
         self._broken = broken
 
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHitDto]:
+    async def find_similar(
+        self, scope: NoteScopeVo, query: str, limit: int
+    ) -> list[RetrievedHitDto]:
         if query == self._broken:
             raise SearchUnavailableError("색인이 답하지 않습니다")
         return await super().find_similar(scope, query, limit)

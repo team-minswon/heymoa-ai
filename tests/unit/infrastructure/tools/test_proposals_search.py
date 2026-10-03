@@ -8,7 +8,7 @@ from heymoa.application.dto.notes import NoteProposals, ProposalRevision
 from heymoa.application.interfaces.proposal_search import FoundProposalDto
 from heymoa.application.services.chat_references import ProposalHandle
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
-from heymoa.domain.value_objects.search import NoteScope
+from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.proposals import (
     NOTHING_FOUND,
@@ -57,10 +57,10 @@ FEED = NoteProposals.from_revisions(
 class _Index:
     def __init__(self, *found: FoundProposalDto) -> None:
         self._found = list(found)
-        self.asked: list[tuple[NoteScope, str]] = []
+        self.asked: list[tuple[NoteScopeVo, str]] = []
 
     async def find_similar(
-        self, scope: NoteScope, query: str, limit: int
+        self, scope: NoteScopeVo, query: str, limit: int
     ) -> list[FoundProposalDto]:
         self.asked.append((scope, query))
         return [each for each in self._found if each.note_id in scope.note_ids][:limit]

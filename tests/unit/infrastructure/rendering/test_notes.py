@@ -15,7 +15,7 @@ from heymoa.application.dto.notes import (
 from heymoa.application.interfaces.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.application.services.chat_references import ChatReferences
-from heymoa.domain.value_objects.search import SearchHit
+from heymoa.domain.value_objects.search import SearchHitVo
 from heymoa.infrastructure.rendering import notes, transcripts
 from heymoa.infrastructure.tools.catalog import TRUNCATED
 from heymoa.infrastructure.tools.notes import tool_specs as note_specs
@@ -239,7 +239,7 @@ def test_검색_결과의_회의록도_목록과_같은_번호를_받는다() ->
     found = transcripts.hits(
         [
             RetrievedHitDto(
-                SearchHit(second, "배포 얘기", 30_000), frozenset({RetrievalChannel.VECTOR})
+                SearchHitVo(second, "배포 얘기", 30_000), frozenset({RetrievalChannel.VECTOR})
             )
         ],
         references,

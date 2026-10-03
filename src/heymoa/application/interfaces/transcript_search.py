@@ -5,8 +5,8 @@ from typing import Protocol
 
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.entities.transcript import Transcript
-from heymoa.domain.value_objects.search import NoteScope, SearchHit
-from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
+from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo
+from heymoa.domain.value_objects.transcript_unit import TranscriptUnitVo
 
 __all__ = [
     "RetrievedHitDto",
@@ -26,7 +26,7 @@ class TextMeasure(ABC):
 class RetrievedHitDto:
     """여러 레인이 같은 조각을 올리면 `channels`에 둘 다 담깁니다."""
 
-    hit: SearchHit
+    hit: SearchHitVo
     channels: frozenset[RetrievalChannel]
 
     def __post_init__(self) -> None:
@@ -47,7 +47,7 @@ class TranscriptIndexWriter(ABC):
     """
 
     @abstractmethod
-    async def replace_all(self, note_id: str, chunks: Sequence[TranscriptUnit]) -> None:
+    async def replace_all(self, note_id: str, chunks: Sequence[TranscriptUnitVo]) -> None:
         """이 노트의 단위를 커터 조각으로 통째로 갈아끼웁니다. 빈 목록이면 지웁니다.
 
         **실시간 lane 이 남긴 단위도 지웁니다.** 여기 오는 것은 그 단위가 전사를 다 못
@@ -77,7 +77,9 @@ class TranscriptReader(ABC):
     """전사에서 비슷한 말을 찾는 능력입니다. 무엇으로 찾는지는 구현이 정합니다."""
 
     @abstractmethod
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHitDto]:
+    async def find_similar(
+        self, scope: NoteScopeVo, query: str, limit: int
+    ) -> list[RetrievedHitDto]:
         """범위 안에서만 찾습니다. 범위 밖 노트는 결과에 못 나옵니다.
 
         못 찾으면 `SearchUnavailableError`입니다. 부르는 쪽이 도구 하나의 실패로

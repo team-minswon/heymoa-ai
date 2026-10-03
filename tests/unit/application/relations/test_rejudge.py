@@ -7,9 +7,9 @@ from heymoa.application.services.relations.rejudge import RejudgeRequest, Relati
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import (
     Actor,
-    RelationEdge,
-    RelationEvent,
+    RelationEdgeVo,
     RelationEventType,
+    RelationEventVo,
     RelationStatus,
     fold_relation_events,
 )
@@ -22,19 +22,19 @@ _KINDS = {
     "action": ProposalKind.ACTION_ITEM,
 }
 _CONTENTS = {"insight": "느립니다", "decision": "바꿉니다", "action": "교체"}
-_SUPPORTS = RelationEdge("insight", "decision", "SUPPORTS")
-_IMPLEMENTS = RelationEdge("action", "decision", "IMPLEMENTS")
+_SUPPORTS = RelationEdgeVo("insight", "decision", "SUPPORTS")
+_IMPLEMENTS = RelationEdgeVo("action", "decision", "IMPLEMENTS")
 
 
 class _Ledger(RelationEventRepository):
-    def __init__(self, events: Sequence[RelationEvent]) -> None:
+    def __init__(self, events: Sequence[RelationEventVo]) -> None:
         self.events = list(events)
 
-    async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
+    async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEventVo, ...]:
         return tuple(self.events)
 
     async def save_all(
-        self, note_id: Tsid, expected_length: int, events: Sequence[RelationEvent]
+        self, note_id: Tsid, expected_length: int, events: Sequence[RelationEventVo]
     ) -> None:
         self.events += events
 
@@ -49,8 +49,8 @@ class _Judge(RelationJudge):
         return {query.questions[0].relation: [1] if self._keep else []}
 
 
-def _ai(type_: RelationEventType, edge: RelationEdge) -> RelationEvent:
-    return RelationEvent(type_, edge, Actor.AI, 1, 1, "u0")
+def _ai(type_: RelationEventType, edge: RelationEdgeVo) -> RelationEventVo:
+    return RelationEventVo(type_, edge, Actor.AI, 1, 1, "u0")
 
 
 def _request(kinds: Mapping[str, ProposalKind] = _KINDS) -> RejudgeRequest:
@@ -94,7 +94,7 @@ async def test_회의_끝에는_열린_관계를_전부_묻습니다() -> None:
 
 
 async def test_승인된_관계를_AI도_유지하면_차이를_남기지_않습니다() -> None:
-    approved = RelationEvent(RelationEventType.APPROVED, _SUPPORTS, Actor.USER, 1, 1)
+    approved = RelationEventVo(RelationEventType.APPROVED, _SUPPORTS, Actor.USER, 1, 1)
     ledger = _Ledger([_ai(RelationEventType.ASSERTED, _SUPPORTS), approved])
     await RelationRejudgeService(ledger, _Judge(True), load_policies().relations).rejudge_meeting(
         _request()
@@ -103,7 +103,7 @@ async def test_승인된_관계를_AI도_유지하면_차이를_남기지_않습
 
 
 async def test_승인된_관계를_AI가_다르게_보면_상태는_두고_차이만_남깁니다() -> None:
-    approved = RelationEvent(RelationEventType.APPROVED, _SUPPORTS, Actor.USER, 1, 1)
+    approved = RelationEventVo(RelationEventType.APPROVED, _SUPPORTS, Actor.USER, 1, 1)
     ledger = _Ledger([_ai(RelationEventType.ASSERTED, _SUPPORTS), approved])
     await RelationRejudgeService(ledger, _Judge(False), load_policies().relations).rejudge_meeting(
         _request()

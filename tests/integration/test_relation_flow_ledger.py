@@ -17,7 +17,7 @@ from heymoa.application.interfaces.relations import RelationJudge
 from heymoa.application.services.relations.stage import RelationStage
 from heymoa.domain.value_objects.change import Operation
 from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.domain.value_objects.relation_lifecycle import RelationEdge, RelationStatus
+from heymoa.domain.value_objects.relation_lifecycle import RelationEdgeVo, RelationStatus
 from heymoa.infrastructure.agent.live.relations.graph import LangGraphRelationFlow
 from heymoa.infrastructure.persistence.live.relation_event_dao import RelationEventDao
 from heymoa.infrastructure.policies.loading import load_policies
@@ -30,7 +30,7 @@ DECISION = Proposal(
     Tsid(1), 1, ProposalKind.DECISION, "결제 모듈을 다음 스프린트에 넣습니다", False, 1, 1
 )
 ACTION = Proposal(Tsid(2), 1, ProposalKind.ACTION_ITEM, "민수가 결제 모듈을 옮깁니다", False, 1, 1)
-EDGE = RelationEdge(ACTION.id.to_string(), DECISION.id.to_string(), "IMPLEMENTS")
+EDGE = RelationEdgeVo(ACTION.id.to_string(), DECISION.id.to_string(), "IMPLEMENTS")
 
 
 class _Implements(RelationJudge):

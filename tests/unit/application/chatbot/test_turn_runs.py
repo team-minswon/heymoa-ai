@@ -22,7 +22,7 @@ from heymoa.application.dto.turn_events import (
 from heymoa.application.policies.failures import code_of
 from heymoa.application.services.turn_runs import TurnRunService
 from heymoa.domain.exceptions import CapacityError, DomainError, DrainingError
-from heymoa.domain.value_objects.approval import ApprovalRequest
+from heymoa.domain.value_objects.approval import ApprovalRequestVo
 from tests.doubles.ports import Stream
 
 TURN = "0K9TURN000001"
@@ -361,7 +361,7 @@ async def test_종료_중이면_상한보다_먼저_드레인으로_거절한다
     "events",
     [
         [TurnFinished("m", "가")],
-        [ApprovalRequested(ApprovalRequest("a1", "call-1", "create_issue"))],
+        [ApprovalRequested(ApprovalRequestVo("a1", "call-1", "create_issue"))],
     ],
     ids=["답", "승인 카드"],
 )

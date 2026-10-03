@@ -15,8 +15,8 @@ from heymoa.application.dto.live.proposal import Proposal
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.transcript_units import BatchUnitDto
 from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.domain.value_objects.transcript_segment import TranscriptSegment
-from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
+from heymoa.domain.value_objects.transcript_segment import TranscriptSegmentVo
+from heymoa.domain.value_objects.transcript_unit import TranscriptUnitVo
 from heymoa.infrastructure.persistence.search import (
     ProposalIndexDao,
     TranscriptIndexDao,
@@ -48,8 +48,10 @@ TAIL = parse_tsid("0K9GVJT2C4Q2F")
 MIDDLE = parse_tsid("0K9GVJT2C4Q2G")
 
 
-def _chunk(body: str) -> TranscriptUnit:
-    return TranscriptUnit((TranscriptSegment(segment_id=SEGMENT, text=body, start_ms=0, end_ms=1),))
+def _chunk(body: str) -> TranscriptUnitVo:
+    return TranscriptUnitVo(
+        (TranscriptSegmentVo(segment_id=SEGMENT, text=body, start_ms=0, end_ms=1),)
+    )
 
 
 def _unit(

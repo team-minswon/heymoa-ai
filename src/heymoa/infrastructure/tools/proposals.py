@@ -21,7 +21,7 @@ from heymoa.application.services.chat_references import ChatReferences, Proposal
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.rank_fusion import fuse_lists
 from heymoa.domain.exceptions import ContextUnavailableError
-from heymoa.domain.value_objects.search import NoteScope
+from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.rendering import proposals
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
@@ -91,7 +91,7 @@ def build_proposals_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
         chosen = to_note_ids(notes, allowed, context.references)
         if chosen is None:
             return failed_with(UNKNOWN_NOTES)
-        scope = NoteScope(context.turn.workspace_id, chosen or allowed.note_ids)
+        scope = NoteScopeVo(context.turn.workspace_id, chosen or allowed.note_ids)
         per_query = await gather_queries(
             [
                 context.read(deps.proposals.find_similar(scope, each, limits.search_hits))

@@ -13,7 +13,7 @@ from langchain_core.messages import AIMessage
 from langgraph.types import interrupt
 from tsidpy import TSID
 
-from heymoa.domain.value_objects.approval import ApprovalDecision, ApprovalRequest
+from heymoa.domain.value_objects.approval import ApprovalDecision, ApprovalRequestVo
 from heymoa.infrastructure.agent.chatbot.state import APPROVALS, PROVIDER_MESSAGES, ProviderState
 from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.tools.catalog import ToolCatalog
@@ -44,7 +44,7 @@ def build_approval_node(
         for call in calls:
             if call["name"] not in write_tools:
                 continue
-            request = ApprovalRequest(
+            request = ApprovalRequestVo(
                 approval_id=new_id(),
                 tool_call_id=str(call["id"]),
                 tool=catalog.contract_name(call["name"]),

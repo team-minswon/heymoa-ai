@@ -13,7 +13,7 @@ from sqlalchemy import Select, func, select
 from heymoa.application.interfaces.proposal_search import FoundProposalDto, ProposalReader
 from heymoa.application.services.rank_fusion import fuse_lists
 from heymoa.domain.exceptions import SearchUnavailableError
-from heymoa.domain.value_objects.search import NoteScope
+from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.error_mapping import error_mapped
 from heymoa.infrastructure.injection import Inject, component
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
@@ -45,7 +45,7 @@ class ProposalSearchDao(BaseDao, ProposalReader):
         self._threshold = threshold
 
     async def find_similar(
-        self, scope: NoteScope, query: str, limit: int
+        self, scope: NoteScopeVo, query: str, limit: int
     ) -> list[FoundProposalDto]:
         if not scope:
             return []
@@ -60,7 +60,9 @@ class ProposalSearchDao(BaseDao, ProposalReader):
         return fuse_lists(found)[:limit]
 
     @error_mapped(UNAVAILABLE)
-    async def _by_meaning(self, scope: NoteScope, query: str, limit: int) -> list[FoundProposalDto]:
+    async def _by_meaning(
+        self, scope: NoteScopeVo, query: str, limit: int
+    ) -> list[FoundProposalDto]:
         vector = await self._embeddings.aembed_query(query)
         return await self._nearest(scope.note_ids, vector, limit)
 

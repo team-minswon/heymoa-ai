@@ -17,7 +17,7 @@ from sqlalchemy import create_engine, text
 
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
-from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
+from heymoa.domain.entities.transcript import Transcript, TranscriptSegmentVo
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.persistence.search import TranscriptIndexDao
 from heymoa.infrastructure.policies.loading import load_policies
@@ -66,7 +66,7 @@ async def seeded(explorers_db: str) -> AsyncIterator[str]:
         INDEXING.max_chunk_size,
     )
     for note_id, body in ((OUR_NOTE, OUR_TEXT), (OTHER_NOTE, OTHER_TEXT)):
-        segment = TranscriptSegment(
+        segment = TranscriptSegmentVo(
             segment_id=parse_tsid("01JSEG0120000"), text=body, start_ms=120000, end_ms=125000
         )
         await index.index_transcript(note_id, Transcript(segments=(segment,)))

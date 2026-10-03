@@ -32,7 +32,7 @@ from heymoa.application.interfaces.relations import RelationEventRepository, Rel
 from heymoa.application.services.relations.stage import RelationStage
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import (
-    RelationEvent,
+    RelationEventVo,
     RelationStatus,
     fold_relation_events,
 )
@@ -205,13 +205,13 @@ class _MeteredRelations(RelationJudge):
 
 class _Ledger(RelationEventRepository):
     def __init__(self) -> None:
-        self.events: dict[Tsid, list[RelationEvent]] = {}
+        self.events: dict[Tsid, list[RelationEventVo]] = {}
 
-    async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
+    async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEventVo, ...]:
         return tuple(self.events.get(note_id, ()))
 
     async def save_all(
-        self, note_id: Tsid, expected_length: int, events: Sequence[RelationEvent]
+        self, note_id: Tsid, expected_length: int, events: Sequence[RelationEventVo]
     ) -> None:
         self.events.setdefault(note_id, []).extend(events)
 

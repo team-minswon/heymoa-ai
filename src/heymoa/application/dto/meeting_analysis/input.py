@@ -6,7 +6,7 @@ from enum import StrEnum
 
 from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
+from heymoa.domain.entities.transcript import Transcript, TranscriptSegmentVo
 from heymoa.domain.value_objects.change import CitationRole
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus
 from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
@@ -205,7 +205,7 @@ class MeetingInput:
         """보조 전사 색인이 자르는 전사입니다. 끝 시각을 받지 않아 시작 시각을 끝으로도 씁니다."""
         return Transcript(
             tuple(
-                TranscriptSegment(item.id, item.text, started, started)
+                TranscriptSegmentVo(item.id, item.text, started, started)
                 for item in self.utterances
                 if (started := item.started_at_ms) is not None
             )

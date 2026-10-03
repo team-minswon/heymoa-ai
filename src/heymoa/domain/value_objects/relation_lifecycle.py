@@ -14,11 +14,11 @@ __all__ = [
     "Actor",
     "EndpointChange",
     "Reaction",
-    "RelationEdge",
-    "RelationEvent",
+    "RelationEdgeVo",
+    "RelationEventVo",
     "RelationEventType",
     "RelationHistoryError",
-    "RelationState",
+    "RelationStateVo",
     "RelationStatus",
     "fold_relation_events",
 ]
@@ -102,7 +102,7 @@ class RelationHistoryError(ValueError):
 
 
 @dataclass(frozen=True, slots=True)
-class RelationEdge:
+class RelationEdgeVo:
     source: str
     target: str
     kind: str
@@ -115,16 +115,16 @@ class RelationEdge:
 
 
 @dataclass(frozen=True, slots=True)
-class RelationEvent:
+class RelationEventVo:
     type: RelationEventType
-    edge: RelationEdge
+    edge: RelationEdgeVo
     actor: Actor
     source_revision: int
     target_revision: int
     reason: str = ""
     keep: bool = True
     """`REJUDGED`에서만 뜻이 있습니다. 재판정이 관계를 유지하는지입니다."""
-    origin: RelationEdge | None = None
+    origin: RelationEdgeVo | None = None
     """병합으로 옮겨 온 관계의 원래 끝점입니다."""
 
     def __post_init__(self) -> None:
@@ -135,8 +135,8 @@ class RelationEvent:
 
 
 @dataclass(frozen=True, slots=True)
-class RelationState:
-    edge: RelationEdge
+class RelationStateVo:
+    edge: RelationEdgeVo
     status: RelationStatus
     needs_recheck: bool
     human_decided: bool
@@ -144,7 +144,9 @@ class RelationState:
     target_revision: int
 
 
-def fold_relation_events(events: Iterable[RelationEvent]) -> dict[RelationEdge, RelationState]:
+def fold_relation_events(
+    events: Iterable[RelationEventVo],
+) -> dict[RelationEdgeVo, RelationStateVo]:
     """이력을 순서대로 접어 관계마다 현재 상태를 냅니다.
 
     Raises:
@@ -152,13 +154,13 @@ def fold_relation_events(events: Iterable[RelationEvent]) -> dict[RelationEdge, 
             바꾸려 하거나, 닫힌 관계에 제안 없이 사건이 오거나, 무효가 된 관계를 사람이 판단할
             때입니다. 사람은 기각·철회된 관계를 다시 판단할 수 있습니다.
     """
-    states: dict[RelationEdge, RelationState] = {}
+    states: dict[RelationEdgeVo, RelationStateVo] = {}
     for event in events:
         states[event.edge] = _fold(states.get(event.edge), event)
     return states
 
 
-def _fold(current: RelationState | None, event: RelationEvent) -> RelationState:
+def _fold(current: RelationStateVo | None, event: RelationEventVo) -> RelationStateVo:
     if event.type is RelationEventType.ASSERTED:
         return _assert(current, event)
     if current is None:
@@ -182,10 +184,10 @@ def _fold(current: RelationState | None, event: RelationEvent) -> RelationState:
     return _rejudge(current, event)
 
 
-def _assert(current: RelationState | None, event: RelationEvent) -> RelationState:
+def _assert(current: RelationStateVo | None, event: RelationEventVo) -> RelationStateVo:
     if current is not None and not current.status.is_closed():
         raise RelationHistoryError(f"열린 관계를 다시 제안했습니다: {event.edge}")
-    return RelationState(
+    return RelationStateVo(
         event.edge,
         RelationStatus.PROPOSED,
         needs_recheck=False,
@@ -195,7 +197,7 @@ def _assert(current: RelationState | None, event: RelationEvent) -> RelationStat
     )
 
 
-def _decide(current: RelationState, event: RelationEvent) -> RelationState:
+def _decide(current: RelationStateVo, event: RelationEventVo) -> RelationStateVo:
     approved = event.type is RelationEventType.APPROVED
     return replace(
         current,
@@ -207,7 +209,7 @@ def _decide(current: RelationState, event: RelationEvent) -> RelationState:
     )
 
 
-def _rejudge(current: RelationState, event: RelationEvent) -> RelationState:
+def _rejudge(current: RelationStateVo, event: RelationEventVo) -> RelationStateVo:
     return replace(
         current,
         status=RelationStatus.PROPOSED if event.keep else RelationStatus.INVALID,

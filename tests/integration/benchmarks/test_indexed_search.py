@@ -17,7 +17,7 @@ from benchmarks.chat.cases import ChatCase, build_case
 from benchmarks.chat.runtime.indexed_search import CaseIndex, open_case_index
 from benchmarks.commands.index import IndexReport, fill_index
 from benchmarks.experiment.runner import Outcome, run_experiment
-from heymoa.domain.value_objects.search import NoteScope
+from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.config.settings import LlmSettings
 from heymoa.infrastructure.persistence.search import DIMENSIONS
 from heymoa.infrastructure.policies.loading import load_policies
@@ -66,7 +66,7 @@ async def index(empty_db: str, embeddings: FakeEmbeddings) -> AsyncIterator[Case
 
 async def _top(index: CaseIndex, case: ChatCase, query: str) -> tuple[str, str]:
     search = await index.search_for(case)
-    found = await search.find_similar(NoteScope("0WS", (_PAYMENT, _LUNCH)), query, 1)
+    found = await search.find_similar(NoteScopeVo("0WS", (_PAYMENT, _LUNCH)), query, 1)
     return found[0].hit.note_id, found[0].hit.text
 
 
@@ -145,4 +145,4 @@ async def test_실물_색인은_운영과_같은_명제_검색을_색인_DB_로_
     proposals = index.proposals
     assert proposals is not None
 
-    assert await proposals.find_similar(NoteScope("0WS", (_PAYMENT,)), "결제", 5) == []
+    assert await proposals.find_similar(NoteScopeVo("0WS", (_PAYMENT,)), "결제", 5) == []

@@ -19,8 +19,8 @@ import pytest
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.transcript_search import RetrievedHitDto
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
-from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
-from heymoa.domain.value_objects.search import NoteScope
+from heymoa.domain.entities.transcript import Transcript, TranscriptSegmentVo
+from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.container import Settings
 from heymoa.infrastructure.llm.embeddings import build_embeddings
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
@@ -69,9 +69,9 @@ class _Ranked:
     """경계 질문을 밖 노트까지 열고 검색한 순위. 밖 노트가 실제로 심겼다는 증거입니다."""
 
 
-def _segments(lines: list[str]) -> tuple[TranscriptSegment, ...]:
+def _segments(lines: list[str]) -> tuple[TranscriptSegmentVo, ...]:
     return tuple(
-        TranscriptSegment(
+        TranscriptSegmentVo(
             segment_id=parse_tsid(f"01JSEG{i:07d}"),
             text=line,
             start_ms=i * 30_000,
@@ -81,9 +81,9 @@ def _segments(lines: list[str]) -> tuple[TranscriptSegment, ...]:
     )
 
 
-def _scope(note_ids: list[str]) -> NoteScope:
+def _scope(note_ids: list[str]) -> NoteScopeVo:
     """검색 범위입니다. 목록 밖 노트는 결과에 못 나옵니다."""
-    return NoteScope(workspace_id="0WSEVAL000001", note_ids=tuple(note_ids))
+    return NoteScopeVo(workspace_id="0WSEVAL000001", note_ids=tuple(note_ids))
 
 
 def _notes(ranked: list[RetrievedHitDto]) -> list[str]:

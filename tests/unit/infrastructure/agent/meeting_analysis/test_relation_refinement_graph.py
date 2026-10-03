@@ -19,9 +19,9 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.relations import RelationEventRepository, RelationLedgerError
 from heymoa.application.services.meeting_references import resolve_label
 from heymoa.domain.value_objects.relation_lifecycle import (
-    RelationEdge,
-    RelationEvent,
-    RelationState,
+    RelationEdgeVo,
+    RelationEventVo,
+    RelationStateVo,
     RelationStatus,
 )
 from heymoa.infrastructure.agent.analysis.relation_refinement_graph import LangGraphRelationRefiner
@@ -44,18 +44,18 @@ class Silent:
 
 
 class BrokenLedger(FakeRelationLedger):
-    async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
+    async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEventVo, ...]:
         raise RelationLedgerError
 
 
 class StatesLedger(FakeRelationLedger):
     """접은 현재 상태를 그대로 돌려줍니다. 이력 접기는 원장 테스트의 몫입니다."""
 
-    def __init__(self, states: dict[RelationEdge, RelationState]) -> None:
+    def __init__(self, states: dict[RelationEdgeVo, RelationStateVo]) -> None:
         super().__init__()
         self._states = states
 
-    async def find_states_by_note_id(self, note_id: Tsid) -> dict[RelationEdge, RelationState]:
+    async def find_states_by_note_id(self, note_id: Tsid) -> dict[RelationEdgeVo, RelationStateVo]:
         return self._states
 
 
@@ -93,8 +93,10 @@ async def test_덩어리_다듬기가_시간을_넘기면_그_덩어리만_초�
     meeting: MeetingInput,
 ) -> None:
     """T1→D1 덩어리 다듬기만 끝나지 않고, 혼자인 명제 잇기와 대표끼리 잇기는 답합니다."""
-    edge = RelationEdge(str(ref(meeting, "T1").id), str(ref(meeting, "D1").id), "IMPLEMENTS")
-    ledger = StatesLedger({edge: RelationState(edge, RelationStatus.PROPOSED, False, False, 1, 1)})
+    edge = RelationEdgeVo(str(ref(meeting, "T1").id), str(ref(meeting, "D1").id), "IMPLEMENTS")
+    ledger = StatesLedger(
+        {edge: RelationStateVo(edge, RelationStatus.PROPOSED, False, False, 1, 1)}
+    )
     refined = await refine(meeting, ledger, Silent(stall=LinkPurpose.REFINE), seconds=0.05)
     assert (
         [(r.source, r.target) for r in refined.relations],

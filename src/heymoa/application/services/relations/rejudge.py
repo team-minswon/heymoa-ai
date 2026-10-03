@@ -18,9 +18,9 @@ from heymoa.application.services.relations.lifecycle import (
 )
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import (
-    RelationEdge,
-    RelationEvent,
-    RelationState,
+    RelationEdgeVo,
+    RelationEventVo,
+    RelationStateVo,
     fold_relation_events,
 )
 
@@ -43,7 +43,7 @@ class RejudgeRequest:
 
 @dataclass(frozen=True, slots=True)
 class RejudgeOutcome:
-    events: tuple[RelationEvent, ...]
+    events: tuple[RelationEventVo, ...]
     judged: int
 
 
@@ -64,7 +64,7 @@ class RelationRejudgeService:
         return await self._rejudge(request, lambda state: True)
 
     async def _rejudge(
-        self, request: RejudgeRequest, selects: Callable[[RelationState], bool]
+        self, request: RejudgeRequest, selects: Callable[[RelationStateVo], bool]
     ) -> RejudgeOutcome:
         history = await self._ledger.find_all_by_note_id(request.note_id)
         states = fold_relation_events(history)
@@ -76,7 +76,7 @@ class RelationRejudgeService:
             for edge, state in states.items()
             if not state.status.is_closed() and selects(state) and _is_present(edge, request)
         ]
-        added: list[RelationEvent] = []
+        added: list[RelationEventVo] = []
         for edge in targets:
             keep = await self._keeps(request, edge)
             if states[edge].human_decided and keep:
@@ -86,7 +86,7 @@ class RelationRejudgeService:
             await self._ledger.save_all(request.note_id, len(history), added)
         return RejudgeOutcome(tuple(added), len(targets))
 
-    async def _keeps(self, request: RejudgeRequest, edge: RelationEdge) -> bool:
+    async def _keeps(self, request: RejudgeRequest, edge: RelationEdgeVo) -> bool:
         question = RelationQuestion(edge.kind, self._policy.rule(edge.kind), (edge.target,))
         query = RelationQuery(
             request.note_id,
@@ -101,6 +101,6 @@ class RelationRejudgeService:
         return 1 in answers.get(edge.kind, ())
 
 
-def _is_present(edge: RelationEdge, request: RejudgeRequest) -> bool:
+def _is_present(edge: RelationEdgeVo, request: RejudgeRequest) -> bool:
     """두 끝점이 지금 있는 명제일 때만 묻습니다. 사라진 끝점은 끝점 반응이 무효로 만듭니다."""
     return edge.source in request.kinds and edge.target in request.kinds

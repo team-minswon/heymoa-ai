@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
-from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
+from heymoa.domain.entities.transcript import Transcript, TranscriptSegmentVo
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.search import (
@@ -72,10 +72,10 @@ def _transcript(count: int, prefix: str = "발화") -> Transcript:
     return Transcript(segments=_segments(count, prefix))
 
 
-def _segments(count: int, prefix: str = "발화") -> tuple[TranscriptSegment, ...]:
+def _segments(count: int, prefix: str = "발화") -> tuple[TranscriptSegmentVo, ...]:
     # 한 세그먼트가 약 120토큰이라 다섯이면 500을 넘어 청크가 갈립니다.
     return tuple(
-        TranscriptSegment(
+        TranscriptSegmentVo(
             segment_id=parse_tsid(f"01JSEG{i:07d}"),
             text=f"{prefix}{i}번입니다 " + "가나다라마바사아자차" * 10,
             start_ms=i * 1000,

@@ -31,8 +31,8 @@ from heymoa.application.interfaces.transcript_search import (
 )
 from heymoa.application.policies.retrieval import RetrievalChannel, TranscriptSearchPolicy
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
-from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
-from heymoa.domain.value_objects.search import NoteScope, SearchHit
+from heymoa.domain.entities.transcript import Transcript, TranscriptSegmentVo
+from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.observability.database import OtelTransactionMetrics
 from heymoa.infrastructure.persistence.database.engine import create_engine
@@ -164,7 +164,9 @@ class _CaseSearch(TranscriptReader):
         self._stored = stored
         self._original = {key: note_id for note_id, key in stored.items()}
 
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHitDto]:
+    async def find_similar(
+        self, scope: NoteScopeVo, query: str, limit: int
+    ) -> list[RetrievedHitDto]:
         # 케이스에 없는 회의록은 색인에도 없습니다. 빼고 물어야 남의 케이스 행에 안 닿습니다.
         keys = tuple(self._stored[note] for note in scope.note_ids if note in self._stored)
         if not keys:
@@ -181,15 +183,15 @@ class _CaseSearch(TranscriptReader):
         return frozenset(self._original[key] for key in indexed)
 
 
-def _notes(case: ChatCase, shape: IndexShape) -> dict[str, tuple[SearchHit, ...]]:
+def _notes(case: ChatCase, shape: IndexShape) -> dict[str, tuple[SearchHitVo, ...]]:
     """케이스의 말을 회의록마다 모읍니다. 같은 회의록의 같은 줄은 한 번만 둡니다."""
-    grouped: dict[str, dict[SearchHit, None]] = {}
+    grouped: dict[str, dict[SearchHitVo, None]] = {}
     for hit in case_passages(case, shape.line_interval_ms):
         grouped.setdefault(hit.note_id, {})[hit] = None
     return {note_id: tuple(hits) for note_id, hits in grouped.items()}
 
 
-def _stored_id(note_id: str, hits: tuple[SearchHit, ...], shape: IndexShape) -> str:
+def _stored_id(note_id: str, hits: tuple[SearchHitVo, ...], shape: IndexShape) -> str:
     """회의록 id 칸(13자)에 맞는 TSID 문자열입니다. 64비트 해시라 데이터셋 안에서 겹칠 일은 없습니다."""
     payload = json.dumps(
         [
@@ -204,11 +206,11 @@ def _stored_id(note_id: str, hits: tuple[SearchHit, ...], shape: IndexShape) -> 
     return str(TSID(number))
 
 
-def _transcript(hits: tuple[SearchHit, ...], shape: IndexShape) -> Transcript:
+def _transcript(hits: tuple[SearchHitVo, ...], shape: IndexShape) -> Transcript:
     """말 하나를 발화 하나로 둡니다. 발화 길이는 줄 간격입니다."""
     return Transcript(
         tuple(
-            TranscriptSegment(
+            TranscriptSegmentVo(
                 TSID(at + 1), hit.text, hit.start_ms, hit.start_ms + shape.line_interval_ms
             )
             for at, hit in enumerate(hits)

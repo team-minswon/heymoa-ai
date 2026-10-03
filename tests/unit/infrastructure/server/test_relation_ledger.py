@@ -11,16 +11,16 @@ from heymoa.application.interfaces.relations import (
 )
 from heymoa.domain.value_objects.relation_lifecycle import (
     Actor,
-    RelationEdge,
-    RelationEvent,
+    RelationEdgeVo,
     RelationEventType,
+    RelationEventVo,
 )
 from heymoa.infrastructure.server.relation_ledger import HttpRelationLedger
 
 _NOTE = parse_tsid("0K9GVJT2C4Q2A")
 _SOURCE = "0K9GVJT2C4Q2B"
 _TARGET = "0K9GVJT2C4Q2C"
-_EDGE = RelationEdge(_SOURCE, _TARGET, "SUPPORTS")
+_EDGE = RelationEdgeVo(_SOURCE, _TARGET, "SUPPORTS")
 _WIRE: dict[str, Any] = {
     "type": "ASSERTED",
     "actor": "AI",
@@ -50,7 +50,7 @@ def _history(*events: dict[str, Any]) -> httpx.Response:
 async def test_이력을_사건으로_읽습니다() -> None:
     ledger = _ledger(lambda request: _history(_WIRE))
     assert await ledger.find_all_by_note_id(_NOTE) == (
-        RelationEvent(RelationEventType.ASSERTED, _EDGE, Actor.AI, 1, 2, "utterance-1"),
+        RelationEventVo(RelationEventType.ASSERTED, _EDGE, Actor.AI, 1, 2, "utterance-1"),
     )
 
 
@@ -63,7 +63,7 @@ async def test_옮겨_온_관계의_원래_끝점을_읽습니다() -> None:
     }
     ledger = _ledger(lambda request: _history(moved))
     events = await ledger.find_all_by_note_id(_NOTE)
-    assert events[0].origin == RelationEdge(_SOURCE, "0K9GVJT2C4Q2D", "SUPPORTS")
+    assert events[0].origin == RelationEdgeVo(_SOURCE, "0K9GVJT2C4Q2D", "SUPPORTS")
 
 
 async def test_사건을_읽은_이력_길이와_함께_보냅니다() -> None:
@@ -74,7 +74,9 @@ async def test_사건을_읽은_이력_길이와_함께_보냅니다() -> None:
         return _history(_WIRE)
 
     await _ledger(handler).save_all(
-        _NOTE, 3, [RelationEvent(RelationEventType.ASSERTED, _EDGE, Actor.AI, 1, 2, "utterance-1")]
+        _NOTE,
+        3,
+        [RelationEventVo(RelationEventType.ASSERTED, _EDGE, Actor.AI, 1, 2, "utterance-1")],
     )
     assert (sent[0]["expectedRelationEventCount"], sent[0]["events"][0]["kind"]) == (3, "SUPPORTS")
 
@@ -119,7 +121,7 @@ class _Server:
         return self._post
 
 
-_ASSERTED = RelationEvent(RelationEventType.ASSERTED, _EDGE, Actor.AI, 1, 2, "utterance-1")
+_ASSERTED = RelationEventVo(RelationEventType.ASSERTED, _EDGE, Actor.AI, 1, 2, "utterance-1")
 
 
 async def test_한_번_읽은_이력은_다시_받지_않습니다() -> None:

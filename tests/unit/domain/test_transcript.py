@@ -7,14 +7,14 @@
 import pytest
 
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
+from heymoa.domain.entities.transcript import Transcript, TranscriptSegmentVo
 from heymoa.domain.value_objects.discard_reason import DiscardReason
 from heymoa.domain.value_objects.speaker_state import SpeakerState
-from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
+from heymoa.domain.value_objects.transcript_unit import TranscriptUnitVo
 
 
-def _segment(text: str = "있음", start_ms: int = 0, end_ms: int = 1000) -> TranscriptSegment:
-    return TranscriptSegment(
+def _segment(text: str = "있음", start_ms: int = 0, end_ms: int = 1000) -> TranscriptSegmentVo:
+    return TranscriptSegmentVo(
         segment_id=parse_tsid("01JSEG0000001"), text=text, start_ms=start_ms, end_ms=end_ms
     )
 
@@ -76,7 +76,7 @@ MAX = 30
 """글자 수로 셉니다. 실제 토큰 계산은 `TiktokenMeasure`가 갖고 그쪽에서 따로 봅니다."""
 
 
-def _chunks(*texts: str, max_size: int = MAX) -> tuple[TranscriptUnit, ...]:
+def _chunks(*texts: str, max_size: int = MAX) -> tuple[TranscriptUnitVo, ...]:
     segments = tuple(_segment(text, i * 1000, i * 1000 + 900) for i, text in enumerate(texts))
     return Transcript(segments=segments).chunks(max_size=max_size, measure=len)
 

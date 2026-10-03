@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 
 from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
 from heymoa.application.policies.retrieval import RetrievalChannel
-from heymoa.domain.value_objects.search import NoteScope, SearchHit
+from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo
 from heymoa.infrastructure.error_mapping import error_mapped
 from heymoa.infrastructure.injection import Inject, component
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
@@ -36,7 +36,9 @@ class TranscriptVectorDao(BaseDao, TranscriptReader):
         self._embeddings = embeddings
 
     @error_mapped(UNAVAILABLE)
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHitDto]:
+    async def find_similar(
+        self, scope: NoteScopeVo, query: str, limit: int
+    ) -> list[RetrievedHitDto]:
         """임베딩과 색인의 일시 실패를 `SearchUnavailableError` 로 좁힙니다. 도구 하나의 실패로 끝납니다."""
         if not scope:
             return []
@@ -62,7 +64,7 @@ class TranscriptVectorDao(BaseDao, TranscriptReader):
             .limit(limit)
         )
         return [
-            RetrievedHitDto(SearchHit(note_id=note_id, text=body, start_ms=start_ms), _CHANNELS)
+            RetrievedHitDto(SearchHitVo(note_id=note_id, text=body, start_ms=start_ms), _CHANNELS)
             for note_id, body, start_ms in current_session().execute(statement)
         ]
 

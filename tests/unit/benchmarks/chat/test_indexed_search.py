@@ -17,7 +17,7 @@ from benchmarks.chat.runtime.indexed_search import (
 from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
 from heymoa.application.policies.retrieval import RetrievalChannel, TranscriptSearchPolicy
 from heymoa.domain.entities.transcript import Transcript
-from heymoa.domain.value_objects.search import NoteScope, SearchHit
+from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo
 
 _NOTE = "0NOTE0000001"
 _SHAPE = IndexShape(
@@ -44,12 +44,14 @@ class _Echo(TranscriptReader):
     """받은 범위의 회의록마다 한 줄씩 돌려줍니다. 무엇으로 물었는지 남깁니다."""
 
     def __init__(self) -> None:
-        self.scopes: list[NoteScope] = []
+        self.scopes: list[NoteScopeVo] = []
 
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHitDto]:
+    async def find_similar(
+        self, scope: NoteScopeVo, query: str, limit: int
+    ) -> list[RetrievedHitDto]:
         self.scopes.append(scope)
         channels = frozenset({RetrievalChannel.VECTOR})
-        return [RetrievedHitDto(SearchHit(note, query, 0), channels) for note in scope.note_ids]
+        return [RetrievedHitDto(SearchHitVo(note, query, 0), channels) for note in scope.note_ids]
 
     async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:
         return frozenset(note_ids)
@@ -110,20 +112,20 @@ async def test_이미_색인된_회의록은_다시_넣지_않는다() -> None:
 async def test_범위의_회의록을_색인_id_로_바꿔_묻는다() -> None:
     inner = _Echo()
     search = await _index(_Indexer(), inner).search_for(_case())
-    await search.find_similar(NoteScope("0WS", (_NOTE,)), "환불", 3)
+    await search.find_similar(NoteScopeVo("0WS", (_NOTE,)), "환불", 3)
     assert inner.scopes[0].note_ids == (stored_note_ids(_case(), _SHAPE)[_NOTE],)
 
 
 async def test_검색_결과의_회의록은_케이스의_id_로_돌아온다() -> None:
     search = await _index(_Indexer(), _Echo()).search_for(_case())
-    found = await search.find_similar(NoteScope("0WS", (_NOTE,)), "환불", 3)
+    found = await search.find_similar(NoteScopeVo("0WS", (_NOTE,)), "환불", 3)
     assert [each.hit.note_id for each in found] == [_NOTE]
 
 
 async def test_케이스에_없는_회의록은_색인_어디에도_안_닿는다() -> None:
     inner = _Echo()
     search = await _index(_Indexer(), inner).search_for(_case())
-    assert await search.find_similar(NoteScope("0WS", ("0NOTE0000009",)), "환불", 3) == []
+    assert await search.find_similar(NoteScopeVo("0WS", ("0NOTE0000009",)), "환불", 3) == []
 
 
 def test_검색_방식_이름에_운영_레인이_실린다() -> None:

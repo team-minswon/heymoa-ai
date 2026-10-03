@@ -13,7 +13,7 @@ from httpx import ASGITransport, AsyncClient
 from heymoa.application.dto.turn_events import TextDelta, TurnFinished
 from heymoa.application.services.turn_runs import TurnRunService
 from heymoa.domain.exceptions import ApprovalNotFoundError
-from heymoa.domain.value_objects.approval import ApprovalDecision, ApprovalResolution
+from heymoa.domain.value_objects.approval import ApprovalDecision, ApprovalResolutionVo
 from heymoa.presentation.schemas.events import entry_of
 from tests.doubles.app import app_with
 from tests.doubles.ports import Stream
@@ -30,7 +30,7 @@ class _Chat:
 
     def __init__(self, pending: str | None = APPROVAL_ID) -> None:
         self.turns: list[Any] = []
-        self.resolutions: list[ApprovalResolution] = []
+        self.resolutions: list[ApprovalResolutionVo] = []
         self._pending = pending
 
     def __call__(self, turn: Any, credentials: Any, resume: Any = None) -> Any:
@@ -115,7 +115,7 @@ async def test_승인_응답이_202다(chat: _Chat, turns: TurnRunService) -> No
 async def test_승인_결정이_서비스로_그대로_간다(chat: _Chat, turns: TurnRunService) -> None:
     await _post(app_with(chat=chat, turns=turns), APPROVALS, _decision("REJECTED"))
 
-    assert chat.resolutions == [ApprovalResolution(APPROVAL_ID, ApprovalDecision.REJECTED)]
+    assert chat.resolutions == [ApprovalResolutionVo(APPROVAL_ID, ApprovalDecision.REJECTED)]
 
 
 async def test_재개도_범위를_실어_나른다(chat: _Chat, turns: TurnRunService) -> None:

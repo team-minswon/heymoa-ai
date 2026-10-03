@@ -7,9 +7,9 @@ from heymoa.application.dto.live.snapshot import LiveSnapshot
 from heymoa.application.dto.relations import RelationCounts, RelationQuery
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.relation_lifecycle import (
-    RelationEdge,
-    RelationEvent,
-    RelationState,
+    RelationEdgeVo,
+    RelationEventVo,
+    RelationStateVo,
     fold_relation_events,
 )
 
@@ -34,11 +34,11 @@ class RelationEventRepository(ABC):
     """
 
     @abstractmethod
-    async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEvent, ...]: ...
+    async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEventVo, ...]: ...
 
     @abstractmethod
     async def save_all(
-        self, note_id: Tsid, expected_length: int, events: Sequence[RelationEvent]
+        self, note_id: Tsid, expected_length: int, events: Sequence[RelationEventVo]
     ) -> None:
         """사건 묶음을 전부 덧붙이거나 하나도 덧붙이지 않습니다.
 
@@ -50,7 +50,7 @@ class RelationEventRepository(ABC):
             RelationLedgerConflictError: 저장된 이력 길이가 `expected_length`와 다를 때입니다.
         """
 
-    async def find_states_by_note_id(self, note_id: Tsid) -> dict[RelationEdge, RelationState]:
+    async def find_states_by_note_id(self, note_id: Tsid) -> dict[RelationEdgeVo, RelationStateVo]:
         """회의의 관계마다 이력을 접은 현재 상태입니다. 회의 뒤 분석이 읽는 자리입니다.
 
         Raises:

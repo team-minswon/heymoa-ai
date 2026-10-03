@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.exceptions import SearchUnavailableError
-from heymoa.domain.value_objects.search import NoteScope, SearchHit
+from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo
 from heymoa.infrastructure.persistence.search.unavailable import surviving
 
 __all__ = ["FusedTranscriptReader"]
@@ -19,7 +19,9 @@ class FusedTranscriptReader(TranscriptReader):
         self._lanes = tuple(lanes)
         self._k = k
 
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHitDto]:
+    async def find_similar(
+        self, scope: NoteScopeVo, query: str, limit: int
+    ) -> list[RetrievedHitDto]:
         if not scope:
             return []
         # 각 레인이 예산만큼만 보면 합친 뒤 상위가 얇아집니다. 레인 수만큼 넓게 봅니다.
@@ -44,7 +46,7 @@ class FusedTranscriptReader(TranscriptReader):
         ranked = sorted(scores, key=lambda key: (-scores[key], key))
         return [
             RetrievedHitDto(
-                SearchHit(note_id=k[0], start_ms=k[1], text=k[2]), frozenset(channels[k])
+                SearchHitVo(note_id=k[0], start_ms=k[1], text=k[2]), frozenset(channels[k])
             )
             for k in ranked[:limit]
         ]
@@ -60,5 +62,5 @@ class FusedTranscriptReader(TranscriptReader):
         return frozenset().union(*found)
 
 
-def _key(hit: SearchHit) -> tuple[str, int, str]:
+def _key(hit: SearchHitVo) -> tuple[str, int, str]:
     return (hit.note_id, hit.start_ms, hit.text)

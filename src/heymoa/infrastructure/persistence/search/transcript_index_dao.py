@@ -4,7 +4,7 @@ from typing import Annotated
 from sqlalchemy import delete, exists, func, select
 
 from heymoa.application.interfaces.transcript_search import TranscriptIndexWriter
-from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
+from heymoa.domain.value_objects.transcript_unit import TranscriptUnitVo
 from heymoa.domain.value_objects.unit_kind import UnitKind
 from heymoa.infrastructure.injection import Inject, component
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
@@ -25,7 +25,7 @@ __all__ = ["TranscriptIndexDao"]
 
 
 def _unit(
-    note_id: str, chunk: TranscriptUnit, vector: list[float], model: str
+    note_id: str, chunk: TranscriptUnitVo, vector: list[float], model: str
 ) -> TranscriptUnitRecord:
     return TranscriptUnitRecord(
         note_id=note_id,
@@ -103,7 +103,7 @@ class TranscriptIndexDao(BaseDao, TranscriptIndexWriter):
         incomplete, segment_ids = current_session().execute(select(unembedded, covered)).one()
         return not incomplete and frozenset(segment_ids or ()) == wanted
 
-    async def replace_all(self, note_id: str, chunks: Sequence[TranscriptUnit]) -> None:
+    async def replace_all(self, note_id: str, chunks: Sequence[TranscriptUnitVo]) -> None:
         vectors = (
             await self._embeddings.aembed_documents([chunk.text for chunk in chunks])
             if chunks
@@ -113,7 +113,7 @@ class TranscriptIndexDao(BaseDao, TranscriptIndexWriter):
 
     @transactional()
     def _replace(
-        self, note_id: str, chunks: Sequence[TranscriptUnit], vectors: Sequence[list[float]]
+        self, note_id: str, chunks: Sequence[TranscriptUnitVo], vectors: Sequence[list[float]]
     ) -> None:
         session = current_session()
         # 재적재 둘이 겹치면 두 벌이 들어갑니다. 회의 잠금으로 한 줄을 세웁니다.

@@ -9,7 +9,7 @@ from heymoa.application.dto.notes import MeetingStatus, NoteSnapshot, SpokenLine
 from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.exceptions import SearchUnavailableError
-from heymoa.domain.value_objects.search import NoteScope, SearchHit
+from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.result import ToolResult
 from heymoa.infrastructure.tools.transcripts import build_transcript_hop
@@ -30,13 +30,15 @@ class _Search(TranscriptReader):
     def __init__(self, minutes: Sequence[int] = (), *, breaks: bool = False) -> None:
         self._minutes = minutes
         self._breaks = breaks
-        self.scopes: list[NoteScope] = []
+        self.scopes: list[NoteScopeVo] = []
 
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHitDto]:
+    async def find_similar(
+        self, scope: NoteScopeVo, query: str, limit: int
+    ) -> list[RetrievedHitDto]:
         self.scopes.append(scope)
         if self._breaks:
             raise SearchUnavailableError("검색이 내려갔습니다")
-        hits = [SearchHit(NOTE_ID, f"말{at}", at * 60_000) for at in self._minutes]
+        hits = [SearchHitVo(NOTE_ID, f"말{at}", at * 60_000) for at in self._minutes]
         return [RetrievedHitDto(each, frozenset({RetrievalChannel.VECTOR})) for each in hits][
             :limit
         ]

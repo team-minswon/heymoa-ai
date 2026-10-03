@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
-__all__ = ["ApprovalDecision", "ApprovalRequest", "ApprovalResolution"]
+__all__ = ["ApprovalDecision", "ApprovalRequestVo", "ApprovalResolutionVo"]
 
 
 class ApprovalDecision(StrEnum):
@@ -10,7 +10,7 @@ class ApprovalDecision(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
-class ApprovalRequest:
+class ApprovalRequestVo:
     approval_id: str
     tool_call_id: str
     tool: str
@@ -22,7 +22,7 @@ class ApprovalRequest:
 
 
 @dataclass(frozen=True, slots=True)
-class ApprovalResolution:
+class ApprovalResolutionVo:
     """사람이 답한 것. **어느 승인에 답했는지가 결정과 같이 옵니다.**
 
     결정만 들고 다니면 재개가 「지금 멈춰 있는 그것」에 답한 것이라고 가정하게 됩니다.

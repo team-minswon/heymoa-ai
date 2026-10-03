@@ -9,7 +9,7 @@ from enum import StrEnum
 
 from heymoa.domain.value_objects.proposal import ProposalKind
 
-__all__ = ["PairPolicy", "PairResolution"]
+__all__ = ["PairPolicyVo", "PairResolution"]
 
 
 class PairResolution(StrEnum):
@@ -20,7 +20,7 @@ class PairResolution(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
-class PairPolicy:
+class PairPolicyVo:
     kinds: frozenset[str]
     target_kinds: frozenset[ProposalKind]
     """비어 있으면 모든 도착 종류에 적용합니다."""

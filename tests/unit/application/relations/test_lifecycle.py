@@ -14,9 +14,9 @@ from heymoa.application.services.relations.lifecycle import (
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import (
     EndpointChange,
-    RelationEdge,
-    RelationEvent,
+    RelationEdgeVo,
     RelationEventType,
+    RelationEventVo,
     RelationStatus,
     fold_relation_events,
 )
@@ -29,8 +29,8 @@ _KINDS = {
     "issue": ProposalKind.ISSUE,
     "survivor": ProposalKind.DECISION,
 }
-_IMPLEMENTS = RelationEdge("action", "decision", "IMPLEMENTS")
-_SUPPORTS = RelationEdge("insight", "decision", "SUPPORTS")
+_IMPLEMENTS = RelationEdgeVo("action", "decision", "IMPLEMENTS")
+_SUPPORTS = RelationEdgeVo("insight", "decision", "SUPPORTS")
 
 
 def _policy(**changes: object) -> RelationPolicy:
@@ -38,7 +38,7 @@ def _policy(**changes: object) -> RelationPolicy:
 
 
 def _context(
-    events: Sequence[RelationEvent], kinds: dict[str, ProposalKind] | None = None
+    events: Sequence[RelationEventVo], kinds: dict[str, ProposalKind] | None = None
 ) -> RelationContext:
     kinds = kinds or _KINDS
     return RelationContext(
@@ -46,18 +46,18 @@ def _context(
     )
 
 
-def _seeded(*edges: RelationEdge) -> list[RelationEvent]:
-    events: list[RelationEvent] = []
+def _seeded(*edges: RelationEdgeVo) -> list[RelationEventVo]:
+    events: list[RelationEventVo] = []
     for edge in edges:
         events += propose_relation(_context(events), edge, "seed", _policy())
     return events
 
 
 def _after(
-    events: list[RelationEvent],
+    events: list[RelationEventVo],
     change: ObservedChange,
     kinds: dict[str, ProposalKind] | None = None,
-) -> dict[RelationEdge, object]:
+) -> dict[RelationEdgeVo, object]:
     added = react_to_change(_context(events, kinds), change, _policy())
     return dict(fold_relation_events([*events, *added]))
 
@@ -114,7 +114,7 @@ def test_병합은_남는_명제로_관계를_옮깁니다() -> None:
     added = react_to_change(_context(events), change, _policy())
     assert (
         fold_relation_events([*events, *added])[
-            RelationEdge("action", "survivor", "IMPLEMENTS")
+            RelationEdgeVo("action", "survivor", "IMPLEMENTS")
         ].status
         is RelationStatus.PROPOSED
     )
@@ -129,12 +129,12 @@ def test_병합으로_끝점_표를_벗어나면_옮기지_않습니다() -> Non
 
 
 def test_기각된_병합_관계는_다시_병합해도_제안하지_않습니다() -> None:
-    moved = RelationEdge("action", "survivor", "IMPLEMENTS")
+    moved = RelationEdgeVo("action", "survivor", "IMPLEMENTS")
     events = _seeded(_IMPLEMENTS)
     change = ObservedChange("decision", EndpointChange.MERGE, into="survivor")
     events += react_to_change(_context(events), change, _policy())
     events.append(decide_relation(_context(events), moved, approve=False))
-    other = RelationEdge("action", "dup", "IMPLEMENTS")
+    other = RelationEdgeVo("action", "dup", "IMPLEMENTS")
     kinds = {**_KINDS, "dup": ProposalKind.DECISION}
     events += propose_relation(_context(events, kinds), other, "seed", _policy())
     again = ObservedChange("dup", EndpointChange.MERGE, into="survivor")
@@ -170,7 +170,7 @@ def test_기각한_근거로는_다시_제안하지_않습니다() -> None:
 def test_대체_신호가_꺼져_있으면_반박이_다른_관계를_건드리지_않습니다() -> None:
     events = _seeded(_IMPLEMENTS)
     added = propose_relation(
-        _context(events), RelationEdge("insight", "decision", "CHALLENGES"), "new", _policy()
+        _context(events), RelationEdgeVo("insight", "decision", "CHALLENGES"), "new", _policy()
     )
     assert [event.type for event in added] == [RelationEventType.ASSERTED]
 
@@ -179,6 +179,6 @@ def test_대체_신호를_켜면_결정의_다른_관계를_재확인합니다()
     events = _seeded(_IMPLEMENTS)
     policy = _policy(supersession_kinds=frozenset({"CHALLENGES"}))
     added = propose_relation(
-        _context(events), RelationEdge("insight", "decision", "CHALLENGES"), "new", policy
+        _context(events), RelationEdgeVo("insight", "decision", "CHALLENGES"), "new", policy
     )
     assert added[-1].edge == _IMPLEMENTS

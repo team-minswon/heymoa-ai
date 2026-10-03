@@ -7,7 +7,7 @@ from heymoa.application.dto.notes import NoteBrief, SpokenLine
 from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.interfaces.transcript_search import RetrievedHitDto
 from heymoa.application.services.chat_references import ChatReferences
-from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
+from heymoa.domain.entities.transcript import Transcript, TranscriptSegmentVo
 
 __all__ = [
     "LINES_FOUND",
@@ -137,5 +137,5 @@ def markdown(transcript: Transcript) -> Rendered:
     )
 
 
-def _line(segment: TranscriptSegment) -> str:
+def _line(segment: TranscriptSegmentVo) -> str:
     return f"{segment.speaker}: {segment.text}" if segment.speaker else segment.text

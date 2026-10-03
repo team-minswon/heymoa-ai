@@ -28,7 +28,7 @@ from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.passages import fuse_hits, open_windows, pick_lines
 from heymoa.application.services.scoped_search import search_scope_first
 from heymoa.domain.exceptions import ContextUnavailableError, DomainError
-from heymoa.domain.value_objects.search import NoteScope
+from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.observability.retrieval import record_channels
 from heymoa.infrastructure.rendering import transcripts
 from heymoa.infrastructure.runtime import AgentContext
@@ -136,7 +136,9 @@ async def _search(
     턴이 됩니다. 넓힌 것은 결과의 회의가 `read_notes` 에 서는 것으로 사용자에게 알립니다.
     """
     if chosen:
-        return await search.find_similar(NoteScope(context.turn.workspace_id, chosen), query, want)
+        return await search.find_similar(
+            NoteScopeVo(context.turn.workspace_id, chosen), query, want
+        )
     return await search_scope_first(search, allowed, context.turn, query, want)
 
 
@@ -268,7 +270,7 @@ async def _near_lines(
     query = " ".join(looking_for.split())
     if not query:
         return [], ""
-    scope = NoteScope(context.turn.workspace_id, (snapshot.note_id,))
+    scope = NoteScopeVo(context.turn.workspace_id, (snapshot.note_id,))
     try:
         hits = await context.read(search.find_similar(scope, query, budget.hits + len(window)))
     except DomainError as error:

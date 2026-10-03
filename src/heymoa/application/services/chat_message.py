@@ -8,7 +8,7 @@ from heymoa.application.interfaces.agent import AgentRunner
 from heymoa.application.interfaces.locking import TurnLock
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.exceptions import ApprovalNotFoundError
-from heymoa.domain.value_objects.approval import ApprovalResolution
+from heymoa.domain.value_objects.approval import ApprovalResolutionVo
 
 __all__ = ["ChatMessageService"]
 
@@ -31,7 +31,7 @@ class ChatMessageService:
         self,
         turn: ChatTurn,
         credentials: ToolCredentials,
-        resolution: ApprovalResolution,
+        resolution: ApprovalResolutionVo,
     ) -> AsyncGenerator[TurnEvent, None]:
         """멈춰 선 자리가 그 승인일 때만 이어 갑니다. 아니면 `ApprovalNotFoundError`입니다.
 
@@ -47,7 +47,7 @@ class ChatMessageService:
         self,
         turn: ChatTurn,
         credentials: ToolCredentials,
-        resume: ApprovalResolution | None = None,
+        resume: ApprovalResolutionVo | None = None,
     ) -> AsyncGenerator[TurnEvent, None]:
         async with self._lock.hold(turn.chat_id, turn.turn_id):
             # 락 밖 대조를 둘 다 통과한 재개가 있습니다. 늦은 쪽은 앞 재개가 세운 다음
@@ -65,7 +65,7 @@ class ChatMessageService:
                     async for event in events:
                         yield event
 
-    async def _still_pending(self, turn: ChatTurn, resume: ApprovalResolution) -> bool:
+    async def _still_pending(self, turn: ChatTurn, resume: ApprovalResolutionVo) -> bool:
         pending = await self._runner.pending_approval(turn)
         if pending == resume.approval_id:
             return True

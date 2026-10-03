@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import EndpointChange, Reaction, RelationStatus
-from heymoa.domain.value_objects.relation_pairs import PairPolicy, PairResolution
+from heymoa.domain.value_objects.relation_pairs import PairPolicyVo, PairResolution
 
 __all__ = ["PairPolicyRule", "RelationPolicy", "RelationRule"]
 
@@ -57,8 +57,8 @@ class PairPolicyRule(BaseModel):
     resolution: PairResolution
     keep: str | None = None
 
-    def to_domain(self) -> PairPolicy:
-        return PairPolicy(self.kinds, self.target_kinds, self.resolution, self.keep)
+    def to_domain(self) -> PairPolicyVo:
+        return PairPolicyVo(self.kinds, self.target_kinds, self.resolution, self.keep)
 
 
 class RelationPolicy(BaseModel):
@@ -139,10 +139,10 @@ class RelationPolicy(BaseModel):
     def accepts(self, relation: str, source: ProposalKind, target: ProposalKind) -> bool:
         return relation in self.relations and self.relations[relation].accepts(source, target)
 
-    def pair_policy_for(self, kinds: frozenset[str], target: ProposalKind) -> PairPolicy:
+    def pair_policy_for(self, kinds: frozenset[str], target: ProposalKind) -> PairPolicyVo:
         """한 대상에 함께 나온 관계 집합에 맞는 정책입니다. 표에 없으면 기본 정책입니다."""
         for rule in self.pair_policies:
             policy = rule.to_domain()
             if policy.applies(kinds, target):
                 return policy
-        return PairPolicy(kinds, frozenset(), self.default_pair_resolution)
+        return PairPolicyVo(kinds, frozenset(), self.default_pair_resolution)
