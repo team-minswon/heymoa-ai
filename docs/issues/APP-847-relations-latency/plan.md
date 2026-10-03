@@ -32,22 +32,13 @@
 
 | 파일 | 지금 무엇인가 | 무엇으로 바뀌나 |
 |---|---|---|
-| `src/heymoa/infrastructure/persistence/search/project_knowledge_index.py` | `_MEASURE`가 쌍마다 벡터를 변환하고 35만 행을 돌려준다 | `_MEASURE`는 질의 벡터를 한 번만 변환한다. 회의 전용 `_MEASURE_ELIGIBLE`(문턱 `WHERE`)과 저장 임베딩 조회 `_STORED_EMBEDDINGS`(`candidate_index`의 id·revision·문장 일치)를 더한다 |
-| `src/heymoa/application/interfaces/project_knowledge_index.py` | `measure_axes(project_id, queries: tuple[str, ...])` 하나 | `measure_axes`는 그대로 둔다(채팅). 회의 전용 `measure_proposals(project_id, proposals: tuple[MeetingProposal, ...], floor: AxisFloor)`를 더하고, 문턱 두 값의 값 객체 `AxisFloor`를 `KnowledgeAxes` 옆에 둔다 |
-| `src/heymoa/infrastructure/observability/project_knowledge_index.py` | `MeasuredProjectKnowledgeIndex`가 `measure_axes`를 감싼다 | `measure_proposals`도 같은 방식으로 감싼다 |
-| `src/heymoa/application/services/project_candidates.py` | `measure_axes` 뒤 `_eligible_of`로 거른다 | `measure_proposals`에 정책의 문턱을 넘기고 `_eligible_of`를 지운다. 순위(`_candidates_of`)는 그대로 |
-| `src/heymoa/application/dto/meeting_analysis/relations_drafts.py` | (신규) | `RelationsDrafts`를 서비스 파일에서 옮겨 온다. port가 서비스를 import하지 않게 하려는 것이다 |
-| `src/heymoa/application/interfaces/meeting_analysis.py` | `RelationRefiner`·`ProjectRelationTargets` 등 | `RelationsDraftsGenerator`(`generate_drafts(job) -> RelationsDrafts`) port를 더한다 |
-| `src/heymoa/application/services/meeting_relations_generation.py` | `generate_relations_drafts`가 세 단계를 차례로 `await`한다 | 차례 실행 함수를 지운다. 갈래 둘(`generate_assignment_drafts`·`generate_project_drafts`, 선택 실패 격리 포함)을 공개해 그래프 노드가 부른다. 선별(`screen_relations_drafts`)은 그대로 |
-| `src/heymoa/infrastructure/agent/analysis/relations_drafts_graph.py` | (신규) | `LangGraphRelationsDrafts`. START에서 다듬기·담당·후보 모으기→프로젝트 관계로 갈라 조립 노드에서 합친다. 노드는 application 함수와 port만 부른다 |
-| `src/heymoa/application/services/meeting_generation.py` | `projects`·`refiner`·`assignment_window`를 받아 `generate_relations_drafts`를 부른다 | `relations: RelationsDraftsGenerator` 하나를 받아 부른다 |
-| `src/heymoa/infrastructure/container/analysis_lanes.py` | 위 셋을 `from_policy`에 꽂는다 | `LangGraphRelationsDrafts(generator, refiner, projects, assignment_window)`를 만들어 꽂는다 |
-| `src/heymoa/infrastructure/agent/analysis/relation_refinement_graph.py` | 노드 넷, 시간 기록 없음 | 노드 시간을 모아 끝에 관측 콜백으로 한 번 넘긴다 |
-| `src/heymoa/infrastructure/observability/meeting_analysis.py` | 영역·안건·다듬기 결과 로그 | 다듬기 그래프와 RELATIONS 그래프의 단계 시간 로그를 한 줄씩 더한다 |
-| `benchmarks/meeting/run.py`·`benchmarks/project/run.py` | `from_policy(projects=, refiner=)` | 제품과 같은 `LangGraphRelationsDrafts`를 꽂는다 |
-| `tests/…` | 위 표의 호출자 | 아래 단계에서 함께 바꾼다. 선택 실패 격리 테스트(`test_generation.py`)는 그래프 테스트로 옮긴다 |
+| `src/heymoa/infrastructure/persistence/search/project_knowledge_index.py` | `_MEASURE`가 쌍마다 벡터를 변환하고 35만 행을 돌려준다 | `_MEASURE` 하나가 질의 벡터를 CTE에서 한 번만 변환하고 `WHERE surface >= :surface OR (semantic >= :semantic AND semantic <> 'NaN')`로 거른다. `measure_axes`는 문턱 0(`_EVERY_PAIR`)으로, `measure_eligible`은 받은 문턱으로 같은 SQL을 부른다. 잰 쌍 수는 `_COUNT_ITEMS` × 질의 수 |
+| `src/heymoa/application/interfaces/project_knowledge_index.py` | `measure_axes(project_id, queries)` 하나 | `measure_axes`는 그대로(채팅). `measure_eligible(project_id, queries, floor) -> EligibleAxes`를 더하고, 값 객체 `AxisFloor`·`EligibleAxes`를 `KnowledgeAxes` 옆에 둔다 |
+| `src/heymoa/infrastructure/observability/project_knowledge_index.py` | `MeasuredProjectKnowledgeIndex`가 `measure_axes`를 감싼다 | `measure_eligible`도 같은 방식으로 감싼다(연산 라벨 `measure_eligible`) |
+| `src/heymoa/application/services/project_candidates.py` | `measure_axes` 뒤 `_eligible_of`로 거른다 | 정책 문턱으로 만든 `AxisFloor`를 `measure_eligible`에 넘기고 `_eligible_of`를 지운다. 보고의 `measured`는 `EligibleAxes.pairs`. 순위(`_candidates_of`)는 그대로 |
+| `tests/…` | 위 호출자의 대역 | 대역에 `measure_eligible`을 더하고, 통합 테스트에 축 값 유지·문턱 동치·경계·`NaN`을 더한다 |
 
-배치를 이렇게 정한 이유: 병렬은 LangGraph로 짜고 그래프는 `infrastructure/agent/`의 port 뒤에 둔다(ADR 2026-10-01). 그래서 순서를 정하던 application 함수는 사라지고, 갈래 하나하나와 선별 규칙만 application에 남는다.
+임베딩 재사용·병렬 그래프·단계 로그가 건드렸을 파일은 위 「범위를 줄인 것」에 따라 이 PR에서 바꾸지 않는다.
 
 ## 테스트
 

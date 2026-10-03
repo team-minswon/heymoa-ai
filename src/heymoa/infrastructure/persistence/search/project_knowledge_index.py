@@ -112,7 +112,7 @@ _MEASURE = text(
         WHERE item.project_id = :project_id
     )
     SELECT * FROM scored
-    WHERE surface >= :surface OR semantic >= :semantic
+    WHERE surface >= :surface OR (semantic >= :semantic AND semantic <> 'NaN')
     ORDER BY ordinal, item_id
     """
 )
@@ -120,7 +120,8 @@ _MEASURE = text(
 
 질의 벡터는 `queries` 에서 한 번만 바꿉니다. 맞대는 자리에서 바꾸면 쌍마다 벡터 문자열을 다시 파싱해
 운영 규모(명제 430 × 항목 815)에서 시간의 대부분이 거기 듭니다(APP-847 measure.md). 의미 축이 없으면
-`semantic >= …` 가 참이 아니어서 표면 축으로만 넘습니다.
+`semantic >= …` 가 참이 아니어서 표면 축으로만 넘습니다. 영벡터의 코사인은 `NaN` 인데 Postgres 는 `NaN` 을
+어느 수보다 크게 비교하므로, 문턱 미달로 따로 빼야 Python 의 비교와 같은 쪽으로 갈립니다.
 """
 
 _EVERY_PAIR = AxisFloor(surface=0.0, semantic=1.0)

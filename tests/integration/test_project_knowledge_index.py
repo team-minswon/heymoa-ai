@@ -400,3 +400,22 @@ async def test_표면_점수가_문턱과_정확히_같은_항목은_넘은_것�
         PROJECT, ("배포 일정",), AxisFloor(surface=exact, semantic=1.0)
     )
     assert [item.reference.id for item in eligible.per_query[0]] == [SECOND]
+
+
+async def test_영벡터라_의미_점수가_NaN인_항목은_의미_문턱을_넘은_것으로_보지_않습니다(
+    scored: PgProjectKnowledgeIndex, schema: str
+) -> None:
+    """Postgres 는 `NaN` 을 어느 수보다 크게 비교합니다. 그대로 두면 모든 항목이 의미 문턱을 넘습니다."""
+    sync = create_engine(schema)
+    with sync.begin() as conn:
+        conn.execute(
+            text(
+                "UPDATE project_knowledge_index SET embedding = CAST(:zero AS vector) "
+                "WHERE item_id = :item_id"
+            ),
+            {"zero": str([0.0] * 1536), "item_id": str(SECOND)},
+        )
+    sync.dispose()
+    floor = AxisFloor(surface=1.0, semantic=0.7)
+    eligible = await scored.measure_eligible(PROJECT, ("배포 일정",), floor)
+    assert [item.reference for item in eligible.per_query[0]] == [ApprovedReference(FIRST, 1)]
