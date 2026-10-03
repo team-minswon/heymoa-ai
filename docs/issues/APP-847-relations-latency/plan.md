@@ -57,61 +57,39 @@
 flowchart LR
     S1[1 측정<br/>기준선·시간 목표] --> S2[2 벡터 변환 한 번]
     S2 --> S3[3 회의 전용 측정·SQL 문턱]
-    S3 --> S4[4 저장 임베딩 재사용]
-    S1 --> S5[5 갈래 병렬 그래프]
-    S5 --> S6[6 단계 시간 로그]
-    S4 --> G[마지막 관문]
-    S6 --> G
+    S3 --> G[마지막 관문]
 ```
 
-2~4는 점수 쿼리 줄이고, 5~6은 RELATIONS 흐름 줄이다. 두 줄은 서로의 파일을 건드리지 않아 순서를 바꿔도 된다.
+임베딩 재사용·병렬 그래프·단계 로그는 위 「범위를 줄인 것」에 따라 이 plan의 단계가 아니다.
 
 ### 1. 지금 점수 쿼리의 측정
 
-- 바꾸는 것: 제품 코드는 바꾸지 않는다. 로컬 Postgres(pgvector·pg_trgm, 통합 테스트 DB)에 운영 규모(명제 430개 이상, 프로젝트 항목 815개 이상, 1536차원 벡터, 한글 문장)의 합성 데이터를 시드 고정으로 넣는 일회성 스크립트를 스크래치에서 돌린다. 지금 `_MEASURE`에 `EXPLAIN (ANALYZE, BUFFERS)`, `measure_axes` 전체 시간, `_eligible_of`·`_candidates_of` 시간을 잰다. 같은 시드로 명제별 후보 집합을 뽑아 둔다(3단계에서 맞댄다).
-- 남기는 것: `docs/issues/APP-847-relations-latency/docs/measure.md`에 측정 조건과 DB 계산 / 행 전송 / Python 처리 내역을 적는다. 이 결과로 **완료 기준의 시간 목표를 정해 이 plan의 `## 마지막 관문`과 이슈 본문에 적는다.** 스크립트는 커밋하지 않는다.
-- 검증: `measure.md`에 세 구간의 합이 전체 시간과 맞는지 본다.
+- 바꾸는 것: 제품 코드는 바꾸지 않는다. 로컬 Postgres(pgvector·pg_trgm)에 운영 규모(명제 430 · 항목 815, 1536차원 벡터, 한글 문장)의 합성 데이터를 시드 고정으로 넣는 스크래치 스크립트로, 지금 `_MEASURE`의 `EXPLAIN (ANALYZE, BUFFERS)`, `measure_axes` 전체 시간, Python 문턱·순위 시간을 잰다. 같은 시드로 명제별 후보 집합을 뽑아 둔다.
+- 남기는 것: `docs/measure.md`(측정 조건, DB / 전송 / Python 내역, 시간 목표의 근거). 스크립트는 커밋하지 않는다.
+- 검증: 세 구간의 합이 전체 시간과 맞는지 본다.
 - 되돌리기: 문서 커밋 하나다.
 
-### 2. `measure_axes`의 벡터 변환을 질의당 한 번으로
+### 2. 질의 벡터를 한 번만 변환
 
-- 바꾸는 것: `_MEASURE`에서 질의 쪽을 CTE 물리화(`WITH … AS MATERIALIZED`)로 한 번만 `vector`로 바꾼다(1단계 측정에서 DB 47.9초 → 4.9초). 채팅 도구와 회의 경로가 함께 빨라진다.
-- 검증: T1을 더하고 `TEST_POSTGRES_PORT=<로컬 포트> uv run pytest tests/integration/test_project_knowledge_index.py -m "integration and not eval"`. 1단계 스크립트로 시간을 다시 재 `measure.md`에 적는다.
+- 바꾸는 것: `_MEASURE`에서 질의 쪽을 CTE 물리화(`WITH … AS MATERIALIZED`)로 한 번만 `vector`로 바꾼다. 채팅 `measure_axes`와 회의 경로가 같은 SQL을 쓴다.
+- 검증: T1. `TEST_DATABASE_URL=<로컬 DB> uv run pytest tests/integration/test_project_knowledge_index.py -m "integration and not eval"`.
 - 되돌리기: 이 커밋만 revert하면 된다.
 
 ### 3. 회의 전용 측정과 SQL 문턱
 
-- 바꾸는 것: port에 `AxisFloor`와 `measure_proposals`를 더하고, `PgProjectKnowledgeIndex`에 `_MEASURE_ELIGIBLE`을 구현한다. 감싸개 `MeasuredProjectKnowledgeIndex`가 새 메서드를 감싼다. `ProjectCandidates._collect_at_version`이 `measure_proposals`를 부르고 `_eligible_of`를 지운다. 이 단계의 임베딩은 지금처럼 모두 새로 산다(재사용은 4단계).
-- 검증: `uv run pytest tests/unit/application/meeting_analysis/test_project_candidates.py -m "not eval and not integration and not e2e and not benchmark"` 와 T2를 더한 위 통합 테스트. 1단계 스크립트로 명제별 후보 집합이 1단계와 같은지 맞대고, 시간을 `measure.md`에 적는다.
-- 되돌리기: 이 커밋만 revert하면 된다. port에 메서드를 더한 것이라 채팅 경로는 그대로다.
-
-### 4. 저장된 명제 임베딩 재사용 (뺌 — 위 「범위를 줄인 것」)
-
-- 바꾸는 것: `PgProjectKnowledgeIndex.measure_proposals`가 `_STORED_EMBEDDINGS`로 `candidate_index`에서 id·revision·문장이 모두 같고 임베딩이 있는 행을 읽고, 없는 명제만 `aembed_documents`로 산다.
-- 검증: T3을 더한 위 통합 테스트.
-- 되돌리기: 이 커밋만 revert하면 된다.
-
-### 5. RELATIONS 갈래 병렬 그래프 (뺌)
-
-- 바꾸는 것: `RelationsDrafts`를 dto로 옮기고 `RelationsDraftsGenerator` port를 더한다. `meeting_relations_generation.py`의 갈래 둘을 공개하고 차례 실행 함수를 지운다. `relations_drafts_graph.py`의 `LangGraphRelationsDrafts`를 만들고, `MeetingGeneration`·`from_policy`가 port 하나를 받게 바꾼다. container, 벤치마크 둘, 테스트 다섯을 함께 고친다.
-- 검증: `uv run pytest tests/unit -m "not eval and not integration and not e2e and not benchmark"` 와 `uv run lint-imports --cache-dir .cache/import-linter`. T4·T5를 더하고, `test_generation.py`는 port 대역을 쓴다.
-- 되돌리기: 이 커밋만 revert하면 된다. 커밋이 크므로 dto 이동과 port 추가를 앞 커밋으로 떼어도 된다.
-
-### 6. 단계 시간 로그 (뺌)
-
-- 바꾸는 것: 다듬기 그래프와 RELATIONS 그래프가 노드 시간을 모아 끝에서 관측 콜백을 한 번씩 부른다. `observability/meeting_analysis.py`가 그래프마다 회의 하나당 한 줄을 남긴다(`run_id`와 단계별 초). use case는 관측을 부르지 않는다.
-- 검증: T6을 더하고, T4의 그래프 테스트에서 콜백이 회의마다 한 번 불리는지 본다.
-- 되돌리기: 이 커밋만 revert하면 된다.
+- 바꾸는 것: port에 `AxisFloor`·`EligibleAxes`와 `measure_eligible`을 더한다. `_MEASURE`에 `WHERE surface >= :surface OR (semantic >= :semantic AND semantic <> 'NaN')`를 두고, `measure_axes`는 문턱 0(`_EVERY_PAIR`)으로, `measure_eligible`은 받은 문턱으로 부른다. 감싸개가 새 메서드를 감싸고, `ProjectCandidates`가 `measure_eligible`을 불러 `_eligible_of`를 지운다. 보고의 `measured`는 `EligibleAxes.pairs`.
+- 검증: T2와 경계·`NaN` 테스트, `tests/unit/application/meeting_analysis/test_project_candidates.py`. 1단계 스크립트로 명제별 후보 집합이 1단계와 같은지 맞대고 시간을 `measure.md`에 적는다.
+- 되돌리기: 이 커밋만 revert하면 된다. 채팅 경로는 같은 SQL을 문턱 0으로 부르므로 결과가 그대로다.
 
 ## 마지막 관문
 
-6단계 뒤 PR을 열기 전에 한 번에 돈다.
+3단계 뒤 PR을 열기 전에 한 번에 돈다.
 
 - `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`
 - `uv run ruff format --check .`
-- `TEST_POSTGRES_PORT=<로컬 포트> uv run pytest -m "integration and not eval"` (통합 테스트는 공유 DB라 `-n` 없이)
+- `TEST_DATABASE_URL=<로컬 DB> uv run pytest -m "integration and not eval"` (통합 테스트는 공유 DB라 `-n` 없이)
 - `uv run pytest -m "pair and not eval"` — `heymoa-app:local` 이미지가 없으면 건너뛰지 않고 실패로 본다
-- 1단계 스크립트의 마지막 측정. 같은 합성 데이터에서 `measure_proposals` 합계가 **6초 이하**(1단계 기준 51.1초, 고친 쿼리 실측 약 5.2초에 여유를 둔 값)이고, 명제별 후보 집합이 1단계와 같아야 한다([measure.md](docs/measure.md))
+- 1단계 스크립트의 마지막 측정. 같은 합성 데이터에서 `measure_eligible`을 거친 후보 모으기 합계가 **6초 이하**(1단계 기준 51.1초, 고친 쿼리 실측 약 5.2초에 여유를 둔 값)이고, 명제별 후보 집합이 1단계와 같아야 한다([measure.md](docs/measure.md))
 - 운영 배포 뒤 확인(관문이 아니라 관측): 비슷한 규모 회의의 `프로젝트 대비 도착 항목 모음 elapsed_ms`가 **20초 이하**. 측정의 운영 배수(약 2.1배)로 옮긴 예상치는 약 11초이고, 배수를 가를 수 없어 여유를 두었다
 
 PR을 쓰는 레포라 CI도 돌지만, 짝 검사와 1단계 측정은 CI에 없다. 여기서 돌리지 않으면 아무 데서도 돌지 않는다.
