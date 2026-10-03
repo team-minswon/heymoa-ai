@@ -33,3 +33,14 @@ def test_일반_풀_크기는_쉬는_연결과_넘침의_합입니다() -> None:
 def test_일반_풀이_예산을_다_써서_checkpoint_몫이_넘치면_거절합니다() -> None:
     with pytest.raises(ValidationError, match="예산"):
         DatabasePolicy.model_validate({**BUDGET, "max_overflow": 6, "checkpoint_share": 1})
+
+
+@pytest.mark.parametrize("pool_size", [0, -1])
+def test_풀_크기가_1_미만이면_받지_않습니다(pool_size: int) -> None:
+    with pytest.raises(ValidationError):
+        DatabasePolicy.model_validate({**BUDGET, "pool_size": pool_size})
+
+
+def test_넘침이_음수면_받지_않습니다() -> None:
+    with pytest.raises(ValidationError):
+        DatabasePolicy.model_validate({**BUDGET, "max_overflow": -1})

@@ -215,3 +215,10 @@ def test_짝_검사용_manifest_는_일부러_다른_값_말고는_배포와_같
         pair[section][key] = packaged[section][key]
 
     assert pair == packaged
+
+
+def test_채팅_입장_대기와_재시도_안내가_정책에서_온다() -> None:
+    """모델 기본값(대기 0)과 yml(0.3)이 다르다. yml 이 빠지면 기다리지 않고 바로 거절한다."""
+    admission = load_policies().chat_admission
+
+    assert (admission.wait_seconds, admission.retry_after_seconds) == (0.3, 10)

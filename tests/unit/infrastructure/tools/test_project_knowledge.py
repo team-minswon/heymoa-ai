@@ -17,6 +17,7 @@ from heymoa.application.policies.chat import RenderingLimits
 from heymoa.application.services.chat_references import KnowledgeHandle
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
+from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.project_knowledge import build_read, build_summary
 from tests.factories.chat import context
 from tests.factories.policies import RENDERING
@@ -269,3 +270,14 @@ async def test_프로젝트도_항목도_없으면_HTTP_전에_거절합니다()
         tool = build_read(HttpProjectKnowledge(client, "test"), RENDERING)
         text = await tool.ainvoke({"runtime": runtime()})
     assert text.startswith("INVALID_REQUEST:") and not calls
+
+
+def test_승인_지식_도구는_읽기_요약_탐색_셋이다() -> None:
+    """목록과 상세를 하나로 합쳤습니다. 다시 갈리면 모델이 고를 이름이 늘어납니다."""
+    names = default_catalog(RENDERING).model_names({"project.knowledge"}, ())
+
+    assert names == {
+        "project_knowledge_read",
+        "project_knowledge_summary",
+        "project_knowledge_hop",
+    }

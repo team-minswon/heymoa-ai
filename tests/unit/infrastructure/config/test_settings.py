@@ -5,6 +5,7 @@ pydantic 자체 동작(기본값이 있다·타입을 강제한다·환경변수
 """
 
 import re
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
@@ -189,3 +190,15 @@ def test_분석_일꾼_수는_1_미만이면_받지_않는다(workers: int) -> N
     """0 이면 분석이 아무도 안 돌고, 소비자의 기동 루프만 헛돕니다."""
     with pytest.raises(ValidationError):
         RuntimeSettings(ANALYSIS_WORKERS=workers)
+
+
+def test_로그_레벨이_아니면_거절한다() -> None:
+    with pytest.raises(ValidationError):
+        ObservabilitySettings(LOG_LEVEL="verbose")
+
+
+def test_정책_manifest_경로를_환경변수로_받는다() -> None:
+    """짝 검사가 시험용 정책을 이 통로로 밀어 넣습니다."""
+    settings = RuntimeSettings(POLICY_MANIFEST_PATH="/etc/heymoa/pair.yml")
+
+    assert settings.policy_manifest_path == Path("/etc/heymoa/pair.yml")

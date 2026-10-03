@@ -61,3 +61,8 @@ def test_요구하는_추론_기능의_이름이_실제로_싣는_인자와_같�
     payload = model._get_request_payload([HumanMessage("안녕하세요")], stop=None)  # noqa: SLF001
 
     assert Capability.REASONING.value in payload
+
+
+def test_소유자가_비면_거절한다() -> None:
+    with pytest.raises(ValidationError, match="slug"):
+        ModelSpec(model="/gpt-5.6-luna")

@@ -12,6 +12,7 @@ from heymoa.application.dto.knowledge_graph import (
 from heymoa.application.dto.project_analysis.input import ApprovedReference
 from heymoa.application.dto.project_knowledge import MAX_PAGE_SIZE
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.policies.knowledge_graph import KnowledgeGraphPolicy
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection, TraversalOutcome
 from tests.unit.application.knowledge_graph.graph_double import item, policy, relation
 
@@ -99,3 +100,18 @@ def test_서버_상한을_넘는_frontier_조각은_기동에서_거절합니다
     """넘겨 두면 기동은 통과하고 넓은 단계마다 서버가 400 으로 거절합니다."""
     with pytest.raises(ValidationError):
         policy(max_frontier=21)
+
+
+def test_조회_횟수와_도달_깊이는_음수일_수_없습니다() -> None:
+    with pytest.raises(ValueError, match="음수"):
+        TraversalResult(4, TraversalOutcome.COMPLETE, (TASK, DECISION), (LINK,), (), -1, 1, 1, 1)
+
+
+def test_예산_정책은_모든_값이_필수입니다() -> None:
+    with pytest.raises(ValidationError):
+        KnowledgeGraphPolicy.model_validate({"max_depth": 3})
+
+
+def test_예산은_전부_양수입니다() -> None:
+    with pytest.raises(ValidationError):
+        policy(max_reads=0)

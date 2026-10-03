@@ -167,3 +167,9 @@ def test_비슷한_경로는_안_거른다(tmp_path: Path) -> None:
     )
 
     assert "/healthz" in (tmp_path / "logs" / "app.log").read_text(encoding="utf-8")
+
+
+def test_설정한_레벨이_루트_로거에_먹는다() -> None:
+    configure("WARNING")
+
+    assert logging.getLogger().level == logging.WARNING
