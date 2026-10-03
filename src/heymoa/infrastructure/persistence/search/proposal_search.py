@@ -10,7 +10,7 @@ from typing import Annotated
 
 from sqlalchemy import Select, func, select
 
-from heymoa.application.interfaces.proposal_search import FoundProposalDto, ProposalSearch
+from heymoa.application.interfaces.proposal_search import FoundProposalDto, ProposalReader
 from heymoa.application.services.rank_fusion import fuse_lists
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScope
@@ -26,13 +26,13 @@ from heymoa.infrastructure.persistence.search.embeddings import Embeddings
 from heymoa.infrastructure.persistence.search.rows import ProposalIndexRecord
 from heymoa.infrastructure.persistence.search.unavailable import UNAVAILABLE, surviving
 
-__all__ = ["PgProposalSearch"]
+__all__ = ["ProposalSearchDao"]
 
 _PROPOSAL = ProposalIndexRecord
 
 
 @component
-class PgProposalSearch(BaseDao, ProposalSearch):
+class ProposalSearchDao(BaseDao, ProposalReader):
     def __init__(
         self,
         database: Annotated[TransactionRunner, Inject],

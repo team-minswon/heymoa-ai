@@ -10,9 +10,9 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from heymoa.application.dto.credentials import ToolCredentials
 from heymoa.application.interfaces.agent import AgentRunner, AgentSession
 from heymoa.application.interfaces.context import TurnContext
-from heymoa.application.interfaces.project_knowledge_index import ProjectKnowledgeIndex
-from heymoa.application.interfaces.proposal_search import ProposalSearch
-from heymoa.application.interfaces.transcript_search import TranscriptSearch
+from heymoa.application.interfaces.project_knowledge_index import ProjectKnowledgeRepository
+from heymoa.application.interfaces.proposal_search import ProposalReader
+from heymoa.application.interfaces.transcript_search import TranscriptReader
 from heymoa.application.policies.chat import ChatPolicy, ResolvedProfile
 from heymoa.application.services.knowledge_graph import GraphRetriever
 from heymoa.application.services.turn_context import TurnScopedContexts
@@ -174,13 +174,13 @@ def build_chat_runner(
     *,
     server: httpx.AsyncClient,
     token: str,
-    search: TranscriptSearch,
-    proposals: ProposalSearch | None,
+    search: TranscriptReader,
+    proposals: ProposalReader | None,
     provider: httpx.AsyncBaseTransport | None,
     external_writes: bool,
     checkpointer: BaseCheckpointSaver[str],
     tracing: Callbacks,
-    knowledge_index: ProjectKnowledgeIndex | None = None,
+    knowledge_index: ProjectKnowledgeRepository | None = None,
 ) -> LangGraphAgentRunner:
     """채팅 runner 를 엮습니다. 운영 조립과 벤치마크가 같은 배선을 쓰도록 이 함수 하나로 만듭니다.
 

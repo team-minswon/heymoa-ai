@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.interfaces.deleted_notes import DeletedNotes, NoteDeletionDto
+from heymoa.application.interfaces.deleted_notes import DeletedNoteRepository, NoteDeletionDto
 
 __all__ = ["DeletedNoteSweep", "NoteDeletedHandler"]
 
@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 class NoteDeletedHandler:
     def __init__(
         self,
-        notes: DeletedNotes,
+        notes: DeletedNoteRepository,
         *,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
@@ -45,7 +45,7 @@ class DeletedNoteSweep:
 
     def __init__(
         self,
-        notes: DeletedNotes,
+        notes: DeletedNoteRepository,
         *,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:

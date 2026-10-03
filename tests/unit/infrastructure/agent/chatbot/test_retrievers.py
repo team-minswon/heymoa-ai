@@ -18,7 +18,7 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeReadFailure,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.transcript_search import TranscriptSearch
+from heymoa.application.interfaces.transcript_search import TranscriptReader
 from heymoa.application.services.chat_references import KnowledgeHandle
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.domain.value_objects.proposal import ProposalKind
@@ -35,7 +35,7 @@ from tests.factories.policies import RENDERING, TURN, tool_deps
 
 def _deps(knowledge: Any = None, search: Any = None) -> ToolDeps:
     return tool_deps(
-        search=search if search is not None else Mock(spec=TranscriptSearch), knowledge=knowledge
+        search=search if search is not None else Mock(spec=TranscriptReader), knowledge=knowledge
     )
 
 

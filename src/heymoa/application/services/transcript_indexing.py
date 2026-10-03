@@ -1,6 +1,6 @@
 import logging
 
-from heymoa.application.interfaces.transcript_search import TextMeasure, TranscriptIndex
+from heymoa.application.interfaces.transcript_search import TextMeasure, TranscriptIndexWriter
 from heymoa.domain.entities.transcript import Transcript
 
 __all__ = ["TranscriptIndexingService"]
@@ -9,7 +9,9 @@ logger = logging.getLogger(__name__)
 
 
 class TranscriptIndexingService:
-    def __init__(self, index: TranscriptIndex, measure: TextMeasure, max_chunk_size: int) -> None:
+    def __init__(
+        self, index: TranscriptIndexWriter, measure: TextMeasure, max_chunk_size: int
+    ) -> None:
         self._index = index
         self._measure = measure
         self._max_chunk_size = max_chunk_size

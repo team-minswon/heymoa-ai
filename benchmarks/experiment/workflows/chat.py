@@ -16,14 +16,14 @@ from benchmarks.datasets.loading import Origin
 from benchmarks.experiment.definition import Workflow
 from benchmarks.experiment.recording import Row
 from benchmarks.experiment.workflows.port import CaseSet, RunContext
-from heymoa.application.interfaces.proposal_search import ProposalSearch
-from heymoa.application.interfaces.transcript_search import TranscriptSearch
+from heymoa.application.interfaces.proposal_search import ProposalReader
+from heymoa.application.interfaces.transcript_search import TranscriptReader
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 
-SearchFor = Callable[[ChatCase], Awaitable[TranscriptSearch]]
+SearchFor = Callable[[ChatCase], Awaitable[TranscriptReader]]
 """케이스 하나가 쓸 전사 검색을 만듭니다."""
 
-type Searches = tuple[SearchFor, ProposalSearch | None]
+type Searches = tuple[SearchFor, ProposalReader | None]
 """케이스마다의 전사 검색과, 조건 하나 동안 같이 쓰는 명제 검색입니다. 대역 모드는 명제 검색이 없습니다."""
 
 
@@ -54,7 +54,7 @@ async def _searches(run: RunContext) -> AsyncIterator[Searches]:
     if run.index is None:
         chat = run.settings.chat
 
-        async def double(case: ChatCase) -> TranscriptSearch:
+        async def double(case: ChatCase) -> TranscriptReader:
             return FakeSearch.from_case(
                 case,
                 min_term_chars=chat.search_min_term_chars,
@@ -76,7 +76,7 @@ async def _chat(
     run: RunContext,
     prompts: StaticPrompts,
     search_for: SearchFor,
-    proposals: ProposalSearch | None,
+    proposals: ProposalReader | None,
 ) -> Row:
     try:
         # 색인 실패도 그 케이스의 실패로 남깁니다. 다음 케이스는 계속 돕니다.

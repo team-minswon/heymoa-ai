@@ -17,7 +17,7 @@ __all__ = [
     "ProjectGenerator",
     "ProjectResultGeneration",
     "ProjectResultNotifier",
-    "ProjectRuns",
+    "ProjectAnalysisRunRepository",
 ]
 
 
@@ -46,7 +46,7 @@ class ProjectResultNotifier(Protocol):
         ...
 
 
-class ProjectRuns(Protocol):
+class ProjectAnalysisRunRepository(Protocol):
     """저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다."""
 
     async def accept(self, job: ProjectAnalysisJob) -> ProjectAnalysisRunDto:

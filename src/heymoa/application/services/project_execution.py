@@ -25,9 +25,9 @@ from heymoa.application.dto.project_analysis.run import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.project_analysis import (
+    ProjectAnalysisRunRepository,
     ProjectResultGeneration,
     ProjectResultNotifier,
-    ProjectRuns,
 )
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.run_leases import let_go
@@ -43,7 +43,7 @@ SHUTDOWN_CLEANUP_SECONDS = 3.0
 class ProjectExecution:
     def __init__(
         self,
-        runs: ProjectRuns,
+        runs: ProjectAnalysisRunRepository,
         generation: ProjectResultGeneration,
         notifier: ProjectResultNotifier,
         *,

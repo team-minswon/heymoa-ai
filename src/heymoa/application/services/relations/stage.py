@@ -19,12 +19,12 @@ import anyio
 from heymoa.application.dto.live.proposal import Proposal
 from heymoa.application.dto.relations import RelationCounts, RelationQuery
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.proposal_index import RelatedQueryDto, ShortlistIndex
+from heymoa.application.interfaces.proposal_index import ProposalIndexReader, RelatedQueryDto
 from heymoa.application.interfaces.relations import (
-    RelationArrivals,
+    RelationEventRepository,
     RelationJudge,
-    RelationLedger,
     RelationLedgerConflictError,
+    RelationQueueRepository,
 )
 from heymoa.application.policies.classification import RetrievalPolicy
 from heymoa.application.policies.relations import RelationPolicy
@@ -138,11 +138,11 @@ class JudgedArrival:
 class RelationStage:
     def __init__(
         self,
-        ledger: RelationLedger,
-        arrivals: RelationArrivals,
+        ledger: RelationEventRepository,
+        arrivals: RelationQueueRepository,
         judge: RelationJudge,
         policy: RelationPolicy,
-        index: ShortlistIndex,
+        index: ProposalIndexReader,
         ranking: RetrievalPolicy,
     ):
         """Args:

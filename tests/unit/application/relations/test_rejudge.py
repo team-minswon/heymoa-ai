@@ -2,7 +2,7 @@ from collections.abc import Mapping, Sequence
 
 from heymoa.application.dto.relations import RelationQuery
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.relations import RelationJudge, RelationLedger
+from heymoa.application.interfaces.relations import RelationEventRepository, RelationJudge
 from heymoa.application.services.relations.rejudge import RejudgeRequest, RelationRejudge
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import (
@@ -26,7 +26,7 @@ _SUPPORTS = RelationEdge("insight", "decision", "SUPPORTS")
 _IMPLEMENTS = RelationEdge("action", "decision", "IMPLEMENTS")
 
 
-class _Ledger(RelationLedger):
+class _Ledger(RelationEventRepository):
     def __init__(self, events: Sequence[RelationEvent]) -> None:
         self.events = list(events)
 

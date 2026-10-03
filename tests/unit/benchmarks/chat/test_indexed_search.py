@@ -14,7 +14,7 @@ from benchmarks.chat.runtime.indexed_search import (
     search_label,
     stored_note_ids,
 )
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptSearch
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
 from heymoa.application.policies.retrieval import RetrievalChannel, TranscriptSearchPolicy
 from heymoa.domain.entities.transcript import Transcript
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
@@ -40,7 +40,7 @@ class _Indexer:
         return len(transcript.segments)
 
 
-class _Echo(TranscriptSearch):
+class _Echo(TranscriptReader):
     """받은 범위의 회의록마다 한 줄씩 돌려줍니다. 무엇으로 물었는지 남깁니다."""
 
     def __init__(self) -> None:
@@ -56,7 +56,7 @@ class _Echo(TranscriptSearch):
 
 
 def _index(
-    indexer: _Indexer, search: TranscriptSearch, present: frozenset[str] = frozenset()
+    indexer: _Indexer, search: TranscriptReader, present: frozenset[str] = frozenset()
 ) -> CaseIndex:
     async def is_indexed(note_id: str) -> bool:
         return note_id in present

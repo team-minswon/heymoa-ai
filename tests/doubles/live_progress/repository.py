@@ -6,11 +6,11 @@ from datetime import UTC, datetime
 
 from heymoa.application.dto.live.dispatch import AttemptDto, LiveNoteStateDto, LiveProgressDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.live.indexing import LiveIndexProgress, UnindexedNoteDto
-from heymoa.application.interfaces.live.progress import LiveProgresses
+from heymoa.application.interfaces.live.indexing import LiveIndexRepository, UnindexedNoteDto
+from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.interfaces.relations import (
-    RelationArrivals,
-    RelationLeases,
+    RelationClaimRepository,
+    RelationQueueRepository,
     UnjudgedNoteDto,
 )
 from heymoa.domain.value_objects.live_dispatch import (
@@ -24,7 +24,9 @@ from heymoa.domain.value_objects.live_dispatch import (
 _LONG_AGO = datetime(2000, 1, 1, tzinfo=UTC)
 
 
-class FakeLiveProgresses(LiveProgresses, LiveIndexProgress, RelationArrivals, RelationLeases):
+class FakeLiveProgresses(
+    LiveProgressRepository, LiveIndexRepository, RelationQueueRepository, RelationClaimRepository
+):
     def __init__(
         self,
         progress: dict[Tsid, LiveProgressDto] | None = None,

@@ -6,7 +6,7 @@ from sqlalchemy import insert, text
 from heymoa.application.dto.project_analysis.job import ProjectAnalysisJob
 from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
-from heymoa.infrastructure.persistence.runs.project import PgProjectRuns
+from heymoa.infrastructure.persistence.runs.project import ProjectAnalysisRunDao
 from heymoa.infrastructure.persistence.runs.rows import ProjectRunRecord
 from tests.integration import test_project_analysis_runs as storage
 
@@ -22,7 +22,7 @@ async def test_만개_실행에서_식별자_조회는_기존_고유_인덱스�
     factory: Any,
     job: ProjectAnalysisJob,
 ) -> None:
-    run = await PgProjectRuns(database).accept(job)
+    run = await ProjectAnalysisRunDao(database).accept(job)
     rows = [
         {
             "request_id": str(new_tsid()),

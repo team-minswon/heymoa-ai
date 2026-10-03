@@ -4,7 +4,7 @@ from datetime import datetime
 
 from heymoa.application.identifiers.tsid import Tsid
 
-__all__ = ["LiveIndexProgress", "UnindexedNoteDto"]
+__all__ = ["LiveIndexRepository", "UnindexedNoteDto"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -17,7 +17,7 @@ class UnindexedNoteDto:
     """이 시각까지 처리한 명제를 넣으면 따라잡은 것입니다."""
 
 
-class LiveIndexProgress(ABC):
+class LiveIndexRepository(ABC):
     """색인 작업이 끝난 회의의 마지막 명제를 넣을 자리를 찾고 표시합니다.
 
     저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다.

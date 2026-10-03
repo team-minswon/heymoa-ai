@@ -29,7 +29,7 @@ from heymoa.application.interfaces.meeting_analysis import TargetCollectionObser
 from heymoa.application.interfaces.project_knowledge_index import (
     KnowledgeScoreDto,
     ProjectIndexCatchUp,
-    ProjectKnowledgeIndex,
+    ProjectKnowledgeRepository,
     ScoreFloorDto,
 )
 from heymoa.application.policies.meeting_analysis import ProjectCandidatePolicy
@@ -43,7 +43,7 @@ class ProjectCandidates:
     def __init__(
         self,
         sync: ProjectIndexCatchUp,
-        index: ProjectKnowledgeIndex,
+        index: ProjectKnowledgeRepository,
         graph: GraphTraverser,
         policy: ProjectCandidatePolicy,
         observer: TargetCollectionObserver,

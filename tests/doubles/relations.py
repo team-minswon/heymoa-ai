@@ -3,13 +3,16 @@
 from collections.abc import Sequence
 
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.relations import RelationLedger, RelationLedgerConflictError
+from heymoa.application.interfaces.relations import (
+    RelationEventRepository,
+    RelationLedgerConflictError,
+)
 from heymoa.domain.value_objects.relation_lifecycle import RelationEvent
 
 __all__ = ["FakeRelationLedger"]
 
 
-class FakeRelationLedger(RelationLedger):
+class FakeRelationLedger(RelationEventRepository):
     def __init__(self, events: Sequence[RelationEvent] = ()) -> None:
         self.events = list(events)
         self.appends = 0

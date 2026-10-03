@@ -5,18 +5,18 @@ from datetime import timedelta
 from sqlalchemy import func, or_, update
 
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.relations import RelationLeases
+from heymoa.application.interfaces.relations import RelationClaimRepository
 from heymoa.infrastructure.injection import component
 from heymoa.infrastructure.persistence.database.repository import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import current_session
 from heymoa.infrastructure.persistence.live.rows import LiveProgressRecord
 from heymoa.infrastructure.persistence.live.statements import ensure_progress_statement
 
-__all__ = ["PgRelationLeases"]
+__all__ = ["RelationClaimDao"]
 
 
 @component
-class PgRelationLeases(BaseDao, RelationLeases):
+class RelationClaimDao(BaseDao, RelationClaimRepository):
     @transactional()
     def take_relation_lease(self, note_id: Tsid, owner: Tsid, seconds: float) -> bool:
         progress = LiveProgressRecord

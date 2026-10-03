@@ -16,7 +16,7 @@ __all__ = [
     "EligibleScoresDto",
     "KnowledgeScoreDto",
     "ProjectIndexCatchUp",
-    "ProjectKnowledgeIndex",
+    "ProjectKnowledgeRepository",
 ]
 
 
@@ -45,7 +45,7 @@ class EligibleScoresDto:
     pairs: int
 
 
-class ProjectKnowledgeIndex(Protocol):
+class ProjectKnowledgeRepository(Protocol):
     """저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다."""
 
     async def load_version(self, project_id: Tsid) -> int | None:

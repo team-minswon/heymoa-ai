@@ -23,7 +23,7 @@ from heymoa.application.interfaces.live.errors import (
     LiveModelRetryableError,
 )
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
-from heymoa.application.interfaces.proposal_index import ShortlistIndex
+from heymoa.application.interfaces.proposal_index import ProposalIndexReader
 from heymoa.application.policies.classification import (
     ClassificationPolicy,
     LiveContextSpec,
@@ -61,7 +61,7 @@ class LiveContextClassifier(ContextClassifier):
         policy: ClassificationPolicy,
         callbacks: Callbacks = list,
         *,
-        index: ShortlistIndex,
+        index: ProposalIndexReader,
         model_observer: LiveClassifierObserver | None = None,
         monotonic: Callable[[], float] = time.perf_counter,
         vectors: QueryVectors | None = None,
@@ -243,7 +243,7 @@ def build_live_context_classifier(
     models: ModelRegistry,
     prompts: PromptSource,
     deployed: LiveContextSpec,
-    index: ShortlistIndex,
+    index: ProposalIndexReader,
     tokenizer: TokenCodec | None = None,
     callbacks: Callbacks = list,
     *,

@@ -17,7 +17,7 @@ from heymoa.application.dto.project_knowledge import (
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.project_knowledge_index import (
     KnowledgeScoreDto,
-    ProjectKnowledgeIndex,
+    ProjectKnowledgeRepository,
 )
 from heymoa.application.services.chat_references import KnowledgeHandle
 from heymoa.application.services.knowledge_graph import GraphRetriever
@@ -71,7 +71,7 @@ class _Index:
 
 
 INDEX = cast(
-    ProjectKnowledgeIndex,
+    ProjectKnowledgeRepository,
     _Index({NEAR.reference.id: 0.9, FAR.reference.id: 0.1, START.reference.id: 1.0}),
 )
 

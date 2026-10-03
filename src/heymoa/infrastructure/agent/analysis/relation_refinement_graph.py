@@ -29,8 +29,8 @@ from heymoa.application.dto.meeting_analysis.refinement import (
 )
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.proposal_index import ShortlistIndex
-from heymoa.application.interfaces.relations import RelationLedger
+from heymoa.application.interfaces.proposal_index import ProposalIndexReader
+from heymoa.application.interfaces.relations import RelationEventRepository
 from heymoa.application.policies.classification import RetrievalPolicy
 from heymoa.application.policies.meeting_analysis import RelationRefinementPolicy
 from heymoa.application.policies.relations import RelationPolicy
@@ -78,7 +78,7 @@ class _Task(TypedDict):
 class RelatedRanking:
     """혼자인 명제의 후보를 실시간 관계와 같은 색인·같은 RRF 가중치로 세웁니다."""
 
-    index: ShortlistIndex
+    index: ProposalIndexReader
     policy: RetrievalPolicy
 
 
@@ -94,7 +94,7 @@ class LangGraphRelationRefiner:
         generator: RelationLinkGenerator,
         relations: RelationPolicy,
         limits: RelationRefinementPolicy,
-        ledger: RelationLedger | None = None,
+        ledger: RelationEventRepository | None = None,
         ranking: RelatedRanking | None = None,
         callbacks: Callbacks = list,
         report_steps: StepReport = lambda _run, _seconds: None,
@@ -122,7 +122,7 @@ def _build_graph(
     generator: RelationLinkGenerator,
     relations: RelationPolicy,
     limits: RelationRefinementPolicy,
-    ledger: RelationLedger | None,
+    ledger: RelationEventRepository | None,
     ranking: RelatedRanking | None,
 ) -> Any:
     graph = StateGraph(_State)
@@ -142,7 +142,7 @@ def _build_graph(
     return graph.compile()
 
 
-def _inherit_node(ledger: RelationLedger | None, relations: RelationPolicy) -> Any:
+def _inherit_node(ledger: RelationEventRepository | None, relations: RelationPolicy) -> Any:
     """원장을 못 읽으면 초안 없이 같은 길로 갑니다. 실패는 보고에 남습니다."""
 
     async def node(state: _State) -> _State:

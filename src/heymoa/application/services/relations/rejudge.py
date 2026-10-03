@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 from heymoa.application.dto.relations import RelationQuery, RelationQuestion
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.relations import RelationJudge, RelationLedger
+from heymoa.application.interfaces.relations import RelationEventRepository, RelationJudge
 from heymoa.application.policies.relations import RelationPolicy
 from heymoa.application.services.relations.lifecycle import (
     RelationContext,
@@ -48,7 +48,9 @@ class RejudgeOutcome:
 
 
 class RelationRejudge:
-    def __init__(self, ledger: RelationLedger, judge: RelationJudge, policy: RelationPolicy):
+    def __init__(
+        self, ledger: RelationEventRepository, judge: RelationJudge, policy: RelationPolicy
+    ):
         self._ledger = ledger
         self._judge = judge
         self._policy = policy

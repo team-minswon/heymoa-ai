@@ -3,7 +3,7 @@ from dataclasses import dataclass
 
 from heymoa.domain.value_objects.search import NoteScope
 
-__all__ = ["FoundProposalDto", "ProposalSearch"]
+__all__ = ["FoundProposalDto", "ProposalReader"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -14,7 +14,7 @@ class FoundProposalDto:
     proposal_id: str
 
 
-class ProposalSearch(ABC):
+class ProposalReader(ABC):
     """회의 중에 정리된 명제를 뜻으로 찾는 능력입니다. 무엇으로 찾는지는 구현이 정합니다."""
 
     @abstractmethod

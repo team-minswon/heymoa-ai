@@ -18,9 +18,9 @@ from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.transcript_segment import TranscriptSegment
 from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
 from heymoa.infrastructure.persistence.search import (
-    PgProposalIndex,
-    PgTranscriptIndex,
-    PgTranscriptUnits,
+    ProposalIndexDao,
+    TranscriptIndexDao,
+    TranscriptUnitDao,
 )
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.database import database_for
@@ -88,7 +88,7 @@ def _revision() -> Proposal:
 
 async def _covered(url: str, segment_ids: tuple[str, ...] = (str(SEGMENT),)) -> bool:
     database = database_for(url)
-    index = PgTranscriptIndex(database, _FixedEmbeddings())
+    index = TranscriptIndexDao(database, _FixedEmbeddings())
     try:
         return await index.covered_by_live(str(NOTE), segment_ids)
     finally:
@@ -116,14 +116,14 @@ def empty(schema: str) -> Iterator[str]:
 
 
 @pytest.fixture
-async def units(empty: str) -> AsyncIterator[PgTranscriptUnits]:
+async def units(empty: str) -> AsyncIterator[TranscriptUnitDao]:
     database = database_for(empty)
-    yield PgTranscriptUnits(database)
+    yield TranscriptUnitDao(database)
     database.engine.dispose()
 
 
 async def test_먼저_색인된_후보를_배치_삽입이_잇습니다(
-    units: PgTranscriptUnits, empty: str
+    units: TranscriptUnitDao, empty: str
 ) -> None:
     """**피드 tick 이 apply 와 배치 삽입 사이에 끼는 경쟁입니다.**
 
@@ -132,7 +132,7 @@ async def test_먼저_색인된_후보를_배치_삽입이_잇습니다(
     쪽이 연결을 완성해야 합니다.
     """
     database = database_for(empty)
-    index = PgProposalIndex(database, _FixedEmbeddings(), REVIVAL_BATCHES)
+    index = ProposalIndexDao(database, _FixedEmbeddings(), REVIVAL_BATCHES)
     await index.upsert_proposals(NOTE, [_revision()])
 
     await units.record_batch(_unit())
@@ -161,7 +161,7 @@ def _chunk_row(url: str) -> None:
     engine.dispose()
 
 
-async def test_재색인이_잠금을_쥐면_기록이_기다립니다(units: PgTranscriptUnits, empty: str) -> None:
+async def test_재색인이_잠금을_쥐면_기록이_기다립니다(units: TranscriptUnitDao, empty: str) -> None:
     """**가시성 검사만으로는 미커밋 창을 못 막습니다.**
 
     `reindex` 가 옛 행을 지우고 새 조각을 넣는 사이는 아직 커밋 전이라, 그때 들어온
@@ -177,7 +177,7 @@ async def test_재색인이_잠금을_쥐면_기록이_기다립니다(units: Pg
 
 
 async def test_CHUNK가_정본이면_늦은_배치를_안_넣습니다(
-    units: PgTranscriptUnits, empty: str
+    units: TranscriptUnitDao, empty: str
 ) -> None:
     """**분석 Job 의 교체와 늦은 apply 가 경합합니다.**
 
@@ -198,7 +198,7 @@ async def test_CHUNK가_정본이면_늦은_배치를_안_넣습니다(
 
 
 async def test_CHUNK에_밀린_기록은_안_남겼다고_답합니다(
-    units: PgTranscriptUnits, empty: str
+    units: TranscriptUnitDao, empty: str
 ) -> None:
     """부르는 쪽이 실패와 갈라 관측할 수 있어야 합니다 — 오류가 아니라 사유입니다."""
     _chunk_row(empty)
@@ -206,11 +206,11 @@ async def test_CHUNK에_밀린_기록은_안_남겼다고_답합니다(
     assert await units.record_batch(_unit()) is False
 
 
-async def test_배치를_남겼으면_남겼다고_답합니다(units: PgTranscriptUnits) -> None:
+async def test_배치를_남겼으면_남겼다고_답합니다(units: TranscriptUnitDao) -> None:
     assert await units.record_batch(_unit()) is True
 
 
-async def test_배치를_연달아_남겨도_배치_구간_색인과_맞춰_봅니다(units: PgTranscriptUnits) -> None:
+async def test_배치를_연달아_남겨도_배치_구간_색인과_맞춰_봅니다(units: TranscriptUnitDao) -> None:
     """같은 연결에 같은 문장을 열 번 남짓 넘게 보내면 일반 계획을 씁니다. 그때도 `ON CONFLICT … WHERE` 가 부분 색인과 맞아야 합니다."""
     recorded = [
         await units.record_batch(_unit(from_sequence=start, to_sequence=start))
@@ -220,7 +220,7 @@ async def test_배치를_연달아_남겨도_배치_구간_색인과_맞춰_봅�
     assert all(recorded)
 
 
-async def test_배치를_임베딩_없이_먼저_세웁니다(units: PgTranscriptUnits, empty: str) -> None:
+async def test_배치를_임베딩_없이_먼저_세웁니다(units: TranscriptUnitDao, empty: str) -> None:
     await units.record_batch(_unit())
 
     engine = create_engine(empty)
@@ -244,7 +244,7 @@ async def test_배치를_임베딩_없이_먼저_세웁니다(units: PgTranscrip
     )
 
 
-async def test_배치의_시작_시각을_같이_남깁니다(units: PgTranscriptUnits, empty: str) -> None:
+async def test_배치의_시작_시각을_같이_남깁니다(units: TranscriptUnitDao, empty: str) -> None:
     """**검색 렌더러가 이 값을 씁니다.** 없으면 그 배치가 `[00:00]` 으로 나옵니다."""
     await units.record_batch(_unit())
 
@@ -256,7 +256,7 @@ async def test_배치의_시작_시각을_같이_남깁니다(units: PgTranscrip
     assert start_ms == 1500
 
 
-async def test_되돌린_옛_앱이_읽는_칸에도_같이_씁니다(units: PgTranscriptUnits, empty: str) -> None:
+async def test_되돌린_옛_앱이_읽는_칸에도_같이_씁니다(units: TranscriptUnitDao, empty: str) -> None:
     """`segment_ids` 와 `metadata.start_ms` 는 새 앱이 안 읽지만, 앱만 되돌리는 배포에서
     옛 앱의 검색 시각과 덮임 판정이 이 칸에 걸립니다 (`deploy/README.md`)."""
     await units.record_batch(_unit())
@@ -272,7 +272,7 @@ async def test_되돌린_옛_앱이_읽는_칸에도_같이_씁니다(units: PgT
 
 
 async def test_같은_구간을_두_번_적어도_행은_한_벌입니다(
-    units: PgTranscriptUnits, empty: str
+    units: TranscriptUnitDao, empty: str
 ) -> None:
     await units.record_batch(_unit())
     await units.record_batch(_unit("다시 보낸 같은 구간"))
@@ -286,7 +286,7 @@ async def test_같은_구간을_두_번_적어도_행은_한_벌입니다(
 
 
 async def test_전사_segment를_모두_덮으면_커터를_건너뜁니다(
-    units: PgTranscriptUnits, empty: str
+    units: TranscriptUnitDao, empty: str
 ) -> None:
     await units.record_batch(_unit(from_sequence=1, to_sequence=2))
     await units.record_batch(_unit("꼬리 구간", from_sequence=3, to_sequence=5, segment=TAIL))
@@ -295,7 +295,7 @@ async def test_전사_segment를_모두_덮으면_커터를_건너뜁니다(
     assert await _covered(empty, (str(SEGMENT), str(TAIL))) is True
 
 
-async def test_꼬리_배치가_빠지면_커터가_돕니다(units: PgTranscriptUnits, empty: str) -> None:
+async def test_꼬리_배치가_빠지면_커터가_돕니다(units: TranscriptUnitDao, empty: str) -> None:
     """**sequence 연속성만 보면 회의 꼬리가 조용히 사라집니다.**
 
     마지막 배치의 기록이 실패하면 남은 구간은 1 부터 빈틈없이 이어집니다. 전사가 거기서
@@ -307,7 +307,7 @@ async def test_꼬리_배치가_빠지면_커터가_돕니다(units: PgTranscrip
     assert await _covered(empty, (str(SEGMENT), str(TAIL))) is False
 
 
-async def test_가운데_배치가_빠져도_커터가_돕니다(units: PgTranscriptUnits, empty: str) -> None:
+async def test_가운데_배치가_빠져도_커터가_돕니다(units: TranscriptUnitDao, empty: str) -> None:
     """**복구 경로로 끝난 배치가 이 구멍을 냅니다.**
 
     `recover` 에는 snapshot 이 없어 단위 행이 안 남습니다. 구멍이 있으면 커터가 전량을
@@ -319,7 +319,7 @@ async def test_가운데_배치가_빠져도_커터가_돕니다(units: PgTransc
     assert await _covered(empty, (str(SEGMENT), str(MIDDLE), str(TAIL))) is False
 
 
-async def test_전사가_비면_덮은_것으로_보지_않습니다(units: PgTranscriptUnits, empty: str) -> None:
+async def test_전사가_비면_덮은_것으로_보지_않습니다(units: TranscriptUnitDao, empty: str) -> None:
     """빈 전사에도 커터를 불러야 옛 조각이 지워집니다."""
     await units.record_batch(_unit(from_sequence=1, to_sequence=2))
 
@@ -329,7 +329,7 @@ async def test_전사가_비면_덮은_것으로_보지_않습니다(units: PgTr
 async def test_CHUNK_행만_있으면_커터가_돌아야_합니다(empty: str) -> None:
     """**스킵 오판이 검색 구멍입니다.** 커터가 만든 행을 실시간 단위로 세면 안 됩니다."""
     database = database_for(empty)
-    index = PgTranscriptIndex(database, _FixedEmbeddings())
+    index = TranscriptIndexDao(database, _FixedEmbeddings())
     await index.reindex(str(NOTE), (_chunk("조각"),))
     database.engine.dispose()
 
@@ -337,7 +337,7 @@ async def test_CHUNK_행만_있으면_커터가_돌아야_합니다(empty: str) 
 
 
 async def test_커터가_전량을_다시_쓸_때_실시간_단위를_지웁니다(
-    units: PgTranscriptUnits, empty: str
+    units: TranscriptUnitDao, empty: str
 ) -> None:
     """**안 지우면 같은 말이 두 벌 검색됩니다.**
 
@@ -346,7 +346,7 @@ async def test_커터가_전량을_다시_쓸_때_실시간_단위를_지웁니�
     """
     await units.record_batch(_unit())
     database = database_for(empty)
-    index = PgTranscriptIndex(database, _FixedEmbeddings())
+    index = TranscriptIndexDao(database, _FixedEmbeddings())
 
     await index.reindex(str(NOTE), (_chunk("새 조각"),))
     database.engine.dispose()
@@ -361,7 +361,7 @@ async def test_커터가_전량을_다시_쓸_때_실시간_단위를_지웁니�
     assert kinds == ["CHUNK"]
 
 
-async def test_임베딩이_덜_끝난_회의는_커터가_돕니다(units: PgTranscriptUnits, empty: str) -> None:
+async def test_임베딩이_덜_끝난_회의는_커터가_돕니다(units: TranscriptUnitDao, empty: str) -> None:
     """**BATCH 행은 임베딩 없이 먼저 섭니다.**
 
     마지막 apply 직후가 그 상태인데, 그때 커터를 건너뛰면 벡터 lane 이 `embedding IS NOT
@@ -372,7 +372,7 @@ async def test_임베딩이_덜_끝난_회의는_커터가_돕니다(units: PgTr
     assert await _covered(empty) is False
 
 
-async def test_임베딩이_다_채워지면_커터를_건너뜁니다(units: PgTranscriptUnits, empty: str) -> None:
+async def test_임베딩이_다_채워지면_커터를_건너뜁니다(units: TranscriptUnitDao, empty: str) -> None:
     await units.record_batch(_unit())
     _fill_embeddings(empty)
 
@@ -380,7 +380,7 @@ async def test_임베딩이_다_채워지면_커터를_건너뜁니다(units: Pg
 
 
 async def test_전사가_줄면_남은_배치가_덮은_것으로_안_봅니다(
-    units: PgTranscriptUnits, empty: str
+    units: TranscriptUnitDao, empty: str
 ) -> None:
     """**포함 관계로는 상위집합을 못 잡습니다.**
 
@@ -395,7 +395,7 @@ async def test_전사가_줄면_남은_배치가_덮은_것으로_안_봅니다(
 
 
 async def test_남긴_줄을_구간_안에서_sequence_순으로_읽고_없는_줄은_뺍니다(
-    units: PgTranscriptUnits,
+    units: TranscriptUnitDao,
 ) -> None:
     await units.record_batch(_unit("셋째", from_sequence=3, to_sequence=3, segment=TAIL))
     await units.record_batch(_unit("첫째", from_sequence=1, to_sequence=1))

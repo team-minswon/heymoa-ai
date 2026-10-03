@@ -14,7 +14,7 @@ from pydantic import ValidationError
 
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.relations import (
-    RelationLedger,
+    RelationEventRepository,
     RelationLedgerConflictError,
     RelationLedgerError,
 )
@@ -40,7 +40,7 @@ _REMEMBERED_NOTES = 256
 """이력을 기억해 두는 회의 수입니다. 태스크 하나가 동시에 도는 회의보다 넉넉히 둡니다."""
 
 
-class HttpRelationLedger(RelationLedger):
+class HttpRelationLedger(RelationEventRepository):
     def __init__(self, client: httpx.AsyncClient) -> None:
         self._client = client
         self._histories: OrderedDict[Tsid, tuple[RelationEvent, ...]] = OrderedDict()

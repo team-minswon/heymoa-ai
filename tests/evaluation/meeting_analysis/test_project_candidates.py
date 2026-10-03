@@ -37,7 +37,7 @@ from heymoa.domain.value_objects.knowledge_graph import TraversalOutcome
 from heymoa.infrastructure.container import Settings
 from heymoa.infrastructure.container.adapters import build_embeddings_source
 from heymoa.infrastructure.observability.project_candidates import ProjectCandidatesObserver
-from heymoa.infrastructure.persistence.search import PgProjectKnowledgeIndex
+from heymoa.infrastructure.persistence.search import ProjectKnowledgeDao
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.database import database_for
 from tests.evaluation.execution import require_api_key
@@ -108,7 +108,7 @@ async def _collect(database_url: str) -> tuple[_Hit, ...]:
     try:
         with database.engine.begin() as connection:
             connection.execute(text("TRUNCATE project_knowledge_index, project_knowledge_versions"))
-        index = PgProjectKnowledgeIndex(
+        index = ProjectKnowledgeDao(
             database,
             build_embeddings_source(
                 settings, policies, http=httpx.AsyncClient(), sync_http=httpx.Client()

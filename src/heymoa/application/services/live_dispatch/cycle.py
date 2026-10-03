@@ -36,10 +36,10 @@ from heymoa.application.interfaces.live.errors import (
 )
 from heymoa.application.interfaces.live.judge import PropositionJudge
 from heymoa.application.interfaces.live.payloads import ApplyRequestWriter
-from heymoa.application.interfaces.live.progress import LiveProgresses
+from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.interfaces.live.runs import LiveRuns
-from heymoa.application.interfaces.proposal_index import ProposalIndex
-from heymoa.application.interfaces.transcript_units import BatchUnitDto, TranscriptUnits
+from heymoa.application.interfaces.proposal_index import ProposalIndexWriter
+from heymoa.application.interfaces.transcript_units import BatchUnitDto, TranscriptUnitRepository
 from heymoa.application.policies.judgement import JudgementPolicy
 from heymoa.application.policies.runtime import LiveLanePolicy
 from heymoa.application.services.live.cycle_record import record_cycle, record_failure
@@ -91,9 +91,9 @@ class AttemptExecutor:
         runs: LiveRuns,
         classifier: ContextClassifier,
         writer: ApplyRequestWriter,
-        repository: LiveProgresses,
-        units: TranscriptUnits,
-        index: ProposalIndex,
+        repository: LiveProgressRepository,
+        units: TranscriptUnitRepository,
+        index: ProposalIndexWriter,
         judge: PropositionJudge | None,
         judgement: JudgementPolicy,
         clock: Callable[[], datetime],

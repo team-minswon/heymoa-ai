@@ -29,7 +29,7 @@ from heymoa.application.policies.callback import CallbackTarget
 __all__ = [
     "AgendaSummarizer",
     "MeetingAnalysisRequests",
-    "MeetingAnalysisProgress",
+    "MeetingProgressReader",
     "MeetingGenerator",
     "MeetingReadiness",
     "MeetingRegionGeneration",
@@ -49,7 +49,7 @@ class MeetingAnalysisRequests(Protocol):
         ...
 
 
-class MeetingAnalysisProgress(Protocol):
+class MeetingProgressReader(Protocol):
     """회의 진행과 전체 시도 이력을 같은 읽기로 제공합니다. 조회 오류는 전파합니다.
 
     저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다.

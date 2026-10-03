@@ -1,19 +1,19 @@
 import asyncio
 from collections.abc import Sequence
 
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptSearch
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
 from heymoa.infrastructure.persistence.search.unavailable import surviving
 
-__all__ = ["FusedSearch"]
+__all__ = ["FusedTranscriptReader"]
 
 
-class FusedSearch(TranscriptSearch):
+class FusedTranscriptReader(TranscriptReader):
     """순위만 합칩니다. 점수를 정규화하면 그 변환이 또 하나의 튜닝 대상이 됩니다."""
 
-    def __init__(self, lanes: Sequence[TranscriptSearch], k: int) -> None:
+    def __init__(self, lanes: Sequence[TranscriptReader], k: int) -> None:
         if not lanes:
             raise ValueError("레인이 하나도 없습니다")
         self._lanes = tuple(lanes)

@@ -25,7 +25,7 @@ from heymoa.application.interfaces.project_knowledge_index import (
 )
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.domain.value_objects.task import TaskStatus
-from heymoa.infrastructure.persistence.search import PgProjectKnowledgeIndex
+from heymoa.infrastructure.persistence.search import ProjectKnowledgeDao
 from tests.doubles.database import database_for
 
 PROJECT = parse_tsid("0K9GVJT2C4Q3A")
@@ -84,19 +84,19 @@ def _proposals(*contents: str) -> tuple[MeetingProposal, ...]:
 
 
 @pytest.fixture
-async def index(schema: str) -> AsyncIterator[tuple[PgProjectKnowledgeIndex, _Embeddings]]:
+async def index(schema: str) -> AsyncIterator[tuple[ProjectKnowledgeDao, _Embeddings]]:
     sync = create_engine(schema)
     with sync.begin() as conn:
         conn.execute(text("TRUNCATE project_knowledge_index, project_knowledge_versions"))
     sync.dispose()
     database = database_for(schema)
     embeddings = _Embeddings()
-    yield PgProjectKnowledgeIndex(database, embeddings, 64), embeddings
+    yield ProjectKnowledgeDao(database, embeddings, 64), embeddings
     database.engine.dispose()
 
 
 async def test_교체한_승인_버전을_기록하고_모든_항목의_임베딩을_채웁니다(
-    index: tuple[PgProjectKnowledgeIndex, _Embeddings],
+    index: tuple[ProjectKnowledgeDao, _Embeddings],
 ) -> None:
     store, embeddings = index
     await store.replace_items(
@@ -111,7 +111,7 @@ async def test_교체한_승인_버전을_기록하고_모든_항목의_임베�
 
 
 async def test_사라진_항목은_지우고_revision이_바뀐_항목만_다시_임베딩합니다(
-    index: tuple[PgProjectKnowledgeIndex, _Embeddings],
+    index: tuple[ProjectKnowledgeDao, _Embeddings],
 ) -> None:
     store, embeddings = index
     await store.replace_items(
@@ -136,7 +136,7 @@ async def test_사라진_항목은_지우고_revision이_바뀐_항목만_다시
 
 
 async def test_제공자가_벡터를_덜_주면_실패하고_승인_버전을_기록하지_않습니다(
-    index: tuple[PgProjectKnowledgeIndex, _Embeddings],
+    index: tuple[ProjectKnowledgeDao, _Embeddings],
 ) -> None:
     store, embeddings = index
     embeddings.short = True
@@ -148,7 +148,7 @@ async def test_제공자가_벡터를_덜_주면_실패하고_승인_버전을_�
 
 
 async def test_벡터_수가_본문_수와_다르면_어느_본문의_임베딩도_적지_않습니다(
-    index: tuple[PgProjectKnowledgeIndex, _Embeddings],
+    index: tuple[ProjectKnowledgeDao, _Embeddings],
 ) -> None:
     """앞에서부터 짝지어 적으면 빠진 벡터가 어느 본문 것이었는지와 무관하게 벡터가 엇갈려 붙습니다."""
     store, embeddings = index
@@ -163,7 +163,7 @@ async def test_벡터_수가_본문_수와_다르면_어느_본문의_임베딩�
 
 
 async def test_덜_채운_승인_버전을_같은_버전으로_다시_교체하면_기록합니다(
-    index: tuple[PgProjectKnowledgeIndex, _Embeddings],
+    index: tuple[ProjectKnowledgeDao, _Embeddings],
 ) -> None:
     store, embeddings = index
     items = (_item(FIRST, 1, "금요일에 배포한다"), _item(SECOND, 2, "배포 담당은 민수"))
@@ -176,7 +176,7 @@ async def test_덜_채운_승인_버전을_같은_버전으로_다시_교체하�
 
 
 async def test_더_새_승인_버전으로_바뀐_색인은_늦게_온_옛_교체가_되돌리지_않습니다(
-    index: tuple[PgProjectKnowledgeIndex, _Embeddings],
+    index: tuple[ProjectKnowledgeDao, _Embeddings],
 ) -> None:
     store, _ = index
     newer = _item(FIRST, 1, "금요일에 배포한다")
@@ -189,7 +189,7 @@ async def test_더_새_승인_버전으로_바뀐_색인은_늦게_온_옛_교�
 
 
 async def test_임베딩하는_사이_본문이_바뀐_항목은_옛_벡터를_물지_않고_새_본문으로_다시_삽니다(
-    index: tuple[PgProjectKnowledgeIndex, _Embeddings], schema: str
+    index: tuple[ProjectKnowledgeDao, _Embeddings], schema: str
 ) -> None:
     store, embeddings = index
 
@@ -211,7 +211,7 @@ async def test_임베딩하는_사이_본문이_바뀐_항목은_옛_벡터를_�
 
 
 async def test_항목이_모두_사라진_승인_버전은_색인을_비우고_버전을_기록합니다(
-    index: tuple[PgProjectKnowledgeIndex, _Embeddings],
+    index: tuple[ProjectKnowledgeDao, _Embeddings],
 ) -> None:
     store, _ = index
     await store.replace_items(PROJECT, 3, (_item(FIRST, 1, "금요일에 배포한다"),))
@@ -223,14 +223,14 @@ async def test_항목이_모두_사라진_승인_버전은_색인을_비우고_�
 
 
 async def test_항목이_없는_프로젝트는_질의를_임베딩하지_않습니다(
-    index: tuple[PgProjectKnowledgeIndex, _Embeddings],
+    index: tuple[ProjectKnowledgeDao, _Embeddings],
 ) -> None:
     store, embeddings = index
     assert (await store.measure_axes(PROJECT, ("배포",)), embeddings.texts) == (((),), [])
 
 
 async def test_항목이_없는_프로젝트는_문턱_측정에서도_질의를_임베딩하지_않고_잰_쌍이_0입니다(
-    index: tuple[PgProjectKnowledgeIndex, _Embeddings],
+    index: tuple[ProjectKnowledgeDao, _Embeddings],
 ) -> None:
     store, embeddings = index
     measured = await store.measure_eligible(PROJECT, _proposals("배포"), ScoreFloorDto(0.0, 0.0))
@@ -238,7 +238,7 @@ async def test_항목이_없는_프로젝트는_문턱_측정에서도_질의를
 
 
 async def test_제공자가_질의_벡터를_덜_주면_의미_축을_비우지_않고_실패합니다(
-    index: tuple[PgProjectKnowledgeIndex, _Embeddings],
+    index: tuple[ProjectKnowledgeDao, _Embeddings],
 ) -> None:
     """질의와 벡터 배열의 길이가 다르면 SQL 이 모자란 쪽을 NULL 로 채워 의미 축이 조용히 사라집니다."""
     store, embeddings = index
@@ -249,7 +249,7 @@ async def test_제공자가_질의_벡터를_덜_주면_의미_축을_비우지_
 
 
 async def test_읽은_항목은_할_일_상태와_근거를_그대로_돌려주고_없는_참조는_뺍니다(
-    index: tuple[PgProjectKnowledgeIndex, _Embeddings],
+    index: tuple[ProjectKnowledgeDao, _Embeddings],
 ) -> None:
     store, _ = index
     task = ApprovedItem(
@@ -270,7 +270,7 @@ async def test_읽은_항목은_할_일_상태와_근거를_그대로_돌려주�
 
 
 async def test_교체가_끝나기_전에_다른_교체가_행을_바꾸면_앞_교체는_승인_버전을_기록하지_않습니다(
-    index: tuple[PgProjectKnowledgeIndex, _Embeddings],
+    index: tuple[ProjectKnowledgeDao, _Embeddings],
 ) -> None:
     store, embeddings = index
 
@@ -283,7 +283,7 @@ async def test_교체가_끝나기_전에_다른_교체가_행을_바꾸면_앞_
 
 
 async def test_회의_라벨_담당도_그대로_돌려줍니다(
-    index: tuple[PgProjectKnowledgeIndex, _Embeddings],
+    index: tuple[ProjectKnowledgeDao, _Embeddings],
 ) -> None:
     store, _ = index
     task = ApprovedItem(
@@ -301,7 +301,7 @@ async def test_회의_라벨_담당도_그대로_돌려줍니다(
 
 
 async def test_담당과_기한만_바뀐_할_일을_교체하면_새_담당과_기한을_돌려줍니다(
-    index: tuple[PgProjectKnowledgeIndex, _Embeddings],
+    index: tuple[ProjectKnowledgeDao, _Embeddings],
 ) -> None:
     store, _ = index
     before = ApprovedItem(
@@ -344,13 +344,13 @@ class _Vectors(_Embeddings):
 
 
 @pytest.fixture
-async def scored(schema: str) -> AsyncIterator[PgProjectKnowledgeIndex]:
+async def scored(schema: str) -> AsyncIterator[ProjectKnowledgeDao]:
     """항목 셋을 넣고 셋째의 임베딩을 비웁니다. 의미 축이 없는 항목은 표면 축으로만 넘어야 합니다."""
     sync = create_engine(schema)
     with sync.begin() as conn:
         conn.execute(text("TRUNCATE project_knowledge_index, project_knowledge_versions"))
     database = database_for(schema)
-    store = PgProjectKnowledgeIndex(database, _Vectors(), 64)
+    store = ProjectKnowledgeDao(database, _Vectors(), 64)
     await store.replace_items(
         PROJECT,
         3,
@@ -371,7 +371,7 @@ async def scored(schema: str) -> AsyncIterator[PgProjectKnowledgeIndex]:
 
 
 async def test_질의_벡터를_한_번만_바꿔도_축_값은_쌍마다_잰_값과_같습니다(
-    scored: PgProjectKnowledgeIndex, schema: str
+    scored: ProjectKnowledgeDao, schema: str
 ) -> None:
     sync = create_engine(schema)
     with sync.connect() as conn:
@@ -388,7 +388,7 @@ async def test_질의_벡터를_한_번만_바꿔도_축_값은_쌍마다_잰_�
 
 
 async def test_문턱을_넘은_축만_돌려주는_결과는_전체를_재고_거른_결과와_같습니다(
-    scored: PgProjectKnowledgeIndex,
+    scored: ProjectKnowledgeDao,
 ) -> None:
     """임베딩 없는 항목과 의미 점수로만 넘는 항목이 Python 규칙과 같은 쪽으로 갈리는지 봅니다."""
     (every,) = await scored.measure_axes(PROJECT, ("배포 일정",))
@@ -404,7 +404,7 @@ async def test_문턱을_넘은_축만_돌려주는_결과는_전체를_재고_�
 
 
 async def test_표면_점수가_문턱과_정확히_같은_항목은_넘은_것으로_봅니다(
-    scored: PgProjectKnowledgeIndex, schema: str
+    scored: ProjectKnowledgeDao, schema: str
 ) -> None:
     """읽어 온 축 값은 반올림된 문자열이라 문턱으로 되넘기면 경계보다 조금 아래가 됩니다. 원래 값을 따로 읽습니다."""
     sync = create_engine(schema)
@@ -420,7 +420,7 @@ async def test_표면_점수가_문턱과_정확히_같은_항목은_넘은_것�
 
 
 async def test_영벡터라_의미_점수가_NaN인_항목은_의미_문턱을_넘은_것으로_보지_않습니다(
-    scored: PgProjectKnowledgeIndex, schema: str
+    scored: ProjectKnowledgeDao, schema: str
 ) -> None:
     """Postgres 는 `NaN` 을 어느 수보다 크게 비교합니다. 그대로 두면 모든 항목이 의미 문턱을 넘습니다."""
     sync = create_engine(schema)
@@ -444,7 +444,7 @@ async def test_실시간_분류가_같은_명제로_산_임베딩만_다시_사�
     """id·revision·문장·모델이 모두 같은 저장본만 씁니다. 하나라도 다르면 새로 삽니다."""
     database = database_for(schema)
     vectors = _Vectors()
-    store = PgProjectKnowledgeIndex(database, vectors, 64)
+    store = ProjectKnowledgeDao(database, vectors, 64)
     sync = create_engine(schema)
     with sync.begin() as conn:
         conn.execute(text("TRUNCATE project_knowledge_index, project_knowledge_versions"))
@@ -494,7 +494,7 @@ async def test_저장본과_새로_산_임베딩이_섞여도_축은_자기_명�
     """저장본을 앞에 몰고 새로 산 것을 뒤에 붙이면 둘째 명제가 셋째 명제의 벡터로 잽니다."""
     database = database_for(schema)
     vectors = _Vectors()
-    store = PgProjectKnowledgeIndex(database, vectors, 64)
+    store = ProjectKnowledgeDao(database, vectors, 64)
     sync = create_engine(schema)
     with sync.begin() as conn:
         conn.execute(text("TRUNCATE project_knowledge_index, project_knowledge_versions"))

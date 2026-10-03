@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from sqlalchemy import all_, bindparam, func, select, update
 
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.relations import RelationArrivals, UnjudgedNoteDto
+from heymoa.application.interfaces.relations import RelationQueueRepository, UnjudgedNoteDto
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
 from heymoa.domain.value_objects.proposal import ProposalStatus
 from heymoa.infrastructure.injection import component
@@ -19,11 +19,11 @@ from heymoa.infrastructure.persistence.live.rows import LiveProgressRecord
 from heymoa.infrastructure.persistence.live.statements import ensure_progress_statement
 from heymoa.infrastructure.persistence.search.rows.proposal import ProposalIndexRecord
 
-__all__ = ["PgRelationArrivals"]
+__all__ = ["RelationQueueDao"]
 
 
 @component
-class PgRelationArrivals(BaseDao, RelationArrivals):
+class RelationQueueDao(BaseDao, RelationQueueRepository):
     @transactional(READ_ONLY)
     def load_judged_propositions(self, note_id: Tsid) -> frozenset[str]:
         judged = current_session().scalar(

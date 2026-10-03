@@ -28,7 +28,7 @@ from heymoa.infrastructure.config.settings import DatabaseSettings
 from heymoa.infrastructure.observability.database import OtelTransactionMetrics
 from heymoa.infrastructure.persistence.database.engine import create_engine
 from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
-from heymoa.infrastructure.persistence.live.progress import PgLiveProgresses
+from heymoa.infrastructure.persistence.live.progress import LiveProgressDao
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -68,7 +68,7 @@ async def _pull(
 ) -> tuple[tuple[AttemptDto, ...], LiveProgressDto | None]:
     database = TransactionRunner(create_engine(DatabaseSettings().url), OtelTransactionMetrics())
     try:
-        repository = PgLiveProgresses(database)
+        repository = LiveProgressDao(database)
         pulled = await repository.pull_waiting(note_id, datetime.now(UTC), span)
         return pulled, await repository.load_progress(note_id)
     finally:

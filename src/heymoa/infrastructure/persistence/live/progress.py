@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, aliased
 
 from heymoa.application.dto.live.dispatch import AttemptDto, LiveNoteStateDto, LiveProgressDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.live.progress import LiveProgresses
+from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.domain.value_objects.live_dispatch import (
     UNDELIVERED_FAILURES,
     AttemptStatus,
@@ -33,7 +33,7 @@ from heymoa.infrastructure.persistence.live.statements import (
     open_attempt_statement,
 )
 
-__all__ = ["PgLiveProgresses"]
+__all__ = ["LiveProgressDao"]
 
 _OPEN = fixed(LiveAttemptRecord.status, AttemptStatus.STARTED)
 _WAITING = fixed(LiveAttemptRecord.status, AttemptStatus.FAILED)
@@ -41,7 +41,7 @@ _ATTEMPTS = cast(Table, LiveAttemptRecord.__table__)
 
 
 @component
-class PgLiveProgresses(BaseDao, LiveProgresses):
+class LiveProgressDao(BaseDao, LiveProgressRepository):
     def __init__(
         self,
         database: Annotated[TransactionRunner, Inject],

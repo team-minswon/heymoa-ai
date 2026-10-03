@@ -10,7 +10,7 @@ from heymoa.application.dto.meeting_analysis.progress import AnalysisProgressDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus
 from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
-from heymoa.infrastructure.persistence.live.analysis_progress import PgMeetingAnalysisProgress
+from heymoa.infrastructure.persistence.live.analysis_progress import MeetingProgressDao
 from heymoa.infrastructure.persistence.live.rows import (
     LiveAttemptRecord,
     LiveProgressRecord,
@@ -38,9 +38,7 @@ def database(schema: str) -> Iterator[TransactionRunner]:
 
 
 async def test_진행_없음은_명시적인_빈_이력입니다(database: TransactionRunner) -> None:
-    assert await PgMeetingAnalysisProgress(database).load_progress(NOTE) == AnalysisProgressDto(
-        None, ()
-    )
+    assert await MeetingProgressDao(database).load_progress(NOTE) == AnalysisProgressDto(None, ())
 
 
 async def test_실패를_포함한_전체_이력을_한_질의로_읽습니다(database: TransactionRunner) -> None:
@@ -53,7 +51,7 @@ async def test_실패를_포함한_전체_이력을_한_질의로_읽습니다(d
 
     event.listen(database.engine, "before_cursor_execute", record_statement)
     try:
-        result = await PgMeetingAnalysisProgress(database).load_progress(NOTE)
+        result = await MeetingProgressDao(database).load_progress(NOTE)
     finally:
         event.remove(database.engine, "before_cursor_execute", record_statement)
     assert (
@@ -75,7 +73,7 @@ async def test_대기_칸의_시도는_다시_들_예정으로_읽습니다(data
     """준비 판정이 재처리를 기다리는 구간을 알아보는 근거입니다."""
     _seed_history(database)
 
-    result = await PgMeetingAnalysisProgress(database).load_progress(NOTE)
+    result = await MeetingProgressDao(database).load_progress(NOTE)
 
     assert [item.is_waiting for item in result.attempts if item.status is AttemptStatus.FAILED] == [
         True

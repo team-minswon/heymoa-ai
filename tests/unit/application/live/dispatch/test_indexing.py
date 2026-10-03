@@ -11,7 +11,7 @@ from tests.unit.application.live.dispatch.fakes import *
 from heymoa.application.interfaces.proposal_index import EmbeddingFillDto
 from heymoa.application.services.live_dispatch.indexing import LiveIndexService
 from tests.doubles.ports import Deleted
-from heymoa.application.interfaces.deleted_notes import DeletedNotes
+from heymoa.application.interfaces.deleted_notes import DeletedNoteRepository
 
 
 class _Index(_RecordingIndex):
@@ -33,7 +33,7 @@ def _service_with(
     repository: FakeLiveProgresses,
     index: _Index,
     runs: _ScriptedRuns | None = None,
-    deleted: DeletedNotes | None = None,
+    deleted: DeletedNoteRepository | None = None,
 ) -> LiveIndexService:
     return LiveIndexService(
         runs or _ScriptedRuns(snapshots=[_snapshot(ended=True)]),

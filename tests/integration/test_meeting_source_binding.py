@@ -20,7 +20,7 @@ from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingG
 from heymoa.infrastructure.agent.analysis.relation_refinement_graph import LangGraphRelationRefiner
 from heymoa.infrastructure.agent.analysis.relations_drafts_graph import LangGraphRelationsDrafts
 from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
-from heymoa.infrastructure.persistence.runs.meeting import PgMeetingRuns
+from heymoa.infrastructure.persistence.runs.meeting import MeetingAnalysisRunDao
 from heymoa.infrastructure.persistence.runs.meeting_archive import input_version
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
@@ -63,7 +63,7 @@ async def setup(database: TransactionRunner, factory: Any, payload: Any) -> Any:
     )
     generator = build(model)
     callbacks: list[bytes] = []
-    runs = PgMeetingRuns(database)
+    runs = MeetingAnalysisRunDao(database)
 
     def receive(request: httpx.Request) -> httpx.Response:
         callbacks.append(request.content)

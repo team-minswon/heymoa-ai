@@ -19,11 +19,11 @@ from heymoa.application.dto.notes import NoteProposals, NoteSnapshot, SpokenLine
 from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.context import ContextSource
-from heymoa.application.interfaces.deleted_notes import DeletedNotes, NoteDeletionDto
+from heymoa.application.interfaces.deleted_notes import DeletedNoteRepository, NoteDeletionDto
 from heymoa.application.interfaces.proposal_index import (
+    ProposalIndexReader,
     ProposalScoreDto,
     RelatedQueryDto,
-    ShortlistIndex,
     ShortlistQueryDto,
 )
 from heymoa.application.interfaces.turn_stream import TurnStream
@@ -102,7 +102,7 @@ class Search:
         return []
 
 
-class Deleted(DeletedNotes):
+class Deleted(DeletedNoteRepository):
     """삭제 표식입니다. 준 note 만 지워진 것으로 답하고, 물어본 것을 남깁니다."""
 
     def __init__(self, *deleted: Tsid) -> None:
@@ -172,7 +172,7 @@ class Sources(ContextSource):
         return tuple(line for line in self._lines if first <= line.sequence <= last)
 
 
-class SnapshotShortlistIndex(ShortlistIndex):
+class SnapshotShortlistIndex(ProposalIndexReader):
     """snapshot 을 그대로 색인처럼 보이게 합니다. **DB 가 없는 자리를 위한 것입니다.**
 
     피드가 없으면 색인이 비고, 그러면 신선도 판정이 후보를 전부 빼서 shortlist 가

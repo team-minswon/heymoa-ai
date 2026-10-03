@@ -35,8 +35,8 @@ from heymoa.application.dto.turn_events import (
     TurnFailed,
 )
 from heymoa.application.interfaces.agent import AgentSession
-from heymoa.application.interfaces.proposal_search import ProposalSearch
-from heymoa.application.interfaces.transcript_search import TranscriptSearch
+from heymoa.application.interfaces.proposal_search import ProposalReader
+from heymoa.application.interfaces.transcript_search import TranscriptReader
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.infrastructure.agent.chatbot.citation_marks import cited_answer
@@ -113,8 +113,8 @@ async def run_case(
     prompts: PromptSource,
     callbacks: CallbackFactory,
     settings: ChatSettings,
-    search: TranscriptSearch | None = None,
-    proposals: ProposalSearch | None = None,
+    search: TranscriptReader | None = None,
+    proposals: ProposalReader | None = None,
 ) -> list[TurnRun]:
     """케이스 하나를 멀티턴으로 돌리고 턴별 결과를 돌려줍니다.
 

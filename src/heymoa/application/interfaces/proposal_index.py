@@ -6,11 +6,11 @@ from heymoa.application.dto.live.proposal import Proposal
 from heymoa.application.identifiers.tsid import Tsid
 
 __all__ = [
-    "ProposalIndex",
+    "ProposalIndexWriter",
     "EmbeddingFillDto",
     "ProposalScoreDto",
     "RelatedQueryDto",
-    "ShortlistIndex",
+    "ProposalIndexReader",
     "ShortlistQueryDto",
 ]
 
@@ -33,7 +33,7 @@ class EmbeddingFillDto:
     """
 
 
-class ProposalIndex(ABC):
+class ProposalIndexWriter(ABC):
     """실시간 선별이 읽는 색인의 쓰는 쪽입니다.
 
     저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다.
@@ -94,7 +94,7 @@ class ProposalScoreDto:
     """
 
 
-class ShortlistIndex(ABC):
+class ProposalIndexReader(ABC):
     """저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다."""
 
     @abstractmethod

@@ -6,7 +6,7 @@ from dataclasses import replace
 from langchain.tools import ToolRuntime
 
 from heymoa.application.dto.notes import MeetingStatus, NoteSnapshot, SpokenLine
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptSearch
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
@@ -24,7 +24,7 @@ LINES = tuple(SpokenLine(f"말{at}", start_ms=at * 60_000, speaker="다인") for
 MEETING = NoteSnapshot(NOTE_ID, "출시 회의", MeetingStatus.ENDED, LINES, DEFAULT_SUMMARY)
 
 
-class _Search(TranscriptSearch):
+class _Search(TranscriptReader):
     """정해 둔 분(分)의 줄을 그 순서대로 돌려줍니다. 받은 범위를 남깁니다."""
 
     def __init__(self, minutes: Sequence[int] = (), *, breaks: bool = False) -> None:

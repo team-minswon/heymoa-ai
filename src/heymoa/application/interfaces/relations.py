@@ -14,19 +14,19 @@ from heymoa.domain.value_objects.relation_lifecycle import (
 )
 
 __all__ = [
-    "RelationArrivals",
+    "RelationQueueRepository",
     "RelationFlow",
     "RelationJudge",
     "RelationJudgeError",
-    "RelationLedger",
+    "RelationEventRepository",
     "RelationLedgerConflictError",
     "RelationLedgerError",
-    "RelationLeases",
+    "RelationClaimRepository",
     "UnjudgedNoteDto",
 ]
 
 
-class RelationLedger(ABC):
+class RelationEventRepository(ABC):
     """한 회의의 관계 이력입니다. 실시간 흐름의 작업 원장이고, 최종 관계는 회의 뒤 분석의
     RELATIONS 본문으로 server 에 갑니다(`docs/decisions/2026-10-01-relation-ledger-in-ai-db.md`).
 
@@ -70,7 +70,7 @@ class UnjudgedNoteDto:
     """색인이 열렸다고 아는, 판정을 안 받은 명제입니다."""
 
 
-class RelationArrivals(ABC):
+class RelationQueueRepository(ABC):
     """관계 판정을 받은 명제입니다. 관계 없음으로 끝난 명제도 들어 있어 다시 묻지 않습니다.
 
     관계 이력에는 간선이 생긴 명제만 남으므로 따로 둡니다.
@@ -93,7 +93,7 @@ class RelationArrivals(ABC):
         """덧붙이기만 합니다. 이미 기록된 명제를 다시 넣어도 됩니다."""
 
 
-class RelationLeases(ABC):
+class RelationClaimRepository(ABC):
     """회의 하나의 관계 흐름을 태스크 하나만 돌리게 하는 임대입니다. 판정 동안 연결을 쥐지 않습니다.
 
     저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다.

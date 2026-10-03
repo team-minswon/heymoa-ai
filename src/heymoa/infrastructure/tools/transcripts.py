@@ -21,7 +21,7 @@ from heymoa.application.dto.notes import (
     WorkspaceNotes,
 )
 from heymoa.application.dto.turn_events import ToolTarget
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptSearch
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
 from heymoa.application.policies.chat import RenderingLimits
 from heymoa.application.services.chat_references import ChatReferences
 from heymoa.application.services.failure_sites import failure_where
@@ -123,7 +123,7 @@ def build_transcripts_search(deps: ToolDeps, limits: RenderingLimits) -> BaseToo
 
 
 async def _search(
-    search: TranscriptSearch,
+    search: TranscriptReader,
     allowed: WorkspaceNotes,
     context: AgentContext,
     chosen: tuple[str, ...],
@@ -141,7 +141,7 @@ async def _search(
 
 
 async def _nothing_found(
-    search: TranscriptSearch, chosen: tuple[str, ...], context: AgentContext
+    search: TranscriptReader, chosen: tuple[str, ...], context: AgentContext
 ) -> str:
     """좁힌 회의 중 색인이 아직 없는 것이 있으면 그 사실을, 아니면 못 찾았다는 안내를 돌려줍니다."""
     if not chosen:
@@ -196,7 +196,7 @@ async def _read_note(context: AgentContext, note_id: str) -> NoteSnapshot | None
         return None
 
 
-def build_transcript_hop(search: TranscriptSearch, limits: RenderingLimits) -> BaseTool:
+def build_transcript_hop(search: TranscriptReader, limits: RenderingLimits) -> BaseTool:
     near_budget = LineBudget(
         limits.hop_neighbors, limits.found_line_chars, limits.tool_result_chars
     )
@@ -254,7 +254,7 @@ def build_transcript_hop(search: TranscriptSearch, limits: RenderingLimits) -> B
 
 
 async def _near_lines(
-    search: TranscriptSearch,
+    search: TranscriptReader,
     context: AgentContext,
     snapshot: NoteSnapshot,
     window: Sequence[SpokenLine],

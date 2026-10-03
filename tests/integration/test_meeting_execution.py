@@ -32,7 +32,7 @@ from heymoa.domain.entities.transcript import Transcript
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
 from heymoa.infrastructure.agent.analysis.relations_drafts_graph import LangGraphRelationsDrafts
 from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
-from heymoa.infrastructure.persistence.runs.meeting import PgMeetingRuns
+from heymoa.infrastructure.persistence.runs.meeting import MeetingAnalysisRunDao
 from heymoa.infrastructure.persistence.runs.meeting_archive import input_version
 from tests.doubles.ports import (
     EmptyAgendas,
@@ -89,7 +89,7 @@ class Generation:
 
 
 class Notifier:
-    def __init__(self, runs: PgMeetingRuns) -> None:
+    def __init__(self, runs: MeetingAnalysisRunDao) -> None:
         self.runs = runs
         self.calls: list[tuple[MeetingAnalysisRunDto, CallbackTarget]] = []
         self.fail = False
@@ -138,7 +138,7 @@ def _execution(
     timeout: float = 60.0,
     report_regions: Callable[[MeetingAnalysisRunDto], None] | None = None,
 ) -> tuple[MeetingExecution, Generation, Notifier]:
-    runs = PgMeetingRuns(database)
+    runs = MeetingAnalysisRunDao(database)
     generation = Generation()
     notifier = Notifier(runs)
     service = MeetingExecution(
@@ -158,7 +158,7 @@ def _execution(
 @pytest.fixture
 def setup(
     database: TransactionRunner,
-) -> tuple[MeetingExecution, PgMeetingRuns, Generation, Notifier]:
+) -> tuple[MeetingExecution, MeetingAnalysisRunDao, Generation, Notifier]:
     service, generation, notifier = _execution(database, idle_indexing(), timeout=1.0)
     return service, notifier.runs, generation, notifier
 
@@ -322,7 +322,7 @@ async def test_준비_실패는_보관하고_재요청에_관측됩니다(
         async def generate_project_relations(self, *args: Any) -> Any:
             pytest.fail("준비 실패 뒤 모델을 호출했습니다")
 
-    runs = PgMeetingRuns(database)
+    runs = MeetingAnalysisRunDao(database)
     notifier = Notifier(runs)
     service = MeetingExecution(
         runs,
@@ -401,7 +401,7 @@ async def test_단순_재접수가_예약된_생성을_막지_않습니다(
     reached = anyio.Event()
     release = anyio.Event()
 
-    class PausedRead(PgMeetingRuns):
+    class PausedRead(MeetingAnalysisRunDao):
         pause = True
 
         async def load(self, run_id: Tsid) -> MeetingAnalysisRunDto | None:
@@ -464,7 +464,7 @@ async def test_한_판_기한을_넘기면_끝난_영역을_실어_종결_콜백
             await asyncio.sleep(3600)
             raise AssertionError("기한이 먼저 끊습니다")
 
-    runs = PgMeetingRuns(database)
+    runs = MeetingAnalysisRunDao(database)
     notifier = Notifier(runs)
     service = MeetingExecution(
         runs,

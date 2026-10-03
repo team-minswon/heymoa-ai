@@ -13,7 +13,7 @@ from sqlalchemy import create_engine, event, text
 
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.value_objects.search import NoteScope
-from heymoa.infrastructure.persistence.search import PgTrigramSearch, trgm
+from heymoa.infrastructure.persistence.search import TranscriptTrigramDao, trgm
 from tests.doubles.database import database_for
 
 NOTE_ID = "0NOTE00000001"
@@ -49,33 +49,33 @@ def seeded(schema: str) -> Iterator[str]:
 
 
 @pytest.fixture
-async def lane(seeded: str) -> AsyncIterator[PgTrigramSearch]:
+async def lane(seeded: str) -> AsyncIterator[TranscriptTrigramDao]:
     database = database_for(seeded)
-    yield PgTrigramSearch(database, THRESHOLD)
+    yield TranscriptTrigramDao(database, THRESHOLD)
     database.engine.dispose()
 
 
-async def test_기본_문턱이면_못_찾을_짧은_질의를_찾는다(lane: PgTrigramSearch) -> None:
+async def test_기본_문턱이면_못_찾을_짧은_질의를_찾는다(lane: TranscriptTrigramDao) -> None:
     """`set_config`가 빠지면 기본 0.3이라 여기서 0건이 됩니다."""
     found = await lane.find_similar(SCOPE, "롤백", 5)
 
     assert [hit.hit.start_ms for hit in found] == [0]
 
 
-async def test_범위_밖_노트는_같은_본문이어도_안_나온다(lane: PgTrigramSearch) -> None:
+async def test_범위_밖_노트는_같은_본문이어도_안_나온다(lane: TranscriptTrigramDao) -> None:
     """같은 말이 남의 노트에도 있습니다. 필터가 빠지면 워크스페이스가 새어 나갑니다."""
     found = await lane.find_similar(SCOPE, "롤백", 5)
 
     assert {hit.hit.note_id for hit in found} == {NOTE_ID}
 
 
-async def test_겹치지_않는_질의는_아무것도_안_올린다(lane: PgTrigramSearch) -> None:
+async def test_겹치지_않는_질의는_아무것도_안_올린다(lane: TranscriptTrigramDao) -> None:
     found = await lane.find_similar(SCOPE, "환율 헤지 포지션", 5)
 
     assert found == []
 
 
-async def test_올린_조각에_키워드_축을_달아_준다(lane: PgTrigramSearch) -> None:
+async def test_올린_조각에_키워드_축을_달아_준다(lane: TranscriptTrigramDao) -> None:
     found = await lane.find_similar(SCOPE, "롤백", 5)
 
     assert found[0].channels == {RetrievalChannel.TRIGRAM}
@@ -84,8 +84,8 @@ async def test_올린_조각에_키워드_축을_달아_준다(lane: PgTrigramSe
 async def test_문턱을_올린_레인은_같은_풀에서도_따로_판정한다(seeded: str) -> None:
     """느슨한 레인이 먼저 돌아도 엄한 레인이 그 문턱을 물려받으면 안 됩니다."""
     database = database_for(seeded)
-    loose = PgTrigramSearch(database, THRESHOLD)
-    strict = PgTrigramSearch(database, 0.9)
+    loose = TranscriptTrigramDao(database, THRESHOLD)
+    strict = TranscriptTrigramDao(database, 0.9)
 
     await loose.find_similar(SCOPE, "롤백", 5)
     found = await strict.find_similar(SCOPE, "롤백", 5)
@@ -125,7 +125,7 @@ async def test_ORM_이_만든_질의도_trigram_연산자를_맨_칸에_겁니�
 
     event.listen(database.engine, "before_cursor_execute", capture)
     try:
-        await PgTrigramSearch(database, THRESHOLD).find_similar(SCOPE, "롤백", 5)
+        await TranscriptTrigramDao(database, THRESHOLD).find_similar(SCOPE, "롤백", 5)
     finally:
         event.remove(database.engine, "before_cursor_execute", capture)
     [(statement, parameters)] = sent
@@ -141,7 +141,7 @@ async def test_범위가_커서_표_전체_색인으로_가도_결과가_같습�
 ) -> None:
     """범위 크기로 쿼리 모양만 고릅니다. 어느 쪽이든 같은 조각을 같은 순서로 돌려줘야 합니다."""
     database = database_for(seeded)
-    lane = PgTrigramSearch(database, THRESHOLD)
+    lane = TranscriptTrigramDao(database, THRESHOLD)
     scope_first = await lane.find_similar(SCOPE, "롤백", 5)
     monkeypatch.setattr(trgm, "_SCOPE_FIRST_MAX_ROWS", 0)
 
@@ -165,7 +165,7 @@ async def test_범위_행이_상한과_같으면_범위_먼저_갈래를_탑니�
 
     event.listen(database.engine, "before_cursor_execute", capture)
     try:
-        await PgTrigramSearch(database, THRESHOLD).find_similar(SCOPE, "롤백", 5)
+        await TranscriptTrigramDao(database, THRESHOLD).find_similar(SCOPE, "롤백", 5)
     finally:
         event.remove(database.engine, "before_cursor_execute", capture)
     database.engine.dispose()

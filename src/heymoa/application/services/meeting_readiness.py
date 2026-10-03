@@ -6,7 +6,7 @@ from collections.abc import Awaitable, Callable, Iterable
 from heymoa.application.dto.meeting_analysis.input import AppliedRange, MeetingInput
 from heymoa.application.dto.meeting_analysis.progress import AnalysisProgressDto
 from heymoa.application.dto.meeting_analysis.result import RegionFailure
-from heymoa.application.interfaces.meeting_analysis import MeetingAnalysisProgress
+from heymoa.application.interfaces.meeting_analysis import MeetingProgressReader
 from heymoa.application.policies.meeting_analysis import ReadinessWaitPolicy
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.value_objects.live_dispatch import (
@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 class MeetingReadinessCheck:
     def __init__(
         self,
-        progress: MeetingAnalysisProgress,
+        progress: MeetingProgressReader,
         wait: ReadinessWaitPolicy,
         *,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,

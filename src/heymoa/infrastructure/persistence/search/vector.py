@@ -3,7 +3,7 @@ from typing import Annotated
 
 from sqlalchemy import func, select
 
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptSearch
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
 from heymoa.infrastructure.error_mapping import error_mapped
@@ -18,13 +18,13 @@ from heymoa.infrastructure.persistence.search.embeddings import Embeddings
 from heymoa.infrastructure.persistence.search.rows import TranscriptUnitRecord
 from heymoa.infrastructure.persistence.search.unavailable import UNAVAILABLE
 
-__all__ = ["PgVectorSearch"]
+__all__ = ["TranscriptVectorDao"]
 
 _CHANNELS = frozenset({RetrievalChannel.VECTOR})
 
 
 @component
-class PgVectorSearch(BaseDao, TranscriptSearch):
+class TranscriptVectorDao(BaseDao, TranscriptReader):
     """환언이 많은 질의에 셉니다. 표면이 달라도 뜻이 같으면 찾습니다."""
 
     def __init__(

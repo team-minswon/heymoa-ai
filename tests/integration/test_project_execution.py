@@ -29,7 +29,7 @@ from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.project_execution import ProjectExecution
 from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
-from heymoa.infrastructure.persistence.runs.project import PgProjectRuns
+from heymoa.infrastructure.persistence.runs.project import ProjectAnalysisRunDao
 from heymoa.infrastructure.persistence.runs.project_archive import input_version
 from heymoa.infrastructure.server.project_notifier import HttpProjectResultNotifier
 from tests.factories.policies import RUN_LEASE
@@ -81,10 +81,10 @@ def build(
     notifier: Notifier,
     report_stage: Callable[[ProjectStageReport], None] | None = None,
     monotonic: Callable[[], float] = time.perf_counter,
-    runs: PgProjectRuns | None = None,
+    runs: ProjectAnalysisRunDao | None = None,
 ) -> ProjectExecution:
     return ProjectExecution(
-        runs or PgProjectRuns(database),
+        runs or ProjectAnalysisRunDao(database),
         generation,
         notifier,
         identifier_factory=new_tsid,
@@ -103,7 +103,7 @@ async def test_새_요청은_생성하고_전달한_뒤_참입니다(
 
     assert await service.execute_queued(job.request, REQUESTED_AT) is True
 
-    run = await PgProjectRuns(database).accept(job)
+    run = await ProjectAnalysisRunDao(database).accept(job)
     assert (run.status, generation.calls, notifier.runs) == (
         ProjectRunStatus.TERMINAL,
         1,
@@ -114,7 +114,7 @@ async def test_새_요청은_생성하고_전달한_뒤_참입니다(
 async def test_다른_태스크의_임대가_남았으면_생성도_전달도_없이_거짓입니다(
     database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
-    runs = PgProjectRuns(database)
+    runs = ProjectAnalysisRunDao(database)
     await runs.accept(job)
     await runs.start(job.run_id, new_tsid(), 60)
     generation, notifier = Generation(), Notifier()
@@ -171,7 +171,7 @@ async def test_새_요청_식별자는_종결_뒤에도_새로_생성합니다(
 async def test_끊긴_실행은_처음부터_한_번_다시_돕니다(
     database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
-    runs = PgProjectRuns(database)
+    runs = ProjectAnalysisRunDao(database)
     await runs.accept(job)
     await runs.start(job.run_id, new_tsid(), -1)
     generation, notifier = Generation(), Notifier()
@@ -187,7 +187,7 @@ async def test_끊긴_실행은_처음부터_한_번_다시_돕니다(
 async def test_두_번째로_끊기면_중단으로_종결해_보냅니다(
     database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
-    runs = PgProjectRuns(database)
+    runs = ProjectAnalysisRunDao(database)
     await runs.accept(job)
     await runs.start(job.run_id, new_tsid(), -1)
     assert await runs.restart_stale(job.run_id) is not None
@@ -220,7 +220,7 @@ async def test_임대를_못_놓아도_원래_예외를_올리고_WARNING_을_�
     job: ProjectAnalysisJob,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    class StuckDrop(PgProjectRuns):
+    class StuckDrop(ProjectAnalysisRunDao):
         async def drop_lease(self, run_id: Tsid, owner: Tsid) -> ProjectAnalysisRunDto:
             raise OSError("db down")
 
@@ -252,7 +252,7 @@ async def test_종료로_취소된_실행은_재시작_횟수를_쓰지_않고_�
 
     await _cancel_mid_run(service, generation, job)
 
-    run = await PgProjectRuns(database).accept(job)
+    run = await ProjectAnalysisRunDao(database).accept(job)
     assert (run.status, run.owner, run.restarted) == (ProjectRunStatus.ACCEPTED, None, False)
 
 
@@ -276,7 +276,7 @@ async def test_종료_정리가_실패하면_WARNING_만_남기고_취소를_올
     job: ProjectAnalysisJob,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    class BrokenRelease(PgProjectRuns):
+    class BrokenRelease(ProjectAnalysisRunDao):
         async def release(self, run_id: Tsid, expected_owner: Tsid) -> ProjectAnalysisRunDto:
             raise OSError("db down")
 
@@ -298,7 +298,7 @@ async def test_종료_정리가_실패하면_WARNING_만_남기고_취소를_올
 async def test_다른_태스크가_먼저_넘겨받았으면_전달_없이_거짓입니다(
     database: TransactionRunner, factory: Any, job: ProjectAnalysisJob, step: str
 ) -> None:
-    class Taken(PgProjectRuns):
+    class Taken(ProjectAnalysisRunDao):
         async def start(
             self, run_id: Tsid, owner: Tsid, lease_seconds: float
         ) -> ProjectAnalysisRunDto:
@@ -400,7 +400,7 @@ async def test_다시_보내도_같은_거절이면_종결로_두고_메시지�
         assert await service.execute_queued(job.request, REQUESTED_AT) is True
         assert await service.execute_queued(job.request, REQUESTED_AT) is True
 
-    run = await PgProjectRuns(database).accept(job)
+    run = await ProjectAnalysisRunDao(database).accept(job)
     assert (run.status, generation.calls) == (ProjectRunStatus.TERMINAL, 1)
 
 

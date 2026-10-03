@@ -6,7 +6,7 @@
 
 진행 중인 회의만 돌립니다. 끝난 회의의 관계는 회의 뒤 분석의 RELATIONS 가 맡습니다.
 
-같은 회의는 이 프로세스에서 하나만 돕니다. 태스크 사이는 판정 전에 잡는 회의 임대(`RelationLeases`)가
+같은 회의는 이 프로세스에서 하나만 돕니다. 태스크 사이는 판정 전에 잡는 회의 임대(`RelationClaimRepository`)가
 막습니다. 도는 동안 온 신호는 대기열에 쌓지 않고 회의별로 합쳐 두었다가 (같은 명제의 변경은 마지막 것)
 실행이 끝나면 한 번 더 돌립니다. 다른 태스크의 임대에 막힌 신호의 끝점 변화도 같은 식으로 합쳐 두었다가
 다음 tick 에 다시 임대를 잡습니다 — 폴링은 판정 안 받은 명제만 집어 끝점 변화를 다시 찾지 못합니다. 도는 동안 온 폴링은 건너뜁니다 — 도는
@@ -31,9 +31,9 @@ from heymoa.application.dto.relations import RelationCounts
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.relations import (
-    RelationArrivals,
+    RelationClaimRepository,
     RelationFlow,
-    RelationLeases,
+    RelationQueueRepository,
     UnjudgedNoteDto,
 )
 
@@ -122,8 +122,8 @@ class LiveRelationService:
         self,
         flow: RelationFlow,
         runs: LiveRuns,
-        arrivals: RelationArrivals,
-        leases: RelationLeases,
+        arrivals: RelationQueueRepository,
+        leases: RelationClaimRepository,
         *,
         notes_per_tick: int,
         lease_seconds: float,

@@ -24,8 +24,8 @@ from heymoa.infrastructure.persistence.database.engine import create_engine as c
 from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
 from heymoa.infrastructure.persistence.search import (
     DIMENSIONS,
-    PgProposalSearch,
-    PgVectorSearch,
+    ProposalSearchDao,
+    TranscriptVectorDao,
 )
 from heymoa.infrastructure.persistence.turn_lock import ValkeyTurnLock
 from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
@@ -153,8 +153,8 @@ def _services(
     models = _FixedRegistry(model)
     prompts = StaticPrompts(load_policies().prompt_fallbacks)
     vectors = embeddings or FakeEmbeddings()
-    search = PgVectorSearch(database, vectors)
-    proposals = PgProposalSearch(database, vectors, TRANSCRIPT_SEARCH.trigram_threshold)
+    search = TranscriptVectorDao(database, vectors)
+    proposals = ProposalSearchDao(database, vectors, TRANSCRIPT_SEARCH.trigram_threshold)
     runner = build_chat_runner(
         load_policies(),
         models,

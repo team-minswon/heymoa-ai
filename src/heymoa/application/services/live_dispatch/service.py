@@ -18,7 +18,7 @@ from anyio.abc import TaskGroup
 
 from heymoa.application.dto.live.dispatch import AttemptDto, LiveNoteStateDto, LiveProgressDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
-from heymoa.application.interfaces.deleted_notes import DeletedNotes
+from heymoa.application.interfaces.deleted_notes import DeletedNoteRepository
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.errors import (
     LiveAuthError,
@@ -28,12 +28,12 @@ from heymoa.application.interfaces.live.errors import (
 )
 from heymoa.application.interfaces.live.judge import PropositionJudge
 from heymoa.application.interfaces.live.payloads import ApplyRequestWriter
-from heymoa.application.interfaces.live.progress import LiveProgresses
+from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.live.source import LiveSource
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
-from heymoa.application.interfaces.proposal_index import ProposalIndex
-from heymoa.application.interfaces.transcript_units import TranscriptUnits
+from heymoa.application.interfaces.proposal_index import ProposalIndexWriter
+from heymoa.application.interfaces.transcript_units import TranscriptUnitRepository
 from heymoa.application.policies.judgement import JudgementPolicy
 from heymoa.application.policies.live_batching import WaitingTail, select_batch
 from heymoa.application.policies.runtime import BatchGatePolicy, LiveLanePolicy
@@ -119,7 +119,7 @@ _STATES = "states"
 @dataclass(frozen=True, slots=True)
 class _Dependencies:
     source: LiveSource
-    repository: LiveProgresses
+    repository: LiveProgressRepository
     tokenizer: TokenCodec
     token_threshold: int
     time_threshold: timedelta
@@ -140,14 +140,14 @@ class LiveDispatchService:
         runs: LiveRuns,
         classifier: ContextClassifier,
         writer: ApplyRequestWriter,
-        repository: LiveProgresses,
+        repository: LiveProgressRepository,
         tokenizer: TokenCodec,
-        units: TranscriptUnits,
-        index: ProposalIndex,
+        units: TranscriptUnitRepository,
+        index: ProposalIndexWriter,
         *,
         judge: PropositionJudge | None = None,
         judgement: JudgementPolicy,
-        deleted_notes: DeletedNotes,
+        deleted_notes: DeletedNoteRepository,
         clock: Callable[[], datetime] | None = None,
         monotonic: Callable[[], float] = time.perf_counter,
         run_key_factory: Callable[[], Tsid] = new_tsid,

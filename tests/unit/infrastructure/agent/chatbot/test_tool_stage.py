@@ -21,7 +21,7 @@ from langgraph.graph import END, START, StateGraph
 from heymoa.application.dto.credentials import ToolCredentials
 from heymoa.application.dto.notes import NoteProposals, NoteSnapshot, SpokenLine, WorkspaceNotes
 from heymoa.application.interfaces.context import ContextSource
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptSearch
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.domain.value_objects.search import NoteScope
@@ -113,7 +113,7 @@ class _NoSources(ContextSource):
         raise AssertionError("도구가 컨텍스트를 부르지 않아야 합니다")
 
 
-class _NoSearch(TranscriptSearch):
+class _NoSearch(TranscriptReader):
     """검색 도구를 안 부르는 테스트라 빈 구현입니다."""
 
     async def reindex(self, note_id: str, chunks: Sequence[TranscriptUnit]) -> None:

@@ -10,10 +10,10 @@ from heymoa.application.dto.meeting_analysis.result import (
 from heymoa.application.dto.meeting_analysis.run import MeetingAnalysisRunDto
 from heymoa.application.identifiers.tsid import Tsid
 
-__all__ = ["MeetingRuns"]
+__all__ = ["MeetingAnalysisRunRepository"]
 
 
-class MeetingRuns(Protocol):
+class MeetingAnalysisRunRepository(Protocol):
     """고정 요청과 결과를 원자적으로 보관합니다. 보관 오류를 정상 빈 결과로 바꾸지 않습니다.
 
     저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다.

@@ -1,4 +1,4 @@
-"""회의 분석 실행 보관소입니다. 같은 몸통(`PgRuns`)에 회의에만 있는 접수 · 영역 보관 · 중단을 더합니다."""
+"""회의 분석 실행 보관소입니다. 같은 몸통(`AnalysisRunDao`)에 회의에만 있는 접수 · 영역 보관 · 중단을 더합니다."""
 
 from sqlalchemy import exists, select
 from sqlalchemy.dialects.postgresql import insert
@@ -17,20 +17,20 @@ from heymoa.application.dto.meeting_analysis.run import (
     MeetingRunStatus,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.meeting_runs import MeetingRuns
+from heymoa.application.interfaces.meeting_runs import MeetingAnalysisRunRepository
 from heymoa.infrastructure.injection import component
 from heymoa.infrastructure.persistence.database.repository import transactional
 from heymoa.infrastructure.persistence.database.transaction import current_session, database_now
 from heymoa.infrastructure.persistence.deleted_notes import DeletedNoteRecord
 from heymoa.infrastructure.persistence.runs.meeting_archive import archive_region, snapshot_job
-from heymoa.infrastructure.persistence.runs.repository import PgRuns
+from heymoa.infrastructure.persistence.runs.repository import AnalysisRunDao
 from heymoa.infrastructure.persistence.runs.rows import MeetingRunRecord
 
-__all__ = ["PgMeetingRuns"]
+__all__ = ["MeetingAnalysisRunDao"]
 
 
 @component
-class PgMeetingRuns(PgRuns[MeetingAnalysisRunDto], MeetingRuns):
+class MeetingAnalysisRunDao(AnalysisRunDao[MeetingAnalysisRunDto], MeetingAnalysisRunRepository):
     record_type = MeetingRunRecord
     missing = MeetingRunConflictError
 

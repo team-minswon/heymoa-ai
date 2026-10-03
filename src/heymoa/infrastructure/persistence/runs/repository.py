@@ -19,7 +19,7 @@ from heymoa.infrastructure.persistence.database.transaction import (
 )
 from heymoa.infrastructure.persistence.runs.rows import RunRecord
 
-__all__ = ["PgRuns"]
+__all__ = ["AnalysisRunDao"]
 
 
 class _LeasedRun(Protocol):
@@ -32,7 +32,7 @@ class _LeasedRun(Protocol):
     def drop_lease(self, owner: Tsid, now: datetime) -> Self: ...
 
 
-class PgRuns[RunT: _LeasedRun](BaseDao):
+class AnalysisRunDao[RunT: _LeasedRun](BaseDao):
     record_type: ClassVar[type[RunRecord]]
     missing: ClassVar[type[Exception]]
 

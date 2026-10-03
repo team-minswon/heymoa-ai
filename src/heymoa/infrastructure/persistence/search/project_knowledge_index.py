@@ -29,7 +29,7 @@ from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.project_knowledge_index import (
     EligibleScoresDto,
     KnowledgeScoreDto,
-    ProjectKnowledgeIndex,
+    ProjectKnowledgeRepository,
     ScoreFloorDto,
 )
 from heymoa.infrastructure.injection import Inject, component
@@ -48,7 +48,7 @@ from heymoa.infrastructure.persistence.search.rows.project_knowledge_item import
     to_index_row,
 )
 
-__all__ = ["PgProjectKnowledgeIndex"]
+__all__ = ["ProjectKnowledgeDao"]
 
 _ITEM = ProjectKnowledgeItemRecord
 _ITEMS = cast(Table, ProjectKnowledgeItemRecord.__table__)
@@ -60,7 +60,7 @@ _EVERY_PAIR = ScoreFloorDto(surface=0.0, semantic=1.0)
 
 
 @component
-class PgProjectKnowledgeIndex(BaseDao, ProjectKnowledgeIndex):
+class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
     def __init__(
         self,
         database: Annotated[TransactionRunner, Inject],

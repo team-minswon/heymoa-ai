@@ -4,9 +4,9 @@ import httpx
 import redis.asyncio as valkey
 from langgraph.checkpoint.base import BaseCheckpointSaver
 
-from heymoa.application.interfaces.project_knowledge_index import ProjectKnowledgeIndex
-from heymoa.application.interfaces.proposal_search import ProposalSearch
-from heymoa.application.interfaces.transcript_search import TranscriptSearch
+from heymoa.application.interfaces.project_knowledge_index import ProjectKnowledgeRepository
+from heymoa.application.interfaces.proposal_search import ProposalReader
+from heymoa.application.interfaces.transcript_search import TranscriptReader
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.note_deletion import DeletedNoteSweep, NoteDeletedHandler
 from heymoa.infrastructure import observability
@@ -19,7 +19,7 @@ from heymoa.infrastructure.llm.prompts import (
 )
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
-from heymoa.infrastructure.persistence.deleted_notes import PgDeletedNotes
+from heymoa.infrastructure.persistence.deleted_notes import DeletedNoteDao
 from heymoa.infrastructure.persistence.turn_lock import ValkeyTurnLock
 from heymoa.infrastructure.policies.loading import Policies
 from heymoa.infrastructure.workers.deleted_note_sweep import (
@@ -36,7 +36,7 @@ __all__ = [
 
 
 def queue_consumer(settings: Settings, registry: Registry) -> SqsConsumer:
-    deleted = registry.get(PgDeletedNotes)
+    deleted = registry.get(DeletedNoteDao)
     return SqsConsumer(
         build_sqs_client(),
         settings.runtime.queue_name,
@@ -46,7 +46,7 @@ def queue_consumer(settings: Settings, registry: Registry) -> SqsConsumer:
 
 
 def deleted_note_sweep(registry: Registry) -> DeletedNoteSweepWorker:
-    service = DeletedNoteSweep(registry.get(PgDeletedNotes))
+    service = DeletedNoteSweep(registry.get(DeletedNoteDao))
     return DeletedNoteSweepWorker(service, interval_seconds=SWEEP_INTERVAL_SECONDS)
 
 
@@ -57,7 +57,7 @@ def build_chat(
     server: httpx.AsyncClient,
     models: ModelRegistry,
     prompts: PromptSource,
-    searches: tuple[TranscriptSearch, ProposalSearch, ProjectKnowledgeIndex],
+    searches: tuple[TranscriptReader, ProposalReader, ProjectKnowledgeRepository],
     checkpointer: BaseCheckpointSaver[str],
     tracing: observability.Callbacks,
 ) -> ChatMessageService:

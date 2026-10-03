@@ -18,7 +18,7 @@ from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
 from heymoa.infrastructure.persistence.search import (
-    PgTranscriptIndex,
+    TranscriptIndexDao,
     TranscriptUnitRecord,
 )
 from heymoa.infrastructure.policies.loading import load_policies
@@ -50,7 +50,7 @@ def factory(embeddings_db: str) -> Iterator[TransactionRunner]:
 
 def _indexing(factory: TransactionRunner) -> TranscriptIndexingService:
     """진짜 검색 구현에 가짜 벡터만 끼웁니다. 조각을 나누는 규칙은 도메인이 갖습니다."""
-    store = PgTranscriptIndex(factory, FakeEmbeddings())
+    store = TranscriptIndexDao(factory, FakeEmbeddings())
     return TranscriptIndexingService(
         store, TiktokenMeasure(EMBEDDING.model), INDEXING.max_chunk_size
     )
@@ -174,7 +174,7 @@ async def test_전사가_비면_행이_남지_않는다(
     factory: TransactionRunner,
 ) -> None:
     embeddings = FakeEmbeddings()
-    store = PgTranscriptIndex(factory, embeddings)
+    store = TranscriptIndexDao(factory, embeddings)
     index = TranscriptIndexingService(
         store, TiktokenMeasure(EMBEDDING.model), INDEXING.max_chunk_size
     )

@@ -6,10 +6,10 @@ from heymoa.application.dto.live.dispatch import AttemptDto, LiveNoteStateDto, L
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
 
-__all__ = ["LiveProgresses"]
+__all__ = ["LiveProgressRepository"]
 
 
-class LiveProgresses(ABC):
+class LiveProgressRepository(ABC):
     """노트당 진행 상태 셋(워터마크·경계·lane)과 시도 로그입니다.
 
     저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다.

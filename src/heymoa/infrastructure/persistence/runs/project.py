@@ -1,4 +1,4 @@
-"""프로젝트 분석 실행 보관소입니다. 같은 몸통(`PgRuns`)에 프로젝트에만 있는 접수 · 결과 보관을 더합니다."""
+"""프로젝트 분석 실행 보관소입니다. 같은 몸통(`AnalysisRunDao`)에 프로젝트에만 있는 접수 · 결과 보관을 더합니다."""
 
 from sqlalchemy.dialects.postgresql import insert
 
@@ -13,19 +13,19 @@ from heymoa.application.dto.project_analysis.run import (
     ProjectRunStatus,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.project_analysis import ProjectRuns
+from heymoa.application.interfaces.project_analysis import ProjectAnalysisRunRepository
 from heymoa.infrastructure.injection import component
 from heymoa.infrastructure.persistence.database.repository import transactional
 from heymoa.infrastructure.persistence.database.transaction import current_session
 from heymoa.infrastructure.persistence.runs.project_archive import archive_result, snapshot_job
-from heymoa.infrastructure.persistence.runs.repository import PgRuns
+from heymoa.infrastructure.persistence.runs.repository import AnalysisRunDao
 from heymoa.infrastructure.persistence.runs.rows import ProjectRunRecord
 
-__all__ = ["PgProjectRuns"]
+__all__ = ["ProjectAnalysisRunDao"]
 
 
 @component
-class PgProjectRuns(PgRuns[ProjectAnalysisRunDto], ProjectRuns):
+class ProjectAnalysisRunDao(AnalysisRunDao[ProjectAnalysisRunDto], ProjectAnalysisRunRepository):
     record_type = ProjectRunRecord
     missing = ProjectRunConflictError
 

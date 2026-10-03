@@ -6,9 +6,9 @@ from heymoa.application.dto.live.change import Change
 from heymoa.application.dto.relations import RelationQuery
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.proposal_index import (
+    ProposalIndexReader,
     ProposalScoreDto,
     RelatedQueryDto,
-    ShortlistIndex,
     ShortlistQueryDto,
 )
 from heymoa.application.interfaces.relations import RelationJudge
@@ -39,7 +39,7 @@ def _proposal(number: int, created: int, **overrides: object) -> Proposal:
     return Proposal(**values)  # type: ignore[arg-type]
 
 
-class _Index(ShortlistIndex):
+class _Index(ProposalIndexReader):
     """명제 번호 → 표면형 점수를 질의마다 그대로 돌려주고, 받은 질의를 남깁니다."""
 
     def __init__(self, surface: Mapping[int, float] | None = None) -> None:
@@ -70,7 +70,7 @@ async def _cycle(
     judged: frozenset[str] = frozenset(),
     changes: Sequence[Change] = (),
     policy: RelationPolicy = _POLICY,
-    index: ShortlistIndex | None = None,
+    index: ProposalIndexReader | None = None,
 ) -> RelationCycle | None:
     stage = RelationStage(
         FakeRelationLedger(),

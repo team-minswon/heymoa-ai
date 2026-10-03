@@ -3,7 +3,7 @@ from typing import Annotated, Any
 
 from sqlalchemy import func, select
 
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptSearch
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
 from heymoa.infrastructure.error_mapping import error_mapped
@@ -17,7 +17,7 @@ from heymoa.infrastructure.persistence.database.transaction import (
 from heymoa.infrastructure.persistence.search.rows import TranscriptUnitRecord
 from heymoa.infrastructure.persistence.search.unavailable import UNAVAILABLE
 
-__all__ = ["PgTrigramSearch"]
+__all__ = ["TranscriptTrigramDao"]
 
 _CHANNELS = frozenset({RetrievalChannel.TRIGRAM})
 
@@ -27,7 +27,7 @@ _SCOPE_FIRST_MAX_ROWS = 9000
 
 
 @component
-class PgTrigramSearch(BaseDao, TranscriptSearch):
+class TranscriptTrigramDao(BaseDao, TranscriptReader):
     """표면이 겹치는 말에 셉니다. 짧은 용어와 약어가 여기 걸립니다."""
 
     def __init__(self, database: Annotated[TransactionRunner, Inject], threshold: float) -> None:

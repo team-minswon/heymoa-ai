@@ -5,7 +5,7 @@ from typing import Protocol
 
 from heymoa.application.identifiers.tsid import Tsid
 
-__all__ = ["DeletedNotes", "NoteDeletionDto"]
+__all__ = ["DeletedNoteRepository", "NoteDeletionDto"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -16,7 +16,7 @@ class NoteDeletionDto:
     """`None` 이면 server 가 목록을 잘랐습니다. 보관된 입력 안의 note id 로 찾습니다(느린 길)."""
 
 
-class DeletedNotes(Protocol):
+class DeletedNoteRepository(Protocol):
     """저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다."""
 
     async def purge(self, deletion: NoteDeletionDto) -> int:

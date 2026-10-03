@@ -17,7 +17,7 @@ from heymoa.application.dto.meeting_analysis.run import MeetingAnalysisRunDto, M
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
-from heymoa.infrastructure.persistence.runs.meeting import PgMeetingRuns
+from heymoa.infrastructure.persistence.runs.meeting import MeetingAnalysisRunDao
 from heymoa.infrastructure.persistence.runs.meeting_archive import input_version
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
 from tests.doubles.ports import idle_indexing
@@ -46,7 +46,7 @@ def request_body(job: Any) -> Any:
 def setup(
     database: TransactionRunner, factory: Any
 ) -> tuple[MeetingExecution, Generation, Notifier]:
-    runs = PgMeetingRuns(database)
+    runs = MeetingAnalysisRunDao(database)
     generation = Generation()
     notifier = Notifier(runs)
     service = MeetingExecution(
@@ -80,7 +80,7 @@ async def test_다른_태스크의_임대가_남았으면_생성도_전달도_�
     database: TransactionRunner, setup: Any, factory: Any, request_body: Any
 ) -> None:
     service, generation, notifier = setup
-    runs = PgMeetingRuns(database)
+    runs = MeetingAnalysisRunDao(database)
     run = await service.accept(request_body)
     await runs.start(run.run_id, Tsid(77), 150)
 
@@ -147,7 +147,7 @@ async def test_HTTP_경로의_끊긴_실행은_지금처럼_중단으로_종결�
     database: TransactionRunner, factory: Any, request_body: Any
 ) -> None:
     """롤아웃 동안 HTTP 접수가 남습니다. 그쪽 동작은 바꾸지 않습니다."""
-    runs = PgMeetingRuns(database)
+    runs = MeetingAnalysisRunDao(database)
     generation = Generation()
     notifier = Notifier(runs)
     service = MeetingExecution(
@@ -209,7 +209,7 @@ async def test_두_번_연달아_종료돼도_다음_수신은_결과를_냅니�
 async def test_종료_정리가_실패하면_WARN_만_남기고_취소를_올립니다(
     database: TransactionRunner, request_body: Any, caplog: Any
 ) -> None:
-    class BrokenRelease(PgMeetingRuns):
+    class BrokenRelease(MeetingAnalysisRunDao):
         async def release(self, run_id: Tsid, expected_owner: Tsid) -> MeetingAnalysisRunDto:
             raise OSError("db down")
 
@@ -239,7 +239,7 @@ async def test_종료_정리가_실패하면_WARN_만_남기고_취소를_올립
 
 def _answering(database: TransactionRunner, client: httpx.AsyncClient) -> MeetingExecution:
     return MeetingExecution(
-        PgMeetingRuns(database),
+        MeetingAnalysisRunDao(database),
         Generation(),
         HttpMeetingResultNotifier(client),
         identifier_factory=new_tsid,

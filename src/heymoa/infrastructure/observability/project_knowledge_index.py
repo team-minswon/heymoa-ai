@@ -15,7 +15,7 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.project_knowledge_index import (
     EligibleScoresDto,
     KnowledgeScoreDto,
-    ProjectKnowledgeIndex,
+    ProjectKnowledgeRepository,
     ScoreFloorDto,
 )
 from heymoa.application.services.failure_sites import failure_where
@@ -58,7 +58,7 @@ class KnowledgeIndexObserver:
 class MeasuredProjectKnowledgeIndex:
     def __init__(
         self,
-        inner: ProjectKnowledgeIndex,
+        inner: ProjectKnowledgeRepository,
         recorder: KnowledgeIndexRecorder,
         *,
         monotonic: Callable[[], float] = time.perf_counter,

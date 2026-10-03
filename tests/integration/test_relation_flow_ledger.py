@@ -19,7 +19,7 @@ from heymoa.domain.value_objects.change import Operation
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import RelationEdge, RelationStatus
 from heymoa.infrastructure.agent.live.relations.graph import LangGraphRelationFlow
-from heymoa.infrastructure.persistence.live.relation_ledger import PgRelationLedger
+from heymoa.infrastructure.persistence.live.relation_ledger import RelationEventDao
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.database import database_for
 from tests.doubles.live_progress import FakeLiveProgresses
@@ -63,16 +63,16 @@ def _truncate(url: str) -> None:
 
 
 @pytest.fixture
-def ledger(schema: str) -> Iterator[PgRelationLedger]:
+def ledger(schema: str) -> Iterator[RelationEventDao]:
     _truncate(schema)
     database = database_for(schema)
-    yield PgRelationLedger(database)
+    yield RelationEventDao(database)
     database.engine.dispose()
     _truncate(schema)
 
 
 @pytest.fixture
-def flow(ledger: PgRelationLedger) -> LangGraphRelationFlow:
+def flow(ledger: RelationEventDao) -> LangGraphRelationFlow:
     policies = load_policies()
     stage = RelationStage(
         ledger,
@@ -86,7 +86,7 @@ def flow(ledger: PgRelationLedger) -> LangGraphRelationFlow:
 
 
 async def test_끝점이_철회되면_DB_원장의_제안이_무효로_이어집니다(
-    flow: LangGraphRelationFlow, ledger: PgRelationLedger
+    flow: LangGraphRelationFlow, ledger: RelationEventDao
 ) -> None:
     await flow.run_relations(_snapshot(), ())
     retract = Change(1, Operation.RETRACT, DECISION, None, None, ())

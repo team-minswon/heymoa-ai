@@ -9,7 +9,7 @@ from heymoa.application.interfaces.live.errors import (
     LiveContractError,
     LiveRetryableError,
 )
-from heymoa.application.interfaces.live.progress import LiveProgresses
+from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.interfaces.live.source import LiveSource
 from heymoa.application.services.live_dispatch.validation import validate_discovery
 
@@ -44,7 +44,7 @@ class Discovery:
 
 async def discover_notes(
     source: LiveSource,
-    repository: LiveProgresses,
+    repository: LiveProgressRepository,
     log: FailureLog,
 ) -> Discovery | None:
     """이번 tick 이 볼 회의입니다 — 서버가 진행 중이라는 것과 우리 진행이 밀린 것의 합집합입니다."""

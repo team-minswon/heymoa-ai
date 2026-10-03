@@ -10,8 +10,8 @@ from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequest
 from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequest
 from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.application.interfaces.meeting_analysis import ProjectRelationTargets
-from heymoa.application.interfaces.proposal_index import ShortlistIndex
-from heymoa.application.interfaces.transcript_search import TranscriptIndex
+from heymoa.application.interfaces.proposal_index import ProposalIndexReader
+from heymoa.application.interfaces.transcript_search import TranscriptIndexWriter
 from heymoa.application.services.knowledge_graph import GraphRetriever
 from heymoa.application.services.meeting_analysis_queue import QueuedMeetingAnalysis
 from heymoa.application.services.meeting_execution import MeetingExecution
@@ -60,15 +60,15 @@ from heymoa.infrastructure.observability.project_knowledge_index import (
     MeasuredProjectKnowledgeIndex,
 )
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
-from heymoa.infrastructure.persistence.live.analysis_progress import PgMeetingAnalysisProgress
-from heymoa.infrastructure.persistence.runs.meeting import PgMeetingRuns
+from heymoa.infrastructure.persistence.live.analysis_progress import MeetingProgressDao
+from heymoa.infrastructure.persistence.runs.meeting import MeetingAnalysisRunDao
 from heymoa.infrastructure.persistence.runs.meeting_archive import input_version
-from heymoa.infrastructure.persistence.runs.project import PgProjectRuns
+from heymoa.infrastructure.persistence.runs.project import ProjectAnalysisRunDao
 from heymoa.infrastructure.persistence.runs.project_archive import (
     input_version as project_input_version,
 )
 from heymoa.infrastructure.persistence.search import (
-    PgProjectKnowledgeIndex,
+    ProjectKnowledgeDao,
 )
 from heymoa.infrastructure.policies.loading import Policies
 from heymoa.infrastructure.server.knowledge_graph import HttpKnowledgeGraph
@@ -135,9 +135,9 @@ def build_meeting_analysis(
     models: ModelRegistry,
     prompts: PromptSource,
     tracing: observability.Callbacks,
-    index: TranscriptIndex,
+    index: TranscriptIndexWriter,
     projects: ProjectRelationTargets,
-    proposals: ShortlistIndex,
+    proposals: ProposalIndexReader,
 ) -> MeetingExecution:
     """`proposals` 는 실시간 lane 의 명제 색인입니다. 관계 다듬기가 혼자인 명제의 후보를 세우는 데 씁니다."""
     # 모델 호출과 안건 요약 그래프는 회의 그래프 trace 아래로 이어지므로 회의 그래프만 콜백을 받습니다.
@@ -156,11 +156,11 @@ def build_meeting_analysis(
         observer.report_agenda_summary,
     )
     return MeetingExecution(
-        registry.get(PgMeetingRuns),
+        registry.get(MeetingAnalysisRunDao),
         LangGraphMeetingGeneration(
             MeetingGeneration.from_policy(
                 MeetingReadinessCheck(
-                    registry.get(PgMeetingAnalysisProgress),
+                    registry.get(MeetingProgressDao),
                     policies.meeting_analysis.readiness_wait,
                 ),
                 generator,
@@ -204,7 +204,7 @@ def build_knowledge_index(policies: Policies, registry: Registry) -> MeasuredPro
     """승인 항목 색인입니다. 회의 분석의 프로젝트 대비가 채우고, 채팅의 승인 지식 한 걸음이 읽습니다."""
     return MeasuredProjectKnowledgeIndex(
         registry.get(
-            PgProjectKnowledgeIndex,
+            ProjectKnowledgeDao,
             embedding_batch=policies.meeting_analysis.project_candidates.index_embedding_batch,
         ),
         KnowledgeIndexObserver(),
@@ -248,7 +248,7 @@ def build_project_analysis(
     tracing: observability.Callbacks,
 ) -> ProjectExecution:
     return ProjectExecution(
-        registry.get(PgProjectRuns),
+        registry.get(ProjectAnalysisRunDao),
         ProjectGeneration(
             LangChainProjectGenerator(policies.project_analysis, models, prompts, tracing)
         ),

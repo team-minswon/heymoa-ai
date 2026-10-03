@@ -14,7 +14,7 @@ import pytest
 from heymoa.application.interfaces.storage import StorageUnavailableError
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScope
-from heymoa.infrastructure.persistence.search import PgVectorSearch
+from heymoa.infrastructure.persistence.search import TranscriptVectorDao
 
 SCOPE = NoteScope("w1", ("n1",))
 
@@ -53,8 +53,8 @@ def _provider_down(message: str) -> openai.APIConnectionError:
     )
 
 
-def _search(embeddings: _Embeddings, database: Any = None) -> PgVectorSearch:
-    return PgVectorSearch(database, embeddings)
+def _search(embeddings: _Embeddings, database: Any = None) -> TranscriptVectorDao:
+    return TranscriptVectorDao(database, embeddings)
 
 
 async def test_임베딩이_터지면_검색_실패로_좁힌다() -> None:

@@ -27,7 +27,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
-from heymoa.application.interfaces.proposal_index import ShortlistIndex, ShortlistQueryDto
+from heymoa.application.interfaces.proposal_index import ProposalIndexReader, ShortlistQueryDto
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import NodeSpec
 from heymoa.application.services.live.proposal_budget import validate_proposals
@@ -81,7 +81,7 @@ def build_live_context_graph(
     tokenizer: TokenCodec,
     policy: ClassificationPolicy,
     model_spec: NodeSpec,
-    index: ShortlistIndex,
+    index: ProposalIndexReader,
     model_callbacks: ModelCallbacks = lambda _run, _call, _version: [],
     vectors: QueryVectors | None = None,
     precision: ModelPrecisionJudge | None = None,
@@ -133,7 +133,7 @@ def _build_context_node(tokenizer: TokenCodec, policy: ClassificationPolicy) -> 
 def _retrieve_node(
     tokenizer: TokenCodec,
     policy: ClassificationPolicy,
-    index: ShortlistIndex,
+    index: ProposalIndexReader,
     vectors: QueryVectors | None,
 ) -> Any:
     """세 축을 색인에 묻고 순위만 여기서 합칩니다.

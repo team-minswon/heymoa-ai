@@ -12,16 +12,16 @@ from collections.abc import Sequence
 from heymoa.application.dto.live import LiveSnapshot, Proposal
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.proposal_index import (
+    ProposalIndexReader,
     ProposalScoreDto,
     RelatedQueryDto,
-    ShortlistIndex,
     ShortlistQueryDto,
 )
 
 __all__ = ["SnapshotShortlistIndex"]
 
 
-class SnapshotShortlistIndex(ShortlistIndex):
+class SnapshotShortlistIndex(ProposalIndexReader):
     """스냅숏을 색인처럼 보이게 합니다.
 
     **회의별로 갈라 담습니다.** 한 칸에 담으면 세션을 겹쳐 돌릴 때 마지막 스냅숏이 다른

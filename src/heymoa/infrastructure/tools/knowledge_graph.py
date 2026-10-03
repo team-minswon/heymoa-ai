@@ -25,7 +25,7 @@ from heymoa.application.interfaces.knowledge_graph import GraphTraverser
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
 from heymoa.application.interfaces.project_knowledge_index import (
     KnowledgeScoreDto,
-    ProjectKnowledgeIndex,
+    ProjectKnowledgeRepository,
 )
 from heymoa.application.policies.chat import RenderingLimits
 from heymoa.application.services.failure_sites import failure_where
@@ -72,7 +72,7 @@ class _GoneError(Exception):
 def build_hop(
     graph: GraphTraverser,
     knowledge: ProjectKnowledge,
-    index: ProjectKnowledgeIndex | None,
+    index: ProjectKnowledgeRepository | None,
     limits: RenderingLimits,
 ) -> BaseTool:
     """`index` 가 없으면(색인을 안 둔 환경) 이웃을 관계 순서로 싣고 그렇다고 알립니다."""
@@ -223,7 +223,7 @@ async def _current_item(
 
 
 async def _measure(
-    index: ProjectKnowledgeIndex | None, context: AgentContext, project: Tsid, looking_for: str
+    index: ProjectKnowledgeRepository | None, context: AgentContext, project: Tsid, looking_for: str
 ) -> tuple[KnowledgeScoreDto, ...] | None:
     """찾는 것과 프로젝트 항목의 가까움입니다. 못 재면 없다고 돌려줘 관계 순서로 싣게 합니다.
 

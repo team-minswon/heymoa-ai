@@ -32,8 +32,8 @@ from heymoa.application.interfaces.live.judge import PropositionJudge
 from heymoa.application.interfaces.live.payloads import ApplyRequestWriter
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.live.source import LiveSource
-from heymoa.application.interfaces.proposal_index import EmbeddingFillDto, ProposalIndex
-from heymoa.application.interfaces.transcript_units import BatchUnitDto, TranscriptUnits
+from heymoa.application.interfaces.proposal_index import EmbeddingFillDto, ProposalIndexWriter
+from heymoa.application.interfaces.transcript_units import BatchUnitDto, TranscriptUnitRepository
 from heymoa.application.policies.judgement import JudgementPolicy
 from heymoa.application.policies.runtime import BatchGatePolicy
 from heymoa.application.services.live_dispatch import LiveDispatchService
@@ -202,7 +202,7 @@ class _Fake(ContextClassifier):
         return await self._fake(snapshot)
 
 
-class _NoUnits(TranscriptUnits):
+class _NoUnits(TranscriptUnitRepository):
     async def record_batch(self, unit: BatchUnitDto) -> bool:
         return True
 
@@ -212,7 +212,7 @@ class _NoUnits(TranscriptUnits):
         return ()
 
 
-class _NoIndex(ProposalIndex):
+class _NoIndex(ProposalIndexWriter):
     async def upsert_proposals(self, note_id: Tsid, proposals: Sequence[Proposal]) -> None:
         return None
 
@@ -291,8 +291,8 @@ async def replay_through_lane(
     token_threshold: int,
     time_threshold_seconds: float,
     quiet_seconds: float | None = None,
-    index: ProposalIndex | None = None,
-    units: TranscriptUnits | None = None,
+    index: ProposalIndexWriter | None = None,
+    units: TranscriptUnitRepository | None = None,
     judge: PropositionJudge | None = None,
     judgement: JudgementPolicy | None = None,
     relations: RelationStage | None = None,

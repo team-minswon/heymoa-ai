@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.relations import (
-    RelationLedger,
+    RelationEventRepository,
     RelationLedgerConflictError,
     RelationLedgerError,
 )
@@ -30,7 +30,7 @@ from heymoa.infrastructure.persistence.database.transaction import (
 )
 from heymoa.infrastructure.persistence.live.rows import RelationEventRecord
 
-__all__ = ["PgRelationLedger"]
+__all__ = ["RelationEventDao"]
 
 
 _UNREADABLE = (ValueError, KeyError, TypeError, AttributeError)
@@ -38,7 +38,7 @@ _UNREADABLE = (ValueError, KeyError, TypeError, AttributeError)
 
 
 @component
-class PgRelationLedger(BaseDao, RelationLedger):
+class RelationEventDao(BaseDao, RelationEventRepository):
     @error_mapped({(StorageError, *_UNREADABLE): RelationLedgerError})
     @transactional(READ_ONLY)
     def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:

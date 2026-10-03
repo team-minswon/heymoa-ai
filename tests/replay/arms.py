@@ -1,6 +1,6 @@
 """도입 전후와 리트리버 조건을 실제 회의로 재는 재생입니다.
 
-`lane.py` 의 lane 재생 위에 운영 조립을 그대로 올립니다 — 색인은 Postgres(`PgProposalIndex`,
+`lane.py` 의 lane 재생 위에 운영 조립을 그대로 올립니다 — 색인은 Postgres(`ProposalIndexDao`,
 표면형·의미·되살리기 축)와 게이트웨이 임베딩, 판정자는 Jev, 관계는 `RelationStage` 입니다.
 서버 자리만 벤치마크 원장과 메모리 관계 이력입니다. cycle 마다 모델에게 보인 후보·낸 변경·
 버린 사유·관계 사건을 적어 조건끼리 맞댈 수 있게 합니다.
@@ -28,7 +28,7 @@ from heymoa.application.dto.live.dispatch import ApplyResult
 from heymoa.application.dto.relations import RelationQuery
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.judge import JudgeQuestion, PropositionJudge
-from heymoa.application.interfaces.relations import RelationJudge, RelationLedger
+from heymoa.application.interfaces.relations import RelationEventRepository, RelationJudge
 from heymoa.application.services.relations.stage import RelationStage
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import (
@@ -45,8 +45,8 @@ from heymoa.infrastructure.llm.decisions import JevDecisions
 from heymoa.infrastructure.llm.embeddings import build_embeddings
 from heymoa.infrastructure.llm.prompts import PromptSource, ResolvedPrompt, StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
-from heymoa.infrastructure.persistence.search import PgProposalIndex
-from heymoa.infrastructure.persistence.search.units import PgTranscriptUnits
+from heymoa.infrastructure.persistence.search import ProposalIndexDao
+from heymoa.infrastructure.persistence.search.units import TranscriptUnitDao
 from heymoa.infrastructure.policies.live import configured_model_version
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.database import database_for
@@ -203,7 +203,7 @@ class _MeteredRelations(RelationJudge):
             self._meter.ms.append(round((time.perf_counter() - started) * 1000))
 
 
-class _Ledger(RelationLedger):
+class _Ledger(RelationEventRepository):
     def __init__(self) -> None:
         self.events: dict[Tsid, list[RelationEvent]] = {}
 
@@ -270,7 +270,7 @@ async def _run(arm_name: str, limit: int | None, concurrency: int) -> None:
         policies.gateway.embedding, api_key, settings.base_url, policies.gateway.allowed_providers
     )
     database = database_for(DatabaseSettings().url)
-    index = PgProposalIndex(database, embeddings, policies.indexing.revival_batches)
+    index = ProposalIndexDao(database, embeddings, policies.indexing.revival_batches)
     usage = LiveUsage()
     prompts = RecordingPrompts(StaticPrompts(policies.prompt_fallbacks))
     registry = ModelRegistry(
@@ -352,7 +352,7 @@ async def _run(arm_name: str, limit: int | None, concurrency: int) -> None:
                 time_threshold_seconds=time_threshold,
                 quiet_seconds=arm.get("quiet"),
                 index=index,
-                units=PgTranscriptUnits(database),
+                units=TranscriptUnitDao(database),
                 judge=judge,
                 judgement=judgement,
                 relations=relations,

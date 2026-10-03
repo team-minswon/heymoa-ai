@@ -8,7 +8,7 @@ from heymoa.application.dto.json_value import JsonValue
 from heymoa.application.dto.live.dispatch import ApplyResult, AttemptDto, LiveProgressDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.errors import LiveAuthError, LiveSnapshotStoppedError
-from heymoa.application.interfaces.live.progress import LiveProgresses
+from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.policies.runtime import LiveLanePolicy
 from heymoa.domain.value_objects.live_dispatch import (
     AttemptStatus,
@@ -35,7 +35,7 @@ class AttemptLog:
 
     def __init__(
         self,
-        repository: LiveProgresses,
+        repository: LiveProgressRepository,
         lane: LiveLanePolicy,
         clock: Callable[[], datetime],
     ) -> None:

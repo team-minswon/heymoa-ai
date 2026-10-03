@@ -1,7 +1,7 @@
 """채팅 실험의 실물 전사 색인입니다. 검색이 판정 대상인 실험(`needs_index`)이 대역 대신 씁니다.
 
 **색인과 검색은 운영 코드 그대로입니다.** 자르기·임베딩·적재는 `TranscriptIndexingService` 와
-`PgTranscriptIndex`, 검색은 운영 `build_search` 와 같은 조립을 운영 정책(`TRANSCRIPT_SEARCH`)으로 한 것입니다. 여기서 하는 일은 케이스의
+`TranscriptIndexDao`, 검색은 운영 `build_search` 와 같은 조립을 운영 정책(`TRANSCRIPT_SEARCH`)으로 한 것입니다. 여기서 하는 일은 케이스의
 말을 전사로 옮기고, 회의록 id 를 케이스끼리 겹치지 않게 바꾸는 것뿐입니다.
 
 **회의록 id 를 내용으로 바꿔 넣습니다.** 케이스마다 같은 id(`EVAL_NOTE_ID`)에 다른 본문을 싣습니다. 그대로
@@ -23,11 +23,11 @@ from tsidpy import TSID
 
 from benchmarks.chat.cases import ChatCase
 from benchmarks.chat.runtime.search import case_passages
-from heymoa.application.interfaces.proposal_search import ProposalSearch
+from heymoa.application.interfaces.proposal_search import ProposalReader
 from heymoa.application.interfaces.transcript_search import (
     RetrievedHitDto,
     TranscriptIndexer,
-    TranscriptSearch,
+    TranscriptReader,
 )
 from heymoa.application.policies.retrieval import RetrievalChannel, TranscriptSearchPolicy
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
@@ -39,11 +39,11 @@ from heymoa.infrastructure.persistence.database.engine import create_engine
 from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
 from heymoa.infrastructure.persistence.search import (
     Embeddings,
-    FusedSearch,
-    PgProposalSearch,
-    PgTranscriptIndex,
-    PgTrigramSearch,
-    PgVectorSearch,
+    FusedTranscriptReader,
+    ProposalSearchDao,
+    TranscriptIndexDao,
+    TranscriptTrigramDao,
+    TranscriptVectorDao,
 )
 from heymoa.infrastructure.policies.loading import Policies
 from heymoa.infrastructure.policies.retrieval import TRANSCRIPT_SEARCH
@@ -107,10 +107,10 @@ class CaseIndex:
     def __init__(
         self,
         indexer: TranscriptIndexer,
-        search: TranscriptSearch,
+        search: TranscriptReader,
         shape: IndexShape,
         is_indexed: IsIndexed,
-        proposals: ProposalSearch | None = None,
+        proposals: ProposalReader | None = None,
     ) -> None:
         """`proposals` 는 운영과 같은 명제 검색입니다. 케이스 명제를 넣지 않으므로 비어 있으면 0건입니다."""
         self._indexer = indexer
@@ -119,7 +119,7 @@ class CaseIndex:
         self._is_indexed = is_indexed
         self.proposals = proposals
 
-    async def search_for(self, case: ChatCase) -> TranscriptSearch:
+    async def search_for(self, case: ChatCase) -> TranscriptReader:
         """이미 들어 있는 회의록은 건너뜁니다. 녹음 모드에서 다시 넣으면 그때마다 임베딩을 삽니다."""
         stored: dict[str, str] = {}
         for note_id, hits in _notes(case, self._shape).items():
@@ -144,22 +144,22 @@ async def open_case_index(
     try:
         shape = IndexShape.of(policies, line_interval_ms)
         indexer = TranscriptIndexingService(
-            PgTranscriptIndex(database, embeddings),
+            TranscriptIndexDao(database, embeddings),
             TiktokenMeasure(shape.embedding_model),
             shape.max_chunk_size,
         )
         search = _build_search(database, embeddings, TRANSCRIPT_SEARCH)
         # 운영 `build_proposal_search` 와 같은 조립입니다.
-        proposals = PgProposalSearch(database, embeddings, TRANSCRIPT_SEARCH.trigram_threshold)
+        proposals = ProposalSearchDao(database, embeddings, TRANSCRIPT_SEARCH.trigram_threshold)
         yield CaseIndex(indexer, search, shape, _rows_in(database), proposals)
     finally:
         database.engine.dispose()
 
 
-class _CaseSearch(TranscriptSearch):
+class _CaseSearch(TranscriptReader):
     """케이스의 회의록 id 를 색인 id 로 바꿔 묻고, 결과를 케이스의 id 로 되돌립니다."""
 
-    def __init__(self, inner: TranscriptSearch, stored: dict[str, str]) -> None:
+    def __init__(self, inner: TranscriptReader, stored: dict[str, str]) -> None:
         self._inner = inner
         self._stored = stored
         self._original = {key: note_id for note_id, key in stored.items()}
@@ -220,24 +220,24 @@ def _build_search(
     database: TransactionRunner,
     embeddings: Embeddings,
     policy: TranscriptSearchPolicy,
-) -> TranscriptSearch:
+) -> TranscriptReader:
     """운영 `build_search`(`infrastructure/container/adapters.py`)와 같은 조립입니다.
 
     벤치마크는 프롬프트 원천을 고르는 제품 조립(`container`)을 가져가지 않아 여기 한 벌 둡니다. 저쪽을 바꾸면
     여기도 바꿉니다.
     """
-    lanes: list[TranscriptSearch] = [
-        PgVectorSearch(database, embeddings)
+    lanes: list[TranscriptReader] = [
+        TranscriptVectorDao(database, embeddings)
         if channel is RetrievalChannel.VECTOR
-        else PgTrigramSearch(database, policy.trigram_threshold)
+        else TranscriptTrigramDao(database, policy.trigram_threshold)
         for channel in policy.lanes
     ]
-    return lanes[0] if len(lanes) == 1 else FusedSearch(lanes, policy.rrf_k)
+    return lanes[0] if len(lanes) == 1 else FusedTranscriptReader(lanes, policy.rrf_k)
 
 
 def _rows_in(database: TransactionRunner) -> IsIndexed:
     """단위가 하나라도 있는 회의인가입니다. 트라이그램 레인의 판정과 같습니다."""
-    lane = PgTrigramSearch(database, TRANSCRIPT_SEARCH.trigram_threshold)
+    lane = TranscriptTrigramDao(database, TRANSCRIPT_SEARCH.trigram_threshold)
 
     async def is_indexed(note_id: str) -> bool:
         return note_id in await lane.find_indexed_notes([note_id])

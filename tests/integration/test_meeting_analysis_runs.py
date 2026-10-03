@@ -31,8 +31,8 @@ from heymoa.application.services.meeting_references import resolve_citations, re
 from heymoa.application.services.meeting_relation_refinement import build_relation
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
-from heymoa.infrastructure.persistence.deleted_notes import PgDeletedNotes
-from heymoa.infrastructure.persistence.runs.meeting import PgMeetingRuns
+from heymoa.infrastructure.persistence.deleted_notes import DeletedNoteDao
+from heymoa.infrastructure.persistence.runs.meeting import MeetingAnalysisRunDao
 from heymoa.infrastructure.persistence.runs.rows import MeetingRunRecord
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.database import database_for
@@ -76,7 +76,7 @@ def job(meeting: MeetingInput) -> MeetingAnalysisJob:
 async def test_동시_중복_접수는_첫_실행으로_수렴합니다(
     database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
-    runs = PgMeetingRuns(database)
+    runs = MeetingAnalysisRunDao(database)
     accepted = await asyncio.gather(runs.accept(job), runs.accept(replace(job, run_id=new_tsid())))
     assert accepted[0] == accepted[1]
 
@@ -85,7 +85,7 @@ async def test_동시_중복_접수는_첫_실행으로_수렴합니다(
 async def test_같은_요청의_다른_내용은_충돌입니다(
     database: TransactionRunner, factory: Any, job: MeetingAnalysisJob, change: str
 ) -> None:
-    runs = PgMeetingRuns(database)
+    runs = MeetingAnalysisRunDao(database)
     await runs.accept(job)
     changed = {
         "input": replace(job, inputs=replace(job.inputs, project_id=Tsid(909))),
@@ -99,7 +99,7 @@ async def test_같은_요청의_다른_내용은_충돌입니다(
 async def test_토큰_교체는_요청_충돌이나_토큰_보관을_만들지_않습니다(
     database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
-    runs = PgMeetingRuns(database)
+    runs = MeetingAnalysisRunDao(database)
     first = await runs.accept(job)
     again = await runs.accept(replace(job, callback=replace(job.callback, token=str(new_tsid()))))
     assert first == again and b"secret" not in first.snapshot
@@ -108,7 +108,7 @@ async def test_토큰_교체는_요청_충돌이나_토큰_보관을_만들지_�
 async def test_부분_보관_뒤_재진입은_성공을_보존하고_늦은_쓰기를_거절합니다(
     database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
-    runs = PgMeetingRuns(database)
+    runs = MeetingAnalysisRunDao(database)
     await runs.accept(job)
     await runs.start(job.run_id, OWNER, LEASE)
     saved = await runs.save_region(
@@ -117,7 +117,7 @@ async def test_부분_보관_뒤_재진입은_성공을_보존하고_늦은_쓰�
         AnalysisRegion.RELATIONS,
         RegionSuccess(Tsid(902), RelationResult((), ())),
     )
-    restarted = PgMeetingRuns(database)
+    restarted = MeetingAnalysisRunDao(database)
     terminal = await restarted.interrupt(job.run_id, OWNER)
     assert (terminal.status, terminal.results[0], terminal.results[1].failure) == (
         MeetingRunStatus.TERMINAL,
@@ -134,7 +134,7 @@ async def test_영역_셋의_부분_보관은_관계_성공과_요약_실패를_
     database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
     three = replace(job, requested=frozenset(AnalysisRegion))
-    runs = PgMeetingRuns(database)
+    runs = MeetingAnalysisRunDao(database)
     await runs.accept(three)
     await runs.start(three.run_id, OWNER, LEASE)
     await runs.save_region(
@@ -167,7 +167,7 @@ async def test_영역_셋의_부분_보관은_관계_성공과_요약_실패를_
 async def test_중복_영역_보관은_같은_결과만_허용합니다(
     database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
-    runs = PgMeetingRuns(database)
+    runs = MeetingAnalysisRunDao(database)
     await runs.accept(job)
     await runs.start(job.run_id, OWNER, LEASE)
     result = RegionFailure("FAILED", "실패했습니다.")
@@ -182,7 +182,7 @@ async def test_중복_영역_보관은_같은_결과만_허용합니다(
 async def test_다른_소유자와_중복_시작은_거절합니다(
     database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
-    runs = PgMeetingRuns(database)
+    runs = MeetingAnalysisRunDao(database)
     await runs.accept(job)
     await runs.start(job.run_id, OWNER, LEASE)
     with pytest.raises(MeetingRunConflictError):
@@ -194,7 +194,7 @@ async def test_다른_소유자와_중복_시작은_거절합니다(
 async def test_없는_보관과_손상된_보관을_구분합니다(
     database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
-    runs = PgMeetingRuns(database)
+    runs = MeetingAnalysisRunDao(database)
     assert await runs.load(job.run_id) is None
     await runs.accept(job)
     with factory() as session, session.begin():
@@ -206,7 +206,7 @@ async def test_없는_보관과_손상된_보관을_구분합니다(
 async def test_관계를_보관하고_다시_읽어도_만든_당시의_정의_그대로입니다(
     database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
-    runs = PgMeetingRuns(database)
+    runs = MeetingAnalysisRunDao(database)
     await runs.accept(job)
     await runs.start(job.run_id, OWNER, LEASE)
     relation = build_relation(
@@ -224,14 +224,14 @@ async def test_관계를_보관하고_다시_읽어도_만든_당시의_정의_�
         AnalysisRegion.RELATIONS,
         RegionSuccess(Tsid(902), RelationResult((), (replace(relation, label="당시 이름"),))),
     )
-    reread = await PgMeetingRuns(database).load(job.run_id)
+    reread = await MeetingAnalysisRunDao(database).load(job.run_id)
     assert reread == saved
 
 
 async def test_본문_손상을_결과_없음으로_숨기지_않습니다(
     database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
-    runs = PgMeetingRuns(database)
+    runs = MeetingAnalysisRunDao(database)
     await runs.accept(job)
     await runs.start(job.run_id, OWNER, LEASE)
     await runs.save_region(
@@ -254,7 +254,7 @@ async def test_본문_손상을_결과_없음으로_숨기지_않습니다(
 async def test_보관_실패는_전파하고_부분_결과는_남지_않습니다(
     database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
-    runs = PgMeetingRuns(database)
+    runs = MeetingAnalysisRunDao(database)
     await runs.accept(job)
     before = await runs.start(job.run_id, OWNER, LEASE)
     engine = database.engine
@@ -280,7 +280,7 @@ async def test_보관_실패는_전파하고_부분_결과는_남지_않습니�
 async def test_천_실행에서_단건_조회_계획과_예산을_확인합니다(
     database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
-    runs = PgMeetingRuns(database)
+    runs = MeetingAnalysisRunDao(database)
     saved = await runs.accept(job)
     with factory() as session, session.begin():
         session.execute(
@@ -314,7 +314,7 @@ async def test_천_실행에서_단건_조회_계획과_예산을_확인합니�
 async def test_동시_영역_보관은_서로를_덮지_않고_종결합니다(
     database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
-    runs = PgMeetingRuns(database)
+    runs = MeetingAnalysisRunDao(database)
     await runs.accept(job)
     await runs.start(job.run_id, OWNER, LEASE)
     writes = await asyncio.gather(
@@ -334,7 +334,7 @@ async def test_동시_영역_보관은_서로를_덮지_않고_종결합니다(
 async def test_미요청_영역은_거절하고_새_요청은_별도_실행으로_남습니다(
     database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
-    runs = PgMeetingRuns(database)
+    runs = MeetingAnalysisRunDao(database)
     job = replace(job, requested=frozenset({AnalysisRegion.RELATIONS}))
     await runs.accept(job)
     await runs.start(job.run_id, OWNER, LEASE)
@@ -368,7 +368,7 @@ async def test_지운_노트의_분석_요청은_받지_않고_행도_만들지_
         )
     try:
         with pytest.raises(MeetingNoteDeletedError):
-            await PgMeetingRuns(database).accept(job)
+            await MeetingAnalysisRunDao(database).accept(job)
         with factory() as session:
             count = session.scalar(text("SELECT count(*) FROM meeting_analysis_runs"))
         assert count == 0
@@ -381,11 +381,11 @@ async def test_요청_목록이_잘린_노트_삭제는_실제_접수가_남긴_
     database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
     """정리 시험의 손으로 쓴 보관본이 아니라 접수가 실제로 쓴 모양을 풉니다. 모양이 갈리면 행이 영구히 남습니다."""
-    await PgMeetingRuns(database).accept(job)
+    await MeetingAnalysisRunDao(database).accept(job)
     note = job.inputs.note_id
     try:
-        await PgDeletedNotes(database).purge(NoteDeletionDto(note, datetime.now(UTC), None))
-        assert await PgMeetingRuns(database).load(job.run_id) is None
+        await DeletedNoteDao(database).purge(NoteDeletionDto(note, datetime.now(UTC), None))
+        assert await MeetingAnalysisRunDao(database).load(job.run_id) is None
     finally:
         with factory() as session, session.begin():
             session.execute(text("DELETE FROM deleted_notes WHERE note_id = :n"), {"n": str(note)})

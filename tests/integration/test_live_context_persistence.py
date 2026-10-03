@@ -21,13 +21,13 @@ from heymoa.domain.value_objects.change import Operation
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
-from heymoa.infrastructure.persistence.live.arrivals import PgRelationArrivals
-from heymoa.infrastructure.persistence.live.index_progress import PgLiveIndexProgress
-from heymoa.infrastructure.persistence.live.progress import PgLiveProgresses
-from heymoa.infrastructure.persistence.live.relation_leases import PgRelationLeases
+from heymoa.infrastructure.persistence.live.arrivals import RelationQueueDao
+from heymoa.infrastructure.persistence.live.index_progress import LiveIndexDao
+from heymoa.infrastructure.persistence.live.progress import LiveProgressDao
+from heymoa.infrastructure.persistence.live.relation_leases import RelationClaimDao
 from tests.doubles.database import database_for
 
-RepositoryFixture = tuple[PgLiveProgresses, Engine]
+RepositoryFixture = tuple[LiveProgressDao, Engine]
 
 NOTE = parse_tsid("01JAAAAAAAAAA")
 OTHER_NOTE = parse_tsid("01JBBBBBBBBBB")
@@ -52,17 +52,17 @@ def database(migrated: str) -> Iterator[TransactionRunner]:
 
 @pytest.fixture
 def repository(database: TransactionRunner) -> RepositoryFixture:
-    return PgLiveProgresses(database, clock=lambda: NOW), database.engine
+    return LiveProgressDao(database, clock=lambda: NOW), database.engine
 
 
 @pytest.fixture
-def indexing(database: TransactionRunner) -> PgLiveIndexProgress:
-    return PgLiveIndexProgress(database)
+def indexing(database: TransactionRunner) -> LiveIndexDao:
+    return LiveIndexDao(database)
 
 
 @pytest.fixture
-def arrivals(database: TransactionRunner) -> PgRelationArrivals:
-    return PgRelationArrivals(database)
+def arrivals(database: TransactionRunner) -> RelationQueueDao:
+    return RelationQueueDao(database)
 
 
 def _attempt(
@@ -327,7 +327,7 @@ async def test_states는_다시_들_때가_된_대기_칸만_알린다(repositor
 
 
 async def test_끝까지_처리한_회의만_색인_작업에_들고_표시하면_빠진다(
-    repository: RepositoryFixture, indexing: PgLiveIndexProgress
+    repository: RepositoryFixture, indexing: LiveIndexDao
 ) -> None:
     store, _ = repository
     await store.save_boundary(NOTE, 3)
@@ -344,7 +344,7 @@ async def test_끝까지_처리한_회의만_색인_작업에_들고_표시하�
 
 
 async def test_표시보다_늦게_처리되면_다시_든다(
-    repository: RepositoryFixture, indexing: PgLiveIndexProgress
+    repository: RepositoryFixture, indexing: LiveIndexDao
 ) -> None:
     store, _ = repository
     await store.save_boundary(NOTE, 3)
@@ -355,7 +355,7 @@ async def test_표시보다_늦게_처리되면_다시_든다(
     assert [note.note_id for note in await indexing.find_unindexed_notes(8)] == [NOTE]
 
 
-async def test_관계_판정받은_명제를_덧붙이고_집합으로_읽는다(arrivals: PgRelationArrivals) -> None:
+async def test_관계_판정받은_명제를_덧붙이고_집합으로_읽는다(arrivals: RelationQueueDao) -> None:
     await arrivals.record_judged_propositions(NOTE, ["01JEEEEEEEEEE"])
 
     await arrivals.record_judged_propositions(NOTE, ["01JEEEEEEEEEE", "01JFFFFFFFFFF"])
@@ -369,7 +369,7 @@ async def _find_unjudged(
     database: TransactionRunner, boundary_sequence: int | None
 ) -> tuple[UnjudgedNoteDto, ...]:
     """열린 명제 둘·닫힌 명제 하나를 색인에 두고 하나를 판정받은 것으로 적은 뒤 폴링이 찾는 것입니다."""
-    arrivals, engine = PgRelationArrivals(database), database.engine
+    arrivals, engine = RelationQueueDao(database), database.engine
     with engine.begin() as connection:
         connection.execute(
             text(
@@ -468,8 +468,8 @@ def _relation_service(database: TransactionRunner, flow: RelationFlow) -> LiveRe
     return LiveRelationService(
         flow,
         cast(LiveRuns, None),
-        PgRelationArrivals(database),
-        PgRelationLeases(database),
+        RelationQueueDao(database),
+        RelationClaimDao(database),
         notes_per_tick=8,
         lease_seconds=60,
         retry_limit=3,

@@ -10,11 +10,11 @@ from heymoa.infrastructure.persistence.database.transaction import (
 )
 from heymoa.infrastructure.persistence.live.rows import LiveAttemptRecord, LiveProgressRecord
 
-__all__ = ["PgMeetingAnalysisProgress"]
+__all__ = ["MeetingProgressDao"]
 
 
 @component
-class PgMeetingAnalysisProgress(BaseDao):
+class MeetingProgressDao(BaseDao):
     @transactional(READ_ONLY)
     def load_progress(self, note_id: Tsid) -> AnalysisProgressDto:
         # 한 SELECT의 읽기 시점으로 진행과 전체 이력을 묶고, 모델 입력·payload는 조회하지 않습니다.

@@ -14,9 +14,9 @@ from langchain_core.tools import BaseTool
 from heymoa.application.dto.turn_events import ToolTarget
 from heymoa.application.interfaces.knowledge_graph import GraphTraverser
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
-from heymoa.application.interfaces.project_knowledge_index import ProjectKnowledgeIndex
-from heymoa.application.interfaces.proposal_search import ProposalSearch
-from heymoa.application.interfaces.transcript_search import TranscriptSearch
+from heymoa.application.interfaces.project_knowledge_index import ProjectKnowledgeRepository
+from heymoa.application.interfaces.proposal_search import ProposalReader
+from heymoa.application.interfaces.transcript_search import TranscriptReader
 from heymoa.application.services.chat_references import ChatReferences
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.infrastructure.external.http import Transport
@@ -36,7 +36,7 @@ class ToolDeps:
     턴마다 바뀌는 것(조회 창구·크리덴셜)은 runtime context로 갑니다.
     """
 
-    search: TranscriptSearch
+    search: TranscriptReader
     external: Transport
     """외부 provider 호출을 낼 자리입니다. 테스트가 transport를 갈아끼웁니다."""
 
@@ -48,10 +48,10 @@ class ToolDeps:
     external_writes: bool
     """쓰기 도구가 바깥 서비스에 실제로 써도 되는지입니다. 랩과 로컬은 막습니다."""
 
-    proposals: ProposalSearch | None
+    proposals: ProposalReader | None
     """회의 중에 정리된 명제를 뜻으로 찾습니다. 비어 있으면 `proposals_search` 가 쓸 수 없다고 답합니다."""
 
-    knowledge_index: ProjectKnowledgeIndex | None = None
+    knowledge_index: ProjectKnowledgeRepository | None = None
     """승인 항목 색인입니다. 한 걸음 도구가 이웃을 찾는 것과 가까운 순서로 세울 때 씁니다.
     비어 있으면 관계 순서로 싣습니다."""
 

@@ -25,8 +25,8 @@ from heymoa.infrastructure.container import Settings
 from heymoa.infrastructure.llm.embeddings import build_embeddings
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.persistence.search import (
-    PgTranscriptIndex,
-    PgVectorSearch,
+    TranscriptIndexDao,
+    TranscriptVectorDao,
 )
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.database import database_for
@@ -37,7 +37,7 @@ CASES: dict[str, Any] = json.loads(
 )
 
 NOTE_IDS: list[str] = [note["noteId"] for note in CASES["notes"]]
-"""워크스페이스 경계입니다. `PgVectorSearch.search`에 이 목록만 넘깁니다."""
+"""워크스페이스 경계입니다. `TranscriptVectorDao.search`에 이 목록만 넘깁니다."""
 
 OUTSIDE_IDS: list[str] = [note["noteId"] for note in CASES["outsideNotes"]]
 BOUNDARY_QUERY: str = CASES["boundaryQuery"]
@@ -104,9 +104,9 @@ async def _embed_and_search(database_url: str) -> _Ranked:
             settings.llm.base_url,
             gateway.allowed_providers,
         )
-        search = PgVectorSearch(database, embeddings)
+        search = TranscriptVectorDao(database, embeddings)
         index = TranscriptIndexingService(
-            PgTranscriptIndex(database, embeddings),
+            TranscriptIndexDao(database, embeddings),
             TiktokenMeasure(embedding.model),
             load_policies().indexing.max_chunk_size,
         )

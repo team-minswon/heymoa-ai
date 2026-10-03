@@ -12,8 +12,8 @@ from typing import Any, Self
 from benchmarks.chat.cases import EVAL_NOTE_ID, ChatCase
 from heymoa.application.interfaces.transcript_search import (
     RetrievedHitDto,
-    TranscriptIndex,
-    TranscriptSearch,
+    TranscriptIndexWriter,
+    TranscriptReader,
 )
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
@@ -30,7 +30,7 @@ _GRAM_SIZES = (2, 3)
 _EDGE = string.punctuation + "“”‘’「」『』·…"
 
 
-class FakeSearch(TranscriptIndex, TranscriptSearch):
+class FakeSearch(TranscriptIndexWriter, TranscriptReader):
     """케이스 전사 줄과 케이스가 심은 검색 결과에서 질의와 겹치는 줄을 점수순으로 돌려줍니다."""
 
     def __init__(self, passages: Sequence[SearchHit], *, min_term_chars: int) -> None:

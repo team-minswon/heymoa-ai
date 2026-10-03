@@ -16,7 +16,7 @@ from heymoa.application.dto.meeting_analysis.refinement import (
     RefinedRelations,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.relations import RelationLedger, RelationLedgerError
+from heymoa.application.interfaces.relations import RelationEventRepository, RelationLedgerError
 from heymoa.application.services.meeting_references import resolve_label
 from heymoa.domain.value_objects.relation_lifecycle import (
     RelationEdge,
@@ -65,7 +65,7 @@ def ref(meeting: MeetingInput, label: str) -> ProposalReference:
 
 async def refine(
     meeting: MeetingInput,
-    ledger: RelationLedger | None,
+    ledger: RelationEventRepository | None,
     generator: Silent | None = None,
     *,
     seconds: float = LIMITS.unit_timeout_seconds,

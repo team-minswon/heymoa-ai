@@ -11,8 +11,8 @@ from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
 __all__ = [
     "RetrievedHitDto",
     "TextMeasure",
-    "TranscriptIndex",
-    "TranscriptSearch",
+    "TranscriptIndexWriter",
+    "TranscriptReader",
     "TranscriptIndexer",
 ]
 
@@ -40,7 +40,7 @@ class TranscriptIndexer(Protocol):
         ...
 
 
-class TranscriptIndex(ABC):
+class TranscriptIndexWriter(ABC):
     """레인이 여럿이어도 색인은 하나입니다. 합쳐 두면 레인마다 같은 조각을 다시 씁니다.
 
     저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다.
@@ -73,7 +73,7 @@ class TranscriptIndex(ABC):
         """
 
 
-class TranscriptSearch(ABC):
+class TranscriptReader(ABC):
     """전사에서 비슷한 말을 찾는 능력입니다. 무엇으로 찾는지는 구현이 정합니다."""
 
     @abstractmethod

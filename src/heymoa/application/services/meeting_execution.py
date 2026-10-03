@@ -21,7 +21,7 @@ from heymoa.application.interfaces.meeting_analysis import (
     MeetingRegionGeneration,
     MeetingResultNotifier,
 )
-from heymoa.application.interfaces.meeting_runs import MeetingRuns
+from heymoa.application.interfaces.meeting_runs import MeetingAnalysisRunRepository
 from heymoa.application.interfaces.transcript_search import TranscriptIndexer
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.run_leases import let_go
@@ -38,7 +38,7 @@ SHUTDOWN_CLEANUP_SECONDS = 3.0
 class MeetingExecution:
     def __init__(
         self,
-        runs: MeetingRuns,
+        runs: MeetingAnalysisRunRepository,
         generation: MeetingRegionGeneration,
         notifier: MeetingResultNotifier,
         *,

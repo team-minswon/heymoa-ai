@@ -3,7 +3,7 @@ from typing import Annotated
 
 from sqlalchemy import delete, exists, func, select
 
-from heymoa.application.interfaces.transcript_search import TranscriptIndex
+from heymoa.application.interfaces.transcript_search import TranscriptIndexWriter
 from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
 from heymoa.domain.value_objects.unit_kind import UnitKind
 from heymoa.infrastructure.injection import Inject, component
@@ -21,7 +21,7 @@ from heymoa.infrastructure.persistence.search.rows import (
     TranscriptUnitSegmentRecord,
 )
 
-__all__ = ["PgTranscriptIndex"]
+__all__ = ["TranscriptIndexDao"]
 
 
 def _unit(
@@ -56,7 +56,7 @@ def _unit(
 
 
 @component
-class PgTranscriptIndex(BaseDao, TranscriptIndex):
+class TranscriptIndexDao(BaseDao, TranscriptIndexWriter):
     def __init__(
         self,
         database: Annotated[TransactionRunner, Inject],

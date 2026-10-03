@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from heymoa.application.dto.live.utterance import Utterance
 from heymoa.application.identifiers.tsid import Tsid
 
-__all__ = ["BatchUnitDto", "TranscriptUnits"]
+__all__ = ["BatchUnitDto", "TranscriptUnitRepository"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,7 +23,7 @@ class BatchUnitDto:
         return " ".join(segment.text for segment in self.segments)
 
 
-class TranscriptUnits(ABC):
+class TranscriptUnitRepository(ABC):
     """저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다."""
 
     @abstractmethod

@@ -5,7 +5,7 @@
 """
 
 from heymoa.application.dto.notes import WorkspaceNotes
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptSearch
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.value_objects.search import NoteScope
 
@@ -13,7 +13,7 @@ __all__ = ["search_scope_first"]
 
 
 async def search_scope_first(
-    search: TranscriptSearch,
+    search: TranscriptReader,
     allowed: WorkspaceNotes,
     turn: ChatTurn,
     query: str,

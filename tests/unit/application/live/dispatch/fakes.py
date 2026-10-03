@@ -4,14 +4,14 @@ from dataclasses import replace
 from heymoa.application.dto.live.utterance import Utterance
 
 # ruff: noqa: F403, F405, I001
-from heymoa.application.interfaces.deleted_notes import DeletedNotes
+from heymoa.application.interfaces.deleted_notes import DeletedNoteRepository
 from heymoa.application.interfaces.live.classifier import ContextClassifier
-from heymoa.application.interfaces.live.progress import LiveProgresses
+from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.live.source import LiveSource
-from heymoa.application.interfaces.proposal_index import EmbeddingFillDto, ProposalIndex
+from heymoa.application.interfaces.proposal_index import EmbeddingFillDto, ProposalIndexWriter
 from heymoa.application.dto.live.proposal import Proposal
-from heymoa.application.interfaces.transcript_units import BatchUnitDto, TranscriptUnits
+from heymoa.application.interfaces.transcript_units import BatchUnitDto, TranscriptUnitRepository
 from heymoa.application.policies.runtime import LiveLanePolicy
 from tests.doubles.ports import Deleted
 from tests.factories.policies import LANE
@@ -26,7 +26,7 @@ JUDGEMENT = load_policies().live.judge
 CONTEXT_LINES = load_policies().live.max_context_segments
 
 
-class _RecordingUnits(TranscriptUnits):
+class _RecordingUnits(TranscriptUnitRepository):
     def __init__(self, error: BaseException | None = None, *, superseded: bool = False) -> None:
         self.recorded: list[BatchUnitDto] = []
         self._error = error
@@ -53,7 +53,7 @@ class _RecordingUnits(TranscriptUnits):
         return tuple(lines[sequence] for sequence in sorted(lines))
 
 
-class _RecordingIndex(ProposalIndex):
+class _RecordingIndex(ProposalIndexWriter):
     """cycle 이 색인에 넣은 명제와 임베딩 요청을 적습니다."""
 
     def __init__(self, error: BaseException | None = None) -> None:
@@ -182,15 +182,15 @@ def _service(
     runs: LiveRuns | None = None,
     classifier: ContextClassifier | None = None,
     writer: ApplyRequestWriter | None = None,
-    repository: LiveProgresses | None = None,
+    repository: LiveProgressRepository | None = None,
     clock: Callable[[], datetime] | None = None,
     monotonic: Callable[[], float] | None = None,
     run_keys: _RunKeys | None = None,
-    units: TranscriptUnits | None = None,
-    index: ProposalIndex | None = None,
+    units: TranscriptUnitRepository | None = None,
+    index: ProposalIndexWriter | None = None,
     judge: PropositionJudge | None = None,
     judgement: JudgementPolicy = JUDGEMENT,
-    deleted_notes: DeletedNotes | None = None,
+    deleted_notes: DeletedNoteRepository | None = None,
     enabled: bool = True,
     lane: LiveLanePolicy = LANE,
     max_concurrency: int = 4,

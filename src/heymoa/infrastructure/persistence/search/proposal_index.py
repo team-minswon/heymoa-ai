@@ -30,10 +30,10 @@ from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.live.errors import LiveAuthError
 from heymoa.application.interfaces.proposal_index import (
     EmbeddingFillDto,
-    ProposalIndex,
+    ProposalIndexReader,
+    ProposalIndexWriter,
     ProposalScoreDto,
     RelatedQueryDto,
-    ShortlistIndex,
     ShortlistQueryDto,
 )
 from heymoa.domain.value_objects.proposal import ProposalStatus
@@ -57,7 +57,7 @@ from heymoa.infrastructure.persistence.search.rows import (
     TranscriptUnitRecord,
 )
 
-__all__ = ["PgProposalIndex"]
+__all__ = ["ProposalIndexDao"]
 
 _PROPOSAL = ProposalIndexRecord
 _UNIT = TranscriptUnitRecord
@@ -69,7 +69,7 @@ _ABANDONED_MARK = "embedding_abandoned"
 
 
 @component
-class PgProposalIndex(BaseDao, ProposalIndex, ShortlistIndex):
+class ProposalIndexDao(BaseDao, ProposalIndexWriter, ProposalIndexReader):
     def __init__(
         self,
         database: Annotated[TransactionRunner, Inject],

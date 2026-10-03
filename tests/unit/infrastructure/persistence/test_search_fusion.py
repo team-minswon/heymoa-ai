@@ -9,16 +9,16 @@ from collections.abc import Sequence
 
 import pytest
 
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptSearch
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
-from heymoa.infrastructure.persistence.search import FusedSearch
+from heymoa.infrastructure.persistence.search import FusedTranscriptReader
 
 SCOPE = NoteScope("0WS00000001", ("0NOTE00000001", "0NOTE00000002"))
 
 
-class _Lane(TranscriptSearch):
+class _Lane(TranscriptReader):
     def __init__(self, channel: RetrievalChannel, *hits: SearchHit) -> None:
         self._channel = channel
         self._hits = hits
@@ -36,8 +36,8 @@ def _hit(start_ms: int, text: str = "본문", note_id: str = "0NOTE00000001") ->
     return SearchHit(note_id=note_id, text=text, start_ms=start_ms)
 
 
-def _fused(*lanes: TranscriptSearch, k: int = 60) -> FusedSearch:
-    return FusedSearch(lanes, k)
+def _fused(*lanes: TranscriptReader, k: int = 60) -> FusedTranscriptReader:
+    return FusedTranscriptReader(lanes, k)
 
 
 async def test_두_레인이_올린_같은_조각은_한_줄로_합쳐진다() -> None:
@@ -102,7 +102,7 @@ def test_레인_없이는_만들_수_없다() -> None:
         _fused()
 
 
-class _Broken(TranscriptSearch):
+class _Broken(TranscriptReader):
     async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHitDto]:
         raise SearchUnavailableError("OperationalError")
 

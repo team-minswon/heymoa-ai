@@ -22,7 +22,7 @@ from heymoa.application.interfaces.proposal_index import (
 )
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
-from heymoa.infrastructure.persistence.search import PgProposalIndex, PgTranscriptIndex
+from heymoa.infrastructure.persistence.search import ProposalIndexDao, TranscriptIndexDao
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.database import database_for
@@ -94,13 +94,13 @@ def units_note(empty: str) -> str:
     return empty
 
 
-def _index(database: TransactionRunner, embeddings: Embeddings) -> PgProposalIndex:
+def _index(database: TransactionRunner, embeddings: Embeddings) -> ProposalIndexDao:
     """정책이 정한 되살리기 폭으로 세웁니다."""
-    return PgProposalIndex(database, embeddings, INDEXING.revival_batches)
+    return ProposalIndexDao(database, embeddings, INDEXING.revival_batches)
 
 
 @pytest.fixture
-async def index(empty: str) -> AsyncIterator[PgProposalIndex]:
+async def index(empty: str) -> AsyncIterator[ProposalIndexDao]:
     database = database_for(empty)
     yield _index(database, _FixedEmbeddings())
     database.engine.dispose()
@@ -114,7 +114,7 @@ def _query(url: str, statement: str) -> list[tuple[object, ...]]:
     return rows
 
 
-async def test_후보를_그것이_태어난_배치에_잇습니다(index: PgProposalIndex, empty: str) -> None:
+async def test_후보를_그것이_태어난_배치에_잇습니다(index: ProposalIndexDao, empty: str) -> None:
     """apply 응답에 `candidateIds` 가 없어서 `createdSequence` 로 잇습니다."""
     await index.upsert_proposals(NOTE, [_revision()])
 
@@ -122,7 +122,7 @@ async def test_후보를_그것이_태어난_배치에_잇습니다(index: PgPro
 
 
 async def test_같은_revision을_두_번_받아도_배치_연결이_한_벌입니다(
-    index: PgProposalIndex, empty: str
+    index: ProposalIndexDao, empty: str
 ) -> None:
     await index.upsert_proposals(NOTE, [_revision()])
     await index.upsert_proposals(NOTE, [_revision()])
@@ -131,7 +131,7 @@ async def test_같은_revision을_두_번_받아도_배치_연결이_한_벌입�
 
 
 async def test_되돌린_앱이_읽는_호환_칸에_실제_값을_씁니다(
-    index: PgProposalIndex, empty: str
+    index: ProposalIndexDao, empty: str
 ) -> None:
     """기본값만 남기면 롤백한 옛 앱이 revision 1 로 읽어 그 명제를 계속 뺍니다."""
     await index.upsert_proposals(NOTE, [_revision(2, "월요일로 미룬다")])
@@ -142,7 +142,7 @@ async def test_되돌린_앱이_읽는_호환_칸에_실제_값을_씁니다(
 
 
 async def test_본문이_바뀌면_옛_앱의_포기_표식도_지웁니다(
-    index: PgProposalIndex, empty: str
+    index: ProposalIndexDao, empty: str
 ) -> None:
     """표식이 남으면 롤백한 옛 앱이 되살아난 명제를 영영 안 임베딩합니다."""
     await index.upsert_proposals(NOTE, [_revision()])
@@ -163,7 +163,7 @@ async def test_본문이_바뀌면_옛_앱의_포기_표식도_지웁니다(
     ]
 
 
-async def test_content가_바뀌면_임베딩을_버립니다(index: PgProposalIndex, empty: str) -> None:
+async def test_content가_바뀌면_임베딩을_버립니다(index: ProposalIndexDao, empty: str) -> None:
     """옛 content 의 벡터를 물면 의미 축이 거짓말을 합니다."""
     await index.upsert_proposals(NOTE, [_revision()])
     await index.fill_embeddings(NOTE, 10)
@@ -174,7 +174,7 @@ async def test_content가_바뀌면_임베딩을_버립니다(index: PgProposalI
 
 
 async def test_content가_그대로면_이미_산_임베딩을_지킵니다(
-    index: PgProposalIndex, empty: str
+    index: ProposalIndexDao, empty: str
 ) -> None:
     await index.upsert_proposals(NOTE, [_revision()])
     await index.fill_embeddings(NOTE, 10)
@@ -185,7 +185,7 @@ async def test_content가_그대로면_이미_산_임베딩을_지킵니다(
 
 
 async def test_임베딩이_없는_후보와_배치를_같이_채웁니다(
-    index: PgProposalIndex, empty: str
+    index: ProposalIndexDao, empty: str
 ) -> None:
     await index.upsert_proposals(NOTE, [_revision()])
 
@@ -194,7 +194,7 @@ async def test_임베딩이_없는_후보와_배치를_같이_채웁니다(
     assert fill.filled == 2
 
 
-async def test_이미_채운_행은_다시_안_삽니다(index: PgProposalIndex) -> None:
+async def test_이미_채운_행은_다시_안_삽니다(index: ProposalIndexDao) -> None:
     await index.upsert_proposals(NOTE, [_revision()])
     await index.fill_embeddings(NOTE, 10)
 
@@ -202,7 +202,7 @@ async def test_이미_채운_행은_다시_안_삽니다(index: PgProposalIndex)
 
 
 async def test_표면형_축은_배치_텍스트와_겹치는_후보를_높게_잽니다(
-    index: PgProposalIndex,
+    index: ProposalIndexDao,
 ) -> None:
     other = parse_tsid("0K9GVJT2C4Q2D")
     await index.upsert_proposals(
@@ -219,7 +219,7 @@ async def test_표면형_축은_배치_텍스트와_겹치는_후보를_높게_�
     assert surface[CANDIDATE] > surface[other]
 
 
-async def test_임베딩이_없으면_의미_축이_비어_옵니다(index: PgProposalIndex) -> None:
+async def test_임베딩이_없으면_의미_축이_비어_옵니다(index: ProposalIndexDao) -> None:
     """방금 생긴 후보의 정상 상태입니다. 두 축으로 서야 합니다."""
     await index.upsert_proposals(NOTE, [_revision()])
 
@@ -228,7 +228,7 @@ async def test_임베딩이_없으면_의미_축이_비어_옵니다(index: PgPr
     assert measured[0].semantic is None
 
 
-async def test_질의_임베딩이_없으면_의미_축을_안_잽니다(index: PgProposalIndex) -> None:
+async def test_질의_임베딩이_없으면_의미_축을_안_잽니다(index: ProposalIndexDao) -> None:
     await index.upsert_proposals(NOTE, [_revision()])
     await index.fill_embeddings(NOTE, 10)
 
@@ -237,14 +237,14 @@ async def test_질의_임베딩이_없으면_의미_축을_안_잽니다(index: 
     assert measured[0].semantic is None
 
 
-async def test_다른_회의의_후보는_안_섞입니다(index: PgProposalIndex) -> None:
+async def test_다른_회의의_후보는_안_섞입니다(index: ProposalIndexDao) -> None:
     other_note = parse_tsid("0K9GVJT2C4Q2E")
     await index.upsert_proposals(other_note, [_revision()])
 
     assert await index.measure_axes(ShortlistQueryDto(NOTE, "배포", None)) == ()
 
 
-async def test_관계_질의는_질의마다_따로_잽니다(index: PgProposalIndex) -> None:
+async def test_관계_질의는_질의마다_따로_잽니다(index: ProposalIndexDao) -> None:
     other = parse_tsid("0K9GVJT2C4Q2D")
     await index.upsert_proposals(
         NOTE,
@@ -263,7 +263,7 @@ async def test_관계_질의는_질의마다_따로_잽니다(index: PgProposalI
     assert best == [other, CANDIDATE]
 
 
-async def test_관계_질의의_의미_축은_그_명제의_임베딩으로_잽니다(index: PgProposalIndex) -> None:
+async def test_관계_질의의_의미_축은_그_명제의_임베딩으로_잽니다(index: ProposalIndexDao) -> None:
     await index.upsert_proposals(NOTE, [_revision()])
     await index.fill_embeddings(NOTE, 10)
 
@@ -273,7 +273,7 @@ async def test_관계_질의의_의미_축은_그_명제의_임베딩으로_잽�
 
 
 async def test_관계_질의의_명제가_색인에_없으면_의미_축_없이_섭니다(
-    index: PgProposalIndex,
+    index: ProposalIndexDao,
 ) -> None:
     await index.upsert_proposals(NOTE, [_revision()])
     await index.fill_embeddings(NOTE, 10)
@@ -285,14 +285,14 @@ async def test_관계_질의의_명제가_색인에_없으면_의미_축_없이_
     assert [item.semantic for item in measured[0]] == [None]
 
 
-async def test_관계_질의는_다른_회의의_명제를_안_섞습니다(index: PgProposalIndex) -> None:
+async def test_관계_질의는_다른_회의의_명제를_안_섞습니다(index: ProposalIndexDao) -> None:
     await index.upsert_proposals(parse_tsid("0K9GVJT2C4Q2E"), [_revision()])
 
     assert await index.measure_related(NOTE, [RelatedQueryDto(CANDIDATE, "배포")]) == ((),)
 
 
 async def test_한_페이지에_온_두_revision도_최신이_섭니다(
-    index: PgProposalIndex, empty: str
+    index: ProposalIndexDao, empty: str
 ) -> None:
     """CREATE 뒤 AMEND 가 같은 drain 페이지에 실려 옵니다 — 묶음 한 번에 같은 후보가 둘입니다."""
     await index.upsert_proposals(
@@ -302,7 +302,7 @@ async def test_한_페이지에_온_두_revision도_최신이_섭니다(
     assert _query(empty, "SELECT content FROM candidate_index") == [("월요일로 미룬다",)]
 
 
-async def test_담을_배치가_없어도_후보는_색인됩니다(index: PgProposalIndex, empty: str) -> None:
+async def test_담을_배치가_없어도_후보는_색인됩니다(index: ProposalIndexDao, empty: str) -> None:
     """**배치 기록이 실패한 구간이 그 경로입니다.** 이을 곳이 없다고 후보까지 잃으면 안 됩니다."""
     orphan = replace(_revision(), created_sequence=99)
 
@@ -348,7 +348,7 @@ async def test_provider가_빈_응답을_줘도_남은_것을_알립니다(empty
 
 
 async def test_비슷한_배치가_낳은_후보에_되살리기_순위를_답니다(
-    index: PgProposalIndex, empty: str
+    index: ProposalIndexDao, empty: str
 ) -> None:
     """**배치의 `candidate_ids` 가 쓰이기만 하고 안 읽히던 자리입니다.**
 
@@ -363,7 +363,7 @@ async def test_비슷한_배치가_낳은_후보에_되살리기_순위를_답�
 
 
 async def test_어느_배치에도_안_걸린_후보는_되살리기_순위가_없습니다(
-    index: PgProposalIndex, empty: str
+    index: ProposalIndexDao, empty: str
 ) -> None:
     """재지도 않은 축이 순위를 바꾸면 안 됩니다."""
     other = parse_tsid("0K9GVJT2C4Q2F")
@@ -391,7 +391,7 @@ def two_batches(empty: str) -> str:
     return empty
 
 
-async def _revived(index: PgProposalIndex) -> list[int | None]:
+async def _revived(index: ProposalIndexDao) -> list[int | None]:
     """두 배치가 낳은 후보 둘을 색인하고 되살리기 순위만 뽑습니다."""
     await index.upsert_proposals(
         NOTE,
@@ -405,7 +405,9 @@ async def _revived(index: PgProposalIndex) -> list[int | None]:
     return [item.revival_place for item in measured]
 
 
-async def test_정책이_정한_배치_수만큼_되살립니다(index: PgProposalIndex, two_batches: str) -> None:
+async def test_정책이_정한_배치_수만큼_되살립니다(
+    index: ProposalIndexDao, two_batches: str
+) -> None:
     """둘 다 정책의 폭(5) 안이라 두 후보가 순위를 받습니다."""
     places = await _revived(index)
 
@@ -416,7 +418,7 @@ async def test_배치_수를_넘는_배치는_안_봅니다(two_batches: str) ->
     """**상한이 안 걸리면 축이 아니라 전역 재정렬이 됩니다.** 폭을 좁히면 먼 배치가
     낳은 후보는 순위를 못 받습니다."""
     database = database_for(two_batches)
-    index = PgProposalIndex(database, _FixedEmbeddings(), 1)
+    index = ProposalIndexDao(database, _FixedEmbeddings(), 1)
 
     places = await _revived(index)
     database.engine.dispose()
@@ -424,7 +426,7 @@ async def test_배치_수를_넘는_배치는_안_봅니다(two_batches: str) ->
     assert len([place for place in places if place is not None]) == 1
 
 
-async def test_질의_임베딩이_없으면_되살리기를_안_돕니다(index: PgProposalIndex) -> None:
+async def test_질의_임베딩이_없으면_되살리기를_안_돕니다(index: ProposalIndexDao) -> None:
     await index.upsert_proposals(NOTE, [_revision()])
     await index.fill_embeddings(NOTE, 10)
 
@@ -593,7 +595,7 @@ async def test_포기한_행은_커버리지를_미완으로_둡니다(units_not
     database = database_for(units_note)
     index = _index(database, _Rejecting())
     await index.fill_embeddings(NOTE, 10)
-    covered = await PgTranscriptIndex(database, _FixedEmbeddings()).covered_by_live(
+    covered = await TranscriptIndexDao(database, _FixedEmbeddings()).covered_by_live(
         str(NOTE), (str(SEGMENT),)
     )
     database.engine.dispose()
@@ -681,7 +683,7 @@ async def test_인증_실패는_포기로_안_남깁니다(empty: str) -> None:
 
 
 async def test_늦게_온_낡은_revision이_최신_본문을_안_덮습니다(
-    index: PgProposalIndex, empty: str
+    index: ProposalIndexDao, empty: str
 ) -> None:
     """**두 소비자가 겹친 판입니다.** 한쪽이 rev2 를 쓴 뒤 다른 쪽의 rev1 이 늦게 닿습니다.
 
@@ -697,7 +699,7 @@ async def test_늦게_온_낡은_revision이_최신_본문을_안_덮습니다(
     ]
 
 
-async def test_같은_판은_다시_쓰지_않습니다(index: PgProposalIndex, empty: str) -> None:
+async def test_같은_판은_다시_쓰지_않습니다(index: ProposalIndexDao, empty: str) -> None:
     """스냅숏이 cycle 마다 명제 전부를 줍니다. 판이 같으면 행을 건드리지 않습니다."""
     await index.upsert_proposals(NOTE, [_revision()])
     before = _query(empty, "SELECT xmin::text FROM candidate_index")
@@ -707,7 +709,7 @@ async def test_같은_판은_다시_쓰지_않습니다(index: PgProposalIndex, 
     assert _query(empty, "SELECT xmin::text FROM candidate_index") == before
 
 
-async def test_판이_오르면_다시_씁니다(index: PgProposalIndex, empty: str) -> None:
+async def test_판이_오르면_다시_씁니다(index: ProposalIndexDao, empty: str) -> None:
     await index.upsert_proposals(NOTE, [_revision()])
 
     await index.upsert_proposals(NOTE, [_revision(2, "월요일로 미룬다")])
@@ -717,7 +719,7 @@ async def test_판이_오르면_다시_씁니다(index: PgProposalIndex, empty: 
     ]
 
 
-async def test_임베딩이_빈_회의만_색인_작업에_든다(index: PgProposalIndex, empty: str) -> None:
+async def test_임베딩이_빈_회의만_색인_작업에_든다(index: ProposalIndexDao, empty: str) -> None:
     await index.upsert_proposals(NOTE, [_revision()])
 
     before = await index.find_unembedded_notes(8)

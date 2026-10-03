@@ -25,7 +25,7 @@ from heymoa.application.services.transcript_indexing import TranscriptIndexingSe
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.infrastructure.agent.chatbot.branches.refusal import TOOL_LIST
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
-from heymoa.infrastructure.persistence.search import PgTranscriptIndex
+from heymoa.infrastructure.persistence.search import TranscriptIndexDao
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles import assembly
 from tests.doubles.assembly import FakeEmbeddings
@@ -70,7 +70,7 @@ def tools_db(schema: str) -> Iterator[str]:
 async def seeded(tools_db: str) -> AsyncIterator[str]:
     """두 워크스페이스의 전사를 심습니다. 하나는 우리 것, 하나는 남의 것입니다."""
     database = database_for(tools_db)
-    store = PgTranscriptIndex(database, FakeEmbeddings())
+    store = TranscriptIndexDao(database, FakeEmbeddings())
     index = TranscriptIndexingService(
         store, TiktokenMeasure(EMBEDDING.model), INDEXING.max_chunk_size
     )
