@@ -86,11 +86,19 @@ jobs:
       - name: Detect the analysis service
         id: mode
         run: |
-          # 서비스가 없으면 ECS 는 오류가 아니라 failures 로 답합니다. 권한 오류는 숨기지 않고 배포를 멈춥니다.
-          # 변수에 먼저 받습니다. `read <<< "$(…)"` 는 안쪽 aws 의 실패를 숨겨 빈 값으로 single 을 고릅니다.
-          described="$(aws ecs describe-services --cluster "${CLUSTER}" --services "${ANALYSIS_SERVICE}" \
-            --query 'services[0].[status, runningCount]' --output text)"
-          read -r status running <<< "${described}"
+          # 서비스가 없으면 ECS 는 오류가 아니라 failures 로 답합니다. 변수에 먼저 받아 실패를 드러냅니다
+          # (`read <<< "$(…)"` 는 안쪽 aws 의 실패를 숨깁니다).
+          # 권한 거부만은 single 로 갑니다. 배포 역할 권한을 넓히기 전에는 분석 서비스를 갱신할 수도 없어
+          # 나누면 안 되는 상태이고, 그 사이 배포가 매번 실패하지 않게 합니다. 다른 오류는 배포를 멈춥니다.
+          if described="$(aws ecs describe-services --cluster "${CLUSTER}" --services "${ANALYSIS_SERVICE}" \
+              --query 'services[0].[status, runningCount]' --output text 2>describe.err)"; then
+            read -r status running <<< "${described}"
+          elif grep -q "AccessDenied" describe.err; then
+            echo "::warning::배포 역할이 ${ANALYSIS_SERVICE} 를 볼 수 없어 한 서비스로 배포합니다. deploy/ecs/analysis-service.sh 의 권한 변경이 먼저입니다."
+            status=UNKNOWN; running=0
+          else
+            cat describe.err >&2; exit 1
+          fi
           if [ "${status}" = "ACTIVE" ] && [ "${running}" -ge 1 ] 2>/dev/null; then mode=split; else mode=single; fi
           echo "mode=${mode}" >> "${GITHUB_OUTPUT}"
           echo "배포 모드: ${mode} (분석 서비스 ${status}, 도는 태스크 ${running})"
@@ -147,14 +155,16 @@ jobs:
       # 기존 서비스는 그대로라 분석이 멈추지 않습니다.
       - name: Update the services
         run: |
+          # 조건문 안에서 부르면 함수 안의 errexit 이 꺼지므로 명령마다 실패를 직접 봅니다.
           rollout() {
-            local service="$1" definition="$2"
+            local service="$1" definition="$2" state reason described
             aws ecs update-service --cluster "${CLUSTER}" --service "${service}" --task-definition "${definition}" \
-              --query 'service.deployments[0].{id:id,status:status}' --output json
+              --query 'service.deployments[0].{id:id,status:status}' --output json || return 1
             # `wait services-stable` 은 실패해도 10분을 채웁니다. 배포 상태를 직접 봅니다.
             for _ in $(seq 1 60); do
-              read -r state reason <<< "$(aws ecs describe-services --cluster "${CLUSTER}" --services "${service}" \
-                --query 'services[0].deployments[0].[rolloutState, rolloutStateReason]' --output text)"
+              described="$(aws ecs describe-services --cluster "${CLUSTER}" --services "${service}" \
+                --query 'services[0].deployments[0].[rolloutState, rolloutStateReason]' --output text)" || return 1
+              read -r state reason <<< "${described}"
               echo "${service} ${state}: ${reason}"
               case "${state}" in
                 COMPLETED) return 0 ;;
@@ -165,7 +175,7 @@ jobs:
             echo "::error::${service} 가 10분 안에 안정되지 않았습니다"; return 1
           }
           if [ -n "${{ steps.register.outputs.analysis_revision }}" ]; then
-            rollout "${ANALYSIS_SERVICE}" "${ANALYSIS_SERVICE}:${{ steps.register.outputs.analysis_revision }}"
+            rollout "${ANALYSIS_SERVICE}" "${ANALYSIS_SERVICE}:${{ steps.register.outputs.analysis_revision }}" || exit 1
           fi
           if ! rollout "${SERVICE}" "${TASK_FAMILY}:${{ steps.register.outputs.revision }}"; then
             if [ -n "${{ steps.register.outputs.analysis_revision }}" ]; then
