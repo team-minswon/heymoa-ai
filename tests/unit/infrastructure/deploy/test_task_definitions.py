@@ -77,6 +77,55 @@ def test_나누면_채팅_서비스만_Langfuse_를_일부만_보냅니다(tmp_p
     assert rates == ("0.25", "1.0")
 
 
+def _environment(path: Path) -> list[dict[str, str]]:
+    environment: list[dict[str, str]] = json.loads(path.read_text())["containerDefinitions"][0][
+        "environment"
+    ]
+    return environment
+
+
+OVERRIDDEN = {
+    "ANALYSIS_CONSUMER_ENABLED",
+    "PROJECT_CONSUMER_ENABLED",
+    "LIVE_CONTEXT_ENABLED",
+    "SQS_CONSUMER_ENABLED",
+    "LANGFUSE_SAMPLE_RATE",
+    "OTEL_RESOURCE_ATTRIBUTES",
+}
+"""두 서비스 중 하나라도 일부러 바꾸는 이름입니다. 나머지는 원본과 같아야 합니다."""
+
+
+@pytest.mark.parametrize("service", ["heymoa-ai", "heymoa-ai-analysis"])
+def test_나누어도_스위치_말고는_원본_환경_변수가_그대로입니다(tmp_path: Path, service: str) -> None:
+    _derive("split", tmp_path)
+    kept = [
+        env for env in _environment(tmp_path / f"{service}.json") if env["name"] not in OVERRIDDEN
+    ]
+    original = [env for env in _environment(SOURCE) if env["name"] not in OVERRIDDEN]
+    assert sorted(kept, key=lambda env: env["name"]) == sorted(
+        original, key=lambda env: env["name"]
+    )
+
+
+@pytest.mark.parametrize("service", ["heymoa-ai", "heymoa-ai-analysis"])
+def test_나누어도_환경_변수_이름이_겹치지_않습니다(tmp_path: Path, service: str) -> None:
+    _derive("split", tmp_path)
+    names = [env["name"] for env in _environment(tmp_path / f"{service}.json")]
+    assert len(names) == len(set(names))
+
+
+def test_나누면_분석_서비스에만_역할_자원_속성이_붙습니다(tmp_path: Path) -> None:
+    derived = _derive("split", tmp_path)
+    original = next(
+        env["value"] for env in _environment(SOURCE) if env["name"] == "OTEL_RESOURCE_ATTRIBUTES"
+    )
+    attributes = (
+        derived["heymoa-ai"]["OTEL_RESOURCE_ATTRIBUTES"],
+        derived["heymoa-ai-analysis"]["OTEL_RESOURCE_ATTRIBUTES"],
+    )
+    assert attributes == (original, f"{original},heymoa.role=analysis")
+
+
 def test_모르는_모드는_실패합니다(tmp_path: Path) -> None:
     with pytest.raises(subprocess.CalledProcessError):
         _derive("both", tmp_path)

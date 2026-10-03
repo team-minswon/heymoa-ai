@@ -1211,3 +1211,28 @@ async def test_루프가_풀리면_다시_받습니다() -> None:
         gate.opened.set()
         await _settle()
         assert len(client.receives) >= 1
+
+
+async def test_받은_뒤에_루프가_막혀도_받은_메시지는_끝까지_처리해_지웁니다() -> None:
+    client, gate, handler = FakeSqs(_body("r1")), _Gate(), Handler()
+    gate.opened.set()
+    async with running(client, handler, intake=gate):
+        await _settle()
+        gate.opened = anyio.Event()
+        handler.gate("r1").set()
+        await _settle()
+        assert client.deleted == ["r0"]
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="APP-855 결함: 문턱을 기다리는 동안 stop() 되면 문턱이 열린 뒤 한 번 더 받아 되돌립니다",
+)
+async def test_문턱을_기다리다_멈추면_문턱이_열려도_새로_받지_않습니다() -> None:
+    client, gate = FakeSqs(_body("r1")), _Gate()
+    async with running(client, Handler(), intake=gate) as run:
+        await _settle()
+        run.consumer.stop()
+        gate.opened.set()
+        await _settle()
+        assert client.receives == []
