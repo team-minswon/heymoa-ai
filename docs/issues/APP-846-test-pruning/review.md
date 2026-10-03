@@ -9,6 +9,7 @@
 | 3 | `da3ce04f` | 전체 | P2 7 | 7 | 0 | 0 |
 | 4 | `d61417f4` | 전체 | P2 1 | 1 | 0 | 0 |
 | 5 | `a9ecd22a` | 전체 | P2 2 | 2 | 0 | 0 |
+| 6 | `fa7368cb` | 전체 | P2 2 | 1 | 1 | 0 |
 
 ## 1회차
 
@@ -46,3 +47,8 @@
 - P2 `scripts/test_long_meeting_cases.py` 를 지움 → 생성기가 아직 두 데이터셋을 다시 쓰는 살아 있는 경로라 되살렸다.
 - P2 `general-live-ko-30`·`synthetic-live-power-226` 카드의 `fetch` 가 지운 생성기를 가리킴 → 생성기는 지운 candidate 장치를 import 해 되살려도 돌지 않는다. 본문은 samples 에 커밋돼 있으니 `fetch` 를 그 사실과 dev 시점 커밋에서 꺼내는 법으로 고쳤다.
 - 지운 스크립트·모듈 이름을 레포 전체에서 다시 찾아 다른 살아 있는 참조가 없음을 확인했다(docs/issues·docs/reports 기록은 고치지 않는다).
+
+## 6회차
+
+- P2 `chat/test_samples.py` 루프가 케이스 0건에서 통과함 → 수용. parametrize 를 루프로 묶으며 생긴 퇴행이다. 케이스가 있는지를 함께 단언하고, 빈 목록에서 실패하는 것을 확인했다.
+- P2 `scripts/test_long_meeting_cases.py` 가 섞음 명제 0건에서 통과함 → 반려(원래 있던 것). 5회차에 dev 원문을 그대로 되살린 테스트라 이 diff 가 만든 약점이 아니다. 후속으로 남긴다.

@@ -41,13 +41,12 @@ def _body_of(stub: KnowledgeStub) -> type[BaseModel]:
 
 
 def test_채팅_케이스가_읽히고_승인_지식_대역_응답이_서버_본문_모양이다() -> None:
+    cases = _chat_cases()
     broken = [
-        f"{path.parent.name}/{path.stem}: {error}"
-        for path in _chat_cases()
-        if (error := _problem_of(path))
+        f"{path.parent.name}/{path.stem}: {error}" for path in cases if (error := _problem_of(path))
     ]
 
-    assert broken == []
+    assert (bool(cases), broken) == (True, [])
 
 
 def _problem_of(path: Path) -> str:
