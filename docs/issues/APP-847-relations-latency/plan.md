@@ -1,0 +1,110 @@
+# 회의 뒤 분석 RELATIONS 지연 단축 — 구현 순서
+
+- 이슈: [APP-847](https://linear.app/minswon/issue/APP-847)
+- spec: docs `origin/docs/app-847/relations-latency:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-847/spec.md` @ `6e8c3bf`
+- 프로젝트 브랜치: 없음. 최근 PRO-48 이슈(APP-600·605·846)처럼 dev로 바로 올린다(사용자 결정)
+- APP 브랜치: `perf/app-847/relations-latency` ← `dev`
+- 병합: APP → `dev`, PR 하나를 squash로 병합한다. 검사 넷과 짝 검사, 피어 리뷰를 통과한 뒤에 병합한다
+- 검증: `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`
+
+## spec 검토 결과
+
+| 관점 | 물은 것 | 답 |
+|---|---|---|
+| 계약 | 우리가 발행한 약속과 어긋나나 | 어긋나지 않는다. 서버 계약(`openapi3-ai.yml`·`openapi3-server.yml`)의 요청·응답·callback을 건드리지 않는다. 바뀌는 port는 `ProjectKnowledgeIndex`(`application/interfaces/project_knowledge_index.py`)와 `MeetingGeneration`의 생성자로, 둘 다 레포 안쪽 경계다 |
+| 실측 | 근거로 댄 숫자가 실제로 잰 것인가 | 265초, 117초, `measured=350450 eligible=41182 candidates=2142 targets=507`, 임베딩 5.0초·1.6초, 그래프 탐색 0.8초는 운영 Loki 로그(run `0RT30P5QR34N8`)로 확인했다. 109초의 내역(벡터 변환이 원인이라는 것)은 추정이라, 1단계에서 잰다 |
+| 경계 | 영향받는 호출자·마이그레이션·테스트 더블을 모두 확인했나 | `measure_axes` 호출자는 `ProjectCandidates`와 채팅 도구 `infrastructure/tools/knowledge_graph.py` 둘이다(`proposal_index.py`·`benchmarks/index.py`·`tests/doubles/ports.py`의 같은 이름은 `ShortlistIndex`라 다른 port). 감싸개는 `MeasuredProjectKnowledgeIndex`(`observability/project_knowledge_index.py`). `MeetingGeneration(…)`·`from_policy` 호출자는 container `analysis_lanes.py`, `benchmarks/meeting/run.py`·`benchmarks/project/run.py`, 테스트 5개(`test_generation.py`·`test_evaluation_rubric.py`·`test_generation_boundary.py`·`test_meeting_execution.py`·`test_meeting_source_binding.py`). 마이그레이션은 없다 |
+| 되돌리기 | 복구 비용은 얼마인가 | 쿼리·port·그래프·로그만 바뀌고 데이터를 쓰지 않는다. 단계마다 커밋을 revert하면 원상복구되고, 배포 뒤에는 이전 이미지를 다시 배포한다 |
+| 사람에게 물은 것 | spec의 열린 질문에 답이 났나 | 명제 id 대응은 코드로 확인해 spec에 반영했다(둘 다 서버 `proposalId`). 시간 목표는 1단계 측정 뒤에 정해 이 plan과 이슈 본문에 적는다(사용자 결정). 앞 52초의 정체는 6단계 배포 뒤 운영 로그로 확인하며 이 plan의 관문이 아니다 |
+
+## 건드리는 것
+
+| 파일 | 지금 무엇인가 | 무엇으로 바뀌나 |
+|---|---|---|
+| `src/heymoa/infrastructure/persistence/search/project_knowledge_index.py` | `_MEASURE`가 쌍마다 벡터를 변환하고 35만 행을 돌려준다 | `_MEASURE`는 질의 벡터를 한 번만 변환한다. 회의 전용 `_MEASURE_ELIGIBLE`(문턱 `WHERE`)과 저장 임베딩 조회 `_STORED_EMBEDDINGS`(`candidate_index`의 id·revision·문장 일치)를 더한다 |
+| `src/heymoa/application/interfaces/project_knowledge_index.py` | `measure_axes(project_id, queries: tuple[str, ...])` 하나 | `measure_axes`는 그대로 둔다(채팅). 회의 전용 `measure_proposals(project_id, proposals: tuple[MeetingProposal, ...], floor: AxisFloor)`를 더하고, 문턱 두 값의 값 객체 `AxisFloor`를 `KnowledgeAxes` 옆에 둔다 |
+| `src/heymoa/infrastructure/observability/project_knowledge_index.py` | `MeasuredProjectKnowledgeIndex`가 `measure_axes`를 감싼다 | `measure_proposals`도 같은 방식으로 감싼다 |
+| `src/heymoa/application/services/project_candidates.py` | `measure_axes` 뒤 `_eligible_of`로 거른다 | `measure_proposals`에 정책의 문턱을 넘기고 `_eligible_of`를 지운다. 순위(`_candidates_of`)는 그대로 |
+| `src/heymoa/application/dto/meeting_analysis/relations_drafts.py` | (신규) | `RelationsDrafts`를 서비스 파일에서 옮겨 온다. port가 서비스를 import하지 않게 하려는 것이다 |
+| `src/heymoa/application/interfaces/meeting_analysis.py` | `RelationRefiner`·`ProjectRelationTargets` 등 | `RelationsDraftsGenerator`(`generate_drafts(job) -> RelationsDrafts`) port를 더한다 |
+| `src/heymoa/application/services/meeting_relations_generation.py` | `generate_relations_drafts`가 세 단계를 차례로 `await`한다 | 차례 실행 함수를 지운다. 갈래 둘(`generate_assignment_drafts`·`generate_project_drafts`, 선택 실패 격리 포함)을 공개해 그래프 노드가 부른다. 선별(`screen_relations_drafts`)은 그대로 |
+| `src/heymoa/infrastructure/agent/analysis/relations_drafts_graph.py` | (신규) | `LangGraphRelationsDrafts`. START에서 다듬기·담당·후보 모으기→프로젝트 관계로 갈라 조립 노드에서 합친다. 노드는 application 함수와 port만 부른다 |
+| `src/heymoa/application/services/meeting_generation.py` | `projects`·`refiner`·`assignment_window`를 받아 `generate_relations_drafts`를 부른다 | `relations: RelationsDraftsGenerator` 하나를 받아 부른다 |
+| `src/heymoa/infrastructure/container/analysis_lanes.py` | 위 셋을 `from_policy`에 꽂는다 | `LangGraphRelationsDrafts(generator, refiner, projects, assignment_window)`를 만들어 꽂는다 |
+| `src/heymoa/infrastructure/agent/analysis/relation_refinement_graph.py` | 노드 넷, 시간 기록 없음 | 노드 시간을 모아 끝에 관측 콜백으로 한 번 넘긴다 |
+| `src/heymoa/infrastructure/observability/meeting_analysis.py` | 영역·안건·다듬기 결과 로그 | 다듬기 그래프와 RELATIONS 그래프의 단계 시간 로그를 한 줄씩 더한다 |
+| `benchmarks/meeting/run.py`·`benchmarks/project/run.py` | `from_policy(projects=, refiner=)` | 제품과 같은 `LangGraphRelationsDrafts`를 꽂는다 |
+| `tests/…` | 위 표의 호출자 | 아래 단계에서 함께 바꾼다. 선택 실패 격리 테스트(`test_generation.py`)는 그래프 테스트로 옮긴다 |
+
+배치를 이렇게 정한 이유: 병렬은 LangGraph로 짜고 그래프는 `infrastructure/agent/`의 port 뒤에 둔다(ADR 2026-10-01). 그래서 순서를 정하던 application 함수는 사라지고, 갈래 하나하나와 선별 규칙만 application에 남는다.
+
+## 순서
+
+```mermaid
+flowchart LR
+    S1[1 측정<br/>기준선·시간 목표] --> S2[2 벡터 변환 한 번]
+    S2 --> S3[3 회의 전용 측정·SQL 문턱]
+    S3 --> S4[4 저장 임베딩 재사용]
+    S1 --> S5[5 갈래 병렬 그래프]
+    S5 --> S6[6 단계 시간 로그]
+    S4 --> G[마지막 관문]
+    S6 --> G
+```
+
+2~4는 점수 쿼리 줄이고, 5~6은 RELATIONS 흐름 줄이다. 두 줄은 서로의 파일을 건드리지 않아 순서를 바꿔도 된다.
+
+### 1. 지금 점수 쿼리의 측정
+
+- 바꾸는 것: 제품 코드는 바꾸지 않는다. 로컬 Postgres(pgvector·pg_trgm, 통합 테스트 DB)에 운영 규모(명제 430개 이상, 프로젝트 항목 815개 이상, 1536차원 벡터, 한글 문장)의 합성 데이터를 시드 고정으로 넣는 일회성 스크립트를 스크래치에서 돌린다. 지금 `_MEASURE`에 `EXPLAIN (ANALYZE, BUFFERS)`, `measure_axes` 전체 시간, `_eligible_of`·`_candidates_of` 시간을 잰다. 같은 시드로 명제별 후보 집합을 뽑아 둔다(3단계에서 맞댄다).
+- 남기는 것: `docs/issues/APP-847-relations-latency/docs/measure.md`에 측정 조건과 DB 계산 / 행 전송 / Python 처리 내역을 적는다. 이 결과로 **완료 기준의 시간 목표를 정해 이 plan의 `## 마지막 관문`과 이슈 본문에 적는다.** 스크립트는 커밋하지 않는다.
+- 검증: `measure.md`에 세 구간의 합이 전체 시간과 맞는지 본다.
+- 되돌리기: 문서 커밋 하나다.
+
+### 2. `measure_axes`의 벡터 변환을 질의당 한 번으로
+
+- 바꾸는 것: `_MEASURE`에서 질의 쪽을 한 번만 `vector`로 바꾼다. CTE 물리화와 `vector[]` 파라미터 중 1단계 측정에서 빠른 쪽을 쓴다. 채팅 도구와 회의 경로가 함께 빨라진다.
+- 검증: `TEST_POSTGRES_PORT=<로컬 포트> uv run pytest tests/integration/test_project_knowledge_index.py -m "integration and not eval"`. 같은 질의에 대해 축 값(표면·의미, 임베딩 없는 항목의 `None` 포함)이 바꾸기 전과 같다는 테스트를 이 파일에 더한다. 1단계 스크립트로 시간을 다시 재 `measure.md`에 적는다.
+- 되돌리기: 이 커밋만 revert하면 된다.
+
+### 3. 회의 전용 측정과 SQL 문턱
+
+- 바꾸는 것: port에 `AxisFloor`와 `measure_proposals`를 더하고, `PgProjectKnowledgeIndex`에 `_MEASURE_ELIGIBLE`을 구현한다. 감싸개 `MeasuredProjectKnowledgeIndex`가 새 메서드를 감싼다. `ProjectCandidates._collect_at_version`이 `measure_proposals`를 부르고 `_eligible_of`를 지운다. 이 단계의 임베딩은 지금처럼 모두 새로 산다(재사용은 4단계).
+- 검증: `uv run pytest tests/unit/application/meeting_analysis/test_project_candidates.py -m "not eval and not integration and not e2e and not benchmark"` 와 위 통합 테스트. 통합 테스트에 `measure_proposals` 결과가 `measure_axes` 결과를 문턱으로 거른 것과 같다는 테스트를 더한다. 문턱과 정확히 같은 값, 임베딩 없는 항목, 의미 점수만 넘는 항목을 경계 사례로 넣는다. 1단계 스크립트로 명제별 후보 집합이 1단계와 같은지 맞대고, 시간을 `measure.md`에 적는다.
+- 되돌리기: 이 커밋만 revert하면 된다. port에 메서드를 더한 것이라 채팅 경로는 그대로다.
+
+### 4. 저장된 명제 임베딩 재사용
+
+- 바꾸는 것: `PgProjectKnowledgeIndex.measure_proposals`가 `_STORED_EMBEDDINGS`로 `candidate_index`에서 id·revision·문장이 모두 같고 임베딩이 있는 행을 읽고, 없는 명제만 `aembed_documents`로 산다.
+- 검증: 위 통합 테스트 파일에 넷을 더한다. 저장본이 맞는 명제는 임베딩을 사지 않는다. revision이 다른 명제, 문장이 다른 명제, 임베딩이 빈 명제는 산다. 결과 축 값은 모두 새로 산 경우와 같다. 임베딩 대역의 호출 수로 판정한다.
+- 되돌리기: 이 커밋만 revert하면 된다.
+
+### 5. RELATIONS 갈래 병렬 그래프
+
+- 바꾸는 것: `RelationsDrafts`를 dto로 옮기고 `RelationsDraftsGenerator` port를 더한다. `meeting_relations_generation.py`의 갈래 둘을 공개하고 차례 실행 함수를 지운다. `relations_drafts_graph.py`의 `LangGraphRelationsDrafts`를 만들고, `MeetingGeneration`·`from_policy`가 port 하나를 받게 바꾼다. container, 벤치마크 둘, 테스트 다섯을 함께 고친다.
+- 검증: `uv run pytest tests/unit -m "not eval and not integration and not e2e and not benchmark"` 와 `uv run lint-imports --cache-dir .cache/import-linter`. 그래프 테스트(`tests/unit/infrastructure/agent/meeting_analysis/`)에 셋을 둔다. 세 갈래가 동시에 시작한다(대역이 서로를 기다리는 이벤트로 판정). 담당·기한이 실패해도 다듬기·프로젝트 결과가 남는다. 후보 모으기가 실패해도 다듬기·담당 결과가 남는다. `test_generation.py`의 선택 실패 테스트는 이 파일로 옮기고, `test_generation.py`는 port 대역을 쓴다.
+- 되돌리기: 이 커밋만 revert하면 된다. 커밋이 크므로 dto 이동과 port 추가를 앞 커밋으로 떼어도 된다.
+
+### 6. 단계 시간 로그
+
+- 바꾸는 것: 다듬기 그래프와 RELATIONS 그래프가 노드 시간을 모아 끝에서 관측 콜백을 한 번씩 부른다. `observability/meeting_analysis.py`가 그래프마다 회의 하나당 한 줄을 남긴다(`run_id`와 단계별 초). use case는 관측을 부르지 않는다.
+- 검증: 관측 단위 테스트(`tests/unit/infrastructure/observability/`)에 두 줄의 형식과 단계 이름을 고정한다. 그래프 테스트에서 콜백이 회의마다 한 번 불리는지 본다.
+- 되돌리기: 이 커밋만 revert하면 된다.
+
+## 마지막 관문
+
+6단계 뒤 PR을 열기 전에 한 번에 돈다.
+
+- `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`
+- `uv run ruff format --check .`
+- `TEST_POSTGRES_PORT=<로컬 포트> uv run pytest -m "integration and not eval"` (통합 테스트는 공유 DB라 `-n` 없이)
+- `uv run pytest -m "pair and not eval"` — `heymoa-app:local` 이미지가 없으면 건너뛰지 않고 실패로 본다
+- 1단계 스크립트의 마지막 측정. 시간 목표는 1단계 뒤 여기에 적는다(지금은 비어 있다). 명제별 후보 집합이 1단계와 같아야 한다
+
+PR을 쓰는 레포라 CI도 돌지만, 짝 검사와 1단계 측정은 CI에 없다. 여기서 돌리지 않으면 아무 데서도 돌지 않는다.
+
+## 안 하는 것
+
+- 인덱스(GIN·HNSW)와 질의마다 상위 k개 자르기. spec의 `## 범위 밖`과 `## 검토한 다른 안`에 이유가 있다.
+- 앞 52초의 원인 수정. 6단계 로그가 운영에서 정체를 보여 준 뒤에 정한다.
+- RELATIONS·EVALUATION·기존 SUMMARY 영역 전체를 그래프로 옮기는 전환(ADR 2026-10-01의 "아직 아님" 줄). 이 이슈는 RELATIONS 안의 갈래만 그래프로 묶는다.
+- `measure.md`를 만든 측정 스크립트를 벤치마크나 테스트로 남기는 일. 한 번 재는 도구라 커밋하지 않는다.
