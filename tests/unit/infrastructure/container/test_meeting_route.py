@@ -10,7 +10,6 @@ from heymoa.infrastructure.config.settings import DatabaseSettings, RuntimeSetti
 from heymoa.infrastructure.container.analysis_lanes import (
     build_meeting_analysis,
 )
-from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.database import database_for
 
@@ -22,7 +21,6 @@ def _route(runtime: RuntimeSettings) -> AgendaRoute:
     execution = build_meeting_analysis(
         runtime,
         POLICIES,
-        create_engine(database.url, database, POLICIES.database),
         database_for(database.url),
         httpx.AsyncClient(),
         cast(Any, None),

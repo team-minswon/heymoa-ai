@@ -217,6 +217,7 @@ async def container(
                 assembled.context_classifier,
                 tokenizer,
                 models,
+                database=database,
                 embeddings=embeddings,
                 judge_client=judge_http,
                 tracing=tracing,
@@ -225,7 +226,7 @@ async def container(
             first: list[tuple[_Worker, str]] = (
                 [] if relations is None else [(relations, "live-relations")]
             )
-            indexer = live_index(policy, engine, server, embeddings=embeddings)
+            indexer = live_index(policy, engine, server, database=database, embeddings=embeddings)
             return [*first, (dispatch, "live-dispatch"), (indexer, "live-index")]
 
         live = _start_live_lane(resolved.runtime, live_workers)
@@ -414,7 +415,6 @@ def assemble(
         meeting_analysis=build_meeting_analysis(
             settings.runtime,
             policies,
-            engine,
             database,
             server,
             models,

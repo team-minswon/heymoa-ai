@@ -17,6 +17,7 @@ from heymoa.infrastructure.container.live_lanes import live_dispatch
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.policies.loading import load_policies
+from tests.doubles.database import database_for
 from tests.factories.policies import BUDGET, POOL
 
 SETTINGS = Settings(
@@ -54,6 +55,7 @@ async def test_빈_discovery_tick을_반복하고_취소하면_task가_끝난다
         cast(ContextClassifier, object()),
         TiktokenCodec(),
         cast(Any, None),
+        database=database_for(migrated),
         embeddings=cast(Any, None),
         judge_client=None,
         tracing=list,

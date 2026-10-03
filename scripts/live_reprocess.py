@@ -25,9 +25,10 @@ from heymoa.application.dto.live.dispatch import Attempt, LiveProgress
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
 from heymoa.infrastructure.config.settings import DatabaseSettings
-from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
-from heymoa.infrastructure.persistence.live import PgLiveProgressRepository
-from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.infrastructure.observability.database import DatabaseMetrics
+from heymoa.infrastructure.persistence.database.engine import create_engine
+from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.live.progress import PgLiveProgressRepository
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -65,14 +66,13 @@ def main(argv: Sequence[str] | None = None) -> int:
 async def _pull(
     note_id: Tsid, span: tuple[int, int] | None
 ) -> tuple[tuple[Attempt, ...], LiveProgress | None]:
-    settings = DatabaseSettings()
-    engine = create_engine(settings.url, settings, load_policies().database)
+    database = Database(create_engine(DatabaseSettings().url), DatabaseMetrics())
     try:
-        repository = PgLiveProgressRepository(create_session_factory(engine))
+        repository = PgLiveProgressRepository(database)
         pulled = await repository.pull_waiting(note_id, datetime.now(UTC), span)
         return pulled, await repository.load_progress(note_id)
     finally:
-        await engine.dispose()
+        database.engine.dispose()
 
 
 def _note(value: str) -> Tsid:

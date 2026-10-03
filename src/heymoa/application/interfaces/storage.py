@@ -6,6 +6,7 @@
 __all__ = [
     "StorageConflictError",
     "StorageError",
+    "StorageRejectedError",
     "StorageTimeoutError",
     "StorageUnavailableError",
 ]
@@ -25,3 +26,7 @@ class StorageTimeoutError(StorageError):
 
 class StorageConflictError(StorageError):
     """다른 쓰기와 겹쳐 졌습니다. 유일성 위반 · 직렬화 실패 · 교착입니다."""
+
+
+class StorageRejectedError(StorageError):
+    """DB 가 값을 받지 않았습니다. 칸에 안 들어가는 길이 · 형식처럼 입력이 어긋난 것입니다."""

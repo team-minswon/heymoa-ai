@@ -48,7 +48,6 @@ async def test_실제_조립은_빈_회의를_보관하고_동일_결과를_재�
         service = build_meeting_analysis(
             RuntimeSettings(),
             policies,
-            factory.kw["bind"],
             database,
             client,
             _FixedRegistry(None),

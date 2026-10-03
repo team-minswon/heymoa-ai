@@ -4,7 +4,7 @@
 그 자리부터 덧붙여야 합니다.
 """
 
-from collections.abc import AsyncIterator, Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 
 import pytest
 from sqlalchemy import create_engine, text
@@ -19,13 +19,11 @@ from heymoa.domain.value_objects.change import Operation
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import RelationEdge, RelationStatus
 from heymoa.infrastructure.agent.live.relations.graph import LangGraphRelationFlow
-from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
-from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.live.relation_ledger import PgRelationLedger
 from heymoa.infrastructure.policies.loading import load_policies
+from tests.doubles.database import database_for
 from tests.doubles.live_progress import FakeLiveProgressRepository
 from tests.doubles.ports import SnapshotShortlistIndex
-from tests.factories.policies import BUDGET, POOL
 
 NOTE = parse_tsid("0K9GVJT2C4Q2A")
 DECISION = Proposal(
@@ -65,11 +63,11 @@ def _truncate(url: str) -> None:
 
 
 @pytest.fixture
-async def ledger(schema: str) -> AsyncIterator[PgRelationLedger]:
+def ledger(schema: str) -> Iterator[PgRelationLedger]:
     _truncate(schema)
-    engine = create_async_engine(schema, POOL, BUDGET)
-    yield PgRelationLedger(create_session_factory(engine))
-    await engine.dispose()
+    database = database_for(schema)
+    yield PgRelationLedger(database)
+    database.engine.dispose()
     _truncate(schema)
 
 

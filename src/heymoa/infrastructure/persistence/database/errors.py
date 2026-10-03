@@ -6,6 +6,7 @@ from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from heymoa.application.interfaces.storage import (
     StorageConflictError,
     StorageError,
+    StorageRejectedError,
     StorageTimeoutError,
     StorageUnavailableError,
 )
@@ -19,6 +20,9 @@ _TIMEOUT = frozenset({"57014", "55P03"})
 
 _CONFLICT = frozenset({"23505", SERIALIZATION_FAILURE, "40P01"})
 """유일성 위반 · 직렬화 실패 · 교착입니다."""
+
+_REJECTED_CLASS = "22"
+"""데이터 예외 계열입니다. 칸에 안 들어가는 길이 · 형식처럼 들어온 값이 어긋난 것입니다."""
 
 _UNAVAILABLE_CLASSES = ("08", "57P")
 """연결 예외 계열과 서버 종료 · 재시작 계열입니다."""
@@ -40,6 +44,8 @@ def translate(error: SQLAlchemyError) -> StorageError | None:
         return StorageTimeoutError(f"상한을 넘었습니다 (SQLSTATE {code})")
     if code in _CONFLICT:
         return StorageConflictError(f"다른 쓰기와 겹쳤습니다 (SQLSTATE {code})")
+    if code is not None and code.startswith(_REJECTED_CLASS):
+        return StorageRejectedError(f"DB 가 값을 받지 않았습니다 (SQLSTATE {code})")
     if code is not None and code.startswith(_UNAVAILABLE_CLASSES):
         return StorageUnavailableError(f"DB 에 닿지 못했습니다 (SQLSTATE {code})")
     if code is None and isinstance(error, (OperationalError, InterfaceError)):

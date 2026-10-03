@@ -133,7 +133,6 @@ def project_queue_consumer(
 def build_meeting_analysis(
     runtime: RuntimeSettings,
     policies: Policies,
-    engine: AsyncEngine,
     database: Database,
     server: httpx.AsyncClient,
     models: ModelRegistry,
@@ -144,7 +143,6 @@ def build_meeting_analysis(
     proposals: ShortlistIndex,
 ) -> MeetingExecution:
     """`proposals` 는 실시간 lane 의 명제 색인입니다. 관계 다듬기가 혼자인 명제의 후보를 세우는 데 씁니다."""
-    sessions = create_session_factory(engine)
     # 모델 호출과 안건 요약 그래프는 회의 그래프 trace 아래로 이어지므로 회의 그래프만 콜백을 받습니다.
     observer = MeetingAnalysisObserver()
     generator = LangChainMeetingGenerator(
@@ -165,7 +163,7 @@ def build_meeting_analysis(
         LangGraphMeetingGeneration(
             MeetingGeneration.from_policy(
                 MeetingReadinessCheck(
-                    PgMeetingAnalysisProgress(sessions), policies.meeting_analysis.readiness_wait
+                    PgMeetingAnalysisProgress(database), policies.meeting_analysis.readiness_wait
                 ),
                 generator,
                 policies.meeting_analysis,
@@ -175,7 +173,7 @@ def build_meeting_analysis(
                         generator,
                         policies.relations,
                         policies.meeting_analysis.relation_refinement,
-                        relation_ledger(runtime, server, sessions),
+                        relation_ledger(runtime, server, database),
                         RelatedRanking(proposals, policies.live.retrieval),
                         report_steps=partial(observer.report_steps, "refinement"),
                     ),

@@ -3,7 +3,7 @@
 from urllib.parse import urlsplit
 
 import httpx
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.judge import PropositionJudge
@@ -29,9 +29,13 @@ from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.observability.live_dispatch import LiveDispatchObserver
 from heymoa.infrastructure.observability.live_index import LiveIndexObserver
 from heymoa.infrastructure.observability.live_relations import LiveRelationObserver
+from heymoa.infrastructure.persistence.database.gateway import Database
 from heymoa.infrastructure.persistence.deleted_notes import PgDeletedNotes
 from heymoa.infrastructure.persistence.engine import create_session_factory
-from heymoa.infrastructure.persistence.live import PgLiveProgressRepository
+from heymoa.infrastructure.persistence.live.arrivals import PgRelationArrivals
+from heymoa.infrastructure.persistence.live.index_progress import PgLiveIndexProgress
+from heymoa.infrastructure.persistence.live.progress import PgLiveProgressRepository
+from heymoa.infrastructure.persistence.live.relation_leases import PgRelationLeases
 from heymoa.infrastructure.persistence.live.relation_ledger import PgRelationLedger
 from heymoa.infrastructure.persistence.search import (
     Embeddings,
@@ -64,6 +68,7 @@ def live_dispatch(
     tokenizer: TiktokenCodec,
     models: ModelRegistry,
     *,
+    database: Database,
     embeddings: Embeddings,
     judge_client: httpx.AsyncClient | None,
     tracing: observability.Callbacks,
@@ -76,14 +81,15 @@ def live_dispatch(
     remote = HttpLiveClient(server, policies.live.max_context_segments)
     session_factory = create_session_factory(engine)
     judge = _judge(policies, judge_client)
-    progress = PgLiveProgressRepository(session_factory)
+    progress = PgLiveProgressRepository(database)
     index = PgProposalIndex(
         session_factory,
         embeddings,
         policies.indexing.revival_batches,
     )
-    ledger = relation_ledger(settings.runtime, server, session_factory)
-    stage = _relations(settings, policies, ledger, progress, index, models, judge)
+    ledger = relation_ledger(settings.runtime, server, database)
+    arrivals = PgRelationArrivals(database)
+    stage = _relations(settings, policies, ledger, arrivals, index, models, judge)
     relations = (
         None
         if stage is None
@@ -96,8 +102,8 @@ def live_dispatch(
                 callbacks=tracing,
             ),
             remote,
-            progress,
-            progress,
+            arrivals,
+            PgRelationLeases(database),
             notes_per_tick=lane.relation_notes_per_tick,
             retry_limit=lane.delivery_limit,
             lease_seconds=lane.relation_lease_seconds,
@@ -139,11 +145,12 @@ def live_index(
     engine: AsyncEngine,
     server: httpx.AsyncClient,
     *,
+    database: Database,
     embeddings: Embeddings,
 ) -> LiveIndexWorker:
     """실시간 cycle 밖에서 색인을 따라잡는 작업입니다. 서버에는 끝난 회의에만 한 번 묻습니다."""
     session_factory = create_session_factory(engine)
-    progress = PgLiveProgressRepository(session_factory)
+    progress = PgLiveIndexProgress(database)
     index = PgProposalIndex(
         session_factory,
         embeddings,
@@ -188,12 +195,12 @@ def _judge(policies: Policies, client: httpx.AsyncClient | None) -> PropositionJ
 def relation_ledger(
     runtime: RuntimeSettings,
     server: httpx.AsyncClient,
-    session_factory: async_sessionmaker[AsyncSession],
+    database: Database,
 ) -> RelationLedger:
     """`server` 는 heymoa-server 가 실시간 관계를 보여 줘야 할 때 고릅니다."""
     if runtime.relation_ledger == "server":
         return HttpRelationLedger(server)
-    return PgRelationLedger(session_factory)
+    return PgRelationLedger(database)
 
 
 def _relations(

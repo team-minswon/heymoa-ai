@@ -21,6 +21,9 @@ from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.live_lanes import build_judge_client, live_dispatch
 from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.policies.loading import load_policies
+from tests.doubles.database import database_for
+
+_DATABASE = database_for("postgresql+psycopg://x:y@localhost:5432/z")
 
 TOKEN = "not-a-secret"  # noqa: S105 — 조립만 지나가면 되는 자리 표시입니다
 POLICIES = load_policies()
@@ -44,6 +47,7 @@ def _gate(*, relations: bool) -> tuple[int, timedelta]:
         cast(Any, None),
         cast(Any, None),
         cast(Any, None),
+        database=_DATABASE,
         embeddings=cast(Any, None),
         judge_client=build_judge_client(settings, POLICIES),
         tracing=list,

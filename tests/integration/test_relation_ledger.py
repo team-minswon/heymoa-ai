@@ -4,7 +4,7 @@
 """
 
 import asyncio
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import Iterator
 from datetime import UTC, datetime
 
 import pytest
@@ -27,6 +27,7 @@ from heymoa.infrastructure.persistence.deleted_notes import PgDeletedNotes
 from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
 from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.live.relation_ledger import PgRelationLedger
+from tests.doubles.database import database_for
 from tests.factories.policies import BUDGET, POOL
 
 NOTE = parse_tsid("0K9GVJT2C4Q2A")
@@ -82,10 +83,10 @@ def empty(schema: str) -> Iterator[str]:
 
 
 @pytest.fixture
-async def ledger(empty: str) -> AsyncIterator[PgRelationLedger]:
-    engine = create_async_engine(empty, POOL, BUDGET)
-    yield PgRelationLedger(create_session_factory(engine))
-    await engine.dispose()
+def ledger(empty: str) -> Iterator[PgRelationLedger]:
+    database = database_for(empty)
+    yield PgRelationLedger(database)
+    database.engine.dispose()
 
 
 async def test_덧붙인_사건을_순번대로_그대로_읽습니다(ledger: PgRelationLedger) -> None:
@@ -161,11 +162,11 @@ async def test_칸에_안_들어가는_사건은_원장_오류로_올립니다(l
 
 
 async def test_DB에_닿지_못하면_읽기가_원장_오류입니다() -> None:
-    engine = create_async_engine("postgresql+psycopg://heymoa:heymoa@127.0.0.1:1/x", POOL, BUDGET)
+    database = database_for("postgresql+psycopg://heymoa:heymoa@127.0.0.1:1/x")
 
     with pytest.raises(RelationLedgerError):
-        await PgRelationLedger(create_session_factory(engine)).load_events(NOTE)
-    await engine.dispose()
+        await PgRelationLedger(database).load_events(NOTE)
+    database.engine.dispose()
 
 
 @pytest.mark.parametrize(

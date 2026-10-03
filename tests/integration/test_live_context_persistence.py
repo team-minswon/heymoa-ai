@@ -1,14 +1,13 @@
 """실시간 시도 로그와 진행 상태의 DB 불변식입니다."""
 
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import Iterator, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import cast
 
 import anyio
 import pytest
-from sqlalchemy import text
+from sqlalchemy import Engine, text
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from heymoa.application.dto.live import LiveSnapshot, Proposal, Utterance
 from heymoa.application.dto.live.change import Change
@@ -21,11 +20,14 @@ from heymoa.application.services.relations.flow import LiveRelationService
 from heymoa.domain.value_objects.change import Operation
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
-from heymoa.infrastructure.persistence.live import PgLiveProgressRepository
-from tests.factories.policies import BUDGET, POOL
+from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.live.arrivals import PgRelationArrivals
+from heymoa.infrastructure.persistence.live.index_progress import PgLiveIndexProgress
+from heymoa.infrastructure.persistence.live.progress import PgLiveProgressRepository
+from heymoa.infrastructure.persistence.live.relation_leases import PgRelationLeases
+from tests.doubles.database import database_for
 
-RepositoryFixture = tuple[PgLiveProgressRepository, async_sessionmaker[AsyncSession]]
+RepositoryFixture = tuple[PgLiveProgressRepository, Engine]
 
 NOTE = parse_tsid("01JAAAAAAAAAA")
 OTHER_NOTE = parse_tsid("01JBBBBBBBBBB")
@@ -34,16 +36,33 @@ RUN_2 = parse_tsid("01JDDDDDDDDDD")
 NOW = datetime(2026, 9, 28, 9, 0, tzinfo=UTC)
 
 
+_TRUNCATE = text("TRUNCATE live_context_attempts, live_context_progress")
+
+
 @pytest.fixture
-async def repository(migrated: str) -> AsyncIterator[RepositoryFixture]:
-    engine = create_engine(migrated, POOL, BUDGET)
-    async with engine.begin() as connection:
-        await connection.execute(text("TRUNCATE live_context_attempts, live_context_progress"))
-    factory = create_session_factory(engine)
-    yield PgLiveProgressRepository(factory, clock=lambda: NOW), factory
-    async with engine.begin() as connection:
-        await connection.execute(text("TRUNCATE live_context_attempts, live_context_progress"))
-    await engine.dispose()
+def database(migrated: str) -> Iterator[Database]:
+    made = database_for(migrated)
+    with made.engine.begin() as connection:
+        connection.execute(_TRUNCATE)
+    yield made
+    with made.engine.begin() as connection:
+        connection.execute(_TRUNCATE)
+    made.engine.dispose()
+
+
+@pytest.fixture
+def repository(database: Database) -> RepositoryFixture:
+    return PgLiveProgressRepository(database, clock=lambda: NOW), database.engine
+
+
+@pytest.fixture
+def indexing(database: Database) -> PgLiveIndexProgress:
+    return PgLiveIndexProgress(database)
+
+
+@pytest.fixture
+def arrivals(database: Database) -> PgRelationArrivals:
+    return PgRelationArrivals(database)
 
 
 def _attempt(
@@ -123,7 +142,7 @@ async def test_서버가_받지_못한_실패는_배달_횟수에_들지_않는�
 async def test_상한을_넘긴_실패는_watermark를_전진시키고_다시_들_시각을_남긴다(
     repository: RepositoryFixture,
 ) -> None:
-    store, factory = repository
+    store, engine = repository
     later = NOW + timedelta(seconds=120)
     await store.save_started(_attempt(delivery_count=3))
 
@@ -133,9 +152,9 @@ async def test_상한을_넘긴_실패는_watermark를_전진시키고_다시_�
     )
 
     assert (await store.load_progress(NOTE)) == LiveProgress(NOTE, 3, None)
-    async with factory() as session:
+    with engine.connect() as connection:
         row = (
-            await session.execute(
+            connection.execute(
                 text(
                     "SELECT status, delivery_count, next_attempt_at, finished_at "
                     "FROM live_context_attempts WHERE run_key = :run_key"
@@ -172,9 +191,9 @@ async def test_watermark는_종료_경계를_넘을_수_없다(repository: Repos
 async def test_DB_CHECK가_FAILED_없는_사유와_사유_있는_PROCESSED를_거부한다(
     repository: RepositoryFixture,
 ) -> None:
-    _, factory = repository
-    async with factory() as session, session.begin():
-        await session.execute(
+    _, engine = repository
+    with engine.begin() as connection:
+        connection.execute(
             text(
                 "INSERT INTO live_context_progress (note_id, watermark_sequence, lane_status) "
                 "VALUES (:note, 0, 'ACTIVE')"
@@ -183,8 +202,8 @@ async def test_DB_CHECK가_FAILED_없는_사유와_사유_있는_PROCESSED를_�
         )
     for status, failure in (("FAILED", None), ("PROCESSED", "x")):
         with pytest.raises(IntegrityError):
-            async with factory() as session, session.begin():
-                await session.execute(
+            with engine.begin() as connection:
+                connection.execute(
                     text(
                         "INSERT INTO live_context_attempts (run_key, note_id, from_sequence, "
                         "to_sequence, status, failure, started_at) "
@@ -308,7 +327,7 @@ async def test_states는_다시_들_때가_된_대기_칸만_알린다(repositor
 
 
 async def test_끝까지_처리한_회의만_색인_작업에_들고_표시하면_빠진다(
-    repository: RepositoryFixture,
+    repository: RepositoryFixture, indexing: PgLiveIndexProgress
 ) -> None:
     store, _ = repository
     await store.save_boundary(NOTE, 3)
@@ -317,41 +336,42 @@ async def test_끝까지_처리한_회의만_색인_작업에_들고_표시하�
     await store.save_started(_attempt(note_id=OTHER_NOTE, run_key=RUN_2))
     await store.record_processed(_attempt(note_id=OTHER_NOTE, run_key=RUN_2).as_processed())
 
-    due = await store.find_unindexed_notes(8)
-    await store.mark_indexed(NOTE, due[0].processed_at)
+    due = await indexing.find_unindexed_notes(8)
+    await indexing.mark_indexed(NOTE, due[0].processed_at)
 
     assert [(note.note_id, note.boundary_sequence) for note in due] == [(NOTE, 3)]
-    assert await store.find_unindexed_notes(8) == ()
+    assert await indexing.find_unindexed_notes(8) == ()
 
 
-async def test_표시보다_늦게_처리되면_다시_든다(repository: RepositoryFixture) -> None:
-    store, factory = repository
+async def test_표시보다_늦게_처리되면_다시_든다(
+    repository: RepositoryFixture, indexing: PgLiveIndexProgress
+) -> None:
+    store, _ = repository
     await store.save_boundary(NOTE, 3)
     await store.save_started(_attempt())
     await store.record_processed(_attempt().as_processed())
-    await store.mark_indexed(NOTE, NOW - timedelta(seconds=1))
+    await indexing.mark_indexed(NOTE, NOW - timedelta(seconds=1))
 
-    assert [note.note_id for note in await store.find_unindexed_notes(8)] == [NOTE]
+    assert [note.note_id for note in await indexing.find_unindexed_notes(8)] == [NOTE]
 
 
-async def test_관계_판정받은_명제를_덧붙이고_집합으로_읽는다(repository: RepositoryFixture) -> None:
-    store, _ = repository
-    await store.record_judged_propositions(NOTE, ["01JEEEEEEEEEE"])
+async def test_관계_판정받은_명제를_덧붙이고_집합으로_읽는다(arrivals: PgRelationArrivals) -> None:
+    await arrivals.record_judged_propositions(NOTE, ["01JEEEEEEEEEE"])
 
-    await store.record_judged_propositions(NOTE, ["01JEEEEEEEEEE", "01JFFFFFFFFFF"])
+    await arrivals.record_judged_propositions(NOTE, ["01JEEEEEEEEEE", "01JFFFFFFFFFF"])
 
-    assert await store.load_judged_propositions(NOTE) == frozenset(
+    assert await arrivals.load_judged_propositions(NOTE) == frozenset(
         {"01JEEEEEEEEEE", "01JFFFFFFFFFF"}
     )
 
 
 async def _find_unjudged(
-    repository: RepositoryFixture, boundary_sequence: int | None
+    database: Database, boundary_sequence: int | None
 ) -> tuple[UnjudgedNote, ...]:
     """열린 명제 둘·닫힌 명제 하나를 색인에 두고 하나를 판정받은 것으로 적은 뒤 폴링이 찾는 것입니다."""
-    store, factory = repository
-    async with factory() as session, session.begin():
-        await session.execute(
+    arrivals, engine = PgRelationArrivals(database), database.engine
+    with engine.begin() as connection:
+        connection.execute(
             text(
                 "INSERT INTO live_context_progress "
                 "(note_id, watermark_sequence, boundary_sequence, lane_status) "
@@ -359,7 +379,7 @@ async def _find_unjudged(
             ),
             {"note": str(NOTE), "boundary": boundary_sequence},
         )
-        await session.execute(
+        connection.execute(
             text(
                 "INSERT INTO candidate_index (candidate_id, note_id, created_sequence, content, "
                 "embedding_status, revision, kind, status, metadata) "
@@ -371,31 +391,31 @@ async def _find_unjudged(
                 {"id": "01JGGGGGGGGGG", "note": str(NOTE), "status": "CLOSED"},
             ],
         )
-    await store.record_judged_propositions(NOTE, ["01JEEEEEEEEEE"])
+    await arrivals.record_judged_propositions(NOTE, ["01JEEEEEEEEEE"])
 
     try:
-        return await store.find_unjudged_notes(8)
+        return await arrivals.find_unjudged_notes(8)
     finally:
-        async with factory() as session, session.begin():
-            await session.execute(
+        with engine.begin() as connection:
+            connection.execute(
                 text("DELETE FROM candidate_index WHERE note_id = :note"), {"note": str(NOTE)}
             )
 
 
 async def test_색인에_열린_명제가_판정을_안_받았으면_그_회의를_찾는다(
-    repository: RepositoryFixture,
+    database: Database,
 ) -> None:
     """닫힌 명제와 판정받은 명제는 빼고, 스냅숏을 읽을 자리(워터마크)와 함께 냅니다."""
-    found = await _find_unjudged(repository, None)
+    found = await _find_unjudged(database, None)
 
     assert found == (UnjudgedNote(NOTE, 3, frozenset({"01JFFFFFFFFFF"})),)
 
 
 async def test_끝난_회의는_판정을_안_받은_명제가_있어도_찾지_않는다(
-    repository: RepositoryFixture,
+    database: Database,
 ) -> None:
     """끝난 회의의 관계는 회의 뒤 분석의 RELATIONS 가 맡습니다. 소급해 묻지 않습니다."""
-    assert await _find_unjudged(repository, 3) == ()
+    assert await _find_unjudged(database, 3) == ()
 
 
 _DECISION = Proposal(Tsid(1), 1, ProposalKind.DECISION, "결제 모듈을 옮깁니다", False, 1, 1)
@@ -444,12 +464,12 @@ class _GatedFlow(RelationFlow):
         return None
 
 
-def _relation_service(store: PgLiveProgressRepository, flow: RelationFlow) -> LiveRelationService:
+def _relation_service(database: Database, flow: RelationFlow) -> LiveRelationService:
     return LiveRelationService(
         flow,
         cast(LiveRuns, None),
-        store,
-        store,
+        PgRelationArrivals(database),
+        PgRelationLeases(database),
         notes_per_tick=8,
         lease_seconds=60,
         retry_limit=3,
@@ -457,12 +477,11 @@ def _relation_service(store: PgLiveProgressRepository, flow: RelationFlow) -> Li
 
 
 async def test_두_태스크가_같은_회의의_관계_흐름을_띄우면_판정은_한쪽만_한다(
-    repository: RepositoryFixture,
+    database: Database,
 ) -> None:
     """태스크마다 프로세스가 달라 메모리의 실행 표시로는 못 막습니다. 판정 전에 DB 임대로 막습니다."""
-    store, _ = repository
     flow = _GatedFlow()
-    first, second = _relation_service(store, flow), _relation_service(store, flow)
+    first, second = _relation_service(database, flow), _relation_service(database, flow)
     snapshot = _relation_snapshot()
 
     async with first.open_slots():
@@ -506,12 +525,11 @@ async def test_열린_시도는_연_시각과_함께_읽힌다(repository: Repos
 
 
 async def test_임대에_막힌_신호의_끝점_변화는_다음_tick_에_다시_돈다(
-    repository: RepositoryFixture,
+    database: Database,
 ) -> None:
     """폴링은 판정 안 받은 명제만 집어 끝점 변화를 다시 찾지 못합니다. 막힌 신호가 버리면 그 변화는 사라집니다."""
-    store, _ = repository
     holding, recording = _GatedFlow(), _RecordingFlow()
-    first, second = _relation_service(store, holding), _relation_service(store, recording)
+    first, second = _relation_service(database, holding), _relation_service(database, recording)
     correct = Change(1, Operation.CORRECT, _DECISION, None, None, ())
 
     async with first.open_slots():

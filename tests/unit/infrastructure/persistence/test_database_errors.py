@@ -6,6 +6,7 @@ from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 from heymoa.application.interfaces.storage import (
     StorageConflictError,
+    StorageRejectedError,
     StorageTimeoutError,
     StorageUnavailableError,
 )
@@ -33,6 +34,7 @@ def _error(kind: type[DBAPIError], sqlstate: str | None) -> DBAPIError:
         (_error(OperationalError, "08006"), StorageUnavailableError),
         (_error(OperationalError, "57P01"), StorageUnavailableError),
         (_error(OperationalError, None), StorageUnavailableError),
+        (_error(DBAPIError, "22001"), StorageRejectedError),
         (PoolTimeoutError(), StorageUnavailableError),
     ],
 )

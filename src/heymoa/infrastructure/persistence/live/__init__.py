@@ -1,3 +1,1 @@
-from heymoa.infrastructure.persistence.live.repository import PgLiveProgressRepository
-
-__all__ = ["PgLiveProgressRepository"]
+"""실시간 lane 의 영속 계층입니다."""
