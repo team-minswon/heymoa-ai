@@ -19,7 +19,6 @@ from heymoa.infrastructure.config.settings import (
 )
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.live_lanes import build_judge_client, live_dispatch
-from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.database import database_for
 
@@ -42,7 +41,6 @@ def _gate(*, relations: bool) -> tuple[int, timedelta]:
     worker, _ = live_dispatch(
         settings,
         POLICIES,
-        create_engine(settings.database.url, settings.database, POLICIES.database),
         httpx.AsyncClient(),
         cast(Any, None),
         cast(Any, None),

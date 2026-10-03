@@ -3,7 +3,6 @@
 import httpx
 import redis.asyncio as valkey
 from langgraph.checkpoint.base import BaseCheckpointSaver
-from sqlalchemy.ext.asyncio import AsyncEngine
 
 from heymoa.application.interfaces.project_knowledge_index import ProjectKnowledgeIndex
 from heymoa.application.interfaces.proposal_search import ProposalSearch
@@ -19,8 +18,8 @@ from heymoa.infrastructure.llm.prompts import (
 )
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
+from heymoa.infrastructure.persistence.database.gateway import Database
 from heymoa.infrastructure.persistence.deleted_notes import PgDeletedNotes
-from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.turn_lock import ValkeyTurnLock
 from heymoa.infrastructure.policies.loading import Policies
 from heymoa.infrastructure.workers.deleted_note_sweep import (
@@ -36,8 +35,8 @@ __all__ = [
 ]
 
 
-def queue_consumer(settings: Settings, engine: AsyncEngine) -> SqsConsumer:
-    deleted = PgDeletedNotes(create_session_factory(engine))
+def queue_consumer(settings: Settings, database: Database) -> SqsConsumer:
+    deleted = PgDeletedNotes(database)
     return SqsConsumer(
         build_sqs_client(),
         settings.runtime.queue_name,
@@ -46,8 +45,8 @@ def queue_consumer(settings: Settings, engine: AsyncEngine) -> SqsConsumer:
     )
 
 
-def deleted_note_sweep(engine: AsyncEngine) -> DeletedNoteSweepWorker:
-    service = DeletedNoteSweep(PgDeletedNotes(create_session_factory(engine)))
+def deleted_note_sweep(database: Database) -> DeletedNoteSweepWorker:
+    service = DeletedNoteSweep(PgDeletedNotes(database))
     return DeletedNoteSweepWorker(service, interval_seconds=SWEEP_INTERVAL_SECONDS)
 
 

@@ -5,9 +5,9 @@
 """
 
 import json
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
-from typing import Any, cast
+from typing import Any
 
 import pytest
 from sqlalchemy import create_engine, event, text
@@ -15,9 +15,7 @@ from sqlalchemy import create_engine, event, text
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.deleted_notes import NoteDeletion
 from heymoa.infrastructure.persistence.deleted_notes import PgDeletedNotes
-from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
-from heymoa.infrastructure.persistence.engine import create_session_factory
-from tests.factories.policies import BUDGET, POOL
+from tests.doubles.database import database_for
 
 NOTE = "0K9GVJT2C4Q2A"
 OTHER = "0K9GVJT2C4Q2B"
@@ -140,10 +138,10 @@ def empty(schema: str) -> Iterator[str]:
 
 
 @pytest.fixture
-async def notes(empty: str) -> AsyncIterator[PgDeletedNotes]:
-    engine = create_async_engine(empty, POOL, BUDGET)
-    yield PgDeletedNotes(create_session_factory(engine))
-    await engine.dispose()
+def notes(empty: str) -> Iterator[PgDeletedNotes]:
+    database = database_for(empty)
+    yield PgDeletedNotes(database)
+    database.engine.dispose()
 
 
 def _deletion(ids: tuple[str, ...] | None = (_request(NOTE),)) -> NoteDeletion:
@@ -219,14 +217,14 @@ async def test_최근에_지운_노트가_없으면_분석_실행의_본문을_�
 ) -> None:
     """청소는 5분마다 모든 태스크에서 돕니다. 본문을 풀면 실행 행 수 × 전사 길이만큼 DB 를 씁니다."""
     statements: list[str] = []
-    engine = cast(Any, notes)._session_factory.kw["bind"]
+    engine = notes.database.engine
 
     def record(*args: Any) -> None:
         statements.append(args[2])
 
-    event.listen(engine.sync_engine, "before_cursor_execute", record)
+    event.listen(engine, "before_cursor_execute", record)
     try:
         await notes.sweep_recent(since=DELETED_AT)
     finally:
-        event.remove(engine.sync_engine, "before_cursor_execute", record)
+        event.remove(engine, "before_cursor_execute", record)
     assert not [sql for sql in statements if "convert_from" in sql]

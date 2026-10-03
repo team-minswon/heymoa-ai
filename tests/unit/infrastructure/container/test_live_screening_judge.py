@@ -19,7 +19,6 @@ from heymoa.infrastructure.config.settings import (
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.live_lanes import build_judge_client, live_dispatch
 from heymoa.infrastructure.llm.decisions import JevDecisions
-from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.policies.loading import Policies, load_policies
 from tests.doubles.database import database_for
 
@@ -41,7 +40,6 @@ def _screening_judge(policies: Policies) -> object:
     worker, _ = live_dispatch(
         settings,
         policies,
-        create_engine(settings.database.url, settings.database, policies.database),
         httpx.AsyncClient(),
         cast(Any, None),
         cast(Any, None),

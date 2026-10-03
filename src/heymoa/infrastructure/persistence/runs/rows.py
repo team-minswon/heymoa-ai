@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Boolean, DateTime, LargeBinary, String
+from sqlalchemy import Boolean, DateTime, LargeBinary, String, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -48,6 +48,10 @@ class MeetingRunRecord(RunRecord):
     requested: Mapped[list[str]] = mapped_column(JSONB)
     status: Mapped[MeetingRunStatus] = mapped_column(text_enum(MeetingRunStatus))
     results: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    accepted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    """지운 노트 청소가 최근 접수만 훑는 기준입니다(APP-711)."""
 
     def to_run(self) -> MeetingRun:
         results = tuple(

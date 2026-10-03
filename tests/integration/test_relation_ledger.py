@@ -24,11 +24,8 @@ from heymoa.domain.value_objects.relation_lifecycle import (
     RelationStatus,
 )
 from heymoa.infrastructure.persistence.deleted_notes import PgDeletedNotes
-from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
-from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.live.relation_ledger import PgRelationLedger
 from tests.doubles.database import database_for
-from tests.factories.policies import BUDGET, POOL
 
 NOTE = parse_tsid("0K9GVJT2C4Q2A")
 OTHER = parse_tsid("0K9GVJT2C4Q2B")
@@ -196,11 +193,11 @@ async def test_지운_회의에_다시_덧붙이면_순번_0부터_씁니다(
     ledger: PgRelationLedger, empty: str
 ) -> None:
     await ledger.append_events(NOTE, 0, [ASSERTED, APPROVED])
-    engine = create_async_engine(empty, POOL, BUDGET)
-    await PgDeletedNotes(create_session_factory(engine)).purge(
+    database = database_for(empty)
+    await PgDeletedNotes(database).purge(
         NoteDeletion(NOTE, datetime(2026, 10, 1, tzinfo=UTC), None)
     )
-    await engine.dispose()
+    database.engine.dispose()
 
     await ledger.append_events(NOTE, 0, [ASSERTED])
 

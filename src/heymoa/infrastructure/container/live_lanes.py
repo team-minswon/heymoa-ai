@@ -3,7 +3,6 @@
 from urllib.parse import urlsplit
 
 import httpx
-from sqlalchemy.ext.asyncio import AsyncEngine
 
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.judge import PropositionJudge
@@ -31,7 +30,6 @@ from heymoa.infrastructure.observability.live_index import LiveIndexObserver
 from heymoa.infrastructure.observability.live_relations import LiveRelationObserver
 from heymoa.infrastructure.persistence.database.gateway import Database
 from heymoa.infrastructure.persistence.deleted_notes import PgDeletedNotes
-from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.live.arrivals import PgRelationArrivals
 from heymoa.infrastructure.persistence.live.index_progress import PgLiveIndexProgress
 from heymoa.infrastructure.persistence.live.progress import PgLiveProgresses
@@ -62,7 +60,6 @@ __all__ = [
 def live_dispatch(
     settings: Settings,
     policies: Policies,
-    engine: AsyncEngine,
     server: httpx.AsyncClient,
     classifier: ContextClassifier,
     tokenizer: TiktokenCodec,
@@ -79,7 +76,6 @@ def live_dispatch(
     """
     lane = policies.lane
     remote = HttpLiveClient(server, policies.live.max_context_segments)
-    session_factory = create_session_factory(engine)
     judge = _judge(policies, judge_client)
     progress = PgLiveProgresses(database)
     index = PgProposalIndex(
@@ -121,7 +117,7 @@ def live_dispatch(
         # 정밀 판정 모델이 새 명제를 거르면 Jev 는 관계에만 씁니다. 같은 명제를 두 번 거르지 않습니다.
         judge=None if policies.live.precision_judge.has_model_judge() else judge,
         judgement=policies.live.judge,
-        deleted_notes=PgDeletedNotes(session_factory),
+        deleted_notes=PgDeletedNotes(database),
         lane=lane,
         gate=lane.gate,
         max_concurrency=lane.max_concurrency,
@@ -142,14 +138,12 @@ def live_dispatch(
 
 def live_index(
     policies: Policies,
-    engine: AsyncEngine,
     server: httpx.AsyncClient,
     *,
     database: Database,
     embeddings: Embeddings,
 ) -> LiveIndexWorker:
     """실시간 cycle 밖에서 색인을 따라잡는 작업입니다. 서버에는 끝난 회의에만 한 번 묻습니다."""
-    session_factory = create_session_factory(engine)
     progress = PgLiveIndexProgress(database)
     index = PgProposalIndex(
         database,
@@ -161,7 +155,7 @@ def live_index(
         progress,
         index,
         lane=policies.lane,
-        deleted_notes=PgDeletedNotes(session_factory),
+        deleted_notes=PgDeletedNotes(database),
     )
     return LiveIndexWorker(
         service, LiveIndexObserver(), interval_seconds=policies.lane.index_interval_seconds

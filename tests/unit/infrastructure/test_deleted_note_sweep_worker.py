@@ -3,8 +3,8 @@ import logging
 from typing import Any
 
 import pytest
-from sqlalchemy.exc import OperationalError
 
+from heymoa.application.interfaces.storage import StorageUnavailableError
 from heymoa.infrastructure.workers.deleted_note_sweep import DeletedNoteSweepWorker
 
 
@@ -58,7 +58,7 @@ async def _run_cycles(service: Any, cycles: int) -> None:
 
 
 async def test_DB_가_안_닿는_동안은_첫_주기만_WARNING_입니다(caplog: Any) -> None:
-    down = OperationalError("SELECT 1", {}, ConnectionError("refused"))
+    down = StorageUnavailableError("DB 에 닿지 못했습니다")
 
     with caplog.at_level(logging.INFO):
         await _run_cycles(Failing(down), cycles=3)

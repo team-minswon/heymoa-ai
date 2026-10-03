@@ -18,7 +18,6 @@ from heymoa.infrastructure.config.settings import (
 )
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.live_lanes import build_judge_client, live_dispatch
-from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.database import database_for
 
@@ -40,11 +39,9 @@ def _limit(configured: int) -> int:
     )
     lane = POLICIES.lane.model_copy(update={"max_concurrency": configured})
     database = POLICIES.database
-    engine = create_engine(settings.database.url, settings.database, database)
     worker, _ = live_dispatch(
         settings,
         dataclasses.replace(POLICIES, lane=lane, database=database),
-        engine,
         httpx.AsyncClient(),
         cast(Any, None),
         cast(Any, None),
@@ -81,11 +78,9 @@ def test_열린_시도의_회수_나이는_정책에서_옵니다() -> None:
         stream=StreamSettings(),
     )
     policies = dataclasses.replace(POLICIES, lane=lane)
-    engine = create_engine(settings.database.url, settings.database, policies.database)
     worker, _ = live_dispatch(
         settings,
         policies,
-        engine,
         httpx.AsyncClient(),
         *(cast(Any, None),) * 3,
         database=_DATABASE,

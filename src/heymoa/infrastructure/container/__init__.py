@@ -212,7 +212,6 @@ async def container(
             dispatch, relations = live_dispatch(
                 resolved,
                 policy,
-                engine,
                 server,
                 assembled.context_classifier,
                 tokenizer,
@@ -226,13 +225,13 @@ async def container(
             first: list[tuple[_Worker, str]] = (
                 [] if relations is None else [(relations, "live-relations")]
             )
-            indexer = live_index(policy, engine, server, database=database, embeddings=embeddings)
+            indexer = live_index(policy, server, database=database, embeddings=embeddings)
             return [*first, (dispatch, "live-dispatch"), (indexer, "live-index")]
 
         live = _start_live_lane(resolved.runtime, live_workers)
         if resolved.runtime.queue_consumer_enabled:
-            queue = _spawn(queue_consumer(resolved, engine).run(), "queue")
-            sweep = _spawn(deleted_note_sweep(engine).run(), "deleted-note-sweep")
+            queue = _spawn(queue_consumer(resolved, database).run(), "queue")
+            sweep = _spawn(deleted_note_sweep(database).run(), "deleted-note-sweep")
         origins = assembled.callback_origins
         if resolved.runtime.analysis_consumer_enabled:
             if meeting_request is None:

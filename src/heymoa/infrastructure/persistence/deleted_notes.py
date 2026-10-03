@@ -1,14 +1,42 @@
 from collections import Counter
 from collections.abc import Mapping
 from datetime import datetime
+from typing import Any
 
-from sqlalchemy import DateTime, TextClause, text
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy import (
+    BigInteger,
+    ColumnElement,
+    DateTime,
+    Select,
+    String,
+    delete,
+    exists,
+    func,
+    select,
+    update,
+)
+from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.orm import Mapped, mapped_column
 
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.deleted_notes import DeletedNotes, NoteDeletion
 from heymoa.infrastructure.persistence.database.columns import Base, TsidColumn
+from heymoa.infrastructure.persistence.database.transaction import (
+    PgRepository,
+    Purpose,
+    current_session,
+    transactional,
+)
+from heymoa.infrastructure.persistence.live.rows import (
+    LiveAttemptRecord,
+    LiveProgressRecord,
+    RelationEventRecord,
+)
+from heymoa.infrastructure.persistence.runs.rows import MeetingRunRecord
+from heymoa.infrastructure.persistence.search.rows import (
+    ProposalIndexRecord,
+    TranscriptUnitRecord,
+)
 
 __all__ = ["DeletedNoteRecord", "PgDeletedNotes"]
 
@@ -23,84 +51,102 @@ class DeletedNoteRecord(Base):
     purged_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
-_NOTE_TABLES = (
+class _TranscriptEmbeddingRecord(Base):
+    """옛 전사 임베딩 표입니다. 되돌린 옛 앱이 쓰는 동안 지울 때 같이 지우려고 두 칸만 맵니다."""
+
+    __tablename__ = "transcript_embeddings"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    note_id: Mapped[str] = mapped_column(String(32))
+
+
+_NOTE_RECORDS: tuple[Any, ...] = (
     # 시도가 진행을 FK 로 물어서 먼저 지웁니다. `transcript_unit_segments` 는 cascade 입니다.
-    "live_context_attempts",
-    "live_context_progress",
-    "transcript_units",
-    "candidate_index",
-    "transcript_embeddings",
-    "relation_events",
+    LiveAttemptRecord,
+    LiveProgressRecord,
+    TranscriptUnitRecord,
+    ProposalIndexRecord,
+    _TranscriptEmbeddingRecord,
+    RelationEventRecord,
 )
-_NOTE_ROWS = tuple(
-    text(f"DELETE FROM {table} WHERE note_id = :note_id")  # noqa: S608 — 표 이름은 상수입니다
-    for table in _NOTE_TABLES
-)
-_RECENT = "SELECT note_id FROM deleted_notes WHERE deleted_at >= :since"
-_HAS_RECENT = text(f"SELECT EXISTS ({_RECENT})")  # noqa: S608
-_SWEEP_ROWS = tuple(
-    text(f"DELETE FROM {table} WHERE note_id IN ({_RECENT}) RETURNING note_id")  # noqa: S608
-    for table in _NOTE_TABLES
-)
-_SNAPSHOT_NOTE = "convert_from(snapshot, 'UTF8')::jsonb #>> '{inputs,note_id}'"
-_SWEEP_RUNS = text(
-    f"DELETE FROM meeting_analysis_runs WHERE accepted_at >= :since"  # noqa: S608
-    f" AND {_SNAPSHOT_NOTE} IN ({_RECENT}) RETURNING {_SNAPSHOT_NOTE}"
-)
-_RUNS_BY_REQUEST = text("DELETE FROM meeting_analysis_runs WHERE request_id = ANY(:request_ids)")
-# ponytail: 표 전체를 훑습니다. 요청 ID 가 70개를 넘어 server 가 목록을 자른 드문 판에만 탑니다.
-_RUNS_BY_SNAPSHOT = text(
-    f"DELETE FROM meeting_analysis_runs WHERE {_SNAPSHOT_NOTE} = :note_id"  # noqa: S608
-)
-_MARK = text(
-    "INSERT INTO deleted_notes (note_id, deleted_at, purged_at) VALUES (:note_id, :deleted_at, now())"
-    " ON CONFLICT (note_id) DO UPDATE SET purged_at = now()"
-)
-_TOUCH = text("UPDATE deleted_notes SET purged_at = now() WHERE note_id = :note_id")
+
+_RUN = MeetingRunRecord
+_UNSYNCED = {"synchronize_session": False}
+"""지우기만 합니다. 세션에 든 객체가 없어 기본 키를 되읽을 이유가 없습니다."""
+_SNAPSHOT_NOTE = func.convert_from(_RUN.snapshot, "UTF8").cast(JSONB)[("inputs", "note_id")].astext
+"""분석 실행 보관본 안의 회의 id 입니다. 실행 표에는 회의 칸이 따로 없습니다."""
 
 
-class PgDeletedNotes(DeletedNotes):
-    def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
-        self._session_factory = session_factory
-
-    async def purge(self, deletion: NoteDeletion) -> int:
-        note_id = str(deletion.note_id)
-        runs = (
-            (_RUNS_BY_SNAPSHOT, {"note_id": note_id})
-            if deletion.analysis_request_ids is None
-            else (_RUNS_BY_REQUEST, {"request_ids": list(deletion.analysis_request_ids)})
+class PgDeletedNotes(PgRepository, DeletedNotes, purpose=Purpose.MAINTENANCE):
+    @transactional()
+    def purge(self, deletion: NoteDeletion) -> int:
+        session = current_session()
+        statement = insert(DeletedNoteRecord).values(
+            note_id=deletion.note_id, deleted_at=deletion.deleted_at, purged_at=func.now()
         )
-        async with self._session_factory() as session, session.begin():
-            await session.execute(_MARK, {"note_id": note_id, "deleted_at": deletion.deleted_at})
-            return await _delete_note_rows(session, note_id) + await _count(session, *runs)
+        session.execute(
+            statement.on_conflict_do_update(
+                index_elements=[DeletedNoteRecord.note_id], set_={"purged_at": func.now()}
+            )
+        )
+        if deletion.analysis_request_ids is None:
+            # ponytail: 표 전체를 훑습니다. 요청 ID 가 70개를 넘어 server 가 목록을 자른 드문 판에만 탑니다.
+            runs: ColumnElement[bool] = _SNAPSHOT_NOTE == str(deletion.note_id)
+        else:
+            runs = _RUN.request_id.in_(deletion.analysis_request_ids)
+        return _delete_note_rows(deletion.note_id) + _rowcount(
+            session.execute(delete(_RUN).where(runs), execution_options=_UNSYNCED)
+        )
 
-    async def purge_if_deleted(self, note_id: Tsid) -> bool:
+    @transactional()
+    def purge_if_deleted(self, note_id: Tsid) -> bool:
         """분석 실행은 다시 안 봅니다. 404 를 내는 실시간 lane 은 그 표에 쓰지 않습니다."""
-        async with self._session_factory() as session, session.begin():
-            marked = await session.execute(_TOUCH, {"note_id": str(note_id)})
-            if not _rowcount(marked):
-                return False
-            await _delete_note_rows(session, str(note_id))
+        touched = current_session().execute(
+            update(DeletedNoteRecord)
+            .where(DeletedNoteRecord.note_id == note_id)
+            .values(purged_at=func.now())
+        )
+        if not _rowcount(touched):
+            return False
+        _delete_note_rows(note_id)
         return True
 
-    async def sweep_recent(self, since: datetime) -> Mapping[Tsid, int]:
+    @transactional()
+    def sweep_recent(self, since: datetime) -> Mapping[Tsid, int]:
+        session = current_session()
+        recent = _recent(since)
+        # 지운 노트가 없는 대부분의 주기에 분석 실행 본문을 풀지 않습니다.
+        if not session.scalar(select(exists(recent))):
+            return {}
         swept: Counter[str] = Counter()
-        async with self._session_factory() as session, session.begin():
-            # 지운 노트가 없는 대부분의 주기에 분석 실행 본문을 풀지 않습니다.
-            if not await session.scalar(_HAS_RECENT, {"since": since}):
-                return {}
-            for statement in (*_SWEEP_ROWS, _SWEEP_RUNS):
-                result = await session.execute(statement, {"since": since})
-                swept.update(note_id for (note_id,) in result)
+        for record in _NOTE_RECORDS:
+            deleted = delete(record).where(record.note_id.in_(recent)).returning(record.note_id)
+            swept.update(
+                str(note_id) for note_id in session.scalars(deleted, execution_options=_UNSYNCED)
+            )
+        runs = (
+            delete(_RUN)
+            .where(_RUN.accepted_at >= since, _SNAPSHOT_NOTE.in_(recent))
+            .returning(_SNAPSHOT_NOTE)
+        )
+        swept.update(session.scalars(runs, execution_options=_UNSYNCED))
         return {parse_tsid(note_id): rows for note_id, rows in swept.items()}
 
 
-async def _delete_note_rows(session: AsyncSession, note_id: str) -> int:
-    return sum([await _count(session, statement, {"note_id": note_id}) for statement in _NOTE_ROWS])
+def _recent(since: datetime) -> Select[tuple[Tsid]]:
+    return select(DeletedNoteRecord.note_id).where(DeletedNoteRecord.deleted_at >= since)
 
 
-async def _count(session: AsyncSession, statement: TextClause, params: dict[str, object]) -> int:
-    return _rowcount(await session.execute(statement, params))
+def _delete_note_rows(note_id: Tsid) -> int:
+    session = current_session()
+    return sum(
+        _rowcount(
+            session.execute(
+                delete(record).where(record.note_id == str(note_id)), execution_options=_UNSYNCED
+            )
+        )
+        for record in _NOTE_RECORDS
+    )
 
 
 def _rowcount(result: object) -> int:

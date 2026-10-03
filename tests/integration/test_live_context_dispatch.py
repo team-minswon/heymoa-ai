@@ -15,10 +15,8 @@ from heymoa.infrastructure.config.settings import (
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.live_lanes import live_dispatch
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
-from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.database import database_for
-from tests.factories.policies import BUDGET, POOL
 
 SETTINGS = Settings(
     database=DatabaseSettings(DATABASE_URL="postgresql+psycopg://x:y@localhost:5432/z"),
@@ -45,17 +43,16 @@ async def test_빈_discovery_tick을_반복하고_취소하면_task가_끝난다
             json={"success": True, "data": {"notes": []}, "error": None},
         )
 
-    engine = create_engine(migrated, POOL, BUDGET)
+    database = database_for(migrated)
     server = httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(handler))
     worker, _ = live_dispatch(
         SETTINGS,
         load_policies(),
-        engine,
         server,
         cast(ContextClassifier, object()),
         TiktokenCodec(),
         cast(Any, None),
-        database=database_for(migrated),
+        database=database,
         embeddings=cast(Any, None),
         judge_client=None,
         tracing=list,
@@ -70,6 +67,6 @@ async def test_빈_discovery_tick을_반복하고_취소하면_task가_끝난다
         except asyncio.CancelledError:
             pass
         await server.aclose()
-        await engine.dispose()
+        database.engine.dispose()
 
     assert task.cancelled()
