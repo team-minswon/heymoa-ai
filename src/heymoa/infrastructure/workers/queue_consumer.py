@@ -23,6 +23,7 @@ from anyio.abc import TaskGroup
 
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
+from heymoa.infrastructure.workers.loop_lag import PROBE_SECONDS
 
 __all__ = ["AnalysisQueueConsumer", "Handler", "SqsConsumer"]
 
@@ -362,8 +363,8 @@ REDELIVERY_ALERT_COUNT = 10
 
 
 class IntakeGate(Protocol):
-    async def wait_for_room(self) -> None:
-        """새 메시지를 받아도 될 때까지 기다립니다."""
+    def has_room(self) -> bool:
+        """지금 새 메시지를 받아도 되는지입니다."""
         ...
 
 
@@ -467,9 +468,11 @@ class AnalysisQueueConsumer(SqsConsumer):
         실패는 일꾼마다 따로 셉니다. 한 일꾼이 계속 실패하는데 다른 일꾼의 성공이 알림 시계를 지우지 않게 합니다.
         """
         while not self._stopped:
+            # 기다리는 동안에도 멈춤을 봅니다. 멈춘 뒤 받으면 그 메시지의 재수신 횟수만 늘어납니다.
+            if self._intake is not None and not self._intake.has_room():
+                await self._sleep(PROBE_SECONDS)
+                continue
             try:
-                if self._intake is not None:
-                    await self._intake.wait_for_room()
                 await self._take_one(await self._queue_url())
             except Exception as error:  # noqa: BLE001
                 self._failing_workers.add(worker)

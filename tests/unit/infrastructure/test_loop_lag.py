@@ -39,28 +39,25 @@ async def _run_until_idle(monitor: LoopLagMonitor) -> None:
     task.cancel()
 
 
-async def test_막힘이_문턱_아래면_기다리지_않습니다() -> None:
+async def test_막힘이_문턱_아래면_받아도_됩니다() -> None:
     clock = _Clock(0.2)
     monitor = _monitor(clock)
     await _run_until_idle(monitor)
-    await asyncio.wait_for(monitor.wait_for_room(), timeout=1)
+    assert monitor.has_room()
 
 
-async def test_막힘이_문턱을_넘으면_내려올_때까지_기다립니다() -> None:
+async def test_막힘이_문턱을_넘으면_새로_받지_않습니다() -> None:
     clock = _Clock(1.0)
     monitor = _monitor(clock)
     await _run_until_idle(monitor)
-    waiting = asyncio.create_task(monitor.wait_for_room())
-    await asyncio.sleep(0.05)
-    assert not waiting.done()
-    waiting.cancel()
+    assert not monitor.has_room()
 
 
-async def test_막혔다가_풀리면_다시_기다리지_않습니다() -> None:
+async def test_막혔다가_풀리면_다시_받아도_됩니다() -> None:
     clock = _Clock(1.0, 0.0)
     monitor = _monitor(clock)
     await _run_until_idle(monitor)
-    await asyncio.wait_for(monitor.wait_for_room(), timeout=1)
+    assert monitor.has_room()
 
 
 async def _recorded_lag(*stalls: float) -> HistogramDataPoint:

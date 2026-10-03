@@ -42,7 +42,6 @@ class LoopLagMonitor:
             self._lag = max(0.0, self._monotonic() - started - PROBE_SECONDS)
             self._lag_ms.record(self._lag * 1000)
 
-    async def wait_for_room(self) -> None:
-        """지연이 문턱 아래로 내려올 때까지 기다립니다. 받은 메시지의 처리는 막지 않습니다."""
-        while self._lag > self._max_lag:
-            await self._sleep(PROBE_SECONDS)
+    def has_room(self) -> bool:
+        """지금 새 메시지를 받아도 되는지입니다. 받은 메시지의 처리는 막지 않습니다."""
+        return self._lag <= self._max_lag
