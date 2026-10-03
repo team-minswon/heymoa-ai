@@ -34,7 +34,7 @@ from heymoa.infrastructure.persistence.deleted_notes import PgDeletedNotes
 from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.live.arrivals import PgRelationArrivals
 from heymoa.infrastructure.persistence.live.index_progress import PgLiveIndexProgress
-from heymoa.infrastructure.persistence.live.progress import PgLiveProgressRepository
+from heymoa.infrastructure.persistence.live.progress import PgLiveProgresses
 from heymoa.infrastructure.persistence.live.relation_leases import PgRelationLeases
 from heymoa.infrastructure.persistence.live.relation_ledger import PgRelationLedger
 from heymoa.infrastructure.persistence.search import (
@@ -81,7 +81,7 @@ def live_dispatch(
     remote = HttpLiveClient(server, policies.live.max_context_segments)
     session_factory = create_session_factory(engine)
     judge = _judge(policies, judge_client)
-    progress = PgLiveProgressRepository(database)
+    progress = PgLiveProgresses(database)
     index = PgProposalIndex(
         session_factory,
         embeddings,

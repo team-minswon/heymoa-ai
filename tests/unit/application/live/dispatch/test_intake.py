@@ -14,7 +14,7 @@ from heymoa.domain.value_objects.live_dispatch import DeliveryPhase
 
 async def test_서버가_run_을_처리_중이라고_하면_새_시도를_만들지_않고_기다립니다() -> None:
     """새 run 으로 같은 구간을 들면 서버의 옛 run 이 끝날 때 두 번 반영됩니다."""
-    repository = FakeLiveProgressRepository(attempts={NOTE: _attempt()})
+    repository = FakeLiveProgresses(attempts={NOTE: _attempt()})
     runs = _ScriptedRuns(recoveries=[ApplyResult(ApplyStatus.IN_PROGRESS)])
     source = FakeLiveSource((_discovery(),), {NOTE: _page()})
 
@@ -29,7 +29,7 @@ async def test_서버가_run_을_처리_중이라고_하면_새_시도를_만들
 
 
 async def test_재처리_단계의_시도는_보고에_그_단계가_실립니다() -> None:
-    repository = FakeLiveProgressRepository()
+    repository = FakeLiveProgresses()
     for key in (RUN, RUN_2, parse_tsid("0K9GVJT2C4Q2F")):
         repository.log.append(Attempt(key, NOTE, 1, 1).as_failed("TimeoutError"))
     repository.progress[NOTE] = LiveProgress(NOTE, 0, None)
@@ -44,7 +44,7 @@ async def test_재처리_단계의_시도는_보고에_그_단계가_실립니�
 
 async def test_새_대기_칸이_덮는_옛_대기_칸은_닫힙니다() -> None:
     old = Attempt(RUN, NOTE, 1, 1, delivery_count=3).as_failed("TimeoutError", next_attempt_at=NOW)
-    repository = FakeLiveProgressRepository({NOTE: LiveProgress(NOTE, 1, 1)})
+    repository = FakeLiveProgresses({NOTE: LiveProgress(NOTE, 1, 1)})
     repository.log.append(old)
     newer = Attempt(RUN_2, NOTE, 1, 2, delivery_count=4)
     repository.progress[NOTE] = LiveProgress(NOTE, 1, 2)
@@ -85,11 +85,9 @@ def _ended(watermark: int = 1) -> FakeLiveSource:
     )
 
 
-def _ended_repository(*log: Attempt, watermark: int = 1) -> FakeLiveProgressRepository:
+def _ended_repository(*log: Attempt, watermark: int = 1) -> FakeLiveProgresses:
     """대기 칸의 구간마다 그 앞의 배달을 채웁니다. 배달 횟수는 로그의 줄 수로 셉니다."""
-    repository = FakeLiveProgressRepository(
-        {NOTE: LiveProgress(NOTE, watermark, watermark)}, now=NOW
-    )
+    repository = FakeLiveProgresses({NOTE: LiveProgress(NOTE, watermark, watermark)}, now=NOW)
     for attempt in log:
         if attempt.next_attempt_at is not None:
             repository.log.extend(
@@ -277,7 +275,7 @@ async def test_재처리가_또_실패하면_새_대기_칸이_옛_칸을_덮습
 
 async def test_회의_종료를_처음_본_tick_에_대기_칸을_지금으로_당깁니다() -> None:
     """회의 뒤 분석의 준비 판정은 30 초만 기다립니다. backoff 를 다 기다리면 분석이 먼저 끝납니다."""
-    repository = FakeLiveProgressRepository({NOTE: LiveProgress(NOTE, 1, None)}, now=NOW)
+    repository = FakeLiveProgresses({NOTE: LiveProgress(NOTE, 1, None)}, now=NOW)
     repository.log.append(
         Attempt(RUN, NOTE, 1, 1, delivery_count=LANE.delivery_limit).as_failed(
             "TimeoutError", next_attempt_at=NOW + timedelta(minutes=30)
@@ -294,7 +292,7 @@ async def test_회의_종료를_처음_본_tick_에_대기_칸을_지금으로_�
 
 async def test_스냅숏이_회의_종료를_먼저_알려도_대기_칸을_당깁니다() -> None:
     """전사는 안 끝났다고 읽었는데 스냅숏을 묻는 사이 회의가 끝난 자리입니다."""
-    repository = FakeLiveProgressRepository({NOTE: LiveProgress(NOTE, 1, None)}, now=NOW)
+    repository = FakeLiveProgresses({NOTE: LiveProgress(NOTE, 1, None)}, now=NOW)
     repository.log.append(
         Attempt(RUN, NOTE, 1, 1, delivery_count=LANE.delivery_limit).as_failed(
             "TimeoutError", next_attempt_at=NOW + timedelta(minutes=30)
@@ -316,7 +314,7 @@ async def test_스냅숏이_회의_종료를_먼저_알려도_대기_칸을_당�
 async def test_대기_칸을_못_당겨도_회의_종료_경계는_섭니다() -> None:
     """당기기는 앞당기는 것뿐입니다. 실패로 경계 저장이나 배치를 망치면 잃는 쪽이 더 큽니다."""
 
-    class _Stuck(FakeLiveProgressRepository):
+    class _Stuck(FakeLiveProgresses):
         async def pull_waiting(
             self, note_id: Tsid, at: datetime, span: tuple[int, int] | None = None
         ) -> tuple[Attempt, ...]:
@@ -332,7 +330,7 @@ async def test_대기_칸을_못_당겨도_회의_종료_경계는_섭니다() -
     assert repository.progress[NOTE].boundary_sequence == 1
 
 
-class _CountingWaiting(FakeLiveProgressRepository):
+class _CountingWaiting(FakeLiveProgresses):
     def __init__(self) -> None:
         super().__init__()
         self.waiting_calls = 0

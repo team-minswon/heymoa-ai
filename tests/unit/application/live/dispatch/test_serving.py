@@ -107,7 +107,7 @@ async def _stop_while(service: LiveDispatchService, blocked: anyio.Event) -> Non
 async def test_보낸_뒤에_멈추면_결과를_모르니_시도를_열어_둡니다() -> None:
     """서버가 이미 반영했을 수 있습니다. 닫고 새 run 으로 다시 들면 두 번 반영됩니다."""
     runs = _HeldApply()
-    repository = FakeLiveProgressRepository()
+    repository = FakeLiveProgresses()
     service = _service(runs=runs, repository=repository)
 
     await _stop_while(service, runs.sent)

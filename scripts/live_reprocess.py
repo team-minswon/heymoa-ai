@@ -28,7 +28,7 @@ from heymoa.infrastructure.config.settings import DatabaseSettings
 from heymoa.infrastructure.observability.database import DatabaseMetrics
 from heymoa.infrastructure.persistence.database.engine import create_engine
 from heymoa.infrastructure.persistence.database.gateway import Database
-from heymoa.infrastructure.persistence.live.progress import PgLiveProgressRepository
+from heymoa.infrastructure.persistence.live.progress import PgLiveProgresses
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -68,7 +68,7 @@ async def _pull(
 ) -> tuple[tuple[Attempt, ...], LiveProgress | None]:
     database = Database(create_engine(DatabaseSettings().url), DatabaseMetrics())
     try:
-        repository = PgLiveProgressRepository(database)
+        repository = PgLiveProgresses(database)
         pulled = await repository.pull_waiting(note_id, datetime.now(UTC), span)
         return pulled, await repository.load_progress(note_id)
     finally:

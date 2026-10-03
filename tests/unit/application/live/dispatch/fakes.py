@@ -6,7 +6,7 @@ from heymoa.application.dto.live.utterance import Utterance
 # ruff: noqa: F403, F405, I001
 from heymoa.application.interfaces.deleted_notes import DeletedNotes
 from heymoa.application.interfaces.live.classifier import ContextClassifier
-from heymoa.application.interfaces.live.progress import LiveProgressRepository
+from heymoa.application.interfaces.live.progress import LiveProgresses
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.live.source import LiveSource
 from heymoa.application.interfaces.proposal_index import EmbeddingFill, ProposalIndex
@@ -182,7 +182,7 @@ def _service(
     runs: LiveRuns | None = None,
     classifier: ContextClassifier | None = None,
     writer: ApplyRequestWriter | None = None,
-    repository: LiveProgressRepository | None = None,
+    repository: LiveProgresses | None = None,
     clock: Callable[[], datetime] | None = None,
     monotonic: Callable[[], float] | None = None,
     run_keys: _RunKeys | None = None,
@@ -201,7 +201,7 @@ def _service(
         runs or _ScriptedRuns(snapshots=[_snapshot()], applies=[ApplyResult(ApplyStatus.APPLIED)]),
         classifier or FakeContextClassifier(_result()),
         writer or FakeApplyRequestWriter(PAYLOAD),
-        repository or FakeLiveProgressRepository(),
+        repository or FakeLiveProgresses(),
         _Tokenizer(),
         units or _RecordingUnits(),
         index or _RecordingIndex(),

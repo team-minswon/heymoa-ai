@@ -44,7 +44,7 @@ from heymoa.domain.value_objects.live_dispatch import ApplyStatus
 from heymoa.infrastructure.agent.live.relations.graph import LangGraphRelationFlow
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.policies.loading import load_policies
-from tests.doubles.live_progress import FakeLiveProgressRepository
+from tests.doubles.live_progress import FakeLiveProgresses
 from tests.doubles.ports import Deleted
 from tests.replay.cli import _ARMS, FakeClassifier, LiveUsage, _live_classifier
 from tests.replay.ledger import ReplayLedger
@@ -312,7 +312,7 @@ async def replay_through_lane(
     meeting = _Meeting(note_id, committed, committed[0].finalized_at)
     ledger = ReplayLedger(note_id)
     writer = _Writer()
-    repository = FakeLiveProgressRepository()
+    repository = FakeLiveProgresses()
     lane = load_policies().lane
     runs = _Runs(meeting, ledger, writer, recorder)
     # 자리를 열지 않아 관계 흐름은 cycle 의 신호 자리에서 끝까지 돕니다. 재생이 한 cycle 씩 세므로 그렇게 둡니다.

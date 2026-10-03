@@ -13,7 +13,7 @@ from tests.unit.application.live.dispatch.fakes import *
 from heymoa.application.dto.live.dispatch import Attempt, LiveNoteState
 
 
-class _Repository(FakeLiveProgressRepository):
+class _Repository(FakeLiveProgresses):
     def __init__(
         self,
         progress: dict[Tsid, LiveProgress] | None = None,

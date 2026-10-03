@@ -22,7 +22,7 @@ from heymoa.infrastructure.agent.live.relations.graph import LangGraphRelationFl
 from heymoa.infrastructure.persistence.live.relation_ledger import PgRelationLedger
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.database import database_for
-from tests.doubles.live_progress import FakeLiveProgressRepository
+from tests.doubles.live_progress import FakeLiveProgresses
 from tests.doubles.ports import SnapshotShortlistIndex
 
 NOTE = parse_tsid("0K9GVJT2C4Q2A")
@@ -76,7 +76,7 @@ def flow(ledger: PgRelationLedger) -> LangGraphRelationFlow:
     policies = load_policies()
     stage = RelationStage(
         ledger,
-        FakeLiveProgressRepository(),
+        FakeLiveProgresses(),
         _Implements(),
         policies.relations,
         SnapshotShortlistIndex(),

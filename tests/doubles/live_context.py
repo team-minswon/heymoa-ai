@@ -11,12 +11,12 @@ from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.payloads import ApplyRequestWriter
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.live.source import LiveSource
-from tests.doubles.live_progress import FakeLiveProgressRepository
+from tests.doubles.live_progress import FakeLiveProgresses
 
 __all__ = [
     "FakeApplyRequestWriter",
     "FakeContextClassifier",
-    "FakeLiveProgressRepository",
+    "FakeLiveProgresses",
     "FakeLiveRuns",
     "FakeLiveSource",
 ]

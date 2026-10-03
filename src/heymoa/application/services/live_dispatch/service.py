@@ -28,7 +28,7 @@ from heymoa.application.interfaces.live.errors import (
 )
 from heymoa.application.interfaces.live.judge import PropositionJudge
 from heymoa.application.interfaces.live.payloads import ApplyRequestWriter
-from heymoa.application.interfaces.live.progress import LiveProgressRepository
+from heymoa.application.interfaces.live.progress import LiveProgresses
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.live.source import LiveSource
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
@@ -119,7 +119,7 @@ _STATES = "states"
 @dataclass(frozen=True, slots=True)
 class _Dependencies:
     source: LiveSource
-    repository: LiveProgressRepository
+    repository: LiveProgresses
     tokenizer: TokenCodec
     token_threshold: int
     time_threshold: timedelta
@@ -140,7 +140,7 @@ class LiveDispatchService:
         runs: LiveRuns,
         classifier: ContextClassifier,
         writer: ApplyRequestWriter,
-        repository: LiveProgressRepository,
+        repository: LiveProgresses,
         tokenizer: TokenCodec,
         units: TranscriptUnits,
         index: ProposalIndex,

@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 
 import pytest
 from tests.doubles.live_context import FakeLiveSource
-from tests.doubles.live_progress.repository import FakeLiveProgressRepository
+from tests.doubles.live_progress.repository import FakeLiveProgresses
 from tests.unit.application.live.dispatch.data import NOTE, RUN, _discovery, _page
 from tests.unit.application.live.dispatch.fakes import _FailingSource, _service
 
@@ -17,7 +17,7 @@ from heymoa.application.services.live_dispatch.service import LiveDispatchServic
 ISOLATED = "실시간 note 처리를 격리했습니다"
 
 
-class _BrokenState(FakeLiveProgressRepository):
+class _BrokenState(FakeLiveProgresses):
     def __init__(self, error: Exception) -> None:
         super().__init__()
         self._error = error
@@ -116,7 +116,7 @@ async def test_discovery가_실패한_tick은_이어진_실패를_끊지_않습�
     assert escalated == [60]
 
 
-class _AlternatingState(FakeLiveProgressRepository):
+class _AlternatingState(FakeLiveProgresses):
     """홀수 번째 상태 읽기만 실패합니다. 나머지 tick 은 뒤 단계에서 실패 보고로 끝납니다."""
 
     def __init__(self) -> None:
@@ -146,7 +146,7 @@ async def test_실패_보고로_끝난_tick은_이어진_실패를_끊지_않습
     assert escalated == [80]
 
 
-class _Alternating(FakeLiveProgressRepository):
+class _Alternating(FakeLiveProgresses):
     """다른 인스턴스와 번갈아 처리합니다. 대본이 참이면 그 tick 에 상태를 못 읽고, 거짓이면 남이 연 시도가 보입니다."""
 
     def __init__(self, *failures: bool) -> None:

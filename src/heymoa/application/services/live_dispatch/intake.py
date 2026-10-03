@@ -16,7 +16,7 @@ from heymoa.application.dto.live.dispatch import Attempt, LiveProgress
 from heymoa.application.dto.live.segments import CommittedSegment, SegmentPage
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.errors import LiveRetryableError
-from heymoa.application.interfaces.live.progress import LiveProgressRepository
+from heymoa.application.interfaces.live.progress import LiveProgresses
 from heymoa.application.interfaces.live.source import LiveSource
 from heymoa.application.policies.runtime import LiveLanePolicy
 from heymoa.domain.value_objects.live_dispatch import (
@@ -43,7 +43,7 @@ class NoteIntake:
     def __init__(
         self,
         source: LiveSource,
-        repository: LiveProgressRepository,
+        repository: LiveProgresses,
         lane: LiveLanePolicy,
         clock: Callable[[], datetime],
     ) -> None:

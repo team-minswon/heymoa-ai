@@ -29,7 +29,7 @@ from heymoa.domain.value_objects.relation_lifecycle import (
     fold_relation_events,
 )
 from heymoa.infrastructure.policies.loading import load_policies
-from tests.doubles.live_progress import FakeLiveProgressRepository
+from tests.doubles.live_progress import FakeLiveProgresses
 from tests.doubles.ports import SnapshotShortlistIndex
 from tests.doubles.relations import FakeRelationLedger
 
@@ -93,13 +93,13 @@ async def _outcome(
     ledger: FakeRelationLedger,
     judge: _Judge,
     cycle: RelationCycle,
-    arrivals: FakeLiveProgressRepository | None = None,
+    arrivals: FakeLiveProgresses | None = None,
     *,
     judging_seconds: float = 5.0,
 ) -> RelationCycleOutcome:
     stage = RelationStage(
         ledger,
-        arrivals or FakeLiveProgressRepository(),
+        arrivals or FakeLiveProgresses(),
         judge,
         load_policies().relations,
         SnapshotShortlistIndex(),
@@ -123,7 +123,7 @@ async def _run(
     ledger: FakeRelationLedger,
     judge: _Judge,
     cycle: RelationCycle,
-    arrivals: FakeLiveProgressRepository | None = None,
+    arrivals: FakeLiveProgresses | None = None,
     *,
     judging_seconds: float = 5.0,
 ) -> dict[RelationEdge, RelationStatus]:
@@ -222,7 +222,7 @@ async def test_읽은_뒤_이력이_한_번_늘었으면_다시_읽어_덧붙이
                 )
             return loaded
 
-    arrivals = FakeLiveProgressRepository()
+    arrivals = FakeLiveProgresses()
     await _run(_RacedOnce(), _Judge({"SUPPORTS": [1]}), _cycle([_arrival()]), arrivals)
     assert await arrivals.load_judged_propositions(_NOTE) == frozenset({"insight"})
 
@@ -258,13 +258,13 @@ async def test_이미_물어본_명제는_다시_묻지_않습니다() -> None:
 
 
 async def test_관계_없음으로_끝난_도착도_판정받은_것으로_남깁니다() -> None:
-    arrivals = FakeLiveProgressRepository()
+    arrivals = FakeLiveProgresses()
     await _run(FakeRelationLedger(), _Judge({"SUPPORTS": []}), _cycle([_arrival()]), arrivals)
     assert await arrivals.load_judged_propositions(_NOTE) == frozenset({"insight"})
 
 
 async def test_이력에_못_쓰면_판정받은_것으로_남기지_않습니다() -> None:
-    arrivals = FakeLiveProgressRepository()
+    arrivals = FakeLiveProgresses()
     ledger = FakeRelationLedger()
     ledger.events.append(RelationEvent(RelationEventType.ASSERTED, _SUPPORTS, Actor.AI, 1, 1, "u0"))
 
@@ -288,7 +288,7 @@ async def test_도착_하나가_판정에_실패해도_다른_도착의_관계�
 
 
 async def test_판정에_실패한_도착은_관계_없음으로_닫습니다() -> None:
-    arrivals = FakeLiveProgressRepository()
+    arrivals = FakeLiveProgresses()
     judge = _BrokenOn(_BOTH_ANSWERS, "action", hang=False)
     await _run(FakeRelationLedger(), judge, _cycle(_TWO_ARRIVALS), arrivals)
     assert await arrivals.load_judged_propositions(_NOTE) == frozenset({"action", "insight"})
@@ -302,7 +302,7 @@ async def test_판정에_실패한_도착_수를_결과에_남깁니다() -> Non
 
 async def test_판정_상한을_넘긴_도착은_관계_없음으로_닫습니다() -> None:
     """재시도 장치가 없습니다. 다시 묻지 않고 사유만 지표에 남깁니다."""
-    arrivals = FakeLiveProgressRepository()
+    arrivals = FakeLiveProgresses()
     judge = _BrokenOn(_BOTH_ANSWERS, "insight", hang=True)
     await _run(FakeRelationLedger(), judge, _cycle(_TWO_ARRIVALS), arrivals, judging_seconds=0.05)
     assert await arrivals.load_judged_propositions(_NOTE) == frozenset({"action", "insight"})
@@ -320,7 +320,7 @@ async def test_질문_후보_상한에_잘린_물음_수를_결과에_남깁니�
     policy = load_policies().relations.model_copy(update={"max_candidates_per_question": 1})
     stage = RelationStage(
         FakeRelationLedger(),
-        FakeLiveProgressRepository(),
+        FakeLiveProgresses(),
         _Judge({}),
         policy,
         SnapshotShortlistIndex(),

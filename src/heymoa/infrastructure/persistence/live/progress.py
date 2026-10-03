@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, aliased
 
 from heymoa.application.dto.live.dispatch import Attempt, LiveNoteState, LiveProgress
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.live.progress import LiveProgressRepository
+from heymoa.application.interfaces.live.progress import LiveProgresses
 from heymoa.domain.value_objects.live_dispatch import (
     UNDELIVERED_FAILURES,
     AttemptStatus,
@@ -33,14 +33,14 @@ from heymoa.infrastructure.persistence.live.statements import (
     open_attempt_statement,
 )
 
-__all__ = ["PgLiveProgressRepository"]
+__all__ = ["PgLiveProgresses"]
 
 _OPEN = LiveAttemptRecord.status == AttemptStatus.STARTED
 _WAITING = LiveAttemptRecord.status == AttemptStatus.FAILED
 _ATTEMPTS = cast(Table, LiveAttemptRecord.__table__)
 
 
-class PgLiveProgressRepository(PgRepository, LiveProgressRepository, purpose=Purpose.LIVE):
+class PgLiveProgresses(PgRepository, LiveProgresses, purpose=Purpose.LIVE):
     def __init__(
         self, database: Database, clock: Callable[[], datetime] = lambda: datetime.now(UTC)
     ) -> None:
@@ -73,7 +73,7 @@ class PgLiveProgressRepository(PgRepository, LiveProgressRepository, purpose=Pur
         return {row[0].note_id: _to_state(*row) for row in rows}
 
     @transactional(READ_ONLY)
-    def pending_note_ids(self) -> tuple[Tsid, ...]:
+    def find_pending_notes(self) -> tuple[Tsid, ...]:
         """아직 밀린 회의입니다. **둘을 합집합으로 뽑습니다.**
 
         하나로 `OR` 하면 어느 쪽 부분 색인도 못 씁니다. 갈라 두면 각 갈래가 자기 색인을

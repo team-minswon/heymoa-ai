@@ -23,11 +23,11 @@ from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.persistence.database.gateway import Database
 from heymoa.infrastructure.persistence.live.arrivals import PgRelationArrivals
 from heymoa.infrastructure.persistence.live.index_progress import PgLiveIndexProgress
-from heymoa.infrastructure.persistence.live.progress import PgLiveProgressRepository
+from heymoa.infrastructure.persistence.live.progress import PgLiveProgresses
 from heymoa.infrastructure.persistence.live.relation_leases import PgRelationLeases
 from tests.doubles.database import database_for
 
-RepositoryFixture = tuple[PgLiveProgressRepository, Engine]
+RepositoryFixture = tuple[PgLiveProgresses, Engine]
 
 NOTE = parse_tsid("01JAAAAAAAAAA")
 OTHER_NOTE = parse_tsid("01JBBBBBBBBBB")
@@ -52,7 +52,7 @@ def database(migrated: str) -> Iterator[Database]:
 
 @pytest.fixture
 def repository(database: Database) -> RepositoryFixture:
-    return PgLiveProgressRepository(database, clock=lambda: NOW), database.engine
+    return PgLiveProgresses(database, clock=lambda: NOW), database.engine
 
 
 @pytest.fixture
@@ -100,7 +100,7 @@ async def test_시도를_세우면_진행_행이_같이_생기고_열린_시도�
 
     assert state.progress == LiveProgress(NOTE, 0, None)
     assert state.attempt == _attempt()
-    assert await store.pending_note_ids() == (NOTE,)
+    assert await store.find_pending_notes() == (NOTE,)
 
 
 async def test_처리로_닫으면_watermark가_구간_끝으로_가고_열린_시도가_없다(
@@ -255,7 +255,7 @@ async def test_pending은_밀린_진행과_열린_시도의_합집합이다(repo
     )
     await store.save_boundary(OTHER_NOTE, 1)
 
-    assert await store.pending_note_ids() == (NOTE,)
+    assert await store.find_pending_notes() == (NOTE,)
     assert (await store.load_state(OTHER_NOTE)).attempt is None
     assert AttemptStatus.PROCESSED.is_open is False
 
@@ -271,9 +271,9 @@ async def test_대기_칸은_확인_시각이_되면_pending_에_들고_미루�
         advance_watermark=True,
     )
 
-    due = (await store.pending_note_ids(), await store.find_waiting(NOTE, NOW))
+    due = (await store.find_pending_notes(), await store.find_waiting(NOTE, NOW))
     await store.record_relay(NOW, (), {RUN_1: NOW + timedelta(minutes=5)})
-    postponed = (await store.pending_note_ids(), await store.find_waiting(NOTE, NOW))
+    postponed = (await store.find_pending_notes(), await store.find_waiting(NOTE, NOW))
     await store.record_relay(NOW, (RUN_1,), {})
     resolved = await store.find_waiting(NOTE, NOW + timedelta(hours=1))
 

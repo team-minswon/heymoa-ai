@@ -8,7 +8,7 @@ import pytest
 from tests.doubles.live_context import (
     FakeApplyRequestWriter,
     FakeContextClassifier,
-    FakeLiveProgressRepository,
+    FakeLiveProgresses,
     FakeLiveRuns,
     FakeLiveSource,
 )
@@ -189,7 +189,7 @@ __all__ = [
     "LaneStatus",
     "FakeApplyRequestWriter",
     "FakeContextClassifier",
-    "FakeLiveProgressRepository",
+    "FakeLiveProgresses",
     "FakeLiveRuns",
     "FakeLiveSource",
     "NOW",

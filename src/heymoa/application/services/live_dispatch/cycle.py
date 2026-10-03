@@ -36,7 +36,7 @@ from heymoa.application.interfaces.live.errors import (
 )
 from heymoa.application.interfaces.live.judge import PropositionJudge
 from heymoa.application.interfaces.live.payloads import ApplyRequestWriter
-from heymoa.application.interfaces.live.progress import LiveProgressRepository
+from heymoa.application.interfaces.live.progress import LiveProgresses
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.proposal_index import ProposalIndex
 from heymoa.application.interfaces.transcript_units import BatchUnit, TranscriptUnits
@@ -91,7 +91,7 @@ class AttemptExecutor:
         runs: LiveRuns,
         classifier: ContextClassifier,
         writer: ApplyRequestWriter,
-        repository: LiveProgressRepository,
+        repository: LiveProgresses,
         units: TranscriptUnits,
         index: ProposalIndex,
         judge: PropositionJudge | None,

@@ -23,7 +23,7 @@ import anyio
 async def test_시도를_STARTED로_세우고_apply_뒤_PROCESSED로_닫으며_watermark를_전진합니다() -> None:
     runs = _ScriptedRuns(snapshots=[_snapshot()], applies=[ApplyResult(ApplyStatus.APPLIED)])
     classifier = FakeContextClassifier(_result())
-    repository = FakeLiveProgressRepository()
+    repository = FakeLiveProgresses()
     run_keys = _RunKeys(RUN)
 
     report = await _service(
@@ -41,7 +41,7 @@ async def test_시도를_STARTED로_세우고_apply_뒤_PROCESSED로_닫으며_w
 
 
 async def test_열린_시도는_분류_없이_서버에_결과를_되묻고_그것으로_닫습니다() -> None:
-    repository = FakeLiveProgressRepository(attempts={NOTE: _attempt()})
+    repository = FakeLiveProgresses(attempts={NOTE: _attempt()})
     runs = _ScriptedRuns(recoveries=[ApplyResult(ApplyStatus.APPLIED)])
     classifier = FakeContextClassifier(_result())
 
@@ -57,7 +57,7 @@ async def test_열린_시도는_분류_없이_서버에_결과를_되묻고_그�
 async def test_서버가_모르는_열린_시도는_INTERRUPTED로_닫고_다음_tick이_같은_구간을_다시_듭니다() -> (
     None
 ):
-    repository = FakeLiveProgressRepository(attempts={NOTE: _attempt()})
+    repository = FakeLiveProgresses(attempts={NOTE: _attempt()})
     runs = _ScriptedRuns(
         recoveries=[None], snapshots=[_snapshot()], applies=[ApplyResult(ApplyStatus.APPLIED)]
     )
@@ -78,7 +78,7 @@ async def test_서버가_모르는_열린_시도는_INTERRUPTED로_닫고_다음
 
 
 async def test_결과_불명인_apply는_시도를_열어_두고_다음_tick이_서버에_되묻습니다() -> None:
-    repository = FakeLiveProgressRepository()
+    repository = FakeLiveProgresses()
     runs = _ScriptedRuns(
         snapshots=[_snapshot()],
         applies=[LiveUnknownApplyResultError("timeout")],
@@ -99,7 +99,7 @@ async def test_결과_불명인_apply는_시도를_열어_두고_다음_tick이_
 
 
 async def test_일시_실패는_FAILED로_남기고_watermark를_두어_다음_tick이_다시_듭니다() -> None:
-    repository = FakeLiveProgressRepository()
+    repository = FakeLiveProgresses()
     runs = _ScriptedRuns(
         snapshots=[LiveRetryableError("connect"), _snapshot()],
         applies=[ApplyResult(ApplyStatus.APPLIED)],
@@ -119,7 +119,7 @@ async def test_일시_실패는_FAILED로_남기고_watermark를_두어_다음_t
 
 async def test_배달_상한에_닿으면_watermark를_전진시키고_다시_들_시각을_남깁니다() -> None:
     """버리는 것이 아닙니다. 대기 칸으로 옮겨 다음 배치를 막지 않고, backoff 뒤 다시 듭니다."""
-    repository = FakeLiveProgressRepository()
+    repository = FakeLiveProgresses()
     keys = [RUN, RUN_2, parse_tsid("0K9GVJT2C4Q2F")]
     runs = _ScriptedRuns(snapshots=[TimeoutError("model")] * LANE.delivery_limit)
     service = _service(runs=runs, repository=repository, run_keys=_RunKeys(*keys))
@@ -140,7 +140,7 @@ async def test_배달_상한에_닿으면_watermark를_전진시키고_다시_�
 
 
 async def test_상한_전의_실패에는_다시_들_시각이_없습니다() -> None:
-    repository = FakeLiveProgressRepository()
+    repository = FakeLiveProgresses()
     runs = _ScriptedRuns(snapshots=[LiveRetryableError("connect")])
 
     await _service(runs=runs, repository=repository, run_keys=_RunKeys(RUN)).tick()
@@ -155,7 +155,7 @@ async def test_모델_호출_마감을_넘기면_FAILED로_닫고_lane은_계속
             return self.result
 
     lane = LANE.model_copy(update={"model_timeout_seconds": 0.01})
-    repository = FakeLiveProgressRepository()
+    repository = FakeLiveProgresses()
 
     report = await _service(
         classifier=_Stuck(_result()), repository=repository, lane=lane, run_keys=_RunKeys(RUN)
@@ -180,7 +180,7 @@ async def test_모델_호출_마감을_넘기면_FAILED로_닫고_lane은_계속
 async def test_재시도로_안_풀리는_실패는_lane을_세우고_시도를_FAILED로_닫습니다(
     error: BaseException, lane_status: LaneStatus
 ) -> None:
-    repository = FakeLiveProgressRepository()
+    repository = FakeLiveProgresses()
     runs = _ScriptedRuns(snapshots=[error])
 
     report = await _service(runs=runs, repository=repository, run_keys=_RunKeys(RUN)).tick()
@@ -194,7 +194,7 @@ async def test_재시도로_안_풀리는_실패는_lane을_세우고_시도를_
 
 
 async def test_요청_본문을_못_만들면_우리_계약이라_lane을_세웁니다() -> None:
-    repository = FakeLiveProgressRepository()
+    repository = FakeLiveProgresses()
     writer = _ScriptedWriter([ValueError("canonical json")])
 
     report = await _service(writer=writer, repository=repository).tick()
@@ -216,7 +216,7 @@ async def test_요청_본문을_못_만들면_우리_계약이라_lane을_세웁
 async def test_서버_거절은_실패이고_같은_구간을_다시_듭니다(
     result: ApplyResult, failure: str
 ) -> None:
-    repository = FakeLiveProgressRepository()
+    repository = FakeLiveProgresses()
     runs = _ScriptedRuns(snapshots=[_snapshot()], applies=[result])
 
     report = await _service(runs=runs, repository=repository, run_keys=_RunKeys(RUN)).tick()
@@ -230,7 +230,7 @@ async def test_서버_거절은_실패이고_같은_구간을_다시_듭니다(
 
 
 async def test_예상밖_예외도_시도를_FAILED로_닫아_다음_tick이_다시_듭니다() -> None:
-    repository = FakeLiveProgressRepository()
+    repository = FakeLiveProgresses()
     classifier = _ScriptedClassifier([RuntimeError("boom")])
 
     report = await _service(
@@ -256,7 +256,7 @@ async def test_바깥이_취소하지_않은_취소는_그_회의의_오류로_�
 
 async def test_보내기_전의_취소는_시도를_닫습니다() -> None:
     """서버가 모르는 run 이라 닫아도 두 번 반영되지 않습니다. 열어 두면 stale 까지 아무도 못 잇습니다."""
-    repository = FakeLiveProgressRepository()
+    repository = FakeLiveProgresses()
     classifier = _ScriptedClassifier([asyncio.CancelledError()])
 
     await _service(classifier=classifier, repository=repository, run_keys=_RunKeys(RUN)).tick()
@@ -266,7 +266,7 @@ async def test_보내기_전의_취소는_시도를_닫습니다() -> None:
 
 async def test_바깥의_취소는_그대로_올라가고_보내기_전이면_시도를_닫습니다() -> None:
     """배포 종료입니다. 재기동한 프로세스가 같은 구간을 새 run 으로 바로 잇습니다."""
-    repository = FakeLiveProgressRepository()
+    repository = FakeLiveProgresses()
     blocked = anyio.Event()
 
     class _Blocking(FakeContextClassifier):
@@ -292,9 +292,7 @@ async def test_바깥의_취소는_그대로_올라가고_보내기_전이면_�
     [LaneStatus.BLOCKED_AUTH, LaneStatus.BLOCKED_CONTRACT, LaneStatus.STOPPED_NOT_FOUND],
 )
 async def test_선_lane은_note_외부호출을_하지_않습니다(lane_status: LaneStatus) -> None:
-    repository = FakeLiveProgressRepository(
-        {NOTE: LiveProgress(NOTE, 0, None, lane_status, "blocked")}
-    )
+    repository = FakeLiveProgresses({NOTE: LiveProgress(NOTE, 0, None, lane_status, "blocked")})
     source = FakeLiveSource((_discovery(),), {NOTE: _page()})
     runs = _ScriptedRuns()
 
@@ -305,7 +303,7 @@ async def test_선_lane은_note_외부호출을_하지_않습니다(lane_status:
 
 
 async def test_스냅샷이_먼저_종료를_알리면_분류_전에_경계를_저장합니다() -> None:
-    repository = FakeLiveProgressRepository()
+    repository = FakeLiveProgresses()
     runs = _ScriptedRuns(
         snapshots=[_snapshot(ended=True)], applies=[ApplyResult(ApplyStatus.APPLIED)]
     )
@@ -316,7 +314,7 @@ async def test_스냅샷이_먼저_종료를_알리면_분류_전에_경계를_�
 
 
 async def test_끝난_회의는_외부호출_없이_비어_있는_보고를_냅니다() -> None:
-    repository = FakeLiveProgressRepository({NOTE: LiveProgress(NOTE, 1, 1)})
+    repository = FakeLiveProgresses({NOTE: LiveProgress(NOTE, 1, 1)})
     source = FakeLiveSource((MeetingDiscovery(NOTE, True, 1, 1),), {NOTE: _page()})
 
     report = await _service(source=source, repository=repository).tick()
@@ -327,7 +325,7 @@ async def test_끝난_회의는_외부호출_없이_비어_있는_보고를_냅�
 
 async def test_적용_0_으로_닫힌_run_은_처리이고_다시_들지_않습니다() -> None:
     """서버는 변경 0개·버림 있는 run 을 `REJECTED_OUTPUT` 으로 닫습니다. 다시 들면 가짜 실패입니다."""
-    repository = FakeLiveProgressRepository()
+    repository = FakeLiveProgresses()
     runs = _ScriptedRuns(
         snapshots=[_snapshot()], applies=[ApplyResult(ApplyStatus.REJECTED_OUTPUT, "private")]
     )
@@ -417,7 +415,7 @@ async def test_물음_바로_뒤의_대답을_옮긴_새_명제는_보내기_전
         (MeetingDiscovery(NOTE, False, 2, None),),
         {NOTE: SegmentPage(NOTE, False, None, (CommittedSegment(SEGMENT, 2, FULL_LINE, NOW),))},
     )
-    repository = FakeLiveProgressRepository({NOTE: LiveProgress(NOTE, 1, None)})
+    repository = FakeLiveProgresses({NOTE: LiveProgress(NOTE, 1, None)})
 
     report = await _service(
         source=source,
@@ -519,7 +517,7 @@ async def test_판정자가_답하지_못하면_새_명제는_전부_통과합�
 async def test_lane_을_세우다_실패해도_시도는_먼저_닫혀_있습니다() -> None:
     """lane 만 서고 시도가 열린 채 남으면 막힌 lane 이라 아무도 회수하지 않습니다."""
 
-    class _BlockFails(FakeLiveProgressRepository):
+    class _BlockFails(FakeLiveProgresses):
         async def block_lane(
             self, note_id: Tsid, *, status: LaneStatus, failure: str
         ) -> LiveProgress:
@@ -536,7 +534,7 @@ async def test_lane_을_세우다_실패해도_시도는_먼저_닫혀_있습니
 async def test_서버가_받지_못한_시도는_배달_횟수에_들지_않습니다() -> None:
     """서버 배포 창의 5xx 가 배달로 세이면 멀쩡한 배치가 대기 칸으로 밀립니다. 전사 읽기 실패는
     처음부터 안 셌습니다 — 같은 규칙입니다."""
-    repository = FakeLiveProgressRepository()
+    repository = FakeLiveProgresses()
     runs = _ScriptedRuns(
         snapshots=[LiveRetryableError("503"), _snapshot()],
         applies=[ApplyResult(ApplyStatus.APPLIED)],
@@ -551,7 +549,7 @@ async def test_서버가_받지_못한_시도는_배달_횟수에_들지_않습�
 
 async def test_모델이_다시_하라고_한_실패는_배달_횟수에_듭니다() -> None:
     """모델이 계속 5xx 를 내면 배달 상한에 닿아 대기 칸으로 가야 합니다. 안 세면 1초마다 모델을 다시 부릅니다."""
-    repository = FakeLiveProgressRepository()
+    repository = FakeLiveProgresses()
     runs = _ScriptedRuns(snapshots=[_snapshot(), _snapshot()])
     classifier = _ScriptedClassifier(
         [LiveModelRetryableError("500"), LiveModelRetryableError("500")]
@@ -568,7 +566,7 @@ async def test_모델이_다시_하라고_한_실패는_배달_횟수에_듭니�
 
 async def test_전사를_들다_난_계약_밖_ValueError_는_lane_을_세우지_않습니다() -> None:
     """세운 lane 은 사람이 풀어야 합니다. 계약 검사가 아닌 실패는 그 회의의 오류로 보고 다음 tick 이 다시 봅니다."""
-    repository = FakeLiveProgressRepository()
+    repository = FakeLiveProgresses()
 
     class _Broken(FakeLiveSource):
         async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:

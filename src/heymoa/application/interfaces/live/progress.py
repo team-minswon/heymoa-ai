@@ -6,10 +6,10 @@ from heymoa.application.dto.live.dispatch import Attempt, LiveNoteState, LivePro
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
 
-__all__ = ["LiveProgressRepository"]
+__all__ = ["LiveProgresses"]
 
 
-class LiveProgressRepository(ABC):
+class LiveProgresses(ABC):
     """노트당 진행 상태 셋(워터마크·경계·lane)과 시도 로그입니다."""
 
     @abstractmethod
@@ -30,7 +30,7 @@ class LiveProgressRepository(ABC):
         """
 
     @abstractmethod
-    async def pending_note_ids(self) -> tuple[Tsid, ...]: ...
+    async def find_pending_notes(self) -> tuple[Tsid, ...]: ...
 
     @abstractmethod
     async def save_boundary(self, note_id: Tsid, boundary_sequence: int) -> LiveProgress: ...

@@ -60,7 +60,7 @@ async def test_discovery_예외_본문을_로그에_남기지_않는다(
 
 
 async def test_segment_contract_block을_lane과_같이_보고합니다() -> None:
-    repository = FakeLiveProgressRepository()
+    repository = FakeLiveProgresses()
     source = _ScriptedSource((_discovery(),), {NOTE: LiveContractError("private transcript")})
 
     report = await _service(source=source, repository=repository).tick()
@@ -72,7 +72,7 @@ async def test_segment_contract_block을_lane과_같이_보고합니다() -> Non
 
 async def test_apply_실패_본문은_로그에_남되_지표_유형으로는_승격하지_않습니다() -> None:
     """서버 문구에 전사 본문이 올 수 있어 관측은 목록에 있는 유형만 싣습니다."""
-    repository = FakeLiveProgressRepository()
+    repository = FakeLiveProgresses()
     runs = _ScriptedRuns(
         snapshots=[_snapshot()],
         applies=[ApplyResult(ApplyStatus.REJECTED_INVALID, "private transcript payload")],

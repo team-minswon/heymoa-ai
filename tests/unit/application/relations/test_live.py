@@ -18,7 +18,7 @@ from heymoa.application.services.relations.stage import RelationCycle, RelationS
 from heymoa.domain.value_objects.change import Operation
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.policies.loading import load_policies
-from tests.doubles.live_context import FakeLiveProgressRepository
+from tests.doubles.live_context import FakeLiveProgresses
 from tests.doubles.relations import FakeRelationLedger
 
 _POLICY = load_policies().relations
@@ -74,7 +74,7 @@ async def _cycle(
 ) -> RelationCycle | None:
     stage = RelationStage(
         FakeRelationLedger(),
-        FakeLiveProgressRepository(),
+        FakeLiveProgresses(),
         _NoJudge(),
         policy,
         index or _Index(),

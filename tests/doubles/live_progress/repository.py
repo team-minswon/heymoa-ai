@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from heymoa.application.dto.live.dispatch import Attempt, LiveNoteState, LiveProgress
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.indexing import LiveIndexProgress, UnindexedNote
-from heymoa.application.interfaces.live.progress import LiveProgressRepository
+from heymoa.application.interfaces.live.progress import LiveProgresses
 from heymoa.application.interfaces.relations import RelationArrivals, RelationLeases, UnjudgedNote
 from heymoa.domain.value_objects.live_dispatch import (
     AttemptStatus,
@@ -20,9 +20,7 @@ from heymoa.domain.value_objects.live_dispatch import (
 _LONG_AGO = datetime(2000, 1, 1, tzinfo=UTC)
 
 
-class FakeLiveProgressRepository(
-    LiveProgressRepository, LiveIndexProgress, RelationArrivals, RelationLeases
-):
+class FakeLiveProgresses(LiveProgresses, LiveIndexProgress, RelationArrivals, RelationLeases):
     def __init__(
         self,
         progress: dict[Tsid, LiveProgress] | None = None,
@@ -71,7 +69,7 @@ class FakeLiveProgressRepository(
             if note_id in self.progress
         }
 
-    async def pending_note_ids(self) -> tuple[Tsid, ...]:
+    async def find_pending_notes(self) -> tuple[Tsid, ...]:
         pending = (
             note_id
             for note_id, progress in self.progress.items()
