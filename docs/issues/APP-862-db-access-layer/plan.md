@@ -1,7 +1,7 @@
 # DB 접근 계층 재구성 — 구현 순서
 
 - 이슈: [APP-862](https://linear.app/minswon/issue/APP-862)
-- spec: docs `docs/app-862/db-access-layer:projects/_미분류/APP-862/spec.md` @ `c88a846`
+- spec: docs `docs/app-862/db-access-layer:projects/_미분류/APP-862/spec.md` @ `952f129`
 - 프로젝트 브랜치: 없음
 - APP 브랜치: `refactor/app-862/db-access-layer` ← `dev`
 - 병합: APP → `dev` 는 PR 을 열고 squash. 검사 넷 · 짝 검사 · 피어 리뷰를 통과한 뒤
@@ -22,7 +22,7 @@
 | 파일 | 지금 무엇인가 | 무엇으로 바뀌나 |
 |---|---|---|
 | `src/heymoa/application/interfaces/storage.py` | (신규) | `StorageError` · `StorageUnavailableError` · `StorageTimeoutError` · `StorageConflictError` |
-| `src/heymoa/application/policies/runtime.py` | `DatabasePolicy` (두 풀 몫 · `minimum_idle` · 예산 검사기) | `Purpose` · `Isolation` enum, `PurposeBudget`, 풀 셋 + 목적별 값 |
+| `src/heymoa/application/policies/runtime.py` · `infrastructure/config/settings.py` | `DatabasePolicy` 전체, `DB_POOL_TIMEOUT_SECONDS` · `DB_CHECKPOINT_*` 환경변수 | 9단계에서 삭제. DB 설정은 `DATABASE_URL`(+ 개발용 `DB_ECHO`)뿐 |
 | `src/heymoa/infrastructure/persistence/database/` | (신규 폴더) | `engine.py`(동기 엔진) · `transaction.py`(`@transactional` · `TxSettings` · `current_session` · 합류 전파 · 지연 연결 · 취소 · 번역) · `columns.py`(`Base` · `TsidColumn`) · `errors.py`(SQLSTATE → 우리 오류 표) · `locks.py`(용도별 advisory) · `metrics.py` · `compensation.py`(`let_go` 를 공통으로) |
 | `src/heymoa/infrastructure/persistence/engine.py` | async 엔진 · `Base` · `connect_options` · `database_now` | 9단계에서 삭제 (그 전엔 공존) |
 | `src/heymoa/infrastructure/persistence/checkpoints.py` | psycopg 풀 · 공식 저장기 · `setup()` | `checkpoints/saver.py` · `checkpoints/rows.py` 로 대체 후 삭제 |
@@ -35,14 +35,14 @@
 | `src/heymoa/application/services/live_dispatch/reports.py` | 예외 이름 문자열 `"OperationalError"` | `StorageError` 계열 이름 |
 | `src/heymoa/infrastructure/workers/deleted_note_sweep.py` | SQLAlchemy 예외 직접 import | `StorageUnavailableError` |
 | `src/heymoa/infrastructure/container/*.py` | `create_session_factory(engine)` 를 넘김 | 엔진을 한 번 만들어 경계에 등록, 리포지토리는 세션을 안 받음 |
-| `migrations/versions/0026_db_access_layer.py` | (신규) | `leases` 표 + checkpoint 표 채택(있으면 그대로). **이 이슈의 마이그레이션은 이것 하나**이고 단계마다 고쳐 쓴다 |
+| `migrations/versions/0026_db_access_layer.py` | (신규) | checkpoint 표 채택(있으면 그대로). **이 이슈의 마이그레이션은 이것 하나** |
 | `migrations/env.py` | checkpoint 표를 autogenerate 에서 뺌 | 레코드가 생겼으므로 목록 정리 |
 | `pyproject.toml` | `greenlet` · OTel psycopg/sqlalchemy 계측 · `rfc8785` | 앞 셋 삭제, `rfc8785` 는 벤치마크 묶음, `advanced-alchemy` · (시험용) `langgraph-checkpoint-conformance` 추가 |
 | `deploy/ecs/task-definition.json` | `OTEL_PYTHON_DISABLED_INSTRUMENTATIONS=psycopg,sqlalchemy` | 계측이 없으므로 그 줄 삭제 |
 | `src/heymoa/infrastructure/policies/heymoa.yml` | `database:` 두 풀 몫 | 풀 셋 + `purposes:` |
 
 **배치를 여기서 정한 것**
-- `Purpose` 는 정책이 읽어야 하므로 application(`policies/runtime.py`)에 둔다. 경계는 infrastructure 에서 가져다 쓴다
+- `Purpose` 는 설정이 아니라 관측 태그라 infrastructure(`database/transaction.py`)에 둔다. application 은 모른다
 - 우리 저장 오류는 port 가 약속하므로 application(`interfaces/storage.py`)에 둔다. SQLSTATE 번역 표는 infrastructure(`database/errors.py`)
 - 레코드는 지금 `search/rows/` 관례대로 영역마다 `rows`
 
@@ -56,8 +56,8 @@
 
 ### 2. 트랜잭션 경계와 동기 엔진 (기존 async 엔진과 공존)
 
-- 바꾸는 것: `database/` 전체, `interfaces/storage.py`, `DatabasePolicy` 에 목적별 값 추가(옛 칸은 9단계까지 둠), 경계 시험
-- 시험: 읽기 전용 위반 막힘 · 격리 수준 · 쿼리 상한 · `lock_timeout` · 직렬화 실패 재시도 · **취소 뒤 DB 에 남은 쿼리 0 · 풀 대여 0 · 몫 반환 시점** · 중첩 경계 합류 · 첫 쿼리 전 연결을 안 쥠 · SQLSTATE 계열마다 번역 · 목적 태그가 `pg_stat_activity` 에 보임
+- 바꾸는 것: `database/` 전체, `interfaces/storage.py`, `observability/database.py`, 경계 시험. 정책 · 설정은 건드리지 않는다
+- 시험: 읽기 전용 위반 막힘 · 격리 수준 · 직렬화 실패 재시도 · **취소 뒤 DB 에 남은 쿼리 0 · 풀 대여 0** · 중첩 경계 합류 · 첫 쿼리 전 연결을 안 쥠 · SQLSTATE 계열마다 번역 · 목적 태그
 - 검증: `uv run pytest tests/unit/infrastructure/persistence/database tests/integration/persistence/database -n 0` (통합은 직렬)
 - 되돌리기: 이 커밋만 revert — 아직 아무도 경계를 안 쓴다
 
@@ -74,15 +74,15 @@
 - 검증: `uv run alembic check` 와 영향 통합 시험
 - 되돌리기: revert
 
-### 5. 실행 저장소 하나와 임대 표
+### 5. 실행 저장소 하나와 임대 헬퍼
 
-- 바꾸는 것: `runs/` 폴더, `leases` 표(0026), 실행 임대를 `PgLeases` 로, 보상은 `database/compensation.py`
+- 바꾸는 것: `runs/` 폴더, 임대는 칸 그대로 두고 조건부 UPDATE 헬퍼 하나로(새 표 없음)
 - 검증: `uv run pytest tests/integration/test_meeting_analysis_runs.py tests/integration/test_project_analysis_runs.py tests/unit/application -n 0` 와 임대 경쟁 시험
-- 되돌리기: revert. 옛 임대 칸은 남아 있다
+- 되돌리기: revert. 데이터 위치가 그대로라 되돌림 위험이 없다
 
 ### 6. 실시간 영속 계층
 
-- 바꾸는 것: `live/` 를 port 별로 쪼갬, 관계 임대를 `PgLeases` 로, 관계 원장의 advisory lock 삭제(기본 키 충돌로)
+- 바꾸는 것: `live/` 를 port 별로 쪼갬, 관계 임대를 5단계 헬퍼로, 관계 원장의 advisory lock 삭제(기본 키 충돌로)
 - 검증: `uv run pytest tests/integration/test_live_context_persistence.py tests/integration/test_live_context_dispatch.py tests/integration/test_live_pull_waiting.py tests/integration/test_relation_ledger.py tests/integration/test_relation_flow_ledger.py -n 0`
 - 되돌리기: revert
 
@@ -100,7 +100,7 @@
 
 ### 9. 옛 길 걷기
 
-- 바꾸는 것: async 엔진 · `engine.py` · `create_session_factory` · `database_pool.py` 삭제, `DatabasePolicy` 옛 칸 삭제, `heymoa.yml`, 의존성(`greenlet` · OTel 두 계측 · `rfc8785` 이동), 작업 정의 줄, 스크립트 · 벤치마크 · 시험 대역을 동기 엔진으로
+- 바꾸는 것: async 엔진 · `engine.py` · `create_session_factory` · `database_pool.py` 삭제, `DatabasePolicy` 전체와 DB 환경변수 삭제, `heymoa.yml`, 의존성(`greenlet` · OTel 두 계측 · `rfc8785` 이동), 작업 정의 줄, 스크립트 · 벤치마크 · 시험 대역을 동기 엔진으로
 - 검증: `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter` 와 grep(`async_sessionmaker` · `AsyncConnectionPool` · `session_factory` 0건)
 - 되돌리기: revert
 
@@ -115,6 +115,6 @@
 
 ## 안 하는 것
 
-- 옛 임대 칸 · 되돌린 옛 앱 호환 칸 삭제 — 다음 배포에서 별도 이슈로
+- 되돌린 옛 앱 호환 칸 삭제 — 다음 배포에서 별도 이슈로
 - 채팅 턴 Valkey 잠금 제거 · 관계 임대를 cycle 에 합치기 · 바깥 API 오류 데코레이터 · durability 변경 · checkpoint 보존 기간 — spec 의 범위 밖
 - writing-code 의 데코레이터 이름 관례 — 하네스 PR
