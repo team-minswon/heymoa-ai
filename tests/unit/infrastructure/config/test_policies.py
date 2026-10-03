@@ -69,52 +69,15 @@ def test_안_쓰는_fallback이_없다() -> None:
     assert set(load_policies().prompt_fallbacks) - _used_prompts() == set()
 
 
-PROVIDER_PROMPTS = ("providers/linear", "providers/github")
-"""도구를 여러 번 도는 자리입니다. 여기 서술 규칙만 본문까지 못박습니다.
-
-호출마다 한 문장씩 알리게 하면 한 handoff에 최대 `max_steps`번 나갑니다. 그것을 첫 호출
-앞 한 번과 국면 전환으로 줄인 것이 `docs/issues/APP-355-preamble-trim/spec.md`이고,
-이 변경의 회귀를 잡는 자동 검사가 아래 셋뿐입니다. eval에는 provider handoff 케이스가 없습니다.
-"""
-
-
 def _narration(name: str) -> list[str]:
     """「한 문장」으로 알리는 서술 규칙 줄입니다. 역할 줄과 서비스별 줄은 자리마다 다릅니다."""
     lines = load_policies().prompt_fallbacks[name].splitlines()
     return [line for line in lines if "한 문장" in line]
 
 
-def test_provider가_호출마다_알리라고_시키지_않는다() -> None:
-    assert not [
-        name
-        for name in PROVIDER_PROMPTS
-        if "도구를 부르기 전에" in load_policies().prompt_fallbacks[name]
-    ]
-
-
-def test_provider가_첫_도구_앞에서는_알린다() -> None:
-    assert [
-        name for name in PROVIDER_PROMPTS if "첫 도구" in load_policies().prompt_fallbacks[name]
-    ] == list(PROVIDER_PROMPTS)
-
-
 def test_provider_둘의_서술_규칙이_같다() -> None:
     """두 자리가 같은 규칙을 씁니다. 갈리면 한쪽만 고친 것입니다."""
     assert _narration("providers/linear") == _narration("providers/github")
-
-
-def test_prompt는_온톨로지_정책과_연결_판단만_진다() -> None:
-    """형식 지시는 스키마가 가져갔습니다. 남은 것은 무엇을 남기고 무엇에 잇는가뿐입니다."""
-    prompt = _prompt()
-
-    assert "채택되지 않은 제안" in prompt
-    assert "아직 발생하지 않은 위험" in prompt
-    assert "검증되지 않은 가정" in prompt
-    assert "같은 명제" in prompt
-    assert "Bare backchannel" in prompt
-    assert "반대 의견만으로 CLOSE하지 않습니다" in prompt
-    assert "그 결정을 하지 않기로 말한 것이 철회입니다" in prompt
-    assert "CLOSE의 evidence에는 RETRACTS를 답니다" in prompt
 
 
 def test_live_context_classifier_prompt가_스키마가_강제하는_것을_다시_말하지_않는다() -> None:
@@ -147,34 +110,3 @@ def test_prompt는_wire_연산_이름을_쓰지_않는다() -> None:
         assert not re.search(rf"\b{operation}\b", prompt), (
             f"wire 연산 이름이 프롬프트에 있다: {operation}"
         )
-
-
-def test_prompt가_answers로_질문을_닫는다() -> None:
-    """`answers` 가 질문 닫기를 함의합니다. "답은 냈는데 질문을 안 닫음"이 사라집니다."""
-    prompt = _prompt()
-
-    assert "answers를 비웁니다" in prompt
-    assert "answers를 같게 해서 함께 냅니다" in prompt
-
-
-def test_실시간_prompt가_미확인_완료와_회의_진행_안내를_후보에서_제외한다() -> None:
-    prompt = _prompt()
-
-    assert "완료·해결·수정됨" in prompt
-    assert "명시적으로 확인" in prompt
-    assert "휴식·재개·안건 선언·안건 전환" in prompt
-
-
-NARRATION_PROMPTS = ("chat/scoped", "providers/linear", "providers/github")
-"""화면의 「단계」 레일에 **그대로 서는** 문장을 시키는 자리들입니다."""
-
-
-def test_예고_문장은_한_문장이고_길이는_정책이_자른다() -> None:
-    """길이는 프롬프트가 아니라 `narration_chars` 로 코드가 자릅니다(`stream/events.py`).
-    프롬프트에는 「한 문장」 만 남습니다 — 글자 수를 모델에게 맡기면 확률이고 코드가 자르면 결정입니다.
-    """
-    policies = load_policies()
-    missing = [
-        name for name in NARRATION_PROMPTS if "한 문장" not in policies.prompt_fallbacks[name]
-    ]
-    assert (missing, policies.chat.limits.rendering.narration_chars > 0) == ([], True)

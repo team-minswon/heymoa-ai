@@ -197,31 +197,17 @@ async def test_한_메시지의_호출_넷에_답이_넷_남는다() -> None:
     assert [answer.tool_call_id for answer in _answers(messages)] == ["c0", "c1", "c2", "c3"]
 
 
-async def test_하나가_실패해도_나머지_도구가_돈다() -> None:
-    """실패한 하나가 나머지를 끊으면 병렬로 묶은 이득이 통째로 사라집니다."""
-    runs: list[str] = []
-
-    await _once([("down", "n1"), ("read", "n2")], runs)
-
-    assert "n2" in runs
-
-
-async def test_하나가_실패해도_모든_호출에_답이_남는다() -> None:
+async def test_하나가_실패해도_나머지가_돌고_모든_호출에_답하며_실패한_답은_실패로_표시된다() -> (
+    None
+):
+    """실패한 하나가 나머지를 끊으면 병렬로 묶은 이득이 사라집니다. 실패를 성공으로 표시하면
+    모델이 없는 근거를 읽은 것으로 답합니다."""
     runs: list[str] = []
 
     messages = await _once([("down", "n1"), ("read", "n2")], runs)
+    status = {answer.tool_call_id: answer.status for answer in _answers(messages)}
 
-    assert len(_answers(messages)) == 2
-
-
-async def test_실패한_호출의_답은_실패로_표시된다() -> None:
-    """성공으로 표시하면 모델이 없는 근거를 읽은 것으로 답합니다."""
-    runs: list[str] = []
-
-    messages = await _once([("down", "n1"), ("read", "n2")], runs)
-    broken = next(answer for answer in _answers(messages) if answer.tool_call_id == "c0")
-
-    assert broken.status == "error"
+    assert ("n2" in runs, status["c0"], len(status)) == (True, "error", 2)
 
 
 async def test_실패한_호출은_다음_왕복에_다시_돈다() -> None:
@@ -233,31 +219,18 @@ async def test_실패한_호출은_다음_왕복에_다시_돈다() -> None:
     assert runs == ["n1", "n1"]
 
 
-async def test_예외를_올린_호출이_나머지_결과를_안_지운다() -> None:
+async def test_예외를_올린_호출은_그_호출에만_실패로_답하고_옆의_본문은_그대로다() -> None:
     """서버가 노트 하나에만 5xx를 내면 같이 읽은 셋의 본문까지 사라졌습니다."""
     runs: list[str] = []
 
     messages = await _once([("gone", "n1"), ("read", "n2")], runs)
+    answers = {answer.tool_call_id: answer for answer in _answers(messages)}
 
-    assert len(_answers(messages)) == 2
-
-
-async def test_예외를_올린_옆의_성공한_답은_본문이_그대로다() -> None:
-    runs: list[str] = []
-
-    messages = await _once([("gone", "n1"), ("read", "n2")], runs)
-    kept = next(answer for answer in _answers(messages) if answer.tool_call_id == "c1")
-
-    assert kept.content == fence("read", "n2 본문")
-
-
-async def test_예외를_올린_호출은_그_호출에만_실패로_답한다() -> None:
-    runs: list[str] = []
-
-    messages = await _once([("gone", "n1"), ("read", "n2")], runs)
-    broken = next(answer for answer in _answers(messages) if answer.tool_call_id == "c0")
-
-    assert (broken.status, broken.content) == ("error", notice(UNAVAILABLE))
+    assert (
+        len(answers),
+        answers["c1"].content,
+        (answers["c0"].status, answers["c0"].content),
+    ) == (2, fence("read", "n2 본문"), ("error", notice(UNAVAILABLE)))
 
 
 async def test_우리_버그는_문구로_안_덮고_그대로_올린다() -> None:

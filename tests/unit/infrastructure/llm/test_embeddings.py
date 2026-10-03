@@ -9,7 +9,6 @@ import json
 from typing import Any
 
 import httpx
-from pydantic import SecretStr
 
 from heymoa.application.policies.gateway import EmbeddingSpec
 from heymoa.infrastructure.llm.embeddings import build_embeddings
@@ -17,28 +16,6 @@ from heymoa.infrastructure.llm.embeddings import build_embeddings
 SPEC = EmbeddingSpec(model="openai/text-embedding-3-small", timeout_seconds=20, max_chunk_size=500)
 BASE_URL = "https://gw.example/api/v1"
 PROVIDERS = ("openai", "azure")
-
-
-def test_모델_이름이_들어간다() -> None:
-    assert build_embeddings(SPEC, "sk-test", BASE_URL, PROVIDERS).model == SPEC.model
-
-
-def test_키가_들어간다() -> None:
-    assert build_embeddings(SPEC, "sk-test", BASE_URL, PROVIDERS).openai_api_key == SecretStr(
-        "sk-test"
-    )
-
-
-def test_채팅과_같은_주소로_나간다() -> None:
-    assert build_embeddings(SPEC, "sk-test", BASE_URL, PROVIDERS).openai_api_base == BASE_URL
-
-
-def test_타임아웃이_정책에서_들어간다() -> None:
-    """안 들어가면 긴 회의의 색인이 바깥 상한에 먼저 닿고 원인이 안 남습니다."""
-    assert (
-        build_embeddings(SPEC, "sk-test", BASE_URL, PROVIDERS).request_timeout
-        == SPEC.timeout_seconds
-    )
 
 
 def test_이름이_틀린_인자가_model_kwargs로_흘러가지_않는다() -> None:

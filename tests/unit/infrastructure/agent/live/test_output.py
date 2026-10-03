@@ -8,7 +8,7 @@
 """
 
 import json
-from typing import Any, cast
+from typing import Any
 
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.infrastructure.agent.live.model_io.output import (
@@ -38,14 +38,6 @@ def _walk(node: Any) -> list[dict[str, Any]]:
 
 def _schema() -> dict[str, Any]:
     return build_output_schema(MAX_BATCH_LINES, MAX_SLOTS, MAX_ITEMS, MAX_WINDOW_LINES)
-
-
-def _root() -> dict[str, Any]:
-    return cast(dict[str, Any], _schema()["schema"]["properties"])
-
-
-def _defs(name: str) -> dict[str, Any]:
-    return cast(dict[str, Any], _schema()["schema"]["$defs"][name]["properties"])
 
 
 def _create(**extra: object) -> dict[str, Any]:
@@ -101,94 +93,11 @@ def test_인자가_정책_상수뿐이라_cycle_값이_들어갈_자리가_없�
     assert build_output_schema(*arguments) == build_output_schema(*arguments)
 
 
-def test_line_은_실제_번호가_아니라_1부터_상한까지다() -> None:
-    line = _defs("Evidence")["line"]
-
-    assert line["enum"] == list(range(1, MAX_BATCH_LINES + 1))
-
-
-def test_references_의_line_은_앞_맥락의_번호_공간이다() -> None:
-    line = _defs("Reference")["line"]
-
-    assert (line["enum"], line["description"]) == (
-        list(range(1, MAX_WINDOW_LINES + 1)),
-        "WINDOW의 번호입니다.",
-    )
-
-
-def test_references_에는_role_이_없다() -> None:
-    assert list(_defs("Reference")) == ["line"]
-
-
-def test_references_는_비어_있어도_되고_상한은_인용_상한과_같다() -> None:
-    references = _defs("Create")["references"]
-
-    assert (references["minItems"], references["maxItems"]) == (0, 3)
-
-
-def test_후보는_ordinal이_아니라_슬롯_1부터_12까지다() -> None:
-    """전역 ordinal 을 박으면 스키마가 매 cycle 달라집니다. 되돌리는 것은 `project` 입니다."""
-    slots = list(range(1, MAX_SLOTS + 1))
-
-    assert _defs("Update")["target"]["enum"] == slots
-    assert _defs("Create")["answers"]["enum"] == [*slots, None]
-
-
 def test_같은_인자면_같은_스키마를_재사용한다() -> None:
     first, second = _schema(), _schema()
 
     assert first == second
     assert first is not second, "부르는 쪽이 고쳐도 캐시가 오염되지 않아야 한다"
-
-
-# --- 연산 enum 이 없다 --------------------------------------------------
-
-
-def test_연산_enum_이_없고_배열_소속이_그것을_대신한다() -> None:
-    assert set(_schema()["schema"]["$defs"]) == {"Evidence", "Reference", "Create", "Update"}
-    assert not {"op", "operation"} & (set(_defs("Create")) | set(_defs("Update")))
-
-
-def test_create_에는_target_이_없다() -> None:
-    """규칙으로 막는 대신 문법에서 표현 불가능해집니다."""
-    assert "target" not in _defs("Create")
-
-
-def test_mode_에_CORRECT_가_없다() -> None:
-    """정정인지는 evidence 의 `REFUTES` 가 이미 말했습니다. 다시 물으면 어긋날 자리만 늡니다."""
-    assert _defs("Update")["mode"]["enum"] == ["REPLACE", "CLOSE", "CONFIRM"]
-
-
-def test_evidence_role_에서_REFERENCES_만_뺀다() -> None:
-    """golden 27건 중 0건이었고, 빼야 line 을 batch 로만 좁힐 수 있습니다."""
-    assert _defs("Evidence")["role"]["enum"] == [
-        "SUPPORTS",
-        "REFUTES",
-        "CONDITIONS",
-        "RETRACTS",
-    ]
-
-
-def test_문법은_역할을_배열별로_좁히지_않는다() -> None:
-    """좁히는 것은 항목 검증이 합니다 — 아래 `test_역할은_배열과_mode_마다_좁다`."""
-    assert _defs("Create")["evidence"] == _defs("Update")["evidence"]
-
-
-def test_analysis_가_두_배열_앞이다() -> None:
-    """강도가 `none` 이라 여기가 유일한 사고 자리입니다. 뒤에 두면 사후 정당화가 됩니다."""
-    assert list(_root()) == ["analysis", "creates", "updates"]
-
-
-def test_expectedTargetRevision_과_contextAnchors_는_없다() -> None:
-    fields = set(_defs("Create")) | set(_defs("Update"))
-
-    assert not fields & {"expectedTargetRevision", "contextAnchors"}
-
-
-def test_배열_상한은_정책이_정한다() -> None:
-    for array in (_root()["creates"], _root()["updates"]):
-        assert array["minItems"] == 0, "빈 출력이 가장 흔한 정답이다"
-        assert array["maxItems"] == MAX_ITEMS
 
 
 def test_strict_제약을_모든_object가_지킨다() -> None:

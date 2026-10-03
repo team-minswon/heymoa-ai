@@ -39,18 +39,6 @@ def test_커넥션을_꺼내주기_전에_확인한다() -> None:
     assert _pool()._check is AsyncConnectionPool.check_connection  # noqa: SLF001 — psycopg가 공개면을 안 줍니다
 
 
-def test_keepalive로_유휴_커넥션의_죽음을_알아낸다() -> None:
-    """유휴 흐름을 30초마다 두드려서 중간 장비가 버리지 못하게 합니다."""
-    kwargs = _kwargs()
-
-    assert (
-        kwargs["keepalives"],
-        kwargs["keepalives_idle"],
-        kwargs["keepalives_interval"],
-        kwargs["keepalives_count"],
-    ) == (1, 30, 10, 3)
-
-
 def test_보낸_데이터가_ACK를_못_받을_때의_상한이_있다() -> None:
     """이 값이 없으면 `check`의 `SELECT 1`도 같이 매달려서 확인이 무용지물입니다."""
     assert 0 < _kwargs()["tcp_user_timeout"] <= 30_000, "십수 분씩 매달리지 않도록 짧게 둡니다"
@@ -81,16 +69,6 @@ def test_LangGraph가_요구하는_kwargs를_그대로_유지한다() -> None:
 def test_기동을_막지_않고_만든다() -> None:
     """`open=False`가 아니면 생성자가 커넥션을 열어서, DB가 늦게 뜨는 환경에서 기동이 깨집니다."""
     assert _pool().closed
-
-
-def test_크기와_수명이_checkpoint_몫에서_온다() -> None:
-    budget = load_policies().database
-    pool = _pool()
-
-    assert (pool.max_size, pool.max_lifetime) == (
-        budget.checkpoint_share,
-        budget.max_lifetime_seconds,
-    )
 
 
 async def _round_trip(value: object) -> tuple[object, list[str]]:

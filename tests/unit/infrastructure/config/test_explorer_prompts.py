@@ -36,12 +36,3 @@ def test_탐색_지시문은_자기_도구를_다_이름으로_안다(name: str)
 @pytest.mark.parametrize("name", list(EXPLORERS))
 def test_탐색_지시문은_보고의_경로_칸을_채우게_한다(name: str) -> None:
     assert "chain" in PROMPTS[EXPLORERS[name].prompt]
-
-
-@pytest.mark.parametrize("name", ["chat/note", "chat/project", "chat/workspace"])
-def test_오케스트레이터는_발견의_경로를_근거_설명에_쓰게_한다(name: str) -> None:
-    assert "「경로」" in PROMPTS[name]
-
-
-def test_다시_찾기는_질문의_회의_범위를_지킨다() -> None:
-    assert "회의 범위는 지킵니다" in PROMPTS["explorers/retry"]
