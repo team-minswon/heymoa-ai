@@ -13,15 +13,15 @@ from heymoa.application.interfaces.meeting_analysis import ProjectRelationTarget
 from heymoa.application.interfaces.proposal_index import ProposalIndexReader
 from heymoa.application.interfaces.transcript_search import TranscriptIndexWriter
 from heymoa.application.services.knowledge_graph import GraphRetriever
-from heymoa.application.services.meeting_analysis_queue import QueuedMeetingAnalysis
-from heymoa.application.services.meeting_execution import MeetingExecution
-from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGeneration
-from heymoa.application.services.meeting_readiness import MeetingReadinessCheck
-from heymoa.application.services.project_analysis_queue import QueuedProjectAnalysis
-from heymoa.application.services.project_candidates import ProjectCandidates
-from heymoa.application.services.project_execution import ProjectExecution
-from heymoa.application.services.project_generation import ProjectGeneration
-from heymoa.application.services.project_index_sync import ProjectIndexSync
+from heymoa.application.services.meeting_analysis_queue import MeetingAnalysisQueueService
+from heymoa.application.services.meeting_execution import MeetingExecutionService
+from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGenerationService
+from heymoa.application.services.meeting_readiness import MeetingReadinessService
+from heymoa.application.services.project_analysis_queue import ProjectAnalysisQueueService
+from heymoa.application.services.project_candidates import ProjectCandidateService
+from heymoa.application.services.project_execution import ProjectExecutionService
+from heymoa.application.services.project_generation import ProjectGenerationService
+from heymoa.application.services.project_index_sync import ProjectIndexSyncService
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure import observability
@@ -92,14 +92,14 @@ __all__ = [
 def meeting_queue_consumer(
     settings: Settings,
     server: httpx.AsyncClient,
-    execution: MeetingExecution,
+    execution: MeetingExecutionService,
     parse: Callable[[Mapping[str, Any]], MeetingAnalysisRequest],
     intake: IntakeGate,
 ) -> AnalysisQueueConsumer:
     return AnalysisQueueConsumer(
         build_async_sqs_client,
         settings.runtime.analysis_queue_name,
-        QueuedMeetingAnalysis(HttpMeetingAnalysisRequests(server, parse), execution),
+        MeetingAnalysisQueueService(HttpMeetingAnalysisRequests(server, parse), execution),
         workers=settings.runtime.analysis_workers,
         event_type="MEETING_ANALYSIS_REQUESTED",
         label="회의 분석",
@@ -111,14 +111,14 @@ def meeting_queue_consumer(
 def project_queue_consumer(
     settings: Settings,
     server: httpx.AsyncClient,
-    execution: ProjectExecution,
+    execution: ProjectExecutionService,
     parse: Callable[[Mapping[str, Any]], ProjectAnalysisRequest],
     intake: IntakeGate,
 ) -> AnalysisQueueConsumer:
     return AnalysisQueueConsumer(
         build_async_sqs_client,
         settings.runtime.project_queue_name,
-        QueuedProjectAnalysis(HttpProjectAnalysisRequests(server, parse), execution),
+        ProjectAnalysisQueueService(HttpProjectAnalysisRequests(server, parse), execution),
         workers=settings.runtime.analysis_workers,
         event_type="PROJECT_ANALYSIS_REQUESTED",
         label="프로젝트 분석",
@@ -138,7 +138,7 @@ def build_meeting_analysis(
     index: TranscriptIndexWriter,
     projects: ProjectRelationTargets,
     proposals: ProposalIndexReader,
-) -> MeetingExecution:
+) -> MeetingExecutionService:
     """`proposals` 는 실시간 lane 의 명제 색인입니다. 관계 다듬기가 혼자인 명제의 후보를 세우는 데 씁니다."""
     # 모델 호출과 안건 요약 그래프는 회의 그래프 trace 아래로 이어지므로 회의 그래프만 콜백을 받습니다.
     observer = MeetingAnalysisObserver()
@@ -155,11 +155,11 @@ def build_meeting_analysis(
         runtime.meeting_summary_relations_enabled,
         observer.report_agenda_summary,
     )
-    return MeetingExecution(
+    return MeetingExecutionService(
         registry.get(MeetingAnalysisRunDao),
         LangGraphMeetingGeneration(
-            MeetingGeneration.from_policy(
-                MeetingReadinessCheck(
+            MeetingGenerationService.from_policy(
+                MeetingReadinessService(
                     registry.get(MeetingProgressDao),
                     policies.meeting_analysis.readiness_wait,
                 ),
@@ -216,12 +216,12 @@ def build_project_candidates(
     policies: Policies,
     registry: Registry,
     server: httpx.AsyncClient,
-) -> ProjectCandidates:
+) -> ProjectCandidateService:
     token = settings.server.internal_token.get_secret_value()
     policy = policies.meeting_analysis.project_candidates
     index = build_knowledge_index(policies, registry)
-    return ProjectCandidates(
-        ProjectIndexSync(
+    return ProjectCandidateService(
+        ProjectIndexSyncService(
             MeasuredProjectKnowledge(
                 HttpProjectKnowledge(server, token, policies.server_reads), KnowledgeReadObserver()
             ),
@@ -246,10 +246,10 @@ def build_project_analysis(
     models: ModelRegistry,
     prompts: PromptSource,
     tracing: observability.Callbacks,
-) -> ProjectExecution:
-    return ProjectExecution(
+) -> ProjectExecutionService:
+    return ProjectExecutionService(
         registry.get(ProjectAnalysisRunDao),
-        ProjectGeneration(
+        ProjectGenerationService(
             LangChainProjectGenerator(policies.project_analysis, models, prompts, tracing)
         ),
         HttpProjectResultNotifier(server),

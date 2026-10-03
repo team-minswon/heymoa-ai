@@ -27,7 +27,7 @@ from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.run_claims import let_go
 from heymoa.application.services.task_groups import unwrap_error
 
-__all__ = ["MeetingExecution"]
+__all__ = ["MeetingExecutionService"]
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +35,7 @@ SHUTDOWN_CLEANUP_SECONDS = 3.0
 """종료 중 정리에 쓰는 시간 상한입니다. ECS stopTimeout(120초) 안에서 다른 종료 작업을 밀지 않습니다."""
 
 
-class MeetingExecution:
+class MeetingExecutionService:
     def __init__(
         self,
         runs: MeetingAnalysisRunRepository,

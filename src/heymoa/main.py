@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from heymoa.application.services.turn_runs import TurnRuns
+from heymoa.application.services.turn_runs import TurnRunService
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.container import Settings, container
 from heymoa.presentation.app import create_app
@@ -38,7 +38,7 @@ def build(settings: Settings | None = None) -> FastAPI:
                 chat=assembled.chat,
                 # 변환기는 하나입니다. 스트림 엔트리의 `data` 가 web 이 받는 wire 스키마와
                 # 같아야 하고, application 은 presentation 을 import 할 수 없어서 여기서 잇습니다.
-                turns=TurnRuns(
+                turns=TurnRunService(
                     assembled.turn_stream,
                     entry_of,
                     turn_timeout_seconds=assembled.turn_timeout_seconds,

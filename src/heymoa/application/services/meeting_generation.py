@@ -43,7 +43,13 @@ from heymoa.application.services.meeting_references import (
 )
 from heymoa.application.services.meeting_relations_generation import screen_relations_drafts
 
-__all__ = ["AgendaRoute", "MeetingGeneration", "Outcome", "close_summary", "require_relations"]
+__all__ = [
+    "AgendaRoute",
+    "MeetingGenerationService",
+    "Outcome",
+    "close_summary",
+    "require_relations",
+]
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +69,7 @@ class AgendaRoute:
     """단계별 대체 사유를 관측에 넘깁니다. 대체 결과도 영역으로는 성공이라 여기서만 보입니다."""
 
 
-class MeetingGeneration:
+class MeetingGenerationService:
     """회의 뒤 분석의 영역 하나씩을 한 판 기한 안에서 만들고 실패를 사유 코드로 옮깁니다.
 
     영역을 어떤 순서로, 무엇과 함께 돌릴지는 이것을 부르는 흐름(`MeetingRegionGeneration` 구현)이 정합니다.
@@ -106,7 +112,7 @@ class MeetingGeneration:
         agendas: AgendaRoute,
         report_evaluation: Callable[[Tsid, EvaluationReport], None] = lambda _run, _report: None,
         report_refinement: Callable[[Tsid, RefinedRelations], None] = lambda _run, _refined: None,
-    ) -> "MeetingGeneration":
+    ) -> "MeetingGenerationService":
         """회의 분석 정책으로 영역 생성을 세웁니다. 제품 조립과 벤치마크가 같은 정책 값을 같은 자리에 꽂습니다."""
         evaluation = policy.evaluation
         return cls(

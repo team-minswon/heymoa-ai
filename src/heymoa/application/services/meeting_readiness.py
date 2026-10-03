@@ -15,12 +15,12 @@ from heymoa.domain.value_objects.live_dispatch import (
     LaneStatus,
 )
 
-__all__ = ["MeetingReadinessCheck", "assess_readiness"]
+__all__ = ["MeetingReadinessService", "assess_readiness"]
 
 logger = logging.getLogger(__name__)
 
 
-class MeetingReadinessCheck:
+class MeetingReadinessService:
     def __init__(
         self,
         progress: MeetingProgressReader,

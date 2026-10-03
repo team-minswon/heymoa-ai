@@ -26,7 +26,7 @@ __all__ = [
     "DELTA_INTERVAL_SECONDS",
     "TERMINAL_RETRY_SECONDS",
     "TURN_TIMED_OUT",
-    "TurnRuns",
+    "TurnRunService",
     "Wire",
 ]
 
@@ -55,7 +55,7 @@ type Wire = Callable[[TurnEvent], tuple[str, str]]
 함수로 받습니다 — 여기서 import 하면 의존이 바깥으로 향합니다."""
 
 
-class TurnRuns:
+class TurnRunService:
     """`capacity` 는 이 태스크가 동시에 돌리는 턴의 상한입니다. `None` 이면 상한이 없습니다.
 
     **넘치는 턴은 `202` 전에 거절합니다.** 받아 놓고 CPU 가 밀려 모든 턴의 첫 글자가 늦어지는

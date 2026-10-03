@@ -9,7 +9,7 @@ import pytest
 from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequest
 from heymoa.application.dto.project_analysis.run import ProjectRunConflictError
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.services.project_analysis_queue import QueuedProjectAnalysis
+from heymoa.application.services.project_analysis_queue import ProjectAnalysisQueueService
 
 REQUEST_ID = "0000000000001"
 PAYLOAD = {
@@ -51,7 +51,7 @@ class Request:
 def _handler(request: Any = None, outcome: bool | Exception = True) -> Any:
     requests = Requests(Request() if request is None else request)
     execution = Execution(outcome)
-    return QueuedProjectAnalysis(requests, execution), requests, execution  # type: ignore[arg-type]
+    return ProjectAnalysisQueueService(requests, execution), requests, execution  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize("outcome", [True, False])
@@ -69,7 +69,7 @@ async def test_본문을_되물어_요청_시각과_함께_실행에_넘깁니�
 async def test_server_에_없거나_밀린_요청은_INFO_로_남기고_지웁니다(caplog: Any) -> None:
     requests = Requests(None)
     execution = Execution()
-    handler = QueuedProjectAnalysis(requests, execution)  # type: ignore[arg-type]
+    handler = ProjectAnalysisQueueService(requests, execution)  # type: ignore[arg-type]
 
     with caplog.at_level(logging.INFO):
         assert await handler(PAYLOAD) is True

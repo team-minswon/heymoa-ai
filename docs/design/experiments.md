@@ -32,7 +32,7 @@
 | `meeting_relation` · `meeting_evaluation` · `meeting_summary` | 명제·발화를 굳힌 회의 JSON 하나(`benchmarks/meeting/cases.py`) | 제품 회의 그래프(`LangGraphMeetingGeneration`)가 요청 영역(관계 / 평가 / 관계+요약)을 운영처럼 함께 돌려 영역 순서로 | 준비 확인은 늘 준비됨이고 프로젝트 대비 도착 항목이 비어 그 호출을 건너뜁니다. 회의 → 프로젝트 관계는 따로 재는 자리입니다. 요약을 안건 경로로 만들려면 설정 `meeting.agenda_summary` 를 켭니다(제품 스위치와 같은 조립). 기록 `agenda` 에 단계별 대체 사유가 실립니다 — 대체도 영역으로는 성공이라 채점 전에 이것부터 셉니다 |
 | `summary_loss` | 전사 세션 하나 | 실시간 분류의 누적 명제를 `MeetingInput`으로 옮긴 뒤 제품 관계+요약 경로 | 병합 전 `analysis` 결과를 기준선으로 가리키는 비교만 받습니다. 누적 원장은 `live`와 같은 근사입니다 |
 | `project_relation` | 회의 명제·프로젝트 스냅숏·명제별 후보를 고정한 JSON 하나(`benchmarks/project/cases.py`) | 제품 회의 생성기의 프로젝트 대비 호출과 `screen_project_relations` | 후보 수집(색인·그래프)은 재지 않습니다. 회의 입력 규칙은 회의 자리와 같은 로더를 씁니다 |
-| `project_summary` | 프로젝트 분석 요청 JSON 하나 | 제품 `ProjectGeneration` | 모델을 안 부르고 끝나는 실패(불완전한 스냅숏 등)도 운영과 같은 실패 코드로 기록합니다 |
+| `project_summary` | 프로젝트 분석 요청 JSON 하나 | 제품 `ProjectGenerationService` | 모델을 안 부르고 끝나는 실패(불완전한 스냅숏 등)도 운영과 같은 실패 코드로 기록합니다 |
 
 검색만 따로 재는 자리는 없습니다. 검색 품질은 채팅의 실물 색인 모드로 잽니다.
 

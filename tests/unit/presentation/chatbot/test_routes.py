@@ -11,7 +11,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from heymoa.application.dto.turn_events import TextDelta, TurnFinished
-from heymoa.application.services.turn_runs import TurnRuns
+from heymoa.application.services.turn_runs import TurnRunService
 from heymoa.domain.exceptions import ApprovalNotFoundError
 from heymoa.domain.value_objects.approval import ApprovalDecision, ApprovalResolution
 from heymoa.presentation.schemas.events import entry_of
@@ -79,18 +79,18 @@ def stream() -> Stream:
 
 
 @pytest.fixture
-def turns(stream: Stream) -> TurnRuns:
-    return TurnRuns(stream, entry_of, turn_timeout_seconds=60.0)
+def turns(stream: Stream) -> TurnRunService:
+    return TurnRunService(stream, entry_of, turn_timeout_seconds=60.0)
 
 
-async def test_메시지_응답이_202이고_본문이_없다(chat: _Chat, turns: TurnRuns) -> None:
+async def test_메시지_응답이_202이고_본문이_없다(chat: _Chat, turns: TurnRunService) -> None:
     response = await _post(app_with(chat=chat, turns=turns), MESSAGES, _message())
 
     assert (response.status_code, response.content) == (202, b"")
 
 
 async def test_202_뒤에_프레임이_그_턴의_스트림에_쓰인다(
-    chat: _Chat, turns: TurnRuns, stream: Stream
+    chat: _Chat, turns: TurnRunService, stream: Stream
 ) -> None:
     """응답이 먼저이고 프레임은 뒤입니다. 응답 시점에는 스트림이 비어 있어도 됩니다."""
     await _post(app_with(chat=chat, turns=turns), MESSAGES, _message())
@@ -99,26 +99,26 @@ async def test_202_뒤에_프레임이_그_턴의_스트림에_쓰인다(
     assert stream.names(TURN_ID) == ["token", "message_end"]
 
 
-async def test_turnId_가_비면_400이고_턴을_안_돌린다(chat: _Chat, turns: TurnRuns) -> None:
+async def test_turnId_가_비면_400이고_턴을_안_돌린다(chat: _Chat, turns: TurnRunService) -> None:
     """스트림 키를 못 만듭니다. eval 은 이 엔드포인트를 안 탑니다."""
     response = await _post(app_with(chat=chat, turns=turns), MESSAGES, {**_message(), "turnId": ""})
 
     assert response.status_code == 400 and chat.turns == []
 
 
-async def test_승인_응답이_202다(chat: _Chat, turns: TurnRuns) -> None:
+async def test_승인_응답이_202다(chat: _Chat, turns: TurnRunService) -> None:
     response = await _post(app_with(chat=chat, turns=turns), APPROVALS, _decision())
 
     assert response.status_code == 202
 
 
-async def test_승인_결정이_서비스로_그대로_간다(chat: _Chat, turns: TurnRuns) -> None:
+async def test_승인_결정이_서비스로_그대로_간다(chat: _Chat, turns: TurnRunService) -> None:
     await _post(app_with(chat=chat, turns=turns), APPROVALS, _decision("REJECTED"))
 
     assert chat.resolutions == [ApprovalResolution(APPROVAL_ID, ApprovalDecision.REJECTED)]
 
 
-async def test_재개도_범위를_실어_나른다(chat: _Chat, turns: TurnRuns) -> None:
+async def test_재개도_범위를_실어_나른다(chat: _Chat, turns: TurnRunService) -> None:
     """1차 태스크가 끝나서 범위를 기억하는 자리가 없습니다. 안 실으면 재개가 무범위로 돕니다."""
     await _post(app_with(chat=chat, turns=turns), APPROVALS, _decision())
 
@@ -126,7 +126,7 @@ async def test_재개도_범위를_실어_나른다(chat: _Chat, turns: TurnRuns
 
 
 async def test_재개는_같은_턴의_스트림에_이어_쓴다(
-    chat: _Chat, turns: TurnRuns, stream: Stream
+    chat: _Chat, turns: TurnRunService, stream: Stream
 ) -> None:
     await _post(app_with(chat=chat, turns=turns), APPROVALS, _decision())
     await turns.drain()
@@ -134,7 +134,7 @@ async def test_재개는_같은_턴의_스트림에_이어_쓴다(
     assert stream.names(TURN_ID)[:1] == ["token"]
 
 
-async def test_멈춰_선_자리가_다르면_계약_형식의_404다(turns: TurnRuns) -> None:
+async def test_멈춰_선_자리가_다르면_계약_형식의_404다(turns: TurnRunService) -> None:
     """**계약이 404를 `{code, message}`로 정했습니다.** FastAPI 기본 `{detail}`이면
     server가 이 엔드포인트의 에러 모델대로 파싱하지 못합니다."""
     response = await _post(app_with(chat=_Chat(pending=None), turns=turns), APPROVALS, _decision())
@@ -147,7 +147,7 @@ async def test_멈춰_선_자리가_다르면_계약_형식의_404다(turns: Tur
     )
 
 
-async def test_그_404는_태스크를_안_만든다(turns: TurnRuns, stream: Stream) -> None:
+async def test_그_404는_태스크를_안_만든다(turns: TurnRunService, stream: Stream) -> None:
     """**`202` 전에 판정합니다.** 뒤로 밀리면 멈춰 있지 않은 자리에 답을 던져 실행이 다시 돕니다."""
     await _post(app_with(chat=_Chat(pending=None), turns=turns), APPROVALS, _decision())
     await turns.drain()
@@ -155,28 +155,28 @@ async def test_그_404는_태스크를_안_만든다(turns: TurnRuns, stream: St
     assert stream.entries == []
 
 
-async def test_모르는_결정은_400이다(chat: _Chat, turns: TurnRuns) -> None:
+async def test_모르는_결정은_400이다(chat: _Chat, turns: TurnRunService) -> None:
     """승인인지 거절인지 모른 채 도구를 실행하면 안 됩니다."""
     response = await _post(app_with(chat=chat, turns=turns), APPROVALS, _decision("MAYBE"))
 
     assert response.status_code == 400
 
 
-async def test_결정만_보내면_400이다(chat: _Chat, turns: TurnRuns) -> None:
+async def test_결정만_보내면_400이다(chat: _Chat, turns: TurnRunService) -> None:
     """재개도 워크스페이스가 있어야 경계를 판정합니다. 없으면 태스크를 안 만듭니다."""
     response = await _post(app_with(chat=chat, turns=turns), APPROVALS, {"decision": "APPROVED"})
 
     assert response.status_code == 400 and chat.resolutions == []
 
 
-async def test_경로의_chat_id가_턴에_실린다(chat: _Chat, turns: TurnRuns) -> None:
+async def test_경로의_chat_id가_턴에_실린다(chat: _Chat, turns: TurnRunService) -> None:
     """**checkpoint의 thread 키입니다.** 본문에서 받으면 요청자가 남의 대화를 이어붙입니다."""
     await _post(app_with(chat=chat, turns=turns), MESSAGES, _message())
 
     assert chat.turns[0].chat_id == CHAT_ID
 
 
-async def test_잘못된_요청은_턴을_안_돌린다(chat: _Chat, turns: TurnRuns) -> None:
+async def test_잘못된_요청은_턴을_안_돌린다(chat: _Chat, turns: TurnRunService) -> None:
     response = await _post(app_with(chat=chat, turns=turns), MESSAGES, {"message": ""})
 
     assert response.status_code == 400 and chat.turns == []
@@ -188,7 +188,7 @@ async def test_잘못된_요청은_턴을_안_돌린다(chat: _Chat, turns: Turn
     ids=["messages", "resolve"],
 )
 async def test_종료_중이면_503이다(
-    chat: _Chat, turns: TurnRuns, path: str, body: dict[str, Any]
+    chat: _Chat, turns: TurnRunService, path: str, body: dict[str, Any]
 ) -> None:
     """uvicorn 이 소켓을 닫은 뒤의 틈입니다. server 는 이것을 `UPSTREAM_ERROR` 로 굳힙니다."""
     draining = asyncio.create_task(turns.drain())
@@ -209,7 +209,7 @@ async def test_자리가_없으면_429_CAPACITY와_다시_시도_시각이다(
     chat: _Chat, stream: Stream, path: str, body: dict[str, Any]
 ) -> None:
     """5xx 가 아니어야 Service Connect 가 바쁜 태스크를 아픈 태스크로 빼지 않습니다."""
-    turns = TurnRuns(
+    turns = TurnRunService(
         stream, entry_of, turn_timeout_seconds=60.0, capacity=1, admission_wait=0.0, retry_after=10
     )
 

@@ -24,7 +24,7 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.policies.meeting_analysis import EvaluationRubric
 from heymoa.application.services.meeting_evaluation import EvaluationReport, EvaluationRoute
-from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGeneration
+from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGenerationService
 from heymoa.application.services.meeting_references import ObservationDrop
 from heymoa.infrastructure.agent.analysis.relations_drafts_graph import LangGraphRelationsDrafts
 from heymoa.infrastructure.policies.loading import load_policies
@@ -81,8 +81,8 @@ def _versions() -> Iterator[Tsid]:
 
 def generation_of(
     generator: Generator, rubric: EvaluationRubric | None, sink: list[EvaluationReport]
-) -> MeetingGeneration:
-    return MeetingGeneration(
+) -> MeetingGenerationService:
+    return MeetingGenerationService(
         Ready(),
         generator,
         result_version_factory=_versions().__next__,

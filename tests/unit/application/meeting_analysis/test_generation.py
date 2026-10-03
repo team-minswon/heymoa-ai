@@ -45,8 +45,8 @@ from heymoa.application.policies.meeting_analysis import (
     MeetingInputTooLargeError,
     ReadinessWaitPolicy,
 )
-from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGeneration
-from heymoa.application.services.meeting_readiness import MeetingReadinessCheck
+from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGenerationService
+from heymoa.application.services.meeting_readiness import MeetingReadinessService
 from heymoa.application.services.meeting_references import resolve_label
 from heymoa.application.services.meeting_relation_refinement import build_relation
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus
@@ -157,8 +157,8 @@ def _generation(
     drafts: tuple[MeetingRelation, ...] = (),
 ) -> LangGraphMeetingGeneration:
     return LangGraphMeetingGeneration(
-        MeetingGeneration(
-            readiness or MeetingReadinessCheck(Progress(), NO_WAIT),
+        MeetingGenerationService(
+            readiness or MeetingReadinessService(Progress(), NO_WAIT),
             generator,
             result_version_factory=_versions(),
             relations=LangGraphRelationsDrafts(
@@ -344,7 +344,7 @@ async def test_정상_빈_회의는_모델_없이_관계_없음과_평가_불가
         [
             item
             async for item in _generation(
-                generator, readiness=MeetingReadinessCheck(EmptyProgress(), NO_WAIT)
+                generator, readiness=MeetingReadinessService(EmptyProgress(), NO_WAIT)
             ).generate(replace(job, inputs=empty))
         ]
     )

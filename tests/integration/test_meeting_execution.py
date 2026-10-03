@@ -26,8 +26,8 @@ from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.transcript_search import TranscriptIndexer
 from heymoa.application.policies.callback import CallbackTarget
-from heymoa.application.services.meeting_execution import MeetingExecution
-from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGeneration
+from heymoa.application.services.meeting_execution import MeetingExecutionService
+from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGenerationService
 from heymoa.domain.entities.transcript import Transcript
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
 from heymoa.infrastructure.agent.analysis.relations_drafts_graph import LangGraphRelationsDrafts
@@ -137,11 +137,11 @@ def _execution(
     indexing: TranscriptIndexer,
     timeout: float = 60.0,
     report_regions: Callable[[MeetingAnalysisRunDto], None] | None = None,
-) -> tuple[MeetingExecution, Generation, Notifier]:
+) -> tuple[MeetingExecutionService, Generation, Notifier]:
     runs = MeetingAnalysisRunDao(database)
     generation = Generation()
     notifier = Notifier(runs)
-    service = MeetingExecution(
+    service = MeetingExecutionService(
         runs,
         generation,
         notifier,
@@ -158,7 +158,7 @@ def _execution(
 @pytest.fixture
 def setup(
     database: TransactionRunner,
-) -> tuple[MeetingExecution, MeetingAnalysisRunDao, Generation, Notifier]:
+) -> tuple[MeetingExecutionService, MeetingAnalysisRunDao, Generation, Notifier]:
     service, generation, notifier = _execution(database, idle_indexing(), timeout=1.0)
     return service, notifier.runs, generation, notifier
 
@@ -324,10 +324,10 @@ async def test_준비_실패는_보관하고_재요청에_관측됩니다(
 
     runs = MeetingAnalysisRunDao(database)
     notifier = Notifier(runs)
-    service = MeetingExecution(
+    service = MeetingExecutionService(
         runs,
         LangGraphMeetingGeneration(
-            MeetingGeneration(
+            MeetingGenerationService(
                 Readiness(),
                 Model(),
                 result_version_factory=new_tsid,
@@ -414,7 +414,7 @@ async def test_단순_재접수가_예약된_생성을_막지_않습니다(
     runs = PausedRead(database)
     generation = Generation()
     notifier = Notifier(runs)
-    service = MeetingExecution(
+    service = MeetingExecutionService(
         runs,
         generation,
         notifier,
@@ -466,10 +466,10 @@ async def test_한_판_기한을_넘기면_끝난_영역을_실어_종결_콜백
 
     runs = MeetingAnalysisRunDao(database)
     notifier = Notifier(runs)
-    service = MeetingExecution(
+    service = MeetingExecutionService(
         runs,
         LangGraphMeetingGeneration(
-            MeetingGeneration(
+            MeetingGenerationService(
                 Ready(),
                 HangingEvaluation(),
                 result_version_factory=new_tsid,

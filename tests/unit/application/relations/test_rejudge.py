@@ -3,7 +3,7 @@ from collections.abc import Mapping, Sequence
 from heymoa.application.dto.relations import RelationQuery
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.relations import RelationEventRepository, RelationJudge
-from heymoa.application.services.relations.rejudge import RejudgeRequest, RelationRejudge
+from heymoa.application.services.relations.rejudge import RejudgeRequest, RelationRejudgeService
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import (
     Actor,
@@ -61,7 +61,7 @@ async def test_재확인_관계가_유지되지_않으면_무효로_남깁니다
     ledger = _Ledger(
         [_ai(RelationEventType.ASSERTED, _SUPPORTS), _ai(RelationEventType.FLAGGED, _SUPPORTS)]
     )
-    await RelationRejudge(ledger, _Judge(False), load_policies().relations).rejudge_flagged(
+    await RelationRejudgeService(ledger, _Judge(False), load_policies().relations).rejudge_flagged(
         _request()
     )
     assert fold_relation_events(ledger.events)[_SUPPORTS].status is RelationStatus.INVALID
@@ -76,7 +76,9 @@ async def test_재확인_대기만_소화할_때는_표시_없는_관계를_묻�
         ]
     )
     judge = _Judge(True)
-    await RelationRejudge(ledger, judge, load_policies().relations).rejudge_flagged(_request())
+    await RelationRejudgeService(ledger, judge, load_policies().relations).rejudge_flagged(
+        _request()
+    )
     assert [query.content for query in judge.queries] == ["느립니다"]
 
 
@@ -85,14 +87,16 @@ async def test_회의_끝에는_열린_관계를_전부_묻습니다() -> None:
         [_ai(RelationEventType.ASSERTED, _SUPPORTS), _ai(RelationEventType.ASSERTED, _IMPLEMENTS)]
     )
     judge = _Judge(True)
-    await RelationRejudge(ledger, judge, load_policies().relations).rejudge_meeting(_request())
+    await RelationRejudgeService(ledger, judge, load_policies().relations).rejudge_meeting(
+        _request()
+    )
     assert len(judge.queries) == 2
 
 
 async def test_승인된_관계를_AI도_유지하면_차이를_남기지_않습니다() -> None:
     approved = RelationEvent(RelationEventType.APPROVED, _SUPPORTS, Actor.USER, 1, 1)
     ledger = _Ledger([_ai(RelationEventType.ASSERTED, _SUPPORTS), approved])
-    await RelationRejudge(ledger, _Judge(True), load_policies().relations).rejudge_meeting(
+    await RelationRejudgeService(ledger, _Judge(True), load_policies().relations).rejudge_meeting(
         _request()
     )
     assert len(ledger.events) == 2
@@ -101,7 +105,7 @@ async def test_승인된_관계를_AI도_유지하면_차이를_남기지_않습
 async def test_승인된_관계를_AI가_다르게_보면_상태는_두고_차이만_남깁니다() -> None:
     approved = RelationEvent(RelationEventType.APPROVED, _SUPPORTS, Actor.USER, 1, 1)
     ledger = _Ledger([_ai(RelationEventType.ASSERTED, _SUPPORTS), approved])
-    await RelationRejudge(ledger, _Judge(False), load_policies().relations).rejudge_meeting(
+    await RelationRejudgeService(ledger, _Judge(False), load_policies().relations).rejudge_meeting(
         _request()
     )
     assert (ledger.events[-1].type, fold_relation_events(ledger.events)[_SUPPORTS].status) == (
@@ -114,5 +118,7 @@ async def test_끝점이_사라진_관계는_묻지_않습니다() -> None:
     ledger = _Ledger([_ai(RelationEventType.ASSERTED, _SUPPORTS)])
     judge = _Judge(True)
     kinds = {key: value for key, value in _KINDS.items() if key != "decision"}
-    await RelationRejudge(ledger, judge, load_policies().relations).rejudge_meeting(_request(kinds))
+    await RelationRejudgeService(ledger, judge, load_policies().relations).rejudge_meeting(
+        _request(kinds)
+    )
     assert judge.queries == []

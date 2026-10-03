@@ -46,14 +46,14 @@ INFO 한 줄). 시도는 배치 기록까지 마친 뒤 닫는다. 열린 시도
 워터마크를 안 넘거나, 게이트를 기다리는 꼬리가 그대로인 것입니다. **재처리는 거르지 않습니다** —
 열린 시도와 다시 들 때가 된 대기 칸(`LiveNoteState.waiting_due`)이 있는 회의는 끝났어도 잠급니다.
 대기 칸을 얼마나 자주 보나는 대기 칸의 다음 확인 시각이 정합니다. 새 전사를 안 읽는 회의도 잠근
-뒤에는 대기 칸을 봅니다(`NoteIntake.take(read_new=False)`).
+뒤에는 대기 칸을 봅니다(`NoteIntakeService.take(read_new=False)`).
 
 ## 자리
 
 ```
 LiveDispatchWorker.tick()                       poll_interval_seconds 마다
 └ LiveDispatchService.tick() → DispatchTickReport
-  ├ NoteIntake.take                              application/services/live_dispatch/intake.py
+  ├ NoteIntakeService.take                              application/services/live_dispatch/intake.py
   │   ├ 대기 칸: 확인 시각이 지난 구간 하나를 /transcript 로 다시 읽어 안 덮인 줄만 재처리 배치로.
   │   │         다 덮인 구간은 닫고, 드는 구간은 확인 시각을 미룸(한 트랜잭션)
   │   └ 없으면 워터마크 다음을 /transcript 로

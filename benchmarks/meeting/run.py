@@ -1,7 +1,7 @@
-"""회의 하나를 제품의 영역 생성(`MeetingGeneration` 과 그것을 엮는 회의 그래프)으로 돌립니다.
+"""회의 하나를 제품의 영역 생성(`MeetingGenerationService` 과 그것을 엮는 회의 그래프)으로 돌립니다.
 
 **제품 use case 를 그대로 부릅니다.** 관계 다듬기 → 담당·기한 → 프로젝트 대비 → 평가 → 요약의 순서와
-선별은 제품이 갖고, 정책 값을 꽂는 조립도 제품 container 와 같은 `MeetingGeneration.from_policy` 입니다. 바깥과 닿는
+선별은 제품이 갖고, 정책 값을 꽂는 조립도 제품 container 와 같은 `MeetingGenerationService.from_policy` 입니다. 바깥과 닿는
 셋만 갈아끼웁니다 — 준비 확인은 DB 의 진행 기록을 읽는 일이라 늘 준비됨이고, 프로젝트 대비의 도착 항목은
 서버 승인 지식이라 비어 그 호출을 건너뜁니다. 관계 원장은 실시간 lane 의 DB 라 없어 초안 없이 다듬습니다.
 
@@ -26,7 +26,7 @@ from heymoa.application.dto.meeting_analysis.result import (
 from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
-from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGeneration
+from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGenerationService
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.analysis.agenda_graph import LangGraphAgendaSummarizer
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
@@ -89,7 +89,7 @@ async def analyze_meeting(
         report,
     )
     generation = LangGraphMeetingGeneration(
-        MeetingGeneration.from_policy(
+        MeetingGenerationService.from_policy(
             _AlwaysReady(),
             generator,
             policy,

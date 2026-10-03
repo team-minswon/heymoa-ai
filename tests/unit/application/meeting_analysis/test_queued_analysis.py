@@ -12,7 +12,7 @@ from heymoa.application.dto.meeting_analysis.run import (
     MeetingRunConflictError,
 )
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.services.meeting_analysis_queue import QueuedMeetingAnalysis
+from heymoa.application.services.meeting_analysis_queue import MeetingAnalysisQueueService
 
 REQUEST_ID = "0000000000001"
 PAYLOAD = {
@@ -54,7 +54,7 @@ class Request:
 def _handler(request: Any = None, outcome: bool | Exception = True) -> Any:
     requests = Requests(Request() if request is None else request)
     execution = Execution(outcome)
-    return QueuedMeetingAnalysis(requests, execution), requests, execution  # type: ignore[arg-type]
+    return MeetingAnalysisQueueService(requests, execution), requests, execution  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize("outcome", [True, False])
@@ -72,7 +72,7 @@ async def test_본문을_되물어_요청_시각과_함께_실행에_넘깁니�
 async def test_server_에_없는_요청은_INFO_로_남기고_지웁니다(caplog: Any) -> None:
     requests = Requests(None)
     execution = Execution()
-    handler = QueuedMeetingAnalysis(requests, execution)  # type: ignore[arg-type]
+    handler = MeetingAnalysisQueueService(requests, execution)  # type: ignore[arg-type]
 
     with caplog.at_level(logging.INFO):
         assert await handler(PAYLOAD) is True

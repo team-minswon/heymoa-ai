@@ -8,7 +8,7 @@ from typing import Any
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.deleted_notes import DeletedNoteRepository, NoteDeletionDto
 
-__all__ = ["DeletedNoteSweep", "NoteDeletedHandler"]
+__all__ = ["DeletedNoteSweepService", "NoteDeletedHandler"]
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +40,7 @@ SWEEP_WINDOW = timedelta(hours=24)
 """안전망이 다시 보는 표식의 나이입니다. 늦은 쓰기는 분석 타임아웃(7분)·아웃박스 재시도 안에 옵니다."""
 
 
-class DeletedNoteSweep:
+class DeletedNoteSweepService:
     """메시지 뒤에 늦게 되살아난 행을 줍는 안전망입니다. 피드·분석 접수의 경합을 한 자리에서 받습니다."""
 
     def __init__(

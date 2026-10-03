@@ -1,7 +1,7 @@
 """방금 확정된 결정·할 일이 다음 회의 분석의 프로젝트 대비 후보에 잡히는지 봅니다 — 실물 pgvector + 진짜 임베딩.
 
 `cases/project_relations.json` 의 프로젝트 항목에 무관한 항목(`distractors`)을 더해 색인에 심고, 운영과
-같은 `ProjectCandidates` 로 회의 명제마다 후보를 고릅니다. 기대 쌍 전부(`required` 무관)의 도착 항목이
+같은 `ProjectCandidateService` 로 회의 명제마다 후보를 고릅니다. 기대 쌍 전부(`required` 무관)의 도착 항목이
 그 명제의 후보에 들었는지를 셉니다. 저장된 관계로 넓히는 단계는 관계가 없는 대역으로 건너뜁니다.
 
 돈은 임베딩만 듭니다. `-m eval` 과 `LLM_API_KEY` 가 있어야 돌고, 스키마 fixture 가 pgvector 를 세웁니다.
@@ -31,8 +31,8 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeReader,
 )
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.services.project_candidates import ProjectCandidates
-from heymoa.application.services.project_index_sync import ProjectIndexSync
+from heymoa.application.services.project_candidates import ProjectCandidateService
+from heymoa.application.services.project_index_sync import ProjectIndexSyncService
 from heymoa.domain.value_objects.knowledge_graph import TraversalOutcome
 from heymoa.infrastructure.container import Settings
 from heymoa.infrastructure.container.adapters import build_embeddings_source
@@ -119,8 +119,8 @@ async def _collect(database_url: str) -> tuple[_Hit, ...]:
         for number, case in enumerate(CASES["projects"], 1):
             items = _items(number, case)
             contents = {item.reference: item.content for item in items}
-            candidates = ProjectCandidates(
-                ProjectIndexSync(_Knowledge(items), index),
+            candidates = ProjectCandidateService(
+                ProjectIndexSyncService(_Knowledge(items), index),
                 index,
                 _NoRelations(),
                 policy,

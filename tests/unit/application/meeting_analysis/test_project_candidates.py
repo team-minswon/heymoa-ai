@@ -36,8 +36,8 @@ from heymoa.application.interfaces.project_knowledge_index import (
 )
 from heymoa.application.policies.meeting_analysis import ProjectCandidatePolicy
 from heymoa.application.services.knowledge_graph import GraphRetriever
-from heymoa.application.services.project_candidates import ProjectCandidates
-from heymoa.application.services.project_index_sync import ProjectIndexSync
+from heymoa.application.services.project_candidates import ProjectCandidateService
+from heymoa.application.services.project_index_sync import ProjectIndexSyncService
 
 
 class _Knowledge:
@@ -145,7 +145,7 @@ def _candidates(
     observer: _Observer | None = None,
     monotonic: Callable[[], float] = lambda: 0.0,
     **overrides: int | float,
-) -> ProjectCandidates:
+) -> ProjectCandidateService:
     values: dict[str, int | float] = {
         "max_candidates": 5,
         "trigram_threshold": 0.05,
@@ -154,8 +154,8 @@ def _candidates(
         "max_recollections": 2,
         "index_embedding_batch": 8,
     }
-    return ProjectCandidates(
-        ProjectIndexSync(knowledge or _Knowledge([()]), index),
+    return ProjectCandidateService(
+        ProjectIndexSyncService(knowledge or _Knowledge([()]), index),
         index,
         GraphRetriever(graph, policy()),
         ProjectCandidatePolicy.model_validate({**values, **overrides}),
@@ -170,7 +170,7 @@ def _pinned(meeting: MeetingInput) -> MeetingInput:
 
 async def test_색인_승인_버전이_요청과_같으면_서버를_읽지_않습니다() -> None:
     knowledge, index = _Knowledge([(item(1),)]), _Index(version=3)
-    version = await ProjectIndexSync(knowledge, index).catch_up(READER, PROJECT, 3)
+    version = await ProjectIndexSyncService(knowledge, index).catch_up(READER, PROJECT, 3)
     assert (version, knowledge.reads, index.replaced) == (3, [], [])
 
 
@@ -178,7 +178,7 @@ async def test_승인_버전이_다르면_첫_페이지를_버전_없이_읽고_
     stale = replace(item(3), current=False)
     knowledge = _Knowledge([(item(1), stale), (item(2, revision=4),)], version=5)
     index = _Index(version=2)
-    version = await ProjectIndexSync(knowledge, index).catch_up(READER, PROJECT, 3)
+    version = await ProjectIndexSyncService(knowledge, index).catch_up(READER, PROJECT, 3)
     assert (
         version,
         [(read.approval_version, read.page.after) for read in knowledge.reads],
@@ -188,7 +188,7 @@ async def test_승인_버전이_다르면_첫_페이지를_버전_없이_읽고_
 
 async def test_서버의_현재_버전이_이미_색인과_같으면_색인을_바꾸지_않습니다() -> None:
     knowledge, index = _Knowledge([(item(1),)], version=5), _Index(version=5)
-    version = await ProjectIndexSync(knowledge, index).catch_up(READER, PROJECT, 3)
+    version = await ProjectIndexSyncService(knowledge, index).catch_up(READER, PROJECT, 3)
     assert (version, len(knowledge.reads), index.replaced) == (5, 1, [])
 
 
@@ -196,7 +196,7 @@ async def test_이어_읽는_도중_승인_버전이_바뀌면_색인을_바꾸�
     knowledge = _Knowledge([(item(1),), (item(2),)], version=5, conflict_at=1)
     index = _Index(version=2)
     with pytest.raises(KnowledgeReadError) as raised:
-        await ProjectIndexSync(knowledge, index).catch_up(READER, PROJECT, 3)
+        await ProjectIndexSyncService(knowledge, index).catch_up(READER, PROJECT, 3)
     assert (raised.value.code, index.replaced) == (KnowledgeReadFailure.CONFLICT, [])
 
 

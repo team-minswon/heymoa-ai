@@ -6,12 +6,12 @@ from heymoa.application.interfaces.project_analysis import ProjectGenerator
 from heymoa.application.policies.project_analysis import ProjectInputTooLargeError
 from heymoa.application.services.failure_sites import failure_where
 
-__all__ = ["ProjectGeneration"]
+__all__ = ["ProjectGenerationService"]
 
 logger = logging.getLogger(__name__)
 
 
-class ProjectGeneration:
+class ProjectGenerationService:
     def __init__(self, generator: ProjectGenerator) -> None:
         self._generator = generator
 

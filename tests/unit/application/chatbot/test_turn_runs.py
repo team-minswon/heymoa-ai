@@ -1,4 +1,4 @@
-"""`TurnRuns` — 사건을 스트림 엔트리로 옮기는 백그라운드 태스크.
+"""`TurnRunService` — 사건을 스트림 엔트리로 옮기는 백그라운드 태스크.
 
 취소·실패·드레인 전부 프레임 경계에서 판정됩니다. 스트림은 대역이고 사건은 손으로 냅니다.
 """
@@ -20,7 +20,7 @@ from heymoa.application.dto.turn_events import (
     TurnFinished,
 )
 from heymoa.application.policies.failures import code_of
-from heymoa.application.services.turn_runs import TurnRuns
+from heymoa.application.services.turn_runs import TurnRunService
 from heymoa.domain.exceptions import CapacityError, DomainError, DrainingError
 from heymoa.domain.value_objects.approval import ApprovalRequest
 from tests.doubles.ports import Stream
@@ -59,7 +59,7 @@ class _Source:
             self.closed = True
 
 
-async def _settled(runs: TurnRuns) -> None:
+async def _settled(runs: TurnRunService) -> None:
     """도는 태스크가 전부 끝날 때까지입니다. `drain` 은 새 턴을 막아서 여기서 안 씁니다."""
     # 레지스트리가 비는 것을 기다립니다. 이벤트가 없어서 양보 루프입니다.
     while runs.running:  # noqa: ASYNC110
@@ -72,11 +72,11 @@ def stream() -> Stream:
 
 
 @pytest.fixture
-def runs(stream: Stream) -> TurnRuns:
-    return TurnRuns(stream, _wire, watch_seconds=0.01, turn_timeout_seconds=60.0)
+def runs(stream: Stream) -> TurnRunService:
+    return TurnRunService(stream, _wire, watch_seconds=0.01, turn_timeout_seconds=60.0)
 
 
-async def test_사건_셋이_같은_순서로_엔트리_셋이_된다(runs: TurnRuns, stream: Stream) -> None:
+async def test_사건_셋이_같은_순서로_엔트리_셋이_된다(runs: TurnRunService, stream: Stream) -> None:
     source = _Source([TextDelta("가"), TextDelta("나"), TurnFinished("m", "가나")])
 
     runs.start(source.events(), turn_id=TURN, chat_id=CHAT)
@@ -89,7 +89,7 @@ async def test_사건_셋이_같은_순서로_엔트리_셋이_된다(runs: Turn
     ]
 
 
-async def test_둘째_사건_전에_취소되면_첫_사건만_쓴다(runs: TurnRuns, stream: Stream) -> None:
+async def test_둘째_사건_전에_취소되면_첫_사건만_쓴다(runs: TurnRunService, stream: Stream) -> None:
     """취소를 본 뒤에는 아무것도 안 씁니다. server 가 이미 `turn_cancelled` 를 썼습니다."""
     source = _Source([TextDelta("가"), TextDelta("나"), TurnFinished("m", "가나")])
 
@@ -103,7 +103,7 @@ async def test_둘째_사건_전에_취소되면_첫_사건만_쓴다(runs: Turn
     assert stream.names(TURN) == ["token"]
 
 
-async def test_취소되면_소스가_닫힌다(runs: TurnRuns, stream: Stream) -> None:
+async def test_취소되면_소스가_닫힌다(runs: TurnRunService, stream: Stream) -> None:
     """닫혀야 세션과 락이 정리됩니다. 안 닫으면 다음 턴이 락에서 영영 기다립니다."""
     source = _Source([TextDelta("가"), TextDelta("나")], gap=0.01)
     stream.cancelled.add(TURN)
@@ -118,7 +118,7 @@ async def test_append_가_던지면_그_태스크만_끝나고_레지스트리�
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     broken = Stream(breaks=True)
-    runs = TurnRuns(broken, _wire, turn_timeout_seconds=60.0, terminal_retry=())
+    runs = TurnRunService(broken, _wire, turn_timeout_seconds=60.0, terminal_retry=())
     source = _Source([TextDelta("가"), TextDelta("나")])
 
     with caplog.at_level(logging.ERROR):
@@ -137,7 +137,7 @@ async def test_한_턴의_실패가_다른_턴을_안_막는다(stream: Stream) 
             return await super().append(turn_id, event, data)
 
     flaky = _Flaky()
-    runs = TurnRuns(flaky, _wire, turn_timeout_seconds=60.0, terminal_retry=())
+    runs = TurnRunService(flaky, _wire, turn_timeout_seconds=60.0, terminal_retry=())
     runs.start(_Source([TextDelta("가")]).events(), turn_id=TURN, chat_id=CHAT)
     runs.start(_Source([TextDelta("나")]).events(), turn_id=OTHER, chat_id=CHAT)
     await _settled(runs)
@@ -146,7 +146,7 @@ async def test_한_턴의_실패가_다른_턴을_안_막는다(stream: Stream) 
 
 
 async def test_소스가_사건_밖에서_터지면_error_프레임_하나로_닫는다(
-    runs: TurnRuns, stream: Stream
+    runs: TurnRunService, stream: Stream
 ) -> None:
     """락이나 DB 가 죽어 첫 사건도 못 낸 자리입니다. 쓸 수는 있으니 종료 프레임을 남깁니다."""
 
@@ -161,7 +161,7 @@ async def test_소스가_사건_밖에서_터지면_error_프레임_하나로_�
 
 
 async def test_사건_밖_실패는_메시지_없이_자리를_남긴다(
-    runs: TurnRuns, caplog: pytest.LogCaptureFixture
+    runs: TurnRunService, caplog: pytest.LogCaptureFixture
 ) -> None:
     """예외 메시지에는 모델 출력이나 입력이 실릴 수 있어 로그에 싣지 않습니다."""
 
@@ -176,7 +176,9 @@ async def test_사건_밖_실패는_메시지_없이_자리를_남긴다(
     assert [("where=" in m, "죽었습니다" in m) for m in caplog.messages] == [(True, False)]
 
 
-async def test_소스의_도메인_실패는_그_코드_그대로_나간다(runs: TurnRuns, stream: Stream) -> None:
+async def test_소스의_도메인_실패는_그_코드_그대로_나간다(
+    runs: TurnRunService, stream: Stream
+) -> None:
     async def refused() -> AsyncGenerator[TurnEvent, None]:
         raise DomainError("범위 밖")
         yield  # pragma: no cover
@@ -187,7 +189,7 @@ async def test_소스의_도메인_실패는_그_코드_그대로_나간다(runs
     assert stream.entries == [(TURN, "error", "범위 밖")]
 
 
-async def test_drain_은_도는_둘이_끝나야_돌아온다(runs: TurnRuns, stream: Stream) -> None:
+async def test_drain_은_도는_둘이_끝나야_돌아온다(runs: TurnRunService, stream: Stream) -> None:
     """드레인은 취소가 아니라 기다림입니다. 둘 다 끝까지 써야 합니다."""
     runs.start(
         _Source([TextDelta("가"), TurnFinished("m", "가")], gap=0.02).events(),
@@ -205,7 +207,7 @@ async def test_drain_은_도는_둘이_끝나야_돌아온다(runs: TurnRuns, st
     assert stream.names(TURN) == stream.names(OTHER) == ["token", "message_end"]
 
 
-async def test_drain_이_시작되면_새_턴을_안_받는다(runs: TurnRuns) -> None:
+async def test_drain_이_시작되면_새_턴을_안_받는다(runs: TurnRunService) -> None:
     runs.start(_Source([TextDelta("가")], gap=0.05).events(), turn_id=TURN, chat_id=CHAT)
     draining = asyncio.create_task(runs.drain())
     await asyncio.sleep(0)
@@ -215,7 +217,7 @@ async def test_drain_이_시작되면_새_턴을_안_받는다(runs: TurnRuns) -
     await draining
 
 
-async def test_끝난_태스크는_레지스트리에서_스스로_빠진다(runs: TurnRuns) -> None:
+async def test_끝난_태스크는_레지스트리에서_스스로_빠진다(runs: TurnRunService) -> None:
     runs.start(_Source([TextDelta("가")]).events(), turn_id=TURN, chat_id=CHAT)
     await _settled(runs)
 
@@ -223,7 +225,7 @@ async def test_끝난_태스크는_레지스트리에서_스스로_빠진다(run
 
 
 async def test_청크를_기다리는_중에_중지되면_감시_간격_안에_끊고_소스를_닫는다(
-    runs: TurnRuns, stream: Stream
+    runs: TurnRunService, stream: Stream
 ) -> None:
     """사건이 안 오면 사건마다 보는 판정은 영영 안 돕니다. LLM 대기에 매달린 소스입니다."""
     closed = asyncio.Event()
@@ -246,7 +248,9 @@ async def test_청크를_기다리는_중에_중지되면_감시_간격_안에_�
     assert closed.is_set() and stream.names(TURN) == ["token"]
 
 
-async def test_감시가_낸_것이_아닌_취소는_삼키지_않는다(runs: TurnRuns, stream: Stream) -> None:
+async def test_감시가_낸_것이_아닌_취소는_삼키지_않는다(
+    runs: TurnRunService, stream: Stream
+) -> None:
     """종료가 턴과 감시를 같이 취소해도 턴은 취소된 채로 끝나야 합니다."""
 
     async def stalled() -> AsyncGenerator[TurnEvent, None]:
@@ -280,7 +284,7 @@ async def test_턴_상한을_넘기면_error_프레임과_WARNING_으로_끊는�
         finally:
             closed.set()
 
-    runs = TurnRuns(stream, _wire, watch_seconds=0.01, turn_timeout_seconds=0.05)
+    runs = TurnRunService(stream, _wire, watch_seconds=0.01, turn_timeout_seconds=0.05)
     with caplog.at_level(logging.WARNING):
         runs.start(stalled(), turn_id=TURN, chat_id=CHAT)
         await asyncio.wait_for(_settled(runs), timeout=1)
@@ -294,7 +298,7 @@ async def test_턴_상한을_넘기면_error_프레임과_WARNING_으로_끊는�
 
 async def test_자리가_차면_기다리다_거절한다(stream: Stream) -> None:
     """상한을 넘는 턴은 `202` 전에 거절돼야 합니다. 받아 놓고 30초 뒤 풀 대기로 죽이면 안 됩니다."""
-    runs = TurnRuns(stream, _wire, turn_timeout_seconds=60.0, capacity=1, admission_wait=0.05)
+    runs = TurnRunService(stream, _wire, turn_timeout_seconds=60.0, capacity=1, admission_wait=0.05)
     long = _Source([TextDelta("가"), TurnFinished("m", "가")], gap=0.5)
     late = _Source([TurnFinished("m", "나")])
     await runs.admit(long.events(), turn_id=TURN, chat_id=CHAT)
@@ -308,7 +312,7 @@ async def test_자리가_차면_기다리다_거절한다(stream: Stream) -> Non
 
 
 async def test_기다리는_사이_자리가_비면_받는다(stream: Stream) -> None:
-    runs = TurnRuns(stream, _wire, turn_timeout_seconds=60.0, capacity=1, admission_wait=1.0)
+    runs = TurnRunService(stream, _wire, turn_timeout_seconds=60.0, capacity=1, admission_wait=1.0)
     short = _Source([TurnFinished("m", "가")], gap=0.05)
     next_ = _Source([TurnFinished("m", "나")])
     await runs.admit(short.events(), turn_id=TURN, chat_id=CHAT)
@@ -320,7 +324,7 @@ async def test_기다리는_사이_자리가_비면_받는다(stream: Stream) ->
 
 
 async def test_거절에는_다시_시도할_시각이_실린다(stream: Stream) -> None:
-    runs = TurnRuns(
+    runs = TurnRunService(
         stream, _wire, turn_timeout_seconds=60.0, capacity=1, admission_wait=0.0, retry_after=10
     )
     await runs.admit(
@@ -335,7 +339,7 @@ async def test_거절에는_다시_시도할_시각이_실린다(stream: Stream)
 
 
 async def test_상한이_없으면_기다리지_않고_받는다(stream: Stream) -> None:
-    runs = TurnRuns(stream, _wire, turn_timeout_seconds=60.0)
+    runs = TurnRunService(stream, _wire, turn_timeout_seconds=60.0)
     for i in range(20):
         await runs.admit(
             _Source([TurnFinished("m", "가")], gap=0.05).events(), turn_id=f"T{i}", chat_id=f"C{i}"
@@ -346,7 +350,7 @@ async def test_상한이_없으면_기다리지_않고_받는다(stream: Stream)
 
 
 async def test_종료_중이면_상한보다_먼저_드레인으로_거절한다(stream: Stream) -> None:
-    runs = TurnRuns(stream, _wire, turn_timeout_seconds=60.0, capacity=5, admission_wait=0.5)
+    runs = TurnRunService(stream, _wire, turn_timeout_seconds=60.0, capacity=5, admission_wait=0.5)
     await runs.drain()
 
     with pytest.raises(DrainingError):
@@ -363,7 +367,7 @@ async def test_종료_중이면_상한보다_먼저_드레인으로_거절한다
 )
 async def test_조각이_끝나면_자리를_돌려준다(stream: Stream, events: list[TurnEvent]) -> None:
     """승인 카드로 끝난 조각도 끝난 것입니다. 사람을 기다리며 자리를 쥐지 않습니다."""
-    runs = TurnRuns(stream, _wire, turn_timeout_seconds=60.0, capacity=1)
+    runs = TurnRunService(stream, _wire, turn_timeout_seconds=60.0, capacity=1)
     await runs.admit(_Source(events).events(), turn_id=TURN, chat_id=CHAT)
     await _settled(runs)
 
@@ -371,7 +375,7 @@ async def test_조각이_끝나면_자리를_돌려준다(stream: Stream, events
 
 
 async def test_동시에_몰린_요청은_상한만큼만_받는다(stream: Stream) -> None:
-    runs = TurnRuns(stream, _wire, turn_timeout_seconds=60.0, capacity=3, admission_wait=0.0)
+    runs = TurnRunService(stream, _wire, turn_timeout_seconds=60.0, capacity=3, admission_wait=0.0)
 
     async def one(i: int) -> bool:
         try:
@@ -392,7 +396,7 @@ async def test_동시에_몰린_요청은_상한만큼만_받는다(stream: Stre
 
 async def test_자리를_기다리다_끊긴_요청은_자리를_안_쥔다(stream: Stream) -> None:
     """server 가 5초에 끊으면 기다리던 요청이 취소됩니다. 그 요청의 턴이 뒤늦게 돌면 안 됩니다."""
-    runs = TurnRuns(stream, _wire, turn_timeout_seconds=60.0, capacity=1, admission_wait=5.0)
+    runs = TurnRunService(stream, _wire, turn_timeout_seconds=60.0, capacity=1, admission_wait=5.0)
     await runs.admit(
         _Source([TurnFinished("m", "가")], gap=0.2).events(), turn_id=TURN, chat_id=CHAT
     )
@@ -412,7 +416,7 @@ async def test_자리를_기다리다_끊긴_요청은_자리를_안_쥔다(stre
 
 async def test_사건마다_취소를_따로_묻지_않는다(stream: Stream) -> None:
     """확인은 쓰기와 한 왕복입니다. 사건마다 따로 물으면 조각 200개짜리 턴이 왕복을 400번 합니다."""
-    runs = TurnRuns(stream, _wire, turn_timeout_seconds=60.0, watch_seconds=60)
+    runs = TurnRunService(stream, _wire, turn_timeout_seconds=60.0, watch_seconds=60)
     runs.start(
         _Source([TextDelta("가"), TextDelta("나"), TurnFinished("m", "가나")]).events(),
         turn_id=TURN,
@@ -443,7 +447,7 @@ class _Choked(Stream):
 async def test_조각_쓰기가_막혀도_error_프레임은_남긴다() -> None:
     """못 쓴 턴을 조용히 접으면 server 워치독이 5분 뒤에야 굳힙니다. 그동안 사용자는 도는 표시만 봅니다."""
     choked = _Choked(failures=1)
-    runs = TurnRuns(choked, _wire, turn_timeout_seconds=60.0, terminal_retry=(0.0,))
+    runs = TurnRunService(choked, _wire, turn_timeout_seconds=60.0, terminal_retry=(0.0,))
 
     runs.start(_Source([TextDelta("가"), TextDelta("나")]).events(), turn_id=TURN, chat_id=CHAT)
     await _settled(runs)
@@ -453,7 +457,7 @@ async def test_조각_쓰기가_막혀도_error_프레임은_남긴다() -> None
 
 async def test_종료_프레임은_막힘이_풀릴_때까지_몇_번_더_쓴다() -> None:
     choked = _Choked(failures=3)
-    runs = TurnRuns(choked, _wire, turn_timeout_seconds=60.0, terminal_retry=(0.0, 0.0, 0.0))
+    runs = TurnRunService(choked, _wire, turn_timeout_seconds=60.0, terminal_retry=(0.0, 0.0, 0.0))
 
     runs.start(_Source([TextDelta("가")]).events(), turn_id=TURN, chat_id=CHAT)
     await _settled(runs)
@@ -464,7 +468,7 @@ async def test_종료_프레임은_막힘이_풀릴_때까지_몇_번_더_쓴다
 async def test_끝내_못_쓰면_정해진_횟수만에_접는다() -> None:
     """Valkey 가 정말 죽었으면 쓸 길이 없습니다. 자리를 오래 쥐지 않고 워치독에 넘깁니다."""
     broken = Stream(breaks=True)
-    runs = TurnRuns(broken, _wire, turn_timeout_seconds=60.0, terminal_retry=(0.0, 0.0))
+    runs = TurnRunService(broken, _wire, turn_timeout_seconds=60.0, terminal_retry=(0.0, 0.0))
 
     runs.start(_Source([TextDelta("가")]).events(), turn_id=TURN, chat_id=CHAT)
     await asyncio.wait_for(_settled(runs), timeout=0.5)
@@ -477,7 +481,7 @@ async def test_끝내_못_쓰면_정해진_횟수만에_접는다() -> None:
 
 async def test_창_안에_몰려_온_델타는_이어_붙여_한_프레임으로_쓴다(stream: Stream) -> None:
     """첫 조각은 바로 씁니다. 첫 글자가 늦으면 안 됩니다. 그 뒤로 창 안에 온 것은 모아 씁니다."""
-    runs = TurnRuns(stream, _wire, turn_timeout_seconds=60.0, delta_interval=60.0)
+    runs = TurnRunService(stream, _wire, turn_timeout_seconds=60.0, delta_interval=60.0)
     source = _Source(
         [TextDelta("가"), TextDelta("나"), TextDelta("다"), TurnFinished("m", "가나다")]
     )
@@ -493,7 +497,7 @@ async def test_창_안에_몰려_온_델타는_이어_붙여_한_프레임으로
 
 
 async def test_창이_0_이면_조각마다_쓴다(stream: Stream) -> None:
-    runs = TurnRuns(stream, _wire, turn_timeout_seconds=60.0, delta_interval=0.0)
+    runs = TurnRunService(stream, _wire, turn_timeout_seconds=60.0, delta_interval=0.0)
 
     runs.start(
         _Source([TextDelta("가"), TextDelta("나"), TextDelta("다")]).events(),
@@ -506,7 +510,7 @@ async def test_창이_0_이면_조각마다_쓴다(stream: Stream) -> None:
 
 
 async def test_창이_지나서_온_조각은_모아_둔_것과_같이_바로_쓴다(stream: Stream) -> None:
-    runs = TurnRuns(stream, _wire, turn_timeout_seconds=60.0, delta_interval=0.1)
+    runs = TurnRunService(stream, _wire, turn_timeout_seconds=60.0, delta_interval=0.1)
     source = _Source([TextDelta("가"), TextDelta("나"), TextDelta("다")], gap=0.06)
 
     runs.start(source.events(), turn_id=TURN, chat_id=CHAT)
@@ -517,7 +521,7 @@ async def test_창이_지나서_온_조각은_모아_둔_것과_같이_바로_�
 
 async def test_생각과_답은_섞지_않고_갈래가_바뀌면_앞의_것을_먼저_쓴다(stream: Stream) -> None:
     """생각 문장과 답은 web 이 다른 자리에 그립니다. 답의 첫 조각은 생각 뒤라도 바로 나갑니다."""
-    runs = TurnRuns(stream, _thinking_wire, turn_timeout_seconds=60.0, delta_interval=60.0)
+    runs = TurnRunService(stream, _thinking_wire, turn_timeout_seconds=60.0, delta_interval=60.0)
     source = _Source(
         [
             ThinkingDelta("계"),
@@ -542,7 +546,7 @@ async def test_생각과_답은_섞지_않고_갈래가_바뀌면_앞의_것을_
 
 
 async def test_소스가_끝나면_모아_둔_조각을_쓴다(stream: Stream) -> None:
-    runs = TurnRuns(stream, _wire, turn_timeout_seconds=60.0, delta_interval=60.0)
+    runs = TurnRunService(stream, _wire, turn_timeout_seconds=60.0, delta_interval=60.0)
 
     runs.start(_Source([TextDelta("가"), TextDelta("나")]).events(), turn_id=TURN, chat_id=CHAT)
     await _settled(runs)
@@ -552,7 +556,7 @@ async def test_소스가_끝나면_모아_둔_조각을_쓴다(stream: Stream) -
 
 async def test_중지되면_모아_둔_조각을_버린다(stream: Stream) -> None:
     """server 가 `turn_cancelled` 를 쓴 뒤입니다. 그 뒤로 한 프레임도 쓰면 안 됩니다."""
-    runs = TurnRuns(
+    runs = TurnRunService(
         stream, _wire, turn_timeout_seconds=60.0, delta_interval=60.0, watch_seconds=0.01
     )
     gate = asyncio.Event()
@@ -594,8 +598,8 @@ async def _forever(source: _Source) -> AsyncGenerator[TurnEvent, None]:
         source.closed = True
 
 
-def _capped(stream: Stream, **kwargs: Any) -> TurnRuns:
-    return TurnRuns(
+def _capped(stream: Stream, **kwargs: Any) -> TurnRunService:
+    return TurnRunService(
         stream,
         _code_wire,
         watch_seconds=60.0,
@@ -685,7 +689,7 @@ async def test_드레인_중_사용자가_중지하면_재시작_코드를_쓰�
 
 
 async def test_드레인_상한이_없으면_끝까지_기다린다(stream: Stream) -> None:
-    runs = TurnRuns(stream, _code_wire, turn_timeout_seconds=60.0)
+    runs = TurnRunService(stream, _code_wire, turn_timeout_seconds=60.0)
     runs.start(
         _Source([TextDelta("가"), TurnFinished("m", "가")], gap=0.05).events(),
         turn_id=TURN,
@@ -713,7 +717,7 @@ async def test_드레인_취소_중에_사용자_중지가_겹쳐도_소스_정�
 ) -> None:
     """감시자의 취소가 한 번 더 닿으면 락 해제가 끊겨 다음 턴이 기한까지 기다립니다."""
     source = _Source([])
-    runs = TurnRuns(
+    runs = TurnRunService(
         stream,
         _code_wire,
         watch_seconds=0.01,
@@ -733,7 +737,7 @@ async def test_드레인_취소_중에_사용자_중지가_겹쳐도_소스_정�
 
 async def test_사용자_중지로_정리_중인_턴을_드레인이_또_취소하지_않는다(stream: Stream) -> None:
     source = _Source([])
-    runs = TurnRuns(
+    runs = TurnRunService(
         stream,
         _code_wire,
         watch_seconds=0.01,

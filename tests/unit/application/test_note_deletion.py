@@ -7,7 +7,7 @@ import pytest
 
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.deleted_notes import NoteDeletionDto
-from heymoa.application.services.note_deletion import DeletedNoteSweep, NoteDeletedHandler
+from heymoa.application.services.note_deletion import DeletedNoteSweepService, NoteDeletedHandler
 
 NOTE = "0K9GVJT2C4Q2A"
 DELETED_AT = datetime(2026, 9, 29, 1, 0, 0, tzinfo=UTC)
@@ -98,7 +98,7 @@ async def test_안전망은_24시간_안_표식을_다시_지우고_지운_노�
     notes.swept = {parse_tsid(NOTE): 3}
 
     with caplog.at_level(logging.INFO):
-        await DeletedNoteSweep(notes, clock=lambda: NOW).tick()
+        await DeletedNoteSweepService(notes, clock=lambda: NOW).tick()
 
     assert notes.since == NOW - timedelta(hours=24)
     [record] = caplog.records
@@ -108,6 +108,6 @@ async def test_안전망은_24시간_안_표식을_다시_지우고_지운_노�
 
 async def test_안전망이_지운_것이_없으면_조용합니다(caplog: Any) -> None:
     with caplog.at_level(logging.DEBUG):
-        await DeletedNoteSweep(FakeDeletedNotes(), clock=lambda: NOW).tick()
+        await DeletedNoteSweepService(FakeDeletedNotes(), clock=lambda: NOW).tick()
 
     assert caplog.records == []

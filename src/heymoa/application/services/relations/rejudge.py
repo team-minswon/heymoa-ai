@@ -24,7 +24,7 @@ from heymoa.domain.value_objects.relation_lifecycle import (
     fold_relation_events,
 )
 
-__all__ = ["RejudgeOutcome", "RejudgeRequest", "RelationRejudge"]
+__all__ = ["RejudgeOutcome", "RejudgeRequest", "RelationRejudgeService"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,7 +47,7 @@ class RejudgeOutcome:
     judged: int
 
 
-class RelationRejudge:
+class RelationRejudgeService:
     def __init__(
         self, ledger: RelationEventRepository, judge: RelationJudge, policy: RelationPolicy
     ):

@@ -14,7 +14,7 @@ import redis.asyncio as valkey
 from langgraph.checkpoint.base import BaseCheckpointSaver
 
 from heymoa.application.services.chat_message import ChatMessageService
-from heymoa.application.services.turn_runs import TurnRuns
+from heymoa.application.services.turn_runs import TurnRunService
 from heymoa.infrastructure.agent.chatbot.runner import build_chat_runner
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -128,7 +128,7 @@ async def assembled(
             model,
             embeddings,
             external,
-            TurnRuns(
+            TurnRunService(
                 ValkeyTurnStream(stream, ttl_seconds=600, maxlen=20_000),
                 entry_of,
                 turn_timeout_seconds=60.0,
@@ -148,7 +148,7 @@ def _services(
     model: Any,
     embeddings: Any,
     external: httpx.AsyncBaseTransport | None,
-    turns: TurnRuns,
+    turns: TurnRunService,
 ) -> Services:
     models = _FixedRegistry(model)
     prompts = StaticPrompts(load_policies().prompt_fallbacks)

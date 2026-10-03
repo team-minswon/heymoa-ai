@@ -11,7 +11,7 @@ from fastapi import Path, Response
 
 from heymoa.domain.value_objects.approval import ApprovalResolution
 from heymoa.presentation.api.v1.router import internal_router
-from heymoa.presentation.dependencies import ChatDep, TurnRunsDep
+from heymoa.presentation.dependencies import ChatDep, TurnRunServiceDep
 from heymoa.presentation.schemas.chat import AgentChatMessageRequest, ResolveToolApprovalRequest
 from heymoa.presentation.schemas.errors import ErrorResponse
 
@@ -43,7 +43,7 @@ REFUSED: dict[int | str, dict[str, Any]] = {
     responses=REFUSED,
 )
 async def send_message(
-    chat_id: ChatId, payload: AgentChatMessageRequest, chat: ChatDep, turns: TurnRunsDep
+    chat_id: ChatId, payload: AgentChatMessageRequest, chat: ChatDep, turns: TurnRunServiceDep
 ) -> Response:
     # 메시지 본문과 토큰 값은 안 남깁니다. 전자는 개인정보, 후자는 비밀입니다.
     logger.info(
@@ -77,7 +77,7 @@ async def resolve_approval(
     approval_id: ApprovalId,
     payload: ResolveToolApprovalRequest,
     chat: ChatDep,
-    turns: TurnRunsDep,
+    turns: TurnRunServiceDep,
 ) -> Response:
     """멈춰 있던 실행을 같은 스트림 키에 이어 씁니다. 첫 프레임은 `tool_approval_resolved`.
 

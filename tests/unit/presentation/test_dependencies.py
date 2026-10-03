@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from heymoa.presentation.dependencies import (
     STATE_KEY,
     ChatDep,
-    TurnRunsDep,
+    TurnRunServiceDep,
 )
 
 
@@ -21,7 +21,7 @@ async def test_서비스_조회는_포화된_thread_pool을_기다리지_않습�
     @app.get("/dependencies")
     async def dependencies(
         chat: ChatDep,
-        turns: TurnRunsDep,
+        turns: TurnRunServiceDep,
     ) -> dict[str, bool]:
         actual = (chat, turns)
         return {"same_services": all(a is b for a, b in zip(actual, values, strict=True))}

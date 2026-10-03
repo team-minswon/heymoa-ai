@@ -1,6 +1,6 @@
 """RELATIONS 영역의 선택 갈래 둘(담당·기한, 프로젝트 대비)과 세 갈래 초안의 선별입니다.
 
-영역을 한 번 시도하고 실패를 영역 실패로 옮기는 일은 `MeetingGeneration` 이 합니다. 여기는 영역 하나
+영역을 한 번 시도하고 실패를 영역 실패로 옮기는 일은 `MeetingGenerationService` 이 합니다. 여기는 영역 하나
 안에서 무엇을 부르고 어떻게 거르는지만 둡니다. 세 갈래를 함께 돌리는 것은 `RelationsDraftsGenerator` 구현입니다.
 """
 

@@ -25,8 +25,8 @@ from heymoa.application.policies.callback import TrustedOrigins
 from heymoa.application.policies.runtime import ChatAdmissionPolicy, ChatDrainPolicy
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.failure_sites import failure_where
-from heymoa.application.services.meeting_execution import MeetingExecution
-from heymoa.application.services.project_execution import ProjectExecution
+from heymoa.application.services.meeting_execution import MeetingExecutionService
+from heymoa.application.services.project_execution import ProjectExecutionService
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
@@ -103,24 +103,24 @@ class Container:
     """
 
     settings: Settings
-    meeting_analysis: MeetingExecution
-    project_analysis: ProjectExecution
+    meeting_analysis: MeetingExecutionService
+    project_analysis: ProjectExecutionService
     chat: ChatMessageService
     context_classifier: ContextClassifier
     callback_origins: TrustedOrigins
     """어느 주소로 알려도 되는지입니다. 라우트가 접수 단계에서 이것으로 거릅니다."""
 
     turn_stream: TurnStream
-    """턴 프레임이 쌓이는 자리입니다. `main` 이 여기에 wire 변환기를 붙여 `TurnRuns` 를 만듭니다."""
+    """턴 프레임이 쌓이는 자리입니다. `main` 이 여기에 wire 변환기를 붙여 `TurnRunService` 를 만듭니다."""
 
     turn_timeout_seconds: float
-    """턴 하나의 상한입니다(`TurnLockPolicy.turn_timeout_seconds`). `TurnRuns` 가 이것으로 턴을 끊습니다."""
+    """턴 하나의 상한입니다(`TurnLockPolicy.turn_timeout_seconds`). `TurnRunService` 가 이것으로 턴을 끊습니다."""
 
     chat_admission: ChatAdmissionPolicy
-    """채팅 턴 상한과 거절입니다. `main` 이 `TurnRuns` 에 넘깁니다."""
+    """채팅 턴 상한과 거절입니다. `main` 이 `TurnRunService` 에 넘깁니다."""
 
     chat_drain: ChatDrainPolicy
-    """종료 때 도는 턴을 기다리는 상한입니다. `main` 이 `TurnRuns` 에 넘깁니다."""
+    """종료 때 도는 턴을 기다리는 상한입니다. `main` 이 `TurnRunService` 에 넘깁니다."""
 
     stop_intake: Callable[[], None] = lambda: None
     """분석 큐들에서 새 메시지를 더 받지 않게 합니다. 분석 큐가 꺼져 있으면 할 일이 없습니다."""

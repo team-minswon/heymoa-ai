@@ -8,7 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from heymoa.application.services.chat_message import ChatMessageService
-from heymoa.application.services.turn_runs import TurnRuns
+from heymoa.application.services.turn_runs import TurnRunService
 
 __all__ = ["Services"]
 
@@ -20,7 +20,7 @@ class Services:
     chat: ChatMessageService
     """엔드포인트 둘이 같은 인스턴스를 봐야 합니다. 승인 재개도 같은 유스케이스입니다."""
 
-    turns: TurnRuns
+    turns: TurnRunService
     """턴을 백그라운드로 돌리는 자리입니다. 종료 때 lifespan 이 여기를 기다립니다."""
 
     stop_intake: Callable[[], None] = lambda: None

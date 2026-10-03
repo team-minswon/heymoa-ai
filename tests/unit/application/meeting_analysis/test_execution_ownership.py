@@ -1,4 +1,4 @@
-"""`MeetingExecution` — 준비 대기와 실행 소유권, 실행 담당.
+"""`MeetingExecutionService` — 준비 대기와 실행 소유권, 실행 담당.
 
 담당은 시작 때 한 번 적고 늘리지 않습니다. 보관소 대역의 `clock` 이 DB 의 `now()` 자리입니다.
 """
@@ -28,7 +28,7 @@ from heymoa.application.dto.meeting_analysis.run import (
 from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.policies.callback import CallbackTarget
-from heymoa.application.services.meeting_execution import MeetingExecution
+from heymoa.application.services.meeting_execution import MeetingExecutionService
 
 REGIONS = frozenset({AnalysisRegion.RELATIONS, AnalysisRegion.EVALUATION})
 NOW = datetime(2026, 9, 29, 10, tzinfo=UTC)
@@ -142,8 +142,8 @@ class Notifier:
         self.runs.append(run)
 
 
-def _service(runs: MemoryRuns, generation: Generation) -> MeetingExecution:
-    return MeetingExecution(
+def _service(runs: MemoryRuns, generation: Generation) -> MeetingExecutionService:
+    return MeetingExecutionService(
         runs,
         generation,
         Notifier(),

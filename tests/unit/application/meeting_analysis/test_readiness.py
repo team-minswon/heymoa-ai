@@ -10,7 +10,7 @@ from heymoa.application.dto.meeting_analysis.input import AppliedRange, MeetingI
 from heymoa.application.dto.meeting_analysis.progress import AnalysisAttemptDto, AnalysisProgressDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import ReadinessWaitPolicy
-from heymoa.application.services.meeting_readiness import MeetingReadinessCheck, assess_readiness
+from heymoa.application.services.meeting_readiness import MeetingReadinessService, assess_readiness
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus, LaneStatus
 
 NOW = datetime(2026, 9, 29, 9, 0, tzinfo=UTC)
@@ -285,7 +285,7 @@ NO_WAIT = ReadinessWaitPolicy(timeout_seconds=0, interval_seconds=1)
 
 
 async def test_진행_조회_실패가_정상_빈_회의로_바뀌지_않습니다(meeting: MeetingInput) -> None:
-    failure = await MeetingReadinessCheck(
+    failure = await MeetingReadinessService(
         FailingProgress(RuntimeError("DB failure")), NO_WAIT
     ).find_failure(meeting)
     assert failure is not None and failure.code == "PROGRESS_READ_FAILED"
@@ -293,7 +293,7 @@ async def test_진행_조회_실패가_정상_빈_회의로_바뀌지_않습니�
 
 async def test_준비_조회_취소를_실패_결과로_삼키지_않습니다(meeting: MeetingInput) -> None:
     with pytest.raises(asyncio.CancelledError):
-        await MeetingReadinessCheck(
+        await MeetingReadinessService(
             FailingProgress(asyncio.CancelledError()), NO_WAIT
         ).find_failure(meeting)
 
@@ -325,9 +325,9 @@ class Clock:
         self.now += seconds
 
 
-def _waiting(progress: ChangingProgress, clock: Clock) -> MeetingReadinessCheck:
+def _waiting(progress: ChangingProgress, clock: Clock) -> MeetingReadinessService:
     wait = ReadinessWaitPolicy(timeout_seconds=3, interval_seconds=1)
-    return MeetingReadinessCheck(progress, wait, sleep=clock.sleep, monotonic=clock.monotonic)
+    return MeetingReadinessService(progress, wait, sleep=clock.sleep, monotonic=clock.monotonic)
 
 
 async def test_AI_진행이_요청의_종료_경계를_따라오면_기다렸다가_준비됩니다(

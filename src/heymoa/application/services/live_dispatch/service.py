@@ -43,7 +43,7 @@ from heymoa.application.services.live_dispatch.discovery import (
     DiscoveredNote,
     discover_notes,
 )
-from heymoa.application.services.live_dispatch.intake import Intake, NoteIntake
+from heymoa.application.services.live_dispatch.intake import Intake, NoteIntakeService
 from heymoa.application.services.live_dispatch.outcomes import lane_status_for
 from heymoa.application.services.live_dispatch.reports import (
     DispatchExecutionReport,
@@ -197,7 +197,7 @@ class LiveDispatchService:
         self._inflight: set[Tsid] = set()
         self._finished: list[DispatchNoteReport] = []
         self._group: TaskGroup | None = None
-        self._intake = NoteIntake(source, repository, lane, self._clock)
+        self._intake = NoteIntakeService(source, repository, lane, self._clock)
         self._executor = AttemptExecutor(
             runs,
             classifier,

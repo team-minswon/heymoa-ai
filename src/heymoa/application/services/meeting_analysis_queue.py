@@ -14,15 +14,17 @@ from heymoa.application.dto.meeting_analysis.run import (
 )
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.meeting_analysis import MeetingAnalysisRequests
-from heymoa.application.services.meeting_execution import MeetingExecution
+from heymoa.application.services.meeting_execution import MeetingExecutionService
 
-__all__ = ["QueuedMeetingAnalysis"]
+__all__ = ["MeetingAnalysisQueueService"]
 
 logger = logging.getLogger(__name__)
 
 
-class QueuedMeetingAnalysis:
-    def __init__(self, requests: MeetingAnalysisRequests, execution: MeetingExecution) -> None:
+class MeetingAnalysisQueueService:
+    def __init__(
+        self, requests: MeetingAnalysisRequests, execution: MeetingExecutionService
+    ) -> None:
         self._requests = requests
         self._execution = execution
 

@@ -25,7 +25,7 @@ from heymoa.domain.value_objects.live_dispatch import (
     reprocess_delay_seconds,
 )
 
-__all__ = ["Intake", "NoteIntake"]
+__all__ = ["Intake", "NoteIntakeService"]
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +39,7 @@ class Intake:
     """대기 칸에서 다시 든 구간입니다. 워터마크 규칙을 안 받습니다."""
 
 
-class NoteIntake:
+class NoteIntakeService:
     def __init__(
         self,
         source: LiveSource,

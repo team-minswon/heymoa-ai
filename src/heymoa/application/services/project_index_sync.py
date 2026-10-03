@@ -12,10 +12,10 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
 from heymoa.application.interfaces.project_knowledge_index import ProjectKnowledgeRepository
 
-__all__ = ["ProjectIndexSync"]
+__all__ = ["ProjectIndexSyncService"]
 
 
-class ProjectIndexSync:
+class ProjectIndexSyncService:
     def __init__(self, knowledge: ProjectKnowledge, index: ProjectKnowledgeRepository) -> None:
         self._knowledge = knowledge
         self._index = index

@@ -36,10 +36,10 @@ from heymoa.application.policies.meeting_analysis import ProjectCandidatePolicy
 from heymoa.application.services.rank_fusion import fused_score, ranks_of
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection
 
-__all__ = ["ProjectCandidates"]
+__all__ = ["ProjectCandidateService"]
 
 
-class ProjectCandidates:
+class ProjectCandidateService:
     def __init__(
         self,
         sync: ProjectIndexCatchUp,

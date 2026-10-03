@@ -12,15 +12,17 @@ from typing import Any
 from heymoa.application.dto.project_analysis.run import ProjectRunConflictError
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.project_analysis import ProjectAnalysisRequests
-from heymoa.application.services.project_execution import ProjectExecution
+from heymoa.application.services.project_execution import ProjectExecutionService
 
-__all__ = ["QueuedProjectAnalysis"]
+__all__ = ["ProjectAnalysisQueueService"]
 
 logger = logging.getLogger(__name__)
 
 
-class QueuedProjectAnalysis:
-    def __init__(self, requests: ProjectAnalysisRequests, execution: ProjectExecution) -> None:
+class ProjectAnalysisQueueService:
+    def __init__(
+        self, requests: ProjectAnalysisRequests, execution: ProjectExecutionService
+    ) -> None:
         self._requests = requests
         self._execution = execution
 

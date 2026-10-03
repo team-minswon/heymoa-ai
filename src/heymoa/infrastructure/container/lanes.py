@@ -8,7 +8,7 @@ from heymoa.application.interfaces.project_knowledge_index import ProjectKnowled
 from heymoa.application.interfaces.proposal_search import ProposalReader
 from heymoa.application.interfaces.transcript_search import TranscriptReader
 from heymoa.application.services.chat_message import ChatMessageService
-from heymoa.application.services.note_deletion import DeletedNoteSweep, NoteDeletedHandler
+from heymoa.application.services.note_deletion import DeletedNoteSweepService, NoteDeletedHandler
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.chatbot.runner import build_chat_runner
 from heymoa.infrastructure.container.adapters import build_sqs_client
@@ -46,7 +46,7 @@ def queue_consumer(settings: Settings, registry: Registry) -> SqsConsumer:
 
 
 def deleted_note_sweep(registry: Registry) -> DeletedNoteSweepWorker:
-    service = DeletedNoteSweep(registry.get(DeletedNoteDao))
+    service = DeletedNoteSweepService(registry.get(DeletedNoteDao))
     return DeletedNoteSweepWorker(service, interval_seconds=SWEEP_INTERVAL_SECONDS)
 
 

@@ -27,7 +27,7 @@ from heymoa.application.dto.project_analysis.run import (
 from heymoa.application.dto.project_analysis.summary import ProjectSummary
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.policies.callback import CallbackTarget
-from heymoa.application.services.project_execution import ProjectExecution
+from heymoa.application.services.project_execution import ProjectExecutionService
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.runs.project_analysis_run_dao import ProjectAnalysisRunDao
 from heymoa.infrastructure.persistence.runs.project_archive import input_version
@@ -83,8 +83,8 @@ def build(
     report_stage: Callable[[ProjectStageReport], None] | None = None,
     monotonic: Callable[[], float] = time.perf_counter,
     runs: ProjectAnalysisRunDao | None = None,
-) -> ProjectExecution:
-    return ProjectExecution(
+) -> ProjectExecutionService:
+    return ProjectExecutionService(
         runs or ProjectAnalysisRunDao(database),
         generation,
         notifier,
@@ -240,7 +240,7 @@ async def test_담당을_못_놓아도_원래_예외를_올리고_WARNING_을_�
 
 
 async def _cancel_mid_run(
-    service: ProjectExecution, generation: Generation, job: ProjectAnalysisJob
+    service: ProjectExecutionService, generation: Generation, job: ProjectAnalysisJob
 ) -> None:
     generation.entered = anyio.Event()
     generation.release = anyio.Event()

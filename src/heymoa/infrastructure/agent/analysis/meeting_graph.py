@@ -35,7 +35,7 @@ from heymoa.application.dto.meeting_analysis.result import (
 )
 from heymoa.application.dto.meeting_analysis.summary import SummaryResult
 from heymoa.application.services.meeting_generation import (
-    MeetingGeneration,
+    MeetingGenerationService,
     Outcome,
     close_summary,
     require_relations,
@@ -61,7 +61,7 @@ class LangGraphMeetingGeneration:
 
     def __init__(
         self,
-        generation: MeetingGeneration,
+        generation: MeetingGenerationService,
         callbacks: Callbacks = list,
         observer: MeetingAnalysisObserver | None = None,
     ) -> None:
@@ -108,7 +108,9 @@ class LangGraphMeetingGeneration:
                     yield first, held.pop(first)
 
 
-def _build_graph(generation: MeetingGeneration, observer: MeetingAnalysisObserver | None) -> Any:
+def _build_graph(
+    generation: MeetingGenerationService, observer: MeetingAnalysisObserver | None
+) -> Any:
     observe = _observing(observer)
     graph = StateGraph(_State)
     graph.add_node("evaluation", _evaluation_node(generation, observe))
@@ -145,7 +147,7 @@ def _observing(observer: MeetingAnalysisObserver | None) -> _Observe:
     return observe
 
 
-def _relations_node(generation: MeetingGeneration, observe: _Observe) -> Any:
+def _relations_node(generation: MeetingGenerationService, observe: _Observe) -> Any:
     async def node(state: _State) -> _State:
         job = state["job"]
         if AnalysisRegion.RELATIONS not in job.requested:
@@ -159,7 +161,7 @@ def _relations_node(generation: MeetingGeneration, observe: _Observe) -> Any:
     return node
 
 
-def _evaluation_node(generation: MeetingGeneration, observe: _Observe) -> Any:
+def _evaluation_node(generation: MeetingGenerationService, observe: _Observe) -> Any:
     async def node(state: _State) -> _State:
         job = state["job"]
         if AnalysisRegion.EVALUATION not in job.requested:
@@ -173,7 +175,7 @@ def _evaluation_node(generation: MeetingGeneration, observe: _Observe) -> Any:
     return node
 
 
-def _summary_on_node(generation: MeetingGeneration, observe: _Observe) -> Any:
+def _summary_on_node(generation: MeetingGenerationService, observe: _Observe) -> Any:
     """관계가 실패하면 모델을 부르지 않습니다. `gate` 가 같은 사유로 닫습니다."""
 
     async def node(state: _State) -> _State:
@@ -189,7 +191,7 @@ def _summary_on_node(generation: MeetingGeneration, observe: _Observe) -> Any:
     return node
 
 
-def _summary_node(generation: MeetingGeneration, observe: _Observe) -> Any:
+def _summary_node(generation: MeetingGenerationService, observe: _Observe) -> Any:
     """관계와 함께 시작합니다. 관계가 실패해도 끝까지 돌고 `gate` 가 버립니다."""
 
     async def node(state: _State) -> _State:

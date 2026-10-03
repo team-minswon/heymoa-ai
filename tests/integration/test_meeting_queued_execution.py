@@ -16,7 +16,7 @@ import pytest
 
 from heymoa.application.dto.meeting_analysis.run import MeetingAnalysisRunDto, MeetingRunStatus
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
-from heymoa.application.services.meeting_execution import MeetingExecution
+from heymoa.application.services.meeting_execution import MeetingExecutionService
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.runs.meeting_analysis_run_dao import MeetingAnalysisRunDao
 from heymoa.infrastructure.persistence.runs.meeting_archive import input_version
@@ -47,11 +47,11 @@ def request_body(job: Any) -> Any:
 @pytest.fixture
 def setup(
     database: TransactionRunner, factory: Any
-) -> tuple[MeetingExecution, Generation, Notifier]:
+) -> tuple[MeetingExecutionService, Generation, Notifier]:
     runs = MeetingAnalysisRunDao(database)
     generation = Generation()
     notifier = Notifier(runs)
-    service = MeetingExecution(
+    service = MeetingExecutionService(
         runs,
         generation,
         notifier,
@@ -152,7 +152,7 @@ async def test_HTTP_경로의_끊긴_실행은_지금처럼_중단으로_종결�
     runs = MeetingAnalysisRunDao(database)
     generation = Generation()
     notifier = Notifier(runs)
-    service = MeetingExecution(
+    service = MeetingExecutionService(
         runs,
         generation,
         notifier,
@@ -172,7 +172,9 @@ async def test_HTTP_경로의_끊긴_실행은_지금처럼_중단으로_종결�
     assert "EXECUTION_INTERRUPTED" in {item.failure.code for item in run.results if item.failure}
 
 
-async def _cancel_mid_run(service: MeetingExecution, generation: Generation, request: Any) -> None:
+async def _cancel_mid_run(
+    service: MeetingExecutionService, generation: Generation, request: Any
+) -> None:
     generation.entered = anyio.Event()
     generation.release = anyio.Event()
     task = asyncio.create_task(service.execute_queued(request, REQUESTED_AT))
@@ -224,7 +226,7 @@ async def test_종료_정리가_실패하면_WARN_만_남기고_취소를_올립
 
     runs = BrokenRelease(database)
     generation = Generation()
-    service = MeetingExecution(
+    service = MeetingExecutionService(
         runs,
         generation,
         Notifier(runs),
@@ -246,8 +248,8 @@ async def test_종료_정리가_실패하면_WARN_만_남기고_취소를_올립
     assert "OSError" in caplog.text
 
 
-def _answering(database: TransactionRunner, client: httpx.AsyncClient) -> MeetingExecution:
-    return MeetingExecution(
+def _answering(database: TransactionRunner, client: httpx.AsyncClient) -> MeetingExecutionService:
+    return MeetingExecutionService(
         MeetingAnalysisRunDao(database),
         Generation(),
         HttpMeetingResultNotifier(client),
