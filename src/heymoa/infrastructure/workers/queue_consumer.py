@@ -582,7 +582,7 @@ class AnalysisQueueConsumer(SqsConsumer):
         self._redelivery_alerted.discard(str(message.get("MessageId")))
 
     def _alert_redelivered(self, message: Mapping[str, Any]) -> None:
-        """임대에 막힌 중복·종료 때 되돌림·배포 중 404 도 받기 횟수를 씁니다. 몇 번은 정상입니다."""
+        """담당에 막힌 중복·종료 때 되돌림·배포 중 404 도 받기 횟수를 씁니다. 몇 번은 정상입니다."""
         count = int(message.get("Attributes", {}).get("ApproximateReceiveCount", 0))
         message_id = str(message.get("MessageId"))
         if count < REDELIVERY_ALERT_COUNT or message_id in self._redelivery_alerted:
@@ -596,7 +596,7 @@ class AnalysisQueueConsumer(SqsConsumer):
         )
 
     async def _keep_invisible(self, queue_url: str, message: Mapping[str, Any]) -> None:
-        """도는 동안 다른 태스크가 같은 메시지를 받지 않게 합니다. 못 늘리면 중복 수신이 실행 임대에 막힙니다."""
+        """도는 동안 다른 태스크가 같은 메시지를 받지 않게 합니다. 못 늘리면 중복 수신이 실행 담당에 막힙니다."""
         while True:
             await self._sleep(EXTEND_EVERY_SECONDS)
             try:

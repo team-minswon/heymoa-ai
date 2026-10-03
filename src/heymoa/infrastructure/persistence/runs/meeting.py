@@ -20,7 +20,7 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.meeting_runs import MeetingAnalysisRunRepository
 from heymoa.infrastructure.injection import component
 from heymoa.infrastructure.persistence.database.repository import transactional
-from heymoa.infrastructure.persistence.database.transaction import current_session, database_now
+from heymoa.infrastructure.persistence.database.transaction import current_session
 from heymoa.infrastructure.persistence.deleted_notes import DeletedNoteRecord
 from heymoa.infrastructure.persistence.runs.meeting_archive import archive_region, snapshot_job
 from heymoa.infrastructure.persistence.runs.repository import AnalysisRunDao
@@ -51,7 +51,7 @@ class MeetingAnalysisRunDao(AnalysisRunDao[MeetingAnalysisRunDto], MeetingAnalys
                 callback_url=job.callback.url,
                 snapshot=snapshot,
                 status=MeetingRunStatus.ACCEPTED,
-                owner=None,
+                claimed_by=None,
                 results={},
             )
             .on_conflict_do_nothing(index_elements=[MeetingRunRecord.request_id])
@@ -64,21 +64,12 @@ class MeetingAnalysisRunDao(AnalysisRunDao[MeetingAnalysisRunDto], MeetingAnalys
         return run
 
     @transactional()
-    def interrupt_stale(self, run_id: Tsid) -> MeetingAnalysisRunDto | None:
-        now = database_now()
-        return self._take(run_id, lambda run: run.interrupt_stale(now))
-
-    @transactional()
     def update_region(
         self,
         run_id: Tsid,
-        owner: Tsid,
+        claimed_by: Tsid,
         region: AnalysisRegion,
         result: RegionSuccess[RegionResult] | RegionFailure,
     ) -> MeetingAnalysisRunDto:
         archived = archive_region(region, result)
-        return self._change(run_id, lambda run: run.record_region(owner, archived))
-
-    @transactional()
-    def update_interrupted(self, run_id: Tsid, expected_owner: Tsid) -> MeetingAnalysisRunDto:
-        return self._change(run_id, lambda run: run.interrupt(expected_owner))
+        return self._apply(run_id, lambda run: run.record_region(claimed_by, archived))

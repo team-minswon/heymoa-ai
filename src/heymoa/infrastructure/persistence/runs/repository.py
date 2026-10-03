@@ -1,12 +1,12 @@
 """회의 · 프로젝트 실행 보관소가 같이 쓰는 몸통입니다. 행을 잠그고 → 도메인 규칙을 적용하고 → 레코드에 반영합니다.
 
-임대 판정(누가 쥐었나 · 지났나)은 도메인 `MeetingRun` · `ProjectRun` 이 하고, 시각은 DB 시계로 넘깁니다
+담당 판정(누가 쥐었나 · 지났나)은 도메인 `MeetingRun` · `ProjectRun` 이 하고, 시각은 DB 시계로 넘깁니다
 (ADR 2026-09-29-analysis-run-lease). 커밋은 트랜잭션 경계가 합니다.
 """
 
 from collections.abc import Callable
-from datetime import datetime, timedelta
-from typing import Any, ClassVar, Protocol, Self
+from datetime import datetime
+from typing import Any, ClassVar
 
 from sqlalchemy import select
 
@@ -22,17 +22,10 @@ from heymoa.infrastructure.persistence.runs.rows import RunRecord
 __all__ = ["AnalysisRunDao"]
 
 
-class _LeasedRun(Protocol):
-    def start(self, owner: Tsid, lease_expires_at: datetime) -> Self: ...
+class AnalysisRunDao[RunT](BaseDao):
+    """회의 · 프로젝트 실행 보관소의 몸통입니다. 담당 잡기 · 놓기 · 이어받기 같은 판정은 도메인 Dto 의 규칙이 하고,
+    여기서는 행을 잠그고 그 규칙을 DB 시계의 지금과 함께 적용해 저장합니다(ADR 2026-09-29-analysis-run-lease)."""
 
-    def restart_stale(self, now: datetime) -> Self | None: ...
-
-    def release(self, expected_owner: Tsid) -> Self: ...
-
-    def drop_lease(self, owner: Tsid, now: datetime) -> Self: ...
-
-
-class AnalysisRunDao[RunT: _LeasedRun](BaseDao):
     record_type: ClassVar[type[RunRecord]]
     missing: ClassVar[type[Exception]]
 
@@ -44,37 +37,29 @@ class AnalysisRunDao[RunT: _LeasedRun](BaseDao):
         return record.to_run() if record is not None else None
 
     @transactional()
-    def start(self, run_id: Tsid, owner: Tsid, lease_seconds: float) -> RunT:
-        expires_at = database_now() + timedelta(seconds=lease_seconds)
-        return self._change(run_id, lambda run: run.start(owner, expires_at))
-
-    @transactional()
-    def restart_stale(self, run_id: Tsid) -> RunT | None:
-        now = database_now()
-        return self._take(run_id, lambda run: run.restart_stale(now))
-
-    @transactional()
-    def release(self, run_id: Tsid, expected_owner: Tsid) -> RunT:
-        return self._change(run_id, lambda run: run.release(expected_owner))
-
-    @transactional()
-    def drop_lease(self, run_id: Tsid, owner: Tsid) -> RunT:
-        now = database_now()
-        return self._change(run_id, lambda run: run.drop_lease(owner, now))
-
-    def _change(self, run_id: Tsid, rule: Callable[[RunT], RunT]) -> RunT:
-        """행을 잠그고 규칙을 적용합니다. 바뀐 칸은 커밋 때 UPDATE 로 나갑니다."""
+    def update(self, run_id: Tsid, change: Callable[[RunT, datetime], RunT]) -> RunT:
+        """행을 잠그고 `change(실행, DB 시계의 지금)` 을 적용해 저장합니다. 규칙이 올린 충돌은 그대로 올립니다."""
         record = self._locked(run_id)
-        run = rule(record.to_run())
+        run = change(record.to_run(), database_now())
         record.apply(run)
         return run
 
-    def _take(self, run_id: Tsid, rule: Callable[[RunT], RunT | None]) -> RunT | None:
-        """규칙이 넘겨받기를 거절하면(None) 아무것도 쓰지 않습니다."""
+    @transactional()
+    def try_update(
+        self, run_id: Tsid, change: Callable[[RunT, datetime], RunT | None]
+    ) -> RunT | None:
+        """`change` 가 None 이면 아무것도 쓰지 않고 None 입니다. 담당 기한이 남은 실행을 이어받지 않는 자리입니다."""
         record = self._locked(run_id)
-        run = rule(record.to_run())
+        run = change(record.to_run(), database_now())
         if run is not None:
             record.apply(run)
+        return run
+
+    def _apply(self, run_id: Tsid, rule: Callable[[RunT], RunT]) -> RunT:
+        """경계 안에서 행을 잠그고 규칙을 적용합니다. 보관 직렬화가 필요한 쓰기(영역 · 결과)가 씁니다."""
+        record = self._locked(run_id)
+        run = rule(record.to_run())
+        record.apply(run)
         return run
 
     def _locked(self, run_id: Tsid) -> Any:

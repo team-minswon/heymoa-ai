@@ -44,7 +44,7 @@ class ProjectAnalysisRunDao(AnalysisRunDao[ProjectAnalysisRunDto], ProjectAnalys
                 callback_url=request.callback.url,
                 snapshot=snapshot,
                 status=ProjectRunStatus.ACCEPTED,
-                owner=None,
+                claimed_by=None,
                 result=None,
             )
             .on_conflict_do_nothing(index_elements=[ProjectRunRecord.request_id])
@@ -58,7 +58,7 @@ class ProjectAnalysisRunDao(AnalysisRunDao[ProjectAnalysisRunDto], ProjectAnalys
 
     @transactional()
     def update_result(
-        self, run_id: Tsid, owner: Tsid, result: ProjectSuccess | ProjectFailure
+        self, run_id: Tsid, claimed_by: Tsid, result: ProjectSuccess | ProjectFailure
     ) -> ProjectAnalysisRunDto:
         archived = archive_result(result)
-        return self._change(run_id, lambda run: run.record_result(owner, archived))
+        return self._apply(run_id, lambda run: run.record_result(claimed_by, archived))

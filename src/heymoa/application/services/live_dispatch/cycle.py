@@ -59,7 +59,7 @@ from heymoa.application.services.live_dispatch.validation import (
     validate_snapshot,
 )
 from heymoa.application.services.relations.flow import LiveRelationService
-from heymoa.application.services.run_leases import let_go
+from heymoa.application.services.run_claims import let_go
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus
 
 __all__ = ["AttemptExecutor"]

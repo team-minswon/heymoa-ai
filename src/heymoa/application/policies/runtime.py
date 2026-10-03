@@ -119,7 +119,7 @@ class LiveLanePolicy(BaseModel):
     """폴링 한 번이 띄우는 관계 흐름 수입니다. 남은 회의는 다음 주기가 봅니다."""
 
     relation_lease_seconds: float = Field(gt=0)
-    """관계 흐름이 회의를 쥐는 임대 길이입니다. 흐름은 끝나면 놓으므로 이 값은 태스크가 죽었을 때
+    """관계 흐름이 회의를 쥐는 담당 길이입니다. 흐름은 끝나면 놓으므로 이 값은 태스크가 죽었을 때
     그 회의의 관계가 멈추는 시간입니다. 흐름 한 번보다 짧으면 도는 중에 남이 넘겨받아 이력 충돌이 납니다."""
 
     judge_timeout_seconds: float = Field(gt=0)

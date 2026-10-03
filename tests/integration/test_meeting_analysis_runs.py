@@ -36,6 +36,7 @@ from heymoa.infrastructure.persistence.runs.meeting import MeetingAnalysisRunDao
 from heymoa.infrastructure.persistence.runs.rows import MeetingRunRecord
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.database import database_for
+from tests.doubles.run_claims import claim, interrupt
 from tests.unit.application.meeting_analysis import conftest as base
 
 # 행 잠금·연결 오류 주입·정리 범위를 같은 DB fixture로 유지하려고 저장 경계 검증을 함께 둡니다.
@@ -114,7 +115,7 @@ async def test_부분_보관_뒤_재진입은_성공을_보존하고_늦은_쓰�
 ) -> None:
     runs = MeetingAnalysisRunDao(database)
     await runs.get_or_create(job)
-    await runs.start(job.run_id, OWNER, LEASE)
+    await runs.update(job.run_id, claim(OWNER, LEASE))
     saved = await runs.update_region(
         job.run_id,
         OWNER,
@@ -122,7 +123,7 @@ async def test_부분_보관_뒤_재진입은_성공을_보존하고_늦은_쓰�
         RegionSuccess(Tsid(902), RelationResult((), ())),
     )
     restarted = MeetingAnalysisRunDao(database)
-    terminal = await restarted.update_interrupted(job.run_id, OWNER)
+    terminal = await restarted.update(job.run_id, interrupt(OWNER))
     assert (terminal.status, terminal.results[0], terminal.results[1].failure) == (
         MeetingRunStatus.TERMINAL,
         saved.results[0],
@@ -140,7 +141,7 @@ async def test_영역_셋의_부분_보관은_관계_성공과_요약_실패를_
     three = replace(job, requested=frozenset(AnalysisRegion))
     runs = MeetingAnalysisRunDao(database)
     await runs.get_or_create(three)
-    await runs.start(three.run_id, OWNER, LEASE)
+    await runs.update(three.run_id, claim(OWNER, LEASE))
     await runs.update_region(
         three.run_id,
         OWNER,
@@ -173,7 +174,7 @@ async def test_중복_영역_보관은_같은_결과만_허용합니다(
 ) -> None:
     runs = MeetingAnalysisRunDao(database)
     await runs.get_or_create(job)
-    await runs.start(job.run_id, OWNER, LEASE)
+    await runs.update(job.run_id, claim(OWNER, LEASE))
     result = RegionFailure("FAILED", "실패했습니다.")
     saved = await runs.update_region(job.run_id, OWNER, AnalysisRegion.RELATIONS, result)
     assert await runs.update_region(job.run_id, OWNER, AnalysisRegion.RELATIONS, result) == saved
@@ -188,11 +189,11 @@ async def test_다른_소유자와_중복_시작은_거절합니다(
 ) -> None:
     runs = MeetingAnalysisRunDao(database)
     await runs.get_or_create(job)
-    await runs.start(job.run_id, OWNER, LEASE)
+    await runs.update(job.run_id, claim(OWNER, LEASE))
     with pytest.raises(MeetingRunConflictError):
-        await runs.start(job.run_id, Tsid(999), LEASE)
+        await runs.update(job.run_id, claim(Tsid(999), LEASE))
     with pytest.raises(MeetingRunConflictError):
-        await runs.update_interrupted(job.run_id, Tsid(999))
+        await runs.update(job.run_id, interrupt(Tsid(999)))
 
 
 async def test_없는_보관과_손상된_보관을_구분합니다(
@@ -212,7 +213,7 @@ async def test_관계를_보관하고_다시_읽어도_만든_당시의_정의_�
 ) -> None:
     runs = MeetingAnalysisRunDao(database)
     await runs.get_or_create(job)
-    await runs.start(job.run_id, OWNER, LEASE)
+    await runs.update(job.run_id, claim(OWNER, LEASE))
     relation = build_relation(
         load_policies().relations,
         resolve_label(job.inputs, "T1"),
@@ -237,7 +238,7 @@ async def test_본문_손상을_결과_없음으로_숨기지_않습니다(
 ) -> None:
     runs = MeetingAnalysisRunDao(database)
     await runs.get_or_create(job)
-    await runs.start(job.run_id, OWNER, LEASE)
+    await runs.update(job.run_id, claim(OWNER, LEASE))
     await runs.update_region(
         job.run_id,
         OWNER,
@@ -260,7 +261,7 @@ async def test_보관_실패는_전파하고_부분_결과는_남지_않습니�
 ) -> None:
     runs = MeetingAnalysisRunDao(database)
     await runs.get_or_create(job)
-    before = await runs.start(job.run_id, OWNER, LEASE)
+    before = await runs.update(job.run_id, claim(OWNER, LEASE))
     engine = database.engine
 
     def fail(*args: Any) -> None:
@@ -320,7 +321,7 @@ async def test_동시_영역_보관은_서로를_덮지_않고_종결합니다(
 ) -> None:
     runs = MeetingAnalysisRunDao(database)
     await runs.get_or_create(job)
-    await runs.start(job.run_id, OWNER, LEASE)
+    await runs.update(job.run_id, claim(OWNER, LEASE))
     writes = await asyncio.gather(
         *(
             runs.update_region(job.run_id, OWNER, region, RegionFailure("FAILED", "실패했습니다."))
@@ -341,7 +342,7 @@ async def test_미요청_영역은_거절하고_새_요청은_별도_실행으�
     runs = MeetingAnalysisRunDao(database)
     job = replace(job, requested=frozenset({AnalysisRegion.RELATIONS}))
     await runs.get_or_create(job)
-    await runs.start(job.run_id, OWNER, LEASE)
+    await runs.update(job.run_id, claim(OWNER, LEASE))
     with pytest.raises(MeetingRunConflictError):
         await runs.update_region(
             job.run_id, OWNER, AnalysisRegion.EVALUATION, RegionFailure("FAILED", "실패했습니다.")

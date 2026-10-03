@@ -1,4 +1,4 @@
-"""큐로 온 프로젝트 분석 실행 — 실행 임대·재전달·끊긴 실행 재시작 (APP-786).
+"""큐로 온 프로젝트 분석 실행 — 실행 담당·재전달·끊긴 실행 재시작 (APP-786).
 
 결과를 보냈는지를 돌려주어 소비자가 그때만 메시지를 지웁니다. 끊긴 실행은 한 번 처음부터 다시 돌고,
 종료로 취소된 실행은 그 한 번을 쓰지 않고 접수로 돌아갑니다.
@@ -32,6 +32,7 @@ from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
 from heymoa.infrastructure.persistence.runs.project import ProjectAnalysisRunDao
 from heymoa.infrastructure.persistence.runs.project_archive import input_version
 from heymoa.infrastructure.server.project_notifier import HttpProjectResultNotifier
+from tests.doubles.run_claims import claim, drops, reclaim_expired, releases
 from tests.factories.policies import RUN_LEASE
 from tests.integration import test_project_analysis_runs as storage
 
@@ -111,12 +112,12 @@ async def test_새_요청은_생성하고_전달한_뒤_참입니다(
     )
 
 
-async def test_다른_태스크의_임대가_남았으면_생성도_전달도_없이_거짓입니다(
+async def test_다른_태스크의_담당이_남았으면_생성도_전달도_없이_거짓입니다(
     database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
     runs = ProjectAnalysisRunDao(database)
     await runs.get_or_create(job)
-    await runs.start(job.run_id, new_tsid(), 60)
+    await runs.update(job.run_id, claim(new_tsid(), 60))
     generation, notifier = Generation(), Notifier()
 
     assert (
@@ -173,7 +174,7 @@ async def test_끊긴_실행은_처음부터_한_번_다시_돕니다(
 ) -> None:
     runs = ProjectAnalysisRunDao(database)
     await runs.get_or_create(job)
-    await runs.start(job.run_id, new_tsid(), -1)
+    await runs.update(job.run_id, claim(new_tsid(), -1))
     generation, notifier = Generation(), Notifier()
 
     assert await build(database, generation, notifier).execute_queued(job.request, REQUESTED_AT)
@@ -189,9 +190,9 @@ async def test_두_번째로_끊기면_중단으로_종결해_보냅니다(
 ) -> None:
     runs = ProjectAnalysisRunDao(database)
     await runs.get_or_create(job)
-    await runs.start(job.run_id, new_tsid(), -1)
-    assert await runs.restart_stale(job.run_id) is not None
-    await runs.start(job.run_id, new_tsid(), -1)
+    await runs.update(job.run_id, claim(new_tsid(), -1))
+    assert await runs.try_update(job.run_id, reclaim_expired) is not None
+    await runs.update(job.run_id, claim(new_tsid(), -1))
     generation, notifier = Generation(), Notifier()
 
     assert await build(database, generation, notifier).execute_queued(job.request, REQUESTED_AT)
@@ -202,7 +203,7 @@ async def test_두_번째로_끊기면_중단으로_종결해_보냅니다(
     assert run.result.failure.code == "EXECUTION_INTERRUPTED"
 
 
-async def test_생성이_실패하면_그_자리에서_임대를_놓아_다음_수신이_곧바로_다시_돕니다(
+async def test_생성이_실패하면_그_자리에서_담당을_놓아_다음_수신이_곧바로_다시_돕니다(
     database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
     with pytest.raises(RuntimeError, match="process stopped"):
@@ -214,21 +215,28 @@ async def test_생성이_실패하면_그_자리에서_임대를_놓아_다음_�
     assert generation.calls == 1 and len(notifier.runs) == 1
 
 
-async def test_임대를_못_놓아도_원래_예외를_올리고_WARNING_을_남깁니다(
+async def test_담당을_못_놓아도_원래_예외를_올리고_WARNING_을_남깁니다(
     database: TransactionRunner,
     factory: Any,
     job: ProjectAnalysisJob,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     class StuckDrop(ProjectAnalysisRunDao):
-        async def drop_lease(self, run_id: Tsid, owner: Tsid) -> ProjectAnalysisRunDto:
-            raise OSError("db down")
+        async def update(
+            self,
+            run_id: Tsid,
+            change: Callable[[ProjectAnalysisRunDto, datetime], ProjectAnalysisRunDto],
+        ) -> ProjectAnalysisRunDto:
+            before = await self.find_by_id(run_id)
+            if before is not None and drops(before, change):
+                raise OSError("db down")
+            return await super().update(run_id, change)
 
     service = build(database, Crashing(), Notifier(), runs=StuckDrop(database))
     with caplog.at_level(logging.WARNING), pytest.raises(RuntimeError, match="process stopped"):
         await service.execute_queued(job.request, REQUESTED_AT)
 
-    assert "임대를 못 놓았습니다" in caplog.text and "where=" in caplog.text
+    assert "담당을 못 놓았습니다" in caplog.text and "where=" in caplog.text
 
 
 async def _cancel_mid_run(
@@ -253,7 +261,7 @@ async def test_종료로_취소된_실행은_재시작_횟수를_쓰지_않고_�
     await _cancel_mid_run(service, generation, job)
 
     run = await ProjectAnalysisRunDao(database).get_or_create(job)
-    assert (run.status, run.owner, run.restarted) == (ProjectRunStatus.ACCEPTED, None, False)
+    assert (run.status, run.claimed_by, run.restarted) == (ProjectRunStatus.ACCEPTED, None, False)
 
 
 async def test_두_번_연달아_종료돼도_다음_수신은_결과를_냅니다(
@@ -277,8 +285,15 @@ async def test_종료_정리가_실패하면_WARNING_만_남기고_취소를_올
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     class BrokenRelease(ProjectAnalysisRunDao):
-        async def release(self, run_id: Tsid, expected_owner: Tsid) -> ProjectAnalysisRunDto:
-            raise OSError("db down")
+        async def update(
+            self,
+            run_id: Tsid,
+            change: Callable[[ProjectAnalysisRunDto, datetime], ProjectAnalysisRunDto],
+        ) -> ProjectAnalysisRunDto:
+            before = await self.find_by_id(run_id)
+            if before is not None and releases(before, change):
+                raise OSError("db down")
+            return await super().update(run_id, change)
 
     runs = BrokenRelease(database)
     generation = Generation()
@@ -288,8 +303,8 @@ async def test_종료_정리가_실패하면_WARNING_만_남기고_취소를_올
         await _cancel_mid_run(service, generation, job)
 
     run = await runs.get_or_create(job)
-    assert (run.status, run.is_leased(datetime.now(UTC))) == (ProjectRunStatus.RUNNING, True), (
-        "못 되돌렸으니 다음 수신이 임대 만료 뒤에 끊긴 실행으로 넘겨받습니다"
+    assert (run.status, run.is_claimed(datetime.now(UTC))) == (ProjectRunStatus.RUNNING, True), (
+        "못 되돌렸으니 다음 수신이 담당 기한 만료 뒤에 끊긴 실행으로 넘겨받습니다"
     )
     assert "OSError" in caplog.text
 
@@ -299,12 +314,14 @@ async def test_다른_태스크가_먼저_넘겨받았으면_전달_없이_거�
     database: TransactionRunner, factory: Any, job: ProjectAnalysisJob, step: str
 ) -> None:
     class Taken(ProjectAnalysisRunDao):
-        async def start(
-            self, run_id: Tsid, owner: Tsid, lease_seconds: float
+        async def update(
+            self,
+            run_id: Tsid,
+            change: Callable[[ProjectAnalysisRunDto, datetime], ProjectAnalysisRunDto],
         ) -> ProjectAnalysisRunDto:
             if step == "start":
                 raise ProjectRunConflictError("다른 태스크가 먼저 시작")
-            return await super().start(run_id, owner, lease_seconds)
+            return await super().update(run_id, change)
 
         async def update_result(
             self, run_id: Tsid, owner: Tsid, result: Any

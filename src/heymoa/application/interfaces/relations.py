@@ -94,18 +94,18 @@ class RelationQueueRepository(ABC):
 
 
 class RelationClaimRepository(ABC):
-    """회의 하나의 관계 흐름을 태스크 하나만 돌리게 하는 임대입니다. 판정 동안 연결을 쥐지 않습니다.
+    """회의 하나의 관계 흐름을 태스크 하나만 돌리게 하는 담당입니다. 판정 동안 연결을 쥐지 않습니다.
 
     저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다.
     """
 
     @abstractmethod
-    async def take_relation_lease(self, note_id: Tsid, owner: Tsid, seconds: float) -> bool:
-        """임대가 비었거나 지났으면 `owner` 가 `seconds` 동안 잡고 참을 냅니다. 남이 쥐고 있으면 거짓입니다."""
+    async def claim(self, note_id: Tsid, owner: Tsid, seconds: float) -> bool:
+        """담당이 비었거나 지났으면 `owner` 가 `seconds` 동안 잡고 참을 냅니다. 남이 쥐고 있으면 거짓입니다."""
 
     @abstractmethod
-    async def release_relation_lease(self, note_id: Tsid, owner: Tsid) -> None:
-        """`owner` 가 쥔 임대만 놓습니다. 지나서 남이 넘겨받은 임대는 건드리지 않습니다."""
+    async def unclaim(self, note_id: Tsid, owner: Tsid) -> None:
+        """`owner` 가 쥔 담당만 놓습니다. 지나서 남이 넘겨받은 담당은 건드리지 않습니다."""
 
 
 class RelationLedgerError(Exception):

@@ -1,11 +1,12 @@
-"""큐로 온 회의 분석 실행 — 실행 임대·재전달·끊긴 실행 재시작 (APP-751, APP-766).
+"""큐로 온 회의 분석 실행 — 실행 담당·재전달·끊긴 실행 재시작 (APP-751, APP-766).
 
-HTTP 경로와 같은 run·임대 위에서 돕니다. 다른 것은 셋입니다 — 결과를 보냈는지를 돌려주어
+HTTP 경로와 같은 run·담당 위에서 돕니다. 다른 것은 셋입니다 — 결과를 보냈는지를 돌려주어
 소비자가 그때만 메시지를 지우고, 끊긴 실행은 한 번 처음부터 다시 돌고, 큐 대기를 남깁니다.
 """
 
 import asyncio
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -21,6 +22,7 @@ from heymoa.infrastructure.persistence.runs.meeting import MeetingAnalysisRunDao
 from heymoa.infrastructure.persistence.runs.meeting_archive import input_version
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
 from tests.doubles.ports import idle_indexing
+from tests.doubles.run_claims import claim, releases
 from tests.factories.policies import RUN_LEASE
 from tests.integration import test_meeting_analysis_runs as storage
 from tests.integration.test_meeting_execution import Generation, Notifier
@@ -76,13 +78,13 @@ async def test_새_요청은_생성하고_전달한_뒤_참입니다(
     assert len(started) == 1 and "queued_ms=90000" in started[0]
 
 
-async def test_다른_태스크의_임대가_남았으면_생성도_전달도_없이_거짓입니다(
+async def test_다른_태스크의_담당이_남았으면_생성도_전달도_없이_거짓입니다(
     database: TransactionRunner, setup: Any, factory: Any, request_body: Any
 ) -> None:
     service, generation, notifier = setup
     runs = MeetingAnalysisRunDao(database)
     run = await service.accept(request_body)
-    await runs.start(run.run_id, Tsid(77), 150)
+    await runs.update(run.run_id, claim(Tsid(77), 150))
 
     assert await service.execute_queued(request_body, REQUESTED_AT) is False
 
@@ -210,8 +212,15 @@ async def test_종료_정리가_실패하면_WARN_만_남기고_취소를_올립
     database: TransactionRunner, request_body: Any, caplog: Any
 ) -> None:
     class BrokenRelease(MeetingAnalysisRunDao):
-        async def release(self, run_id: Tsid, expected_owner: Tsid) -> MeetingAnalysisRunDto:
-            raise OSError("db down")
+        async def update(
+            self,
+            run_id: Tsid,
+            change: Callable[[MeetingAnalysisRunDto, datetime], MeetingAnalysisRunDto],
+        ) -> MeetingAnalysisRunDto:
+            before = await self.find_by_id(run_id)
+            if before is not None and releases(before, change):
+                raise OSError("db down")
+            return await super().update(run_id, change)
 
     runs = BrokenRelease(database)
     generation = Generation()
@@ -231,8 +240,8 @@ async def test_종료_정리가_실패하면_WARN_만_남기고_취소를_올립
 
     run = await runs.find_by_id(generation.calls[0][0])
     assert run is not None
-    assert (run.status, run.is_leased(datetime.now(UTC))) == (MeetingRunStatus.RUNNING, True), (
-        "못 되돌렸으니 다음 수신이 임대 만료 뒤에 끊긴 실행으로 넘겨받습니다"
+    assert (run.status, run.is_claimed(datetime.now(UTC))) == (MeetingRunStatus.RUNNING, True), (
+        "못 되돌렸으니 다음 수신이 담당 기한 만료 뒤에 끊긴 실행으로 넘겨받습니다"
     )
     assert "OSError" in caplog.text
 

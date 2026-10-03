@@ -481,7 +481,7 @@ def _relation_service(database: TransactionRunner, flow: RelationFlow) -> LiveRe
 async def test_두_태스크가_같은_회의의_관계_흐름을_띄우면_판정은_한쪽만_한다(
     database: TransactionRunner,
 ) -> None:
-    """태스크마다 프로세스가 달라 메모리의 실행 표시로는 못 막습니다. 판정 전에 DB 임대로 막습니다."""
+    """태스크마다 프로세스가 달라 메모리의 실행 표시로는 못 막습니다. 판정 전에 DB 담당로 막습니다."""
     flow = _GatedFlow()
     first, second = _relation_service(database, flow), _relation_service(database, flow)
     snapshot = _relation_snapshot()
@@ -490,7 +490,7 @@ async def test_두_태스크가_같은_회의의_관계_흐름을_띄우면_판�
         await first.start_relations(snapshot, ())
         with anyio.fail_after(5):
             await flow.entered.wait()
-        # 둘째가 임대 없이 들어가면 풀어 주기 전까지 끝나지 않아 여기서 시간 초과로 실패합니다.
+        # 둘째가 담당 없이 들어가면 풀어 주기 전까지 끝나지 않아 여기서 시간 초과로 실패합니다.
         with anyio.move_on_after(1):
             await second.start_relations(snapshot, ())
         flow.release.set()
@@ -526,7 +526,7 @@ async def test_열린_시도는_연_시각과_함께_읽힌다(repository: Repos
     assert state.attempt is not None and state.attempt.started_at is not None
 
 
-async def test_임대에_막힌_신호의_끝점_변화는_다음_tick_에_다시_돈다(
+async def test_담당에_막힌_신호의_끝점_변화는_다음_tick_에_다시_돈다(
     database: TransactionRunner,
 ) -> None:
     """폴링은 판정 안 받은 명제만 집어 끝점 변화를 다시 찾지 못합니다. 막힌 신호가 버리면 그 변화는 사라집니다."""

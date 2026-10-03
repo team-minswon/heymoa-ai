@@ -37,9 +37,11 @@ class RunRecord(Base):
     input_version: Mapped[str] = mapped_column(String)
     callback_url: Mapped[str] = mapped_column(String)
     snapshot: Mapped[bytes] = mapped_column(LargeBinary)
-    owner: Mapped[Tsid | None] = mapped_column(TsidColumn)
+    claimed_by: Mapped[Tsid | None] = mapped_column("owner", TsidColumn)
     restarted: Mapped[bool] = mapped_column(Boolean, default=False)
-    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    claimed_until: Mapped[datetime | None] = mapped_column(
+        "lease_expires_at", DateTime(timezone=True)
+    )
 
 
 class MeetingRunRecord(RunRecord):
@@ -69,19 +71,19 @@ class MeetingRunRecord(RunRecord):
             self.callback_url,
             self.snapshot,
             self.status,
-            self.owner,
+            self.claimed_by,
             results,
             *snapshot_references(self.snapshot),
             restarted=self.restarted,
-            lease_expires_at=self.lease_expires_at,
+            claimed_until=self.claimed_until,
         )
 
     def apply(self, run: MeetingAnalysisRunDto) -> None:
         self.status = run.status
-        self.owner = run.owner
+        self.claimed_by = run.claimed_by
         self.results = {item.region.value: encode_region(item) for item in run.results}
         self.restarted = run.restarted
-        self.lease_expires_at = run.lease_expires_at
+        self.claimed_until = run.claimed_until
 
 
 class ProjectRunRecord(RunRecord):
@@ -101,15 +103,15 @@ class ProjectRunRecord(RunRecord):
             self.callback_url,
             self.snapshot,
             self.status,
-            self.owner,
+            self.claimed_by,
             decode_result(self.result) if self.result is not None else None,
             self.restarted,
-            self.lease_expires_at,
+            self.claimed_until,
         )
 
     def apply(self, run: ProjectAnalysisRunDto) -> None:
         self.status = run.status
-        self.owner = run.owner
+        self.claimed_by = run.claimed_by
         self.result = encode_result(run.result) if run.result is not None else None
         self.restarted = run.restarted
-        self.lease_expires_at = run.lease_expires_at
+        self.claimed_until = run.claimed_until

@@ -1,3 +1,5 @@
+from collections.abc import Callable
+from datetime import datetime
 from typing import Protocol
 
 from heymoa.application.dto.project_analysis.input import ProjectSnapshot
@@ -59,30 +61,29 @@ class ProjectAnalysisRunRepository(Protocol):
         """없는 실행만 None이며 조회·손상 오류는 전파합니다."""
         ...
 
-    async def start(self, run_id: Tsid, owner: Tsid, lease_seconds: float) -> ProjectAnalysisRunDto:
-        """접수 실행을 소유자와 임대 만료 시각(보관소 시계 + `lease_seconds`)을 한 번 적어 시작합니다.
-        다른 상태는 충돌입니다."""
+    async def update(
+        self,
+        run_id: Tsid,
+        change: Callable[[ProjectAnalysisRunDto, datetime], ProjectAnalysisRunDto],
+    ) -> ProjectAnalysisRunDto:
+        """행을 잠그고 `change(실행, 보관소 시계의 지금)` 을 적용해 저장합니다. 담당 잡기(`claim`) · 놓기(`unclaim` ·
+        `drop_claim`) · 중단(`interrupt`) 같은 규칙은 Dto 가 갖고, 규칙이 올린 충돌은 그대로 올립니다."""
         ...
 
-    async def restart_stale(self, run_id: Tsid) -> ProjectAnalysisRunDto | None:
-        """임대가 지난 실행을 보관소 시계로 판정해 같은 트랜잭션에서 넘겨받습니다(`ProjectAnalysisRunDto.restart_stale`).
-        처음 끊긴 것은 접수로, 두 번째는 중단으로 닫습니다. 임대가 남았으면 None 입니다."""
-        ...
-
-    async def release(self, run_id: Tsid, expected_owner: Tsid) -> ProjectAnalysisRunDto:
-        """우리 종료로 끊긴 실행을 새 접수로 되돌립니다. 재시작 횟수는 그대로입니다. 실행 중이 아니거나
-        owner 가 다르면 충돌입니다."""
-        ...
-
-    async def drop_lease(self, run_id: Tsid, owner: Tsid) -> ProjectAnalysisRunDto:
-        """소유자가 임대 만료를 보관소 시계의 지금으로 당깁니다. owner 가 다르면 충돌입니다."""
+    async def try_update(
+        self,
+        run_id: Tsid,
+        change: Callable[[ProjectAnalysisRunDto, datetime], ProjectAnalysisRunDto | None],
+    ) -> ProjectAnalysisRunDto | None:
+        """`change` 가 None 이면 아무것도 쓰지 않고 None 입니다. 담당 기한이 지난 실행만 이어받는(`reclaim_expired` ·
+        `interrupt_expired`) 자리입니다."""
         ...
 
     async def update_result(
         self,
         run_id: Tsid,
-        owner: Tsid,
+        claimed_by: Tsid,
         result: ProjectSuccess | ProjectFailure,
     ) -> ProjectAnalysisRunDto:
-        """실행 소유권을 검사해 결과와 버전을 원자적으로 보관합니다."""
+        """담당자(claimed_by)를 검사해 결과와 버전을 원자적으로 보관합니다."""
         ...

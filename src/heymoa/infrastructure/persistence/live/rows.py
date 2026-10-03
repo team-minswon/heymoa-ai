@@ -31,9 +31,11 @@ class LiveProgressRecord(Base):
     """색인 작업이 명제를 넣은 기준 시각입니다. `processed_at` 보다 앞서면 넣을 것이 있습니다."""
     relation_judged: Mapped[list[str]] = mapped_column(ARRAY(String(13)), default=list)
     """관계 판정을 받은 명제입니다. 관계 없음으로 끝난 명제도 들어 있어 다시 묻지 않습니다."""
-    relation_lease_owner: Mapped[Tsid | None] = mapped_column(TsidColumn)
-    relation_lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    """관계 흐름을 도는 태스크의 임대가 끝나는 DB 시각입니다. 지나면 다른 태스크가 넘겨받습니다."""
+    relation_claimed_by: Mapped[Tsid | None] = mapped_column("relation_lease_owner", TsidColumn)
+    relation_claimed_until: Mapped[datetime | None] = mapped_column(
+        "relation_lease_expires_at", DateTime(timezone=True)
+    )
+    """관계 흐름을 도는 태스크의 담당이 끝나는 DB 시각입니다. 지나면 다른 태스크가 넘겨받습니다."""
 
     def to_progress(self) -> LiveProgressDto:
         return LiveProgressDto(

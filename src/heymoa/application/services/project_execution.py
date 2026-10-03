@@ -4,7 +4,7 @@ import time
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import partial
 
 import anyio
@@ -30,7 +30,7 @@ from heymoa.application.interfaces.project_analysis import (
     ProjectResultNotifier,
 )
 from heymoa.application.services.failure_sites import failure_where
-from heymoa.application.services.run_leases import let_go
+from heymoa.application.services.run_claims import let_go
 
 __all__ = ["ProjectExecution"]
 
@@ -65,7 +65,7 @@ class ProjectExecution:
     async def execute_queued(self, request: ProjectAnalysisRequest, requested_at: datetime) -> bool:
         """큐에서 꺼낸 요청입니다. 결과를 보냈을 때만 참이고, 그때만 메시지를 지웁니다.
 
-        자리는 소비자가 받기 전에 잡아 두었고 겹침은 실행 임대가 막습니다. 임대가 지난 실행은 소유자가
+        자리는 소비자가 받기 전에 잡아 두었고 겹침은 실행 담당이 막습니다. 담당 기한이 지난 실행은 소유자가
         죽고 메시지가 다시 나타난 것이라 한 번 처음부터 다시 돌립니다. 우리 종료로 취소되면 그 한 번을
         쓰지 않도록 새 접수로 되돌립니다 — 배포가 연달아 와도 실패로 굳지 않습니다.
         """
@@ -86,16 +86,16 @@ class ProjectExecution:
     async def _run(
         self, job: ProjectAnalysisJob, request: ProjectAnalysisRequest, requested_at: datetime
     ) -> bool:
-        """소유자를 세우고 임대를 쥔 채 생성하고 전달합니다. 다른 태스크가 먼저 시작했으면 거짓입니다.
+        """소유자를 세우고 담당을 쥔 채 생성하고 전달합니다. 다른 태스크가 먼저 시작했으면 거짓입니다.
 
-        취소는 우리 종료라 끊긴 실행을 새 접수로 되돌립니다. 그 밖의 예외는 임대를 그 자리에서 놓아, 다음
-        수신이 임대 만료를 기다리지 않고 끊긴 실행으로 넘겨받습니다.
+        취소는 우리 종료라 끊긴 실행을 새 접수로 되돌립니다. 그 밖의 예외는 담당을 그 자리에서 놓아, 다음
+        수신이 담당 기한 만료를 기다리지 않고 끊긴 실행으로 넘겨받습니다.
         """
         owner = self._identifier()
         purpose = job.request.purpose
         try:
             with self._measure("start", purpose, job.run_id):
-                run = await self._runs.start(job.run_id, owner, self._lease_seconds)
+                run = await self._runs.update(job.run_id, self._claim(owner))
         except ProjectRunConflictError:
             logger.info("다른 태스크가 먼저 시작한 프로젝트 분석입니다: run_id=%s", job.run_id)
             return False
@@ -119,7 +119,7 @@ class ProjectExecution:
             )
             return False
         except Exception:
-            await let_go(partial(self._runs.drop_lease, job.run_id, owner), job.run_id)
+            await let_go(partial(self._runs.update, job.run_id, _drop(owner)), job.run_id)
             raise
         return True
 
@@ -139,24 +139,31 @@ class ProjectExecution:
         with self._measure("save_result", run.purpose, run.run_id):
             return await self._runs.update_result(run.run_id, owner, outcome)
 
+    def _claim(
+        self, worker: Tsid
+    ) -> Callable[[ProjectAnalysisRunDto, datetime], ProjectAnalysisRunDto]:
+        """보관소 시계의 지금부터 담당 기한(`lease_seconds`)만큼 이 작업자가 맡습니다."""
+        seconds = self._lease_seconds
+        return lambda run, now: run.claim(worker, now + timedelta(seconds=seconds))
+
     async def _notify(self, run: ProjectAnalysisRunDto, request: ProjectAnalysisRequest) -> None:
         with self._measure("callback", run.purpose, run.run_id):
             await self._notifier.notify(run, request.callback)
 
     async def _take_over(self, run: ProjectAnalysisRunDto) -> ProjectAnalysisRunDto | None:
-        """임대가 지난 실행을 넘겨받습니다. 임대가 남았으면 None 입니다(못 잡음).
+        """담당 기한이 지난 실행을 넘겨받습니다. 담당 기한이 남았으면 None 입니다(못 잡음).
 
         만료 판정과 넘겨받기는 보관소가 행을 잠근 한 트랜잭션에서 DB 시계로 합니다.
         """
         if run.status is not ProjectRunStatus.RUNNING:
             return run
         with self._measure("interrupt", run.purpose, run.run_id):
-            taken = await self._runs.restart_stale(run.run_id)
+            taken = await self._runs.try_update(run.run_id, ProjectAnalysisRunDto.reclaim_expired)
         if taken is None:
             logger.info(
                 "다른 태스크가 도는 프로젝트 분석이라 건드리지 않습니다: run_id=%s owner=%s",
                 run.run_id,
-                run.owner,
+                run.claimed_by,
             )
         elif taken.status is ProjectRunStatus.ACCEPTED:
             logger.warning("끊긴 프로젝트 분석을 처음부터 다시 돌립니다: run_id=%s", run.run_id)
@@ -170,8 +177,8 @@ class ProjectExecution:
         with anyio.CancelScope(shield=True), anyio.move_on_after(SHUTDOWN_CLEANUP_SECONDS):
             try:
                 run = await self._load(run_id, purpose)
-                if run.status is ProjectRunStatus.RUNNING and run.owner is not None:
-                    await self._runs.release(run_id, run.owner)
+                if run.status is ProjectRunStatus.RUNNING and run.claimed_by is not None:
+                    await self._runs.update(run_id, _unclaim(run.claimed_by))
                     logger.info(
                         "종료로 끊긴 프로젝트 분석을 접수로 되돌렸습니다: run_id=%s", run_id
                     )
@@ -233,3 +240,13 @@ class ProjectExecution:
 
 def _elapsed_ms(since: datetime, now: datetime) -> int:
     return int((now - since).total_seconds() * 1000)
+
+
+def _drop(worker: Tsid) -> Callable[[ProjectAnalysisRunDto, datetime], ProjectAnalysisRunDto]:
+    """담당 기한을 지금으로 당겨, 다음 수신이 기다리지 않고 이어받게 합니다."""
+    return lambda run, now: run.drop_claim(worker, now)
+
+
+def _unclaim(worker: Tsid) -> Callable[[ProjectAnalysisRunDto, datetime], ProjectAnalysisRunDto]:
+    """우리 종료로 끊긴 실행을 새 접수로 되돌립니다."""
+    return lambda run, _: run.unclaim(worker)

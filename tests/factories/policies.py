@@ -68,7 +68,7 @@ def profile(**overrides: object) -> dict[str, object]:
 
 
 RUN_LEASE = load_policies().meeting_analysis.lease_seconds
-"""배포와 같은 회의 분석 실행 임대(초)입니다."""
+"""배포와 같은 회의 분석 실행 담당(초)입니다."""
 
 MAX_CONTEXT_SEGMENTS = load_policies().live.max_context_segments
 """배포와 같은 폭입니다. 넓게 주면 shortlist 와 렌더 입력이 실제보다 넓어집니다."""

@@ -44,7 +44,7 @@ class FakeLiveProgresses(
         self.indexed_at: dict[Tsid, datetime] = {}
         self.relation_judged: dict[Tsid, set[str]] = {}
         self.relation_leases: dict[Tsid, Tsid] = {}
-        """회의 → 관계 임대를 쥔 쪽입니다. 대역은 만료를 보지 않습니다."""
+        """회의 → 관계 담당을 쥔 쪽입니다. 대역은 만료를 보지 않습니다."""
         self.indexed_open: dict[Tsid, set[str]] = {}
         """색인이 열렸다고 아는 명제입니다. 저장소에서는 `candidate_index` 가 이 자리입니다."""
         for note_id, attempt in (attempts or {}).items():
@@ -275,10 +275,10 @@ class FakeLiveProgresses(
     async def save_judged(self, note_id: Tsid, propositions: Sequence[str]) -> None:
         self.relation_judged.setdefault(note_id, set()).update(propositions)
 
-    async def take_relation_lease(self, note_id: Tsid, owner: Tsid, seconds: float) -> bool:
+    async def claim(self, note_id: Tsid, owner: Tsid, seconds: float) -> bool:
         return self.relation_leases.setdefault(note_id, owner) == owner
 
-    async def release_relation_lease(self, note_id: Tsid, owner: Tsid) -> None:
+    async def unclaim(self, note_id: Tsid, owner: Tsid) -> None:
         if self.relation_leases.get(note_id) == owner:
             del self.relation_leases[note_id]
 

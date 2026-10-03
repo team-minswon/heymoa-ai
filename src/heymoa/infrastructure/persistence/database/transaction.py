@@ -54,5 +54,5 @@ def current_session() -> Session:
 
 
 def database_now() -> datetime:
-    """DB 시계의 지금입니다. 임대는 태스크마다 다른 앱 시계가 아니라 이것으로 적고 판정합니다."""
+    """DB 시계의 지금입니다. 분석 실행의 담당 기한은 태스크마다 다른 앱 시계가 아니라 이것으로 적고 판정합니다."""
     return cast(datetime, current_session().scalar(select(func.now())))
