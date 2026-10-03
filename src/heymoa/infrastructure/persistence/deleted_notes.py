@@ -20,13 +20,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.deleted_notes import DeletedNotes, NoteDeletion
+from heymoa.infrastructure.injection import component
 from heymoa.infrastructure.persistence.database.columns import Base, TsidColumn
-from heymoa.infrastructure.persistence.database.transaction import (
-    PgRepository,
-    Purpose,
-    current_session,
-    transactional,
-)
+from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
+from heymoa.infrastructure.persistence.database.transaction import Purpose, current_session
 from heymoa.infrastructure.persistence.live.rows import (
     LiveAttemptRecord,
     LiveProgressRecord,
@@ -77,6 +74,7 @@ _SNAPSHOT_NOTE = func.convert_from(_RUN.snapshot, "UTF8").cast(JSONB)[("inputs",
 """분석 실행 보관본 안의 회의 id 입니다. 실행 표에는 회의 칸이 따로 없습니다."""
 
 
+@component
 class PgDeletedNotes(PgRepository, DeletedNotes, purpose=Purpose.MAINTENANCE):
     @transactional()
     def purge(self, deletion: NoteDeletion) -> int:

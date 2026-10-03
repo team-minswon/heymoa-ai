@@ -15,6 +15,7 @@ from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.persistence.database.gateway import Database
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import _FixedRegistry
+from tests.doubles.database import registry_for
 from tests.doubles.ports import Search, UnreachableProjects
 from tests.integration import test_meeting_analysis_runs as storage
 
@@ -48,7 +49,7 @@ async def test_실제_조립은_빈_회의를_보관하고_동일_결과를_재�
         service = build_meeting_analysis(
             RuntimeSettings(),
             policies,
-            database,
+            registry_for(database, None),
             client,
             _FixedRegistry(None),
             StaticPrompts(policies.prompt_fallbacks),

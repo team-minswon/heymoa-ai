@@ -14,7 +14,7 @@ from heymoa.domain.value_objects.search import NoteScope
 from heymoa.infrastructure.container.adapters import build_proposal_search, build_search
 from heymoa.infrastructure.persistence.database.gateway import Database
 from tests.doubles.assembly import FakeEmbeddings
-from tests.doubles.database import database_for
+from tests.doubles.database import database_for, registry_for
 
 NOTE_ID = "0NOTE00000001"
 EMBEDDED_ONLY_LATER = "0NOTE00000002"
@@ -74,7 +74,7 @@ def database(seeded: str) -> Iterator[Database]:
 
 async def test_운영_조립은_두_레인을_합친다(database: Database) -> None:
     """표면 축이 「롤백」을 찾고 의미 축도 같은 조각을 올리면 그 조각에 두 레인이 다 달립니다."""
-    search = build_search(database, FakeEmbeddings())
+    search = build_search(registry_for(database, FakeEmbeddings()))
 
     found = await search.find_similar(SCOPE, "롤백", 5)
 
@@ -82,7 +82,7 @@ async def test_운영_조립은_두_레인을_합친다(database: Database) -> N
 
 
 async def test_임베딩_전_회의도_표면_축으로_찾는다(database: Database) -> None:
-    search = build_search(database, FakeEmbeddings())
+    search = build_search(registry_for(database, FakeEmbeddings()))
 
     found = await search.find_similar(NoteScope("0WS00000001", (EMBEDDED_ONLY_LATER,)), "롤백", 5)
 
@@ -90,7 +90,7 @@ async def test_임베딩_전_회의도_표면_축으로_찾는다(database: Data
 
 
 async def test_단위가_없는_회의는_색인되지_않은_것으로_본다(database: Database) -> None:
-    search = build_search(database, FakeEmbeddings())
+    search = build_search(registry_for(database, FakeEmbeddings()))
 
     indexed = await search.find_indexed_notes([NOTE_ID, EMBEDDED_ONLY_LATER, EMPTY_NOTE])
 
@@ -98,7 +98,7 @@ async def test_단위가_없는_회의는_색인되지_않은_것으로_본다(d
 
 
 async def test_명제를_뜻과_표면으로_찾는다(database: Database) -> None:
-    proposals = build_proposal_search(database, FakeEmbeddings())
+    proposals = build_proposal_search(registry_for(database, FakeEmbeddings()))
 
     found = await proposals.find_proposals(SCOPE, "롤백 절차", 5)
 
@@ -106,7 +106,7 @@ async def test_명제를_뜻과_표면으로_찾는다(database: Database) -> No
 
 
 async def test_명제_검색도_범위_밖_회의는_안_본다(database: Database) -> None:
-    proposals = build_proposal_search(database, FakeEmbeddings())
+    proposals = build_proposal_search(registry_for(database, FakeEmbeddings()))
 
     found = await proposals.find_proposals(NoteScope("0WS00000001", (EMPTY_NOTE,)), "롤백", 5)
 

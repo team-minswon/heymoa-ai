@@ -38,6 +38,7 @@ from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.container.adapters import build_async_sqs_client
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.live_lanes import relation_ledger
+from heymoa.infrastructure.injection import Registry
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.llm.prompts import (
     PromptSource,
@@ -59,7 +60,6 @@ from heymoa.infrastructure.observability.project_knowledge_index import (
     MeasuredProjectKnowledgeIndex,
 )
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
-from heymoa.infrastructure.persistence.database.gateway import Database
 from heymoa.infrastructure.persistence.live.analysis_progress import PgMeetingAnalysisProgress
 from heymoa.infrastructure.persistence.runs.meeting import PgMeetingRuns
 from heymoa.infrastructure.persistence.runs.meeting_archive import input_version
@@ -68,7 +68,6 @@ from heymoa.infrastructure.persistence.runs.project_archive import (
     input_version as project_input_version,
 )
 from heymoa.infrastructure.persistence.search import (
-    Embeddings,
     PgProjectKnowledgeIndex,
 )
 from heymoa.infrastructure.policies.loading import Policies
@@ -131,7 +130,7 @@ def project_queue_consumer(
 def build_meeting_analysis(
     runtime: RuntimeSettings,
     policies: Policies,
-    database: Database,
+    registry: Registry,
     server: httpx.AsyncClient,
     models: ModelRegistry,
     prompts: PromptSource,
@@ -157,11 +156,12 @@ def build_meeting_analysis(
         observer.report_agenda_summary,
     )
     return MeetingExecution(
-        PgMeetingRuns(database),
+        registry.get(PgMeetingRuns),
         LangGraphMeetingGeneration(
             MeetingGeneration.from_policy(
                 MeetingReadinessCheck(
-                    PgMeetingAnalysisProgress(database), policies.meeting_analysis.readiness_wait
+                    registry.get(PgMeetingAnalysisProgress),
+                    policies.meeting_analysis.readiness_wait,
                 ),
                 generator,
                 policies.meeting_analysis,
@@ -171,7 +171,7 @@ def build_meeting_analysis(
                         generator,
                         policies.relations,
                         policies.meeting_analysis.relation_refinement,
-                        relation_ledger(runtime, server, database),
+                        relation_ledger(runtime, server, registry),
                         RelatedRanking(proposals, policies.live.retrieval),
                         report_steps=partial(observer.report_steps, "refinement"),
                     ),
@@ -200,15 +200,12 @@ def build_meeting_analysis(
     )
 
 
-def build_knowledge_index(
-    policies: Policies, database: Database, embeddings: Embeddings
-) -> MeasuredProjectKnowledgeIndex:
+def build_knowledge_index(policies: Policies, registry: Registry) -> MeasuredProjectKnowledgeIndex:
     """승인 항목 색인입니다. 회의 분석의 프로젝트 대비가 채우고, 채팅의 승인 지식 한 걸음이 읽습니다."""
     return MeasuredProjectKnowledgeIndex(
-        PgProjectKnowledgeIndex(
-            database,
-            embeddings,
-            policies.meeting_analysis.project_candidates.index_embedding_batch,
+        registry.get(
+            PgProjectKnowledgeIndex,
+            embedding_batch=policies.meeting_analysis.project_candidates.index_embedding_batch,
         ),
         KnowledgeIndexObserver(),
     )
@@ -217,13 +214,12 @@ def build_knowledge_index(
 def build_project_candidates(
     settings: Settings,
     policies: Policies,
-    database: Database,
+    registry: Registry,
     server: httpx.AsyncClient,
-    embeddings: Embeddings,
 ) -> ProjectCandidates:
     token = settings.server.internal_token.get_secret_value()
     policy = policies.meeting_analysis.project_candidates
-    index = build_knowledge_index(policies, database, embeddings)
+    index = build_knowledge_index(policies, registry)
     return ProjectCandidates(
         ProjectIndexSync(
             MeasuredProjectKnowledge(
@@ -245,14 +241,14 @@ def build_project_candidates(
 
 def build_project_analysis(
     policies: Policies,
-    database: Database,
+    registry: Registry,
     server: httpx.AsyncClient,
     models: ModelRegistry,
     prompts: PromptSource,
     tracing: observability.Callbacks,
 ) -> ProjectExecution:
     return ProjectExecution(
-        PgProjectRuns(database),
+        registry.get(PgProjectRuns),
         ProjectGeneration(
             LangChainProjectGenerator(policies.project_analysis, models, prompts, tracing)
         ),

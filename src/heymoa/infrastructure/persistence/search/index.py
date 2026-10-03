@@ -1,17 +1,18 @@
 from collections.abc import Sequence
+from typing import Annotated
 
 from sqlalchemy import delete, exists, select
 
 from heymoa.application.interfaces.transcript_search import TranscriptIndex
 from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
 from heymoa.domain.value_objects.unit_kind import UnitKind
+from heymoa.infrastructure.injection import Inject, component
 from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
-    PgRepository,
     Purpose,
     current_session,
-    transactional,
 )
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
 from heymoa.infrastructure.persistence.search.note_lock import lock_note
@@ -54,8 +55,11 @@ def _unit(
     )
 
 
+@component
 class PgTranscriptIndex(PgRepository, TranscriptIndex, purpose=Purpose.ANALYSIS):
-    def __init__(self, database: Database, embeddings: Embeddings) -> None:
+    def __init__(
+        self, database: Annotated[Database, Inject], embeddings: Annotated[Embeddings, Inject]
+    ) -> None:
         super().__init__(database)
         self._embeddings = embeddings
 

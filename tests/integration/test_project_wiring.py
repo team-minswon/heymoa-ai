@@ -10,6 +10,7 @@ from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.persistence.database.gateway import Database
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import _FixedRegistry
+from tests.doubles.database import registry_for
 from tests.integration import test_project_analysis_runs as storage
 from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import Model
 
@@ -37,7 +38,7 @@ async def test_실제_조립의_요약_모델_출력을_PG에_보관하고_같�
     async with httpx.AsyncClient(transport=httpx.MockTransport(receive)) as client:
         service = build_project_analysis(
             policies,
-            database,
+            registry_for(database, None),
             client,
             _FixedRegistry(model),
             StaticPrompts(policies.prompt_fallbacks),

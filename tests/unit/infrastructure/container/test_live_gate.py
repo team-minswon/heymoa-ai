@@ -20,7 +20,7 @@ from heymoa.infrastructure.config.settings import (
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.live_lanes import build_judge_client, live_dispatch
 from heymoa.infrastructure.policies.loading import load_policies
-from tests.doubles.database import database_for
+from tests.doubles.database import database_for, registry_for
 
 _DATABASE = database_for("postgresql+psycopg://x:y@localhost:5432/z")
 
@@ -45,8 +45,7 @@ def _gate(*, relations: bool) -> tuple[int, timedelta]:
         cast(Any, None),
         cast(Any, None),
         cast(Any, None),
-        database=_DATABASE,
-        embeddings=cast(Any, None),
+        registry=registry_for(_DATABASE, cast(Any, None)),
         judge_client=build_judge_client(settings, POLICIES),
         tracing=list,
     )

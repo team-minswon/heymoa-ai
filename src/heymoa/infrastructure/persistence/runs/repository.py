@@ -11,13 +11,12 @@ from typing import Any, ClassVar, Protocol, Self
 from sqlalchemy import select
 
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
-    PgRepository,
     Purpose,
     current_session,
     database_now,
-    transactional,
 )
 from heymoa.infrastructure.persistence.runs.rows import RunRecord
 

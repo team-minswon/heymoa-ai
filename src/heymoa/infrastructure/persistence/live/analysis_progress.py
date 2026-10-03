@@ -2,18 +2,19 @@ from sqlalchemy import select
 
 from heymoa.application.dto.meeting_analysis.progress import AnalysisAttempt, AnalysisProgress
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.infrastructure.injection import component
+from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
-    PgRepository,
     Purpose,
     current_session,
-    transactional,
 )
 from heymoa.infrastructure.persistence.live.rows import LiveAttemptRecord, LiveProgressRecord
 
 __all__ = ["PgMeetingAnalysisProgress"]
 
 
+@component
 class PgMeetingAnalysisProgress(PgRepository, purpose=Purpose.ANALYSIS):
     @transactional(READ_ONLY)
     def load_progress(self, note_id: Tsid) -> AnalysisProgress:

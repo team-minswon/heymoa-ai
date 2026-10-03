@@ -14,7 +14,9 @@ from heymoa.application.dto.project_analysis.run import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.project_analysis import ProjectRuns
-from heymoa.infrastructure.persistence.database.transaction import current_session, transactional
+from heymoa.infrastructure.injection import component
+from heymoa.infrastructure.persistence.database.repository import transactional
+from heymoa.infrastructure.persistence.database.transaction import current_session
 from heymoa.infrastructure.persistence.runs.project_archive import archive_result, snapshot_job
 from heymoa.infrastructure.persistence.runs.repository import PgRuns
 from heymoa.infrastructure.persistence.runs.rows import ProjectRunRecord
@@ -22,6 +24,7 @@ from heymoa.infrastructure.persistence.runs.rows import ProjectRunRecord
 __all__ = ["PgProjectRuns"]
 
 
+@component
 class PgProjectRuns(PgRuns[ProjectRun], ProjectRuns):
     record_type = ProjectRunRecord
     missing = ProjectRunConflictError

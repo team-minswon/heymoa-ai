@@ -19,7 +19,7 @@ from heymoa.infrastructure.config.settings import (
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.live_lanes import build_judge_client, live_dispatch, live_index
 from heymoa.infrastructure.policies.loading import load_policies
-from tests.doubles.database import database_for
+from tests.doubles.database import database_for, registry_for
 
 _DATABASE = database_for("postgresql+psycopg://x:y@localhost:5432/z")
 
@@ -37,7 +37,7 @@ EMBEDDINGS = cast(Any, object())
 
 
 def test_색인_작업은_받은_임베딩을_씁니다() -> None:
-    worker = live_index(POLICIES, httpx.AsyncClient(), database=_DATABASE, embeddings=EMBEDDINGS)
+    worker = live_index(POLICIES, httpx.AsyncClient(), registry=registry_for(_DATABASE, EMBEDDINGS))
     assert cast(Any, worker)._service._index._embeddings is EMBEDDINGS
 
 
@@ -56,8 +56,7 @@ def test_실시간_cycle_은_받은_판정_클라이언트를_씁니다() -> Non
         cast(Any, None),
         cast(Any, None),
         cast(Any, None),
-        database=_DATABASE,
-        embeddings=EMBEDDINGS,
+        registry=registry_for(_DATABASE, EMBEDDINGS),
         judge_client=client,
         tracing=list,
     )

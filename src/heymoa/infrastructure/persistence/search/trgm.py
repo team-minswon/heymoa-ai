@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from typing import Annotated
 
 from sqlalchemy import func, select
 
@@ -6,13 +7,13 @@ from heymoa.application.interfaces.transcript_search import RetrievedHit, Transc
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
+from heymoa.infrastructure.injection import Inject, component
 from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
-    PgRepository,
     Purpose,
     current_session,
-    transactional,
 )
 from heymoa.infrastructure.persistence.search.rows import TranscriptUnitRecord
 
@@ -21,10 +22,11 @@ __all__ = ["PgTrigramSearch"]
 _CHANNELS = frozenset({RetrievalChannel.TRIGRAM})
 
 
+@component
 class PgTrigramSearch(PgRepository, TranscriptSearch, purpose=Purpose.CHAT):
     """표면이 겹치는 말에 셉니다. 짧은 용어와 약어가 여기 걸립니다."""
 
-    def __init__(self, database: Database, threshold: float) -> None:
+    def __init__(self, database: Annotated[Database, Inject], threshold: float) -> None:
         super().__init__(database)
         self._threshold = threshold
 

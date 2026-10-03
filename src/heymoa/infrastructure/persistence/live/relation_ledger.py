@@ -21,18 +21,19 @@ from heymoa.domain.value_objects.relation_lifecycle import (
     RelationEvent,
     RelationEventType,
 )
+from heymoa.infrastructure.injection import component
+from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
-    PgRepository,
     Purpose,
     current_session,
-    transactional,
 )
 from heymoa.infrastructure.persistence.live.rows import RelationEventRecord
 
 __all__ = ["PgRelationLedger"]
 
 
+@component
 class PgRelationLedger(PgRepository, RelationLedger, purpose=Purpose.RELATIONS):
     async def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
         try:

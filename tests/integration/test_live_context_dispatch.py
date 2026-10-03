@@ -16,7 +16,7 @@ from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.live_lanes import live_dispatch
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.policies.loading import load_policies
-from tests.doubles.database import database_for
+from tests.doubles.database import database_for, registry_for
 
 SETTINGS = Settings(
     database=DatabaseSettings(DATABASE_URL="postgresql+psycopg://x:y@localhost:5432/z"),
@@ -52,8 +52,7 @@ async def test_빈_discovery_tick을_반복하고_취소하면_task가_끝난다
         cast(ContextClassifier, object()),
         TiktokenCodec(),
         cast(Any, None),
-        database=database,
-        embeddings=cast(Any, None),
+        registry=registry_for(database, cast(Any, None)),
         judge_client=None,
         tracing=list,
     )

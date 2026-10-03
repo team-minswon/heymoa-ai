@@ -5,12 +5,12 @@ from heymoa.application.dto.live.utterance import Utterance
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.transcript_units import BatchUnit, TranscriptUnits
 from heymoa.domain.value_objects.unit_kind import UnitKind
+from heymoa.infrastructure.injection import component
+from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
-    PgRepository,
     Purpose,
     current_session,
-    transactional,
 )
 from heymoa.infrastructure.persistence.search.embeddings import EmbeddingStatus
 from heymoa.infrastructure.persistence.search.note_lock import lock_note
@@ -26,6 +26,7 @@ _UNIT = TranscriptUnitRecord
 _SEGMENT = TranscriptUnitSegmentRecord
 
 
+@component
 class PgTranscriptUnits(PgRepository, TranscriptUnits, purpose=Purpose.LIVE):
     @transactional()
     def record_batch(self, unit: BatchUnit) -> bool:

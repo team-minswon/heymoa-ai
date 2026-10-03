@@ -13,12 +13,12 @@ from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.chatbot.runner import build_chat_runner
 from heymoa.infrastructure.container.adapters import build_sqs_client
 from heymoa.infrastructure.container.config import Settings
+from heymoa.infrastructure.injection import Registry
 from heymoa.infrastructure.llm.prompts import (
     PromptSource,
 )
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
-from heymoa.infrastructure.persistence.database.gateway import Database
 from heymoa.infrastructure.persistence.deleted_notes import PgDeletedNotes
 from heymoa.infrastructure.persistence.turn_lock import ValkeyTurnLock
 from heymoa.infrastructure.policies.loading import Policies
@@ -35,8 +35,8 @@ __all__ = [
 ]
 
 
-def queue_consumer(settings: Settings, database: Database) -> SqsConsumer:
-    deleted = PgDeletedNotes(database)
+def queue_consumer(settings: Settings, registry: Registry) -> SqsConsumer:
+    deleted = registry.get(PgDeletedNotes)
     return SqsConsumer(
         build_sqs_client(),
         settings.runtime.queue_name,
@@ -45,8 +45,8 @@ def queue_consumer(settings: Settings, database: Database) -> SqsConsumer:
     )
 
 
-def deleted_note_sweep(database: Database) -> DeletedNoteSweepWorker:
-    service = DeletedNoteSweep(PgDeletedNotes(database))
+def deleted_note_sweep(registry: Registry) -> DeletedNoteSweepWorker:
+    service = DeletedNoteSweep(registry.get(PgDeletedNotes))
     return DeletedNoteSweepWorker(service, interval_seconds=SWEEP_INTERVAL_SECONDS)
 
 

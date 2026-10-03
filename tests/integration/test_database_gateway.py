@@ -18,13 +18,12 @@ from heymoa.application.interfaces.storage import (
 )
 from heymoa.infrastructure.persistence.database.engine import create_engine
 from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
     SERIALIZABLE,
-    PgRepository,
     Purpose,
     current_session,
-    transactional,
 )
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]

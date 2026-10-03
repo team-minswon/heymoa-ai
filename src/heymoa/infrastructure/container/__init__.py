@@ -56,6 +56,7 @@ from heymoa.infrastructure.container.analysis_lanes import (
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.lanes import build_chat, deleted_note_sweep, queue_consumer
 from heymoa.infrastructure.container.live_lanes import build_judge_client, live_dispatch, live_index
+from heymoa.infrastructure.injection import Registry
 from heymoa.infrastructure.llm import drift
 from heymoa.infrastructure.llm.prompts import (
     ProductionPrompts,
@@ -155,6 +156,10 @@ async def container(
     embeddings = build_embeddings_source(
         resolved, policy, http=embedding_http, sync_http=embedding_sync_http
     )
+    # DB 관문과 임베딩 원천은 하나씩입니다. 저장소는 이 둘을 어노테이션(`Annotated[…, Inject]`)으로 받습니다.
+    registry = Registry()
+    registry.singleton(Database, database)
+    registry.singleton(Embeddings, embeddings)
     judge_http = build_judge_client(resolved, policy)
     stream = create_valkey(resolved.stream)
     fallbacks = policy.prompt_fallbacks
@@ -171,7 +176,7 @@ async def container(
     )
     lag = _spawn(lag_monitor.run(), "loop-lag")
     try:
-        checkpointer = PgCheckpointSaver(database)
+        checkpointer = registry.get(PgCheckpointSaver)
         logger.info("조립을 마쳤습니다: db=%s", build_host_of(resolved.database.url))
         tokenizer = TiktokenCodec()
         await _verify_standard(resolved, policy, embeddings)
@@ -181,7 +186,7 @@ async def container(
         assembled = assemble(
             resolved,
             policy,
-            database,
+            registry,
             server,
             checkpointer,
             prompts,
@@ -200,8 +205,7 @@ async def container(
                 assembled.context_classifier,
                 tokenizer,
                 models,
-                database=database,
-                embeddings=embeddings,
+                registry=registry,
                 judge_client=judge_http,
                 tracing=tracing,
             )
@@ -209,13 +213,13 @@ async def container(
             first: list[tuple[_Worker, str]] = (
                 [] if relations is None else [(relations, "live-relations")]
             )
-            indexer = live_index(policy, server, database=database, embeddings=embeddings)
+            indexer = live_index(policy, server, registry=registry)
             return [*first, (dispatch, "live-dispatch"), (indexer, "live-index")]
 
         live = _start_live_lane(resolved.runtime, live_workers)
         if resolved.runtime.queue_consumer_enabled:
-            queue = _spawn(queue_consumer(resolved, database).run(), "queue")
-            sweep = _spawn(deleted_note_sweep(database).run(), "deleted-note-sweep")
+            queue = _spawn(queue_consumer(resolved, registry).run(), "queue")
+            sweep = _spawn(deleted_note_sweep(registry).run(), "deleted-note-sweep")
         origins = assembled.callback_origins
         if resolved.runtime.analysis_consumer_enabled:
             if meeting_request is None:
@@ -371,7 +375,7 @@ async def _verify_standard(settings: Settings, policies: Policies, embeddings: E
 def assemble(
     settings: Settings,
     policies: Policies,
-    database: Database,
+    registry: Registry,
     server: httpx.AsyncClient,
     checkpointer: BaseCheckpointSaver[str],
     prompts: PromptSource,
@@ -388,25 +392,25 @@ def assemble(
     쪽은 만들어 넘깁니다.
     """
     models = models or build_models(settings, policies)
-    search = build_search(database, embeddings)
-    index = build_index(database, embeddings)
+    search = build_search(registry)
+    index = build_index(registry)
     tracing = tracing or observability.build_callback_factory(settings.observability)
     return Container(
         settings=settings,
         meeting_analysis=build_meeting_analysis(
             settings.runtime,
             policies,
-            database,
+            registry,
             server,
             models,
             prompts,
             tracing,
             index,
-            build_project_candidates(settings, policies, database, server, embeddings),
-            build_proposal_index(policies, database, embeddings),
+            build_project_candidates(settings, policies, registry, server),
+            build_proposal_index(policies, registry),
         ),
         project_analysis=build_project_analysis(
-            policies, database, server, models, prompts, tracing
+            policies, registry, server, models, prompts, tracing
         ),
         chat=build_chat(
             settings,
@@ -417,8 +421,8 @@ def assemble(
             prompts,
             (
                 search,
-                build_proposal_search(database, embeddings),
-                build_knowledge_index(policies, database, embeddings),
+                build_proposal_search(registry),
+                build_knowledge_index(policies, registry),
             ),
             checkpointer,
             tracing,
@@ -427,7 +431,7 @@ def assemble(
             models,
             prompts,
             policies.live.context,
-            build_proposal_index(policies, database, embeddings),
+            build_proposal_index(policies, registry),
             window_lines=policies.live.max_context_segments,
             agenda_window=policies.live.agenda_window_utterances,
             tokenizer=tokenizer,

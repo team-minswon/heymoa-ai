@@ -3,7 +3,7 @@
 # 진행 행과 시도 로그를 같은 트랜잭션 규칙으로 함께 고치는 저장소라 250줄을 넘어도 한 파일에 둡니다.
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
-from typing import Any, cast
+from typing import Annotated, Any, cast
 
 from sqlalchemy import Select, Table, Update, and_, bindparam, exists, func, or_, select, update
 from sqlalchemy.orm import Session, aliased
@@ -17,13 +17,13 @@ from heymoa.domain.value_objects.live_dispatch import (
     LaneStatus,
     next_watermark,
 )
+from heymoa.infrastructure.injection import Inject, component
 from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
-    PgRepository,
     Purpose,
     current_session,
-    transactional,
 )
 from heymoa.infrastructure.persistence.live.rows import LiveAttemptRecord, LiveProgressRecord
 from heymoa.infrastructure.persistence.live.statements import (
@@ -40,9 +40,12 @@ _WAITING = LiveAttemptRecord.status == AttemptStatus.FAILED
 _ATTEMPTS = cast(Table, LiveAttemptRecord.__table__)
 
 
+@component
 class PgLiveProgresses(PgRepository, LiveProgresses, purpose=Purpose.LIVE):
     def __init__(
-        self, database: Database, clock: Callable[[], datetime] = lambda: datetime.now(UTC)
+        self,
+        database: Annotated[Database, Inject],
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         super().__init__(database)
         self._clock = clock

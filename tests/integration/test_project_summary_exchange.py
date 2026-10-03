@@ -12,6 +12,7 @@ from heymoa.infrastructure.persistence.database.gateway import Database
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.presentation.schemas.project_analysis import project_analysis_request
 from tests.doubles.assembly import _FixedRegistry
+from tests.doubles.database import registry_for
 from tests.integration import test_project_analysis_runs as storage
 from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import Model
 
@@ -55,7 +56,7 @@ async def test_서버_원본_요청으로_수신된_요약_형식과_재전달�
     async with httpx.AsyncClient(transport=httpx.MockTransport(receive)) as remote:
         service = build_project_analysis(
             policies,
-            database,
+            registry_for(database, None),
             remote,
             _FixedRegistry(model),
             StaticPrompts(policies.prompt_fallbacks),

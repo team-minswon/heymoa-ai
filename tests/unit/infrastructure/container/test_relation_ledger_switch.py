@@ -8,10 +8,12 @@ from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.container.live_lanes import relation_ledger
 from heymoa.infrastructure.persistence.live.relation_ledger import PgRelationLedger
 from heymoa.infrastructure.server.relation_ledger import HttpRelationLedger
+from tests.doubles.database import registry_for
 
 
 def test_기본_배포는_DB_원장에_씁니다() -> None:
-    ledger = relation_ledger(RuntimeSettings(), httpx.AsyncClient(), cast(Any, None))
+    registry = registry_for(cast(Any, None), None)
+    ledger = relation_ledger(RuntimeSettings(), httpx.AsyncClient(), registry)
 
     assert isinstance(ledger, PgRelationLedger)
 

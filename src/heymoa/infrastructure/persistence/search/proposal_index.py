@@ -1,7 +1,7 @@
 """후보와 배치를 색인하는 쪽입니다. 세 축이 읽는 것이 여기 쌓입니다."""
 
 from collections.abc import Sequence
-from typing import Any, cast
+from typing import Annotated, Any, cast
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
@@ -38,14 +38,14 @@ from heymoa.application.interfaces.proposal_index import (
 )
 from heymoa.domain.value_objects.proposal import ProposalStatus
 from heymoa.domain.value_objects.unit_kind import UnitKind
+from heymoa.infrastructure.injection import Inject, component
 from heymoa.infrastructure.llm.failures import FailureKind, translate
 from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
-    PgRepository,
     Purpose,
     current_session,
-    transactional,
 )
 from heymoa.infrastructure.persistence.search.embeddings import (
     DIMENSIONS,
@@ -68,8 +68,14 @@ _ABANDONED_MARK = "embedding_abandoned"
 움직여야 롤백한 앱이 되살아난 명제를 영영 안 임베딩하는 일이 없습니다(0010·0011 downgrade 와 같은 키)."""
 
 
+@component
 class PgProposalIndex(PgRepository, ProposalIndex, ShortlistIndex, purpose=Purpose.LIVE):
-    def __init__(self, database: Database, embeddings: Embeddings, revival_batches: int) -> None:
+    def __init__(
+        self,
+        database: Annotated[Database, Inject],
+        embeddings: Annotated[Embeddings, Inject],
+        revival_batches: int,
+    ) -> None:
         super().__init__(database)
         self._embeddings = embeddings
         self._revival_batches = revival_batches

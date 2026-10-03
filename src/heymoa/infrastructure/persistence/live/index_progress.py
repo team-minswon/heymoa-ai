@@ -7,18 +7,19 @@ from sqlalchemy import or_, select, update
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.indexing import LiveIndexProgress, UnindexedNote
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
+from heymoa.infrastructure.injection import component
+from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
-    PgRepository,
     Purpose,
     current_session,
-    transactional,
 )
 from heymoa.infrastructure.persistence.live.rows import LiveProgressRecord
 
 __all__ = ["PgLiveIndexProgress"]
 
 
+@component
 class PgLiveIndexProgress(PgRepository, LiveIndexProgress, purpose=Purpose.LIVE):
     @transactional(READ_ONLY)
     def find_unindexed_notes(self, limit: int) -> tuple[UnindexedNote, ...]:

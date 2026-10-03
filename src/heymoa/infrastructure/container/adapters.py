@@ -14,6 +14,7 @@ from heymoa.infrastructure.config.settings import (
     ServerSettings,
 )
 from heymoa.infrastructure.container.config import Settings
+from heymoa.infrastructure.injection import Registry
 from heymoa.infrastructure.llm.embeddings import build_embeddings
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.llm.prompts import (
@@ -22,7 +23,6 @@ from heymoa.infrastructure.llm.prompts import (
     StaticPrompts,
 )
 from heymoa.infrastructure.observability.embeddings import MeasuredEmbeddings
-from heymoa.infrastructure.persistence.database.gateway import Database
 from heymoa.infrastructure.persistence.search import (
     Embeddings,
     FusedSearch,
@@ -60,42 +60,34 @@ def _measured(spec: EmbeddingSpec, inner: OpenAIEmbeddings) -> Embeddings:
     return MeasuredEmbeddings(inner, model=spec.model, size_of=_measure(spec.model).size_of)
 
 
-def build_index(database: Database, embeddings: Embeddings) -> PgTranscriptIndex:
-    return PgTranscriptIndex(database, embeddings)
+def build_index(registry: Registry) -> PgTranscriptIndex:
+    return registry.get(PgTranscriptIndex)
 
 
-def build_proposal_index(
-    policies: Policies, database: Database, embeddings: Embeddings
-) -> PgProposalIndex:
+def build_proposal_index(policies: Policies, registry: Registry) -> PgProposalIndex:
     """선별이 읽는 쪽과 피드가 쓰는 쪽이 같은 표라 구현이 하나입니다."""
-    return PgProposalIndex(
-        database,
-        embeddings,
-        policies.indexing.revival_batches,
-    )
+    return registry.get(PgProposalIndex, revival_batches=policies.indexing.revival_batches)
 
 
 def build_proposal_search(
-    database: Database,
-    embeddings: Embeddings,
+    registry: Registry,
     policy: TranscriptSearchPolicy = TRANSCRIPT_SEARCH,
 ) -> PgProposalSearch:
     """채팅이 명제를 뜻으로 찾는 쪽입니다. 표면 축 문턱은 전사 검색과 같은 값을 씁니다."""
-    return PgProposalSearch(database, embeddings, policy.trigram_threshold)
+    return registry.get(PgProposalSearch, threshold=policy.trigram_threshold)
 
 
 def build_search(
-    database: Database,
-    embeddings: Embeddings,
+    registry: Registry,
     policy: TranscriptSearchPolicy = TRANSCRIPT_SEARCH,
 ) -> TranscriptSearch:
     """정책이 고른 레인만 조립합니다. 둘 이상이면 RRF로 합칩니다."""
     lanes: list[TranscriptSearch] = []
     for channel in policy.lanes:
         if channel is RetrievalChannel.VECTOR:
-            lanes.append(PgVectorSearch(database, embeddings))
+            lanes.append(registry.get(PgVectorSearch))
         else:
-            lanes.append(PgTrigramSearch(database, policy.trigram_threshold))
+            lanes.append(registry.get(PgTrigramSearch, threshold=policy.trigram_threshold))
     if len(lanes) == 1:
         return lanes[0]
     return FusedSearch(lanes, policy.rrf_k)

@@ -1,7 +1,7 @@
 """프로젝트 지식 색인입니다. 서버 원본에서 언제든 다시 만들 수 있는 파생 데이터입니다."""
 
 from collections.abc import Sequence
-from typing import Any, cast
+from typing import Annotated, Any, cast
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
@@ -32,13 +32,13 @@ from heymoa.application.interfaces.project_knowledge_index import (
     KnowledgeAxes,
     ProjectKnowledgeIndex,
 )
+from heymoa.infrastructure.injection import Inject, component
 from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
-    PgRepository,
     Purpose,
     current_session,
-    transactional,
 )
 from heymoa.infrastructure.persistence.search.embeddings import DIMENSIONS, Embeddings
 from heymoa.infrastructure.persistence.search.rows import ProposalIndexRecord
@@ -60,8 +60,14 @@ _EVERY_PAIR = AxisFloor(surface=0.0, semantic=1.0)
 """`similarity()` 는 0 이상이라 표면 문턱 0 이면 모든 쌍이 넘습니다."""
 
 
+@component
 class PgProjectKnowledgeIndex(PgRepository, ProjectKnowledgeIndex, purpose=Purpose.ANALYSIS):
-    def __init__(self, database: Database, embeddings: Embeddings, embedding_batch: int) -> None:
+    def __init__(
+        self,
+        database: Annotated[Database, Inject],
+        embeddings: Annotated[Embeddings, Inject],
+        embedding_batch: int,
+    ) -> None:
         super().__init__(database)
         self._embeddings = embeddings
         self._embedding_batch = embedding_batch

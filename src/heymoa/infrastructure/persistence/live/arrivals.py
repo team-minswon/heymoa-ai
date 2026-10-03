@@ -8,12 +8,12 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.relations import RelationArrivals, UnjudgedNote
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
 from heymoa.domain.value_objects.proposal import ProposalStatus
+from heymoa.infrastructure.injection import component
+from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
-    PgRepository,
     Purpose,
     current_session,
-    transactional,
 )
 from heymoa.infrastructure.persistence.live.rows import LiveProgressRecord
 from heymoa.infrastructure.persistence.live.statements import ensure_progress_statement
@@ -22,6 +22,7 @@ from heymoa.infrastructure.persistence.search.rows.proposal import ProposalIndex
 __all__ = ["PgRelationArrivals"]
 
 
+@component
 class PgRelationArrivals(PgRepository, RelationArrivals, purpose=Purpose.RELATIONS):
     @transactional(READ_ONLY)
     def load_judged_propositions(self, note_id: Tsid) -> frozenset[str]:

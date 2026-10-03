@@ -10,7 +10,7 @@
 
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Annotated, Any
 
 import anyio
 from langchain_core.runnables import RunnableConfig
@@ -31,18 +31,18 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from heymoa.domain.value_objects.approval import ApprovalDecision
+from heymoa.infrastructure.injection import Inject, component
 from heymoa.infrastructure.persistence.checkpoints.rows import (
     CheckpointBlobRecord,
     CheckpointRecord,
     CheckpointWriteRecord,
 )
 from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
-    PgRepository,
     Purpose,
     current_session,
-    transactional,
 )
 
 __all__ = ["PgCheckpointSaver"]
@@ -83,8 +83,9 @@ class _Stored:
     sends: list[tuple[bytes, bytes]] = field(default_factory=list)
 
 
+@component
 class PgCheckpointSaver(PgRepository, BasePostgresSaver, purpose=Purpose.CHECKPOINT):
-    def __init__(self, database: Database) -> None:
+    def __init__(self, database: Annotated[Database, Inject]) -> None:
         BasePostgresSaver.__init__(
             self, serde=JsonPlusSerializer(allowed_msgpack_modules=_STATE_TYPES)
         )

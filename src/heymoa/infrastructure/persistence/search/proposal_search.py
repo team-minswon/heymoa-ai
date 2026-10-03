@@ -6,6 +6,7 @@
 
 import asyncio
 from collections.abc import Sequence
+from typing import Annotated
 
 from sqlalchemy import Select, func, select
 
@@ -13,13 +14,13 @@ from heymoa.application.interfaces.proposal_search import FoundProposal, Proposa
 from heymoa.application.services.rank_fusion import fuse_lists
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScope
+from heymoa.infrastructure.injection import Inject, component
 from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
-    PgRepository,
     Purpose,
     current_session,
-    transactional,
 )
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
 from heymoa.infrastructure.persistence.search.rows import ProposalIndexRecord
@@ -29,8 +30,14 @@ __all__ = ["PgProposalSearch"]
 _PROPOSAL = ProposalIndexRecord
 
 
+@component
 class PgProposalSearch(PgRepository, ProposalSearch, purpose=Purpose.CHAT):
-    def __init__(self, database: Database, embeddings: Embeddings, threshold: float) -> None:
+    def __init__(
+        self,
+        database: Annotated[Database, Inject],
+        embeddings: Annotated[Embeddings, Inject],
+        threshold: float,
+    ) -> None:
         """`threshold` 는 표면 축이 걸어 줄 최소 유사도입니다. 전사 검색의 트라이그램 문턱을 같이 씁니다."""
         super().__init__(database)
         self._embeddings = embeddings
