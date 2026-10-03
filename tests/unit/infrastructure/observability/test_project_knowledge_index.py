@@ -73,7 +73,7 @@ def _measured(index: _Index, recorder: Recorder) -> MeasuredProjectKnowledgeInde
 
 
 @pytest.mark.parametrize("broken", [False, True])
-async def test_네_메서드의_반환과_시간은_관측_장애에도_보존됩니다(broken: bool) -> None:
+async def test_다섯_메서드의_반환과_시간은_관측_장애에도_보존됩니다(broken: bool) -> None:
     recorder = Recorder(broken)
     measured = _measured(_Index(), recorder)
 
@@ -83,15 +83,17 @@ async def test_네_메서드의_반환과_시간은_관측_장애에도_보존�
         version,
         await measured.load_items(PROJECT, ()),
         await measured.measure_axes(PROJECT, ("질의",)),
+        await measured.measure_eligible(PROJECT, ("질의",), AxisFloor(0.1, 0.5)),
     )
 
     assert (returned, recorder.calls) == (
-        (3, (), ((),)),
+        (3, (), ((),), EligibleAxes(((),), 0)),
         [
             ("load_version", "success", None, 125.0),
             ("replace_items", "success", None, 125.0),
             ("load_items", "success", None, 125.0),
             ("measure_axes", "success", None, 125.0),
+            ("measure_eligible", "success", None, 125.0),
         ],
     )
 

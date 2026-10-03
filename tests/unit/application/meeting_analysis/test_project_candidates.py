@@ -233,6 +233,21 @@ async def test_어느_축으로도_문턱을_넘지_못한_항목은_후보에_�
     assert collected.sources[0].candidates == (close.reference,)
 
 
+async def test_표면_문턱에_못_미쳐도_의미_문턱을_넘으면_후보에_오릅니다(
+    meeting: MeetingInput,
+) -> None:
+    """두 문턱이 갈리는 값이라 표면·의미 문턱을 뒤바꿔 넘기면 이 항목이 빠집니다."""
+    meaning = item(1)
+    index = _Index(
+        version=VERSION, axes=(KnowledgeAxes(meaning.reference, 0.1, 0.3),), items=(meaning,)
+    )
+    graph = FakeKnowledgeGraph((meaning,), ())
+    collected = await _candidates(
+        index, graph, trigram_threshold=0.5, semantic_threshold=0.2
+    ).collect_targets(READER, _pinned(meeting))
+    assert collected.sources[0].candidates == (meaning.reference,)
+
+
 async def test_현재_명제가_없으면_색인도_서버도_읽지_않습니다(meeting: MeetingInput) -> None:
     index = _Index()
     collected = await _candidates(index, FakeKnowledgeGraph((), ())).collect_targets(
