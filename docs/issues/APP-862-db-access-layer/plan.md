@@ -1,7 +1,7 @@
 # DB 접근 계층 재구성 — 구현 순서
 
 - 이슈: [APP-862](https://linear.app/minswon/issue/APP-862)
-- spec: docs `docs/app-862/db-access-layer:projects/_미분류/APP-862/spec.md` @ `f96bb50`
+- spec: docs `docs/app-862/db-access-layer:projects/_미분류/APP-862/spec.md` @ `c88a846`
 - 프로젝트 브랜치: 없음
 - APP 브랜치: `refactor/app-862/db-access-layer` ← `dev`
 - 병합: APP → `dev` 는 PR 을 열고 squash. 검사 넷 · 짝 검사 · 피어 리뷰를 통과한 뒤
@@ -29,7 +29,7 @@
 | `src/heymoa/infrastructure/persistence/meeting_analysis.py` · `project_analysis.py` · `meeting_archive.py` · `project_archive.py` | 두 벌 | `runs/` 폴더: `repository.py`(`PgRuns`) · `meeting.py` · `project.py` · `archive.py` · `leases.py` · `rows.py` |
 | `src/heymoa/infrastructure/persistence/live/repository.py` · `statements.py` · `rows.py` | port 넷을 한 클래스(480줄) | `progress.py` · `index_progress.py` · `arrivals.py` · `rows.py`(`Live*Record`) |
 | `src/heymoa/infrastructure/persistence/live/relation_ledger.py` | advisory lock → 개수 → 쓰기 | 기본 키 충돌 → `RelationLedgerConflictError` |
-| `src/heymoa/infrastructure/persistence/search/*.py` | `text()` 대부분 | ORM 모델 경로. trigram 다섯은 `search/queries.py` 로, `trgm.py` 는 거기 흡수 |
+| `src/heymoa/infrastructure/persistence/search/*.py` | `text()` 대부분 | 전부 ORM 식. 측정에서 확실히 느린 것만 `search/queries.py` 원문 |
 | `src/heymoa/infrastructure/persistence/deleted_notes.py` | f-string SQL 9곳 | 모델 목록 순회 |
 | `src/heymoa/infrastructure/observability/database_pool.py` | 손 지표 | 삭제 (경계 지표가 대신) |
 | `src/heymoa/application/services/live_dispatch/reports.py` | 예외 이름 문자열 `"OperationalError"` | `StorageError` 계열 이름 |
@@ -88,7 +88,7 @@
 
 ### 7. 검색 계층
 
-- 바꾸는 것: `search/` ORM 모델 경로, trigram 다섯을 `queries.py` 로, 실행 계획 고정 시험
+- 바꾸는 것: `search/` 전부 ORM 식(trigram · CTE · 윈도 · `unnest` 포함). 기준선과 같은 데이터로 재서 확실히 느려진 쿼리만 `queries.py` 원문으로 두고 근거를 `baseline.md` 에. 실행 계획 고정 시험
 - 검증: `uv run pytest tests/integration/test_search_lanes.py tests/integration/test_trigram_search.py tests/integration/test_context_index.py tests/integration/test_project_knowledge_index.py tests/integration/test_transcript_units.py -n 0` 와 계획 시험
 - 되돌리기: revert
 
