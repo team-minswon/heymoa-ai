@@ -38,6 +38,21 @@
 
 배치를 이렇게 정한 이유: 병렬은 LangGraph로 짜고 그래프는 `infrastructure/agent/`의 port 뒤에 둔다(ADR 2026-10-01). 그래서 순서를 정하던 application 함수는 사라지고, 갈래 하나하나와 선별 규칙만 application에 남는다.
 
+## 테스트
+
+모델도 운영 DB도 부르지 않는 가장 작은 묶음이다(유료 호출 $0). **관계 분석은 끝난 상태로 둔다.** 다듬기 port 자리에 원장 이어받기와 다듬은 관계가 든 `RefinedRelations`를 바로 돌려주는 대역(`test_generation.py`의 `Refiner`)을 꽂아, 다듬기 그래프와 모델 없이 나머지 갈래만 본다.
+
+| # | 막는 것 | 크기 | 종류·자리 | 판정 |
+|---|---|---|---|---|
+| T1 | 벡터 변환을 옮기다 축 값이 바뀌는 것(채팅 보호) | 항목 4 × 질의 2 | 통합 `tests/integration/test_project_knowledge_index.py` | `measure_axes` 값이 Python으로 계산한 코사인·SQL `similarity`와 같다. 임베딩 없는 항목은 `None` |
+| T2 | SQL 문턱이 Python 문턱과 달라지는 것 | 항목 6 × 명제 3 | 같은 파일 | `measure_proposals` = `measure_axes`를 문턱으로 거른 결과. 경계 사례: 문턱과 정확히 같은 값, 임베딩 없음, 의미 점수만 넘음 |
+| T3 | 저장 임베딩을 잘못 쓰거나 안 쓰는 것 | 명제 4 | 같은 파일 | 저장본 맞음 / revision 다름 / 문장 다름 / 임베딩 빔 → 임베딩 대역 호출이 3개. 축 값은 모두 새로 산 경우와 같다 |
+| T4 | 세 갈래가 사실은 차례로 도는 것 | 대역 셋 | 단위 `tests/unit/infrastructure/agent/meeting_analysis/` | 다듬기(완료 상태 대역)·담당·후보 모으기 대역이 셋 다 시작할 때까지 서로 기다리는 이벤트를 둔다. 차례로 돌면 첫 갈래가 못 끝나 시간 초과로 실패한다. 시간을 단언하지 않는다 |
+| T5 | 선택 갈래 실패가 관계까지 날리는 것 | 대역 셋 | 같은 자리 | 담당 실패 → 관계·프로젝트 결과가 남는다. 후보 모으기 실패 → 관계·담당 결과가 남는다 |
+| T6 | 단계 시간 로그 형식이 깨지는 것 | — | 단위 `tests/unit/infrastructure/observability/` | 두 줄의 형식과 단계 이름 |
+
+뺀 것: 시간을 단언하는 테스트(기기마다 흔들린다. 규모 측정은 스크래치 스크립트로 마지막 관문에서 한 번 돌리고 `measure.md`에 남긴다), 실제 다듬기 그래프·모델 호출(관계 분석은 완료로 둔다. 다듬기 그래프의 기존 테스트는 그대로), 새 짝 검사 케이스(기존 짝 검사를 마지막 관문에서 돌린다). `test_generation.py`의 선택 실패 테스트는 T5로 옮기고 원래 자리에서 지운다.
+
 ## 순서
 
 ```mermaid
@@ -63,31 +78,31 @@ flowchart LR
 ### 2. `measure_axes`의 벡터 변환을 질의당 한 번으로
 
 - 바꾸는 것: `_MEASURE`에서 질의 쪽을 CTE 물리화(`WITH … AS MATERIALIZED`)로 한 번만 `vector`로 바꾼다(1단계 측정에서 DB 47.9초 → 4.9초). 채팅 도구와 회의 경로가 함께 빨라진다.
-- 검증: `TEST_POSTGRES_PORT=<로컬 포트> uv run pytest tests/integration/test_project_knowledge_index.py -m "integration and not eval"`. 같은 질의에 대해 축 값(표면·의미, 임베딩 없는 항목의 `None` 포함)이 바꾸기 전과 같다는 테스트를 이 파일에 더한다. 1단계 스크립트로 시간을 다시 재 `measure.md`에 적는다.
+- 검증: T1을 더하고 `TEST_POSTGRES_PORT=<로컬 포트> uv run pytest tests/integration/test_project_knowledge_index.py -m "integration and not eval"`. 1단계 스크립트로 시간을 다시 재 `measure.md`에 적는다.
 - 되돌리기: 이 커밋만 revert하면 된다.
 
 ### 3. 회의 전용 측정과 SQL 문턱
 
 - 바꾸는 것: port에 `AxisFloor`와 `measure_proposals`를 더하고, `PgProjectKnowledgeIndex`에 `_MEASURE_ELIGIBLE`을 구현한다. 감싸개 `MeasuredProjectKnowledgeIndex`가 새 메서드를 감싼다. `ProjectCandidates._collect_at_version`이 `measure_proposals`를 부르고 `_eligible_of`를 지운다. 이 단계의 임베딩은 지금처럼 모두 새로 산다(재사용은 4단계).
-- 검증: `uv run pytest tests/unit/application/meeting_analysis/test_project_candidates.py -m "not eval and not integration and not e2e and not benchmark"` 와 위 통합 테스트. 통합 테스트에 `measure_proposals` 결과가 `measure_axes` 결과를 문턱으로 거른 것과 같다는 테스트를 더한다. 문턱과 정확히 같은 값, 임베딩 없는 항목, 의미 점수만 넘는 항목을 경계 사례로 넣는다. 1단계 스크립트로 명제별 후보 집합이 1단계와 같은지 맞대고, 시간을 `measure.md`에 적는다.
+- 검증: `uv run pytest tests/unit/application/meeting_analysis/test_project_candidates.py -m "not eval and not integration and not e2e and not benchmark"` 와 T2를 더한 위 통합 테스트. 1단계 스크립트로 명제별 후보 집합이 1단계와 같은지 맞대고, 시간을 `measure.md`에 적는다.
 - 되돌리기: 이 커밋만 revert하면 된다. port에 메서드를 더한 것이라 채팅 경로는 그대로다.
 
 ### 4. 저장된 명제 임베딩 재사용
 
 - 바꾸는 것: `PgProjectKnowledgeIndex.measure_proposals`가 `_STORED_EMBEDDINGS`로 `candidate_index`에서 id·revision·문장이 모두 같고 임베딩이 있는 행을 읽고, 없는 명제만 `aembed_documents`로 산다.
-- 검증: 위 통합 테스트 파일에 넷을 더한다. 저장본이 맞는 명제는 임베딩을 사지 않는다. revision이 다른 명제, 문장이 다른 명제, 임베딩이 빈 명제는 산다. 결과 축 값은 모두 새로 산 경우와 같다. 임베딩 대역의 호출 수로 판정한다.
+- 검증: T3을 더한 위 통합 테스트.
 - 되돌리기: 이 커밋만 revert하면 된다.
 
 ### 5. RELATIONS 갈래 병렬 그래프
 
 - 바꾸는 것: `RelationsDrafts`를 dto로 옮기고 `RelationsDraftsGenerator` port를 더한다. `meeting_relations_generation.py`의 갈래 둘을 공개하고 차례 실행 함수를 지운다. `relations_drafts_graph.py`의 `LangGraphRelationsDrafts`를 만들고, `MeetingGeneration`·`from_policy`가 port 하나를 받게 바꾼다. container, 벤치마크 둘, 테스트 다섯을 함께 고친다.
-- 검증: `uv run pytest tests/unit -m "not eval and not integration and not e2e and not benchmark"` 와 `uv run lint-imports --cache-dir .cache/import-linter`. 그래프 테스트(`tests/unit/infrastructure/agent/meeting_analysis/`)에 셋을 둔다. 세 갈래가 동시에 시작한다(대역이 서로를 기다리는 이벤트로 판정). 담당·기한이 실패해도 다듬기·프로젝트 결과가 남는다. 후보 모으기가 실패해도 다듬기·담당 결과가 남는다. `test_generation.py`의 선택 실패 테스트는 이 파일로 옮기고, `test_generation.py`는 port 대역을 쓴다.
+- 검증: `uv run pytest tests/unit -m "not eval and not integration and not e2e and not benchmark"` 와 `uv run lint-imports --cache-dir .cache/import-linter`. T4·T5를 더하고, `test_generation.py`는 port 대역을 쓴다.
 - 되돌리기: 이 커밋만 revert하면 된다. 커밋이 크므로 dto 이동과 port 추가를 앞 커밋으로 떼어도 된다.
 
 ### 6. 단계 시간 로그
 
 - 바꾸는 것: 다듬기 그래프와 RELATIONS 그래프가 노드 시간을 모아 끝에서 관측 콜백을 한 번씩 부른다. `observability/meeting_analysis.py`가 그래프마다 회의 하나당 한 줄을 남긴다(`run_id`와 단계별 초). use case는 관측을 부르지 않는다.
-- 검증: 관측 단위 테스트(`tests/unit/infrastructure/observability/`)에 두 줄의 형식과 단계 이름을 고정한다. 그래프 테스트에서 콜백이 회의마다 한 번 불리는지 본다.
+- 검증: T6을 더하고, T4의 그래프 테스트에서 콜백이 회의마다 한 번 불리는지 본다.
 - 되돌리기: 이 커밋만 revert하면 된다.
 
 ## 마지막 관문
