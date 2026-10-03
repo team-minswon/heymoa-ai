@@ -5,6 +5,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from langgraph.checkpoint.postgres.base import MIGRATIONS
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import IntegrityError
 
@@ -45,36 +46,15 @@ def test_마이그레이션이_적용되고_pgvector가_설치된다(migrated: s
     assert version == _latest_revision()
 
 
-def test_checkpoint_테이블은_alembic이_만들지_않는다(migrated: str) -> None:
-    """LangGraph가 자기 마이그레이션으로 만듭니다. Alembic이 건드리면 시스템이 둘이 됩니다.
-
-    **`pg_tables`를 그냥 보면 안 됩니다.** 채팅 테스트가 같은 DB에 `checkpointer.setup()`을
-    이미 돌렸을 수 있어서, 그때 이 검사가 "Alembic이 만들었다"고 거짓으로 실패합니다.
-    바닥까지 내렸다가 다시 올려서 **Alembic이 만드는 것만** 봅니다.
-    """
-
-    _alembic(migrated, "downgrade", "base")
-    engine = create_engine(migrated)
-    with engine.begin() as conn:
-        # LangGraph가 만든 것을 먼저 치웁니다. 이걸 남겨두면 Alembic이 만든 것과 안 갈립니다.
-        for table in (
-            "checkpoint_writes",
-            "checkpoint_blobs",
-            "checkpoints",
-            "checkpoint_migrations",
-        ):
-            conn.execute(text(f"DROP TABLE IF EXISTS {table} CASCADE"))  # noqa: S608 — 상수입니다
-    engine.dispose()
-    _alembic(migrated, "upgrade", "head")
-
+def test_checkpoint_표를_alembic이_공식_모양대로_만든다(migrated: str) -> None:
+    """기동 때 `setup()` 이 하던 일을 마이그레이션이 합니다. 적용 번호가 공식 목록과 같아야, 공식 저장기로
+    되돌렸을 때 `setup()` 이 다시 만들지 않습니다. 라이브러리가 항목을 더하면 여기서 번호가 갈라집니다."""
     engine = create_engine(migrated)
     with engine.connect() as conn:
-        rows = conn.execute(
-            text("SELECT tablename FROM pg_tables WHERE tablename LIKE 'checkpoint%'")
-        ).fetchall()
+        applied = conn.scalar(text("SELECT count(*) FROM checkpoint_migrations"))
     engine.dispose()
 
-    assert rows == []
+    assert applied == len(MIGRATIONS)
 
 
 def test_되돌린_앱이_읽는_칼럼이_살아_있다(migrated: str) -> None:

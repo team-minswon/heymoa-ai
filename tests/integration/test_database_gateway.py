@@ -224,3 +224,10 @@ async def test_직렬화_실패는_설정한_횟수만큼_처음부터_다시_�
 
     database = Database(engine, reports)
     assert await database.run(work, SERIALIZABLE, Purpose.LIVE, "work") == 3
+
+
+def test_연결은_조용히_버려진_소켓을_끊는_설정을_답니다(engine: Engine) -> None:
+    """빠지면 죽은 소켓에 쓴 쿼리가 TCP 재전송이 끝날 때까지 약 16분 매달립니다(APP-250)."""
+    with engine.connect() as conn:
+        dsn = conn.connection.driver_connection.info.dsn  # type: ignore[union-attr]
+    assert {"keepalives_idle=30", "tcp_user_timeout=10000"} <= set(dsn.split())

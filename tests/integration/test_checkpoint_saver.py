@@ -1,104 +1,194 @@
-"""checkpoint 풀의 쿼리 상한 — 매달린 쿼리 하나가 풀 연결을 쥔 채 다른 채팅을 세우지 않는가.
+"""자체 checkpoint 저장기 — 공식 적합성, 공식 저장기와의 상호 재개, 동시 쓰기.
 
-저장기는 라이브러리 `AsyncPostgresSaver` 그대로입니다. 상한은 풀 연결 인자(`options`)가 겁니다.
+적합성 묶음은 저장기 하나가 순서대로 쓰는 경우만 봅니다. 잠금을 없앤 자리(같은 checkpoint 에 task 마다
+동시에 오는 `aput_writes`, thread 여럿의 동시 실행)는 여기서 따로 봅니다.
 """
 
 import asyncio
-from collections.abc import AsyncGenerator, AsyncIterator
-from contextlib import asynccontextmanager, suppress
-from typing import Any
+import operator
+import uuid
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager
+from typing import Annotated, Any, TypedDict
 
-import psycopg
 import pytest
 from langchain_core.runnables import RunnableConfig
-from langgraph.checkpoint.base import empty_checkpoint
+from langgraph.checkpoint.conformance import checkpointer_test, validate
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import Command, interrupt
+from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
+from sqlalchemy import Engine, func, select
 
-from heymoa.infrastructure.persistence.checkpoints import (
-    create_checkpoint_pool,
-    create_checkpointer,
-    setup_checkpoints,
-)
-from heymoa.infrastructure.persistence.engine import psycopg_url
-from tests.factories.policies import BUDGET, POOL
+from heymoa.infrastructure.persistence.checkpoints.rows import CheckpointWriteRecord
+from heymoa.infrastructure.persistence.checkpoints.saver import PgCheckpointSaver
+from heymoa.infrastructure.persistence.database.engine import create_engine
+from heymoa.infrastructure.persistence.database.gateway import Database
 
-STUCK = "0CHATSTUCK001"
-
-
-def _config(thread_id: str) -> RunnableConfig:
-    return {"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}}
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 
 @pytest.fixture
-async def pool(checkpoint_db: str) -> AsyncGenerator[AsyncConnectionPool[Any]]:
-    made = create_checkpoint_pool(checkpoint_db, POOL, BUDGET)
-    await made.open(wait=True)
-    yield made
-    await made.close()
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+class _Reports:
+    def report_wait(self, *_: Any) -> None: ...
+
+    def report_hold(self, *_: Any) -> None: ...
+
+    def report_error(self, *_: Any) -> None: ...
 
 
 @pytest.fixture
-async def short_saver(checkpoint_db: str) -> AsyncGenerator[AsyncPostgresSaver]:
-    """쿼리 상한을 짧게 둔 저장기입니다. 매달린 쿼리가 테스트 시간 안에 끊깁니다."""
-    await setup_checkpoints(checkpoint_db)
-    budget = BUDGET.model_copy(update={"checkpoint_statement_timeout_seconds": 0.2})
-    made = create_checkpoint_pool(checkpoint_db, POOL, budget)
-    await made.open(wait=True)
-    yield create_checkpointer(made)
-    await made.close()
+def engine(checkpoint_db: str) -> Iterator[Engine]:
+    engine = create_engine(checkpoint_db)
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture
+def saver(engine: Engine) -> PgCheckpointSaver:
+    return PgCheckpointSaver(Database(engine, _Reports()))
 
 
 @asynccontextmanager
-async def _row_locked(url: str, thread_id: str) -> AsyncIterator[None]:
-    """다른 세션이 그 채팅의 checkpoint 행을 잡고 놓지 않는 판입니다. 같은 행에 쓰는 쿼리가 매달립니다."""
-    blocker = await psycopg.AsyncConnection.connect(psycopg_url(url))
+async def _official(url: str) -> AsyncIterator[AsyncPostgresSaver]:
+    """공식 저장기입니다. 풀이 시험과 같은 이벤트 루프에서 열리도록 시험 안에서 엽니다."""
+    pool: AsyncConnectionPool[Any] = AsyncConnectionPool(
+        url.replace("postgresql+psycopg://", "postgresql://", 1),
+        open=False,
+        kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row},
+    )
+    await pool.open()
     try:
-        await blocker.execute(
-            "SELECT 1 FROM checkpoints WHERE thread_id = %s FOR UPDATE", (thread_id,)
-        )
-        yield
+        yield AsyncPostgresSaver(pool)
     finally:
-        await blocker.rollback()
-        await blocker.close()
+        await pool.close()
 
 
-async def test_매달린_쓰기는_statement_timeout_에서_끊긴다(
-    checkpoint_db: str, short_saver: AsyncPostgresSaver
+class _State(TypedDict):
+    log: Annotated[list[str], operator.add]
+    approved: str
+
+
+def _graph(saver: Any, *, ask: bool = False) -> Any:
+    """a → (b, c 병렬) → d. `ask` 면 d 가 승인을 기다립니다."""
+    graph = StateGraph(_State)
+    graph.add_node("a", lambda _: {"log": ["a"]})
+    graph.add_node("b", lambda _: {"log": ["b"]})
+    graph.add_node("c", lambda _: {"log": ["c"]})
+
+    graph.add_node(
+        "d",
+        (lambda _: {"log": ["d"], "approved": interrupt({"ask": "ok?"})})
+        if ask
+        else (lambda _: {"log": ["d"]}),
+    )
+    graph.add_edge(START, "a")
+    graph.add_edge("a", "b")
+    graph.add_edge("a", "c")
+    graph.add_edge(["b", "c"], "d")
+    graph.add_edge("d", END)
+    return graph.compile(checkpointer=saver)
+
+
+def _thread() -> RunnableConfig:
+    return {"configurable": {"thread_id": f"t-{uuid.uuid4()}"}}
+
+
+async def test_공식_적합성_기본_항목을_통과합니다(saver: PgCheckpointSaver) -> None:
+    @checkpointer_test(name="pg")
+    async def factory() -> AsyncIterator[PgCheckpointSaver]:
+        yield saver
+
+    report = await validate(factory)
+
+    assert report.passed_all_base()
+
+
+async def test_공식_저장기가_멈춘_승인을_이어받아_끝냅니다(
+    saver: PgCheckpointSaver, checkpoint_db: str
 ) -> None:
-    checkpoint = empty_checkpoint()
-    await short_saver.aput(_config(STUCK), checkpoint, {}, {})
+    config = _thread()
+    async with _official(checkpoint_db) as official:
+        await _graph(official, ask=True).ainvoke({"log": []}, config)
 
-    async with _row_locked(checkpoint_db, STUCK):
-        with pytest.raises(psycopg.errors.QueryCanceled):
-            async with asyncio.timeout(2):
-                await short_saver.aput(_config(STUCK), checkpoint, {}, {})
+    finished = await _graph(saver, ask=True).ainvoke(Command(resume="yes"), config)
+
+    assert (finished["approved"], sorted(finished["log"])) == ("yes", ["a", "b", "c", "d"])
 
 
-async def test_끊긴_뒤_같은_풀로_다음_쓰기가_된다(
-    checkpoint_db: str, short_saver: AsyncPostgresSaver
+async def test_자체_저장기가_멈춘_승인을_공식_저장기가_이어받습니다(
+    saver: PgCheckpointSaver, checkpoint_db: str
 ) -> None:
-    checkpoint = empty_checkpoint()
-    await short_saver.aput(_config(STUCK), checkpoint, {}, {})
-    async with _row_locked(checkpoint_db, STUCK):
-        with suppress(psycopg.errors.QueryCanceled):
-            await short_saver.aput(_config(STUCK), checkpoint, {}, {})
+    config = _thread()
+    await _graph(saver, ask=True).ainvoke({"log": []}, config)
 
-    await short_saver.aput(_config(STUCK), checkpoint, {}, {})
+    async with _official(checkpoint_db) as official:
+        finished = await _graph(official, ask=True).ainvoke(Command(resume="no"), config)
 
-    assert await short_saver.aget_tuple(_config(STUCK)) is not None
+    assert (finished["approved"], sorted(finished["log"])) == ("no", ["a", "b", "c", "d"])
 
 
-async def test_setup_을_두_번_불러도_된다(checkpoint_db: str) -> None:
-    await setup_checkpoints(checkpoint_db)
-    await setup_checkpoints(checkpoint_db)
-
-
-async def test_풀_연결에는_쿼리_상한이_걸려_있다(
-    checkpoint_db: str, pool: AsyncConnectionPool[Any]
+async def test_두_저장기가_같은_이력을_똑같이_읽습니다(
+    saver: PgCheckpointSaver, checkpoint_db: str
 ) -> None:
-    await setup_checkpoints(checkpoint_db)
-    async with pool.connection() as conn:
-        row = await (await conn.execute("SHOW statement_timeout")).fetchone()
+    config = _thread()
+    async with _official(checkpoint_db) as official:
+        await _graph(official, ask=True).ainvoke({"log": []}, config)
+        theirs = [
+            (t.checkpoint, t.metadata, t.pending_writes) async for t in official.alist(config)
+        ]
+    ours = [(t.checkpoint, t.metadata, t.pending_writes) async for t in saver.alist(config)]
 
-    assert row == {"statement_timeout": "10s"}
+    assert ours == theirs
+
+
+async def test_같은_checkpoint_에_task_여럿이_동시에_써도_빠지지_않습니다(
+    saver: PgCheckpointSaver, engine: Engine
+) -> None:
+    config = _thread()
+    await _graph(saver).ainvoke({"log": []}, config)
+    head = await saver.aget_tuple(config)
+    assert head is not None
+    target: RunnableConfig = {"configurable": {**head.config["configurable"]}}
+
+    await asyncio.gather(
+        *(saver.aput_writes(target, [("log", [f"t{i}"]), ("x", i)], f"task-{i}") for i in range(8))
+    )
+
+    with engine.connect() as conn:
+        written = conn.scalar(
+            select(func.count())
+            .select_from(CheckpointWriteRecord)
+            .where(CheckpointWriteRecord.checkpoint_id == head.checkpoint["id"])
+        )
+    assert written == 16
+
+
+async def test_thread_여럿을_동시에_돌려도_각자의_상태가_온전합니다(
+    saver: PgCheckpointSaver,
+) -> None:
+    graph = _graph(saver)
+    configs = [_thread() for _ in range(32)]
+
+    await asyncio.gather(*(graph.ainvoke({"log": []}, config) for config in configs))
+    heads = [await saver.aget_tuple(config) for config in configs]
+
+    assert all(
+        head is not None
+        and sorted(head.checkpoint["channel_values"]["log"]) == ["a", "b", "c", "d"]
+        for head in heads
+    )
+
+
+async def test_thread_를_지우면_다시_읽히지_않습니다(saver: PgCheckpointSaver) -> None:
+    config = _thread()
+    await _graph(saver).ainvoke({"log": []}, config)
+
+    await saver.adelete_thread(config["configurable"]["thread_id"])
+
+    assert await saver.aget_tuple(config) is None

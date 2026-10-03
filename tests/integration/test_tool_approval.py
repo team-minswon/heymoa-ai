@@ -97,9 +97,7 @@ class _External:
 def approval_db(schema: str) -> Iterator[str]:
     engine = create_engine(schema)
     with engine.begin() as conn:
-        for table in ("checkpoint_writes", "checkpoint_blobs", "checkpoints"):
-            conn.execute(text(f"DROP TABLE IF EXISTS {table} CASCADE"))
-        conn.execute(text("DROP TABLE IF EXISTS checkpoint_migrations CASCADE"))
+        conn.execute(text("TRUNCATE checkpoint_writes, checkpoint_blobs, checkpoints"))
     engine.dispose()
     yield schema
 

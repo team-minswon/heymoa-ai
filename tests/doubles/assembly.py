@@ -11,18 +11,17 @@ from typing import Any
 
 import httpx
 import redis.asyncio as valkey
-from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from langgraph.checkpoint.base import BaseCheckpointSaver
 
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.turn_runs import TurnRuns
 from heymoa.infrastructure.agent.chatbot.runner import build_chat_runner
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
-from heymoa.infrastructure.persistence.checkpoints import (
-    create_checkpoint_pool,
-    create_checkpointer,
-    setup_checkpoints,
-)
+from heymoa.infrastructure.observability.database import DatabaseMetrics
+from heymoa.infrastructure.persistence.checkpoints.saver import PgCheckpointSaver
+from heymoa.infrastructure.persistence.database.engine import create_engine as create_sync_engine
+from heymoa.infrastructure.persistence.database.gateway import Database
 from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
 from heymoa.infrastructure.persistence.search import (
     DIMENSIONS,
@@ -115,7 +114,7 @@ async def assembled(
     턴 스트림은 대역이 아닙니다 — server 가 읽는 모양이 계약이라 실제 Valkey 에 씁니다.
     """
     engine = create_engine(database_url, POOL, BUDGET)
-    pool = create_checkpoint_pool(database_url, POOL, BUDGET)
+    sync_engine = create_sync_engine(database_url)
     stream = valkey.Redis.from_url(valkey_url, decode_responses=True)
     client = httpx.AsyncClient(
         base_url=SERVER_ORIGIN,
@@ -123,9 +122,7 @@ async def assembled(
         headers={INTERNAL_TOKEN_HEADER: TOKEN},
     )
     try:
-        await pool.open(wait=True)
-        await setup_checkpoints(database_url)
-        checkpointer = create_checkpointer(pool)
+        checkpointer = PgCheckpointSaver(Database(sync_engine, DatabaseMetrics()))
         yield _services(
             engine,
             stream,
@@ -143,7 +140,7 @@ async def assembled(
     finally:
         await stream.aclose()
         await client.aclose()
-        await pool.close()
+        sync_engine.dispose()
         await engine.dispose()
 
 
@@ -151,7 +148,7 @@ def _services(
     engine: Any,
     stream: valkey.Redis,
     client: httpx.AsyncClient,
-    checkpointer: AsyncPostgresSaver,
+    checkpointer: BaseCheckpointSaver[str],
     model: Any,
     embeddings: Any,
     external: httpx.AsyncBaseTransport | None,

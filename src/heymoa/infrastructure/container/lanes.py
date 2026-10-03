@@ -2,7 +2,7 @@
 
 import httpx
 import redis.asyncio as valkey
-from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from langgraph.checkpoint.base import BaseCheckpointSaver
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from heymoa.application.interfaces.project_knowledge_index import ProjectKnowledgeIndex
@@ -59,7 +59,7 @@ def build_chat(
     models: ModelRegistry,
     prompts: PromptSource,
     searches: tuple[TranscriptSearch, ProposalSearch, ProjectKnowledgeIndex],
-    checkpointer: AsyncPostgresSaver,
+    checkpointer: BaseCheckpointSaver[str],
     tracing: observability.Callbacks,
 ) -> ChatMessageService:
     """`searches` 는 채팅 도구가 찾는 세 색인(전사, 명제, 승인 항목)입니다."""

@@ -15,10 +15,10 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
-from sqlalchemy.orm import DeclarativeBase
 
 from heymoa.application.policies.runtime import DatabasePolicy
 from heymoa.infrastructure.config.settings import DatabaseSettings
+from heymoa.infrastructure.persistence.database.columns import Base
 
 __all__ = [
     "Base",
@@ -31,10 +31,6 @@ __all__ = [
 
 _APPLICATION_NAME = "heymoa-ai"
 """`pg_stat_activity` 에 남는 이름입니다. lane 들이 풀 하나를 같이 써서 lane 은 구분하지 않습니다."""
-
-
-class Base(DeclarativeBase):
-    """자체 테이블의 공통 조상입니다. checkpoint 테이블은 checkpointer가 직접 만듭니다."""
 
 
 def create_engine(
