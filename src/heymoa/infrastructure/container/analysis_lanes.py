@@ -33,6 +33,7 @@ from heymoa.infrastructure.agent.analysis.relation_refinement_graph import (
     LangGraphRelationRefiner,
     RelatedRanking,
 )
+from heymoa.infrastructure.agent.analysis.relations_drafts_graph import LangGraphRelationsDrafts
 from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.container.adapters import build_async_sqs_client
 from heymoa.infrastructure.container.config import Settings
@@ -163,13 +164,17 @@ def build_meeting_analysis(
                 ),
                 generator,
                 policies.meeting_analysis,
-                projects=projects,
-                refiner=LangGraphRelationRefiner(
+                relations=LangGraphRelationsDrafts(
                     generator,
-                    policies.relations,
-                    policies.meeting_analysis.relation_refinement,
-                    relation_ledger(runtime, server, sessions),
-                    RelatedRanking(proposals, policies.live.retrieval),
+                    LangGraphRelationRefiner(
+                        generator,
+                        policies.relations,
+                        policies.meeting_analysis.relation_refinement,
+                        relation_ledger(runtime, server, sessions),
+                        RelatedRanking(proposals, policies.live.retrieval),
+                    ),
+                    projects,
+                    policies.meeting_analysis.assignment_window,
                 ),
                 agendas=agendas,
                 report_evaluation=observer.report_evaluation,

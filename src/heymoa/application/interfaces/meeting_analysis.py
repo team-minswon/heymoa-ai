@@ -11,6 +11,7 @@ from heymoa.application.dto.meeting_analysis.project_relation import (
     ProjectRelationInput,
 )
 from heymoa.application.dto.meeting_analysis.refinement import RefinedRelations
+from heymoa.application.dto.meeting_analysis.relations_drafts import RelationsDrafts
 from heymoa.application.dto.meeting_analysis.report import TargetCollectionReport
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
@@ -36,6 +37,7 @@ __all__ = [
     "ProjectRelationGenerator",
     "ProjectRelationTargets",
     "RelationRefiner",
+    "RelationsDraftsGenerator",
     "TargetCollectionObserver",
 ]
 
@@ -88,6 +90,15 @@ class RelationRefiner(Protocol):
 
         원장을 못 읽거나 호출 하나가 실패해도 결과를 냅니다. 그 사실은 보고에 남습니다. 최악은 초안 그대로이고,
         초안이 없으면 관계 없음입니다. 취소는 전파합니다.
+        """
+        ...
+
+
+class RelationsDraftsGenerator(Protocol):
+    async def generate_drafts(self, job: MeetingAnalysisJob) -> RelationsDrafts:
+        """관계 다듬기·담당·기한·프로젝트 대비를 함께 돌립니다. 셋은 서로의 결과를 읽지 않습니다.
+
+        담당·기한과 프로젝트 대비의 실패는 빈 초안으로 줄입니다. 다듬기 실패와 취소는 전파합니다.
         """
         ...
 
