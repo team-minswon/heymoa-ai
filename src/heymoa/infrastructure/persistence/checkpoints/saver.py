@@ -198,7 +198,7 @@ class PgCheckpointSaver(PgRepository, BasePostgresSaver, purpose=Purpose.CHECKPO
             statement = statement.order_by(CheckpointRecord.checkpoint_id.desc()).limit(1)
         session = current_session()
         record = session.scalars(statement).first()
-        return _read(session, record) if record else None
+        return _read_all(session, [record])[0] if record else None
 
     @transactional(READ_ONLY)
     def _load_many(
@@ -210,7 +210,7 @@ class PgCheckpointSaver(PgRepository, BasePostgresSaver, purpose=Purpose.CHECKPO
     ) -> list[_Stored]:
         session = current_session()
         records = session.scalars(_listing(config, metadata, before, limit)).all()
-        return [_read(session, record) for record in records]
+        return _read_all(session, records)
 
     def _split_blobs(
         self, thread_id: str, ns: str, checkpoint: Checkpoint, new_versions: ChannelVersions
@@ -274,12 +274,34 @@ def _listing(
     return statement.limit(limit) if limit is not None else statement
 
 
-def _read(session: Session, record: CheckpointRecord) -> _Stored:
-    """checkpoint 하나에 딸린 blob · 쓰기 · (옛 형식이면) 보낸 task 를 바이트로 읽습니다."""
+def _read_all(session: Session, records: Sequence[CheckpointRecord]) -> list[_Stored]:
+    """checkpoint 들에 딸린 blob · 쓰기 · (옛 형식이면) 보낸 task 를 바이트로 읽습니다.
+
+    종류마다 한 번에 묶어 읽습니다. 몇 개를 읽든 질의는 셋입니다.
+    """
+    stored = [_stored(record) for record in records]
+    if not stored:
+        return stored
+    blobs = _blobs_by_key(session, stored)
+    writes = _writes_by_checkpoint(session, stored)
+    sends = _sends_by_parent(session, stored)
+    for item in stored:
+        versions = item.checkpoint["channel_versions"]
+        item.blobs = [
+            blob
+            for channel, version in versions.items()
+            if (blob := blobs.get((item.thread_id, item.checkpoint_ns, channel, str(version))))
+        ]
+        item.writes = writes.get((item.thread_id, item.checkpoint_ns, item.checkpoint_id), [])
+        if item.checkpoint.get("v", 0) < 4 and item.parent_checkpoint_id:
+            item.sends = sends.get((item.thread_id, item.parent_checkpoint_id), [])
+    return stored
+
+
+def _stored(record: CheckpointRecord) -> _Stored:
     checkpoint = dict(record.checkpoint)
     checkpoint["channel_versions"] = dict(checkpoint.get("channel_versions") or {})
-    pairs = [(channel, str(version)) for channel, version in checkpoint["channel_versions"].items()]
-    stored = _Stored(
+    return _Stored(
         record.thread_id,
         record.checkpoint_ns,
         record.checkpoint_id,
@@ -287,40 +309,72 @@ def _read(session: Session, record: CheckpointRecord) -> _Stored:
         checkpoint,
         record.attributes,
     )
-    if pairs:
-        blobs = session.scalars(
-            select(CheckpointBlobRecord).where(
-                CheckpointBlobRecord.thread_id == record.thread_id,
-                CheckpointBlobRecord.checkpoint_ns == record.checkpoint_ns,
-                tuple_(CheckpointBlobRecord.channel, CheckpointBlobRecord.version).in_(pairs),
-            )
+
+
+def _blobs_by_key(
+    session: Session, stored: list[_Stored]
+) -> dict[tuple[str, str, str, str], tuple[bytes, bytes, bytes | None]]:
+    keys = {
+        (item.thread_id, item.checkpoint_ns, channel, str(version))
+        for item in stored
+        for channel, version in item.checkpoint["channel_versions"].items()
+    }
+    if not keys:
+        return {}
+    blob = CheckpointBlobRecord
+    rows = session.scalars(
+        select(blob).where(
+            tuple_(blob.thread_id, blob.checkpoint_ns, blob.channel, blob.version).in_(keys)
         )
-        stored.blobs = [(b.channel.encode(), b.type.encode(), b.blob) for b in blobs]
-    writes = session.scalars(
-        select(CheckpointWriteRecord)
-        .where(
-            CheckpointWriteRecord.thread_id == record.thread_id,
-            CheckpointWriteRecord.checkpoint_ns == record.checkpoint_ns,
-            CheckpointWriteRecord.checkpoint_id == record.checkpoint_id,
-        )
-        .order_by(CheckpointWriteRecord.task_id, CheckpointWriteRecord.idx)
     )
-    stored.writes = [
-        (w.task_id.encode(), w.channel.encode(), (w.type or "").encode(), w.blob) for w in writes
-    ]
-    if checkpoint.get("v", 0) < 4 and record.parent_checkpoint_id:
-        sends = session.scalars(
-            select(CheckpointWriteRecord)
-            .where(
-                CheckpointWriteRecord.thread_id == record.thread_id,
-                CheckpointWriteRecord.checkpoint_id == record.parent_checkpoint_id,
-                CheckpointWriteRecord.channel == TASKS,
-            )
-            .order_by(
-                CheckpointWriteRecord.task_path,
-                CheckpointWriteRecord.task_id,
-                CheckpointWriteRecord.idx,
-            )
+    return {
+        (b.thread_id, b.checkpoint_ns, b.channel, b.version): (
+            b.channel.encode(),
+            b.type.encode(),
+            b.blob,
         )
-        stored.sends = [((s.type or "").encode(), s.blob) for s in sends]
-    return stored
+        for b in rows
+    }
+
+
+def _writes_by_checkpoint(
+    session: Session, stored: list[_Stored]
+) -> dict[tuple[str, str, str], list[tuple[bytes, bytes, bytes, bytes]]]:
+    write = CheckpointWriteRecord
+    keys = {(item.thread_id, item.checkpoint_ns, item.checkpoint_id) for item in stored}
+    rows = session.scalars(
+        select(write)
+        .where(tuple_(write.thread_id, write.checkpoint_ns, write.checkpoint_id).in_(keys))
+        .order_by(write.task_id, write.idx)
+    )
+    grouped: dict[tuple[str, str, str], list[tuple[bytes, bytes, bytes, bytes]]] = {}
+    for w in rows:
+        grouped.setdefault((w.thread_id, w.checkpoint_ns, w.checkpoint_id), []).append(
+            (w.task_id.encode(), w.channel.encode(), (w.type or "").encode(), w.blob)
+        )
+    return grouped
+
+
+def _sends_by_parent(
+    session: Session, stored: list[_Stored]
+) -> dict[tuple[str, str], list[tuple[bytes, bytes]]]:
+    """v4 이전 형식의 checkpoint 는 보낸 task 를 부모 checkpoint 의 쓰기로 갖습니다."""
+    keys = {
+        (item.thread_id, item.parent_checkpoint_id)
+        for item in stored
+        if item.checkpoint.get("v", 0) < 4 and item.parent_checkpoint_id
+    }
+    if not keys:
+        return {}
+    write = CheckpointWriteRecord
+    rows = session.scalars(
+        select(write)
+        .where(tuple_(write.thread_id, write.checkpoint_id).in_(keys), write.channel == TASKS)
+        .order_by(write.task_path, write.task_id, write.idx)
+    )
+    grouped: dict[tuple[str, str], list[tuple[bytes, bytes]]] = {}
+    for s in rows:
+        grouped.setdefault((s.thread_id, s.checkpoint_id), []).append(
+            ((s.type or "").encode(), s.blob)
+        )
+    return grouped

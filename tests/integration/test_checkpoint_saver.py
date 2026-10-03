@@ -19,7 +19,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
-from sqlalchemy import Engine, func, select
+from sqlalchemy import Engine, event, func, select
 
 from heymoa.infrastructure.persistence.checkpoints.rows import CheckpointWriteRecord
 from heymoa.infrastructure.persistence.checkpoints.saver import PgCheckpointSaver
@@ -192,3 +192,24 @@ async def test_thread_를_지우면_다시_읽히지_않습니다(saver: PgCheck
     await saver.adelete_thread(config["configurable"]["thread_id"])
 
     assert await saver.aget_tuple(config) is None
+
+
+async def test_이력을_읽는_질의_수는_checkpoint_수와_상관없습니다(
+    saver: PgCheckpointSaver, engine: Engine
+) -> None:
+    """checkpoint 마다 blob · 쓰기를 다시 읽으면 이력이 길수록 연결을 오래 쥡니다."""
+    config = _thread()
+    await _graph(saver).ainvoke({"log": []}, config)
+    sent: list[str] = []
+
+    def count(*args: Any) -> None:
+        if "checkpoint" in args[2]:
+            sent.append(args[2])
+
+    event.listen(engine, "before_cursor_execute", count)
+    try:
+        history = [t async for t in saver.alist(config)]
+    finally:
+        event.remove(engine, "before_cursor_execute", count)
+
+    assert (len(history) > 3, len(sent)) == (True, 3)

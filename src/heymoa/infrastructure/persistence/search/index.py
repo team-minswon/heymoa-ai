@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 from typing import Annotated
 
-from sqlalchemy import delete, exists, select
+from sqlalchemy import delete, exists, func, select
 
 from heymoa.application.interfaces.transcript_search import TranscriptIndex
 from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
@@ -91,17 +91,16 @@ class PgTranscriptIndex(PgRepository, TranscriptIndex, purpose=Purpose.ANALYSIS)
         """
         unit, segment = TranscriptUnitRecord, TranscriptUnitSegmentRecord
         batch = (unit.note_id == note_id, fixed(unit.kind, UnitKind.BATCH))
-        session = current_session()
+        # 두 조건을 한 문장에서 읽습니다. 나눠 읽으면 그 사이 커밋된 배치를 섞어 보고 덮였다고 오판합니다.
         unembedded = exists().where(*batch, unit.embedding.is_(None))
-        if session.scalar(select(unembedded)):
-            return False
-        covered = session.scalars(
-            select(segment.segment_id)
+        covered = (
+            select(func.array_agg(segment.segment_id.distinct()))
             .join(unit, segment.unit_id == unit.id)
             .where(*batch)
-            .distinct()
+            .scalar_subquery()
         )
-        return frozenset(covered) == wanted
+        incomplete, segment_ids = current_session().execute(select(unembedded, covered)).one()
+        return not incomplete and frozenset(segment_ids or ()) == wanted
 
     async def reindex(self, note_id: str, chunks: Sequence[TranscriptUnit]) -> None:
         vectors = (

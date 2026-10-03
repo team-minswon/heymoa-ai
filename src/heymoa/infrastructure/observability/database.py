@@ -3,6 +3,7 @@
 from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
+from heymoa.infrastructure.persistence.database.gateway import Outcome
 from heymoa.infrastructure.persistence.database.transaction import Purpose
 
 __all__ = ["DatabaseMetrics"]
@@ -17,11 +18,15 @@ class DatabaseMetrics:
         self._hold = meter.create_histogram("heymoa.db.hold", unit="s")
         self._errors = meter.create_counter("heymoa.db.errors")
 
-    def report_wait(self, purpose: Purpose, method: str, seconds: float) -> None:
-        self._wait.record(seconds, {"purpose": purpose.value, "method": method})
+    def report_wait(self, purpose: Purpose, method: str, seconds: float, outcome: Outcome) -> None:
+        self._wait.record(seconds, _labels(purpose, method, outcome))
 
-    def report_hold(self, purpose: Purpose, method: str, seconds: float) -> None:
-        self._hold.record(seconds, {"purpose": purpose.value, "method": method})
+    def report_hold(self, purpose: Purpose, method: str, seconds: float, outcome: Outcome) -> None:
+        self._hold.record(seconds, _labels(purpose, method, outcome))
 
     def report_error(self, purpose: Purpose, method: str, error: str) -> None:
-        self._errors.add(1, {"purpose": purpose.value, "method": method, "error": error})
+        self._errors.add(1, {"purpose": purpose.value, "method": method, "error_type": error})
+
+
+def _labels(purpose: Purpose, method: str, outcome: Outcome) -> dict[str, str]:
+    return {"purpose": purpose.value, "method": method, "outcome": outcome.value}

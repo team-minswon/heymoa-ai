@@ -1,6 +1,7 @@
 """DB 에 닿는 유일한 문입니다. 연결을 빌리는 곳 · 취소 · 오류 번역 · 관측이 여기 모입니다."""
 
 import asyncio
+import enum
 import time
 from collections.abc import Callable
 from contextlib import suppress
@@ -28,7 +29,7 @@ from heymoa.infrastructure.persistence.database.transaction import (
     TxSettings,
 )
 
-__all__ = ["Database", "DatabaseReports"]
+__all__ = ["Database", "DatabaseReports", "Outcome"]
 
 R = TypeVar("R")
 
@@ -36,12 +37,24 @@ _TAG = "heymoa.application_name"
 """연결이 지금 Postgres 에 걸어 둔 목적 태그를 기억하는 칸입니다."""
 
 
+class Outcome(enum.StrEnum):
+    """경계 호출 하나가 어떻게 끝났나입니다. 취소는 성공도 실패도 아닙니다."""
+
+    SUCCESS = "success"
+    FAILURE = "failure"
+    CANCELLED = "cancelled"
+
+
 class DatabaseReports(Protocol):
     """경계가 남기는 관측입니다. 구현은 `observability/database.py` 가 그립니다."""
 
-    def report_wait(self, purpose: Purpose, method: str, seconds: float) -> None: ...
+    def report_wait(
+        self, purpose: Purpose, method: str, seconds: float, outcome: Outcome
+    ) -> None: ...
 
-    def report_hold(self, purpose: Purpose, method: str, seconds: float) -> None: ...
+    def report_hold(
+        self, purpose: Purpose, method: str, seconds: float, outcome: Outcome
+    ) -> None: ...
 
     def report_error(self, purpose: Purpose, method: str, error: str) -> None: ...
 
@@ -91,12 +104,16 @@ class Database:
         job = asyncio.ensure_future(
             anyio.to_thread.run_sync(self._transact, work, lease, limiter=self._threads)
         )
+        outcome = Outcome.FAILURE
         try:
             try:
-                return await asyncio.shield(job)
+                result = await asyncio.shield(job)
             except asyncio.CancelledError:
+                outcome = Outcome.CANCELLED
                 await self._cancel(job, lease)
                 raise
+            outcome = Outcome.SUCCESS
+            return result
         except SQLAlchemyError as error:
             translated = translate(error)
             self._reports.report_error(purpose, method, type(translated or error).__name__)
@@ -105,7 +122,7 @@ class Database:
             raise translated from error
         finally:
             if lease.started_at is not None:
-                self._reports.report_wait(purpose, method, lease.started_at - requested)
+                self._reports.report_wait(purpose, method, lease.started_at - requested, outcome)
 
     def _transact(self, work: Callable[[], R], lease: _Lease) -> R:
         lease.started_at = time.perf_counter()
@@ -124,14 +141,19 @@ class Database:
         session = self._sessions()
         session.info["lease"] = lease
         token = SESSION.set(session)
+        outcome = Outcome.FAILURE
         try:
             with session, session.begin():
-                return work()
+                result = work()
+            outcome = Outcome.SUCCESS
+            return result
         finally:
             SESSION.reset(token)
+            if lease.cancelled:
+                outcome = Outcome.CANCELLED
             if lease.checked_out_at is not None:
                 held = time.perf_counter() - lease.checked_out_at
-                self._reports.report_hold(lease.purpose, lease.method, held)
+                self._reports.report_hold(lease.purpose, lease.method, held, outcome)
             lease.checked_out_at = None
             lease.connection = None
 

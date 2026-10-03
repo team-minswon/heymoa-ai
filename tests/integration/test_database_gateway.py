@@ -18,7 +18,7 @@ from heymoa.application.interfaces.storage import (
     StorageUnavailableError,
 )
 from heymoa.infrastructure.persistence.database.engine import create_engine
-from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.database.gateway import Database, Outcome
 from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
@@ -40,12 +40,16 @@ class Reports:
     waits: list[tuple[Purpose, str]] = field(default_factory=list)
     holds: list[tuple[Purpose, str, float]] = field(default_factory=list)
     errors: list[tuple[Purpose, str, str]] = field(default_factory=list)
+    outcomes: list[Outcome] = field(default_factory=list)
+    held_outcomes: list[Outcome] = field(default_factory=list)
 
-    def report_wait(self, purpose: Purpose, method: str, seconds: float) -> None:
+    def report_wait(self, purpose: Purpose, method: str, seconds: float, outcome: Outcome) -> None:
         self.waits.append((purpose, method))
+        self.outcomes.append(outcome)
 
-    def report_hold(self, purpose: Purpose, method: str, seconds: float) -> None:
+    def report_hold(self, purpose: Purpose, method: str, seconds: float, outcome: Outcome) -> None:
         self.holds.append((purpose, method, seconds))
+        self.held_outcomes.append(outcome)
 
     def report_error(self, purpose: Purpose, method: str, error: str) -> None:
         self.errors.append((purpose, method, error))
@@ -217,6 +221,27 @@ async def test_취소하면_DB_에서_쿼리가_끊기고_연결이_돌아옵니
         1,
         2,
     )
+
+
+async def test_취소된_호출은_취소로_셉니다(engine: Engine, reports: Reports) -> None:
+    """취소를 성공으로 세면 지연 분포와 성공률이 거짓이 됩니다."""
+    task = asyncio.create_task(Probe(Database(engine, reports)).sleep_in_db(5))
+    await asyncio.sleep(0.5)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    assert (reports.outcomes[-1], reports.held_outcomes[-1]) == (
+        Outcome.CANCELLED,
+        Outcome.CANCELLED,
+    )
+
+
+async def test_실패한_호출은_실패로_셉니다(engine: Engine, reports: Reports) -> None:
+    with pytest.raises(RuntimeError):
+        await Probe(Database(engine, reports)).insert_twice_then_fail()
+
+    assert (reports.outcomes[-1], reports.held_outcomes[-1]) == (Outcome.FAILURE, Outcome.FAILURE)
 
 
 async def test_유일성_위반은_충돌로_번역됩니다(engine: Engine, reports: Reports) -> None:
