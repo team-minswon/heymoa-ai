@@ -1,7 +1,7 @@
 """RELATIONS 세 갈래 그래프입니다. 셋이 함께 돌고, 선택 갈래 실패는 관계를 날리지 않습니다."""
 
 import asyncio
-from typing import Any
+from typing import Any, NoReturn
 
 import pytest
 
@@ -124,3 +124,68 @@ async def test_갈래별_시간을_회의마다_한_번_넘깁니다(meeting: Me
     )
     await drafts.generate_drafts(_job(meeting))
     assert reports == [frozenset({"relations", "assignments", "project"})]
+
+
+class _Hanging(_Branches):
+    """세 갈래가 들어와 멈춥니다. 취소되면 갈래 이름을 `cancelled` 에 남깁니다."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.entered = asyncio.Barrier(4)
+        self.cancelled: set[str] = set()
+
+    async def _hang(self, name: str) -> NoReturn:
+        await self.entered.wait()
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            self.cancelled.add(name)
+            raise
+        raise AssertionError("아무도 깨우지 않습니다")
+
+    async def refine_relations(self, inputs: MeetingInput, run_id: Tsid) -> RefinedRelations:
+        await self._hang("relations")
+
+    async def generate_assignments(self, *args: Any) -> AssignmentDrafts:
+        await self._hang("assignments")
+
+    async def collect_targets(
+        self, reader: KnowledgeReader, inputs: MeetingInput
+    ) -> ProjectRelationInput:
+        await self._hang("project")
+
+
+async def _cancel_while_hanging(branches: _Hanging, job: MeetingAnalysisJob) -> asyncio.Task[Any]:
+    task = asyncio.create_task(_drafts(branches).generate_drafts(job))
+    await asyncio.wait_for(branches.entered.wait(), timeout=1)
+    task.cancel()
+    await asyncio.wait({task}, timeout=1)
+    return task
+
+
+async def test_바깥_취소는_빈_초안으로_삼키지_않고_그대로_올립니다(meeting: MeetingInput) -> None:
+    """취소를 빈 초안으로 바꾸면 한 판 기한을 넘긴 회의가 끝난 영역처럼 보입니다."""
+    task = await _cancel_while_hanging(_Hanging(), _job(meeting))
+    assert task.cancelled()
+
+
+async def test_바깥_취소는_세_갈래를_모두_멈춥니다(meeting: MeetingInput) -> None:
+    """취소된 회의의 갈래가 뒤에 남아 돌면 모델 호출이 계속 과금됩니다."""
+    branches = _Hanging()
+    await _cancel_while_hanging(branches, _job(meeting))
+    assert branches.cancelled == {"relations", "assignments", "project"}
+
+
+async def test_다듬기가_실패하면_멈춘_형제_갈래를_기다리지_않고_올립니다(
+    meeting: MeetingInput,
+) -> None:
+    """형제 갈래가 끝나기를 기다리면 영역 실패가 가장 느린 갈래만큼 늦어집니다."""
+
+    class Failing(_Hanging):
+        async def refine_relations(self, inputs: MeetingInput, run_id: Tsid) -> RefinedRelations:
+            raise RuntimeError("다듬기")
+
+    branches = Failing()
+    branches.entered = asyncio.Barrier(2)
+    with pytest.raises(RuntimeError, match="다듬기"):
+        await asyncio.wait_for(_drafts(branches).generate_drafts(_job(meeting)), timeout=1)
