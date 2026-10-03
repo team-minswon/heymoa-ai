@@ -43,6 +43,7 @@ jobs:
       ECR_REPOSITORY: heymoa-ai
       CLUSTER: heymoa
       SERVICE: heymoa-ai
+      ANALYSIS_SERVICE: heymoa-ai-analysis
       TASK_FAMILY: heymoa-ai
       CONTAINER: heymoa-ai
       # run-task 가 서비스와 같은 자리에 뜨게 합니다. 시크릿·RDS·Valkey SG 가 이 SG 를 허용합니다.
@@ -80,14 +81,32 @@ jobs:
             exit 1
           fi
 
+      # 분석 서비스(APP-855)가 있으면 분석 큐를 그쪽으로 떼고, 없으면 지금처럼 한 서비스로 돕니다.
+      # 분석 서비스가 생기기 전에 배포해도 분석이 멈추지 않게 하려는 것입니다.
+      - name: Detect the analysis service
+        id: mode
+        run: |
+          # 서비스가 없으면 ECS 는 오류가 아니라 failures 로 답합니다. 권한 오류는 숨기지 않고 배포를 멈춥니다.
+          status="$(aws ecs describe-services --cluster "${CLUSTER}" --services "${ANALYSIS_SERVICE}" \
+            --query 'services[0].status' --output text)"
+          if [ "${status}" = "ACTIVE" ]; then mode=split; else mode=single; fi
+          echo "mode=${mode}" >> "${GITHUB_OUTPUT}"
+          echo "배포 모드: ${mode}"
+
       - name: Register the task definition
         id: register
         run: |
           image="${{ steps.ecr.outputs.registry }}/${ECR_REPOSITORY}:${{ inputs.sha }}"
-          sed "s|IMAGE_PLACEHOLDER|${image}|" deploy/ecs/task-definition.json > next.json
-          rev="$(aws ecs register-task-definition --cli-input-json file://next.json --query 'taskDefinition.revision' --output text)"
+          ./deploy/ecs/derive-task-definitions.sh deploy/ecs/task-definition.json "${{ steps.mode.outputs.mode }}" defs
+          for def in defs/*.json; do sed -i "s|IMAGE_PLACEHOLDER|${image}|" "${def}"; done
+          rev="$(aws ecs register-task-definition --cli-input-json file://defs/heymoa-ai.json --query 'taskDefinition.revision' --output text)"
           echo "revision=${rev}" >> "${GITHUB_OUTPUT}"
           echo "등록: ${TASK_FAMILY}:${rev} ← ${image}"
+          if [ -f defs/heymoa-ai-analysis.json ]; then
+            analysis="$(aws ecs register-task-definition --cli-input-json file://defs/heymoa-ai-analysis.json --query 'taskDefinition.revision' --output text)"
+            echo "analysis_revision=${analysis}" >> "${GITHUB_OUTPUT}"
+            echo "등록: ${ANALYSIS_SERVICE}:${analysis} ← ${image}"
+          fi
 
       # 일회성 태스크 하나를 돌리고 exit code 를 그대로 돌려줍니다. ③ 과 ⑤ 가 같이 씁니다.
       - name: Define run_once
@@ -127,21 +146,31 @@ jobs:
           aws ecs update-service --cluster "${CLUSTER}" --service "${SERVICE}" \
             --task-definition "${TASK_FAMILY}:${{ steps.register.outputs.revision }}" \
             --query 'service.deployments[0].{id:id,status:status}' --output json
+          if [ -n "${{ steps.register.outputs.analysis_revision }}" ]; then
+            aws ecs update-service --cluster "${CLUSTER}" --service "${ANALYSIS_SERVICE}" \
+              --task-definition "${ANALYSIS_SERVICE}:${{ steps.register.outputs.analysis_revision }}" \
+              --query 'service.deployments[0].{id:id,status:status}' --output json
+          fi
 
       # `wait services-stable` 은 실패해도 10분을 채웁니다. 배포 상태를 직접 봅니다.
       - name: Wait for the deployment
         run: |
-          for _ in $(seq 1 60); do
-            read -r state reason <<< "$(aws ecs describe-services --cluster "${CLUSTER}" --services "${SERVICE}" \
-              --query 'services[0].deployments[0].[rolloutState, rolloutStateReason]' --output text)"
-            echo "${state}: ${reason}"
-            case "${state}" in
-              COMPLETED) exit 0 ;;
-              FAILED) echo "::error::배포가 실패해 되돌아갔습니다: ${reason}"; exit 1 ;;
-            esac
-            sleep 10
+          services="${SERVICE}"
+          if [ -n "${{ steps.register.outputs.analysis_revision }}" ]; then services="${SERVICE} ${ANALYSIS_SERVICE}"; fi
+          for service in ${services}; do
+            done_ok=""
+            for _ in $(seq 1 60); do
+              read -r state reason <<< "$(aws ecs describe-services --cluster "${CLUSTER}" --services "${service}" \
+                --query 'services[0].deployments[0].[rolloutState, rolloutStateReason]' --output text)"
+              echo "${service} ${state}: ${reason}"
+              case "${state}" in
+                COMPLETED) done_ok=1; break ;;
+                FAILED) echo "::error::${service} 배포가 실패해 되돌아갔습니다: ${reason}"; exit 1 ;;
+              esac
+              sleep 10
+            done
+            [ -n "${done_ok}" ] || { echo "::error::${service} 가 10분 안에 안정되지 않았습니다"; exit 1; }
           done
-          echo "::error::10분 안에 안정되지 않았습니다"; exit 1
 
       # 코드의 instruction 상수는 fallback 일 뿐입니다. 안 돌리면 Langfuse 의 옛 production 프롬프트가 이깁니다.
       # 태스크에 키가 비면 등록을 못 한 것이므로 `--require-keys` 로 배포를 실패시킵니다.
