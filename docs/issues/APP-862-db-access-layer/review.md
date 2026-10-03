@@ -17,6 +17,7 @@
 | 4 | 〃 | ③ 기계적 개명(파일 · Service · Vo · router · Dto · Output) | 없음 | - |
 | 4 | 〃 | ④ 도구 경계 fallback | P2 인자 검증 오류가 경계를 우회 · P3 `refusals` 설명 자리 | P2 **반려**(ToolNode 가 이미 `status=error` 로 답해 턴이 살고, 모델이 인자를 고칠 검증 문구를 받는다. `tool_failures` 는 실행 뒤 실패의 수) · P3 수용 |
 | 5 | `5556d7e1` → `0fccbb8d` | 4회차 고친 diff + 주변 | 없음 | - |
+| 6 | `4cac41f6` 한 커밋 | application 서비스를 관심사 폴더로 옮긴 이동 | 없음 | - |
 
 4회차는 이름 규칙이 하네스 `writing-code` 이름 표보다 우선한다는 줄을 입력 첫머리에 두고 돌렸다(하네스 문서는 PR #247).
 
