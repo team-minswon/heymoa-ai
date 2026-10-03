@@ -63,6 +63,7 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
       <li>회의 프로젝트 대비는 새 port 메서드 <code>measure_eligible</code>로 문턱을 넘은 쌍만 색인 밖으로 꺼냅니다. 35만 행 대신 1만 행대를 돌려받습니다.</li>
       <li>채팅 승인 지식 도구의 <code>measure_axes</code>는 같은 SQL을 문턱 0으로 불러 전 항목 축을 지금과 같은 값으로 받습니다.</li>
       <li>보고의 <code>measured</code>(잰 쌍 수)는 질의 수 × 항목 수로 냅니다. 운영 로그 모양은 그대로입니다.</li>
+      <li>영벡터 임베딩의 의미 점수는 <code>NaN</code>인데 Postgres는 <code>NaN</code>을 어느 수보다 크게 비교합니다. 문턱 미달로 따로 빼서 고치기 전 Python 비교와 같은 쪽으로 가릅니다(짝 검사가 잡았습니다).</li>
       <li>짝 검사 기동이 실패해도 컨테이너를 내립니다.</li>
     </ul>
 <pre>WITH queries AS MATERIALIZED (
@@ -75,7 +76,8 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
     WHERE item.project_id = :project_id
 )
 SELECT * FROM scored
-WHERE surface &gt;= :surface OR semantic &gt;= :semantic</pre>
+WHERE surface &gt;= :surface
+   OR (semantic &gt;= :semantic AND semantic &lt;&gt; 'NaN')</pre>
   </section>
 
   <section>
@@ -86,7 +88,8 @@ WHERE surface &gt;= :surface OR semantic &gt;= :semantic</pre>
         <tr><td>명제별 후보 집합이 바꾸기 전과 같다</td><td>합성 데이터 비교 · 통합 T2·경계 테스트</td><td><span class="verdict">통과</span></td></tr>
         <tr><td>후보 모으기가 6초 이하</td><td>합성 데이터 N=1: 5.1초</td><td><span class="verdict">통과</span></td></tr>
         <tr><td>채팅 <code>measure_axes</code> 축 값 그대로</td><td>통합 T1</td><td><span class="verdict">통과</span></td></tr>
-        <tr><td>검사 넷</td><td>pytest 4,023 · ruff · mypy · import 계약</td><td><span class="verdict">통과</span></td></tr>
+        <tr><td>검사 넷</td><td>pytest 4,024 · ruff · mypy · import 계약</td><td><span class="verdict">통과</span></td></tr>
+        <tr><td>짝 검사</td><td>heymoa-server와 함께 35개</td><td><span class="verdict">통과</span></td></tr>
       </tbody>
     </table></div>
   </section>
