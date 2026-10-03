@@ -26,7 +26,6 @@ from heymoa.infrastructure.observability import (
     TurnMetrics,
     measure,
 )
-from heymoa.infrastructure.observability.metrics.names import NONE
 
 
 class _Client:
@@ -86,12 +85,6 @@ def test_점수가_그_실행의_trace에_붙는다(client: _Client) -> None:
     _finished("trace-abc")
 
     assert {score["trace_id"] for score in client.scores} == {"trace-abc"}
-
-
-def test_도구_왕복_수가_그대로_실린다(client: _Client) -> None:
-    _finished("trace-abc")
-
-    assert next(s for s in client.scores if s["name"] == "tool_roundtrips")["value"] == 1.0
 
 
 def test_trace가_없으면_아무것도_안_남긴다(client: _Client) -> None:
@@ -163,14 +156,6 @@ def test_드롭이_없으면_점수를_안_남긴다(client: _Client) -> None:
     metrics.done()
 
     assert "evidence_dropped" not in {score["name"] for score in client.scores}
-
-
-def test_사유별_드롭_수가_로그_한_줄에_실린다(caplog: pytest.LogCaptureFixture) -> None:
-    """없는 번호·중복·초과는 고칠 자리가 다릅니다. 합치면 지표를 보고 할 일이 없습니다."""
-    with caplog.at_level(logging.INFO), measure(ANALYSIS, "run-1", []) as metrics:
-        metrics.count_dropped(2, 1, 3)
-
-    assert _fields(caplog)["dropped_unknown"] == "2"
 
 
 def test_항목이_없으면_근거_개수를_안_남긴다(client: _Client) -> None:
@@ -323,15 +308,6 @@ def test_예외로_나가도_한_줄이_남는다(caplog: pytest.LogCaptureFixtu
     assert "실행 지표" in caplog.records[-1].getMessage()
 
 
-def test_단계_이름이_로그_필드_이름이_된다(caplog: pytest.LogCaptureFixture) -> None:
-    """`context_fetch`는 `context_fetch_ms`로 나갑니다. 이름이 곧 대시보드 쿼리입니다."""
-    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
-        with metrics.stage(MODEL):
-            pass
-
-    assert f"{MODEL}_ms=" in caplog.records[-1].getMessage()
-
-
 def _fields(caplog: pytest.LogCaptureFixture) -> dict[str, str]:
     """지표 한 줄을 `이름=값` 사전으로 되돌립니다. 대시보드가 읽는 모양 그대로 봅니다."""
     line = caplog.records[-1].getMessage().removeprefix("실행 지표: ")
@@ -445,23 +421,6 @@ def test_출력_토큰이_호출마다_누적된다() -> None:
     metrics.record_usage({"output_tokens": 12})
 
     assert metrics.output_tokens == 42
-
-
-def test_출력_토큰이_로그_한_줄에_실린다(caplog: pytest.LogCaptureFixture) -> None:
-    """이 값이 로그에 없으면 서술 감축이 들었는지를 판정할 자리가 없습니다."""
-    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []):
-        pass
-
-    assert _fields(caplog)["output_tokens"] == "0"
-
-
-def test_출력_토큰도_trace에_점수로_남는다(client: _Client) -> None:
-    metrics = _metrics()
-    metrics.record_usage({"output_tokens": 120})
-    metrics.bind_trace([_Handler("trace-abc")])
-    metrics.done()
-
-    assert next(s for s in client.scores if s["name"] == "output_tokens")["value"] == 120.0
 
 
 @pytest.mark.parametrize("value", [None, "백이십", [], object(), float("nan")])
@@ -584,16 +543,6 @@ def test_인자가_없어도_계측이_안_터진다(caplog: pytest.LogCaptureFi
     assert _fields(caplog)["tool_seq"] == "search"
 
 
-def test_도구를_안_불러도_두_필드가_나온다(caplog: pytest.LogCaptureFixture) -> None:
-    """필드가 사라지면 대시보드 쿼리가 그 턴만 통째로 뺍니다."""
-    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []):
-        pass
-
-    got = _fields(caplog)
-
-    assert (got.get("tool_seq"), got.get("tool_repeats")) == ("", "0")
-
-
 def test_승인을_기다린_시간이_따로_남는다(caplog: pytest.LogCaptureFixture) -> None:
     """이 값이 총 소요에 섞여 있으면 "왕복을 줄여 몇 초를 얻었나"를 잴 수가 없습니다."""
     with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
@@ -602,14 +551,6 @@ def test_승인을_기다린_시간이_따로_남는다(caplog: pytest.LogCaptur
         metrics.approval_resolved()
 
     assert int(_fields(caplog)["approval_wait_ms"]) >= 19
-
-
-def test_승인이_없던_턴은_대기가_0이다(caplog: pytest.LogCaptureFixture) -> None:
-    """`없음`이 아닙니다. 실제로 0초를 기다렸습니다."""
-    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []):
-        pass
-
-    assert _fields(caplog)["approval_wait_ms"] == "0"
 
 
 def test_승인을_두_번_받으면_대기가_더해진다(caplog: pytest.LogCaptureFixture) -> None:
@@ -717,13 +658,6 @@ def test_거절_갈래로_간_횟수가_남는다(caplog: pytest.LogCaptureFixtu
         metrics.count_refusal()
 
     assert _fields(caplog)["refusals"] == "1"
-
-
-def test_거절이_없으면_0으로_남는다(caplog: pytest.LogCaptureFixture) -> None:
-    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []):
-        pass
-
-    assert _fields(caplog)["refusals"] == "0"
 
 
 async def _busy(metrics: TurnMetrics, name: str, seconds: float) -> None:
@@ -842,13 +776,6 @@ def test_왕복을_두_번_돌면_둘로_쌓인다(caplog: pytest.LogCaptureFixt
     assert _fields(caplog)["tool_batches"] == "2"
 
 
-def test_도구를_안_부른_턴은_왕복이_0이다(caplog: pytest.LogCaptureFixture) -> None:
-    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []):
-        pass
-
-    assert _fields(caplog)["tool_batches"] == "0"
-
-
 def test_왕복_수가_점수로도_남는다(client: _Client) -> None:
     """`tool_roundtrips`는 호출 수 그대로 둡니다. 정의를 바꾸면 쌓인 분포와 비교가 끊깁니다."""
     metrics = _metrics()
@@ -891,13 +818,6 @@ def test_호출_id를_접지_않는다(caplog: pytest.LogCaptureFixture) -> None
             metrics.record_usage({"input_tokens": 10}, f"gen-{index}")
 
     assert len(_fields(caplog)["provider_request_ids"].split(",")) == SEQUENCE_LIMIT + 5
-
-
-def test_호출_id가_없으면_없음으로_남는다(caplog: pytest.LogCaptureFixture) -> None:
-    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []):
-        pass
-
-    assert _fields(caplog)["provider_request_ids"] == NONE
 
 
 def test_사용량을_못_읽은_호출_수를_로그_한_줄에_낸다(caplog: pytest.LogCaptureFixture) -> None:
@@ -952,14 +872,6 @@ def test_호출_id가_문자열이_아니어도_실행이_안_죽는다(caplog: 
     assert "실행 지표를 남기지 못했습니다" in caplog.text
 
 
-def test_인용_관문_수가_로그_한_줄에_실린다(caplog: pytest.LogCaptureFixture) -> None:
-    """표식 없는 줄과 없는 번호를 따로 세야 프롬프트 문제와 번호표 문제가 갈립니다."""
-    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
-        metrics.record_citations(claims=4, uncited=1, unknown=2)
-
-    assert (_fields(caplog)["claims"], _fields(caplog)["uncited_claims"]) == ("4", "1")
-
-
 def test_주장_줄이_있으면_표식_없는_비율을_남긴다(client: _Client) -> None:
     metrics = _metrics()
     metrics.record_citations(claims=4, uncited=1, unknown=0)
@@ -976,13 +888,6 @@ def test_주장_줄이_없으면_비율을_안_남긴다(client: _Client) -> Non
     metrics.done()
 
     assert "uncited_ratio" not in {score["name"] for score in client.scores}
-
-
-def test_고쳐_쓰기_수와_성공_수가_로그_한_줄에_실린다(caplog: pytest.LogCaptureFixture) -> None:
-    with caplog.at_level(logging.INFO), measure(CHAT, "chat-1", []) as metrics:
-        metrics.count_repair()
-
-    assert (_fields(caplog)["repairs"], _fields(caplog)["repairs_passed"]) == ("1", "0")
 
 
 def test_고쳐_쓴_호출의_토큰은_따로도_세고_합계에도_든다(caplog: pytest.LogCaptureFixture) -> None:

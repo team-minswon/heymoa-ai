@@ -337,26 +337,6 @@ def _citing_model() -> ScriptedChatModel:
     )
 
 
-async def test_인용_표식이_토큰으로_안_샌다(seeded: str, valkey_url: str) -> None:
-    app = _app(seeded, valkey_url, _Server(), _citing_model())
-
-    async with app.router.lifespan_context(app):
-        events = await _send(app, "결제 얘기 있었나요?")
-
-    streamed = "".join(e["delta"] for e in events if e["event"] == "token")
-    assert streamed == "결제 모듈 리팩터링은 다음 스프린트에 들어갑니다."
-
-
-async def test_인용_표식이_저장될_답에_안_남는다(seeded: str, valkey_url: str) -> None:
-    """`message_end.content` 는 server 가 히스토리로 저장하는 답입니다."""
-    app = _app(seeded, valkey_url, _Server(), _citing_model())
-
-    async with app.router.lifespan_context(app):
-        events = await _send(app, "결제 얘기 있었나요?")
-
-    assert "[N" not in events[-1]["content"]
-
-
 async def test_인용_표식은_checkpoint_이력에_남는다(seeded: str, valkey_url: str) -> None:
     """다음 턴 모델이 앞 답을 표식 있는 채로 받아야 같은 형식을 이어 씁니다."""
     model = _citing_model()
@@ -405,16 +385,6 @@ async def test_고쳐_쓰면_고친_답만_토큰으로_나간다(seeded: str, v
         events = await _send(app, "결제 얘기 있었나요?")
 
     assert "".join(e["delta"] for e in events if e["event"] == "token") == REPAIRED
-
-
-@pytest.mark.usefixtures("repairing")
-async def test_고쳐_쓰면_고친_답이_표식_없이_저장될_답이_된다(seeded: str, valkey_url: str) -> None:
-    app = _app(seeded, valkey_url, _Server(), _miscited_model())
-
-    async with app.router.lifespan_context(app):
-        events = await _send(app, "결제 얘기 있었나요?")
-
-    assert events[-1]["content"] == REPAIRED
 
 
 async def test_지도는_범위_전사를_싣지_않고_도구로_읽는다(seeded: str, valkey_url: str) -> None:

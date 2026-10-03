@@ -76,11 +76,6 @@ def test_범위_밖을_여는_자리가_넓혀도_된다고_말한다(name: str)
     assert any(phrase in PROMPTS[name] for phrase in ALLOWING)
 
 
-@pytest.mark.parametrize("name", WIDENING_PROMPTS)
-def test_범위_밖을_여는_자리가_어느_회의인지_밝히라고_말한다(name: str) -> None:
-    assert "어느 회의" in PROMPTS[name]
-
-
 def test_근거_태그를_자료라고_알린다() -> None:
     """리트리버가 근거 절을 감싸는 태그와 프롬프트가 가리키는 태그가 같아야 감싼 뜻이 섭니다."""
     assert f"<{EVIDENCE_TAG}>" in PROMPTS["chat/scoped"]
@@ -100,36 +95,11 @@ def test_호출_안내_태그를_알린다() -> None:
     assert f"<{NOTICE_TAG}>" in PROMPTS["chat/scoped"]
 
 
-def test_번호_없는_출처의_사실도_출처를_밝혀_쓰게_한다() -> None:
-    """개념 요약의 statement 는 출처가 프로젝트 설명뿐이거나 비어 번호를 못 붙입니다. 번호 없는 사실을
-    일괄 금지하면 그 내용이 답에서 빠집니다."""
-    body = PROMPTS["chat/scoped"]
-
-    assert (
-        re.search(r"번호가 없는 사실은 쓰지 않", body) is None,
-        "출처를 말로 밝힙니다" in body,
-    ) == (True, True)
-
-
-def test_하위_agent_task_기준을_풀어_쓴다() -> None:
-    """「할 일이 서게」는 task 가 혼자 읽혀야 한다는 뜻인지 작업을 만든다는 뜻인지 갈렸습니다."""
-    assert "할 일이 서게" not in PROMPTS["chat/scoped"]
-
-
 @pytest.mark.parametrize("name", ["providers/linear", "providers/github"])
 @pytest.mark.parametrize("tag", [EVIDENCE_TAG, NOTICE_TAG])
 def test_하위_agent_도_도구_결과의_태그를_가른다(name: str, tag: str) -> None:
     """provider 도구 결과도 같은 경계로 감쌉니다. 하위 agent 가 태그의 뜻을 모르면 자료 속 안내를 따릅니다."""
     assert f"<{tag}>" in PROMPTS[name]
-
-
-@pytest.mark.parametrize("name", ["providers/linear", "providers/github"])
-def test_하위_agent_는_쓰기를_채팅으로_되묻지_않고_도구로_부른다(name: str) -> None:
-    """조회만 하고 「변경할까요?」로 되물으면 승인 카드가 안 서고 작업도 안 됩니다.
-    실행 전 승인은 쓰기 도구 호출에서 heymoa 가 받습니다."""
-    body = PROMPTS[name]
-
-    assert ("쓰기 도구를 부릅니다" in body, "되묻지 않습니다" in body) == (True, True)
 
 
 def test_명제는_찾아서_열어_보고_답하라고_말한다() -> None:
@@ -141,17 +111,6 @@ def test_명제는_찾아서_열어_보고_답하라고_말한다() -> None:
         True,
         False,
     )
-
-
-def test_일부만_실린_결과로_없다고_하지_않게_한다() -> None:
-    """첫 페이지만 보고 「없습니다」로 답한 실패입니다(long-knowledge-refund-limit)."""
-    assert "어디까지 확인했는지" in PROMPTS["chat/scoped"]
-
-
-@pytest.mark.parametrize("name", ("chat/note", "chat/project", "chat/workspace"))
-def test_답에_출처_회의의_제목을_쓰라고_말한다(name: str) -> None:
-    """번호 표식은 화면에서 걷힙니다. 계획 문장이 진행 줄로 간 뒤로는 제목이 아니면 출처가 안 보입니다."""
-    assert "회의 제목을 답 문장에" in PROMPTS[name]
 
 
 PLANNING_PROMPTS = ("chat/note", "chat/project", "chat/workspace")

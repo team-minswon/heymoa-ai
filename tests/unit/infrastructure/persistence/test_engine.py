@@ -42,18 +42,30 @@ def test_방언이_없으면_그대로_둔다() -> None:
     assert psycopg_url("postgresql://u:p@h:5432/db") == "postgresql://u:p@h:5432/db"
 
 
-def test_오래된_연결을_수명_정책대로_갈아끼웁니다() -> None:
-    """오래 산 백엔드는 캐시가 불어 DB 메모리를 먹습니다."""
-    engine = create_engine(URL, DatabaseSettings(), BUDGET)
-
-    assert engine.pool._recycle == BUDGET.max_lifetime_seconds  # noqa: SLF001 — SQLAlchemy가 공개면을 안 줍니다
-
-
 def test_풀의_최대_연결은_쉬는_연결과_넘침의_합입니다() -> None:
     engine = create_engine(URL, DatabaseSettings(), BUDGET)
     pool: Any = engine.pool
 
     assert pool.size() + pool._max_overflow == BUDGET.engine_connections  # noqa: SLF001
+
+
+async def test_일반_풀도_checkpoint_와_같은_keepalive를_씁니다() -> None:
+    params = await _connect_params()
+
+    assert (
+        params["keepalives"],
+        params["keepalives_idle"],
+        params["keepalives_interval"],
+        params["keepalives_count"],
+        params["tcp_user_timeout"],
+    ) == (1, 30, 10, 3, 10_000)
+
+
+def test_오래된_연결을_수명_정책대로_갈아끼웁니다() -> None:
+    """오래 산 백엔드는 캐시가 불어 DB 메모리를 먹습니다."""
+    engine = create_engine(URL, DatabaseSettings(), BUDGET)
+
+    assert engine.pool._recycle == BUDGET.max_lifetime_seconds  # noqa: SLF001 — SQLAlchemy가 공개면을 안 줍니다
 
 
 def test_쉬는_동안_붙들어_두는_연결은_정책의_풀_크기입니다() -> None:
@@ -69,19 +81,3 @@ def test_넘침이_0_이면_풀은_풀_크기_이상_열지_않습니다() -> No
     pool: Any = engine.pool
 
     assert pool._max_overflow == 0  # noqa: SLF001
-
-
-async def test_DB에서_서비스_이름으로_보입니다() -> None:
-    assert (await _connect_params())["application_name"] == "heymoa-ai"
-
-
-async def test_일반_풀도_checkpoint_와_같은_keepalive를_씁니다() -> None:
-    params = await _connect_params()
-
-    assert (
-        params["keepalives"],
-        params["keepalives_idle"],
-        params["keepalives_interval"],
-        params["keepalives_count"],
-        params["tcp_user_timeout"],
-    ) == (1, 30, 10, 3, 10_000)

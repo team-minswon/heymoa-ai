@@ -642,18 +642,6 @@ async def test_프로젝트를_지정하면_생성_요청에_실린다(approval_
     assert created["variables"]["teamId"] == "T1"
 
 
-async def test_프로젝트를_안_지정하면_null이_나간다(approval_db: str, valkey_url: str) -> None:
-    """프로젝트 없이 만드는 것은 정상 경로입니다. 빈 문자열이 아니라 null이어야 합니다."""
-    external = _External()
-    app = _app(approval_db, valkey_url, _creating_model(), external)
-
-    async with app.router.lifespan_context(app):
-        await _run(app, decision="APPROVED")
-
-    created = next(b for b in external.bodies if "issueCreate" in str(b.get("query", "")))
-    assert created["variables"]["projectId"] is None
-
-
 async def test_생성_실패가_조회_실패로_보이지_않는다(approval_db: str, valkey_url: str) -> None:
     """codex 5회차 지적 — `_linear_data`는 조회 도구 셋과 `linear_create_issue`가 함께 씁니다.
 

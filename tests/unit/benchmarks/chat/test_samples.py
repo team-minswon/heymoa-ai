@@ -7,7 +7,6 @@
 import json
 from pathlib import Path
 
-import pytest
 from pydantic import BaseModel
 
 from benchmarks.chat.cases import KnowledgeStub, build_case
@@ -41,19 +40,25 @@ def _body_of(stub: KnowledgeStub) -> type[BaseModel]:
     return _BODIES[stub.path]
 
 
-@pytest.mark.parametrize("path", _chat_cases(), ids=lambda path: f"{path.parent.name}/{path.stem}")
-def test_채팅_케이스가_읽힌다(path: Path) -> None:
-    case = build_case(json.loads(path.read_text(encoding="utf-8")))
+def test_채팅_케이스가_읽히고_승인_지식_대역_응답이_서버_본문_모양이다() -> None:
+    cases = _chat_cases()
+    broken = [
+        f"{path.parent.name}/{path.stem}: {error}" for path in cases if (error := _problem_of(path))
+    ]
 
-    assert case.turns
+    assert (bool(cases), broken) == (True, [])
 
 
-@pytest.mark.parametrize("path", _chat_cases(), ids=lambda path: f"{path.parent.name}/{path.stem}")
-def test_승인_지식_대역_응답이_서버_본문_모양이다(path: Path) -> None:
-    case = build_case(json.loads(path.read_text(encoding="utf-8")))
-
-    for stub in case.knowledge:
-        if stub.status == 200:
-            _body_of(stub).model_validate(stub.data)
-        else:
-            assert (stub.data, stub.error_code is not None) == (None, True)
+def _problem_of(path: Path) -> str:
+    try:
+        case = build_case(json.loads(path.read_text(encoding="utf-8")))
+        if not case.turns:
+            return "턴이 없습니다"
+        for stub in case.knowledge:
+            if stub.status == 200:
+                _body_of(stub).model_validate(stub.data)
+            elif stub.data is not None or stub.error_code is None:
+                return f"{stub.path} 실패 응답에 본문이 있거나 오류 코드가 없습니다"
+    except (ValueError, KeyError) as error:
+        return str(error)
+    return ""

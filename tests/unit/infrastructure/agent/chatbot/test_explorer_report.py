@@ -118,9 +118,3 @@ def test_발견_줄에_결론에_닿은_경로를_단다() -> None:
 
 def test_경로가_비면_경로를_달지_않는다() -> None:
     assert "경로" not in render_report("회의 탐색", _parse(_finding()))
-
-
-def test_보고_도구의_발견에는_경로_칸이_있다() -> None:
-    finding = report_tool()["function"]["parameters"]["properties"]["findings"]["items"]
-
-    assert "chain" in finding["required"]

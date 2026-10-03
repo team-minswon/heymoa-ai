@@ -78,12 +78,6 @@ class ExperimentRecord:
     sample_split: dict[str, str | None] = field(default_factory=dict)
     """이번에 돈 케이스의 분할 이름(`name`)·케이스 목록 지문(`cases_sha`)·이름을 못 정한 이유(`reason`)입니다."""
 
-    candidate_binding: dict[str, object] = field(default_factory=dict)
-    """Candidate 실행이면 bundle·phase·case·expectation·judge·rubric 승인값을 그대로 남깁니다."""
-
-    runtime_binding_sha256: str = ""
-    """Candidate와 paired baseline이 실제 적용한 실행 binding입니다."""
-
     prompt_hash: dict[str, str] = field(default_factory=dict)
     policy_hash: str = ""
     cassette_hash: str = ""
@@ -185,8 +179,13 @@ class ExperimentRecord:
     def read(cls, folder: Path) -> "ExperimentRecord":
         """마감한 실험을 되읽습니다. 계산 필드는 다시 셉니다."""
         saved = json.loads(ExperimentFolder(folder).manifest.read_text(encoding="utf-8"))
-        saved.pop("ok", None)
+        for key in ("ok", *_RETIRED_FIELDS):
+            saved.pop(key, None)
         return cls(**saved)
+
+
+_RETIRED_FIELDS = ("candidate_binding", "runtime_binding_sha256")
+"""지운 candidate 실험 장치가 이전 기록에 남긴 칸입니다."""
 
 
 def code_revision(repo: Path) -> tuple[str, bool]:

@@ -3,7 +3,7 @@ collected_by: codex deterministic generator
 data_class: synthetic
 description: 회귀 감시용으로 종류별 여섯 건씩 뽑은 일반 케이스입니다. 하드 케이스만 보면 덜 만드는 쪽이 이기므로 평범한 것을 그대로 잡는지 같이 봅니다. 분모의 문형이 종류당 하나라 재현율의 절대값은 못 믿고, 조건을 바꿔도 안 떨어지는지만 봅니다. 원본은 실제 회의·제품 로그를 쓰지 않은 한국어 합성 전사 226건입니다. kind와 주요 transition을 균형화했지만 단일
   생성기 자료이므로 실제 회의에 대한 외적 타당성을 주장하지 않습니다.
-fetch: scripts/generate_app600_power_dataset.py로 general-live-ko-30을 재현합니다.
+fetch: 본문은 datasets/samples/general-live-ko-30 에 커밋돼 있습니다. 생성기는 APP-846 에서 candidate 장치와 함께 지웠고 git show 7e88aa35:scripts/generate_app600_power_dataset.py 로 꺼낼 수 있습니다.
 format: json
 group_keys:
 - source_project_id

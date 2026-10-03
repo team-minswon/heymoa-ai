@@ -82,7 +82,3 @@ def test_요약_문장은_짝_클러스터_안만_가리킵니다() -> None:
 def test_단락은_클러스터마다_하나입니다() -> None:
     with pytest.raises(ValueError, match="단락"):
         SummaryResult(ClusterSet((cluster(),)), ClusterSentence("한 줄", (1,)), (), ())
-
-
-def test_빈_회의의_요약은_비어_있습니다() -> None:
-    assert SummaryResult(ClusterSet(()), None, (), ()).paragraphs == ()

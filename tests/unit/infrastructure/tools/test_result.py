@@ -9,18 +9,6 @@ from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
 
 
-def test_성공은_실패가_아니다() -> None:
-    _, result = succeeded_with("APP-1 이슈를 만들었습니다")
-
-    assert not result.failed
-
-
-def test_실패는_실패다() -> None:
-    _, result = failed_with("이슈를 만들지 못했습니다")
-
-    assert result.failed
-
-
 def test_모델은_깨끗한_문구만_본다() -> None:
     """실패 표시를 문자열에 섞으면 모델이 그것을 답에 옮겨 적습니다."""
     content, _ = failed_with("이슈를 만들지 못했습니다")

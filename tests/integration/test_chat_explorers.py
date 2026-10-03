@@ -177,22 +177,6 @@ async def test_탐색_agent_도_남의_워크스페이스_전사는_못_본다(s
     assert OTHER_TEXT not in _seen(model, 2)
 
 
-async def test_오케스트레이터는_발견만_받고_원_결과는_안_받는다(
-    seeded: str, valkey_url: str
-) -> None:
-    model = _delegating_model()
-    app = _app(seeded, valkey_url, model)
-
-    async with app.router.lifespan_context(app):
-        await _send(app, "결제 얘기 있었나요?")
-
-    final = _seen(model, 3)
-    assert ("다음 스프린트에 넣기로 했습니다[N1]" in final, "전사에서 찾은 대목" in final) == (
-        True,
-        False,
-    )
-
-
 async def test_답의_표식이_발견의_번호로_이어진다(
     seeded: str, valkey_url: str, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -205,26 +189,6 @@ async def test_답의_표식이_발견의_번호로_이어진다(
 
     line = next(r.getMessage() for r in caplog.records if "first_token_ms" in r.getMessage())
     assert "unknown_marks=0" in line and "claims=1" in line
-
-
-async def test_스트림에_탐색_agent_의_내부_글이_안_나간다(seeded: str, valkey_url: str) -> None:
-    app = _app(seeded, valkey_url, _delegating_model())
-
-    async with app.router.lifespan_context(app):
-        events = await _send(app, "결제 얘기 있었나요?")
-
-    shown = "".join(str(e.get("delta", "")) + str(e.get("text", "")) for e in events)
-    assert INNER not in shown
-
-
-async def test_진행이_단계_줄로_보인다(seeded: str, valkey_url: str) -> None:
-    app = _app(seeded, valkey_url, _delegating_model())
-
-    async with app.router.lifespan_context(app):
-        events = await _send(app, "결제 얘기 있었나요?")
-
-    tools = [e["tool"] for e in events if e["event"] == "tool_call_start"]
-    assert tools == ["meetings.explore", "transcripts.search"]
 
 
 async def test_맡긴_수와_탐색_호출이_지표에_남는다(

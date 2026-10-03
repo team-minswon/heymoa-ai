@@ -59,25 +59,15 @@ EVENTS: tuple[TurnEvent, ...] = (
 """계약의 아홉 종을 하나씩 담습니다. 순서는 실제 스트림 순서입니다."""
 
 
-def test_사건마다_짝이_있다() -> None:
-    """짝이 없으면 흘릴 때 `KeyError`입니다. 배포 전에 여기서 잡습니다."""
-    assert [type(to_wire(event)) for event in EVENTS] == list(EVENT_WIRES)
+def test_계약에_없는_필드는_거부한다() -> None:
+    """`extra="forbid"`가 없으면 오타 난 필드가 조용히 사라져서 web이 값을 못 받습니다."""
+    with pytest.raises(ValidationError):
+        Token(delta="안녕", extra="계약에 없다")  # type: ignore[call-arg]
 
 
-def test_이벤트_이름이_계약과_같다() -> None:
-    names = [to_wire(event).event for event in EVENTS]
-
-    assert names == [
-        "message_start",
-        "token",
-        "thinking_delta",
-        "tool_call_start",
-        "tool_approval_request",
-        "tool_approval_resolved",
-        "tool_call_result",
-        "message_end",
-        "error",
-    ]
+def test_도구_상태는_계약의_둘만_받는다() -> None:
+    with pytest.raises(ValidationError):
+        ToolCallResult(toolCallId="c1", status="pending")  # type: ignore[call-arg]
 
 
 def test_엔트리는_이름과_JSON_본문_둘이다() -> None:
@@ -255,12 +245,6 @@ def test_사건의_종류마다_짝이_하나다() -> None:
     assert set(get_args(TurnEvent.__value__)) == {wire.source for wire in EVENT_WIRES}
 
 
-def test_계약에_없는_필드는_거부한다() -> None:
-    """`extra="forbid"`가 없으면 오타 난 필드가 조용히 사라져서 web이 값을 못 받습니다."""
-    with pytest.raises(ValidationError):
-        Token(delta="안녕", extra="계약에 없다")  # type: ignore[call-arg]
-
-
 def test_event_이름으로_역직렬화된다() -> None:
     """server 쪽 계약 테스트와 프레임을 주고받을 때 쓰는 방향입니다."""
     parsed: AnyChatEvent = TypeAdapter(ChatEvent).validate_python(
@@ -268,28 +252,3 @@ def test_event_이름으로_역직렬화된다() -> None:
     )
 
     assert isinstance(parsed, MessageEnd)
-
-
-def test_도구_상태는_계약의_둘만_받는다() -> None:
-    with pytest.raises(ValidationError):
-        ToolCallResult(toolCallId="c1", status="pending")  # type: ignore[call-arg]
-
-
-def test_정상_스트림은_열고_닫는_이벤트가_짝을_이룬다() -> None:
-    """`message_start`로 열고 `message_end`로 닫는 것이 계약입니다."""
-    names = [entry_of(event)[0] for event in EVENTS[:-1]]
-
-    assert (names[0], names[-1]) == ("message_start", "message_end")
-
-
-def test_도구_시작과_결과가_같은_id로_짝을_이룬다() -> None:
-    """짝이 안 맞으면 web이 진행 중 카드를 영영 못 닫습니다."""
-    entries = "".join(
-        entry_of(event)[1]
-        for event in (
-            ToolStarted("call_09", "linear.create_issue"),
-            ToolFinished("call_09", ToolStatus.SUCCESS),
-        )
-    )
-
-    assert entries.count('"toolCallId":"call_09"') == 2

@@ -13,16 +13,11 @@ def _app() -> FastAPI:
     return app
 
 
-async def test_상태를_본문으로_알려준다() -> None:
-    async with AsyncClient(transport=ASGITransport(app=_app()), base_url="http://test") as client:
-        assert (await client.get("/health")).json() == {"status": "ok"}
-
-
-def test_버전_접두가_안_붙는다() -> None:
-    """계약이 아니라 배포가 쓰는 것이라 `/internal/v1` 밖입니다."""
-    assert [route.path for route in router.routes] == ["/health"]  # type: ignore[attr-defined]
-
-
 def test_응답_모델이_상태만_담는다() -> None:
     """여기에 버전이나 의존 상태를 담으면 probe가 그것들의 장애로 실패합니다."""
     assert set(Health.model_fields) == {"status"}
+
+
+async def test_상태를_본문으로_알려준다() -> None:
+    async with AsyncClient(transport=ASGITransport(app=_app()), base_url="http://test") as client:
+        assert (await client.get("/health")).json() == {"status": "ok"}

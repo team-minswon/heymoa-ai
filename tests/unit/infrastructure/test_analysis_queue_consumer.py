@@ -543,22 +543,15 @@ async def test_가시성_연장이_실패하면_경고를_남깁니다(caplog: A
     assert "큐 메시지 가시성을 못 늘렸습니다" in caplog.text
 
 
-async def test_도중에_꺼지면_지우지_않아_메시지가_다시_나타납니다() -> None:
+async def test_도중에_꺼지면_지우지_않고_가시성을_0_으로_돌려_다른_태스크가_곧바로_받게_합니다() -> (
+    None
+):
     client = FakeSqs(_body("a"))
 
     async with running(client, Handler()):
         await _settle()
 
-    assert client.deleted == []
-
-
-async def test_도중에_꺼지면_가시성을_0_으로_돌려_다른_태스크가_곧바로_받게_합니다() -> None:
-    client = FakeSqs(_body("a"))
-
-    async with running(client, Handler()):
-        await _settle()
-
-    assert client.extended == [("r0", 0)]
+    assert (client.deleted, client.extended) == ([], [("r0", 0)])
 
 
 async def test_꺼질_때_가시성을_못_돌려도_종료는_막히지_않습니다(caplog: Any) -> None:
@@ -613,7 +606,8 @@ async def test_멈추면_클라이언트를_닫습니다() -> None:
     assert client.closed
 
 
-async def test_멈춘_뒤_받은_메시지는_처리하지_않습니다() -> None:
+async def test_멈춘_뒤_받은_메시지는_처리하지도_지우지도_않고_곧바로_되돌립니다() -> None:
+    """120초 숨기지 않고 곧바로 다른 태스크에 넘깁니다."""
     client = FakeSqs()
     handler = Handler()
 
@@ -623,31 +617,7 @@ async def test_멈춘_뒤_받은_메시지는_처리하지_않습니다() -> Non
         client.arrive(_body("a"))
         await _settle()
 
-    assert handler.entered == []
-
-
-async def test_멈춘_뒤_받은_메시지는_곧바로_되돌립니다() -> None:
-    client = FakeSqs()
-
-    async with running(client, Handler()) as run:
-        await _settle()
-        run.consumer.stop()
-        client.arrive(_body("a"))
-        await _settle()
-
-    assert client.extended == [("r0", 0)], "120초 숨기지 않고 곧바로 다른 태스크에 넘깁니다"
-
-
-async def test_멈춘_뒤_받은_메시지는_지우지_않습니다() -> None:
-    client = FakeSqs()
-
-    async with running(client, Handler()) as run:
-        await _settle()
-        run.consumer.stop()
-        client.arrive(_body("a"))
-        await _settle()
-
-    assert client.deleted == []
+    assert (handler.entered, client.deleted, client.extended) == ([], [], [("r0", 0)])
 
 
 async def test_멈춘_뒤_메시지를_되돌리면_일꾼이_끝나_돌아옵니다() -> None:
@@ -743,7 +713,8 @@ async def test_멈춘_뒤_상한을_넘기면_스스로_끝납니다() -> None:
     assert not run.task.cancelled()
 
 
-async def test_멈춘_뒤_상한을_넘긴_분석은_곧바로_되돌립니다() -> None:
+async def test_멈춘_뒤_상한을_넘긴_분석은_지우지_않고_곧바로_되돌립니다() -> None:
+    """다른 태스크가 곧바로 받게 합니다."""
     client = FakeSqs(_body("a"))
     clock = Clock()
 
@@ -755,22 +726,7 @@ async def test_멈춘_뒤_상한을_넘긴_분석은_곧바로_되돌립니다()
         with anyio.fail_after(5):
             await run.task
 
-    assert client.extended == [("r0", 0)], "지우지 않고 다른 태스크가 곧바로 받게 합니다"
-
-
-async def test_멈춘_뒤_상한을_넘긴_분석은_지우지_않습니다() -> None:
-    client = FakeSqs(_body("a"))
-    clock = Clock()
-
-    async with running(client, Handler(), clock=clock) as run:
-        await _settle()
-        run.consumer.stop()
-        await _settle()
-        clock.advance(90)
-        with anyio.fail_after(5):
-            await run.task
-
-    assert client.deleted == []
+    assert (client.deleted, client.extended) == ([], [("r0", 0)])
 
 
 async def _cancel_after_result() -> FakeSqs:

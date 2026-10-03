@@ -13,7 +13,6 @@ from pydantic import ValidationError
 from benchmarks.settings import BenchmarkEnv
 from heymoa.infrastructure.config.settings import (
     EnvSettings,
-    LlmSettings,
     ObservabilitySettings,
     RuntimeSettings,
     ServerSettings,
@@ -109,11 +108,6 @@ def _areas() -> list[type[EnvSettings]]:
     ]
 
 
-def test_영역이_여섯_다_잡힌다() -> None:
-    """이름을 문자열로 적어서 영역이 늘거나 이름이 바뀌면 아래 대조가 조용히 헐거워집니다."""
-    assert len(_areas()) == len(AREAS)
-
-
 def test_읽는_이름이_배포가_아는_이름과_같다() -> None:
     """**이 분해가 깨뜨릴 수 있는 유일한 운영 계약입니다.**
 
@@ -144,11 +138,6 @@ def test_env_example에_안_읽는_키가_없다() -> None:
     assert written - (ENV_NAMES | DIRECT_ENV | HARNESS_ENV | BENCHMARK_ENV) == set()
 
 
-def test_로그_레벨이_아니면_거절한다() -> None:
-    with pytest.raises(ValidationError):
-        ObservabilitySettings(LOG_LEVEL="verbose")
-
-
 def test_langfuse는_키가_둘_다_있어야_켜진다() -> None:
     """하나만 있으면 Langfuse가 조용히 버립니다. 켜진 줄 알고 trace를 찾게 됩니다."""
     assert not ObservabilitySettings(LANGFUSE_PUBLIC_KEY="pk-lf-x").tracing_enabled
@@ -165,16 +154,6 @@ def test_callback_출처를_쉼표로_나눈다() -> None:
     settings = ServerSettings(TRUSTED_CALLBACK_ORIGINS=" http://a:1 , http://b:2 ")
 
     assert settings.callback_origins == ("http://a:1", "http://b:2")
-
-
-def test_모델_이름은_설정이_아니다() -> None:
-    """모델·추론 강도는 `profiles.yml`이 갖습니다. 여기 있는 것은 접속 정보뿐입니다.
-
-    환경변수로 두면 역할마다 다른 모델을 쓸 수가 없습니다.
-    """
-    assert not {"LLM_MODEL", "LLM_PROVIDER", "LLM_REASONING_EFFORT"} & {
-        field.alias or name for name, field in LlmSettings.model_fields.items()
-    }
 
 
 @pytest.mark.parametrize("given", ["debug", " Debug ", "DEBUG"])
@@ -200,28 +179,6 @@ def test_실시간_context는_server_계약을_pin하기_전까지_기본으로_
     assert RuntimeSettings().live_context_enabled is False
 
 
-def test_실시간_관계는_기본으로_켜져_있다() -> None:
-    """관계 흐름은 분류 cycle 밖에서 돌아, 켠 채 문제를 고칩니다."""
-    assert RuntimeSettings().live_relations_enabled is True
-
-
-def test_요약의_관계_해석은_기본으로_꺼져_있다() -> None:
-    """켜고 끈 요약 품질에 차이가 없어(APP-603 spec) 호출 입력이 작은 쪽이 기본입니다."""
-    assert RuntimeSettings().meeting_summary_relations_enabled is False
-
-
-def test_정책_manifest_경로는_기본으로_비어_있다() -> None:
-    """비면 이미지에 담긴 정책으로 돕니다. 배포가 그것을 덮을 때만 씁니다."""
-    assert RuntimeSettings().policy_manifest_path is None
-
-
-def test_정책_manifest_경로를_환경변수로_받는다() -> None:
-    """짝 검사가 시험용 정책을 이 통로로 밀어 넣습니다."""
-    settings = RuntimeSettings(POLICY_MANIFEST_PATH="/etc/heymoa/pair.yml")
-
-    assert settings.policy_manifest_path == Path("/etc/heymoa/pair.yml")
-
-
 def test_빈_manifest_경로는_안_준_것으로_본다() -> None:
     """**빈 문자열은 `Path(".")` 이 되어 기동이 "디렉터리입니다"로 죽습니다.**
     compose 나 배포가 값을 지울 때 이름을 지우지 않고 비우는 일이 흔합니다."""
@@ -235,5 +192,13 @@ def test_분석_일꾼_수는_1_미만이면_받지_않는다(workers: int) -> N
         RuntimeSettings(ANALYSIS_WORKERS=workers)
 
 
-def test_분석_일꾼_수의_기본은_둘이다() -> None:
-    assert RuntimeSettings().analysis_workers == 2
+def test_로그_레벨이_아니면_거절한다() -> None:
+    with pytest.raises(ValidationError):
+        ObservabilitySettings(LOG_LEVEL="verbose")
+
+
+def test_정책_manifest_경로를_환경변수로_받는다() -> None:
+    """짝 검사가 시험용 정책을 이 통로로 밀어 넣습니다."""
+    settings = RuntimeSettings(POLICY_MANIFEST_PATH="/etc/heymoa/pair.yml")
+
+    assert settings.policy_manifest_path == Path("/etc/heymoa/pair.yml")

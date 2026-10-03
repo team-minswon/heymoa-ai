@@ -37,12 +37,6 @@ def restore_root_level() -> Iterator[None]:
             root.removeHandler(handler)
 
 
-def test_설정한_레벨이_루트_로거에_먹는다() -> None:
-    configure("WARNING")
-
-    assert logging.getLogger().level == logging.WARNING
-
-
 def _record() -> logging.LogRecord:
     return logging.LogRecord(
         name=LOGGER_NAME,
@@ -53,16 +47,6 @@ def _record() -> logging.LogRecord:
         args=(),
         exc_info=None,
     )
-
-
-def test_포맷에_로거_이름과_수준이_들어간다() -> None:
-    """어느 모듈이 무슨 수준으로 찍었는지 없으면 로그를 추적할 수 없습니다."""
-    record = _record()
-    _OtelIdsFilter().filter(record)
-
-    formatted = logging.Formatter(LOG_FORMAT).format(record)
-
-    assert LOGGER_NAME in formatted and "INFO" in formatted
 
 
 def test_계측이_없어도_로그가_깨지지_않는다() -> None:
@@ -183,3 +167,9 @@ def test_비슷한_경로는_안_거른다(tmp_path: Path) -> None:
     )
 
     assert "/healthz" in (tmp_path / "logs" / "app.log").read_text(encoding="utf-8")
+
+
+def test_설정한_레벨이_루트_로거에_먹는다() -> None:
+    configure("WARNING")
+
+    assert logging.getLogger().level == logging.WARNING

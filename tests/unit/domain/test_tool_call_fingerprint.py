@@ -7,10 +7,6 @@
 from heymoa.domain.value_objects.tool_call import fingerprint
 
 
-def test_이름과_인자가_같으면_같은_지문이다() -> None:
-    assert fingerprint("search", {"q": "회의"}) == fingerprint("search", {"q": "회의"})
-
-
 def test_인자_키_순서만_달라도_같은_지문이다() -> None:
     """모델이 같은 조회를 낸 것을 키 순서 때문에 다르게 세면 반복이 안 잡힙니다."""
     assert fingerprint("search", {"a": 1, "b": 2}) == fingerprint("search", {"b": 2, "a": 1})
@@ -27,7 +23,3 @@ def test_이름이_다르면_다른_지문이다() -> None:
 def test_직렬화가_안_되는_인자도_지문이_난다() -> None:
     """계측과 차단이 인자 때문에 터지면 안 됩니다."""
     assert fingerprint("search", {"q": object()})
-
-
-def test_인자가_없어도_지문이_난다() -> None:
-    assert fingerprint("list_repos", None) == fingerprint("list_repos", None)

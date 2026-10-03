@@ -12,13 +12,11 @@ __all__ = [
     "RetrievalPolicy",
     "LiveContextPolicy",
     "LiveContextSpec",
-    "OutputFormat",
     "PrecisionJudgeSpec",
     "RetrievalScope",
 ]
 
 type RetrievalScope = Literal["batch", "window+batch"]
-type OutputFormat = Literal["changes", "candidate"]
 type JudgeSource = Literal["model", "jev"]
 
 
@@ -74,7 +72,6 @@ class ClassificationPolicy:
     """축마다 RRF 에 곱하는 가중치입니다. 0 이면 그 축을 안 세웁니다. 기본은 전부 1(표준 RRF)이고,
     실제 회의 재생(`tests/replay/lane.py --index pg`)으로 재서 바꿉니다."""
     prompt: str = "live/context"
-    output_format: OutputFormat = "changes"
     shortlist_version: str = "v4"
     """v4 는 축(표면형·의미·식별자)을 **색인이 재고** RRF 로 합치는 판입니다.
 
@@ -88,7 +85,6 @@ class LiveContextSpec(NodeSpec):
 
     output_token_limit: int = Field(gt=0)
     """reasoning tail 이 8초 cycle 을 넘지 않게 하는 상한입니다."""
-    output_format: OutputFormat = "changes"
 
     def required_capabilities(self) -> frozenset[Capability]:
         return super().required_capabilities() | {Capability.STRUCTURED_OUTPUTS}

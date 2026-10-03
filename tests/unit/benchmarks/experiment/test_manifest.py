@@ -1,3 +1,4 @@
+import json
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
@@ -36,6 +37,16 @@ def _record(**overrides: object) -> ExperimentRecord:
 def test_쓰고_되읽으면_같다(tmp_path: Path) -> None:
     written = _record(actual=2, finished_at="2026-01-01T00:00:00+00:00")
     written.write(tmp_path)
+    assert ExperimentRecord.read(tmp_path) == written
+
+
+def test_지운_candidate_칸이_남은_옛_기록을_읽는다(tmp_path: Path) -> None:
+    written = _record(actual=2)
+    written.write(tmp_path)
+    manifest = ExperimentFolder(tmp_path).manifest
+    saved = json.loads(manifest.read_text(encoding="utf-8"))
+    saved |= {"candidate_binding": None, "runtime_binding_sha256": "0" * 64}
+    manifest.write_text(json.dumps(saved), encoding="utf-8")
     assert ExperimentRecord.read(tmp_path) == written
 
 

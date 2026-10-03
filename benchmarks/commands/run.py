@@ -2,7 +2,6 @@
 
 import argparse
 import asyncio
-import os
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -33,12 +32,6 @@ def add_run(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--datasets", type=Path, default=None)
     parser.add_argument("--cassettes", type=Path, default=None)
     parser.add_argument("--results", type=Path, default=None)
-    parser.add_argument(
-        "--execution-ledger",
-        type=Path,
-        default=_default_execution_ledger(),
-        help="candidate 실행의 차단·시작·종료를 적는 단일 원장입니다",
-    )
     parser.set_defaults(handler=run)
 
 
@@ -96,12 +89,6 @@ def _prepare(
         results=args.results or paths.results,
         definitions=args.definition.parent,
         paid=build_paid_run(args, settings) if args.paid else None,
-        execution_ledger=args.execution_ledger,
         index_database=BenchmarkEnv().index_database_url,
     )
     return experiment, workspace
-
-
-def _default_execution_ledger() -> Path:
-    data = os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
-    return Path(data) / "heymoa" / "benchmarks" / "execution-ledger.jsonl"

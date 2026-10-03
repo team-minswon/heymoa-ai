@@ -285,7 +285,6 @@ def build_live_context_classifier(
     )
     policy = ClassificationPolicy(
         prompt=spec.prompt,
-        output_format=spec.output_format,
         max_window_lines=window_lines,
     )
     if agenda_window is not None:

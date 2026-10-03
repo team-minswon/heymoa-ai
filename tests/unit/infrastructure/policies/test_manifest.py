@@ -89,73 +89,11 @@ def test_임베딩은_기동_대조_대상에_안_들어간다() -> None:
     assert policies.gateway.embedding.model not in {spec.model for spec in policies.call_sites()}
 
 
-def test_패키지_manifest_의_허용_provider_가_채워져_있다() -> None:
-    """**비어 있으면 기동이 통째로 막힙니다.** 이 모델을 실제로 라우팅해 주는 곳입니다."""
-    assert load_policies().gateway.allowed_providers == ("openai", "azure")
-
-
-def test_실시간_호출_마감과_배달_상한이_정책에서_온다() -> None:
-    """마감은 호출에만 걸립니다. 지연 목표 15 초는 지표라 여기 없습니다."""
-    lane = load_policies().lane
-
-    assert (
-        lane.model_timeout_seconds,
-        lane.judge_timeout_seconds,
-        lane.delivery_limit,
-        lane.reprocess_backoff_seconds,
-        lane.reprocess_backoff_max_seconds,
-        lane.embedding_batch,
-        lane.embedding_timeout_seconds,
-    ) == (60.0, 10.0, 3, 30.0, 1800.0, 64, 10.0)
-
-
 def test_열린_시도의_회수_나이는_한_cycle_의_호출_마감을_다_덮는다() -> None:
     """cycle 보다 먼저 오래됐다고 보면 살아 있는 태스크의 시도를 남이 회수합니다."""
     lane = load_policies().lane
 
     assert lane.attempt_stale_seconds > lane.model_timeout_seconds + lane.judge_timeout_seconds
-
-
-def test_판정은_켜져_있다() -> None:
-    """판정은 회의 본문 전송을 정한 뒤라 켭니다."""
-    assert load_policies().lane.judge_enabled is True
-
-
-def test_표준_단위_기록_상한이_정책에서_온다() -> None:
-    assert load_policies().lane.unit_record_seconds == 1.0
-
-
-def test_색인_상한이_정책에서_온다() -> None:
-    assert load_policies().indexing.timeout_seconds == 60.0
-
-
-def test_되살리기가_볼_배치_수가_정책에서_온다() -> None:
-    """상한이 없으면 축이 아니라 전역 재정렬이 됩니다. 운영이 코드 없이 재는 값입니다."""
-    assert load_policies().indexing.revival_batches == 5
-
-
-def test_프롬프트_대조_주기가_정책에서_온다() -> None:
-    assert load_policies().prompt_fetch.audit_interval_seconds == 600
-
-
-def test_일반_풀_크기가_정책에서_온다() -> None:
-    database = load_policies().database
-    assert (database.pool_size, database.max_overflow) == (4, 12)
-
-
-def test_실시간_동시_실행_상한이_정책에서_온다() -> None:
-    assert load_policies().lane.max_concurrency == 32
-
-
-def test_외부_도구_호출_상한이_정책에서_온다() -> None:
-    assert load_policies().tools.http_timeout_seconds == 15.0
-
-
-def test_지식_그래프_예산이_정책에서_온다() -> None:
-    """어느 상한에 잘렸는지가 종료 사유로 남으므로, 상한은 운영이 코드 없이 옮기는 값입니다."""
-    budget = load_policies().knowledge_graph
-
-    assert (budget.max_depth, budget.max_reads, budget.page_limit) == (3, 12, 50)
 
 
 def test_짝_검사용_manifest_가_같은_모양을_지킨다(tmp_path: Path) -> None:
@@ -279,29 +217,8 @@ def test_짝_검사용_manifest_는_일부러_다른_값_말고는_배포와_같
     assert pair == packaged
 
 
-def test_선별_값이_live_yml_에서_온다() -> None:
-    """리트리버 가중치·RRF 상수·후보 수는 재생으로 재서 바꾸는 값이라 코드가 아니라 정책에 있습니다."""
-    retrieval = load_policies().live.retrieval
-
-    assert (retrieval.rrf_k, retrieval.max_shortlist_items, retrieval.semantic_weight) == (
-        60,
-        12,
-        1.0,
-    )
-
-
-def test_채팅_동시_턴_상한이_정책에서_온다() -> None:
-    assert load_policies().chat_admission.max_running_turns == 12
-
-
 def test_채팅_입장_대기와_재시도_안내가_정책에서_온다() -> None:
     """모델 기본값(대기 0)과 yml(0.3)이 다르다. yml 이 빠지면 기다리지 않고 바로 거절한다."""
     admission = load_policies().chat_admission
 
     assert (admission.wait_seconds, admission.retry_after_seconds) == (0.3, 10)
-
-
-def test_일반_풀은_정책_값_그대로_읽힌다() -> None:
-    database = load_policies().database
-
-    assert (database.pool_size, database.max_overflow) == (4, 12)

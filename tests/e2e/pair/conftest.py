@@ -30,8 +30,6 @@ TOKEN = "local-internal-api-token"  # noqa: S105 — 짝 실행 전용 더미입
 NOTE = "0K9GVJT2C4N01"
 WORKSPACE = "0K9GVJT2C4W01"
 
-pytestmark = [pytest.mark.e2e, pytest.mark.pair]
-
 REQUEST = """
 import json, urllib.error, urllib.request
 
