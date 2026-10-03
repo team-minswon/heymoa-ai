@@ -41,7 +41,10 @@ class TranscriptIndexer(Protocol):
 
 
 class TranscriptIndex(ABC):
-    """레인이 여럿이어도 색인은 하나입니다. 합쳐 두면 레인마다 같은 조각을 다시 씁니다."""
+    """레인이 여럿이어도 색인은 하나입니다. 합쳐 두면 레인마다 같은 조각을 다시 씁니다.
+
+    저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다.
+    """
 
     @abstractmethod
     async def reindex(self, note_id: str, chunks: Sequence[TranscriptUnit]) -> None:

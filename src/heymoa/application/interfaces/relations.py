@@ -74,6 +74,8 @@ class RelationArrivals(ABC):
     """관계 판정을 받은 명제입니다. 관계 없음으로 끝난 명제도 들어 있어 다시 묻지 않습니다.
 
     관계 이력에는 간선이 생긴 명제만 남으므로 따로 둡니다.
+
+    저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다.
     """
 
     @abstractmethod
@@ -92,7 +94,10 @@ class RelationArrivals(ABC):
 
 
 class RelationLeases(ABC):
-    """회의 하나의 관계 흐름을 태스크 하나만 돌리게 하는 임대입니다. 판정 동안 연결을 쥐지 않습니다."""
+    """회의 하나의 관계 흐름을 태스크 하나만 돌리게 하는 임대입니다. 판정 동안 연결을 쥐지 않습니다.
+
+    저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다.
+    """
 
     @abstractmethod
     async def take_relation_lease(self, note_id: Tsid, owner: Tsid, seconds: float) -> bool:

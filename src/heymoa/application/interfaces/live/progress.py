@@ -10,7 +10,10 @@ __all__ = ["LiveProgresses"]
 
 
 class LiveProgresses(ABC):
-    """노트당 진행 상태 셋(워터마크·경계·lane)과 시도 로그입니다."""
+    """노트당 진행 상태 셋(워터마크·경계·lane)과 시도 로그입니다.
+
+    저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다.
+    """
 
     @abstractmethod
     async def load_progress(self, note_id: Tsid) -> LiveProgress | None: ...

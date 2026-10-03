@@ -18,7 +18,7 @@ import httpx
 import openai
 from langchain_core.exceptions import OutputParserException
 
-__all__ = ["FailureKind", "GatewayFailure", "translate"]
+__all__ = ["PROVIDER_FAILURES", "FailureKind", "GatewayFailure", "translate"]
 
 TIMEOUTS = (
     TimeoutError,
@@ -28,6 +28,9 @@ TIMEOUTS = (
 )
 
 CONNECTIONS = (openai.APIConnectionError, httpx.TransportError)
+
+PROVIDER_FAILURES = (openai.APIError, *TIMEOUTS, *CONNECTIONS)
+"""게이트웨이(채팅 · 임베딩)가 답하지 못한 실패입니다. 응답 상태 · 시간 초과 · 연결을 다 덮습니다."""
 
 
 class FailureKind(StrEnum):

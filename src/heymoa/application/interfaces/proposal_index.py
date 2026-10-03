@@ -34,7 +34,10 @@ class EmbeddingFill:
 
 
 class ProposalIndex(ABC):
-    """실시간 선별이 읽는 색인의 쓰는 쪽입니다."""
+    """실시간 선별이 읽는 색인의 쓰는 쪽입니다.
+
+    저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다.
+    """
 
     @abstractmethod
     async def upsert_proposals(self, note_id: Tsid, proposals: Sequence[Proposal]) -> None:
@@ -92,6 +95,8 @@ class IndexedProposal:
 
 
 class ShortlistIndex(ABC):
+    """저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다."""
+
     @abstractmethod
     async def measure_axes(self, probe: ShortlistProbe) -> tuple[IndexedProposal, ...]:
         """이 회의 명제의 검색 축을 재서 돌려줍니다. **질의 하나입니다.**

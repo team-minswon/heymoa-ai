@@ -14,6 +14,7 @@ from heymoa.application.interfaces.proposal_search import FoundProposal, Proposa
 from heymoa.application.services.rank_fusion import fuse_lists
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScope
+from heymoa.infrastructure.error_mapping import error_mapped
 from heymoa.infrastructure.injection import Inject, component
 from heymoa.infrastructure.persistence.database.gateway import Database
 from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
@@ -24,6 +25,7 @@ from heymoa.infrastructure.persistence.database.transaction import (
 )
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
 from heymoa.infrastructure.persistence.search.rows import ProposalIndexRecord
+from heymoa.infrastructure.persistence.search.unavailable import UNAVAILABLE, surviving
 
 __all__ = ["PgProposalSearch"]
 
@@ -51,11 +53,12 @@ class PgProposalSearch(PgRepository, ProposalSearch, purpose=Purpose.CHAT):
             self._by_surface(scope.note_ids, query, limit),
             return_exceptions=True,
         )
-        found = [result for result in settled if not isinstance(result, BaseException)]
+        found = surviving(settled)
         if not found:
             raise SearchUnavailableError("두 축이 모두 실패했습니다")
         return fuse_lists(found)[:limit]
 
+    @error_mapped(UNAVAILABLE)
     async def _by_meaning(self, scope: NoteScope, query: str, limit: int) -> list[FoundProposal]:
         vector = await self._embeddings.aembed_query(query)
         return await self._nearest(scope.note_ids, vector, limit)
@@ -72,6 +75,7 @@ class PgProposalSearch(PgRepository, ProposalSearch, purpose=Purpose.CHAT):
         )
         return _rows(statement)
 
+    @error_mapped(UNAVAILABLE)
     @transactional(READ_ONLY)
     def _by_surface(self, note_ids: Sequence[str], query: str, limit: int) -> list[FoundProposal]:
         """회의 몇 개로 좁힌 뒤의 전수 계산입니다. 회의 하나의 명제가 100 남짓이라 색인 없이 셉니다(0021).

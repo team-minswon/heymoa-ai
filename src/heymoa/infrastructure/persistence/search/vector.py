@@ -5,8 +5,8 @@ from sqlalchemy import func, select
 
 from heymoa.application.interfaces.transcript_search import RetrievedHit, TranscriptSearch
 from heymoa.application.policies.retrieval import RetrievalChannel
-from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
+from heymoa.infrastructure.error_mapping import error_mapped
 from heymoa.infrastructure.injection import Inject, component
 from heymoa.infrastructure.persistence.database.gateway import Database
 from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
@@ -17,6 +17,7 @@ from heymoa.infrastructure.persistence.database.transaction import (
 )
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
 from heymoa.infrastructure.persistence.search.rows import TranscriptUnitRecord
+from heymoa.infrastructure.persistence.search.unavailable import UNAVAILABLE
 
 __all__ = ["PgVectorSearch"]
 
@@ -33,29 +34,19 @@ class PgVectorSearch(PgRepository, TranscriptSearch, purpose=Purpose.CHAT):
         super().__init__(database)
         self._embeddings = embeddings
 
+    @error_mapped(UNAVAILABLE)
     async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
-        """임베딩과 색인의 실패를 여기서 좁힙니다.
-
-        하나라도 밖으로 새면 이 도구를 부른 턴이 통째로 죽습니다 — 한 메시지에 실린
-        형제 호출의 결과까지 같이 버려집니다.
-        """
+        """임베딩과 색인의 일시 실패를 `SearchUnavailableError` 로 좁힙니다. 도구 하나의 실패로 끝납니다."""
         if not scope:
             return []
-        try:
-            vector = await self._embeddings.aembed_query(query)
-            return await self._nearest(scope.note_ids, vector, limit)
-        except Exception as exc:
-            # 예외 원문을 메시지에 넣지 않습니다. 질의와 전사 본문이 일반 로그에 섞입니다.
-            raise SearchUnavailableError(type(exc).__name__) from exc
+        vector = await self._embeddings.aembed_query(query)
+        return await self._nearest(scope.note_ids, vector, limit)
 
     async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:
         """임베딩이 채워진 단위가 있는 회의입니다. 이 레인은 그 단위만 찾습니다."""
         if not note_ids:
             return frozenset()
-        try:
-            return await self._embedded_notes(note_ids)
-        except Exception as exc:
-            raise SearchUnavailableError(type(exc).__name__) from exc
+        return await self._embedded_notes(note_ids)
 
     @transactional(READ_ONLY)
     def _nearest(
@@ -74,6 +65,7 @@ class PgVectorSearch(PgRepository, TranscriptSearch, purpose=Purpose.CHAT):
             for note_id, body, start_ms in current_session().execute(statement)
         ]
 
+    @error_mapped(UNAVAILABLE)
     @transactional(READ_ONLY)
     def _embedded_notes(self, note_ids: Sequence[str]) -> frozenset[str]:
         unit = TranscriptUnitRecord

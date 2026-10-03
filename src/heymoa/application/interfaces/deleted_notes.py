@@ -17,6 +17,8 @@ class NoteDeletion:
 
 
 class DeletedNotes(Protocol):
+    """저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다."""
+
     async def purge(self, deletion: NoteDeletion) -> int:
         """표식을 남기고 그 노트의 행을 한 트랜잭션에 지웁니다. 지운 행 수를 돌려줍니다.
 

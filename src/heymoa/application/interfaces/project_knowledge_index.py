@@ -46,6 +46,8 @@ class EligibleAxes:
 
 
 class ProjectKnowledgeIndex(Protocol):
+    """저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다."""
+
     async def load_version(self, project_id: Tsid) -> int | None:
         """색인이 따라잡은 승인 버전입니다. 한 번도 따라잡지 않았거나 교체 중이면 None 입니다."""
         ...

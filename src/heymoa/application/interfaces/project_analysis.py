@@ -47,6 +47,8 @@ class ProjectResultNotifier(Protocol):
 
 
 class ProjectRuns(Protocol):
+    """저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다."""
+
     async def accept(self, job: ProjectAnalysisJob) -> ProjectRun:
         """같은 요청은 첫 실행을 반환합니다. 다른 입력·목적·callback 주소는 충돌입니다.
         이전 실행은 같은 프로젝트·목적의 종결 실행이어야 합니다. token은 보관하지 않습니다.

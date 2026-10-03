@@ -21,6 +21,7 @@ from heymoa.domain.value_objects.relation_lifecycle import (
     RelationEvent,
     RelationEventType,
 )
+from heymoa.infrastructure.error_mapping import error_mapped
 from heymoa.infrastructure.injection import component
 from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
@@ -33,28 +34,15 @@ from heymoa.infrastructure.persistence.live.rows import RelationEventRecord
 __all__ = ["PgRelationLedger"]
 
 
+_UNREADABLE = (ValueError, KeyError, TypeError, AttributeError)
+"""저장된 사건을 우리 타입으로 못 되읽은 실패입니다. 다른 판의 코드가 남긴 행이 이렇게 옵니다."""
+
+
 @component
 class PgRelationLedger(PgRepository, RelationLedger, purpose=Purpose.RELATIONS):
-    async def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
-        try:
-            return await self._read_events(note_id)
-        except (StorageError, ValueError, KeyError, TypeError, AttributeError) as error:
-            raise RelationLedgerError(f"{note_id}: 이력을 읽지 못했습니다") from error
-
-    async def append_events(
-        self, note_id: Tsid, expected_length: int, events: Sequence[RelationEvent]
-    ) -> None:
-        try:
-            await self._write_events(note_id, expected_length, events)
-        except StorageConflictError as error:
-            raise RelationLedgerConflictError(
-                f"{note_id}: 같은 자리에 먼저 쓴 이력이 있습니다"
-            ) from error
-        except StorageError as error:
-            raise RelationLedgerError(f"{note_id}: 이력을 쓰지 못했습니다") from error
-
+    @error_mapped({(StorageError, *_UNREADABLE): RelationLedgerError})
     @transactional(READ_ONLY)
-    def _read_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
+    def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
         statement = (
             select(RelationEventRecord)
             .where(RelationEventRecord.note_id == note_id)
@@ -62,8 +50,11 @@ class PgRelationLedger(PgRepository, RelationLedger, purpose=Purpose.RELATIONS):
         )
         return tuple(_to_event(row) for row in current_session().scalars(statement))
 
+    @error_mapped(
+        {StorageConflictError: RelationLedgerConflictError, StorageError: RelationLedgerError}
+    )
     @transactional()
-    def _write_events(
+    def append_events(
         self, note_id: Tsid, expected_length: int, events: Sequence[RelationEvent]
     ) -> None:
         """길이를 센 뒤 그 다음 자리부터 씁니다. 동시에 같은 자리를 쓰면 기본 키가 늦은 쪽을 막습니다."""

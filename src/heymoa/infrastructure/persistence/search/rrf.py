@@ -5,6 +5,7 @@ from heymoa.application.interfaces.transcript_search import RetrievedHit, Transc
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
+from heymoa.infrastructure.persistence.search.unavailable import surviving
 
 __all__ = ["FusedSearch"]
 
@@ -29,7 +30,7 @@ class FusedSearch(TranscriptSearch):
             *(lane.find_similar(scope, query, depth) for lane in self._lanes),
             return_exceptions=True,
         )
-        found = [result for result in settled if not isinstance(result, BaseException)]
+        found = surviving(settled)
         if not found:
             raise SearchUnavailableError("모든 레인이 실패했습니다")
         scores: dict[tuple[str, int, str], float] = {}
@@ -51,7 +52,7 @@ class FusedSearch(TranscriptSearch):
         settled = await asyncio.gather(
             *(lane.find_indexed_notes(note_ids) for lane in self._lanes), return_exceptions=True
         )
-        found = [result for result in settled if not isinstance(result, BaseException)]
+        found = surviving(settled)
         if not found:
             raise SearchUnavailableError("모든 레인이 실패했습니다")
         return frozenset().union(*found)

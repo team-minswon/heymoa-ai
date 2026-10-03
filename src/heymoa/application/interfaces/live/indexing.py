@@ -18,7 +18,10 @@ class UnindexedNote:
 
 
 class LiveIndexProgress(ABC):
-    """색인 작업이 끝난 회의의 마지막 명제를 넣을 자리를 찾고 표시합니다."""
+    """색인 작업이 끝난 회의의 마지막 명제를 넣을 자리를 찾고 표시합니다.
+
+    저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다.
+    """
 
     @abstractmethod
     async def find_unindexed_notes(self, limit: int) -> tuple[UnindexedNote, ...]:

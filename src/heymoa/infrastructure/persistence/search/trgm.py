@@ -5,8 +5,8 @@ from sqlalchemy import func, select
 
 from heymoa.application.interfaces.transcript_search import RetrievedHit, TranscriptSearch
 from heymoa.application.policies.retrieval import RetrievalChannel
-from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
+from heymoa.infrastructure.error_mapping import error_mapped
 from heymoa.infrastructure.injection import Inject, component
 from heymoa.infrastructure.persistence.database.gateway import Database
 from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
@@ -16,6 +16,7 @@ from heymoa.infrastructure.persistence.database.transaction import (
     current_session,
 )
 from heymoa.infrastructure.persistence.search.rows import TranscriptUnitRecord
+from heymoa.infrastructure.persistence.search.unavailable import UNAVAILABLE
 
 __all__ = ["PgTrigramSearch"]
 
@@ -37,19 +38,14 @@ class PgTrigramSearch(PgRepository, TranscriptSearch, purpose=Purpose.CHAT):
     async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
         if not scope:
             return []
-        try:
-            return await self._matching(scope.note_ids, query, limit)
-        except Exception as exc:
-            raise SearchUnavailableError(type(exc).__name__) from exc
+        return await self._matching(scope.note_ids, query, limit)
 
     async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:
         if not note_ids:
             return frozenset()
-        try:
-            return await self._unit_notes(note_ids)
-        except Exception as exc:
-            raise SearchUnavailableError(type(exc).__name__) from exc
+        return await self._unit_notes(note_ids)
 
+    @error_mapped(UNAVAILABLE)
     @transactional(READ_ONLY)
     def _matching(self, note_ids: Sequence[str], query: str, limit: int) -> list[RetrievedHit]:
         """범위가 작으면 범위 행부터 뽑고 그 안에서만 `%` 를 겁니다. 크면 표 전체 GIN 을 탑니다.
@@ -101,6 +97,7 @@ class PgTrigramSearch(PgRepository, TranscriptSearch, purpose=Purpose.CHAT):
             .limit(limit)
         )
 
+    @error_mapped(UNAVAILABLE)
     @transactional(READ_ONLY)
     def _unit_notes(self, note_ids: Sequence[str]) -> frozenset[str]:
         """단위가 하나라도 있는 회의입니다. 트라이그램은 임베딩 없이도 본문을 찾습니다."""

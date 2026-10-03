@@ -24,6 +24,8 @@ class BatchUnit:
 
 
 class TranscriptUnits(ABC):
+    """저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다."""
+
     @abstractmethod
     async def record_batch(self, unit: BatchUnit) -> bool:
         """배치 하나를 표준 단위로 남깁니다. **임베딩 없이 먼저 섭니다.**
