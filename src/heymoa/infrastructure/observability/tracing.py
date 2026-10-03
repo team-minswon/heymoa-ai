@@ -48,11 +48,23 @@ def build_callback_factory(settings: ObservabilitySettings) -> Callbacks:
         secret_key=settings.langfuse_secret_key.get_secret_value(),
         base_url=settings.langfuse_base_url,
         environment=settings.langfuse_environment,
+        mask=_summarize_graph_state,
         tracer_provider=TracerProvider(
             resource=Resource.create({"langfuse.environment": settings.langfuse_environment})
         ),
     )
     return lambda: [_TokensOnLoop()]
+
+
+def _summarize_graph_state(*, data: Any, **_: Any) -> Any:
+    """그래프 노드의 입출력 state 는 대화 전체를 들고 있어 개수만 남깁니다(APP-855).
+
+    콜백이 노드마다 state 를 통째로 직렬화해, 긴 대화에서는 노드 하나가 수 ms 를 씁니다. 표본에서
+    빠진 trace 도 직렬화는 하므로 샘플링으로는 줄지 않습니다. 모델 호출 입력은 메시지 목록이라 그대로 둡니다.
+    """
+    if isinstance(data, dict) and isinstance(data.get("messages"), list):
+        return {"messages": len(data["messages"]), "keys": sorted(map(str, data))}
+    return data
 
 
 def flush() -> None:

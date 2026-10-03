@@ -16,13 +16,14 @@ import time
 from collections.abc import Awaitable, Callable, Mapping
 from contextlib import AbstractAsyncContextManager
 from functools import partial
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 
 import anyio
 from anyio.abc import TaskGroup
 
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
+from heymoa.infrastructure.workers.loop_lag import PROBE_SECONDS
 
 __all__ = ["AnalysisQueueConsumer", "Handler", "SqsConsumer"]
 
@@ -361,6 +362,12 @@ REDELIVERY_ALERT_COUNT = 10
 """maxReceiveCount 20 의 절반입니다. 여기부터는 곧 DLQ 로 갈 수 있어 ERROR 로 알립니다."""
 
 
+class IntakeGate(Protocol):
+    def has_room(self) -> bool:
+        """지금 새 메시지를 받아도 되는지입니다."""
+        ...
+
+
 class AnalysisQueueConsumer(SqsConsumer):
     """분석 요청 큐 하나입니다(회의·프로젝트). **고정 일꾼 `workers` 개가 하나씩 받아 처리합니다** (APP-845).
 
@@ -389,6 +396,7 @@ class AnalysisQueueConsumer(SqsConsumer):
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         monotonic: Callable[[], float] = time.monotonic,
         drain_seconds: float = DRAIN_SECONDS,
+        intake: IntakeGate | None = None,
     ) -> None:
         if workers < 1:
             raise ValueError("분석 큐 일꾼은 하나 이상이어야 합니다")
@@ -407,6 +415,7 @@ class AnalysisQueueConsumer(SqsConsumer):
         self._event_type = event_type
         self._label = label
         self._drain_seconds = drain_seconds
+        self._intake = intake
         self._group: TaskGroup | None = None
         self._deadline: TaskGroup | None = None
         self._queue_url_cache: str | None = None
@@ -459,6 +468,10 @@ class AnalysisQueueConsumer(SqsConsumer):
         실패는 일꾼마다 따로 셉니다. 한 일꾼이 계속 실패하는데 다른 일꾼의 성공이 알림 시계를 지우지 않게 합니다.
         """
         while not self._stopped:
+            # 기다리는 동안에도 멈춤을 봅니다. 멈춘 뒤 받으면 그 메시지의 재수신 횟수만 늘어납니다.
+            if self._intake is not None and not self._intake.has_room():
+                await self._sleep(PROBE_SECONDS)
+                continue
             try:
                 await self._take_one(await self._queue_url())
             except Exception as error:  # noqa: BLE001

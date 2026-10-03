@@ -75,7 +75,7 @@ from heymoa.infrastructure.server.meeting_requests import HttpMeetingAnalysisReq
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.infrastructure.server.project_notifier import HttpProjectResultNotifier
 from heymoa.infrastructure.server.project_requests import HttpProjectAnalysisRequests
-from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer
+from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer, IntakeGate
 
 __all__ = [
     "build_knowledge_index",
@@ -92,6 +92,7 @@ def meeting_queue_consumer(
     server: httpx.AsyncClient,
     execution: MeetingExecution,
     parse: Callable[[Mapping[str, Any]], MeetingAnalysisRequest],
+    intake: IntakeGate,
 ) -> AnalysisQueueConsumer:
     return AnalysisQueueConsumer(
         build_async_sqs_client,
@@ -101,6 +102,7 @@ def meeting_queue_consumer(
         event_type="MEETING_ANALYSIS_REQUESTED",
         label="회의 분석",
         observer=QueueConsumerObserver(),
+        intake=intake,
     )
 
 
@@ -109,6 +111,7 @@ def project_queue_consumer(
     server: httpx.AsyncClient,
     execution: ProjectExecution,
     parse: Callable[[Mapping[str, Any]], ProjectAnalysisRequest],
+    intake: IntakeGate,
 ) -> AnalysisQueueConsumer:
     return AnalysisQueueConsumer(
         build_async_sqs_client,
@@ -118,6 +121,7 @@ def project_queue_consumer(
         event_type="PROJECT_ANALYSIS_REQUESTED",
         label="프로젝트 분석",
         observer=QueueConsumerObserver(),
+        intake=intake,
     )
 
 

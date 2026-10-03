@@ -23,6 +23,7 @@ from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import Histogram, InMemoryMetricReader, Sum
 
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
+from heymoa.infrastructure.workers.loop_lag import PROBE_SECONDS
 from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer
 
 URL = "https://sqs.local/000/heymoa-meeting-analysis"
@@ -225,6 +226,7 @@ async def running(
     event_type: str = EVENT,
     label: str = LABEL,
     drain_seconds: float = 90,
+    intake: Any = None,
 ) -> AsyncGenerator[Run]:
     clock = clock or Clock()
     run = Run(
@@ -239,6 +241,7 @@ async def running(
             sleep=clock.sleep,
             monotonic=clock.monotonic,
             drain_seconds=drain_seconds,
+            intake=intake,
         )
     )
     try:
@@ -1183,3 +1186,62 @@ def test_일꾼이_하나도_없으면_소비자를_만들지_않습니다() -> 
             label=LABEL,
             observer=QueueConsumerObserver(),
         )
+
+
+class _Gate:
+    """루프 지연 감시의 대역입니다. 열기 전에는 받지 않게 합니다."""
+
+    def __init__(self, *, opened: bool = False) -> None:
+        self.opened = opened
+
+    def has_room(self) -> bool:
+        return self.opened
+
+
+async def test_루프가_막힌_동안에는_새_메시지를_받지_않습니다() -> None:
+    client, gate = FakeSqs(_body("r1")), _Gate()
+    async with running(client, Handler(), intake=gate):
+        await _settle()
+        assert client.receives == []
+
+
+async def test_루프가_풀리면_다시_받습니다() -> None:
+    client, gate, clock = FakeSqs(_body("r1")), _Gate(), Clock()
+    async with running(client, Handler(), intake=gate, clock=clock):
+        await _settle()
+        gate.opened = True
+        clock.advance(PROBE_SECONDS)
+        await _settle()
+        assert len(client.receives) >= 1
+
+
+async def test_받은_뒤에_루프가_막혀도_받은_메시지는_끝까지_처리해_지웁니다() -> None:
+    client, gate, handler = FakeSqs(_body("r1")), _Gate(opened=True), Handler()
+    async with running(client, handler, intake=gate):
+        await _settle()
+        gate.opened = False
+        handler.gate("r1").set()
+        await _settle()
+        assert client.deleted == ["r0"]
+
+
+async def test_문턱을_기다리다_멈추면_문턱이_열려도_새로_받지_않습니다() -> None:
+    client, gate, clock = FakeSqs(_body("r1")), _Gate(), Clock()
+    async with running(client, Handler(), intake=gate, clock=clock) as run:
+        await _settle()
+        run.consumer.stop()
+        gate.opened = True
+        clock.advance(PROBE_SECONDS)
+        await _settle()
+        assert client.receives == []
+
+
+async def test_문턱이_닫힌_채_멈추면_상한을_기다리지_않고_돌아옵니다() -> None:
+    client, gate, clock = FakeSqs(_body("r1")), _Gate(), Clock()
+    async with running(client, Handler(), intake=gate, clock=clock) as run:
+        await _settle()
+        run.consumer.stop()
+        clock.advance(PROBE_SECONDS)
+        # 종료 상한(90초)을 기다리면 가짜 시계가 안 넘어가 이 짧은 실제 시간 안에 못 끝납니다.
+        await asyncio.wait_for(asyncio.shield(run.task), timeout=1)
+        assert run.task.done()
