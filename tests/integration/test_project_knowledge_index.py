@@ -14,6 +14,7 @@ from heymoa.application.dto.assignee import PersonAssignee, SpeakerLabelAssignee
 from heymoa.application.dto.meeting_analysis.input import ParticipantKind
 from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
+from heymoa.application.interfaces.project_knowledge_index import AxisFloor, KnowledgeAxes
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
@@ -277,3 +278,86 @@ async def test_담당과_기한만_바뀐_할_일을_교체하면_새_담당과_
     await store.replace_items(PROJECT, 3, (before,))
     await store.replace_items(PROJECT, 4, (after,))
     assert await store.load_items(PROJECT, (after.reference,)) == (after,)
+
+
+def _unit(*weights: tuple[int, float]) -> list[float]:
+    vector = [0.0] * 1536
+    for position, weight in weights:
+        vector[position] = weight
+    norm = sum(value * value for value in vector) ** 0.5
+    return [value / norm for value in vector]
+
+
+_VECTORS = {
+    "금요일에 배포한다": _unit((0, 1.0)),
+    "배포 담당은 민수": _unit((1, 1.0)),
+    "회고는 격주로 한다": _unit((2, 1.0)),
+    "배포 일정": _unit((0, 0.8), (1, 0.6)),
+}
+"""질의 `배포 일정` 은 첫 항목과 코사인 0.8, 둘째와 0.6, 셋째와 0 입니다."""
+
+
+class _Vectors(_Embeddings):
+    async def aembed_documents(self, texts: list[str]) -> list[list[float]]:
+        self.texts.extend(texts)
+        return [_VECTORS[text] for text in texts]
+
+
+@pytest.fixture
+async def scored(schema: str) -> AsyncIterator[PgProjectKnowledgeIndex]:
+    """항목 셋을 넣고 셋째의 임베딩을 비웁니다. 의미 축이 없는 항목은 표면 축으로만 넘어야 합니다."""
+    sync = create_engine(schema)
+    with sync.begin() as conn:
+        conn.execute(text("TRUNCATE project_knowledge_index, project_knowledge_versions"))
+    engine = create_async_engine(schema, POOL, BUDGET)
+    store = PgProjectKnowledgeIndex(create_session_factory(engine), _Vectors(), 64)
+    await store.replace_items(
+        PROJECT,
+        3,
+        (
+            _item(FIRST, 1, "금요일에 배포한다"),
+            _item(SECOND, 1, "배포 담당은 민수"),
+            _item(THIRD, 1, "회고는 격주로 한다"),
+        ),
+    )
+    with sync.begin() as conn:
+        conn.execute(
+            text("UPDATE project_knowledge_index SET embedding = NULL WHERE item_id = :item_id"),
+            {"item_id": str(THIRD)},
+        )
+    sync.dispose()
+    yield store
+    await engine.dispose()
+
+
+async def test_질의_벡터를_한_번만_바꿔도_축_값은_쌍마다_잰_값과_같습니다(
+    scored: PgProjectKnowledgeIndex, schema: str
+) -> None:
+    sync = create_engine(schema)
+    with sync.connect() as conn:
+        expected_surface = [
+            conn.execute(text("SELECT similarity(:a, '배포 일정')"), {"a": content}).scalar_one()
+            for content in ("금요일에 배포한다", "배포 담당은 민수", "회고는 격주로 한다")
+        ]
+    sync.dispose()
+    (axes,) = await scored.measure_axes(PROJECT, ("배포 일정",))
+    assert (
+        [item.surface for item in axes],
+        [None if item.semantic is None else round(item.semantic, 6) for item in axes],
+    ) == (expected_surface, [0.8, 0.6, None])
+
+
+async def test_문턱을_넘은_축만_돌려주는_결과는_전체를_재고_거른_결과와_같습니다(
+    scored: PgProjectKnowledgeIndex,
+) -> None:
+    """표면 문턱을 둘째 항목의 표면 값과 정확히 같게 두어 경계에서 같은 쪽으로 가르는지 봅니다."""
+    (every,) = await scored.measure_axes(PROJECT, ("배포 일정",))
+    floor = AxisFloor(surface=every[1].surface, semantic=0.7)
+
+    def passes(item: KnowledgeAxes) -> bool:
+        return item.surface >= floor.surface or (
+            item.semantic is not None and item.semantic >= floor.semantic
+        )
+
+    eligible = await scored.measure_eligible(PROJECT, ("배포 일정",), floor)
+    assert (eligible.per_query, eligible.pairs) == ((tuple(filter(passes, every)),), 3)

@@ -9,6 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.project_knowledge_index import (
+    AxisFloor,
+    EligibleAxes,
     KnowledgeAxes,
     ProjectKnowledgeIndex,
 )
@@ -85,9 +87,7 @@ _SAVE_VERSION = text(
 )
 """그 사이 다른 교체가 행을 바꿨으면 아무것도 쓰지 않습니다. 버전은 행을 마지막에 바꾼 교체의 것입니다."""
 
-_HAS_ITEMS = text(
-    "SELECT EXISTS (SELECT 1 FROM project_knowledge_index WHERE project_id = :project_id)"
-)
+_COUNT_ITEMS = text("SELECT count(*) FROM project_knowledge_index WHERE project_id = :project_id")
 _LOAD_ITEMS = text(
     "SELECT item_id, revision, kind, content, task_status, "
     "assignee_type, assignee_ref, assignee_name, due, evidence "
@@ -96,20 +96,35 @@ _LOAD_ITEMS = text(
 )
 _MEASURE = text(
     """
-    SELECT queries.ordinal,
-           item.item_id,
-           item.revision,
-           similarity(item.content, queries.query_text) AS surface,
-           CASE WHEN item.embedding IS NULL THEN NULL
-                ELSE 1 - (item.embedding <=> CAST(queries.query_embedding AS vector)) END AS semantic
-    FROM unnest(CAST(:texts AS text[]), CAST(:embeddings AS text[]))
-         WITH ORDINALITY AS queries(query_text, query_embedding, ordinal)
-    CROSS JOIN project_knowledge_index AS item
-    WHERE item.project_id = :project_id
-    ORDER BY queries.ordinal, item.item_id
+    WITH queries AS MATERIALIZED (
+        SELECT ordinal, query_text, CAST(query_embedding AS vector) AS query_vector
+        FROM unnest(CAST(:texts AS text[]), CAST(:embeddings AS text[]))
+             WITH ORDINALITY AS given(query_text, query_embedding, ordinal)
+    ),
+    scored AS (
+        SELECT queries.ordinal,
+               item.item_id,
+               item.revision,
+               similarity(item.content, queries.query_text) AS surface,
+               CASE WHEN item.embedding IS NULL THEN NULL
+                    ELSE 1 - (item.embedding <=> queries.query_vector) END AS semantic
+        FROM queries CROSS JOIN project_knowledge_index AS item
+        WHERE item.project_id = :project_id
+    )
+    SELECT * FROM scored
+    WHERE surface >= :surface OR semantic >= :semantic
+    ORDER BY ordinal, item_id
     """
 )
-"""질의 전체를 한 번에 잽니다. 프로젝트로 좁히고 나면 질의마다 항목 전체를 재는 전수 계산이면 충분합니다."""
+"""질의 전체를 한 번에 잽니다. 프로젝트로 좁히고 나면 질의마다 항목 전체를 재는 전수 계산이면 충분합니다.
+
+질의 벡터는 `queries` 에서 한 번만 바꿉니다. 맞대는 자리에서 바꾸면 쌍마다 벡터 문자열을 다시 파싱해
+운영 규모(명제 430 × 항목 815)에서 시간의 대부분이 거기 듭니다(APP-847 measure.md). 의미 축이 없으면
+`semantic >= …` 가 참이 아니어서 표면 축으로만 넘습니다.
+"""
+
+_EVERY_PAIR = AxisFloor(surface=0.0, semantic=1.0)
+"""`similarity()` 는 0 이상이라 표면 문턱 0 이면 모든 쌍이 넘습니다."""
 
 
 class PgProjectKnowledgeIndex(ProjectKnowledgeIndex):
@@ -159,10 +174,27 @@ class PgProjectKnowledgeIndex(ProjectKnowledgeIndex):
     async def measure_axes(
         self, project_id: Tsid, queries: tuple[str, ...]
     ) -> tuple[tuple[KnowledgeAxes, ...], ...]:
-        async with self._session_factory() as session:
-            has_items = await session.scalar(_HAS_ITEMS, {"project_id": str(project_id)})
-        if not queries or not has_items:
+        if not queries or not await self._count_items(project_id):
             return tuple(() for _ in queries)
+        return await self._measure(project_id, queries, _EVERY_PAIR)
+
+    async def measure_eligible(
+        self, project_id: Tsid, queries: tuple[str, ...], floor: AxisFloor
+    ) -> EligibleAxes:
+        items = await self._count_items(project_id) if queries else 0
+        if not items:
+            return EligibleAxes(tuple(() for _ in queries), 0)
+        per_query = await self._measure(project_id, queries, floor)
+        return EligibleAxes(per_query, len(queries) * items)
+
+    async def _count_items(self, project_id: Tsid) -> int:
+        async with self._session_factory() as session:
+            count = await session.scalar(_COUNT_ITEMS, {"project_id": str(project_id)})
+        return int(count or 0)
+
+    async def _measure(
+        self, project_id: Tsid, queries: tuple[str, ...], floor: AxisFloor
+    ) -> tuple[tuple[KnowledgeAxes, ...], ...]:
         vectors = await self._embeddings.aembed_documents(list(queries))
         if len(vectors) != len(queries):
             raise ValueError("질의 임베딩 수가 질의 수와 다릅니다")
@@ -173,6 +205,8 @@ class PgProjectKnowledgeIndex(ProjectKnowledgeIndex):
                     "project_id": str(project_id),
                     "texts": list(queries),
                     "embeddings": [_literal(vector) for vector in vectors],
+                    "surface": floor.surface,
+                    "semantic": floor.semantic,
                 },
             )
             measured: list[list[KnowledgeAxes]] = [[] for _ in queries]

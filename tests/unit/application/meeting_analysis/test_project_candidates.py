@@ -29,7 +29,11 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeReadFailure,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.project_knowledge_index import KnowledgeAxes
+from heymoa.application.interfaces.project_knowledge_index import (
+    AxisFloor,
+    EligibleAxes,
+    KnowledgeAxes,
+)
 from heymoa.application.policies.meeting_analysis import ProjectCandidatePolicy
 from heymoa.application.services.knowledge_graph import GraphRetriever
 from heymoa.application.services.project_candidates import ProjectCandidates
@@ -108,10 +112,21 @@ class _Index:
     async def measure_axes(
         self, project_id: Tsid, queries: tuple[str, ...]
     ) -> tuple[tuple[KnowledgeAxes, ...], ...]:
+        raise AssertionError("프로젝트 대비는 문턱을 넘은 축만 잽니다")
+
+    async def measure_eligible(
+        self, project_id: Tsid, queries: tuple[str, ...], floor: AxisFloor
+    ) -> EligibleAxes:
         self.queries.append(queries)
         if self.moves:
             self.version = self.moves.pop(0)
-        return tuple(self.axes for _ in queries)
+        passed = tuple(
+            axes
+            for axes in self.axes
+            if axes.surface >= floor.surface
+            or (axes.semantic is not None and axes.semantic >= floor.semantic)
+        )
+        return EligibleAxes(tuple(passed for _ in queries), len(queries) * len(self.axes))
 
 
 class _Observer:
@@ -353,12 +368,12 @@ class _FailingOnRecollection(_Index):
         super().__init__(version=VERSION, moves=(None,))
         self.error = error
 
-    async def measure_axes(
-        self, project_id: Tsid, queries: tuple[str, ...]
-    ) -> tuple[tuple[KnowledgeAxes, ...], ...]:
+    async def measure_eligible(
+        self, project_id: Tsid, queries: tuple[str, ...], floor: AxisFloor
+    ) -> EligibleAxes:
         if self.queries:
             raise self.error
-        return await super().measure_axes(project_id, queries)
+        return await super().measure_eligible(project_id, queries, floor)
 
 
 @pytest.mark.parametrize(

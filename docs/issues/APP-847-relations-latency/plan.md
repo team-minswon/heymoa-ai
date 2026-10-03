@@ -7,6 +7,17 @@
 - 병합: APP → `dev`, PR 하나를 squash로 병합한다. 검사 넷과 짝 검사, 피어 리뷰를 통과한 뒤에 병합한다
 - 검증: `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`
 
+## 범위를 줄인 것
+
+측정·부하 결과(`docs/measure.md`)를 보고 사용자 지시(최소 구현)로 2·3단계만 한다. 점수 쿼리 수정만으로 동시 10개가 406초에서 32초, 루프 지연이 9초에서 1초 아래로 줄었다.
+
+- 4단계(저장 임베딩 재사용): 아끼는 것이 명제 임베딩 약 5초와 비용 $0.0001 수준인데 port를 바꾼다. 뺀다.
+- 5단계(갈래 병렬 그래프): 수정 뒤 후보 모으기가 수 초라 남는 이득이 10초 안팎인데 port·dto·테스트 8개 파일을 바꾼다. 뺀다.
+- 6단계(단계 시간 로그): 다듬기 그래프의 노드 시간은 Langfuse trace(`refine-meeting-relations`)에 이미 남는다. 뺀다.
+- 3단계의 port는 문자열 질의를 그대로 받는 `measure_eligible(project_id, queries, floor)`로 둔다(재사용을 빼서 명제 참조가 필요 없다). `measure_axes`와 같은 SQL을 문턱 0으로 부른다.
+- 무거운 분석을 실시간 lane과 떼어 놓는 것은 코드가 아니라 배포로 한다(이미 있는 `ANALYSIS_CONSUMER_ENABLED`·`PROJECT_CONSUMER_ENABLED` 스위치로 별도 ECS 서비스). 이 PR의 범위가 아니다.
+- 짝 검사 기동이 실패해도 컨테이너를 내리도록 `tests/e2e/pair/conftest.py`의 기동을 `try` 안으로 옮긴다(테스트 뒤 메모리가 남던 원인 하나).
+
 ## spec 검토 결과
 
 | 관점 | 물은 것 | 답 |

@@ -9,7 +9,11 @@ from opentelemetry.sdk.metrics.export import Histogram, InMemoryMetricReader, Nu
 
 from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.project_knowledge_index import KnowledgeAxes
+from heymoa.application.interfaces.project_knowledge_index import (
+    AxisFloor,
+    EligibleAxes,
+    KnowledgeAxes,
+)
 from heymoa.infrastructure.observability.project_knowledge_index import (
     KnowledgeIndexObserver,
     MeasuredProjectKnowledgeIndex,
@@ -44,6 +48,11 @@ class _Index:
         self, project_id: Tsid, queries: tuple[str, ...]
     ) -> tuple[tuple[KnowledgeAxes, ...], ...]:
         return await self._answer(((),))
+
+    async def measure_eligible(
+        self, project_id: Tsid, queries: tuple[str, ...], floor: AxisFloor
+    ) -> EligibleAxes:
+        return await self._answer(EligibleAxes(((),), 0))
 
 
 class Recorder:
