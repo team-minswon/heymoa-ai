@@ -26,7 +26,7 @@ benchmarks 의 candidate 장치가 제품의 `output_format` 을 읽어서 bench
 |---|---|---|
 | 1 | benchmarks `retrieval/`·`relation/`·`grading/retrieval.py`·`scripts/run_app600_*`, candidate holdout 장치와 실행기 결합부, `generate_app600_power_dataset.py`, `grading/edges`, 호출 없는 `load_prompts`·`spoken_lines_of` 삭제 | `-m "benchmark and not eval"` 통과, lint-imports |
 | 2 | 실시간 `output_format` 의 `candidate` 분기와 그것만 쓰는 코드·프롬프트 `live/candidate`·테스트 삭제. `OutputFormat` 은 `changes` 하나가 되면 필드째 걷는다 | `grep '"candidate"' src/heymoa/infrastructure/agent/live` 빔, 단위 통과 |
-| 3 | `tests/load` 와 `load` 마커, eval `live_context/test_quality` 와 지원 코드, `tests/replay/normal_form`, `tests/e2e/support/`, 안 읽는 fixture, `tests/paths.py` 의 안 쓰는 이름 삭제. `tests/replay` 마커 추가, pair conftest 의 효과 없는 `pytestmark` 정리 | collect 수, 기본 실행에 replay 가 안 섞임 |
+| 3 | `tests/load` 와 `load` 마커, eval `live_context/test_quality` 와 그것만 쓰던 conftest fixture·비공개 데이터셋 로더, `tests/replay/normal_form`, `tests/e2e/support/`, `tests/paths.py` 의 안 쓰는 이름, pair conftest 의 효과 없는 `pytestmark` 삭제. eval 지원 코드(`_case_contract`·`_quality`)는 public smoke 가 함께 써서 남긴다. replay 는 DB 없는 단위라 기본 실행에 두고, summary_exchange 의 receipt 둘은 README 가 설명하는 교환 기록이라 남긴다 | collect 수 |
 | 4 | benchmarks 테스트: `chat/test_samples.py` 를 케이스 루프로 묶고, 프롬프트 산출물 바이트·상수·포맷 문자열 단언 삭제, `test_prompt_origin` 은 import-linter 계약으로 옮김 | benchmark 단위 통과 |
 | 5 | 단위 application·domain·presentation·scripts·evaluation·e2e 의 DROP·DUP | 단위 통과 |
 | 6 | 단위 infrastructure 의 DROP·DUP. 중복은 지우기보다 한 테스트로 합치는 쪽 | 단위 통과 |

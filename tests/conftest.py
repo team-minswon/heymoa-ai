@@ -36,9 +36,6 @@ BENCHMARKS = "benchmarks"
 `-m "benchmark and not eval"` 로 따로 돕니다.
 """
 
-LOAD = "load"
-"""이 폴더는 부하 실험 하네스입니다. 기본 실행에서 빠지고 `load` 마커로 따로 돕니다."""
-
 ROOT = Path(__file__).resolve().parents[1]
 COMPOSE = ROOT / "infra"
 COMPOSE_FILE = "compose.test.yml"
@@ -50,8 +47,6 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
         parts = Path(str(item.fspath)).parts
         if BENCHMARKS in parts:
             item.add_marker(pytest.mark.benchmark)
-        if LOAD in parts:
-            item.add_marker(pytest.mark.load)
         for folder, marker in MARKERS.items():
             if folder in parts:
                 item.add_marker(getattr(pytest.mark, marker))
