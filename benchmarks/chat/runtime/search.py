@@ -11,7 +11,7 @@ from typing import Any, Self
 
 from benchmarks.chat.cases import EVAL_NOTE_ID, ChatCase
 from heymoa.application.interfaces.transcript_search import (
-    RetrievedHit,
+    RetrievedHitDto,
     TranscriptIndex,
     TranscriptSearch,
 )
@@ -58,7 +58,7 @@ class FakeSearch(TranscriptIndex, TranscriptSearch):
         """케이스가 줄이나 검색 결과를 심은 회의는 색인된 것으로 봅니다."""
         return frozenset(hit.note_id for hit in self._passages if hit.note_id in note_ids)
 
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
+    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHitDto]:
         grams = _query_grams(query, self._min_term_chars)
         ids = set(scope.note_ids)
         scored = [
@@ -69,7 +69,7 @@ class FakeSearch(TranscriptIndex, TranscriptSearch):
         scored.sort(key=lambda each: (-each[0], each[1]))
         # 실물 lane 이 내는 모양으로 감쌉니다. 도구의 RRF 가 `channels` 를 읽습니다.
         return [
-            RetrievedHit(hit, frozenset({RetrievalChannel.VECTOR})) for *_, hit in scored[:limit]
+            RetrievedHitDto(hit, frozenset({RetrievalChannel.VECTOR})) for *_, hit in scored[:limit]
         ]
 
 

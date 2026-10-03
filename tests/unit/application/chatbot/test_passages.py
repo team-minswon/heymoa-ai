@@ -1,7 +1,7 @@
 """찾은 전사 조각에서 후보 줄 하나를 고르는 규칙과, 질의 여럿의 결과를 합치는 규칙."""
 
 from heymoa.application.dto.notes import LineBudget, SpokenLine
-from heymoa.application.interfaces.transcript_search import RetrievedHit
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.application.services.passages import fuse_hits, open_windows, pick_lines
 from heymoa.application.services.rank_fusion import fuse_lists
@@ -41,8 +41,8 @@ def test_동점이면_먼저_나온_것이_앞이다() -> None:
 
 def test_같은_조각을_올린_레인을_합친다() -> None:
     hit = SearchHit(NOTE, TEXTS[1], 1000)
-    vector = RetrievedHit(hit, frozenset({RetrievalChannel.VECTOR}))
-    trigram = RetrievedHit(hit, frozenset({RetrievalChannel.TRIGRAM}))
+    vector = RetrievedHitDto(hit, frozenset({RetrievalChannel.VECTOR}))
+    trigram = RetrievedHitDto(hit, frozenset({RetrievalChannel.TRIGRAM}))
 
     assert fuse_hits([[vector], [trigram]])[0].channels == {
         RetrievalChannel.VECTOR,

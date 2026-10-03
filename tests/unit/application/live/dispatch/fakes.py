@@ -9,9 +9,9 @@ from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.progress import LiveProgresses
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.live.source import LiveSource
-from heymoa.application.interfaces.proposal_index import EmbeddingFill, ProposalIndex
+from heymoa.application.interfaces.proposal_index import EmbeddingFillDto, ProposalIndex
 from heymoa.application.dto.live.proposal import Proposal
-from heymoa.application.interfaces.transcript_units import BatchUnit, TranscriptUnits
+from heymoa.application.interfaces.transcript_units import BatchUnitDto, TranscriptUnits
 from heymoa.application.policies.runtime import LiveLanePolicy
 from tests.doubles.ports import Deleted
 from tests.factories.policies import LANE
@@ -28,11 +28,11 @@ CONTEXT_LINES = load_policies().live.max_context_segments
 
 class _RecordingUnits(TranscriptUnits):
     def __init__(self, error: BaseException | None = None, *, superseded: bool = False) -> None:
-        self.recorded: list[BatchUnit] = []
+        self.recorded: list[BatchUnitDto] = []
         self._error = error
         self._superseded = superseded
 
-    async def record_batch(self, unit: BatchUnit) -> bool:
+    async def record_batch(self, unit: BatchUnitDto) -> bool:
         self.recorded.append(unit)
         if self._error is not None:
             raise self._error
@@ -66,9 +66,9 @@ class _RecordingIndex(ProposalIndex):
         if self._error is not None:
             raise self._error
 
-    async def fill_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFill:
+    async def fill_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFillDto:
         self.fills.append((note_id, limit))
-        return EmbeddingFill(0, pending=False)
+        return EmbeddingFillDto(0, pending=False)
 
     async def find_unembedded_notes(self, limit: int) -> tuple[Tsid, ...]:
         return ()

@@ -7,9 +7,9 @@ from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus
 
 __all__ = [
     "ApplyResult",
-    "Attempt",
-    "LiveNoteState",
-    "LiveProgress",
+    "AttemptDto",
+    "LiveNoteStateDto",
+    "LiveProgressDto",
     "MeetingDiscovery",
 ]
 
@@ -23,7 +23,7 @@ class MeetingDiscovery:
 
 
 @dataclass(frozen=True, slots=True)
-class LiveProgress:
+class LiveProgressDto:
     note_id: Tsid
     watermark_sequence: int
     boundary_sequence: int | None
@@ -32,7 +32,7 @@ class LiveProgress:
 
 
 @dataclass(frozen=True, slots=True)
-class Attempt:
+class AttemptDto:
     """한 배치를 서버에 적용하려는 시도 하나입니다. 로그의 행 하나와 같습니다.
 
     Attributes:
@@ -70,7 +70,7 @@ class Attempt:
         if self.next_attempt_at is not None and self.status is not AttemptStatus.FAILED:
             raise ValueError("다시 들 시각은 FAILED 에만 있습니다")
 
-    def as_processed(self, record: dict[str, JsonValue] | None = None) -> "Attempt":
+    def as_processed(self, record: dict[str, JsonValue] | None = None) -> "AttemptDto":
         return replace(self, status=AttemptStatus.PROCESSED, failure=None, record=record)
 
     def as_failed(
@@ -79,7 +79,7 @@ class Attempt:
         *,
         record: dict[str, JsonValue] | None = None,
         next_attempt_at: datetime | None = None,
-    ) -> "Attempt":
+    ) -> "AttemptDto":
         return replace(
             self,
             status=AttemptStatus.FAILED,
@@ -96,15 +96,15 @@ class ApplyResult:
 
 
 @dataclass(frozen=True, slots=True)
-class LiveNoteState:
+class LiveNoteStateDto:
     """한 note 의 진행 상태와 열린 시도입니다. **둘을 한 번에 읽으려고 묶었습니다.**
 
     따로 읽으면 활성 회의 수만큼 왕복이 두 배가 됩니다.
     """
 
-    progress: LiveProgress | None
-    attempt: Attempt | None
+    progress: LiveProgressDto | None
+    attempt: AttemptDto | None
     """`STARTED` 로 남은 시도입니다. 회의당 하나라 곧 겹침 막이입니다 — 다른 태스크가 처리 중이거나,
-    오래됐으면(`Attempt.is_stale`) 그 태스크가 죽은 자리라 서버에 결과를 되묻습니다."""
+    오래됐으면(`AttemptDto.is_stale`) 그 태스크가 죽은 자리라 서버에 결과를 되묻습니다."""
     waiting_due: bool = False
     """다시 들 시각이 지난 대기 칸이 있습니다. 잠그기 전에 거를 때 재처리를 막지 않으려고 봅니다."""

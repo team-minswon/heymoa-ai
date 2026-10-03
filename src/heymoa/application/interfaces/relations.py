@@ -22,7 +22,7 @@ __all__ = [
     "RelationLedgerConflictError",
     "RelationLedgerError",
     "RelationLeases",
-    "UnjudgedNote",
+    "UnjudgedNoteDto",
 ]
 
 
@@ -60,7 +60,7 @@ class RelationLedger(ABC):
 
 
 @dataclass(frozen=True, slots=True)
-class UnjudgedNote:
+class UnjudgedNoteDto:
     """색인에 열린 명제가 있는데 관계 판정을 아직 안 받은 회의입니다."""
 
     note_id: Tsid
@@ -79,7 +79,7 @@ class RelationArrivals(ABC):
     """
 
     @abstractmethod
-    async def find_unjudged_notes(self, limit: int) -> tuple[UnjudgedNote, ...]:
+    async def find_unjudged_notes(self, limit: int) -> tuple[UnjudgedNoteDto, ...]:
         """lane 이 서 있고 적용한 전사가 있는 **진행 중** 회의만 냅니다. 신호를 놓친 회의를 폴링이 잇는 자리입니다.
 
         분류 lane 이 종료 경계를 적은 회의는 끝난 것이라 내지 않습니다. 그 관계는 회의 뒤 분석이 맡습니다.

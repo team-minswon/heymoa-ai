@@ -8,9 +8,9 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
-from heymoa.application.dto.meeting_analysis.run import MeetingRun, MeetingRunStatus
+from heymoa.application.dto.meeting_analysis.run import MeetingAnalysisRunDto, MeetingRunStatus
 from heymoa.application.dto.project_analysis.job import ProjectPurpose
-from heymoa.application.dto.project_analysis.run import ProjectRun, ProjectRunStatus
+from heymoa.application.dto.project_analysis.run import ProjectAnalysisRunDto, ProjectRunStatus
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.infrastructure.persistence.database.columns import Base, TsidColumn, text_enum
 from heymoa.infrastructure.persistence.runs.meeting_archive import (
@@ -53,7 +53,7 @@ class MeetingRunRecord(RunRecord):
     )
     """지운 노트 청소가 최근 접수만 훑는 기준입니다(APP-711)."""
 
-    def to_run(self) -> MeetingRun:
+    def to_run(self) -> MeetingAnalysisRunDto:
         results = tuple(
             decode_region(self.results[region.value])
             for region in AnalysisRegion
@@ -61,7 +61,7 @@ class MeetingRunRecord(RunRecord):
         )
         if set(self.results) != {item.region.value for item in results}:
             raise ValueError("보관 결과의 영역 식별자가 다릅니다")
-        return MeetingRun(
+        return MeetingAnalysisRunDto(
             self.request_id,
             self.run_id,
             self.input_version,
@@ -76,7 +76,7 @@ class MeetingRunRecord(RunRecord):
             lease_expires_at=self.lease_expires_at,
         )
 
-    def apply(self, run: MeetingRun) -> None:
+    def apply(self, run: MeetingAnalysisRunDto) -> None:
         self.status = run.status
         self.owner = run.owner
         self.results = {item.region.value: encode_region(item) for item in run.results}
@@ -91,8 +91,8 @@ class ProjectRunRecord(RunRecord):
     status: Mapped[ProjectRunStatus] = mapped_column(text_enum(ProjectRunStatus))
     result: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
 
-    def to_run(self) -> ProjectRun:
-        return ProjectRun(
+    def to_run(self) -> ProjectAnalysisRunDto:
+        return ProjectAnalysisRunDto(
             self.request_id,
             self.run_id,
             self.input_version,
@@ -107,7 +107,7 @@ class ProjectRunRecord(RunRecord):
             self.lease_expires_at,
         )
 
-    def apply(self, run: ProjectRun) -> None:
+    def apply(self, run: ProjectAnalysisRunDto) -> None:
         self.status = run.status
         self.owner = run.owner
         self.result = encode_result(run.result) if run.result is not None else None

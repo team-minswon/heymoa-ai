@@ -5,11 +5,11 @@ from typing import Protocol
 
 from heymoa.application.identifiers.tsid import Tsid
 
-__all__ = ["DeletedNotes", "NoteDeletion"]
+__all__ = ["DeletedNotes", "NoteDeletionDto"]
 
 
 @dataclass(frozen=True, slots=True)
-class NoteDeletion:
+class NoteDeletionDto:
     note_id: Tsid
     deleted_at: datetime
     analysis_request_ids: tuple[str, ...] | None
@@ -19,7 +19,7 @@ class NoteDeletion:
 class DeletedNotes(Protocol):
     """저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다."""
 
-    async def purge(self, deletion: NoteDeletion) -> int:
+    async def purge(self, deletion: NoteDeletionDto) -> int:
         """표식을 남기고 그 노트의 행을 한 트랜잭션에 지웁니다. 지운 행 수를 돌려줍니다.
 
         두 번 불러도 같습니다. 두 번째는 표식만 다시 서고 0 을 돌려줍니다.

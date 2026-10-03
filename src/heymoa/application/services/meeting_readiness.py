@@ -4,7 +4,7 @@ import time
 from collections.abc import Awaitable, Callable, Iterable
 
 from heymoa.application.dto.meeting_analysis.input import AppliedRange, MeetingInput
-from heymoa.application.dto.meeting_analysis.progress import AnalysisProgress
+from heymoa.application.dto.meeting_analysis.progress import AnalysisProgressDto
 from heymoa.application.dto.meeting_analysis.result import RegionFailure
 from heymoa.application.interfaces.meeting_analysis import MeetingAnalysisProgress
 from heymoa.application.policies.meeting_analysis import ReadinessWaitPolicy
@@ -64,7 +64,7 @@ class MeetingReadinessCheck:
         return assess_readiness(inputs, history)
 
 
-def assess_readiness(inputs: MeetingInput, history: AnalysisProgress) -> RegionFailure | None:
+def assess_readiness(inputs: MeetingInput, history: AnalysisProgressDto) -> RegionFailure | None:
     """원본과 같은 읽기의 반영 사실만 사용합니다. 이후 recover_run 성공은 입력으로 받지 않습니다."""
     if failure := _source_failure(inputs):
         return failure
@@ -127,7 +127,7 @@ def _speaker_failure(inputs: MeetingInput) -> RegionFailure | None:
     return None
 
 
-def _progress_failure(inputs: MeetingInput, history: AnalysisProgress) -> RegionFailure | None:
+def _progress_failure(inputs: MeetingInput, history: AnalysisProgressDto) -> RegionFailure | None:
     progress = history.progress
     boundary = inputs.read.boundary_sequence
     if progress is None:
@@ -153,7 +153,7 @@ def _progress_failure(inputs: MeetingInput, history: AnalysisProgress) -> Region
     return None
 
 
-def _has_pending_reprocess(history: AnalysisProgress) -> bool:
+def _has_pending_reprocess(history: AnalysisProgressDto) -> bool:
     """대기 칸에 있고 뒤의 처리가 아직 덮지 않은 구간입니다. 폴링이 다시 들어 채울 예정입니다."""
     processed = sorted(
         (item.from_sequence, item.to_sequence)
@@ -181,7 +181,7 @@ _READ_PAIRS = frozenset(
 )
 
 
-def _apply_failure(inputs: MeetingInput, history: AnalysisProgress) -> RegionFailure | None:
+def _apply_failure(inputs: MeetingInput, history: AnalysisProgressDto) -> RegionFailure | None:
     facts = inputs.read.applies
     attempts = {item.run_id: item for item in history.attempts}
     if failure := _matching_failure(inputs, history):
@@ -205,7 +205,7 @@ def _apply_failure(inputs: MeetingInput, history: AnalysisProgress) -> RegionFai
     return None
 
 
-def _matching_failure(inputs: MeetingInput, history: AnalysisProgress) -> RegionFailure | None:
+def _matching_failure(inputs: MeetingInput, history: AnalysisProgressDto) -> RegionFailure | None:
     facts = inputs.read.applies
     attempts = {item.run_id: item for item in history.attempts}
     recorded = {item.run_id: item for item in facts}

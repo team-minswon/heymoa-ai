@@ -9,7 +9,7 @@ from heymoa.domain.value_objects.search import NoteScope, SearchHit
 from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
 
 __all__ = [
-    "RetrievedHit",
+    "RetrievedHitDto",
     "TextMeasure",
     "TranscriptIndex",
     "TranscriptSearch",
@@ -23,7 +23,7 @@ class TextMeasure(ABC):
 
 
 @dataclass(frozen=True, slots=True)
-class RetrievedHit:
+class RetrievedHitDto:
     """여러 레인이 같은 조각을 올리면 `channels`에 둘 다 담깁니다."""
 
     hit: SearchHit
@@ -77,7 +77,7 @@ class TranscriptSearch(ABC):
     """전사에서 비슷한 말을 찾는 능력입니다. 무엇으로 찾는지는 구현이 정합니다."""
 
     @abstractmethod
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
+    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHitDto]:
         """범위 안에서만 찾습니다. 범위 밖 노트는 결과에 못 나옵니다.
 
         못 찾으면 `SearchUnavailableError`입니다. 부르는 쪽이 도구 하나의 실패로

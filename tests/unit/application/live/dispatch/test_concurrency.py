@@ -8,7 +8,7 @@ import logging
 
 import anyio
 
-from heymoa.application.dto.live.dispatch import LiveNoteState
+from heymoa.application.dto.live.dispatch import LiveNoteStateDto
 
 OTHER = parse_tsid("0K9GVJT2C4Q2B")
 
@@ -63,7 +63,7 @@ async def test_동시_실행_상한을_넘은_회의는_상태를_읽기_전에_
     released = anyio.Event()
 
     class _WatchingRepository(FakeLiveProgresses):
-        async def load_state(self, note_id: Tsid) -> LiveNoteState:
+        async def load_state(self, note_id: Tsid) -> LiveNoteStateDto:
             claims.append(note_id)
             return await super().load_state(note_id)
 

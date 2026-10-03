@@ -5,7 +5,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 
 from heymoa.application.dto.json_value import JsonValue
-from heymoa.application.dto.live.dispatch import ApplyResult, Attempt, LiveProgress
+from heymoa.application.dto.live.dispatch import ApplyResult, AttemptDto, LiveProgressDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.errors import LiveAuthError, LiveSnapshotStoppedError
 from heymoa.application.interfaces.live.progress import LiveProgresses
@@ -44,14 +44,14 @@ class AttemptLog:
         self._clock = clock
 
     async def processed(
-        self, attempt: Attempt, record: dict[str, JsonValue] | None = None
+        self, attempt: AttemptDto, record: dict[str, JsonValue] | None = None
     ) -> AttemptStatus:
         await self._repository.record_processed(attempt.as_processed(record))
         return AttemptStatus.PROCESSED
 
     async def failed(
         self,
-        attempt: Attempt,
+        attempt: AttemptDto,
         failure: BaseException | str,
         record: dict[str, JsonValue] | None = None,
     ) -> AttemptStatus:
@@ -73,14 +73,14 @@ class AttemptLog:
         return AttemptStatus.FAILED
 
     async def applied(
-        self, attempt: Attempt, result: ApplyResult, record: dict[str, JsonValue] | None = None
+        self, attempt: AttemptDto, result: ApplyResult, record: dict[str, JsonValue] | None = None
     ) -> AttemptStatus:
         """서버의 apply 결과를 시도의 결과로 옮깁니다. 거절은 실패이고 같은 경로로 다시 듭니다."""
         if result.status.is_applied:
             return await self.processed(attempt, record)
         return await self.failed(attempt, result.failure or result.status.value, record)
 
-    async def record_meeting_end(self, note_id: Tsid, boundary_sequence: int) -> LiveProgress:
+    async def record_meeting_end(self, note_id: Tsid, boundary_sequence: int) -> LiveProgressDto:
         """회의 종료 경계를 저장하고, 그 회의의 대기 칸을 지금 다시 들게 당깁니다.
 
         회의 뒤 분석의 준비 판정은 짧게만 기다려서(`readiness_wait`), 대기 칸이 backoff 를 다 채우면

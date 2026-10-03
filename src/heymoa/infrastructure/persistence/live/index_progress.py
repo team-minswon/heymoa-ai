@@ -5,7 +5,7 @@ from datetime import datetime
 from sqlalchemy import or_, select, update
 
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.live.indexing import LiveIndexProgress, UnindexedNote
+from heymoa.application.interfaces.live.indexing import LiveIndexProgress, UnindexedNoteDto
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
 from heymoa.infrastructure.injection import component
 from heymoa.infrastructure.persistence.database.columns import fixed
@@ -22,7 +22,7 @@ __all__ = ["PgLiveIndexProgress"]
 @component
 class PgLiveIndexProgress(BaseDao, LiveIndexProgress):
     @transactional(READ_ONLY)
-    def find_unindexed_notes(self, limit: int) -> tuple[UnindexedNote, ...]:
+    def find_unindexed_notes(self, limit: int) -> tuple[UnindexedNoteDto, ...]:
         progress = LiveProgressRecord
         statement = (
             select(progress.note_id, progress.boundary_sequence, progress.processed_at)
@@ -37,7 +37,7 @@ class PgLiveIndexProgress(BaseDao, LiveIndexProgress):
             .limit(limit)
         )
         return tuple(
-            UnindexedNote(note_id, boundary, processed_at)
+            UnindexedNoteDto(note_id, boundary, processed_at)
             for note_id, boundary, processed_at in current_session().execute(statement)
         )
 

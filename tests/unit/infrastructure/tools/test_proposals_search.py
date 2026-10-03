@@ -5,7 +5,7 @@ from dataclasses import replace
 from langchain.tools import ToolRuntime
 
 from heymoa.application.dto.notes import NoteProposals, ProposalRevision
-from heymoa.application.interfaces.proposal_search import FoundProposal
+from heymoa.application.interfaces.proposal_search import FoundProposalDto
 from heymoa.application.services.chat_references import ProposalHandle
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.domain.value_objects.search import NoteScope
@@ -55,11 +55,13 @@ FEED = NoteProposals.from_revisions(
 
 
 class _Index:
-    def __init__(self, *found: FoundProposal) -> None:
+    def __init__(self, *found: FoundProposalDto) -> None:
         self._found = list(found)
         self.asked: list[tuple[NoteScope, str]] = []
 
-    async def find_proposals(self, scope: NoteScope, query: str, limit: int) -> list[FoundProposal]:
+    async def find_proposals(
+        self, scope: NoteScope, query: str, limit: int
+    ) -> list[FoundProposalDto]:
         self.asked.append((scope, query))
         return [each for each in self._found if each.note_id in scope.note_ids][:limit]
 
@@ -101,13 +103,13 @@ async def _search(
 
 async def test_찾은_명제를_피드의_최신_판으로_싣는다() -> None:
     """색인의 내용은 사본입니다. 지금 기준은 피드의 마지막 판입니다."""
-    result = await _search(_Index(FoundProposal(NOTE, PROPOSAL)), {"queries": ["민수 할 일"]})
+    result = await _search(_Index(FoundProposalDto(NOTE, PROPOSAL)), {"queries": ["민수 할 일"]})
 
     assert "금요일까지" in result.text
 
 
 async def test_번복된_명제는_바뀐_횟수를_밝힌다() -> None:
-    result = await _search(_Index(FoundProposal(NOTE, PROPOSAL)), {"queries": ["민수 할 일"]})
+    result = await _search(_Index(FoundProposalDto(NOTE, PROPOSAL)), {"queries": ["민수 할 일"]})
 
     assert "1번 바뀜" in result.text
 
@@ -115,20 +117,21 @@ async def test_번복된_명제는_바뀐_횟수를_밝힌다() -> None:
 async def test_찾은_명제에_이어_열_번호를_매긴다() -> None:
     ctx = _context()
 
-    await _search(_Index(FoundProposal(NOTE, PROPOSAL)), {"queries": ["민수"]}, ctx)
+    await _search(_Index(FoundProposalDto(NOTE, PROPOSAL)), {"queries": ["민수"]}, ctx)
 
     assert ctx.references.proposals.item_at("D1") == ProposalHandle(NOTE, PROPOSAL)
 
 
 async def test_회의_머리에_번호와_제목을_단다() -> None:
-    result = await _search(_Index(FoundProposal(NOTE, PROPOSAL)), {"queries": ["민수"]})
+    result = await _search(_Index(FoundProposalDto(NOTE, PROPOSAL)), {"queries": ["민수"]})
 
     assert result.text.startswith(f"## [N1] {TITLE}")
 
 
 async def test_피드에서_사라진_명제는_싣지_않고_밝힌다() -> None:
     result = await _search(
-        _Index(FoundProposal(NOTE, PROPOSAL), FoundProposal(NOTE, GONE)), {"queries": ["민수"]}
+        _Index(FoundProposalDto(NOTE, PROPOSAL), FoundProposalDto(NOTE, GONE)),
+        {"queries": ["민수"]},
     )
 
     assert (result.found, "1개는 색인에만" in result.notice) == (1, True)
@@ -136,7 +139,9 @@ async def test_피드에서_사라진_명제는_싣지_않고_밝힌다() -> Non
 
 async def test_피드를_못_읽은_회의는_밝힌다() -> None:
     result = await _search(
-        _Index(FoundProposal(NOTE, PROPOSAL)), {"queries": ["민수"]}, _context(unreadable=(NOTE,))
+        _Index(FoundProposalDto(NOTE, PROPOSAL)),
+        {"queries": ["민수"]},
+        _context(unreadable=(NOTE,)),
     )
 
     assert "지금 읽지 못해" in result.notice

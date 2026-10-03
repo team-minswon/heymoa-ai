@@ -12,16 +12,16 @@ from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid
 
 __all__ = [
-    "AxisFloor",
-    "EligibleAxes",
-    "KnowledgeAxes",
+    "ScoreFloorDto",
+    "EligibleScoresDto",
+    "KnowledgeScoreDto",
     "ProjectIndexCatchUp",
     "ProjectKnowledgeIndex",
 ]
 
 
 @dataclass(frozen=True, slots=True)
-class KnowledgeAxes:
+class KnowledgeScoreDto:
     """질의 하나에 대해 항목 하나를 잰 값입니다. 임베딩이 아직 없으면 의미 축이 없습니다."""
 
     reference: ApprovedReference
@@ -30,7 +30,7 @@ class KnowledgeAxes:
 
 
 @dataclass(frozen=True, slots=True)
-class AxisFloor:
+class ScoreFloorDto:
     """어느 축으로든 이 값 이상이어야 후보 순위에 오릅니다. 의미 축이 없는 항목은 표면 축으로만 봅니다."""
 
     surface: float
@@ -38,10 +38,10 @@ class AxisFloor:
 
 
 @dataclass(frozen=True, slots=True)
-class EligibleAxes:
+class EligibleScoresDto:
     """문턱을 넘은 축만 질의 순서로 담습니다. `pairs` 는 잰 쌍 전체의 수로, 넘은 비율의 분모입니다."""
 
-    per_query: tuple[tuple[KnowledgeAxes, ...], ...]
+    per_query: tuple[tuple[KnowledgeScoreDto, ...], ...]
     pairs: int
 
 
@@ -75,7 +75,7 @@ class ProjectKnowledgeIndex(Protocol):
 
     async def measure_axes(
         self, project_id: Tsid, queries: tuple[str, ...]
-    ) -> tuple[tuple[KnowledgeAxes, ...], ...]:
+    ) -> tuple[tuple[KnowledgeScoreDto, ...], ...]:
         """질의마다 그 프로젝트 항목 전체의 표면형·의미 축을 잽니다.
 
         결과는 질의 순서이고 한 질의 안은 항목 id 순입니다. 임베딩 호출 실패는 전파합니다.
@@ -83,8 +83,8 @@ class ProjectKnowledgeIndex(Protocol):
         ...
 
     async def measure_eligible(
-        self, project_id: Tsid, proposals: tuple[MeetingProposal, ...], floor: AxisFloor
-    ) -> EligibleAxes:
+        self, project_id: Tsid, proposals: tuple[MeetingProposal, ...], floor: ScoreFloorDto
+    ) -> EligibleScoresDto:
         """회의 명제마다 `measure_axes` 와 같은 값을 재되 `floor` 를 넘은 축만 돌려줍니다.
 
         명제의 임베딩은 같은 명제(id·revision·문장)의 저장본이 있으면 다시 사지 않습니다.

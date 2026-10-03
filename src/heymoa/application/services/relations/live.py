@@ -16,7 +16,7 @@ from collections.abc import Sequence
 from heymoa.application.dto.live.change import Change
 from heymoa.application.dto.live.proposal import Proposal
 from heymoa.application.dto.live.snapshot import LiveSnapshot
-from heymoa.application.interfaces.proposal_index import RelatedProbe
+from heymoa.application.interfaces.proposal_index import RelatedQueryDto
 from heymoa.application.services.relations.candidates import CandidateScope
 from heymoa.application.services.relations.endpoints import observe_changes
 from heymoa.application.services.relations.stage import (
@@ -91,7 +91,7 @@ async def _arrivals(
     ranked = await stage.rank_related(
         snapshot.note_id,
         [
-            RelatedProbe(item.id, f"{item.content} {utterance}".strip())
+            RelatedQueryDto(item.id, f"{item.content} {utterance}".strip())
             for item, utterance in zip(arrived, utterances, strict=True)
         ],
         pool,

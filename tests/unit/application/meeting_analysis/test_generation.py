@@ -8,12 +8,12 @@ import pytest
 from pydantic import BaseModel, ConfigDict, ValidationError
 from tests.doubles.ports import EmptyProjects
 
-from heymoa.application.dto.live.dispatch import LiveProgress
+from heymoa.application.dto.live.dispatch import LiveProgressDto
 from heymoa.application.dto.meeting_analysis.agenda import AgendaSummary
 from heymoa.application.dto.meeting_analysis.assignment import AssignmentDrafts, AssignmentInput
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
-from heymoa.application.dto.meeting_analysis.progress import AnalysisAttempt, AnalysisProgress
+from heymoa.application.dto.meeting_analysis.progress import AnalysisAttemptDto, AnalysisProgressDto
 from heymoa.application.dto.meeting_analysis.project_relation import (
     ProjectRelationDraft,
     ProjectRelationDrafts,
@@ -62,10 +62,10 @@ POLICIES = load_policies()
 
 
 class Progress:
-    async def load_progress(self, note_id: Tsid) -> AnalysisProgress:
-        return AnalysisProgress(
-            LiveProgress(note_id, 4, 4),
-            (AnalysisAttempt(Tsid(300), note_id, 1, 4, AttemptStatus.PROCESSED),),
+    async def load_progress(self, note_id: Tsid) -> AnalysisProgressDto:
+        return AnalysisProgressDto(
+            LiveProgressDto(note_id, 4, 4),
+            (AnalysisAttemptDto(Tsid(300), note_id, 1, 4, AttemptStatus.PROCESSED),),
         )
 
 
@@ -329,8 +329,8 @@ async def test_정상_빈_회의는_모델_없이_관계_없음과_평가_불가
     job: MeetingAnalysisJob,
 ) -> None:
     class EmptyProgress:
-        async def load_progress(self, note_id: Tsid) -> AnalysisProgress:
-            return AnalysisProgress(None, ())
+        async def load_progress(self, note_id: Tsid) -> AnalysisProgressDto:
+            return AnalysisProgressDto(None, ())
 
     generator = Generator()
     empty = replace(

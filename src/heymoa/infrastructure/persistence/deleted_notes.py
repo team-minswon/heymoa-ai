@@ -19,7 +19,7 @@ from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.orm import Mapped, mapped_column
 
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.interfaces.deleted_notes import DeletedNotes, NoteDeletion
+from heymoa.application.interfaces.deleted_notes import DeletedNotes, NoteDeletionDto
 from heymoa.infrastructure.injection import component
 from heymoa.infrastructure.persistence.database.columns import Base, TsidColumn
 from heymoa.infrastructure.persistence.database.repository import BaseDao, transactional
@@ -77,7 +77,7 @@ _SNAPSHOT_NOTE = func.convert_from(_RUN.snapshot, "UTF8").cast(JSONB)[("inputs",
 @component
 class PgDeletedNotes(BaseDao, DeletedNotes):
     @transactional()
-    def purge(self, deletion: NoteDeletion) -> int:
+    def purge(self, deletion: NoteDeletionDto) -> int:
         session = current_session()
         statement = insert(DeletedNoteRecord).values(
             note_id=deletion.note_id, deleted_at=deletion.deleted_at, purged_at=func.now()

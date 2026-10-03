@@ -157,7 +157,7 @@ async def test_도는_동안_온_닫힘은_다음_실행에서_끝점_반응을_
 
 
 async def test_신호가_없어도_폴링이_판정_안_받은_명제를_잇습니다() -> None:
-    repository = FakeLiveProgresses({NOTE: LiveProgress(NOTE, 1, None)})
+    repository = FakeLiveProgresses({NOTE: LiveProgressDto(NOTE, 1, None)})
     repository.indexed_open[NOTE] = {Tsid(1).to_string(), Tsid(2).to_string()}
     runs = _ScriptedRuns(snapshots=[_with_arrivals()])
 

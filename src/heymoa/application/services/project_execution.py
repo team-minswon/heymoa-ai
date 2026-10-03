@@ -19,7 +19,7 @@ from heymoa.application.dto.project_analysis.job import (
 )
 from heymoa.application.dto.project_analysis.report import ProjectStage, ProjectStageReport
 from heymoa.application.dto.project_analysis.run import (
-    ProjectRun,
+    ProjectAnalysisRunDto,
     ProjectRunConflictError,
     ProjectRunStatus,
 )
@@ -123,7 +123,9 @@ class ProjectExecution:
             raise
         return True
 
-    async def _generate(self, job: ProjectAnalysisJob, run: ProjectRun, owner: Tsid) -> ProjectRun:
+    async def _generate(
+        self, job: ProjectAnalysisJob, run: ProjectAnalysisRunDto, owner: Tsid
+    ) -> ProjectAnalysisRunDto:
         with self._measure("generation", run.purpose, run.run_id) as report:
             result = await self._generation.generate(job)
             if isinstance(result, ProjectFailure):
@@ -137,11 +139,11 @@ class ProjectExecution:
         with self._measure("save_result", run.purpose, run.run_id):
             return await self._runs.save_result(run.run_id, owner, outcome)
 
-    async def _notify(self, run: ProjectRun, request: ProjectAnalysisRequest) -> None:
+    async def _notify(self, run: ProjectAnalysisRunDto, request: ProjectAnalysisRequest) -> None:
         with self._measure("callback", run.purpose, run.run_id):
             await self._notifier.notify(run, request.callback)
 
-    async def _take_over(self, run: ProjectRun) -> ProjectRun | None:
+    async def _take_over(self, run: ProjectAnalysisRunDto) -> ProjectAnalysisRunDto | None:
         """임대가 지난 실행을 넘겨받습니다. 임대가 남았으면 None 입니다(못 잡음).
 
         만료 판정과 넘겨받기는 보관소가 행을 잠근 한 트랜잭션에서 DB 시계로 합니다.
@@ -184,13 +186,13 @@ class ProjectExecution:
                 return
         logger.warning("종료로 끊긴 프로젝트 분석을 되돌리다 시간을 넘겼습니다: run_id=%s", run_id)
 
-    async def _accept(self, job: ProjectAnalysisJob) -> ProjectRun:
+    async def _accept(self, job: ProjectAnalysisJob) -> ProjectAnalysisRunDto:
         with self._measure("accept", job.request.purpose) as report:
             run = await self._runs.accept(job)
             report.run_id = run.run_id
             return run
 
-    async def _load(self, run_id: Tsid, purpose: ProjectPurpose) -> ProjectRun:
+    async def _load(self, run_id: Tsid, purpose: ProjectPurpose) -> ProjectAnalysisRunDto:
         with self._measure("load", purpose, run_id):
             run = await self._runs.load(run_id)
             if run is None:

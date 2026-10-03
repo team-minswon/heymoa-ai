@@ -12,7 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from heymoa.application.dto.live.dispatch import Attempt, LiveProgress
+from heymoa.application.dto.live.dispatch import AttemptDto, LiveProgressDto
 from heymoa.application.dto.live.segments import CommittedSegment, SegmentPage
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.errors import LiveRetryableError
@@ -54,7 +54,7 @@ class NoteIntake:
         self._warned: str | None = None
 
     async def take(
-        self, note_id: Tsid, progress: LiveProgress, *, read_new: bool, waiting_due: bool
+        self, note_id: Tsid, progress: LiveProgressDto, *, read_new: bool, waiting_due: bool
     ) -> Intake | None:
         """Args:
             read_new: 새 전사를 읽을 때인가입니다. 끝난 회의나 새 것이 없는 회의면 거짓이고,
@@ -71,7 +71,7 @@ class NoteIntake:
         page = await self._source.load_segments(note_id, after_sequence=progress.watermark_sequence)
         return Intake(page)
 
-    async def _take_waiting(self, note_id: Tsid, progress: LiveProgress) -> Intake | None:
+    async def _take_waiting(self, note_id: Tsid, progress: LiveProgressDto) -> Intake | None:
         """다시 들 때가 된 대기 구간 가운데 처리 안 된 것 하나를 듭니다.
 
         다 덮인 구간은 닫고, 드는 구간은 다음 확인 시각을 미룹니다 — 이번 재처리가 또 실패해도
@@ -110,7 +110,7 @@ class NoteIntake:
         )
 
     async def _load_missing(
-        self, note_id: Tsid, attempt: Attempt, processed: tuple[tuple[int, int], ...]
+        self, note_id: Tsid, attempt: AttemptDto, processed: tuple[tuple[int, int], ...]
     ) -> tuple[CommittedSegment, ...] | None:
         """구간의 처리 안 된 줄을 앞에서부터 이어지는 만큼 돌려줍니다. 못 읽었으면 `None` 입니다.
 
@@ -133,7 +133,7 @@ class NoteIntake:
         self._warned = None
         return _contiguous(tuple(s for s in segments if not is_covered(s.sequence, processed)))
 
-    def _delay(self, attempt: Attempt) -> float:
+    def _delay(self, attempt: AttemptDto) -> float:
         return reprocess_delay_seconds(
             attempt.delivery_count,
             self._lane.reprocess_backoff_seconds,

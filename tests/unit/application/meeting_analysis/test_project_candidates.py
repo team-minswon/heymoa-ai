@@ -30,9 +30,9 @@ from heymoa.application.dto.project_knowledge import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.project_knowledge_index import (
-    AxisFloor,
-    EligibleAxes,
-    KnowledgeAxes,
+    EligibleScoresDto,
+    KnowledgeScoreDto,
+    ScoreFloorDto,
 )
 from heymoa.application.policies.meeting_analysis import ProjectCandidatePolicy
 from heymoa.application.services.knowledge_graph import GraphRetriever
@@ -83,7 +83,7 @@ class _Index:
     def __init__(
         self,
         version: int | None = None,
-        axes: tuple[KnowledgeAxes, ...] = (),
+        axes: tuple[KnowledgeScoreDto, ...] = (),
         items: tuple[ApprovedItem, ...] = (),
         moves: tuple[int | None, ...] = (),
     ) -> None:
@@ -111,12 +111,12 @@ class _Index:
 
     async def measure_axes(
         self, project_id: Tsid, queries: tuple[str, ...]
-    ) -> tuple[tuple[KnowledgeAxes, ...], ...]:
+    ) -> tuple[tuple[KnowledgeScoreDto, ...], ...]:
         raise AssertionError("프로젝트 대비는 문턱을 넘은 축만 잽니다")
 
     async def measure_eligible(
-        self, project_id: Tsid, proposals: tuple[MeetingProposal, ...], floor: AxisFloor
-    ) -> EligibleAxes:
+        self, project_id: Tsid, proposals: tuple[MeetingProposal, ...], floor: ScoreFloorDto
+    ) -> EligibleScoresDto:
         queries = tuple(proposal.content for proposal in proposals)
         self.queries.append(queries)
         if self.moves:
@@ -127,7 +127,7 @@ class _Index:
             if axes.surface >= floor.surface
             or (axes.semantic is not None and axes.semantic >= floor.semantic)
         )
-        return EligibleAxes(tuple(passed for _ in queries), len(queries) * len(self.axes))
+        return EligibleScoresDto(tuple(passed for _ in queries), len(queries) * len(self.axes))
 
 
 class _Observer:
@@ -209,9 +209,9 @@ async def test_철회한_명제는_후보_질의에_싣지_않습니다(meeting:
 async def test_두_축_순위를_합쳐_상위_후보만_고릅니다(meeting: MeetingInput) -> None:
     first, second, third = item(1), item(2), item(3)
     axes = (
-        KnowledgeAxes(first.reference, 0.1, None),
-        KnowledgeAxes(second.reference, 0.5, 0.9),
-        KnowledgeAxes(third.reference, 0.9, 0.8),
+        KnowledgeScoreDto(first.reference, 0.1, None),
+        KnowledgeScoreDto(second.reference, 0.5, 0.9),
+        KnowledgeScoreDto(third.reference, 0.9, 0.8),
     )
     index = _Index(version=VERSION, axes=axes, items=(first, second, third))
     graph = FakeKnowledgeGraph((first, second, third), ())
@@ -225,7 +225,10 @@ async def test_어느_축으로도_문턱을_넘지_못한_항목은_후보에_�
     meeting: MeetingInput,
 ) -> None:
     faint, close = item(1), item(2)
-    axes = (KnowledgeAxes(faint.reference, 0.05, 0.1), KnowledgeAxes(close.reference, 0.4, None))
+    axes = (
+        KnowledgeScoreDto(faint.reference, 0.05, 0.1),
+        KnowledgeScoreDto(close.reference, 0.4, None),
+    )
     index = _Index(version=VERSION, axes=axes, items=(faint, close))
     graph = FakeKnowledgeGraph((faint, close), ())
     collected = await _candidates(
@@ -240,7 +243,7 @@ async def test_표면_문턱에_못_미쳐도_의미_문턱을_넘으면_후보�
     """두 문턱이 갈리는 값이라 표면·의미 문턱을 뒤바꿔 넘기면 이 항목이 빠집니다."""
     meaning = item(1)
     index = _Index(
-        version=VERSION, axes=(KnowledgeAxes(meaning.reference, 0.1, 0.3),), items=(meaning,)
+        version=VERSION, axes=(KnowledgeScoreDto(meaning.reference, 0.1, 0.3),), items=(meaning,)
     )
     graph = FakeKnowledgeGraph((meaning,), ())
     collected = await _candidates(
@@ -264,7 +267,9 @@ async def test_후보에서_저장된_관계를_따라_현재_이웃만_더합�
         (relation(10, candidate, neighbor), relation(11, stale, candidate)),
     )
     index = _Index(
-        version=VERSION, axes=(KnowledgeAxes(candidate.reference, 0.9, None),), items=(candidate,)
+        version=VERSION,
+        axes=(KnowledgeScoreDto(candidate.reference, 0.9, None),),
+        items=(candidate,),
     )
     collected = await _candidates(index, graph).collect_targets(READER, _pinned(meeting))
     assert (
@@ -280,7 +285,9 @@ async def test_모으는_도중_승인_버전이_오르면_서버의_현재_버�
     graph = FakeKnowledgeGraph((candidate,), (), approval_version=VERSION + 1)
     knowledge = _Knowledge([(candidate,)], version=VERSION + 1)
     index = _Index(
-        version=VERSION, axes=(KnowledgeAxes(candidate.reference, 0.9, None),), items=(candidate,)
+        version=VERSION,
+        axes=(KnowledgeScoreDto(candidate.reference, 0.9, None),),
+        items=(candidate,),
     )
     collected = await _candidates(index, graph, knowledge).collect_targets(READER, _pinned(meeting))
     assert (
@@ -296,7 +303,9 @@ async def test_다시_모으는_상한을_넘어도_버전이_바뀌면_충돌�
     graph = FakeKnowledgeGraph((candidate,), (), approval_version=VERSION + 2)
     knowledge = _Knowledge([(candidate,)], version=VERSION + 1)
     index = _Index(
-        version=VERSION, axes=(KnowledgeAxes(candidate.reference, 0.9, None),), items=(candidate,)
+        version=VERSION,
+        axes=(KnowledgeScoreDto(candidate.reference, 0.9, None),),
+        items=(candidate,),
     )
     with pytest.raises(KnowledgeReadError) as raised:
         await _candidates(index, graph, knowledge, max_recollections=1).collect_targets(
@@ -310,7 +319,9 @@ async def test_충돌이_아닌_거절은_다시_모으지_않고_바로_전파�
     candidate = item(1)
     graph = FakeKnowledgeGraph((candidate,), ())
     index = _Index(
-        version=VERSION, axes=(KnowledgeAxes(candidate.reference, 0.9, None),), items=(candidate,)
+        version=VERSION,
+        axes=(KnowledgeScoreDto(candidate.reference, 0.9, None),),
+        items=(candidate,),
     )
     with pytest.raises(KnowledgeReadError) as raised:
         await _candidates(index, graph).collect_targets(
@@ -351,7 +362,7 @@ async def test_목록을_이어_읽는_도중_버전이_오르면_목록부터_�
     knowledge = _Knowledge([(candidate,), (item(2),)], version=VERSION + 1, conflict_at=1)
     index = _Index(
         version=VERSION - 1,
-        axes=(KnowledgeAxes(candidate.reference, 0.9, None),),
+        axes=(KnowledgeScoreDto(candidate.reference, 0.9, None),),
         items=(candidate,),
     )
     await _candidates(index, graph, knowledge).collect_targets(READER, _pinned(meeting))
@@ -363,8 +374,8 @@ async def test_다시_모은_횟수와_문턱_후보_도착_수를_보고합니�
     graph = FakeKnowledgeGraph((candidate,), (), approval_version=VERSION + 1)
     knowledge = _Knowledge([(candidate, faint)], version=VERSION + 1)
     axes = (
-        KnowledgeAxes(candidate.reference, 0.9, None),
-        KnowledgeAxes(faint.reference, 0.01, None),
+        KnowledgeScoreDto(candidate.reference, 0.9, None),
+        KnowledgeScoreDto(faint.reference, 0.01, None),
     )
     index = _Index(version=VERSION, axes=axes, items=(candidate, faint))
     observer = _Observer()
@@ -385,8 +396,8 @@ class _FailingOnRecollection(_Index):
         self.error = error
 
     async def measure_eligible(
-        self, project_id: Tsid, proposals: tuple[MeetingProposal, ...], floor: AxisFloor
-    ) -> EligibleAxes:
+        self, project_id: Tsid, proposals: tuple[MeetingProposal, ...], floor: ScoreFloorDto
+    ) -> EligibleScoresDto:
         if self.queries:
             raise self.error
         return await super().measure_eligible(project_id, proposals, floor)
@@ -425,7 +436,9 @@ async def test_다시_모으는_상한을_넘은_충돌을_실패로_보고합�
     graph = FakeKnowledgeGraph((candidate,), (), approval_version=VERSION + 2)
     knowledge = _Knowledge([(candidate,)], version=VERSION + 1)
     index = _Index(
-        version=VERSION, axes=(KnowledgeAxes(candidate.reference, 0.9, None),), items=(candidate,)
+        version=VERSION,
+        axes=(KnowledgeScoreDto(candidate.reference, 0.9, None),),
+        items=(candidate,),
     )
     observer = _Observer()
     with pytest.raises(KnowledgeReadError):
@@ -444,7 +457,9 @@ async def test_보고에_다시_모은_시도까지_포함한_경과_시간을_�
     graph = FakeKnowledgeGraph((candidate,), (), approval_version=VERSION + 1)
     knowledge = _Knowledge([(candidate,)], version=VERSION + 1)
     index = _Index(
-        version=VERSION, axes=(KnowledgeAxes(candidate.reference, 0.9, None),), items=(candidate,)
+        version=VERSION,
+        axes=(KnowledgeScoreDto(candidate.reference, 0.9, None),),
+        items=(candidate,),
     )
     observer = _Observer()
     ticks = iter((10.0, 12.5))

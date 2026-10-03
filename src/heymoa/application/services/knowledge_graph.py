@@ -19,7 +19,7 @@ from heymoa.application.dto.project_knowledge import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.knowledge_graph import KnowledgeGraph
-from heymoa.application.interfaces.project_knowledge_index import KnowledgeAxes
+from heymoa.application.interfaces.project_knowledge_index import KnowledgeScoreDto
 from heymoa.application.policies.knowledge_graph import KnowledgeGraphPolicy
 from heymoa.domain.value_objects.knowledge_graph import TraversalOutcome
 
@@ -27,7 +27,7 @@ __all__ = ["GraphRetriever", "rank_neighbors"]
 
 
 def rank_neighbors(
-    neighbors: Sequence[ApprovedReference], axes: Sequence[KnowledgeAxes]
+    neighbors: Sequence[ApprovedReference], axes: Sequence[KnowledgeScoreDto]
 ) -> list[ApprovedReference]:
     """이웃을 찾는 것과 뜻이 가까운 순서로 정렬합니다.
 

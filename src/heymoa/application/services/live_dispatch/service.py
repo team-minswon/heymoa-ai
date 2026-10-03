@@ -16,7 +16,7 @@ from datetime import UTC, datetime, timedelta
 import anyio
 from anyio.abc import TaskGroup
 
-from heymoa.application.dto.live.dispatch import Attempt, LiveNoteState, LiveProgress
+from heymoa.application.dto.live.dispatch import AttemptDto, LiveNoteStateDto, LiveProgressDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.deleted_notes import DeletedNotes
 from heymoa.application.interfaces.live.classifier import ContextClassifier
@@ -70,7 +70,7 @@ __all__ = ["LiveDispatchService"]
 
 logger = logging.getLogger(__name__)
 
-_NO_STATE = LiveNoteState(None, None)
+_NO_STATE = LiveNoteStateDto(None, None)
 
 _LANE_BLOCKING = (LiveSnapshotStoppedError, LiveAuthError, LiveContractError)
 """전사를 읽다 만나면 lane 을 세우는 실패입니다. 다시 읽어도 같은 답이 옵니다."""
@@ -276,7 +276,7 @@ class LiveDispatchService:
         self,
         group: TaskGroup,
         candidates: tuple[DiscoveredNote, ...],
-        states: dict[Tsid, LiveNoteState] | None,
+        states: dict[Tsid, LiveNoteStateDto] | None,
     ) -> None:
         for candidate in candidates:
             state = None if states is None else states.get(candidate.note_id, _NO_STATE)
@@ -287,7 +287,7 @@ class LiveDispatchService:
             group.start_soon(self._tick_note_isolated, candidate, state)
 
     async def _tick_note_isolated(
-        self, candidate: DiscoveredNote, state: LiveNoteState | None
+        self, candidate: DiscoveredNote, state: LiveNoteStateDto | None
     ) -> None:
         """회의 하나를 끝까지 봅니다. **실패는 여기서 멈춥니다.**
 
@@ -304,7 +304,7 @@ class LiveDispatchService:
         self._finished.append(replace(report, timings=timings))
 
     async def _tick_note_reported(
-        self, candidate: DiscoveredNote, state: LiveNoteState | None, timings: DispatchTimings
+        self, candidate: DiscoveredNote, state: LiveNoteStateDto | None, timings: DispatchTimings
     ) -> DispatchNoteReport:
         try:
             idle = None if state is None else self._idle_report(candidate, state)
@@ -334,7 +334,7 @@ class LiveDispatchService:
 
     async def _load_states(
         self, candidates: tuple[DiscoveredNote, ...]
-    ) -> dict[Tsid, LiveNoteState] | None:
+    ) -> dict[Tsid, LiveNoteStateDto] | None:
         """잠그기 전에 거를 상태입니다. 못 읽으면 `None` 이고 전부 잠가서 회의마다 봅니다.
 
         한꺼번에 읽다 실패한 것으로 tick 을 끝내면 한 회의의 나쁜 행이 모든 회의를 멈춥니다.
@@ -350,7 +350,7 @@ class LiveDispatchService:
         return states
 
     def _idle_report(
-        self, candidate: DiscoveredNote, state: LiveNoteState
+        self, candidate: DiscoveredNote, state: LiveNoteStateDto
     ) -> DispatchNoteReport | None:
         """할 일이 없는 회의면 그 보고를, 잠그고 볼 일이 있으면 `None` 을 돌려줍니다.
 
@@ -374,11 +374,11 @@ class LiveDispatchService:
             return None
         return DispatchNoteReport(candidate.note_id)
 
-    def _reads_new(self, candidate: DiscoveredNote, progress: LiveProgress | None) -> bool:
+    def _reads_new(self, candidate: DiscoveredNote, progress: LiveProgressDto | None) -> bool:
         """이번 tick 에 새 전사를 읽을 까닭이 있나입니다."""
         return not (self._is_complete(progress) or self._nothing_new(candidate, progress))
 
-    def _nothing_new(self, candidate: DiscoveredNote, progress: LiveProgress | None) -> bool:
+    def _nothing_new(self, candidate: DiscoveredNote, progress: LiveProgressDto | None) -> bool:
         discovery = candidate.discovery
         if discovery is None:
             return False
@@ -419,7 +419,7 @@ class LiveDispatchService:
             return _note_report(state.attempt, None, outcome)
         return await self._start_attempt(
             candidate,
-            progress or LiveProgress(candidate.note_id, 0, None),
+            progress or LiveProgressDto(candidate.note_id, 0, None),
             timings,
             waiting_due=state.waiting_due,
         )
@@ -427,7 +427,7 @@ class LiveDispatchService:
     async def _start_attempt(
         self,
         candidate: DiscoveredNote,
-        progress: LiveProgress,
+        progress: LiveProgressDto,
         timings: DispatchTimings,
         *,
         waiting_due: bool,
@@ -472,7 +472,7 @@ class LiveDispatchService:
             round((now - selection.segments[0].finalized_at).total_seconds() * 1000),
         )
         from_sequence = selection.segments[0].sequence
-        attempt = Attempt(
+        attempt = AttemptDto(
             self._new_run_key(),
             note_id,
             from_sequence,
@@ -495,12 +495,12 @@ class LiveDispatchService:
     async def _take(
         self,
         note_id: Tsid,
-        progress: LiveProgress,
+        progress: LiveProgressDto,
         timings: DispatchTimings,
         *,
         read_new: bool,
         waiting_due: bool,
-    ) -> tuple[LiveProgress, Intake | None] | DispatchNoteReport:
+    ) -> tuple[LiveProgressDto, Intake | None] | DispatchNoteReport:
         """이번 tick 에 들 전사를 가져옵니다. 계약 위반이면 lane 을 세웁니다."""
         try:
             with timings.measure("segments_fetch_ms", self._monotonic):
@@ -522,11 +522,11 @@ class LiveDispatchService:
             return await self._block_lane_report(note_id, lane_status_for(error), error)
 
     async def _confirm_ended(
-        self, note_id: Tsid, progress: LiveProgress | None, timings: DispatchTimings
+        self, note_id: Tsid, progress: LiveProgressDto | None, timings: DispatchTimings
     ) -> DispatchNoteReport | None:
         """경계를 저장했는데 목록은 안 끝났다고 합니다. 잠금 밖에서 읽은 낡은 목록인지 서버 회귀인지
         정본 `/transcript` 로 가립니다. 정본도 안 끝났다고 하면 계약 위반이라 lane 을 세웁니다."""
-        progress = progress or LiveProgress(note_id, 0, None)
+        progress = progress or LiveProgressDto(note_id, 0, None)
         try:
             with timings.measure("segments_fetch_ms", self._monotonic):
                 page = await self._deps.source.load_segments(
@@ -539,7 +539,7 @@ class LiveDispatchService:
             return await self._block_lane_report(note_id, lane_status_for(error), error)
         return None
 
-    def _held_elsewhere(self, attempt: Attempt | None) -> bool:
+    def _held_elsewhere(self, attempt: AttemptDto | None) -> bool:
         """다른 태스크가 이 회의의 시도를 열고 처리 중인가입니다. 오래된 열린 시도는 죽은 태스크의 것이고,
         이 인스턴스가 열어 두고 온 시도는 남의 것이 아닙니다."""
         return (
@@ -557,7 +557,7 @@ class LiveDispatchService:
         return DispatchNoteReport(note_id, lock_missed=True)
 
     @staticmethod
-    def _is_complete(progress: LiveProgress | None) -> bool:
+    def _is_complete(progress: LiveProgressDto | None) -> bool:
         return (
             progress is not None
             and progress.boundary_sequence is not None
@@ -581,7 +581,7 @@ def _cancelled_from_outside() -> bool:
 
 
 def _discovery_error(
-    candidate: DiscoveredNote, progress: LiveProgress | None
+    candidate: DiscoveredNote, progress: LiveProgressDto | None
 ) -> LiveContractError | None:
     if candidate.discovery is None:
         return None
@@ -592,7 +592,7 @@ def _discovery_error(
     return None
 
 
-def _ended_but_listed_open(candidate: DiscoveredNote, progress: LiveProgress | None) -> bool:
+def _ended_but_listed_open(candidate: DiscoveredNote, progress: LiveProgressDto | None) -> bool:
     """경계를 저장했는데 목록은 안 끝났다고 합니다. 걸러서 넘기면 계약 위반을 삼킵니다."""
     return (
         progress is not None
@@ -603,7 +603,7 @@ def _ended_but_listed_open(candidate: DiscoveredNote, progress: LiveProgress | N
 
 
 def _note_report(
-    attempt: Attempt, gate: BatchGate | None, outcome: DispatchExecutionReport
+    attempt: AttemptDto, gate: BatchGate | None, outcome: DispatchExecutionReport
 ) -> DispatchNoteReport:
     return DispatchNoteReport(
         attempt.note_id,

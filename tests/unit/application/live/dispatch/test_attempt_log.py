@@ -72,7 +72,7 @@ async def test_서버가_모르는_열린_시도는_INTERRUPTED로_닫고_다음
     )
     assert repository.find(RUN) == _attempt().as_failed("INTERRUPTED")
     assert second.notes[0].attempt_status is AttemptStatus.PROCESSED
-    assert repository.find(RUN_2) == Attempt(RUN_2, NOTE, 1, 1, delivery_count=2).as_processed(
+    assert repository.find(RUN_2) == AttemptDto(RUN_2, NOTE, 1, 1, delivery_count=2).as_processed(
         repository.find(RUN_2).record  # type: ignore[union-attr]
     )
 
@@ -113,7 +113,7 @@ async def test_일시_실패는_FAILED로_남기고_watermark를_두어_다음_t
         AttemptStatus.FAILED,
         "LiveRetryableError",
     )
-    assert repository.find(RUN) == Attempt(RUN, NOTE, 1, 1).as_failed("LiveRetryableError")
+    assert repository.find(RUN) == AttemptDto(RUN, NOTE, 1, 1).as_failed("LiveRetryableError")
     assert second.notes[0].attempt_status is AttemptStatus.PROCESSED
 
 
@@ -292,7 +292,7 @@ async def test_바깥의_취소는_그대로_올라가고_보내기_전이면_�
     [LaneStatus.BLOCKED_AUTH, LaneStatus.BLOCKED_CONTRACT, LaneStatus.STOPPED_NOT_FOUND],
 )
 async def test_선_lane은_note_외부호출을_하지_않습니다(lane_status: LaneStatus) -> None:
-    repository = FakeLiveProgresses({NOTE: LiveProgress(NOTE, 0, None, lane_status, "blocked")})
+    repository = FakeLiveProgresses({NOTE: LiveProgressDto(NOTE, 0, None, lane_status, "blocked")})
     source = FakeLiveSource((_discovery(),), {NOTE: _page()})
     runs = _ScriptedRuns()
 
@@ -310,11 +310,11 @@ async def test_스냅샷이_먼저_종료를_알리면_분류_전에_경계를_�
 
     await _service(runs=runs, repository=repository).tick()
 
-    assert repository.progress[NOTE] == LiveProgress(NOTE, 1, 1)
+    assert repository.progress[NOTE] == LiveProgressDto(NOTE, 1, 1)
 
 
 async def test_끝난_회의는_외부호출_없이_비어_있는_보고를_냅니다() -> None:
-    repository = FakeLiveProgresses({NOTE: LiveProgress(NOTE, 1, 1)})
+    repository = FakeLiveProgresses({NOTE: LiveProgressDto(NOTE, 1, 1)})
     source = FakeLiveSource((MeetingDiscovery(NOTE, True, 1, 1),), {NOTE: _page()})
 
     report = await _service(source=source, repository=repository).tick()
@@ -415,7 +415,7 @@ async def test_물음_바로_뒤의_대답을_옮긴_새_명제는_보내기_전
         (MeetingDiscovery(NOTE, False, 2, None),),
         {NOTE: SegmentPage(NOTE, False, None, (CommittedSegment(SEGMENT, 2, FULL_LINE, NOW),))},
     )
-    repository = FakeLiveProgresses({NOTE: LiveProgress(NOTE, 1, None)})
+    repository = FakeLiveProgresses({NOTE: LiveProgressDto(NOTE, 1, None)})
 
     report = await _service(
         source=source,
@@ -520,7 +520,7 @@ async def test_lane_을_세우다_실패해도_시도는_먼저_닫혀_있습니
     class _BlockFails(FakeLiveProgresses):
         async def block_lane(
             self, note_id: Tsid, *, status: LaneStatus, failure: str
-        ) -> LiveProgress:
+        ) -> LiveProgressDto:
             raise RuntimeError("db")
 
     repository = _BlockFails()

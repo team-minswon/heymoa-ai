@@ -20,7 +20,7 @@ import pytest
 from heymoa.application.dto.project_analysis.job import ProjectAnalysisJob, ProjectFailure
 from heymoa.application.dto.project_analysis.report import ProjectStageReport
 from heymoa.application.dto.project_analysis.run import (
-    ProjectRun,
+    ProjectAnalysisRunDto,
     ProjectRunConflictError,
     ProjectRunStatus,
 )
@@ -66,10 +66,10 @@ class Crashing(Generation):
 
 class Notifier:
     def __init__(self) -> None:
-        self.runs: list[ProjectRun] = []
+        self.runs: list[ProjectAnalysisRunDto] = []
         self.fail = False
 
-    async def notify(self, run: ProjectRun, target: CallbackTarget) -> None:
+    async def notify(self, run: ProjectAnalysisRunDto, target: CallbackTarget) -> None:
         self.runs.append(run)
         if self.fail:
             raise OSError("ACK 유실")
@@ -221,7 +221,7 @@ async def test_임대를_못_놓아도_원래_예외를_올리고_WARNING_을_�
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     class StuckDrop(PgProjectRuns):
-        async def drop_lease(self, run_id: Tsid, owner: Tsid) -> ProjectRun:
+        async def drop_lease(self, run_id: Tsid, owner: Tsid) -> ProjectAnalysisRunDto:
             raise OSError("db down")
 
     service = build(database, Crashing(), Notifier(), runs=StuckDrop(database))
@@ -277,7 +277,7 @@ async def test_종료_정리가_실패하면_WARNING_만_남기고_취소를_올
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     class BrokenRelease(PgProjectRuns):
-        async def release(self, run_id: Tsid, expected_owner: Tsid) -> ProjectRun:
+        async def release(self, run_id: Tsid, expected_owner: Tsid) -> ProjectAnalysisRunDto:
             raise OSError("db down")
 
     runs = BrokenRelease(database)
@@ -299,12 +299,16 @@ async def test_다른_태스크가_먼저_넘겨받았으면_전달_없이_거�
     database: TransactionRunner, factory: Any, job: ProjectAnalysisJob, step: str
 ) -> None:
     class Taken(PgProjectRuns):
-        async def start(self, run_id: Tsid, owner: Tsid, lease_seconds: float) -> ProjectRun:
+        async def start(
+            self, run_id: Tsid, owner: Tsid, lease_seconds: float
+        ) -> ProjectAnalysisRunDto:
             if step == "start":
                 raise ProjectRunConflictError("다른 태스크가 먼저 시작")
             return await super().start(run_id, owner, lease_seconds)
 
-        async def save_result(self, run_id: Tsid, owner: Tsid, result: Any) -> ProjectRun:
+        async def save_result(
+            self, run_id: Tsid, owner: Tsid, result: Any
+        ) -> ProjectAnalysisRunDto:
             if step == "save_result":
                 raise ProjectRunConflictError("다른 태스크가 넘겨받음")
             return await super().save_result(run_id, owner, result)
@@ -349,7 +353,7 @@ async def test_callback_실패와_취소를_성공과_구분합니다(
     database: TransactionRunner, factory: Any, job: ProjectAnalysisJob, error: BaseException
 ) -> None:
     class FailedNotifier(Notifier):
-        async def notify(self, run: ProjectRun, target: CallbackTarget) -> None:
+        async def notify(self, run: ProjectAnalysisRunDto, target: CallbackTarget) -> None:
             raise error
 
     reports: list[ProjectStageReport] = []

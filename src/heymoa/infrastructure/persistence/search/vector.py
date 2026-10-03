@@ -3,7 +3,7 @@ from typing import Annotated
 
 from sqlalchemy import func, select
 
-from heymoa.application.interfaces.transcript_search import RetrievedHit, TranscriptSearch
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptSearch
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
 from heymoa.infrastructure.error_mapping import error_mapped
@@ -36,7 +36,7 @@ class PgVectorSearch(BaseDao, TranscriptSearch):
         self._embeddings = embeddings
 
     @error_mapped(UNAVAILABLE)
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
+    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHitDto]:
         """임베딩과 색인의 일시 실패를 `SearchUnavailableError` 로 좁힙니다. 도구 하나의 실패로 끝납니다."""
         if not scope:
             return []
@@ -52,7 +52,7 @@ class PgVectorSearch(BaseDao, TranscriptSearch):
     @transactional(READ_ONLY)
     def _nearest(
         self, note_ids: Sequence[str], vector: list[float], limit: int
-    ) -> list[RetrievedHit]:
+    ) -> list[RetrievedHitDto]:
         unit = TranscriptUnitRecord
         statement = (
             select(unit.note_id, unit.text, func.coalesce(unit.start_ms, 0))
@@ -62,7 +62,7 @@ class PgVectorSearch(BaseDao, TranscriptSearch):
             .limit(limit)
         )
         return [
-            RetrievedHit(SearchHit(note_id=note_id, text=body, start_ms=start_ms), _CHANNELS)
+            RetrievedHitDto(SearchHit(note_id=note_id, text=body, start_ms=start_ms), _CHANNELS)
             for note_id, body, start_ms in current_session().execute(statement)
         ]
 

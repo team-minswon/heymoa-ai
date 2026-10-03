@@ -8,7 +8,7 @@ from typing import Annotated, Any, cast
 from sqlalchemy import Select, Table, Update, and_, bindparam, exists, func, or_, select, update
 from sqlalchemy.orm import Session, aliased
 
-from heymoa.application.dto.live.dispatch import Attempt, LiveNoteState, LiveProgress
+from heymoa.application.dto.live.dispatch import AttemptDto, LiveNoteStateDto, LiveProgressDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.progress import LiveProgresses
 from heymoa.domain.value_objects.live_dispatch import (
@@ -51,12 +51,12 @@ class PgLiveProgresses(BaseDao, LiveProgresses):
         self._clock = clock
 
     @transactional(READ_ONLY)
-    def load_progress(self, note_id: Tsid) -> LiveProgress | None:
+    def load_progress(self, note_id: Tsid) -> LiveProgressDto | None:
         record = current_session().get(LiveProgressRecord, note_id)
         return None if record is None else record.to_progress()
 
     @transactional(READ_ONLY)
-    def load_state(self, note_id: Tsid) -> LiveNoteState:
+    def load_state(self, note_id: Tsid) -> LiveNoteStateDto:
         statement = (
             _state_query(self._clock())
             .where(LiveProgressRecord.note_id == note_id)
@@ -64,10 +64,10 @@ class PgLiveProgresses(BaseDao, LiveProgresses):
             .limit(1)
         )
         row = current_session().execute(statement).first()
-        return LiveNoteState(None, None) if row is None else _to_state(*row)
+        return LiveNoteStateDto(None, None) if row is None else _to_state(*row)
 
     @transactional(READ_ONLY)
-    def load_states(self, note_ids: Sequence[Tsid]) -> dict[Tsid, LiveNoteState]:
+    def load_states(self, note_ids: Sequence[Tsid]) -> dict[Tsid, LiveNoteStateDto]:
         """열린 시도는 회의마다 하나뿐이라(`ix_live_context_attempts_open`) 한 줄씩 옵니다."""
         if not note_ids:
             return {}
@@ -102,7 +102,7 @@ class PgLiveProgresses(BaseDao, LiveProgresses):
         return tuple(current_session().scalars(statement).all())
 
     @transactional()
-    def save_boundary(self, note_id: Tsid, boundary_sequence: int) -> LiveProgress:
+    def save_boundary(self, note_id: Tsid, boundary_sequence: int) -> LiveProgressDto:
         if boundary_sequence < 0:
             raise ValueError("종료 경계는 음수일 수 없습니다")
         statement = boundary_upsert_statement(note_id, boundary_sequence)
@@ -112,14 +112,14 @@ class PgLiveProgresses(BaseDao, LiveProgresses):
         return record.to_progress()
 
     @transactional()
-    def block_lane(self, note_id: Tsid, *, status: LaneStatus, failure: str) -> LiveProgress:
+    def block_lane(self, note_id: Tsid, *, status: LaneStatus, failure: str) -> LiveProgressDto:
         if status is LaneStatus.ACTIVE or not failure:
             raise ValueError("차단 상태와 실패 원인이 필요합니다")
         statement = lane_upsert_statement(note_id, status, failure)
         return current_session().scalars(statement).one().to_progress()
 
     @transactional()
-    def resume_lane(self, note_id: Tsid) -> LiveProgress:
+    def resume_lane(self, note_id: Tsid) -> LiveProgressDto:
         record = current_session().scalar(
             select(LiveProgressRecord)
             .where(LiveProgressRecord.note_id == note_id)
@@ -166,7 +166,7 @@ class PgLiveProgresses(BaseDao, LiveProgresses):
         return tuple((start, end) for start, end in current_session().execute(statement))
 
     @transactional(READ_ONLY)
-    def find_waiting(self, note_id: Tsid, now: datetime) -> tuple[Attempt, ...]:
+    def find_waiting(self, note_id: Tsid, now: datetime) -> tuple[AttemptDto, ...]:
         statement = (
             select(LiveAttemptRecord)
             .where(
@@ -199,7 +199,7 @@ class PgLiveProgresses(BaseDao, LiveProgresses):
     @transactional()
     def pull_waiting(
         self, note_id: Tsid, at: datetime, span: tuple[int, int] | None = None
-    ) -> tuple[Attempt, ...]:
+    ) -> tuple[AttemptDto, ...]:
         attempt = LiveAttemptRecord
         statement = (
             update(attempt)
@@ -214,7 +214,7 @@ class PgLiveProgresses(BaseDao, LiveProgresses):
         return tuple(sorted(pulled, key=lambda a: a.from_sequence))
 
     @transactional()
-    def save_started(self, attempt: Attempt) -> bool:
+    def save_started(self, attempt: AttemptDto) -> bool:
         if attempt.status is not AttemptStatus.STARTED:
             raise ValueError("STARTED 시도만 세울 수 있습니다")
         session = current_session()
@@ -222,7 +222,7 @@ class PgLiveProgresses(BaseDao, LiveProgresses):
         return session.scalar(open_attempt_statement(attempt, self._clock())) is not None
 
     @transactional()
-    def record_processed(self, attempt: Attempt) -> None:
+    def record_processed(self, attempt: AttemptDto) -> None:
         if attempt.status is not AttemptStatus.PROCESSED:
             raise ValueError("PROCESSED 시도만 기록할 수 있습니다")
         record, progress = _lock_open(current_session(), attempt)
@@ -234,7 +234,7 @@ class PgLiveProgresses(BaseDao, LiveProgresses):
         )
 
     @transactional()
-    def record_failed(self, attempt: Attempt, *, advance_watermark: bool) -> None:
+    def record_failed(self, attempt: AttemptDto, *, advance_watermark: bool) -> None:
         if attempt.status is not AttemptStatus.FAILED:
             raise ValueError("FAILED 시도만 기록할 수 있습니다")
         session = current_session()
@@ -270,13 +270,13 @@ def _state_query(now: datetime) -> Select[tuple[LiveProgressRecord, LiveAttemptR
 
 def _to_state(
     progress: LiveProgressRecord, attempt: LiveAttemptRecord | None, waiting_due: bool
-) -> LiveNoteState:
-    return LiveNoteState(
+) -> LiveNoteStateDto:
+    return LiveNoteStateDto(
         progress.to_progress(), None if attempt is None else attempt.to_attempt(), waiting_due
     )
 
 
-def _supersede_waiting(attempt: Attempt) -> Any:
+def _supersede_waiting(attempt: AttemptDto) -> Any:
     """새 대기 칸이 덮는 옛 대기 칸을 닫습니다. 같은 구간이 두 줄로 relay 되지 않게 합니다."""
     return (
         update(LiveAttemptRecord)
@@ -292,7 +292,9 @@ def _supersede_waiting(attempt: Attempt) -> Any:
     )
 
 
-def _lock_open(session: Session, attempt: Attempt) -> tuple[LiveAttemptRecord, LiveProgressRecord]:
+def _lock_open(
+    session: Session, attempt: AttemptDto
+) -> tuple[LiveAttemptRecord, LiveProgressRecord]:
     """열린 시도 행과 진행 행을 같이 잠급니다. 이미 닫힌 행은 다시 안 닫습니다."""
     record = session.scalar(
         select(LiveAttemptRecord)
@@ -313,7 +315,7 @@ def _lock_open(session: Session, attempt: Attempt) -> tuple[LiveAttemptRecord, L
     return record, progress
 
 
-def _close(record: LiveAttemptRecord, attempt: Attempt, now: datetime) -> None:
+def _close(record: LiveAttemptRecord, attempt: AttemptDto, now: datetime) -> None:
     record.status = attempt.status
     record.failure = attempt.failure
     record.record = attempt.record

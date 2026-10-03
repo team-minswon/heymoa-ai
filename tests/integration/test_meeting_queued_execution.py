@@ -13,7 +13,7 @@ import anyio
 import httpx
 import pytest
 
-from heymoa.application.dto.meeting_analysis.run import MeetingRun, MeetingRunStatus
+from heymoa.application.dto.meeting_analysis.run import MeetingAnalysisRunDto, MeetingRunStatus
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
@@ -210,7 +210,7 @@ async def test_종료_정리가_실패하면_WARN_만_남기고_취소를_올립
     database: TransactionRunner, request_body: Any, caplog: Any
 ) -> None:
     class BrokenRelease(PgMeetingRuns):
-        async def release(self, run_id: Tsid, expected_owner: Tsid) -> MeetingRun:
+        async def release(self, run_id: Tsid, expected_owner: Tsid) -> MeetingAnalysisRunDto:
             raise OSError("db down")
 
     runs = BrokenRelease(database)

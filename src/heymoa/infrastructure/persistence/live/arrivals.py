@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from sqlalchemy import all_, bindparam, func, select, update
 
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.relations import RelationArrivals, UnjudgedNote
+from heymoa.application.interfaces.relations import RelationArrivals, UnjudgedNoteDto
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
 from heymoa.domain.value_objects.proposal import ProposalStatus
 from heymoa.infrastructure.injection import component
@@ -32,7 +32,7 @@ class PgRelationArrivals(BaseDao, RelationArrivals):
         return frozenset(judged or ())
 
     @transactional(READ_ONLY)
-    def find_unjudged_notes(self, limit: int) -> tuple[UnjudgedNote, ...]:
+    def find_unjudged_notes(self, limit: int) -> tuple[UnjudgedNoteDto, ...]:
         progress, index = LiveProgressRecord, ProposalIndexRecord
         statement = (
             select(
@@ -51,7 +51,7 @@ class PgRelationArrivals(BaseDao, RelationArrivals):
             .limit(limit)
         )
         return tuple(
-            UnjudgedNote(note_id, watermark, frozenset(ids))
+            UnjudgedNoteDto(note_id, watermark, frozenset(ids))
             for note_id, watermark, ids in current_session().execute(statement)
         )
 

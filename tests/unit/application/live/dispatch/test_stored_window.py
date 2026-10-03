@@ -7,14 +7,16 @@ cycle 마다 서버에 40 줄을 다시 묻던 것이 실제 회의 12 개에서
 from tests.unit.application.live.dispatch.data import *
 from tests.unit.application.live.dispatch.fakes import *
 
-from heymoa.application.interfaces.transcript_units import BatchUnit
+from heymoa.application.interfaces.transcript_units import BatchUnitDto
 
 LINES = tuple(Utterance(SEGMENT, sequence, f"앞 발화 {sequence}", None) for sequence in (1, 2, 3))
 
 
 def _units(*lines: Utterance) -> _RecordingUnits:
     units = _RecordingUnits()
-    units.recorded.append(BatchUnit(NOTE, "run", lines[0].sequence, lines[-1].sequence, lines, 0))
+    units.recorded.append(
+        BatchUnitDto(NOTE, "run", lines[0].sequence, lines[-1].sequence, lines, 0)
+    )
     return units
 
 
@@ -27,7 +29,7 @@ async def _tick(units: _RecordingUnits) -> tuple[_ScriptedRuns, FakeContextClass
         (MeetingDiscovery(NOTE, False, 4, None),),
         {NOTE: SegmentPage(NOTE, False, None, (CommittedSegment(SEGMENT, 4, FULL_LINE, NOW),))},
     )
-    repository = FakeLiveProgresses({NOTE: LiveProgress(NOTE, 3, None)})
+    repository = FakeLiveProgresses({NOTE: LiveProgressDto(NOTE, 3, None)})
     await _service(
         source=source, runs=runs, repository=repository, units=units, classifier=classifier
     ).tick()

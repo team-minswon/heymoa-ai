@@ -21,7 +21,7 @@ import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from heymoa.application.dto.live.dispatch import Attempt, LiveProgress
+from heymoa.application.dto.live.dispatch import AttemptDto, LiveProgressDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
 from heymoa.infrastructure.config.settings import DatabaseSettings
@@ -65,7 +65,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 async def _pull(
     note_id: Tsid, span: tuple[int, int] | None
-) -> tuple[tuple[Attempt, ...], LiveProgress | None]:
+) -> tuple[tuple[AttemptDto, ...], LiveProgressDto | None]:
     database = TransactionRunner(create_engine(DatabaseSettings().url), OtelTransactionMetrics())
     try:
         repository = PgLiveProgresses(database)

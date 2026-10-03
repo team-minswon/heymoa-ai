@@ -5,7 +5,7 @@
 """
 
 from heymoa.application.dto.notes import WorkspaceNotes
-from heymoa.application.interfaces.transcript_search import RetrievedHit, TranscriptSearch
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptSearch
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.value_objects.search import NoteScope
 
@@ -18,7 +18,7 @@ async def search_scope_first(
     turn: ChatTurn,
     query: str,
     want: int,
-) -> list[RetrievedHit]:
+) -> list[RetrievedHitDto]:
     """붙인 범위를 **먼저** 채우고 모자란 만큼 워크스페이스로 넓힙니다.
 
     한 번에 다 던지면 거리순 상한이 전역이라, 범위 밖 회의록이 더 가깝다는 이유로

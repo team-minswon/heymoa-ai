@@ -4,11 +4,11 @@ from datetime import datetime
 
 from heymoa.application.identifiers.tsid import Tsid
 
-__all__ = ["LiveIndexProgress", "UnindexedNote"]
+__all__ = ["LiveIndexProgress", "UnindexedNoteDto"]
 
 
 @dataclass(frozen=True, slots=True)
-class UnindexedNote:
+class UnindexedNoteDto:
     """처리가 끝난 뒤 색인이 따라잡지 못한 회의입니다."""
 
     note_id: Tsid
@@ -24,7 +24,7 @@ class LiveIndexProgress(ABC):
     """
 
     @abstractmethod
-    async def find_unindexed_notes(self, limit: int) -> tuple[UnindexedNote, ...]:
+    async def find_unindexed_notes(self, limit: int) -> tuple[UnindexedNoteDto, ...]:
         """끝까지 처리했는데 그 뒤 명제가 색인에 안 들어간 회의입니다.
 
         진행 중인 회의는 다음 cycle 머리가 스냅숏 명제를 넣으므로 여기 안 듭니다.

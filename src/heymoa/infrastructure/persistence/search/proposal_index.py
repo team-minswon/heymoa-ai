@@ -29,12 +29,12 @@ from heymoa.application.dto.live.proposal import Proposal
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.live.errors import LiveAuthError
 from heymoa.application.interfaces.proposal_index import (
-    EmbeddingFill,
-    IndexedProposal,
+    EmbeddingFillDto,
     ProposalIndex,
-    RelatedProbe,
+    ProposalScoreDto,
+    RelatedQueryDto,
     ShortlistIndex,
-    ShortlistProbe,
+    ShortlistQueryDto,
 )
 from heymoa.domain.value_objects.proposal import ProposalStatus
 from heymoa.domain.value_objects.unit_kind import UnitKind
@@ -81,7 +81,7 @@ class PgProposalIndex(BaseDao, ProposalIndex, ShortlistIndex):
         self._revival_batches = revival_batches
 
     @transactional(READ_ONLY)
-    def measure_axes(self, probe: ShortlistProbe) -> tuple[IndexedProposal, ...]:
+    def measure_axes(self, probe: ShortlistQueryDto) -> tuple[ProposalScoreDto, ...]:
         """검색 축을 한 질의로 잽니다.
 
         **색인을 타는 자리가 아닙니다.** 회의 하나의 후보는 100 남짓이라 `note_id` 색인으로
@@ -107,7 +107,7 @@ class PgProposalIndex(BaseDao, ProposalIndex, ShortlistIndex):
                 .where(_PROPOSAL.note_id == note_id)
             )
         return tuple(
-            IndexedProposal(
+            ProposalScoreDto(
                 proposal_id=parse_tsid(proposal_id),
                 surface=float(surface_score),
                 semantic=None if semantic is None else float(semantic),
@@ -119,16 +119,16 @@ class PgProposalIndex(BaseDao, ProposalIndex, ShortlistIndex):
         )
 
     async def measure_related(
-        self, note_id: Tsid, probes: Sequence[RelatedProbe]
-    ) -> tuple[tuple[IndexedProposal, ...], ...]:
+        self, note_id: Tsid, probes: Sequence[RelatedQueryDto]
+    ) -> tuple[tuple[ProposalScoreDto, ...], ...]:
         if not probes:
             return ()
         return await self._measure_related(note_id, probes)
 
     @transactional(READ_ONLY)
     def _measure_related(
-        self, note_id: Tsid, probes: Sequence[RelatedProbe]
-    ) -> tuple[tuple[IndexedProposal, ...], ...]:
+        self, note_id: Tsid, probes: Sequence[RelatedQueryDto]
+    ) -> tuple[tuple[ProposalScoreDto, ...], ...]:
         """명제 여럿의 검색 축을 한 질의로 잽니다. 의미 축은 그 명제의 저장된 임베딩으로 잽니다.
 
         `measure_axes` 처럼 회의 하나로 좁힌 전수 계산입니다. 질의 수 × 회의 명제 수 행이 나옵니다.
@@ -158,14 +158,14 @@ class PgProposalIndex(BaseDao, ProposalIndex, ShortlistIndex):
             .join(candidate, candidate.note_id == note)
             .order_by(given.c.ordinal)
         )
-        measured: list[list[IndexedProposal]] = [[] for _ in probes]
+        measured: list[list[ProposalScoreDto]] = [[] for _ in probes]
         # 같은 명제가 질의마다 한 줄씩 옵니다. 명제마다 한 번만 풉니다.
         ids: dict[str, Tsid] = {}
         for ordinal, proposal_id, surface, semantic in current_session().execute(statement):
             if proposal_id not in ids:
                 ids[proposal_id] = parse_tsid(proposal_id)
             measured[int(ordinal) - 1].append(
-                IndexedProposal(
+                ProposalScoreDto(
                     proposal_id=ids[proposal_id],
                     surface=float(surface),
                     semantic=None if semantic is None else float(semantic),
@@ -214,11 +214,11 @@ class PgProposalIndex(BaseDao, ProposalIndex, ShortlistIndex):
         ).limit(limit)
         return tuple(parse_tsid(note_id) for note_id in current_session().scalars(statement))
 
-    async def fill_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFill:
+    async def fill_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFillDto:
         candidates, units = await self._load_pending(note_id, limit)
         texts = [body for _, body in (*candidates, *units)]
         if not texts:
-            return EmbeddingFill(0, pending=False)
+            return EmbeddingFillDto(0, pending=False)
         try:
             vectors = await self._embeddings.aembed_documents(texts)
         except Exception as error:
@@ -244,7 +244,7 @@ class PgProposalIndex(BaseDao, ProposalIndex, ShortlistIndex):
             for (key, _), vector in zip(units, vectors[len(candidates) :], strict=False)
         ]
         pending = await self._save_embeddings(note_id, candidate_rows, unit_rows)
-        return EmbeddingFill(len(candidate_rows) + len(unit_rows), pending=pending)
+        return EmbeddingFillDto(len(candidate_rows) + len(unit_rows), pending=pending)
 
     @transactional()
     def _save_embeddings(
@@ -264,7 +264,7 @@ class PgProposalIndex(BaseDao, ProposalIndex, ShortlistIndex):
         note_id: Tsid,
         candidates: list[tuple[str, str]],
         units: list[tuple[int, str]],
-    ) -> EmbeddingFill:
+    ) -> EmbeddingFillDto:
         """한 줄씩 다시 물어 결정적으로 거절당한 행만 포기로 남깁니다.
 
         묶음 하나가 거절당했다고 그 안의 멀쩡한 행까지 포기하면 그 회의의 의미 축이
@@ -298,7 +298,7 @@ class PgProposalIndex(BaseDao, ProposalIndex, ShortlistIndex):
         await self._persist(embedded, rejected)
         filled = len(embedded[True]) + len(embedded[False])
         abandoned = len(rejected[True]) + len(rejected[False])
-        return EmbeddingFill(filled, pending=await self._pending(note_id), abandoned=abandoned)
+        return EmbeddingFillDto(filled, pending=await self._pending(note_id), abandoned=abandoned)
 
     @transactional()
     def _persist(

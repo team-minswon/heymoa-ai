@@ -12,7 +12,7 @@ from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob, MeetingAnalysisRequest
 from heymoa.application.dto.meeting_analysis.result import RegionFailure
 from heymoa.application.dto.meeting_analysis.run import (
-    MeetingRun,
+    MeetingAnalysisRunDto,
     MeetingRunConflictError,
     MeetingRunStatus,
 )
@@ -47,7 +47,7 @@ class MeetingExecution:
         indexing: TranscriptIndexer,
         indexing_timeout_seconds: float,
         lease_seconds: float,
-        report_regions: Callable[[MeetingRun], None] | None = None,
+        report_regions: Callable[[MeetingAnalysisRunDto], None] | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._runs = runs
@@ -61,13 +61,13 @@ class MeetingExecution:
         self._report_regions = report_regions
         self._clock = clock
 
-    async def accept(self, request: MeetingAnalysisRequest) -> MeetingRun:
+    async def accept(self, request: MeetingAnalysisRequest) -> MeetingAnalysisRunDto:
         """생성 없이 접수 상태를 반환하며 임대가 지난 미완료 실행만 종결합니다."""
         run = await self._runs.accept(self._job(request))
         taken = await self._take_over(run, self._runs.interrupt_stale)
         return taken if taken is not None else run
 
-    async def execute(self, request: MeetingAnalysisRequest) -> MeetingRun:
+    async def execute(self, request: MeetingAnalysisRequest) -> MeetingAnalysisRunDto:
         """동일 요청의 생성은 한 번만 시작하며 재전달은 보관 결과를 사용합니다."""
         job = self._job(request)
         run = await self._runs.accept(job)
@@ -91,12 +91,12 @@ class MeetingExecution:
     async def _execute(
         self,
         job: MeetingAnalysisJob,
-        run: MeetingRun,
+        run: MeetingAnalysisRunDto,
         request: MeetingAnalysisRequest,
         *,
         queued: bool,
         requested_at: datetime | None,
-    ) -> tuple[MeetingRun, bool]:
+    ) -> tuple[MeetingAnalysisRunDto, bool]:
         take = self._runs.restart_stale if queued else self._runs.interrupt_stale
         taken = await self._take_over(run, take)
         if taken is None:
@@ -115,7 +115,7 @@ class MeetingExecution:
         *,
         queued: bool,
         requested_at: datetime | None,
-    ) -> tuple[MeetingRun, bool]:
+    ) -> tuple[MeetingAnalysisRunDto, bool]:
         """준비를 기다린 뒤에 실행 소유자를 세웁니다. 기다리는 동안은 누구의 실행도 아닙니다.
 
         큐 경로의 취소는 우리 종료라 끊긴 실행을 새 접수로 되돌립니다. 그 밖의 예외·취소는 임대를 그
@@ -160,8 +160,10 @@ class MeetingExecution:
         return run, True
 
     async def _take_over(
-        self, run: MeetingRun, take: Callable[[Tsid], Awaitable[MeetingRun | None]]
-    ) -> MeetingRun | None:
+        self,
+        run: MeetingAnalysisRunDto,
+        take: Callable[[Tsid], Awaitable[MeetingAnalysisRunDto | None]],
+    ) -> MeetingAnalysisRunDto | None:
         """임대가 지난 실행을 넘겨받습니다. 임대가 남았으면 None 입니다(못 잡음).
 
         만료 판정과 넘겨받기는 보관소가 행을 잠근 한 트랜잭션에서 DB 시계로 합니다. 먼저 읽고 따로
@@ -187,11 +189,11 @@ class MeetingExecution:
 
     async def _generate(
         self,
-        run: MeetingRun,
+        run: MeetingAnalysisRunDto,
         owner: Tsid,
         job: MeetingAnalysisJob,
         failure: RegionFailure | None,
-    ) -> MeetingRun:
+    ) -> MeetingAnalysisRunDto:
         async with aclosing(self._generation.generate_regions(job, failure)) as outcomes:
             async for region, outcome in outcomes:
                 run = await self._runs.save_region(run.run_id, owner, region, outcome)
@@ -201,7 +203,9 @@ class MeetingExecution:
         self._report(run)
         return run
 
-    async def _notify_result(self, run: MeetingRun, request: MeetingAnalysisRequest) -> None:
+    async def _notify_result(
+        self, run: MeetingAnalysisRunDto, request: MeetingAnalysisRequest
+    ) -> None:
         await self._notifier.notify(run, request.callback)
         logger.info("회의 분석 결과 전달 완료: run_id=%s", run.run_id)
 
@@ -251,7 +255,7 @@ class MeetingExecution:
                 return
         logger.warning("종료로 끊긴 회의 분석을 되돌리다 시간을 넘겼습니다: run_id=%s", run_id)
 
-    async def _interrupt(self, run: MeetingRun) -> MeetingRun:
+    async def _interrupt(self, run: MeetingAnalysisRunDto) -> MeetingAnalysisRunDto:
         if run.status is MeetingRunStatus.RUNNING:
             if run.owner is None:
                 raise ValueError("실행 중 기록에 소유자가 없습니다")
@@ -260,7 +264,7 @@ class MeetingExecution:
             logger.warning("회의 분석 중단 종결: run_id=%s", run.run_id)
         return run
 
-    def _report(self, run: MeetingRun) -> None:
+    def _report(self, run: MeetingAnalysisRunDto) -> None:
         if self._report_regions is None:
             return
         try:
@@ -272,7 +276,7 @@ class MeetingExecution:
                 failure_where(error),
             )
 
-    async def _load(self, run_id: Tsid) -> MeetingRun:
+    async def _load(self, run_id: Tsid) -> MeetingAnalysisRunDto:
         run = await self._runs.load(run_id)
         if run is None:
             raise MeetingRunConflictError("보관된 실행이 없습니다")
@@ -294,7 +298,7 @@ def _elapsed_ms(since: datetime, now: datetime) -> int:
     return int((now - since).total_seconds() * 1000)
 
 
-def _log_regions(run: MeetingRun) -> None:
+def _log_regions(run: MeetingAnalysisRunDto) -> None:
     """영역별 성패를 한 줄로 남깁니다.
 
     **지금까지는 콜백을 받은 쪽만 결과를 알았습니다.** ai 로그에는 어느 영역이 왜 죽었는지가

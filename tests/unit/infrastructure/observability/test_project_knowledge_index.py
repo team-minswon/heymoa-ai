@@ -11,9 +11,9 @@ from heymoa.application.dto.meeting_analysis.input import MeetingProposal
 from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.project_knowledge_index import (
-    AxisFloor,
-    EligibleAxes,
-    KnowledgeAxes,
+    EligibleScoresDto,
+    KnowledgeScoreDto,
+    ScoreFloorDto,
 )
 from heymoa.infrastructure.observability.project_knowledge_index import (
     KnowledgeIndexObserver,
@@ -47,13 +47,13 @@ class _Index:
 
     async def measure_axes(
         self, project_id: Tsid, queries: tuple[str, ...]
-    ) -> tuple[tuple[KnowledgeAxes, ...], ...]:
+    ) -> tuple[tuple[KnowledgeScoreDto, ...], ...]:
         return await self._answer(((),))
 
     async def measure_eligible(
-        self, project_id: Tsid, proposals: tuple[MeetingProposal, ...], floor: AxisFloor
-    ) -> EligibleAxes:
-        return await self._answer(EligibleAxes(((),), 0))
+        self, project_id: Tsid, proposals: tuple[MeetingProposal, ...], floor: ScoreFloorDto
+    ) -> EligibleScoresDto:
+        return await self._answer(EligibleScoresDto(((),), 0))
 
 
 class Recorder:
@@ -84,11 +84,11 @@ async def test_다섯_메서드의_반환과_시간은_관측_장애에도_보�
         version,
         await measured.load_items(PROJECT, ()),
         await measured.measure_axes(PROJECT, ("질의",)),
-        await measured.measure_eligible(PROJECT, (), AxisFloor(0.1, 0.5)),
+        await measured.measure_eligible(PROJECT, (), ScoreFloorDto(0.1, 0.5)),
     )
 
     assert (returned, recorder.calls) == (
-        (3, (), ((),), EligibleAxes(((),), 0)),
+        (3, (), ((),), EligibleScoresDto(((),), 0)),
         [
             ("load_version", "success", None, 125.0),
             ("replace_items", "success", None, 125.0),

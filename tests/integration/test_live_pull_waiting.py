@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import text
 
-from heymoa.application.dto.live.dispatch import Attempt
+from heymoa.application.dto.live.dispatch import AttemptDto
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.infrastructure.persistence.live.progress import PgLiveProgresses
 from tests.doubles.database import database_for
@@ -29,7 +29,7 @@ async def store(migrated: str) -> AsyncIterator[PgLiveProgresses]:
         connection.execute(text("TRUNCATE live_context_attempts, live_context_progress"))
     repository = PgLiveProgresses(database, clock=lambda: NOW)
     for run_key, start in ((RUN_1, 1), (RUN_2, 4)):
-        attempt = Attempt(run_key, NOTE, start, start + 2, delivery_count=3)
+        attempt = AttemptDto(run_key, NOTE, start, start + 2, delivery_count=3)
         await repository.save_started(attempt)
         await repository.record_failed(
             attempt.as_failed("TimeoutError", next_attempt_at=LATER), advance_watermark=True

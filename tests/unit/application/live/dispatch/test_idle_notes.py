@@ -13,7 +13,7 @@ from tests.factories.policies import LANE
 from tests.unit.application.live.dispatch.data import NOTE, NOW, SEGMENT, _Clock, _Monotonic
 from tests.unit.application.live.dispatch.fakes import _service
 
-from heymoa.application.dto.live.dispatch import LiveProgress, MeetingDiscovery
+from heymoa.application.dto.live.dispatch import LiveProgressDto, MeetingDiscovery
 from heymoa.application.dto.live.segments import CommittedSegment, SegmentPage
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.live.errors import LiveRetryableError
@@ -26,7 +26,7 @@ ENDED = MeetingDiscovery(NOTE, meeting_ended=True, max_sequence=1, boundary_sequ
 
 
 def _stopped(watermark: int = 1) -> FakeLiveProgresses:
-    return FakeLiveProgresses({NOTE: LiveProgress(NOTE, watermark, None)})
+    return FakeLiveProgresses({NOTE: LiveProgressDto(NOTE, watermark, None)})
 
 
 def _dispatch(source: FakeLiveSource, repository: FakeLiveProgresses) -> LiveDispatchService:
@@ -106,13 +106,13 @@ async def test_경계_저장이_실패하면_다음_tick_에_다시_저장합니
     class _FailsOnce(FakeLiveProgresses):
         failed = False
 
-        async def save_boundary(self, note_id: Tsid, boundary_sequence: int) -> LiveProgress:
+        async def save_boundary(self, note_id: Tsid, boundary_sequence: int) -> LiveProgressDto:
             if not self.failed:
                 self.failed = True
                 raise RuntimeError("db down")
             return await super().save_boundary(note_id, boundary_sequence)
 
-    repository = _FailsOnce({NOTE: LiveProgress(NOTE, 1, None)})
+    repository = _FailsOnce({NOTE: LiveProgressDto(NOTE, 1, None)})
     source = FakeLiveSource((), {NOTE: SegmentPage(NOTE, True, 1, ())}, followed={NOTE: ENDED})
     service = _dispatch(source, repository)
 
@@ -133,7 +133,7 @@ async def test_옛_server_가_답하지_않은_회의를_끝났다고도_막혔�
 
     await _ticks(service, 3)
 
-    assert repository.progress[NOTE] == LiveProgress(NOTE, 1, None)
+    assert repository.progress[NOTE] == LiveProgressDto(NOTE, 1, None)
     assert source.discover_calls == [(NOTE,)] * 3
 
 
@@ -172,7 +172,7 @@ async def test_목록을_못_읽은_tick_은_회의별로_묻습니다() -> None
 async def test_따라가는_회의가_server_상한을_넘으면_나눠_묻고_회의별로는_묻지_않습니다() -> None:
     """**상한에서 자르면 잘린 회의가 매 tick 회의별 조회로 남습니다.** 최근 것부터 나눕니다."""
     notes = sorted((new_tsid() for _ in range(201)), key=str)
-    repository = FakeLiveProgresses({note: LiveProgress(note, 0, None) for note in notes})
+    repository = FakeLiveProgresses({note: LiveProgressDto(note, 0, None) for note in notes})
     source = FakeLiveSource(
         (),
         {note: SegmentPage(note, False, None, ()) for note in notes},
@@ -189,7 +189,7 @@ async def test_따라가는_회의가_server_상한을_넘으면_나눠_묻고_�
 async def test_경계를_저장한_뒤에_온_낡은_목록은_막지_않고_전사로_확인합니다() -> None:
     """**목록은 잠금 밖에서 읽은 힌트입니다.** 그 사이 다른 인스턴스가 종료 경계를 저장했으면
     목록이 「안 끝남」이라 해도 계약 위반이 아닙니다. 정본인 `/transcript` 로 확인합니다."""
-    repository = FakeLiveProgresses({NOTE: LiveProgress(NOTE, 2, 2)})
+    repository = FakeLiveProgresses({NOTE: LiveProgressDto(NOTE, 2, 2)})
     source = FakeLiveSource((STOPPED,), {NOTE: SegmentPage(NOTE, True, 2, ())})
     service = _dispatch(source, repository)
 
@@ -200,7 +200,7 @@ async def test_경계를_저장한_뒤에_온_낡은_목록은_막지_않고_전
 
 
 async def test_경계를_저장한_뒤_전사도_안_끝났다고_하면_막습니다() -> None:
-    repository = FakeLiveProgresses({NOTE: LiveProgress(NOTE, 1, 1)})
+    repository = FakeLiveProgresses({NOTE: LiveProgressDto(NOTE, 1, 1)})
     regressed = SegmentPage(NOTE, False, None, (CommittedSegment(SEGMENT, 2, "가", NOW),))
     source = FakeLiveSource((MeetingDiscovery(NOTE, False, 2, None),), {NOTE: regressed})
     service = _dispatch(source, repository)
@@ -212,7 +212,7 @@ async def test_경계를_저장한_뒤_전사도_안_끝났다고_하면_막습�
 
 async def test_나눠_묻다_실패해도_먼저_받은_목록은_씁니다() -> None:
     notes = sorted((new_tsid() for _ in range(201)), key=str)
-    repository = FakeLiveProgresses({note: LiveProgress(note, 0, None) for note in notes})
+    repository = FakeLiveProgresses({note: LiveProgressDto(note, 0, None) for note in notes})
 
     class _FailsSecond(FakeLiveSource):
         async def discover_meetings(
@@ -237,7 +237,7 @@ async def test_나눠_묻다_실패해도_먼저_받은_목록은_씁니다() ->
 
 async def test_첫_목록이_답한_회의는_다시_묻지_않습니다() -> None:
     notes = sorted((new_tsid() for _ in range(201)), key=str)
-    repository = FakeLiveProgresses({note: LiveProgress(note, 0, None) for note in notes})
+    repository = FakeLiveProgresses({note: LiveProgressDto(note, 0, None) for note in notes})
     source = FakeLiveSource(
         (MeetingDiscovery(notes[0], False, 0, None),),
         {note: SegmentPage(note, False, None, ()) for note in notes},

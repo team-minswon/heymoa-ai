@@ -4,11 +4,15 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 
-from heymoa.application.dto.live.dispatch import Attempt, LiveNoteState, LiveProgress
+from heymoa.application.dto.live.dispatch import AttemptDto, LiveNoteStateDto, LiveProgressDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.live.indexing import LiveIndexProgress, UnindexedNote
+from heymoa.application.interfaces.live.indexing import LiveIndexProgress, UnindexedNoteDto
 from heymoa.application.interfaces.live.progress import LiveProgresses
-from heymoa.application.interfaces.relations import RelationArrivals, RelationLeases, UnjudgedNote
+from heymoa.application.interfaces.relations import (
+    RelationArrivals,
+    RelationLeases,
+    UnjudgedNoteDto,
+)
 from heymoa.domain.value_objects.live_dispatch import (
     AttemptStatus,
     LaneStatus,
@@ -23,15 +27,15 @@ _LONG_AGO = datetime(2000, 1, 1, tzinfo=UTC)
 class FakeLiveProgresses(LiveProgresses, LiveIndexProgress, RelationArrivals, RelationLeases):
     def __init__(
         self,
-        progress: dict[Tsid, LiveProgress] | None = None,
-        attempts: dict[Tsid, Attempt] | None = None,
+        progress: dict[Tsid, LiveProgressDto] | None = None,
+        attempts: dict[Tsid, AttemptDto] | None = None,
         *,
         now: datetime | None = None,
     ) -> None:
         self.now = now or datetime.now(UTC)
         """pending 이 '다시 들 때가 된 대기 칸'을 가를 시각입니다."""
         self.progress = dict(progress or {})
-        self.log: list[Attempt] = []
+        self.log: list[AttemptDto] = []
         self.relayed: dict[Tsid, datetime] = {}
         self.relays = 0
         self.processed_at: dict[Tsid, datetime] = {}
@@ -48,21 +52,21 @@ class FakeLiveProgresses(LiveProgresses, LiveIndexProgress, RelationArrivals, Re
             self.log.append(
                 attempt if attempt.started_at else replace(attempt, started_at=_LONG_AGO)
             )
-            self.progress.setdefault(note_id, LiveProgress(note_id, 0, None))
+            self.progress.setdefault(note_id, LiveProgressDto(note_id, 0, None))
 
-    async def load_progress(self, note_id: Tsid) -> LiveProgress | None:
+    async def load_progress(self, note_id: Tsid) -> LiveProgressDto | None:
         return self.progress.get(note_id)
 
-    async def load_state(self, note_id: Tsid) -> LiveNoteState:
-        return LiveNoteState(
+    async def load_state(self, note_id: Tsid) -> LiveNoteStateDto:
+        return LiveNoteStateDto(
             self.progress.get(note_id),
             self.open_attempt(note_id),
             self._has_waiting(note_id),
         )
 
-    async def load_states(self, note_ids: Sequence[Tsid]) -> dict[Tsid, LiveNoteState]:
+    async def load_states(self, note_ids: Sequence[Tsid]) -> dict[Tsid, LiveNoteStateDto]:
         return {
-            note_id: LiveNoteState(
+            note_id: LiveNoteStateDto(
                 self.progress[note_id], self.open_attempt(note_id), self._has_waiting(note_id)
             )
             for note_id in note_ids
@@ -83,7 +87,7 @@ class FakeLiveProgresses(LiveProgresses, LiveIndexProgress, RelationArrivals, Re
         )
         return tuple(sorted(pending, key=str))
 
-    async def save_boundary(self, note_id: Tsid, boundary_sequence: int) -> LiveProgress:
+    async def save_boundary(self, note_id: Tsid, boundary_sequence: int) -> LiveProgressDto:
         if boundary_sequence < 0:
             raise ValueError("종료 경계는 음수일 수 없습니다")
         current = self.progress.get(note_id)
@@ -93,20 +97,22 @@ class FakeLiveProgresses(LiveProgresses, LiveIndexProgress, RelationArrivals, Re
         ):
             raise ValueError("종료 경계를 저장할 수 없습니다")
         saved = replace(
-            current or LiveProgress(note_id, 0, None), boundary_sequence=boundary_sequence
+            current or LiveProgressDto(note_id, 0, None), boundary_sequence=boundary_sequence
         )
         self.progress[note_id] = saved
         return saved
 
-    async def block_lane(self, note_id: Tsid, *, status: LaneStatus, failure: str) -> LiveProgress:
+    async def block_lane(
+        self, note_id: Tsid, *, status: LaneStatus, failure: str
+    ) -> LiveProgressDto:
         if status is LaneStatus.ACTIVE or not failure:
             raise ValueError("차단 상태와 실패 원인이 필요합니다")
-        current = self.progress.get(note_id, LiveProgress(note_id, 0, None))
+        current = self.progress.get(note_id, LiveProgressDto(note_id, 0, None))
         blocked = replace(current, lane_status=status, lane_failure=failure)
         self.progress[note_id] = blocked
         return blocked
 
-    async def resume_lane(self, note_id: Tsid) -> LiveProgress:
+    async def resume_lane(self, note_id: Tsid) -> LiveProgressDto:
         current = self.progress.get(note_id)
         if current is None:
             raise ValueError("저장된 lane을 찾을 수 없습니다")
@@ -142,7 +148,7 @@ class FakeLiveProgresses(LiveProgresses, LiveIndexProgress, RelationArrivals, Re
             )
         )
 
-    async def find_waiting(self, note_id: Tsid, now: datetime) -> tuple[Attempt, ...]:
+    async def find_waiting(self, note_id: Tsid, now: datetime) -> tuple[AttemptDto, ...]:
         return tuple(
             item for item in self.log if item.note_id == note_id and self._is_due(item, now)
         )
@@ -159,7 +165,7 @@ class FakeLiveProgresses(LiveProgresses, LiveIndexProgress, RelationArrivals, Re
 
     async def pull_waiting(
         self, note_id: Tsid, at: datetime, span: tuple[int, int] | None = None
-    ) -> tuple[Attempt, ...]:
+    ) -> tuple[AttemptDto, ...]:
         pulled = [
             item
             for item in self.log
@@ -180,34 +186,34 @@ class FakeLiveProgresses(LiveProgresses, LiveIndexProgress, RelationArrivals, Re
                 self.log[index] = replace(item, next_attempt_at=next_attempt_at)
 
     @staticmethod
-    def _is_due(item: Attempt, now: datetime) -> bool:
+    def _is_due(item: AttemptDto, now: datetime) -> bool:
         return (
             is_waiting(item.status, item.next_attempt_at)
             and item.next_attempt_at is not None
             and item.next_attempt_at <= now
         )
 
-    async def save_started(self, attempt: Attempt) -> bool:
+    async def save_started(self, attempt: AttemptDto) -> bool:
         if attempt.status is not AttemptStatus.STARTED:
             raise ValueError("STARTED 시도만 세울 수 있습니다")
         if self.find(attempt.run_key) is not None:
             raise ValueError("run key 는 중복될 수 없습니다")
-        self.progress.setdefault(attempt.note_id, LiveProgress(attempt.note_id, 0, None))
+        self.progress.setdefault(attempt.note_id, LiveProgressDto(attempt.note_id, 0, None))
         if self.open_attempt(attempt.note_id) is not None:
             return False
         self.log.append(replace(attempt, started_at=self.now))
         return True
 
-    async def record_processed(self, attempt: Attempt) -> None:
+    async def record_processed(self, attempt: AttemptDto) -> None:
         if attempt.status is not AttemptStatus.PROCESSED:
             raise ValueError("PROCESSED 시도만 기록할 수 있습니다")
         self._close(attempt)
         self._advance(attempt)
         self.processed_at[attempt.note_id] = self.now
 
-    async def find_unindexed_notes(self, limit: int) -> tuple[UnindexedNote, ...]:
+    async def find_unindexed_notes(self, limit: int) -> tuple[UnindexedNoteDto, ...]:
         due = [
-            UnindexedNote(note_id, progress.boundary_sequence, self.processed_at[note_id])
+            UnindexedNoteDto(note_id, progress.boundary_sequence, self.processed_at[note_id])
             for note_id, progress in self.progress.items()
             if progress.lane_status is LaneStatus.ACTIVE
             and note_id in self.processed_at
@@ -224,7 +230,7 @@ class FakeLiveProgresses(LiveProgresses, LiveIndexProgress, RelationArrivals, Re
         if note_id not in self.indexed_at or self.indexed_at[note_id] < processed_at:
             self.indexed_at[note_id] = processed_at
 
-    async def record_failed(self, attempt: Attempt, *, advance_watermark: bool) -> None:
+    async def record_failed(self, attempt: AttemptDto, *, advance_watermark: bool) -> None:
         if attempt.status is not AttemptStatus.FAILED:
             raise ValueError("FAILED 시도만 기록할 수 있습니다")
         self._close(attempt)
@@ -245,7 +251,7 @@ class FakeLiveProgresses(LiveProgresses, LiveIndexProgress, RelationArrivals, Re
     async def load_judged_propositions(self, note_id: Tsid) -> frozenset[str]:
         return frozenset(self.relation_judged.get(note_id, ()))
 
-    async def find_unjudged_notes(self, limit: int) -> tuple[UnjudgedNote, ...]:
+    async def find_unjudged_notes(self, limit: int) -> tuple[UnjudgedNoteDto, ...]:
         found = []
         for note_id, progress in self.progress.items():
             waiting = self.indexed_open.get(note_id, set()) - self.relation_judged.get(
@@ -257,7 +263,9 @@ class FakeLiveProgresses(LiveProgresses, LiveIndexProgress, RelationArrivals, Re
                 and progress.boundary_sequence is None
                 and waiting
             ):
-                found.append(UnjudgedNote(note_id, progress.watermark_sequence, frozenset(waiting)))
+                found.append(
+                    UnjudgedNoteDto(note_id, progress.watermark_sequence, frozenset(waiting))
+                )
         return tuple(found[:limit])
 
     async def record_judged_propositions(self, note_id: Tsid, propositions: Sequence[str]) -> None:
@@ -273,15 +281,15 @@ class FakeLiveProgresses(LiveProgresses, LiveIndexProgress, RelationArrivals, Re
     def _has_waiting(self, note_id: Tsid) -> bool:
         return any(item.note_id == note_id and self._is_due(item, self.now) for item in self.log)
 
-    def find(self, run_key: Tsid) -> Attempt | None:
+    def find(self, run_key: Tsid) -> AttemptDto | None:
         return next((item for item in self.log if item.run_key == run_key), None)
 
-    def open_attempt(self, note_id: Tsid) -> Attempt | None:
+    def open_attempt(self, note_id: Tsid) -> AttemptDto | None:
         return next(
             (item for item in self.log if item.note_id == note_id and item.status.is_open), None
         )
 
-    def _close(self, attempt: Attempt) -> None:
+    def _close(self, attempt: AttemptDto) -> None:
         index = next(
             (i for i, item in enumerate(self.log) if item.run_key == attempt.run_key), None
         )
@@ -291,7 +299,7 @@ class FakeLiveProgresses(LiveProgresses, LiveIndexProgress, RelationArrivals, Re
             raise ValueError("닫힌 attempt의 결과는 바꿀 수 없습니다")
         self.log[index] = attempt
 
-    def _advance(self, attempt: Attempt) -> None:
+    def _advance(self, attempt: AttemptDto) -> None:
         current = self.progress[attempt.note_id]
         self.progress[attempt.note_id] = replace(
             current,

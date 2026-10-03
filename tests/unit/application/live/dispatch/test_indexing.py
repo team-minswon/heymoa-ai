@@ -8,7 +8,7 @@ import anyio
 from tests.unit.application.live.dispatch.data import *
 from tests.unit.application.live.dispatch.fakes import *
 
-from heymoa.application.interfaces.proposal_index import EmbeddingFill
+from heymoa.application.interfaces.proposal_index import EmbeddingFillDto
 from heymoa.application.services.live_dispatch.indexing import LiveIndexService
 from tests.doubles.ports import Deleted
 from heymoa.application.interfaces.deleted_notes import DeletedNotes
@@ -24,7 +24,7 @@ class _Index(_RecordingIndex):
 
 
 def _ended_repository() -> FakeLiveProgresses:
-    repository = FakeLiveProgresses({NOTE: LiveProgress(NOTE, 1, 1)})
+    repository = FakeLiveProgresses({NOTE: LiveProgressDto(NOTE, 1, 1)})
     repository.processed_at[NOTE] = repository.now
     return repository
 
@@ -74,7 +74,7 @@ async def test_표시_뒤에_새로_처리되면_다시_듭니다() -> None:
 
 
 async def test_진행_중인_회의는_다음_cycle_머리가_넣으므로_안_봅니다() -> None:
-    repository = FakeLiveProgresses({NOTE: LiveProgress(NOTE, 1, None)})
+    repository = FakeLiveProgresses({NOTE: LiveProgressDto(NOTE, 1, None)})
     repository.processed_at[NOTE] = repository.now
 
     assert await repository.find_unindexed_notes(8) == ()
@@ -89,7 +89,7 @@ async def test_임베딩이_빈_회의를_채웁니다() -> None:
 
 
 class _SlowIndex(_Index):
-    async def fill_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFill:
+    async def fill_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFillDto:
         raise TimeoutError
 
 
@@ -151,7 +151,7 @@ async def test_표식을_못_읽어도_뒤의_회의를_봅니다() -> None:
 
     other = parse_tsid("0K9GVJT2C4Q2F")
     repository = _ended_repository()
-    repository.progress[other] = LiveProgress(other, 1, 1)
+    repository.progress[other] = LiveProgressDto(other, 1, 1)
     repository.processed_at[other] = repository.now + timedelta(seconds=1)
     runs = _ScriptedRuns(
         snapshots=[LiveSnapshotStoppedError("404"), _snapshot(ended=True, note_id=other)]
@@ -167,7 +167,7 @@ class _DeniedIndex(_Index):
         super().__init__(unembedded)
         self.calls = 0
 
-    async def fill_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFill:
+    async def fill_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFillDto:
         self.calls += 1
         raise LiveAuthError("401")
 

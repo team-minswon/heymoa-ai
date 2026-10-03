@@ -14,7 +14,7 @@ from benchmarks.chat.runtime.indexed_search import (
     search_label,
     stored_note_ids,
 )
-from heymoa.application.interfaces.transcript_search import RetrievedHit, TranscriptSearch
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptSearch
 from heymoa.application.policies.retrieval import RetrievalChannel, TranscriptSearchPolicy
 from heymoa.domain.entities.transcript import Transcript
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
@@ -46,10 +46,10 @@ class _Echo(TranscriptSearch):
     def __init__(self) -> None:
         self.scopes: list[NoteScope] = []
 
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
+    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHitDto]:
         self.scopes.append(scope)
         channels = frozenset({RetrievalChannel.VECTOR})
-        return [RetrievedHit(SearchHit(note, query, 0), channels) for note in scope.note_ids]
+        return [RetrievedHitDto(SearchHit(note, query, 0), channels) for note in scope.note_ids]
 
     async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:
         return frozenset(note_ids)

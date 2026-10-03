@@ -1,7 +1,7 @@
 """관련 명제 인출 — 색인이 잰 축을 어떻게 합치고 무엇을 빼는가.
 
 **명제는 snapshot 이 주고 순위는 색인이 냅니다.** 그래서 재료가 명제 전문이 아니라
-`IndexedProposal` 이고, 색인이 snapshot 보다 낡으면 그 명제는 이번 cycle 에서 빠집니다 —
+`ProposalScoreDto` 이고, 색인이 snapshot 보다 낡으면 그 명제는 이번 cycle 에서 빠집니다 —
 낡은 content 로 고른 CORRECT 대상은 apply 에서 죽습니다.
 """
 
@@ -11,7 +11,7 @@ from dataclasses import dataclass, replace
 from heymoa.application.dto.live import ModelInput, Proposal, Utterance
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
-from heymoa.application.interfaces.proposal_index import IndexedProposal
+from heymoa.application.interfaces.proposal_index import ProposalScoreDto
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.services.live.retrieval import retrieve_proposals
 from heymoa.domain.value_objects.proposal import ProposalKind, SelectionChannel
@@ -70,8 +70,8 @@ def _measured(
     surface: float = 0.0,
     semantic: float | None = None,
     revival_place: int | None = None,
-) -> IndexedProposal:
-    return IndexedProposal(
+) -> ProposalScoreDto:
+    return ProposalScoreDto(
         proposal_id=head.id,
         surface=surface,
         semantic=semantic,
@@ -94,7 +94,7 @@ class _Result:
 
 def _retrieve(
     proposals: tuple[Proposal, ...],
-    measured: Sequence[IndexedProposal],
+    measured: Sequence[ProposalScoreDto],
     codec: _WordCodec,
     policy: ClassificationPolicy,
 ) -> _Result:
@@ -112,7 +112,7 @@ def _nine() -> tuple[Proposal, ...]:
     return tuple(_candidate(index, f"후보 {index}") for index in range(1, 10))
 
 
-def _surface_only(candidates: tuple[Proposal, ...]) -> list[IndexedProposal]:
+def _surface_only(candidates: tuple[Proposal, ...]) -> list[ProposalScoreDto]:
     return [
         _measured(head, surface=0.9 if position == 2 else 0.0)
         for position, head in enumerate(candidates, start=1)

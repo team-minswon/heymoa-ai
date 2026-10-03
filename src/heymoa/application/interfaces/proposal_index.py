@@ -7,16 +7,16 @@ from heymoa.application.identifiers.tsid import Tsid
 
 __all__ = [
     "ProposalIndex",
-    "EmbeddingFill",
-    "IndexedProposal",
-    "RelatedProbe",
+    "EmbeddingFillDto",
+    "ProposalScoreDto",
+    "RelatedQueryDto",
     "ShortlistIndex",
-    "ShortlistProbe",
+    "ShortlistQueryDto",
 ]
 
 
 @dataclass(frozen=True, slots=True)
-class EmbeddingFill:
+class EmbeddingFillDto:
     filled: int
     pending: bool
     """아직 임베딩이 없는 행이 남았나입니다.
@@ -48,7 +48,7 @@ class ProposalIndex(ABC):
         """
 
     @abstractmethod
-    async def fill_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFill:
+    async def fill_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFillDto:
         """임베딩이 아직 없는 명제와 배치를 채웁니다. 채운 수와 **남은 것이 있는지**를 냅니다.
 
         색인 작업이 cycle 밖에서 부르고 상한이 있습니다. 못 채운 것은 다음 주기가 채우고,
@@ -61,7 +61,7 @@ class ProposalIndex(ABC):
 
 
 @dataclass(frozen=True, slots=True)
-class ShortlistProbe:
+class ShortlistQueryDto:
     note_id: Tsid
     text: str
     """표면형 축의 질의입니다. 지금 배치(또는 창까지)의 전사 원문입니다."""
@@ -70,7 +70,7 @@ class ShortlistProbe:
 
 
 @dataclass(frozen=True, slots=True)
-class RelatedProbe:
+class RelatedQueryDto:
     """관계를 물을 명제 하나의 질의입니다."""
 
     proposal_id: Tsid
@@ -79,7 +79,7 @@ class RelatedProbe:
 
 
 @dataclass(frozen=True, slots=True)
-class IndexedProposal:
+class ProposalScoreDto:
     """색인이 이 명제에 대해 잰 값입니다. 순위와 RRF 는 부르는 쪽이 냅니다."""
 
     proposal_id: Tsid
@@ -98,7 +98,7 @@ class ShortlistIndex(ABC):
     """저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다."""
 
     @abstractmethod
-    async def measure_axes(self, probe: ShortlistProbe) -> tuple[IndexedProposal, ...]:
+    async def measure_axes(self, probe: ShortlistQueryDto) -> tuple[ProposalScoreDto, ...]:
         """이 회의 명제의 검색 축을 재서 돌려줍니다. **질의 하나입니다.**
 
         cycle 안에서 도는 자리라 회의 수에 상관없이 왕복이 하나여야 합니다.
@@ -108,8 +108,8 @@ class ShortlistIndex(ABC):
 
     @abstractmethod
     async def measure_related(
-        self, note_id: Tsid, probes: Sequence[RelatedProbe]
-    ) -> tuple[tuple[IndexedProposal, ...], ...]:
+        self, note_id: Tsid, probes: Sequence[RelatedQueryDto]
+    ) -> tuple[tuple[ProposalScoreDto, ...], ...]:
         """명제마다 이 회의 명제의 검색 축을 잽니다. **질의 수와 관계없이 질의 하나입니다.**
 
         결과는 `probes` 순서입니다. 의미 축은 그 명제가 색인에 가진 임베딩으로 재므로 임베딩을

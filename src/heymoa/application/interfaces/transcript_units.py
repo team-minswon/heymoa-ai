@@ -4,11 +4,11 @@ from dataclasses import dataclass
 from heymoa.application.dto.live.utterance import Utterance
 from heymoa.application.identifiers.tsid import Tsid
 
-__all__ = ["BatchUnit", "TranscriptUnits"]
+__all__ = ["BatchUnitDto", "TranscriptUnits"]
 
 
 @dataclass(frozen=True, slots=True)
-class BatchUnit:
+class BatchUnitDto:
     """실시간 cycle 이 명제를 뽑은 구간 하나입니다."""
 
     note_id: Tsid
@@ -27,7 +27,7 @@ class TranscriptUnits(ABC):
     """저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다."""
 
     @abstractmethod
-    async def record_batch(self, unit: BatchUnit) -> bool:
+    async def record_batch(self, unit: BatchUnitDto) -> bool:
         """배치 하나를 표준 단위로 남깁니다. **임베딩 없이 먼저 섭니다.**
 
         같은 구간을 두 번 적어도 행은 한 벌입니다 — apply 재전송이 실제로 그 경로입니다.

@@ -15,7 +15,7 @@ from langgraph.graph import END, START, StateGraph
 from heymoa.application.dto.credentials import ToolCredentials
 from heymoa.application.dto.notes import NoteProposals, NoteSnapshot, SpokenLine, WorkspaceNotes
 from heymoa.application.interfaces.context import ContextSource
-from heymoa.application.interfaces.transcript_search import RetrievedHit, TranscriptSearch
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptSearch
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.domain.value_objects.search import NoteScope
@@ -141,7 +141,7 @@ class _NoSearch(TranscriptSearch):
     async def reindex(self, note_id: str, chunks: Sequence[TranscriptUnit]) -> None:
         return None
 
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
+    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHitDto]:
         return []
 
     async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:

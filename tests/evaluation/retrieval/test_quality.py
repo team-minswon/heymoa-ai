@@ -17,7 +17,7 @@ from typing import Any
 import pytest
 
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.interfaces.transcript_search import RetrievedHit
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.domain.value_objects.search import NoteScope
@@ -86,7 +86,7 @@ def _scope(note_ids: list[str]) -> NoteScope:
     return NoteScope(workspace_id="0WSEVAL000001", note_ids=tuple(note_ids))
 
 
-def _notes(ranked: list[RetrievedHit]) -> list[str]:
+def _notes(ranked: list[RetrievedHitDto]) -> list[str]:
     """청크 단위 결과를 노트 순위로 접습니다. 순서는 유지합니다."""
     return list(dict.fromkeys(found.hit.note_id for found in ranked))
 

@@ -8,7 +8,7 @@
 from collections.abc import Sequence
 
 from heymoa.application.dto.notes import LineBudget, SpokenLine
-from heymoa.application.interfaces.transcript_search import RetrievedHit
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.application.services.rank_fusion import fuse_lists
 from heymoa.domain.value_objects.search import SearchHit
@@ -26,7 +26,7 @@ type Opened = tuple[list[tuple[SpokenLine, ...]], list[int]]
 CLIPPED = "…"
 
 
-def fuse_hits(per_query: Sequence[Sequence[RetrievedHit]]) -> list[RetrievedHit]:
+def fuse_hits(per_query: Sequence[Sequence[RetrievedHitDto]]) -> list[RetrievedHitDto]:
     """질의마다 찾은 결과를 RRF 로 합칩니다. 같은 조각을 올린 레인은 합쳐 둡니다."""
     channels: dict[_HitKey, set[RetrievalChannel]] = {}
     rankings: list[list[_HitKey]] = []
@@ -36,7 +36,7 @@ def fuse_hits(per_query: Sequence[Sequence[RetrievedHit]]) -> list[RetrievedHit]
             channels.setdefault(key, set()).update(each.channels)
         rankings.append(keys)
     return [
-        RetrievedHit(
+        RetrievedHitDto(
             SearchHit(note_id=key[0], start_ms=key[1], text=key[2]), frozenset(channels[key])
         )
         for key in fuse_lists(rankings)

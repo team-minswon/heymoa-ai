@@ -18,7 +18,11 @@ from heymoa.application.dto.meeting_analysis.result import (
     RegionSuccess,
     RelationResult,
 )
-from heymoa.application.dto.meeting_analysis.run import ArchivedRegion, MeetingRun, MeetingRunStatus
+from heymoa.application.dto.meeting_analysis.run import (
+    ArchivedRegion,
+    MeetingAnalysisRunDto,
+    MeetingRunStatus,
+)
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
@@ -32,7 +36,7 @@ from tests.unit.infrastructure.persistence.test_meeting_archive import summary
 
 # 같은 보관 fixture로 형식 변환·전달 실패·토큰 경계를 함께 대조합니다.
 @pytest.fixture
-def run() -> MeetingRun:
+def run() -> MeetingAnalysisRunDto:
     path = Path(__file__).resolve().parents[3] / "fixtures/meeting_analysis/request.json"
     wire = CreateMeetingAnalysisRequest.model_validate_json(path.read_text())
     request = wire.to_request(CallbackTarget(str(wire.callback_url), None))
@@ -64,7 +68,7 @@ def run() -> MeetingRun:
         "현재 회의",
         "명확성",
     )
-    return MeetingRun(
+    return MeetingAnalysisRunDto(
         Tsid(1),
         Tsid(2),
         "input-version",
@@ -83,7 +87,7 @@ def run() -> MeetingRun:
 
 
 async def _deliver(
-    run: MeetingRun, *, status: int = 204, token: str | None = None
+    run: MeetingAnalysisRunDto, *, status: int = 204, token: str | None = None
 ) -> list[httpx.Request]:
     seen = []
 
@@ -100,7 +104,7 @@ async def _deliver(
     return seen
 
 
-async def test_보관_결과를_camelCase로_정확히_전달합니다(run: MeetingRun) -> None:
+async def test_보관_결과를_camelCase로_정확히_전달합니다(run: MeetingAnalysisRunDto) -> None:
     request = (await _deliver(run))[0]
     body = json.loads(request.content)
     assert request.method == "POST" and str(request.url) == run.callback_url
@@ -123,7 +127,7 @@ async def test_보관_결과를_camelCase로_정확히_전달합니다(run: Meet
     )
 
 
-async def test_부분_실패는_요청한_영역만_전달합니다(run: MeetingRun) -> None:
+async def test_부분_실패는_요청한_영역만_전달합니다(run: MeetingAnalysisRunDto) -> None:
     failure = ArchivedRegion(
         AnalysisRegion.EVALUATION,
         None,
@@ -147,7 +151,9 @@ async def test_부분_실패는_요청한_영역만_전달합니다(run: Meeting
 
 
 @pytest.mark.parametrize("legacy", [False, True])
-async def test_미등록_kind와_보관된_표시_이름을_보존합니다(run: MeetingRun, legacy: bool) -> None:
+async def test_미등록_kind와_보관된_표시_이름을_보존합니다(
+    run: MeetingAnalysisRunDto, legacy: bool
+) -> None:
     original = run.results[0]
     assert original.body is not None
     body = json.loads(original.body)
@@ -171,7 +177,7 @@ async def test_미등록_kind와_보관된_표시_이름을_보존합니다(run:
 
 @pytest.mark.parametrize("status", [200, 202, 301, 307, 401, 403, 500])
 async def test_204가_아니면_재시도와_redirect없이_실패를_전파합니다(
-    run: MeetingRun, status: int
+    run: MeetingAnalysisRunDto, status: int
 ) -> None:
     calls = []
 
@@ -198,7 +204,7 @@ def _rejecting(status: int, code: str | None) -> httpx.MockTransport:
     ("status", "code"), [(400, "BAD_REQUEST"), (404, "PROJECT_NOT_FOUND"), (409, None)]
 )
 async def test_다시_보내도_같은_거절은_로그를_남기고_끝냅니다(
-    run: MeetingRun, caplog: pytest.LogCaptureFixture, status: int, code: str | None
+    run: MeetingAnalysisRunDto, caplog: pytest.LogCaptureFixture, status: int, code: str | None
 ) -> None:
     async with httpx.AsyncClient(transport=_rejecting(status, code)) as client:
         with caplog.at_level(logging.WARNING):
@@ -215,7 +221,7 @@ async def test_다시_보내도_같은_거절은_로그를_남기고_끝냅니�
         assert f"code={code}" in message
 
 
-async def test_범용_409_는_닫지_않고_올립니다(run: MeetingRun) -> None:
+async def test_범용_409_는_닫지_않고_올립니다(run: MeetingAnalysisRunDto) -> None:
     body = {"success": False, "error": {"code": "CONFLICT", "message": "충돌"}}
     transport = httpx.MockTransport(lambda request: httpx.Response(409, json=body))
     async with httpx.AsyncClient(transport=transport) as client:
@@ -225,7 +231,7 @@ async def test_범용_409_는_닫지_않고_올립니다(run: MeetingRun) -> Non
             )
 
 
-async def test_시간_초과는_삼키지_않고_올립니다(run: MeetingRun) -> None:
+async def test_시간_초과는_삼키지_않고_올립니다(run: MeetingAnalysisRunDto) -> None:
     def timeout(request: httpx.Request) -> httpx.Response:
         raise httpx.ReadTimeout("느립니다", request=request)
 
@@ -236,14 +242,18 @@ async def test_시간_초과는_삼키지_않고_올립니다(run: MeetingRun) -
             )
 
 
-async def test_target에_없는_토큰은_client_기본값에서도_상속하지_않습니다(run: MeetingRun) -> None:
+async def test_target에_없는_토큰은_client_기본값에서도_상속하지_않습니다(
+    run: MeetingAnalysisRunDto,
+) -> None:
     assert INTERNAL_TOKEN_HEADER not in (await _deliver(run))[0].headers
     value = str(Tsid(999))
     assert (await _deliver(run, token=value))[0].headers[INTERNAL_TOKEN_HEADER] == value
 
 
 @pytest.mark.parametrize("change", ["json", "version", "missing", "running", "missing_metadata"])
-async def test_종결이나_보관_복원_오류는_HTTP_전에_실패합니다(run: MeetingRun, change: str) -> None:
+async def test_종결이나_보관_복원_오류는_HTTP_전에_실패합니다(
+    run: MeetingAnalysisRunDto, change: str
+) -> None:
     if change == "running":
         run = replace(run, status=MeetingRunStatus.RUNNING, results=(run.results[0],))
     else:
@@ -272,7 +282,9 @@ async def test_종결이나_보관_복원_오류는_HTTP_전에_실패합니다(
 
 
 @pytest.mark.parametrize("version", [None, True, "1", 0])
-def test_알_수_없는_보관_버전을_초기_형식으로_읽지_않습니다(run: MeetingRun, version: Any) -> None:
+def test_알_수_없는_보관_버전을_초기_형식으로_읽지_않습니다(
+    run: MeetingAnalysisRunDto, version: Any
+) -> None:
     original = run.results[0]
     assert original.body is not None
     body = json.loads(original.body)
@@ -286,7 +298,9 @@ def test_알_수_없는_보관_버전을_초기_형식으로_읽지_않습니다
 
 @pytest.mark.parametrize("field", ["contexts", "relations"])
 @pytest.mark.parametrize("value", ["broken", None, [None]])
-def test_필드_형식_손상은_일관된_복원_오류입니다(run: MeetingRun, field: str, value: Any) -> None:
+def test_필드_형식_손상은_일관된_복원_오류입니다(
+    run: MeetingAnalysisRunDto, field: str, value: Any
+) -> None:
     original = run.results[0]
     assert original.body is not None
     body = json.loads(original.body)
@@ -298,7 +312,7 @@ def test_필드_형식_손상은_일관된_복원_오류입니다(run: MeetingRu
         MeetingAnalysisCallback.of(changed)
 
 
-async def test_관계만_실패해도_평가_성공을_전달합니다(run: MeetingRun) -> None:
+async def test_관계만_실패해도_평가_성공을_전달합니다(run: MeetingAnalysisRunDto) -> None:
     failure = archive_region(
         AnalysisRegion.RELATIONS, RegionFailure("INVALID_OUTPUT", "관계 검증에 실패했습니다.")
     )
@@ -307,7 +321,7 @@ async def test_관계만_실패해도_평가_성공을_전달합니다(run: Meet
     assert body["requestedRegions"] == [item["region"] for item in body["regions"]]
 
 
-async def test_정상_빈_관계와_평가_불가를_실패와_구별합니다(run: MeetingRun) -> None:
+async def test_정상_빈_관계와_평가_불가를_실패와_구별합니다(run: MeetingAnalysisRunDto) -> None:
     relations = archive_region(
         AnalysisRegion.RELATIONS, RegionSuccess(Tsid(90), RelationResult((), ()))
     )
@@ -342,7 +356,7 @@ _LEGACY_RESULT = (
 )
 
 
-async def test_초기_writer의_실제_보관_본문을_재전달합니다(run: MeetingRun) -> None:
+async def test_초기_writer의_실제_보관_본문을_재전달합니다(run: MeetingAnalysisRunDto) -> None:
     original = replace(run.results[0], body=_LEGACY_RESULT)
     sent = json.loads((await _deliver(replace(run, results=(original, run.results[1]))))[0].content)
     expected = MeetingAnalysisCallback.of(run).model_dump(mode="json")
@@ -353,7 +367,9 @@ async def test_초기_writer의_실제_보관_본문을_재전달합니다(run: 
     assert sent == expected
 
 
-async def test_요약_성공_본문은_camelCase_로_전달하고_영역_셋을_싣습니다(run: MeetingRun) -> None:
+async def test_요약_성공_본문은_camelCase_로_전달하고_영역_셋을_싣습니다(
+    run: MeetingAnalysisRunDto,
+) -> None:
     with_summary = replace(
         run,
         requested=frozenset(AnalysisRegion),

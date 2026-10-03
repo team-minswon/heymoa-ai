@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.interfaces.deleted_notes import DeletedNotes, NoteDeletion
+from heymoa.application.interfaces.deleted_notes import DeletedNotes, NoteDeletionDto
 
 __all__ = ["DeletedNoteSweep", "NoteDeletedHandler"]
 
@@ -58,7 +58,7 @@ class DeletedNoteSweep:
             logger.info("삭제된 노트의 되살아난 행을 지웠습니다: note_id=%s rows=%d", note_id, rows)
 
 
-def _parse(payload: Mapping[str, Any]) -> NoteDeletion:
+def _parse(payload: Mapping[str, Any]) -> NoteDeletionDto:
     try:
         note_id = parse_tsid(payload["noteId"])
         deleted_at = datetime.fromisoformat(payload["deletedAt"])
@@ -70,4 +70,4 @@ def _parse(payload: Mapping[str, Any]) -> NoteDeletion:
     if not isinstance(ids, list) or not all(isinstance(value, str) for value in ids):
         raise ValueError("NOTE_DELETED 의 analysisRequestIds 가 문자열 목록이 아닙니다")
     truncated = payload.get("analysisRequestIdsTruncated") is True
-    return NoteDeletion(note_id, deleted_at, None if truncated else tuple(ids))
+    return NoteDeletionDto(note_id, deleted_at, None if truncated else tuple(ids))

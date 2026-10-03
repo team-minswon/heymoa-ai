@@ -3,7 +3,7 @@ from typing import Annotated, Any
 
 from sqlalchemy import func, select
 
-from heymoa.application.interfaces.transcript_search import RetrievedHit, TranscriptSearch
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptSearch
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
 from heymoa.infrastructure.error_mapping import error_mapped
@@ -34,7 +34,7 @@ class PgTrigramSearch(BaseDao, TranscriptSearch):
         super().__init__(database)
         self._threshold = threshold
 
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
+    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHitDto]:
         if not scope:
             return []
         return await self._matching(scope.note_ids, query, limit)
@@ -46,7 +46,7 @@ class PgTrigramSearch(BaseDao, TranscriptSearch):
 
     @error_mapped(UNAVAILABLE)
     @transactional(READ_ONLY)
-    def _matching(self, note_ids: Sequence[str], query: str, limit: int) -> list[RetrievedHit]:
+    def _matching(self, note_ids: Sequence[str], query: str, limit: int) -> list[RetrievedHitDto]:
         """범위가 작으면 범위 행부터 뽑고 그 안에서만 `%` 를 겁니다. 크면 표 전체 GIN 을 탑니다.
 
         플래너는 `%` 가 몇 행을 고를지 추정하지 못합니다. 흔한 글자 조각이면 GIN 이 표 전체에서 후보 수만
@@ -70,7 +70,7 @@ class PgTrigramSearch(BaseDao, TranscriptSearch):
                 .limit(limit)
             )
         return [
-            RetrievedHit(SearchHit(note_id=note_id, text=body, start_ms=start_ms), _CHANNELS)
+            RetrievedHitDto(SearchHit(note_id=note_id, text=body, start_ms=start_ms), _CHANNELS)
             for note_id, body, start_ms in session.execute(statement)
         ]
 

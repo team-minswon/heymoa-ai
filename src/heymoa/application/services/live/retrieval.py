@@ -15,7 +15,7 @@ from dataclasses import replace
 from heymoa.application.dto.live import ModelInput, Proposal, ShortlistedProposal
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
-from heymoa.application.interfaces.proposal_index import IndexedProposal
+from heymoa.application.interfaces.proposal_index import ProposalScoreDto
 from heymoa.application.policies.classification import (
     ClassificationPolicy,
     RetrievalPolicy,
@@ -51,7 +51,7 @@ def build_retrieval_query(model_input: ModelInput, scope: RetrievalScope) -> str
 def retrieve_proposals(
     model_input: ModelInput,
     proposals: Sequence[Proposal],
-    measured: Sequence[IndexedProposal],
+    measured: Sequence[ProposalScoreDto],
     tokenizer: TokenCodec,
     policy: ClassificationPolicy,
 ) -> ModelInput:
@@ -81,7 +81,7 @@ def retrieve_proposals(
 
 
 def rank_proposals(
-    proposals: Sequence[Proposal], measured: Sequence[IndexedProposal], policy: _Fusion
+    proposals: Sequence[Proposal], measured: Sequence[ProposalScoreDto], policy: _Fusion
 ) -> tuple[Proposal, ...]:
     """열린 명제를 분류 선별과 같은 규칙으로 줄 세웁니다. 예산과 칸 수는 부르는 쪽이 자릅니다.
 
@@ -93,7 +93,7 @@ def rank_proposals(
 
 
 def _fuse(
-    proposals: tuple[Proposal, ...], indexed: Mapping[Tsid, IndexedProposal], policy: _Fusion
+    proposals: tuple[Proposal, ...], indexed: Mapping[Tsid, ProposalScoreDto], policy: _Fusion
 ) -> tuple[list[Proposal], list[_Rank], list[SelectionChannel]]:
     """축마다 세운 순위를 RRF 로 합칩니다. 동점은 스냅숏 순서가 풉니다."""
     order = {item.id: position for position, item in enumerate(proposals)}
@@ -110,7 +110,7 @@ def _fuse(
 
 def _rank_axes(
     proposals: tuple[Proposal, ...],
-    indexed: Mapping[Tsid, IndexedProposal],
+    indexed: Mapping[Tsid, ProposalScoreDto],
     order: Mapping[Tsid, int],
     policy: _Fusion,
 ) -> tuple[list[_Rank], list[SelectionChannel], list[float]]:
@@ -174,8 +174,8 @@ def _rank_axes(
 
 def _measured_on(
     proposals: tuple[Proposal, ...],
-    indexed: Mapping[Tsid, IndexedProposal],
-    axis: Callable[[IndexedProposal], float | None],
+    indexed: Mapping[Tsid, ProposalScoreDto],
+    axis: Callable[[ProposalScoreDto], float | None],
 ) -> tuple[Proposal, ...]:
     return tuple(
         item

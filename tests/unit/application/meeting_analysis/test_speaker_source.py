@@ -6,7 +6,7 @@ from tests.unit.application.meeting_analysis.test_readiness import history
 
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
-from heymoa.application.dto.meeting_analysis.progress import AnalysisProgress
+from heymoa.application.dto.meeting_analysis.progress import AnalysisProgressDto
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid
@@ -31,7 +31,7 @@ def _source(meeting: MeetingInput, targets: tuple[Tsid, ...] | None) -> MeetingI
 
 
 def test_실제_처리_대상이_전체와_같으면_인공_revision_없이_준비됩니다(
-    meeting: MeetingInput, history: AnalysisProgress
+    meeting: MeetingInput, history: AnalysisProgressDto
 ) -> None:
     source = _source(meeting, tuple(item.id for item in reversed(meeting.utterances)))
     assert assess_readiness(source, history) is None
@@ -39,7 +39,7 @@ def test_실제_처리_대상이_전체와_같으면_인공_revision_없이_준�
 
 @pytest.mark.parametrize("change", ["missing", "foreign", "empty", "absent"])
 def test_옛_처리_대상이나_출처_부재는_현재_전체_처리_성공이_아닙니다(
-    meeting: MeetingInput, history: AnalysisProgress, change: str
+    meeting: MeetingInput, history: AnalysisProgressDto, change: str
 ) -> None:
     ids = tuple(item.id for item in meeting.utterances)
     targets = {"missing": ids[:-1], "foreign": (*ids, Tsid(999)), "empty": (), "absent": None}
@@ -55,7 +55,7 @@ def test_대상_중복은_집합으로_숨기지_않습니다(meeting: MeetingIn
 
 
 def test_목록이_맞아도_처리실패나_버전모순을_승격하지_않습니다(
-    meeting: MeetingInput, history: AnalysisProgress
+    meeting: MeetingInput, history: AnalysisProgressDto
 ) -> None:
     source = _source(meeting, tuple(item.id for item in meeting.utterances))
     for read in (
@@ -76,7 +76,7 @@ def test_빈_회의도_다른_처리_대상을_숨기지_않습니다(
         speakers=(),
         read=replace(_source(meeting, targets).read, boundary_sequence=0, applies=()),
     )
-    assert (assess_readiness(empty, AnalysisProgress(None, ())) is None) is (not targets)
+    assert (assess_readiness(empty, AnalysisProgressDto(None, ())) is None) is (not targets)
 
 
 def test_출처_필드가_없으면_입력과_보관_digest가_고정됩니다(meeting: MeetingInput) -> None:

@@ -1,7 +1,7 @@
 import asyncio
 from collections.abc import Sequence
 
-from heymoa.application.interfaces.transcript_search import RetrievedHit, TranscriptSearch
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptSearch
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
@@ -19,7 +19,7 @@ class FusedSearch(TranscriptSearch):
         self._lanes = tuple(lanes)
         self._k = k
 
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
+    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHitDto]:
         if not scope:
             return []
         # 각 레인이 예산만큼만 보면 합친 뒤 상위가 얇아집니다. 레인 수만큼 넓게 봅니다.
@@ -43,7 +43,9 @@ class FusedSearch(TranscriptSearch):
         # 점수가 같으면 노트·시각 순입니다. 같은 입력이 같은 순서를 내야 합니다.
         ranked = sorted(scores, key=lambda key: (-scores[key], key))
         return [
-            RetrievedHit(SearchHit(note_id=k[0], start_ms=k[1], text=k[2]), frozenset(channels[k]))
+            RetrievedHitDto(
+                SearchHit(note_id=k[0], start_ms=k[1], text=k[2]), frozenset(channels[k])
+            )
             for k in ranked[:limit]
         ]
 

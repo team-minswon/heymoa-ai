@@ -11,11 +11,11 @@ from sqlalchemy.exc import IntegrityError
 
 from heymoa.application.dto.live import LiveSnapshot, Proposal, Utterance
 from heymoa.application.dto.live.change import Change
-from heymoa.application.dto.live.dispatch import Attempt, LiveProgress
+from heymoa.application.dto.live.dispatch import AttemptDto, LiveProgressDto
 from heymoa.application.dto.relations import RelationCounts
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.live.runs import LiveRuns
-from heymoa.application.interfaces.relations import RelationFlow, UnjudgedNote
+from heymoa.application.interfaces.relations import RelationFlow, UnjudgedNoteDto
 from heymoa.application.services.relations.flow import LiveRelationService
 from heymoa.domain.value_objects.change import Operation
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
@@ -72,8 +72,8 @@ def _attempt(
     from_sequence: int = 1,
     to_sequence: int = 3,
     delivery_count: int = 1,
-) -> Attempt:
-    return Attempt(run_key, note_id, from_sequence, to_sequence, delivery_count=delivery_count)
+) -> AttemptDto:
+    return AttemptDto(run_key, note_id, from_sequence, to_sequence, delivery_count=delivery_count)
 
 
 async def test_boundary_0을_저장하고_같은_값만_멱등적으로_허용한다(
@@ -84,7 +84,7 @@ async def test_boundary_0을_저장하고_같은_값만_멱등적으로_허용�
     first = await store.save_boundary(NOTE, 0)
     second = await store.save_boundary(NOTE, 0)
 
-    assert first == LiveProgress(NOTE, watermark_sequence=0, boundary_sequence=0)
+    assert first == LiveProgressDto(NOTE, watermark_sequence=0, boundary_sequence=0)
     assert second == first
     with pytest.raises(ValueError):
         await store.save_boundary(NOTE, 1)
@@ -98,7 +98,7 @@ async def test_시도를_세우면_진행_행이_같이_생기고_열린_시도�
     await store.save_started(_attempt())
     state = await store.load_state(NOTE)
 
-    assert state.progress == LiveProgress(NOTE, 0, None)
+    assert state.progress == LiveProgressDto(NOTE, 0, None)
     assert state.attempt == _attempt()
     assert await store.find_pending_notes() == (NOTE,)
 
@@ -112,7 +112,7 @@ async def test_처리로_닫으면_watermark가_구간_끝으로_가고_열린_�
     await store.record_processed(_attempt().as_processed({"schema_version": 1}))
     state = await store.load_state(NOTE)
 
-    assert (state.progress, state.attempt) == (LiveProgress(NOTE, 3, None), None)
+    assert (state.progress, state.attempt) == (LiveProgressDto(NOTE, 3, None), None)
 
 
 async def test_실패로_닫으면_watermark가_그대로이고_배달_횟수가_는다(
@@ -123,7 +123,7 @@ async def test_실패로_닫으면_watermark가_그대로이고_배달_횟수가
 
     await store.record_failed(_attempt().as_failed("TimeoutError"), advance_watermark=False)
 
-    assert (await store.load_state(NOTE)).progress == LiveProgress(NOTE, 0, None)
+    assert (await store.load_state(NOTE)).progress == LiveProgressDto(NOTE, 0, None)
     assert await store.count_deliveries(NOTE, 1) == 1
     assert await store.count_deliveries(NOTE, 4) == 0
 
@@ -151,7 +151,7 @@ async def test_상한을_넘긴_실패는_watermark를_전진시키고_다시_�
         advance_watermark=True,
     )
 
-    assert (await store.load_progress(NOTE)) == LiveProgress(NOTE, 3, None)
+    assert (await store.load_progress(NOTE)) == LiveProgressDto(NOTE, 3, None)
     with engine.connect() as connection:
         row = (
             connection.execute(
@@ -232,8 +232,8 @@ async def test_lane_block과_resume은_watermark_boundary_열린_시도를_보�
     blocked = await store.block_lane(NOTE, status=status, failure="lane 차단")
     resumed = await store.resume_lane(NOTE)
 
-    assert blocked == LiveProgress(NOTE, 0, 3, status, "lane 차단")
-    assert resumed == LiveProgress(NOTE, 0, 3, LaneStatus.ACTIVE, None)
+    assert blocked == LiveProgressDto(NOTE, 0, 3, status, "lane 차단")
+    assert resumed == LiveProgressDto(NOTE, 0, 3, LaneStatus.ACTIVE, None)
     assert (await store.load_state(NOTE)).attempt == _attempt()
 
 
@@ -367,7 +367,7 @@ async def test_관계_판정받은_명제를_덧붙이고_집합으로_읽는다
 
 async def _find_unjudged(
     database: TransactionRunner, boundary_sequence: int | None
-) -> tuple[UnjudgedNote, ...]:
+) -> tuple[UnjudgedNoteDto, ...]:
     """열린 명제 둘·닫힌 명제 하나를 색인에 두고 하나를 판정받은 것으로 적은 뒤 폴링이 찾는 것입니다."""
     arrivals, engine = PgRelationArrivals(database), database.engine
     with engine.begin() as connection:
@@ -408,7 +408,7 @@ async def test_색인에_열린_명제가_판정을_안_받았으면_그_회의�
     """닫힌 명제와 판정받은 명제는 빼고, 스냅숏을 읽을 자리(워터마크)와 함께 냅니다."""
     found = await _find_unjudged(database, None)
 
-    assert found == (UnjudgedNote(NOTE, 3, frozenset({"01JFFFFFFFFFF"})),)
+    assert found == (UnjudgedNoteDto(NOTE, 3, frozenset({"01JFFFFFFFFFF"})),)
 
 
 async def test_끝난_회의는_판정을_안_받은_명제가_있어도_찾지_않는다(
@@ -503,7 +503,7 @@ async def test_회의에_열린_시도가_있으면_새_시도를_열지_않는�
     store, _ = repository
     assert await store.save_started(_attempt())
 
-    assert await store.save_started(Attempt(RUN_2, NOTE, 1, 1)) is False
+    assert await store.save_started(AttemptDto(RUN_2, NOTE, 1, 1)) is False
 
 
 async def test_시도를_닫으면_다음_시도를_연다(repository: RepositoryFixture) -> None:
@@ -511,7 +511,7 @@ async def test_시도를_닫으면_다음_시도를_연다(repository: Repositor
     await store.save_started(_attempt())
     await store.record_processed(_attempt().as_processed())
 
-    assert await store.save_started(Attempt(RUN_2, NOTE, 2, 2)) is True
+    assert await store.save_started(AttemptDto(RUN_2, NOTE, 2, 2)) is True
 
 
 async def test_열린_시도는_연_시각과_함께_읽힌다(repository: RepositoryFixture) -> None:

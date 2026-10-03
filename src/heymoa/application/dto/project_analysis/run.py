@@ -7,7 +7,12 @@ from heymoa.application.dto.project_analysis.job import ProjectFailure, ProjectP
 from heymoa.application.dto.run_lease import holds_lease, take_stale
 from heymoa.application.identifiers.tsid import Tsid
 
-__all__ = ["ArchivedProjectResult", "ProjectRun", "ProjectRunStatus", "ProjectRunConflictError"]
+__all__ = [
+    "ArchivedProjectResult",
+    "ProjectAnalysisRunDto",
+    "ProjectRunStatus",
+    "ProjectRunConflictError",
+]
 
 
 class ProjectRunConflictError(ValueError):
@@ -35,7 +40,7 @@ class ArchivedProjectResult:
 
 
 @dataclass(frozen=True, slots=True)
-class ProjectRun:
+class ProjectAnalysisRunDto:
     request_id: Tsid
     run_id: Tsid
     input_version: str
@@ -71,7 +76,7 @@ class ProjectRun:
         if self.snapshot != snapshot:
             raise ProjectRunConflictError("동일 요청 식별자의 입력이 다릅니다")
 
-    def start(self, owner: Tsid, lease_expires_at: datetime) -> "ProjectRun":
+    def start(self, owner: Tsid, lease_expires_at: datetime) -> "ProjectAnalysisRunDto":
         if self.status is not ProjectRunStatus.ACCEPTED:
             raise ProjectRunConflictError("접수 실행만 시작할 수 있습니다")
         return replace(
@@ -82,7 +87,7 @@ class ProjectRun:
         """살아 있는 소유자가 실행 중인지입니다."""
         return self.status is ProjectRunStatus.RUNNING and holds_lease(self.lease_expires_at, now)
 
-    def restart_stale(self, now: datetime) -> "ProjectRun | None":
+    def restart_stale(self, now: datetime) -> "ProjectAnalysisRunDto | None":
         """임대가 지난 실행을 넘겨받습니다. 처음 끊긴 것은 처음부터 다시, 두 번째는 중단으로 닫습니다."""
         return take_stale(
             self,
@@ -92,14 +97,14 @@ class ProjectRun:
             self._restart_or_interrupt,
         )
 
-    def drop_lease(self, owner: Tsid, now: datetime) -> "ProjectRun":
+    def drop_lease(self, owner: Tsid, now: datetime) -> "ProjectAnalysisRunDto":
         """예외로 끝난 소유자가 임대를 놓습니다. 다음 재요청이 만료를 기다리지 않고 닫습니다."""
         self._require_owner(owner)
         if self.status is not ProjectRunStatus.RUNNING:
             return self
         return replace(self, lease_expires_at=now)
 
-    def record_result(self, owner: Tsid, result: ArchivedProjectResult) -> "ProjectRun":
+    def record_result(self, owner: Tsid, result: ArchivedProjectResult) -> "ProjectAnalysisRunDto":
         self._require_owner(owner)
         if self.result is not None:
             if self.result != result:
@@ -109,7 +114,7 @@ class ProjectRun:
             raise ProjectRunConflictError("실행 중 상태에서만 결과를 보관할 수 있습니다")
         return replace(self, status=ProjectRunStatus.TERMINAL, result=result)
 
-    def interrupt(self, expected_owner: Tsid) -> "ProjectRun":
+    def interrupt(self, expected_owner: Tsid) -> "ProjectAnalysisRunDto":
         self._require_owner(expected_owner)
         if self.status is ProjectRunStatus.TERMINAL:
             return self
@@ -124,7 +129,7 @@ class ProjectRun:
             ),
         )
 
-    def restart(self, expected_owner: Tsid) -> "ProjectRun":
+    def restart(self, expected_owner: Tsid) -> "ProjectAnalysisRunDto":
         """끊긴 실행을 접수로 돌립니다. 한 번뿐입니다."""
         self._require_owner(expected_owner)
         if self.status is not ProjectRunStatus.RUNNING or self.restarted:
@@ -137,14 +142,14 @@ class ProjectRun:
             lease_expires_at=None,
         )
 
-    def release(self, expected_owner: Tsid) -> "ProjectRun":
+    def release(self, expected_owner: Tsid) -> "ProjectAnalysisRunDto":
         """우리 종료로 끊긴 실행을 새 접수로 되돌립니다. 재시작 횟수는 쓰지 않습니다."""
         self._require_owner(expected_owner)
         if self.status is not ProjectRunStatus.RUNNING:
             raise ProjectRunConflictError("실행 중 기록만 접수로 되돌릴 수 있습니다")
         return replace(self, status=ProjectRunStatus.ACCEPTED, owner=None, lease_expires_at=None)
 
-    def _restart_or_interrupt(self) -> "ProjectRun":
+    def _restart_or_interrupt(self) -> "ProjectAnalysisRunDto":
         # 실행 중이면 소유자가 있습니다(`__post_init__`).
         owner = cast(Tsid, self.owner)
         return self.interrupt(owner) if self.restarted else self.restart(owner)

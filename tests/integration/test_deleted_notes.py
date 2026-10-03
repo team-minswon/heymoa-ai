@@ -13,7 +13,7 @@ import pytest
 from sqlalchemy import create_engine, event, text
 
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.interfaces.deleted_notes import NoteDeletion
+from heymoa.application.interfaces.deleted_notes import NoteDeletionDto
 from heymoa.infrastructure.persistence.deleted_notes import PgDeletedNotes
 from tests.doubles.database import database_for
 
@@ -144,8 +144,8 @@ def notes(empty: str) -> Iterator[PgDeletedNotes]:
     database.engine.dispose()
 
 
-def _deletion(ids: tuple[str, ...] | None = (_request(NOTE),)) -> NoteDeletion:
-    return NoteDeletion(parse_tsid(NOTE), DELETED_AT, ids)
+def _deletion(ids: tuple[str, ...] | None = (_request(NOTE),)) -> NoteDeletionDto:
+    return NoteDeletionDto(parse_tsid(NOTE), DELETED_AT, ids)
 
 
 async def test_그_노트의_행만_모두_지웁니다(notes: PgDeletedNotes, empty: str) -> None:

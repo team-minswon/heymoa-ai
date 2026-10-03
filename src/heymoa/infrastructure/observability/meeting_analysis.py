@@ -11,7 +11,7 @@ from heymoa.application.dto.meeting_analysis.result import (
     RegionFailure,
     RegionSuccess,
 )
-from heymoa.application.dto.meeting_analysis.run import MeetingRun
+from heymoa.application.dto.meeting_analysis.run import MeetingAnalysisRunDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.services.meeting_evaluation import EvaluationReport
 from heymoa.infrastructure.observability.metrics import TurnMetrics
@@ -49,7 +49,7 @@ class MeetingAnalysisObserver:
             "heymoa.meeting_analysis.relation_refinement.cluster_size"
         )
 
-    def report_regions(self, run: MeetingRun) -> None:
+    def report_regions(self, run: MeetingAnalysisRunDto) -> None:
         """종결한 판의 영역마다 하나를 더합니다. 걸린 규칙은 값이 많아 로그에만 둡니다.
 
         생성 결과만 셉니다. server 에 전달했는지는 큐 지표(`heymoa.queue.message`)가 셉니다.

@@ -7,7 +7,7 @@ import pytest
 
 from heymoa.application.dto.project_analysis.input import ProjectInput
 from heymoa.application.dto.project_analysis.job import ProjectFailure, ProjectSuccess
-from heymoa.application.dto.project_analysis.run import ProjectRun, ProjectRunStatus
+from heymoa.application.dto.project_analysis.run import ProjectAnalysisRunDto, ProjectRunStatus
 from heymoa.application.dto.project_analysis.summary import (
     ApprovedSource,
     DescriptionSource,
@@ -27,7 +27,7 @@ inputs = generation.inputs
 
 
 @pytest.fixture
-def run(inputs: ProjectInput) -> ProjectRun:
+def run(inputs: ProjectInput) -> ProjectAnalysisRunDto:
     job = generation.job(inputs)
     request = job.request
     item = inputs.project.items[0]
@@ -45,7 +45,7 @@ def run(inputs: ProjectInput) -> ProjectRun:
         ),
         "원본 기준",
     )
-    return ProjectRun(
+    return ProjectAnalysisRunDto(
         request.request_id,
         job.run_id,
         job.input_version,
@@ -59,19 +59,19 @@ def run(inputs: ProjectInput) -> ProjectRun:
     )
 
 
-def test_요약의_원본_설명과_승인_출처를_구분합니다(run: ProjectRun) -> None:
+def test_요약의_원본_설명과_승인_출처를_구분합니다(run: ProjectAnalysisRunDto) -> None:
     body = ProjectAnalysisCallback.of(run).model_dump(mode="json", exclude_unset=True)
     sources = body["result"]["statements"][0]["sources"]
     assert [source["type"] for source in sources] == ["DESCRIPTION", "APPROVED"]
     assert sources[1]["item"]["type"] == "APPROVED" and body["noteId"] is None
 
 
-def test_미종결_실행을_callback으로_만들지_않습니다(run: ProjectRun) -> None:
+def test_미종결_실행을_callback으로_만들지_않습니다(run: ProjectAnalysisRunDto) -> None:
     with pytest.raises(ValueError):
         ProjectAnalysisCallback.of(replace(run, status=ProjectRunStatus.RUNNING, result=None))
 
 
-def test_실패_callback은_성공_본문과_버전을_갖지_않습니다(run: ProjectRun) -> None:
+def test_실패_callback은_성공_본문과_버전을_갖지_않습니다(run: ProjectAnalysisRunDto) -> None:
     changed = replace(run, result=archive_result(ProjectFailure("NOT_READY", "준비 미완료")))
     body = ProjectAnalysisCallback.of(changed).model_dump(mode="json", exclude_unset=True)
     assert (body["outcome"], body["resultVersion"], body["result"], body["error"]["code"]) == (
@@ -83,7 +83,9 @@ def test_실패_callback은_성공_본문과_버전을_갖지_않습니다(run: 
 
 
 @pytest.mark.parametrize("corrupt", ["version", "missing"])
-def test_손상_보관분을_정상_결과로_바꾸지_않습니다(run: ProjectRun, corrupt: str) -> None:
+def test_손상_보관분을_정상_결과로_바꾸지_않습니다(
+    run: ProjectAnalysisRunDto, corrupt: str
+) -> None:
     assert run.result is not None
     archived = run.result
     assert archived.body is not None
@@ -97,7 +99,7 @@ def test_손상_보관분을_정상_결과로_바꾸지_않습니다(run: Projec
         ProjectAnalysisCallback.of(run)
 
 
-async def test_동일_보관분의_HTTP_재전달은_같은_바이트입니다(run: ProjectRun) -> None:
+async def test_동일_보관분의_HTTP_재전달은_같은_바이트입니다(run: ProjectAnalysisRunDto) -> None:
     requests = []
 
     def receive(request: httpx.Request) -> httpx.Response:
@@ -117,7 +119,7 @@ async def test_동일_보관분의_HTTP_재전달은_같은_바이트입니다(r
 
 @pytest.mark.parametrize("status", [200, 202, 301, 401, 403, 500])
 async def test_204_이외는_ACK가_아니며_redirect도_따르지_않습니다(
-    run: ProjectRun, status: int
+    run: ProjectAnalysisRunDto, status: int
 ) -> None:
     requests = []
 
@@ -139,7 +141,7 @@ async def test_204_이외는_ACK가_아니며_redirect도_따르지_않습니다
     ("status", "code"), [(400, "BAD_REQUEST"), (404, "PROJECT_NOT_FOUND"), (409, None)]
 )
 async def test_다시_보내도_같은_거절은_로그를_남기고_끝냅니다(
-    run: ProjectRun, caplog: pytest.LogCaptureFixture, status: int, code: str | None
+    run: ProjectAnalysisRunDto, caplog: pytest.LogCaptureFixture, status: int, code: str | None
 ) -> None:
     body = {"success": False, "error": {"code": code, "message": "거절"}} if code else None
     transport = httpx.MockTransport(lambda request: httpx.Response(status, json=body))
@@ -157,7 +159,7 @@ async def test_다시_보내도_같은_거절은_로그를_남기고_끝냅니�
         assert f"code={code}" in message
 
 
-async def test_범용_409_는_닫지_않고_올립니다(run: ProjectRun) -> None:
+async def test_범용_409_는_닫지_않고_올립니다(run: ProjectAnalysisRunDto) -> None:
     body = {"success": False, "error": {"code": "CONFLICT", "message": "충돌"}}
     transport = httpx.MockTransport(lambda request: httpx.Response(409, json=body))
     async with httpx.AsyncClient(transport=transport) as client:
@@ -167,7 +169,7 @@ async def test_범용_409_는_닫지_않고_올립니다(run: ProjectRun) -> Non
             )
 
 
-async def test_시간_초과는_삼키지_않고_올립니다(run: ProjectRun) -> None:
+async def test_시간_초과는_삼키지_않고_올립니다(run: ProjectAnalysisRunDto) -> None:
     def timeout(request: httpx.Request) -> httpx.Response:
         raise httpx.ReadTimeout("느립니다", request=request)
 

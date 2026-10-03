@@ -15,7 +15,7 @@ STALE = timedelta(seconds=LANE.attempt_stale_seconds)
 
 def _open(age: timedelta) -> FakeLiveProgresses:
     """다른 태스크가 `age` 전에 연 시도가 있습니다."""
-    repository = FakeLiveProgresses({NOTE: LiveProgress(NOTE, 0, None)}, now=NOW)
+    repository = FakeLiveProgresses({NOTE: LiveProgressDto(NOTE, 0, None)}, now=NOW)
     repository.log.append(replace(_attempt(), started_at=NOW - age))
     return repository
 
@@ -41,7 +41,7 @@ async def test_cycle_상한보다_오래된_열린_시도는_회수합니다() -
 class _Raced(FakeLiveProgresses):
     """상태를 읽은 뒤 다른 태스크가 먼저 시도를 열었습니다."""
 
-    async def save_started(self, attempt: Attempt) -> bool:
+    async def save_started(self, attempt: AttemptDto) -> bool:
         return False
 
 

@@ -13,7 +13,7 @@ from sqlalchemy import create_engine, text
 from heymoa.application.dto.live import Utterance
 from heymoa.application.dto.live.proposal import Proposal
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.interfaces.transcript_units import BatchUnit
+from heymoa.application.interfaces.transcript_units import BatchUnitDto
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.transcript_segment import TranscriptSegment
 from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
@@ -58,8 +58,8 @@ def _unit(
     from_sequence: int = 1,
     to_sequence: int = 2,
     segment: Tsid = SEGMENT,
-) -> BatchUnit:
-    return BatchUnit(
+) -> BatchUnitDto:
+    return BatchUnitDto(
         note_id=NOTE,
         run_key="0K9GVJT2C4Q2B",
         from_sequence=from_sequence,

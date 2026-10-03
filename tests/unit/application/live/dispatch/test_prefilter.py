@@ -10,14 +10,14 @@ from datetime import timedelta
 from tests.unit.application.live.dispatch.data import *
 from tests.unit.application.live.dispatch.fakes import *
 
-from heymoa.application.dto.live.dispatch import Attempt, LiveNoteState
+from heymoa.application.dto.live.dispatch import AttemptDto, LiveNoteStateDto
 
 
 class _Repository(FakeLiveProgresses):
     def __init__(
         self,
-        progress: dict[Tsid, LiveProgress] | None = None,
-        attempts: dict[Tsid, Attempt] | None = None,
+        progress: dict[Tsid, LiveProgressDto] | None = None,
+        attempts: dict[Tsid, AttemptDto] | None = None,
     ) -> None:
         super().__init__(progress, attempts)
         self.loaded: list[Tsid] = []
@@ -28,20 +28,20 @@ class _Repository(FakeLiveProgresses):
         """거르기를 지나 잠근 뒤 상태를 다시 읽은 회의입니다."""
         return [str(note_id) for note_id in self.loaded]
 
-    async def load_state(self, note_id: Tsid) -> LiveNoteState:
+    async def load_state(self, note_id: Tsid) -> LiveNoteStateDto:
         self.loaded.append(note_id)
         return await super().load_state(note_id)
 
-    async def load_states(self, note_ids: Sequence[Tsid]) -> dict[Tsid, LiveNoteState]:
+    async def load_states(self, note_ids: Sequence[Tsid]) -> dict[Tsid, LiveNoteStateDto]:
         self.batches.append(tuple(note_ids))
         return await super().load_states(note_ids)
 
 
 def _progress(
     watermark: int, boundary: int | None, lane: LaneStatus = LaneStatus.ACTIVE
-) -> dict[Tsid, LiveProgress]:
+) -> dict[Tsid, LiveProgressDto]:
     failure = None if lane is LaneStatus.ACTIVE else "차단"
-    return {NOTE: LiveProgress(NOTE, watermark, boundary, lane, failure)}
+    return {NOTE: LiveProgressDto(NOTE, watermark, boundary, lane, failure)}
 
 
 async def test_끝까지_분석한_회의는_잠그지도_다시_읽지도_않습니다() -> None:
@@ -137,7 +137,7 @@ async def test_한꺼번에_못_읽으면_거르지_않고_회의마다_잠가�
     """**거르기가 격리를 무너뜨리면 안 됩니다.** 전에는 한 회의의 읽기 실패가 그 회의만 멈췄습니다."""
 
     class _Broken(_Repository):
-        async def load_states(self, note_ids: Sequence[Tsid]) -> dict[Tsid, LiveNoteState]:
+        async def load_states(self, note_ids: Sequence[Tsid]) -> dict[Tsid, LiveNoteStateDto]:
             await asyncio.sleep(0)
             raise RuntimeError("attempt row 가 불변식을 어깁니다")
 
@@ -184,7 +184,7 @@ async def test_끝난_회의라도_다시_들_대기_칸이_있으면_잠급니�
     """**재처리는 거르지 않습니다.** 거르면 실패한 구간이 영영 다시 안 듭니다."""
     repository = _Repository(_progress(1, 1))
     repository.log.append(
-        Attempt(
+        AttemptDto(
             RUN_2,
             NOTE,
             1,

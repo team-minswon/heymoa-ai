@@ -19,12 +19,12 @@ from heymoa.application.dto.notes import NoteProposals, NoteSnapshot, SpokenLine
 from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.context import ContextSource
-from heymoa.application.interfaces.deleted_notes import DeletedNotes, NoteDeletion
+from heymoa.application.interfaces.deleted_notes import DeletedNotes, NoteDeletionDto
 from heymoa.application.interfaces.proposal_index import (
-    IndexedProposal,
-    RelatedProbe,
+    ProposalScoreDto,
+    RelatedQueryDto,
     ShortlistIndex,
-    ShortlistProbe,
+    ShortlistQueryDto,
 )
 from heymoa.application.interfaces.turn_stream import TurnStream
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
@@ -109,7 +109,7 @@ class Deleted(DeletedNotes):
         self._deleted = set(deleted)
         self.checked: list[Tsid] = []
 
-    async def purge(self, deletion: NoteDeletion) -> int:
+    async def purge(self, deletion: NoteDeletionDto) -> int:
         raise AssertionError("실시간 lane 은 표식을 새로 세우지 않습니다")
 
     async def purge_if_deleted(self, note_id: Tsid) -> bool:
@@ -186,7 +186,7 @@ class SnapshotShortlistIndex(ShortlistIndex):
     """
 
     def __init__(self, proposals: Sequence[Proposal] = ()) -> None:
-        self.probes: list[ShortlistProbe] = []
+        self.probes: list[ShortlistQueryDto] = []
         self._by_note: dict[Tsid, tuple[Proposal, ...]] = {}
         self._fallback = tuple(proposals)
 
@@ -194,18 +194,18 @@ class SnapshotShortlistIndex(ShortlistIndex):
         self._by_note[snapshot.note_id] = snapshot.proposals
         return snapshot
 
-    async def measure_axes(self, probe: ShortlistProbe) -> tuple[IndexedProposal, ...]:
+    async def measure_axes(self, probe: ShortlistQueryDto) -> tuple[ProposalScoreDto, ...]:
         self.probes.append(probe)
         return self._flat(probe.note_id)
 
     async def measure_related(
-        self, note_id: Tsid, probes: Sequence[RelatedProbe]
-    ) -> tuple[tuple[IndexedProposal, ...], ...]:
+        self, note_id: Tsid, probes: Sequence[RelatedQueryDto]
+    ) -> tuple[tuple[ProposalScoreDto, ...], ...]:
         return tuple(self._flat(note_id) for _ in probes)
 
-    def _flat(self, note_id: Tsid) -> tuple[IndexedProposal, ...]:
+    def _flat(self, note_id: Tsid) -> tuple[ProposalScoreDto, ...]:
         return tuple(
-            IndexedProposal(proposal_id=proposal.id, surface=0.0, semantic=None)
+            ProposalScoreDto(proposal_id=proposal.id, surface=0.0, semantic=None)
             for proposal in self._by_note.get(note_id, self._fallback)
         )
 

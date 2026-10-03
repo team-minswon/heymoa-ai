@@ -9,7 +9,7 @@ import logging
 import anyio
 
 from heymoa.application.dto.live import Utterance
-from heymoa.application.interfaces.transcript_units import BatchUnit
+from heymoa.application.interfaces.transcript_units import BatchUnitDto
 
 SEGMENT = parse_tsid("0K9GVJT2C4Q2C")
 
@@ -37,7 +37,7 @@ async def test_apply가_적용되면_그_구간을_표준_단위로_남깁니다
     await _service(runs=_applied_runs(), units=units).tick()
 
     assert units.recorded == [
-        BatchUnit(
+        BatchUnitDto(
             note_id=NOTE,
             run_key=RUN.to_string(),
             from_sequence=1,
@@ -116,7 +116,7 @@ async def test_기록에_자체_상한을_겁니다() -> None:
     """port 가 멈추면 상한이 끊고 기록 실패로 접습니다. 시도는 그대로 섭니다."""
 
     class _Stuck(_RecordingUnits):
-        async def record_batch(self, unit: BatchUnit) -> bool:
+        async def record_batch(self, unit: BatchUnitDto) -> bool:
             await anyio.sleep(1)
             return True
 

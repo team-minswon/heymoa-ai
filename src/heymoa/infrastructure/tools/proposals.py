@@ -15,7 +15,7 @@ from langchain_core.tools import BaseTool
 
 from heymoa.application.dto.notes import NoteProposal, NoteProposals, SpokenLine, WorkspaceNotes
 from heymoa.application.dto.turn_events import ToolTarget
-from heymoa.application.interfaces.proposal_search import FoundProposal
+from heymoa.application.interfaces.proposal_search import FoundProposalDto
 from heymoa.application.policies.chat import RenderingLimits
 from heymoa.application.services.chat_references import ChatReferences, ProposalHandle
 from heymoa.application.services.failure_sites import failure_where
@@ -107,7 +107,7 @@ def build_proposals_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
 
 
 async def _render_found(
-    context: AgentContext, allowed: WorkspaceNotes, found: list[FoundProposal], chars: int
+    context: AgentContext, allowed: WorkspaceNotes, found: list[FoundProposalDto], chars: int
 ) -> tuple[str, ToolResult]:
     """찾은 명제를 회의마다 피드의 최신 판으로 싣습니다. 피드를 못 읽은 회의는 그렇다고 밝힙니다."""
     by_note: dict[str, list[str]] = {}

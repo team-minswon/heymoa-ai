@@ -9,7 +9,7 @@ from tsidpy import TSID
 
 from heymoa.application.dto.notes import SpokenLine
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.interfaces.transcript_search import RetrievedHit
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.application.services.chat_references import ChatReferences
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
@@ -121,8 +121,8 @@ def test_화자가_빈_문자열이어도_이름_없이_싣는다() -> None:
     assert rendered == "[1] 목요일에 배포하자"
 
 
-def _retrieved(note_id: str, text: str) -> RetrievedHit:
-    return RetrievedHit(
+def _retrieved(note_id: str, text: str) -> RetrievedHitDto:
+    return RetrievedHitDto(
         hit=SearchHit(note_id=note_id, text=text, start_ms=61_000),
         channels=frozenset({RetrievalChannel.VECTOR}),
     )

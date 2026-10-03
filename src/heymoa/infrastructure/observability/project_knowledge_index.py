@@ -13,10 +13,10 @@ from heymoa.application.dto.meeting_analysis.input import MeetingProposal
 from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.project_knowledge_index import (
-    AxisFloor,
-    EligibleAxes,
-    KnowledgeAxes,
+    EligibleScoresDto,
+    KnowledgeScoreDto,
     ProjectKnowledgeIndex,
+    ScoreFloorDto,
 )
 from heymoa.application.services.failure_sites import failure_where
 
@@ -84,12 +84,12 @@ class MeasuredProjectKnowledgeIndex:
 
     async def measure_axes(
         self, project_id: Tsid, queries: tuple[str, ...]
-    ) -> tuple[tuple[KnowledgeAxes, ...], ...]:
+    ) -> tuple[tuple[KnowledgeScoreDto, ...], ...]:
         return await self._measured("measure_axes", self._inner.measure_axes(project_id, queries))
 
     async def measure_eligible(
-        self, project_id: Tsid, proposals: tuple[MeetingProposal, ...], floor: AxisFloor
-    ) -> EligibleAxes:
+        self, project_id: Tsid, proposals: tuple[MeetingProposal, ...], floor: ScoreFloorDto
+    ) -> EligibleScoresDto:
         return await self._measured(
             "measure_eligible", self._inner.measure_eligible(project_id, proposals, floor)
         )

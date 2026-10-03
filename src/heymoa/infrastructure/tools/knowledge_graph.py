@@ -24,7 +24,7 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.knowledge_graph import GraphTraverser
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
 from heymoa.application.interfaces.project_knowledge_index import (
-    KnowledgeAxes,
+    KnowledgeScoreDto,
     ProjectKnowledgeIndex,
 )
 from heymoa.application.policies.chat import RenderingLimits
@@ -224,7 +224,7 @@ async def _current_item(
 
 async def _measure(
     index: ProjectKnowledgeIndex | None, context: AgentContext, project: Tsid, looking_for: str
-) -> tuple[KnowledgeAxes, ...] | None:
+) -> tuple[KnowledgeScoreDto, ...] | None:
     """찾는 것과 프로젝트 항목의 가까움입니다. 못 재면 없다고 돌려줘 관계 순서로 싣게 합니다.
 
     가까움은 순서에만 쓰입니다. 재지 못했다고 읽은 관계를 버리면 한 걸음이 통째로 사라집니다.

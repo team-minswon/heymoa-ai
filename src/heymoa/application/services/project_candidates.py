@@ -27,10 +27,10 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.knowledge_graph import GraphTraverser
 from heymoa.application.interfaces.meeting_analysis import TargetCollectionObserver
 from heymoa.application.interfaces.project_knowledge_index import (
-    AxisFloor,
-    KnowledgeAxes,
+    KnowledgeScoreDto,
     ProjectIndexCatchUp,
     ProjectKnowledgeIndex,
+    ScoreFloorDto,
 )
 from heymoa.application.policies.meeting_analysis import ProjectCandidatePolicy
 from heymoa.application.services.rank_fusion import fused_score, ranks_of
@@ -54,7 +54,7 @@ class ProjectCandidates:
         self._index = index
         self._graph = graph
         self._policy = policy
-        self._floor = AxisFloor(policy.trigram_threshold, policy.semantic_threshold)
+        self._floor = ScoreFloorDto(policy.trigram_threshold, policy.semantic_threshold)
         self._observer = observer
         self._monotonic = monotonic
 
@@ -187,7 +187,9 @@ class ProjectCandidates:
         )
         return targets, relations
 
-    def _candidates_of(self, eligible: tuple[KnowledgeAxes, ...]) -> tuple[ApprovedReference, ...]:
+    def _candidates_of(
+        self, eligible: tuple[KnowledgeScoreDto, ...]
+    ) -> tuple[ApprovedReference, ...]:
         """문턱을 넘은 항목을 두 축 순위로 합쳐 후보 상한까지 고릅니다.
 
         의미 축은 임베딩이 있는 항목끼리만 세우고, 동점은 항목 id 순입니다.

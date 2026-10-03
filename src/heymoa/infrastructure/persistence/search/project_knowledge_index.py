@@ -27,10 +27,10 @@ from heymoa.application.dto.meeting_analysis.input import MeetingProposal
 from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.project_knowledge_index import (
-    AxisFloor,
-    EligibleAxes,
-    KnowledgeAxes,
+    EligibleScoresDto,
+    KnowledgeScoreDto,
     ProjectKnowledgeIndex,
+    ScoreFloorDto,
 )
 from heymoa.infrastructure.injection import Inject, component
 from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
@@ -55,7 +55,7 @@ _ITEMS = cast(Table, ProjectKnowledgeItemRecord.__table__)
 _VERSION = ProjectKnowledgeVersionRecord
 _TEXTS = ARRAY(Text())
 
-_EVERY_PAIR = AxisFloor(surface=0.0, semantic=1.0)
+_EVERY_PAIR = ScoreFloorDto(surface=0.0, semantic=1.0)
 """`similarity()` 는 0 이상이라 표면 문턱 0 이면 모든 쌍이 넘습니다."""
 
 
@@ -96,22 +96,22 @@ class PgProjectKnowledgeIndex(BaseDao, ProjectKnowledgeIndex):
 
     async def measure_axes(
         self, project_id: Tsid, queries: tuple[str, ...]
-    ) -> tuple[tuple[KnowledgeAxes, ...], ...]:
+    ) -> tuple[tuple[KnowledgeScoreDto, ...], ...]:
         if not queries or not await self._count_items(project_id):
             return tuple(() for _ in queries)
         vectors = await self._embed(list(queries))
         return await self._measure(project_id, queries, vectors, _EVERY_PAIR)
 
     async def measure_eligible(
-        self, project_id: Tsid, proposals: tuple[MeetingProposal, ...], floor: AxisFloor
-    ) -> EligibleAxes:
+        self, project_id: Tsid, proposals: tuple[MeetingProposal, ...], floor: ScoreFloorDto
+    ) -> EligibleScoresDto:
         items = await self._count_items(project_id) if proposals else 0
         if not items:
-            return EligibleAxes(tuple(() for _ in proposals), 0)
+            return EligibleScoresDto(tuple(() for _ in proposals), 0)
         texts = tuple(proposal.content for proposal in proposals)
         vectors = await self._proposal_vectors(proposals)
         per_query = await self._measure(project_id, texts, vectors, floor)
-        return EligibleAxes(per_query, len(proposals) * items)
+        return EligibleScoresDto(per_query, len(proposals) * items)
 
     @transactional()
     def _save_version(self, project_id: Tsid, approval_version: int) -> None:
@@ -200,9 +200,9 @@ class PgProjectKnowledgeIndex(BaseDao, ProjectKnowledgeIndex):
         project_id: Tsid,
         queries: tuple[str, ...],
         vectors: list[str],
-        floor: AxisFloor,
-    ) -> tuple[tuple[KnowledgeAxes, ...], ...]:
-        measured: list[list[KnowledgeAxes]] = [[] for _ in queries]
+        floor: ScoreFloorDto,
+    ) -> tuple[tuple[KnowledgeScoreDto, ...], ...]:
+        measured: list[list[KnowledgeScoreDto]] = [[] for _ in queries]
         # 같은 항목이 질의마다 한 줄씩 옵니다. 항목마다 한 번만 풉니다.
         references: dict[tuple[str, int], ApprovedReference] = {}
         statement = _measure_statement(project_id, queries, vectors, floor)
@@ -211,7 +211,7 @@ class PgProjectKnowledgeIndex(BaseDao, ProjectKnowledgeIndex):
             if key not in references:
                 references[key] = ApprovedReference(parse_tsid(item_id), key[1])
             measured[int(ordinal) - 1].append(
-                KnowledgeAxes(
+                KnowledgeScoreDto(
                     references[key],
                     float(surface),
                     None if semantic is None else float(semantic),
@@ -336,7 +336,7 @@ def _upsert_items() -> Any:
 
 
 def _measure_statement(
-    project_id: Tsid, queries: tuple[str, ...], vectors: list[str], floor: AxisFloor
+    project_id: Tsid, queries: tuple[str, ...], vectors: list[str], floor: ScoreFloorDto
 ) -> Select[Any]:
     """질의 전체를 한 번에 잽니다. 프로젝트로 좁히고 나면 질의마다 항목 전체를 재는 전수 계산이면 충분합니다.
 

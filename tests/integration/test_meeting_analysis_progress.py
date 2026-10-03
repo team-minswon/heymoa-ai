@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import delete, event
 from sqlalchemy.orm import Session
 
-from heymoa.application.dto.meeting_analysis.progress import AnalysisProgress
+from heymoa.application.dto.meeting_analysis.progress import AnalysisProgressDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus
 from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
@@ -38,7 +38,7 @@ def database(schema: str) -> Iterator[TransactionRunner]:
 
 
 async def test_진행_없음은_명시적인_빈_이력입니다(database: TransactionRunner) -> None:
-    assert await PgMeetingAnalysisProgress(database).load_progress(NOTE) == AnalysisProgress(
+    assert await PgMeetingAnalysisProgress(database).load_progress(NOTE) == AnalysisProgressDto(
         None, ()
     )
 

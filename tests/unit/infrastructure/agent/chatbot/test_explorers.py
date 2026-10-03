@@ -22,7 +22,7 @@ from heymoa.application.dto.turn_events import (
     TurnEvent,
     TurnFinished,
 )
-from heymoa.application.interfaces.transcript_search import RetrievedHit
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.application.services.turn_context import TurnScopedContexts
 from heymoa.domain.exceptions import SearchUnavailableError
@@ -48,9 +48,9 @@ POLICIES = load_policies()
 
 
 class _Search:
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
+    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHitDto]:
         hit = SearchHit(NOTE, SAID, 60_000)
-        return [RetrievedHit(hit, frozenset({RetrievalChannel.VECTOR}))]
+        return [RetrievedHitDto(hit, frozenset({RetrievalChannel.VECTOR}))]
 
     async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:
         return frozenset(note_ids)
@@ -311,7 +311,7 @@ class _CountingSearch(_Search):
         self.asked: list[str] = []
         self._failing = failing
 
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
+    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHitDto]:
         self.asked.append(query)
         if query == self._failing:
             raise SearchUnavailableError("색인이 답하지 않습니다")
@@ -321,7 +321,7 @@ class _CountingSearch(_Search):
 class _BrokenSearch(_Search):
     """색인이 늘 답하지 않습니다."""
 
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
+    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHitDto]:
         raise SearchUnavailableError("색인이 답하지 않습니다")
 
 

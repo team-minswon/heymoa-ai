@@ -3,7 +3,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from heymoa.application.dto.live.utterance import Utterance
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.interfaces.transcript_units import BatchUnit, TranscriptUnits
+from heymoa.application.interfaces.transcript_units import BatchUnitDto, TranscriptUnits
 from heymoa.domain.value_objects.unit_kind import UnitKind
 from heymoa.infrastructure.injection import component
 from heymoa.infrastructure.persistence.database.columns import fixed
@@ -29,7 +29,7 @@ _SEGMENT = TranscriptUnitSegmentRecord
 @component
 class PgTranscriptUnits(BaseDao, TranscriptUnits):
     @transactional()
-    def record_batch(self, unit: BatchUnit) -> bool:
+    def record_batch(self, unit: BatchUnitDto) -> bool:
         """배치 하나를 남깁니다. 커터가 이미 전사를 덮었으면(CHUNK) 남기지 않고 거짓입니다.
 
         재적재(`PgTranscriptIndex.reindex`)와 같은 회의 잠금을 잡아 둘이 엇갈리지 않습니다.

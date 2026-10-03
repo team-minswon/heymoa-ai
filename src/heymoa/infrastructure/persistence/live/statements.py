@@ -5,7 +5,7 @@ from datetime import datetime
 from sqlalchemy.dialects.postgresql import Insert, insert
 from sqlalchemy.sql.dml import ReturningInsert
 
-from heymoa.application.dto.live.dispatch import Attempt
+from heymoa.application.dto.live.dispatch import AttemptDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 from heymoa.infrastructure.persistence.database.columns import fixed
@@ -80,7 +80,9 @@ def ensure_progress_statement(note_id: Tsid) -> Insert:
     )
 
 
-def open_attempt_statement(attempt: Attempt, started_at: datetime) -> ReturningInsert[tuple[Tsid]]:
+def open_attempt_statement(
+    attempt: AttemptDto, started_at: datetime
+) -> ReturningInsert[tuple[Tsid]]:
     """시도를 엽니다. 회의에 이미 열린 시도가 있으면(`ix_live_context_attempts_open`) 아무것도 안 넣습니다."""
     return (
         insert(LiveAttemptRecord)

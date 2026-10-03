@@ -34,7 +34,7 @@ from heymoa.application.interfaces.relations import (
     RelationArrivals,
     RelationFlow,
     RelationLeases,
-    UnjudgedNote,
+    UnjudgedNoteDto,
 )
 
 __all__ = [
@@ -310,7 +310,7 @@ class LiveRelationService:
                 counts.pop(change.target.id.to_string(), None)
 
     async def _load_snapshot_marking_closed(
-        self, note: UnjudgedNote
+        self, note: UnjudgedNoteDto
     ) -> tuple[LiveSnapshot, Sequence[Change]]:
         """마지막으로 적용한 전사 자리의 스냅숏을 읽습니다.
 

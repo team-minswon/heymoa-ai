@@ -12,10 +12,10 @@ from collections.abc import Sequence
 from heymoa.application.dto.live import LiveSnapshot, Proposal
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.proposal_index import (
-    IndexedProposal,
-    RelatedProbe,
+    ProposalScoreDto,
+    RelatedQueryDto,
     ShortlistIndex,
-    ShortlistProbe,
+    ShortlistQueryDto,
 )
 
 __all__ = ["SnapshotShortlistIndex"]
@@ -36,16 +36,16 @@ class SnapshotShortlistIndex(ShortlistIndex):
         self._by_note[snapshot.note_id] = snapshot.proposals
         return snapshot
 
-    async def measure_axes(self, probe: ShortlistProbe) -> tuple[IndexedProposal, ...]:
+    async def measure_axes(self, probe: ShortlistQueryDto) -> tuple[ProposalScoreDto, ...]:
         return self._flat(probe.note_id)
 
     async def measure_related(
-        self, note_id: Tsid, probes: Sequence[RelatedProbe]
-    ) -> tuple[tuple[IndexedProposal, ...], ...]:
+        self, note_id: Tsid, probes: Sequence[RelatedQueryDto]
+    ) -> tuple[tuple[ProposalScoreDto, ...], ...]:
         return tuple(self._flat(note_id) for _ in probes)
 
-    def _flat(self, note_id: Tsid) -> tuple[IndexedProposal, ...]:
+    def _flat(self, note_id: Tsid) -> tuple[ProposalScoreDto, ...]:
         return tuple(
-            IndexedProposal(proposal_id=proposal.id, surface=0.0, semantic=None)
+            ProposalScoreDto(proposal_id=proposal.id, surface=0.0, semantic=None)
             for proposal in self._by_note.get(note_id, ())
         )

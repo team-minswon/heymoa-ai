@@ -27,7 +27,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
-from heymoa.application.interfaces.proposal_index import ShortlistIndex, ShortlistProbe
+from heymoa.application.interfaces.proposal_index import ShortlistIndex, ShortlistQueryDto
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import NodeSpec
 from heymoa.application.services.live.proposal_budget import validate_proposals
@@ -149,7 +149,7 @@ def _retrieve_node(
         model_input = state[INPUT]
         query = build_retrieval_query(model_input, policy.retrieval_scope)
         embedding = await vectors.embed_query(query) if vectors is not None else None
-        measured = await index.measure_axes(ShortlistProbe(snapshot.note_id, query, embedding))
+        measured = await index.measure_axes(ShortlistQueryDto(snapshot.note_id, query, embedding))
         return {
             INPUT: retrieve_proposals(model_input, snapshot.proposals, measured, tokenizer, policy)
         }

@@ -5,7 +5,7 @@ from sqlalchemy import BigInteger, DateTime, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from heymoa.application.dto.live.dispatch import Attempt, LiveProgress
+from heymoa.application.dto.live.dispatch import AttemptDto, LiveProgressDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 from heymoa.infrastructure.persistence.database.columns import Base, TsidColumn, text_enum
@@ -35,8 +35,8 @@ class LiveProgressRecord(Base):
     relation_lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     """관계 흐름을 도는 태스크의 임대가 끝나는 DB 시각입니다. 지나면 다른 태스크가 넘겨받습니다."""
 
-    def to_progress(self) -> LiveProgress:
-        return LiveProgress(
+    def to_progress(self) -> LiveProgressDto:
+        return LiveProgressDto(
             note_id=self.note_id,
             watermark_sequence=self.watermark_sequence,
             boundary_sequence=self.boundary_sequence,
@@ -66,8 +66,8 @@ class LiveAttemptRecord(Base):
     relayed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     """마지막으로 다시 든 시각입니다. 같은 구간의 재처리 회차를 되짚을 때 봅니다."""
 
-    def to_attempt(self) -> Attempt:
-        return Attempt(
+    def to_attempt(self) -> AttemptDto:
+        return AttemptDto(
             run_key=self.run_key,
             note_id=self.note_id,
             from_sequence=self.from_sequence,

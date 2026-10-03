@@ -12,7 +12,7 @@ from heymoa.application.dto.meeting_analysis.result import (
 )
 from heymoa.application.dto.meeting_analysis.run import (
     ArchivedRegion,
-    MeetingRun,
+    MeetingAnalysisRunDto,
     MeetingRunStatus,
 )
 from heymoa.application.dto.meeting_analysis.summary import ClusterSet, SummaryResult
@@ -23,8 +23,8 @@ from heymoa.infrastructure.observability.meeting_analysis import MeetingAnalysis
 from heymoa.infrastructure.observability.metrics import TurnMetrics
 
 
-def _terminal(*results: ArchivedRegion) -> MeetingRun:
-    return MeetingRun(
+def _terminal(*results: ArchivedRegion) -> MeetingAnalysisRunDto:
+    return MeetingAnalysisRunDto(
         Tsid(1),
         Tsid(2),
         "input-1",
@@ -50,7 +50,7 @@ def _key(region: str, outcome: str, code: str) -> _Key:
     return (("code", code), ("outcome", outcome), ("region", region))
 
 
-def _counts(*runs: MeetingRun) -> dict[_Key, int]:
+def _counts(*runs: MeetingAnalysisRunDto) -> dict[_Key, int]:
     reader = InMemoryMetricReader()
     provider = MeterProvider(metric_readers=[reader])
     observer = MeetingAnalysisObserver(provider.get_meter("test"))

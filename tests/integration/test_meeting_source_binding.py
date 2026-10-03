@@ -5,9 +5,9 @@ from typing import Any
 import httpx
 import pytest
 
-from heymoa.application.dto.live.dispatch import LiveProgress
+from heymoa.application.dto.live.dispatch import LiveProgressDto
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequest
-from heymoa.application.dto.meeting_analysis.progress import AnalysisAttempt, AnalysisProgress
+from heymoa.application.dto.meeting_analysis.progress import AnalysisAttemptDto, AnalysisProgressDto
 from heymoa.application.dto.meeting_analysis.run import MeetingRunConflictError
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.policies.callback import TrustedOrigins
@@ -47,10 +47,10 @@ def _request(payload: Any) -> MeetingAnalysisRequest:
 
 
 class _Progress:
-    async def load_progress(self, note_id: Tsid) -> AnalysisProgress:
-        return AnalysisProgress(
-            LiveProgress(note_id, 1, 1),
-            (AnalysisAttempt(Tsid(300), note_id, 1, 1, AttemptStatus.PROCESSED),),
+    async def load_progress(self, note_id: Tsid) -> AnalysisProgressDto:
+        return AnalysisProgressDto(
+            LiveProgressDto(note_id, 1, 1),
+            (AnalysisAttemptDto(Tsid(300), note_id, 1, 1, AttemptStatus.PROCESSED),),
         )
 
 

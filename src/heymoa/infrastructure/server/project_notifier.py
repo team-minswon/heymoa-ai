@@ -2,7 +2,7 @@ import logging
 
 import httpx
 
-from heymoa.application.dto.project_analysis.run import ProjectRun
+from heymoa.application.dto.project_analysis.run import ProjectAnalysisRunDto
 from heymoa.application.interfaces.project_analysis import ProjectResultNotifier
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
@@ -18,7 +18,7 @@ class HttpProjectResultNotifier(ProjectResultNotifier):
     def __init__(self, client: httpx.AsyncClient) -> None:
         self._client = client
 
-    async def notify(self, run: ProjectRun, target: CallbackTarget) -> None:
+    async def notify(self, run: ProjectAnalysisRunDto, target: CallbackTarget) -> None:
         body = ProjectAnalysisCallback.of(run)
         request = self._client.build_request(
             "POST", target.url, json=body.model_dump(mode="json", exclude_unset=True)

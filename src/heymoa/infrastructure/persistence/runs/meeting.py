@@ -11,8 +11,8 @@ from heymoa.application.dto.meeting_analysis.result import (
     RegionSuccess,
 )
 from heymoa.application.dto.meeting_analysis.run import (
+    MeetingAnalysisRunDto,
     MeetingNoteDeletedError,
-    MeetingRun,
     MeetingRunConflictError,
     MeetingRunStatus,
 )
@@ -30,12 +30,12 @@ __all__ = ["PgMeetingRuns"]
 
 
 @component
-class PgMeetingRuns(PgRuns[MeetingRun], MeetingRuns):
+class PgMeetingRuns(PgRuns[MeetingAnalysisRunDto], MeetingRuns):
     record_type = MeetingRunRecord
     missing = MeetingRunConflictError
 
     @transactional()
-    def accept(self, job: MeetingAnalysisJob) -> MeetingRun:
+    def accept(self, job: MeetingAnalysisJob) -> MeetingAnalysisRunDto:
         session = current_session()
         # 삭제 전에 보낸 요청이 NOTE_DELETED 뒤에 오면 행이 영구히 남습니다 (APP-711).
         if session.scalar(select(exists().where(DeletedNoteRecord.note_id == job.inputs.note_id))):
@@ -64,7 +64,7 @@ class PgMeetingRuns(PgRuns[MeetingRun], MeetingRuns):
         return run
 
     @transactional()
-    def interrupt_stale(self, run_id: Tsid) -> MeetingRun | None:
+    def interrupt_stale(self, run_id: Tsid) -> MeetingAnalysisRunDto | None:
         now = database_now()
         return self._take(run_id, lambda run: run.interrupt_stale(now))
 
@@ -75,10 +75,10 @@ class PgMeetingRuns(PgRuns[MeetingRun], MeetingRuns):
         owner: Tsid,
         region: AnalysisRegion,
         result: RegionSuccess[RegionResult] | RegionFailure,
-    ) -> MeetingRun:
+    ) -> MeetingAnalysisRunDto:
         archived = archive_region(region, result)
         return self._change(run_id, lambda run: run.record_region(owner, archived))
 
     @transactional()
-    def interrupt(self, run_id: Tsid, expected_owner: Tsid) -> MeetingRun:
+    def interrupt(self, run_id: Tsid, expected_owner: Tsid) -> MeetingAnalysisRunDto:
         return self._change(run_id, lambda run: run.interrupt(expected_owner))

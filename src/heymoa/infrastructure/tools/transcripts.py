@@ -21,7 +21,7 @@ from heymoa.application.dto.notes import (
     WorkspaceNotes,
 )
 from heymoa.application.dto.turn_events import ToolTarget
-from heymoa.application.interfaces.transcript_search import RetrievedHit, TranscriptSearch
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptSearch
 from heymoa.application.policies.chat import RenderingLimits
 from heymoa.application.services.chat_references import ChatReferences
 from heymoa.application.services.failure_sites import failure_where
@@ -129,7 +129,7 @@ async def _search(
     chosen: tuple[str, ...],
     query: str,
     want: int,
-) -> list[RetrievedHit]:
+) -> list[RetrievedHitDto]:
     """`notes` 를 줬으면 그 회의들 안에서, 아니면 붙인 범위를 먼저 채우고 워크스페이스로 넓혀 찾습니다.
 
     ★ **범위는 힌트입니다.** 붙인 범위가 검색 집합을 닫으면 「옆 회의록에 답이 있는데 없다고 답하는」
@@ -155,14 +155,14 @@ async def _nothing_found(
 
 
 async def _render(
-    found: list[RetrievedHit],
+    found: list[RetrievedHitDto],
     queries: list[str],
     allowed: WorkspaceNotes,
     context: AgentContext,
     budget: LineBudget,
 ) -> tuple[str, ToolResult]:
     """찾은 조각을 회의마다 묶어 그 회의 전사의 줄로 되짚습니다. 관련도가 높은 회의가 앞에 섭니다."""
-    by_note: dict[str, list[RetrievedHit]] = {}
+    by_note: dict[str, list[RetrievedHitDto]] = {}
     for each in found:
         by_note.setdefault(each.hit.note_id, []).append(each)
     snapshots = await asyncio.gather(*(_read_note(context, note_id) for note_id in by_note))

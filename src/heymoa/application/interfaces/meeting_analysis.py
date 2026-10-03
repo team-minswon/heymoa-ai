@@ -5,7 +5,7 @@ from heymoa.application.dto.meeting_analysis.agenda import AgendaSummary
 from heymoa.application.dto.meeting_analysis.assignment import AssignmentDrafts, AssignmentInput
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob, MeetingAnalysisRequest
-from heymoa.application.dto.meeting_analysis.progress import AnalysisProgress
+from heymoa.application.dto.meeting_analysis.progress import AnalysisProgressDto
 from heymoa.application.dto.meeting_analysis.project_relation import (
     ProjectRelationDrafts,
     ProjectRelationInput,
@@ -21,7 +21,7 @@ from heymoa.application.dto.meeting_analysis.result import (
     RegionResult,
     RegionSuccess,
 )
-from heymoa.application.dto.meeting_analysis.run import MeetingRun
+from heymoa.application.dto.meeting_analysis.run import MeetingAnalysisRunDto
 from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
@@ -55,7 +55,7 @@ class MeetingAnalysisProgress(Protocol):
     저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다.
     """
 
-    async def load_progress(self, note_id: Tsid) -> AnalysisProgress:
+    async def load_progress(self, note_id: Tsid) -> AnalysisProgressDto:
         """terminal·실패 이력을 포함하며, 저장된 진행이 없는 경우와 조회 실패를 구분합니다."""
         ...
 
@@ -156,6 +156,6 @@ class MeetingRegionGeneration(Protocol):
 
 
 class MeetingResultNotifier(Protocol):
-    async def notify(self, run: MeetingRun, target: CallbackTarget) -> None:
+    async def notify(self, run: MeetingAnalysisRunDto, target: CallbackTarget) -> None:
         """보관된 종결 결과만 전달합니다. 전달 실패는 전파하며 결과를 다시 생성하지 않습니다."""
         ...

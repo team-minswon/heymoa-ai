@@ -16,9 +16,9 @@ from heymoa.application.dto.live.proposal import Proposal
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.errors import LiveAuthError
 from heymoa.application.interfaces.proposal_index import (
-    EmbeddingFill,
-    RelatedProbe,
-    ShortlistProbe,
+    EmbeddingFillDto,
+    RelatedQueryDto,
+    ShortlistQueryDto,
 )
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
@@ -198,7 +198,7 @@ async def test_이미_채운_행은_다시_안_삽니다(index: PgProposalIndex)
     await index.upsert_proposals(NOTE, [_revision()])
     await index.fill_embeddings(NOTE, 10)
 
-    assert await index.fill_embeddings(NOTE, 10) == EmbeddingFill(0, pending=False)
+    assert await index.fill_embeddings(NOTE, 10) == EmbeddingFillDto(0, pending=False)
 
 
 async def test_표면형_축은_배치_텍스트와_겹치는_후보를_높게_잽니다(
@@ -213,7 +213,7 @@ async def test_표면형_축은_배치_텍스트와_겹치는_후보를_높게_�
         ],
     )
 
-    measured = await index.measure_axes(ShortlistProbe(NOTE, "금요일에 배포한다", None))
+    measured = await index.measure_axes(ShortlistQueryDto(NOTE, "금요일에 배포한다", None))
     surface = {item.proposal_id: item.surface for item in measured}
 
     assert surface[CANDIDATE] > surface[other]
@@ -223,7 +223,7 @@ async def test_임베딩이_없으면_의미_축이_비어_옵니다(index: PgPr
     """방금 생긴 후보의 정상 상태입니다. 두 축으로 서야 합니다."""
     await index.upsert_proposals(NOTE, [_revision()])
 
-    measured = await index.measure_axes(ShortlistProbe(NOTE, "배포", (0.1,) * 1536))
+    measured = await index.measure_axes(ShortlistQueryDto(NOTE, "배포", (0.1,) * 1536))
 
     assert measured[0].semantic is None
 
@@ -232,7 +232,7 @@ async def test_질의_임베딩이_없으면_의미_축을_안_잽니다(index: 
     await index.upsert_proposals(NOTE, [_revision()])
     await index.fill_embeddings(NOTE, 10)
 
-    measured = await index.measure_axes(ShortlistProbe(NOTE, "배포", None))
+    measured = await index.measure_axes(ShortlistQueryDto(NOTE, "배포", None))
 
     assert measured[0].semantic is None
 
@@ -241,7 +241,7 @@ async def test_다른_회의의_후보는_안_섞입니다(index: PgProposalInde
     other_note = parse_tsid("0K9GVJT2C4Q2E")
     await index.upsert_proposals(other_note, [_revision()])
 
-    assert await index.measure_axes(ShortlistProbe(NOTE, "배포", None)) == ()
+    assert await index.measure_axes(ShortlistQueryDto(NOTE, "배포", None)) == ()
 
 
 async def test_관계_질의는_질의마다_따로_잽니다(index: PgProposalIndex) -> None:
@@ -255,7 +255,8 @@ async def test_관계_질의는_질의마다_따로_잽니다(index: PgProposalI
     )
 
     measured = await index.measure_related(
-        NOTE, [RelatedProbe(CANDIDATE, "회의실을 옮긴다"), RelatedProbe(other, "금요일에 배포")]
+        NOTE,
+        [RelatedQueryDto(CANDIDATE, "회의실을 옮긴다"), RelatedQueryDto(other, "금요일에 배포")],
     )
     best = [max(axes, key=lambda item: item.surface).proposal_id for axes in measured]
 
@@ -266,7 +267,7 @@ async def test_관계_질의의_의미_축은_그_명제의_임베딩으로_잽�
     await index.upsert_proposals(NOTE, [_revision()])
     await index.fill_embeddings(NOTE, 10)
 
-    measured = await index.measure_related(NOTE, [RelatedProbe(CANDIDATE, "배포")])
+    measured = await index.measure_related(NOTE, [RelatedQueryDto(CANDIDATE, "배포")])
 
     assert measured[0][0].semantic is not None
 
@@ -278,7 +279,7 @@ async def test_관계_질의의_명제가_색인에_없으면_의미_축_없이_
     await index.fill_embeddings(NOTE, 10)
 
     measured = await index.measure_related(
-        NOTE, [RelatedProbe(parse_tsid("0K9GVJT2C4Q2E"), "배포")]
+        NOTE, [RelatedQueryDto(parse_tsid("0K9GVJT2C4Q2E"), "배포")]
     )
 
     assert [item.semantic for item in measured[0]] == [None]
@@ -287,7 +288,7 @@ async def test_관계_질의의_명제가_색인에_없으면_의미_축_없이_
 async def test_관계_질의는_다른_회의의_명제를_안_섞습니다(index: PgProposalIndex) -> None:
     await index.upsert_proposals(parse_tsid("0K9GVJT2C4Q2E"), [_revision()])
 
-    assert await index.measure_related(NOTE, [RelatedProbe(CANDIDATE, "배포")]) == ((),)
+    assert await index.measure_related(NOTE, [RelatedQueryDto(CANDIDATE, "배포")]) == ((),)
 
 
 async def test_한_페이지에_온_두_revision도_최신이_섭니다(
@@ -326,7 +327,7 @@ async def test_한도를_넘게_남으면_남은_것이_있다고_알립니다(e
     fill = await index.fill_embeddings(NOTE, 1)
     database.engine.dispose()
 
-    assert fill == EmbeddingFill(1, pending=True)
+    assert fill == EmbeddingFillDto(1, pending=True)
 
 
 async def test_provider가_빈_응답을_줘도_남은_것을_알립니다(empty: str) -> None:
@@ -343,7 +344,7 @@ async def test_provider가_빈_응답을_줘도_남은_것을_알립니다(empty
     fill = await index.fill_embeddings(NOTE, 10)
     database.engine.dispose()
 
-    assert fill == EmbeddingFill(0, pending=True)
+    assert fill == EmbeddingFillDto(0, pending=True)
 
 
 async def test_비슷한_배치가_낳은_후보에_되살리기_순위를_답니다(
@@ -356,7 +357,7 @@ async def test_비슷한_배치가_낳은_후보에_되살리기_순위를_답�
     await index.upsert_proposals(NOTE, [_revision()])
     await index.fill_embeddings(NOTE, 10)
 
-    measured = await index.measure_axes(ShortlistProbe(NOTE, "배포", (0.1,) * 1536))
+    measured = await index.measure_axes(ShortlistQueryDto(NOTE, "배포", (0.1,) * 1536))
 
     assert measured[0].revival_place == 1
 
@@ -369,7 +370,7 @@ async def test_어느_배치에도_안_걸린_후보는_되살리기_순위가_�
     await index.upsert_proposals(NOTE, [replace(_revision(), id=other, created_sequence=9)])
     await index.fill_embeddings(NOTE, 10)
 
-    measured = await index.measure_axes(ShortlistProbe(NOTE, "배포", (0.1,) * 1536))
+    measured = await index.measure_axes(ShortlistQueryDto(NOTE, "배포", (0.1,) * 1536))
 
     assert measured[0].revival_place is None
 
@@ -400,7 +401,7 @@ async def _revived(index: PgProposalIndex) -> list[int | None]:
         ],
     )
     await index.fill_embeddings(NOTE, 10)
-    measured = await index.measure_axes(ShortlistProbe(NOTE, "배포", (0.1,) * 1536))
+    measured = await index.measure_axes(ShortlistQueryDto(NOTE, "배포", (0.1,) * 1536))
     return [item.revival_place for item in measured]
 
 
@@ -427,7 +428,7 @@ async def test_질의_임베딩이_없으면_되살리기를_안_돕니다(index
     await index.upsert_proposals(NOTE, [_revision()])
     await index.fill_embeddings(NOTE, 10)
 
-    measured = await index.measure_axes(ShortlistProbe(NOTE, "배포", None))
+    measured = await index.measure_axes(ShortlistQueryDto(NOTE, "배포", None))
 
     assert measured[0].revival_place is None
 

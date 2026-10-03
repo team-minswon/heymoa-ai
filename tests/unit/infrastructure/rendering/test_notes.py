@@ -12,7 +12,7 @@ from heymoa.application.dto.notes import (
     NoteSummary,
     WorkspaceNotes,
 )
-from heymoa.application.interfaces.transcript_search import RetrievedHit
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.application.services.chat_references import ChatReferences
 from heymoa.domain.value_objects.search import SearchHit
@@ -238,7 +238,7 @@ def test_검색_결과의_회의록도_목록과_같은_번호를_받는다() ->
     listed = notes.index(workspace(brief("0NOTE00000001"), brief(second)), references)
     found = transcripts.hits(
         [
-            RetrievedHit(
+            RetrievedHitDto(
                 SearchHit(second, "배포 얘기", 30_000), frozenset({RetrievalChannel.VECTOR})
             )
         ],

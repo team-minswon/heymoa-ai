@@ -17,8 +17,8 @@ from tests.factories.policies import LANE
 from heymoa.application.dto.live import ClassificationResult, LiveSnapshot, ModelInput, Utterance
 from heymoa.application.dto.live.dispatch import (
     ApplyResult,
-    Attempt,
-    LiveProgress,
+    AttemptDto,
+    LiveProgressDto,
     MeetingDiscovery,
 )
 from heymoa.application.dto.live.segments import CommittedSegment, SegmentPage
@@ -154,9 +154,9 @@ def _result() -> ClassificationResult:
     )
 
 
-def _attempt(*, delivery_count: int = 1) -> Attempt:
+def _attempt(*, delivery_count: int = 1) -> AttemptDto:
     """열린 채 남은 시도입니다. 프로세스가 도중에 죽은 자리를 흉내 냅니다."""
-    return Attempt(RUN, NOTE, 1, 1, delivery_count=delivery_count)
+    return AttemptDto(RUN, NOTE, 1, 1, delivery_count=delivery_count)
 
 
 __all__ = [
@@ -170,8 +170,8 @@ __all__ = [
     "LiveSnapshot",
     "Utterance",
     "ApplyResult",
-    "Attempt",
-    "LiveProgress",
+    "AttemptDto",
+    "LiveProgressDto",
     "MeetingDiscovery",
     "SegmentPage",
     "CommittedSegment",

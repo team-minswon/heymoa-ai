@@ -20,7 +20,7 @@ from heymoa.application.interfaces.live.errors import (
     LiveContractError,
     LiveSnapshotStoppedError,
 )
-from heymoa.application.interfaces.live.indexing import LiveIndexProgress, UnindexedNote
+from heymoa.application.interfaces.live.indexing import LiveIndexProgress, UnindexedNoteDto
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.proposal_index import ProposalIndex
 from heymoa.application.policies.runtime import LiveLanePolicy
@@ -124,7 +124,7 @@ class LiveIndexService:
         return indexed
 
     async def _drop(
-        self, note: UnindexedNote, error: Exception, failures: list[IndexFailure]
+        self, note: UnindexedNoteDto, error: Exception, failures: list[IndexFailure]
     ) -> bool:
         """다시 해도 같은 답인 회의를 대기열에서 뺍니다. 지운 노트였으면 참입니다.
 
@@ -143,7 +143,7 @@ class LiveIndexService:
             failures.append(IndexFailure("index", type(drop_error).__name__, note.note_id))
         return False
 
-    async def _index_note(self, note: UnindexedNote) -> None:
+    async def _index_note(self, note: UnindexedNoteDto) -> None:
         """마지막 배치를 범위로 스냅숏을 읽어 명제 전부를 넣습니다.
 
         앞 맥락은 필요 없습니다. **다 한 뒤에 표시합니다** — 도중에 실패하거나 프로세스가 죽으면 표시가

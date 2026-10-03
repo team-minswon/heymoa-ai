@@ -6,7 +6,7 @@ from dataclasses import replace
 from langchain.tools import ToolRuntime
 
 from heymoa.application.dto.notes import MeetingStatus, NoteSnapshot, SpokenLine
-from heymoa.application.interfaces.transcript_search import RetrievedHit, TranscriptSearch
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptSearch
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
@@ -32,12 +32,14 @@ class _Search(TranscriptSearch):
         self._breaks = breaks
         self.scopes: list[NoteScope] = []
 
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
+    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHitDto]:
         self.scopes.append(scope)
         if self._breaks:
             raise SearchUnavailableError("검색이 내려갔습니다")
         hits = [SearchHit(NOTE_ID, f"말{at}", at * 60_000) for at in self._minutes]
-        return [RetrievedHit(each, frozenset({RetrievalChannel.VECTOR})) for each in hits][:limit]
+        return [RetrievedHitDto(each, frozenset({RetrievalChannel.VECTOR})) for each in hits][
+            :limit
+        ]
 
     async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:
         return frozenset(note_ids)

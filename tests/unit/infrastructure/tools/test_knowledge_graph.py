@@ -16,7 +16,7 @@ from heymoa.application.dto.project_knowledge import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.project_knowledge_index import (
-    KnowledgeAxes,
+    KnowledgeScoreDto,
     ProjectKnowledgeIndex,
 )
 from heymoa.application.services.chat_references import KnowledgeHandle
@@ -61,10 +61,10 @@ class _Index:
 
     async def measure_axes(
         self, project_id: Tsid, queries: tuple[str, ...]
-    ) -> tuple[tuple[KnowledgeAxes, ...], ...]:
+    ) -> tuple[tuple[KnowledgeScoreDto, ...], ...]:
         self.asked.append(queries)
         axes = tuple(
-            KnowledgeAxes(each.reference, 0.0, self._semantic.get(each.reference.id))
+            KnowledgeScoreDto(each.reference, 0.0, self._semantic.get(each.reference.id))
             for each in GRAPH.items
         )
         return tuple(axes for _ in queries)

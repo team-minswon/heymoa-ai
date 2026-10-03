@@ -9,7 +9,7 @@ from tests.doubles.live_progress.repository import FakeLiveProgresses
 from tests.unit.application.live.dispatch.data import NOTE, RUN, _discovery, _page
 from tests.unit.application.live.dispatch.fakes import _FailingSource, _service
 
-from heymoa.application.dto.live.dispatch import Attempt, LiveNoteState, MeetingDiscovery
+from heymoa.application.dto.live.dispatch import AttemptDto, LiveNoteStateDto, MeetingDiscovery
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.errors import LiveRetryableError
 from heymoa.application.services.live_dispatch.service import LiveDispatchService
@@ -22,7 +22,7 @@ class _BrokenState(FakeLiveProgresses):
         super().__init__()
         self._error = error
 
-    async def load_state(self, note_id: Tsid) -> LiveNoteState:
+    async def load_state(self, note_id: Tsid) -> LiveNoteStateDto:
         raise self._error
 
 
@@ -123,7 +123,7 @@ class _AlternatingState(FakeLiveProgresses):
         super().__init__()
         self._calls = 0
 
-    async def load_state(self, note_id: Tsid) -> LiveNoteState:
+    async def load_state(self, note_id: Tsid) -> LiveNoteStateDto:
         self._calls += 1
         if self._calls % 2:
             raise TimeoutError
@@ -153,10 +153,10 @@ class _Alternating(FakeLiveProgresses):
         super().__init__()
         self._failures = list(failures)
 
-    async def load_state(self, note_id: Tsid) -> LiveNoteState:
+    async def load_state(self, note_id: Tsid) -> LiveNoteStateDto:
         if self._failures.pop(0):
             raise TimeoutError
-        return LiveNoteState(None, Attempt(RUN, NOTE, 1, 1, started_at=datetime.now(UTC)))
+        return LiveNoteStateDto(None, AttemptDto(RUN, NOTE, 1, 1, started_at=datetime.now(UTC)))
 
 
 async def test_남이_처리_중이던_tick은_이어진_실패를_끊지_않습니다(

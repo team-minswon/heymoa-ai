@@ -12,7 +12,7 @@ from typing import Any
 
 from langchain.tools import ToolRuntime
 
-from heymoa.application.interfaces.transcript_search import RetrievedHit
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
 from heymoa.infrastructure.runtime import AgentContext
@@ -34,9 +34,9 @@ OUT_SCOPE = "0NOTEB0000002"
 ELSEWHERE = "0NOTEC0000003"
 
 
-def _retrieved(note_id: str) -> RetrievedHit:
-    """`channels` 는 비면 `RetrievedHit` 이 거절합니다 — 어느 레인이 올렸는지 없기 때문입니다."""
-    return RetrievedHit(
+def _retrieved(note_id: str) -> RetrievedHitDto:
+    """`channels` 는 비면 `RetrievedHitDto` 이 거절합니다 — 어느 레인이 올렸는지 없기 때문입니다."""
+    return RetrievedHitDto(
         hit=SearchHit(note_id=note_id, text="배포 얘기", start_ms=0),
         channels=frozenset({RetrievalChannel.VECTOR}),
     )
@@ -45,13 +45,13 @@ def _retrieved(note_id: str) -> RetrievedHit:
 class _Search:
     """무엇을 경계로 받았는지 **순서대로** 남깁니다. 순서가 곧 「먼저 본 곳」입니다."""
 
-    def __init__(self, hits: list[RetrievedHit] | None = None) -> None:
+    def __init__(self, hits: list[RetrievedHitDto] | None = None) -> None:
         self.scopes: list[NoteScope] = []
         self._hits = hits or []
 
     async def reindex(self, note_id: str, chunks: Any) -> None: ...
 
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
+    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHitDto]:
         self.scopes.append(scope)
         allowed = set(scope.note_ids)
         return [found for found in self._hits if found.hit.note_id in allowed][:limit]

@@ -19,7 +19,7 @@ import anyio
 from heymoa.application.dto.live.proposal import Proposal
 from heymoa.application.dto.relations import RelationCounts, RelationQuery
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.proposal_index import RelatedProbe, ShortlistIndex
+from heymoa.application.interfaces.proposal_index import RelatedQueryDto, ShortlistIndex
 from heymoa.application.interfaces.relations import (
     RelationArrivals,
     RelationJudge,
@@ -166,7 +166,7 @@ class RelationStage:
         return await self._arrivals.load_judged_propositions(note_id)
 
     async def rank_related(
-        self, note_id: Tsid, probes: Sequence[RelatedProbe], pool: Sequence[Proposal]
+        self, note_id: Tsid, probes: Sequence[RelatedQueryDto], pool: Sequence[Proposal]
     ) -> tuple[tuple[Proposal, ...], ...]:
         """질의마다 `pool` 을 분류 선별과 같은 순위로 세웁니다. 색인 호출은 질의 수와 관계없이 하나입니다.
 

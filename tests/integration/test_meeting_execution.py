@@ -19,7 +19,7 @@ from heymoa.application.dto.meeting_analysis.result import (
     RelationResult,
 )
 from heymoa.application.dto.meeting_analysis.run import (
-    MeetingRun,
+    MeetingAnalysisRunDto,
     MeetingRunStatus,
 )
 from heymoa.application.dto.project_knowledge import KnowledgeReader
@@ -91,10 +91,10 @@ class Generation:
 class Notifier:
     def __init__(self, runs: PgMeetingRuns) -> None:
         self.runs = runs
-        self.calls: list[tuple[MeetingRun, CallbackTarget]] = []
+        self.calls: list[tuple[MeetingAnalysisRunDto, CallbackTarget]] = []
         self.fail = False
 
-    async def notify(self, run: MeetingRun, target: CallbackTarget) -> None:
+    async def notify(self, run: MeetingAnalysisRunDto, target: CallbackTarget) -> None:
         assert await self.runs.load(run.run_id) == run
         assert run.status is MeetingRunStatus.TERMINAL
         self.calls.append((run, target))
@@ -136,7 +136,7 @@ def _execution(
     database: TransactionRunner,
     indexing: TranscriptIndexer,
     timeout: float = 60.0,
-    report_regions: Callable[[MeetingRun], None] | None = None,
+    report_regions: Callable[[MeetingAnalysisRunDto], None] | None = None,
 ) -> tuple[MeetingExecution, Generation, Notifier]:
     runs = PgMeetingRuns(database)
     generation = Generation()
@@ -222,7 +222,7 @@ async def test_동시_재접수와_실행은_하나의_생성으로_수렴합니
     accepted = await service.accept(request_body)
     assert accepted.status is MeetingRunStatus.ACCEPTED and not generation.calls
     generation.release = anyio.Event()
-    completed: list[MeetingRun] = []
+    completed: list[MeetingAnalysisRunDto] = []
 
     async def execute() -> None:
         completed.append(await service.execute(request_body))
@@ -355,7 +355,7 @@ async def test_취소는_전파하고_lock_해제_뒤에만_중단을_종결합�
 ) -> None:
     service, runs, generation, notifier = setup
     generation.release = anyio.Event()
-    completed: list[MeetingRun] = []
+    completed: list[MeetingAnalysisRunDto] = []
 
     async def execute() -> None:
         completed.append(await service.execute(request_body))
@@ -404,7 +404,7 @@ async def test_단순_재접수가_예약된_생성을_막지_않습니다(
     class PausedRead(PgMeetingRuns):
         pause = True
 
-        async def load(self, run_id: Tsid) -> MeetingRun | None:
+        async def load(self, run_id: Tsid) -> MeetingAnalysisRunDto | None:
             if self.pause:
                 self.pause = False
                 reached.set()
@@ -503,7 +503,7 @@ async def test_한_판_기한을_넘기면_끝난_영역을_실어_종결_콜백
 async def test_종결한_판의_영역_결과는_한_번만_알리고_재전달은_다시_알리지_않습니다(
     database: TransactionRunner, request_body: Any
 ) -> None:
-    reported: list[MeetingRun] = []
+    reported: list[MeetingAnalysisRunDto] = []
     service, _, _ = _execution(database, idle_indexing(), report_regions=reported.append)
     terminal = await service.execute(request_body)
     await service.execute(request_body)
@@ -514,7 +514,7 @@ async def test_종결한_판의_영역_결과는_한_번만_알리고_재전달�
 async def test_생성_스트림이_일찍_끝나_중단으로_닫아도_한_번만_알립니다(
     database: TransactionRunner, request_body: Any
 ) -> None:
-    reported: list[MeetingRun] = []
+    reported: list[MeetingAnalysisRunDto] = []
     service, generation, _ = _execution(database, idle_indexing(), report_regions=reported.append)
     generation.short = True
     terminal = await service.execute(request_body)
@@ -524,7 +524,7 @@ async def test_생성_스트림이_일찍_끝나_중단으로_닫아도_한_번�
 async def test_죽은_판을_재진입이_중단으로_닫을_때_한_번만_알립니다(
     database: TransactionRunner, request_body: Any
 ) -> None:
-    reported: list[MeetingRun] = []
+    reported: list[MeetingAnalysisRunDto] = []
     service, generation, _ = _execution(database, idle_indexing(), report_regions=reported.append)
     generation.crash = True
     with pytest.raises(RuntimeError, match="process stopped"):
@@ -537,7 +537,7 @@ async def test_죽은_판을_재진입이_중단으로_닫을_때_한_번만_알
 async def test_알리기가_실패해도_결과는_전달합니다(
     database: TransactionRunner, request_body: Any
 ) -> None:
-    def broken(run: MeetingRun) -> None:
+    def broken(run: MeetingAnalysisRunDto) -> None:
         raise RuntimeError("meter down")
 
     service, _, notifier = _execution(database, idle_indexing(), report_regions=broken)

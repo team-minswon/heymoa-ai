@@ -21,7 +21,7 @@ from heymoa.application.dto.meeting_analysis.result import (
 )
 from heymoa.application.dto.meeting_analysis.run import (
     ArchivedRegion,
-    MeetingRun,
+    MeetingAnalysisRunDto,
     MeetingRunStatus,
 )
 from heymoa.application.dto.project_knowledge import KnowledgeReader
@@ -43,17 +43,17 @@ class Clock:
 
 
 class MemoryRuns:
-    """보관소 대역입니다. 상태 전이는 실제와 같이 `MeetingRun` 이 합니다."""
+    """보관소 대역입니다. 상태 전이는 실제와 같이 `MeetingAnalysisRunDto` 이 합니다."""
 
     def __init__(self, clock: Clock | None = None) -> None:
-        self.rows: dict[Tsid, MeetingRun] = {}
+        self.rows: dict[Tsid, MeetingAnalysisRunDto] = {}
         self.clock = clock or Clock()
 
-    async def accept(self, job: MeetingAnalysisJob) -> MeetingRun:
+    async def accept(self, job: MeetingAnalysisJob) -> MeetingAnalysisRunDto:
         for run in self.rows.values():
             if run.request_id == job.request_id:
                 return run
-        run = MeetingRun(
+        run = MeetingAnalysisRunDto(
             job.request_id,
             job.run_id,
             job.input_version,
@@ -69,10 +69,10 @@ class MemoryRuns:
         self.rows[run.run_id] = run
         return run
 
-    async def load(self, run_id: Tsid) -> MeetingRun | None:
+    async def load(self, run_id: Tsid) -> MeetingAnalysisRunDto | None:
         return self.rows.get(run_id)
 
-    async def start(self, run_id: Tsid, owner: Tsid, lease_seconds: float) -> MeetingRun:
+    async def start(self, run_id: Tsid, owner: Tsid, lease_seconds: float) -> MeetingAnalysisRunDto:
         expires_at = self.clock() + timedelta(seconds=lease_seconds)
         return self._put(self.rows[run_id].start(owner, expires_at))
 
@@ -82,7 +82,7 @@ class MemoryRuns:
         owner: Tsid,
         region: AnalysisRegion,
         result: RegionSuccess[RegionResult] | RegionFailure,
-    ) -> MeetingRun:
+    ) -> MeetingAnalysisRunDto:
         archived = (
             ArchivedRegion(region, None, None, result)
             if isinstance(result, RegionFailure)
@@ -90,25 +90,25 @@ class MemoryRuns:
         )
         return self._put(self.rows[run_id].record_region(owner, archived))
 
-    async def interrupt(self, run_id: Tsid, expected_owner: Tsid) -> MeetingRun:
+    async def interrupt(self, run_id: Tsid, expected_owner: Tsid) -> MeetingAnalysisRunDto:
         return self._put(self.rows[run_id].interrupt(expected_owner))
 
-    async def restart_stale(self, run_id: Tsid) -> MeetingRun | None:
+    async def restart_stale(self, run_id: Tsid) -> MeetingAnalysisRunDto | None:
         return self._put_taken(self.rows[run_id].restart_stale(self.clock()))
 
-    async def interrupt_stale(self, run_id: Tsid) -> MeetingRun | None:
+    async def interrupt_stale(self, run_id: Tsid) -> MeetingAnalysisRunDto | None:
         return self._put_taken(self.rows[run_id].interrupt_stale(self.clock()))
 
-    async def drop_lease(self, run_id: Tsid, owner: Tsid) -> MeetingRun:
+    async def drop_lease(self, run_id: Tsid, owner: Tsid) -> MeetingAnalysisRunDto:
         return self._put(self.rows[run_id].drop_lease(owner, self.clock()))
 
-    async def release(self, run_id: Tsid, expected_owner: Tsid) -> MeetingRun:
+    async def release(self, run_id: Tsid, expected_owner: Tsid) -> MeetingAnalysisRunDto:
         return self._put(self.rows[run_id].release(expected_owner))
 
-    def _put_taken(self, run: MeetingRun | None) -> MeetingRun | None:
+    def _put_taken(self, run: MeetingAnalysisRunDto | None) -> MeetingAnalysisRunDto | None:
         return None if run is None else self._put(run)
 
-    def _put(self, run: MeetingRun) -> MeetingRun:
+    def _put(self, run: MeetingAnalysisRunDto) -> MeetingAnalysisRunDto:
         self.rows[run.run_id] = run
         return run
 
@@ -140,9 +140,9 @@ class Generation:
 
 class Notifier:
     def __init__(self) -> None:
-        self.runs: list[MeetingRun] = []
+        self.runs: list[MeetingAnalysisRunDto] = []
 
-    async def notify(self, run: MeetingRun, target: CallbackTarget) -> None:
+    async def notify(self, run: MeetingAnalysisRunDto, target: CallbackTarget) -> None:
         self.runs.append(run)
 
 
@@ -171,7 +171,9 @@ def request_body(meeting: MeetingInput) -> MeetingAnalysisRequest:
     )
 
 
-async def _running(runs: MemoryRuns, request: MeetingAnalysisRequest, owner: Tsid) -> MeetingRun:
+async def _running(
+    runs: MemoryRuns, request: MeetingAnalysisRequest, owner: Tsid
+) -> MeetingAnalysisRunDto:
     """다른 태스크가 이 요청을 시작해 둔 모양입니다."""
     run = await runs.accept(
         MeetingAnalysisJob(
@@ -289,7 +291,7 @@ async def test_종료로_끊긴_실행은_접수로_되돌리기만_하고_임�
     class Counting(MemoryRuns):
         drops = 0
 
-        async def drop_lease(self, run_id: Tsid, owner: Tsid) -> MeetingRun:
+        async def drop_lease(self, run_id: Tsid, owner: Tsid) -> MeetingAnalysisRunDto:
             self.drops += 1
             return await super().drop_lease(run_id, owner)
 
@@ -315,7 +317,7 @@ async def test_임대를_못_놓아도_원래_예외를_올리고_WARNING_을_�
     """정리 실패가 원래 실패를 가리면 큐 로그에 DB 오류만 남아 어디서 깨졌는지 모릅니다."""
 
     class StuckDrop(MemoryRuns):
-        async def drop_lease(self, run_id: Tsid, owner: Tsid) -> MeetingRun:
+        async def drop_lease(self, run_id: Tsid, owner: Tsid) -> MeetingAnalysisRunDto:
             raise OSError("db down")
 
     runs = StuckDrop()

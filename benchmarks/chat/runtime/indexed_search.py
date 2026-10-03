@@ -25,7 +25,7 @@ from benchmarks.chat.cases import ChatCase
 from benchmarks.chat.runtime.search import case_passages
 from heymoa.application.interfaces.proposal_search import ProposalSearch
 from heymoa.application.interfaces.transcript_search import (
-    RetrievedHit,
+    RetrievedHitDto,
     TranscriptIndexer,
     TranscriptSearch,
 )
@@ -164,7 +164,7 @@ class _CaseSearch(TranscriptSearch):
         self._stored = stored
         self._original = {key: note_id for note_id, key in stored.items()}
 
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
+    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHitDto]:
         # 케이스에 없는 회의록은 색인에도 없습니다. 빼고 물어야 남의 케이스 행에 안 닿습니다.
         keys = tuple(self._stored[note] for note in scope.note_ids if note in self._stored)
         if not keys:

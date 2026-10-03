@@ -22,7 +22,7 @@ from typing import Any, Protocol
 
 from benchmarks.live.ledger import LedgerConflictError
 from heymoa.application.dto.live import ClassificationResult, LiveSnapshot
-from heymoa.application.dto.live.dispatch import ApplyResult, LiveProgress, MeetingDiscovery
+from heymoa.application.dto.live.dispatch import ApplyResult, LiveProgressDto, MeetingDiscovery
 from heymoa.application.dto.live.proposal import Proposal
 from heymoa.application.dto.live.segments import CommittedSegment, SegmentPage
 from heymoa.application.dto.live.utterance import Utterance as LiveLine
@@ -32,8 +32,8 @@ from heymoa.application.interfaces.live.judge import PropositionJudge
 from heymoa.application.interfaces.live.payloads import ApplyRequestWriter
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.live.source import LiveSource
-from heymoa.application.interfaces.proposal_index import EmbeddingFill, ProposalIndex
-from heymoa.application.interfaces.transcript_units import BatchUnit, TranscriptUnits
+from heymoa.application.interfaces.proposal_index import EmbeddingFillDto, ProposalIndex
+from heymoa.application.interfaces.transcript_units import BatchUnitDto, TranscriptUnits
 from heymoa.application.policies.judgement import JudgementPolicy
 from heymoa.application.policies.runtime import BatchGatePolicy
 from heymoa.application.services.live_dispatch import LiveDispatchService
@@ -203,7 +203,7 @@ class _Fake(ContextClassifier):
 
 
 class _NoUnits(TranscriptUnits):
-    async def record_batch(self, unit: BatchUnit) -> bool:
+    async def record_batch(self, unit: BatchUnitDto) -> bool:
         return True
 
     async def load_lines(
@@ -216,8 +216,8 @@ class _NoIndex(ProposalIndex):
     async def upsert_proposals(self, note_id: Tsid, proposals: Sequence[Proposal]) -> None:
         return None
 
-    async def fill_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFill:
-        return EmbeddingFill(0, pending=False)
+    async def fill_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFillDto:
+        return EmbeddingFillDto(0, pending=False)
 
     async def find_unembedded_notes(self, limit: int) -> tuple[Tsid, ...]:
         return ()
@@ -245,7 +245,7 @@ class LaneReplay:
     batch_lines: list[int] = field(default_factory=list)
     ticks: int = 0
     complete: bool = False
-    final_progress: LiveProgress | None = None
+    final_progress: LiveProgressDto | None = None
     final: list[dict[str, Any]] = field(default_factory=list)
     """마지막 원장의 명제입니다(닫힌 것 포함)."""
     screened_answers: int = 0

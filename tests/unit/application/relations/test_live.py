@@ -6,10 +6,10 @@ from heymoa.application.dto.live.change import Change
 from heymoa.application.dto.relations import RelationQuery
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.proposal_index import (
-    IndexedProposal,
-    RelatedProbe,
+    ProposalScoreDto,
+    RelatedQueryDto,
     ShortlistIndex,
-    ShortlistProbe,
+    ShortlistQueryDto,
 )
 from heymoa.application.interfaces.relations import RelationJudge
 from heymoa.application.policies.relations import RelationPolicy
@@ -43,18 +43,18 @@ class _Index(ShortlistIndex):
     """명제 번호 → 표면형 점수를 질의마다 그대로 돌려주고, 받은 질의를 남깁니다."""
 
     def __init__(self, surface: Mapping[int, float] | None = None) -> None:
-        self.calls: list[tuple[RelatedProbe, ...]] = []
+        self.calls: list[tuple[RelatedQueryDto, ...]] = []
         self._surface = surface or {}
 
-    async def measure_axes(self, probe: ShortlistProbe) -> tuple[IndexedProposal, ...]:
+    async def measure_axes(self, probe: ShortlistQueryDto) -> tuple[ProposalScoreDto, ...]:
         raise AssertionError("관계 후보는 measure_related 로 잽니다")
 
     async def measure_related(
-        self, note_id: Tsid, probes: Sequence[RelatedProbe]
-    ) -> tuple[tuple[IndexedProposal, ...], ...]:
+        self, note_id: Tsid, probes: Sequence[RelatedQueryDto]
+    ) -> tuple[tuple[ProposalScoreDto, ...], ...]:
         self.calls.append(tuple(probes))
         measured = tuple(
-            IndexedProposal(Tsid(number), surface, None)
+            ProposalScoreDto(Tsid(number), surface, None)
             for number, surface in self._surface.items()
         )
         return tuple(measured for _ in probes)

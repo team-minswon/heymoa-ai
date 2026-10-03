@@ -8,7 +8,7 @@ from heymoa.application.dto.project_analysis.job import (
     ProjectSuccess,
 )
 from heymoa.application.dto.project_analysis.run import (
-    ProjectRun,
+    ProjectAnalysisRunDto,
     ProjectRunConflictError,
     ProjectRunStatus,
 )
@@ -25,12 +25,12 @@ __all__ = ["PgProjectRuns"]
 
 
 @component
-class PgProjectRuns(PgRuns[ProjectRun], ProjectRuns):
+class PgProjectRuns(PgRuns[ProjectAnalysisRunDto], ProjectRuns):
     record_type = ProjectRunRecord
     missing = ProjectRunConflictError
 
     @transactional()
-    def accept(self, job: ProjectAnalysisJob) -> ProjectRun:
+    def accept(self, job: ProjectAnalysisJob) -> ProjectAnalysisRunDto:
         snapshot = snapshot_job(job)
         request = job.request
         session = current_session()
@@ -59,6 +59,6 @@ class PgProjectRuns(PgRuns[ProjectRun], ProjectRuns):
     @transactional()
     def save_result(
         self, run_id: Tsid, owner: Tsid, result: ProjectSuccess | ProjectFailure
-    ) -> ProjectRun:
+    ) -> ProjectAnalysisRunDto:
         archived = archive_result(result)
         return self._change(run_id, lambda run: run.record_result(owner, archived))

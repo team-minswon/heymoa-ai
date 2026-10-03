@@ -5,7 +5,7 @@ from typing import NamedTuple
 
 from heymoa.application.dto.notes import NoteBrief, SpokenLine
 from heymoa.application.identifiers.ordinals import OrdinalTable
-from heymoa.application.interfaces.transcript_search import RetrievedHit
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto
 from heymoa.application.services.chat_references import ChatReferences
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 
@@ -86,7 +86,7 @@ def parse_stamp(text: str) -> int | None:
     return seconds
 
 
-def hits(found: list[RetrievedHit], references: ChatReferences) -> str:
+def hits(found: list[RetrievedHitDto], references: ChatReferences) -> str:
     """회의록 번호를 같이 씁니다. 모델이 그 번호로 노트를 통째로 읽을 수 있어야 합니다.
 
     히트 하나가 한 줄입니다. 본문에 줄바꿈이 있으면 빈칸으로 접습니다 -- 둘째 줄부터는

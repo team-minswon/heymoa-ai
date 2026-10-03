@@ -9,7 +9,7 @@ from collections.abc import Sequence
 
 import pytest
 
-from heymoa.application.interfaces.transcript_search import RetrievedHit, TranscriptSearch
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptSearch
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
@@ -24,9 +24,9 @@ class _Lane(TranscriptSearch):
         self._hits = hits
         self.asked_limit: int | None = None
 
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
+    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHitDto]:
         self.asked_limit = limit
-        return [RetrievedHit(hit, frozenset({self._channel})) for hit in self._hits[:limit]]
+        return [RetrievedHitDto(hit, frozenset({self._channel})) for hit in self._hits[:limit]]
 
     async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:
         return frozenset(hit.note_id for hit in self._hits if hit.note_id in note_ids)
@@ -103,7 +103,7 @@ def test_레인_없이는_만들_수_없다() -> None:
 
 
 class _Broken(TranscriptSearch):
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
+    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHitDto]:
         raise SearchUnavailableError("OperationalError")
 
     async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:

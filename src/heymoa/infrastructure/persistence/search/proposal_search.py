@@ -10,7 +10,7 @@ from typing import Annotated
 
 from sqlalchemy import Select, func, select
 
-from heymoa.application.interfaces.proposal_search import FoundProposal, ProposalSearch
+from heymoa.application.interfaces.proposal_search import FoundProposalDto, ProposalSearch
 from heymoa.application.services.rank_fusion import fuse_lists
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScope
@@ -44,7 +44,9 @@ class PgProposalSearch(BaseDao, ProposalSearch):
         self._embeddings = embeddings
         self._threshold = threshold
 
-    async def find_proposals(self, scope: NoteScope, query: str, limit: int) -> list[FoundProposal]:
+    async def find_proposals(
+        self, scope: NoteScope, query: str, limit: int
+    ) -> list[FoundProposalDto]:
         if not scope:
             return []
         settled = await asyncio.gather(
@@ -58,14 +60,14 @@ class PgProposalSearch(BaseDao, ProposalSearch):
         return fuse_lists(found)[:limit]
 
     @error_mapped(UNAVAILABLE)
-    async def _by_meaning(self, scope: NoteScope, query: str, limit: int) -> list[FoundProposal]:
+    async def _by_meaning(self, scope: NoteScope, query: str, limit: int) -> list[FoundProposalDto]:
         vector = await self._embeddings.aembed_query(query)
         return await self._nearest(scope.note_ids, vector, limit)
 
     @transactional(READ_ONLY)
     def _nearest(
         self, note_ids: Sequence[str], vector: list[float], limit: int
-    ) -> list[FoundProposal]:
+    ) -> list[FoundProposalDto]:
         statement = (
             _found()
             .where(_PROPOSAL.note_id.in_(note_ids), _PROPOSAL.embedding.is_not(None))
@@ -76,7 +78,9 @@ class PgProposalSearch(BaseDao, ProposalSearch):
 
     @error_mapped(UNAVAILABLE)
     @transactional(READ_ONLY)
-    def _by_surface(self, note_ids: Sequence[str], query: str, limit: int) -> list[FoundProposal]:
+    def _by_surface(
+        self, note_ids: Sequence[str], query: str, limit: int
+    ) -> list[FoundProposalDto]:
         """회의 몇 개로 좁힌 뒤의 전수 계산입니다. 회의 하나의 명제가 100 남짓이라 색인 없이 셉니다(0021).
 
         점수는 한 번만 계산합니다. 문턱 비교와 정렬에 같은 식을 두면 Postgres 가 두 번 계산합니다.
@@ -104,8 +108,8 @@ def _found() -> Select[tuple[str, str]]:
     return select(_PROPOSAL.note_id, _PROPOSAL.candidate_id)
 
 
-def _rows(statement: Select[tuple[str, str]]) -> list[FoundProposal]:
+def _rows(statement: Select[tuple[str, str]]) -> list[FoundProposalDto]:
     return [
-        FoundProposal(note_id=note_id, proposal_id=proposal_id)
+        FoundProposalDto(note_id=note_id, proposal_id=proposal_id)
         for note_id, proposal_id in current_session().execute(statement)
     ]

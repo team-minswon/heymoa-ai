@@ -10,7 +10,7 @@ from heymoa.application.identifiers.tsid import Tsid
 __all__ = [
     "ArchivedRegion",
     "MeetingNoteDeletedError",
-    "MeetingRun",
+    "MeetingAnalysisRunDto",
     "MeetingRunConflictError",
     "MeetingRunStatus",
 ]
@@ -46,7 +46,7 @@ class ArchivedRegion:
 
 
 @dataclass(frozen=True, slots=True)
-class MeetingRun:
+class MeetingAnalysisRunDto:
     request_id: Tsid
     run_id: Tsid
     input_version: str
@@ -83,7 +83,7 @@ class MeetingRun:
         if self.snapshot != snapshot:
             raise MeetingRunConflictError("동일 요청 식별자의 입력이 다릅니다")
 
-    def start(self, owner: Tsid, lease_expires_at: datetime) -> "MeetingRun":
+    def start(self, owner: Tsid, lease_expires_at: datetime) -> "MeetingAnalysisRunDto":
         if self.status is not MeetingRunStatus.ACCEPTED:
             raise MeetingRunConflictError("접수 상태의 실행만 시작할 수 있습니다")
         return replace(
@@ -94,13 +94,13 @@ class MeetingRun:
         """살아 있는 소유자가 실행 중인지입니다."""
         return self.status is MeetingRunStatus.RUNNING and holds_lease(self.lease_expires_at, now)
 
-    def restart_stale(self, now: datetime) -> "MeetingRun | None":
+    def restart_stale(self, now: datetime) -> "MeetingAnalysisRunDto | None":
         """임대가 지난 실행을 넘겨받습니다. 처음 끊긴 것은 처음부터 다시, 두 번째는 중단으로 닫습니다."""
         return take_stale(
             self, self._is_running, self.lease_expires_at, now, self._restart_or_interrupt
         )
 
-    def interrupt_stale(self, now: datetime) -> "MeetingRun | None":
+    def interrupt_stale(self, now: datetime) -> "MeetingAnalysisRunDto | None":
         """임대가 지난 실행을 중단으로 닫습니다."""
         return take_stale(
             self,
@@ -110,14 +110,14 @@ class MeetingRun:
             lambda: self.interrupt(cast(Tsid, self.owner)),
         )
 
-    def drop_lease(self, owner: Tsid, now: datetime) -> "MeetingRun":
+    def drop_lease(self, owner: Tsid, now: datetime) -> "MeetingAnalysisRunDto":
         """예외로 끝난 소유자가 임대를 놓습니다. 다음 수신이 만료를 기다리지 않고 넘겨받습니다."""
         self._require_owner(owner)
         if self.status is not MeetingRunStatus.RUNNING:
             return self
         return replace(self, lease_expires_at=now)
 
-    def record_region(self, owner: Tsid, result: ArchivedRegion) -> "MeetingRun":
+    def record_region(self, owner: Tsid, result: ArchivedRegion) -> "MeetingAnalysisRunDto":
         self._require_owner(owner)
         if result.region not in self.requested:
             raise MeetingRunConflictError("요청하지 않은 영역을 저장할 수 없습니다")
@@ -140,7 +140,7 @@ class MeetingRun:
             results=tuple(existing[region] for region in AnalysisRegion if region in existing),
         )
 
-    def interrupt(self, expected_owner: Tsid) -> "MeetingRun":
+    def interrupt(self, expected_owner: Tsid) -> "MeetingAnalysisRunDto":
         self._require_owner(expected_owner)
         if self.status is MeetingRunStatus.TERMINAL:
             return self
@@ -163,7 +163,7 @@ class MeetingRun:
         )
         return replace(self, status=MeetingRunStatus.TERMINAL, results=results)
 
-    def restart(self, expected_owner: Tsid) -> "MeetingRun":
+    def restart(self, expected_owner: Tsid) -> "MeetingAnalysisRunDto":
         """끊긴 실행의 부분 결과를 버리고 접수로 돌립니다. 한 번뿐입니다."""
         self._require_owner(expected_owner)
         if self.status is not MeetingRunStatus.RUNNING or self.restarted:
@@ -177,7 +177,7 @@ class MeetingRun:
             lease_expires_at=None,
         )
 
-    def release(self, expected_owner: Tsid) -> "MeetingRun":
+    def release(self, expected_owner: Tsid) -> "MeetingAnalysisRunDto":
         """우리 종료로 끊긴 실행을 새 접수로 되돌립니다. 재시작 횟수는 쓰지 않습니다."""
         self._require_owner(expected_owner)
         if self.status is not MeetingRunStatus.RUNNING:
@@ -190,7 +190,7 @@ class MeetingRun:
     def _is_running(self) -> bool:
         return self.status is MeetingRunStatus.RUNNING
 
-    def _restart_or_interrupt(self) -> "MeetingRun":
+    def _restart_or_interrupt(self) -> "MeetingAnalysisRunDto":
         # 실행 중이면 소유자가 있습니다(`__post_init__`).
         owner = cast(Tsid, self.owner)
         return self.interrupt(owner) if self.restarted else self.restart(owner)

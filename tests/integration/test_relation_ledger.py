@@ -11,7 +11,7 @@ import pytest
 from sqlalchemy import create_engine, text
 
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.interfaces.deleted_notes import NoteDeletion
+from heymoa.application.interfaces.deleted_notes import NoteDeletionDto
 from heymoa.application.interfaces.relations import (
     RelationLedgerConflictError,
     RelationLedgerError,
@@ -195,7 +195,7 @@ async def test_지운_회의에_다시_덧붙이면_순번_0부터_씁니다(
     await ledger.append_events(NOTE, 0, [ASSERTED, APPROVED])
     database = database_for(empty)
     await PgDeletedNotes(database).purge(
-        NoteDeletion(NOTE, datetime(2026, 10, 1, tzinfo=UTC), None)
+        NoteDeletionDto(NOTE, datetime(2026, 10, 1, tzinfo=UTC), None)
     )
     database.engine.dispose()
 

@@ -19,9 +19,9 @@ from heymoa.application.dto.meeting_analysis.input import (
 from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.project_knowledge_index import (
-    AxisFloor,
-    EligibleAxes,
-    KnowledgeAxes,
+    EligibleScoresDto,
+    KnowledgeScoreDto,
+    ScoreFloorDto,
 )
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.domain.value_objects.task import TaskStatus
@@ -233,8 +233,8 @@ async def test_항목이_없는_프로젝트는_문턱_측정에서도_질의를
     index: tuple[PgProjectKnowledgeIndex, _Embeddings],
 ) -> None:
     store, embeddings = index
-    measured = await store.measure_eligible(PROJECT, _proposals("배포"), AxisFloor(0.0, 0.0))
-    assert (measured, embeddings.texts) == (EligibleAxes(((),), 0), [])
+    measured = await store.measure_eligible(PROJECT, _proposals("배포"), ScoreFloorDto(0.0, 0.0))
+    assert (measured, embeddings.texts) == (EligibleScoresDto(((),), 0), [])
 
 
 async def test_제공자가_질의_벡터를_덜_주면_의미_축을_비우지_않고_실패합니다(
@@ -245,7 +245,7 @@ async def test_제공자가_질의_벡터를_덜_주면_의미_축을_비우지_
     await store.replace_items(PROJECT, 3, (_item(FIRST, 1, "금요일에 배포한다"),))
     embeddings.short = True
     with pytest.raises(ValueError):
-        await store.measure_eligible(PROJECT, _proposals("배포", "회고"), AxisFloor(0.0, 0.0))
+        await store.measure_eligible(PROJECT, _proposals("배포", "회고"), ScoreFloorDto(0.0, 0.0))
 
 
 async def test_읽은_항목은_할_일_상태와_근거를_그대로_돌려주고_없는_참조는_뺍니다(
@@ -392,9 +392,9 @@ async def test_문턱을_넘은_축만_돌려주는_결과는_전체를_재고_�
 ) -> None:
     """임베딩 없는 항목과 의미 점수로만 넘는 항목이 Python 규칙과 같은 쪽으로 갈리는지 봅니다."""
     (every,) = await scored.measure_axes(PROJECT, ("배포 일정",))
-    floor = AxisFloor(surface=every[1].surface, semantic=0.7)
+    floor = ScoreFloorDto(surface=every[1].surface, semantic=0.7)
 
-    def passes(item: KnowledgeAxes) -> bool:
+    def passes(item: KnowledgeScoreDto) -> bool:
         return item.surface >= floor.surface or (
             item.semantic is not None and item.semantic >= floor.semantic
         )
@@ -414,7 +414,7 @@ async def test_표면_점수가_문턱과_정확히_같은_항목은_넘은_것�
         ).scalar_one()
     sync.dispose()
     eligible = await scored.measure_eligible(
-        PROJECT, _proposals("배포 일정"), AxisFloor(surface=exact, semantic=1.0)
+        PROJECT, _proposals("배포 일정"), ScoreFloorDto(surface=exact, semantic=1.0)
     )
     assert [item.reference.id for item in eligible.per_query[0]] == [SECOND]
 
@@ -433,7 +433,7 @@ async def test_영벡터라_의미_점수가_NaN인_항목은_의미_문턱을_�
             {"zero": str([0.0] * 1536), "item_id": str(SECOND)},
         )
     sync.dispose()
-    floor = AxisFloor(surface=1.0, semantic=0.7)
+    floor = ScoreFloorDto(surface=1.0, semantic=0.7)
     eligible = await scored.measure_eligible(PROJECT, _proposals("배포 일정"), floor)
     assert [item.reference for item in eligible.per_query[0]] == [ApprovedReference(FIRST, 1)]
 
@@ -484,7 +484,7 @@ async def test_실시간_분류가_같은_명제로_산_임베딩만_다시_사�
         _proposal(Tsid(904), "배포 일정"),
         _proposal(Tsid(905), "배포 일정"),
     )
-    floor = AxisFloor(0.0, 0.0)
+    floor = ScoreFloorDto(0.0, 0.0)
     await store.measure_eligible(PROJECT, proposals, floor)
     database.engine.dispose()
     assert len(vectors.texts) == 4
@@ -521,7 +521,7 @@ async def test_저장본과_새로_산_임베딩이_섞여도_축은_자기_명�
         PROJECT, 3, (_item(FIRST, 1, "금요일에 배포한다"), _item(SECOND, 1, "배포 담당은 민수"))
     )
     contents = ("회고는 격주로 한다", "배포 일정", "배포 담당은 민수")
-    floor = AxisFloor(0.0, 0.0)
+    floor = ScoreFloorDto(0.0, 0.0)
     mixed = await store.measure_eligible(
         PROJECT,
         tuple(_proposal(Tsid(911 + offset), c) for offset, c in enumerate(contents)),

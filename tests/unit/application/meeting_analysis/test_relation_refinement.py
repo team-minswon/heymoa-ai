@@ -24,7 +24,7 @@ from heymoa.application.dto.meeting_analysis.refinement import (
 )
 from heymoa.application.dto.meeting_analysis.result import MeetingRelation
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.proposal_index import IndexedProposal
+from heymoa.application.interfaces.proposal_index import ProposalScoreDto
 from heymoa.application.services.meeting_references import resolve_label
 from heymoa.application.services.meeting_relation_assembly import (
     assemble_relations,
@@ -293,7 +293,7 @@ def test_판단_보류한_부모는_부모_없음입니다(meeting: MeetingInput
 def test_혼자인_명제마다_대표를_색인_순위로_세웁니다(meeting: MeetingInput) -> None:
     clusters, alone = plan_clusters(meeting, ())
     issue = ref(meeting, "I1")
-    measured = [(IndexedProposal(issue.id, 0.9, None),) for _ in alone]
+    measured = [(ProposalScoreDto(issue.id, 0.9, None),) for _ in alone]
     ranked = rank_representatives(
         meeting, alone, clusters, measured, load_policies().live.retrieval
     )
