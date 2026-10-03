@@ -8,7 +8,7 @@
 """
 
 import json
-from typing import Any
+from typing import Any, cast
 
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.infrastructure.agent.live.model_io.output import (
@@ -77,6 +77,15 @@ def _parse(
 
 
 # --- 스키마가 상수다 ----------------------------------------------------
+
+
+def _root() -> dict[str, Any]:
+    return cast(dict[str, Any], _schema()["schema"]["properties"])
+
+
+def test_analysis_가_두_배열_앞이다() -> None:
+    """강도가 `none` 이라 여기가 유일한 사고 자리입니다. 뒤에 두면 사후 정당화가 됩니다."""
+    assert list(_root()) == ["analysis", "creates", "updates"]
 
 
 def test_인자가_정책_상수뿐이라_cycle_값이_들어갈_자리가_없다() -> None:

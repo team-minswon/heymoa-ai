@@ -3,7 +3,7 @@
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from heymoa.presentation.api.health import router
+from heymoa.presentation.api.health import Health, router
 
 
 def _app() -> FastAPI:
@@ -11,6 +11,11 @@ def _app() -> FastAPI:
     app = FastAPI()
     app.include_router(router)
     return app
+
+
+def test_응답_모델이_상태만_담는다() -> None:
+    """여기에 버전이나 의존 상태를 담으면 probe가 그것들의 장애로 실패합니다."""
+    assert set(Health.model_fields) == {"status"}
 
 
 async def test_상태를_본문으로_알려준다() -> None:

@@ -50,6 +50,12 @@ def test_workspace_id가_없으면_거절한다() -> None:
         _request(workspaceId="")
 
 
+def test_계약에_없는_필드는_거절한다() -> None:
+    """`extra="forbid"`가 없으면 오타 난 필드가 조용히 무시되고 기본값으로 돕니다."""
+    with pytest.raises(ValidationError):
+        _request(unknownField="값")
+
+
 def test_범위_상한을_넘기면_거절한다() -> None:
     """판정은 `ChatTurn`이 갖습니다. 두 곳에 두면 갈라집니다."""
     with pytest.raises(ValidationError):

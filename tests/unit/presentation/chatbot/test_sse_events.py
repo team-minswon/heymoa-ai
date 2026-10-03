@@ -31,6 +31,8 @@ from heymoa.presentation.schemas.events import (
     AnyChatEvent,
     ChatEvent,
     MessageEnd,
+    Token,
+    ToolCallResult,
     entry_of,
     to_wire,
 )
@@ -55,6 +57,17 @@ EVENTS: tuple[TurnEvent, ...] = (
     TurnFailed(ContextUnavailableError("노트를 못 읽었습니다")),
 )
 """계약의 아홉 종을 하나씩 담습니다. 순서는 실제 스트림 순서입니다."""
+
+
+def test_계약에_없는_필드는_거부한다() -> None:
+    """`extra="forbid"`가 없으면 오타 난 필드가 조용히 사라져서 web이 값을 못 받습니다."""
+    with pytest.raises(ValidationError):
+        Token(delta="안녕", extra="계약에 없다")  # type: ignore[call-arg]
+
+
+def test_도구_상태는_계약의_둘만_받는다() -> None:
+    with pytest.raises(ValidationError):
+        ToolCallResult(toolCallId="c1", status="pending")  # type: ignore[call-arg]
 
 
 def test_엔트리는_이름과_JSON_본문_둘이다() -> None:

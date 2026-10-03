@@ -144,3 +144,11 @@ def test_지운_candidate_칸에_값이_차_있으면_거부한다(tmp_path: Pat
     definition = _definition(candidate_bundle="bundles/candidate.yaml")
     with pytest.raises(ValidationError):
         load_experiment(_saved(tmp_path, definition))
+
+
+def test_빈_정의_파일은_정의_검사가_거절한다(tmp_path: Path) -> None:
+    """CLI 는 `ValidationError` 를 받아 exit 2 로 끝냅니다. 다른 오류면 traceback 으로 죽습니다."""
+    path = tmp_path / "definition.yaml"
+    path.write_text("", encoding="utf-8")
+    with pytest.raises(ValidationError):
+        load_experiment(path)

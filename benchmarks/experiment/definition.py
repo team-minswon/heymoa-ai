@@ -243,9 +243,10 @@ class Experiment(BaseModel):
 def load_experiment(path: Path) -> Experiment:
     """정의 yaml 을 읽습니다."""
     saved = yaml.safe_load(path.read_text(encoding="utf-8"))
-    _drop_retired(saved, _RETIRED_KEYS)
-    if isinstance(saved.get("baseline"), dict):
-        _drop_retired(saved["baseline"], _RETIRED_BASELINE_KEYS)
+    if isinstance(saved, dict):
+        _drop_retired(saved, _RETIRED_KEYS)
+        if isinstance(saved.get("baseline"), dict):
+            _drop_retired(saved["baseline"], _RETIRED_BASELINE_KEYS)
     return Experiment.model_validate(saved)
 
 
