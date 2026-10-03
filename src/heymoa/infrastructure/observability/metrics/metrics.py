@@ -132,13 +132,13 @@ class TurnMetrics:
     """
 
     refusals: int = 0
-    tool_failures: int = 0
-    """실행했지만 실패해 `UNAVAILABLE` 로 답한 도구 호출 수입니다."""
     """맡을 갈래가 없어 거절로 답한 모델 호출의 수입니다.
 
     병렬 도구 호출을 켜면 서로 다른 갈래의 호출이 한 메시지에 섞일 수 있고, 그러면
     거절 왕복이 하나 더 붙습니다. 줄이려던 것을 늘리는 자리라 세어 둡니다.
     """
+    tool_failures: int = 0
+    """실행했지만 실패해 `UNAVAILABLE` 로 답한 도구 호출 수입니다."""
 
     claims: int = 0
     uncited_claims: int = 0

@@ -39,10 +39,10 @@
 | `migrations/env.py` | checkpoint 표를 autogenerate 에서 뺌 | 레코드가 생겼으므로 목록 정리 |
 | `pyproject.toml` | `greenlet` · OTel psycopg/sqlalchemy 계측 · `rfc8785` | 앞 셋 삭제, `rfc8785` 는 벤치마크 묶음, `advanced-alchemy` · (시험용) `langgraph-checkpoint-conformance` 추가 |
 | `deploy/ecs/task-definition.json` | `OTEL_PYTHON_DISABLED_INSTRUMENTATIONS=psycopg,sqlalchemy` | 계측이 없으므로 그 줄 삭제 |
-| `src/heymoa/infrastructure/policies/heymoa.yml` | `database:` 두 풀 몫 | 풀 셋 + `purposes:` |
+| `src/heymoa/infrastructure/policies/heymoa.yml` | `database:` 두 풀 몫 | 풀 셋 (`purposes:` 는 구현 뒤 삭제 — 엔진이 사용처를 알면 의존이 거꾸로 섭니다) |
 
 **배치를 여기서 정한 것**
-- `Purpose` 는 설정이 아니라 관측 태그라 infrastructure(`database/transaction.py`)에 둔다. application 은 모른다
+- ~~`Purpose` 관측 태그~~ 구현 뒤 삭제했다. 엔진에 사용처를 알리는 것은 의존이 거꾸로 선 것이라는 사용자 판단
 - 우리 저장 오류는 port 가 약속하므로 application(`interfaces/storage.py`)에 둔다. SQLSTATE 번역 표는 infrastructure(`database/errors.py`)
 - 레코드는 지금 `search/rows/` 관례대로 영역마다 `rows`
 
@@ -57,7 +57,7 @@
 ### 2. 트랜잭션 경계와 동기 엔진 (기존 async 엔진과 공존)
 
 - 바꾸는 것: `database/` 전체, `interfaces/storage.py`, `observability/database.py`, 경계 시험. 정책 · 설정은 건드리지 않는다
-- 시험: 읽기 전용 위반 막힘 · 격리 수준 · 직렬화 실패 재시도 · **취소 뒤 DB 에 남은 쿼리 0 · 풀 대여 0** · 중첩 경계 합류 · 첫 쿼리 전 연결을 안 쥠 · SQLSTATE 계열마다 번역 · 목적 태그
+- 시험: 읽기 전용 위반 막힘 · 격리 수준 · 직렬화 실패 재시도 · **취소 뒤 DB 에 남은 쿼리 0 · 풀 대여 0** · 중첩 경계 합류 · 첫 쿼리 전 연결을 안 쥠 · SQLSTATE 계열마다 번역
 - 검증: `uv run pytest tests/unit/infrastructure/persistence/database tests/integration/persistence/database -n 0` (통합은 직렬)
 - 되돌리기: 이 커밋만 revert — 아직 아무도 경계를 안 쓴다
 

@@ -17,7 +17,7 @@ from sqlalchemy import create_engine as create_sqlalchemy_engine
 __all__ = ["APPLICATION_NAME", "create_engine"]
 
 APPLICATION_NAME = "heymoa-ai"
-"""`pg_stat_activity` 에 남는 이름입니다. 트랜잭션마다 `heymoa-ai:<목적>` 으로 덮어 목적이 보입니다."""
+"""`pg_stat_activity` 에 남는 이름입니다. 엔진 하나가 모든 사용처를 섬기므로 사용처는 적지 않습니다."""
 
 _DEAD_SOCKET = {
     "keepalives": 1,
