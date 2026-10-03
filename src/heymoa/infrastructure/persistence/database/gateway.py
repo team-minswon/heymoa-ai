@@ -21,11 +21,19 @@ from heymoa.infrastructure.persistence.database.errors import (
     sqlstate,
     translate,
 )
-from heymoa.infrastructure.persistence.database.transaction import SESSION, Purpose, TxSettings
+from heymoa.infrastructure.persistence.database.transaction import (
+    SESSION,
+    Isolation,
+    Purpose,
+    TxSettings,
+)
 
 __all__ = ["Database", "DatabaseReports"]
 
 R = TypeVar("R")
+
+_TAG = "heymoa.application_name"
+"""연결이 지금 Postgres 에 걸어 둔 목적 태그를 기억하는 칸입니다."""
 
 
 class DatabaseReports(Protocol):
@@ -69,6 +77,7 @@ class Database:
         self._sessions = sessionmaker(engine, expire_on_commit=False)
         event.listen(self._sessions, "after_begin", _configure_transaction)
         event.listen(self._sessions, "before_commit", _refuse_abandoned)
+        event.listen(engine, "rollback", _forget_tag)
         self._threads = CapacityLimiter(_capacity(engine))
 
     async def run(self, work: Callable[[], R], tx: TxSettings, purpose: Purpose, method: str) -> R:
@@ -155,13 +164,30 @@ def _refuse_abandoned(session: Session) -> None:
 def _configure_transaction(
     session: Session, transaction: SessionTransaction, connection: Connection
 ) -> None:
-    """연결을 빌리는 순간 그 트랜잭션의 방식과 목적 태그를 겁니다."""
+    """연결을 빌리는 순간 그 트랜잭션의 방식과 목적 태그를 겁니다. 기본값이면 문장을 보내지 않습니다.
+
+    트랜잭션마다 두 문장을 보내던 판은 작은 쿼리가 많은 실시간 lane 의 처리량을 7% 깎았습니다(APP-862
+    부하 시험). 격리는 Postgres 기본(READ COMMITTED)이 아닐 때만, 읽기 전용과 목적 태그는 한 문장으로,
+    목적 태그는 그 연결의 지금 태그와 다를 때만 겁니다.
+    """
     lease: _Lease = session.info["lease"]
     lease.checked_out_at = time.perf_counter()
     lease.connection = connection.connection.driver_connection
-    mode = "READ ONLY" if lease.tx.read_only else "READ WRITE"
-    connection.execute(text(f"SET TRANSACTION ISOLATION LEVEL {lease.tx.isolation} {mode}"))
-    connection.execute(
-        text("SELECT set_config('application_name', :name, true)"),
-        {"name": f"{APPLICATION_NAME}:{lease.purpose}"},
-    )
+    if lease.tx.isolation is not Isolation.READ_COMMITTED:
+        connection.exec_driver_sql(f"SET TRANSACTION ISOLATION LEVEL {lease.tx.isolation}")
+    settings = []
+    if lease.tx.read_only:
+        settings.append("set_config('transaction_read_only', 'on', true)")
+    name = f"{APPLICATION_NAME}:{lease.purpose}"
+    known = connection.connection.info
+    if known.get(_TAG) != name:
+        # 세션 단위로 겁니다. 롤백하면 Postgres 가 되돌리므로 그때 기억도 지웁니다(`_forget_tag`).
+        settings.append("set_config('application_name', :name, false)")
+        known[_TAG] = name
+    if settings:
+        connection.execute(text("SELECT " + ", ".join(settings)), {"name": name})
+
+
+def _forget_tag(connection: Connection) -> None:
+    """롤백은 그 트랜잭션에서 건 목적 태그도 되돌립니다. 다음 트랜잭션이 다시 겁니다."""
+    connection.connection.info.pop(_TAG, None)

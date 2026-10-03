@@ -137,6 +137,45 @@ async def test_목적은_application_name_태그로_보입니다(engine: Engine,
     )
 
 
+class ChatProbe(Probe, purpose=Purpose.CHAT):
+    """같은 연결을 다른 목적으로 씁니다."""
+
+
+async def test_같은_연결을_다른_목적이_쓰면_태그가_바뀝니다(
+    narrow: Engine, reports: Reports
+) -> None:
+    database = Database(narrow, reports)
+    await Probe(database).count()
+
+    assert await ChatProbe(database).read_setting("application_name") == "heymoa-ai:chat"
+
+
+async def test_롤백한_뒤에도_목적_태그가_다시_걸립니다(narrow: Engine, reports: Reports) -> None:
+    """롤백은 그 트랜잭션에서 건 태그를 되돌립니다. 연결이 기억한 태그를 믿으면 태그가 빕니다."""
+    database = Database(narrow, reports)
+    with pytest.raises(RuntimeError):
+        await ChatProbe(database).insert_twice_then_fail()
+
+    assert await ChatProbe(database).read_setting("application_name") == "heymoa-ai:chat"
+
+
+async def test_쓰기_뒤의_읽기_전용도_쓰기를_막습니다(narrow: Engine, reports: Reports) -> None:
+    database = Database(narrow, reports)
+    await Probe(database).insert(1)
+
+    with pytest.raises(DBAPIError):
+        await Probe(database).write_in_read_only()
+
+
+async def test_읽기_전용_뒤의_쓰기는_통과합니다(narrow: Engine, reports: Reports) -> None:
+    """읽기 전용은 그 트랜잭션에만 겁니다. 연결에 남으면 다음 쓰기가 막힙니다."""
+    database = Database(narrow, reports)
+    await Probe(database).count()
+    await Probe(database).insert(2)
+
+    assert await Probe(database).count() == 1
+
+
 async def test_쿼리_전_계산은_연결을_쥐지_않습니다(engine: Engine, reports: Reports) -> None:
     await Probe(Database(engine, reports)).compute_then_query(0.3)
     assert reports.holds[-1][2] < 0.2
