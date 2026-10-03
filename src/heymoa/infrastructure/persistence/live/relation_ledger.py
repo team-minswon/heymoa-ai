@@ -23,7 +23,7 @@ from heymoa.domain.value_objects.relation_lifecycle import (
 )
 from heymoa.infrastructure.error_mapping import error_mapped
 from heymoa.infrastructure.injection import component
-from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
+from heymoa.infrastructure.persistence.database.repository import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
     current_session,
@@ -38,7 +38,7 @@ _UNREADABLE = (ValueError, KeyError, TypeError, AttributeError)
 
 
 @component
-class PgRelationLedger(PgRepository, RelationLedger):
+class PgRelationLedger(BaseDao, RelationLedger):
     @error_mapped({(StorageError, *_UNREADABLE): RelationLedgerError})
     @transactional(READ_ONLY)
     def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:

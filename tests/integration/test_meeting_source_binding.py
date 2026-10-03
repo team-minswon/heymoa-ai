@@ -19,7 +19,7 @@ from heymoa.domain.value_objects.live_dispatch import AttemptStatus
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
 from heymoa.infrastructure.agent.analysis.relation_refinement_graph import LangGraphRelationRefiner
 from heymoa.infrastructure.agent.analysis.relations_drafts_graph import LangGraphRelationsDrafts
-from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
 from heymoa.infrastructure.persistence.runs.meeting import PgMeetingRuns
 from heymoa.infrastructure.persistence.runs.meeting_archive import input_version
 from heymoa.infrastructure.policies.loading import load_policies
@@ -55,7 +55,7 @@ class _Progress:
 
 
 @pytest.fixture
-async def setup(database: Database, factory: Any, payload: Any) -> Any:
+async def setup(database: TransactionRunner, factory: Any, payload: Any) -> Any:
     payload["requestedRegions"] = ["RELATIONS"]
     model = Model(
         {"parents": [], "challenges": []},

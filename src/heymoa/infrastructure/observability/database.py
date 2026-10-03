@@ -3,12 +3,12 @@
 from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
-from heymoa.infrastructure.persistence.database.gateway import Outcome
+from heymoa.infrastructure.persistence.database.gateway import TransactionResult
 
-__all__ = ["DatabaseMetrics"]
+__all__ = ["OtelTransactionMetrics"]
 
 
-class DatabaseMetrics:
+class OtelTransactionMetrics:
     """`Database` 의 `DatabaseReports` 구현입니다."""
 
     def __init__(self, meter: Meter | None = None) -> None:
@@ -17,10 +17,10 @@ class DatabaseMetrics:
         self._hold = meter.create_histogram("heymoa.db.hold", unit="s")
         self._errors = meter.create_counter("heymoa.db.errors")
 
-    def report_wait(self, method: str, seconds: float, outcome: Outcome) -> None:
+    def report_wait(self, method: str, seconds: float, outcome: TransactionResult) -> None:
         self._wait.record(seconds, {"method": method, "outcome": outcome.value})
 
-    def report_hold(self, method: str, seconds: float, outcome: Outcome) -> None:
+    def report_hold(self, method: str, seconds: float, outcome: TransactionResult) -> None:
         self._hold.record(seconds, {"method": method, "outcome": outcome.value})
 
     def report_error(self, method: str, error: str) -> None:

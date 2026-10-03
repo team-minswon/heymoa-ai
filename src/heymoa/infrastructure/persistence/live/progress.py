@@ -19,8 +19,8 @@ from heymoa.domain.value_objects.live_dispatch import (
 )
 from heymoa.infrastructure.injection import Inject, component
 from heymoa.infrastructure.persistence.database.columns import fixed
-from heymoa.infrastructure.persistence.database.gateway import Database
-from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
+from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
+from heymoa.infrastructure.persistence.database.repository import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
     current_session,
@@ -41,10 +41,10 @@ _ATTEMPTS = cast(Table, LiveAttemptRecord.__table__)
 
 
 @component
-class PgLiveProgresses(PgRepository, LiveProgresses):
+class PgLiveProgresses(BaseDao, LiveProgresses):
     def __init__(
         self,
-        database: Annotated[Database, Inject],
+        database: Annotated[TransactionRunner, Inject],
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         super().__init__(database)

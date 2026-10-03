@@ -4,7 +4,7 @@ from typing import Any
 
 from heymoa.infrastructure.injection import Registry
 from heymoa.infrastructure.persistence.database.engine import create_engine
-from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
 
 __all__ = ["database_for", "registry_for"]
@@ -18,13 +18,13 @@ class _Silent:
     def report_error(self, *_: Any) -> None: ...
 
 
-def database_for(url: str) -> Database:
-    return Database(create_engine(url), _Silent())
+def database_for(url: str) -> TransactionRunner:
+    return TransactionRunner(create_engine(url), _Silent())
 
 
-def registry_for(database: Database, embeddings: Any) -> Registry:
+def registry_for(database: TransactionRunner, embeddings: Any) -> Registry:
     """조립과 같은 두 싱글턴(DB 관문 · 임베딩 원천)을 든 등록기입니다."""
     registry = Registry()
-    registry.singleton(Database, database)
+    registry.singleton(TransactionRunner, database)
     registry.singleton(Embeddings, embeddings)
     return registry

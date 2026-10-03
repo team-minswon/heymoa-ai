@@ -21,7 +21,7 @@ from heymoa.application.dto.project_analysis.run import ProjectRunConflictError,
 from heymoa.application.dto.project_analysis.summary import ProjectSummary
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.policies.callback import CallbackTarget
-from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
 from heymoa.infrastructure.persistence.runs.project import PgProjectRuns
 from heymoa.infrastructure.persistence.runs.project_archive import input_version
 from heymoa.infrastructure.persistence.runs.rows import ProjectRunRecord
@@ -35,14 +35,14 @@ LEASE = 60.0
 
 
 @pytest.fixture
-def database(schema: str) -> Iterator[Database]:
+def database(schema: str) -> Iterator[TransactionRunner]:
     made = database_for(schema)
     yield made
     made.engine.dispose()
 
 
 @pytest.fixture
-def factory(database: Database) -> Iterator[Callable[[], Session]]:
+def factory(database: TransactionRunner) -> Iterator[Callable[[], Session]]:
     """시험이 행을 직접 넣고 보는 세션입니다. 끝나면 실행 행을 지웁니다."""
     sessions = sessionmaker(database.engine)
     yield sessions
@@ -69,7 +69,7 @@ def success() -> ProjectSuccess:
 
 
 async def test_동시_접수는_첫_실행으로_수렴합니다(
-    database: Database, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
     runs = PgProjectRuns(database)
     results = []
@@ -85,7 +85,7 @@ async def test_동시_접수는_첫_실행으로_수렴합니다(
 
 @pytest.mark.parametrize("change", ["input", "callback"])
 async def test_동일_요청의_다른_내용은_충돌입니다(
-    database: Database, factory: Any, job: ProjectAnalysisJob, change: str
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob, change: str
 ) -> None:
     runs = PgProjectRuns(database)
     await runs.accept(job)
@@ -106,7 +106,7 @@ async def test_동일_요청의_다른_내용은_충돌입니다(
 
 
 async def test_토큰_회전은_충돌이나_보관을_만들지_않습니다(
-    database: Database, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
     runs = PgProjectRuns(database)
     first = await runs.accept(job)
@@ -118,7 +118,7 @@ async def test_토큰_회전은_충돌이나_보관을_만들지_않습니다(
 
 
 async def test_종결_재전달은_바이트와_결과_버전을_유지합니다(
-    database: Database, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
     runs = PgProjectRuns(database)
     await runs.accept(job)
@@ -131,7 +131,7 @@ async def test_종결_재전달은_바이트와_결과_버전을_유지합니다
 
 
 async def test_끊긴_실행은_한_번_접수로_돌리고_두_번째는_중단으로_닫습니다(
-    database: Database, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
     runs = PgProjectRuns(database)
     await runs.accept(job)
@@ -151,7 +151,7 @@ async def test_끊긴_실행은_한_번_접수로_돌리고_두_번째는_중단
 
 
 async def test_임대가_남은_실행은_넘겨받지_않고_종료로_끊긴_실행은_접수로_되돌립니다(
-    database: Database, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
     runs = PgProjectRuns(database)
     await runs.accept(job)
@@ -169,7 +169,7 @@ async def test_임대가_남은_실행은_넘겨받지_않고_종료로_끊긴_�
 
 
 async def test_보관_오류는_성공이나_종결로_바뀌지_않습니다(
-    database: Database, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
     runs = PgProjectRuns(database)
     await runs.accept(job)
@@ -190,7 +190,7 @@ async def test_보관_오류는_성공이나_종결로_바뀌지_않습니다(
 
 
 async def test_과거_결과의_열린_어휘는_현재_enum으로_재검증하지_않습니다(
-    database: Database, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
     runs = PgProjectRuns(database)
     await runs.accept(job)

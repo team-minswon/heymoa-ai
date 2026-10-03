@@ -10,7 +10,7 @@ from heymoa.domain.value_objects.live_dispatch import LaneStatus
 from heymoa.domain.value_objects.proposal import ProposalStatus
 from heymoa.infrastructure.injection import component
 from heymoa.infrastructure.persistence.database.columns import fixed
-from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
+from heymoa.infrastructure.persistence.database.repository import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
     current_session,
@@ -23,7 +23,7 @@ __all__ = ["PgRelationArrivals"]
 
 
 @component
-class PgRelationArrivals(PgRepository, RelationArrivals):
+class PgRelationArrivals(BaseDao, RelationArrivals):
     @transactional(READ_ONLY)
     def load_judged_propositions(self, note_id: Tsid) -> frozenset[str]:
         judged = current_session().scalar(

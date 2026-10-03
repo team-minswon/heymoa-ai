@@ -27,7 +27,7 @@ from heymoa.infrastructure.persistence.checkpoints.rows import (
 )
 from heymoa.infrastructure.persistence.checkpoints.saver import PgCheckpointSaver, _any_of
 from heymoa.infrastructure.persistence.database.engine import create_engine
-from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
@@ -54,7 +54,7 @@ def engine(checkpoint_db: str) -> Iterator[Engine]:
 
 @pytest.fixture
 def saver(engine: Engine) -> PgCheckpointSaver:
-    return PgCheckpointSaver(Database(engine, _Reports()))
+    return PgCheckpointSaver(TransactionRunner(engine, _Reports()))
 
 
 @asynccontextmanager

@@ -7,7 +7,7 @@ from heymoa.application.interfaces.transcript_units import BatchUnit, Transcript
 from heymoa.domain.value_objects.unit_kind import UnitKind
 from heymoa.infrastructure.injection import component
 from heymoa.infrastructure.persistence.database.columns import fixed
-from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
+from heymoa.infrastructure.persistence.database.repository import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
     current_session,
@@ -27,7 +27,7 @@ _SEGMENT = TranscriptUnitSegmentRecord
 
 
 @component
-class PgTranscriptUnits(PgRepository, TranscriptUnits):
+class PgTranscriptUnits(BaseDao, TranscriptUnits):
     @transactional()
     def record_batch(self, unit: BatchUnit) -> bool:
         """배치 하나를 남깁니다. 커터가 이미 전사를 덮었으면(CHUNK) 남기지 않고 거짓입니다.

@@ -9,7 +9,7 @@ from heymoa.application.interfaces.live.indexing import LiveIndexProgress, Unind
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
 from heymoa.infrastructure.injection import component
 from heymoa.infrastructure.persistence.database.columns import fixed
-from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
+from heymoa.infrastructure.persistence.database.repository import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
     current_session,
@@ -20,7 +20,7 @@ __all__ = ["PgLiveIndexProgress"]
 
 
 @component
-class PgLiveIndexProgress(PgRepository, LiveIndexProgress):
+class PgLiveIndexProgress(BaseDao, LiveIndexProgress):
     @transactional(READ_ONLY)
     def find_unindexed_notes(self, limit: int) -> tuple[UnindexedNote, ...]:
         progress = LiveProgressRecord

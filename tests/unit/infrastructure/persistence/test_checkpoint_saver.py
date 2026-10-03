@@ -8,7 +8,7 @@ from langgraph.checkpoint.serde.event_hooks import register_serde_event_listener
 from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.infrastructure.persistence.checkpoints.saver import PgCheckpointSaver
 from heymoa.infrastructure.persistence.database.engine import create_engine
-from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
 
 URL = "postgresql+psycopg://u:p@localhost/db"
 
@@ -22,7 +22,7 @@ class _Reports:
 
 
 def _saver() -> PgCheckpointSaver:
-    return PgCheckpointSaver(Database(create_engine(URL), _Reports()))
+    return PgCheckpointSaver(TransactionRunner(create_engine(URL), _Reports()))
 
 
 def _round_trip(value: object) -> tuple[object, list[str]]:

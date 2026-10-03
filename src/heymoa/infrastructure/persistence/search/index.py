@@ -8,8 +8,8 @@ from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
 from heymoa.domain.value_objects.unit_kind import UnitKind
 from heymoa.infrastructure.injection import Inject, component
 from heymoa.infrastructure.persistence.database.columns import fixed
-from heymoa.infrastructure.persistence.database.gateway import Database
-from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
+from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
+from heymoa.infrastructure.persistence.database.repository import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
     current_session,
@@ -56,9 +56,11 @@ def _unit(
 
 
 @component
-class PgTranscriptIndex(PgRepository, TranscriptIndex):
+class PgTranscriptIndex(BaseDao, TranscriptIndex):
     def __init__(
-        self, database: Annotated[Database, Inject], embeddings: Annotated[Embeddings, Inject]
+        self,
+        database: Annotated[TransactionRunner, Inject],
+        embeddings: Annotated[Embeddings, Inject],
     ) -> None:
         super().__init__(database)
         self._embeddings = embeddings

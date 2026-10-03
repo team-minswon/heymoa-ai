@@ -22,7 +22,7 @@ from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.deleted_notes import DeletedNotes, NoteDeletion
 from heymoa.infrastructure.injection import component
 from heymoa.infrastructure.persistence.database.columns import Base, TsidColumn
-from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
+from heymoa.infrastructure.persistence.database.repository import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import current_session
 from heymoa.infrastructure.persistence.live.rows import (
     LiveAttemptRecord,
@@ -75,7 +75,7 @@ _SNAPSHOT_NOTE = func.convert_from(_RUN.snapshot, "UTF8").cast(JSONB)[("inputs",
 
 
 @component
-class PgDeletedNotes(PgRepository, DeletedNotes):
+class PgDeletedNotes(BaseDao, DeletedNotes):
     @transactional()
     def purge(self, deletion: NoteDeletion) -> int:
         session = current_session()

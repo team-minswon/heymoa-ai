@@ -7,7 +7,7 @@ import httpx
 from heymoa.application.dto.project_analysis.job import ProjectAnalysisJob
 from heymoa.infrastructure.container.analysis_lanes import build_project_analysis
 from heymoa.infrastructure.llm.prompts import StaticPrompts
-from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import _FixedRegistry
 from tests.doubles.database import registry_for
@@ -23,7 +23,7 @@ REQUESTED_AT = datetime(2026, 10, 1, 10, tzinfo=UTC)
 
 
 async def test_실제_조립의_요약_모델_출력을_PG에_보관하고_같은_callback을_보냅니다(
-    database: Database,
+    database: TransactionRunner,
     factory: Any,
     job: ProjectAnalysisJob,
 ) -> None:

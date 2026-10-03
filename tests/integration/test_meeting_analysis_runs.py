@@ -30,7 +30,7 @@ from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_references import resolve_citations, resolve_label
 from heymoa.application.services.meeting_relation_refinement import build_relation
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
-from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
 from heymoa.infrastructure.persistence.deleted_notes import PgDeletedNotes
 from heymoa.infrastructure.persistence.runs.meeting import PgMeetingRuns
 from heymoa.infrastructure.persistence.runs.rows import MeetingRunRecord
@@ -45,14 +45,14 @@ LEASE = 60.0
 
 
 @pytest.fixture
-def database(schema: str) -> Iterator[Database]:
+def database(schema: str) -> Iterator[TransactionRunner]:
     made = database_for(schema)
     yield made
     made.engine.dispose()
 
 
 @pytest.fixture
-def factory(database: Database) -> Iterator[Callable[[], Session]]:
+def factory(database: TransactionRunner) -> Iterator[Callable[[], Session]]:
     """시험이 행을 직접 넣고 보는 세션입니다. 끝나면 실행 행을 지웁니다."""
     sessions = sessionmaker(database.engine)
     yield sessions
@@ -74,7 +74,7 @@ def job(meeting: MeetingInput) -> MeetingAnalysisJob:
 
 
 async def test_동시_중복_접수는_첫_실행으로_수렴합니다(
-    database: Database, factory: Any, job: MeetingAnalysisJob
+    database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
     runs = PgMeetingRuns(database)
     accepted = await asyncio.gather(runs.accept(job), runs.accept(replace(job, run_id=new_tsid())))
@@ -83,7 +83,7 @@ async def test_동시_중복_접수는_첫_실행으로_수렴합니다(
 
 @pytest.mark.parametrize("change", ["input", "regions", "callback"])
 async def test_같은_요청의_다른_내용은_충돌입니다(
-    database: Database, factory: Any, job: MeetingAnalysisJob, change: str
+    database: TransactionRunner, factory: Any, job: MeetingAnalysisJob, change: str
 ) -> None:
     runs = PgMeetingRuns(database)
     await runs.accept(job)
@@ -97,7 +97,7 @@ async def test_같은_요청의_다른_내용은_충돌입니다(
 
 
 async def test_토큰_교체는_요청_충돌이나_토큰_보관을_만들지_않습니다(
-    database: Database, factory: Any, job: MeetingAnalysisJob
+    database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
     runs = PgMeetingRuns(database)
     first = await runs.accept(job)
@@ -106,7 +106,7 @@ async def test_토큰_교체는_요청_충돌이나_토큰_보관을_만들지_�
 
 
 async def test_부분_보관_뒤_재진입은_성공을_보존하고_늦은_쓰기를_거절합니다(
-    database: Database, factory: Any, job: MeetingAnalysisJob
+    database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
     runs = PgMeetingRuns(database)
     await runs.accept(job)
@@ -131,7 +131,7 @@ async def test_부분_보관_뒤_재진입은_성공을_보존하고_늦은_쓰�
 
 
 async def test_영역_셋의_부분_보관은_관계_성공과_요약_실패를_함께_종결합니다(
-    database: Database, factory: Any, job: MeetingAnalysisJob
+    database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
     three = replace(job, requested=frozenset(AnalysisRegion))
     runs = PgMeetingRuns(database)
@@ -165,7 +165,7 @@ async def test_영역_셋의_부분_보관은_관계_성공과_요약_실패를_
 
 
 async def test_중복_영역_보관은_같은_결과만_허용합니다(
-    database: Database, factory: Any, job: MeetingAnalysisJob
+    database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
     runs = PgMeetingRuns(database)
     await runs.accept(job)
@@ -180,7 +180,7 @@ async def test_중복_영역_보관은_같은_결과만_허용합니다(
 
 
 async def test_다른_소유자와_중복_시작은_거절합니다(
-    database: Database, factory: Any, job: MeetingAnalysisJob
+    database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
     runs = PgMeetingRuns(database)
     await runs.accept(job)
@@ -192,7 +192,7 @@ async def test_다른_소유자와_중복_시작은_거절합니다(
 
 
 async def test_없는_보관과_손상된_보관을_구분합니다(
-    database: Database, factory: Any, job: MeetingAnalysisJob
+    database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
     runs = PgMeetingRuns(database)
     assert await runs.load(job.run_id) is None
@@ -204,7 +204,7 @@ async def test_없는_보관과_손상된_보관을_구분합니다(
 
 
 async def test_관계를_보관하고_다시_읽어도_만든_당시의_정의_그대로입니다(
-    database: Database, factory: Any, job: MeetingAnalysisJob
+    database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
     runs = PgMeetingRuns(database)
     await runs.accept(job)
@@ -229,7 +229,7 @@ async def test_관계를_보관하고_다시_읽어도_만든_당시의_정의_�
 
 
 async def test_본문_손상을_결과_없음으로_숨기지_않습니다(
-    database: Database, factory: Any, job: MeetingAnalysisJob
+    database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
     runs = PgMeetingRuns(database)
     await runs.accept(job)
@@ -252,7 +252,7 @@ async def test_본문_손상을_결과_없음으로_숨기지_않습니다(
 
 
 async def test_보관_실패는_전파하고_부분_결과는_남지_않습니다(
-    database: Database, factory: Any, job: MeetingAnalysisJob
+    database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
     runs = PgMeetingRuns(database)
     await runs.accept(job)
@@ -278,7 +278,7 @@ async def test_보관_실패는_전파하고_부분_결과는_남지_않습니�
 
 
 async def test_천_실행에서_단건_조회_계획과_예산을_확인합니다(
-    database: Database, factory: Any, job: MeetingAnalysisJob
+    database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
     runs = PgMeetingRuns(database)
     saved = await runs.accept(job)
@@ -312,7 +312,7 @@ async def test_천_실행에서_단건_조회_계획과_예산을_확인합니�
 
 
 async def test_동시_영역_보관은_서로를_덮지_않고_종결합니다(
-    database: Database, factory: Any, job: MeetingAnalysisJob
+    database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
     runs = PgMeetingRuns(database)
     await runs.accept(job)
@@ -332,7 +332,7 @@ async def test_동시_영역_보관은_서로를_덮지_않고_종결합니다(
 
 
 async def test_미요청_영역은_거절하고_새_요청은_별도_실행으로_남습니다(
-    database: Database, factory: Any, job: MeetingAnalysisJob
+    database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
     runs = PgMeetingRuns(database)
     job = replace(job, requested=frozenset({AnalysisRegion.RELATIONS}))
@@ -354,7 +354,7 @@ async def test_미요청_영역은_거절하고_새_요청은_별도_실행으�
 
 
 async def test_지운_노트의_분석_요청은_받지_않고_행도_만들지_않습니다(
-    database: Database, factory: Any, job: MeetingAnalysisJob
+    database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
     """삭제 전에 보낸 요청이 NOTE_DELETED 뒤에 도착한 판입니다. 받으면 행이 영구히 남습니다."""
     note = {"n": str(job.inputs.note_id)}
@@ -378,7 +378,7 @@ async def test_지운_노트의_분석_요청은_받지_않고_행도_만들지_
 
 
 async def test_요청_목록이_잘린_노트_삭제는_실제_접수가_남긴_보관본에서_회의를_찾아_지웁니다(
-    database: Database, factory: Any, job: MeetingAnalysisJob
+    database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
     """정리 시험의 손으로 쓴 보관본이 아니라 접수가 실제로 쓴 모양을 풉니다. 모양이 갈리면 행이 영구히 남습니다."""
     await PgMeetingRuns(database).accept(job)

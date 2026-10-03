@@ -12,7 +12,7 @@ from heymoa.infrastructure.container.analysis_lanes import (
     build_meeting_analysis,
 )
 from heymoa.infrastructure.llm.prompts import StaticPrompts
-from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import _FixedRegistry
 from tests.doubles.database import registry_for
@@ -26,7 +26,7 @@ job = storage.job
 
 
 async def test_실제_조립은_빈_회의를_보관하고_동일_결과를_재전달합니다(
-    database: Database, factory: Any, job: Any
+    database: TransactionRunner, factory: Any, job: Any
 ) -> None:
     inputs = replace(
         job.inputs,

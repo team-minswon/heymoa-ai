@@ -16,7 +16,7 @@ from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.services.transcript_indexing import TranscriptIndexingService
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
-from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
 from heymoa.infrastructure.persistence.search import (
     PgTranscriptIndex,
     TranscriptUnitRecord,
@@ -42,13 +42,13 @@ def embeddings_db(schema: str) -> Iterator[str]:
 
 
 @pytest.fixture
-def factory(embeddings_db: str) -> Iterator[Database]:
+def factory(embeddings_db: str) -> Iterator[TransactionRunner]:
     database = database_for(embeddings_db)
     yield database
     database.engine.dispose()
 
 
-def _indexing(factory: Database) -> TranscriptIndexingService:
+def _indexing(factory: TransactionRunner) -> TranscriptIndexingService:
     """진짜 검색 구현에 가짜 벡터만 끼웁니다. 조각을 나누는 규칙은 도메인이 갖습니다."""
     store = PgTranscriptIndex(factory, FakeEmbeddings())
     return TranscriptIndexingService(
@@ -56,7 +56,7 @@ def _indexing(factory: Database) -> TranscriptIndexingService:
     )
 
 
-async def _count(factory: Database, note_id: str) -> int:
+async def _count(factory: TransactionRunner, note_id: str) -> int:
     with Session(factory.engine) as session:
         return (
             session.scalar(
@@ -86,7 +86,7 @@ def _segments(count: int, prefix: str = "발화") -> tuple[TranscriptSegment, ..
 
 
 async def test_분석이_끝나면_임베딩이_쌓인다(
-    factory: Database,
+    factory: TransactionRunner,
 ) -> None:
     index = _indexing(factory)
 
@@ -97,7 +97,7 @@ async def test_분석이_끝나면_임베딩이_쌓인다(
 
 
 async def test_분석이_만든_CHUNK에_임베딩_모델이_남는다(
-    factory: Database,
+    factory: TransactionRunner,
 ) -> None:
     """모델을 바꾸는 날 어느 행을 다시 색인할지는 이 칸으로 가립니다."""
     index = _indexing(factory)
@@ -116,7 +116,7 @@ async def test_분석이_만든_CHUNK에_임베딩_모델이_남는다(
 
 
 async def test_CHUNK도_되돌린_옛_앱이_읽는_칸을_채운다(
-    factory: Database,
+    factory: TransactionRunner,
 ) -> None:
     index = _indexing(factory)
 
@@ -134,7 +134,7 @@ async def test_CHUNK도_되돌린_옛_앱이_읽는_칸을_채운다(
 
 
 async def test_같은_분석을_두_번_돌려도_행이_안_늘어난다(
-    factory: Database,
+    factory: TransactionRunner,
 ) -> None:
     """재분석은 같은 `note_id`로 옵니다. 안 지우면 검색 결과가 두 배로 나옵니다."""
     index = _indexing(factory)
@@ -146,7 +146,7 @@ async def test_같은_분석을_두_번_돌려도_행이_안_늘어난다(
 
 
 async def test_재분석에서_전사가_줄면_옛_행이_사라진다(
-    factory: Database,
+    factory: TransactionRunner,
 ) -> None:
     """지우고 넣기가 아니라 덮어쓰기였다면 여기서 옛 청크가 남습니다."""
     index = _indexing(factory)
@@ -158,7 +158,7 @@ async def test_재분석에서_전사가_줄면_옛_행이_사라진다(
 
 
 async def test_다른_노트의_임베딩은_안_건드린다(
-    factory: Database,
+    factory: TransactionRunner,
 ) -> None:
     """`note_id` 필터가 빠지면 한 노트 재분석이 워크스페이스 전체를 지웁니다."""
     index = _indexing(factory)
@@ -171,7 +171,7 @@ async def test_다른_노트의_임베딩은_안_건드린다(
 
 
 async def test_전사가_비면_행이_남지_않는다(
-    factory: Database,
+    factory: TransactionRunner,
 ) -> None:
     embeddings = FakeEmbeddings()
     store = PgTranscriptIndex(factory, embeddings)
@@ -186,7 +186,9 @@ async def test_전사가_비면_행이_남지_않는다(
     assert len(embeddings.batches) == 1
 
 
-async def test_청크_시각과_발화가_그대로_저장된다(factory: Database, embeddings_db: str) -> None:
+async def test_청크_시각과_발화가_그대로_저장된다(
+    factory: TransactionRunner, embeddings_db: str
+) -> None:
     """검색 결과가 "언제 나온 얘기인가"를 답하는 값입니다."""
     index = _indexing(factory)
     await index.index_transcript(NOTE_ID, _transcript(8))

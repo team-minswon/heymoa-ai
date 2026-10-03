@@ -33,8 +33,8 @@ from heymoa.application.interfaces.project_knowledge_index import (
     ProjectKnowledgeIndex,
 )
 from heymoa.infrastructure.injection import Inject, component
-from heymoa.infrastructure.persistence.database.gateway import Database
-from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
+from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
+from heymoa.infrastructure.persistence.database.repository import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
     current_session,
@@ -60,10 +60,10 @@ _EVERY_PAIR = AxisFloor(surface=0.0, semantic=1.0)
 
 
 @component
-class PgProjectKnowledgeIndex(PgRepository, ProjectKnowledgeIndex):
+class PgProjectKnowledgeIndex(BaseDao, ProjectKnowledgeIndex):
     def __init__(
         self,
-        database: Annotated[Database, Inject],
+        database: Annotated[TransactionRunner, Inject],
         embeddings: Annotated[Embeddings, Inject],
         embedding_batch: int,
     ) -> None:

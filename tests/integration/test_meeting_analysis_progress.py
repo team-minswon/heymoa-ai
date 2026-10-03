@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from heymoa.application.dto.meeting_analysis.progress import AnalysisProgress
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus
-from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
 from heymoa.infrastructure.persistence.live.analysis_progress import PgMeetingAnalysisProgress
 from heymoa.infrastructure.persistence.live.rows import (
     LiveAttemptRecord,
@@ -22,7 +22,7 @@ OTHER = Tsid(93002)
 
 
 @pytest.fixture
-def database(schema: str) -> Iterator[Database]:
+def database(schema: str) -> Iterator[TransactionRunner]:
     made = database_for(schema)
     try:
         yield made
@@ -37,13 +37,13 @@ def database(schema: str) -> Iterator[Database]:
         made.engine.dispose()
 
 
-async def test_진행_없음은_명시적인_빈_이력입니다(database: Database) -> None:
+async def test_진행_없음은_명시적인_빈_이력입니다(database: TransactionRunner) -> None:
     assert await PgMeetingAnalysisProgress(database).load_progress(NOTE) == AnalysisProgress(
         None, ()
     )
 
 
-async def test_실패를_포함한_전체_이력을_한_질의로_읽습니다(database: Database) -> None:
+async def test_실패를_포함한_전체_이력을_한_질의로_읽습니다(database: TransactionRunner) -> None:
     _seed_history(database)
     statements: list[str] = []
 
@@ -71,7 +71,7 @@ async def test_실패를_포함한_전체_이력을_한_질의로_읽습니다(d
     )
 
 
-async def test_대기_칸의_시도는_다시_들_예정으로_읽습니다(database: Database) -> None:
+async def test_대기_칸의_시도는_다시_들_예정으로_읽습니다(database: TransactionRunner) -> None:
     """준비 판정이 재처리를 기다리는 구간을 알아보는 근거입니다."""
     _seed_history(database)
 
@@ -82,7 +82,7 @@ async def test_대기_칸의_시도는_다시_들_예정으로_읽습니다(data
     ]
 
 
-def _seed_history(database: Database) -> None:
+def _seed_history(database: TransactionRunner) -> None:
     with Session(database.engine) as session, session.begin():
         session.add_all(
             [

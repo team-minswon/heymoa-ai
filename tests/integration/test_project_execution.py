@@ -28,7 +28,7 @@ from heymoa.application.dto.project_analysis.summary import ProjectSummary
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.project_execution import ProjectExecution
-from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
 from heymoa.infrastructure.persistence.runs.project import PgProjectRuns
 from heymoa.infrastructure.persistence.runs.project_archive import input_version
 from heymoa.infrastructure.server.project_notifier import HttpProjectResultNotifier
@@ -76,7 +76,7 @@ class Notifier:
 
 
 def build(
-    database: Database,
+    database: TransactionRunner,
     generation: Generation,
     notifier: Notifier,
     report_stage: Callable[[ProjectStageReport], None] | None = None,
@@ -96,7 +96,7 @@ def build(
 
 
 async def test_새_요청은_생성하고_전달한_뒤_참입니다(
-    database: Database, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
     generation, notifier = Generation(), Notifier()
     service = build(database, generation, notifier)
@@ -112,7 +112,7 @@ async def test_새_요청은_생성하고_전달한_뒤_참입니다(
 
 
 async def test_다른_태스크의_임대가_남았으면_생성도_전달도_없이_거짓입니다(
-    database: Database, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
     runs = PgProjectRuns(database)
     await runs.accept(job)
@@ -128,7 +128,7 @@ async def test_다른_태스크의_임대가_남았으면_생성도_전달도_�
 
 
 async def test_종결한_요청은_모델을_다시_부르지_않고_보관_결과를_다시_보내고_참입니다(
-    database: Database, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
     generation, notifier = Generation(), Notifier()
     service = build(database, generation, notifier)
@@ -141,7 +141,7 @@ async def test_종결한_요청은_모델을_다시_부르지_않고_보관_결�
 
 
 async def test_전달이_실패하면_예외를_올리고_다시_받으면_생성_없이_다시_보냅니다(
-    database: Database, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
     generation, notifier = Generation(), Notifier()
     service = build(database, generation, notifier)
@@ -156,7 +156,7 @@ async def test_전달이_실패하면_예외를_올리고_다시_받으면_생�
 
 
 async def test_새_요청_식별자는_종결_뒤에도_새로_생성합니다(
-    database: Database, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
     generation, notifier = Generation(), Notifier()
     service = build(database, generation, notifier)
@@ -169,7 +169,7 @@ async def test_새_요청_식별자는_종결_뒤에도_새로_생성합니다(
 
 
 async def test_끊긴_실행은_처음부터_한_번_다시_돕니다(
-    database: Database, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
     runs = PgProjectRuns(database)
     await runs.accept(job)
@@ -185,7 +185,7 @@ async def test_끊긴_실행은_처음부터_한_번_다시_돕니다(
 
 
 async def test_두_번째로_끊기면_중단으로_종결해_보냅니다(
-    database: Database, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
     runs = PgProjectRuns(database)
     await runs.accept(job)
@@ -203,7 +203,7 @@ async def test_두_번째로_끊기면_중단으로_종결해_보냅니다(
 
 
 async def test_생성이_실패하면_그_자리에서_임대를_놓아_다음_수신이_곧바로_다시_돕니다(
-    database: Database, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
     with pytest.raises(RuntimeError, match="process stopped"):
         await build(database, Crashing(), Notifier()).execute_queued(job.request, REQUESTED_AT)
@@ -215,7 +215,10 @@ async def test_생성이_실패하면_그_자리에서_임대를_놓아_다음_�
 
 
 async def test_임대를_못_놓아도_원래_예외를_올리고_WARNING_을_남깁니다(
-    database: Database, factory: Any, job: ProjectAnalysisJob, caplog: pytest.LogCaptureFixture
+    database: TransactionRunner,
+    factory: Any,
+    job: ProjectAnalysisJob,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     class StuckDrop(PgProjectRuns):
         async def drop_lease(self, run_id: Tsid, owner: Tsid) -> ProjectRun:
@@ -242,7 +245,7 @@ async def _cancel_mid_run(
 
 
 async def test_종료로_취소된_실행은_재시작_횟수를_쓰지_않고_접수로_돌아갑니다(
-    database: Database, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
     generation = Generation()
     service = build(database, generation, Notifier())
@@ -254,7 +257,7 @@ async def test_종료로_취소된_실행은_재시작_횟수를_쓰지_않고_�
 
 
 async def test_두_번_연달아_종료돼도_다음_수신은_결과를_냅니다(
-    database: Database, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
     generation, notifier = Generation(), Notifier()
     service = build(database, generation, notifier)
@@ -268,7 +271,10 @@ async def test_두_번_연달아_종료돼도_다음_수신은_결과를_냅니�
 
 
 async def test_종료_정리가_실패하면_WARNING_만_남기고_취소를_올립니다(
-    database: Database, factory: Any, job: ProjectAnalysisJob, caplog: pytest.LogCaptureFixture
+    database: TransactionRunner,
+    factory: Any,
+    job: ProjectAnalysisJob,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     class BrokenRelease(PgProjectRuns):
         async def release(self, run_id: Tsid, expected_owner: Tsid) -> ProjectRun:
@@ -290,7 +296,7 @@ async def test_종료_정리가_실패하면_WARNING_만_남기고_취소를_올
 
 @pytest.mark.parametrize("step", ["start", "save_result"])
 async def test_다른_태스크가_먼저_넘겨받았으면_전달_없이_거짓입니다(
-    database: Database, factory: Any, job: ProjectAnalysisJob, step: str
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob, step: str
 ) -> None:
     class Taken(PgProjectRuns):
         async def start(self, run_id: Tsid, owner: Tsid, lease_seconds: float) -> ProjectRun:
@@ -312,7 +318,7 @@ async def test_다른_태스크가_먼저_넘겨받았으면_전달_없이_거�
 
 
 async def test_실패_결과의_생성과_정상_callback을_구분해_관측합니다(
-    database: Database, job: ProjectAnalysisJob
+    database: TransactionRunner, job: ProjectAnalysisJob
 ) -> None:
     class FailedGeneration(Generation):
         async def generate(self, job: ProjectAnalysisJob) -> ProjectFailure:
@@ -340,7 +346,7 @@ async def test_실패_결과의_생성과_정상_callback을_구분해_관측합
 
 @pytest.mark.parametrize("error", [OSError("private-error-detail"), asyncio.CancelledError()])
 async def test_callback_실패와_취소를_성공과_구분합니다(
-    database: Database, factory: Any, job: ProjectAnalysisJob, error: BaseException
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob, error: BaseException
 ) -> None:
     class FailedNotifier(Notifier):
         async def notify(self, run: ProjectRun, target: CallbackTarget) -> None:
@@ -361,7 +367,7 @@ async def test_callback_실패와_취소를_성공과_구분합니다(
 
 
 async def test_관측_실패가_종결_보관과_재전달을_깨지_않습니다(
-    database: Database, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
     def fail(report: ProjectStageReport) -> None:
         raise RuntimeError("observer unavailable")
@@ -381,7 +387,7 @@ def _server_answering(status: int) -> httpx.AsyncClient:
 
 @pytest.mark.parametrize("status", [400, 404, 409])
 async def test_다시_보내도_같은_거절이면_종결로_두고_메시지를_닫습니다(
-    database: Database, factory: Any, job: ProjectAnalysisJob, status: int
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob, status: int
 ) -> None:
     generation = Generation()
     async with _server_answering(status) as client:
@@ -396,7 +402,7 @@ async def test_다시_보내도_같은_거절이면_종결로_두고_메시지�
 
 @pytest.mark.parametrize("status", [401, 403, 500])
 async def test_거절이_아닌_실패는_예외로_올려_메시지를_남깁니다(
-    database: Database, factory: Any, job: ProjectAnalysisJob, status: int
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob, status: int
 ) -> None:
     async with _server_answering(status) as client:
         service = build(database, Generation(), HttpProjectResultNotifier(client))  # type: ignore[arg-type]

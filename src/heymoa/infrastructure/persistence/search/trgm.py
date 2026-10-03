@@ -8,8 +8,8 @@ from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
 from heymoa.infrastructure.error_mapping import error_mapped
 from heymoa.infrastructure.injection import Inject, component
-from heymoa.infrastructure.persistence.database.gateway import Database
-from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
+from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
+from heymoa.infrastructure.persistence.database.repository import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
     current_session,
@@ -27,10 +27,10 @@ _SCOPE_FIRST_MAX_ROWS = 9000
 
 
 @component
-class PgTrigramSearch(PgRepository, TranscriptSearch):
+class PgTrigramSearch(BaseDao, TranscriptSearch):
     """표면이 겹치는 말에 셉니다. 짧은 용어와 약어가 여기 걸립니다."""
 
-    def __init__(self, database: Annotated[Database, Inject], threshold: float) -> None:
+    def __init__(self, database: Annotated[TransactionRunner, Inject], threshold: float) -> None:
         super().__init__(database)
         self._threshold = threshold
 

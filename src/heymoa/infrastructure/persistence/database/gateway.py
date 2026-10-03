@@ -24,15 +24,15 @@ from heymoa.infrastructure.persistence.database.errors import (
 from heymoa.infrastructure.persistence.database.transaction import (
     SESSION,
     Isolation,
-    TxSettings,
+    TransactionOptions,
 )
 
-__all__ = ["Database", "DatabaseReports", "Outcome"]
+__all__ = ["TransactionRunner", "TransactionMetrics", "TransactionResult"]
 
 R = TypeVar("R")
 
 
-class Outcome(enum.StrEnum):
+class TransactionResult(enum.StrEnum):
     """경계 호출 하나가 어떻게 끝났나입니다. 취소는 성공도 실패도 아닙니다."""
 
     SUCCESS = "success"
@@ -40,12 +40,12 @@ class Outcome(enum.StrEnum):
     CANCELLED = "cancelled"
 
 
-class DatabaseReports(Protocol):
+class TransactionMetrics(Protocol):
     """경계가 남기는 관측입니다. 구현은 `observability/database.py` 가 그립니다."""
 
-    def report_wait(self, method: str, seconds: float, outcome: Outcome) -> None: ...
+    def report_wait(self, method: str, seconds: float, outcome: TransactionResult) -> None: ...
 
-    def report_hold(self, method: str, seconds: float, outcome: Outcome) -> None: ...
+    def report_hold(self, method: str, seconds: float, outcome: TransactionResult) -> None: ...
 
     def report_error(self, method: str, error: str) -> None: ...
 
@@ -54,7 +54,7 @@ class DatabaseReports(Protocol):
 class _Lease:
     """트랜잭션 하나가 연결을 빌린 기록입니다. 취소할 때 끊을 연결과 점유 시간을 셉니다."""
 
-    tx: TxSettings
+    tx: TransactionOptions
     method: str
     connection: Any = None
     checked_out_at: float | None = None
@@ -69,14 +69,14 @@ class _AbandonedError(Exception):
     """부른 쪽이 취소한 트랜잭션을 버립니다. 경계 밖으로 나가지 않습니다."""
 
 
-class Database:
+class TransactionRunner:
     """동기 엔진 하나를 쥐고, 동기 함수를 스레드에서 한 트랜잭션으로 돌립니다.
 
     연결은 첫 쿼리 때 빌리고 커밋 · 롤백과 함께 돌려줍니다. 읽기 전용 · 격리 · 목적 태그는 연결을 빌리는
     순간(`after_begin`)에 겁니다 — 경계에 들어와 쿼리 전에 하는 계산은 연결을 쥐지 않습니다.
     """
 
-    def __init__(self, engine: Engine, reports: DatabaseReports) -> None:
+    def __init__(self, engine: Engine, reports: TransactionMetrics) -> None:
         self.engine = engine
         self._reports = reports
         self._sessions = sessionmaker(engine, expire_on_commit=False)
@@ -84,7 +84,7 @@ class Database:
         event.listen(self._sessions, "before_commit", _refuse_abandoned)
         self._threads = CapacityLimiter(_capacity(engine))
 
-    async def run(self, work: Callable[[], R], tx: TxSettings, method: str) -> R:
+    async def run(self, work: Callable[[], R], tx: TransactionOptions, method: str) -> R:
         """`work()` 를 한 트랜잭션으로 돌립니다. 예외면 롤백하고, DB 오류는 우리 저장 오류로 바꿉니다.
 
         스레드 수는 풀이 내줄 수 있는 연결 수와 같아, 연결을 못 받은 스레드가 쌓이지 않습니다. 취소되면 그
@@ -95,15 +95,15 @@ class Database:
         job = asyncio.ensure_future(
             anyio.to_thread.run_sync(self._transact, work, lease, limiter=self._threads)
         )
-        outcome = Outcome.FAILURE
+        outcome = TransactionResult.FAILURE
         try:
             try:
                 result = await asyncio.shield(job)
             except asyncio.CancelledError:
-                outcome = Outcome.CANCELLED
+                outcome = TransactionResult.CANCELLED
                 await self._cancel(job, lease)
                 raise
-            outcome = Outcome.SUCCESS
+            outcome = TransactionResult.SUCCESS
             return result
         except SQLAlchemyError as error:
             translated = translate(error)
@@ -119,14 +119,14 @@ class Database:
         lease.started_at = time.perf_counter()
         if lease.cancelled:
             raise _AbandonedError
-        outcome = Outcome.FAILURE
+        outcome = TransactionResult.FAILURE
         try:
             result = self._retrying(work, lease)
-            outcome = Outcome.SUCCESS
+            outcome = TransactionResult.SUCCESS
             return result
         finally:
             if lease.cancelled:
-                outcome = Outcome.CANCELLED
+                outcome = TransactionResult.CANCELLED
             if lease.held is not None:
                 # 재시도를 거쳐 성공한 호출은 성공 하나로 셉니다.
                 self._reports.report_hold(lease.method, lease.held, outcome)

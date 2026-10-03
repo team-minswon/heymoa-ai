@@ -34,9 +34,9 @@ from heymoa.application.services.transcript_indexing import TranscriptIndexingSe
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
-from heymoa.infrastructure.observability.database import DatabaseMetrics
+from heymoa.infrastructure.observability.database import OtelTransactionMetrics
 from heymoa.infrastructure.persistence.database.engine import create_engine
-from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
 from heymoa.infrastructure.persistence.search import (
     Embeddings,
     FusedSearch,
@@ -140,7 +140,7 @@ async def open_case_index(
         RuntimeError: 마이그레이션이 실패했습니다.
     """
     await _migrate(database_url)
-    database = Database(create_engine(database_url), DatabaseMetrics())
+    database = TransactionRunner(create_engine(database_url), OtelTransactionMetrics())
     try:
         shape = IndexShape.of(policies, line_interval_ms)
         indexer = TranscriptIndexingService(
@@ -217,7 +217,7 @@ def _transcript(hits: tuple[SearchHit, ...], shape: IndexShape) -> Transcript:
 
 
 def _build_search(
-    database: Database,
+    database: TransactionRunner,
     embeddings: Embeddings,
     policy: TranscriptSearchPolicy,
 ) -> TranscriptSearch:
@@ -235,7 +235,7 @@ def _build_search(
     return lanes[0] if len(lanes) == 1 else FusedSearch(lanes, policy.rrf_k)
 
 
-def _rows_in(database: Database) -> IsIndexed:
+def _rows_in(database: TransactionRunner) -> IsIndexed:
     """단위가 하나라도 있는 회의인가입니다. 트라이그램 레인의 판정과 같습니다."""
     lane = PgTrigramSearch(database, TRANSCRIPT_SEARCH.trigram_threshold)
 

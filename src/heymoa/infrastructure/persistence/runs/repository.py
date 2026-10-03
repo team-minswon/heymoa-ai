@@ -11,7 +11,7 @@ from typing import Any, ClassVar, Protocol, Self
 from sqlalchemy import select
 
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
+from heymoa.infrastructure.persistence.database.repository import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
     current_session,
@@ -32,7 +32,7 @@ class _LeasedRun(Protocol):
     def drop_lease(self, owner: Tsid, now: datetime) -> Self: ...
 
 
-class PgRuns[RunT: _LeasedRun](PgRepository):
+class PgRuns[RunT: _LeasedRun](BaseDao):
     record_type: ClassVar[type[RunRecord]]
     missing: ClassVar[type[Exception]]
 

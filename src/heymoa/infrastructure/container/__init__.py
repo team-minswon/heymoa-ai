@@ -69,12 +69,12 @@ from heymoa.infrastructure.llm.startup import (
     verify_gateway,
 )
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
-from heymoa.infrastructure.observability.database import DatabaseMetrics
+from heymoa.infrastructure.observability.database import OtelTransactionMetrics
 from heymoa.infrastructure.observability.loop_lag import LoopLagObserver
 from heymoa.infrastructure.observability.tasks import report_task_exit
 from heymoa.infrastructure.persistence.checkpoints.saver import PgCheckpointSaver
 from heymoa.infrastructure.persistence.database.engine import create_engine
-from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
 from heymoa.infrastructure.persistence.search import Embeddings
 from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
 from heymoa.infrastructure.persistence.valkey import create_valkey
@@ -147,8 +147,8 @@ async def container(
     policy = policies or load_policies(resolved.runtime.policy_manifest_path)
     # 로그 설정은 여기서 하지 않습니다. 이 함수는 lifespan에서 열리는데 그때는 uvicorn이
     # 이미 기동 로그를 찍었습니다. 진입점이 import 시점에 겁니다 (`presentation/app.py`).
-    database = Database(
-        create_engine(resolved.database.url, echo=resolved.database.echo), DatabaseMetrics()
+    database = TransactionRunner(
+        create_engine(resolved.database.url, echo=resolved.database.echo), OtelTransactionMetrics()
     )
     server = build_server_client(resolved.server)
     # 임베딩·판정 요청은 벌마다 풀을 만들어서, 여기서 한 벌씩 만들고 아래에서 닫습니다.
@@ -158,7 +158,7 @@ async def container(
     )
     # DB 관문과 임베딩 원천은 하나씩입니다. 저장소는 이 둘을 어노테이션(`Annotated[…, Inject]`)으로 받습니다.
     registry = Registry()
-    registry.singleton(Database, database)
+    registry.singleton(TransactionRunner, database)
     registry.singleton(Embeddings, embeddings)
     judge_http = build_judge_client(resolved, policy)
     stream = create_valkey(resolved.stream)

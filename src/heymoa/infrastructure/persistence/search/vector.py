@@ -8,8 +8,8 @@ from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
 from heymoa.infrastructure.error_mapping import error_mapped
 from heymoa.infrastructure.injection import Inject, component
-from heymoa.infrastructure.persistence.database.gateway import Database
-from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
+from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
+from heymoa.infrastructure.persistence.database.repository import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
     current_session,
@@ -24,11 +24,13 @@ _CHANNELS = frozenset({RetrievalChannel.VECTOR})
 
 
 @component
-class PgVectorSearch(PgRepository, TranscriptSearch):
+class PgVectorSearch(BaseDao, TranscriptSearch):
     """환언이 많은 질의에 셉니다. 표면이 달라도 뜻이 같으면 찾습니다."""
 
     def __init__(
-        self, database: Annotated[Database, Inject], embeddings: Annotated[Embeddings, Inject]
+        self,
+        database: Annotated[TransactionRunner, Inject],
+        embeddings: Annotated[Embeddings, Inject],
     ) -> None:
         super().__init__(database)
         self._embeddings = embeddings

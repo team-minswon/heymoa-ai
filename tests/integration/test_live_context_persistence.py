@@ -20,7 +20,7 @@ from heymoa.application.services.relations.flow import LiveRelationService
 from heymoa.domain.value_objects.change import Operation
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
 from heymoa.infrastructure.persistence.live.arrivals import PgRelationArrivals
 from heymoa.infrastructure.persistence.live.index_progress import PgLiveIndexProgress
 from heymoa.infrastructure.persistence.live.progress import PgLiveProgresses
@@ -40,7 +40,7 @@ _TRUNCATE = text("TRUNCATE live_context_attempts, live_context_progress")
 
 
 @pytest.fixture
-def database(migrated: str) -> Iterator[Database]:
+def database(migrated: str) -> Iterator[TransactionRunner]:
     made = database_for(migrated)
     with made.engine.begin() as connection:
         connection.execute(_TRUNCATE)
@@ -51,17 +51,17 @@ def database(migrated: str) -> Iterator[Database]:
 
 
 @pytest.fixture
-def repository(database: Database) -> RepositoryFixture:
+def repository(database: TransactionRunner) -> RepositoryFixture:
     return PgLiveProgresses(database, clock=lambda: NOW), database.engine
 
 
 @pytest.fixture
-def indexing(database: Database) -> PgLiveIndexProgress:
+def indexing(database: TransactionRunner) -> PgLiveIndexProgress:
     return PgLiveIndexProgress(database)
 
 
 @pytest.fixture
-def arrivals(database: Database) -> PgRelationArrivals:
+def arrivals(database: TransactionRunner) -> PgRelationArrivals:
     return PgRelationArrivals(database)
 
 
@@ -366,7 +366,7 @@ async def test_관계_판정받은_명제를_덧붙이고_집합으로_읽는다
 
 
 async def _find_unjudged(
-    database: Database, boundary_sequence: int | None
+    database: TransactionRunner, boundary_sequence: int | None
 ) -> tuple[UnjudgedNote, ...]:
     """열린 명제 둘·닫힌 명제 하나를 색인에 두고 하나를 판정받은 것으로 적은 뒤 폴링이 찾는 것입니다."""
     arrivals, engine = PgRelationArrivals(database), database.engine
@@ -403,7 +403,7 @@ async def _find_unjudged(
 
 
 async def test_색인에_열린_명제가_판정을_안_받았으면_그_회의를_찾는다(
-    database: Database,
+    database: TransactionRunner,
 ) -> None:
     """닫힌 명제와 판정받은 명제는 빼고, 스냅숏을 읽을 자리(워터마크)와 함께 냅니다."""
     found = await _find_unjudged(database, None)
@@ -412,7 +412,7 @@ async def test_색인에_열린_명제가_판정을_안_받았으면_그_회의�
 
 
 async def test_끝난_회의는_판정을_안_받은_명제가_있어도_찾지_않는다(
-    database: Database,
+    database: TransactionRunner,
 ) -> None:
     """끝난 회의의 관계는 회의 뒤 분석의 RELATIONS 가 맡습니다. 소급해 묻지 않습니다."""
     assert await _find_unjudged(database, 3) == ()
@@ -464,7 +464,7 @@ class _GatedFlow(RelationFlow):
         return None
 
 
-def _relation_service(database: Database, flow: RelationFlow) -> LiveRelationService:
+def _relation_service(database: TransactionRunner, flow: RelationFlow) -> LiveRelationService:
     return LiveRelationService(
         flow,
         cast(LiveRuns, None),
@@ -477,7 +477,7 @@ def _relation_service(database: Database, flow: RelationFlow) -> LiveRelationSer
 
 
 async def test_두_태스크가_같은_회의의_관계_흐름을_띄우면_판정은_한쪽만_한다(
-    database: Database,
+    database: TransactionRunner,
 ) -> None:
     """태스크마다 프로세스가 달라 메모리의 실행 표시로는 못 막습니다. 판정 전에 DB 임대로 막습니다."""
     flow = _GatedFlow()
@@ -525,7 +525,7 @@ async def test_열린_시도는_연_시각과_함께_읽힌다(repository: Repos
 
 
 async def test_임대에_막힌_신호의_끝점_변화는_다음_tick_에_다시_돈다(
-    database: Database,
+    database: TransactionRunner,
 ) -> None:
     """폴링은 판정 안 받은 명제만 집어 끝점 변화를 다시 찾지 못합니다. 막힌 신호가 버리면 그 변화는 사라집니다."""
     holding, recording = _GatedFlow(), _RecordingFlow()

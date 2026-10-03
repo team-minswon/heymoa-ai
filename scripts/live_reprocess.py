@@ -25,9 +25,9 @@ from heymoa.application.dto.live.dispatch import Attempt, LiveProgress
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
 from heymoa.infrastructure.config.settings import DatabaseSettings
-from heymoa.infrastructure.observability.database import DatabaseMetrics
+from heymoa.infrastructure.observability.database import OtelTransactionMetrics
 from heymoa.infrastructure.persistence.database.engine import create_engine
-from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
 from heymoa.infrastructure.persistence.live.progress import PgLiveProgresses
 
 
@@ -66,7 +66,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 async def _pull(
     note_id: Tsid, span: tuple[int, int] | None
 ) -> tuple[tuple[Attempt, ...], LiveProgress | None]:
-    database = Database(create_engine(DatabaseSettings().url), DatabaseMetrics())
+    database = TransactionRunner(create_engine(DatabaseSettings().url), OtelTransactionMetrics())
     try:
         repository = PgLiveProgresses(database)
         pulled = await repository.pull_waiting(note_id, datetime.now(UTC), span)

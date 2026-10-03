@@ -16,8 +16,8 @@ from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScope
 from heymoa.infrastructure.error_mapping import error_mapped
 from heymoa.infrastructure.injection import Inject, component
-from heymoa.infrastructure.persistence.database.gateway import Database
-from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
+from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
+from heymoa.infrastructure.persistence.database.repository import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
     current_session,
@@ -32,10 +32,10 @@ _PROPOSAL = ProposalIndexRecord
 
 
 @component
-class PgProposalSearch(PgRepository, ProposalSearch):
+class PgProposalSearch(BaseDao, ProposalSearch):
     def __init__(
         self,
-        database: Annotated[Database, Inject],
+        database: Annotated[TransactionRunner, Inject],
         embeddings: Annotated[Embeddings, Inject],
         threshold: float,
     ) -> None:

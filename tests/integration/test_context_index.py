@@ -21,7 +21,7 @@ from heymoa.application.interfaces.proposal_index import (
     ShortlistProbe,
 )
 from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
 from heymoa.infrastructure.persistence.search import PgProposalIndex, PgTranscriptIndex
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
 from heymoa.infrastructure.policies.loading import load_policies
@@ -94,7 +94,7 @@ def units_note(empty: str) -> str:
     return empty
 
 
-def _index(database: Database, embeddings: Embeddings) -> PgProposalIndex:
+def _index(database: TransactionRunner, embeddings: Embeddings) -> PgProposalIndex:
     """정책이 정한 되살리기 폭으로 세웁니다."""
     return PgProposalIndex(database, embeddings, INDEXING.revival_batches)
 

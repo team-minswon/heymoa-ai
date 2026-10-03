@@ -3,7 +3,7 @@ from sqlalchemy import select
 from heymoa.application.dto.meeting_analysis.progress import AnalysisAttempt, AnalysisProgress
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.infrastructure.injection import component
-from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
+from heymoa.infrastructure.persistence.database.repository import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
     current_session,
@@ -14,7 +14,7 @@ __all__ = ["PgMeetingAnalysisProgress"]
 
 
 @component
-class PgMeetingAnalysisProgress(PgRepository):
+class PgMeetingAnalysisProgress(BaseDao):
     @transactional(READ_ONLY)
     def load_progress(self, note_id: Tsid) -> AnalysisProgress:
         # 한 SELECT의 읽기 시점으로 진행과 전체 이력을 묶고, 모델 입력·payload는 조회하지 않습니다.

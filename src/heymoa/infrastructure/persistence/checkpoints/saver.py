@@ -37,8 +37,8 @@ from heymoa.infrastructure.persistence.checkpoints.rows import (
     CheckpointRecord,
     CheckpointWriteRecord,
 )
-from heymoa.infrastructure.persistence.database.gateway import Database
-from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
+from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
+from heymoa.infrastructure.persistence.database.repository import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
     current_session,
@@ -83,8 +83,8 @@ class _Stored:
 
 
 @component
-class PgCheckpointSaver(PgRepository, BasePostgresSaver):
-    def __init__(self, database: Annotated[Database, Inject]) -> None:
+class PgCheckpointSaver(BaseDao, BasePostgresSaver):
+    def __init__(self, database: Annotated[TransactionRunner, Inject]) -> None:
         BasePostgresSaver.__init__(
             self, serde=JsonPlusSerializer(allowed_msgpack_modules=_STATE_TYPES)
         )

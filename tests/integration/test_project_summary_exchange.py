@@ -8,7 +8,7 @@ import httpx
 from heymoa.application.policies.callback import TrustedOrigins
 from heymoa.infrastructure.container.analysis_lanes import build_project_analysis
 from heymoa.infrastructure.llm.prompts import StaticPrompts
-from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.presentation.schemas.project_analysis import project_analysis_request
 from tests.doubles.assembly import _FixedRegistry
@@ -31,7 +31,7 @@ class CountedModel(Model):
 
 
 async def test_서버_원본_요청으로_수신된_요약_형식과_재전달을_재현합니다(
-    database: Database, factory: Any
+    database: TransactionRunner, factory: Any
 ) -> None:
     original = (EXCHANGE / "request.json").read_bytes()
     request = json.loads(original)

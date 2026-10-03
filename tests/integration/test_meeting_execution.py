@@ -31,7 +31,7 @@ from heymoa.application.services.meeting_generation import AgendaRoute, MeetingG
 from heymoa.domain.entities.transcript import Transcript
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
 from heymoa.infrastructure.agent.analysis.relations_drafts_graph import LangGraphRelationsDrafts
-from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
 from heymoa.infrastructure.persistence.runs.meeting import PgMeetingRuns
 from heymoa.infrastructure.persistence.runs.meeting_archive import input_version
 from tests.doubles.ports import (
@@ -133,7 +133,7 @@ class Indexing:
 
 
 def _execution(
-    database: Database,
+    database: TransactionRunner,
     indexing: TranscriptIndexer,
     timeout: float = 60.0,
     report_regions: Callable[[MeetingRun], None] | None = None,
@@ -156,13 +156,15 @@ def _execution(
 
 
 @pytest.fixture
-def setup(database: Database) -> tuple[MeetingExecution, PgMeetingRuns, Generation, Notifier]:
+def setup(
+    database: TransactionRunner,
+) -> tuple[MeetingExecution, PgMeetingRuns, Generation, Notifier]:
     service, generation, notifier = _execution(database, idle_indexing(), timeout=1.0)
     return service, notifier.runs, generation, notifier
 
 
 async def test_색인이_실패해도_분석_결과를_전달합니다(
-    database: Database, request_body: Any
+    database: TransactionRunner, request_body: Any
 ) -> None:
     service, _, notifier = _execution(database, Indexing(error=OSError("색인 DB 가 죽었습니다")))
     await service.execute(request_body)
@@ -170,7 +172,7 @@ async def test_색인이_실패해도_분석_결과를_전달합니다(
 
 
 async def test_색인이_시간을_넘기면_접고_분석_결과를_전달합니다(
-    database: Database, request_body: Any
+    database: TransactionRunner, request_body: Any
 ) -> None:
     indexing = Indexing(seconds=5.0)
     service, _, notifier = _execution(database, indexing, timeout=0.05)
@@ -179,7 +181,7 @@ async def test_색인이_시간을_넘기면_접고_분석_결과를_전달합�
 
 
 async def test_정상_종료는_색인이_끝난_뒤에_실행을_돌려줍니다(
-    database: Database, request_body: Any
+    database: TransactionRunner, request_body: Any
 ) -> None:
     indexing = Indexing(seconds=0.2)
     service, _, _ = _execution(database, indexing)
@@ -188,7 +190,7 @@ async def test_정상_종료는_색인이_끝난_뒤에_실행을_돌려줍니�
 
 
 async def test_전달이_실패하면_색인을_접고_전달_예외를_그대로_올립니다(
-    database: Database, request_body: Any
+    database: TransactionRunner, request_body: Any
 ) -> None:
     indexing = Indexing(seconds=5.0)
     service, _, notifier = _execution(database, indexing)
@@ -199,7 +201,7 @@ async def test_전달이_실패하면_색인을_접고_전달_예외를_그대�
 
 
 async def test_바깥_취소는_색인까지_접고_취소를_올립니다(
-    database: Database, request_body: Any
+    database: TransactionRunner, request_body: Any
 ) -> None:
     indexing = Indexing(seconds=5.0)
     service, generation, _ = _execution(database, indexing)
@@ -274,7 +276,7 @@ async def test_전달_ACK_유실은_저장된_동일_결과만_재전달합니�
 
 
 async def test_보관_실패는_다음_생성과_전달을_막습니다(
-    database: Database, setup: Any, request_body: Any
+    database: TransactionRunner, setup: Any, request_body: Any
 ) -> None:
     service, runs, generation, notifier = setup
     engine = database.engine
@@ -304,7 +306,7 @@ async def test_누락_영역은_성공_빈_결과가_되지_않습니다(setup: 
 
 @pytest.mark.parametrize("code", ["NOT_READY", "NEW_SOURCE_REQUIRED", "PROGRESS_READ_FAILED"])
 async def test_준비_실패는_보관하고_재요청에_관측됩니다(
-    database: Database, factory: Any, request_body: Any, code: str
+    database: TransactionRunner, factory: Any, request_body: Any, code: str
 ) -> None:
     class Readiness:
         async def find_failure(self, inputs: Any) -> RegionFailure:
@@ -369,7 +371,7 @@ async def test_취소는_전파하고_lock_해제_뒤에만_중단을_종결합�
 
 
 async def test_중단_종결_저장_실패는_접수_응답으로_숨기지_않습니다(
-    database: Database, setup: Any, request_body: Any
+    database: TransactionRunner, setup: Any, request_body: Any
 ) -> None:
     service, runs, generation, notifier = setup
     generation.crash = True
@@ -394,7 +396,7 @@ async def test_중단_종결_저장_실패는_접수_응답으로_숨기지_않�
 
 
 async def test_단순_재접수가_예약된_생성을_막지_않습니다(
-    database: Database, request_body: Any
+    database: TransactionRunner, request_body: Any
 ) -> None:
     reached = anyio.Event()
     release = anyio.Event()
@@ -440,7 +442,7 @@ async def test_단순_재접수가_예약된_생성을_막지_않습니다(
 
 
 async def test_한_판_기한을_넘기면_끝난_영역을_실어_종결_콜백을_보냅니다(
-    database: Database, factory: Any, request_body: Any
+    database: TransactionRunner, factory: Any, request_body: Any
 ) -> None:
     class Ready:
         async def find_failure(self, inputs: Any) -> None:
@@ -499,7 +501,7 @@ async def test_한_판_기한을_넘기면_끝난_영역을_실어_종결_콜백
 
 
 async def test_종결한_판의_영역_결과는_한_번만_알리고_재전달은_다시_알리지_않습니다(
-    database: Database, request_body: Any
+    database: TransactionRunner, request_body: Any
 ) -> None:
     reported: list[MeetingRun] = []
     service, _, _ = _execution(database, idle_indexing(), report_regions=reported.append)
@@ -510,7 +512,7 @@ async def test_종결한_판의_영역_결과는_한_번만_알리고_재전달�
 
 
 async def test_생성_스트림이_일찍_끝나_중단으로_닫아도_한_번만_알립니다(
-    database: Database, request_body: Any
+    database: TransactionRunner, request_body: Any
 ) -> None:
     reported: list[MeetingRun] = []
     service, generation, _ = _execution(database, idle_indexing(), report_regions=reported.append)
@@ -520,7 +522,7 @@ async def test_생성_스트림이_일찍_끝나_중단으로_닫아도_한_번�
 
 
 async def test_죽은_판을_재진입이_중단으로_닫을_때_한_번만_알립니다(
-    database: Database, request_body: Any
+    database: TransactionRunner, request_body: Any
 ) -> None:
     reported: list[MeetingRun] = []
     service, generation, _ = _execution(database, idle_indexing(), report_regions=reported.append)
@@ -532,7 +534,9 @@ async def test_죽은_판을_재진입이_중단으로_닫을_때_한_번만_알
     assert reported == [recovered]
 
 
-async def test_알리기가_실패해도_결과는_전달합니다(database: Database, request_body: Any) -> None:
+async def test_알리기가_실패해도_결과는_전달합니다(
+    database: TransactionRunner, request_body: Any
+) -> None:
     def broken(run: MeetingRun) -> None:
         raise RuntimeError("meter down")
 

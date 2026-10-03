@@ -41,8 +41,8 @@ from heymoa.domain.value_objects.unit_kind import UnitKind
 from heymoa.infrastructure.injection import Inject, component
 from heymoa.infrastructure.llm.failures import FailureKind, translate
 from heymoa.infrastructure.persistence.database.columns import fixed
-from heymoa.infrastructure.persistence.database.gateway import Database
-from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
+from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
+from heymoa.infrastructure.persistence.database.repository import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
     current_session,
@@ -69,10 +69,10 @@ _ABANDONED_MARK = "embedding_abandoned"
 
 
 @component
-class PgProposalIndex(PgRepository, ProposalIndex, ShortlistIndex):
+class PgProposalIndex(BaseDao, ProposalIndex, ShortlistIndex):
     def __init__(
         self,
-        database: Annotated[Database, Inject],
+        database: Annotated[TransactionRunner, Inject],
         embeddings: Annotated[Embeddings, Inject],
         revival_batches: int,
     ) -> None:
