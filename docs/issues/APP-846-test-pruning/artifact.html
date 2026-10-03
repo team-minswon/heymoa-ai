@@ -47,14 +47,14 @@ code{font-family:var(--mono);font-size:.85em}
   <section>
     <h2>층별 테스트 수</h2>
     <div class="bars" aria-label="층별 전후 테스트 수, 막대는 남은 비율">
-      <div class="row"><span>전체</span><span class="track"><span class="fill" style="width:74.2%"></span></span><span class="num">7,624 → 5,656</span></div>
-      <div class="row"><span>기본 실행</span><span class="track"><span class="fill" style="width:93.4%"></span></span><span class="num">4,254 → 3,973</span></div>
-      <div class="row"><span>benchmark</span><span class="track"><span class="fill" style="width:47.7%"></span></span><span class="num">3,213 → 1,533</span></div>
+      <div class="row"><span>전체</span><span class="track"><span class="fill" style="width:74.8%"></span></span><span class="num">7,624 → 5,702</span></div>
+      <div class="row"><span>기본 실행</span><span class="track"><span class="fill" style="width:94.5%"></span></span><span class="num">4,254 → 4,018</span></div>
+      <div class="row"><span>benchmark</span><span class="track"><span class="fill" style="width:47.7%"></span></span><span class="num">3,213 → 1,534</span></div>
       <div class="row"><span>integration</span><span class="track"><span class="fill" style="width:97.9%"></span></span><span class="num">389 → 381</span></div>
       <div class="row"><span>pair</span><span class="track"><span class="fill" style="width:100%"></span></span><span class="num">35 → 35</span></div>
       <div class="row"><span>eval</span><span class="track"><span class="fill" style="width:99.1%"></span></span><span class="num">116 → 115</span></div>
     </div>
-    <p class="meta" style="margin-top:.6rem">192 파일 · +257 / −23,387 줄 · 검사 넷·통합 381·pair 35·benchmark 1,533 통과</p>
+    <p class="meta" style="margin-top:.6rem">194 파일 · +614 / −23,256 줄 · 검사 넷·통합 381·pair 35·benchmark 1,534 통과 · 피어 리뷰 9회차 P1·P2 0</p>
   </section>
 
   <section>
@@ -82,6 +82,7 @@ code{font-family:var(--mono);font-size:.85em}
       <li>설정 스위치로 켜는 살아 있는 채팅 인용 repair 경로</li>
       <li><code>public smoke</code> 가 함께 쓰는 eval 지원 코드(<code>_case_contract</code>·<code>_quality</code>)</li>
       <li>계약·회귀 재현·pair·toolCredentials 누출 방지 테스트, APP-769 범위</li>
+      <li>값을 거절하는 제약(하한·상한·형식)과 정책 값이 클라이언트·풀·로거에 실제로 닿는지 보는 검사. 처음엔 값 되풀이로 보고 지웠다가 피어 리뷰에서 되살렸습니다</li>
     </ul>
   </section>
 
