@@ -41,8 +41,7 @@
         { "name": "OTEL_BLRP_MAX_QUEUE_SIZE", "value": "8192" },
         { "name": "OTEL_PYTHON_EXCLUDED_URLS", "value": "health" },
         { "name": "OTEL_PYTHON_HTTPX_EXCLUDED_URLS", "value": "/internal/v1/notes/transcript-cursors" },
-        { "name": "OTEL_EXPORTER_OTLP_COMPRESSION", "value": "gzip" },
-        { "name": "OTEL_PYTHON_DISABLED_INSTRUMENTATIONS", "value": "psycopg,sqlalchemy" }
+        { "name": "OTEL_EXPORTER_OTLP_COMPRESSION", "value": "gzip" }
       ],
       "secrets": [
         { "name": "OTEL_EXPORTER_OTLP_HEADERS", "valueFrom": "arn:aws:secretsmanager:ap-northeast-2:110080810555:secret:heymoa/ai/prod-aqAajw:OTEL_EXPORTER_OTLP_HEADERS::" },

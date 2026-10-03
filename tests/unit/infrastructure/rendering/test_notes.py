@@ -8,14 +8,14 @@ import pytest
 
 from heymoa.application.dto.notes import (
     MeetingStatus,
-    NoteSnapshot,
-    NoteSummary,
-    WorkspaceNotes,
+    NoteSnapshotDto,
+    NoteSummaryDto,
+    WorkspaceNotesDto,
 )
-from heymoa.application.interfaces.transcript_search import RetrievedHit
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
-from heymoa.application.services.chat_references import ChatReferences
-from heymoa.domain.value_objects.search import SearchHit
+from heymoa.application.services.chat.chat_references import ChatReferences
+from heymoa.domain.value_objects.search import SearchHitVo
 from heymoa.infrastructure.rendering import notes, transcripts
 from heymoa.infrastructure.tools.catalog import TRUNCATED
 from heymoa.infrastructure.tools.notes import tool_specs as note_specs
@@ -29,14 +29,14 @@ TAIL = notes.MIN_CLIPPED_TAIL
 TRANSCRIPT_HEADER = "## 전사"
 
 
-def _note(snapshot: NoteSnapshot) -> str:
+def _note(snapshot: NoteSnapshotDto) -> str:
     """배포와 같은 요약 예산으로 렌더합니다."""
     return notes.note_outline(snapshot, LIMIT)
 
 
-def long_summary(decision_chars: int) -> NoteSummary:
+def long_summary(decision_chars: int) -> NoteSummaryDto:
     """결정사항만 길게 만든 요약입니다. 자라는 절이 거기라서입니다."""
-    return NoteSummary(
+    return NoteSummaryDto(
         overview="배포 논의", action_items="- 고치기", decisions="가" * decision_chars
     )
 
@@ -129,7 +129,9 @@ def test_잘린_뒤에도_마지막_행이_온전하다() -> None:
 
 def test_결정사항가_짧다고_덜_실리지_않는다() -> None:
     """남은 자리를 두고 행을 통째로 버리면 짧은 결정사항가 오히려 0자로 갑니다."""
-    heavy_head = NoteSummary(overview="가" * 3000, action_items="- 고치기", decisions="나" * 3900)
+    heavy_head = NoteSummaryDto(
+        overview="가" * 3000, action_items="- 고치기", decisions="나" * 3900
+    )
 
     assert _note(snapshot(summary=heavy_head)).count("나") > notes.MIN_CLIPPED_TAIL
 
@@ -179,7 +181,7 @@ def test_요약이_잘려도_절_순서가_그대로다() -> None:
 
 
 def test_요약_세_절이_비어_있으면_잘렸다는_표시가_안_붙는다() -> None:
-    assert MARKER not in _note(snapshot(summary=NoteSummary("", "", "")))
+    assert MARKER not in _note(snapshot(summary=NoteSummaryDto("", "", "")))
 
 
 def test_끝난_회의에_요약이_없으면_진행_중이라고_하지_않는다() -> None:
@@ -221,7 +223,7 @@ def test_목록이_요약_유무를_알려준다() -> None:
 
 def test_노트가_없으면_없다고_적는다() -> None:
     """빈 문자열이면 모델이 조회가 실패한 것으로 읽습니다."""
-    empty = WorkspaceNotes(workspace_id="01JWORKSPACE1", notes=())
+    empty = WorkspaceNotesDto(workspace_id="01JWORKSPACE1", notes=())
 
     assert notes.index(empty, ChatReferences()) == notes.EMPTY_INDEX
 
@@ -238,8 +240,8 @@ def test_검색_결과의_회의록도_목록과_같은_번호를_받는다() ->
     listed = notes.index(workspace(brief("0NOTE00000001"), brief(second)), references)
     found = transcripts.hits(
         [
-            RetrievedHit(
-                SearchHit(second, "배포 얘기", 30_000), frozenset({RetrievalChannel.VECTOR})
+            RetrievedHitDto(
+                SearchHitVo(second, "배포 얘기", 30_000), frozenset({RetrievalChannel.VECTOR})
             )
         ],
         references,

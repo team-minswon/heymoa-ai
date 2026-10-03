@@ -3,14 +3,14 @@ from datetime import datetime
 from enum import StrEnum
 from typing import cast
 
-from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, RegionFailure
-from heymoa.application.dto.run_lease import holds_lease, take_stale
+from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, RegionFailureDto
+from heymoa.application.dto.run_claim import holds_claim, take_expired
 from heymoa.application.identifiers.tsid import Tsid
 
 __all__ = [
-    "ArchivedRegion",
+    "ArchivedRegionDto",
     "MeetingNoteDeletedError",
-    "MeetingRun",
+    "MeetingAnalysisRunDto",
     "MeetingRunConflictError",
     "MeetingRunStatus",
 ]
@@ -31,11 +31,11 @@ class MeetingRunStatus(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
-class ArchivedRegion:
+class ArchivedRegionDto:
     region: AnalysisRegion
     version: Tsid | None
     body: bytes | None
-    failure: RegionFailure | None
+    failure: RegionFailureDto | None
 
     def __post_init__(self) -> None:
         if self.failure is None:
@@ -46,7 +46,7 @@ class ArchivedRegion:
 
 
 @dataclass(frozen=True, slots=True)
-class MeetingRun:
+class MeetingAnalysisRunDto:
     request_id: Tsid
     run_id: Tsid
     input_version: str
@@ -54,13 +54,13 @@ class MeetingRun:
     callback_url: str
     snapshot: bytes
     status: MeetingRunStatus
-    owner: Tsid | None
-    results: tuple[ArchivedRegion, ...]
+    claimed_by: Tsid | None
+    results: tuple[ArchivedRegionDto, ...]
     note_id: Tsid
     project_id: Tsid
     restarted: bool = False
     """끊긴 실행을 한 번 처음부터 다시 돌렸는지입니다. 두 번째로 끊기면 중단으로 종결합니다."""
-    lease_expires_at: datetime | None = None
+    claimed_until: datetime | None = None
     """실행 소유자가 이때까지만 실행을 가집니다. 시작 때 한 번 적고 늘리지 않습니다 — 한 판 기한이
     코드로 강제되니 이 시각을 넘긴 실행은 소유자가 죽은 것이고 다른 태스크가 넘겨받습니다."""
 
@@ -73,51 +73,51 @@ class MeetingRun:
         if self.status is MeetingRunStatus.TERMINAL and regions != self.requested:
             raise ValueError("종결 실행에 요청 영역의 보관 결과가 없습니다")
         if self.status is MeetingRunStatus.ACCEPTED and (
-            self.owner is not None or self.results or self.lease_expires_at is not None
+            self.claimed_by is not None or self.results or self.claimed_until is not None
         ):
-            raise ValueError("접수 실행에는 실행 소유자나 결과, 임대가 없어야 합니다")
-        if self.status is MeetingRunStatus.RUNNING and self.owner is None:
+            raise ValueError("접수 실행에는 실행 소유자나 결과, 담당이 없어야 합니다")
+        if self.status is MeetingRunStatus.RUNNING and self.claimed_by is None:
             raise ValueError("실행 중 기록에는 소유자가 필요합니다")
 
     def require_snapshot(self, snapshot: bytes) -> None:
         if self.snapshot != snapshot:
             raise MeetingRunConflictError("동일 요청 식별자의 입력이 다릅니다")
 
-    def start(self, owner: Tsid, lease_expires_at: datetime) -> "MeetingRun":
+    def claim(self, owner: Tsid, lease_expires_at: datetime) -> "MeetingAnalysisRunDto":
         if self.status is not MeetingRunStatus.ACCEPTED:
             raise MeetingRunConflictError("접수 상태의 실행만 시작할 수 있습니다")
         return replace(
-            self, status=MeetingRunStatus.RUNNING, owner=owner, lease_expires_at=lease_expires_at
+            self, status=MeetingRunStatus.RUNNING, claimed_by=owner, claimed_until=lease_expires_at
         )
 
-    def is_leased(self, now: datetime) -> bool:
+    def is_claimed(self, now: datetime) -> bool:
         """살아 있는 소유자가 실행 중인지입니다."""
-        return self.status is MeetingRunStatus.RUNNING and holds_lease(self.lease_expires_at, now)
+        return self.status is MeetingRunStatus.RUNNING and holds_claim(self.claimed_until, now)
 
-    def restart_stale(self, now: datetime) -> "MeetingRun | None":
-        """임대가 지난 실행을 넘겨받습니다. 처음 끊긴 것은 처음부터 다시, 두 번째는 중단으로 닫습니다."""
-        return take_stale(
-            self, self._is_running, self.lease_expires_at, now, self._restart_or_interrupt
+    def reclaim_expired(self, now: datetime) -> "MeetingAnalysisRunDto | None":
+        """담당 기한이 지난 실행을 넘겨받습니다. 처음 끊긴 것은 처음부터 다시, 두 번째는 중단으로 닫습니다."""
+        return take_expired(
+            self, self._is_running, self.claimed_until, now, self._restart_or_interrupt
         )
 
-    def interrupt_stale(self, now: datetime) -> "MeetingRun | None":
-        """임대가 지난 실행을 중단으로 닫습니다."""
-        return take_stale(
+    def interrupt_expired(self, now: datetime) -> "MeetingAnalysisRunDto | None":
+        """담당 기한이 지난 실행을 중단으로 닫습니다."""
+        return take_expired(
             self,
             self._is_running,
-            self.lease_expires_at,
+            self.claimed_until,
             now,
-            lambda: self.interrupt(cast(Tsid, self.owner)),
+            lambda: self.interrupt(cast(Tsid, self.claimed_by)),
         )
 
-    def drop_lease(self, owner: Tsid, now: datetime) -> "MeetingRun":
-        """예외로 끝난 소유자가 임대를 놓습니다. 다음 수신이 만료를 기다리지 않고 넘겨받습니다."""
+    def drop_claim(self, owner: Tsid, now: datetime) -> "MeetingAnalysisRunDto":
+        """예외로 끝난 소유자가 담당을 놓습니다. 다음 수신이 만료를 기다리지 않고 넘겨받습니다."""
         self._require_owner(owner)
         if self.status is not MeetingRunStatus.RUNNING:
             return self
-        return replace(self, lease_expires_at=now)
+        return replace(self, claimed_until=now)
 
-    def record_region(self, owner: Tsid, result: ArchivedRegion) -> "MeetingRun":
+    def record_region(self, owner: Tsid, result: ArchivedRegionDto) -> "MeetingAnalysisRunDto":
         self._require_owner(owner)
         if result.region not in self.requested:
             raise MeetingRunConflictError("요청하지 않은 영역을 저장할 수 없습니다")
@@ -140,7 +140,7 @@ class MeetingRun:
             results=tuple(existing[region] for region in AnalysisRegion if region in existing),
         )
 
-    def interrupt(self, expected_owner: Tsid) -> "MeetingRun":
+    def interrupt(self, expected_owner: Tsid) -> "MeetingAnalysisRunDto":
         self._require_owner(expected_owner)
         if self.status is MeetingRunStatus.TERMINAL:
             return self
@@ -150,11 +150,11 @@ class MeetingRun:
         results = tuple(
             existing[region]
             if region in existing
-            else ArchivedRegion(
+            else ArchivedRegionDto(
                 region,
                 None,
                 None,
-                RegionFailure(
+                RegionFailureDto(
                     "EXECUTION_INTERRUPTED", "실행이 중단되어 새 생성 요청이 필요합니다."
                 ),
             )
@@ -163,7 +163,7 @@ class MeetingRun:
         )
         return replace(self, status=MeetingRunStatus.TERMINAL, results=results)
 
-    def restart(self, expected_owner: Tsid) -> "MeetingRun":
+    def restart(self, expected_owner: Tsid) -> "MeetingAnalysisRunDto":
         """끊긴 실행의 부분 결과를 버리고 접수로 돌립니다. 한 번뿐입니다."""
         self._require_owner(expected_owner)
         if self.status is not MeetingRunStatus.RUNNING or self.restarted:
@@ -171,30 +171,30 @@ class MeetingRun:
         return replace(
             self,
             status=MeetingRunStatus.ACCEPTED,
-            owner=None,
+            claimed_by=None,
             results=(),
             restarted=True,
-            lease_expires_at=None,
+            claimed_until=None,
         )
 
-    def release(self, expected_owner: Tsid) -> "MeetingRun":
+    def unclaim(self, expected_owner: Tsid) -> "MeetingAnalysisRunDto":
         """우리 종료로 끊긴 실행을 새 접수로 되돌립니다. 재시작 횟수는 쓰지 않습니다."""
         self._require_owner(expected_owner)
         if self.status is not MeetingRunStatus.RUNNING:
             raise MeetingRunConflictError("실행 중 기록만 접수로 되돌릴 수 있습니다")
         return replace(
-            self, status=MeetingRunStatus.ACCEPTED, owner=None, results=(), lease_expires_at=None
+            self, status=MeetingRunStatus.ACCEPTED, claimed_by=None, results=(), claimed_until=None
         )
 
     @property
     def _is_running(self) -> bool:
         return self.status is MeetingRunStatus.RUNNING
 
-    def _restart_or_interrupt(self) -> "MeetingRun":
+    def _restart_or_interrupt(self) -> "MeetingAnalysisRunDto":
         # 실행 중이면 소유자가 있습니다(`__post_init__`).
-        owner = cast(Tsid, self.owner)
+        owner = cast(Tsid, self.claimed_by)
         return self.interrupt(owner) if self.restarted else self.restart(owner)
 
     def _require_owner(self, owner: Tsid) -> None:
-        if self.owner != owner:
+        if self.claimed_by != owner:
             raise MeetingRunConflictError("실행 소유권이 다릅니다")

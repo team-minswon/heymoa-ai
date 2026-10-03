@@ -3,11 +3,11 @@ from dataclasses import dataclass
 from heymoa.domain.value_objects.change import CitationRole
 from heymoa.domain.value_objects.proposal import ProposalKind
 
-__all__ = ["CitedLine", "ProposalOutput"]
+__all__ = ["CitedLineDto", "ProposalOutputDto"]
 
 
 @dataclass(frozen=True, slots=True)
-class CitedLine:
+class CitedLineDto:
     """모델이 근거로 적은 이번 발화의 줄 번호와 역할입니다. 발화로 바꾸는 것은 `ModelInput` 입니다."""
 
     line: int
@@ -15,7 +15,7 @@ class CitedLine:
 
 
 @dataclass(frozen=True, slots=True)
-class ProposalOutput:
+class ProposalOutputDto:
     """모델이 낸 명제 하나입니다. **무엇을 하라가 아니라 무엇이 참인가**입니다.
 
     원장 변경(CREATE·AMEND·CORRECT·RETRACT·RESOLVE·REAFFIRM)은 여기 없습니다. 그것은
@@ -31,6 +31,6 @@ class ProposalOutput:
     closed: bool
     answers: int | None
     """이 명제가 답하는 질문의 슬롯 번호입니다."""
-    citations: tuple[CitedLine, ...]
+    citations: tuple[CitedLineDto, ...]
     references: tuple[int, ...] = ()
     """이 명제가 기대는 앞 맥락의 줄 번호입니다. 역할은 늘 REFERENCES 라 번호만 있습니다."""

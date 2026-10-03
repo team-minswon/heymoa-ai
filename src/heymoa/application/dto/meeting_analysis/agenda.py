@@ -9,31 +9,31 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
-from heymoa.application.dto.meeting_analysis.input import MeetingInput, MeetingProposal
+from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, MeetingProposalDto
 from heymoa.application.dto.meeting_analysis.summary import (
-    RelationKey,
-    SummaryResult,
-    SummarySentence,
+    RelationKeyDto,
+    SummaryResultDto,
+    SummarySentenceDto,
 )
 
 __all__ = [
-    "AgendaDraft",
-    "AgendaReadingDraft",
-    "AgendaReadingInput",
-    "AgendaSummary",
-    "ConclusionChangeDraft",
-    "DecisionSynthesisDraft",
-    "DecisionSynthesisInput",
-    "DroppedItems",
-    "NumberedSentenceDraft",
-    "ReconciliationDraft",
-    "ReconciliationInput",
+    "AgendaDraftDto",
+    "AgendaReadingDraftDto",
+    "AgendaReadingInputDto",
+    "AgendaSummaryDto",
+    "ConclusionChangeDraftDto",
+    "DecisionSynthesisDraftDto",
+    "DecisionSynthesisInputDto",
+    "DroppedItemsDto",
+    "NumberedSentenceDraftDto",
+    "ReconciliationDraftDto",
+    "ReconciliationInputDto",
     "UnitFailure",
 ]
 
 
 @dataclass(frozen=True, slots=True)
-class AgendaDraft:
+class AgendaDraftDto:
     """안건 하나가 시작하는 자리와 제목입니다.
 
     자리는 명제를 첫 인용 발화 순으로 늘어놓은 목록의 1 기반 번호입니다(`order_proposals`).
@@ -44,54 +44,54 @@ class AgendaDraft:
 
 
 @dataclass(frozen=True, slots=True)
-class NumberedSentenceDraft:
+class NumberedSentenceDraftDto:
     text: str
     proposals: tuple[int, ...]
     """근거 명제의 1 기반 번호입니다. 그 호출 입력의 `proposals` 순서를 가리킵니다."""
 
 
 @dataclass(frozen=True, slots=True)
-class AgendaReadingInput:
+class AgendaReadingInputDto:
     """처리 단위 하나의 해석 입력입니다. 근거 발화는 `meeting` 에서 찾습니다."""
 
-    meeting: MeetingInput
-    proposals: tuple[MeetingProposal, ...]
+    meeting: MeetingInputDto
+    proposals: tuple[MeetingProposalDto, ...]
     """발화 순입니다. 모델이 보는 번호가 이 순서입니다."""
-    relations: tuple[RelationKey, ...]
+    relations: tuple[RelationKeyDto, ...]
     """두 끝이 모두 `proposals` 안에 있는 관계입니다. 관계 해석을 끄면 비웁니다."""
 
 
 @dataclass(frozen=True, slots=True)
-class AgendaReadingDraft:
+class AgendaReadingDraftDto:
     title: str
-    description: tuple[NumberedSentenceDraft, ...]
-    conclusions: tuple[NumberedSentenceDraft, ...]
-    open_items: tuple[NumberedSentenceDraft, ...]
+    description: tuple[NumberedSentenceDraftDto, ...]
+    conclusions: tuple[NumberedSentenceDraftDto, ...]
+    open_items: tuple[NumberedSentenceDraftDto, ...]
 
 
 @dataclass(frozen=True, slots=True)
-class DecisionSynthesisInput:
-    proposals: tuple[MeetingProposal, ...]
+class DecisionSynthesisInputDto:
+    proposals: tuple[MeetingProposalDto, ...]
     """도입 후보인 결정·할 일입니다. 발화 순이라 번호가 클수록 회의 뒤쪽입니다."""
-    conclusions: tuple[SummarySentence, ...]
+    conclusions: tuple[SummarySentenceDto, ...]
     """안건 해석의 결론입니다. 해석과 동시에 돌면 비어 있습니다."""
 
 
 @dataclass(frozen=True, slots=True)
-class DecisionSynthesisDraft:
+class DecisionSynthesisDraftDto:
     headline: str
-    decisions: tuple[NumberedSentenceDraft, ...]
+    decisions: tuple[NumberedSentenceDraftDto, ...]
 
 
 @dataclass(frozen=True, slots=True)
-class ReconciliationInput:
+class ReconciliationInputDto:
     """여러 처리 단위로 나뉜 안건 하나의 조각별 결론입니다. 처리 단위 순이라 뒤 조각일수록 회의 뒤쪽입니다."""
 
-    pieces: tuple[tuple[SummarySentence, ...], ...]
+    pieces: tuple[tuple[SummarySentenceDto, ...], ...]
 
 
 @dataclass(frozen=True, slots=True)
-class ConclusionChangeDraft:
+class ConclusionChangeDraftDto:
     """같은 대상에 대한 앞 결론이 뒤 결론으로 바뀌었다는 판정입니다.
 
     번호는 조각 순으로 이어 붙인 결론의 1 기반 번호입니다.
@@ -104,8 +104,8 @@ class ConclusionChangeDraft:
 
 
 @dataclass(frozen=True, slots=True)
-class ReconciliationDraft:
-    changes: tuple[ConclusionChangeDraft, ...]
+class ReconciliationDraftDto:
+    changes: tuple[ConclusionChangeDraftDto, ...]
 
 
 class UnitFailure(StrEnum):
@@ -120,7 +120,7 @@ class UnitFailure(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
-class DroppedItems:
+class DroppedItemsDto:
     """모델 출력에서 틀려서 버린 항목 수입니다. 단위는 버린 것이 있어도 남은 항목으로 성공합니다.
 
     경계는 범위 밖 시작 번호, 해석·종합은 범위 밖 근거 번호와 글이나 근거가 남지 않은 문장을 셉니다.
@@ -135,10 +135,10 @@ class DroppedItems:
 
 
 @dataclass(frozen=True, slots=True)
-class AgendaSummary:
+class AgendaSummaryDto:
     """안건 요약 한 번의 결과와 단계별 대체 사유입니다. 대체 결과도 영역으로는 성공입니다."""
 
-    result: SummaryResult
+    result: SummaryResultDto
     segmentation: UnitFailure | None
     """안건 경계가 개수 경계로 대신된 사유입니다. 명제가 없어 부르지 않았으면 None 입니다."""
     readings: tuple[UnitFailure | None, ...]
@@ -148,7 +148,7 @@ class AgendaSummary:
     split_conclusions: int
     """결론이 둘 이상의 처리 단위에서 나온 안건 수입니다. 대조 전 해석으로 셉니다. 단위끼리 서로를 못 보고
     썼으므로 같은 대상에 결론이 둘 나왔을 수 있는 자리이고, 대조를 켜면 이 안건들을 대조합니다."""
-    dropped: DroppedItems = DroppedItems()
+    dropped: DroppedItemsDto = DroppedItemsDto()
     """대체되지 않은 단위에서 버린 항목 수입니다. 대체된 단위는 사유로만 셉니다."""
     reconciliations: tuple[UnitFailure | None, ...] = ()
     """조각 결론을 대조한 안건마다 대조가 실패해 조각 결론을 그대로 합친 사유입니다. 길이가 대조한 안건 수입니다."""

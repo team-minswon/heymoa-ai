@@ -7,7 +7,7 @@ import pytest
 
 from benchmarks.datasets.loading import TranscriptSession
 from benchmarks.experiment.recording import Row
-from heymoa.application.dto.live import Change, LiveSnapshot
+from heymoa.application.dto.live import ChangeDto, LiveSnapshotDto
 from heymoa.domain.value_objects.change import Operation
 from heymoa.domain.value_objects.proposal import ProposalKind
 from tests.unit.benchmarks.live.scripted import (
@@ -22,7 +22,7 @@ from tests.unit.benchmarks.live.scripted import (
 SESSION = LIVE_SESSIONS[0]
 
 
-def _create_then_reaffirm(snapshot: LiveSnapshot) -> tuple[Change, ...]:
+def _create_then_reaffirm(snapshot: LiveSnapshotDto) -> tuple[ChangeDto, ...]:
     first = snapshot.batch[0].sequence
     if snapshot.proposals:
         return (update(Operation.REAFFIRM, snapshot.proposals[0], cite(snapshot, first)),)

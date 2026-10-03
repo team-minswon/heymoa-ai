@@ -8,14 +8,14 @@ from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, Prop
 
 __all__ = [
     "MeetingStatus",
-    "NoteBrief",
-    "NoteProposal",
-    "NoteProposals",
-    "NoteSnapshot",
-    "NoteSummary",
-    "LineBudget",
-    "ProposalRevision",
-    "SpokenLine",
+    "NoteBriefDto",
+    "NoteProposalDto",
+    "NoteProposalsDto",
+    "NoteSnapshotDto",
+    "NoteSummaryDto",
+    "LineBudgetDto",
+    "ProposalRevisionDto",
+    "SpokenLineDto",
 ]
 
 
@@ -30,7 +30,7 @@ class MeetingStatus(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
-class SpokenLine:
+class SpokenLineDto:
     text: str
     start_ms: int = 0
     speaker: str = ""
@@ -40,7 +40,7 @@ class SpokenLine:
 
 
 @dataclass(frozen=True, slots=True)
-class NoteSummary:
+class NoteSummaryDto:
     overview: str = ""
     action_items: str = ""
     decisions: str = ""
@@ -49,19 +49,19 @@ class NoteSummary:
 
 
 @dataclass(frozen=True, slots=True)
-class NoteSnapshot:
+class NoteSnapshotDto:
     """이 턴 시점의 노트 하나입니다. 다음 턴에는 다시 당깁니다."""
 
     note_id: str
     title: str
     status: MeetingStatus
-    lines: tuple[SpokenLine, ...] = ()
-    summary: NoteSummary | None = None
+    lines: tuple[SpokenLineDto, ...] = ()
+    summary: NoteSummaryDto | None = None
     """진행 중인 회의는 None입니다. 빈 요약과 다릅니다."""
 
 
 @dataclass(frozen=True, slots=True)
-class LineBudget:
+class LineBudgetDto:
     """전사 검색이 후보 줄을 얼마나 싣나입니다. 값은 정책(`RenderingLimits`)에서 옵니다."""
 
     hits: int
@@ -75,7 +75,7 @@ class LineBudget:
 
 
 @dataclass(frozen=True, slots=True)
-class NoteBrief:
+class NoteBriefDto:
     """목록의 한 줄입니다. 본문이 필요하면 따로 읽습니다."""
 
     note_id: str
@@ -90,16 +90,16 @@ class NoteBrief:
 
 
 @dataclass(frozen=True, slots=True)
-class WorkspaceNotes:
+class WorkspaceNotesDto:
     """한 워크스페이스의 노트 전부입니다. 여기 없는 노트는 읽을 수 없습니다."""
 
     workspace_id: str
-    notes: tuple[NoteBrief, ...] = field(default_factory=tuple)
+    notes: tuple[NoteBriefDto, ...] = field(default_factory=tuple)
 
     def allows(self, note_id: str) -> bool:
         return any(note.note_id == note_id for note in self.notes)
 
-    def within(self, project_ids: Collection[str]) -> "WorkspaceNotes":
+    def within(self, project_ids: Collection[str]) -> "WorkspaceNotesDto":
         """스코프에 붙은 프로젝트로 좁힙니다. **경계 판정이 아니라 좁히기입니다** —
         남의 것인지는 server 가 이미 봤고, 여기서는 무엇을 볼지만 정합니다.
 
@@ -108,16 +108,16 @@ class WorkspaceNotes:
         if not project_ids:
             return self
         wanted = frozenset(project_ids)
-        return WorkspaceNotes(
+        return WorkspaceNotesDto(
             workspace_id=self.workspace_id,
             notes=tuple(note for note in self.notes if note.project_id in wanted),
         )
 
-    def focused_on(self, project_ids: Collection[str]) -> "WorkspaceNotes":
+    def focused_on(self, project_ids: Collection[str]) -> "WorkspaceNotesDto":
         """선택 프로젝트의 노트를 앞으로 옮깁니다. 나머지도 버리지 않습니다 — 목록에서 빠진
         노트를 모델이 「없다」로 읽었습니다."""
         wanted = frozenset(project_ids)
-        return WorkspaceNotes(
+        return WorkspaceNotesDto(
             workspace_id=self.workspace_id,
             notes=tuple(sorted(self.notes, key=lambda note: note.project_id not in wanted)),
         )
@@ -128,7 +128,7 @@ class WorkspaceNotes:
 
 
 @dataclass(frozen=True, slots=True)
-class ProposalRevision:
+class ProposalRevisionDto:
     """명제의 판 하나입니다. 판은 불변이라 같은 번호는 늘 같은 내용입니다."""
 
     revision: int
@@ -145,11 +145,11 @@ class ProposalRevision:
 
 
 @dataclass(frozen=True, slots=True)
-class NoteProposal:
+class NoteProposalDto:
     """명제 하나와 그 판 이력입니다. 마지막 판이 지금 기준이고, 앞의 판은 대체된 이력입니다."""
 
     proposal_id: str
-    revisions: tuple[ProposalRevision, ...]
+    revisions: tuple[ProposalRevisionDto, ...]
     """판 번호 순입니다. 비지 않습니다."""
 
     def __post_init__(self) -> None:
@@ -158,7 +158,7 @@ class NoteProposal:
             raise ValueError("판 이력은 비지 않고 번호가 겹치지 않게 올라가야 합니다")
 
     @property
-    def latest(self) -> ProposalRevision:
+    def latest(self) -> ProposalRevisionDto:
         return self.revisions[-1]
 
     def cited_ranges(self, around: int) -> tuple[tuple[int, int], ...]:
@@ -175,23 +175,23 @@ class NoteProposal:
 
 
 @dataclass(frozen=True, slots=True)
-class NoteProposals:
+class NoteProposalsDto:
     """회의 하나의 명제 전부입니다. 실시간 lane 이 안 돈 회의는 비어 있습니다."""
 
     note_id: str
-    proposals: tuple[NoteProposal, ...] = ()
+    proposals: tuple[NoteProposalDto, ...] = ()
     """처음 선 순서입니다."""
 
     @classmethod
     def from_revisions(
-        cls, note_id: str, revisions: Iterable[tuple[str, ProposalRevision]]
-    ) -> "NoteProposals":
+        cls, note_id: str, revisions: Iterable[tuple[str, ProposalRevisionDto]]
+    ) -> "NoteProposalsDto":
         """피드 순서로 온 `(명제 id, 판)` 을 명제별 이력으로 접습니다.
 
         Raises:
             ValueError: 같은 명제의 같은 판이 다른 내용으로 두 번 왔을 때.
         """
-        folded: dict[str, dict[int, ProposalRevision]] = {}
+        folded: dict[str, dict[int, ProposalRevisionDto]] = {}
         for proposal_id, revision in revisions:
             seen = folded.setdefault(proposal_id, {})
             if seen.get(revision.revision, revision) != revision:
@@ -200,10 +200,10 @@ class NoteProposals:
         return cls(
             note_id,
             tuple(
-                NoteProposal(proposal_id, tuple(seen[number] for number in sorted(seen)))
+                NoteProposalDto(proposal_id, tuple(seen[number] for number in sorted(seen)))
                 for proposal_id, seen in folded.items()
             ),
         )
 
-    def find(self, proposal_id: str) -> NoteProposal | None:
+    def find(self, proposal_id: str) -> NoteProposalDto | None:
         return next((each for each in self.proposals if each.proposal_id == proposal_id), None)

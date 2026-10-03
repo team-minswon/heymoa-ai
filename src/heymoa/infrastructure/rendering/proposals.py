@@ -6,8 +6,8 @@
 
 from collections.abc import Mapping, Sequence
 
-from heymoa.application.dto.notes import NoteProposal, ProposalRevision, SpokenLine
-from heymoa.application.services.chat_references import ChatReferences, ProposalHandle
+from heymoa.application.dto.notes import NoteProposalDto, ProposalRevisionDto, SpokenLineDto
+from heymoa.application.services.chat.chat_references import ChatReferences, ProposalHandle
 from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
 from heymoa.infrastructure.rendering.transcripts import stamp
 
@@ -35,12 +35,12 @@ _CLOSED: Mapping[CloseReason, str] = {
 
 WINDOW_UNAVAILABLE = "(이 구간의 전사를 지금 읽지 못했습니다)"
 
-type Window = tuple[tuple[int, int], tuple[SpokenLine, ...] | None]
+type Window = tuple[tuple[int, int], tuple[SpokenLineDto, ...] | None]
 """인용 구간 `(첫 좌표, 끝 좌표)` 와 그 전사입니다. 전사가 `None` 이면 못 읽은 구간입니다."""
 
 
 def found_proposals(
-    found: Sequence[tuple[str, Sequence[NoteProposal]]],
+    found: Sequence[tuple[str, Sequence[NoteProposalDto]]],
     titles: Mapping[str, str],
     references: ChatReferences,
     content_chars: int,
@@ -63,7 +63,7 @@ def found_proposals(
 
 
 def _map_line(
-    note_id: str, proposal: NoteProposal, references: ChatReferences, content_chars: int
+    note_id: str, proposal: NoteProposalDto, references: ChatReferences, content_chars: int
 ) -> str:
     label = references.proposals.label_of(ProposalHandle(note_id, proposal.proposal_id))
     latest = proposal.latest
@@ -74,7 +74,7 @@ def _map_line(
     return f"- [{label}] {KIND_LABELS[latest.kind]} · {_status_label(latest)} · {head}{tail}"
 
 
-def history(head: str, proposal: NoteProposal, windows: Sequence[Window]) -> str:
+def history(head: str, proposal: NoteProposalDto, windows: Sequence[Window]) -> str:
     """명제 하나의 판 이력과 인용 발화 앞뒤 전사입니다. 이력은 오래된 판부터이고 마지막이 지금 기준입니다.
 
     Args:
@@ -96,19 +96,19 @@ def history(head: str, proposal: NoteProposal, windows: Sequence[Window]) -> str
     return "\n".join(parts)
 
 
-def revision_line(revision: ProposalRevision) -> str:
+def revision_line(revision: ProposalRevisionDto) -> str:
     """판 하나의 이력 줄입니다. 내용은 자르지 않습니다."""
     cited = ", ".join(f"#{at}" for at in revision.cited_sequences)
     note = f" (인용 {cited})" if cited else ""
     return f"- {revision.revision}판 · {_status_label(revision)} · {revision.content}{note}"
 
 
-def _window_line(line: SpokenLine, cited: bool) -> str:
+def _window_line(line: SpokenLineDto, cited: bool) -> str:
     spoken = f"{line.speaker}: {line.text}" if line.speaker else line.text
     return f"#{line.sequence} [{stamp(line.start_ms)}] {spoken}" + (" (인용)" if cited else "")
 
 
-def _status_label(revision: ProposalRevision) -> str:
+def _status_label(revision: ProposalRevisionDto) -> str:
     if revision.status is ProposalStatus.OPEN or revision.close_reason is None:
         return "열림"
     return _CLOSED[revision.close_reason]

@@ -9,19 +9,19 @@
 
 from collections.abc import Sequence
 
-from heymoa.application.dto.live import LiveSnapshot, Proposal
+from heymoa.application.dto.live import LiveSnapshotDto, ProposalDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.proposal_index import (
-    IndexedProposal,
-    RelatedProbe,
-    ShortlistIndex,
-    ShortlistProbe,
+    ProposalIndexReader,
+    ProposalScoreDto,
+    RelatedQueryDto,
+    ShortlistQueryDto,
 )
 
 __all__ = ["SnapshotShortlistIndex"]
 
 
-class SnapshotShortlistIndex(ShortlistIndex):
+class SnapshotShortlistIndex(ProposalIndexReader):
     """스냅숏을 색인처럼 보이게 합니다.
 
     **회의별로 갈라 담습니다.** 한 칸에 담으면 세션을 겹쳐 돌릴 때 마지막 스냅숏이 다른
@@ -29,23 +29,23 @@ class SnapshotShortlistIndex(ShortlistIndex):
     """
 
     def __init__(self) -> None:
-        self._by_note: dict[Tsid, tuple[Proposal, ...]] = {}
+        self._by_note: dict[Tsid, tuple[ProposalDto, ...]] = {}
 
-    def mirror(self, snapshot: LiveSnapshot) -> LiveSnapshot:
+    def mirror(self, snapshot: LiveSnapshotDto) -> LiveSnapshotDto:
         """이 회의가 지금 들고 있는 명제를 기억하고 스냅숏을 그대로 돌려줍니다."""
         self._by_note[snapshot.note_id] = snapshot.proposals
         return snapshot
 
-    async def measure_axes(self, probe: ShortlistProbe) -> tuple[IndexedProposal, ...]:
+    async def find_scores(self, probe: ShortlistQueryDto) -> tuple[ProposalScoreDto, ...]:
         return self._flat(probe.note_id)
 
-    async def measure_related(
-        self, note_id: Tsid, probes: Sequence[RelatedProbe]
-    ) -> tuple[tuple[IndexedProposal, ...], ...]:
+    async def find_related_scores(
+        self, note_id: Tsid, probes: Sequence[RelatedQueryDto]
+    ) -> tuple[tuple[ProposalScoreDto, ...], ...]:
         return tuple(self._flat(note_id) for _ in probes)
 
-    def _flat(self, note_id: Tsid) -> tuple[IndexedProposal, ...]:
+    def _flat(self, note_id: Tsid) -> tuple[ProposalScoreDto, ...]:
         return tuple(
-            IndexedProposal(proposal_id=proposal.id, surface=0.0, semantic=None)
+            ProposalScoreDto(proposal_id=proposal.id, surface=0.0, semantic=None)
             for proposal in self._by_note.get(note_id, ())
         )

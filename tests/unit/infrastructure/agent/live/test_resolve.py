@@ -3,11 +3,11 @@
 from dataclasses import dataclass
 
 from heymoa.application.dto.live import (
-    ClassificationResult,
-    ModelInput,
-    Proposal,
-    ShortlistedProposal,
-    Utterance,
+    ClassificationResultDto,
+    ModelInputDto,
+    ProposalDto,
+    ShortlistedProposalDto,
+    UtteranceDto,
 )
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
@@ -15,12 +15,12 @@ from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.domain.value_objects.change import DropReason, Operation
 from heymoa.domain.value_objects.proposal import ProposalKind, SelectionChannel
 from heymoa.infrastructure.agent.live.model_io.output import (
-    Create,
+    CreateOutput,
     Dropped,
-    Evidence,
+    EvidenceOutput,
     Parsed,
-    Reference,
-    Update,
+    ReferenceOutput,
+    UpdateOutput,
 )
 from heymoa.infrastructure.agent.live.resolve import resolve_output
 
@@ -48,44 +48,50 @@ class _Tokenizer(TokenCodec):
 POLICY = ClassificationPolicy()
 
 
-def _input(window: tuple[Utterance, ...] = ()) -> ModelInput:
-    proposal = Proposal(parse_tsid("0K9GVJT2C4Q2B"), 9, ProposalKind.DECISION, "Café", False, 1, 2)
-    return ModelInput(
+def _input(window: tuple[UtteranceDto, ...] = ()) -> ModelInputDto:
+    proposal = ProposalDto(
+        parse_tsid("0K9GVJT2C4Q2B"), 9, ProposalKind.DECISION, "Café", False, 1, 2
+    )
+    return ModelInputDto(
         window=window,
-        batch=(Utterance(parse_tsid("0K9GVJT2C4Q0A"), 2, "현재 배치", None),),
-        proposals=(ShortlistedProposal(proposal, SelectionChannel.SURFACE, ()),),
+        batch=(UtteranceDto(parse_tsid("0K9GVJT2C4Q0A"), 2, "현재 배치", None),),
+        proposals=(ShortlistedProposalDto(proposal, SelectionChannel.SURFACE, ()),),
     )
 
 
-def _create(content: str = "새 명제", answers: int | None = None) -> Create:
-    return Create(
+def _create(content: str = "새 명제", answers: int | None = None) -> CreateOutput:
+    return CreateOutput(
         kind="DECISION",
         content=content,
         answers=answers,
-        evidence=[Evidence(role="SUPPORTS", line=1)],
+        evidence=[EvidenceOutput(role="SUPPORTS", line=1)],
         references=[],
     )
 
 
-def _update(mode: str, content: str | None) -> Update:
+def _update(mode: str, content: str | None) -> UpdateOutput:
     role = "RETRACTS" if mode == "CLOSE" else "SUPPORTS"
-    return Update(
-        target=1, mode=mode, content=content, evidence=[Evidence(role=role, line=1)], references=[]
+    return UpdateOutput(
+        target=1,
+        mode=mode,
+        content=content,
+        evidence=[EvidenceOutput(role=role, line=1)],
+        references=[],
     )
 
 
-def _resolve(parsed: Parsed) -> ClassificationResult:
+def _resolve(parsed: Parsed) -> ClassificationResultDto:
     return resolve_output(parsed, _input(), _Versions(), _Tokenizer(), POLICY)
 
 
 def test_references는_앞_맥락_번호로_읽어_REFERENCES_인용이_된다() -> None:
-    window = (Utterance(parse_tsid("0K9GVJT2C4Q0B"), 1, "앞 맥락", None),)
-    create = Create(
+    window = (UtteranceDto(parse_tsid("0K9GVJT2C4Q0B"), 1, "앞 맥락", None),)
+    create = CreateOutput(
         kind="DECISION",
         content="새 명제",
         answers=None,
-        evidence=[Evidence(role="SUPPORTS", line=1)],
-        references=[Reference(line=1)],
+        evidence=[EvidenceOutput(role="SUPPORTS", line=1)],
+        references=[ReferenceOutput(line=1)],
     )
     result = resolve_output(
         Parsed("", (create,), (), ()), _input(window), _Versions(), _Tokenizer(), POLICY

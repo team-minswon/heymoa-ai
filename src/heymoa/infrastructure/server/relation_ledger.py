@@ -14,15 +14,15 @@ from pydantic import ValidationError
 
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.relations import (
-    RelationLedger,
+    RelationEventRepository,
     RelationLedgerConflictError,
     RelationLedgerError,
 )
 from heymoa.domain.value_objects.relation_lifecycle import (
     Actor,
-    RelationEdge,
-    RelationEvent,
+    RelationEdgeVo,
     RelationEventType,
+    RelationEventVo,
     RelationHistoryError,
 )
 from heymoa.infrastructure.server.live_mapping import to_wire_tsid
@@ -40,12 +40,12 @@ _REMEMBERED_NOTES = 256
 """이력을 기억해 두는 회의 수입니다. 태스크 하나가 동시에 도는 회의보다 넉넉히 둡니다."""
 
 
-class HttpRelationLedger(RelationLedger):
+class HttpRelationLedger(RelationEventRepository):
     def __init__(self, client: httpx.AsyncClient) -> None:
         self._client = client
-        self._histories: OrderedDict[Tsid, tuple[RelationEvent, ...]] = OrderedDict()
+        self._histories: OrderedDict[Tsid, tuple[RelationEventVo, ...]] = OrderedDict()
 
-    async def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
+    async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEventVo, ...]:
         remembered = self._histories.get(note_id)
         if remembered is not None:
             self._histories.move_to_end(note_id)
@@ -57,8 +57,8 @@ class HttpRelationLedger(RelationLedger):
             raise RelationLedgerError(f"{path}: {type(error).__name__}") from error
         return self._remember(note_id, _read_history(response, path))
 
-    async def append_events(
-        self, note_id: Tsid, expected_length: int, events: Sequence[RelationEvent]
+    async def save_all(
+        self, note_id: Tsid, expected_length: int, events: Sequence[RelationEventVo]
     ) -> None:
         path = _path(note_id)
         # 들어갔는지 모르는 실패도 있어, 성공한 응답으로 다시 채우기 전까지 기억을 믿지 않습니다.
@@ -80,8 +80,8 @@ class HttpRelationLedger(RelationLedger):
         self._remember(note_id, _read_history(response, path))
 
     def _remember(
-        self, note_id: Tsid, history: tuple[RelationEvent, ...]
-    ) -> tuple[RelationEvent, ...]:
+        self, note_id: Tsid, history: tuple[RelationEventVo, ...]
+    ) -> tuple[RelationEventVo, ...]:
         self._histories[note_id] = history
         self._histories.move_to_end(note_id)
         if len(self._histories) > _REMEMBERED_NOTES:
@@ -93,7 +93,7 @@ def _path(note_id: Tsid) -> str:
     return f"/internal/v1/notes/{to_wire_tsid(note_id)}/relation-events"
 
 
-def _read_history(response: httpx.Response, path: str) -> tuple[RelationEvent, ...]:
+def _read_history(response: httpx.Response, path: str) -> tuple[RelationEventVo, ...]:
     if response.status_code != 200:
         raise RelationLedgerError(f"{path}: server가 {response.status_code}로 답했습니다")
     try:
@@ -103,15 +103,15 @@ def _read_history(response: httpx.Response, path: str) -> tuple[RelationEvent, .
         raise RelationLedgerError(f"{path}: 이력을 읽지 못했습니다") from error
 
 
-def _to_event(body: RelationEventBody) -> RelationEvent:
+def _to_event(body: RelationEventBody) -> RelationEventVo:
     origin = None
     if body.origin_source_proposal_id and body.origin_target_proposal_id and body.origin_kind:
-        origin = RelationEdge(
+        origin = RelationEdgeVo(
             body.origin_source_proposal_id, body.origin_target_proposal_id, body.origin_kind
         )
-    return RelationEvent(
+    return RelationEventVo(
         RelationEventType(body.type),
-        RelationEdge(body.source_proposal_id, body.target_proposal_id, body.kind),
+        RelationEdgeVo(body.source_proposal_id, body.target_proposal_id, body.kind),
         Actor(body.actor),
         body.source_revision,
         body.target_revision,
@@ -121,7 +121,7 @@ def _to_event(body: RelationEventBody) -> RelationEvent:
     )
 
 
-def _to_body(event: RelationEvent) -> RelationEventBody:
+def _to_body(event: RelationEventVo) -> RelationEventBody:
     origin = event.origin
     return RelationEventBody(
         type=event.type.value,

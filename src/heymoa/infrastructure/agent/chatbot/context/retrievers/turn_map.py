@@ -17,19 +17,19 @@ import logging
 from collections.abc import Sequence
 from functools import partial
 
-from heymoa.application.dto.notes import NoteSnapshot, WorkspaceNotes
+from heymoa.application.dto.notes import NoteSnapshotDto, WorkspaceNotesDto
 from heymoa.application.dto.project_knowledge import (
-    KnowledgeItems,
-    KnowledgeItemsRead,
-    KnowledgePage,
-    KnowledgeReader,
+    KnowledgeItemsDto,
+    KnowledgeItemsReadDto,
+    KnowledgePageDto,
+    KnowledgeReaderDto,
     KnowledgeReadError,
     KnowledgeReadFailure,
 )
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
 from heymoa.application.policies.chat import RenderingLimits
-from heymoa.application.services.chat_references import ChatReferences
+from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.domain.value_objects.proposal import ProposalKind
@@ -92,8 +92,8 @@ class TurnMap(Retriever):
 
     def _scope(
         self,
-        snapshots: Sequence[NoteSnapshot],
-        found: WorkspaceNotes | None,
+        snapshots: Sequence[NoteSnapshotDto],
+        found: WorkspaceNotesDto | None,
         references: ChatReferences,
         unavailable: Sequence[str],
     ) -> str:
@@ -103,8 +103,8 @@ class TurnMap(Retriever):
 
     async def _scoped_notes(
         self, context: AgentContext, note_ids: list[str]
-    ) -> tuple[list[NoteSnapshot], list[str]]:
-        scoped: list[NoteSnapshot] = []
+    ) -> tuple[list[NoteSnapshotDto], list[str]]:
+        scoped: list[NoteSnapshotDto] = []
         unavailable: list[str] = []
         for note_id in note_ids:
             try:
@@ -135,24 +135,24 @@ class TurnMap(Retriever):
         for project, items, tasks in zip(projects, found[::2], found[1::2], strict=True):
             # 할 일 읽기가 항목 색인보다 크면, kind 로 걸렀든 옛 서버의 섞인 앞쪽이든 색인의 할 일을
             # 다 덮습니다. 그때만 색인에서 할 일을 빼 두 번 싣지 않습니다.
-            tasks_read = isinstance(tasks, KnowledgeItems) and covers
+            tasks_read = isinstance(tasks, KnowledgeItemsDto) and covers
             blocks.append(
                 project_knowledge.index(
                     project, listed(items), references, without_tasks=tasks_read
                 )
-                if isinstance(items, KnowledgeItems)
+                if isinstance(items, KnowledgeItemsDto)
                 else project_knowledge.index_unavailable(project, items, references)
             )
             blocks.append(
                 project_knowledge.tasks(project, listed(tasks), references)
-                if isinstance(tasks, KnowledgeItems)
+                if isinstance(tasks, KnowledgeItemsDto)
                 else project_knowledge.tasks_unavailable(project, tasks, references)
             )
         return f"{project_knowledge.HEADLINES_NOTE}\n\n" + "\n\n".join(blocks)
 
     async def _read_approved(
         self, knowledge: ProjectKnowledge, context: AgentContext
-    ) -> list[KnowledgeItems | KnowledgeReadFailure]:
+    ) -> list[KnowledgeItemsDto | KnowledgeReadFailure]:
         """프로젝트마다 승인 항목과 할 일을 차례로 번갈아 둔 읽기 결과입니다."""
         return await asyncio.gather(
             *(
@@ -172,14 +172,14 @@ class TurnMap(Retriever):
         project_id: str,
         kind: ProposalKind | None,
         limit: int,
-    ) -> KnowledgeItems | KnowledgeReadFailure:
+    ) -> KnowledgeItemsDto | KnowledgeReadFailure:
         """요청을 만들 수 없는 것(사용자 id 가 비었거나 TSID 가 아닌 경우)도 실패로 싣고 턴을 죽이지
         않습니다. 회의록 목록과 전사는 그대로 실려야 합니다.
         """
         try:
-            reader = KnowledgeReader.of_turn(context.turn)
-            query = KnowledgeItemsRead(
-                parse_tsid(project_id), None, KnowledgePage(None, limit), kind
+            reader = KnowledgeReaderDto.of_turn(context.turn)
+            query = KnowledgeItemsReadDto(
+                parse_tsid(project_id), None, KnowledgePageDto(None, limit), kind
             )
             return await context.read(knowledge.read_items(reader, query))
         except KnowledgeReadError as error:

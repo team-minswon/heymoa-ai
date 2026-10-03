@@ -9,7 +9,7 @@ from typing import Any
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
 from langgraph.runtime import Runtime
 
-from heymoa.application.dto.credentials import ToolCredentials
+from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.application.policies.chat import (
     HistoryLimits,
     OrchestratorSpec,
@@ -78,7 +78,7 @@ def _runtime() -> Runtime[AgentContext]:
     turn = ChatTurn(chat_id="c1", message="질문", workspace_id="w1", note_ids=("n1",))
     context = AgentContext(
         turn=turn,
-        credentials=ToolCredentials(values={}),
+        credentials=ToolCredentialsDto(values={}),
         sources=None,  # type: ignore[arg-type]
         metrics=TurnMetrics(feature=CHAT, run_key="c1"),
         reads=turn_reads(),

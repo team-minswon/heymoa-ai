@@ -8,20 +8,25 @@ import pytest
 from tests.doubles.live_context import (
     FakeApplyRequestWriter,
     FakeContextClassifier,
-    FakeLiveProgressRepository,
+    FakeLiveProgresses,
     FakeLiveRuns,
     FakeLiveSource,
 )
 from tests.factories.policies import LANE
 
-from heymoa.application.dto.live import ClassificationResult, LiveSnapshot, ModelInput, Utterance
-from heymoa.application.dto.live.dispatch import (
-    ApplyResult,
-    Attempt,
-    LiveProgress,
-    MeetingDiscovery,
+from heymoa.application.dto.live import (
+    ClassificationResultDto,
+    LiveSnapshotDto,
+    ModelInputDto,
+    UtteranceDto,
 )
-from heymoa.application.dto.live.segments import CommittedSegment, SegmentPage
+from heymoa.application.dto.live.dispatch import (
+    ApplyResultDto,
+    AttemptDto,
+    LiveProgressDto,
+    MeetingDiscoveryDto,
+)
+from heymoa.application.dto.live.segments import CommittedSegmentDto, SegmentPageDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.live.errors import (
     LiveAuthError,
@@ -91,22 +96,22 @@ class _RunKeys:
         return next(self._values)
 
 
-def _discovery() -> MeetingDiscovery:
-    return MeetingDiscovery(NOTE, meeting_ended=False, max_sequence=1, boundary_sequence=None)
+def _discovery() -> MeetingDiscoveryDto:
+    return MeetingDiscoveryDto(NOTE, meeting_ended=False, max_sequence=1, boundary_sequence=None)
 
 
-def _page() -> SegmentPage:
-    segment = CommittedSegment(SEGMENT, 1, FULL_LINE, NOW)
-    return SegmentPage(NOTE, meeting_ended=False, boundary_sequence=None, segments=(segment,))
+def _page() -> SegmentPageDto:
+    segment = CommittedSegmentDto(SEGMENT, 1, FULL_LINE, NOW)
+    return SegmentPageDto(NOTE, meeting_ended=False, boundary_sequence=None, segments=(segment,))
 
 
-def _page_for(note_id: Tsid) -> SegmentPage:
+def _page_for(note_id: Tsid) -> SegmentPageDto:
     """같은 판을 다른 회의로 씁니다. 동시 처리를 재는 테스트에만 필요합니다."""
-    segment = CommittedSegment(SEGMENT, 1, FULL_LINE, NOW)
-    return SegmentPage(note_id, meeting_ended=False, boundary_sequence=None, segments=(segment,))
+    segment = CommittedSegmentDto(SEGMENT, 1, FULL_LINE, NOW)
+    return SegmentPageDto(note_id, meeting_ended=False, boundary_sequence=None, segments=(segment,))
 
 
-def _snapshot_for(note_id: Tsid) -> LiveSnapshot:
+def _snapshot_for(note_id: Tsid) -> LiveSnapshotDto:
     return _snapshot(note_id=note_id)
 
 
@@ -118,10 +123,10 @@ def _snapshot(
     ended: bool = False,
     max_sequence: int | None = None,
     text: str = FULL_LINE,
-) -> LiveSnapshot:
+) -> LiveSnapshotDto:
     """구간에 맞는 발화를 채운 스냅샷입니다. 불변식이 배치와 범위의 일치를 요구합니다."""
     top = max_sequence if max_sequence is not None else to_sequence
-    return LiveSnapshot(
+    return LiveSnapshotDto(
         note_id=note_id,
         meeting_ended=ended,
         max_sequence=top,
@@ -131,16 +136,16 @@ def _snapshot(
         context_from_sequence=None,
         window=(),
         batch=tuple(
-            Utterance(SEGMENT, sequence, text, None)
+            UtteranceDto(SEGMENT, sequence, text, None)
             for sequence in range(from_sequence, to_sequence + 1)
         ),
         proposals=(),
     )
 
 
-def _result() -> ClassificationResult:
-    return ClassificationResult(
-        model_input=ModelInput((), (), ()),
+def _result() -> ClassificationResultDto:
+    return ClassificationResultDto(
+        model_input=ModelInputDto((), (), ()),
         changes=(),
         drops=(),
         raw_delta_count=0,
@@ -154,9 +159,9 @@ def _result() -> ClassificationResult:
     )
 
 
-def _attempt(*, delivery_count: int = 1) -> Attempt:
+def _attempt(*, delivery_count: int = 1) -> AttemptDto:
     """열린 채 남은 시도입니다. 프로세스가 도중에 죽은 자리를 흉내 냅니다."""
-    return Attempt(RUN, NOTE, 1, 1, delivery_count=delivery_count)
+    return AttemptDto(RUN, NOTE, 1, 1, delivery_count=delivery_count)
 
 
 __all__ = [
@@ -166,15 +171,15 @@ __all__ = [
     "replace",
     "datetime",
     "pytest",
-    "ClassificationResult",
-    "LiveSnapshot",
-    "Utterance",
-    "ApplyResult",
-    "Attempt",
-    "LiveProgress",
-    "MeetingDiscovery",
-    "SegmentPage",
-    "CommittedSegment",
+    "ClassificationResultDto",
+    "LiveSnapshotDto",
+    "UtteranceDto",
+    "ApplyResultDto",
+    "AttemptDto",
+    "LiveProgressDto",
+    "MeetingDiscoveryDto",
+    "SegmentPageDto",
+    "CommittedSegmentDto",
     "Tsid",
     "parse_tsid",
     "LiveAuthError",
@@ -189,7 +194,7 @@ __all__ = [
     "LaneStatus",
     "FakeApplyRequestWriter",
     "FakeContextClassifier",
-    "FakeLiveProgressRepository",
+    "FakeLiveProgresses",
     "FakeLiveRuns",
     "FakeLiveSource",
     "NOW",

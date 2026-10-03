@@ -7,14 +7,16 @@
 
 from typing import Any
 
+import httpx
+import openai
 import pytest
-from sqlalchemy.exc import OperationalError
 
+from heymoa.application.interfaces.storage import StorageUnavailableError
 from heymoa.domain.exceptions import SearchUnavailableError
-from heymoa.domain.value_objects.search import NoteScope
-from heymoa.infrastructure.persistence.search import PgVectorSearch
+from heymoa.domain.value_objects.search import NoteScopeVo
+from heymoa.infrastructure.persistence.search import TranscriptVectorDao
 
-SCOPE = NoteScope("w1", ("n1",))
+SCOPE = NoteScopeVo("w1", ("n1",))
 
 
 class _Embeddings:
@@ -34,47 +36,64 @@ class _Embeddings:
         return [0.0] * 1536
 
 
-def _sessions(fails: Exception) -> Any:
-    """세션을 열면 터지는 팩토리입니다."""
+class _FailingDatabase:
+    """트랜잭션을 돌리려 하면 `fails` 를 올리는 DB 관문 대역입니다."""
 
-    def factory() -> Any:
-        raise fails
+    def __init__(self, fails: Exception) -> None:
+        self._fails = fails
 
-    return factory
+    async def run(self, *_: Any) -> Any:
+        raise self._fails
 
 
-def _search(embeddings: _Embeddings, sessions: Any = None) -> PgVectorSearch:
-    return PgVectorSearch(sessions, embeddings)
+def _provider_down(message: str) -> openai.APIConnectionError:
+    """임베딩 게이트웨이가 답하지 않을 때 제공자 SDK 가 내는 오류입니다."""
+    return openai.APIConnectionError(
+        message=message, request=httpx.Request("POST", "https://gateway.test/embeddings")
+    )
+
+
+def _search(embeddings: _Embeddings, database: Any = None) -> TranscriptVectorDao:
+    return TranscriptVectorDao(database, embeddings)
 
 
 async def test_임베딩이_터지면_검색_실패로_좁힌다() -> None:
-    search = _search(_Embeddings(RuntimeError("openai가 응답하지 않습니다")))
+    search = _search(_Embeddings(_provider_down("openai가 응답하지 않습니다")))
 
     with pytest.raises(SearchUnavailableError):
+        await search.find_similar(SCOPE, "결제", 5)
+
+
+async def test_우리_코드의_버그는_좁히지_않고_올린다() -> None:
+    """버그를 검색 실패로 바꾸면 일시 장애처럼 보여 아무도 고치지 않습니다. 도구 경계가 로그를 남깁니다."""
+    search = _search(_Embeddings(TypeError("인자가 틀렸습니다")))
+
+    with pytest.raises(TypeError):
         await search.find_similar(SCOPE, "결제", 5)
 
 
 async def test_색인이_터지면_검색_실패로_좁힌다() -> None:
-    db = OperationalError("SELECT 1", {}, Exception("연결이 끊겼습니다"))
-    search = _search(_Embeddings(), _sessions(db))
-
-    with pytest.raises(SearchUnavailableError):
-        await search.find_similar(SCOPE, "결제", 5)
-
-
-async def test_실패_문구에_질의를_싣지_않는다() -> None:
-    """예외 원문을 그대로 실으면 질의와 전사 본문이 일반 로그에 섞입니다."""
-    search = _search(_Embeddings(RuntimeError("결제 실패율 4% 논의")))
+    search = _search(_Embeddings(), _FailingDatabase(StorageUnavailableError("끊겼습니다")))
 
     with pytest.raises(SearchUnavailableError) as caught:
         await search.find_similar(SCOPE, "결제", 5)
 
-    assert str(caught.value) == "RuntimeError"
+    assert str(caught.value) == "StorageUnavailableError"
+
+
+async def test_실패_문구에_질의를_싣지_않는다() -> None:
+    """예외 원문을 그대로 실으면 질의와 전사 본문이 일반 로그에 섞입니다."""
+    search = _search(_Embeddings(_provider_down("결제 실패율 4% 논의")))
+
+    with pytest.raises(SearchUnavailableError) as caught:
+        await search.find_similar(SCOPE, "결제", 5)
+
+    assert str(caught.value) == "APIConnectionError"
 
 
 async def test_원인은_cause로_남긴다() -> None:
     """문구에서 뺀 원문을 어디서도 못 보면 디버깅이 막힙니다."""
-    cause = RuntimeError("openai가 응답하지 않습니다")
+    cause = _provider_down("openai가 응답하지 않습니다")
     search = _search(_Embeddings(cause))
 
     with pytest.raises(SearchUnavailableError) as caught:
@@ -85,6 +104,6 @@ async def test_원인은_cause로_남긴다() -> None:
 
 async def test_범위가_비면_아무것도_안_부른다() -> None:
     """빈 범위에 임베딩을 태우면 돈만 씁니다."""
-    search = _search(_Embeddings(RuntimeError("불리면 안 됩니다")))
+    search = _search(_Embeddings(_provider_down("불리면 안 됩니다")))
 
-    assert await search.find_similar(NoteScope("w1", ()), "결제", 5) == []
+    assert await search.find_similar(NoteScopeVo("w1", ()), "결제", 5) == []

@@ -1,21 +1,21 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
-from heymoa.application.dto.live.utterance import Utterance
+from heymoa.application.dto.live.utterance import UtteranceDto
 from heymoa.application.identifiers.tsid import Tsid
 
-__all__ = ["BatchUnit", "TranscriptUnits"]
+__all__ = ["BatchUnitDto", "TranscriptUnitRepository"]
 
 
 @dataclass(frozen=True, slots=True)
-class BatchUnit:
+class BatchUnitDto:
     """실시간 cycle 이 명제를 뽑은 구간 하나입니다."""
 
     note_id: Tsid
     run_key: str
     from_sequence: int
     to_sequence: int
-    segments: tuple[Utterance, ...]
+    segments: tuple[UtteranceDto, ...]
     start_ms: int
 
     @property
@@ -23,9 +23,11 @@ class BatchUnit:
         return " ".join(segment.text for segment in self.segments)
 
 
-class TranscriptUnits(ABC):
+class TranscriptUnitRepository(ABC):
+    """저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다."""
+
     @abstractmethod
-    async def record_batch(self, unit: BatchUnit) -> bool:
+    async def save_batch(self, unit: BatchUnitDto) -> bool:
         """배치 하나를 표준 단위로 남깁니다. **임베딩 없이 먼저 섭니다.**
 
         같은 구간을 두 번 적어도 행은 한 벌입니다 — apply 재전송이 실제로 그 경로입니다.
@@ -36,9 +38,9 @@ class TranscriptUnits(ABC):
         """
 
     @abstractmethod
-    async def load_lines(
+    async def find_lines(
         self, note_id: Tsid, from_sequence: int, to_sequence: int
-    ) -> tuple[Utterance, ...]:
+    ) -> tuple[UtteranceDto, ...]:
         """배치로 남긴 전사 줄을 sequence 순으로 읽습니다. 남기지 못한 줄은 빠집니다.
 
         실시간 cycle 이 앞 맥락을 서버에 다시 묻지 않으려고 씁니다. 빠진 줄이 있는지는

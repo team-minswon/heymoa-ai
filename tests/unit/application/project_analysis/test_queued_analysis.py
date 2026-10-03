@@ -6,10 +6,12 @@ from typing import Any
 
 import pytest
 
-from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequest
+from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequestDto
 from heymoa.application.dto.project_analysis.run import ProjectRunConflictError
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.services.project_analysis_queue import QueuedProjectAnalysis
+from heymoa.application.services.project_analysis.project_analysis_queue_service import (
+    ProjectAnalysisQueueService,
+)
 
 REQUEST_ID = "0000000000001"
 PAYLOAD = {
@@ -24,7 +26,7 @@ class Requests:
         self.request = request
         self.fetched: list[Tsid] = []
 
-    async def fetch(self, request_id: Tsid) -> ProjectAnalysisRequest | None:
+    async def fetch(self, request_id: Tsid) -> ProjectAnalysisRequestDto | None:
         self.fetched.append(request_id)
         return self.request  # type: ignore[no-any-return]
 
@@ -34,7 +36,9 @@ class Execution:
         self.outcome = outcome
         self.calls: list[tuple[Any, datetime]] = []
 
-    async def execute_queued(self, request: ProjectAnalysisRequest, requested_at: datetime) -> bool:
+    async def execute_queued(
+        self, request: ProjectAnalysisRequestDto, requested_at: datetime
+    ) -> bool:
         self.calls.append((request, requested_at))
         if isinstance(self.outcome, Exception):
             raise self.outcome
@@ -51,7 +55,7 @@ class Request:
 def _handler(request: Any = None, outcome: bool | Exception = True) -> Any:
     requests = Requests(Request() if request is None else request)
     execution = Execution(outcome)
-    return QueuedProjectAnalysis(requests, execution), requests, execution  # type: ignore[arg-type]
+    return ProjectAnalysisQueueService(requests, execution), requests, execution  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize("outcome", [True, False])
@@ -69,7 +73,7 @@ async def test_본문을_되물어_요청_시각과_함께_실행에_넘깁니�
 async def test_server_에_없거나_밀린_요청은_INFO_로_남기고_지웁니다(caplog: Any) -> None:
     requests = Requests(None)
     execution = Execution()
-    handler = QueuedProjectAnalysis(requests, execution)  # type: ignore[arg-type]
+    handler = ProjectAnalysisQueueService(requests, execution)  # type: ignore[arg-type]
 
     with caplog.at_level(logging.INFO):
         assert await handler(PAYLOAD) is True

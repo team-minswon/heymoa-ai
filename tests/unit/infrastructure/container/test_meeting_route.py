@@ -5,13 +5,13 @@ from typing import Any, cast
 import httpx
 import pytest
 
-from heymoa.application.services.meeting_generation import AgendaRoute
+from heymoa.application.services.meeting_analysis.meeting_generation_service import AgendaRoute
 from heymoa.infrastructure.config.settings import DatabaseSettings, RuntimeSettings
 from heymoa.infrastructure.container.analysis_lanes import (
     build_meeting_analysis,
 )
-from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.policies.loading import load_policies
+from tests.doubles.database import database_for, registry_for
 
 POLICIES = load_policies()
 
@@ -21,7 +21,7 @@ def _route(runtime: RuntimeSettings) -> AgendaRoute:
     execution = build_meeting_analysis(
         runtime,
         POLICIES,
-        create_engine(database.url, database, POLICIES.database),
+        registry_for(database_for(database.url), None),
         httpx.AsyncClient(),
         cast(Any, None),
         cast(Any, None),

@@ -21,13 +21,14 @@ import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from heymoa.application.dto.live.dispatch import Attempt, LiveProgress
+from heymoa.application.dto.live.dispatch import AttemptDto, LiveProgressDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
 from heymoa.infrastructure.config.settings import DatabaseSettings
-from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
-from heymoa.infrastructure.persistence.live import PgLiveProgressRepository
-from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.infrastructure.observability.database import OtelTransactionMetrics
+from heymoa.infrastructure.persistence.database.engine import create_engine
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
+from heymoa.infrastructure.persistence.live.live_progress_dao import LiveProgressDao
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -64,15 +65,14 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 async def _pull(
     note_id: Tsid, span: tuple[int, int] | None
-) -> tuple[tuple[Attempt, ...], LiveProgress | None]:
-    settings = DatabaseSettings()
-    engine = create_engine(settings.url, settings, load_policies().database)
+) -> tuple[tuple[AttemptDto, ...], LiveProgressDto | None]:
+    database = TransactionRunner(create_engine(DatabaseSettings().url), OtelTransactionMetrics())
     try:
-        repository = PgLiveProgressRepository(create_session_factory(engine))
-        pulled = await repository.pull_waiting(note_id, datetime.now(UTC), span)
-        return pulled, await repository.load_progress(note_id)
+        repository = LiveProgressDao(database)
+        pulled = await repository.update_waiting_attempts_due(note_id, datetime.now(UTC), span)
+        return pulled, await repository.find_by_note_id(note_id)
     finally:
-        await engine.dispose()
+        database.engine.dispose()
 
 
 def _note(value: str) -> Tsid:

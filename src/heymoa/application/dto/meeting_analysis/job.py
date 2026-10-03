@@ -1,33 +1,33 @@
 from dataclasses import dataclass
 
-from heymoa.application.dto.meeting_analysis.input import MeetingInput
+from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
-from heymoa.application.dto.project_knowledge import KnowledgeReader
+from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
 
-__all__ = ["MeetingAnalysisJob", "MeetingAnalysisRequest"]
+__all__ = ["MeetingAnalysisJobDto", "MeetingAnalysisRequestDto"]
 
 
 @dataclass(frozen=True, slots=True)
-class MeetingAnalysisRequest:
+class MeetingAnalysisRequestDto:
     request_id: Tsid
-    inputs: MeetingInput
+    inputs: MeetingInputDto
     requested: frozenset[AnalysisRegion]
     callback: CallbackTarget
-    reader: KnowledgeReader
+    reader: KnowledgeReaderDto
     """서버 지식 조회의 주체입니다. 결과를 바꾸지 않아 입력 버전에 넣지 않습니다."""
 
 
 @dataclass(frozen=True, slots=True)
-class MeetingAnalysisJob:
+class MeetingAnalysisJobDto:
     request_id: Tsid
     run_id: Tsid
-    inputs: MeetingInput
+    inputs: MeetingInputDto
     input_version: str
     requested: frozenset[AnalysisRegion]
     callback: CallbackTarget
-    reader: KnowledgeReader
+    reader: KnowledgeReaderDto
     """프로젝트 대비가 서버 지식을 읽는 주체입니다. 보관하지 않고 입력 버전에도 넣지 않습니다."""
 
     def __post_init__(self) -> None:

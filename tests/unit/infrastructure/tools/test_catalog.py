@@ -8,7 +8,7 @@ from typing import Any
 
 from langchain_core.tools import tool
 
-from heymoa.application.services.chat_references import ChatReferences
+from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.infrastructure.tools.catalog import TRUNCATED, ToolCatalog
 from heymoa.infrastructure.tools.spec import ToolSpec
 from tests.factories.policies import RENDERING, tool_deps

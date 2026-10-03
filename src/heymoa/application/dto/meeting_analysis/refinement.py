@@ -5,48 +5,48 @@ from enum import StrEnum
 
 from heymoa.application.dto.meeting_analysis.agenda import UnitFailure
 from heymoa.application.dto.meeting_analysis.input import (
-    MeetingInput,
-    MeetingProposal,
-    ProposalReference,
+    MeetingInputDto,
+    MeetingProposalDto,
+    ProposalReferenceDto,
 )
-from heymoa.application.dto.meeting_analysis.result import MeetingRelation
+from heymoa.application.dto.meeting_analysis.result import MeetingRelationDto
 from heymoa.domain.value_objects.meeting_relation import RelationJudgment
 
 __all__ = [
-    "ChallengeDraft",
-    "InheritedRelations",
-    "LinkDraft",
-    "LinkDrafts",
-    "LinkInput",
-    "LinkOutcome",
+    "ChallengeDraftDto",
+    "InheritedRelationsDto",
+    "LinkDraftDto",
+    "LinkDraftsDto",
+    "LinkInputDto",
+    "LinkOutcomeDto",
     "LinkPurpose",
-    "RefinedRelations",
-    "RefinementReport",
-    "RelationCluster",
+    "RefinedRelationsDto",
+    "RefinementReportDto",
+    "RelationClusterDto",
 ]
 
 
 @dataclass(frozen=True, slots=True)
-class InheritedRelations:
+class InheritedRelationsDto:
     """실시간 원장에서 이어받은 초안입니다. 판은 이번 job 의 현재 판으로 다시 붙였습니다."""
 
-    drafts: tuple[MeetingRelation, ...]
+    drafts: tuple[MeetingRelationDto, ...]
     """다듬을 초안입니다. 사람이 판단한 관계는 들지 않습니다."""
-    approved: tuple[MeetingRelation, ...] = ()
+    approved: tuple[MeetingRelationDto, ...] = ()
     """사람이 승인한 관계입니다. 다듬기가 덮지 않고 그대로 냅니다."""
-    rejected: frozenset[frozenset[ProposalReference]] = frozenset()
+    rejected: frozenset[frozenset[ProposalReferenceDto]] = frozenset()
     """사람이 기각한 쌍입니다. 다듬기가 다시 만들지 않습니다."""
 
 
 @dataclass(frozen=True, slots=True)
-class RelationCluster:
+class RelationClusterDto:
     """부모 관계로 이어진 명제 덩어리입니다. 혼자인 결정·현안·안건은 한 명짜리 덩어리입니다."""
 
-    members: tuple[ProposalReference, ...]
+    members: tuple[ProposalReferenceDto, ...]
     """발화 순입니다."""
-    representative: ProposalReference
+    representative: ProposalReferenceDto
     """가장 위의 결정, 없으면 현안, 없으면 가장 이른 명제입니다."""
-    drafts: tuple[MeetingRelation, ...]
+    drafts: tuple[MeetingRelationDto, ...]
     """두 끝이 덩어리 안에 있는 초안입니다. 곁가지도 듭니다."""
 
 
@@ -60,17 +60,17 @@ class LinkPurpose(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
-class LinkInput:
+class LinkInputDto:
     """다듬기 호출 하나의 입력입니다. 모델은 `proposals` 순서의 번호(P1…)로 명제를 부릅니다."""
 
-    meeting: MeetingInput
+    meeting: MeetingInputDto
     purpose: LinkPurpose
-    proposals: tuple[MeetingProposal, ...]
-    children: tuple[ProposalReference, ...]
+    proposals: tuple[MeetingProposalDto, ...]
+    children: tuple[ProposalReferenceDto, ...]
     """부모를 정할 명제입니다."""
-    parents: tuple[ProposalReference, ...]
+    parents: tuple[ProposalReferenceDto, ...]
     """부모가 될 수 있는 명제입니다."""
-    drafts: tuple[MeetingRelation, ...] = ()
+    drafts: tuple[MeetingRelationDto, ...] = ()
 
     def __post_init__(self) -> None:
         shown = {p.reference for p in self.proposals}
@@ -79,7 +79,7 @@ class LinkInput:
 
 
 @dataclass(frozen=True, slots=True)
-class LinkDraft:
+class LinkDraftDto:
     """자식 하나의 부모입니다. 번호는 입력 명제 순 1 부터이고 부모가 없으면 `parent` 가 None 입니다."""
 
     child: int
@@ -91,7 +91,7 @@ class LinkDraft:
 
 
 @dataclass(frozen=True, slots=True)
-class ChallengeDraft:
+class ChallengeDraftDto:
     source: int
     target: int
     reason: str
@@ -99,23 +99,23 @@ class ChallengeDraft:
 
 
 @dataclass(frozen=True, slots=True)
-class LinkDrafts:
-    links: tuple[LinkDraft, ...]
-    challenges: tuple[ChallengeDraft, ...]
+class LinkDraftsDto:
+    links: tuple[LinkDraftDto, ...]
+    challenges: tuple[ChallengeDraftDto, ...]
     rejected: int = 0
     """출력 스키마를 어겨 옮기지 못한 항목 수입니다."""
 
 
 @dataclass(frozen=True, slots=True)
-class LinkOutcome:
+class LinkOutcomeDto:
     """호출 하나의 결과입니다. 실패했으면 `drafts` 가 None 이고 사유가 남습니다."""
 
-    drafts: LinkDrafts | None
+    drafts: LinkDraftsDto | None
     failure: UnitFailure | None
 
 
 @dataclass(frozen=True, slots=True)
-class RefinementReport:
+class RefinementReportDto:
     inherited: int
     """초안 그대로 남은 관계 수입니다."""
     cut: int
@@ -135,6 +135,6 @@ class RefinementReport:
 
 
 @dataclass(frozen=True, slots=True)
-class RefinedRelations:
-    relations: tuple[MeetingRelation, ...]
-    report: RefinementReport
+class RefinedRelationsDto:
+    relations: tuple[MeetingRelationDto, ...]
+    report: RefinementReportDto

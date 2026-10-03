@@ -5,7 +5,7 @@ from collections.abc import Mapping, Sequence
 import pytest
 
 from heymoa.application.dto.json_value import JsonValue
-from heymoa.application.dto.relations import RelationQuery
+from heymoa.application.dto.relations import RelationQueryDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.judge import (
     JudgeQuestion,
@@ -38,9 +38,9 @@ class _Scores(PropositionJudge):
         return {q.key: self._scores.get(q.key, 0.0) for q in questions}
 
 
-def _query() -> RelationQuery:
+def _query() -> RelationQueryDto:
     questions = build_questions(ProposalKind.ACTION_ITEM, ["d1", "d2"], _KINDS, _POLICY)
-    return RelationQuery(
+    return RelationQueryDto(
         Tsid(1),
         ProposalKind.ACTION_ITEM,
         "캐시 교체",
@@ -64,7 +64,7 @@ async def test_관계_후보마다_물음_하나를_한_호출에_싣습니다()
     assert len(judge.states) == 1
 
 
-def _asked(query: RelationQuery) -> tuple[str, int]:
+def _asked(query: RelationQueryDto) -> tuple[str, int]:
     """후보가 있는 관계와 그 상한입니다."""
     question = next(q for q in query.questions if q.candidates)
     return question.relation, question.rule.max_targets
@@ -99,7 +99,7 @@ async def test_관계마다_같은_번호를_써도_후보_본문이_서로_덮�
     """할 일은 질문을 풀고(ADDRESSES) 결정을 실행합니다(IMPLEMENTS). 두 관계가 모두 후보 1 을 씁니다."""
     kinds = {"q1": ProposalKind.QUESTION, "d1": ProposalKind.DECISION}
     questions = build_questions(ProposalKind.ACTION_ITEM, ["q1", "d1"], kinds, _POLICY)
-    query = RelationQuery(
+    query = RelationQueryDto(
         Tsid(1),
         ProposalKind.ACTION_ITEM,
         "캐시 교체",

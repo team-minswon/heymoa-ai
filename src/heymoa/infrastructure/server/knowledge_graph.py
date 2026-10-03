@@ -1,9 +1,9 @@
 import httpx
 
-from heymoa.application.dto.knowledge_graph import FrontierExpansion, FrontierRead
-from heymoa.application.dto.project_analysis.input import ApprovedRelation
+from heymoa.application.dto.knowledge_graph import FrontierExpansionDto, FrontierReadDto
+from heymoa.application.dto.project_analysis.input import ApprovedRelationDto
 from heymoa.application.dto.project_knowledge import (
-    KnowledgeReader,
+    KnowledgeReaderDto,
     KnowledgeReadError,
     KnowledgeReadFailure,
 )
@@ -42,8 +42,8 @@ class HttpKnowledgeGraph:
         self._retry = retry
 
     async def expand_frontier(
-        self, reader: KnowledgeReader, query: FrontierRead
-    ) -> FrontierExpansion:
+        self, reader: KnowledgeReaderDto, query: FrontierReadDto
+    ) -> FrontierExpansionDto:
         params: KnowledgeParams = reader_params(reader, query.approval_version)
         # revision 은 안 보냅니다 — 승인 버전 하나가 모든 항목의 revision 을 고정합니다.
         params["itemId"] = [str(reference.id) for reference in query.frontier]
@@ -66,12 +66,14 @@ class HttpKnowledgeGraph:
             endpoints = tuple(
                 item for item in (x.to_value() for x in body.items) if item.reference in touched
             )
-            return FrontierExpansion(body.approval_version, relations, endpoints, body.truncated)
+            return FrontierExpansionDto(body.approval_version, relations, endpoints, body.truncated)
         except ValueError as error:
             raise KnowledgeReadError(KnowledgeReadFailure.INVALID_RESPONSE) from error
 
 
-def _relations_of(body: KnowledgeGraphBody, query: FrontierRead) -> tuple[ApprovedRelation, ...]:
+def _relations_of(
+    body: KnowledgeGraphBody, query: FrontierReadDto
+) -> tuple[ApprovedRelationDto, ...]:
     if any(not x.current for x in body.relations):
         raise ValueError("응답에 현재가 아닌 관계가 있습니다")
     if any(x.hop != HOPS for x in body.relations):

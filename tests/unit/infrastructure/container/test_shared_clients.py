@@ -18,8 +18,10 @@ from heymoa.infrastructure.config.settings import (
 )
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.live_lanes import build_judge_client, live_dispatch, live_index
-from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.policies.loading import load_policies
+from tests.doubles.database import database_for, registry_for
+
+_DATABASE = database_for("postgresql+psycopg://x:y@localhost:5432/z")
 
 TOKEN = "not-a-secret"  # noqa: S105 — 조립만 지나가면 되는 자리 표시입니다
 POLICIES = load_policies()
@@ -34,12 +36,8 @@ SETTINGS = Settings(
 EMBEDDINGS = cast(Any, object())
 
 
-def _engine() -> Any:
-    return create_engine(SETTINGS.database.url, SETTINGS.database, POLICIES.database)
-
-
 def test_색인_작업은_받은_임베딩을_씁니다() -> None:
-    worker = live_index(POLICIES, _engine(), httpx.AsyncClient(), embeddings=EMBEDDINGS)
+    worker = live_index(POLICIES, httpx.AsyncClient(), registry=registry_for(_DATABASE, EMBEDDINGS))
     assert cast(Any, worker)._service._index._embeddings is EMBEDDINGS
 
 
@@ -54,12 +52,11 @@ def test_실시간_cycle_은_받은_판정_클라이언트를_씁니다() -> Non
             lane=POLICIES.lane.model_copy(update={"judge_enabled": True}),
             live=POLICIES.live.model_copy(update={"precision_judge": precision}),
         ),
-        _engine(),
         httpx.AsyncClient(),
         cast(Any, None),
         cast(Any, None),
         cast(Any, None),
-        embeddings=EMBEDDINGS,
+        registry=registry_for(_DATABASE, EMBEDDINGS),
         judge_client=client,
         tracing=list,
     )

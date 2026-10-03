@@ -9,10 +9,10 @@
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr
 
 from heymoa.application.dto.meeting_analysis.project_relation import (
-    FieldChange,
-    ProjectRelationDraft,
-    ProjectRelationDrafts,
-    TaskChangeDraft,
+    FieldChangeDto,
+    ProjectRelationDraftDto,
+    ProjectRelationDraftsDto,
+    TaskChangeDraftDto,
 )
 from heymoa.domain.value_objects.meeting_relation import RelationJudgment
 from heymoa.domain.value_objects.project_relation import ProjectRelationKind
@@ -40,8 +40,8 @@ class ProjectLinkOutput(BaseModel):
     conditions: StrictStr | None = Field(description="관계가 성립하는 조건. 없으면 null")
     citations: list[StrictInt] = Field(description="판단에 쓴 utterances 번호")
 
-    def to_draft(self) -> ProjectRelationDraft:
-        return ProjectRelationDraft(
+    def to_draft(self) -> ProjectRelationDraftDto:
+        return ProjectRelationDraftDto(
             self.kind,
             self.source,
             self.target,
@@ -77,15 +77,15 @@ class TaskChangeOutput(BaseModel):
     reason: StrictStr
     citations: list[StrictInt] = Field(description="판단에 쓴 utterances 번호")
 
-    def to_draft(self) -> TaskChangeDraft:
+    def to_draft(self) -> TaskChangeDraftDto:
         assignee = self.assignee
-        return TaskChangeDraft(
+        return TaskChangeDraftDto(
             self.source,
             self.target,
             None
             if assignee is None
-            else FieldChange(None if assignee.value is None else assignee.value.to_draft()),
-            None if self.due is None else FieldChange(self.due.value),
+            else FieldChangeDto(None if assignee.value is None else assignee.value.to_draft()),
+            None if self.due is None else FieldChangeDto(self.due.value),
             self.reason,
             tuple(self.citations),
         )
@@ -98,8 +98,8 @@ class ProjectRelationOutput(ItemListOutput):
     relations: list[ProjectLinkOutput]
     task_changes: list[TaskChangeOutput]
 
-    def to_drafts(self) -> ProjectRelationDrafts:
-        return ProjectRelationDrafts(
+    def to_drafts(self) -> ProjectRelationDraftsDto:
+        return ProjectRelationDraftsDto(
             tuple(item.to_draft() for item in self.relations),
             tuple(item.to_draft() for item in self.task_changes),
             len(self.rejected_fields()),

@@ -2,7 +2,7 @@ import hashlib
 from enum import StrEnum
 from typing import Any
 
-from heymoa.application.dto.live import LiveSnapshot, Proposal
+from heymoa.application.dto.live import LiveSnapshotDto, ProposalDto
 from heymoa.domain.value_objects.change import Operation
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.live.inputs.context import build_model_input
@@ -29,7 +29,7 @@ class LineSource(StrEnum):
 
 
 def validate_expected(
-    snapshot: LiveSnapshot,
+    snapshot: LiveSnapshotDto,
     units: tuple[ExpectedUnit, ...],
     questions: tuple[QuestionAnswerSet, ...],
     raw_item_ids: frozenset[str] | None,
@@ -113,7 +113,7 @@ def validate_provenance(
     string(value, "reasonCode")
 
 
-def _validate_target(unit: ExpectedUnit, candidates: dict[int, Proposal]) -> None:
+def _validate_target(unit: ExpectedUnit, candidates: dict[int, ProposalDto]) -> None:
     if unit.expected_operation == Operation.CREATE.value:
         expect(unit.expected_target_ordinal is None, "CREATE target ordinal mismatch")
         return
@@ -133,7 +133,7 @@ def _validate_target(unit: ExpectedUnit, candidates: dict[int, Proposal]) -> Non
     expect(unit.expected_kind == operation_target.kind.value, "target kind mismatch")
 
 
-def _validate_question(question: QuestionAnswerSet, candidates: dict[int, Proposal]) -> None:
+def _validate_question(question: QuestionAnswerSet, candidates: dict[int, ProposalDto]) -> None:
     question_target = candidates.get(question.target_ordinal)
     expect(
         question_target is not None

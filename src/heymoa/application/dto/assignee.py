@@ -10,16 +10,16 @@ from heymoa.application.identifiers.tsid import Tsid
 
 __all__ = [
     "MeetingAssignee",
-    "ParticipantAssignee",
-    "PersonAssignee",
+    "ParticipantAssigneeDto",
+    "PersonAssigneeDto",
     "ProjectAssignee",
-    "SpeakerAssignee",
-    "SpeakerLabelAssignee",
+    "SpeakerAssigneeDto",
+    "SpeakerLabelAssigneeDto",
 ]
 
 
 @dataclass(frozen=True, slots=True)
-class SpeakerAssignee:
+class SpeakerAssigneeDto:
     """회의에서 말한 사람입니다. 요청 `speakers` 의 id 를 그대로 가리킵니다."""
 
     speaker_id: str
@@ -30,19 +30,19 @@ class SpeakerAssignee:
 
 
 @dataclass(frozen=True, slots=True)
-class ParticipantAssignee:
+class ParticipantAssigneeDto:
     """회의에서 말하지 않은 참여자입니다. 계정 또는 임시 참여자를 가리킵니다."""
 
     kind: ParticipantKind
     id: Tsid
 
 
-type MeetingAssignee = SpeakerAssignee | ParticipantAssignee
+type MeetingAssignee = SpeakerAssigneeDto | ParticipantAssigneeDto
 """회의 분석 결과의 담당 참조입니다."""
 
 
 @dataclass(frozen=True, slots=True)
-class PersonAssignee:
+class PersonAssigneeDto:
     """프로젝트 할 일의 사람 담당입니다. 이름은 서버가 조회 시점에 채운 표시 이름입니다."""
 
     kind: ParticipantKind
@@ -55,7 +55,7 @@ class PersonAssignee:
 
 
 @dataclass(frozen=True, slots=True)
-class SpeakerLabelAssignee:
+class SpeakerLabelAssigneeDto:
     """한 사람으로 풀리지 않은 회의 라벨 담당입니다. 그 회의와 화자 라벨을 가리킵니다."""
 
     note_id: Tsid
@@ -66,5 +66,5 @@ class SpeakerLabelAssignee:
             raise ValueError("회의 라벨 담당의 라벨이 비었습니다")
 
 
-type ProjectAssignee = PersonAssignee | SpeakerLabelAssignee
+type ProjectAssignee = PersonAssigneeDto | SpeakerLabelAssigneeDto
 """프로젝트 할 일의 담당입니다. 서버 지식 조회와 같은 모양입니다."""

@@ -5,7 +5,12 @@ from typing import Any, cast
 
 import yaml
 
-from heymoa.application.dto.live import ClassificationResult, LiveSnapshot, Proposal, Utterance
+from heymoa.application.dto.live import (
+    ClassificationResultDto,
+    LiveSnapshotDto,
+    ProposalDto,
+    UtteranceDto,
+)
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.domain.value_objects.proposal import ProposalKind
 from tests.evaluation.live_context.matching import (
@@ -48,7 +53,7 @@ SMOKE_CASE_NAMES = (
 @dataclass(frozen=True, slots=True)
 class PublicSmokeCase:
     name: str
-    snapshot: LiveSnapshot
+    snapshot: LiveSnapshotDto
     expected_units: tuple[ExpectedUnit, ...]
     question_answer_sets: tuple[QuestionAnswerSet, ...] = ()
     require_empty: bool = False
@@ -57,7 +62,7 @@ class PublicSmokeCase:
 @dataclass(frozen=True, slots=True)
 class PublicSmokeEvaluation:
     case: PublicSmokeCase
-    result: ClassificationResult
+    result: ClassificationResultDto
     emitted: tuple[ActualUnit, ...]
     report: MatchReport
     failures: tuple[str, ...]
@@ -87,7 +92,7 @@ class PublicSmokeBatch[Judged]:
 
 async def run_public_smoke[Judged](
     cases: Sequence[PublicSmokeCase],
-    classify: Callable[[PublicSmokeCase], Awaitable[ClassificationResult]],
+    classify: Callable[[PublicSmokeCase], Awaitable[ClassificationResultDto]],
     judge: Callable[[Sequence[tuple[PublicSmokeCase, Sequence[ActualUnit]]]], Awaitable[Judged]],
 ) -> PublicSmokeBatch[Judged]:
     requested = tuple(case.name for case in cases)
@@ -119,7 +124,7 @@ async def run_public_smoke[Judged](
 
 async def _evaluate(
     case: PublicSmokeCase,
-    classify: Callable[[PublicSmokeCase], Awaitable[ClassificationResult]],
+    classify: Callable[[PublicSmokeCase], Awaitable[ClassificationResultDto]],
 ) -> PublicSmokeEvaluation:
     result = await classify(case)
     emitted = actual_units(result, case.snapshot.proposals)
@@ -198,8 +203,8 @@ def _unit(raw: dict[str, Any]) -> ExpectedUnit:
     )
 
 
-def _snapshot(raw: dict[str, Any]) -> LiveSnapshot:
-    return LiveSnapshot(
+def _snapshot(raw: dict[str, Any]) -> LiveSnapshotDto:
+    return LiveSnapshotDto(
         note_id=parse_tsid(raw["noteId"]),
         meeting_ended=raw["meetingEnded"],
         max_sequence=raw["maxSequence"],
@@ -213,12 +218,12 @@ def _snapshot(raw: dict[str, Any]) -> LiveSnapshot:
     )
 
 
-def _utterance(raw: dict[str, Any]) -> Utterance:
-    return Utterance(parse_tsid(raw["segmentId"]), raw["sequence"], raw["text"], None)
+def _utterance(raw: dict[str, Any]) -> UtteranceDto:
+    return UtteranceDto(parse_tsid(raw["segmentId"]), raw["sequence"], raw["text"], None)
 
 
-def _proposal(raw: dict[str, Any]) -> Proposal:
-    return Proposal(
+def _proposal(raw: dict[str, Any]) -> ProposalDto:
+    return ProposalDto(
         id=parse_tsid(raw["id"]),
         revision=raw["revision"],
         kind=ProposalKind(raw["kind"]),

@@ -13,17 +13,17 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, StrictStr, create_model
 
 from heymoa.application.dto.meeting_analysis.agenda import (
-    AgendaDraft,
-    AgendaReadingDraft,
-    AgendaReadingInput,
-    ConclusionChangeDraft,
-    DecisionSynthesisDraft,
-    DecisionSynthesisInput,
-    NumberedSentenceDraft,
-    ReconciliationDraft,
-    ReconciliationInput,
+    AgendaDraftDto,
+    AgendaReadingDraftDto,
+    AgendaReadingInputDto,
+    ConclusionChangeDraftDto,
+    DecisionSynthesisDraftDto,
+    DecisionSynthesisInputDto,
+    NumberedSentenceDraftDto,
+    ReconciliationDraftDto,
+    ReconciliationInputDto,
 )
-from heymoa.application.dto.meeting_analysis.input import MeetingProposal
+from heymoa.application.dto.meeting_analysis.input import MeetingProposalDto
 
 __all__ = [
     "reading_output",
@@ -73,8 +73,8 @@ class SegmentationOutput(BaseModel):
     model_config = STRICT
     agendas: list[AgendaStartOutput]
 
-    def to_drafts(self) -> tuple[AgendaDraft, ...]:
-        return tuple(AgendaDraft(_number(a.start), _strip_labels(a.title)) for a in self.agendas)
+    def to_drafts(self) -> tuple[AgendaDraftDto, ...]:
+        return tuple(AgendaDraftDto(_number(a.start), _strip_labels(a.title)) for a in self.agendas)
 
 
 class SentenceOutput(BaseModel):
@@ -84,9 +84,9 @@ class SentenceOutput(BaseModel):
     text: StrictStr
     proposals: list[StrictStr]
 
-    def to_draft(self) -> NumberedSentenceDraft:
+    def to_draft(self) -> NumberedSentenceDraftDto:
         numbers = tuple(dict.fromkeys(_number(label) for label in self.proposals))
-        return NumberedSentenceDraft(_strip_labels(self.text), numbers)
+        return NumberedSentenceDraftDto(_strip_labels(self.text), numbers)
 
 
 class ReadingOutput(BaseModel):
@@ -98,8 +98,8 @@ class ReadingOutput(BaseModel):
     conclusions: list[SentenceOutput]
     open_items: list[SentenceOutput]
 
-    def to_draft(self) -> AgendaReadingDraft:
-        return AgendaReadingDraft(
+    def to_draft(self) -> AgendaReadingDraftDto:
+        return AgendaReadingDraftDto(
             _strip_labels(self.title),
             tuple(s.to_draft() for s in self.description),
             tuple(s.to_draft() for s in self.conclusions),
@@ -114,8 +114,8 @@ class SynthesisOutput(BaseModel):
     headline: StrictStr
     decisions: list[SentenceOutput]
 
-    def to_draft(self) -> DecisionSynthesisDraft:
-        return DecisionSynthesisDraft(
+    def to_draft(self) -> DecisionSynthesisDraftDto:
+        return DecisionSynthesisDraftDto(
             _strip_labels(self.headline), tuple(s.to_draft() for s in self.decisions)
         )
 
@@ -128,8 +128,8 @@ class ConclusionChangeOutput(BaseModel):
     later: StrictStr
     note: StrictStr
 
-    def to_draft(self) -> ConclusionChangeDraft:
-        return ConclusionChangeDraft(
+    def to_draft(self) -> ConclusionChangeDraftDto:
+        return ConclusionChangeDraftDto(
             _number(self.earlier), _number(self.later), _strip_conclusion_labels(self.note)
         )
 
@@ -140,8 +140,8 @@ class ReconciliationOutput(BaseModel):
     model_config = STRICT
     changes: list[ConclusionChangeOutput]
 
-    def to_draft(self) -> ReconciliationDraft:
-        return ReconciliationDraft(tuple(c.to_draft() for c in self.changes))
+    def to_draft(self) -> ReconciliationDraftDto:
+        return ReconciliationDraftDto(tuple(c.to_draft() for c in self.changes))
 
 
 def segmentation_output(count: int) -> type[SegmentationOutput]:
@@ -202,11 +202,11 @@ def _labels(prefix: str, count: int) -> Any:
     return Literal.__getitem__(tuple(f"{prefix}{n}" for n in range(1, count + 1)))
 
 
-def render_segmentation(proposals: Sequence[MeetingProposal]) -> str:
+def render_segmentation(proposals: Sequence[MeetingProposalDto]) -> str:
     return "\n".join(f"P{n} ({p.kind.value}) {p.content}" for n, p in enumerate(proposals, start=1))
 
 
-def render_reading(inputs: AgendaReadingInput) -> str:
+def render_reading(inputs: AgendaReadingInputDto) -> str:
     """단위 명제·그 안의 관계·명제가 인용한 발화만 싣습니다."""
     meeting = inputs.meeting
     label = {p.reference: f"P{n}" for n, p in enumerate(inputs.proposals, start=1)}
@@ -230,7 +230,7 @@ def render_reading(inputs: AgendaReadingInput) -> str:
     return "\n".join(lines)
 
 
-def render_synthesis(inputs: DecisionSynthesisInput, max_decisions: int) -> str:
+def render_synthesis(inputs: DecisionSynthesisInputDto, max_decisions: int) -> str:
     """결정·할 일을 발화 순 번호로 싣고, 안건 해석의 결론이 있으면 그 번호로 옮겨 적습니다."""
     label = {p.reference: f"D{n}" for n, p in enumerate(inputs.proposals, start=1)}
     lines = [
@@ -247,7 +247,7 @@ def render_synthesis(inputs: DecisionSynthesisInput, max_decisions: int) -> str:
     return "\n".join(lines)
 
 
-def render_reconciliation(inputs: ReconciliationInput) -> str:
+def render_reconciliation(inputs: ReconciliationInputDto) -> str:
     """조각마다 결론을 싣고 번호는 조각을 건너 이어 붙입니다. 번호가 클수록 회의 뒤쪽입니다."""
     lines: list[str] = []
     number = 0

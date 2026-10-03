@@ -9,35 +9,37 @@ from collections.abc import Sequence
 
 import pytest
 
-from heymoa.application.interfaces.transcript_search import RetrievedHit, TranscriptSearch
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.exceptions import SearchUnavailableError
-from heymoa.domain.value_objects.search import NoteScope, SearchHit
-from heymoa.infrastructure.persistence.search import FusedSearch
+from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo
+from heymoa.infrastructure.persistence.search import FusedTranscriptReader
 
-SCOPE = NoteScope("0WS00000001", ("0NOTE00000001", "0NOTE00000002"))
+SCOPE = NoteScopeVo("0WS00000001", ("0NOTE00000001", "0NOTE00000002"))
 
 
-class _Lane(TranscriptSearch):
-    def __init__(self, channel: RetrievalChannel, *hits: SearchHit) -> None:
+class _Lane(TranscriptReader):
+    def __init__(self, channel: RetrievalChannel, *hits: SearchHitVo) -> None:
         self._channel = channel
         self._hits = hits
         self.asked_limit: int | None = None
 
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
+    async def find_similar(
+        self, scope: NoteScopeVo, query: str, limit: int
+    ) -> list[RetrievedHitDto]:
         self.asked_limit = limit
-        return [RetrievedHit(hit, frozenset({self._channel})) for hit in self._hits[:limit]]
+        return [RetrievedHitDto(hit, frozenset({self._channel})) for hit in self._hits[:limit]]
 
     async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:
         return frozenset(hit.note_id for hit in self._hits if hit.note_id in note_ids)
 
 
-def _hit(start_ms: int, text: str = "본문", note_id: str = "0NOTE00000001") -> SearchHit:
-    return SearchHit(note_id=note_id, text=text, start_ms=start_ms)
+def _hit(start_ms: int, text: str = "본문", note_id: str = "0NOTE00000001") -> SearchHitVo:
+    return SearchHitVo(note_id=note_id, text=text, start_ms=start_ms)
 
 
-def _fused(*lanes: TranscriptSearch, k: int = 60) -> FusedSearch:
-    return FusedSearch(lanes, k)
+def _fused(*lanes: TranscriptReader, k: int = 60) -> FusedTranscriptReader:
+    return FusedTranscriptReader(lanes, k)
 
 
 async def test_두_레인이_올린_같은_조각은_한_줄로_합쳐진다() -> None:
@@ -92,7 +94,7 @@ async def test_범위가_비면_레인을_아예_안_부른다() -> None:
     lane = _Lane(RetrievalChannel.VECTOR, _hit(1000))
     fused = _fused(lane)
 
-    await fused.find_similar(NoteScope.empty("0WS00000001"), "질의", 5)
+    await fused.find_similar(NoteScopeVo.empty("0WS00000001"), "질의", 5)
 
     assert lane.asked_limit is None
 
@@ -102,8 +104,10 @@ def test_레인_없이는_만들_수_없다() -> None:
         _fused()
 
 
-class _Broken(TranscriptSearch):
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
+class _Broken(TranscriptReader):
+    async def find_similar(
+        self, scope: NoteScopeVo, query: str, limit: int
+    ) -> list[RetrievedHitDto]:
         raise SearchUnavailableError("OperationalError")
 
     async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:

@@ -12,21 +12,24 @@ from heymoa.application.dto.project_analysis.run import ProjectRunConflictError
 from heymoa.application.policies.callback import TrustedOrigins
 from heymoa.infrastructure.container.analysis_lanes import build_project_analysis
 from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.presentation.schemas.project_analysis import project_analysis_request
 from tests.doubles.assembly import _FixedRegistry
+from tests.doubles.database import registry_for
 from tests.integration import test_project_analysis_runs as storage
 from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import Model
 from tests.unit.presentation import test_project_analysis as wire
 
 factory = storage.factory
+database = storage.database
 payload = wire.payload
 ORIGINS = TrustedOrigins.of(("https://server.test",), "internal-token")
 REQUESTED_AT = datetime(2026, 10, 1, 10, tzinfo=UTC)
 
 
 @pytest.fixture
-async def setup(factory: Any) -> Any:
+async def setup(database: TransactionRunner, factory: Any) -> Any:
     callbacks = []
     ack = [204]
     model = Model({"statements": [], "criteria": "원본", "unavailable_reason": "합성 검증"})
@@ -39,7 +42,7 @@ async def setup(factory: Any) -> Any:
     async with httpx.AsyncClient(transport=httpx.MockTransport(receive)) as remote:
         service = build_project_analysis(
             policies,
-            factory.kw["bind"],
+            registry_for(database, None),
             remote,
             _FixedRegistry(model),
             StaticPrompts(policies.prompt_fallbacks),
@@ -93,10 +96,10 @@ async def test_동일_요청의_바뀐_입력은_충돌입니다(setup: Any, pay
 
 
 async def test_저장_실패는_올라가_메시지를_남기고_원문을_callback_으로_내지_않습니다(
-    setup: Any, factory: Any, payload: Any
+    setup: Any, database: TransactionRunner, payload: Any
 ) -> None:
     service, callbacks, model, ack = setup
-    engine = factory.kw["bind"].sync_engine
+    engine = database.engine
 
     def fail(*args: Any) -> None:
         raise OSError("private-db-url")

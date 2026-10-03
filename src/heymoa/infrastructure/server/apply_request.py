@@ -4,12 +4,12 @@ import json
 from collections.abc import Sequence
 
 from heymoa.application.dto.live import (
-    Change,
-    ChangeResult,
-    Citation,
-    ClassificationResult,
-    Dropped,
-    LiveSnapshot,
+    ChangeDto,
+    ChangeResultDto,
+    CitationDto,
+    ClassificationResultDto,
+    DroppedDto,
+    LiveSnapshotDto,
 )
 from heymoa.application.interfaces.live.payloads import ApplyRequestWriter
 from heymoa.domain.value_objects.change import Operation
@@ -20,7 +20,7 @@ type WireObject = dict[str, object]
 
 
 class JsonApplyRequestWriter(ApplyRequestWriter):
-    async def write(self, snapshot: LiveSnapshot, result: ClassificationResult) -> bytes:
+    async def write(self, snapshot: LiveSnapshotDto, result: ClassificationResultDto) -> bytes:
         return build_apply_request(
             from_sequence=snapshot.from_sequence,
             to_sequence=snapshot.to_sequence,
@@ -33,8 +33,8 @@ def build_apply_request(
     *,
     from_sequence: int,
     to_sequence: int,
-    changes: Sequence[Change],
-    drops: Sequence[Dropped],
+    changes: Sequence[ChangeDto],
+    drops: Sequence[DroppedDto],
 ) -> bytes:
     """원장 변경을 `ApplyTranscriptAnalysisRunRequest` JSON 으로 적습니다. **이름만 옮깁니다.**
 
@@ -59,7 +59,7 @@ def build_apply_request(
     return json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
 
 
-def _to_delta(change: Change) -> WireObject:
+def _to_delta(change: ChangeDto) -> WireObject:
     body: WireObject = {"operation": change.operation.value}
     if change.target is not None:
         body["targetProposalId"] = change.target.id.to_string()
@@ -76,7 +76,7 @@ def _to_delta(change: Change) -> WireObject:
     return body
 
 
-def _to_result(result: ChangeResult) -> WireObject:
+def _to_result(result: ChangeResultDto) -> WireObject:
     return {
         "resultKind": result.kind.value,
         "content": result.content,
@@ -84,7 +84,7 @@ def _to_result(result: ChangeResult) -> WireObject:
     }
 
 
-def _to_citations(citations: Sequence[Citation]) -> list[WireObject]:
+def _to_citations(citations: Sequence[CitationDto]) -> list[WireObject]:
     return [
         {"segmentId": item.utterance.segment_id.to_string(), "role": item.role.value}
         for item in citations

@@ -22,7 +22,7 @@
 | 파일 | 지금 | 바뀐 뒤 |
 |---|---|---|
 | `application/interfaces/project_knowledge_index.py` | `measure_eligible(project_id, queries: tuple[str, ...], floor)` | `measure_eligible(project_id, proposals: tuple[MeetingProposal, ...], floor)` |
-| `infrastructure/persistence/search/project_knowledge_index.py` | 질의 문장을 모두 임베딩 | `candidate_index`에서 id·revision·문장이 같은 임베딩을 읽고 없는 것만 산다 |
+| `infrastructure/persistence/search/project_knowledge_dao.py` | 질의 문장을 모두 임베딩 | `candidate_index`에서 id·revision·문장이 같은 임베딩을 읽고 없는 것만 산다 |
 | `infrastructure/observability/project_knowledge_index.py` | 감싸개 | 인자 모양만 바뀐다 |
 | `application/services/project_candidates.py` | 문장 튜플을 넘김 | 명제를 넘김 |
 | `application/dto/meeting_analysis/relations_drafts.py` | (신규) | `RelationsDrafts`를 서비스에서 옮긴다(port가 서비스를 import하지 않게) |

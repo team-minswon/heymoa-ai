@@ -15,7 +15,7 @@ from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, LLMResult
 from langchain_core.runnables import RunnableLambda
 
-from heymoa.application.dto.live import LiveSnapshot, Proposal, Utterance
+from heymoa.application.dto.live import LiveSnapshotDto, ProposalDto, UtteranceDto
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.errors import LiveAuthError
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
@@ -103,12 +103,12 @@ def _messages_text(messages: object) -> str:
     return "\n".join(str(getattr(message, "content", message)) for message in messages)
 
 
-def _segment(sequence: int, text: str) -> Utterance:
+def _segment(sequence: int, text: str) -> UtteranceDto:
     ids = ("0HZX2K7M9Q4AH", "0K9GVJT2C4Q1Z")
-    return Utterance(parse_tsid(ids[sequence - 1]), sequence, text, None)
+    return UtteranceDto(parse_tsid(ids[sequence - 1]), sequence, text, None)
 
 
-def _candidate(**overrides: Any) -> Proposal:
+def _candidate(**overrides: Any) -> ProposalDto:
     values: dict[str, Any] = {
         "id": parse_tsid("0K9GVJT2C4Q2B"),
         "revision": 3,
@@ -119,11 +119,11 @@ def _candidate(**overrides: Any) -> Proposal:
         "last_evidence_sequence": 1,
     }
     values.update(overrides)
-    return Proposal(**values)
+    return ProposalDto(**values)
 
 
-def _snapshot() -> LiveSnapshot:
-    return LiveSnapshot(
+def _snapshot() -> LiveSnapshotDto:
+    return LiveSnapshotDto(
         note_id=parse_tsid("0K9GVJT2C4Q2A"),
         meeting_ended=False,
         max_sequence=1,

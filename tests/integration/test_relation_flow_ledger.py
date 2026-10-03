@@ -4,46 +4,46 @@
 그 자리부터 덧붙여야 합니다.
 """
 
-from collections.abc import AsyncIterator, Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 
 import pytest
 from sqlalchemy import create_engine, text
 
-from heymoa.application.dto.live import LiveSnapshot, Proposal, Utterance
-from heymoa.application.dto.live.change import Change
-from heymoa.application.dto.relations import RelationQuery
+from heymoa.application.dto.live import LiveSnapshotDto, ProposalDto, UtteranceDto
+from heymoa.application.dto.live.change import ChangeDto
+from heymoa.application.dto.relations import RelationQueryDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.relations import RelationJudge
 from heymoa.application.services.relations.stage import RelationStage
 from heymoa.domain.value_objects.change import Operation
 from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.domain.value_objects.relation_lifecycle import RelationEdge, RelationStatus
+from heymoa.domain.value_objects.relation_lifecycle import RelationEdgeVo, RelationStatus
 from heymoa.infrastructure.agent.live.relations.graph import LangGraphRelationFlow
-from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
-from heymoa.infrastructure.persistence.engine import create_session_factory
-from heymoa.infrastructure.persistence.live.relation_ledger import PgRelationLedger
+from heymoa.infrastructure.persistence.live.relation_event_dao import RelationEventDao
 from heymoa.infrastructure.policies.loading import load_policies
-from tests.doubles.live_progress import FakeLiveProgressRepository
+from tests.doubles.database import database_for
+from tests.doubles.live_progress import FakeLiveProgresses
 from tests.doubles.ports import SnapshotShortlistIndex
-from tests.factories.policies import BUDGET, POOL
 
 NOTE = parse_tsid("0K9GVJT2C4Q2A")
-DECISION = Proposal(
+DECISION = ProposalDto(
     Tsid(1), 1, ProposalKind.DECISION, "결제 모듈을 다음 스프린트에 넣습니다", False, 1, 1
 )
-ACTION = Proposal(Tsid(2), 1, ProposalKind.ACTION_ITEM, "민수가 결제 모듈을 옮깁니다", False, 1, 1)
-EDGE = RelationEdge(ACTION.id.to_string(), DECISION.id.to_string(), "IMPLEMENTS")
+ACTION = ProposalDto(
+    Tsid(2), 1, ProposalKind.ACTION_ITEM, "민수가 결제 모듈을 옮깁니다", False, 1, 1
+)
+EDGE = RelationEdgeVo(ACTION.id.to_string(), DECISION.id.to_string(), "IMPLEMENTS")
 
 
 class _Implements(RelationJudge):
     """어느 질문이든 첫 후보가 이행 관계라고 답합니다."""
 
-    async def judge_relations(self, query: RelationQuery) -> Mapping[str, Sequence[int]]:
+    async def judge_relations(self, query: RelationQueryDto) -> Mapping[str, Sequence[int]]:
         return {"IMPLEMENTS": [1]}
 
 
-def _snapshot() -> LiveSnapshot:
-    return LiveSnapshot(
+def _snapshot() -> LiveSnapshotDto:
+    return LiveSnapshotDto(
         note_id=NOTE,
         meeting_ended=False,
         max_sequence=1,
@@ -52,7 +52,7 @@ def _snapshot() -> LiveSnapshot:
         to_sequence=1,
         context_from_sequence=None,
         window=(),
-        batch=(Utterance(parse_tsid("0K9GVJT2C4Q2C"), 1, "민수가 옮기기로 했습니다", None),),
+        batch=(UtteranceDto(parse_tsid("0K9GVJT2C4Q2C"), 1, "민수가 옮기기로 했습니다", None),),
         proposals=(DECISION, ACTION),
     )
 
@@ -65,20 +65,20 @@ def _truncate(url: str) -> None:
 
 
 @pytest.fixture
-async def ledger(schema: str) -> AsyncIterator[PgRelationLedger]:
+def ledger(schema: str) -> Iterator[RelationEventDao]:
     _truncate(schema)
-    engine = create_async_engine(schema, POOL, BUDGET)
-    yield PgRelationLedger(create_session_factory(engine))
-    await engine.dispose()
+    database = database_for(schema)
+    yield RelationEventDao(database)
+    database.engine.dispose()
     _truncate(schema)
 
 
 @pytest.fixture
-def flow(ledger: PgRelationLedger) -> LangGraphRelationFlow:
+def flow(ledger: RelationEventDao) -> LangGraphRelationFlow:
     policies = load_policies()
     stage = RelationStage(
         ledger,
-        FakeLiveProgressRepository(),
+        FakeLiveProgresses(),
         _Implements(),
         policies.relations,
         SnapshotShortlistIndex(),
@@ -88,12 +88,12 @@ def flow(ledger: PgRelationLedger) -> LangGraphRelationFlow:
 
 
 async def test_끝점이_철회되면_DB_원장의_제안이_무효로_이어집니다(
-    flow: LangGraphRelationFlow, ledger: PgRelationLedger
+    flow: LangGraphRelationFlow, ledger: RelationEventDao
 ) -> None:
     await flow.run_relations(_snapshot(), ())
-    retract = Change(1, Operation.RETRACT, DECISION, None, None, ())
+    retract = ChangeDto(1, Operation.RETRACT, DECISION, None, None, ())
     await flow.run_relations(_snapshot(), (retract,))
 
-    states = await ledger.load_relation_states(NOTE)
+    states = await ledger.find_states_by_note_id(NOTE)
 
     assert states[EDGE].status is RelationStatus.INVALID

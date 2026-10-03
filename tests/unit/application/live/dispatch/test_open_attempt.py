@@ -13,9 +13,9 @@ from datetime import timedelta
 STALE = timedelta(seconds=LANE.attempt_stale_seconds)
 
 
-def _open(age: timedelta) -> FakeLiveProgressRepository:
+def _open(age: timedelta) -> FakeLiveProgresses:
     """다른 태스크가 `age` 전에 연 시도가 있습니다."""
-    repository = FakeLiveProgressRepository({NOTE: LiveProgress(NOTE, 0, None)}, now=NOW)
+    repository = FakeLiveProgresses({NOTE: LiveProgressDto(NOTE, 0, None)}, now=NOW)
     repository.log.append(replace(_attempt(), started_at=NOW - age))
     return repository
 
@@ -31,17 +31,17 @@ async def test_다른_태스크가_처리_중인_회의는_건드리지_않습�
 
 async def test_cycle_상한보다_오래된_열린_시도는_회수합니다() -> None:
     """죽은 태스크가 남긴 시도입니다. 서버에 결과를 되묻고 닫습니다."""
-    runs = _ScriptedRuns(recoveries=[ApplyResult(ApplyStatus.APPLIED)])
+    runs = _ScriptedRuns(recoveries=[ApplyResultDto(ApplyStatus.APPLIED)])
 
     await _service(runs=runs, repository=_open(STALE + timedelta(seconds=1))).tick()
 
     assert [key for _, key in runs.recovery_calls] == [RUN.to_string()]
 
 
-class _Raced(FakeLiveProgressRepository):
+class _Raced(FakeLiveProgresses):
     """상태를 읽은 뒤 다른 태스크가 먼저 시도를 열었습니다."""
 
-    async def save_started(self, attempt: Attempt) -> bool:
+    async def save_started_attempt(self, attempt: AttemptDto) -> bool:
         return False
 
 
@@ -53,10 +53,10 @@ async def test_시도를_못_열면_모델을_부르지_않습니다() -> None:
     assert (classifier.calls, report.notes[0].lock_missed) == ([], True)
 
 
-class _NothingPending(FakeLiveProgressRepository):
+class _NothingPending(FakeLiveProgresses):
     """밀린 진행이 없어 목록에 없는 회의는 따라가지 않습니다."""
 
-    async def pending_note_ids(self) -> tuple[Tsid, ...]:
+    async def find_pending_note_ids(self) -> tuple[Tsid, ...]:
         return ()
 
 

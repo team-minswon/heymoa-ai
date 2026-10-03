@@ -8,11 +8,11 @@ from pydantic import Field
 
 from heymoa.application.dto.notes import (
     MeetingStatus,
-    NoteBrief,
-    NoteSnapshot,
-    NoteSummary,
-    ProposalRevision,
-    SpokenLine,
+    NoteBriefDto,
+    NoteSnapshotDto,
+    NoteSummaryDto,
+    ProposalRevisionDto,
+    SpokenLineDto,
 )
 from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
 from heymoa.infrastructure.server.schemas.base import ServerBody
@@ -51,15 +51,16 @@ class NoteContextBody(ServerBody):
     transcript: list[TranscriptLineBody] = Field(default_factory=list)
     analysis: NoteSummaryBody | None = None
 
-    def to_snapshot(self) -> NoteSnapshot:
-        return NoteSnapshot(
+    def to_snapshot(self) -> NoteSnapshotDto:
+        return NoteSnapshotDto(
             note_id=self.note_id,
             title=self.title,
             status=_status(self.meeting_status),
             lines=tuple(
-                SpokenLine(line.text, line.start_ms, line.speaker or "") for line in self.transcript
+                SpokenLineDto(line.text, line.start_ms, line.speaker or "")
+                for line in self.transcript
             ),
-            summary=NoteSummary(
+            summary=NoteSummaryDto(
                 overview=self.analysis.overview,
                 action_items=self.analysis.action_items,
                 decisions=self.analysis.decisions,
@@ -78,8 +79,8 @@ class WorkspaceNoteBody(ServerBody):
     created_at: str = ""
     has_analysis: bool = False
 
-    def to_brief(self) -> NoteBrief:
-        return NoteBrief(
+    def to_brief(self) -> NoteBriefDto:
+        return NoteBriefDto(
             note_id=self.note_id,
             title=self.title,
             status=_status(self.meeting_status),
@@ -109,9 +110,9 @@ class FeedRevisionBody(ServerBody):
     content: str
     citations: list[FeedCitationBody] = Field(default_factory=list)
 
-    def to_revision(self) -> ProposalRevision:
-        """판의 불변식은 `ProposalRevision` 이 만들 때 봅니다."""
-        return ProposalRevision(
+    def to_revision(self) -> ProposalRevisionDto:
+        """판의 불변식은 `ProposalRevisionDto` 이 만들 때 봅니다."""
+        return ProposalRevisionDto(
             revision=self.revision,
             kind=self.kind,
             status=self.status,
@@ -138,8 +139,8 @@ class TranscriptSegmentBody(ServerBody):
     started_at_ms: int = 0
     speaker_label: str | None = None
 
-    def to_line(self) -> SpokenLine:
-        return SpokenLine(self.text, self.started_at_ms, self.speaker_label or "", self.sequence)
+    def to_line(self) -> SpokenLineDto:
+        return SpokenLineDto(self.text, self.started_at_ms, self.speaker_label or "", self.sequence)
 
 
 class TranscriptSegmentsBody(ServerBody):

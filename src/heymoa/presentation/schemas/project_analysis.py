@@ -4,7 +4,7 @@ from urllib.parse import urlsplit
 
 from pydantic import AnyHttpUrl, field_validator, model_validator
 
-from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequest, ProjectPurpose
+from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequestDto, ProjectPurpose
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.policies.callback import CallbackTarget, TrustedOrigins
 from heymoa.presentation.schemas.base import Wire
@@ -37,15 +37,15 @@ class CreateProjectAnalysisRequest(Wire):
             raise ValueError("callback 경로가 계약과 다릅니다")
         return self
 
-    def to_request(self, callback: CallbackTarget) -> ProjectAnalysisRequest:
-        return ProjectAnalysisRequest(
+    def to_request(self, callback: CallbackTarget) -> ProjectAnalysisRequestDto:
+        return ProjectAnalysisRequestDto(
             parse_tsid(self.request_id),
             self.purpose,
             self.inputs.to_input(),
             callback,
         )
 
-    def trusted_request(self, origins: TrustedOrigins) -> ProjectAnalysisRequest:
+    def trusted_request(self, origins: TrustedOrigins) -> ProjectAnalysisRequestDto:
         """신뢰 목록 밖의 callback 이면 `ValueError` 입니다. 결과가 임의 서버로 나가지 않게 막습니다."""
         url = str(self.callback_url)
         target = origins.target_for(url) if origins.trusts(url) else None
@@ -56,6 +56,6 @@ class CreateProjectAnalysisRequest(Wire):
 
 def project_analysis_request(
     body: Mapping[str, Any], origins: TrustedOrigins
-) -> ProjectAnalysisRequest:
+) -> ProjectAnalysisRequestDto:
     """큐 경로가 server 에 되물은 본문입니다. callback 출처까지 검사합니다."""
     return CreateProjectAnalysisRequest.model_validate(body).trusted_request(origins)

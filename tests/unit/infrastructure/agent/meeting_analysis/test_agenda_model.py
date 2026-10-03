@@ -8,15 +8,15 @@ from langchain_core.runnables import RunnableLambda
 from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import Model, build
 
 from heymoa.application.dto.meeting_analysis.agenda import (
-    AgendaDraft,
-    AgendaReadingInput,
-    ConclusionChangeDraft,
-    DecisionSynthesisInput,
-    NumberedSentenceDraft,
-    ReconciliationInput,
+    AgendaDraftDto,
+    AgendaReadingInputDto,
+    ConclusionChangeDraftDto,
+    DecisionSynthesisInputDto,
+    NumberedSentenceDraftDto,
+    ReconciliationInputDto,
 )
-from heymoa.application.dto.meeting_analysis.input import MeetingInput, MeetingProposal
-from heymoa.application.dto.meeting_analysis.summary import RelationKey, SummarySentence
+from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, MeetingProposalDto
+from heymoa.application.dto.meeting_analysis.summary import RelationKeyDto, SummarySentenceDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
 from heymoa.infrastructure.agent.analysis.agenda import (
@@ -27,16 +27,16 @@ from heymoa.infrastructure.agent.analysis.agenda import (
 )
 
 
-def ordered(meeting: MeetingInput) -> tuple[MeetingProposal, ...]:
+def ordered(meeting: MeetingInputDto) -> tuple[MeetingProposalDto, ...]:
     return meeting.current_items
 
 
-def reading_input(meeting: MeetingInput) -> AgendaReadingInput:
+def reading_input(meeting: MeetingInputDto) -> AgendaReadingInputDto:
     first, second, *_ = meeting.current_items
-    return AgendaReadingInput(
+    return AgendaReadingInputDto(
         meeting,
         (first, second),
-        (RelationKey(first.reference, second.reference, MeetingRelationKind.IMPLEMENTS),),
+        (RelationKeyDto(first.reference, second.reference, MeetingRelationKind.IMPLEMENTS),),
     )
 
 
@@ -44,17 +44,19 @@ def sentence(text: str, *labels: str) -> dict[str, Any]:
     return {"text": text, "proposals": list(labels)}
 
 
-async def test_안건_경계의_번호와_제목을_그대로_옮깁니다(meeting: MeetingInput) -> None:
+async def test_안건_경계의_번호와_제목을_그대로_옮깁니다(meeting: MeetingInputDto) -> None:
     model = Model(
         {"agendas": [{"start": "P1", "title": "일정"}, {"start": "P3", "title": "예산 (P3)"}]}
     )
 
     drafts = await build(model).segment_agendas(ordered(meeting), Tsid(9))
 
-    assert drafts == (AgendaDraft(1, "일정"), AgendaDraft(3, "예산"))
+    assert drafts == (AgendaDraftDto(1, "일정"), AgendaDraftDto(3, "예산"))
 
 
-async def test_안건_해석의_번호를_옮기고_문장의_명제_번호를_지웁니다(meeting: MeetingInput) -> None:
+async def test_안건_해석의_번호를_옮기고_문장의_명제_번호를_지웁니다(
+    meeting: MeetingInputDto,
+) -> None:
     model = Model(
         {
             "title": "캐시 도입",
@@ -67,27 +69,29 @@ async def test_안건_해석의_번호를_옮기고_문장의_명제_번호를_�
     draft = await build(model).read_agenda(reading_input(meeting), Tsid(9))
 
     assert (draft.description, draft.conclusions) == (
-        (NumberedSentenceDraft("반복 조회가 느렸습니다.", (1, 2)),),
-        (NumberedSentenceDraft("캐시를 도입합니다.", (1,)),),
+        (NumberedSentenceDraftDto("반복 조회가 느렸습니다.", (1, 2)),),
+        (NumberedSentenceDraftDto("캐시를 도입합니다.", (1,)),),
     )
 
 
-async def test_결정_종합의_번호를_옮기고_제목의_명제_번호를_지웁니다(meeting: MeetingInput) -> None:
+async def test_결정_종합의_번호를_옮기고_제목의_명제_번호를_지웁니다(
+    meeting: MeetingInputDto,
+) -> None:
     model = Model(
         {"headline": "캐시 도입 결정 [D1]", "decisions": [sentence("캐시를 도입합니다.", "D1")]}
     )
-    inputs = DecisionSynthesisInput(ordered(meeting)[:2], ())
+    inputs = DecisionSynthesisInputDto(ordered(meeting)[:2], ())
 
     draft = await build(model).synthesize_decisions(inputs, Tsid(9))
 
     assert (draft.headline, draft.decisions) == (
         "캐시 도입 결정",
-        (NumberedSentenceDraft("캐시를 도입합니다.", (1,)),),
+        (NumberedSentenceDraftDto("캐시를 도입합니다.", (1,)),),
     )
 
 
 async def test_해석_렌더는_단위_명제와_그_인용_발화와_관계만_싣습니다(
-    meeting: MeetingInput,
+    meeting: MeetingInputDto,
 ) -> None:
     model = Model({"title": "t", "description": [], "conclusions": [], "open_items": []})
     inputs = reading_input(meeting)
@@ -106,25 +110,25 @@ async def test_해석_렌더는_단위_명제와_그_인용_발화와_관계만_
     ) == (True, False, True, False)
 
 
-async def test_스키마에_없는_출력은_구조화_출력_거절입니다(meeting: MeetingInput) -> None:
+async def test_스키마에_없는_출력은_구조화_출력_거절입니다(meeting: MeetingInputDto) -> None:
     model = Model({"agendas": [{"start": "P99", "title": "범위 밖"}]})
 
     with pytest.raises(ValueError):
         await build(model).segment_agendas(ordered(meeting), Tsid(9))
 
 
-def pieces(meeting: MeetingInput) -> ReconciliationInput:
+def pieces(meeting: MeetingInputDto) -> ReconciliationInputDto:
     first, second, *_ = meeting.current_items
-    return ReconciliationInput(
+    return ReconciliationInputDto(
         (
-            (SummarySentence("일반 배터리를 씁니다.", (first.reference,), ()),),
-            (SummarySentence("손 발전기를 씁니다.", (second.reference,), ()),),
+            (SummarySentenceDto("일반 배터리를 씁니다.", (first.reference,), ()),),
+            (SummarySentenceDto("손 발전기를 씁니다.", (second.reference,), ()),),
         )
     )
 
 
 async def test_조각_결론_대조의_번호를_옮기고_경위의_결론_번호를_지웁니다(
-    meeting: MeetingInput,
+    meeting: MeetingInputDto,
 ) -> None:
     model = Model(
         {"changes": [{"earlier": "C1", "later": "C2", "note": "C1 에서 바꿨습니다 (C2)."}]}
@@ -132,10 +136,12 @@ async def test_조각_결론_대조의_번호를_옮기고_경위의_결론_번�
 
     draft = await build(model).reconcile_conclusions(pieces(meeting), Tsid(9))
 
-    assert draft.changes == (ConclusionChangeDraft(1, 2, "에서 바꿨습니다."),)
+    assert draft.changes == (ConclusionChangeDraftDto(1, 2, "에서 바꿨습니다."),)
 
 
-async def test_대조_렌더는_조각마다_결론을_이어_붙인_번호로_싣습니다(meeting: MeetingInput) -> None:
+async def test_대조_렌더는_조각마다_결론을_이어_붙인_번호로_싣습니다(
+    meeting: MeetingInputDto,
+) -> None:
     model = Model({"changes": []})
 
     await build(model).reconcile_conclusions(pieces(meeting), Tsid(9))
@@ -181,7 +187,7 @@ def test_결정_목록은_도입_상한까지입니다() -> None:
     ],
 )
 async def test_명제_번호만_지우고_다른_글자는_남깁니다(
-    meeting: MeetingInput, text: str, stripped: str
+    meeting: MeetingInputDto, text: str, stripped: str
 ) -> None:
     model = Model({"agendas": [{"start": "P1", "title": text}]})
 
@@ -202,7 +208,7 @@ class Nested(BaseCallbackHandler):
 
 
 async def test_그래프_노드_안의_모델_호출은_노드의_trace_아래로_이어집니다(
-    meeting: MeetingInput,
+    meeting: MeetingInputDto,
 ) -> None:
     model = Model({"title": "t", "description": [], "conclusions": [], "open_items": []})
     generator = build(model)

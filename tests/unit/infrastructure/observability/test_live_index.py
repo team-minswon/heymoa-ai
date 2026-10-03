@@ -6,7 +6,7 @@ from typing import Any, cast
 from opentelemetry.metrics import Meter, NoOpMeter
 
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.services.live_dispatch.indexing import IndexTickReport
+from heymoa.application.services.live_dispatch.live_index_service import IndexTickReport
 from heymoa.infrastructure.observability.live_index import LiveIndexObserver
 
 

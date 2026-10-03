@@ -38,7 +38,7 @@ flowchart LR
 evaluation·summary 가 START 에서 함께 나가고, 관계가 실패하면 끝난 요약을 `gate` 가 버린다. 관계 → 요약을
 하위 그래프로 묶은 것은 한 단계의 노드가 모두 끝나야 다음 단계가 서기 때문이다. 묶지 않으면 요약이 평가를 기다린다.
 
-노드는 `MeetingGeneration` 의 영역 단계만 부른다. 한 판 기한·호출 실패는 그 단계 안에서 사유 코드로 바뀌어
+노드는 `MeetingGenerationService` 의 영역 단계만 부른다. 한 판 기한·호출 실패는 그 단계 안에서 사유 코드로 바뀌어
 노드 밖으로 예외가 나가지 않는다. 영역이 끝나면 노드가 stream writer 로 결과를 흘리고
 (`stream_mode="custom"`, `subgraphs=True`), `LangGraphMeetingGeneration` 이 앞 영역이 다 나올 때까지 붙잡았다가
 RELATIONS → EVALUATION → SUMMARY 순으로 내보낸다. 호출자가 보관하는 동안에도 도는 영역은 계속 돈다.
@@ -515,7 +515,7 @@ profile 은 사용자가 지금 있는 페이지(활성 범위)마다 하나이�
 | `tools/{notes,transcripts,github,linear}` | `specs` | `tool_specs` |
 | `tools/spec.py` | `one_line` | `to_one_line` |
 | `application/policies/chat.py` | `select` · `connected` | `select_profile` · `connected_providers` |
-| `application/services/chat_message.py` | `resolve` | `resolve_approval` |
+| `application/services/chat/chat_message_service.py` | `resolve` | `resolve_approval` |
 | `presentation/sse.py` · `handlers.py` | `frames` · `_Source.next` · `_describe` · `_body` | `to_frames` · `next_event` · `_describe_errors` · `_error_response` |
 
 `stream/events.py` 는 둘로 갈랐다. 스트림을 가리는 일(`events.py`)과 사람이 읽을 도구

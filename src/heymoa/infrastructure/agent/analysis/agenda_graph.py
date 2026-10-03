@@ -24,22 +24,22 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
 
 from heymoa.application.dto.meeting_analysis.agenda import (
-    AgendaDraft,
-    AgendaReadingDraft,
-    AgendaReadingInput,
-    AgendaSummary,
-    DecisionSynthesisDraft,
-    DecisionSynthesisInput,
-    DroppedItems,
-    ReconciliationDraft,
-    ReconciliationInput,
+    AgendaDraftDto,
+    AgendaReadingDraftDto,
+    AgendaReadingInputDto,
+    AgendaSummaryDto,
+    DecisionSynthesisDraftDto,
+    DecisionSynthesisInputDto,
+    DroppedItemsDto,
+    ReconciliationDraftDto,
+    ReconciliationInputDto,
     UnitFailure,
 )
-from heymoa.application.dto.meeting_analysis.input import MeetingInput, MeetingProposal
-from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, MeetingRelation
+from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, MeetingProposalDto
+from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, MeetingRelationDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import AgendaSummaryPolicy
-from heymoa.application.services.meeting_agenda_readings import (
+from heymoa.application.services.meeting_analysis.agenda.agenda_readings import (
     AgendaReading,
     LeadSynthesis,
     build_fallback_reading,
@@ -49,15 +49,19 @@ from heymoa.application.services.meeting_agenda_readings import (
     to_unit_failure,
     validate_agenda_starts,
 )
-from heymoa.application.services.meeting_agenda_reconciliation import (
+from heymoa.application.services.meeting_analysis.agenda.agenda_reconciliation import (
     Reconciliation,
     apply_reconciliation,
     build_reconciliation_input,
     split_agendas,
 )
-from heymoa.application.services.meeting_agenda_summary import build_summary
-from heymoa.application.services.meeting_agendas import Agendas, build_agendas, order_proposals
-from heymoa.application.services.meeting_lead_candidates import lead_candidates
+from heymoa.application.services.meeting_analysis.agenda.agenda_summary import build_summary
+from heymoa.application.services.meeting_analysis.agenda.agendas import (
+    Agendas,
+    build_agendas,
+    order_proposals,
+)
+from heymoa.application.services.meeting_analysis.agenda.lead_candidates import lead_candidates
 from heymoa.infrastructure.observability import ABORTED, ERROR, OK, Callbacks, measure
 
 __all__ = ["AgendaSummaryGenerator", "LangGraphAgendaSummarizer"]
@@ -72,24 +76,26 @@ class AgendaSummaryGenerator(Protocol):
     시간 상한은 부르는 쪽이 두며, 파싱·호출 실패와 취소는 전파합니다."""
 
     async def segment_agendas(
-        self, proposals: tuple[MeetingProposal, ...], run_id: Tsid
-    ) -> tuple[AgendaDraft, ...]:
+        self, proposals: tuple[MeetingProposalDto, ...], run_id: Tsid
+    ) -> tuple[AgendaDraftDto, ...]:
         """발화 순으로 늘어놓은 명제에서 안건이 시작하는 번호와 안건 제목을 받습니다."""
         ...
 
-    async def read_agenda(self, inputs: AgendaReadingInput, run_id: Tsid) -> AgendaReadingDraft:
+    async def read_agenda(
+        self, inputs: AgendaReadingInputDto, run_id: Tsid
+    ) -> AgendaReadingDraftDto:
         """처리 단위 하나를 읽고 제목·설명·결론·남은 것을 받습니다."""
         ...
 
     async def synthesize_decisions(
-        self, inputs: DecisionSynthesisInput, run_id: Tsid
-    ) -> DecisionSynthesisDraft:
+        self, inputs: DecisionSynthesisInputDto, run_id: Tsid
+    ) -> DecisionSynthesisDraftDto:
         """도입 후보에서 회의 제목 한 줄과 최종 결정 목록을 받습니다. 목록은 정책 상한 이하입니다."""
         ...
 
     async def reconcile_conclusions(
-        self, inputs: ReconciliationInput, run_id: Tsid
-    ) -> ReconciliationDraft:
+        self, inputs: ReconciliationInputDto, run_id: Tsid
+    ) -> ReconciliationDraftDto:
         """나뉜 안건 하나의 조각 결론에서 뒤 결론으로 바뀐 앞 결론의 짝을 받습니다."""
         ...
 
@@ -105,8 +111,8 @@ type _Reconciled = tuple[int, Reconciliation | None, UnitFailure | None]
 
 
 class _State(TypedDict, total=False):
-    inputs: MeetingInput
-    relations: tuple[MeetingRelation, ...]
+    inputs: MeetingInputDto
+    relations: tuple[MeetingRelationDto, ...]
     run_id: Tsid
     agendas: Agendas
     segmentation: UnitFailure | None
@@ -116,11 +122,11 @@ class _State(TypedDict, total=False):
     reconciled: Annotated[list[_Reconciled], operator.add]
     synthesis: LeadSynthesis | None
     synthesis_failure: UnitFailure | None
-    summary: AgendaSummary
+    summary: AgendaSummaryDto
 
 
 class _ReadTask(TypedDict):
-    inputs: MeetingInput
+    inputs: MeetingInputDto
     agendas: Agendas
     run_id: Tsid
     unit: int
@@ -148,8 +154,8 @@ class LangGraphAgendaSummarizer:
         self._callbacks = callbacks
 
     async def summarize_agendas(
-        self, inputs: MeetingInput, relations: Sequence[MeetingRelation], run_id: Tsid
-    ) -> AgendaSummary:
+        self, inputs: MeetingInputDto, relations: Sequence[MeetingRelationDto], run_id: Tsid
+    ) -> AgendaSummaryDto:
         callbacks = self._callbacks()
         config: RunnableConfig = {
             "callbacks": callbacks,
@@ -170,7 +176,7 @@ class LangGraphAgendaSummarizer:
                 raise
             metrics.outcome = OK
             metrics.mark_output()
-        summary: AgendaSummary = state["summary"]
+        summary: AgendaSummaryDto = state["summary"]
         return summary
 
 
@@ -213,11 +219,11 @@ def _segment_node(
     async def node(state: _State) -> _State:
         inputs = state["inputs"]
         ordered = order_proposals(inputs)
-        kept: tuple[tuple[AgendaDraft, ...], int] | None = None
+        kept: tuple[tuple[AgendaDraftDto, ...], int] | None = None
         failure: UnitFailure | None = None
         if ordered:
 
-            async def segment() -> tuple[tuple[AgendaDraft, ...], int]:
+            async def segment() -> tuple[tuple[AgendaDraftDto, ...], int]:
                 found = await generator.segment_agendas(ordered, state["run_id"])
                 drafts = validate_agenda_starts(found, len(ordered))
                 return drafts, len(found) - len(drafts)
@@ -323,7 +329,7 @@ def _synthesize_node(
 
         async def synthesize() -> LeadSynthesis:
             draft = await generator.synthesize_decisions(
-                DecisionSynthesisInput(candidates, conclusions), state["run_id"]
+                DecisionSynthesisInputDto(candidates, conclusions), state["run_id"]
             )
             return to_lead_synthesis(draft, candidates)
 
@@ -342,13 +348,13 @@ def _assemble_node(policy: AgendaSummaryPolicy) -> Any:
         result = build_summary(
             state["inputs"], state["relations"], agendas, readings, synthesis, policy
         )
-        summary = AgendaSummary(
+        summary = AgendaSummaryDto(
             result,
             state["segmentation"],
             tuple(failure for _, _, failure in sorted(state.get("readings", []), key=_unit)),
             state["synthesis_failure"],
             len(split_agendas(agendas, _raw_readings(state))),
-            DroppedItems(
+            DroppedItemsDto(
                 state["segmentation_dropped"],
                 sum(r.dropped for r in readings),
                 synthesis.dropped if synthesis else 0,

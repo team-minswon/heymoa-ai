@@ -4,10 +4,10 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
-from heymoa.application.dto.relations import RelationQuestion
+from heymoa.application.dto.relations import RelationQuestionDto
 from heymoa.application.policies.relations import RelationPolicy
 from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.domain.value_objects.relation_lifecycle import RelationEdge
+from heymoa.domain.value_objects.relation_lifecycle import RelationEdgeVo
 from heymoa.domain.value_objects.relation_pairs import PairResolution
 
 __all__ = ["AnswerRejection", "RejectionReason", "ResolvedAnswers", "resolve_answers"]
@@ -31,16 +31,16 @@ class AnswerRejection:
 
 @dataclass(frozen=True, slots=True)
 class ResolvedAnswers:
-    edges: tuple[RelationEdge, ...]
+    edges: tuple[RelationEdgeVo, ...]
     rejections: tuple[AnswerRejection, ...]
-    recheck: tuple[RelationEdge, ...] = ()
+    recheck: tuple[RelationEdgeVo, ...] = ()
     """새 답과 겹쳐 겹침 정책이 남기지 않은 기존 열린 관계입니다. 재확인으로 보냅니다."""
 
 
 def resolve_answers(
     source: str,
     source_kind: ProposalKind,
-    questions: Sequence[RelationQuestion],
+    questions: Sequence[RelationQuestionDto],
     answers: Mapping[str, Sequence[int]],
     kinds: Mapping[str, ProposalKind],
     policy: RelationPolicy,
@@ -98,20 +98,20 @@ def _apply_pair_policies(
     by_target: dict[str, list[str]] = {}
     for relation, target in dict.fromkeys(pairs):
         by_target.setdefault(target, []).append(relation)
-    edges: list[RelationEdge] = []
+    edges: list[RelationEdgeVo] = []
     rejections: list[AnswerRejection] = []
-    recheck: list[RelationEdge] = []
+    recheck: list[RelationEdgeVo] = []
     for target, new in by_target.items():
         old = sorted(existing.get(target, frozenset()) - set(new))
         relations = [*new, *old]
         if len(relations) == 1:
-            edges.append(RelationEdge(source, target, new[0]))
+            edges.append(RelationEdgeVo(source, target, new[0]))
             continue
         decision = policy.pair_policy_for(frozenset(relations), kinds[target])
         kept, reason = _resolve_overlap(relations, decision.resolution, decision.keep)
-        edges += [RelationEdge(source, target, kind) for kind in new if kind in kept]
+        edges += [RelationEdgeVo(source, target, kind) for kind in new if kind in kept]
         rejections += [AnswerRejection(reason, kind, target) for kind in new if kind not in kept]
-        recheck += [RelationEdge(source, target, kind) for kind in old if kind not in kept]
+        recheck += [RelationEdgeVo(source, target, kind) for kind in old if kind not in kept]
     return ResolvedAnswers(tuple(edges), tuple(rejections), tuple(recheck))
 
 

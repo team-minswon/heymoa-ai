@@ -19,8 +19,10 @@ from heymoa.infrastructure.config.settings import (
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.live_lanes import build_judge_client, live_dispatch
 from heymoa.infrastructure.llm.decisions import JevDecisions
-from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.policies.loading import Policies, load_policies
+from tests.doubles.database import database_for, registry_for
+
+_DATABASE = database_for("postgresql+psycopg://x:y@localhost:5432/z")
 
 TOKEN = "not-a-secret"  # noqa: S105 — 조립만 지나가면 되는 자리 표시입니다
 POLICIES = load_policies()
@@ -38,12 +40,11 @@ def _screening_judge(policies: Policies) -> object:
     worker, _ = live_dispatch(
         settings,
         policies,
-        create_engine(settings.database.url, settings.database, policies.database),
         httpx.AsyncClient(),
         cast(Any, None),
         cast(Any, None),
         cast(Any, None),
-        embeddings=cast(Any, None),
+        registry=registry_for(_DATABASE, cast(Any, None)),
         judge_client=build_judge_client(settings, policies),
         tracing=list,
     )

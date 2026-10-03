@@ -5,19 +5,17 @@
 """
 
 import json
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
-from typing import Any, cast
+from typing import Any
 
 import pytest
 from sqlalchemy import create_engine, event, text
 
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.interfaces.deleted_notes import NoteDeletion
-from heymoa.infrastructure.persistence.deleted_notes import PgDeletedNotes
-from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
-from heymoa.infrastructure.persistence.engine import create_session_factory
-from tests.factories.policies import BUDGET, POOL
+from heymoa.application.interfaces.deleted_notes import NoteDeletionDto
+from heymoa.infrastructure.persistence.deleted_note_dao import DeletedNoteDao
+from tests.doubles.database import database_for
 
 NOTE = "0K9GVJT2C4Q2A"
 OTHER = "0K9GVJT2C4Q2B"
@@ -140,93 +138,93 @@ def empty(schema: str) -> Iterator[str]:
 
 
 @pytest.fixture
-async def notes(empty: str) -> AsyncIterator[PgDeletedNotes]:
-    engine = create_async_engine(empty, POOL, BUDGET)
-    yield PgDeletedNotes(create_session_factory(engine))
-    await engine.dispose()
+def notes(empty: str) -> Iterator[DeletedNoteDao]:
+    database = database_for(empty)
+    yield DeletedNoteDao(database)
+    database.engine.dispose()
 
 
-def _deletion(ids: tuple[str, ...] | None = (_request(NOTE),)) -> NoteDeletion:
-    return NoteDeletion(parse_tsid(NOTE), DELETED_AT, ids)
+def _deletion(ids: tuple[str, ...] | None = (_request(NOTE),)) -> NoteDeletionDto:
+    return NoteDeletionDto(parse_tsid(NOTE), DELETED_AT, ids)
 
 
-async def test_그_노트의_행만_모두_지웁니다(notes: PgDeletedNotes, empty: str) -> None:
-    rows = await notes.purge(_deletion())
+async def test_그_노트의_행만_모두_지웁니다(notes: DeletedNoteDao, empty: str) -> None:
+    rows = await notes.delete_by_note(_deletion())
 
     assert _counts(empty, NOTE) == dict.fromkeys(_TABLES, 0)
     assert _counts(empty, OTHER) == dict.fromkeys(_TABLES, 1)
     assert rows == 7, "cascade 로 지워진 조각은 세지 않습니다"
 
 
-async def test_두_번_받아도_같습니다(notes: PgDeletedNotes, empty: str) -> None:
-    await notes.purge(_deletion())
+async def test_두_번_받아도_같습니다(notes: DeletedNoteDao, empty: str) -> None:
+    await notes.delete_by_note(_deletion())
 
-    assert await notes.purge(_deletion()) == 0
+    assert await notes.delete_by_note(_deletion()) == 0
     assert _counts(empty, NOTE) == dict.fromkeys(_TABLES, 0)
     assert _counts(empty, OTHER) == dict.fromkeys(_TABLES, 1)
 
 
 async def test_목록이_잘렸으면_보관된_입력의_note_id로_분석_실행을_찾습니다(
-    notes: PgDeletedNotes, empty: str
+    notes: DeletedNoteDao, empty: str
 ) -> None:
-    await notes.purge(_deletion(None))
+    await notes.delete_by_note(_deletion(None))
 
     assert _counts(empty, NOTE)["meeting_analysis_runs"] == 0
     assert _counts(empty, OTHER)["meeting_analysis_runs"] == 1
 
 
-async def test_표식이_없으면_다시_정리하지_않습니다(notes: PgDeletedNotes, empty: str) -> None:
-    assert await notes.purge_if_deleted(parse_tsid(NOTE)) is False
+async def test_표식이_없으면_다시_정리하지_않습니다(notes: DeletedNoteDao, empty: str) -> None:
+    assert await notes.delete_if_marked(parse_tsid(NOTE)) is False
     assert _counts(empty, NOTE) == dict.fromkeys(_TABLES, 1)
 
 
-async def test_표식이_있으면_되살아난_행을_다시_지웁니다(notes: PgDeletedNotes, empty: str) -> None:
-    await notes.purge(_deletion())
+async def test_표식이_있으면_되살아난_행을_다시_지웁니다(notes: DeletedNoteDao, empty: str) -> None:
+    await notes.delete_by_note(_deletion())
     engine = create_engine(empty)
     with engine.begin() as conn:
         conn.execute(text("INSERT INTO live_context_progress (note_id) VALUES (:n)"), {"n": NOTE})
     engine.dispose()
 
-    assert await notes.purge_if_deleted(parse_tsid(NOTE)) is True
+    assert await notes.delete_if_marked(parse_tsid(NOTE)) is True
     assert _counts(empty, NOTE)["live_context_progress"] == 0
     assert _counts(empty, OTHER) == dict.fromkeys(_TABLES, 1)
 
 
 async def test_안전망이_최근_표식_노트의_되살아난_행을_모두_다시_지웁니다(
-    notes: PgDeletedNotes, empty: str
+    notes: DeletedNoteDao, empty: str
 ) -> None:
     """늦게 도착한 피드 쓰기·분석 접수가 삭제 뒤에 행을 되살린 판입니다."""
-    await notes.purge(_deletion())
+    await notes.delete_by_note(_deletion())
     _seed(empty, NOTE)
 
-    swept = await notes.sweep_recent(since=DELETED_AT - timedelta(hours=1))
+    swept = await notes.delete_recently_marked(since=DELETED_AT - timedelta(hours=1))
 
     assert swept == {parse_tsid(NOTE): 7}
     assert _counts(empty, NOTE) == dict.fromkeys(_TABLES, 0)
     assert _counts(empty, OTHER) == dict.fromkeys(_TABLES, 1)
 
 
-async def test_안전망은_오래된_표식을_보지_않습니다(notes: PgDeletedNotes, empty: str) -> None:
-    await notes.purge(_deletion())
+async def test_안전망은_오래된_표식을_보지_않습니다(notes: DeletedNoteDao, empty: str) -> None:
+    await notes.delete_by_note(_deletion())
     _seed(empty, NOTE)
 
-    assert await notes.sweep_recent(since=DELETED_AT + timedelta(hours=1)) == {}
+    assert await notes.delete_recently_marked(since=DELETED_AT + timedelta(hours=1)) == {}
     assert _counts(empty, NOTE) == dict.fromkeys(_TABLES, 1)
 
 
 async def test_최근에_지운_노트가_없으면_분석_실행의_본문을_풀지_않습니다(
-    notes: PgDeletedNotes, empty: str
+    notes: DeletedNoteDao, empty: str
 ) -> None:
     """청소는 5분마다 모든 태스크에서 돕니다. 본문을 풀면 실행 행 수 × 전사 길이만큼 DB 를 씁니다."""
     statements: list[str] = []
-    engine = cast(Any, notes)._session_factory.kw["bind"]
+    engine = notes.database.engine
 
     def record(*args: Any) -> None:
         statements.append(args[2])
 
-    event.listen(engine.sync_engine, "before_cursor_execute", record)
+    event.listen(engine, "before_cursor_execute", record)
     try:
-        await notes.sweep_recent(since=DELETED_AT)
+        await notes.delete_recently_marked(since=DELETED_AT)
     finally:
-        event.remove(engine.sync_engine, "before_cursor_execute", record)
+        event.remove(engine, "before_cursor_execute", record)
     assert not [sql for sql in statements if "convert_from" in sql]

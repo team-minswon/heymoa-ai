@@ -17,28 +17,27 @@ from typing import Any
 import pytest
 
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.interfaces.transcript_search import RetrievedHit
-from heymoa.application.services.transcript_indexing import TranscriptIndexingService
-from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
-from heymoa.domain.value_objects.search import NoteScope
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto
+from heymoa.application.services.transcript_indexing_service import TranscriptIndexingService
+from heymoa.domain.entities.transcript import Transcript, TranscriptSegmentVo
+from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.container import Settings
 from heymoa.infrastructure.llm.embeddings import build_embeddings
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
-from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
 from heymoa.infrastructure.persistence.search import (
-    PgTranscriptIndex,
-    PgVectorSearch,
+    TranscriptIndexDao,
+    TranscriptVectorDao,
 )
 from heymoa.infrastructure.policies.loading import load_policies
+from tests.doubles.database import database_for
 from tests.evaluation.execution import require_api_key
-from tests.factories.policies import BUDGET, POOL
 
 CASES: dict[str, Any] = json.loads(
     (Path(__file__).parent / "cases" / "mixed-workspace.json").read_text(encoding="utf-8")
 )
 
 NOTE_IDS: list[str] = [note["noteId"] for note in CASES["notes"]]
-"""워크스페이스 경계입니다. `PgVectorSearch.search`에 이 목록만 넘깁니다."""
+"""워크스페이스 경계입니다. `TranscriptVectorDao.search`에 이 목록만 넘깁니다."""
 
 OUTSIDE_IDS: list[str] = [note["noteId"] for note in CASES["outsideNotes"]]
 BOUNDARY_QUERY: str = CASES["boundaryQuery"]
@@ -70,9 +69,9 @@ class _Ranked:
     """경계 질문을 밖 노트까지 열고 검색한 순위. 밖 노트가 실제로 심겼다는 증거입니다."""
 
 
-def _segments(lines: list[str]) -> tuple[TranscriptSegment, ...]:
+def _segments(lines: list[str]) -> tuple[TranscriptSegmentVo, ...]:
     return tuple(
-        TranscriptSegment(
+        TranscriptSegmentVo(
             segment_id=parse_tsid(f"01JSEG{i:07d}"),
             text=line,
             start_ms=i * 30_000,
@@ -82,19 +81,19 @@ def _segments(lines: list[str]) -> tuple[TranscriptSegment, ...]:
     )
 
 
-def _scope(note_ids: list[str]) -> NoteScope:
+def _scope(note_ids: list[str]) -> NoteScopeVo:
     """검색 범위입니다. 목록 밖 노트는 결과에 못 나옵니다."""
-    return NoteScope(workspace_id="0WSEVAL000001", note_ids=tuple(note_ids))
+    return NoteScopeVo(workspace_id="0WSEVAL000001", note_ids=tuple(note_ids))
 
 
-def _notes(ranked: list[RetrievedHit]) -> list[str]:
+def _notes(ranked: list[RetrievedHitDto]) -> list[str]:
     """청크 단위 결과를 노트 순위로 접습니다. 순서는 유지합니다."""
     return list(dict.fromkeys(found.hit.note_id for found in ranked))
 
 
 async def _embed_and_search(database_url: str) -> _Ranked:
     settings = Settings.from_env()
-    engine = create_engine(database_url, POOL, BUDGET)
+    database = database_for(database_url)
     try:
         # 진짜 text-embedding-3-small입니다. 여기 말고는 검색 품질을 재는 곳이 없습니다.
         gateway = load_policies().gateway
@@ -105,10 +104,9 @@ async def _embed_and_search(database_url: str) -> _Ranked:
             settings.llm.base_url,
             gateway.allowed_providers,
         )
-        sessions = create_session_factory(engine)
-        search = PgVectorSearch(sessions, embeddings)
+        search = TranscriptVectorDao(database, embeddings)
         index = TranscriptIndexingService(
-            PgTranscriptIndex(sessions, embeddings),
+            TranscriptIndexDao(database, embeddings),
             TiktokenMeasure(embedding.model),
             load_policies().indexing.max_chunk_size,
         )
@@ -131,7 +129,7 @@ async def _embed_and_search(database_url: str) -> _Ranked:
                 )
         return _Ranked(inside=inside, boundary_all=boundary_all)
     finally:
-        await engine.dispose()
+        database.engine.dispose()
 
 
 @pytest.fixture(scope="session")

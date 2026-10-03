@@ -7,12 +7,12 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from heymoa.application.dto.assignee import MeetingAssignee
-from heymoa.application.dto.meeting_analysis.assignment import AssigneeDraft
-from heymoa.application.dto.meeting_analysis.input import MeetingInput, ProposalReference
+from heymoa.application.dto.meeting_analysis.assignment import AssigneeDraftDto
+from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, ProposalReferenceDto
 from heymoa.application.dto.project_analysis.input import (
-    ApprovedItem,
-    ApprovedReference,
-    ApprovedRelation,
+    ApprovedItemDto,
+    ApprovedReferenceDto,
+    ApprovedRelationDto,
 )
 from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.identifiers.tsid import Tsid
@@ -22,32 +22,32 @@ from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
 
 __all__ = [
-    "FieldChange",
-    "MeetingProjectRelation",
-    "ProjectRelationDraft",
-    "ProjectRelationDrafts",
-    "ProjectRelationInput",
-    "ProjectRelationSource",
-    "TaskChange",
-    "TaskChangeDraft",
+    "FieldChangeDto",
+    "MeetingProjectRelationDto",
+    "ProjectRelationDraftDto",
+    "ProjectRelationDraftsDto",
+    "ProjectRelationInputDto",
+    "ProjectRelationSourceDto",
+    "TaskChangeDto",
+    "TaskChangeDraftDto",
 ]
 
 
 @dataclass(frozen=True, slots=True)
-class ProjectRelationSource:
+class ProjectRelationSourceDto:
     """이번 회의 명제 하나와 색인이 그 명제에 고른 후보입니다."""
 
-    proposal: ProposalReference
-    candidates: tuple[ApprovedReference, ...]
+    proposal: ProposalReferenceDto
+    candidates: tuple[ApprovedReferenceDto, ...]
 
 
 @dataclass(frozen=True, slots=True)
-class ProjectRelationInput:
-    meeting: MeetingInput
-    sources: tuple[ProjectRelationSource, ...]
-    targets: tuple[ApprovedItem, ...]
+class ProjectRelationInputDto:
+    meeting: MeetingInputDto
+    sources: tuple[ProjectRelationSourceDto, ...]
+    targets: tuple[ApprovedItemDto, ...]
     """후보와 저장된 관계로 넓힌 이웃입니다. 모델이 보는 번호 순서입니다."""
-    relations: tuple[ApprovedRelation, ...]
+    relations: tuple[ApprovedRelationDto, ...]
     """도착 항목끼리 이미 저장된 관계입니다. 판정의 맥락으로만 보입니다."""
 
     def __post_init__(self) -> None:
@@ -59,20 +59,20 @@ class ProjectRelationInput:
         if not candidates | ends <= references:
             raise ValueError("후보·저장된 관계가 도착 항목 밖을 가리킵니다")
 
-    def target_numbers(self) -> OrdinalTable[ApprovedReference]:
+    def target_numbers(self) -> OrdinalTable[ApprovedReferenceDto]:
         """모델이 보는 프로젝트 항목 번호표입니다. 렌더와 되돌리기가 같은 표를 봅니다."""
         return OrdinalTable(item.reference for item in self.targets)
 
 
 @dataclass(frozen=True, slots=True)
-class FieldChange[T]:
+class FieldChangeDto[T]:
     """적힌 필드만 바꿉니다. 필드 자리가 None 이면 미변경이고, `value` 가 None 이면 해제입니다."""
 
     value: T
 
 
 @dataclass(frozen=True, slots=True)
-class ProjectRelationDraft:
+class ProjectRelationDraftDto:
     """모델이 낸 관계 하나를 라벨·번호 그대로 옮긴 것입니다. 해석과 선별은 application 이 합니다."""
 
     kind: ProjectRelationKind
@@ -85,31 +85,31 @@ class ProjectRelationDraft:
 
 
 @dataclass(frozen=True, slots=True)
-class TaskChangeDraft:
+class TaskChangeDraftDto:
     """모델이 기존 할 일 하나에 낸 담당·기한 변경을 라벨·번호 그대로 옮긴 것입니다."""
 
     source: str
     target: int
-    assignee: FieldChange[AssigneeDraft | None] | None
-    due: FieldChange[str | None] | None
+    assignee: FieldChangeDto[AssigneeDraftDto | None] | None
+    due: FieldChangeDto[str | None] | None
     reason: str
     citations: tuple[int, ...]
 
 
 @dataclass(frozen=True, slots=True)
-class ProjectRelationDrafts:
-    relations: tuple[ProjectRelationDraft, ...]
-    task_changes: tuple[TaskChangeDraft, ...]
+class ProjectRelationDraftsDto:
+    relations: tuple[ProjectRelationDraftDto, ...]
+    task_changes: tuple[TaskChangeDraftDto, ...]
     rejected: int = 0
     """출력 스키마를 어겨 옮기지 못한 관계·할 일 변경 수입니다."""
 
 
 @dataclass(frozen=True, slots=True)
-class MeetingProjectRelation:
+class MeetingProjectRelationDto:
     """이번 회의 명제 → 프로젝트 항목 관계입니다. 라벨과 끝낼 표시는 생성 당시 종류 정의로 고정합니다."""
 
-    source: ProposalReference
-    target: ApprovedReference
+    source: ProposalReferenceDto
+    target: ApprovedReferenceDto
     target_kind: ProposalKind
     """도착 항목의 종류입니다. 끝낼 표시를 정합니다 — 도착이 할 일이면 옛 노드를 끝내지 않습니다."""
     kind: ProjectRelationKind
@@ -135,14 +135,14 @@ class MeetingProjectRelation:
 
 
 @dataclass(frozen=True, slots=True)
-class TaskChange:
+class TaskChangeDto:
     """기존 할 일 하나의 변경 제안입니다. 상태는 완료·취소 관계에서 코드가 붙이고 담당·기한은 모델이 냅니다."""
 
-    proposal: ProposalReference
-    target: ApprovedReference
+    proposal: ProposalReferenceDto
+    target: ApprovedReferenceDto
     status: TaskStatus | None
-    assignee: FieldChange[MeetingAssignee | None] | None
-    due: FieldChange[date | None] | None
+    assignee: FieldChangeDto[MeetingAssignee | None] | None
+    due: FieldChangeDto[date | None] | None
     reason: str
     citations: tuple[Tsid, ...]
 

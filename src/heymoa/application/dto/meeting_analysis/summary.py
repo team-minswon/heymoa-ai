@@ -2,34 +2,34 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from heymoa.application.dto.meeting_analysis.input import ProposalReference
+from heymoa.application.dto.meeting_analysis.input import ProposalReferenceDto
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
 from heymoa.domain.value_objects.meeting_summary import CONCLUSION_KINDS
 from heymoa.domain.value_objects.proposal import ProposalKind
 
 __all__ = [
-    "ActionSlot",
-    "ClusterMember",
-    "ClusterSentence",
-    "ClusterSet",
-    "ClusterSignals",
-    "DecisionSlot",
-    "IssueSlot",
-    "MeetingCluster",
-    "ParagraphSlots",
-    "RelationKey",
-    "SummaryParagraph",
-    "SummaryResult",
-    "SummarySentence",
+    "ActionSlotDto",
+    "ClusterMemberDto",
+    "ClusterSentenceDto",
+    "ClusterSetDto",
+    "ClusterSignalsDto",
+    "DecisionSlotDto",
+    "IssueSlotDto",
+    "MeetingClusterDto",
+    "ParagraphSlotsDto",
+    "RelationKeyDto",
+    "SummaryParagraphDto",
+    "SummaryResultDto",
+    "SummarySentenceDto",
 ]
 
 
 @dataclass(frozen=True, slots=True)
-class RelationKey:
+class RelationKeyDto:
     """같은 실행의 RELATIONS 결과 안에서 관계 하나를 가리키는 삼중항입니다. 관계에는 식별자가 없습니다."""
 
-    source: ProposalReference
-    target: ProposalReference
+    source: ProposalReferenceDto
+    target: ProposalReferenceDto
     kind: MeetingRelationKind
 
     def __post_init__(self) -> None:
@@ -38,15 +38,15 @@ class RelationKey:
 
 
 @dataclass(frozen=True, slots=True)
-class ClusterMember:
-    proposal: ProposalReference
+class ClusterMemberDto:
+    proposal: ProposalReferenceDto
     kind: ProposalKind
     uncertain: bool
     """UNCERTAIN 판정 관계로만 클러스터에 들어온 구성원입니다."""
 
 
 @dataclass(frozen=True, slots=True)
-class ClusterSignals:
+class ClusterSignalsDto:
     """리드가 어느 클러스터를 먼저 말할지 고르는 재료입니다. 코드가 세고 모델은 고르지 않습니다."""
 
     proposals: int
@@ -65,7 +65,7 @@ class ClusterSignals:
 
 
 @dataclass(frozen=True, slots=True)
-class MeetingCluster:
+class MeetingClusterDto:
     """안건 하나를 뿌리로 한 묶음이거나 어느 안건에도 닿지 않는 연결 성분입니다. 뿌리는 구성원이 아닙니다.
 
     큰 묶음을 주제로 나누면 같은 안건이 여러 묶음의 뿌리가 됩니다(하위 주제). 묶음은 안건 후보이고,
@@ -73,13 +73,13 @@ class MeetingCluster:
     """
 
     ordinal: int
-    agenda: ProposalReference | None
-    members: tuple[ClusterMember, ...]
-    relations: tuple[RelationKey, ...]
-    also: tuple[ProposalReference, ...]
+    agenda: ProposalReferenceDto | None
+    members: tuple[ClusterMemberDto, ...]
+    relations: tuple[RelationKeyDto, ...]
+    also: tuple[ProposalReferenceDto, ...]
     """다른 클러스터에 놓였지만 이 안건에도 속하는 명제입니다."""
-    signals: ClusterSignals
-    center: ProposalReference | None = None
+    signals: ClusterSignalsDto
+    center: ProposalReferenceDto | None = None
     """묶음의 가운데 노드입니다. 안건이 있으면 안건, 없으면 관계를 가장 많이 맺은 결정·이슈, 없으면 None."""
 
     def __post_init__(self) -> None:
@@ -106,16 +106,16 @@ class MeetingCluster:
             raise ValueError("클러스터 관계가 중복되거나 클러스터 밖을 가리킵니다")
 
     @property
-    def references(self) -> frozenset[ProposalReference]:
+    def references(self) -> frozenset[ProposalReferenceDto]:
         nodes = {member.proposal for member in self.members}
         return frozenset(nodes if self.agenda is None else nodes | {self.agenda})
 
 
 @dataclass(frozen=True, slots=True)
-class ClusterSet:
+class ClusterSetDto:
     """철회를 뺀 모든 명제가 어느 클러스터엔가 있습니다. 마지막은 관계 없는 명제 묶음일 수 있습니다."""
 
-    clusters: tuple[MeetingCluster, ...]
+    clusters: tuple[MeetingClusterDto, ...]
 
     def __post_init__(self) -> None:
         if [cluster.ordinal for cluster in self.clusters] != list(range(1, len(self.clusters) + 1)):
@@ -129,7 +129,7 @@ class ClusterSet:
 
 
 @dataclass(frozen=True, slots=True)
-class ClusterSentence:
+class ClusterSentenceDto:
     """헤드라인과 리드 문장입니다. 어느 클러스터를 말하는지 순번이 하나 이상 붙습니다."""
 
     text: str
@@ -141,10 +141,10 @@ class ClusterSentence:
 
 
 @dataclass(frozen=True, slots=True)
-class SummarySentence:
+class SummarySentenceDto:
     text: str
-    proposals: tuple[ProposalReference, ...]
-    relations: tuple[RelationKey, ...]
+    proposals: tuple[ProposalReferenceDto, ...]
+    relations: tuple[RelationKeyDto, ...]
 
     def __post_init__(self) -> None:
         if not self.text.strip() or not self.proposals:
@@ -152,35 +152,35 @@ class SummarySentence:
 
 
 @dataclass(frozen=True, slots=True)
-class DecisionSlot:
-    proposal: ProposalReference
-    insights: tuple[ProposalReference, ...]
+class DecisionSlotDto:
+    proposal: ProposalReferenceDto
+    insights: tuple[ProposalReferenceDto, ...]
 
 
 @dataclass(frozen=True, slots=True)
-class ActionSlot:
-    proposal: ProposalReference
-    progress: tuple[ProposalReference, ...]
+class ActionSlotDto:
+    proposal: ProposalReferenceDto
+    progress: tuple[ProposalReferenceDto, ...]
 
 
 @dataclass(frozen=True, slots=True)
-class IssueSlot:
-    proposal: ProposalReference
-    background: tuple[ProposalReference, ...]
-    resolved_by: tuple[ProposalReference, ...]
+class IssueSlotDto:
+    proposal: ProposalReferenceDto
+    background: tuple[ProposalReferenceDto, ...]
+    resolved_by: tuple[ProposalReferenceDto, ...]
 
 
 @dataclass(frozen=True, slots=True)
-class ParagraphSlots:
+class ParagraphSlotsDto:
     """단락의 골격입니다. 관계로 자리를 잡고, 어느 관계에도 안 붙은 인사이트·현황은 observations 입니다."""
 
-    decisions: tuple[DecisionSlot, ...]
-    actions: tuple[ActionSlot, ...]
-    issues: tuple[IssueSlot, ...]
-    observations: tuple[ProposalReference, ...]
+    decisions: tuple[DecisionSlotDto, ...]
+    actions: tuple[ActionSlotDto, ...]
+    issues: tuple[IssueSlotDto, ...]
+    observations: tuple[ProposalReferenceDto, ...]
 
     @property
-    def references(self) -> frozenset[ProposalReference]:
+    def references(self) -> frozenset[ProposalReferenceDto]:
         return frozenset(
             [slot.proposal for slot in self.decisions]
             + [ref for slot in self.decisions for ref in slot.insights]
@@ -193,19 +193,19 @@ class ParagraphSlots:
 
 
 @dataclass(frozen=True, slots=True)
-class SummaryParagraph:
+class SummaryParagraphDto:
     ordinal: int
     topic: str
-    slots: ParagraphSlots
-    sentences: tuple[SummarySentence, ...]
-    open: tuple[ProposalReference, ...]
+    slots: ParagraphSlotsDto
+    sentences: tuple[SummarySentenceDto, ...]
+    open: tuple[ProposalReferenceDto, ...]
     """결론 없이 남은 질문·이슈입니다. 서술이 아니라 참조입니다."""
 
     def __post_init__(self) -> None:
         if self.ordinal < 1 or not self.topic.strip():
             raise ValueError("단락에는 양수 순번과 주제가 필요합니다")
 
-    def require_within(self, cluster: MeetingCluster) -> None:
+    def require_within(self, cluster: MeetingClusterDto) -> None:
         """단락의 모든 참조가 짝 클러스터 안을 가리키는지 검사합니다."""
         inside = cluster.references
         relations = set(cluster.relations)
@@ -219,13 +219,13 @@ class SummaryParagraph:
 
 
 @dataclass(frozen=True, slots=True)
-class SummaryResult:
+class SummaryResultDto:
     """클러스터 골격(코드)과 그 위의 서술(모델)입니다. 클러스터가 없으면 서술도 없습니다."""
 
-    clustering: ClusterSet
-    headline: ClusterSentence | None
-    lead: tuple[ClusterSentence, ...]
-    paragraphs: tuple[SummaryParagraph, ...]
+    clustering: ClusterSetDto
+    headline: ClusterSentenceDto | None
+    lead: tuple[ClusterSentenceDto, ...]
+    paragraphs: tuple[SummaryParagraphDto, ...]
 
     def __post_init__(self) -> None:
         clusters = self.clustering.clusters

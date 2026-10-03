@@ -4,11 +4,11 @@ import pytest
 from tests.unit.application.meeting_analysis import conftest as base
 
 from heymoa.application.dto.meeting_analysis.input import (
-    MeetingInput,
-    MeetingProposal,
-    MeetingUtterance,
-    OriginalCitation,
-    ProposalReference,
+    MeetingInputDto,
+    MeetingProposalDto,
+    MeetingUtteranceDto,
+    OriginalCitationDto,
+    ProposalReferenceDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.change import CitationRole
@@ -18,7 +18,7 @@ meeting = base.meeting
 
 
 @pytest.fixture
-def structured_meeting(meeting: MeetingInput) -> MeetingInput:
+def structured_meeting(meeting: MeetingInputDto) -> MeetingInputDto:
     facts = (
         (ProposalKind.AGENDA, "조회 성능 개선을 논의합니다."),
         (ProposalKind.STATUS_REPORT, "캐시를 적용했지만 성능 효과는 아직 확인하지 못했습니다."),
@@ -28,13 +28,13 @@ def structured_meeting(meeting: MeetingInput) -> MeetingInput:
         ),
     )
     added = tuple(
-        MeetingProposal(
-            ProposalReference(Tsid(8 + index), 1),
+        MeetingProposalDto(
+            ProposalReferenceDto(Tsid(8 + index), 1),
             kind,
             content,
             ProposalStatus.OPEN,
             None,
-            (OriginalCitation(Tsid(105 + index), CitationRole.SUPPORTS),),
+            (OriginalCitationDto(Tsid(105 + index), CitationRole.SUPPORTS),),
         )
         for index, (kind, content) in enumerate(facts)
     )
@@ -44,7 +44,7 @@ def structured_meeting(meeting: MeetingInput) -> MeetingInput:
         utterances=(
             *meeting.utterances,
             *(
-                MeetingUtterance(Tsid(105 + index), 5 + index, content, None, (5 + index) * 1000)
+                MeetingUtteranceDto(Tsid(105 + index), 5 + index, content, None, (5 + index) * 1000)
                 for index, (_, content) in enumerate(facts)
             ),
         ),

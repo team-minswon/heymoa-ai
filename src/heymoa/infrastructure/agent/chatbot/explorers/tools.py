@@ -13,13 +13,13 @@ from langchain_core.tools import BaseTool
 from langgraph.prebuilt import ToolNode
 from langgraph.prebuilt.tool_node import ToolCallRequest
 
-from heymoa.application.services.failure_sites import failure_where
-from heymoa.domain.exceptions import DomainError
 from heymoa.domain.value_objects.tool_call import fingerprint
-from heymoa.infrastructure.agent.chatbot.branches.direct_tools import UNAVAILABLE
 from heymoa.infrastructure.agent.chatbot.state import HANDOFF, PROVIDER_MESSAGES
 from heymoa.infrastructure.agent.chatbot.tool_output import (
+    UNAVAILABLE,
+    ExecuteTool,
     ToolOutput,
+    execute_isolated,
     normalize_output,
     refuse_call,
 )
@@ -42,7 +42,6 @@ HOP_TOOLS = frozenset({knowledge_graph.HOP, transcripts.HOP})
 NARROWED = frozenset({"transcripts_search", "proposals_search"})
 """맡은 회의가 정해진 탐색에서 그 회의들로 좁히는 검색입니다."""
 
-type ExecuteTool = Callable[[ToolCallRequest], Awaitable[ToolOutput]]
 type Reply = Callable[[], Awaitable[str]]
 
 
@@ -68,16 +67,9 @@ def build_tools_node(
         if call["name"] in HOP_TOOLS and _hops_before(call, messages) >= max_hops:
             return refuse_call(call, HOP_DEPTH)
         with context.metrics.stage(TOOL):
-            try:
-                output = await execute(request)
-            except DomainError as exc:
-                logger.warning(
-                    "탐색 도구가 실패했습니다: tool=%s error_type=%s %s",
-                    call.get("name"),
-                    type(exc).__name__,
-                    failure_where(exc),
-                )
-                return refuse_call(call, UNAVAILABLE, status="error")
+            output = await execute_isolated(request, execute, "탐색")
+        if output is None:
+            return refuse_call(call, UNAVAILABLE, status="error")
         return normalize_output(catalog, output)
 
     return ToolNode(tools, messages_key=PROVIDER_MESSAGES, awrap_tool_call=execute_once)

@@ -1,18 +1,18 @@
 from dataclasses import dataclass
 
-from heymoa.application.dto.live.change import Change, Dropped
-from heymoa.application.dto.live.model_input import ModelInput
+from heymoa.application.dto.live.change import ChangeDto, DroppedDto
+from heymoa.application.dto.live.model_input import ModelInputDto
 
-__all__ = ["ClassificationResult"]
+__all__ = ["ClassificationResultDto"]
 
 
 @dataclass(frozen=True, slots=True)
-class ClassificationResult:
+class ClassificationResultDto:
     """한 주기의 판정입니다. 모델이 본 것(`model_input`)과 거기서 나온 변경·탈락입니다."""
 
-    model_input: ModelInput
-    changes: tuple[Change, ...]
-    drops: tuple[Dropped, ...]
+    model_input: ModelInputDto
+    changes: tuple[ChangeDto, ...]
+    drops: tuple[DroppedDto, ...]
     raw_delta_count: int
     """모델이 낸 항목 수입니다. 버린 것도 셉니다."""
     semantic_unit_count: int

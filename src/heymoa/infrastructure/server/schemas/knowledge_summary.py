@@ -3,13 +3,13 @@ from typing import Annotated, Literal, Self
 from pydantic import Field, StrictBool, StrictStr, model_validator
 
 from heymoa.application.dto.knowledge_summary import (
-    KnowledgeStatement,
-    KnowledgeSummary,
-    KnowledgeSummaryGeneration,
-    KnowledgeSummaryResult,
+    KnowledgeStatementDto,
+    KnowledgeSummaryDto,
+    KnowledgeSummaryGenerationDto,
+    KnowledgeSummaryResultDto,
     KnowledgeSummaryStatus,
 )
-from heymoa.application.dto.project_analysis.summary import ApprovedSource, DescriptionSource
+from heymoa.application.dto.project_analysis.summary import ApprovedSourceDto, DescriptionSourceDto
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.infrastructure.server.schemas.base import ServerBody
 from heymoa.infrastructure.server.schemas.project_knowledge import (
@@ -27,14 +27,14 @@ class _SourceBody(ServerBody):
     item: KnowledgeReferenceBody | None
     evidence: list[KnowledgeTsid]
 
-    def to_source(self) -> DescriptionSource | ApprovedSource:
+    def to_source(self) -> DescriptionSourceDto | ApprovedSourceDto:
         if self.type == "DESCRIPTION":
             if self.revision is None or self.item is not None or self.evidence:
                 raise ValueError("설명 출처의 판과 승인 출처가 섞였습니다")
-            return DescriptionSource(self.revision)
+            return DescriptionSourceDto(self.revision)
         if self.item is None or self.revision is not None:
             raise ValueError("승인 출처의 항목과 설명 판이 섞였습니다")
-        return ApprovedSource(self.item.to_value(), tuple(parse_tsid(x) for x in self.evidence))
+        return ApprovedSourceDto(self.item.to_value(), tuple(parse_tsid(x) for x in self.evidence))
 
 
 class _StatementBody(ServerBody):
@@ -43,8 +43,8 @@ class _StatementBody(ServerBody):
     explanation: StrictStr
     sources: list[_SourceBody]
 
-    def to_statement(self) -> KnowledgeStatement:
-        return KnowledgeStatement(
+    def to_statement(self) -> KnowledgeStatementDto:
+        return KnowledgeStatementDto(
             self.section,
             self.title,
             self.explanation,
@@ -65,8 +65,8 @@ class _GenerationBody(ServerBody):
     error_code: StrictStr | None
     unavailable_reason: StrictStr | None
 
-    def to_generation(self) -> KnowledgeSummaryGeneration:
-        return KnowledgeSummaryGeneration(
+    def to_generation(self) -> KnowledgeSummaryGenerationDto:
+        return KnowledgeSummaryGenerationDto(
             parse_tsid(self.request_id),
             self.description_revision,
             self.approval_version,
@@ -84,8 +84,8 @@ class _ResultBody(ServerBody):
     approval_version: _Revision
     summary: _SummaryBody
 
-    def to_result(self) -> KnowledgeSummaryResult:
-        return KnowledgeSummaryResult(
+    def to_result(self) -> KnowledgeSummaryResultDto:
+        return KnowledgeSummaryResultDto(
             parse_tsid(self.request_id),
             parse_tsid(self.run_id),
             parse_tsid(self.result_version),
@@ -124,8 +124,8 @@ class KnowledgeSummaryBody(ServerBody):
             raise ValueError("성공 요약의 결과가 없습니다")
         return self
 
-    def to_summary(self) -> KnowledgeSummary:
-        return KnowledgeSummary(
+    def to_summary(self) -> KnowledgeSummaryDto:
+        return KnowledgeSummaryDto(
             parse_tsid(self.project_id),
             self.description_revision,
             self.approval_version,

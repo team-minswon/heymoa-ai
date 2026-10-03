@@ -7,9 +7,9 @@ import httpx
 from pydantic import BaseModel
 
 from heymoa.application.dto.project_knowledge import (
-    KnowledgeEntries,
-    KnowledgePage,
-    KnowledgeReader,
+    KnowledgeEntriesDto,
+    KnowledgePageDto,
+    KnowledgeReaderDto,
     KnowledgeReadError,
     KnowledgeReadFailure,
 )
@@ -79,7 +79,7 @@ async def get_knowledge[B: BaseModel](
         raise KnowledgeReadError(KnowledgeReadFailure.INVALID_RESPONSE) from error
 
 
-def reader_params(reader: KnowledgeReader, version: int | None) -> KnowledgeParams:
+def reader_params(reader: KnowledgeReaderDto, version: int | None) -> KnowledgeParams:
     result: KnowledgeParams = {
         "workspaceId": str(reader.workspace_id),
         "requestedBy": str(reader.requested_by),
@@ -89,7 +89,7 @@ def reader_params(reader: KnowledgeReader, version: int | None) -> KnowledgePara
     return result
 
 
-def page_params(page: KnowledgePage | None, limit: str, after: str) -> KnowledgeParams:
+def page_params(page: KnowledgePageDto | None, limit: str, after: str) -> KnowledgeParams:
     result: KnowledgeParams = {limit: page.limit if page else 0}
     if page is not None and page.after is not None:
         result[after] = str(page.after)
@@ -105,8 +105,8 @@ def read_page[T, B](
     body: KnowledgePageBody[B],
     values: tuple[T, ...],
     ids: tuple[Tsid, ...],
-    query: KnowledgePage | None,
-) -> KnowledgeEntries[T]:
+    query: KnowledgePageDto | None,
+) -> KnowledgeEntriesDto[T]:
     """페이지의 크기·순서·이어 읽기 위치가 요청과 맞는지 보고 우리 값으로 옮깁니다."""
     ordered = tuple(str(x) for x in ids)
     if query is None or len(ids) > query.limit or ordered != tuple(sorted(set(ordered))):
@@ -116,7 +116,7 @@ def read_page[T, B](
     expected = str(ids[-1]) if body.has_more and ids else None
     if (body.has_more and not ids) or body.next_after_id != expected:
         raise ValueError("이어 읽기 위치가 마지막 실제 항목과 다릅니다")
-    return KnowledgeEntries(values, body.has_more, parse_tsid(expected) if expected else None)
+    return KnowledgeEntriesDto(values, body.has_more, parse_tsid(expected) if expected else None)
 
 
 _WIRE_FAILURES = {

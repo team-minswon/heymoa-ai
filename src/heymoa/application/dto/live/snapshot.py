@@ -2,11 +2,11 @@
 
 from dataclasses import dataclass
 
-from heymoa.application.dto.live.proposal import Proposal
-from heymoa.application.dto.live.utterance import Utterance
+from heymoa.application.dto.live.proposal import ProposalDto
+from heymoa.application.dto.live.utterance import UtteranceDto
 from heymoa.application.identifiers.tsid import Tsid
 
-__all__ = ["LiveSnapshot", "SnapshotValidationError"]
+__all__ = ["LiveSnapshotDto", "SnapshotValidationError"]
 
 
 class SnapshotValidationError(ValueError):
@@ -14,7 +14,7 @@ class SnapshotValidationError(ValueError):
 
 
 @dataclass(frozen=True, slots=True)
-class LiveSnapshot:
+class LiveSnapshotDto:
     """이번 배치와 그 앞 맥락, 그리고 지금 열려 있는 명제들입니다.
 
     불변식은 만들 때 검사합니다. 어긴 스냅샷은 존재하지 않아야 뒤 단계가 다시 확인하지
@@ -37,9 +37,9 @@ class LiveSnapshot:
 
     렌더가 토큰 예산으로 다시 자르므로 모델이 실제로 본 범위와 다를 수 있습니다.
     """
-    window: tuple[Utterance, ...]
-    batch: tuple[Utterance, ...]
-    proposals: tuple[Proposal, ...]
+    window: tuple[UtteranceDto, ...]
+    batch: tuple[UtteranceDto, ...]
+    proposals: tuple[ProposalDto, ...]
 
     def __post_init__(self) -> None:
         self._require_boundary()

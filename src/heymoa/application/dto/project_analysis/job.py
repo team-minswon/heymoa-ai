@@ -1,17 +1,17 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
-from heymoa.application.dto.project_analysis.input import ProjectInput
-from heymoa.application.dto.project_analysis.summary import ProjectSummary
+from heymoa.application.dto.project_analysis.input import ProjectInputDto
+from heymoa.application.dto.project_analysis.summary import ProjectSummaryDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
 
 __all__ = [
     "ProjectPurpose",
-    "ProjectAnalysisRequest",
-    "ProjectAnalysisJob",
-    "ProjectFailure",
-    "ProjectSuccess",
+    "ProjectAnalysisRequestDto",
+    "ProjectAnalysisJobDto",
+    "ProjectFailureDto",
+    "ProjectSuccessDto",
 ]
 
 
@@ -20,16 +20,16 @@ class ProjectPurpose(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
-class ProjectAnalysisRequest:
+class ProjectAnalysisRequestDto:
     request_id: Tsid
     purpose: ProjectPurpose
-    inputs: ProjectInput
+    inputs: ProjectInputDto
     callback: CallbackTarget
 
 
 @dataclass(frozen=True, slots=True)
-class ProjectAnalysisJob:
-    request: ProjectAnalysisRequest
+class ProjectAnalysisJobDto:
+    request: ProjectAnalysisRequestDto
     run_id: Tsid
     input_version: str
 
@@ -39,7 +39,7 @@ class ProjectAnalysisJob:
 
 
 @dataclass(frozen=True, slots=True)
-class ProjectFailure:
+class ProjectFailureDto:
     code: str
     detail: str
 
@@ -49,6 +49,6 @@ class ProjectFailure:
 
 
 @dataclass(frozen=True, slots=True)
-class ProjectSuccess:
+class ProjectSuccessDto:
     version: Tsid
-    result: ProjectSummary
+    result: ProjectSummaryDto

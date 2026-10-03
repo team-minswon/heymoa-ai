@@ -7,15 +7,12 @@
 from typing import Any
 
 from heymoa.application.policies.chat import ChatPolicy
-from heymoa.infrastructure.config.settings import DatabaseSettings
 from heymoa.infrastructure.external.http import Transport
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.tools.catalog import ToolDeps
 
 __all__ = [
     "MAX_CONTEXT_SEGMENTS",
-    "BUDGET",
-    "POOL",
     "RUN_LEASE",
     "chat_policy",
     "profile",
@@ -70,14 +67,8 @@ def profile(**overrides: object) -> dict[str, object]:
     }
 
 
-POOL = DatabaseSettings(_env_file=None)
-"""제품 기본값과 명시적인 환경변수를 쓰며 개발자 .env는 읽지 않습니다."""
-
-BUDGET = load_policies().database
-"""배포와 같은 DB 연결 예산입니다."""
-
 RUN_LEASE = load_policies().meeting_analysis.lease_seconds
-"""배포와 같은 회의 분석 실행 임대(초)입니다."""
+"""배포와 같은 회의 분석 실행 담당(초)입니다."""
 
 MAX_CONTEXT_SEGMENTS = load_policies().live.max_context_segments
 """배포와 같은 폭입니다. 넓게 주면 shortlist 와 렌더 입력이 실제보다 넓어집니다."""

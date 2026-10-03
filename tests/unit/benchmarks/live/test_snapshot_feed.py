@@ -7,7 +7,7 @@ from benchmarks.datasets.loading import load_sessions
 from benchmarks.live.ledger import ProposalLedger
 from benchmarks.server.responses import note_id_of
 from benchmarks.server.transport import build_transport
-from heymoa.application.dto.live import Change, Citation, Utterance
+from heymoa.application.dto.live import ChangeDto, CitationDto, UtteranceDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.change import CitationRole, Operation
 from heymoa.domain.value_objects.proposal import ProposalKind
@@ -29,8 +29,8 @@ def _client(ledger: ProposalLedger) -> HttpLiveClient:
 
 def _ledger() -> ProposalLedger:
     ledger = ProposalLedger()
-    citation = Citation(Utterance(Tsid(3), 3, "스테이징만", None), CitationRole.SUPPORTS)
-    create = Change(
+    citation = CitationDto(UtteranceDto(Tsid(3), 3, "스테이징만", None), CitationRole.SUPPORTS)
+    create = ChangeDto(
         0, Operation.CREATE, None, ProposalKind.DECISION, "스테이징만 자동화합니다", (citation,)
     )
     ledger.apply_changes(NOTE, (create,), from_sequence=1)

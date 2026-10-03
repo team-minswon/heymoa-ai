@@ -6,21 +6,21 @@ from typing import Any, cast
 
 from langchain.tools import ToolRuntime
 
-from heymoa.application.dto.project_analysis.input import ApprovedItem
+from heymoa.application.dto.project_analysis.input import ApprovedItemDto
 from heymoa.application.dto.project_knowledge import (
-    KnowledgeItem,
-    KnowledgeItemRead,
-    KnowledgeReader,
+    KnowledgeItemDto,
+    KnowledgeItemReadDto,
+    KnowledgeReaderDto,
     KnowledgeReadError,
     KnowledgeReadFailure,
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.project_knowledge_index import (
-    KnowledgeAxes,
-    ProjectKnowledgeIndex,
+    KnowledgeScoreDto,
+    ProjectKnowledgeRepository,
 )
-from heymoa.application.services.chat_references import KnowledgeHandle
-from heymoa.application.services.knowledge_graph import GraphRetriever
+from heymoa.application.services.chat.chat_references import KnowledgeHandle
+from heymoa.application.services.chat.search.graph_retriever import GraphRetriever
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.knowledge_graph import build_hop
 from tests.factories.chat import context
@@ -59,24 +59,24 @@ class _Index:
         self._semantic = semantic
         self.asked: list[tuple[str, ...]] = []
 
-    async def measure_axes(
+    async def find_scores(
         self, project_id: Tsid, queries: tuple[str, ...]
-    ) -> tuple[tuple[KnowledgeAxes, ...], ...]:
+    ) -> tuple[tuple[KnowledgeScoreDto, ...], ...]:
         self.asked.append(queries)
         axes = tuple(
-            KnowledgeAxes(each.reference, 0.0, self._semantic.get(each.reference.id))
+            KnowledgeScoreDto(each.reference, 0.0, self._semantic.get(each.reference.id))
             for each in GRAPH.items
         )
         return tuple(axes for _ in queries)
 
 
 INDEX = cast(
-    ProjectKnowledgeIndex,
+    ProjectKnowledgeRepository,
     _Index({NEAR.reference.id: 0.9, FAR.reference.id: 0.1, START.reference.id: 1.0}),
 )
 
 
-def _runtime(known: tuple[ApprovedItem, ...] = (START,)) -> ToolRuntime[AgentContext]:
+def _runtime(known: tuple[ApprovedItemDto, ...] = (START,)) -> ToolRuntime[AgentContext]:
     ctx = context()
     ctx = replace(
         ctx,
@@ -112,11 +112,13 @@ class _Knowledge:
         self._gone = gone
         self._ended = ended
 
-    async def read_item(self, reader: KnowledgeReader, query: KnowledgeItemRead) -> KnowledgeItem:
+    async def read_item(
+        self, reader: KnowledgeReaderDto, query: KnowledgeItemReadDto
+    ) -> KnowledgeItemDto:
         for each in self._graph.items:
             if each.reference.id == query.item_id and each.reference.id not in self._gone:
                 item = replace(each, current=False) if each.reference.id in self._ended else each
-                return KnowledgeItem(self._graph.approval_version, item, None, None)
+                return KnowledgeItemDto(self._graph.approval_version, item, None, None)
         raise KnowledgeReadError(KnowledgeReadFailure.NOT_FOUND)
 
 
@@ -231,7 +233,9 @@ async def test_새_버전에서_끝난_출발_항목은_사라진_것처럼_밝�
 class _Unavailable(_Knowledge):
     """최신판 조회가 모두 실패합니다. 둘 이상이 함께 실패해도 도구 실패 한 줄이어야 합니다."""
 
-    async def read_item(self, reader: KnowledgeReader, query: KnowledgeItemRead) -> KnowledgeItem:
+    async def read_item(
+        self, reader: KnowledgeReaderDto, query: KnowledgeItemReadDto
+    ) -> KnowledgeItemDto:
         raise KnowledgeReadError(KnowledgeReadFailure.UNAVAILABLE)
 
 
@@ -249,7 +253,9 @@ async def test_최신판_조회가_함께_실패해도_도구_실패로_답합�
 class _OneFailsOtherHangs(_Knowledge):
     """K1 은 바로 실패하고 나머지는 끝나지 않습니다. 기다리면 시험이 시간 상한에 걸립니다."""
 
-    async def read_item(self, reader: KnowledgeReader, query: KnowledgeItemRead) -> KnowledgeItem:
+    async def read_item(
+        self, reader: KnowledgeReaderDto, query: KnowledgeItemReadDto
+    ) -> KnowledgeItemDto:
         if query.item_id == START.reference.id:
             raise KnowledgeReadError(KnowledgeReadFailure.UNAVAILABLE)
         await asyncio.sleep(3600)
@@ -304,7 +310,9 @@ async def test_다시_읽는_사이에도_승인_버전이_바뀌면_더_쫓지_
 class _SplitVersions(_Knowledge):
     """출발 항목마다 다른 승인 버전을 돌려줍니다. 최신판을 읽는 사이에 승인이 또 난 경우입니다."""
 
-    async def read_item(self, reader: KnowledgeReader, query: KnowledgeItemRead) -> KnowledgeItem:
+    async def read_item(
+        self, reader: KnowledgeReaderDto, query: KnowledgeItemReadDto
+    ) -> KnowledgeItemDto:
         found = await super().read_item(reader, query)
         version = 6 if query.item_id == NEAR.reference.id else found.approval_version
         return replace(found, approval_version=version)

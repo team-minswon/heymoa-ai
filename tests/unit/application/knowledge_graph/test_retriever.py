@@ -3,11 +3,15 @@ from dataclasses import replace
 
 import pytest
 
-from heymoa.application.dto.knowledge_graph import FrontierExpansion, FrontierRead, GraphTraversal
-from heymoa.application.dto.project_analysis.input import ApprovedItem
-from heymoa.application.dto.project_knowledge import KnowledgeReader, KnowledgeReadError
+from heymoa.application.dto.knowledge_graph import (
+    FrontierExpansionDto,
+    FrontierReadDto,
+    GraphTraversalDto,
+)
+from heymoa.application.dto.project_analysis.input import ApprovedItemDto
+from heymoa.application.dto.project_knowledge import KnowledgeReaderDto, KnowledgeReadError
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.services.knowledge_graph import GraphRetriever
+from heymoa.application.services.chat.search.graph_retriever import GraphRetriever
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection, TraversalOutcome
 from tests.unit.application.knowledge_graph.graph_double import (
     PROJECT,
@@ -31,11 +35,11 @@ FAN = FakeKnowledgeGraph(
 
 
 def traversal(
-    start: tuple[ApprovedItem, ...] = (TASK,),
+    start: tuple[ApprovedItemDto, ...] = (TASK,),
     depth: int = 3,
     direction: TraversalDirection = TraversalDirection.OUTGOING,
-) -> GraphTraversal:
-    return GraphTraversal(
+) -> GraphTraversalDto:
+    return GraphTraversalDto(
         PROJECT, VERSION, tuple(entry.reference for entry in start), direction, depth
     )
 
@@ -142,8 +146,8 @@ async def test_같은_ID_revision_에_다른_본문이_오면_조회_계약_오�
 
     class Drifting(FakeKnowledgeGraph):
         async def expand_frontier(
-            self, reader: KnowledgeReader, query: FrontierRead
-        ) -> FrontierExpansion:
+            self, reader: KnowledgeReaderDto, query: FrontierReadDto
+        ) -> FrontierExpansionDto:
             expansion = await super().expand_frontier(reader, query)
             self.items = (TASK, replace(DECISION, content="다른 본문"), ISSUE)
             return expansion
@@ -241,8 +245,8 @@ async def test_들어오는_방향으로_읽어도_관계는_원래_방향입니
 async def test_취소는_부분_결과로_바꾸지_않고_그대로_올립니다() -> None:
     class Cancelling(FakeKnowledgeGraph):
         async def expand_frontier(
-            self, reader: KnowledgeReader, query: FrontierRead
-        ) -> FrontierExpansion:
+            self, reader: KnowledgeReaderDto, query: FrontierReadDto
+        ) -> FrontierExpansionDto:
             raise asyncio.CancelledError
 
     retriever = GraphRetriever(Cancelling((TASK,), ()), policy())
@@ -256,8 +260,8 @@ async def test_승인_버전이_바뀐_응답은_본문까지_달라져도_충�
 
     class Drifting(FakeKnowledgeGraph):
         async def expand_frontier(
-            self, reader: KnowledgeReader, query: FrontierRead
-        ) -> FrontierExpansion:
+            self, reader: KnowledgeReaderDto, query: FrontierReadDto
+        ) -> FrontierExpansionDto:
             expansion = await super().expand_frontier(reader, query)
             self.items = (TASK, replace(DECISION, content="다른 본문"), ISSUE)
             return expansion
@@ -273,8 +277,8 @@ async def test_같은_관계_ID_에_다른_본문이_오면_조회_계약_오류
 
     class Drifting(FakeKnowledgeGraph):
         async def expand_frontier(
-            self, reader: KnowledgeReader, query: FrontierRead
-        ) -> FrontierExpansion:
+            self, reader: KnowledgeReaderDto, query: FrontierReadDto
+        ) -> FrontierExpansionDto:
             expansion = await super().expand_frontier(reader, query)
             self.relations = tuple(replace(rel, reason="다른 이유") for rel in self.relations)
             return expansion

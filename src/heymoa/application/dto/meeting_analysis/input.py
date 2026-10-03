@@ -6,29 +6,29 @@ from enum import StrEnum
 
 from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
+from heymoa.domain.entities.transcript import Transcript, TranscriptSegmentVo
 from heymoa.domain.value_objects.change import CitationRole
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus
 from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
 
 __all__ = [
-    "AppliedRange",
-    "MeetingAgenda",
-    "MeetingInput",
-    "MeetingParticipant",
-    "MeetingProposal",
-    "MeetingSpeaker",
-    "MeetingUtterance",
-    "OriginalCitation",
+    "AppliedRangeDto",
+    "MeetingAgendaDto",
+    "MeetingInputDto",
+    "MeetingParticipantDto",
+    "MeetingProposalDto",
+    "MeetingSpeakerDto",
+    "MeetingUtteranceDto",
+    "OriginalCitationDto",
     "ParticipantKind",
-    "ProposalReference",
-    "SourceRead",
+    "ProposalReferenceDto",
+    "SourceReadDto",
 ]
 
 
 # 같은 읽기의 원본을 구성하는 값들입니다. 전체 참조 검사는 MeetingInput에서 합니다.
 @dataclass(frozen=True, slots=True)
-class ProposalReference:
+class ProposalReferenceDto:
     id: Tsid
     revision: int
 
@@ -38,20 +38,20 @@ class ProposalReference:
 
 
 @dataclass(frozen=True, slots=True)
-class OriginalCitation:
+class OriginalCitationDto:
     segment_id: Tsid
     role: CitationRole
 
 
 @dataclass(frozen=True, slots=True)
-class MeetingProposal:
-    reference: ProposalReference
+class MeetingProposalDto:
+    reference: ProposalReferenceDto
     kind: ProposalKind
     content: str
     status: ProposalStatus
     close_reason: CloseReason | None
-    citations: tuple[OriginalCitation, ...]
-    resolves: ProposalReference | None = None
+    citations: tuple[OriginalCitationDto, ...]
+    resolves: ProposalReferenceDto | None = None
 
     def __post_init__(self) -> None:
         if not self.content.strip():
@@ -61,7 +61,7 @@ class MeetingProposal:
 
 
 @dataclass(frozen=True, slots=True)
-class MeetingSpeaker:
+class MeetingSpeakerDto:
     id: str
     name: str | None
 
@@ -71,7 +71,7 @@ class MeetingSpeaker:
 
 
 @dataclass(frozen=True, slots=True)
-class MeetingUtterance:
+class MeetingUtteranceDto:
     id: Tsid
     sequence: int
     text: str
@@ -94,7 +94,7 @@ class ParticipantKind(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
-class MeetingParticipant:
+class MeetingParticipantDto:
     kind: ParticipantKind
     id: Tsid
     name: str
@@ -105,7 +105,7 @@ class MeetingParticipant:
 
 
 @dataclass(frozen=True, slots=True)
-class MeetingAgenda:
+class MeetingAgendaDto:
     """회의 전에 사람이 정한 안건입니다. 판정의 맥락으로만 읽고 참조하지 않습니다."""
 
     id: Tsid
@@ -117,7 +117,7 @@ class MeetingAgenda:
 
 
 @dataclass(frozen=True, slots=True)
-class AppliedRange:
+class AppliedRangeDto:
     run_id: Tsid
     from_sequence: int
     to_sequence: int
@@ -129,7 +129,7 @@ class AppliedRange:
 
 
 @dataclass(frozen=True, slots=True)
-class SourceRead:
+class SourceReadDto:
     """원본과 함께 읽은 저장 사실입니다. 준비 성공 여부는 담지 않습니다."""
 
     transcript_revision: int | None
@@ -139,7 +139,7 @@ class SourceRead:
     complete: bool
     consistent: bool
     speakers_processed: bool
-    applies: tuple[AppliedRange, ...]
+    applies: tuple[AppliedRangeDto, ...]
     """원본과 같은 읽기에 포함된 저장 반영 순서입니다. 실행 식별자 정렬로 대신하지 않습니다."""
     speaker_source_revision: int | None = None
     """화자 처리 대상의 저장 출처입니다. 없는 버전을 현재 전사 버전으로 채우지 않습니다."""
@@ -168,30 +168,30 @@ class SourceRead:
 
 
 @dataclass(frozen=True, slots=True)
-class MeetingInput:
+class MeetingInputDto:
     """이 회의·프로젝트의 전체 원본입니다. 배열 순서가 모델용 1 기반 번호와 대응합니다."""
 
     note_id: Tsid
     project_id: Tsid
-    read: SourceRead
-    proposals: tuple[MeetingProposal, ...]
-    utterances: tuple[MeetingUtterance, ...]
-    speakers: tuple[MeetingSpeaker, ...]
+    read: SourceReadDto
+    proposals: tuple[MeetingProposalDto, ...]
+    utterances: tuple[MeetingUtteranceDto, ...]
+    speakers: tuple[MeetingSpeakerDto, ...]
     analysis_date: date
     """상대 기한을 계산하는 기준입니다. 서버가 회의 종료 날짜로 정해 재요청에도 바뀌지 않습니다."""
     approval_version: int
     """충돌 판정이 읽는 프로젝트 판입니다."""
-    participants: tuple[MeetingParticipant, ...]
-    agendas: tuple[MeetingAgenda, ...]
+    participants: tuple[MeetingParticipantDto, ...]
+    agendas: tuple[MeetingAgendaDto, ...]
 
     @property
-    def current_items(self) -> tuple[MeetingProposal, ...]:
+    def current_items(self) -> tuple[MeetingProposalDto, ...]:
         """철회하지 않은 명제입니다. 담당·기한과 프로젝트 대비는 이것들만 판정합니다."""
         return tuple(
             item for item in self.proposals if item.close_reason is not CloseReason.RETRACTED
         )
 
-    def proposal_numbers(self) -> OrdinalTable[ProposalReference]:
+    def proposal_numbers(self) -> OrdinalTable[ProposalReferenceDto]:
         """모델이 보는 명제 번호표입니다. 렌더와 되돌리기가 같은 표를 봅니다."""
         return OrdinalTable(item.reference for item in self.proposals)
 
@@ -205,7 +205,7 @@ class MeetingInput:
         """보조 전사 색인이 자르는 전사입니다. 끝 시각을 받지 않아 시작 시각을 끝으로도 씁니다."""
         return Transcript(
             tuple(
-                TranscriptSegment(item.id, item.text, started, started)
+                TranscriptSegmentVo(item.id, item.text, started, started)
                 for item in self.utterances
                 if (started := item.started_at_ms) is not None
             )
@@ -232,9 +232,9 @@ class MeetingInput:
 
     def _require_link(
         self,
-        reference: ProposalReference | None,
+        reference: ProposalReferenceDto | None,
         kind: ProposalKind,
-        proposals: dict[Tsid, MeetingProposal],
+        proposals: dict[Tsid, MeetingProposalDto],
     ) -> None:
         if reference is None:
             return
@@ -244,7 +244,7 @@ class MeetingInput:
 
 
 def _require_transcript_references(
-    utterances: tuple[MeetingUtterance, ...], speakers: tuple[MeetingSpeaker, ...]
+    utterances: tuple[MeetingUtteranceDto, ...], speakers: tuple[MeetingSpeakerDto, ...]
 ) -> None:
     if len({item.id for item in utterances}) != len(utterances):
         raise ValueError("원본 ID가 중복되었습니다")

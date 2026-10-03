@@ -4,26 +4,26 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 from heymoa.application.dto.project_analysis.summary import (
-    ApprovedCitationDraft,
-    DescriptionCitationDraft,
-    ProjectSummaryDraft,
+    ApprovedCitationDraftDto,
+    DescriptionCitationDraftDto,
+    ProjectSummaryDraftDto,
     SummarySection,
-    SummaryStatementDraft,
+    SummaryStatementDraftDto,
 )
 
 __all__ = ["ApprovedOnlySummaryOutput", "SummaryOutput"]
 
 
-class SummaryValue(BaseModel):
+class SummaryOutputBase(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class DescriptionOutput(SummaryValue):
+class DescriptionOutput(SummaryOutputBase):
     type: Literal["DESCRIPTION"]
     revision: StrictInt = Field(description="입력 원본 설명의 description_revision입니다.")
 
 
-class ApprovedOutput(SummaryValue):
+class ApprovedOutput(SummaryOutputBase):
     type: Literal["APPROVED"]
     number: StrictInt
     revision: StrictInt
@@ -36,7 +36,7 @@ class ApprovedOutput(SummaryValue):
     )
 
 
-class StatementOutput(SummaryValue):
+class StatementOutput(SummaryOutputBase):
     """section 은 목적·범위, 핵심 개념, 현재 방향, 미해결 쟁점 중 설명할 영역입니다."""
 
     section: SummarySection
@@ -48,18 +48,18 @@ class StatementOutput(SummaryValue):
     )
 
 
-class SummaryOutput(SummaryValue):
+class SummaryOutput(SummaryOutputBase):
     statements: Sequence[StatementOutput]
     criteria: str
     unavailable_reason: str | None = Field(
         description="문장이 있으면 null, statements가 비었으면 근거 부족 사유입니다."
     )
 
-    def to_draft(self) -> ProjectSummaryDraft:
+    def to_draft(self) -> ProjectSummaryDraftDto:
         """모델 출력을 안쪽 말로 옮깁니다. 출처를 입력과 맞추는 일은 `to_summary_reading` 이 합니다."""
-        return ProjectSummaryDraft(
+        return ProjectSummaryDraftDto(
             tuple(
-                SummaryStatementDraft(
+                SummaryStatementDraftDto(
                     item.section,
                     item.title,
                     item.explanation,
@@ -74,10 +74,10 @@ class SummaryOutput(SummaryValue):
 
 def _to_citation(
     value: DescriptionOutput | ApprovedOutput,
-) -> DescriptionCitationDraft | ApprovedCitationDraft:
+) -> DescriptionCitationDraftDto | ApprovedCitationDraftDto:
     if isinstance(value, DescriptionOutput):
-        return DescriptionCitationDraft(value.revision)
-    return ApprovedCitationDraft(value.number, value.revision, tuple(value.evidence))
+        return DescriptionCitationDraftDto(value.revision)
+    return ApprovedCitationDraftDto(value.number, value.revision, tuple(value.evidence))
 
 
 class ApprovedOnlyStatementOutput(StatementOutput):

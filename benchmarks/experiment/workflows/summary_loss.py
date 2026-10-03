@@ -13,7 +13,7 @@ from benchmarks.live.ledger import ProposalLedger
 from benchmarks.meeting.cases import MeetingCase, meeting_input_from_session
 from benchmarks.meeting.run import analyze_meeting
 from benchmarks.server.responses import note_id_of
-from heymoa.application.dto.meeting_analysis.agenda import AgendaSummary
+from heymoa.application.dto.meeting_analysis.agenda import AgendaSummaryDto
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 
@@ -45,7 +45,7 @@ class SummaryLossAdapter:
                         head.to_meeting_proposal() for head in ledger.proposals(note_id)
                     )
                     case = MeetingCase(meeting_input_from_session(session, proposals), None)
-                    agendas: list[AgendaSummary] = []
+                    agendas: list[AgendaSummaryDto] = []
                     outcomes = await analyze_meeting(
                         case,
                         frozenset({AnalysisRegion.RELATIONS, AnalysisRegion.SUMMARY}),

@@ -1,13 +1,13 @@
 import json
 from typing import Any
 
-from heymoa.application.dto.project_analysis.run import ArchivedProjectResult
+from heymoa.application.dto.project_analysis.run import ArchivedProjectResultDto
 from heymoa.infrastructure.server.schemas.project_results import ProjectSummaryBody
 
 __all__ = ["parse_archived_result"]
 
 
-def parse_archived_result(archived: ArchivedProjectResult) -> ProjectSummaryBody:
+def parse_archived_result(archived: ArchivedProjectResultDto) -> ProjectSummaryBody:
     """보관 형식을 전달 형식으로 옮기며 과거 결과를 다시 판정하지 않습니다."""
     if archived.body is None:
         raise ValueError("성공 결과의 보관 본문이 없습니다")

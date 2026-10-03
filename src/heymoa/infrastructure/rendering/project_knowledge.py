@@ -8,24 +8,24 @@ import json
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 
-from heymoa.application.dto.assignee import PersonAssignee, ProjectAssignee
-from heymoa.application.dto.knowledge_summary import KnowledgeSummary
+from heymoa.application.dto.assignee import PersonAssigneeDto, ProjectAssignee
+from heymoa.application.dto.knowledge_summary import KnowledgeSummaryDto
 from heymoa.application.dto.project_analysis.input import (
-    ApprovedEvidence,
-    ApprovedItem,
-    ApprovedReference,
-    ApprovedRelation,
+    ApprovedEvidenceDto,
+    ApprovedItemDto,
+    ApprovedReferenceDto,
+    ApprovedRelationDto,
 )
-from heymoa.application.dto.project_analysis.summary import ApprovedSource, DescriptionSource
+from heymoa.application.dto.project_analysis.summary import ApprovedSourceDto, DescriptionSourceDto
 from heymoa.application.dto.project_knowledge import (
-    KnowledgeEntries,
-    KnowledgeItem,
-    KnowledgeItems,
+    KnowledgeEntriesDto,
+    KnowledgeItemDto,
+    KnowledgeItemsDto,
     KnowledgeReadError,
     KnowledgeReadFailure,
-    KnowledgeRelation,
+    KnowledgeRelationDto,
 )
-from heymoa.application.services.chat_references import ChatReferences, KnowledgeHandle
+from heymoa.application.services.chat.chat_references import ChatReferences, KnowledgeHandle
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.observability.project_knowledge import record_clipped
@@ -76,7 +76,7 @@ def failure_text(code: KnowledgeReadFailure) -> str:
 
 def index(
     project_id: str,
-    value: KnowledgeItems,
+    value: KnowledgeItemsDto,
     references: ChatReferences,
     *,
     without_tasks: bool = False,
@@ -96,7 +96,7 @@ def index(
     return _listing(project_id, "승인 항목", value, shown, empty, references)
 
 
-def headlines(value: KnowledgeItems, chars: int) -> KnowledgeItems:
+def headlines(value: KnowledgeItemsDto, chars: int) -> KnowledgeItemsDto:
     """항목 내용을 앞 `chars` 자로 자른 사본입니다. 턴 지도가 [index]·[tasks] 에 넘깁니다.
 
     번호·종류·담당·기한·상태는 그대로 두어 두 근거 방식이 같은 줄 모양과 번호를 씁니다.
@@ -108,7 +108,7 @@ def headlines(value: KnowledgeItems, chars: int) -> KnowledgeItems:
     return replace(value, page=replace(value.page, items=items))
 
 
-def tasks(project_id: str, value: KnowledgeItems, references: ChatReferences) -> str:
+def tasks(project_id: str, value: KnowledgeItemsDto, references: ChatReferences) -> str:
     """선택 프로젝트의 할 일을 진행 중·완료·취소 순으로 싣습니다. 섞인 목록이 와도 할 일만 남깁니다."""
     found = sorted(
         (item for item in value.page.items if item.kind is ProposalKind.ACTION_ITEM),
@@ -128,8 +128,8 @@ def tasks_unavailable(
 def _listing(
     project_id: str,
     what: str,
-    value: KnowledgeItems,
-    shown: Sequence[ApprovedItem],
+    value: KnowledgeItemsDto,
+    shown: Sequence[ApprovedItemDto],
     empty: str,
     references: ChatReferences,
 ) -> str:
@@ -156,7 +156,7 @@ def _heading(project_id: str, what: str, references: ChatReferences) -> str:
 
 
 def render_line(
-    item: ApprovedItem, project_id: str, approval_version: int, references: ChatReferences
+    item: ApprovedItemDto, project_id: str, approval_version: int, references: ChatReferences
 ) -> str:
     """승인 항목 한 줄입니다. 색인과 탐색 결과가 같은 줄 모양을 씁니다."""
     line = (
@@ -173,7 +173,7 @@ def render_line(
 
 
 def _assignee_name(assignee: ProjectAssignee) -> str:
-    if isinstance(assignee, PersonAssignee):
+    if isinstance(assignee, PersonAssigneeDto):
         return assignee.name
     return f"화자 {assignee.label}"
 
@@ -197,7 +197,7 @@ def index_unavailable(
 
 
 def render_items(
-    value: KnowledgeItems, project_id: str, limit: int, references: ChatReferences
+    value: KnowledgeItemsDto, project_id: str, limit: int, references: ChatReferences
 ) -> str:
     for count in range(len(value.page.items), -1, -1):
         if count == 0 and value.page.items:
@@ -218,7 +218,7 @@ def render_items(
 
 
 def render_item(
-    value: KnowledgeItem, project_id: str, limit: int, references: ChatReferences
+    value: KnowledgeItemDto, project_id: str, limit: int, references: ChatReferences
 ) -> str:
     relations = len(value.relations.items) if value.relations else 0
     evidence = len(value.evidence.items) if value.evidence else 0
@@ -256,7 +256,7 @@ def render_item(
 
 
 def render_summary(
-    value: KnowledgeSummary, project_id: str, limit: int, references: ChatReferences
+    value: KnowledgeSummaryDto, project_id: str, limit: int, references: ChatReferences
 ) -> str:
     """개념 요약입니다. 출처의 승인 항목도 번호를 받아 상세·탐색 도구로 이어집니다.
 
@@ -304,12 +304,12 @@ def render_summary(
 
 
 def _source(
-    source: DescriptionSource | ApprovedSource,
+    source: DescriptionSourceDto | ApprovedSourceDto,
     project_id: str,
     approval_version: int,
     references: ChatReferences,
 ) -> dict[str, object]:
-    if isinstance(source, DescriptionSource):
+    if isinstance(source, DescriptionSourceDto):
         return {"type": "DESCRIPTION", "revision": source.revision}
     return {
         "type": "APPROVED",
@@ -319,7 +319,7 @@ def _source(
 
 
 def _render_unit(
-    item: ApprovedItem, project_id: str, approval_version: int, references: ChatReferences
+    item: ApprovedItemDto, project_id: str, approval_version: int, references: ChatReferences
 ) -> dict[str, object]:
     """승인 항목 하나입니다. 목록·상세·탐색이 같은 모양을 씁니다."""
     return {
@@ -335,7 +335,7 @@ def _render_unit(
 
 
 def _render_relation(
-    relation: ApprovedRelation,
+    relation: ApprovedRelationDto,
     project_id: str,
     approval_version: int,
     references: ChatReferences,
@@ -355,7 +355,7 @@ def _render_relation(
     }
 
 
-def _evidence(value: ApprovedEvidence, references: ChatReferences) -> dict[str, object]:
+def _evidence(value: ApprovedEvidenceDto, references: ChatReferences) -> dict[str, object]:
     return {
         "number": references.evidence.label_of(value.id),
         "note": references.notes.label_of(str(value.note_id)),
@@ -364,20 +364,25 @@ def _evidence(value: ApprovedEvidence, references: ChatReferences) -> dict[str, 
 
 
 def _dropped(
-    value: KnowledgeEntries[ApprovedEvidence] | KnowledgeEntries[KnowledgeRelation] | None,
+    value: KnowledgeEntriesDto[ApprovedEvidenceDto]
+    | KnowledgeEntriesDto[KnowledgeRelationDto]
+    | None,
     kept: int,
 ) -> int:
     return 0 if value is None else len(value.items) - kept
 
 
 def _label(
-    reference: ApprovedReference, project_id: str, approval_version: int, references: ChatReferences
+    reference: ApprovedReferenceDto,
+    project_id: str,
+    approval_version: int,
+    references: ChatReferences,
 ) -> str:
     return references.items.label_of(KnowledgeHandle(project_id, approval_version, reference))
 
 
-def _optional_page[T: (ApprovedItem, ApprovedEvidence, KnowledgeRelation)](
-    value: KnowledgeEntries[T] | None,
+def _optional_page[T: (ApprovedItemDto, ApprovedEvidenceDto, KnowledgeRelationDto)](
+    value: KnowledgeEntriesDto[T] | None,
     count: int,
     render: Callable[[T], dict[str, object]],
     label: Callable[[T], str],
@@ -385,8 +390,8 @@ def _optional_page[T: (ApprovedItem, ApprovedEvidence, KnowledgeRelation)](
     return None if value is None else _page(value, count, render, label)
 
 
-def _page[T: (ApprovedItem, ApprovedEvidence, KnowledgeRelation)](
-    value: KnowledgeEntries[T],
+def _page[T: (ApprovedItemDto, ApprovedEvidenceDto, KnowledgeRelationDto)](
+    value: KnowledgeEntriesDto[T],
     count: int,
     render: Callable[[T], dict[str, object]],
     label: Callable[[T], str],

@@ -3,27 +3,30 @@ from typing import Any, cast
 
 import httpx
 
-from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequest
+from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequestDto
 from heymoa.application.dto.meeting_analysis.run import MeetingRunStatus
-from heymoa.application.dto.project_knowledge import KnowledgeReader
+from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.container.analysis_lanes import (
     build_meeting_analysis,
 )
 from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import _FixedRegistry
+from tests.doubles.database import registry_for
 from tests.doubles.ports import Search, UnreachableProjects
 from tests.integration import test_meeting_analysis_runs as storage
 
 factory = storage.factory
+database = storage.database
 meeting = storage.meeting
 job = storage.job
 
 
 async def test_실제_조립은_빈_회의를_보관하고_동일_결과를_재전달합니다(
-    factory: Any, job: Any
+    database: TransactionRunner, factory: Any, job: Any
 ) -> None:
     inputs = replace(
         job.inputs,
@@ -32,8 +35,8 @@ async def test_실제_조립은_빈_회의를_보관하고_동일_결과를_재�
         speakers=(),
         read=replace(job.inputs.read, boundary_sequence=0, applies=()),
     )
-    request = MeetingAnalysisRequest(
-        job.request_id, inputs, job.requested, job.callback, KnowledgeReader(Tsid(1), Tsid(2))
+    request = MeetingAnalysisRequestDto(
+        job.request_id, inputs, job.requested, job.callback, KnowledgeReaderDto(Tsid(1), Tsid(2))
     )
     callbacks: list[bytes] = []
 
@@ -46,7 +49,7 @@ async def test_실제_조립은_빈_회의를_보관하고_동일_결과를_재�
         service = build_meeting_analysis(
             RuntimeSettings(),
             policies,
-            factory.kw["bind"],
+            registry_for(database, None),
             client,
             _FixedRegistry(None),
             StaticPrompts(policies.prompt_fallbacks),

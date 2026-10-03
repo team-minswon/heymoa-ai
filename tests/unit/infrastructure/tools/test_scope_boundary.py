@@ -12,9 +12,9 @@ from typing import Any
 
 from langchain.tools import ToolRuntime
 
-from heymoa.application.interfaces.transcript_search import RetrievedHit
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
-from heymoa.domain.value_objects.search import NoteScope, SearchHit
+from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.notes import (
     NOT_IN_WORKSPACE,
@@ -34,10 +34,10 @@ OUT_SCOPE = "0NOTEB0000002"
 ELSEWHERE = "0NOTEC0000003"
 
 
-def _retrieved(note_id: str) -> RetrievedHit:
-    """`channels` 는 비면 `RetrievedHit` 이 거절합니다 — 어느 레인이 올렸는지 없기 때문입니다."""
-    return RetrievedHit(
-        hit=SearchHit(note_id=note_id, text="배포 얘기", start_ms=0),
+def _retrieved(note_id: str) -> RetrievedHitDto:
+    """`channels` 는 비면 `RetrievedHitDto` 이 거절합니다 — 어느 레인이 올렸는지 없기 때문입니다."""
+    return RetrievedHitDto(
+        hit=SearchHitVo(note_id=note_id, text="배포 얘기", start_ms=0),
         channels=frozenset({RetrievalChannel.VECTOR}),
     )
 
@@ -45,13 +45,15 @@ def _retrieved(note_id: str) -> RetrievedHit:
 class _Search:
     """무엇을 경계로 받았는지 **순서대로** 남깁니다. 순서가 곧 「먼저 본 곳」입니다."""
 
-    def __init__(self, hits: list[RetrievedHit] | None = None) -> None:
-        self.scopes: list[NoteScope] = []
+    def __init__(self, hits: list[RetrievedHitDto] | None = None) -> None:
+        self.scopes: list[NoteScopeVo] = []
         self._hits = hits or []
 
-    async def reindex(self, note_id: str, chunks: Any) -> None: ...
+    async def replace_all(self, note_id: str, chunks: Any) -> None: ...
 
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
+    async def find_similar(
+        self, scope: NoteScopeVo, query: str, limit: int
+    ) -> list[RetrievedHitDto]:
         self.scopes.append(scope)
         allowed = set(scope.note_ids)
         return [found for found in self._hits if found.hit.note_id in allowed][:limit]
@@ -151,7 +153,7 @@ async def test_범위에_남의_워크스페이스_노트를_붙여도_검색이
     되지만 **워크스페이스 밖은 권한**이라 안 됩니다 — `notes.read` 는 `allowed.allows` 로
     막는데, 검색의 **1차 패스**는 `turn.note_ids` 를 날것으로 씁니다.
 
-    그리고 `NoteScope.workspace_id` 는 질의에 안 쓰입니다 —
+    그리고 `NoteScopeVo.workspace_id` 는 질의에 안 쓰입니다 —
     `transcript_units` 에 workspace 컬럼이 없어 `note_id in (...)` 하나로만 거릅니다.
     **그래서 여기서 안 거르면 아무도 안 거릅니다.**
 

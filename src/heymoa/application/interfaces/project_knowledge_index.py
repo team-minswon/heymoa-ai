@@ -6,31 +6,31 @@
 from dataclasses import dataclass
 from typing import Protocol
 
-from heymoa.application.dto.meeting_analysis.input import MeetingProposal
-from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
-from heymoa.application.dto.project_knowledge import KnowledgeReader
+from heymoa.application.dto.meeting_analysis.input import MeetingProposalDto
+from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
+from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import Tsid
 
 __all__ = [
-    "AxisFloor",
-    "EligibleAxes",
-    "KnowledgeAxes",
+    "ScoreFloorDto",
+    "EligibleScoresDto",
+    "KnowledgeScoreDto",
     "ProjectIndexCatchUp",
-    "ProjectKnowledgeIndex",
+    "ProjectKnowledgeRepository",
 ]
 
 
 @dataclass(frozen=True, slots=True)
-class KnowledgeAxes:
+class KnowledgeScoreDto:
     """질의 하나에 대해 항목 하나를 잰 값입니다. 임베딩이 아직 없으면 의미 축이 없습니다."""
 
-    reference: ApprovedReference
+    reference: ApprovedReferenceDto
     surface: float
     semantic: float | None
 
 
 @dataclass(frozen=True, slots=True)
-class AxisFloor:
+class ScoreFloorDto:
     """어느 축으로든 이 값 이상이어야 후보 순위에 오릅니다. 의미 축이 없는 항목은 표면 축으로만 봅니다."""
 
     surface: float
@@ -38,20 +38,22 @@ class AxisFloor:
 
 
 @dataclass(frozen=True, slots=True)
-class EligibleAxes:
+class EligibleScoresDto:
     """문턱을 넘은 축만 질의 순서로 담습니다. `pairs` 는 잰 쌍 전체의 수로, 넘은 비율의 분모입니다."""
 
-    per_query: tuple[tuple[KnowledgeAxes, ...], ...]
+    per_query: tuple[tuple[KnowledgeScoreDto, ...], ...]
     pairs: int
 
 
-class ProjectKnowledgeIndex(Protocol):
-    async def load_version(self, project_id: Tsid) -> int | None:
+class ProjectKnowledgeRepository(Protocol):
+    """저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다."""
+
+    async def find_version(self, project_id: Tsid) -> int | None:
         """색인이 따라잡은 승인 버전입니다. 한 번도 따라잡지 않았거나 교체 중이면 None 입니다."""
         ...
 
-    async def replace_items(
-        self, project_id: Tsid, approval_version: int, items: tuple[ApprovedItem, ...]
+    async def replace_all(
+        self, project_id: Tsid, approval_version: int, items: tuple[ApprovedItemDto, ...]
     ) -> None:
         """그 승인 버전의 현재 항목 전체로 바꿉니다.
 
@@ -65,24 +67,24 @@ class ProjectKnowledgeIndex(Protocol):
         """
         ...
 
-    async def load_items(
-        self, project_id: Tsid, references: tuple[ApprovedReference, ...]
-    ) -> tuple[ApprovedItem, ...]:
+    async def find_all_by_references(
+        self, project_id: Tsid, references: tuple[ApprovedReferenceDto, ...]
+    ) -> tuple[ApprovedItemDto, ...]:
         """색인에 있는 그 항목들을 참조 순서로 읽습니다. 없거나 revision 이 다른 참조는 빠집니다."""
         ...
 
-    async def measure_axes(
+    async def find_scores(
         self, project_id: Tsid, queries: tuple[str, ...]
-    ) -> tuple[tuple[KnowledgeAxes, ...], ...]:
+    ) -> tuple[tuple[KnowledgeScoreDto, ...], ...]:
         """질의마다 그 프로젝트 항목 전체의 표면형·의미 축을 잽니다.
 
         결과는 질의 순서이고 한 질의 안은 항목 id 순입니다. 임베딩 호출 실패는 전파합니다.
         """
         ...
 
-    async def measure_eligible(
-        self, project_id: Tsid, proposals: tuple[MeetingProposal, ...], floor: AxisFloor
-    ) -> EligibleAxes:
+    async def find_eligible_scores(
+        self, project_id: Tsid, proposals: tuple[MeetingProposalDto, ...], floor: ScoreFloorDto
+    ) -> EligibleScoresDto:
         """회의 명제마다 `measure_axes` 와 같은 값을 재되 `floor` 를 넘은 축만 돌려줍니다.
 
         명제의 임베딩은 같은 명제(id·revision·문장)의 저장본이 있으면 다시 사지 않습니다.
@@ -94,7 +96,7 @@ class ProjectKnowledgeIndex(Protocol):
 
 class ProjectIndexCatchUp(Protocol):
     async def catch_up(
-        self, reader: KnowledgeReader, project_id: Tsid, expected_version: int | None
+        self, reader: KnowledgeReaderDto, project_id: Tsid, expected_version: int | None
     ) -> int:
         """색인을 서버의 현재 승인 버전으로 맞추고 그 버전을 돌려줍니다.
 

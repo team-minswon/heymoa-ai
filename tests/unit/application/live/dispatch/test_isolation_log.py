@@ -5,24 +5,24 @@ from datetime import UTC, datetime
 
 import pytest
 from tests.doubles.live_context import FakeLiveSource
-from tests.doubles.live_progress.repository import FakeLiveProgressRepository
+from tests.doubles.live_progress.repository import FakeLiveProgresses
 from tests.unit.application.live.dispatch.data import NOTE, RUN, _discovery, _page
 from tests.unit.application.live.dispatch.fakes import _FailingSource, _service
 
-from heymoa.application.dto.live.dispatch import Attempt, LiveNoteState, MeetingDiscovery
+from heymoa.application.dto.live.dispatch import AttemptDto, LiveNoteStateDto, MeetingDiscoveryDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.errors import LiveRetryableError
-from heymoa.application.services.live_dispatch.service import LiveDispatchService
+from heymoa.application.services.live_dispatch.live_dispatch_service import LiveDispatchService
 
 ISOLATED = "실시간 note 처리를 격리했습니다"
 
 
-class _BrokenState(FakeLiveProgressRepository):
+class _BrokenState(FakeLiveProgresses):
     def __init__(self, error: Exception) -> None:
         super().__init__()
         self._error = error
 
-    async def load_state(self, note_id: Tsid) -> LiveNoteState:
+    async def find_state_by_note_id(self, note_id: Tsid) -> LiveNoteStateDto:
         raise self._error
 
 
@@ -94,7 +94,7 @@ class _FlakyDiscovery(FakeLiveSource):
 
     async def discover_meetings(
         self, following: tuple[Tsid, ...] = ()
-    ) -> tuple[MeetingDiscovery, ...]:
+    ) -> tuple[MeetingDiscoveryDto, ...]:
         if self._failures.pop(0):
             raise LiveRetryableError("discovery 5xx", status=503)
         return self.discoveries
@@ -116,18 +116,18 @@ async def test_discovery가_실패한_tick은_이어진_실패를_끊지_않습�
     assert escalated == [60]
 
 
-class _AlternatingState(FakeLiveProgressRepository):
+class _AlternatingState(FakeLiveProgresses):
     """홀수 번째 상태 읽기만 실패합니다. 나머지 tick 은 뒤 단계에서 실패 보고로 끝납니다."""
 
     def __init__(self) -> None:
         super().__init__()
         self._calls = 0
 
-    async def load_state(self, note_id: Tsid) -> LiveNoteState:
+    async def find_state_by_note_id(self, note_id: Tsid) -> LiveNoteStateDto:
         self._calls += 1
         if self._calls % 2:
             raise TimeoutError
-        return await super().load_state(note_id)
+        return await super().find_state_by_note_id(note_id)
 
 
 async def test_실패_보고로_끝난_tick은_이어진_실패를_끊지_않습니다(
@@ -146,17 +146,17 @@ async def test_실패_보고로_끝난_tick은_이어진_실패를_끊지_않습
     assert escalated == [80]
 
 
-class _Alternating(FakeLiveProgressRepository):
+class _Alternating(FakeLiveProgresses):
     """다른 인스턴스와 번갈아 처리합니다. 대본이 참이면 그 tick 에 상태를 못 읽고, 거짓이면 남이 연 시도가 보입니다."""
 
     def __init__(self, *failures: bool) -> None:
         super().__init__()
         self._failures = list(failures)
 
-    async def load_state(self, note_id: Tsid) -> LiveNoteState:
+    async def find_state_by_note_id(self, note_id: Tsid) -> LiveNoteStateDto:
         if self._failures.pop(0):
             raise TimeoutError
-        return LiveNoteState(None, Attempt(RUN, NOTE, 1, 1, started_at=datetime.now(UTC)))
+        return LiveNoteStateDto(None, AttemptDto(RUN, NOTE, 1, 1, started_at=datetime.now(UTC)))
 
 
 async def test_남이_처리_중이던_tick은_이어진_실패를_끊지_않습니다(

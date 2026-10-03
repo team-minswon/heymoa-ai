@@ -2,25 +2,24 @@
 
 import httpx
 import redis.asyncio as valkey
-from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
-from sqlalchemy.ext.asyncio import AsyncEngine
+from langgraph.checkpoint.base import BaseCheckpointSaver
 
-from heymoa.application.interfaces.project_knowledge_index import ProjectKnowledgeIndex
-from heymoa.application.interfaces.proposal_search import ProposalSearch
-from heymoa.application.interfaces.transcript_search import TranscriptSearch
-from heymoa.application.services.chat_message import ChatMessageService
-from heymoa.application.services.note_deletion import DeletedNoteSweep, NoteDeletedHandler
+from heymoa.application.interfaces.project_knowledge_index import ProjectKnowledgeRepository
+from heymoa.application.interfaces.proposal_search import ProposalReader
+from heymoa.application.interfaces.transcript_search import TranscriptReader
+from heymoa.application.services.chat.chat_message_service import ChatMessageService
+from heymoa.application.services.note_deletion import DeletedNoteSweepService, NoteDeletedHandler
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.chatbot.runner import build_chat_runner
 from heymoa.infrastructure.container.adapters import build_sqs_client
 from heymoa.infrastructure.container.config import Settings
+from heymoa.infrastructure.injection import Registry
 from heymoa.infrastructure.llm.prompts import (
     PromptSource,
 )
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
-from heymoa.infrastructure.persistence.deleted_notes import PgDeletedNotes
-from heymoa.infrastructure.persistence.engine import create_session_factory
+from heymoa.infrastructure.persistence.deleted_note_dao import DeletedNoteDao
 from heymoa.infrastructure.persistence.turn_lock import ValkeyTurnLock
 from heymoa.infrastructure.policies.loading import Policies
 from heymoa.infrastructure.workers.deleted_note_sweep import (
@@ -36,8 +35,8 @@ __all__ = [
 ]
 
 
-def queue_consumer(settings: Settings, engine: AsyncEngine) -> SqsConsumer:
-    deleted = PgDeletedNotes(create_session_factory(engine))
+def queue_consumer(settings: Settings, registry: Registry) -> SqsConsumer:
+    deleted = registry.get(DeletedNoteDao)
     return SqsConsumer(
         build_sqs_client(),
         settings.runtime.queue_name,
@@ -46,8 +45,8 @@ def queue_consumer(settings: Settings, engine: AsyncEngine) -> SqsConsumer:
     )
 
 
-def deleted_note_sweep(engine: AsyncEngine) -> DeletedNoteSweepWorker:
-    service = DeletedNoteSweep(PgDeletedNotes(create_session_factory(engine)))
+def deleted_note_sweep(registry: Registry) -> DeletedNoteSweepWorker:
+    service = DeletedNoteSweepService(registry.get(DeletedNoteDao))
     return DeletedNoteSweepWorker(service, interval_seconds=SWEEP_INTERVAL_SECONDS)
 
 
@@ -58,8 +57,8 @@ def build_chat(
     server: httpx.AsyncClient,
     models: ModelRegistry,
     prompts: PromptSource,
-    searches: tuple[TranscriptSearch, ProposalSearch, ProjectKnowledgeIndex],
-    checkpointer: AsyncPostgresSaver,
+    searches: tuple[TranscriptReader, ProposalReader, ProjectKnowledgeRepository],
+    checkpointer: BaseCheckpointSaver[str],
     tracing: observability.Callbacks,
 ) -> ChatMessageService:
     """`searches` 는 채팅 도구가 찾는 세 색인(전사, 명제, 승인 항목)입니다."""

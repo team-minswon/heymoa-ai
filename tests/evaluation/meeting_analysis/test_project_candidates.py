@@ -1,7 +1,7 @@
 """방금 확정된 결정·할 일이 다음 회의 분석의 프로젝트 대비 후보에 잡히는지 봅니다 — 실물 pgvector + 진짜 임베딩.
 
 `cases/project_relations.json` 의 프로젝트 항목에 무관한 항목(`distractors`)을 더해 색인에 심고, 운영과
-같은 `ProjectCandidates` 로 회의 명제마다 후보를 고릅니다. 기대 쌍 전부(`required` 무관)의 도착 항목이
+같은 `ProjectCandidateService` 로 회의 명제마다 후보를 고릅니다. 기대 쌍 전부(`required` 무관)의 도착 항목이
 그 명제의 후보에 들었는지를 셉니다. 저장된 관계로 넓히는 단계는 관계가 없는 대역으로 건너뜁니다.
 
 돈은 임베딩만 듭니다. `-m eval` 과 `LLM_API_KEY` 가 있어야 돌고, 스키마 fixture 가 pgvector 를 세웁니다.
@@ -19,34 +19,37 @@ import pytest
 from sqlalchemy import text
 
 from benchmarks.meeting.cases import read_meeting_input
-from heymoa.application.dto.knowledge_graph import GraphTraversal, TraversalResult
-from heymoa.application.dto.knowledge_summary import KnowledgeSummary
-from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
+from heymoa.application.dto.knowledge_graph import GraphTraversalDto, TraversalResultDto
+from heymoa.application.dto.knowledge_summary import KnowledgeSummaryDto
+from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
 from heymoa.application.dto.project_knowledge import (
-    KnowledgeEntries,
-    KnowledgeItem,
-    KnowledgeItemRead,
-    KnowledgeItems,
-    KnowledgeItemsRead,
-    KnowledgeReader,
+    KnowledgeEntriesDto,
+    KnowledgeItemDto,
+    KnowledgeItemReadDto,
+    KnowledgeItemsDto,
+    KnowledgeItemsReadDto,
+    KnowledgeReaderDto,
 )
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.services.project_candidates import ProjectCandidates
-from heymoa.application.services.project_index_sync import ProjectIndexSync
+from heymoa.application.services.project_analysis.project_candidate_service import (
+    ProjectCandidateService,
+)
+from heymoa.application.services.project_analysis.project_index_sync_service import (
+    ProjectIndexSyncService,
+)
 from heymoa.domain.value_objects.knowledge_graph import TraversalOutcome
 from heymoa.infrastructure.container import Settings
 from heymoa.infrastructure.container.adapters import build_embeddings_source
 from heymoa.infrastructure.observability.project_candidates import ProjectCandidatesObserver
-from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
-from heymoa.infrastructure.persistence.search import PgProjectKnowledgeIndex
+from heymoa.infrastructure.persistence.search import ProjectKnowledgeDao
 from heymoa.infrastructure.policies.loading import load_policies
+from tests.doubles.database import database_for
 from tests.evaluation.execution import require_api_key
 from tests.evaluation.meeting_analysis.test_project_relations import CASES, approved_item
-from tests.factories.policies import BUDGET, POOL
 
 TESTS_ROOT = Path(__file__).resolve().parents[2]
 RECORD_PATH = TESTS_ROOT.parent / ".cache/eval/meeting_project_candidates.json"
-READER = KnowledgeReader(Tsid(1), Tsid(2))
+READER = KnowledgeReaderDto(Tsid(1), Tsid(2))
 APPROVAL_VERSION = 1
 
 CANDIDATE_RECALL_FLOOR = 1.0
@@ -67,33 +70,37 @@ class _Hit:
 class _Knowledge:
     """골든 셋 항목 전부를 한 페이지로 돌려주는 서버 지식 조회 대역입니다."""
 
-    def __init__(self, items: tuple[ApprovedItem, ...]) -> None:
+    def __init__(self, items: tuple[ApprovedItemDto, ...]) -> None:
         self._items = items
 
     async def read_items(
-        self, reader: KnowledgeReader, query: KnowledgeItemsRead
-    ) -> KnowledgeItems:
-        return KnowledgeItems(APPROVAL_VERSION, KnowledgeEntries(self._items, False, None))
+        self, reader: KnowledgeReaderDto, query: KnowledgeItemsReadDto
+    ) -> KnowledgeItemsDto:
+        return KnowledgeItemsDto(APPROVAL_VERSION, KnowledgeEntriesDto(self._items, False, None))
 
-    async def read_item(self, reader: KnowledgeReader, query: KnowledgeItemRead) -> KnowledgeItem:
+    async def read_item(
+        self, reader: KnowledgeReaderDto, query: KnowledgeItemReadDto
+    ) -> KnowledgeItemDto:
         raise AssertionError("후보 고르기는 항목 상세를 읽지 않습니다")
 
     async def read_summary(
-        self, reader: KnowledgeReader, project_id: Tsid, approval_version: int | None = None
-    ) -> KnowledgeSummary:
+        self, reader: KnowledgeReaderDto, project_id: Tsid, approval_version: int | None = None
+    ) -> KnowledgeSummaryDto:
         raise AssertionError("후보 고르기는 요약을 읽지 않습니다")
 
 
 class _NoRelations:
     """저장된 관계가 없는 프로젝트입니다. 후보를 넓히지 않습니다."""
 
-    async def traverse(self, reader: KnowledgeReader, request: GraphTraversal) -> TraversalResult:
-        return TraversalResult(
+    async def traverse(
+        self, reader: KnowledgeReaderDto, request: GraphTraversalDto
+    ) -> TraversalResultDto:
+        return TraversalResultDto(
             request.approval_version, TraversalOutcome.NO_RELATIONS, (), (), (), 1, 1, 1, 1
         )
 
 
-def _items(number: int, case: dict[str, Any]) -> tuple[ApprovedItem, ...]:
+def _items(number: int, case: dict[str, Any]) -> tuple[ApprovedItemDto, ...]:
     distractors = tuple(
         approved_item({"id": 90_000 + number * 100 + index, "kind": "DECISION", "content": content})
         for index, content in enumerate(CASES["distractors"])
@@ -105,14 +112,12 @@ async def _collect(database_url: str) -> tuple[_Hit, ...]:
     settings = Settings.from_env()
     policies = load_policies()
     policy = policies.meeting_analysis.project_candidates
-    engine = create_engine(database_url, POOL, BUDGET)
+    database = database_for(database_url)
     try:
-        async with engine.begin() as connection:
-            await connection.execute(
-                text("TRUNCATE project_knowledge_index, project_knowledge_versions")
-            )
-        index = PgProjectKnowledgeIndex(
-            create_session_factory(engine),
+        with database.engine.begin() as connection:
+            connection.execute(text("TRUNCATE project_knowledge_index, project_knowledge_versions"))
+        index = ProjectKnowledgeDao(
+            database,
             build_embeddings_source(
                 settings, policies, http=httpx.AsyncClient(), sync_http=httpx.Client()
             ),
@@ -122,8 +127,8 @@ async def _collect(database_url: str) -> tuple[_Hit, ...]:
         for number, case in enumerate(CASES["projects"], 1):
             items = _items(number, case)
             contents = {item.reference: item.content for item in items}
-            candidates = ProjectCandidates(
-                ProjectIndexSync(_Knowledge(items), index),
+            candidates = ProjectCandidateService(
+                ProjectIndexSyncService(_Knowledge(items), index),
                 index,
                 _NoRelations(),
                 policy,
@@ -140,7 +145,7 @@ async def _collect(database_url: str) -> tuple[_Hit, ...]:
                 _Hit(
                     Path(case["input"]).stem,
                     expected["source"],
-                    contents[ApprovedReference(Tsid(expected["target"]), 1)],
+                    contents[ApprovedReferenceDto(Tsid(expected["target"]), 1)],
                     tuple(
                         contents[reference] for reference in chosen[parse_tsid(expected["source"])]
                     ),
@@ -149,7 +154,7 @@ async def _collect(database_url: str) -> tuple[_Hit, ...]:
             )
         return tuple(hits)
     finally:
-        await engine.dispose()
+        database.engine.dispose()
 
 
 @pytest.fixture(scope="session")

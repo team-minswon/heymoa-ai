@@ -3,14 +3,14 @@
 from tsidpy import TSID
 
 from heymoa.application.dto.live import (
-    Change,
-    ClassificationResult,
-    Dropped,
-    LiveSnapshot,
-    ModelInput,
-    Proposal,
+    ChangeDto,
+    ClassificationResultDto,
+    DroppedDto,
+    LiveSnapshotDto,
+    ModelInputDto,
+    ProposalDto,
 )
-from heymoa.application.dto.live import Utterance as SpokenLine
+from heymoa.application.dto.live import UtteranceDto as SpokenLine
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.domain.value_objects.change import DropReason, Operation
 from heymoa.domain.value_objects.live_batching import BatchGate
@@ -30,8 +30,8 @@ POSITIVE = Case("S1", 10, "RETRACT", links_to=4, ambiguous=False)
 NEGATIVE = Case("S1", 12, "DISSENT", links_to=4, ambiguous=False)
 
 
-def _proposal(created_sequence: int) -> Proposal:
-    return Proposal(
+def _proposal(created_sequence: int) -> ProposalDto:
+    return ProposalDto(
         TSID(created_sequence),
         1,
         ProposalKind.DECISION,
@@ -43,10 +43,10 @@ def _proposal(created_sequence: int) -> Proposal:
 
 
 def _result(
-    changes: tuple[Change, ...] = (), drops: tuple[Dropped, ...] = ()
-) -> ClassificationResult:
-    return ClassificationResult(
-        ModelInput((), (), ()),
+    changes: tuple[ChangeDto, ...] = (), drops: tuple[DroppedDto, ...] = ()
+) -> ClassificationResultDto:
+    return ClassificationResultDto(
+        ModelInputDto((), (), ()),
         changes,
         drops,
         len(changes) + len(drops),
@@ -60,8 +60,8 @@ def _result(
     )
 
 
-def _retract(target: Proposal) -> Change:
-    return Change(0, Operation.RETRACT, target, None, None, ())
+def _retract(target: ProposalDto) -> ChangeDto:
+    return ChangeDto(0, Operation.RETRACT, target, None, None, ())
 
 
 def test_라벨이_가리킨_대상을_닫으면_적중이다() -> None:
@@ -95,7 +95,7 @@ def test_결과가_없으면_표를_안_던진다() -> None:
 
 
 def test_역할_때문에_버려진_CLOSE를_따로_센다() -> None:
-    dropped = Dropped(0, DropReason.INVALID_EVIDENCE_ROLE, {"mode": "CLOSE", "target": 1}, 1)
+    dropped = DroppedDto(0, DropReason.INVALID_EVIDENCE_ROLE, {"mode": "CLOSE", "target": 1}, 1)
 
     observation = observe(POSITIVE, _result(drops=(dropped,)), (_proposal(4),))
 
@@ -132,13 +132,13 @@ def test_대상을_맞춘_RETRACT가_섞여_있으면_적중이다() -> None:
 
 def test_대상이_없는_RETRACT는_오표적이다() -> None:
     """`target` 이 `None` 인 RETRACT 는 문법상 CREATE 뿐이라 나올 수 없지만, 적중으로 세지 않습니다."""
-    change = Change(0, Operation.RETRACT, None, None, None, ())
+    change = ChangeDto(0, Operation.RETRACT, None, None, None, ())
 
     assert observe(POSITIVE, _result((change,)), (_proposal(4),)).verdict is Verdict.WRONG_TARGET
 
 
 def test_역할이_아닌_사유로_버려진_CLOSE는_낸_것에만_든다() -> None:
-    dropped = Dropped(0, DropReason.CLOSED_TARGET, {"mode": "CLOSE"}, 1)
+    dropped = DroppedDto(0, DropReason.CLOSED_TARGET, {"mode": "CLOSE"}, 1)
 
     observation = observe(POSITIVE, _result(drops=(dropped,)), (_proposal(4),))
 
@@ -147,7 +147,7 @@ def test_역할이_아닌_사유로_버려진_CLOSE는_낸_것에만_든다() ->
 
 def test_raw가_dict가_아닌_drop은_CLOSE로_세지_않는다() -> None:
     """스키마부터 깨진 출력은 `mode` 를 읽을 자리가 없습니다. 낸 CLOSE 에서 빠집니다."""
-    dropped = Dropped(0, DropReason.SCHEMA_INVALID, "CLOSE", None)
+    dropped = DroppedDto(0, DropReason.SCHEMA_INVALID, "CLOSE", None)
 
     assert observe(POSITIVE, _result(drops=(dropped,)), (_proposal(4),)).emitted_close == 0
 
@@ -166,13 +166,13 @@ NOTE = parse_tsid("0K9GVJT2C4Q2A")
 def _cycle(
     from_sequence: int,
     to_sequence: int,
-    result: ClassificationResult | None,
-    shown: tuple[Proposal, ...] = (),
+    result: ClassificationResultDto | None,
+    shown: tuple[ProposalDto, ...] = (),
 ) -> Cycle:
     batch = tuple(
         SpokenLine(NOTE, sequence, "말", None) for sequence in range(from_sequence, to_sequence + 1)
     )
-    snapshot = LiveSnapshot(
+    snapshot = LiveSnapshotDto(
         NOTE, False, to_sequence, None, from_sequence, to_sequence, None, (), batch, shown
     )
     return Cycle(0, BatchGate.TIME, from_sequence, to_sequence, 1, len(shown), snapshot, result)
@@ -215,7 +215,7 @@ def test_케이스를_덮는_첫_주기로_판정한다() -> None:
 
 
 def test_버려진_CLOSE는_회차마다_더해진다() -> None:
-    dropped = Dropped(0, DropReason.INVALID_EVIDENCE_ROLE, {"mode": "CLOSE"}, 1)
+    dropped = DroppedDto(0, DropReason.INVALID_EVIDENCE_ROLE, {"mode": "CLOSE"}, 1)
     report = _report(_cycle(10, 10, _result(drops=(dropped,)), (_proposal(4),)))
 
     assert summarize([POSITIVE], {"S1": [report, report]}).dropped_close == 2

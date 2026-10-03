@@ -19,7 +19,7 @@ from pydantic import ValidationError
 
 from heymoa.application.dto.chat_plan import Todo
 from heymoa.application.policies.chat import PlanSpec
-from heymoa.application.services.chat_plan import ready, revise_plan, settle
+from heymoa.application.services.chat.plan import ready, revise_plan, settle
 from heymoa.infrastructure.agent.chatbot.branches.explore import TodoGraph, to_brief
 from heymoa.infrastructure.agent.chatbot.orchestrator.branch import Branch, ToolCall
 from heymoa.infrastructure.agent.chatbot.state import (

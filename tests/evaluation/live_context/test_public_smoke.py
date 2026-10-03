@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from heymoa.application.dto.live import ClassificationResult
+from heymoa.application.dto.live import ClassificationResultDto
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
 from heymoa.infrastructure.config.settings import LlmSettings
 from heymoa.infrastructure.llm.prompts import StaticPrompts
@@ -48,7 +48,7 @@ async def test_public_live_context_smoke는_실제_openai로_공개_진단_datas
     )
     judge = build_live_context_judge(api_key, settings.base_url)
 
-    async def classify(case: PublicSmokeCase) -> ClassificationResult:
+    async def classify(case: PublicSmokeCase) -> ClassificationResultDto:
         return await classifier.classify(index.mirror(case.snapshot), run_key=f"smoke_{case.name}")
 
     batch = await run_public_smoke(load_public_smoke_cases(), classify, judge.judge)

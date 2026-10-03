@@ -1,0 +1,256 @@
+import asyncio
+import logging
+import time
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from functools import partial
+
+import anyio
+
+from heymoa.application.dto.project_analysis.input import ProjectInputDto
+from heymoa.application.dto.project_analysis.job import (
+    ProjectAnalysisJobDto,
+    ProjectAnalysisRequestDto,
+    ProjectFailureDto,
+    ProjectPurpose,
+    ProjectSuccessDto,
+)
+from heymoa.application.dto.project_analysis.report import ProjectStage, ProjectStageReportDto
+from heymoa.application.dto.project_analysis.run import (
+    ProjectAnalysisRunDto,
+    ProjectRunConflictError,
+    ProjectRunStatus,
+)
+from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.interfaces.project_analysis import (
+    ProjectAnalysisRunRepository,
+    ProjectResultGeneration,
+    ProjectResultNotifier,
+)
+from heymoa.application.services.failure_sites import failure_where
+from heymoa.application.services.run_claims import let_go
+
+__all__ = ["ProjectExecutionService"]
+
+logger = logging.getLogger(__name__)
+
+SHUTDOWN_CLEANUP_SECONDS = 3.0
+"""종료 중 정리에 쓰는 시간 상한입니다. ECS stopTimeout(120초) 안에서 다른 종료 작업을 밀지 않습니다."""
+
+
+class ProjectExecutionService:
+    def __init__(
+        self,
+        runs: ProjectAnalysisRunRepository,
+        generation: ProjectResultGeneration,
+        notifier: ProjectResultNotifier,
+        *,
+        identifier_factory: Callable[[], Tsid],
+        input_version_factory: Callable[[ProjectInputDto], str],
+        lease_seconds: float,
+        report_stage: Callable[[ProjectStageReportDto], None] | None = None,
+        monotonic: Callable[[], float] = time.perf_counter,
+    ) -> None:
+        self._runs = runs
+        self._generation = generation
+        self._notifier = notifier
+        self._identifier = identifier_factory
+        self._input_version = input_version_factory
+        self._lease_seconds = lease_seconds
+        self._report_stage = report_stage
+        self._monotonic = monotonic
+
+    async def execute_queued(
+        self, request: ProjectAnalysisRequestDto, requested_at: datetime
+    ) -> bool:
+        """큐에서 꺼낸 요청입니다. 결과를 보냈을 때만 참이고, 그때만 메시지를 지웁니다.
+
+        자리는 소비자가 받기 전에 잡아 두었고 겹침은 실행 담당이 막습니다. 담당 기한이 지난 실행은 소유자가
+        죽고 메시지가 다시 나타난 것이라 한 번 처음부터 다시 돌립니다. 우리 종료로 취소되면 그 한 번을
+        쓰지 않도록 새 접수로 되돌립니다 — 배포가 연달아 와도 실패로 굳지 않습니다.
+        """
+        job = self._job(request)
+        run = await self._accept(job)
+        taken = await self._take_over(run)
+        if taken is None:
+            return False
+        if taken.status is not ProjectRunStatus.ACCEPTED:
+            await self._notify(taken, request)
+            return True
+        return await self._run(
+            replace(job, run_id=taken.run_id, input_version=taken.input_version),
+            request,
+            requested_at,
+        )
+
+    async def _run(
+        self, job: ProjectAnalysisJobDto, request: ProjectAnalysisRequestDto, requested_at: datetime
+    ) -> bool:
+        """소유자를 세우고 담당을 쥔 채 생성하고 전달합니다. 다른 태스크가 먼저 시작했으면 거짓입니다.
+
+        취소는 우리 종료라 끊긴 실행을 새 접수로 되돌립니다. 그 밖의 예외는 담당을 그 자리에서 놓아, 다음
+        수신이 담당 기한 만료를 기다리지 않고 끊긴 실행으로 넘겨받습니다.
+        """
+        owner = self._identifier()
+        purpose = job.request.purpose
+        try:
+            with self._measure("start", purpose, job.run_id):
+                run = await self._runs.update(job.run_id, self._claim(owner))
+        except ProjectRunConflictError:
+            logger.info("다른 태스크가 먼저 시작한 프로젝트 분석입니다: run_id=%s", job.run_id)
+            return False
+        logger.info(
+            "프로젝트 분석 실행 시작: run_id=%s owner=%s queued_ms=%d",
+            run.run_id,
+            owner,
+            _elapsed_ms(requested_at, datetime.now(UTC)),
+        )
+        try:
+            run = await self._generate(job, run, owner)
+            await self._notify(run, request)
+        except asyncio.CancelledError:
+            await self._release_after_shutdown(job.run_id, purpose)
+            raise
+        except ProjectRunConflictError:
+            logger.info(
+                "다른 태스크가 넘겨받아 이 프로젝트 분석을 멈췄습니다: run_id=%s owner=%s",
+                job.run_id,
+                owner,
+            )
+            return False
+        except Exception:
+            await let_go(partial(self._runs.update, job.run_id, _drop(owner)), job.run_id)
+            raise
+        return True
+
+    async def _generate(
+        self, job: ProjectAnalysisJobDto, run: ProjectAnalysisRunDto, owner: Tsid
+    ) -> ProjectAnalysisRunDto:
+        with self._measure("generation", run.purpose, run.run_id) as report:
+            result = await self._generation.generate(job)
+            if isinstance(result, ProjectFailureDto):
+                report.outcome = "failure"
+                report.error_type = result.code
+        outcome = (
+            result
+            if isinstance(result, ProjectFailureDto)
+            else ProjectSuccessDto(self._identifier(), result)
+        )
+        with self._measure("save_result", run.purpose, run.run_id):
+            return await self._runs.update_result(run.run_id, owner, outcome)
+
+    def _claim(
+        self, worker: Tsid
+    ) -> Callable[[ProjectAnalysisRunDto, datetime], ProjectAnalysisRunDto]:
+        """보관소 시계의 지금부터 담당 기한(`lease_seconds`)만큼 이 작업자가 맡습니다."""
+        seconds = self._lease_seconds
+        return lambda run, now: run.claim(worker, now + timedelta(seconds=seconds))
+
+    async def _notify(self, run: ProjectAnalysisRunDto, request: ProjectAnalysisRequestDto) -> None:
+        with self._measure("callback", run.purpose, run.run_id):
+            await self._notifier.notify(run, request.callback)
+
+    async def _take_over(self, run: ProjectAnalysisRunDto) -> ProjectAnalysisRunDto | None:
+        """담당 기한이 지난 실행을 넘겨받습니다. 담당 기한이 남았으면 None 입니다(못 잡음).
+
+        만료 판정과 넘겨받기는 보관소가 행을 잠근 한 트랜잭션에서 DB 시계로 합니다.
+        """
+        if run.status is not ProjectRunStatus.RUNNING:
+            return run
+        with self._measure("interrupt", run.purpose, run.run_id):
+            taken = await self._runs.try_update(run.run_id, ProjectAnalysisRunDto.reclaim_expired)
+        if taken is None:
+            logger.info(
+                "다른 태스크가 도는 프로젝트 분석이라 건드리지 않습니다: run_id=%s owner=%s",
+                run.run_id,
+                run.claimed_by,
+            )
+        elif taken.status is ProjectRunStatus.ACCEPTED:
+            logger.warning("끊긴 프로젝트 분석을 처음부터 다시 돌립니다: run_id=%s", run.run_id)
+        else:
+            # 정상 종료가 아닙니다 — 결과가 `EXECUTION_INTERRUPTED` 로 굳고 사용자가 새 요청을 넣어야 풀립니다.
+            logger.warning("끊긴 프로젝트 분석을 중단으로 종결했습니다: run_id=%s", run.run_id)
+        return taken
+
+    async def _release_after_shutdown(self, run_id: Tsid, purpose: ProjectPurpose) -> None:
+        """못 되돌리면 다음 수신이 끊긴 실행으로 보고 한 번 다시 돌립니다. 종료를 오래 붙잡지 않습니다."""
+        with anyio.CancelScope(shield=True), anyio.move_on_after(SHUTDOWN_CLEANUP_SECONDS):
+            try:
+                run = await self._load(run_id, purpose)
+                if run.status is ProjectRunStatus.RUNNING and run.claimed_by is not None:
+                    await self._runs.update(run_id, _unclaim(run.claimed_by))
+                    logger.info(
+                        "종료로 끊긴 프로젝트 분석을 접수로 되돌렸습니다: run_id=%s", run_id
+                    )
+                return
+            except Exception as error:  # noqa: BLE001
+                logger.warning(
+                    "종료로 끊긴 프로젝트 분석을 접수로 못 되돌렸습니다: run_id=%s error_type=%s %s",
+                    run_id,
+                    type(error).__name__,
+                    failure_where(error),
+                )
+                return
+        logger.warning("종료로 끊긴 프로젝트 분석을 되돌리다 시간을 넘겼습니다: run_id=%s", run_id)
+
+    async def _accept(self, job: ProjectAnalysisJobDto) -> ProjectAnalysisRunDto:
+        with self._measure("accept", job.request.purpose) as report:
+            run = await self._runs.get_or_create(job)
+            report.run_id = run.run_id
+            return run
+
+    async def _load(self, run_id: Tsid, purpose: ProjectPurpose) -> ProjectAnalysisRunDto:
+        with self._measure("load", purpose, run_id):
+            run = await self._runs.find_by_id(run_id)
+            if run is None:
+                raise ProjectRunConflictError("보관된 프로젝트 실행이 없습니다")
+            return run
+
+    @contextmanager
+    def _measure(
+        self, stage: ProjectStage, purpose: ProjectPurpose, run_id: Tsid | None = None
+    ) -> Generator[ProjectStageReportDto]:
+        report = ProjectStageReportDto(purpose, stage, run_id)
+        started = self._monotonic()
+        try:
+            yield report
+        except asyncio.CancelledError:
+            report.outcome = "cancelled"
+            report.error_type = "CancelledError"
+            raise
+        except Exception as error:
+            report.outcome = "failure"
+            report.error_type = type(error).__name__
+            raise
+        finally:
+            report.elapsed_ms = max(0, (self._monotonic() - started) * 1000)
+            if self._report_stage is not None:
+                try:
+                    self._report_stage(report)
+                except Exception as error:
+                    logger.debug(
+                        "프로젝트 분석 관측 실패: error_type=%s %s",
+                        type(error).__name__,
+                        failure_where(error),
+                    )
+
+    def _job(self, request: ProjectAnalysisRequestDto) -> ProjectAnalysisJobDto:
+        return ProjectAnalysisJobDto(
+            request, self._identifier(), self._input_version(request.inputs)
+        )
+
+
+def _elapsed_ms(since: datetime, now: datetime) -> int:
+    return int((now - since).total_seconds() * 1000)
+
+
+def _drop(worker: Tsid) -> Callable[[ProjectAnalysisRunDto, datetime], ProjectAnalysisRunDto]:
+    """담당 기한을 지금으로 당겨, 다음 수신이 기다리지 않고 이어받게 합니다."""
+    return lambda run, now: run.drop_claim(worker, now)
+
+
+def _unclaim(worker: Tsid) -> Callable[[ProjectAnalysisRunDto, datetime], ProjectAnalysisRunDto]:
+    """우리 종료로 끊긴 실행을 새 접수로 되돌립니다."""
+    return lambda run, _: run.unclaim(worker)

@@ -1,20 +1,20 @@
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
 
-from heymoa.application.dto.live.result import ClassificationResult
-from heymoa.application.dto.live.snapshot import LiveSnapshot
+from heymoa.application.dto.live.result import ClassificationResultDto
+from heymoa.application.dto.live.snapshot import LiveSnapshotDto
 
 __all__ = ["ContextClassifier"]
 
 
 class ContextClassifier(ABC):
     @abstractmethod
-    async def classify(self, snapshot: LiveSnapshot, *, run_key: str) -> ClassificationResult:
+    async def classify(self, snapshot: LiveSnapshotDto, *, run_key: str) -> ClassificationResultDto:
         """계약 위반과 일시 실패만 typed error로, 예상 밖 실패는 원형으로 올립니다."""
 
     async def stream_results(
-        self, snapshot: LiveSnapshot, *, run_key: str
-    ) -> AsyncIterator[ClassificationResult]:
+        self, snapshot: LiveSnapshotDto, *, run_key: str
+    ) -> AsyncIterator[ClassificationResultDto]:
         """결과를 나오는 대로 냅니다. 뒤 결과가 앞 결과를 대신하고, 마지막이 `classify` 의 결과입니다.
 
         도중에 끊겨도 이미 낸 결과는 그대로 쓸 수 있는 완결된 결과입니다. 오류는 `classify` 와 같습니다.

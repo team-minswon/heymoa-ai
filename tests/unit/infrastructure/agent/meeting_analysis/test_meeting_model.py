@@ -10,15 +10,15 @@ from langchain_core.runnables import RunnableLambda
 from tests.paths import ROOT
 
 from benchmarks.meeting.cases import read_meeting_input
-from heymoa.application.dto.meeting_analysis.input import MeetingInput
-from heymoa.application.dto.meeting_analysis.refinement import LinkInput, LinkPurpose
-from heymoa.application.dto.meeting_analysis.result import EvaluationAxis, EvaluationDrafts
+from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
+from heymoa.application.dto.meeting_analysis.refinement import LinkInputDto, LinkPurpose
+from heymoa.application.dto.meeting_analysis.result import EvaluationAxis, EvaluationDraftsDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import (
     MeetingAnalysisPolicy,
     MeetingInputTooLargeError,
 )
-from heymoa.application.services.meeting_references import resolve_label
+from heymoa.application.services.meeting_analysis.references import resolve_label
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.outputs.meeting import EvaluationOutput
@@ -104,14 +104,14 @@ EVALUATION = {
 }
 
 
-def links_call(meeting: MeetingInput) -> LinkInput:
+def links_call(meeting: MeetingInputDto) -> LinkInputDto:
     proposals = meeting.current_items[:3]
     references = tuple(p.reference for p in proposals)
-    return LinkInput(meeting, LinkPurpose.REFINE, proposals, references, references)
+    return LinkInputDto(meeting, LinkPurpose.REFINE, proposals, references, references)
 
 
 async def test_평가_불가는_오류와_구분하고_구조화_출력_설정을_유지합니다(
-    meeting: MeetingInput,
+    meeting: MeetingInputDto,
 ) -> None:
     model = Model(EVALUATION)
     result = await build(model).generate_evaluation(meeting, Tsid(401))
@@ -121,13 +121,13 @@ async def test_평가_불가는_오류와_구분하고_구조화_출력_설정�
     )
 
 
-async def test_스키마로_읽히지_않는_출력은_오류입니다(meeting: MeetingInput) -> None:
+async def test_스키마로_읽히지_않는_출력은_오류입니다(meeting: MeetingInputDto) -> None:
     with pytest.raises(ValueError):
         await build(Model({"scope": "회의"})).generate_evaluation(meeting, Tsid(401))
 
 
 async def test_입력_예산_초과는_전체를_자르거나_모델을_부르지_않습니다(
-    meeting: MeetingInput,
+    meeting: MeetingInputDto,
 ) -> None:
     model = Model(EVALUATION)
     with pytest.raises(MeetingInputTooLargeError):
@@ -135,7 +135,7 @@ async def test_입력_예산_초과는_전체를_자르거나_모델을_부르�
     assert model.messages == []
 
 
-async def test_모델_대기는_호출_시간_한도에서_끝납니다(meeting: MeetingInput) -> None:
+async def test_모델_대기는_호출_시간_한도에서_끝납니다(meeting: MeetingInputDto) -> None:
     spec = load_policies().meeting_analysis.evaluation.model_copy(update={"timeout_seconds": 0.01})
     with pytest.raises(TimeoutError):
         await build(Model({}, pause=True), evaluation=spec).generate_evaluation(meeting, Tsid(401))
@@ -147,16 +147,16 @@ def _retry() -> Any:
     )
 
 
-async def test_일시적인_모델_실패는_YAML_예산_안에서_복구합니다(meeting: MeetingInput) -> None:
+async def test_일시적인_모델_실패는_YAML_예산_안에서_복구합니다(meeting: MeetingInputDto) -> None:
     model = Model(EVALUATION, failures=[TimeoutError(), TimeoutError()])
     result = await build(model, retry=_retry()).generate_evaluation(meeting, Tsid(401))
-    assert (isinstance(result, EvaluationDrafts), model.invocations) == (
+    assert (isinstance(result, EvaluationDraftsDto), model.invocations) == (
         True,
         _retry().max_attempts,
     )
 
 
-async def test_알_수_없는_모델_실패는_재시도하지_않습니다(meeting: MeetingInput) -> None:
+async def test_알_수_없는_모델_실패는_재시도하지_않습니다(meeting: MeetingInputDto) -> None:
     model = Model(EVALUATION, failures=[RuntimeError("회의 원문")])
     with pytest.raises(RuntimeError):
         await build(model).generate_evaluation(meeting, Tsid(401))
@@ -164,7 +164,7 @@ async def test_알_수_없는_모델_실패는_재시도하지_않습니다(meet
 
 
 async def test_일시적인_모델_실패가_소진되면_마지막_오류를_돌려줍니다(
-    meeting: MeetingInput,
+    meeting: MeetingInputDto,
 ) -> None:
     model = Model(EVALUATION, failures=[TimeoutError(), TimeoutError(), TimeoutError()])
     with pytest.raises(TimeoutError):
@@ -172,14 +172,14 @@ async def test_일시적인_모델_실패가_소진되면_마지막_오류를_�
     assert model.invocations == _retry().max_attempts
 
 
-async def test_구조화_출력_실패는_재시도하지_않습니다(meeting: MeetingInput) -> None:
+async def test_구조화_출력_실패는_재시도하지_않습니다(meeting: MeetingInputDto) -> None:
     model = Model({})
     with pytest.raises(ValueError):
         await build(model).generate_evaluation(meeting, Tsid(401))
     assert model.invocations == 1
 
 
-async def test_관계_다듬기는_자식마다_부모를_번호_그대로_옮깁니다(meeting: MeetingInput) -> None:
+async def test_관계_다듬기는_자식마다_부모를_번호_그대로_옮깁니다(meeting: MeetingInputDto) -> None:
     output = {
         "parents": [
             {
@@ -197,14 +197,14 @@ async def test_관계_다듬기는_자식마다_부모를_번호_그대로_옮�
     assert [(d.child, d.parent, d.kind) for d in drafts.links] == [(2, 1, "IMPLEMENTS")]
 
 
-async def test_관계_다듬기_입력은_관계_종류의_정의를_싣습니다(meeting: MeetingInput) -> None:
+async def test_관계_다듬기_입력은_관계_종류의_정의를_싣습니다(meeting: MeetingInputDto) -> None:
     model = Model({"parents": [], "challenges": []})
     await build(model).link_relations(links_call(meeting), Tsid(401))
     definition = load_policies().relations.rule("IMPLEMENTS").definition
     assert any(definition in str(message.content) for message in model.messages)
 
 
-def test_렌더는_종류별로_묶되_철회와_해결된_질문을_빼지_않습니다(meeting: MeetingInput) -> None:
+def test_렌더는_종류별로_묶되_철회와_해결된_질문을_빼지_않습니다(meeting: MeetingInputDto) -> None:
     """종류 안에서는 원본 순서라 라벨이 1부터 오릅니다. 이력(철회·해결)도 그대로 실립니다."""
     rendered = json.loads(render_meeting(meeting))
     flat = [item for group in rendered["proposals"].values() for item in group]
@@ -221,7 +221,9 @@ def test_렌더는_종류별로_묶되_철회와_해결된_질문을_빼지_않�
     )
 
 
-def test_출력_스키마는_중첩_필드도_누락과_추가를_허용하지_않습니다(meeting: MeetingInput) -> None:
+def test_출력_스키마는_중첩_필드도_누락과_추가를_허용하지_않습니다(
+    meeting: MeetingInputDto,
+) -> None:
     schemas = [
         EvaluationOutput.model_json_schema(),
         link_output(links_call(meeting)).model_json_schema(),
@@ -253,7 +255,7 @@ def test_모델이_보는_라벨은_모두_그_명제로_되돌아갑니다(path
 
 
 async def test_고정_루브릭을_끄면_평가_지시와_입력이_바이트까지_예전과_같습니다(
-    meeting: MeetingInput,
+    meeting: MeetingInputDto,
 ) -> None:
     """예전 순서는 지시가 앞이라 입력 앞 배치를 끄고 견줍니다."""
     policies = load_policies()
@@ -271,7 +273,9 @@ async def test_고정_루브릭을_끄면_평가_지시와_입력이_바이트�
     assert [message.content for message in model.messages] == expected
 
 
-async def test_고정_루브릭을_켜면_축별_기준을_평가_지시에_싣습니다(meeting: MeetingInput) -> None:
+async def test_고정_루브릭을_켜면_축별_기준을_평가_지시에_싣습니다(
+    meeting: MeetingInputDto,
+) -> None:
     evaluation = rubric_on().evaluation
     model = Model(EVALUATION)
     await build(model, evaluation=evaluation).generate_evaluation(meeting, Tsid(401))
@@ -279,7 +283,9 @@ async def test_고정_루브릭을_켜면_축별_기준을_평가_지시에_싣�
     assert any(sentence in message.content for message in model.messages)
 
 
-async def test_고정_루브릭은_실시간_판정의_결정_정의를_함께_싣습니다(meeting: MeetingInput) -> None:
+async def test_고정_루브릭은_실시간_판정의_결정_정의를_함께_싣습니다(
+    meeting: MeetingInputDto,
+) -> None:
     model = Model(EVALUATION)
     await build(model, evaluation=rubric_on().evaluation).generate_evaluation(meeting, Tsid(401))
     holds = load_policies().live.judge.criteria[ProposalKind.DECISION].holds

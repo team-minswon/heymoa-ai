@@ -6,13 +6,13 @@ import yaml
 from langchain_core.language_models import BaseChatModel
 
 from heymoa.application.dto.live import (
-    Change,
-    Citation,
-    ClassificationResult,
-    LiveSnapshot,
-    ModelInput,
-    Proposal,
-    Utterance,
+    ChangeDto,
+    CitationDto,
+    ClassificationResultDto,
+    LiveSnapshotDto,
+    ModelInputDto,
+    ProposalDto,
+    UtteranceDto,
 )
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
@@ -93,8 +93,8 @@ async def test_live_context_golden_case(case: dict[str, Any]) -> None:
         assert "RESOLVE" not in operations
 
 
-def _snapshot(raw: dict[str, Any]) -> LiveSnapshot:
-    return LiveSnapshot(
+def _snapshot(raw: dict[str, Any]) -> LiveSnapshotDto:
+    return LiveSnapshotDto(
         note_id=parse_tsid(raw["noteId"]),
         meeting_ended=raw["meetingEnded"],
         max_sequence=raw["maxSequence"],
@@ -108,12 +108,12 @@ def _snapshot(raw: dict[str, Any]) -> LiveSnapshot:
     )
 
 
-def _utterance(raw: dict[str, Any]) -> Utterance:
-    return Utterance(parse_tsid(raw["segmentId"]), raw["sequence"], raw["text"], None)
+def _utterance(raw: dict[str, Any]) -> UtteranceDto:
+    return UtteranceDto(parse_tsid(raw["segmentId"]), raw["sequence"], raw["text"], None)
 
 
-def _proposal(raw: dict[str, Any]) -> Proposal:
-    return Proposal(
+def _proposal(raw: dict[str, Any]) -> ProposalDto:
+    return ProposalDto(
         id=parse_tsid(raw["id"]),
         revision=raw["revision"],
         kind=ProposalKind(raw["kind"]),
@@ -126,7 +126,7 @@ def _proposal(raw: dict[str, Any]) -> Proposal:
 
 async def _classify(
     case: dict[str, Any], model: "GoldenModel | None" = None
-) -> ClassificationResult:
+) -> ClassificationResultDto:
     double = model or GoldenModel(RawOutput.model_validate(case["rawOutput"]))
     classifier = LiveContextClassifier(
         cast(BaseChatModel, double),
@@ -139,7 +139,7 @@ async def _classify(
     return await classifier.classify(_snapshot(case["snapshot"]), run_key="0K9GVJT2C4Q2E")
 
 
-def _delta(change: Change, model_input: ModelInput) -> dict[str, Any]:
+def _delta(change: ChangeDto, model_input: ModelInputDto) -> dict[str, Any]:
     """변경을 골든이 적어 둔 옛 wire 모양으로 폅니다. fixture 를 다시 찍지 않기 위한 번역입니다."""
     operation = change.operation.value
     common: dict[str, Any] = {"operation": operation, "outputOrdinal": change.output_ordinal}
@@ -178,7 +178,7 @@ def _delta(change: Change, model_input: ModelInput) -> dict[str, Any]:
     return common
 
 
-def _kinds(changes: tuple[Change, ...]) -> set[str]:
+def _kinds(changes: tuple[ChangeDto, ...]) -> set[str]:
     kinds: set[str] = set()
     for change in changes:
         if change.kind is not None:
@@ -187,7 +187,7 @@ def _kinds(changes: tuple[Change, ...]) -> set[str]:
     return kinds
 
 
-def _evidence(items: tuple[Citation, ...], model_input: ModelInput) -> list[dict[str, Any]]:
+def _evidence(items: tuple[CitationDto, ...], model_input: ModelInputDto) -> list[dict[str, Any]]:
     """옛 골든의 줄 번호는 앞 맥락과 이번 발화를 한 번호 공간으로 셌습니다."""
     lines = {
         (u.segment_id.to_string(), u.sequence): number

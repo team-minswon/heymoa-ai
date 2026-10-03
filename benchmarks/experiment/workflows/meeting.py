@@ -13,8 +13,8 @@ from benchmarks.experiment.recording import Row
 from benchmarks.experiment.workflows.port import CaseSet, RunContext
 from benchmarks.meeting.cases import MeetingCase, load_cases
 from benchmarks.meeting.run import RegionOutcome, analyze_meeting
-from heymoa.application.dto.meeting_analysis.agenda import AgendaSummary
-from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, RegionFailure
+from heymoa.application.dto.meeting_analysis.agenda import AgendaSummaryDto
+from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, RegionFailureDto
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 
 
@@ -42,7 +42,7 @@ class MeetingAdapter:
             yield row | await self._analyze(case, run, prompts)
 
     async def _analyze(self, case: MeetingCase, run: RunContext, prompts: StaticPrompts) -> Row:
-        agendas: list[AgendaSummary] = []
+        agendas: list[AgendaSummaryDto] = []
         try:
             outcomes = await analyze_meeting(
                 case,
@@ -59,7 +59,7 @@ class MeetingAdapter:
         return row | {"agenda": agenda_value(agendas[-1])} if agendas else row
 
 
-def agenda_value(summary: AgendaSummary) -> Row:
+def agenda_value(summary: AgendaSummaryDto) -> Row:
     """안건 요약의 단계별 대체 사유입니다. 대체 결과도 영역으로는 성공이라 채점 전에 이것부터 셉니다."""
     return {
         "segmentation": summary.segmentation,
@@ -77,7 +77,7 @@ def region_row(outcomes: tuple[tuple[AnalysisRegion, RegionOutcome], ...]) -> Ro
     failures = [
         f"{region.value}: {outcome.code} {outcome.detail}"
         for region, outcome in outcomes
-        if isinstance(outcome, RegionFailure)
+        if isinstance(outcome, RegionFailureDto)
     ]
     done: Row = {
         "ok": not failures,
@@ -88,7 +88,7 @@ def region_row(outcomes: tuple[tuple[AnalysisRegion, RegionOutcome], ...]) -> Ro
 
 def _region_value(outcome: RegionOutcome) -> Row:
     """결과 버전을 빼 같은 녹음의 두 실행을 같게 둡니다."""
-    if isinstance(outcome, RegionFailure):
+    if isinstance(outcome, RegionFailureDto):
         return {"failure": _to_json_value(outcome)}
     return {"result": _to_json_value(outcome.result)}
 

@@ -8,14 +8,14 @@
 import pytest
 
 from heymoa.application.dto.live import (
-    Change,
-    Citation,
-    ClassificationResult,
-    LiveSnapshot,
-    ModelInput,
-    Proposal,
+    ChangeDto,
+    CitationDto,
+    ClassificationResultDto,
+    LiveSnapshotDto,
+    ModelInputDto,
+    ProposalDto,
 )
-from heymoa.application.dto.live import Utterance as SpokenLine
+from heymoa.application.dto.live import UtteranceDto as SpokenLine
 from heymoa.domain.value_objects.change import CitationRole, Operation
 from heymoa.domain.value_objects.live_batching import BatchGate
 from heymoa.domain.value_objects.proposal import ProposalKind
@@ -43,15 +43,15 @@ def _utterances(count: int, *, gap_ms: int) -> list[Utterance]:
     ]
 
 
-def _spoken(snapshot: LiveSnapshot) -> SpokenLine:
+def _spoken(snapshot: LiveSnapshotDto) -> SpokenLine:
     segment = snapshot.batch[0]
     return SpokenLine(segment.segment_id, segment.sequence, segment.text, None)
 
 
-def _result(changes: tuple[Change, ...], snapshot: LiveSnapshot) -> ClassificationResult:
+def _result(changes: tuple[ChangeDto, ...], snapshot: LiveSnapshotDto) -> ClassificationResultDto:
     batch = tuple(SpokenLine(s.segment_id, s.sequence, s.text, None) for s in snapshot.batch)
-    return ClassificationResult(
-        model_input=ModelInput((), batch, ()),
+    return ClassificationResultDto(
+        model_input=ModelInputDto((), batch, ()),
         changes=changes,
         drops=(),
         raw_delta_count=len(changes),
@@ -69,14 +69,14 @@ class _Recorder:
     """cycle 마다 snapshot 을 검증하고, 번갈아 CREATE 와 REAFFIRM 을 낸다."""
 
     def __init__(self) -> None:
-        self.seen: list[LiveSnapshot] = []
+        self.seen: list[LiveSnapshotDto] = []
         self._tokenizer = TiktokenCodec()
 
-    async def __call__(self, snapshot: LiveSnapshot) -> ClassificationResult:
+    async def __call__(self, snapshot: LiveSnapshotDto) -> ClassificationResultDto:
         self.seen.append(snapshot)
-        citations = (Citation(_spoken(snapshot), CitationRole.SUPPORTS),)
+        citations = (CitationDto(_spoken(snapshot), CitationRole.SUPPORTS),)
         if not snapshot.proposals:
-            delta = Change(
+            delta = ChangeDto(
                 output_ordinal=0,
                 operation=Operation.CREATE,
                 target=None,
@@ -86,10 +86,10 @@ class _Recorder:
             )
         else:
             head = snapshot.proposals[0]
-            delta = Change(
+            delta = ChangeDto(
                 output_ordinal=0,
                 operation=Operation.REAFFIRM,
-                target=Proposal(
+                target=ProposalDto(
                     head.id,
                     head.revision,
                     head.kind,

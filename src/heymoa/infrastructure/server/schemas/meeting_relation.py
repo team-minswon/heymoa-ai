@@ -4,8 +4,8 @@ from typing import Annotated
 
 from pydantic import ConfigDict, Field
 
-from heymoa.application.dto.meeting_analysis.input import ProposalReference
-from heymoa.application.dto.meeting_analysis.result import MeetingRelation
+from heymoa.application.dto.meeting_analysis.input import ProposalReferenceDto
+from heymoa.application.dto.meeting_analysis.result import MeetingRelationDto
 from heymoa.domain.value_objects.meeting_relation import RelationJudgment
 from heymoa.infrastructure.server.schemas.base import ServerBody
 from heymoa.infrastructure.server.schemas.wire import TsidWire
@@ -31,7 +31,7 @@ class MeetingRelationBody(ServerBody):
     citations: list[TsidWire]
 
     @classmethod
-    def of(cls, relation: MeetingRelation) -> "MeetingRelationBody":
+    def of(cls, relation: MeetingRelationDto) -> "MeetingRelationBody":
         return cls(
             source=_reference(relation.source),
             target=_reference(relation.target),
@@ -44,5 +44,5 @@ class MeetingRelationBody(ServerBody):
         )
 
 
-def _reference(reference: ProposalReference) -> RelationReferenceBody:
+def _reference(reference: ProposalReferenceDto) -> RelationReferenceBody:
     return RelationReferenceBody(proposal_id=str(reference.id), revision=reference.revision)

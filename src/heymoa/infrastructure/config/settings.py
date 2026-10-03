@@ -70,7 +70,7 @@ class EnvSettings(BaseSettings):
 
 
 class DatabaseSettings(EnvSettings):
-    """접속·대기·TCP 설정입니다. 풀 크기와 lane 별 몫은 정책(`DatabasePolicy`)이 갖습니다."""
+    """접속 주소입니다. 풀 크기 · 끊긴 연결 감지는 엔진(`persistence/database/engine.py`)이 갖습니다."""
 
     url: str = Field(
         default=DEFAULT_DATABASE_URL,
@@ -79,25 +79,6 @@ class DatabaseSettings(EnvSettings):
         description="psycopg3는 같은 URL로 동기·비동기를 처리해서 Alembic과 앱이 하나를 공유합니다.",
     )
     echo: bool = Field(default=False, alias="DB_ECHO")
-    pool_timeout_seconds: float = Field(default=30, gt=0, alias="DB_POOL_TIMEOUT_SECONDS")
-    checkpoint_pool_timeout_seconds: float = Field(
-        default=10, gt=0, alias="DB_CHECKPOINT_POOL_TIMEOUT_SECONDS"
-    )
-    """checkpoint 연결을 기다리는 상한입니다. 쿼리 하나의 상한(정책)과 같은 크기라, 앞 쿼리가
-    끊길 때까지 기다린 뒤에도 못 받으면 그 턴만 실패합니다."""
-    checkpoint_keepalives: bool = Field(default=True, alias="DB_CHECKPOINT_KEEPALIVES")
-    checkpoint_keepalives_idle_seconds: int = Field(
-        default=30, ge=0, alias="DB_CHECKPOINT_KEEPALIVES_IDLE_SECONDS"
-    )
-    checkpoint_keepalives_interval_seconds: int = Field(
-        default=10, ge=0, alias="DB_CHECKPOINT_KEEPALIVES_INTERVAL_SECONDS"
-    )
-    checkpoint_keepalives_count: int = Field(
-        default=3, ge=0, alias="DB_CHECKPOINT_KEEPALIVES_COUNT"
-    )
-    checkpoint_tcp_user_timeout_ms: int = Field(
-        default=10_000, ge=0, alias="DB_CHECKPOINT_TCP_USER_TIMEOUT_MS"
-    )
 
 
 class LlmSettings(EnvSettings):

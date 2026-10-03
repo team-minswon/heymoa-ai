@@ -1,7 +1,12 @@
 from datetime import UTC
 
-from heymoa.application.dto.live import LiveSnapshot, Proposal, SnapshotValidationError, Utterance
-from heymoa.application.dto.live.segments import CommittedSegment
+from heymoa.application.dto.live import (
+    LiveSnapshotDto,
+    ProposalDto,
+    SnapshotValidationError,
+    UtteranceDto,
+)
+from heymoa.application.dto.live.segments import CommittedSegmentDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid, validate_tsid_wire
 from heymoa.application.interfaces.live.errors import LiveContractError
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
@@ -34,8 +39,8 @@ def parse_wire_tsid(value: str, path: str) -> Tsid:
         raise LiveContractError(_failure_message(path, error)) from error
 
 
-def to_committed_segment(body: CommittedSegmentBody, path: str) -> CommittedSegment:
-    return CommittedSegment(
+def to_committed_segment(body: CommittedSegmentBody, path: str) -> CommittedSegmentDto:
+    return CommittedSegmentDto(
         segment_id=parse_wire_tsid(body.segment_id, path),
         sequence=body.sequence,
         text=body.text,
@@ -43,9 +48,9 @@ def to_committed_segment(body: CommittedSegmentBody, path: str) -> CommittedSegm
     )
 
 
-def _to_utterance(body: TranscriptSegmentBody, path: str) -> Utterance:
+def _to_utterance(body: TranscriptSegmentBody, path: str) -> UtteranceDto:
     """snapshot 의 발화 한 줄을 표준 모양으로 옮깁니다. 앞 맥락이든 이번 배치든 같습니다."""
-    return Utterance(
+    return UtteranceDto(
         segment_id=parse_wire_tsid(body.segment_id, path),
         sequence=body.sequence,
         text=body.text,
@@ -53,9 +58,9 @@ def _to_utterance(body: TranscriptSegmentBody, path: str) -> Utterance:
     )
 
 
-def _to_proposal(body: ProposalHeadBody, path: str) -> Proposal:
+def _to_proposal(body: ProposalHeadBody, path: str) -> ProposalDto:
     """명제의 현재 판을 표준 모양으로 옮깁니다. `closeReason` 은 계약의 것이라 여기서 끝납니다."""
-    return Proposal(
+    return ProposalDto(
         id=parse_wire_tsid(body.proposal_id, path),
         revision=body.revision,
         kind=ProposalKind(body.kind),
@@ -68,7 +73,7 @@ def _to_proposal(body: ProposalHeadBody, path: str) -> Proposal:
 
 def to_snapshot(
     body: SnapshotBody, path: str, *, context_from_sequence: int | None
-) -> LiveSnapshot:
+) -> LiveSnapshotDto:
     """스냅샷 응답을 우리 말로 옮깁니다. 계약 필드 이름은 여기서 끝납니다.
 
     Args:
@@ -86,8 +91,8 @@ def to_snapshot(
 
 def _to_live_snapshot(
     body: SnapshotBody, path: str, context_from_sequence: int | None
-) -> LiveSnapshot:
-    return LiveSnapshot(
+) -> LiveSnapshotDto:
+    return LiveSnapshotDto(
         note_id=parse_wire_tsid(body.note_id, path),
         meeting_ended=body.meeting_ended,
         max_sequence=body.max_sequence,

@@ -7,19 +7,19 @@
 from dataclasses import replace
 from datetime import date
 
-from heymoa.application.dto.meeting_analysis.assignment import AssigneeDraft
-from heymoa.application.dto.meeting_analysis.input import MeetingInput, ProposalReference
+from heymoa.application.dto.meeting_analysis.assignment import AssigneeDraftDto
+from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, ProposalReferenceDto
 from heymoa.application.dto.meeting_analysis.project_relation import (
-    FieldChange,
-    ProjectRelationDraft,
-    ProjectRelationDrafts,
-    ProjectRelationInput,
-    TaskChange,
-    TaskChangeDraft,
+    FieldChangeDto,
+    ProjectRelationDraftDto,
+    ProjectRelationDraftsDto,
+    ProjectRelationInputDto,
+    TaskChangeDraftDto,
+    TaskChangeDto,
 )
-from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
+from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.services.meeting_project_relations import (
+from heymoa.application.services.meeting_analysis.relations.project_relations import (
     ProjectRelationScreening,
     screen_project_relations,
 )
@@ -28,11 +28,18 @@ from heymoa.domain.value_objects.project_relation import ProjectRelationKind
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
 
-DECISION = ApprovedItem(
-    ApprovedReference(Tsid(50), 1), ProposalKind.DECISION, "이전 결정", True, None, None, None, ()
+DECISION = ApprovedItemDto(
+    ApprovedReferenceDto(Tsid(50), 1),
+    ProposalKind.DECISION,
+    "이전 결정",
+    True,
+    None,
+    None,
+    None,
+    (),
 )
-TASK = ApprovedItem(
-    ApprovedReference(Tsid(60), 2),
+TASK = ApprovedItemDto(
+    ApprovedReferenceDto(Tsid(60), 2),
     ProposalKind.ACTION_ITEM,
     "캐시 설정 문서화",
     True,
@@ -41,66 +48,68 @@ TASK = ApprovedItem(
     None,
     (Tsid(70),),
 )
-T1 = ProposalReference(Tsid(3), 1)
+T1 = ProposalReferenceDto(Tsid(3), 1)
 
 
-def _relation(kind: ProjectRelationKind, source: str, target: int) -> ProjectRelationDraft:
-    return ProjectRelationDraft(kind, source, target, RelationJudgment.PROPOSED, "이유", None, (1,))
+def _relation(kind: ProjectRelationKind, source: str, target: int) -> ProjectRelationDraftDto:
+    return ProjectRelationDraftDto(
+        kind, source, target, RelationJudgment.PROPOSED, "이유", None, (1,)
+    )
 
 
 def _change(
     source: str,
     target: int,
     *,
-    assignee: FieldChange[AssigneeDraft | None] | None = None,
-    due: FieldChange[str | None] | None = None,
-) -> TaskChangeDraft:
-    return TaskChangeDraft(source, target, assignee, due, "변경", (2,))
+    assignee: FieldChangeDto[AssigneeDraftDto | None] | None = None,
+    due: FieldChangeDto[str | None] | None = None,
+) -> TaskChangeDraftDto:
+    return TaskChangeDraftDto(source, target, assignee, due, "변경", (2,))
 
 
 def _screen(
-    meeting: MeetingInput,
-    relations: tuple[ProjectRelationDraft, ...] = (),
-    changes: tuple[TaskChangeDraft, ...] = (),
+    meeting: MeetingInputDto,
+    relations: tuple[ProjectRelationDraftDto, ...] = (),
+    changes: tuple[TaskChangeDraftDto, ...] = (),
 ) -> ProjectRelationScreening:
     return screen_project_relations(
-        ProjectRelationInput(meeting, (), (DECISION, TASK), ()),
-        ProjectRelationDrafts(relations, changes),
+        ProjectRelationInputDto(meeting, (), (DECISION, TASK), ()),
+        ProjectRelationDraftsDto(relations, changes),
     )
 
 
-def test_대체_관계에는_끝낼_표시를_붙입니다(meeting: MeetingInput) -> None:
+def test_대체_관계에는_끝낼_표시를_붙입니다(meeting: MeetingInputDto) -> None:
     screening = _screen(meeting, (_relation(ProjectRelationKind.REPLACES, "D1", 1),))
     assert [(item.label, item.ends_target) for item in screening.relations] == [("대체", True)]
 
 
-def test_완료_관계는_도착_할_일의_상태_변경_제안을_만듭니다(meeting: MeetingInput) -> None:
+def test_완료_관계는_도착_할_일의_상태_변경_제안을_만듭니다(meeting: MeetingInputDto) -> None:
     screening = _screen(meeting, (_relation(ProjectRelationKind.COMPLETES, "T1", 2),))
     assert screening.task_changes == (
-        TaskChange(T1, TASK.reference, TaskStatus.COMPLETED, None, None, "이유", (Tsid(101),)),
+        TaskChangeDto(T1, TASK.reference, TaskStatus.COMPLETED, None, None, "이유", (Tsid(101),)),
     )
 
 
-def test_모델이_낸_같은_할_일_변경에_완료_상태를_싣습니다(meeting: MeetingInput) -> None:
+def test_모델이_낸_같은_할_일_변경에_완료_상태를_싣습니다(meeting: MeetingInputDto) -> None:
     screening = _screen(
         meeting,
         (_relation(ProjectRelationKind.COMPLETES, "T1", 2),),
-        (_change("T1", 2, due=FieldChange("2026-09-20")),),
+        (_change("T1", 2, due=FieldChangeDto("2026-09-20")),),
     )
     assert screening.task_changes == (
-        TaskChange(
+        TaskChangeDto(
             T1,
             TASK.reference,
             TaskStatus.COMPLETED,
             None,
-            FieldChange(date(2026, 9, 20)),
+            FieldChangeDto(date(2026, 9, 20)),
             "변경",
             (Tsid(102),),
         ),
     )
 
 
-def test_허용하지_않는_방향과_철회한_출발은_그_관계만_버립니다(meeting: MeetingInput) -> None:
+def test_허용하지_않는_방향과_철회한_출발은_그_관계만_버립니다(meeting: MeetingInputDto) -> None:
     screening = _screen(
         meeting,
         (
@@ -112,21 +121,21 @@ def test_허용하지_않는_방향과_철회한_출발은_그_관계만_버립�
     assert (len(screening.relations), len(screening.dropped)) == (1, 2)
 
 
-def test_할_일이_아닌_도착의_변경과_표_밖_도착은_버립니다(meeting: MeetingInput) -> None:
+def test_할_일이_아닌_도착의_변경과_표_밖_도착은_버립니다(meeting: MeetingInputDto) -> None:
     screening = _screen(
         meeting,
         (_relation(ProjectRelationKind.MENTIONS, "D1", 9),),
-        (_change("D1", 1, due=FieldChange("2026-09-20")),),
+        (_change("D1", 1, due=FieldChangeDto("2026-09-20")),),
     )
     assert (screening.relations, screening.task_changes, len(screening.dropped)) == ((), (), 2)
 
 
-def test_빈_조건은_없음으로_둡니다(meeting: MeetingInput) -> None:
+def test_빈_조건은_없음으로_둡니다(meeting: MeetingInputDto) -> None:
     draft = replace(_relation(ProjectRelationKind.COEXISTS, "D1", 1), conditions="  ")
     assert [item.conditions for item in _screen(meeting, (draft,)).relations] == [None]
 
 
-def test_같은_할_일에_완료와_취소가_함께_오면_뒤의_것을_버립니다(meeting: MeetingInput) -> None:
+def test_같은_할_일에_완료와_취소가_함께_오면_뒤의_것을_버립니다(meeting: MeetingInputDto) -> None:
     screening = _screen(
         meeting,
         (
@@ -140,65 +149,77 @@ def test_같은_할_일에_완료와_취소가_함께_오면_뒤의_것을_버�
     ) == ([ProjectRelationKind.COMPLETES], [TaskStatus.COMPLETED])
 
 
-def test_같은_관계가_두_번_오면_첫_관계만_둡니다(meeting: MeetingInput) -> None:
+def test_같은_관계가_두_번_오면_첫_관계만_둡니다(meeting: MeetingInputDto) -> None:
     first = replace(_relation(ProjectRelationKind.REPLACES, "D1", 1), reason="첫 이유")
     second = replace(first, reason="둘째 이유")
     assert [item.reason for item in _screen(meeting, (first, second)).relations] == ["첫 이유"]
 
 
-def test_같은_할_일_변경이_두_번_오면_첫_변경만_둡니다(meeting: MeetingInput) -> None:
+def test_같은_할_일_변경이_두_번_오면_첫_변경만_둡니다(meeting: MeetingInputDto) -> None:
     screening = _screen(
         meeting,
         changes=(
-            _change("T1", 2, due=FieldChange("2026-09-20")),
-            _change("T1", 2, due=FieldChange("2026-09-30")),
+            _change("T1", 2, due=FieldChangeDto("2026-09-20")),
+            _change("T1", 2, due=FieldChangeDto("2026-09-30")),
         ),
     )
-    assert [item.due for item in screening.task_changes] == [FieldChange(date(2026, 9, 20))]
+    assert [item.due for item in screening.task_changes] == [FieldChangeDto(date(2026, 9, 20))]
 
 
-def test_완료_관계_없이_바꿀_것이_없는_할_일_변경은_버립니다(meeting: MeetingInput) -> None:
+def test_완료_관계_없이_바꿀_것이_없는_할_일_변경은_버립니다(meeting: MeetingInputDto) -> None:
     assert _screen(meeting, changes=(_change("T1", 2),)).task_changes == ()
 
 
-def test_날짜가_아닌_기한_변경은_그_필드만_미변경으로_둡니다(meeting: MeetingInput) -> None:
+def test_날짜가_아닌_기한_변경은_그_필드만_미변경으로_둡니다(meeting: MeetingInputDto) -> None:
     screening = _screen(
         meeting,
-        changes=(_change("T1", 2, assignee=FieldChange(None), due=FieldChange("다음 주")),),
+        changes=(_change("T1", 2, assignee=FieldChangeDto(None), due=FieldChangeDto("다음 주")),),
     )
     assert screening.task_changes == (
-        TaskChange(T1, TASK.reference, None, FieldChange(None), None, "변경", (Tsid(102),)),
+        TaskChangeDto(T1, TASK.reference, None, FieldChangeDto(None), None, "변경", (Tsid(102),)),
     )
 
 
-def test_요청_밖_담당은_그_필드만_미변경으로_둡니다(meeting: MeetingInput) -> None:
+def test_요청_밖_담당은_그_필드만_미변경으로_둡니다(meeting: MeetingInputDto) -> None:
     screening = _screen(
         meeting,
         changes=(
-            _change("T1", 2, assignee=FieldChange(AssigneeDraft(9, None)), due=FieldChange(None)),
+            _change(
+                "T1",
+                2,
+                assignee=FieldChangeDto(AssigneeDraftDto(9, None)),
+                due=FieldChangeDto(None),
+            ),
         ),
     )
     assert screening.task_changes == (
-        TaskChange(T1, TASK.reference, None, None, FieldChange(None), "변경", (Tsid(102),)),
+        TaskChangeDto(T1, TASK.reference, None, None, FieldChangeDto(None), "변경", (Tsid(102),)),
     )
 
 
-def test_화자_정보가_없는_회의는_담당_지정_변경만_미변경으로_둡니다(meeting: MeetingInput) -> None:
+def test_화자_정보가_없는_회의는_담당_지정_변경만_미변경으로_둡니다(
+    meeting: MeetingInputDto,
+) -> None:
     """할 일 변경에는 후보 칸이 없어, 발화의 주인을 모르는 회의에서는 새 담당을 박지 않습니다."""
     speakerless = replace(meeting, read=replace(meeting.read, speakers_processed=False))
     screening = _screen(
         speakerless,
         changes=(
-            _change("T1", 2, assignee=FieldChange(AssigneeDraft(1, None)), due=FieldChange(None)),
+            _change(
+                "T1",
+                2,
+                assignee=FieldChangeDto(AssigneeDraftDto(1, None)),
+                due=FieldChangeDto(None),
+            ),
         ),
     )
     assert screening.task_changes == (
-        TaskChange(T1, TASK.reference, None, None, FieldChange(None), "변경", (Tsid(102),)),
+        TaskChangeDto(T1, TASK.reference, None, None, FieldChangeDto(None), "변경", (Tsid(102),)),
     )
 
 
 def test_프로젝트_관계는_판단만_바꿔_다시_만들어도_끝낼_표시를_유지합니다(
-    meeting: MeetingInput,
+    meeting: MeetingInputDto,
 ) -> None:
     (relation,) = _screen(meeting, (_relation(ProjectRelationKind.REPLACES, "D1", 1),)).relations
     assert replace(relation, judgment=RelationJudgment.UNCERTAIN).ends_target is True

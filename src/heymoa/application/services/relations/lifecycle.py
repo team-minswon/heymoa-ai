@@ -13,10 +13,10 @@ from heymoa.domain.value_objects.relation_lifecycle import (
     Actor,
     EndpointChange,
     Reaction,
-    RelationEdge,
-    RelationEvent,
+    RelationEdgeVo,
     RelationEventType,
-    RelationState,
+    RelationEventVo,
+    RelationStateVo,
 )
 
 __all__ = [
@@ -35,24 +35,24 @@ __all__ = [
 class RelationContext:
     """사건을 만들 때 읽는 현재 모습입니다. 명제의 종류와 판은 변화가 반영된 뒤의 값입니다."""
 
-    states: Mapping[RelationEdge, RelationState]
+    states: Mapping[RelationEdgeVo, RelationStateVo]
     kinds: Mapping[str, ProposalKind]
     revisions: Mapping[str, int]
     """명제 → 현재 판입니다. 사건에 걸리는 명제는 전부 들어 있어야 합니다."""
-    rejected_evidence: frozenset[tuple[RelationEdge, str]] = frozenset()
+    rejected_evidence: frozenset[tuple[RelationEdgeVo, str]] = frozenset()
     """사람이 기각한 관계와 그때의 근거입니다. 같은 근거로는 다시 제안하지 않습니다."""
 
     def event(
         self,
         type_: RelationEventType,
-        edge: RelationEdge,
+        edge: RelationEdgeVo,
         *,
         reason: str = "",
         keep: bool = True,
-        origin: RelationEdge | None = None,
-    ) -> RelationEvent:
+        origin: RelationEdgeVo | None = None,
+    ) -> RelationEventVo:
         actor = Actor.USER if type_.is_human_decision() else Actor.AI
-        return RelationEvent(
+        return RelationEventVo(
             type_,
             edge,
             actor,
@@ -73,8 +73,8 @@ class ObservedChange:
 
 
 def propose_relation(
-    context: RelationContext, edge: RelationEdge, evidence: str, policy: RelationPolicy
-) -> tuple[RelationEvent, ...]:
+    context: RelationContext, edge: RelationEdgeVo, evidence: str, policy: RelationPolicy
+) -> tuple[RelationEventVo, ...]:
     """새 관계를 제안합니다. 기각된 근거면 아무것도 내지 않습니다.
 
     Raises:
@@ -100,19 +100,19 @@ def propose_relation(
 
 def react_to_change(
     context: RelationContext, change: ObservedChange, policy: RelationPolicy
-) -> tuple[RelationEvent, ...]:
+) -> tuple[RelationEventVo, ...]:
     """끝점 명제의 변화에 그 명제에 직접 걸린 관계만 반응합니다. 이웃의 이웃으로 번지지 않습니다."""
     reaction = policy.reactions[change.change]
-    events: list[RelationEvent] = []
+    events: list[RelationEventVo] = []
     for edge in _open_touching(context, change.proposition):
         events += _react(context, reaction, edge, change, policy)
     return tuple(events)
 
 
-def rejected_evidence(events: Sequence[RelationEvent]) -> frozenset[tuple[RelationEdge, str]]:
+def rejected_evidence(events: Sequence[RelationEventVo]) -> frozenset[tuple[RelationEdgeVo, str]]:
     """사람이 기각한 관계마다, 기각 직전에 그 관계를 제안한 근거를 모읍니다."""
-    asserted: dict[RelationEdge, str] = {}
-    rejected: set[tuple[RelationEdge, str]] = set()
+    asserted: dict[RelationEdgeVo, str] = {}
+    rejected: set[tuple[RelationEdgeVo, str]] = set()
     for event in events:
         if event.type is RelationEventType.ASSERTED:
             asserted[event.edge] = event.reason
@@ -121,21 +121,25 @@ def rejected_evidence(events: Sequence[RelationEvent]) -> frozenset[tuple[Relati
     return frozenset(rejected)
 
 
-def rejudge_relation(context: RelationContext, edge: RelationEdge, keep: bool) -> RelationEvent:
+def rejudge_relation(context: RelationContext, edge: RelationEdgeVo, keep: bool) -> RelationEventVo:
     """재판정 결과를 기록합니다. 사람이 판단한 관계는 차이만 남깁니다."""
     if context.states[edge].human_decided:
         return context.event(RelationEventType.DIFF_FOR_REVIEW, edge, reason="REJUDGE", keep=keep)
     return context.event(RelationEventType.REJUDGED, edge, keep=keep)
 
 
-def withdraw_relation(context: RelationContext, edge: RelationEdge, evidence: str) -> RelationEvent:
+def withdraw_relation(
+    context: RelationContext, edge: RelationEdgeVo, evidence: str
+) -> RelationEventVo:
     """발화를 근거로 관계를 철회합니다. 사람이 판단한 관계는 차이만 남깁니다."""
     if context.states[edge].human_decided:
         return context.event(RelationEventType.DIFF_FOR_REVIEW, edge, reason="WITHDRAW")
     return context.event(RelationEventType.WITHDRAWN, edge, reason=evidence)
 
 
-def decide_relation(context: RelationContext, edge: RelationEdge, approve: bool) -> RelationEvent:
+def decide_relation(
+    context: RelationContext, edge: RelationEdgeVo, approve: bool
+) -> RelationEventVo:
     type_ = RelationEventType.APPROVED if approve else RelationEventType.REJECTED
     return context.event(type_, edge)
 
@@ -143,10 +147,10 @@ def decide_relation(context: RelationContext, edge: RelationEdge, approve: bool)
 def _react(
     context: RelationContext,
     reaction: Reaction,
-    edge: RelationEdge,
+    edge: RelationEdgeVo,
     change: ObservedChange,
     policy: RelationPolicy,
-) -> list[RelationEvent]:
+) -> list[RelationEventVo]:
     if reaction is Reaction.KEEP:
         return []
     if reaction is Reaction.REJUDGE:
@@ -165,8 +169,8 @@ def _react(
 
 
 def _repoint(
-    context: RelationContext, edge: RelationEdge, change: ObservedChange, policy: RelationPolicy
-) -> list[RelationEvent]:
+    context: RelationContext, edge: RelationEdgeVo, change: ObservedChange, policy: RelationPolicy
+) -> list[RelationEventVo]:
     """원래 관계를 무효로 하고, 옮긴 관계가 끝점 표에 맞고 기각된 적 없을 때만 새로 제안합니다."""
     if change.into is None:
         raise ValueError("병합에는 남는 명제가 필요합니다")
@@ -175,7 +179,7 @@ def _repoint(
     events = [context.event(RelationEventType.INVALIDATED, edge, reason="MERGED")]
     if source == target:
         return events
-    moved = RelationEdge(source, target, edge.kind)
+    moved = RelationEdgeVo(source, target, edge.kind)
     current = context.states.get(moved)
     fits = policy.accepts(moved.kind, context.kinds[source], context.kinds[target])
     rejected = (moved, "MERGED") in context.rejected_evidence
@@ -186,7 +190,7 @@ def _repoint(
     return events
 
 
-def _open_touching(context: RelationContext, proposition: str) -> list[RelationEdge]:
+def _open_touching(context: RelationContext, proposition: str) -> list[RelationEdgeVo]:
     """명제에 걸린 열린 관계입니다. 다른 끝점이 닫혀 이번 cycle 에 보이지 않으면 뺍니다.
 
     스냅숏은 열린 명제만 싣습니다. 닫힌 끝점은 종류도 판도 없어 다시 판정할 수 없습니다.

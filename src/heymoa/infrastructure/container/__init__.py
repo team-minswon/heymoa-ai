@@ -3,8 +3,6 @@
 지키는 것 둘입니다. **엮기만 하고 판단은 안 합니다** — 무엇을 고를지는 `.env`와 yml이
 정합니다. **수명이 `container()` 하나입니다** — 여는 자리가 하나여야 닫는 자리도 하나고,
 흩어지면 종료 때 새는 것이 생깁니다.
-
-async인 이유는 `AsyncPostgresSaver`가 만들 때 실행 중인 루프를 요구해서입니다.
 """
 
 import asyncio
@@ -17,19 +15,22 @@ from typing import Any, Protocol
 
 import httpx
 import redis.asyncio as valkey
-from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
-from sqlalchemy.ext.asyncio import AsyncEngine
+from langgraph.checkpoint.base import BaseCheckpointSaver
 
-from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequest
-from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequest
+from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequestDto
+from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequestDto
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.turn_stream import TurnStream
 from heymoa.application.policies.callback import TrustedOrigins
 from heymoa.application.policies.runtime import ChatAdmissionPolicy, ChatDrainPolicy
-from heymoa.application.services.chat_message import ChatMessageService
+from heymoa.application.services.chat.chat_message_service import ChatMessageService
 from heymoa.application.services.failure_sites import failure_where
-from heymoa.application.services.meeting_execution import MeetingExecution
-from heymoa.application.services.project_execution import ProjectExecution
+from heymoa.application.services.meeting_analysis.meeting_execution_service import (
+    MeetingExecutionService,
+)
+from heymoa.application.services.project_analysis.project_execution_service import (
+    ProjectExecutionService,
+)
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
@@ -59,6 +60,7 @@ from heymoa.infrastructure.container.analysis_lanes import (
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.lanes import build_chat, deleted_note_sweep, queue_consumer
 from heymoa.infrastructure.container.live_lanes import build_judge_client, live_dispatch, live_index
+from heymoa.infrastructure.injection import Registry
 from heymoa.infrastructure.llm import drift
 from heymoa.infrastructure.llm.prompts import (
     ProductionPrompts,
@@ -71,15 +73,12 @@ from heymoa.infrastructure.llm.startup import (
     verify_gateway,
 )
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
-from heymoa.infrastructure.observability.database_pool import DatabasePoolObserver
+from heymoa.infrastructure.observability.database import OtelTransactionMetrics
 from heymoa.infrastructure.observability.loop_lag import LoopLagObserver
 from heymoa.infrastructure.observability.tasks import report_task_exit
-from heymoa.infrastructure.persistence.checkpoints import (
-    create_checkpoint_pool,
-    create_checkpointer,
-    setup_checkpoints,
-)
-from heymoa.infrastructure.persistence.engine import create_engine
+from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgCheckpointSaver
+from heymoa.infrastructure.persistence.database.engine import create_engine
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.search import Embeddings
 from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
 from heymoa.infrastructure.persistence.valkey import create_valkey
@@ -89,8 +88,8 @@ from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer
 
 __all__ = ["Container", "Settings", "assemble", "container"]
 
-type MeetingRequestParser = Callable[[Mapping[str, Any], TrustedOrigins], MeetingAnalysisRequest]
-type ProjectRequestParser = Callable[[Mapping[str, Any], TrustedOrigins], ProjectAnalysisRequest]
+type MeetingRequestParser = Callable[[Mapping[str, Any], TrustedOrigins], MeetingAnalysisRequestDto]
+type ProjectRequestParser = Callable[[Mapping[str, Any], TrustedOrigins], ProjectAnalysisRequestDto]
 
 logger = logging.getLogger(__name__)
 
@@ -108,24 +107,24 @@ class Container:
     """
 
     settings: Settings
-    meeting_analysis: MeetingExecution
-    project_analysis: ProjectExecution
+    meeting_analysis: MeetingExecutionService
+    project_analysis: ProjectExecutionService
     chat: ChatMessageService
     context_classifier: ContextClassifier
     callback_origins: TrustedOrigins
     """어느 주소로 알려도 되는지입니다. 라우트가 접수 단계에서 이것으로 거릅니다."""
 
     turn_stream: TurnStream
-    """턴 프레임이 쌓이는 자리입니다. `main` 이 여기에 wire 변환기를 붙여 `TurnRuns` 를 만듭니다."""
+    """턴 프레임이 쌓이는 자리입니다. `main` 이 여기에 wire 변환기를 붙여 `TurnRunService` 를 만듭니다."""
 
     turn_timeout_seconds: float
-    """턴 하나의 상한입니다(`TurnLockPolicy.turn_timeout_seconds`). `TurnRuns` 가 이것으로 턴을 끊습니다."""
+    """턴 하나의 상한입니다(`TurnLockPolicy.turn_timeout_seconds`). `TurnRunService` 가 이것으로 턴을 끊습니다."""
 
     chat_admission: ChatAdmissionPolicy
-    """채팅 턴 상한과 거절입니다. `main` 이 `TurnRuns` 에 넘깁니다."""
+    """채팅 턴 상한과 거절입니다. `main` 이 `TurnRunService` 에 넘깁니다."""
 
     chat_drain: ChatDrainPolicy
-    """종료 때 도는 턴을 기다리는 상한입니다. `main` 이 `TurnRuns` 에 넘깁니다."""
+    """종료 때 도는 턴을 기다리는 상한입니다. `main` 이 `TurnRunService` 에 넘깁니다."""
 
     stop_intake: Callable[[], None] = lambda: None
     """분석 큐들에서 새 메시지를 더 받지 않게 합니다. 분석 큐가 꺼져 있으면 할 일이 없습니다."""
@@ -152,36 +151,8 @@ async def container(
     policy = policies or load_policies(resolved.runtime.policy_manifest_path)
     # 로그 설정은 여기서 하지 않습니다. 이 함수는 lifespan에서 열리는데 그때는 uvicorn이
     # 이미 기동 로그를 찍었습니다. 진입점이 import 시점에 겁니다 (`presentation/app.py`).
-    budget = policy.database
-    engine = create_engine(
-        resolved.database.url, resolved.database, budget, echo=resolved.database.echo
-    )
-    DatabasePoolObserver().watch(engine)
-    pool = create_checkpoint_pool(resolved.database.url, resolved.database, budget)
-    logger.info(
-        "DB 연결 예산: per_task=%d pool_size=%d max_overflow=%d checkpoint=%d "
-        "task_max=%d sql_max=%d minimum_idle=%d max_lifetime_seconds=%s sql_timeout_seconds=%s "
-        "checkpoint_timeout_seconds=%s checkpoint_statement_timeout_seconds=%s",
-        budget.max_connections_per_task,
-        budget.pool_size,
-        budget.max_overflow,
-        budget.checkpoint_share,
-        budget.engine_connections + budget.checkpoint_share,
-        budget.engine_connections,
-        budget.minimum_idle,
-        budget.max_lifetime_seconds,
-        resolved.database.pool_timeout_seconds,
-        resolved.database.checkpoint_pool_timeout_seconds,
-        budget.checkpoint_statement_timeout_seconds,
-    )
-    logger.info(
-        "DB 연결 설정: keepalives=%s idle_seconds=%d interval_seconds=%d "
-        "count=%d tcp_user_timeout_ms=%d",
-        resolved.database.checkpoint_keepalives,
-        resolved.database.checkpoint_keepalives_idle_seconds,
-        resolved.database.checkpoint_keepalives_interval_seconds,
-        resolved.database.checkpoint_keepalives_count,
-        resolved.database.checkpoint_tcp_user_timeout_ms,
+    database = TransactionRunner(
+        create_engine(resolved.database.url, echo=resolved.database.echo), OtelTransactionMetrics()
     )
     server = build_server_client(resolved.server)
     # 임베딩·판정 요청은 벌마다 풀을 만들어서, 여기서 한 벌씩 만들고 아래에서 닫습니다.
@@ -189,6 +160,10 @@ async def container(
     embeddings = build_embeddings_source(
         resolved, policy, http=embedding_http, sync_http=embedding_sync_http
     )
+    # DB 관문과 임베딩 원천은 하나씩입니다. 저장소는 이 둘을 어노테이션(`Annotated[…, Inject]`)으로 받습니다.
+    registry = Registry()
+    registry.singleton(TransactionRunner, database)
+    registry.singleton(Embeddings, embeddings)
     judge_http = build_judge_client(resolved, policy)
     stream = create_valkey(resolved.stream)
     fallbacks = policy.prompt_fallbacks
@@ -205,10 +180,7 @@ async def container(
     )
     lag = _spawn(lag_monitor.run(), "loop-lag")
     try:
-        await pool.open(wait=True)
-        # checkpoint 테이블을 만듭니다. 안 부르면 첫 채팅 요청에서 죽습니다.
-        await setup_checkpoints(resolved.database.url)
-        checkpointer = create_checkpointer(pool)
+        checkpointer = registry.get(PgCheckpointSaver)
         logger.info("조립을 마쳤습니다: db=%s", build_host_of(resolved.database.url))
         tokenizer = TiktokenCodec()
         await _verify_standard(resolved, policy, embeddings)
@@ -218,7 +190,7 @@ async def container(
         assembled = assemble(
             resolved,
             policy,
-            engine,
+            registry,
             server,
             checkpointer,
             prompts,
@@ -233,12 +205,11 @@ async def container(
             dispatch, relations = live_dispatch(
                 resolved,
                 policy,
-                engine,
                 server,
                 assembled.context_classifier,
                 tokenizer,
                 models,
-                embeddings=embeddings,
+                registry=registry,
                 judge_client=judge_http,
                 tracing=tracing,
             )
@@ -246,13 +217,13 @@ async def container(
             first: list[tuple[_Worker, str]] = (
                 [] if relations is None else [(relations, "live-relations")]
             )
-            indexer = live_index(policy, engine, server, embeddings=embeddings)
+            indexer = live_index(policy, server, registry=registry)
             return [*first, (dispatch, "live-dispatch"), (indexer, "live-index")]
 
         live = _start_live_lane(resolved.runtime, live_workers)
         if resolved.runtime.queue_consumer_enabled:
-            queue = _spawn(queue_consumer(resolved, engine).run(), "queue")
-            sweep = _spawn(deleted_note_sweep(engine).run(), "deleted-note-sweep")
+            queue = _spawn(queue_consumer(resolved, registry).run(), "queue")
+            sweep = _spawn(deleted_note_sweep(registry).run(), "deleted-note-sweep")
         origins = assembled.callback_origins
         if resolved.runtime.analysis_consumer_enabled:
             if meeting_request is None:
@@ -292,8 +263,7 @@ async def container(
             await judge_http.aclose()
         # 도는 턴은 lifespan 이 여기 오기 전에 드레인했습니다. 남은 것이 없어야 닫습니다.
         await stream.aclose()
-        await pool.close()
-        await engine.dispose()
+        database.engine.dispose()
 
 
 def _start_prompt_audit(
@@ -409,9 +379,9 @@ async def _verify_standard(settings: Settings, policies: Policies, embeddings: E
 def assemble(
     settings: Settings,
     policies: Policies,
-    engine: AsyncEngine,
+    registry: Registry,
     server: httpx.AsyncClient,
-    checkpointer: AsyncPostgresSaver,
+    checkpointer: BaseCheckpointSaver[str],
     prompts: PromptSource,
     tokenizer: TiktokenCodec,
     stream: valkey.Redis,
@@ -426,24 +396,26 @@ def assemble(
     쪽은 만들어 넘깁니다.
     """
     models = models or build_models(settings, policies)
-    search = build_search(engine, embeddings)
-    index = build_index(engine, embeddings)
+    search = build_search(registry)
+    index = build_index(registry)
     tracing = tracing or observability.build_callback_factory(settings.observability)
     return Container(
         settings=settings,
         meeting_analysis=build_meeting_analysis(
             settings.runtime,
             policies,
-            engine,
+            registry,
             server,
             models,
             prompts,
             tracing,
             index,
-            build_project_candidates(settings, policies, engine, server, embeddings),
-            build_proposal_index(policies, engine, embeddings),
+            build_project_candidates(settings, policies, registry, server),
+            build_proposal_index(policies, registry),
         ),
-        project_analysis=build_project_analysis(policies, engine, server, models, prompts, tracing),
+        project_analysis=build_project_analysis(
+            policies, registry, server, models, prompts, tracing
+        ),
         chat=build_chat(
             settings,
             policies,
@@ -453,8 +425,8 @@ def assemble(
             prompts,
             (
                 search,
-                build_proposal_search(engine, embeddings),
-                build_knowledge_index(policies, engine, embeddings),
+                build_proposal_search(registry),
+                build_knowledge_index(policies, registry),
             ),
             checkpointer,
             tracing,
@@ -463,7 +435,7 @@ def assemble(
             models,
             prompts,
             policies.live.context,
-            build_proposal_index(policies, engine, embeddings),
+            build_proposal_index(policies, registry),
             window_lines=policies.live.max_context_segments,
             agenda_window=policies.live.agenda_window_utterances,
             tokenizer=tokenizer,

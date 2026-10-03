@@ -11,23 +11,21 @@ from typing import Any
 
 import httpx
 import redis.asyncio as valkey
-from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from langgraph.checkpoint.base import BaseCheckpointSaver
 
-from heymoa.application.services.chat_message import ChatMessageService
-from heymoa.application.services.turn_runs import TurnRuns
+from heymoa.application.services.chat.chat_message_service import ChatMessageService
+from heymoa.application.services.chat.turn_run_service import TurnRunService
 from heymoa.infrastructure.agent.chatbot.runner import build_chat_runner
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
-from heymoa.infrastructure.persistence.checkpoints import (
-    create_checkpoint_pool,
-    create_checkpointer,
-    setup_checkpoints,
-)
-from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
+from heymoa.infrastructure.observability.database import OtelTransactionMetrics
+from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgCheckpointSaver
+from heymoa.infrastructure.persistence.database.engine import create_engine as create_sync_engine
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.search import (
     DIMENSIONS,
-    PgProposalSearch,
-    PgVectorSearch,
+    ProposalSearchDao,
+    TranscriptVectorDao,
 )
 from heymoa.infrastructure.persistence.turn_lock import ValkeyTurnLock
 from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
@@ -37,7 +35,6 @@ from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.presentation.app import create_app
 from heymoa.presentation.schemas.events import entry_of
 from heymoa.presentation.services import Services
-from tests.factories.policies import BUDGET, POOL
 
 __all__ = [
     "SERVER_ORIGIN",
@@ -114,8 +111,7 @@ async def assembled(
 
     턴 스트림은 대역이 아닙니다 — server 가 읽는 모양이 계약이라 실제 Valkey 에 씁니다.
     """
-    engine = create_engine(database_url, POOL, BUDGET)
-    pool = create_checkpoint_pool(database_url, POOL, BUDGET)
+    database = TransactionRunner(create_sync_engine(database_url), OtelTransactionMetrics())
     stream = valkey.Redis.from_url(valkey_url, decode_responses=True)
     client = httpx.AsyncClient(
         base_url=SERVER_ORIGIN,
@@ -123,18 +119,16 @@ async def assembled(
         headers={INTERNAL_TOKEN_HEADER: TOKEN},
     )
     try:
-        await pool.open(wait=True)
-        await setup_checkpoints(database_url)
-        checkpointer = create_checkpointer(pool)
+        checkpointer = PgCheckpointSaver(database)
         yield _services(
-            engine,
+            database,
             stream,
             client,
             checkpointer,
             model,
             embeddings,
             external,
-            TurnRuns(
+            TurnRunService(
                 ValkeyTurnStream(stream, ttl_seconds=600, maxlen=20_000),
                 entry_of,
                 turn_timeout_seconds=60.0,
@@ -143,26 +137,24 @@ async def assembled(
     finally:
         await stream.aclose()
         await client.aclose()
-        await pool.close()
-        await engine.dispose()
+        database.engine.dispose()
 
 
 def _services(
-    engine: Any,
+    database: TransactionRunner,
     stream: valkey.Redis,
     client: httpx.AsyncClient,
-    checkpointer: AsyncPostgresSaver,
+    checkpointer: BaseCheckpointSaver[str],
     model: Any,
     embeddings: Any,
     external: httpx.AsyncBaseTransport | None,
-    turns: TurnRuns,
+    turns: TurnRunService,
 ) -> Services:
     models = _FixedRegistry(model)
     prompts = StaticPrompts(load_policies().prompt_fallbacks)
-    sessions = create_session_factory(engine)
     vectors = embeddings or FakeEmbeddings()
-    search = PgVectorSearch(sessions, vectors)
-    proposals = PgProposalSearch(sessions, vectors, TRANSCRIPT_SEARCH.trigram_threshold)
+    search = TranscriptVectorDao(database, vectors)
+    proposals = ProposalSearchDao(database, vectors, TRANSCRIPT_SEARCH.trigram_threshold)
     runner = build_chat_runner(
         load_policies(),
         models,

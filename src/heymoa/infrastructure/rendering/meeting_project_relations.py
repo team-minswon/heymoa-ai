@@ -9,9 +9,9 @@ import json
 from collections.abc import Sequence
 from typing import Any
 
-from heymoa.application.dto.meeting_analysis.input import MeetingProposal, ProposalReference
-from heymoa.application.dto.meeting_analysis.project_relation import ProjectRelationInput
-from heymoa.application.services.meeting_references import proposal_tables
+from heymoa.application.dto.meeting_analysis.input import MeetingProposalDto, ProposalReferenceDto
+from heymoa.application.dto.meeting_analysis.project_relation import ProjectRelationInputDto
+from heymoa.application.services.meeting_analysis.references import proposal_tables
 from heymoa.domain.value_objects.project_relation import ProjectRelationKind
 from heymoa.infrastructure.rendering.meeting_transcript import (
     render_participants,
@@ -24,13 +24,13 @@ from heymoa.infrastructure.rendering.relations import describe_relations
 __all__ = ["render_project_relation_input"]
 
 
-def render_project_relation_input(inputs: ProjectRelationInput) -> str:
+def render_project_relation_input(inputs: ProjectRelationInputDto) -> str:
     return json.dumps(_content(inputs), ensure_ascii=False, separators=(",", ":"))
 
 
-def _content(inputs: ProjectRelationInput) -> dict[str, Any]:
+def _content(inputs: ProjectRelationInputDto) -> dict[str, Any]:
     meeting = inputs.meeting
-    proposals: dict[ProposalReference, MeetingProposal] = {
+    proposals: dict[ProposalReferenceDto, MeetingProposalDto] = {
         item.reference: item for item in meeting.proposals
     }
     sources = [proposals[source.proposal] for source in inputs.sources]
@@ -48,7 +48,7 @@ def _content(inputs: ProjectRelationInput) -> dict[str, Any]:
 
 
 def _render_sources(
-    inputs: ProjectRelationInput, sources: Sequence[MeetingProposal]
+    inputs: ProjectRelationInputDto, sources: Sequence[MeetingProposalDto]
 ) -> list[dict[str, Any]]:
     """이번 회의 명제와 그 명제에 고른 후보 번호입니다. `sources` 는 `inputs.sources` 의 명제 순서입니다."""
     tables = proposal_tables(inputs.meeting)
@@ -66,7 +66,7 @@ def _render_sources(
     ]
 
 
-def _render_targets(inputs: ProjectRelationInput) -> list[dict[str, Any]]:
+def _render_targets(inputs: ProjectRelationInputDto) -> list[dict[str, Any]]:
     targets = inputs.target_numbers()
     return [
         {
@@ -81,7 +81,7 @@ def _render_targets(inputs: ProjectRelationInput) -> list[dict[str, Any]]:
     ]
 
 
-def _render_stored_relations(inputs: ProjectRelationInput) -> list[dict[str, Any]]:
+def _render_stored_relations(inputs: ProjectRelationInputDto) -> list[dict[str, Any]]:
     targets = inputs.target_numbers()
     return [
         {

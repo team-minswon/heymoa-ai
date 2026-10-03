@@ -9,11 +9,11 @@ from dataclasses import replace
 
 from langchain.tools import ToolRuntime
 
-from heymoa.application.dto.notes import MeetingStatus, NoteSnapshot, SpokenLine
-from heymoa.application.interfaces.transcript_search import RetrievedHit
+from heymoa.application.dto.notes import MeetingStatus, NoteSnapshotDto, SpokenLineDto
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.exceptions import SearchUnavailableError
-from heymoa.domain.value_objects.search import NoteScope, SearchHit
+from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo
 from heymoa.infrastructure.rendering import transcripts
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.notes import build_meeting_summary
@@ -29,28 +29,30 @@ FILLER = "다음 주 일정은 그대로 갑니다."
 FIRST = "앱 스토어 제출은 11월 3일로 하겠습니다."
 LATER = "아까 말한 11월 3일은 취소할게요. 제출은 11월 17일로 다시 잡겠습니다."
 LINES = tuple(
-    SpokenLine(text, start_ms=at * 30_000, speaker="서연")
+    SpokenLineDto(text, start_ms=at * 30_000, speaker="서연")
     for at, text in enumerate([FILLER] * 20 + [FIRST] + [FILLER] * 300 + [LATER] + [FILLER] * 5)
 )
-MEETING = NoteSnapshot(NOTE_ID, "출시 회의", MeetingStatus.ENDED, LINES, DEFAULT_SUMMARY)
+MEETING = NoteSnapshotDto(NOTE_ID, "출시 회의", MeetingStatus.ENDED, LINES, DEFAULT_SUMMARY)
 
 
-def _hit(text: str) -> RetrievedHit:
+def _hit(text: str) -> RetrievedHitDto:
     line = next(each for each in LINES if each.text == text)
-    return RetrievedHit(
-        SearchHit(NOTE_ID, text, line.start_ms), frozenset({RetrievalChannel.TRIGRAM})
+    return RetrievedHitDto(
+        SearchHitVo(NOTE_ID, text, line.start_ms), frozenset({RetrievalChannel.TRIGRAM})
     )
 
 
 class _Search:
     """질의마다 정해 둔 조각을 돌려줍니다. 색인된 회의는 `indexed` 입니다."""
 
-    def __init__(self, by_query: dict[str, list[RetrievedHit]], indexed: bool = True) -> None:
+    def __init__(self, by_query: dict[str, list[RetrievedHitDto]], indexed: bool = True) -> None:
         self._by_query = by_query
         self._indexed = indexed
-        self.scopes: list[NoteScope] = []
+        self.scopes: list[NoteScopeVo] = []
 
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
+    async def find_similar(
+        self, scope: NoteScopeVo, query: str, limit: int
+    ) -> list[RetrievedHitDto]:
         self.scopes.append(scope)
         return self._by_query.get(query, [])[:limit]
 
@@ -201,11 +203,13 @@ async def test_질의가_비면_찾지_않고_다시_부르라고_한다() -> No
 class _PartlyBroken(_Search):
     """정해 둔 질의 하나만 색인이 답하지 않습니다."""
 
-    def __init__(self, by_query: dict[str, list[RetrievedHit]], broken: str) -> None:
+    def __init__(self, by_query: dict[str, list[RetrievedHitDto]], broken: str) -> None:
         super().__init__(by_query)
         self._broken = broken
 
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
+    async def find_similar(
+        self, scope: NoteScopeVo, query: str, limit: int
+    ) -> list[RetrievedHitDto]:
         if query == self._broken:
             raise SearchUnavailableError("색인이 답하지 않습니다")
         return await super().find_similar(scope, query, limit)

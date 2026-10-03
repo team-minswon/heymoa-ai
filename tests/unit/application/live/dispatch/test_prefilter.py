@@ -10,14 +10,14 @@ from datetime import timedelta
 from tests.unit.application.live.dispatch.data import *
 from tests.unit.application.live.dispatch.fakes import *
 
-from heymoa.application.dto.live.dispatch import Attempt, LiveNoteState
+from heymoa.application.dto.live.dispatch import AttemptDto, LiveNoteStateDto
 
 
-class _Repository(FakeLiveProgressRepository):
+class _Repository(FakeLiveProgresses):
     def __init__(
         self,
-        progress: dict[Tsid, LiveProgress] | None = None,
-        attempts: dict[Tsid, Attempt] | None = None,
+        progress: dict[Tsid, LiveProgressDto] | None = None,
+        attempts: dict[Tsid, AttemptDto] | None = None,
     ) -> None:
         super().__init__(progress, attempts)
         self.loaded: list[Tsid] = []
@@ -28,26 +28,28 @@ class _Repository(FakeLiveProgressRepository):
         """거르기를 지나 잠근 뒤 상태를 다시 읽은 회의입니다."""
         return [str(note_id) for note_id in self.loaded]
 
-    async def load_state(self, note_id: Tsid) -> LiveNoteState:
+    async def find_state_by_note_id(self, note_id: Tsid) -> LiveNoteStateDto:
         self.loaded.append(note_id)
-        return await super().load_state(note_id)
+        return await super().find_state_by_note_id(note_id)
 
-    async def load_states(self, note_ids: Sequence[Tsid]) -> dict[Tsid, LiveNoteState]:
+    async def find_states_by_note_ids(
+        self, note_ids: Sequence[Tsid]
+    ) -> dict[Tsid, LiveNoteStateDto]:
         self.batches.append(tuple(note_ids))
-        return await super().load_states(note_ids)
+        return await super().find_states_by_note_ids(note_ids)
 
 
 def _progress(
     watermark: int, boundary: int | None, lane: LaneStatus = LaneStatus.ACTIVE
-) -> dict[Tsid, LiveProgress]:
+) -> dict[Tsid, LiveProgressDto]:
     failure = None if lane is LaneStatus.ACTIVE else "차단"
-    return {NOTE: LiveProgress(NOTE, watermark, boundary, lane, failure)}
+    return {NOTE: LiveProgressDto(NOTE, watermark, boundary, lane, failure)}
 
 
 async def test_끝까지_분석한_회의는_잠그지도_다시_읽지도_않습니다() -> None:
     repository = _Repository(_progress(1, 1))
     source = FakeLiveSource(
-        (MeetingDiscovery(NOTE, True, 1, 1),), {NOTE: SegmentPage(NOTE, True, 1, ())}
+        (MeetingDiscoveryDto(NOTE, True, 1, 1),), {NOTE: SegmentPageDto(NOTE, True, 1, ())}
     )
 
     report = await _service(source=source, repository=repository).tick()
@@ -58,7 +60,7 @@ async def test_끝까지_분석한_회의는_잠그지도_다시_읽지도_않�
 
 async def test_새_전사가_없는_녹음_중_회의는_잠그지_않습니다() -> None:
     repository = _Repository(_progress(1, None))
-    source = FakeLiveSource((MeetingDiscovery(NOTE, False, 1, None),), {NOTE: _page()})
+    source = FakeLiveSource((MeetingDiscoveryDto(NOTE, False, 1, None),), {NOTE: _page()})
 
     await _service(source=source, repository=repository).tick()
 
@@ -77,7 +79,7 @@ async def test_새_전사가_오면_잠그고_처리합니다() -> None:
 async def test_끝난_회의는_경계를_저장하러_잠급니다() -> None:
     repository = _Repository(_progress(1, None))
     source = FakeLiveSource(
-        (MeetingDiscovery(NOTE, True, 1, 1),), {NOTE: SegmentPage(NOTE, True, 1, ())}
+        (MeetingDiscoveryDto(NOTE, True, 1, 1),), {NOTE: SegmentPageDto(NOTE, True, 1, ())}
     )
 
     await _service(source=source, repository=repository).tick()
@@ -88,8 +90,8 @@ async def test_끝난_회의는_경계를_저장하러_잠급니다() -> None:
 
 async def test_열린_시도는_새_전사가_없어도_잠그고_이어갑니다() -> None:
     repository = _Repository(attempts={NOTE: _attempt()})
-    source = FakeLiveSource((MeetingDiscovery(NOTE, False, 0, None),), {NOTE: _page()})
-    runs = _ScriptedRuns(recoveries=[ApplyResult(ApplyStatus.APPLIED)])
+    source = FakeLiveSource((MeetingDiscoveryDto(NOTE, False, 0, None),), {NOTE: _page()})
+    runs = _ScriptedRuns(recoveries=[ApplyResultDto(ApplyStatus.APPLIED)])
 
     await _service(source=source, runs=runs, repository=repository).tick()
 
@@ -109,7 +111,7 @@ async def test_막힌_lane_은_잠그지_않고_상태만_알립니다() -> None
 async def test_저장된_경계와_어긋난_목록은_끝난_회의여도_잠그고_lane_을_막습니다() -> None:
     """**거르기가 계약 위반을 삼키면 안 됩니다.** 전에는 잠근 뒤 검증해서 lane 을 막았습니다."""
     repository = _Repository(_progress(1, 1))
-    source = FakeLiveSource((MeetingDiscovery(NOTE, False, 1, None),), {NOTE: _page()})
+    source = FakeLiveSource((MeetingDiscoveryDto(NOTE, False, 1, None),), {NOTE: _page()})
 
     report = await _service(source=source, repository=repository).tick()
 
@@ -121,9 +123,9 @@ async def test_저장된_경계와_어긋난_목록은_끝난_회의여도_잠�
 async def test_목록이_멈췄다고_알려_준_따라가는_회의는_잠그지_않습니다() -> None:
     """**멈춘 회의가 쌓여도 매초 잠금과 `/transcript` 가 늘지 않습니다.** 목록 한 번이 전부입니다."""
     repository = _Repository(_progress(1, None))
-    stopped = MeetingDiscovery(NOTE, False, 1, None)
+    stopped = MeetingDiscoveryDto(NOTE, False, 1, None)
     source = FakeLiveSource(
-        (), {NOTE: SegmentPage(NOTE, False, None, ())}, followed={NOTE: stopped}
+        (), {NOTE: SegmentPageDto(NOTE, False, None, ())}, followed={NOTE: stopped}
     )
     service = _service(source=source, repository=repository)
 
@@ -137,7 +139,9 @@ async def test_한꺼번에_못_읽으면_거르지_않고_회의마다_잠가�
     """**거르기가 격리를 무너뜨리면 안 됩니다.** 전에는 한 회의의 읽기 실패가 그 회의만 멈췄습니다."""
 
     class _Broken(_Repository):
-        async def load_states(self, note_ids: Sequence[Tsid]) -> dict[Tsid, LiveNoteState]:
+        async def find_states_by_note_ids(
+            self, note_ids: Sequence[Tsid]
+        ) -> dict[Tsid, LiveNoteStateDto]:
             await asyncio.sleep(0)
             raise RuntimeError("attempt row 가 불변식을 어깁니다")
 
@@ -153,7 +157,7 @@ async def test_대기_칸이_없는_끝난_회의는_잠그지_않습니다() ->
     """할 일 없는 회의를 잠그면 끝난 회의가 쌓일수록 그만큼이 부하입니다."""
     repository = _Repository(_progress(1, 1))
     source = FakeLiveSource(
-        (MeetingDiscovery(NOTE, True, 1, 1),), {NOTE: SegmentPage(NOTE, True, 1, ())}
+        (MeetingDiscoveryDto(NOTE, True, 1, 1),), {NOTE: SegmentPageDto(NOTE, True, 1, ())}
     )
 
     await _service(source=source, repository=repository).tick()
@@ -165,7 +169,7 @@ async def test_목록의_회의_줄이_계약을_어기면_주기는_돌고_그_
     """종료 표시와 경계가 어긋난 줄은 서버가 계약을 어긴 것입니다. 그 줄을 믿지 않고 버릴 뿐,
     다른 회의까지 멈추지 않습니다. 버린 회의는 전사를 직접 물어 판정합니다."""
     repository = _Repository(_progress(0, None))
-    source = FakeLiveSource((MeetingDiscovery(NOTE, True, 1, None),), {NOTE: _page()})
+    source = FakeLiveSource((MeetingDiscoveryDto(NOTE, True, 1, None),), {NOTE: _page()})
 
     report = await _service(source=source, repository=repository).tick()
 
@@ -184,7 +188,7 @@ async def test_끝난_회의라도_다시_들_대기_칸이_있으면_잠급니�
     """**재처리는 거르지 않습니다.** 거르면 실패한 구간이 영영 다시 안 듭니다."""
     repository = _Repository(_progress(1, 1))
     repository.log.append(
-        Attempt(
+        AttemptDto(
             RUN_2,
             NOTE,
             1,
@@ -196,7 +200,7 @@ async def test_끝난_회의라도_다시_들_대기_칸이_있으면_잠급니�
         )
     )
     source = FakeLiveSource(
-        (MeetingDiscovery(NOTE, True, 1, 1),), {NOTE: SegmentPage(NOTE, True, 1, ())}
+        (MeetingDiscoveryDto(NOTE, True, 1, 1),), {NOTE: SegmentPageDto(NOTE, True, 1, ())}
     )
 
     await _service(source=source, repository=repository).tick()

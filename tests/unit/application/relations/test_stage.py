@@ -3,7 +3,7 @@ from collections.abc import Mapping, Sequence
 import anyio
 import pytest
 
-from heymoa.application.dto.relations import RelationQuery
+from heymoa.application.dto.relations import RelationQueryDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.relations import (
     RelationJudge,
@@ -22,14 +22,14 @@ from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import (
     Actor,
     EndpointChange,
-    RelationEdge,
-    RelationEvent,
+    RelationEdgeVo,
     RelationEventType,
+    RelationEventVo,
     RelationStatus,
     fold_relation_events,
 )
 from heymoa.infrastructure.policies.loading import load_policies
-from tests.doubles.live_progress import FakeLiveProgressRepository
+from tests.doubles.live_progress import FakeLiveProgresses
 from tests.doubles.ports import SnapshotShortlistIndex
 from tests.doubles.relations import FakeRelationLedger
 
@@ -46,15 +46,15 @@ _CONTENTS = {
     "action": "캐시 교체",
     "other": "캐시를 유지합니다",
 }
-_SUPPORTS = RelationEdge("insight", "decision", "SUPPORTS")
+_SUPPORTS = RelationEdgeVo("insight", "decision", "SUPPORTS")
 
 
 class _Judge(RelationJudge):
     def __init__(self, answers: Mapping[str, Sequence[int]] | Exception) -> None:
         self._answers = answers
-        self.queries: list[RelationQuery] = []
+        self.queries: list[RelationQueryDto] = []
 
-    async def judge_relations(self, query: RelationQuery) -> Mapping[str, Sequence[int]]:
+    async def judge_relations(self, query: RelationQueryDto) -> Mapping[str, Sequence[int]]:
         self.queries.append(query)
         if isinstance(self._answers, Exception):
             raise self._answers
@@ -69,7 +69,7 @@ class _BrokenOn(_Judge):
         self._broken = _CONTENTS[broken]
         self._hang = hang
 
-    async def judge_relations(self, query: RelationQuery) -> Mapping[str, Sequence[int]]:
+    async def judge_relations(self, query: RelationQueryDto) -> Mapping[str, Sequence[int]]:
         if query.content == self._broken:
             if self._hang:
                 await anyio.sleep_forever()
@@ -93,13 +93,13 @@ async def _outcome(
     ledger: FakeRelationLedger,
     judge: _Judge,
     cycle: RelationCycle,
-    arrivals: FakeLiveProgressRepository | None = None,
+    arrivals: FakeLiveProgresses | None = None,
     *,
     judging_seconds: float = 5.0,
 ) -> RelationCycleOutcome:
     stage = RelationStage(
         ledger,
-        arrivals or FakeLiveProgressRepository(),
+        arrivals or FakeLiveProgresses(),
         judge,
         load_policies().relations,
         SnapshotShortlistIndex(),
@@ -123,10 +123,10 @@ async def _run(
     ledger: FakeRelationLedger,
     judge: _Judge,
     cycle: RelationCycle,
-    arrivals: FakeLiveProgressRepository | None = None,
+    arrivals: FakeLiveProgresses | None = None,
     *,
     judging_seconds: float = 5.0,
-) -> dict[RelationEdge, RelationStatus]:
+) -> dict[RelationEdgeVo, RelationStatus]:
     await _outcome(ledger, judge, cycle, arrivals, judging_seconds=judging_seconds)
     return {edge: state.status for edge, state in fold_relation_events(ledger.events).items()}
 
@@ -158,8 +158,8 @@ async def test_겹침을_못_정한_관계는_재확인으로_보냅니다() -> 
 
 async def test_사람이_기각한_관계는_같은_근거로_다시_제안하지_않습니다() -> None:
     history = [
-        RelationEvent(RelationEventType.ASSERTED, _SUPPORTS, Actor.AI, 1, 1, "u1"),
-        RelationEvent(RelationEventType.REJECTED, _SUPPORTS, Actor.USER, 1, 1),
+        RelationEventVo(RelationEventType.ASSERTED, _SUPPORTS, Actor.AI, 1, 1, "u1"),
+        RelationEventVo(RelationEventType.REJECTED, _SUPPORTS, Actor.USER, 1, 1),
     ]
     states = await _run(
         FakeRelationLedger(history), _Judge({"SUPPORTS": [1]}), _cycle([_arrival()])
@@ -168,8 +168,8 @@ async def test_사람이_기각한_관계는_같은_근거로_다시_제안하�
 
 
 async def test_판정이_실패해도_끝점_반응은_씁니다() -> None:
-    other = RelationEdge("action", "decision", "IMPLEMENTS")
-    history = [RelationEvent(RelationEventType.ASSERTED, other, Actor.AI, 1, 1, "u0")]
+    other = RelationEdgeVo("action", "decision", "IMPLEMENTS")
+    history = [RelationEventVo(RelationEventType.ASSERTED, other, Actor.AI, 1, 1, "u0")]
     ledger = FakeRelationLedger(history)
     cycle = _cycle([_arrival()], [ObservedChange("decision", EndpointChange.DELETE)])
     states = await _run(ledger, _Judge(RelationJudgeError("모양")), cycle)
@@ -177,13 +177,13 @@ async def test_판정이_실패해도_끝점_반응은_씁니다() -> None:
 
 
 async def test_끝점_변화에_반응한_뒤_새_관계를_제안합니다() -> None:
-    history = [RelationEvent(RelationEventType.ASSERTED, _SUPPORTS, Actor.AI, 1, 1, "u0")]
+    history = [RelationEventVo(RelationEventType.ASSERTED, _SUPPORTS, Actor.AI, 1, 1, "u0")]
     ledger = FakeRelationLedger(history)
     cycle = _cycle([_arrival("action")], [ObservedChange("insight", EndpointChange.DELETE)])
     states = await _run(ledger, _Judge({"IMPLEMENTS": [1]}), cycle)
     assert states == {
         _SUPPORTS: RelationStatus.INVALID,
-        RelationEdge("action", "decision", "IMPLEMENTS"): RelationStatus.PROPOSED,
+        RelationEdgeVo("action", "decision", "IMPLEMENTS"): RelationStatus.PROPOSED,
     }
 
 
@@ -195,13 +195,13 @@ async def test_같은_cycle에_삭제된_명제에는_새_관계를_붙이지_�
 
 
 async def test_다시_읽은_뒤에도_이력이_늘었으면_쓰지_않습니다() -> None:
-    other = RelationEdge("other", "decision", "SUPPORTS")
+    other = RelationEdgeVo("other", "decision", "SUPPORTS")
 
     class _Racing(FakeRelationLedger):
-        async def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
-            loaded = await super().load_events(note_id)
+        async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEventVo, ...]:
+            loaded = await super().find_all_by_note_id(note_id)
             self.events.append(
-                RelationEvent(RelationEventType.ASSERTED, other, Actor.AI, 1, 1, "race")
+                RelationEventVo(RelationEventType.ASSERTED, other, Actor.AI, 1, 1, "race")
             )
             return loaded
 
@@ -213,28 +213,28 @@ async def test_읽은_뒤_이력이_한_번_늘었으면_다시_읽어_덧붙이
     """다른 흐름이 먼저 덧붙여도 판정을 버리지 않습니다. 버리면 같은 도착을 다음 흐름이 또 묻습니다."""
 
     class _RacedOnce(FakeRelationLedger):
-        async def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
-            loaded = await super().load_events(note_id)
+        async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEventVo, ...]:
+            loaded = await super().find_all_by_note_id(note_id)
             if not self.events:
-                other = RelationEdge("other", "decision", "SUPPORTS")
+                other = RelationEdgeVo("other", "decision", "SUPPORTS")
                 self.events.append(
-                    RelationEvent(RelationEventType.ASSERTED, other, Actor.AI, 1, 1, "race")
+                    RelationEventVo(RelationEventType.ASSERTED, other, Actor.AI, 1, 1, "race")
                 )
             return loaded
 
-    arrivals = FakeLiveProgressRepository()
+    arrivals = FakeLiveProgresses()
     await _run(_RacedOnce(), _Judge({"SUPPORTS": [1]}), _cycle([_arrival()]), arrivals)
-    assert await arrivals.load_judged_propositions(_NOTE) == frozenset({"insight"})
+    assert await arrivals.find_judged_by_note_id(_NOTE) == frozenset({"insight"})
 
 
 async def test_충돌_뒤_다시_읽은_이력에_같은_반응이_있으면_다시_쓰지_않습니다() -> None:
     """다른 흐름이 같은 끝점 변화에 먼저 반응했으면, 재시도는 그 반응을 한 번 더 덧붙이지 않습니다."""
-    asserted = RelationEvent(RelationEventType.ASSERTED, _SUPPORTS, Actor.AI, 1, 1, "u0")
-    flagged = RelationEvent(RelationEventType.FLAGGED, _SUPPORTS, Actor.AI, 1, 1, "CORRECT")
+    asserted = RelationEventVo(RelationEventType.ASSERTED, _SUPPORTS, Actor.AI, 1, 1, "u0")
+    flagged = RelationEventVo(RelationEventType.FLAGGED, _SUPPORTS, Actor.AI, 1, 1, "CORRECT")
 
     class _ReactedOnce(FakeRelationLedger):
-        async def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
-            loaded = await super().load_events(note_id)
+        async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEventVo, ...]:
+            loaded = await super().find_all_by_note_id(note_id)
             if flagged not in self.events:
                 self.events.append(flagged)
             return loaded
@@ -251,30 +251,32 @@ def test_판이_빠진_명제가_있으면_cycle을_만들_수_없습니다() ->
 
 
 async def test_이미_물어본_명제는_다시_묻지_않습니다() -> None:
-    history = [RelationEvent(RelationEventType.ASSERTED, _SUPPORTS, Actor.AI, 1, 1, "u0")]
+    history = [RelationEventVo(RelationEventType.ASSERTED, _SUPPORTS, Actor.AI, 1, 1, "u0")]
     judge = _Judge({"SUPPORTS": [1]})
     await _run(FakeRelationLedger(history), judge, _cycle([_arrival()]))
     assert judge.queries == []
 
 
 async def test_관계_없음으로_끝난_도착도_판정받은_것으로_남깁니다() -> None:
-    arrivals = FakeLiveProgressRepository()
+    arrivals = FakeLiveProgresses()
     await _run(FakeRelationLedger(), _Judge({"SUPPORTS": []}), _cycle([_arrival()]), arrivals)
-    assert await arrivals.load_judged_propositions(_NOTE) == frozenset({"insight"})
+    assert await arrivals.find_judged_by_note_id(_NOTE) == frozenset({"insight"})
 
 
 async def test_이력에_못_쓰면_판정받은_것으로_남기지_않습니다() -> None:
-    arrivals = FakeLiveProgressRepository()
+    arrivals = FakeLiveProgresses()
     ledger = FakeRelationLedger()
-    ledger.events.append(RelationEvent(RelationEventType.ASSERTED, _SUPPORTS, Actor.AI, 1, 1, "u0"))
+    ledger.events.append(
+        RelationEventVo(RelationEventType.ASSERTED, _SUPPORTS, Actor.AI, 1, 1, "u0")
+    )
 
     class _Stale(FakeRelationLedger):
-        async def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
+        async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEventVo, ...]:
             return ()
 
     with pytest.raises(RelationLedgerConflictError):
         await _run(_Stale(ledger.events), _Judge({"SUPPORTS": [1]}), _cycle([_arrival()]), arrivals)
-    assert await arrivals.load_judged_propositions(_NOTE) == frozenset()
+    assert await arrivals.find_judged_by_note_id(_NOTE) == frozenset()
 
 
 _TWO_ARRIVALS = (_arrival("action"), _arrival("insight"))
@@ -288,10 +290,10 @@ async def test_도착_하나가_판정에_실패해도_다른_도착의_관계�
 
 
 async def test_판정에_실패한_도착은_관계_없음으로_닫습니다() -> None:
-    arrivals = FakeLiveProgressRepository()
+    arrivals = FakeLiveProgresses()
     judge = _BrokenOn(_BOTH_ANSWERS, "action", hang=False)
     await _run(FakeRelationLedger(), judge, _cycle(_TWO_ARRIVALS), arrivals)
-    assert await arrivals.load_judged_propositions(_NOTE) == frozenset({"action", "insight"})
+    assert await arrivals.find_judged_by_note_id(_NOTE) == frozenset({"action", "insight"})
 
 
 async def test_판정에_실패한_도착_수를_결과에_남깁니다() -> None:
@@ -302,10 +304,10 @@ async def test_판정에_실패한_도착_수를_결과에_남깁니다() -> Non
 
 async def test_판정_상한을_넘긴_도착은_관계_없음으로_닫습니다() -> None:
     """재시도 장치가 없습니다. 다시 묻지 않고 사유만 지표에 남깁니다."""
-    arrivals = FakeLiveProgressRepository()
+    arrivals = FakeLiveProgresses()
     judge = _BrokenOn(_BOTH_ANSWERS, "insight", hang=True)
     await _run(FakeRelationLedger(), judge, _cycle(_TWO_ARRIVALS), arrivals, judging_seconds=0.05)
-    assert await arrivals.load_judged_propositions(_NOTE) == frozenset({"action", "insight"})
+    assert await arrivals.find_judged_by_note_id(_NOTE) == frozenset({"action", "insight"})
 
 
 async def test_판정_상한을_넘긴_도착의_사유를_결과에_남깁니다() -> None:
@@ -320,7 +322,7 @@ async def test_질문_후보_상한에_잘린_물음_수를_결과에_남깁니�
     policy = load_policies().relations.model_copy(update={"max_candidates_per_question": 1})
     stage = RelationStage(
         FakeRelationLedger(),
-        FakeLiveProgressRepository(),
+        FakeLiveProgresses(),
         _Judge({}),
         policy,
         SnapshotShortlistIndex(),

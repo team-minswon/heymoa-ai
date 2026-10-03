@@ -23,14 +23,14 @@ from typing import Any
 import pytest
 
 from benchmarks.meeting.cases import read_meeting_input
-from heymoa.application.dto.assignee import MeetingAssignee, SpeakerAssignee
+from heymoa.application.dto.assignee import MeetingAssignee, SpeakerAssigneeDto
 from heymoa.application.dto.meeting_analysis.input import (
-    MeetingInput,
-    MeetingParticipant,
+    MeetingInputDto,
+    MeetingParticipantDto,
     ParticipantKind,
 )
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.services.meeting_assignments import (
+from heymoa.application.services.meeting_analysis.relations.assignments import (
     AssignmentScreening,
     screen_assignments,
     select_assignment_windows,
@@ -115,28 +115,28 @@ def _name(person: _Person) -> str | None:
     return None if person is None else next(iter(person.values()))
 
 
-def _meeting(case: dict[str, Any]) -> MeetingInput:
+def _meeting(case: dict[str, Any]) -> MeetingInputDto:
     return replace(
         read_meeting_input(TESTS_ROOT / case["input"]),
         analysis_date=ANALYSIS_DATE,
         participants=tuple(
-            MeetingParticipant(ParticipantKind(item["type"]), Tsid(item["id"]), item["name"])
+            MeetingParticipantDto(ParticipantKind(item["type"]), Tsid(item["id"]), item["name"])
             for item in case["participants"]
         ),
     )
 
 
-def _person(inputs: MeetingInput, assignee: MeetingAssignee | None) -> _Person:
+def _person(inputs: MeetingInputDto, assignee: MeetingAssignee | None) -> _Person:
     if assignee is None:
         return None
-    if isinstance(assignee, SpeakerAssignee):
+    if isinstance(assignee, SpeakerAssigneeDto):
         return {"speaker": assignee.speaker_id}
     names = {(item.kind, item.id): item.name for item in inputs.participants}
     return {"participant": names[(assignee.kind, assignee.id)]}
 
 
 async def _screen(
-    inputs: MeetingInput, generator: LangChainMeetingGenerator
+    inputs: MeetingInputDto, generator: LangChainMeetingGenerator
 ) -> AssignmentScreening:
     windows = select_assignment_windows(inputs, load_policies().meeting_analysis.assignment_window)
     return screen_assignments(inputs, await generator.generate_assignments(windows, Tsid(9)))

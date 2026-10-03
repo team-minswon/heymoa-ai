@@ -2,11 +2,11 @@
 
 from heymoa.application.dto.notes import (
     MeetingStatus,
-    NoteBrief,
-    NoteSnapshot,
-    NoteSummary,
-    SpokenLine,
-    WorkspaceNotes,
+    NoteBriefDto,
+    NoteSnapshotDto,
+    NoteSummaryDto,
+    SpokenLineDto,
+    WorkspaceNotesDto,
 )
 
 __all__ = [
@@ -22,7 +22,7 @@ __all__ = [
 
 TITLE = "7월 3주차 스프린트 회의"
 SPOKEN = "배포 스크립트를 고칩시다"
-DEFAULT_SUMMARY = NoteSummary(
+DEFAULT_SUMMARY = NoteSummaryDto(
     overview="배포 논의", action_items="- 고치기", decisions="- 주 1회 유지"
 )
 
@@ -32,14 +32,14 @@ def snapshot(
     *,
     status: MeetingStatus = MeetingStatus.ENDED,
     summarized: bool = True,
-    summary: NoteSummary | None = None,
-) -> NoteSnapshot:
+    summary: NoteSummaryDto | None = None,
+) -> NoteSnapshotDto:
     """끝난 회의의 노트입니다. 진행 중이면 요약이 `None`입니다 — 빈 요약과 다릅니다."""
-    return NoteSnapshot(
+    return NoteSnapshotDto(
         note_id=note_id,
         title=TITLE,
         status=status,
-        lines=(SpokenLine(SPOKEN, 0),),
+        lines=(SpokenLineDto(SPOKEN, 0),),
         summary=(summary or DEFAULT_SUMMARY) if summarized else None,
     )
 
@@ -54,8 +54,8 @@ def brief(
     has_summary: bool = True,
     project_id: str = PROJECT_ID,
     project_title: str = PROJECT_TITLE,
-) -> NoteBrief:
-    return NoteBrief(
+) -> NoteBriefDto:
+    return NoteBriefDto(
         note_id=note_id,
         title=TITLE,
         status=MeetingStatus.ENDED,
@@ -66,6 +66,6 @@ def brief(
     )
 
 
-def workspace(*notes: NoteBrief, workspace_id: str = "01JWORKSPACE1") -> WorkspaceNotes:
+def workspace(*notes: NoteBriefDto, workspace_id: str = "01JWORKSPACE1") -> WorkspaceNotesDto:
     """안 주면 노트 하나짜리입니다."""
-    return WorkspaceNotes(workspace_id=workspace_id, notes=notes or (brief(),))
+    return WorkspaceNotesDto(workspace_id=workspace_id, notes=notes or (brief(),))

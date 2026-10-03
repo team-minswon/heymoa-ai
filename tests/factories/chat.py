@@ -2,7 +2,7 @@
 
 import asyncio
 
-from heymoa.application.dto.credentials import ToolCredentials
+from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.policies.loading import load_policies
@@ -53,8 +53,8 @@ def token_for(provider: str) -> str:
     return f"{provider}-token"
 
 
-def credentials(*providers: str) -> ToolCredentials:
-    return ToolCredentials({name: token_for(name) for name in providers})
+def credentials(*providers: str) -> ToolCredentialsDto:
+    return ToolCredentialsDto({name: token_for(name) for name in providers})
 
 
 def turn_reads() -> asyncio.Semaphore:

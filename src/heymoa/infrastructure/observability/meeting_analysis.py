@@ -4,16 +4,16 @@ from collections.abc import Mapping
 from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
-from heymoa.application.dto.meeting_analysis.agenda import AgendaSummary, UnitFailure
-from heymoa.application.dto.meeting_analysis.refinement import RefinedRelations
+from heymoa.application.dto.meeting_analysis.agenda import AgendaSummaryDto, UnitFailure
+from heymoa.application.dto.meeting_analysis.refinement import RefinedRelationsDto
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
-    RegionFailure,
-    RegionSuccess,
+    RegionFailureDto,
+    RegionSuccessDto,
 )
-from heymoa.application.dto.meeting_analysis.run import MeetingRun
+from heymoa.application.dto.meeting_analysis.run import MeetingAnalysisRunDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.services.meeting_evaluation import EvaluationReport
+from heymoa.application.services.meeting_analysis.evaluation import EvaluationReport
 from heymoa.infrastructure.observability.metrics import TurnMetrics
 
 __all__ = ["MeetingAnalysisObserver"]
@@ -49,7 +49,7 @@ class MeetingAnalysisObserver:
             "heymoa.meeting_analysis.relation_refinement.cluster_size"
         )
 
-    def report_regions(self, run: MeetingRun) -> None:
+    def report_regions(self, run: MeetingAnalysisRunDto) -> None:
         """종결한 판의 영역마다 하나를 더합니다. 걸린 규칙은 값이 많아 로그에만 둡니다.
 
         생성 결과만 셉니다. server 에 전달했는지는 큐 지표(`heymoa.queue.message`)가 셉니다.
@@ -65,10 +65,13 @@ class MeetingAnalysisObserver:
             )
 
     def report_region_node(
-        self, region: AnalysisRegion, seconds: float, outcome: RegionSuccess[object] | RegionFailure
+        self,
+        region: AnalysisRegion,
+        seconds: float,
+        outcome: RegionSuccessDto[object] | RegionFailureDto,
     ) -> None:
         """영역 노드 하나가 걸린 시간을 결과 사유와 함께 남깁니다. 영역이 함께 돌아 합이 한 판보다 깁니다."""
-        code = outcome.code if isinstance(outcome, RegionFailure) else "none"
+        code = outcome.code if isinstance(outcome, RegionFailureDto) else "none"
         self._region_duration.record(seconds, {"region": region.value, "code": code})
 
     def report_call(self, region: AnalysisRegion, call: str, metrics: TurnMetrics) -> None:
@@ -85,7 +88,7 @@ class MeetingAnalysisObserver:
         for kind, count in kinds.items():
             self._call_tokens.add(count, {"region": region.value, "call": call, "kind": kind})
 
-    def report_agenda_summary(self, run_id: Tsid, summary: AgendaSummary) -> None:
+    def report_agenda_summary(self, run_id: Tsid, summary: AgendaSummaryDto) -> None:
         """안건 요약에서 대체 결과로 채워진 단위를 단계와 사유로, 버린 모델 출력 항목을 단계로 셉니다.
 
         단계마다 단위 수(`agenda_unit`)도 세어 대체 비율을 `agenda_fallback` ÷ `agenda_unit` 로 읽습니다.
@@ -139,7 +142,7 @@ class MeetingAnalysisObserver:
                 ",".join(f"{stage}:{count}" for stage, count in drops.items() if count) or "none",
             )
 
-    def report_relation_refinement(self, run_id: Tsid, refined: RefinedRelations) -> None:
+    def report_relation_refinement(self, run_id: Tsid, refined: RefinedRelationsDto) -> None:
         """관계 다듬기 한 판의 수를 종류(`outcome`)별로 더하고 덩어리 크기를 남깁니다."""
         report = refined.report
         for outcome, count in (

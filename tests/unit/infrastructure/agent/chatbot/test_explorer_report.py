@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from heymoa.application.services.chat_references import ChatReferences
+from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.infrastructure.agent.chatbot.explorers.report import (
     REPORT_TOOL,
     parse_report,

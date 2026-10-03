@@ -3,7 +3,7 @@
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from heymoa.application.dto.relations import RelationQuestion
+from heymoa.application.dto.relations import RelationQuestionDto
 from heymoa.application.interfaces.relations import RelationJudgeError
 from heymoa.application.policies.relations import RelationPolicy
 
@@ -11,7 +11,7 @@ __all__ = ["build_relation_schema", "parse_relation_answers"]
 
 
 def build_relation_schema(
-    name: str, questions: Sequence[RelationQuestion], policy: RelationPolicy
+    name: str, questions: Sequence[RelationQuestionDto], policy: RelationPolicy
 ) -> dict[str, Any]:
     """질문 칸마다 후보 번호 배열을 받는 상수 스키마입니다. enum은 정책 상한으로만 정합니다."""
     numbers = [str(number) for number in range(1, policy.max_candidates_per_question + 1)]
@@ -36,7 +36,7 @@ def build_relation_schema(
 
 
 def parse_relation_answers(
-    body: object, questions: Sequence[RelationQuestion]
+    body: object, questions: Sequence[RelationQuestionDto]
 ) -> dict[str, list[int]]:
     """구조화 출력의 질문 칸을 관계 종류 → 후보 번호로 옮깁니다.
 

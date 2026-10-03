@@ -9,7 +9,7 @@ from dataclasses import replace
 import pytest
 
 from benchmarks.live.ledger import LedgerConflictError, LedgerProposal, ProposalLedger
-from heymoa.application.dto.live import Change, ChangeResult, Citation, Utterance
+from heymoa.application.dto.live import ChangeDto, ChangeResultDto, CitationDto, UtteranceDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.change import CitationRole, Operation
 from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind
@@ -17,20 +17,22 @@ from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind
 NOTE = Tsid(7)
 
 
-def _cite(sequence: int, role: CitationRole = CitationRole.SUPPORTS) -> Citation:
-    return Citation(Utterance(Tsid(1000 + sequence), sequence, f"발화 {sequence}", None), role)
+def _cite(sequence: int, role: CitationRole = CitationRole.SUPPORTS) -> CitationDto:
+    return CitationDto(
+        UtteranceDto(Tsid(1000 + sequence), sequence, f"발화 {sequence}", None), role
+    )
 
 
 def _create(
-    content: str, *citations: Citation, kind: ProposalKind = ProposalKind.DECISION
-) -> Change:
-    return Change(0, Operation.CREATE, None, kind, content, citations)
+    content: str, *citations: CitationDto, kind: ProposalKind = ProposalKind.DECISION
+) -> ChangeDto:
+    return ChangeDto(0, Operation.CREATE, None, kind, content, citations)
 
 
 def _update(
-    operation: Operation, head: LedgerProposal, *citations: Citation, content: str | None = None
-) -> Change:
-    return Change(0, operation, head.to_proposal(), None, content, citations)
+    operation: Operation, head: LedgerProposal, *citations: CitationDto, content: str | None = None
+) -> ChangeDto:
+    return ChangeDto(0, operation, head.to_proposal(), None, content, citations)
 
 
 def _ledger_with(content: str = "스테이징만 자동화합니다") -> tuple[ProposalLedger, LedgerProposal]:
@@ -40,7 +42,7 @@ def _ledger_with(content: str = "스테이징만 자동화합니다") -> tuple[P
 
 
 def _applied(
-    operation: Operation, *citations: Citation, content: str | None = None
+    operation: Operation, *citations: CitationDto, content: str | None = None
 ) -> LedgerProposal:
     """명제 하나를 세운 뒤 다음 배치에서 변경 하나를 적용한 현재 판입니다."""
     ledger, head = _ledger_with()
@@ -49,7 +51,7 @@ def _applied(
     return ledger.proposals(NOTE)[0]
 
 
-def _created(*citations: Citation, from_sequence: int = 7) -> LedgerProposal:
+def _created(*citations: CitationDto, from_sequence: int = 7) -> LedgerProposal:
     ledger = ProposalLedger()
     ledger.apply_changes(NOTE, (_create("새 명제", *citations),), from_sequence=from_sequence)
     return ledger.proposals(NOTE)[0]
@@ -62,10 +64,10 @@ def _resolved() -> ProposalLedger:
     )
     question = ledger.proposals(NOTE)[0]
     answers = tuple(
-        ChangeResult(index, ProposalKind.ACTION_ITEM, content, (_cite(7),))
+        ChangeResultDto(index, ProposalKind.ACTION_ITEM, content, (_cite(7),))
         for index, content in enumerate(("서연이 롤백합니다", "도윤이 지표를 봅니다"))
     )
-    resolve = Change(0, Operation.RESOLVE, question.to_proposal(), None, None, (), answers)
+    resolve = ChangeDto(0, Operation.RESOLVE, question.to_proposal(), None, None, (), answers)
     ledger.apply_changes(NOTE, (resolve,), from_sequence=7)
     return ledger
 

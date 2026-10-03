@@ -14,7 +14,7 @@ from langchain_core.runnables import RunnableConfig
 from langchain_core.runnables.config import set_config_context
 from langchain_core.runnables.utils import coro_with_context
 
-from heymoa.application.dto.live import ClassificationResult, LiveSnapshot
+from heymoa.application.dto.live import ClassificationResultDto, LiveSnapshotDto
 from heymoa.application.dto.live.snapshot import SnapshotValidationError
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.errors import (
@@ -23,7 +23,7 @@ from heymoa.application.interfaces.live.errors import (
     LiveModelRetryableError,
 )
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
-from heymoa.application.interfaces.proposal_index import ShortlistIndex
+from heymoa.application.interfaces.proposal_index import ProposalIndexReader
 from heymoa.application.policies.classification import (
     ClassificationPolicy,
     LiveContextSpec,
@@ -61,7 +61,7 @@ class LiveContextClassifier(ContextClassifier):
         policy: ClassificationPolicy,
         callbacks: Callbacks = list,
         *,
-        index: ShortlistIndex,
+        index: ProposalIndexReader,
         model_observer: LiveClassifierObserver | None = None,
         monotonic: Callable[[], float] = time.perf_counter,
         vectors: QueryVectors | None = None,
@@ -83,13 +83,13 @@ class LiveContextClassifier(ContextClassifier):
         self._callbacks = callbacks
         self._precision = precision
 
-    async def classify(self, snapshot: LiveSnapshot, *, run_key: str) -> ClassificationResult:
+    async def classify(self, snapshot: LiveSnapshotDto, *, run_key: str) -> ClassificationResultDto:
         results = [result async for result in self.stream_results(snapshot, run_key=run_key)]
         return results[-1]
 
     async def stream_results(
-        self, snapshot: LiveSnapshot, *, run_key: str
-    ) -> AsyncIterator[ClassificationResult]:
+        self, snapshot: LiveSnapshotDto, *, run_key: str
+    ) -> AsyncIterator[ClassificationResultDto]:
         """추출 결과를 내고, 정밀 판정이 끝나면 판정 결과를 냅니다.
 
         바깥 취소로 판정이 끊기면 그 사유를 관측에 남기고 취소를 그대로 올립니다. 이미 낸
@@ -243,7 +243,7 @@ def build_live_context_classifier(
     models: ModelRegistry,
     prompts: PromptSource,
     deployed: LiveContextSpec,
-    index: ShortlistIndex,
+    index: ProposalIndexReader,
     tokenizer: TokenCodec | None = None,
     callbacks: Callbacks = list,
     *,

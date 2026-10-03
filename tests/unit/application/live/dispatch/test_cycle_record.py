@@ -13,7 +13,7 @@ from heymoa.application.services.live_dispatch import cycle as execution
 
 
 async def test_닫힌_시도에_주기_기록이_실린다() -> None:
-    repository = FakeLiveProgressRepository()
+    repository = FakeLiveProgresses()
 
     await _service(repository=repository).tick()
 
@@ -43,7 +43,7 @@ async def test_조립_실패는_오류_종류만_로그에_남기고_보고에_�
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(execution, "record_cycle", _explode)
-    repository = FakeLiveProgressRepository()
+    repository = FakeLiveProgresses()
 
     report = await _service(repository=repository).tick()
 

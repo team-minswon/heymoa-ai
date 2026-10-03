@@ -13,10 +13,10 @@
 
 from collections.abc import Sequence
 
-from heymoa.application.dto.live.change import Change
-from heymoa.application.dto.live.proposal import Proposal
-from heymoa.application.dto.live.snapshot import LiveSnapshot
-from heymoa.application.interfaces.proposal_index import RelatedProbe
+from heymoa.application.dto.live.change import ChangeDto
+from heymoa.application.dto.live.proposal import ProposalDto
+from heymoa.application.dto.live.snapshot import LiveSnapshotDto
+from heymoa.application.interfaces.proposal_index import RelatedQueryDto
 from heymoa.application.services.relations.candidates import CandidateScope
 from heymoa.application.services.relations.endpoints import observe_changes
 from heymoa.application.services.relations.stage import (
@@ -30,9 +30,9 @@ __all__ = ["build_relation_cycle"]
 
 
 async def build_relation_cycle(
-    snapshot: LiveSnapshot,
+    snapshot: LiveSnapshotDto,
     judged: frozenset[str],
-    changes: Sequence[Change],
+    changes: Sequence[ChangeDto],
     stage: RelationStage,
 ) -> RelationCycle | None:
     """판정받지 않은 명제를 도착으로, 이번 배치의 원장 변경을 끝점 변화로 묶습니다.
@@ -70,7 +70,7 @@ async def build_relation_cycle(
 
 
 async def _arrivals(
-    snapshot: LiveSnapshot, arrived: Sequence[Proposal], stage: RelationStage
+    snapshot: LiveSnapshotDto, arrived: Sequence[ProposalDto], stage: RelationStage
 ) -> tuple[RelationArrival, ...]:
     if not arrived:
         return ()
@@ -91,7 +91,7 @@ async def _arrivals(
     ranked = await stage.rank_related(
         snapshot.note_id,
         [
-            RelatedProbe(item.id, f"{item.content} {utterance}".strip())
+            RelatedQueryDto(item.id, f"{item.content} {utterance}".strip())
             for item, utterance in zip(arrived, utterances, strict=True)
         ],
         pool,
@@ -108,7 +108,7 @@ async def _arrivals(
     )
 
 
-def _arrival(proposal: Proposal, utterance: str, scope: CandidateScope) -> RelationArrival:
+def _arrival(proposal: ProposalDto, utterance: str, scope: CandidateScope) -> RelationArrival:
     """근거 발화는 가장 늦은 하나만 싣습니다. 스냅숏의 앞 맥락·배치 밖이면 비웁니다."""
     return RelationArrival(
         proposal.id.to_string(),

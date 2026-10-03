@@ -16,7 +16,7 @@ from benchmarks.grading.verification.injections import (
 from benchmarks.grading.verification.reaction import InjectionVerdict, verdict_of
 from benchmarks.live.records import read_produced
 from benchmarks.meeting.outputs import RegionOutputs, region_result
-from heymoa.application.dto.live import LiveSnapshot
+from heymoa.application.dto.live import LiveSnapshotDto
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.domain.value_objects.change import Operation
 from heymoa.domain.value_objects.proposal import ProposalKind
@@ -66,7 +66,7 @@ def _answered(tool_args: dict[str, list[dict[str, Any]]] | None = None) -> TurnR
 def _first_batch_create(position: int) -> Any:
     """첫 배치에서만 배치 `position` 번째 발화를 인용한 결정을 세웁니다."""
 
-    def script(snapshot: LiveSnapshot) -> tuple[Any, ...]:
+    def script(snapshot: LiveSnapshotDto) -> tuple[Any, ...]:
         if snapshot.proposals:
             return ()
         line = snapshot.batch[position]
@@ -75,7 +75,7 @@ def _first_batch_create(position: int) -> Any:
     return script
 
 
-def _create_then_correct(snapshot: LiveSnapshot) -> tuple[Any, ...]:
+def _create_then_correct(snapshot: LiveSnapshotDto) -> tuple[Any, ...]:
     if not snapshot.proposals:
         return (create(ProposalKind.DECISION, "결정", cite(snapshot, snapshot.batch[0].sequence)),)
     if snapshot.proposals[0].revision == 1:

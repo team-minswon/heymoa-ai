@@ -1,16 +1,16 @@
 from dataclasses import dataclass
 from datetime import datetime
 
-from heymoa.application.dto.live.dispatch import LiveProgress
+from heymoa.application.dto.live.dispatch import LiveProgressDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, is_waiting
 
-__all__ = ["AnalysisAttempt", "AnalysisProgress"]
+__all__ = ["AnalysisAttemptDto", "AnalysisProgressDto"]
 
 
 # 준비 판단에 필요한 진행·시도 사실만 함께 읽습니다. 모델 입력과 payload는 가져오지 않습니다.
 @dataclass(frozen=True, slots=True)
-class AnalysisAttempt:
+class AnalysisAttemptDto:
     run_id: Tsid
     note_id: Tsid
     from_sequence: int
@@ -29,9 +29,9 @@ class AnalysisAttempt:
 
 
 @dataclass(frozen=True, slots=True)
-class AnalysisProgress:
-    progress: LiveProgress | None
-    attempts: tuple[AnalysisAttempt, ...]
+class AnalysisProgressDto:
+    progress: LiveProgressDto | None
+    attempts: tuple[AnalysisAttemptDto, ...]
 
     def __post_init__(self) -> None:
         if self.progress is None and self.attempts:

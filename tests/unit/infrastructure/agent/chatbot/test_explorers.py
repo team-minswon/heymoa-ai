@@ -13,8 +13,8 @@ import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
-from heymoa.application.dto.credentials import ToolCredentials
-from heymoa.application.dto.notes import MeetingStatus, NoteSnapshot, SpokenLine
+from heymoa.application.dto.credentials import ToolCredentialsDto
+from heymoa.application.dto.notes import MeetingStatus, NoteSnapshotDto, SpokenLineDto
 from heymoa.application.dto.turn_events import (
     TextDelta,
     ThinkingDelta,
@@ -22,12 +22,12 @@ from heymoa.application.dto.turn_events import (
     TurnEvent,
     TurnFinished,
 )
-from heymoa.application.interfaces.transcript_search import RetrievedHit
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
-from heymoa.application.services.turn_context import TurnScopedContexts
+from heymoa.application.services.chat.turn_context import TurnScopedContexts
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.approval import ApprovalDecision
-from heymoa.domain.value_objects.search import NoteScope, SearchHit
+from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo
 from heymoa.infrastructure.agent.chatbot.branches.explore import NO_REPORT, to_brief
 from heymoa.infrastructure.agent.chatbot.explorers.tools import NOT_BOUND, STILL_UNAVAILABLE
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
@@ -48,9 +48,11 @@ POLICIES = load_policies()
 
 
 class _Search:
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
-        hit = SearchHit(NOTE, SAID, 60_000)
-        return [RetrievedHit(hit, frozenset({RetrievalChannel.VECTOR}))]
+    async def find_similar(
+        self, scope: NoteScopeVo, query: str, limit: int
+    ) -> list[RetrievedHitDto]:
+        hit = SearchHitVo(NOTE, SAID, 60_000)
+        return [RetrievedHitDto(hit, frozenset({RetrievalChannel.VECTOR}))]
 
     async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:
         return frozenset(note_ids)
@@ -112,8 +114,12 @@ def _orchestrator(*first_calls: dict[str, Any]) -> ScriptedModel:
 def _runner(
     models: dict[str, ScriptedModel], policies: Any = POLICIES, search: Any = None, **deps: Any
 ) -> LangGraphAgentRunner:
-    note = NoteSnapshot(
-        NOTE, "출시 회의", MeetingStatus.ENDED, (SpokenLine(SAID, 60_000, "서연"),), DEFAULT_SUMMARY
+    note = NoteSnapshotDto(
+        NOTE,
+        "출시 회의",
+        MeetingStatus.ENDED,
+        (SpokenLineDto(SAID, 60_000, "서연"),),
+        DEFAULT_SUMMARY,
     )
     sources = Sources(note=note, notes=workspace(brief(NOTE)))
     return LangGraphAgentRunner(
@@ -133,7 +139,7 @@ async def _turn(
     note_ids: tuple[str, ...] = (NOTE,),
 ) -> list[TurnEvent]:
     chat_turn = turn(message=QUESTION, note_ids=note_ids, project_ids=project_ids)
-    async with runner.session(chat_turn, ToolCredentials({})) as session:
+    async with runner.session(chat_turn, ToolCredentialsDto({})) as session:
         return [event async for event in session.stream()]
 
 
@@ -297,7 +303,7 @@ async def test_맡기는_구조를_끄면_직결용_지시문으로_답한다() 
 async def test_맡긴_수와_탐색_호출을_센다() -> None:
     runner = _runner({"chat/note": _orchestrator(), "explorers/meetings": _explorer(_report())})
     chat_turn = turn(message=QUESTION, note_ids=(NOTE,))
-    async with runner.session(chat_turn, ToolCredentials({})) as session:
+    async with runner.session(chat_turn, ToolCredentialsDto({})) as session:
         [event async for event in session.stream()]
         metrics = session._context.metrics  # type: ignore[attr-defined]  # noqa: SLF001
 
@@ -311,7 +317,9 @@ class _CountingSearch(_Search):
         self.asked: list[str] = []
         self._failing = failing
 
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
+    async def find_similar(
+        self, scope: NoteScopeVo, query: str, limit: int
+    ) -> list[RetrievedHitDto]:
         self.asked.append(query)
         if query == self._failing:
             raise SearchUnavailableError("색인이 답하지 않습니다")
@@ -321,7 +329,9 @@ class _CountingSearch(_Search):
 class _BrokenSearch(_Search):
     """색인이 늘 답하지 않습니다."""
 
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
+    async def find_similar(
+        self, scope: NoteScopeVo, query: str, limit: int
+    ) -> list[RetrievedHitDto]:
         raise SearchUnavailableError("색인이 답하지 않습니다")
 
 
@@ -613,7 +623,7 @@ async def _approved_turn(orchestrator: ScriptedModel) -> list[TurnEvent]:
         external_writes=True,
     )
     chat_turn = turn(message=QUESTION, note_ids=(NOTE,))
-    credentials = ToolCredentials({"linear": "linear-token"})
+    credentials = ToolCredentialsDto({"linear": "linear-token"})
     async with runner.session(chat_turn, credentials) as session:
         events = [event async for event in session.stream()]
     async with runner.session(chat_turn, credentials) as session:

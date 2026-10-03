@@ -6,7 +6,7 @@ from enum import StrEnum
 from typing import Any, Literal
 
 from heymoa.domain.exceptions import DomainError
-from heymoa.domain.value_objects.approval import ApprovalDecision, ApprovalRequest
+from heymoa.domain.value_objects.approval import ApprovalDecision, ApprovalRequestVo
 
 __all__ = [
     "ApprovalRequested",
@@ -111,7 +111,7 @@ class ToolFinished:
 
 @dataclass(frozen=True, slots=True)
 class ApprovalRequested:
-    request: ApprovalRequest
+    request: ApprovalRequestVo
 
 
 @dataclass(frozen=True, slots=True)

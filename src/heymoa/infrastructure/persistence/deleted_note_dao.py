@@ -1,0 +1,151 @@
+from collections import Counter
+from collections.abc import Mapping
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import (
+    BigInteger,
+    ColumnElement,
+    DateTime,
+    Select,
+    String,
+    delete,
+    exists,
+    func,
+    select,
+    update,
+)
+from sqlalchemy.dialects.postgresql import JSONB, insert
+from sqlalchemy.orm import Mapped, mapped_column
+
+from heymoa.application.identifiers.tsid import Tsid, parse_tsid
+from heymoa.application.interfaces.deleted_notes import DeletedNoteRepository, NoteDeletionDto
+from heymoa.infrastructure.injection import component
+from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
+from heymoa.infrastructure.persistence.database.columns import Base, TsidColumn
+from heymoa.infrastructure.persistence.database.transaction import current_session
+from heymoa.infrastructure.persistence.live.records import (
+    LiveAttemptRecord,
+    LiveProgressRecord,
+    RelationEventRecord,
+)
+from heymoa.infrastructure.persistence.runs.records import MeetingRunRecord
+from heymoa.infrastructure.persistence.search.records import (
+    ProposalIndexRecord,
+    TranscriptUnitRecord,
+)
+
+__all__ = ["DeletedNoteRecord", "DeletedNoteDao"]
+
+
+class DeletedNoteRecord(Base):
+    """지운 노트의 표식입니다. 지운 뒤에 온 분석 요청 · 실시간 발화를 막습니다(APP-711)."""
+
+    __tablename__ = "deleted_notes"
+
+    note_id: Mapped[Tsid] = mapped_column(TsidColumn, primary_key=True)
+    deleted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    purged_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class _TranscriptEmbeddingRecord(Base):
+    """옛 전사 임베딩 표입니다. 되돌린 옛 앱이 쓰는 동안 지울 때 같이 지우려고 두 칸만 맵니다."""
+
+    __tablename__ = "transcript_embeddings"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    note_id: Mapped[str] = mapped_column(String(32))
+
+
+_NOTE_RECORDS: tuple[Any, ...] = (
+    # 시도가 진행을 FK 로 물어서 먼저 지웁니다. `transcript_unit_segments` 는 cascade 입니다.
+    LiveAttemptRecord,
+    LiveProgressRecord,
+    TranscriptUnitRecord,
+    ProposalIndexRecord,
+    _TranscriptEmbeddingRecord,
+    RelationEventRecord,
+)
+
+_RUN = MeetingRunRecord
+_UNSYNCED = {"synchronize_session": False}
+"""지우기만 합니다. 세션에 든 객체가 없어 기본 키를 되읽을 이유가 없습니다."""
+_SNAPSHOT_NOTE = func.convert_from(_RUN.snapshot, "UTF8").cast(JSONB)[("inputs", "note_id")].astext
+"""분석 실행 보관본 안의 회의 id 입니다. 실행 표에는 회의 칸이 따로 없습니다."""
+
+
+@component
+class DeletedNoteDao(BaseDao, DeletedNoteRepository):
+    @transactional()
+    def delete_by_note(self, deletion: NoteDeletionDto) -> int:
+        session = current_session()
+        statement = insert(DeletedNoteRecord).values(
+            note_id=deletion.note_id, deleted_at=deletion.deleted_at, purged_at=func.now()
+        )
+        session.execute(
+            statement.on_conflict_do_update(
+                index_elements=[DeletedNoteRecord.note_id], set_={"purged_at": func.now()}
+            )
+        )
+        if deletion.analysis_request_ids is None:
+            # ponytail: 표 전체를 훑습니다. 요청 ID 가 70개를 넘어 server 가 목록을 자른 드문 판에만 탑니다.
+            runs: ColumnElement[bool] = _SNAPSHOT_NOTE == str(deletion.note_id)
+        else:
+            runs = _RUN.request_id.in_(deletion.analysis_request_ids)
+        return _delete_note_rows(deletion.note_id) + _rowcount(
+            session.execute(delete(_RUN).where(runs), execution_options=_UNSYNCED)
+        )
+
+    @transactional()
+    def delete_if_marked(self, note_id: Tsid) -> bool:
+        """분석 실행은 다시 안 봅니다. 404 를 내는 실시간 lane 은 그 표에 쓰지 않습니다."""
+        touched = current_session().execute(
+            update(DeletedNoteRecord)
+            .where(DeletedNoteRecord.note_id == note_id)
+            .values(purged_at=func.now())
+        )
+        if not _rowcount(touched):
+            return False
+        _delete_note_rows(note_id)
+        return True
+
+    @transactional()
+    def delete_recently_marked(self, since: datetime) -> Mapping[Tsid, int]:
+        session = current_session()
+        recent = _recent(since)
+        # 지운 노트가 없는 대부분의 주기에 분석 실행 본문을 풀지 않습니다.
+        if not session.scalar(select(exists(recent))):
+            return {}
+        swept: Counter[str] = Counter()
+        for record in _NOTE_RECORDS:
+            deleted = delete(record).where(record.note_id.in_(recent)).returning(record.note_id)
+            swept.update(
+                str(note_id) for note_id in session.scalars(deleted, execution_options=_UNSYNCED)
+            )
+        runs = (
+            delete(_RUN)
+            .where(_RUN.accepted_at >= since, _SNAPSHOT_NOTE.in_(recent))
+            .returning(_SNAPSHOT_NOTE)
+        )
+        swept.update(session.scalars(runs, execution_options=_UNSYNCED))
+        return {parse_tsid(note_id): rows for note_id, rows in swept.items()}
+
+
+def _recent(since: datetime) -> Select[tuple[Tsid]]:
+    return select(DeletedNoteRecord.note_id).where(DeletedNoteRecord.deleted_at >= since)
+
+
+def _delete_note_rows(note_id: Tsid) -> int:
+    session = current_session()
+    return sum(
+        _rowcount(
+            session.execute(
+                delete(record).where(record.note_id == str(note_id)), execution_options=_UNSYNCED
+            )
+        )
+        for record in _NOTE_RECORDS
+    )
+
+
+def _rowcount(result: object) -> int:
+    return int(getattr(result, "rowcount", 0) or 0)

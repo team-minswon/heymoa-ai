@@ -1,14 +1,14 @@
 from dataclasses import dataclass
 
-from heymoa.application.dto.live.proposal import Proposal
-from heymoa.application.dto.live.utterance import Utterance
+from heymoa.application.dto.live.proposal import ProposalDto
+from heymoa.application.dto.live.utterance import UtteranceDto
 from heymoa.domain.value_objects.proposal import SelectionChannel
 
-__all__ = ["ShortlistedProposal"]
+__all__ = ["ShortlistedProposalDto"]
 
 
 @dataclass(frozen=True, slots=True)
-class ShortlistedProposal:
+class ShortlistedProposalDto:
     """이번 발화와 관련 있어 모델에게 보이기로 고른 명제입니다.
 
     `said` 는 그 명제가 나온 실제 발화입니다. 다듬은 `content` 와 나란히 보여야 모델이
@@ -16,7 +16,7 @@ class ShortlistedProposal:
     원문과 더 닮아 있었습니다.
     """
 
-    proposal: Proposal
+    proposal: ProposalDto
     channel: SelectionChannel
     """이 명제를 가장 높게 올린 축입니다."""
-    said: tuple[Utterance, ...]
+    said: tuple[UtteranceDto, ...]

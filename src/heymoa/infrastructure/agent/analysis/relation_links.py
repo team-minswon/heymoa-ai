@@ -9,12 +9,12 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, StrictInt, StrictStr, create_model
 
-from heymoa.application.dto.meeting_analysis.input import ProposalReference
+from heymoa.application.dto.meeting_analysis.input import ProposalReferenceDto
 from heymoa.application.dto.meeting_analysis.refinement import (
-    ChallengeDraft,
-    LinkDraft,
-    LinkDrafts,
-    LinkInput,
+    ChallengeDraftDto,
+    LinkDraftDto,
+    LinkDraftsDto,
+    LinkInputDto,
 )
 from heymoa.application.policies.relations import RelationPolicy
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
@@ -42,8 +42,8 @@ class ParentOutput(BaseModel):
     reason: StrictStr
     citations: list[StrictInt]
 
-    def to_draft(self) -> LinkDraft:
-        return LinkDraft(
+    def to_draft(self) -> LinkDraftDto:
+        return LinkDraftDto(
             _number(self.child) or 0,
             _number(self.parent),
             self.kind,
@@ -62,8 +62,8 @@ class ChallengeOutput(BaseModel):
     reason: StrictStr
     citations: list[StrictInt]
 
-    def to_draft(self) -> ChallengeDraft:
-        return ChallengeDraft(
+    def to_draft(self) -> ChallengeDraftDto:
+        return ChallengeDraftDto(
             _number(self.source) or 0, _number(self.target) or 0, self.reason, tuple(self.citations)
         )
 
@@ -75,15 +75,15 @@ class LinksOutput(ItemListOutput):
     parents: list[ParentOutput]
     challenges: list[ChallengeOutput]
 
-    def to_drafts(self) -> LinkDrafts:
-        return LinkDrafts(
+    def to_drafts(self) -> LinkDraftsDto:
+        return LinkDraftsDto(
             tuple(p.to_draft() for p in self.parents),
             tuple(c.to_draft() for c in self.challenges),
             len(self.rejected_fields()),
         )
 
 
-def link_output(call: LinkInput) -> type[LinksOutput]:
+def link_output(call: LinkInputDto) -> type[LinksOutput]:
     """이 호출의 자식·부모 후보 번호만 고르는 출력 모델입니다."""
     label = {p.reference: f"{_PREFIX}{n}" for n, p in enumerate(call.proposals, start=1)}
     kinds = tuple(kind.value for kind in MeetingRelationKind if kind.is_parent())
@@ -111,7 +111,7 @@ def _choice(values: Any) -> Any:
     return Literal.__getitem__(tuple(dict.fromkeys(values)))
 
 
-def render_links(call: LinkInput, policy: RelationPolicy) -> str:
+def render_links(call: LinkInputDto, policy: RelationPolicy) -> str:
     """관계 종류의 정의·명제·자식·부모 후보·초안·근거 발화를 싣습니다."""
     meeting = call.meeting
     label = {p.reference: f"{_PREFIX}{n}" for n, p in enumerate(call.proposals, start=1)}
@@ -166,5 +166,7 @@ def _parent_kinds(policy: RelationPolicy, child: ProposalKind) -> str:
     return ", ".join(found) or "없음"
 
 
-def _labels(label: dict[ProposalReference, str], references: tuple[ProposalReference, ...]) -> str:
+def _labels(
+    label: dict[ProposalReferenceDto, str], references: tuple[ProposalReferenceDto, ...]
+) -> str:
     return " ".join(label[r] for r in references)

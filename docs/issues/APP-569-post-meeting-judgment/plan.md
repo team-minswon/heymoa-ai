@@ -42,7 +42,7 @@
 | `domain/value_objects/project_relation.py` | 관계 종류와 라벨 | 정의에 끝낼 표시·할 일 상태 규칙 |
 | `infrastructure/agent/analysis/assignment_output.py`·`project_relation_output.py` | (신규) | 모델 출력 스키마. `meeting_output.py` 가 266줄이라 따로 둔다 |
 | `infrastructure/agent/analysis/meeting.py`·`infrastructure/rendering/meeting.py`·`meeting_assignments.py` | 생성기·렌더 | 두 호출의 렌더와 파싱. 담당·기한 창 렌더는 요약 렌더처럼 파일을 따로 둔다 |
-| `infrastructure/persistence/search/project_knowledge_index.py`·`migrations/versions/0016_project_knowledge_index.py` | (신규) | `PgProjectKnowledgeIndex` 와 표. 행 모델 없이 SQL 문으로 읽고 쓴다(구현 때 확인: ORM 행을 쓰는 곳이 없다) |
+| `infrastructure/persistence/search/project_knowledge_dao.py`·`migrations/versions/0016_project_knowledge_index.py` | (신규) | `PgProjectKnowledgeIndex` 와 표. 행 모델 없이 SQL 문으로 읽고 쓴다(구현 때 확인: ORM 행을 쓰는 곳이 없다) |
 | `application/services/rank_fusion.py` | (신규) | `live/retrieval.py` 의 순위 합(RRF)을 옮겨 두 검색이 같은 규칙을 쓴다 |
 | `infrastructure/server/schemas/meeting_results.py` | RELATIONS 결과 wire | 세 목록 |
 | `infrastructure/server/schemas/project_knowledge.py`·`infrastructure/tools/project_knowledge.py`·`rendering/project*.py` | 서버 응답의 `assigneeText`·`dueText` | 서버 2-5 계약의 구조화 담당·기한 |

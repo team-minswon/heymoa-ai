@@ -17,7 +17,7 @@ from benchmarks.grading.subjects import PROPOSAL_KIND_LABELS
 from benchmarks.meeting.claims import REFERENCE_POINT, MeetingTranscript
 from benchmarks.project.cases import RelationCase
 from benchmarks.project.relation_checks import relation_rejections
-from heymoa.application.dto.project_analysis.input import ApprovedItem
+from heymoa.application.dto.project_analysis.input import ApprovedItemDto
 
 __all__ = ["project_relation_units"]
 
@@ -38,7 +38,7 @@ def _unit(
     unit_id: str,
     relation: dict[str, Any],
     transcript: MeetingTranscript,
-    targets: dict[str, ApprovedItem],
+    targets: dict[str, ApprovedItemDto],
     rejected: tuple[str, ...],
 ) -> RelationUnit:
     source = transcript.proposition(relation["source"]["id"])
@@ -62,7 +62,7 @@ def _unit(
     return RelationUnit(unit_id, subject, rejected)
 
 
-def _approved(item: ApprovedItem) -> Proposition:
+def _approved(item: ApprovedItemDto) -> Proposition:
     status = "현재 승인 항목" if item.current else "현재가 아닌 승인 항목"
     if item.task_status is not None:
         status += f", 할 일 상태 {item.task_status.value}"

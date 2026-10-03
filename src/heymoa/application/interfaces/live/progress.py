@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 
-from heymoa.application.dto.live.dispatch import Attempt, LiveNoteState, LiveProgress
+from heymoa.application.dto.live.dispatch import AttemptDto, LiveNoteStateDto, LiveProgressDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
 
@@ -10,41 +10,46 @@ __all__ = ["LiveProgressRepository"]
 
 
 class LiveProgressRepository(ABC):
-    """노트당 진행 상태 셋(워터마크·경계·lane)과 시도 로그입니다."""
+    """노트당 진행 상태 셋(워터마크·경계·lane)과 시도 로그입니다.
+
+    저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다.
+    """
 
     @abstractmethod
-    async def load_progress(self, note_id: Tsid) -> LiveProgress | None: ...
+    async def find_by_note_id(self, note_id: Tsid) -> LiveProgressDto | None: ...
 
     @abstractmethod
-    async def load_state(self, note_id: Tsid) -> LiveNoteState:
+    async def find_state_by_note_id(self, note_id: Tsid) -> LiveNoteStateDto:
         """진행 상태와 열린 시도를 **한 번에** 돌려줍니다.
 
         따로 부르면 활성 회의 수만큼 왕복이 두 배가 됩니다.
         """
 
     @abstractmethod
-    async def load_states(self, note_ids: Sequence[Tsid]) -> dict[Tsid, LiveNoteState]:
+    async def find_states_by_note_ids(
+        self, note_ids: Sequence[Tsid]
+    ) -> dict[Tsid, LiveNoteStateDto]:
         """여러 note 의 `load_state` 를 한 번에 읽습니다. 진행이 없는 note 는 빠집니다.
 
         잠그기 전에 할 일 없는 회의를 거르는 용도입니다. 잠근 뒤에는 `load_state` 로 다시 봅니다.
         """
 
     @abstractmethod
-    async def pending_note_ids(self) -> tuple[Tsid, ...]: ...
+    async def find_pending_note_ids(self) -> tuple[Tsid, ...]: ...
 
     @abstractmethod
-    async def save_boundary(self, note_id: Tsid, boundary_sequence: int) -> LiveProgress: ...
+    async def update_boundary(self, note_id: Tsid, boundary_sequence: int) -> LiveProgressDto: ...
 
     @abstractmethod
-    async def block_lane(
+    async def update_lane_blocked(
         self, note_id: Tsid, *, status: LaneStatus, failure: str
-    ) -> LiveProgress: ...
+    ) -> LiveProgressDto: ...
 
     @abstractmethod
-    async def resume_lane(self, note_id: Tsid) -> LiveProgress: ...
+    async def update_lane_active(self, note_id: Tsid) -> LiveProgressDto: ...
 
     @abstractmethod
-    async def resume_auth_blocked(self) -> tuple[Tsid, ...]:
+    async def update_auth_blocked_lanes_active(self) -> tuple[Tsid, ...]:
         """자격 증명 때문에 멈춘 lane 을 전부 되살리고 되살린 회의를 돌려줍니다.
 
         **기동 때 한 번만 부릅니다.** 자격 증명이 바뀌는 신호가 프로세스 재기동이고,
@@ -53,11 +58,11 @@ class LiveProgressRepository(ABC):
         """
 
     @abstractmethod
-    async def count_deliveries(self, note_id: Tsid, from_sequence: int) -> int:
+    async def count_deliveries_by_note_id(self, note_id: Tsid, from_sequence: int) -> int:
         """이 자리에서 시작하는 구간을 지금까지 몇 번 들었나입니다. 다음 시도의 배달 횟수는 이 값 더하기 1 입니다."""
 
     @abstractmethod
-    async def save_started(self, attempt: Attempt) -> bool:
+    async def save_started_attempt(self, attempt: AttemptDto) -> bool:
         """시도를 로그에 엽니다. 진행 행이 없으면 같이 만듭니다.
 
         Returns:
@@ -66,19 +71,19 @@ class LiveProgressRepository(ABC):
         """
 
     @abstractmethod
-    async def record_processed(self, attempt: Attempt) -> None:
+    async def update_attempt_processed(self, attempt: AttemptDto) -> None:
         """시도를 닫고 워터마크를 구간 끝으로 전진시킵니다."""
 
     @abstractmethod
-    async def load_processed_ranges(self, note_id: Tsid) -> tuple[tuple[int, int], ...]:
+    async def find_processed_ranges_by_note_id(self, note_id: Tsid) -> tuple[tuple[int, int], ...]:
         """`PROCESSED` 로 닫힌 시도의 구간입니다. 다시 든 줄이 이미 처리됐는지 이것으로 봅니다."""
 
     @abstractmethod
-    async def find_waiting(self, note_id: Tsid, now: datetime) -> tuple[Attempt, ...]:
+    async def find_waiting_attempts(self, note_id: Tsid, now: datetime) -> tuple[AttemptDto, ...]:
         """대기 칸에서 다시 들 때가 된 구간입니다."""
 
     @abstractmethod
-    async def record_relay(
+    async def update_relayed_attempts(
         self, at: datetime, resolved: Sequence[Tsid], relayed: Mapping[Tsid, datetime]
     ) -> None:
         """대기 칸을 한 번 돈 결과를 한 트랜잭션으로 남깁니다.
@@ -91,9 +96,9 @@ class LiveProgressRepository(ABC):
         """
 
     @abstractmethod
-    async def pull_waiting(
+    async def update_waiting_attempts_due(
         self, note_id: Tsid, at: datetime, span: tuple[int, int] | None = None
-    ) -> tuple[Attempt, ...]:
+    ) -> tuple[AttemptDto, ...]:
         """대기 칸의 다음 확인 시각을 `at` 으로 당기고, 당긴 시도를 구간 순으로 돌려줍니다.
 
         Args:
@@ -104,7 +109,7 @@ class LiveProgressRepository(ABC):
         """
 
     @abstractmethod
-    async def record_failed(self, attempt: Attempt, *, advance_watermark: bool) -> None:
+    async def update_attempt_failed(self, attempt: AttemptDto, *, advance_watermark: bool) -> None:
         """시도를 실패로 닫습니다.
 
         Args:

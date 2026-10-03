@@ -9,7 +9,7 @@ from typing import Any
 
 from fastapi import FastAPI
 
-from heymoa.application.services.turn_runs import TurnRuns
+from heymoa.application.services.chat.turn_run_service import TurnRunService
 from heymoa.presentation.app import create_app
 from heymoa.presentation.dependencies import STATE_KEY
 from heymoa.presentation.schemas.events import entry_of
@@ -22,7 +22,7 @@ __all__ = ["app_with"]
 def app_with(
     *,
     chat: Any = None,
-    turns: TurnRuns | None = None,
+    turns: TurnRunService | None = None,
 ) -> FastAPI:
     """라우트만 도는 앱입니다.
 
@@ -31,7 +31,7 @@ def app_with(
     """
     services = Services(
         chat=chat,
-        turns=turns or TurnRuns(Stream(), entry_of, turn_timeout_seconds=60.0),
+        turns=turns or TurnRunService(Stream(), entry_of, turn_timeout_seconds=60.0),
     )
 
     @asynccontextmanager

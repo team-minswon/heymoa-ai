@@ -11,8 +11,8 @@ from typing import Any, cast
 import pytest
 from langchain_core.messages import AIMessage, AIMessageChunk
 
-from heymoa.application.dto.credentials import ToolCredentials
-from heymoa.application.dto.notes import NoteProposals, SpokenLine
+from heymoa.application.dto.credentials import ToolCredentialsDto
+from heymoa.application.dto.notes import NoteProposalsDto, SpokenLineDto
 from heymoa.application.dto.turn_events import TextDelta, TurnFailed
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.domain.entities.chat import ChatTurn
@@ -39,10 +39,10 @@ class _NoSources(ContextSource):
     async def workspace_notes(self, workspace_id: str) -> Any:
         raise AssertionError("이 테스트는 컨텍스트를 안 씁니다")
 
-    async def read_proposals(self, note_id: str) -> NoteProposals:
+    async def read_proposals(self, note_id: str) -> NoteProposalsDto:
         raise AssertionError("이 테스트는 컨텍스트를 안 씁니다")
 
-    async def read_lines(self, note_id: str, *, first: int, last: int) -> tuple[SpokenLine, ...]:
+    async def read_lines(self, note_id: str, *, first: int, last: int) -> tuple[SpokenLineDto, ...]:
         raise AssertionError("이 테스트는 컨텍스트를 안 씁니다")
 
 
@@ -113,7 +113,7 @@ def _context() -> AgentContext:
     )
     return AgentContext(
         turn=turn,
-        credentials=ToolCredentials({}),
+        credentials=ToolCredentialsDto({}),
         sources=_NoSources(),
         metrics=TurnMetrics(feature=CHAT, run_key=turn.chat_id),
         reads=turn_reads(),

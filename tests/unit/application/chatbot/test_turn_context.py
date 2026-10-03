@@ -2,8 +2,8 @@
 
 import asyncio
 
-from heymoa.application.dto.notes import NoteSnapshot
-from heymoa.application.services.turn_context import TurnScopedContext
+from heymoa.application.dto.notes import NoteSnapshotDto
+from heymoa.application.services.chat.turn_context import TurnScopedContext
 from tests.doubles.ports import Sources
 
 NOTE = "0NOTE00000001"
@@ -35,7 +35,7 @@ class _Slow(Sources):
         self.running = 0
         self.widest = 0
 
-    async def note(self, note_id: str) -> NoteSnapshot:
+    async def note(self, note_id: str) -> NoteSnapshotDto:
         self.running += 1
         self.widest = max(self.widest, self.running)
         await asyncio.sleep(0.01)

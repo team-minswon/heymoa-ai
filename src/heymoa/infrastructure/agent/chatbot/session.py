@@ -23,10 +23,10 @@ from heymoa.application.dto.turn_events import (
     TurnStarted,
 )
 from heymoa.application.interfaces.agent import AgentSession
-from heymoa.application.services.chat_citations import check_citations
+from heymoa.application.services.chat.citation_check import check_citations
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import DomainError
-from heymoa.domain.value_objects.approval import ApprovalDecision, ApprovalRequest
+from heymoa.domain.value_objects.approval import ApprovalDecision, ApprovalRequestVo
 from heymoa.infrastructure.agent.chatbot.citation_marks import cited_answer, claims_of
 from heymoa.infrastructure.agent.chatbot.orchestrator import AgentGraph
 from heymoa.infrastructure.agent.chatbot.providers.nodes.approval import ASKED_AT
@@ -249,10 +249,10 @@ def asked_at_of(value: Any) -> float | None:
     return float(asked) if isinstance(asked, int | float) else None
 
 
-def to_approval_request(value: Any) -> ApprovalRequest:
+def to_approval_request(value: Any) -> ApprovalRequestVo:
     """interrupt가 실어 보낸 것을 승인 요청으로 읽습니다. 읽는 자리가 둘이라 여기 있습니다."""
     payload = value if isinstance(value, Mapping) else {}
-    return ApprovalRequest(
+    return ApprovalRequestVo(
         approval_id=str(payload.get("approval_id", "")),
         tool_call_id=str(payload.get("tool_call_id", "")),
         tool=str(payload.get("tool", "")),

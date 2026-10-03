@@ -8,7 +8,7 @@ import logging
 
 import anyio
 
-from heymoa.application.dto.live.dispatch import LiveNoteState
+from heymoa.application.dto.live.dispatch import LiveNoteStateDto
 
 OTHER = parse_tsid("0K9GVJT2C4Q2B")
 
@@ -17,7 +17,7 @@ def _two_meetings() -> FakeLiveSource:
     return FakeLiveSource(
         (
             _discovery(),
-            MeetingDiscovery(OTHER, meeting_ended=False, max_sequence=1, boundary_sequence=None),
+            MeetingDiscoveryDto(OTHER, meeting_ended=False, max_sequence=1, boundary_sequence=None),
         ),
         {NOTE: _page(), OTHER: _page_for(OTHER)},
     )
@@ -26,7 +26,7 @@ def _two_meetings() -> FakeLiveSource:
 def _two_runs() -> _ScriptedRuns:
     return _ScriptedRuns(
         snapshots=[_snapshot(), _snapshot_for(OTHER)],
-        applies=[ApplyResult(ApplyStatus.APPLIED), ApplyResult(ApplyStatus.APPLIED)],
+        applies=[ApplyResultDto(ApplyStatus.APPLIED), ApplyResultDto(ApplyStatus.APPLIED)],
     )
 
 
@@ -36,7 +36,9 @@ async def test_회의_둘은_서로를_기다리지_않고_같이_돕니다() ->
     both = anyio.Event()
 
     class _Barrier(FakeContextClassifier):
-        async def classify(self, snapshot: LiveSnapshot, *, run_key: str) -> ClassificationResult:
+        async def classify(
+            self, snapshot: LiveSnapshotDto, *, run_key: str
+        ) -> ClassificationResultDto:
             arrived.append(run_key)
             if len(arrived) == 2:
                 both.set()
@@ -62,13 +64,15 @@ async def test_동시_실행_상한을_넘은_회의는_상태를_읽기_전에_
     observed: list[int] = []
     released = anyio.Event()
 
-    class _WatchingRepository(FakeLiveProgressRepository):
-        async def load_state(self, note_id: Tsid) -> LiveNoteState:
+    class _WatchingRepository(FakeLiveProgresses):
+        async def find_state_by_note_id(self, note_id: Tsid) -> LiveNoteStateDto:
             claims.append(note_id)
-            return await super().load_state(note_id)
+            return await super().find_state_by_note_id(note_id)
 
     class _Slow(FakeContextClassifier):
-        async def classify(self, snapshot: LiveSnapshot, *, run_key: str) -> ClassificationResult:
+        async def classify(
+            self, snapshot: LiveSnapshotDto, *, run_key: str
+        ) -> ClassificationResultDto:
             await anyio.sleep(0.05)
             if not released.is_set():
                 observed.append(len(claims))
@@ -94,12 +98,12 @@ async def test_note_예외는_격리되고_다음_note는_처리됩니다() -> N
     source = _ScriptedSource(
         (
             _discovery(),
-            MeetingDiscovery(OTHER, meeting_ended=False, max_sequence=1, boundary_sequence=None),
+            MeetingDiscoveryDto(OTHER, meeting_ended=False, max_sequence=1, boundary_sequence=None),
         ),
         {NOTE: RuntimeError("boom"), OTHER: _page_for(OTHER)},
     )
     runs = _ScriptedRuns(
-        snapshots=[_snapshot_for(OTHER)], applies=[ApplyResult(ApplyStatus.APPLIED)]
+        snapshots=[_snapshot_for(OTHER)], applies=[ApplyResultDto(ApplyStatus.APPLIED)]
     )
 
     report = await _service(source=source, runs=runs, monotonic=_Monotonic(*range(400))).tick()
@@ -147,7 +151,7 @@ def _one_malformed() -> FakeLiveSource:
     return FakeLiveSource(
         (
             _discovery(),
-            MeetingDiscovery(OTHER, meeting_ended=True, max_sequence=1, boundary_sequence=None),
+            MeetingDiscoveryDto(OTHER, meeting_ended=True, max_sequence=1, boundary_sequence=None),
         ),
         {NOTE: _page(), OTHER: _page_for(OTHER)},
     )

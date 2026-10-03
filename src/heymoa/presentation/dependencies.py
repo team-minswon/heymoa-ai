@@ -8,14 +8,14 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 
-from heymoa.application.services.chat_message import ChatMessageService
-from heymoa.application.services.turn_runs import TurnRuns
+from heymoa.application.services.chat.chat_message_service import ChatMessageService
+from heymoa.application.services.chat.turn_run_service import TurnRunService
 from heymoa.presentation.services import Services
 
 __all__ = [
     "STATE_KEY",
     "ChatDep",
-    "TurnRunsDep",
+    "TurnRunServiceDep",
     "get_services",
 ]
 
@@ -34,9 +34,9 @@ async def get_chat(services: ServicesDep) -> ChatMessageService:
     return services.chat
 
 
-async def get_turns(services: ServicesDep) -> TurnRuns:
+async def get_turns(services: ServicesDep) -> TurnRunService:
     return services.turns
 
 
 ChatDep = Annotated[ChatMessageService, Depends(get_chat)]
-TurnRunsDep = Annotated[TurnRuns, Depends(get_turns)]
+TurnRunServiceDep = Annotated[TurnRunService, Depends(get_turns)]

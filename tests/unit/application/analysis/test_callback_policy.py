@@ -2,7 +2,7 @@
 
 import pytest
 
-from heymoa.application.dto.credentials import ToolCredentials
+from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.application.policies.callback import TrustedOrigins, parse_origin
 
 TOKEN = "internal-token"  # noqa: S105
@@ -51,7 +51,7 @@ def test_신뢰_목록에_읽을_수_없는_주소가_있으면_기동에서_막
 
 
 def test_크리덴셜은_값이_아니라_도구_이름만_드러낸다() -> None:
-    assert repr(ToolCredentials({"linear": "secret-abc"})) == "ToolCredentials(tools=['linear'])"
+    assert repr(ToolCredentialsDto({"linear": "secret-abc"})) == "ToolCredentials(tools=['linear'])"
 
 
 @pytest.mark.parametrize(

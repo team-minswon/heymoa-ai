@@ -15,7 +15,7 @@ from benchmarks.grading.models.judge import Subject
 from benchmarks.grading.subjects import PROPOSAL_KIND_LABELS, citation_numbers, utterance_line
 from benchmarks.meeting.cases import MeetingCase
 from benchmarks.meeting.outputs import region_result
-from heymoa.application.dto.meeting_analysis.input import MeetingProposal
+from heymoa.application.dto.meeting_analysis.input import MeetingProposalDto
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, EvaluationAxis
 
 __all__ = ["analysis_subjects", "evaluation_subjects", "relation_subjects", "summary_subjects"]
@@ -154,6 +154,6 @@ class _Numbering:
         return citation_numbers(citations, self.sequences)
 
 
-def _close_suffix(proposal: MeetingProposal) -> str:
+def _close_suffix(proposal: MeetingProposalDto) -> str:
     """닫힌 명제는 사유를 붙입니다. 철회된 결론을 최종으로 적은 문장을 판정자가 가려야 합니다."""
     return f" (닫힘: {proposal.close_reason.value})" if proposal.close_reason else ""

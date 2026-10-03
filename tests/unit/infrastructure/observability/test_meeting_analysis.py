@@ -4,27 +4,34 @@ import pytest
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader, Sum
 
-from heymoa.application.dto.meeting_analysis.agenda import AgendaSummary, DroppedItems, UnitFailure
+from heymoa.application.dto.meeting_analysis.agenda import (
+    AgendaSummaryDto,
+    DroppedItemsDto,
+    UnitFailure,
+)
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
     EvaluationAxis,
-    RegionFailure,
+    RegionFailureDto,
 )
 from heymoa.application.dto.meeting_analysis.run import (
-    ArchivedRegion,
-    MeetingRun,
+    ArchivedRegionDto,
+    MeetingAnalysisRunDto,
     MeetingRunStatus,
 )
-from heymoa.application.dto.meeting_analysis.summary import ClusterSet, SummaryResult
+from heymoa.application.dto.meeting_analysis.summary import ClusterSetDto, SummaryResultDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.services.meeting_evaluation import EvaluationReport
-from heymoa.application.services.meeting_references import DroppedObservation, ObservationDrop
+from heymoa.application.services.meeting_analysis.evaluation import EvaluationReport
+from heymoa.application.services.meeting_analysis.references import (
+    DroppedObservation,
+    ObservationDrop,
+)
 from heymoa.infrastructure.observability.meeting_analysis import MeetingAnalysisObserver
 from heymoa.infrastructure.observability.metrics import TurnMetrics
 
 
-def _terminal(*results: ArchivedRegion) -> MeetingRun:
-    return MeetingRun(
+def _terminal(*results: ArchivedRegionDto) -> MeetingAnalysisRunDto:
+    return MeetingAnalysisRunDto(
         Tsid(1),
         Tsid(2),
         "input-1",
@@ -39,8 +46,8 @@ def _terminal(*results: ArchivedRegion) -> MeetingRun:
     )
 
 
-def _succeeded(region: AnalysisRegion) -> ArchivedRegion:
-    return ArchivedRegion(region, Tsid(20), b"{}", None)
+def _succeeded(region: AnalysisRegion) -> ArchivedRegionDto:
+    return ArchivedRegionDto(region, Tsid(20), b"{}", None)
 
 
 type _Key = tuple[tuple[str, object], ...]
@@ -50,7 +57,7 @@ def _key(region: str, outcome: str, code: str) -> _Key:
     return (("code", code), ("outcome", outcome), ("region", region))
 
 
-def _counts(*runs: MeetingRun) -> dict[_Key, int]:
+def _counts(*runs: MeetingAnalysisRunDto) -> dict[_Key, int]:
     reader = InMemoryMetricReader()
     provider = MeterProvider(metric_readers=[reader])
     observer = MeetingAnalysisObserver(provider.get_meter("test"))
@@ -81,11 +88,11 @@ def test_요약만_실패한_판은_요약을_실패_코드로_세고_규칙은_
     run = _terminal(
         _succeeded(AnalysisRegion.RELATIONS),
         _succeeded(AnalysisRegion.EVALUATION),
-        ArchivedRegion(
+        ArchivedRegionDto(
             AnalysisRegion.SUMMARY,
             None,
             None,
-            RegionFailure("INVALID_OUTPUT", "모델 출력이 검증 규칙에 걸렸습니다."),
+            RegionFailureDto("INVALID_OUTPUT", "모델 출력이 검증 규칙에 걸렸습니다."),
         ),
     )
     assert _counts(run) == {
@@ -96,7 +103,7 @@ def test_요약만_실패한_판은_요약을_실패_코드로_세고_규칙은_
 
 
 def _agenda_counts(
-    summary: AgendaSummary, name: str = "heymoa.meeting_analysis.agenda_fallback"
+    summary: AgendaSummaryDto, name: str = "heymoa.meeting_analysis.agenda_fallback"
 ) -> dict[_Key, int]:
     reader = InMemoryMetricReader()
     provider = MeterProvider(metric_readers=[reader])
@@ -116,8 +123,8 @@ def _agenda_counts(
 
 
 def test_안건_요약은_대체된_단위만_단계와_사유로_셉니다() -> None:
-    summary = AgendaSummary(
-        SummaryResult(ClusterSet(()), None, (), ()),
+    summary = AgendaSummaryDto(
+        SummaryResultDto(ClusterSetDto(()), None, (), ()),
         UnitFailure.TIMEOUT,
         (None, UnitFailure.INVALID_OUTPUT, None),
         None,
@@ -130,13 +137,13 @@ def test_안건_요약은_대체된_단위만_단계와_사유로_셉니다() ->
 
 
 def test_안건_요약에서_버린_항목을_단계별로_셉니다() -> None:
-    summary = AgendaSummary(
-        SummaryResult(ClusterSet(()), None, (), ()),
+    summary = AgendaSummaryDto(
+        SummaryResultDto(ClusterSetDto(()), None, (), ()),
         None,
         (None,),
         None,
         0,
-        DroppedItems(segmentation=1, reading=3),
+        DroppedItemsDto(segmentation=1, reading=3),
     )
     assert _agenda_counts(summary, "heymoa.meeting_analysis.agenda_dropped") == {
         (("stage", "segmentation"),): 1,
@@ -144,9 +151,9 @@ def test_안건_요약에서_버린_항목을_단계별로_셉니다() -> None:
     }
 
 
-def _reconciled(*failures: UnitFailure | None, changed: int = 0) -> AgendaSummary:
-    return AgendaSummary(
-        SummaryResult(ClusterSet(()), None, (), ()),
+def _reconciled(*failures: UnitFailure | None, changed: int = 0) -> AgendaSummaryDto:
+    return AgendaSummaryDto(
+        SummaryResultDto(ClusterSetDto(()), None, (), ()),
         None,
         (None, None, None),
         None,

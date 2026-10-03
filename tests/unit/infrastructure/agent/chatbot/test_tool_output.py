@@ -4,9 +4,20 @@
 따라 다른 크기로 checkpoint에 남습니다.
 """
 
-from langchain_core.messages import ToolMessage
+from types import SimpleNamespace
+from typing import cast
 
-from heymoa.infrastructure.agent.chatbot.tool_output import normalize_output, refuse_call
+import pytest
+from langchain_core.messages import ToolMessage
+from langgraph.errors import GraphInterrupt
+from langgraph.prebuilt.tool_node import ToolCallRequest
+
+from heymoa.infrastructure.agent.chatbot.tool_output import (
+    ToolOutput,
+    execute_isolated,
+    normalize_output,
+    refuse_call,
+)
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
 from tests.factories.policies import RENDERING
@@ -151,3 +162,15 @@ def test_성공한_결과의_안내는_자료_밖_안내_태그로_싣는다() -
     assert normalized.content == (
         '<evidence name="meeting_summary">\n회의 요약\n</evidence>\n<notice>\nquery 로 찾습니다\n</notice>'
     )
+
+
+async def test_그래프_제어_신호는_실패로_삼키지_않는다() -> None:
+    """승인 대기를 실패로 답하면 쓰기 도구가 승인 없이 끝난 것처럼 보입니다."""
+
+    async def interrupted(_: ToolCallRequest) -> ToolOutput:
+        raise GraphInterrupt(())
+
+    request = cast(ToolCallRequest, SimpleNamespace(tool_call={"name": "write", "id": "c0"}))
+
+    with pytest.raises(GraphInterrupt):
+        await execute_isolated(request, interrupted, "provider")

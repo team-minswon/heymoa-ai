@@ -1,8 +1,8 @@
 from dataclasses import dataclass
 
-from heymoa.application.dto.live.dispatch import Attempt, LiveProgress, MeetingDiscovery
-from heymoa.application.dto.live.segments import SegmentPage
-from heymoa.application.dto.live.snapshot import LiveSnapshot
+from heymoa.application.dto.live.dispatch import AttemptDto, LiveProgressDto, MeetingDiscoveryDto
+from heymoa.application.dto.live.segments import SegmentPageDto
+from heymoa.application.dto.live.snapshot import LiveSnapshotDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.errors import LiveContractError
 
@@ -13,7 +13,7 @@ class ExpectedSnapshot:
     minimum_max_sequence: int
 
 
-def validate_discovery(discovery: MeetingDiscovery) -> None:
+def validate_discovery(discovery: MeetingDiscoveryDto) -> None:
     if discovery.meeting_ended != (discovery.boundary_sequence is not None):
         raise LiveContractError("discovery 종료 상태와 경계가 다릅니다")
     if discovery.max_sequence < 0:
@@ -25,7 +25,9 @@ def validate_discovery(discovery: MeetingDiscovery) -> None:
         raise LiveContractError("discovery 종료 경계가 max sequence와 다릅니다")
 
 
-def validate_stored_boundary(discovery: MeetingDiscovery, progress: LiveProgress | None) -> None:
+def validate_stored_boundary(
+    discovery: MeetingDiscoveryDto, progress: LiveProgressDto | None
+) -> None:
     """저장해 둔 종료 경계와 discovery 가 맞나입니다. 모양은 `validate_discovery` 가 이미 봤습니다."""
     boundary = progress.boundary_sequence if progress is not None else None
     # 「안 끝남」은 잠금 밖에서 읽은 낡은 목록일 수 있어 여기서 막지 않습니다. 끝난 뒤 경계는 안 바뀝니다.
@@ -33,7 +35,7 @@ def validate_stored_boundary(discovery: MeetingDiscovery, progress: LiveProgress
         raise LiveContractError("discovery가 저장된 종료 경계와 다릅니다")
 
 
-def validate_page(note_id: Tsid, page: SegmentPage, progress: LiveProgress) -> None:
+def validate_page(note_id: Tsid, page: SegmentPageDto, progress: LiveProgressDto) -> None:
     if page.note_id != note_id:
         raise LiveContractError("segments note가 요청과 다릅니다")
     ended = page.boundary_sequence is not None
@@ -58,7 +60,9 @@ def validate_page(note_id: Tsid, page: SegmentPage, progress: LiveProgress) -> N
         raise LiveContractError("종료 경계까지 남은 segments가 없습니다")
 
 
-def validate_snapshot(attempt: Attempt, snapshot: LiveSnapshot, expected: ExpectedSnapshot) -> None:
+def validate_snapshot(
+    attempt: AttemptDto, snapshot: LiveSnapshotDto, expected: ExpectedSnapshot
+) -> None:
     if snapshot.note_id != attempt.note_id:
         raise LiveContractError("snapshot note가 attempt와 다릅니다")
     if (snapshot.from_sequence, snapshot.to_sequence) != (

@@ -18,8 +18,10 @@ from heymoa.infrastructure.config.settings import (
 )
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.live_lanes import build_judge_client, live_dispatch
-from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.policies.loading import load_policies
+from tests.doubles.database import database_for, registry_for
+
+_DATABASE = database_for("postgresql+psycopg://x:y@localhost:5432/z")
 
 TOKEN = "not-a-secret"  # noqa: S105 — 조립만 지나가면 되는 자리 표시입니다
 POLICIES = load_policies()
@@ -36,17 +38,14 @@ def _limit(configured: int) -> int:
         stream=StreamSettings(),
     )
     lane = POLICIES.lane.model_copy(update={"max_concurrency": configured})
-    database = POLICIES.database
-    engine = create_engine(settings.database.url, settings.database, database)
     worker, _ = live_dispatch(
         settings,
-        dataclasses.replace(POLICIES, lane=lane, database=database),
-        engine,
+        dataclasses.replace(POLICIES, lane=lane),
         httpx.AsyncClient(),
         cast(Any, None),
         cast(Any, None),
         cast(Any, None),
-        embeddings=cast(Any, None),
+        registry=registry_for(_DATABASE, cast(Any, None)),
         judge_client=build_judge_client(settings, POLICIES),
         tracing=list,
     )
@@ -54,16 +53,8 @@ def _limit(configured: int) -> int:
 
 
 def test_실시간_동시_실행은_연결_풀_크기에_잘리지_않습니다() -> None:
-    """cycle 이 연결을 쥐지 않으므로 상한은 게이트웨이 기준의 정책 값 그대로입니다."""
-    pool = POLICIES.database.engine_connections
-    assert _limit(pool * 10) == pool * 10
-
-
-def test_배포_정책의_일반_풀과_checkpoint_풀이_예산_안에_남습니다() -> None:
-    database = POLICIES.database
-    assert (
-        database.engine_connections + database.checkpoint_share <= database.max_connections_per_task
-    )
+    """cycle 이 연결을 쥐지 않으므로 상한은 정책 값 그대로입니다. 풀(15)보다 크게 겁니다."""
+    assert _limit(150) == 150
 
 
 def test_열린_시도의_회수_나이는_정책에서_옵니다() -> None:
@@ -77,14 +68,12 @@ def test_열린_시도의_회수_나이는_정책에서_옵니다() -> None:
         stream=StreamSettings(),
     )
     policies = dataclasses.replace(POLICIES, lane=lane)
-    engine = create_engine(settings.database.url, settings.database, policies.database)
     worker, _ = live_dispatch(
         settings,
         policies,
-        engine,
         httpx.AsyncClient(),
         *(cast(Any, None),) * 3,
-        embeddings=cast(Any, None),
+        registry=registry_for(_DATABASE, cast(Any, None)),
         judge_client=build_judge_client(settings, POLICIES),
         tracing=list,
     )

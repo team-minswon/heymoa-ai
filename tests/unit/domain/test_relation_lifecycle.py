@@ -2,20 +2,20 @@ import pytest
 
 from heymoa.domain.value_objects.relation_lifecycle import (
     Actor,
-    RelationEdge,
-    RelationEvent,
+    RelationEdgeVo,
     RelationEventType,
+    RelationEventVo,
     RelationHistoryError,
     RelationStatus,
     fold_relation_events,
 )
 
-_EDGE = RelationEdge("action", "decision", "IMPLEMENTS")
+_EDGE = RelationEdgeVo("action", "decision", "IMPLEMENTS")
 
 
-def _event(type_: RelationEventType, *, keep: bool = True) -> RelationEvent:
+def _event(type_: RelationEventType, *, keep: bool = True) -> RelationEventVo:
     actor = Actor.USER if type_.is_human_decision() else Actor.AI
-    return RelationEvent(type_, _EDGE, actor, 1, 1, keep=keep)
+    return RelationEventVo(type_, _EDGE, actor, 1, 1, keep=keep)
 
 
 def _fold(*types: RelationEventType) -> RelationStatus:
@@ -94,12 +94,12 @@ def test_무효가_된_관계는_새_제안으로_다시_열립니다() -> None:
 
 def test_자기_자신과의_관계는_만들_수_없습니다() -> None:
     with pytest.raises(ValueError, match="자기 자신"):
-        RelationEdge("same", "same", "SUPPORTS")
+        RelationEdgeVo("same", "same", "SUPPORTS")
 
 
 def test_승인을_AI가_내면_만들_수_없습니다() -> None:
     with pytest.raises(ValueError, match="사람만"):
-        RelationEvent(RelationEventType.APPROVED, _EDGE, Actor.AI, 1, 1)
+        RelationEventVo(RelationEventType.APPROVED, _EDGE, Actor.AI, 1, 1)
 
 
 def test_무효가_된_관계는_사람이_판단할_수_없습니다() -> None:

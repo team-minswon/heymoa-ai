@@ -10,7 +10,7 @@ import hashlib
 from benchmarks.datasets.loading import TranscriptSession
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.entities.transcript import Transcript
-from heymoa.domain.value_objects.transcript_segment import TranscriptSegment
+from heymoa.domain.value_objects.transcript_segment import TranscriptSegmentVo
 
 __all__ = ["segment_id_of", "to_transcript"]
 
@@ -30,12 +30,12 @@ def to_transcript(session: TranscriptSession, *, language: str | None = "ko") ->
     발화의 확정 시각을 끝 시각으로 두고 시작은 앞 발화의 끝으로 잡습니다. 데이터셋이 구간을
     안 들고 있어서 겹치지 않는 순서만 만들어 주는 것이고, 지속 시간을 재는 데 쓰지 않습니다.
     """
-    segments: list[TranscriptSegment] = []
+    segments: list[TranscriptSegmentVo] = []
     start = 0
     for line in sorted(session.utterances, key=lambda item: item.sequence):
         end = max(line.finalized_after_ms, start)
         segments.append(
-            TranscriptSegment(
+            TranscriptSegmentVo(
                 segment_id=segment_id_of(session.session_id, line.sequence),
                 text=line.text,
                 start_ms=start,

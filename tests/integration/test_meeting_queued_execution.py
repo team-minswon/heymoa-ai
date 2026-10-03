@@ -1,11 +1,12 @@
-"""큐로 온 회의 분석 실행 — 실행 임대·재전달·끊긴 실행 재시작 (APP-751, APP-766).
+"""큐로 온 회의 분석 실행 — 실행 담당·재전달·끊긴 실행 재시작 (APP-751, APP-766).
 
-HTTP 경로와 같은 run·임대 위에서 돕니다. 다른 것은 셋입니다 — 결과를 보냈는지를 돌려주어
+HTTP 경로와 같은 run·담당 위에서 돕니다. 다른 것은 셋입니다 — 결과를 보냈는지를 돌려주어
 소비자가 그때만 메시지를 지우고, 끊긴 실행은 한 번 처음부터 다시 돌고, 큐 대기를 남깁니다.
 """
 
 import asyncio
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -13,18 +14,23 @@ import anyio
 import httpx
 import pytest
 
-from heymoa.application.dto.meeting_analysis.run import MeetingRun, MeetingRunStatus
+from heymoa.application.dto.meeting_analysis.run import MeetingAnalysisRunDto, MeetingRunStatus
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
-from heymoa.application.services.meeting_execution import MeetingExecution
-from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
-from heymoa.infrastructure.persistence.meeting_archive import input_version
+from heymoa.application.services.meeting_analysis.meeting_execution_service import (
+    MeetingExecutionService,
+)
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
+from heymoa.infrastructure.persistence.runs.meeting_analysis_run_dao import MeetingAnalysisRunDao
+from heymoa.infrastructure.persistence.runs.meeting_archive import input_version
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
 from tests.doubles.ports import idle_indexing
+from tests.doubles.run_claims import claim, releases
 from tests.factories.policies import RUN_LEASE
 from tests.integration import test_meeting_analysis_runs as storage
 from tests.integration.test_meeting_execution import Generation, Notifier
 
 factory = storage.factory
+database = storage.database
 meeting = storage.meeting
 job = storage.job
 
@@ -33,19 +39,21 @@ REQUESTED_AT = datetime(2026, 9, 29, 10, tzinfo=UTC)
 
 @pytest.fixture
 def request_body(job: Any) -> Any:
-    from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequest
+    from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequestDto
 
-    return MeetingAnalysisRequest(
+    return MeetingAnalysisRequestDto(
         job.request_id, job.inputs, job.requested, job.callback, job.reader
     )
 
 
 @pytest.fixture
-def setup(factory: Any) -> tuple[MeetingExecution, Generation, Notifier]:
-    runs = PgMeetingRuns(factory)
+def setup(
+    database: TransactionRunner, factory: Any
+) -> tuple[MeetingExecutionService, Generation, Notifier]:
+    runs = MeetingAnalysisRunDao(database)
     generation = Generation()
     notifier = Notifier(runs)
-    service = MeetingExecution(
+    service = MeetingExecutionService(
         runs,
         generation,
         notifier,
@@ -72,13 +80,13 @@ async def test_새_요청은_생성하고_전달한_뒤_참입니다(
     assert len(started) == 1 and "queued_ms=90000" in started[0]
 
 
-async def test_다른_태스크의_임대가_남았으면_생성도_전달도_없이_거짓입니다(
-    setup: Any, factory: Any, request_body: Any
+async def test_다른_태스크의_담당이_남았으면_생성도_전달도_없이_거짓입니다(
+    database: TransactionRunner, setup: Any, factory: Any, request_body: Any
 ) -> None:
     service, generation, notifier = setup
-    runs = PgMeetingRuns(factory)
+    runs = MeetingAnalysisRunDao(database)
     run = await service.accept(request_body)
-    await runs.start(run.run_id, Tsid(77), 150)
+    await runs.update(run.run_id, claim(Tsid(77), 150))
 
     assert await service.execute_queued(request_body, REQUESTED_AT) is False
 
@@ -140,13 +148,13 @@ async def test_두_번째로_끊기면_중단으로_종결해_보냅니다(setup
 
 
 async def test_HTTP_경로의_끊긴_실행은_지금처럼_중단으로_종결합니다(
-    factory: Any, request_body: Any
+    database: TransactionRunner, factory: Any, request_body: Any
 ) -> None:
     """롤아웃 동안 HTTP 접수가 남습니다. 그쪽 동작은 바꾸지 않습니다."""
-    runs = PgMeetingRuns(factory)
+    runs = MeetingAnalysisRunDao(database)
     generation = Generation()
     notifier = Notifier(runs)
-    service = MeetingExecution(
+    service = MeetingExecutionService(
         runs,
         generation,
         notifier,
@@ -166,7 +174,9 @@ async def test_HTTP_경로의_끊긴_실행은_지금처럼_중단으로_종결�
     assert "EXECUTION_INTERRUPTED" in {item.failure.code for item in run.results if item.failure}
 
 
-async def _cancel_mid_run(service: MeetingExecution, generation: Generation, request: Any) -> None:
+async def _cancel_mid_run(
+    service: MeetingExecutionService, generation: Generation, request: Any
+) -> None:
     generation.entered = anyio.Event()
     generation.release = anyio.Event()
     task = asyncio.create_task(service.execute_queued(request, REQUESTED_AT))
@@ -203,15 +213,22 @@ async def test_두_번_연달아_종료돼도_다음_수신은_결과를_냅니�
 
 
 async def test_종료_정리가_실패하면_WARN_만_남기고_취소를_올립니다(
-    factory: Any, request_body: Any, caplog: Any
+    database: TransactionRunner, request_body: Any, caplog: Any
 ) -> None:
-    class BrokenRelease(PgMeetingRuns):
-        async def release(self, run_id: Tsid, expected_owner: Tsid) -> MeetingRun:
-            raise OSError("db down")
+    class BrokenRelease(MeetingAnalysisRunDao):
+        async def update(
+            self,
+            run_id: Tsid,
+            change: Callable[[MeetingAnalysisRunDto, datetime], MeetingAnalysisRunDto],
+        ) -> MeetingAnalysisRunDto:
+            before = await self.find_by_id(run_id)
+            if before is not None and releases(before, change):
+                raise OSError("db down")
+            return await super().update(run_id, change)
 
-    runs = BrokenRelease(factory)
+    runs = BrokenRelease(database)
     generation = Generation()
-    service = MeetingExecution(
+    service = MeetingExecutionService(
         runs,
         generation,
         Notifier(runs),
@@ -225,17 +242,17 @@ async def test_종료_정리가_실패하면_WARN_만_남기고_취소를_올립
     with caplog.at_level(logging.WARNING):
         await _cancel_mid_run(service, generation, request_body)
 
-    run = await runs.load(generation.calls[0][0])
+    run = await runs.find_by_id(generation.calls[0][0])
     assert run is not None
-    assert (run.status, run.is_leased(datetime.now(UTC))) == (MeetingRunStatus.RUNNING, True), (
-        "못 되돌렸으니 다음 수신이 임대 만료 뒤에 끊긴 실행으로 넘겨받습니다"
+    assert (run.status, run.is_claimed(datetime.now(UTC))) == (MeetingRunStatus.RUNNING, True), (
+        "못 되돌렸으니 다음 수신이 담당 기한 만료 뒤에 끊긴 실행으로 넘겨받습니다"
     )
     assert "OSError" in caplog.text
 
 
-def _answering(factory: Any, client: httpx.AsyncClient) -> MeetingExecution:
-    return MeetingExecution(
-        PgMeetingRuns(factory),
+def _answering(database: TransactionRunner, client: httpx.AsyncClient) -> MeetingExecutionService:
+    return MeetingExecutionService(
+        MeetingAnalysisRunDao(database),
         Generation(),
         HttpMeetingResultNotifier(client),
         identifier_factory=new_tsid,
@@ -248,11 +265,11 @@ def _answering(factory: Any, client: httpx.AsyncClient) -> MeetingExecution:
 
 @pytest.mark.parametrize("status", [400, 404, 409])
 async def test_다시_보내도_같은_거절이면_종결로_두고_메시지를_닫습니다(
-    factory: Any, request_body: Any, status: int
+    database: TransactionRunner, request_body: Any, status: int
 ) -> None:
     transport = httpx.MockTransport(lambda request: httpx.Response(status))
     async with httpx.AsyncClient(transport=transport) as client:
-        service = _answering(factory, client)
+        service = _answering(database, client)
 
         assert await service.execute_queued(request_body, REQUESTED_AT) is True
         assert await service.execute_queued(request_body, REQUESTED_AT) is True
@@ -263,9 +280,9 @@ async def test_다시_보내도_같은_거절이면_종결로_두고_메시지�
 
 @pytest.mark.parametrize("status", [401, 403, 500])
 async def test_거절이_아닌_실패는_예외로_올려_메시지를_남깁니다(
-    factory: Any, request_body: Any, status: int
+    database: TransactionRunner, request_body: Any, status: int
 ) -> None:
     transport = httpx.MockTransport(lambda request: httpx.Response(status))
     async with httpx.AsyncClient(transport=transport) as client:
         with pytest.raises(httpx.HTTPStatusError):
-            await _answering(factory, client).execute_queued(request_body, REQUESTED_AT)
+            await _answering(database, client).execute_queued(request_body, REQUESTED_AT)

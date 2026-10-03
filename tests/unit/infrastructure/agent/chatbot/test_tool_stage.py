@@ -13,19 +13,23 @@ import time
 from collections.abc import Sequence
 from typing import Any
 
-import pytest
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
 from langchain_core.tools import tool
 from langgraph.graph import END, START, StateGraph
 
-from heymoa.application.dto.credentials import ToolCredentials
-from heymoa.application.dto.notes import NoteProposals, NoteSnapshot, SpokenLine, WorkspaceNotes
+from heymoa.application.dto.credentials import ToolCredentialsDto
+from heymoa.application.dto.notes import (
+    NoteProposalsDto,
+    NoteSnapshotDto,
+    SpokenLineDto,
+    WorkspaceNotesDto,
+)
 from heymoa.application.interfaces.context import ContextSource
-from heymoa.application.interfaces.transcript_search import RetrievedHit, TranscriptSearch
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.value_objects.approval import ApprovalDecision
-from heymoa.domain.value_objects.search import NoteScope
-from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
+from heymoa.domain.value_objects.search import NoteScopeVo
+from heymoa.domain.value_objects.transcript_unit import TranscriptUnitVo
 from heymoa.infrastructure.agent.chatbot.branches.direct_tools import build_branch
 from heymoa.infrastructure.agent.chatbot.providers.guards import allow_all
 from heymoa.infrastructure.agent.chatbot.providers.nodes.tools import build_tools_node
@@ -100,26 +104,28 @@ def _catalog() -> ToolCatalog:
 class _NoSources(ContextSource):
     """이 테스트의 도구는 컨텍스트를 안 봅니다. 부르면 그게 회귀입니다."""
 
-    async def note(self, note_id: str) -> NoteSnapshot:
+    async def note(self, note_id: str) -> NoteSnapshotDto:
         raise AssertionError("도구가 컨텍스트를 부르지 않아야 합니다")
 
-    async def workspace_notes(self, workspace_id: str) -> WorkspaceNotes:
+    async def workspace_notes(self, workspace_id: str) -> WorkspaceNotesDto:
         raise AssertionError("도구가 컨텍스트를 부르지 않아야 합니다")
 
-    async def read_proposals(self, note_id: str) -> NoteProposals:
+    async def read_proposals(self, note_id: str) -> NoteProposalsDto:
         raise AssertionError("도구가 컨텍스트를 부르지 않아야 합니다")
 
-    async def read_lines(self, note_id: str, *, first: int, last: int) -> tuple[SpokenLine, ...]:
+    async def read_lines(self, note_id: str, *, first: int, last: int) -> tuple[SpokenLineDto, ...]:
         raise AssertionError("도구가 컨텍스트를 부르지 않아야 합니다")
 
 
-class _NoSearch(TranscriptSearch):
+class _NoSearch(TranscriptReader):
     """검색 도구를 안 부르는 테스트라 빈 구현입니다."""
 
-    async def reindex(self, note_id: str, chunks: Sequence[TranscriptUnit]) -> None:
+    async def replace_all(self, note_id: str, chunks: Sequence[TranscriptUnitVo]) -> None:
         return None
 
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
+    async def find_similar(
+        self, scope: NoteScopeVo, query: str, limit: int
+    ) -> list[RetrievedHitDto]:
         return []
 
     async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:
@@ -135,7 +141,7 @@ def _context(metrics: TurnMetrics) -> AgentContext:
     )
     return AgentContext(
         turn=turn,
-        credentials=ToolCredentials({}),
+        credentials=ToolCredentialsDto({}),
         sources=_NoSources(),
         metrics=metrics,
         reads=turn_reads(),
@@ -205,8 +211,7 @@ async def test_직결_도구가_터져도_그_구간이_도구_시간에_남는�
     """**실패한 도구야말로 얼마나 매달렸는지가 궁금합니다.** `stage()`의 `finally`가 그것을 지킵니다."""
     metrics = TurnMetrics(feature=CHAT, run_key="chat-1")
 
-    with pytest.raises(RuntimeError, match="도구가 죽었습니다"):
-        await _direct("slow_boom", metrics)
+    await _direct("slow_boom", metrics)
 
     assert _tool_ms(metrics) >= FLOOR
 
@@ -214,8 +219,7 @@ async def test_직결_도구가_터져도_그_구간이_도구_시간에_남는�
 async def test_provider_도구가_터져도_그_구간이_도구_시간에_남는다() -> None:
     metrics = TurnMetrics(feature=CHAT, run_key="chat-1")
 
-    with pytest.raises(RuntimeError, match="도구가 죽었습니다"):
-        await _provider("slow_boom", metrics=metrics)
+    await _provider("slow_boom", metrics=metrics)
 
     assert _tool_ms(metrics) >= FLOOR
 

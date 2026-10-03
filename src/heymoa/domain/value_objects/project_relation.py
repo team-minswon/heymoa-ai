@@ -8,7 +8,7 @@ __all__ = ["ProjectRelationKind"]
 
 
 @dataclass(frozen=True, slots=True)
-class ProjectRelationDefinition:
+class ProjectRelationDefinitionVo:
     label: str
     version: int = 1
     ends_target: bool = False
@@ -27,7 +27,7 @@ class ProjectRelationKind(StrEnum):
     MENTIONS = "MENTIONS"
 
     @property
-    def definition(self) -> ProjectRelationDefinition:
+    def definition(self) -> ProjectRelationDefinitionVo:
         return _DEFINITIONS[self]
 
     def accepts(self, source: ProposalKind, target: ProposalKind) -> bool:
@@ -55,15 +55,15 @@ class ProjectRelationKind(StrEnum):
 
 
 _DEFINITIONS = {
-    ProjectRelationKind.REPLACES: ProjectRelationDefinition("대체", ends_target=True),
-    ProjectRelationKind.COEXISTS: ProjectRelationDefinition("공존"),
-    ProjectRelationKind.CONFLICTS_WITH: ProjectRelationDefinition("충돌"),
-    ProjectRelationKind.REFINES: ProjectRelationDefinition("보강", ends_target=True),
-    ProjectRelationKind.COMPLETES: ProjectRelationDefinition(
+    ProjectRelationKind.REPLACES: ProjectRelationDefinitionVo("대체", ends_target=True),
+    ProjectRelationKind.COEXISTS: ProjectRelationDefinitionVo("공존"),
+    ProjectRelationKind.CONFLICTS_WITH: ProjectRelationDefinitionVo("충돌"),
+    ProjectRelationKind.REFINES: ProjectRelationDefinitionVo("보강", ends_target=True),
+    ProjectRelationKind.COMPLETES: ProjectRelationDefinitionVo(
         "완료", task_status=TaskStatus.COMPLETED
     ),
-    ProjectRelationKind.CANCELS: ProjectRelationDefinition(
+    ProjectRelationKind.CANCELS: ProjectRelationDefinitionVo(
         "취소", task_status=TaskStatus.CANCELLED
     ),
-    ProjectRelationKind.MENTIONS: ProjectRelationDefinition("재언급"),
+    ProjectRelationKind.MENTIONS: ProjectRelationDefinitionVo("재언급"),
 }

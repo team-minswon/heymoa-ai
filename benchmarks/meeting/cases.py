@@ -19,14 +19,14 @@ from benchmarks.meeting.checks import MeetingRule, check_outputs
 from benchmarks.meeting.expectations import MeetingExpectation
 from benchmarks.meeting.outputs import RegionOutputs
 from heymoa.application.dto.meeting_analysis.input import (
-    AppliedRange,
-    MeetingInput,
-    MeetingProposal,
-    MeetingSpeaker,
-    MeetingUtterance,
-    OriginalCitation,
-    ProposalReference,
-    SourceRead,
+    AppliedRangeDto,
+    MeetingInputDto,
+    MeetingProposalDto,
+    MeetingSpeakerDto,
+    MeetingUtteranceDto,
+    OriginalCitationDto,
+    ProposalReferenceDto,
+    SourceReadDto,
 )
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.domain.value_objects.change import CitationRole
@@ -50,7 +50,7 @@ _ANALYSIS_DATE = date(2026, 9, 11)
 
 @dataclass(frozen=True, slots=True)
 class MeetingCase:
-    inputs: MeetingInput
+    inputs: MeetingInputDto
     expectation: MeetingExpectation | None
     """`expect/` 에 같은 이름 파일이 없으면 없습니다. 규칙 층이 대조를 미적용으로 셉니다."""
 
@@ -80,17 +80,17 @@ def _load_case(path: Path) -> MeetingCase:
     return MeetingCase(read_meeting_input(path), expectation)
 
 
-def read_meeting_input(path: Path) -> MeetingInput:
+def read_meeting_input(path: Path) -> MeetingInputDto:
     """smoke 모양의 회의 JSON 파일 하나를 회의 입력으로 읽습니다."""
     return to_meeting_input(json.loads(path.read_text(encoding="utf-8")))
 
 
 def meeting_input_from_session(
-    session: TranscriptSession, proposals: tuple[MeetingProposal, ...]
-) -> MeetingInput:
+    session: TranscriptSession, proposals: tuple[MeetingProposalDto, ...]
+) -> MeetingInputDto:
     """실시간 세션과 누적 명제를 회의 뒤 분석의 전체 원본으로 옮깁니다."""
     utterances = tuple(
-        MeetingUtterance(
+        MeetingUtteranceDto(
             segment_id_of(session.session_id, line.sequence),
             line.sequence,
             line.text,
@@ -100,11 +100,11 @@ def meeting_input_from_session(
         for line in session.utterances
     )
     speakers = tuple(
-        MeetingSpeaker(speaker, speaker)
+        MeetingSpeakerDto(speaker, speaker)
         for speaker in dict.fromkeys(line.speaker for line in session.utterances)
         if speaker is not None
     )
-    return MeetingInput(
+    return MeetingInputDto(
         note_id=Tsid(1),
         project_id=Tsid(2),
         read=_build_complete_read(utterances[-1].sequence),
@@ -118,17 +118,17 @@ def meeting_input_from_session(
     )
 
 
-def to_meeting_input(raw: dict[str, Any]) -> MeetingInput:
+def to_meeting_input(raw: dict[str, Any]) -> MeetingInputDto:
     """smoke 모양의 회의 JSON 을 회의 입력으로 읽습니다. 프로젝트 관계 케이스의 `meeting` 도 이것으로 읽습니다."""
     utterances = _to_utterances(raw["utterances"])
-    return MeetingInput(
+    return MeetingInputDto(
         note_id=Tsid(1),
         project_id=Tsid(2),
         read=_build_complete_read(utterances[-1].sequence),
         proposals=_to_proposals(raw["proposals"]),
         utterances=utterances,
         speakers=tuple(
-            MeetingSpeaker(s, s) for s in dict.fromkeys(u["speaker"] for u in raw["utterances"])
+            MeetingSpeakerDto(s, s) for s in dict.fromkeys(u["speaker"] for u in raw["utterances"])
         ),
         analysis_date=_ANALYSIS_DATE,
         approval_version=0,
@@ -137,9 +137,9 @@ def to_meeting_input(raw: dict[str, Any]) -> MeetingInput:
     )
 
 
-def _to_utterances(raw: list[dict[str, Any]]) -> tuple[MeetingUtterance, ...]:
+def _to_utterances(raw: list[dict[str, Any]]) -> tuple[MeetingUtteranceDto, ...]:
     return tuple(
-        MeetingUtterance(
+        MeetingUtteranceDto(
             parse_tsid(u["id"]),
             u["sequence"],
             u["text"],
@@ -150,27 +150,34 @@ def _to_utterances(raw: list[dict[str, Any]]) -> tuple[MeetingUtterance, ...]:
     )
 
 
-def _build_complete_read(last: int) -> SourceRead:
+def _build_complete_read(last: int) -> SourceReadDto:
     """첫 발화부터 `last` 까지 적용이 끝난 전사를 한 번에 읽은 것으로 둡니다."""
-    return SourceRead(
-        1, 1, last, True, True, True, True, (AppliedRange(Tsid(3), 1, last, ApplyStatus.APPLIED),)
+    return SourceReadDto(
+        1,
+        1,
+        last,
+        True,
+        True,
+        True,
+        True,
+        (AppliedRangeDto(Tsid(3), 1, last, ApplyStatus.APPLIED),),
     )
 
 
-def _to_proposals(raw: list[dict[str, Any]]) -> tuple[MeetingProposal, ...]:
+def _to_proposals(raw: list[dict[str, Any]]) -> tuple[MeetingProposalDto, ...]:
     revisions = {p["id"]: p["revision"] for p in raw}
     return tuple(
-        MeetingProposal(
-            reference=ProposalReference(parse_tsid(p["id"]), p["revision"]),
+        MeetingProposalDto(
+            reference=ProposalReferenceDto(parse_tsid(p["id"]), p["revision"]),
             kind=ProposalKind(p["kind"]),
             content=p["content"],
             status=ProposalStatus(p["status"]),
             close_reason=CloseReason(p["closeReason"]) if p["closeReason"] else None,
             citations=tuple(
-                OriginalCitation(parse_tsid(c["segmentId"]), CitationRole(c["role"]))
+                OriginalCitationDto(parse_tsid(c["segmentId"]), CitationRole(c["role"]))
                 for c in p["citations"]
             ),
-            resolves=ProposalReference(parse_tsid(p["resolves"]), revisions[p["resolves"]])
+            resolves=ProposalReferenceDto(parse_tsid(p["resolves"]), revisions[p["resolves"]])
             if p["resolves"]
             else None,
         )

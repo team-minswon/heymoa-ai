@@ -7,19 +7,19 @@
 
 from tsidpy import TSID
 
-from heymoa.application.dto.notes import SpokenLine
+from heymoa.application.dto.notes import SpokenLineDto
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.interfaces.transcript_search import RetrievedHit
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
-from heymoa.application.services.chat_references import ChatReferences
-from heymoa.domain.entities.transcript import Transcript, TranscriptSegment
-from heymoa.domain.value_objects.search import SearchHit
+from heymoa.application.services.chat.chat_references import ChatReferences
+from heymoa.domain.entities.transcript import Transcript, TranscriptSegmentVo
+from heymoa.domain.value_objects.search import SearchHitVo
 from heymoa.infrastructure.rendering import transcripts
 from tests.factories.notes import brief
 
 
-def _segment(seed: int, text: str, start_ms: int, end_ms: int | None = None) -> TranscriptSegment:
-    return TranscriptSegment(
+def _segment(seed: int, text: str, start_ms: int, end_ms: int | None = None) -> TranscriptSegmentVo:
+    return TranscriptSegmentVo(
         segment_id=parse_tsid(f"01JSEG{seed:07d}"),
         text=text,
         start_ms=start_ms,
@@ -36,7 +36,7 @@ def test_줄마다_1부터의_번호가_붙는다() -> None:
 
 
 def test_화자가_있으면_번호_뒤에_붙는다() -> None:
-    segment = TranscriptSegment(
+    segment = TranscriptSegmentVo(
         segment_id=parse_tsid("01JSEG0000001"), text="고치자", start_ms=0, end_ms=1, speaker="민수"
     )
 
@@ -102,7 +102,7 @@ def test_화자가_null이면_이름_없이_본문만_싣는다() -> None:
     그쪽 DTO에 `@JsonInclude(NON_NULL)`이 없어서 화자 분리 전에도 키가 나갑니다.
     포맷을 무조건 끼우면 `None: 목요일에 배포하자`가 프롬프트에 박힙니다.
     """
-    segment = TranscriptSegment(
+    segment = TranscriptSegmentVo(
         segment_id=TSID(1), text="목요일에 배포하자", start_ms=0, end_ms=1000, speaker=None
     )
 
@@ -112,7 +112,7 @@ def test_화자가_null이면_이름_없이_본문만_싣는다() -> None:
 
 
 def test_화자가_빈_문자열이어도_이름_없이_싣는다() -> None:
-    segment = TranscriptSegment(
+    segment = TranscriptSegmentVo(
         segment_id=TSID(1), text="목요일에 배포하자", start_ms=0, end_ms=1000, speaker=""
     )
 
@@ -121,9 +121,9 @@ def test_화자가_빈_문자열이어도_이름_없이_싣는다() -> None:
     assert rendered == "[1] 목요일에 배포하자"
 
 
-def _retrieved(note_id: str, text: str) -> RetrievedHit:
-    return RetrievedHit(
-        hit=SearchHit(note_id=note_id, text=text, start_ms=61_000),
+def _retrieved(note_id: str, text: str) -> RetrievedHitDto:
+    return RetrievedHitDto(
+        hit=SearchHitVo(note_id=note_id, text=text, start_ms=61_000),
         channels=frozenset({RetrievalChannel.VECTOR}),
     )
 
@@ -164,7 +164,10 @@ def test_검색_0건_안내는_회의_분석을_읽으라고_한다() -> None:
 
 def test_후보_줄에_회의_번호와_시각과_화자를_붙인다() -> None:
     """그 회의 번호와 시각이 그 줄을 열어 읽는 인자입니다. 화자가 없는 줄은 본문만 싣습니다."""
-    lines = [SpokenLine("배포는 목요일에 합시다", 4_980_000, "김민수"), SpokenLine("네", 5_000)]
+    lines = [
+        SpokenLineDto("배포는 목요일에 합시다", 4_980_000, "김민수"),
+        SpokenLineDto("네", 5_000),
+    ]
     rendered = transcripts.found_lines([(brief(), lines)], ChatReferences())
 
     assert rendered.splitlines()[1:] == [

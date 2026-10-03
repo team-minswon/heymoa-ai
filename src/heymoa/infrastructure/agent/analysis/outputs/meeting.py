@@ -12,8 +12,8 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StrictInt, St
 
 from heymoa.application.dto.meeting_analysis.result import (
     EvaluationAxis,
-    EvaluationDrafts,
-    ObservationDraft,
+    EvaluationDraftsDto,
+    ObservationDraftDto,
 )
 from heymoa.infrastructure.agent.analysis.outputs.items import ItemListOutput
 
@@ -53,11 +53,11 @@ class EvaluationOutput(ItemListOutput):
     criteria: str
     unavailable_reason: str | None
 
-    def to_drafts(self) -> EvaluationDrafts:
+    def to_drafts(self) -> EvaluationDraftsDto:
         """라벨·번호 그대로 옮깁니다. 해석과 선별은 application 의 `screen_evaluation` 몫입니다."""
-        return EvaluationDrafts(
+        return EvaluationDraftsDto(
             tuple(
-                ObservationDraft(
+                ObservationDraftDto(
                     item.axis,
                     item.observation,
                     item.suggestion,

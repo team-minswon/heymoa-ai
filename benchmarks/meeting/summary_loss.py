@@ -12,9 +12,9 @@ from benchmarks.meeting.cases import MeetingCase, meeting_input_from_session
 from benchmarks.meeting.claims import MeetingTranscript, summary_loss, summary_statements
 from benchmarks.meeting.subjects import summary_subjects
 from heymoa.application.dto.meeting_analysis.input import (
-    MeetingProposal,
-    OriginalCitation,
-    ProposalReference,
+    MeetingProposalDto,
+    OriginalCitationDto,
+    ProposalReferenceDto,
 )
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.domain.value_objects.change import CitationRole
@@ -68,18 +68,20 @@ def _case(row: Row, session: TranscriptSession) -> MeetingCase:
     return MeetingCase(meeting_input_from_session(session, proposals), None)
 
 
-def _proposal(raw: dict[str, Any]) -> MeetingProposal:
+def _proposal(raw: dict[str, Any]) -> MeetingProposalDto:
     close = CloseReason(raw["close_reason"]) if raw["close_reason"] else None
     resolves = raw.get("resolves")
-    return MeetingProposal(
-        ProposalReference(parse_tsid(raw["id"]), raw["revision"]),
+    return MeetingProposalDto(
+        ProposalReferenceDto(parse_tsid(raw["id"]), raw["revision"]),
         ProposalKind(raw["kind"]),
         raw["content"],
         ProposalStatus.CLOSED if close else ProposalStatus.OPEN,
         close,
         tuple(
-            OriginalCitation(parse_tsid(item["segment_id"]), CitationRole(item["role"]))
+            OriginalCitationDto(parse_tsid(item["segment_id"]), CitationRole(item["role"]))
             for item in raw["citations"]
         ),
-        ProposalReference(parse_tsid(resolves["id"]), resolves["revision"]) if resolves else None,
+        ProposalReferenceDto(parse_tsid(resolves["id"]), resolves["revision"])
+        if resolves
+        else None,
     )

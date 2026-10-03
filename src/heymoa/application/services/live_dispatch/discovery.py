@@ -2,7 +2,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from heymoa.application.dto.live.dispatch import MeetingDiscovery
+from heymoa.application.dto.live.dispatch import MeetingDiscoveryDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.errors import (
     LiveAuthError,
@@ -30,7 +30,7 @@ MAX_FOLLOWING = 200
 @dataclass(frozen=True, slots=True)
 class DiscoveredNote:
     note_id: Tsid
-    discovery: MeetingDiscovery | None
+    discovery: MeetingDiscoveryDto | None
     """`None` 이면 목록이 답하지 못한 회의라 `/transcript` 로 직접 묻습니다."""
 
 
@@ -48,7 +48,7 @@ async def discover_notes(
     log: FailureLog,
 ) -> Discovery | None:
     """이번 tick 이 볼 회의입니다 — 서버가 진행 중이라는 것과 우리 진행이 밀린 것의 합집합입니다."""
-    pending = await repository.pending_note_ids()
+    pending = await repository.find_pending_note_ids()
     discovered = await _discover(source, pending, log)
     if discovered is None:
         return None
@@ -64,13 +64,13 @@ async def discover_notes(
 
 async def _discover(
     source: LiveSource, pending: tuple[Tsid, ...], log: FailureLog
-) -> tuple[tuple[MeetingDiscovery, ...], tuple[Tsid, ...], str | None] | None:
+) -> tuple[tuple[MeetingDiscoveryDto, ...], tuple[Tsid, ...], str | None] | None:
     """목록을 읽습니다. 모양이 어긋난 회의 줄은 버리고 그 회의를 따로 돌려줍니다.
 
     한 회의의 줄 하나로 tick 전체를 건너뛰면 모든 회의가 멈춥니다. 버린 회의는 목록이 답하지 못한
     회의처럼 `/transcript` 로 직접 봅니다.
     """
-    discoveries: tuple[MeetingDiscovery, ...] = ()
+    discoveries: tuple[MeetingDiscoveryDto, ...] = ()
     malformed: dict[Tsid, LiveContractError] = {}
     remaining = pending
     try:

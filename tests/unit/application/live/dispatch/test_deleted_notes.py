@@ -53,9 +53,9 @@ async def test_cycle_의_스냅숏이_404이고_표식이_있으면_지운_노�
 async def test_대기_칸을_다시_읽다_404이면_표식을_묻습니다() -> None:
     """회의가 끝난 뒤 재처리하는 사이 노트가 지워진 자리입니다."""
     deleted = Deleted(NOTE)
-    repository = FakeLiveProgressRepository({NOTE: LiveProgress(NOTE, 1, 1)}, now=NOW)
+    repository = FakeLiveProgresses({NOTE: LiveProgressDto(NOTE, 1, 1)}, now=NOW)
     repository.log.append(
-        Attempt(RUN, NOTE, 1, 1, delivery_count=1).as_failed("TimeoutError", next_attempt_at=NOW)
+        AttemptDto(RUN, NOTE, 1, 1, delivery_count=1).as_failed("TimeoutError", next_attempt_at=NOW)
     )
     source = _FailingSource(LiveSnapshotStoppedError("404"))
     source.discoveries = ()

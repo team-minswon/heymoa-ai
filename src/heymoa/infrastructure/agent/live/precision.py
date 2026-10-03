@@ -14,7 +14,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.runnables import RunnableConfig
 from langchain_core.runnables.config import merge_configs
 
-from heymoa.application.dto.live import Change, LiveSnapshot, Utterance
+from heymoa.application.dto.live import ChangeDto, LiveSnapshotDto, UtteranceDto
 from heymoa.application.policies.classification import PrecisionJudgeSpec
 from heymoa.application.services.live.precision import (
     PrecisionJudgement,
@@ -54,7 +54,7 @@ class ModelPrecisionJudge:
         self._prompts = prompts
 
     async def judge_items(
-        self, snapshot: LiveSnapshot, items: Sequence[Change], config: RunnableConfig
+        self, snapshot: LiveSnapshotDto, items: Sequence[ChangeDto], config: RunnableConfig
     ) -> dict[int, PrecisionJudgement]:
         """`items` 의 1부터 세는 번호 → 판정입니다. 실패는 부르는 쪽이 추출 결과로 받습니다."""
         prompt = await self._prompts.resolve(self.spec.prompt)
@@ -102,7 +102,7 @@ def build_precision_node(judge: ModelPrecisionJudge, model_callbacks: ModelCallb
     return node
 
 
-def _render_input(snapshot: LiveSnapshot, items: Sequence[Change]) -> str:
+def _render_input(snapshot: LiveSnapshotDto, items: Sequence[ChangeDto]) -> str:
     """앞 맥락과 이번 발화, 그리고 판정할 명제를 번호와 근거 발화 번호로 씁니다."""
     return "\n".join(
         [
@@ -116,11 +116,11 @@ def _render_input(snapshot: LiveSnapshot, items: Sequence[Change]) -> str:
     )
 
 
-def _line(line: Utterance) -> str:
+def _line(line: UtteranceDto) -> str:
     return f"[{line.sequence}] {line.text}"
 
 
-def _item(number: int, change: Change) -> str:
+def _item(number: int, change: ChangeDto) -> str:
     evidence = ", ".join(
         str(c.utterance.sequence) for c in change.citations if c.role is not CitationRole.REFERENCES
     )

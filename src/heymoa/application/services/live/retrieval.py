@@ -12,10 +12,10 @@
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 
-from heymoa.application.dto.live import ModelInput, Proposal, ShortlistedProposal
+from heymoa.application.dto.live import ModelInputDto, ProposalDto, ShortlistedProposalDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
-from heymoa.application.interfaces.proposal_index import IndexedProposal
+from heymoa.application.interfaces.proposal_index import ProposalScoreDto
 from heymoa.application.policies.classification import (
     ClassificationPolicy,
     RetrievalPolicy,
@@ -32,7 +32,7 @@ type _Fusion = ClassificationPolicy | RetrievalPolicy
 """축 가중치와 RRF 상수를 읽는 자리입니다. 분류 선별과 관계 후보가 같은 값을 씁니다."""
 
 
-def build_retrieval_query(model_input: ModelInput, scope: RetrievalScope) -> str:
+def build_retrieval_query(model_input: ModelInputDto, scope: RetrievalScope) -> str:
     """검색 질의를 만듭니다. **어느 전사를 질의로 쓸지가 정책입니다.**
 
         batch          방금 발화만. 질의가 짧고 잡담이 덜 섞입니다
@@ -49,12 +49,12 @@ def build_retrieval_query(model_input: ModelInput, scope: RetrievalScope) -> str
 
 
 def retrieve_proposals(
-    model_input: ModelInput,
-    proposals: Sequence[Proposal],
-    measured: Sequence[IndexedProposal],
+    model_input: ModelInputDto,
+    proposals: Sequence[ProposalDto],
+    measured: Sequence[ProposalScoreDto],
     tokenizer: TokenCodec,
     policy: ClassificationPolicy,
-) -> ModelInput:
+) -> ModelInputDto:
     """명제를 채운 모델 입력을 냅니다. 순서가 곧 슬롯 번호입니다.
 
     Args:
@@ -81,8 +81,8 @@ def retrieve_proposals(
 
 
 def rank_proposals(
-    proposals: Sequence[Proposal], measured: Sequence[IndexedProposal], policy: _Fusion
-) -> tuple[Proposal, ...]:
+    proposals: Sequence[ProposalDto], measured: Sequence[ProposalScoreDto], policy: _Fusion
+) -> tuple[ProposalDto, ...]:
     """열린 명제를 분류 선별과 같은 규칙으로 줄 세웁니다. 예산과 칸 수는 부르는 쪽이 자릅니다.
 
     색인이 아무것도 안 쟀으면 식별자 축 하나라 최근 근거순입니다.
@@ -93,8 +93,8 @@ def rank_proposals(
 
 
 def _fuse(
-    proposals: tuple[Proposal, ...], indexed: Mapping[Tsid, IndexedProposal], policy: _Fusion
-) -> tuple[list[Proposal], list[_Rank], list[SelectionChannel]]:
+    proposals: tuple[ProposalDto, ...], indexed: Mapping[Tsid, ProposalScoreDto], policy: _Fusion
+) -> tuple[list[ProposalDto], list[_Rank], list[SelectionChannel]]:
     """축마다 세운 순위를 RRF 로 합칩니다. 동점은 스냅숏 순서가 풉니다."""
     order = {item.id: position for position, item in enumerate(proposals)}
     ranks, channels, weights = _rank_axes(proposals, indexed, order, policy)
@@ -109,8 +109,8 @@ def _fuse(
 
 
 def _rank_axes(
-    proposals: tuple[Proposal, ...],
-    indexed: Mapping[Tsid, IndexedProposal],
+    proposals: tuple[ProposalDto, ...],
+    indexed: Mapping[Tsid, ProposalScoreDto],
     order: Mapping[Tsid, int],
     policy: _Fusion,
 ) -> tuple[list[_Rank], list[SelectionChannel], list[float]]:
@@ -173,10 +173,10 @@ def _rank_axes(
 
 
 def _measured_on(
-    proposals: tuple[Proposal, ...],
-    indexed: Mapping[Tsid, IndexedProposal],
-    axis: Callable[[IndexedProposal], float | None],
-) -> tuple[Proposal, ...]:
+    proposals: tuple[ProposalDto, ...],
+    indexed: Mapping[Tsid, ProposalScoreDto],
+    axis: Callable[[ProposalScoreDto], float | None],
+) -> tuple[ProposalDto, ...]:
     return tuple(
         item
         for item in proposals
@@ -185,18 +185,18 @@ def _measured_on(
 
 
 def _select_within_budget(
-    fused: list[Proposal],
+    fused: list[ProposalDto],
     ranks: list[_Rank],
     channels: list[SelectionChannel],
     tokenizer: TokenCodec,
     policy: ClassificationPolicy,
-) -> tuple[tuple[ShortlistedProposal, ...], int]:
+) -> tuple[tuple[ShortlistedProposalDto, ...], int]:
     """토큰 예산을 넘는 명제는 절단하지 않고 건너뜁니다 (spec).
 
     Returns:
         고른 명제와, 예산에 밀려 건너뛴 명제 수.
     """
-    selected: list[ShortlistedProposal] = []
+    selected: list[ShortlistedProposalDto] = []
     over_budget = 0
     token_count = 0
     for proposal in fused:
@@ -210,7 +210,7 @@ def _select_within_budget(
             continue
         best = min(standing, key=lambda index: ranks[index][proposal.id])
         # 인용한 발화 원문(`said`)은 아직 비어 있습니다. 채우는 것은 출력 문법 이슈가 받습니다.
-        selected.append(ShortlistedProposal(proposal, channels[best], ()))
+        selected.append(ShortlistedProposalDto(proposal, channels[best], ()))
         token_count += size
         if len(selected) == policy.max_shortlist_items:
             break

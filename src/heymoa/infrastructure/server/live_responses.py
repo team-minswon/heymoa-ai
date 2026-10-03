@@ -6,7 +6,7 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from heymoa.application.dto.live.dispatch import (
-    ApplyResult,
+    ApplyResultDto,
 )
 from heymoa.application.identifiers.tsid import validate_tsid_wire
 from heymoa.application.interfaces.live.errors import (
@@ -62,12 +62,12 @@ def require_error_code(response: httpx.Response, path: str, expected_code: str) 
         raise LiveContractError(f"{path}: HTTP status와 error.code가 계약과 다릅니다")
 
 
-def terminal_result(response: httpx.Response, path: str) -> ApplyResult | None:
+def terminal_result(response: httpx.Response, path: str) -> ApplyResultDto | None:
     if response.status_code != 422:
         return None
     code = parse_body(response, path, AppErrorResponse).error.code
     status = _TERMINAL_ERROR_STATUSES.get((response.status_code, code))
-    return ApplyResult(status, code) if status is not None else None
+    return ApplyResultDto(status, code) if status is not None else None
 
 
 def parse_body[B: BaseModel](response: httpx.Response, path: str, body_type: type[B]) -> B:

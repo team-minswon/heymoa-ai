@@ -4,22 +4,24 @@
 실제 표로 봅니다.
 """
 
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import Iterator
+from typing import Any
 
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 
 from heymoa.application.policies.retrieval import RetrievalChannel
-from heymoa.domain.value_objects.search import NoteScope
+from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.container.adapters import build_proposal_search, build_search
-from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
+from heymoa.infrastructure.persistence.search import TranscriptVectorDao
 from tests.doubles.assembly import FakeEmbeddings
-from tests.factories.policies import BUDGET, POOL
+from tests.doubles.database import database_for, registry_for
 
 NOTE_ID = "0NOTE00000001"
 EMBEDDED_ONLY_LATER = "0NOTE00000002"
 EMPTY_NOTE = "0NOTE00000003"
-SCOPE = NoteScope("0WS00000001", (NOTE_ID,))
+SCOPE = NoteScopeVo("0WS00000001", (NOTE_ID,))
 
 _UNITS = (
     (NOTE_ID, "배포 파이프라인 롤백 절차를 다시 정합니다", 0, True),
@@ -66,48 +68,77 @@ def seeded(schema: str) -> Iterator[str]:
 
 
 @pytest.fixture
-async def engine(seeded: str) -> AsyncIterator[object]:
-    engine = create_async_engine(seeded, POOL, BUDGET)
-    yield engine
-    await engine.dispose()
+def database(seeded: str) -> Iterator[TransactionRunner]:
+    made = database_for(seeded)
+    yield made
+    made.engine.dispose()
 
 
-async def test_운영_조립은_두_레인을_합친다(engine: object) -> None:
+async def test_운영_조립은_두_레인을_합친다(database: TransactionRunner) -> None:
     """표면 축이 「롤백」을 찾고 의미 축도 같은 조각을 올리면 그 조각에 두 레인이 다 달립니다."""
-    search = build_search(engine, FakeEmbeddings())  # type: ignore[arg-type]
+    search = build_search(registry_for(database, FakeEmbeddings()))
 
     found = await search.find_similar(SCOPE, "롤백", 5)
 
     assert found[0].channels == {RetrievalChannel.VECTOR, RetrievalChannel.TRIGRAM}
 
 
-async def test_임베딩_전_회의도_표면_축으로_찾는다(engine: object) -> None:
-    search = build_search(engine, FakeEmbeddings())  # type: ignore[arg-type]
+async def test_임베딩_전_회의도_표면_축으로_찾는다(database: TransactionRunner) -> None:
+    search = build_search(registry_for(database, FakeEmbeddings()))
 
-    found = await search.find_similar(NoteScope("0WS00000001", (EMBEDDED_ONLY_LATER,)), "롤백", 5)
+    found = await search.find_similar(NoteScopeVo("0WS00000001", (EMBEDDED_ONLY_LATER,)), "롤백", 5)
 
     assert [hit.hit.text for hit in found] == ["롤백 리허설은 금요일에 합니다"]
 
 
-async def test_단위가_없는_회의는_색인되지_않은_것으로_본다(engine: object) -> None:
-    search = build_search(engine, FakeEmbeddings())  # type: ignore[arg-type]
+async def test_단위가_없는_회의는_색인되지_않은_것으로_본다(database: TransactionRunner) -> None:
+    search = build_search(registry_for(database, FakeEmbeddings()))
 
     indexed = await search.find_indexed_notes([NOTE_ID, EMBEDDED_ONLY_LATER, EMPTY_NOTE])
 
     assert indexed == {NOTE_ID, EMBEDDED_ONLY_LATER}
 
 
-async def test_명제를_뜻과_표면으로_찾는다(engine: object) -> None:
-    proposals = build_proposal_search(engine, FakeEmbeddings())  # type: ignore[arg-type]
+async def test_명제를_뜻과_표면으로_찾는다(database: TransactionRunner) -> None:
+    proposals = build_proposal_search(registry_for(database, FakeEmbeddings()))
 
-    found = await proposals.find_proposals(SCOPE, "롤백 절차", 5)
+    found = await proposals.find_similar(SCOPE, "롤백 절차", 5)
 
     assert found[0].proposal_id == "0K9GVJT2C4Q2A"
 
 
-async def test_명제_검색도_범위_밖_회의는_안_본다(engine: object) -> None:
-    proposals = build_proposal_search(engine, FakeEmbeddings())  # type: ignore[arg-type]
+async def test_명제_검색도_범위_밖_회의는_안_본다(database: TransactionRunner) -> None:
+    proposals = build_proposal_search(registry_for(database, FakeEmbeddings()))
 
-    found = await proposals.find_proposals(NoteScope("0WS00000001", (EMPTY_NOTE,)), "롤백", 5)
+    found = await proposals.find_similar(NoteScopeVo("0WS00000001", (EMPTY_NOTE,)), "롤백", 5)
 
     assert found == []
+
+
+async def test_벡터_축은_거리_연산자를_맨_칸에_걸어_HNSW_를_탈_수_있습니다(
+    database: TransactionRunner,
+) -> None:
+    """정렬 식이 캐스트나 함수로 감싸이면 결과는 같고 운영에서만 HNSW 대신 전수 계산이 됩니다.
+
+    실제로 나간 SQL 을 그대로 EXPLAIN 합니다. 어느 계획을 고를지는 행 수에 달려 작은 시험
+    표에서는 모양만 고정합니다."""
+    sent: list[tuple[str, Any]] = []
+
+    def capture(*args: Any) -> None:
+        if "<=>" in args[2]:
+            sent.append((args[2], args[3]))
+
+    event.listen(database.engine, "before_cursor_execute", capture)
+    try:
+        await (
+            registry_for(database, FakeEmbeddings())
+            .get(TranscriptVectorDao)
+            .find_similar(SCOPE, "롤백", 5)
+        )
+    finally:
+        event.remove(database.engine, "before_cursor_execute", capture)
+    [(statement, parameters)] = sent
+    with database.engine.begin() as conn:
+        plan = "\n".join(row[0] for row in conn.exec_driver_sql(f"EXPLAIN {statement}", parameters))
+
+    assert "(embedding <=> " in plan

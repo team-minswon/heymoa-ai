@@ -3,7 +3,7 @@ from collections.abc import Awaitable, Callable
 from contextlib import AbstractAsyncContextManager
 from typing import Protocol
 
-from heymoa.application.services.relations.flow import RelationTickReport
+from heymoa.application.services.relations.live_relation_service import RelationTickReport
 
 __all__ = ["LiveRelationWorker"]
 

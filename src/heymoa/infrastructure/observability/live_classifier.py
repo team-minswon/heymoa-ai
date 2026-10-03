@@ -6,7 +6,7 @@ from typing import Any
 from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
-from heymoa.application.dto.live import ClassificationResult
+from heymoa.application.dto.live import ClassificationResultDto
 from heymoa.application.services.live.precision import PrecisionOutcome
 from heymoa.domain.value_objects.change import DropReason
 from heymoa.infrastructure.llm.usage import GatewayUsage, normalize
@@ -60,7 +60,7 @@ class LiveClassifierObserver:
                 "실시간 정밀 판정 지표를 남기지 못했습니다: error_type=%s", type(error).__name__
             )
 
-    def classified(self, *, run_key: str, result: ClassificationResult, elapsed_ms: int) -> None:
+    def classified(self, *, run_key: str, result: ClassificationResultDto, elapsed_ms: int) -> None:
         """cycle 하나가 무엇을 냈는지입니다.
 
         **모델 호출 지표만으로는 이 lane 을 못 읽습니다.** 호출이 성공해도 낸 것이 0 이거나

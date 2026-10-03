@@ -2,8 +2,13 @@
 
 from typing import cast
 
-from heymoa.application.dto.live import Change, Citation, ClassificationResult, ModelInput
-from heymoa.application.dto.live.utterance import Utterance
+from heymoa.application.dto.live import (
+    ChangeDto,
+    CitationDto,
+    ClassificationResultDto,
+    ModelInputDto,
+)
+from heymoa.application.dto.live.utterance import UtteranceDto
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.policies.classification import PrecisionJudgeSpec
 from heymoa.application.services.live.precision import (
@@ -15,7 +20,7 @@ from heymoa.application.services.live.precision import (
 from heymoa.domain.value_objects.change import CitationRole, DropReason, Operation
 from heymoa.domain.value_objects.proposal import ProposalKind
 
-LINE = Utterance(parse_tsid("0K9GVJT2C4Q2C"), 1, "제가 금요일까지 정리할게요", None)
+LINE = UtteranceDto(parse_tsid("0K9GVJT2C4Q2C"), 1, "제가 금요일까지 정리할게요", None)
 POLICY = PrecisionJudgeSpec(
     model="openai/gpt-6-luna",
     prompt="live/precision",
@@ -27,20 +32,20 @@ POLICY = PrecisionJudgeSpec(
 )
 
 
-def _create(ordinal: int, kind: ProposalKind = ProposalKind.DECISION) -> Change:
-    return Change(
+def _create(ordinal: int, kind: ProposalKind = ProposalKind.DECISION) -> ChangeDto:
+    return ChangeDto(
         output_ordinal=ordinal,
         operation=Operation.CREATE,
         target=None,
         kind=kind,
         content=f"명제 {ordinal}",
-        citations=(Citation(LINE, CitationRole.SUPPORTS),),
+        citations=(CitationDto(LINE, CitationRole.SUPPORTS),),
     )
 
 
-def _result(*changes: Change) -> ClassificationResult:
-    return ClassificationResult(
-        model_input=cast(ModelInput, None),
+def _result(*changes: ChangeDto) -> ClassificationResultDto:
+    return ClassificationResultDto(
+        model_input=cast(ModelInputDto, None),
         changes=changes,
         drops=(),
         raw_delta_count=len(changes),

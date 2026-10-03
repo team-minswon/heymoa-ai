@@ -8,33 +8,39 @@ import pytest
 from pydantic import BaseModel, ConfigDict, ValidationError
 from tests.doubles.ports import EmptyProjects
 
-from heymoa.application.dto.live.dispatch import LiveProgress
-from heymoa.application.dto.meeting_analysis.agenda import AgendaSummary
-from heymoa.application.dto.meeting_analysis.assignment import AssignmentDrafts, AssignmentInput
-from heymoa.application.dto.meeting_analysis.input import MeetingInput
-from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
-from heymoa.application.dto.meeting_analysis.progress import AnalysisAttempt, AnalysisProgress
-from heymoa.application.dto.meeting_analysis.project_relation import (
-    ProjectRelationDraft,
-    ProjectRelationDrafts,
-    ProjectRelationInput,
+from heymoa.application.dto.live.dispatch import LiveProgressDto
+from heymoa.application.dto.meeting_analysis.agenda import AgendaSummaryDto
+from heymoa.application.dto.meeting_analysis.assignment import (
+    AssignmentDraftsDto,
+    AssignmentInputDto,
 )
-from heymoa.application.dto.meeting_analysis.refinement import RefinedRelations, RefinementReport
+from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
+from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJobDto
+from heymoa.application.dto.meeting_analysis.progress import AnalysisAttemptDto, AnalysisProgressDto
+from heymoa.application.dto.meeting_analysis.project_relation import (
+    ProjectRelationDraftDto,
+    ProjectRelationDraftsDto,
+    ProjectRelationInputDto,
+)
+from heymoa.application.dto.meeting_analysis.refinement import (
+    RefinedRelationsDto,
+    RefinementReportDto,
+)
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
     EvaluationAxis,
-    EvaluationDrafts,
-    EvaluationResult,
-    MeetingRelation,
-    ObservationDraft,
-    RegionFailure,
-    RegionSuccess,
-    RelationResult,
+    EvaluationDraftsDto,
+    EvaluationResultDto,
+    MeetingRelationDto,
+    ObservationDraftDto,
+    RegionFailureDto,
+    RegionSuccessDto,
+    RelationResultDto,
 )
-from heymoa.application.dto.meeting_analysis.summary import ClusterSet, SummaryResult
-from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
+from heymoa.application.dto.meeting_analysis.summary import ClusterSetDto, SummaryResultDto
+from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
 from heymoa.application.dto.project_knowledge import (
-    KnowledgeReader,
+    KnowledgeReaderDto,
     KnowledgeReadError,
     KnowledgeReadFailure,
 )
@@ -45,10 +51,15 @@ from heymoa.application.policies.meeting_analysis import (
     MeetingInputTooLargeError,
     ReadinessWaitPolicy,
 )
-from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGeneration
-from heymoa.application.services.meeting_readiness import MeetingReadinessCheck
-from heymoa.application.services.meeting_references import resolve_label
-from heymoa.application.services.meeting_relation_refinement import build_relation
+from heymoa.application.services.meeting_analysis.meeting_generation_service import (
+    AgendaRoute,
+    MeetingGenerationService,
+)
+from heymoa.application.services.meeting_analysis.meeting_readiness_service import (
+    MeetingReadinessService,
+)
+from heymoa.application.services.meeting_analysis.references import resolve_label
+from heymoa.application.services.meeting_analysis.relations.refinement import build_relation
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 from heymoa.domain.value_objects.project_relation import ProjectRelationKind
@@ -62,10 +73,10 @@ POLICIES = load_policies()
 
 
 class Progress:
-    async def load_progress(self, note_id: Tsid) -> AnalysisProgress:
-        return AnalysisProgress(
-            LiveProgress(note_id, 4, 4),
-            (AnalysisAttempt(Tsid(300), note_id, 1, 4, AttemptStatus.PROCESSED),),
+    async def find_by_note_id(self, note_id: Tsid) -> AnalysisProgressDto:
+        return AnalysisProgressDto(
+            LiveProgressDto(note_id, 4, 4),
+            (AnalysisAttemptDto(Tsid(300), note_id, 1, 4, AttemptStatus.PROCESSED),),
         )
 
 
@@ -79,48 +90,52 @@ class Generator:
 
     async def generate_region(
         self, inputs: object, region: AnalysisRegion, run_id: Tsid
-    ) -> EvaluationDrafts | None:
+    ) -> EvaluationDraftsDto | None:
         self.calls.append(region)
         if region is self.failed:
             raise self.error
         if region is AnalysisRegion.RELATIONS:
             return None
-        return EvaluationDrafts((), "현재 회의", "근거의 충분성", "근거 부족")
+        return EvaluationDraftsDto((), "현재 회의", "근거의 충분성", "근거 부족")
 
-    async def generate_evaluation(self, inputs: MeetingInput, run_id: Tsid) -> EvaluationDrafts:
+    async def generate_evaluation(
+        self, inputs: MeetingInputDto, run_id: Tsid
+    ) -> EvaluationDraftsDto:
         drafts = await self.generate_region(inputs, AnalysisRegion.EVALUATION, run_id)
         if drafts is None:
             raise ValueError("요청 영역과 생성 결과가 다릅니다")
         return drafts
 
-    async def generate_assignments(self, inputs: AssignmentInput, run_id: Tsid) -> AssignmentDrafts:
+    async def generate_assignments(
+        self, inputs: AssignmentInputDto, run_id: Tsid
+    ) -> AssignmentDraftsDto:
         """판정을 내지 않습니다. 선별이 현재 할 일마다 미정으로 채웁니다."""
-        return AssignmentDrafts(())
+        return AssignmentDraftsDto(())
 
     async def generate_project_relations(
-        self, inputs: ProjectRelationInput, run_id: Tsid
-    ) -> ProjectRelationDrafts:
-        return ProjectRelationDrafts((), ())
+        self, inputs: ProjectRelationInputDto, run_id: Tsid
+    ) -> ProjectRelationDraftsDto:
+        return ProjectRelationDraftsDto((), ())
 
 
 class Refiner:
     """다듬기를 한 번의 RELATIONS 생성으로 셉니다. 판정은 내지 않아 받은 초안이 그대로 결과입니다."""
 
-    def __init__(self, generator: Generator, drafts: tuple[MeetingRelation, ...] = ()) -> None:
+    def __init__(self, generator: Generator, drafts: tuple[MeetingRelationDto, ...] = ()) -> None:
         self._generator = generator
         self._drafts = drafts
 
-    async def refine_relations(self, inputs: MeetingInput, run_id: Tsid) -> RefinedRelations:
+    async def refine_relations(self, inputs: MeetingInputDto, run_id: Tsid) -> RefinedRelationsDto:
         if await self._generator.generate_region(inputs, AnalysisRegion.RELATIONS, run_id):
             raise ValueError("요청 영역과 생성 결과가 다릅니다")
-        return RefinedRelations(self._drafts, RefinementReport(0, 0, 0, 0, (), 0, (), 0))
+        return RefinedRelationsDto(self._drafts, RefinementReportDto(0, 0, 0, 0, (), 0, (), 0))
 
 
 class LocalRelationGenerator(Generator):
     """실시간 원장에 할 일 T1 → 결정 D1 실행 관계 초안이 하나 있는 회의입니다."""
 
 
-def one_draft(meeting: MeetingInput) -> tuple[MeetingRelation, ...]:
+def one_draft(meeting: MeetingInputDto) -> tuple[MeetingRelationDto, ...]:
     return (
         build_relation(
             POLICIES.relations,
@@ -135,15 +150,15 @@ def one_draft(meeting: MeetingInput) -> tuple[MeetingRelation, ...]:
 
 
 @pytest.fixture
-def job(meeting: MeetingInput) -> MeetingAnalysisJob:
-    return MeetingAnalysisJob(
+def job(meeting: MeetingInputDto) -> MeetingAnalysisJobDto:
+    return MeetingAnalysisJobDto(
         Tsid(400),
         Tsid(401),
         meeting,
         "fixture-v1",
         frozenset(AnalysisRegion),
         CallbackTarget("http://server/callback", None),
-        KnowledgeReader(Tsid(1), Tsid(2)),
+        KnowledgeReaderDto(Tsid(1), Tsid(2)),
     )
 
 
@@ -154,11 +169,11 @@ def _generation(
     projects: ProjectRelationTargets | None = None,
     run_timeout_seconds: float | None = None,
     agendas: AgendaRoute | None = None,
-    drafts: tuple[MeetingRelation, ...] = (),
+    drafts: tuple[MeetingRelationDto, ...] = (),
 ) -> LangGraphMeetingGeneration:
     return LangGraphMeetingGeneration(
-        MeetingGeneration(
-            readiness or MeetingReadinessCheck(Progress(), NO_WAIT),
+        MeetingGenerationService(
+            readiness or MeetingReadinessService(Progress(), NO_WAIT),
             generator,
             result_version_factory=_versions(),
             relations=LangGraphRelationsDrafts(
@@ -172,11 +187,11 @@ def _generation(
 
 @pytest.mark.parametrize("failed", [AnalysisRegion.RELATIONS, AnalysisRegion.EVALUATION])
 async def test_한_영역이_실패해도_다른_결과는_성공으로_남습니다(
-    job: MeetingAnalysisJob, failed: AnalysisRegion
+    job: MeetingAnalysisJobDto, failed: AnalysisRegion
 ) -> None:
     """관계 위에 서는 요약만 관계 실패를 따라갑니다. 평가는 어느 쪽에도 매이지 않습니다."""
     results = dict([item async for item in _generation(Generator(failed)).generate(job)])
-    assert {region: isinstance(result, RegionFailure) for region, result in results.items()} == {
+    assert {region: isinstance(result, RegionFailureDto) for region, result in results.items()} == {
         region: region is failed
         or (failed is AnalysisRegion.RELATIONS and region is AnalysisRegion.SUMMARY)
         for region in AnalysisRegion
@@ -184,7 +199,7 @@ async def test_한_영역이_실패해도_다른_결과는_성공으로_남습�
 
 
 async def test_관계가_실패하면_요약은_같은_사유로_실패하고_모델을_부르지_않습니다(
-    job: MeetingAnalysisJob,
+    job: MeetingAnalysisJobDto,
 ) -> None:
     generator = Generator(AnalysisRegion.RELATIONS, TimeoutError())
     results = dict([item async for item in _generation(generator).generate(job)])
@@ -194,7 +209,7 @@ async def test_관계가_실패하면_요약은_같은_사유로_실패하고_�
     )
 
 
-async def test_관계_없이_요약만_요청하면_오류입니다(job: MeetingAnalysisJob) -> None:
+async def test_관계_없이_요약만_요청하면_오류입니다(job: MeetingAnalysisJobDto) -> None:
     only_summary = replace(job, requested=frozenset({AnalysisRegion.SUMMARY}))
     generation = _generation(Generator())
     with pytest.raises(ValueError, match="관계 결과"):
@@ -202,7 +217,9 @@ async def test_관계_없이_요약만_요청하면_오류입니다(job: Meeting
 
 
 @pytest.mark.parametrize("change", ["speaker_source", "incomplete"])
-async def test_준비_실패는_모델을_호출하지_않습니다(job: MeetingAnalysisJob, change: str) -> None:
+async def test_준비_실패는_모델을_호출하지_않습니다(
+    job: MeetingAnalysisJobDto, change: str
+) -> None:
     read = job.inputs.read
     changed = {
         "speaker_source": replace(read, speaker_source_revision=None),
@@ -215,14 +232,17 @@ async def test_준비_실패는_모델을_호출하지_않습니다(job: Meeting
             replace(job, inputs=replace(job.inputs, read=changed))
         )
     ]
-    assert (generator.calls, all(isinstance(result, RegionFailure) for _, result in results)) == (
+    assert (
+        generator.calls,
+        all(isinstance(result, RegionFailureDto) for _, result in results),
+    ) == (
         [],
         True,
     )
 
 
 async def test_부분_반영_회의는_요청한_영역을_모두_생성합니다(
-    job: MeetingAnalysisJob,
+    job: MeetingAnalysisJobDto,
 ) -> None:
     read = replace(
         job.inputs.read,
@@ -239,10 +259,10 @@ async def test_부분_반영_회의는_요청한_영역을_모두_생성합니�
         ]
     )
 
-    assert all(isinstance(result, RegionSuccess) for result in results.values())
+    assert all(isinstance(result, RegionSuccessDto) for result in results.values())
 
 
-async def test_평가만_요청하면_관계를_다시_생성하지_않습니다(job: MeetingAnalysisJob) -> None:
+async def test_평가만_요청하면_관계를_다시_생성하지_않습니다(job: MeetingAnalysisJobDto) -> None:
     generator = Generator()
     results = [
         item
@@ -257,24 +277,24 @@ async def test_평가만_요청하면_관계를_다시_생성하지_않습니다
 
 
 async def test_관계를_먼저_내고_호출자가_보관하는_동안_평가는_계속_돕니다(
-    job: MeetingAnalysisJob,
+    job: MeetingAnalysisJobDto,
 ) -> None:
     generator = Generator()
     stream = _generation(generator).generate(job)
     try:
         region, result = await anext(stream)
-        assert (region, isinstance(result, RegionSuccess)) == (AnalysisRegion.RELATIONS, True)
+        assert (region, isinstance(result, RegionSuccessDto)) == (AnalysisRegion.RELATIONS, True)
     finally:
         await stream.aclose()
 
 
-async def test_바깥_취소는_도는_영역까지_취소하고_전파합니다(job: MeetingAnalysisJob) -> None:
+async def test_바깥_취소는_도는_영역까지_취소하고_전파합니다(job: MeetingAnalysisJobDto) -> None:
     class Hanging(Generator):
         cancelled = 0
 
         async def generate_region(
             self, inputs: object, region: AnalysisRegion, run_id: Tsid
-        ) -> EvaluationDrafts | None:
+        ) -> EvaluationDraftsDto | None:
             try:
                 await asyncio.sleep(3600)
             except asyncio.CancelledError:
@@ -305,7 +325,7 @@ class RelationsAfterEvaluation(Generator):
 
     async def generate_region(
         self, inputs: object, region: AnalysisRegion, run_id: Tsid
-    ) -> EvaluationDrafts | None:
+    ) -> EvaluationDraftsDto | None:
         if region is AnalysisRegion.RELATIONS:
             async with asyncio.timeout(1):
                 await self.evaluated.wait()
@@ -315,22 +335,22 @@ class RelationsAfterEvaluation(Generator):
         return result
 
 
-async def test_평가는_관계를_기다리지_않습니다(job: MeetingAnalysisJob) -> None:
+async def test_평가는_관계를_기다리지_않습니다(job: MeetingAnalysisJobDto) -> None:
     results = dict([item async for item in _generation(RelationsAfterEvaluation()).generate(job)])
-    assert isinstance(results[AnalysisRegion.RELATIONS], RegionSuccess)
+    assert isinstance(results[AnalysisRegion.RELATIONS], RegionSuccessDto)
 
 
-async def test_평가가_먼저_끝나도_결과는_영역_순서로_냅니다(job: MeetingAnalysisJob) -> None:
+async def test_평가가_먼저_끝나도_결과는_영역_순서로_냅니다(job: MeetingAnalysisJobDto) -> None:
     regions = [region async for region, _ in _generation(RelationsAfterEvaluation()).generate(job)]
     assert regions == list(AnalysisRegion)
 
 
 async def test_정상_빈_회의는_모델_없이_관계_없음과_평가_불가입니다(
-    job: MeetingAnalysisJob,
+    job: MeetingAnalysisJobDto,
 ) -> None:
     class EmptyProgress:
-        async def load_progress(self, note_id: Tsid) -> AnalysisProgress:
-            return AnalysisProgress(None, ())
+        async def find_by_note_id(self, note_id: Tsid) -> AnalysisProgressDto:
+            return AnalysisProgressDto(None, ())
 
     generator = Generator()
     empty = replace(
@@ -344,7 +364,7 @@ async def test_정상_빈_회의는_모델_없이_관계_없음과_평가_불가
         [
             item
             async for item in _generation(
-                generator, readiness=MeetingReadinessCheck(EmptyProgress(), NO_WAIT)
+                generator, readiness=MeetingReadinessService(EmptyProgress(), NO_WAIT)
             ).generate(replace(job, inputs=empty))
         ]
     )
@@ -352,12 +372,12 @@ async def test_정상_빈_회의는_모델_없이_관계_없음과_평가_불가
     summary = results[AnalysisRegion.SUMMARY]
     assert (
         generator.calls,
-        isinstance(relations, RegionSuccess) and relations.result == RelationResult((), ()),
-        isinstance(evaluation, RegionSuccess)
-        and isinstance(evaluation.result, EvaluationResult)
+        isinstance(relations, RegionSuccessDto) and relations.result == RelationResultDto((), ()),
+        isinstance(evaluation, RegionSuccessDto)
+        and isinstance(evaluation.result, EvaluationResultDto)
         and bool(evaluation.result.unavailable_reason),
-        isinstance(summary, RegionSuccess)
-        and isinstance(summary.result, SummaryResult)
+        isinstance(summary, RegionSuccessDto)
+        and isinstance(summary.result, SummaryResultDto)
         and summary.result.headline is None,
     ) == ([], True, True, True)
 
@@ -366,15 +386,17 @@ def _versions() -> Callable[[], Tsid]:
     return iter((Tsid(500), Tsid(501), Tsid(502))).__next__
 
 
-async def test_준비_판정과_결과_버전은_주입한_구현을_사용합니다(job: MeetingAnalysisJob) -> None:
+async def test_준비_판정과_결과_버전은_주입한_구현을_사용합니다(job: MeetingAnalysisJobDto) -> None:
     class Ready:
-        async def find_failure(self, inputs: MeetingInput) -> RegionFailure | None:
+        async def find_failure(self, inputs: MeetingInputDto) -> RegionFailureDto | None:
             return None
 
     results = [
         outcome async for outcome in _generation(Generator(), readiness=Ready()).generate(job)
     ]
-    assert sorted(result.version for _, result in results if isinstance(result, RegionSuccess)) == [
+    assert sorted(
+        result.version for _, result in results if isinstance(result, RegionSuccessDto)
+    ) == [
         Tsid(500),
         Tsid(501),
         Tsid(502),
@@ -383,47 +405,47 @@ async def test_준비_판정과_결과_버전은_주입한_구현을_사용합�
 
 @pytest.mark.parametrize("stage", ["generation"])
 async def test_출력_거절은_단계를_남기고_응답_본문은_로그에_싣지_않습니다(
-    job: MeetingAnalysisJob, caplog: pytest.LogCaptureFixture, stage: str
+    job: MeetingAnalysisJobDto, caplog: pytest.LogCaptureFixture, stage: str
 ) -> None:
     class InvalidGenerator(Generator):
         async def generate_region(
             self, inputs: object, region: AnalysisRegion, run_id: Tsid
-        ) -> EvaluationDrafts | None:
+        ) -> EvaluationDraftsDto | None:
             if region is AnalysisRegion.RELATIONS:
                 if stage == "generation":
                     raise ValueError("private-model-response")
-                return EvaluationDrafts((), "private-model-response", "기준", "근거 부족")
+                return EvaluationDraftsDto((), "private-model-response", "기준", "근거 부족")
             return await super().generate_region(inputs, region, run_id)
 
     results = dict([item async for item in _generation(InvalidGenerator()).generate(job)])
-    assert isinstance(results[AnalysisRegion.RELATIONS], RegionFailure)
-    assert isinstance(results[AnalysisRegion.EVALUATION], RegionSuccess)
+    assert isinstance(results[AnalysisRegion.RELATIONS], RegionFailureDto)
+    assert isinstance(results[AnalysisRegion.EVALUATION], RegionSuccessDto)
     assert f"run_id={job.run_id} region=RELATIONS stage={stage}" in caplog.text
     assert "error_type=INVALID_OUTPUT exception_type=ValueError" in caplog.text
     assert "private-model-response" not in caplog.text
 
 
 async def test_출력_거절_로그는_걸린_규칙의_위치를_남기고_사용자_글은_싣지_않습니다(
-    job: MeetingAnalysisJob, caplog: pytest.LogCaptureFixture
+    job: MeetingAnalysisJobDto, caplog: pytest.LogCaptureFixture
 ) -> None:
     class UnknownCitation(Generator):
         async def generate_region(
             self, inputs: object, region: AnalysisRegion, run_id: Tsid
-        ) -> EvaluationDrafts | None:
+        ) -> EvaluationDraftsDto | None:
             if region is AnalysisRegion.EVALUATION:
-                observation = ObservationDraft(
+                observation = ObservationDraftDto(
                     EvaluationAxis.DECISION_CLARITY,
                     "private-user-text",
                     "private-user-text",
                     (),
                     (987654321,),
                 )
-                return EvaluationDrafts((observation,), "현재 회의", "기준", None)
+                return EvaluationDraftsDto((observation,), "현재 회의", "기준", None)
             return await super().generate_region(inputs, region, run_id)
 
     results = dict([item async for item in _generation(UnknownCitation()).generate(job)])
 
-    assert isinstance(results[AnalysisRegion.EVALUATION], RegionFailure)
+    assert isinstance(results[AnalysisRegion.EVALUATION], RegionFailureDto)
     [record] = [r for r in caplog.records if "출력 거절" in r.getMessage()]
     assert re.search(
         r"rule=result\.__init__:\d+>result\.__post_init__:\d+$",
@@ -433,7 +455,7 @@ async def test_출력_거절_로그는_걸린_규칙의_위치를_남기고_사�
 
 
 async def test_스키마_거절은_필드_위치와_오류_종류만_남깁니다(
-    job: MeetingAnalysisJob, caplog: pytest.LogCaptureFixture
+    job: MeetingAnalysisJobDto, caplog: pytest.LogCaptureFixture
 ) -> None:
     class Due(BaseModel):
         model_config = ConfigDict(extra="forbid")
@@ -447,7 +469,7 @@ async def test_스키마_거절은_필드_위치와_오류_종류만_남깁니�
     generation = _generation(Generator(AnalysisRegion.EVALUATION, invalid))
     results = dict([item async for item in generation.generate(job)])
 
-    assert isinstance(results[AnalysisRegion.EVALUATION], RegionFailure)
+    assert isinstance(results[AnalysisRegion.EVALUATION], RegionFailureDto)
     assert "error_type=INVALID_OUTPUT" in caplog.text
     assert "fields=due:int_parsing,?:extra_forbidden" in caplog.text
     assert "private-user-text" not in caplog.text
@@ -455,39 +477,39 @@ async def test_스키마_거절은_필드_위치와_오류_종류만_남깁니�
 
 
 async def test_생성_실패_로그도_난_위치를_남깁니다(
-    job: MeetingAnalysisJob, caplog: pytest.LogCaptureFixture
+    job: MeetingAnalysisJobDto, caplog: pytest.LogCaptureFixture
 ) -> None:
     generation = _generation(
         Generator(AnalysisRegion.EVALUATION, RuntimeError("private-user-text"))
     )
     results = dict([item async for item in generation.generate(job)])
 
-    assert isinstance(results[AnalysisRegion.EVALUATION], RegionFailure)
+    assert isinstance(results[AnalysisRegion.EVALUATION], RegionFailureDto)
     [record] = [r for r in caplog.records if "GENERATION_FAILED" in r.getMessage()]
-    assert re.search(r"rule=meeting_generation\.\w+:\d+", record.getMessage())
+    assert re.search(r"rule=meeting_generation_service\.\w+:\d+", record.getMessage())
     assert "private-user-text" not in caplog.text
 
 
 async def test_도착_항목이_없으면_프로젝트_대비_모델을_부르지_않습니다(
-    job: MeetingAnalysisJob,
+    job: MeetingAnalysisJobDto,
 ) -> None:
     class Refusing(Generator):
         async def generate_project_relations(
-            self, inputs: ProjectRelationInput, run_id: Tsid
-        ) -> ProjectRelationDrafts:
+            self, inputs: ProjectRelationInputDto, run_id: Tsid
+        ) -> ProjectRelationDraftsDto:
             raise AssertionError("도착 항목 없이 프로젝트 대비 모델을 불렀습니다")
 
     results = dict([item async for item in _generation(Refusing()).generate(job)])
-    assert not isinstance(results[AnalysisRegion.RELATIONS], RegionFailure)
+    assert not isinstance(results[AnalysisRegion.RELATIONS], RegionFailureDto)
 
 
 async def test_담당_기한_생성_실패는_미정으로_줄이고_다른_분석을_유지합니다(
-    job: MeetingAnalysisJob, caplog: pytest.LogCaptureFixture
+    job: MeetingAnalysisJobDto, caplog: pytest.LogCaptureFixture
 ) -> None:
     class FailingAssignments(LocalRelationGenerator):
         async def generate_assignments(
-            self, inputs: AssignmentInput, run_id: Tsid
-        ) -> AssignmentDrafts:
+            self, inputs: AssignmentInputDto, run_id: Tsid
+        ) -> AssignmentDraftsDto:
             raise RuntimeError("private-assignment-response")
 
     results = dict(
@@ -501,27 +523,27 @@ async def test_담당_기한_생성_실패는_미정으로_줄이고_다른_분�
     relations = results[AnalysisRegion.RELATIONS]
 
     assert (
-        isinstance(relations, RegionSuccess)
-        and isinstance(relations.result, RelationResult)
+        isinstance(relations, RegionSuccessDto)
+        and isinstance(relations.result, RelationResultDto)
         and len(relations.result.relations) == 1
         and bool(relations.result.assignments)
         and all(
             assignment.assignee is None and assignment.due is None
             for assignment in relations.result.assignments
         )
-        and isinstance(results[AnalysisRegion.SUMMARY], RegionSuccess)
+        and isinstance(results[AnalysisRegion.SUMMARY], RegionSuccessDto)
         and "stage=assignments exception_type=RuntimeError" in caplog.text
         and "private-assignment-response" not in caplog.text
     )
 
 
 async def test_프로젝트_지식_실패는_회의_관계와_요약을_유지합니다(
-    job: MeetingAnalysisJob, caplog: pytest.LogCaptureFixture
+    job: MeetingAnalysisJobDto, caplog: pytest.LogCaptureFixture
 ) -> None:
     class Conflicting:
         async def collect_targets(
-            self, reader: KnowledgeReader, inputs: MeetingInput
-        ) -> ProjectRelationInput:
+            self, reader: KnowledgeReaderDto, inputs: MeetingInputDto
+        ) -> ProjectRelationInputDto:
             raise KnowledgeReadError(KnowledgeReadFailure.CONFLICT)
 
     results = dict(
@@ -535,22 +557,22 @@ async def test_프로젝트_지식_실패는_회의_관계와_요약을_유지�
     relations = results[AnalysisRegion.RELATIONS]
 
     assert (
-        isinstance(relations, RegionSuccess)
-        and isinstance(relations.result, RelationResult)
+        isinstance(relations, RegionSuccessDto)
+        and isinstance(relations.result, RelationResultDto)
         and len(relations.result.relations) == 1
         and relations.result.project_relations == ()
         and relations.result.task_changes == ()
-        and isinstance(results[AnalysisRegion.EVALUATION], RegionSuccess)
-        and isinstance(results[AnalysisRegion.SUMMARY], RegionSuccess)
+        and isinstance(results[AnalysisRegion.EVALUATION], RegionSuccessDto)
+        and isinstance(results[AnalysisRegion.SUMMARY], RegionSuccessDto)
         and "stage=project_targets exception_type=KnowledgeReadError" in caplog.text
     )
 
 
 async def test_프로젝트_대비_생성_실패는_회의_관계와_요약을_유지합니다(
-    job: MeetingAnalysisJob, caplog: pytest.LogCaptureFixture
+    job: MeetingAnalysisJobDto, caplog: pytest.LogCaptureFixture
 ) -> None:
-    target = ApprovedItem(
-        ApprovedReference(Tsid(50), 1),
+    target = ApprovedItemDto(
+        ApprovedReferenceDto(Tsid(50), 1),
         ProposalKind.DECISION,
         "이전 결정",
         True,
@@ -562,14 +584,14 @@ async def test_프로젝트_대비_생성_실패는_회의_관계와_요약을_�
 
     class OneTarget:
         async def collect_targets(
-            self, reader: KnowledgeReader, inputs: MeetingInput
-        ) -> ProjectRelationInput:
-            return ProjectRelationInput(inputs, (), (target,), ())
+            self, reader: KnowledgeReaderDto, inputs: MeetingInputDto
+        ) -> ProjectRelationInputDto:
+            return ProjectRelationInputDto(inputs, (), (target,), ())
 
     class FailingProjectRelations(LocalRelationGenerator):
         async def generate_project_relations(
-            self, inputs: ProjectRelationInput, run_id: Tsid
-        ) -> ProjectRelationDrafts:
+            self, inputs: ProjectRelationInputDto, run_id: Tsid
+        ) -> ProjectRelationDraftsDto:
             raise TimeoutError("private-project-response")
 
     results = dict(
@@ -583,20 +605,20 @@ async def test_프로젝트_대비_생성_실패는_회의_관계와_요약을_�
     relations = results[AnalysisRegion.RELATIONS]
 
     assert (
-        isinstance(relations, RegionSuccess)
-        and isinstance(relations.result, RelationResult)
+        isinstance(relations, RegionSuccessDto)
+        and isinstance(relations.result, RelationResultDto)
         and len(relations.result.relations) == 1
         and relations.result.project_relations == ()
-        and isinstance(results[AnalysisRegion.SUMMARY], RegionSuccess)
+        and isinstance(results[AnalysisRegion.SUMMARY], RegionSuccessDto)
         and "stage=project_relations exception_type=TimeoutError" in caplog.text
         and "private-project-response" not in caplog.text
     )
 
 
-async def test_프로젝트_대비_판정이_관계_결과에_실립니다(job: MeetingAnalysisJob) -> None:
+async def test_프로젝트_대비_판정이_관계_결과에_실립니다(job: MeetingAnalysisJobDto) -> None:
     """fixture 의 D1 은 열린 결정이고 발화 1 을 인용합니다."""
-    target = ApprovedItem(
-        ApprovedReference(Tsid(50), 1),
+    target = ApprovedItemDto(
+        ApprovedReferenceDto(Tsid(50), 1),
         ProposalKind.DECISION,
         "이전 결정",
         True,
@@ -608,15 +630,15 @@ async def test_프로젝트_대비_판정이_관계_결과에_실립니다(job: 
 
     class OneTarget:
         async def collect_targets(
-            self, reader: KnowledgeReader, inputs: MeetingInput
-        ) -> ProjectRelationInput:
-            return ProjectRelationInput(inputs, (), (target,), ())
+            self, reader: KnowledgeReaderDto, inputs: MeetingInputDto
+        ) -> ProjectRelationInputDto:
+            return ProjectRelationInputDto(inputs, (), (target,), ())
 
     class Relating(Generator):
         async def generate_project_relations(
-            self, inputs: ProjectRelationInput, run_id: Tsid
-        ) -> ProjectRelationDrafts:
-            draft = ProjectRelationDraft(
+            self, inputs: ProjectRelationInputDto, run_id: Tsid
+        ) -> ProjectRelationDraftsDto:
+            draft = ProjectRelationDraftDto(
                 ProjectRelationKind.REPLACES,
                 "D1",
                 1,
@@ -625,20 +647,22 @@ async def test_프로젝트_대비_판정이_관계_결과에_실립니다(job: 
                 None,
                 (1,),
             )
-            return ProjectRelationDrafts((draft,), ())
+            return ProjectRelationDraftsDto((draft,), ())
 
     results = dict(
         [item async for item in _generation(Relating(), projects=OneTarget()).generate(job)]
     )
     relations = results[AnalysisRegion.RELATIONS]
-    assert isinstance(relations, RegionSuccess) and isinstance(relations.result, RelationResult)
+    assert isinstance(relations, RegionSuccessDto) and isinstance(
+        relations.result, RelationResultDto
+    )
     assert [(item.target, item.ends_target) for item in relations.result.project_relations] == [
         (target.reference, True)
     ]
 
 
 async def test_사전_판정_거절은_사유를_남깁니다(
-    job: MeetingAnalysisJob, caplog: pytest.LogCaptureFixture
+    job: MeetingAnalysisJobDto, caplog: pytest.LogCaptureFixture
 ) -> None:
     """이 실패는 요청 영역 전부에 그대로 쓰입니다 — 모델은 한 번도 안 불립니다.
 
@@ -646,29 +670,29 @@ async def test_사전_판정_거절은_사유를_남깁니다(
     """
 
     class NotReady:
-        async def find_failure(self, inputs: MeetingInput) -> RegionFailure | None:
-            return RegionFailure("NEW_SOURCE_REQUIRED", "짝 없는 시도가 있습니다.")
+        async def find_failure(self, inputs: MeetingInputDto) -> RegionFailureDto | None:
+            return RegionFailureDto("NEW_SOURCE_REQUIRED", "짝 없는 시도가 있습니다.")
 
     with caplog.at_level(logging.WARNING):
         results = dict(
             [item async for item in _generation(Generator(), readiness=NotReady()).generate(job)]
         )
 
-    assert all(isinstance(result, RegionFailure) for result in results.values())
+    assert all(isinstance(result, RegionFailureDto) for result in results.values())
     assert "회의 분석 사전 판정 거절" in caplog.text
     assert f"run_id={job.run_id}" in caplog.text
     assert "code=NEW_SOURCE_REQUIRED" in caplog.text
 
 
 async def test_입력_상한_초과는_조용히_지나가지_않습니다(
-    job: MeetingAnalysisJob, caplog: pytest.LogCaptureFixture
+    job: MeetingAnalysisJobDto, caplog: pytest.LogCaptureFixture
 ) -> None:
     """상한 초과는 **정책 값을 고쳐야 하는 실패**라 운영이 제일 먼저 봐야 합니다."""
 
     class TooLargeGenerator(Generator):
         async def generate_region(
             self, inputs: object, region: AnalysisRegion, run_id: Tsid
-        ) -> EvaluationDrafts | None:
+        ) -> EvaluationDraftsDto | None:
             if region is AnalysisRegion.RELATIONS:
                 raise MeetingInputTooLargeError("입력이 큽니다")
             return await super().generate_region(inputs, region, run_id)
@@ -677,18 +701,18 @@ async def test_입력_상한_초과는_조용히_지나가지_않습니다(
         results = dict([item async for item in _generation(TooLargeGenerator()).generate(job)])
 
     failure = results[AnalysisRegion.RELATIONS]
-    assert isinstance(failure, RegionFailure) and failure.code == "INPUT_TOO_LARGE"
+    assert isinstance(failure, RegionFailureDto) and failure.code == "INPUT_TOO_LARGE"
     assert "error_type=INPUT_TOO_LARGE" in caplog.text
     assert f"run_id={job.run_id} region=RELATIONS" in caplog.text
 
 
 async def test_영역_시간_초과는_조용히_지나가지_않습니다(
-    job: MeetingAnalysisJob, caplog: pytest.LogCaptureFixture
+    job: MeetingAnalysisJobDto, caplog: pytest.LogCaptureFixture
 ) -> None:
     class SlowGenerator(Generator):
         async def generate_region(
             self, inputs: object, region: AnalysisRegion, run_id: Tsid
-        ) -> EvaluationDrafts | None:
+        ) -> EvaluationDraftsDto | None:
             if region is AnalysisRegion.RELATIONS:
                 raise TimeoutError
             return await super().generate_region(inputs, region, run_id)
@@ -697,12 +721,12 @@ async def test_영역_시간_초과는_조용히_지나가지_않습니다(
         results = dict([item async for item in _generation(SlowGenerator()).generate(job)])
 
     failure = results[AnalysisRegion.RELATIONS]
-    assert isinstance(failure, RegionFailure) and failure.code == "GENERATION_TIMEOUT"
+    assert isinstance(failure, RegionFailureDto) and failure.code == "GENERATION_TIMEOUT"
     assert "error_type=GENERATION_TIMEOUT" in caplog.text
 
 
 async def test_한_판_기한을_넘기면_남은_영역을_시간_초과로_닫고_성공한_영역은_남깁니다(
-    job: MeetingAnalysisJob,
+    job: MeetingAnalysisJobDto,
 ) -> None:
     """평가가 끝나지 않아도 기한에 도는 호출을 취소하고 시간 초과로 닫습니다. 관계와 그 위의 요약은
     평가를 기다리지 않아 성공으로 남습니다."""
@@ -712,7 +736,7 @@ async def test_한_판_기한을_넘기면_남은_영역을_시간_초과로_닫
 
         async def generate_region(
             self, inputs: object, region: AnalysisRegion, run_id: Tsid
-        ) -> EvaluationDrafts | None:
+        ) -> EvaluationDraftsDto | None:
             if region is AnalysisRegion.EVALUATION:
                 self.calls.append(region)
                 try:
@@ -728,7 +752,7 @@ async def test_한_판_기한을_넘기면_남은_영역을_시간_초과로_닫
         results = dict([item async for item in generation.generate(job)])
 
     assert {
-        region: result.code if isinstance(result, RegionFailure) else "OK"
+        region: result.code if isinstance(result, RegionFailureDto) else "OK"
         for region, result in results.items()
     } == {
         AnalysisRegion.RELATIONS: "OK",
@@ -739,10 +763,10 @@ async def test_한_판_기한을_넘기면_남은_영역을_시간_초과로_닫
 
 
 async def test_준비_조회도_한_판_기한_안에서_끊고_모델을_부르지_않습니다(
-    job: MeetingAnalysisJob,
+    job: MeetingAnalysisJobDto,
 ) -> None:
     class SlowReadiness:
-        async def find_failure(self, inputs: MeetingInput) -> RegionFailure | None:
+        async def find_failure(self, inputs: MeetingInputDto) -> RegionFailureDto | None:
             await asyncio.sleep(3600)
             return None
 
@@ -752,13 +776,15 @@ async def test_준비_조회도_한_판_기한_안에서_끊고_모델을_부르
         results = dict([item async for item in generation.generate(job)])
 
     assert {
-        region: result.code if isinstance(result, RegionFailure) else "OK"
+        region: result.code if isinstance(result, RegionFailureDto) else "OK"
         for region, result in results.items()
     } == dict.fromkeys(AnalysisRegion, "GENERATION_TIMEOUT")
     assert generator.calls == []
 
 
-AGENDA_SUMMARY = AgendaSummary(SummaryResult(ClusterSet(()), None, (), ()), None, (), None, 0)
+AGENDA_SUMMARY = AgendaSummaryDto(
+    SummaryResultDto(ClusterSetDto(()), None, (), ()), None, (), None, 0
+)
 
 
 class AgendaSummaries:
@@ -767,11 +793,11 @@ class AgendaSummaries:
     def __init__(self) -> None:
         self.started = asyncio.Event()
         """안건 요약이 시작되면 섭니다."""
-        self.relations: list[tuple[MeetingRelation, ...]] = []
+        self.relations: list[tuple[MeetingRelationDto, ...]] = []
 
     async def summarize_agendas(
-        self, inputs: MeetingInput, relations: Sequence[MeetingRelation], run_id: Tsid
-    ) -> AgendaSummary:
+        self, inputs: MeetingInputDto, relations: Sequence[MeetingRelationDto], run_id: Tsid
+    ) -> AgendaSummaryDto:
         self.started.set()
         self.relations.append(tuple(relations))
         return AGENDA_SUMMARY
@@ -781,7 +807,7 @@ def _route(
     agendas: AgendaSummaries,
     *,
     with_relations: bool = False,
-    reported: list[tuple[Tsid, AgendaSummary]] | None = None,
+    reported: list[tuple[Tsid, AgendaSummaryDto]] | None = None,
 ) -> AgendaRoute:
     sink = [] if reported is None else reported
     return AgendaRoute(agendas, with_relations, lambda run_id, s: sink.append((run_id, s)))
@@ -796,7 +822,7 @@ class RelationsAfterAgendas(Generator):
 
     async def generate_region(
         self, inputs: object, region: AnalysisRegion, run_id: Tsid
-    ) -> EvaluationDrafts | None:
+    ) -> EvaluationDraftsDto | None:
         if region is AnalysisRegion.RELATIONS:
             async with asyncio.timeout(1):
                 await self.agendas.started.wait()
@@ -804,7 +830,7 @@ class RelationsAfterAgendas(Generator):
 
 
 async def test_안건_경로를_켜면_요약을_안건_경로로_만들고_기존_요약_모델은_부르지_않습니다(
-    job: MeetingAnalysisJob,
+    job: MeetingAnalysisJobDto,
 ) -> None:
     generator = Generator()
     generation = _generation(generator, agendas=_route(AgendaSummaries()))
@@ -814,23 +840,23 @@ async def test_안건_경로를_켜면_요약을_안건_경로로_만들고_기�
     summary = results[AnalysisRegion.SUMMARY]
     assert (
         generator.calls.count(AnalysisRegion.SUMMARY),
-        isinstance(summary, RegionSuccess) and summary.result,
+        isinstance(summary, RegionSuccessDto) and summary.result,
     ) == (0, AGENDA_SUMMARY.result)
 
 
 async def test_관계_해석을_끈_안건_경로는_요약을_관계와_동시에_시작합니다(
-    job: MeetingAnalysisJob,
+    job: MeetingAnalysisJobDto,
 ) -> None:
     agendas = AgendaSummaries()
     generation = _generation(RelationsAfterAgendas(agendas), agendas=_route(agendas))
 
     results = dict([item async for item in generation.generate(job)])
 
-    assert isinstance(results[AnalysisRegion.RELATIONS], RegionSuccess)
+    assert isinstance(results[AnalysisRegion.RELATIONS], RegionSuccessDto)
 
 
 async def test_요약을_관계와_동시에_시작해도_결과는_영역_순서로_냅니다(
-    job: MeetingAnalysisJob,
+    job: MeetingAnalysisJobDto,
 ) -> None:
     generation = _generation(Generator(), agendas=_route(AgendaSummaries()))
 
@@ -840,7 +866,7 @@ async def test_요약을_관계와_동시에_시작해도_결과는_영역_순�
 
 
 async def test_요약을_관계와_동시에_시작해도_관계가_실패하면_요약은_같은_사유입니다(
-    job: MeetingAnalysisJob,
+    job: MeetingAnalysisJobDto,
 ) -> None:
     generation = _generation(Generator(AnalysisRegion.RELATIONS), agendas=_route(AgendaSummaries()))
 
@@ -851,7 +877,7 @@ async def test_요약을_관계와_동시에_시작해도_관계가_실패하면
 
 @pytest.mark.parametrize(("with_relations", "expected"), [(True, 1), (False, 0)])
 async def test_관계_해석을_켜야_안건_해석이_관계를_읽습니다(
-    job: MeetingAnalysisJob, with_relations: bool, expected: int
+    job: MeetingAnalysisJobDto, with_relations: bool, expected: int
 ) -> None:
     agendas = AgendaSummaries()
     generation = _generation(
@@ -865,8 +891,8 @@ async def test_관계_해석을_켜야_안건_해석이_관계를_읽습니다(
     assert sum(len(r) for r in agendas.relations) == expected
 
 
-async def test_안건_요약의_단계별_결과를_관측에_넘깁니다(job: MeetingAnalysisJob) -> None:
-    reported: list[tuple[Tsid, AgendaSummary]] = []
+async def test_안건_요약의_단계별_결과를_관측에_넘깁니다(job: MeetingAnalysisJobDto) -> None:
+    reported: list[tuple[Tsid, AgendaSummaryDto]] = []
     generation = _generation(Generator(), agendas=_route(AgendaSummaries(), reported=reported))
 
     _ = [item async for item in generation.generate(job)]

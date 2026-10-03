@@ -1,6 +1,6 @@
 """도입 전후와 리트리버 조건을 실제 회의로 재는 재생입니다.
 
-`lane.py` 의 lane 재생 위에 운영 조립을 그대로 올립니다 — 색인은 Postgres(`PgProposalIndex`,
+`lane.py` 의 lane 재생 위에 운영 조립을 그대로 올립니다 — 색인은 Postgres(`ProposalIndexDao`,
 표면형·의미·되살리기 축)와 게이트웨이 임베딩, 판정자는 Jev, 관계는 `RelationStage` 입니다.
 서버 자리만 벤치마크 원장과 메모리 관계 이력입니다. cycle 마다 모델에게 보인 후보·낸 변경·
 버린 사유·관계 사건을 적어 조건끼리 맞댈 수 있게 합니다.
@@ -23,16 +23,16 @@ from urllib.parse import urlsplit
 import httpx
 
 from heymoa.application.dto.json_value import JsonValue
-from heymoa.application.dto.live import ClassificationResult, LiveSnapshot
-from heymoa.application.dto.live.dispatch import ApplyResult
-from heymoa.application.dto.relations import RelationQuery
+from heymoa.application.dto.live import ClassificationResultDto, LiveSnapshotDto
+from heymoa.application.dto.live.dispatch import ApplyResultDto
+from heymoa.application.dto.relations import RelationQueryDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.judge import JudgeQuestion, PropositionJudge
-from heymoa.application.interfaces.relations import RelationJudge, RelationLedger
+from heymoa.application.interfaces.relations import RelationEventRepository, RelationJudge
 from heymoa.application.services.relations.stage import RelationStage
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import (
-    RelationEvent,
+    RelationEventVo,
     RelationStatus,
     fold_relation_events,
 )
@@ -45,13 +45,12 @@ from heymoa.infrastructure.llm.decisions import JevDecisions
 from heymoa.infrastructure.llm.embeddings import build_embeddings
 from heymoa.infrastructure.llm.prompts import PromptSource, ResolvedPrompt, StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
-from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
-from heymoa.infrastructure.persistence.search import PgProposalIndex
-from heymoa.infrastructure.persistence.search.units import PgTranscriptUnits
+from heymoa.infrastructure.persistence.search import ProposalIndexDao
+from heymoa.infrastructure.persistence.search.transcript_unit_dao import TranscriptUnitDao
 from heymoa.infrastructure.policies.live import configured_model_version
 from heymoa.infrastructure.policies.loading import load_policies
-from tests.doubles.live_progress import FakeLiveProgressRepository
-from tests.factories.policies import BUDGET, POOL
+from tests.doubles.database import database_for
+from tests.doubles.live_progress import FakeLiveProgresses
 from tests.replay import lane
 from tests.replay.cli import LiveUsage
 from tests.replay.session import Utterance
@@ -192,7 +191,7 @@ class _MeteredRelations(RelationJudge):
         self._inner = inner
         self._meter = meter
 
-    async def judge_relations(self, query: RelationQuery) -> Mapping[str, Sequence[int]]:
+    async def judge_relations(self, query: RelationQueryDto) -> Mapping[str, Sequence[int]]:
         self._meter.calls += 1
         started = time.perf_counter()
         try:
@@ -204,15 +203,15 @@ class _MeteredRelations(RelationJudge):
             self._meter.ms.append(round((time.perf_counter() - started) * 1000))
 
 
-class _Ledger(RelationLedger):
+class _Ledger(RelationEventRepository):
     def __init__(self) -> None:
-        self.events: dict[Tsid, list[RelationEvent]] = {}
+        self.events: dict[Tsid, list[RelationEventVo]] = {}
 
-    async def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
+    async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEventVo, ...]:
         return tuple(self.events.get(note_id, ()))
 
-    async def append_events(
-        self, note_id: Tsid, expected_length: int, events: Sequence[RelationEvent]
+    async def save_all(
+        self, note_id: Tsid, expected_length: int, events: Sequence[RelationEventVo]
     ) -> None:
         self.events.setdefault(note_id, []).extend(events)
 
@@ -224,7 +223,7 @@ class _Recorder:
     cycles: list[dict[str, Any]] = field(default_factory=list)
 
     def record(
-        self, snapshot: LiveSnapshot, result: ClassificationResult, closed: ApplyResult
+        self, snapshot: LiveSnapshotDto, result: ClassificationResultDto, closed: ApplyResultDto
     ) -> None:
         shown = [item.proposal.id.to_string() for item in result.model_input.proposals]
         open_before = {p.id.to_string(): p for p in snapshot.proposals if not p.closed}
@@ -270,9 +269,8 @@ async def _run(arm_name: str, limit: int | None, concurrency: int) -> None:
     embeddings = build_embeddings(
         policies.gateway.embedding, api_key, settings.base_url, policies.gateway.allowed_providers
     )
-    engine = create_engine(DatabaseSettings().url, POOL, BUDGET)
-    sessions = create_session_factory(engine)
-    index = PgProposalIndex(sessions, embeddings, policies.indexing.revival_batches)
+    database = database_for(DatabaseSettings().url)
+    index = ProposalIndexDao(database, embeddings, policies.indexing.revival_batches)
     usage = LiveUsage()
     prompts = RecordingPrompts(StaticPrompts(policies.prompt_fallbacks))
     registry = ModelRegistry(
@@ -330,7 +328,7 @@ async def _run(arm_name: str, limit: int | None, concurrency: int) -> None:
         if arm["relations"] == "off"
         else RelationStage(
             ledger,
-            FakeLiveProgressRepository(),
+            FakeLiveProgresses(),
             _MeteredRelations(relation_judge, relation_meter),
             policies.relations,
             index,
@@ -354,7 +352,7 @@ async def _run(arm_name: str, limit: int | None, concurrency: int) -> None:
                 time_threshold_seconds=time_threshold,
                 quiet_seconds=arm.get("quiet"),
                 index=index,
-                units=PgTranscriptUnits(sessions),
+                units=TranscriptUnitDao(database),
                 judge=judge,
                 judgement=judgement,
                 relations=relations,
@@ -411,7 +409,7 @@ async def _run(arm_name: str, limit: int | None, concurrency: int) -> None:
         flush=True,
     )
     await jev_client.aclose()
-    await engine.dispose()
+    database.engine.dispose()
 
 
 def main() -> None:

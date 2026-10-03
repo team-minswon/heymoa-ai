@@ -4,7 +4,7 @@ from typing import Literal
 from heymoa.application.dto.project_analysis.job import ProjectPurpose
 from heymoa.application.identifiers.tsid import Tsid
 
-__all__ = ["ProjectStage", "ProjectStageReport"]
+__all__ = ["ProjectStage", "ProjectStageReportDto"]
 
 ProjectStage = Literal[
     "accept", "load", "start", "generation", "save_result", "interrupt", "callback"
@@ -12,7 +12,7 @@ ProjectStage = Literal[
 
 
 @dataclass(slots=True)
-class ProjectStageReport:
+class ProjectStageReportDto:
     purpose: ProjectPurpose
     stage: ProjectStage
     run_id: Tsid | None = None

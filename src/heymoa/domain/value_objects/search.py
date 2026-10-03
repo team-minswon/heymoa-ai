@@ -1,11 +1,11 @@
 from dataclasses import dataclass
 from typing import Self
 
-__all__ = ["NoteScope", "SearchHit"]
+__all__ = ["NoteScopeVo", "SearchHitVo"]
 
 
 @dataclass(frozen=True, slots=True)
-class NoteScope:
+class NoteScopeVo:
     """한 워크스페이스에 속한다고 확인된 노트 목록입니다. 워크스페이스는 `ChatTurn` 이 검사한 값입니다."""
 
     workspace_id: str
@@ -23,7 +23,7 @@ class NoteScope:
 
 
 @dataclass(frozen=True, slots=True)
-class SearchHit:
+class SearchHitVo:
     """어느 노트 어느 지점에서 이 말이 나왔는지입니다."""
 
     note_id: str

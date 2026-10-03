@@ -32,7 +32,7 @@
 
 | 파일 | 지금 무엇인가 | 무엇으로 바뀌나 |
 |---|---|---|
-| `src/heymoa/infrastructure/persistence/search/project_knowledge_index.py` | `_MEASURE`가 쌍마다 벡터를 변환하고 35만 행을 돌려준다 | `_MEASURE` 하나가 질의 벡터를 CTE에서 한 번만 변환하고 `WHERE surface >= :surface OR (semantic >= :semantic AND semantic <> 'NaN')`로 거른다. `measure_axes`는 문턱 0(`_EVERY_PAIR`)으로, `measure_eligible`은 받은 문턱으로 같은 SQL을 부른다. 잰 쌍 수는 `_COUNT_ITEMS` × 질의 수 |
+| `src/heymoa/infrastructure/persistence/search/project_knowledge_dao.py` | `_MEASURE`가 쌍마다 벡터를 변환하고 35만 행을 돌려준다 | `_MEASURE` 하나가 질의 벡터를 CTE에서 한 번만 변환하고 `WHERE surface >= :surface OR (semantic >= :semantic AND semantic <> 'NaN')`로 거른다. `measure_axes`는 문턱 0(`_EVERY_PAIR`)으로, `measure_eligible`은 받은 문턱으로 같은 SQL을 부른다. 잰 쌍 수는 `_COUNT_ITEMS` × 질의 수 |
 | `src/heymoa/application/interfaces/project_knowledge_index.py` | `measure_axes(project_id, queries)` 하나 | `measure_axes`는 그대로(채팅). `measure_eligible(project_id, queries, floor) -> EligibleAxes`를 더하고, 값 객체 `AxisFloor`·`EligibleAxes`를 `KnowledgeAxes` 옆에 둔다 |
 | `src/heymoa/infrastructure/observability/project_knowledge_index.py` | `MeasuredProjectKnowledgeIndex`가 `measure_axes`를 감싼다 | `measure_eligible`도 같은 방식으로 감싼다(연산 라벨 `measure_eligible`) |
 | `src/heymoa/application/services/project_candidates.py` | `measure_axes` 뒤 `_eligible_of`로 거른다 | 정책 문턱으로 만든 `AxisFloor`를 `measure_eligible`에 넘기고 `_eligible_of`를 지운다. 보고의 `measured`는 `EligibleAxes.pairs`. 순위(`_candidates_of`)는 그대로 |

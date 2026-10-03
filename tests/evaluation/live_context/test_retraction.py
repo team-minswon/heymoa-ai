@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from heymoa.application.dto.live import ClassificationResult, LiveSnapshot
+from heymoa.application.dto.live import ClassificationResultDto, LiveSnapshotDto
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
 from heymoa.infrastructure.config.settings import LlmSettings
@@ -66,12 +66,12 @@ async def test_취소_발화의_철회를_N회_다수결로_잰다() -> None:
     async def replay(session: Session, round_index: int) -> tuple[str, ReplayReport]:
         counter = itertools.count()
 
-        async def classify(snapshot: LiveSnapshot) -> ClassificationResult:
+        async def classify(snapshot: LiveSnapshotDto) -> ClassificationResultDto:
             result = await classifier.classify(
                 index.mirror(snapshot),
                 run_key=f"{session.session}_{round_index}_{next(counter)}",
             )
-            assert isinstance(result, ClassificationResult)
+            assert isinstance(result, ClassificationResultDto)
             return result
 
         async with gate:

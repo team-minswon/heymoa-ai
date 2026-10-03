@@ -3,7 +3,7 @@ from typing import Literal
 from pydantic import ConfigDict, Field, model_validator
 
 from heymoa.application.dto.project_analysis.job import ProjectPurpose
-from heymoa.application.dto.project_analysis.run import ProjectRun, ProjectRunStatus
+from heymoa.application.dto.project_analysis.run import ProjectAnalysisRunDto, ProjectRunStatus
 from heymoa.infrastructure.server.schemas.base import ServerBody
 from heymoa.infrastructure.server.schemas.project_result_archive import parse_archived_result
 from heymoa.infrastructure.server.schemas.project_results import ProjectSummaryBody
@@ -43,7 +43,7 @@ class ProjectAnalysisCallback(ServerBody):
         return self
 
     @classmethod
-    def of(cls, run: ProjectRun) -> "ProjectAnalysisCallback":
+    def of(cls, run: ProjectAnalysisRunDto) -> "ProjectAnalysisCallback":
         if run.status is not ProjectRunStatus.TERMINAL or run.result is None:
             raise ValueError("종결 보관된 프로젝트 실행만 전달할 수 있습니다")
         result = run.result

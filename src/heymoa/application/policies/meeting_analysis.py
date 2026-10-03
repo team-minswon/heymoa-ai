@@ -159,7 +159,7 @@ class MeetingAnalysisPolicy(BaseModel):
     run_timeout_seconds: float = Field(gt=0)
     """한 판 전체 기한입니다. 넘으면 도는 호출을 취소하고 남은 영역을 `GENERATION_TIMEOUT` 으로 닫습니다."""
     lease_seconds: float = Field(gt=0)
-    """실행 소유자의 임대입니다. 시작 때 한 번 적고 늘리지 않습니다(ShedLock 의 `lockAtMostFor`).
+    """실행 소유자의 담당입니다. 시작 때 한 번 적고 늘리지 않습니다(ShedLock 의 `lockAtMostFor`).
     한 판 기한이 코드로 강제되므로 기한에 보관 쓰기 여유를 더한 이 시각을 넘긴 실행은 소유자가 죽은
     것이고, 다른 태스크가 재시작·중단 경로로 넘겨받습니다. 준비 대기는 소유자를 세우기 전이라 들지
     않습니다. 소유자가 살아 있다는 신호는 큐 메시지의 가시성 연장이 이미 냅니다."""
@@ -185,7 +185,7 @@ class MeetingAnalysisPolicy(BaseModel):
     @model_validator(mode="after")
     def _require_lease_beyond_run(self) -> "MeetingAnalysisPolicy":
         if self.lease_seconds <= self.run_timeout_seconds:
-            raise ValueError("실행 임대가 한 판 기한보다 길어야 합니다")
+            raise ValueError("실행 담당이 한 판 기한보다 길어야 합니다")
         return self
 
     @model_validator(mode="after")

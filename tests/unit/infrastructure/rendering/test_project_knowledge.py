@@ -4,30 +4,30 @@ from datetime import date
 
 import pytest
 
-from heymoa.application.dto.assignee import PersonAssignee, SpeakerLabelAssignee
+from heymoa.application.dto.assignee import PersonAssigneeDto, SpeakerLabelAssigneeDto
 from heymoa.application.dto.knowledge_summary import (
-    KnowledgeStatement,
-    KnowledgeSummary,
-    KnowledgeSummaryResult,
+    KnowledgeStatementDto,
+    KnowledgeSummaryDto,
+    KnowledgeSummaryResultDto,
 )
 from heymoa.application.dto.meeting_analysis.input import ParticipantKind
 from heymoa.application.dto.project_analysis.input import (
-    ApprovedEvidence,
-    ApprovedItem,
-    ApprovedReference,
-    ApprovedRelation,
+    ApprovedEvidenceDto,
+    ApprovedItemDto,
+    ApprovedReferenceDto,
+    ApprovedRelationDto,
 )
-from heymoa.application.dto.project_analysis.summary import ApprovedSource, DescriptionSource
+from heymoa.application.dto.project_analysis.summary import ApprovedSourceDto, DescriptionSourceDto
 from heymoa.application.dto.project_knowledge import (
-    KnowledgeEntries,
-    KnowledgeItem,
-    KnowledgeItems,
+    KnowledgeEntriesDto,
+    KnowledgeItemDto,
+    KnowledgeItemsDto,
     KnowledgeReadError,
     KnowledgeReadFailure,
-    KnowledgeRelation,
+    KnowledgeRelationDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.services.chat_references import ChatReferences, KnowledgeHandle
+from heymoa.application.services.chat.chat_references import ChatReferences, KnowledgeHandle
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.rendering import notes
@@ -46,17 +46,17 @@ from tests.factories.notes import brief, workspace
 PROJECT = "0HZX2K7M9Q4AE"
 
 
-def _items(value: KnowledgeItems, limit: int, references: ChatReferences | None = None) -> str:
+def _items(value: KnowledgeItemsDto, limit: int, references: ChatReferences | None = None) -> str:
     return render_items(value, PROJECT, limit, references or ChatReferences())
 
 
-def _item(value: KnowledgeItem, limit: int) -> str:
+def _item(value: KnowledgeItemDto, limit: int) -> str:
     return render_item(value, PROJECT, limit, ChatReferences())
 
 
-def item(number: int, content: str = "승인한 내용") -> ApprovedItem:
-    return ApprovedItem(
-        ApprovedReference(Tsid(number), 1),
+def item(number: int, content: str = "승인한 내용") -> ApprovedItemDto:
+    return ApprovedItemDto(
+        ApprovedReferenceDto(Tsid(number), 1),
         ProposalKind.DECISION,
         content,
         True,
@@ -69,7 +69,7 @@ def item(number: int, content: str = "승인한 내용") -> ApprovedItem:
 
 def test_잘린_목록은_실제_보여준_마지막_번호로_이어집니다() -> None:
     values = tuple(item(i) for i in range(1, 5))
-    result = KnowledgeItems(7, KnowledgeEntries(values, False, None))
+    result = KnowledgeItemsDto(7, KnowledgeEntriesDto(values, False, None))
     references = ChatReferences()
     full = _items(result, 10000, references)
     body = json.loads(_items(result, len(full) - 1, references))
@@ -77,21 +77,21 @@ def test_잘린_목록은_실제_보여준_마지막_번호로_이어집니다()
     assert body["items"]["next_after"] == "K3"
     assert body["items"]["has_more"] is True
     assert references.items.item_at("K3") == KnowledgeHandle(
-        PROJECT, 7, ApprovedReference(Tsid(3), 1)
+        PROJECT, 7, ApprovedReferenceDto(Tsid(3), 1)
     )
 
 
 def test_한_항목이_예산을_넘으면_빈_성공을_반환하지_않습니다() -> None:
-    result = KnowledgeItems(7, KnowledgeEntries((item(1, "본문" * 2000),), False, None))
+    result = KnowledgeItemsDto(7, KnowledgeEntriesDto((item(1, "본문" * 2000),), False, None))
     with pytest.raises(KnowledgeReadError, match="ITEM_TOO_LARGE"):
         _items(result, 1000)
 
 
 def test_상세_근거를_줄여도_생략_관계와_실제_다음_위치를_보존합니다() -> None:
     evidence = tuple(
-        ApprovedEvidence(Tsid(i), Tsid(10), Tsid(20 + i), "전사" * 100) for i in range(1, 4)
+        ApprovedEvidenceDto(Tsid(i), Tsid(10), Tsid(20 + i), "전사" * 100) for i in range(1, 4)
     )
-    value = KnowledgeItem(3, item(9), None, KnowledgeEntries(evidence, False, None))
+    value = KnowledgeItemDto(3, item(9), None, KnowledgeEntriesDto(evidence, False, None))
     full = _item(value, 10000)
     body = json.loads(_item(value, len(full) - 1))
     assert body["relations"] is None
@@ -101,7 +101,7 @@ def test_상세_근거를_줄여도_생략_관계와_실제_다음_위치를_보
 
 
 def test_상세_항목_본문을_몰래_자르지_않습니다() -> None:
-    value = KnowledgeItem(3, item(9, "본문" * 2000), None, None)
+    value = KnowledgeItemDto(3, item(9, "본문" * 2000), None, None)
     with pytest.raises(KnowledgeReadError, match="ITEM_TOO_LARGE"):
         _item(value, 1000)
 
@@ -109,8 +109,8 @@ def test_상세_항목_본문을_몰래_자르지_않습니다() -> None:
 @pytest.mark.parametrize("budget", [1800, 2400])
 def test_양쪽_상세_페이지를_줄여도_각각_마지막_표시_ID에서_이어집니다(budget: int) -> None:
     relations = tuple(
-        KnowledgeRelation(
-            ApprovedRelation(
+        KnowledgeRelationDto(
+            ApprovedRelationDto(
                 Tsid(i),
                 item(9).reference,
                 item(10).reference,
@@ -126,13 +126,13 @@ def test_양쪽_상세_페이지를_줄여도_각각_마지막_표시_ID에서_�
         for i in range(1, 5)
     )
     evidence = tuple(
-        ApprovedEvidence(Tsid(i), Tsid(10), Tsid(20 + i), "전사" * 70) for i in range(11, 15)
+        ApprovedEvidenceDto(Tsid(i), Tsid(10), Tsid(20 + i), "전사" * 70) for i in range(11, 15)
     )
-    value = KnowledgeItem(
+    value = KnowledgeItemDto(
         3,
         item(9),
-        KnowledgeEntries(relations, True, Tsid(4)),
-        KnowledgeEntries(evidence, True, Tsid(14)),
+        KnowledgeEntriesDto(relations, True, Tsid(4)),
+        KnowledgeEntriesDto(evidence, True, Tsid(14)),
     )
     body = json.loads(_item(value, budget))
     actual = {
@@ -147,7 +147,7 @@ def test_양쪽_상세_페이지를_줄여도_각각_마지막_표시_ID에서_�
 
 def test_색인은_번호_kind_내용을_한_줄에_싣고_다음_페이지를_알린다() -> None:
     """revision 과 승인 버전은 모델이 판단할 값이 아니라 표에 숨고, 모델은 번호만 옮깁니다."""
-    value = KnowledgeItems(7, KnowledgeEntries((item(1),), True, Tsid(1)))
+    value = KnowledgeItemsDto(7, KnowledgeEntriesDto((item(1),), True, Tsid(1)))
     references = ChatReferences()
 
     text = index(PROJECT, value, references)
@@ -156,12 +156,12 @@ def test_색인은_번호_kind_내용을_한_줄에_싣고_다음_페이지를_�
         "- [K1] [DECISION] 승인한 내용" in text,
         "project=P1, after=K1" in text,
         references.items.item_at("K1"),
-    ) == (True, True, KnowledgeHandle(PROJECT, 7, ApprovedReference(Tsid(1), 1)))
+    ) == (True, True, KnowledgeHandle(PROJECT, 7, ApprovedReferenceDto(Tsid(1), 1)))
 
 
 def test_색인이_잘렸으면_절_머리에서_일부라고_밝히고_이어_읽는_법을_알린다() -> None:
     """목록 끝의 한 줄은 모델이 지나쳐 「없다」고 답했습니다(long-knowledge-refund-limit)."""
-    value = KnowledgeItems(7, KnowledgeEntries((item(1), item(2)), True, Tsid(2)))
+    value = KnowledgeItemsDto(7, KnowledgeEntriesDto((item(1), item(2)), True, Tsid(2)))
 
     lines = index(PROJECT, value, ChatReferences()).splitlines()
 
@@ -174,11 +174,11 @@ def test_색인이_잘렸으면_절_머리에서_일부라고_밝히고_이어_�
 def task(
     number: int,
     status: TaskStatus = TaskStatus.OPEN,
-    assignee: PersonAssignee | SpeakerLabelAssignee | None = None,
+    assignee: PersonAssigneeDto | SpeakerLabelAssigneeDto | None = None,
     due: date | None = None,
-) -> ApprovedItem:
-    return ApprovedItem(
-        ApprovedReference(Tsid(number), 1),
+) -> ApprovedItemDto:
+    return ApprovedItemDto(
+        ApprovedReferenceDto(Tsid(number), 1),
         ProposalKind.ACTION_ITEM,
         f"할 일 {number}",
         True,
@@ -190,9 +190,9 @@ def task(
 
 
 def test_할_일_줄은_담당_기한_상태를_회의록_경로와_같은_모양으로_싣는다() -> None:
-    person = PersonAssignee(ParticipantKind.USER, Tsid(9), "이상호 멘토님")
-    value = KnowledgeItems(
-        7, KnowledgeEntries((task(3, assignee=person, due=date(2026, 9, 23)),), False, None)
+    person = PersonAssigneeDto(ParticipantKind.USER, Tsid(9), "이상호 멘토님")
+    value = KnowledgeItemsDto(
+        7, KnowledgeEntriesDto((task(3, assignee=person, due=date(2026, 9, 23)),), False, None)
     )
 
     text = index(PROJECT, value, ChatReferences())
@@ -201,10 +201,10 @@ def test_할_일_줄은_담당_기한_상태를_회의록_경로와_같은_모�
 
 
 def test_한_사람으로_안_풀린_담당은_화자_라벨로_쓰고_없는_칸은_뺀다() -> None:
-    label = SpeakerLabelAssignee(Tsid(5), "A")
-    value = KnowledgeItems(
+    label = SpeakerLabelAssigneeDto(Tsid(5), "A")
+    value = KnowledgeItemsDto(
         7,
-        KnowledgeEntries(
+        KnowledgeEntriesDto(
             (task(1, TaskStatus.COMPLETED, label), task(2, TaskStatus.CANCELLED), item(4)),
             False,
             None,
@@ -222,9 +222,9 @@ def test_한_사람으로_안_풀린_담당은_화자_라벨로_쓰고_없는_�
 
 def test_할_일_절은_섞인_목록에서_할_일만_진행_중_완료_취소_순으로_싣는다() -> None:
     """옛 서버는 kind 를 무시하고 섞인 목록을 줍니다. 번호표는 상세 도구로 이어집니다."""
-    value = KnowledgeItems(
+    value = KnowledgeItemsDto(
         7,
-        KnowledgeEntries(
+        KnowledgeEntriesDto(
             (
                 task(1, TaskStatus.CANCELLED),
                 item(2),
@@ -249,16 +249,18 @@ def test_할_일_절은_섞인_목록에서_할_일만_진행_중_완료_취소_
             "- [K2] [ACTION_ITEM] 할 일 3 (완료)",
             "- [K3] [ACTION_ITEM] 할 일 1 (취소)",
         ],
-        KnowledgeHandle(PROJECT, 7, ApprovedReference(Tsid(4), 1)),
+        KnowledgeHandle(PROJECT, 7, ApprovedReferenceDto(Tsid(4), 1)),
     )
 
 
 def test_할_일_절이_넘치면_목록_도구로_이어_읽으라고_알리고_없으면_없다고_한다() -> None:
     references = ChatReferences()
     more = tasks(
-        PROJECT, KnowledgeItems(7, KnowledgeEntries((task(1),), True, Tsid(1))), references
+        PROJECT, KnowledgeItemsDto(7, KnowledgeEntriesDto((task(1),), True, Tsid(1))), references
     )
-    empty = tasks(PROJECT, KnowledgeItems(7, KnowledgeEntries((item(2),), False, None)), references)
+    empty = tasks(
+        PROJECT, KnowledgeItemsDto(7, KnowledgeEntriesDto((item(2),), False, None)), references
+    )
     failed = tasks_unavailable(PROJECT, KnowledgeReadFailure.UNAVAILABLE, references)
 
     assert (
@@ -276,12 +278,12 @@ def test_할_일_절이_넘치면_목록_도구로_이어_읽으라고_알리고
 
 
 def test_할_일을_뺀_색인은_할_일만_있을_때_없다고_하지_않는다() -> None:
-    value = KnowledgeItems(7, KnowledgeEntries((task(1), item(2)), False, None))
+    value = KnowledgeItemsDto(7, KnowledgeEntriesDto((task(1), item(2)), False, None))
 
     kept = index(PROJECT, value, ChatReferences(), without_tasks=True)
     only = index(
         PROJECT,
-        KnowledgeItems(7, KnowledgeEntries((task(1),), False, None)),
+        KnowledgeItemsDto(7, KnowledgeEntriesDto((task(1),), False, None)),
         ChatReferences(),
         without_tasks=True,
     )
@@ -295,7 +297,7 @@ def test_할_일을_뺀_색인은_할_일만_있을_때_없다고_하지_않는�
 
 def test_빈_승인본은_없다고_말하고_실패는_못_읽었다고_말한다() -> None:
     references = ChatReferences()
-    empty = index(PROJECT, KnowledgeItems(7, KnowledgeEntries((), False, None)), references)
+    empty = index(PROJECT, KnowledgeItemsDto(7, KnowledgeEntriesDto((), False, None)), references)
     failed = index_unavailable(PROJECT, KnowledgeReadFailure.ACCESS_DENIED, references)
 
     assert ("아직 없습니다" in empty, "읽지 못했습니다: ACCESS_DENIED" in failed) == (True, True)
@@ -304,7 +306,7 @@ def test_빈_승인본은_없다고_말하고_실패는_못_읽었다고_말한�
 def test_예산에_밀려_뺀_건수를_관측에_남긴다(caplog: pytest.LogCaptureFixture) -> None:
     """서버는 줬는데 모델은 못 본 항목입니다. 상시로 뜨면 예산이나 페이지 크기를 봐야 합니다."""
     values = tuple(item(i) for i in range(1, 5))
-    result = KnowledgeItems(7, KnowledgeEntries(values, False, None))
+    result = KnowledgeItemsDto(7, KnowledgeEntriesDto(values, False, None))
     full = _items(result, 10000)
     caplog.set_level(logging.INFO, logger="heymoa.infrastructure.observability.project_knowledge")
 
@@ -318,8 +320,8 @@ def test_승인_근거의_회의록도_노트_목록과_같은_번호를_받는�
     목록에서는 `N2`, 근거에서는 새 번호로 실려 모델이 둘을 다른 회의로 읽습니다."""
     references = ChatReferences()
     note_id = str(Tsid(2))
-    evidence = ApprovedEvidence(Tsid(1), Tsid(2), Tsid(3), "배포는 목요일에 합니다")
-    value = KnowledgeItem(3, item(9), None, KnowledgeEntries((evidence,), False, None))
+    evidence = ApprovedEvidenceDto(Tsid(1), Tsid(2), Tsid(3), "배포는 목요일에 합니다")
+    value = KnowledgeItemDto(3, item(9), None, KnowledgeEntriesDto((evidence,), False, None))
 
     listed = notes.index(workspace(brief("0NOTE00000001"), brief(note_id)), references)
     body = json.loads(render_item(value, PROJECT, 10000, references))
@@ -329,7 +331,9 @@ def test_승인_근거의_회의록도_노트_목록과_같은_번호를_받는�
 
 def test_예산_안에_다_실으면_잘림을_남기지_않는다(caplog: pytest.LogCaptureFixture) -> None:
     """잘림 지표가 상시로 뜨면 예산을 다시 잡습니다. 안 자른 렌더가 그 신호를 내면 안 됩니다."""
-    result = KnowledgeItems(7, KnowledgeEntries(tuple(item(i) for i in range(1, 5)), False, None))
+    result = KnowledgeItemsDto(
+        7, KnowledgeEntriesDto(tuple(item(i) for i in range(1, 5)), False, None)
+    )
     caplog.set_level(logging.INFO, logger="heymoa.infrastructure.observability.project_knowledge")
 
     _items(result, 10000)
@@ -339,14 +343,14 @@ def test_예산_안에_다_실으면_잘림을_남기지_않는다(caplog: pytes
 
 def test_요약의_승인_출처도_번호를_받아_상세로_이어진다() -> None:
     """요약이 인용한 항목이 사전 색인에 없어도 상세 도구가 받는 K 번호로 나가야 합니다."""
-    approved = ApprovedSource(ApprovedReference(Tsid(9), 2), (Tsid(21),))
-    summary = KnowledgeSummary(
+    approved = ApprovedSourceDto(ApprovedReferenceDto(Tsid(9), 2), (Tsid(21),))
+    summary = KnowledgeSummaryDto(
         Tsid(100),
         2,
         4,
         "SUCCEEDED",
         None,
-        KnowledgeSummaryResult(
+        KnowledgeSummaryResultDto(
             Tsid(1),
             Tsid(2),
             Tsid(3),
@@ -355,8 +359,8 @@ def test_요약의_승인_출처도_번호를_받아_상세로_이어진다() ->
             3,
             "승인본 기준",
             (
-                KnowledgeStatement(
-                    "PURPOSE_SCOPE", "목적", "설명", (approved, DescriptionSource(1))
+                KnowledgeStatementDto(
+                    "PURPOSE_SCOPE", "목적", "설명", (approved, DescriptionSourceDto(1))
                 ),
             ),
         ),
@@ -370,5 +374,5 @@ def test_요약의_승인_출처도_번호를_받아_상세로_이어진다() ->
     assert (sources[0]["item"], sources[1], references.items.item_at("K1")) == (
         "K1",
         {"type": "DESCRIPTION", "revision": 1},
-        KnowledgeHandle(PROJECT, 3, ApprovedReference(Tsid(9), 2)),
+        KnowledgeHandle(PROJECT, 3, ApprovedReferenceDto(Tsid(9), 2)),
     )

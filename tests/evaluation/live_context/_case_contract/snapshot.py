@@ -3,7 +3,7 @@ from typing import Any
 
 from tsidpy import TSID
 
-from heymoa.application.dto.live import LiveSnapshot, Proposal, Utterance
+from heymoa.application.dto.live import LiveSnapshotDto, ProposalDto, UtteranceDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.services.live.proposal_budget import validate_proposals
@@ -29,7 +29,7 @@ def parse_snapshot(
     split: str,
     meeting_type: str,
     records: dict[str, PrivateSegmentRecord],
-) -> LiveSnapshot:
+) -> LiveSnapshotDto:
     keys(
         value,
         {
@@ -64,7 +64,7 @@ def parse_snapshot(
         "candidate ordinal must be 1..N",
     )
     try:
-        snapshot = LiveSnapshot(
+        snapshot = LiveSnapshotDto(
             eval_tsid("note", meeting_key),
             bool(ended),
             integer(value, "maxSequence"),
@@ -94,10 +94,10 @@ def _segments(
     split: str,
     meeting_type: str,
     records: dict[str, PrivateSegmentRecord],
-) -> tuple[Utterance, ...]:
+) -> tuple[UtteranceDto, ...]:
     segment_keys = string_list(value, key)
     expect(len(set(segment_keys)) == len(segment_keys), f"duplicate {key}")
-    loaded: list[Utterance] = []
+    loaded: list[UtteranceDto] = []
     for segment_key in segment_keys:
         record = records.get(segment_key)
         expect(record is not None, f"unknown segmentKey in {key}")
@@ -106,12 +106,12 @@ def _segments(
         expect(record.split == split, "segment split mismatch")
         expect(record.meeting_type == meeting_type, "segment meetingType mismatch")
         loaded.append(
-            Utterance(eval_tsid("segment", segment_key), record.sequence, record.text, None)
+            UtteranceDto(eval_tsid("segment", segment_key), record.sequence, record.text, None)
         )
     return tuple(loaded)
 
 
-def _candidate(value: object, case_id: str) -> tuple[int, Proposal]:
+def _candidate(value: object, case_id: str) -> tuple[int, ProposalDto]:
     """(ordinal, 명제). ordinal 은 채점표가 자리 번호로 쓰므로 순서를 정하는 데만 씁니다."""
     item = dict_(value, "candidate")
     keys(
@@ -141,7 +141,7 @@ def _candidate(value: object, case_id: str) -> tuple[int, Proposal]:
         raise PrivateEvalError("candidate enum mismatch") from None
     return (
         integer(item, "ordinal"),
-        Proposal(
+        ProposalDto(
             id=eval_tsid("candidate", f"{case_id}:{string(item, 'candidateKey')}"),
             revision=integer(item, "revision"),
             kind=kind,

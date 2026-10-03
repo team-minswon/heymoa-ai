@@ -11,12 +11,12 @@ import anyio
 from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 
-from heymoa.application.dto.knowledge_graph import GraphTraversal, TraversalResult
-from heymoa.application.dto.project_analysis.input import ApprovedReference
+from heymoa.application.dto.knowledge_graph import GraphTraversalDto, TraversalResultDto
+from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.dto.project_knowledge import (
-    KnowledgeItem,
-    KnowledgeItemRead,
-    KnowledgeReader,
+    KnowledgeItemDto,
+    KnowledgeItemReadDto,
+    KnowledgeReaderDto,
     KnowledgeReadError,
     KnowledgeReadFailure,
 )
@@ -24,12 +24,12 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.knowledge_graph import GraphTraverser
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
 from heymoa.application.interfaces.project_knowledge_index import (
-    KnowledgeAxes,
-    ProjectKnowledgeIndex,
+    KnowledgeScoreDto,
+    ProjectKnowledgeRepository,
 )
 from heymoa.application.policies.chat import RenderingLimits
+from heymoa.application.services.chat.search.graph_retriever import rank_neighbors
 from heymoa.application.services.failure_sites import failure_where
-from heymoa.application.services.knowledge_graph import rank_neighbors
 from heymoa.application.services.task_groups import unwrap_error
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection
 from heymoa.infrastructure.external.http import FailureError
@@ -72,7 +72,7 @@ class _GoneError(Exception):
 def build_hop(
     graph: GraphTraverser,
     knowledge: ProjectKnowledge,
-    index: ProjectKnowledgeIndex | None,
+    index: ProjectKnowledgeRepository | None,
     limits: RenderingLimits,
 ) -> BaseTool:
     """`index` 가 없으면(색인을 안 둔 환경) 이웃을 관계 순서로 싣고 그렇다고 알립니다."""
@@ -103,7 +103,9 @@ def build_hop(
         try:
             project_id, version, frontier = _frontier(context, labels)
             reader, project = reader_for(context, project_id)
-            request = GraphTraversal(project, version, frontier, TraversalDirection(direction), 1)
+            request = GraphTraversalDto(
+                project, version, frontier, TraversalDirection(direction), 1
+            )
             result, frontier, gone = await _traverse(graph, knowledge, context, reader, request)
             ends = (end for each in result.relations for end in (each.source, each.target))
             neighbors = list(dict.fromkeys(end for end in ends if end not in frontier))
@@ -146,9 +148,9 @@ async def _traverse(
     graph: GraphTraverser,
     knowledge: ProjectKnowledge,
     context: AgentContext,
-    reader: KnowledgeReader,
-    request: GraphTraversal,
-) -> tuple[TraversalResult, tuple[ApprovedReference, ...], list[int]]:
+    reader: KnowledgeReaderDto,
+    request: GraphTraversalDto,
+) -> tuple[TraversalResultDto, tuple[ApprovedReferenceDto, ...], list[int]]:
     """한 걸음을 읽습니다. 승인 버전이 그사이 바뀌었으면 출발 항목을 현재 버전으로 맞춰 한 번만 다시 읽습니다.
 
     Returns:
@@ -163,13 +165,13 @@ async def _traverse(
     except KnowledgeReadError as error:
         if error.code is not KnowledgeReadFailure.CONFLICT:
             raise
-    current: list[KnowledgeItem | None] = [None] * len(request.start)
+    current: list[KnowledgeItemDto | None] = [None] * len(request.start)
     failures: list[KnowledgeReadError] = []
     # 첫 실패에서 나머지 조회를 거두고 그 실패 하나로 답합니다. 읽기 자리를 쥔 채 기다리지 않습니다.
     try:
         async with anyio.create_task_group() as group:
 
-            async def read_current(at: int, reference: ApprovedReference) -> None:
+            async def read_current(at: int, reference: ApprovedReferenceDto) -> None:
                 try:
                     current[at] = await _current_item(
                         knowledge, context, reader, request.project_id, reference
@@ -191,7 +193,7 @@ async def _traverse(
     if len(versions) != 1:
         raise _ChangedError
     start = tuple(each.item.reference for each in found)
-    retry = GraphTraversal(
+    retry = GraphTraversalDto(
         request.project_id, versions.pop(), start, request.direction, request.depth
     )
     try:
@@ -206,12 +208,12 @@ async def _traverse(
 async def _current_item(
     knowledge: ProjectKnowledge,
     context: AgentContext,
-    reader: KnowledgeReader,
+    reader: KnowledgeReaderDto,
     project: Tsid,
-    reference: ApprovedReference,
-) -> KnowledgeItem | None:
+    reference: ApprovedReferenceDto,
+) -> KnowledgeItemDto | None:
     """출발 항목의 현재 승인 버전입니다. 그 버전에서 사라졌거나 끝났으면 없다고 돌려줍니다."""
-    query = KnowledgeItemRead(project, reference.id, None, None, None)
+    query = KnowledgeItemReadDto(project, reference.id, None, None, None)
     try:
         item = await context.read(knowledge.read_item(reader, query))
     except KnowledgeReadError as error:
@@ -223,8 +225,8 @@ async def _current_item(
 
 
 async def _measure(
-    index: ProjectKnowledgeIndex | None, context: AgentContext, project: Tsid, looking_for: str
-) -> tuple[KnowledgeAxes, ...] | None:
+    index: ProjectKnowledgeRepository | None, context: AgentContext, project: Tsid, looking_for: str
+) -> tuple[KnowledgeScoreDto, ...] | None:
     """찾는 것과 프로젝트 항목의 가까움입니다. 못 재면 없다고 돌려줘 관계 순서로 싣게 합니다.
 
     가까움은 순서에만 쓰입니다. 재지 못했다고 읽은 관계를 버리면 한 걸음이 통째로 사라집니다.
@@ -233,7 +235,7 @@ async def _measure(
     if index is None or not query:
         return None
     try:
-        measured = await context.read(index.measure_axes(project, (query,)))
+        measured = await context.read(index.find_scores(project, (query,)))
     except Exception as error:  # 임베딩 제공자의 실패는 종류가 열려 있습니다
         logger.warning(
             "이웃 가까움을 재지 못해 관계 순서로 싣습니다: error_type=%s %s",
@@ -246,7 +248,7 @@ async def _measure(
 
 def _frontier(
     context: AgentContext, start: list[str]
-) -> tuple[str, int, tuple[ApprovedReference, ...]]:
+) -> tuple[str, int, tuple[ApprovedReferenceDto, ...]]:
     """출발 번호들을 한 프로젝트·한 승인 버전의 항목 참조로 되돌립니다. 섞이면 요청 오류입니다."""
     handles = [require_handle(context, label) for label in start]
     projects = {handle.project_id for handle in handles}

@@ -9,9 +9,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
-from heymoa.application.dto.live.change import Dropped
-from heymoa.application.dto.live.proposal import Proposal
-from heymoa.application.dto.live.result import ClassificationResult
+from heymoa.application.dto.live.change import DroppedDto
+from heymoa.application.dto.live.proposal import ProposalDto
+from heymoa.application.dto.live.result import ClassificationResultDto
 from heymoa.domain.value_objects.change import DropReason, Operation
 from tests.evaluation.live_context.retraction.dataset import Case
 from tests.replay.session import Cycle, ReplayReport
@@ -132,7 +132,7 @@ class Summary:
 
 
 def observe(
-    case: Case, result: ClassificationResult | None, shown: Sequence[Proposal]
+    case: Case, result: ClassificationResultDto | None, shown: Sequence[ProposalDto]
 ) -> Observation:
     """주기 하나의 결과로 케이스 하나를 판정합니다."""
     if result is None:
@@ -216,5 +216,5 @@ def _cycle_for(report: ReplayReport, sequence: int) -> Cycle | None:
     )
 
 
-def _is_close(drop: Dropped) -> bool:
+def _is_close(drop: DroppedDto) -> bool:
     return isinstance(drop.raw, dict) and drop.raw.get("mode") == CLOSE_MODE

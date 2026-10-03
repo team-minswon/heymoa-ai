@@ -8,28 +8,36 @@ import asyncio
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 
-from heymoa.application.dto.live import LiveSnapshot, Proposal
-from heymoa.application.dto.meeting_analysis.agenda import AgendaSummary
-from heymoa.application.dto.meeting_analysis.input import MeetingInput
-from heymoa.application.dto.meeting_analysis.project_relation import ProjectRelationInput
-from heymoa.application.dto.meeting_analysis.refinement import RefinedRelations, RefinementReport
-from heymoa.application.dto.meeting_analysis.result import MeetingRelation
-from heymoa.application.dto.meeting_analysis.summary import ClusterSet, SummaryResult
-from heymoa.application.dto.notes import NoteProposals, NoteSnapshot, SpokenLine, WorkspaceNotes
-from heymoa.application.dto.project_knowledge import KnowledgeReader
+from heymoa.application.dto.live import LiveSnapshotDto, ProposalDto
+from heymoa.application.dto.meeting_analysis.agenda import AgendaSummaryDto
+from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
+from heymoa.application.dto.meeting_analysis.project_relation import ProjectRelationInputDto
+from heymoa.application.dto.meeting_analysis.refinement import (
+    RefinedRelationsDto,
+    RefinementReportDto,
+)
+from heymoa.application.dto.meeting_analysis.result import MeetingRelationDto
+from heymoa.application.dto.meeting_analysis.summary import ClusterSetDto, SummaryResultDto
+from heymoa.application.dto.notes import (
+    NoteProposalsDto,
+    NoteSnapshotDto,
+    SpokenLineDto,
+    WorkspaceNotesDto,
+)
+from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.context import ContextSource
-from heymoa.application.interfaces.deleted_notes import DeletedNotes, NoteDeletion
+from heymoa.application.interfaces.deleted_notes import DeletedNoteRepository, NoteDeletionDto
 from heymoa.application.interfaces.proposal_index import (
-    IndexedProposal,
-    RelatedProbe,
-    ShortlistIndex,
-    ShortlistProbe,
+    ProposalIndexReader,
+    ProposalScoreDto,
+    RelatedQueryDto,
+    ShortlistQueryDto,
 )
 from heymoa.application.interfaces.turn_stream import TurnStream
-from heymoa.application.services.transcript_indexing import TranscriptIndexingService
+from heymoa.application.services.transcript_indexing_service import TranscriptIndexingService
 from heymoa.domain.exceptions import ContextUnavailableError
-from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
+from heymoa.domain.value_objects.transcript_unit import TranscriptUnitVo
 
 __all__ = [
     "Blocking",
@@ -77,7 +85,7 @@ class Search:
         self.live_covered = False
         """참이면 실시간 단위가 전사를 전부 덮은 회의입니다 — 커터가 안 돕니다."""
         self.coverage_asked: list[tuple[str, tuple[str, ...]]] = []
-        self.calls: list[tuple[str, tuple[TranscriptUnit, ...]]] = []
+        self.calls: list[tuple[str, tuple[TranscriptUnitVo, ...]]] = []
 
     @property
     def indexed(self) -> bool:
@@ -87,11 +95,11 @@ class Search:
     def note_ids(self) -> list[str]:
         return [note_id for note_id, _ in self.calls]
 
-    async def covered_by_live(self, note_id: str, segment_ids: Sequence[str]) -> bool:
+    async def exists_covering_batches(self, note_id: str, segment_ids: Sequence[str]) -> bool:
         self.coverage_asked.append((note_id, tuple(segment_ids)))
         return self.live_covered
 
-    async def reindex(self, note_id: str, chunks: Sequence[TranscriptUnit]) -> None:
+    async def replace_all(self, note_id: str, chunks: Sequence[TranscriptUnitVo]) -> None:
         if self.blocking is not None:
             await self.blocking.block()
         if self.breaks:
@@ -102,21 +110,21 @@ class Search:
         return []
 
 
-class Deleted(DeletedNotes):
+class Deleted(DeletedNoteRepository):
     """삭제 표식입니다. 준 note 만 지워진 것으로 답하고, 물어본 것을 남깁니다."""
 
     def __init__(self, *deleted: Tsid) -> None:
         self._deleted = set(deleted)
         self.checked: list[Tsid] = []
 
-    async def purge(self, deletion: NoteDeletion) -> int:
+    async def delete_by_note(self, deletion: NoteDeletionDto) -> int:
         raise AssertionError("실시간 lane 은 표식을 새로 세우지 않습니다")
 
-    async def purge_if_deleted(self, note_id: Tsid) -> bool:
+    async def delete_if_marked(self, note_id: Tsid) -> bool:
         self.checked.append(note_id)
         return note_id in self._deleted
 
-    async def sweep_recent(self, since: datetime) -> Mapping[Tsid, int]:
+    async def delete_recently_marked(self, since: datetime) -> Mapping[Tsid, int]:
         raise AssertionError("실시간 lane 은 안전망을 돌리지 않습니다")
 
 
@@ -128,12 +136,12 @@ class Sources(ContextSource):
 
     def __init__(
         self,
-        note: NoteSnapshot | None = None,
-        notes: WorkspaceNotes | None = None,
+        note: NoteSnapshotDto | None = None,
+        notes: WorkspaceNotesDto | None = None,
         *,
         breaks: bool = False,
-        proposals: Mapping[str, NoteProposals] | None = None,
-        lines: Sequence[SpokenLine] = (),
+        proposals: Mapping[str, NoteProposalsDto] | None = None,
+        lines: Sequence[SpokenLineDto] = (),
         unreadable: Sequence[str] = (),
     ) -> None:
         self._note = note
@@ -147,32 +155,32 @@ class Sources(ContextSource):
         """명제와 전사 구간만 못 읽는 회의입니다. 목록과 노트는 읽힙니다."""
         self.asked: list[str] = []
 
-    async def note(self, note_id: str) -> NoteSnapshot:
+    async def note(self, note_id: str) -> NoteSnapshotDto:
         self.asked.append(note_id)
         if self.breaks or self._note is None:
             raise ContextUnavailableError(f"노트를 못 읽었습니다: {note_id}")
         return self._note
 
-    async def workspace_notes(self, workspace_id: str) -> WorkspaceNotes:
+    async def workspace_notes(self, workspace_id: str) -> WorkspaceNotesDto:
         self.asked.append(workspace_id)
         if self.breaks or self._notes is None:
             raise ContextUnavailableError(f"목록을 못 읽었습니다: {workspace_id}")
         return self._notes
 
-    async def read_proposals(self, note_id: str) -> NoteProposals:
+    async def read_proposals(self, note_id: str) -> NoteProposalsDto:
         self.asked.append(f"proposals:{note_id}")
         if self.breaks or note_id in self._unreadable:
             raise ContextUnavailableError(f"명제를 못 읽었습니다: {note_id}")
-        return self._proposals.get(note_id, NoteProposals(note_id))
+        return self._proposals.get(note_id, NoteProposalsDto(note_id))
 
-    async def read_lines(self, note_id: str, *, first: int, last: int) -> tuple[SpokenLine, ...]:
+    async def read_lines(self, note_id: str, *, first: int, last: int) -> tuple[SpokenLineDto, ...]:
         self.asked.append(f"lines:{note_id}:{first}-{last}")
         if self.breaks or note_id in self._unreadable:
             raise ContextUnavailableError(f"전사를 못 읽었습니다: {note_id}")
         return tuple(line for line in self._lines if first <= line.sequence <= last)
 
 
-class SnapshotShortlistIndex(ShortlistIndex):
+class SnapshotShortlistIndex(ProposalIndexReader):
     """snapshot 을 그대로 색인처럼 보이게 합니다. **DB 가 없는 자리를 위한 것입니다.**
 
     피드가 없으면 색인이 비고, 그러면 신선도 판정이 후보를 전부 빼서 shortlist 가
@@ -185,27 +193,27 @@ class SnapshotShortlistIndex(ShortlistIndex):
     다른 세션의 질의에 답해서 평가가 오염됩니다.
     """
 
-    def __init__(self, proposals: Sequence[Proposal] = ()) -> None:
-        self.probes: list[ShortlistProbe] = []
-        self._by_note: dict[Tsid, tuple[Proposal, ...]] = {}
+    def __init__(self, proposals: Sequence[ProposalDto] = ()) -> None:
+        self.probes: list[ShortlistQueryDto] = []
+        self._by_note: dict[Tsid, tuple[ProposalDto, ...]] = {}
         self._fallback = tuple(proposals)
 
-    def mirror(self, snapshot: LiveSnapshot) -> LiveSnapshot:
+    def mirror(self, snapshot: LiveSnapshotDto) -> LiveSnapshotDto:
         self._by_note[snapshot.note_id] = snapshot.proposals
         return snapshot
 
-    async def measure_axes(self, probe: ShortlistProbe) -> tuple[IndexedProposal, ...]:
+    async def find_scores(self, probe: ShortlistQueryDto) -> tuple[ProposalScoreDto, ...]:
         self.probes.append(probe)
         return self._flat(probe.note_id)
 
-    async def measure_related(
-        self, note_id: Tsid, probes: Sequence[RelatedProbe]
-    ) -> tuple[tuple[IndexedProposal, ...], ...]:
+    async def find_related_scores(
+        self, note_id: Tsid, probes: Sequence[RelatedQueryDto]
+    ) -> tuple[tuple[ProposalScoreDto, ...], ...]:
         return tuple(self._flat(note_id) for _ in probes)
 
-    def _flat(self, note_id: Tsid) -> tuple[IndexedProposal, ...]:
+    def _flat(self, note_id: Tsid) -> tuple[ProposalScoreDto, ...]:
         return tuple(
-            IndexedProposal(proposal_id=proposal.id, surface=0.0, semantic=None)
+            ProposalScoreDto(proposal_id=proposal.id, surface=0.0, semantic=None)
             for proposal in self._by_note.get(note_id, self._fallback)
         )
 
@@ -247,31 +255,33 @@ class EmptyProjects:
     """도착 항목이 없는 프로젝트입니다. 프로젝트 대비 모델을 부르지 않고 지나갑니다."""
 
     async def collect_targets(
-        self, reader: KnowledgeReader, inputs: MeetingInput
-    ) -> ProjectRelationInput:
-        return ProjectRelationInput(inputs, (), (), ())
+        self, reader: KnowledgeReaderDto, inputs: MeetingInputDto
+    ) -> ProjectRelationInputDto:
+        return ProjectRelationInputDto(inputs, (), (), ())
 
 
 class UnreachableProjects:
     """프로젝트 대비에 닿지 않아야 하는 검사의 자리 채움입니다. 닿으면 실패합니다."""
 
     async def collect_targets(
-        self, reader: KnowledgeReader, inputs: MeetingInput
-    ) -> ProjectRelationInput:
+        self, reader: KnowledgeReaderDto, inputs: MeetingInputDto
+    ) -> ProjectRelationInputDto:
         raise AssertionError("이 검사는 프로젝트 대비에 닿지 않아야 합니다")
 
 
 class NoRelations:
     """관계 다듬기가 관계 없음으로 끝나는 자리입니다. 호출 하나 없이 빈 보고를 냅니다."""
 
-    async def refine_relations(self, inputs: MeetingInput, run_id: Tsid) -> RefinedRelations:
-        return RefinedRelations((), RefinementReport(0, 0, 0, 0, (), 0, (), 0))
+    async def refine_relations(self, inputs: MeetingInputDto, run_id: Tsid) -> RefinedRelationsDto:
+        return RefinedRelationsDto((), RefinementReportDto(0, 0, 0, 0, (), 0, (), 0))
 
 
 class EmptyAgendas:
     """안건이 없는 빈 요약을 냅니다. 요약 자리를 채우기만 하는 검사에 씁니다."""
 
     async def summarize_agendas(
-        self, inputs: MeetingInput, relations: Sequence[MeetingRelation], run_id: Tsid
-    ) -> AgendaSummary:
-        return AgendaSummary(SummaryResult(ClusterSet(()), None, (), ()), None, (), None, 0)
+        self, inputs: MeetingInputDto, relations: Sequence[MeetingRelationDto], run_id: Tsid
+    ) -> AgendaSummaryDto:
+        return AgendaSummaryDto(
+            SummaryResultDto(ClusterSetDto(()), None, (), ()), None, (), None, 0
+        )

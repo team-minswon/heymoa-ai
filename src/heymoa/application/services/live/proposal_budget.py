@@ -2,7 +2,7 @@
 
 from unicodedata import normalize
 
-from heymoa.application.dto.live import Proposal, SnapshotValidationError
+from heymoa.application.dto.live import ProposalDto, SnapshotValidationError
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 
@@ -10,7 +10,7 @@ __all__ = ["validate_proposals"]
 
 
 def validate_proposals(
-    proposals: tuple[Proposal, ...], tokenizer: TokenCodec, policy: ClassificationPolicy
+    proposals: tuple[ProposalDto, ...], tokenizer: TokenCodec, policy: ClassificationPolicy
 ) -> None:
     """명제 본문이 정책의 코드포인트·토큰 예산 안인지 봅니다.
 

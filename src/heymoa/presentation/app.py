@@ -12,7 +12,7 @@ from fastapi import FastAPI
 
 from heymoa.presentation.api import ROUTERS
 from heymoa.presentation.dependencies import STATE_KEY
-from heymoa.presentation.handlers import install
+from heymoa.presentation.exception_handlers import install
 from heymoa.presentation.services import Services
 
 __all__ = ["DESCRIPTION", "TITLE", "VERSION", "Open", "create_app"]
@@ -32,7 +32,7 @@ def create_app(open_services: Open) -> FastAPI:
             setattr(app.state, STATE_KEY, services)
             yield
             # uvicorn 이 리스닝 소켓을 닫은 뒤입니다. 도는 턴을 마쳐야 자원을 닫을 수 있습니다.
-            # 상한은 `TurnRuns` 가 정책(`chat_drain`)으로 갖습니다. 넘긴 턴은 종료 프레임을 쓰고 취소합니다.
+            # 상한은 `TurnRunService` 가 정책(`chat_drain`)으로 갖습니다. 넘긴 턴은 종료 프레임을 쓰고 취소합니다.
             # 그동안 큐에서 새 분석을 받으면 꺼지는 태스크가 쥐게 되니 받기부터 멈춥니다.
             services.stop_intake()
             await services.turns.drain()

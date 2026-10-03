@@ -13,7 +13,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.tools import tool
 from langgraph.runtime import Runtime
 
-from heymoa.application.dto.credentials import ToolCredentials
+from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.application.policies.chat import (
     HistoryLimits,
     OrchestratorSpec,
@@ -103,7 +103,7 @@ def _runtime() -> Runtime[AgentContext]:
     )
     context = AgentContext(
         turn=turn,
-        credentials=ToolCredentials(values={}),
+        credentials=ToolCredentialsDto(values={}),
         sources=None,  # type: ignore[arg-type]
         metrics=TurnMetrics(feature=CHAT, run_key="c1"),
         reads=turn_reads(),

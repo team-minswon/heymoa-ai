@@ -12,12 +12,16 @@ from typing import Any
 import httpx
 import pytest
 
-from heymoa.application.dto.knowledge_graph import FrontierExpansion, FrontierRead, GraphTraversal
-from heymoa.application.dto.project_analysis.input import ApprovedReference
-from heymoa.application.dto.project_knowledge import KnowledgeReader, KnowledgeReadError
+from heymoa.application.dto.knowledge_graph import (
+    FrontierExpansionDto,
+    FrontierReadDto,
+    GraphTraversalDto,
+)
+from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
+from heymoa.application.dto.project_knowledge import KnowledgeReaderDto, KnowledgeReadError
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.knowledge_graph import KnowledgeGraph
-from heymoa.application.services.knowledge_graph import GraphRetriever
+from heymoa.application.services.chat.search.graph_retriever import GraphRetriever
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.policies.loading import load_policies
@@ -28,10 +32,10 @@ FIXTURES = Path(__file__).resolve().parents[3] / "fixtures/knowledge_graph"
 FIXTURE = FIXTURES / "relations.json"
 CONTRACT_EXAMPLE = FIXTURES / "relations-contract-example.json"
 PROJECT = parse_tsid("0HZX2K7M9Q4AE")
-TASK = ApprovedReference(parse_tsid("0HZX2K7M9Q4AN"), 2)
-DECISION = ApprovedReference(parse_tsid("0HZX2K7M9Q4AM"), 1)
-ISSUE = ApprovedReference(parse_tsid("0HZX2K7M9Q4AQ"), 1)
-READER = KnowledgeReader(parse_tsid("0HZX2K7M9Q4AD"), parse_tsid("0HZX2K7M9Q4AC"))
+TASK = ApprovedReferenceDto(parse_tsid("0HZX2K7M9Q4AN"), 2)
+DECISION = ApprovedReferenceDto(parse_tsid("0HZX2K7M9Q4AM"), 1)
+ISSUE = ApprovedReferenceDto(parse_tsid("0HZX2K7M9Q4AQ"), 1)
+READER = KnowledgeReaderDto(parse_tsid("0HZX2K7M9Q4AD"), parse_tsid("0HZX2K7M9Q4AC"))
 
 
 def payload() -> dict[str, Any]:
@@ -40,18 +44,18 @@ def payload() -> dict[str, Any]:
 
 
 def read(
-    frontier: tuple[ApprovedReference, ...] = (TASK,),
+    frontier: tuple[ApprovedReferenceDto, ...] = (TASK,),
     direction: TraversalDirection = TraversalDirection.BOTH,
     version: int = 4,
-) -> FrontierRead:
-    return FrontierRead(PROJECT, version, frontier, direction, 50)
+) -> FrontierReadDto:
+    return FrontierReadDto(PROJECT, version, frontier, direction, 50)
 
 
 async def expand(
     respond: dict[str, Any] | Callable[[httpx.Request], httpx.Response],
-    query: FrontierRead,
+    query: FrontierReadDto,
     calls: list[httpx.Request] | None = None,
-) -> FrontierExpansion:
+) -> FrontierExpansionDto:
     def handler(request: httpx.Request) -> httpx.Response:
         if calls is not None:
             calls.append(request)
@@ -224,7 +228,7 @@ async def test_채팅_도구와_같은_조립은_넓은_frontier_를_서버_상�
         body["data"].update(relations=[], items=[])
         return httpx.Response(200, json=body)
 
-    start = tuple(ApprovedReference(Tsid(5000 + index), 1) for index in range(45))
+    start = tuple(ApprovedReferenceDto(Tsid(5000 + index), 1) for index in range(45))
     async with httpx.AsyncClient(
         base_url="https://server", transport=httpx.MockTransport(server)
     ) as client:
@@ -232,7 +236,7 @@ async def test_채팅_도구와_같은_조립은_넓은_frontier_를_서버_상�
             HttpKnowledgeGraph(client, "internal-test"), load_policies().knowledge_graph
         )
         await retriever.traverse(
-            READER, GraphTraversal(PROJECT, 4, start, TraversalDirection.BOTH, 1)
+            READER, GraphTraversalDto(PROJECT, 4, start, TraversalDirection.BOTH, 1)
         )
 
     assert [len(x.url.params.get_list("itemId")) for x in calls] == [20, 20, 5]

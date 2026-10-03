@@ -10,7 +10,7 @@ cycle 호출 예산에 안 듭니다(09-28 결정).
 from collections.abc import Mapping, Sequence
 
 from heymoa.application.dto.json_value import JsonValue
-from heymoa.application.dto.relations import RelationQuery
+from heymoa.application.dto.relations import RelationQueryDto
 from heymoa.application.interfaces.live.judge import JudgeQuestion, PropositionJudge
 from heymoa.application.interfaces.relations import RelationJudge, RelationJudgeError
 
@@ -22,7 +22,7 @@ class JevRelationJudge(RelationJudge):
         self._judge = judge
         self._threshold = threshold
 
-    async def judge_relations(self, query: RelationQuery) -> Mapping[str, Sequence[int]]:
+    async def judge_relations(self, query: RelationQueryDto) -> Mapping[str, Sequence[int]]:
         questions = [
             JudgeQuestion(
                 f"{question.relation}__{number}",

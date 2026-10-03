@@ -1,8 +1,8 @@
 from dataclasses import replace
 
-from heymoa.application.dto.knowledge_graph import TraversalResult
-from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedRelation
-from heymoa.application.services.chat_references import ChatReferences, KnowledgeHandle
+from heymoa.application.dto.knowledge_graph import TraversalResultDto
+from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedRelationDto
+from heymoa.application.services.chat.chat_references import ChatReferences, KnowledgeHandle
 from heymoa.domain.value_objects.knowledge_graph import TraversalOutcome
 from heymoa.infrastructure.rendering.knowledge_graph import render_hop
 from tests.unit.application.knowledge_graph.graph_double import PROJECT, item, relation
@@ -11,19 +11,19 @@ START, NEAR, FAR = item(1, content="출발"), item(2, content="가까움"), item
 
 
 def result(
-    *relations: ApprovedRelation, outcome: TraversalOutcome = TraversalOutcome.COMPLETE
-) -> TraversalResult:
+    *relations: ApprovedRelationDto, outcome: TraversalOutcome = TraversalOutcome.COMPLETE
+) -> TraversalResultDto:
     touched = {end for each in relations for end in (each.source, each.target)}
     items = tuple(each for each in (START, NEAR, FAR) if each.reference in touched)
     unread = (item(9).reference,) if outcome.is_partial else ()
-    return TraversalResult(4, outcome, items, relations, unread, 1, 1, 1, 1)
+    return TraversalResultDto(4, outcome, items, relations, unread, 1, 1, 1, 1)
 
 
-def replaced(id: int, newer: ApprovedItem, older: ApprovedItem) -> ApprovedRelation:
+def replaced(id: int, newer: ApprovedItemDto, older: ApprovedItemDto) -> ApprovedRelationDto:
     return replace(relation(id, newer, older), kind="REPLACES", label="대체")
 
 
-def _render(value: TraversalResult, ranked: tuple[ApprovedItem, ...], total: int = 2) -> str:
+def _render(value: TraversalResultDto, ranked: tuple[ApprovedItemDto, ...], total: int = 2) -> str:
     references = ChatReferences()
     references.items.label_of(KnowledgeHandle(str(PROJECT), 4, START.reference))
     return render_hop(
@@ -52,7 +52,7 @@ def test_서버_상한에_잘렸으면_더_있을_수_있다고_밝힙니다() -
 def test_대체_관계는_이전_항목에서_나중_항목으로_읽힙니다() -> None:
     """서버 관계의 source 는 나중 항목입니다. 화살표를 시간순으로 읽으면 이력이 거꾸로 됩니다."""
     old = replace(NEAR, current=False)
-    value = TraversalResult(
+    value = TraversalResultDto(
         4, TraversalOutcome.COMPLETE, (START, old), (replaced(10, START, old),), (), 1, 1, 1, 1
     )
 
@@ -60,6 +60,6 @@ def test_대체_관계는_이전_항목에서_나중_항목으로_읽힙니다()
 
 
 def test_관계가_없으면_없다고_답합니다() -> None:
-    value = TraversalResult(4, TraversalOutcome.NO_RELATIONS, (), (), (), 1, 1, 1, 1)
+    value = TraversalResultDto(4, TraversalOutcome.NO_RELATIONS, (), (), (), 1, 1, 1, 1)
 
     assert _render(value, (), 0) == "이 항목들에 이어진 관계가 없습니다."

@@ -1,0 +1,113 @@
+"""관계 사건 이력을 heymoa-ai DB 의 작업 원장에 읽고 씁니다. 이름만 옮기고 판정은 하지 않습니다.
+
+메서드마다 트랜잭션을 열고 닫아, 판정(모델 호출) 동안 연결을 쥐지 않습니다(APP-766).
+"""
+
+from collections.abc import Sequence
+from typing import Any
+
+from sqlalchemy import func, select
+
+from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.interfaces.relations import (
+    RelationEventRepository,
+    RelationLedgerConflictError,
+    RelationLedgerError,
+)
+from heymoa.application.interfaces.storage import StorageConflictError, StorageError
+from heymoa.domain.value_objects.relation_lifecycle import (
+    Actor,
+    RelationEdgeVo,
+    RelationEventType,
+    RelationEventVo,
+)
+from heymoa.infrastructure.error_mapping import error_mapped
+from heymoa.infrastructure.injection import component
+from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
+from heymoa.infrastructure.persistence.database.transaction import (
+    READ_ONLY,
+    current_session,
+)
+from heymoa.infrastructure.persistence.live.records import RelationEventRecord
+
+__all__ = ["RelationEventDao"]
+
+
+_UNREADABLE = (ValueError, KeyError, TypeError, AttributeError)
+"""저장된 사건을 우리 타입으로 못 되읽은 실패입니다. 다른 판의 코드가 남긴 행이 이렇게 옵니다."""
+
+
+@component
+class RelationEventDao(BaseDao, RelationEventRepository):
+    @error_mapped({(StorageError, *_UNREADABLE): RelationLedgerError})
+    @transactional(READ_ONLY)
+    def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEventVo, ...]:
+        statement = (
+            select(RelationEventRecord)
+            .where(RelationEventRecord.note_id == note_id)
+            .order_by(RelationEventRecord.seq)
+        )
+        return tuple(_to_event(row) for row in current_session().scalars(statement))
+
+    @error_mapped(
+        {StorageConflictError: RelationLedgerConflictError, StorageError: RelationLedgerError}
+    )
+    @transactional()
+    def save_all(
+        self, note_id: Tsid, expected_length: int, events: Sequence[RelationEventVo]
+    ) -> None:
+        """길이를 센 뒤 그 다음 자리부터 씁니다. 동시에 같은 자리를 쓰면 기본 키가 늦은 쪽을 막습니다."""
+        session = current_session()
+        length = session.scalar(select(func.count()).where(RelationEventRecord.note_id == note_id))
+        if length != expected_length:
+            raise RelationLedgerConflictError(
+                f"{note_id}: 읽은 뒤 이력이 늘었습니다({expected_length} → {length})"
+            )
+        session.add_all(
+            _to_record(note_id, expected_length + offset, event)
+            for offset, event in enumerate(events)
+        )
+
+
+def _to_event(row: RelationEventRecord) -> RelationEventVo:
+    payload = row.payload
+    origin = None
+    if payload.get("origin_kind"):
+        origin = RelationEdgeVo(
+            payload["origin_source_proposal_id"],
+            payload["origin_target_proposal_id"],
+            payload["origin_kind"],
+        )
+    return RelationEventVo(
+        RelationEventType(row.type),
+        RelationEdgeVo(row.source_proposal_id, row.target_proposal_id, row.kind),
+        Actor(row.actor),
+        payload["source_revision"],
+        payload["target_revision"],
+        payload["reason"],
+        payload["keep"],
+        origin,
+    )
+
+
+def _to_record(note_id: Tsid, seq: int, event: RelationEventVo) -> RelationEventRecord:
+    origin = event.origin
+    payload: dict[str, Any] = {
+        "source_revision": event.source_revision,
+        "target_revision": event.target_revision,
+        "reason": event.reason,
+        "keep": event.keep,
+        "origin_source_proposal_id": None if origin is None else origin.source,
+        "origin_target_proposal_id": None if origin is None else origin.target,
+        "origin_kind": None if origin is None else origin.kind,
+    }
+    return RelationEventRecord(
+        note_id=note_id,
+        seq=seq,
+        type=event.type.value,
+        source_proposal_id=event.edge.source,
+        target_proposal_id=event.edge.target,
+        kind=event.edge.kind,
+        actor=event.actor.value,
+        payload=payload,
+    )

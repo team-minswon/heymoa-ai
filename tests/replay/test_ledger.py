@@ -7,7 +7,13 @@
 import pytest
 
 from benchmarks.live.ledger import LedgerConflictError
-from heymoa.application.dto.live import Change, ChangeResult, Citation, Proposal, Utterance
+from heymoa.application.dto.live import (
+    ChangeDto,
+    ChangeResultDto,
+    CitationDto,
+    ProposalDto,
+    UtteranceDto,
+)
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.change import CitationRole, Operation
 from heymoa.domain.value_objects.proposal import ProposalKind
@@ -16,17 +22,17 @@ from tests.replay.ledger import ReplayLedger
 _NOTE = Tsid(7)
 
 
-def _cite(sequence: int, role: CitationRole = CitationRole.SUPPORTS) -> Citation:
-    return Citation(Utterance(Tsid(1000 + sequence), sequence, "", None), role)
+def _cite(sequence: int, role: CitationRole = CitationRole.SUPPORTS) -> CitationDto:
+    return CitationDto(UtteranceDto(Tsid(1000 + sequence), sequence, "", None), role)
 
 
-def _create(content: str, sequence: int, kind: ProposalKind = ProposalKind.DECISION) -> Change:
-    return Change(0, Operation.CREATE, None, kind, content, (_cite(sequence),))
+def _create(content: str, sequence: int, kind: ProposalKind = ProposalKind.DECISION) -> ChangeDto:
+    return ChangeDto(0, Operation.CREATE, None, kind, content, (_cite(sequence),))
 
 
-def _update(operation: Operation, target: Proposal, citation: Citation) -> Change:
+def _update(operation: Operation, target: ProposalDto, citation: CitationDto) -> ChangeDto:
     content = None if operation in (Operation.RETRACT, Operation.REAFFIRM) else "고침"
-    return Change(0, operation, target, None, content, (citation,))
+    return ChangeDto(0, operation, target, None, content, (citation,))
 
 
 def _three_created() -> tuple[ReplayLedger, tuple[tuple[tuple[str, int], ...], ...]]:
@@ -69,10 +75,10 @@ def test_RESOLVE_는_답을_그_변경_자리에_낸다() -> None:
     ledger = ReplayLedger(_NOTE)
     ledger.apply([_create("누가 맡나?", 1, ProposalKind.QUESTION)], from_sequence=1)
     answers = (
-        ChangeResult(0, ProposalKind.ACTION_ITEM, "민지가 맡는다", (_cite(2),)),
-        ChangeResult(1, ProposalKind.INSIGHT, "스테이징부터 본다", (_cite(3),)),
+        ChangeResultDto(0, ProposalKind.ACTION_ITEM, "민지가 맡는다", (_cite(2),)),
+        ChangeResultDto(1, ProposalKind.INSIGHT, "스테이징부터 본다", (_cite(3),)),
     )
-    resolve = Change(0, Operation.RESOLVE, ledger.candidates[0], None, None, (), answers)
+    resolve = ChangeDto(0, Operation.RESOLVE, ledger.candidates[0], None, None, (), answers)
     issued = ledger.apply([resolve], from_sequence=2)
     assert [[ordinal for _, ordinal in made] for made in issued] == [[2, 3]]
 
@@ -86,7 +92,7 @@ def test_다음_스냅숏에는_열린_명제만_싣는다() -> None:
 
 def test_거절된_run_은_명제를_남기지_않는다() -> None:
     ledger, _ = _three_created()
-    unknown = Proposal(Tsid(99), 1, ProposalKind.DECISION, "", False, 1, 1)
+    unknown = ProposalDto(Tsid(99), 1, ProposalKind.DECISION, "", False, 1, 1)
     with pytest.raises(LedgerConflictError):
         ledger.apply(
             [_create("살아남으면 안 된다", 8), _update(Operation.AMEND, unknown, _cite(8))],

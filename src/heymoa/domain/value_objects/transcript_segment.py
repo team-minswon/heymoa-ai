@@ -4,11 +4,11 @@ from tsidpy import TSID
 
 from heymoa.domain.value_objects.discard_reason import DiscardReason
 
-__all__ = ["TranscriptSegment"]
+__all__ = ["TranscriptSegmentVo"]
 
 
 @dataclass(frozen=True, slots=True)
-class TranscriptSegment:
+class TranscriptSegmentVo:
     segment_id: TSID
 
     text: str

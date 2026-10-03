@@ -3,11 +3,11 @@ from dataclasses import dataclass
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.proposal import ProposalKind
 
-__all__ = ["Proposal"]
+__all__ = ["ProposalDto"]
 
 
 @dataclass(frozen=True, slots=True)
-class Proposal:
+class ProposalDto:
     """회의에서 뽑아낸, 뒤에 다시 쓸 문장 하나입니다. 서버 원장의 현재 판입니다.
 
     서버 계약이 같이 실어 오는 ordinal·close_reason 은 여기 없습니다. 모델과 비교가 쓰는

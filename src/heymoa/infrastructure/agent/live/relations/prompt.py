@@ -7,7 +7,7 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from heymoa.application.dto.relations import RelationQuestion
+from heymoa.application.dto.relations import RelationQuestionDto
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.rendering.proposals import KIND_LABELS
 
@@ -26,7 +26,9 @@ class RelationPromptInput:
     context: Sequence[str] = ()
 
 
-def render_relation_instructions(kind: ProposalKind, questions: Sequence[RelationQuestion]) -> str:
+def render_relation_instructions(
+    kind: ProposalKind, questions: Sequence[RelationQuestionDto]
+) -> str:
     """질문 목록만으로 만듭니다. 후보 수가 달라도 같은 출발 종류면 같은 문장입니다."""
     lines = [
         f"회의에서 방금 확정된 새 명제({KIND_LABELS[kind]})가 기존 명제와 어떻게 이어지는지 아래 질문에 각각 답합니다.",
@@ -46,7 +48,7 @@ def render_relation_instructions(kind: ProposalKind, questions: Sequence[Relatio
 
 def render_relation_input(
     source: RelationPromptInput,
-    questions: Sequence[RelationQuestion],
+    questions: Sequence[RelationQuestionDto],
     contents: Mapping[str, str],
 ) -> str:
     rows = [f"새 {KIND_LABELS[source.kind]}: {source.content}"]

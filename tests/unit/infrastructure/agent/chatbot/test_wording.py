@@ -1,6 +1,6 @@
 """화면에 나간 줄에 섞인 회의록 번호와 내부 말을 세기만 하나(APP-848)."""
 
-from heymoa.application.services.chat_references import ChatReferences
+from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.infrastructure.agent.chatbot.stream.wording import (
     count_internal_terms,
     count_reference_numbers,

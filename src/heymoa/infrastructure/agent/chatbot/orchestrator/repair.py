@@ -13,7 +13,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
 
 from heymoa.application.policies.chat import RepairSpec
-from heymoa.application.services.chat_citations import CitationCheck, check_citations
+from heymoa.application.services.chat.citation_check import CitationCheck, check_citations
 from heymoa.infrastructure.agent.chatbot.citation_marks import claims_of, strip_marks
 from heymoa.infrastructure.agent.chatbot.visible_text import to_visible_text
 from heymoa.infrastructure.llm.prompts import PromptSource

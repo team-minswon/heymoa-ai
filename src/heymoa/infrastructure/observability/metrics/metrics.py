@@ -137,11 +137,13 @@ class TurnMetrics:
     병렬 도구 호출을 켜면 서로 다른 갈래의 호출이 한 메시지에 섞일 수 있고, 그러면
     거절 왕복이 하나 더 붙습니다. 줄이려던 것을 늘리는 자리라 세어 둡니다.
     """
+    tool_failures: int = 0
+    """실행했지만 실패해 `UNAVAILABLE` 로 답한 도구 호출 수입니다."""
 
     claims: int = 0
     uncited_claims: int = 0
     unknown_marks: int = 0
-    """채팅 답의 인용 그림자 관문이 센 수입니다(`application/services/chat_citations.py`).
+    """채팅 답의 인용 그림자 관문이 센 수입니다(`application/services/chat/citation_check.py`).
 
     답의 줄 수, 그중 표식 없는 줄 수, 번호표에 없는 번호를 가리킨 표식 수입니다. 막지 않고
     세기만 합니다.
@@ -302,6 +304,9 @@ class TurnMetrics:
 
     def count_refusal(self) -> None:
         self.refusals += 1
+
+    def count_tool_failure(self) -> None:
+        self.tool_failures += 1
 
     def count_delegation(self) -> None:
         """탐색 agent 에 하나를 맡겼습니다."""

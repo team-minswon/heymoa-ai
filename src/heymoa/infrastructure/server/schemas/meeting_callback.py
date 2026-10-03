@@ -3,7 +3,11 @@ from typing import Literal
 from pydantic import ConfigDict, Field
 
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
-from heymoa.application.dto.meeting_analysis.run import ArchivedRegion, MeetingRun, MeetingRunStatus
+from heymoa.application.dto.meeting_analysis.run import (
+    ArchivedRegionDto,
+    MeetingAnalysisRunDto,
+    MeetingRunStatus,
+)
 from heymoa.infrastructure.server.schemas.base import ServerBody
 from heymoa.infrastructure.server.schemas.meeting_result_archive import parse_archived_result
 from heymoa.infrastructure.server.schemas.meeting_results import (
@@ -69,7 +73,7 @@ class MeetingAnalysisCallback(ServerBody):
     regions: list[_RegionBody]
 
     @classmethod
-    def of(cls, run: MeetingRun) -> "MeetingAnalysisCallback":
+    def of(cls, run: MeetingAnalysisRunDto) -> "MeetingAnalysisCallback":
         if run.status is not MeetingRunStatus.TERMINAL:
             raise ValueError("종결 보관된 실행만 전달할 수 있습니다")
         return cls(
@@ -83,7 +87,7 @@ class MeetingAnalysisCallback(ServerBody):
         )
 
 
-def _region(item: ArchivedRegion) -> _RegionBody:
+def _region(item: ArchivedRegionDto) -> _RegionBody:
     if item.failure is not None:
         return _RegionFailedBody(
             region=item.region,

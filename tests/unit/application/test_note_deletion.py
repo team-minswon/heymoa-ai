@@ -6,8 +6,8 @@ from typing import Any
 import pytest
 
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.interfaces.deleted_notes import NoteDeletion
-from heymoa.application.services.note_deletion import DeletedNoteSweep, NoteDeletedHandler
+from heymoa.application.interfaces.deleted_notes import NoteDeletionDto
+from heymoa.application.services.note_deletion import DeletedNoteSweepService, NoteDeletedHandler
 
 NOTE = "0K9GVJT2C4Q2A"
 DELETED_AT = datetime(2026, 9, 29, 1, 0, 0, tzinfo=UTC)
@@ -16,17 +16,17 @@ NOW = datetime(2026, 9, 29, 1, 0, 3, 250000, tzinfo=UTC)
 
 class FakeDeletedNotes:
     def __init__(self, rows: int = 5) -> None:
-        self.purged: list[NoteDeletion] = []
+        self.purged: list[NoteDeletionDto] = []
         self.rows = rows
 
-    async def purge(self, deletion: NoteDeletion) -> int:
+    async def delete_by_note(self, deletion: NoteDeletionDto) -> int:
         self.purged.append(deletion)
         return self.rows
 
-    async def purge_if_deleted(self, note_id: Tsid) -> bool:
+    async def delete_if_marked(self, note_id: Tsid) -> bool:
         raise AssertionError("소비자는 부르지 않습니다")
 
-    async def sweep_recent(self, since: datetime) -> Mapping[Tsid, int]:
+    async def delete_recently_marked(self, since: datetime) -> Mapping[Tsid, int]:
         self.since = since
         return self.swept
 
@@ -50,7 +50,7 @@ async def test_노트와_요청_ID로_정리하고_INFO를_남깁니다(caplog: 
             }
         )
 
-    assert notes.purged == [NoteDeletion(parse_tsid(NOTE), DELETED_AT, ("0K9GVJT2C4Q2B",))]
+    assert notes.purged == [NoteDeletionDto(parse_tsid(NOTE), DELETED_AT, ("0K9GVJT2C4Q2B",))]
     [record] = [r for r in caplog.records if "삭제된 노트 정리 완료" in r.getMessage()]
     assert record.levelno == logging.INFO
     assert "rows=5" in record.getMessage()
@@ -98,7 +98,7 @@ async def test_안전망은_24시간_안_표식을_다시_지우고_지운_노�
     notes.swept = {parse_tsid(NOTE): 3}
 
     with caplog.at_level(logging.INFO):
-        await DeletedNoteSweep(notes, clock=lambda: NOW).tick()
+        await DeletedNoteSweepService(notes, clock=lambda: NOW).tick()
 
     assert notes.since == NOW - timedelta(hours=24)
     [record] = caplog.records
@@ -108,6 +108,6 @@ async def test_안전망은_24시간_안_표식을_다시_지우고_지운_노�
 
 async def test_안전망이_지운_것이_없으면_조용합니다(caplog: Any) -> None:
     with caplog.at_level(logging.DEBUG):
-        await DeletedNoteSweep(FakeDeletedNotes(), clock=lambda: NOW).tick()
+        await DeletedNoteSweepService(FakeDeletedNotes(), clock=lambda: NOW).tick()
 
     assert caplog.records == []

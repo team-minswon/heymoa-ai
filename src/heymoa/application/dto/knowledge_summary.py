@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Literal
 
-from heymoa.application.dto.project_analysis.summary import ApprovedSource, DescriptionSource
+from heymoa.application.dto.project_analysis.summary import ApprovedSourceDto, DescriptionSourceDto
 from heymoa.application.identifiers.tsid import Tsid
 
 type KnowledgeSummaryStatus = Literal[
@@ -10,15 +10,15 @@ type KnowledgeSummaryStatus = Literal[
 
 
 @dataclass(frozen=True, slots=True)
-class KnowledgeStatement:
+class KnowledgeStatementDto:
     section: str
     title: str
     explanation: str
-    sources: tuple[DescriptionSource | ApprovedSource, ...]
+    sources: tuple[DescriptionSourceDto | ApprovedSourceDto, ...]
 
 
 @dataclass(frozen=True, slots=True)
-class KnowledgeSummaryGeneration:
+class KnowledgeSummaryGenerationDto:
     request_id: Tsid
     description_revision: int
     approval_version: int
@@ -27,7 +27,7 @@ class KnowledgeSummaryGeneration:
 
 
 @dataclass(frozen=True, slots=True)
-class KnowledgeSummaryResult:
+class KnowledgeSummaryResultDto:
     request_id: Tsid
     run_id: Tsid
     version: Tsid
@@ -35,15 +35,15 @@ class KnowledgeSummaryResult:
     description_revision: int
     approval_version: int
     criteria: str
-    statements: tuple[KnowledgeStatement, ...]
+    statements: tuple[KnowledgeStatementDto, ...]
 
 
 @dataclass(frozen=True, slots=True)
-class KnowledgeSummary:
+class KnowledgeSummaryDto:
     project_id: Tsid
     description_revision: int
     approval_version: int
     status: KnowledgeSummaryStatus
-    generation: KnowledgeSummaryGeneration | None
-    result: KnowledgeSummaryResult | None
+    generation: KnowledgeSummaryGenerationDto | None
+    result: KnowledgeSummaryResultDto | None
     stale: bool | None

@@ -11,12 +11,12 @@ from typing import Any, Self
 
 from benchmarks.chat.cases import EVAL_NOTE_ID, ChatCase
 from heymoa.application.interfaces.transcript_search import (
-    RetrievedHit,
-    TranscriptIndex,
-    TranscriptSearch,
+    RetrievedHitDto,
+    TranscriptIndexWriter,
+    TranscriptReader,
 )
 from heymoa.application.policies.retrieval import RetrievalChannel
-from heymoa.domain.value_objects.search import NoteScope, SearchHit
+from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo
 
 __all__ = ["SEARCH_DOUBLE", "FakeSearch", "case_passages"]
 
@@ -30,10 +30,10 @@ _GRAM_SIZES = (2, 3)
 _EDGE = string.punctuation + "“”‘’「」『』·…"
 
 
-class FakeSearch(TranscriptIndex, TranscriptSearch):
+class FakeSearch(TranscriptIndexWriter, TranscriptReader):
     """케이스 전사 줄과 케이스가 심은 검색 결과에서 질의와 겹치는 줄을 점수순으로 돌려줍니다."""
 
-    def __init__(self, passages: Sequence[SearchHit], *, min_term_chars: int) -> None:
+    def __init__(self, passages: Sequence[SearchHitVo], *, min_term_chars: int) -> None:
         """
         Args:
             passages: 찾을 대상입니다. 같은 회의록의 같은 문장은 한 번만 둡니다.
@@ -48,17 +48,19 @@ class FakeSearch(TranscriptIndex, TranscriptSearch):
         """케이스 전사와 심은 검색 결과로 만듭니다(`case_passages`)."""
         return cls(case_passages(case, line_interval_ms), min_term_chars=min_term_chars)
 
-    async def covered_by_live(self, note_id: str, segment_ids: Sequence[str]) -> bool:
+    async def exists_covering_batches(self, note_id: str, segment_ids: Sequence[str]) -> bool:
         return False
 
-    async def reindex(self, note_id: str, chunks: Sequence[Any]) -> None:
+    async def replace_all(self, note_id: str, chunks: Sequence[Any]) -> None:
         """평가는 색인을 안 합니다. 케이스 전사를 들고 시작합니다."""
 
     async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:
         """케이스가 줄이나 검색 결과를 심은 회의는 색인된 것으로 봅니다."""
         return frozenset(hit.note_id for hit in self._passages if hit.note_id in note_ids)
 
-    async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHit]:
+    async def find_similar(
+        self, scope: NoteScopeVo, query: str, limit: int
+    ) -> list[RetrievedHitDto]:
         grams = _query_grams(query, self._min_term_chars)
         ids = set(scope.note_ids)
         scored = [
@@ -69,11 +71,11 @@ class FakeSearch(TranscriptIndex, TranscriptSearch):
         scored.sort(key=lambda each: (-each[0], each[1]))
         # 실물 lane 이 내는 모양으로 감쌉니다. 도구의 RRF 가 `channels` 를 읽습니다.
         return [
-            RetrievedHit(hit, frozenset({RetrievalChannel.VECTOR})) for *_, hit in scored[:limit]
+            RetrievedHitDto(hit, frozenset({RetrievalChannel.VECTOR})) for *_, hit in scored[:limit]
         ]
 
 
-def case_passages(case: ChatCase, line_interval_ms: int) -> list[SearchHit]:
+def case_passages(case: ChatCase, line_interval_ms: int) -> list[SearchHitVo]:
     """케이스가 검색에 내놓는 말 전부입니다. 회의록 전사 줄과 케이스가 심은 검색 결과입니다.
 
     대역과 실물 색인이 같은 것을 찾게 하려고 둘이 이 함수 하나로 읽습니다.
@@ -86,15 +88,15 @@ def case_passages(case: ChatCase, line_interval_ms: int) -> list[SearchHit]:
     if case.profile == "note" and case.note and EVAL_NOTE_ID not in bodies:
         bodies[EVAL_NOTE_ID] = case.note
     lines = [
-        SearchHit(note_id, str(line), at * line_interval_ms)
+        SearchHitVo(note_id, str(line), at * line_interval_ms)
         for note_id, body in bodies.items()
         for at, line in enumerate(body.get("transcript", []))
     ]
     return [*lines, *(_to_hit(each) for each in case.search_hits)]
 
 
-def _to_hit(raw: dict[str, Any]) -> SearchHit:
-    return SearchHit(
+def _to_hit(raw: dict[str, Any]) -> SearchHitVo:
+    return SearchHitVo(
         note_id=str(raw["noteId"]), text=str(raw["text"]), start_ms=int(raw["startMs"])
     )
 

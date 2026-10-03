@@ -4,19 +4,40 @@
 불렸는지에 따라 다른 크기로 checkpoint에 남습니다.
 """
 
-from collections.abc import Mapping
+import logging
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import replace
+from typing import cast
 
 from langchain_core.messages import ToolMessage
+from langgraph.errors import GraphBubbleUp
+from langgraph.prebuilt.tool_node import ToolCallRequest
 from langgraph.types import Command
 
+from heymoa.application.services.failure_sites import failure_where
+from heymoa.domain.exceptions import DomainError
 from heymoa.infrastructure.rendering.data_tags import fence, notice
+from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult
 
-__all__ = ["BOUNDARY_MARK", "ToolOutput", "is_bounded", "normalize_output", "refuse_call"]
+__all__ = [
+    "BOUNDARY_MARK",
+    "UNAVAILABLE",
+    "ExecuteTool",
+    "ToolOutput",
+    "execute_isolated",
+    "is_bounded",
+    "normalize_output",
+    "refuse_call",
+]
+
+logger = logging.getLogger(__name__)
 
 type ToolOutput = ToolMessage | Command[object]
+type ExecuteTool = Callable[[ToolCallRequest], Awaitable[ToolOutput]]
+
+UNAVAILABLE = "바깥 실패로 이 호출의 결과를 받지 못했습니다. 한 번 더 부르거나, 그 결과 없이 답하되 확인하지 못한 것을 밝힙니다."
 
 BOUNDARY_MARK = "heymoa_boundary"
 """heymoa 가 태그를 정한 도구 답이라는 표시입니다. `additional_kwargs` 에 답니다.
@@ -44,6 +65,39 @@ def refuse_call(
         status=status,
         additional_kwargs={BOUNDARY_MARK: True},
     )
+
+
+async def execute_isolated(
+    request: ToolCallRequest, execute: ExecuteTool, lane: str
+) -> ToolOutput | None:
+    """도구 호출 하나를 실행하고, 실패하면 기록한 뒤 `None` 을 냅니다.
+
+    실패한 호출 하나가 턴과 형제 호출을 끊지 않게 하는 경계입니다. 부르는 쪽은 `None` 이면
+    `UNAVAILABLE` 로 답합니다. 우리 말로 옮겨진 실패(`DomainError`)는 경고, 그 밖은 결함이라
+    traceback 을 남깁니다. 승인 대기 같은 그래프 제어 신호는 실패가 아니라 그대로 올립니다.
+    """
+    call = request.tool_call
+    try:
+        return await execute(request)
+    except GraphBubbleUp:
+        raise
+    except DomainError as exc:
+        logger.warning(
+            "%s 도구가 실패했습니다: tool=%s error_type=%s %s",
+            lane,
+            call.get("name"),
+            type(exc).__name__,
+            failure_where(exc),
+        )
+    except Exception as exc:
+        logger.exception(
+            "%s 도구가 예기치 않게 실패했습니다: tool=%s error_type=%s",
+            lane,
+            call.get("name"),
+            type(exc).__name__,
+        )
+    cast(AgentContext, request.runtime.context).metrics.count_tool_failure()
+    return None
 
 
 def normalize_output(catalog: ToolCatalog, output: ToolOutput) -> ToolOutput:

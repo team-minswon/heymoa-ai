@@ -10,11 +10,11 @@ from dataclasses import dataclass, field, replace
 
 from heymoa.application.dto.json_value import JsonValue
 from heymoa.application.dto.live import (
-    Change,
-    ClassificationResult,
-    Dropped,
-    LiveSnapshot,
-    Utterance,
+    ChangeDto,
+    ClassificationResultDto,
+    DroppedDto,
+    LiveSnapshotDto,
+    UtteranceDto,
 )
 from heymoa.application.interfaces.live.judge import (
     JudgeQuestion,
@@ -28,12 +28,12 @@ from heymoa.domain.value_objects.utterance_text import is_question
 __all__ = ["answers_question", "screen_changes"]
 
 
-def _lines_of(snapshot: LiveSnapshot) -> Mapping[int, Utterance]:
+def _lines_of(snapshot: LiveSnapshotDto) -> Mapping[int, UtteranceDto]:
     """앞 맥락과 이번 배치를 sequence 로 찾습니다."""
     return {line.sequence: line for line in (*snapshot.window, *snapshot.batch)}
 
 
-def answers_question(change: Change, lines: Mapping[int, Utterance]) -> bool:
+def answers_question(change: ChangeDto, lines: Mapping[int, UtteranceDto]) -> bool:
     """새 명제가 물음에 답한 말을 옮긴 것인가입니다. 기존 명제를 바꾸는 변경은 안 봅니다."""
     if change.operation is not Operation.CREATE:
         return False
@@ -50,7 +50,7 @@ def answers_question(change: Change, lines: Mapping[int, Utterance]) -> bool:
 class Screened:
     """거른 뒤의 결과와, 새 명제마다 판정자가 준 점수입니다. 점수는 내부 기록용입니다."""
 
-    result: ClassificationResult
+    result: ClassificationResultDto
     scores: dict[int, float] = field(default_factory=dict)
     """출력 번호 → 판정 점수입니다. 판정을 안 불렀거나 실패했으면 비어 있습니다."""
     judge_error: str | None = None
@@ -63,8 +63,8 @@ class Screened:
 
 
 async def screen_changes(
-    snapshot: LiveSnapshot,
-    result: ClassificationResult,
+    snapshot: LiveSnapshotDto,
+    result: ClassificationResultDto,
     judge: PropositionJudge | None,
     policy: JudgementPolicy,
 ) -> Screened:
@@ -74,14 +74,16 @@ async def screen_changes(
     물음 상한을 넘어 싣지 못한 새 명제도 같은 이유로 판정 없이 통과합니다.
     """
     lines = _lines_of(snapshot)
-    kept: list[Change] = []
+    kept: list[ChangeDto] = []
     drops = list(result.drops)
     answers = 0
     for change in result.changes:
         if not _screened_kind(change, policy):
             kept.append(change)
         elif policy.answer_rule and answers_question(change, lines):
-            drops.append(Dropped(change.output_ordinal, DropReason.SCREENED_ANSWER, change.content))
+            drops.append(
+                DroppedDto(change.output_ordinal, DropReason.SCREENED_ANSWER, change.content)
+            )
             answers += 1
         else:
             kept.append(change)
@@ -93,7 +95,9 @@ async def screen_changes(
     passed = [c for c in kept if scores.get(c.output_ordinal, 1.0) >= policy.drop_below]
     for change in kept:
         if change not in passed:
-            drops.append(Dropped(change.output_ordinal, DropReason.SCREENED_JUDGE, change.content))
+            drops.append(
+                DroppedDto(change.output_ordinal, DropReason.SCREENED_JUDGE, change.content)
+            )
     return Screened(
         replace(result, changes=tuple(passed), drops=tuple(drops)),
         scores,
@@ -104,11 +108,11 @@ async def screen_changes(
     )
 
 
-def _screened_kind(change: Change, policy: JudgementPolicy) -> bool:
+def _screened_kind(change: ChangeDto, policy: JudgementPolicy) -> bool:
     return policy.screened_kinds is None or change.kind in policy.screened_kinds
 
 
-def _question(change: Change, policy: JudgementPolicy) -> JudgeQuestion | None:
+def _question(change: ChangeDto, policy: JudgementPolicy) -> JudgeQuestion | None:
     """이 명제를 물을 물음입니다. 기존 명제를 바꾸거나 기준이 없는 종류면 묻지 않습니다."""
     criteria = policy.criteria.get(change.kind) if change.kind is not None else None
     if change.operation is not Operation.CREATE or criteria is None:
@@ -129,8 +133,8 @@ def _question(change: Change, policy: JudgementPolicy) -> JudgeQuestion | None:
 async def _judge_new(
     judge: PropositionJudge,
     policy: JudgementPolicy,
-    lines: Mapping[int, Utterance],
-    changes: list[Change],
+    lines: Mapping[int, UtteranceDto],
+    changes: list[ChangeDto],
 ) -> tuple[dict[int, float], str | None, int]:
     """판정 점수·실패 사유·상한에 잘린 물음 수를 돌려줍니다."""
     questioned = [(c, q) for c in changes if (q := _question(c, policy)) is not None]

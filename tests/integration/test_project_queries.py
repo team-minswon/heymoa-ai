@@ -3,22 +3,26 @@ from typing import Any
 
 from sqlalchemy import insert, text
 
-from heymoa.application.dto.project_analysis.job import ProjectAnalysisJob
+from heymoa.application.dto.project_analysis.job import ProjectAnalysisJobDto
 from heymoa.application.identifiers.tsid import new_tsid
-from heymoa.infrastructure.persistence.project_analysis import PgProjectRuns, ProjectRunRecord
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
+from heymoa.infrastructure.persistence.runs.project_analysis_run_dao import ProjectAnalysisRunDao
+from heymoa.infrastructure.persistence.runs.records import ProjectRunRecord
 from tests.integration import test_project_analysis_runs as storage
 
 factory = storage.factory
+database = storage.database
 job = storage.job
 inputs = storage.inputs
 snapshot = storage.snapshot
 
 
 async def test_만개_실행에서_식별자_조회는_기존_고유_인덱스로_끝납니다(
+    database: TransactionRunner,
     factory: Any,
-    job: ProjectAnalysisJob,
+    job: ProjectAnalysisJobDto,
 ) -> None:
-    run = await PgProjectRuns(factory).accept(job)
+    run = await ProjectAnalysisRunDao(database).get_or_create(job)
     rows = [
         {
             "request_id": str(new_tsid()),
@@ -33,10 +37,10 @@ async def test_만개_실행에서_식별자_조회는_기존_고유_인덱스�
         }
         for _ in range(9999)
     ]
-    async with factory() as session, session.begin():
-        await session.execute(insert(ProjectRunRecord), rows)
-        await session.execute(text("ANALYZE project_analysis_runs"))
-    async with factory() as session:
+    with factory() as session, session.begin():
+        session.execute(insert(ProjectRunRecord), rows)
+        session.execute(text("ANALYZE project_analysis_runs"))
+    with factory() as session:
         queries = (
             (
                 "EXPLAIN (ANALYZE, FORMAT JSON) SELECT * FROM project_analysis_runs WHERE request_id = :value",
@@ -49,7 +53,7 @@ async def test_만개_실행에서_식별자_조회는_기존_고유_인덱스�
         )
         for query, value in queries:
             started = time.monotonic()
-            result = await session.scalar(
+            result = session.scalar(
                 text(query),
                 {"value": str(value)},
             )

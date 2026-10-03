@@ -20,7 +20,7 @@ from benchmarks.grading.verification.chat_injections import (
     shift_chat_marks,
 )
 from benchmarks.meeting.outputs import region_result, replace_region_result
-from heymoa.application.dto.meeting_analysis.input import MeetingInput
+from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 
 __all__ = ["INJECTIONS", "FailureInjection", "Retraction", "Transcript"]
@@ -88,7 +88,7 @@ class Transcript:
         )
 
     @classmethod
-    def from_meeting(cls, inputs: MeetingInput) -> "Transcript":
+    def from_meeting(cls, inputs: MeetingInputDto) -> "Transcript":
         """회의 분석 입력입니다. 기록은 발화를 입력의 발화 id 로 인용합니다."""
         lines = sorted(inputs.utterances, key=lambda line: line.sequence)
         return cls(tuple(_Line(line.id.to_string(), line.sequence, line.text) for line in lines))

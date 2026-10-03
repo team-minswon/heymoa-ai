@@ -10,11 +10,11 @@ from langchain.tools import ToolRuntime
 from langchain_core.tools import BaseTool
 from pydantic import BaseModel
 
-from heymoa.application.dto.project_analysis.input import ApprovedReference
+from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
 from heymoa.application.policies.chat import RenderingLimits
-from heymoa.application.services.chat_references import KnowledgeHandle
+from heymoa.application.services.chat.chat_references import KnowledgeHandle
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.infrastructure.tools import default_catalog
@@ -25,7 +25,7 @@ from tests.factories.policies import RENDERING
 PROJECT = "0HZX2K7M9Q4AE"
 ITEM = "0HZX2K7M9Q4AN"
 FIXTURES = Path(__file__).resolve().parents[3] / "fixtures/project_knowledge"
-HANDLE = KnowledgeHandle(PROJECT, 4, ApprovedReference(parse_tsid(ITEM), 2))
+HANDLE = KnowledgeHandle(PROJECT, 4, ApprovedReferenceDto(parse_tsid(ITEM), 2))
 """fixture 의 항목입니다. 목록에 실릴 때 받는 번호(`K1`)로 상세를 부릅니다."""
 
 
@@ -221,7 +221,7 @@ async def test_다른_프로젝트의_항목_번호로는_이어_읽지_않습�
         )
         ctx = runtime()
         ctx.context.references.items.label_of(
-            KnowledgeHandle("0HZX2K7M9Q4AM", 4, ApprovedReference(parse_tsid(ITEM), 2))
+            KnowledgeHandle("0HZX2K7M9Q4AM", 4, ApprovedReferenceDto(parse_tsid(ITEM), 2))
         )
         text = await tool.ainvoke({"project": "P1", "after": "K2", "runtime": ctx})
     assert text.startswith("INVALID_REQUEST:") and not calls

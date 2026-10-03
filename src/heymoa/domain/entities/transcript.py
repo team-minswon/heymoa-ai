@@ -2,15 +2,15 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 
 from heymoa.domain.value_objects.speaker_state import SpeakerState
-from heymoa.domain.value_objects.transcript_segment import TranscriptSegment
-from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
+from heymoa.domain.value_objects.transcript_segment import TranscriptSegmentVo
+from heymoa.domain.value_objects.transcript_unit import TranscriptUnitVo
 
-__all__ = ["Transcript", "TranscriptSegment"]
+__all__ = ["Transcript", "TranscriptSegmentVo"]
 
 
 @dataclass(frozen=True, slots=True)
 class Transcript:
-    segments: tuple[TranscriptSegment, ...]
+    segments: tuple[TranscriptSegmentVo, ...]
     language: str | None = None
     participants: tuple[str, ...] = field(default_factory=tuple)
     speaker_state: SpeakerState = SpeakerState.NONE
@@ -27,18 +27,20 @@ class Transcript:
         )
         object.__setattr__(self, "participants", tuple(self.participants))
 
-    def chunks(self, *, max_size: int, measure: Callable[[str], int]) -> tuple[TranscriptUnit, ...]:
+    def chunks(
+        self, *, max_size: int, measure: Callable[[str], int]
+    ) -> tuple[TranscriptUnitVo, ...]:
         """발화 하나는 문장 하나여서 그대로는 찾아지지 않습니다. 한 화제쯤 되는
         덩어리로 모아야 "그 얘기 언제 나왔지"에 답할 수 있습니다."""
-        return tuple(TranscriptUnit(group) for group in self._grouped(max_size, measure))
+        return tuple(TranscriptUnitVo(group) for group in self._grouped(max_size, measure))
 
     def _grouped(
         self, max_size: int, measure: Callable[[str], int]
-    ) -> Iterator[tuple[TranscriptSegment, ...]]:
+    ) -> Iterator[tuple[TranscriptSegmentVo, ...]]:
         # 이어 붙인 결과를 잽니다. 발화 크기만 더하면 사이에 들어가는 빈칸이 빠져서
         # 한도를 넘긴 조각이 나옵니다.
         joiner = measure(" ")
-        group: list[TranscriptSegment] = []
+        group: list[TranscriptSegmentVo] = []
         used = 0
         for segment in self.segments:
             size = measure(segment.text)

@@ -13,7 +13,7 @@ from benchmarks.experiment.recording import Row
 from benchmarks.grading.rule_checks import Findings, RuleCheck, check_rules, skip_rules
 from benchmarks.project.cases import SummaryCase
 from benchmarks.project.expectations import ProjectSummaryExpectation
-from heymoa.application.dto.project_analysis.input import ProjectSnapshot
+from heymoa.application.dto.project_analysis.input import ProjectSnapshotDto
 
 __all__ = ["check_summary_row"]
 
@@ -30,7 +30,7 @@ class _Run:
     summary: _Json | None
     failure: _Json | None
     expectation: ProjectSummaryExpectation
-    snapshot: ProjectSnapshot
+    snapshot: ProjectSnapshotDto
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,7 +38,7 @@ class _Summary:
     statements: tuple[_Json, ...]
     unavailable_reason: str | None
     expectation: ProjectSummaryExpectation
-    snapshot: ProjectSnapshot
+    snapshot: ProjectSnapshotDto
 
     def approved_sources(self) -> Iterator[_Json]:
         return (

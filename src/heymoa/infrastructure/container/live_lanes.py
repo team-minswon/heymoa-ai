@@ -3,19 +3,18 @@
 from urllib.parse import urlsplit
 
 import httpx
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.judge import PropositionJudge
-from heymoa.application.interfaces.proposal_index import ShortlistIndex
+from heymoa.application.interfaces.proposal_index import ProposalIndexReader
 from heymoa.application.interfaces.relations import (
-    RelationArrivals,
+    RelationEventRepository,
     RelationJudge,
-    RelationLedger,
+    RelationQueueRepository,
 )
 from heymoa.application.services.live_dispatch import LiveDispatchService
-from heymoa.application.services.live_dispatch.indexing import LiveIndexService
-from heymoa.application.services.relations.flow import LiveRelationService
+from heymoa.application.services.live_dispatch.live_index_service import LiveIndexService
+from heymoa.application.services.relations.live_relation_service import LiveRelationService
 from heymoa.application.services.relations.stage import RelationStage
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.live.relations.graph import LangGraphRelationFlow
@@ -23,20 +22,22 @@ from heymoa.infrastructure.agent.live.relations.jev_judge import JevRelationJudg
 from heymoa.infrastructure.agent.live.relations.judge import LiveRelationJudge
 from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.container.config import Settings
+from heymoa.infrastructure.injection import Registry
 from heymoa.infrastructure.llm.decisions import JevDecisions
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.observability.live_dispatch import LiveDispatchObserver
 from heymoa.infrastructure.observability.live_index import LiveIndexObserver
 from heymoa.infrastructure.observability.live_relations import LiveRelationObserver
-from heymoa.infrastructure.persistence.deleted_notes import PgDeletedNotes
-from heymoa.infrastructure.persistence.engine import create_session_factory
-from heymoa.infrastructure.persistence.live import PgLiveProgressRepository
-from heymoa.infrastructure.persistence.live.relation_ledger import PgRelationLedger
+from heymoa.infrastructure.persistence.deleted_note_dao import DeletedNoteDao
+from heymoa.infrastructure.persistence.live.live_index_dao import LiveIndexDao
+from heymoa.infrastructure.persistence.live.live_progress_dao import LiveProgressDao
+from heymoa.infrastructure.persistence.live.relation_claim_dao import RelationClaimDao
+from heymoa.infrastructure.persistence.live.relation_event_dao import RelationEventDao
+from heymoa.infrastructure.persistence.live.relation_queue_dao import RelationQueueDao
 from heymoa.infrastructure.persistence.search import (
-    Embeddings,
-    PgProposalIndex,
-    PgTranscriptUnits,
+    ProposalIndexDao,
+    TranscriptUnitDao,
 )
 from heymoa.infrastructure.policies.live import configured_model_version
 from heymoa.infrastructure.policies.loading import Policies
@@ -58,13 +59,12 @@ __all__ = [
 def live_dispatch(
     settings: Settings,
     policies: Policies,
-    engine: AsyncEngine,
     server: httpx.AsyncClient,
     classifier: ContextClassifier,
     tokenizer: TiktokenCodec,
     models: ModelRegistry,
     *,
-    embeddings: Embeddings,
+    registry: Registry,
     judge_client: httpx.AsyncClient | None,
     tracing: observability.Callbacks,
 ) -> tuple[LiveDispatchWorker, LiveRelationWorker | None]:
@@ -74,16 +74,12 @@ def live_dispatch(
     """
     lane = policies.lane
     remote = HttpLiveClient(server, policies.live.max_context_segments)
-    session_factory = create_session_factory(engine)
     judge = _judge(policies, judge_client)
-    progress = PgLiveProgressRepository(session_factory)
-    index = PgProposalIndex(
-        session_factory,
-        embeddings,
-        policies.indexing.revival_batches,
-    )
-    ledger = relation_ledger(settings.runtime, server, session_factory)
-    stage = _relations(settings, policies, ledger, progress, index, models, judge)
+    progress = registry.get(LiveProgressDao)
+    index = registry.get(ProposalIndexDao, revival_batches=policies.indexing.revival_batches)
+    ledger = relation_ledger(settings.runtime, server, registry)
+    arrivals = registry.get(RelationQueueDao)
+    stage = _relations(settings, policies, ledger, arrivals, index, models, judge)
     relations = (
         None
         if stage is None
@@ -96,8 +92,8 @@ def live_dispatch(
                 callbacks=tracing,
             ),
             remote,
-            progress,
-            progress,
+            arrivals,
+            registry.get(RelationClaimDao),
             notes_per_tick=lane.relation_notes_per_tick,
             retry_limit=lane.delivery_limit,
             lease_seconds=lane.relation_lease_seconds,
@@ -110,12 +106,12 @@ def live_dispatch(
         JsonApplyRequestWriter(),
         progress,
         tokenizer,
-        PgTranscriptUnits(session_factory),
+        registry.get(TranscriptUnitDao),
         index,
         # 정밀 판정 모델이 새 명제를 거르면 Jev 는 관계에만 씁니다. 같은 명제를 두 번 거르지 않습니다.
         judge=None if policies.live.precision_judge.has_model_judge() else judge,
         judgement=policies.live.judge,
-        deleted_notes=PgDeletedNotes(session_factory),
+        deleted_notes=registry.get(DeletedNoteDao),
         lane=lane,
         gate=lane.gate,
         max_concurrency=lane.max_concurrency,
@@ -136,25 +132,19 @@ def live_dispatch(
 
 def live_index(
     policies: Policies,
-    engine: AsyncEngine,
     server: httpx.AsyncClient,
     *,
-    embeddings: Embeddings,
+    registry: Registry,
 ) -> LiveIndexWorker:
     """실시간 cycle 밖에서 색인을 따라잡는 작업입니다. 서버에는 끝난 회의에만 한 번 묻습니다."""
-    session_factory = create_session_factory(engine)
-    progress = PgLiveProgressRepository(session_factory)
-    index = PgProposalIndex(
-        session_factory,
-        embeddings,
-        policies.indexing.revival_batches,
-    )
+    progress = registry.get(LiveIndexDao)
+    index = registry.get(ProposalIndexDao, revival_batches=policies.indexing.revival_batches)
     service = LiveIndexService(
         HttpLiveClient(server, policies.live.max_context_segments),
         progress,
         index,
         lane=policies.lane,
-        deleted_notes=PgDeletedNotes(session_factory),
+        deleted_notes=registry.get(DeletedNoteDao),
     )
     return LiveIndexWorker(
         service, LiveIndexObserver(), interval_seconds=policies.lane.index_interval_seconds
@@ -188,20 +178,20 @@ def _judge(policies: Policies, client: httpx.AsyncClient | None) -> PropositionJ
 def relation_ledger(
     runtime: RuntimeSettings,
     server: httpx.AsyncClient,
-    session_factory: async_sessionmaker[AsyncSession],
-) -> RelationLedger:
+    registry: Registry,
+) -> RelationEventRepository:
     """`server` 는 heymoa-server 가 실시간 관계를 보여 줘야 할 때 고릅니다."""
     if runtime.relation_ledger == "server":
         return HttpRelationLedger(server)
-    return PgRelationLedger(session_factory)
+    return registry.get(RelationEventDao)
 
 
 def _relations(
     settings: Settings,
     policies: Policies,
-    ledger: RelationLedger,
-    arrivals: RelationArrivals,
-    index: ShortlistIndex,
+    ledger: RelationEventRepository,
+    arrivals: RelationQueueRepository,
+    index: ProposalIndexReader,
     models: ModelRegistry,
     judge: PropositionJudge | None,
 ) -> RelationStage | None:

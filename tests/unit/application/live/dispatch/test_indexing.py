@@ -8,10 +8,10 @@ import anyio
 from tests.unit.application.live.dispatch.data import *
 from tests.unit.application.live.dispatch.fakes import *
 
-from heymoa.application.interfaces.proposal_index import EmbeddingFill
-from heymoa.application.services.live_dispatch.indexing import LiveIndexService
+from heymoa.application.interfaces.proposal_index import EmbeddingFillDto
+from heymoa.application.services.live_dispatch.live_index_service import LiveIndexService
 from tests.doubles.ports import Deleted
-from heymoa.application.interfaces.deleted_notes import DeletedNotes
+from heymoa.application.interfaces.deleted_notes import DeletedNoteRepository
 
 
 class _Index(_RecordingIndex):
@@ -23,17 +23,17 @@ class _Index(_RecordingIndex):
         return self.unembedded[:limit]
 
 
-def _ended_repository() -> FakeLiveProgressRepository:
-    repository = FakeLiveProgressRepository({NOTE: LiveProgress(NOTE, 1, 1)})
+def _ended_repository() -> FakeLiveProgresses:
+    repository = FakeLiveProgresses({NOTE: LiveProgressDto(NOTE, 1, 1)})
     repository.processed_at[NOTE] = repository.now
     return repository
 
 
 def _service_with(
-    repository: FakeLiveProgressRepository,
+    repository: FakeLiveProgresses,
     index: _Index,
     runs: _ScriptedRuns | None = None,
-    deleted: DeletedNotes | None = None,
+    deleted: DeletedNoteRepository | None = None,
 ) -> LiveIndexService:
     return LiveIndexService(
         runs or _ScriptedRuns(snapshots=[_snapshot(ended=True)]),
@@ -74,7 +74,7 @@ async def test_표시_뒤에_새로_처리되면_다시_듭니다() -> None:
 
 
 async def test_진행_중인_회의는_다음_cycle_머리가_넣으므로_안_봅니다() -> None:
-    repository = FakeLiveProgressRepository({NOTE: LiveProgress(NOTE, 1, None)})
+    repository = FakeLiveProgresses({NOTE: LiveProgressDto(NOTE, 1, None)})
     repository.processed_at[NOTE] = repository.now
 
     assert await repository.find_unindexed_notes(8) == ()
@@ -83,20 +83,18 @@ async def test_진행_중인_회의는_다음_cycle_머리가_넣으므로_안_�
 async def test_임베딩이_빈_회의를_채웁니다() -> None:
     index = _Index(unembedded=(NOTE,))
 
-    await _service_with(FakeLiveProgressRepository(), index).tick()
+    await _service_with(FakeLiveProgresses(), index).tick()
 
     assert index.fills == [(NOTE, LANE.embedding_batch)]
 
 
 class _SlowIndex(_Index):
-    async def fill_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFill:
+    async def update_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFillDto:
         raise TimeoutError
 
 
 async def test_임베딩_호출마다_결과와_소요_시간을_보고합니다() -> None:
-    report = await _service_with(
-        FakeLiveProgressRepository(), _SlowIndex(unembedded=(NOTE,))
-    ).tick()
+    report = await _service_with(FakeLiveProgresses(), _SlowIndex(unembedded=(NOTE,))).tick()
 
     assert [(call.note_id, call.error_type) for call in report.embeddings] == [
         (NOTE, "TimeoutError")
@@ -148,12 +146,12 @@ async def test_표식을_못_읽어도_뒤의_회의를_봅니다() -> None:
     """한 회의의 DB 실패로 주기를 끝내면 그 뒤 회의가 이 주기에 색인되지 않습니다."""
 
     class _Broken(Deleted):
-        async def purge_if_deleted(self, note_id: Tsid) -> bool:
+        async def delete_if_marked(self, note_id: Tsid) -> bool:
             raise ConnectionError("db")
 
     other = parse_tsid("0K9GVJT2C4Q2F")
     repository = _ended_repository()
-    repository.progress[other] = LiveProgress(other, 1, 1)
+    repository.progress[other] = LiveProgressDto(other, 1, 1)
     repository.processed_at[other] = repository.now + timedelta(seconds=1)
     runs = _ScriptedRuns(
         snapshots=[LiveSnapshotStoppedError("404"), _snapshot(ended=True, note_id=other)]
@@ -169,14 +167,14 @@ class _DeniedIndex(_Index):
         super().__init__(unembedded)
         self.calls = 0
 
-    async def fill_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFill:
+    async def update_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFillDto:
         self.calls += 1
         raise LiveAuthError("401")
 
 
 async def test_임베딩_자격_증명이_거절되면_재기동까지_다시_부르지_않습니다() -> None:
     index = _DeniedIndex(unembedded=(NOTE, parse_tsid("0K9GVJT2C4Q2E")))
-    service = _service_with(FakeLiveProgressRepository(), index)
+    service = _service_with(FakeLiveProgresses(), index)
 
     await service.tick()
     await service.tick()
@@ -209,7 +207,7 @@ class _HeldSnapshot(_ScriptedRuns):
 
     async def load_batch_snapshot(
         self, note_id: Tsid, *, from_sequence: int, to_sequence: int
-    ) -> LiveSnapshot:
+    ) -> LiveSnapshotDto:
         snapshot = await super().load_batch_snapshot(
             note_id, from_sequence=from_sequence, to_sequence=to_sequence
         )

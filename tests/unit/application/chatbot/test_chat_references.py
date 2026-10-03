@@ -1,8 +1,8 @@
 """대화 번호표가 checkpoint 를 오가도 같은 것이 같은 번호를 받아야 합니다."""
 
-from heymoa.application.dto.project_analysis.input import ApprovedReference
+from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.services.chat_references import (
+from heymoa.application.services.chat.chat_references import (
     ChatReferences,
     KnowledgeHandle,
     ProposalHandle,
@@ -12,7 +12,7 @@ from heymoa.application.services.chat_references import (
 def test_state_를_오가도_번호가_그대로다() -> None:
     first = ChatReferences()
     first.notes.label_of("note-a")
-    first.items.label_of(KnowledgeHandle("proj", 4, ApprovedReference(Tsid(7), 2)))
+    first.items.label_of(KnowledgeHandle("proj", 4, ApprovedReferenceDto(Tsid(7), 2)))
     first.relations.label_of(Tsid(9))
 
     second = ChatReferences()
@@ -20,7 +20,9 @@ def test_state_를_오가도_번호가_그대로다() -> None:
     second.notes.label_of("note-b")
 
     assert (second.notes.label_of("note-a"), second.notes.label_of("note-b")) == ("N1", "N2")
-    assert second.items.item_at("K1") == KnowledgeHandle("proj", 4, ApprovedReference(Tsid(7), 2))
+    assert second.items.item_at("K1") == KnowledgeHandle(
+        "proj", 4, ApprovedReferenceDto(Tsid(7), 2)
+    )
     assert second.relations.item_at("R1") == Tsid(9)
 
 
@@ -143,7 +145,7 @@ def test_명제_번호는_다른_표의_글자와_겹치지_않는다() -> None:
     labels = {
         table.notes.label_of("n")[:1],
         table.projects.label_of("p")[:1],
-        table.items.label_of(KnowledgeHandle("p", 1, ApprovedReference(Tsid(1), 1)))[:1],
+        table.items.label_of(KnowledgeHandle("p", 1, ApprovedReferenceDto(Tsid(1), 1)))[:1],
         table.relations.label_of(Tsid(2))[:1],
         table.evidence.label_of(Tsid(3))[:1],
         table.proposals.label_of(ProposalHandle("n", "x"))[:1],

@@ -5,9 +5,8 @@ from typing import Any
 
 import httpx
 from langchain_openai import OpenAIEmbeddings
-from sqlalchemy.ext.asyncio import AsyncEngine
 
-from heymoa.application.interfaces.transcript_search import TranscriptSearch
+from heymoa.application.interfaces.transcript_search import TranscriptReader
 from heymoa.application.policies.gateway import EmbeddingSpec
 from heymoa.application.policies.retrieval import RetrievalChannel, TranscriptSearchPolicy
 from heymoa.infrastructure.config.settings import (
@@ -15,6 +14,7 @@ from heymoa.infrastructure.config.settings import (
     ServerSettings,
 )
 from heymoa.infrastructure.container.config import Settings
+from heymoa.infrastructure.injection import Registry
 from heymoa.infrastructure.llm.embeddings import build_embeddings
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.llm.prompts import (
@@ -23,15 +23,14 @@ from heymoa.infrastructure.llm.prompts import (
     StaticPrompts,
 )
 from heymoa.infrastructure.observability.embeddings import MeasuredEmbeddings
-from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.search import (
     Embeddings,
-    FusedSearch,
-    PgProposalIndex,
-    PgProposalSearch,
-    PgTranscriptIndex,
-    PgTrigramSearch,
-    PgVectorSearch,
+    FusedTranscriptReader,
+    ProposalIndexDao,
+    ProposalSearchDao,
+    TranscriptIndexDao,
+    TranscriptTrigramDao,
+    TranscriptVectorDao,
 )
 from heymoa.infrastructure.policies.loading import Policies
 from heymoa.infrastructure.policies.retrieval import TRANSCRIPT_SEARCH
@@ -61,46 +60,37 @@ def _measured(spec: EmbeddingSpec, inner: OpenAIEmbeddings) -> Embeddings:
     return MeasuredEmbeddings(inner, model=spec.model, size_of=_measure(spec.model).size_of)
 
 
-def build_index(engine: AsyncEngine, embeddings: Embeddings) -> PgTranscriptIndex:
-    return PgTranscriptIndex(create_session_factory(engine), embeddings)
+def build_index(registry: Registry) -> TranscriptIndexDao:
+    return registry.get(TranscriptIndexDao)
 
 
-def build_proposal_index(
-    policies: Policies, engine: AsyncEngine, embeddings: Embeddings
-) -> PgProposalIndex:
+def build_proposal_index(policies: Policies, registry: Registry) -> ProposalIndexDao:
     """선별이 읽는 쪽과 피드가 쓰는 쪽이 같은 표라 구현이 하나입니다."""
-    return PgProposalIndex(
-        create_session_factory(engine),
-        embeddings,
-        policies.indexing.revival_batches,
-    )
+    return registry.get(ProposalIndexDao, revival_batches=policies.indexing.revival_batches)
 
 
 def build_proposal_search(
-    engine: AsyncEngine,
-    embeddings: Embeddings,
+    registry: Registry,
     policy: TranscriptSearchPolicy = TRANSCRIPT_SEARCH,
-) -> PgProposalSearch:
+) -> ProposalSearchDao:
     """채팅이 명제를 뜻으로 찾는 쪽입니다. 표면 축 문턱은 전사 검색과 같은 값을 씁니다."""
-    return PgProposalSearch(create_session_factory(engine), embeddings, policy.trigram_threshold)
+    return registry.get(ProposalSearchDao, threshold=policy.trigram_threshold)
 
 
 def build_search(
-    engine: AsyncEngine,
-    embeddings: Embeddings,
+    registry: Registry,
     policy: TranscriptSearchPolicy = TRANSCRIPT_SEARCH,
-) -> TranscriptSearch:
+) -> TranscriptReader:
     """정책이 고른 레인만 조립합니다. 둘 이상이면 RRF로 합칩니다."""
-    factory = create_session_factory(engine)
-    lanes: list[TranscriptSearch] = []
+    lanes: list[TranscriptReader] = []
     for channel in policy.lanes:
         if channel is RetrievalChannel.VECTOR:
-            lanes.append(PgVectorSearch(factory, embeddings))
+            lanes.append(registry.get(TranscriptVectorDao))
         else:
-            lanes.append(PgTrigramSearch(factory, policy.trigram_threshold))
+            lanes.append(registry.get(TranscriptTrigramDao, threshold=policy.trigram_threshold))
     if len(lanes) == 1:
         return lanes[0]
-    return FusedSearch(lanes, policy.rrf_k)
+    return FusedTranscriptReader(lanes, policy.rrf_k)
 
 
 def build_embeddings_source(

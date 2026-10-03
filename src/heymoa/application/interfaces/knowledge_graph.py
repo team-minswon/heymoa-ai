@@ -1,12 +1,12 @@
 from typing import Protocol
 
 from heymoa.application.dto.knowledge_graph import (
-    FrontierExpansion,
-    FrontierRead,
-    GraphTraversal,
-    TraversalResult,
+    FrontierExpansionDto,
+    FrontierReadDto,
+    GraphTraversalDto,
+    TraversalResultDto,
 )
-from heymoa.application.dto.project_knowledge import KnowledgeReader
+from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 
 
 class KnowledgeGraph(Protocol):
@@ -21,8 +21,8 @@ class KnowledgeGraph(Protocol):
     """
 
     async def expand_frontier(
-        self, reader: KnowledgeReader, query: FrontierRead
-    ) -> FrontierExpansion: ...
+        self, reader: KnowledgeReaderDto, query: FrontierReadDto
+    ) -> FrontierExpansionDto: ...
 
 
 class GraphTraverser(Protocol):
@@ -33,5 +33,5 @@ class GraphTraverser(Protocol):
     """
 
     async def traverse(
-        self, reader: KnowledgeReader, request: GraphTraversal
-    ) -> TraversalResult: ...
+        self, reader: KnowledgeReaderDto, request: GraphTraversalDto
+    ) -> TraversalResultDto: ...

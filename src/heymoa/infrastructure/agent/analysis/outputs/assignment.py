@@ -8,9 +8,9 @@
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr
 
 from heymoa.application.dto.meeting_analysis.assignment import (
-    AssigneeDraft,
-    AssignmentDraft,
-    AssignmentDrafts,
+    AssigneeDraftDto,
+    AssignmentDraftDto,
+    AssignmentDraftsDto,
 )
 from heymoa.infrastructure.agent.analysis.outputs.items import ItemListOutput
 
@@ -27,8 +27,8 @@ class AssigneeOutput(BaseModel):
     speaker: StrictInt | None
     participant: StrictInt | None
 
-    def to_draft(self) -> AssigneeDraft:
-        return AssigneeDraft(self.speaker, self.participant)
+    def to_draft(self) -> AssigneeDraftDto:
+        return AssigneeDraftDto(self.speaker, self.participant)
 
 
 class ActionAssignmentOutput(BaseModel):
@@ -44,8 +44,8 @@ class ActionAssignmentOutput(BaseModel):
     due_candidates: list[StrictStr] = Field(description="YYYY-MM-DD 날짜 후보")
     citations: list[StrictInt] = Field(description="판단에 쓴 utterances 번호")
 
-    def to_draft(self) -> AssignmentDraft:
-        return AssignmentDraft(
+    def to_draft(self) -> AssignmentDraftDto:
+        return AssignmentDraftDto(
             self.action_item,
             self.assignee.to_draft() if self.assignee is not None else None,
             tuple(item.to_draft() for item in self.assignee_candidates),
@@ -61,7 +61,7 @@ class AssignmentOutput(ItemListOutput):
     model_config = STRICT
     assignments: list[ActionAssignmentOutput]
 
-    def to_drafts(self) -> AssignmentDrafts:
-        return AssignmentDrafts(
+    def to_drafts(self) -> AssignmentDraftsDto:
+        return AssignmentDraftsDto(
             tuple(item.to_draft() for item in self.assignments), len(self.rejected_fields())
         )

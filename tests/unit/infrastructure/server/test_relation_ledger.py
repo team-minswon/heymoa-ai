@@ -11,16 +11,16 @@ from heymoa.application.interfaces.relations import (
 )
 from heymoa.domain.value_objects.relation_lifecycle import (
     Actor,
-    RelationEdge,
-    RelationEvent,
+    RelationEdgeVo,
     RelationEventType,
+    RelationEventVo,
 )
 from heymoa.infrastructure.server.relation_ledger import HttpRelationLedger
 
 _NOTE = parse_tsid("0K9GVJT2C4Q2A")
 _SOURCE = "0K9GVJT2C4Q2B"
 _TARGET = "0K9GVJT2C4Q2C"
-_EDGE = RelationEdge(_SOURCE, _TARGET, "SUPPORTS")
+_EDGE = RelationEdgeVo(_SOURCE, _TARGET, "SUPPORTS")
 _WIRE: dict[str, Any] = {
     "type": "ASSERTED",
     "actor": "AI",
@@ -49,8 +49,8 @@ def _history(*events: dict[str, Any]) -> httpx.Response:
 
 async def test_이력을_사건으로_읽습니다() -> None:
     ledger = _ledger(lambda request: _history(_WIRE))
-    assert await ledger.load_events(_NOTE) == (
-        RelationEvent(RelationEventType.ASSERTED, _EDGE, Actor.AI, 1, 2, "utterance-1"),
+    assert await ledger.find_all_by_note_id(_NOTE) == (
+        RelationEventVo(RelationEventType.ASSERTED, _EDGE, Actor.AI, 1, 2, "utterance-1"),
     )
 
 
@@ -62,8 +62,8 @@ async def test_옮겨_온_관계의_원래_끝점을_읽습니다() -> None:
         "originKind": "SUPPORTS",
     }
     ledger = _ledger(lambda request: _history(moved))
-    events = await ledger.load_events(_NOTE)
-    assert events[0].origin == RelationEdge(_SOURCE, "0K9GVJT2C4Q2D", "SUPPORTS")
+    events = await ledger.find_all_by_note_id(_NOTE)
+    assert events[0].origin == RelationEdgeVo(_SOURCE, "0K9GVJT2C4Q2D", "SUPPORTS")
 
 
 async def test_사건을_읽은_이력_길이와_함께_보냅니다() -> None:
@@ -73,8 +73,10 @@ async def test_사건을_읽은_이력_길이와_함께_보냅니다() -> None:
         sent.append(json.loads(request.content))
         return _history(_WIRE)
 
-    await _ledger(handler).append_events(
-        _NOTE, 3, [RelationEvent(RelationEventType.ASSERTED, _EDGE, Actor.AI, 1, 2, "utterance-1")]
+    await _ledger(handler).save_all(
+        _NOTE,
+        3,
+        [RelationEventVo(RelationEventType.ASSERTED, _EDGE, Actor.AI, 1, 2, "utterance-1")],
     )
     assert (sent[0]["expectedRelationEventCount"], sent[0]["events"][0]["kind"]) == (3, "SUPPORTS")
 
@@ -89,12 +91,12 @@ async def test_이력이_늘었다는_거절은_충돌로_옮깁니다() -> None
         },
     )
     with pytest.raises(RelationLedgerConflictError):
-        await _ledger(lambda request: stale).append_events(_NOTE, 0, [])
+        await _ledger(lambda request: stale).save_all(_NOTE, 0, [])
 
 
 async def test_읽을_수_없는_응답은_이력_오류입니다() -> None:
     with pytest.raises(RelationLedgerError):
-        await _ledger(lambda request: httpx.Response(200, content=b"{}")).load_events(_NOTE)
+        await _ledger(lambda request: httpx.Response(200, content=b"{}")).find_all_by_note_id(_NOTE)
 
 
 async def test_전송이_실패하면_이력_오류입니다() -> None:
@@ -102,7 +104,7 @@ async def test_전송이_실패하면_이력_오류입니다() -> None:
         raise httpx.ConnectError("끊김")
 
     with pytest.raises(RelationLedgerError):
-        await _ledger(handler).load_events(_NOTE)
+        await _ledger(handler).find_all_by_note_id(_NOTE)
 
 
 class _Server:
@@ -119,7 +121,7 @@ class _Server:
         return self._post
 
 
-_ASSERTED = RelationEvent(RelationEventType.ASSERTED, _EDGE, Actor.AI, 1, 2, "utterance-1")
+_ASSERTED = RelationEventVo(RelationEventType.ASSERTED, _EDGE, Actor.AI, 1, 2, "utterance-1")
 
 
 async def test_한_번_읽은_이력은_다시_받지_않습니다() -> None:
@@ -127,8 +129,8 @@ async def test_한_번_읽은_이력은_다시_받지_않습니다() -> None:
     server = _Server()
     ledger = _ledger(server)
 
-    await ledger.load_events(_NOTE)
-    await ledger.load_events(_NOTE)
+    await ledger.find_all_by_note_id(_NOTE)
+    await ledger.find_all_by_note_id(_NOTE)
 
     assert server.gets == 1
 
@@ -137,10 +139,10 @@ async def test_덧붙인_뒤에는_서버가_돌려준_이력을_씁니다() -> 
     """덧붙이기 응답이 이어 붙인 뒤의 이력 전체라 다시 받지 않아도 됩니다."""
     server = _Server()
     ledger = _ledger(server)
-    await ledger.load_events(_NOTE)
-    await ledger.append_events(_NOTE, 1, [_ASSERTED])
+    await ledger.find_all_by_note_id(_NOTE)
+    await ledger.save_all(_NOTE, 1, [_ASSERTED])
 
-    history = await ledger.load_events(_NOTE)
+    history = await ledger.find_all_by_note_id(_NOTE)
 
     assert (server.gets, len(history)) == (1, 2)
 
@@ -157,11 +159,11 @@ async def test_길이가_어긋나면_다음에_이력_전체를_다시_받습�
     )
     server = _Server(stale)
     ledger = _ledger(server)
-    await ledger.load_events(_NOTE)
+    await ledger.find_all_by_note_id(_NOTE)
     with pytest.raises(RelationLedgerConflictError):
-        await ledger.append_events(_NOTE, 1, [_ASSERTED])
+        await ledger.save_all(_NOTE, 1, [_ASSERTED])
 
-    await ledger.load_events(_NOTE)
+    await ledger.find_all_by_note_id(_NOTE)
 
     assert server.gets == 2
 
@@ -170,10 +172,10 @@ async def test_덧붙이기가_실패하면_다음에_이력_전체를_다시_�
     """서버에 들어갔는지 모릅니다. 기억한 이력을 믿지 않습니다."""
     server = _Server(httpx.Response(503))
     ledger = _ledger(server)
-    await ledger.load_events(_NOTE)
+    await ledger.find_all_by_note_id(_NOTE)
     with pytest.raises(RelationLedgerError):
-        await ledger.append_events(_NOTE, 1, [_ASSERTED])
+        await ledger.save_all(_NOTE, 1, [_ASSERTED])
 
-    await ledger.load_events(_NOTE)
+    await ledger.find_all_by_note_id(_NOTE)
 
     assert server.gets == 2

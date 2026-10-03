@@ -78,14 +78,14 @@ type Content = Annotated[
 ]
 
 
-class Evidence(BaseModel):
+class EvidenceOutput(BaseModel):
     model_config = STRICT
 
     role: CitationRole
     line: StrictInt
 
 
-class Reference(BaseModel):
+class ReferenceOutput(BaseModel):
     """이 명제가 기대는 앞 맥락 줄입니다. 역할이 없습니다 — 늘 REFERENCES 입니다."""
 
     model_config = STRICT
@@ -94,12 +94,12 @@ class Reference(BaseModel):
 
 
 __all__ = [
-    "Create",
+    "CreateOutput",
     "ModelOutput",
     "Parsed",
     "RawOutput",
-    "Reference",
-    "Update",
+    "ReferenceOutput",
+    "UpdateOutput",
     "build_output_schema",
     "parse_output",
 ]
@@ -213,7 +213,7 @@ def build_output_schema(
     return deepcopy(_schema(max_batch_lines, max_slots, max_items, max_window_lines))
 
 
-class Create(BaseModel):
+class CreateOutput(BaseModel):
     """새 명제입니다. `answers` 가 있으면 그 질문을 닫고 답으로 섭니다."""
 
     model_config = STRICT
@@ -221,11 +221,11 @@ class Create(BaseModel):
     kind: ProposalKind
     content: Content
     answers: StrictInt | None
-    evidence: list[Evidence] = Field(min_length=1, max_length=MAX_CITATIONS)
-    references: list[Reference] = Field(max_length=MAX_CITATIONS)
+    evidence: list[EvidenceOutput] = Field(min_length=1, max_length=MAX_CITATIONS)
+    references: list[ReferenceOutput] = Field(max_length=MAX_CITATIONS)
 
 
-class Update(BaseModel):
+class UpdateOutput(BaseModel):
     """기존 후보에 대한 동작입니다.
 
     **`mode` 와 나머지 필드의 관계를 여기서 강제합니다.** provider 스키마에 조건 분기를
@@ -239,11 +239,11 @@ class Update(BaseModel):
     target: StrictInt
     mode: Literal["REPLACE", "CLOSE", "CONFIRM"]
     content: Content | None
-    evidence: list[Evidence] = Field(min_length=1, max_length=MAX_CITATIONS)
-    references: list[Reference] = Field(max_length=MAX_CITATIONS)
+    evidence: list[EvidenceOutput] = Field(min_length=1, max_length=MAX_CITATIONS)
+    references: list[ReferenceOutput] = Field(max_length=MAX_CITATIONS)
 
     @model_validator(mode="after")
-    def _validate(self) -> "Update":
+    def _validate(self) -> "UpdateOutput":
         # **role 은 보지 않습니다.** 간선 라벨이지 노드의 유효조건이 아닙니다.
         # `mode` 와 `content` 의 결합만 강제합니다 — 그것은 라벨이 아니라 구조입니다.
         if self.mode == "REPLACE":
@@ -282,8 +282,8 @@ class Dropped:
 @dataclass(frozen=True, slots=True)
 class Parsed:
     analysis: str
-    creates: tuple[Create, ...]
-    updates: tuple[Update, ...]
+    creates: tuple[CreateOutput, ...]
+    updates: tuple[UpdateOutput, ...]
     dropped: tuple[Dropped, ...]
     """계약을 어겨 버린 항목입니다. 조용히 사라지지 않고 `SCHEMA_INVALID` 로 셉니다."""
 
@@ -296,8 +296,8 @@ class Parsed:
 
 type ModelOutput = Parsed
 
-_CREATE: TypeAdapter[Create] = TypeAdapter(Create)
-_UPDATE: TypeAdapter[Update] = TypeAdapter(Update)
+_CREATE: TypeAdapter[CreateOutput] = TypeAdapter(CreateOutput)
+_UPDATE: TypeAdapter[UpdateOutput] = TypeAdapter(UpdateOutput)
 
 
 def _slot(item: JsonValue, field: str) -> int | None:
@@ -334,7 +334,7 @@ def parse_output(raw: RawOutput) -> Parsed:
     # 답 하나가 버려진 질문은 나머지 답도 함께 버립니다.
     broken = {item.answers for item in dropped if item.answers is not None}
     if broken:
-        survivors: list[Create] = []
+        survivors: list[CreateOutput] = []
         for create in creates:
             if create.answers in broken:
                 dropped.append(Dropped(create.model_dump(), None, create.answers))

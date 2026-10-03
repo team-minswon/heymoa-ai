@@ -7,32 +7,41 @@ import anyio
 import pytest
 from sqlalchemy import event
 
-from heymoa.application.dto.meeting_analysis.agenda import AgendaSummary
-from heymoa.application.dto.meeting_analysis.assignment import AssignmentDrafts
-from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob, MeetingAnalysisRequest
+from heymoa.application.dto.meeting_analysis.agenda import AgendaSummaryDto
+from heymoa.application.dto.meeting_analysis.assignment import AssignmentDraftsDto
+from heymoa.application.dto.meeting_analysis.job import (
+    MeetingAnalysisJobDto,
+    MeetingAnalysisRequestDto,
+)
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
-    EvaluationDrafts,
-    EvaluationResult,
-    RegionFailure,
-    RegionSuccess,
-    RelationResult,
+    EvaluationDraftsDto,
+    EvaluationResultDto,
+    RegionFailureDto,
+    RegionSuccessDto,
+    RelationResultDto,
 )
 from heymoa.application.dto.meeting_analysis.run import (
-    MeetingRun,
+    MeetingAnalysisRunDto,
     MeetingRunStatus,
 )
-from heymoa.application.dto.project_knowledge import KnowledgeReader
+from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.transcript_search import TranscriptIndexer
 from heymoa.application.policies.callback import CallbackTarget
-from heymoa.application.services.meeting_execution import MeetingExecution
-from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGeneration
+from heymoa.application.services.meeting_analysis.meeting_execution_service import (
+    MeetingExecutionService,
+)
+from heymoa.application.services.meeting_analysis.meeting_generation_service import (
+    AgendaRoute,
+    MeetingGenerationService,
+)
 from heymoa.domain.entities.transcript import Transcript
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
 from heymoa.infrastructure.agent.analysis.relations_drafts_graph import LangGraphRelationsDrafts
-from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
-from heymoa.infrastructure.persistence.meeting_archive import input_version
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
+from heymoa.infrastructure.persistence.runs.meeting_analysis_run_dao import MeetingAnalysisRunDao
+from heymoa.infrastructure.persistence.runs.meeting_archive import input_version
 from tests.doubles.ports import (
     EmptyAgendas,
     EmptyProjects,
@@ -45,6 +54,7 @@ from tests.integration import test_meeting_analysis_runs as storage
 
 # 같은 Postgres 수명과 원본 fixture로 저장·lock·실행 재진입을 함께 검증합니다.
 factory = storage.factory
+database = storage.database
 meeting = storage.meeting
 job = storage.job
 
@@ -58,13 +68,16 @@ class Generation:
         self.release: anyio.Event | None = None
         self.closed = False
 
-    async def find_failure(self, job: MeetingAnalysisJob) -> RegionFailure | None:
+    async def find_failure(self, job: MeetingAnalysisJobDto) -> RegionFailureDto | None:
         return None
 
     async def generate_regions(
-        self, job: MeetingAnalysisJob, failure: RegionFailure | None
+        self, job: MeetingAnalysisJobDto, failure: RegionFailureDto | None
     ) -> AsyncGenerator[
-        tuple[AnalysisRegion, RegionSuccess[RelationResult | EvaluationResult] | RegionFailure]
+        tuple[
+            AnalysisRegion,
+            RegionSuccessDto[RelationResultDto | EvaluationResultDto] | RegionFailureDto,
+        ]
     ]:
         try:
             for region in AnalysisRegion:
@@ -79,21 +92,21 @@ class Generation:
                         raise RuntimeError("process stopped")
                     if self.short:
                         return
-                    yield region, RegionFailure("EVALUATION_FAILED", "평가에 실패했습니다.")
+                    yield region, RegionFailureDto("EVALUATION_FAILED", "평가에 실패했습니다.")
                 else:
-                    yield region, RegionSuccess(Tsid(902), RelationResult((), ()))
+                    yield region, RegionSuccessDto(Tsid(902), RelationResultDto((), ()))
         finally:
             self.closed = True
 
 
 class Notifier:
-    def __init__(self, runs: PgMeetingRuns) -> None:
+    def __init__(self, runs: MeetingAnalysisRunDao) -> None:
         self.runs = runs
-        self.calls: list[tuple[MeetingRun, CallbackTarget]] = []
+        self.calls: list[tuple[MeetingAnalysisRunDto, CallbackTarget]] = []
         self.fail = False
 
-    async def notify(self, run: MeetingRun, target: CallbackTarget) -> None:
-        assert await self.runs.load(run.run_id) == run
+    async def notify(self, run: MeetingAnalysisRunDto, target: CallbackTarget) -> None:
+        assert await self.runs.find_by_id(run.run_id) == run
         assert run.status is MeetingRunStatus.TERMINAL
         self.calls.append((run, target))
         if self.fail:
@@ -101,9 +114,13 @@ class Notifier:
 
 
 @pytest.fixture
-def request_body(job: MeetingAnalysisJob) -> MeetingAnalysisRequest:
-    return MeetingAnalysisRequest(
-        job.request_id, job.inputs, job.requested, job.callback, KnowledgeReader(Tsid(1), Tsid(2))
+def request_body(job: MeetingAnalysisJobDto) -> MeetingAnalysisRequestDto:
+    return MeetingAnalysisRequestDto(
+        job.request_id,
+        job.inputs,
+        job.requested,
+        job.callback,
+        KnowledgeReaderDto(Tsid(1), Tsid(2)),
     )
 
 
@@ -131,15 +148,15 @@ class Indexing:
 
 
 def _execution(
-    factory: Any,
+    database: TransactionRunner,
     indexing: TranscriptIndexer,
     timeout: float = 60.0,
-    report_regions: Callable[[MeetingRun], None] | None = None,
-) -> tuple[MeetingExecution, Generation, Notifier]:
-    runs = PgMeetingRuns(factory)
+    report_regions: Callable[[MeetingAnalysisRunDto], None] | None = None,
+) -> tuple[MeetingExecutionService, Generation, Notifier]:
+    runs = MeetingAnalysisRunDao(database)
     generation = Generation()
     notifier = Notifier(runs)
-    service = MeetingExecution(
+    service = MeetingExecutionService(
         runs,
         generation,
         notifier,
@@ -154,49 +171,55 @@ def _execution(
 
 
 @pytest.fixture
-def setup(factory: Any) -> tuple[MeetingExecution, PgMeetingRuns, Generation, Notifier]:
-    service, generation, notifier = _execution(factory, idle_indexing(), timeout=1.0)
+def setup(
+    database: TransactionRunner,
+) -> tuple[MeetingExecutionService, MeetingAnalysisRunDao, Generation, Notifier]:
+    service, generation, notifier = _execution(database, idle_indexing(), timeout=1.0)
     return service, notifier.runs, generation, notifier
 
 
-async def test_색인이_실패해도_분석_결과를_전달합니다(factory: Any, request_body: Any) -> None:
-    service, _, notifier = _execution(factory, Indexing(error=OSError("색인 DB 가 죽었습니다")))
+async def test_색인이_실패해도_분석_결과를_전달합니다(
+    database: TransactionRunner, request_body: Any
+) -> None:
+    service, _, notifier = _execution(database, Indexing(error=OSError("색인 DB 가 죽었습니다")))
     await service.execute(request_body)
     assert len(notifier.calls) == 1
 
 
 async def test_색인이_시간을_넘기면_접고_분석_결과를_전달합니다(
-    factory: Any, request_body: Any
+    database: TransactionRunner, request_body: Any
 ) -> None:
     indexing = Indexing(seconds=5.0)
-    service, _, notifier = _execution(factory, indexing, timeout=0.05)
+    service, _, notifier = _execution(database, indexing, timeout=0.05)
     await service.execute(request_body)
     assert (len(notifier.calls), indexing.cancelled) == (1, True)
 
 
 async def test_정상_종료는_색인이_끝난_뒤에_실행을_돌려줍니다(
-    factory: Any, request_body: Any
+    database: TransactionRunner, request_body: Any
 ) -> None:
     indexing = Indexing(seconds=0.2)
-    service, _, _ = _execution(factory, indexing)
+    service, _, _ = _execution(database, indexing)
     await service.execute(request_body)
     assert indexing.finished
 
 
 async def test_전달이_실패하면_색인을_접고_전달_예외를_그대로_올립니다(
-    factory: Any, request_body: Any
+    database: TransactionRunner, request_body: Any
 ) -> None:
     indexing = Indexing(seconds=5.0)
-    service, _, notifier = _execution(factory, indexing)
+    service, _, notifier = _execution(database, indexing)
     notifier.fail = True
     with pytest.raises(OSError, match="ACK lost"):
         await service.execute(request_body)
     assert indexing.cancelled
 
 
-async def test_바깥_취소는_색인까지_접고_취소를_올립니다(factory: Any, request_body: Any) -> None:
+async def test_바깥_취소는_색인까지_접고_취소를_올립니다(
+    database: TransactionRunner, request_body: Any
+) -> None:
     indexing = Indexing(seconds=5.0)
-    service, generation, _ = _execution(factory, indexing)
+    service, generation, _ = _execution(database, indexing)
     generation.release = anyio.Event()
     running = asyncio.create_task(service.execute(request_body))
     await generation.entered.wait()
@@ -214,7 +237,7 @@ async def test_동시_재접수와_실행은_하나의_생성으로_수렴합니
     accepted = await service.accept(request_body)
     assert accepted.status is MeetingRunStatus.ACCEPTED and not generation.calls
     generation.release = anyio.Event()
-    completed: list[MeetingRun] = []
+    completed: list[MeetingAnalysisRunDto] = []
 
     async def execute() -> None:
         completed.append(await service.execute(request_body))
@@ -268,10 +291,10 @@ async def test_전달_ACK_유실은_저장된_동일_결과만_재전달합니�
 
 
 async def test_보관_실패는_다음_생성과_전달을_막습니다(
-    factory: Any, setup: Any, request_body: Any
+    database: TransactionRunner, setup: Any, request_body: Any
 ) -> None:
     service, runs, generation, notifier = setup
-    engine = factory.kw["bind"].sync_engine
+    engine = database.engine
 
     def fail(*args: Any) -> None:
         if args[2].startswith("UPDATE") and "results=" in args[2]:
@@ -298,28 +321,28 @@ async def test_누락_영역은_성공_빈_결과가_되지_않습니다(setup: 
 
 @pytest.mark.parametrize("code", ["NOT_READY", "NEW_SOURCE_REQUIRED", "PROGRESS_READ_FAILED"])
 async def test_준비_실패는_보관하고_재요청에_관측됩니다(
-    factory: Any, request_body: Any, code: str
+    database: TransactionRunner, factory: Any, request_body: Any, code: str
 ) -> None:
     class Readiness:
-        async def find_failure(self, inputs: Any) -> RegionFailure:
-            return RegionFailure(code, "준비에 실패했습니다.")
+        async def find_failure(self, inputs: Any) -> RegionFailureDto:
+            return RegionFailureDto(code, "준비에 실패했습니다.")
 
     class Model:
-        async def generate_evaluation(self, *args: Any) -> EvaluationDrafts:
+        async def generate_evaluation(self, *args: Any) -> EvaluationDraftsDto:
             pytest.fail("준비 실패 뒤 모델을 호출했습니다")
 
-        async def generate_assignments(self, *args: Any) -> AssignmentDrafts:
+        async def generate_assignments(self, *args: Any) -> AssignmentDraftsDto:
             pytest.fail("준비 실패 뒤 모델을 호출했습니다")
 
         async def generate_project_relations(self, *args: Any) -> Any:
             pytest.fail("준비 실패 뒤 모델을 호출했습니다")
 
-    runs = PgMeetingRuns(factory)
+    runs = MeetingAnalysisRunDao(database)
     notifier = Notifier(runs)
-    service = MeetingExecution(
+    service = MeetingExecutionService(
         runs,
         LangGraphMeetingGeneration(
-            MeetingGeneration(
+            MeetingGenerationService(
                 Readiness(),
                 Model(),
                 result_version_factory=new_tsid,
@@ -347,7 +370,7 @@ async def test_취소는_전파하고_lock_해제_뒤에만_중단을_종결합�
 ) -> None:
     service, runs, generation, notifier = setup
     generation.release = anyio.Event()
-    completed: list[MeetingRun] = []
+    completed: list[MeetingAnalysisRunDto] = []
 
     async def execute() -> None:
         completed.append(await service.execute(request_body))
@@ -363,13 +386,13 @@ async def test_취소는_전파하고_lock_해제_뒤에만_중단을_종결합�
 
 
 async def test_중단_종결_저장_실패는_접수_응답으로_숨기지_않습니다(
-    factory: Any, setup: Any, request_body: Any
+    database: TransactionRunner, setup: Any, request_body: Any
 ) -> None:
     service, runs, generation, notifier = setup
     generation.crash = True
     with pytest.raises(RuntimeError):
         await service.execute(request_body)
-    engine = factory.kw["bind"].sync_engine
+    engine = database.engine
 
     def fail(*args: Any) -> None:
         if args[2].startswith("UPDATE"):
@@ -387,24 +410,26 @@ async def test_중단_종결_저장_실패는_접수_응답으로_숨기지_않�
     assert terminal.results[0].version == Tsid(902)
 
 
-async def test_단순_재접수가_예약된_생성을_막지_않습니다(factory: Any, request_body: Any) -> None:
+async def test_단순_재접수가_예약된_생성을_막지_않습니다(
+    database: TransactionRunner, request_body: Any
+) -> None:
     reached = anyio.Event()
     release = anyio.Event()
 
-    class PausedRead(PgMeetingRuns):
+    class PausedRead(MeetingAnalysisRunDao):
         pause = True
 
-        async def load(self, run_id: Tsid) -> MeetingRun | None:
+        async def find_by_id(self, run_id: Tsid) -> MeetingAnalysisRunDto | None:
             if self.pause:
                 self.pause = False
                 reached.set()
                 await release.wait()
-            return await super().load(run_id)
+            return await super().find_by_id(run_id)
 
-    runs = PausedRead(factory)
+    runs = PausedRead(database)
     generation = Generation()
     notifier = Notifier(runs)
-    service = MeetingExecution(
+    service = MeetingExecutionService(
         runs,
         generation,
         notifier,
@@ -432,34 +457,34 @@ async def test_단순_재접수가_예약된_생성을_막지_않습니다(facto
 
 
 async def test_한_판_기한을_넘기면_끝난_영역을_실어_종결_콜백을_보냅니다(
-    factory: Any, request_body: Any
+    database: TransactionRunner, factory: Any, request_body: Any
 ) -> None:
     class Ready:
         async def find_failure(self, inputs: Any) -> None:
             return None
 
     class HangingEvaluation:
-        async def generate_evaluation(self, *args: Any) -> EvaluationDrafts:
+        async def generate_evaluation(self, *args: Any) -> EvaluationDraftsDto:
             await asyncio.sleep(3600)
             raise AssertionError("기한이 먼저 끊습니다")
 
-        async def generate_assignments(self, *args: Any) -> AssignmentDrafts:
-            return AssignmentDrafts(())
+        async def generate_assignments(self, *args: Any) -> AssignmentDraftsDto:
+            return AssignmentDraftsDto(())
 
         async def generate_project_relations(self, *args: Any) -> Any:
             raise AssertionError("도착 항목이 없어 부르지 않습니다")
 
     class HangingAgendas:
-        async def summarize_agendas(self, *args: Any) -> AgendaSummary:
+        async def summarize_agendas(self, *args: Any) -> AgendaSummaryDto:
             await asyncio.sleep(3600)
             raise AssertionError("기한이 먼저 끊습니다")
 
-    runs = PgMeetingRuns(factory)
+    runs = MeetingAnalysisRunDao(database)
     notifier = Notifier(runs)
-    service = MeetingExecution(
+    service = MeetingExecutionService(
         runs,
         LangGraphMeetingGeneration(
-            MeetingGeneration(
+            MeetingGenerationService(
                 Ready(),
                 HangingEvaluation(),
                 result_version_factory=new_tsid,
@@ -491,10 +516,10 @@ async def test_한_판_기한을_넘기면_끝난_영역을_실어_종결_콜백
 
 
 async def test_종결한_판의_영역_결과는_한_번만_알리고_재전달은_다시_알리지_않습니다(
-    factory: Any, request_body: Any
+    database: TransactionRunner, request_body: Any
 ) -> None:
-    reported: list[MeetingRun] = []
-    service, _, _ = _execution(factory, idle_indexing(), report_regions=reported.append)
+    reported: list[MeetingAnalysisRunDto] = []
+    service, _, _ = _execution(database, idle_indexing(), report_regions=reported.append)
     terminal = await service.execute(request_body)
     await service.execute(request_body)
     await service.accept(request_body)
@@ -502,20 +527,20 @@ async def test_종결한_판의_영역_결과는_한_번만_알리고_재전달�
 
 
 async def test_생성_스트림이_일찍_끝나_중단으로_닫아도_한_번만_알립니다(
-    factory: Any, request_body: Any
+    database: TransactionRunner, request_body: Any
 ) -> None:
-    reported: list[MeetingRun] = []
-    service, generation, _ = _execution(factory, idle_indexing(), report_regions=reported.append)
+    reported: list[MeetingAnalysisRunDto] = []
+    service, generation, _ = _execution(database, idle_indexing(), report_regions=reported.append)
     generation.short = True
     terminal = await service.execute(request_body)
     assert reported == [terminal]
 
 
 async def test_죽은_판을_재진입이_중단으로_닫을_때_한_번만_알립니다(
-    factory: Any, request_body: Any
+    database: TransactionRunner, request_body: Any
 ) -> None:
-    reported: list[MeetingRun] = []
-    service, generation, _ = _execution(factory, idle_indexing(), report_regions=reported.append)
+    reported: list[MeetingAnalysisRunDto] = []
+    service, generation, _ = _execution(database, idle_indexing(), report_regions=reported.append)
     generation.crash = True
     with pytest.raises(RuntimeError, match="process stopped"):
         await service.execute(request_body)
@@ -524,10 +549,12 @@ async def test_죽은_판을_재진입이_중단으로_닫을_때_한_번만_알
     assert reported == [recovered]
 
 
-async def test_알리기가_실패해도_결과는_전달합니다(factory: Any, request_body: Any) -> None:
-    def broken(run: MeetingRun) -> None:
+async def test_알리기가_실패해도_결과는_전달합니다(
+    database: TransactionRunner, request_body: Any
+) -> None:
+    def broken(run: MeetingAnalysisRunDto) -> None:
         raise RuntimeError("meter down")
 
-    service, _, notifier = _execution(factory, idle_indexing(), report_regions=broken)
+    service, _, notifier = _execution(database, idle_indexing(), report_regions=broken)
     await service.execute(request_body)
     assert len(notifier.calls) == 1
