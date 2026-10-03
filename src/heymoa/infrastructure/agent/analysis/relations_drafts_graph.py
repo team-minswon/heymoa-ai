@@ -8,7 +8,8 @@
 취소는 그대로 올립니다(`docs/decisions/2026-10-01-dag-flows-use-langgraph.md`).
 """
 
-from typing import Any, TypedDict
+import operator
+from typing import Annotated, Any, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
@@ -29,6 +30,7 @@ from heymoa.application.services.meeting_relations_generation import (
     generate_assignment_drafts,
     generate_project_drafts,
 )
+from heymoa.infrastructure.observability.step_timing import Span, StepReport, stage_seconds, timed
 
 __all__ = ["LangGraphRelationsDrafts"]
 
@@ -38,6 +40,7 @@ class _State(TypedDict, total=False):
     relations: RefinedRelations
     assignments: AssignmentDrafts
     project: tuple[ProjectRelationInput, ProjectRelationDrafts]
+    spans: Annotated[list[Span], operator.add]
 
 
 class LangGraphRelationsDrafts:
@@ -47,12 +50,18 @@ class LangGraphRelationsDrafts:
         refiner: RelationRefiner,
         projects: ProjectRelationTargets,
         assignment_window: int,
+        report_steps: StepReport = lambda _run, _seconds: None,
     ) -> None:
-        """`assignment_window` 는 할 일 인용 발화 앞뒤로 함께 싣는 발화 수입니다."""
+        """`assignment_window` 는 할 일 인용 발화 앞뒤로 함께 싣는 발화 수입니다.
+
+        `report_steps` 는 갈래별 시간을 관측에 넘깁니다. 영역 시간은 가장 느린 갈래가 정합니다.
+        """
         self._graph = _build_graph(generator, refiner, projects, assignment_window)
+        self._report_steps = report_steps
 
     async def generate_drafts(self, job: MeetingAnalysisJob) -> RelationsDrafts:
         state = await self._graph.ainvoke({"job": job}, {"run_name": "meeting-relations-drafts"})
+        self._report_steps(job.run_id, stage_seconds(state["spans"]))
         project, project_relations = state["project"]
         return RelationsDrafts(state["relations"], state["assignments"], project, project_relations)
 
@@ -80,7 +89,7 @@ def _build_graph(
         ("assignments", assignments),
         ("project", project),
     ):
-        graph.add_node(name, node)
+        graph.add_node(name, timed(name, node))
         graph.add_edge(START, name)
         graph.add_edge(name, END)
     return graph.compile()

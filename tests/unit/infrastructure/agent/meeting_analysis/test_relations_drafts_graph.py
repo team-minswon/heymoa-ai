@@ -110,3 +110,17 @@ async def test_관계_다듬기_실패는_그대로_올립니다(meeting: Meetin
         await LangGraphRelationsDrafts(branches, branches, branches, 3).generate_drafts(
             _job(meeting)
         )
+
+
+async def test_갈래별_시간을_회의마다_한_번_넘깁니다(meeting: MeetingInput) -> None:
+    reports: list[frozenset[str]] = []
+    branches = _Branches()
+    drafts = LangGraphRelationsDrafts(
+        branches,
+        branches,
+        branches,
+        3,
+        lambda _run, seconds: reports.append(frozenset(seconds)),
+    )
+    await drafts.generate_drafts(_job(meeting))
+    assert reports == [frozenset({"relations", "assignments", "project"})]

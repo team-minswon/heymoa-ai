@@ -100,3 +100,18 @@ async def test_덩어리_다듬기가_시간을_넘기면_그_덩어리만_초�
         [(r.source, r.target) for r in refined.relations],
         refined.report.failures,
     ) == ([(ref(meeting, "T1"), ref(meeting, "D1"))], (UnitFailure.TIMEOUT,))
+
+
+async def test_다듬기_한_판의_단계_시간을_노드_이름으로_한_번_넘깁니다(
+    meeting: MeetingInput,
+) -> None:
+    reports: list[tuple[str, ...]] = []
+    refiner = LangGraphRelationRefiner(
+        Silent(),
+        POLICIES.relations,
+        LIMITS,
+        None,
+        report_steps=lambda _run, seconds: reports.append(tuple(seconds)),
+    )
+    await refiner.refine_relations(meeting, Tsid(401))
+    assert reports == [("inherit", "plan", "link", "assemble")]
