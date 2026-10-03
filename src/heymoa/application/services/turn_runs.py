@@ -98,6 +98,7 @@ class TurnRuns:
         self._drain_seconds = drain_seconds
         self._drain_settle_seconds = drain_settle_seconds
         self._cut: set[asyncio.Task[None]] = set()
+        self._stopping: set[asyncio.Task[None]] = set()
 
     @property
     def draining(self) -> bool:
@@ -143,6 +144,8 @@ class TurnRuns:
 
     def _release(self, task: asyncio.Task[None]) -> None:
         self._tasks.discard(task)
+        self._cut.discard(task)
+        self._stopping.discard(task)
         self._freed.set()
 
     async def drain(self) -> None:
@@ -164,8 +167,11 @@ class TurnRuns:
         logger.warning(
             "드레인 상한을 넘긴 턴을 멈춥니다: 턴=%s", sorted(task.get_name() for task in late)
         )
-        self._cut.update(late)
-        for task in late:
+        # 정리 중인 태스크에 취소가 한 번 더 닿으면 락 해제의 await 가 끊깁니다(anyio 의 shield 는
+        # 태스크 취소를 못 막습니다). 사용자 중지가 이미 취소한 턴은 다시 취소하지 않고 기다립니다.
+        cutting = late - self._stopping
+        self._cut.update(cutting)
+        for task in cutting:
             task.cancel()
         _, stuck = await asyncio.wait(late, timeout=self._drain_settle_seconds)
         if stuck:
@@ -214,18 +220,19 @@ class TurnRuns:
     async def _notify_restart(self, turn_id: str) -> None:
         """드레인이 끊은 턴이 server 에 이유를 남깁니다. 소스는 이미 닫혀 락이 풀렸습니다.
 
-        사용자가 이미 중지한 턴이면 스트림이 안 씁니다. 쓰기 도중 또 취소돼도 프레임은 끝까지 씁니다.
+        사용자가 이미 중지한 턴이면 스트림이 안 씁니다. 쓰기는 `TERMINAL_DEADLINE_SECONDS` 까지만 기다리고 거둡니다.
         """
         logger.warning("드레인 상한을 넘겨 턴을 끊었습니다: turn_id=%s", turn_id)
-        with suppress(TimeoutError, asyncio.CancelledError):
-            await asyncio.wait_for(
-                asyncio.shield(
-                    self._fail(
-                        turn_id, ServiceRestartingError("서버가 업데이트되어 턴을 멈췄습니다")
-                    )
-                ),
-                TERMINAL_DEADLINE_SECONDS,
-            )
+        write = asyncio.create_task(
+            self._fail(turn_id, ServiceRestartingError("서버가 업데이트되어 턴을 멈췄습니다"))
+        )
+        try:
+            await asyncio.wait({write}, timeout=TERMINAL_DEADLINE_SECONDS)
+        finally:
+            # 한도를 넘긴 쓰기는 거두어 둡니다. 남기면 자원이 닫힌 뒤에 닿습니다.
+            if not write.done():
+                write.cancel()
+                await asyncio.wait({write})
 
     async def _watch(self, turn_id: str, run: asyncio.Task[None]) -> None:
         while True:
@@ -242,7 +249,10 @@ class TurnRuns:
                 )
                 continue
             if cancelled:
-                run.cancel()
+                # 드레인이 이미 취소한 턴이면 두 번째 취소가 소스 정리(락 해제)를 끊습니다.
+                if run not in self._cut:
+                    self._stopping.add(run)
+                    run.cancel()
                 return
 
     async def _relay(self, events: AsyncGenerator[TurnEvent, None], turn_id: str) -> None:

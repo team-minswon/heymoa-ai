@@ -695,3 +695,78 @@ async def test_드레인_상한이_없으면_끝까지_기다린다(stream: Stre
     await runs.drain()
 
     assert stream.names(TURN) == ["token", "message_end"]
+
+
+async def _slow_cleanup(source: _Source, seconds: float) -> AsyncGenerator[TurnEvent, None]:
+    """닫을 때 I/O 를 기다리는 소스입니다(락 해제). 그 사이 또 취소가 닿으면 `closed` 가 안 섭니다."""
+    try:
+        yield TextDelta("가")
+        await asyncio.sleep(3600)
+    finally:
+        # 취소 한 번은 이 정리가 끝까지 가야 합니다. 두 번째 취소는 이 대기를 끊습니다.
+        await asyncio.sleep(seconds)
+        source.closed = True
+
+
+async def test_드레인_취소_중에_사용자_중지가_겹쳐도_소스_정리는_끝까지_간다(
+    stream: Stream,
+) -> None:
+    """감시자의 취소가 한 번 더 닿으면 락 해제가 끊겨 다음 턴이 기한까지 기다립니다."""
+    source = _Source([])
+    runs = TurnRuns(
+        stream,
+        _code_wire,
+        watch_seconds=0.01,
+        turn_timeout_seconds=3600.0,
+        drain_seconds=0.05,
+        drain_settle_seconds=2.0,
+    )
+    runs.start(_slow_cleanup(source, 0.3), turn_id=TURN, chat_id=CHAT)
+    drained = asyncio.create_task(runs.drain())
+    await asyncio.sleep(0.1)  # 드레인이 취소해 정리 중입니다
+    stream.cancelled.add(TURN)  # 이때 사용자가 중지합니다
+
+    await asyncio.wait_for(drained, timeout=5)
+
+    assert source.closed
+
+
+async def test_사용자_중지로_정리_중인_턴을_드레인이_또_취소하지_않는다(stream: Stream) -> None:
+    source = _Source([])
+    runs = TurnRuns(
+        stream,
+        _code_wire,
+        watch_seconds=0.01,
+        turn_timeout_seconds=3600.0,
+        drain_seconds=0.15,
+        drain_settle_seconds=2.0,
+    )
+    runs.start(_slow_cleanup(source, 0.5), turn_id=TURN, chat_id=CHAT)
+    await asyncio.sleep(0.03)
+    stream.cancelled.add(TURN)  # 중지가 먼저 정리를 시작합니다
+
+    await asyncio.wait_for(runs.drain(), timeout=5)
+
+    assert source.closed
+
+
+async def test_종료_프레임_쓰기가_막혀도_쓰기_태스크가_남지_않는다(
+    stream: Stream, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """한도 뒤에도 쓰기가 살아 있으면 자원이 닫힌 뒤에 닿습니다."""
+
+    async def hung(turn_id: str, event: str, data: str) -> bool:
+        if event == "error":
+            await asyncio.sleep(3600)
+        return True
+
+    monkeypatch.setattr(stream, "append", hung)
+    monkeypatch.setattr("heymoa.application.services.turn_runs.TERMINAL_DEADLINE_SECONDS", 0.05)
+    before = asyncio.all_tasks()
+    runs = _capped(stream)
+    runs.start(_forever(_Source([])), turn_id=TURN, chat_id=CHAT)
+
+    await asyncio.wait_for(runs.drain(), timeout=5)
+    await asyncio.sleep(0)
+
+    assert asyncio.all_tasks() <= before

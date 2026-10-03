@@ -67,7 +67,7 @@ class Manifest(BaseModel):
     tools: ToolsPolicy
     server_reads: ServerReadRetryPolicy
     chat_admission: ChatAdmissionPolicy = ChatAdmissionPolicy()
-    chat_drain: ChatDrainPolicy = ChatDrainPolicy()
+    chat_drain: ChatDrainPolicy
     policies: PolicyFiles
 
 
