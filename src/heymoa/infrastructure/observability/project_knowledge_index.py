@@ -12,6 +12,8 @@ from opentelemetry.metrics import Meter
 from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.project_knowledge_index import (
+    AxisFloor,
+    EligibleAxes,
     KnowledgeAxes,
     ProjectKnowledgeIndex,
 )
@@ -20,7 +22,9 @@ from heymoa.application.services.failure_sites import failure_where
 __all__ = ["KnowledgeIndexObserver", "KnowledgeIndexRecorder", "MeasuredProjectKnowledgeIndex"]
 
 logger = logging.getLogger(__name__)
-type Operation = Literal["load_version", "replace_items", "load_items", "measure_axes"]
+type Operation = Literal[
+    "load_version", "replace_items", "load_items", "measure_axes", "measure_eligible"
+]
 type Outcome = Literal["success", "failure", "cancelled"]
 
 
@@ -81,6 +85,13 @@ class MeasuredProjectKnowledgeIndex:
         self, project_id: Tsid, queries: tuple[str, ...]
     ) -> tuple[tuple[KnowledgeAxes, ...], ...]:
         return await self._measured("measure_axes", self._inner.measure_axes(project_id, queries))
+
+    async def measure_eligible(
+        self, project_id: Tsid, queries: tuple[str, ...], floor: AxisFloor
+    ) -> EligibleAxes:
+        return await self._measured(
+            "measure_eligible", self._inner.measure_eligible(project_id, queries, floor)
+        )
 
     async def _measured[T](self, operation: Operation, call: Coroutine[Any, Any, T]) -> T:
         started = self._monotonic()

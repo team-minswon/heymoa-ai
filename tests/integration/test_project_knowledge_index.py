@@ -14,6 +14,11 @@ from heymoa.application.dto.assignee import PersonAssignee, SpeakerLabelAssignee
 from heymoa.application.dto.meeting_analysis.input import ParticipantKind
 from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
+from heymoa.application.interfaces.project_knowledge_index import (
+    AxisFloor,
+    EligibleAxes,
+    KnowledgeAxes,
+)
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
@@ -207,6 +212,25 @@ async def test_항목이_없는_프로젝트는_질의를_임베딩하지_않습
     assert (await store.measure_axes(PROJECT, ("배포",)), embeddings.texts) == (((),), [])
 
 
+async def test_항목이_없는_프로젝트는_문턱_측정에서도_질의를_임베딩하지_않고_잰_쌍이_0입니다(
+    index: tuple[PgProjectKnowledgeIndex, _Embeddings],
+) -> None:
+    store, embeddings = index
+    measured = await store.measure_eligible(PROJECT, ("배포",), AxisFloor(0.0, 0.0))
+    assert (measured, embeddings.texts) == (EligibleAxes(((),), 0), [])
+
+
+async def test_제공자가_질의_벡터를_덜_주면_의미_축을_비우지_않고_실패합니다(
+    index: tuple[PgProjectKnowledgeIndex, _Embeddings],
+) -> None:
+    """질의와 벡터 배열의 길이가 다르면 SQL 이 모자란 쪽을 NULL 로 채워 의미 축이 조용히 사라집니다."""
+    store, embeddings = index
+    await store.replace_items(PROJECT, 3, (_item(FIRST, 1, "금요일에 배포한다"),))
+    embeddings.short = True
+    with pytest.raises(ValueError):
+        await store.measure_eligible(PROJECT, ("배포", "회고"), AxisFloor(0.0, 0.0))
+
+
 async def test_읽은_항목은_할_일_상태와_근거를_그대로_돌려주고_없는_참조는_뺍니다(
     index: tuple[PgProjectKnowledgeIndex, _Embeddings],
 ) -> None:
@@ -277,3 +301,121 @@ async def test_담당과_기한만_바뀐_할_일을_교체하면_새_담당과_
     await store.replace_items(PROJECT, 3, (before,))
     await store.replace_items(PROJECT, 4, (after,))
     assert await store.load_items(PROJECT, (after.reference,)) == (after,)
+
+
+def _unit(*weights: tuple[int, float]) -> list[float]:
+    vector = [0.0] * 1536
+    for position, weight in weights:
+        vector[position] = weight
+    norm = sum(value * value for value in vector) ** 0.5
+    return [value / norm for value in vector]
+
+
+_VECTORS = {
+    "금요일에 배포한다": _unit((0, 1.0)),
+    "배포 담당은 민수": _unit((1, 1.0)),
+    "회고는 격주로 한다": _unit((2, 1.0)),
+    "배포 일정": _unit((0, 0.8), (1, 0.6)),
+}
+"""질의 `배포 일정` 은 첫 항목과 코사인 0.8, 둘째와 0.6, 셋째와 0 입니다."""
+
+
+class _Vectors(_Embeddings):
+    async def aembed_documents(self, texts: list[str]) -> list[list[float]]:
+        self.texts.extend(texts)
+        return [_VECTORS[text] for text in texts]
+
+
+@pytest.fixture
+async def scored(schema: str) -> AsyncIterator[PgProjectKnowledgeIndex]:
+    """항목 셋을 넣고 셋째의 임베딩을 비웁니다. 의미 축이 없는 항목은 표면 축으로만 넘어야 합니다."""
+    sync = create_engine(schema)
+    with sync.begin() as conn:
+        conn.execute(text("TRUNCATE project_knowledge_index, project_knowledge_versions"))
+    engine = create_async_engine(schema, POOL, BUDGET)
+    store = PgProjectKnowledgeIndex(create_session_factory(engine), _Vectors(), 64)
+    await store.replace_items(
+        PROJECT,
+        3,
+        (
+            _item(FIRST, 1, "금요일에 배포한다"),
+            _item(SECOND, 1, "배포 담당은 민수"),
+            _item(THIRD, 1, "회고는 격주로 한다"),
+        ),
+    )
+    with sync.begin() as conn:
+        conn.execute(
+            text("UPDATE project_knowledge_index SET embedding = NULL WHERE item_id = :item_id"),
+            {"item_id": str(THIRD)},
+        )
+    sync.dispose()
+    yield store
+    await engine.dispose()
+
+
+async def test_질의_벡터를_한_번만_바꿔도_축_값은_쌍마다_잰_값과_같습니다(
+    scored: PgProjectKnowledgeIndex, schema: str
+) -> None:
+    sync = create_engine(schema)
+    with sync.connect() as conn:
+        expected_surface = [
+            conn.execute(text("SELECT similarity(:a, '배포 일정')"), {"a": content}).scalar_one()
+            for content in ("금요일에 배포한다", "배포 담당은 민수", "회고는 격주로 한다")
+        ]
+    sync.dispose()
+    (axes,) = await scored.measure_axes(PROJECT, ("배포 일정",))
+    assert (
+        [item.surface for item in axes],
+        [None if item.semantic is None else round(item.semantic, 6) for item in axes],
+    ) == (expected_surface, [0.8, 0.6, None])
+
+
+async def test_문턱을_넘은_축만_돌려주는_결과는_전체를_재고_거른_결과와_같습니다(
+    scored: PgProjectKnowledgeIndex,
+) -> None:
+    """임베딩 없는 항목과 의미 점수로만 넘는 항목이 Python 규칙과 같은 쪽으로 갈리는지 봅니다."""
+    (every,) = await scored.measure_axes(PROJECT, ("배포 일정",))
+    floor = AxisFloor(surface=every[1].surface, semantic=0.7)
+
+    def passes(item: KnowledgeAxes) -> bool:
+        return item.surface >= floor.surface or (
+            item.semantic is not None and item.semantic >= floor.semantic
+        )
+
+    eligible = await scored.measure_eligible(PROJECT, ("배포 일정",), floor)
+    assert (eligible.per_query, eligible.pairs) == ((tuple(filter(passes, every)),), 3)
+
+
+async def test_표면_점수가_문턱과_정확히_같은_항목은_넘은_것으로_봅니다(
+    scored: PgProjectKnowledgeIndex, schema: str
+) -> None:
+    """읽어 온 축 값은 반올림된 문자열이라 문턱으로 되넘기면 경계보다 조금 아래가 됩니다. 원래 값을 따로 읽습니다."""
+    sync = create_engine(schema)
+    with sync.connect() as conn:
+        exact = conn.execute(
+            text("SELECT CAST(similarity('배포 담당은 민수', '배포 일정') AS double precision)")
+        ).scalar_one()
+    sync.dispose()
+    eligible = await scored.measure_eligible(
+        PROJECT, ("배포 일정",), AxisFloor(surface=exact, semantic=1.0)
+    )
+    assert [item.reference.id for item in eligible.per_query[0]] == [SECOND]
+
+
+async def test_영벡터라_의미_점수가_NaN인_항목은_의미_문턱을_넘은_것으로_보지_않습니다(
+    scored: PgProjectKnowledgeIndex, schema: str
+) -> None:
+    """Postgres 는 `NaN` 을 어느 수보다 크게 비교합니다. 그대로 두면 모든 항목이 의미 문턱을 넘습니다."""
+    sync = create_engine(schema)
+    with sync.begin() as conn:
+        conn.execute(
+            text(
+                "UPDATE project_knowledge_index SET embedding = CAST(:zero AS vector) "
+                "WHERE item_id = :item_id"
+            ),
+            {"zero": str([0.0] * 1536), "item_id": str(SECOND)},
+        )
+    sync.dispose()
+    floor = AxisFloor(surface=1.0, semantic=0.7)
+    eligible = await scored.measure_eligible(PROJECT, ("배포 일정",), floor)
+    assert [item.reference for item in eligible.per_query[0]] == [ApprovedReference(FIRST, 1)]
