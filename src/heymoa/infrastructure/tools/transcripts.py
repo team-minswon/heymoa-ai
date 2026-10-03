@@ -23,10 +23,10 @@ from heymoa.application.dto.notes import (
 from heymoa.application.dto.turn_events import ToolTarget
 from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
 from heymoa.application.policies.chat import RenderingLimits
-from heymoa.application.services.chat_references import ChatReferences
+from heymoa.application.services.chat.chat_references import ChatReferences
+from heymoa.application.services.chat.search.passages import fuse_hits, open_windows, pick_lines
+from heymoa.application.services.chat.search.scoped_search import search_scope_first
 from heymoa.application.services.failure_sites import failure_where
-from heymoa.application.services.passages import fuse_hits, open_windows, pick_lines
-from heymoa.application.services.scoped_search import search_scope_first
 from heymoa.domain.exceptions import ContextUnavailableError, DomainError
 from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.observability.retrieval import record_channels

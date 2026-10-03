@@ -8,8 +8,8 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 
-from heymoa.application.services.chat_message import ChatMessageService
-from heymoa.application.services.turn_runs import TurnRunService
+from heymoa.application.services.chat.chat_message_service import ChatMessageService
+from heymoa.application.services.chat.turn_run_service import TurnRunService
 from heymoa.presentation.services import Services
 
 __all__ = [

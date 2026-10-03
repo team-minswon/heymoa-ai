@@ -10,7 +10,10 @@ from heymoa.application.dto.meeting_analysis.input import AppliedRangeDto, Meeti
 from heymoa.application.dto.meeting_analysis.progress import AnalysisAttemptDto, AnalysisProgressDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import ReadinessWaitPolicy
-from heymoa.application.services.meeting_readiness import MeetingReadinessService, assess_readiness
+from heymoa.application.services.meeting_analysis.meeting_readiness_service import (
+    MeetingReadinessService,
+    assess_readiness,
+)
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus, LaneStatus
 
 NOW = datetime(2026, 9, 29, 9, 0, tzinfo=UTC)

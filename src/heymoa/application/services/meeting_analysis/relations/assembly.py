@@ -24,8 +24,8 @@ from heymoa.application.dto.meeting_analysis.refinement import (
 from heymoa.application.dto.meeting_analysis.result import MeetingRelationDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.relations import RelationPolicy
-from heymoa.application.services.meeting_references import resolve_citations
-from heymoa.application.services.meeting_relation_refinement import build_relation
+from heymoa.application.services.meeting_analysis.references import resolve_citations
+from heymoa.application.services.meeting_analysis.relations.refinement import build_relation
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 
 __all__ = ["assemble_relations", "to_relations"]

@@ -5,7 +5,7 @@ from collections.abc import Awaitable, Sequence
 from typing import Any
 
 from heymoa.application.dto.notes import WorkspaceNotesDto
-from heymoa.application.services.chat_references import ChatReferences
+from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.domain.exceptions import DomainError
 
 __all__ = ["MAX_QUERIES", "gather_queries", "to_note_ids", "to_queries"]

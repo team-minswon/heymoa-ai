@@ -4,7 +4,7 @@ from opentelemetry.metrics import Meter
 
 from heymoa.application.dto.relations import RelationCountsDto
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.services.relations.flow import (
+from heymoa.application.services.relations.live_relation_service import (
     RelationRunReport,
     RelationSkip,
     RelationTickReport,

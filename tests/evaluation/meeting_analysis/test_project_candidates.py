@@ -31,8 +31,12 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeReaderDto,
 )
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.services.project_candidates import ProjectCandidateService
-from heymoa.application.services.project_index_sync import ProjectIndexSyncService
+from heymoa.application.services.project_analysis.project_candidate_service import (
+    ProjectCandidateService,
+)
+from heymoa.application.services.project_analysis.project_index_sync_service import (
+    ProjectIndexSyncService,
+)
 from heymoa.domain.value_objects.knowledge_graph import TraversalOutcome
 from heymoa.infrastructure.container import Settings
 from heymoa.infrastructure.container.adapters import build_embeddings_source

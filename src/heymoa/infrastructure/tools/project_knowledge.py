@@ -19,7 +19,7 @@ from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
 from heymoa.application.policies.chat import RenderingLimits
-from heymoa.application.services.chat_references import KnowledgeHandle
+from heymoa.application.services.chat.chat_references import KnowledgeHandle
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.infrastructure.external.http import FailureError
 from heymoa.infrastructure.rendering.project_knowledge import (

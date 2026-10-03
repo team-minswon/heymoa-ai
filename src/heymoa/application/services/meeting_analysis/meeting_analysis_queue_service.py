@@ -14,7 +14,9 @@ from heymoa.application.dto.meeting_analysis.run import (
 )
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.meeting_analysis import MeetingAnalysisRequests
-from heymoa.application.services.meeting_execution import MeetingExecutionService
+from heymoa.application.services.meeting_analysis.meeting_execution_service import (
+    MeetingExecutionService,
+)
 
 __all__ = ["MeetingAnalysisQueueService"]
 

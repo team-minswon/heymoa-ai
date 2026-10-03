@@ -19,7 +19,7 @@ from heymoa.application.dto.turn_events import (
     ToolTarget,
     TurnEvent,
 )
-from heymoa.application.services.chat_references import ChatReferences
+from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.infrastructure.agent.chatbot.branches import refusal
 from heymoa.infrastructure.agent.chatbot.state import MESSAGES, AgentState
 from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents

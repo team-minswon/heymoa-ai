@@ -143,7 +143,7 @@ class TurnMetrics:
     claims: int = 0
     uncited_claims: int = 0
     unknown_marks: int = 0
-    """채팅 답의 인용 그림자 관문이 센 수입니다(`application/services/chat_citations.py`).
+    """채팅 답의 인용 그림자 관문이 센 수입니다(`application/services/chat/citation_check.py`).
 
     답의 줄 수, 그중 표식 없는 줄 수, 번호표에 없는 번호를 가리킨 표식 수입니다. 막지 않고
     세기만 합니다.

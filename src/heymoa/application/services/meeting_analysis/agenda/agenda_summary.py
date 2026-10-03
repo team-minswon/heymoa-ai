@@ -18,13 +18,13 @@ from heymoa.application.dto.meeting_analysis.summary import (
     SummaryResultDto,
 )
 from heymoa.application.policies.meeting_analysis import AgendaSummaryPolicy
-from heymoa.application.services.meeting_agenda_readings import (
+from heymoa.application.services.meeting_analysis.agenda.agenda_readings import (
     AgendaReading,
     LeadSynthesis,
     display_text,
 )
-from heymoa.application.services.meeting_agendas import Agendas
-from heymoa.application.services.meeting_skeleton import build_skeleton
+from heymoa.application.services.meeting_analysis.agenda.agendas import Agendas
+from heymoa.application.services.meeting_analysis.agenda.skeleton import build_skeleton
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
 from heymoa.domain.value_objects.proposal import ProposalStatus
 

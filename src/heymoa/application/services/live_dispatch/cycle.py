@@ -58,7 +58,7 @@ from heymoa.application.services.live_dispatch.validation import (
     ExpectedSnapshot,
     validate_snapshot,
 )
-from heymoa.application.services.relations.flow import LiveRelationService
+from heymoa.application.services.relations.live_relation_service import LiveRelationService
 from heymoa.application.services.run_claims import let_go
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus
 

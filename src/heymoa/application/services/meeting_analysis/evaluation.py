@@ -8,7 +8,7 @@ from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.dto.meeting_analysis.result import EvaluationAxis, EvaluationResultDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import EvaluationRubric
-from heymoa.application.services.meeting_references import DroppedObservation
+from heymoa.application.services.meeting_analysis.references import DroppedObservation
 from heymoa.domain.value_objects.proposal import ProposalKind
 
 __all__ = ["EvaluationReport", "EvaluationRoute", "apply_rubric", "build_evaluation_report"]

@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from heymoa.application.services.turn_runs import TurnRunService
+from heymoa.application.services.chat.turn_run_service import TurnRunService
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.container import Settings, container
 from heymoa.presentation.app import create_app

@@ -9,7 +9,9 @@ import pytest
 from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequestDto
 from heymoa.application.dto.project_analysis.run import ProjectRunConflictError
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.services.project_analysis_queue import ProjectAnalysisQueueService
+from heymoa.application.services.project_analysis.project_analysis_queue_service import (
+    ProjectAnalysisQueueService,
+)
 
 REQUEST_ID = "0000000000001"
 PAYLOAD = {

@@ -17,7 +17,7 @@ from tests.doubles.ports import Deleted
 from tests.factories.policies import LANE
 from heymoa.application.interfaces.live.judge import PropositionJudge
 from heymoa.application.policies.judgement import JudgementPolicy
-from heymoa.application.services.relations.flow import LiveRelationService
+from heymoa.application.services.relations.live_relation_service import LiveRelationService
 from heymoa.infrastructure.policies.loading import load_policies
 
 from tests.unit.application.live.dispatch.data import *

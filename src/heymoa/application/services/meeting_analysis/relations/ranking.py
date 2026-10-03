@@ -12,7 +12,7 @@ from heymoa.application.dto.meeting_analysis.refinement import RelationClusterDt
 from heymoa.application.interfaces.proposal_index import ProposalScoreDto, RelatedQueryDto
 from heymoa.application.policies.classification import RetrievalPolicy
 from heymoa.application.services.live.retrieval import rank_proposals
-from heymoa.application.services.meeting_clusters import ClusterItems
+from heymoa.application.services.meeting_analysis.agenda.clusters import ClusterItems
 
 __all__ = ["rank_representatives", "related_probes"]
 

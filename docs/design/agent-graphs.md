@@ -515,7 +515,7 @@ profile 은 사용자가 지금 있는 페이지(활성 범위)마다 하나이�
 | `tools/{notes,transcripts,github,linear}` | `specs` | `tool_specs` |
 | `tools/spec.py` | `one_line` | `to_one_line` |
 | `application/policies/chat.py` | `select` · `connected` | `select_profile` · `connected_providers` |
-| `application/services/chat_message.py` | `resolve` | `resolve_approval` |
+| `application/services/chat/chat_message_service.py` | `resolve` | `resolve_approval` |
 | `presentation/sse.py` · `handlers.py` | `frames` · `_Source.next` · `_describe` · `_body` | `to_frames` · `next_event` · `_describe_errors` · `_error_response` |
 
 `stream/events.py` 는 둘로 갈랐다. 스트림을 가리는 일(`events.py`)과 사람이 읽을 도구

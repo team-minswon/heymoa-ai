@@ -6,7 +6,7 @@
 
 import re
 
-from heymoa.application.services.chat_references import ChatReferences
+from heymoa.application.services.chat.chat_references import ChatReferences
 
 __all__ = ["INTERNAL_TERMS", "count_internal_terms", "count_reference_numbers"]
 

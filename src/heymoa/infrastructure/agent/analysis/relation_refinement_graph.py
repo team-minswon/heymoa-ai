@@ -34,13 +34,13 @@ from heymoa.application.interfaces.relations import RelationEventRepository
 from heymoa.application.policies.classification import RetrievalPolicy
 from heymoa.application.policies.meeting_analysis import RelationRefinementPolicy
 from heymoa.application.policies.relations import RelationPolicy
-from heymoa.application.services.meeting_agenda_readings import to_unit_failure
-from heymoa.application.services.meeting_relation_assembly import assemble_relations
-from heymoa.application.services.meeting_relation_ranking import (
+from heymoa.application.services.meeting_analysis.agenda.agenda_readings import to_unit_failure
+from heymoa.application.services.meeting_analysis.relations.assembly import assemble_relations
+from heymoa.application.services.meeting_analysis.relations.ranking import (
     rank_representatives,
     related_probes,
 )
-from heymoa.application.services.meeting_relation_refinement import (
+from heymoa.application.services.meeting_analysis.relations.refinement import (
     build_link_inputs,
     inherit_relations,
     plan_clusters,

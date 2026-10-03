@@ -11,7 +11,7 @@ from heymoa.application.dto.knowledge_graph import (
 from heymoa.application.dto.project_analysis.input import ApprovedItemDto
 from heymoa.application.dto.project_knowledge import KnowledgeReaderDto, KnowledgeReadError
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.services.knowledge_graph import GraphRetriever
+from heymoa.application.services.chat.search.graph_retriever import GraphRetriever
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection, TraversalOutcome
 from tests.unit.application.knowledge_graph.graph_double import (
     PROJECT,

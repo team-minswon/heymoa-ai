@@ -39,7 +39,7 @@ from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, Meeti
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, MeetingRelationDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import AgendaSummaryPolicy
-from heymoa.application.services.meeting_agenda_readings import (
+from heymoa.application.services.meeting_analysis.agenda.agenda_readings import (
     AgendaReading,
     LeadSynthesis,
     build_fallback_reading,
@@ -49,15 +49,19 @@ from heymoa.application.services.meeting_agenda_readings import (
     to_unit_failure,
     validate_agenda_starts,
 )
-from heymoa.application.services.meeting_agenda_reconciliation import (
+from heymoa.application.services.meeting_analysis.agenda.agenda_reconciliation import (
     Reconciliation,
     apply_reconciliation,
     build_reconciliation_input,
     split_agendas,
 )
-from heymoa.application.services.meeting_agenda_summary import build_summary
-from heymoa.application.services.meeting_agendas import Agendas, build_agendas, order_proposals
-from heymoa.application.services.meeting_lead_candidates import lead_candidates
+from heymoa.application.services.meeting_analysis.agenda.agenda_summary import build_summary
+from heymoa.application.services.meeting_analysis.agenda.agendas import (
+    Agendas,
+    build_agendas,
+    order_proposals,
+)
+from heymoa.application.services.meeting_analysis.agenda.lead_candidates import lead_candidates
 from heymoa.infrastructure.observability import ABORTED, ERROR, OK, Callbacks, measure
 
 __all__ = ["AgendaSummaryGenerator", "LangGraphAgendaSummarizer"]

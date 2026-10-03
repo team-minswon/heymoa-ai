@@ -12,7 +12,9 @@ from heymoa.application.dto.meeting_analysis.run import (
     MeetingRunConflictError,
 )
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.services.meeting_analysis_queue import MeetingAnalysisQueueService
+from heymoa.application.services.meeting_analysis.meeting_analysis_queue_service import (
+    MeetingAnalysisQueueService,
+)
 
 REQUEST_ID = "0000000000001"
 PAYLOAD = {

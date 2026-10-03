@@ -13,8 +13,8 @@ from heymoa.application.interfaces.relations import (
     RelationQueueRepository,
 )
 from heymoa.application.services.live_dispatch import LiveDispatchService
-from heymoa.application.services.live_dispatch.indexing import LiveIndexService
-from heymoa.application.services.relations.flow import LiveRelationService
+from heymoa.application.services.live_dispatch.live_index_service import LiveIndexService
+from heymoa.application.services.relations.live_relation_service import LiveRelationService
 from heymoa.application.services.relations.stage import RelationStage
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.live.relations.graph import LangGraphRelationFlow

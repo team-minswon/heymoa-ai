@@ -19,8 +19,8 @@ from heymoa.application.interfaces.project_knowledge_index import (
     KnowledgeScoreDto,
     ProjectKnowledgeRepository,
 )
-from heymoa.application.services.chat_references import KnowledgeHandle
-from heymoa.application.services.knowledge_graph import GraphRetriever
+from heymoa.application.services.chat.chat_references import KnowledgeHandle
+from heymoa.application.services.chat.search.graph_retriever import GraphRetriever
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.knowledge_graph import build_hop
 from tests.factories.chat import context

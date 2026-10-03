@@ -24,7 +24,7 @@ from heymoa.application.dto.meeting_analysis.project_relation import (
 )
 from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.services.meeting_project_relations import (
+from heymoa.application.services.meeting_analysis.relations.project_relations import (
     ProjectRelationScreening,
     screen_project_relations,
 )

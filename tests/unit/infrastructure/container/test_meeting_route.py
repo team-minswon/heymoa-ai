@@ -5,7 +5,7 @@ from typing import Any, cast
 import httpx
 import pytest
 
-from heymoa.application.services.meeting_generation import AgendaRoute
+from heymoa.application.services.meeting_analysis.meeting_generation_service import AgendaRoute
 from heymoa.infrastructure.config.settings import DatabaseSettings, RuntimeSettings
 from heymoa.infrastructure.container.analysis_lanes import (
     build_meeting_analysis,

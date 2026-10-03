@@ -18,7 +18,10 @@ from heymoa.application.dto.meeting_analysis.result import MeetingRelationDto
 from heymoa.application.dto.meeting_analysis.summary import RelationKeyDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import AgendaSummaryPolicy
-from heymoa.application.services.meeting_agendas import build_agendas, order_proposals
+from heymoa.application.services.meeting_analysis.agenda.agendas import (
+    build_agendas,
+    order_proposals,
+)
 from heymoa.domain.value_objects.change import CitationRole
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus

@@ -35,7 +35,7 @@ from heymoa.application.interfaces.proposal_index import (
     ShortlistQueryDto,
 )
 from heymoa.application.interfaces.turn_stream import TurnStream
-from heymoa.application.services.transcript_indexing import TranscriptIndexingService
+from heymoa.application.services.transcript_indexing_service import TranscriptIndexingService
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.domain.value_objects.transcript_unit import TranscriptUnitVo
 

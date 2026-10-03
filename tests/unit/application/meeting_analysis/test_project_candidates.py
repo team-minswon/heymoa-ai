@@ -35,9 +35,13 @@ from heymoa.application.interfaces.project_knowledge_index import (
     ScoreFloorDto,
 )
 from heymoa.application.policies.meeting_analysis import ProjectCandidatePolicy
-from heymoa.application.services.knowledge_graph import GraphRetriever
-from heymoa.application.services.project_candidates import ProjectCandidateService
-from heymoa.application.services.project_index_sync import ProjectIndexSyncService
+from heymoa.application.services.chat.search.graph_retriever import GraphRetriever
+from heymoa.application.services.project_analysis.project_candidate_service import (
+    ProjectCandidateService,
+)
+from heymoa.application.services.project_analysis.project_index_sync_service import (
+    ProjectIndexSyncService,
+)
 
 
 class _Knowledge:

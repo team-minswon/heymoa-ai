@@ -21,8 +21,11 @@ from heymoa.application.dto.meeting_analysis.run import (
 )
 from heymoa.application.dto.meeting_analysis.summary import ClusterSetDto, SummaryResultDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.services.meeting_evaluation import EvaluationReport
-from heymoa.application.services.meeting_references import DroppedObservation, ObservationDrop
+from heymoa.application.services.meeting_analysis.evaluation import EvaluationReport
+from heymoa.application.services.meeting_analysis.references import (
+    DroppedObservation,
+    ObservationDrop,
+)
 from heymoa.infrastructure.observability.meeting_analysis import MeetingAnalysisObserver
 from heymoa.infrastructure.observability.metrics import TurnMetrics
 

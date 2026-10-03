@@ -6,7 +6,7 @@ from langchain.tools import ToolRuntime
 
 from heymoa.application.dto.notes import NoteProposalsDto, ProposalRevisionDto
 from heymoa.application.interfaces.proposal_search import FoundProposalDto
-from heymoa.application.services.chat_references import ProposalHandle
+from heymoa.application.services.chat.chat_references import ProposalHandle
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.runtime import AgentContext

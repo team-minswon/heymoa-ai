@@ -16,7 +16,7 @@ from heymoa.application.dto.meeting_analysis.result import (
     RelationResultDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.services.meeting_references import (
+from heymoa.application.services.meeting_analysis.references import (
     resolve_citations,
     resolve_label,
     screen_evaluation,

@@ -25,7 +25,7 @@ from heymoa.application.interfaces.meeting_analysis import (
     ProjectRelationTargets,
     RelationRefiner,
 )
-from heymoa.application.services.meeting_relations_generation import (
+from heymoa.application.services.meeting_analysis.relations.generation import (
     generate_assignment_drafts,
     generate_project_drafts,
 )

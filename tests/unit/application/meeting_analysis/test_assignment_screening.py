@@ -24,7 +24,7 @@ from heymoa.application.dto.meeting_analysis.input import (
     ProposalReferenceDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.services.meeting_assignments import (
+from heymoa.application.services.meeting_analysis.relations.assignments import (
     AssignmentScreening,
     resolve_assignee,
     screen_assignments,

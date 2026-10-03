@@ -15,8 +15,11 @@ from heymoa.application.dto.meeting_analysis.agenda import (
     ReconciliationInputDto,
 )
 from heymoa.application.dto.meeting_analysis.summary import SummarySentenceDto
-from heymoa.application.services.meeting_agenda_readings import AgendaReading, display_text
-from heymoa.application.services.meeting_agendas import Agendas
+from heymoa.application.services.meeting_analysis.agenda.agenda_readings import (
+    AgendaReading,
+    display_text,
+)
+from heymoa.application.services.meeting_analysis.agenda.agendas import Agendas
 
 __all__ = [
     "Reconciliation",

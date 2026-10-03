@@ -13,8 +13,8 @@ import httpx
 import redis.asyncio as valkey
 from langgraph.checkpoint.base import BaseCheckpointSaver
 
-from heymoa.application.services.chat_message import ChatMessageService
-from heymoa.application.services.turn_runs import TurnRunService
+from heymoa.application.services.chat.chat_message_service import ChatMessageService
+from heymoa.application.services.chat.turn_run_service import TurnRunService
 from heymoa.infrastructure.agent.chatbot.runner import build_chat_runner
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry

@@ -12,9 +12,16 @@ from heymoa.application.dto.meeting_analysis.run import MeetingRunConflictError
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.policies.callback import TrustedOrigins
 from heymoa.application.policies.meeting_analysis import ReadinessWaitPolicy
-from heymoa.application.services.meeting_execution import MeetingExecutionService
-from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGenerationService
-from heymoa.application.services.meeting_readiness import MeetingReadinessService
+from heymoa.application.services.meeting_analysis.meeting_execution_service import (
+    MeetingExecutionService,
+)
+from heymoa.application.services.meeting_analysis.meeting_generation_service import (
+    AgendaRoute,
+    MeetingGenerationService,
+)
+from heymoa.application.services.meeting_analysis.meeting_readiness_service import (
+    MeetingReadinessService,
+)
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
 from heymoa.infrastructure.agent.analysis.relation_refinement_graph import LangGraphRelationRefiner

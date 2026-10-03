@@ -11,7 +11,7 @@ from collections.abc import Callable, Iterator
 from langchain_core.messages import AIMessage, ToolMessage
 
 from heymoa.application.dto.turn_events import ToolFinished, ToolStarted, ToolStatus
-from heymoa.application.services.chat_references import ChatReferences
+from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.infrastructure.rendering.data_tags import strip_tags
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult

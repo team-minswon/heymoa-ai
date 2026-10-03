@@ -25,7 +25,7 @@ from heymoa.application.dto.meeting_analysis.input import (
     ProposalReferenceDto,
 )
 from heymoa.application.identifiers.ordinals import OrdinalTable
-from heymoa.application.services.meeting_references import (
+from heymoa.application.services.meeting_analysis.references import (
     REJECTED_BY_SCHEMA,
     resolve_citations,
     resolve_slot,

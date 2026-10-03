@@ -26,7 +26,10 @@ from heymoa.application.dto.meeting_analysis.result import (
 from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
-from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGenerationService
+from heymoa.application.services.meeting_analysis.meeting_generation_service import (
+    AgendaRoute,
+    MeetingGenerationService,
+)
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.analysis.agenda_graph import LangGraphAgendaSummarizer
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator

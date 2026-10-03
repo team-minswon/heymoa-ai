@@ -1,7 +1,7 @@
 """할 일 목록이 의존 순서대로 풀리고, 못 도는 할 일은 막힘으로 끝나는가."""
 
 from heymoa.application.dto.chat_plan import Todo, TodoStatus
-from heymoa.application.services.chat_plan import ready, revise_plan, settle
+from heymoa.application.services.chat.plan import ready, revise_plan, settle
 
 
 def _todo(id: str, *after: str, status: TodoStatus = "pending", finding: str = "") -> Todo:

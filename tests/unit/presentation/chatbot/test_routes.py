@@ -11,7 +11,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from heymoa.application.dto.turn_events import TextDelta, TurnFinished
-from heymoa.application.services.turn_runs import TurnRunService
+from heymoa.application.services.chat.turn_run_service import TurnRunService
 from heymoa.domain.exceptions import ApprovalNotFoundError
 from heymoa.domain.value_objects.approval import ApprovalDecision, ApprovalResolutionVo
 from heymoa.presentation.schemas.events import entry_of

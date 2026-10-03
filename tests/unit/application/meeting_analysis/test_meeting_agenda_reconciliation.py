@@ -7,8 +7,10 @@ from heymoa.application.dto.meeting_analysis.agenda import (
 from heymoa.application.dto.meeting_analysis.input import ProposalReferenceDto
 from heymoa.application.dto.meeting_analysis.summary import SummarySentenceDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.services.meeting_agenda_readings import AgendaReading
-from heymoa.application.services.meeting_agenda_reconciliation import apply_reconciliation
+from heymoa.application.services.meeting_analysis.agenda.agenda_readings import AgendaReading
+from heymoa.application.services.meeting_analysis.agenda.agenda_reconciliation import (
+    apply_reconciliation,
+)
 
 
 def _conclusion(n: int) -> SummarySentenceDto:

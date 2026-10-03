@@ -7,8 +7,8 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from heymoa.application.services.chat_message import ChatMessageService
-from heymoa.application.services.turn_runs import TurnRunService
+from heymoa.application.services.chat.chat_message_service import ChatMessageService
+from heymoa.application.services.chat.turn_run_service import TurnRunService
 
 __all__ = ["Services"]
 

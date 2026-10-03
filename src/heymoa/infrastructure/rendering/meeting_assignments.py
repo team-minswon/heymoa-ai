@@ -8,7 +8,7 @@ from typing import Any
 
 from heymoa.application.dto.meeting_analysis.assignment import AssignmentInputDto
 from heymoa.application.dto.meeting_analysis.input import MeetingProposalDto, ProposalReferenceDto
-from heymoa.application.services.meeting_references import proposal_tables
+from heymoa.application.services.meeting_analysis.references import proposal_tables
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.rendering.meeting_transcript import (
     render_participants,

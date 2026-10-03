@@ -5,7 +5,7 @@ from dataclasses import replace
 from langchain.tools import ToolRuntime
 
 from heymoa.application.dto.notes import NoteProposalsDto, ProposalRevisionDto, SpokenLineDto
-from heymoa.application.services.chat_references import ChatReferences, ProposalHandle
+from heymoa.application.services.chat.chat_references import ChatReferences, ProposalHandle
 from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
 from heymoa.infrastructure.rendering.proposals import revision_line
 from heymoa.infrastructure.runtime import AgentContext

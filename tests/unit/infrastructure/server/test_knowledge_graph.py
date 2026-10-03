@@ -21,7 +21,7 @@ from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.dto.project_knowledge import KnowledgeReaderDto, KnowledgeReadError
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.knowledge_graph import KnowledgeGraph
-from heymoa.application.services.knowledge_graph import GraphRetriever
+from heymoa.application.services.chat.search.graph_retriever import GraphRetriever
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.policies.loading import load_policies

@@ -13,7 +13,7 @@ from heymoa.application.dto.notes import (
     SpokenLineDto,
     WorkspaceNotesDto,
 )
-from heymoa.application.services.chat_references import ChatReferences
+from heymoa.application.services.chat.chat_references import ChatReferences
 
 __all__ = [
     "EMPTY_INDEX",

@@ -1,6 +1,6 @@
 """색인 서비스. 조각으로 나누는 규칙은 도메인이 갖고, 여기서 보는 것은 배선입니다."""
 
-from heymoa.application.services.transcript_indexing import TranscriptIndexingService
+from heymoa.application.services.transcript_indexing_service import TranscriptIndexingService
 from tests.doubles.ports import Measure, Search
 from tests.factories.transcripts import EMPTY
 from tests.factories.transcripts import transcript as _transcript

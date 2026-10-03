@@ -9,7 +9,7 @@ from tests.unit.application.live.dispatch.data import *
 from tests.unit.application.live.dispatch.fakes import *
 
 from heymoa.application.interfaces.proposal_index import EmbeddingFillDto
-from heymoa.application.services.live_dispatch.indexing import LiveIndexService
+from heymoa.application.services.live_dispatch.live_index_service import LiveIndexService
 from tests.doubles.ports import Deleted
 from heymoa.application.interfaces.deleted_notes import DeletedNoteRepository
 

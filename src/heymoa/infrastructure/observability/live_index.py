@@ -3,7 +3,7 @@ import logging
 from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
-from heymoa.application.services.live_dispatch.indexing import IndexTickReport
+from heymoa.application.services.live_dispatch.live_index_service import IndexTickReport
 
 logger = logging.getLogger(__name__)
 

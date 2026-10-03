@@ -27,8 +27,8 @@ from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.deleted_notes import NoteDeletionDto
 from heymoa.application.policies.callback import CallbackTarget
-from heymoa.application.services.meeting_references import resolve_citations, resolve_label
-from heymoa.application.services.meeting_relation_refinement import build_relation
+from heymoa.application.services.meeting_analysis.references import resolve_citations, resolve_label
+from heymoa.application.services.meeting_analysis.relations.refinement import build_relation
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.deleted_note_dao import DeletedNoteDao

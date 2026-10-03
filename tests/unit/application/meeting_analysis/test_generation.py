@@ -51,10 +51,15 @@ from heymoa.application.policies.meeting_analysis import (
     MeetingInputTooLargeError,
     ReadinessWaitPolicy,
 )
-from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGenerationService
-from heymoa.application.services.meeting_readiness import MeetingReadinessService
-from heymoa.application.services.meeting_references import resolve_label
-from heymoa.application.services.meeting_relation_refinement import build_relation
+from heymoa.application.services.meeting_analysis.meeting_generation_service import (
+    AgendaRoute,
+    MeetingGenerationService,
+)
+from heymoa.application.services.meeting_analysis.meeting_readiness_service import (
+    MeetingReadinessService,
+)
+from heymoa.application.services.meeting_analysis.references import resolve_label
+from heymoa.application.services.meeting_analysis.relations.refinement import build_relation
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 from heymoa.domain.value_objects.project_relation import ProjectRelationKind
@@ -481,7 +486,7 @@ async def test_생성_실패_로그도_난_위치를_남깁니다(
 
     assert isinstance(results[AnalysisRegion.EVALUATION], RegionFailureDto)
     [record] = [r for r in caplog.records if "GENERATION_FAILED" in r.getMessage()]
-    assert re.search(r"rule=meeting_generation\.\w+:\d+", record.getMessage())
+    assert re.search(r"rule=meeting_generation_service\.\w+:\d+", record.getMessage())
     assert "private-user-text" not in caplog.text
 
 

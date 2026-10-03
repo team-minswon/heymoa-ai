@@ -23,10 +23,14 @@ from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.turn_stream import TurnStream
 from heymoa.application.policies.callback import TrustedOrigins
 from heymoa.application.policies.runtime import ChatAdmissionPolicy, ChatDrainPolicy
-from heymoa.application.services.chat_message import ChatMessageService
+from heymoa.application.services.chat.chat_message_service import ChatMessageService
 from heymoa.application.services.failure_sites import failure_where
-from heymoa.application.services.meeting_execution import MeetingExecutionService
-from heymoa.application.services.project_execution import ProjectExecutionService
+from heymoa.application.services.meeting_analysis.meeting_execution_service import (
+    MeetingExecutionService,
+)
+from heymoa.application.services.project_analysis.project_execution_service import (
+    ProjectExecutionService,
+)
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors

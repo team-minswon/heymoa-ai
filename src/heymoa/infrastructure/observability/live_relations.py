@@ -4,7 +4,10 @@ from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
 from heymoa.application.dto.relations import RelationCountsDto
-from heymoa.application.services.relations.flow import RelationRunReport, RelationTickReport
+from heymoa.application.services.relations.live_relation_service import (
+    RelationRunReport,
+    RelationTickReport,
+)
 
 __all__ = ["LiveRelationObserver"]
 

@@ -23,7 +23,7 @@ from heymoa.application.dto.meeting_analysis.summary import (
     RelationKeyDto,
 )
 from heymoa.application.policies.meeting_analysis import AgendaSummaryPolicy
-from heymoa.application.services.meeting_clusters import ClusterItems
+from heymoa.application.services.meeting_analysis.agenda.clusters import ClusterItems
 from heymoa.domain.value_objects.meeting_summary import (
     CONCLUSION_KINDS,
     is_unresolved,

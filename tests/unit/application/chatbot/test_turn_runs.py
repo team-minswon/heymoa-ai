@@ -20,7 +20,7 @@ from heymoa.application.dto.turn_events import (
     TurnFinished,
 )
 from heymoa.application.policies.failures import code_of
-from heymoa.application.services.turn_runs import TurnRunService
+from heymoa.application.services.chat.turn_run_service import TurnRunService
 from heymoa.domain.exceptions import CapacityError, DomainError, DrainingError
 from heymoa.domain.value_objects.approval import ApprovalRequestVo
 from tests.doubles.ports import Stream
@@ -169,7 +169,7 @@ async def test_사건_밖_실패는_메시지_없이_자리를_남긴다(
         raise RuntimeError("checkpoint DB 가 죽었습니다")
         yield  # pragma: no cover
 
-    with caplog.at_level(logging.ERROR, logger="heymoa.application.services.turn_runs"):
+    with caplog.at_level(logging.ERROR, logger="heymoa.application.services.chat.turn_run_service"):
         runs.start(broken(), turn_id=TURN, chat_id=CHAT)
         await _settled(runs)
 
@@ -765,7 +765,9 @@ async def test_종료_프레임_쓰기가_막혀도_쓰기_태스크가_남지_�
         return True
 
     monkeypatch.setattr(stream, "append", hung)
-    monkeypatch.setattr("heymoa.application.services.turn_runs.TERMINAL_DEADLINE_SECONDS", 0.05)
+    monkeypatch.setattr(
+        "heymoa.application.services.chat.turn_run_service.TERMINAL_DEADLINE_SECONDS", 0.05
+    )
     before = asyncio.all_tasks()
     runs = _capped(stream)
     runs.start(_forever(_Source([])), turn_id=TURN, chat_id=CHAT)

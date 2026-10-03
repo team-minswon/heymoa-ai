@@ -2,7 +2,7 @@
 
 from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.services.chat_references import (
+from heymoa.application.services.chat.chat_references import (
     ChatReferences,
     KnowledgeHandle,
     ProposalHandle,

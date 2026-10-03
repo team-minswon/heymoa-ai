@@ -11,7 +11,7 @@ from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
-from heymoa.application.services.meeting_readiness import assess_readiness
+from heymoa.application.services.meeting_analysis.meeting_readiness_service import assess_readiness
 from heymoa.infrastructure.persistence.runs.meeting_archive import input_version, snapshot_job
 
 __all__ = ["history"]

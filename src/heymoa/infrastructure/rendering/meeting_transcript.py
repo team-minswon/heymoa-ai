@@ -6,7 +6,7 @@ from typing import Any
 from heymoa.application.dto.assignee import ParticipantAssigneeDto
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.services.meeting_assignments import participant_table
+from heymoa.application.services.meeting_analysis.relations.assignments import participant_table
 
 __all__ = ["render_participants", "render_speakers", "render_utterances"]
 

@@ -25,16 +25,16 @@ from heymoa.application.dto.meeting_analysis.refinement import (
 from heymoa.application.dto.meeting_analysis.result import MeetingRelationDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.proposal_index import ProposalScoreDto
-from heymoa.application.services.meeting_references import resolve_label
-from heymoa.application.services.meeting_relation_assembly import (
+from heymoa.application.services.meeting_analysis.references import resolve_label
+from heymoa.application.services.meeting_analysis.relations.assembly import (
     assemble_relations,
     to_relations,
 )
-from heymoa.application.services.meeting_relation_ranking import (
+from heymoa.application.services.meeting_analysis.relations.ranking import (
     rank_representatives,
     related_probes,
 )
-from heymoa.application.services.meeting_relation_refinement import (
+from heymoa.application.services.meeting_analysis.relations.refinement import (
     build_link_inputs,
     build_relation,
     inherit_relations,

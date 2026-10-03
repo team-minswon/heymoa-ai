@@ -7,7 +7,10 @@ from tests.unit.application.project_analysis import test_values as values
 from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto, ProjectSnapshotDto
 from heymoa.application.dto.project_analysis.summary import ApprovedSourceDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.services.project_references import SummaryReading, to_summary_reading
+from heymoa.application.services.project_analysis.references import (
+    SummaryReading,
+    to_summary_reading,
+)
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.analysis.outputs.project_summary import SummaryOutput
 

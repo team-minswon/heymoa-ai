@@ -11,7 +11,7 @@ from heymoa.application.dto.notes import SpokenLineDto
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
-from heymoa.application.services.chat_references import ChatReferences
+from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegmentVo
 from heymoa.domain.value_objects.search import SearchHitVo
 from heymoa.infrastructure.rendering import transcripts

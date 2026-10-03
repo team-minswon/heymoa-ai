@@ -14,7 +14,9 @@ from heymoa.application.dto.project_analysis.summary import ProjectSummaryDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.policies.project_analysis import ProjectInputTooLargeError
-from heymoa.application.services.project_generation import ProjectGenerationService
+from heymoa.application.services.project_analysis.project_generation_service import (
+    ProjectGenerationService,
+)
 from tests.unit.application.project_analysis import test_references as references
 
 snapshot = references.snapshot

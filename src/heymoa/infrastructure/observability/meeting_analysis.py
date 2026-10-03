@@ -13,7 +13,7 @@ from heymoa.application.dto.meeting_analysis.result import (
 )
 from heymoa.application.dto.meeting_analysis.run import MeetingAnalysisRunDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.services.meeting_evaluation import EvaluationReport
+from heymoa.application.services.meeting_analysis.evaluation import EvaluationReport
 from heymoa.infrastructure.observability.metrics import TurnMetrics
 
 __all__ = ["MeetingAnalysisObserver"]

@@ -30,7 +30,7 @@ from heymoa.application.dto.meeting_analysis.input import (
     ParticipantKind,
 )
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.services.meeting_assignments import (
+from heymoa.application.services.meeting_analysis.relations.assignments import (
     AssignmentScreening,
     screen_assignments,
     select_assignment_windows,

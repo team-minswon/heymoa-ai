@@ -24,7 +24,7 @@ from heymoa.application.dto.meeting_analysis.result import MeetingRelationDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import RelationRefinementPolicy
 from heymoa.application.policies.relations import RelationPolicy
-from heymoa.application.services.meeting_clusters import ClusterItems
+from heymoa.application.services.meeting_analysis.agenda.clusters import ClusterItems
 from heymoa.application.services.relations.candidates import CandidateScope, compose_candidates
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 from heymoa.domain.value_objects.proposal import ProposalKind

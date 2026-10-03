@@ -17,7 +17,7 @@ from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
 from heymoa.application.interfaces.project_knowledge_index import ProjectKnowledgeRepository
 from heymoa.application.interfaces.proposal_search import ProposalReader
 from heymoa.application.interfaces.transcript_search import TranscriptReader
-from heymoa.application.services.chat_references import ChatReferences
+from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.infrastructure.external.http import Transport
 from heymoa.infrastructure.tools.spec import ToolSpec

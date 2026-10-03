@@ -1,7 +1,7 @@
 """그림자 관문이 답의 줄과 표식을 어떻게 세나. 막지는 않고 세기만 합니다."""
 
-from heymoa.application.services.chat_citations import CitationCheck, check_citations
-from heymoa.application.services.chat_references import ChatReferences
+from heymoa.application.services.chat.chat_references import ChatReferences
+from heymoa.application.services.chat.citation_check import CitationCheck, check_citations
 
 
 def _references() -> ChatReferences:

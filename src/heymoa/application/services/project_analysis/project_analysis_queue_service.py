@@ -12,7 +12,9 @@ from typing import Any
 from heymoa.application.dto.project_analysis.run import ProjectRunConflictError
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.project_analysis import ProjectAnalysisRequests
-from heymoa.application.services.project_execution import ProjectExecutionService
+from heymoa.application.services.project_analysis.project_execution_service import (
+    ProjectExecutionService,
+)
 
 __all__ = ["ProjectAnalysisQueueService"]
 

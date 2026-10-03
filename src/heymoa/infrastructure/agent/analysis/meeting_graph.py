@@ -34,7 +34,7 @@ from heymoa.application.dto.meeting_analysis.result import (
     RelationResultDto,
 )
 from heymoa.application.dto.meeting_analysis.summary import SummaryResultDto
-from heymoa.application.services.meeting_generation import (
+from heymoa.application.services.meeting_analysis.meeting_generation_service import (
     MeetingGenerationService,
     Outcome,
     close_summary,

@@ -41,8 +41,8 @@ from heymoa.application.interfaces.transcript_units import BatchUnitDto, Transcr
 from heymoa.application.policies.judgement import JudgementPolicy
 from heymoa.application.policies.runtime import BatchGatePolicy
 from heymoa.application.services.live_dispatch import LiveDispatchService
-from heymoa.application.services.live_dispatch.indexing import LiveIndexService
-from heymoa.application.services.relations.flow import LiveRelationService
+from heymoa.application.services.live_dispatch.live_index_service import LiveIndexService
+from heymoa.application.services.relations.live_relation_service import LiveRelationService
 from heymoa.application.services.relations.stage import RelationStage
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus
 from heymoa.infrastructure.agent.live.relations.graph import LangGraphRelationFlow

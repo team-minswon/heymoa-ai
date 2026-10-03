@@ -16,7 +16,7 @@ from langchain_core.messages import AIMessage, ToolCall
 from sqlalchemy import create_engine, text
 
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.services.transcript_indexing import TranscriptIndexingService
+from heymoa.application.services.transcript_indexing_service import TranscriptIndexingService
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegmentVo
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.persistence.search import TranscriptIndexDao

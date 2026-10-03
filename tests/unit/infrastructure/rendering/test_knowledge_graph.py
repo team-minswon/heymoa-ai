@@ -2,7 +2,7 @@ from dataclasses import replace
 
 from heymoa.application.dto.knowledge_graph import TraversalResultDto
 from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedRelationDto
-from heymoa.application.services.chat_references import ChatReferences, KnowledgeHandle
+from heymoa.application.services.chat.chat_references import ChatReferences, KnowledgeHandle
 from heymoa.domain.value_objects.knowledge_graph import TraversalOutcome
 from heymoa.infrastructure.rendering.knowledge_graph import render_hop
 from tests.unit.application.knowledge_graph.graph_double import PROJECT, item, relation

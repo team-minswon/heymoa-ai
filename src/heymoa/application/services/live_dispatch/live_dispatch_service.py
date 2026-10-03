@@ -43,7 +43,7 @@ from heymoa.application.services.live_dispatch.discovery import (
     DiscoveredNote,
     discover_notes,
 )
-from heymoa.application.services.live_dispatch.intake import Intake, NoteIntakeService
+from heymoa.application.services.live_dispatch.note_intake_service import Intake, NoteIntakeService
 from heymoa.application.services.live_dispatch.outcomes import lane_status_for
 from heymoa.application.services.live_dispatch.reports import (
     DispatchExecutionReport,
@@ -56,7 +56,7 @@ from heymoa.application.services.live_dispatch.validation import (
     validate_page,
     validate_stored_boundary,
 )
-from heymoa.application.services.relations.flow import LiveRelationService
+from heymoa.application.services.relations.live_relation_service import LiveRelationService
 from heymoa.application.services.repeated_failures import (
     FailureStreaks,
     RepeatedFailureLog,

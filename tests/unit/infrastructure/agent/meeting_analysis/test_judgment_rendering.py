@@ -18,8 +18,10 @@ from heymoa.application.dto.meeting_analysis.project_relation import (
     ProjectRelationSourceDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.services.meeting_assignments import select_assignment_windows
-from heymoa.application.services.meeting_references import resolve_label, resolve_slot
+from heymoa.application.services.meeting_analysis.references import resolve_label, resolve_slot
+from heymoa.application.services.meeting_analysis.relations.assignments import (
+    select_assignment_windows,
+)
 from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
 from heymoa.infrastructure.rendering.meeting import render_meeting
 from heymoa.infrastructure.rendering.meeting_assignments import render_assignment_input

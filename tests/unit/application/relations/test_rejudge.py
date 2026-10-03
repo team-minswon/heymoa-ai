@@ -3,7 +3,10 @@ from collections.abc import Mapping, Sequence
 from heymoa.application.dto.relations import RelationQueryDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.relations import RelationEventRepository, RelationJudge
-from heymoa.application.services.relations.rejudge import RejudgeRequest, RelationRejudgeService
+from heymoa.application.services.relations.relation_rejudge_service import (
+    RejudgeRequest,
+    RelationRejudgeService,
+)
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import (
     Actor,

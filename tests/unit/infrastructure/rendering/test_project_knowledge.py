@@ -27,7 +27,7 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeRelationDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.services.chat_references import ChatReferences, KnowledgeHandle
+from heymoa.application.services.chat.chat_references import ChatReferences, KnowledgeHandle
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.rendering import notes

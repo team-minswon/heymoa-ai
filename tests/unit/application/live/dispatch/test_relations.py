@@ -18,7 +18,10 @@ from heymoa.application.interfaces.relations import (
     RelationJudgeError,
     RelationLedgerError,
 )
-from heymoa.application.services.relations.flow import LiveRelationService, RelationSkip
+from heymoa.application.services.relations.live_relation_service import (
+    LiveRelationService,
+    RelationSkip,
+)
 from heymoa.application.services.relations.stage import RelationStage
 from heymoa.application.dto.live.change import ChangeDto
 from heymoa.domain.value_objects.change import Operation

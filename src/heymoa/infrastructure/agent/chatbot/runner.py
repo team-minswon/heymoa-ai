@@ -14,8 +14,8 @@ from heymoa.application.interfaces.project_knowledge_index import ProjectKnowled
 from heymoa.application.interfaces.proposal_search import ProposalReader
 from heymoa.application.interfaces.transcript_search import TranscriptReader
 from heymoa.application.policies.chat import ChatPolicy, ResolvedProfile
-from heymoa.application.services.knowledge_graph import GraphRetriever
-from heymoa.application.services.turn_context import TurnScopedContexts
+from heymoa.application.services.chat.search.graph_retriever import GraphRetriever
+from heymoa.application.services.chat.turn_context import TurnScopedContexts
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.infrastructure.agent.chatbot.branches.handoff.tool import is_handoff
 from heymoa.infrastructure.agent.chatbot.builder import (

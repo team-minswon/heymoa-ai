@@ -4,7 +4,7 @@ from typing import Any
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, ProposalReferenceDto
 from heymoa.application.policies.judgement import KindCriteria
 from heymoa.application.policies.meeting_analysis import EvaluationRubric
-from heymoa.application.services.meeting_references import label_of
+from heymoa.application.services.meeting_analysis.references import label_of
 from heymoa.infrastructure.rendering.meeting_transcript import render_speakers
 
 __all__ = ["render_meeting", "render_rubric"]

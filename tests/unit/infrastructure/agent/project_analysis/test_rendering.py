@@ -6,7 +6,7 @@ from tests.unit.application.project_analysis import test_values as values
 from heymoa.application.dto.assignee import SpeakerLabelAssigneeDto
 from heymoa.application.dto.project_analysis.input import ProjectSnapshotDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.services.project_references import (
+from heymoa.application.services.project_analysis.references import (
     resolve_approved,
     resolve_project_evidence,
 )

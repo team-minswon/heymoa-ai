@@ -8,7 +8,7 @@ from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.application.dto.turn_events import ApprovalRequested, TurnEvent
 from heymoa.application.interfaces.agent import AgentRunner, AgentSession
 from heymoa.application.interfaces.locking import TurnLock
-from heymoa.application.services.chat_message import ChatMessageService
+from heymoa.application.services.chat.chat_message_service import ChatMessageService
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.value_objects.approval import (
     ApprovalDecision,

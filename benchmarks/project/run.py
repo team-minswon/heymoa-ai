@@ -18,14 +18,16 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.meeting_analysis import ProjectRelationGenerator
 from heymoa.application.interfaces.project_analysis import ProjectGenerator
 from heymoa.application.policies.callback import CallbackTarget
-from heymoa.application.services.meeting_project_relations import (
+from heymoa.application.services.meeting_analysis.relations.generation import (
+    generate_project_relation_drafts,
+)
+from heymoa.application.services.meeting_analysis.relations.project_relations import (
     ProjectRelationScreening,
     screen_project_relations,
 )
-from heymoa.application.services.meeting_relations_generation import (
-    generate_project_relation_drafts,
+from heymoa.application.services.project_analysis.project_generation_service import (
+    ProjectGenerationService,
 )
-from heymoa.application.services.project_generation import ProjectGenerationService
 
 __all__ = ["relate", "summarize"]
 

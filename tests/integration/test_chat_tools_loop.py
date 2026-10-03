@@ -21,7 +21,7 @@ from sqlalchemy import create_engine, text
 
 from benchmarks.experiment.overrides import apply_overrides
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.services.transcript_indexing import TranscriptIndexingService
+from heymoa.application.services.transcript_indexing_service import TranscriptIndexingService
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegmentVo
 from heymoa.infrastructure.agent.chatbot.branches.refusal import TOOL_LIST
 from heymoa.infrastructure.llm.measure import TiktokenMeasure

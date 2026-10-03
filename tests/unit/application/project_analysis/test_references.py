@@ -10,7 +10,7 @@ from heymoa.application.dto.project_analysis.summary import (
     SummaryStatementDraftDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.services.project_references import (
+from heymoa.application.services.project_analysis.references import (
     resolve_approved_citation,
     to_summary_reading,
 )

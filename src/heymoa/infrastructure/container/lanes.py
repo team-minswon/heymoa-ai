@@ -7,7 +7,7 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from heymoa.application.interfaces.project_knowledge_index import ProjectKnowledgeRepository
 from heymoa.application.interfaces.proposal_search import ProposalReader
 from heymoa.application.interfaces.transcript_search import TranscriptReader
-from heymoa.application.services.chat_message import ChatMessageService
+from heymoa.application.services.chat.chat_message_service import ChatMessageService
 from heymoa.application.services.note_deletion import DeletedNoteSweepService, NoteDeletedHandler
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.chatbot.runner import build_chat_runner

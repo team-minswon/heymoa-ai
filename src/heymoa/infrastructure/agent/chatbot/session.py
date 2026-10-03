@@ -23,7 +23,7 @@ from heymoa.application.dto.turn_events import (
     TurnStarted,
 )
 from heymoa.application.interfaces.agent import AgentSession
-from heymoa.application.services.chat_citations import check_citations
+from heymoa.application.services.chat.citation_check import check_citations
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import DomainError
 from heymoa.domain.value_objects.approval import ApprovalDecision, ApprovalRequestVo

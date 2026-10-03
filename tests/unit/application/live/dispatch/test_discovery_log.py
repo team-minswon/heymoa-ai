@@ -5,7 +5,7 @@ import logging
 import pytest
 
 from heymoa.application.interfaces.live.errors import LiveRetryableError
-from heymoa.application.services.live_dispatch.service import _FoldedLog
+from heymoa.application.services.live_dispatch.live_dispatch_service import _FoldedLog
 
 MESSAGE = "실시간 discovery 실패를 격리했습니다"
 

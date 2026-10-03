@@ -18,7 +18,7 @@ from heymoa.application.policies.meeting_analysis import (
     MeetingAnalysisPolicy,
     MeetingInputTooLargeError,
 )
-from heymoa.application.services.meeting_references import resolve_label
+from heymoa.application.services.meeting_analysis.references import resolve_label
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.outputs.meeting import EvaluationOutput

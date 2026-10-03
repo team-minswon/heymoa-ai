@@ -15,7 +15,10 @@ from heymoa.application.policies.project_analysis import (
     require_input_budget,
 )
 from heymoa.application.services.failure_sites import failure_where
-from heymoa.application.services.project_references import SummaryReading, to_summary_reading
+from heymoa.application.services.project_analysis.references import (
+    SummaryReading,
+    to_summary_reading,
+)
 from heymoa.infrastructure.agent.analysis.outputs.project_summary import (
     ApprovedOnlySummaryOutput,
     SummaryOutput,

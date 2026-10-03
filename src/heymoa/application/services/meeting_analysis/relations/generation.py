@@ -23,12 +23,12 @@ from heymoa.application.interfaces.meeting_analysis import (
     ProjectRelationTargets,
 )
 from heymoa.application.services.failure_sites import failure_where
-from heymoa.application.services.meeting_assignments import (
+from heymoa.application.services.meeting_analysis.relations.assignments import (
     AssignmentScreening,
     screen_assignments,
     select_assignment_windows,
 )
-from heymoa.application.services.meeting_project_relations import (
+from heymoa.application.services.meeting_analysis.relations.project_relations import (
     ProjectRelationScreening,
     screen_project_relations,
 )

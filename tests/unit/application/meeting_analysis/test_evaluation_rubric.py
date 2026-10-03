@@ -26,9 +26,15 @@ from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.policies.meeting_analysis import EvaluationRubric
-from heymoa.application.services.meeting_evaluation import EvaluationReport, EvaluationRoute
-from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGenerationService
-from heymoa.application.services.meeting_references import ObservationDrop
+from heymoa.application.services.meeting_analysis.evaluation import (
+    EvaluationReport,
+    EvaluationRoute,
+)
+from heymoa.application.services.meeting_analysis.meeting_generation_service import (
+    AgendaRoute,
+    MeetingGenerationService,
+)
+from heymoa.application.services.meeting_analysis.references import ObservationDrop
 from heymoa.infrastructure.agent.analysis.relations_drafts_graph import LangGraphRelationsDrafts
 from heymoa.infrastructure.policies.loading import load_policies
 

@@ -16,7 +16,7 @@ from heymoa.application.dto.relations import RelationCountsDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.relations import RelationFlow, UnjudgedNoteDto
-from heymoa.application.services.relations.flow import LiveRelationService
+from heymoa.application.services.relations.live_relation_service import LiveRelationService
 from heymoa.domain.value_objects.change import Operation
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 from heymoa.domain.value_objects.proposal import ProposalKind

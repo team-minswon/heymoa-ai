@@ -22,7 +22,7 @@ from heymoa.application.dto.notes import (
 from heymoa.application.dto.turn_events import ToolTarget
 from heymoa.application.interfaces.proposal_search import FoundProposalDto
 from heymoa.application.policies.chat import RenderingLimits
-from heymoa.application.services.chat_references import ChatReferences, ProposalHandle
+from heymoa.application.services.chat.chat_references import ChatReferences, ProposalHandle
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.rank_fusion import fuse_lists
 from heymoa.domain.exceptions import ContextUnavailableError

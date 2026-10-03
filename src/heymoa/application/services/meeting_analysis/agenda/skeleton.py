@@ -11,7 +11,7 @@ from heymoa.application.dto.meeting_analysis.summary import (
     MeetingClusterDto,
     ParagraphSlotsDto,
 )
-from heymoa.application.services.meeting_clusters import ClusterItems
+from heymoa.application.services.meeting_analysis.agenda.clusters import ClusterItems
 from heymoa.domain.value_objects.meeting_summary import ATTACHED_KINDS, SkeletonSlot, is_unresolved
 from heymoa.domain.value_objects.proposal import ProposalKind
 

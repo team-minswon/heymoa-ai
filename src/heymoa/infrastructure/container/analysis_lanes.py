@@ -12,17 +12,36 @@ from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.application.interfaces.meeting_analysis import ProjectRelationTargets
 from heymoa.application.interfaces.proposal_index import ProposalIndexReader
 from heymoa.application.interfaces.transcript_search import TranscriptIndexWriter
-from heymoa.application.services.knowledge_graph import GraphRetriever
-from heymoa.application.services.meeting_analysis_queue import MeetingAnalysisQueueService
-from heymoa.application.services.meeting_execution import MeetingExecutionService
-from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGenerationService
-from heymoa.application.services.meeting_readiness import MeetingReadinessService
-from heymoa.application.services.project_analysis_queue import ProjectAnalysisQueueService
-from heymoa.application.services.project_candidates import ProjectCandidateService
-from heymoa.application.services.project_execution import ProjectExecutionService
-from heymoa.application.services.project_generation import ProjectGenerationService
-from heymoa.application.services.project_index_sync import ProjectIndexSyncService
-from heymoa.application.services.transcript_indexing import TranscriptIndexingService
+from heymoa.application.services.chat.search.graph_retriever import GraphRetriever
+from heymoa.application.services.meeting_analysis.meeting_analysis_queue_service import (
+    MeetingAnalysisQueueService,
+)
+from heymoa.application.services.meeting_analysis.meeting_execution_service import (
+    MeetingExecutionService,
+)
+from heymoa.application.services.meeting_analysis.meeting_generation_service import (
+    AgendaRoute,
+    MeetingGenerationService,
+)
+from heymoa.application.services.meeting_analysis.meeting_readiness_service import (
+    MeetingReadinessService,
+)
+from heymoa.application.services.project_analysis.project_analysis_queue_service import (
+    ProjectAnalysisQueueService,
+)
+from heymoa.application.services.project_analysis.project_candidate_service import (
+    ProjectCandidateService,
+)
+from heymoa.application.services.project_analysis.project_execution_service import (
+    ProjectExecutionService,
+)
+from heymoa.application.services.project_analysis.project_generation_service import (
+    ProjectGenerationService,
+)
+from heymoa.application.services.project_analysis.project_index_sync_service import (
+    ProjectIndexSyncService,
+)
+from heymoa.application.services.transcript_indexing_service import TranscriptIndexingService
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.analysis.agenda_graph import LangGraphAgendaSummarizer

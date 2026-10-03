@@ -16,7 +16,7 @@ from heymoa.application.dto.project_analysis.input import (
     ApprovedReferenceDto,
     ApprovedRelationDto,
 )
-from heymoa.application.services.chat_references import ChatReferences, KnowledgeHandle
+from heymoa.application.services.chat.chat_references import ChatReferences, KnowledgeHandle
 from heymoa.domain.value_objects.knowledge_graph import TraversalOutcome
 from heymoa.domain.value_objects.project_relation import ProjectRelationKind
 from heymoa.infrastructure.rendering.project_knowledge import render_line

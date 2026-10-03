@@ -17,7 +17,7 @@ from heymoa.application.dto.meeting_analysis.refinement import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.relations import RelationEventRepository, RelationLedgerError
-from heymoa.application.services.meeting_references import resolve_label
+from heymoa.application.services.meeting_analysis.references import resolve_label
 from heymoa.domain.value_objects.relation_lifecycle import (
     RelationEdgeVo,
     RelationEventVo,

@@ -9,7 +9,7 @@ from typing import Any
 
 from fastapi import FastAPI
 
-from heymoa.application.services.turn_runs import TurnRunService
+from heymoa.application.services.chat.turn_run_service import TurnRunService
 from heymoa.presentation.app import create_app
 from heymoa.presentation.dependencies import STATE_KEY
 from heymoa.presentation.schemas.events import entry_of

@@ -6,7 +6,7 @@ from typing import NamedTuple
 from heymoa.application.dto.notes import NoteBriefDto, SpokenLineDto
 from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.interfaces.transcript_search import RetrievedHitDto
-from heymoa.application.services.chat_references import ChatReferences
+from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegmentVo
 
 __all__ = [

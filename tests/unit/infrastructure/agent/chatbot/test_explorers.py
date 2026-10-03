@@ -24,7 +24,7 @@ from heymoa.application.dto.turn_events import (
 )
 from heymoa.application.interfaces.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
-from heymoa.application.services.turn_context import TurnScopedContexts
+from heymoa.application.services.chat.turn_context import TurnScopedContexts
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo

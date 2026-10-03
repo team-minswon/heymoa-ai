@@ -3,7 +3,7 @@
 import asyncio
 
 from heymoa.application.dto.notes import NoteSnapshotDto
-from heymoa.application.services.turn_context import TurnScopedContext
+from heymoa.application.services.chat.turn_context import TurnScopedContext
 from tests.doubles.ports import Sources
 
 NOTE = "0NOTE00000001"

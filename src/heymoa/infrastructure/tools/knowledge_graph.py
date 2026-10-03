@@ -28,8 +28,8 @@ from heymoa.application.interfaces.project_knowledge_index import (
     ProjectKnowledgeRepository,
 )
 from heymoa.application.policies.chat import RenderingLimits
+from heymoa.application.services.chat.search.graph_retriever import rank_neighbors
 from heymoa.application.services.failure_sites import failure_where
-from heymoa.application.services.knowledge_graph import rank_neighbors
 from heymoa.application.services.task_groups import unwrap_error
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection
 from heymoa.infrastructure.external.http import FailureError

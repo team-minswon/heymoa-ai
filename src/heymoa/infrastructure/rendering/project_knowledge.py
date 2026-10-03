@@ -25,7 +25,7 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeReadFailure,
     KnowledgeRelationDto,
 )
-from heymoa.application.services.chat_references import ChatReferences, KnowledgeHandle
+from heymoa.application.services.chat.chat_references import ChatReferences, KnowledgeHandle
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.observability.project_knowledge import record_clipped

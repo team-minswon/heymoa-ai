@@ -19,7 +19,7 @@ from heymoa.application.dto.project_knowledge import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.transcript_search import TranscriptReader
-from heymoa.application.services.chat_references import KnowledgeHandle
+from heymoa.application.services.chat.chat_references import KnowledgeHandle
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus

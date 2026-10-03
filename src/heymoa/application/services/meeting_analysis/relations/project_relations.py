@@ -25,12 +25,12 @@ from heymoa.application.dto.meeting_analysis.project_relation import (
 )
 from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
 from heymoa.application.identifiers.ordinals import OrdinalTable
-from heymoa.application.services.meeting_assignments import resolve_assignee
-from heymoa.application.services.meeting_references import (
+from heymoa.application.services.meeting_analysis.references import (
     REJECTED_BY_SCHEMA,
     resolve_citations,
     resolve_label,
 )
+from heymoa.application.services.meeting_analysis.relations.assignments import resolve_assignee
 from heymoa.domain.value_objects.project_relation import ProjectRelationKind
 from heymoa.domain.value_objects.proposal import ProposalKind
 

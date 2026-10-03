@@ -30,18 +30,20 @@ from heymoa.application.policies.meeting_analysis import (
     MeetingInputTooLargeError,
 )
 from heymoa.application.services.failure_sites import first_stack, raise_site, schema_fields
-from heymoa.application.services.meeting_evaluation import (
+from heymoa.application.services.meeting_analysis.evaluation import (
     EvaluationReport,
     EvaluationRoute,
     apply_rubric,
     build_evaluation_report,
 )
-from heymoa.application.services.meeting_references import (
+from heymoa.application.services.meeting_analysis.references import (
     DroppedObservation,
     EvaluationRejectedError,
     screen_evaluation,
 )
-from heymoa.application.services.meeting_relations_generation import screen_relations_drafts
+from heymoa.application.services.meeting_analysis.relations.generation import (
+    screen_relations_drafts,
+)
 
 __all__ = [
     "AgendaRoute",

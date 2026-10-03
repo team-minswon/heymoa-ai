@@ -12,7 +12,7 @@ from tests.unit.application.live.dispatch.fakes import _FailingSource, _service
 from heymoa.application.dto.live.dispatch import AttemptDto, LiveNoteStateDto, MeetingDiscoveryDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.errors import LiveRetryableError
-from heymoa.application.services.live_dispatch.service import LiveDispatchService
+from heymoa.application.services.live_dispatch.live_dispatch_service import LiveDispatchService
 
 ISOLATED = "실시간 note 처리를 격리했습니다"
 

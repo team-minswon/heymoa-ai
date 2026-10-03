@@ -63,7 +63,7 @@ flowchart TB
 ```
 
 **슬라이스가 아니라 레이어가 최상위다.** `analysis`와 `chat`은 각 레이어 안에서 갈린다
-(`application/services/meeting_execution.py` vs `chat_message.py`). 슬라이스를 위로
+(`application/services/meeting_analysis/meeting_execution_service.py` vs `chat_message.py`). 슬라이스를 위로
 올리는 배치는 APP-263이 한 번 했고 APP-298이 되돌렸다. 다시 하려면 사용자 결정이 먼저다.
 
 **`main`은 층이 아니다.** 층들을 엮는 자리라 층 안에 안 둔다. 여기 있어서 `presentation`이

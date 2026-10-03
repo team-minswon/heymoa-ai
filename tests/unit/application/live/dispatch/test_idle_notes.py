@@ -17,7 +17,7 @@ from heymoa.application.dto.live.dispatch import LiveProgressDto, MeetingDiscove
 from heymoa.application.dto.live.segments import CommittedSegmentDto, SegmentPageDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.live.errors import LiveRetryableError
-from heymoa.application.services.live_dispatch.service import LiveDispatchService
+from heymoa.application.services.live_dispatch.live_dispatch_service import LiveDispatchService
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
 
 EMPTY = SegmentPageDto(NOTE, meeting_ended=False, boundary_sequence=None, segments=())
