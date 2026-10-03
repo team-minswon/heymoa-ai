@@ -25,12 +25,8 @@ from benchmarks.datasets.fingerprint import (
 from benchmarks.datasets.loading import Origin, load_store_sessions, session_origin
 from benchmarks.datasets.validate import index_path
 from benchmarks.experiment.adapters import ADAPTERS
-from benchmarks.experiment.candidate_gate import problems_of as candidate_problems
-from benchmarks.experiment.candidate_gate import record_execution, reserve_holdout
 from benchmarks.experiment.definition import Experiment, Workflow
-from benchmarks.experiment.execution_ledger import ExecutionStatus
 from benchmarks.experiment.overrides import OverrideError, apply_overrides, prompt_file_problems
-from benchmarks.settings import DEFAULT_SETTINGS, BenchmarkSettings, load_settings
 from heymoa.infrastructure.policies.loading import Policies, load_policies
 
 __all__ = [
@@ -38,8 +34,6 @@ __all__ = [
     "PaidRun",
     "Workspace",
     "problems_of",
-    "record_candidate_execution",
-    "reserve_candidate_holdout",
     "require_ready",
 ]
 
@@ -82,9 +76,6 @@ class Workspace:
     paid: PaidRun | None = None
     """없으면 게이트웨이로 나가는 모드를 띄우지 않습니다."""
 
-    execution_ledger: Path | None = None
-    """candidate bundle의 차단·시작·종료를 한 파일에서 읽고 씁니다."""
-
     index_database: str = ""
     """검색이 판정 대상인 실험이 실물 색인을 올릴 전용 Postgres 입니다. 비면 그런 실험을 띄우지 않습니다."""
 
@@ -93,7 +84,6 @@ def problems_of(
     experiment: Experiment,
     workspace: Workspace,
     policies: Policies | None = None,
-    settings: BenchmarkSettings | None = None,
     *,
     minimum_samples: int,
 ) -> tuple[str, ...]:
@@ -106,19 +96,7 @@ def problems_of(
             실행이 같은 답을 냅니다. 없으면 배포 정책입니다.
         minimum_samples: 판정 기준의 `n_min` 이 넘어야 할 설정의 표본 하한입니다.
     """
-    policy = policies or load_policies()
-    benchmark_settings = settings or load_settings(DEFAULT_SETTINGS)
     return (
-        *candidate_problems(
-            experiment,
-            workspace.repo,
-            workspace.definitions,
-            workspace.datasets,
-            workspace.results,
-            workspace.execution_ledger,
-            policy,
-            benchmark_settings,
-        ),
         *_sample_problems(experiment, minimum_samples),
         *_override_problems(experiment, policies),
         *_prompt_file_problems(experiment, workspace, policies),
@@ -131,35 +109,10 @@ def problems_of(
     )
 
 
-def record_candidate_execution(
-    experiment: Experiment,
-    workspace: Workspace,
-    status: ExecutionStatus,
-    *,
-    reason: str = "",
-    run: str = "",
-) -> None:
-    """candidate 실행의 차단·시작·종료를 같은 append-only 원장에 남깁니다."""
-    record_execution(
-        experiment,
-        workspace.definitions,
-        workspace.execution_ledger,
-        status,
-        reason=reason,
-        run=run,
-    )
-
-
-def reserve_candidate_holdout(experiment: Experiment, workspace: Workspace) -> bool:
-    """Candidate holdout의 단일 소비권을 첫 본문 접근 전에 잡습니다."""
-    return reserve_holdout(experiment, workspace.definitions, workspace.execution_ledger)
-
-
 def require_ready(
     experiment: Experiment,
     workspace: Workspace,
     policies: Policies | None = None,
-    settings: BenchmarkSettings | None = None,
     *,
     minimum_samples: int,
 ) -> None:
@@ -172,7 +125,6 @@ def require_ready(
         experiment,
         workspace,
         policies,
-        settings,
         minimum_samples=minimum_samples,
     ):
         raise NotReadyError(problems)
@@ -256,9 +208,6 @@ def _dataset_problems(experiment: Experiment, workspace: Workspace) -> tuple[str
         )
     if not index_path(card, root=workspace.datasets).is_file():
         problems.append(f"{experiment.dataset} 의 색인이 없습니다. 본문 지문을 색인에서 읽습니다")
-    elif experiment.candidate_bundle is not None:
-        # Candidate 본문은 holdout 예약 뒤 phase partition만 선택해 읽고 검증합니다.
-        pass
     elif origin is Origin.SAMPLES:
         rows = load_index_rows(card, root=workspace.datasets)
         if stale := find_stale_sample_cases(card, rows, root=workspace.datasets):

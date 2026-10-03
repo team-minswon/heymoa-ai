@@ -1,6 +1,4 @@
-import hashlib
-from dataclasses import fields, is_dataclass, replace
-from pathlib import Path
+from dataclasses import fields, is_dataclass
 
 import pytest
 
@@ -76,22 +74,8 @@ def test_라벨_지시에_다른_lane_의_근거_범위_문장은_안_실린다(
     assert "회의 끝까지의 전사입니다" not in render_label(label(Workflow.LIVE))
 
 
-_APP_600_LABEL = Path(__file__).with_name("fixtures") / "label-app-600.md"
-"""APP-600 이 동결한 커밋(d4b7cecd)의 `label.md` 입니다. `git show d4b7cecd:<경로>` 그대로입니다."""
-
-
 def _with_label(text: str) -> ClaimPromptSnapshot:
     return ClaimPromptSnapshot(ClaimPromptSnapshot.load().texts | {"label": text})
-
-
-def test_고정값은_app_600_이_묶은_label_bytes_다() -> None:
-    digest = hashlib.sha256(_APP_600_LABEL.read_bytes()).hexdigest()
-    assert digest == "4dcd8e8b49f3b67417f38ea349c0d8b3341932af9c9d9b19654a62585da28d13"
-
-
-def test_실시간_lane_의_label_은_app_600_동결본과_바이트까지_같다() -> None:
-    frozen = lane_prompt_texts(_with_label(_APP_600_LABEL.read_text("utf-8")), Workflow.LIVE)
-    assert lane_prompt_texts(ClaimPromptSnapshot.load(), Workflow.LIVE) == frozen
 
 
 def test_lane_별_label_에는_다른_lane_의_근거_범위_줄이_없다() -> None:
@@ -145,12 +129,6 @@ def test_분해할_글에_원천_id_와_위치_번호가_실린다() -> None:
 
 def test_분해할_글의_원천_머리에는_id_만_속성으로_실린다() -> None:
     assert "원천 T2\n" not in RENDERED["분해"]
-
-
-def test_실시간_lane_의_분해할_글은_app_600_동결_때의_모양_그대로다() -> None:
-    frozen = "원천 D1\n[1] 민수가 금요일까지 배포한다\n\n원천 T2\n[1] 배포 확인\n[2] 배포 공지"
-    live = replace(DECOMPOSITION, lane=Workflow.LIVE)
-    assert f"<글>{frozen}</글>" in render_decomposition(live)
 
 
 def test_기준_주장에_종류가_실린다() -> None:

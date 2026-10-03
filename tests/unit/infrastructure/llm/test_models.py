@@ -76,14 +76,6 @@ def test_토큰을_흘린다() -> None:
     assert _model().streaming is True
 
 
-def test_모든_자리가_게이트웨이_주소로_나간다() -> None:
-    assert _model().openai_api_base == BASE_URL
-
-
-def test_한_호출_상한이_정책에서_온다() -> None:
-    assert _model().request_timeout == TIMEOUT_SECONDS
-
-
 def test_요청_본문에_store가_실린다() -> None:
     """**속성만 봐서는 이 값이 요청에 실리는지 모릅니다.** 안 실리면 서버가 저장한
     것으로 취급하고, 만료된 item id를 든 스레드가 매 턴 400을 냅니다.
@@ -243,3 +235,11 @@ def test_허용_목록이_비면_우리_말로_끊는다() -> None:
     """빈 목록으로 나가면 매 호출이 404 입니다. 기동에서 끊는 편이 낫습니다."""
     with pytest.raises(ValueError, match="허용 provider"):
         build(ClientOptions.of(SPEC, ()), "sk-test", BASE_URL, timeout_seconds=TIMEOUT_SECONDS)
+
+
+def test_모든_자리가_게이트웨이_주소로_나간다() -> None:
+    assert _model().openai_api_base == BASE_URL
+
+
+def test_한_호출_상한이_정책에서_온다() -> None:
+    assert _model().request_timeout == TIMEOUT_SECONDS

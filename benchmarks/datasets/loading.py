@@ -6,7 +6,6 @@
 """
 
 import hashlib
-import json
 from collections.abc import Iterator
 from dataclasses import dataclass
 from enum import StrEnum
@@ -208,13 +207,3 @@ def _from_store(folder: Path) -> Iterator[TranscriptSession]:
 def _line_of(row: dict[str, object]) -> dict[str, object]:
     line = {name: row[name] for name in ("sequence", "speaker", "text", "finalized_after_ms")}
     return line | {"source_sequence": row.get("source_sequence")}
-
-
-def load_prompts(name: str, *, root: Path) -> tuple[dict[str, object], ...]:
-    """사용자 프롬프트 대화입니다. 형식은 APP-560 이 케이스 계약과 함께 정합니다."""
-    folder = root / "samples" / name
-    if not folder.is_dir():
-        raise FileNotFoundError(f"프롬프트 샘플이 없습니다: {folder}")
-    return tuple(
-        json.loads(path.read_text(encoding="utf-8")) for path in sorted(folder.glob("*.json"))
-    )

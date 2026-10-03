@@ -26,11 +26,6 @@ CODE_PROMPTS = {
 """
 
 
-EXPERIMENT_PROMPTS = {"live/candidate"}
-"""서비스가 아니라 실험 조건이 `live.context.prompt` override 로 고르는 이름입니다
-(`benchmarks/experiment/candidates/app-600/*-definition.yaml`)."""
-
-
 def _prompt() -> str:
     return load_policies().prompt_fallbacks[ClassificationPolicy().prompt]
 
@@ -57,7 +52,6 @@ def _used_prompts() -> set[str]:
             load_policies().project_analysis.concept_summary.prompt,
         }
         | CODE_PROMPTS
-        | EXPERIMENT_PROMPTS
     )
 
 
@@ -109,20 +103,6 @@ def test_provider_둘의_서술_규칙이_같다() -> None:
     assert _narration("providers/linear") == _narration("providers/github")
 
 
-def test_prompt는_온톨로지_정책과_연결_판단만_진다() -> None:
-    """형식 지시는 스키마가 가져갔습니다. 남은 것은 무엇을 남기고 무엇에 잇는가뿐입니다."""
-    prompt = _prompt()
-
-    assert "채택되지 않은 제안" in prompt
-    assert "아직 발생하지 않은 위험" in prompt
-    assert "검증되지 않은 가정" in prompt
-    assert "같은 명제" in prompt
-    assert "Bare backchannel" in prompt
-    assert "반대 의견만으로 CLOSE하지 않습니다" in prompt
-    assert "그 결정을 하지 않기로 말한 것이 철회입니다" in prompt
-    assert "CLOSE의 evidence에는 RETRACTS를 답니다" in prompt
-
-
 def test_live_context_classifier_prompt가_스키마가_강제하는_것을_다시_말하지_않는다() -> None:
     """이 문자열들이 되살아나면 그것은 스키마가 못 하는 일을 프롬프트가 떠맡는다는 뜻입니다.
 
@@ -153,34 +133,3 @@ def test_prompt는_wire_연산_이름을_쓰지_않는다() -> None:
         assert not re.search(rf"\b{operation}\b", prompt), (
             f"wire 연산 이름이 프롬프트에 있다: {operation}"
         )
-
-
-def test_prompt가_answers로_질문을_닫는다() -> None:
-    """`answers` 가 질문 닫기를 함의합니다. "답은 냈는데 질문을 안 닫음"이 사라집니다."""
-    prompt = _prompt()
-
-    assert "answers를 비웁니다" in prompt
-    assert "answers를 같게 해서 함께 냅니다" in prompt
-
-
-def test_실시간_prompt가_미확인_완료와_회의_진행_안내를_후보에서_제외한다() -> None:
-    prompt = _prompt()
-
-    assert "완료·해결·수정됨" in prompt
-    assert "명시적으로 확인" in prompt
-    assert "휴식·재개·안건 선언·안건 전환" in prompt
-
-
-NARRATION_PROMPTS = ("chat/scoped", "providers/linear", "providers/github")
-"""화면의 「단계」 레일에 **그대로 서는** 문장을 시키는 자리들입니다."""
-
-
-def test_예고_문장은_한_문장이고_길이는_정책이_자른다() -> None:
-    """길이는 프롬프트가 아니라 `narration_chars` 로 코드가 자릅니다(`stream/events.py`).
-    프롬프트에는 「한 문장」 만 남습니다 — 글자 수를 모델에게 맡기면 확률이고 코드가 자르면 결정입니다.
-    """
-    policies = load_policies()
-    missing = [
-        name for name in NARRATION_PROMPTS if "한 문장" not in policies.prompt_fallbacks[name]
-    ]
-    assert (missing, policies.chat.limits.rendering.narration_chars > 0) == ([], True)

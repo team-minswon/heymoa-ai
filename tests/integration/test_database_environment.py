@@ -1,24 +1,15 @@
-import dataclasses
 import socket
 from contextlib import AsyncExitStack
-from typing import Any, cast
 
 import anyio
-import httpx
 import pytest
-import redis.asyncio as valkey
 from psycopg_pool import PoolTimeout
 from sqlalchemy import text
 from sqlalchemy.exc import TimeoutError as SqlTimeout
 
 from heymoa.infrastructure.config.settings import DatabaseSettings
-from heymoa.infrastructure.container import assemble
-from heymoa.infrastructure.container.config import Settings
-from heymoa.infrastructure.llm.prompts import StaticPrompts
-from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.persistence.checkpoints import (
     create_checkpoint_pool,
-    create_checkpointer,
 )
 from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.policies.loading import load_policies
@@ -42,15 +33,13 @@ def database_environment(monkeypatch: pytest.MonkeyPatch, database_url: str) -> 
 
 SMALL = load_policies().database.model_copy(
     update={
-        "live_share": 1,
-        "analysis_share": 2,
-        "chat_share": 1,
-        "background_share": 1,
+        "pool_size": 1,
+        "max_overflow": 4,
         "checkpoint_share": 1,
         "minimum_idle": 1,
     }
 )
-"""일반 풀 다섯·checkpoint 하나짜리 예산입니다. 몫마다 정책이 받는 가장 작은 값입니다."""
+"""일반 풀 다섯(쉼 하나 + 넘침 넷)·checkpoint 하나짜리 예산입니다."""
 
 
 async def test_정책의_연결_몫과_환경변수의_대기시간이_실제_PG_대여에_적용됩니다(
@@ -153,48 +142,5 @@ async def test_DB에서_두_풀의_연결이_서비스_이름으로_보입니다
             )
         assert names == ("heymoa-ai", "heymoa-ai")
     finally:
-        await checkpoint.close()
-        await engine.dispose()
-
-
-async def test_조립은_정책의_분석_몫을_회의와_프로젝트의_자리_풀_둘로_나눠_적용합니다(
-    database_environment: DatabaseSettings,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    for name, value in {
-        "LLM_API_KEY": "test",
-        "GATEWAY_BASE_URL": "http://gateway.test",
-        "SERVER_BASE_URL": "http://server.test",
-        "INTERNAL_API_TOKEN": "test",
-    }.items():
-        monkeypatch.setenv(name, value)
-    settings = Settings.from_env()
-    three_analyses = SMALL.model_copy(update={"analysis_share": 6})
-    policies = dataclasses.replace(load_policies(), database=three_analyses)
-    engine = create_engine(settings.database.url, settings.database, three_analyses)
-    checkpoint = create_checkpoint_pool(settings.database.url, settings.database, three_analyses)
-    stream = valkey.Redis()
-
-    try:
-        async with httpx.AsyncClient() as server:
-            assembled = assemble(
-                settings,
-                policies,
-                engine,
-                server,
-                create_checkpointer(checkpoint),
-                StaticPrompts(policies.prompt_fallbacks),
-                TiktokenCodec(),
-                stream,
-                embeddings=cast(Any, None),
-            )
-            slots = assembled.analysis_slots
-            assert cast(Any, assembled.meeting_analysis)._running is slots.meeting
-            assert (
-                int(cast(Any, slots.meeting)._capacity.total_tokens),
-                int(cast(Any, slots.project)._capacity.total_tokens),
-            ) == (2, 1), "총 자리 셋에서 프로젝트가 절반을 내림해 하나, 회의가 나머지를 갖습니다"
-    finally:
-        await stream.aclose()
         await checkpoint.close()
         await engine.dispose()

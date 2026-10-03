@@ -109,13 +109,9 @@ def rules(args: argparse.Namespace, settings: BenchmarkSettings, archive: Result
         graded = load_graded(
             args.folder, args.datasets or settings.paths.datasets, settings.grading
         )
-        experiment, binding = graded.experiment, graded.candidate_binding
+        experiment = graded.experiment
         layer = load_rule_layer(
-            experiment.workflow,
-            experiment.dataset,
-            args.datasets or settings.paths.datasets,
-            case_ids=binding.case_ids if binding is not None else None,
-            expectation_sha256=binding.expectation_sha256 if binding is not None else None,
+            experiment.workflow, experiment.dataset, args.datasets or settings.paths.datasets
         )
         receipt = record_rule_checks(layer, graded.rows, graded.cases, RuleCheckLog(args.folder))
     except (OSError, ValueError, yaml.YAMLError) as error:

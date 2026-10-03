@@ -25,7 +25,7 @@ uv run pytest tests/evaluation/live_context/test_public_smoke.py \
   -m eval -s --log-cli-level=INFO
 ```
 
-기본 `uv run pytest`에서는 `eval` marker가 제외되어 비용이 발생하지 않습니다. 이 smoke는 빠른 회귀 확인이며, 비공개 TRAIN/DEV/TEST 품질 gate를 대체하지 않습니다.
+기본 `uv run pytest`에서는 `eval` marker가 제외되어 비용이 발생하지 않습니다. 이 smoke는 빠른 회귀 확인이며, 실제 회의에 대한 품질 판정은 아닙니다.
 
 대상 classifier는 18회 호출하고 judge는 열여덟 결과와 정답·환각·누락 calibration 세 개를 한 요청으로
 채점합니다. 평가가 끝나면 `LIVE_CONTEXT_PUBLIC_EVAL=` 뒤에 JSON 한 줄을 출력합니다. 이 결과에는 dataset
@@ -36,4 +36,4 @@ request ID와 judge의 지연·token도 같은 JSON 안에서 서로 분리해 �
 
 합격 여부는 deterministic semantic-unit matcher와 무출력 반례가 결정합니다. Judge는 calibration을
 통과한 경우에도 보조 진단일 뿐 matcher 실패를 덮지 않습니다. 이 공개 합성 dataset의 통과는 모델 변경
-회귀를 빠르게 찾는 증거이며, 승인된 88-session private TRAIN/DEV/TEST production gate를 대신하지 않습니다.
+회귀를 빠르게 찾는 증거일 뿐, 실제 회의에서의 품질을 보장하지 않습니다.

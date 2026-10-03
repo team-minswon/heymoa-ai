@@ -257,6 +257,10 @@ class RuntimeSettings(EnvSettings):
     project_queue_name: str = Field(default="heymoa-project-analysis", alias="PROJECT_QUEUE_NAME")
     """server 설정의 프로젝트 분석 큐(`aws.sqs.queues.project-analysis`)와 같은 값입니다."""
 
+    analysis_workers: int = Field(default=2, gt=0, alias="ANALYSIS_WORKERS")
+    """분석 큐 하나(회의·프로젝트 각각)를 동시에 처리하는 일꾼 수입니다. 분석 동시 수는 이 값이
+    정합니다 — 연결 풀 몫으로 자르지 않습니다 (APP-845)."""
+
 
 class ObservabilitySettings(EnvSettings):
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")

@@ -29,20 +29,15 @@ from benchmarks.cassette.transport import Gateway, Touched, build_cassette_trans
 from benchmarks.chat.runtime.indexed_search import IndexShape, index_fingerprint, search_label
 from benchmarks.chat.runtime.search import SEARCH_DOUBLE
 from benchmarks.correspondence import correspondence_of
-from benchmarks.datasets.card import DatasetCard, load_card
+from benchmarks.datasets.card import load_card
 from benchmarks.datasets.fingerprint import (
     body_check,
-    content_sha_of,
     dataset_fingerprint,
     load_index_rows,
     sample_split,
 )
-from benchmarks.experiment.adapters import ADAPTERS, CASE_LOADERS, CASE_SELECTORS
-from benchmarks.experiment.candidate_binding import candidate_run_binding
-from benchmarks.experiment.candidate_gate import case_ids_of, load_candidate
-from benchmarks.experiment.candidate_lanes import adapter_for as candidate_adapter_for
+from benchmarks.experiment.adapters import ADAPTERS, CASE_LOADERS
 from benchmarks.experiment.definition import Experiment, Workflow
-from benchmarks.experiment.execution_ledger import AlreadyConsumedError, ExecutionStatus
 from benchmarks.experiment.manifest import (
     ExperimentRecord,
     call_site_settings,
@@ -55,13 +50,7 @@ from benchmarks.experiment.manifest import (
     usage_of,
 )
 from benchmarks.experiment.overrides import apply_overrides, with_prompt_files
-from benchmarks.experiment.preflight import (
-    NotReadyError,
-    Workspace,
-    record_candidate_execution,
-    require_ready,
-    reserve_candidate_holdout,
-)
+from benchmarks.experiment.preflight import NotReadyError, Workspace, require_ready
 from benchmarks.experiment.recording import ExperimentFolder, folder_name, next_sequence
 from benchmarks.experiment.workflows.port import CaseSet, RunContext, SearchIndex, WorkflowAdapter
 from benchmarks.report.comparison.alignment import require_comparable
@@ -104,76 +93,35 @@ async def run_experiment(
     """
     # 결과 폴더를 연 뒤의 모든 상태를 같은 try/finally 범위에 두어 취소돼도 manifest를 닫습니다.
     policy = policies or load_policies()
-    try:
-        require_ready(
-            experiment,
-            workspace,
-            policy,
-            settings,
-            minimum_samples=settings.experiment.minimum_samples,
-        )
-    except NotReadyError as error:
-        record_candidate_execution(
-            experiment,
-            workspace,
-            ExecutionStatus.BLOCKED,
-            reason="; ".join(error.problems),
-        )
-        raise
-    except BaseException as error:
-        if experiment.candidate_bundle is not None:
-            record_candidate_execution(
-                experiment,
-                workspace,
-                ExecutionStatus.BLOCKED,
-                reason=f"preflight {type(error).__name__}: {error}",
-            )
-        raise
-    try:
-        reserve_candidate_holdout(experiment, workspace)
-        budget = _budget_of(experiment, workspace)
-        adapter = (
-            candidate_adapter_for(experiment.experimental_lane or "", experiment.workflow)
-            if experiment.candidate_bundle is not None
-            else ADAPTERS[experiment.workflow]
-        )
-        card = load_card(experiment.dataset, root=workspace.datasets)
-        index = load_index_rows(card, root=workspace.datasets)
-        loaded = _load_cases(experiment, workspace, card, index)
-        fingerprint = dataset_fingerprint(card, index)
-        _require_baseline(experiment, workspace, archive, fingerprint)
-        case_ids = [case_id for case_id, _ in loaded.cases]
-        sequence = next_sequence(workspace.results)
-        directory = ExperimentFolder(workspace.results / folder_name(experiment, sequence, on))
-        directory.open(experiment)
-        recording, applied = _prepare_recording(
-            experiment,
-            workspace,
-            policy,
-            budget,
-            loaded,
-            index,
-            fingerprint,
-            case_ids,
-            settings,
-            sequence,
-            directory,
-        )
-    except AlreadyConsumedError:
-        # 예약 원장이 같은 잠금 구간에서 BLOCKED를 먼저 남겼습니다.
-        raise
-    except BaseException as error:
-        if experiment.candidate_bundle is not None:
-            record_candidate_execution(
-                experiment,
-                workspace,
-                ExecutionStatus.FAILED,
-                reason=f"{type(error).__name__}: {error}",
-            )
-        raise
-
-    record_candidate_execution(
-        experiment, workspace, ExecutionStatus.STARTED, run=directory.folder.name
+    require_ready(
+        experiment, workspace, policy, minimum_samples=settings.experiment.minimum_samples
+    )
+    budget = _budget_of(experiment, workspace)
+    adapter = ADAPTERS[experiment.workflow]
+    card = load_card(experiment.dataset, root=workspace.datasets)
+    index = load_index_rows(card, root=workspace.datasets)
+    loaded = _limit_cases(
+        CASE_LOADERS[experiment.workflow](experiment.dataset, workspace.datasets),
+        experiment.max_cases,
+    )
+    fingerprint = dataset_fingerprint(card, index)
+    _require_baseline(experiment, workspace, archive, fingerprint)
+    case_ids = [case_id for case_id, _ in loaded.cases]
+    sequence = next_sequence(workspace.results)
+    directory = ExperimentFolder(workspace.results / folder_name(experiment, sequence, on))
+    directory.open(experiment)
+    recording, applied = _prepare_recording(
+        experiment,
+        workspace,
+        policy,
+        budget,
+        loaded,
+        index,
+        fingerprint,
+        case_ids,
+        settings,
+        sequence,
+        directory,
     )
     try:
         for condition in experiment.conditions:
@@ -194,67 +142,9 @@ async def run_experiment(
     finally:
         # 취소로 빠져나가도 어디까지 갔는지는 남깁니다. 안 남기면 돌다 만 실험과 안 돈
         # 실험이 파일에서 똑같아 보입니다.
-        try:
-            _close_record(recording, budget)
-            recording.record.write(directory.folder)
-        except BaseException as error:
-            record_candidate_execution(
-                experiment,
-                workspace,
-                ExecutionStatus.FAILED,
-                reason=f"실행 기록 마감 {type(error).__name__}: {error}",
-                run=directory.folder.name,
-            )
-            raise
-        status = ExecutionStatus.FINISHED if recording.record.ok else ExecutionStatus.FAILED
-        record_candidate_execution(
-            experiment,
-            workspace,
-            status,
-            reason=recording.record.stopped_by
-            or ("실행 결과가 완결되지 않았습니다" if not recording.record.ok else ""),
-            run=directory.folder.name,
-        )
+        _close_record(recording, budget)
+        recording.record.write(directory.folder)
     return Outcome(recording.record, directory)
-
-
-def _load_cases(
-    experiment: Experiment,
-    workspace: Workspace,
-    card: DatasetCard,
-    index: dict[str, dict[str, Any]],
-) -> CaseSet[Any]:
-    """Candidate는 동결한 phase만 읽고 그 본문을 색인과 즉시 대조합니다."""
-    if experiment.candidate_bundle is None:
-        return _limit_cases(
-            CASE_LOADERS[experiment.workflow](experiment.dataset, workspace.datasets),
-            experiment.max_cases,
-        )
-    selected = case_ids_of(experiment, workspace.definitions)
-    expected_content = {
-        case_id: str(index.get(case_id, {}).get("content_sha", "")) for case_id in selected
-    }
-    loaded = CASE_SELECTORS[experiment.workflow](
-        experiment.dataset, workspace.datasets, selected, expected_content
-    )
-    folder = workspace.datasets / "samples" / experiment.dataset
-    expectation_folder = folder / "expect"
-    stale_expectations = [
-        case_id
-        for case_id in selected
-        if not (path := expectation_folder / f"{case_id}.json").is_file()
-        or index.get(case_id, {}).get("expectation_sha256") != content_sha_of(path)
-    ]
-    if stale_expectations:
-        raise NotReadyError(
-            (
-                "선택한 candidate expectation 정답·forbid가 동결 색인과 다릅니다: "
-                f"{', '.join(stale_expectations)}",
-            )
-        )
-    if tuple(case_id for case_id, _ in loaded.cases) != selected:
-        raise NotReadyError(("candidate loader가 동결된 case 순서를 적용하지 않았습니다",))
-    return loaded
 
 
 def _require_baseline(
@@ -336,14 +226,13 @@ def _prepare_recording(
     sequence: int,
     directory: ExperimentFolder,
 ) -> tuple[_Recording, dict[str, Policies]]:
-    """예약 뒤 prompt·manifest·meter 준비까지 한 실패 기록 경계 안에서 끝냅니다."""
+    """prompt·manifest·meter 를 준비합니다."""
     revision, dirty = code_revision(workspace.repo)
     declared = {
         condition.name: with_prompt_files(condition, workspace.definitions)
         for condition in experiment.conditions
     }
     applied = {name: apply_overrides(policy, each) for name, each in declared.items()}
-    candidate_binding = _candidate_binding(experiment, workspace, policy, settings, index)
     record = ExperimentRecord(
         run=experiment.name,
         sequence=sequence,
@@ -362,8 +251,6 @@ def _prepare_recording(
             case_id: index.get(case_id, {}).get("content_sha") for case_id in case_ids
         },
         sample_split=sample_split(index, case_ids),
-        candidate_binding=candidate_binding,
-        runtime_binding_sha256=str(candidate_binding.get("runtime_binding_sha256", "")),
         prompt_hash=prompt_hashes(policy.prompt_fallbacks),
         policy_hash=policy_hash(policy),
         conditions={
@@ -420,29 +307,6 @@ def _search_index(
         }
         for name, shape in shapes.items()
     }
-
-
-def _candidate_binding(
-    experiment: Experiment,
-    workspace: Workspace,
-    policies: Policies,
-    settings: BenchmarkSettings,
-    index: dict[str, dict[str, Any]],
-) -> dict[str, object]:
-    if experiment.candidate_bundle is None:
-        return {}
-    path, bundle = load_candidate(experiment, workspace.definitions)
-    from benchmarks.experiment.candidate_binding import runtime_binding_of
-
-    runtime = runtime_binding_of(experiment, workspace.definitions, policies, settings)
-    return candidate_run_binding(
-        experiment,
-        bundle,
-        path.parent,
-        settings,
-        {case_id: row.get("content_sha") for case_id, row in index.items()},
-        runtime.sha256,
-    )
 
 
 def _close_record(recording: _Recording, budget: Budget | None) -> None:

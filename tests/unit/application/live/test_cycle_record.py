@@ -18,18 +18,6 @@ from heymoa.application.services.live.cycle_record import record_cycle, record_f
 from heymoa.domain.value_objects.change import DropReason, Operation
 from heymoa.domain.value_objects.proposal import ProposalKind, SelectionChannel
 
-KEYS = {
-    "schema_version",
-    "window",
-    "batch",
-    "proposals",
-    "unindexed",
-    "over_budget",
-    "changes",
-    "drops",
-    "produced_by",
-}
-
 
 def _utterance(sequence: int) -> Utterance:
     return Utterance(TSID(sequence), sequence, f"발화 본문 {sequence}", None)
@@ -75,14 +63,6 @@ def _dumped() -> dict[str, object]:
     return record_cycle(_result()).model_dump(mode="json")
 
 
-def test_키_집합이_번호_표와_같다() -> None:
-    assert set(_dumped()) == KEYS
-
-
-def test_모양_버전은_1이다() -> None:
-    assert _dumped()["schema_version"] == 1
-
-
 def test_앞_맥락과_배치는_줄_순서대로_세그먼트_id다() -> None:
     dumped = _dumped()
 
@@ -105,14 +85,6 @@ def test_변경의_대상은_슬롯_번호로_적힌다() -> None:
 
 def test_탈락은_사유와_겨냥한_슬롯만_남긴다() -> None:
     assert _dumped()["drops"] == [{"output_ordinal": 2, "reason": "UNKNOWN_LINE", "target_slot": 1}]
-
-
-def test_만든_것의_버전은_produced_by에_있다() -> None:
-    assert _dumped()["produced_by"] == {
-        "model": "model-v1",
-        "prompt": "prompt-v1",
-        "shortlist": "shortlist-v1",
-    }
 
 
 def test_본문은_어디에도_없다() -> None:

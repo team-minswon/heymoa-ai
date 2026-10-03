@@ -134,10 +134,17 @@ async def test_재개는_같은_턴의_스트림에_이어_쓴다(
     assert stream.names(TURN_ID)[:1] == ["token"]
 
 
-async def test_멈춰_선_자리가_다르면_404다(turns: TurnRuns) -> None:
+async def test_멈춰_선_자리가_다르면_계약_형식의_404다(turns: TurnRuns) -> None:
+    """**계약이 404를 `{code, message}`로 정했습니다.** FastAPI 기본 `{detail}`이면
+    server가 이 엔드포인트의 에러 모델대로 파싱하지 못합니다."""
     response = await _post(app_with(chat=_Chat(pending=None), turns=turns), APPROVALS, _decision())
 
-    assert response.status_code == 404
+    body = response.json()
+    assert (response.status_code, set(body), body["code"]) == (
+        404,
+        {"code", "message"},
+        "NOT_FOUND",
+    )
 
 
 async def test_그_404는_태스크를_안_만든다(turns: TurnRuns, stream: Stream) -> None:
@@ -146,20 +153,6 @@ async def test_그_404는_태스크를_안_만든다(turns: TurnRuns, stream: St
     await turns.drain()
 
     assert stream.entries == []
-
-
-async def test_404_본문이_계약의_형식이다(turns: TurnRuns) -> None:
-    """**계약이 404를 `{code, message}`로 정했습니다.** FastAPI 기본 `{detail}`이면
-    server가 이 엔드포인트의 에러 모델대로 파싱하지 못합니다."""
-    response = await _post(app_with(chat=_Chat(pending=None), turns=turns), APPROVALS, _decision())
-
-    assert set(response.json()) == {"code", "message"}
-
-
-async def test_404의_코드가_NOT_FOUND다(turns: TurnRuns) -> None:
-    response = await _post(app_with(chat=_Chat(pending=None), turns=turns), APPROVALS, _decision())
-
-    assert response.json()["code"] == "NOT_FOUND"
 
 
 async def test_모르는_결정은_400이다(chat: _Chat, turns: TurnRuns) -> None:

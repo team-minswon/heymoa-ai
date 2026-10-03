@@ -86,21 +86,6 @@ def test_관계가_있으면_빈_관계_종료가_아닙니다() -> None:
         result(TraversalOutcome.NO_RELATIONS)
 
 
-def test_조회_횟수와_도달_깊이는_음수일_수_없습니다() -> None:
-    with pytest.raises(ValueError, match="음수"):
-        TraversalResult(4, TraversalOutcome.COMPLETE, (TASK, DECISION), (LINK,), (), -1, 1, 1, 1)
-
-
-def test_예산_정책은_모든_값이_필수입니다() -> None:
-    with pytest.raises(ValidationError):
-        KnowledgeGraphPolicy.model_validate({"max_depth": 3})
-
-
-def test_예산은_전부_양수입니다() -> None:
-    with pytest.raises(ValidationError):
-        policy(max_reads=0)
-
-
 def test_계약_상한을_넘는_페이지는_기동에서_거절합니다() -> None:
     """넘겨 두면 기동은 통과하고 첫 탐색이 `KnowledgePage` 에서 거절됩니다."""
     with pytest.raises(ValidationError):
@@ -115,3 +100,18 @@ def test_서버_상한을_넘는_frontier_조각은_기동에서_거절합니다
     """넘겨 두면 기동은 통과하고 넓은 단계마다 서버가 400 으로 거절합니다."""
     with pytest.raises(ValidationError):
         policy(max_frontier=21)
+
+
+def test_조회_횟수와_도달_깊이는_음수일_수_없습니다() -> None:
+    with pytest.raises(ValueError, match="음수"):
+        TraversalResult(4, TraversalOutcome.COMPLETE, (TASK, DECISION), (LINK,), (), -1, 1, 1, 1)
+
+
+def test_예산_정책은_모든_값이_필수입니다() -> None:
+    with pytest.raises(ValidationError):
+        KnowledgeGraphPolicy.model_validate({"max_depth": 3})
+
+
+def test_예산은_전부_양수입니다() -> None:
+    with pytest.raises(ValidationError):
+        policy(max_reads=0)

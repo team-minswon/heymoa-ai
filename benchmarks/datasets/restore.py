@@ -7,7 +7,7 @@
 
 import hashlib
 
-from benchmarks.datasets.loading import SpokenLine, TranscriptSession
+from benchmarks.datasets.loading import TranscriptSession
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.entities.transcript import Transcript
 from heymoa.domain.value_objects.transcript_segment import TranscriptSegment
@@ -50,8 +50,3 @@ def to_transcript(session: TranscriptSession, *, language: str | None = "ko") ->
         participants=session.participants,
         speaker_state=session.speaker_state,
     )
-
-
-def spoken_lines_of(session: TranscriptSession) -> tuple[SpokenLine, ...]:
-    """발화를 번호 순으로 돌려줍니다. 목 서버가 스냅숏을 만들 때 씁니다."""
-    return tuple(sorted(session.utterances, key=lambda item: item.sequence))

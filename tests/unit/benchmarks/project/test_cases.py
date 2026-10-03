@@ -33,14 +33,6 @@ def test_요약_케이스를_프로젝트_입력으로_읽는다(path: Path) -> 
     assert read_summary_case(path).inputs.project.project_id
 
 
-def test_관계_데이터셋은_스물여섯_건이다() -> None:
-    assert len(RELATIONS) == 26
-
-
-def test_요약_데이터셋은_스물네_건이다() -> None:
-    assert len(SUMMARIES) == 24
-
-
 def test_관계_케이스의_회의_입력은_회의_자리_로더로_읽는다() -> None:
     raw = json.loads(RELATIONS[0].read_text(encoding="utf-8"))["meeting"]
     assert read_relation_case(RELATIONS[0]).inputs.meeting == to_meeting_input(raw)

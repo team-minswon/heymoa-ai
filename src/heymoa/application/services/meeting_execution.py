@@ -17,7 +17,6 @@ from heymoa.application.dto.meeting_analysis.run import (
     MeetingRunStatus,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.locking import SingleFlight
 from heymoa.application.interfaces.meeting_analysis import (
     MeetingRegionGeneration,
     MeetingResultNotifier,
@@ -40,7 +39,6 @@ class MeetingExecution:
     def __init__(
         self,
         runs: MeetingRuns,
-        running: SingleFlight,
         generation: MeetingRegionGeneration,
         notifier: MeetingResultNotifier,
         *,
@@ -53,7 +51,6 @@ class MeetingExecution:
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._runs = runs
-        self._running = running
         self._generation = generation
         self._notifier = notifier
         self._identifier = identifier_factory
@@ -74,11 +71,8 @@ class MeetingExecution:
         """동일 요청의 생성은 한 번만 시작하며 재전달은 보관 결과를 사용합니다."""
         job = self._job(request)
         run = await self._runs.accept(job)
-        async with self._running.claim(_seat_key(run.run_id)) as seated:
-            if not seated:
-                return run
-            run, _ = await self._execute(job, run, request, queued=False, requested_at=None)
-            return run
+        run, _ = await self._execute(job, run, request, queued=False, requested_at=None)
+        return run
 
     async def execute_queued(self, request: MeetingAnalysisRequest, requested_at: datetime) -> bool:
         """큐에서 꺼낸 요청입니다. 결과를 보냈을 때만 참이고, 그때만 메시지를 지웁니다.
@@ -298,10 +292,6 @@ class MeetingExecution:
 
 def _elapsed_ms(since: datetime, now: datetime) -> int:
     return int((now - since).total_seconds() * 1000)
-
-
-def _seat_key(run_id: Tsid) -> str:
-    return f"meeting-analysis:{run_id}"
 
 
 def _log_regions(run: MeetingRun) -> None:

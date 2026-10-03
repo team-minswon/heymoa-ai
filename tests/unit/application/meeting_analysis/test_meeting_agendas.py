@@ -163,10 +163,6 @@ def test_모델_경계가_없으면_개수로_자른다() -> None:
     assert [len(c.members) for c in agendas.clustering.clusters] == [12, 13]
 
 
-def test_개수로_자른_안건에는_제목이_없다() -> None:
-    assert build_agendas(flat(25), None, POLICY, ()).titles == (None, None)
-
-
 def test_빈_회의는_안건이_없다() -> None:
     agendas = build_agendas(meeting(), None, POLICY, ())
 

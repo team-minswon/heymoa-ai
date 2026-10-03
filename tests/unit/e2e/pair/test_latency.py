@@ -22,22 +22,17 @@ FRAMES = [
 ]
 
 
-def test_첫_텍스트_프레임까지의_시간은_턴_시작부터_잰다() -> None:
-    """요청을 보낸 시각은 호스트의 `docker compose exec` 기동이 섞여 기준으로 못 씁니다."""
-    assert measure_turn(SENT, FRAMES)["first_token_ms"] == 550
+def test_구간은_모두_턴_시작부터_재고_시작_대기는_따로_적는다() -> None:
+    """요청을 보낸 시각은 호스트의 `docker compose exec` 기동이 섞여 기준으로 못 씁니다.
+    도구 앞 계획 문장은 진행 줄(`thinking_delta`)로 섭니다. 사용자가 처음 보는 것은 이 줄입니다."""
+    measured = measure_turn(SENT, FRAMES)
 
-
-def test_첫_진행_줄까지의_시간도_턴_시작부터_잰다() -> None:
-    """도구 앞 계획 문장은 답이 아니라 진행 줄로 섭니다. 사용자가 처음 보는 것은 이 줄입니다."""
-    assert measure_turn(SENT, FRAMES)["first_thinking_ms"] == 50
-
-
-def test_끝_프레임까지의_시간은_턴_시작부터_잰다() -> None:
-    assert measure_turn(SENT, FRAMES)["end_ms"] == 1_200
-
-
-def test_턴_시작까지의_대기를_따로_적는다() -> None:
-    assert measure_turn(SENT, FRAMES)["start_ms"] == 200
+    assert (
+        measured["start_ms"],
+        measured["first_thinking_ms"],
+        measured["first_token_ms"],
+        measured["end_ms"],
+    ) == (200, 50, 550, 1_200)
 
 
 def test_텍스트가_없는_턴은_첫_텍스트를_비운다() -> None:

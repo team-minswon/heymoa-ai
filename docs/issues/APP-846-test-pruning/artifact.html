@@ -1,0 +1,97 @@
+<title>APP-846 테스트 정리</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<style>
+/* 레이아웃: 한 단 문서. 위에 층별 전후 수, 아래에 지운 것과 남긴 것 */
+:root{
+  --bg:#f6f7f5; --surface:#ffffff; --fg:#1d2420; --muted:#5d6862; --line:#d8ddd9;
+  --cut:#b4452f; --keep:#2f6f55; --bar:#c9d3cd;
+  --display:"IBM Plex Sans KR","Noto Sans KR",system-ui,sans-serif;
+  --body:"IBM Plex Sans KR","Noto Sans KR",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141917; --surface:#1b211e; --fg:#e4e9e6; --muted:#9aa6a0; --line:#2e3833;
+  --cut:#e0866f; --keep:#7cc4a2; --bar:#34413b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141917; --surface:#1b211e; --fg:#e4e9e6; --muted:#9aa6a0; --line:#2e3833;
+  --cut:#e0866f; --keep:#7cc4a2; --bar:#34413b; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);line-height:1.65}
+main{max-width:52rem;margin:0 auto;padding-inline:16px;padding-block:2rem 3rem;display:grid;gap:2rem}
+h1{font-family:var(--display);font-size:1.6rem;line-height:1.3;margin:0;text-wrap:balance}
+h2{font-family:var(--display);font-size:1.15rem;margin:0 0 .6rem;text-wrap:balance}
+p{margin:0;max-width:65ch}
+.lede{color:var(--muted)}
+.meta{font-family:var(--mono);font-size:.8rem;color:var(--muted);letter-spacing:.02em}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.92rem;background:var(--surface)}
+th,td{border-bottom:1px solid var(--line);padding:.5rem .6rem;text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:.8rem;letter-spacing:.04em}
+td.n{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.bars{display:grid;gap:.5rem}
+.row{display:grid;grid-template-columns:7.5rem 1fr 6.5rem;gap:.75rem;align-items:center;font-size:.9rem}
+.track{position:relative;height:.7rem;background:var(--bar);border-radius:2px}
+.fill{position:absolute;inset:0 auto 0 0;background:var(--keep);border-radius:2px}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right;color:var(--muted)}
+.cut{color:var(--cut)} .keep{color:var(--keep)}
+ul{margin:0;padding-left:1.2rem;display:grid;gap:.3rem}
+code{font-family:var(--mono);font-size:.85em}
+@media (max-width:30rem){.row{grid-template-columns:5.5rem 1fr 5rem}}
+</style>
+<main>
+  <header style="display:grid;gap:.5rem">
+    <span class="meta">APP-846 · refactor/app-846/test-pruning · dev 7e88aa35 기준</span>
+    <h1>테스트·죽은 코드 정리</h1>
+    <p class="lede">소스 파일마다 테스트 파일을 하나씩 두던 관행 때문에 테스트가 7,624개까지 늘었습니다. 깨졌을 때 운영 장애·데이터 손상·계약 위반으로 이어지는 행동을 지키는 테스트만 남기고, 꺼진 제품 경로와 끝난 실험 코드도 함께 지웠습니다. 제품 동작은 바뀌지 않습니다.</p>
+  </header>
+
+  <section>
+    <h2>층별 테스트 수</h2>
+    <div class="bars" aria-label="층별 전후 테스트 수, 막대는 남은 비율">
+      <div class="row"><span>전체</span><span class="track"><span class="fill" style="width:74.8%"></span></span><span class="num">7,624 → 5,702</span></div>
+      <div class="row"><span>기본 실행</span><span class="track"><span class="fill" style="width:94.5%"></span></span><span class="num">4,254 → 4,018</span></div>
+      <div class="row"><span>benchmark</span><span class="track"><span class="fill" style="width:47.7%"></span></span><span class="num">3,213 → 1,534</span></div>
+      <div class="row"><span>integration</span><span class="track"><span class="fill" style="width:97.9%"></span></span><span class="num">389 → 381</span></div>
+      <div class="row"><span>pair</span><span class="track"><span class="fill" style="width:100%"></span></span><span class="num">35 → 35</span></div>
+      <div class="row"><span>eval</span><span class="track"><span class="fill" style="width:99.1%"></span></span><span class="num">116 → 115</span></div>
+    </div>
+    <p class="meta" style="margin-top:.6rem">194 파일 · +614 / −23,256 줄 · 검사 넷·통합 381·pair 35·benchmark 1,534 통과 · 피어 리뷰 9회차 P1·P2 0</p>
+  </section>
+
+  <section>
+    <h2>지운 것</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>무엇</th><th>왜 지워도 되나</th></tr></thead>
+      <tbody>
+        <tr><td>실시간 <code>output_format: candidate</code> 분기와 그 프롬프트·스키마·해석·DTO</td><td>운영 설정이 <code>changes</code> 하나였고 실험에서만 닿았습니다</td></tr>
+        <tr><td>benchmarks <code>retrieval/</code>·<code>relation/</code>·<code>grading/retrieval.py</code>·<code>run_app600_*</code></td><td>APP-600 연구가 끝났고 실험 CLI에서 닿지 않습니다</td></tr>
+        <tr><td>candidate 실험 장치(원장·검토·binding·채점 영수증)</td><td>쓴 실험이 app-600 하나였고 smoke 에서 중단됐습니다</td></tr>
+        <tr><td><code>grading/edges</code></td><td>입력을 만드는 코드가 레포에 없습니다</td></tr>
+        <tr><td><code>tests/load</code>, eval <code>live_context/test_quality</code>, <code>replay/normal_form</code>, <code>e2e/support</code></td><td>한 번 쓰고 끝난 측정이거나 참조가 없습니다</td></tr>
+        <tr><td>정책 yml·기본값·프롬프트 문구·스키마 필드를 다시 적은 단위 테스트</td><td>값을 바꾸면 테스트만 같이 고치게 되고 지키는 것이 없습니다</td></tr>
+        <tr><td>단위와 통합이 같은 분기를 보던 통합 7개</td><td>짝이 되는 단위 테스트 본문을 열어 같은 분기임을 확인했습니다</td></tr>
+        <tr><td><code>chat/test_samples.py</code> 1,502개</td><td>지우지 않고 케이스 루프 하나로 묶었습니다. 751 케이스를 그대로 봅니다</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>감사는 지우라 했지만 남긴 것</h2>
+    <ul>
+      <li>실제 DB 상태·조립 경로·보안 경계(승인 전 외부 호출 0회, UUID 가림)를 보는 통합 테스트 35개</li>
+      <li>이관 명령이 실험 워크트리마다 다시 도는 <code>scripts/test_migration</code></li>
+      <li>설정 스위치로 켜는 살아 있는 채팅 인용 repair 경로</li>
+      <li><code>public smoke</code> 가 함께 쓰는 eval 지원 코드(<code>_case_contract</code>·<code>_quality</code>)</li>
+      <li>계약·회귀 재현·pair·toolCredentials 누출 방지 테스트, APP-769 범위</li>
+      <li>값을 거절하는 제약(하한·상한·형식)과 정책 값이 클라이언트·풀·로거에 실제로 닿는지 보는 검사. 처음엔 값 되풀이로 보고 지웠다가 피어 리뷰에서 되살렸습니다</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>알아 둘 것</h2>
+    <ul>
+      <li>이전 실험 결과의 정의 스냅숏에 남은 빈 candidate 칸은 읽을 때 버립니다. 값이 찬 칸은 거절합니다.</li>
+      <li>benchmarks 의 프롬프트 원천 검사는 AST 테스트에서 import-linter 계약으로 옮겼습니다. 모듈 단위라 같은 모듈의 <code>LangfusePrompts</code> 클래스 import 는 잡지 않습니다.</li>
+      <li><code>run</code> 명령의 <code>--execution-ledger</code> 옵션이 사라졌습니다.</li>
+    </ul>
+  </section>
+</main>

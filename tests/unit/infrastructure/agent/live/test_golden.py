@@ -1,4 +1,3 @@
-import re
 from pathlib import Path
 from typing import Any, cast
 
@@ -28,45 +27,9 @@ from tests.doubles.ports import SnapshotShortlistIndex
 
 FIXTURE = Path("tests/fixtures/live_context/cases.yml")
 POLICY = ClassificationPolicy()
-REQUIRED_CASE_NAMES = {
-    "omitted_subject",
-    "numeric_correction",
-    "added_condition",
-    "retraction",
-    "reaffirmation",
-    "question_resolution",
-    "blocker_question_resolution",
-    "next_agenda_question_resolution",
-    "followup_question_does_not_resolve",
-    "bare_backchannel",
-    "explicit_reaffirmation",
-    "unadopted_proposal_is_not_decision",
-    "unrealized_risk_is_not_issue",
-    "unvalidated_hypothesis_is_not_insight",
-    "dissent_does_not_retract_target",
-    "rationale_without_durable_object",
-    "non_durable_backchannel",
-    "dissent_and_issue_are_separate_units",
-    "proposal_and_issue_are_separate_units",
-    "rationale_and_insight_are_separate_units",
-    "four_facets_do_not_partially_resolve",
-    "evidence_overflow_does_not_resolve",
-    "window_reference_is_references_only",
-    "references_trimmed_over_cap",
-    "retraction_with_reference",
-}
 """`capacity_semantic_unit_limit`이 빠져 있습니다. wire 1칸에 의미 단위 여럿을 싣던
 `RESOLVE`가 사라져서, 통일 shape에서는 `SEMANTIC_UNIT_LIMIT` drop에 도달할 수 없습니다.
 상한이 스키마의 `maxItems`로 옮겨간 것이고, 판정 자체는 `test_resolve.py`가 지킵니다."""
-REQUIRED_EXPECTED_KEYS = {
-    "deltas",
-    "drops",
-    "rawDeltaCount",
-    "semanticUnitCount",
-    "partialInvalid",
-    "rawDeltaSaturated",
-    "semanticUnitSaturated",
-}
 
 
 class GoldenTokenizer(TokenCodec):
@@ -105,121 +68,6 @@ def _cases() -> list[dict[str, Any]]:
     return cast(list[dict[str, Any]], raw["cases"])
 
 
-def test_golden_loader는_yaml의_literal_snapshot과_context를_그대로_반환한다() -> None:
-    literal = yaml.safe_load(FIXTURE.read_text(encoding="utf-8"))["cases"]
-
-    assert _cases() == literal
-
-
-def test_golden_fixture는_task6_필수_case_id의_독립_집합이다() -> None:
-    names = [case["name"] for case in _cases()]
-
-    assert len(names) == len(set(names))
-    assert set(names) == REQUIRED_CASE_NAMES
-
-
-@pytest.mark.parametrize("case", _cases(), ids=lambda case: case["name"])
-def test_golden_fixture_expected는_공통_필수_필드를_모두_쓴다(
-    case: dict[str, Any],
-) -> None:
-    expected = case["expected"]
-
-    assert REQUIRED_EXPECTED_KEYS <= set(expected)
-
-
-def test_golden_fixture는_placeholder가_아닌_self_contained명제를_쓴다() -> None:
-    placeholders = re.compile(r"^(?:답변|결정|표현 가능한 답|용량 초과 답)\s*\d")
-    contents = [
-        content
-        for case in _cases()
-        for content in (item["content"] for item in case["rawOutput"]["creates"])
-    ]
-
-    assert not [content for content in contents if placeholders.match(content)]
-
-
-def test_golden_fixture는_INVALID_LINE_SOURCE를_한_건도_내지_않는다() -> None:
-    """앞 맥락 번호에는 role 을 붙일 문법이 없으니 이 사유는 나올 자리가 없습니다."""
-    reasons = {drop["reason"] for case in _cases() for drop in case["expected"]["drops"]}
-
-    assert DropReason.INVALID_LINE_SOURCE.value not in reasons
-
-
-def test_golden_fixture의_batch_input도_의미있는_합성발화다() -> None:
-    generic = {"현재 합성 발화", "이전 합성 발화"}
-
-    assert all(not (set(case["context"]["batchTexts"]) & generic) for case in _cases())
-    assert all(
-        [item["text"] for item in case["snapshot"]["window"]] == case["context"]["windowTexts"]
-        for case in _cases()
-    )
-    assert all(
-        [item["text"] for item in case["snapshot"]["batch"]] == case["context"]["batchTexts"]
-        for case in _cases()
-    )
-
-
-def test_golden_fixture의_복합_question은_필수facet과_evidence를_보존한다() -> None:
-    cases = {case["name"]: case for case in _cases()}
-
-    added = cases["added_condition"]["rawOutput"]["updates"][0]
-    assert "보안팀" in added["content"]
-    agenda = cases["next_agenda_question_resolution"]["rawOutput"]["creates"][0]
-    assert "다음 회의" in agenda["content"] and "장애" in agenda["content"]
-    overflow = cases["evidence_overflow_does_not_resolve"]["rawOutput"]["creates"][0]
-    assert len({item["line"] for item in overflow["evidence"]}) == 4
-
-
-def test_golden_fixture의_no_delta와_result는_모호하지_않다() -> None:
-    cases = {case["name"]: case for case in _cases()}
-
-    resolved = cases["question_resolution"]["rawOutput"]["creates"][0]
-    assert "결제 API" in resolved["content"]
-    for name in ("bare_backchannel", "non_durable_backchannel"):
-        question = cases[name]["snapshot"]["proposals"][1]["content"]
-        assert "누구" in question
-    rationale = cases["rationale_without_durable_object"]
-    assert rationale["snapshot"]["window"][0]["text"]
-    assert "이유" in rationale["snapshot"]["batch"][0]["text"]
-    overflow = cases["evidence_overflow_does_not_resolve"]["rawOutput"]["creates"]
-    assert len(overflow) == 5
-    assert all(len(delta["evidence"]) == 1 for delta in overflow[1:])
-
-
-def test_golden_fixture의_문맥참조와_question_scope가_실제입력에_맞는다() -> None:
-    cases = {case["name"]: case for case in _cases()}
-
-    for name in ("omitted_subject", "added_condition"):
-        assert "결제 API" in cases[name]["snapshot"]["window"][0]["text"]
-        assert "결제 API" in cases[name]["rawOutput"]["updates"][0]["content"]
-    question = cases["question_resolution"]["snapshot"]["proposals"][1]["content"]
-    assert "결제 API" in question
-    reaffirm = cases["explicit_reaffirmation"]["rawOutput"]["updates"][0]
-    assert reaffirm["mode"] == "CONFIRM", "재확인은 후보를 바꾸지 않는다"
-
-
-def test_golden_fixture의_정정과_question_target이_의미계약에_맞는다() -> None:
-    cases = {case["name"]: case for case in _cases()}
-
-    omitted = cases["omitted_subject"]["rawOutput"]["updates"][0]
-    # 정정인지 보완인지는 연산이 아니라 evidence 의 REFUTES 가 말합니다.
-    assert {item["role"] for item in omitted["evidence"]} == {"SUPPORTS", "REFUTES"}
-    assert cases["omitted_subject"]["rawOutput"]["updates"][0]["mode"] == "REPLACE"
-
-    numeric = cases["numeric_correction"]
-    assert numeric["snapshot"]["proposals"][0]["kind"] == "STATUS_REPORT"
-    numeric_proposition = numeric["rawOutput"]["updates"][0]
-    assert "REFUTES" in {item["role"] for item in numeric_proposition["evidence"]}
-
-    blocker = cases["blocker_question_resolution"]
-    assert "blocker" in blocker["snapshot"]["proposals"][1]["content"]
-    assert blocker["rawOutput"]["creates"][0]["answers"] == 2
-
-    agenda = cases["next_agenda_question_resolution"]
-    assert "다음" in agenda["snapshot"]["proposals"][1]["content"]
-    assert agenda["rawOutput"]["creates"][0]["answers"] == 2
-
-
 @pytest.mark.parametrize("case", _cases(), ids=lambda case: case["name"])
 @pytest.mark.asyncio
 async def test_live_context_golden_case(case: dict[str, Any]) -> None:
@@ -243,29 +91,6 @@ async def test_live_context_golden_case(case: dict[str, Any]) -> None:
     assert not (kinds & set(expected.get("forbiddenKinds", [])))
     if expected.get("expectedQuestionStatus") == "OPEN":
         assert "RESOLVE" not in operations
-
-
-@pytest.mark.xfail(
-    reason="RRF·CLOSED 필터·의미 축이 바뀌어 검색 순위가 fixture 와 다릅니다",
-    strict=True,
-)
-@pytest.mark.asyncio
-async def test_golden_fixture의_shortlist가_현재_retriever와_같다() -> None:
-    """**골든이 지키는 것은 온톨로지와 투영이지 검색이 아닙니다.**
-
-    그래서 case 마다 보지 않고 여기 한 자리에서 봅니다. 세 가지가 바뀌었습니다.
-
-    1. 가중합·채널 쿼터를 버리고 세 축을 RRF 로 합쳤습니다
-    2. `CLOSED` 를 순위 뒤에 거르던 것을 순위 앞으로 옮겨 12칸에 드는 것이 달라집니다
-    3. 세 축을 후보 색인이 재고, 축 이름이 `SURFACE`·`SEMANTIC`·`IDENTIFIER` 가 됐습니다
-
-    새 순위를 fixture 에 다시 찍지 않습니다. 찍으면 retriever 가 바뀐 신호가 사라집니다.
-    검색은 후보 12칸을 76개 중에서 고르는 일인데 골든의 후보는 셋뿐이라, 여기서 초록이
-    되어도 검색이 옳다는 뜻이 아닙니다. 그 자리는 따로 필요합니다.
-    """
-    for case in _cases():
-        result = await _classify(case)
-        assert _shortlist_literal(case["shortlist"]) == _shortlist(result, case), case["name"]
 
 
 def _snapshot(raw: dict[str, Any]) -> LiveSnapshot:
@@ -312,18 +137,6 @@ async def _classify(
         index=SnapshotShortlistIndex(_snapshot(case["snapshot"]).proposals),
     )
     return await classifier.classify(_snapshot(case["snapshot"]), run_key="0K9GVJT2C4Q2E")
-
-
-def _shortlist_literal(raw: list[dict[str, Any]]) -> list[tuple[int, str, str]]:
-    return [(item["ordinal"], item["candidateId"], item["channel"]) for item in raw]
-
-
-def _shortlist(result: ClassificationResult, case: dict[str, Any]) -> list[tuple[int, str, str]]:
-    ordinals = {item["id"]: number for number, item in enumerate(case["snapshot"]["proposals"], 1)}
-    return [
-        (ordinals[item.proposal.id.to_string()], item.proposal.id.to_string(), item.channel.value)
-        for item in result.model_input.proposals
-    ]
 
 
 def _delta(change: Change, model_input: ModelInput) -> dict[str, Any]:

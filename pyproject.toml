@@ -41,6 +41,7 @@ dependencies = [
     "uvicorn[standard]>=0.51.0",
     "tsidpy>=1.1.5",
     "redis>=5",
+    "aioboto3>=7.0.0",
 ]
 
 [dependency-groups]
@@ -106,13 +107,6 @@ ignore = ["E501"]                # ruff format이 처리한다
     "S607",
     "S608",                      # 짝 실행 DB에 상수만 심는다. 바깥 입력이 없다
 ]
-"tests/load/**" = [
-    "S101",
-    "N802",
-    "S311",                      # 지연·발화 간격 표본이다. 암호용이 아니다
-    "S603",                      # docker·alembic 인자는 이 폴더가 전부 만든다
-    "S607",
-]
 
 [tool.mypy]
 # 플러그인이 `populate_by_name`을 이해해서, alias로 환경변수를 읽으면서도
@@ -149,14 +143,14 @@ ignore_missing_imports = true
 # boto3·botocore는 py.typed를 싣지 않는다. 스텁(boto3-stubs)은 서비스별로 무거워서
 # 시크릿 조회와 벤치마크 결과 보관 두 곳 때문에 들이지 않는다.
 [[tool.mypy.overrides]]
-module = ["boto3.*", "botocore.*"]
+module = ["boto3.*", "botocore.*", "aioboto3.*", "aiobotocore.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 cache_dir = ".cache/pytest"
 pythonpath = ["."]  # scripts/를 import 가능하게 — repo 루트를 sys.path에 올립니다
 # eval은 돈이 들어서, pair는 heymoa-server 이미지가 있어야 해서, benchmark는 연구 브랜치 몫이라 명시해야만 돈다
-addopts = "--strict-markers -m 'not eval and not pair and not benchmark and not load'"
+addopts = "--strict-markers -m 'not eval and not pair and not benchmark'"
 # 파라미터 표가 비면 기본값은 조용한 skip이다. 표가 떨어져 나간 것이 초록으로 보인다.
 empty_parameter_set_mark = "fail_at_collect"
 testpaths = ["tests"]
@@ -172,7 +166,6 @@ markers = [
     "eval: LLM 출력 품질. 느리고 비결정적이고 과금된다",
     "pair: heymoa-server와 함께 컨테이너로 띄운다. `heymoa-app:local` 이미지가 필요하다",
     "benchmark: benchmarks/ 연구 도구의 테스트. 기본 실행에서 빠지고 `-m \"benchmark and not eval\"` 로 돈다",
-    "load: tests/load 부하 실험 하네스의 테스트. 기본 실행에서 빠지고 `-m \"load and not eval\"` 로 돈다",
 ]
 
 [tool.importlinter]
@@ -277,6 +270,15 @@ source_modules = ["benchmarks"]
 forbidden_modules = ["heymoa.presentation", "heymoa.main"]
 # 프로젝트 케이스 로더는 wire 스키마만 읽고 FastAPI·앱 조립을 싣지 않는다(tests/unit/benchmarks/project/test_cases.py 가 지킨다).
 ignore_imports = ["benchmarks.project.cases -> heymoa.presentation.schemas.project_input"]
+
+[[tool.importlinter.contracts]]
+# 실험은 늘 레포 프롬프트(`StaticPrompts`)로 돈다. Langfuse 원천을 고르는 제품 조립이나 langfuse 를
+# 직접 부르면 회차마다 운영 프롬프트가 끼어든다.
+name = "실험은 Langfuse 프롬프트 원천을 모른다"
+type = "forbidden"
+source_modules = ["benchmarks"]
+forbidden_modules = ["langfuse", "heymoa.infrastructure.container"]
+allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
 # 실험이 테스트 대역을 쓰면 테스트를 고칠 때 회차가 깨진다. 같은 port 를 제 자리에서 구현한다.

@@ -104,9 +104,9 @@ async def test_한_턴이_끝나면_ttft와_총소요가_로그에_남는다(
     await _send(checkpoint_db, valkey_url, timed_model([(0.0, "네"), (0.05, " 알겠습니다")]))
 
     line = _metric_line(caplog)
-    assert "first_token_ms=" in line
-    assert "total_ms=" in line
-    assert "run_key=" in line
+    assert all(
+        key in line for key in ("first_token_ms=", "total_ms=", "run_key=", "events=", "tools=")
+    )
 
 
 async def test_턴_id를_주면_그것이_run_key다(
@@ -121,19 +121,6 @@ async def test_턴_id를_주면_그것이_run_key다(
     await _send(checkpoint_db, valkey_url, timed_model([(0.0, "네")]), turn_id="0K9TURN000001")
 
     assert "run_key=0K9TURN000001" in _metric_line(caplog)
-
-
-async def test_지표에_이벤트_수와_도구_왕복이_들어간다(
-    checkpoint_db: str, valkey_url: str, timed_model: Build, caplog: pytest.LogCaptureFixture
-) -> None:
-    """첫 토큰이 늦은 게 추론 때문인지 도구 루프 때문인지 가르려면 왕복 수가 필요합니다."""
-    caplog.set_level(logging.INFO, logger=METRIC_LOGGER)
-
-    await _send(checkpoint_db, valkey_url, timed_model([(0.0, "가"), (0.05, "나")]))
-
-    line = _metric_line(caplog)
-    assert "events=" in line
-    assert "tools=" in line
 
 
 async def test_턴이_실패해도_지표가_남는다(

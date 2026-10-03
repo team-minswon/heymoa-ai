@@ -23,7 +23,7 @@ from heymoa.infrastructure.persistence.meeting_archive import input_version
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
 from heymoa.presentation.schemas.meeting_analysis import meeting_analysis_request
-from tests.doubles.ports import EmptyAgendas, EmptyProjects, Running, idle_indexing
+from tests.doubles.ports import EmptyAgendas, EmptyProjects, idle_indexing
 from tests.factories.policies import RUN_LEASE
 from tests.integration import test_meeting_analysis_runs as storage
 from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import Model, build
@@ -69,7 +69,6 @@ async def setup(factory: Any, payload: Any) -> Any:
     async with httpx.AsyncClient(transport=httpx.MockTransport(receive)) as remote:
         service = MeetingExecution(
             runs,
-            Running(),
             LangGraphMeetingGeneration(
                 MeetingGeneration(
                     MeetingReadinessCheck(

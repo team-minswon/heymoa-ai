@@ -28,7 +28,6 @@ from heymoa.application.policies.callback import TrustedOrigins
 from heymoa.application.policies.runtime import ChatAdmissionPolicy
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.failure_sites import failure_where
-from heymoa.application.services.limited_single_flight import AnalysisSlots
 from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.application.services.project_execution import ProjectExecution
 from heymoa.infrastructure import observability
@@ -50,7 +49,6 @@ from heymoa.infrastructure.container.adapters import (
     build_server_client,
 )
 from heymoa.infrastructure.container.analysis_lanes import (
-    build_analysis_running,
     build_knowledge_index,
     build_meeting_analysis,
     build_project_analysis,
@@ -121,9 +119,6 @@ class Container:
     turn_timeout_seconds: float
     """턴 하나의 상한입니다(`TurnLockPolicy.turn_timeout_seconds`). `TurnRuns` 가 이것으로 턴을 끊습니다."""
 
-    analysis_slots: AnalysisSlots
-    """분석 종류마다 따로 쥔 실행 자리입니다. 큐 소비자가 받기 전에 자기 풀에서 잡습니다."""
-
     chat_admission: ChatAdmissionPolicy
     """채팅 턴 상한과 거절입니다. `main` 이 `TurnRuns` 에 넘깁니다."""
 
@@ -159,14 +154,12 @@ async def container(
     DatabasePoolObserver().watch(engine)
     pool = create_checkpoint_pool(resolved.database.url, resolved.database, budget)
     logger.info(
-        "DB 연결 예산: per_task=%d live=%d analysis=%d chat=%d background=%d checkpoint=%d "
+        "DB 연결 예산: per_task=%d pool_size=%d max_overflow=%d checkpoint=%d "
         "task_max=%d sql_max=%d minimum_idle=%d max_lifetime_seconds=%s sql_timeout_seconds=%s "
         "checkpoint_timeout_seconds=%s checkpoint_statement_timeout_seconds=%s",
         budget.max_connections_per_task,
-        budget.live_share,
-        budget.analysis_share,
-        budget.chat_share,
-        budget.background_share,
+        budget.pool_size,
+        budget.max_overflow,
         budget.checkpoint_share,
         budget.engine_connections + budget.checkpoint_share,
         budget.engine_connections,
@@ -258,7 +251,6 @@ async def container(
                 resolved,
                 server,
                 assembled.meeting_analysis,
-                assembled.analysis_slots.meeting,
                 lambda body: parse_meeting(body, origins),
             )
             consumers.append((meeting, _spawn_consumer(meeting, "analysis-queue")))
@@ -270,7 +262,6 @@ async def container(
                 resolved,
                 server,
                 assembled.project_analysis,
-                assembled.analysis_slots.project,
                 lambda body: parse_project(body, origins),
             )
             consumers.append((project, _spawn_consumer(project, "project-analysis-queue")))
@@ -425,7 +416,6 @@ def assemble(
     search = build_search(engine, embeddings)
     index = build_index(engine, embeddings)
     tracing = tracing or observability.build_callback_factory(settings.observability)
-    analysis_running = build_analysis_running(policies.database)
     return Container(
         settings=settings,
         meeting_analysis=build_meeting_analysis(
@@ -436,7 +426,6 @@ def assemble(
             models,
             prompts,
             tracing,
-            analysis_running.meeting,
             index,
             build_project_candidates(settings, policies, engine, server, embeddings),
             build_proposal_index(policies, engine, embeddings),
@@ -477,6 +466,5 @@ def assemble(
             stream, ttl_seconds=settings.stream.ttl_seconds, maxlen=settings.stream.maxlen
         ),
         turn_timeout_seconds=policies.turn_lock.turn_timeout_seconds,
-        analysis_slots=analysis_running,
         chat_admission=policies.chat_admission,
     )

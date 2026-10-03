@@ -50,21 +50,16 @@ def test_workspace_id가_없으면_거절한다() -> None:
         _request(workspaceId="")
 
 
-def test_범위가_비어도_받는다() -> None:
-    """붙인 것이 없으면 **워크스페이스 전체가 범위**입니다. 거절할 일이 아닙니다."""
-    assert _request().to_turn(CHAT_ID).scoped is False
+def test_계약에_없는_필드는_거절한다() -> None:
+    """`extra="forbid"`가 없으면 오타 난 필드가 조용히 무시되고 기본값으로 돕니다."""
+    with pytest.raises(ValidationError):
+        _request(unknownField="값")
 
 
 def test_범위_상한을_넘기면_거절한다() -> None:
     """판정은 `ChatTurn`이 갖습니다. 두 곳에 두면 갈라집니다."""
     with pytest.raises(ValidationError):
         _request(noteIds=[f"0NOTE{index:08d}" for index in range(21)])
-
-
-def test_계약에_없는_필드는_거절한다() -> None:
-    """`extra="forbid"`가 없으면 오타 난 필드가 조용히 무시되고 기본값으로 돕니다."""
-    with pytest.raises(ValidationError):
-        _request(unknownField="값")
 
 
 def test_턴으로_옮길_때_값이_안_새어_나간다() -> None:

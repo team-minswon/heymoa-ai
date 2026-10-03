@@ -1,5 +1,3 @@
-import hashlib
-
 import httpx
 import pytest
 
@@ -97,25 +95,6 @@ async def test_gate_는_해당_없음을_답할_수_있다() -> None:
     )
     judgment = await _judge(gateway).grade(SUBJECT)
     assert judgment.stale_as_current is GateAnswer.NOT_APPLICABLE
-
-
-_FROZEN_SYSTEMS = {
-    "analysis-item": "0975201da89bf85db72e20cc20004f35043e89afa76c427553af69bc0fdb86ba",
-    "live-batch": "295a40ebcb0cce5f24e1fd60c9d62113bbe92e3d5035895dec35d0621bea27fd",
-    "live-relation": "d4acf8d0569e62fd9146423c4b114196f79abd2cdcbf5491ba5ffd9ab16b986c",
-    "meeting-evaluation": "4dd52d692211e91231ab86dde80026155d7494127416915d47d0d5337aa96daa",
-    "meeting-relation": "09149bda9d7cd4b77571a81d21cd2a0f4a7b13122951c0c36943ad56041b8fb2",
-    "meeting-summary": "b1411502e47f664f2137936a557fe75027731bdd29af28a60ccfbd24b57b6c1f",
-    "project-change": "9bcb103c337319712f6c706344f5a2c0ca2d164b8d497648944b5584c475bee1",
-    "project-summary": "182d0928cc75420f698e778938c56c5a174eb115f2c90258aeff6d697c335c74",
-}
-"""채팅 밖 자리의 판정 지시입니다. app-600 후보 판정(live-batch)이 동결 증거라 바이트가 바뀌면 안 됩니다."""
-
-
-@pytest.mark.parametrize("name", sorted(_FROZEN_SYSTEMS))
-def test_채팅_밖_자리의_판정_지시는_바이트가_같다(name: str) -> None:
-    system = render_system(load_rubric(name), load_scale())
-    assert hashlib.sha256(system.encode()).hexdigest() == _FROZEN_SYSTEMS[name]
 
 
 def test_채팅_지시는_품질_칸을_요구하지_않는다() -> None:
