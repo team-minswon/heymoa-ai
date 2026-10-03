@@ -1,0 +1,226 @@
+"""트랜잭션 경계가 실제 Postgres 에서 약속대로 도는지 — 방식 · 태그 · 연결 점유 · 취소 · 합류 · 오류 번역."""
+
+import asyncio
+import time
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from typing import cast
+
+import pytest
+from sqlalchemy import Engine, text
+from sqlalchemy.exc import DBAPIError, InternalError, ProgrammingError
+from sqlalchemy.pool import QueuePool
+
+from heymoa.application.interfaces.storage import (
+    StorageConflictError,
+    StorageTimeoutError,
+    StorageUnavailableError,
+)
+from heymoa.infrastructure.persistence.database.engine import create_engine
+from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.database.transaction import (
+    READ_ONLY,
+    SERIALIZABLE,
+    PgRepository,
+    Purpose,
+    current_session,
+    transactional,
+)
+
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+@dataclass
+class Reports:
+    waits: list[tuple[Purpose, str]] = field(default_factory=list)
+    holds: list[tuple[Purpose, str, float]] = field(default_factory=list)
+    errors: list[tuple[Purpose, str, str]] = field(default_factory=list)
+
+    def report_wait(self, purpose: Purpose, method: str, seconds: float) -> None:
+        self.waits.append((purpose, method))
+
+    def report_hold(self, purpose: Purpose, method: str, seconds: float) -> None:
+        self.holds.append((purpose, method, seconds))
+
+    def report_error(self, purpose: Purpose, method: str, error: str) -> None:
+        self.errors.append((purpose, method, error))
+
+
+@pytest.fixture
+def engine(migrated: str) -> Iterator[Engine]:
+    engine = create_engine(migrated)
+    with engine.begin() as conn:
+        conn.execute(text("CREATE TABLE IF NOT EXISTS gateway_probe (id int PRIMARY KEY)"))
+        conn.execute(text("TRUNCATE gateway_probe"))
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture
+def reports() -> Reports:
+    return Reports()
+
+
+class Probe(PgRepository, purpose=Purpose.LIVE):
+    @transactional(READ_ONLY)
+    def read_setting(self, name: str) -> str:
+        return str(current_session().scalar(text(f"SELECT current_setting('{name}')")))
+
+    @transactional(READ_ONLY)
+    def write_in_read_only(self) -> None:
+        current_session().execute(text("INSERT INTO gateway_probe VALUES (1)"))
+
+    @transactional(SERIALIZABLE)
+    def isolation(self) -> str:
+        return str(current_session().scalar(text("SHOW transaction_isolation")))
+
+    @transactional()
+    def insert(self, value: int) -> None:
+        current_session().execute(text("INSERT INTO gateway_probe VALUES (:v)"), {"v": value})
+
+    @transactional()
+    def insert_twice_then_fail(self) -> None:
+        Probe.insert.inline(self, 10)  # type: ignore[attr-defined]
+        Probe.insert.inline(self, 11)  # type: ignore[attr-defined]
+        raise RuntimeError("두 쓰기 뒤에 터집니다")
+
+    @transactional(READ_ONLY)
+    def count(self) -> int:
+        return int(current_session().scalar(text("SELECT count(*) FROM gateway_probe")) or 0)
+
+    @transactional()
+    def compute_then_query(self, seconds: float) -> None:
+        time.sleep(seconds)
+        current_session().execute(text("SELECT 1"))
+
+    @transactional()
+    def sleep_in_db(self, seconds: float) -> None:
+        current_session().execute(text("SELECT pg_sleep(:s)"), {"s": seconds})
+
+    @transactional()
+    def slow_under_timeout(self) -> None:
+        current_session().execute(text("SET LOCAL statement_timeout = 50"))
+        current_session().execute(text("SELECT pg_sleep(1)"))
+
+    @transactional()
+    def broken_sql(self) -> None:
+        current_session().execute(text("SELEC 1"))
+
+
+async def test_읽기_전용_경계_안의_쓰기는_DB_가_막고_번역하지_않습니다(
+    engine: Engine, reports: Reports
+) -> None:
+    with pytest.raises(InternalError):
+        await Probe(Database(engine, reports)).write_in_read_only()
+
+
+async def test_격리_수준은_설정값대로_걸립니다(engine: Engine, reports: Reports) -> None:
+    assert await Probe(Database(engine, reports)).isolation() == "serializable"
+
+
+async def test_목적은_application_name_태그로_보입니다(engine: Engine, reports: Reports) -> None:
+    assert (
+        await Probe(Database(engine, reports)).read_setting("application_name") == "heymoa-ai:live"
+    )
+
+
+async def test_쿼리_전_계산은_연결을_쥐지_않습니다(engine: Engine, reports: Reports) -> None:
+    await Probe(Database(engine, reports)).compute_then_query(0.3)
+    assert reports.holds[-1][2] < 0.2
+
+
+async def test_점유_시간은_목적과_메서드_이름으로_남습니다(
+    engine: Engine, reports: Reports
+) -> None:
+    await Probe(Database(engine, reports)).count()
+    assert reports.holds[-1][:2] == (Purpose.LIVE, "Probe.count")
+
+
+async def test_경계_안에서_부른_다른_경계_메서드는_같은_트랜잭션에_합류합니다(
+    engine: Engine, reports: Reports
+) -> None:
+    probe = Probe(Database(engine, reports))
+    with pytest.raises(RuntimeError):
+        await probe.insert_twice_then_fail()
+    assert await probe.count() == 0
+
+
+async def test_취소하면_DB_에서_쿼리가_끊기고_연결이_돌아옵니다(
+    engine: Engine, reports: Reports
+) -> None:
+    task = asyncio.create_task(Probe(Database(engine, reports)).sleep_in_db(5))
+    await asyncio.sleep(0.5)
+    task.cancel()
+    started = time.perf_counter()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    with engine.connect() as conn:
+        sleeping = conn.scalar(
+            text(
+                "SELECT count(*) FROM pg_stat_activity WHERE query LIKE 'SELECT pg_sleep%' AND state = 'active'"
+            )
+        )
+    assert (time.perf_counter() - started, sleeping, cast(QueuePool, engine.pool).checkedout()) < (
+        2.0,
+        1,
+        2,
+    )
+
+
+async def test_유일성_위반은_충돌로_번역됩니다(engine: Engine, reports: Reports) -> None:
+    probe = Probe(Database(engine, reports))
+    await probe.insert(1)
+    with pytest.raises(StorageConflictError):
+        await probe.insert(1)
+
+
+async def test_쿼리_상한을_넘으면_시간_초과로_번역됩니다(engine: Engine, reports: Reports) -> None:
+    with pytest.raises(StorageTimeoutError):
+        await Probe(Database(engine, reports)).slow_under_timeout()
+
+
+async def test_DB_에_닿지_못하면_사용_불가로_번역됩니다(reports: Reports) -> None:
+    unreachable = create_engine("postgresql+psycopg://heymoa:heymoa@127.0.0.1:1/none")
+    with pytest.raises(StorageUnavailableError):
+        await Probe(Database(unreachable, reports)).count()
+
+
+async def test_우리_코드의_문법_오류는_번역하지_않고_그대로_올립니다(
+    engine: Engine, reports: Reports
+) -> None:
+    with pytest.raises(ProgrammingError):
+        await Probe(Database(engine, reports)).broken_sql()
+
+
+async def test_번역한_오류는_목적_메서드_이름과_함께_셉니다(
+    engine: Engine, reports: Reports
+) -> None:
+    probe = Probe(Database(engine, reports))
+    await probe.insert(2)
+    with pytest.raises(StorageConflictError):
+        await probe.insert(2)
+    assert reports.errors[-1] == (Purpose.LIVE, "Probe.insert", "StorageConflictError")
+
+
+class _SerializationFailureError(Exception):
+    sqlstate = "40001"
+
+
+async def test_직렬화_실패는_설정한_횟수만큼_처음부터_다시_합니다(
+    engine: Engine, reports: Reports
+) -> None:
+    attempts: list[int] = []
+
+    def work() -> int:
+        attempts.append(1)
+        if len(attempts) < 3:
+            raise DBAPIError("SELECT 1", {}, _SerializationFailureError())
+        return len(attempts)
+
+    database = Database(engine, reports)
+    assert await database.run(work, SERIALIZABLE, Purpose.LIVE, "work") == 3
