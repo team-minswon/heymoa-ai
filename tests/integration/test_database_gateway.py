@@ -8,6 +8,7 @@ from typing import cast
 
 import pytest
 from sqlalchemy import Engine, text
+from sqlalchemy import create_engine as create_sqlalchemy_engine
 from sqlalchemy.exc import DBAPIError, InternalError, ProgrammingError
 from sqlalchemy.pool import QueuePool
 
@@ -58,6 +59,14 @@ def engine(migrated: str) -> Iterator[Engine]:
         conn.execute(text("TRUNCATE gateway_probe"))
     yield engine
     engine.dispose()
+
+
+@pytest.fixture
+def narrow(engine: Engine, migrated: str) -> Iterator[Engine]:
+    """연결 하나짜리 풀입니다. 두 번째 트랜잭션은 자리를 기다립니다."""
+    narrow = create_sqlalchemy_engine(migrated, pool_size=1, max_overflow=0, pool_timeout=0.2)
+    yield narrow
+    narrow.dispose()
 
 
 @pytest.fixture
@@ -223,6 +232,48 @@ async def test_직렬화_실패는_설정한_횟수만큼_처음부터_다시_�
 
     database = Database(engine, reports)
     assert await database.run(work, SERIALIZABLE, Purpose.LIVE, "work") == 3
+
+
+async def test_직렬화_실패가_설정한_재시도를_다_쓰면_충돌로_멈춥니다(
+    engine: Engine, reports: Reports
+) -> None:
+    attempts: list[int] = []
+
+    def work() -> None:
+        attempts.append(1)
+        raise DBAPIError("SELECT 1", {}, _SerializationFailureError())
+
+    with pytest.raises(StorageConflictError):
+        await Database(engine, reports).run(work, SERIALIZABLE, Purpose.LIVE, "work")
+    assert len(attempts) == SERIALIZABLE.serialization_retries + 1
+
+
+async def test_풀이_연결을_내주지_못하면_사용_불가로_번역됩니다(
+    narrow: Engine, reports: Reports
+) -> None:
+    with narrow.connect(), pytest.raises(StorageUnavailableError):
+        await Probe(Database(narrow, reports)).count()
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="자리를 기다리던 중 취소돼도 경계가 그 일을 끝까지 돌려 커밋합니다(APP-862 시험 보고)",
+)
+async def test_자리를_기다리다_취소된_쓰기는_DB_에_남지_않습니다(
+    narrow: Engine, reports: Reports
+) -> None:
+    """풀이 꽉 찬 채 취소된 호출이 앞 일과 제 일을 다 기다린 뒤에야 돌아오고, 취소한 쓰기가 남습니다."""
+    probe = Probe(Database(narrow, reports))
+    holder = asyncio.create_task(probe.sleep_in_db(1))
+    await asyncio.sleep(0.2)
+    queued = asyncio.create_task(probe.insert(7))
+    await asyncio.sleep(0.1)
+    queued.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await queued
+    await holder
+
+    assert await probe.count() == 0
 
 
 def test_연결은_조용히_버려진_소켓을_끊는_설정을_답니다(engine: Engine) -> None:

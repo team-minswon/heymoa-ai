@@ -149,3 +149,25 @@ async def test_범위가_커서_표_전체_색인으로_가도_결과가_같습�
     database.engine.dispose()
 
     assert whole_table == scope_first
+
+
+async def test_범위_행이_상한과_같으면_범위_먼저_갈래를_탑니다(
+    seeded: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """범위 회의의 행은 둘입니다. 상한을 둘로 두면 경계값에서 표 전체 색인으로 새지 않아야 합니다."""
+    monkeypatch.setattr(trgm, "_SCOPE_FIRST_MAX_ROWS", 2)
+    database = database_for(seeded)
+    sent: list[str] = []
+
+    def capture(*args: Any) -> None:
+        if "similarity(" in args[2]:
+            sent.append(args[2])
+
+    event.listen(database.engine, "before_cursor_execute", capture)
+    try:
+        await PgTrigramSearch(database, THRESHOLD).find_similar(SCOPE, "롤백", 5)
+    finally:
+        event.remove(database.engine, "before_cursor_execute", capture)
+    database.engine.dispose()
+
+    assert "MATERIALIZED" in sent[0]

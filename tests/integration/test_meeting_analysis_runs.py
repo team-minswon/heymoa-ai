@@ -3,6 +3,7 @@ import json
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import replace
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -24,11 +25,13 @@ from heymoa.application.dto.meeting_analysis.run import (
 )
 from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
+from heymoa.application.interfaces.deleted_notes import NoteDeletion
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_references import resolve_citations, resolve_label
 from heymoa.application.services.meeting_relation_refinement import build_relation
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.deleted_notes import PgDeletedNotes
 from heymoa.infrastructure.persistence.runs.meeting import PgMeetingRuns
 from heymoa.infrastructure.persistence.runs.rows import MeetingRunRecord
 from heymoa.infrastructure.policies.loading import load_policies
@@ -372,3 +375,17 @@ async def test_지운_노트의_분석_요청은_받지_않고_행도_만들지_
     finally:
         with factory() as session, session.begin():
             session.execute(text("DELETE FROM deleted_notes WHERE note_id = :n"), note)
+
+
+async def test_요청_목록이_잘린_노트_삭제는_실제_접수가_남긴_보관본에서_회의를_찾아_지웁니다(
+    database: Database, factory: Any, job: MeetingAnalysisJob
+) -> None:
+    """정리 시험의 손으로 쓴 보관본이 아니라 접수가 실제로 쓴 모양을 풉니다. 모양이 갈리면 행이 영구히 남습니다."""
+    await PgMeetingRuns(database).accept(job)
+    note = job.inputs.note_id
+    try:
+        await PgDeletedNotes(database).purge(NoteDeletion(note, datetime.now(UTC), None))
+        assert await PgMeetingRuns(database).load(job.run_id) is None
+    finally:
+        with factory() as session, session.begin():
+            session.execute(text("DELETE FROM deleted_notes WHERE note_id = :n"), {"n": str(note)})
