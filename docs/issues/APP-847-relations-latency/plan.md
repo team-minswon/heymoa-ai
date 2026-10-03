@@ -1,7 +1,7 @@
 # 회의 뒤 분석 RELATIONS 지연 단축 — 구현 순서
 
 - 이슈: [APP-847](https://linear.app/minswon/issue/APP-847)
-- spec: docs `origin/docs/app-847/relations-latency:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-847/spec.md` @ `6e8c3bf`
+- spec: docs `origin/docs/app-847/relations-latency:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-847/spec.md` @ `dd6ad67`
 - 프로젝트 브랜치: 없음. 최근 PRO-48 이슈(APP-600·605·846)처럼 dev로 바로 올린다(사용자 결정)
 - APP 브랜치: `perf/app-847/relations-latency` ← `dev`
 - 병합: APP → `dev`, PR 하나를 squash로 병합한다. 검사 넷과 짝 검사, 피어 리뷰를 통과한 뒤에 병합한다
@@ -51,29 +51,14 @@
 
 ## 테스트
 
-T1~T6은 모델도 운영 DB도 부르지 않는다(유료 호출 $0). API 호출은 T7 한 번(약 $0.03)뿐이다. **관계 분석은 끝난 상태로 둔다.** 다듬기 port 자리에 원장 이어받기와 다듬은 관계가 든 `RefinedRelations`를 바로 돌려주는 대역(`test_generation.py`의 `Refiner`)을 꽂아, 다듬기 그래프와 모델 없이 나머지 갈래만 본다.
+모델도 운영 DB도 부르지 않는다(유료 호출 $0).
 
 | # | 막는 것 | 크기 | 종류·자리 | 판정 |
 |---|---|---|---|---|
-| T1 | 벡터 변환을 옮기다 축 값이 바뀌는 것(채팅 보호) | 항목 4 × 질의 2 | 통합 `tests/integration/test_project_knowledge_index.py` | `measure_axes` 값이 Python으로 계산한 코사인·SQL `similarity`와 같다. 임베딩 없는 항목은 `None` |
-| T2 | SQL 문턱이 Python 문턱과 달라지는 것 | 항목 6 × 명제 3 | 같은 파일 | `measure_proposals` = `measure_axes`를 문턱으로 거른 결과. 경계 사례: 문턱과 정확히 같은 값, 임베딩 없음, 의미 점수만 넘음 |
-| T3 | 저장 임베딩을 잘못 쓰거나 안 쓰는 것 | 명제 4 | 같은 파일 | 저장본 맞음 / revision 다름 / 문장 다름 / 임베딩 빔 → 임베딩 대역 호출이 3개. 축 값은 모두 새로 산 경우와 같다 |
-| T4 | 세 갈래가 사실은 차례로 도는 것 | 대역 셋 | 단위 `tests/unit/infrastructure/agent/meeting_analysis/` | 다듬기(완료 상태 대역)·담당·후보 모으기 대역이 셋 다 시작할 때까지 서로 기다리는 이벤트를 둔다. 차례로 돌면 첫 갈래가 못 끝나 시간 초과로 실패한다. 시간을 단언하지 않는다 |
-| T5 | 선택 갈래 실패가 관계까지 날리는 것 | 대역 셋 | 같은 자리 | 담당 실패 → 관계·프로젝트 결과가 남는다. 후보 모으기 실패 → 관계·담당 결과가 남는다 |
-| T6 | 단계 시간 로그 형식이 깨지는 것 | — | 단위 `tests/unit/infrastructure/observability/` | 두 줄의 형식과 단계 이름 |
+| T1 | 벡터 변환을 옮기다 축 값이 바뀌는 것(채팅 보호) | 항목 3 × 질의 1 | 통합 `tests/integration/test_project_knowledge_index.py` | `measure_axes` 값이 SQL `similarity`·알려진 코사인과 같다. 임베딩 없는 항목은 `None` |
+| T2 | SQL 문턱이 Python 문턱과 달라지는 것 | 같음 | 같은 파일 | `measure_eligible` = `measure_axes`를 같은 규칙으로 거른 결과. 표면 문턱을 한 항목의 값과 정확히 같게 둔 경계, 임베딩 없음, 의미 점수만 넘음 |
 
-### T7. 실제 조립 한 번 (API 최소)
-
-인프라(로컬 Postgres·컨테이너)는 아끼지 않고, API는 대역으로 대신할 수 없는 자리만 부른다. T1~T6이 못 보는 것은 **실제 조립에서 세 갈래가 운영 규모로 함께 돌 때의 벽시계 시간**과 **바뀐 경로로 모델이 실제로 답하는가**다.
-
-- 조립: 로컬 Postgres에 운영 규모(명제 430 · 항목 815)를 넣고, `candidate_index`에 명제 임베딩을 미리 채운다. `LangGraphRelationsDrafts`에 실제 `PgProjectKnowledgeIndex`와 실제 생성기를 꽂고, 다듬기는 관계 분석 완료 대역으로 둔다(다듬기 호출 56번을 부르지 않는다). 서버 읽기(승인 지식·그래프)는 로컬 대역이다.
-- 부르는 API: 담당·기한 1번, 프로젝트 관계 1번(`openai/gpt-6-luna`), 항목 임베딩 815개 한 번(`text-embedding-3-small`). 명제 임베딩은 저장본을 쓰므로 0이어야 한다.
-- 비용(`benchmarks/budget/pricing-snapshot-2026-10-01.yaml` 단가, 운영 run의 토큰 수 기준): 프로젝트 관계 입력 약 85k·담당 약 2k 토큰 ≈ $0.02, 출력 약 3k ≈ $0.003, 임베딩 약 25k ≈ $0.0005. **한 번에 약 $0.03.** 실행 전후 키 사용액을 적고, 다시 돌리지 않는다.
-- 판정: 세 갈래의 시작 시각이 같고, RELATIONS 벽시계 시간이 가장 긴 갈래 + 여유 안이다. 명제 임베딩 구매 0. 담당·프로젝트 관계 초안이 선별을 통과한다(내용 품질은 이 이슈의 판정 대상이 아니다).
-- 덤: 실제 임베딩이라 측정의 한계(난수 벡터라 문턱을 넘는 비율 3.9%, 운영 12%)도 이 데이터로 다시 잰다. `measure.md`에 적는다.
-- 자리: 커밋하지 않는 스크래치 스크립트. 마지막 관문에서 한 번 돈다.
-
-뺀 것: 시간을 단언하는 테스트(기기마다 흔들린다. 규모 측정은 스크래치 스크립트로 마지막 관문에서 한 번 돌리고 `measure.md`에 남긴다), 실제 다듬기 호출(관계 분석은 완료로 둔다. 56번 호출이 비용의 대부분이고 이 이슈가 바꾸지 않는다. 다듬기 그래프의 기존 테스트는 그대로), 새 짝 검사 케이스(기존 짝 검사를 마지막 관문에서 돌린다). `test_generation.py`의 선택 실패 테스트는 T5로 옮기고 원래 자리에서 지운다.
+범위를 줄이며 T3~T7(임베딩 재사용, 병렬, 실패 격리, 단계 로그, 실제 조립)은 대상이 없어져 뺐다. 시간은 테스트로 단언하지 않고 스크래치 스크립트로 재 `docs/measure.md`에 남긴다.
 
 ## 순서
 
@@ -109,19 +94,19 @@ flowchart LR
 - 검증: `uv run pytest tests/unit/application/meeting_analysis/test_project_candidates.py -m "not eval and not integration and not e2e and not benchmark"` 와 T2를 더한 위 통합 테스트. 1단계 스크립트로 명제별 후보 집합이 1단계와 같은지 맞대고, 시간을 `measure.md`에 적는다.
 - 되돌리기: 이 커밋만 revert하면 된다. port에 메서드를 더한 것이라 채팅 경로는 그대로다.
 
-### 4. 저장된 명제 임베딩 재사용
+### 4. 저장된 명제 임베딩 재사용 (뺌 — 위 「범위를 줄인 것」)
 
 - 바꾸는 것: `PgProjectKnowledgeIndex.measure_proposals`가 `_STORED_EMBEDDINGS`로 `candidate_index`에서 id·revision·문장이 모두 같고 임베딩이 있는 행을 읽고, 없는 명제만 `aembed_documents`로 산다.
 - 검증: T3을 더한 위 통합 테스트.
 - 되돌리기: 이 커밋만 revert하면 된다.
 
-### 5. RELATIONS 갈래 병렬 그래프
+### 5. RELATIONS 갈래 병렬 그래프 (뺌)
 
 - 바꾸는 것: `RelationsDrafts`를 dto로 옮기고 `RelationsDraftsGenerator` port를 더한다. `meeting_relations_generation.py`의 갈래 둘을 공개하고 차례 실행 함수를 지운다. `relations_drafts_graph.py`의 `LangGraphRelationsDrafts`를 만들고, `MeetingGeneration`·`from_policy`가 port 하나를 받게 바꾼다. container, 벤치마크 둘, 테스트 다섯을 함께 고친다.
 - 검증: `uv run pytest tests/unit -m "not eval and not integration and not e2e and not benchmark"` 와 `uv run lint-imports --cache-dir .cache/import-linter`. T4·T5를 더하고, `test_generation.py`는 port 대역을 쓴다.
 - 되돌리기: 이 커밋만 revert하면 된다. 커밋이 크므로 dto 이동과 port 추가를 앞 커밋으로 떼어도 된다.
 
-### 6. 단계 시간 로그
+### 6. 단계 시간 로그 (뺌)
 
 - 바꾸는 것: 다듬기 그래프와 RELATIONS 그래프가 노드 시간을 모아 끝에서 관측 콜백을 한 번씩 부른다. `observability/meeting_analysis.py`가 그래프마다 회의 하나당 한 줄을 남긴다(`run_id`와 단계별 초). use case는 관측을 부르지 않는다.
 - 검증: T6을 더하고, T4의 그래프 테스트에서 콜백이 회의마다 한 번 불리는지 본다.
@@ -136,7 +121,6 @@ flowchart LR
 - `TEST_POSTGRES_PORT=<로컬 포트> uv run pytest -m "integration and not eval"` (통합 테스트는 공유 DB라 `-n` 없이)
 - `uv run pytest -m "pair and not eval"` — `heymoa-app:local` 이미지가 없으면 건너뛰지 않고 실패로 본다
 - 1단계 스크립트의 마지막 측정. 같은 합성 데이터에서 `measure_proposals` 합계가 **6초 이하**(1단계 기준 51.1초, 고친 쿼리 실측 약 5.2초에 여유를 둔 값)이고, 명제별 후보 집합이 1단계와 같아야 한다([measure.md](docs/measure.md))
-- T7 실제 조립 한 번(약 $0.03, 실행 전후 키 사용액 기록)
 - 운영 배포 뒤 확인(관문이 아니라 관측): 비슷한 규모 회의의 `프로젝트 대비 도착 항목 모음 elapsed_ms`가 **20초 이하**. 측정의 운영 배수(약 2.1배)로 옮긴 예상치는 약 11초이고, 배수를 가를 수 없어 여유를 두었다
 
 PR을 쓰는 레포라 CI도 돌지만, 짝 검사와 1단계 측정은 CI에 없다. 여기서 돌리지 않으면 아무 데서도 돌지 않는다.
