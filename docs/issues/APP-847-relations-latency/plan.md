@@ -62,7 +62,7 @@ flowchart LR
 
 ### 2. `measure_axes`의 벡터 변환을 질의당 한 번으로
 
-- 바꾸는 것: `_MEASURE`에서 질의 쪽을 한 번만 `vector`로 바꾼다. CTE 물리화와 `vector[]` 파라미터 중 1단계 측정에서 빠른 쪽을 쓴다. 채팅 도구와 회의 경로가 함께 빨라진다.
+- 바꾸는 것: `_MEASURE`에서 질의 쪽을 CTE 물리화(`WITH … AS MATERIALIZED`)로 한 번만 `vector`로 바꾼다(1단계 측정에서 DB 47.9초 → 4.9초). 채팅 도구와 회의 경로가 함께 빨라진다.
 - 검증: `TEST_POSTGRES_PORT=<로컬 포트> uv run pytest tests/integration/test_project_knowledge_index.py -m "integration and not eval"`. 같은 질의에 대해 축 값(표면·의미, 임베딩 없는 항목의 `None` 포함)이 바꾸기 전과 같다는 테스트를 이 파일에 더한다. 1단계 스크립트로 시간을 다시 재 `measure.md`에 적는다.
 - 되돌리기: 이 커밋만 revert하면 된다.
 
@@ -98,7 +98,8 @@ flowchart LR
 - `uv run ruff format --check .`
 - `TEST_POSTGRES_PORT=<로컬 포트> uv run pytest -m "integration and not eval"` (통합 테스트는 공유 DB라 `-n` 없이)
 - `uv run pytest -m "pair and not eval"` — `heymoa-app:local` 이미지가 없으면 건너뛰지 않고 실패로 본다
-- 1단계 스크립트의 마지막 측정. 시간 목표는 1단계 뒤 여기에 적는다(지금은 비어 있다). 명제별 후보 집합이 1단계와 같아야 한다
+- 1단계 스크립트의 마지막 측정. 같은 합성 데이터에서 `measure_proposals` 합계가 **6초 이하**(1단계 기준 51.1초, 고친 쿼리 실측 약 5.2초에 여유를 둔 값)이고, 명제별 후보 집합이 1단계와 같아야 한다([measure.md](docs/measure.md))
+- 운영 배포 뒤 확인(관문이 아니라 관측): 비슷한 규모 회의의 `프로젝트 대비 도착 항목 모음 elapsed_ms`가 **20초 이하**. 측정의 운영 배수(약 2.1배)로 옮긴 예상치는 약 11초이고, 배수를 가를 수 없어 여유를 두었다
 
 PR을 쓰는 레포라 CI도 돌지만, 짝 검사와 1단계 측정은 CI에 없다. 여기서 돌리지 않으면 아무 데서도 돌지 않는다.
 
