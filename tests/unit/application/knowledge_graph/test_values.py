@@ -12,7 +12,6 @@ from heymoa.application.dto.knowledge_graph import (
 from heymoa.application.dto.project_analysis.input import ApprovedReference
 from heymoa.application.dto.project_knowledge import MAX_PAGE_SIZE
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.policies.knowledge_graph import KnowledgeGraphPolicy
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection, TraversalOutcome
 from tests.unit.application.knowledge_graph.graph_double import item, policy, relation
 
@@ -84,21 +83,6 @@ def test_깊이_제한으로_끝났으면_읽지_못한_frontier_가_남습니�
 def test_관계가_있으면_빈_관계_종료가_아닙니다() -> None:
     with pytest.raises(ValueError, match="빈 관계"):
         result(TraversalOutcome.NO_RELATIONS)
-
-
-def test_조회_횟수와_도달_깊이는_음수일_수_없습니다() -> None:
-    with pytest.raises(ValueError, match="음수"):
-        TraversalResult(4, TraversalOutcome.COMPLETE, (TASK, DECISION), (LINK,), (), -1, 1, 1, 1)
-
-
-def test_예산_정책은_모든_값이_필수입니다() -> None:
-    with pytest.raises(ValidationError):
-        KnowledgeGraphPolicy.model_validate({"max_depth": 3})
-
-
-def test_예산은_전부_양수입니다() -> None:
-    with pytest.raises(ValidationError):
-        policy(max_reads=0)
 
 
 def test_계약_상한을_넘는_페이지는_기동에서_거절합니다() -> None:

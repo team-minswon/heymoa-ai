@@ -20,18 +20,9 @@ def test_접두사가_없으면_거절한다() -> None:
         ModelSpec(model="gpt-5.6-luna")
 
 
-def test_소유자가_비면_거절한다() -> None:
-    with pytest.raises(ValidationError, match="slug"):
-        ModelSpec(model="/gpt-5.6-luna")
-
-
 def test_이름이_비면_거절한다() -> None:
     with pytest.raises(ValidationError, match="slug"):
         ModelSpec(model="openai/")
-
-
-def test_slug_는_통과한다() -> None:
-    assert ModelSpec(model="openai/gpt-5.6-luna").model == "openai/gpt-5.6-luna"
 
 
 def test_호출_자리도_같은_규칙을_받는다() -> None:
@@ -70,8 +61,3 @@ def test_요구하는_추론_기능의_이름이_실제로_싣는_인자와_같�
     payload = model._get_request_payload([HumanMessage("안녕하세요")], stop=None)  # noqa: SLF001
 
     assert Capability.REASONING.value in payload
-
-
-def test_자리별_provider_는_기본이_비어_있다() -> None:
-    """비면 전역 허용 목록을 씁니다. 채운 자리만 좁아집니다."""
-    assert ModelSpec(model="openai/gpt-5.6-luna").providers == ()

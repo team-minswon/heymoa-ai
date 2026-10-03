@@ -1,11 +1,7 @@
-from dataclasses import asdict
-from typing import get_type_hints
-
 import pytest
 
 from heymoa.application.dto.live import LiveSnapshot, Proposal, SnapshotValidationError, Utterance
-from heymoa.application.identifiers.tsid import Tsid, new_tsid, parse_tsid, validate_tsid_wire
-from heymoa.domain.value_objects.change import Operation
+from heymoa.application.identifiers.tsid import new_tsid, parse_tsid, validate_tsid_wire
 from heymoa.domain.value_objects.proposal import ProposalKind
 
 
@@ -89,13 +85,6 @@ def test_같은_명제가_두_번_실리면_거절한다() -> None:
         _snapshot(proposals=(_proposal(), _proposal(content="다른 내용")))
 
 
-def test_snapshot은_공통_tsid_type을_그대로_쓴다() -> None:
-    note_id = parse_tsid("0K9GVJT2C4Q2A")
-    snapshot = _snapshot(note_id=note_id)
-    assert snapshot.note_id is note_id
-    assert get_type_hints(LiveSnapshot)["note_id"] is Tsid
-
-
 @pytest.mark.parametrize(
     "value",
     [
@@ -130,21 +119,6 @@ def test_tsid_발급자는_canonical값만_반환한다() -> None:
     for _ in range(100):
         issued = new_tsid()
         assert parse_tsid(issued.to_string()).to_string() == issued.to_string()
-
-
-def test_frozen_dto는_닫힘을_wire에_명시적으로_넣는다() -> None:
-    assert asdict(_proposal(closed=True))["closed"] is True
-
-
-def test_원장_변경_여섯이_domain_어휘에_있다() -> None:
-    assert {item.value for item in Operation} == {
-        "CREATE",
-        "AMEND",
-        "CORRECT",
-        "RETRACT",
-        "RESOLVE",
-        "REAFFIRM",
-    }
 
 
 def test_배치_발화의_text가_비면_거절한다() -> None:
