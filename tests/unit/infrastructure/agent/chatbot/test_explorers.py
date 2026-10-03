@@ -18,7 +18,6 @@ from heymoa.application.dto.notes import MeetingStatus, NoteSnapshot, SpokenLine
 from heymoa.application.dto.turn_events import (
     TextDelta,
     ThinkingDelta,
-    ToolFinished,
     ToolStarted,
     TurnEvent,
     TurnFinished,
@@ -86,6 +85,7 @@ def _report(
     } | fields
     args = {
         "findings": [finding],
+        "headline": "앱 스토어 제출일은 11월 17일이에요",
         "searched": "N1 전사",
         "missing": missing or [],
         "exhausted": exhausted,
@@ -141,12 +141,13 @@ def _started(events: list[TurnEvent]) -> list[str]:
     return [event.tool for event in events if isinstance(event, ToolStarted)]
 
 
-async def test_위임과_탐색_안의_도구가_단계_줄로_선다() -> None:
+async def test_탐색_안의_도구만_단계_줄로_서고_위임은_안_선다() -> None:
+    """에이전트를 부른 사실보다 탐색 agent 가 실제로 부른 도구가 화면에 섭니다(APP-848)."""
     events = await _turn(
         _runner({"chat/note": _orchestrator(), "explorers/meetings": _explorer(_report())})
     )
 
-    assert _started(events) == ["meetings.explore", "transcripts.search"]
+    assert _started(events) == ["transcripts.search"]
 
 
 async def test_위임_앞_한_문장이_답의_첫_토큰으로_나간다() -> None:
@@ -175,15 +176,6 @@ async def test_탐색_agent_의_내부_글은_화면에_안_나간다() -> None:
 
     shown = [getattr(event, "delta", "") + getattr(event, "text", "") for event in events]
     assert all(INNER not in each for each in shown)
-
-
-async def test_위임_카드는_발견_수를_말한다() -> None:
-    events = await _turn(
-        _runner({"chat/note": _orchestrator(), "explorers/meetings": _explorer(_report())})
-    )
-
-    finished = [event.summary for event in events if isinstance(event, ToolFinished)]
-    assert "회의 탐색 · 앱 스토어 제출일의 지금 값 · 1건" in finished
 
 
 async def test_오케스트레이터는_발견을_번호와_함께_받는다() -> None:
@@ -409,6 +401,15 @@ async def test_근거가_모두_틀린_보고도_턴을_잇는다() -> None:
     assert "근거가 붙은 발견이 없습니다" in str(_answers(orchestrator, 1)[0].content)
 
 
+async def test_근거가_모두_틀린_보고의_결론은_화면에_서지_않는다() -> None:
+    """발견이 다 버려졌는데 결론만 서면 근거 없는 말이 사실처럼 보입니다."""
+    wrong = ScriptedModel(replies=[_report(refs=["N9"])])
+    events = await _turn(_runner({"chat/note": _orchestrator(), "explorers/meetings": wrong}))
+
+    said = [event.text for event in events if isinstance(event, ThinkingDelta)]
+    assert "앱 스토어 제출일은 11월 17일이에요" not in said
+
+
 async def test_발견_속_꺾쇠는_자료_태그를_닫지_못한다() -> None:
     """전사에서 옮긴 말이 `</evidence>` 로 절을 닫으면 뒤의 글이 heymoa 지시처럼 읽힙니다."""
     orchestrator = _orchestrator()
@@ -631,3 +632,38 @@ async def test_승인으로_조각난_턴도_저장되는_답은_두_조각의_�
     streamed = "".join(event.delta for event in events if isinstance(event, TextDelta))
     finished = next(event for event in events if isinstance(event, TurnFinished))
     assert finished.content == streamed.strip()
+
+
+async def test_보고_정리_줄과_답_줄이_답_앞에_차례로_선다() -> None:
+    """탐색 agent 가 보고를 쓰는 동안과 답을 쓰기 직전이 비지 않습니다(APP-848)."""
+    events = await _turn(
+        _runner({"chat/note": _orchestrator(), "explorers/meetings": _explorer(_report())})
+    )
+    lines = POLICIES.chat.progress
+    answered = next(at for at, event in enumerate(events) if isinstance(event, TextDelta))
+    before = [e.text for e in events[:answered] if isinstance(e, ThinkingDelta)]
+
+    assert [line for line in before if line in (lines.reporting, lines.answering)] == [
+        lines.reporting,
+        lines.answering,
+    ]
+
+
+async def test_위임이_돌아오면_탐색이_적은_결론이_한_번_선다() -> None:
+    """번호가 든 보고는 오케스트레이터만 읽고, 화면에는 사용자용 결론만 섭니다(APP-848)."""
+    events = await _turn(
+        _runner({"chat/note": _orchestrator(), "explorers/meetings": _explorer(_report())})
+    )
+    said = [event.text for event in events if isinstance(event, ThinkingDelta)]
+
+    assert said.count("앱 스토어 제출일은 11월 17일이에요") == 1
+
+
+async def test_보고의_결론이_공백뿐이면_빈_진행_줄을_내지_않는다() -> None:
+    blank = _report()
+    blank.tool_calls[0]["args"]["headline"] = " \n "
+    events = await _turn(
+        _runner({"chat/note": _orchestrator(), "explorers/meetings": _explorer(blank)})
+    )
+
+    assert all(event.text.strip() for event in events if isinstance(event, ThinkingDelta))

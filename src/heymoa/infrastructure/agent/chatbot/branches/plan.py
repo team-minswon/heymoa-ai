@@ -106,6 +106,7 @@ def _build_accept(spec: PlanSpec) -> Any:
             Todo(
                 id=each.id,
                 goal=each.goal,
+                headline=each.headline,
                 worker=each.worker,
                 notes=each.notes,
                 depends_on=each.depends_on,

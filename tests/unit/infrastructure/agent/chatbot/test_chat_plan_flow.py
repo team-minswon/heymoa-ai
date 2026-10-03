@@ -24,12 +24,17 @@ from tests.unit.infrastructure.agent.chatbot.test_explorers import (
 from tests.unit.infrastructure.agent.chatbot.test_explorers import _explorer as _searching
 
 ANSWER = "세 회의에서 건우 님 일을 모았습니다[N1]."
+OUTCOME = "앱 스토어 제출일은 11월 17일이에요"
+"""대본 탐색의 보고가 적은 사용자용 결론입니다."""
 
 
-def _todo(id: str, goal: str, *after: str, status: str = "pending") -> dict[str, Any]:
+def _todo(
+    id: str, goal: str, *after: str, status: str = "pending", headline: str | None = None
+) -> dict[str, Any]:
     return {
         "id": id,
         "goal": goal,
+        "headline": headline or goal,
         "worker": "meetings",
         "notes": ["N1"],
         "depends_on": list(after),
@@ -166,16 +171,17 @@ async def test_보고_없이_끝난_할_일은_실패로_붙는다() -> None:
     assert "[t1 · 실패]" in _plan_section(orchestrator, 1)
 
 
-async def test_계획은_단계_줄로_서고_할_일이_끝날_때마다_진행_줄이_흐른다() -> None:
-    events = await _turn(
-        _runner(_models(_orchestrator(_plan(_todo("t1", "건우 님 일"))), _explorer()))
-    )
+async def test_계획은_한_줄_단계_줄과_마크다운_번호_목록_진행_줄로_선다() -> None:
+    """단계 줄은 계약상 한 줄이라 목록은 진행 줄로 냅니다. 탐색 agent 에게 주는 `goal` 은 싣지 않습니다."""
+    first = _todo("t1", "N1 에서 건우 님이 맡은 일", headline="건우 님 일")
+    second = _todo("t2", "N2 에서 수아 님이 맡은 일", headline="수아 님 일")
+    events = await _turn(_runner(_models(_orchestrator(_plan(first, second)), _explorer())))
 
     started = next(
         event for event in events if isinstance(event, ToolStarted) and event.tool == "plan.write"
     )
-    done = [event.text for event in events if isinstance(event, ThinkingDelta)]
-    assert (started.summary, "① 완료 — 건우 님 일" in done) == ("계획 · ① 건우 님 일", True)
+    said = [event.text for event in events if isinstance(event, ThinkingDelta)]
+    assert (started.summary, "1. 건우 님 일\n2. 수아 님 일" in said) == ("계획 · 할 일 2개", True)
 
 
 async def test_checkpoint_에는_할_일과_발견만_남고_원_결과는_안_남는다() -> None:
@@ -201,3 +207,49 @@ async def test_맡김을_끄면_계획_도구가_안_보인다() -> None:
     await _turn(_runner({"chat/scoped": direct}, off))
 
     assert "plan_write" not in direct.bindings[0]["tools"]
+
+
+async def test_답_줄은_할_일이_다_끝난_뒤에_선다() -> None:
+    """탐색 노드의 갱신에는 할 일 목록이 없습니다. 그것을 빈 목록으로 읽으면 탐색 도중에 「답」 줄이 섭니다."""
+    plan = _plan(_todo("t1", "a"), _todo("t2", "b"))
+    events = await _turn(_runner(_models(_orchestrator(plan), _explorer())))
+
+    said = [event.text for event in events if isinstance(event, ThinkingDelta)]
+    assert said[-3:] == [
+        f"1. 완료 — a · {OUTCOME}",
+        f"2. 완료 — b · {OUTCOME}",
+        POLICIES.chat.progress.answering,
+    ]
+
+
+async def test_다시_계획해도_끝난_할_일의_완료_줄은_한_번만_선다() -> None:
+    first = _plan(_todo("t1", "앞 일"))
+    again = _plan(_todo("t1", "앞 일", status="done"), _todo("t2", "더 찾을 일"), call_id="p2")
+    events = await _turn(_runner(_models(_orchestrator(first, again), _explorer())))
+
+    said = [event.text for event in events if isinstance(event, ThinkingDelta)]
+    assert sum(line.startswith("1. 완료 — 앞 일") for line in said) == 1
+
+
+async def test_다시_계획하며_끝난_할_일의_목표만_고쳐도_완료_줄은_다시_서지_않는다() -> None:
+    """화면에는 목표가 아니라 이름이 섭니다. 목표가 바뀐 것은 사용자에게 새 소식이 아닙니다."""
+    first = _plan(_todo("t1", "앞 일", headline="앞 일"))
+    again = _plan(
+        _todo("t1", "앞 일을 다듬은 목표", status="done", headline="앞 일"),
+        _todo("t2", "더 찾을 일"),
+        call_id="p2",
+    )
+    events = await _turn(_runner(_models(_orchestrator(first, again), _explorer())))
+
+    said = [event.text for event in events if isinstance(event, ThinkingDelta)]
+    assert sum(line.startswith("1. 완료 — 앞 일") for line in said) == 1
+
+
+async def test_보고의_결론이_공백뿐이면_완료_줄에_빈_결론을_달지_않는다() -> None:
+    blank = _report(call_id="r0")
+    blank.tool_calls[0]["args"]["headline"] = " \n "
+    plan = _plan(_todo("t1", "N1 제출일", headline="출시 회의 제출일"))
+    events = await _turn(_runner(_models(_orchestrator(plan), ScriptedModel(replies=[blank]))))
+
+    said = [event.text for event in events if isinstance(event, ThinkingDelta)]
+    assert "1. 완료 — 출시 회의 제출일" in said

@@ -61,6 +61,13 @@ class ToolSpec:
     """카드가 가리키는 곳입니다. `summarize` 와 같은 계약(검증 전 JSON, 어떤 값이 와도 안 터짐)에
     이 턴의 번호표가 더해집니다 -- 모델은 번호로 부르고 칩은 id 로 그립니다."""
 
+    step_line: bool = True
+    """호출이 화면의 단계 줄(`tool_call_start`·`tool_call_result`)로 서는지입니다.
+
+    끄는 것은 탐색 agent 에 맡기는 위임뿐입니다. 화면에는 에이전트를 부른 사실보다 그 안의 실제 도구 호출이
+    섭니다(APP-848). 끄면 `summarize`·`target` 도 쓰이지 않습니다.
+    """
+
     @property
     def model_name(self) -> str:
         """모델에게 보이는 이름입니다. 점을 밑줄로 바꿉니다."""

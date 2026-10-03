@@ -150,6 +150,13 @@ class TurnMetrics:
     narration_leaked: int = 0
     """답으로 흘리기 시작한 오케스트레이터 응답이 도구를 부르고 끝난 수입니다. 긴 계획 문장이 답에 샌 것입니다."""
 
+    reference_numbers_shown: int = 0
+    internal_terms_shown: int = 0
+    """화면에 낸 진행 줄·단계 줄에 섞인 회의록 번호 수와 내부 말(전사·명제·걸음·홉·후보 구간) 수입니다(APP-848).
+
+    지시문이 지켜지는지 보는 값입니다. 코드는 글을 고치지 않으므로 0 이 아니면 지시문을 고칠 자리입니다.
+    """
+
     repairs: int = 0
     repairs_passed: int = 0
     """인용 실패로 답을 고쳐 쓰게 한 수와, 고친 답이 관문을 넘은 수입니다(`orchestrator/repair.py`).
@@ -229,6 +236,11 @@ class TurnMetrics:
     def count_narration_leak(self) -> None:
         """붙잡는 앞머리보다 긴 계획 문장이 답으로 흘렀습니다."""
         self.narration_leaked += 1
+
+    def count_wording(self, numbers: int, terms: int) -> None:
+        """화면에 낸 줄 하나에 섞인 회의록 번호 수와 내부 말 수를 더합니다."""
+        self.reference_numbers_shown += numbers
+        self.internal_terms_shown += terms
 
     def mark_answer(self) -> None:
         """처음 부른 것만 남습니다."""

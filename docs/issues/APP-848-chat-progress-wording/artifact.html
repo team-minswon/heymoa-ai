@@ -1,0 +1,110 @@
+<title>APP-848 채팅 진행 표시</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<style>
+:root{
+  --bg:#f5f6f8; --surface:#ffffff; --fg:#1c2129; --muted:#5b6472; --line:#d9dde4;
+  --bad:#b0412e; --good:#2d6a8f; --rail:#e9edf3;
+  --sans:"IBM Plex Sans KR","Noto Sans KR",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#13161b; --surface:#1a1e25; --fg:#e3e7ee; --muted:#9aa3b1; --line:#2c323c;
+  --bad:#e38a76; --good:#7fb8dc; --rail:#222833; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#13161b; --surface:#1a1e25; --fg:#e3e7ee; --muted:#9aa3b1; --line:#2c323c;
+  --bad:#e38a76; --good:#7fb8dc; --rail:#222833; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);line-height:1.65}
+main{max-width:56rem;margin:0 auto;padding-inline:16px;padding-block:2rem 3rem;display:grid;gap:2rem}
+h1{font-size:1.6rem;line-height:1.3;margin:0;text-wrap:balance}
+h2{font-size:1.15rem;margin:0 0 .6rem;text-wrap:balance}
+p{margin:0;max-width:65ch}
+.lede{color:var(--muted)}
+.meta{font-family:var(--mono);font-size:.8rem;color:var(--muted);letter-spacing:.02em}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.92rem;background:var(--surface)}
+th,td{border-bottom:1px solid var(--line);padding:.5rem .6rem;text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:.8rem;letter-spacing:.04em}
+td.n{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.feed{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:.8rem;display:grid;gap:.35rem;min-width:0}
+.feed h3{margin:0 0 .3rem;font-size:.85rem;color:var(--muted);letter-spacing:.04em}
+.ln{display:grid;grid-template-columns:3.2rem 1fr;gap:.5rem;font-size:.86rem;min-width:0}
+.t{font-family:var(--mono);color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
+.ln span:last-child{overflow-wrap:anywhere}
+.step{background:var(--rail);border-radius:3px;padding:0 .3rem}
+.bad{color:var(--bad)} .good{color:var(--good)}
+ul{margin:0;padding-left:1.2rem;display:grid;gap:.3rem}
+code{font-family:var(--mono);font-size:.85em}
+@media (max-width:40rem){.pair{grid-template-columns:1fr}}
+</style>
+<main>
+  <header style="display:grid;gap:.5rem">
+    <span class="meta">APP-848 · fix/app-848/chat-progress-wording → feat/app-605/agent-lane</span>
+    <h1>채팅 진행 표시를 사람 말로</h1>
+    <p class="lede">에이전트 채팅이 일하는 동안 화면에 「N1」「전사 한 걸음」 같은 내부 말이 서고, 무엇을 하려는지 말하는 줄은 드물었습니다. 모델끼리 쓰는 칸과 사용자에게 보이는 칸을 나누고, 지시문으로 「…할게요」 한 문장을 쓰게 하고, 실제 도구 호출만 단계 줄로 세웠습니다. 코드는 모델이 쓴 글을 고치지 않습니다.</p>
+  </header>
+
+  <section>
+    <h2>같은 질문, 화면에 선 줄</h2>
+    <p class="lede" style="margin-bottom:.8rem">「러너 월 예산이 확정됐나」 — 채팅 벤치마크 같은 케이스. 숫자는 턴 시작부터 초.</p>
+    <div class="pair">
+      <div class="feed">
+        <h3>전</h3>
+        <div class="ln"><span class="t">3.5</span><span>러너 월 예산이 확정된 값인지 두 회의에서 각각 찾아보겠습니다.</span></div>
+        <div class="ln"><span class="t">3.5</span><span class="step">계획 · ① <b class="bad">N1</b>에서 확정된 러너 월 예산과 결정 상태 ② <b class="bad">N2</b>에서 …</span></div>
+        <div class="ln"><span class="t">7.0</span><span><b class="bad">N2</b>에서 러너 월 예산과 결정 상태를 <b class="bad">명제·전사</b>·회의 분석에서 함께 확인…</span></div>
+        <div class="ln"><span class="t">7.0</span><span class="step"><b class="bad">명제</b> 찾기 · "러너 월 예산 확정 / …"</span></div>
+        <div class="ln"><span class="t">10.0</span><span class="step"><b class="bad">전사 한 걸음</b> · 00:00</span></div>
+        <div class="ln"><span class="t">20.6</span><span>① 완료 — <b class="bad">N1</b>에서 확정된 러너 월 예산과 결정 상태</span></div>
+        <div class="ln"><span class="t">23.2</span><span>답</span></div>
+      </div>
+      <div class="feed">
+        <h3>후</h3>
+        <div class="ln"><span class="t">3.6</span><span>러너 월 예산을 두 회의에서 각각 찾아볼게요.</span></div>
+        <div class="ln"><span class="t">3.6</span><span class="step">계획 · 할 일 2개</span></div>
+        <div class="ln"><span class="t">3.6</span><span>1. 러너 운영 계획의 월 예산<br>2. 운영 비용 후속의 월 예산</span></div>
+        <div class="ln"><span class="t">6.6</span><span>「러너 운영 계획」에서 예산을 확인하고 다른 회의도 찾아볼게요.</span></div>
+        <div class="ln"><span class="t">6.6</span><span class="step">요약 찾기 · "러너 월 예산 / …"</span></div>
+        <div class="ln"><span class="t">9.8</span><span class="step">연관 스크립트 읽기 · 00:00</span></div>
+        <div class="ln"><span class="t">13.4</span><span>찾은 내용을 정리하고 있어요</span></div>
+        <div class="ln"><span class="t">31.3</span><span>1. 완료 — 러너 운영 계획의 월 예산 · <b class="good">러너 월 예산은 아직 확정되지 않았어요</b></span></div>
+        <div class="ln"><span class="t">31.3</span><span>찾은 내용으로 답을 쓰고 있어요</span></div>
+        <div class="ln"><span class="t">34.5</span><span>답</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>20케이스 맞대기</h2>
+    <p class="lede" style="margin-bottom:.8rem">같은 20케이스(<code>chat-agent-pool-201</code>)를 바뀌기 전 코드와 마지막 코드로 한 번씩 돌렸습니다. 채점은 하지 않고 화면 줄만 셌습니다.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>20턴 합계</th><th>전</th><th>후</th></tr></thead>
+      <tbody>
+        <tr><td>번호(N·P·K·D)나 내부 말(전사·명제·걸음·홉)이 든 줄</td><td class="n">143</td><td class="n">3</td></tr>
+        <tr><td>그런 줄이 하나라도 있는 턴</td><td class="n">17</td><td class="n">3</td></tr>
+        <tr><td>40자를 넘어 잘린 진행 줄</td><td class="n">69</td><td class="n">7</td></tr>
+        <tr><td>「…할게요」 같은 진행 줄</td><td class="n">90</td><td class="n">156</td></tr>
+        <tr><td>답 첫 글자 전 가장 긴 무소식 구간(중앙값)</td><td class="n">6.0초</td><td class="n">4.6초</td></tr>
+      </tbody>
+    </table></div>
+    <p class="lede" style="margin-top:.6rem">무소식 구간은 20턴 중 15턴에서 짧아졌습니다. 잘린 줄 7개는 대부분 GitHub·Linear 승인 흐름에서 오케스트레이터가 길게 쓴 문장입니다. 이 마지막 회차 뒤에 위임 결론 줄이 두 번 서던 결함과 근거가 빠진 결론이 서던 결함을 고쳤고, 그 둘은 단위 시험으로만 확인했습니다.</p>
+  </section>
+
+  <section>
+    <h2>무엇을 바꿨나</h2>
+    <ul>
+      <li>단계 줄은 실제 도구 호출만. 탐색 agent 위임은 카드로 서지 않고, 화면 말은 「스크립트」·「요약」입니다.</li>
+      <li>할 일과 탐색 보고에 사용자용 한 줄(<code>headline</code>)을 따로 받습니다. 탐색 agent 에게 주는 목표와 보고는 번호를 그대로 씁니다.</li>
+      <li>보고를 쓰는 동안과 답을 쓰기 직전에 고정 진행 줄을 한 번씩 냅니다.</li>
+      <li>화면에 나간 근거 번호와 내부 말을 세어 실행 지표(<code>reference_numbers_shown</code>·<code>internal_terms_shown</code>)에 남깁니다. 세기만 하고 고치지 않습니다.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>남은 것</h2>
+    <ul>
+      <li>승인 흐름의 긴 진행 문장 — 지시문을 더 좁힐지는 운영 지표를 보고 정합니다.</li>
+      <li>진행 줄이 접히는 레일에 서는지, 계획 카드의 줄바꿈이 마크다운으로 그려지는지는 web 화면에서 확인해야 합니다.</li>
+    </ul>
+  </section>
+</main>

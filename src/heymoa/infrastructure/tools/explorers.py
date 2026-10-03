@@ -1,21 +1,15 @@
 """탐색 agent 에 맡기는 위임 선언입니다. 오케스트레이터에게는 도구로 보이고, 실행은 탐색 agent 갈래가 합니다.
 
-카탈로그에 두는 이유는 화면의 단계 줄입니다. 위임도 사용자에게 「무엇을 찾으러 갔나」로 보여야 해서,
-조회 도구와 같은 자리(`summarize`·`target`)로 카드를 그립니다. 선언의 함수는 불리지 않습니다 — 라우터가
-이 이름의 호출을 탐색 agent 갈래로 보냅니다.
+선언의 함수는 불리지 않습니다 — 라우터가 이 이름의 호출을 탐색 agent 갈래로 보냅니다. 위임은 화면의 단계
+줄로 서지 않습니다. 에이전트를 부른 사실보다 탐색 agent 가 실제로 부르는 도구가 화면에 섭니다(APP-848).
 """
-
-from collections.abc import Mapping
-from typing import Any
 
 from langchain_core.tools import BaseTool, StructuredTool
 from pydantic import BaseModel, Field
 
-from heymoa.application.dto.turn_events import ToolTarget
 from heymoa.application.policies.chat import RenderingLimits
-from heymoa.application.services.chat_references import ChatReferences
 from heymoa.infrastructure.tools.catalog import ToolDeps
-from heymoa.infrastructure.tools.spec import ToolSpec, to_one_line
+from heymoa.infrastructure.tools.spec import ToolSpec
 
 __all__ = ["SUFFIX", "contract_name", "label_of", "tool_specs"]
 
@@ -73,7 +67,6 @@ def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
 
 def _spec(explorer: str, limits: RenderingLimits) -> ToolSpec:
     name = contract_name(explorer)
-    label = _LABELS[explorer]
 
     def build(deps: ToolDeps) -> BaseTool:
         def delegate(question: str, goal: str, notes: list[str] | None = None) -> str:
@@ -86,14 +79,6 @@ def _spec(explorer: str, limits: RenderingLimits) -> ToolSpec:
             args_schema=_SCHEMAS.get(explorer, _Delegation),
         )
 
-    def summarize(args: Mapping[str, Any]) -> str:
-        goal = to_one_line(args.get("goal"))
-        return f"{label} · {goal}" if goal else label
-
-    def target(args: Mapping[str, Any], references: ChatReferences) -> ToolTarget | None:
-        goal = to_one_line(args.get("goal"))
-        return ToolTarget(kind="query", title=goal) if goal else None
-
     return ToolSpec(
         name=name,
         bundle=name,
@@ -102,6 +87,5 @@ def _spec(explorer: str, limits: RenderingLimits) -> ToolSpec:
         build=build,
         # 발견은 탐색 agent 갈래가 바로 답으로 답니다. 이 상한은 그 길을 지나지 않습니다.
         max_chars=limits.tool_result_chars,
-        summarize=summarize,
-        target=target,
+        step_line=False,
     )

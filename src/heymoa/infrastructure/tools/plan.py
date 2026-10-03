@@ -4,7 +4,7 @@
 enum 의 뜻은 object 설명에 둡니다.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any, Literal
 
 from langchain_core.tools import BaseTool, StructuredTool
@@ -15,7 +15,16 @@ from heymoa.application.policies.chat import RenderingLimits
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.spec import ToolSpec, to_one_line
 
-__all__ = ["BUNDLE", "WRITE_PLAN", "Plan", "circled", "plan_tool", "tool_specs"]
+__all__ = [
+    "BUNDLE",
+    "UNTITLED",
+    "WRITE_PLAN",
+    "Plan",
+    "circled",
+    "plan_tool",
+    "todo_name",
+    "tool_specs",
+]
 
 WRITE_PLAN = "plan_write"
 """모델에게 보이는 이름입니다. 계약 이름은 `plan.write` 입니다."""
@@ -36,7 +45,13 @@ class TodoArgs(BaseModel):
 
     id: str = Field(description="할 일 번호입니다. 예: t1")
     goal: str = Field(
-        description="이 할 일이 찾아 올 것 한 줄입니다. 예: N1 에서 건우 님이 맡은 일과 기한"
+        description="탐색 agent 에게 주는 목표 한 줄입니다. 예: N1 에서 건우 님이 맡은 일과 기한"
+    )
+    headline: str = Field(
+        description=(
+            "사용자 화면에 서는 한 줄입니다. 회의는 노트 목록의 제목으로 부르고 번호를 쓰지 않습니다. "
+            "예: 월요 기획 회의에서 건우 님이 맡은 일"
+        )
     )
     worker: Literal["meetings", "knowledge"]
     notes: list[str] = Field(
@@ -73,15 +88,27 @@ def circled(at: int) -> str:
 
 
 def _summarize(args: Mapping[str, Any]) -> str:
-    """단계 줄에 할 일 목록을 한 줄로 씁니다. 예: 계획 · ① N1 건우 님 할 일 ② N2 건우 님 할 일."""
+    """단계 줄 한 줄입니다. 예: 계획 · 할 일 2개.
+
+    계약상 단계 줄은 한 줄이라 목록은 싣지 않습니다. 할 일 목록은 진행 줄이 마크다운 번호 목록으로 냅니다(`plan_lines`).
+    """
     todos = args.get("todos")
-    goals = (
-        [to_one_line(each.get("goal")) for each in todos if isinstance(each, dict)]
-        if isinstance(todos, list)
-        else []
-    )
-    listed = " ".join(f"{circled(at)} {goal}" for at, goal in enumerate(goals) if goal)
-    return f"계획 · {listed}" if listed else "계획"
+    count = sum(isinstance(each, dict) for each in todos) if isinstance(todos, list) else 0
+    return f"계획 · 할 일 {count}개" if count else "계획"
+
+
+def plan_lines(todos: Sequence[Mapping[str, Any]]) -> str:
+    """할 일 목록을 마크다운 번호 목록으로 씁니다. 완료 줄(`1. 완료 — …`)과 같은 번호입니다."""
+    return "\n".join(f"{at}. {todo_name(each)}" for at, each in enumerate(todos, start=1))
+
+
+UNTITLED = "할 일"
+"""사용자용 한 줄이 없는 할 일입니다. 탐색 agent 에게 준 `goal` 은 화면에 싣지 않습니다."""
+
+
+def todo_name(todo: Mapping[str, Any]) -> str:
+    """할 일이 화면에 서는 이름입니다. 계획 카드와 완료 줄이 같은 이름·같은 번호로 서게 둘이 함께 씁니다."""
+    return to_one_line(todo.get("headline")) or UNTITLED
 
 
 def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:

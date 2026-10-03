@@ -10,11 +10,16 @@ from typing import Any
 from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
 from langgraph.types import StreamMode
 
-from heymoa.application.dto.turn_events import TextDelta, ThinkingDelta, TurnEvent
+from heymoa.application.dto.turn_events import TextDelta, ThinkingDelta, ToolStarted, TurnEvent
 from heymoa.application.services.chat_references import ChatReferences
 from heymoa.infrastructure.agent.chatbot.citation_marks import MarkStripper, strip_marks
 from heymoa.infrastructure.agent.chatbot.state import MESSAGES, PLAN, PROVIDER_MESSAGES
+from heymoa.infrastructure.agent.chatbot.stream.progress_lines import ProgressMoments
 from heymoa.infrastructure.agent.chatbot.stream.tool_cards import ToolCards
+from heymoa.infrastructure.agent.chatbot.stream.wording import (
+    count_internal_terms,
+    count_reference_numbers,
+)
 from heymoa.infrastructure.agent.chatbot.visible_text import (
     holds_as_plan,
     round_break,
@@ -22,6 +27,8 @@ from heymoa.infrastructure.agent.chatbot.visible_text import (
 )
 from heymoa.infrastructure.rendering.plan import todo_line
 from heymoa.infrastructure.tools.catalog import ToolCatalog
+from heymoa.infrastructure.tools.plan import plan_lines, todo_name
+from heymoa.infrastructure.tools.result import ToolResult
 
 __all__ = ["MODES", "GraphEvents"]
 
@@ -43,6 +50,10 @@ class GraphEvents:
         narrates: frozenset[str] = frozenset(),
         holds: frozenset[str] = frozenset(),
         report_leak: Callable[[], None] = lambda: None,
+        hands_back: Callable[[str], bool] | None = None,
+        delegates: Callable[[str], bool] = lambda name: False,
+        progress: ProgressMoments | None = None,
+        report_wording: Callable[[int, int], None] = lambda numbers, terms: None,
     ) -> None:
         """Args:
         answers: 최종 답을 쓰는 노드. 응답의 앞머리 `hold_chars` 자까지는 붙잡고, 그 안에 도구 호출
@@ -53,12 +64,22 @@ class GraphEvents:
             조각을 흘리면 고치기 전 답이 나갑니다.
         report_leak: 답으로 흘리기 시작한 응답이 도구를 부르고 끝났을 때 부릅니다. 앞머리보다 긴
             계획 문장이 답에 샌 것입니다.
+        hands_back: 결과를 돌려주는 호출(보고·핸드오프)을 가립니다. 이것만 부른 응답의 앞 문장은 버립니다.
+            주지 않으면 단계 줄로 서지 않는 호출 전부로 봅니다.
+        delegates: 탐색 agent 에 맡기는 호출을 가립니다. 고정 진행 줄의 위임 묶음을 엽니다.
+        progress: 모델 문장이 없는 시점의 고정 진행 줄입니다. 없으면 내지 않습니다.
+        report_wording: 화면에 낸 진행 줄·단계 줄 하나마다 회의록 번호 수와 내부 말 수를 받습니다. 글은 고치지 않습니다.
         """
         self._answers = answers
         self._narrates = narrates
         self._holds = holds
         self._narration_chars = narration_chars
         self._skips = skips
+        self._hands_back = hands_back or skips
+        self._delegates = delegates
+        self._progress = progress or ProgressMoments()
+        self._report_wording = report_wording
+        self._references = references
         self._cards = ToolCards(catalog, skips, references)
         self._narrated: dict[tuple[str, ...], list[str]] = {}
         self._marks = MarkStripper()
@@ -74,7 +95,11 @@ class GraphEvents:
         """이 턴에 답으로 흘린 글 전부입니다. 저장되는 답이 됩니다."""
         self._round_open = True
         self._settled: set[tuple[str, str, str]] = set()
-        """진행 줄로 이미 알린 할 일(번호·목표·상태)입니다. 계획 갈래와 그 바깥 갱신에 같은 목록이 두 번 실립니다."""
+        """진행 줄로 이미 알린 할 일(번호·화면 이름·상태)입니다. 다시 계획하며 목표만 고쳐도 다시 서지 않습니다. 계획 갈래와 그 바깥 갱신에 같은 목록이 두 번 실립니다."""
+        self._listed: tuple[str, ...] = ()
+        """진행 줄로 알린 할 일 목록(화면 이름 순서)입니다. 목록이 바뀔 때만 다시 알립니다."""
+        self._concluded: set[str] = set()
+        """결론 줄을 낸 위임입니다. 같은 결과가 하위 그래프와 부모 갱신으로 두 번 옵니다."""
 
     def continue_answer(self, answered: str) -> None:
         """승인 앞 조각이 흘린 답을 알립니다. 재개 조각의 첫 답이 그 끝을 보고 이어집니다."""
@@ -95,10 +120,25 @@ class GraphEvents:
         self, mode: str, namespace: tuple[str, ...], item: Any
     ) -> Iterator[TurnEvent]:
         """어느 스트림에서 온 것인지로 번역기를 고릅니다. 부르는 쪽은 모드를 모릅니다."""
-        if mode == MODES[0]:
-            yield from self.from_messages(namespace, item)
+        events = (
+            self.from_messages(namespace, item)
+            if mode == MODES[0]
+            else self.from_updates(namespace, item)
+        )
+        for event in events:
+            self._count_wording(event)
+            yield event
+
+    def _count_wording(self, event: TurnEvent) -> None:
+        """화면에 서는 줄에 사용자가 모르는 말이 섞였는지 셉니다. 진행 줄과 단계 줄만 봅니다."""
+        if isinstance(event, ThinkingDelta):
+            text = event.text
+        elif isinstance(event, ToolStarted) and event.summary:
+            text = event.summary
         else:
-            yield from self.from_updates(namespace, item)
+            return
+        numbers = count_reference_numbers(text, self._references)
+        self._report_wording(numbers, count_internal_terms(text))
 
     def from_messages(self, namespace: tuple[str, ...], item: Any) -> Iterator[TurnEvent]:
         if not isinstance(item, tuple) or len(item) != 2:
@@ -113,6 +153,8 @@ class GraphEvents:
             yield from self._answer_chunk(text, bool(chunk.tool_call_chunks))
         elif text and node in self._narrates:
             self._narrated.setdefault(namespace, []).append(text)
+        if node in self._narrates and self._calls_back(chunk):
+            yield from _thinking(self._progress.reporting_line())
 
     def from_updates(self, namespace: tuple[str, ...], item: Any) -> Iterator[TurnEvent]:
         if not isinstance(item, Mapping):
@@ -128,6 +170,12 @@ class GraphEvents:
         yield from self._todo_progress(payload.get(PLAN))
         messages = payload.get(MESSAGES) or payload.get(PROVIDER_MESSAGES) or []
         for message in messages:
+            if isinstance(message, AIMessage):
+                self._progress.record_delegations(
+                    str(call["id"])
+                    for call in message.tool_calls
+                    if self._delegates(str(call["name"]))
+                )
             if isinstance(message, AIMessage) and node in self._holds:
                 yield from self._settle_answer(message)
                 yield from self._cards.started_events(message)
@@ -141,16 +189,28 @@ class GraphEvents:
                 event = self._cards.finished_event(message)
                 if event is not None:
                     yield event
+                done = str(message.tool_call_id)
+                result = ToolResult.from_artifact(message.artifact)
+                if result is not None and done not in self._concluded:
+                    self._concluded.add(done)
+                    yield from _thinking(result.outcome)
+                yield from _thinking(self._progress.answering_line_after(done))
 
     def _todo_progress(self, plan: object) -> Iterator[TurnEvent]:
-        """끝난 할 일마다 진행 줄 하나를 흘립니다. 예: ① 완료 — 계약서 검토."""
-        todos = plan if isinstance(plan, list) else []
-        for at, todo in enumerate(todos):
-            key = (str(todo.get("id")), str(todo.get("goal")), str(todo.get("status")))
+        """새 할 일 목록을 마크다운 번호 목록으로 한 번, 끝난 할 일마다 진행 줄 하나를 흘립니다. 예: 1. 완료 — 계약서 검토."""
+        if not isinstance(plan, list):
+            return
+        listed = tuple(todo_name(todo) for todo in plan)
+        if listed != self._listed and any(todo.get("status") == "pending" for todo in plan):
+            self._listed = listed
+            yield ThinkingDelta(plan_lines(plan))
+        for at, todo in enumerate(plan):
+            key = (str(todo.get("id")), todo_name(todo), str(todo.get("status")))
             if todo.get("status") == "pending" or key in self._settled:
                 continue
             self._settled.add(key)
             yield ThinkingDelta(todo_line(at, todo))
+        yield from _thinking(self._progress.answering_line_for_plan(plan))
 
     def _answer_chunk(self, text: str, calls: bool) -> Iterator[TurnEvent]:
         """답 노드의 조각입니다. 앞머리는 도구를 부르는 응답인지 드러날 때까지 붙잡습니다."""
@@ -209,16 +269,27 @@ class GraphEvents:
         """모아 둔 계획 문장을 도구 호출이 확정될 때 `ThinkingDelta` 로 흘립니다.
 
         도구를 안 부르는 턴에서는 그 문장이 곧 답이라 `TextDelta` 로 흘러야 합니다. 그 갈림이
-        `message.tool_calls` 조건입니다. 화면에 단계 줄로 서는 호출이 없으면(탐색 agent 의 보고) 그 앞
-        문장은 내부 답이라 버립니다.
+        `message.tool_calls` 조건입니다. 결과를 돌려주는 호출(탐색 agent 의 보고·핸드오프)만 부른 응답의
+        앞 문장은 내부 답이라 버립니다. 단계 줄로 서지 않는 이어 읽기만 부른 응답의 문장은 흘립니다 — 그
+        사이 화면을 채우는 것이 그 문장입니다.
         """
         if node not in self._narrates or not message.tool_calls:
             return
         buffered = "".join(self._narrated.pop(namespace, []))
-        if all(self._skips(str(call["name"])) for call in message.tool_calls):
+        if all(self._hands_back(str(call["name"])) for call in message.tool_calls):
             return
         if buffered:
             yield ThinkingDelta(_clip(buffered, self._narration_chars))
+
+    def _calls_back(self, chunk: AIMessageChunk) -> bool:
+        """이 조각이 보고처럼 결과를 돌려주는 호출을 시작했나. 이름은 호출의 첫 조각에만 실립니다."""
+        return any(self._hands_back(str(call.get("name") or "")) for call in chunk.tool_call_chunks)
+
+
+def _thinking(line: str | None) -> Iterator[TurnEvent]:
+    """고정 진행 줄이 있으면 냅니다."""
+    if line:
+        yield ThinkingDelta(line)
 
 
 def _clip(text: str, limit: int) -> str:

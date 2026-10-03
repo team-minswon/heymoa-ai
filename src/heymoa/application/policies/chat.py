@@ -22,6 +22,7 @@ __all__ = [
     "IntentSpec",
     "OrchestratorSpec",
     "PlanSpec",
+    "ProgressLines",
     "ProfileSpec",
     "ProviderSpec",
     "RenderingLimits",
@@ -257,6 +258,22 @@ class RepairSpec(BaseModel):
     """이보다 긴 답은 고쳐 쓰지 않습니다. 고쳐 쓰는 호출의 출력이 처음 답 길이만큼 들어서, 비용의 상한입니다."""
 
 
+class ProgressLines(BaseModel):
+    """모델 문장이 없는 두 시점에 코드가 내는 진행 줄 문구입니다(APP-848).
+
+    글을 고치는 것이 아니라 상태가 바뀐 사실을 알립니다. 탐색 agent 가 보고를 쓰는 동안과 답을 쓰기 직전이
+    한 턴에서 가장 오래 화면이 비던 구간이었습니다. 문구를 바꿔 보려면 배포 없이 정책만 고칩니다.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    reporting: str = Field(default="찾은 내용을 정리하고 있어요", min_length=1)
+    """탐색 agent 가 보고를 쓰기 시작할 때입니다."""
+
+    answering: str = Field(default="찾은 내용으로 답을 쓰고 있어요", min_length=1)
+    """맡긴 탐색이 모두 돌아와 오케스트레이터가 답으로 넘어갈 때입니다."""
+
+
 class PlanSpec(BaseModel):
     """오케스트레이터가 할 일 목록을 만들어 탐색 agent 에 나눠 맡길 때의 상한입니다. 셋 다 안전장치입니다.
 
@@ -357,6 +374,8 @@ class ChatPolicy(BaseModel):
     """profile 과 상관없이 같은 스위치입니다. 실험이 한 키로 켜고 끕니다."""
 
     plan: PlanSpec = Field(default_factory=PlanSpec)
+
+    progress: ProgressLines = Field(default_factory=ProgressLines)
 
     def select_profile(self, turn: ChatTurn) -> ResolvedProfile:
         """턴의 활성 범위(`noteIds`·`projectIds` 유무)에 처음 맞는 profile 을 고릅니다.

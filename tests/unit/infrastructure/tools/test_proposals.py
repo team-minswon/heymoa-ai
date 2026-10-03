@@ -165,11 +165,11 @@ def test_단계_줄은_무엇을_여는지_말한다() -> None:
     label = references.proposals.label_of(handle)
     references.proposal_titles[label] = "결정 ‘스토어 제출일’"
 
-    assert summarize_open({"item": label}, references) == "결정 ‘스토어 제출일’ 이력 보기"
+    assert summarize_open({"item": label}, references) == "결정 ‘스토어 제출일’ 바뀐 과정 보기"
 
 
 def test_지도에_없던_번호는_이름만_말한다() -> None:
-    assert summarize_open({"item": "D1"}, ChatReferences()) == "명제 이력 보기"
+    assert summarize_open({"item": "D1"}, ChatReferences()) == "요약이 바뀐 과정 보기"
 
 
 def test_칩은_명제가_딸린_회의를_가리킨다() -> None:

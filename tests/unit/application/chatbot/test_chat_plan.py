@@ -66,3 +66,12 @@ def test_이_범위에_없는_탐색을_맡긴_할_일은_실패다() -> None:
     plan = settle([{**_todo("t1"), "worker": "knowledge"}], [], {"meetings"})
 
     assert plan[0]["status"] == "failed"
+
+
+def test_다시_돌다_실패한_할_일에는_앞서_붙은_결론이_남지_않는다() -> None:
+    """실패 결과는 결론 칸 없이 옵니다. 앞 결론이 남으면 「실패 — … · 찾았어요」처럼 화면에 섭니다(APP-848)."""
+    rerun = Todo(**_todo("t1"), outcome="제출일은 11월 17일이에요")
+
+    plan = settle([rerun], [{"id": "t1", "status": "failed", "finding": ""}], {"meetings"})
+
+    assert plan[0]["outcome"] == ""

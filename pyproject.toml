@@ -60,6 +60,7 @@ dev = [
     "langchain-community==0.4.0",
     "networkx>=3.6",
     "pytest-xdist>=3.6",
+    "markdown-it-py>=4",
 ]
 # 실험만 쓰는 의존입니다. `infra/Dockerfile` 이 `--no-group benchmarks` 로 빼서
 # 제품 이미지에 안 들어갑니다.

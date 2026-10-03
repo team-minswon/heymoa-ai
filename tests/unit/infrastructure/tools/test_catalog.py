@@ -156,3 +156,27 @@ def test_첫_행부터_상한을_넘으면_그_행을_자른다() -> None:
 def test_모르는_이름은_안_자른다() -> None:
     """실행된 적이 없는 이름입니다. 상한을 정할 근거가 없습니다."""
     assert CATALOG.clamp_result("지어낸_도구", "가" * 10_000) == "가" * 10_000
+
+
+def test_위임은_단계_줄로_서지_않는다() -> None:
+    """에이전트를 부른 사실이 아니라 실제 도구 호출이 화면에 섭니다(APP-848)."""
+    from heymoa.infrastructure.tools import default_catalog
+
+    catalog = default_catalog(RENDERING)
+
+    assert not any(catalog.shows_step(name) for name in ("meetings_explore", "knowledge_explore"))
+
+
+def test_자료를_찾고_읽는_도구_호출은_모두_단계_줄로_선다() -> None:
+    from heymoa.infrastructure.tools import default_catalog
+
+    catalog = default_catalog(RENDERING)
+    reads = ("transcripts_search", "transcript_hop", "proposals_search", "proposal_open")
+    others = ("project_knowledge_hop", "meeting_summary", "plan_write", "linear_list_teams")
+
+    assert all(catalog.shows_step(name) for name in (*reads, *others))
+
+
+def test_모르는_도구_이름은_단계_줄로_선다() -> None:
+    """모델이 지어낸 이름도 지금처럼 화면에 서서 무엇이 불렸는지 보입니다."""
+    assert ToolCatalog(()).shows_step("made_up_tool")
