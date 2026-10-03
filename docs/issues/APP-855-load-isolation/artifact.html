@@ -74,8 +74,9 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
   <section>
     <h2>운영 적용 순서 (사람이 실행)</h2>
     <ol style="margin:0;padding-left:1.2em;display:grid;gap:4px">
-      <li><code>deploy/ecs/analysis-service.sh &lt;SHA&gt;</code> 출력 확인 → <code>--apply</code> (배포 역할 권한 · 분석 서비스 · 오토스케일링)</li>
-      <li>같은 SHA로 <code>deploy.yml</code> 실행 → 분석 서비스를 보고 기존 서비스의 분석 큐를 끕니다</li>
+      <li><code>deploy/ecs/analysis-service.sh &lt;SHA&gt;</code> 출력 확인 → <code>--apply</code> (배포 역할 권한 · 분석 서비스(서킷 브레이커) · 기동 대기 · 오토스케일링)</li>
+      <li>같은 SHA로 <code>deploy.yml</code> 실행 → 분석 서비스에 도는 태스크가 있으면 분석 서비스를 먼저 갱신하고, 안정된 뒤 기존 서비스의 분석 큐를 끕니다</li>
+      <li>권한을 넓히기 전에 배포하면 경고를 남기고 지금처럼 한 서비스로 배포합니다</li>
       <li>되돌리기: 분석 서비스를 0으로 줄이고 이전 SHA로 배포</li>
     </ol>
   </section>
@@ -88,7 +89,8 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
         <tr><td>분석용 환경이 분석 큐 둘만 띄움</td><td>짝 검사 스택에서 ai만 분석 환경으로 띄워 SQS 클라이언트 확인</td><td><span class="verdict">통과</span></td></tr>
         <tr><td>루프가 막힌 동안 새로 받지 않음 · 멈춤 반영</td><td>단위 테스트</td><td><span class="verdict">통과</span></td></tr>
         <tr><td>인프라 스크립트가 기본으로 AWS를 바꾸지 않음</td><td>가짜 <code>aws</code>로 테스트</td><td><span class="verdict">통과</span></td></tr>
-        <tr><td>검사 넷 · 짝 검사</td><td>pytest 4,051 · 짝 35</td><td><span class="verdict">통과</span></td></tr>
+        <tr><td>배포 셸(판정 · 갱신 실패 · 권한 거부)</td><td>가짜 <code>aws</code>로 워크플로 단계 실행</td><td><span class="verdict">통과</span></td></tr>
+        <tr><td>검사 넷 · 짝 검사 · 리뷰</td><td>pytest 4,061 · 짝 35 · Codex 5회차 P1·P2 0</td><td><span class="verdict">통과</span></td></tr>
         <tr><td>운영: 분석이 분석 서비스에서만 돎 · 부하에서 태스크 증가</td><td>인프라 적용 뒤 관측</td><td><span class="verdict no">적용 전</span></td></tr>
       </tbody>
     </table></div>

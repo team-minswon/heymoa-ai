@@ -1,7 +1,7 @@
 # 부하 격리 — 구현 순서
 
 - 이슈: [APP-855](https://linear.app/minswon/issue/APP-855)
-- spec: docs `origin/docs/app-855/load-isolation:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-855/spec.md` @ `a168b03`
+- spec: docs `origin/docs/app-855/load-isolation:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-855/spec.md` @ `f78b212`
 - 프로젝트 브랜치: 없음. `dev`로 바로 올린다
 - APP 브랜치: `feat/app-855/load-isolation` ← `dev`
 - 병합: APP → `dev`, PR 하나를 squash. 검사 넷·짝 검사·피어 리뷰 뒤
