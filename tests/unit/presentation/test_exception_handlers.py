@@ -6,7 +6,7 @@ from typing import Any
 import httpx
 from fastapi import FastAPI
 
-from heymoa.presentation.handlers import install
+from heymoa.presentation.exception_handlers import install
 
 URL = "/boom"
 
@@ -41,10 +41,12 @@ async def test_처리기_없는_예외의_응답에_원래_메시지가_없습�
 
 
 async def test_처리기_없는_예외는_위치를_ERROR_로_남깁니다(caplog: Any) -> None:
-    with caplog.at_level(logging.ERROR, logger="heymoa.presentation.handlers"):
+    with caplog.at_level(logging.ERROR, logger="heymoa.presentation.exception_handlers"):
         await _get()
 
-    [line] = [r.getMessage() for r in caplog.records if r.name == "heymoa.presentation.handlers"]
+    [line] = [
+        r.getMessage() for r in caplog.records if r.name == "heymoa.presentation.exception_handlers"
+    ]
     assert ("where=" in line, "secret-token" in line) == (True, False)
 
 

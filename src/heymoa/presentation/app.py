@@ -12,7 +12,7 @@ from fastapi import FastAPI
 
 from heymoa.presentation.api import ROUTERS
 from heymoa.presentation.dependencies import STATE_KEY
-from heymoa.presentation.handlers import install
+from heymoa.presentation.exception_handlers import install
 from heymoa.presentation.services import Services
 
 __all__ = ["DESCRIPTION", "TITLE", "VERSION", "Open", "create_app"]

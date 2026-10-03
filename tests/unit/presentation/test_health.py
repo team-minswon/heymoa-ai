@@ -3,7 +3,7 @@
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from heymoa.presentation.api.health import Health, router
+from heymoa.presentation.api.health_router import Health, router
 
 
 def _app() -> FastAPI:
