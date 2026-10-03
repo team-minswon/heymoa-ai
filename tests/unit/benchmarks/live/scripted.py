@@ -14,7 +14,13 @@ from benchmarks.datasets.loading import TranscriptSession, load_sessions
 from benchmarks.experiment.recording import Row
 from benchmarks.experiment.workflows.live import classify_session
 from benchmarks.live.ledger import ProposalLedger
-from heymoa.application.dto.live import Change, ChangeResult, Citation, LiveSnapshot, Proposal
+from heymoa.application.dto.live import (
+    ChangeDto,
+    ChangeResultDto,
+    CitationDto,
+    LiveSnapshotDto,
+    ProposalDto,
+)
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.domain.value_objects.change import CitationRole, Operation
 from heymoa.domain.value_objects.proposal import ProposalKind
@@ -37,7 +43,7 @@ __all__ = [
 LIVE_DATASET = "synthetic-live-meetings-22"
 LIVE_SESSIONS = load_sessions(load_card(LIVE_DATASET, root=DATASETS), root=DATASETS).sessions
 
-type Script = Callable[[LiveSnapshot], tuple[Change, ...]]
+type Script = Callable[[LiveSnapshotDto], tuple[ChangeDto, ...]]
 
 
 def session_named(session_id: str) -> TranscriptSession:
@@ -51,7 +57,7 @@ class ScriptedClassifier(ContextClassifier):
         self.seen: list[int] = []
         self._script = script
 
-    async def classify(self, snapshot: LiveSnapshot, *, run_key: str) -> Any:
+    async def classify(self, snapshot: LiveSnapshotDto, *, run_key: str) -> Any:
         self.seen.append(len(snapshot.proposals))
         changes = self._script(snapshot)
         return SimpleNamespace(changes=changes, drops=(), raw_delta_count=len(changes))
@@ -69,27 +75,27 @@ async def run_session(session: TranscriptSession, classifier: ScriptedClassifier
 
 
 def cite(
-    snapshot: LiveSnapshot, sequence: int, role: CitationRole = CitationRole.SUPPORTS
-) -> Citation:
+    snapshot: LiveSnapshotDto, sequence: int, role: CitationRole = CitationRole.SUPPORTS
+) -> CitationDto:
     """배치나 앞 맥락에서 그 번호의 발화를 인용합니다."""
     line = next(line for line in (*snapshot.window, *snapshot.batch) if line.sequence == sequence)
-    return Citation(line, role)
+    return CitationDto(line, role)
 
 
-def create(kind: ProposalKind, content: str, *citations: Citation) -> Change:
-    return Change(0, Operation.CREATE, None, kind, content, citations)
+def create(kind: ProposalKind, content: str, *citations: CitationDto) -> ChangeDto:
+    return ChangeDto(0, Operation.CREATE, None, kind, content, citations)
 
 
 def update(
-    operation: Operation, target: Proposal, *citations: Citation, content: str | None = None
-) -> Change:
-    return Change(0, operation, target, None, content, citations)
+    operation: Operation, target: ProposalDto, *citations: CitationDto, content: str | None = None
+) -> ChangeDto:
+    return ChangeDto(0, operation, target, None, content, citations)
 
 
-def answer(target: Proposal, *results: tuple[ProposalKind, str, Citation]) -> Change:
+def answer(target: ProposalDto, *results: tuple[ProposalKind, str, CitationDto]) -> ChangeDto:
     """질문에 답하는 RESOLVE 입니다."""
     answers = tuple(
-        ChangeResult(index, kind, content, (citation,))
+        ChangeResultDto(index, kind, content, (citation,))
         for index, (kind, content, citation) in enumerate(results)
     )
-    return Change(0, Operation.RESOLVE, target, None, None, (), answers)
+    return ChangeDto(0, Operation.RESOLVE, target, None, None, (), answers)

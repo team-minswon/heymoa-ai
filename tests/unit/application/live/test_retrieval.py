@@ -8,7 +8,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
-from heymoa.application.dto.live import ModelInput, Proposal, Utterance
+from heymoa.application.dto.live import ModelInputDto, ProposalDto, UtteranceDto
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.interfaces.proposal_index import ProposalScoreDto
@@ -16,7 +16,7 @@ from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.services.live.retrieval import retrieve_proposals
 from heymoa.domain.value_objects.proposal import ProposalKind, SelectionChannel
 
-BATCH = (Utterance(parse_tsid("0K9GVJT2C4Q2K"), 20, "API 2026-09-01 정정", None),)
+BATCH = (UtteranceDto(parse_tsid("0K9GVJT2C4Q2K"), 20, "API 2026-09-01 정정", None),)
 
 
 class _WordCodec(TokenCodec):
@@ -52,8 +52,8 @@ _IDS = (
 
 def _candidate(
     ordinal: int, content: str, *, kind: ProposalKind = ProposalKind.DECISION
-) -> Proposal:
-    return Proposal(
+) -> ProposalDto:
+    return ProposalDto(
         id=parse_tsid(_IDS[ordinal - 1]),
         revision=1,
         kind=kind,
@@ -65,7 +65,7 @@ def _candidate(
 
 
 def _measured(
-    head: Proposal,
+    head: ProposalDto,
     *,
     surface: float = 0.0,
     semantic: float | None = None,
@@ -93,13 +93,13 @@ class _Result:
 
 
 def _retrieve(
-    proposals: tuple[Proposal, ...],
+    proposals: tuple[ProposalDto, ...],
     measured: Sequence[ProposalScoreDto],
     codec: _WordCodec,
     policy: ClassificationPolicy,
 ) -> _Result:
     """인출 결과를 읽기 쉬운 모양(스냅샷 순서 번호·축)으로 되돌립니다. 판정 대상은 순서와 축입니다."""
-    out = retrieve_proposals(ModelInput((), BATCH, ()), proposals, measured, codec, policy)
+    out = retrieve_proposals(ModelInputDto((), BATCH, ()), proposals, measured, codec, policy)
     ordinals = {item.id: position for position, item in enumerate(proposals, start=1)}
     return _Result(
         tuple(_Item(ordinals[item.proposal.id], item.channel) for item in out.proposals),
@@ -108,11 +108,11 @@ def _retrieve(
     )
 
 
-def _nine() -> tuple[Proposal, ...]:
+def _nine() -> tuple[ProposalDto, ...]:
     return tuple(_candidate(index, f"후보 {index}") for index in range(1, 10))
 
 
-def _surface_only(candidates: tuple[Proposal, ...]) -> list[ProposalScoreDto]:
+def _surface_only(candidates: tuple[ProposalDto, ...]) -> list[ProposalScoreDto]:
     return [
         _measured(head, surface=0.9 if position == 2 else 0.0)
         for position, head in enumerate(candidates, start=1)

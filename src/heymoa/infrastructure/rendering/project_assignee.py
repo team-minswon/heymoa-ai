@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from heymoa.application.dto.assignee import PersonAssignee, ProjectAssignee
+from heymoa.application.dto.assignee import PersonAssigneeDto, ProjectAssignee
 
 __all__ = ["render_due", "render_project_assignee"]
 
@@ -10,7 +10,7 @@ __all__ = ["render_due", "render_project_assignee"]
 def render_project_assignee(assignee: ProjectAssignee | None) -> dict[str, str] | None:
     if assignee is None:
         return None
-    if isinstance(assignee, PersonAssignee):
+    if isinstance(assignee, PersonAssigneeDto):
         return {"type": assignee.kind.value, "name": assignee.name}
     return {"type": "SPEAKER_LABEL", "label": assignee.label}
 

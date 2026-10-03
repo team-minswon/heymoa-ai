@@ -15,7 +15,7 @@ from benchmarks.cassette.transport import build_cassette_transport
 from benchmarks.meeting.cases import load_cases
 from benchmarks.meeting.run import analyze_meeting
 from benchmarks.settings import DEFAULT_SETTINGS, MeetingSettings, load_settings
-from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, RegionFailure
+from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, RegionFailureDto
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.paths import DATASETS
@@ -128,7 +128,7 @@ async def test_녹음이_없으면_재생한_영역이_실패로_남는다(tmp_p
         prompts=PROMPTS,
         meeting=MEETING,
     )
-    assert isinstance(outcomes[0][1], RegionFailure)
+    assert isinstance(outcomes[0][1], RegionFailureDto)
 
 
 def _result_of(outcome: object) -> object:

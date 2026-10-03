@@ -2,15 +2,15 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Protocol
 
-from heymoa.application.dto.project_analysis.input import ProjectSnapshot
+from heymoa.application.dto.project_analysis.input import ProjectSnapshotDto
 from heymoa.application.dto.project_analysis.job import (
-    ProjectAnalysisJob,
-    ProjectAnalysisRequest,
-    ProjectFailure,
-    ProjectSuccess,
+    ProjectAnalysisJobDto,
+    ProjectAnalysisRequestDto,
+    ProjectFailureDto,
+    ProjectSuccessDto,
 )
 from heymoa.application.dto.project_analysis.run import ProjectAnalysisRunDto
-from heymoa.application.dto.project_analysis.summary import ProjectSummary
+from heymoa.application.dto.project_analysis.summary import ProjectSummaryDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
 
@@ -24,20 +24,20 @@ __all__ = [
 
 
 class ProjectAnalysisRequests(Protocol):
-    async def fetch(self, request_id: Tsid) -> ProjectAnalysisRequest | None:
+    async def fetch(self, request_id: Tsid) -> ProjectAnalysisRequestDto | None:
         """큐 메시지에는 요청 ID 만 있어 본문을 server 에 되묻습니다.
         요청이 없거나 더 새 요청에 밀렸으면 None 이고, 다른 실패는 전파합니다."""
         ...
 
 
 class ProjectGenerator(Protocol):
-    async def summarize(self, project: ProjectSnapshot, run_id: Tsid) -> ProjectSummary:
+    async def summarize(self, project: ProjectSnapshotDto, run_id: Tsid) -> ProjectSummaryDto:
         """원본 설명·현재 승인본으로 요약하고 번호를 복원합니다. 호출·파싱 오류와 취소는 전파합니다."""
         ...
 
 
 class ProjectResultGeneration(Protocol):
-    async def generate(self, job: ProjectAnalysisJob) -> ProjectSummary | ProjectFailure:
+    async def generate(self, job: ProjectAnalysisJobDto) -> ProjectSummaryDto | ProjectFailureDto:
         """준비·생성 실패를 종결 값으로 반환하며 취소는 전파합니다."""
         ...
 
@@ -51,7 +51,7 @@ class ProjectResultNotifier(Protocol):
 class ProjectAnalysisRunRepository(Protocol):
     """저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다."""
 
-    async def get_or_create(self, job: ProjectAnalysisJob) -> ProjectAnalysisRunDto:
+    async def get_or_create(self, job: ProjectAnalysisJobDto) -> ProjectAnalysisRunDto:
         """같은 요청은 첫 실행을 반환합니다. 다른 입력·목적·callback 주소는 충돌입니다.
         이전 실행은 같은 프로젝트·목적의 종결 실행이어야 합니다. token은 보관하지 않습니다.
         """
@@ -83,7 +83,7 @@ class ProjectAnalysisRunRepository(Protocol):
         self,
         run_id: Tsid,
         claimed_by: Tsid,
-        result: ProjectSuccess | ProjectFailure,
+        result: ProjectSuccessDto | ProjectFailureDto,
     ) -> ProjectAnalysisRunDto:
         """담당자(claimed_by)를 검사해 결과와 버전을 원자적으로 보관합니다."""
         ...

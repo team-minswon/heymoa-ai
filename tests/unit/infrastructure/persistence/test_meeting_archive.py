@@ -5,29 +5,29 @@ from typing import Any
 
 import pytest
 
-from heymoa.application.dto.meeting_analysis.input import ProposalReference
+from heymoa.application.dto.meeting_analysis.input import ProposalReferenceDto
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
-    ContextAddition,
+    ContextAdditionDto,
     EvaluationAxis,
-    EvaluationObservation,
-    EvaluationResult,
-    MeetingRelation,
-    RegionSuccess,
-    RelationResult,
+    EvaluationObservationDto,
+    EvaluationResultDto,
+    MeetingRelationDto,
+    RegionSuccessDto,
+    RelationResultDto,
 )
 from heymoa.application.dto.meeting_analysis.summary import (
-    ClusterMember,
-    ClusterSentence,
-    ClusterSet,
-    ClusterSignals,
-    DecisionSlot,
-    MeetingCluster,
-    ParagraphSlots,
-    RelationKey,
-    SummaryParagraph,
-    SummaryResult,
-    SummarySentence,
+    ClusterMemberDto,
+    ClusterSentenceDto,
+    ClusterSetDto,
+    ClusterSignalsDto,
+    DecisionSlotDto,
+    MeetingClusterDto,
+    ParagraphSlotsDto,
+    RelationKeyDto,
+    SummaryParagraphDto,
+    SummaryResultDto,
+    SummarySentenceDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
@@ -47,10 +47,10 @@ from heymoa.infrastructure.server.schemas.meeting_results import (
 )
 
 
-def relation() -> MeetingRelation:
-    return MeetingRelation(
-        ProposalReference(Tsid(2), 1),
-        ProposalReference(Tsid(3), 1),
+def relation() -> MeetingRelationDto:
+    return MeetingRelationDto(
+        ProposalReferenceDto(Tsid(2), 1),
+        ProposalReferenceDto(Tsid(3), 1),
         MeetingRelationKind.IMPLEMENTS,
         RelationJudgment.PROPOSED,
         "결정의 실행입니다.",
@@ -63,7 +63,7 @@ def relation() -> MeetingRelation:
 def test_만든_당시의_관계_정의_이름과_버전을_보관합니다() -> None:
     result = replace(relation(), label="당시 이름", definition_version=2)
     archived = archive_region(
-        AnalysisRegion.RELATIONS, RegionSuccess(Tsid(500), RelationResult((), (result,)))
+        AnalysisRegion.RELATIONS, RegionSuccessDto(Tsid(500), RelationResultDto((), (result,)))
     )
     assert archived.body is not None
     stored = json.loads(archived.body)
@@ -80,7 +80,7 @@ def test_서버_전송_변환이_실패해도_내부_보관은_영향받지_않�
 
     monkeypatch.setattr(MeetingRelationBody, "of", fail)
     archived = archive_region(
-        AnalysisRegion.RELATIONS, RegionSuccess(Tsid(500), RelationResult((), (relation(),)))
+        AnalysisRegion.RELATIONS, RegionSuccessDto(Tsid(500), RelationResultDto((), (relation(),)))
     )
     assert archived.body is not None and json.loads(archived.body)["relations"][0]["source"] == {
         "id": str(Tsid(2)),
@@ -89,52 +89,52 @@ def test_서버_전송_변환이_실패해도_내부_보관은_영향받지_않�
 
 
 def test_버전_없는_기존_전송_본문도_그대로_재조회합니다() -> None:
-    from heymoa.application.dto.meeting_analysis.run import ArchivedRegion
+    from heymoa.application.dto.meeting_analysis.run import ArchivedRegionDto
 
     body = (
         b'{"contexts":[],"relations":[{"kind":"OLD_RELATION","definitionVersion":1,"label":"old"}]}'
     )
-    archived = ArchivedRegion(AnalysisRegion.RELATIONS, Tsid(500), body, None)
+    archived = ArchivedRegionDto(AnalysisRegion.RELATIONS, Tsid(500), body, None)
     assert decode_region(encode_region(archived)) == archived
 
 
-def summary() -> SummaryResult:
+def summary() -> SummaryResultDto:
     """안건 A(1) 뿌리에 결정 D(2)·인사이트 N(3)을 둔 요약입니다."""
     agenda, decision, insight = (
-        ProposalReference(Tsid(1), 1),
-        ProposalReference(Tsid(2), 1),
-        ProposalReference(Tsid(3), 2),
+        ProposalReferenceDto(Tsid(1), 1),
+        ProposalReferenceDto(Tsid(2), 1),
+        ProposalReferenceDto(Tsid(3), 2),
     )
-    supports = RelationKey(insight, decision, MeetingRelationKind.SUPPORTS)
-    cluster = MeetingCluster(
+    supports = RelationKeyDto(insight, decision, MeetingRelationKind.SUPPORTS)
+    cluster = MeetingClusterDto(
         1,
         agenda,
         (
-            ClusterMember(decision, ProposalKind.DECISION, False),
-            ClusterMember(insight, ProposalKind.INSIGHT, True),
+            ClusterMemberDto(decision, ProposalKind.DECISION, False),
+            ClusterMemberDto(insight, ProposalKind.INSIGHT, True),
         ),
         (supports,),
         (),
-        ClusterSignals(2, 1, 0, 4),
+        ClusterSignalsDto(2, 1, 0, 4),
         agenda,
     )
-    paragraph = SummaryParagraph(
+    paragraph = SummaryParagraphDto(
         1,
         "안건",
-        ParagraphSlots((DecisionSlot(decision, (insight,)),), (), (), ()),
-        (SummarySentence("결정했습니다.", (decision,), (supports,)),),
+        ParagraphSlotsDto((DecisionSlotDto(decision, (insight,)),), (), (), ()),
+        (SummarySentenceDto("결정했습니다.", (decision,), (supports,)),),
         (),
     )
-    return SummaryResult(
-        ClusterSet((cluster,)),
-        ClusterSentence("한 줄", (1,)),
-        (ClusterSentence("회의 전체.", (1,)),),
+    return SummaryResultDto(
+        ClusterSetDto((cluster,)),
+        ClusterSentenceDto("한 줄", (1,)),
+        (ClusterSentenceDto("회의 전체.", (1,)),),
         (paragraph,),
     )
 
 
 def test_요약_보관은_같은_봉투이고_참조만_wire_모양으로_돌아옵니다() -> None:
-    archived = archive_region(AnalysisRegion.SUMMARY, RegionSuccess(Tsid(500), summary()))
+    archived = archive_region(AnalysisRegion.SUMMARY, RegionSuccessDto(Tsid(500), summary()))
     assert archived.body is not None and json.loads(archived.body)["format_version"] == 1
     body = parse_archived_result(archived)
     assert isinstance(body, MeetingSummaryBody)
@@ -153,7 +153,7 @@ def test_요약_보관은_같은_봉투이고_참조만_wire_모양으로_돌아
 
 
 def test_요약_왕복은_보관_본문을_바꾸지_않습니다() -> None:
-    first = archive_region(AnalysisRegion.SUMMARY, RegionSuccess(Tsid(500), summary()))
+    first = archive_region(AnalysisRegion.SUMMARY, RegionSuccessDto(Tsid(500), summary()))
     assert decode_region(encode_region(first)) == first
 
 
@@ -162,19 +162,19 @@ def test_요약_왕복은_보관_본문을_바꾸지_않습니다() -> None:
     [
         (
             AnalysisRegion.RELATIONS,
-            RelationResult(
+            RelationResultDto(
                 (
-                    ContextAddition(
-                        ProposalReference(Tsid(1), 2),
+                    ContextAdditionDto(
+                        ProposalReferenceDto(Tsid(1), 2),
                         "맥락",
                         (Tsid(31),),
                         RelationJudgment.PROPOSED,
                     ),
                 ),
                 (
-                    MeetingRelation(
-                        ProposalReference(Tsid(1), 2),
-                        ProposalReference(Tsid(4), 1),
+                    MeetingRelationDto(
+                        ProposalReferenceDto(Tsid(1), 2),
+                        ProposalReferenceDto(Tsid(4), 1),
                         MeetingRelationKind.IMPLEMENTS,
                         RelationJudgment.UNCERTAIN,
                         "이유",
@@ -188,13 +188,13 @@ def test_요약_왕복은_보관_본문을_바꾸지_않습니다() -> None:
         ),
         (
             AnalysisRegion.EVALUATION,
-            EvaluationResult(
+            EvaluationResultDto(
                 (
-                    EvaluationObservation(
+                    EvaluationObservationDto(
                         EvaluationAxis.DECISION_CLARITY,
                         "관찰",
                         "제안",
-                        (ProposalReference(Tsid(3), 1),),
+                        (ProposalReferenceDto(Tsid(3), 1),),
                         (Tsid(31),),
                     ),
                 ),
@@ -211,5 +211,5 @@ def test_기존_두_영역의_보관_본문은_바이트_단위로_같습니다(
     region: AnalysisRegion, result: Any, digest: str
 ) -> None:
     """요약 영역을 더하기 전(pro-34 `14748935`)의 같은 입력에서 잰 digest 입니다."""
-    archived = archive_region(region, RegionSuccess(Tsid(9), result))
+    archived = archive_region(region, RegionSuccessDto(Tsid(9), result))
     assert archived.body is not None and sha256(archived.body).hexdigest() == digest

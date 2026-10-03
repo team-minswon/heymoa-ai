@@ -1,24 +1,24 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
-from heymoa.application.dto.project_analysis.input import ApprovedReference
+from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid
 
 __all__ = [
-    "ApprovedCitationDraft",
-    "DescriptionCitationDraft",
-    "ProjectSummaryDraft",
-    "SummaryStatementDraft",
-    "DescriptionSource",
-    "ApprovedSource",
+    "ApprovedCitationDraftDto",
+    "DescriptionCitationDraftDto",
+    "ProjectSummaryDraftDto",
+    "SummaryStatementDraftDto",
+    "DescriptionSourceDto",
+    "ApprovedSourceDto",
     "SummarySection",
-    "SummaryStatement",
-    "ProjectSummary",
+    "SummaryStatementDto",
+    "ProjectSummaryDto",
 ]
 
 
 @dataclass(frozen=True, slots=True)
-class DescriptionSource:
+class DescriptionSourceDto:
     revision: int
 
     def __post_init__(self) -> None:
@@ -27,8 +27,8 @@ class DescriptionSource:
 
 
 @dataclass(frozen=True, slots=True)
-class ApprovedSource:
-    item: ApprovedReference
+class ApprovedSourceDto:
+    item: ApprovedReferenceDto
     evidence: tuple[Tsid, ...]
 
     def __post_init__(self) -> None:
@@ -48,11 +48,11 @@ class SummarySection(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
-class SummaryStatement:
+class SummaryStatementDto:
     section: SummarySection
     title: str
     explanation: str
-    sources: tuple[DescriptionSource | ApprovedSource, ...]
+    sources: tuple[DescriptionSourceDto | ApprovedSourceDto, ...]
 
     def __post_init__(self) -> None:
         # **세 갈래를 가른다.** 한 문장이 덮으면 로그가 어느 쪽인지 못 답한다 (APP-683)
@@ -65,8 +65,8 @@ class SummaryStatement:
 
 
 @dataclass(frozen=True, slots=True)
-class ProjectSummary:
-    statements: tuple[SummaryStatement, ...]
+class ProjectSummaryDto:
+    statements: tuple[SummaryStatementDto, ...]
     criteria: str
     unavailable_reason: str | None = None
 
@@ -81,14 +81,14 @@ class ProjectSummary:
 
 
 @dataclass(frozen=True, slots=True)
-class DescriptionCitationDraft:
+class DescriptionCitationDraftDto:
     """모델이 적은 원본 설명 인용입니다. 입력과 맞는지는 아직 모릅니다."""
 
     revision: int
 
 
 @dataclass(frozen=True, slots=True)
-class ApprovedCitationDraft:
+class ApprovedCitationDraftDto:
     """모델이 적은 승인항목 인용입니다. 번호는 모델 입력의 번호표 번호입니다."""
 
     number: int
@@ -97,17 +97,17 @@ class ApprovedCitationDraft:
 
 
 @dataclass(frozen=True, slots=True)
-class SummaryStatementDraft:
+class SummaryStatementDraftDto:
     section: SummarySection
     title: str
     explanation: str
-    sources: tuple[DescriptionCitationDraft | ApprovedCitationDraft, ...]
+    sources: tuple[DescriptionCitationDraftDto | ApprovedCitationDraftDto, ...]
 
 
 @dataclass(frozen=True, slots=True)
-class ProjectSummaryDraft:
+class ProjectSummaryDraftDto:
     """출처를 되돌리기 전의 모델 출력입니다."""
 
-    statements: tuple[SummaryStatementDraft, ...]
+    statements: tuple[SummaryStatementDraftDto, ...]
     criteria: str
     unavailable_reason: str | None

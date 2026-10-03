@@ -9,7 +9,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from enum import StrEnum
 
-from heymoa.application.dto.live import Change, ClassificationResult, Dropped
+from heymoa.application.dto.live import ChangeDto, ClassificationResultDto, DroppedDto
 from heymoa.application.policies.classification import PrecisionJudgeSpec
 from heymoa.domain.value_objects.change import DropReason, Operation
 from heymoa.domain.value_objects.proposal import ProposalKind
@@ -41,7 +41,7 @@ class PrecisionJudgement:
 class PrecisionOutcome:
     """판정 뒤의 결과와 판정 수입니다. 관측은 이것을 그립니다."""
 
-    result: ClassificationResult
+    result: ClassificationResultDto
     kept: int = 0
     changed: int = 0
     dropped: int = 0
@@ -52,8 +52,8 @@ class PrecisionOutcome:
 
 
 def select_precision_items(
-    result: ClassificationResult, policy: PrecisionJudgeSpec
-) -> tuple[Change, ...]:
+    result: ClassificationResultDto, policy: PrecisionJudgeSpec
+) -> tuple[ChangeDto, ...]:
     """판정할 새 명제를 출력 순서대로 상한까지 고릅니다. 기존 명제를 바꾸는 변경은 안 봅니다."""
     picked = tuple(
         change
@@ -64,15 +64,15 @@ def select_precision_items(
 
 
 def apply_judgements(
-    result: ClassificationResult,
-    items: Sequence[Change],
+    result: ClassificationResultDto,
+    items: Sequence[ChangeDto],
     judgements: Mapping[int, PrecisionJudgement],
 ) -> PrecisionOutcome:
     """`judgements` 의 키는 `items` 안의 1부터 세는 번호입니다. 모델에게 보인 번호와 같습니다."""
     numbered = {
         change.output_ordinal: judgements.get(number) for number, change in enumerate(items, 1)
     }
-    changes: list[Change] = []
+    changes: list[ChangeDto] = []
     drops = list(result.drops)
     kept = changed = dropped = 0
     for change in result.changes:
@@ -81,7 +81,7 @@ def apply_judgements(
             changes.append(change)
         elif judgement.verdict is PrecisionVerdict.DROP:
             drops.append(
-                Dropped(change.output_ordinal, DropReason.SCREENED_PRECISION, change.content)
+                DroppedDto(change.output_ordinal, DropReason.SCREENED_PRECISION, change.content)
             )
             dropped += 1
         elif _is_reclassification(change, judgement):
@@ -95,7 +95,7 @@ def apply_judgements(
     )
 
 
-def _is_reclassification(change: Change, judgement: PrecisionJudgement) -> bool:
+def _is_reclassification(change: ChangeDto, judgement: PrecisionJudgement) -> bool:
     return (
         judgement.verdict is PrecisionVerdict.RECLASSIFY
         and judgement.kind is not None

@@ -7,7 +7,7 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from heymoa.application.dto.relations import RelationQuestion
+from heymoa.application.dto.relations import RelationQuestionDto
 from heymoa.application.policies.relations import RelationPolicy, RelationRule
 from heymoa.domain.value_objects.proposal import ProposalKind
 
@@ -53,7 +53,7 @@ def build_questions(
     candidates: Sequence[str],
     kinds: Mapping[str, ProposalKind],
     policy: RelationPolicy,
-) -> tuple[RelationQuestion, ...]:
+) -> tuple[RelationQuestionDto, ...]:
     """출발 종류가 가질 수 있는 관계마다 도착 종류가 맞는 후보만 묶습니다.
 
     Returns:
@@ -61,7 +61,7 @@ def build_questions(
         켜져 있고 모든 질문의 후보가 비었을 때입니다. 이때 모델을 부르지 않습니다.
     """
     questions = tuple(
-        RelationQuestion(
+        RelationQuestionDto(
             relation,
             rule,
             _accepted(rule, source_kind, candidates, kinds)[: policy.max_candidates_per_question],

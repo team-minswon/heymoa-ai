@@ -5,12 +5,12 @@ from pathlib import Path
 import httpx
 import pytest
 
-from heymoa.application.dto.project_analysis.summary import DescriptionSource
+from heymoa.application.dto.project_analysis.summary import DescriptionSourceDto
 from heymoa.application.dto.project_knowledge import (
-    KnowledgeItemRead,
-    KnowledgeItemsRead,
-    KnowledgePage,
-    KnowledgeReader,
+    KnowledgeItemReadDto,
+    KnowledgeItemsReadDto,
+    KnowledgePageDto,
+    KnowledgeReaderDto,
 )
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
@@ -19,12 +19,12 @@ _FIXTURE = Path(__file__).resolve().parents[3] / "fixtures/project_knowledge/exc
 _EXCHANGES = json.loads(_FIXTURE.read_text())["exchanges"]
 
 
-def page(query: dict[str, str], limit: str, after: str) -> KnowledgePage | None:
+def page(query: dict[str, str], limit: str, after: str) -> KnowledgePageDto | None:
     size = int(query.get(limit, "50"))
     return (
         None
         if size == 0
-        else KnowledgePage(
+        else KnowledgePageDto(
             parse_tsid(query[after]) if after in query else None,
             size,
         )
@@ -43,7 +43,7 @@ async def test_실제_서버_PG_HTTP_응답_바이트를_파일별_범위로_소
     request = json.loads(request_bytes)
     query = request["query"]
     project = parse_tsid(request["path"].split("/")[4])
-    reader = KnowledgeReader(parse_tsid(query["workspaceId"]), parse_tsid(query["requestedBy"]))
+    reader = KnowledgeReaderDto(parse_tsid(query["workspaceId"]), parse_tsid(query["requestedBy"]))
     version = int(query["approvalVersion"]) if "approvalVersion" in query else None
     expected_query = dict(query)
     if exchange["name"].startswith("list-"):
@@ -68,10 +68,10 @@ async def test_실제_서버_PG_HTTP_응답_바이트를_파일별_범위로_소
         if exchange["name"].startswith("list-"):
             result = await service.read_items(
                 reader,
-                KnowledgeItemsRead(
+                KnowledgeItemsReadDto(
                     project,
                     version,
-                    KnowledgePage(
+                    KnowledgePageDto(
                         parse_tsid(query["afterItemId"]) if "afterItemId" in query else None,
                         int(query.get("limit", "50")),
                     ),
@@ -88,7 +88,7 @@ async def test_실제_서버_PG_HTTP_응답_바이트를_파일별_범위로_소
         elif exchange["name"].startswith("detail-"):
             detail = await service.read_item(
                 reader,
-                KnowledgeItemRead(
+                KnowledgeItemReadDto(
                     project,
                     parse_tsid(request["path"].split("/")[-1]),
                     version,
@@ -123,5 +123,5 @@ async def test_실제_서버_PG_HTTP_응답_바이트를_파일별_범위로_소
             assert summary.generation.description_revision == summary.description_revision == 1
             assert summary.result.description_revision == 0
             source = summary.result.statements[0].sources[0]
-            assert isinstance(source, DescriptionSource) and source.revision == 0
+            assert isinstance(source, DescriptionSourceDto) and source.revision == 0
     assert len(calls) == 1

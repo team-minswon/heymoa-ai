@@ -9,15 +9,15 @@ from functools import partial
 
 import anyio
 
-from heymoa.application.dto.project_analysis.input import ProjectInput
+from heymoa.application.dto.project_analysis.input import ProjectInputDto
 from heymoa.application.dto.project_analysis.job import (
-    ProjectAnalysisJob,
-    ProjectAnalysisRequest,
-    ProjectFailure,
+    ProjectAnalysisJobDto,
+    ProjectAnalysisRequestDto,
+    ProjectFailureDto,
     ProjectPurpose,
-    ProjectSuccess,
+    ProjectSuccessDto,
 )
-from heymoa.application.dto.project_analysis.report import ProjectStage, ProjectStageReport
+from heymoa.application.dto.project_analysis.report import ProjectStage, ProjectStageReportDto
 from heymoa.application.dto.project_analysis.run import (
     ProjectAnalysisRunDto,
     ProjectRunConflictError,
@@ -48,9 +48,9 @@ class ProjectExecutionService:
         notifier: ProjectResultNotifier,
         *,
         identifier_factory: Callable[[], Tsid],
-        input_version_factory: Callable[[ProjectInput], str],
+        input_version_factory: Callable[[ProjectInputDto], str],
         lease_seconds: float,
-        report_stage: Callable[[ProjectStageReport], None] | None = None,
+        report_stage: Callable[[ProjectStageReportDto], None] | None = None,
         monotonic: Callable[[], float] = time.perf_counter,
     ) -> None:
         self._runs = runs
@@ -62,7 +62,9 @@ class ProjectExecutionService:
         self._report_stage = report_stage
         self._monotonic = monotonic
 
-    async def execute_queued(self, request: ProjectAnalysisRequest, requested_at: datetime) -> bool:
+    async def execute_queued(
+        self, request: ProjectAnalysisRequestDto, requested_at: datetime
+    ) -> bool:
         """큐에서 꺼낸 요청입니다. 결과를 보냈을 때만 참이고, 그때만 메시지를 지웁니다.
 
         자리는 소비자가 받기 전에 잡아 두었고 겹침은 실행 담당이 막습니다. 담당 기한이 지난 실행은 소유자가
@@ -84,7 +86,7 @@ class ProjectExecutionService:
         )
 
     async def _run(
-        self, job: ProjectAnalysisJob, request: ProjectAnalysisRequest, requested_at: datetime
+        self, job: ProjectAnalysisJobDto, request: ProjectAnalysisRequestDto, requested_at: datetime
     ) -> bool:
         """소유자를 세우고 담당을 쥔 채 생성하고 전달합니다. 다른 태스크가 먼저 시작했으면 거짓입니다.
 
@@ -124,17 +126,17 @@ class ProjectExecutionService:
         return True
 
     async def _generate(
-        self, job: ProjectAnalysisJob, run: ProjectAnalysisRunDto, owner: Tsid
+        self, job: ProjectAnalysisJobDto, run: ProjectAnalysisRunDto, owner: Tsid
     ) -> ProjectAnalysisRunDto:
         with self._measure("generation", run.purpose, run.run_id) as report:
             result = await self._generation.generate(job)
-            if isinstance(result, ProjectFailure):
+            if isinstance(result, ProjectFailureDto):
                 report.outcome = "failure"
                 report.error_type = result.code
         outcome = (
             result
-            if isinstance(result, ProjectFailure)
-            else ProjectSuccess(self._identifier(), result)
+            if isinstance(result, ProjectFailureDto)
+            else ProjectSuccessDto(self._identifier(), result)
         )
         with self._measure("save_result", run.purpose, run.run_id):
             return await self._runs.update_result(run.run_id, owner, outcome)
@@ -146,7 +148,7 @@ class ProjectExecutionService:
         seconds = self._lease_seconds
         return lambda run, now: run.claim(worker, now + timedelta(seconds=seconds))
 
-    async def _notify(self, run: ProjectAnalysisRunDto, request: ProjectAnalysisRequest) -> None:
+    async def _notify(self, run: ProjectAnalysisRunDto, request: ProjectAnalysisRequestDto) -> None:
         with self._measure("callback", run.purpose, run.run_id):
             await self._notifier.notify(run, request.callback)
 
@@ -193,7 +195,7 @@ class ProjectExecutionService:
                 return
         logger.warning("종료로 끊긴 프로젝트 분석을 되돌리다 시간을 넘겼습니다: run_id=%s", run_id)
 
-    async def _accept(self, job: ProjectAnalysisJob) -> ProjectAnalysisRunDto:
+    async def _accept(self, job: ProjectAnalysisJobDto) -> ProjectAnalysisRunDto:
         with self._measure("accept", job.request.purpose) as report:
             run = await self._runs.get_or_create(job)
             report.run_id = run.run_id
@@ -209,8 +211,8 @@ class ProjectExecutionService:
     @contextmanager
     def _measure(
         self, stage: ProjectStage, purpose: ProjectPurpose, run_id: Tsid | None = None
-    ) -> Generator[ProjectStageReport]:
-        report = ProjectStageReport(purpose, stage, run_id)
+    ) -> Generator[ProjectStageReportDto]:
+        report = ProjectStageReportDto(purpose, stage, run_id)
         started = self._monotonic()
         try:
             yield report
@@ -234,8 +236,10 @@ class ProjectExecutionService:
                         failure_where(error),
                     )
 
-    def _job(self, request: ProjectAnalysisRequest) -> ProjectAnalysisJob:
-        return ProjectAnalysisJob(request, self._identifier(), self._input_version(request.inputs))
+    def _job(self, request: ProjectAnalysisRequestDto) -> ProjectAnalysisJobDto:
+        return ProjectAnalysisJobDto(
+            request, self._identifier(), self._input_version(request.inputs)
+        )
 
 
 def _elapsed_ms(since: datetime, now: datetime) -> int:

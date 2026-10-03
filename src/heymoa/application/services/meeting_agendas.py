@@ -1,6 +1,6 @@
 """모델이 준 안건 경계로 명제를 안건과 해석 처리 단위로 나눕니다. 모델 호출은 없습니다.
 
-명제를 첫 인용 발화 순으로 늘어놓고 경계마다 안건 하나(`MeetingCluster`)를 만듭니다. 하한보다 짧은
+명제를 첫 인용 발화 순으로 늘어놓고 경계마다 안건 하나(`MeetingClusterDto`)를 만듭니다. 하한보다 짧은
 안건은 앞 안건에 붙입니다. 상한을 넘는 안건은 나누지 않고 해석 호출의 처리 단위로만 고르게 나눕니다.
 관계와 안건 소속(BELONGS_TO)은 경계에 쓰지 않습니다. 같은 입력이면 같은 출력입니다.
 """
@@ -8,19 +8,19 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from heymoa.application.dto.meeting_analysis.agenda import AgendaDraft
+from heymoa.application.dto.meeting_analysis.agenda import AgendaDraftDto
 from heymoa.application.dto.meeting_analysis.input import (
-    MeetingInput,
-    MeetingProposal,
-    ProposalReference,
+    MeetingInputDto,
+    MeetingProposalDto,
+    ProposalReferenceDto,
 )
-from heymoa.application.dto.meeting_analysis.result import MeetingRelation
+from heymoa.application.dto.meeting_analysis.result import MeetingRelationDto
 from heymoa.application.dto.meeting_analysis.summary import (
-    ClusterMember,
-    ClusterSet,
-    ClusterSignals,
-    MeetingCluster,
-    RelationKey,
+    ClusterMemberDto,
+    ClusterSetDto,
+    ClusterSignalsDto,
+    MeetingClusterDto,
+    RelationKeyDto,
 )
 from heymoa.application.policies.meeting_analysis import AgendaSummaryPolicy
 from heymoa.application.services.meeting_clusters import ClusterItems
@@ -44,12 +44,12 @@ class AgendaUnit:
 
     agenda: int
     """이 조각이 속한 안건(클러스터)의 순번입니다."""
-    proposals: tuple[ProposalReference, ...]
+    proposals: tuple[ProposalReferenceDto, ...]
 
 
 @dataclass(frozen=True, slots=True)
 class Agendas:
-    clustering: ClusterSet
+    clustering: ClusterSetDto
     titles: tuple[str | None, ...]
     """안건마다 모델이 준 제목입니다. 경계를 개수로 대신했으면 None 입니다."""
     units: tuple[AgendaUnit, ...]
@@ -59,7 +59,7 @@ class Agendas:
             raise ValueError("안건 제목은 안건마다 하나여야 합니다")
 
 
-def order_proposals(inputs: MeetingInput) -> tuple[MeetingProposal, ...]:
+def order_proposals(inputs: MeetingInputDto) -> tuple[MeetingProposalDto, ...]:
     """철회를 뺀 명제를 첫 인용 발화 순으로 늘어놓습니다. 경계 번호가 이 순서를 가리킵니다."""
     items = ClusterItems(inputs)
     return tuple(
@@ -71,10 +71,10 @@ def order_proposals(inputs: MeetingInput) -> tuple[MeetingProposal, ...]:
 
 
 def build_agendas(
-    inputs: MeetingInput,
-    drafts: tuple[AgendaDraft, ...] | None,
+    inputs: MeetingInputDto,
+    drafts: tuple[AgendaDraftDto, ...] | None,
     policy: AgendaSummaryPolicy,
-    relations: Sequence[MeetingRelation],
+    relations: Sequence[MeetingRelationDto],
 ) -> Agendas:
     """경계로 안건을 만들고 안건마다 처리 단위로 나눕니다.
 
@@ -93,17 +93,17 @@ def build_agendas(
     segments = _merge_short(segments, count, policy.min_agenda_proposals)
     items = ClusterItems(inputs)
     bounds = [start for start, _ in segments] + [count]
-    clusters: list[MeetingCluster] = []
+    clusters: list[MeetingClusterDto] = []
     units: list[AgendaUnit] = []
     for ordinal, (start, end) in enumerate(zip(bounds, bounds[1:], strict=False), start=1):
         proposals = ordered[start:end]
         clusters.append(_cluster(items, ordinal, proposals, relations))
         refs = tuple(p.reference for p in proposals)
         units.extend(AgendaUnit(ordinal, piece) for piece in _split_evenly(refs, cap))
-    return Agendas(ClusterSet(tuple(clusters)), tuple(t for _, t in segments), tuple(units))
+    return Agendas(ClusterSetDto(tuple(clusters)), tuple(t for _, t in segments), tuple(units))
 
 
-def _model_segments(drafts: tuple[AgendaDraft, ...], count: int) -> list[_Segment]:
+def _model_segments(drafts: tuple[AgendaDraftDto, ...], count: int) -> list[_Segment]:
     """경계를 자리 순으로 정렬합니다. 같은 자리는 처음 것을 쓰고, 첫 안건은 첫 명제부터 덮습니다."""
     if not drafts or any(not 1 <= d.start <= count for d in drafts):
         raise ValueError("안건 경계가 비었거나 명제 범위 밖을 가리킵니다")
@@ -135,8 +135,8 @@ def _merge_short(segments: list[_Segment], count: int, minimum: int) -> list[_Se
 
 
 def _split_evenly(
-    refs: tuple[ProposalReference, ...], cap: int
-) -> tuple[tuple[ProposalReference, ...], ...]:
+    refs: tuple[ProposalReferenceDto, ...], cap: int
+) -> tuple[tuple[ProposalReferenceDto, ...], ...]:
     """상한을 넘으면 같은 크기로 고르게 나눕니다. 14 개는 12 + 2 가 아니라 7 + 7 입니다."""
     pieces = -(-len(refs) // cap)
     size = -(-len(refs) // pieces)
@@ -146,28 +146,28 @@ def _split_evenly(
 def _cluster(
     items: ClusterItems,
     ordinal: int,
-    proposals: tuple[MeetingProposal, ...],
-    relations: Sequence[MeetingRelation],
-) -> MeetingCluster:
+    proposals: tuple[MeetingProposalDto, ...],
+    relations: Sequence[MeetingRelationDto],
+) -> MeetingClusterDto:
     """안건 하나입니다. 경계로 들어온 구성원이라 불확실 표시가 없습니다."""
     agenda = _agenda_root(proposals)
     nodes = sorted(
         (p.reference for p in proposals if p.reference != agenda),
         key=lambda n: (member_rank(items.kind(n)), items.first_sequence(n), n.id),
     )
-    members = tuple(ClusterMember(n, items.kind(n), False) for n in nodes)
+    members = tuple(ClusterMemberDto(n, items.kind(n), False) for n in nodes)
     position = {n: i for i, n in enumerate((agenda, *nodes))}
     kept = sorted(
         (r for r in relations if r.source in position and r.target in position),
         key=lambda r: (position[r.source], position[r.target], r.kind.value),
     )
-    return MeetingCluster(
+    return MeetingClusterDto(
         ordinal,
         agenda,
         members,
-        tuple(dict.fromkeys(RelationKey(r.source, r.target, r.kind) for r in kept)),
+        tuple(dict.fromkeys(RelationKeyDto(r.source, r.target, r.kind) for r in kept)),
         (),
-        ClusterSignals(
+        ClusterSignalsDto(
             len(members),
             sum(m.kind in CONCLUSION_KINDS for m in members),
             sum(is_unresolved(m.kind, items.status(m.proposal)) for m in members),
@@ -177,7 +177,7 @@ def _cluster(
     )
 
 
-def _agenda_root(proposals: tuple[MeetingProposal, ...]) -> ProposalReference | None:
+def _agenda_root(proposals: tuple[MeetingProposalDto, ...]) -> ProposalReferenceDto | None:
     """안건 안에 실시간 lane 의 AGENDA 명제가 있으면 처음 것이 뿌리입니다. 구성원이 남을 때만입니다."""
     if len(proposals) < 2:
         return None

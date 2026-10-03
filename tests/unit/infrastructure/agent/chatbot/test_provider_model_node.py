@@ -11,7 +11,7 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.runtime import Runtime
 
-from heymoa.application.dto.credentials import ToolCredentials
+from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.application.policies.chat import IntentSpec, ProviderSpec
 from heymoa.application.policies.nodes import Effort
 from heymoa.domain.entities.chat import ChatTurn
@@ -58,7 +58,7 @@ def _runtime() -> Runtime[AgentContext]:
     )
     context = AgentContext(
         turn=turn,
-        credentials=ToolCredentials(values={"linear": "token"}),
+        credentials=ToolCredentialsDto(values={"linear": "token"}),
         # 이 노드는 조회 창구도 검색도 안 씁니다.
         sources=None,  # type: ignore[arg-type]
         metrics=TurnMetrics(feature=CHAT, run_key="chat-1"),

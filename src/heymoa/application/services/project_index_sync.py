@@ -1,12 +1,12 @@
 """프로젝트 지식 색인을 서버의 승인 버전으로 따라잡습니다."""
 
-from heymoa.application.dto.project_analysis.input import ApprovedItem
+from heymoa.application.dto.project_analysis.input import ApprovedItemDto
 from heymoa.application.dto.project_knowledge import (
     MAX_PAGE_SIZE,
-    KnowledgeItems,
-    KnowledgeItemsRead,
-    KnowledgePage,
-    KnowledgeReader,
+    KnowledgeItemsDto,
+    KnowledgeItemsReadDto,
+    KnowledgePageDto,
+    KnowledgeReaderDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
@@ -21,7 +21,7 @@ class ProjectIndexSyncService:
         self._index = index
 
     async def catch_up(
-        self, reader: KnowledgeReader, project_id: Tsid, expected_version: int | None
+        self, reader: KnowledgeReaderDto, project_id: Tsid, expected_version: int | None
     ) -> int:
         indexed = await self._index.find_version(project_id)
         if expected_version is not None and indexed == expected_version:
@@ -30,7 +30,7 @@ class ProjectIndexSyncService:
         version = read.approval_version
         if indexed == version:
             return version
-        items: list[ApprovedItem] = []
+        items: list[ApprovedItemDto] = []
         while True:
             items.extend(item for item in read.page.items if item.current)
             if not read.page.more:
@@ -40,8 +40,9 @@ class ProjectIndexSyncService:
         return version
 
     async def _read_items(
-        self, reader: KnowledgeReader, project_id: Tsid, version: int | None, after: Tsid | None
-    ) -> KnowledgeItems:
+        self, reader: KnowledgeReaderDto, project_id: Tsid, version: int | None, after: Tsid | None
+    ) -> KnowledgeItemsDto:
         return await self._knowledge.read_items(
-            reader, KnowledgeItemsRead(project_id, version, KnowledgePage(after, MAX_PAGE_SIZE))
+            reader,
+            KnowledgeItemsReadDto(project_id, version, KnowledgePageDto(after, MAX_PAGE_SIZE)),
         )

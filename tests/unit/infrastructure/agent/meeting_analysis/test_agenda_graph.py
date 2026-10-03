@@ -14,29 +14,29 @@ import pytest
 from langchain_core.callbacks import BaseCallbackHandler
 
 from heymoa.application.dto.meeting_analysis.agenda import (
-    AgendaDraft,
-    AgendaReadingDraft,
-    AgendaReadingInput,
-    AgendaSummary,
-    ConclusionChangeDraft,
-    DecisionSynthesisDraft,
-    DecisionSynthesisInput,
-    DroppedItems,
-    NumberedSentenceDraft,
-    ReconciliationDraft,
-    ReconciliationInput,
+    AgendaDraftDto,
+    AgendaReadingDraftDto,
+    AgendaReadingInputDto,
+    AgendaSummaryDto,
+    ConclusionChangeDraftDto,
+    DecisionSynthesisDraftDto,
+    DecisionSynthesisInputDto,
+    DroppedItemsDto,
+    NumberedSentenceDraftDto,
+    ReconciliationDraftDto,
+    ReconciliationInputDto,
     UnitFailure,
 )
 from heymoa.application.dto.meeting_analysis.input import (
-    MeetingInput,
-    MeetingProposal,
-    MeetingSpeaker,
-    MeetingUtterance,
-    OriginalCitation,
-    ProposalReference,
-    SourceRead,
+    MeetingInputDto,
+    MeetingProposalDto,
+    MeetingSpeakerDto,
+    MeetingUtteranceDto,
+    OriginalCitationDto,
+    ProposalReferenceDto,
+    SourceReadDto,
 )
-from heymoa.application.dto.meeting_analysis.summary import ClusterSentence
+from heymoa.application.dto.meeting_analysis.summary import ClusterSentenceDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import (
     AgendaSummaryPolicy,
@@ -60,8 +60,8 @@ POLICY = AgendaSummaryPolicy(
 D, T, Q = ProposalKind.DECISION, ProposalKind.ACTION_ITEM, ProposalKind.QUESTION
 
 
-def ref(number: int) -> ProposalReference:
-    return ProposalReference(Tsid(number), 1)
+def ref(number: int) -> ProposalReferenceDto:
+    return ProposalReferenceDto(Tsid(number), 1)
 
 
 def proposal(
@@ -69,34 +69,36 @@ def proposal(
     kind: ProposalKind = D,
     *,
     sequence: int | None = None,
-    resolves: ProposalReference | None = None,
-) -> MeetingProposal:
+    resolves: ProposalReferenceDto | None = None,
+) -> MeetingProposalDto:
     """명제 `number` 는 발화 `sequence`(기본은 같은 번호)를 인용합니다."""
     cited = number if sequence is None else sequence
-    return MeetingProposal(
+    return MeetingProposalDto(
         ref(number),
         kind,
         f"명제 {number} 의 본문입니다",
         ProposalStatus.OPEN,
         None,
-        (OriginalCitation(Tsid(1000 + cited), CitationRole.SUPPORTS),),
+        (OriginalCitationDto(Tsid(1000 + cited), CitationRole.SUPPORTS),),
         resolves,
     )
 
 
-def meeting(*proposals: MeetingProposal, speakers: dict[int, str] | None = None) -> MeetingInput:
+def meeting(
+    *proposals: MeetingProposalDto, speakers: dict[int, str] | None = None
+) -> MeetingInputDto:
     """발화 1~40 입니다. `speakers` 에 없는 발화는 화자 a 입니다."""
     said = speakers or {}
-    return MeetingInput(
+    return MeetingInputDto(
         Tsid(200),
         Tsid(201),
-        SourceRead(1, 1, None, True, True, True, True, ()),
+        SourceReadDto(1, 1, None, True, True, True, True, ()),
         proposals,
         tuple(
-            MeetingUtterance(Tsid(1000 + s), s, f"발화 {s}", said.get(s, "a"), s * 1000)
+            MeetingUtteranceDto(Tsid(1000 + s), s, f"발화 {s}", said.get(s, "a"), s * 1000)
             for s in range(1, 41)
         ),
-        (MeetingSpeaker("a", "가"), MeetingSpeaker("b", "나")),
+        (MeetingSpeakerDto("a", "가"), MeetingSpeakerDto("b", "나")),
         date(2026, 9, 11),
         0,
         (),
@@ -104,18 +106,18 @@ def meeting(*proposals: MeetingProposal, speakers: dict[int, str] | None = None)
     )
 
 
-def decisions(count: int) -> MeetingInput:
+def decisions(count: int) -> MeetingInputDto:
     return meeting(*(proposal(n) for n in range(1, count + 1)))
 
 
-def says(text: str, *numbers: int) -> NumberedSentenceDraft:
-    return NumberedSentenceDraft(text, numbers)
+def says(text: str, *numbers: int) -> NumberedSentenceDraftDto:
+    return NumberedSentenceDraftDto(text, numbers)
 
 
-def concluding(inputs: AgendaReadingInput) -> AgendaReadingDraft:
+def concluding(inputs: AgendaReadingInputDto) -> AgendaReadingDraftDto:
     """단위 첫 명제를 결론으로, 나머지를 설명으로 씁니다."""
     rest = tuple(range(2, len(inputs.proposals) + 1))
-    return AgendaReadingDraft(
+    return AgendaReadingDraftDto(
         "해석 제목",
         (says("설명입니다.", *rest),) if rest else (),
         (says("첫 결정을 정했습니다.", 1),),
@@ -130,21 +132,23 @@ class Agendas:
     `slow` 에 든 처리 단위 순번(0 기반)의 해석은 `pause` 만큼 더 기다립니다.
     """
 
-    segments: tuple[AgendaDraft, ...] | Exception = (AgendaDraft(1, "안건 제목"),)
-    reading: Callable[[AgendaReadingInput], AgendaReadingDraft] | Exception = concluding
-    synthesis: DecisionSynthesisDraft | Exception = DecisionSynthesisDraft(
+    segments: tuple[AgendaDraftDto, ...] | Exception = (AgendaDraftDto(1, "안건 제목"),)
+    reading: Callable[[AgendaReadingInputDto], AgendaReadingDraftDto] | Exception = concluding
+    synthesis: DecisionSynthesisDraftDto | Exception = DecisionSynthesisDraftDto(
         "회의 제목", (says("첫 결정입니다.", 1),)
     )
     reconciliation: (
-        ReconciliationDraft | Exception | Callable[[ReconciliationInput], ReconciliationDraft]
-    ) = ReconciliationDraft(())
+        ReconciliationDraftDto
+        | Exception
+        | Callable[[ReconciliationInputDto], ReconciliationDraftDto]
+    ) = ReconciliationDraftDto(())
     pause: float = 0
     reconcile_pause: float = 0
     """대조 호출만 이만큼 더 기다립니다."""
     slow: frozenset[int] = frozenset()
-    readings: list[AgendaReadingInput] = field(default_factory=list)
-    syntheses: list[DecisionSynthesisInput] = field(default_factory=list)
-    reconciliations: list[ReconciliationInput] = field(default_factory=list)
+    readings: list[AgendaReadingInputDto] = field(default_factory=list)
+    syntheses: list[DecisionSynthesisInputDto] = field(default_factory=list)
+    reconciliations: list[ReconciliationInputDto] = field(default_factory=list)
     active: int = 0
     peak: int = 0
     """해석·종합 호출이 동시에 돈 최대 수입니다."""
@@ -156,13 +160,15 @@ class Agendas:
         self.active -= 1
 
     async def segment_agendas(
-        self, proposals: tuple[MeetingProposal, ...], run_id: Tsid
-    ) -> tuple[AgendaDraft, ...]:
+        self, proposals: tuple[MeetingProposalDto, ...], run_id: Tsid
+    ) -> tuple[AgendaDraftDto, ...]:
         if isinstance(self.segments, Exception):
             raise self.segments
         return self.segments
 
-    async def read_agenda(self, inputs: AgendaReadingInput, run_id: Tsid) -> AgendaReadingDraft:
+    async def read_agenda(
+        self, inputs: AgendaReadingInputDto, run_id: Tsid
+    ) -> AgendaReadingDraftDto:
         order = len(self.readings)
         self.readings.append(inputs)
         await self._call()
@@ -173,8 +179,8 @@ class Agendas:
         return self.reading(inputs)
 
     async def synthesize_decisions(
-        self, inputs: DecisionSynthesisInput, run_id: Tsid
-    ) -> DecisionSynthesisDraft:
+        self, inputs: DecisionSynthesisInputDto, run_id: Tsid
+    ) -> DecisionSynthesisDraftDto:
         self.syntheses.append(inputs)
         await self._call()
         if isinstance(self.synthesis, Exception):
@@ -182,8 +188,8 @@ class Agendas:
         return self.synthesis
 
     async def reconcile_conclusions(
-        self, inputs: ReconciliationInput, run_id: Tsid
-    ) -> ReconciliationDraft:
+        self, inputs: ReconciliationInputDto, run_id: Tsid
+    ) -> ReconciliationDraftDto:
         self.reconciliations.append(inputs)
         await self._call()
         await anyio.sleep(self.reconcile_pause)
@@ -195,13 +201,13 @@ class Agendas:
 
 
 async def summarize(
-    inputs: MeetingInput, generator: Agendas, policy: AgendaSummaryPolicy = POLICY
-) -> AgendaSummary:
+    inputs: MeetingInputDto, generator: Agendas, policy: AgendaSummaryPolicy = POLICY
+) -> AgendaSummaryDto:
     return await LangGraphAgendaSummarizer(generator, policy).summarize_agendas(inputs, (), Tsid(9))
 
 
-TWO_AGENDAS = (AgendaDraft(1, "일정"), AgendaDraft(4, "예산"))
-NO_LEAD = DecisionSynthesisDraft("회의 제목", ())
+TWO_AGENDAS = (AgendaDraftDto(1, "일정"), AgendaDraftDto(4, "예산"))
+NO_LEAD = DecisionSynthesisDraftDto("회의 제목", ())
 """도입 결정이 없는 종합입니다. 안건 결론이 도입과 겹쳐 빠지지 않습니다."""
 
 
@@ -230,10 +236,10 @@ async def test_도입이_말한_명제만_가리키는_안건_결론은_단락�
 
 async def test_도입_문장_둘의_명제를_묶은_안건_결론은_남깁니다() -> None:
     generator = Agendas(
-        reading=lambda inputs: AgendaReadingDraft(
+        reading=lambda inputs: AgendaReadingDraftDto(
             "t", (says("설명입니다.", 1),), (says("둘을 묶어 정했습니다.", 1, 2),), ()
         ),
-        synthesis=DecisionSynthesisDraft(
+        synthesis=DecisionSynthesisDraftDto(
             "회의 제목", (says("첫 결정입니다.", 1), says("둘째 결정입니다.", 2))
         ),
     )
@@ -245,8 +251,8 @@ async def test_도입_문장_둘의_명제를_묶은_안건_결론은_남깁니�
 
 async def test_결론을_빼면_비는_단락은_결론을_그대로_둡니다() -> None:
     generator = Agendas(
-        segments=(AgendaDraft(1, "일정"),),
-        reading=lambda inputs: AgendaReadingDraft("t", (), (says("결정입니다.", 1),), ()),
+        segments=(AgendaDraftDto(1, "일정"),),
+        reading=lambda inputs: AgendaReadingDraftDto("t", (), (says("결정입니다.", 1),), ()),
     )
 
     summary = await summarize(decisions(1), generator)
@@ -257,7 +263,7 @@ async def test_결론을_빼면_비는_단락은_결론을_그대로_둡니다()
 async def test_종합의_근거_명제를_그_명제가_속한_안건_순번으로_옮깁니다() -> None:
     generator = Agendas(
         segments=TWO_AGENDAS,
-        synthesis=DecisionSynthesisDraft("회의 제목", (says("예산을 정했습니다.", 5),)),
+        synthesis=DecisionSynthesisDraftDto("회의 제목", (says("예산을 정했습니다.", 5),)),
     )
 
     summary = await summarize(decisions(6), generator)
@@ -267,7 +273,7 @@ async def test_종합의_근거_명제를_그_명제가_속한_안건_순번으�
 
 async def test_도입의_결정_수는_정책_상한을_넘지_않습니다() -> None:
     many = tuple(says(f"결정 {n}", n) for n in range(1, 6))
-    generator = Agendas(synthesis=DecisionSynthesisDraft("회의 제목", many))
+    generator = Agendas(synthesis=DecisionSynthesisDraftDto("회의 제목", many))
 
     summary = await summarize(decisions(6), generator)
 
@@ -312,17 +318,17 @@ async def test_종합이_실패하면_제목은_결론이_가장_많은_안건�
 
     assert (summary.synthesis, summary.result.headline) == (
         UnitFailure.FAILED,
-        ClusterSentence("예산", (2,)),
+        ClusterSentenceDto("예산", (2,)),
     )
 
 
 async def test_종합에_결정이_없으면_제목은_결론이_가장_많은_안건을_가리킵니다() -> None:
     inputs = meeting(proposal(1, Q), proposal(2, Q), proposal(3, Q), *map(proposal, range(4, 7)))
-    generator = Agendas(segments=TWO_AGENDAS, synthesis=DecisionSynthesisDraft("회의 제목", ()))
+    generator = Agendas(segments=TWO_AGENDAS, synthesis=DecisionSynthesisDraftDto("회의 제목", ()))
 
     summary = await summarize(inputs, generator)
 
-    assert summary.result.headline == ClusterSentence("회의 제목", (2,))
+    assert summary.result.headline == ClusterSentenceDto("회의 제목", (2,))
 
 
 async def test_종합이_실패하면_도입은_안건_해석의_결론입니다() -> None:
@@ -338,7 +344,7 @@ async def test_종합이_실패하면_도입은_안건_해석의_결론입니다
 
 async def test_입력에_없는_번호는_참조_범위_위반입니다() -> None:
     generator = Agendas(
-        reading=lambda _: AgendaReadingDraft("제목", (says("없는 번호", 99),), (), ())
+        reading=lambda _: AgendaReadingDraftDto("제목", (says("없는 번호", 99),), (), ())
     )
 
     summary = await summarize(decisions(3), generator)
@@ -347,14 +353,14 @@ async def test_입력에_없는_번호는_참조_범위_위반입니다() -> Non
 
 
 async def test_경계가_입력에_없는_번호를_가리키면_참조_범위_위반입니다() -> None:
-    summary = await summarize(decisions(3), Agendas(segments=(AgendaDraft(9, "범위 밖"),)))
+    summary = await summarize(decisions(3), Agendas(segments=(AgendaDraftDto(9, "범위 밖"),)))
 
     assert summary.segmentation is UnitFailure.REFERENCE_OUT_OF_RANGE
 
 
 async def test_범위_밖_번호만_버리고_남은_근거로_문장을_씁니다() -> None:
     generator = Agendas(
-        reading=lambda _: AgendaReadingDraft("제목", (says("일부만 맞습니다.", 1, 99),), (), ())
+        reading=lambda _: AgendaReadingDraftDto("제목", (says("일부만 맞습니다.", 1, 99),), (), ())
     )
 
     summary = await summarize(decisions(3), generator)
@@ -364,7 +370,7 @@ async def test_범위_밖_번호만_버리고_남은_근거로_문장을_씁니�
 
 async def test_근거가_다_틀린_문장만_버리고_해석은_성공합니다() -> None:
     generator = Agendas(
-        reading=lambda _: AgendaReadingDraft(
+        reading=lambda _: AgendaReadingDraftDto(
             "제목", (says("없는 번호", 99), says("근거 없음"), says("맞습니다.", 2)), (), ()
         )
     )
@@ -379,18 +385,20 @@ async def test_근거가_다_틀린_문장만_버리고_해석은_성공합니�
 
 async def test_해석에서_버린_번호와_문장을_셉니다() -> None:
     generator = Agendas(
-        reading=lambda _: AgendaReadingDraft(
+        reading=lambda _: AgendaReadingDraftDto(
             "제목", (says("없는 번호", 99), says("근거 없음"), says("맞습니다.", 2, 98)), (), ()
         )
     )
 
     summary = await summarize(decisions(3), generator)
 
-    assert summary.dropped == DroppedItems(reading=4)
+    assert summary.dropped == DroppedItemsDto(reading=4)
 
 
 async def test_근거가_모두_빈_해석은_구조화_출력_거절입니다() -> None:
-    generator = Agendas(reading=lambda _: AgendaReadingDraft("제목", (says("근거 없음"),), (), ()))
+    generator = Agendas(
+        reading=lambda _: AgendaReadingDraftDto("제목", (says("근거 없음"),), (), ())
+    )
 
     summary = await summarize(decisions(3), generator)
 
@@ -398,7 +406,7 @@ async def test_근거가_모두_빈_해석은_구조화_출력_거절입니다()
 
 
 async def test_범위_밖_경계만_버리고_나머지_경계로_나눕니다() -> None:
-    segments = (*TWO_AGENDAS, AgendaDraft(9, "범위 밖"))
+    segments = (*TWO_AGENDAS, AgendaDraftDto(9, "범위 밖"))
 
     summary = await summarize(decisions(6), Agendas(segments=segments))
 
@@ -409,15 +417,17 @@ async def test_범위_밖_경계만_버리고_나머지_경계로_나눕니다()
 
 
 async def test_버린_경계를_셉니다() -> None:
-    segments = (*TWO_AGENDAS, AgendaDraft(9, "범위 밖"))
+    segments = (*TWO_AGENDAS, AgendaDraftDto(9, "범위 밖"))
 
     summary = await summarize(decisions(6), Agendas(segments=segments))
 
-    assert summary.dropped == DroppedItems(segmentation=1)
+    assert summary.dropped == DroppedItemsDto(segmentation=1)
 
 
 async def test_종합은_틀린_결정만_버립니다() -> None:
-    synthesis = DecisionSynthesisDraft("회의 제목", (says("없는 번호", 99), says("맞습니다.", 1)))
+    synthesis = DecisionSynthesisDraftDto(
+        "회의 제목", (says("없는 번호", 99), says("맞습니다.", 1))
+    )
 
     summary = await summarize(decisions(3), Agendas(synthesis=synthesis))
 
@@ -425,7 +435,7 @@ async def test_종합은_틀린_결정만_버립니다() -> None:
 
 
 async def test_종합의_결정이_모두_틀리면_참조_범위_위반입니다() -> None:
-    synthesis = DecisionSynthesisDraft("회의 제목", (says("없는 번호", 99),))
+    synthesis = DecisionSynthesisDraftDto("회의 제목", (says("없는 번호", 99),))
 
     summary = await summarize(decisions(3), Agendas(synthesis=synthesis))
 
@@ -433,7 +443,7 @@ async def test_종합의_결정이_모두_틀리면_참조_범위_위반입니�
 
 
 async def test_문장이_없는_해석은_구조화_출력_거절입니다() -> None:
-    generator = Agendas(reading=lambda _: AgendaReadingDraft("제목", (), (), ()))
+    generator = Agendas(reading=lambda _: AgendaReadingDraftDto("제목", (), (), ()))
 
     summary = await summarize(decisions(3), generator)
 
@@ -466,8 +476,8 @@ async def test_해석_실패의_사유는_예외_종류를_따릅니다(
 
 
 async def test_입력에_없는_번호만_가리킨_해석은_참조_범위_위반으로_셉니다() -> None:
-    def outside(inputs: AgendaReadingInput) -> AgendaReadingDraft:
-        return AgendaReadingDraft("해석 제목", (), (says("없는 결정입니다.", 99),), ())
+    def outside(inputs: AgendaReadingInputDto) -> AgendaReadingDraftDto:
+        return AgendaReadingDraftDto("해석 제목", (), (says("없는 결정입니다.", 99),), ())
 
     summary = await summarize(decisions(3), Agendas(reading=outside))
 
@@ -483,7 +493,7 @@ async def test_자리를_기다린_시간은_단위_시간에_들지_않습니�
 
 
 async def test_한_단위의_실패가_다른_단위를_막지_않습니다() -> None:
-    def reading(inputs: AgendaReadingInput) -> AgendaReadingDraft:
+    def reading(inputs: AgendaReadingInputDto) -> AgendaReadingDraftDto:
         if inputs.proposals[0].reference == ref(1):
             raise RuntimeError("연결 실패")
         return concluding(inputs)
@@ -524,7 +534,7 @@ async def test_바깥_취소는_대체_결과로_삼키지_않습니다() -> Non
     ],
 )
 async def test_사용자_문장에_대체_주어와_내부_용어를_남기지_않습니다(text: str, shown: str) -> None:
-    generator = Agendas(reading=lambda _: AgendaReadingDraft("제목", (says(text, 1),), (), ()))
+    generator = Agendas(reading=lambda _: AgendaReadingDraftDto("제목", (says(text, 1),), (), ()))
 
     summary = await summarize(decisions(3), generator)
 
@@ -533,7 +543,7 @@ async def test_사용자_문장에_대체_주어와_내부_용어를_남기지_�
 
 async def test_결론으로_쓴_명제는_미결로_남기지_않습니다() -> None:
     generator = Agendas(
-        reading=lambda _: AgendaReadingDraft(
+        reading=lambda _: AgendaReadingDraftDto(
             "제목", (), (says("질문에 답했습니다.", 1, 2),), (says("질문이 남았습니다.", 1),)
         )
     )
@@ -544,8 +554,8 @@ async def test_결론으로_쓴_명제는_미결로_남기지_않습니다() -> 
 
 
 async def test_회의_안에서_답한_질문은_미결로_남기지_않습니다() -> None:
-    def reading(inputs: AgendaReadingInput) -> AgendaReadingDraft:
-        return AgendaReadingDraft("제목", (says("설명", 2),), (), (says("답이 없습니다.", 1),))
+    def reading(inputs: AgendaReadingInputDto) -> AgendaReadingDraftDto:
+        return AgendaReadingDraftDto("제목", (says("설명", 2),), (), (says("답이 없습니다.", 1),))
 
     inputs = meeting(proposal(1, Q), proposal(2), proposal(3), proposal(4, resolves=ref(1)))
     summary = await summarize(inputs, Agendas(reading=reading))
@@ -687,23 +697,25 @@ async def test_그래프_실행은_실행마다_받은_콜백으로_한_trace_�
     assert runs.started[0] == ("summarize-meeting-agendas", True)
 
 
-def by_piece(inputs: AgendaReadingInput) -> AgendaReadingDraft:
+def by_piece(inputs: AgendaReadingInputDto) -> AgendaReadingDraftDto:
     """조각마다 다른 결론을 냅니다. 첫 조각은 일반 배터리, 둘째 조각은 손 발전기입니다."""
     first = inputs.proposals[0].reference == ref(1)
     text = "일반 배터리를 쓰기로 했습니다." if first else "손 발전기를 쓰기로 했습니다."
-    return AgendaReadingDraft("t", (says("설명입니다.", 2),), (says(text, 1),), ())
+    return AgendaReadingDraftDto("t", (says("설명입니다.", 2),), (says(text, 1),), ())
 
 
-CHANGED = ConclusionChangeDraft(1, 2, "처음에는 일반 배터리를 검토했으나 손 발전기로 바꿨습니다.")
+CHANGED = ConclusionChangeDraftDto(
+    1, 2, "처음에는 일반 배터리를 검토했으나 손 발전기로 바꿨습니다."
+)
 
 
-def sentences(summary: AgendaSummary) -> list[str]:
+def sentences(summary: AgendaSummaryDto) -> list[str]:
     return [s.text for p in summary.result.paragraphs for s in p.sentences]
 
 
 async def test_나뉜_안건에서_뒤_조각과_다른_앞_조각의_결론은_바뀐_결정으로_옮깁니다() -> None:
     generator = Agendas(
-        reading=by_piece, synthesis=NO_LEAD, reconciliation=ReconciliationDraft((CHANGED,))
+        reading=by_piece, synthesis=NO_LEAD, reconciliation=ReconciliationDraftDto((CHANGED,))
     )
 
     summary = await summarize(decisions(14), generator)
@@ -718,7 +730,7 @@ async def test_나뉜_안건에서_뒤_조각과_다른_앞_조각의_결론은_
 
 async def test_대조는_바꾼_결론_수와_대조한_안건을_남깁니다() -> None:
     generator = Agendas(
-        reading=by_piece, synthesis=NO_LEAD, reconciliation=ReconciliationDraft((CHANGED,))
+        reading=by_piece, synthesis=NO_LEAD, reconciliation=ReconciliationDraftDto((CHANGED,))
     )
 
     summary = await summarize(decisions(14), generator)
@@ -757,11 +769,11 @@ async def test_대조가_실패하면_조각_결론을_그대로_합칩니다() 
 
 
 async def test_앞_결론이_뒤_결론보다_뒤를_가리키는_대조_항목은_그_항목만_버립니다() -> None:
-    backwards = ConclusionChangeDraft(2, 1, "거꾸로 된 항목입니다.")
+    backwards = ConclusionChangeDraftDto(2, 1, "거꾸로 된 항목입니다.")
     generator = Agendas(
         reading=by_piece,
         synthesis=NO_LEAD,
-        reconciliation=ReconciliationDraft((backwards, CHANGED)),
+        reconciliation=ReconciliationDraftDto((backwards, CHANGED)),
     )
 
     summary = await summarize(decisions(14), generator)
@@ -787,7 +799,7 @@ async def test_대조를_끄면_나뉜_안건도_대조를_부르지_않습니�
 
 
 async def test_해석_뒤_종합은_대조한_결론을_받습니다() -> None:
-    generator = Agendas(reading=by_piece, reconciliation=ReconciliationDraft((CHANGED,)))
+    generator = Agendas(reading=by_piece, reconciliation=ReconciliationDraftDto((CHANGED,)))
     policy = POLICY.model_copy(update={"synthesize_with_reading": False})
 
     await summarize(decisions(14), generator, policy)
@@ -800,7 +812,7 @@ async def test_해석_뒤_종합은_대조한_결론을_받습니다() -> None:
 async def test_해석과_종합을_동시에_돌려도_조립은_대조_뒤에_한_번입니다() -> None:
     runs = Runs()
     generator = Agendas(
-        reading=by_piece, synthesis=NO_LEAD, reconciliation=ReconciliationDraft((CHANGED,))
+        reading=by_piece, synthesis=NO_LEAD, reconciliation=ReconciliationDraftDto((CHANGED,))
     )
     summarizer = LangGraphAgendaSummarizer(generator, POLICY, lambda: [runs])
 
@@ -812,16 +824,16 @@ async def test_해석과_종합을_동시에_돌려도_조립은_대조_뒤에_�
     ]
 
 
-def by_unit(*conclusions: str | None) -> Callable[[AgendaReadingInput], AgendaReadingDraft]:
+def by_unit(*conclusions: str | None) -> Callable[[AgendaReadingInputDto], AgendaReadingDraftDto]:
     """처리 단위 순번마다 결론 하나를 냅니다. None 이면 그 단위는 결론 없이 설명만 씁니다.
 
     명제 30 개는 10 개씩 세 단위로 나뉘므로 단위 순번은 첫 명제 번호로 가립니다.
     """
 
-    def reading(inputs: AgendaReadingInput) -> AgendaReadingDraft:
+    def reading(inputs: AgendaReadingInputDto) -> AgendaReadingDraftDto:
         first = inputs.proposals[0].reference
         text = next(c for i, c in enumerate(conclusions) if first == ref(10 * i + 1))
-        return AgendaReadingDraft(
+        return AgendaReadingDraftDto(
             "t", (says("설명입니다.", 2),), (says(text, 1),) if text else (), ()
         )
 
@@ -835,10 +847,10 @@ async def test_세_조각에서_연쇄로_바뀐_결론은_마지막_결론만_�
     generator = Agendas(
         reading=by_unit(PICK_A, PICK_B, PICK_C),
         synthesis=NO_LEAD,
-        reconciliation=ReconciliationDraft(
+        reconciliation=ReconciliationDraftDto(
             (
-                ConclusionChangeDraft(1, 2, "A 에서 B 로 바꿨습니다."),
-                ConclusionChangeDraft(2, 3, "B 에서 C 로 바꿨습니다."),
+                ConclusionChangeDraftDto(1, 2, "A 에서 B 로 바꿨습니다."),
+                ConclusionChangeDraftDto(2, 3, "B 에서 C 로 바꿨습니다."),
             )
         ),
     )
@@ -859,10 +871,10 @@ async def test_같은_앞_결론을_가리킨_더_앞선_짝은_버린_항목으
     generator = Agendas(
         reading=by_unit(PICK_A, PICK_B, PICK_C),
         synthesis=NO_LEAD,
-        reconciliation=ReconciliationDraft(
+        reconciliation=ReconciliationDraftDto(
             (
-                ConclusionChangeDraft(1, 2, "A 에서 B 로 바꿨습니다."),
-                ConclusionChangeDraft(1, 3, "A 에서 C 로 바꿨습니다."),
+                ConclusionChangeDraftDto(1, 2, "A 에서 B 로 바꿨습니다."),
+                ConclusionChangeDraftDto(1, 3, "A 에서 C 로 바꿨습니다."),
             )
         ),
     )
@@ -876,10 +888,10 @@ async def test_같은_앞_결론을_여러_뒤_결론이_가리키면_가장_뒤
     generator = Agendas(
         reading=by_unit(PICK_A, PICK_B, PICK_C),
         synthesis=NO_LEAD,
-        reconciliation=ReconciliationDraft(
+        reconciliation=ReconciliationDraftDto(
             (
-                ConclusionChangeDraft(1, 2, "A 에서 B 로 바꿨습니다."),
-                ConclusionChangeDraft(1, 3, "A 에서 C 로 바꿨습니다."),
+                ConclusionChangeDraftDto(1, 2, "A 에서 B 로 바꿨습니다."),
+                ConclusionChangeDraftDto(1, 3, "A 에서 C 로 바꿨습니다."),
             )
         ),
     )
@@ -910,8 +922,8 @@ async def test_결론_없는_조각은_대조_번호를_차지하지_않습니�
     generator = Agendas(
         reading=by_unit(PICK_A, None, PICK_C, PICK_D),
         synthesis=NO_LEAD,
-        reconciliation=ReconciliationDraft(
-            (ConclusionChangeDraft(2, 3, "C 에서 D 로 바꿨습니다."),)
+        reconciliation=ReconciliationDraftDto(
+            (ConclusionChangeDraftDto(2, 3, "C 에서 D 로 바꿨습니다."),)
         ),
     )
 
@@ -940,7 +952,7 @@ async def test_시간을_넘긴_대조는_시간_초과로_남고_조각_결론�
     generator = Agendas(
         reading=by_piece,
         synthesis=NO_LEAD,
-        reconciliation=ReconciliationDraft((CHANGED,)),
+        reconciliation=ReconciliationDraftDto((CHANGED,)),
         reconcile_pause=1,
     )
     policy = POLICY.model_copy(update={"unit_timeout_seconds": 0.05})
@@ -959,13 +971,13 @@ async def test_시간을_넘긴_대조는_시간_초과로_남고_조각_결론�
 
 
 async def test_한_안건의_대조가_실패해도_다른_나뉜_안건의_대조는_반영됩니다() -> None:
-    def reconcile(inputs: ReconciliationInput) -> ReconciliationDraft:
+    def reconcile(inputs: ReconciliationInputDto) -> ReconciliationDraftDto:
         if inputs.pieces[0][0].text == PICK_A:
             raise RuntimeError("연결 실패")
-        return ReconciliationDraft((ConclusionChangeDraft(1, 2, "C 에서 D 로 바꿨습니다."),))
+        return ReconciliationDraftDto((ConclusionChangeDraftDto(1, 2, "C 에서 D 로 바꿨습니다."),))
 
     generator = Agendas(
-        segments=(AgendaDraft(1, "앞"), AgendaDraft(21, "뒤")),
+        segments=(AgendaDraftDto(1, "앞"), AgendaDraftDto(21, "뒤")),
         reading=by_unit(PICK_A, PICK_B, PICK_C, PICK_D),
         synthesis=NO_LEAD,
         reconciliation=reconcile,

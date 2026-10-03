@@ -13,17 +13,17 @@ from collections.abc import Callable
 
 from benchmarks.meeting.cases import MeetingCase
 from benchmarks.settings import MeetingSettings
-from heymoa.application.dto.meeting_analysis.agenda import AgendaSummary
-from heymoa.application.dto.meeting_analysis.input import MeetingInput
-from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
-from heymoa.application.dto.meeting_analysis.project_relation import ProjectRelationInput
+from heymoa.application.dto.meeting_analysis.agenda import AgendaSummaryDto
+from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
+from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJobDto
+from heymoa.application.dto.meeting_analysis.project_relation import ProjectRelationInputDto
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
-    RegionFailure,
+    RegionFailureDto,
     RegionResult,
-    RegionSuccess,
+    RegionSuccessDto,
 )
-from heymoa.application.dto.project_knowledge import KnowledgeReader
+from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGenerationService
@@ -39,9 +39,9 @@ from heymoa.infrastructure.policies.loading import Policies
 
 __all__ = ["AgendaReport", "RegionOutcome", "analyze_meeting"]
 
-type RegionOutcome = RegionSuccess[RegionResult] | RegionFailure
+type RegionOutcome = RegionSuccessDto[RegionResult] | RegionFailureDto
 
-type AgendaReport = Callable[[Tsid, AgendaSummary], None]
+type AgendaReport = Callable[[Tsid, AgendaSummaryDto], None]
 """안건 요약의 단계별 대체 사유를 받습니다. 대체 결과도 영역으로는 성공이라 여기서만 보입니다."""
 
 _RUN_ID = Tsid(9)
@@ -49,15 +49,15 @@ _RUN_ID = Tsid(9)
 
 
 class _AlwaysReady:
-    async def find_failure(self, inputs: MeetingInput) -> RegionFailure | None:
+    async def find_failure(self, inputs: MeetingInputDto) -> RegionFailureDto | None:
         return None
 
 
 class _NoProjectTargets:
     async def collect_targets(
-        self, reader: KnowledgeReader, inputs: MeetingInput
-    ) -> ProjectRelationInput:
-        return ProjectRelationInput(inputs, (), (), ())
+        self, reader: KnowledgeReaderDto, inputs: MeetingInputDto
+    ) -> ProjectRelationInputDto:
+        return ProjectRelationInputDto(inputs, (), (), ())
 
 
 async def analyze_meeting(
@@ -102,13 +102,13 @@ async def analyze_meeting(
             agendas=agendas,
         )
     )
-    job = MeetingAnalysisJob(
+    job = MeetingAnalysisJobDto(
         request_id=_RUN_ID,
         run_id=_RUN_ID,
         inputs=case.inputs,
         input_version="benchmark",
         requested=regions,
         callback=CallbackTarget("http://server.benchmark", None),
-        reader=KnowledgeReader(Tsid(1), Tsid(1)),
+        reader=KnowledgeReaderDto(Tsid(1), Tsid(1)),
     )
     return tuple([outcome async for outcome in generation.generate(job)])

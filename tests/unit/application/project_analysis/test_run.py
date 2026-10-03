@@ -3,9 +3,9 @@ from datetime import UTC, datetime
 
 import pytest
 
-from heymoa.application.dto.project_analysis.job import ProjectFailure, ProjectPurpose
+from heymoa.application.dto.project_analysis.job import ProjectFailureDto, ProjectPurpose
 from heymoa.application.dto.project_analysis.run import (
-    ArchivedProjectResult,
+    ArchivedProjectResultDto,
     ProjectAnalysisRunDto,
     ProjectRunConflictError,
     ProjectRunStatus,
@@ -31,8 +31,8 @@ def accepted() -> ProjectAnalysisRunDto:
     )
 
 
-def success() -> ArchivedProjectResult:
-    return ArchivedProjectResult(Tsid(5), b'{"kind":"FUTURE_KIND","definitionVersion":7}', None)
+def success() -> ArchivedProjectResultDto:
+    return ArchivedProjectResultDto(Tsid(5), b'{"kind":"FUTURE_KIND","definitionVersion":7}', None)
 
 
 def test_종결_결과의_재기록은_같은_버전과_바이트만_허용합니다(
@@ -89,7 +89,7 @@ def test_동일_요청의_바뀐_본문은_충돌입니다(accepted: ProjectAnal
 
 def test_실패_결과에_성공_본문을_섞지_못합니다() -> None:
     with pytest.raises(ValueError):
-        ArchivedProjectResult(Tsid(5), b"body", ProjectFailure("FAILED", "실패"))
+        ArchivedProjectResultDto(Tsid(5), b"body", ProjectFailureDto("FAILED", "실패"))
 
 
 NOW_LATE = datetime(2026, 9, 29, 10, 2, tzinfo=UTC)

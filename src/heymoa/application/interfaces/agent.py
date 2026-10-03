@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 from collections.abc import AsyncGenerator
 from contextlib import AbstractAsyncContextManager
 
-from heymoa.application.dto.credentials import ToolCredentials
+from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.application.dto.turn_events import TurnEvent
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.value_objects.approval import ApprovalDecision
@@ -31,7 +31,7 @@ class AgentRunner(ABC):
     def session(
         self,
         turn: ChatTurn,
-        credentials: ToolCredentials,
+        credentials: ToolCredentialsDto,
     ) -> AbstractAsyncContextManager[AgentSession]: ...
 
     @abstractmethod

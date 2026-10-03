@@ -23,8 +23,8 @@ from sqlalchemy import (
 from sqlalchemy import cast as cast_to
 from sqlalchemy.dialects.postgresql import ARRAY, insert
 
-from heymoa.application.dto.meeting_analysis.input import MeetingProposal
-from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
+from heymoa.application.dto.meeting_analysis.input import MeetingProposalDto
+from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.project_knowledge_index import (
     EligibleScoresDto,
@@ -79,7 +79,7 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
         return None if version is None else int(version)
 
     async def replace_all(
-        self, project_id: Tsid, approval_version: int, items: tuple[ApprovedItem, ...]
+        self, project_id: Tsid, approval_version: int, items: tuple[ApprovedItemDto, ...]
     ) -> None:
         if not await self._replace_rows(project_id, approval_version, items):
             return
@@ -87,8 +87,8 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
         await self._save_version(project_id, approval_version)
 
     async def find_all_by_references(
-        self, project_id: Tsid, references: tuple[ApprovedReference, ...]
-    ) -> tuple[ApprovedItem, ...]:
+        self, project_id: Tsid, references: tuple[ApprovedReferenceDto, ...]
+    ) -> tuple[ApprovedItemDto, ...]:
         if not references:
             return ()
         loaded = await self._load_items(project_id, references)
@@ -103,7 +103,7 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
         return await self._measure(project_id, queries, vectors, _EVERY_PAIR)
 
     async def find_eligible_scores(
-        self, project_id: Tsid, proposals: tuple[MeetingProposal, ...], floor: ScoreFloorDto
+        self, project_id: Tsid, proposals: tuple[MeetingProposalDto, ...], floor: ScoreFloorDto
     ) -> EligibleScoresDto:
         items = await self._count_items(project_id) if proposals else 0
         if not items:
@@ -127,8 +127,8 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
 
     @transactional(READ_ONLY)
     def _load_items(
-        self, project_id: Tsid, references: tuple[ApprovedReference, ...]
-    ) -> dict[ApprovedReference, ApprovedItem]:
+        self, project_id: Tsid, references: tuple[ApprovedReferenceDto, ...]
+    ) -> dict[ApprovedReferenceDto, ApprovedItemDto]:
         statement = select(
             _ITEM.item_id,
             _ITEM.revision,
@@ -152,7 +152,7 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
         statement = select(func.count()).where(_ITEM.project_id == str(project_id))
         return int(current_session().scalar(statement) or 0)
 
-    async def _proposal_vectors(self, proposals: tuple[MeetingProposal, ...]) -> list[str]:
+    async def _proposal_vectors(self, proposals: tuple[MeetingProposalDto, ...]) -> list[str]:
         """저장본이 있는 명제는 그것을 쓰고, 없는 명제만 삽니다.
 
         id·revision·문장이 모두 같아야 저장본입니다. 검토 화면에서 문장이 바뀌면 revision 이 올라
@@ -204,12 +204,12 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
     ) -> tuple[tuple[KnowledgeScoreDto, ...], ...]:
         measured: list[list[KnowledgeScoreDto]] = [[] for _ in queries]
         # 같은 항목이 질의마다 한 줄씩 옵니다. 항목마다 한 번만 풉니다.
-        references: dict[tuple[str, int], ApprovedReference] = {}
+        references: dict[tuple[str, int], ApprovedReferenceDto] = {}
         statement = _measure_statement(project_id, queries, vectors, floor)
         for ordinal, item_id, revision, surface, semantic in current_session().execute(statement):
             key = (item_id, int(revision))
             if key not in references:
-                references[key] = ApprovedReference(parse_tsid(item_id), key[1])
+                references[key] = ApprovedReferenceDto(parse_tsid(item_id), key[1])
             measured[int(ordinal) - 1].append(
                 KnowledgeScoreDto(
                     references[key],
@@ -221,7 +221,7 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
 
     @transactional()
     def _replace_rows(
-        self, project_id: Tsid, approval_version: int, items: tuple[ApprovedItem, ...]
+        self, project_id: Tsid, approval_version: int, items: tuple[ApprovedItemDto, ...]
     ) -> bool:
         """교체 표시와 행 교체를 한 트랜잭션에서 합니다. 표시가 곧 마지막으로 행을 바꾼 교체입니다.
 

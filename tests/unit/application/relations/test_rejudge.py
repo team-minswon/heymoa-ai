@@ -1,6 +1,6 @@
 from collections.abc import Mapping, Sequence
 
-from heymoa.application.dto.relations import RelationQuery
+from heymoa.application.dto.relations import RelationQueryDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.relations import RelationEventRepository, RelationJudge
 from heymoa.application.services.relations.rejudge import RejudgeRequest, RelationRejudgeService
@@ -42,9 +42,9 @@ class _Ledger(RelationEventRepository):
 class _Judge(RelationJudge):
     def __init__(self, keep: bool) -> None:
         self._keep = keep
-        self.queries: list[RelationQuery] = []
+        self.queries: list[RelationQueryDto] = []
 
-    async def judge_relations(self, query: RelationQuery) -> Mapping[str, Sequence[int]]:
+    async def judge_relations(self, query: RelationQueryDto) -> Mapping[str, Sequence[int]]:
         self.queries.append(query)
         return {query.questions[0].relation: [1] if self._keep else []}
 

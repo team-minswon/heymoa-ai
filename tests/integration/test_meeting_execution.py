@@ -7,22 +7,25 @@ import anyio
 import pytest
 from sqlalchemy import event
 
-from heymoa.application.dto.meeting_analysis.agenda import AgendaSummary
-from heymoa.application.dto.meeting_analysis.assignment import AssignmentDrafts
-from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob, MeetingAnalysisRequest
+from heymoa.application.dto.meeting_analysis.agenda import AgendaSummaryDto
+from heymoa.application.dto.meeting_analysis.assignment import AssignmentDraftsDto
+from heymoa.application.dto.meeting_analysis.job import (
+    MeetingAnalysisJobDto,
+    MeetingAnalysisRequestDto,
+)
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
-    EvaluationDrafts,
-    EvaluationResult,
-    RegionFailure,
-    RegionSuccess,
-    RelationResult,
+    EvaluationDraftsDto,
+    EvaluationResultDto,
+    RegionFailureDto,
+    RegionSuccessDto,
+    RelationResultDto,
 )
 from heymoa.application.dto.meeting_analysis.run import (
     MeetingAnalysisRunDto,
     MeetingRunStatus,
 )
-from heymoa.application.dto.project_knowledge import KnowledgeReader
+from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.transcript_search import TranscriptIndexer
 from heymoa.application.policies.callback import CallbackTarget
@@ -60,13 +63,16 @@ class Generation:
         self.release: anyio.Event | None = None
         self.closed = False
 
-    async def find_failure(self, job: MeetingAnalysisJob) -> RegionFailure | None:
+    async def find_failure(self, job: MeetingAnalysisJobDto) -> RegionFailureDto | None:
         return None
 
     async def generate_regions(
-        self, job: MeetingAnalysisJob, failure: RegionFailure | None
+        self, job: MeetingAnalysisJobDto, failure: RegionFailureDto | None
     ) -> AsyncGenerator[
-        tuple[AnalysisRegion, RegionSuccess[RelationResult | EvaluationResult] | RegionFailure]
+        tuple[
+            AnalysisRegion,
+            RegionSuccessDto[RelationResultDto | EvaluationResultDto] | RegionFailureDto,
+        ]
     ]:
         try:
             for region in AnalysisRegion:
@@ -81,9 +87,9 @@ class Generation:
                         raise RuntimeError("process stopped")
                     if self.short:
                         return
-                    yield region, RegionFailure("EVALUATION_FAILED", "평가에 실패했습니다.")
+                    yield region, RegionFailureDto("EVALUATION_FAILED", "평가에 실패했습니다.")
                 else:
-                    yield region, RegionSuccess(Tsid(902), RelationResult((), ()))
+                    yield region, RegionSuccessDto(Tsid(902), RelationResultDto((), ()))
         finally:
             self.closed = True
 
@@ -103,9 +109,13 @@ class Notifier:
 
 
 @pytest.fixture
-def request_body(job: MeetingAnalysisJob) -> MeetingAnalysisRequest:
-    return MeetingAnalysisRequest(
-        job.request_id, job.inputs, job.requested, job.callback, KnowledgeReader(Tsid(1), Tsid(2))
+def request_body(job: MeetingAnalysisJobDto) -> MeetingAnalysisRequestDto:
+    return MeetingAnalysisRequestDto(
+        job.request_id,
+        job.inputs,
+        job.requested,
+        job.callback,
+        KnowledgeReaderDto(Tsid(1), Tsid(2)),
     )
 
 
@@ -309,14 +319,14 @@ async def test_준비_실패는_보관하고_재요청에_관측됩니다(
     database: TransactionRunner, factory: Any, request_body: Any, code: str
 ) -> None:
     class Readiness:
-        async def find_failure(self, inputs: Any) -> RegionFailure:
-            return RegionFailure(code, "준비에 실패했습니다.")
+        async def find_failure(self, inputs: Any) -> RegionFailureDto:
+            return RegionFailureDto(code, "준비에 실패했습니다.")
 
     class Model:
-        async def generate_evaluation(self, *args: Any) -> EvaluationDrafts:
+        async def generate_evaluation(self, *args: Any) -> EvaluationDraftsDto:
             pytest.fail("준비 실패 뒤 모델을 호출했습니다")
 
-        async def generate_assignments(self, *args: Any) -> AssignmentDrafts:
+        async def generate_assignments(self, *args: Any) -> AssignmentDraftsDto:
             pytest.fail("준비 실패 뒤 모델을 호출했습니다")
 
         async def generate_project_relations(self, *args: Any) -> Any:
@@ -449,18 +459,18 @@ async def test_한_판_기한을_넘기면_끝난_영역을_실어_종결_콜백
             return None
 
     class HangingEvaluation:
-        async def generate_evaluation(self, *args: Any) -> EvaluationDrafts:
+        async def generate_evaluation(self, *args: Any) -> EvaluationDraftsDto:
             await asyncio.sleep(3600)
             raise AssertionError("기한이 먼저 끊습니다")
 
-        async def generate_assignments(self, *args: Any) -> AssignmentDrafts:
-            return AssignmentDrafts(())
+        async def generate_assignments(self, *args: Any) -> AssignmentDraftsDto:
+            return AssignmentDraftsDto(())
 
         async def generate_project_relations(self, *args: Any) -> Any:
             raise AssertionError("도착 항목이 없어 부르지 않습니다")
 
     class HangingAgendas:
-        async def summarize_agendas(self, *args: Any) -> AgendaSummary:
+        async def summarize_agendas(self, *args: Any) -> AgendaSummaryDto:
             await asyncio.sleep(3600)
             raise AssertionError("기한이 먼저 끊습니다")
 

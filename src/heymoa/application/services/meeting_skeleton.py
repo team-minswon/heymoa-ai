@@ -3,13 +3,13 @@
 from collections import defaultdict
 from dataclasses import dataclass
 
-from heymoa.application.dto.meeting_analysis.input import MeetingInput, ProposalReference
+from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, ProposalReferenceDto
 from heymoa.application.dto.meeting_analysis.summary import (
-    ActionSlot,
-    DecisionSlot,
-    IssueSlot,
-    MeetingCluster,
-    ParagraphSlots,
+    ActionSlotDto,
+    DecisionSlotDto,
+    IssueSlotDto,
+    MeetingClusterDto,
+    ParagraphSlotsDto,
 )
 from heymoa.application.services.meeting_clusters import ClusterItems
 from heymoa.domain.value_objects.meeting_summary import ATTACHED_KINDS, SkeletonSlot, is_unresolved
@@ -20,17 +20,17 @@ __all__ = ["Skeleton", "build_skeleton"]
 
 @dataclass(frozen=True, slots=True)
 class Skeleton:
-    slots: ParagraphSlots
-    open: tuple[ProposalReference, ...]
+    slots: ParagraphSlotsDto
+    open: tuple[ProposalReferenceDto, ...]
 
 
-def build_skeleton(inputs: MeetingInput, cluster: MeetingCluster) -> Skeleton:
+def build_skeleton(inputs: MeetingInputDto, cluster: MeetingClusterDto) -> Skeleton:
     """관계로 골격 칸을 채웁니다. 자리를 못 잡은 인사이트·현황은 observations 에 남습니다."""
     items = ClusterItems(inputs)
-    attached: dict[tuple[SkeletonSlot, ProposalReference], list[ProposalReference]] = defaultdict(
-        list
+    attached: dict[tuple[SkeletonSlot, ProposalReferenceDto], list[ProposalReferenceDto]] = (
+        defaultdict(list)
     )
-    seated: set[ProposalReference] = set()
+    seated: set[ProposalReferenceDto] = set()
     for key in cluster.relations:
         slot = SkeletonSlot.of(key.kind, items.kind(key.source))
         if slot is None:
@@ -47,19 +47,19 @@ def build_skeleton(inputs: MeetingInput, cluster: MeetingCluster) -> Skeleton:
     members = [m.proposal for m in cluster.members]
     kinds = {m.proposal: m.kind for m in cluster.members}
     return Skeleton(
-        ParagraphSlots(
+        ParagraphSlotsDto(
             tuple(
-                DecisionSlot(ref, tuple(attached[SkeletonSlot.DECISION_INSIGHTS, ref]))
+                DecisionSlotDto(ref, tuple(attached[SkeletonSlot.DECISION_INSIGHTS, ref]))
                 for ref in members
                 if kinds[ref] is ProposalKind.DECISION
             ),
             tuple(
-                ActionSlot(ref, tuple(attached[SkeletonSlot.ACTION_PROGRESS, ref]))
+                ActionSlotDto(ref, tuple(attached[SkeletonSlot.ACTION_PROGRESS, ref]))
                 for ref in members
                 if kinds[ref] is ProposalKind.ACTION_ITEM
             ),
             tuple(
-                IssueSlot(
+                IssueSlotDto(
                     ref,
                     tuple(attached[SkeletonSlot.ISSUE_BACKGROUND, ref]),
                     tuple(attached[SkeletonSlot.ISSUE_RESOLVED_BY, ref]),

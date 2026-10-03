@@ -2,9 +2,9 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from heymoa.application.dto.project_analysis.input import (
-    ApprovedEvidence,
-    ApprovedItem,
-    ApprovedRelation,
+    ApprovedEvidenceDto,
+    ApprovedItemDto,
+    ApprovedRelationDto,
 )
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.domain.entities.chat import ChatTurn
@@ -15,7 +15,7 @@ MAX_PAGE_SIZE = 100
 
 
 @dataclass(frozen=True, slots=True)
-class KnowledgePage:
+class KnowledgePageDto:
     after: Tsid | None = None
     limit: int = 50
 
@@ -25,10 +25,10 @@ class KnowledgePage:
 
 
 @dataclass(frozen=True, slots=True)
-class KnowledgeItemsRead:
+class KnowledgeItemsReadDto:
     project_id: Tsid
     approval_version: int | None
-    page: KnowledgePage
+    page: KnowledgePageDto
     kind: ProposalKind | None = None
     """이 종류만 읽습니다. kind 를 모르는 옛 서버는 섞인 목록을 주므로 받는 쪽이 한 번 더 거릅니다."""
 
@@ -37,12 +37,12 @@ class KnowledgeItemsRead:
 
 
 @dataclass(frozen=True, slots=True)
-class KnowledgeItemRead:
+class KnowledgeItemReadDto:
     project_id: Tsid
     item_id: Tsid
     approval_version: int | None
-    relations: KnowledgePage | None
-    evidence: KnowledgePage | None
+    relations: KnowledgePageDto | None
+    evidence: KnowledgePageDto | None
 
     def __post_init__(self) -> None:
         _require_version(self.approval_version, (self.relations, self.evidence))
@@ -53,7 +53,7 @@ def require_approval_version(version: int) -> None:
         raise ValueError("승인 버전은 음수일 수 없습니다")
 
 
-def _require_version(version: int | None, pages: tuple[KnowledgePage | None, ...]) -> None:
+def _require_version(version: int | None, pages: tuple[KnowledgePageDto | None, ...]) -> None:
     if version is not None:
         require_approval_version(version)
     if version is None and any(page is not None and page.after is not None for page in pages):
@@ -61,14 +61,14 @@ def _require_version(version: int | None, pages: tuple[KnowledgePage | None, ...
 
 
 @dataclass(frozen=True, slots=True)
-class KnowledgeReader:
+class KnowledgeReaderDto:
     """승인 지식을 읽는 주체입니다. 서버가 `requested_by` 로 워크스페이스 멤버인지 확인합니다."""
 
     workspace_id: Tsid
     requested_by: Tsid
 
     @classmethod
-    def of_turn(cls, turn: ChatTurn) -> "KnowledgeReader":
+    def of_turn(cls, turn: ChatTurn) -> "KnowledgeReaderDto":
         """턴의 조회 주체입니다. 표시 이름이 아니라 사용자 id 를 싣습니다.
 
         Raises:
@@ -78,30 +78,30 @@ class KnowledgeReader:
 
 
 @dataclass(frozen=True, slots=True)
-class KnowledgeRelation:
-    relation: ApprovedRelation
+class KnowledgeRelationDto:
+    relation: ApprovedRelationDto
     current: bool
 
 
 @dataclass(frozen=True, slots=True)
-class KnowledgeEntries[T]:
+class KnowledgeEntriesDto[T]:
     items: tuple[T, ...]
     more: bool
     after: Tsid | None
 
 
 @dataclass(frozen=True, slots=True)
-class KnowledgeItems:
+class KnowledgeItemsDto:
     approval_version: int
-    page: KnowledgeEntries[ApprovedItem]
+    page: KnowledgeEntriesDto[ApprovedItemDto]
 
 
 @dataclass(frozen=True, slots=True)
-class KnowledgeItem:
+class KnowledgeItemDto:
     approval_version: int
-    item: ApprovedItem
-    relations: KnowledgeEntries[KnowledgeRelation] | None
-    evidence: KnowledgeEntries[ApprovedEvidence] | None
+    item: ApprovedItemDto
+    relations: KnowledgeEntriesDto[KnowledgeRelationDto] | None
+    evidence: KnowledgeEntriesDto[ApprovedEvidenceDto] | None
 
 
 class KnowledgeReadFailure(StrEnum):

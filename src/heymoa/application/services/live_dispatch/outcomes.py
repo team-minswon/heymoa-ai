@@ -5,7 +5,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 
 from heymoa.application.dto.json_value import JsonValue
-from heymoa.application.dto.live.dispatch import ApplyResult, AttemptDto, LiveProgressDto
+from heymoa.application.dto.live.dispatch import ApplyResultDto, AttemptDto, LiveProgressDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.errors import LiveAuthError, LiveSnapshotStoppedError
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
@@ -73,7 +73,10 @@ class AttemptLog:
         return AttemptStatus.FAILED
 
     async def applied(
-        self, attempt: AttemptDto, result: ApplyResult, record: dict[str, JsonValue] | None = None
+        self,
+        attempt: AttemptDto,
+        result: ApplyResultDto,
+        record: dict[str, JsonValue] | None = None,
     ) -> AttemptStatus:
         """서버의 apply 결과를 시도의 결과로 옮깁니다. 거절은 실패이고 같은 경로로 다시 듭니다."""
         if result.status.is_applied:

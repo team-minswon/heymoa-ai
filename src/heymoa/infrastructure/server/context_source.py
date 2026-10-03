@@ -4,7 +4,12 @@ from collections.abc import Mapping
 import httpx
 from pydantic import BaseModel
 
-from heymoa.application.dto.notes import NoteProposals, NoteSnapshot, SpokenLine, WorkspaceNotes
+from heymoa.application.dto.notes import (
+    NoteProposalsDto,
+    NoteSnapshotDto,
+    SpokenLineDto,
+    WorkspaceNotesDto,
+)
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.application.policies.runtime import ServerReadRetryPolicy
 from heymoa.application.services.failure_sites import failure_where
@@ -43,18 +48,18 @@ class HttpContextSource(ContextSource):
         self._token = token
         self._retry = retry
 
-    async def note(self, note_id: str) -> NoteSnapshot:
+    async def note(self, note_id: str) -> NoteSnapshotDto:
         body = await self._get(f"/internal/v1/notes/{note_id}/context", NoteContextBody)
         return body.to_snapshot()
 
-    async def workspace_notes(self, workspace_id: str) -> WorkspaceNotes:
+    async def workspace_notes(self, workspace_id: str) -> WorkspaceNotesDto:
         body = await self._get(f"/internal/v1/workspaces/{workspace_id}/notes", WorkspaceNotesBody)
-        return WorkspaceNotes(
+        return WorkspaceNotesDto(
             workspace_id=workspace_id,
             notes=tuple(note.to_brief() for note in body.notes),
         )
 
-    async def read_proposals(self, note_id: str) -> NoteProposals:
+    async def read_proposals(self, note_id: str) -> NoteProposalsDto:
         """피드를 처음부터 끝까지 읽어 접습니다. 쪽이 상한보다 덜 차면 끝입니다."""
         path = f"/internal/v1/notes/{note_id}/proposal-changes"
         revisions: list[FeedRevisionBody] = []
@@ -67,10 +72,10 @@ class HttpContextSource(ContextSource):
             params["since"] = body.changes[-1].cursor
         raise ContextUnavailableError(f"{path}: 피드가 {MAX_FEED_PAGES}쪽을 넘었습니다")
 
-    async def read_lines(self, note_id: str, *, first: int, last: int) -> tuple[SpokenLine, ...]:
+    async def read_lines(self, note_id: str, *, first: int, last: int) -> tuple[SpokenLineDto, ...]:
         """`first..last` 전부를 읽습니다. 한 번 읽기 상한(500줄)을 넘는 구간은 이어 읽습니다."""
         path = f"/internal/v1/notes/{note_id}/transcript"
-        lines: list[SpokenLine] = []
+        lines: list[SpokenLineDto] = []
         after = first - 1
         while after < last:
             params = {"after": after, "limit": min(last - after, FEED_PAGE_LIMIT)}
@@ -109,10 +114,10 @@ class HttpContextSource(ContextSource):
             raise _unavailable(path, exc) from exc
 
 
-def _fold(note_id: str, revisions: list[FeedRevisionBody], path: str) -> NoteProposals:
+def _fold(note_id: str, revisions: list[FeedRevisionBody], path: str) -> NoteProposalsDto:
     """판의 불변식과 같은 판의 일치는 우리 타입이 만들 때 봅니다. 어긋나면 읽지 못한 것입니다."""
     try:
-        return NoteProposals.from_revisions(
+        return NoteProposalsDto.from_revisions(
             note_id, ((each.proposal_id, each.to_revision()) for each in revisions)
         )
     except ValueError as error:

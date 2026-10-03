@@ -12,7 +12,7 @@ from benchmarks.live.expectations import (
     SessionExpectation,
     load_expectation,
 )
-from heymoa.application.dto.live import Change, LiveSnapshot
+from heymoa.application.dto.live import ChangeDto, LiveSnapshotDto
 from heymoa.domain.value_objects.change import CitationRole, Operation
 from heymoa.domain.value_objects.proposal import ProposalKind
 from tests.paths import DATASETS
@@ -44,7 +44,7 @@ def _verdicts(checks: tuple[RuleCheck, ...], rule: CheckRule) -> list[Verdict]:
 
 
 def _deploy(decision: str, kind: ProposalKind = ProposalKind.DECISION) -> Script:
-    def script(snapshot: LiveSnapshot) -> tuple[Change, ...]:
+    def script(snapshot: LiveSnapshotDto) -> tuple[ChangeDto, ...]:
         if snapshot.from_sequence == 1:
             return (create(kind, decision, cite(snapshot, 3)),)
         return (
@@ -95,7 +95,7 @@ async def test_reject_unexpected는_기대밖_추가산출을_위반으로_판�
         }
     )
 
-    def script(snapshot: LiveSnapshot) -> tuple[Change, ...]:
+    def script(snapshot: LiveSnapshotDto) -> tuple[ChangeDto, ...]:
         expected = _deploy(_DECISION)(snapshot)
         if snapshot.from_sequence != 1:
             return expected
@@ -120,7 +120,7 @@ async def test_끝_상태는_근사_원장에서_읽어_통과해도_판정자_�
     assert all(check.needs_judge for check in checks if check.rule is CheckRule.FINAL)
 
 
-def _two_decisions(snapshot: LiveSnapshot) -> tuple[Change, ...]:
+def _two_decisions(snapshot: LiveSnapshotDto) -> tuple[ChangeDto, ...]:
     return (
         create(ProposalKind.DECISION, "운영 배포 승인 두 명으로 정합니다", cite(snapshot, 2)),
         create(ProposalKind.DECISION, "금요일 운영 배포 허용합니다", cite(snapshot, 3)),
@@ -128,7 +128,7 @@ def _two_decisions(snapshot: LiveSnapshot) -> tuple[Change, ...]:
 
 
 def _retract_friday(operation: Operation, role: CitationRole) -> Script:
-    def script(snapshot: LiveSnapshot) -> tuple[Change, ...]:
+    def script(snapshot: LiveSnapshotDto) -> tuple[ChangeDto, ...]:
         if snapshot.from_sequence == 1:
             return _two_decisions(snapshot)
         friday = snapshot.proposals[1]
@@ -161,14 +161,14 @@ async def test_연산이_받지_않는_인용_역할이면_위반이다() -> Non
 
 
 async def test_철회가_없으면_끝_상태가_위반이다() -> None:
-    def script(snapshot: LiveSnapshot) -> tuple[Change, ...]:
+    def script(snapshot: LiveSnapshotDto) -> tuple[ChangeDto, ...]:
         return _two_decisions(snapshot) if snapshot.from_sequence == 1 else ()
 
     checks = await _checks(RETRACT, script)
     assert _verdicts(checks, CheckRule.FINAL) == [Verdict.SATISFIED, Verdict.VIOLATION]
 
 
-def _resolve(snapshot: LiveSnapshot) -> tuple[Change, ...]:
+def _resolve(snapshot: LiveSnapshotDto) -> tuple[ChangeDto, ...]:
     if snapshot.from_sequence == 1:
         question = "배포 뒤 롤백 실행과 지표 관찰의 담당과 시간은 누구·언제인가요"
         return (create(ProposalKind.QUESTION, question, cite(snapshot, 2)),)
@@ -223,7 +223,7 @@ def _merged_expectation() -> SessionExpectation:
 
 
 async def test_한_배치에_합쳐진_변화는_최종_상태로_대조한다() -> None:
-    def script(snapshot: LiveSnapshot) -> tuple[Change, ...]:
+    def script(snapshot: LiveSnapshotDto) -> tuple[ChangeDto, ...]:
         if snapshot.from_sequence != 1:
             return ()
         content = "다음 스프린트에 스테이징 배포만 GitHub Actions로 자동화합니다"

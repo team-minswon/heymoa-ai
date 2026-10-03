@@ -9,7 +9,7 @@ from tests.doubles.live_progress.repository import FakeLiveProgresses
 from tests.unit.application.live.dispatch.data import NOTE, RUN, _discovery, _page
 from tests.unit.application.live.dispatch.fakes import _FailingSource, _service
 
-from heymoa.application.dto.live.dispatch import AttemptDto, LiveNoteStateDto, MeetingDiscovery
+from heymoa.application.dto.live.dispatch import AttemptDto, LiveNoteStateDto, MeetingDiscoveryDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.errors import LiveRetryableError
 from heymoa.application.services.live_dispatch.service import LiveDispatchService
@@ -94,7 +94,7 @@ class _FlakyDiscovery(FakeLiveSource):
 
     async def discover_meetings(
         self, following: tuple[Tsid, ...] = ()
-    ) -> tuple[MeetingDiscovery, ...]:
+    ) -> tuple[MeetingDiscoveryDto, ...]:
         if self._failures.pop(0):
             raise LiveRetryableError("discovery 5xx", status=503)
         return self.discoveries

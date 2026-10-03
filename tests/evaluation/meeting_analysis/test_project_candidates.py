@@ -19,16 +19,16 @@ import pytest
 from sqlalchemy import text
 
 from benchmarks.meeting.cases import read_meeting_input
-from heymoa.application.dto.knowledge_graph import GraphTraversal, TraversalResult
-from heymoa.application.dto.knowledge_summary import KnowledgeSummary
-from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
+from heymoa.application.dto.knowledge_graph import GraphTraversalDto, TraversalResultDto
+from heymoa.application.dto.knowledge_summary import KnowledgeSummaryDto
+from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
 from heymoa.application.dto.project_knowledge import (
-    KnowledgeEntries,
-    KnowledgeItem,
-    KnowledgeItemRead,
-    KnowledgeItems,
-    KnowledgeItemsRead,
-    KnowledgeReader,
+    KnowledgeEntriesDto,
+    KnowledgeItemDto,
+    KnowledgeItemReadDto,
+    KnowledgeItemsDto,
+    KnowledgeItemsReadDto,
+    KnowledgeReaderDto,
 )
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.services.project_candidates import ProjectCandidateService
@@ -45,7 +45,7 @@ from tests.evaluation.meeting_analysis.test_project_relations import CASES, appr
 
 TESTS_ROOT = Path(__file__).resolve().parents[2]
 RECORD_PATH = TESTS_ROOT.parent / ".cache/eval/meeting_project_candidates.json"
-READER = KnowledgeReader(Tsid(1), Tsid(2))
+READER = KnowledgeReaderDto(Tsid(1), Tsid(2))
 APPROVAL_VERSION = 1
 
 CANDIDATE_RECALL_FLOOR = 1.0
@@ -66,33 +66,37 @@ class _Hit:
 class _Knowledge:
     """골든 셋 항목 전부를 한 페이지로 돌려주는 서버 지식 조회 대역입니다."""
 
-    def __init__(self, items: tuple[ApprovedItem, ...]) -> None:
+    def __init__(self, items: tuple[ApprovedItemDto, ...]) -> None:
         self._items = items
 
     async def read_items(
-        self, reader: KnowledgeReader, query: KnowledgeItemsRead
-    ) -> KnowledgeItems:
-        return KnowledgeItems(APPROVAL_VERSION, KnowledgeEntries(self._items, False, None))
+        self, reader: KnowledgeReaderDto, query: KnowledgeItemsReadDto
+    ) -> KnowledgeItemsDto:
+        return KnowledgeItemsDto(APPROVAL_VERSION, KnowledgeEntriesDto(self._items, False, None))
 
-    async def read_item(self, reader: KnowledgeReader, query: KnowledgeItemRead) -> KnowledgeItem:
+    async def read_item(
+        self, reader: KnowledgeReaderDto, query: KnowledgeItemReadDto
+    ) -> KnowledgeItemDto:
         raise AssertionError("후보 고르기는 항목 상세를 읽지 않습니다")
 
     async def read_summary(
-        self, reader: KnowledgeReader, project_id: Tsid, approval_version: int | None = None
-    ) -> KnowledgeSummary:
+        self, reader: KnowledgeReaderDto, project_id: Tsid, approval_version: int | None = None
+    ) -> KnowledgeSummaryDto:
         raise AssertionError("후보 고르기는 요약을 읽지 않습니다")
 
 
 class _NoRelations:
     """저장된 관계가 없는 프로젝트입니다. 후보를 넓히지 않습니다."""
 
-    async def traverse(self, reader: KnowledgeReader, request: GraphTraversal) -> TraversalResult:
-        return TraversalResult(
+    async def traverse(
+        self, reader: KnowledgeReaderDto, request: GraphTraversalDto
+    ) -> TraversalResultDto:
+        return TraversalResultDto(
             request.approval_version, TraversalOutcome.NO_RELATIONS, (), (), (), 1, 1, 1, 1
         )
 
 
-def _items(number: int, case: dict[str, Any]) -> tuple[ApprovedItem, ...]:
+def _items(number: int, case: dict[str, Any]) -> tuple[ApprovedItemDto, ...]:
     distractors = tuple(
         approved_item({"id": 90_000 + number * 100 + index, "kind": "DECISION", "content": content})
         for index, content in enumerate(CASES["distractors"])
@@ -137,7 +141,7 @@ async def _collect(database_url: str) -> tuple[_Hit, ...]:
                 _Hit(
                     Path(case["input"]).stem,
                     expected["source"],
-                    contents[ApprovedReference(Tsid(expected["target"]), 1)],
+                    contents[ApprovedReferenceDto(Tsid(expected["target"]), 1)],
                     tuple(
                         contents[reference] for reference in chosen[parse_tsid(expected["source"])]
                     ),

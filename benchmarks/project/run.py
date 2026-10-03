@@ -8,12 +8,12 @@
 
 from benchmarks.project.cases import RelationCase, SummaryCase
 from heymoa.application.dto.project_analysis.job import (
-    ProjectAnalysisJob,
-    ProjectAnalysisRequest,
-    ProjectFailure,
+    ProjectAnalysisJobDto,
+    ProjectAnalysisRequestDto,
+    ProjectFailureDto,
     ProjectPurpose,
 )
-from heymoa.application.dto.project_analysis.summary import ProjectSummary
+from heymoa.application.dto.project_analysis.summary import ProjectSummaryDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.meeting_analysis import ProjectRelationGenerator
 from heymoa.application.interfaces.project_analysis import ProjectGenerator
@@ -45,8 +45,10 @@ async def relate(
 
 async def summarize(
     case: SummaryCase, generator: ProjectGenerator, run_id: Tsid
-) -> ProjectSummary | ProjectFailure:
+) -> ProjectSummaryDto | ProjectFailureDto:
     """운영 생성 단계를 그대로 부릅니다. 생성·검증 실패는 운영처럼 실패 코드로 돌아옵니다."""
-    request = ProjectAnalysisRequest(run_id, ProjectPurpose.CONCEPT_SUMMARY, case.inputs, _CALLBACK)
-    job = ProjectAnalysisJob(request, run_id, _INPUT_VERSION)
+    request = ProjectAnalysisRequestDto(
+        run_id, ProjectPurpose.CONCEPT_SUMMARY, case.inputs, _CALLBACK
+    )
+    job = ProjectAnalysisJobDto(request, run_id, _INPUT_VERSION)
     return await ProjectGenerationService(generator).generate(job)

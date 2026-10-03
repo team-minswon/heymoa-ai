@@ -14,9 +14,9 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 
 from benchmarks.live.ledger import LedgerConflictError
-from heymoa.application.dto.live import ClassificationResult, LiveSnapshot, Proposal
-from heymoa.application.dto.live import Utterance as SpokenLine
-from heymoa.application.dto.live.segments import CommittedSegment, SegmentPage
+from heymoa.application.dto.live import ClassificationResultDto, LiveSnapshotDto, ProposalDto
+from heymoa.application.dto.live import UtteranceDto as SpokenLine
+from heymoa.application.dto.live.segments import CommittedSegmentDto, SegmentPageDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.live_batching import select_batch
@@ -45,8 +45,8 @@ class Cycle:
     to_sequence: int
     batch_tokens: int
     candidates_before: int
-    snapshot: LiveSnapshot
-    result: ClassificationResult | None = None
+    snapshot: LiveSnapshotDto
+    result: ClassificationResultDto | None = None
     error: str | None = None
     created: tuple[tuple[tuple[str, int], ...], ...] = ()
     """**delta 마다** 원장이 발급한 (candidateId, ordinal) 입니다. `result.changes` 와 자리가 맞습니다.
@@ -74,7 +74,7 @@ class ReplayReport:
     note_id: Tsid
     utterances: int
     cycles: list[Cycle] = field(default_factory=list)
-    final_candidates: tuple[Proposal, ...] = ()
+    final_candidates: tuple[ProposalDto, ...] = ()
     ledger_violations: list[str] = field(default_factory=list)
     ordinals: dict[str, int] = field(default_factory=dict)
     """proposal_id → ordinal. delta 의 `target` 을 후보로 되짚는 데 씁니다."""
@@ -125,7 +125,7 @@ class ReplayReport:
         return sum(len(cycle.result.changes) for cycle in self.cycles if cycle.result is not None)
 
 
-type Classify = Callable[[LiveSnapshot], Awaitable[ClassificationResult]]
+type Classify = Callable[[LiveSnapshotDto], Awaitable[ClassificationResultDto]]
 
 
 async def replay_session(
@@ -165,7 +165,7 @@ async def replay_session(
         arrived = tuple(
             item for item in committed if item.sequence > watermark and item.finalized_at <= now
         )
-        page = SegmentPage(
+        page = SegmentPageDto(
             note_id=note,
             meeting_ended=ended,
             boundary_sequence=len(committed) if ended else None,
@@ -242,9 +242,9 @@ async def replay_session(
 
 def _commit(
     utterances: Sequence[Utterance], new_id: Callable[[], Tsid]
-) -> tuple[CommittedSegment, ...]:
+) -> tuple[CommittedSegmentDto, ...]:
     return tuple(
-        CommittedSegment(
+        CommittedSegmentDto(
             segment_id=new_id(),
             sequence=index,
             text=utterance.text,
@@ -257,16 +257,16 @@ def _commit(
 
 def _snapshot(
     note_id: Tsid,
-    committed: tuple[CommittedSegment, ...],
-    batch: tuple[CommittedSegment, ...],
+    committed: tuple[CommittedSegmentDto, ...],
+    batch: tuple[CommittedSegmentDto, ...],
     *,
-    candidates: tuple[Proposal, ...],
+    candidates: tuple[ProposalDto, ...],
     ended: bool,
-) -> LiveSnapshot:
+) -> LiveSnapshotDto:
     from_sequence = batch[0].sequence
     before = tuple(item for item in committed if item.sequence < from_sequence)[-_WINDOW_SEGMENTS:]
     max_sequence = len(committed)
-    return LiveSnapshot(
+    return LiveSnapshotDto(
         note_id=note_id,
         meeting_ended=ended,
         max_sequence=max_sequence,
@@ -280,5 +280,5 @@ def _snapshot(
     )
 
 
-def _segment(committed: CommittedSegment) -> SpokenLine:
+def _segment(committed: CommittedSegmentDto) -> SpokenLine:
     return SpokenLine(committed.segment_id, committed.sequence, committed.text, None)

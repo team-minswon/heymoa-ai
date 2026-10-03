@@ -9,7 +9,7 @@ from dataclasses import replace
 
 from langchain.tools import ToolRuntime
 
-from heymoa.application.dto.notes import MeetingStatus, NoteSnapshot, SpokenLine
+from heymoa.application.dto.notes import MeetingStatus, NoteSnapshotDto, SpokenLineDto
 from heymoa.application.interfaces.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.exceptions import SearchUnavailableError
@@ -29,10 +29,10 @@ FILLER = "다음 주 일정은 그대로 갑니다."
 FIRST = "앱 스토어 제출은 11월 3일로 하겠습니다."
 LATER = "아까 말한 11월 3일은 취소할게요. 제출은 11월 17일로 다시 잡겠습니다."
 LINES = tuple(
-    SpokenLine(text, start_ms=at * 30_000, speaker="서연")
+    SpokenLineDto(text, start_ms=at * 30_000, speaker="서연")
     for at, text in enumerate([FILLER] * 20 + [FIRST] + [FILLER] * 300 + [LATER] + [FILLER] * 5)
 )
-MEETING = NoteSnapshot(NOTE_ID, "출시 회의", MeetingStatus.ENDED, LINES, DEFAULT_SUMMARY)
+MEETING = NoteSnapshotDto(NOTE_ID, "출시 회의", MeetingStatus.ENDED, LINES, DEFAULT_SUMMARY)
 
 
 def _hit(text: str) -> RetrievedHitDto:

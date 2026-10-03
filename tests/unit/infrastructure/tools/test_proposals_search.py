@@ -4,7 +4,7 @@ from dataclasses import replace
 
 from langchain.tools import ToolRuntime
 
-from heymoa.application.dto.notes import NoteProposals, ProposalRevision
+from heymoa.application.dto.notes import NoteProposalsDto, ProposalRevisionDto
 from heymoa.application.interfaces.proposal_search import FoundProposalDto
 from heymoa.application.services.chat_references import ProposalHandle
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
@@ -25,12 +25,12 @@ NOTE = "0NOTE00000001"
 OTHER = "0NOTE00000002"
 PROPOSAL = "0K9GVJT2C4Q2A"
 GONE = "0K9GVJT2C4Q2B"
-FEED = NoteProposals.from_revisions(
+FEED = NoteProposalsDto.from_revisions(
     NOTE,
     [
         (
             PROPOSAL,
-            ProposalRevision(
+            ProposalRevisionDto(
                 1,
                 ProposalKind.ACTION_ITEM,
                 ProposalStatus.OPEN,
@@ -41,7 +41,7 @@ FEED = NoteProposals.from_revisions(
         ),
         (
             PROPOSAL,
-            ProposalRevision(
+            ProposalRevisionDto(
                 2,
                 ProposalKind.ACTION_ITEM,
                 ProposalStatus.OPEN,

@@ -9,7 +9,7 @@
 
 from collections.abc import Sequence
 
-from heymoa.application.dto.live import LiveSnapshot, Proposal
+from heymoa.application.dto.live import LiveSnapshotDto, ProposalDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.proposal_index import (
     ProposalIndexReader,
@@ -29,9 +29,9 @@ class SnapshotShortlistIndex(ProposalIndexReader):
     """
 
     def __init__(self) -> None:
-        self._by_note: dict[Tsid, tuple[Proposal, ...]] = {}
+        self._by_note: dict[Tsid, tuple[ProposalDto, ...]] = {}
 
-    def mirror(self, snapshot: LiveSnapshot) -> LiveSnapshot:
+    def mirror(self, snapshot: LiveSnapshotDto) -> LiveSnapshotDto:
         """이 회의가 지금 들고 있는 명제를 기억하고 스냅숏을 그대로 돌려줍니다."""
         self._by_note[snapshot.note_id] = snapshot.proposals
         return snapshot

@@ -3,12 +3,12 @@
 from sqlalchemy import exists, select
 from sqlalchemy.dialects.postgresql import insert
 
-from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
+from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJobDto
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
-    RegionFailure,
+    RegionFailureDto,
     RegionResult,
-    RegionSuccess,
+    RegionSuccessDto,
 )
 from heymoa.application.dto.meeting_analysis.run import (
     MeetingAnalysisRunDto,
@@ -35,7 +35,7 @@ class MeetingAnalysisRunDao(AnalysisRunDao[MeetingAnalysisRunDto], MeetingAnalys
     missing = MeetingRunConflictError
 
     @transactional()
-    def get_or_create(self, job: MeetingAnalysisJob) -> MeetingAnalysisRunDto:
+    def get_or_create(self, job: MeetingAnalysisJobDto) -> MeetingAnalysisRunDto:
         session = current_session()
         # 삭제 전에 보낸 요청이 NOTE_DELETED 뒤에 오면 행이 영구히 남습니다 (APP-711).
         if session.scalar(select(exists().where(DeletedNoteRecord.note_id == job.inputs.note_id))):
@@ -69,7 +69,7 @@ class MeetingAnalysisRunDao(AnalysisRunDao[MeetingAnalysisRunDto], MeetingAnalys
         run_id: Tsid,
         claimed_by: Tsid,
         region: AnalysisRegion,
-        result: RegionSuccess[RegionResult] | RegionFailure,
+        result: RegionSuccessDto[RegionResult] | RegionFailureDto,
     ) -> MeetingAnalysisRunDto:
         archived = archive_region(region, result)
         return self._apply(run_id, lambda run: run.record_region(claimed_by, archived))

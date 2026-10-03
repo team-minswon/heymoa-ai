@@ -2,7 +2,7 @@
 
 import pytest
 
-from heymoa.application.dto.live import Change, Citation, Utterance
+from heymoa.application.dto.live import ChangeDto, CitationDto, UtteranceDto
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.services.live.screening import answers_question
 from heymoa.domain.value_objects.change import CitationRole, Operation
@@ -12,18 +12,18 @@ from heymoa.domain.value_objects.utterance_text import is_question
 SEGMENT = parse_tsid("0K9GVJT2C4Q2C")
 
 
-def _line(sequence: int, text: str) -> Utterance:
-    return Utterance(SEGMENT, sequence, text, None)
+def _line(sequence: int, text: str) -> UtteranceDto:
+    return UtteranceDto(SEGMENT, sequence, text, None)
 
 
-def _create(*lines: Utterance, role: CitationRole = CitationRole.SUPPORTS) -> Change:
-    return Change(
+def _create(*lines: UtteranceDto, role: CitationRole = CitationRole.SUPPORTS) -> ChangeDto:
+    return ChangeDto(
         output_ordinal=0,
         operation=Operation.CREATE,
         target=None,
         kind=ProposalKind.INSIGHT,
         content="명제",
-        citations=tuple(Citation(line, role) for line in lines),
+        citations=tuple(CitationDto(line, role) for line in lines),
     )
 
 

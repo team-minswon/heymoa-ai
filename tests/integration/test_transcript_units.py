@@ -10,8 +10,8 @@ from collections.abc import AsyncIterator, Iterator
 import pytest
 from sqlalchemy import create_engine, text
 
-from heymoa.application.dto.live import Utterance
-from heymoa.application.dto.live.proposal import Proposal
+from heymoa.application.dto.live import UtteranceDto
+from heymoa.application.dto.live.proposal import ProposalDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.transcript_units import BatchUnitDto
 from heymoa.domain.value_objects.proposal import ProposalKind
@@ -67,7 +67,7 @@ def _unit(
         from_sequence=from_sequence,
         to_sequence=to_sequence,
         segments=(
-            Utterance(
+            UtteranceDto(
                 segment_id=segment, sequence=from_sequence, text=text_body, started_at_ms=1500
             ),
         ),
@@ -75,9 +75,9 @@ def _unit(
     )
 
 
-def _revision() -> Proposal:
+def _revision() -> ProposalDto:
     """`_unit()` 이 적는 구간(1..2) 안에서 태어난 후보입니다."""
-    return Proposal(
+    return ProposalDto(
         id=CANDIDATE,
         revision=1,
         kind=ProposalKind.DECISION,

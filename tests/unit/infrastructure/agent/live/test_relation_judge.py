@@ -3,7 +3,7 @@ from typing import Any, cast
 import pytest
 from langchain_core.language_models import BaseChatModel
 
-from heymoa.application.dto.relations import RelationQuery
+from heymoa.application.dto.relations import RelationQueryDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.relations import RelationJudgeError
 from heymoa.application.services.relations.candidates import build_questions
@@ -28,9 +28,9 @@ class _Model:
         return self.envelope
 
 
-def _query() -> RelationQuery:
+def _query() -> RelationQueryDto:
     questions = build_questions(ProposalKind.ACTION_ITEM, ["d1"], _KINDS, _POLICY)
-    return RelationQuery(
+    return RelationQueryDto(
         Tsid(1),
         ProposalKind.ACTION_ITEM,
         "캐시 교체",

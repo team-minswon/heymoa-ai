@@ -23,9 +23,9 @@ from urllib.parse import urlsplit
 import httpx
 
 from heymoa.application.dto.json_value import JsonValue
-from heymoa.application.dto.live import ClassificationResult, LiveSnapshot
-from heymoa.application.dto.live.dispatch import ApplyResult
-from heymoa.application.dto.relations import RelationQuery
+from heymoa.application.dto.live import ClassificationResultDto, LiveSnapshotDto
+from heymoa.application.dto.live.dispatch import ApplyResultDto
+from heymoa.application.dto.relations import RelationQueryDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.judge import JudgeQuestion, PropositionJudge
 from heymoa.application.interfaces.relations import RelationEventRepository, RelationJudge
@@ -191,7 +191,7 @@ class _MeteredRelations(RelationJudge):
         self._inner = inner
         self._meter = meter
 
-    async def judge_relations(self, query: RelationQuery) -> Mapping[str, Sequence[int]]:
+    async def judge_relations(self, query: RelationQueryDto) -> Mapping[str, Sequence[int]]:
         self._meter.calls += 1
         started = time.perf_counter()
         try:
@@ -223,7 +223,7 @@ class _Recorder:
     cycles: list[dict[str, Any]] = field(default_factory=list)
 
     def record(
-        self, snapshot: LiveSnapshot, result: ClassificationResult, closed: ApplyResult
+        self, snapshot: LiveSnapshotDto, result: ClassificationResultDto, closed: ApplyResultDto
     ) -> None:
         shown = [item.proposal.id.to_string() for item in result.model_input.proposals]
         open_before = {p.id.to_string(): p for p in snapshot.proposals if not p.closed}

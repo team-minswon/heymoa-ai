@@ -7,7 +7,7 @@
 
 from collections.abc import Sequence
 
-from heymoa.application.dto.notes import LineBudget, SpokenLine
+from heymoa.application.dto.notes import LineBudgetDto, SpokenLineDto
 from heymoa.application.interfaces.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.application.services.rank_fusion import fuse_lists
@@ -17,10 +17,10 @@ __all__ = ["Opened", "Picked", "fuse_hits", "open_windows", "pick_lines"]
 
 type _HitKey = tuple[str, int, str]
 
-type Picked = tuple[list[list[SpokenLine]], int]
+type Picked = tuple[list[list[SpokenLineDto]], int]
 """회의마다 받은 순서(관련도)의 후보 줄과, 글자 상한에 걸려 싣지 못한 후보 수입니다."""
 
-type Opened = tuple[list[tuple[SpokenLine, ...]], list[int]]
+type Opened = tuple[list[tuple[SpokenLineDto, ...]], list[int]]
 """시간순으로 연 구간들과, 전사 범위 밖이라 못 연 시각(초)입니다."""
 
 CLIPPED = "…"
@@ -44,9 +44,9 @@ def fuse_hits(per_query: Sequence[Sequence[RetrievedHitDto]]) -> list[RetrievedH
 
 
 def pick_lines(
-    notes: Sequence[tuple[Sequence[SpokenLine], Sequence[SearchHitVo]]],
+    notes: Sequence[tuple[Sequence[SpokenLineDto], Sequence[SearchHitVo]]],
     queries: Sequence[str],
-    budget: LineBudget,
+    budget: LineBudgetDto,
 ) -> Picked:
     """회의마다 조각 하나에 후보 줄 하나를 고릅니다. 같은 줄을 고른 조각은 한 번만 싣습니다.
 
@@ -65,9 +65,9 @@ def pick_lines(
     terms = frozenset(word for query in queries for word in query.split())
     used = 0
     omitted = 0
-    found: list[list[SpokenLine]] = []
+    found: list[list[SpokenLineDto]] = []
     for lines, hits in notes:
-        picked: list[SpokenLine] = []
+        picked: list[SpokenLineDto] = []
         seen: set[tuple[int, str]] = set()
         for hit in hits:
             line = _best_line(lines, hit, terms)
@@ -85,10 +85,12 @@ def pick_lines(
     return found, omitted
 
 
-def _best_line(lines: Sequence[SpokenLine], hit: SearchHitVo, terms: frozenset[str]) -> SpokenLine:
+def _best_line(
+    lines: Sequence[SpokenLineDto], hit: SearchHitVo, terms: frozenset[str]
+) -> SpokenLineDto:
     span = _span(lines, hit)
     if span is None:
-        return SpokenLine(" ".join(hit.text.split()), hit.start_ms)
+        return SpokenLineDto(" ".join(hit.text.split()), hit.start_ms)
     return max((lines[at] for at in span), key=lambda line: _overlap(line.text, terms))
 
 
@@ -96,13 +98,13 @@ def _overlap(text: str, terms: frozenset[str]) -> int:
     return sum(1 for term in terms if term in text)
 
 
-def _clip(line: SpokenLine, chars: int) -> SpokenLine:
+def _clip(line: SpokenLineDto, chars: int) -> SpokenLineDto:
     if len(line.text) <= chars:
         return line
-    return SpokenLine(line.text[:chars] + CLIPPED, line.start_ms, line.speaker, line.sequence)
+    return SpokenLineDto(line.text[:chars] + CLIPPED, line.start_ms, line.speaker, line.sequence)
 
 
-def _span(lines: Sequence[SpokenLine], hit: SearchHitVo) -> range | None:
+def _span(lines: Sequence[SpokenLineDto], hit: SearchHitVo) -> range | None:
     for at, line in enumerate(lines):
         if line.start_ms != hit.start_ms or not hit.text.startswith(line.text):
             continue
@@ -114,7 +116,7 @@ def _span(lines: Sequence[SpokenLine], hit: SearchHitVo) -> range | None:
     return None
 
 
-def open_windows(lines: Sequence[SpokenLine], seconds: Sequence[int], around: int) -> Opened:
+def open_windows(lines: Sequence[SpokenLineDto], seconds: Sequence[int], around: int) -> Opened:
     """시각마다 그 시각에 말하던 줄과 앞뒤 `around` 줄을 엽니다. 겹치거나 맞닿은 구간은 하나로 묶습니다.
 
     그 시각에 말하던 줄은 시작 초가 그 시각 이하인 줄 중 가장 늦은 초에 시작한 첫 줄입니다. 후보 줄의

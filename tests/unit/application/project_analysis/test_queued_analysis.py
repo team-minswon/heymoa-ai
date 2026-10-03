@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequest
+from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequestDto
 from heymoa.application.dto.project_analysis.run import ProjectRunConflictError
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.services.project_analysis_queue import ProjectAnalysisQueueService
@@ -24,7 +24,7 @@ class Requests:
         self.request = request
         self.fetched: list[Tsid] = []
 
-    async def fetch(self, request_id: Tsid) -> ProjectAnalysisRequest | None:
+    async def fetch(self, request_id: Tsid) -> ProjectAnalysisRequestDto | None:
         self.fetched.append(request_id)
         return self.request  # type: ignore[no-any-return]
 
@@ -34,7 +34,9 @@ class Execution:
         self.outcome = outcome
         self.calls: list[tuple[Any, datetime]] = []
 
-    async def execute_queued(self, request: ProjectAnalysisRequest, requested_at: datetime) -> bool:
+    async def execute_queued(
+        self, request: ProjectAnalysisRequestDto, requested_at: datetime
+    ) -> bool:
         self.calls.append((request, requested_at))
         if isinstance(self.outcome, Exception):
             raise self.outcome

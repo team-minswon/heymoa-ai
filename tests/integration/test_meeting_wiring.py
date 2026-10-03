@@ -3,9 +3,9 @@ from typing import Any, cast
 
 import httpx
 
-from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequest
+from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequestDto
 from heymoa.application.dto.meeting_analysis.run import MeetingRunStatus
-from heymoa.application.dto.project_knowledge import KnowledgeReader
+from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.container.analysis_lanes import (
@@ -35,8 +35,8 @@ async def test_실제_조립은_빈_회의를_보관하고_동일_결과를_재�
         speakers=(),
         read=replace(job.inputs.read, boundary_sequence=0, applies=()),
     )
-    request = MeetingAnalysisRequest(
-        job.request_id, inputs, job.requested, job.callback, KnowledgeReader(Tsid(1), Tsid(2))
+    request = MeetingAnalysisRequestDto(
+        job.request_id, inputs, job.requested, job.callback, KnowledgeReaderDto(Tsid(1), Tsid(2))
     )
     callbacks: list[bytes] = []
 

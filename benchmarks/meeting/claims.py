@@ -28,7 +28,7 @@ from benchmarks.grading.subjects import PROPOSAL_KIND_LABELS
 from benchmarks.meeting.cases import MeetingCase
 from benchmarks.meeting.checks import MeetingRule, check_outputs
 from benchmarks.meeting.vocabulary import read_kind
-from heymoa.application.dto.meeting_analysis.input import MeetingInput, MeetingProposal
+from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, MeetingProposalDto
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 
 __all__ = [
@@ -58,10 +58,10 @@ class MeetingTranscript:
     evidence: tuple[Numbered, ...]
     scope: EvidenceScope
     sequences: dict[str, int]
-    proposals: dict[str, MeetingProposal]
+    proposals: dict[str, MeetingProposalDto]
 
     @classmethod
-    def of(cls, inputs: MeetingInput) -> "MeetingTranscript":
+    def of(cls, inputs: MeetingInputDto) -> "MeetingTranscript":
         lines = sorted(inputs.utterances, key=lambda line: line.sequence)
         evidence = tuple(
             Numbered(line.sequence, f"{line.speaker_id or '화자 미상'}: {line.text}")

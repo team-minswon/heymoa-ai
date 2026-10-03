@@ -1,7 +1,7 @@
 from sqlalchemy import exists, select
 from sqlalchemy.dialects.postgresql import insert
 
-from heymoa.application.dto.live.utterance import Utterance
+from heymoa.application.dto.live.utterance import UtteranceDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.transcript_units import BatchUnitDto, TranscriptUnitRepository
 from heymoa.domain.value_objects.unit_kind import UnitKind
@@ -85,7 +85,7 @@ class TranscriptUnitDao(BaseDao, TranscriptUnitRepository):
     @transactional(READ_ONLY)
     def find_lines(
         self, note_id: Tsid, from_sequence: int, to_sequence: int
-    ) -> tuple[Utterance, ...]:
+    ) -> tuple[UtteranceDto, ...]:
         statement = (
             select(_SEGMENT.segment_id, _SEGMENT.sequence, _SEGMENT.text, _SEGMENT.start_ms)
             .join(_UNIT, _SEGMENT.unit_id == _UNIT.id)
@@ -100,6 +100,6 @@ class TranscriptUnitDao(BaseDao, TranscriptUnitRepository):
             .order_by(_SEGMENT.sequence)
         )
         return tuple(
-            Utterance(parse_tsid(segment_id), sequence, body, start_ms)
+            UtteranceDto(parse_tsid(segment_id), sequence, body, start_ms)
             for segment_id, sequence, body, start_ms in current_session().execute(statement)
         )

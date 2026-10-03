@@ -4,7 +4,7 @@ from dataclasses import replace
 
 from langchain.tools import ToolRuntime
 
-from heymoa.application.dto.notes import NoteProposals, ProposalRevision, SpokenLine
+from heymoa.application.dto.notes import NoteProposalsDto, ProposalRevisionDto, SpokenLineDto
 from heymoa.application.services.chat_references import ChatReferences, ProposalHandle
 from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
 from heymoa.infrastructure.rendering.proposals import revision_line
@@ -25,24 +25,24 @@ OUTSIDE = "0NOTE00000009"
 PROPOSAL = "0K9GVJT2C4Q2A"
 AROUND = RENDERING.proposal_window_lines
 
-HISTORY = NoteProposals.from_revisions(
+HISTORY = NoteProposalsDto.from_revisions(
     NOTE,
     [
         (
             PROPOSAL,
-            ProposalRevision(
+            ProposalRevisionDto(
                 1, ProposalKind.DECISION, ProposalStatus.OPEN, None, "제출은 11월 3일", (2,)
             ),
         ),
         (
             PROPOSAL,
-            ProposalRevision(
+            ProposalRevisionDto(
                 2, ProposalKind.DECISION, ProposalStatus.OPEN, None, "제출은 11월 17일", (40,)
             ),
         ),
     ],
 )
-LINES = tuple(SpokenLine(f"{at}번 발화", at * 1000, "서연", at) for at in range(1, 51))
+LINES = tuple(SpokenLineDto(f"{at}번 발화", at * 1000, "서연", at) for at in range(1, 51))
 
 
 def _context(sources: Sources, note_id: str = NOTE) -> tuple[AgentContext, str]:
@@ -53,7 +53,7 @@ def _context(sources: Sources, note_id: str = NOTE) -> tuple[AgentContext, str]:
     return ctx, label
 
 
-def _sources(lines: tuple[SpokenLine, ...] = LINES, unreadable: tuple[str, ...] = ()) -> Sources:
+def _sources(lines: tuple[SpokenLineDto, ...] = LINES, unreadable: tuple[str, ...] = ()) -> Sources:
     return Sources(
         notes=workspace(brief(NOTE)),
         proposals={NOTE: HISTORY},
@@ -146,7 +146,7 @@ async def test_피드를_못_읽으면_읽지_못했다고_알린다() -> None:
 
 
 async def test_사라진_명제는_실패로_알린다() -> None:
-    sources = Sources(notes=workspace(brief(NOTE)), proposals={NOTE: NoteProposals(NOTE)})
+    sources = Sources(notes=workspace(brief(NOTE)), proposals={NOTE: NoteProposalsDto(NOTE)})
 
     assert (await _open(*_context(sources))).failed
 
@@ -182,7 +182,7 @@ def test_칩은_명제가_딸린_회의를_가리킨다() -> None:
 
 
 def test_닫힌_판은_닫힌_이유를_이력에_싣는다() -> None:
-    closed = ProposalRevision(
+    closed = ProposalRevisionDto(
         2, ProposalKind.DECISION, ProposalStatus.CLOSED, CloseReason.RETRACTED, "철회", ()
     )
 

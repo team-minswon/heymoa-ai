@@ -16,7 +16,7 @@ from collections.abc import Callable, Hashable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from heymoa.application.dto.project_analysis.input import ApprovedReference
+from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 
@@ -29,7 +29,7 @@ class KnowledgeHandle:
 
     project_id: str
     approval_version: int
-    reference: ApprovedReference
+    reference: ApprovedReferenceDto
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,7 +130,7 @@ def _handle_of(entry: object) -> KnowledgeHandle | None:
         return KnowledgeHandle(
             project_id,
             approval_version,
-            ApprovedReference(parse_tsid(identifier), revision),
+            ApprovedReferenceDto(parse_tsid(identifier), revision),
         )
     except ValueError:
         return None

@@ -1,4 +1,4 @@
-from heymoa.application.dto.live import LiveSnapshot, Utterance
+from heymoa.application.dto.live import LiveSnapshotDto, UtteranceDto
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.infrastructure.agent.live.inputs.context import build_model_input
@@ -35,19 +35,19 @@ class CodePointCodec(TokenCodec):
         return suffix, len(text) - len(suffix)
 
 
-def _segment(sequence: int, text: str) -> Utterance:
+def _segment(sequence: int, text: str) -> UtteranceDto:
     ids = ("0HZX2K7M9Q4AH", "0K9GVJT2C4Q1Z", "0K9GVJT2C4Q2C", "0K9GVJT2C4Q2D")
-    return Utterance(parse_tsid(ids[sequence - 1]), sequence, text, None)
+    return UtteranceDto(parse_tsid(ids[sequence - 1]), sequence, text, None)
 
 
 def _snapshot(
     before: tuple[str, ...] = (), batch: tuple[str, ...] = ("현재 batch",)
-) -> LiveSnapshot:
+) -> LiveSnapshotDto:
     before_segments = tuple(_segment(index + 1, text) for index, text in enumerate(before))
     batch_segments = tuple(
         _segment(len(before_segments) + index + 1, text) for index, text in enumerate(batch)
     )
-    return LiveSnapshot(
+    return LiveSnapshotDto(
         note_id=parse_tsid("0K9GVJT2C4Q2A"),
         meeting_ended=False,
         max_sequence=len(before_segments) + len(batch_segments),

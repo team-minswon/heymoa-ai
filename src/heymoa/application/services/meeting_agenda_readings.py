@@ -9,19 +9,19 @@ import re
 from dataclasses import dataclass
 
 from heymoa.application.dto.meeting_analysis.agenda import (
-    AgendaDraft,
-    AgendaReadingDraft,
-    AgendaReadingInput,
-    DecisionSynthesisDraft,
-    NumberedSentenceDraft,
+    AgendaDraftDto,
+    AgendaReadingDraftDto,
+    AgendaReadingInputDto,
+    DecisionSynthesisDraftDto,
+    NumberedSentenceDraftDto,
     UnitFailure,
 )
 from heymoa.application.dto.meeting_analysis.input import (
-    MeetingInput,
-    MeetingProposal,
-    ProposalReference,
+    MeetingInputDto,
+    MeetingProposalDto,
+    ProposalReferenceDto,
 )
-from heymoa.application.dto.meeting_analysis.summary import SummarySentence
+from heymoa.application.dto.meeting_analysis.summary import SummarySentenceDto
 from heymoa.application.policies.meeting_analysis import MeetingInputTooLargeError
 from heymoa.application.services.meeting_agendas import Agendas, AgendaUnit
 
@@ -53,25 +53,27 @@ class _ReferenceRangeError(ValueError):
 class AgendaReading:
     title: str | None
     """모델이 지은 제목입니다. 대체 결과면 None 입니다."""
-    description: tuple[SummarySentence, ...]
-    conclusions: tuple[SummarySentence, ...]
-    open_items: tuple[SummarySentence, ...]
+    description: tuple[SummarySentenceDto, ...]
+    conclusions: tuple[SummarySentenceDto, ...]
+    open_items: tuple[SummarySentenceDto, ...]
     dropped: int
     """모델 출력에서 버린 근거 번호와 문장 수입니다."""
 
     @property
-    def sentences(self) -> tuple[SummarySentence, ...]:
+    def sentences(self) -> tuple[SummarySentenceDto, ...]:
         return (*self.description, *self.conclusions, *self.open_items)
 
 
 @dataclass(frozen=True, slots=True)
 class LeadSynthesis:
     headline: str
-    decisions: tuple[SummarySentence, ...]
+    decisions: tuple[SummarySentenceDto, ...]
     dropped: int
 
 
-def validate_agenda_starts(drafts: tuple[AgendaDraft, ...], count: int) -> tuple[AgendaDraft, ...]:
+def validate_agenda_starts(
+    drafts: tuple[AgendaDraftDto, ...], count: int
+) -> tuple[AgendaDraftDto, ...]:
     """명제 `count` 개에 받은 안건 시작 번호 중 범위 안의 것만 남깁니다. 남는 것이 없으면 거절합니다."""
     if not drafts:
         raise ValueError("안건 경계가 비었습니다")
@@ -82,17 +84,17 @@ def validate_agenda_starts(drafts: tuple[AgendaDraft, ...], count: int) -> tuple
 
 
 def build_reading_input(
-    inputs: MeetingInput, agendas: Agendas, unit: AgendaUnit
-) -> AgendaReadingInput:
+    inputs: MeetingInputDto, agendas: Agendas, unit: AgendaUnit
+) -> AgendaReadingInputDto:
     """처리 단위 하나의 해석 입력입니다. 관계는 두 끝이 그 단위 안에 있는 것만 싣습니다."""
     proposals = _proposals(inputs)
     inside = set(unit.proposals)
     cluster = agendas.clustering.clusters[unit.agenda - 1]
     relations = tuple(r for r in cluster.relations if r.source in inside and r.target in inside)
-    return AgendaReadingInput(inputs, tuple(proposals[r] for r in unit.proposals), relations)
+    return AgendaReadingInputDto(inputs, tuple(proposals[r] for r in unit.proposals), relations)
 
 
-def to_reading(draft: AgendaReadingDraft, unit: AgendaUnit) -> AgendaReading:
+def to_reading(draft: AgendaReadingDraftDto, unit: AgendaUnit) -> AgendaReading:
     """해석 초안의 번호를 그 단위의 명제로 되돌립니다. 남는 문장이 하나도 없으면 거절합니다."""
     refs = unit.proposals
     (description, a), (conclusions, b), (open_items, c) = (
@@ -107,15 +109,15 @@ def to_reading(draft: AgendaReadingDraft, unit: AgendaUnit) -> AgendaReading:
     return reading
 
 
-def build_fallback_reading(inputs: MeetingInput, unit: AgendaUnit) -> AgendaReading:
+def build_fallback_reading(inputs: MeetingInputDto, unit: AgendaUnit) -> AgendaReading:
     """명제를 발화 순으로 늘어놓습니다."""
     proposals = _proposals(inputs)
-    listed = tuple(SummarySentence(proposals[r].content, (r,), ()) for r in unit.proposals)
+    listed = tuple(SummarySentenceDto(proposals[r].content, (r,), ()) for r in unit.proposals)
     return AgendaReading(None, listed, (), (), 0)
 
 
 def to_lead_synthesis(
-    draft: DecisionSynthesisDraft, candidates: tuple[MeetingProposal, ...]
+    draft: DecisionSynthesisDraftDto, candidates: tuple[MeetingProposalDto, ...]
 ) -> LeadSynthesis:
     """종합 초안의 근거 번호를 도입 후보 명제로 되돌립니다. 낸 결정이 모두 버려지면 거절합니다."""
     refs = tuple(p.reference for p in candidates)
@@ -138,29 +140,29 @@ def to_unit_failure(error: Exception) -> UnitFailure:
     return UnitFailure.FAILED
 
 
-def _proposals(inputs: MeetingInput) -> dict[ProposalReference, MeetingProposal]:
+def _proposals(inputs: MeetingInputDto) -> dict[ProposalReferenceDto, MeetingProposalDto]:
     return {p.reference: p for p in inputs.current_items}
 
 
 def _resolve(
-    drafts: tuple[NumberedSentenceDraft, ...], refs: tuple[ProposalReference, ...]
-) -> tuple[tuple[SummarySentence, ...], int]:
+    drafts: tuple[NumberedSentenceDraftDto, ...], refs: tuple[ProposalReferenceDto, ...]
+) -> tuple[tuple[SummarySentenceDto, ...], int]:
     """모델 번호를 명제로 되돌립니다. 범위 밖 번호와 글이나 근거가 남지 않은 문장은 버리고 그 수를 셉니다."""
-    kept: list[SummarySentence] = []
+    kept: list[SummarySentenceDto] = []
     dropped = 0
     for draft in drafts:
         inside = tuple(refs[n - 1] for n in draft.proposals if 1 <= n <= len(refs))
         dropped += len(draft.proposals) - len(inside)
         text = display_text(draft.text)
         if text and inside:
-            kept.append(SummarySentence(text, inside, ()))
+            kept.append(SummarySentenceDto(text, inside, ()))
         else:
             dropped += 1
     return tuple(kept), dropped
 
 
 def _nothing_left(
-    drafts: tuple[NumberedSentenceDraft, ...], refs: tuple[ProposalReference, ...]
+    drafts: tuple[NumberedSentenceDraftDto, ...], refs: tuple[ProposalReferenceDto, ...]
 ) -> ValueError:
     """남는 문장이 없을 때의 거절입니다. 범위 밖 번호가 있었으면 참조 범위 위반으로 가립니다."""
     if any(not 1 <= n <= len(refs) for d in drafts for n in d.proposals):

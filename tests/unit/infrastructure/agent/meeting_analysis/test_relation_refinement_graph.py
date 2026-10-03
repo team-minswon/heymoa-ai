@@ -8,12 +8,12 @@ import asyncio
 from tests.doubles.relations import FakeRelationLedger
 
 from heymoa.application.dto.meeting_analysis.agenda import UnitFailure
-from heymoa.application.dto.meeting_analysis.input import MeetingInput, ProposalReference
+from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, ProposalReferenceDto
 from heymoa.application.dto.meeting_analysis.refinement import (
-    LinkDrafts,
-    LinkInput,
+    LinkDraftsDto,
+    LinkInputDto,
     LinkPurpose,
-    RefinedRelations,
+    RefinedRelationsDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.relations import RelationEventRepository, RelationLedgerError
@@ -37,10 +37,10 @@ class Silent:
     def __init__(self, stall: LinkPurpose | None = None) -> None:
         self._stall = stall
 
-    async def link_relations(self, inputs: LinkInput, run_id: Tsid) -> LinkDrafts:
+    async def link_relations(self, inputs: LinkInputDto, run_id: Tsid) -> LinkDraftsDto:
         if inputs.purpose is self._stall:
             await asyncio.Event().wait()
-        return LinkDrafts((), ())
+        return LinkDraftsDto((), ())
 
 
 class BrokenLedger(FakeRelationLedger):
@@ -59,17 +59,17 @@ class StatesLedger(FakeRelationLedger):
         return self._states
 
 
-def ref(meeting: MeetingInput, label: str) -> ProposalReference:
+def ref(meeting: MeetingInputDto, label: str) -> ProposalReferenceDto:
     return resolve_label(meeting, label)
 
 
 async def refine(
-    meeting: MeetingInput,
+    meeting: MeetingInputDto,
     ledger: RelationEventRepository | None,
     generator: Silent | None = None,
     *,
     seconds: float = LIMITS.unit_timeout_seconds,
-) -> RefinedRelations:
+) -> RefinedRelationsDto:
     refiner = LangGraphRelationRefiner(
         generator or Silent(),
         POLICIES.relations,
@@ -79,18 +79,20 @@ async def refine(
     return await refiner.refine_relations(meeting, Tsid(401))
 
 
-async def test_원장을_못_읽어도_다듬기는_서고_보고에_남습니다(meeting: MeetingInput) -> None:
+async def test_원장을_못_읽어도_다듬기는_서고_보고에_남습니다(meeting: MeetingInputDto) -> None:
     refined = await refine(meeting, BrokenLedger())
     assert refined.report.ledger_failed is True
 
 
-async def test_원장이_비면_원장_없이_돈_것과_같은_호출로_다듬습니다(meeting: MeetingInput) -> None:
+async def test_원장이_비면_원장_없이_돈_것과_같은_호출로_다듬습니다(
+    meeting: MeetingInputDto,
+) -> None:
     empty = await refine(meeting, FakeRelationLedger())
     assert empty == await refine(meeting, None)
 
 
 async def test_덩어리_다듬기가_시간을_넘기면_그_덩어리만_초안을_남깁니다(
-    meeting: MeetingInput,
+    meeting: MeetingInputDto,
 ) -> None:
     """T1→D1 덩어리 다듬기만 끝나지 않고, 혼자인 명제 잇기와 대표끼리 잇기는 답합니다."""
     edge = RelationEdgeVo(str(ref(meeting, "T1").id), str(ref(meeting, "D1").id), "IMPLEMENTS")
@@ -105,7 +107,7 @@ async def test_덩어리_다듬기가_시간을_넘기면_그_덩어리만_초�
 
 
 async def test_다듬기_한_판의_단계_시간을_노드_이름으로_한_번_넘깁니다(
-    meeting: MeetingInput,
+    meeting: MeetingInputDto,
 ) -> None:
     reports: list[tuple[str, ...]] = []
     refiner = LangGraphRelationRefiner(

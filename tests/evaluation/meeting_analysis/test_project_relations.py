@@ -19,10 +19,10 @@ import pytest
 
 from benchmarks.meeting.cases import read_meeting_input
 from heymoa.application.dto.meeting_analysis.project_relation import (
-    ProjectRelationInput,
-    ProjectRelationSource,
+    ProjectRelationInputDto,
+    ProjectRelationSourceDto,
 )
-from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
+from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.services.meeting_project_relations import (
     ProjectRelationScreening,
@@ -112,11 +112,11 @@ class _Measurement:
         ) and predicted.kind in expected.kinds
 
 
-def approved_item(target: dict[str, Any]) -> ApprovedItem:
+def approved_item(target: dict[str, Any]) -> ApprovedItemDto:
     """골든 셋의 프로젝트 항목 하나를 현재 승인 항목으로 만듭니다. 할 일은 열린 상태입니다."""
     kind = ProposalKind(target["kind"])
-    return ApprovedItem(
-        ApprovedReference(Tsid(target["id"]), 1),
+    return ApprovedItemDto(
+        ApprovedReferenceDto(Tsid(target["id"]), 1),
         kind,
         target["content"],
         True,
@@ -127,14 +127,14 @@ def approved_item(target: dict[str, Any]) -> ApprovedItem:
     )
 
 
-def _project_input(case: dict[str, Any]) -> ProjectRelationInput:
+def _project_input(case: dict[str, Any]) -> ProjectRelationInputDto:
     meeting = read_meeting_input(TESTS_ROOT / case["input"])
     targets = tuple(approved_item(target) for target in case["targets"])
     references = tuple(item.reference for item in targets)
     sources = tuple(
-        ProjectRelationSource(item.reference, references) for item in meeting.current_items
+        ProjectRelationSourceDto(item.reference, references) for item in meeting.current_items
     )
-    return ProjectRelationInput(meeting, sources, targets, ())
+    return ProjectRelationInputDto(meeting, sources, targets, ())
 
 
 async def _judge(generator: LangChainMeetingGenerator) -> _Measurement:

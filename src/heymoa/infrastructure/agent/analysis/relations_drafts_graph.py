@@ -12,14 +12,14 @@ from typing import Any, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from heymoa.application.dto.meeting_analysis.assignment import AssignmentDrafts
-from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
+from heymoa.application.dto.meeting_analysis.assignment import AssignmentDraftsDto
+from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJobDto
 from heymoa.application.dto.meeting_analysis.project_relation import (
-    ProjectRelationDrafts,
-    ProjectRelationInput,
+    ProjectRelationDraftsDto,
+    ProjectRelationInputDto,
 )
-from heymoa.application.dto.meeting_analysis.refinement import RefinedRelations
-from heymoa.application.dto.meeting_analysis.relations_drafts import RelationsDrafts
+from heymoa.application.dto.meeting_analysis.refinement import RefinedRelationsDto
+from heymoa.application.dto.meeting_analysis.relations_drafts import RelationsDraftsDto
 from heymoa.application.interfaces.meeting_analysis import (
     MeetingGenerator,
     ProjectRelationTargets,
@@ -35,10 +35,10 @@ __all__ = ["LangGraphRelationsDrafts"]
 
 
 class _State(TypedDict, total=False):
-    job: MeetingAnalysisJob
-    relations: RefinedRelations
-    assignments: AssignmentDrafts
-    project: tuple[ProjectRelationInput, ProjectRelationDrafts]
+    job: MeetingAnalysisJobDto
+    relations: RefinedRelationsDto
+    assignments: AssignmentDraftsDto
+    project: tuple[ProjectRelationInputDto, ProjectRelationDraftsDto]
 
 
 class LangGraphRelationsDrafts:
@@ -57,13 +57,15 @@ class LangGraphRelationsDrafts:
         self._graph = _build_graph(generator, refiner, projects, assignment_window)
         self._report_steps = report_steps
 
-    async def generate_drafts(self, job: MeetingAnalysisJob) -> RelationsDrafts:
+    async def generate_drafts(self, job: MeetingAnalysisJobDto) -> RelationsDraftsDto:
         async with timing_steps(self._report_steps, job.run_id):
             state = await self._graph.ainvoke(
                 {"job": job}, {"run_name": "meeting-relations-drafts"}
             )
         project, project_relations = state["project"]
-        return RelationsDrafts(state["relations"], state["assignments"], project, project_relations)
+        return RelationsDraftsDto(
+            state["relations"], state["assignments"], project, project_relations
+        )
 
 
 def _build_graph(

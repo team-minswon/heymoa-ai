@@ -10,20 +10,20 @@ from datetime import date
 
 from heymoa.application.dto.assignee import MeetingAssignee
 from heymoa.application.dto.meeting_analysis.input import (
-    MeetingInput,
-    MeetingProposal,
-    ProposalReference,
+    MeetingInputDto,
+    MeetingProposalDto,
+    ProposalReferenceDto,
 )
 from heymoa.application.dto.meeting_analysis.project_relation import (
-    FieldChange,
-    MeetingProjectRelation,
-    ProjectRelationDraft,
-    ProjectRelationDrafts,
-    ProjectRelationInput,
-    TaskChange,
-    TaskChangeDraft,
+    FieldChangeDto,
+    MeetingProjectRelationDto,
+    ProjectRelationDraftDto,
+    ProjectRelationDraftsDto,
+    ProjectRelationInputDto,
+    TaskChangeDraftDto,
+    TaskChangeDto,
 )
-from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
+from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
 from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.services.meeting_assignments import resolve_assignee
 from heymoa.application.services.meeting_references import (
@@ -36,7 +36,7 @@ from heymoa.domain.value_objects.proposal import ProposalKind
 
 __all__ = ["ProjectRelationScreening", "screen_project_relations"]
 
-type _Pair = tuple[ProposalReference, ApprovedReference]
+type _Pair = tuple[ProposalReferenceDto, ApprovedReferenceDto]
 type _Judged[T] = tuple[T | None, tuple[str, ...]]
 """받을 값(없으면 버림)과 버리거나 줄인 사유입니다."""
 
@@ -52,13 +52,13 @@ class DroppedProjectJudgment:
 
 @dataclass(frozen=True, slots=True)
 class ProjectRelationScreening:
-    relations: tuple[MeetingProjectRelation, ...]
-    task_changes: tuple[TaskChange, ...]
+    relations: tuple[MeetingProjectRelationDto, ...]
+    task_changes: tuple[TaskChangeDto, ...]
     dropped: tuple[DroppedProjectJudgment, ...]
 
 
 def screen_project_relations(
-    inputs: ProjectRelationInput, drafts: ProjectRelationDrafts
+    inputs: ProjectRelationInputDto, drafts: ProjectRelationDraftsDto
 ) -> ProjectRelationScreening:
     """라벨·번호 그대로의 초안을 참조로 해석하고, 판정 하나 단위로 받거나 버립니다.
 
@@ -80,13 +80,13 @@ def screen_project_relations(
 class _Lookup:
     """초안의 라벨·번호를 되돌리는 표입니다. 선별 한 번에 한 번 만듭니다."""
 
-    meeting: MeetingInput
-    current: dict[ProposalReference, MeetingProposal]
-    numbers: OrdinalTable[ApprovedReference]
-    targets: dict[ApprovedReference, ApprovedItem]
+    meeting: MeetingInputDto
+    current: dict[ProposalReferenceDto, MeetingProposalDto]
+    numbers: OrdinalTable[ApprovedReferenceDto]
+    targets: dict[ApprovedReferenceDto, ApprovedItemDto]
 
     @classmethod
-    def of(cls, inputs: ProjectRelationInput) -> "_Lookup":
+    def of(cls, inputs: ProjectRelationInputDto) -> "_Lookup":
         return cls(
             inputs.meeting,
             {item.reference: item for item in inputs.meeting.current_items},
@@ -94,7 +94,7 @@ class _Lookup:
             {item.reference: item for item in inputs.targets},
         )
 
-    def endpoints(self, source: str, target: int) -> tuple[MeetingProposal, ApprovedItem]:
+    def endpoints(self, source: str, target: int) -> tuple[MeetingProposalDto, ApprovedItemDto]:
         """출발 라벨과 도착 번호를 이번 입력의 명제·프로젝트 항목으로 되돌립니다.
 
         Raises:
@@ -107,9 +107,9 @@ class _Lookup:
 
 
 def _screen_relations(
-    lookup: _Lookup, drafts: tuple[ProjectRelationDraft, ...]
-) -> tuple[tuple[MeetingProjectRelation, ...], tuple[DroppedProjectJudgment, ...]]:
-    kept: list[MeetingProjectRelation] = []
+    lookup: _Lookup, drafts: tuple[ProjectRelationDraftDto, ...]
+) -> tuple[tuple[MeetingProjectRelationDto, ...], tuple[DroppedProjectJudgment, ...]]:
+    kept: list[MeetingProjectRelationDto] = []
     dropped: list[DroppedProjectJudgment] = []
     for draft in drafts:
         relation, reasons = _judge_relation(lookup, draft, tuple(kept))
@@ -120,12 +120,12 @@ def _screen_relations(
 
 
 def _judge_relation(
-    lookup: _Lookup, draft: ProjectRelationDraft, kept: Sequence[MeetingProjectRelation]
-) -> _Judged[MeetingProjectRelation]:
+    lookup: _Lookup, draft: ProjectRelationDraftDto, kept: Sequence[MeetingProjectRelationDto]
+) -> _Judged[MeetingProjectRelationDto]:
     """같은 출발·도착·종류는 먼저 온 관계만, 같은 출발·도착의 완료·취소도 먼저 온 것만 받습니다."""
     try:
         source, target = lookup.endpoints(draft.source, draft.target)
-        relation = MeetingProjectRelation(
+        relation = MeetingProjectRelationDto(
             source.reference,
             target.reference,
             target.kind,
@@ -155,15 +155,15 @@ def _judge_relation(
 
 def _screen_task_changes(
     lookup: _Lookup,
-    drafts: tuple[TaskChangeDraft, ...],
-    relations: tuple[MeetingProjectRelation, ...],
-) -> tuple[tuple[TaskChange, ...], tuple[DroppedProjectJudgment, ...]]:
+    drafts: tuple[TaskChangeDraftDto, ...],
+    relations: tuple[MeetingProjectRelationDto, ...],
+) -> tuple[tuple[TaskChangeDto, ...], tuple[DroppedProjectJudgment, ...]]:
     closing = {
         (relation.source, relation.target): relation
         for relation in relations
         if relation.kind.task_status is not None
     }
-    kept: dict[_Pair, TaskChange] = {}
+    kept: dict[_Pair, TaskChangeDto] = {}
     dropped: list[DroppedProjectJudgment] = []
     for draft in drafts:
         change, reasons = _judge_task_change(lookup, draft, closing, frozenset(kept))
@@ -177,10 +177,10 @@ def _screen_task_changes(
 
 def _judge_task_change(
     lookup: _Lookup,
-    draft: TaskChangeDraft,
-    closing: Mapping[_Pair, MeetingProjectRelation],
+    draft: TaskChangeDraftDto,
+    closing: Mapping[_Pair, MeetingProjectRelationDto],
     judged: frozenset[_Pair],
-) -> _Judged[TaskChange]:
+) -> _Judged[TaskChangeDto]:
     """할 일이 아닌 도착과 같은 할 일의 두 번째 변경은 버립니다."""
     try:
         source, target = lookup.endpoints(draft.source, draft.target)
@@ -195,16 +195,16 @@ def _judge_task_change(
 
 
 def _build_task_change(
-    meeting: MeetingInput,
-    draft: TaskChangeDraft,
+    meeting: MeetingInputDto,
+    draft: TaskChangeDraftDto,
     pair: _Pair,
-    closing: MeetingProjectRelation | None,
-) -> _Judged[TaskChange]:
+    closing: MeetingProjectRelationDto | None,
+) -> _Judged[TaskChangeDto]:
     """완료·취소 관계가 있으면 그 상태를 싣습니다. 요청 밖 담당·날짜 아닌 기한은 그 필드만 뺍니다."""
     assignee, assignee_reason = _assignee_change(meeting, draft)
     due, due_reason = _due_change(draft)
     try:
-        change = TaskChange(
+        change = TaskChangeDto(
             pair[0],
             pair[1],
             closing.kind.task_status if closing is not None else None,
@@ -218,9 +218,9 @@ def _build_task_change(
     return change, tuple(reason for reason in (assignee_reason, due_reason) if reason is not None)
 
 
-def _status_change(relation: MeetingProjectRelation) -> TaskChange:
+def _status_change(relation: MeetingProjectRelationDto) -> TaskChangeDto:
     """모델이 같은 할 일 변경을 내지 않은 완료·취소 관계의 상태 변경 제안입니다."""
-    return TaskChange(
+    return TaskChangeDto(
         relation.source,
         relation.target,
         relation.kind.task_status,
@@ -232,8 +232,8 @@ def _status_change(relation: MeetingProjectRelation) -> TaskChange:
 
 
 def _assignee_change(
-    meeting: MeetingInput, draft: TaskChangeDraft
-) -> tuple[FieldChange[MeetingAssignee | None] | None, str | None]:
+    meeting: MeetingInputDto, draft: TaskChangeDraftDto
+) -> tuple[FieldChangeDto[MeetingAssignee | None] | None, str | None]:
     """담당 변경 한 칸입니다. 화자 정보가 없는 회의는 새 담당 지정을 빼고 비우기만 받습니다.
 
     할 일 변경에는 후보 칸이 없어 확정 담당을 후보로 내릴 자리가 없습니다. 발화의 주인을 모르는 회의에서
@@ -242,21 +242,21 @@ def _assignee_change(
     if draft.assignee is None:
         return None, None
     if draft.assignee.value is None:
-        return FieldChange(None), None
+        return FieldChangeDto(None), None
     if not meeting.read.speakers_processed:
         return None, "화자 정보가 없어 담당 지정 변경을 두지 않았습니다"
     try:
-        return FieldChange(resolve_assignee(meeting, draft.assignee.value)), None
+        return FieldChangeDto(resolve_assignee(meeting, draft.assignee.value)), None
     except ValueError as error:
         return None, str(error)
 
 
-def _due_change(draft: TaskChangeDraft) -> tuple[FieldChange[date | None] | None, str | None]:
+def _due_change(draft: TaskChangeDraftDto) -> tuple[FieldChangeDto[date | None] | None, str | None]:
     if draft.due is None:
         return None, None
     if draft.due.value is None:
-        return FieldChange(None), None
+        return FieldChangeDto(None), None
     try:
-        return FieldChange(date.fromisoformat(draft.due.value)), None
+        return FieldChangeDto(date.fromisoformat(draft.due.value)), None
     except ValueError:
         return None, "기한은 YYYY-MM-DD 날짜여야 합니다"

@@ -6,9 +6,9 @@
 from dataclasses import dataclass
 from typing import Protocol
 
-from heymoa.application.dto.meeting_analysis.input import MeetingProposal
-from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
-from heymoa.application.dto.project_knowledge import KnowledgeReader
+from heymoa.application.dto.meeting_analysis.input import MeetingProposalDto
+from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
+from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import Tsid
 
 __all__ = [
@@ -24,7 +24,7 @@ __all__ = [
 class KnowledgeScoreDto:
     """질의 하나에 대해 항목 하나를 잰 값입니다. 임베딩이 아직 없으면 의미 축이 없습니다."""
 
-    reference: ApprovedReference
+    reference: ApprovedReferenceDto
     surface: float
     semantic: float | None
 
@@ -53,7 +53,7 @@ class ProjectKnowledgeRepository(Protocol):
         ...
 
     async def replace_all(
-        self, project_id: Tsid, approval_version: int, items: tuple[ApprovedItem, ...]
+        self, project_id: Tsid, approval_version: int, items: tuple[ApprovedItemDto, ...]
     ) -> None:
         """그 승인 버전의 현재 항목 전체로 바꿉니다.
 
@@ -68,8 +68,8 @@ class ProjectKnowledgeRepository(Protocol):
         ...
 
     async def find_all_by_references(
-        self, project_id: Tsid, references: tuple[ApprovedReference, ...]
-    ) -> tuple[ApprovedItem, ...]:
+        self, project_id: Tsid, references: tuple[ApprovedReferenceDto, ...]
+    ) -> tuple[ApprovedItemDto, ...]:
         """색인에 있는 그 항목들을 참조 순서로 읽습니다. 없거나 revision 이 다른 참조는 빠집니다."""
         ...
 
@@ -83,7 +83,7 @@ class ProjectKnowledgeRepository(Protocol):
         ...
 
     async def find_eligible_scores(
-        self, project_id: Tsid, proposals: tuple[MeetingProposal, ...], floor: ScoreFloorDto
+        self, project_id: Tsid, proposals: tuple[MeetingProposalDto, ...], floor: ScoreFloorDto
     ) -> EligibleScoresDto:
         """회의 명제마다 `measure_axes` 와 같은 값을 재되 `floor` 를 넘은 축만 돌려줍니다.
 
@@ -96,7 +96,7 @@ class ProjectKnowledgeRepository(Protocol):
 
 class ProjectIndexCatchUp(Protocol):
     async def catch_up(
-        self, reader: KnowledgeReader, project_id: Tsid, expected_version: int | None
+        self, reader: KnowledgeReaderDto, project_id: Tsid, expected_version: int | None
     ) -> int:
         """색인을 서버의 현재 승인 버전으로 맞추고 그 버전을 돌려줍니다.
 

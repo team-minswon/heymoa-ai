@@ -25,15 +25,15 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 
-from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
+from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJobDto
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
-    RegionFailure,
+    RegionFailureDto,
     RegionResult,
-    RegionSuccess,
-    RelationResult,
+    RegionSuccessDto,
+    RelationResultDto,
 )
-from heymoa.application.dto.meeting_analysis.summary import SummaryResult
+from heymoa.application.dto.meeting_analysis.summary import SummaryResultDto
 from heymoa.application.services.meeting_generation import (
     MeetingGenerationService,
     Outcome,
@@ -49,10 +49,10 @@ type _Emitted = tuple[AnalysisRegion, Outcome[RegionResult]]
 
 
 class _State(TypedDict, total=False):
-    job: MeetingAnalysisJob
+    job: MeetingAnalysisJobDto
     deadline: float | None
-    relations: Outcome[RelationResult]
-    summary: Outcome[SummaryResult]
+    relations: Outcome[RelationResultDto]
+    summary: Outcome[SummaryResultDto]
 
 
 class LangGraphMeetingGeneration:
@@ -69,10 +69,10 @@ class LangGraphMeetingGeneration:
         self._callbacks = callbacks
         self._graph = _build_graph(generation, observer)
 
-    async def find_failure(self, job: MeetingAnalysisJob) -> RegionFailure | None:
+    async def find_failure(self, job: MeetingAnalysisJobDto) -> RegionFailureDto | None:
         return await self._generation.find_failure(job)
 
-    async def generate(self, job: MeetingAnalysisJob) -> AsyncGenerator[_Emitted]:
+    async def generate(self, job: MeetingAnalysisJobDto) -> AsyncGenerator[_Emitted]:
         """준비를 보고 이어서 영역을 만듭니다. 실행 소유권이 없는 벤치마크가 씁니다."""
         failure = await self.find_failure(job)
         async with aclosing(self.generate_regions(job, failure)) as outcomes:
@@ -80,7 +80,7 @@ class LangGraphMeetingGeneration:
                 yield item
 
     async def generate_regions(
-        self, job: MeetingAnalysisJob, failure: RegionFailure | None
+        self, job: MeetingAnalysisJobDto, failure: RegionFailureDto | None
     ) -> AsyncGenerator[_Emitted]:
         """영역을 끝나는 대로 받아 앞 영역이 모두 나온 것부터 영역 순서대로 냅니다.
 
@@ -181,7 +181,9 @@ def _summary_on_node(generation: MeetingGenerationService, observe: _Observe) ->
     async def node(state: _State) -> _State:
         job = state["job"]
         relations = state.get("relations")
-        if AnalysisRegion.SUMMARY not in job.requested or not isinstance(relations, RegionSuccess):
+        if AnalysisRegion.SUMMARY not in job.requested or not isinstance(
+            relations, RegionSuccessDto
+        ):
             return {}
         started = time.perf_counter()
         outcome = await generation.generate_summary_on(job, relations.result, state["deadline"])

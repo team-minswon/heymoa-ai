@@ -4,7 +4,7 @@
 미리 돌린 검색이 다른 범위를 봅니다.
 """
 
-from heymoa.application.dto.notes import WorkspaceNotes
+from heymoa.application.dto.notes import WorkspaceNotesDto
 from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.value_objects.search import NoteScopeVo
@@ -14,7 +14,7 @@ __all__ = ["search_scope_first"]
 
 async def search_scope_first(
     search: TranscriptReader,
-    allowed: WorkspaceNotes,
+    allowed: WorkspaceNotesDto,
     turn: ChatTurn,
     query: str,
     want: int,

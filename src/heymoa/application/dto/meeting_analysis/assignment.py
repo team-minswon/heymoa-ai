@@ -7,35 +7,35 @@ from dataclasses import dataclass
 from datetime import date
 
 from heymoa.application.dto.assignee import MeetingAssignee
-from heymoa.application.dto.meeting_analysis.input import MeetingInput, ProposalReference
+from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, ProposalReferenceDto
 from heymoa.application.identifiers.tsid import Tsid
 
 __all__ = [
-    "AssigneeDraft",
-    "Assignment",
-    "AssignmentDraft",
-    "AssignmentDrafts",
-    "AssignmentInput",
-    "AssignmentWindow",
+    "AssigneeDraftDto",
+    "AssignmentDto",
+    "AssignmentDraftDto",
+    "AssignmentDraftsDto",
+    "AssignmentInputDto",
+    "AssignmentWindowDto",
 ]
 
 
 @dataclass(frozen=True, slots=True)
-class AssignmentWindow:
+class AssignmentWindowDto:
     """할 일 하나와 모델에게 함께 보이는 발화입니다. 발화는 원본 순서입니다."""
 
-    proposal: ProposalReference
+    proposal: ProposalReferenceDto
     utterances: tuple[Tsid, ...]
 
 
 @dataclass(frozen=True, slots=True)
-class AssignmentInput:
-    meeting: MeetingInput
-    windows: tuple[AssignmentWindow, ...]
+class AssignmentInputDto:
+    meeting: MeetingInputDto
+    windows: tuple[AssignmentWindowDto, ...]
 
 
 @dataclass(frozen=True, slots=True)
-class AssigneeDraft:
+class AssigneeDraftDto:
     """모델이 적은 담당 번호 그대로입니다. 해석은 `screen_assignments` 가 합니다."""
 
     speaker: int | None
@@ -43,29 +43,29 @@ class AssigneeDraft:
 
 
 @dataclass(frozen=True, slots=True)
-class AssignmentDraft:
+class AssignmentDraftDto:
     """모델이 할 일 하나에 낸 담당·기한을 번호·문자열 그대로 옮긴 것입니다."""
 
     action_item: int
-    assignee: AssigneeDraft | None
-    assignee_candidates: tuple[AssigneeDraft, ...]
+    assignee: AssigneeDraftDto | None
+    assignee_candidates: tuple[AssigneeDraftDto, ...]
     due: str | None
     due_candidates: tuple[str, ...]
     citations: tuple[int, ...]
 
 
 @dataclass(frozen=True, slots=True)
-class AssignmentDrafts:
-    items: tuple[AssignmentDraft, ...]
+class AssignmentDraftsDto:
+    items: tuple[AssignmentDraftDto, ...]
     rejected: int = 0
     """출력 스키마를 어겨 옮기지 못한 판정 수입니다."""
 
 
 @dataclass(frozen=True, slots=True)
-class Assignment:
+class AssignmentDto:
     """할 일 명제 하나의 담당·기한입니다. 값을 정하지 못했을 때만 후보를 둡니다."""
 
-    proposal: ProposalReference
+    proposal: ProposalReferenceDto
     assignee: MeetingAssignee | None
     assignee_candidates: tuple[MeetingAssignee, ...]
     due: date | None

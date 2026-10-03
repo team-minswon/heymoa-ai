@@ -2,7 +2,7 @@ import logging
 from collections.abc import AsyncGenerator
 from contextlib import aclosing
 
-from heymoa.application.dto.credentials import ToolCredentials
+from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.application.dto.turn_events import ApprovalResolved, TurnEvent
 from heymoa.application.interfaces.agent import AgentRunner
 from heymoa.application.interfaces.locking import TurnLock
@@ -30,7 +30,7 @@ class ChatMessageService:
     async def resolve_approval(
         self,
         turn: ChatTurn,
-        credentials: ToolCredentials,
+        credentials: ToolCredentialsDto,
         resolution: ApprovalResolutionVo,
     ) -> AsyncGenerator[TurnEvent, None]:
         """멈춰 선 자리가 그 승인일 때만 이어 갑니다. 아니면 `ApprovalNotFoundError`입니다.
@@ -46,7 +46,7 @@ class ChatMessageService:
     async def __call__(
         self,
         turn: ChatTurn,
-        credentials: ToolCredentials,
+        credentials: ToolCredentialsDto,
         resume: ApprovalResolutionVo | None = None,
     ) -> AsyncGenerator[TurnEvent, None]:
         async with self._lock.hold(turn.chat_id, turn.turn_id):

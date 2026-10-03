@@ -12,7 +12,7 @@ from contextlib import asynccontextmanager
 
 import pytest
 
-from heymoa.application.dto.credentials import ToolCredentials
+from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.application.dto.turn_events import (
     ApprovalRequested,
     ApprovalResolved,
@@ -75,7 +75,7 @@ class _StuckRunner(AgentRunner):
 
     @asynccontextmanager
     async def session(
-        self, turn: ChatTurn, credentials: ToolCredentials
+        self, turn: ChatTurn, credentials: ToolCredentialsDto
     ) -> AsyncGenerator[AgentSession]:
         try:
             yield _StuckSession(self.resumed)
@@ -99,7 +99,7 @@ def service(runner: _StuckRunner) -> ChatMessageService:
 
 @pytest.fixture
 def stream(service: ChatMessageService) -> AsyncIterator[TurnEvent]:
-    return service(TURN, ToolCredentials({}))
+    return service(TURN, ToolCredentialsDto({}))
 
 
 async def test_승인_요청이_흘러온다(stream: AsyncIterator[TurnEvent]) -> None:
@@ -129,7 +129,7 @@ async def test_승인_요청_뒤에_runner_세션이_닫힌다(
 async def test_재개는_승인_확정을_먼저_흘린다(service: ChatMessageService) -> None:
     """**server가 이 사건으로 승인 행을 확정합니다.** 빠지면 사람이 누른 것이 안 남습니다."""
     events = await service.resolve_approval(
-        TURN, ToolCredentials({}), ApprovalResolutionVo(APPROVAL_ID, ApprovalDecision.APPROVED)
+        TURN, ToolCredentialsDto({}), ApprovalResolutionVo(APPROVAL_ID, ApprovalDecision.APPROVED)
     )
 
     seen = [event async for event in events]
@@ -141,7 +141,7 @@ async def test_재개가_결정을_실행으로_넘긴다(
     service: ChatMessageService, runner: _StuckRunner
 ) -> None:
     events = await service.resolve_approval(
-        TURN, ToolCredentials({}), ApprovalResolutionVo(APPROVAL_ID, ApprovalDecision.REJECTED)
+        TURN, ToolCredentialsDto({}), ApprovalResolutionVo(APPROVAL_ID, ApprovalDecision.REJECTED)
     )
     async for _ in events:
         pass
@@ -157,7 +157,9 @@ async def test_멈춰_선_자리가_다르면_재개를_거절한다() -> None:
 
     with pytest.raises(ApprovalNotFoundError):
         await service.resolve_approval(
-            TURN, ToolCredentials({}), ApprovalResolutionVo(APPROVAL_ID, ApprovalDecision.APPROVED)
+            TURN,
+            ToolCredentialsDto({}),
+            ApprovalResolutionVo(APPROVAL_ID, ApprovalDecision.APPROVED),
         )
 
 
@@ -167,7 +169,9 @@ async def test_거절된_재개는_실행을_아예_안_건드린다() -> None:
 
     with pytest.raises(ApprovalNotFoundError):
         await service.resolve_approval(
-            TURN, ToolCredentials({}), ApprovalResolutionVo(APPROVAL_ID, ApprovalDecision.APPROVED)
+            TURN,
+            ToolCredentialsDto({}),
+            ApprovalResolutionVo(APPROVAL_ID, ApprovalDecision.APPROVED),
         )
 
     assert runner.resumed == []

@@ -1,30 +1,30 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
-from heymoa.application.dto.meeting_analysis.assignment import Assignment
-from heymoa.application.dto.meeting_analysis.input import ProposalReference
+from heymoa.application.dto.meeting_analysis.assignment import AssignmentDto
+from heymoa.application.dto.meeting_analysis.input import ProposalReferenceDto
 from heymoa.application.dto.meeting_analysis.project_relation import (
-    MeetingProjectRelation,
-    TaskChange,
+    MeetingProjectRelationDto,
+    TaskChangeDto,
 )
-from heymoa.application.dto.meeting_analysis.summary import SummaryResult
+from heymoa.application.dto.meeting_analysis.summary import SummaryResultDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 
 __all__ = [
     "AnalysisRegion",
-    "ContextAddition",
+    "ContextAdditionDto",
     "EvaluationAxis",
-    "EvaluationDrafts",
-    "EvaluationObservation",
-    "EvaluationResult",
-    "MeetingRelation",
-    "MeetingResult",
-    "ObservationDraft",
-    "RegionFailure",
+    "EvaluationDraftsDto",
+    "EvaluationObservationDto",
+    "EvaluationResultDto",
+    "MeetingRelationDto",
+    "MeetingResultDto",
+    "ObservationDraftDto",
+    "RegionFailureDto",
     "RegionResult",
-    "RegionSuccess",
-    "RelationResult",
+    "RegionSuccessDto",
+    "RelationResultDto",
 ]
 
 
@@ -36,15 +36,15 @@ class AnalysisRegion(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
-class MeetingRelation:
+class MeetingRelationDto:
     """회의 명제 사이 관계 하나입니다. 출발이 자식, 도착이 부모입니다.
 
     `label`·`definition_version` 은 만들 때의 정의를 고정해, 보관·전달에서 현재 정의로 다시 해석하지
     않게 합니다.
     """
 
-    source: ProposalReference
-    target: ProposalReference
+    source: ProposalReferenceDto
+    target: ProposalReferenceDto
     kind: MeetingRelationKind
     judgment: RelationJudgment
     reason: str
@@ -64,8 +64,8 @@ class MeetingRelation:
 
 
 @dataclass(frozen=True, slots=True)
-class ContextAddition:
-    proposal: ProposalReference
+class ContextAdditionDto:
+    proposal: ProposalReferenceDto
     explanation: str
     citations: tuple[Tsid, ...]
     judgment: RelationJudgment
@@ -78,14 +78,14 @@ class ContextAddition:
 
 
 @dataclass(frozen=True, slots=True)
-class RelationResult:
-    contexts: tuple[ContextAddition, ...]
-    relations: tuple[MeetingRelation, ...]
-    assignments: tuple[Assignment, ...] = ()
+class RelationResultDto:
+    contexts: tuple[ContextAdditionDto, ...]
+    relations: tuple[MeetingRelationDto, ...]
+    assignments: tuple[AssignmentDto, ...] = ()
     """현재 할 일 명제마다 담당·기한 하나입니다. 할 일이 없는 회의는 비어 있습니다."""
-    project_relations: tuple[MeetingProjectRelation, ...] = ()
+    project_relations: tuple[MeetingProjectRelationDto, ...] = ()
     """이번 회의 명제 → 요청 승인 버전의 현재 지식 노드·할 일 관계입니다."""
-    task_changes: tuple[TaskChange, ...] = ()
+    task_changes: tuple[TaskChangeDto, ...] = ()
     """기존 할 일의 변경 제안입니다. 검토 표시용이고 사람이 반영합니다."""
 
 
@@ -96,11 +96,11 @@ class EvaluationAxis(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
-class EvaluationObservation:
+class EvaluationObservationDto:
     axis: EvaluationAxis
     observation: str
     suggestion: str
-    proposals: tuple[ProposalReference, ...]
+    proposals: tuple[ProposalReferenceDto, ...]
     citations: tuple[Tsid, ...]
 
     def __post_init__(self) -> None:
@@ -111,7 +111,7 @@ class EvaluationObservation:
 
 
 @dataclass(frozen=True, slots=True)
-class ObservationDraft:
+class ObservationDraftDto:
     """모델이 낸 평가 관찰 하나를 라벨·번호 그대로 옮긴 것입니다. 해석은 `screen_evaluation` 이 합니다."""
 
     axis: EvaluationAxis
@@ -122,8 +122,8 @@ class ObservationDraft:
 
 
 @dataclass(frozen=True, slots=True)
-class EvaluationDrafts:
-    observations: tuple[ObservationDraft, ...]
+class EvaluationDraftsDto:
+    observations: tuple[ObservationDraftDto, ...]
     scope: str
     criteria: str
     unavailable_reason: str | None
@@ -132,8 +132,8 @@ class EvaluationDrafts:
 
 
 @dataclass(frozen=True, slots=True)
-class EvaluationResult:
-    observations: tuple[EvaluationObservation, ...]
+class EvaluationResultDto:
+    observations: tuple[EvaluationObservationDto, ...]
     scope: str
     criteria: str
     unavailable_reason: str | None = None
@@ -149,13 +149,13 @@ class EvaluationResult:
 
 
 @dataclass(frozen=True, slots=True)
-class RegionSuccess[T]:
+class RegionSuccessDto[T]:
     version: Tsid
     result: T
 
 
 @dataclass(frozen=True, slots=True)
-class RegionFailure:
+class RegionFailureDto:
     code: str
     detail: str
 
@@ -164,18 +164,18 @@ class RegionFailure:
             raise ValueError("영역 실패에는 오류 코드와 설명이 필요합니다")
 
 
-type RegionResult = RelationResult | EvaluationResult | SummaryResult
+type RegionResult = RelationResultDto | EvaluationResultDto | SummaryResultDto
 """영역 하나가 성공했을 때의 결과입니다. 영역과 결과 종류의 짝은 보관이 확인합니다."""
 
 
 @dataclass(frozen=True, slots=True)
-class MeetingResult:
+class MeetingResultDto:
     """요청한 모든 영역이 종결된 결과입니다. None은 미요청 영역에만 허용합니다."""
 
     requested: frozenset[AnalysisRegion]
-    relations: RegionSuccess[RelationResult] | RegionFailure | None
-    evaluation: RegionSuccess[EvaluationResult] | RegionFailure | None
-    summary: RegionSuccess[SummaryResult] | RegionFailure | None
+    relations: RegionSuccessDto[RelationResultDto] | RegionFailureDto | None
+    evaluation: RegionSuccessDto[EvaluationResultDto] | RegionFailureDto | None
+    summary: RegionSuccessDto[SummaryResultDto] | RegionFailureDto | None
 
     def __post_init__(self) -> None:
         if not self.requested:

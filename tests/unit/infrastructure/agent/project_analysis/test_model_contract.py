@@ -8,8 +8,8 @@ from openai import BadRequestError
 from tests.unit.application.meeting_analysis import conftest as meetings
 from tests.unit.application.project_analysis import test_values as values
 
-from heymoa.application.dto.meeting_analysis.input import MeetingInput
-from heymoa.application.dto.project_analysis.input import ProjectSnapshot
+from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
+from heymoa.application.dto.project_analysis.input import ProjectSnapshotDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
@@ -25,7 +25,7 @@ snapshot = values.snapshot
 
 @pytest.mark.parametrize("purpose", ["evaluation", "concept_summary"])
 async def test_실제_모델_HTTP는_strict_없이_출력_스키마를_전달합니다(
-    meeting: MeetingInput, snapshot: ProjectSnapshot, purpose: str
+    meeting: MeetingInputDto, snapshot: ProjectSnapshotDto, purpose: str
 ) -> None:
     sent: dict[str, Any] = {}
 

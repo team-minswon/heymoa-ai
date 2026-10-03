@@ -21,13 +21,13 @@ from pathlib import Path
 from typing import Any
 
 from heymoa.application.dto.live import (
-    Change,
-    Citation,
-    ClassificationResult,
-    LiveSnapshot,
-    ModelInput,
+    ChangeDto,
+    CitationDto,
+    ClassificationResultDto,
+    LiveSnapshotDto,
+    ModelInputDto,
 )
-from heymoa.application.dto.live import Utterance as SpokenLine
+from heymoa.application.dto.live import UtteranceDto as SpokenLine
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import Effort
 from heymoa.domain.value_objects.change import CitationRole, Operation
@@ -67,23 +67,23 @@ class FakeClassifier:
     create_every: int = 3
     calls: int = 0
 
-    async def __call__(self, snapshot: LiveSnapshot) -> ClassificationResult:
+    async def __call__(self, snapshot: LiveSnapshotDto) -> ClassificationResultDto:
         self.calls += 1
         batch = tuple(SpokenLine(s.segment_id, s.sequence, s.text, None) for s in snapshot.batch)
-        changes: tuple[Change, ...] = ()
+        changes: tuple[ChangeDto, ...] = ()
         if self.calls % self.create_every == 0:
             changes = (
-                Change(
+                ChangeDto(
                     output_ordinal=0,
                     operation=Operation.CREATE,
                     target=None,
                     kind=_KINDS[self.calls % len(_KINDS)],
                     content=f"세션 {snapshot.note_id.to_string()} cycle {self.calls} 후보",
-                    citations=(Citation(batch[0], CitationRole.SUPPORTS),),
+                    citations=(CitationDto(batch[0], CitationRole.SUPPORTS),),
                 ),
             )
-        return ClassificationResult(
-            model_input=ModelInput((), batch, ()),
+        return ClassificationResultDto(
+            model_input=ModelInputDto((), batch, ()),
             changes=changes,
             drops=(),
             raw_delta_count=len(changes),
@@ -591,11 +591,11 @@ async def _one(
         counter = itertools.count()
         session = payload["session"]
 
-        async def classify(snapshot: LiveSnapshot) -> ClassificationResult:
+        async def classify(snapshot: LiveSnapshotDto) -> ClassificationResultDto:
             result = await live.classify(
                 index.mirror(snapshot), run_key=f"{session}_{next(counter)}"
             )
-            assert isinstance(result, ClassificationResult)
+            assert isinstance(result, ClassificationResultDto)
             return result
 
         target: Any = classify

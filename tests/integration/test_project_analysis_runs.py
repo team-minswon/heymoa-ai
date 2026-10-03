@@ -9,16 +9,16 @@ import pytest
 from sqlalchemy import delete, event, update
 from sqlalchemy.orm import Session, sessionmaker
 
-from heymoa.application.dto.project_analysis.input import ProjectInput
+from heymoa.application.dto.project_analysis.input import ProjectInputDto
 from heymoa.application.dto.project_analysis.job import (
-    ProjectAnalysisJob,
-    ProjectAnalysisRequest,
-    ProjectFailure,
+    ProjectAnalysisJobDto,
+    ProjectAnalysisRequestDto,
+    ProjectFailureDto,
     ProjectPurpose,
-    ProjectSuccess,
+    ProjectSuccessDto,
 )
 from heymoa.application.dto.project_analysis.run import ProjectRunConflictError, ProjectRunStatus
-from heymoa.application.dto.project_analysis.summary import ProjectSummary
+from heymoa.application.dto.project_analysis.summary import ProjectSummaryDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
@@ -52,9 +52,9 @@ def factory(database: TransactionRunner) -> Iterator[Callable[[], Session]]:
 
 
 @pytest.fixture
-def job(inputs: ProjectInput) -> ProjectAnalysisJob:
-    return ProjectAnalysisJob(
-        ProjectAnalysisRequest(
+def job(inputs: ProjectInputDto) -> ProjectAnalysisJobDto:
+    return ProjectAnalysisJobDto(
+        ProjectAnalysisRequestDto(
             new_tsid(),
             ProjectPurpose.CONCEPT_SUMMARY,
             inputs,
@@ -65,17 +65,17 @@ def job(inputs: ProjectInput) -> ProjectAnalysisJob:
     )
 
 
-def success() -> ProjectSuccess:
-    return ProjectSuccess(Tsid(902), ProjectSummary((), "원본 기준", "근거 부족"))
+def success() -> ProjectSuccessDto:
+    return ProjectSuccessDto(Tsid(902), ProjectSummaryDto((), "원본 기준", "근거 부족"))
 
 
 async def test_동시_접수는_첫_실행으로_수렴합니다(
-    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
 ) -> None:
     runs = ProjectAnalysisRunDao(database)
     results = []
 
-    async def accept(value: ProjectAnalysisJob) -> None:
+    async def accept(value: ProjectAnalysisJobDto) -> None:
         results.append(await runs.get_or_create(value))
 
     async with anyio.create_task_group() as group:
@@ -86,7 +86,7 @@ async def test_동시_접수는_첫_실행으로_수렴합니다(
 
 @pytest.mark.parametrize("change", ["input", "callback"])
 async def test_동일_요청의_다른_내용은_충돌입니다(
-    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob, change: str
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto, change: str
 ) -> None:
     runs = ProjectAnalysisRunDao(database)
     await runs.get_or_create(job)
@@ -107,7 +107,7 @@ async def test_동일_요청의_다른_내용은_충돌입니다(
 
 
 async def test_토큰_회전은_충돌이나_보관을_만들지_않습니다(
-    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
 ) -> None:
     runs = ProjectAnalysisRunDao(database)
     first = await runs.get_or_create(job)
@@ -119,7 +119,7 @@ async def test_토큰_회전은_충돌이나_보관을_만들지_않습니다(
 
 
 async def test_종결_재전달은_바이트와_결과_버전을_유지합니다(
-    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
 ) -> None:
     runs = ProjectAnalysisRunDao(database)
     await runs.get_or_create(job)
@@ -128,11 +128,11 @@ async def test_종결_재전달은_바이트와_결과_버전을_유지합니다
     assert await ProjectAnalysisRunDao(database).find_by_id(job.run_id) == saved
     assert await runs.update_result(job.run_id, OWNER, success()) == saved
     with pytest.raises(ProjectRunConflictError):
-        await runs.update_result(job.run_id, OWNER, ProjectFailure("LATE", "늦은 실패"))
+        await runs.update_result(job.run_id, OWNER, ProjectFailureDto("LATE", "늦은 실패"))
 
 
 async def test_끊긴_실행은_한_번_접수로_돌리고_두_번째는_중단으로_닫습니다(
-    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
 ) -> None:
     runs = ProjectAnalysisRunDao(database)
     await runs.get_or_create(job)
@@ -152,7 +152,7 @@ async def test_끊긴_실행은_한_번_접수로_돌리고_두_번째는_중단
 
 
 async def test_담당이_남은_실행은_넘겨받지_않고_종료로_끊긴_실행은_접수로_되돌립니다(
-    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
 ) -> None:
     runs = ProjectAnalysisRunDao(database)
     await runs.get_or_create(job)
@@ -170,7 +170,7 @@ async def test_담당이_남은_실행은_넘겨받지_않고_종료로_끊긴_�
 
 
 async def test_보관_오류는_성공이나_종결로_바뀌지_않습니다(
-    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
 ) -> None:
     runs = ProjectAnalysisRunDao(database)
     await runs.get_or_create(job)
@@ -191,7 +191,7 @@ async def test_보관_오류는_성공이나_종결로_바뀌지_않습니다(
 
 
 async def test_과거_결과의_열린_어휘는_현재_enum으로_재검증하지_않습니다(
-    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
 ) -> None:
     runs = ProjectAnalysisRunDao(database)
     await runs.get_or_create(job)

@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from heymoa.application.dto.live.proposal import Proposal
+from heymoa.application.dto.live.proposal import ProposalDto
 from heymoa.application.identifiers.tsid import Tsid
 
 __all__ = [
@@ -40,7 +40,7 @@ class ProposalIndexWriter(ABC):
     """
 
     @abstractmethod
-    async def upsert_all(self, note_id: Tsid, proposals: Sequence[Proposal]) -> None:
+    async def upsert_all(self, note_id: Tsid, proposals: Sequence[ProposalDto]) -> None:
         """서버 스냅숏의 명제를 색인하고, 그 명제를 낳은 배치 행에 잇습니다.
 
         **같은 것을 두 번 받아도 결과가 같습니다.** cycle 머리와 색인 작업이 스냅숏 전체를

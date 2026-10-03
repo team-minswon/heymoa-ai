@@ -1,7 +1,7 @@
 """프로젝트 두 자리의 케이스를 제품 입력으로 읽습니다.
 
 회의 → 프로젝트 관계 케이스는 후보 검색 뒤의 판정 입력을 고정합니다. 후보 수집은 색인·그래프에 기대어
-순수하게 재현할 수 없어, 카드가 적은 규칙대로 케이스의 `candidates` 에서 `ProjectRelationInput` 을
+순수하게 재현할 수 없어, 카드가 적은 규칙대로 케이스의 `candidates` 에서 `ProjectRelationInputDto` 을
 만듭니다. 프로젝트 개념 요약 케이스는 요청 wire 를 제품 스키마로 읽습니다.
 """
 
@@ -12,16 +12,16 @@ from typing import Any
 
 from benchmarks.meeting.cases import to_meeting_input
 from benchmarks.project.expectations import ProjectRelationExpectation, ProjectSummaryExpectation
-from heymoa.application.dto.meeting_analysis.input import MeetingInput
+from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.dto.meeting_analysis.project_relation import (
-    ProjectRelationInput,
-    ProjectRelationSource,
+    ProjectRelationInputDto,
+    ProjectRelationSourceDto,
 )
 from heymoa.application.dto.project_analysis.input import (
-    ApprovedItem,
-    ApprovedReference,
-    ProjectInput,
-    ProjectSnapshot,
+    ApprovedItemDto,
+    ApprovedReferenceDto,
+    ProjectInputDto,
+    ProjectSnapshotDto,
 )
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.presentation.schemas.project_input import ProjectInputBody
@@ -40,14 +40,14 @@ _EXPECT = "expect"
 
 @dataclass(frozen=True, slots=True)
 class RelationCase:
-    inputs: ProjectRelationInput
+    inputs: ProjectRelationInputDto
     expectation: ProjectRelationExpectation
     """`expect/` 의 같은 이름 파일입니다."""
 
 
 @dataclass(frozen=True, slots=True)
 class SummaryCase:
-    inputs: ProjectInput
+    inputs: ProjectInputDto
     expectation: ProjectSummaryExpectation
 
 
@@ -91,8 +91,8 @@ def _read_expectation(path: Path) -> str:
 
 
 def _to_relation_input(
-    meeting: MeetingInput, snapshot: ProjectSnapshot, candidates: dict[str, list[str]]
-) -> ProjectRelationInput:
+    meeting: MeetingInputDto, snapshot: ProjectSnapshotDto, candidates: dict[str, list[str]]
+) -> ProjectRelationInputDto:
     """명제마다 적힌 후보를 순서대로 싣습니다. 현재가 아닌 항목은 제품 색인처럼 후보에서 뺍니다.
 
     도착 항목은 명제 순으로 후보를 이어 처음 나온 것만 남긴 순서이고, 저장 관계는 도착 항목끼리의 것만 둡니다.
@@ -102,7 +102,7 @@ def _to_relation_input(
     """
     items = {item.reference.id: item for item in snapshot.items}
     sources = tuple(
-        ProjectRelationSource(
+        ProjectRelationSourceDto(
             proposal.reference,
             tuple(
                 items[parse_tsid(item_id)].reference
@@ -112,7 +112,7 @@ def _to_relation_input(
         )
         for proposal in meeting.current_items
     )
-    order: dict[ApprovedReference, ApprovedItem] = {}
+    order: dict[ApprovedReferenceDto, ApprovedItemDto] = {}
     for source in sources:
         for reference in source.candidates:
             order.setdefault(reference, items[reference.id])
@@ -121,4 +121,4 @@ def _to_relation_input(
         for relation in snapshot.relations
         if {relation.source, relation.target} <= order.keys()
     )
-    return ProjectRelationInput(meeting, sources, tuple(order.values()), relations)
+    return ProjectRelationInputDto(meeting, sources, tuple(order.values()), relations)

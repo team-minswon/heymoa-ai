@@ -3,8 +3,8 @@ from dataclasses import replace
 
 from tests.unit.application.project_analysis import test_values as values
 
-from heymoa.application.dto.assignee import SpeakerLabelAssignee
-from heymoa.application.dto.project_analysis.input import ProjectSnapshot
+from heymoa.application.dto.assignee import SpeakerLabelAssigneeDto
+from heymoa.application.dto.project_analysis.input import ProjectSnapshotDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.services.project_references import (
     resolve_approved,
@@ -15,7 +15,7 @@ from heymoa.infrastructure.rendering.project import render_project
 snapshot = values.snapshot
 
 
-def test_이력을_제외한_모델_번호가_현재_승인본으로_복원됩니다(snapshot: ProjectSnapshot) -> None:
+def test_이력을_제외한_모델_번호가_현재_승인본으로_복원됩니다(snapshot: ProjectSnapshotDto) -> None:
     project = replace(
         snapshot, items=(replace(snapshot.items[0], current=False), snapshot.items[1])
     )
@@ -29,7 +29,7 @@ def test_이력을_제외한_모델_번호가_현재_승인본으로_복원됩�
 
 
 def test_저장된_미지의_관계_정의와_담당_기한을_모델에_전달합니다(
-    snapshot: ProjectSnapshot,
+    snapshot: ProjectSnapshotDto,
 ) -> None:
     snapshot = replace(
         snapshot, relations=(replace(snapshot.relations[0], conditions="이전 결정이 유효한 동안"),)
@@ -54,7 +54,7 @@ def test_저장된_미지의_관계_정의와_담당_기한을_모델에_전달�
     )
 
 
-def test_회의_라벨_담당은_회의_ID_없이_라벨만_모델에_보입니다(snapshot: ProjectSnapshot) -> None:
-    action = replace(snapshot.items[1], assignee=SpeakerLabelAssignee(Tsid(9), "S1"))
+def test_회의_라벨_담당은_회의_ID_없이_라벨만_모델에_보입니다(snapshot: ProjectSnapshotDto) -> None:
+    action = replace(snapshot.items[1], assignee=SpeakerLabelAssigneeDto(Tsid(9), "S1"))
     rendered = json.loads(render_project(replace(snapshot, items=(snapshot.items[0], action))))
     assert rendered["project"]["items"][1]["assignee"] == {"type": "SPEAKER_LABEL", "label": "S1"}

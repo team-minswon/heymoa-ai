@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
-from heymoa.application.dto.live.utterance import Utterance
+from heymoa.application.dto.live.utterance import UtteranceDto
 from heymoa.application.identifiers.tsid import Tsid
 
 __all__ = ["BatchUnitDto", "TranscriptUnitRepository"]
@@ -15,7 +15,7 @@ class BatchUnitDto:
     run_key: str
     from_sequence: int
     to_sequence: int
-    segments: tuple[Utterance, ...]
+    segments: tuple[UtteranceDto, ...]
     start_ms: int
 
     @property
@@ -40,7 +40,7 @@ class TranscriptUnitRepository(ABC):
     @abstractmethod
     async def find_lines(
         self, note_id: Tsid, from_sequence: int, to_sequence: int
-    ) -> tuple[Utterance, ...]:
+    ) -> tuple[UtteranceDto, ...]:
         """배치로 남긴 전사 줄을 sequence 순으로 읽습니다. 남기지 못한 줄은 빠집니다.
 
         실시간 cycle 이 앞 맥락을 서버에 다시 묻지 않으려고 씁니다. 빠진 줄이 있는지는

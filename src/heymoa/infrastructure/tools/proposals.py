@@ -13,7 +13,12 @@ from typing import Any
 from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 
-from heymoa.application.dto.notes import NoteProposal, NoteProposals, SpokenLine, WorkspaceNotes
+from heymoa.application.dto.notes import (
+    NoteProposalDto,
+    NoteProposalsDto,
+    SpokenLineDto,
+    WorkspaceNotesDto,
+)
 from heymoa.application.dto.turn_events import ToolTarget
 from heymoa.application.interfaces.proposal_search import FoundProposalDto
 from heymoa.application.policies.chat import RenderingLimits
@@ -107,14 +112,14 @@ def build_proposals_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
 
 
 async def _render_found(
-    context: AgentContext, allowed: WorkspaceNotes, found: list[FoundProposalDto], chars: int
+    context: AgentContext, allowed: WorkspaceNotesDto, found: list[FoundProposalDto], chars: int
 ) -> tuple[str, ToolResult]:
     """찾은 명제를 회의마다 피드의 최신 판으로 싣습니다. 피드를 못 읽은 회의는 그렇다고 밝힙니다."""
     by_note: dict[str, list[str]] = {}
     for each in found:
         by_note.setdefault(each.note_id, []).append(each.proposal_id)
     feeds = await asyncio.gather(*(_read_feed(context, note_id) for note_id in by_note))
-    groups: list[tuple[str, list[NoteProposal]]] = []
+    groups: list[tuple[str, list[NoteProposalDto]]] = []
     unreadable: list[str] = []
     stale = 0
     for (note_id, ids), feed in zip(by_note.items(), feeds, strict=True):
@@ -140,7 +145,7 @@ def _found_notice(unreadable: list[str], stale: int) -> str:
     return " ".join(parts)
 
 
-async def _read_feed(context: AgentContext, note_id: str) -> NoteProposals | None:
+async def _read_feed(context: AgentContext, note_id: str) -> NoteProposalsDto | None:
     try:
         return await context.sources.read_proposals(note_id)
     except ContextUnavailableError as error:
@@ -194,7 +199,7 @@ def build_proposal_open(deps: ToolDeps, around: int) -> BaseTool:
 
 
 async def _read_windows(
-    context: AgentContext, note_id: str, proposal: NoteProposal, around: int
+    context: AgentContext, note_id: str, proposal: NoteProposalDto, around: int
 ) -> list[proposals.Window]:
     """인용 구간을 한꺼번에 읽습니다. 못 읽은 구간은 그 구간만 빠지고 이력은 그대로 갑니다."""
     ranges = proposal.cited_ranges(around)
@@ -206,7 +211,7 @@ async def _read_windows(
 
 async def _read_lines(
     context: AgentContext, note_id: str, first: int, last: int
-) -> tuple[SpokenLine, ...] | None:
+) -> tuple[SpokenLineDto, ...] | None:
     try:
         return await context.sources.read_lines(note_id, first=first, last=last)
     except ContextUnavailableError as error:
@@ -218,7 +223,7 @@ def _head(
     item: str,
     handle: ProposalHandle,
     title: str,
-    proposal: NoteProposal,
+    proposal: NoteProposalDto,
     references: ChatReferences,
 ) -> str:
     note = references.notes.label_of(handle.note_id)

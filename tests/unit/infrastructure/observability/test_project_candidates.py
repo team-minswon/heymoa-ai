@@ -3,11 +3,11 @@
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import Histogram, InMemoryMetricReader, NumberDataPoint, Sum
 
-from heymoa.application.dto.meeting_analysis.report import TargetCollectionReport
+from heymoa.application.dto.meeting_analysis.report import TargetCollectionReportDto
 from heymoa.infrastructure.observability.project_candidates import ProjectCandidatesObserver
 
 
-def _drawn(report: TargetCollectionReport) -> dict[str, tuple[dict[str, object], float]]:
+def _drawn(report: TargetCollectionReportDto) -> dict[str, tuple[dict[str, object], float]]:
     reader = InMemoryMetricReader()
     provider = MeterProvider(metric_readers=[reader])
     try:
@@ -29,7 +29,7 @@ def _drawn(report: TargetCollectionReport) -> dict[str, tuple[dict[str, object],
 
 
 def test_성공한_모으기의_쌍_수와_다시_모은_횟수를_지표로_그립니다() -> None:
-    report = TargetCollectionReport(
+    report = TargetCollectionReportDto(
         3, recollections=1, elapsed_ms=250.0, measured=12, eligible=5, candidates=4, targets=6
     )
     attributes = {"outcome": "success", "error_type": "none"}
@@ -46,7 +46,7 @@ def test_성공한_모으기의_쌍_수와_다시_모은_횟수를_지표로_그
 
 
 def test_실패한_모으기는_오류_유형과_다시_모은_횟수만_그립니다() -> None:
-    report = TargetCollectionReport(3, 2, 40.0, outcome="failure", error_type="CONFLICT")
+    report = TargetCollectionReportDto(3, 2, 40.0, outcome="failure", error_type="CONFLICT")
     attributes = {"outcome": "failure", "error_type": "CONFLICT"}
     assert _drawn(report) == {
         "heymoa.project_candidates.collect": (attributes, 1),

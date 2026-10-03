@@ -9,22 +9,29 @@ from langchain_core.runnables.config import ensure_config, merge_configs
 from pydantic import BaseModel
 
 from heymoa.application.dto.meeting_analysis.agenda import (
-    AgendaDraft,
-    AgendaReadingDraft,
-    AgendaReadingInput,
-    DecisionSynthesisDraft,
-    DecisionSynthesisInput,
-    ReconciliationDraft,
-    ReconciliationInput,
+    AgendaDraftDto,
+    AgendaReadingDraftDto,
+    AgendaReadingInputDto,
+    DecisionSynthesisDraftDto,
+    DecisionSynthesisInputDto,
+    ReconciliationDraftDto,
+    ReconciliationInputDto,
 )
-from heymoa.application.dto.meeting_analysis.assignment import AssignmentDrafts, AssignmentInput
-from heymoa.application.dto.meeting_analysis.input import MeetingInput, MeetingProposal
+from heymoa.application.dto.meeting_analysis.assignment import (
+    AssignmentDraftsDto,
+    AssignmentInputDto,
+)
+from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, MeetingProposalDto
 from heymoa.application.dto.meeting_analysis.project_relation import (
-    ProjectRelationDrafts,
-    ProjectRelationInput,
+    ProjectRelationDraftsDto,
+    ProjectRelationInputDto,
 )
-from heymoa.application.dto.meeting_analysis.refinement import LinkDrafts, LinkInput, LinkPurpose
-from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, EvaluationDrafts
+from heymoa.application.dto.meeting_analysis.refinement import (
+    LinkDraftsDto,
+    LinkInputDto,
+    LinkPurpose,
+)
+from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, EvaluationDraftsDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.judgement import KindCriteria
 from heymoa.application.policies.meeting_analysis import (
@@ -111,7 +118,9 @@ class LangChainMeetingGenerator:
         """같은 회의 입력을 나누는 호출의 배치입니다. 나머지 호출은 입력이 저마다라 지시가 앞에 섭니다."""
         self._evaluation_layout = self._rubric_layout(decision)
 
-    async def generate_evaluation(self, inputs: MeetingInput, run_id: Tsid) -> EvaluationDrafts:
+    async def generate_evaluation(
+        self, inputs: MeetingInputDto, run_id: Tsid
+    ) -> EvaluationDraftsDto:
         evaluation = await self._generate(
             render_meeting(inputs),
             self._policy.evaluation,
@@ -123,7 +132,7 @@ class LangChainMeetingGenerator:
         )
         return evaluation.to_drafts()
 
-    async def link_relations(self, inputs: LinkInput, run_id: Tsid) -> LinkDrafts:
+    async def link_relations(self, inputs: LinkInputDto, run_id: Tsid) -> LinkDraftsDto:
         spec = {
             LinkPurpose.REFINE: self._policy.relation_refine,
             LinkPurpose.ATTACH: self._policy.relation_attach,
@@ -150,7 +159,9 @@ class LangChainMeetingGenerator:
         layout = self._meeting_layout
         return lambda text, sections: layout(f"{text.rstrip()}\n\n{rubric}", sections)
 
-    async def generate_assignments(self, inputs: AssignmentInput, run_id: Tsid) -> AssignmentDrafts:
+    async def generate_assignments(
+        self, inputs: AssignmentInputDto, run_id: Tsid
+    ) -> AssignmentDraftsDto:
         assignments = await self._generate(
             render_assignment_input(inputs),
             self._policy.assignments,
@@ -162,8 +173,8 @@ class LangChainMeetingGenerator:
         return assignments.to_drafts()
 
     async def generate_project_relations(
-        self, inputs: ProjectRelationInput, run_id: Tsid
-    ) -> ProjectRelationDrafts:
+        self, inputs: ProjectRelationInputDto, run_id: Tsid
+    ) -> ProjectRelationDraftsDto:
         relations = await self._generate(
             render_project_relation_input(inputs),
             self._policy.project_relations,
@@ -175,8 +186,8 @@ class LangChainMeetingGenerator:
         return relations.to_drafts()
 
     async def segment_agendas(
-        self, proposals: tuple[MeetingProposal, ...], run_id: Tsid
-    ) -> tuple[AgendaDraft, ...]:
+        self, proposals: tuple[MeetingProposalDto, ...], run_id: Tsid
+    ) -> tuple[AgendaDraftDto, ...]:
         segments = await self._generate(
             render_segmentation(proposals),
             self._policy.agenda_segmentation,
@@ -187,7 +198,9 @@ class LangChainMeetingGenerator:
         )
         return segments.to_drafts()
 
-    async def read_agenda(self, inputs: AgendaReadingInput, run_id: Tsid) -> AgendaReadingDraft:
+    async def read_agenda(
+        self, inputs: AgendaReadingInputDto, run_id: Tsid
+    ) -> AgendaReadingDraftDto:
         reading = await self._generate(
             render_reading(inputs),
             self._policy.agenda_reading,
@@ -199,8 +212,8 @@ class LangChainMeetingGenerator:
         return reading.to_draft()
 
     async def synthesize_decisions(
-        self, inputs: DecisionSynthesisInput, run_id: Tsid
-    ) -> DecisionSynthesisDraft:
+        self, inputs: DecisionSynthesisInputDto, run_id: Tsid
+    ) -> DecisionSynthesisDraftDto:
         cap = self._policy.agenda_summary.max_lead_decisions
         synthesis = await self._generate(
             render_synthesis(inputs, cap),
@@ -213,8 +226,8 @@ class LangChainMeetingGenerator:
         return synthesis.to_draft()
 
     async def reconcile_conclusions(
-        self, inputs: ReconciliationInput, run_id: Tsid
-    ) -> ReconciliationDraft:
+        self, inputs: ReconciliationInputDto, run_id: Tsid
+    ) -> ReconciliationDraftDto:
         reconciliation = await self._generate(
             render_reconciliation(inputs),
             self._policy.agenda_reconciliation,

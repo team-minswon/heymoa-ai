@@ -3,13 +3,13 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, Field, StrictBool, StrictStr
 
-from heymoa.application.dto.assignee import PersonAssignee, SpeakerLabelAssignee
-from heymoa.application.dto.meeting_analysis.input import ParticipantKind, ProposalReference
+from heymoa.application.dto.assignee import PersonAssigneeDto, SpeakerLabelAssigneeDto
+from heymoa.application.dto.meeting_analysis.input import ParticipantKind, ProposalReferenceDto
 from heymoa.application.dto.project_analysis.input import (
-    ApprovedEvidence,
-    ApprovedItem,
-    ApprovedReference,
-    ApprovedRelation,
+    ApprovedEvidenceDto,
+    ApprovedItemDto,
+    ApprovedReferenceDto,
+    ApprovedRelationDto,
 )
 from heymoa.application.identifiers.tsid import CANONICAL_TSID, parse_tsid, validate_tsid_wire
 from heymoa.domain.value_objects.proposal import ProposalKind
@@ -27,16 +27,16 @@ class KnowledgeReferenceBody(ServerBody):
     item_id: KnowledgeTsid
     revision: Annotated[int, Field(strict=True, ge=1, le=INT64_MAX)]
 
-    def to_value(self) -> ApprovedReference:
-        return ApprovedReference(parse_tsid(self.item_id), self.revision)
+    def to_value(self) -> ApprovedReferenceDto:
+        return ApprovedReferenceDto(parse_tsid(self.item_id), self.revision)
 
 
 class _ProjectOriginalProposalBody(ServerBody):
     proposal_id: KnowledgeTsid
     revision: Annotated[int, Field(strict=True, ge=1, le=INT64_MAX)]
 
-    def to_value(self) -> ProposalReference:
-        return ProposalReference(parse_tsid(self.proposal_id), self.revision)
+    def to_value(self) -> ProposalReferenceDto:
+        return ProposalReferenceDto(parse_tsid(self.proposal_id), self.revision)
 
 
 class _ApprovedEvidenceBody(ServerBody):
@@ -46,8 +46,8 @@ class _ApprovedEvidenceBody(ServerBody):
     text: StrictStr
     original_proposal_ref: _ProjectOriginalProposalBody | None
 
-    def to_value(self) -> ApprovedEvidence:
-        return ApprovedEvidence(
+    def to_value(self) -> ApprovedEvidenceDto:
+        return ApprovedEvidenceDto(
             parse_tsid(self.id),
             parse_tsid(self.note_id),
             parse_tsid(self.segment_id),
@@ -63,8 +63,8 @@ class _PersonAssigneeBody(ServerBody):
     id: KnowledgeTsid
     name: StrictStr
 
-    def to_value(self) -> PersonAssignee:
-        return PersonAssignee(ParticipantKind(self.type), parse_tsid(self.id), self.name)
+    def to_value(self) -> PersonAssigneeDto:
+        return PersonAssigneeDto(ParticipantKind(self.type), parse_tsid(self.id), self.name)
 
 
 class _SpeakerLabelAssigneeBody(ServerBody):
@@ -72,8 +72,8 @@ class _SpeakerLabelAssigneeBody(ServerBody):
     note_id: KnowledgeTsid
     label: StrictStr
 
-    def to_value(self) -> SpeakerLabelAssignee:
-        return SpeakerLabelAssignee(parse_tsid(self.note_id), self.label)
+    def to_value(self) -> SpeakerLabelAssigneeDto:
+        return SpeakerLabelAssigneeDto(parse_tsid(self.note_id), self.label)
 
 
 type _KnowledgeAssigneeBody = Annotated[
@@ -92,8 +92,8 @@ class ApprovedItemBody(ServerBody):
     due: date | None = None
     evidence: list[KnowledgeTsid]
 
-    def to_value(self) -> ApprovedItem:
-        return ApprovedItem(
+    def to_value(self) -> ApprovedItemDto:
+        return ApprovedItemDto(
             self.reference.to_value(),
             self.kind,
             self.content,
@@ -117,8 +117,8 @@ class ApprovedRelationBody(ServerBody):
     conditions: StrictStr | None
     evidence: list[KnowledgeTsid]
 
-    def to_value(self) -> ApprovedRelation:
-        return ApprovedRelation(
+    def to_value(self) -> ApprovedRelationDto:
+        return ApprovedRelationDto(
             parse_tsid(self.id),
             self.source.to_value(),
             self.target.to_value(),

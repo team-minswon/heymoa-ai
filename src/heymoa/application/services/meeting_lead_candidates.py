@@ -12,10 +12,10 @@
 from collections.abc import Mapping
 
 from heymoa.application.dto.meeting_analysis.input import (
-    MeetingInput,
-    MeetingProposal,
-    MeetingUtterance,
-    ProposalReference,
+    MeetingInputDto,
+    MeetingProposalDto,
+    MeetingUtteranceDto,
+    ProposalReferenceDto,
 )
 from heymoa.application.policies.meeting_analysis import AgendaSummaryPolicy
 from heymoa.application.services.meeting_agendas import Agendas
@@ -26,15 +26,17 @@ __all__ = ["lead_candidates"]
 
 
 def lead_candidates(
-    inputs: MeetingInput, agendas: Agendas, policy: AgendaSummaryPolicy
-) -> tuple[MeetingProposal, ...]:
+    inputs: MeetingInputDto, agendas: Agendas, policy: AgendaSummaryPolicy
+) -> tuple[MeetingProposalDto, ...]:
     """결정 종합에 싣는 도입 후보입니다. 정책이 거르기를 끄면 결정·할 일 전부입니다."""
     if policy.screen_lead_candidates:
         return _select_lead_candidates(inputs, agendas)
     return _list_lead_items(inputs, agendas)
 
 
-def _select_lead_candidates(inputs: MeetingInput, agendas: Agendas) -> tuple[MeetingProposal, ...]:
+def _select_lead_candidates(
+    inputs: MeetingInputDto, agendas: Agendas
+) -> tuple[MeetingProposalDto, ...]:
     """할 일 전부와 합의 신호가 있는 결정을 발화 순으로 돌려줍니다.
 
     회의의 화자가 한 명 이하면 신호가 생길 수 없으므로 거르지 않습니다.
@@ -59,7 +61,7 @@ def _select_lead_candidates(inputs: MeetingInput, agendas: Agendas) -> tuple[Mee
     )
 
 
-def _list_lead_items(inputs: MeetingInput, agendas: Agendas) -> tuple[MeetingProposal, ...]:
+def _list_lead_items(inputs: MeetingInputDto, agendas: Agendas) -> tuple[MeetingProposalDto, ...]:
     """거르기 전의 도입 후보, 곧 결정·할 일 전부를 발화 순으로 돌려줍니다."""
     order = _order(agendas)
     return tuple(
@@ -70,14 +72,14 @@ def _list_lead_items(inputs: MeetingInput, agendas: Agendas) -> tuple[MeetingPro
     )
 
 
-def _order(agendas: Agendas) -> dict[ProposalReference, int]:
+def _order(agendas: Agendas) -> dict[ProposalReferenceDto, int]:
     return {ref: i for i, ref in enumerate(r for u in agendas.units for r in u.proposals)}
 
 
 def _is_followed(
-    proposal: MeetingProposal,
-    agenda_of: Mapping[ProposalReference, int],
-    order: Mapping[ProposalReference, int],
+    proposal: MeetingProposalDto,
+    agenda_of: Mapping[ProposalReferenceDto, int],
+    order: Mapping[ProposalReferenceDto, int],
     last_action: Mapping[int, int],
 ) -> bool:
     """같은 안건에서 신호가 있는 할 일이 이 결정보다 뒤에 있습니다."""
@@ -89,7 +91,7 @@ def _is_followed(
     )
 
 
-def _has_reply(utterances: tuple[MeetingUtterance, ...], proposal: MeetingProposal) -> bool:
+def _has_reply(utterances: tuple[MeetingUtteranceDto, ...], proposal: MeetingProposalDto) -> bool:
     cited_ids = {c.segment_id for c in proposal.citations}
     cited = [u for u in utterances if u.id in cited_ids]
     if not cited:

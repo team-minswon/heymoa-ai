@@ -12,20 +12,23 @@ import pytest
 from tests.doubles.ports import idle_indexing
 from tests.doubles.run_claims import claim, drops, reclaim_expired
 
-from heymoa.application.dto.meeting_analysis.input import MeetingInput
-from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob, MeetingAnalysisRequest
+from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
+from heymoa.application.dto.meeting_analysis.job import (
+    MeetingAnalysisJobDto,
+    MeetingAnalysisRequestDto,
+)
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
-    RegionFailure,
+    RegionFailureDto,
     RegionResult,
-    RegionSuccess,
+    RegionSuccessDto,
 )
 from heymoa.application.dto.meeting_analysis.run import (
-    ArchivedRegion,
+    ArchivedRegionDto,
     MeetingAnalysisRunDto,
     MeetingRunStatus,
 )
-from heymoa.application.dto.project_knowledge import KnowledgeReader
+from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_execution import MeetingExecutionService
@@ -50,7 +53,7 @@ class MemoryRuns:
         self.rows: dict[Tsid, MeetingAnalysisRunDto] = {}
         self.clock = clock or Clock()
 
-    async def get_or_create(self, job: MeetingAnalysisJob) -> MeetingAnalysisRunDto:
+    async def get_or_create(self, job: MeetingAnalysisJobDto) -> MeetingAnalysisRunDto:
         for run in self.rows.values():
             if run.request_id == job.request_id:
                 return run
@@ -92,12 +95,12 @@ class MemoryRuns:
         run_id: Tsid,
         claimed_by: Tsid,
         region: AnalysisRegion,
-        result: RegionSuccess[RegionResult] | RegionFailure,
+        result: RegionSuccessDto[RegionResult] | RegionFailureDto,
     ) -> MeetingAnalysisRunDto:
         archived = (
-            ArchivedRegion(region, None, None, result)
-            if isinstance(result, RegionFailure)
-            else ArchivedRegion(region, result.version, b"{}", None)
+            ArchivedRegionDto(region, None, None, result)
+            if isinstance(result, RegionFailureDto)
+            else ArchivedRegionDto(region, result.version, b"{}", None)
         )
         return self._put(self.rows[run_id].record_region(claimed_by, archived))
 
@@ -119,7 +122,7 @@ class Generation:
         self.rival: Tsid | None = None
         """있으면 준비를 기다리는 사이 다른 태스크가 이 소유자로 먼저 시작합니다."""
 
-    async def find_failure(self, job: MeetingAnalysisJob) -> RegionFailure | None:
+    async def find_failure(self, job: MeetingAnalysisJobDto) -> RegionFailureDto | None:
         self.seen.extend((run.status, run.claimed_by) for run in self.runs.rows.values())
         if self.rival is not None:
             for run_id in list(self.runs.rows):
@@ -127,11 +130,11 @@ class Generation:
         return None
 
     async def generate_regions(
-        self, job: MeetingAnalysisJob, failure: RegionFailure | None
-    ) -> AsyncGenerator[tuple[AnalysisRegion, RegionSuccess[RegionResult] | RegionFailure]]:
+        self, job: MeetingAnalysisJobDto, failure: RegionFailureDto | None
+    ) -> AsyncGenerator[tuple[AnalysisRegion, RegionSuccessDto[RegionResult] | RegionFailureDto]]:
         self.generated.append(job.run_id)
         for region in sorted(job.requested):
-            yield region, RegionFailure("FAILED", "실패했습니다.")
+            yield region, RegionFailureDto("FAILED", "실패했습니다.")
 
 
 class Notifier:
@@ -157,22 +160,22 @@ def _service(runs: MemoryRuns, generation: Generation) -> MeetingExecutionServic
 
 
 @pytest.fixture
-def request_body(meeting: MeetingInput) -> MeetingAnalysisRequest:
-    return MeetingAnalysisRequest(
+def request_body(meeting: MeetingInputDto) -> MeetingAnalysisRequestDto:
+    return MeetingAnalysisRequestDto(
         new_tsid(),
         meeting,
         REGIONS,
         CallbackTarget("https://server.test/callback", None),
-        KnowledgeReader(Tsid(1), Tsid(2)),
+        KnowledgeReaderDto(Tsid(1), Tsid(2)),
     )
 
 
 async def _running(
-    runs: MemoryRuns, request: MeetingAnalysisRequest, owner: Tsid
+    runs: MemoryRuns, request: MeetingAnalysisRequestDto, owner: Tsid
 ) -> MeetingAnalysisRunDto:
     """다른 태스크가 이 요청을 시작해 둔 모양입니다."""
     run = await runs.get_or_create(
-        MeetingAnalysisJob(
+        MeetingAnalysisJobDto(
             request.request_id,
             new_tsid(),
             request.inputs,
@@ -186,7 +189,7 @@ async def _running(
 
 
 async def test_준비를_기다리는_동안에는_실행_소유자를_세우지_않습니다(
-    request_body: MeetingAnalysisRequest,
+    request_body: MeetingAnalysisRequestDto,
 ) -> None:
     runs = MemoryRuns()
     generation = Generation(runs)
@@ -197,7 +200,7 @@ async def test_준비를_기다리는_동안에는_실행_소유자를_세우지
 
 
 async def test_소유자는_세운_시각부터_담당_길이만큼_실행을_가집니다(
-    request_body: MeetingAnalysisRequest,
+    request_body: MeetingAnalysisRequestDto,
 ) -> None:
     runs = MemoryRuns()
 
@@ -205,8 +208,10 @@ async def test_소유자는_세운_시각부터_담당_길이만큼_실행을_�
         leases: list[datetime | None]
 
         async def generate_regions(
-            self, job: MeetingAnalysisJob, failure: RegionFailure | None
-        ) -> AsyncGenerator[tuple[AnalysisRegion, RegionSuccess[RegionResult] | RegionFailure]]:
+            self, job: MeetingAnalysisJobDto, failure: RegionFailureDto | None
+        ) -> AsyncGenerator[
+            tuple[AnalysisRegion, RegionSuccessDto[RegionResult] | RegionFailureDto]
+        ]:
             self.leases = [run.claimed_until for run in self.runs.rows.values()]
             async for item in super().generate_regions(job, failure):
                 yield item
@@ -218,7 +223,7 @@ async def test_소유자는_세운_시각부터_담당_길이만큼_실행을_�
 
 
 async def test_담당이_남은_실행은_건드리지_않고_메시지를_남깁니다(
-    request_body: MeetingAnalysisRequest,
+    request_body: MeetingAnalysisRequestDto,
 ) -> None:
     runs = MemoryRuns()
     generation = Generation(runs)
@@ -230,7 +235,7 @@ async def test_담당이_남은_실행은_건드리지_않고_메시지를_남�
 
 
 async def test_담당이_지난_실행은_다른_태스크가_처음부터_이어_받습니다(
-    request_body: MeetingAnalysisRequest,
+    request_body: MeetingAnalysisRequestDto,
 ) -> None:
     runs = MemoryRuns()
     generation = Generation(runs)
@@ -249,7 +254,7 @@ async def test_담당이_지난_실행은_다른_태스크가_처음부터_이�
 
 
 async def test_준비를_기다리는_사이_다른_태스크가_시작했으면_오류_없이_메시지를_남깁니다(
-    request_body: MeetingAnalysisRequest,
+    request_body: MeetingAnalysisRequestDto,
 ) -> None:
     runs = MemoryRuns()
     generation = Generation(runs)
@@ -261,14 +266,16 @@ async def test_준비를_기다리는_사이_다른_태스크가_시작했으면
 
 
 async def test_취소가_아닌_예외로_끝나면_그_자리에서_담당을_놓습니다(
-    request_body: MeetingAnalysisRequest,
+    request_body: MeetingAnalysisRequestDto,
 ) -> None:
     runs = MemoryRuns()
 
     class Broken(Generation):
         async def generate_regions(
-            self, job: MeetingAnalysisJob, failure: RegionFailure | None
-        ) -> AsyncGenerator[tuple[AnalysisRegion, RegionSuccess[RegionResult] | RegionFailure]]:
+            self, job: MeetingAnalysisJobDto, failure: RegionFailureDto | None
+        ) -> AsyncGenerator[
+            tuple[AnalysisRegion, RegionSuccessDto[RegionResult] | RegionFailureDto]
+        ]:
             raise RuntimeError("모델 경로가 깨졌습니다")
             yield  # pragma: no cover
 
@@ -280,7 +287,7 @@ async def test_취소가_아닌_예외로_끝나면_그_자리에서_담당을_�
 
 
 async def test_종료로_끊긴_실행은_접수로_되돌리기만_하고_담당을_따로_놓지_않습니다(
-    request_body: MeetingAnalysisRequest,
+    request_body: MeetingAnalysisRequestDto,
 ) -> None:
     """되돌리기가 담당도 지웁니다. 종료 중 쓰기를 한 번으로 줄입니다."""
 
@@ -300,8 +307,10 @@ async def test_종료로_끊긴_실행은_접수로_되돌리기만_하고_담�
 
     class Stopped(Generation):
         async def generate_regions(
-            self, job: MeetingAnalysisJob, failure: RegionFailure | None
-        ) -> AsyncGenerator[tuple[AnalysisRegion, RegionSuccess[RegionResult] | RegionFailure]]:
+            self, job: MeetingAnalysisJobDto, failure: RegionFailureDto | None
+        ) -> AsyncGenerator[
+            tuple[AnalysisRegion, RegionSuccessDto[RegionResult] | RegionFailureDto]
+        ]:
             raise asyncio.CancelledError
             yield  # pragma: no cover
 
@@ -313,7 +322,7 @@ async def test_종료로_끊긴_실행은_접수로_되돌리기만_하고_담�
 
 
 async def test_담당을_못_놓아도_원래_예외를_올리고_WARNING_을_남깁니다(
-    request_body: MeetingAnalysisRequest, caplog: pytest.LogCaptureFixture
+    request_body: MeetingAnalysisRequestDto, caplog: pytest.LogCaptureFixture
 ) -> None:
     """정리 실패가 원래 실패를 가리면 큐 로그에 DB 오류만 남아 어디서 깨졌는지 모릅니다."""
 
@@ -331,8 +340,10 @@ async def test_담당을_못_놓아도_원래_예외를_올리고_WARNING_을_�
 
     class Broken(Generation):
         async def generate_regions(
-            self, job: MeetingAnalysisJob, failure: RegionFailure | None
-        ) -> AsyncGenerator[tuple[AnalysisRegion, RegionSuccess[RegionResult] | RegionFailure]]:
+            self, job: MeetingAnalysisJobDto, failure: RegionFailureDto | None
+        ) -> AsyncGenerator[
+            tuple[AnalysisRegion, RegionSuccessDto[RegionResult] | RegionFailureDto]
+        ]:
             raise RuntimeError("모델 경로가 깨졌습니다")
             yield  # pragma: no cover
 
@@ -343,7 +354,7 @@ async def test_담당을_못_놓아도_원래_예외를_올리고_WARNING_을_�
 
 
 async def test_넘겨받힌_뒤의_늦은_쓰기는_소유자_비교에_막혀_못_잡은_것으로_끝납니다(
-    request_body: MeetingAnalysisRequest,
+    request_body: MeetingAnalysisRequestDto,
 ) -> None:
     runs = MemoryRuns()
 
@@ -351,11 +362,13 @@ async def test_넘겨받힌_뒤의_늦은_쓰기는_소유자_비교에_막혀_�
         """한 판이 담당을 넘기는 사이 다른 태스크가 넘겨받습니다."""
 
         async def generate_regions(
-            self, job: MeetingAnalysisJob, failure: RegionFailure | None
-        ) -> AsyncGenerator[tuple[AnalysisRegion, RegionSuccess[RegionResult] | RegionFailure]]:
+            self, job: MeetingAnalysisJobDto, failure: RegionFailureDto | None
+        ) -> AsyncGenerator[
+            tuple[AnalysisRegion, RegionSuccessDto[RegionResult] | RegionFailureDto]
+        ]:
             self.runs.clock.now = NOW + timedelta(seconds=LEASE_SECONDS)
             await self.runs.try_update(job.run_id, reclaim_expired)
-            yield AnalysisRegion.RELATIONS, RegionFailure("FAILED", "실패했습니다.")
+            yield AnalysisRegion.RELATIONS, RegionFailureDto("FAILED", "실패했습니다.")
 
     delivered = await _service(runs, Overdue(runs)).execute_queued(request_body, NOW)
 

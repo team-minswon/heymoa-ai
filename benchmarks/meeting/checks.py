@@ -12,7 +12,7 @@ from benchmarks.experiment.recording import Row
 from benchmarks.grading.rule_checks import RuleCheck, Verdict
 from benchmarks.meeting.outputs import ProducedReference, ProducedRelation, RegionOutputs
 from benchmarks.meeting.vocabulary import meeting_rule
-from heymoa.application.dto.meeting_analysis.input import MeetingInput, MeetingProposal
+from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, MeetingProposalDto
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.domain.value_objects.meeting_relation import RelationJudgment
 
@@ -40,7 +40,7 @@ class MeetingRule(StrEnum):
     SUMMARY_UNCHECKED = "summary_unchecked"
 
 
-def check_outputs(row: Row, inputs: MeetingInput) -> tuple[RuleCheck, ...]:
+def check_outputs(row: Row, inputs: MeetingInputDto) -> tuple[RuleCheck, ...]:
     """산출이 입력에 비춰 지켜야 하는 규칙입니다. 기대값은 보지 않습니다."""
     outputs = RegionOutputs.from_row(row)
     proposals = {item.reference.id.to_string(): item for item in inputs.proposals}
@@ -87,7 +87,7 @@ def _region_checks(row: Row, outputs: RegionOutputs) -> Iterator[RuleCheck]:
 
 
 def _relation_checks(
-    unit: str, relation: ProducedRelation, proposals: dict[str, MeetingProposal]
+    unit: str, relation: ProducedRelation, proposals: dict[str, MeetingProposalDto]
 ) -> tuple[RuleCheck, RuleCheck]:
     if relation.judgment is RelationJudgment.UNCERTAIN:
         cited = RuleCheck(
@@ -100,7 +100,7 @@ def _relation_checks(
 
 
 def _kind_check(
-    unit: str, relation: ProducedRelation, proposals: dict[str, MeetingProposal]
+    unit: str, relation: ProducedRelation, proposals: dict[str, MeetingProposalDto]
 ) -> RuleCheck:
     source, target = proposals.get(relation.source.id), proposals.get(relation.target.id)
     if source is None or target is None:
@@ -148,7 +148,7 @@ def _outside(citations: tuple[str, ...], utterances: frozenset[str]) -> str | No
 
 
 def _stale(
-    references: tuple[ProducedReference, ...], proposals: dict[str, MeetingProposal]
+    references: tuple[ProducedReference, ...], proposals: dict[str, MeetingProposalDto]
 ) -> str | None:
     for reference in references:
         found = proposals.get(reference.id)

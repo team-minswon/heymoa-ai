@@ -1,13 +1,13 @@
 import json
 from typing import Any
 
-from heymoa.application.dto.project_analysis.input import ProjectSnapshot
+from heymoa.application.dto.project_analysis.input import ProjectSnapshotDto
 from heymoa.infrastructure.rendering.project_assignee import render_due, render_project_assignee
 
 __all__ = ["render_project"]
 
 
-def render_project(project: ProjectSnapshot) -> str:
+def render_project(project: ProjectSnapshotDto) -> str:
     return json.dumps(
         {"project": _approved(project)},
         ensure_ascii=False,
@@ -16,7 +16,7 @@ def render_project(project: ProjectSnapshot) -> str:
 
 
 # 모델 입력 한 덩어리의 모양을 한 자리에서 읽히게 두려고 쪼개지 않습니다.
-def _approved(project: ProjectSnapshot) -> dict[str, Any]:
+def _approved(project: ProjectSnapshotDto) -> dict[str, Any]:
     items = project.item_numbers()
     evidence = project.evidence_numbers()
     return {

@@ -3,9 +3,9 @@ from datetime import UTC, datetime
 
 import pytest
 
-from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, RegionFailure
+from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, RegionFailureDto
 from heymoa.application.dto.meeting_analysis.run import (
-    ArchivedRegion,
+    ArchivedRegionDto,
     MeetingAnalysisRunDto,
     MeetingRunConflictError,
     MeetingRunStatus,
@@ -14,9 +14,9 @@ from heymoa.application.identifiers.tsid import Tsid
 
 OWNER = Tsid(10)
 LEASE = datetime(2026, 9, 29, 10, 1, tzinfo=UTC)
-RELATION = ArchivedRegion(AnalysisRegion.RELATIONS, Tsid(20), b'{"relations":[]}', None)
-EVALUATION = ArchivedRegion(
-    AnalysisRegion.EVALUATION, None, None, RegionFailure("FAILED", "실패했습니다.")
+RELATION = ArchivedRegionDto(AnalysisRegion.RELATIONS, Tsid(20), b'{"relations":[]}', None)
+EVALUATION = ArchivedRegionDto(
+    AnalysisRegion.EVALUATION, None, None, RegionFailureDto("FAILED", "실패했습니다.")
 )
 
 
@@ -68,11 +68,11 @@ def test_중단은_보관한_결과를_보존합니다(accepted: MeetingAnalysis
     terminal = partial.interrupt(OWNER)
     assert terminal.results == (
         RELATION,
-        ArchivedRegion(
+        ArchivedRegionDto(
             AnalysisRegion.EVALUATION,
             None,
             None,
-            RegionFailure("EXECUTION_INTERRUPTED", "실행이 중단되어 새 생성 요청이 필요합니다."),
+            RegionFailureDto("EXECUTION_INTERRUPTED", "실행이 중단되어 새 생성 요청이 필요합니다."),
         ),
     )
 

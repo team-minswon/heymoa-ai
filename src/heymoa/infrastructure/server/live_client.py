@@ -2,12 +2,12 @@ from collections.abc import Mapping
 
 import httpx
 
-from heymoa.application.dto.live import LiveSnapshot
+from heymoa.application.dto.live import LiveSnapshotDto
 from heymoa.application.dto.live.dispatch import (
-    ApplyResult,
-    MeetingDiscovery,
+    ApplyResultDto,
+    MeetingDiscoveryDto,
 )
-from heymoa.application.dto.live.segments import SegmentPage
+from heymoa.application.dto.live.segments import SegmentPageDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.errors import (
     LiveContextError,
@@ -75,17 +75,17 @@ class HttpLiveClient(LiveSource, LiveRuns):
 
     async def discover_meetings(
         self, following: tuple[Tsid, ...] = ()
-    ) -> tuple[MeetingDiscovery, ...]:
+    ) -> tuple[MeetingDiscoveryDto, ...]:
         path = "/internal/v1/notes/transcript-cursors"
         params = {"noteId": [to_wire_tsid(note_id) for note_id in following]} if following else None
         response = await self._get(path, params=params, failure_type=LiveRetryableError)
         body = read_success(
             response, path, SuccessResponse[DiscoveryBody], LiveRetryableError, _READ_ERROR_CODES
         ).data
-        discoveries: list[MeetingDiscovery] = []
+        discoveries: list[MeetingDiscoveryDto] = []
         for item in body.notes:
             discoveries.append(
-                MeetingDiscovery(
+                MeetingDiscoveryDto(
                     note_id=parse_wire_tsid(item.note_id, path),
                     meeting_ended=item.meeting_ended,
                     max_sequence=item.max_sequence,
@@ -94,7 +94,7 @@ class HttpLiveClient(LiveSource, LiveRuns):
             )
         return tuple(discoveries)
 
-    async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
+    async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPageDto:
         note_wire = to_wire_tsid(note_id)
         if not 0 <= after_sequence <= INT64_MAX:
             raise LiveContractError("segments: after_sequence가 signed int64 범위 밖입니다")
@@ -113,7 +113,7 @@ class HttpLiveClient(LiveSource, LiveRuns):
         body = read_success(
             response, path, SuccessResponse[SegmentsBody], LiveRetryableError, _READ_ERROR_CODES
         ).data
-        return SegmentPage(
+        return SegmentPageDto(
             note_id=note_id,
             meeting_ended=body.meeting_ended,
             boundary_sequence=body.boundary_sequence,
@@ -122,7 +122,7 @@ class HttpLiveClient(LiveSource, LiveRuns):
 
     async def load_snapshot(
         self, note_id: Tsid, *, from_sequence: int, to_sequence: int
-    ) -> LiveSnapshot:
+    ) -> LiveSnapshotDto:
         context_from_sequence = (
             max(1, from_sequence - self._max_context_segments) if from_sequence > 1 else None
         )
@@ -130,7 +130,7 @@ class HttpLiveClient(LiveSource, LiveRuns):
 
     async def load_batch_snapshot(
         self, note_id: Tsid, *, from_sequence: int, to_sequence: int
-    ) -> LiveSnapshot:
+    ) -> LiveSnapshotDto:
         return await self._read_snapshot(note_id, from_sequence, to_sequence, None)
 
     async def _read_snapshot(
@@ -139,7 +139,7 @@ class HttpLiveClient(LiveSource, LiveRuns):
         from_sequence: int,
         to_sequence: int,
         context_from_sequence: int | None,
-    ) -> LiveSnapshot:
+    ) -> LiveSnapshotDto:
         note_wire = to_wire_tsid(note_id)
         if not 1 <= from_sequence <= to_sequence <= INT64_MAX:
             raise LiveContractError("snapshot: sequence 범위가 올바르지 않습니다")
@@ -175,7 +175,7 @@ class HttpLiveClient(LiveSource, LiveRuns):
             raise LiveContractError(f"{path}: 응답 beforeSequence 범위가 요청과 다릅니다")
         return to_snapshot(body, path, context_from_sequence=context_from_sequence)
 
-    async def apply_run(self, note_id: Tsid, *, run_key: str, payload: bytes) -> ApplyResult:
+    async def apply_run(self, note_id: Tsid, *, run_key: str, payload: bytes) -> ApplyResultDto:
         note_wire = to_wire_tsid(note_id)
         run_wire = to_wire_run_id(run_key)
         path = f"/internal/v1/notes/{note_wire}/transcript-analysis-runs/{run_wire}"
@@ -209,9 +209,9 @@ class HttpLiveClient(LiveSource, LiveRuns):
             raise LiveContractError(f"{path}: 응답 runId가 요청과 다릅니다")
         if body.status is ApplyStatus.IN_PROGRESS or body.status in _REJECTED_STATUSES:
             raise LiveContractError(f"{path}: HTTP 200 status가 apply 계약과 다릅니다")
-        return ApplyResult(status=ApplyStatus(body.status))
+        return ApplyResultDto(status=ApplyStatus(body.status))
 
-    async def recover_run(self, note_id: Tsid, *, run_key: str) -> ApplyResult | None:
+    async def recover_run(self, note_id: Tsid, *, run_key: str) -> ApplyResultDto | None:
         """같은 runId 의 결과를 되읽습니다."""
         note_wire = to_wire_tsid(note_id)
         run_wire = to_wire_run_id(run_key)
@@ -234,8 +234,8 @@ class HttpLiveClient(LiveSource, LiveRuns):
         if body.status in _REJECTED_STATUSES:
             if body.rejection_reason is None:
                 raise LiveContractError(f"{path}: 거절된 run 에 rejectionReason 이 없습니다")
-            return ApplyResult(ApplyStatus(body.status), body.rejection_reason)
-        return ApplyResult(status=ApplyStatus(body.status))
+            return ApplyResultDto(ApplyStatus(body.status), body.rejection_reason)
+        return ApplyResultDto(status=ApplyStatus(body.status))
 
     async def _get(
         self,

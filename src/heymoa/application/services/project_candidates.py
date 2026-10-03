@@ -6,20 +6,20 @@ import time
 from collections.abc import Callable
 from dataclasses import replace
 
-from heymoa.application.dto.knowledge_graph import GraphTraversal
-from heymoa.application.dto.meeting_analysis.input import MeetingInput, MeetingProposal
+from heymoa.application.dto.knowledge_graph import GraphTraversalDto
+from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, MeetingProposalDto
 from heymoa.application.dto.meeting_analysis.project_relation import (
-    ProjectRelationInput,
-    ProjectRelationSource,
+    ProjectRelationInputDto,
+    ProjectRelationSourceDto,
 )
-from heymoa.application.dto.meeting_analysis.report import TargetCollectionReport
+from heymoa.application.dto.meeting_analysis.report import TargetCollectionReportDto
 from heymoa.application.dto.project_analysis.input import (
-    ApprovedItem,
-    ApprovedReference,
-    ApprovedRelation,
+    ApprovedItemDto,
+    ApprovedReferenceDto,
+    ApprovedRelationDto,
 )
 from heymoa.application.dto.project_knowledge import (
-    KnowledgeReader,
+    KnowledgeReaderDto,
     KnowledgeReadError,
     KnowledgeReadFailure,
 )
@@ -59,8 +59,8 @@ class ProjectCandidateService:
         self._monotonic = monotonic
 
     async def collect_targets(
-        self, reader: KnowledgeReader, inputs: MeetingInput
-    ) -> ProjectRelationInput:
+        self, reader: KnowledgeReaderDto, inputs: MeetingInputDto
+    ) -> ProjectRelationInputDto:
         """이번 회의의 현재 명제마다 후보를 고르고, 후보에서 저장된 관계를 따라 이웃을 더합니다.
 
         현재 명제가 없으면 서버도 색인도 읽지 않습니다. 모으는 도중 다른 확정이 승인 버전을 올리거나 다른
@@ -72,7 +72,7 @@ class ProjectCandidateService:
         """
         proposals = inputs.current_items
         if not proposals:
-            return ProjectRelationInput(inputs, (), (), ())
+            return ProjectRelationInputDto(inputs, (), (), ())
         started = self._monotonic()
         recollections = 0
         while (
@@ -83,12 +83,12 @@ class ProjectCandidateService:
 
     async def _attempt(
         self,
-        reader: KnowledgeReader,
-        inputs: MeetingInput,
-        proposals: tuple[MeetingProposal, ...],
+        reader: KnowledgeReaderDto,
+        inputs: MeetingInputDto,
+        proposals: tuple[MeetingProposalDto, ...],
         recollections: int,
         started: float,
-    ) -> ProjectRelationInput | None:
+    ) -> ProjectRelationInputDto | None:
         """따라잡고 한 번 모읍니다. 다시 모을 충돌이면 None 이고, 끝나면 성공이든 실패든 보고를 남깁니다."""
         expected = inputs.approval_version if recollections == 0 else None
         try:
@@ -126,11 +126,11 @@ class ProjectCandidateService:
 
     async def _collect_at_version(
         self,
-        reader: KnowledgeReader,
-        inputs: MeetingInput,
-        proposals: tuple[MeetingProposal, ...],
+        reader: KnowledgeReaderDto,
+        inputs: MeetingInputDto,
+        proposals: tuple[MeetingProposalDto, ...],
         version: int,
-    ) -> tuple[ProjectRelationInput, TargetCollectionReport]:
+    ) -> tuple[ProjectRelationInputDto, TargetCollectionReportDto]:
         """승인 버전 하나로 후보를 고르고 넓혀, 모은 입력과 그 보고를 돌려줍니다.
 
         Raises:
@@ -145,28 +145,28 @@ class ProjectCandidateService:
         if await self._index.find_version(inputs.project_id) != version:
             raise KnowledgeReadError(KnowledgeReadFailure.CONFLICT)
         sources = tuple(
-            ProjectRelationSource(
+            ProjectRelationSourceDto(
                 item.reference,
                 tuple(reference for reference in references if reference in targets),
             )
             for item, references in zip(proposals, chosen, strict=True)
         )
-        report = TargetCollectionReport(
+        report = TargetCollectionReportDto(
             len(proposals),
             measured=measured.pairs,
             eligible=sum(map(len, eligible)),
             candidates=sum(map(len, chosen)),
             targets=len(targets),
         )
-        return ProjectRelationInput(inputs, sources, tuple(targets.values()), relations), report
+        return ProjectRelationInputDto(inputs, sources, tuple(targets.values()), relations), report
 
     async def _expand_targets(
         self,
-        reader: KnowledgeReader,
+        reader: KnowledgeReaderDto,
         project_id: Tsid,
         version: int,
-        start: tuple[ApprovedReference, ...],
-    ) -> tuple[dict[ApprovedReference, ApprovedItem], tuple[ApprovedRelation, ...]]:
+        start: tuple[ApprovedReferenceDto, ...],
+    ) -> tuple[dict[ApprovedReferenceDto, ApprovedItemDto], tuple[ApprovedRelationDto, ...]]:
         """후보를 색인에서 읽고 저장된 관계를 따라 현재 이웃을 더합니다. 관계는 실은 항목끼리의 것만 둡니다."""
         if not start:
             return {}, ()
@@ -176,7 +176,7 @@ class ProjectCandidateService:
         }
         traversal = await self._graph.traverse(
             reader,
-            GraphTraversal(
+            GraphTraversalDto(
                 project_id, version, start, TraversalDirection.BOTH, self._policy.expansion_depth
             ),
         )
@@ -192,7 +192,7 @@ class ProjectCandidateService:
 
     def _candidates_of(
         self, eligible: tuple[KnowledgeScoreDto, ...]
-    ) -> tuple[ApprovedReference, ...]:
+    ) -> tuple[ApprovedReferenceDto, ...]:
         """문턱을 넘은 항목을 두 축 순위로 합쳐 후보 상한까지 고릅니다.
 
         의미 축은 임베딩이 있는 항목끼리만 세우고, 동점은 항목 id 순입니다.
@@ -211,8 +211,8 @@ class ProjectCandidateService:
 
 def _failure(
     proposals: int, recollections: int, error_type: str, elapsed_ms: float
-) -> TargetCollectionReport:
+) -> TargetCollectionReportDto:
     """모으기를 끝내지 못한 한 번입니다. 쌍과 도착 항목의 수는 없습니다."""
-    return TargetCollectionReport(
+    return TargetCollectionReportDto(
         proposals, recollections, elapsed_ms, outcome="failure", error_type=error_type
     )

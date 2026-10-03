@@ -16,8 +16,8 @@ from dataclasses import dataclass
 
 import anyio
 
-from heymoa.application.dto.live.proposal import Proposal
-from heymoa.application.dto.relations import RelationCounts, RelationQuery
+from heymoa.application.dto.live.proposal import ProposalDto
+from heymoa.application.dto.relations import RelationCountsDto, RelationQueryDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.proposal_index import ProposalIndexReader, RelatedQueryDto
 from heymoa.application.interfaces.relations import (
@@ -100,7 +100,7 @@ class RelationCycle:
 class RelationCycleOutcome:
     events: tuple[RelationEventVo, ...]
     rejections: tuple[AnswerRejection, ...]
-    counts: RelationCounts
+    counts: RelationCountsDto
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,7 +122,7 @@ class JudgedArrival:
     """도착 하나를 판정한 결과입니다. 묻지 않았으면 `query` 가 비어 있습니다."""
 
     arrival: RelationArrival
-    query: RelationQuery | None = None
+    query: RelationQueryDto | None = None
     answers: Mapping[str, Sequence[int]] | None = None
     failure: str | None = None
     """판정자가 답하지 못한 예외 유형입니다. 이 도착은 관계 없음으로 닫힙니다."""
@@ -166,8 +166,8 @@ class RelationStage:
         return await self._arrivals.find_judged_by_note_id(note_id)
 
     async def rank_related(
-        self, note_id: Tsid, probes: Sequence[RelatedQueryDto], pool: Sequence[Proposal]
-    ) -> tuple[tuple[Proposal, ...], ...]:
+        self, note_id: Tsid, probes: Sequence[RelatedQueryDto], pool: Sequence[ProposalDto]
+    ) -> tuple[tuple[ProposalDto, ...], ...]:
         """질의마다 `pool` 을 분류 선별과 같은 순위로 세웁니다. 색인 호출은 질의 수와 관계없이 하나입니다.
 
         **색인 실패를 최근순으로 덮지 않고 올립니다.** 덮으면 낮은 후보로 판정한 도착이 판정받은
@@ -266,7 +266,7 @@ class RelationStage:
         history: Sequence[RelationEventVo],
         added: Sequence[RelationEventVo],
         arrival: RelationArrival,
-        query: RelationQuery,
+        query: RelationQueryDto,
         answers: Mapping[str, Sequence[int]],
     ) -> tuple[tuple[RelationEventVo, ...], tuple[AnswerRejection, ...]]:
         """답을 겹침 정책으로 풀어 제안·재확인 사건으로 옮깁니다."""
@@ -297,7 +297,7 @@ class RelationStage:
 
     def _query(
         self, cycle: RelationCycle, arrival: RelationArrival, gone: frozenset[str]
-    ) -> tuple[RelationQuery, int] | None:
+    ) -> tuple[RelationQueryDto, int] | None:
         """물을 질문과, 질문 하나의 후보 상한에 잘린 관계 × 후보 수입니다."""
         kind = cycle.kinds[arrival.proposition]
         scope = CandidateScope(
@@ -315,7 +315,7 @@ class RelationStage:
         if not questions:
             return None
         cut = count_cut_candidates(kind, candidates, cycle.kinds, self._policy)
-        return RelationQuery(
+        return RelationQueryDto(
             cycle.note_id,
             kind,
             arrival.content,
@@ -363,9 +363,9 @@ class RelationStage:
         return events
 
 
-def _count(judged: Sequence[JudgedArrival], deferred: int) -> RelationCounts:
+def _count(judged: Sequence[JudgedArrival], deferred: int) -> RelationCountsDto:
     failures = tuple(item.failure for item in judged if item.failure is not None)
-    return RelationCounts(
+    return RelationCountsDto(
         judged=sum(item.query is not None for item in judged),
         failed=len(failures),
         deferred=deferred,

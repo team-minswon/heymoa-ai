@@ -4,7 +4,7 @@ from typing import Any
 
 import httpx
 
-from heymoa.application.dto.project_analysis.job import ProjectAnalysisJob
+from heymoa.application.dto.project_analysis.job import ProjectAnalysisJobDto
 from heymoa.infrastructure.container.analysis_lanes import build_project_analysis
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
@@ -25,7 +25,7 @@ REQUESTED_AT = datetime(2026, 10, 1, 10, tzinfo=UTC)
 async def test_실제_조립의_요약_모델_출력을_PG에_보관하고_같은_callback을_보냅니다(
     database: TransactionRunner,
     factory: Any,
-    job: ProjectAnalysisJob,
+    job: ProjectAnalysisJobDto,
 ) -> None:
     model = Model({"statements": [], "criteria": "원본", "unavailable_reason": "합성 검증"})
     callbacks = []

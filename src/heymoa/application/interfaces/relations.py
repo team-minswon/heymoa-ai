@@ -2,9 +2,9 @@ from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from heymoa.application.dto.live.change import Change
-from heymoa.application.dto.live.snapshot import LiveSnapshot
-from heymoa.application.dto.relations import RelationCounts, RelationQuery
+from heymoa.application.dto.live.change import ChangeDto
+from heymoa.application.dto.live.snapshot import LiveSnapshotDto
+from heymoa.application.dto.relations import RelationCountsDto, RelationQueryDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.relation_lifecycle import (
     RelationEdgeVo,
@@ -122,7 +122,7 @@ class RelationJudgeError(Exception):
 
 class RelationJudge(ABC):
     @abstractmethod
-    async def judge_relations(self, query: RelationQuery) -> Mapping[str, Sequence[int]]:
+    async def judge_relations(self, query: RelationQueryDto) -> Mapping[str, Sequence[int]]:
         """관계 종류 → 그 질문 안에서 1부터 매긴 후보 번호입니다.
 
         번호가 후보 범위 안인지는 보장하지 않습니다. 걸러내는 것은 부르는 쪽입니다.
@@ -135,8 +135,8 @@ class RelationJudge(ABC):
 class RelationFlow(ABC):
     @abstractmethod
     async def run_relations(
-        self, snapshot: LiveSnapshot, changes: Sequence[Change]
-    ) -> RelationCounts | None:
+        self, snapshot: LiveSnapshotDto, changes: Sequence[ChangeDto]
+    ) -> RelationCountsDto | None:
         """스냅숏에서 판정 안 받은 명제의 관계를 묻고, `changes` 의 끝점 변화에 반응해 이력에 덧붙입니다.
 
         도착 하나의 판정 실패·시간 초과는 그 도착의 관계 없음입니다. 이력을 읽거나 쓰지 못하면

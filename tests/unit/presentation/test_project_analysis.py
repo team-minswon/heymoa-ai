@@ -4,7 +4,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from heymoa.application.dto.assignee import SpeakerLabelAssignee
+from heymoa.application.dto.assignee import SpeakerLabelAssigneeDto
 from heymoa.application.dto.project_analysis.job import ProjectPurpose
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget, TrustedOrigins
@@ -100,7 +100,7 @@ def test_승인항목의_원본_참조와_구조화한_담당_기한을_옮깁�
     item = request.inputs.project.items[0]
     assert (item.reference.category, item.assignee, item.due) == (
         "APPROVED",
-        SpeakerLabelAssignee(Tsid(9), "S1"),
+        SpeakerLabelAssigneeDto(Tsid(9), "S1"),
         date(2026, 9, 20),
     )
 

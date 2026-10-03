@@ -3,7 +3,7 @@ import logging
 from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
-from heymoa.application.dto.relations import RelationCounts
+from heymoa.application.dto.relations import RelationCountsDto
 from heymoa.application.services.relations.flow import RelationRunReport, RelationTickReport
 
 __all__ = ["LiveRelationObserver"]
@@ -74,7 +74,7 @@ class LiveRelationObserver:
         if run.counts is not None:
             self._observe_counts(run.counts)
 
-    def _observe_counts(self, counts: RelationCounts) -> None:
+    def _observe_counts(self, counts: RelationCountsDto) -> None:
         for count, outcome in (
             (counts.judged - counts.failed, "answered"),
             (counts.failed, "failed"),

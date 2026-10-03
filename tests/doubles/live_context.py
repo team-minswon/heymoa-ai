@@ -1,11 +1,11 @@
 from dataclasses import replace
 
-from heymoa.application.dto.live import ClassificationResult, LiveSnapshot
+from heymoa.application.dto.live import ClassificationResultDto, LiveSnapshotDto
 from heymoa.application.dto.live.dispatch import (
-    ApplyResult,
-    MeetingDiscovery,
+    ApplyResultDto,
+    MeetingDiscoveryDto,
 )
-from heymoa.application.dto.live.segments import SegmentPage
+from heymoa.application.dto.live.segments import SegmentPageDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.payloads import ApplyRequestWriter
@@ -28,9 +28,9 @@ class FakeLiveSource(LiveSource):
 
     def __init__(
         self,
-        discoveries: tuple[MeetingDiscovery, ...] = (),
-        pages: dict[Tsid, SegmentPage] | None = None,
-        followed: dict[Tsid, MeetingDiscovery] | None = None,
+        discoveries: tuple[MeetingDiscoveryDto, ...] = (),
+        pages: dict[Tsid, SegmentPageDto] | None = None,
+        followed: dict[Tsid, MeetingDiscoveryDto] | None = None,
     ) -> None:
         self.discoveries = discoveries
         self.pages = pages or {}
@@ -40,7 +40,7 @@ class FakeLiveSource(LiveSource):
 
     async def discover_meetings(
         self, following: tuple[Tsid, ...] = ()
-    ) -> tuple[MeetingDiscovery, ...]:
+    ) -> tuple[MeetingDiscoveryDto, ...]:
         self.discover_calls.append(following)
         listed = {discovery.note_id for discovery in self.discoveries}
         extra = tuple(
@@ -50,7 +50,7 @@ class FakeLiveSource(LiveSource):
         )
         return self.discoveries + extra
 
-    async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
+    async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPageDto:
         self.segment_calls.append((note_id, after_sequence))
         return self.pages[note_id]
 
@@ -58,10 +58,10 @@ class FakeLiveSource(LiveSource):
 class FakeLiveRuns(LiveRuns):
     def __init__(
         self,
-        snapshot: LiveSnapshot | None = None,
+        snapshot: LiveSnapshotDto | None = None,
         *,
-        apply_result: ApplyResult | None = None,
-        recovery_result: ApplyResult | None = None,
+        apply_result: ApplyResultDto | None = None,
+        recovery_result: ApplyResultDto | None = None,
     ) -> None:
         self.snapshot_result = snapshot
         self.apply_result = apply_result
@@ -71,26 +71,26 @@ class FakeLiveRuns(LiveRuns):
 
     async def load_snapshot(
         self, note_id: Tsid, *, from_sequence: int, to_sequence: int
-    ) -> LiveSnapshot:
+    ) -> LiveSnapshotDto:
         if self.snapshot_result is None:
             raise AssertionError("snapshot 결과를 넣어야 합니다")
         return self.snapshot_result
 
     async def load_batch_snapshot(
         self, note_id: Tsid, *, from_sequence: int, to_sequence: int
-    ) -> LiveSnapshot:
+    ) -> LiveSnapshotDto:
         snapshot = await self.load_snapshot(
             note_id, from_sequence=from_sequence, to_sequence=to_sequence
         )
         return replace(snapshot, window=(), context_from_sequence=None)
 
-    async def apply_run(self, note_id: Tsid, *, run_key: str, payload: bytes) -> ApplyResult:
+    async def apply_run(self, note_id: Tsid, *, run_key: str, payload: bytes) -> ApplyResultDto:
         if self.apply_result is None:
             raise AssertionError("apply 결과를 넣어야 합니다")
         self.apply_calls.append((note_id, run_key, payload))
         return self.apply_result
 
-    async def recover_run(self, note_id: Tsid, *, run_key: str) -> ApplyResult | None:
+    async def recover_run(self, note_id: Tsid, *, run_key: str) -> ApplyResultDto | None:
         self.recovery_calls.append((note_id, run_key))
         return self.recovery_result
 
@@ -98,18 +98,18 @@ class FakeLiveRuns(LiveRuns):
 class FakeApplyRequestWriter(ApplyRequestWriter):
     def __init__(self, payload: bytes) -> None:
         self.payload = payload
-        self.calls: list[tuple[LiveSnapshot, ClassificationResult]] = []
+        self.calls: list[tuple[LiveSnapshotDto, ClassificationResultDto]] = []
 
-    async def write(self, snapshot: LiveSnapshot, result: ClassificationResult) -> bytes:
+    async def write(self, snapshot: LiveSnapshotDto, result: ClassificationResultDto) -> bytes:
         self.calls.append((snapshot, result))
         return self.payload
 
 
 class FakeContextClassifier(ContextClassifier):
-    def __init__(self, result: ClassificationResult) -> None:
+    def __init__(self, result: ClassificationResultDto) -> None:
         self.result = result
-        self.calls: list[tuple[LiveSnapshot, str]] = []
+        self.calls: list[tuple[LiveSnapshotDto, str]] = []
 
-    async def classify(self, snapshot: LiveSnapshot, *, run_key: str) -> ClassificationResult:
+    async def classify(self, snapshot: LiveSnapshotDto, *, run_key: str) -> ClassificationResultDto:
         self.calls.append((snapshot, run_key))
         return self.result

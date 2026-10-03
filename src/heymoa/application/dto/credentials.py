@@ -2,11 +2,11 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
-__all__ = ["ToolCredentials"]
+__all__ = ["ToolCredentialsDto"]
 
 
 @dataclass(frozen=True, slots=True)
-class ToolCredentials:
+class ToolCredentialsDto:
     """외부 도구의 단기 토큰입니다. 서비스가 받아서 인터페이스로 그대로 넘깁니다."""
 
     values: Mapping[str, str]

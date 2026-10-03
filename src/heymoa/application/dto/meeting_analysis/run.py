@@ -3,12 +3,12 @@ from datetime import datetime
 from enum import StrEnum
 from typing import cast
 
-from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, RegionFailure
+from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, RegionFailureDto
 from heymoa.application.dto.run_claim import holds_claim, take_expired
 from heymoa.application.identifiers.tsid import Tsid
 
 __all__ = [
-    "ArchivedRegion",
+    "ArchivedRegionDto",
     "MeetingNoteDeletedError",
     "MeetingAnalysisRunDto",
     "MeetingRunConflictError",
@@ -31,11 +31,11 @@ class MeetingRunStatus(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
-class ArchivedRegion:
+class ArchivedRegionDto:
     region: AnalysisRegion
     version: Tsid | None
     body: bytes | None
-    failure: RegionFailure | None
+    failure: RegionFailureDto | None
 
     def __post_init__(self) -> None:
         if self.failure is None:
@@ -55,7 +55,7 @@ class MeetingAnalysisRunDto:
     snapshot: bytes
     status: MeetingRunStatus
     claimed_by: Tsid | None
-    results: tuple[ArchivedRegion, ...]
+    results: tuple[ArchivedRegionDto, ...]
     note_id: Tsid
     project_id: Tsid
     restarted: bool = False
@@ -117,7 +117,7 @@ class MeetingAnalysisRunDto:
             return self
         return replace(self, claimed_until=now)
 
-    def record_region(self, owner: Tsid, result: ArchivedRegion) -> "MeetingAnalysisRunDto":
+    def record_region(self, owner: Tsid, result: ArchivedRegionDto) -> "MeetingAnalysisRunDto":
         self._require_owner(owner)
         if result.region not in self.requested:
             raise MeetingRunConflictError("요청하지 않은 영역을 저장할 수 없습니다")
@@ -150,11 +150,11 @@ class MeetingAnalysisRunDto:
         results = tuple(
             existing[region]
             if region in existing
-            else ArchivedRegion(
+            else ArchivedRegionDto(
                 region,
                 None,
                 None,
-                RegionFailure(
+                RegionFailureDto(
                     "EXECUTION_INTERRUPTED", "실행이 중단되어 새 생성 요청이 필요합니다."
                 ),
             )

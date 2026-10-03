@@ -7,8 +7,8 @@ import pytest
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import Histogram, InMemoryMetricReader, NumberDataPoint, Sum
 
-from heymoa.application.dto.meeting_analysis.input import MeetingProposal
-from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
+from heymoa.application.dto.meeting_analysis.input import MeetingProposalDto
+from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.project_knowledge_index import (
     EligibleScoresDto,
@@ -36,13 +36,13 @@ class _Index:
         return await self._answer(3)
 
     async def replace_all(
-        self, project_id: Tsid, approval_version: int, items: tuple[ApprovedItem, ...]
+        self, project_id: Tsid, approval_version: int, items: tuple[ApprovedItemDto, ...]
     ) -> None:
         await self._answer(None)
 
     async def find_all_by_references(
-        self, project_id: Tsid, references: tuple[ApprovedReference, ...]
-    ) -> tuple[ApprovedItem, ...]:
+        self, project_id: Tsid, references: tuple[ApprovedReferenceDto, ...]
+    ) -> tuple[ApprovedItemDto, ...]:
         return await self._answer(())
 
     async def find_scores(
@@ -51,7 +51,7 @@ class _Index:
         return await self._answer(((),))
 
     async def find_eligible_scores(
-        self, project_id: Tsid, proposals: tuple[MeetingProposal, ...], floor: ScoreFloorDto
+        self, project_id: Tsid, proposals: tuple[MeetingProposalDto, ...], floor: ScoreFloorDto
     ) -> EligibleScoresDto:
         return await self._answer(EligibleScoresDto(((),), 0))
 

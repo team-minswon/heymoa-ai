@@ -10,13 +10,13 @@ from datetime import date
 import pytest
 from sqlalchemy import create_engine, text
 
-from heymoa.application.dto.assignee import PersonAssignee, SpeakerLabelAssignee
+from heymoa.application.dto.assignee import PersonAssigneeDto, SpeakerLabelAssigneeDto
 from heymoa.application.dto.meeting_analysis.input import (
-    MeetingProposal,
+    MeetingProposalDto,
     ParticipantKind,
-    ProposalReference,
+    ProposalReferenceDto,
 )
-from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
+from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.project_knowledge_index import (
     EligibleScoresDto,
@@ -55,9 +55,9 @@ class _Embeddings:
         return [0.1] * 1536
 
 
-def _item(item_id: Tsid, revision: int, content: str) -> ApprovedItem:
-    return ApprovedItem(
-        ApprovedReference(item_id, revision),
+def _item(item_id: Tsid, revision: int, content: str) -> ApprovedItemDto:
+    return ApprovedItemDto(
+        ApprovedReferenceDto(item_id, revision),
         ProposalKind.DECISION,
         content,
         True,
@@ -68,9 +68,9 @@ def _item(item_id: Tsid, revision: int, content: str) -> ApprovedItem:
     )
 
 
-def _proposal(proposal_id: Tsid, content: str, revision: int = 1) -> MeetingProposal:
-    return MeetingProposal(
-        ProposalReference(proposal_id, revision),
+def _proposal(proposal_id: Tsid, content: str, revision: int = 1) -> MeetingProposalDto:
+    return MeetingProposalDto(
+        ProposalReferenceDto(proposal_id, revision),
         ProposalKind.DECISION,
         content,
         ProposalStatus.OPEN,
@@ -79,7 +79,7 @@ def _proposal(proposal_id: Tsid, content: str, revision: int = 1) -> MeetingProp
     )
 
 
-def _proposals(*contents: str) -> tuple[MeetingProposal, ...]:
+def _proposals(*contents: str) -> tuple[MeetingProposalDto, ...]:
     return tuple(_proposal(Tsid(900 + offset), content) for offset, content in enumerate(contents))
 
 
@@ -131,7 +131,7 @@ async def test_사라진_항목은_지우고_revision이_바뀐_항목만_다시
     measured = await store.find_scores(PROJECT, ("배포",))
     assert (replaced, [axes.reference for axes in measured[0]]) == (
         ["배포 담당은 영희"],
-        [ApprovedReference(FIRST, 1), ApprovedReference(SECOND, 3)],
+        [ApprovedReferenceDto(FIRST, 1), ApprovedReferenceDto(SECOND, 3)],
     )
 
 
@@ -217,7 +217,7 @@ async def test_항목이_모두_사라진_승인_버전은_색인을_비우고_�
     await store.replace_all(PROJECT, 3, (_item(FIRST, 1, "금요일에 배포한다"),))
     await store.replace_all(PROJECT, 4, ())
     assert (
-        await store.find_all_by_references(PROJECT, (ApprovedReference(FIRST, 1),)),
+        await store.find_all_by_references(PROJECT, (ApprovedReferenceDto(FIRST, 1),)),
         await store.find_version(PROJECT),
     ) == ((), 4)
 
@@ -256,19 +256,19 @@ async def test_읽은_항목은_할_일_상태와_근거를_그대로_돌려주�
     index: tuple[ProjectKnowledgeDao, _Embeddings],
 ) -> None:
     store, _ = index
-    task = ApprovedItem(
-        ApprovedReference(THIRD, 2),
+    task = ApprovedItemDto(
+        ApprovedReferenceDto(THIRD, 2),
         ProposalKind.ACTION_ITEM,
         "배포 스크립트 정리",
         True,
         TaskStatus.OPEN,
-        PersonAssignee(ParticipantKind.USER, SECOND, "민수"),
+        PersonAssigneeDto(ParticipantKind.USER, SECOND, "민수"),
         date(2026, 9, 18),
         (FIRST,),
     )
     await store.replace_all(PROJECT, 3, (_item(FIRST, 1, "금요일에 배포한다"), task))
     loaded = await store.find_all_by_references(
-        PROJECT, (ApprovedReference(THIRD, 2), ApprovedReference(FIRST, 9))
+        PROJECT, (ApprovedReferenceDto(THIRD, 2), ApprovedReferenceDto(FIRST, 9))
     )
     assert loaded == (task,)
 
@@ -290,13 +290,13 @@ async def test_회의_라벨_담당도_그대로_돌려줍니다(
     index: tuple[ProjectKnowledgeDao, _Embeddings],
 ) -> None:
     store, _ = index
-    task = ApprovedItem(
-        ApprovedReference(THIRD, 1),
+    task = ApprovedItemDto(
+        ApprovedReferenceDto(THIRD, 1),
         ProposalKind.ACTION_ITEM,
         "회고 정리",
         True,
         TaskStatus.OPEN,
-        SpeakerLabelAssignee(FIRST, "S1"),
+        SpeakerLabelAssigneeDto(FIRST, "S1"),
         None,
         (),
     )
@@ -308,17 +308,17 @@ async def test_담당과_기한만_바뀐_할_일을_교체하면_새_담당과_
     index: tuple[ProjectKnowledgeDao, _Embeddings],
 ) -> None:
     store, _ = index
-    before = ApprovedItem(
-        ApprovedReference(THIRD, 1),
+    before = ApprovedItemDto(
+        ApprovedReferenceDto(THIRD, 1),
         ProposalKind.ACTION_ITEM,
         "회고 정리",
         True,
         TaskStatus.OPEN,
-        PersonAssignee(ParticipantKind.GUEST, SECOND, "민수"),
+        PersonAssigneeDto(ParticipantKind.GUEST, SECOND, "민수"),
         date(2026, 9, 18),
         (),
     )
-    after = replace(before, assignee=SpeakerLabelAssignee(FIRST, "S2"), due=date(2026, 9, 25))
+    after = replace(before, assignee=SpeakerLabelAssigneeDto(FIRST, "S2"), due=date(2026, 9, 25))
     await store.replace_all(PROJECT, 3, (before,))
     await store.replace_all(PROJECT, 4, (after,))
     assert await store.find_all_by_references(PROJECT, (after.reference,)) == (after,)
@@ -439,7 +439,7 @@ async def test_영벡터라_의미_점수가_NaN인_항목은_의미_문턱을_�
     sync.dispose()
     floor = ScoreFloorDto(surface=1.0, semantic=0.7)
     eligible = await scored.find_eligible_scores(PROJECT, _proposals("배포 일정"), floor)
-    assert [item.reference for item in eligible.per_query[0]] == [ApprovedReference(FIRST, 1)]
+    assert [item.reference for item in eligible.per_query[0]] == [ApprovedReferenceDto(FIRST, 1)]
 
 
 async def test_실시간_분류가_같은_명제로_산_임베딩만_다시_사지_않습니다(

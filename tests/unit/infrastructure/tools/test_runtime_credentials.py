@@ -7,7 +7,7 @@ from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.tools import tool
 from langgraph.graph import END, START, StateGraph
 
-from heymoa.application.dto.credentials import ToolCredentials
+from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.infrastructure.agent.chatbot.branches.direct_tools import build_branch
 from heymoa.infrastructure.agent.chatbot.state import AgentState
 from heymoa.infrastructure.rendering.data_tags import fence
@@ -41,7 +41,7 @@ async def test_도구는_토큰을_받지만_입력_직렬화와_결과에는_�
     graph.add_edge(START, "tools")
     graph.add_edge("tools", END)
     compiled = graph.compile()
-    ctx = replace(context(), credentials=ToolCredentials({"probe": marker}))
+    ctx = replace(context(), credentials=ToolCredentialsDto({"probe": marker}))
     message = AIMessage(
         "",
         tool_calls=[{"name": "probe_read", "args": {"label": "확인", "repeat": 2}, "id": "p1"}],

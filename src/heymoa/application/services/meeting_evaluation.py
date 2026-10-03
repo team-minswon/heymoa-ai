@@ -4,8 +4,8 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
-from heymoa.application.dto.meeting_analysis.input import MeetingInput
-from heymoa.application.dto.meeting_analysis.result import EvaluationAxis, EvaluationResult
+from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
+from heymoa.application.dto.meeting_analysis.result import EvaluationAxis, EvaluationResultDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import EvaluationRubric
 from heymoa.application.services.meeting_references import DroppedObservation
@@ -49,15 +49,15 @@ class EvaluationRoute:
 
 
 def apply_rubric(
-    inputs: MeetingInput, result: EvaluationResult, rubric: EvaluationRubric
-) -> EvaluationResult:
+    inputs: MeetingInputDto, result: EvaluationResultDto, rubric: EvaluationRubric
+) -> EvaluationResultDto:
     """평가 범위와 기준을 모델 서술 대신 입력 수와 루브릭 버전으로 씁니다. 회의마다 같은 기준을 보이게 합니다."""
     return replace(result, scope=_scope(inputs), criteria=_criteria(rubric))
 
 
 def build_evaluation_report(
     route: EvaluationRoute,
-    result: EvaluationResult | None,
+    result: EvaluationResultDto | None,
     dropped: tuple[DroppedObservation, ...],
 ) -> EvaluationReport:
     """`result` 가 없으면 평가 결과가 서지 않은 판입니다. 남은 관찰은 0 이고 평가 불가도 아닙니다."""
@@ -71,7 +71,7 @@ def build_evaluation_report(
     )
 
 
-def _scope(inputs: MeetingInput) -> str:
+def _scope(inputs: MeetingInputDto) -> str:
     counts = Counter(item.kind for item in inputs.proposals)
     kinds = "·".join(f"{_KIND_NAMES[kind]} {counts[kind]}" for kind in ProposalKind if counts[kind])
     proposals = f"명제 {len(inputs.proposals)}개" + (f"({kinds})" if kinds else "")

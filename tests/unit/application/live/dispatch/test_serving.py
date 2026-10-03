@@ -20,7 +20,7 @@ class _Held(FakeContextClassifier):
         self.release = anyio.Event()
         self.entered = anyio.Event()
 
-    async def classify(self, snapshot: LiveSnapshot, *, run_key: str) -> ClassificationResult:
+    async def classify(self, snapshot: LiveSnapshotDto, *, run_key: str) -> ClassificationResultDto:
         self.calls.append((snapshot, run_key))
         self.entered.set()
         await self.release.wait()
@@ -88,7 +88,7 @@ class _HeldApply(_ScriptedRuns):
         super().__init__(snapshots=[_snapshot()])
         self.sent = anyio.Event()
 
-    async def apply_run(self, note_id: Tsid, *, run_key: str, payload: bytes) -> ApplyResult:
+    async def apply_run(self, note_id: Tsid, *, run_key: str, payload: bytes) -> ApplyResultDto:
         self.sent.set()
         await anyio.sleep_forever()
         raise AssertionError

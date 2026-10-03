@@ -2,9 +2,9 @@ from collections.abc import Hashable, Iterable
 from dataclasses import dataclass
 
 from heymoa.application.dto.project_analysis.input import (
-    ApprovedItem,
-    ApprovedReference,
-    ApprovedRelation,
+    ApprovedItemDto,
+    ApprovedReferenceDto,
+    ApprovedRelationDto,
 )
 from heymoa.application.dto.project_knowledge import MAX_PAGE_SIZE, require_approval_version
 from heymoa.application.identifiers.tsid import Tsid
@@ -12,10 +12,10 @@ from heymoa.domain.value_objects.knowledge_graph import TraversalDirection, Trav
 
 __all__ = [
     "MAX_FRONTIER",
-    "FrontierExpansion",
-    "FrontierRead",
-    "GraphTraversal",
-    "TraversalResult",
+    "FrontierExpansionDto",
+    "FrontierReadDto",
+    "GraphTraversalDto",
+    "TraversalResultDto",
 ]
 
 # 관계 확장 한 번에 서버가 받는 frontier 항목 수 상한입니다(서버 application.yml `max-frontier`).
@@ -23,12 +23,12 @@ MAX_FRONTIER = 20
 
 
 @dataclass(frozen=True, slots=True)
-class GraphTraversal:
+class GraphTraversalDto:
     """시작 항목에서 한 승인 버전을 여러 단계 읽어 달라는 요청입니다."""
 
     project_id: Tsid
     approval_version: int
-    start: tuple[ApprovedReference, ...]
+    start: tuple[ApprovedReferenceDto, ...]
     direction: TraversalDirection
     depth: int
 
@@ -40,16 +40,16 @@ class GraphTraversal:
 
 
 @dataclass(frozen=True, slots=True)
-class FrontierRead:
+class FrontierReadDto:
     """frontier 항목 묶음의 직접 관계와 양 끝점을 한 번에 읽는 요청입니다.
 
     `limit` 은 이 읽기가 받을 관계 상한입니다. 이어 읽기 커서는 없습니다 — 넘치면 서버가
-    잘라 알리고(`FrontierExpansion.truncated`) 부르는 쪽이 frontier 를 줄여 다시 읽습니다.
+    잘라 알리고(`FrontierExpansionDto.truncated`) 부르는 쪽이 frontier 를 줄여 다시 읽습니다.
     """
 
     project_id: Tsid
     approval_version: int
-    frontier: tuple[ApprovedReference, ...]
+    frontier: tuple[ApprovedReferenceDto, ...]
     direction: TraversalDirection
     limit: int
 
@@ -63,7 +63,7 @@ class FrontierRead:
 
 
 @dataclass(frozen=True, slots=True)
-class FrontierExpansion:
+class FrontierExpansionDto:
     """읽은 승인 버전과 관계, 그 관계들의 양 끝점 항목입니다.
 
     `truncated` 면 상한에 잘린 앞부분입니다. 이어 읽을 커서는 없고, 부르는 쪽이 frontier 를
@@ -72,8 +72,8 @@ class FrontierExpansion:
     """
 
     approval_version: int
-    relations: tuple[ApprovedRelation, ...]
-    endpoints: tuple[ApprovedItem, ...]
+    relations: tuple[ApprovedRelationDto, ...]
+    endpoints: tuple[ApprovedItemDto, ...]
     truncated: bool = False
 
     def __post_init__(self) -> None:
@@ -82,7 +82,7 @@ class FrontierExpansion:
 
 
 @dataclass(frozen=True, slots=True)
-class TraversalResult:
+class TraversalResultDto:
     """읽은 항목과 원래 방향의 관계 집합입니다. 경로는 여기서 실제 관계로 복원합니다.
 
     `reads`·`depth`·`widest_frontier`·`chunks` 는 답변에 쓰이지 않고 관측이 그립니다 — 어느
@@ -94,9 +94,9 @@ class TraversalResult:
 
     approval_version: int
     outcome: TraversalOutcome
-    items: tuple[ApprovedItem, ...]
-    relations: tuple[ApprovedRelation, ...]
-    unread: tuple[ApprovedReference, ...]
+    items: tuple[ApprovedItemDto, ...]
+    relations: tuple[ApprovedRelationDto, ...]
+    unread: tuple[ApprovedReferenceDto, ...]
     reads: int
     depth: int
     widest_frontier: int
@@ -114,14 +114,14 @@ class TraversalResult:
             raise ValueError("조회 횟수·도달 깊이·frontier 크기·조각 수는 음수일 수 없습니다")
 
 
-def _require_frontier(frontier: tuple[ApprovedReference, ...]) -> None:
+def _require_frontier(frontier: tuple[ApprovedReferenceDto, ...]) -> None:
     if not frontier:
         raise ValueError("읽을 항목이 하나도 없습니다")
     _require_unique(frontier, "읽을 항목")
 
 
 def _require_graph(
-    relations: tuple[ApprovedRelation, ...], items: tuple[ApprovedItem, ...]
+    relations: tuple[ApprovedRelationDto, ...], items: tuple[ApprovedItemDto, ...]
 ) -> None:
     _require_unique((relation.id for relation in relations), "관계 ID")
     references = {item.reference for item in items}

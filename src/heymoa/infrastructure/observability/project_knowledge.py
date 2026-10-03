@@ -7,13 +7,13 @@ from typing import Any, Literal, Protocol
 from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
-from heymoa.application.dto.knowledge_summary import KnowledgeSummary
+from heymoa.application.dto.knowledge_summary import KnowledgeSummaryDto
 from heymoa.application.dto.project_knowledge import (
-    KnowledgeItem,
-    KnowledgeItemRead,
-    KnowledgeItems,
-    KnowledgeItemsRead,
-    KnowledgeReader,
+    KnowledgeItemDto,
+    KnowledgeItemReadDto,
+    KnowledgeItemsDto,
+    KnowledgeItemsReadDto,
+    KnowledgeReaderDto,
     KnowledgeReadError,
 )
 from heymoa.application.identifiers.tsid import Tsid
@@ -85,16 +85,18 @@ class MeasuredProjectKnowledge:
         self._monotonic = monotonic
 
     async def read_items(
-        self, reader: KnowledgeReader, query: KnowledgeItemsRead
-    ) -> KnowledgeItems:
+        self, reader: KnowledgeReaderDto, query: KnowledgeItemsReadDto
+    ) -> KnowledgeItemsDto:
         return await self._measured("items", self._inner.read_items(reader, query))
 
-    async def read_item(self, reader: KnowledgeReader, query: KnowledgeItemRead) -> KnowledgeItem:
+    async def read_item(
+        self, reader: KnowledgeReaderDto, query: KnowledgeItemReadDto
+    ) -> KnowledgeItemDto:
         return await self._measured("item", self._inner.read_item(reader, query))
 
     async def read_summary(
-        self, reader: KnowledgeReader, project_id: Tsid, approval_version: int | None = None
-    ) -> KnowledgeSummary:
+        self, reader: KnowledgeReaderDto, project_id: Tsid, approval_version: int | None = None
+    ) -> KnowledgeSummaryDto:
         return await self._measured(
             "summary", self._inner.read_summary(reader, project_id, approval_version)
         )

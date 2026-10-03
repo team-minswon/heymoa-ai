@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from heymoa.application.dto.live.dispatch import LiveProgressDto
-from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequest
+from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequestDto
 from heymoa.application.dto.meeting_analysis.progress import AnalysisAttemptDto, AnalysisProgressDto
 from heymoa.application.dto.meeting_analysis.run import MeetingRunConflictError
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
@@ -42,7 +42,7 @@ def payload() -> Any:
     )
 
 
-def _request(payload: Any) -> MeetingAnalysisRequest:
+def _request(payload: Any) -> MeetingAnalysisRequestDto:
     return meeting_analysis_request(payload, ORIGINS)
 
 

@@ -9,9 +9,9 @@ from collections.abc import Iterator, Mapping, Sequence
 import pytest
 from sqlalchemy import create_engine, text
 
-from heymoa.application.dto.live import LiveSnapshot, Proposal, Utterance
-from heymoa.application.dto.live.change import Change
-from heymoa.application.dto.relations import RelationQuery
+from heymoa.application.dto.live import LiveSnapshotDto, ProposalDto, UtteranceDto
+from heymoa.application.dto.live.change import ChangeDto
+from heymoa.application.dto.relations import RelationQueryDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.relations import RelationJudge
 from heymoa.application.services.relations.stage import RelationStage
@@ -26,22 +26,24 @@ from tests.doubles.live_progress import FakeLiveProgresses
 from tests.doubles.ports import SnapshotShortlistIndex
 
 NOTE = parse_tsid("0K9GVJT2C4Q2A")
-DECISION = Proposal(
+DECISION = ProposalDto(
     Tsid(1), 1, ProposalKind.DECISION, "결제 모듈을 다음 스프린트에 넣습니다", False, 1, 1
 )
-ACTION = Proposal(Tsid(2), 1, ProposalKind.ACTION_ITEM, "민수가 결제 모듈을 옮깁니다", False, 1, 1)
+ACTION = ProposalDto(
+    Tsid(2), 1, ProposalKind.ACTION_ITEM, "민수가 결제 모듈을 옮깁니다", False, 1, 1
+)
 EDGE = RelationEdgeVo(ACTION.id.to_string(), DECISION.id.to_string(), "IMPLEMENTS")
 
 
 class _Implements(RelationJudge):
     """어느 질문이든 첫 후보가 이행 관계라고 답합니다."""
 
-    async def judge_relations(self, query: RelationQuery) -> Mapping[str, Sequence[int]]:
+    async def judge_relations(self, query: RelationQueryDto) -> Mapping[str, Sequence[int]]:
         return {"IMPLEMENTS": [1]}
 
 
-def _snapshot() -> LiveSnapshot:
-    return LiveSnapshot(
+def _snapshot() -> LiveSnapshotDto:
+    return LiveSnapshotDto(
         note_id=NOTE,
         meeting_ended=False,
         max_sequence=1,
@@ -50,7 +52,7 @@ def _snapshot() -> LiveSnapshot:
         to_sequence=1,
         context_from_sequence=None,
         window=(),
-        batch=(Utterance(parse_tsid("0K9GVJT2C4Q2C"), 1, "민수가 옮기기로 했습니다", None),),
+        batch=(UtteranceDto(parse_tsid("0K9GVJT2C4Q2C"), 1, "민수가 옮기기로 했습니다", None),),
         proposals=(DECISION, ACTION),
     )
 
@@ -89,7 +91,7 @@ async def test_끝점이_철회되면_DB_원장의_제안이_무효로_이어집
     flow: LangGraphRelationFlow, ledger: RelationEventDao
 ) -> None:
     await flow.run_relations(_snapshot(), ())
-    retract = Change(1, Operation.RETRACT, DECISION, None, None, ())
+    retract = ChangeDto(1, Operation.RETRACT, DECISION, None, None, ())
     await flow.run_relations(_snapshot(), (retract,))
 
     states = await ledger.find_states_by_note_id(NOTE)

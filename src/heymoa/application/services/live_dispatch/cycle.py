@@ -21,10 +21,10 @@ from functools import partial
 import anyio
 
 from heymoa.application.dto.json_value import JsonValue
-from heymoa.application.dto.live.dispatch import ApplyResult, AttemptDto, LiveProgressDto
-from heymoa.application.dto.live.result import ClassificationResult
-from heymoa.application.dto.live.snapshot import LiveSnapshot
-from heymoa.application.dto.live.utterance import Utterance
+from heymoa.application.dto.live.dispatch import ApplyResultDto, AttemptDto, LiveProgressDto
+from heymoa.application.dto.live.result import ClassificationResultDto
+from heymoa.application.dto.live.snapshot import LiveSnapshotDto
+from heymoa.application.dto.live.utterance import UtteranceDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.errors import (
@@ -74,7 +74,7 @@ _LANE_BLOCKS = (LiveAuthError, LiveSnapshotStoppedError, LiveContractError)
 
 @dataclass(frozen=True, slots=True)
 class _Classified:
-    result: ClassificationResult
+    result: ClassificationResultDto
     record: dict[str, JsonValue]
     record_failure: str | None
     shortlist: ShortlistReport
@@ -189,7 +189,7 @@ class AttemptExecutor:
         return DispatchExecutionReport(status, error_type=_rejection(result))
 
     async def _screen(
-        self, snapshot: LiveSnapshot, classified: _Classified, timings: DispatchTimings
+        self, snapshot: LiveSnapshotDto, classified: _Classified, timings: DispatchTimings
     ) -> _Classified:
         """답변 규칙과 판정자로 새 명제를 거릅니다. 점수와 버린 수는 주기 기록에 남깁니다."""
         with timings.measure("judge_ms", self._monotonic):
@@ -217,9 +217,9 @@ class AttemptExecutor:
     async def _settle(
         self,
         attempt: AttemptDto,
-        snapshot: LiveSnapshot,
+        snapshot: LiveSnapshotDto,
         classified: _Classified,
-        result: ApplyResult,
+        result: ApplyResultDto,
         timings: DispatchTimings,
     ) -> DispatchExecutionReport:
         """적용된 배치를 단위로 남기고 시도를 닫은 뒤 관계 흐름에 신호를 줍니다.
@@ -246,7 +246,7 @@ class AttemptExecutor:
             shortlist=classified.shortlist,
         )
 
-    async def _index_snapshot(self, snapshot: LiveSnapshot) -> str | None:
+    async def _index_snapshot(self, snapshot: LiveSnapshotDto) -> str | None:
         """스냅숏의 명제를 색인에 넣습니다. **실패해도 cycle 은 돕니다** — 선별의 한 축이 빌 뿐입니다."""
         try:
             await self._index.upsert_all(snapshot.note_id, snapshot.proposals)
@@ -271,7 +271,7 @@ class AttemptExecutor:
 
     async def _load_snapshot(
         self, attempt: AttemptDto, expected: ExpectedSnapshot, timings: DispatchTimings
-    ) -> LiveSnapshot:
+    ) -> LiveSnapshotDto:
         with timings.measure("snapshot_ms", self._monotonic):
             snapshot = await self._read_snapshot(attempt)
         validate_snapshot(attempt, snapshot, expected)
@@ -279,7 +279,7 @@ class AttemptExecutor:
             await self._log.record_meeting_end(attempt.note_id, snapshot.boundary_sequence)
         return snapshot
 
-    async def _read_snapshot(self, attempt: AttemptDto) -> LiveSnapshot:
+    async def _read_snapshot(self, attempt: AttemptDto) -> LiveSnapshotDto:
         """앞 맥락은 남긴 줄로 채우고 서버에는 배치와 명제만 묻습니다. 빠진 줄이 있으면 서버에 다 묻습니다."""
         start = max(1, attempt.from_sequence - self._context_lines)
         window = await self._stored_window(attempt.note_id, start, attempt.from_sequence - 1)
@@ -298,7 +298,7 @@ class AttemptExecutor:
 
     async def _stored_window(
         self, note_id: Tsid, from_sequence: int, to_sequence: int
-    ) -> tuple[Utterance, ...] | None:
+    ) -> tuple[UtteranceDto, ...] | None:
         """남긴 줄이 구간을 빠짐없이 덮으면 그 줄을, 아니면 `None` 을 돌려줍니다."""
         if to_sequence < from_sequence:
             return ()
@@ -311,7 +311,7 @@ class AttemptExecutor:
         return lines
 
     async def _classify(
-        self, attempt: AttemptDto, snapshot: LiveSnapshot, timings: DispatchTimings
+        self, attempt: AttemptDto, snapshot: LiveSnapshotDto, timings: DispatchTimings
     ) -> _Classified:
         with timings.measure("index_ms", self._monotonic):
             index_failure = await self._index_snapshot(snapshot)
@@ -322,13 +322,15 @@ class AttemptExecutor:
             result, record, record_failure, _build_shortlist_report(result), index_failure
         )
 
-    async def _latest_result(self, snapshot: LiveSnapshot, run_key: str) -> ClassificationResult:
+    async def _latest_result(
+        self, snapshot: LiveSnapshotDto, run_key: str
+    ) -> ClassificationResultDto:
         """모델 마감 안에 나온 마지막 결과입니다. 정밀 판정이 마감에 끊기면 추출 결과로 섭니다.
 
         Raises:
             TimeoutError: 마감까지 결과가 하나도 나오지 않았을 때.
         """
-        latest: ClassificationResult | None = None
+        latest: ClassificationResultDto | None = None
         with anyio.move_on_after(self._lane.model_timeout_seconds):
             async for result in self._classifier.stream_results(snapshot, run_key=run_key):
                 latest = result
@@ -336,14 +338,16 @@ class AttemptExecutor:
             raise TimeoutError
         return latest
 
-    async def _write_request(self, snapshot: LiveSnapshot, result: ClassificationResult) -> bytes:
+    async def _write_request(
+        self, snapshot: LiveSnapshotDto, result: ClassificationResultDto
+    ) -> bytes:
         """요청 본문을 만듭니다. 여기서 깨지는 것은 우리 계약이라 lane 을 세웁니다."""
         try:
             return await self._writer.write(snapshot, result)
         except Exception as error:
             raise LiveContractError("apply 요청을 만들지 못했습니다") from error
 
-    async def _record_batch(self, snapshot: LiveSnapshot, attempt: AttemptDto) -> str | None:
+    async def _record_batch(self, snapshot: LiveSnapshotDto, attempt: AttemptDto) -> str | None:
         """적용된 구간을 표준 단위로 남깁니다. **실패해도 cycle 은 계속 돕니다.**
 
         회의가 끝난 뒤 이 행들이 chunk 커터를 대신합니다. 기록은 부가물이라 실패해도 apply
@@ -381,7 +385,7 @@ class AttemptExecutor:
             return _name(error)
 
 
-def _build_cycle_record(result: ClassificationResult) -> tuple[dict[str, JsonValue], str | None]:
+def _build_cycle_record(result: ClassificationResultDto) -> tuple[dict[str, JsonValue], str | None]:
     """주기 기록은 관측이라 조립이 실패해도 주기를 막지 않습니다.
 
     Returns:
@@ -393,7 +397,7 @@ def _build_cycle_record(result: ClassificationResult) -> tuple[dict[str, JsonVal
         return record_failure(error).model_dump(), _name(error)
 
 
-def _build_shortlist_report(result: ClassificationResult) -> ShortlistReport:
+def _build_shortlist_report(result: ClassificationResultDto) -> ShortlistReport:
     counts = Counter(item.channel.value for item in result.model_input.proposals)
     return ShortlistReport(
         size=len(result.model_input.proposals),
@@ -402,7 +406,7 @@ def _build_shortlist_report(result: ClassificationResult) -> ShortlistReport:
     )
 
 
-def _rejection(result: ApplyResult) -> str | None:
+def _rejection(result: ApplyResultDto) -> str | None:
     """서버가 닫은 모양입니다. 「적용 0」(`REJECTED_OUTPUT`)도 처리지만 지표에는 그 이름을 남깁니다."""
     if result.status is ApplyStatus.REJECTED_OUTPUT:
         return result.status.value

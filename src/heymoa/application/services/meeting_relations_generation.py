@@ -7,15 +7,15 @@
 import logging
 from dataclasses import replace
 
-from heymoa.application.dto.meeting_analysis.assignment import AssignmentDrafts
-from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
+from heymoa.application.dto.meeting_analysis.assignment import AssignmentDraftsDto
+from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJobDto
 from heymoa.application.dto.meeting_analysis.project_relation import (
-    ProjectRelationDrafts,
-    ProjectRelationInput,
+    ProjectRelationDraftsDto,
+    ProjectRelationInputDto,
 )
-from heymoa.application.dto.meeting_analysis.refinement import RefinedRelations
-from heymoa.application.dto.meeting_analysis.relations_drafts import RelationsDrafts
-from heymoa.application.dto.meeting_analysis.result import RelationResult
+from heymoa.application.dto.meeting_analysis.refinement import RefinedRelationsDto
+from heymoa.application.dto.meeting_analysis.relations_drafts import RelationsDraftsDto
+from heymoa.application.dto.meeting_analysis.result import RelationResultDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.meeting_analysis import (
     MeetingGenerator,
@@ -44,24 +44,24 @@ logger = logging.getLogger(__name__)
 
 
 async def generate_assignment_drafts(
-    generator: MeetingGenerator, job: MeetingAnalysisJob, assignment_window: int
-) -> AssignmentDrafts:
+    generator: MeetingGenerator, job: MeetingAnalysisJobDto, assignment_window: int
+) -> AssignmentDraftsDto:
     """할 일 인용 발화 창마다 담당·기한을 묻습니다. 현재 할 일이 없으면 부르지 않고, 실패는 빈 초안입니다."""
     windows = select_assignment_windows(job.inputs, assignment_window)
     if not windows.windows:
-        return AssignmentDrafts(())
+        return AssignmentDraftsDto(())
     try:
         return await generator.generate_assignments(windows, job.run_id)
     except Exception as error:
         _report_optional_failure(job, "assignments", error)
-        return AssignmentDrafts(())
+        return AssignmentDraftsDto(())
 
 
 async def generate_project_drafts(
-    generator: MeetingGenerator, projects: ProjectRelationTargets, job: MeetingAnalysisJob
-) -> tuple[ProjectRelationInput, ProjectRelationDrafts]:
+    generator: MeetingGenerator, projects: ProjectRelationTargets, job: MeetingAnalysisJobDto
+) -> tuple[ProjectRelationInputDto, ProjectRelationDraftsDto]:
     """프로젝트 항목을 모아 대비합니다. 모으기·대비 실패는 빈 초안입니다."""
-    project = ProjectRelationInput(job.inputs, (), (), ())
+    project = ProjectRelationInputDto(job.inputs, (), (), ())
     stage = "project_targets"
     try:
         project = await projects.collect_targets(job.reader, job.inputs)
@@ -70,10 +70,10 @@ async def generate_project_drafts(
         return project, drafts
     except Exception as error:
         _report_optional_failure(job, stage, error)
-        return project, ProjectRelationDrafts((), ())
+        return project, ProjectRelationDraftsDto((), ())
 
 
-def _report_optional_failure(job: MeetingAnalysisJob, stage: str, error: Exception) -> None:
+def _report_optional_failure(job: MeetingAnalysisJobDto, stage: str, error: Exception) -> None:
     logger.warning(
         "회의 선택 분석 실패: run_id=%s stage=%s exception_type=%s %s",
         job.run_id,
@@ -84,15 +84,17 @@ def _report_optional_failure(job: MeetingAnalysisJob, stage: str, error: Excepti
 
 
 async def generate_project_relation_drafts(
-    generator: ProjectRelationGenerator, project: ProjectRelationInput, run_id: Tsid
-) -> ProjectRelationDrafts:
+    generator: ProjectRelationGenerator, project: ProjectRelationInputDto, run_id: Tsid
+) -> ProjectRelationDraftsDto:
     """프로젝트 대비 호출입니다. 도착 항목이 없으면 모델을 부르지 않고 빈 초안입니다."""
     if not project.targets:
-        return ProjectRelationDrafts((), ())
+        return ProjectRelationDraftsDto((), ())
     return await generator.generate_project_relations(project, run_id)
 
 
-def screen_relations_drafts(job: MeetingAnalysisJob, drafts: RelationsDrafts) -> RelationResult:
+def screen_relations_drafts(
+    job: MeetingAnalysisJobDto, drafts: RelationsDraftsDto
+) -> RelationResultDto:
     """담당·기한과 프로젝트 대비 초안을 입력의 참조로 해석해 관계와 한 결과로 합칩니다.
 
     버린 판정은 사유와 함께 로그로 남깁니다.
@@ -102,7 +104,7 @@ def screen_relations_drafts(job: MeetingAnalysisJob, drafts: RelationsDrafts) ->
     project = screen_project_relations(drafts.project, drafts.project_relations)
     _report_dropped(job, relations, assignments, project)
     return replace(
-        RelationResult((), relations.relations),
+        RelationResultDto((), relations.relations),
         assignments=assignments.assignments,
         project_relations=project.relations,
         task_changes=project.task_changes,
@@ -110,8 +112,8 @@ def screen_relations_drafts(job: MeetingAnalysisJob, drafts: RelationsDrafts) ->
 
 
 def _report_dropped(
-    job: MeetingAnalysisJob,
-    relations: RefinedRelations,
+    job: MeetingAnalysisJobDto,
+    relations: RefinedRelationsDto,
     assignments: AssignmentScreening,
     project: ProjectRelationScreening,
 ) -> None:

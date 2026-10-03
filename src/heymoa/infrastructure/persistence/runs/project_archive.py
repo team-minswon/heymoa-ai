@@ -3,13 +3,13 @@ from dataclasses import asdict
 from hashlib import sha256
 from typing import Any
 
-from heymoa.application.dto.project_analysis.input import ProjectInput
+from heymoa.application.dto.project_analysis.input import ProjectInputDto
 from heymoa.application.dto.project_analysis.job import (
-    ProjectAnalysisJob,
-    ProjectFailure,
-    ProjectSuccess,
+    ProjectAnalysisJobDto,
+    ProjectFailureDto,
+    ProjectSuccessDto,
 )
-from heymoa.application.dto.project_analysis.run import ArchivedProjectResult
+from heymoa.application.dto.project_analysis.run import ArchivedProjectResultDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.infrastructure.persistence.runs.archive import to_archive_json
 
@@ -23,11 +23,11 @@ __all__ = [
 ]
 
 
-def input_version(inputs: ProjectInput) -> str:
+def input_version(inputs: ProjectInputDto) -> str:
     return sha256(to_archive_json(asdict(inputs))).hexdigest()
 
 
-def snapshot_job(job: ProjectAnalysisJob) -> bytes:
+def snapshot_job(job: ProjectAnalysisJobDto) -> bytes:
     request = job.request
     # token은 현재 요청의 신뢰 출처 정책에서 받고 보관하지 않습니다.
     return to_archive_json(
@@ -41,15 +41,15 @@ def snapshot_job(job: ProjectAnalysisJob) -> bytes:
     )
 
 
-def archive_result(outcome: ProjectSuccess | ProjectFailure) -> ArchivedProjectResult:
-    if isinstance(outcome, ProjectFailure):
-        return ArchivedProjectResult(None, None, outcome)
-    return ArchivedProjectResult(
+def archive_result(outcome: ProjectSuccessDto | ProjectFailureDto) -> ArchivedProjectResultDto:
+    if isinstance(outcome, ProjectFailureDto):
+        return ArchivedProjectResultDto(None, None, outcome)
+    return ArchivedProjectResultDto(
         outcome.version, to_archive_json({"format_version": 1, **asdict(outcome.result)}), None
     )
 
 
-def encode_result(result: ArchivedProjectResult) -> dict[str, Any]:
+def encode_result(result: ArchivedProjectResultDto) -> dict[str, Any]:
     return {
         "version": str(result.version) if result.version else None,
         "body": result.body.decode() if result.body is not None else None,
@@ -58,14 +58,14 @@ def encode_result(result: ArchivedProjectResult) -> dict[str, Any]:
     }
 
 
-def decode_result(value: dict[str, Any]) -> ArchivedProjectResult:
+def decode_result(value: dict[str, Any]) -> ArchivedProjectResultDto:
     body = value["body"].encode() if value["body"] is not None else None
     if value["digest"] != (sha256(body).hexdigest() if body is not None else None):
         raise ValueError("프로젝트 보관 결과의 무결성 검증에 실패했습니다")
-    return ArchivedProjectResult(
+    return ArchivedProjectResultDto(
         parse_tsid(value["version"]) if value["version"] else None,
         body,
-        ProjectFailure(**value["failure"]) if value["failure"] is not None else None,
+        ProjectFailureDto(**value["failure"]) if value["failure"] is not None else None,
     )
 
 

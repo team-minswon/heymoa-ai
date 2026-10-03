@@ -75,7 +75,7 @@ async def test_apply_실패_본문은_로그에_남되_지표_유형으로는_�
     repository = FakeLiveProgresses()
     runs = _ScriptedRuns(
         snapshots=[_snapshot()],
-        applies=[ApplyResult(ApplyStatus.REJECTED_INVALID, "private transcript payload")],
+        applies=[ApplyResultDto(ApplyStatus.REJECTED_INVALID, "private transcript payload")],
     )
 
     report = await _service(runs=runs, repository=repository, run_keys=_RunKeys(RUN)).tick()

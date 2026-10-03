@@ -24,7 +24,7 @@ from benchmarks.chat.runtime.evidence import EvidenceCallback
 from benchmarks.chat.runtime.metrics import METRIC_LOGGER, MetricRows
 from benchmarks.chat.runtime.search import FakeSearch
 from benchmarks.settings import ChatSettings
-from heymoa.application.dto.credentials import ToolCredentials
+from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.application.dto.turn_events import (
     ApprovalRequested,
     TextDelta,
@@ -203,7 +203,7 @@ async def _run_turn(
     requests: list[ServedRequest],
 ) -> TurnRun:
     served_before = len(requests)
-    credentials = ToolCredentials(dict.fromkeys(case.integrations, EVAL_TOKEN))
+    credentials = ToolCredentialsDto(dict.fromkeys(case.integrations, EVAL_TOKEN))
     turn = _case_turn(case, message)
     started = time.perf_counter()
     async with runner.session(turn, credentials) as session:

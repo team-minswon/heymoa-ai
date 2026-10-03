@@ -17,14 +17,14 @@ import anyio
 import httpx
 import pytest
 
-from heymoa.application.dto.project_analysis.job import ProjectAnalysisJob, ProjectFailure
-from heymoa.application.dto.project_analysis.report import ProjectStageReport
+from heymoa.application.dto.project_analysis.job import ProjectAnalysisJobDto, ProjectFailureDto
+from heymoa.application.dto.project_analysis.report import ProjectStageReportDto
 from heymoa.application.dto.project_analysis.run import (
     ProjectAnalysisRunDto,
     ProjectRunConflictError,
     ProjectRunStatus,
 )
-from heymoa.application.dto.project_analysis.summary import ProjectSummary
+from heymoa.application.dto.project_analysis.summary import ProjectSummaryDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.project_execution import ProjectExecutionService
@@ -51,16 +51,16 @@ class Generation:
         self.entered = anyio.Event()
         self.release: anyio.Event | None = None
 
-    async def generate(self, job: ProjectAnalysisJob) -> ProjectSummary | ProjectFailure:
+    async def generate(self, job: ProjectAnalysisJobDto) -> ProjectSummaryDto | ProjectFailureDto:
         self.calls += 1
         self.entered.set()
         if self.release:
             await self.release.wait()
-        return ProjectSummary((), "원본", "근거 부족")
+        return ProjectSummaryDto((), "원본", "근거 부족")
 
 
 class Crashing(Generation):
-    async def generate(self, job: ProjectAnalysisJob) -> ProjectSummary | ProjectFailure:
+    async def generate(self, job: ProjectAnalysisJobDto) -> ProjectSummaryDto | ProjectFailureDto:
         self.calls += 1
         raise RuntimeError("process stopped")
 
@@ -80,7 +80,7 @@ def build(
     database: TransactionRunner,
     generation: Generation,
     notifier: Notifier,
-    report_stage: Callable[[ProjectStageReport], None] | None = None,
+    report_stage: Callable[[ProjectStageReportDto], None] | None = None,
     monotonic: Callable[[], float] = time.perf_counter,
     runs: ProjectAnalysisRunDao | None = None,
 ) -> ProjectExecutionService:
@@ -97,7 +97,7 @@ def build(
 
 
 async def test_새_요청은_생성하고_전달한_뒤_참입니다(
-    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
 ) -> None:
     generation, notifier = Generation(), Notifier()
     service = build(database, generation, notifier)
@@ -113,7 +113,7 @@ async def test_새_요청은_생성하고_전달한_뒤_참입니다(
 
 
 async def test_다른_태스크의_담당이_남았으면_생성도_전달도_없이_거짓입니다(
-    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
 ) -> None:
     runs = ProjectAnalysisRunDao(database)
     await runs.get_or_create(job)
@@ -129,7 +129,7 @@ async def test_다른_태스크의_담당이_남았으면_생성도_전달도_�
 
 
 async def test_종결한_요청은_모델을_다시_부르지_않고_보관_결과를_다시_보내고_참입니다(
-    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
 ) -> None:
     generation, notifier = Generation(), Notifier()
     service = build(database, generation, notifier)
@@ -142,7 +142,7 @@ async def test_종결한_요청은_모델을_다시_부르지_않고_보관_결�
 
 
 async def test_전달이_실패하면_예외를_올리고_다시_받으면_생성_없이_다시_보냅니다(
-    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
 ) -> None:
     generation, notifier = Generation(), Notifier()
     service = build(database, generation, notifier)
@@ -157,7 +157,7 @@ async def test_전달이_실패하면_예외를_올리고_다시_받으면_생�
 
 
 async def test_새_요청_식별자는_종결_뒤에도_새로_생성합니다(
-    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
 ) -> None:
     generation, notifier = Generation(), Notifier()
     service = build(database, generation, notifier)
@@ -170,7 +170,7 @@ async def test_새_요청_식별자는_종결_뒤에도_새로_생성합니다(
 
 
 async def test_끊긴_실행은_처음부터_한_번_다시_돕니다(
-    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
 ) -> None:
     runs = ProjectAnalysisRunDao(database)
     await runs.get_or_create(job)
@@ -186,7 +186,7 @@ async def test_끊긴_실행은_처음부터_한_번_다시_돕니다(
 
 
 async def test_두_번째로_끊기면_중단으로_종결해_보냅니다(
-    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
 ) -> None:
     runs = ProjectAnalysisRunDao(database)
     await runs.get_or_create(job)
@@ -204,7 +204,7 @@ async def test_두_번째로_끊기면_중단으로_종결해_보냅니다(
 
 
 async def test_생성이_실패하면_그_자리에서_담당을_놓아_다음_수신이_곧바로_다시_돕니다(
-    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
 ) -> None:
     with pytest.raises(RuntimeError, match="process stopped"):
         await build(database, Crashing(), Notifier()).execute_queued(job.request, REQUESTED_AT)
@@ -218,7 +218,7 @@ async def test_생성이_실패하면_그_자리에서_담당을_놓아_다음_�
 async def test_담당을_못_놓아도_원래_예외를_올리고_WARNING_을_남깁니다(
     database: TransactionRunner,
     factory: Any,
-    job: ProjectAnalysisJob,
+    job: ProjectAnalysisJobDto,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     class StuckDrop(ProjectAnalysisRunDao):
@@ -240,7 +240,7 @@ async def test_담당을_못_놓아도_원래_예외를_올리고_WARNING_을_�
 
 
 async def _cancel_mid_run(
-    service: ProjectExecutionService, generation: Generation, job: ProjectAnalysisJob
+    service: ProjectExecutionService, generation: Generation, job: ProjectAnalysisJobDto
 ) -> None:
     generation.entered = anyio.Event()
     generation.release = anyio.Event()
@@ -253,7 +253,7 @@ async def _cancel_mid_run(
 
 
 async def test_종료로_취소된_실행은_재시작_횟수를_쓰지_않고_접수로_돌아갑니다(
-    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
 ) -> None:
     generation = Generation()
     service = build(database, generation, Notifier())
@@ -265,7 +265,7 @@ async def test_종료로_취소된_실행은_재시작_횟수를_쓰지_않고_�
 
 
 async def test_두_번_연달아_종료돼도_다음_수신은_결과를_냅니다(
-    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
 ) -> None:
     generation, notifier = Generation(), Notifier()
     service = build(database, generation, notifier)
@@ -281,7 +281,7 @@ async def test_두_번_연달아_종료돼도_다음_수신은_결과를_냅니�
 async def test_종료_정리가_실패하면_WARNING_만_남기고_취소를_올립니다(
     database: TransactionRunner,
     factory: Any,
-    job: ProjectAnalysisJob,
+    job: ProjectAnalysisJobDto,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     class BrokenRelease(ProjectAnalysisRunDao):
@@ -311,7 +311,7 @@ async def test_종료_정리가_실패하면_WARNING_만_남기고_취소를_올
 
 @pytest.mark.parametrize("step", ["start", "save_result"])
 async def test_다른_태스크가_먼저_넘겨받았으면_전달_없이_거짓입니다(
-    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob, step: str
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto, step: str
 ) -> None:
     class Taken(ProjectAnalysisRunDao):
         async def update(
@@ -339,13 +339,13 @@ async def test_다른_태스크가_먼저_넘겨받았으면_전달_없이_거�
 
 
 async def test_실패_결과의_생성과_정상_callback을_구분해_관측합니다(
-    database: TransactionRunner, job: ProjectAnalysisJob
+    database: TransactionRunner, job: ProjectAnalysisJobDto
 ) -> None:
     class FailedGeneration(Generation):
-        async def generate(self, job: ProjectAnalysisJob) -> ProjectFailure:
-            return ProjectFailure("NEW_SOURCE_REQUIRED", "private-source-detail")
+        async def generate(self, job: ProjectAnalysisJobDto) -> ProjectFailureDto:
+            return ProjectFailureDto("NEW_SOURCE_REQUIRED", "private-source-detail")
 
-    reports: list[ProjectStageReport] = []
+    reports: list[ProjectStageReportDto] = []
     service = build(
         database, FailedGeneration(), Notifier(), reports.append, count(0, 0.125).__next__
     )
@@ -367,13 +367,13 @@ async def test_실패_결과의_생성과_정상_callback을_구분해_관측합
 
 @pytest.mark.parametrize("error", [OSError("private-error-detail"), asyncio.CancelledError()])
 async def test_callback_실패와_취소를_성공과_구분합니다(
-    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob, error: BaseException
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto, error: BaseException
 ) -> None:
     class FailedNotifier(Notifier):
         async def notify(self, run: ProjectAnalysisRunDto, target: CallbackTarget) -> None:
             raise error
 
-    reports: list[ProjectStageReport] = []
+    reports: list[ProjectStageReportDto] = []
     service = build(database, Generation(), FailedNotifier(), reports.append)
     with pytest.raises(type(error)):
         await service.execute_queued(job.request, REQUESTED_AT)
@@ -388,9 +388,9 @@ async def test_callback_실패와_취소를_성공과_구분합니다(
 
 
 async def test_관측_실패가_종결_보관과_재전달을_깨지_않습니다(
-    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
 ) -> None:
-    def fail(report: ProjectStageReport) -> None:
+    def fail(report: ProjectStageReportDto) -> None:
         raise RuntimeError("observer unavailable")
 
     generation, notifier = Generation(), Notifier()
@@ -408,7 +408,7 @@ def _server_answering(status: int) -> httpx.AsyncClient:
 
 @pytest.mark.parametrize("status", [400, 404, 409])
 async def test_다시_보내도_같은_거절이면_종결로_두고_메시지를_닫습니다(
-    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob, status: int
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto, status: int
 ) -> None:
     generation = Generation()
     async with _server_answering(status) as client:
@@ -423,7 +423,7 @@ async def test_다시_보내도_같은_거절이면_종결로_두고_메시지�
 
 @pytest.mark.parametrize("status", [401, 403, 500])
 async def test_거절이_아닌_실패는_예외로_올려_메시지를_남깁니다(
-    database: TransactionRunner, factory: Any, job: ProjectAnalysisJob, status: int
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto, status: int
 ) -> None:
     async with _server_answering(status) as client:
         service = build(database, Generation(), HttpProjectResultNotifier(client))  # type: ignore[arg-type]

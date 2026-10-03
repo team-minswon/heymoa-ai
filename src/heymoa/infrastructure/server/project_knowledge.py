@@ -1,15 +1,15 @@
 import httpx
 
-from heymoa.application.dto.knowledge_summary import KnowledgeSummary
+from heymoa.application.dto.knowledge_summary import KnowledgeSummaryDto
 from heymoa.application.dto.project_knowledge import (
-    KnowledgeItem,
-    KnowledgeItemRead,
-    KnowledgeItems,
-    KnowledgeItemsRead,
-    KnowledgeReader,
+    KnowledgeItemDto,
+    KnowledgeItemReadDto,
+    KnowledgeItemsDto,
+    KnowledgeItemsReadDto,
+    KnowledgeReaderDto,
     KnowledgeReadError,
     KnowledgeReadFailure,
-    KnowledgeRelation,
+    KnowledgeRelationDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.runtime import ServerReadRetryPolicy
@@ -39,8 +39,8 @@ class HttpProjectKnowledge:
         self._retry = retry
 
     async def read_items(
-        self, reader: KnowledgeReader, query: KnowledgeItemsRead
-    ) -> KnowledgeItems:
+        self, reader: KnowledgeReaderDto, query: KnowledgeItemsReadDto
+    ) -> KnowledgeItemsDto:
         params = reader_params(reader, query.approval_version)
         params.update(page_params(query.page, "limit", "afterItemId"))
         if query.kind is not None:
@@ -60,11 +60,13 @@ class HttpProjectKnowledge:
             if any(not item.current for item in values):
                 raise ValueError("현재 승인 목록에 과거 항목이 섞였습니다")
             page = read_page(body, values, tuple(item.reference.id for item in values), query.page)
-            return KnowledgeItems(body.approval_version, page)
+            return KnowledgeItemsDto(body.approval_version, page)
         except ValueError as error:
             raise KnowledgeReadError(KnowledgeReadFailure.INVALID_RESPONSE) from error
 
-    async def read_item(self, reader: KnowledgeReader, query: KnowledgeItemRead) -> KnowledgeItem:
+    async def read_item(
+        self, reader: KnowledgeReaderDto, query: KnowledgeItemReadDto
+    ) -> KnowledgeItemDto:
         params = reader_params(reader, query.approval_version)
         params.update(page_params(query.relations, "relationLimit", "afterRelationId"))
         params.update(page_params(query.evidence, "evidenceLimit", "afterEvidenceId"))
@@ -85,7 +87,7 @@ class HttpProjectKnowledge:
             relations = None
             if body.relations is not None:
                 values = tuple(
-                    KnowledgeRelation(x.to_value(), x.current) for x in body.relations.items
+                    KnowledgeRelationDto(x.to_value(), x.current) for x in body.relations.items
                 )
                 if any(
                     query.item_id not in (x.relation.source.id, x.relation.target.id)
@@ -105,16 +107,16 @@ class HttpProjectKnowledge:
                 query.evidence is None
             ):
                 raise ValueError("요청한 상세 페이지가 누락되거나 생략이 바뀌었습니다")
-            return KnowledgeItem(body.approval_version, item, relations, evidence)
+            return KnowledgeItemDto(body.approval_version, item, relations, evidence)
         except ValueError as error:
             raise KnowledgeReadError(KnowledgeReadFailure.INVALID_RESPONSE) from error
 
     async def read_summary(
         self,
-        reader: KnowledgeReader,
+        reader: KnowledgeReaderDto,
         project_id: Tsid,
         approval_version: int | None = None,
-    ) -> KnowledgeSummary:
+    ) -> KnowledgeSummaryDto:
         body = await get_knowledge(
             self._client,
             self._token,

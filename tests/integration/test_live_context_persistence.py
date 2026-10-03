@@ -9,10 +9,10 @@ import pytest
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import IntegrityError
 
-from heymoa.application.dto.live import LiveSnapshot, Proposal, Utterance
-from heymoa.application.dto.live.change import Change
+from heymoa.application.dto.live import LiveSnapshotDto, ProposalDto, UtteranceDto
+from heymoa.application.dto.live.change import ChangeDto
 from heymoa.application.dto.live.dispatch import AttemptDto, LiveProgressDto
-from heymoa.application.dto.relations import RelationCounts
+from heymoa.application.dto.relations import RelationCountsDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.relations import RelationFlow, UnjudgedNoteDto
@@ -420,11 +420,11 @@ async def test_끝난_회의는_판정을_안_받은_명제가_있어도_찾지_
     assert await _find_unjudged(database, 3) == ()
 
 
-_DECISION = Proposal(Tsid(1), 1, ProposalKind.DECISION, "결제 모듈을 옮깁니다", False, 1, 1)
+_DECISION = ProposalDto(Tsid(1), 1, ProposalKind.DECISION, "결제 모듈을 옮깁니다", False, 1, 1)
 
 
-def _relation_snapshot() -> LiveSnapshot:
-    return LiveSnapshot(
+def _relation_snapshot() -> LiveSnapshotDto:
+    return LiveSnapshotDto(
         note_id=NOTE,
         meeting_ended=False,
         max_sequence=1,
@@ -433,18 +433,18 @@ def _relation_snapshot() -> LiveSnapshot:
         to_sequence=1,
         context_from_sequence=None,
         window=(),
-        batch=(Utterance(RUN_1, 1, "민수가 옮기기로 했습니다", None),),
+        batch=(UtteranceDto(RUN_1, 1, "민수가 옮기기로 했습니다", None),),
         proposals=(_DECISION,),
     )
 
 
 class _RecordingFlow(RelationFlow):
     def __init__(self) -> None:
-        self.changes: list[Change] = []
+        self.changes: list[ChangeDto] = []
 
     async def run_relations(
-        self, snapshot: LiveSnapshot, changes: Sequence[Change]
-    ) -> RelationCounts | None:
+        self, snapshot: LiveSnapshotDto, changes: Sequence[ChangeDto]
+    ) -> RelationCountsDto | None:
         self.changes += changes
         return None
 
@@ -458,8 +458,8 @@ class _GatedFlow(RelationFlow):
         self.calls = 0
 
     async def run_relations(
-        self, snapshot: LiveSnapshot, changes: Sequence[Change]
-    ) -> RelationCounts | None:
+        self, snapshot: LiveSnapshotDto, changes: Sequence[ChangeDto]
+    ) -> RelationCountsDto | None:
         self.calls += 1
         self.entered.set()
         await self.release.wait()
@@ -532,7 +532,7 @@ async def test_담당에_막힌_신호의_끝점_변화는_다음_tick_에_다�
     """폴링은 판정 안 받은 명제만 집어 끝점 변화를 다시 찾지 못합니다. 막힌 신호가 버리면 그 변화는 사라집니다."""
     holding, recording = _GatedFlow(), _RecordingFlow()
     first, second = _relation_service(database, holding), _relation_service(database, recording)
-    correct = Change(1, Operation.CORRECT, _DECISION, None, None, ())
+    correct = ChangeDto(1, Operation.CORRECT, _DECISION, None, None, ())
 
     async with first.open_slots():
         await first.start_relations(_relation_snapshot(), ())

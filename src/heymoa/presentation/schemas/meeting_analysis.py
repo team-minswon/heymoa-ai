@@ -4,9 +4,9 @@ from urllib.parse import urlsplit
 
 from pydantic import AnyHttpUrl, Field, field_validator, model_validator
 
-from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequest
+from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequestDto
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
-from heymoa.application.dto.project_knowledge import KnowledgeReader
+from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.policies.callback import CallbackTarget, TrustedOrigins
 from heymoa.presentation.schemas.base import Wire
@@ -49,17 +49,17 @@ class CreateMeetingAnalysisRequest(Wire):
             raise ValueError("callback 경로가 계약과 다릅니다")
         return self
 
-    def to_request(self, callback: CallbackTarget) -> MeetingAnalysisRequest:
+    def to_request(self, callback: CallbackTarget) -> MeetingAnalysisRequestDto:
         """접수 전에 원본 참조를 검사합니다. 준비 판단은 실행 서비스가 수행합니다."""
-        return MeetingAnalysisRequest(
+        return MeetingAnalysisRequestDto(
             parse_tsid(self.request_id),
             self.inputs.to_input(),
             frozenset(self.requested_regions),
             callback,
-            KnowledgeReader(parse_tsid(self.workspace_id), parse_tsid(self.requested_by)),
+            KnowledgeReaderDto(parse_tsid(self.workspace_id), parse_tsid(self.requested_by)),
         )
 
-    def trusted_request(self, origins: TrustedOrigins) -> MeetingAnalysisRequest:
+    def trusted_request(self, origins: TrustedOrigins) -> MeetingAnalysisRequestDto:
         """신뢰 목록 밖의 callback 이면 `ValueError` 입니다. 결과가 임의 서버로 나가지 않게 막습니다."""
         url = str(self.callback_url)
         target = origins.target_for(url) if origins.trusts(url) else None
@@ -70,6 +70,6 @@ class CreateMeetingAnalysisRequest(Wire):
 
 def meeting_analysis_request(
     body: Mapping[str, Any], origins: TrustedOrigins
-) -> MeetingAnalysisRequest:
+) -> MeetingAnalysisRequestDto:
     """큐 경로가 server 에 되물은 본문입니다. callback 출처까지 검사합니다."""
     return CreateMeetingAnalysisRequest.model_validate(body).trusted_request(origins)

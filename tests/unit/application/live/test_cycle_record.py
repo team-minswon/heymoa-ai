@@ -5,13 +5,13 @@ import json
 from tsidpy import TSID
 
 from heymoa.application.dto.live import (
-    Change,
-    ClassificationResult,
-    Dropped,
-    ModelInput,
-    Proposal,
-    ShortlistedProposal,
-    Utterance,
+    ChangeDto,
+    ClassificationResultDto,
+    DroppedDto,
+    ModelInputDto,
+    ProposalDto,
+    ShortlistedProposalDto,
+    UtteranceDto,
 )
 from heymoa.application.dto.live.cycle_record import CycleRecord
 from heymoa.application.services.live.cycle_record import record_cycle, record_failure
@@ -19,35 +19,35 @@ from heymoa.domain.value_objects.change import DropReason, Operation
 from heymoa.domain.value_objects.proposal import ProposalKind, SelectionChannel
 
 
-def _utterance(sequence: int) -> Utterance:
-    return Utterance(TSID(sequence), sequence, f"발화 본문 {sequence}", None)
+def _utterance(sequence: int) -> UtteranceDto:
+    return UtteranceDto(TSID(sequence), sequence, f"발화 본문 {sequence}", None)
 
 
-def _proposal(number: int) -> Proposal:
-    return Proposal(
+def _proposal(number: int) -> ProposalDto:
+    return ProposalDto(
         TSID(100 + number), 2, ProposalKind.DECISION, f"명제 내용 {number}", False, 1, 1
     )
 
 
-def _result() -> ClassificationResult:
+def _result() -> ClassificationResultDto:
     first, second = _proposal(1), _proposal(2)
-    shown = ModelInput(
+    shown = ModelInputDto(
         window=(_utterance(1),),
         batch=(_utterance(2), _utterance(3)),
         proposals=(
-            ShortlistedProposal(first, SelectionChannel.SURFACE, ()),
-            ShortlistedProposal(second, SelectionChannel.SEMANTIC, (_utterance(1),)),
+            ShortlistedProposalDto(first, SelectionChannel.SURFACE, ()),
+            ShortlistedProposalDto(second, SelectionChannel.SEMANTIC, (_utterance(1),)),
         ),
         unindexed=1,
         over_budget=3,
     )
-    return ClassificationResult(
+    return ClassificationResultDto(
         model_input=shown,
         changes=(
-            Change(0, Operation.CREATE, None, ProposalKind.ACTION_ITEM, "새 내용", ()),
-            Change(1, Operation.AMEND, second, None, "고친 내용", ()),
+            ChangeDto(0, Operation.CREATE, None, ProposalKind.ACTION_ITEM, "새 내용", ()),
+            ChangeDto(1, Operation.AMEND, second, None, "고친 내용", ()),
         ),
-        drops=(Dropped(2, DropReason.UNKNOWN_LINE, {"raw": "본문"}, 1),),
+        drops=(DroppedDto(2, DropReason.UNKNOWN_LINE, {"raw": "본문"}, 1),),
         raw_delta_count=3,
         semantic_unit_count=2,
         raw_delta_saturated=False,

@@ -5,7 +5,7 @@ from dataclasses import replace
 
 from langchain.tools import ToolRuntime
 
-from heymoa.application.dto.notes import MeetingStatus, NoteSnapshot, SpokenLine
+from heymoa.application.dto.notes import MeetingStatus, NoteSnapshotDto, SpokenLineDto
 from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.exceptions import SearchUnavailableError
@@ -20,8 +20,8 @@ from tests.factories.policies import RENDERING
 
 NOTE_ID = "0NOTEA0000001"
 OTHER_ID = "0NOTEB0000001"
-LINES = tuple(SpokenLine(f"말{at}", start_ms=at * 60_000, speaker="다인") for at in range(100))
-MEETING = NoteSnapshot(NOTE_ID, "출시 회의", MeetingStatus.ENDED, LINES, DEFAULT_SUMMARY)
+LINES = tuple(SpokenLineDto(f"말{at}", start_ms=at * 60_000, speaker="다인") for at in range(100))
+MEETING = NoteSnapshotDto(NOTE_ID, "출시 회의", MeetingStatus.ENDED, LINES, DEFAULT_SUMMARY)
 
 
 class _Search(TranscriptReader):
@@ -47,7 +47,7 @@ class _Search(TranscriptReader):
         return frozenset(note_ids)
 
 
-def _context(note: NoteSnapshot | None = MEETING) -> AgentContext:
+def _context(note: NoteSnapshotDto | None = MEETING) -> AgentContext:
     return replace(context(), sources=Sources(note=note, notes=workspace(brief(NOTE_ID))))
 
 

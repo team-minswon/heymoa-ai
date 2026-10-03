@@ -18,9 +18,9 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
 
-from heymoa.application.dto.live.change import Change
-from heymoa.application.dto.live.snapshot import LiveSnapshot
-from heymoa.application.dto.relations import RelationCounts
+from heymoa.application.dto.live.change import ChangeDto
+from heymoa.application.dto.live.snapshot import LiveSnapshotDto
+from heymoa.application.dto.relations import RelationCountsDto
 from heymoa.application.interfaces.relations import RelationFlow
 from heymoa.application.services.relations.live import build_relation_cycle
 from heymoa.application.services.relations.stage import (
@@ -35,11 +35,11 @@ __all__ = ["LangGraphRelationFlow"]
 
 # 그래프 상태 두 타입은 이 그래프만 쓰는 모양이라 구현과 함께 둡니다.
 class _State(TypedDict, total=False):
-    snapshot: LiveSnapshot
-    changes: tuple[Change, ...]
+    snapshot: LiveSnapshotDto
+    changes: tuple[ChangeDto, ...]
     round: RelationRound | None
     judged: Annotated[list[tuple[int, JudgedArrival]], operator.add]
-    counts: RelationCounts | None
+    counts: RelationCountsDto | None
 
 
 class _AskTask(TypedDict):
@@ -68,8 +68,8 @@ class LangGraphRelationFlow(RelationFlow):
         self._callbacks = callbacks
 
     async def run_relations(
-        self, snapshot: LiveSnapshot, changes: Sequence[Change]
-    ) -> RelationCounts | None:
+        self, snapshot: LiveSnapshotDto, changes: Sequence[ChangeDto]
+    ) -> RelationCountsDto | None:
         config: RunnableConfig = {
             "callbacks": self._callbacks(),
             "run_name": "live-relations",
@@ -77,7 +77,7 @@ class LangGraphRelationFlow(RelationFlow):
             "max_concurrency": self._max_concurrency,
         }
         state = await self._graph.ainvoke({"snapshot": snapshot, "changes": tuple(changes)}, config)
-        counts: RelationCounts | None = state["counts"]
+        counts: RelationCountsDto | None = state["counts"]
         return counts
 
 

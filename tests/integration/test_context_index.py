@@ -12,7 +12,7 @@ import openai
 import pytest
 from sqlalchemy import create_engine, text
 
-from heymoa.application.dto.live.proposal import Proposal
+from heymoa.application.dto.live.proposal import ProposalDto
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.errors import LiveAuthError
 from heymoa.application.interfaces.proposal_index import (
@@ -48,8 +48,8 @@ class _FixedEmbeddings:
         return [0.1] * 1536
 
 
-def _revision(revision: int = 1, content: str = "금요일에 배포한다") -> Proposal:
-    return Proposal(
+def _revision(revision: int = 1, content: str = "금요일에 배포한다") -> ProposalDto:
+    return ProposalDto(
         id=CANDIDATE,
         revision=revision,
         kind=ProposalKind.DECISION,

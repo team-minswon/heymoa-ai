@@ -2,12 +2,12 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Protocol
 
-from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
+from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJobDto
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
-    RegionFailure,
+    RegionFailureDto,
     RegionResult,
-    RegionSuccess,
+    RegionSuccessDto,
 )
 from heymoa.application.dto.meeting_analysis.run import MeetingAnalysisRunDto
 from heymoa.application.identifiers.tsid import Tsid
@@ -21,7 +21,7 @@ class MeetingAnalysisRunRepository(Protocol):
     저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다.
     """
 
-    async def get_or_create(self, job: MeetingAnalysisJob) -> MeetingAnalysisRunDto:
+    async def get_or_create(self, job: MeetingAnalysisJobDto) -> MeetingAnalysisRunDto:
         """같은 request_id는 첫 run_id를 반환합니다. 입력·요청 영역·callback 주소·이전 실행이
         다르면 충돌이며 callback token은 보관·비교하지 않습니다. 새 요청은 별도 실행입니다.
         """
@@ -54,7 +54,7 @@ class MeetingAnalysisRunRepository(Protocol):
         run_id: Tsid,
         claimed_by: Tsid,
         region: AnalysisRegion,
-        result: RegionSuccess[RegionResult] | RegionFailure,
+        result: RegionSuccessDto[RegionResult] | RegionFailureDto,
     ) -> MeetingAnalysisRunDto:
         """담당자(claimed_by)의 요청 영역만 보관합니다. 같은 결과는 멱등이며 변경은 충돌입니다.
         모든 요청 영역의 결과가 있으면 종결하고, 보관 실패는 호출자에게 전파합니다.

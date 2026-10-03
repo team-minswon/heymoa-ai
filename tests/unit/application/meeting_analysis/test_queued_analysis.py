@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequest
+from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequestDto
 from heymoa.application.dto.meeting_analysis.run import (
     MeetingNoteDeletedError,
     MeetingRunConflictError,
@@ -27,7 +27,7 @@ class Requests:
         self.request = request
         self.fetched: list[Tsid] = []
 
-    async def fetch(self, request_id: Tsid) -> MeetingAnalysisRequest | None:
+    async def fetch(self, request_id: Tsid) -> MeetingAnalysisRequestDto | None:
         self.fetched.append(request_id)
         return self.request  # type: ignore[no-any-return]
 
@@ -37,7 +37,9 @@ class Execution:
         self.outcome = outcome
         self.calls: list[tuple[Any, datetime]] = []
 
-    async def execute_queued(self, request: MeetingAnalysisRequest, requested_at: datetime) -> bool:
+    async def execute_queued(
+        self, request: MeetingAnalysisRequestDto, requested_at: datetime
+    ) -> bool:
         self.calls.append((request, requested_at))
         if isinstance(self.outcome, Exception):
             raise self.outcome

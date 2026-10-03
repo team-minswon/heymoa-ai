@@ -5,19 +5,19 @@ from typing import Protocol
 
 from heymoa.application.dto.json_value import JsonValue
 from heymoa.application.dto.live import (
-    Change,
-    CitedLine,
-    ClassificationResult,
-    Dropped,
-    ModelInput,
-    ProposalOutput,
+    ChangeDto,
+    CitedLineDto,
+    ClassificationResultDto,
+    DroppedDto,
+    ModelInputDto,
+    ProposalOutputDto,
 )
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.services.live.derive_changes import derive_changes
 from heymoa.domain.value_objects.change import CitationRole, DropReason
 from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.infrastructure.agent.live.model_io.output import Create, Parsed, Update
+from heymoa.infrastructure.agent.live.model_io.output import CreateOutput, Parsed, UpdateOutput
 
 __all__ = ["resolve_output"]
 
@@ -35,22 +35,22 @@ class _Versions(Protocol):
 
 @dataclass(frozen=True, slots=True)
 class _Read:
-    outputs: tuple[tuple[ProposalOutput, JsonValue], ...]
-    malformed: tuple[Dropped, ...]
+    outputs: tuple[tuple[ProposalOutputDto, JsonValue], ...]
+    malformed: tuple[DroppedDto, ...]
 
 
 def resolve_output(
     parsed: Parsed,
-    model_input: ModelInput,
+    model_input: ModelInputDto,
     versions: _Versions,
     tokenizer: TokenCodec,
     policy: ClassificationPolicy,
-) -> ClassificationResult:
+) -> ClassificationResultDto:
     read = _read_outputs(parsed)
     derived = derive_changes(model_input, read.outputs, tokenizer, policy)
     drops = _within_delta_limit(derived.changes, (*derived.drops, *read.malformed), policy)
     raw_count = len(read.outputs) + len(read.malformed)
-    return ClassificationResult(
+    return ClassificationResultDto(
         model_input=model_input,
         changes=derived.changes,
         drops=drops,
@@ -70,8 +70,8 @@ def resolve_output(
 
 
 def _within_delta_limit(
-    changes: tuple[Change, ...], drops: tuple[Dropped, ...], policy: ClassificationPolicy
-) -> tuple[Dropped, ...]:
+    changes: tuple[ChangeDto, ...], drops: tuple[DroppedDto, ...], policy: ClassificationPolicy
+) -> tuple[DroppedDto, ...]:
     """서버는 `deltas + drops` 합계를 7 로 제한합니다 (`ApplyLimits.MAX_DELTAS`). 변경은 이미
     의미 단위 예산 안이므로 넘치는 것은 drop 뿐이고, 앞에서부터 남깁니다. 잘린 drop 은 서버
     기록에서 빠질 뿐 변경은 잃지 않습니다 — 넘겨 보내면 서버가 전체를 거절해 변경까지 잃습니다."""
@@ -86,14 +86,14 @@ def _read_outputs(parsed: Parsed) -> _Read:
         *((_from_update(item), item.model_dump()) for item in parsed.updates),
     ]
     malformed = tuple(
-        Dropped(len(outputs) + position, DropReason.SCHEMA_INVALID, item.raw, item.target)
+        DroppedDto(len(outputs) + position, DropReason.SCHEMA_INVALID, item.raw, item.target)
         for position, item in enumerate(parsed.dropped)
     )
     return _Read(tuple(outputs), malformed)
 
 
-def _from_create(item: Create) -> ProposalOutput:
-    return ProposalOutput(
+def _from_create(item: CreateOutput) -> ProposalOutputDto:
+    return ProposalOutputDto(
         existing=None,
         kind=ProposalKind(item.kind),
         content=item.content,
@@ -104,8 +104,8 @@ def _from_create(item: Create) -> ProposalOutput:
     )
 
 
-def _from_update(item: Update) -> ProposalOutput:
-    return ProposalOutput(
+def _from_update(item: UpdateOutput) -> ProposalOutputDto:
+    return ProposalOutputDto(
         existing=item.target,
         kind=None,
         content=item.content if item.mode == "REPLACE" else None,
@@ -116,5 +116,5 @@ def _from_update(item: Update) -> ProposalOutput:
     )
 
 
-def _cited_lines(item: Create | Update) -> tuple[CitedLine, ...]:
-    return tuple(CitedLine(entry.line, CitationRole(entry.role)) for entry in item.evidence)
+def _cited_lines(item: CreateOutput | UpdateOutput) -> tuple[CitedLineDto, ...]:
+    return tuple(CitedLineDto(entry.line, CitationRole(entry.role)) for entry in item.evidence)

@@ -9,8 +9,8 @@ from dataclasses import replace
 
 import anyio
 
-from heymoa.application.dto.live import Proposal
-from heymoa.application.dto.relations import RelationCounts, RelationQuery
+from heymoa.application.dto.live import ProposalDto
+from heymoa.application.dto.relations import RelationCountsDto, RelationQueryDto
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.relations import (
     RelationFlow,
@@ -20,7 +20,7 @@ from heymoa.application.interfaces.relations import (
 )
 from heymoa.application.services.relations.flow import LiveRelationService, RelationSkip
 from heymoa.application.services.relations.stage import RelationStage
-from heymoa.application.dto.live.change import Change
+from heymoa.application.dto.live.change import ChangeDto
 from heymoa.domain.value_objects.change import Operation
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import (
@@ -46,22 +46,22 @@ class _GatedJudge(RelationJudge):
         self.release = anyio.Event()
         self.asked = 0
 
-    async def judge_relations(self, query: RelationQuery) -> Mapping[str, Sequence[int]]:
+    async def judge_relations(self, query: RelationQueryDto) -> Mapping[str, Sequence[int]]:
         self.asked += 1
         await self.release.wait()
         return {}
 
 
 class _BrokenJudge(RelationJudge):
-    async def judge_relations(self, query: RelationQuery) -> Mapping[str, Sequence[int]]:
+    async def judge_relations(self, query: RelationQueryDto) -> Mapping[str, Sequence[int]]:
         raise RelationJudgeError("장애")
 
 
-def _proposal(number: int, kind: ProposalKind) -> Proposal:
-    return Proposal(Tsid(number), 1, kind, f"명제 {number}", False, 1, 1)
+def _proposal(number: int, kind: ProposalKind) -> ProposalDto:
+    return ProposalDto(Tsid(number), 1, kind, f"명제 {number}", False, 1, 1)
 
 
-def _with_arrivals() -> LiveSnapshot:
+def _with_arrivals() -> LiveSnapshotDto:
     return replace(
         _snapshot(),
         proposals=(_proposal(1, ProposalKind.DECISION), _proposal(2, ProposalKind.ACTION_ITEM)),
@@ -89,7 +89,9 @@ def _relations(
 
 
 def _applying() -> _ScriptedRuns:
-    return _ScriptedRuns(snapshots=[_with_arrivals()], applies=[ApplyResult(ApplyStatus.APPLIED)])
+    return _ScriptedRuns(
+        snapshots=[_with_arrivals()], applies=[ApplyResultDto(ApplyStatus.APPLIED)]
+    )
 
 
 async def _until(condition: Callable[[], bool]) -> None:
@@ -145,7 +147,7 @@ async def test_도는_동안_온_닫힘은_다음_실행에서_끝점_반응을_
     )
     judge = _GatedJudge()
     relations = _relations(FakeLiveProgresses(), judge, _ScriptedRuns(), ledger)
-    retract = Change(1, Operation.RETRACT, decision, None, None, ())
+    retract = ChangeDto(1, Operation.RETRACT, decision, None, None, ())
 
     async with relations.open_slots():
         await relations.start_relations(_with_arrivals(), ())
@@ -197,11 +199,11 @@ class _FailingOnceFlow(RelationFlow):
 
     def __init__(self) -> None:
         self.failed = False
-        self.changes: list[Change] = []
+        self.changes: list[ChangeDto] = []
 
     async def run_relations(
-        self, snapshot: LiveSnapshot, changes: Sequence[Change]
-    ) -> RelationCounts | None:
+        self, snapshot: LiveSnapshotDto, changes: Sequence[ChangeDto]
+    ) -> RelationCountsDto | None:
         if not self.failed:
             self.failed = True
             raise RelationLedgerError("이력을 쓰지 못했습니다")
@@ -222,7 +224,7 @@ async def test_흐름이_실패한_끝점_변화는_다음_tick_에_다시_돈�
         lease_seconds=60,
         retry_limit=3,
     )
-    correct = Change(1, Operation.CORRECT, _proposal(1, ProposalKind.DECISION), None, None, ())
+    correct = ChangeDto(1, Operation.CORRECT, _proposal(1, ProposalKind.DECISION), None, None, ())
 
     await relations.start_relations(_with_arrivals(), (correct,))
     await relations.tick()
@@ -237,8 +239,8 @@ class _AlwaysFailingFlow(RelationFlow):
         self.calls = 0
 
     async def run_relations(
-        self, snapshot: LiveSnapshot, changes: Sequence[Change]
-    ) -> RelationCounts | None:
+        self, snapshot: LiveSnapshotDto, changes: Sequence[ChangeDto]
+    ) -> RelationCountsDto | None:
         self.calls += 1
         raise RelationLedgerError("이력을 쓰지 못했습니다")
 
@@ -256,7 +258,7 @@ async def test_계속_실패하는_끝점_변화는_재시도_상한까지만_�
         lease_seconds=60,
         retry_limit=3,
     )
-    correct = Change(1, Operation.CORRECT, _proposal(1, ProposalKind.DECISION), None, None, ())
+    correct = ChangeDto(1, Operation.CORRECT, _proposal(1, ProposalKind.DECISION), None, None, ())
 
     await relations.start_relations(_with_arrivals(), (correct,))
     for _ in range(5):
@@ -278,8 +280,8 @@ async def test_앞_변화가_실패를_쌓아도_새_끝점_변화는_자기_상
         lease_seconds=60,
         retry_limit=3,
     )
-    first = Change(1, Operation.CORRECT, _proposal(1, ProposalKind.DECISION), None, None, ())
-    second = Change(2, Operation.CORRECT, _proposal(2, ProposalKind.ACTION_ITEM), None, None, ())
+    first = ChangeDto(1, Operation.CORRECT, _proposal(1, ProposalKind.DECISION), None, None, ())
+    second = ChangeDto(2, Operation.CORRECT, _proposal(2, ProposalKind.ACTION_ITEM), None, None, ())
 
     await relations.start_relations(_with_arrivals(), (first,))
     await relations.tick()
@@ -303,7 +305,7 @@ async def test_회의가_끝나면_보류된_끝점_변화를_다시_띄우지_�
         lease_seconds=60,
         retry_limit=3,
     )
-    correct = Change(1, Operation.CORRECT, _proposal(1, ProposalKind.DECISION), None, None, ())
+    correct = ChangeDto(1, Operation.CORRECT, _proposal(1, ProposalKind.DECISION), None, None, ())
 
     await relations.start_relations(_with_arrivals(), (correct,))
     await relations.start_relations(

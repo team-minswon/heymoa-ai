@@ -4,7 +4,7 @@ import asyncio
 from collections.abc import Awaitable, Sequence
 from typing import Any
 
-from heymoa.application.dto.notes import WorkspaceNotes
+from heymoa.application.dto.notes import WorkspaceNotesDto
 from heymoa.application.services.chat_references import ChatReferences
 from heymoa.domain.exceptions import DomainError
 
@@ -25,7 +25,7 @@ def to_queries(value: Any) -> list[str]:
 
 
 def to_note_ids(
-    labels: Sequence[str] | None, allowed: WorkspaceNotes, references: ChatReferences
+    labels: Sequence[str] | None, allowed: WorkspaceNotesDto, references: ChatReferences
 ) -> tuple[str, ...] | None:
     """`notes` 로 좁힌 회의 id 입니다. 안 줬으면 빈 묶음이고, 모르는 번호나 워크스페이스 밖이 섞이면 `None` 입니다."""
     if not labels:

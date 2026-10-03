@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from dataclasses import replace
 
-from heymoa.application.dto.live.utterance import Utterance
+from heymoa.application.dto.live.utterance import UtteranceDto
 
 # ruff: noqa: F403, F405, I001
 from heymoa.application.interfaces.deleted_notes import DeletedNoteRepository
@@ -10,7 +10,7 @@ from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.live.source import LiveSource
 from heymoa.application.interfaces.proposal_index import EmbeddingFillDto, ProposalIndexWriter
-from heymoa.application.dto.live.proposal import Proposal
+from heymoa.application.dto.live.proposal import ProposalDto
 from heymoa.application.interfaces.transcript_units import BatchUnitDto, TranscriptUnitRepository
 from heymoa.application.policies.runtime import LiveLanePolicy
 from tests.doubles.ports import Deleted
@@ -40,7 +40,7 @@ class _RecordingUnits(TranscriptUnitRepository):
 
     async def find_lines(
         self, note_id: Tsid, from_sequence: int, to_sequence: int
-    ) -> tuple[Utterance, ...]:
+    ) -> tuple[UtteranceDto, ...]:
         if self._error is not None:
             raise self._error
         lines = {
@@ -57,11 +57,11 @@ class _RecordingIndex(ProposalIndexWriter):
     """cycle 이 색인에 넣은 명제와 임베딩 요청을 적습니다."""
 
     def __init__(self, error: BaseException | None = None) -> None:
-        self.upserts: list[tuple[Tsid, tuple[Proposal, ...]]] = []
+        self.upserts: list[tuple[Tsid, tuple[ProposalDto, ...]]] = []
         self.fills: list[tuple[Tsid, int]] = []
         self._error = error
 
-    async def upsert_all(self, note_id: Tsid, proposals: Sequence[Proposal]) -> None:
+    async def upsert_all(self, note_id: Tsid, proposals: Sequence[ProposalDto]) -> None:
         self.upserts.append((note_id, tuple(proposals)))
         if self._error is not None:
             raise self._error
@@ -78,9 +78,9 @@ class _ScriptedRuns(FakeLiveRuns):
     def __init__(
         self,
         *,
-        snapshots: Sequence[LiveSnapshot | BaseException] | None = None,
-        applies: Sequence[ApplyResult | BaseException] | None = None,
-        recoveries: Sequence[ApplyResult | None | BaseException] | None = None,
+        snapshots: Sequence[LiveSnapshotDto | BaseException] | None = None,
+        applies: Sequence[ApplyResultDto | BaseException] | None = None,
+        recoveries: Sequence[ApplyResultDto | None | BaseException] | None = None,
     ) -> None:
         super().__init__()
         self.snapshots = list(snapshots or [])
@@ -91,31 +91,31 @@ class _ScriptedRuns(FakeLiveRuns):
 
     async def load_snapshot(
         self, note_id: Tsid, *, from_sequence: int, to_sequence: int
-    ) -> LiveSnapshot:
+    ) -> LiveSnapshotDto:
         self.snapshot_calls.append((note_id, from_sequence, to_sequence))
         return _take(self.snapshots)
 
     async def load_batch_snapshot(
         self, note_id: Tsid, *, from_sequence: int, to_sequence: int
-    ) -> LiveSnapshot:
+    ) -> LiveSnapshotDto:
         self.batch_snapshot_calls.append((note_id, from_sequence, to_sequence))
         return replace(_take(self.snapshots), window=(), context_from_sequence=None)
 
-    async def apply_run(self, note_id: Tsid, *, run_key: str, payload: bytes) -> ApplyResult:
+    async def apply_run(self, note_id: Tsid, *, run_key: str, payload: bytes) -> ApplyResultDto:
         self.apply_calls.append((note_id, run_key, payload))
         return _take(self.applies)
 
-    async def recover_run(self, note_id: Tsid, *, run_key: str) -> ApplyResult | None:
+    async def recover_run(self, note_id: Tsid, *, run_key: str) -> ApplyResultDto | None:
         self.recovery_calls.append((note_id, run_key))
         return _take(self.recoveries)
 
 
 class _ScriptedClassifier(FakeContextClassifier):
-    def __init__(self, steps: list[ClassificationResult | BaseException]) -> None:
+    def __init__(self, steps: list[ClassificationResultDto | BaseException]) -> None:
         super().__init__(_result())
         self.steps = steps
 
-    async def classify(self, snapshot: LiveSnapshot, *, run_key: str) -> ClassificationResult:
+    async def classify(self, snapshot: LiveSnapshotDto, *, run_key: str) -> ClassificationResultDto:
         self.calls.append((snapshot, run_key))
         return _take(self.steps)
 
@@ -125,7 +125,7 @@ class _ScriptedWriter(FakeApplyRequestWriter):
         super().__init__(PAYLOAD)
         self.steps = steps
 
-    async def write(self, snapshot: LiveSnapshot, result: ClassificationResult) -> bytes:
+    async def write(self, snapshot: LiveSnapshotDto, result: ClassificationResultDto) -> bytes:
         self.calls.append((snapshot, result))
         return _take(self.steps)
 
@@ -135,8 +135,8 @@ class _ScriptedSource(FakeLiveSource):
 
     def __init__(
         self,
-        discoveries: tuple[MeetingDiscovery, ...] = (),
-        pages: dict[Tsid, SegmentPage | BaseException] | None = None,
+        discoveries: tuple[MeetingDiscoveryDto, ...] = (),
+        pages: dict[Tsid, SegmentPageDto | BaseException] | None = None,
         *,
         discovery_error: BaseException | None = None,
     ) -> None:
@@ -146,12 +146,12 @@ class _ScriptedSource(FakeLiveSource):
 
     async def discover_meetings(
         self, following: tuple[Tsid, ...] = ()
-    ) -> tuple[MeetingDiscovery, ...]:
+    ) -> tuple[MeetingDiscoveryDto, ...]:
         if self.discovery_error is not None:
             raise self.discovery_error
         return await super().discover_meetings(following)
 
-    async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
+    async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPageDto:
         self.segment_calls.append((note_id, after_sequence))
         step = self.scripted[note_id]
         if isinstance(step, BaseException):
@@ -171,7 +171,7 @@ class _FailingSource(FakeLiveSource):
         super().__init__((_discovery(),))
         self.error = error
 
-    async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
+    async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPageDto:
         self.segment_calls.append((note_id, after_sequence))
         raise self.error
 
@@ -198,7 +198,8 @@ def _service(
 ) -> LiveDispatchService:
     return LiveDispatchService(
         source or FakeLiveSource((_discovery(),), {NOTE: _page()}),
-        runs or _ScriptedRuns(snapshots=[_snapshot()], applies=[ApplyResult(ApplyStatus.APPLIED)]),
+        runs
+        or _ScriptedRuns(snapshots=[_snapshot()], applies=[ApplyResultDto(ApplyStatus.APPLIED)]),
         classifier or FakeContextClassifier(_result()),
         writer or FakeApplyRequestWriter(PAYLOAD),
         repository or FakeLiveProgresses(),

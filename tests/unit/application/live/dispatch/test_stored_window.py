@@ -9,10 +9,12 @@ from tests.unit.application.live.dispatch.fakes import *
 
 from heymoa.application.interfaces.transcript_units import BatchUnitDto
 
-LINES = tuple(Utterance(SEGMENT, sequence, f"앞 발화 {sequence}", None) for sequence in (1, 2, 3))
+LINES = tuple(
+    UtteranceDto(SEGMENT, sequence, f"앞 발화 {sequence}", None) for sequence in (1, 2, 3)
+)
 
 
-def _units(*lines: Utterance) -> _RecordingUnits:
+def _units(*lines: UtteranceDto) -> _RecordingUnits:
     units = _RecordingUnits()
     units.recorded.append(
         BatchUnitDto(NOTE, "run", lines[0].sequence, lines[-1].sequence, lines, 0)
@@ -22,12 +24,16 @@ def _units(*lines: Utterance) -> _RecordingUnits:
 
 async def _tick(units: _RecordingUnits) -> tuple[_ScriptedRuns, FakeContextClassifier]:
     runs = _ScriptedRuns(
-        snapshots=[_snapshot(4, 4, max_sequence=4)], applies=[ApplyResult(ApplyStatus.APPLIED)]
+        snapshots=[_snapshot(4, 4, max_sequence=4)], applies=[ApplyResultDto(ApplyStatus.APPLIED)]
     )
     classifier = FakeContextClassifier(_result())
     source = FakeLiveSource(
-        (MeetingDiscovery(NOTE, False, 4, None),),
-        {NOTE: SegmentPage(NOTE, False, None, (CommittedSegment(SEGMENT, 4, FULL_LINE, NOW),))},
+        (MeetingDiscoveryDto(NOTE, False, 4, None),),
+        {
+            NOTE: SegmentPageDto(
+                NOTE, False, None, (CommittedSegmentDto(SEGMENT, 4, FULL_LINE, NOW),)
+            )
+        },
     )
     repository = FakeLiveProgresses({NOTE: LiveProgressDto(NOTE, 3, None)})
     await _service(

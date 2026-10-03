@@ -4,7 +4,7 @@ import asyncio
 from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import asynccontextmanager
 
-from heymoa.application.dto.credentials import ToolCredentials
+from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.application.dto.turn_events import ApprovalRequested, TurnEvent
 from heymoa.application.interfaces.agent import AgentRunner, AgentSession
 from heymoa.application.interfaces.locking import TurnLock
@@ -17,7 +17,7 @@ from heymoa.domain.value_objects.approval import (
 )
 
 TURN = ChatTurn(chat_id="chat-1", message="이슈 만들어 줘", workspace_id="ws-1")
-CREDENTIALS = ToolCredentials({})
+CREDENTIALS = ToolCredentialsDto({})
 
 
 class _Lock(TurnLock):
@@ -42,7 +42,7 @@ class _Runner(AgentRunner):
 
     @asynccontextmanager
     async def session(
-        self, turn: ChatTurn, credentials: ToolCredentials
+        self, turn: ChatTurn, credentials: ToolCredentialsDto
     ) -> AsyncIterator[AgentSession]:
         yield _Session(self)
 

@@ -3,12 +3,12 @@ from datetime import datetime
 from enum import StrEnum
 from typing import cast
 
-from heymoa.application.dto.project_analysis.job import ProjectFailure, ProjectPurpose
+from heymoa.application.dto.project_analysis.job import ProjectFailureDto, ProjectPurpose
 from heymoa.application.dto.run_claim import holds_claim, take_expired
 from heymoa.application.identifiers.tsid import Tsid
 
 __all__ = [
-    "ArchivedProjectResult",
+    "ArchivedProjectResultDto",
     "ProjectAnalysisRunDto",
     "ProjectRunStatus",
     "ProjectRunConflictError",
@@ -26,10 +26,10 @@ class ProjectRunStatus(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
-class ArchivedProjectResult:
+class ArchivedProjectResultDto:
     version: Tsid | None
     body: bytes | None
-    failure: ProjectFailure | None
+    failure: ProjectFailureDto | None
 
     def __post_init__(self) -> None:
         if self.failure is None:
@@ -50,7 +50,7 @@ class ProjectAnalysisRunDto:
     snapshot: bytes
     status: ProjectRunStatus
     claimed_by: Tsid | None
-    result: ArchivedProjectResult | None
+    result: ArchivedProjectResultDto | None
     restarted: bool = False
     """끊긴 실행을 한 번 처음부터 다시 돌렸는지입니다. 두 번째로 끊기면 중단으로 종결합니다."""
     claimed_until: datetime | None = None
@@ -104,7 +104,9 @@ class ProjectAnalysisRunDto:
             return self
         return replace(self, claimed_until=now)
 
-    def record_result(self, owner: Tsid, result: ArchivedProjectResult) -> "ProjectAnalysisRunDto":
+    def record_result(
+        self, owner: Tsid, result: ArchivedProjectResultDto
+    ) -> "ProjectAnalysisRunDto":
         self._require_owner(owner)
         if self.result is not None:
             if self.result != result:
@@ -120,10 +122,10 @@ class ProjectAnalysisRunDto:
             return self
         return self.record_result(
             expected_owner,
-            ArchivedProjectResult(
+            ArchivedProjectResultDto(
                 None,
                 None,
-                ProjectFailure(
+                ProjectFailureDto(
                     "EXECUTION_INTERRUPTED", "실행이 중단되어 새 생성 요청이 필요합니다."
                 ),
             ),

@@ -9,19 +9,19 @@ from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import replace
 
-from heymoa.application.dto.meeting_analysis.input import MeetingProposal, ProposalReference
+from heymoa.application.dto.meeting_analysis.input import MeetingProposalDto, ProposalReferenceDto
 from heymoa.application.dto.meeting_analysis.refinement import (
-    InheritedRelations,
-    LinkDraft,
-    LinkDrafts,
-    LinkInput,
-    LinkOutcome,
+    InheritedRelationsDto,
+    LinkDraftDto,
+    LinkDraftsDto,
+    LinkInputDto,
+    LinkOutcomeDto,
     LinkPurpose,
-    RefinedRelations,
-    RefinementReport,
-    RelationCluster,
+    RefinedRelationsDto,
+    RefinementReportDto,
+    RelationClusterDto,
 )
-from heymoa.application.dto.meeting_analysis.result import MeetingRelation
+from heymoa.application.dto.meeting_analysis.result import MeetingRelationDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.relations import RelationPolicy
 from heymoa.application.services.meeting_references import resolve_citations
@@ -32,8 +32,8 @@ __all__ = ["assemble_relations", "to_relations"]
 
 
 def to_relations(
-    call: LinkInput, drafts: LinkDrafts, policy: RelationPolicy
-) -> tuple[tuple[MeetingRelation, ...], int]:
+    call: LinkInputDto, drafts: LinkDraftsDto, policy: RelationPolicy
+) -> tuple[tuple[MeetingRelationDto, ...], int]:
     """호출 하나의 초안을 관계로 되돌립니다. 규칙에 안 맞는 판정은 그것만 버리고 수를 셉니다.
 
     자식이 아닌 번호가 자식 칸에, 부모 후보가 아닌 번호가 부모 칸에 오거나, 종류·끝점이 정의에 맞지 않거나,
@@ -46,13 +46,13 @@ def to_relations(
 
 
 def _parent_relations(
-    call: LinkInput,
-    numbered: Mapping[int, MeetingProposal],
-    drafts: LinkDrafts,
+    call: LinkInputDto,
+    numbered: Mapping[int, MeetingProposalDto],
+    drafts: LinkDraftsDto,
     policy: RelationPolicy,
-) -> tuple[list[MeetingRelation], int]:
+) -> tuple[list[MeetingRelationDto], int]:
     children, parents = set(call.children), set(call.parents)
-    kept: list[MeetingRelation] = []
+    kept: list[MeetingRelationDto] = []
     dropped = 0
     for link in drafts.links:
         # 부모가 확실하지 않은 명제는 접지 않고 최상위 바로 아래에 둡니다(부모 없음).
@@ -74,13 +74,13 @@ def _parent_relations(
 
 
 def _challenge_relations(
-    call: LinkInput,
-    numbered: Mapping[int, MeetingProposal],
-    drafts: LinkDrafts,
+    call: LinkInputDto,
+    numbered: Mapping[int, MeetingProposalDto],
+    drafts: LinkDraftsDto,
     policy: RelationPolicy,
-) -> tuple[list[MeetingRelation], int]:
+) -> tuple[list[MeetingRelationDto], int]:
     kind = MeetingRelationKind.CHALLENGES
-    kept: list[MeetingRelation] = []
+    kept: list[MeetingRelationDto] = []
     dropped = 0
     for challenge in drafts.challenges:
         source, target = numbered.get(challenge.source), numbered.get(challenge.target)
@@ -106,13 +106,13 @@ def _challenge_relations(
 
 
 def _relation(
-    call: LinkInput,
+    call: LinkInputDto,
     policy: RelationPolicy,
-    child: ProposalReference,
-    parent: ProposalReference,
+    child: ProposalReferenceDto,
+    parent: ProposalReferenceDto,
     kind: MeetingRelationKind,
-    link: LinkDraft,
-) -> MeetingRelation:
+    link: LinkDraftDto,
+) -> MeetingRelationDto:
     return build_relation(
         policy,
         child,
@@ -125,21 +125,21 @@ def _relation(
 
 
 def assemble_relations(
-    inherited: InheritedRelations,
-    clusters: Sequence[RelationCluster],
-    calls: Sequence[LinkInput],
-    outcomes: Sequence[LinkOutcome],
+    inherited: InheritedRelationsDto,
+    clusters: Sequence[RelationClusterDto],
+    calls: Sequence[LinkInputDto],
+    outcomes: Sequence[LinkOutcomeDto],
     policy: RelationPolicy,
     *,
     ledger_failed: bool = False,
-) -> RefinedRelations:
+) -> RefinedRelationsDto:
     """호출 결과를 한 나무로 모읍니다. 실패한 덩어리 다듬기는 그 덩어리의 초안을 그대로 씁니다.
 
     덩어리 다듬기 결과에서 언급되지 않은 자식은 초안의 부모를 그대로 둡니다. 모델이 부모를 비우면 끊은 것입니다.
     """
     refined = {c for call in calls if call.purpose is LinkPurpose.REFINE for c in call.children}
     # 다듬지 않은 큰 덩어리의 초안은 그대로 둡니다.
-    proposed: list[MeetingRelation] = [
+    proposed: list[MeetingRelationDto] = [
         *inherited.approved,
         *(r for c in clusters if not set(c.members) <= refined for r in c.drafts),
     ]
@@ -157,12 +157,12 @@ def assemble_relations(
             proposed += [r for r in call.drafts if r.source not in decided]
     kept = _tree(proposed, inherited.rejected, policy)
     report = _report(inherited.drafts, kept, clusters, calls, outcomes, dropped)
-    return RefinedRelations(kept, replace(report, ledger_failed=ledger_failed))
+    return RefinedRelationsDto(kept, replace(report, ledger_failed=ledger_failed))
 
 
 def _decided_children(
-    call: LinkInput, drafts: LinkDrafts, accepted: Sequence[MeetingRelation]
-) -> set[ProposalReference]:
+    call: LinkInputDto, drafts: LinkDraftsDto, accepted: Sequence[MeetingRelationDto]
+) -> set[ProposalReferenceDto]:
     """초안을 대신하는 판정을 받은 자식입니다. 검사를 지난 부모와, 부모를 비우거나 보류한 판정만 셉니다.
 
     검사에서 버려진 판정(정의 밖 종류·표 밖 번호)은 대신하지 못해 그 자식은 초안의 부모를 그대로 둡니다.
@@ -180,16 +180,16 @@ def _decided_children(
 
 
 def _tree(
-    proposed: Iterable[MeetingRelation],
-    rejected: frozenset[frozenset[ProposalReference]],
+    proposed: Iterable[MeetingRelationDto],
+    rejected: frozenset[frozenset[ProposalReferenceDto]],
     policy: RelationPolicy,
-) -> tuple[MeetingRelation, ...]:
+) -> tuple[MeetingRelationDto, ...]:
     """부모 하나·쌍 하나·cycle 없음·곁가지 상한을 먼저 온 순서로 지킵니다."""
     parent_of: dict[Tsid, Tsid] = {}
     pairs: set[frozenset[Tsid]] = {frozenset(ref.id for ref in pair) for pair in rejected}
     challenges: Counter[Tsid] = Counter()
     limit = policy.rule(MeetingRelationKind.CHALLENGES.value).max_targets
-    kept: list[MeetingRelation] = []
+    kept: list[MeetingRelationDto] = []
     for relation in proposed:
         source, target = relation.source.id, relation.target.id
         pair = frozenset({source, target})
@@ -221,13 +221,13 @@ def _reaches(parent_of: dict[Tsid, Tsid], start: Tsid, goal: Tsid) -> bool:
 
 
 def _report(
-    drafts: Sequence[MeetingRelation],
-    kept: Sequence[MeetingRelation],
-    clusters: Sequence[RelationCluster],
-    calls: Sequence[LinkInput],
-    outcomes: Sequence[LinkOutcome],
+    drafts: Sequence[MeetingRelationDto],
+    kept: Sequence[MeetingRelationDto],
+    clusters: Sequence[RelationClusterDto],
+    calls: Sequence[LinkInputDto],
+    outcomes: Sequence[LinkOutcomeDto],
     dropped: int,
-) -> RefinementReport:
+) -> RefinementReportDto:
     final = {(r.source.id, r.target.id): r.kind for r in kept}
     final_pairs = {frozenset(pair) for pair in final}
     had_parent = {r.source.id for r in drafts if r.kind.is_parent()}
@@ -238,7 +238,7 @@ def _report(
         if frozenset({r.source.id, r.target.id}) in final_pairs
         and final.get((r.source.id, r.target.id)) is not r.kind
     )
-    return RefinementReport(
+    return RefinementReportDto(
         inherited=inherited,
         cut=len(drafts) - inherited - changed,
         changed=changed,

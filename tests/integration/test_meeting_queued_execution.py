@@ -37,9 +37,9 @@ REQUESTED_AT = datetime(2026, 9, 29, 10, tzinfo=UTC)
 
 @pytest.fixture
 def request_body(job: Any) -> Any:
-    from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequest
+    from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequestDto
 
-    return MeetingAnalysisRequest(
+    return MeetingAnalysisRequestDto(
         job.request_id, job.inputs, job.requested, job.callback, job.reader
     )
 

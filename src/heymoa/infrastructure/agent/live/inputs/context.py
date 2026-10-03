@@ -6,32 +6,32 @@
 
 from unicodedata import normalize
 
-from heymoa.application.dto.live import LiveSnapshot, ModelInput, Utterance
+from heymoa.application.dto.live import LiveSnapshotDto, ModelInputDto, UtteranceDto
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 
 __all__ = ["build_model_input"]
 
 
 def build_model_input(
-    snapshot: LiveSnapshot,
+    snapshot: LiveSnapshotDto,
     tokenizer: TokenCodec,
     max_window_tokens: int = 300,
-) -> ModelInput:
+) -> ModelInputDto:
     """명제는 아직 비어 있습니다. 인출이 채웁니다."""
     if max_window_tokens < 0:
         raise ValueError("window token 예산은 음수일 수 없습니다")
     window = _window_utterances(snapshot.window, tokenizer, max_window_tokens)
     batch = tuple(_normalized(utterance) for utterance in snapshot.batch)
-    return ModelInput(window, batch, ())
+    return ModelInputDto(window, batch, ())
 
 
 def _window_utterances(
-    window: tuple[Utterance, ...],
+    window: tuple[UtteranceDto, ...],
     tokenizer: TokenCodec,
     max_window_tokens: int,
-) -> tuple[Utterance, ...]:
+) -> tuple[UtteranceDto, ...]:
     remaining = max_window_tokens
-    selected: list[Utterance] = []
+    selected: list[UtteranceDto] = []
     for utterance in reversed(window):
         if remaining <= 0:
             break
@@ -48,9 +48,9 @@ def _window_utterances(
     return tuple(reversed(selected))
 
 
-def _normalized(utterance: Utterance) -> Utterance:
+def _normalized(utterance: UtteranceDto) -> UtteranceDto:
     return _with_text(utterance, normalize("NFC", utterance.text))
 
 
-def _with_text(utterance: Utterance, text: str) -> Utterance:
-    return Utterance(utterance.segment_id, utterance.sequence, text, utterance.started_at_ms)
+def _with_text(utterance: UtteranceDto, text: str) -> UtteranceDto:
+    return UtteranceDto(utterance.segment_id, utterance.sequence, text, utterance.started_at_ms)

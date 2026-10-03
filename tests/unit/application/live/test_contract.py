@@ -1,16 +1,21 @@
 import pytest
 
-from heymoa.application.dto.live import LiveSnapshot, Proposal, SnapshotValidationError, Utterance
+from heymoa.application.dto.live import (
+    LiveSnapshotDto,
+    ProposalDto,
+    SnapshotValidationError,
+    UtteranceDto,
+)
 from heymoa.application.identifiers.tsid import new_tsid, parse_tsid, validate_tsid_wire
 from heymoa.domain.value_objects.proposal import ProposalKind
 
 
-def _utterance(sequence: int, text: str = "확정 전사") -> Utterance:
+def _utterance(sequence: int, text: str = "확정 전사") -> UtteranceDto:
     ids = ("0HZX2K7M9Q4AH", "0K9GVJT2C4Q1Z", "0K9GVJT2C4Q2C")
-    return Utterance(parse_tsid(ids[sequence - 1]), sequence, text, None)
+    return UtteranceDto(parse_tsid(ids[sequence - 1]), sequence, text, None)
 
 
-def _proposal(**overrides: object) -> Proposal:
+def _proposal(**overrides: object) -> ProposalDto:
     values: dict[str, object] = {
         "id": parse_tsid("0K9GVJT2C4Q2B"),
         "revision": 1,
@@ -21,10 +26,10 @@ def _proposal(**overrides: object) -> Proposal:
         "last_evidence_sequence": 1,
     }
     values.update(overrides)
-    return Proposal(**values)  # type: ignore[arg-type]
+    return ProposalDto(**values)  # type: ignore[arg-type]
 
 
-def _snapshot(**overrides: object) -> LiveSnapshot:
+def _snapshot(**overrides: object) -> LiveSnapshotDto:
     values: dict[str, object] = {
         "note_id": parse_tsid("0K9GVJT2C4Q2A"),
         "meeting_ended": False,
@@ -38,7 +43,7 @@ def _snapshot(**overrides: object) -> LiveSnapshot:
         "proposals": (_proposal(),),
     }
     values.update(overrides)
-    return LiveSnapshot(**values)  # type: ignore[arg-type]
+    return LiveSnapshotDto(**values)  # type: ignore[arg-type]
 
 
 def test_종료된_회의는_경계가_필수다() -> None:
@@ -57,7 +62,7 @@ def test_batch는_비어있거나_역전될_수_없다() -> None:
 
 
 def test_앞_맥락도_sequence와_text최소값을_검증한다() -> None:
-    invalid = Utterance(parse_tsid("0HZX2K7M9Q4AH"), 0, "", None)
+    invalid = UtteranceDto(parse_tsid("0HZX2K7M9Q4AH"), 0, "", None)
     with pytest.raises(SnapshotValidationError, match="이전 전사"):
         _snapshot(window=(invalid,))
 
@@ -75,7 +80,7 @@ def test_앞_맥락은_배치_앞이어야_한다() -> None:
         _proposal(last_evidence_sequence=0),
     ],
 )
-def test_명제의_숫자_필드_최소값을_검증한다(proposal: Proposal) -> None:
+def test_명제의_숫자_필드_최소값을_검증한다(proposal: ProposalDto) -> None:
     with pytest.raises(SnapshotValidationError, match="명제"):
         _snapshot(proposals=(proposal,))
 

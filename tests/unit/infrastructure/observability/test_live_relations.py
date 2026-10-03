@@ -2,7 +2,7 @@ from typing import cast
 
 from opentelemetry.metrics import Meter
 
-from heymoa.application.dto.relations import RelationCounts
+from heymoa.application.dto.relations import RelationCountsDto
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.services.relations.flow import (
     RelationRunReport,
@@ -13,7 +13,7 @@ from heymoa.application.services.relations.flow import (
 from heymoa.infrastructure.observability.live_relations import LiveRelationObserver
 from tests.unit.infrastructure.observability.test_live_dispatch import RecordingMeter
 
-_COUNTS = RelationCounts(
+_COUNTS = RelationCountsDto(
     judged=3,
     failed=1,
     deferred=2,

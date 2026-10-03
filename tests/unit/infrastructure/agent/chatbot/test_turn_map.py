@@ -3,9 +3,9 @@
 from dataclasses import replace
 from typing import Any, cast
 
-from heymoa.application.dto.notes import NoteSummary
-from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
-from heymoa.application.dto.project_knowledge import KnowledgeEntries, KnowledgeItems
+from heymoa.application.dto.notes import NoteSummaryDto
+from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
+from heymoa.application.dto.project_knowledge import KnowledgeEntriesDto, KnowledgeItemsDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
@@ -22,19 +22,19 @@ LONG = "가" * (RENDERING.index_item_chars + 20)
 
 
 class _Knowledge:
-    def __init__(self, items: KnowledgeItems) -> None:
+    def __init__(self, items: KnowledgeItemsDto) -> None:
         self._items = items
 
-    async def read_items(self, reader: object, query: object) -> KnowledgeItems:
+    async def read_items(self, reader: object, query: object) -> KnowledgeItemsDto:
         return self._items
 
 
-def _items() -> KnowledgeItems:
-    decision = ApprovedItem(
-        ApprovedReference(Tsid(1), 1), ProposalKind.DECISION, LONG, True, None, None, None, ()
+def _items() -> KnowledgeItemsDto:
+    decision = ApprovedItemDto(
+        ApprovedReferenceDto(Tsid(1), 1), ProposalKind.DECISION, LONG, True, None, None, None, ()
     )
-    task = ApprovedItem(
-        ApprovedReference(Tsid(2), 1),
+    task = ApprovedItemDto(
+        ApprovedReferenceDto(Tsid(2), 1),
         ProposalKind.ACTION_ITEM,
         "배포 스크립트 고치기",
         True,
@@ -43,10 +43,10 @@ def _items() -> KnowledgeItems:
         None,
         (),
     )
-    return KnowledgeItems(4, KnowledgeEntries((decision, task), False, None))
+    return KnowledgeItemsDto(4, KnowledgeEntriesDto((decision, task), False, None))
 
 
-def _context(summary: NoteSummary | None = None, *, summarized: bool = True) -> AgentContext:
+def _context(summary: NoteSummaryDto | None = None, *, summarized: bool = True) -> AgentContext:
     note = replace(snapshot(NOTE_ID, summarized=summarized), summary=summary) if summary else None
     sources = Sources(
         note=note or snapshot(NOTE_ID, summarized=summarized), notes=workspace(brief(NOTE_ID))
@@ -80,7 +80,9 @@ async def test_지도는_범위_회의록의_전사를_싣지_않는다() -> Non
 
 
 async def test_지도는_요약_첫머리만_상한까지_싣는다() -> None:
-    long = NoteSummary(overview="나" * (RENDERING.index_summary_chars * 2), decisions="결정 전문")
+    long = NoteSummaryDto(
+        overview="나" * (RENDERING.index_summary_chars * 2), decisions="결정 전문"
+    )
     scope = (await _sections(_context(long)))["scope"]
 
     assert ("나" * (RENDERING.index_summary_chars + 1) in scope, "결정 전문" in scope) == (

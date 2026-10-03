@@ -8,9 +8,13 @@ from sqlalchemy import BigInteger, Date, String, Text
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
-from heymoa.application.dto.assignee import PersonAssignee, ProjectAssignee, SpeakerLabelAssignee
+from heymoa.application.dto.assignee import (
+    PersonAssigneeDto,
+    ProjectAssignee,
+    SpeakerLabelAssigneeDto,
+)
 from heymoa.application.dto.meeting_analysis.input import ParticipantKind
-from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
+from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
@@ -57,7 +61,7 @@ class ProjectKnowledgeVersionRecord(Base):
     replacing_version: Mapped[int] = mapped_column(BigInteger)
 
 
-def to_index_row(project_id: Tsid, item: ApprovedItem) -> dict[str, Any]:
+def to_index_row(project_id: Tsid, item: ApprovedItemDto) -> dict[str, Any]:
     return {
         "project_id": str(project_id),
         "item_id": str(item.reference.id),
@@ -71,7 +75,7 @@ def to_index_row(project_id: Tsid, item: ApprovedItem) -> dict[str, Any]:
     }
 
 
-def to_approved_item(row: Any) -> ApprovedItem:
+def to_approved_item(row: Any) -> ApprovedItemDto:
     """색인에는 현재 항목만 두므로 읽은 항목은 모두 현재입니다."""
     (
         item_id,
@@ -85,8 +89,8 @@ def to_approved_item(row: Any) -> ApprovedItem:
         due,
         evidence,
     ) = row
-    return ApprovedItem(
-        ApprovedReference(parse_tsid(item_id), int(revision)),
+    return ApprovedItemDto(
+        ApprovedReferenceDto(parse_tsid(item_id), int(revision)),
         ProposalKind(kind),
         content,
         True,
@@ -101,7 +105,7 @@ def _assignee_columns(assignee: ProjectAssignee | None) -> dict[str, str | None]
     """담당 하나를 종류·참조 id·이름(라벨) 세 칸으로 펼칩니다."""
     if assignee is None:
         return {"assignee_type": None, "assignee_ref": None, "assignee_name": None}
-    if isinstance(assignee, PersonAssignee):
+    if isinstance(assignee, PersonAssigneeDto):
         return {
             "assignee_type": assignee.kind.value,
             "assignee_ref": str(assignee.id),
@@ -118,5 +122,5 @@ def _assignee(kind: str | None, ref: str | None, name: str | None) -> ProjectAss
     if kind is None or ref is None or name is None:
         return None
     if kind == _SPEAKER_LABEL:
-        return SpeakerLabelAssignee(parse_tsid(ref), name)
-    return PersonAssignee(ParticipantKind(kind), parse_tsid(ref), name)
+        return SpeakerLabelAssigneeDto(parse_tsid(ref), name)
+    return PersonAssigneeDto(ParticipantKind(kind), parse_tsid(ref), name)

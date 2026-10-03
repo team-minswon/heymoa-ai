@@ -10,17 +10,17 @@ from collections.abc import Mapping, Sequence
 from itertools import zip_longest
 
 from heymoa.application.dto.meeting_analysis.input import (
-    MeetingInput,
-    MeetingProposal,
-    ProposalReference,
+    MeetingInputDto,
+    MeetingProposalDto,
+    ProposalReferenceDto,
 )
 from heymoa.application.dto.meeting_analysis.refinement import (
-    InheritedRelations,
-    LinkInput,
+    InheritedRelationsDto,
+    LinkInputDto,
     LinkPurpose,
-    RelationCluster,
+    RelationClusterDto,
 )
-from heymoa.application.dto.meeting_analysis.result import MeetingRelation
+from heymoa.application.dto.meeting_analysis.result import MeetingRelationDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import RelationRefinementPolicy
 from heymoa.application.policies.relations import RelationPolicy
@@ -56,27 +56,29 @@ _APPROVED = "사람이 승인한 관계입니다."
 
 def build_relation(
     policy: RelationPolicy,
-    source: ProposalReference,
-    target: ProposalReference,
+    source: ProposalReferenceDto,
+    target: ProposalReferenceDto,
     kind: MeetingRelationKind,
     judgment: RelationJudgment,
     reason: str,
     citations: tuple[Tsid, ...],
-) -> MeetingRelation:
+) -> MeetingRelationDto:
     """정책의 이름과 버전을 실은 관계입니다.
 
     Raises:
         ValueError: 관계 값의 불변식을 어길 때.
     """
     rule = policy.rule(kind.value)
-    return MeetingRelation(
+    return MeetingRelationDto(
         source, target, kind, judgment, reason, citations, rule.label, rule.version
     )
 
 
 def inherit_relations(
-    states: Mapping[RelationEdgeVo, RelationStateVo], inputs: MeetingInput, policy: RelationPolicy
-) -> InheritedRelations:
+    states: Mapping[RelationEdgeVo, RelationStateVo],
+    inputs: MeetingInputDto,
+    policy: RelationPolicy,
+) -> InheritedRelationsDto:
     """원장의 현재 관계를 이번 job 의 명제 판으로 옮깁니다.
 
     읽을 상태가 아니거나 재확인 표시가 있거나, 끝점이 이번 명제에 없거나, 종류·끝점이 정의에 맞지 않는
@@ -84,9 +86,9 @@ def inherit_relations(
     인용을 근거로 싣습니다.
     """
     items = {str(item.reference.id): item for item in inputs.current_items}
-    drafts: list[MeetingRelation] = []
-    approved: list[MeetingRelation] = []
-    rejected: set[frozenset[ProposalReference]] = set()
+    drafts: list[MeetingRelationDto] = []
+    approved: list[MeetingRelationDto] = []
+    rejected: set[frozenset[ProposalReferenceDto]] = set()
     for edge, state in states.items():
         source, target = items.get(edge.source), items.get(edge.target)
         if source is None or target is None or edge.kind not in MeetingRelationKind:
@@ -123,25 +125,25 @@ def inherit_relations(
                 (),
             )
         )
-    return InheritedRelations(tuple(drafts), tuple(approved), frozenset(rejected))
+    return InheritedRelationsDto(tuple(drafts), tuple(approved), frozenset(rejected))
 
 
-def _endpoint_citations(*items: MeetingProposal) -> tuple[Tsid, ...]:
+def _endpoint_citations(*items: MeetingProposalDto) -> tuple[Tsid, ...]:
     return tuple(dict.fromkeys(c.segment_id for item in items for c in item.citations))
 
 
 def plan_clusters(
-    inputs: MeetingInput, relations: Sequence[MeetingRelation]
-) -> tuple[tuple[RelationCluster, ...], tuple[ProposalReference, ...]]:
+    inputs: MeetingInputDto, relations: Sequence[MeetingRelationDto]
+) -> tuple[tuple[RelationClusterDto, ...], tuple[ProposalReferenceDto, ...]]:
     """부모 관계로 덩어리를 묶습니다.
 
     Returns:
         발화 순 덩어리(한 명짜리 결정·현안·안건 포함)와, 어느 덩어리에도 없는 혼자인 명제입니다.
     """
     items = ClusterItems(inputs)
-    parent: dict[ProposalReference, ProposalReference] = {node: node for node in items.nodes}
+    parent: dict[ProposalReferenceDto, ProposalReferenceDto] = {node: node for node in items.nodes}
 
-    def find(node: ProposalReference) -> ProposalReference:
+    def find(node: ProposalReferenceDto) -> ProposalReferenceDto:
         while parent[node] != node:
             parent[node] = parent[parent[node]]
             node = parent[node]
@@ -151,15 +153,15 @@ def plan_clusters(
     for relation in inside:
         if relation.kind.is_parent():
             parent[find(relation.source)] = find(relation.target)
-    groups: dict[ProposalReference, list[ProposalReference]] = defaultdict(list)
+    groups: dict[ProposalReferenceDto, list[ProposalReferenceDto]] = defaultdict(list)
     for node in items.nodes:
         groups[find(node)].append(node)
 
-    def order(node: ProposalReference) -> tuple[float, str]:
+    def order(node: ProposalReferenceDto) -> tuple[float, str]:
         return items.first_sequence(node), str(node.id)
 
-    clusters: list[RelationCluster] = []
-    alone: list[ProposalReference] = []
+    clusters: list[RelationClusterDto] = []
+    alone: list[ProposalReferenceDto] = []
     for members in groups.values():
         if len(members) == 1 and items.kind(members[0]) not in _ALONE_ROOTS:
             alone.append(members[0])
@@ -167,14 +169,18 @@ def plan_clusters(
         ordered = tuple(sorted(members, key=order))
         member_set = set(ordered)
         drafts = tuple(r for r in inside if r.source in member_set and r.target in member_set)
-        clusters.append(RelationCluster(ordered, _representative(items, ordered, drafts), drafts))
+        clusters.append(
+            RelationClusterDto(ordered, _representative(items, ordered, drafts), drafts)
+        )
     clusters.sort(key=lambda c: order(c.members[0]))
     return tuple(clusters), tuple(sorted(alone, key=order))
 
 
 def _representative(
-    items: ClusterItems, members: tuple[ProposalReference, ...], drafts: tuple[MeetingRelation, ...]
-) -> ProposalReference:
+    items: ClusterItems,
+    members: tuple[ProposalReferenceDto, ...],
+    drafts: tuple[MeetingRelationDto, ...],
+) -> ProposalReferenceDto:
     """부모가 없는 결정을 먼저, 다음은 아무 결정, 현안 순으로 고르고 없으면 가장 이른 명제입니다."""
     children = {r.source for r in drafts if r.kind.is_parent()}
     for kind in _ANCHOR_KINDS:
@@ -186,13 +192,13 @@ def _representative(
 
 
 def build_link_inputs(
-    inputs: MeetingInput,
-    clusters: Sequence[RelationCluster],
-    alone: Sequence[ProposalReference],
+    inputs: MeetingInputDto,
+    clusters: Sequence[RelationClusterDto],
+    alone: Sequence[ProposalReferenceDto],
     relations: RelationPolicy,
     limits: RelationRefinementPolicy,
-    retrieved: Mapping[ProposalReference, Sequence[ProposalReference]],
-) -> tuple[LinkInput, ...]:
+    retrieved: Mapping[ProposalReferenceDto, Sequence[ProposalReferenceDto]],
+) -> tuple[LinkInputDto, ...]:
     """덩어리 다듬기·혼자인 명제 잇기·대표끼리 잇기의 호출 입력입니다. 서로 기다리지 않습니다.
 
     Args:
@@ -201,11 +207,13 @@ def build_link_inputs(
     by_reference = {item.reference: item for item in inputs.current_items}
     items = ClusterItems(inputs)
 
-    def proposals(references: Sequence[ProposalReference]) -> tuple[MeetingProposal, ...]:
+    def proposals(references: Sequence[ProposalReferenceDto]) -> tuple[MeetingProposalDto, ...]:
         return tuple(by_reference[r] for r in references)
 
     calls = [
-        LinkInput(inputs, LinkPurpose.REFINE, proposals(c.members), c.members, c.members, c.drafts)
+        LinkInputDto(
+            inputs, LinkPurpose.REFINE, proposals(c.members), c.members, c.members, c.drafts
+        )
         for c in clusters
         if 1 < len(c.members) <= limits.max_cluster_proposals
     ]
@@ -223,9 +231,11 @@ def _alternate(near: list[str], searched: list[str]) -> list[str]:
     return merged
 
 
-def _round_robin(per_child: list[list[ProposalReference]], limit: int) -> list[ProposalReference]:
+def _round_robin(
+    per_child: list[list[ProposalReferenceDto]], limit: int
+) -> list[ProposalReferenceDto]:
     """자식마다 앞 후보부터 한 개씩 돌아가며 고릅니다. 앞쪽 자식이 상한을 다 쓰지 않게 합니다."""
-    chosen: dict[ProposalReference, None] = {}
+    chosen: dict[ProposalReferenceDto, None] = {}
     for rank in zip_longest(*per_child):
         for candidate in rank:
             if candidate is not None and len(chosen) < limit:
@@ -234,11 +244,11 @@ def _round_robin(per_child: list[list[ProposalReference]], limit: int) -> list[P
 
 
 def _connect_inputs(
-    inputs: MeetingInput,
+    inputs: MeetingInputDto,
     items: ClusterItems,
-    representatives: tuple[ProposalReference, ...],
+    representatives: tuple[ProposalReferenceDto, ...],
     limits: RelationRefinementPolicy,
-) -> list[LinkInput]:
+) -> list[LinkInputDto]:
     """대표를 발화 순 창으로 나눠 잇습니다. 창마다 가까운 안건을 더하되 호출 하나는 상한을 넘지 않습니다.
 
     안건 몫은 상한의 절반까지입니다. 안건이 그보다 많으면 창 가운데와 발화가 가까운 안건만 싣습니다.
@@ -249,7 +259,7 @@ def _connect_inputs(
     size = limits.max_connect_proposals
     agenda_slots = min(len(agendas), size // 2)
     step = max(1, size - agenda_slots)
-    calls: list[LinkInput] = []
+    calls: list[LinkInputDto] = []
     for start in range(0, len(connectable), step):
         window = tuple(connectable[start : start + step])
         middle = items.first_sequence(window[len(window) // 2])
@@ -259,7 +269,7 @@ def _connect_inputs(
         )
         if len(window) > 1 or agenda_slots:
             calls.append(
-                LinkInput(
+                LinkInputDto(
                     inputs,
                     LinkPurpose.CONNECT,
                     tuple(by_reference[r] for r in shown),
@@ -271,14 +281,14 @@ def _connect_inputs(
 
 
 def _attach_inputs(
-    inputs: MeetingInput,
+    inputs: MeetingInputDto,
     items: ClusterItems,
-    alone: Sequence[ProposalReference],
-    representatives: tuple[ProposalReference, ...],
+    alone: Sequence[ProposalReferenceDto],
+    representatives: tuple[ProposalReferenceDto, ...],
     relations: RelationPolicy,
     limits: RelationRefinementPolicy,
-    retrieved: Mapping[ProposalReference, Sequence[ProposalReference]],
-) -> list[LinkInput]:
+    retrieved: Mapping[ProposalReferenceDto, Sequence[ProposalReferenceDto]],
+) -> list[LinkInputDto]:
     """혼자인 명제를 발화 순으로 묶고, 묶음마다 명제별 후보의 합을 부모 후보로 싣습니다.
 
     후보는 실시간 관계와 같은 `compose_candidates` 가 줄입니다. 가까운 범위는 발화 거리 순 대표입니다.
@@ -286,11 +296,11 @@ def _attach_inputs(
     by_reference = {item.reference: item for item in inputs.current_items}
     kinds = {str(r.id): items.kind(r) for r in items.nodes}
     reference_of = {str(r.id): r for r in representatives}
-    calls: list[LinkInput] = []
+    calls: list[LinkInputDto] = []
     for start in range(0, len(alone), limits.attach_batch_size):
         batch = alone[start : start + limits.attach_batch_size]
-        per_child: list[list[ProposalReference]] = []
-        children: list[ProposalReference] = []
+        per_child: list[list[ProposalReferenceDto]] = []
+        children: list[ProposalReferenceDto] = []
         for child in batch:
             here = items.first_sequence(child)
             allowed = relations.targets_of(items.kind(child))
@@ -328,7 +338,7 @@ def _attach_inputs(
         if children and chosen:
             shown = sorted({*children, *chosen}, key=lambda r: items.first_sequence(r))
             calls.append(
-                LinkInput(
+                LinkInputDto(
                     inputs,
                     LinkPurpose.ATTACH,
                     tuple(by_reference[r] for r in shown),

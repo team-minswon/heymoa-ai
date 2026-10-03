@@ -85,7 +85,7 @@ server 를 먼저 배포한다. 옛 server 와 짝이면 틀린 판정은 없지
 | build-context | 스냅샷 → `ModelInput(window, batch)`. 앞 맥락은 300토큰 예산. 명제 본문 예산은 `validate_proposals` | `inputs/context.py`, `application/services/live/proposal_budget.py` |
 | retrieve | `build_retrieval_query` → `ShortlistIndex.measure_axes` → `retrieve_proposals` (RRF, 12칸·1,500토큰) | `application/services/live/retrieval.py` |
 | invoke-model | `render_model_input` → 프롬프트, `build_output_schema` → 구조화 출력. 스키마는 정책 상한만 담아 cycle 마다 같다 | `inputs/render.py`, `model_io/` |
-| validate-resolve | `parse_output` → `ProposalOutput` → `derive_changes` → `Change`·`Dropped`. 인용 합계가 3 을 넘으면 참조를 뒤에서 자른다 | `resolve.py` → `application/services/live/derive_changes.py` |
+| validate-resolve | `parse_output` → `ProposalOutput` → `derive_changes` → `ChangeDto`·`Dropped`. 인용 합계가 3 을 넘으면 참조를 뒤에서 자른다 | `resolve.py` → `application/services/live/derive_changes.py` |
 
 번호는 전부 지역 번호이고 되돌리는 표는 `ModelInput` 자체다(순서가 곧 번호).
 
@@ -96,7 +96,7 @@ server 를 먼저 배포한다. 옛 server 와 짝이면 틀린 판정은 없지
 | `candidates` 명제 | 슬롯 1..12 | `target`·`answers` | `proposal_at` |
 
 명제를 뽑는 대상은 배치뿐이다. 앞 맥락 번호는 참조할 자리를 열 뿐이고, 앞 맥락에 근거 role 을
-다는 것은 문법에서 불가능하다. 스냅샷 불변식은 `LiveSnapshot` 이 만들 때 검사하고, 서버 응답이
+다는 것은 문법에서 불가능하다. 스냅샷 불변식은 `LiveSnapshotDto` 이 만들 때 검사하고, 서버 응답이
 어기면 어댑터가 `LiveContractError` 로 옮겨 lane 이 선다.
 
 ## 색인
@@ -285,7 +285,7 @@ Langfuse 에는 흐름 한 번이 trace 하나(`live-relations`)로 남는다.
 
 ## 아직 어긋난 자리
 
-- `LiveSnapshot` 이 `from_sequence`·`to_sequence`·`meeting_ended`·`context_from_sequence` 를 필드로 든다. 전부 `batch`·`boundary_sequence`·`window` 에서 파생되는 값이라 property 로 바꾸면 불변식 검사 넷이 셋으로 준다.
+- `LiveSnapshotDto` 이 `from_sequence`·`to_sequence`·`meeting_ended`·`context_from_sequence` 를 필드로 든다. 전부 `batch`·`boundary_sequence`·`window` 에서 파생되는 값이라 property 로 바꾸면 불변식 검사 넷이 셋으로 준다.
 - `application/dto/live/` 직속 파일이 14개다. 하위 폴더로 가를 자리.
 - public smoke 가 한 회차 판정이라 추론 없는 모델에서 케이스 열 곳이 회차마다 뒤집힌다(`docs/issues/APP-554-live-inner-cleanup/docs/eval.md`). 다수결이나 회차 평균으로 바꿀 자리.
 - `LiveContextState` 가 문자열 키라 어느 노드가 어느 키를 채우는지 타입으로 못 잡는다.

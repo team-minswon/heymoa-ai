@@ -6,12 +6,12 @@ from typing import Any
 import httpx
 import pytest
 
-from heymoa.application.dto.project_analysis.summary import DescriptionSource
+from heymoa.application.dto.project_analysis.summary import DescriptionSourceDto
 from heymoa.application.dto.project_knowledge import (
-    KnowledgeItemRead,
-    KnowledgeItemsRead,
-    KnowledgePage,
-    KnowledgeReader,
+    KnowledgeItemReadDto,
+    KnowledgeItemsReadDto,
+    KnowledgePageDto,
+    KnowledgeReaderDto,
     KnowledgeReadError,
 )
 from heymoa.application.identifiers.tsid import parse_tsid
@@ -22,8 +22,8 @@ from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 FIXTURES = Path(__file__).resolve().parents[3] / "fixtures/project_knowledge"
 PROJECT = parse_tsid("0HZX2K7M9Q4AE")
 ITEM = parse_tsid("0HZX2K7M9Q4AN")
-PAGE = KnowledgePage(None, 50)
-READER = KnowledgeReader(parse_tsid("0HZX2K7M9Q4AD"), parse_tsid("0HZX2K7M9Q4AC"))
+PAGE = KnowledgePageDto(None, 50)
+READER = KnowledgeReaderDto(parse_tsid("0HZX2K7M9Q4AD"), parse_tsid("0HZX2K7M9Q4AC"))
 
 
 def fixture(name: str) -> dict[str, Any]:
@@ -45,9 +45,9 @@ async def test_kind_를_주면_목록_요청에_싣고_안_주면_싣지_않는�
     ) as client:
         reader = HttpProjectKnowledge(client, "internal-test")
         await reader.read_items(
-            READER, KnowledgeItemsRead(PROJECT, None, PAGE, ProposalKind.ACTION_ITEM)
+            READER, KnowledgeItemsReadDto(PROJECT, None, PAGE, ProposalKind.ACTION_ITEM)
         )
-        await reader.read_items(READER, KnowledgeItemsRead(PROJECT, None, PAGE))
+        await reader.read_items(READER, KnowledgeItemsReadDto(PROJECT, None, PAGE))
 
     assert [x.url.params.get("kind") for x in calls] == ["ACTION_ITEM", None]
 
@@ -71,8 +71,8 @@ async def test_서버_문서의_세_조회_응답을_읽고_생성_요청을_보
         base_url="https://server", transport=httpx.MockTransport(respond)
     ) as client:
         reader: ProjectKnowledge = HttpProjectKnowledge(client, "internal-test")
-        items = await reader.read_items(READER, KnowledgeItemsRead(PROJECT, None, PAGE))
-        item = await reader.read_item(READER, KnowledgeItemRead(PROJECT, ITEM, 4, PAGE, PAGE))
+        items = await reader.read_items(READER, KnowledgeItemsReadDto(PROJECT, None, PAGE))
+        item = await reader.read_item(READER, KnowledgeItemReadDto(PROJECT, ITEM, 4, PAGE, PAGE))
         summary = await reader.read_summary(READER, PROJECT, 4)
     assert items.page.after == ITEM and items.page.more
     assert item.relations is not None
@@ -83,7 +83,7 @@ async def test_서버_문서의_세_조회_응답을_읽고_생성_요청을_보
     assert summary.generation is not None and summary.result is not None
     assert summary.generation.approval_version == 4 and summary.result.approval_version == 3
     source = summary.result.statements[0].sources[1]
-    assert isinstance(source, DescriptionSource) and source.revision == 1
+    assert isinstance(source, DescriptionSourceDto) and source.revision == 1
     assert all(
         x.method == "GET" and x.headers["X-Internal-Token"] == "internal-test" for x in calls
     )
@@ -109,12 +109,12 @@ async def test_근거만_이어_읽으면_관계는_null로_보존합니다() ->
     ) as client:
         result = await HttpProjectKnowledge(client, "t").read_item(
             READER,
-            KnowledgeItemRead(
+            KnowledgeItemReadDto(
                 PROJECT,
                 ITEM,
                 4,
                 relations=None,
-                evidence=KnowledgePage(parse_tsid("0HZX2K7M9Q4AG"), 1),
+                evidence=KnowledgePageDto(parse_tsid("0HZX2K7M9Q4AG"), 1),
             ),
         )
     assert result.evidence is not None
@@ -162,7 +162,7 @@ async def test_오류와_리다이렉트를_빈_목록으로_숨기지_않습니
     ) as client:
         with pytest.raises(KnowledgeReadError, match=expected):
             await HttpProjectKnowledge(client, "t").read_items(
-                READER, KnowledgeItemsRead(PROJECT, None, PAGE)
+                READER, KnowledgeItemsReadDto(PROJECT, None, PAGE)
             )
     assert len(calls) == 1
 
@@ -208,7 +208,7 @@ async def test_부분_응답과_다른_판을_완전한_승인_목록으로_받�
     ) as client:
         with pytest.raises(KnowledgeReadError, match=expected):
             await HttpProjectKnowledge(client, "t").read_items(
-                READER, KnowledgeItemsRead(PROJECT, 4, PAGE)
+                READER, KnowledgeItemsReadDto(PROJECT, 4, PAGE)
             )
 
 
@@ -238,7 +238,7 @@ async def test_종류에_맞지_않는_담당이나_날짜가_아닌_기한은_�
     ) as client:
         with pytest.raises(KnowledgeReadError, match="INVALID_RESPONSE"):
             await HttpProjectKnowledge(client, "t").read_items(
-                READER, KnowledgeItemsRead(PROJECT, 4, PAGE)
+                READER, KnowledgeItemsReadDto(PROJECT, 4, PAGE)
             )
 
 
@@ -291,7 +291,7 @@ async def test_정상_빈_목록과_미접수_요약은_실패가_아닙니다()
         base_url="https://server", transport=httpx.MockTransport(respond)
     ) as client:
         reader = HttpProjectKnowledge(client, "t")
-        items = await reader.read_items(READER, KnowledgeItemsRead(PROJECT, None, PAGE))
+        items = await reader.read_items(READER, KnowledgeItemsReadDto(PROJECT, None, PAGE))
         summary = await reader.read_summary(READER, PROJECT)
     assert items.page.items == () and items.page.more is False
     assert summary.result is None and summary.stale is None
@@ -310,7 +310,7 @@ async def test_응답_모양이_깨지면_걸린_필드를_로그에_남깁니�
     ) as client:
         with caplog.at_level(logging.WARNING), pytest.raises(KnowledgeReadError):
             await HttpProjectKnowledge(client, "t").read_items(
-                READER, KnowledgeItemsRead(PROJECT, 4, PAGE)
+                READER, KnowledgeItemsReadDto(PROJECT, 4, PAGE)
             )
 
     assert "fields=items.0.kind:missing" in caplog.text

@@ -3,15 +3,15 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, Field, StrictBool, StrictStr
 
-from heymoa.application.dto.assignee import PersonAssignee, SpeakerLabelAssignee
-from heymoa.application.dto.meeting_analysis.input import ParticipantKind, ProposalReference
+from heymoa.application.dto.assignee import PersonAssigneeDto, SpeakerLabelAssigneeDto
+from heymoa.application.dto.meeting_analysis.input import ParticipantKind, ProposalReferenceDto
 from heymoa.application.dto.project_analysis.input import (
-    ApprovedEvidence,
-    ApprovedItem,
-    ApprovedReference,
-    ApprovedRelation,
-    ProjectInput,
-    ProjectSnapshot,
+    ApprovedEvidenceDto,
+    ApprovedItemDto,
+    ApprovedReferenceDto,
+    ApprovedRelationDto,
+    ProjectInputDto,
+    ProjectSnapshotDto,
 )
 from heymoa.application.identifiers.tsid import CANONICAL_TSID, parse_tsid, validate_tsid_wire
 from heymoa.domain.value_objects.proposal import ProposalKind
@@ -32,16 +32,16 @@ class _ApprovedReferenceBody(Wire):
     item_id: ProjectTsid
     revision: _Positive
 
-    def to_value(self) -> ApprovedReference:
-        return ApprovedReference(parse_tsid(self.item_id), self.revision)
+    def to_value(self) -> ApprovedReferenceDto:
+        return ApprovedReferenceDto(parse_tsid(self.item_id), self.revision)
 
 
 class _ProjectOriginalProposalBody(Wire):
     proposal_id: ProjectTsid
     revision: _Positive
 
-    def to_value(self) -> ProposalReference:
-        return ProposalReference(parse_tsid(self.proposal_id), self.revision)
+    def to_value(self) -> ProposalReferenceDto:
+        return ProposalReferenceDto(parse_tsid(self.proposal_id), self.revision)
 
 
 class _ApprovedEvidenceBody(Wire):
@@ -51,8 +51,8 @@ class _ApprovedEvidenceBody(Wire):
     text: StrictStr
     original_proposal_ref: _ProjectOriginalProposalBody | None
 
-    def to_value(self) -> ApprovedEvidence:
-        return ApprovedEvidence(
+    def to_value(self) -> ApprovedEvidenceDto:
+        return ApprovedEvidenceDto(
             parse_tsid(self.id),
             parse_tsid(self.note_id),
             parse_tsid(self.segment_id),
@@ -68,8 +68,8 @@ class _PersonAssigneeBody(Wire):
     id: ProjectTsid
     name: Annotated[StrictStr, Field(min_length=1)]
 
-    def to_value(self) -> PersonAssignee:
-        return PersonAssignee(ParticipantKind(self.type), parse_tsid(self.id), self.name)
+    def to_value(self) -> PersonAssigneeDto:
+        return PersonAssigneeDto(ParticipantKind(self.type), parse_tsid(self.id), self.name)
 
 
 class _SpeakerLabelAssigneeBody(Wire):
@@ -77,8 +77,8 @@ class _SpeakerLabelAssigneeBody(Wire):
     note_id: ProjectTsid
     label: Annotated[StrictStr, Field(min_length=1)]
 
-    def to_value(self) -> SpeakerLabelAssignee:
-        return SpeakerLabelAssignee(parse_tsid(self.note_id), self.label)
+    def to_value(self) -> SpeakerLabelAssigneeDto:
+        return SpeakerLabelAssigneeDto(parse_tsid(self.note_id), self.label)
 
 
 type _ProjectAssigneeBody = Annotated[
@@ -97,8 +97,8 @@ class _ApprovedItemBody(Wire):
     due: date | None = None
     evidence: list[ProjectTsid]
 
-    def to_value(self) -> ApprovedItem:
-        return ApprovedItem(
+    def to_value(self) -> ApprovedItemDto:
+        return ApprovedItemDto(
             self.reference.to_value(),
             self.kind,
             self.content,
@@ -121,8 +121,8 @@ class _ApprovedRelationBody(Wire):
     conditions: StrictStr | None
     evidence: list[ProjectTsid]
 
-    def to_value(self) -> ApprovedRelation:
-        return ApprovedRelation(
+    def to_value(self) -> ApprovedRelationDto:
+        return ApprovedRelationDto(
             parse_tsid(self.id),
             self.source.to_value(),
             self.target.to_value(),
@@ -146,8 +146,8 @@ class _ProjectSnapshotBody(Wire):
     relations: list[_ApprovedRelationBody]
     evidence: list[_ApprovedEvidenceBody]
 
-    def to_value(self) -> ProjectSnapshot:
-        return ProjectSnapshot(
+    def to_value(self) -> ProjectSnapshotDto:
+        return ProjectSnapshotDto(
             parse_tsid(self.project_id),
             self.description,
             self.description_revision,
@@ -163,5 +163,5 @@ class _ProjectSnapshotBody(Wire):
 class ProjectInputBody(Wire):
     project: _ProjectSnapshotBody
 
-    def to_input(self) -> ProjectInput:
-        return ProjectInput(self.project.to_value())
+    def to_input(self) -> ProjectInputDto:
+        return ProjectInputDto(self.project.to_value())

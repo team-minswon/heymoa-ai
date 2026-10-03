@@ -8,7 +8,7 @@ import json
 from typing import Any
 
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
-from heymoa.application.dto.meeting_analysis.run import ArchivedRegion
+from heymoa.application.dto.meeting_analysis.run import ArchivedRegionDto
 from heymoa.infrastructure.server.schemas.meeting_results import (
     MeetingEvaluationBody,
     MeetingRelationsBody,
@@ -19,7 +19,7 @@ __all__ = ["parse_archived_result"]
 
 
 def parse_archived_result(
-    archived: ArchivedRegion,
+    archived: ArchivedRegionDto,
 ) -> MeetingRelationsBody | MeetingEvaluationBody | MeetingSummaryBody:
     """보관 형식만 옮깁니다. 현재 관계 enum이나 모델로 과거 결과를 다시 판정하지 않습니다."""
     if archived.body is None:

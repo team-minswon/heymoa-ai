@@ -6,16 +6,16 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus, LaneStatus
 
 __all__ = [
-    "ApplyResult",
+    "ApplyResultDto",
     "AttemptDto",
     "LiveNoteStateDto",
     "LiveProgressDto",
-    "MeetingDiscovery",
+    "MeetingDiscoveryDto",
 ]
 
 
 @dataclass(frozen=True, slots=True)
-class MeetingDiscovery:
+class MeetingDiscoveryDto:
     note_id: Tsid
     meeting_ended: bool
     max_sequence: int
@@ -90,7 +90,7 @@ class AttemptDto:
 
 
 @dataclass(frozen=True, slots=True)
-class ApplyResult:
+class ApplyResultDto:
     status: ApplyStatus
     failure: str | None = None
 

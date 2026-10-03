@@ -21,11 +21,15 @@ from datetime import datetime, timedelta
 from typing import Any, Protocol
 
 from benchmarks.live.ledger import LedgerConflictError
-from heymoa.application.dto.live import ClassificationResult, LiveSnapshot
-from heymoa.application.dto.live.dispatch import ApplyResult, LiveProgressDto, MeetingDiscovery
-from heymoa.application.dto.live.proposal import Proposal
-from heymoa.application.dto.live.segments import CommittedSegment, SegmentPage
-from heymoa.application.dto.live.utterance import Utterance as LiveLine
+from heymoa.application.dto.live import ClassificationResultDto, LiveSnapshotDto
+from heymoa.application.dto.live.dispatch import (
+    ApplyResultDto,
+    LiveProgressDto,
+    MeetingDiscoveryDto,
+)
+from heymoa.application.dto.live.proposal import ProposalDto
+from heymoa.application.dto.live.segments import CommittedSegmentDto, SegmentPageDto
+from heymoa.application.dto.live.utterance import UtteranceDto as LiveLine
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.judge import PropositionJudge
@@ -60,12 +64,12 @@ class _Meeting:
     """시뮬레이션 시각과 도착한 전사입니다. 서버 자리의 대역 셋이 이것을 같이 봅니다."""
 
     note_id: Tsid
-    committed: tuple[CommittedSegment, ...]
+    committed: tuple[CommittedSegmentDto, ...]
     now: datetime
     ended: bool = False
 
     @property
-    def arrived(self) -> tuple[CommittedSegment, ...]:
+    def arrived(self) -> tuple[CommittedSegmentDto, ...]:
         return tuple(item for item in self.committed if item.finalized_at <= self.now)
 
     @property
@@ -79,24 +83,24 @@ class _Source(LiveSource):
 
     async def discover_meetings(
         self, following: tuple[Tsid, ...] = ()
-    ) -> tuple[MeetingDiscovery, ...]:
+    ) -> tuple[MeetingDiscoveryDto, ...]:
         meeting = self._meeting
         top = len(meeting.committed) if meeting.ended else len(meeting.arrived)
-        return (MeetingDiscovery(meeting.note_id, meeting.ended, top, meeting.boundary),)
+        return (MeetingDiscoveryDto(meeting.note_id, meeting.ended, top, meeting.boundary),)
 
-    async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
+    async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPageDto:
         meeting = self._meeting
         segments = tuple(item for item in meeting.arrived if item.sequence > after_sequence)[:500]
-        return SegmentPage(note_id, meeting.ended, meeting.boundary, segments)
+        return SegmentPageDto(note_id, meeting.ended, meeting.boundary, segments)
 
 
 class _Writer(ApplyRequestWriter):
     """요청 본문 대신 결과를 쥐고, 본문 자리에 그 열쇠만 넣습니다."""
 
     def __init__(self) -> None:
-        self.pending: dict[str, tuple[int, ClassificationResult]] = {}
+        self.pending: dict[str, tuple[int, ClassificationResultDto]] = {}
 
-    async def write(self, snapshot: LiveSnapshot, result: ClassificationResult) -> bytes:
+    async def write(self, snapshot: LiveSnapshotDto, result: ClassificationResultDto) -> bytes:
         token = new_tsid().to_string()
         self.pending[token] = (snapshot.from_sequence, result)
         return token.encode()
@@ -106,7 +110,7 @@ class CycleRecorder(Protocol):
     """서버 자리가 apply 를 받을 때 그 cycle 을 적습니다. 조건끼리 맞대는 재생이 씁니다."""
 
     def record(
-        self, snapshot: LiveSnapshot, result: ClassificationResult, closed: ApplyResult
+        self, snapshot: LiveSnapshotDto, result: ClassificationResultDto, closed: ApplyResultDto
     ) -> None: ...
 
 
@@ -124,25 +128,27 @@ class _Runs(LiveRuns):
         self._ledger = ledger
         self._writer = writer
         self._recorder = recorder
-        self._runs: dict[str, ApplyResult] = {}
+        self._runs: dict[str, ApplyResultDto] = {}
         self.context_lines = 0
         """서버 자리가 앞 맥락으로 내준 전사 줄 수입니다. 조회를 줄였는지 이것으로 잽니다."""
         self.batch_snapshots = 0
 
     async def load_snapshot(
         self, note_id: Tsid, *, from_sequence: int, to_sequence: int
-    ) -> LiveSnapshot:
+    ) -> LiveSnapshotDto:
         snapshot = await self._snapshot(note_id, from_sequence, to_sequence)
         self.context_lines += len(snapshot.window)
         return snapshot
 
-    async def _snapshot(self, note_id: Tsid, from_sequence: int, to_sequence: int) -> LiveSnapshot:
+    async def _snapshot(
+        self, note_id: Tsid, from_sequence: int, to_sequence: int
+    ) -> LiveSnapshotDto:
         committed = self._meeting.committed
         before = tuple(item for item in committed if item.sequence < from_sequence)
         before = before[-_WINDOW_SEGMENTS:]
         batch = tuple(item for item in committed if from_sequence <= item.sequence <= to_sequence)
         top = len(committed)
-        return LiveSnapshot(
+        return LiveSnapshotDto(
             note_id=note_id,
             meeting_ended=self._meeting.ended,
             max_sequence=top,
@@ -157,27 +163,27 @@ class _Runs(LiveRuns):
 
     async def load_batch_snapshot(
         self, note_id: Tsid, *, from_sequence: int, to_sequence: int
-    ) -> LiveSnapshot:
+    ) -> LiveSnapshotDto:
         self.batch_snapshots += 1
         snapshot = await self._snapshot(note_id, from_sequence, to_sequence)
         return replace(snapshot, window=(), context_from_sequence=None)
 
-    async def apply_run(self, note_id: Tsid, *, run_key: str, payload: bytes) -> ApplyResult:
+    async def apply_run(self, note_id: Tsid, *, run_key: str, payload: bytes) -> ApplyResultDto:
         from_sequence, result = self._writer.pending.pop(payload.decode())
         before = await self._snapshot(note_id, from_sequence, from_sequence)
         try:
             self._ledger.apply(result.changes, from_sequence=from_sequence)
         except LedgerConflictError as violation:
-            closed = ApplyResult(ApplyStatus.REJECTED_INVALID, f"LEDGER_CONFLICT: {violation}")
+            closed = ApplyResultDto(ApplyStatus.REJECTED_INVALID, f"LEDGER_CONFLICT: {violation}")
         else:
             empty = not result.changes and bool(result.drops)
-            closed = ApplyResult(ApplyStatus.REJECTED_OUTPUT if empty else ApplyStatus.APPLIED)
+            closed = ApplyResultDto(ApplyStatus.REJECTED_OUTPUT if empty else ApplyStatus.APPLIED)
         self._runs[run_key] = closed
         if self._recorder is not None:
             self._recorder.record(before, result, closed)
         return closed
 
-    async def recover_run(self, note_id: Tsid, *, run_key: str) -> ApplyResult | None:
+    async def recover_run(self, note_id: Tsid, *, run_key: str) -> ApplyResultDto | None:
         return self._runs.get(run_key)
 
 
@@ -188,9 +194,9 @@ class _Mirrored(ContextClassifier):
         self._live = live
         self._index = index
 
-    async def classify(self, snapshot: LiveSnapshot, *, run_key: str) -> ClassificationResult:
+    async def classify(self, snapshot: LiveSnapshotDto, *, run_key: str) -> ClassificationResultDto:
         result = await self._live.classify(self._index.mirror(snapshot), run_key=run_key)
-        assert isinstance(result, ClassificationResult)
+        assert isinstance(result, ClassificationResultDto)
         return result
 
 
@@ -198,7 +204,7 @@ class _Fake(ContextClassifier):
     def __init__(self, fake: FakeClassifier) -> None:
         self._fake = fake
 
-    async def classify(self, snapshot: LiveSnapshot, *, run_key: str) -> ClassificationResult:
+    async def classify(self, snapshot: LiveSnapshotDto, *, run_key: str) -> ClassificationResultDto:
         return await self._fake(snapshot)
 
 
@@ -213,7 +219,7 @@ class _NoUnits(TranscriptUnitRepository):
 
 
 class _NoIndex(ProposalIndexWriter):
-    async def upsert_all(self, note_id: Tsid, proposals: Sequence[Proposal]) -> None:
+    async def upsert_all(self, note_id: Tsid, proposals: Sequence[ProposalDto]) -> None:
         return None
 
     async def update_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFillDto:
@@ -301,7 +307,7 @@ async def replay_through_lane(
     """회의 하나를 lane 으로 돌립니다. 안 준 자리는 대역(색인 없음·판정 없음·관계 없음)입니다."""
     note_id = new_tsid()
     committed = tuple(
-        CommittedSegment(
+        CommittedSegmentDto(
             new_tsid(), index, item.text, _EPOCH + timedelta(milliseconds=item.finalized_after_ms)
         )
         for index, item in enumerate((u for u in utterances if u.text), start=1)

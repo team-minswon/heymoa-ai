@@ -8,10 +8,10 @@ from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 
 from heymoa.application.dto.project_knowledge import (
-    KnowledgeItemRead,
-    KnowledgeItemsRead,
-    KnowledgePage,
-    KnowledgeReader,
+    KnowledgeItemReadDto,
+    KnowledgeItemsReadDto,
+    KnowledgePageDto,
+    KnowledgeReaderDto,
     KnowledgeReadError,
     KnowledgeReadFailure,
 )
@@ -143,10 +143,10 @@ async def _read_items(
     cursor = _cursor(context.references.items, page[0])
     if cursor is not None and cursor.project_id != project_id:
         raise invalid_request("이어 읽을 항목이 다른 프로젝트의 것입니다")
-    query = KnowledgeItemsRead(
+    query = KnowledgeItemsReadDto(
         project_tsid,
         cursor.approval_version if cursor else None,
-        KnowledgePage(cursor.reference.id if cursor else None, page[1]),
+        KnowledgePageDto(cursor.reference.id if cursor else None, page[1]),
     )
     result = await context.read(knowledge.read_items(reader, query))
     return render_items(result, project_id, limits.tool_result_chars, context.references)
@@ -230,11 +230,11 @@ def rejected(tool: str, error: Exception, text: str) -> ToolReturn:
     return failed_with(text)
 
 
-def reader_for(context: AgentContext, project_id: str) -> tuple[KnowledgeReader, Tsid]:
+def reader_for(context: AgentContext, project_id: str) -> tuple[KnowledgeReaderDto, Tsid]:
     """턴의 조회 주체와 선택 프로젝트입니다. 선택 밖 프로젝트는 서버에 묻지 않고 여기서 끝냅니다."""
     if project_id not in context.turn.project_ids:
         raise KnowledgeReadError(KnowledgeReadFailure.PROJECT_NOT_SELECTED)
-    return KnowledgeReader.of_turn(context.turn), parse_tsid(project_id)
+    return KnowledgeReaderDto.of_turn(context.turn), parse_tsid(project_id)
 
 
 def require_project(context: AgentContext, label: object) -> str:
@@ -269,10 +269,10 @@ def _item_read(
     handle: KnowledgeHandle,
     relations: _Page,
     evidence: _Page,
-) -> KnowledgeItemRead:
+) -> KnowledgeItemReadDto:
     """상세 조회 하나입니다. 이어 읽을 자리는 각 페이지의 (번호, 크기) 입니다."""
     references = context.references
-    return KnowledgeItemRead(
+    return KnowledgeItemReadDto(
         project,
         handle.reference.id,
         handle.approval_version,
@@ -281,12 +281,12 @@ def _item_read(
     )
 
 
-def _optional_page(after: Tsid | None, limit: int) -> KnowledgePage | None:
+def _optional_page(after: Tsid | None, limit: int) -> KnowledgePageDto | None:
     if limit == 0:
         if after is not None:
             raise invalid_request("생략한 페이지의 이어 읽기 위치는 사용할 수 없습니다")
         return None
-    return KnowledgePage(after, limit)
+    return KnowledgePageDto(after, limit)
 
 
 def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:

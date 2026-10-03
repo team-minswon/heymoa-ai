@@ -22,10 +22,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from heymoa.application.dto.json_value import JsonValue
-from heymoa.application.dto.live.change import Change, ChangeResult, Dropped
-from heymoa.application.dto.live.citation import Citation
-from heymoa.application.dto.live.model_input import ModelInput
-from heymoa.application.dto.live.proposal_output import ProposalOutput
+from heymoa.application.dto.live.change import ChangeDto, ChangeResultDto, DroppedDto
+from heymoa.application.dto.live.citation import CitationDto
+from heymoa.application.dto.live.model_input import ModelInputDto
+from heymoa.application.dto.live.proposal_output import ProposalOutputDto
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.services.live.interpretation import (
@@ -49,8 +49,8 @@ __all__ = ["Derivation", "derive_changes"]
 
 @dataclass(frozen=True, slots=True)
 class Derivation:
-    changes: tuple[Change, ...]
-    drops: tuple[Dropped, ...]
+    changes: tuple[ChangeDto, ...]
+    drops: tuple[DroppedDto, ...]
     semantic_units: int
     """받아들인 변경의 의미 단위 수입니다. RESOLVE 는 답 하나마다 하나입니다."""
     unit_limit_drop: bool
@@ -61,13 +61,13 @@ class Derivation:
 @dataclass(frozen=True, slots=True)
 class _Output:
     ordinal: int
-    value: ProposalOutput
+    value: ProposalOutputDto
     raw: JsonValue
 
 
 def derive_changes(
-    model_input: ModelInput,
-    outputs: Sequence[tuple[ProposalOutput, JsonValue]],
+    model_input: ModelInputDto,
+    outputs: Sequence[tuple[ProposalOutputDto, JsonValue]],
     tokenizer: TokenCodec,
     policy: ClassificationPolicy,
 ) -> Derivation:
@@ -84,8 +84,8 @@ def derive_changes(
     items = [_Output(index, value, raw) for index, (value, raw) in enumerate(outputs)]
     targets = _Targets.of(items)
     groups = _group_answers(items)
-    changes: list[Change] = []
-    drops: list[Dropped] = []
+    changes: list[ChangeDto] = []
+    drops: list[DroppedDto] = []
     budget = _UnitBudget(policy.max_deltas)
     citing = _Citing(model_input)
     handled: set[int] = set()
@@ -112,17 +112,17 @@ def _admit_update(
     tokenizer: TokenCodec,
     policy: ClassificationPolicy,
     budget: _UnitBudget,
-    changes: list[Change],
-    drops: list[Dropped],
+    changes: list[ChangeDto],
+    drops: list[DroppedDto],
 ) -> None:
     try:
         change = _derive_change(citing, item, targets, tokenizer, policy)
     except InvalidChangeError as error:
-        drops.append(Dropped(item.ordinal, error.reason, item.raw, item.value.existing))
+        drops.append(DroppedDto(item.ordinal, error.reason, item.raw, item.value.existing))
         return
     if not budget.admit(1):
         drops.append(
-            Dropped(item.ordinal, DropReason.SEMANTIC_UNIT_LIMIT, item.raw, item.value.existing)
+            DroppedDto(item.ordinal, DropReason.SEMANTIC_UNIT_LIMIT, item.raw, item.value.existing)
         )
         return
     changes.append(change)
@@ -135,20 +135,20 @@ def _admit_answers(
     tokenizer: TokenCodec,
     policy: ClassificationPolicy,
     budget: _UnitBudget,
-    changes: list[Change],
-    drops: list[Dropped],
+    changes: list[ChangeDto],
+    drops: list[DroppedDto],
 ) -> None:
     """답 묶음은 통째로 받거나 통째로 버립니다. 예산도 묶음 단위로 잽니다."""
     try:
         change = _resolve_change(citing, group, targets, tokenizer, policy)
     except InvalidChangeError as error:
         drops.extend(
-            Dropped(item.ordinal, error.reason, item.raw, item.value.existing) for item in group
+            DroppedDto(item.ordinal, error.reason, item.raw, item.value.existing) for item in group
         )
         return
     if not budget.admit(len(change.results)):
         drops.extend(
-            Dropped(item.ordinal, DropReason.SEMANTIC_UNIT_LIMIT, item.raw, item.value.existing)
+            DroppedDto(item.ordinal, DropReason.SEMANTIC_UNIT_LIMIT, item.raw, item.value.existing)
             for item in group
         )
         return
@@ -159,10 +159,10 @@ def _admit_answers(
 class _Citing:
     """모델 출력의 번호를 인용으로 되돌리고, 상한에 잘린 참조를 셉니다."""
 
-    model_input: ModelInput
+    model_input: ModelInputDto
     trimmed_references: int = 0
 
-    def cite(self, output: ProposalOutput) -> tuple[Citation, ...]:
+    def cite(self, output: ProposalOutputDto) -> tuple[CitationDto, ...]:
         evidence = cite_lines(self.model_input, output.citations)
         references = cite_references(self.model_input, output.references)
         room = max(0, MAX_CITATIONS - len(evidence))
@@ -219,7 +219,7 @@ def _derive_change(
     targets: _Targets,
     tokenizer: TokenCodec,
     policy: ClassificationPolicy,
-) -> Change:
+) -> ChangeDto:
     model_input = citing.model_input
     output = item.value
     citations = citing.cite(output)
@@ -230,35 +230,37 @@ def _derive_change(
     target = target_proposal(model_input, output.existing).proposal
     if output.closed:
         return _check_citations(
-            Change(item.ordinal, Operation.RETRACT, target, None, None, citations)
+            ChangeDto(item.ordinal, Operation.RETRACT, target, None, None, citations)
         )
     if output.content is None:
         return _check_citations(
-            Change(item.ordinal, Operation.REAFFIRM, target, None, None, citations)
+            ChangeDto(item.ordinal, Operation.REAFFIRM, target, None, None, citations)
         )
     content = validate_content(output.content, tokenizer, policy, unchanged_from=target)
     if any(entry.role is CitationRole.REFUTES for entry in citations):
         return _check_citations(
-            Change(item.ordinal, Operation.CORRECT, target, None, content, citations)
+            ChangeDto(item.ordinal, Operation.CORRECT, target, None, content, citations)
         )
-    return _check_citations(Change(item.ordinal, Operation.AMEND, target, None, content, citations))
+    return _check_citations(
+        ChangeDto(item.ordinal, Operation.AMEND, target, None, content, citations)
+    )
 
 
 def _create_change(
     item: _Output,
-    citations: tuple[Citation, ...],
+    citations: tuple[CitationDto, ...],
     tokenizer: TokenCodec,
     policy: ClassificationPolicy,
-) -> Change:
+) -> ChangeDto:
     _require_agenda_window(item.value.kind, citations, policy)
     content = validate_content(item.value.content or "", tokenizer, policy)
     return _check_citations(
-        Change(item.ordinal, Operation.CREATE, None, item.value.kind, content, citations)
+        ChangeDto(item.ordinal, Operation.CREATE, None, item.value.kind, content, citations)
     )
 
 
 def _require_agenda_window(
-    kind: ProposalKind | None, citations: tuple[Citation, ...], policy: ClassificationPolicy
+    kind: ProposalKind | None, citations: tuple[CitationDto, ...], policy: ClassificationPolicy
 ) -> None:
     """안건은 회의 시작에 선언되는 틀입니다. 앞부분 밖의 근거로 만든 AGENDA 는 내용을 틀로 착각한 것입니다."""
     if kind is ProposalKind.AGENDA and any(
@@ -273,7 +275,7 @@ def _resolve_change(
     targets: _Targets,
     tokenizer: TokenCodec,
     policy: ClassificationPolicy,
-) -> Change:
+) -> ChangeDto:
     """같은 질문의 답들을 RESOLVE 하나로 만듭니다. 하나라도 어긋나면 전부 버립니다."""
     first = group[0]
     number = first.value.answers or 0
@@ -284,13 +286,13 @@ def _resolve_change(
         raise InvalidChangeError(DropReason.DUPLICATE_TARGET)
     if len(group) > MAX_RESOLVE_RESULTS:
         raise InvalidChangeError(DropReason.OPERATION_INVARIANT)
-    results: list[ChangeResult] = []
+    results: list[ChangeResultDto] = []
     for item in group:
         result = _answer(citing, item, len(results), tokenizer, policy)
         if any((r.kind, r.content) == (result.kind, result.content) for r in results):
             raise InvalidChangeError(DropReason.OPERATION_INVARIANT)
         results.append(result)
-    return Change(first.ordinal, Operation.RESOLVE, question, None, None, (), tuple(results))
+    return ChangeDto(first.ordinal, Operation.RESOLVE, question, None, None, (), tuple(results))
 
 
 def _answer(
@@ -299,7 +301,7 @@ def _answer(
     ordinal: int,
     tokenizer: TokenCodec,
     policy: ClassificationPolicy,
-) -> ChangeResult:
+) -> ChangeResultDto:
     output = item.value
     if output.kind in (None, ProposalKind.QUESTION):
         raise InvalidChangeError(DropReason.INVALID_TARGET_KIND)
@@ -308,10 +310,10 @@ def _answer(
         raise InvalidChangeError(DropReason.INVALID_EVIDENCE_ROLE)
     _require_agenda_window(output.kind, citations, policy)
     content = validate_content(output.content or "", tokenizer, policy)
-    return ChangeResult(ordinal, output.kind, content, citations)
+    return ChangeResultDto(ordinal, output.kind, content, citations)
 
 
-def _check_citations(change: Change) -> Change:
+def _check_citations(change: ChangeDto) -> ChangeDto:
     roles = [c.role for c in change.citations]
     if not change.operation.accepts_citations(roles):
         raise InvalidChangeError(DropReason.INVALID_EVIDENCE_ROLE)

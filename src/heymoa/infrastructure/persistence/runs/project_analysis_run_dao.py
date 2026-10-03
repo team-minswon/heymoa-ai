@@ -3,9 +3,9 @@
 from sqlalchemy.dialects.postgresql import insert
 
 from heymoa.application.dto.project_analysis.job import (
-    ProjectAnalysisJob,
-    ProjectFailure,
-    ProjectSuccess,
+    ProjectAnalysisJobDto,
+    ProjectFailureDto,
+    ProjectSuccessDto,
 )
 from heymoa.application.dto.project_analysis.run import (
     ProjectAnalysisRunDto,
@@ -30,7 +30,7 @@ class ProjectAnalysisRunDao(AnalysisRunDao[ProjectAnalysisRunDto], ProjectAnalys
     missing = ProjectRunConflictError
 
     @transactional()
-    def get_or_create(self, job: ProjectAnalysisJob) -> ProjectAnalysisRunDto:
+    def get_or_create(self, job: ProjectAnalysisJobDto) -> ProjectAnalysisRunDto:
         snapshot = snapshot_job(job)
         request = job.request
         session = current_session()
@@ -58,7 +58,7 @@ class ProjectAnalysisRunDao(AnalysisRunDao[ProjectAnalysisRunDto], ProjectAnalys
 
     @transactional()
     def update_result(
-        self, run_id: Tsid, claimed_by: Tsid, result: ProjectSuccess | ProjectFailure
+        self, run_id: Tsid, claimed_by: Tsid, result: ProjectSuccessDto | ProjectFailureDto
     ) -> ProjectAnalysisRunDto:
         archived = archive_result(result)
         return self._apply(run_id, lambda run: run.record_result(claimed_by, archived))

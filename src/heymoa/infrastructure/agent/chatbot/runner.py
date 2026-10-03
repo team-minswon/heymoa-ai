@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 import httpx
 from langgraph.checkpoint.base import BaseCheckpointSaver
 
-from heymoa.application.dto.credentials import ToolCredentials
+from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.application.interfaces.agent import AgentRunner, AgentSession
 from heymoa.application.interfaces.context import TurnContext
 from heymoa.application.interfaces.project_knowledge_index import ProjectKnowledgeRepository
@@ -76,7 +76,7 @@ class LangGraphAgentRunner(AgentRunner):
 
     @asynccontextmanager
     async def session(
-        self, turn: ChatTurn, credentials: ToolCredentials
+        self, turn: ChatTurn, credentials: ToolCredentialsDto
     ) -> AsyncGenerator[AgentSession]:
         """한 스트림이 한 trace입니다. 세션이 열리고 닫히는 사이가 계측 구간이고,
         승인으로 스트림이 끝나면 그 조각도 거기서 한 줄을 냅니다.

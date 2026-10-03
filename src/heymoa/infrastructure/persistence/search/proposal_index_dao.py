@@ -25,7 +25,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, Insert, insert
 from sqlalchemy.orm import aliased
 
-from heymoa.application.dto.live.proposal import Proposal
+from heymoa.application.dto.live.proposal import ProposalDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.live.errors import LiveAuthError
 from heymoa.application.interfaces.proposal_index import (
@@ -174,7 +174,7 @@ class ProposalIndexDao(BaseDao, ProposalIndexWriter, ProposalIndexReader):
         return tuple(tuple(axes) for axes in measured)
 
     @transactional()
-    def upsert_all(self, note_id: Tsid, proposals: Sequence[Proposal]) -> None:
+    def upsert_all(self, note_id: Tsid, proposals: Sequence[ProposalDto]) -> None:
         """새 명제와 판이 오른 명제만 씁니다. 판이 같으면 본문·상태도 같습니다.
 
         스냅숏은 cycle 마다 명제 전부를 줍니다. 전부 쓰면 실제 회의 12 개에서 최종 명제의
@@ -505,7 +505,7 @@ def _upsert_statement() -> Insert:
     )
 
 
-def _proposal_values(note_id: Tsid, proposal: Proposal) -> dict[str, Any]:
+def _proposal_values(note_id: Tsid, proposal: ProposalDto) -> dict[str, Any]:
     return {
         "candidate_id": str(proposal.id),
         "note_id": str(note_id),

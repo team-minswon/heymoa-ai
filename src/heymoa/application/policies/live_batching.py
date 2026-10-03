@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from heymoa.application.dto.live.segments import CommittedSegment, SegmentPage
+from heymoa.application.dto.live.segments import CommittedSegmentDto, SegmentPageDto
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.domain.value_objects.live_batching import BatchGate
 
@@ -18,7 +18,7 @@ _MAX_LINES = 40
 
 @dataclass(frozen=True, slots=True)
 class BatchSelection:
-    segments: tuple[CommittedSegment, ...]
+    segments: tuple[CommittedSegmentDto, ...]
     gate: BatchGate
 
 
@@ -37,7 +37,7 @@ class WaitingTail:
     @classmethod
     def after(
         cls,
-        page: SegmentPage,
+        page: SegmentPageDto,
         watermark: int,
         max_sequence: int,
         time_threshold: timedelta,
@@ -55,7 +55,7 @@ class WaitingTail:
 
 
 def select_batch(
-    page: SegmentPage,
+    page: SegmentPageDto,
     *,
     now: datetime,
     tokenizer: TokenCodec,
@@ -83,7 +83,7 @@ def select_batch(
 
 
 def _fired_batch(
-    page: SegmentPage,
+    page: SegmentPageDto,
     *,
     now: datetime,
     tokenizer: TokenCodec,
@@ -121,8 +121,8 @@ def _cap_lines(selection: BatchSelection, max_lines: int) -> BatchSelection:
 
 
 def _token_prefix(
-    segments: tuple[CommittedSegment, ...], tokenizer: TokenCodec, threshold: int
-) -> tuple[CommittedSegment, ...] | None:
+    segments: tuple[CommittedSegmentDto, ...], tokenizer: TokenCodec, threshold: int
+) -> tuple[CommittedSegmentDto, ...] | None:
     if threshold < 1:
         raise ValueError("token threshold는 양수여야 합니다")
     total = 0

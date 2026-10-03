@@ -1,11 +1,16 @@
-from heymoa.application.dto.live import Citation, ClassificationResult, ModelInput, Proposal
+from heymoa.application.dto.live import (
+    CitationDto,
+    ClassificationResultDto,
+    ModelInputDto,
+    ProposalDto,
+)
 from heymoa.domain.value_objects.change import CitationRole, Operation
 from tests.evaluation.live_context.cases import EvaluationPins
 from tests.evaluation.live_context.matching import ActualUnit
 
 
 def actual_units(
-    result: ClassificationResult, proposals: tuple[Proposal, ...]
+    result: ClassificationResultDto, proposals: tuple[ProposalDto, ...]
 ) -> tuple[ActualUnit, ...]:
     targets = {
         proposal.id.to_string(): (number, proposal) for number, proposal in enumerate(proposals, 1)
@@ -54,7 +59,7 @@ def actual_units(
     return tuple(units)
 
 
-def validate_result_pins(result: ClassificationResult, pins: EvaluationPins) -> None:
+def validate_result_pins(result: ClassificationResultDto, pins: EvaluationPins) -> None:
     actual = {
         "modelVersion": result.model_version,
         "promptVersion": result.prompt_version,
@@ -76,8 +81,8 @@ def _actual(
     operation: str,
     kind: str | None,
     content: str,
-    citations: tuple[Citation, ...],
-    model_input: ModelInput,
+    citations: tuple[CitationDto, ...],
+    model_input: ModelInputDto,
     target_ordinal: int | None = None,
 ) -> ActualUnit:
     """평가 케이스의 줄 번호는 앞 맥락과 이번 발화를 한 번호 공간으로 셉니다."""
@@ -86,7 +91,7 @@ def _actual(
         for number, u in enumerate((*model_input.window, *model_input.batch), start=1)
     }
 
-    def line_of(item: Citation) -> int:
+    def line_of(item: CitationDto) -> int:
         return lines[(item.utterance.segment_id.to_string(), item.utterance.sequence)]
 
     return ActualUnit(

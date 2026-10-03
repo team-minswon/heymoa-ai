@@ -5,15 +5,15 @@ from dataclasses import replace
 import httpx
 import pytest
 
-from heymoa.application.dto.project_analysis.input import ProjectInput
-from heymoa.application.dto.project_analysis.job import ProjectFailure, ProjectSuccess
+from heymoa.application.dto.project_analysis.input import ProjectInputDto
+from heymoa.application.dto.project_analysis.job import ProjectFailureDto, ProjectSuccessDto
 from heymoa.application.dto.project_analysis.run import ProjectAnalysisRunDto, ProjectRunStatus
 from heymoa.application.dto.project_analysis.summary import (
-    ApprovedSource,
-    DescriptionSource,
-    ProjectSummary,
+    ApprovedSourceDto,
+    DescriptionSourceDto,
+    ProjectSummaryDto,
     SummarySection,
-    SummaryStatement,
+    SummaryStatementDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
@@ -27,19 +27,19 @@ inputs = generation.inputs
 
 
 @pytest.fixture
-def run(inputs: ProjectInput) -> ProjectAnalysisRunDto:
+def run(inputs: ProjectInputDto) -> ProjectAnalysisRunDto:
     job = generation.job(inputs)
     request = job.request
     item = inputs.project.items[0]
-    result = ProjectSummary(
+    result = ProjectSummaryDto(
         (
-            SummaryStatement(
+            SummaryStatementDto(
                 SummarySection.DIRECTION,
                 "현재 방향",
                 "원본 설명",
                 (
-                    DescriptionSource(inputs.project.description_revision),
-                    ApprovedSource(item.reference, item.evidence),
+                    DescriptionSourceDto(inputs.project.description_revision),
+                    ApprovedSourceDto(item.reference, item.evidence),
                 ),
             ),
         ),
@@ -55,7 +55,7 @@ def run(inputs: ProjectInput) -> ProjectAnalysisRunDto:
         snapshot_job(job),
         ProjectRunStatus.TERMINAL,
         Tsid(55),
-        archive_result(ProjectSuccess(Tsid(56), result)),
+        archive_result(ProjectSuccessDto(Tsid(56), result)),
     )
 
 
@@ -72,7 +72,7 @@ def test_미종결_실행을_callback으로_만들지_않습니다(run: ProjectA
 
 
 def test_실패_callback은_성공_본문과_버전을_갖지_않습니다(run: ProjectAnalysisRunDto) -> None:
-    changed = replace(run, result=archive_result(ProjectFailure("NOT_READY", "준비 미완료")))
+    changed = replace(run, result=archive_result(ProjectFailureDto("NOT_READY", "준비 미완료")))
     body = ProjectAnalysisCallback.of(changed).model_dump(mode="json", exclude_unset=True)
     assert (body["outcome"], body["resultVersion"], body["result"], body["error"]["code"]) == (
         "FAILED",

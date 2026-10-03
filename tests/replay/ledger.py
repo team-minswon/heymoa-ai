@@ -7,7 +7,7 @@ id 를 들고, 변경마다 그 변경이 세운 명제를 (id, 순번) 짝으�
 from collections.abc import Sequence
 
 from benchmarks.live.ledger import ProposalLedger
-from heymoa.application.dto.live import Change, Proposal
+from heymoa.application.dto.live import ChangeDto, ProposalDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.change import Operation
 
@@ -20,12 +20,12 @@ class ReplayLedger:
         self._ledger = ProposalLedger()
 
     @property
-    def candidates(self) -> tuple[Proposal, ...]:
+    def candidates(self) -> tuple[ProposalDto, ...]:
         """닫힌 것까지 세운 순서대로입니다."""
         return tuple(head.to_proposal() for head in self._ledger.proposals(self._note_id))
 
     @property
-    def open_candidates(self) -> tuple[Proposal, ...]:
+    def open_candidates(self) -> tuple[ProposalDto, ...]:
         """다음 스냅숏에 실을 명제입니다."""
         return tuple(head.to_proposal() for head in self._ledger.open_proposals(self._note_id))
 
@@ -38,7 +38,7 @@ class ReplayLedger:
         }
 
     def apply(
-        self, changes: Sequence[Change], *, from_sequence: int
+        self, changes: Sequence[ChangeDto], *, from_sequence: int
     ) -> tuple[tuple[tuple[str, int], ...], ...]:
         """변경을 적용하고 변경마다 그것이 세운 명제의 (id, 순번) 을 냅니다.
 
@@ -53,7 +53,7 @@ class ReplayLedger:
         )
 
 
-def _created(change: Change, touched: tuple[Tsid, ...]) -> tuple[Tsid, ...]:
+def _created(change: ChangeDto, touched: tuple[Tsid, ...]) -> tuple[Tsid, ...]:
     """원장이 건드린 id 중 새로 세운 명제입니다. RESOLVE 는 첫 자리가 닫힌 질문입니다."""
     if change.operation is Operation.CREATE:
         return touched

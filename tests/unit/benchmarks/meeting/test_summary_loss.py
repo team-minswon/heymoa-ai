@@ -6,7 +6,7 @@ from benchmarks.experiment.workflows.live import record_value
 from benchmarks.live.ledger import ProposalLedger
 from benchmarks.meeting.summary_loss import pair_input, summary_claims
 from benchmarks.server.responses import note_id_of
-from heymoa.application.dto.live import Change, Citation, Utterance
+from heymoa.application.dto.live import ChangeDto, CitationDto, UtteranceDto
 from heymoa.domain.value_objects.change import CitationRole, Operation
 from heymoa.domain.value_objects.proposal import ProposalKind
 
@@ -35,8 +35,10 @@ def _candidate() -> dict[str, object]:
     session = _session()
     note_id = note_id_of(session)
     segment_id = segment_id_of("summary-loss-1", 1)
-    citation = Citation(Utterance(segment_id, 1, "금요일에 배포합니다", 0), CitationRole.SUPPORTS)
-    create = Change(
+    citation = CitationDto(
+        UtteranceDto(segment_id, 1, "금요일에 배포합니다", 0), CitationRole.SUPPORTS
+    )
+    create = ChangeDto(
         0, Operation.CREATE, None, ProposalKind.DECISION, "금요일에 배포합니다", (citation,)
     )
     ledger = ProposalLedger()

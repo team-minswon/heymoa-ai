@@ -15,8 +15,13 @@ from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMes
 from langchain_core.tools import BaseTool, tool
 from langgraph.graph import END, START, StateGraph
 
-from heymoa.application.dto.credentials import ToolCredentials
-from heymoa.application.dto.notes import NoteProposals, NoteSnapshot, SpokenLine, WorkspaceNotes
+from heymoa.application.dto.credentials import ToolCredentialsDto
+from heymoa.application.dto.notes import (
+    NoteProposalsDto,
+    NoteSnapshotDto,
+    SpokenLineDto,
+    WorkspaceNotesDto,
+)
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.exceptions import ContextUnavailableError
@@ -92,16 +97,16 @@ def _catalog() -> ToolCatalog:
 
 
 class _NoSources(ContextSource):
-    async def note(self, note_id: str) -> NoteSnapshot:
+    async def note(self, note_id: str) -> NoteSnapshotDto:
         raise AssertionError("이 테스트는 컨텍스트를 안 씁니다")
 
-    async def workspace_notes(self, workspace_id: str) -> WorkspaceNotes:
+    async def workspace_notes(self, workspace_id: str) -> WorkspaceNotesDto:
         raise AssertionError("이 테스트는 컨텍스트를 안 씁니다")
 
-    async def read_proposals(self, note_id: str) -> NoteProposals:
+    async def read_proposals(self, note_id: str) -> NoteProposalsDto:
         raise AssertionError("이 테스트는 컨텍스트를 안 씁니다")
 
-    async def read_lines(self, note_id: str, *, first: int, last: int) -> tuple[SpokenLine, ...]:
+    async def read_lines(self, note_id: str, *, first: int, last: int) -> tuple[SpokenLineDto, ...]:
         raise AssertionError("이 테스트는 컨텍스트를 안 씁니다")
 
 
@@ -114,7 +119,7 @@ def _context() -> AgentContext:
     )
     return AgentContext(
         turn=turn,
-        credentials=ToolCredentials({}),
+        credentials=ToolCredentialsDto({}),
         sources=_NoSources(),
         metrics=TurnMetrics(feature=CHAT, run_key=turn.chat_id),
         reads=turn_reads(),

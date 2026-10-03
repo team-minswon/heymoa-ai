@@ -3,7 +3,7 @@ from collections.abc import Mapping, Sequence
 import anyio
 import pytest
 
-from heymoa.application.dto.relations import RelationQuery
+from heymoa.application.dto.relations import RelationQueryDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.relations import (
     RelationJudge,
@@ -52,9 +52,9 @@ _SUPPORTS = RelationEdgeVo("insight", "decision", "SUPPORTS")
 class _Judge(RelationJudge):
     def __init__(self, answers: Mapping[str, Sequence[int]] | Exception) -> None:
         self._answers = answers
-        self.queries: list[RelationQuery] = []
+        self.queries: list[RelationQueryDto] = []
 
-    async def judge_relations(self, query: RelationQuery) -> Mapping[str, Sequence[int]]:
+    async def judge_relations(self, query: RelationQueryDto) -> Mapping[str, Sequence[int]]:
         self.queries.append(query)
         if isinstance(self._answers, Exception):
             raise self._answers
@@ -69,7 +69,7 @@ class _BrokenOn(_Judge):
         self._broken = _CONTENTS[broken]
         self._hang = hang
 
-    async def judge_relations(self, query: RelationQuery) -> Mapping[str, Sequence[int]]:
+    async def judge_relations(self, query: RelationQueryDto) -> Mapping[str, Sequence[int]]:
         if query.content == self._broken:
             if self._hang:
                 await anyio.sleep_forever()

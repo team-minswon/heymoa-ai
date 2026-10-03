@@ -1,12 +1,12 @@
 """채팅 요청의 wire 포맷.
 
-`toolCredentials`는 이 파일이 마지막으로 문자열로 보는 자리입니다. 여기서 `ToolCredentials`로
+`toolCredentials`는 이 파일이 마지막으로 문자열로 보는 자리입니다. 여기서 `ToolCredentialsDto`로
 싸고 나면 state에도 `configurable`에도 안 들어갑니다.
 """
 
 from pydantic import ConfigDict, Field, model_validator
 
-from heymoa.application.dto.credentials import ToolCredentials
+from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.domain.entities.chat import MAX_SCOPE_ITEMS, ChatTurn
 from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.presentation.schemas.base import Wire
@@ -61,7 +61,7 @@ class AgentChatMessageRequest(Wire):
     tool_credentials: dict[str, str] = Field(
         default_factory=dict, description="워크스페이스에 연동된 외부 도구의 단기 토큰"
     )
-    """**로그에 싣지 않습니다.** 마스킹은 `ToolCredentials.__repr__`이 합니다."""
+    """**로그에 싣지 않습니다.** 마스킹은 `ToolCredentialsDto.__repr__`이 합니다."""
 
     @model_validator(mode="after")
     def _require_keys(self) -> "AgentChatMessageRequest":
@@ -89,8 +89,8 @@ class AgentChatMessageRequest(Wire):
             turn_id=self.turn_id,
         )
 
-    def credentials(self) -> ToolCredentials:
-        return ToolCredentials(self.tool_credentials)
+    def credentials(self) -> ToolCredentialsDto:
+        return ToolCredentialsDto(self.tool_credentials)
 
 
 class ResolveToolApprovalRequest(AgentChatMessageRequest):

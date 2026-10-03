@@ -4,7 +4,7 @@ from typing import Any
 
 import httpx
 
-from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequest
+from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequestDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.project_analysis import ProjectAnalysisRequests
 from heymoa.infrastructure.server.meeting_requests import error_code
@@ -22,13 +22,13 @@ class HttpProjectAnalysisRequests(ProjectAnalysisRequests):
     def __init__(
         self,
         client: httpx.AsyncClient,
-        parse: Callable[[Mapping[str, Any]], ProjectAnalysisRequest],
+        parse: Callable[[Mapping[str, Any]], ProjectAnalysisRequestDto],
     ) -> None:
         """`parse` 는 요청 스키마입니다. 웹 표면에 있어 진입점이 넘겨 줍니다."""
         self._client = client
         self._parse = parse
 
-    async def fetch(self, request_id: Tsid) -> ProjectAnalysisRequest | None:
+    async def fetch(self, request_id: Tsid) -> ProjectAnalysisRequestDto | None:
         response = await self._client.get(f"/internal/v1/project-analyses/{request_id.to_string()}")
         if response.status_code == httpx.codes.NOT_FOUND:
             code = error_code(response)

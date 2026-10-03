@@ -18,14 +18,14 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
 
-from heymoa.application.dto.meeting_analysis.input import MeetingInput, ProposalReference
+from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, ProposalReferenceDto
 from heymoa.application.dto.meeting_analysis.refinement import (
-    InheritedRelations,
-    LinkDrafts,
-    LinkInput,
-    LinkOutcome,
-    RefinedRelations,
-    RelationCluster,
+    InheritedRelationsDto,
+    LinkDraftsDto,
+    LinkInputDto,
+    LinkOutcomeDto,
+    RefinedRelationsDto,
+    RelationClusterDto,
 )
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.identifiers.tsid import Tsid
@@ -52,24 +52,24 @@ __all__ = ["LangGraphRelationRefiner", "RelatedRanking", "RelationLinkGenerator"
 
 
 class RelationLinkGenerator(Protocol):
-    async def link_relations(self, inputs: LinkInput, run_id: Tsid) -> LinkDrafts:
+    async def link_relations(self, inputs: LinkInputDto, run_id: Tsid) -> LinkDraftsDto:
         """호출 하나의 부모 판정을 번호 그대로의 초안으로 받습니다. 파싱·호출 실패와 취소는 전파합니다."""
         ...
 
 
 class _State(TypedDict, total=False):
-    inputs: MeetingInput
+    inputs: MeetingInputDto
     run_id: Tsid
-    inherited: InheritedRelations
+    inherited: InheritedRelationsDto
     ledger_failed: bool
-    clusters: tuple[RelationCluster, ...]
-    calls: tuple[LinkInput, ...]
-    outcomes: Annotated[list[tuple[int, LinkOutcome]], operator.add]
-    refined: RefinedRelations
+    clusters: tuple[RelationClusterDto, ...]
+    calls: tuple[LinkInputDto, ...]
+    outcomes: Annotated[list[tuple[int, LinkOutcomeDto]], operator.add]
+    refined: RefinedRelationsDto
 
 
 class _Task(TypedDict):
-    call: LinkInput
+    call: LinkInputDto
     index: int
     run_id: Tsid
 
@@ -105,7 +105,7 @@ class LangGraphRelationRefiner:
         self._report_steps = report_steps
         """단계(원장 읽기·계획·호출·조립)별 시간을 관측에 넘깁니다."""
 
-    async def refine_relations(self, inputs: MeetingInput, run_id: Tsid) -> RefinedRelations:
+    async def refine_relations(self, inputs: MeetingInputDto, run_id: Tsid) -> RefinedRelationsDto:
         config: RunnableConfig = {
             "callbacks": self._callbacks(),
             "run_name": "refine-meeting-relations",
@@ -114,7 +114,7 @@ class LangGraphRelationRefiner:
         }
         async with timing_steps(self._report_steps, run_id):
             state = await self._graph.ainvoke({"inputs": inputs, "run_id": run_id}, config)
-        refined: RefinedRelations = state["refined"]
+        refined: RefinedRelationsDto = state["refined"]
         return refined
 
 
@@ -147,12 +147,12 @@ def _inherit_node(ledger: RelationEventRepository | None, relations: RelationPol
 
     async def node(state: _State) -> _State:
         if ledger is None:
-            return {"inherited": InheritedRelations(()), "ledger_failed": False}
+            return {"inherited": InheritedRelationsDto(()), "ledger_failed": False}
         inputs = state["inputs"]
         try:
             states = await ledger.find_states_by_note_id(inputs.note_id)
         except Exception:  # noqa: BLE001 — 원장은 초안의 출처일 뿐이라 못 읽어도 다듬기는 섭니다.
-            return {"inherited": InheritedRelations(()), "ledger_failed": True}
+            return {"inherited": InheritedRelationsDto(()), "ledger_failed": True}
         return {"inherited": inherit_relations(states, inputs, relations), "ledger_failed": False}
 
     return node
@@ -166,7 +166,7 @@ def _plan_node(
     async def node(state: _State) -> _State:
         inputs, inherited = state["inputs"], state["inherited"]
         clusters, alone = plan_clusters(inputs, (*inherited.approved, *inherited.drafts))
-        retrieved: dict[ProposalReference, tuple[ProposalReference, ...]] = {}
+        retrieved: dict[ProposalReferenceDto, tuple[ProposalReferenceDto, ...]] = {}
         if ranking is not None and alone and clusters:
             try:
                 measured = await ranking.index.find_related_scores(
@@ -194,9 +194,9 @@ def _link_node(generator: RelationLinkGenerator, seconds: float) -> Any:
         try:
             async with asyncio.timeout(seconds):
                 drafts = await generator.link_relations(task["call"], task["run_id"])
-            outcome = LinkOutcome(drafts, None)
+            outcome = LinkOutcomeDto(drafts, None)
         except Exception as error:  # noqa: BLE001 — 호출 하나의 실패는 그 덩어리의 초안으로 멈추고 나머지는 계속 돕니다.
-            outcome = LinkOutcome(None, to_unit_failure(error))
+            outcome = LinkOutcomeDto(None, to_unit_failure(error))
         return {"outcomes": [(task["index"], outcome)]}
 
     return node
@@ -218,5 +218,5 @@ def _assemble_node(relations: RelationPolicy) -> Any:
     return node
 
 
-def _index(item: tuple[int, LinkOutcome]) -> int:
+def _index(item: tuple[int, LinkOutcomeDto]) -> int:
     return item[0]

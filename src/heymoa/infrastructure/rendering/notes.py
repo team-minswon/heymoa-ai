@@ -8,10 +8,10 @@ from collections.abc import Sequence
 
 from heymoa.application.dto.notes import (
     MeetingStatus,
-    NoteBrief,
-    NoteSnapshot,
-    SpokenLine,
-    WorkspaceNotes,
+    NoteBriefDto,
+    NoteSnapshotDto,
+    SpokenLineDto,
+    WorkspaceNotesDto,
 )
 from heymoa.application.services.chat_references import ChatReferences
 
@@ -58,19 +58,19 @@ TRANSCRIPT_WITHHELD = (
 )
 
 
-def note_outline(snapshot: NoteSnapshot, summary_chars: int) -> str:
+def note_outline(snapshot: NoteSnapshotDto, summary_chars: int) -> str:
     """제목과 요약만입니다. 전사는 회의가 짧아도 싣지 않고 질의로 찾습니다."""
     return f"# {snapshot.title}\n\n{_summary(snapshot, summary_chars)}"
 
 
-def transcript_withheld(snapshot: NoteSnapshot) -> str:
+def transcript_withheld(snapshot: NoteSnapshotDto) -> str:
     """전사를 안 실었다는 안내입니다. 길이를 밝혀 모델이 일부만 본 것을 압니다."""
     return TRANSCRIPT_WITHHELD.format(chars=len(_transcript(snapshot)))
 
 
 def scoped_index(
-    snapshots: Sequence[NoteSnapshot],
-    found: WorkspaceNotes | None,
+    snapshots: Sequence[NoteSnapshotDto],
+    found: WorkspaceNotesDto | None,
     references: ChatReferences,
     lead_chars: int,
     unavailable_note_ids: Sequence[str] = (),
@@ -96,7 +96,7 @@ def scoped_index(
     return f"# 이 질문의 범위\n{SCOPED_INDEX_NOTE}\n\n" + "\n\n".join([*available, *unavailable])
 
 
-def _lead(snapshot: NoteSnapshot, chars: int) -> str:
+def _lead(snapshot: NoteSnapshotDto, chars: int) -> str:
     """요약의 앞 몇 줄입니다. 잘랐으면 말줄임표로 표시합니다 — 전문은 도구로 읽을 수 있습니다."""
     if snapshot.summary is None:
         return SUMMARY_PENDING if snapshot.status is MeetingStatus.ENDED else NO_SUMMARY
@@ -106,7 +106,7 @@ def _lead(snapshot: NoteSnapshot, chars: int) -> str:
     return (lead[:chars] + "…" if clipped else lead) or "(요약 개요가 비어 있습니다)"
 
 
-def index(notes: WorkspaceNotes, references: ChatReferences) -> str:
+def index(notes: WorkspaceNotesDto, references: ChatReferences) -> str:
     """목록 한 줄씩입니다. 본문은 도구가 필요할 때 읽습니다.
 
     **프로젝트로 묶습니다.** 사용자가 프로젝트 단위로 범위를 말하므로("결제 개편 쪽 얘기")
@@ -115,7 +115,7 @@ def index(notes: WorkspaceNotes, references: ChatReferences) -> str:
     """
     if not notes.notes:
         return EMPTY_INDEX
-    grouped: dict[tuple[str, str], list[NoteBrief]] = {}
+    grouped: dict[tuple[str, str], list[NoteBriefDto]] = {}
     for each in notes.notes:
         grouped.setdefault((each.project_id, each.project_title or NO_PROJECT), []).append(each)
     blocks = [
@@ -135,20 +135,20 @@ def _project_heading(project_id: str, title: str, references: ChatReferences) ->
     return f"{project_label(project_id, references)} {title}" if project_id else title
 
 
-def _index_line(each: NoteBrief, references: ChatReferences) -> str:
+def _index_line(each: NoteBriefDto, references: ChatReferences) -> str:
     return (
         f"- [{references.notes.label_of(each.note_id)}] {each.title} ({each.created_at[:10]}, "
         f"{each.status}, 요약 {'있음' if each.has_summary else '없음'})"
     )
 
 
-def _summary(snapshot: NoteSnapshot, summary_chars: int) -> str:
+def _summary(snapshot: NoteSnapshotDto, summary_chars: int) -> str:
     if snapshot.summary is None:
         return _summary_text(snapshot)
     return _clip(_summary_text(snapshot), summary_chars)
 
 
-def _summary_text(snapshot: NoteSnapshot) -> str:
+def _summary_text(snapshot: NoteSnapshotDto) -> str:
     if snapshot.summary is None:
         return SUMMARY_PENDING if snapshot.status is MeetingStatus.ENDED else NO_SUMMARY
     return (
@@ -183,9 +183,9 @@ def _clip(text: str, limit: int) -> str:
     return "\n".join(kept) + SUMMARY_CLIPPED
 
 
-def _transcript(snapshot: NoteSnapshot) -> str:
+def _transcript(snapshot: NoteSnapshotDto) -> str:
     return "\n".join(_line(line) for line in snapshot.lines) or NO_TRANSCRIPT
 
 
-def _line(line: SpokenLine) -> str:
+def _line(line: SpokenLineDto) -> str:
     return f"{line.speaker}: {line.text}" if line.speaker else line.text

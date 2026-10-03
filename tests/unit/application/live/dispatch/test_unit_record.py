@@ -8,17 +8,17 @@ import logging
 
 import anyio
 
-from heymoa.application.dto.live import Utterance
+from heymoa.application.dto.live import UtteranceDto
 from heymoa.application.interfaces.transcript_units import BatchUnitDto
 
 SEGMENT = parse_tsid("0K9GVJT2C4Q2C")
 
 
-def _batched_snapshot() -> LiveSnapshot:
+def _batched_snapshot() -> LiveSnapshotDto:
     return replace(
         _snapshot(),
         batch=(
-            Utterance(
+            UtteranceDto(
                 segment_id=SEGMENT, sequence=1, text="금요일에 배포합니다", started_at_ms=1500
             ),
         ),
@@ -27,7 +27,7 @@ def _batched_snapshot() -> LiveSnapshot:
 
 def _applied_runs() -> _ScriptedRuns:
     return _ScriptedRuns(
-        snapshots=[_batched_snapshot()], applies=[ApplyResult(ApplyStatus.APPLIED)]
+        snapshots=[_batched_snapshot()], applies=[ApplyResultDto(ApplyStatus.APPLIED)]
     )
 
 
@@ -43,7 +43,7 @@ async def test_apply가_적용되면_그_구간을_표준_단위로_남깁니다
             from_sequence=1,
             to_sequence=1,
             segments=(
-                Utterance(
+                UtteranceDto(
                     segment_id=SEGMENT,
                     sequence=1,
                     text="금요일에 배포합니다",
@@ -58,7 +58,7 @@ async def test_apply가_적용되면_그_구간을_표준_단위로_남깁니다
 async def test_거절된_apply는_표준_단위를_안_남깁니다() -> None:
     units = _RecordingUnits()
     runs = _ScriptedRuns(
-        snapshots=[_batched_snapshot()], applies=[ApplyResult(ApplyStatus.REJECTED_INVALID)]
+        snapshots=[_batched_snapshot()], applies=[ApplyResultDto(ApplyStatus.REJECTED_INVALID)]
     )
 
     await _service(runs=runs, units=units).tick()

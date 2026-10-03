@@ -6,9 +6,9 @@ from langchain_core.messages import HumanMessage
 from langchain_core.runnables import RunnableConfig
 from pydantic import ValidationError
 
-from heymoa.application.dto.project_analysis.input import ProjectSnapshot
+from heymoa.application.dto.project_analysis.input import ProjectSnapshotDto
 from heymoa.application.dto.project_analysis.job import ProjectPurpose
-from heymoa.application.dto.project_analysis.summary import ProjectSummary
+from heymoa.application.dto.project_analysis.summary import ProjectSummaryDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.project_analysis import (
     ProjectAnalysisPolicy,
@@ -58,7 +58,7 @@ class LangChainProjectGenerator:
         self._prompts = prompts
         self._callbacks = callbacks
 
-    async def summarize(self, project: ProjectSnapshot, run_id: Tsid) -> ProjectSummary:
+    async def summarize(self, project: ProjectSnapshotDto, run_id: Tsid) -> ProjectSummaryDto:
         callbacks = self._callbacks()
         with measure(f"project_{_PURPOSE.value.lower()}", str(run_id), callbacks) as metrics:
             try:
@@ -135,7 +135,7 @@ def _reason(error: Exception) -> str:
     return str(error)
 
 
-def _schema_for(project: ProjectSnapshot) -> type[SummaryOutput]:
+def _schema_for(project: ProjectSnapshotDto) -> type[SummaryOutput]:
     """설명이 없으면 설명 인용을 제시하지 않습니다. 제시하면 검증이 반드시 거절합니다."""
     return SummaryOutput if (project.description or "").strip() else ApprovedOnlySummaryOutput
 
@@ -159,7 +159,7 @@ def _report_dropped(reading: SummaryReading, run_id: Tsid, metrics: TurnMetrics)
 
 
 def _read_result(
-    response: Any, project: ProjectSnapshot, schema: type[SummaryOutput]
+    response: Any, project: ProjectSnapshotDto, schema: type[SummaryOutput]
 ) -> SummaryReading:
     parsed = response.get("parsed") if isinstance(response, dict) else None
     if isinstance(response, dict) and response.get("parsing_error") is not None:

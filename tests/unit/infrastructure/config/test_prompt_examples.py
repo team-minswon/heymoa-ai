@@ -15,7 +15,7 @@ from langchain_core.messages import AIMessage
 from langchain_core.utils.function_calling import convert_to_openai_tool
 from pydantic import Field
 
-from heymoa.application.dto.credentials import ToolCredentials
+from heymoa.application.dto.credentials import ToolCredentialsDto
 from tests.doubles.chat_models import ScriptedModel
 from tests.factories.chat import turn
 from tests.unit.infrastructure.agent.chatbot.test_explorers import (
@@ -63,7 +63,7 @@ class _Recording(ScriptedModel):
 async def _bind(models: dict[str, _Recording], **scope: Any) -> None:
     """한 턴을 돌려 대본 모델들이 도구를 바인딩하게 합니다. 외부 연동은 둘 다 연결된 것으로 칩니다."""
     runner = _runner(dict(models))
-    credentials = ToolCredentials({"linear": "linear-token", "github": "github-token"})
+    credentials = ToolCredentialsDto({"linear": "linear-token", "github": "github-token"})
     async with runner.session(turn(**scope), credentials) as session:
         async for _ in session.stream():
             pass

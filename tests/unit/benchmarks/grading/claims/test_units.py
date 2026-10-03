@@ -8,7 +8,7 @@ from benchmarks.grading.claims.model_io.inputs import Exchange
 from benchmarks.live.subjects import live_statements
 from benchmarks.project.cases import read_relation_case
 from benchmarks.project.claims import project_relation_units
-from heymoa.application.dto.live import Change, LiveSnapshot
+from heymoa.application.dto.live import ChangeDto, LiveSnapshotDto
 from heymoa.domain.value_objects.proposal import ProposalKind
 from tests.paths import DATASETS
 from tests.unit.benchmarks.live.scripted import (
@@ -49,7 +49,7 @@ def test_근거_조각이_없는_채팅_턴은_필요한_근거_범위가_없다
 
 
 async def test_실시간_변경의_인용은_발화_번호로_싣는다() -> None:
-    def script(snapshot: LiveSnapshot) -> tuple[Change, ...]:
+    def script(snapshot: LiveSnapshotDto) -> tuple[ChangeDto, ...]:
         if snapshot.from_sequence != 1:
             return ()
         return (create(ProposalKind.DECISION, "스테이징만 자동화합니다", cite(snapshot, 3)),)

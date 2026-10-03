@@ -14,11 +14,11 @@ from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 
 from heymoa.application.dto.notes import (
-    LineBudget,
-    NoteBrief,
-    NoteSnapshot,
-    SpokenLine,
-    WorkspaceNotes,
+    LineBudgetDto,
+    NoteBriefDto,
+    NoteSnapshotDto,
+    SpokenLineDto,
+    WorkspaceNotesDto,
 )
 from heymoa.application.dto.turn_events import ToolTarget
 from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
@@ -73,7 +73,7 @@ NOT_INDEXED = (
 
 
 def build_transcripts_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
-    budget = LineBudget(limits.search_hits, limits.found_line_chars, limits.tool_result_chars)
+    budget = LineBudgetDto(limits.search_hits, limits.found_line_chars, limits.tool_result_chars)
 
     @tool("transcripts_search", response_format="content_and_artifact")
     async def transcripts_search(
@@ -124,7 +124,7 @@ def build_transcripts_search(deps: ToolDeps, limits: RenderingLimits) -> BaseToo
 
 async def _search(
     search: TranscriptReader,
-    allowed: WorkspaceNotes,
+    allowed: WorkspaceNotesDto,
     context: AgentContext,
     chosen: tuple[str, ...],
     query: str,
@@ -159,9 +159,9 @@ async def _nothing_found(
 async def _render(
     found: list[RetrievedHitDto],
     queries: list[str],
-    allowed: WorkspaceNotes,
+    allowed: WorkspaceNotesDto,
     context: AgentContext,
-    budget: LineBudget,
+    budget: LineBudgetDto,
 ) -> tuple[str, ToolResult]:
     """찾은 조각을 회의마다 묶어 그 회의 전사의 줄로 되짚습니다. 관련도가 높은 회의가 앞에 섭니다."""
     by_note: dict[str, list[RetrievedHitDto]] = {}
@@ -177,7 +177,7 @@ async def _render(
         budget,
     )
     briefs = {brief.note_id: brief for brief in allowed.notes}
-    groups: list[tuple[NoteBrief, list[SpokenLine]]] = []
+    groups: list[tuple[NoteBriefDto, list[SpokenLineDto]]] = []
     for note_id, lines in zip(by_note, picked, strict=True):
         context.read_notes[note_id] = briefs[note_id].title
         if lines:
@@ -190,7 +190,7 @@ async def _render(
     )
 
 
-async def _read_note(context: AgentContext, note_id: str) -> NoteSnapshot | None:
+async def _read_note(context: AgentContext, note_id: str) -> NoteSnapshotDto | None:
     """찾은 회의의 전사입니다. 못 읽으면 조각 본문만으로 싣습니다 — 찾은 근거는 버리지 않습니다."""
     try:
         return await context.sources.note(note_id)
@@ -199,7 +199,7 @@ async def _read_note(context: AgentContext, note_id: str) -> NoteSnapshot | None
 
 
 def build_transcript_hop(search: TranscriptReader, limits: RenderingLimits) -> BaseTool:
-    near_budget = LineBudget(
+    near_budget = LineBudgetDto(
         limits.hop_neighbors, limits.found_line_chars, limits.tool_result_chars
     )
 
@@ -258,11 +258,11 @@ def build_transcript_hop(search: TranscriptReader, limits: RenderingLimits) -> B
 async def _near_lines(
     search: TranscriptReader,
     context: AgentContext,
-    snapshot: NoteSnapshot,
-    window: Sequence[SpokenLine],
+    snapshot: NoteSnapshotDto,
+    window: Sequence[SpokenLineDto],
     looking_for: str,
-    budget: LineBudget,
-) -> tuple[list[SpokenLine], str]:
+    budget: LineBudgetDto,
+) -> tuple[list[SpokenLineDto], str]:
     """그 회의 안에서 찾는 것과 가까운 줄을 검색 순서로, 출발 앞뒤 구간 밖의 것만 `budget.hits` 개까지 고릅니다.
 
     검색이 내려가도 앞뒤 구간은 이미 열었으니 한 걸음을 버리지 않고 못 찾았다고만 알립니다.
@@ -283,7 +283,7 @@ async def _near_lines(
     return [line for line in picked if not first <= line.start_ms <= last][: budget.hits], ""
 
 
-def _out_of_range(missing: list[int], snapshot: NoteSnapshot) -> str:
+def _out_of_range(missing: list[int], snapshot: NoteSnapshotDto) -> str:
     return OUT_OF_RANGE.format(
         stamps=", ".join(transcripts.stamp(each * 1000) for each in missing),
         first=transcripts.stamp(snapshot.lines[0].start_ms),
@@ -291,7 +291,7 @@ def _out_of_range(missing: list[int], snapshot: NoteSnapshot) -> str:
     )
 
 
-def _note_head(brief: NoteBrief, context: AgentContext) -> str:
+def _note_head(brief: NoteBriefDto, context: AgentContext) -> str:
     date = f" ({brief.created_at[:10]})" if brief.created_at else ""
     return f"### [{context.references.notes.label_of(brief.note_id)}] {brief.title}{date}"
 

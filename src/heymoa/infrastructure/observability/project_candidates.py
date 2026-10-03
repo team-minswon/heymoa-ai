@@ -5,7 +5,7 @@ import logging
 from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
-from heymoa.application.dto.meeting_analysis.report import TargetCollectionReport
+from heymoa.application.dto.meeting_analysis.report import TargetCollectionReportDto
 from heymoa.application.services.failure_sites import failure_where
 
 __all__ = ["ProjectCandidatesObserver"]
@@ -24,7 +24,7 @@ class ProjectCandidatesObserver:
             for name in ("proposals", "measured", "eligible", "candidates", "targets")
         }
 
-    def report_collection(self, report: TargetCollectionReport) -> None:
+    def report_collection(self, report: TargetCollectionReportDto) -> None:
         try:
             self._report(report)
         except Exception as error:  # noqa: BLE001
@@ -34,7 +34,7 @@ class ProjectCandidatesObserver:
                 failure_where(error),
             )
 
-    def _report(self, report: TargetCollectionReport) -> None:
+    def _report(self, report: TargetCollectionReportDto) -> None:
         attributes = {"outcome": report.outcome, "error_type": report.error_type or "none"}
         self._collections.add(1, attributes)
         self._recollections.record(report.recollections, attributes)

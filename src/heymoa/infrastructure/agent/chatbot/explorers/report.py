@@ -17,9 +17,9 @@ from heymoa.application.services.chat_references import ChatReferences
 
 __all__ = [
     "REPORT_TOOL",
-    "Finding",
+    "FindingOutput",
     "ParsedReport",
-    "Report",
+    "ReportOutput",
     "find_report",
     "parse_report",
     "render_report",
@@ -31,7 +31,7 @@ REPORT_TOOL = "report_findings"
 _STRICT = ConfigDict(extra="forbid")
 
 
-class Finding(BaseModel):
+class FindingOutput(BaseModel):
     """찾은 사실 하나입니다. 근거 번호가 붙은 것만 받습니다."""
 
     model_config = _STRICT
@@ -57,7 +57,7 @@ class Finding(BaseModel):
     )
 
 
-class Report(BaseModel):
+class ReportOutput(BaseModel):
     """탐색을 마치며 보고합니다. 이 호출이 탐색의 끝입니다.
 
     target 은 그 사실을 어디서 찾았나(meeting 회의 분석, proposal 명제, transcript 전사 발언,
@@ -66,7 +66,9 @@ class Report(BaseModel):
 
     model_config = _STRICT
 
-    findings: list[Finding] = Field(description="찾은 사실들입니다. 하위 질문마다 하나 이상입니다.")
+    findings: list[FindingOutput] = Field(
+        description="찾은 사실들입니다. 하위 질문마다 하나 이상입니다."
+    )
     headline: str = Field(
         description=(
             "사용자 화면에 서는 결론 한 줄입니다. 40자 안팎, 번호 없이 회의는 제목으로 씁니다. "
@@ -86,7 +88,7 @@ class Report(BaseModel):
 
 def report_tool() -> dict[str, Any]:
     """모델에게 바인딩할 보고 도구입니다. strict 스키마라 칸이 빠지거나 더해지지 않습니다."""
-    tool = convert_to_openai_tool(Report, strict=True)
+    tool = convert_to_openai_tool(ReportOutput, strict=True)
     tool["function"]["name"] = REPORT_TOOL
     return tool
 
@@ -102,7 +104,7 @@ _CERTAINTY = {"confirmed": "확인됨", "partial": "일부 확인", "not_found":
 
 @dataclass(frozen=True, slots=True)
 class ParsedReport:
-    findings: tuple[Finding, ...]
+    findings: tuple[FindingOutput, ...]
     headline: str
     searched: str
     missing: tuple[str, ...]
@@ -126,7 +128,7 @@ def parse_report(args: Mapping[str, Any], references: ChatReferences) -> ParsedR
     """
     raw = args.get("findings")
     items = raw if isinstance(raw, list) else []
-    kept: list[Finding] = []
+    kept: list[FindingOutput] = []
     for item in items:
         finding = _finding(item, references)
         if finding is not None:
@@ -144,9 +146,9 @@ def parse_report(args: Mapping[str, Any], references: ChatReferences) -> ParsedR
     )
 
 
-def _finding(item: object, references: ChatReferences) -> Finding | None:
+def _finding(item: object, references: ChatReferences) -> FindingOutput | None:
     try:
-        finding = Finding.model_validate(item)
+        finding = FindingOutput.model_validate(item)
     except ValidationError:
         return None
     refs = [ref.strip().strip("[]").upper() for ref in finding.refs]
@@ -172,7 +174,7 @@ def render_report(label: str, report: ParsedReport) -> str:
     return "\n".join(lines)
 
 
-def _line(finding: Finding) -> str:
+def _line(finding: FindingOutput) -> str:
     marks = "".join(f"[{ref}]" for ref in finding.refs)
     where = " · ".join(part for part in (finding.meeting, finding.when) if part)
     tail = f" ({where})" if where else ""

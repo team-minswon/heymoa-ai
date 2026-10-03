@@ -3,7 +3,7 @@ from typing import Any
 
 from sqlalchemy import insert, text
 
-from heymoa.application.dto.project_analysis.job import ProjectAnalysisJob
+from heymoa.application.dto.project_analysis.job import ProjectAnalysisJobDto
 from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.runs.project_analysis_run_dao import ProjectAnalysisRunDao
@@ -20,7 +20,7 @@ snapshot = storage.snapshot
 async def test_만개_실행에서_식별자_조회는_기존_고유_인덱스로_끝납니다(
     database: TransactionRunner,
     factory: Any,
-    job: ProjectAnalysisJob,
+    job: ProjectAnalysisJobDto,
 ) -> None:
     run = await ProjectAnalysisRunDao(database).get_or_create(job)
     rows = [

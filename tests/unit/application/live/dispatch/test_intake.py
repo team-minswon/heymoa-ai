@@ -15,7 +15,7 @@ from heymoa.domain.value_objects.live_dispatch import DeliveryPhase
 async def test_서버가_run_을_처리_중이라고_하면_새_시도를_만들지_않고_기다립니다() -> None:
     """새 run 으로 같은 구간을 들면 서버의 옛 run 이 끝날 때 두 번 반영됩니다."""
     repository = FakeLiveProgresses(attempts={NOTE: _attempt()})
-    runs = _ScriptedRuns(recoveries=[ApplyResult(ApplyStatus.IN_PROGRESS)])
+    runs = _ScriptedRuns(recoveries=[ApplyResultDto(ApplyStatus.IN_PROGRESS)])
     source = FakeLiveSource((_discovery(),), {NOTE: _page()})
 
     report = await _service(runs=runs, repository=repository, source=source).tick()
@@ -60,13 +60,13 @@ async def test_새_대기_칸이_덮는_옛_대기_칸은_닫힙니다() -> None
     assert repository.find(RUN).next_attempt_at is None  # type: ignore[union-attr]
 
 
-def _segment(sequence: int) -> CommittedSegment:
-    return CommittedSegment(SEGMENT, sequence, FULL_LINE, NOW)
+def _segment(sequence: int) -> CommittedSegmentDto:
+    return CommittedSegmentDto(SEGMENT, sequence, FULL_LINE, NOW)
 
 
-def _short(sequence: int) -> CommittedSegment:
+def _short(sequence: int) -> CommittedSegmentDto:
     """게이트를 혼자 못 채우는 지난 줄입니다. 여러 줄이 한 배치로 섭니다."""
-    return CommittedSegment(SEGMENT, sequence, "짧은 줄", NOW - timedelta(hours=1))
+    return CommittedSegmentDto(SEGMENT, sequence, "짧은 줄", NOW - timedelta(hours=1))
 
 
 def _waiting(
@@ -82,8 +82,8 @@ def _waiting(
 def _ended(watermark: int = 1) -> FakeLiveSource:
     """끝난 회의입니다. 새 전사가 없어 대기 칸이 아니면 잠글 일이 없습니다."""
     return FakeLiveSource(
-        (MeetingDiscovery(NOTE, True, watermark, watermark),),
-        {NOTE: SegmentPage(NOTE, True, watermark, (_segment(1),))},
+        (MeetingDiscoveryDto(NOTE, True, watermark, watermark),),
+        {NOTE: SegmentPageDto(NOTE, True, watermark, (_segment(1),))},
     )
 
 
@@ -104,7 +104,7 @@ def _ended_repository(*log: AttemptDto, watermark: int = 1) -> FakeLiveProgresse
 
 def _applied() -> _ScriptedRuns:
     return _ScriptedRuns(
-        snapshots=[_snapshot(ended=True)], applies=[ApplyResult(ApplyStatus.APPLIED)]
+        snapshots=[_snapshot(ended=True)], applies=[ApplyResultDto(ApplyStatus.APPLIED)]
     )
 
 
@@ -189,7 +189,7 @@ async def test_대기_구간이_여럿이어도_tick_하나에_하나만_들고_
     )
     runs = _ScriptedRuns(
         snapshots=[_snapshot(ended=True, max_sequence=5)],
-        applies=[ApplyResult(ApplyStatus.APPLIED)],
+        applies=[ApplyResultDto(ApplyStatus.APPLIED)],
     )
 
     await _service(source=_ended(5), repository=repository, runs=runs).tick()
@@ -201,14 +201,14 @@ async def test_긴_재처리_구간은_페이지를_넘겨_끝까지_읽습니�
     """모자라게 들고 들었다고 하면 뒤쪽 줄을 잃습니다."""
 
     class _Paged(FakeLiveSource):
-        async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
+        async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPageDto:
             self.segment_calls.append((note_id, after_sequence))
             nxt = after_sequence + 1
-            return SegmentPage(NOTE, True, 3, (_short(nxt),) if nxt <= 3 else ())
+            return SegmentPageDto(NOTE, True, 3, (_short(nxt),) if nxt <= 3 else ())
 
-    source = _Paged((MeetingDiscovery(NOTE, True, 3, 3),))
+    source = _Paged((MeetingDiscoveryDto(NOTE, True, 3, 3),))
     runs = _ScriptedRuns(
-        snapshots=[_snapshot(1, 3, ended=True)], applies=[ApplyResult(ApplyStatus.APPLIED)]
+        snapshots=[_snapshot(1, 3, ended=True)], applies=[ApplyResultDto(ApplyStatus.APPLIED)]
     )
 
     report = await _service(
@@ -225,8 +225,8 @@ async def test_일부가_이미_처리된_구간은_앞에서부터_이어지는
     """한 sequence 는 PROCESSED 시도 하나에만 듭니다. 가운데가 덮였으면 앞쪽만 들고 뒤쪽은 다음 확인 때 듭니다."""
 
     class _Paged(FakeLiveSource):
-        async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
-            return SegmentPage(
+        async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPageDto:
+            return SegmentPageDto(
                 NOTE, True, 3, tuple(_short(s) for s in range(after_sequence + 1, 4))
             )
 
@@ -236,7 +236,7 @@ async def test_일부가_이미_처리된_구간은_앞에서부터_이어지는
     )
 
     report = await _service(
-        source=_Paged((MeetingDiscovery(NOTE, True, 3, 3),)),
+        source=_Paged((MeetingDiscoveryDto(NOTE, True, 3, 3),)),
         repository=repository,
         runs=runs,
         run_keys=_RunKeys(parse_tsid("0K9GVJT2C4Q2F")),
@@ -249,13 +249,13 @@ async def test_재처리_구간을_못_읽으면_확인_시각을_미루지_않�
     """다음 tick 이 다시 읽습니다. 미루면 읽지도 않은 구간이 backoff 만큼 늦습니다."""
 
     class _Down(FakeLiveSource):
-        async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
+        async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPageDto:
             raise LiveRetryableError("503")
 
     repository = _ended_repository(_waiting())
 
     await _service(
-        source=_Down((MeetingDiscovery(NOTE, True, 1, 1),)), repository=repository
+        source=_Down((MeetingDiscoveryDto(NOTE, True, 1, 1),)), repository=repository
     ).tick()
 
     assert repository.find(RUN).next_attempt_at <= NOW  # type: ignore[union-attr,operator]
@@ -284,7 +284,7 @@ async def test_회의_종료를_처음_본_tick_에_대기_칸을_지금으로_�
         )
     )
     source = FakeLiveSource(
-        (MeetingDiscovery(NOTE, True, 1, 1),), {NOTE: SegmentPage(NOTE, True, 1, ())}
+        (MeetingDiscoveryDto(NOTE, True, 1, 1),), {NOTE: SegmentPageDto(NOTE, True, 1, ())}
     )
 
     await _service(source=source, repository=repository).tick()
@@ -301,11 +301,11 @@ async def test_스냅숏이_회의_종료를_먼저_알려도_대기_칸을_당�
         )
     )
     source = FakeLiveSource(
-        (MeetingDiscovery(NOTE, False, 2, None),),
-        {NOTE: SegmentPage(NOTE, False, None, (_segment(2),))},
+        (MeetingDiscoveryDto(NOTE, False, 2, None),),
+        {NOTE: SegmentPageDto(NOTE, False, None, (_segment(2),))},
     )
     runs = _ScriptedRuns(
-        snapshots=[_snapshot(2, 2, ended=True)], applies=[ApplyResult(ApplyStatus.APPLIED)]
+        snapshots=[_snapshot(2, 2, ended=True)], applies=[ApplyResultDto(ApplyStatus.APPLIED)]
     )
 
     await _service(source=source, repository=repository, runs=runs, run_keys=_RunKeys(RUN_2)).tick()
@@ -324,7 +324,7 @@ async def test_대기_칸을_못_당겨도_회의_종료_경계는_섭니다() -
 
     repository = _Stuck({NOTE: LiveProgressDto(NOTE, 1, None)}, now=NOW)
     source = FakeLiveSource(
-        (MeetingDiscovery(NOTE, True, 1, 1),), {NOTE: SegmentPage(NOTE, True, 1, ())}
+        (MeetingDiscoveryDto(NOTE, True, 1, 1),), {NOTE: SegmentPageDto(NOTE, True, 1, ())}
     )
 
     await _service(source=source, repository=repository).tick()
@@ -367,11 +367,11 @@ async def test_앞으로_가지_않는_페이지를_받으면_재처리_읽기�
     """서버가 `after` 를 어기고 같은 줄을 되돌려 주면 읽기가 끝나지 않고 tick 이 멈춥니다."""
 
     class _Stuck(FakeLiveSource):
-        async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPage:
+        async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPageDto:
             self.segment_calls.append((note_id, after_sequence))
-            return SegmentPage(NOTE, True, 3, (_short(1),))
+            return SegmentPageDto(NOTE, True, 3, (_short(1),))
 
-    source = _Stuck((MeetingDiscovery(NOTE, True, 3, 3),))
+    source = _Stuck((MeetingDiscoveryDto(NOTE, True, 3, 3),))
 
     with anyio.fail_after(5):
         await _service(

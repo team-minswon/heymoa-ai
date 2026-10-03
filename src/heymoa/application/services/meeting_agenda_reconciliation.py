@@ -10,11 +10,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 from heymoa.application.dto.meeting_analysis.agenda import (
-    ConclusionChangeDraft,
-    ReconciliationDraft,
-    ReconciliationInput,
+    ConclusionChangeDraftDto,
+    ReconciliationDraftDto,
+    ReconciliationInputDto,
 )
-from heymoa.application.dto.meeting_analysis.summary import SummarySentence
+from heymoa.application.dto.meeting_analysis.summary import SummarySentenceDto
 from heymoa.application.services.meeting_agenda_readings import AgendaReading, display_text
 from heymoa.application.services.meeting_agendas import Agendas
 
@@ -46,12 +46,12 @@ def split_agendas(agendas: Agendas, readings: Sequence[AgendaReading]) -> tuple[
     return tuple(sorted(agenda for agenda, pieces in concluded.items() if pieces > 1))
 
 
-def build_reconciliation_input(pieces: Sequence[AgendaReading]) -> ReconciliationInput:
-    return ReconciliationInput(tuple(piece.conclusions for piece in pieces))
+def build_reconciliation_input(pieces: Sequence[AgendaReading]) -> ReconciliationInputDto:
+    return ReconciliationInputDto(tuple(piece.conclusions for piece in pieces))
 
 
 def apply_reconciliation(
-    draft: ReconciliationDraft, pieces: Sequence[AgendaReading]
+    draft: ReconciliationDraftDto, pieces: Sequence[AgendaReading]
 ) -> Reconciliation:
     """판정마다 앞 결론을 빼고 경위 문장을 그 조각 설명 끝에 붙입니다.
 
@@ -59,7 +59,7 @@ def apply_reconciliation(
     가리키면 가장 뒤 결론과의 짝만 남기고 나머지를 버립니다. 경위는 최종 결론까지 바뀐 것이어야 합니다.
     """
     where = [(index, s) for index, piece in enumerate(pieces) for s in piece.conclusions]
-    removed: dict[int, SummarySentence] = {}
+    removed: dict[int, SummarySentenceDto] = {}
     dropped = 0
     for change in sorted(draft.changes, key=lambda c: c.later, reverse=True):
         note = _note(change, where) if _is_valid(change, where) else None
@@ -71,7 +71,9 @@ def apply_reconciliation(
     return Reconciliation(revised, len(removed), dropped)
 
 
-def _is_valid(change: ConclusionChangeDraft, where: list[tuple[int, SummarySentence]]) -> bool:
+def _is_valid(
+    change: ConclusionChangeDraftDto, where: list[tuple[int, SummarySentenceDto]]
+) -> bool:
     """대조 대상은 서로 못 본 다른 조각의 결론입니다. 같은 조각 안의 순서는 발화 순서가 아닙니다."""
     if not 1 <= change.earlier < change.later <= len(where):
         return False
@@ -79,21 +81,23 @@ def _is_valid(change: ConclusionChangeDraft, where: list[tuple[int, SummarySente
 
 
 def _note(
-    change: ConclusionChangeDraft, where: list[tuple[int, SummarySentence]]
-) -> SummarySentence | None:
+    change: ConclusionChangeDraftDto, where: list[tuple[int, SummarySentenceDto]]
+) -> SummarySentenceDto | None:
     """경위 문장의 근거는 앞뒤 두 결론의 명제입니다. 글이 남지 않으면 경위 없이 결론을 빼지 않도록 없음입니다."""
     text = display_text(change.note)
     if not text:
         return None
     earlier, later = where[change.earlier - 1][1], where[change.later - 1][1]
-    return SummarySentence(text, tuple(dict.fromkeys((*earlier.proposals, *later.proposals))), ())
+    return SummarySentenceDto(
+        text, tuple(dict.fromkeys((*earlier.proposals, *later.proposals))), ()
+    )
 
 
 def _revise(
     index: int,
     piece: AgendaReading,
-    where: list[tuple[int, SummarySentence]],
-    removed: dict[int, SummarySentence],
+    where: list[tuple[int, SummarySentenceDto]],
+    removed: dict[int, SummarySentenceDto],
 ) -> AgendaReading:
     mine = [(n, s) for n, (owner, s) in enumerate(where, start=1) if owner == index]
     if not any(n in removed for n, _ in mine):

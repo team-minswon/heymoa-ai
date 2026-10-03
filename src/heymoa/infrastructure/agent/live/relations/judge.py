@@ -5,7 +5,7 @@ from typing import Any
 
 from langchain_core.language_models import BaseChatModel
 
-from heymoa.application.dto.relations import RelationQuery
+from heymoa.application.dto.relations import RelationQueryDto
 from heymoa.application.interfaces.relations import RelationJudge, RelationJudgeError
 from heymoa.application.policies.relations import RelationPolicy
 from heymoa.infrastructure.agent.live.model_io.invoke import cache_key, invoke_json
@@ -34,7 +34,7 @@ class LiveRelationJudge(RelationJudge):
         self._model_version = model_version
         self._policy = policy
 
-    async def judge_relations(self, query: RelationQuery) -> Mapping[str, Sequence[int]]:
+    async def judge_relations(self, query: RelationQueryDto) -> Mapping[str, Sequence[int]]:
         prompt = ResolvedPrompt(render_relation_instructions(query.kind, query.questions), None)
         source = RelationPromptInput(query.kind, query.content, query.utterance, query.context)
         response = await invoke_json(

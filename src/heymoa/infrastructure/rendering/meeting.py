@@ -1,7 +1,7 @@
 import json
 from typing import Any
 
-from heymoa.application.dto.meeting_analysis.input import MeetingInput, ProposalReference
+from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, ProposalReferenceDto
 from heymoa.application.policies.judgement import KindCriteria
 from heymoa.application.policies.meeting_analysis import EvaluationRubric
 from heymoa.application.services.meeting_references import label_of
@@ -16,7 +16,7 @@ _RUBRIC_HEAD = """평가 루브릭 {version}
 _DECISION = "결정의 정의 — 결정이다: {holds} 결정이 아니다: {not_holds}"
 
 
-def render_meeting(inputs: MeetingInput) -> str:
+def render_meeting(inputs: MeetingInputDto) -> str:
     return json.dumps(_meeting_content(inputs), ensure_ascii=False, separators=(",", ":"))
 
 
@@ -36,7 +36,7 @@ def render_rubric(rubric: EvaluationRubric, decision: KindCriteria) -> str:
 
 
 # 모델 입력 한 덩어리의 모양을 한 자리에서 읽히게 두려고 쪼개지 않습니다.
-def _meeting_content(inputs: MeetingInput) -> dict[str, Any]:
+def _meeting_content(inputs: MeetingInputDto) -> dict[str, Any]:
     """명제를 종류별로 묶어 싣습니다. 라벨은 이번 입력에서만 의미가 있습니다.
 
     명제 라벨은 종류마다 따로 매깁니다(`D1`·`T1`…). 관계 출력이 종류별 칸을 채우는 구조라 라벨의
@@ -48,7 +48,7 @@ def _meeting_content(inputs: MeetingInput) -> dict[str, Any]:
     utterances = inputs.utterance_numbers()
     speakers = inputs.speaker_numbers()
 
-    def reference(item: ProposalReference | None) -> str | None:
+    def reference(item: ProposalReferenceDto | None) -> str | None:
         return None if item is None else label_of(inputs, item)
 
     proposals = [

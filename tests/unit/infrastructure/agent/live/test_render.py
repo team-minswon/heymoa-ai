@@ -1,6 +1,11 @@
 import json
 
-from heymoa.application.dto.live import ModelInput, Proposal, ShortlistedProposal, Utterance
+from heymoa.application.dto.live import (
+    ModelInputDto,
+    ProposalDto,
+    ShortlistedProposalDto,
+    UtteranceDto,
+)
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.domain.value_objects.proposal import ProposalKind, SelectionChannel
 from heymoa.infrastructure.agent.live.inputs.render import render_model_input
@@ -9,23 +14,25 @@ _SEGMENT_ID = parse_tsid("0HZX2K7M9Q4AH")
 _PROPOSAL_IDS = ("0K9GVJT2C4Q2B", "0K9GVJT2C4Q2C", "0K9GVJT2C4Q2D")
 
 
-def _utterance(sequence: int, text: str) -> Utterance:
-    return Utterance(_SEGMENT_ID, sequence, text, None)
+def _utterance(sequence: int, text: str) -> UtteranceDto:
+    return UtteranceDto(_SEGMENT_ID, sequence, text, None)
 
 
-def _proposal(number: int, content: str, kind: ProposalKind = ProposalKind.DECISION) -> Proposal:
-    return Proposal(parse_tsid(_PROPOSAL_IDS[number - 1]), 3, kind, content, False, 1, 1)
+def _proposal(number: int, content: str, kind: ProposalKind = ProposalKind.DECISION) -> ProposalDto:
+    return ProposalDto(parse_tsid(_PROPOSAL_IDS[number - 1]), 3, kind, content, False, 1, 1)
 
 
 def _render(
-    *proposals: Proposal,
+    *proposals: ProposalDto,
     window: tuple[str, ...] = ("이전 맥락",),
     batch: tuple[str, ...] = ("금요일에 배포합니다",),
 ) -> dict:  # type: ignore[type-arg]
-    model_input = ModelInput(
+    model_input = ModelInputDto(
         window=tuple(_utterance(i, t) for i, t in enumerate(window, start=1)),
         batch=tuple(_utterance(i, t) for i, t in enumerate(batch, start=1)),
-        proposals=tuple(ShortlistedProposal(p, SelectionChannel.IDENTIFIER, ()) for p in proposals),
+        proposals=tuple(
+            ShortlistedProposalDto(p, SelectionChannel.IDENTIFIER, ()) for p in proposals
+        ),
     )
     return json.loads(render_model_input(model_input))  # type: ignore[no-any-return]
 

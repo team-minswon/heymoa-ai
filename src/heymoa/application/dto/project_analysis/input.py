@@ -3,24 +3,24 @@ from datetime import date
 from typing import Literal
 
 from heymoa.application.dto.assignee import ProjectAssignee
-from heymoa.application.dto.meeting_analysis.input import ProposalReference
+from heymoa.application.dto.meeting_analysis.input import ProposalReferenceDto
 from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
 
 __all__ = [
-    "ApprovedReference",
-    "ApprovedEvidence",
-    "ApprovedItem",
-    "ApprovedRelation",
-    "ProjectSnapshot",
-    "ProjectInput",
+    "ApprovedReferenceDto",
+    "ApprovedEvidenceDto",
+    "ApprovedItemDto",
+    "ApprovedRelationDto",
+    "ProjectSnapshotDto",
+    "ProjectInputDto",
 ]
 
 
 @dataclass(frozen=True, slots=True)
-class ApprovedReference:
+class ApprovedReferenceDto:
     id: Tsid
     revision: int
     category: Literal["APPROVED"] = field(default="APPROVED", init=False)
@@ -31,12 +31,12 @@ class ApprovedReference:
 
 
 @dataclass(frozen=True, slots=True)
-class ApprovedEvidence:
+class ApprovedEvidenceDto:
     id: Tsid
     note_id: Tsid
     segment_id: Tsid
     text: str
-    original: ProposalReference | None = None
+    original: ProposalReferenceDto | None = None
 
     def __post_init__(self) -> None:
         if not self.text.strip():
@@ -44,8 +44,8 @@ class ApprovedEvidence:
 
 
 @dataclass(frozen=True, slots=True)
-class ApprovedItem:
-    reference: ApprovedReference
+class ApprovedItemDto:
+    reference: ApprovedReferenceDto
     kind: ProposalKind
     content: str
     current: bool
@@ -66,10 +66,10 @@ class ApprovedItem:
 
 
 @dataclass(frozen=True, slots=True)
-class ApprovedRelation:
+class ApprovedRelationDto:
     id: Tsid
-    source: ApprovedReference
-    target: ApprovedReference
+    source: ApprovedReferenceDto
+    target: ApprovedReferenceDto
     kind: str
     label: str
     definition_version: int
@@ -87,16 +87,16 @@ class ApprovedRelation:
 
 
 @dataclass(frozen=True, slots=True)
-class ProjectSnapshot:
+class ProjectSnapshotDto:
     project_id: Tsid
     description: str | None
     description_revision: int
     approval_version: int
     complete: bool
     consistent: bool
-    items: tuple[ApprovedItem, ...]
-    relations: tuple[ApprovedRelation, ...]
-    evidence: tuple[ApprovedEvidence, ...]
+    items: tuple[ApprovedItemDto, ...]
+    relations: tuple[ApprovedRelationDto, ...]
+    evidence: tuple[ApprovedEvidenceDto, ...]
 
     def __post_init__(self) -> None:
         if min(self.description_revision, self.approval_version) < 0:
@@ -110,7 +110,10 @@ class ProjectSnapshot:
                 raise ValueError("프로젝트 원본 식별자가 중복되었습니다")
         references = {item.reference for item in self.items}
         evidence = {item.id for item in self.evidence}
-        supported: tuple[ApprovedItem | ApprovedRelation, ...] = (*self.items, *self.relations)
+        supported: tuple[ApprovedItemDto | ApprovedRelationDto, ...] = (
+            *self.items,
+            *self.relations,
+        )
         for item in supported:
             if len(item.evidence) != len(set(item.evidence)) or not set(item.evidence) <= evidence:
                 raise ValueError("승인 근거 참조가 중복되거나 원본에 없습니다")
@@ -119,21 +122,21 @@ class ProjectSnapshot:
                 raise ValueError("승인 관계의 끝점·revision이 원본에 없습니다")
 
     @property
-    def current_items(self) -> tuple[ApprovedItem, ...]:
+    def current_items(self) -> tuple[ApprovedItemDto, ...]:
         return tuple(item for item in self.items if item.current)
 
     @property
-    def current_relations(self) -> tuple[ApprovedRelation, ...]:
+    def current_relations(self) -> tuple[ApprovedRelationDto, ...]:
         references = {item.reference for item in self.current_items}
         return tuple(item for item in self.relations if {item.source, item.target} <= references)
 
     @property
-    def current_evidence(self) -> tuple[ApprovedEvidence, ...]:
+    def current_evidence(self) -> tuple[ApprovedEvidenceDto, ...]:
         ids = {evidence for item in self.current_items for evidence in item.evidence}
         ids.update(evidence for item in self.current_relations for evidence in item.evidence)
         return tuple(item for item in self.evidence if item.id in ids)
 
-    def item_numbers(self) -> OrdinalTable[ApprovedReference]:
+    def item_numbers(self) -> OrdinalTable[ApprovedReferenceDto]:
         """모델이 보는 현재 승인항목 번호표입니다. 렌더와 되돌리기가 같은 표를 봅니다."""
         return OrdinalTable(item.reference for item in self.current_items)
 
@@ -142,5 +145,5 @@ class ProjectSnapshot:
 
 
 @dataclass(frozen=True, slots=True)
-class ProjectInput:
-    project: ProjectSnapshot
+class ProjectInputDto:
+    project: ProjectSnapshotDto

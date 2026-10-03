@@ -8,9 +8,12 @@ from functools import partial
 
 import anyio
 
-from heymoa.application.dto.meeting_analysis.input import MeetingInput
-from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob, MeetingAnalysisRequest
-from heymoa.application.dto.meeting_analysis.result import RegionFailure
+from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
+from heymoa.application.dto.meeting_analysis.job import (
+    MeetingAnalysisJobDto,
+    MeetingAnalysisRequestDto,
+)
+from heymoa.application.dto.meeting_analysis.result import RegionFailureDto
 from heymoa.application.dto.meeting_analysis.run import (
     MeetingAnalysisRunDto,
     MeetingRunConflictError,
@@ -43,7 +46,7 @@ class MeetingExecutionService:
         notifier: MeetingResultNotifier,
         *,
         identifier_factory: Callable[[], Tsid],
-        input_version_factory: Callable[[MeetingInput], str],
+        input_version_factory: Callable[[MeetingInputDto], str],
         indexing: TranscriptIndexer,
         indexing_timeout_seconds: float,
         lease_seconds: float,
@@ -61,7 +64,7 @@ class MeetingExecutionService:
         self._report_regions = report_regions
         self._clock = clock
 
-    async def accept(self, request: MeetingAnalysisRequest) -> MeetingAnalysisRunDto:
+    async def accept(self, request: MeetingAnalysisRequestDto) -> MeetingAnalysisRunDto:
         """생성 없이 접수 상태를 반환하며 담당 기한이 지난 미완료 실행만 종결합니다."""
         run = await self._runs.get_or_create(self._job(request))
         taken = await self._take_over(
@@ -69,14 +72,16 @@ class MeetingExecutionService:
         )
         return taken if taken is not None else run
 
-    async def execute(self, request: MeetingAnalysisRequest) -> MeetingAnalysisRunDto:
+    async def execute(self, request: MeetingAnalysisRequestDto) -> MeetingAnalysisRunDto:
         """동일 요청의 생성은 한 번만 시작하며 재전달은 보관 결과를 사용합니다."""
         job = self._job(request)
         run = await self._runs.get_or_create(job)
         run, _ = await self._execute(job, run, request, queued=False, requested_at=None)
         return run
 
-    async def execute_queued(self, request: MeetingAnalysisRequest, requested_at: datetime) -> bool:
+    async def execute_queued(
+        self, request: MeetingAnalysisRequestDto, requested_at: datetime
+    ) -> bool:
         """큐에서 꺼낸 요청입니다. 결과를 보냈을 때만 참이고, 그때만 메시지를 지웁니다.
 
         자리는 소비자가 받기 전에 잡아 두었고 겹침은 실행 담당이 막습니다. 담당 기한이 지난 실행은
@@ -92,9 +97,9 @@ class MeetingExecutionService:
 
     async def _execute(
         self,
-        job: MeetingAnalysisJob,
+        job: MeetingAnalysisJobDto,
         run: MeetingAnalysisRunDto,
-        request: MeetingAnalysisRequest,
+        request: MeetingAnalysisRequestDto,
         *,
         queued: bool,
         requested_at: datetime | None,
@@ -116,8 +121,8 @@ class MeetingExecutionService:
 
     async def _run(
         self,
-        job: MeetingAnalysisJob,
-        request: MeetingAnalysisRequest,
+        job: MeetingAnalysisJobDto,
+        request: MeetingAnalysisRequestDto,
         *,
         queued: bool,
         requested_at: datetime | None,
@@ -204,8 +209,8 @@ class MeetingExecutionService:
         self,
         run: MeetingAnalysisRunDto,
         owner: Tsid,
-        job: MeetingAnalysisJob,
-        failure: RegionFailure | None,
+        job: MeetingAnalysisJobDto,
+        failure: RegionFailureDto | None,
     ) -> MeetingAnalysisRunDto:
         async with aclosing(self._generation.generate_regions(job, failure)) as outcomes:
             async for region, outcome in outcomes:
@@ -217,13 +222,13 @@ class MeetingExecutionService:
         return run
 
     async def _notify_result(
-        self, run: MeetingAnalysisRunDto, request: MeetingAnalysisRequest
+        self, run: MeetingAnalysisRunDto, request: MeetingAnalysisRequestDto
     ) -> None:
         await self._notifier.notify(run, request.callback)
         logger.info("회의 분석 결과 전달 완료: run_id=%s", run.run_id)
 
     @asynccontextmanager
-    async def _indexing_alongside(self, inputs: MeetingInput) -> AsyncGenerator[None]:
+    async def _indexing_alongside(self, inputs: MeetingInputDto) -> AsyncGenerator[None]:
         """보조 전사 색인을 생성·전달과 나란히 돌리고, 어떻게 나가든 회수합니다.
 
         전달이 색인을 기다리지 않도록 블록을 나갈 때 회수합니다. 예외나 취소로 나가면 색인을
@@ -236,7 +241,7 @@ class MeetingExecutionService:
         except BaseExceptionGroup as grouped:
             raise unwrap_error(grouped) from None
 
-    async def _index_transcript_quietly(self, inputs: MeetingInput) -> None:
+    async def _index_transcript_quietly(self, inputs: MeetingInputDto) -> None:
         """색인이 실패해도 분석 결과는 나갑니다. 그 노트가 채팅 전사 검색에서 빠질 뿐입니다."""
         try:
             async with asyncio.timeout(self._indexing_timeout):
@@ -295,8 +300,8 @@ class MeetingExecutionService:
             raise MeetingRunConflictError("보관된 실행이 없습니다")
         return run
 
-    def _job(self, request: MeetingAnalysisRequest) -> MeetingAnalysisJob:
-        return MeetingAnalysisJob(
+    def _job(self, request: MeetingAnalysisRequestDto) -> MeetingAnalysisJobDto:
+        return MeetingAnalysisJobDto(
             request.request_id,
             self._identifier(),
             request.inputs,

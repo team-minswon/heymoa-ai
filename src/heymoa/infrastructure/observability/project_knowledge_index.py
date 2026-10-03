@@ -9,8 +9,8 @@ from typing import Any, Literal, Protocol
 from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
-from heymoa.application.dto.meeting_analysis.input import MeetingProposal
-from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
+from heymoa.application.dto.meeting_analysis.input import MeetingProposalDto
+from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.project_knowledge_index import (
     EligibleScoresDto,
@@ -71,15 +71,15 @@ class MeasuredProjectKnowledgeIndex:
         return await self._measured("load_version", self._inner.find_version(project_id))
 
     async def replace_all(
-        self, project_id: Tsid, approval_version: int, items: tuple[ApprovedItem, ...]
+        self, project_id: Tsid, approval_version: int, items: tuple[ApprovedItemDto, ...]
     ) -> None:
         await self._measured(
             "replace_items", self._inner.replace_all(project_id, approval_version, items)
         )
 
     async def find_all_by_references(
-        self, project_id: Tsid, references: tuple[ApprovedReference, ...]
-    ) -> tuple[ApprovedItem, ...]:
+        self, project_id: Tsid, references: tuple[ApprovedReferenceDto, ...]
+    ) -> tuple[ApprovedItemDto, ...]:
         return await self._measured(
             "load_items", self._inner.find_all_by_references(project_id, references)
         )
@@ -90,7 +90,7 @@ class MeasuredProjectKnowledgeIndex:
         return await self._measured("measure_axes", self._inner.find_scores(project_id, queries))
 
     async def find_eligible_scores(
-        self, project_id: Tsid, proposals: tuple[MeetingProposal, ...], floor: ScoreFloorDto
+        self, project_id: Tsid, proposals: tuple[MeetingProposalDto, ...], floor: ScoreFloorDto
     ) -> EligibleScoresDto:
         return await self._measured(
             "measure_eligible", self._inner.find_eligible_scores(project_id, proposals, floor)

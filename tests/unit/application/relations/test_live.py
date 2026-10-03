@@ -1,9 +1,9 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
-from heymoa.application.dto.live import LiveSnapshot, Proposal, Utterance
-from heymoa.application.dto.live.change import Change
-from heymoa.application.dto.relations import RelationQuery
+from heymoa.application.dto.live import LiveSnapshotDto, ProposalDto, UtteranceDto
+from heymoa.application.dto.live.change import ChangeDto
+from heymoa.application.dto.relations import RelationQueryDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.proposal_index import (
     ProposalIndexReader,
@@ -25,7 +25,7 @@ _POLICY = load_policies().relations
 _NOTE = parse_tsid("0K9GVJT2C4Q2A")
 
 
-def _proposal(number: int, created: int, **overrides: object) -> Proposal:
+def _proposal(number: int, created: int, **overrides: object) -> ProposalDto:
     values: dict[str, object] = {
         "id": Tsid(number),
         "revision": 1,
@@ -36,7 +36,7 @@ def _proposal(number: int, created: int, **overrides: object) -> Proposal:
         "last_evidence_sequence": created,
     }
     values.update(overrides)
-    return Proposal(**values)  # type: ignore[arg-type]
+    return ProposalDto(**values)  # type: ignore[arg-type]
 
 
 class _Index(ProposalIndexReader):
@@ -61,14 +61,14 @@ class _Index(ProposalIndexReader):
 
 
 class _NoJudge(RelationJudge):
-    async def judge_relations(self, query: RelationQuery) -> Mapping[str, Sequence[int]]:
+    async def judge_relations(self, query: RelationQueryDto) -> Mapping[str, Sequence[int]]:
         raise AssertionError("cycle 을 만들 때는 판정하지 않습니다")
 
 
 async def _cycle(
-    snapshot: LiveSnapshot,
+    snapshot: LiveSnapshotDto,
     judged: frozenset[str] = frozenset(),
-    changes: Sequence[Change] = (),
+    changes: Sequence[ChangeDto] = (),
     policy: RelationPolicy = _POLICY,
     index: ProposalIndexReader | None = None,
 ) -> RelationCycle | None:
@@ -83,12 +83,12 @@ async def _cycle(
     return await build_relation_cycle(snapshot, judged, changes, stage)
 
 
-def _snapshot(*proposals: Proposal, from_sequence: int = 5) -> LiveSnapshot:
+def _snapshot(*proposals: ProposalDto, from_sequence: int = 5) -> LiveSnapshotDto:
     batch = tuple(
-        Utterance(Tsid(100 + sequence), sequence, "전사", None)
+        UtteranceDto(Tsid(100 + sequence), sequence, "전사", None)
         for sequence in range(from_sequence, from_sequence + 2)
     )
-    return LiveSnapshot(
+    return LiveSnapshotDto(
         note_id=_NOTE,
         meeting_ended=False,
         max_sequence=from_sequence + 1,
@@ -161,14 +161,14 @@ async def test_모두_판정받았고_끝점_변화도_없으면_관계_단계�
 
 async def test_끝점_변화만_있어도_cycle을_냅니다() -> None:
     target = _proposal(1, 5)
-    change = Change(1, Operation.CORRECT, target, None, "고칩니다", ())
+    change = ChangeDto(1, Operation.CORRECT, target, None, "고칩니다", ())
     cycle = await _cycle(_snapshot(target), frozenset({target.id.to_string()}), (change,))
     assert cycle is not None
     assert (cycle.arrivals, len(cycle.changes)) == ((), 1)
 
 
 async def test_도착에_가장_늦은_근거_발화의_원문을_싣습니다() -> None:
-    evidence = Utterance(Tsid(200), 3, "캐시를 바꾸기로 했습니다", None)
+    evidence = UtteranceDto(Tsid(200), 3, "캐시를 바꾸기로 했습니다", None)
     snapshot = replace(_snapshot(_proposal(1, 3)), window=(evidence,))
     cycle = await _cycle(snapshot)
     assert cycle is not None
@@ -206,7 +206,7 @@ async def test_색인은_도착_수와_관계없이_한_번_부릅니다() -> No
 
 
 async def test_질의는_명제_본문과_근거_발화입니다() -> None:
-    evidence = Utterance(Tsid(200), 3, "캐시를 바꾸기로 했습니다", None)
+    evidence = UtteranceDto(Tsid(200), 3, "캐시를 바꾸기로 했습니다", None)
     index = _Index()
     await _cycle(replace(_snapshot(_proposal(1, 3)), window=(evidence,)), index=index)
     assert index.calls[0][0].text == "명제 1 캐시를 바꾸기로 했습니다"
@@ -222,7 +222,7 @@ async def test_닫힌_명제와_도착은_검색_몫에_없습니다() -> None:
 
 async def test_도착이_없으면_색인을_부르지_않습니다() -> None:
     target = _proposal(1, 5)
-    change = Change(1, Operation.CORRECT, target, None, "고칩니다", ())
+    change = ChangeDto(1, Operation.CORRECT, target, None, "고칩니다", ())
     index = _Index()
     await _cycle(_snapshot(target), frozenset({target.id.to_string()}), (change,), index=index)
     assert index.calls == []

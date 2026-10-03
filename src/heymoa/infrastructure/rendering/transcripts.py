@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from heymoa.application.dto.notes import NoteBrief, SpokenLine
+from heymoa.application.dto.notes import NoteBriefDto, SpokenLineDto
 from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.interfaces.transcript_search import RetrievedHitDto
 from heymoa.application.services.chat_references import ChatReferences
@@ -42,7 +42,7 @@ GAP = "…"
 
 
 def found_lines(
-    groups: Sequence[tuple[NoteBrief, Sequence[SpokenLine]]], references: ChatReferences
+    groups: Sequence[tuple[NoteBriefDto, Sequence[SpokenLineDto]]], references: ChatReferences
 ) -> str:
     """회의마다 번호·제목·날짜를 머리에 달고 후보 줄을 받은 순서대로 싣습니다.
 
@@ -51,18 +51,20 @@ def found_lines(
     return "\n\n".join(_line_block(brief, lines, references) for brief, lines in groups)
 
 
-def _line_block(brief: NoteBrief, lines: Sequence[SpokenLine], references: ChatReferences) -> str:
+def _line_block(
+    brief: NoteBriefDto, lines: Sequence[SpokenLineDto], references: ChatReferences
+) -> str:
     label = references.notes.label_of(brief.note_id)
     date = f" ({brief.created_at[:10]})" if brief.created_at else ""
     rows = [f"[{label} {stamp(line.start_ms)}] {_spoken(line)}" for line in lines]
     return f"### [{label}] {brief.title}{date}\n" + "\n".join(rows)
 
 
-def _spoken(line: SpokenLine) -> str:
+def _spoken(line: SpokenLineDto) -> str:
     return f"{line.speaker}: {line.text}" if line.speaker else line.text
 
 
-def opened(head: str, windows: Sequence[Sequence[SpokenLine]]) -> str:
+def opened(head: str, windows: Sequence[Sequence[SpokenLineDto]]) -> str:
     """읽은 구간들을 `[분:초] 화자: 말` 줄로 시간순으로 싣습니다. 떨어진 구간 사이에는 `…` 줄을 둡니다."""
     blocks = [
         "\n".join(f"[{stamp(line.start_ms)}] {_spoken(line)}" for line in window)

@@ -14,8 +14,8 @@ from typing import Literal, Protocol
 from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
-from heymoa.application.dto.knowledge_graph import GraphTraversal, TraversalResult
-from heymoa.application.dto.project_knowledge import KnowledgeReader, KnowledgeReadError
+from heymoa.application.dto.knowledge_graph import GraphTraversalDto, TraversalResultDto
+from heymoa.application.dto.project_knowledge import KnowledgeReaderDto, KnowledgeReadError
 from heymoa.application.interfaces.knowledge_graph import GraphTraverser
 from heymoa.application.services.failure_sites import failure_where
 
@@ -29,7 +29,7 @@ class TraversalRecorder(Protocol):
     def record(
         self,
         outcome: Outcome,
-        result: TraversalResult | None,
+        result: TraversalResultDto | None,
         error_type: str | None,
         elapsed_ms: float,
     ) -> None: ...
@@ -48,7 +48,7 @@ class TraversalObserver:
     def record(
         self,
         outcome: Outcome,
-        result: TraversalResult | None,
+        result: TraversalResultDto | None,
         error_type: str | None,
         elapsed_ms: float,
     ) -> None:
@@ -76,7 +76,7 @@ class TraversalObserver:
         )
 
 
-def _counts(result: TraversalResult | None) -> str:
+def _counts(result: TraversalResultDto | None) -> str:
     if result is None:
         return "items=0 relations=0 unread=0 reads=0 depth=0 frontier=0 chunks=0"
     return (
@@ -98,10 +98,12 @@ class MeasuredGraphTraverser:
         self._recorder = recorder
         self._monotonic = monotonic
 
-    async def traverse(self, reader: KnowledgeReader, request: GraphTraversal) -> TraversalResult:
+    async def traverse(
+        self, reader: KnowledgeReaderDto, request: GraphTraversalDto
+    ) -> TraversalResultDto:
         started = self._monotonic()
         outcome: Outcome = "failure"
-        result: TraversalResult | None = None
+        result: TraversalResultDto | None = None
         error_type: str | None = None
         try:
             result = await self._inner.traverse(reader, request)

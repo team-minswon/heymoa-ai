@@ -4,7 +4,7 @@ from functools import lru_cache
 
 import pytest
 
-from heymoa.application.dto.live.segments import CommittedSegment, SegmentPage
+from heymoa.application.dto.live.segments import CommittedSegmentDto, SegmentPageDto
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.live_batching import BatchSelection, WaitingTail
@@ -18,7 +18,7 @@ TIME_THRESHOLD = timedelta(seconds=15)
 
 
 def select_batch(
-    page: SegmentPage,
+    page: SegmentPageDto,
     *,
     now: datetime,
     tokenizer: TokenCodec,
@@ -42,8 +42,8 @@ def _tokenizer() -> TiktokenCodec:
     return TiktokenCodec()
 
 
-def _segment(sequence: int, text: str, *, age: timedelta = timedelta()) -> CommittedSegment:
-    return CommittedSegment(
+def _segment(sequence: int, text: str, *, age: timedelta = timedelta()) -> CommittedSegmentDto:
+    return CommittedSegmentDto(
         segment_id=parse_tsid(f"0K9GVJT2C4Q{sequence:02d}"),
         sequence=sequence,
         text=text,
@@ -52,11 +52,11 @@ def _segment(sequence: int, text: str, *, age: timedelta = timedelta()) -> Commi
 
 
 def _page(
-    *segments: CommittedSegment,
+    *segments: CommittedSegmentDto,
     meeting_ended: bool = False,
     boundary_sequence: int | None = None,
-) -> SegmentPage:
-    return SegmentPage(
+) -> SegmentPageDto:
+    return SegmentPageDto(
         note_id=parse_tsid("0K9GVJT2C4Q2A"),
         meeting_ended=meeting_ended,
         boundary_sequence=boundary_sequence,
@@ -220,7 +220,7 @@ def test_안_찬_꼬리는_같은_구간이고_시간_조건_전일_때만_기�
 QUIET = timedelta(seconds=3)
 
 
-def _select_quiet(page: SegmentPage) -> BatchSelection | None:
+def _select_quiet(page: SegmentPageDto) -> BatchSelection | None:
     return _select_batch(
         page,
         now=NOW,

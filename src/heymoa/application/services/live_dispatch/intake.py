@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from heymoa.application.dto.live.dispatch import AttemptDto, LiveProgressDto
-from heymoa.application.dto.live.segments import CommittedSegment, SegmentPage
+from heymoa.application.dto.live.segments import CommittedSegmentDto, SegmentPageDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.errors import LiveRetryableError
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
@@ -34,7 +34,7 @@ logger = logging.getLogger(__name__)
 class Intake:
     """이번 tick 에 들 전사입니다."""
 
-    page: SegmentPage
+    page: SegmentPageDto
     reprocess: bool = False
     """대기 칸에서 다시 든 구간입니다. 워터마크 규칙을 안 받습니다."""
 
@@ -91,7 +91,7 @@ class NoteIntakeService:
         ]
         pending = [attempt for attempt in waiting if attempt.run_key not in resolved]
         relayed: dict[Tsid, datetime] = {}
-        missing: tuple[CommittedSegment, ...] = ()
+        missing: tuple[CommittedSegmentDto, ...] = ()
         if pending:
             attempt = pending[0]
             loaded = await self._load_missing(note_id, attempt, processed)
@@ -103,7 +103,7 @@ class NoteIntakeService:
         if not missing:
             return None
         return Intake(
-            SegmentPage(
+            SegmentPageDto(
                 note_id, progress.boundary_sequence is not None, progress.boundary_sequence, missing
             ),
             reprocess=True,
@@ -111,12 +111,12 @@ class NoteIntakeService:
 
     async def _load_missing(
         self, note_id: Tsid, attempt: AttemptDto, processed: tuple[tuple[int, int], ...]
-    ) -> tuple[CommittedSegment, ...] | None:
+    ) -> tuple[CommittedSegmentDto, ...] | None:
         """구간의 처리 안 된 줄을 앞에서부터 이어지는 만큼 돌려줍니다. 못 읽었으면 `None` 입니다.
 
         가운데가 덮였으면 앞쪽만 듭니다. 뒤쪽은 다음 확인 때 같은 방식으로 듭니다.
         """
-        segments: list[CommittedSegment] = []
+        segments: list[CommittedSegmentDto] = []
         after = attempt.from_sequence - 1
         try:
             # 한 페이지로 안 끝나는 긴 구간도 끝까지 읽습니다. 모자라게 들고 들었다고 하면 잃습니다.
@@ -149,9 +149,9 @@ class NoteIntakeService:
         logger.warning("%s: error_type=%s", message, error_type)
 
 
-def _contiguous(segments: tuple[CommittedSegment, ...]) -> tuple[CommittedSegment, ...]:
+def _contiguous(segments: tuple[CommittedSegmentDto, ...]) -> tuple[CommittedSegmentDto, ...]:
     """앞에서부터 sequence 가 이어지는 만큼입니다. 배치는 이어진 구간이어야 합니다."""
-    taken: list[CommittedSegment] = []
+    taken: list[CommittedSegmentDto] = []
     for segment in segments:
         if taken and segment.sequence != taken[-1].sequence + 1:
             break

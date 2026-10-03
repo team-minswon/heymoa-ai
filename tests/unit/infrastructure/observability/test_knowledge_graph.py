@@ -7,8 +7,8 @@ import pytest
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import Histogram, InMemoryMetricReader, NumberDataPoint, Sum
 
-from heymoa.application.dto.knowledge_graph import GraphTraversal, TraversalResult
-from heymoa.application.dto.project_knowledge import KnowledgeReader, KnowledgeReadError
+from heymoa.application.dto.knowledge_graph import GraphTraversalDto, TraversalResultDto
+from heymoa.application.dto.project_knowledge import KnowledgeReaderDto, KnowledgeReadError
 from heymoa.application.services.knowledge_graph import GraphRetriever
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection
 from heymoa.infrastructure.observability.knowledge_graph import (
@@ -27,7 +27,7 @@ from tests.unit.application.knowledge_graph.graph_double import (
 
 TASK, DECISION = item(1), item(2)
 GRAPH = FakeKnowledgeGraph((TASK, DECISION), (relation(11, TASK, DECISION),))
-REQUEST = GraphTraversal(PROJECT, VERSION, (TASK.reference,), TraversalDirection.OUTGOING, 3)
+REQUEST = GraphTraversalDto(PROJECT, VERSION, (TASK.reference,), TraversalDirection.OUTGOING, 3)
 """사슬 끝까지 읽고 남는 frontier 가 없어야 COMPLETE 입니다. 깊이 1 은 DEPTH_LIMIT 입니다."""
 
 
@@ -39,7 +39,7 @@ class Recorder:
     def record(
         self,
         outcome: str,
-        result: TraversalResult | None,
+        result: TraversalResultDto | None,
         error_type: str | None,
         elapsed_ms: float,
     ) -> None:
@@ -70,7 +70,7 @@ async def test_결과와_시간은_관측_장애에도_보존됩니다(broken: b
 
 async def test_상한에_잘린_종료_사유가_라벨로_남습니다() -> None:
     recorder = Recorder()
-    deeper = GraphTraversal(PROJECT, VERSION, (TASK.reference,), TraversalDirection.OUTGOING, 3)
+    deeper = GraphTraversalDto(PROJECT, VERSION, (TASK.reference,), TraversalDirection.OUTGOING, 3)
 
     await _measured(GRAPH, recorder, max_depth=1).traverse(READER, deeper)
 
@@ -80,8 +80,8 @@ async def test_상한에_잘린_종료_사유가_라벨로_남습니다() -> Non
 async def test_실패와_취소를_오류_코드로_보고하고_그대로_올립니다() -> None:
     class Cancelling:
         async def traverse(
-            self, reader: KnowledgeReader, request: GraphTraversal
-        ) -> TraversalResult:
+            self, reader: KnowledgeReaderDto, request: GraphTraversalDto
+        ) -> TraversalResultDto:
             raise asyncio.CancelledError("request cancelled")
 
     recorder = Recorder()

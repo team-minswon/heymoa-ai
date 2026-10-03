@@ -6,8 +6,8 @@
 import json
 from typing import Any
 
-from heymoa.application.dto.meeting_analysis.assignment import AssignmentInput
-from heymoa.application.dto.meeting_analysis.input import MeetingProposal, ProposalReference
+from heymoa.application.dto.meeting_analysis.assignment import AssignmentInputDto
+from heymoa.application.dto.meeting_analysis.input import MeetingProposalDto, ProposalReferenceDto
 from heymoa.application.services.meeting_references import proposal_tables
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.rendering.meeting_transcript import (
@@ -19,14 +19,14 @@ from heymoa.infrastructure.rendering.meeting_transcript import (
 __all__ = ["render_assignment_input"]
 
 
-def render_assignment_input(inputs: AssignmentInput) -> str:
+def render_assignment_input(inputs: AssignmentInputDto) -> str:
     return json.dumps(_assignment_content(inputs), ensure_ascii=False, separators=(",", ":"))
 
 
-def _assignment_content(inputs: AssignmentInput) -> dict[str, Any]:
+def _assignment_content(inputs: AssignmentInputDto) -> dict[str, Any]:
     meeting = inputs.meeting
     actions = proposal_tables(meeting)[ProposalKind.ACTION_ITEM]
-    items: dict[ProposalReference, MeetingProposal] = {
+    items: dict[ProposalReferenceDto, MeetingProposalDto] = {
         item.reference: item for item in meeting.proposals
     }
     utterances = meeting.utterance_numbers()

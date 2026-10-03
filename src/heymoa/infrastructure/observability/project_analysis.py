@@ -3,7 +3,7 @@ import logging
 from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
-from heymoa.application.dto.project_analysis.report import ProjectStageReport
+from heymoa.application.dto.project_analysis.report import ProjectStageReportDto
 
 logger = logging.getLogger(__name__)
 
@@ -14,7 +14,7 @@ class ProjectAnalysisObserver:
         self._stages = meter.create_counter("heymoa.project_analysis.stage")
         self._duration = meter.create_histogram("heymoa.project_analysis.stage.duration", unit="ms")
 
-    def report_stage(self, report: ProjectStageReport) -> None:
+    def report_stage(self, report: ProjectStageReportDto) -> None:
         attributes = {
             "purpose": report.purpose.value,
             "stage": report.stage,

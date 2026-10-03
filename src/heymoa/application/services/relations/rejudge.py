@@ -7,7 +7,7 @@
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
-from heymoa.application.dto.relations import RelationQuery, RelationQuestion
+from heymoa.application.dto.relations import RelationQueryDto, RelationQuestionDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.relations import RelationEventRepository, RelationJudge
 from heymoa.application.policies.relations import RelationPolicy
@@ -87,8 +87,8 @@ class RelationRejudgeService:
         return RejudgeOutcome(tuple(added), len(targets))
 
     async def _keeps(self, request: RejudgeRequest, edge: RelationEdgeVo) -> bool:
-        question = RelationQuestion(edge.kind, self._policy.rule(edge.kind), (edge.target,))
-        query = RelationQuery(
+        question = RelationQuestionDto(edge.kind, self._policy.rule(edge.kind), (edge.target,))
+        query = RelationQueryDto(
             request.note_id,
             request.kinds[edge.source],
             request.contents[edge.source],

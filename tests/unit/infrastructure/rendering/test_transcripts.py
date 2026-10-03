@@ -7,7 +7,7 @@
 
 from tsidpy import TSID
 
-from heymoa.application.dto.notes import SpokenLine
+from heymoa.application.dto.notes import SpokenLineDto
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
@@ -164,7 +164,10 @@ def test_검색_0건_안내는_회의_분석을_읽으라고_한다() -> None:
 
 def test_후보_줄에_회의_번호와_시각과_화자를_붙인다() -> None:
     """그 회의 번호와 시각이 그 줄을 열어 읽는 인자입니다. 화자가 없는 줄은 본문만 싣습니다."""
-    lines = [SpokenLine("배포는 목요일에 합시다", 4_980_000, "김민수"), SpokenLine("네", 5_000)]
+    lines = [
+        SpokenLineDto("배포는 목요일에 합시다", 4_980_000, "김민수"),
+        SpokenLineDto("네", 5_000),
+    ]
     rendered = transcripts.found_lines([(brief(), lines)], ChatReferences())
 
     assert rendered.splitlines()[1:] == [

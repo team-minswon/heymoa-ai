@@ -10,11 +10,11 @@
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 
-from heymoa.application.dto.knowledge_graph import TraversalResult
+from heymoa.application.dto.knowledge_graph import TraversalResultDto
 from heymoa.application.dto.project_analysis.input import (
-    ApprovedItem,
-    ApprovedReference,
-    ApprovedRelation,
+    ApprovedItemDto,
+    ApprovedReferenceDto,
+    ApprovedRelationDto,
 )
 from heymoa.application.services.chat_references import ChatReferences, KnowledgeHandle
 from heymoa.domain.value_objects.knowledge_graph import TraversalOutcome
@@ -23,7 +23,7 @@ from heymoa.infrastructure.rendering.project_knowledge import render_line
 
 __all__ = ["render_hop"]
 
-type _Label = Callable[[ApprovedReference], str]
+type _Label = Callable[[ApprovedReferenceDto], str]
 
 _STATE = {True: "현재", False: "이력"}
 
@@ -38,8 +38,8 @@ _SENTENCES = {
 
 
 def render_hop(
-    value: TraversalResult,
-    ranked: Sequence[ApprovedReference],
+    value: TraversalResultDto,
+    ranked: Sequence[ApprovedReferenceDto],
     total: int,
     project_id: str,
     item_chars: int,
@@ -56,7 +56,7 @@ def render_hop(
     items = {item.reference: item for item in value.items}
     version = value.approval_version
 
-    def named(reference: ApprovedReference) -> str:
+    def named(reference: ApprovedReferenceDto) -> str:
         handle = KnowledgeHandle(project_id, version, reference)
         return f"[{references.items.label_of(handle)}] {_first_line(items[reference].content, item_chars)}"
 
@@ -73,7 +73,7 @@ def render_hop(
     return "\n".join(lines)
 
 
-def _hop_status(value: TraversalResult, shown: int, total: int) -> str:
+def _hop_status(value: TraversalResultDto, shown: int, total: int) -> str:
     """머리 문장입니다. 서버 상한에 잘렸거나 이웃을 줄였으면 맨 앞에서 밝혀 없다고 단정하지 않게 합니다."""
     if not total:
         return "이 항목들에 이어진 관계가 없습니다."
@@ -89,7 +89,7 @@ def _first_line(content: str, chars: int) -> str:
 
 
 def _item_line(
-    item: ApprovedItem, project_id: str, approval_version: int, references: ChatReferences
+    item: ApprovedItemDto, project_id: str, approval_version: int, references: ChatReferences
 ) -> str:
     line = render_line(item, project_id, approval_version, references)
     evidence = ", ".join(references.evidence.label_of(each) for each in item.evidence)
@@ -98,8 +98,8 @@ def _item_line(
 
 
 def _relation_line(
-    relation: ApprovedRelation,
-    current: dict[ApprovedReference, bool],
+    relation: ApprovedRelationDto,
+    current: dict[ApprovedReferenceDto, bool],
     label: _Label,
     references: ChatReferences,
 ) -> str:

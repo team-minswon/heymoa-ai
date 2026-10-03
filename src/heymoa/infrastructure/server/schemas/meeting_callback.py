@@ -4,7 +4,7 @@ from pydantic import ConfigDict, Field
 
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.dto.meeting_analysis.run import (
-    ArchivedRegion,
+    ArchivedRegionDto,
     MeetingAnalysisRunDto,
     MeetingRunStatus,
 )
@@ -87,7 +87,7 @@ class MeetingAnalysisCallback(ServerBody):
         )
 
 
-def _region(item: ArchivedRegion) -> _RegionBody:
+def _region(item: ArchivedRegionDto) -> _RegionBody:
     if item.failure is not None:
         return _RegionFailedBody(
             region=item.region,

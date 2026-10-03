@@ -6,19 +6,23 @@
 from dataclasses import dataclass
 from datetime import date
 
-from heymoa.application.dto.assignee import MeetingAssignee, ParticipantAssignee, SpeakerAssignee
+from heymoa.application.dto.assignee import (
+    MeetingAssignee,
+    ParticipantAssigneeDto,
+    SpeakerAssigneeDto,
+)
 from heymoa.application.dto.meeting_analysis.assignment import (
-    AssigneeDraft,
-    Assignment,
-    AssignmentDraft,
-    AssignmentDrafts,
-    AssignmentInput,
-    AssignmentWindow,
+    AssigneeDraftDto,
+    AssignmentDraftDto,
+    AssignmentDraftsDto,
+    AssignmentDto,
+    AssignmentInputDto,
+    AssignmentWindowDto,
 )
 from heymoa.application.dto.meeting_analysis.input import (
-    MeetingInput,
-    MeetingProposal,
-    ProposalReference,
+    MeetingInputDto,
+    MeetingProposalDto,
+    ProposalReferenceDto,
 )
 from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.services.meeting_references import (
@@ -48,17 +52,17 @@ class DroppedAssignment:
 
 @dataclass(frozen=True, slots=True)
 class AssignmentScreening:
-    assignments: tuple[Assignment, ...]
+    assignments: tuple[AssignmentDto, ...]
     """현재 할 일마다 하나씩 입력 순서입니다. 모델이 빠뜨린 할 일은 미정으로 채웁니다."""
     dropped: tuple[DroppedAssignment, ...]
 
 
-def participant_table(inputs: MeetingInput) -> OrdinalTable[ParticipantAssignee]:
+def participant_table(inputs: MeetingInputDto) -> OrdinalTable[ParticipantAssigneeDto]:
     """모델이 보는 참여자 번호표입니다. 렌더와 되돌리기가 같은 표를 봅니다."""
-    return OrdinalTable(ParticipantAssignee(item.kind, item.id) for item in inputs.participants)
+    return OrdinalTable(ParticipantAssigneeDto(item.kind, item.id) for item in inputs.participants)
 
 
-def select_assignment_windows(inputs: MeetingInput, window: int) -> AssignmentInput:
+def select_assignment_windows(inputs: MeetingInputDto, window: int) -> AssignmentInputDto:
     """현재 할 일마다 인용 발화와 그 앞뒤 `window` 개 발화를 고릅니다."""
     utterances = inputs.utterances
     positions = {item.id: position for position, item in enumerate(utterances)}
@@ -74,14 +78,14 @@ def select_assignment_windows(inputs: MeetingInput, window: int) -> AssignmentIn
             }
         )
         windows.append(
-            AssignmentWindow(
+            AssignmentWindowDto(
                 item.reference, tuple(utterances[position].id for position in selected)
             )
         )
-    return AssignmentInput(inputs, tuple(windows))
+    return AssignmentInputDto(inputs, tuple(windows))
 
 
-def screen_assignments(inputs: MeetingInput, drafts: AssignmentDrafts) -> AssignmentScreening:
+def screen_assignments(inputs: MeetingInputDto, drafts: AssignmentDraftsDto) -> AssignmentScreening:
     """번호 그대로의 초안을 입력의 참조로 해석하고, 규칙을 어긴 부분만 버리거나 미정으로 돌립니다.
 
     출력이 할 일 번호를 받으므로 할 일이 아닌 명제의 담당·기한은 출력에 없습니다. 표 밖 번호·철회한
@@ -89,7 +93,7 @@ def screen_assignments(inputs: MeetingInput, drafts: AssignmentDrafts) -> Assign
     기한만 미정·후보 없음으로 둡니다. 판정 하나 때문에 영역을 버리지 않습니다(APP-579).
     """
     current = tuple(item.reference for item in _current_action_items(inputs))
-    kept: dict[ProposalReference, Assignment] = {}
+    kept: dict[ProposalReferenceDto, AssignmentDto] = {}
     dropped = [DroppedAssignment(None, REJECTED_BY_SCHEMA) for _ in range(drafts.rejected)]
     for draft in drafts.items:
         assignment, reasons = _judge_assignment(inputs, current, tuple(kept), draft)
@@ -103,11 +107,11 @@ def screen_assignments(inputs: MeetingInput, drafts: AssignmentDrafts) -> Assign
 
 
 def _judge_assignment(
-    inputs: MeetingInput,
-    current: tuple[ProposalReference, ...],
-    judged: tuple[ProposalReference, ...],
-    draft: AssignmentDraft,
-) -> tuple[Assignment | None, tuple[str, ...]]:
+    inputs: MeetingInputDto,
+    current: tuple[ProposalReferenceDto, ...],
+    judged: tuple[ProposalReferenceDto, ...],
+    draft: AssignmentDraftDto,
+) -> tuple[AssignmentDto | None, tuple[str, ...]]:
     """초안 하나를 담당·기한 하나로 되돌립니다. 버리거나 미정으로 돌린 부분은 사유로 돌려줍니다."""
     try:
         proposal = resolve_slot(inputs, ProposalKind.ACTION_ITEM, draft.action_item)
@@ -121,12 +125,14 @@ def _judge_assignment(
     assignee, assignee_candidates, assignee_reason = _assignees(inputs, draft)
     due, due_candidates, due_reason = _dues(draft)
     reasons = tuple(reason for reason in (assignee_reason, due_reason) if reason is not None)
-    assignment = Assignment(proposal, assignee, assignee_candidates, due, due_candidates, citations)
+    assignment = AssignmentDto(
+        proposal, assignee, assignee_candidates, due, due_candidates, citations
+    )
     return assignment, reasons
 
 
 def _assignees(
-    inputs: MeetingInput, draft: AssignmentDraft
+    inputs: MeetingInputDto, draft: AssignmentDraftDto
 ) -> tuple[MeetingAssignee | None, tuple[MeetingAssignee, ...], str | None]:
     """담당과 후보를 되돌립니다. 화자 정보가 없는 회의는 확정 담당을 후보로 내립니다.
 
@@ -149,7 +155,7 @@ def _assignees(
     return value, candidates, None
 
 
-def resolve_assignee(inputs: MeetingInput, draft: AssigneeDraft) -> MeetingAssignee:
+def resolve_assignee(inputs: MeetingInputDto, draft: AssigneeDraftDto) -> MeetingAssignee:
     """담당 번호를 요청의 화자·참여자 참조로 되돌립니다. 프로젝트 대비의 할 일 변경도 같은 표를 봅니다.
 
     Raises:
@@ -158,11 +164,11 @@ def resolve_assignee(inputs: MeetingInput, draft: AssigneeDraft) -> MeetingAssig
     if (draft.speaker is None) == (draft.participant is None):
         raise ValueError("담당은 화자와 참여자 중 하나만 가리켜야 합니다")
     if draft.speaker is not None:
-        return SpeakerAssignee(inputs.speaker_numbers().require_item(draft.speaker, "화자"))
+        return SpeakerAssigneeDto(inputs.speaker_numbers().require_item(draft.speaker, "화자"))
     return participant_table(inputs).require_item(draft.participant, "참여자")
 
 
-def _dues(draft: AssignmentDraft) -> tuple[date | None, tuple[date, ...], str | None]:
+def _dues(draft: AssignmentDraftDto) -> tuple[date | None, tuple[date, ...], str | None]:
     if draft.due is not None and draft.due_candidates:
         return None, (), "확정 기한과 기한 후보가 함께 왔습니다"
     try:
@@ -173,10 +179,10 @@ def _dues(draft: AssignmentDraft) -> tuple[date | None, tuple[date, ...], str | 
     return value, candidates, None
 
 
-def _undetermined(proposal: ProposalReference) -> Assignment:
-    return Assignment(proposal, None, (), None, (), ())
+def _undetermined(proposal: ProposalReferenceDto) -> AssignmentDto:
+    return AssignmentDto(proposal, None, (), None, (), ())
 
 
-def _current_action_items(inputs: MeetingInput) -> tuple[MeetingProposal, ...]:
+def _current_action_items(inputs: MeetingInputDto) -> tuple[MeetingProposalDto, ...]:
     """철회하지 않은 할 일입니다. 담당·기한은 이것들에만 붙습니다."""
     return tuple(item for item in inputs.current_items if item.kind is ProposalKind.ACTION_ITEM)

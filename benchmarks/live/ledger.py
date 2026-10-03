@@ -26,11 +26,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 from benchmarks.datasets.restore import segment_id_of
-from heymoa.application.dto.live import Change, Citation, Proposal
+from heymoa.application.dto.live import ChangeDto, CitationDto, ProposalDto
 from heymoa.application.dto.meeting_analysis.input import (
-    MeetingProposal,
-    OriginalCitation,
-    ProposalReference,
+    MeetingProposalDto,
+    OriginalCitationDto,
+    ProposalReferenceDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.change import Operation
@@ -56,9 +56,9 @@ class LedgerProposal:
     created_sequence: int
     last_cited_sequence: int | None
     """모든 판에 붙은 인용 중 가장 늦은 sequence 입니다. 인용이 없으면 `None` 입니다."""
-    citations: tuple[OriginalCitation, ...]
+    citations: tuple[OriginalCitationDto, ...]
     """회의 뒤 분석에 넘길 때 쓰는 모든 판의 인용입니다."""
-    resolves: ProposalReference | None = None
+    resolves: ProposalReferenceDto | None = None
     """RESOLVE가 만든 답이면 닫힌 질문의 판입니다."""
 
     @property
@@ -78,9 +78,9 @@ class LedgerProposal:
         """첫 판 뒤로 판이 오른 횟수입니다."""
         return self.revision - 1
 
-    def to_proposal(self) -> Proposal:
+    def to_proposal(self) -> ProposalDto:
         """분류기가 스냅숏에서 받는 명제 모양입니다."""
-        return Proposal(
+        return ProposalDto(
             id=self.id,
             revision=self.revision,
             kind=self.kind,
@@ -90,10 +90,10 @@ class LedgerProposal:
             last_evidence_sequence=self.last_evidence_sequence,
         )
 
-    def to_meeting_proposal(self) -> MeetingProposal:
+    def to_meeting_proposal(self) -> MeetingProposalDto:
         """누적한 현재 판을 회의 뒤 분석 입력으로 옮깁니다."""
-        return MeetingProposal(
-            ProposalReference(self.id, self.revision),
+        return MeetingProposalDto(
+            ProposalReferenceDto(self.id, self.revision),
             self.kind,
             self.content,
             self.status,
@@ -102,13 +102,13 @@ class LedgerProposal:
             self.resolves,
         )
 
-    def cite(self, citations: Sequence[Citation]) -> "LedgerProposal":
+    def cite(self, citations: Sequence[CitationDto]) -> "LedgerProposal":
         """인용을 받아 마지막 근거 위치를 늦춥니다."""
         cited = _sequences(citations)
         if self.last_cited_sequence is not None:
             cited = (self.last_cited_sequence, *cited)
         original = tuple(
-            OriginalCitation(item.utterance.segment_id, item.role) for item in citations
+            OriginalCitationDto(item.utterance.segment_id, item.role) for item in citations
         )
         accumulated = tuple(dict.fromkeys((*self.citations, *original)))
         return replace(self, last_cited_sequence=max(cited, default=None), citations=accumulated)
@@ -129,7 +129,7 @@ class ProposalLedger:
         return tuple(head for head in self.proposals(note_id) if head.status is ProposalStatus.OPEN)
 
     def apply_changes(
-        self, note_id: Tsid, changes: Sequence[Change], *, from_sequence: int
+        self, note_id: Tsid, changes: Sequence[ChangeDto], *, from_sequence: int
     ) -> tuple[tuple[Tsid, ...], ...]:
         """배치 하나의 변경을 배열 순서대로 적용합니다. 하나라도 거절되면 아무것도 적용하지 않습니다.
 
@@ -152,7 +152,7 @@ class ProposalLedger:
 
 
 def _apply(
-    heads: dict[Tsid, LedgerProposal], note_id: Tsid, change: Change, from_sequence: int
+    heads: dict[Tsid, LedgerProposal], note_id: Tsid, change: ChangeDto, from_sequence: int
 ) -> tuple[Tsid, ...]:
     if change.operation is Operation.CREATE:
         if change.kind is None or change.content is None:
@@ -172,7 +172,7 @@ def _apply(
                 result.content,
                 result.citations,
                 from_sequence,
-                resolves=ProposalReference(closed.id, closed.revision),
+                resolves=ProposalReferenceDto(closed.id, closed.revision),
             )
             for result in change.results
         )
@@ -186,10 +186,10 @@ def _create(
     note_id: Tsid,
     kind: ProposalKind,
     content: str,
-    citations: Sequence[Citation],
+    citations: Sequence[CitationDto],
     from_sequence: int,
     *,
-    resolves: ProposalReference | None = None,
+    resolves: ProposalReferenceDto | None = None,
 ) -> Tsid:
     # 발화 식별자와 같은 해시로, 같은 회의를 다시 돌려도 같은 id 가 나오게 합니다.
     proposal_id = segment_id_of(f"{note_id}/proposal", len(heads) + 1)
@@ -208,7 +208,7 @@ def _create(
     return proposal_id
 
 
-def _require_target(heads: dict[Tsid, LedgerProposal], change: Change) -> LedgerProposal:
+def _require_target(heads: dict[Tsid, LedgerProposal], change: ChangeDto) -> LedgerProposal:
     if change.target is None:
         raise LedgerConflictError(f"{change.operation} 에 대상이 없습니다")
     head = heads.get(change.target.id)
@@ -219,7 +219,7 @@ def _require_target(heads: dict[Tsid, LedgerProposal], change: Change) -> Ledger
     return head
 
 
-def _apply_update(head: LedgerProposal, change: Change) -> LedgerProposal:
+def _apply_update(head: LedgerProposal, change: ChangeDto) -> LedgerProposal:
     if change.operation is Operation.RETRACT:
         return _close(head, CloseReason.RETRACTED)
     if change.operation is Operation.REAFFIRM:
@@ -234,5 +234,5 @@ def _close(head: LedgerProposal, reason: CloseReason) -> LedgerProposal:
     return replace(head, revision=head.revision + 1, close_reason=reason)
 
 
-def _sequences(citations: Sequence[Citation]) -> tuple[int, ...]:
+def _sequences(citations: Sequence[CitationDto]) -> tuple[int, ...]:
     return tuple(citation.utterance.sequence for citation in citations)

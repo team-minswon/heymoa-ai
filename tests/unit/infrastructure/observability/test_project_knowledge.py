@@ -7,8 +7,8 @@ from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import Histogram, InMemoryMetricReader, NumberDataPoint, Sum
 
 from heymoa.application.dto.project_knowledge import (
-    KnowledgeItemRead,
-    KnowledgeItemsRead,
+    KnowledgeItemReadDto,
+    KnowledgeItemsReadDto,
     KnowledgeReadError,
 )
 from heymoa.infrastructure.observability.project_knowledge import (
@@ -59,8 +59,8 @@ async def test_세_조회의_실제_반환과_시간은_관측_장애에도_보�
             recorder,
             monotonic=count(0, 0.125).__next__,
         )
-        items = await reader.read_items(READER, KnowledgeItemsRead(PROJECT, None, PAGE))
-        item = await reader.read_item(READER, KnowledgeItemRead(PROJECT, ITEM, 4, PAGE, PAGE))
+        items = await reader.read_items(READER, KnowledgeItemsReadDto(PROJECT, None, PAGE))
+        item = await reader.read_item(READER, KnowledgeItemReadDto(PROJECT, ITEM, 4, PAGE, PAGE))
         summary = await reader.read_summary(READER, PROJECT, 4)
     assert (items.page.after, item.item.reference.id, summary.status, recorder.calls) == (
         ITEM,
@@ -111,7 +111,7 @@ async def test_HTTP_성공_뒤_검증_실패와_취소도_그대로_보고합니
             monotonic=count(0, 0.125).__next__,
         )
         with pytest.raises((KnowledgeReadError, asyncio.CancelledError)) as caught:
-            await reader.read_items(READER, KnowledgeItemsRead(PROJECT, 4, PAGE))
+            await reader.read_items(READER, KnowledgeItemsReadDto(PROJECT, 4, PAGE))
     actual = (
         caught.value.code
         if isinstance(caught.value, KnowledgeReadError)
@@ -144,7 +144,7 @@ async def test_지표에도_충돌_분류와_소요_시간을_남깁니다() -> 
                 monotonic=count(0, 0.125).__next__,
             )
             with pytest.raises(KnowledgeReadError):
-                await measured.read_items(READER, KnowledgeItemsRead(PROJECT, 4, PAGE))
+                await measured.read_items(READER, KnowledgeItemsReadDto(PROJECT, 4, PAGE))
         data = reader.get_metrics_data()
         values = [
             (
@@ -194,9 +194,11 @@ async def test_세_조회가_HTTP_장애_본문과_무관하게_실패를_한번
         )
         with pytest.raises(KnowledgeReadError) as caught:
             if operation == "items":
-                await reader.read_items(READER, KnowledgeItemsRead(PROJECT, None, PAGE))
+                await reader.read_items(READER, KnowledgeItemsReadDto(PROJECT, None, PAGE))
             elif operation == "item":
-                await reader.read_item(READER, KnowledgeItemRead(PROJECT, ITEM, None, PAGE, PAGE))
+                await reader.read_item(
+                    READER, KnowledgeItemReadDto(PROJECT, ITEM, None, PAGE, PAGE)
+                )
             else:
                 await reader.read_summary(READER, PROJECT)
     assert (caught.value.code, len(calls), recorder.calls) == (

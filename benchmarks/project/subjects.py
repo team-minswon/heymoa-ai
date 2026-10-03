@@ -11,7 +11,7 @@ from benchmarks.experiment.recording import Row
 from benchmarks.grading.models.judge import Subject
 from benchmarks.grading.subjects import citation_numbers, utterance_line
 from benchmarks.project.cases import RelationCase, SummaryCase
-from heymoa.application.dto.project_analysis.input import ApprovedItem
+from heymoa.application.dto.project_analysis.input import ApprovedItemDto
 
 __all__ = ["project_relation_subjects", "project_summary_subjects"]
 
@@ -84,7 +84,7 @@ class _RelationView:
         )
 
 
-def _approved_line(item: ApprovedItem) -> str:
+def _approved_line(item: ApprovedItemDto) -> str:
     status = f" (상태 {item.task_status})" if item.task_status else ""
     return f"- {item.kind}: {item.content}{status}"
 

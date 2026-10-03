@@ -7,11 +7,11 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.relations import RelationRule
 from heymoa.domain.value_objects.proposal import ProposalKind
 
-__all__ = ["RelationCounts", "RelationQuery", "RelationQuestion"]
+__all__ = ["RelationCountsDto", "RelationQueryDto", "RelationQuestionDto"]
 
 
 @dataclass(frozen=True, slots=True)
-class RelationQuestion:
+class RelationQuestionDto:
     relation: str
     rule: RelationRule
     candidates: tuple[str, ...]
@@ -19,7 +19,7 @@ class RelationQuestion:
 
 
 @dataclass(frozen=True, slots=True)
-class RelationQuery:
+class RelationQueryDto:
     """새 명제 하나에 대해 모델에게 묻는 관계 질문 묶음입니다."""
 
     note_id: Tsid
@@ -27,7 +27,7 @@ class RelationQuery:
     content: str
     utterance: str
     context: Sequence[str]
-    questions: tuple[RelationQuestion, ...]
+    questions: tuple[RelationQuestionDto, ...]
     contents: Mapping[str, str]
     """후보 명제 → 본문입니다. 질문의 후보가 전부 들어 있어야 합니다."""
 
@@ -40,7 +40,7 @@ class RelationQuery:
 
 
 @dataclass(frozen=True, slots=True)
-class RelationCounts:
+class RelationCountsDto:
     """관계 흐름 한 번이 한 일의 수입니다. 관측 어댑터가 그립니다."""
 
     judged: int = 0

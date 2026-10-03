@@ -207,7 +207,7 @@ class _HeldSnapshot(_ScriptedRuns):
 
     async def load_batch_snapshot(
         self, note_id: Tsid, *, from_sequence: int, to_sequence: int
-    ) -> LiveSnapshot:
+    ) -> LiveSnapshotDto:
         snapshot = await super().load_batch_snapshot(
             note_id, from_sequence=from_sequence, to_sequence=to_sequence
         )

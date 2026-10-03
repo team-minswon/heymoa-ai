@@ -9,17 +9,17 @@ import pytest
 
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
-    ContextAddition,
+    ContextAdditionDto,
     EvaluationAxis,
-    EvaluationObservation,
-    EvaluationResult,
-    MeetingRelation,
-    RegionFailure,
-    RegionSuccess,
-    RelationResult,
+    EvaluationObservationDto,
+    EvaluationResultDto,
+    MeetingRelationDto,
+    RegionFailureDto,
+    RegionSuccessDto,
+    RelationResultDto,
 )
 from heymoa.application.dto.meeting_analysis.run import (
-    ArchivedRegion,
+    ArchivedRegionDto,
     MeetingAnalysisRunDto,
     MeetingRunStatus,
 )
@@ -41,7 +41,7 @@ def run() -> MeetingAnalysisRunDto:
     wire = CreateMeetingAnalysisRequest.model_validate_json(path.read_text())
     request = wire.to_request(CallbackTarget(str(wire.callback_url), None))
     source, target = (item.reference for item in request.inputs.proposals)
-    relation = MeetingRelation(
+    relation = MeetingRelationDto(
         source,
         target,
         MeetingRelationKind.IMPLEMENTS,
@@ -51,13 +51,17 @@ def run() -> MeetingAnalysisRunDto:
         "결정 실행",
         1,
     )
-    relations = RelationResult(
-        (ContextAddition(source, "캐시 도입 배경입니다.", (Tsid(31),), RelationJudgment.PROPOSED),),
+    relations = RelationResultDto(
+        (
+            ContextAdditionDto(
+                source, "캐시 도입 배경입니다.", (Tsid(31),), RelationJudgment.PROPOSED
+            ),
+        ),
         (relation,),
     )
-    evaluation = EvaluationResult(
+    evaluation = EvaluationResultDto(
         (
-            EvaluationObservation(
+            EvaluationObservationDto(
                 EvaluationAxis.DECISION_CLARITY,
                 "도입은 명확합니다.",
                 "적용 범위를 적어 주세요.",
@@ -78,8 +82,8 @@ def run() -> MeetingAnalysisRunDto:
         MeetingRunStatus.TERMINAL,
         Tsid(3),
         (
-            archive_region(AnalysisRegion.RELATIONS, RegionSuccess(Tsid(90), relations)),
-            archive_region(AnalysisRegion.EVALUATION, RegionSuccess(Tsid(91), evaluation)),
+            archive_region(AnalysisRegion.RELATIONS, RegionSuccessDto(Tsid(90), relations)),
+            archive_region(AnalysisRegion.EVALUATION, RegionSuccessDto(Tsid(91), evaluation)),
         ),
         request.inputs.note_id,
         request.inputs.project_id,
@@ -128,11 +132,11 @@ async def test_보관_결과를_camelCase로_정확히_전달합니다(run: Meet
 
 
 async def test_부분_실패는_요청한_영역만_전달합니다(run: MeetingAnalysisRunDto) -> None:
-    failure = ArchivedRegion(
+    failure = ArchivedRegionDto(
         AnalysisRegion.EVALUATION,
         None,
         None,
-        RegionFailure("EXECUTION_INTERRUPTED", "중단됐습니다."),
+        RegionFailureDto("EXECUTION_INTERRUPTED", "중단됐습니다."),
     )
     retry = replace(
         run,
@@ -314,7 +318,7 @@ def test_필드_형식_손상은_일관된_복원_오류입니다(
 
 async def test_관계만_실패해도_평가_성공을_전달합니다(run: MeetingAnalysisRunDto) -> None:
     failure = archive_region(
-        AnalysisRegion.RELATIONS, RegionFailure("INVALID_OUTPUT", "관계 검증에 실패했습니다.")
+        AnalysisRegion.RELATIONS, RegionFailureDto("INVALID_OUTPUT", "관계 검증에 실패했습니다.")
     )
     body = json.loads((await _deliver(replace(run, results=(failure, run.results[1]))))[0].content)
     assert [item["status"] for item in body["regions"]] == ["FAILED", "SUCCEEDED"]
@@ -323,12 +327,12 @@ async def test_관계만_실패해도_평가_성공을_전달합니다(run: Meet
 
 async def test_정상_빈_관계와_평가_불가를_실패와_구별합니다(run: MeetingAnalysisRunDto) -> None:
     relations = archive_region(
-        AnalysisRegion.RELATIONS, RegionSuccess(Tsid(90), RelationResult((), ()))
+        AnalysisRegion.RELATIONS, RegionSuccessDto(Tsid(90), RelationResultDto((), ()))
     )
     evaluation = archive_region(
         AnalysisRegion.EVALUATION,
-        RegionSuccess(
-            Tsid(91), EvaluationResult((), "현재 회의", "명확성", "평가할 근거가 없습니다.")
+        RegionSuccessDto(
+            Tsid(91), EvaluationResultDto((), "현재 회의", "명확성", "평가할 근거가 없습니다.")
         ),
     )
     body = json.loads((await _deliver(replace(run, results=(relations, evaluation))))[0].content)
@@ -375,7 +379,7 @@ async def test_요약_성공_본문은_camelCase_로_전달하고_영역_셋을_
         requested=frozenset(AnalysisRegion),
         results=(
             *run.results,
-            archive_region(AnalysisRegion.SUMMARY, RegionSuccess(Tsid(92), summary())),
+            archive_region(AnalysisRegion.SUMMARY, RegionSuccessDto(Tsid(92), summary())),
         ),
     )
     body = json.loads((await _deliver(with_summary))[0].content)

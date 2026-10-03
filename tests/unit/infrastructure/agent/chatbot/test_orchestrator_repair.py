@@ -9,8 +9,8 @@ from typing import Any
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
 from langgraph.runtime import Runtime
 
-from heymoa.application.dto.credentials import ToolCredentials
-from heymoa.application.dto.notes import NoteProposals, SpokenLine
+from heymoa.application.dto.credentials import ToolCredentialsDto
+from heymoa.application.dto.notes import NoteProposalsDto, SpokenLineDto
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.application.policies.chat import (
     HistoryLimits,
@@ -64,10 +64,10 @@ class _NoSources(ContextSource):
     async def workspace_notes(self, workspace_id: str) -> Any:
         raise AssertionError("조회를 안 씁니다")
 
-    async def read_proposals(self, note_id: str) -> NoteProposals:
+    async def read_proposals(self, note_id: str) -> NoteProposalsDto:
         raise AssertionError("조회를 안 씁니다")
 
-    async def read_lines(self, note_id: str, *, first: int, last: int) -> tuple[SpokenLine, ...]:
+    async def read_lines(self, note_id: str, *, first: int, last: int) -> tuple[SpokenLineDto, ...]:
         raise AssertionError("조회를 안 씁니다")
 
 
@@ -94,7 +94,7 @@ def _profile(repair: RepairSpec) -> ResolvedProfile:
 def _context() -> AgentContext:
     context = AgentContext(
         turn=ChatTurn(chat_id="c1", message="질문", workspace_id="w1"),
-        credentials=ToolCredentials(values={}),
+        credentials=ToolCredentialsDto(values={}),
         sources=_NoSources(),
         metrics=TurnMetrics(feature=CHAT, run_key="c1"),
         reads=turn_reads(),

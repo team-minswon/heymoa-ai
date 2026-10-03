@@ -1,14 +1,14 @@
 from dataclasses import dataclass
 
-from heymoa.application.dto.project_analysis.input import ApprovedReference, ProjectSnapshot
+from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto, ProjectSnapshotDto
 from heymoa.application.dto.project_analysis.summary import (
-    ApprovedCitationDraft,
-    ApprovedSource,
-    DescriptionCitationDraft,
-    DescriptionSource,
-    ProjectSummary,
-    ProjectSummaryDraft,
-    SummaryStatement,
+    ApprovedCitationDraftDto,
+    ApprovedSourceDto,
+    DescriptionCitationDraftDto,
+    DescriptionSourceDto,
+    ProjectSummaryDraftDto,
+    ProjectSummaryDto,
+    SummaryStatementDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
 
@@ -26,7 +26,9 @@ class _UnsupportedCitationError(ValueError):
     """인용한 근거가 입력에는 있지만 그 승인항목을 받치지 않습니다."""
 
 
-def resolve_approved(project: ProjectSnapshot, number: int, revision: int) -> ApprovedReference:
+def resolve_approved(
+    project: ProjectSnapshotDto, number: int, revision: int
+) -> ApprovedReferenceDto:
     reference = project.item_numbers().require_item(number, "승인항목")
     if reference.revision != revision:
         raise ValueError("승인항목 revision이 모델 입력과 다릅니다")
@@ -34,15 +36,15 @@ def resolve_approved(project: ProjectSnapshot, number: int, revision: int) -> Ap
 
 
 def resolve_project_evidence(
-    project: ProjectSnapshot, numbers: tuple[int, ...]
+    project: ProjectSnapshotDto, numbers: tuple[int, ...]
 ) -> tuple[Tsid, ...]:
     table = project.evidence_numbers()
     return tuple(table.require_item(number, "승인 근거") for number in numbers)
 
 
 def resolve_approved_citation(
-    project: ProjectSnapshot, number: int, revision: int, evidence: tuple[int, ...]
-) -> ApprovedSource | None:
+    project: ProjectSnapshotDto, number: int, revision: int, evidence: tuple[int, ...]
+) -> ApprovedSourceDto | None:
     """모델이 적은 승인항목 인용 하나를 출처로 되돌립니다.
 
     Returns:
@@ -62,19 +64,21 @@ def resolve_approved_citation(
     cited = tuple(dict.fromkeys(resolve_project_evidence(project, evidence)))
     if not set(cited) <= set(item.evidence):
         raise _UnsupportedCitationError("승인 근거가 인용한 승인항목의 것이 아닙니다")
-    return ApprovedSource(reference, cited)
+    return ApprovedSourceDto(reference, cited)
 
 
-def resolve_description_citation(project: ProjectSnapshot, revision: int) -> DescriptionSource:
+def resolve_description_citation(
+    project: ProjectSnapshotDto, revision: int
+) -> DescriptionSourceDto:
     """원본 설명 인용 하나를 출처로 되돌립니다. 입력과 어긋나면 `ValueError` 입니다."""
     if revision != project.description_revision or not (project.description or "").strip():
         raise ValueError("요약의 원본 설명·revision이 입력에 없습니다")
-    return DescriptionSource(revision)
+    return DescriptionSourceDto(revision)
 
 
 @dataclass(frozen=True, slots=True)
 class SummaryReading:
-    result: ProjectSummary
+    result: ProjectSummaryDto
     dropped: tuple[str, ...]
     """버린 인용마다 사유 하나입니다. 사유는 고정 문자열이라 모델이 쓴 글이 안 실립니다."""
     unsupported: int
@@ -85,7 +89,9 @@ class SummaryReading:
 _UNCITABLE = "근거 없는 승인항목을 인용했습니다"
 
 
-def to_summary_reading(project: ProjectSnapshot, draft: ProjectSummaryDraft) -> SummaryReading:
+def to_summary_reading(
+    project: ProjectSnapshotDto, draft: ProjectSummaryDraftDto
+) -> SummaryReading:
     """출처를 하나씩 되돌려 요약으로 바꿉니다. 입력과 어긋난 인용은 그것만 버립니다.
 
     받쳐 줄 출처가 하나도 안 남은 문장만 버립니다. **남은 문장이 없고 거절한 인용이 있으면**
@@ -115,11 +121,11 @@ def to_summary_reading(project: ProjectSnapshot, draft: ProjectSummaryDraft) -> 
                 sources.append(source)
         if sources:
             statements.append(
-                SummaryStatement(item.section, item.title, item.explanation, tuple(sources))
+                SummaryStatementDto(item.section, item.title, item.explanation, tuple(sources))
             )
     if rejected and not statements:
         raise rejected[0]
-    result = ProjectSummary(
+    result = ProjectSummaryDto(
         tuple(statements),
         draft.criteria,
         # **문장이 있으면 사유는 버린다.** 모델은 설명 없는 프로젝트에서 사유 칸에 「목적은 확정
@@ -130,8 +136,8 @@ def to_summary_reading(project: ProjectSnapshot, draft: ProjectSummaryDraft) -> 
 
 
 def _to_source(
-    project: ProjectSnapshot, citation: DescriptionCitationDraft | ApprovedCitationDraft
-) -> DescriptionSource | ApprovedSource | None:
-    if isinstance(citation, DescriptionCitationDraft):
+    project: ProjectSnapshotDto, citation: DescriptionCitationDraftDto | ApprovedCitationDraftDto
+) -> DescriptionSourceDto | ApprovedSourceDto | None:
+    if isinstance(citation, DescriptionCitationDraftDto):
         return resolve_description_citation(project, citation.revision)
     return resolve_approved_citation(project, citation.number, citation.revision, citation.evidence)

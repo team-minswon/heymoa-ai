@@ -18,7 +18,7 @@ from benchmarks.project.cases import (
     load_summary_cases,
 )
 from benchmarks.project.run import relate, summarize
-from heymoa.application.dto.project_analysis.job import ProjectFailure
+from heymoa.application.dto.project_analysis.job import ProjectFailureDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
@@ -93,7 +93,7 @@ async def _summarize(case: SummaryCase, generator: LangChainProjectGenerator) ->
         result = await summarize(case, generator, _PROJECT_RUN_ID)
     except Exception as error:  # noqa: BLE001 — 실패를 기록하고 다음 케이스로 갑니다.
         return {"ok": False, "error": f"{type(error).__name__}: {error}"}
-    if isinstance(result, ProjectFailure):
+    if isinstance(result, ProjectFailureDto):
         return {"ok": False, "error": result.code, "failure": _to_json_value(result)}
     return {"ok": True, "summary": _to_json_value(result)}
 

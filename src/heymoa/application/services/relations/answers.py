@@ -4,7 +4,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
-from heymoa.application.dto.relations import RelationQuestion
+from heymoa.application.dto.relations import RelationQuestionDto
 from heymoa.application.policies.relations import RelationPolicy
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import RelationEdgeVo
@@ -40,7 +40,7 @@ class ResolvedAnswers:
 def resolve_answers(
     source: str,
     source_kind: ProposalKind,
-    questions: Sequence[RelationQuestion],
+    questions: Sequence[RelationQuestionDto],
     answers: Mapping[str, Sequence[int]],
     kinds: Mapping[str, ProposalKind],
     policy: RelationPolicy,

@@ -6,8 +6,8 @@ from typing import Any
 
 import httpx
 
-from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequest
-from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequest
+from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequestDto
+from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequestDto
 from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.application.interfaces.meeting_analysis import ProjectRelationTargets
 from heymoa.application.interfaces.proposal_index import ProposalIndexReader
@@ -93,7 +93,7 @@ def meeting_queue_consumer(
     settings: Settings,
     server: httpx.AsyncClient,
     execution: MeetingExecutionService,
-    parse: Callable[[Mapping[str, Any]], MeetingAnalysisRequest],
+    parse: Callable[[Mapping[str, Any]], MeetingAnalysisRequestDto],
     intake: IntakeGate,
 ) -> AnalysisQueueConsumer:
     return AnalysisQueueConsumer(
@@ -112,7 +112,7 @@ def project_queue_consumer(
     settings: Settings,
     server: httpx.AsyncClient,
     execution: ProjectExecutionService,
-    parse: Callable[[Mapping[str, Any]], ProjectAnalysisRequest],
+    parse: Callable[[Mapping[str, Any]], ProjectAnalysisRequestDto],
     intake: IntakeGate,
 ) -> AnalysisQueueConsumer:
     return AnalysisQueueConsumer(

@@ -25,9 +25,9 @@ from functools import partial
 import anyio
 from anyio.abc import TaskGroup
 
-from heymoa.application.dto.live.change import Change
-from heymoa.application.dto.live.snapshot import LiveSnapshot
-from heymoa.application.dto.relations import RelationCounts
+from heymoa.application.dto.live.change import ChangeDto
+from heymoa.application.dto.live.snapshot import LiveSnapshotDto
+from heymoa.application.dto.relations import RelationCountsDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.relations import (
@@ -72,7 +72,7 @@ class RelationRunReport:
     note_id: Tsid
     trigger: RelationTrigger
     elapsed_ms: int
-    counts: RelationCounts | None = None
+    counts: RelationCountsDto | None = None
     """도착도 끝점 변화도 없었으면 비어 있습니다."""
     error_type: str | None = None
     """흐름 전체가 실패한 예외 유형입니다. 판정받은 것으로 안 적혀 다음 tick 이 다시 묻습니다."""
@@ -93,11 +93,11 @@ class RelationTickReport:
 class _Pending:
     """도는 동안 온 신호를 합친 것입니다."""
 
-    snapshot: LiveSnapshot
-    changes: dict[str, Change] = field(default_factory=dict)
+    snapshot: LiveSnapshotDto
+    changes: dict[str, ChangeDto] = field(default_factory=dict)
     """명제 → 그 명제의 마지막 변경입니다. 명제를 새로 세우는 변경은 끝점 변화가 아니라 담지 않습니다."""
 
-    def add(self, snapshot: LiveSnapshot, changes: Sequence[Change]) -> None:
+    def add(self, snapshot: LiveSnapshotDto, changes: Sequence[ChangeDto]) -> None:
         """새 스냅숏을 기준으로 삼고, 앞 신호에만 있던 명제는 닫힌 것으로 남깁니다.
 
         앞 신호가 닫은 명제는 뒤 스냅숏에 없습니다. 빼면 그 명제의 판을 몰라 끝점 반응을 못 냅니다.
@@ -113,7 +113,7 @@ class _Pending:
                 self.changes.pop(key, None)
                 self.changes[key] = change
 
-    async def take(self) -> tuple[LiveSnapshot, Sequence[Change]]:
+    async def take(self) -> tuple[LiveSnapshotDto, Sequence[ChangeDto]]:
         return self.snapshot, tuple(self.changes.values())
 
 
@@ -169,7 +169,9 @@ class LiveRelationService:
             finally:
                 self._group = None
 
-    async def start_relations(self, snapshot: LiveSnapshot, changes: Sequence[Change]) -> None:
+    async def start_relations(
+        self, snapshot: LiveSnapshotDto, changes: Sequence[ChangeDto]
+    ) -> None:
         """적용된 배치의 스냅숏(적용 전)과 원장 변경으로 흐름을 띄웁니다. 실패는 여기서 멈춥니다."""
 
         note_id = snapshot.note_id
@@ -184,7 +186,7 @@ class LiveRelationService:
             await self._start(note_id, RelationTrigger.APPLIED, self._held.pop(note_id).take)
             return
 
-        async def given() -> tuple[LiveSnapshot, Sequence[Change]]:
+        async def given() -> tuple[LiveSnapshotDto, Sequence[ChangeDto]]:
             return snapshot, changes
 
         await self._start(note_id, RelationTrigger.APPLIED, given)
@@ -214,7 +216,7 @@ class LiveRelationService:
         self,
         note_id: Tsid,
         trigger: RelationTrigger,
-        source: Callable[[], Awaitable[tuple[LiveSnapshot, Sequence[Change]]]],
+        source: Callable[[], Awaitable[tuple[LiveSnapshotDto, Sequence[ChangeDto]]]],
     ) -> None:
         if note_id in self._running:
             self._skipped[RelationSkip.RUNNING] += 1
@@ -229,7 +231,7 @@ class LiveRelationService:
         self,
         note_id: Tsid,
         trigger: RelationTrigger,
-        source: Callable[[], Awaitable[tuple[LiveSnapshot, Sequence[Change]]]],
+        source: Callable[[], Awaitable[tuple[LiveSnapshotDto, Sequence[ChangeDto]]]],
     ) -> None:
         """흐름을 끝까지 돌리고, 도는 동안 합쳐 둔 신호가 있으면 한 번 더 돌립니다. 회의는 그동안 내내 잡혀 있습니다."""
         try:
@@ -244,7 +246,7 @@ class LiveRelationService:
         self,
         note_id: Tsid,
         trigger: RelationTrigger,
-        source: Callable[[], Awaitable[tuple[LiveSnapshot, Sequence[Change]]]],
+        source: Callable[[], Awaitable[tuple[LiveSnapshotDto, Sequence[ChangeDto]]]],
     ) -> None:
         """흐름 하나를 돌립니다. **실패는 여기서 멈춥니다** — 다른 회의와 분류 cycle 은 계속 돕니다.
 
@@ -252,9 +254,9 @@ class LiveRelationService:
         끝점 변화는 합쳐 두었다가 다음 tick 이 다시 띄웁니다.
         """
         started = self._monotonic()
-        counts: RelationCounts | None = None
+        counts: RelationCountsDto | None = None
         error_type: str | None = None
-        given: tuple[LiveSnapshot, Sequence[Change]] | None = None
+        given: tuple[LiveSnapshotDto, Sequence[ChangeDto]] | None = None
         try:
             given = snapshot, changes = await source()
             if snapshot.meeting_ended:
@@ -281,11 +283,11 @@ class LiveRelationService:
         self._finished.append(RelationRunReport(note_id, trigger, elapsed, counts, error_type))
 
     def _hold_failed(
-        self, note_id: Tsid, snapshot: LiveSnapshot, changes: Sequence[Change]
+        self, note_id: Tsid, snapshot: LiveSnapshotDto, changes: Sequence[ChangeDto]
     ) -> None:
         """폴링은 끝점 변화를 다시 찾지 못해, 실패한 흐름의 변화는 변화마다 상한까지 다음 tick 이 다시 띄웁니다."""
         counts = self._failures.setdefault(note_id, {})
-        kept: list[Change] = []
+        kept: list[ChangeDto] = []
         for change in changes:
             if change.target is None:
                 continue
@@ -302,7 +304,7 @@ class LiveRelationService:
         if kept:
             _merge(self._held, snapshot, kept)
 
-    def _forget_failures(self, note_id: Tsid, changes: Sequence[Change]) -> None:
+    def _forget_failures(self, note_id: Tsid, changes: Sequence[ChangeDto]) -> None:
         """같은 명제의 새 변화는 앞 변화를 대신하므로 앞 변화의 실패 횟수를 물려받지 않습니다."""
         counts = self._failures.get(note_id, {})
         for change in changes:
@@ -311,7 +313,7 @@ class LiveRelationService:
 
     async def _load_snapshot_marking_closed(
         self, note: UnjudgedNoteDto
-    ) -> tuple[LiveSnapshot, Sequence[Change]]:
+    ) -> tuple[LiveSnapshotDto, Sequence[ChangeDto]]:
         """마지막으로 적용한 전사 자리의 스냅숏을 읽습니다.
 
         색인은 열렸다는데 스냅숏에 없는 명제는 그사이 닫힌 것이라 판정받은 것으로 적습니다. 안 적으면
@@ -328,7 +330,9 @@ class LiveRelationService:
         return snapshot, ()
 
 
-def _merge(store: dict[Tsid, _Pending], snapshot: LiveSnapshot, changes: Sequence[Change]) -> None:
+def _merge(
+    store: dict[Tsid, _Pending], snapshot: LiveSnapshotDto, changes: Sequence[ChangeDto]
+) -> None:
     """회의별로 합쳐 둔 신호에 이 신호를 더합니다."""
     if (pending := store.get(snapshot.note_id)) is None:
         store[snapshot.note_id] = pending = _Pending(snapshot)
