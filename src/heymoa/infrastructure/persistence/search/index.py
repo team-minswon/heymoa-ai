@@ -7,6 +7,7 @@ from heymoa.application.interfaces.transcript_search import TranscriptIndex
 from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
 from heymoa.domain.value_objects.unit_kind import UnitKind
 from heymoa.infrastructure.injection import Inject, component
+from heymoa.infrastructure.persistence.database.columns import fixed
 from heymoa.infrastructure.persistence.database.gateway import Database
 from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
@@ -89,7 +90,7 @@ class PgTranscriptIndex(PgRepository, TranscriptIndex, purpose=Purpose.ANALYSIS)
         빕니다 — BATCH 행은 임베딩 없이 먼저 서므로(마지막 apply 직후) 따로 봐야 합니다.
         """
         unit, segment = TranscriptUnitRecord, TranscriptUnitSegmentRecord
-        batch = (unit.note_id == note_id, unit.kind == UnitKind.BATCH.value)
+        batch = (unit.note_id == note_id, fixed(unit.kind, UnitKind.BATCH))
         session = current_session()
         unembedded = exists().where(*batch, unit.embedding.is_(None))
         if session.scalar(select(unembedded)):

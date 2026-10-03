@@ -18,6 +18,7 @@ from heymoa.domain.value_objects.live_dispatch import (
     next_watermark,
 )
 from heymoa.infrastructure.injection import Inject, component
+from heymoa.infrastructure.persistence.database.columns import fixed
 from heymoa.infrastructure.persistence.database.gateway import Database
 from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
@@ -35,8 +36,8 @@ from heymoa.infrastructure.persistence.live.statements import (
 
 __all__ = ["PgLiveProgresses"]
 
-_OPEN = LiveAttemptRecord.status == AttemptStatus.STARTED
-_WAITING = LiveAttemptRecord.status == AttemptStatus.FAILED
+_OPEN = fixed(LiveAttemptRecord.status, AttemptStatus.STARTED)
+_WAITING = fixed(LiveAttemptRecord.status, AttemptStatus.FAILED)
 _ATTEMPTS = cast(Table, LiveAttemptRecord.__table__)
 
 
@@ -85,7 +86,7 @@ class PgLiveProgresses(PgRepository, LiveProgresses, purpose=Purpose.LIVE):
         끝난 회의도 다시 들 때가 된 대기 칸이 있으면 듭니다 — 재처리는 회의가 끝난 뒤에 주로
         돕니다. 때가 안 된 대기 칸은 안 들어서 끝난 회의를 매 tick 훑지 않습니다.
         """
-        active = LiveProgressRecord.lane_status == LaneStatus.ACTIVE
+        active = fixed(LiveProgressRecord.lane_status, LaneStatus.ACTIVE)
         behind = select(LiveProgressRecord.note_id).where(
             active,
             or_(
@@ -255,7 +256,7 @@ def _state_query(now: datetime) -> Select[tuple[LiveProgressRecord, LiveAttemptR
     waiting = aliased(LiveAttemptRecord)
     waiting_due = exists().where(
         waiting.note_id == LiveProgressRecord.note_id,
-        waiting.status == AttemptStatus.FAILED,
+        fixed(waiting.status, AttemptStatus.FAILED),
         waiting.next_attempt_at <= now,
     )
     return (
@@ -322,4 +323,5 @@ def _close(record: LiveAttemptRecord, attempt: Attempt, now: datetime) -> None:
 
 def _update_waiting() -> Update:
     """대기 칸(`FAILED`)의 행만 고칩니다. 그 사이 다른 상태로 바뀐 행은 건드리지 않습니다."""
+    # 여러 행을 한 번에 보내는 문장이라 값을 박아 넣을 수 없습니다. 실행 키(기본 키)로 찾습니다.
     return update(_ATTEMPTS).where(_ATTEMPTS.c.status == AttemptStatus.FAILED)

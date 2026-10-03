@@ -8,6 +8,7 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.indexing import LiveIndexProgress, UnindexedNote
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
 from heymoa.infrastructure.injection import component
+from heymoa.infrastructure.persistence.database.columns import fixed
 from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
@@ -27,7 +28,7 @@ class PgLiveIndexProgress(PgRepository, LiveIndexProgress, purpose=Purpose.LIVE)
         statement = (
             select(progress.note_id, progress.boundary_sequence, progress.processed_at)
             .where(
-                progress.lane_status == LaneStatus.ACTIVE,
+                fixed(progress.lane_status, LaneStatus.ACTIVE),
                 progress.processed_at.is_not(None),
                 or_(progress.indexed_at.is_(None), progress.processed_at > progress.indexed_at),
                 progress.boundary_sequence.is_not(None),

@@ -210,6 +210,16 @@ async def test_배치를_남겼으면_남겼다고_답합니다(units: PgTranscr
     assert await units.record_batch(_unit()) is True
 
 
+async def test_배치를_연달아_남겨도_배치_구간_색인과_맞춰_봅니다(units: PgTranscriptUnits) -> None:
+    """같은 연결에 같은 문장을 열 번 남짓 넘게 보내면 일반 계획을 씁니다. 그때도 `ON CONFLICT … WHERE` 가 부분 색인과 맞아야 합니다."""
+    recorded = [
+        await units.record_batch(_unit(from_sequence=start, to_sequence=start))
+        for start in range(1, 31)
+    ]
+
+    assert all(recorded)
+
+
 async def test_배치를_임베딩_없이_먼저_세웁니다(units: PgTranscriptUnits, empty: str) -> None:
     await units.record_batch(_unit())
 

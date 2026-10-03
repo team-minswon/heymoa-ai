@@ -8,6 +8,7 @@ from sqlalchemy.sql.dml import ReturningInsert
 from heymoa.application.dto.live.dispatch import Attempt
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
+from heymoa.infrastructure.persistence.database.columns import fixed
 from heymoa.infrastructure.persistence.live.rows import LiveAttemptRecord, LiveProgressRecord
 
 __all__ = [
@@ -96,7 +97,7 @@ def open_attempt_statement(attempt: Attempt, started_at: datetime) -> ReturningI
         )
         .on_conflict_do_nothing(
             index_elements=[LiveAttemptRecord.note_id],
-            index_where=LiveAttemptRecord.status == AttemptStatus.STARTED.value,
+            index_where=fixed(LiveAttemptRecord.status, AttemptStatus.STARTED),
         )
         .returning(LiveAttemptRecord.run_key)
     )

@@ -6,6 +6,7 @@ from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.transcript_units import BatchUnit, TranscriptUnits
 from heymoa.domain.value_objects.unit_kind import UnitKind
 from heymoa.infrastructure.injection import component
+from heymoa.infrastructure.persistence.database.columns import fixed
 from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
@@ -63,7 +64,7 @@ class PgTranscriptUnits(PgRepository, TranscriptUnits, purpose=Purpose.LIVE):
             )
             .on_conflict_do_nothing(
                 index_elements=[_UNIT.note_id, _UNIT.from_sequence, _UNIT.to_sequence],
-                index_where=_UNIT.kind == UnitKind.BATCH.value,
+                index_where=fixed(_UNIT.kind, UnitKind.BATCH),
             )
             .returning(_UNIT.id)
         )
@@ -91,7 +92,7 @@ class PgTranscriptUnits(PgRepository, TranscriptUnits, purpose=Purpose.LIVE):
             .join(_UNIT, _SEGMENT.unit_id == _UNIT.id)
             .where(
                 _UNIT.note_id == str(note_id),
-                _UNIT.kind == UnitKind.BATCH.value,
+                fixed(_UNIT.kind, UnitKind.BATCH),
                 _UNIT.to_sequence >= from_sequence,
                 _UNIT.from_sequence <= to_sequence,
                 _SEGMENT.sequence.between(from_sequence, to_sequence),

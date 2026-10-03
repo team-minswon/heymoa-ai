@@ -9,6 +9,7 @@ from heymoa.application.interfaces.relations import RelationArrivals, UnjudgedNo
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
 from heymoa.domain.value_objects.proposal import ProposalStatus
 from heymoa.infrastructure.injection import component
+from heymoa.infrastructure.persistence.database.columns import fixed
 from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
@@ -40,7 +41,7 @@ class PgRelationArrivals(PgRepository, RelationArrivals, purpose=Purpose.RELATIO
             )
             .join(index, index.note_id == progress.note_id)
             .where(
-                progress.lane_status == LaneStatus.ACTIVE,
+                fixed(progress.lane_status, LaneStatus.ACTIVE),
                 progress.watermark_sequence > 0,
                 progress.boundary_sequence.is_(None),
                 index.status == ProposalStatus.OPEN.value,

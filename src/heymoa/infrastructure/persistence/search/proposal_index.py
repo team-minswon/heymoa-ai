@@ -40,6 +40,7 @@ from heymoa.domain.value_objects.proposal import ProposalStatus
 from heymoa.domain.value_objects.unit_kind import UnitKind
 from heymoa.infrastructure.injection import Inject, component
 from heymoa.infrastructure.llm.failures import FailureKind, translate
+from heymoa.infrastructure.persistence.database.columns import fixed
 from heymoa.infrastructure.persistence.database.gateway import Database
 from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
@@ -209,8 +210,8 @@ class PgProposalIndex(PgRepository, ProposalIndex, ShortlistIndex, purpose=Purpo
         """임베딩을 안 산 행이 있는 회의입니다. 두 테이블의 `*_embedding_pending` 부분 색인을 탑니다."""
         pending = EmbeddingStatus.PENDING
         statement = union(
-            select(_PROPOSAL.note_id).where(_PROPOSAL.embedding_status == pending),
-            select(_UNIT.note_id).where(_UNIT.embedding_status == pending),
+            select(_PROPOSAL.note_id).where(fixed(_PROPOSAL.embedding_status, pending)),
+            select(_UNIT.note_id).where(fixed(_UNIT.embedding_status, pending)),
         ).limit(limit)
         return tuple(parse_tsid(note_id) for note_id in current_session().scalars(statement))
 
@@ -332,7 +333,7 @@ class PgProposalIndex(PgRepository, ProposalIndex, ShortlistIndex, purpose=Purpo
         pending = EmbeddingStatus.PENDING
         candidates = session.execute(
             select(_PROPOSAL.candidate_id, _PROPOSAL.content)
-            .where(_PROPOSAL.note_id == note, _PROPOSAL.embedding_status == pending)
+            .where(_PROPOSAL.note_id == note, fixed(_PROPOSAL.embedding_status, pending))
             .order_by(_PROPOSAL.candidate_id)
             .limit(limit)
         ).tuples()
@@ -342,7 +343,7 @@ class PgProposalIndex(PgRepository, ProposalIndex, ShortlistIndex, purpose=Purpo
             return found, []
         units = session.execute(
             select(_UNIT.id, _UNIT.text)
-            .where(_UNIT.note_id == note, _UNIT.embedding_status == pending)
+            .where(_UNIT.note_id == note, fixed(_UNIT.embedding_status, pending))
             .order_by(_UNIT.id)
             .limit(remaining)
         ).tuples()
@@ -356,7 +357,7 @@ def _revived(note_id: str, vector: list[float], batches: int) -> Any:
         select(_UNIT.candidate_ids, func.row_number().over(order_by=distance).label("place"))
         .where(
             _UNIT.note_id == note_id,
-            _UNIT.kind == UnitKind.BATCH.value,
+            fixed(_UNIT.kind, UnitKind.BATCH),
             _UNIT.embedding.is_not(None),
         )
         .order_by(distance)
@@ -379,8 +380,8 @@ def _has_pending(note_id: Tsid) -> bool:
     note, pending = str(note_id), EmbeddingStatus.PENDING
     statement = select(
         or_(
-            exists().where(_PROPOSAL.note_id == note, _PROPOSAL.embedding_status == pending),
-            exists().where(_UNIT.note_id == note, _UNIT.embedding_status == pending),
+            exists().where(_PROPOSAL.note_id == note, fixed(_PROPOSAL.embedding_status, pending)),
+            exists().where(_UNIT.note_id == note, fixed(_UNIT.embedding_status, pending)),
         )
     )
     return bool(current_session().scalar(statement))
@@ -397,6 +398,7 @@ def _link_batch(note_id: str) -> Update:
         update(_UNITS)
         .where(
             _UNITS.c.note_id == note_id,
+            # 여러 행을 한 번에 보내는 문장이라 값을 박아 넣을 수 없습니다. 회의 색인으로 찾습니다.
             _UNITS.c.kind == UnitKind.BATCH.value,
             bindparam("created").between(_UNITS.c.from_sequence, _UNITS.c.to_sequence),
             ~(proposal == any_(_UNITS.c.candidate_ids)),

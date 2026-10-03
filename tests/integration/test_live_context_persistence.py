@@ -541,3 +541,15 @@ async def test_임대에_막힌_신호의_끝점_변화는_다음_tick_에_다�
     await second.tick()
 
     assert recording.changes == [correct]
+
+
+async def test_시도를_연달아_세워도_열린_시도_색인과_맞춰_봅니다(
+    repository: RepositoryFixture,
+) -> None:
+    """같은 연결에 같은 문장을 열 번 남짓 넘게 보내면 일반 계획을 씁니다. 그때도 `ON CONFLICT … WHERE` 가 부분 색인과 맞아야 합니다."""
+    store, _ = repository
+    notes = [parse_tsid(f"01JAAAAAAA{index:03d}") for index in range(30)]
+
+    opened = [await store.save_started(_attempt(note_id=note, run_key=note)) for note in notes]
+
+    assert all(opened)
