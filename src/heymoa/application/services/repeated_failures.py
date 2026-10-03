@@ -6,6 +6,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from heymoa.application.interfaces.live.errors import LiveContextError, LiveRetryableError
+from heymoa.application.interfaces.storage import StorageTimeoutError, StorageUnavailableError
 from heymoa.application.services.failure_sites import failure_where
 
 __all__ = ["FailureStreaks", "RepeatedFailureLog", "Settled", "level_by_transience"]
@@ -14,19 +15,19 @@ ESCALATE_AFTER_SECONDS = 60.0
 """일시 실패가 이만큼 끊김 없이 이어지면 ERROR 로 올립니다. 배포 창에 나는 짧은 실패는
 넘기고 지속 장애는 1분 안에 경보에 닿게 하는 값이라, lane 마다 달리 둘 이유가 없습니다."""
 
-_TRANSIENT = (LiveRetryableError, TimeoutError, ConnectionError)
+_TRANSIENT = (
+    LiveRetryableError,
+    StorageUnavailableError,
+    StorageTimeoutError,
+    TimeoutError,
+    ConnectionError,
+)
 """다음 주기가 그대로 다시 받으면 풀리는 실패입니다. httpx 전송 실패는 어댑터가
-`LiveRetryableError` 로 옮겨 옵니다."""
-
-
-_TRANSIENT_NAMES = frozenset({"TimeoutError"})
-"""바깥 라이브러리가 같은 이름으로 내는 시한 초과입니다. DB 연결 풀 대기 시한이 이 이름으로 오고,
-이 층은 그 라이브러리를 모릅니다."""
+`LiveRetryableError` 로, DB 연결 · 풀 대기 · 쿼리 시한은 DB 경계가 저장 오류로 옮겨 옵니다."""
 
 
 def level_by_transience(error: Exception) -> int:
-    transient = isinstance(error, _TRANSIENT) or type(error).__name__ in _TRANSIENT_NAMES
-    return logging.WARNING if transient else logging.ERROR
+    return logging.WARNING if isinstance(error, _TRANSIENT) else logging.ERROR
 
 
 @dataclass(slots=True)

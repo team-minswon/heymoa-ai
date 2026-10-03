@@ -48,6 +48,12 @@ class _Lease:
     connection: Any = None
     checked_out_at: float | None = None
     started_at: float | None = None
+    cancelled: bool = False
+    """부른 쪽이 취소했습니다. 아직 시작 전이면 일을 안 하고, 커밋 직전이면 롤백합니다."""
+
+
+class _AbandonedError(Exception):
+    """부른 쪽이 취소한 트랜잭션을 버립니다. 경계 밖으로 나가지 않습니다."""
 
 
 class Database:
@@ -62,6 +68,7 @@ class Database:
         self._reports = reports
         self._sessions = sessionmaker(engine, expire_on_commit=False)
         event.listen(self._sessions, "after_begin", _configure_transaction)
+        event.listen(self._sessions, "before_commit", _refuse_abandoned)
         self._threads = CapacityLimiter(_capacity(engine))
 
     async def run(self, work: Callable[[], R], tx: TxSettings, purpose: Purpose, method: str) -> R:
@@ -93,6 +100,8 @@ class Database:
 
     def _transact(self, work: Callable[[], R], lease: _Lease) -> R:
         lease.started_at = time.perf_counter()
+        if lease.cancelled:
+            raise _AbandonedError
         for attempt in range(lease.tx.serialization_retries + 1):
             try:
                 return self._attempt(work, lease)
@@ -119,6 +128,8 @@ class Database:
 
     async def _cancel(self, job: "asyncio.Future[Any]", lease: _Lease) -> None:
         with anyio.CancelScope(shield=True):
+            # 진행 중인 쿼리는 끊고, 자리를 기다리거나 쿼리 사이에 있던 일은 커밋하지 않게 표시합니다.
+            lease.cancelled = True
             connection = lease.connection
             if connection is not None:
                 with suppress(Exception):
@@ -133,6 +144,12 @@ def _capacity(engine: Engine) -> int:
     if isinstance(pool, QueuePool):
         return pool.size() + pool._max_overflow  # noqa: SLF001
     return 1
+
+
+def _refuse_abandoned(session: Session) -> None:
+    """취소된 트랜잭션의 커밋을 막습니다. 예외가 커밋을 롤백으로 바꿉니다."""
+    if session.info["lease"].cancelled:
+        raise _AbandonedError
 
 
 def _configure_transaction(

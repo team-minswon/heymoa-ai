@@ -255,10 +255,6 @@ async def test_풀이_연결을_내주지_못하면_사용_불가로_번역됩�
         await Probe(Database(narrow, reports)).count()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="자리를 기다리던 중 취소돼도 경계가 그 일을 끝까지 돌려 커밋합니다(APP-862 시험 보고)",
-)
 async def test_자리를_기다리다_취소된_쓰기는_DB_에_남지_않습니다(
     narrow: Engine, reports: Reports
 ) -> None:
