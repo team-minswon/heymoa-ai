@@ -29,12 +29,12 @@ from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.observability.live_dispatch import LiveDispatchObserver
 from heymoa.infrastructure.observability.live_index import LiveIndexObserver
 from heymoa.infrastructure.observability.live_relations import LiveRelationObserver
-from heymoa.infrastructure.persistence.deleted_notes import DeletedNoteDao
-from heymoa.infrastructure.persistence.live.arrivals import RelationQueueDao
-from heymoa.infrastructure.persistence.live.index_progress import LiveIndexDao
-from heymoa.infrastructure.persistence.live.progress import LiveProgressDao
-from heymoa.infrastructure.persistence.live.relation_leases import RelationClaimDao
-from heymoa.infrastructure.persistence.live.relation_ledger import RelationEventDao
+from heymoa.infrastructure.persistence.deleted_note_dao import DeletedNoteDao
+from heymoa.infrastructure.persistence.live.live_index_dao import LiveIndexDao
+from heymoa.infrastructure.persistence.live.live_progress_dao import LiveProgressDao
+from heymoa.infrastructure.persistence.live.relation_claim_dao import RelationClaimDao
+from heymoa.infrastructure.persistence.live.relation_event_dao import RelationEventDao
+from heymoa.infrastructure.persistence.live.relation_queue_dao import RelationQueueDao
 from heymoa.infrastructure.persistence.search import (
     ProposalIndexDao,
     TranscriptUnitDao,

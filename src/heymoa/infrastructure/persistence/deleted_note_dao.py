@@ -21,16 +21,16 @@ from sqlalchemy.orm import Mapped, mapped_column
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.deleted_notes import DeletedNoteRepository, NoteDeletionDto
 from heymoa.infrastructure.injection import component
+from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.columns import Base, TsidColumn
-from heymoa.infrastructure.persistence.database.repository import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import current_session
-from heymoa.infrastructure.persistence.live.rows import (
+from heymoa.infrastructure.persistence.live.records import (
     LiveAttemptRecord,
     LiveProgressRecord,
     RelationEventRecord,
 )
-from heymoa.infrastructure.persistence.runs.rows import MeetingRunRecord
-from heymoa.infrastructure.persistence.search.rows import (
+from heymoa.infrastructure.persistence.runs.records import MeetingRunRecord
+from heymoa.infrastructure.persistence.search.records import (
     ProposalIndexRecord,
     TranscriptUnitRecord,
 )

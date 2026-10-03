@@ -23,8 +23,8 @@ from heymoa.domain.value_objects.relation_lifecycle import (
     RelationEventType,
     RelationStatus,
 )
-from heymoa.infrastructure.persistence.deleted_notes import DeletedNoteDao
-from heymoa.infrastructure.persistence.live.relation_ledger import RelationEventDao
+from heymoa.infrastructure.persistence.deleted_note_dao import DeletedNoteDao
+from heymoa.infrastructure.persistence.live.relation_event_dao import RelationEventDao
 from tests.doubles.database import database_for
 
 NOTE = parse_tsid("0K9GVJT2C4Q2A")

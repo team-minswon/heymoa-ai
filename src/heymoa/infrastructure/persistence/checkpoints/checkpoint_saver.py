@@ -32,17 +32,17 @@ from sqlalchemy.orm import Session
 
 from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.infrastructure.injection import Inject, component
-from heymoa.infrastructure.persistence.checkpoints.rows import (
+from heymoa.infrastructure.persistence.checkpoints.records import (
     CheckpointBlobRecord,
     CheckpointRecord,
     CheckpointWriteRecord,
 )
-from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
-from heymoa.infrastructure.persistence.database.repository import BaseDao, transactional
+from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
     current_session,
 )
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 
 __all__ = ["PgCheckpointSaver"]
 

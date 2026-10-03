@@ -3,7 +3,7 @@
 from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
-from heymoa.infrastructure.persistence.database.gateway import TransactionResult
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionResult
 
 __all__ = ["OtelTransactionMetrics"]
 

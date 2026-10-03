@@ -27,8 +27,8 @@ from heymoa.domain.value_objects.live_dispatch import LaneStatus
 from heymoa.infrastructure.config.settings import DatabaseSettings
 from heymoa.infrastructure.observability.database import OtelTransactionMetrics
 from heymoa.infrastructure.persistence.database.engine import create_engine
-from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
-from heymoa.infrastructure.persistence.live.progress import LiveProgressDao
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
+from heymoa.infrastructure.persistence.live.live_progress_dao import LiveProgressDao
 
 
 def main(argv: Sequence[str] | None = None) -> int:

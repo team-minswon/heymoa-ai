@@ -7,7 +7,7 @@ import httpx
 from heymoa.application.dto.project_analysis.job import ProjectAnalysisJob
 from heymoa.infrastructure.container.analysis_lanes import build_project_analysis
 from heymoa.infrastructure.llm.prompts import StaticPrompts
-from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import _FixedRegistry
 from tests.doubles.database import registry_for

@@ -13,7 +13,7 @@ from sqlalchemy import create_engine, event, text
 
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.value_objects.search import NoteScope
-from heymoa.infrastructure.persistence.search import TranscriptTrigramDao, trgm
+from heymoa.infrastructure.persistence.search import TranscriptTrigramDao, transcript_trigram_dao
 from tests.doubles.database import database_for
 
 NOTE_ID = "0NOTE00000001"
@@ -115,7 +115,7 @@ async def test_ORM_이_만든_질의도_trigram_연산자를_맨_칸에_겁니�
     어느 색인을 고를지는 행 수에 달려 작은 시험 표에서는 회의 색인을 고릅니다. 운영 규모의
     계획은 기준선(`docs/issues/APP-862-db-access-layer/docs/baseline.md`)이 잽니다. `%` 는 범위가 커서 표 전체
     색인으로 가는 갈래만 씁니다."""
-    monkeypatch.setattr(trgm, "_SCOPE_FIRST_MAX_ROWS", 0)
+    monkeypatch.setattr(transcript_trigram_dao, "_SCOPE_FIRST_MAX_ROWS", 0)
     database = database_for(seeded)
     sent: list[tuple[str, Any]] = []
 
@@ -143,7 +143,7 @@ async def test_범위가_커서_표_전체_색인으로_가도_결과가_같습�
     database = database_for(seeded)
     lane = TranscriptTrigramDao(database, THRESHOLD)
     scope_first = await lane.find_similar(SCOPE, "롤백", 5)
-    monkeypatch.setattr(trgm, "_SCOPE_FIRST_MAX_ROWS", 0)
+    monkeypatch.setattr(transcript_trigram_dao, "_SCOPE_FIRST_MAX_ROWS", 0)
 
     whole_table = await lane.find_similar(SCOPE, "롤백", 5)
     database.engine.dispose()
@@ -155,7 +155,7 @@ async def test_범위_행이_상한과_같으면_범위_먼저_갈래를_탑니�
     seeded: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """범위 회의의 행은 둘입니다. 상한을 둘로 두면 경계값에서 표 전체 색인으로 새지 않아야 합니다."""
-    monkeypatch.setattr(trgm, "_SCOPE_FIRST_MAX_ROWS", 2)
+    monkeypatch.setattr(transcript_trigram_dao, "_SCOPE_FIRST_MAX_ROWS", 2)
     database = database_for(seeded)
     sent: list[str] = []
 

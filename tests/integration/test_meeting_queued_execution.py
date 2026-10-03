@@ -17,8 +17,8 @@ import pytest
 from heymoa.application.dto.meeting_analysis.run import MeetingAnalysisRunDto, MeetingRunStatus
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.services.meeting_execution import MeetingExecution
-from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
-from heymoa.infrastructure.persistence.runs.meeting import MeetingAnalysisRunDao
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
+from heymoa.infrastructure.persistence.runs.meeting_analysis_run_dao import MeetingAnalysisRunDao
 from heymoa.infrastructure.persistence.runs.meeting_archive import input_version
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
 from tests.doubles.ports import idle_indexing

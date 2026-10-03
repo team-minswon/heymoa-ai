@@ -17,13 +17,16 @@ from heymoa.application.interfaces.storage import (
     StorageTimeoutError,
     StorageUnavailableError,
 )
+from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.engine import create_engine
-from heymoa.infrastructure.persistence.database.gateway import TransactionResult, TransactionRunner
-from heymoa.infrastructure.persistence.database.repository import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
     SERIALIZABLE,
     current_session,
+)
+from heymoa.infrastructure.persistence.database.transaction_runner import (
+    TransactionResult,
+    TransactionRunner,
 )
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]

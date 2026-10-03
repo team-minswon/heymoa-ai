@@ -6,7 +6,7 @@ import httpx
 
 from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.container.live_lanes import relation_ledger
-from heymoa.infrastructure.persistence.live.relation_ledger import RelationEventDao
+from heymoa.infrastructure.persistence.live.relation_event_dao import RelationEventDao
 from heymoa.infrastructure.server.relation_ledger import HttpRelationLedger
 from tests.doubles.database import registry_for
 

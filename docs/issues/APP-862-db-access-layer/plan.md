@@ -28,9 +28,9 @@
 | `src/heymoa/infrastructure/persistence/checkpoints.py` | psycopg 풀 · 공식 저장기 · `setup()` | `checkpoints/saver.py` · `checkpoints/rows.py` 로 대체 후 삭제 |
 | `src/heymoa/infrastructure/persistence/meeting_analysis.py` · `project_analysis.py` · `meeting_archive.py` · `project_archive.py` | 두 벌 | `runs/` 폴더: `repository.py`(`PgRuns`) · `meeting.py` · `project.py` · `archive.py` · `leases.py` · `rows.py` |
 | `src/heymoa/infrastructure/persistence/live/repository.py` · `statements.py` · `rows.py` | port 넷을 한 클래스(480줄) | `progress.py` · `index_progress.py` · `arrivals.py` · `rows.py`(`Live*Record`) |
-| `src/heymoa/infrastructure/persistence/live/relation_ledger.py` | advisory lock → 개수 → 쓰기 | 기본 키 충돌 → `RelationLedgerConflictError` |
+| `src/heymoa/infrastructure/persistence/live/relation_event_dao.py` | advisory lock → 개수 → 쓰기 | 기본 키 충돌 → `RelationLedgerConflictError` |
 | `src/heymoa/infrastructure/persistence/search/*.py` | `text()` 대부분 | 전부 ORM 식. 측정에서 확실히 느린 것만 `search/queries.py` 원문 |
-| `src/heymoa/infrastructure/persistence/deleted_notes.py` | f-string SQL 9곳 | 모델 목록 순회 |
+| `src/heymoa/infrastructure/persistence/deleted_note_dao.py` | f-string SQL 9곳 | 모델 목록 순회 |
 | `src/heymoa/infrastructure/observability/database_pool.py` | 손 지표 | 삭제 (경계 지표가 대신) |
 | `src/heymoa/application/services/live_dispatch/reports.py` | 예외 이름 문자열 `"OperationalError"` | `StorageError` 계열 이름 |
 | `src/heymoa/infrastructure/workers/deleted_note_sweep.py` | SQLAlchemy 예외 직접 import | `StorageUnavailableError` |

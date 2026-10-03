@@ -36,7 +36,7 @@ from heymoa.domain.value_objects.search import NoteScope, SearchHit
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.observability.database import OtelTransactionMetrics
 from heymoa.infrastructure.persistence.database.engine import create_engine
-from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.search import (
     Embeddings,
     FusedTranscriptReader,

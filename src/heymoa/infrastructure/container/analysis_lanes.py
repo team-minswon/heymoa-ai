@@ -60,10 +60,10 @@ from heymoa.infrastructure.observability.project_knowledge_index import (
     MeasuredProjectKnowledgeIndex,
 )
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
-from heymoa.infrastructure.persistence.live.analysis_progress import MeetingProgressDao
-from heymoa.infrastructure.persistence.runs.meeting import MeetingAnalysisRunDao
+from heymoa.infrastructure.persistence.live.meeting_progress_dao import MeetingProgressDao
+from heymoa.infrastructure.persistence.runs.meeting_analysis_run_dao import MeetingAnalysisRunDao
 from heymoa.infrastructure.persistence.runs.meeting_archive import input_version
-from heymoa.infrastructure.persistence.runs.project import ProjectAnalysisRunDao
+from heymoa.infrastructure.persistence.runs.project_analysis_run_dao import ProjectAnalysisRunDao
 from heymoa.infrastructure.persistence.runs.project_archive import (
     input_version as project_input_version,
 )

@@ -23,12 +23,12 @@ from heymoa.domain.value_objects.relation_lifecycle import (
 )
 from heymoa.infrastructure.error_mapping import error_mapped
 from heymoa.infrastructure.injection import component
-from heymoa.infrastructure.persistence.database.repository import BaseDao, transactional
+from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
     current_session,
 )
-from heymoa.infrastructure.persistence.live.rows import RelationEventRecord
+from heymoa.infrastructure.persistence.live.records import RelationEventRecord
 
 __all__ = ["RelationEventDao"]
 

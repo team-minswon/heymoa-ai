@@ -30,10 +30,10 @@ from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_references import resolve_citations, resolve_label
 from heymoa.application.services.meeting_relation_refinement import build_relation
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
-from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
-from heymoa.infrastructure.persistence.deleted_notes import DeletedNoteDao
-from heymoa.infrastructure.persistence.runs.meeting import MeetingAnalysisRunDao
-from heymoa.infrastructure.persistence.runs.rows import MeetingRunRecord
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
+from heymoa.infrastructure.persistence.deleted_note_dao import DeletedNoteDao
+from heymoa.infrastructure.persistence.runs.meeting_analysis_run_dao import MeetingAnalysisRunDao
+from heymoa.infrastructure.persistence.runs.records import MeetingRunRecord
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.database import database_for
 from tests.doubles.run_claims import claim, interrupt

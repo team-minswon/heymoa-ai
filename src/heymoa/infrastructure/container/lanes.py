@@ -19,7 +19,7 @@ from heymoa.infrastructure.llm.prompts import (
 )
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
-from heymoa.infrastructure.persistence.deleted_notes import DeletedNoteDao
+from heymoa.infrastructure.persistence.deleted_note_dao import DeletedNoteDao
 from heymoa.infrastructure.persistence.turn_lock import ValkeyTurnLock
 from heymoa.infrastructure.policies.loading import Policies
 from heymoa.infrastructure.workers.deleted_note_sweep import (

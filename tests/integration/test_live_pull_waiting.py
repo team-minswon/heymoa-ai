@@ -11,7 +11,7 @@ from sqlalchemy import text
 
 from heymoa.application.dto.live.dispatch import AttemptDto
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.infrastructure.persistence.live.progress import LiveProgressDao
+from heymoa.infrastructure.persistence.live.live_progress_dao import LiveProgressDao
 from tests.doubles.database import database_for
 
 NOTE = parse_tsid("01JAAAAAAAAAA")

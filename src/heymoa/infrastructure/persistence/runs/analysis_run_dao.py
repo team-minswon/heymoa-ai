@@ -11,13 +11,13 @@ from typing import Any, ClassVar
 from sqlalchemy import select
 
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.infrastructure.persistence.database.repository import BaseDao, transactional
+from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
     current_session,
     database_now,
 )
-from heymoa.infrastructure.persistence.runs.rows import RunRecord
+from heymoa.infrastructure.persistence.runs.records import RunRecord
 
 __all__ = ["AnalysisRunDao"]
 

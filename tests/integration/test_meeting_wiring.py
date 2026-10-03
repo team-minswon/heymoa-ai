@@ -12,7 +12,7 @@ from heymoa.infrastructure.container.analysis_lanes import (
     build_meeting_analysis,
 )
 from heymoa.infrastructure.llm.prompts import StaticPrompts
-from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import _FixedRegistry
 from tests.doubles.database import registry_for

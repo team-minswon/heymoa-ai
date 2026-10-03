@@ -21,10 +21,10 @@ from heymoa.application.dto.project_analysis.run import ProjectRunConflictError,
 from heymoa.application.dto.project_analysis.summary import ProjectSummary
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.policies.callback import CallbackTarget
-from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
-from heymoa.infrastructure.persistence.runs.project import ProjectAnalysisRunDao
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
+from heymoa.infrastructure.persistence.runs.project_analysis_run_dao import ProjectAnalysisRunDao
 from heymoa.infrastructure.persistence.runs.project_archive import input_version
-from heymoa.infrastructure.persistence.runs.rows import ProjectRunRecord
+from heymoa.infrastructure.persistence.runs.records import ProjectRunRecord
 from tests.doubles.database import database_for
 from tests.doubles.run_claims import claim, reclaim_expired, unclaim
 from tests.unit.application.project_analysis import test_references as references

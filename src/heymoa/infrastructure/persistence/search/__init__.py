@@ -1,19 +1,19 @@
 from heymoa.infrastructure.persistence.search.embeddings import DIMENSIONS, Embeddings
-from heymoa.infrastructure.persistence.search.index import TranscriptIndexDao
-from heymoa.infrastructure.persistence.search.project_knowledge_index import (
+from heymoa.infrastructure.persistence.search.fused_transcript_reader import FusedTranscriptReader
+from heymoa.infrastructure.persistence.search.project_knowledge_dao import (
     ProjectKnowledgeDao,
 )
-from heymoa.infrastructure.persistence.search.proposal_index import ProposalIndexDao
-from heymoa.infrastructure.persistence.search.proposal_search import ProposalSearchDao
-from heymoa.infrastructure.persistence.search.rows import (
+from heymoa.infrastructure.persistence.search.proposal_index_dao import ProposalIndexDao
+from heymoa.infrastructure.persistence.search.proposal_search_dao import ProposalSearchDao
+from heymoa.infrastructure.persistence.search.records import (
     ProposalIndexRecord,
     TranscriptUnitRecord,
     TranscriptUnitSegmentRecord,
 )
-from heymoa.infrastructure.persistence.search.rrf import FusedTranscriptReader
-from heymoa.infrastructure.persistence.search.trgm import TranscriptTrigramDao
-from heymoa.infrastructure.persistence.search.units import TranscriptUnitDao
-from heymoa.infrastructure.persistence.search.vector import TranscriptVectorDao
+from heymoa.infrastructure.persistence.search.transcript_index_dao import TranscriptIndexDao
+from heymoa.infrastructure.persistence.search.transcript_trigram_dao import TranscriptTrigramDao
+from heymoa.infrastructure.persistence.search.transcript_unit_dao import TranscriptUnitDao
+from heymoa.infrastructure.persistence.search.transcript_vector_dao import TranscriptVectorDao
 
 __all__ = [
     "DIMENSIONS",

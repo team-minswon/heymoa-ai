@@ -9,7 +9,7 @@ from heymoa.application.dto.live.dispatch import AttemptDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 from heymoa.infrastructure.persistence.database.columns import fixed
-from heymoa.infrastructure.persistence.live.rows import LiveAttemptRecord, LiveProgressRecord
+from heymoa.infrastructure.persistence.live.records import LiveAttemptRecord, LiveProgressRecord
 
 __all__ = [
     "boundary_upsert_statement",

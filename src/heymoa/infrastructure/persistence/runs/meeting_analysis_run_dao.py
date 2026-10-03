@@ -19,12 +19,12 @@ from heymoa.application.dto.meeting_analysis.run import (
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.meeting_runs import MeetingAnalysisRunRepository
 from heymoa.infrastructure.injection import component
-from heymoa.infrastructure.persistence.database.repository import transactional
+from heymoa.infrastructure.persistence.database.base_dao import transactional
 from heymoa.infrastructure.persistence.database.transaction import current_session
-from heymoa.infrastructure.persistence.deleted_notes import DeletedNoteRecord
+from heymoa.infrastructure.persistence.deleted_note_dao import DeletedNoteRecord
+from heymoa.infrastructure.persistence.runs.analysis_run_dao import AnalysisRunDao
 from heymoa.infrastructure.persistence.runs.meeting_archive import archive_region, snapshot_job
-from heymoa.infrastructure.persistence.runs.repository import AnalysisRunDao
-from heymoa.infrastructure.persistence.runs.rows import MeetingRunRecord
+from heymoa.infrastructure.persistence.runs.records import MeetingRunRecord
 
 __all__ = ["MeetingAnalysisRunDao"]
 

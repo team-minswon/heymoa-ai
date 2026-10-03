@@ -6,9 +6,9 @@ from typing import Any
 from langgraph.checkpoint.serde.event_hooks import register_serde_event_listener
 
 from heymoa.domain.value_objects.approval import ApprovalDecision
-from heymoa.infrastructure.persistence.checkpoints.saver import PgCheckpointSaver
+from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgCheckpointSaver
 from heymoa.infrastructure.persistence.database.engine import create_engine
-from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 
 URL = "postgresql+psycopg://u:p@localhost/db"
 

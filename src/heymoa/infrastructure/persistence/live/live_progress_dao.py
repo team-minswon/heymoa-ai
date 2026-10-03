@@ -18,14 +18,14 @@ from heymoa.domain.value_objects.live_dispatch import (
     next_watermark,
 )
 from heymoa.infrastructure.injection import Inject, component
+from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.columns import fixed
-from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
-from heymoa.infrastructure.persistence.database.repository import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
     current_session,
 )
-from heymoa.infrastructure.persistence.live.rows import LiveAttemptRecord, LiveProgressRecord
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
+from heymoa.infrastructure.persistence.live.records import LiveAttemptRecord, LiveProgressRecord
 from heymoa.infrastructure.persistence.live.statements import (
     boundary_upsert_statement,
     ensure_progress_statement,

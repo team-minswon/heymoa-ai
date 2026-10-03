@@ -40,19 +40,19 @@ from heymoa.domain.value_objects.proposal import ProposalStatus
 from heymoa.domain.value_objects.unit_kind import UnitKind
 from heymoa.infrastructure.injection import Inject, component
 from heymoa.infrastructure.llm.failures import FailureKind, translate
+from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.columns import fixed
-from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
-from heymoa.infrastructure.persistence.database.repository import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
     current_session,
 )
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.search.embeddings import (
     DIMENSIONS,
     Embeddings,
     EmbeddingStatus,
 )
-from heymoa.infrastructure.persistence.search.rows import (
+from heymoa.infrastructure.persistence.search.records import (
     ProposalIndexRecord,
     TranscriptUnitRecord,
 )

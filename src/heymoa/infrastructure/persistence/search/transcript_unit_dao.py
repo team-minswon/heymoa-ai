@@ -6,15 +6,15 @@ from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.transcript_units import BatchUnitDto, TranscriptUnitRepository
 from heymoa.domain.value_objects.unit_kind import UnitKind
 from heymoa.infrastructure.injection import component
+from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.columns import fixed
-from heymoa.infrastructure.persistence.database.repository import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
     current_session,
 )
 from heymoa.infrastructure.persistence.search.embeddings import EmbeddingStatus
 from heymoa.infrastructure.persistence.search.note_lock import lock_note
-from heymoa.infrastructure.persistence.search.rows import (
+from heymoa.infrastructure.persistence.search.records import (
     ProposalIndexRecord,
     TranscriptUnitRecord,
     TranscriptUnitSegmentRecord,

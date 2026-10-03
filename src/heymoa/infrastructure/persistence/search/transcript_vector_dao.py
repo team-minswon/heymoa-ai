@@ -8,14 +8,14 @@ from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.value_objects.search import NoteScope, SearchHit
 from heymoa.infrastructure.error_mapping import error_mapped
 from heymoa.infrastructure.injection import Inject, component
-from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
-from heymoa.infrastructure.persistence.database.repository import BaseDao, transactional
+from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
     current_session,
 )
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
-from heymoa.infrastructure.persistence.search.rows import TranscriptUnitRecord
+from heymoa.infrastructure.persistence.search.records import TranscriptUnitRecord
 from heymoa.infrastructure.persistence.search.unavailable import UNAVAILABLE
 
 __all__ = ["TranscriptVectorDao"]

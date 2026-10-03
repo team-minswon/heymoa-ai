@@ -9,9 +9,9 @@ from sqlalchemy.orm import Session
 from heymoa.application.dto.meeting_analysis.progress import AnalysisProgressDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus
-from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
-from heymoa.infrastructure.persistence.live.analysis_progress import MeetingProgressDao
-from heymoa.infrastructure.persistence.live.rows import (
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
+from heymoa.infrastructure.persistence.live.meeting_progress_dao import MeetingProgressDao
+from heymoa.infrastructure.persistence.live.records import (
     LiveAttemptRecord,
     LiveProgressRecord,
 )

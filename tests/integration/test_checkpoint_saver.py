@@ -21,13 +21,16 @@ from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 from sqlalchemy import Engine, event, func, select
 
-from heymoa.infrastructure.persistence.checkpoints.rows import (
+from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import (
+    PgCheckpointSaver,
+    _any_of,
+)
+from heymoa.infrastructure.persistence.checkpoints.records import (
     CheckpointBlobRecord,
     CheckpointWriteRecord,
 )
-from heymoa.infrastructure.persistence.checkpoints.saver import PgCheckpointSaver, _any_of
 from heymoa.infrastructure.persistence.database.engine import create_engine
-from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 

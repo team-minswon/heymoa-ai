@@ -46,7 +46,7 @@ from heymoa.infrastructure.llm.embeddings import build_embeddings
 from heymoa.infrastructure.llm.prompts import PromptSource, ResolvedPrompt, StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.persistence.search import ProposalIndexDao
-from heymoa.infrastructure.persistence.search.units import TranscriptUnitDao
+from heymoa.infrastructure.persistence.search.transcript_unit_dao import TranscriptUnitDao
 from heymoa.infrastructure.policies.live import configured_model_version
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.database import database_for

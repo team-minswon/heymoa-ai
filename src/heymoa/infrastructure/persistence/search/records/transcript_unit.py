@@ -7,7 +7,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from heymoa.infrastructure.persistence.database.columns import Base
 from heymoa.infrastructure.persistence.search.embeddings import DIMENSIONS
-from heymoa.infrastructure.persistence.search.rows.transcript_unit_segment import (
+from heymoa.infrastructure.persistence.search.records.transcript_unit_segment import (
     TranscriptUnitSegmentRecord,
 )
 

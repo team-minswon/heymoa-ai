@@ -19,7 +19,7 @@ from heymoa.domain.value_objects.change import Operation
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import RelationEdge, RelationStatus
 from heymoa.infrastructure.agent.live.relations.graph import LangGraphRelationFlow
-from heymoa.infrastructure.persistence.live.relation_ledger import RelationEventDao
+from heymoa.infrastructure.persistence.live.relation_event_dao import RelationEventDao
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.database import database_for
 from tests.doubles.live_progress import FakeLiveProgresses

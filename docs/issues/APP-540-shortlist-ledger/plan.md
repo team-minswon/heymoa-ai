@@ -53,7 +53,7 @@
 | 파일 | 지금 무엇인가 | 무엇으로 바뀌나 |
 |---|---|---|
 | `migrations/versions/0013_live_attempt_record.py` | (신규) | `live_context_attempts.record` jsonb, NULL 허용. downgrade 는 컬럼 drop |
-| `src/heymoa/infrastructure/persistence/live/rows.py` | 시도 행 ORM | jsonb 컬럼 `record` 추가 |
+| `src/heymoa/infrastructure/persistence/live/records.py` | 시도 행 ORM | jsonb 컬럼 `record` 추가 |
 | `src/heymoa/infrastructure/persistence/live/statements.py` | `attempt_values` 가 컬럼 값을 만든다 | `PreparedAttempt.record` 를 함께 싣는다 |
 | `src/heymoa/infrastructure/persistence/live/repository.py` | `_promote` 가 재시도 행을 PREPARED 로 올린다 | `record` 도 같이 올린다. `to_attempt` 는 읽지 않는다(회수는 모델 입력이 필요 없다) |
 | `src/heymoa/application/dto/live/dispatch.py` | `PreparedAttempt` | `record: dict[str, JsonValue] | None = None` 필드(`CycleRecord` 를 JSON 으로 덤프한 것). 기본값이 있어 기존 생성자 호출은 그대로 |

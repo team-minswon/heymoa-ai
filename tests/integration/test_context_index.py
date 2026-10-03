@@ -21,7 +21,7 @@ from heymoa.application.interfaces.proposal_index import (
     ShortlistQueryDto,
 )
 from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.search import ProposalIndexDao, TranscriptIndexDao
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
 from heymoa.infrastructure.policies.loading import load_policies

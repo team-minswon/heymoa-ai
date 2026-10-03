@@ -19,9 +19,9 @@ from heymoa.infrastructure.agent.chatbot.runner import build_chat_runner
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.observability.database import OtelTransactionMetrics
-from heymoa.infrastructure.persistence.checkpoints.saver import PgCheckpointSaver
+from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgCheckpointSaver
 from heymoa.infrastructure.persistence.database.engine import create_engine as create_sync_engine
-from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.search import (
     DIMENSIONS,
     ProposalSearchDao,

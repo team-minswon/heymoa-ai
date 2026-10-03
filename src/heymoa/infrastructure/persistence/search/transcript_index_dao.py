@@ -7,16 +7,16 @@ from heymoa.application.interfaces.transcript_search import TranscriptIndexWrite
 from heymoa.domain.value_objects.transcript_unit import TranscriptUnit
 from heymoa.domain.value_objects.unit_kind import UnitKind
 from heymoa.infrastructure.injection import Inject, component
+from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.columns import fixed
-from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
-from heymoa.infrastructure.persistence.database.repository import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
     current_session,
 )
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
 from heymoa.infrastructure.persistence.search.note_lock import lock_note
-from heymoa.infrastructure.persistence.search.rows import (
+from heymoa.infrastructure.persistence.search.records import (
     TranscriptUnitRecord,
     TranscriptUnitSegmentRecord,
 )

@@ -10,8 +10,8 @@ from collections.abc import Callable, Coroutine
 from typing import Annotated, Any, Concatenate, ParamSpec, TypeVar, cast
 
 from heymoa.infrastructure.injection import Inject
-from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
 from heymoa.infrastructure.persistence.database.transaction import READ_WRITE, TransactionOptions
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 
 __all__ = ["BaseDao", "transactional"]
 

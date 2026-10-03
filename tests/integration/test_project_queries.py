@@ -5,9 +5,9 @@ from sqlalchemy import insert, text
 
 from heymoa.application.dto.project_analysis.job import ProjectAnalysisJob
 from heymoa.application.identifiers.tsid import new_tsid
-from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
-from heymoa.infrastructure.persistence.runs.project import ProjectAnalysisRunDao
-from heymoa.infrastructure.persistence.runs.rows import ProjectRunRecord
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
+from heymoa.infrastructure.persistence.runs.project_analysis_run_dao import ProjectAnalysisRunDao
+from heymoa.infrastructure.persistence.runs.records import ProjectRunRecord
 from tests.integration import test_project_analysis_runs as storage
 
 factory = storage.factory

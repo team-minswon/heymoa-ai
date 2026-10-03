@@ -12,7 +12,7 @@ from sqlalchemy import create_engine, text
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.value_objects.search import NoteScope
 from heymoa.infrastructure.container.adapters import build_proposal_search, build_search
-from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from tests.doubles.assembly import FakeEmbeddings
 from tests.doubles.database import database_for, registry_for
 

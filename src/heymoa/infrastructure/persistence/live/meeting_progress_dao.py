@@ -3,12 +3,12 @@ from sqlalchemy import select
 from heymoa.application.dto.meeting_analysis.progress import AnalysisAttemptDto, AnalysisProgressDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.infrastructure.injection import component
-from heymoa.infrastructure.persistence.database.repository import BaseDao, transactional
+from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
     current_session,
 )
-from heymoa.infrastructure.persistence.live.rows import LiveAttemptRecord, LiveProgressRecord
+from heymoa.infrastructure.persistence.live.records import LiveAttemptRecord, LiveProgressRecord
 
 __all__ = ["MeetingProgressDao"]
 

@@ -8,13 +8,13 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.indexing import LiveIndexRepository, UnindexedNoteDto
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
 from heymoa.infrastructure.injection import component
+from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.columns import fixed
-from heymoa.infrastructure.persistence.database.repository import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
     current_session,
 )
-from heymoa.infrastructure.persistence.live.rows import LiveProgressRecord
+from heymoa.infrastructure.persistence.live.records import LiveProgressRecord
 
 __all__ = ["LiveIndexDao"]
 

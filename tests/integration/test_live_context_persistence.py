@@ -20,11 +20,11 @@ from heymoa.application.services.relations.flow import LiveRelationService
 from heymoa.domain.value_objects.change import Operation
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
-from heymoa.infrastructure.persistence.live.arrivals import RelationQueueDao
-from heymoa.infrastructure.persistence.live.index_progress import LiveIndexDao
-from heymoa.infrastructure.persistence.live.progress import LiveProgressDao
-from heymoa.infrastructure.persistence.live.relation_leases import RelationClaimDao
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
+from heymoa.infrastructure.persistence.live.live_index_dao import LiveIndexDao
+from heymoa.infrastructure.persistence.live.live_progress_dao import LiveProgressDao
+from heymoa.infrastructure.persistence.live.relation_claim_dao import RelationClaimDao
+from heymoa.infrastructure.persistence.live.relation_queue_dao import RelationQueueDao
 from tests.doubles.database import database_for
 
 RepositoryFixture = tuple[LiveProgressDao, Engine]

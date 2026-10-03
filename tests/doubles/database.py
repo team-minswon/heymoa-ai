@@ -4,7 +4,7 @@ from typing import Any
 
 from heymoa.infrastructure.injection import Registry
 from heymoa.infrastructure.persistence.database.engine import create_engine
-from heymoa.infrastructure.persistence.database.gateway import TransactionRunner
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
 
 __all__ = ["database_for", "registry_for"]
