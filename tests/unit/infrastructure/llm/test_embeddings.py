@@ -65,3 +65,15 @@ def test_임베딩은_require_parameters_를_안_켠다() -> None:
     """보장할 기능이 없는 자리입니다. 게이트웨이가 임베딩 모델의 능력을 신고하지 않아,
     켜면 라우팅만 0 이 되고 색인이 통째로 멈춥니다."""
     assert "require_parameters" not in _sent_body()["provider"]
+
+
+def test_채팅과_같은_주소로_나간다() -> None:
+    assert build_embeddings(SPEC, "sk-test", BASE_URL, PROVIDERS).openai_api_base == BASE_URL
+
+
+def test_타임아웃이_정책에서_들어간다() -> None:
+    """안 들어가면 긴 회의의 색인이 바깥 상한에 먼저 닿고 원인이 안 남습니다."""
+    assert (
+        build_embeddings(SPEC, "sk-test", BASE_URL, PROVIDERS).request_timeout
+        == SPEC.timeout_seconds
+    )

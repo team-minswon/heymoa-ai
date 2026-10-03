@@ -104,3 +104,25 @@ async def test_허용_목록에_없는_타입은_엄격_모드처럼_막는다()
     restored, _ = await _round_trip({"x": _Unlisted.VALUE})
 
     assert type(restored["x"]) is str  # type: ignore[index]
+
+
+def test_keepalive로_유휴_커넥션의_죽음을_알아낸다() -> None:
+    """유휴 흐름을 30초마다 두드려서 중간 장비가 버리지 못하게 합니다."""
+    kwargs = _kwargs()
+
+    assert (
+        kwargs["keepalives"],
+        kwargs["keepalives_idle"],
+        kwargs["keepalives_interval"],
+        kwargs["keepalives_count"],
+    ) == (1, 30, 10, 3)
+
+
+def test_크기와_수명이_checkpoint_몫에서_온다() -> None:
+    budget = load_policies().database
+    pool = _pool()
+
+    assert (pool.max_size, pool.max_lifetime) == (
+        budget.checkpoint_share,
+        budget.max_lifetime_seconds,
+    )
