@@ -8,8 +8,8 @@
 from typing import Any
 
 import pytest
-from sqlalchemy.exc import OperationalError
 
+from heymoa.application.interfaces.storage import StorageUnavailableError
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScope
 from heymoa.infrastructure.persistence.search import PgVectorSearch
@@ -34,17 +34,18 @@ class _Embeddings:
         return [0.0] * 1536
 
 
-def _sessions(fails: Exception) -> Any:
-    """세션을 열면 터지는 팩토리입니다."""
+class _FailingDatabase:
+    """트랜잭션을 돌리려 하면 `fails` 를 올리는 DB 관문 대역입니다."""
 
-    def factory() -> Any:
-        raise fails
+    def __init__(self, fails: Exception) -> None:
+        self._fails = fails
 
-    return factory
+    async def run(self, *_: Any) -> Any:
+        raise self._fails
 
 
-def _search(embeddings: _Embeddings, sessions: Any = None) -> PgVectorSearch:
-    return PgVectorSearch(sessions, embeddings)
+def _search(embeddings: _Embeddings, database: Any = None) -> PgVectorSearch:
+    return PgVectorSearch(database, embeddings)
 
 
 async def test_임베딩이_터지면_검색_실패로_좁힌다() -> None:
@@ -55,11 +56,12 @@ async def test_임베딩이_터지면_검색_실패로_좁힌다() -> None:
 
 
 async def test_색인이_터지면_검색_실패로_좁힌다() -> None:
-    db = OperationalError("SELECT 1", {}, Exception("연결이 끊겼습니다"))
-    search = _search(_Embeddings(), _sessions(db))
+    search = _search(_Embeddings(), _FailingDatabase(StorageUnavailableError("끊겼습니다")))
 
-    with pytest.raises(SearchUnavailableError):
+    with pytest.raises(SearchUnavailableError) as caught:
         await search.find_similar(SCOPE, "결제", 5)
+
+    assert str(caught.value) == "StorageUnavailableError"
 
 
 async def test_실패_문구에_질의를_싣지_않는다() -> None:
