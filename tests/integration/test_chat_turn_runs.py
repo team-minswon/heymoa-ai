@@ -10,12 +10,14 @@ from collections.abc import Callable
 from typing import Any
 
 import httpx
+import redis.asyncio as valkey
 from fastapi import FastAPI
 from httpx import ASGITransport
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import BaseMessage, SystemMessage
 from sqlalchemy import create_engine, text
 
+from heymoa.infrastructure.persistence.turn_lock import lock_key
 from heymoa.presentation.dependencies import STATE_KEY
 from tests.integration.conftest import (
     cancel_turn,
@@ -283,3 +285,30 @@ async def test_종료_중의_새_요청은_503이다(
         await draining
 
     assert (response.status_code, response.json()["code"]) == (503, "DRAINING")
+
+
+async def test_드레인_상한을_넘긴_턴은_재시작_코드로_끝나고_락이_풀린다(
+    checkpoint_db: str, valkey_url: str, timed_model: Build
+) -> None:
+    """SIGTERM 뒤 상한까지 안 끝나는 턴입니다. 종료 프레임이 서고 같은 채팅의 락이 남지 않아야 합니다."""
+    app = _app(checkpoint_db, valkey_url, timed_model([(0.0, OPENING), (30.0, "둘째")]))
+    turn_id = new_turn_id()
+
+    async with app.router.lifespan_context(app):
+        turns = getattr(app.state, STATE_KEY).turns
+        turns._drain_seconds = 0.3  # 시험이 상한을 줄입니다
+        await _post(app, turn_id)
+        await _first_delta(app, turn_id)
+        started = time.monotonic()
+        await asyncio.wait_for(turns.drain(), timeout=10)
+        elapsed = time.monotonic() - started
+        frames = await written_frames(app, turn_id)
+        client = valkey.Redis.from_url(valkey_url, decode_responses=True)
+        try:
+            lock_left = await client.exists(lock_key(CHAT_ID))
+        finally:
+            await client.aclose()
+
+    assert (frames[-1]["event"], frames[-1]["code"]) == ("error", "SERVICE_RESTARTING")
+    assert lock_left == 0
+    assert elapsed < 5

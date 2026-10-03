@@ -93,8 +93,9 @@ def pair() -> Iterator[None]:
     # 굴러서, 도구 경로가 빠진 채로 초록이 됩니다.
     # **`--build` 를 붙입니다.** 이름이 고정된 이미지라, 안 붙이면 지난번에 만든
     # fake-model 로 계속 돌아서 새로 늘어난 게이트웨이 경로가 404 로 답합니다.
-    _compose("up", "-d", "--wait", "--build", env={"TOOLCALL": "1", "PAIR_NOTE_ID": NOTE})
     try:
+        # 기동이 도중에 실패해도 반쯤 뜬 컨테이너를 내려야 하므로 `try` 안에서 올립니다.
+        _compose("up", "-d", "--wait", "--build", env={"TOOLCALL": "1", "PAIR_NOTE_ID": NOTE})
         yield None
     finally:
         if not os.environ.get("PAIR_KEEP"):

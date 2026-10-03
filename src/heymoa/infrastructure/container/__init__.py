@@ -25,7 +25,7 @@ from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequest
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.turn_stream import TurnStream
 from heymoa.application.policies.callback import TrustedOrigins
-from heymoa.application.policies.runtime import ChatAdmissionPolicy
+from heymoa.application.policies.runtime import ChatAdmissionPolicy, ChatDrainPolicy
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.meeting_execution import MeetingExecution
@@ -72,6 +72,7 @@ from heymoa.infrastructure.llm.startup import (
 )
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.observability.database_pool import DatabasePoolObserver
+from heymoa.infrastructure.observability.loop_lag import LoopLagObserver
 from heymoa.infrastructure.observability.tasks import report_task_exit
 from heymoa.infrastructure.persistence.checkpoints import (
     create_checkpoint_pool,
@@ -83,6 +84,7 @@ from heymoa.infrastructure.persistence.search import Embeddings
 from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
 from heymoa.infrastructure.persistence.valkey import create_valkey
 from heymoa.infrastructure.policies.loading import Policies, load_policies
+from heymoa.infrastructure.workers.loop_lag import LoopLagMonitor
 from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer
 
 __all__ = ["Container", "Settings", "assemble", "container"]
@@ -121,6 +123,9 @@ class Container:
 
     chat_admission: ChatAdmissionPolicy
     """채팅 턴 상한과 거절입니다. `main` 이 `TurnRuns` 에 넘깁니다."""
+
+    chat_drain: ChatDrainPolicy
+    """종료 때 도는 턴을 기다리는 상한입니다. `main` 이 `TurnRuns` 에 넘깁니다."""
 
     stop_intake: Callable[[], None] = lambda: None
     """분석 큐들에서 새 메시지를 더 받지 않게 합니다. 분석 큐가 꺼져 있으면 할 일이 없습니다."""
@@ -193,6 +198,12 @@ async def container(
     queue: asyncio.Task[None] | None = None
     sweep: asyncio.Task[None] | None = None
     consumers: list[tuple[AnalysisQueueConsumer, asyncio.Task[None]]] = []
+    # 모든 lane 이 한 루프를 나눠 쓰므로 루프 지연은 어느 배포에서나 잽니다. 분석 큐 받기도 이것을 봅니다.
+    lag_monitor = LoopLagMonitor(
+        resolved.runtime.analysis_intake_max_loop_lag_seconds,
+        report_lag=LoopLagObserver().report_lag,
+    )
+    lag = _spawn(lag_monitor.run(), "loop-lag")
     try:
         await pool.open(wait=True)
         # checkpoint 테이블을 만듭니다. 안 부르면 첫 채팅 요청에서 죽습니다.
@@ -252,6 +263,7 @@ async def container(
                 server,
                 assembled.meeting_analysis,
                 lambda body: parse_meeting(body, origins),
+                lag_monitor,
             )
             consumers.append((meeting, _spawn_consumer(meeting, "analysis-queue")))
         if resolved.runtime.project_consumer_enabled:
@@ -263,13 +275,14 @@ async def container(
                 server,
                 assembled.project_analysis,
                 lambda body: parse_project(body, origins),
+                lag_monitor,
             )
             consumers.append((project, _spawn_consumer(project, "project-analysis-queue")))
         if consumers:
             assembled = replace(assembled, stop_intake=partial(_stop_intake, consumers))
         yield assembled
     finally:
-        await _stop_workers(consumers, *live, queue, sweep, audit)
+        await _stop_workers(consumers, *live, queue, sweep, audit, lag)
         # 안 보낸 trace를 밀어냅니다. 안 부르면 마지막 몇 실행이 Langfuse에 안 뜹니다.
         observability.flush()
         await server.aclose()
@@ -467,4 +480,5 @@ def assemble(
         ),
         turn_timeout_seconds=policies.turn_lock.turn_timeout_seconds,
         chat_admission=policies.chat_admission,
+        chat_drain=policies.chat_drain,
     )

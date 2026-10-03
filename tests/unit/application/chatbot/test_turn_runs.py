@@ -6,6 +6,8 @@
 import asyncio
 import logging
 from collections.abc import AsyncGenerator
+from contextlib import suppress
+from typing import Any
 
 import pytest
 
@@ -17,6 +19,7 @@ from heymoa.application.dto.turn_events import (
     TurnFailed,
     TurnFinished,
 )
+from heymoa.application.policies.failures import code_of
 from heymoa.application.services.turn_runs import TurnRuns
 from heymoa.domain.exceptions import CapacityError, DomainError, DrainingError
 from heymoa.domain.value_objects.approval import ApprovalRequest
@@ -573,3 +576,197 @@ def _thinking_wire(event: TurnEvent) -> tuple[str, str]:
     if isinstance(event, ThinkingDelta):
         return "thinking_delta", event.text
     return _wire(event)
+
+
+def _code_wire(event: TurnEvent) -> tuple[str, str]:
+    """종료 프레임이 계약 코드로 나가는지 봐야 하는 시험의 변환기입니다."""
+    if isinstance(event, TurnFailed):
+        return "error", code_of(event.cause)
+    return _wire(event)
+
+
+async def _forever(source: _Source) -> AsyncGenerator[TurnEvent, None]:
+    """LLM 을 기다리다 안 오는 소스입니다. 닫히면 `closed` 가 서서 락 해제가 닿았음을 보입니다."""
+    try:
+        yield TextDelta("가")
+        await asyncio.sleep(3600)
+    finally:
+        source.closed = True
+
+
+def _capped(stream: Stream, **kwargs: Any) -> TurnRuns:
+    return TurnRuns(
+        stream,
+        _code_wire,
+        watch_seconds=60.0,
+        turn_timeout_seconds=3600.0,
+        drain_seconds=kwargs.pop("drain_seconds", 0.05),
+        drain_settle_seconds=kwargs.pop("drain_settle_seconds", 1.0),
+        **kwargs,
+    )
+
+
+async def test_드레인_상한_안에_끝난_턴은_건드리지_않는다(stream: Stream) -> None:
+    runs = _capped(stream, drain_seconds=1.0)
+    runs.start(
+        _Source([TextDelta("가"), TurnFinished("m", "가")], gap=0.01).events(),
+        turn_id=TURN,
+        chat_id=CHAT,
+    )
+
+    await runs.drain()
+
+    assert stream.names(TURN) == ["token", "message_end"]
+
+
+async def test_드레인_상한을_넘긴_턴은_재시작_코드로_알리고_소스를_닫는다(stream: Stream) -> None:
+    """닫혀야 락이 풀립니다. 알림 없이 SIGKILL 이면 server 는 5분 뒤에야 압니다."""
+    source = _Source([])
+    runs = _capped(stream)
+    runs.start(_forever(source), turn_id=TURN, chat_id=CHAT)
+
+    await asyncio.wait_for(runs.drain(), timeout=5)
+
+    assert stream.entries[-1] == (TURN, "error", "SERVICE_RESTARTING")
+    assert source.closed
+    assert runs.running == 0
+
+
+async def test_드레인이_끊은_턴의_종료_프레임은_한_번만_쓴다(stream: Stream) -> None:
+    runs = _capped(stream)
+    runs.start(_forever(_Source([])), turn_id=TURN, chat_id=CHAT)
+
+    await asyncio.wait_for(runs.drain(), timeout=5)
+
+    assert stream.names(TURN).count("error") == 1
+
+
+async def test_종료_프레임을_끝내_못_써도_드레인은_돌아온다(stream: Stream) -> None:
+    """Valkey 가 막힌 자리입니다. 알림은 server 워치독이 맡고 이 태스크는 정해진 시간 안에 꺼집니다."""
+    stream.breaks = True
+    runs = _capped(stream, terminal_retry=(0.01, 0.01))
+    runs.start(_forever(_Source([])), turn_id=TURN, chat_id=CHAT)
+
+    await asyncio.wait_for(runs.drain(), timeout=5)
+
+    assert runs.running == 0
+
+
+async def test_취소를_삼키는_턴이_있어도_드레인은_정착_기한에_돌아온다(stream: Stream) -> None:
+    async def stubborn() -> AsyncGenerator[TurnEvent, None]:
+        yield TextDelta("가")
+        with suppress(asyncio.CancelledError):
+            await asyncio.sleep(3600)  # 드레인의 취소를 삼킵니다
+        await asyncio.sleep(3600)  # 뒤의 취소(시험 정리)는 통과합니다
+
+    runs = _capped(stream, drain_settle_seconds=0.1)
+    runs.start(stubborn(), turn_id=TURN, chat_id=CHAT)
+
+    await asyncio.wait_for(runs.drain(), timeout=5)
+
+    assert runs.running == 1
+    for task in asyncio.all_tasks():
+        if task.get_name() == f"turn:{TURN}":
+            task.cancel()
+    await _settled(runs)
+
+
+async def test_드레인_중_사용자가_중지하면_재시작_코드를_쓰지_않는다(stream: Stream) -> None:
+    """server 가 이미 `turn_cancelled` 를 썼습니다. 스트림 대역은 중지된 턴에 안 씁니다."""
+    runs = _capped(stream, drain_seconds=0.2)
+    runs.start(_forever(_Source([])), turn_id=TURN, chat_id=CHAT)
+    while not stream.entries:  # noqa: ASYNC110
+        await asyncio.sleep(0)
+    stream.cancelled.add(TURN)
+
+    await asyncio.wait_for(runs.drain(), timeout=5)
+
+    assert stream.names(TURN) == ["token"]
+
+
+async def test_드레인_상한이_없으면_끝까지_기다린다(stream: Stream) -> None:
+    runs = TurnRuns(stream, _code_wire, turn_timeout_seconds=60.0)
+    runs.start(
+        _Source([TextDelta("가"), TurnFinished("m", "가")], gap=0.05).events(),
+        turn_id=TURN,
+        chat_id=CHAT,
+    )
+
+    await runs.drain()
+
+    assert stream.names(TURN) == ["token", "message_end"]
+
+
+async def _slow_cleanup(source: _Source, seconds: float) -> AsyncGenerator[TurnEvent, None]:
+    """닫을 때 I/O 를 기다리는 소스입니다(락 해제). 그 사이 또 취소가 닿으면 `closed` 가 안 섭니다."""
+    try:
+        yield TextDelta("가")
+        await asyncio.sleep(3600)
+    finally:
+        # 취소 한 번은 이 정리가 끝까지 가야 합니다. 두 번째 취소는 이 대기를 끊습니다.
+        await asyncio.sleep(seconds)
+        source.closed = True
+
+
+async def test_드레인_취소_중에_사용자_중지가_겹쳐도_소스_정리는_끝까지_간다(
+    stream: Stream,
+) -> None:
+    """감시자의 취소가 한 번 더 닿으면 락 해제가 끊겨 다음 턴이 기한까지 기다립니다."""
+    source = _Source([])
+    runs = TurnRuns(
+        stream,
+        _code_wire,
+        watch_seconds=0.01,
+        turn_timeout_seconds=3600.0,
+        drain_seconds=0.05,
+        drain_settle_seconds=2.0,
+    )
+    runs.start(_slow_cleanup(source, 0.3), turn_id=TURN, chat_id=CHAT)
+    drained = asyncio.create_task(runs.drain())
+    await asyncio.sleep(0.1)  # 드레인이 취소해 정리 중입니다
+    stream.cancelled.add(TURN)  # 이때 사용자가 중지합니다
+
+    await asyncio.wait_for(drained, timeout=5)
+
+    assert source.closed
+
+
+async def test_사용자_중지로_정리_중인_턴을_드레인이_또_취소하지_않는다(stream: Stream) -> None:
+    source = _Source([])
+    runs = TurnRuns(
+        stream,
+        _code_wire,
+        watch_seconds=0.01,
+        turn_timeout_seconds=3600.0,
+        drain_seconds=0.15,
+        drain_settle_seconds=2.0,
+    )
+    runs.start(_slow_cleanup(source, 0.5), turn_id=TURN, chat_id=CHAT)
+    await asyncio.sleep(0.03)
+    stream.cancelled.add(TURN)  # 중지가 먼저 정리를 시작합니다
+
+    await asyncio.wait_for(runs.drain(), timeout=5)
+
+    assert source.closed
+
+
+async def test_종료_프레임_쓰기가_막혀도_쓰기_태스크가_남지_않는다(
+    stream: Stream, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """한도 뒤에도 쓰기가 살아 있으면 자원이 닫힌 뒤에 닿습니다."""
+
+    async def hung(turn_id: str, event: str, data: str) -> bool:
+        if event == "error":
+            await asyncio.sleep(3600)
+        return True
+
+    monkeypatch.setattr(stream, "append", hung)
+    monkeypatch.setattr("heymoa.application.services.turn_runs.TERMINAL_DEADLINE_SECONDS", 0.05)
+    before = asyncio.all_tasks()
+    runs = _capped(stream)
+    runs.start(_forever(_Source([])), turn_id=TURN, chat_id=CHAT)
+
+    await asyncio.wait_for(runs.drain(), timeout=5)
+    await asyncio.sleep(0)
+
+    assert asyncio.all_tasks() <= before

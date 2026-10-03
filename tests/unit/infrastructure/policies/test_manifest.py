@@ -142,7 +142,7 @@ def test_디렉터리를_가리키면_기동을_막는다(tmp_path: Path) -> Non
         load_policies(tmp_path)
 
 
-@pytest.mark.parametrize("section", ["indexing", "tools"])
+@pytest.mark.parametrize("section", ["indexing", "tools", "chat_drain"])
 def test_manifest_에_절이_빠지면_기동을_막는다(tmp_path: Path, section: str) -> None:
     """**빠진 값이 기본값으로 도는 것이 가장 나쁩니다.** 운영이 바꾼 줄 아는 값으로
     안 도는데 아무 데도 안 남습니다."""
@@ -222,3 +222,26 @@ def test_채팅_입장_대기와_재시도_안내가_정책에서_온다() -> No
     admission = load_policies().chat_admission
 
     assert (admission.wait_seconds, admission.retry_after_seconds) == (0.3, 10)
+
+
+def test_채팅_드레인_상한과_정착_기한이_정책에서_온다() -> None:
+    drain = load_policies().chat_drain
+
+    assert (drain.seconds, drain.settle_seconds) == (95, 5)
+
+
+def test_종료_예산이_ecs_stop_timeout_안에_든다() -> None:
+    """SIGKILL 이 오기 전에 채팅 턴을 멈추고 자원을 닫아야 합니다.
+
+    닫기 여유 10초는 측정값이 아니라 가정입니다(DB 풀·Valkey·Langfuse flush). 도커 SIGTERM
+    실측(APP-859)으로 확인하고 다르면 이 상수와 정책을 같이 고칩니다.
+    """
+    import json
+    from pathlib import Path
+
+    task = json.loads(Path("deploy/ecs/task-definition.json").read_text())
+    stop_timeout = task["containerDefinitions"][0]["stopTimeout"]
+    drain = load_policies().chat_drain
+    close_margin = 10
+
+    assert drain.seconds + drain.settle_seconds + close_margin <= stop_timeout

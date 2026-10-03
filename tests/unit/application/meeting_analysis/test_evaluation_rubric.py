@@ -26,6 +26,7 @@ from heymoa.application.policies.meeting_analysis import EvaluationRubric
 from heymoa.application.services.meeting_evaluation import EvaluationReport, EvaluationRoute
 from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGeneration
 from heymoa.application.services.meeting_references import ObservationDrop
+from heymoa.infrastructure.agent.analysis.relations_drafts_graph import LangGraphRelationsDrafts
 from heymoa.infrastructure.policies.loading import load_policies
 
 
@@ -85,10 +86,8 @@ def generation_of(
         Ready(),
         generator,
         result_version_factory=_versions().__next__,
-        projects=EmptyProjects(),
-        refiner=NoRelations(),
+        relations=LangGraphRelationsDrafts(generator, NoRelations(), EmptyProjects(), 3),
         agendas=AgendaRoute(EmptyAgendas(), False, lambda _run, _summary: None),
-        assignment_window=3,
         evaluation=EvaluationRoute(
             "meeting/evaluation", rubric, lambda _run_id, report: sink.append(report)
         ),

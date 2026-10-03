@@ -43,6 +43,7 @@ jobs:
       ECR_REPOSITORY: heymoa-ai
       CLUSTER: heymoa
       SERVICE: heymoa-ai
+      ANALYSIS_SERVICE: heymoa-ai-analysis
       TASK_FAMILY: heymoa-ai
       CONTAINER: heymoa-ai
       # run-task 가 서비스와 같은 자리에 뜨게 합니다. 시크릿·RDS·Valkey SG 가 이 SG 를 허용합니다.
@@ -80,14 +81,42 @@ jobs:
             exit 1
           fi
 
+      # 분석 서비스(APP-855)가 떠 있으면 분석 큐를 그쪽으로 떼고, 아니면 지금처럼 한 서비스로 돕니다.
+      # ACTIVE 만으로는 태스크가 도는지 모릅니다. 도는 태스크가 없는데 나누면 분석 소비자가 0 이 됩니다.
+      - name: Detect the analysis service
+        id: mode
+        run: |
+          # 서비스가 없으면 ECS 는 오류가 아니라 failures 로 답합니다. 변수에 먼저 받아 실패를 드러냅니다
+          # (`read <<< "$(…)"` 는 안쪽 aws 의 실패를 숨깁니다).
+          # 권한 거부만은 single 로 갑니다. 배포 역할 권한을 넓히기 전에는 분석 서비스를 갱신할 수도 없어
+          # 나누면 안 되는 상태이고, 그 사이 배포가 매번 실패하지 않게 합니다. 다른 오류는 배포를 멈춥니다.
+          if described="$(aws ecs describe-services --cluster "${CLUSTER}" --services "${ANALYSIS_SERVICE}" \
+              --query 'services[0].[status, runningCount]' --output text 2>describe.err)"; then
+            read -r status running <<< "${described}"
+          elif grep -q "AccessDenied" describe.err; then
+            echo "::warning::배포 역할이 ${ANALYSIS_SERVICE} 를 볼 수 없어 한 서비스로 배포합니다. deploy/ecs/analysis-service.sh 의 권한 변경이 먼저입니다."
+            status=UNKNOWN; running=0
+          else
+            cat describe.err >&2; exit 1
+          fi
+          if [ "${status}" = "ACTIVE" ] && [ "${running}" -ge 1 ] 2>/dev/null; then mode=split; else mode=single; fi
+          echo "mode=${mode}" >> "${GITHUB_OUTPUT}"
+          echo "배포 모드: ${mode} (분석 서비스 ${status}, 도는 태스크 ${running})"
+
       - name: Register the task definition
         id: register
         run: |
           image="${{ steps.ecr.outputs.registry }}/${ECR_REPOSITORY}:${{ inputs.sha }}"
-          sed "s|IMAGE_PLACEHOLDER|${image}|" deploy/ecs/task-definition.json > next.json
-          rev="$(aws ecs register-task-definition --cli-input-json file://next.json --query 'taskDefinition.revision' --output text)"
+          ./deploy/ecs/derive-task-definitions.sh deploy/ecs/task-definition.json "${{ steps.mode.outputs.mode }}" defs
+          for def in defs/*.json; do sed -i "s|IMAGE_PLACEHOLDER|${image}|" "${def}"; done
+          rev="$(aws ecs register-task-definition --cli-input-json file://defs/heymoa-ai.json --query 'taskDefinition.revision' --output text)"
           echo "revision=${rev}" >> "${GITHUB_OUTPUT}"
           echo "등록: ${TASK_FAMILY}:${rev} ← ${image}"
+          if [ -f defs/heymoa-ai-analysis.json ]; then
+            analysis="$(aws ecs register-task-definition --cli-input-json file://defs/heymoa-ai-analysis.json --query 'taskDefinition.revision' --output text)"
+            echo "analysis_revision=${analysis}" >> "${GITHUB_OUTPUT}"
+            echo "등록: ${ANALYSIS_SERVICE}:${analysis} ← ${image}"
+          fi
 
       # 일회성 태스크 하나를 돌리고 exit code 를 그대로 돌려줍니다. ③ 과 ⑤ 가 같이 씁니다.
       - name: Define run_once
@@ -122,26 +151,39 @@ jobs:
       - name: Run migrations
         run: ./run_once.sh "${{ steps.register.outputs.revision }}" alembic upgrade head
 
-      - name: Update the service
+      # 분석 서비스를 먼저 바꾸고 안정된 뒤에 기존 서비스의 분석 큐를 끕니다. 분석 서비스 배포가 실패하면
+      # 기존 서비스는 그대로라 분석이 멈추지 않습니다.
+      - name: Update the services
         run: |
-          aws ecs update-service --cluster "${CLUSTER}" --service "${SERVICE}" \
-            --task-definition "${TASK_FAMILY}:${{ steps.register.outputs.revision }}" \
-            --query 'service.deployments[0].{id:id,status:status}' --output json
-
-      # `wait services-stable` 은 실패해도 10분을 채웁니다. 배포 상태를 직접 봅니다.
-      - name: Wait for the deployment
-        run: |
-          for _ in $(seq 1 60); do
-            read -r state reason <<< "$(aws ecs describe-services --cluster "${CLUSTER}" --services "${SERVICE}" \
-              --query 'services[0].deployments[0].[rolloutState, rolloutStateReason]' --output text)"
-            echo "${state}: ${reason}"
-            case "${state}" in
-              COMPLETED) exit 0 ;;
-              FAILED) echo "::error::배포가 실패해 되돌아갔습니다: ${reason}"; exit 1 ;;
-            esac
-            sleep 10
-          done
-          echo "::error::10분 안에 안정되지 않았습니다"; exit 1
+          # 조건문 안에서 부르면 함수 안의 errexit 이 꺼지므로 명령마다 실패를 직접 봅니다.
+          rollout() {
+            local service="$1" definition="$2" state reason described
+            aws ecs update-service --cluster "${CLUSTER}" --service "${service}" --task-definition "${definition}" \
+              --query 'service.deployments[0].{id:id,status:status}' --output json || return 1
+            # `wait services-stable` 은 실패해도 10분을 채웁니다. 배포 상태를 직접 봅니다.
+            for _ in $(seq 1 60); do
+              described="$(aws ecs describe-services --cluster "${CLUSTER}" --services "${service}" \
+                --query 'services[0].deployments[0].[rolloutState, rolloutStateReason]' --output text)" || return 1
+              read -r state reason <<< "${described}"
+              echo "${service} ${state}: ${reason}"
+              case "${state}" in
+                COMPLETED) return 0 ;;
+                FAILED) echo "::error::${service} 배포가 실패해 되돌아갔습니다: ${reason}"; return 1 ;;
+              esac
+              sleep 10
+            done
+            echo "::error::${service} 가 10분 안에 안정되지 않았습니다"; return 1
+          }
+          if [ -n "${{ steps.register.outputs.analysis_revision }}" ]; then
+            rollout "${ANALYSIS_SERVICE}" "${ANALYSIS_SERVICE}:${{ steps.register.outputs.analysis_revision }}" || exit 1
+          fi
+          if ! rollout "${SERVICE}" "${TASK_FAMILY}:${{ steps.register.outputs.revision }}"; then
+            if [ -n "${{ steps.register.outputs.analysis_revision }}" ]; then
+              # 메시지는 한 소비자에게만 가서 잃지 않습니다. 다음 배포가 성공할 때까지 격리만 빠집니다.
+              echo "::error::${SERVICE} 가 이전 정의로 돌아가 두 서비스가 함께 분석 큐를 받습니다. 원인을 고쳐 다시 배포하세요."
+            fi
+            exit 1
+          fi
 
       # 코드의 instruction 상수는 fallback 일 뿐입니다. 안 돌리면 Langfuse 의 옛 production 프롬프트가 이깁니다.
       # 태스크에 키가 비면 등록을 못 한 것이므로 `--require-keys` 로 배포를 실패시킵니다.

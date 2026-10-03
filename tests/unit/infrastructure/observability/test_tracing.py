@@ -115,3 +115,17 @@ def test_Langfuse_span은_Langfuse_로만_가고_전역_exporter_는_일반_span
         [span.name for span in global_exporter.get_finished_spans()],
         [span.name for span in langfuse_exporter.get_finished_spans()],
     ) == (["GET"], ["llm-call"])
+
+
+def test_그래프_state_입출력은_메시지_개수로_요약합니다() -> None:
+    from heymoa.infrastructure.observability.tracing import _summarize_graph_state
+
+    state = {"messages": [object(), object(), object()], "turn_id": "t1"}
+    assert _summarize_graph_state(data=state) == {"messages": 3, "keys": ["messages", "turn_id"]}
+
+
+def test_모델_호출_입력인_메시지_목록은_그대로_둡니다() -> None:
+    from heymoa.infrastructure.observability.tracing import _summarize_graph_state
+
+    messages = [{"role": "user", "content": "배포 일정"}]
+    assert _summarize_graph_state(data=messages) is messages

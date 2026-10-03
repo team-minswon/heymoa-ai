@@ -18,6 +18,7 @@ from heymoa.application.services.meeting_readiness import MeetingReadinessCheck
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
 from heymoa.infrastructure.agent.analysis.relation_refinement_graph import LangGraphRelationRefiner
+from heymoa.infrastructure.agent.analysis.relations_drafts_graph import LangGraphRelationsDrafts
 from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
 from heymoa.infrastructure.persistence.meeting_archive import input_version
 from heymoa.infrastructure.policies.loading import load_policies
@@ -76,14 +77,17 @@ async def setup(factory: Any, payload: Any) -> Any:
                     ),
                     generator,
                     result_version_factory=new_tsid,
-                    projects=EmptyProjects(),
-                    refiner=LangGraphRelationRefiner(
+                    relations=LangGraphRelationsDrafts(
                         generator,
-                        load_policies().relations,
-                        load_policies().meeting_analysis.relation_refinement,
+                        LangGraphRelationRefiner(
+                            generator,
+                            load_policies().relations,
+                            load_policies().meeting_analysis.relation_refinement,
+                        ),
+                        EmptyProjects(),
+                        3,
                     ),
                     agendas=AgendaRoute(EmptyAgendas(), False, lambda _run, _summary: None),
-                    assignment_window=3,
                 )
             ),
             HttpMeetingResultNotifier(remote),

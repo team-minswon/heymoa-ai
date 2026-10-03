@@ -261,6 +261,12 @@ class RuntimeSettings(EnvSettings):
     """분석 큐 하나(회의·프로젝트 각각)를 동시에 처리하는 일꾼 수입니다. 분석 동시 수는 이 값이
     정합니다 — 연결 풀 몫으로 자르지 않습니다 (APP-845)."""
 
+    analysis_intake_max_loop_lag_seconds: float = Field(
+        default=0.5, gt=0, alias="ANALYSIS_INTAKE_MAX_LOOP_LAG_SECONDS"
+    )
+    """이벤트 루프 지연이 이보다 크면 분석 큐 일꾼이 새 메시지를 받지 않습니다(APP-855). 받은 분석은
+    끝까지 처리합니다. 실시간 tick 이 1초라 그 절반을 넘는 막힘부터 받기를 멈춥니다."""
+
 
 class ObservabilitySettings(EnvSettings):
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")

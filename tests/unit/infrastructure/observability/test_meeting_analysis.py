@@ -271,3 +271,13 @@ def test_평가_로그는_버린_관찰의_사유_문장을_싣지_않습니다(
         Tsid(1), _evaluation()
     )
     assert _DROPPED_TEXT not in caplog.text
+
+
+def test_단계_시간은_그래프마다_한_줄로_남깁니다(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO)
+    MeetingAnalysisObserver(MeterProvider().get_meter("test")).report_steps(
+        "relations", Tsid(1), {"relations": 52.346, "project": 3.0}
+    )
+    assert caplog.messages == [
+        f"회의 단계 시간: run_id={Tsid(1)} graph=relations relations=52.35 project=3.00"
+    ]

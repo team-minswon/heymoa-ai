@@ -7,9 +7,14 @@ import pytest
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import Histogram, InMemoryMetricReader, NumberDataPoint, Sum
 
+from heymoa.application.dto.meeting_analysis.input import MeetingProposal
 from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.project_knowledge_index import KnowledgeAxes
+from heymoa.application.interfaces.project_knowledge_index import (
+    AxisFloor,
+    EligibleAxes,
+    KnowledgeAxes,
+)
 from heymoa.infrastructure.observability.project_knowledge_index import (
     KnowledgeIndexObserver,
     MeasuredProjectKnowledgeIndex,
@@ -45,6 +50,11 @@ class _Index:
     ) -> tuple[tuple[KnowledgeAxes, ...], ...]:
         return await self._answer(((),))
 
+    async def measure_eligible(
+        self, project_id: Tsid, proposals: tuple[MeetingProposal, ...], floor: AxisFloor
+    ) -> EligibleAxes:
+        return await self._answer(EligibleAxes(((),), 0))
+
 
 class Recorder:
     def __init__(self, broken: bool = False) -> None:
@@ -64,7 +74,7 @@ def _measured(index: _Index, recorder: Recorder) -> MeasuredProjectKnowledgeInde
 
 
 @pytest.mark.parametrize("broken", [False, True])
-async def test_네_메서드의_반환과_시간은_관측_장애에도_보존됩니다(broken: bool) -> None:
+async def test_다섯_메서드의_반환과_시간은_관측_장애에도_보존됩니다(broken: bool) -> None:
     recorder = Recorder(broken)
     measured = _measured(_Index(), recorder)
 
@@ -74,15 +84,17 @@ async def test_네_메서드의_반환과_시간은_관측_장애에도_보존�
         version,
         await measured.load_items(PROJECT, ()),
         await measured.measure_axes(PROJECT, ("질의",)),
+        await measured.measure_eligible(PROJECT, (), AxisFloor(0.1, 0.5)),
     )
 
     assert (returned, recorder.calls) == (
-        (3, (), ((),)),
+        (3, (), ((),), EligibleAxes(((),), 0)),
         [
             ("load_version", "success", None, 125.0),
             ("replace_items", "success", None, 125.0),
             ("load_items", "success", None, 125.0),
             ("measure_axes", "success", None, 125.0),
+            ("measure_eligible", "success", None, 125.0),
         ],
     )
 

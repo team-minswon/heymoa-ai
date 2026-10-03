@@ -27,6 +27,7 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.knowledge_graph import GraphTraverser
 from heymoa.application.interfaces.meeting_analysis import TargetCollectionObserver
 from heymoa.application.interfaces.project_knowledge_index import (
+    AxisFloor,
     KnowledgeAxes,
     ProjectIndexCatchUp,
     ProjectKnowledgeIndex,
@@ -53,6 +54,7 @@ class ProjectCandidates:
         self._index = index
         self._graph = graph
         self._policy = policy
+        self._floor = AxisFloor(policy.trigram_threshold, policy.semantic_threshold)
         self._observer = observer
         self._monotonic = monotonic
 
@@ -135,10 +137,8 @@ class ProjectCandidates:
             KnowledgeReadError: 색인을 읽는 사이 다른 교체가 색인을 그 승인 버전에서 옮겼을 때 CONFLICT.
                 옛 교체는 색인을 되돌리지 못하므로, 다 읽은 뒤에도 같은 버전이면 읽는 내내 그 버전입니다.
         """
-        measured = await self._index.measure_axes(
-            inputs.project_id, tuple(item.content for item in proposals)
-        )
-        eligible = tuple(self._eligible_of(axes) for axes in measured)
+        measured = await self._index.measure_eligible(inputs.project_id, proposals, self._floor)
+        eligible = measured.per_query
         chosen = tuple(self._candidates_of(items) for items in eligible)
         start = tuple(dict.fromkeys(reference for references in chosen for reference in references))
         targets, relations = await self._expand_targets(reader, inputs.project_id, version, start)
@@ -153,7 +153,7 @@ class ProjectCandidates:
         )
         report = TargetCollectionReport(
             len(proposals),
-            measured=sum(map(len, measured)),
+            measured=measured.pairs,
             eligible=sum(map(len, eligible)),
             candidates=sum(map(len, chosen)),
             targets=len(targets),
@@ -186,16 +186,6 @@ class ProjectCandidates:
             if {relation.source, relation.target} <= targets.keys()
         )
         return targets, relations
-
-    def _eligible_of(self, axes: tuple[KnowledgeAxes, ...]) -> tuple[KnowledgeAxes, ...]:
-        """어느 축으로도 문턱을 넘지 못한 항목은 순위에 올리지 않습니다."""
-        policy = self._policy
-        return tuple(
-            item
-            for item in axes
-            if item.surface >= policy.trigram_threshold
-            or (item.semantic is not None and item.semantic >= policy.semantic_threshold)
-        )
 
     def _candidates_of(self, eligible: tuple[KnowledgeAxes, ...]) -> tuple[ApprovedReference, ...]:
         """문턱을 넘은 항목을 두 축 순위로 합쳐 후보 상한까지 고릅니다.
