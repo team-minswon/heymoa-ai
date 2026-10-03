@@ -62,7 +62,7 @@ POLICIES = load_policies()
 
 
 class Progress:
-    async def load_progress(self, note_id: Tsid) -> AnalysisProgressDto:
+    async def find_by_note_id(self, note_id: Tsid) -> AnalysisProgressDto:
         return AnalysisProgressDto(
             LiveProgressDto(note_id, 4, 4),
             (AnalysisAttemptDto(Tsid(300), note_id, 1, 4, AttemptStatus.PROCESSED),),
@@ -329,7 +329,7 @@ async def test_정상_빈_회의는_모델_없이_관계_없음과_평가_불가
     job: MeetingAnalysisJob,
 ) -> None:
     class EmptyProgress:
-        async def load_progress(self, note_id: Tsid) -> AnalysisProgressDto:
+        async def find_by_note_id(self, note_id: Tsid) -> AnalysisProgressDto:
             return AnalysisProgressDto(None, ())
 
     generator = Generator()

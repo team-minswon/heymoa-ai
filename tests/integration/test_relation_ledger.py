@@ -87,54 +87,54 @@ def ledger(empty: str) -> Iterator[RelationEventDao]:
 
 
 async def test_덧붙인_사건을_순번대로_그대로_읽습니다(ledger: RelationEventDao) -> None:
-    await ledger.append_events(NOTE, 0, [ASSERTED])
-    await ledger.append_events(NOTE, 1, [REJUDGED, APPROVED])
+    await ledger.save_all(NOTE, 0, [ASSERTED])
+    await ledger.save_all(NOTE, 1, [REJUDGED, APPROVED])
 
-    assert await ledger.load_events(NOTE) == (ASSERTED, REJUDGED, APPROVED)
+    assert await ledger.find_all_by_note_id(NOTE) == (ASSERTED, REJUDGED, APPROVED)
 
 
 async def test_다른_회의의_사건은_읽지_않습니다(ledger: RelationEventDao) -> None:
-    await ledger.append_events(OTHER, 0, [ASSERTED])
+    await ledger.save_all(OTHER, 0, [ASSERTED])
 
-    assert await ledger.load_events(NOTE) == ()
+    assert await ledger.find_all_by_note_id(NOTE) == ()
 
 
 async def test_읽은_길이가_지금_길이와_다르면_충돌입니다(ledger: RelationEventDao) -> None:
-    await ledger.append_events(NOTE, 0, [ASSERTED])
+    await ledger.save_all(NOTE, 0, [ASSERTED])
 
     with pytest.raises(RelationLedgerConflictError):
-        await ledger.append_events(NOTE, 0, [APPROVED])
+        await ledger.save_all(NOTE, 0, [APPROVED])
 
 
 async def test_충돌한_덧붙이기는_아무것도_남기지_않습니다(ledger: RelationEventDao) -> None:
-    await ledger.append_events(NOTE, 0, [ASSERTED])
+    await ledger.save_all(NOTE, 0, [ASSERTED])
     with pytest.raises(RelationLedgerConflictError):
-        await ledger.append_events(NOTE, 0, [REJUDGED, APPROVED])
+        await ledger.save_all(NOTE, 0, [REJUDGED, APPROVED])
 
-    assert await ledger.load_events(NOTE) == (ASSERTED,)
+    assert await ledger.find_all_by_note_id(NOTE) == (ASSERTED,)
 
 
 async def test_같은_길이로_동시에_덧붙이면_하나만_들어갑니다(ledger: RelationEventDao) -> None:
     results = await asyncio.gather(
-        *(ledger.append_events(NOTE, 0, [ASSERTED]) for _ in range(4)),
+        *(ledger.save_all(NOTE, 0, [ASSERTED]) for _ in range(4)),
         return_exceptions=True,
     )
 
     conflicts = [r for r in results if isinstance(r, RelationLedgerConflictError)]
-    assert (len(conflicts), await ledger.load_events(NOTE)) == (3, (ASSERTED,))
+    assert (len(conflicts), await ledger.find_all_by_note_id(NOTE)) == (3, (ASSERTED,))
 
 
 async def test_빈_묶음은_아무것도_남기지_않고_통과합니다(ledger: RelationEventDao) -> None:
-    await ledger.append_events(NOTE, 0, [ASSERTED])
-    await ledger.append_events(NOTE, 1, [])
+    await ledger.save_all(NOTE, 0, [ASSERTED])
+    await ledger.save_all(NOTE, 1, [])
 
-    assert await ledger.load_events(NOTE) == (ASSERTED,)
+    assert await ledger.find_all_by_note_id(NOTE) == (ASSERTED,)
 
 
 async def test_읽은_뒤_이력이_줄었어도_충돌입니다(ledger: RelationEventDao) -> None:
     """회의가 지워져 이력이 비었는데 앞서 읽은 길이로 쓰면, 빈 순번을 건너뛴 이력이 생깁니다."""
     with pytest.raises(RelationLedgerConflictError):
-        await ledger.append_events(NOTE, 1, [APPROVED])
+        await ledger.save_all(NOTE, 1, [APPROVED])
 
 
 @pytest.mark.parametrize("type_", list(RelationEventType))
@@ -144,16 +144,16 @@ async def test_모든_사건_종류가_원장_칸에_들어갑니다(
     actor = Actor.USER if type_.is_human_decision() else Actor.AI
     event = RelationEvent(type_, EDGE, actor, 1, 1)
 
-    await ledger.append_events(NOTE, 0, [event])
+    await ledger.save_all(NOTE, 0, [event])
 
-    assert await ledger.load_events(NOTE) == (event,)
+    assert await ledger.find_all_by_note_id(NOTE) == (event,)
 
 
 async def test_칸에_안_들어가는_사건은_원장_오류로_올립니다(ledger: RelationEventDao) -> None:
     too_long = RelationEdge(EDGE.source, EDGE.target, "x" * 33)
 
     with pytest.raises(RelationLedgerError):
-        await ledger.append_events(
+        await ledger.save_all(
             NOTE, 0, [RelationEvent(RelationEventType.ASSERTED, too_long, Actor.AI, 1, 1)]
         )
 
@@ -162,7 +162,7 @@ async def test_DB에_닿지_못하면_읽기가_원장_오류입니다() -> None
     database = database_for("postgresql+psycopg://heymoa:heymoa@127.0.0.1:1/x")
 
     with pytest.raises(RelationLedgerError):
-        await RelationEventDao(database).load_events(NOTE)
+        await RelationEventDao(database).find_all_by_note_id(NOTE)
     database.engine.dispose()
 
 
@@ -177,7 +177,7 @@ async def test_payload_가_어긋나면_읽기가_원장_오류입니다(
     _insert_raw(empty, "ASSERTED", payload)
 
     with pytest.raises(RelationLedgerError):
-        await ledger.load_events(NOTE)
+        await ledger.find_all_by_note_id(NOTE)
 
 
 async def test_모르는_사건_종류는_읽기가_원장_오류입니다(
@@ -186,20 +186,20 @@ async def test_모르는_사건_종류는_읽기가_원장_오류입니다(
     _insert_raw(empty, "SPLIT", _FULL_PAYLOAD)
 
     with pytest.raises(RelationLedgerError):
-        await ledger.load_events(NOTE)
+        await ledger.find_all_by_note_id(NOTE)
 
 
 async def test_지운_회의에_다시_덧붙이면_순번_0부터_씁니다(
     ledger: RelationEventDao, empty: str
 ) -> None:
-    await ledger.append_events(NOTE, 0, [ASSERTED, APPROVED])
+    await ledger.save_all(NOTE, 0, [ASSERTED, APPROVED])
     database = database_for(empty)
-    await DeletedNoteDao(database).purge(
+    await DeletedNoteDao(database).delete_by_note(
         NoteDeletionDto(NOTE, datetime(2026, 10, 1, tzinfo=UTC), None)
     )
     database.engine.dispose()
 
-    await ledger.append_events(NOTE, 0, [ASSERTED])
+    await ledger.save_all(NOTE, 0, [ASSERTED])
 
     assert _seqs(empty) == [0]
 
@@ -220,8 +220,8 @@ async def test_사람이_승인한_관계는_AI_차이_기록이_와도_승인�
     ledger: RelationEventDao,
 ) -> None:
     diff = RelationEvent(RelationEventType.DIFF_FOR_REVIEW, EDGE, Actor.AI, 2, 2)
-    await ledger.append_events(NOTE, 0, [ASSERTED, APPROVED, diff])
+    await ledger.save_all(NOTE, 0, [ASSERTED, APPROVED, diff])
 
-    states = await ledger.load_relation_states(NOTE)
+    states = await ledger.find_states_by_note_id(NOTE)
 
     assert states[EDGE].status is RelationStatus.APPROVED

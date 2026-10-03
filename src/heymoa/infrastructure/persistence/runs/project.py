@@ -30,7 +30,7 @@ class ProjectAnalysisRunDao(AnalysisRunDao[ProjectAnalysisRunDto], ProjectAnalys
     missing = ProjectRunConflictError
 
     @transactional()
-    def accept(self, job: ProjectAnalysisJob) -> ProjectAnalysisRunDto:
+    def get_or_create(self, job: ProjectAnalysisJob) -> ProjectAnalysisRunDto:
         snapshot = snapshot_job(job)
         request = job.request
         session = current_session()
@@ -57,7 +57,7 @@ class ProjectAnalysisRunDao(AnalysisRunDao[ProjectAnalysisRunDto], ProjectAnalys
         return run
 
     @transactional()
-    def save_result(
+    def update_result(
         self, run_id: Tsid, owner: Tsid, result: ProjectSuccess | ProjectFailure
     ) -> ProjectAnalysisRunDto:
         archived = archive_result(result)

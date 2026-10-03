@@ -133,11 +133,11 @@ class LiveIndexService:
         하나로 접고, 표시를 못 했으니 다음 주기가 다시 듭니다.
         """
         try:
-            if isinstance(error, LiveSnapshotStoppedError) and await self._deleted.purge_if_deleted(
+            if isinstance(error, LiveSnapshotStoppedError) and await self._deleted.delete_if_marked(
                 note.note_id
             ):
                 return True
-            await self._progress.mark_indexed(note.note_id, note.processed_at)
+            await self._progress.update_indexed_at(note.note_id, note.processed_at)
             failures.append(IndexFailure("index_dropped", type(error).__name__, note.note_id))
         except Exception as drop_error:  # noqa: BLE001
             failures.append(IndexFailure("index", type(drop_error).__name__, note.note_id))
@@ -154,8 +154,8 @@ class LiveIndexService:
             from_sequence=note.boundary_sequence,
             to_sequence=note.boundary_sequence,
         )
-        await self._index.upsert_proposals(note.note_id, snapshot.proposals)
-        await self._progress.mark_indexed(note.note_id, note.processed_at)
+        await self._index.upsert_all(note.note_id, snapshot.proposals)
+        await self._progress.update_indexed_at(note.note_id, note.processed_at)
 
     async def _fill_embeddings(self, failures: list[IndexFailure]) -> tuple[EmbeddingCall, ...]:
         if self._embedding_blocked:
@@ -184,7 +184,7 @@ class LiveIndexService:
         started = self._monotonic()
         try:
             with anyio.fail_after(self._lane.embedding_timeout_seconds):
-                fill = await self._index.fill_embeddings(note_id, self._lane.embedding_batch)
+                fill = await self._index.update_embeddings(note_id, self._lane.embedding_batch)
         except Exception as error:  # noqa: BLE001 — 자격 증명 실패도 다음 주기가 다시 봅니다
             return EmbeddingCall(
                 note_id, self._elapsed_ms(started), error_type=type(error).__name__

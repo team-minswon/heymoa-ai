@@ -95,7 +95,7 @@ class Notifier:
         self.fail = False
 
     async def notify(self, run: MeetingAnalysisRunDto, target: CallbackTarget) -> None:
-        assert await self.runs.load(run.run_id) == run
+        assert await self.runs.find_by_id(run.run_id) == run
         assert run.status is MeetingRunStatus.TERMINAL
         self.calls.append((run, target))
         if self.fail:
@@ -404,12 +404,12 @@ async def test_단순_재접수가_예약된_생성을_막지_않습니다(
     class PausedRead(MeetingAnalysisRunDao):
         pause = True
 
-        async def load(self, run_id: Tsid) -> MeetingAnalysisRunDto | None:
+        async def find_by_id(self, run_id: Tsid) -> MeetingAnalysisRunDto | None:
             if self.pause:
                 self.pause = False
                 reached.set()
                 await release.wait()
-            return await super().load(run_id)
+            return await super().find_by_id(run_id)
 
     runs = PausedRead(database)
     generation = Generation()

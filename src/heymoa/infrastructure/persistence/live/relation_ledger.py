@@ -41,7 +41,7 @@ _UNREADABLE = (ValueError, KeyError, TypeError, AttributeError)
 class RelationEventDao(BaseDao, RelationEventRepository):
     @error_mapped({(StorageError, *_UNREADABLE): RelationLedgerError})
     @transactional(READ_ONLY)
-    def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
+    def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
         statement = (
             select(RelationEventRecord)
             .where(RelationEventRecord.note_id == note_id)
@@ -53,7 +53,7 @@ class RelationEventDao(BaseDao, RelationEventRepository):
         {StorageConflictError: RelationLedgerConflictError, StorageError: RelationLedgerError}
     )
     @transactional()
-    def append_events(
+    def save_all(
         self, note_id: Tsid, expected_length: int, events: Sequence[RelationEvent]
     ) -> None:
         """길이를 센 뒤 그 다음 자리부터 씁니다. 동시에 같은 자리를 쓰면 기본 키가 늦은 쪽을 막습니다."""

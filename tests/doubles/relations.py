@@ -17,10 +17,10 @@ class FakeRelationLedger(RelationEventRepository):
         self.events = list(events)
         self.appends = 0
 
-    async def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
+    async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
         return tuple(self.events)
 
-    async def append_events(
+    async def save_all(
         self, note_id: Tsid, expected_length: int, events: Sequence[RelationEvent]
     ) -> None:
         if expected_length != len(self.events):

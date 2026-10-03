@@ -116,7 +116,7 @@ async def test_기록에_자체_상한을_겁니다() -> None:
     """port 가 멈추면 상한이 끊고 기록 실패로 접습니다. 시도는 그대로 섭니다."""
 
     class _Stuck(_RecordingUnits):
-        async def record_batch(self, unit: BatchUnitDto) -> bool:
+        async def save_batch(self, unit: BatchUnitDto) -> bool:
             await anyio.sleep(1)
             return True
 

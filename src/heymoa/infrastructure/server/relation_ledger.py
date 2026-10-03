@@ -45,7 +45,7 @@ class HttpRelationLedger(RelationEventRepository):
         self._client = client
         self._histories: OrderedDict[Tsid, tuple[RelationEvent, ...]] = OrderedDict()
 
-    async def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
+    async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
         remembered = self._histories.get(note_id)
         if remembered is not None:
             self._histories.move_to_end(note_id)
@@ -57,7 +57,7 @@ class HttpRelationLedger(RelationEventRepository):
             raise RelationLedgerError(f"{path}: {type(error).__name__}") from error
         return self._remember(note_id, _read_history(response, path))
 
-    async def append_events(
+    async def save_all(
         self, note_id: Tsid, expected_length: int, events: Sequence[RelationEvent]
     ) -> None:
         path = _path(note_id)

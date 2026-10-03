@@ -36,10 +36,10 @@ class SnapshotShortlistIndex(ProposalIndexReader):
         self._by_note[snapshot.note_id] = snapshot.proposals
         return snapshot
 
-    async def measure_axes(self, probe: ShortlistQueryDto) -> tuple[ProposalScoreDto, ...]:
+    async def find_scores(self, probe: ShortlistQueryDto) -> tuple[ProposalScoreDto, ...]:
         return self._flat(probe.note_id)
 
-    async def measure_related(
+    async def find_related_scores(
         self, note_id: Tsid, probes: Sequence[RelatedQueryDto]
     ) -> tuple[tuple[ProposalScoreDto, ...], ...]:
         return tuple(self._flat(note_id) for _ in probes)

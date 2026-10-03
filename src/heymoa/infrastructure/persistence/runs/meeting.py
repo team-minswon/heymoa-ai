@@ -35,7 +35,7 @@ class MeetingAnalysisRunDao(AnalysisRunDao[MeetingAnalysisRunDto], MeetingAnalys
     missing = MeetingRunConflictError
 
     @transactional()
-    def accept(self, job: MeetingAnalysisJob) -> MeetingAnalysisRunDto:
+    def get_or_create(self, job: MeetingAnalysisJob) -> MeetingAnalysisRunDto:
         session = current_session()
         # 삭제 전에 보낸 요청이 NOTE_DELETED 뒤에 오면 행이 영구히 남습니다 (APP-711).
         if session.scalar(select(exists().where(DeletedNoteRecord.note_id == job.inputs.note_id))):
@@ -69,7 +69,7 @@ class MeetingAnalysisRunDao(AnalysisRunDao[MeetingAnalysisRunDto], MeetingAnalys
         return self._take(run_id, lambda run: run.interrupt_stale(now))
 
     @transactional()
-    def save_region(
+    def update_region(
         self,
         run_id: Tsid,
         owner: Tsid,
@@ -80,5 +80,5 @@ class MeetingAnalysisRunDao(AnalysisRunDao[MeetingAnalysisRunDto], MeetingAnalys
         return self._change(run_id, lambda run: run.record_region(owner, archived))
 
     @transactional()
-    def interrupt(self, run_id: Tsid, expected_owner: Tsid) -> MeetingAnalysisRunDto:
+    def update_interrupted(self, run_id: Tsid, expected_owner: Tsid) -> MeetingAnalysisRunDto:
         return self._change(run_id, lambda run: run.interrupt(expected_owner))

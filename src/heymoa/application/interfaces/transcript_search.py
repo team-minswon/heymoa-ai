@@ -47,7 +47,7 @@ class TranscriptIndexWriter(ABC):
     """
 
     @abstractmethod
-    async def reindex(self, note_id: str, chunks: Sequence[TranscriptUnit]) -> None:
+    async def replace_all(self, note_id: str, chunks: Sequence[TranscriptUnit]) -> None:
         """이 노트의 단위를 커터 조각으로 통째로 갈아끼웁니다. 빈 목록이면 지웁니다.
 
         **실시간 lane 이 남긴 단위도 지웁니다.** 여기 오는 것은 그 단위가 전사를 다 못
@@ -55,7 +55,7 @@ class TranscriptIndexWriter(ABC):
         """
 
     @abstractmethod
-    async def covered_by_live(self, note_id: str, segment_ids: Sequence[str]) -> bool:
+    async def exists_covering_batches(self, note_id: str, segment_ids: Sequence[str]) -> bool:
         """실시간 lane 의 배치가 이 전사를 **그대로** 덮었나입니다. 조건은 둘입니다.
 
             집합 동등    배치 발화들의 `segment_id` 합집합 == 넘긴 `segment_ids` 집합

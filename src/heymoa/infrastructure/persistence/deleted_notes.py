@@ -77,7 +77,7 @@ _SNAPSHOT_NOTE = func.convert_from(_RUN.snapshot, "UTF8").cast(JSONB)[("inputs",
 @component
 class DeletedNoteDao(BaseDao, DeletedNoteRepository):
     @transactional()
-    def purge(self, deletion: NoteDeletionDto) -> int:
+    def delete_by_note(self, deletion: NoteDeletionDto) -> int:
         session = current_session()
         statement = insert(DeletedNoteRecord).values(
             note_id=deletion.note_id, deleted_at=deletion.deleted_at, purged_at=func.now()
@@ -97,7 +97,7 @@ class DeletedNoteDao(BaseDao, DeletedNoteRepository):
         )
 
     @transactional()
-    def purge_if_deleted(self, note_id: Tsid) -> bool:
+    def delete_if_marked(self, note_id: Tsid) -> bool:
         """분석 실행은 다시 안 봅니다. 404 를 내는 실시간 lane 은 그 표에 쓰지 않습니다."""
         touched = current_session().execute(
             update(DeletedNoteRecord)
@@ -110,7 +110,7 @@ class DeletedNoteDao(BaseDao, DeletedNoteRepository):
         return True
 
     @transactional()
-    def sweep_recent(self, since: datetime) -> Mapping[Tsid, int]:
+    def delete_recently_marked(self, since: datetime) -> Mapping[Tsid, int]:
         session = current_session()
         recent = _recent(since)
         # 지운 노트가 없는 대부분의 주기에 분석 실행 본문을 풀지 않습니다.

@@ -138,7 +138,7 @@ async def _run(
 class _NoSearch(TranscriptReader):
     """검색 도구를 안 부르는 테스트라 빈 구현입니다."""
 
-    async def reindex(self, note_id: str, chunks: Sequence[TranscriptUnit]) -> None:
+    async def replace_all(self, note_id: str, chunks: Sequence[TranscriptUnit]) -> None:
         return None
 
     async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHitDto]:

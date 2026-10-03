@@ -23,7 +23,7 @@ class ProjectIndexSync:
     async def catch_up(
         self, reader: KnowledgeReader, project_id: Tsid, expected_version: int | None
     ) -> int:
-        indexed = await self._index.load_version(project_id)
+        indexed = await self._index.find_version(project_id)
         if expected_version is not None and indexed == expected_version:
             return expected_version
         read = await self._read_items(reader, project_id, None, None)
@@ -36,7 +36,7 @@ class ProjectIndexSync:
             if not read.page.more:
                 break
             read = await self._read_items(reader, project_id, version, read.page.after)
-        await self._index.replace_items(project_id, version, tuple(items))
+        await self._index.replace_all(project_id, version, tuple(items))
         return version
 
     async def _read_items(

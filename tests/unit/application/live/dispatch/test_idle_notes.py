@@ -106,11 +106,11 @@ async def test_경계_저장이_실패하면_다음_tick_에_다시_저장합니
     class _FailsOnce(FakeLiveProgresses):
         failed = False
 
-        async def save_boundary(self, note_id: Tsid, boundary_sequence: int) -> LiveProgressDto:
+        async def update_boundary(self, note_id: Tsid, boundary_sequence: int) -> LiveProgressDto:
             if not self.failed:
                 self.failed = True
                 raise RuntimeError("db down")
-            return await super().save_boundary(note_id, boundary_sequence)
+            return await super().update_boundary(note_id, boundary_sequence)
 
     repository = _FailsOnce({NOTE: LiveProgressDto(NOTE, 1, None)})
     source = FakeLiveSource((), {NOTE: SegmentPage(NOTE, True, 1, ())}, followed={NOTE: ENDED})

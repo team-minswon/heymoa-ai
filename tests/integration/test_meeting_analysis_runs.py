@@ -77,7 +77,9 @@ async def test_동시_중복_접수는_첫_실행으로_수렴합니다(
     database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
     runs = MeetingAnalysisRunDao(database)
-    accepted = await asyncio.gather(runs.accept(job), runs.accept(replace(job, run_id=new_tsid())))
+    accepted = await asyncio.gather(
+        runs.get_or_create(job), runs.get_or_create(replace(job, run_id=new_tsid()))
+    )
     assert accepted[0] == accepted[1]
 
 
@@ -86,22 +88,24 @@ async def test_같은_요청의_다른_내용은_충돌입니다(
     database: TransactionRunner, factory: Any, job: MeetingAnalysisJob, change: str
 ) -> None:
     runs = MeetingAnalysisRunDao(database)
-    await runs.accept(job)
+    await runs.get_or_create(job)
     changed = {
         "input": replace(job, inputs=replace(job.inputs, project_id=Tsid(909))),
         "regions": replace(job, requested=frozenset({AnalysisRegion.RELATIONS})),
         "callback": replace(job, callback=CallbackTarget("https://server.test/other", None)),
     }[change]
     with pytest.raises(MeetingRunConflictError):
-        await runs.accept(changed)
+        await runs.get_or_create(changed)
 
 
 async def test_토큰_교체는_요청_충돌이나_토큰_보관을_만들지_않습니다(
     database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
     runs = MeetingAnalysisRunDao(database)
-    first = await runs.accept(job)
-    again = await runs.accept(replace(job, callback=replace(job.callback, token=str(new_tsid()))))
+    first = await runs.get_or_create(job)
+    again = await runs.get_or_create(
+        replace(job, callback=replace(job.callback, token=str(new_tsid())))
+    )
     assert first == again and b"secret" not in first.snapshot
 
 
@@ -109,23 +113,23 @@ async def test_부분_보관_뒤_재진입은_성공을_보존하고_늦은_쓰�
     database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
     runs = MeetingAnalysisRunDao(database)
-    await runs.accept(job)
+    await runs.get_or_create(job)
     await runs.start(job.run_id, OWNER, LEASE)
-    saved = await runs.save_region(
+    saved = await runs.update_region(
         job.run_id,
         OWNER,
         AnalysisRegion.RELATIONS,
         RegionSuccess(Tsid(902), RelationResult((), ())),
     )
     restarted = MeetingAnalysisRunDao(database)
-    terminal = await restarted.interrupt(job.run_id, OWNER)
+    terminal = await restarted.update_interrupted(job.run_id, OWNER)
     assert (terminal.status, terminal.results[0], terminal.results[1].failure) == (
         MeetingRunStatus.TERMINAL,
         saved.results[0],
         RegionFailure("EXECUTION_INTERRUPTED", "실행이 중단되어 새 생성 요청이 필요합니다."),
     )
     with pytest.raises(MeetingRunConflictError):
-        await runs.save_region(
+        await runs.update_region(
             job.run_id, OWNER, AnalysisRegion.EVALUATION, RegionFailure("LATE", "늦은 실패입니다.")
         )
 
@@ -135,27 +139,27 @@ async def test_영역_셋의_부분_보관은_관계_성공과_요약_실패를_
 ) -> None:
     three = replace(job, requested=frozenset(AnalysisRegion))
     runs = MeetingAnalysisRunDao(database)
-    await runs.accept(three)
+    await runs.get_or_create(three)
     await runs.start(three.run_id, OWNER, LEASE)
-    await runs.save_region(
+    await runs.update_region(
         three.run_id,
         OWNER,
         AnalysisRegion.RELATIONS,
         RegionSuccess(Tsid(902), RelationResult((), ())),
     )
-    await runs.save_region(
+    await runs.update_region(
         three.run_id,
         OWNER,
         AnalysisRegion.SUMMARY,
         RegionFailure("INVALID_OUTPUT", "영역 출력 검증에 실패했습니다."),
     )
-    terminal = await runs.save_region(
+    terminal = await runs.update_region(
         three.run_id,
         OWNER,
         AnalysisRegion.EVALUATION,
         RegionFailure("GENERATION_TIMEOUT", "영역 생성 제한 시간을 넘었습니다."),
     )
-    saved = await runs.load(three.run_id)
+    saved = await runs.find_by_id(three.run_id)
     assert saved == terminal and saved is not None
     assert [(item.region, item.failure is None) for item in saved.results] == [
         (AnalysisRegion.RELATIONS, True),
@@ -168,13 +172,13 @@ async def test_중복_영역_보관은_같은_결과만_허용합니다(
     database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
     runs = MeetingAnalysisRunDao(database)
-    await runs.accept(job)
+    await runs.get_or_create(job)
     await runs.start(job.run_id, OWNER, LEASE)
     result = RegionFailure("FAILED", "실패했습니다.")
-    saved = await runs.save_region(job.run_id, OWNER, AnalysisRegion.RELATIONS, result)
-    assert await runs.save_region(job.run_id, OWNER, AnalysisRegion.RELATIONS, result) == saved
+    saved = await runs.update_region(job.run_id, OWNER, AnalysisRegion.RELATIONS, result)
+    assert await runs.update_region(job.run_id, OWNER, AnalysisRegion.RELATIONS, result) == saved
     with pytest.raises(MeetingRunConflictError):
-        await runs.save_region(
+        await runs.update_region(
             job.run_id, OWNER, AnalysisRegion.RELATIONS, RegionFailure("OTHER", "다른 결과입니다.")
         )
 
@@ -183,31 +187,31 @@ async def test_다른_소유자와_중복_시작은_거절합니다(
     database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
     runs = MeetingAnalysisRunDao(database)
-    await runs.accept(job)
+    await runs.get_or_create(job)
     await runs.start(job.run_id, OWNER, LEASE)
     with pytest.raises(MeetingRunConflictError):
         await runs.start(job.run_id, Tsid(999), LEASE)
     with pytest.raises(MeetingRunConflictError):
-        await runs.interrupt(job.run_id, Tsid(999))
+        await runs.update_interrupted(job.run_id, Tsid(999))
 
 
 async def test_없는_보관과_손상된_보관을_구분합니다(
     database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
     runs = MeetingAnalysisRunDao(database)
-    assert await runs.load(job.run_id) is None
-    await runs.accept(job)
+    assert await runs.find_by_id(job.run_id) is None
+    await runs.get_or_create(job)
     with factory() as session, session.begin():
         session.execute(update(MeetingRunRecord).values(status="TERMINAL"))
     with pytest.raises(ValueError):
-        await runs.load(job.run_id)
+        await runs.find_by_id(job.run_id)
 
 
 async def test_관계를_보관하고_다시_읽어도_만든_당시의_정의_그대로입니다(
     database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
     runs = MeetingAnalysisRunDao(database)
-    await runs.accept(job)
+    await runs.get_or_create(job)
     await runs.start(job.run_id, OWNER, LEASE)
     relation = build_relation(
         load_policies().relations,
@@ -218,13 +222,13 @@ async def test_관계를_보관하고_다시_읽어도_만든_당시의_정의_�
         "결정의 실행입니다.",
         resolve_citations(job.inputs, (1,)),
     )
-    saved = await runs.save_region(
+    saved = await runs.update_region(
         job.run_id,
         OWNER,
         AnalysisRegion.RELATIONS,
         RegionSuccess(Tsid(902), RelationResult((), (replace(relation, label="당시 이름"),))),
     )
-    reread = await MeetingAnalysisRunDao(database).load(job.run_id)
+    reread = await MeetingAnalysisRunDao(database).find_by_id(job.run_id)
     assert reread == saved
 
 
@@ -232,9 +236,9 @@ async def test_본문_손상을_결과_없음으로_숨기지_않습니다(
     database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
     runs = MeetingAnalysisRunDao(database)
-    await runs.accept(job)
+    await runs.get_or_create(job)
     await runs.start(job.run_id, OWNER, LEASE)
-    await runs.save_region(
+    await runs.update_region(
         job.run_id,
         OWNER,
         AnalysisRegion.RELATIONS,
@@ -248,14 +252,14 @@ async def test_본문_손상을_결과_없음으로_숨기지_않습니다(
             {"body": json.dumps("broken")},
         )
     with pytest.raises(ValueError, match="무결성"):
-        await runs.load(job.run_id)
+        await runs.find_by_id(job.run_id)
 
 
 async def test_보관_실패는_전파하고_부분_결과는_남지_않습니다(
     database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
     runs = MeetingAnalysisRunDao(database)
-    await runs.accept(job)
+    await runs.get_or_create(job)
     before = await runs.start(job.run_id, OWNER, LEASE)
     engine = database.engine
 
@@ -266,7 +270,7 @@ async def test_보관_실패는_전파하고_부분_결과는_남지_않습니�
     event.listen(engine, "before_cursor_execute", fail)
     try:
         with pytest.raises(RuntimeError, match="storage failure"):
-            await runs.save_region(
+            await runs.update_region(
                 job.run_id,
                 OWNER,
                 AnalysisRegion.RELATIONS,
@@ -274,14 +278,14 @@ async def test_보관_실패는_전파하고_부분_결과는_남지_않습니�
             )
     finally:
         event.remove(engine, "before_cursor_execute", fail)
-    assert await runs.load(job.run_id) == before
+    assert await runs.find_by_id(job.run_id) == before
 
 
 async def test_천_실행에서_단건_조회_계획과_예산을_확인합니다(
     database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
     runs = MeetingAnalysisRunDao(database)
-    saved = await runs.accept(job)
+    saved = await runs.get_or_create(job)
     with factory() as session, session.begin():
         session.execute(
             insert(MeetingRunRecord),
@@ -307,7 +311,7 @@ async def test_천_실행에서_단건_조회_계획과_예산을_확인합니�
             {"run": str(job.run_id)},
         )
     started = time.monotonic()
-    assert await runs.load(job.run_id) == saved and time.monotonic() - started < 1.0
+    assert await runs.find_by_id(job.run_id) == saved and time.monotonic() - started < 1.0
     print(json.dumps(plan, ensure_ascii=False))
 
 
@@ -315,15 +319,15 @@ async def test_동시_영역_보관은_서로를_덮지_않고_종결합니다(
     database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
     runs = MeetingAnalysisRunDao(database)
-    await runs.accept(job)
+    await runs.get_or_create(job)
     await runs.start(job.run_id, OWNER, LEASE)
     writes = await asyncio.gather(
         *(
-            runs.save_region(job.run_id, OWNER, region, RegionFailure("FAILED", "실패했습니다."))
+            runs.update_region(job.run_id, OWNER, region, RegionFailure("FAILED", "실패했습니다."))
             for region in job.requested
         )
     )
-    saved = await runs.load(job.run_id)
+    saved = await runs.find_by_id(job.run_id)
     assert saved == next(item for item in writes if item.status is MeetingRunStatus.TERMINAL)
     assert saved is not None and (saved.status, {r.region for r in saved.results}) == (
         MeetingRunStatus.TERMINAL,
@@ -336,20 +340,20 @@ async def test_미요청_영역은_거절하고_새_요청은_별도_실행으�
 ) -> None:
     runs = MeetingAnalysisRunDao(database)
     job = replace(job, requested=frozenset({AnalysisRegion.RELATIONS}))
-    await runs.accept(job)
+    await runs.get_or_create(job)
     await runs.start(job.run_id, OWNER, LEASE)
     with pytest.raises(MeetingRunConflictError):
-        await runs.save_region(
+        await runs.update_region(
             job.run_id, OWNER, AnalysisRegion.EVALUATION, RegionFailure("FAILED", "실패했습니다.")
         )
-    terminal = await runs.save_region(
+    terminal = await runs.update_region(
         job.run_id, OWNER, AnalysisRegion.RELATIONS, RegionFailure("FAILED", "실패했습니다.")
     )
-    fresh = await runs.accept(replace(job, request_id=new_tsid(), run_id=new_tsid()))
+    fresh = await runs.get_or_create(replace(job, request_id=new_tsid(), run_id=new_tsid()))
     assert (
         fresh.run_id != terminal.run_id
         and fresh.results == ()
-        and await runs.load(job.run_id) == terminal
+        and await runs.find_by_id(job.run_id) == terminal
     )
 
 
@@ -368,7 +372,7 @@ async def test_지운_노트의_분석_요청은_받지_않고_행도_만들지_
         )
     try:
         with pytest.raises(MeetingNoteDeletedError):
-            await MeetingAnalysisRunDao(database).accept(job)
+            await MeetingAnalysisRunDao(database).get_or_create(job)
         with factory() as session:
             count = session.scalar(text("SELECT count(*) FROM meeting_analysis_runs"))
         assert count == 0
@@ -381,11 +385,13 @@ async def test_요청_목록이_잘린_노트_삭제는_실제_접수가_남긴_
     database: TransactionRunner, factory: Any, job: MeetingAnalysisJob
 ) -> None:
     """정리 시험의 손으로 쓴 보관본이 아니라 접수가 실제로 쓴 모양을 풉니다. 모양이 갈리면 행이 영구히 남습니다."""
-    await MeetingAnalysisRunDao(database).accept(job)
+    await MeetingAnalysisRunDao(database).get_or_create(job)
     note = job.inputs.note_id
     try:
-        await DeletedNoteDao(database).purge(NoteDeletionDto(note, datetime.now(UTC), None))
-        assert await MeetingAnalysisRunDao(database).load(job.run_id) is None
+        await DeletedNoteDao(database).delete_by_note(
+            NoteDeletionDto(note, datetime.now(UTC), None)
+        )
+        assert await MeetingAnalysisRunDao(database).find_by_id(job.run_id) is None
     finally:
         with factory() as session, session.begin():
             session.execute(text("DELETE FROM deleted_notes WHERE note_id = :n"), {"n": str(note)})

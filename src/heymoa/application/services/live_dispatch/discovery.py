@@ -48,7 +48,7 @@ async def discover_notes(
     log: FailureLog,
 ) -> Discovery | None:
     """이번 tick 이 볼 회의입니다 — 서버가 진행 중이라는 것과 우리 진행이 밀린 것의 합집합입니다."""
-    pending = await repository.find_pending_notes()
+    pending = await repository.find_pending_note_ids()
     discovered = await _discover(source, pending, log)
     if discovered is None:
         return None

@@ -19,13 +19,13 @@ class MeetingAnalysisRunRepository(Protocol):
     저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다.
     """
 
-    async def accept(self, job: MeetingAnalysisJob) -> MeetingAnalysisRunDto:
+    async def get_or_create(self, job: MeetingAnalysisJob) -> MeetingAnalysisRunDto:
         """같은 request_id는 첫 run_id를 반환합니다. 입력·요청 영역·callback 주소·이전 실행이
         다르면 충돌이며 callback token은 보관·비교하지 않습니다. 새 요청은 별도 실행입니다.
         """
         ...
 
-    async def load(self, run_id: Tsid) -> MeetingAnalysisRunDto | None:
+    async def find_by_id(self, run_id: Tsid) -> MeetingAnalysisRunDto | None:
         """없는 실행만 None입니다. 손상·조회 오류는 전파하고 보관 본문은 재해석하지 않습니다."""
         ...
 
@@ -47,7 +47,7 @@ class MeetingAnalysisRunRepository(Protocol):
         """소유자가 임대 만료를 보관소 시계의 지금으로 당깁니다. owner 가 다르면 충돌입니다."""
         ...
 
-    async def save_region(
+    async def update_region(
         self,
         run_id: Tsid,
         owner: Tsid,
@@ -59,7 +59,7 @@ class MeetingAnalysisRunRepository(Protocol):
         """
         ...
 
-    async def interrupt(self, run_id: Tsid, expected_owner: Tsid) -> MeetingAnalysisRunDto:
+    async def update_interrupted(self, run_id: Tsid, expected_owner: Tsid) -> MeetingAnalysisRunDto:
         """소유자가 자기 실행의 남은 영역을 중단으로 닫습니다. expected_owner가 다르면 충돌입니다.
         기존 결과는 유지하고, 이미 종결된 실행은 그대로 반환하며 늦은 변경 쓰기는 거절합니다."""
         ...

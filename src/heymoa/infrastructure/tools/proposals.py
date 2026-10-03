@@ -94,7 +94,7 @@ def build_proposals_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
         scope = NoteScope(context.turn.workspace_id, chosen or allowed.note_ids)
         per_query = await gather_queries(
             [
-                context.read(deps.proposals.find_proposals(scope, each, limits.search_hits))
+                context.read(deps.proposals.find_similar(scope, each, limits.search_hits))
                 for each in asked
             ]
         )

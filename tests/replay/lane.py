@@ -203,20 +203,20 @@ class _Fake(ContextClassifier):
 
 
 class _NoUnits(TranscriptUnitRepository):
-    async def record_batch(self, unit: BatchUnitDto) -> bool:
+    async def save_batch(self, unit: BatchUnitDto) -> bool:
         return True
 
-    async def load_lines(
+    async def find_lines(
         self, note_id: Tsid, from_sequence: int, to_sequence: int
     ) -> tuple[LiveLine, ...]:
         return ()
 
 
 class _NoIndex(ProposalIndexWriter):
-    async def upsert_proposals(self, note_id: Tsid, proposals: Sequence[Proposal]) -> None:
+    async def upsert_all(self, note_id: Tsid, proposals: Sequence[Proposal]) -> None:
         return None
 
-    async def fill_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFillDto:
+    async def update_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFillDto:
         return EmbeddingFillDto(0, pending=False)
 
     async def find_unembedded_notes(self, limit: int) -> tuple[Tsid, ...]:

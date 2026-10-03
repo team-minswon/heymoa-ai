@@ -137,7 +137,7 @@ class ProjectExecution:
             else ProjectSuccess(self._identifier(), result)
         )
         with self._measure("save_result", run.purpose, run.run_id):
-            return await self._runs.save_result(run.run_id, owner, outcome)
+            return await self._runs.update_result(run.run_id, owner, outcome)
 
     async def _notify(self, run: ProjectAnalysisRunDto, request: ProjectAnalysisRequest) -> None:
         with self._measure("callback", run.purpose, run.run_id):
@@ -188,13 +188,13 @@ class ProjectExecution:
 
     async def _accept(self, job: ProjectAnalysisJob) -> ProjectAnalysisRunDto:
         with self._measure("accept", job.request.purpose) as report:
-            run = await self._runs.accept(job)
+            run = await self._runs.get_or_create(job)
             report.run_id = run.run_id
             return run
 
     async def _load(self, run_id: Tsid, purpose: ProjectPurpose) -> ProjectAnalysisRunDto:
         with self._measure("load", purpose, run_id):
-            run = await self._runs.load(run_id)
+            run = await self._runs.find_by_id(run_id)
             if run is None:
                 raise ProjectRunConflictError("보관된 프로젝트 실행이 없습니다")
             return run

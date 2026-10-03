@@ -40,7 +40,7 @@ class ProposalIndexWriter(ABC):
     """
 
     @abstractmethod
-    async def upsert_proposals(self, note_id: Tsid, proposals: Sequence[Proposal]) -> None:
+    async def upsert_all(self, note_id: Tsid, proposals: Sequence[Proposal]) -> None:
         """서버 스냅숏의 명제를 색인하고, 그 명제를 낳은 배치 행에 잇습니다.
 
         **같은 것을 두 번 받아도 결과가 같습니다.** cycle 머리와 색인 작업이 스냅숏 전체를
@@ -48,7 +48,7 @@ class ProposalIndexWriter(ABC):
         """
 
     @abstractmethod
-    async def fill_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFillDto:
+    async def update_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFillDto:
         """임베딩이 아직 없는 명제와 배치를 채웁니다. 채운 수와 **남은 것이 있는지**를 냅니다.
 
         색인 작업이 cycle 밖에서 부르고 상한이 있습니다. 못 채운 것은 다음 주기가 채우고,
@@ -98,7 +98,7 @@ class ProposalIndexReader(ABC):
     """저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다."""
 
     @abstractmethod
-    async def measure_axes(self, probe: ShortlistQueryDto) -> tuple[ProposalScoreDto, ...]:
+    async def find_scores(self, probe: ShortlistQueryDto) -> tuple[ProposalScoreDto, ...]:
         """이 회의 명제의 검색 축을 재서 돌려줍니다. **질의 하나입니다.**
 
         cycle 안에서 도는 자리라 회의 수에 상관없이 왕복이 하나여야 합니다.
@@ -107,7 +107,7 @@ class ProposalIndexReader(ABC):
         """
 
     @abstractmethod
-    async def measure_related(
+    async def find_related_scores(
         self, note_id: Tsid, probes: Sequence[RelatedQueryDto]
     ) -> tuple[tuple[ProposalScoreDto, ...], ...]:
         """명제마다 이 회의 명제의 검색 축을 잽니다. **질의 수와 관계없이 질의 하나입니다.**

@@ -207,10 +207,10 @@ class _Ledger(RelationEventRepository):
     def __init__(self) -> None:
         self.events: dict[Tsid, list[RelationEvent]] = {}
 
-    async def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
+    async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
         return tuple(self.events.get(note_id, ()))
 
-    async def append_events(
+    async def save_all(
         self, note_id: Tsid, expected_length: int, events: Sequence[RelationEvent]
     ) -> None:
         self.events.setdefault(note_id, []).extend(events)

@@ -52,7 +52,7 @@ class MeetingReadinessCheck:
 
     async def _assess(self, inputs: MeetingInput) -> RegionFailure | None:
         try:
-            history = await self._progress.load_progress(inputs.note_id)
+            history = await self._progress.find_by_note_id(inputs.note_id)
         except Exception as error:
             logger.warning(
                 "회의 분석 진행 조회 실패: note_id=%s error=%s %s",

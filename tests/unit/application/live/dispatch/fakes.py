@@ -32,13 +32,13 @@ class _RecordingUnits(TranscriptUnitRepository):
         self._error = error
         self._superseded = superseded
 
-    async def record_batch(self, unit: BatchUnitDto) -> bool:
+    async def save_batch(self, unit: BatchUnitDto) -> bool:
         self.recorded.append(unit)
         if self._error is not None:
             raise self._error
         return not self._superseded
 
-    async def load_lines(
+    async def find_lines(
         self, note_id: Tsid, from_sequence: int, to_sequence: int
     ) -> tuple[Utterance, ...]:
         if self._error is not None:
@@ -61,12 +61,12 @@ class _RecordingIndex(ProposalIndexWriter):
         self.fills: list[tuple[Tsid, int]] = []
         self._error = error
 
-    async def upsert_proposals(self, note_id: Tsid, proposals: Sequence[Proposal]) -> None:
+    async def upsert_all(self, note_id: Tsid, proposals: Sequence[Proposal]) -> None:
         self.upserts.append((note_id, tuple(proposals)))
         if self._error is not None:
             raise self._error
 
-    async def fill_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFillDto:
+    async def update_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFillDto:
         self.fills.append((note_id, limit))
         return EmbeddingFillDto(0, pending=False)
 

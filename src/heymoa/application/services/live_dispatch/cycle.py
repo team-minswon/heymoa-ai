@@ -134,7 +134,7 @@ class AttemptExecutor:
             열린 시도가 있으면(다른 태스크가 처리 중) 아무것도 안 하고 `None` 입니다.
         """
         opened = self._monotonic()
-        if not await self._repository.save_started(attempt):
+        if not await self._repository.save_started_attempt(attempt):
             return None
         sent = False
         try:
@@ -249,7 +249,7 @@ class AttemptExecutor:
     async def _index_snapshot(self, snapshot: LiveSnapshot) -> str | None:
         """스냅숏의 명제를 색인에 넣습니다. **실패해도 cycle 은 돕니다** — 선별의 한 축이 빌 뿐입니다."""
         try:
-            await self._index.upsert_proposals(snapshot.note_id, snapshot.proposals)
+            await self._index.upsert_all(snapshot.note_id, snapshot.proposals)
         except Exception as error:  # noqa: BLE001
             return _name(error)
         return None
@@ -303,7 +303,7 @@ class AttemptExecutor:
         if to_sequence < from_sequence:
             return ()
         try:
-            lines = await self._units.load_lines(note_id, from_sequence, to_sequence)
+            lines = await self._units.find_lines(note_id, from_sequence, to_sequence)
         except Exception:  # noqa: BLE001 — 남긴 줄을 못 읽으면 서버에 묻습니다
             return None
         if tuple(line.sequence for line in lines) != tuple(range(from_sequence, to_sequence + 1)):
@@ -354,7 +354,7 @@ class AttemptExecutor:
         """
         try:
             with anyio.fail_after(self._lane.unit_record_seconds, shield=True):
-                recorded = await self._units.record_batch(
+                recorded = await self._units.save_batch(
                     BatchUnitDto(
                         note_id=attempt.note_id,
                         run_key=attempt.run_key.to_string(),

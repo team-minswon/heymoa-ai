@@ -49,7 +49,7 @@ class MemoryRuns:
         self.rows: dict[Tsid, MeetingAnalysisRunDto] = {}
         self.clock = clock or Clock()
 
-    async def accept(self, job: MeetingAnalysisJob) -> MeetingAnalysisRunDto:
+    async def get_or_create(self, job: MeetingAnalysisJob) -> MeetingAnalysisRunDto:
         for run in self.rows.values():
             if run.request_id == job.request_id:
                 return run
@@ -69,14 +69,14 @@ class MemoryRuns:
         self.rows[run.run_id] = run
         return run
 
-    async def load(self, run_id: Tsid) -> MeetingAnalysisRunDto | None:
+    async def find_by_id(self, run_id: Tsid) -> MeetingAnalysisRunDto | None:
         return self.rows.get(run_id)
 
     async def start(self, run_id: Tsid, owner: Tsid, lease_seconds: float) -> MeetingAnalysisRunDto:
         expires_at = self.clock() + timedelta(seconds=lease_seconds)
         return self._put(self.rows[run_id].start(owner, expires_at))
 
-    async def save_region(
+    async def update_region(
         self,
         run_id: Tsid,
         owner: Tsid,
@@ -90,7 +90,7 @@ class MemoryRuns:
         )
         return self._put(self.rows[run_id].record_region(owner, archived))
 
-    async def interrupt(self, run_id: Tsid, expected_owner: Tsid) -> MeetingAnalysisRunDto:
+    async def update_interrupted(self, run_id: Tsid, expected_owner: Tsid) -> MeetingAnalysisRunDto:
         return self._put(self.rows[run_id].interrupt(expected_owner))
 
     async def restart_stale(self, run_id: Tsid) -> MeetingAnalysisRunDto | None:
@@ -175,7 +175,7 @@ async def _running(
     runs: MemoryRuns, request: MeetingAnalysisRequest, owner: Tsid
 ) -> MeetingAnalysisRunDto:
     """다른 태스크가 이 요청을 시작해 둔 모양입니다."""
-    run = await runs.accept(
+    run = await runs.get_or_create(
         MeetingAnalysisJob(
             request.request_id,
             new_tsid(),

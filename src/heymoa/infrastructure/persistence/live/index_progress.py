@@ -42,7 +42,7 @@ class LiveIndexDao(BaseDao, LiveIndexRepository):
         )
 
     @transactional()
-    def mark_indexed(self, note_id: Tsid, processed_at: datetime) -> None:
+    def update_indexed_at(self, note_id: Tsid, processed_at: datetime) -> None:
         progress = LiveProgressRecord
         current_session().execute(
             update(progress)

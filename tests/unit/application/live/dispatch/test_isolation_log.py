@@ -22,7 +22,7 @@ class _BrokenState(FakeLiveProgresses):
         super().__init__()
         self._error = error
 
-    async def load_state(self, note_id: Tsid) -> LiveNoteStateDto:
+    async def find_state_by_note_id(self, note_id: Tsid) -> LiveNoteStateDto:
         raise self._error
 
 
@@ -123,11 +123,11 @@ class _AlternatingState(FakeLiveProgresses):
         super().__init__()
         self._calls = 0
 
-    async def load_state(self, note_id: Tsid) -> LiveNoteStateDto:
+    async def find_state_by_note_id(self, note_id: Tsid) -> LiveNoteStateDto:
         self._calls += 1
         if self._calls % 2:
             raise TimeoutError
-        return await super().load_state(note_id)
+        return await super().find_state_by_note_id(note_id)
 
 
 async def test_실패_보고로_끝난_tick은_이어진_실패를_끊지_않습니다(
@@ -153,7 +153,7 @@ class _Alternating(FakeLiveProgresses):
         super().__init__()
         self._failures = list(failures)
 
-    async def load_state(self, note_id: Tsid) -> LiveNoteStateDto:
+    async def find_state_by_note_id(self, note_id: Tsid) -> LiveNoteStateDto:
         if self._failures.pop(0):
             raise TimeoutError
         return LiveNoteStateDto(None, AttemptDto(RUN, NOTE, 1, 1, started_at=datetime.now(UTC)))

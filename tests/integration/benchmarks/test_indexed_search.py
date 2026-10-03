@@ -145,4 +145,4 @@ async def test_실물_색인은_운영과_같은_명제_검색을_색인_DB_로_
     proposals = index.proposals
     assert proposals is not None
 
-    assert await proposals.find_proposals(NoteScope("0WS", (_PAYMENT,)), "결제", 5) == []
+    assert await proposals.find_similar(NoteScope("0WS", (_PAYMENT,)), "결제", 5) == []

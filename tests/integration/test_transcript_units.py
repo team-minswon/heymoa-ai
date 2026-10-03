@@ -90,7 +90,7 @@ async def _covered(url: str, segment_ids: tuple[str, ...] = (str(SEGMENT),)) -> 
     database = database_for(url)
     index = TranscriptIndexDao(database, _FixedEmbeddings())
     try:
-        return await index.covered_by_live(str(NOTE), segment_ids)
+        return await index.exists_covering_batches(str(NOTE), segment_ids)
     finally:
         database.engine.dispose()
 
@@ -133,9 +133,9 @@ async def test_먼저_색인된_후보를_배치_삽입이_잇습니다(
     """
     database = database_for(empty)
     index = ProposalIndexDao(database, _FixedEmbeddings(), REVIVAL_BATCHES)
-    await index.upsert_proposals(NOTE, [_revision()])
+    await index.upsert_all(NOTE, [_revision()])
 
-    await units.record_batch(_unit())
+    await units.save_batch(_unit())
     database.engine.dispose()
 
     engine_sync = create_engine(empty)
@@ -172,7 +172,7 @@ async def test_재색인이_잠금을_쥐면_기록이_기다립니다(units: Tr
         conn.execute(text("SELECT pg_advisory_xact_lock(hashtext(:n))"), {"n": str(NOTE)})
 
         with pytest.raises(TimeoutError):
-            await asyncio.wait_for(units.record_batch(_unit()), timeout=0.5)
+            await asyncio.wait_for(units.save_batch(_unit()), timeout=0.5)
     blocker.dispose()
 
 
@@ -187,7 +187,7 @@ async def test_CHUNK가_정본이면_늦은_배치를_안_넣습니다(
     """
     _chunk_row(empty)
 
-    await units.record_batch(_unit())
+    await units.save_batch(_unit())
 
     engine = create_engine(empty)
     with engine.connect() as conn:
@@ -203,17 +203,17 @@ async def test_CHUNK에_밀린_기록은_안_남겼다고_답합니다(
     """부르는 쪽이 실패와 갈라 관측할 수 있어야 합니다 — 오류가 아니라 사유입니다."""
     _chunk_row(empty)
 
-    assert await units.record_batch(_unit()) is False
+    assert await units.save_batch(_unit()) is False
 
 
 async def test_배치를_남겼으면_남겼다고_답합니다(units: TranscriptUnitDao) -> None:
-    assert await units.record_batch(_unit()) is True
+    assert await units.save_batch(_unit()) is True
 
 
 async def test_배치를_연달아_남겨도_배치_구간_색인과_맞춰_봅니다(units: TranscriptUnitDao) -> None:
     """같은 연결에 같은 문장을 열 번 남짓 넘게 보내면 일반 계획을 씁니다. 그때도 `ON CONFLICT … WHERE` 가 부분 색인과 맞아야 합니다."""
     recorded = [
-        await units.record_batch(_unit(from_sequence=start, to_sequence=start))
+        await units.save_batch(_unit(from_sequence=start, to_sequence=start))
         for start in range(1, 31)
     ]
 
@@ -221,7 +221,7 @@ async def test_배치를_연달아_남겨도_배치_구간_색인과_맞춰_봅�
 
 
 async def test_배치를_임베딩_없이_먼저_세웁니다(units: TranscriptUnitDao, empty: str) -> None:
-    await units.record_batch(_unit())
+    await units.save_batch(_unit())
 
     engine = create_engine(empty)
     with engine.connect() as conn:
@@ -246,7 +246,7 @@ async def test_배치를_임베딩_없이_먼저_세웁니다(units: TranscriptU
 
 async def test_배치의_시작_시각을_같이_남깁니다(units: TranscriptUnitDao, empty: str) -> None:
     """**검색 렌더러가 이 값을 씁니다.** 없으면 그 배치가 `[00:00]` 으로 나옵니다."""
-    await units.record_batch(_unit())
+    await units.save_batch(_unit())
 
     engine = create_engine(empty)
     with engine.connect() as conn:
@@ -259,7 +259,7 @@ async def test_배치의_시작_시각을_같이_남깁니다(units: TranscriptU
 async def test_되돌린_옛_앱이_읽는_칸에도_같이_씁니다(units: TranscriptUnitDao, empty: str) -> None:
     """`segment_ids` 와 `metadata.start_ms` 는 새 앱이 안 읽지만, 앱만 되돌리는 배포에서
     옛 앱의 검색 시각과 덮임 판정이 이 칸에 걸립니다 (`deploy/README.md`)."""
-    await units.record_batch(_unit())
+    await units.save_batch(_unit())
 
     engine = create_engine(empty)
     with engine.connect() as conn:
@@ -274,8 +274,8 @@ async def test_되돌린_옛_앱이_읽는_칸에도_같이_씁니다(units: Tra
 async def test_같은_구간을_두_번_적어도_행은_한_벌입니다(
     units: TranscriptUnitDao, empty: str
 ) -> None:
-    await units.record_batch(_unit())
-    await units.record_batch(_unit("다시 보낸 같은 구간"))
+    await units.save_batch(_unit())
+    await units.save_batch(_unit("다시 보낸 같은 구간"))
 
     engine = create_engine(empty)
     with engine.connect() as conn:
@@ -288,8 +288,8 @@ async def test_같은_구간을_두_번_적어도_행은_한_벌입니다(
 async def test_전사_segment를_모두_덮으면_커터를_건너뜁니다(
     units: TranscriptUnitDao, empty: str
 ) -> None:
-    await units.record_batch(_unit(from_sequence=1, to_sequence=2))
-    await units.record_batch(_unit("꼬리 구간", from_sequence=3, to_sequence=5, segment=TAIL))
+    await units.save_batch(_unit(from_sequence=1, to_sequence=2))
+    await units.save_batch(_unit("꼬리 구간", from_sequence=3, to_sequence=5, segment=TAIL))
     _fill_embeddings(empty)
 
     assert await _covered(empty, (str(SEGMENT), str(TAIL))) is True
@@ -302,7 +302,7 @@ async def test_꼬리_배치가_빠지면_커터가_돕니다(units: TranscriptU
     안 끝나는데 끝을 안 보면 덮은 것으로 판정하고, 꼬리 발화가 어느 색인에도 안 남습니다.
     분석 lane 의 전사에는 sequence 가 없어 **끝은 id 로만 알 수 있습니다.**
     """
-    await units.record_batch(_unit(from_sequence=1, to_sequence=2))
+    await units.save_batch(_unit(from_sequence=1, to_sequence=2))
 
     assert await _covered(empty, (str(SEGMENT), str(TAIL))) is False
 
@@ -313,15 +313,15 @@ async def test_가운데_배치가_빠져도_커터가_돕니다(units: Transcri
     `recover` 에는 snapshot 이 없어 단위 행이 안 남습니다. 구멍이 있으면 커터가 전량을
     덮으므로 중복도 공백도 없습니다.
     """
-    await units.record_batch(_unit(from_sequence=1, to_sequence=2))
-    await units.record_batch(_unit("꼬리 구간", from_sequence=5, to_sequence=6, segment=TAIL))
+    await units.save_batch(_unit(from_sequence=1, to_sequence=2))
+    await units.save_batch(_unit("꼬리 구간", from_sequence=5, to_sequence=6, segment=TAIL))
 
     assert await _covered(empty, (str(SEGMENT), str(MIDDLE), str(TAIL))) is False
 
 
 async def test_전사가_비면_덮은_것으로_보지_않습니다(units: TranscriptUnitDao, empty: str) -> None:
     """빈 전사에도 커터를 불러야 옛 조각이 지워집니다."""
-    await units.record_batch(_unit(from_sequence=1, to_sequence=2))
+    await units.save_batch(_unit(from_sequence=1, to_sequence=2))
 
     assert await _covered(empty, ()) is False
 
@@ -330,7 +330,7 @@ async def test_CHUNK_행만_있으면_커터가_돌아야_합니다(empty: str) 
     """**스킵 오판이 검색 구멍입니다.** 커터가 만든 행을 실시간 단위로 세면 안 됩니다."""
     database = database_for(empty)
     index = TranscriptIndexDao(database, _FixedEmbeddings())
-    await index.reindex(str(NOTE), (_chunk("조각"),))
+    await index.replace_all(str(NOTE), (_chunk("조각"),))
     database.engine.dispose()
 
     assert await _covered(empty) is False
@@ -344,11 +344,11 @@ async def test_커터가_전량을_다시_쓸_때_실시간_단위를_지웁니�
     커터가 도는 것은 커버리지가 거짓일 때뿐이고, 그때 CHUNK 가 전사를 전량 덮습니다.
     회의가 끝난 시점이라 BATCH 행을 읽을 실시간 소비자도 없습니다.
     """
-    await units.record_batch(_unit())
+    await units.save_batch(_unit())
     database = database_for(empty)
     index = TranscriptIndexDao(database, _FixedEmbeddings())
 
-    await index.reindex(str(NOTE), (_chunk("새 조각"),))
+    await index.replace_all(str(NOTE), (_chunk("새 조각"),))
     database.engine.dispose()
 
     sync = create_engine(empty)
@@ -367,13 +367,13 @@ async def test_임베딩이_덜_끝난_회의는_커터가_돕니다(units: Tran
     마지막 apply 직후가 그 상태인데, 그때 커터를 건너뛰면 벡터 lane 이 `embedding IS NOT
     NULL` 로 거르므로 그 회의가 의미 검색에서 통째로 빕니다.
     """
-    await units.record_batch(_unit())
+    await units.save_batch(_unit())
 
     assert await _covered(empty) is False
 
 
 async def test_임베딩이_다_채워지면_커터를_건너뜁니다(units: TranscriptUnitDao, empty: str) -> None:
-    await units.record_batch(_unit())
+    await units.save_batch(_unit())
     _fill_embeddings(empty)
 
     assert await _covered(empty) is True
@@ -387,8 +387,8 @@ async def test_전사가_줄면_남은_배치가_덮은_것으로_안_봅니다(
     재분석으로 전사가 짧아지면 옛 배치가 지금 없는 segment 까지 덮고 있습니다. 그것을
     "다 덮었다" 로 읽으면 커터가 안 돌아 사라진 발화가 색인에 남습니다.
     """
-    await units.record_batch(_unit(from_sequence=1, to_sequence=2))
-    await units.record_batch(_unit("사라진 구간", from_sequence=3, to_sequence=5, segment=TAIL))
+    await units.save_batch(_unit(from_sequence=1, to_sequence=2))
+    await units.save_batch(_unit("사라진 구간", from_sequence=3, to_sequence=5, segment=TAIL))
     _fill_embeddings(empty)
 
     assert await _covered(empty, (str(SEGMENT),)) is False
@@ -397,9 +397,9 @@ async def test_전사가_줄면_남은_배치가_덮은_것으로_안_봅니다(
 async def test_남긴_줄을_구간_안에서_sequence_순으로_읽고_없는_줄은_뺍니다(
     units: TranscriptUnitDao,
 ) -> None:
-    await units.record_batch(_unit("셋째", from_sequence=3, to_sequence=3, segment=TAIL))
-    await units.record_batch(_unit("첫째", from_sequence=1, to_sequence=1))
+    await units.save_batch(_unit("셋째", from_sequence=3, to_sequence=3, segment=TAIL))
+    await units.save_batch(_unit("첫째", from_sequence=1, to_sequence=1))
 
-    lines = await units.load_lines(NOTE, 1, 4)
+    lines = await units.find_lines(NOTE, 1, 4)
 
     assert [(line.sequence, line.text) for line in lines] == [(1, "첫째"), (3, "셋째")]

@@ -29,7 +29,7 @@ _SEGMENT = TranscriptUnitSegmentRecord
 @component
 class TranscriptUnitDao(BaseDao, TranscriptUnitRepository):
     @transactional()
-    def record_batch(self, unit: BatchUnitDto) -> bool:
+    def save_batch(self, unit: BatchUnitDto) -> bool:
         """배치 하나를 남깁니다. 커터가 이미 전사를 덮었으면(CHUNK) 남기지 않고 거짓입니다.
 
         재적재(`PgTranscriptIndex.reindex`)와 같은 회의 잠금을 잡아 둘이 엇갈리지 않습니다.
@@ -83,7 +83,7 @@ class TranscriptUnitDao(BaseDao, TranscriptUnitRepository):
         return True
 
     @transactional(READ_ONLY)
-    def load_lines(
+    def find_lines(
         self, note_id: Tsid, from_sequence: int, to_sequence: int
     ) -> tuple[Utterance, ...]:
         statement = (

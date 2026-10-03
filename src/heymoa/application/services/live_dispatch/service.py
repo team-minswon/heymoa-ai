@@ -218,7 +218,7 @@ class LiveDispatchService:
         """기동 때 한 번. 자격 증명이 고쳐졌다는 신호가 재기동입니다."""
         if not self._enabled:
             return 0
-        return len(await self._deps.repository.resume_auth_blocked())
+        return len(await self._deps.repository.update_auth_blocked_lanes_active())
 
     @asynccontextmanager
     async def open_slots(self) -> AsyncIterator[None]:
@@ -316,7 +316,7 @@ class LiveDispatchService:
                         report = await self._tick_note(candidate, timings)
             if report.lane_status is LaneStatus.STOPPED_NOT_FOUND:
                 # lane 을 세운 뒤라, 표식이 있으면 그 행까지 다시 지웁니다 (APP-711).
-                deleted = await self._deleted.purge_if_deleted(candidate.note_id)
+                deleted = await self._deleted.delete_if_marked(candidate.note_id)
                 report = replace(report, note_deleted=deleted)
             # 한 번 지나갔으면 다음 실패는 다시 냅니다. 남이 처리 중이었거나 실패 보고로 끝난
             # tick 은 지나간 것이 아닙니다 — 거기서 풀면 이어진 실패가 60초를 못 채웁니다.
@@ -340,7 +340,7 @@ class LiveDispatchService:
         한꺼번에 읽다 실패한 것으로 tick 을 끝내면 한 회의의 나쁜 행이 모든 회의를 멈춥니다.
         """
         try:
-            states = await self._deps.repository.load_states(
+            states = await self._deps.repository.find_states_by_note_ids(
                 [candidate.note_id for candidate in candidates]
             )
         except Exception as error:  # noqa: BLE001
@@ -397,7 +397,7 @@ class LiveDispatchService:
         self, candidate: DiscoveredNote, timings: DispatchTimings
     ) -> DispatchNoteReport:
         # 한 번에 읽습니다. 따로 부르면 활성 회의 수만큼 왕복이 두 배가 됩니다.
-        state = await self._deps.repository.load_state(candidate.note_id)
+        state = await self._deps.repository.find_state_by_note_id(candidate.note_id)
         progress = state.progress
         if progress is not None and progress.lane_status is not LaneStatus.ACTIVE:
             return DispatchNoteReport(candidate.note_id, lane_status=progress.lane_status)
@@ -477,7 +477,10 @@ class LiveDispatchService:
             note_id,
             from_sequence,
             selection.segments[-1].sequence,
-            delivery_count=await self._deps.repository.count_deliveries(note_id, from_sequence) + 1,
+            delivery_count=await self._deps.repository.count_deliveries_by_note_id(
+                note_id, from_sequence
+            )
+            + 1,
         )
         minimum = page.segments[-1].sequence if page.segments else attempt.to_sequence
         expected = ExpectedSnapshot(progress.boundary_sequence, minimum)
@@ -571,7 +574,9 @@ class LiveDispatchService:
         return DispatchNoteReport(note_id, lane_status=status, error_type=type(error).__name__)
 
     async def _block_lane(self, note_id: Tsid, status: LaneStatus, error: BaseException) -> None:
-        await self._deps.repository.block_lane(note_id, status=status, failure=type(error).__name__)
+        await self._deps.repository.update_lane_blocked(
+            note_id, status=status, failure=type(error).__name__
+        )
 
 
 def _cancelled_from_outside() -> bool:

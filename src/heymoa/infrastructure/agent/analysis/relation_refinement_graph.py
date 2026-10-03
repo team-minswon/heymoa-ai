@@ -150,7 +150,7 @@ def _inherit_node(ledger: RelationEventRepository | None, relations: RelationPol
             return {"inherited": InheritedRelations(()), "ledger_failed": False}
         inputs = state["inputs"]
         try:
-            states = await ledger.load_relation_states(inputs.note_id)
+            states = await ledger.find_states_by_note_id(inputs.note_id)
         except Exception:  # noqa: BLE001 — 원장은 초안의 출처일 뿐이라 못 읽어도 다듬기는 섭니다.
             return {"inherited": InheritedRelations(()), "ledger_failed": True}
         return {"inherited": inherit_relations(states, inputs, relations), "ledger_failed": False}
@@ -169,7 +169,7 @@ def _plan_node(
         retrieved: dict[ProposalReference, tuple[ProposalReference, ...]] = {}
         if ranking is not None and alone and clusters:
             try:
-                measured = await ranking.index.measure_related(
+                measured = await ranking.index.find_related_scores(
                     inputs.note_id, related_probes(inputs, alone)
                 )
                 retrieved = rank_representatives(inputs, alone, clusters, measured, ranking.policy)

@@ -34,10 +34,10 @@ class RelationEventRepository(ABC):
     """
 
     @abstractmethod
-    async def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]: ...
+    async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEvent, ...]: ...
 
     @abstractmethod
-    async def append_events(
+    async def save_all(
         self, note_id: Tsid, expected_length: int, events: Sequence[RelationEvent]
     ) -> None:
         """사건 묶음을 전부 덧붙이거나 하나도 덧붙이지 않습니다.
@@ -50,13 +50,13 @@ class RelationEventRepository(ABC):
             RelationLedgerConflictError: 저장된 이력 길이가 `expected_length`와 다를 때입니다.
         """
 
-    async def load_relation_states(self, note_id: Tsid) -> dict[RelationEdge, RelationState]:
+    async def find_states_by_note_id(self, note_id: Tsid) -> dict[RelationEdge, RelationState]:
         """회의의 관계마다 이력을 접은 현재 상태입니다. 회의 뒤 분석이 읽는 자리입니다.
 
         Raises:
             RelationHistoryError: 이력이 관계 생애주기 규칙을 어길 때입니다.
         """
-        return fold_relation_events(await self.load_events(note_id))
+        return fold_relation_events(await self.find_all_by_note_id(note_id))
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,10 +86,10 @@ class RelationQueueRepository(ABC):
         """
 
     @abstractmethod
-    async def load_judged_propositions(self, note_id: Tsid) -> frozenset[str]: ...
+    async def find_judged_by_note_id(self, note_id: Tsid) -> frozenset[str]: ...
 
     @abstractmethod
-    async def record_judged_propositions(self, note_id: Tsid, propositions: Sequence[str]) -> None:
+    async def save_judged(self, note_id: Tsid, propositions: Sequence[str]) -> None:
         """덧붙이기만 합니다. 이미 기록된 명제를 다시 넣어도 됩니다."""
 
 

@@ -19,14 +19,14 @@ class FakeDeletedNotes:
         self.purged: list[NoteDeletionDto] = []
         self.rows = rows
 
-    async def purge(self, deletion: NoteDeletionDto) -> int:
+    async def delete_by_note(self, deletion: NoteDeletionDto) -> int:
         self.purged.append(deletion)
         return self.rows
 
-    async def purge_if_deleted(self, note_id: Tsid) -> bool:
+    async def delete_if_marked(self, note_id: Tsid) -> bool:
         raise AssertionError("소비자는 부르지 않습니다")
 
-    async def sweep_recent(self, since: datetime) -> Mapping[Tsid, int]:
+    async def delete_recently_marked(self, since: datetime) -> Mapping[Tsid, int]:
         self.since = since
         return self.swept
 

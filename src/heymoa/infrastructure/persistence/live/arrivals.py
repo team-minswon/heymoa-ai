@@ -25,7 +25,7 @@ __all__ = ["RelationQueueDao"]
 @component
 class RelationQueueDao(BaseDao, RelationQueueRepository):
     @transactional(READ_ONLY)
-    def load_judged_propositions(self, note_id: Tsid) -> frozenset[str]:
+    def find_judged_by_note_id(self, note_id: Tsid) -> frozenset[str]:
         judged = current_session().scalar(
             select(LiveProgressRecord.relation_judged).where(LiveProgressRecord.note_id == note_id)
         )
@@ -56,7 +56,7 @@ class RelationQueueDao(BaseDao, RelationQueueRepository):
         )
 
     @transactional()
-    def record_judged_propositions(self, note_id: Tsid, propositions: Sequence[str]) -> None:
+    def save_judged(self, note_id: Tsid, propositions: Sequence[str]) -> None:
         column = LiveProgressRecord.relation_judged
         session = current_session()
         session.execute(ensure_progress_statement(note_id))

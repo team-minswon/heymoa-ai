@@ -81,7 +81,7 @@ class ProposalIndexDao(BaseDao, ProposalIndexWriter, ProposalIndexReader):
         self._revival_batches = revival_batches
 
     @transactional(READ_ONLY)
-    def measure_axes(self, probe: ShortlistQueryDto) -> tuple[ProposalScoreDto, ...]:
+    def find_scores(self, probe: ShortlistQueryDto) -> tuple[ProposalScoreDto, ...]:
         """검색 축을 한 질의로 잽니다.
 
         **색인을 타는 자리가 아닙니다.** 회의 하나의 후보는 100 남짓이라 `note_id` 색인으로
@@ -118,7 +118,7 @@ class ProposalIndexDao(BaseDao, ProposalIndexWriter, ProposalIndexReader):
             )
         )
 
-    async def measure_related(
+    async def find_related_scores(
         self, note_id: Tsid, probes: Sequence[RelatedQueryDto]
     ) -> tuple[tuple[ProposalScoreDto, ...], ...]:
         if not probes:
@@ -174,7 +174,7 @@ class ProposalIndexDao(BaseDao, ProposalIndexWriter, ProposalIndexReader):
         return tuple(tuple(axes) for axes in measured)
 
     @transactional()
-    def upsert_proposals(self, note_id: Tsid, proposals: Sequence[Proposal]) -> None:
+    def upsert_all(self, note_id: Tsid, proposals: Sequence[Proposal]) -> None:
         """새 명제와 판이 오른 명제만 씁니다. 판이 같으면 본문·상태도 같습니다.
 
         스냅숏은 cycle 마다 명제 전부를 줍니다. 전부 쓰면 실제 회의 12 개에서 최종 명제의
@@ -214,7 +214,7 @@ class ProposalIndexDao(BaseDao, ProposalIndexWriter, ProposalIndexReader):
         ).limit(limit)
         return tuple(parse_tsid(note_id) for note_id in current_session().scalars(statement))
 
-    async def fill_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFillDto:
+    async def update_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFillDto:
         candidates, units = await self._load_pending(note_id, limit)
         texts = [body for _, body in (*candidates, *units)]
         if not texts:

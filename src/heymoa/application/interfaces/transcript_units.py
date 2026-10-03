@@ -27,7 +27,7 @@ class TranscriptUnitRepository(ABC):
     """저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다."""
 
     @abstractmethod
-    async def record_batch(self, unit: BatchUnitDto) -> bool:
+    async def save_batch(self, unit: BatchUnitDto) -> bool:
         """배치 하나를 표준 단위로 남깁니다. **임베딩 없이 먼저 섭니다.**
 
         같은 구간을 두 번 적어도 행은 한 벌입니다 — apply 재전송이 실제로 그 경로입니다.
@@ -38,7 +38,7 @@ class TranscriptUnitRepository(ABC):
         """
 
     @abstractmethod
-    async def load_lines(
+    async def find_lines(
         self, note_id: Tsid, from_sequence: int, to_sequence: int
     ) -> tuple[Utterance, ...]:
         """배치로 남긴 전사 줄을 sequence 순으로 읽습니다. 남기지 못한 줄은 빠집니다.

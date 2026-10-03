@@ -149,7 +149,7 @@ def _retrieve_node(
         model_input = state[INPUT]
         query = build_retrieval_query(model_input, policy.retrieval_scope)
         embedding = await vectors.embed_query(query) if vectors is not None else None
-        measured = await index.measure_axes(ShortlistQueryDto(snapshot.note_id, query, embedding))
+        measured = await index.find_scores(ShortlistQueryDto(snapshot.note_id, query, embedding))
         return {
             INPUT: retrieve_proposals(model_input, snapshot.proposals, measured, tokenizer, policy)
         }

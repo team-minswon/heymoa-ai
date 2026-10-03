@@ -51,12 +51,12 @@ class LiveProgressDao(BaseDao, LiveProgressRepository):
         self._clock = clock
 
     @transactional(READ_ONLY)
-    def load_progress(self, note_id: Tsid) -> LiveProgressDto | None:
+    def find_by_note_id(self, note_id: Tsid) -> LiveProgressDto | None:
         record = current_session().get(LiveProgressRecord, note_id)
         return None if record is None else record.to_progress()
 
     @transactional(READ_ONLY)
-    def load_state(self, note_id: Tsid) -> LiveNoteStateDto:
+    def find_state_by_note_id(self, note_id: Tsid) -> LiveNoteStateDto:
         statement = (
             _state_query(self._clock())
             .where(LiveProgressRecord.note_id == note_id)
@@ -67,7 +67,7 @@ class LiveProgressDao(BaseDao, LiveProgressRepository):
         return LiveNoteStateDto(None, None) if row is None else _to_state(*row)
 
     @transactional(READ_ONLY)
-    def load_states(self, note_ids: Sequence[Tsid]) -> dict[Tsid, LiveNoteStateDto]:
+    def find_states_by_note_ids(self, note_ids: Sequence[Tsid]) -> dict[Tsid, LiveNoteStateDto]:
         """열린 시도는 회의마다 하나뿐이라(`ix_live_context_attempts_open`) 한 줄씩 옵니다."""
         if not note_ids:
             return {}
@@ -76,7 +76,7 @@ class LiveProgressDao(BaseDao, LiveProgressRepository):
         return {row[0].note_id: _to_state(*row) for row in rows}
 
     @transactional(READ_ONLY)
-    def find_pending_notes(self) -> tuple[Tsid, ...]:
+    def find_pending_note_ids(self) -> tuple[Tsid, ...]:
         """아직 밀린 회의입니다. **둘을 합집합으로 뽑습니다.**
 
         하나로 `OR` 하면 어느 쪽 부분 색인도 못 씁니다. 갈라 두면 각 갈래가 자기 색인을
@@ -102,7 +102,7 @@ class LiveProgressDao(BaseDao, LiveProgressRepository):
         return tuple(current_session().scalars(statement).all())
 
     @transactional()
-    def save_boundary(self, note_id: Tsid, boundary_sequence: int) -> LiveProgressDto:
+    def update_boundary(self, note_id: Tsid, boundary_sequence: int) -> LiveProgressDto:
         if boundary_sequence < 0:
             raise ValueError("종료 경계는 음수일 수 없습니다")
         statement = boundary_upsert_statement(note_id, boundary_sequence)
@@ -112,14 +112,16 @@ class LiveProgressDao(BaseDao, LiveProgressRepository):
         return record.to_progress()
 
     @transactional()
-    def block_lane(self, note_id: Tsid, *, status: LaneStatus, failure: str) -> LiveProgressDto:
+    def update_lane_blocked(
+        self, note_id: Tsid, *, status: LaneStatus, failure: str
+    ) -> LiveProgressDto:
         if status is LaneStatus.ACTIVE or not failure:
             raise ValueError("차단 상태와 실패 원인이 필요합니다")
         statement = lane_upsert_statement(note_id, status, failure)
         return current_session().scalars(statement).one().to_progress()
 
     @transactional()
-    def resume_lane(self, note_id: Tsid) -> LiveProgressDto:
+    def update_lane_active(self, note_id: Tsid) -> LiveProgressDto:
         record = current_session().scalar(
             select(LiveProgressRecord)
             .where(LiveProgressRecord.note_id == note_id)
@@ -132,7 +134,7 @@ class LiveProgressDao(BaseDao, LiveProgressRepository):
         return record.to_progress()
 
     @transactional()
-    def resume_auth_blocked(self) -> tuple[Tsid, ...]:
+    def update_auth_blocked_lanes_active(self) -> tuple[Tsid, ...]:
         statement = (
             update(LiveProgressRecord)
             .where(LiveProgressRecord.lane_status == LaneStatus.BLOCKED_AUTH)
@@ -142,7 +144,7 @@ class LiveProgressDao(BaseDao, LiveProgressRepository):
         return tuple(current_session().scalars(statement).all())
 
     @transactional(READ_ONLY)
-    def count_deliveries(self, note_id: Tsid, from_sequence: int) -> int:
+    def count_deliveries_by_note_id(self, note_id: Tsid, from_sequence: int) -> int:
         statement = select(func.count()).where(
             LiveAttemptRecord.note_id == note_id,
             LiveAttemptRecord.from_sequence == from_sequence,
@@ -154,7 +156,7 @@ class LiveProgressDao(BaseDao, LiveProgressRepository):
         return int(current_session().scalar(statement) or 0)
 
     @transactional(READ_ONLY)
-    def load_processed_ranges(self, note_id: Tsid) -> tuple[tuple[int, int], ...]:
+    def find_processed_ranges_by_note_id(self, note_id: Tsid) -> tuple[tuple[int, int], ...]:
         statement = (
             select(LiveAttemptRecord.from_sequence, LiveAttemptRecord.to_sequence)
             .where(
@@ -166,7 +168,7 @@ class LiveProgressDao(BaseDao, LiveProgressRepository):
         return tuple((start, end) for start, end in current_session().execute(statement))
 
     @transactional(READ_ONLY)
-    def find_waiting(self, note_id: Tsid, now: datetime) -> tuple[AttemptDto, ...]:
+    def find_waiting_attempts(self, note_id: Tsid, now: datetime) -> tuple[AttemptDto, ...]:
         statement = (
             select(LiveAttemptRecord)
             .where(
@@ -179,7 +181,7 @@ class LiveProgressDao(BaseDao, LiveProgressRepository):
         return tuple(record.to_attempt() for record in current_session().scalars(statement))
 
     @transactional()
-    def record_relay(
+    def update_relayed_attempts(
         self, at: datetime, resolved: Sequence[Tsid], relayed: Mapping[Tsid, datetime]
     ) -> None:
         session = current_session()
@@ -197,7 +199,7 @@ class LiveProgressDao(BaseDao, LiveProgressRepository):
             )
 
     @transactional()
-    def pull_waiting(
+    def update_waiting_attempts_due(
         self, note_id: Tsid, at: datetime, span: tuple[int, int] | None = None
     ) -> tuple[AttemptDto, ...]:
         attempt = LiveAttemptRecord
@@ -214,7 +216,7 @@ class LiveProgressDao(BaseDao, LiveProgressRepository):
         return tuple(sorted(pulled, key=lambda a: a.from_sequence))
 
     @transactional()
-    def save_started(self, attempt: AttemptDto) -> bool:
+    def save_started_attempt(self, attempt: AttemptDto) -> bool:
         if attempt.status is not AttemptStatus.STARTED:
             raise ValueError("STARTED 시도만 세울 수 있습니다")
         session = current_session()
@@ -222,7 +224,7 @@ class LiveProgressDao(BaseDao, LiveProgressRepository):
         return session.scalar(open_attempt_statement(attempt, self._clock())) is not None
 
     @transactional()
-    def record_processed(self, attempt: AttemptDto) -> None:
+    def update_attempt_processed(self, attempt: AttemptDto) -> None:
         if attempt.status is not AttemptStatus.PROCESSED:
             raise ValueError("PROCESSED 시도만 기록할 수 있습니다")
         record, progress = _lock_open(current_session(), attempt)
@@ -234,7 +236,7 @@ class LiveProgressDao(BaseDao, LiveProgressRepository):
         )
 
     @transactional()
-    def record_failed(self, attempt: AttemptDto, *, advance_watermark: bool) -> None:
+    def update_attempt_failed(self, attempt: AttemptDto, *, advance_watermark: bool) -> None:
         if attempt.status is not AttemptStatus.FAILED:
             raise ValueError("FAILED 시도만 기록할 수 있습니다")
         session = current_session()

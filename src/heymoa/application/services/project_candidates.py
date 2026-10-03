@@ -137,12 +137,12 @@ class ProjectCandidates:
             KnowledgeReadError: 색인을 읽는 사이 다른 교체가 색인을 그 승인 버전에서 옮겼을 때 CONFLICT.
                 옛 교체는 색인을 되돌리지 못하므로, 다 읽은 뒤에도 같은 버전이면 읽는 내내 그 버전입니다.
         """
-        measured = await self._index.measure_eligible(inputs.project_id, proposals, self._floor)
+        measured = await self._index.find_eligible_scores(inputs.project_id, proposals, self._floor)
         eligible = measured.per_query
         chosen = tuple(self._candidates_of(items) for items in eligible)
         start = tuple(dict.fromkeys(reference for references in chosen for reference in references))
         targets, relations = await self._expand_targets(reader, inputs.project_id, version, start)
-        if await self._index.load_version(inputs.project_id) != version:
+        if await self._index.find_version(inputs.project_id) != version:
             raise KnowledgeReadError(KnowledgeReadFailure.CONFLICT)
         sources = tuple(
             ProjectRelationSource(
@@ -170,7 +170,10 @@ class ProjectCandidates:
         """후보를 색인에서 읽고 저장된 관계를 따라 현재 이웃을 더합니다. 관계는 실은 항목끼리의 것만 둡니다."""
         if not start:
             return {}, ()
-        targets = {item.reference: item for item in await self._index.load_items(project_id, start)}
+        targets = {
+            item.reference: item
+            for item in await self._index.find_all_by_references(project_id, start)
+        }
         traversal = await self._graph.traverse(
             reader,
             GraphTraversal(

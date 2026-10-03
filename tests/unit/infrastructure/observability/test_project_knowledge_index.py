@@ -32,25 +32,25 @@ class _Index:
             raise self.error
         return value
 
-    async def load_version(self, project_id: Tsid) -> int | None:
+    async def find_version(self, project_id: Tsid) -> int | None:
         return await self._answer(3)
 
-    async def replace_items(
+    async def replace_all(
         self, project_id: Tsid, approval_version: int, items: tuple[ApprovedItem, ...]
     ) -> None:
         await self._answer(None)
 
-    async def load_items(
+    async def find_all_by_references(
         self, project_id: Tsid, references: tuple[ApprovedReference, ...]
     ) -> tuple[ApprovedItem, ...]:
         return await self._answer(())
 
-    async def measure_axes(
+    async def find_scores(
         self, project_id: Tsid, queries: tuple[str, ...]
     ) -> tuple[tuple[KnowledgeScoreDto, ...], ...]:
         return await self._answer(((),))
 
-    async def measure_eligible(
+    async def find_eligible_scores(
         self, project_id: Tsid, proposals: tuple[MeetingProposal, ...], floor: ScoreFloorDto
     ) -> EligibleScoresDto:
         return await self._answer(EligibleScoresDto(((),), 0))
@@ -78,13 +78,13 @@ async def test_다섯_메서드의_반환과_시간은_관측_장애에도_보�
     recorder = Recorder(broken)
     measured = _measured(_Index(), recorder)
 
-    version = await measured.load_version(PROJECT)
-    await measured.replace_items(PROJECT, 3, ())
+    version = await measured.find_version(PROJECT)
+    await measured.replace_all(PROJECT, 3, ())
     returned = (
         version,
-        await measured.load_items(PROJECT, ()),
-        await measured.measure_axes(PROJECT, ("질의",)),
-        await measured.measure_eligible(PROJECT, (), ScoreFloorDto(0.1, 0.5)),
+        await measured.find_all_by_references(PROJECT, ()),
+        await measured.find_scores(PROJECT, ("질의",)),
+        await measured.find_eligible_scores(PROJECT, (), ScoreFloorDto(0.1, 0.5)),
     )
 
     assert (returned, recorder.calls) == (
@@ -102,11 +102,11 @@ async def test_다섯_메서드의_반환과_시간은_관측_장애에도_보�
 async def test_실패는_오류_유형으로_취소는_따로_보고하고_그대로_올립니다() -> None:
     recorder = Recorder()
     with pytest.raises(ValueError):
-        await _measured(_Index(ValueError("벡터 수가 다릅니다")), recorder).measure_axes(
+        await _measured(_Index(ValueError("벡터 수가 다릅니다")), recorder).find_scores(
             PROJECT, ("질의",)
         )
     with pytest.raises(asyncio.CancelledError):
-        await _measured(_Index(asyncio.CancelledError()), recorder).replace_items(PROJECT, 3, ())
+        await _measured(_Index(asyncio.CancelledError()), recorder).replace_all(PROJECT, 3, ())
 
     assert recorder.calls == [
         ("measure_axes", "failure", "ValueError", 125.0),
@@ -124,7 +124,7 @@ async def test_지표에_연산_결과_오류_유형과_소요_시간을_남깁�
             monotonic=count(0, 0.125).__next__,
         )
         with pytest.raises(ValueError):
-            await measured.measure_axes(PROJECT, ("질의",))
+            await measured.find_scores(PROJECT, ("질의",))
         data = reader.get_metrics_data()
         values = {
             metric.name: (

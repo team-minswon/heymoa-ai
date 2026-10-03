@@ -49,13 +49,13 @@ class ProjectResultNotifier(Protocol):
 class ProjectAnalysisRunRepository(Protocol):
     """저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다."""
 
-    async def accept(self, job: ProjectAnalysisJob) -> ProjectAnalysisRunDto:
+    async def get_or_create(self, job: ProjectAnalysisJob) -> ProjectAnalysisRunDto:
         """같은 요청은 첫 실행을 반환합니다. 다른 입력·목적·callback 주소는 충돌입니다.
         이전 실행은 같은 프로젝트·목적의 종결 실행이어야 합니다. token은 보관하지 않습니다.
         """
         ...
 
-    async def load(self, run_id: Tsid) -> ProjectAnalysisRunDto | None:
+    async def find_by_id(self, run_id: Tsid) -> ProjectAnalysisRunDto | None:
         """없는 실행만 None이며 조회·손상 오류는 전파합니다."""
         ...
 
@@ -78,7 +78,7 @@ class ProjectAnalysisRunRepository(Protocol):
         """소유자가 임대 만료를 보관소 시계의 지금으로 당깁니다. owner 가 다르면 충돌입니다."""
         ...
 
-    async def save_result(
+    async def update_result(
         self,
         run_id: Tsid,
         owner: Tsid,

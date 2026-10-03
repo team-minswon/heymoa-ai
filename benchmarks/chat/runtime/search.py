@@ -48,10 +48,10 @@ class FakeSearch(TranscriptIndexWriter, TranscriptReader):
         """케이스 전사와 심은 검색 결과로 만듭니다(`case_passages`)."""
         return cls(case_passages(case, line_interval_ms), min_term_chars=min_term_chars)
 
-    async def covered_by_live(self, note_id: str, segment_ids: Sequence[str]) -> bool:
+    async def exists_covering_batches(self, note_id: str, segment_ids: Sequence[str]) -> bool:
         return False
 
-    async def reindex(self, note_id: str, chunks: Sequence[Any]) -> None:
+    async def replace_all(self, note_id: str, chunks: Sequence[Any]) -> None:
         """평가는 색인을 안 합니다. 케이스 전사를 들고 시작합니다."""
 
     async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:

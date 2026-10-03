@@ -177,7 +177,7 @@ async def test_관계_판정이_실패해도_분류_시도는_처리로_닫힙�
 
 
 class _UnreadableLedger(FakeRelationLedger):
-    async def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
+    async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
         raise RuntimeError("이력 장애")
 
 

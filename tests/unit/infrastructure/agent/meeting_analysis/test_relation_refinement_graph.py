@@ -44,7 +44,7 @@ class Silent:
 
 
 class BrokenLedger(FakeRelationLedger):
-    async def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
+    async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
         raise RelationLedgerError
 
 
@@ -55,7 +55,7 @@ class StatesLedger(FakeRelationLedger):
         super().__init__()
         self._states = states
 
-    async def load_relation_states(self, note_id: Tsid) -> dict[RelationEdge, RelationState]:
+    async def find_states_by_note_id(self, note_id: Tsid) -> dict[RelationEdge, RelationState]:
         return self._states
 
 

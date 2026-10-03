@@ -69,8 +69,8 @@ async def _pull(
     database = TransactionRunner(create_engine(DatabaseSettings().url), OtelTransactionMetrics())
     try:
         repository = LiveProgressDao(database)
-        pulled = await repository.pull_waiting(note_id, datetime.now(UTC), span)
-        return pulled, await repository.load_progress(note_id)
+        pulled = await repository.update_waiting_attempts_due(note_id, datetime.now(UTC), span)
+        return pulled, await repository.find_by_note_id(note_id)
     finally:
         database.engine.dispose()
 

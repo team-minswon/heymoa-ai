@@ -95,26 +95,26 @@ class _Index:
         self.replaced: list[tuple[int, tuple[ApprovedItem, ...]]] = []
         self.queries: list[tuple[str, ...]] = []
 
-    async def load_version(self, project_id: Tsid) -> int | None:
+    async def find_version(self, project_id: Tsid) -> int | None:
         return self.version
 
-    async def replace_items(
+    async def replace_all(
         self, project_id: Tsid, approval_version: int, items: tuple[ApprovedItem, ...]
     ) -> None:
         self.replaced.append((approval_version, items))
         self.version = approval_version
 
-    async def load_items(
+    async def find_all_by_references(
         self, project_id: Tsid, references: tuple[ApprovedReference, ...]
     ) -> tuple[ApprovedItem, ...]:
         return tuple(entry for entry in self.items if entry.reference in references)
 
-    async def measure_axes(
+    async def find_scores(
         self, project_id: Tsid, queries: tuple[str, ...]
     ) -> tuple[tuple[KnowledgeScoreDto, ...], ...]:
         raise AssertionError("프로젝트 대비는 문턱을 넘은 축만 잽니다")
 
-    async def measure_eligible(
+    async def find_eligible_scores(
         self, project_id: Tsid, proposals: tuple[MeetingProposal, ...], floor: ScoreFloorDto
     ) -> EligibleScoresDto:
         queries = tuple(proposal.content for proposal in proposals)
@@ -395,12 +395,12 @@ class _FailingOnRecollection(_Index):
         super().__init__(version=VERSION, moves=(None,))
         self.error = error
 
-    async def measure_eligible(
+    async def find_eligible_scores(
         self, project_id: Tsid, proposals: tuple[MeetingProposal, ...], floor: ScoreFloorDto
     ) -> EligibleScoresDto:
         if self.queries:
             raise self.error
-        return await super().measure_eligible(project_id, proposals, floor)
+        return await super().find_eligible_scores(project_id, proposals, floor)
 
 
 @pytest.mark.parametrize(

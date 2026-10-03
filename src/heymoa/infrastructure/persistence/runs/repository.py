@@ -37,7 +37,7 @@ class AnalysisRunDao[RunT: _LeasedRun](BaseDao):
     missing: ClassVar[type[Exception]]
 
     @transactional(READ_ONLY)
-    def load(self, run_id: Tsid) -> RunT | None:
+    def find_by_id(self, run_id: Tsid) -> RunT | None:
         record: Any = current_session().scalar(
             select(self.record_type).where(self.record_type.run_id == run_id)
         )

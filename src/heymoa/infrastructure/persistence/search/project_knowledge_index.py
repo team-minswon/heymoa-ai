@@ -72,13 +72,13 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
         self._embedding_batch = embedding_batch
 
     @transactional(READ_ONLY)
-    def load_version(self, project_id: Tsid) -> int | None:
+    def find_version(self, project_id: Tsid) -> int | None:
         version = current_session().scalar(
             select(_VERSION.approval_version).where(_VERSION.project_id == str(project_id))
         )
         return None if version is None else int(version)
 
-    async def replace_items(
+    async def replace_all(
         self, project_id: Tsid, approval_version: int, items: tuple[ApprovedItem, ...]
     ) -> None:
         if not await self._replace_rows(project_id, approval_version, items):
@@ -86,7 +86,7 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
         await self._fill_embeddings(project_id)
         await self._save_version(project_id, approval_version)
 
-    async def load_items(
+    async def find_all_by_references(
         self, project_id: Tsid, references: tuple[ApprovedReference, ...]
     ) -> tuple[ApprovedItem, ...]:
         if not references:
@@ -94,7 +94,7 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
         loaded = await self._load_items(project_id, references)
         return tuple(loaded[reference] for reference in references if reference in loaded)
 
-    async def measure_axes(
+    async def find_scores(
         self, project_id: Tsid, queries: tuple[str, ...]
     ) -> tuple[tuple[KnowledgeScoreDto, ...], ...]:
         if not queries or not await self._count_items(project_id):
@@ -102,7 +102,7 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
         vectors = await self._embed(list(queries))
         return await self._measure(project_id, queries, vectors, _EVERY_PAIR)
 
-    async def measure_eligible(
+    async def find_eligible_scores(
         self, project_id: Tsid, proposals: tuple[MeetingProposal, ...], floor: ScoreFloorDto
     ) -> EligibleScoresDto:
         items = await self._count_items(project_id) if proposals else 0

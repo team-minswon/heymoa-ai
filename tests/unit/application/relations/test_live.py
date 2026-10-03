@@ -46,10 +46,10 @@ class _Index(ProposalIndexReader):
         self.calls: list[tuple[RelatedQueryDto, ...]] = []
         self._surface = surface or {}
 
-    async def measure_axes(self, probe: ShortlistQueryDto) -> tuple[ProposalScoreDto, ...]:
+    async def find_scores(self, probe: ShortlistQueryDto) -> tuple[ProposalScoreDto, ...]:
         raise AssertionError("관계 후보는 measure_related 로 잽니다")
 
-    async def measure_related(
+    async def find_related_scores(
         self, note_id: Tsid, probes: Sequence[RelatedQueryDto]
     ) -> tuple[tuple[ProposalScoreDto, ...], ...]:
         self.calls.append(tuple(probes))

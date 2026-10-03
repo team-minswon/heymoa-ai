@@ -28,13 +28,15 @@ class _Repository(FakeLiveProgresses):
         """거르기를 지나 잠근 뒤 상태를 다시 읽은 회의입니다."""
         return [str(note_id) for note_id in self.loaded]
 
-    async def load_state(self, note_id: Tsid) -> LiveNoteStateDto:
+    async def find_state_by_note_id(self, note_id: Tsid) -> LiveNoteStateDto:
         self.loaded.append(note_id)
-        return await super().load_state(note_id)
+        return await super().find_state_by_note_id(note_id)
 
-    async def load_states(self, note_ids: Sequence[Tsid]) -> dict[Tsid, LiveNoteStateDto]:
+    async def find_states_by_note_ids(
+        self, note_ids: Sequence[Tsid]
+    ) -> dict[Tsid, LiveNoteStateDto]:
         self.batches.append(tuple(note_ids))
-        return await super().load_states(note_ids)
+        return await super().find_states_by_note_ids(note_ids)
 
 
 def _progress(
@@ -137,7 +139,9 @@ async def test_한꺼번에_못_읽으면_거르지_않고_회의마다_잠가�
     """**거르기가 격리를 무너뜨리면 안 됩니다.** 전에는 한 회의의 읽기 실패가 그 회의만 멈췄습니다."""
 
     class _Broken(_Repository):
-        async def load_states(self, note_ids: Sequence[Tsid]) -> dict[Tsid, LiveNoteStateDto]:
+        async def find_states_by_note_ids(
+            self, note_ids: Sequence[Tsid]
+        ) -> dict[Tsid, LiveNoteStateDto]:
             await asyncio.sleep(0)
             raise RuntimeError("attempt row 가 불변식을 어깁니다")
 

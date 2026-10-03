@@ -103,7 +103,7 @@ async def test_새_요청은_생성하고_전달한_뒤_참입니다(
 
     assert await service.execute_queued(job.request, REQUESTED_AT) is True
 
-    run = await ProjectAnalysisRunDao(database).accept(job)
+    run = await ProjectAnalysisRunDao(database).get_or_create(job)
     assert (run.status, generation.calls, notifier.runs) == (
         ProjectRunStatus.TERMINAL,
         1,
@@ -115,7 +115,7 @@ async def test_다른_태스크의_임대가_남았으면_생성도_전달도_�
     database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
     runs = ProjectAnalysisRunDao(database)
-    await runs.accept(job)
+    await runs.get_or_create(job)
     await runs.start(job.run_id, new_tsid(), 60)
     generation, notifier = Generation(), Notifier()
 
@@ -172,7 +172,7 @@ async def test_끊긴_실행은_처음부터_한_번_다시_돕니다(
     database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
     runs = ProjectAnalysisRunDao(database)
-    await runs.accept(job)
+    await runs.get_or_create(job)
     await runs.start(job.run_id, new_tsid(), -1)
     generation, notifier = Generation(), Notifier()
 
@@ -188,7 +188,7 @@ async def test_두_번째로_끊기면_중단으로_종결해_보냅니다(
     database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
     runs = ProjectAnalysisRunDao(database)
-    await runs.accept(job)
+    await runs.get_or_create(job)
     await runs.start(job.run_id, new_tsid(), -1)
     assert await runs.restart_stale(job.run_id) is not None
     await runs.start(job.run_id, new_tsid(), -1)
@@ -252,7 +252,7 @@ async def test_종료로_취소된_실행은_재시작_횟수를_쓰지_않고_�
 
     await _cancel_mid_run(service, generation, job)
 
-    run = await ProjectAnalysisRunDao(database).accept(job)
+    run = await ProjectAnalysisRunDao(database).get_or_create(job)
     assert (run.status, run.owner, run.restarted) == (ProjectRunStatus.ACCEPTED, None, False)
 
 
@@ -287,7 +287,7 @@ async def test_종료_정리가_실패하면_WARNING_만_남기고_취소를_올
     with caplog.at_level(logging.WARNING):
         await _cancel_mid_run(service, generation, job)
 
-    run = await runs.accept(job)
+    run = await runs.get_or_create(job)
     assert (run.status, run.is_leased(datetime.now(UTC))) == (ProjectRunStatus.RUNNING, True), (
         "못 되돌렸으니 다음 수신이 임대 만료 뒤에 끊긴 실행으로 넘겨받습니다"
     )
@@ -306,12 +306,12 @@ async def test_다른_태스크가_먼저_넘겨받았으면_전달_없이_거�
                 raise ProjectRunConflictError("다른 태스크가 먼저 시작")
             return await super().start(run_id, owner, lease_seconds)
 
-        async def save_result(
+        async def update_result(
             self, run_id: Tsid, owner: Tsid, result: Any
         ) -> ProjectAnalysisRunDto:
             if step == "save_result":
                 raise ProjectRunConflictError("다른 태스크가 넘겨받음")
-            return await super().save_result(run_id, owner, result)
+            return await super().update_result(run_id, owner, result)
 
     notifier = Notifier()
     service = build(database, Generation(), notifier, runs=Taken(database))
@@ -400,7 +400,7 @@ async def test_다시_보내도_같은_거절이면_종결로_두고_메시지�
         assert await service.execute_queued(job.request, REQUESTED_AT) is True
         assert await service.execute_queued(job.request, REQUESTED_AT) is True
 
-    run = await ProjectAnalysisRunDao(database).accept(job)
+    run = await ProjectAnalysisRunDao(database).get_or_create(job)
     assert (run.status, generation.calls) == (ProjectRunStatus.TERMINAL, 1)
 
 

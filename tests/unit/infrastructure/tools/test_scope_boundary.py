@@ -49,7 +49,7 @@ class _Search:
         self.scopes: list[NoteScope] = []
         self._hits = hits or []
 
-    async def reindex(self, note_id: str, chunks: Any) -> None: ...
+    async def replace_all(self, note_id: str, chunks: Any) -> None: ...
 
     async def find_similar(self, scope: NoteScope, query: str, limit: int) -> list[RetrievedHitDto]:
         self.scopes.append(scope)

@@ -63,14 +63,14 @@ class MeetingExecution:
 
     async def accept(self, request: MeetingAnalysisRequest) -> MeetingAnalysisRunDto:
         """생성 없이 접수 상태를 반환하며 임대가 지난 미완료 실행만 종결합니다."""
-        run = await self._runs.accept(self._job(request))
+        run = await self._runs.get_or_create(self._job(request))
         taken = await self._take_over(run, self._runs.interrupt_stale)
         return taken if taken is not None else run
 
     async def execute(self, request: MeetingAnalysisRequest) -> MeetingAnalysisRunDto:
         """동일 요청의 생성은 한 번만 시작하며 재전달은 보관 결과를 사용합니다."""
         job = self._job(request)
-        run = await self._runs.accept(job)
+        run = await self._runs.get_or_create(job)
         run, _ = await self._execute(job, run, request, queued=False, requested_at=None)
         return run
 
@@ -82,7 +82,7 @@ class MeetingExecution:
         취소되면 그 한 번을 쓰지 않도록 새 접수로 되돌립니다 — 배포가 연달아 와도 실패로 굳지 않습니다.
         """
         job = self._job(request)
-        run = await self._runs.accept(job)
+        run = await self._runs.get_or_create(job)
         _, delivered = await self._execute(
             job, run, request, queued=True, requested_at=requested_at
         )
@@ -196,7 +196,7 @@ class MeetingExecution:
     ) -> MeetingAnalysisRunDto:
         async with aclosing(self._generation.generate_regions(job, failure)) as outcomes:
             async for region, outcome in outcomes:
-                run = await self._runs.save_region(run.run_id, owner, region, outcome)
+                run = await self._runs.update_region(run.run_id, owner, region, outcome)
         # 생성 스트림이 일찍 끝나도 누락을 성공으로 읽지 않습니다.
         run = await self._interrupt(run)
         _log_regions(run)
@@ -259,7 +259,7 @@ class MeetingExecution:
         if run.status is MeetingRunStatus.RUNNING:
             if run.owner is None:
                 raise ValueError("실행 중 기록에 소유자가 없습니다")
-            run = await self._runs.interrupt(run.run_id, run.owner)
+            run = await self._runs.update_interrupted(run.run_id, run.owner)
             # 생성 스트림이 요청 영역을 다 내지 않고 끝났습니다. 남은 영역을 중단으로 닫습니다.
             logger.warning("회의 분석 중단 종결: run_id=%s", run.run_id)
         return run
@@ -277,7 +277,7 @@ class MeetingExecution:
             )
 
     async def _load(self, run_id: Tsid) -> MeetingAnalysisRunDto:
-        run = await self._runs.load(run_id)
+        run = await self._runs.find_by_id(run_id)
         if run is None:
             raise MeetingRunConflictError("보관된 실행이 없습니다")
         return run

@@ -87,11 +87,11 @@ class Search:
     def note_ids(self) -> list[str]:
         return [note_id for note_id, _ in self.calls]
 
-    async def covered_by_live(self, note_id: str, segment_ids: Sequence[str]) -> bool:
+    async def exists_covering_batches(self, note_id: str, segment_ids: Sequence[str]) -> bool:
         self.coverage_asked.append((note_id, tuple(segment_ids)))
         return self.live_covered
 
-    async def reindex(self, note_id: str, chunks: Sequence[TranscriptUnit]) -> None:
+    async def replace_all(self, note_id: str, chunks: Sequence[TranscriptUnit]) -> None:
         if self.blocking is not None:
             await self.blocking.block()
         if self.breaks:
@@ -109,14 +109,14 @@ class Deleted(DeletedNoteRepository):
         self._deleted = set(deleted)
         self.checked: list[Tsid] = []
 
-    async def purge(self, deletion: NoteDeletionDto) -> int:
+    async def delete_by_note(self, deletion: NoteDeletionDto) -> int:
         raise AssertionError("실시간 lane 은 표식을 새로 세우지 않습니다")
 
-    async def purge_if_deleted(self, note_id: Tsid) -> bool:
+    async def delete_if_marked(self, note_id: Tsid) -> bool:
         self.checked.append(note_id)
         return note_id in self._deleted
 
-    async def sweep_recent(self, since: datetime) -> Mapping[Tsid, int]:
+    async def delete_recently_marked(self, since: datetime) -> Mapping[Tsid, int]:
         raise AssertionError("실시간 lane 은 안전망을 돌리지 않습니다")
 
 
@@ -194,11 +194,11 @@ class SnapshotShortlistIndex(ProposalIndexReader):
         self._by_note[snapshot.note_id] = snapshot.proposals
         return snapshot
 
-    async def measure_axes(self, probe: ShortlistQueryDto) -> tuple[ProposalScoreDto, ...]:
+    async def find_scores(self, probe: ShortlistQueryDto) -> tuple[ProposalScoreDto, ...]:
         self.probes.append(probe)
         return self._flat(probe.note_id)
 
-    async def measure_related(
+    async def find_related_scores(
         self, note_id: Tsid, probes: Sequence[RelatedQueryDto]
     ) -> tuple[tuple[ProposalScoreDto, ...], ...]:
         return tuple(self._flat(note_id) for _ in probes)

@@ -324,7 +324,7 @@ class LiveRelationService:
         )
         open_ids = {item.id.to_string() for item in snapshot.proposals if not item.closed}
         if closed := sorted(note.propositions - open_ids):
-            await self._arrivals.record_judged_propositions(note.note_id, closed)
+            await self._arrivals.save_judged(note.note_id, closed)
         return snapshot, ()
 
 

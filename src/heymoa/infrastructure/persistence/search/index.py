@@ -65,7 +65,7 @@ class TranscriptIndexDao(BaseDao, TranscriptIndexWriter):
         super().__init__(database)
         self._embeddings = embeddings
 
-    async def covered_by_live(self, note_id: str, segment_ids: Sequence[str]) -> bool:
+    async def exists_covering_batches(self, note_id: str, segment_ids: Sequence[str]) -> bool:
         # 덮을 것이 없으면 덮은 것이 아닙니다. 빈 전사에도 커터를 불러야 옛 조각이 지워집니다.
         if not segment_ids:
             return False
@@ -103,7 +103,7 @@ class TranscriptIndexDao(BaseDao, TranscriptIndexWriter):
         incomplete, segment_ids = current_session().execute(select(unembedded, covered)).one()
         return not incomplete and frozenset(segment_ids or ()) == wanted
 
-    async def reindex(self, note_id: str, chunks: Sequence[TranscriptUnit]) -> None:
+    async def replace_all(self, note_id: str, chunks: Sequence[TranscriptUnit]) -> None:
         vectors = (
             await self._embeddings.aembed_documents([chunk.text for chunk in chunks])
             if chunks

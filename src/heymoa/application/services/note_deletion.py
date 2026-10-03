@@ -26,7 +26,7 @@ class NoteDeletedHandler:
     async def __call__(self, payload: Mapping[str, Any]) -> None:
         """모양이 틀리면 `ValueError` 를 던집니다. 메시지가 남아 DLQ 로 갑니다."""
         deletion = _parse(payload)
-        rows = await self._notes.purge(deletion)
+        rows = await self._notes.delete_by_note(deletion)
         lag_ms = int((self._clock() - deletion.deleted_at).total_seconds() * 1000)
         logger.info(
             "삭제된 노트 정리 완료: note_id=%s rows=%d lag_ms=%d",
@@ -53,7 +53,7 @@ class DeletedNoteSweep:
         self._clock = clock
 
     async def tick(self) -> None:
-        swept = await self._notes.sweep_recent(self._clock() - SWEEP_WINDOW)
+        swept = await self._notes.delete_recently_marked(self._clock() - SWEEP_WINDOW)
         for note_id, rows in swept.items():
             logger.info("삭제된 노트의 되살아난 행을 지웠습니다: note_id=%s rows=%d", note_id, rows)
 

@@ -44,7 +44,7 @@ class ProposalSearchDao(BaseDao, ProposalReader):
         self._embeddings = embeddings
         self._threshold = threshold
 
-    async def find_proposals(
+    async def find_similar(
         self, scope: NoteScope, query: str, limit: int
     ) -> list[FoundProposalDto]:
         if not scope:

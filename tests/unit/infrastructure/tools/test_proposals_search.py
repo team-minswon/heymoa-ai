@@ -59,7 +59,7 @@ class _Index:
         self._found = list(found)
         self.asked: list[tuple[NoteScope, str]] = []
 
-    async def find_proposals(
+    async def find_similar(
         self, scope: NoteScope, query: str, limit: int
     ) -> list[FoundProposalDto]:
         self.asked.append((scope, query))

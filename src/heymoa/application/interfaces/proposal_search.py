@@ -18,7 +18,7 @@ class ProposalReader(ABC):
     """회의 중에 정리된 명제를 뜻으로 찾는 능력입니다. 무엇으로 찾는지는 구현이 정합니다."""
 
     @abstractmethod
-    async def find_proposals(
+    async def find_similar(
         self, scope: NoteScope, query: str, limit: int
     ) -> list[FoundProposalDto]:
         """범위 안의 명제를 가까운 순으로 돌려줍니다. 범위 밖 회의의 명제는 나오지 않습니다.

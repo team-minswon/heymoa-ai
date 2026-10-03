@@ -92,6 +92,6 @@ async def test_끝점이_철회되면_DB_원장의_제안이_무효로_이어집
     retract = Change(1, Operation.RETRACT, DECISION, None, None, ())
     await flow.run_relations(_snapshot(), (retract,))
 
-    states = await ledger.load_relation_states(NOTE)
+    states = await ledger.find_states_by_note_id(NOTE)
 
     assert states[EDGE].status is RelationStatus.INVALID

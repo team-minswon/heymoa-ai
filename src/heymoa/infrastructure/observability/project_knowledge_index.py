@@ -67,31 +67,33 @@ class MeasuredProjectKnowledgeIndex:
         self._recorder = recorder
         self._monotonic = monotonic
 
-    async def load_version(self, project_id: Tsid) -> int | None:
-        return await self._measured("load_version", self._inner.load_version(project_id))
+    async def find_version(self, project_id: Tsid) -> int | None:
+        return await self._measured("load_version", self._inner.find_version(project_id))
 
-    async def replace_items(
+    async def replace_all(
         self, project_id: Tsid, approval_version: int, items: tuple[ApprovedItem, ...]
     ) -> None:
         await self._measured(
-            "replace_items", self._inner.replace_items(project_id, approval_version, items)
+            "replace_items", self._inner.replace_all(project_id, approval_version, items)
         )
 
-    async def load_items(
+    async def find_all_by_references(
         self, project_id: Tsid, references: tuple[ApprovedReference, ...]
     ) -> tuple[ApprovedItem, ...]:
-        return await self._measured("load_items", self._inner.load_items(project_id, references))
+        return await self._measured(
+            "load_items", self._inner.find_all_by_references(project_id, references)
+        )
 
-    async def measure_axes(
+    async def find_scores(
         self, project_id: Tsid, queries: tuple[str, ...]
     ) -> tuple[tuple[KnowledgeScoreDto, ...], ...]:
-        return await self._measured("measure_axes", self._inner.measure_axes(project_id, queries))
+        return await self._measured("measure_axes", self._inner.find_scores(project_id, queries))
 
-    async def measure_eligible(
+    async def find_eligible_scores(
         self, project_id: Tsid, proposals: tuple[MeetingProposal, ...], floor: ScoreFloorDto
     ) -> EligibleScoresDto:
         return await self._measured(
-            "measure_eligible", self._inner.measure_eligible(project_id, proposals, floor)
+            "measure_eligible", self._inner.find_eligible_scores(project_id, proposals, floor)
         )
 
     async def _measured[T](self, operation: Operation, call: Coroutine[Any, Any, T]) -> T:

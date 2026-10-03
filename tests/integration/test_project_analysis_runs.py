@@ -75,7 +75,7 @@ async def test_동시_접수는_첫_실행으로_수렴합니다(
     results = []
 
     async def accept(value: ProjectAnalysisJob) -> None:
-        results.append(await runs.accept(value))
+        results.append(await runs.get_or_create(value))
 
     async with anyio.create_task_group() as group:
         group.start_soon(accept, job)
@@ -88,7 +88,7 @@ async def test_동일_요청의_다른_내용은_충돌입니다(
     database: TransactionRunner, factory: Any, job: ProjectAnalysisJob, change: str
 ) -> None:
     runs = ProjectAnalysisRunDao(database)
-    await runs.accept(job)
+    await runs.get_or_create(job)
     request = job.request
     if change == "input":
         request = replace(
@@ -100,7 +100,7 @@ async def test_동일_요청의_다른_내용은_충돌입니다(
     else:
         request = replace(request, callback=CallbackTarget("https://server.test/other", None))
     with pytest.raises(ProjectRunConflictError):
-        await runs.accept(
+        await runs.get_or_create(
             replace(job, request=request, input_version=input_version(request.inputs))
         )
 
@@ -109,43 +109,43 @@ async def test_토큰_회전은_충돌이나_보관을_만들지_않습니다(
     database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
     runs = ProjectAnalysisRunDao(database)
-    first = await runs.accept(job)
+    first = await runs.get_or_create(job)
     changed = replace(
         job,
         request=replace(job.request, callback=replace(job.request.callback, token=str(new_tsid()))),
     )
-    assert await runs.accept(changed) == first and b"private-token" not in first.snapshot
+    assert await runs.get_or_create(changed) == first and b"private-token" not in first.snapshot
 
 
 async def test_종결_재전달은_바이트와_결과_버전을_유지합니다(
     database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
     runs = ProjectAnalysisRunDao(database)
-    await runs.accept(job)
+    await runs.get_or_create(job)
     await runs.start(job.run_id, OWNER, LEASE)
-    saved = await runs.save_result(job.run_id, OWNER, success())
-    assert await ProjectAnalysisRunDao(database).load(job.run_id) == saved
-    assert await runs.save_result(job.run_id, OWNER, success()) == saved
+    saved = await runs.update_result(job.run_id, OWNER, success())
+    assert await ProjectAnalysisRunDao(database).find_by_id(job.run_id) == saved
+    assert await runs.update_result(job.run_id, OWNER, success()) == saved
     with pytest.raises(ProjectRunConflictError):
-        await runs.save_result(job.run_id, OWNER, ProjectFailure("LATE", "늦은 실패"))
+        await runs.update_result(job.run_id, OWNER, ProjectFailure("LATE", "늦은 실패"))
 
 
 async def test_끊긴_실행은_한_번_접수로_돌리고_두_번째는_중단으로_닫습니다(
     database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
     runs = ProjectAnalysisRunDao(database)
-    await runs.accept(job)
+    await runs.get_or_create(job)
     await runs.start(job.run_id, OWNER, -1)
     restarted = await runs.restart_stale(job.run_id)
     assert restarted is not None and (restarted.status, restarted.restarted) == (
         ProjectRunStatus.ACCEPTED,
         True,
     )
-    assert await runs.accept(job) == restarted
+    assert await runs.get_or_create(job) == restarted
     await runs.start(job.run_id, new_tsid(), -1)
     terminal = await runs.restart_stale(job.run_id)
     assert terminal is not None and terminal.status is ProjectRunStatus.TERMINAL
-    assert await runs.accept(job) == terminal
+    assert await runs.get_or_create(job) == terminal
     with pytest.raises(ProjectRunConflictError):
         await runs.start(job.run_id, new_tsid(), LEASE)
 
@@ -154,7 +154,7 @@ async def test_임대가_남은_실행은_넘겨받지_않고_종료로_끊긴_�
     database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
     runs = ProjectAnalysisRunDao(database)
-    await runs.accept(job)
+    await runs.get_or_create(job)
     await runs.start(job.run_id, OWNER, LEASE)
     assert await runs.restart_stale(job.run_id) is None
 
@@ -165,14 +165,14 @@ async def test_임대가_남은_실행은_넘겨받지_않고_종료로_끊긴_�
         None,
         False,
     )
-    assert await runs.load(job.run_id) == released
+    assert await runs.find_by_id(job.run_id) == released
 
 
 async def test_보관_오류는_성공이나_종결로_바뀌지_않습니다(
     database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
     runs = ProjectAnalysisRunDao(database)
-    await runs.accept(job)
+    await runs.get_or_create(job)
     started = await runs.start(job.run_id, OWNER, LEASE)
     engine = database.engine
 
@@ -183,19 +183,19 @@ async def test_보관_오류는_성공이나_종결로_바뀌지_않습니다(
     event.listen(engine, "before_cursor_execute", fail)
     try:
         with pytest.raises(OSError):
-            await runs.save_result(job.run_id, OWNER, success())
+            await runs.update_result(job.run_id, OWNER, success())
     finally:
         event.remove(engine, "before_cursor_execute", fail)
-    assert await runs.load(job.run_id) == started
+    assert await runs.find_by_id(job.run_id) == started
 
 
 async def test_과거_결과의_열린_어휘는_현재_enum으로_재검증하지_않습니다(
     database: TransactionRunner, factory: Any, job: ProjectAnalysisJob
 ) -> None:
     runs = ProjectAnalysisRunDao(database)
-    await runs.accept(job)
+    await runs.get_or_create(job)
     await runs.start(job.run_id, OWNER, LEASE)
-    await runs.save_result(job.run_id, OWNER, success())
+    await runs.update_result(job.run_id, OWNER, success())
     body = json.dumps(
         {"format_version": 1, "kind": "FUTURE_KIND", "label": "외부 관계", "definition_version": 8}
     )
@@ -212,6 +212,6 @@ async def test_과거_결과의_열린_어휘는_현재_enum으로_재검증하�
                 }
             )
         )
-    restored = await runs.load(job.run_id)
+    restored = await runs.find_by_id(job.run_id)
     assert restored is not None and restored.result is not None
     assert restored.result.body == body.encode()

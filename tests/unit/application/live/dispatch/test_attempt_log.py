@@ -518,7 +518,7 @@ async def test_lane_을_세우다_실패해도_시도는_먼저_닫혀_있습니
     """lane 만 서고 시도가 열린 채 남으면 막힌 lane 이라 아무도 회수하지 않습니다."""
 
     class _BlockFails(FakeLiveProgresses):
-        async def block_lane(
+        async def update_lane_blocked(
             self, note_id: Tsid, *, status: LaneStatus, failure: str
         ) -> LiveProgressDto:
             raise RuntimeError("db")

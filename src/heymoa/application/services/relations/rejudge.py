@@ -66,7 +66,7 @@ class RelationRejudge:
     async def _rejudge(
         self, request: RejudgeRequest, selects: Callable[[RelationState], bool]
     ) -> RejudgeOutcome:
-        history = await self._ledger.load_events(request.note_id)
+        history = await self._ledger.find_all_by_note_id(request.note_id)
         states = fold_relation_events(history)
         context = RelationContext(
             states, request.kinds, request.revisions, rejected_evidence(history)
@@ -83,7 +83,7 @@ class RelationRejudge:
                 continue
             added.append(rejudge_relation(context, edge, keep))
         if added:
-            await self._ledger.append_events(request.note_id, len(history), added)
+            await self._ledger.save_all(request.note_id, len(history), added)
         return RejudgeOutcome(tuple(added), len(targets))
 
     async def _keeps(self, request: RejudgeRequest, edge: RelationEdge) -> bool:

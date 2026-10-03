@@ -198,8 +198,8 @@ async def test_다시_읽은_뒤에도_이력이_늘었으면_쓰지_않습니�
     other = RelationEdge("other", "decision", "SUPPORTS")
 
     class _Racing(FakeRelationLedger):
-        async def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
-            loaded = await super().load_events(note_id)
+        async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
+            loaded = await super().find_all_by_note_id(note_id)
             self.events.append(
                 RelationEvent(RelationEventType.ASSERTED, other, Actor.AI, 1, 1, "race")
             )
@@ -213,8 +213,8 @@ async def test_읽은_뒤_이력이_한_번_늘었으면_다시_읽어_덧붙이
     """다른 흐름이 먼저 덧붙여도 판정을 버리지 않습니다. 버리면 같은 도착을 다음 흐름이 또 묻습니다."""
 
     class _RacedOnce(FakeRelationLedger):
-        async def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
-            loaded = await super().load_events(note_id)
+        async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
+            loaded = await super().find_all_by_note_id(note_id)
             if not self.events:
                 other = RelationEdge("other", "decision", "SUPPORTS")
                 self.events.append(
@@ -224,7 +224,7 @@ async def test_읽은_뒤_이력이_한_번_늘었으면_다시_읽어_덧붙이
 
     arrivals = FakeLiveProgresses()
     await _run(_RacedOnce(), _Judge({"SUPPORTS": [1]}), _cycle([_arrival()]), arrivals)
-    assert await arrivals.load_judged_propositions(_NOTE) == frozenset({"insight"})
+    assert await arrivals.find_judged_by_note_id(_NOTE) == frozenset({"insight"})
 
 
 async def test_충돌_뒤_다시_읽은_이력에_같은_반응이_있으면_다시_쓰지_않습니다() -> None:
@@ -233,8 +233,8 @@ async def test_충돌_뒤_다시_읽은_이력에_같은_반응이_있으면_다
     flagged = RelationEvent(RelationEventType.FLAGGED, _SUPPORTS, Actor.AI, 1, 1, "CORRECT")
 
     class _ReactedOnce(FakeRelationLedger):
-        async def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
-            loaded = await super().load_events(note_id)
+        async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
+            loaded = await super().find_all_by_note_id(note_id)
             if flagged not in self.events:
                 self.events.append(flagged)
             return loaded
@@ -260,7 +260,7 @@ async def test_이미_물어본_명제는_다시_묻지_않습니다() -> None:
 async def test_관계_없음으로_끝난_도착도_판정받은_것으로_남깁니다() -> None:
     arrivals = FakeLiveProgresses()
     await _run(FakeRelationLedger(), _Judge({"SUPPORTS": []}), _cycle([_arrival()]), arrivals)
-    assert await arrivals.load_judged_propositions(_NOTE) == frozenset({"insight"})
+    assert await arrivals.find_judged_by_note_id(_NOTE) == frozenset({"insight"})
 
 
 async def test_이력에_못_쓰면_판정받은_것으로_남기지_않습니다() -> None:
@@ -269,12 +269,12 @@ async def test_이력에_못_쓰면_판정받은_것으로_남기지_않습니�
     ledger.events.append(RelationEvent(RelationEventType.ASSERTED, _SUPPORTS, Actor.AI, 1, 1, "u0"))
 
     class _Stale(FakeRelationLedger):
-        async def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
+        async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEvent, ...]:
             return ()
 
     with pytest.raises(RelationLedgerConflictError):
         await _run(_Stale(ledger.events), _Judge({"SUPPORTS": [1]}), _cycle([_arrival()]), arrivals)
-    assert await arrivals.load_judged_propositions(_NOTE) == frozenset()
+    assert await arrivals.find_judged_by_note_id(_NOTE) == frozenset()
 
 
 _TWO_ARRIVALS = (_arrival("action"), _arrival("insight"))
@@ -291,7 +291,7 @@ async def test_판정에_실패한_도착은_관계_없음으로_닫습니다() 
     arrivals = FakeLiveProgresses()
     judge = _BrokenOn(_BOTH_ANSWERS, "action", hang=False)
     await _run(FakeRelationLedger(), judge, _cycle(_TWO_ARRIVALS), arrivals)
-    assert await arrivals.load_judged_propositions(_NOTE) == frozenset({"action", "insight"})
+    assert await arrivals.find_judged_by_note_id(_NOTE) == frozenset({"action", "insight"})
 
 
 async def test_판정에_실패한_도착_수를_결과에_남깁니다() -> None:
@@ -305,7 +305,7 @@ async def test_판정_상한을_넘긴_도착은_관계_없음으로_닫습니�
     arrivals = FakeLiveProgresses()
     judge = _BrokenOn(_BOTH_ANSWERS, "insight", hang=True)
     await _run(FakeRelationLedger(), judge, _cycle(_TWO_ARRIVALS), arrivals, judging_seconds=0.05)
-    assert await arrivals.load_judged_propositions(_NOTE) == frozenset({"action", "insight"})
+    assert await arrivals.find_judged_by_note_id(_NOTE) == frozenset({"action", "insight"})
 
 
 async def test_판정_상한을_넘긴_도착의_사유를_결과에_남깁니다() -> None:

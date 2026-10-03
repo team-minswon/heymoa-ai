@@ -100,7 +100,7 @@ async def test_단위가_없는_회의는_색인되지_않은_것으로_본다(d
 async def test_명제를_뜻과_표면으로_찾는다(database: TransactionRunner) -> None:
     proposals = build_proposal_search(registry_for(database, FakeEmbeddings()))
 
-    found = await proposals.find_proposals(SCOPE, "롤백 절차", 5)
+    found = await proposals.find_similar(SCOPE, "롤백 절차", 5)
 
     assert found[0].proposal_id == "0K9GVJT2C4Q2A"
 
@@ -108,6 +108,6 @@ async def test_명제를_뜻과_표면으로_찾는다(database: TransactionRunn
 async def test_명제_검색도_범위_밖_회의는_안_본다(database: TransactionRunner) -> None:
     proposals = build_proposal_search(registry_for(database, FakeEmbeddings()))
 
-    found = await proposals.find_proposals(NoteScope("0WS00000001", (EMPTY_NOTE,)), "롤백", 5)
+    found = await proposals.find_similar(NoteScope("0WS00000001", (EMPTY_NOTE,)), "롤백", 5)
 
     assert found == []

@@ -89,7 +89,7 @@ async def test_임베딩이_빈_회의를_채웁니다() -> None:
 
 
 class _SlowIndex(_Index):
-    async def fill_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFillDto:
+    async def update_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFillDto:
         raise TimeoutError
 
 
@@ -146,7 +146,7 @@ async def test_표식을_못_읽어도_뒤의_회의를_봅니다() -> None:
     """한 회의의 DB 실패로 주기를 끝내면 그 뒤 회의가 이 주기에 색인되지 않습니다."""
 
     class _Broken(Deleted):
-        async def purge_if_deleted(self, note_id: Tsid) -> bool:
+        async def delete_if_marked(self, note_id: Tsid) -> bool:
             raise ConnectionError("db")
 
     other = parse_tsid("0K9GVJT2C4Q2F")
@@ -167,7 +167,7 @@ class _DeniedIndex(_Index):
         super().__init__(unembedded)
         self.calls = 0
 
-    async def fill_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFillDto:
+    async def update_embeddings(self, note_id: Tsid, limit: int) -> EmbeddingFillDto:
         self.calls += 1
         raise LiveAuthError("401")
 

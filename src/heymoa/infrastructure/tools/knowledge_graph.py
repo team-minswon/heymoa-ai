@@ -233,7 +233,7 @@ async def _measure(
     if index is None or not query:
         return None
     try:
-        measured = await context.read(index.measure_axes(project, (query,)))
+        measured = await context.read(index.find_scores(project, (query,)))
     except Exception as error:  # 임베딩 제공자의 실패는 종류가 열려 있습니다
         logger.warning(
             "이웃 가까움을 재지 못해 관계 순서로 싣습니다: error_type=%s %s",

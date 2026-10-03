@@ -41,7 +41,7 @@ async def test_cycle_상한보다_오래된_열린_시도는_회수합니다() -
 class _Raced(FakeLiveProgresses):
     """상태를 읽은 뒤 다른 태스크가 먼저 시도를 열었습니다."""
 
-    async def save_started(self, attempt: AttemptDto) -> bool:
+    async def save_started_attempt(self, attempt: AttemptDto) -> bool:
         return False
 
 
@@ -56,7 +56,7 @@ async def test_시도를_못_열면_모델을_부르지_않습니다() -> None:
 class _NothingPending(FakeLiveProgresses):
     """밀린 진행이 없어 목록에 없는 회의는 따라가지 않습니다."""
 
-    async def find_pending_notes(self) -> tuple[Tsid, ...]:
+    async def find_pending_note_ids(self) -> tuple[Tsid, ...]:
         return ()
 
 

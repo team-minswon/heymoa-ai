@@ -47,7 +47,7 @@ def _request(payload: Any) -> MeetingAnalysisRequest:
 
 
 class _Progress:
-    async def load_progress(self, note_id: Tsid) -> AnalysisProgressDto:
+    async def find_by_note_id(self, note_id: Tsid) -> AnalysisProgressDto:
         return AnalysisProgressDto(
             LiveProgressDto(note_id, 1, 1),
             (AnalysisAttemptDto(Tsid(300), note_id, 1, 1, AttemptStatus.PROCESSED),),
@@ -114,7 +114,7 @@ async def test_화자_대상_검증을_통과한_원본만_모델에_전달하�
         speakerSourceSegmentIds=[target],
     )
     terminal = await service.execute(_request(payload))
-    stored = await runs.load(terminal.run_id)
+    stored = await runs.find_by_id(terminal.run_id)
     links = model.sent.get("LinksOutput")
     rendered = (
         next(m.content for m in links if m.type == "human").split("[근거 발화]\n")[1]
@@ -140,13 +140,13 @@ async def test_출처_생략_요청은_null로_재전달해도_같고_빈_대상
 ) -> None:
     service, model, callbacks, runs = setup
     accepted = await service.execute(_request(payload))
-    original = await runs.load(accepted.run_id)
+    original = await runs.find_by_id(accepted.run_id)
     payload["inputs"]["read"]["speakerSourceSegmentIds"] = None
     repeated = await service.execute(_request(payload))
     payload["inputs"]["read"]["speakerSourceSegmentIds"] = []
     with pytest.raises(MeetingRunConflictError):
         await service.execute(_request(payload))
-    restored = await runs.load(accepted.run_id)
+    restored = await runs.find_by_id(accepted.run_id)
     assert (
         repeated.run_id,
         repeated.input_version,
@@ -164,7 +164,7 @@ async def test_종결_순서_출처_부재는_실패로_보관하고_같은_요�
     payload["inputs"]["read"]["applyOrderKnown"] = False
     accepted = await service.execute(_request(payload))
     repeated = await service.execute(_request(payload))
-    stored = await runs.load(accepted.run_id)
+    stored = await runs.find_by_id(accepted.run_id)
     payload["inputs"]["read"]["applyOrderKnown"] = True
     with pytest.raises(MeetingRunConflictError):
         await service.execute(_request(payload))

@@ -80,10 +80,10 @@ class NoteIntake:
         게이트가 이 구간을 잘라 뒤쪽이 남으면 그 뒤쪽은 다음 확인 시각에 듭니다.
         """
         now = self._clock()
-        waiting = await self._repository.find_waiting(note_id, now)
+        waiting = await self._repository.find_waiting_attempts(note_id, now)
         if not waiting:
             return None
-        processed = await self._repository.load_processed_ranges(note_id)
+        processed = await self._repository.find_processed_ranges_by_note_id(note_id)
         resolved = [
             attempt.run_key
             for attempt in waiting
@@ -99,7 +99,7 @@ class NoteIntake:
                 missing = loaded
                 relayed[attempt.run_key] = now + timedelta(seconds=self._delay(attempt))
         if resolved or relayed:
-            await self._repository.record_relay(now, resolved, relayed)
+            await self._repository.update_relayed_attempts(now, resolved, relayed)
         if not missing:
             return None
         return Intake(

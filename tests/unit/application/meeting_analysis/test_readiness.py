@@ -277,7 +277,7 @@ class FailingProgress:
     def __init__(self, failure: BaseException) -> None:
         self.failure = failure
 
-    async def load_progress(self, note_id: Tsid) -> AnalysisProgressDto:
+    async def find_by_note_id(self, note_id: Tsid) -> AnalysisProgressDto:
         raise self.failure
 
 
@@ -305,7 +305,7 @@ class ChangingProgress:
         self.histories = histories
         self.reads = 0
 
-    async def load_progress(self, note_id: Tsid) -> AnalysisProgressDto:
+    async def find_by_note_id(self, note_id: Tsid) -> AnalysisProgressDto:
         self.reads += 1
         return self.histories[min(self.reads, len(self.histories)) - 1]
 

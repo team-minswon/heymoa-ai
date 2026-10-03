@@ -48,11 +48,11 @@ class EligibleScoresDto:
 class ProjectKnowledgeRepository(Protocol):
     """저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다."""
 
-    async def load_version(self, project_id: Tsid) -> int | None:
+    async def find_version(self, project_id: Tsid) -> int | None:
         """색인이 따라잡은 승인 버전입니다. 한 번도 따라잡지 않았거나 교체 중이면 None 입니다."""
         ...
 
-    async def replace_items(
+    async def replace_all(
         self, project_id: Tsid, approval_version: int, items: tuple[ApprovedItem, ...]
     ) -> None:
         """그 승인 버전의 현재 항목 전체로 바꿉니다.
@@ -67,13 +67,13 @@ class ProjectKnowledgeRepository(Protocol):
         """
         ...
 
-    async def load_items(
+    async def find_all_by_references(
         self, project_id: Tsid, references: tuple[ApprovedReference, ...]
     ) -> tuple[ApprovedItem, ...]:
         """색인에 있는 그 항목들을 참조 순서로 읽습니다. 없거나 revision 이 다른 참조는 빠집니다."""
         ...
 
-    async def measure_axes(
+    async def find_scores(
         self, project_id: Tsid, queries: tuple[str, ...]
     ) -> tuple[tuple[KnowledgeScoreDto, ...], ...]:
         """질의마다 그 프로젝트 항목 전체의 표면형·의미 축을 잽니다.
@@ -82,7 +82,7 @@ class ProjectKnowledgeRepository(Protocol):
         """
         ...
 
-    async def measure_eligible(
+    async def find_eligible_scores(
         self, project_id: Tsid, proposals: tuple[MeetingProposal, ...], floor: ScoreFloorDto
     ) -> EligibleScoresDto:
         """회의 명제마다 `measure_axes` 와 같은 값을 재되 `floor` 를 넘은 축만 돌려줍니다.

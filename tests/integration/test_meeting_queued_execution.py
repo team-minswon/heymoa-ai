@@ -229,7 +229,7 @@ async def test_종료_정리가_실패하면_WARN_만_남기고_취소를_올립
     with caplog.at_level(logging.WARNING):
         await _cancel_mid_run(service, generation, request_body)
 
-    run = await runs.load(generation.calls[0][0])
+    run = await runs.find_by_id(generation.calls[0][0])
     assert run is not None
     assert (run.status, run.is_leased(datetime.now(UTC))) == (MeetingRunStatus.RUNNING, True), (
         "못 되돌렸으니 다음 수신이 임대 만료 뒤에 끊긴 실행으로 넘겨받습니다"

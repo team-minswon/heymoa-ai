@@ -22,7 +22,7 @@ async def test_만개_실행에서_식별자_조회는_기존_고유_인덱스�
     factory: Any,
     job: ProjectAnalysisJob,
 ) -> None:
-    run = await ProjectAnalysisRunDao(database).accept(job)
+    run = await ProjectAnalysisRunDao(database).get_or_create(job)
     rows = [
         {
             "request_id": str(new_tsid()),

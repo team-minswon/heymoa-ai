@@ -163,7 +163,7 @@ class RelationStage:
 
     async def load_judged_propositions(self, note_id: Tsid) -> frozenset[str]:
         """cycle 입력을 만드는 쪽이 도착을 고르는 데 씁니다."""
-        return await self._arrivals.load_judged_propositions(note_id)
+        return await self._arrivals.find_judged_by_note_id(note_id)
 
     async def rank_related(
         self, note_id: Tsid, probes: Sequence[RelatedQueryDto], pool: Sequence[Proposal]
@@ -174,7 +174,7 @@ class RelationStage:
         것으로 기록돼 다시 묻지 않습니다. 올리면 관계 단계만 실패하고 다음 cycle(끝난 회의는 다음
         색인 주기)이 같은 도착을 다시 묻습니다.
         """
-        measured = await self._index.measure_related(note_id, probes)
+        measured = await self._index.find_related_scores(note_id, probes)
         return tuple(rank_proposals(pool, axes, self._ranking) for axes in measured)
 
     async def begin_round(self, cycle: RelationCycle) -> RelationRound:
@@ -183,7 +183,7 @@ class RelationStage:
         같은 판의 같은 반응이 이력에 이미 있으면 다시 만들지 않습니다. 충돌 뒤 다시 읽었을 때 다른 흐름이
         같은 변화에 먼저 반응해 둔 자리입니다.
         """
-        history = await self._ledger.load_events(cycle.note_id)
+        history = await self._ledger.find_all_by_note_id(cycle.note_id)
         recorded = set(history)
         reactions: list[RelationEvent] = []
         for change in cycle.changes:
@@ -253,9 +253,9 @@ class RelationStage:
             added += events
             rejections += rejected
         if added:
-            await self._ledger.append_events(cycle.note_id, len(round_.history), added)
+            await self._ledger.save_all(cycle.note_id, len(round_.history), added)
         if judged:
-            await self._arrivals.record_judged_propositions(
+            await self._arrivals.save_judged(
                 cycle.note_id, [item.arrival.proposition for item in judged]
             )
         return RelationCycleOutcome(tuple(added), tuple(rejections), _count(judged, cycle.deferred))

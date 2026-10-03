@@ -46,7 +46,7 @@ class AttemptLog:
     async def processed(
         self, attempt: AttemptDto, record: dict[str, JsonValue] | None = None
     ) -> AttemptStatus:
-        await self._repository.record_processed(attempt.as_processed(record))
+        await self._repository.update_attempt_processed(attempt.as_processed(record))
         return AttemptStatus.PROCESSED
 
     async def failed(
@@ -65,9 +65,9 @@ class AttemptLog:
             waiting = attempt.as_failed(
                 reason, record=record, next_attempt_at=self._clock() + timedelta(seconds=delay)
             )
-            await self._repository.record_failed(waiting, advance_watermark=True)
+            await self._repository.update_attempt_failed(waiting, advance_watermark=True)
         else:
-            await self._repository.record_failed(
+            await self._repository.update_attempt_failed(
                 attempt.as_failed(reason, record=record), advance_watermark=False
             )
         return AttemptStatus.FAILED
@@ -86,9 +86,9 @@ class AttemptLog:
         회의 뒤 분석의 준비 판정은 짧게만 기다려서(`readiness_wait`), 대기 칸이 backoff 를 다 채우면
         분석이 먼저 끝납니다. 당기기가 실패해도 경계는 선 채로 두고 대기 칸은 원래 시각에 듭니다.
         """
-        progress = await self._repository.save_boundary(note_id, boundary_sequence)
+        progress = await self._repository.update_boundary(note_id, boundary_sequence)
         try:
-            await self._repository.pull_waiting(note_id, self._clock())
+            await self._repository.update_waiting_attempts_due(note_id, self._clock())
         except Exception as error:  # noqa: BLE001 — 당기지 못해도 backoff 뒤 같은 경로로 듭니다
             logger.warning(
                 "회의 종료 때 대기 칸을 당기지 못했습니다: error_type=%s",
@@ -101,7 +101,7 @@ class AttemptLog:
         self, note_id: Tsid, status: LaneStatus, failure: BaseException | str | None
     ) -> None:
         reason = _failure_of(failure) or status.value
-        await self._repository.block_lane(note_id, status=status, failure=reason)
+        await self._repository.update_lane_blocked(note_id, status=status, failure=reason)
 
 
 def _failure_of(failure: BaseException | str | None) -> str:

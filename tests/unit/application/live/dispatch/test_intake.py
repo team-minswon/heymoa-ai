@@ -50,9 +50,9 @@ async def test_새_대기_칸이_덮는_옛_대기_칸은_닫힙니다() -> None
     repository.log.append(old)
     newer = AttemptDto(RUN_2, NOTE, 1, 2, delivery_count=4)
     repository.progress[NOTE] = LiveProgressDto(NOTE, 1, 2)
-    await repository.save_started(newer)
+    await repository.save_started_attempt(newer)
 
-    await repository.record_failed(
+    await repository.update_attempt_failed(
         newer.as_failed("TimeoutError", next_attempt_at=NOW + timedelta(minutes=4)),
         advance_watermark=True,
     )
@@ -130,7 +130,7 @@ async def test_재처리한_구간은_처리_구간에_들고_워터마크는_�
         source=_ended(), repository=repository, runs=_applied(), run_keys=_RunKeys(RUN_2)
     ).tick()
 
-    assert (await repository.load_processed_ranges(NOTE), repository.progress[NOTE]) == (
+    assert (await repository.find_processed_ranges_by_note_id(NOTE), repository.progress[NOTE]) == (
         ((1, 1),),
         LiveProgressDto(NOTE, 1, 1),
     )
@@ -270,9 +270,9 @@ async def test_재처리가_또_실패하면_새_대기_칸이_옛_칸을_덮습
         source=_ended(), repository=repository, runs=runs, run_keys=_RunKeys(RUN_2)
     ).tick()
 
-    assert [a.run_key for a in await repository.find_waiting(NOTE, NOW + timedelta(days=1))] == [
-        RUN_2
-    ]
+    assert [
+        a.run_key for a in await repository.find_waiting_attempts(NOTE, NOW + timedelta(days=1))
+    ] == [RUN_2]
 
 
 async def test_회의_종료를_처음_본_tick_에_대기_칸을_지금으로_당깁니다() -> None:
@@ -317,7 +317,7 @@ async def test_대기_칸을_못_당겨도_회의_종료_경계는_섭니다() -
     """당기기는 앞당기는 것뿐입니다. 실패로 경계 저장이나 배치를 망치면 잃는 쪽이 더 큽니다."""
 
     class _Stuck(FakeLiveProgresses):
-        async def pull_waiting(
+        async def update_waiting_attempts_due(
             self, note_id: Tsid, at: datetime, span: tuple[int, int] | None = None
         ) -> tuple[AttemptDto, ...]:
             raise ConnectionError("db")
@@ -337,9 +337,9 @@ class _CountingWaiting(FakeLiveProgresses):
         super().__init__()
         self.waiting_calls = 0
 
-    async def find_waiting(self, note_id: Tsid, now: datetime) -> tuple[AttemptDto, ...]:
+    async def find_waiting_attempts(self, note_id: Tsid, now: datetime) -> tuple[AttemptDto, ...]:
         self.waiting_calls += 1
-        return await super().find_waiting(note_id, now)
+        return await super().find_waiting_attempts(note_id, now)
 
 
 async def test_다시_들_대기_칸이_없으면_대기_칸을_조회하지_않습니다() -> None:

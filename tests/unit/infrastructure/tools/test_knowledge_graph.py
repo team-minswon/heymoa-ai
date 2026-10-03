@@ -59,7 +59,7 @@ class _Index:
         self._semantic = semantic
         self.asked: list[tuple[str, ...]] = []
 
-    async def measure_axes(
+    async def find_scores(
         self, project_id: Tsid, queries: tuple[str, ...]
     ) -> tuple[tuple[KnowledgeScoreDto, ...], ...]:
         self.asked.append(queries)
