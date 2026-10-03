@@ -1,7 +1,7 @@
 # DB 접근 계층 재구성 — 구현 순서
 
 - 이슈: [APP-862](https://linear.app/minswon/issue/APP-862)
-- spec: docs `docs/app-862/db-access-layer:projects/_미분류/APP-862/spec.md` @ `952f129`
+- spec: docs `docs/app-862/db-access-layer:projects/_미분류/APP-862/spec.md` @ `1bec399`
 - 프로젝트 브랜치: 없음
 - APP 브랜치: `refactor/app-862/db-access-layer` ← `dev`
 - 병합: APP → `dev` 는 PR 을 열고 squash. 검사 넷 · 짝 검사 · 피어 리뷰를 통과한 뒤

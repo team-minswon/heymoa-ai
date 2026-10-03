@@ -14,8 +14,9 @@ status: active
   회의 중의 중간 사건까지 서버가 가질 이유가 지금은 없다.
 - **왜 서버 API 를 기다리지 않나.** 서버 관계 사건 API(`/internal/v1/notes/{id}/relation-events`)는
   시제품(heymoa-server `5031a4b0`)에만 있고 정식 구현(APP-737)은 아직이다. 그것 없이 실시간 관계를 켤 수 없었다.
-- **모양.** 칸 이름과 사건 내용 키는 서버 시제품과 wire(`RelationEventBody`)를 따른다. 덧붙이기는 회의별
-  `pg_advisory_xact_lock` 안에서 길이를 세어, 읽은 길이와 다르면 `RelationLedgerConflictError`(서버 409 와 같은 뜻)다.
+- **모양.** 칸 이름과 사건 내용 키는 서버 시제품과 wire(`RelationEventBody`)를 따른다. 덧붙이기는 길이를
+  세어 읽은 길이와 다르면 `RelationLedgerConflictError`(서버 409 와 같은 뜻)다. 같은 순번을 동시에 쓰면 기본 키
+  `(note_id, seq)` 가 늦은 쪽을 막고 같은 오류가 된다(APP-862 에서 advisory lock 을 지움).
 - **회의 뒤 분석이 읽는 자리.** port 의 `RelationLedger.load_relation_states` 가 사건을 접은 회의별 현재 상태를
   준다. RELATIONS 생성에 잇는 일은 따로 한다.
 - 서버 구현(`HttpRelationLedger`)은 지우지 않고, `RELATION_LEDGER=server` 로 바꿔 끼운다. 기본은 `database`.
