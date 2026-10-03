@@ -12,7 +12,7 @@ spec 없이 이 plan 을 직접 쓴다(사용자 결정).
 
 ```mermaid
 flowchart LR
-    S1[1 꺼진 candidate 경로] --> S2[2 benchmarks 죽은 코드]
+    S1[1 benchmarks 죽은 코드] --> S2[2 꺼진 candidate 경로]
     S2 --> S3[3 끝난 측정 도구·지원 코드·마커]
     S3 --> S4[4 benchmarks 테스트 정리]
     S4 --> S5[5 단위 application 등]
@@ -20,10 +20,12 @@ flowchart LR
     S6 --> S7[7 통합 중복]
 ```
 
+benchmarks 의 candidate 장치가 제품의 `output_format` 을 읽어서 benchmarks 를 먼저 지운다. 반대로 하면 그 사이에 benchmarks 가 깨진다.
+
 | 단계 | 내용 | 판정 |
 |---|---|---|
-| 1 | 실시간 `output_format` 의 `candidate` 분기와 그것만 쓰는 코드·프롬프트 `live/candidate`·테스트 삭제. `OutputFormat` 은 `changes` 하나가 되면 필드째 걷는다 | `grep '"candidate"' src/heymoa/infrastructure/agent/live` 빔, 단위 통과 |
-| 2 | benchmarks `retrieval/`·`relation/`·`grading/retrieval.py`·`scripts/run_app600_*`, candidate holdout 장치와 실행기 결합부, `generate_app600_power_dataset.py`, `grading/edges`, 호출 없는 `load_prompts`·`spoken_lines_of` 삭제 | `-m "benchmark and not eval"` 통과, lint-imports |
+| 1 | benchmarks `retrieval/`·`relation/`·`grading/retrieval.py`·`scripts/run_app600_*`, candidate holdout 장치와 실행기 결합부, `generate_app600_power_dataset.py`, `grading/edges`, 호출 없는 `load_prompts`·`spoken_lines_of` 삭제 | `-m "benchmark and not eval"` 통과, lint-imports |
+| 2 | 실시간 `output_format` 의 `candidate` 분기와 그것만 쓰는 코드·프롬프트 `live/candidate`·테스트 삭제. `OutputFormat` 은 `changes` 하나가 되면 필드째 걷는다 | `grep '"candidate"' src/heymoa/infrastructure/agent/live` 빔, 단위 통과 |
 | 3 | `tests/load` 와 `load` 마커, eval `live_context/test_quality` 와 지원 코드, `tests/replay/normal_form`, `tests/e2e/support/`, 안 읽는 fixture, `tests/paths.py` 의 안 쓰는 이름 삭제. `tests/replay` 마커 추가, pair conftest 의 효과 없는 `pytestmark` 정리 | collect 수, 기본 실행에 replay 가 안 섞임 |
 | 4 | benchmarks 테스트: `chat/test_samples.py` 를 케이스 루프로 묶고, 프롬프트 산출물 바이트·상수·포맷 문자열 단언 삭제, `test_prompt_origin` 은 import-linter 계약으로 옮김 | benchmark 단위 통과 |
 | 5 | 단위 application·domain·presentation·scripts·evaluation·e2e 의 DROP·DUP | 단위 통과 |

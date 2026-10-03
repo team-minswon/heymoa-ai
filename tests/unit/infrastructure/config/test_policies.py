@@ -26,11 +26,6 @@ CODE_PROMPTS = {
 """
 
 
-EXPERIMENT_PROMPTS = {"live/candidate"}
-"""서비스가 아니라 실험 조건이 `live.context.prompt` override 로 고르는 이름입니다
-(`benchmarks/experiment/candidates/app-600/*-definition.yaml`)."""
-
-
 def _prompt() -> str:
     return load_policies().prompt_fallbacks[ClassificationPolicy().prompt]
 
@@ -57,7 +52,6 @@ def _used_prompts() -> set[str]:
             load_policies().project_analysis.concept_summary.prompt,
         }
         | CODE_PROMPTS
-        | EXPERIMENT_PROMPTS
     )
 
 

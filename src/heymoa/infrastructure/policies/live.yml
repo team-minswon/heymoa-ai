@@ -28,7 +28,6 @@ context:
   model: openai/gpt-6-luna
   effort: minimal
   prompt: live/context
-  output_format: changes
   # reasoning tail 이 처리 지연 목표를 넘지 않게 하는 상한입니다. minimal 의 출력 최대 855 를 덮습니다.
   output_token_limit: 1536
 
