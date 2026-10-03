@@ -11,6 +11,7 @@ __all__ = [
     "LlmIncompleteError",
     "LlmStalledError",
     "SearchUnavailableError",
+    "ServiceRestartingError",
 ]
 
 
@@ -48,6 +49,10 @@ class LlmIncompleteError(DomainError):
 
 class DrainingError(DomainError):
     """종료 중이라 새 턴을 받지 않습니다. 도는 턴을 마치는 중입니다."""
+
+
+class ServiceRestartingError(DomainError):
+    """종료 중에 드레인 상한을 넘겨 도는 턴을 멈췄습니다. 같은 요청을 다시 보내면 됩니다."""
 
 
 class CapacityError(DomainError):

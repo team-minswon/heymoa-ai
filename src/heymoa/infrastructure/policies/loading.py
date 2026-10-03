@@ -26,6 +26,7 @@ from heymoa.application.policies.project_analysis import ProjectAnalysisPolicy
 from heymoa.application.policies.relations import RelationPolicy
 from heymoa.application.policies.runtime import (
     ChatAdmissionPolicy,
+    ChatDrainPolicy,
     DatabasePolicy,
     IndexingPolicy,
     LiveLanePolicy,
@@ -66,6 +67,7 @@ class Manifest(BaseModel):
     tools: ToolsPolicy
     server_reads: ServerReadRetryPolicy
     chat_admission: ChatAdmissionPolicy = ChatAdmissionPolicy()
+    chat_drain: ChatDrainPolicy = ChatDrainPolicy()
     policies: PolicyFiles
 
 
@@ -82,6 +84,7 @@ class Policies:
     tools: ToolsPolicy
     server_reads: ServerReadRetryPolicy
     chat_admission: ChatAdmissionPolicy
+    chat_drain: ChatDrainPolicy
     chat: ChatPolicy
     live: LiveContextPolicy
     meeting_analysis: MeetingAnalysisPolicy
@@ -133,6 +136,7 @@ def load_policies(path: Path | None = None) -> Policies:
         tools=manifest.tools,
         server_reads=manifest.server_reads,
         chat_admission=manifest.chat_admission,
+        chat_drain=manifest.chat_drain,
         chat=_load(ChatPolicy, files.chat, beside),
         live=_load(LiveContextPolicy, files.live, beside),
         meeting_analysis=_load(MeetingAnalysisPolicy, files.meeting_analysis, beside),

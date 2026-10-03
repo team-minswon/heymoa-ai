@@ -15,6 +15,7 @@ from heymoa.domain.exceptions import (
     DrainingError,
     LlmIncompleteError,
     LlmStalledError,
+    ServiceRestartingError,
 )
 
 __all__ = [
@@ -24,6 +25,7 @@ __all__ = [
     "INTERNAL",
     "LLM_PROVIDER_ERROR",
     "NOT_FOUND",
+    "SERVICE_RESTARTING",
     "TIMEOUT",
     "code_of",
 ]
@@ -37,6 +39,9 @@ CONTEXT_UNAVAILABLE = "CONTEXT_UNAVAILABLE"
 
 DRAINING = "DRAINING"
 """종료 중이라 새 턴을 안 받습니다. server 는 `UPSTREAM_ERROR` 로 굳힙니다."""
+
+SERVICE_RESTARTING = "SERVICE_RESTARTING"
+"""종료 중 드레인 상한을 넘겨 도는 턴을 멈췄습니다. server 는 같은 이름의 실패 코드로 굳힙니다(APP-857)."""
 
 CAPACITY = "CAPACITY"
 """동시 턴 자리가 다 찼습니다. 태스크가 아픈 것이 아니라 바쁜 것이라 server 는 차단기에 안 셉니다."""
@@ -56,6 +61,7 @@ _CODES: tuple[tuple[type[DomainError], str], ...] = (
     (ContextUnavailableError, CONTEXT_UNAVAILABLE),
     (ApprovalNotFoundError, NOT_FOUND),
     (DrainingError, DRAINING),
+    (ServiceRestartingError, SERVICE_RESTARTING),
     (CapacityError, CAPACITY),
 )
 

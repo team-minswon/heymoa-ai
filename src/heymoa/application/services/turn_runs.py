@@ -14,7 +14,12 @@ from typing import cast
 from heymoa.application.dto.turn_events import TextDelta, ThinkingDelta, TurnEvent, TurnFailed
 from heymoa.application.interfaces.turn_stream import TurnStream
 from heymoa.application.services.failure_sites import failure_where
-from heymoa.domain.exceptions import CapacityError, DomainError, DrainingError
+from heymoa.domain.exceptions import (
+    CapacityError,
+    DomainError,
+    DrainingError,
+    ServiceRestartingError,
+)
 
 __all__ = [
     "CANCEL_WATCH_SECONDS",
@@ -37,6 +42,9 @@ DELTA_INTERVAL_SECONDS = 0.1
 TERMINAL_RETRY_SECONDS = (0.5, 1.0, 2.0)
 """종료 프레임을 못 썼을 때 다시 쓰기 전에 쉬는 간격입니다. 몰림에서 연결 대기가 넘친 것처럼
 잠깐 막힌 자리면 몇 초 안에 풀리고, 못 쓰면 server 워치독이 5분 뒤에야 굳힙니다."""
+
+TERMINAL_DEADLINE_SECONDS = 5.0
+"""드레인이 끊은 턴이 종료 프레임을 쓰는 데 쓰는 상한입니다. 재시도 간격의 합(3.5초)에 쓰기 호출 시간을 더한 값입니다."""
 
 TURN_TIMED_OUT = "답이 너무 오래 걸려 이 턴을 멈췄습니다. 다시 보내 주세요."
 
@@ -67,9 +75,14 @@ class TurnRuns:
         retry_after: int = 10,
         delta_interval: float = DELTA_INTERVAL_SECONDS,
         terminal_retry: tuple[float, ...] = TERMINAL_RETRY_SECONDS,
+        drain_seconds: float | None = None,
+        drain_settle_seconds: float = 5.0,
     ) -> None:
         """`turn_timeout_seconds` 는 채팅 턴 잠금 기한보다 짧아야 합니다(`TurnLockPolicy`). 기한을 늘리지
-        않으므로, 넘긴 턴을 끊지 않으면 같은 채팅의 다음 턴과 겹칩니다."""
+        않으므로, 넘긴 턴을 끊지 않으면 같은 채팅의 다음 턴과 겹칩니다.
+
+        `drain_seconds` 는 종료 때 도는 턴을 기다리는 상한입니다(`None` 이면 끝까지). 넘긴 턴은 종료
+        프레임을 쓰고 끊고, 끊긴 턴이 정리될 때까지 `drain_settle_seconds` 만 더 기다립니다."""
         self._stream = stream
         self._wire = wire
         self._turn_timeout = turn_timeout_seconds
@@ -82,6 +95,9 @@ class TurnRuns:
         self._delta_interval = delta_interval
         self._terminal_retry = terminal_retry
         self._freed = asyncio.Event()
+        self._drain_seconds = drain_seconds
+        self._drain_settle_seconds = drain_settle_seconds
+        self._cut: set[asyncio.Task[None]] = set()
 
     @property
     def draining(self) -> bool:
@@ -130,13 +146,33 @@ class TurnRuns:
         self._freed.set()
 
     async def drain(self) -> None:
-        """등록된 태스크가 전부 끝날 때까지 기다립니다. 취소하지 않고, 새로 안 받습니다."""
+        """도는 턴이 끝나기를 `drain_seconds` 까지 기다립니다. 새로 안 받습니다.
+
+        넘긴 턴은 취소합니다. `_run` 이 종료 프레임을 쓰고, 소스가 닫히며 락이 풀립니다.
+        취소를 삼키는 턴이 있어도 `drain_settle_seconds` 뒤에는 돌아옵니다.
+        """
         self._draining = True
         pending = set(self._tasks)
         logger.info("드레인을 시작합니다: 남은 턴=%d", len(pending))
         if pending:
-            await asyncio.wait(pending)
+            _, late = await asyncio.wait(pending, timeout=self._drain_seconds)
+            if late:
+                await self._cut_late(late)
         logger.info("드레인을 마쳤습니다")
+
+    async def _cut_late(self, late: set[asyncio.Task[None]]) -> None:
+        logger.warning(
+            "드레인 상한을 넘긴 턴을 멈춥니다: 턴=%s", sorted(task.get_name() for task in late)
+        )
+        self._cut.update(late)
+        for task in late:
+            task.cancel()
+        _, stuck = await asyncio.wait(late, timeout=self._drain_settle_seconds)
+        if stuck:
+            logger.warning(
+                "멈추지 않은 턴이 있어 그대로 둡니다: 턴=%s",
+                sorted(task.get_name() for task in stuck),
+            )
 
     async def _run(
         self, events: AsyncGenerator[TurnEvent, None], turn_id: str, chat_id: str
@@ -148,9 +184,12 @@ class TurnRuns:
             await self._relay_within_limit(events, turn_id, chat_id)
         except asyncio.CancelledError:
             # 감시가 낸 취소만 삼킵니다. 종료가 낸 취소는 그대로 올립니다.
-            if not watcher.done() or watcher.cancelled():
+            if watcher.done() and not watcher.cancelled():
+                logger.info("중지를 보고 턴을 끊었습니다: turn_id=%s", turn_id)
+            else:
+                if asyncio.current_task() in self._cut:
+                    await self._notify_restart(turn_id)
                 raise
-            logger.info("중지를 보고 턴을 끊었습니다: turn_id=%s", turn_id)
         finally:
             watcher.cancel()
 
@@ -171,6 +210,22 @@ class TurnRuns:
                 failure_where(error),
             )
             await self._fail(turn_id, DomainError(TURN_TIMED_OUT))
+
+    async def _notify_restart(self, turn_id: str) -> None:
+        """드레인이 끊은 턴이 server 에 이유를 남깁니다. 소스는 이미 닫혀 락이 풀렸습니다.
+
+        사용자가 이미 중지한 턴이면 스트림이 안 씁니다. 쓰기 도중 또 취소돼도 프레임은 끝까지 씁니다.
+        """
+        logger.warning("드레인 상한을 넘겨 턴을 끊었습니다: turn_id=%s", turn_id)
+        with suppress(TimeoutError, asyncio.CancelledError):
+            await asyncio.wait_for(
+                asyncio.shield(
+                    self._fail(
+                        turn_id, ServiceRestartingError("서버가 업데이트되어 턴을 멈췄습니다")
+                    )
+                ),
+                TERMINAL_DEADLINE_SECONDS,
+            )
 
     async def _watch(self, turn_id: str, run: asyncio.Task[None]) -> None:
         while True:
