@@ -12,7 +12,6 @@ from heymoa.infrastructure.persistence.database.gateway import Database
 from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
-    Purpose,
     current_session,
 )
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
@@ -25,7 +24,7 @@ _CHANNELS = frozenset({RetrievalChannel.VECTOR})
 
 
 @component
-class PgVectorSearch(PgRepository, TranscriptSearch, purpose=Purpose.CHAT):
+class PgVectorSearch(PgRepository, TranscriptSearch):
     """환언이 많은 질의에 셉니다. 표면이 달라도 뜻이 같으면 찾습니다."""
 
     def __init__(

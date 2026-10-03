@@ -45,7 +45,6 @@ from heymoa.infrastructure.persistence.database.gateway import Database
 from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
-    Purpose,
     current_session,
 )
 from heymoa.infrastructure.persistence.search.embeddings import (
@@ -70,7 +69,7 @@ _ABANDONED_MARK = "embedding_abandoned"
 
 
 @component
-class PgProposalIndex(PgRepository, ProposalIndex, ShortlistIndex, purpose=Purpose.LIVE):
+class PgProposalIndex(PgRepository, ProposalIndex, ShortlistIndex):
     def __init__(
         self,
         database: Annotated[Database, Inject],

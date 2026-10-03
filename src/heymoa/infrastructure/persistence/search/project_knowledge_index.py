@@ -37,7 +37,6 @@ from heymoa.infrastructure.persistence.database.gateway import Database
 from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
-    Purpose,
     current_session,
 )
 from heymoa.infrastructure.persistence.search.embeddings import DIMENSIONS, Embeddings
@@ -61,7 +60,7 @@ _EVERY_PAIR = AxisFloor(surface=0.0, semantic=1.0)
 
 
 @component
-class PgProjectKnowledgeIndex(PgRepository, ProjectKnowledgeIndex, purpose=Purpose.ANALYSIS):
+class PgProjectKnowledgeIndex(PgRepository, ProjectKnowledgeIndex):
     def __init__(
         self,
         database: Annotated[Database, Inject],

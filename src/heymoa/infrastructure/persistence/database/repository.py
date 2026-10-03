@@ -1,7 +1,7 @@
 """리포지토리의 바탕과 트랜잭션 경계 데코레이터입니다.
 
 동기 메서드를 스레드에서 한 트랜잭션으로 돌리고 async 로 돌려줍니다. 방식(읽기 전용 · 격리 · 직렬화 실패
-재시도 · 목적)은 `TxSettings` 값 하나로 받습니다. 경계 메서드는 동기라 안에서 LLM · 서버 호출을 할 수
+재시도)은 `TxSettings` 값 하나로 받습니다. 경계 메서드는 동기라 안에서 LLM · 서버 호출을 할 수
 없고, 그래서 트랜잭션이 바깥 호출을 기다리는 동안 연결을 쥐는 일이 생기지 않습니다.
 """
 
@@ -11,7 +11,7 @@ from typing import Annotated, Any, Concatenate, ParamSpec, TypeVar, cast
 
 from heymoa.infrastructure.injection import Inject
 from heymoa.infrastructure.persistence.database.gateway import Database
-from heymoa.infrastructure.persistence.database.transaction import READ_WRITE, Purpose, TxSettings
+from heymoa.infrastructure.persistence.database.transaction import READ_WRITE, TxSettings
 
 __all__ = ["PgRepository", "transactional"]
 
@@ -21,17 +21,7 @@ RepositoryT = TypeVar("RepositoryT", bound="PgRepository")
 
 
 class PgRepository:
-    """경계를 쓰는 리포지토리의 바탕입니다. 목적은 클래스에 한 번 적습니다.
-
-    `class PgMeetingRuns(PgRepository, MeetingRuns, purpose=Purpose.ANALYSIS)`
-    """
-
-    purpose: Purpose
-
-    def __init_subclass__(cls, *, purpose: Purpose | None = None, **kwargs: Any) -> None:
-        super().__init_subclass__(**kwargs)
-        if purpose is not None:
-            cls.purpose = purpose
+    """경계를 쓰는 리포지토리의 바탕입니다. 누가 쓰는지는 모릅니다 — 관측은 메서드 이름으로 갈립니다."""
 
     def __init__(self, database: Annotated[Database, Inject]) -> None:
         self.database = database
@@ -56,9 +46,8 @@ def transactional(
     ) -> Callable[Concatenate[RepositoryT, P], Coroutine[Any, Any, R]]:
         @functools.wraps(method)
         async def call(self: RepositoryT, *args: P.args, **kwargs: P.kwargs) -> R:
-            purpose = settings.purpose or self.purpose
             work = functools.partial(method, self, *args, **kwargs)
-            return await self.database.run(work, settings, purpose, method.__qualname__)
+            return await self.database.run(work, settings, method.__qualname__)
 
         call.inline = method  # type: ignore[attr-defined]
         call.settings = settings  # type: ignore[attr-defined]

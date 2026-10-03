@@ -13,7 +13,6 @@ from heymoa.infrastructure.persistence.database.columns import fixed
 from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
-    Purpose,
     current_session,
 )
 from heymoa.infrastructure.persistence.live.rows import LiveProgressRecord
@@ -24,7 +23,7 @@ __all__ = ["PgRelationArrivals"]
 
 
 @component
-class PgRelationArrivals(PgRepository, RelationArrivals, purpose=Purpose.RELATIONS):
+class PgRelationArrivals(PgRepository, RelationArrivals):
     @transactional(READ_ONLY)
     def load_judged_propositions(self, note_id: Tsid) -> frozenset[str]:
         judged = current_session().scalar(

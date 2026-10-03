@@ -23,7 +23,6 @@ from heymoa.infrastructure.persistence.database.repository import PgRepository, 
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
     SERIALIZABLE,
-    Purpose,
     current_session,
 )
 
@@ -37,22 +36,22 @@ def anyio_backend() -> str:
 
 @dataclass
 class Reports:
-    waits: list[tuple[Purpose, str]] = field(default_factory=list)
-    holds: list[tuple[Purpose, str, float]] = field(default_factory=list)
-    errors: list[tuple[Purpose, str, str]] = field(default_factory=list)
+    waits: list[str] = field(default_factory=list)
+    holds: list[tuple[str, float]] = field(default_factory=list)
+    errors: list[tuple[str, str]] = field(default_factory=list)
     outcomes: list[Outcome] = field(default_factory=list)
     held_outcomes: list[Outcome] = field(default_factory=list)
 
-    def report_wait(self, purpose: Purpose, method: str, seconds: float, outcome: Outcome) -> None:
-        self.waits.append((purpose, method))
+    def report_wait(self, method: str, seconds: float, outcome: Outcome) -> None:
+        self.waits.append(method)
         self.outcomes.append(outcome)
 
-    def report_hold(self, purpose: Purpose, method: str, seconds: float, outcome: Outcome) -> None:
-        self.holds.append((purpose, method, seconds))
+    def report_hold(self, method: str, seconds: float, outcome: Outcome) -> None:
+        self.holds.append((method, seconds))
         self.held_outcomes.append(outcome)
 
-    def report_error(self, purpose: Purpose, method: str, error: str) -> None:
-        self.errors.append((purpose, method, error))
+    def report_error(self, method: str, error: str) -> None:
+        self.errors.append((method, error))
 
 
 @pytest.fixture
@@ -78,7 +77,7 @@ def reports() -> Reports:
     return Reports()
 
 
-class Probe(PgRepository, purpose=Purpose.LIVE):
+class Probe(PgRepository):
     @transactional(READ_ONLY)
     def read_setting(self, name: str) -> str:
         return str(current_session().scalar(text(f"SELECT current_setting('{name}')")))
@@ -120,6 +119,10 @@ class Probe(PgRepository, purpose=Purpose.LIVE):
         current_session().execute(text("SELECT pg_sleep(1)"))
 
     @transactional()
+    def broken_with(self, value: str) -> None:
+        current_session().execute(text("SELEC :value"), {"value": value})
+
+    @transactional()
     def broken_sql(self) -> None:
         current_session().execute(text("SELEC 1"))
 
@@ -135,32 +138,9 @@ async def test_격리_수준은_설정값대로_걸립니다(engine: Engine, rep
     assert await Probe(Database(engine, reports)).isolation() == "serializable"
 
 
-async def test_목적은_application_name_태그로_보입니다(engine: Engine, reports: Reports) -> None:
-    assert (
-        await Probe(Database(engine, reports)).read_setting("application_name") == "heymoa-ai:live"
-    )
-
-
-class ChatProbe(Probe, purpose=Purpose.CHAT):
-    """같은 연결을 다른 목적으로 씁니다."""
-
-
-async def test_같은_연결을_다른_목적이_쓰면_태그가_바뀝니다(
-    narrow: Engine, reports: Reports
-) -> None:
-    database = Database(narrow, reports)
-    await Probe(database).count()
-
-    assert await ChatProbe(database).read_setting("application_name") == "heymoa-ai:chat"
-
-
-async def test_롤백한_뒤에도_목적_태그가_다시_걸립니다(narrow: Engine, reports: Reports) -> None:
-    """롤백은 그 트랜잭션에서 건 태그를 되돌립니다. 연결이 기억한 태그를 믿으면 태그가 빕니다."""
-    database = Database(narrow, reports)
-    with pytest.raises(RuntimeError):
-        await ChatProbe(database).insert_twice_then_fail()
-
-    assert await ChatProbe(database).read_setting("application_name") == "heymoa-ai:chat"
+async def test_DB_에는_서비스_이름_하나로_보입니다(engine: Engine, reports: Reports) -> None:
+    """저장소는 누가 쓰는지 모릅니다. 쓰는 쪽은 지표의 메서드 이름으로 갈립니다."""
+    assert await Probe(Database(engine, reports)).read_setting("application_name") == "heymoa-ai"
 
 
 async def test_쓰기_뒤의_읽기_전용도_쓰기를_막습니다(narrow: Engine, reports: Reports) -> None:
@@ -182,14 +162,14 @@ async def test_읽기_전용_뒤의_쓰기는_통과합니다(narrow: Engine, re
 
 async def test_쿼리_전_계산은_연결을_쥐지_않습니다(engine: Engine, reports: Reports) -> None:
     await Probe(Database(engine, reports)).compute_then_query(0.3)
-    assert reports.holds[-1][2] < 0.2
+    assert reports.holds[-1][1] < 0.2
 
 
 async def test_점유_시간은_목적과_메서드_이름으로_남습니다(
     engine: Engine, reports: Reports
 ) -> None:
     await Probe(Database(engine, reports)).count()
-    assert reports.holds[-1][:2] == (Purpose.LIVE, "Probe.count")
+    assert reports.holds[-1][0] == "Probe.count"
 
 
 async def test_경계_안에서_부른_다른_경계_메서드는_같은_트랜잭션에_합류합니다(
@@ -262,6 +242,16 @@ async def test_DB_에_닿지_못하면_사용_불가로_번역됩니다(reports:
         await Probe(Database(unreachable, reports)).count()
 
 
+async def test_그대로_올린_DB_오류는_바인드_값을_싣지_않습니다(
+    engine: Engine, reports: Reports
+) -> None:
+    """버그로 올라간 오류의 문자열은 도구 오류 · 추적에 남습니다. 값에는 질의와 전사 본문이 실립니다."""
+    with pytest.raises(ProgrammingError) as caught:
+        await Probe(Database(engine, reports)).broken_with("결제 실패율 4% 논의")
+
+    assert "결제" not in str(caught.value)
+
+
 async def test_우리_코드의_문법_오류는_번역하지_않고_그대로_올립니다(
     engine: Engine, reports: Reports
 ) -> None:
@@ -276,7 +266,7 @@ async def test_번역한_오류는_목적_메서드_이름과_함께_셉니다(
     await probe.insert(2)
     with pytest.raises(StorageConflictError):
         await probe.insert(2)
-    assert reports.errors[-1] == (Purpose.LIVE, "Probe.insert", "StorageConflictError")
+    assert reports.errors[-1] == ("Probe.insert", "StorageConflictError")
 
 
 class _SerializationFailureError(Exception):
@@ -295,7 +285,7 @@ async def test_직렬화_실패는_설정한_횟수만큼_처음부터_다시_�
         return len(attempts)
 
     database = Database(engine, reports)
-    assert await database.run(work, SERIALIZABLE, Purpose.LIVE, "work") == 3
+    assert await database.run(work, SERIALIZABLE, "work") == 3
 
 
 async def test_재시도_끝에_성공한_호출은_성공_하나로_셉니다(
@@ -310,7 +300,7 @@ async def test_재시도_끝에_성공한_호출은_성공_하나로_셉니다(
         if len(attempts) < 3:
             raise DBAPIError("SELECT 1", {}, _SerializationFailureError())
 
-    await Database(engine, reports).run(work, SERIALIZABLE, Purpose.LIVE, "work")
+    await Database(engine, reports).run(work, SERIALIZABLE, "work")
 
     assert reports.held_outcomes == [Outcome.SUCCESS]
 
@@ -325,7 +315,7 @@ async def test_직렬화_실패가_설정한_재시도를_다_쓰면_충돌로_�
         raise DBAPIError("SELECT 1", {}, _SerializationFailureError())
 
     with pytest.raises(StorageConflictError):
-        await Database(engine, reports).run(work, SERIALIZABLE, Purpose.LIVE, "work")
+        await Database(engine, reports).run(work, SERIALIZABLE, "work")
     assert len(attempts) == SERIALIZABLE.serialization_retries + 1
 
 

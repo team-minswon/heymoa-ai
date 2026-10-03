@@ -26,7 +26,6 @@ from heymoa.infrastructure.injection import component
 from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
-    Purpose,
     current_session,
 )
 from heymoa.infrastructure.persistence.live.rows import RelationEventRecord
@@ -39,7 +38,7 @@ _UNREADABLE = (ValueError, KeyError, TypeError, AttributeError)
 
 
 @component
-class PgRelationLedger(PgRepository, RelationLedger, purpose=Purpose.RELATIONS):
+class PgRelationLedger(PgRepository, RelationLedger):
     @error_mapped({(StorageError, *_UNREADABLE): RelationLedgerError})
     @transactional(READ_ONLY)
     def load_events(self, note_id: Tsid) -> tuple[RelationEvent, ...]:

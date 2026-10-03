@@ -34,5 +34,7 @@ def create_engine(url: str, *, echo: bool = False) -> Engine:
         url,
         echo=echo,
         pool_pre_ping=True,
+        # 오류 문자열에서 바인드 값을 뺍니다. 값에는 질의와 전사 본문이 실려 로그 · 추적으로 샙니다.
+        hide_parameters=True,
         connect_args={"application_name": APPLICATION_NAME, **_DEAD_SOCKET},
     )

@@ -20,7 +20,6 @@ from heymoa.infrastructure.persistence.database.gateway import Database
 from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
-    Purpose,
     current_session,
 )
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
@@ -33,7 +32,7 @@ _PROPOSAL = ProposalIndexRecord
 
 
 @component
-class PgProposalSearch(PgRepository, ProposalSearch, purpose=Purpose.CHAT):
+class PgProposalSearch(PgRepository, ProposalSearch):
     def __init__(
         self,
         database: Annotated[Database, Inject],

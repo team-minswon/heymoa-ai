@@ -8,7 +8,7 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.relations import RelationLeases
 from heymoa.infrastructure.injection import component
 from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
-from heymoa.infrastructure.persistence.database.transaction import Purpose, current_session
+from heymoa.infrastructure.persistence.database.transaction import current_session
 from heymoa.infrastructure.persistence.live.rows import LiveProgressRecord
 from heymoa.infrastructure.persistence.live.statements import ensure_progress_statement
 
@@ -16,7 +16,7 @@ __all__ = ["PgRelationLeases"]
 
 
 @component
-class PgRelationLeases(PgRepository, RelationLeases, purpose=Purpose.RELATIONS):
+class PgRelationLeases(PgRepository, RelationLeases):
     @transactional()
     def take_relation_lease(self, note_id: Tsid, owner: Tsid, seconds: float) -> bool:
         progress = LiveProgressRecord

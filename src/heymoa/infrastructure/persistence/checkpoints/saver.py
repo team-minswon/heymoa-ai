@@ -41,7 +41,6 @@ from heymoa.infrastructure.persistence.database.gateway import Database
 from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
-    Purpose,
     current_session,
 )
 
@@ -84,7 +83,7 @@ class _Stored:
 
 
 @component
-class PgCheckpointSaver(PgRepository, BasePostgresSaver, purpose=Purpose.CHECKPOINT):
+class PgCheckpointSaver(PgRepository, BasePostgresSaver):
     def __init__(self, database: Annotated[Database, Inject]) -> None:
         BasePostgresSaver.__init__(
             self, serde=JsonPlusSerializer(allowed_msgpack_modules=_STATE_TYPES)

@@ -12,7 +12,6 @@ from heymoa.infrastructure.persistence.database.gateway import Database
 from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
-    Purpose,
     current_session,
 )
 from heymoa.infrastructure.persistence.search.rows import TranscriptUnitRecord
@@ -28,7 +27,7 @@ _SCOPE_FIRST_MAX_ROWS = 9000
 
 
 @component
-class PgTrigramSearch(PgRepository, TranscriptSearch, purpose=Purpose.CHAT):
+class PgTrigramSearch(PgRepository, TranscriptSearch):
     """표면이 겹치는 말에 셉니다. 짧은 용어와 약어가 여기 걸립니다."""
 
     def __init__(self, database: Annotated[Database, Inject], threshold: float) -> None:

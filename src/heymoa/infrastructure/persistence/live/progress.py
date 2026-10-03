@@ -23,7 +23,6 @@ from heymoa.infrastructure.persistence.database.gateway import Database
 from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
-    Purpose,
     current_session,
 )
 from heymoa.infrastructure.persistence.live.rows import LiveAttemptRecord, LiveProgressRecord
@@ -42,7 +41,7 @@ _ATTEMPTS = cast(Table, LiveAttemptRecord.__table__)
 
 
 @component
-class PgLiveProgresses(PgRepository, LiveProgresses, purpose=Purpose.LIVE):
+class PgLiveProgresses(PgRepository, LiveProgresses):
     def __init__(
         self,
         database: Annotated[Database, Inject],

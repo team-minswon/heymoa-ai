@@ -10,7 +10,6 @@ from heymoa.infrastructure.persistence.database.columns import fixed
 from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
-    Purpose,
     current_session,
 )
 from heymoa.infrastructure.persistence.search.embeddings import EmbeddingStatus
@@ -28,7 +27,7 @@ _SEGMENT = TranscriptUnitSegmentRecord
 
 
 @component
-class PgTranscriptUnits(PgRepository, TranscriptUnits, purpose=Purpose.LIVE):
+class PgTranscriptUnits(PgRepository, TranscriptUnits):
     @transactional()
     def record_batch(self, unit: BatchUnit) -> bool:
         """배치 하나를 남깁니다. 커터가 이미 전사를 덮었으면(CHUNK) 남기지 않고 거짓입니다.

@@ -6,7 +6,6 @@ from heymoa.infrastructure.injection import component
 from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
-    Purpose,
     current_session,
 )
 from heymoa.infrastructure.persistence.live.rows import LiveAttemptRecord, LiveProgressRecord
@@ -15,7 +14,7 @@ __all__ = ["PgMeetingAnalysisProgress"]
 
 
 @component
-class PgMeetingAnalysisProgress(PgRepository, purpose=Purpose.ANALYSIS):
+class PgMeetingAnalysisProgress(PgRepository):
     @transactional(READ_ONLY)
     def load_progress(self, note_id: Tsid) -> AnalysisProgress:
         # 한 SELECT의 읽기 시점으로 진행과 전체 이력을 묶고, 모델 입력·payload는 조회하지 않습니다.

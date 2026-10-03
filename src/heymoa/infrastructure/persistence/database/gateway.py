@@ -10,13 +10,12 @@ from typing import Any, Protocol, TypeVar
 
 import anyio
 from anyio import CapacityLimiter
-from sqlalchemy import Engine, event, text
+from sqlalchemy import Engine, event
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from sqlalchemy.orm import Session, SessionTransaction, sessionmaker
 from sqlalchemy.pool import QueuePool
 
-from heymoa.infrastructure.persistence.database.engine import APPLICATION_NAME
 from heymoa.infrastructure.persistence.database.errors import (
     SERIALIZATION_FAILURE,
     sqlstate,
@@ -25,16 +24,12 @@ from heymoa.infrastructure.persistence.database.errors import (
 from heymoa.infrastructure.persistence.database.transaction import (
     SESSION,
     Isolation,
-    Purpose,
     TxSettings,
 )
 
 __all__ = ["Database", "DatabaseReports", "Outcome"]
 
 R = TypeVar("R")
-
-_TAG = "heymoa.application_name"
-"""연결이 지금 Postgres 에 걸어 둔 목적 태그를 기억하는 칸입니다."""
 
 
 class Outcome(enum.StrEnum):
@@ -48,15 +43,11 @@ class Outcome(enum.StrEnum):
 class DatabaseReports(Protocol):
     """경계가 남기는 관측입니다. 구현은 `observability/database.py` 가 그립니다."""
 
-    def report_wait(
-        self, purpose: Purpose, method: str, seconds: float, outcome: Outcome
-    ) -> None: ...
+    def report_wait(self, method: str, seconds: float, outcome: Outcome) -> None: ...
 
-    def report_hold(
-        self, purpose: Purpose, method: str, seconds: float, outcome: Outcome
-    ) -> None: ...
+    def report_hold(self, method: str, seconds: float, outcome: Outcome) -> None: ...
 
-    def report_error(self, purpose: Purpose, method: str, error: str) -> None: ...
+    def report_error(self, method: str, error: str) -> None: ...
 
 
 @dataclass
@@ -64,7 +55,6 @@ class _Lease:
     """트랜잭션 하나가 연결을 빌린 기록입니다. 취소할 때 끊을 연결과 점유 시간을 셉니다."""
 
     tx: TxSettings
-    purpose: Purpose
     method: str
     connection: Any = None
     checked_out_at: float | None = None
@@ -92,16 +82,15 @@ class Database:
         self._sessions = sessionmaker(engine, expire_on_commit=False)
         event.listen(self._sessions, "after_begin", _configure_transaction)
         event.listen(self._sessions, "before_commit", _refuse_abandoned)
-        event.listen(engine, "rollback", _forget_tag)
         self._threads = CapacityLimiter(_capacity(engine))
 
-    async def run(self, work: Callable[[], R], tx: TxSettings, purpose: Purpose, method: str) -> R:
+    async def run(self, work: Callable[[], R], tx: TxSettings, method: str) -> R:
         """`work()` 를 한 트랜잭션으로 돌립니다. 예외면 롤백하고, DB 오류는 우리 저장 오류로 바꿉니다.
 
         스레드 수는 풀이 내줄 수 있는 연결 수와 같아, 연결을 못 받은 스레드가 쌓이지 않습니다. 취소되면 그
         연결에 쿼리 취소를 보내고, 스레드가 끝나 연결을 돌려줄 때까지 기다린 뒤 취소를 올립니다.
         """
-        lease = _Lease(tx, purpose, method)
+        lease = _Lease(tx, method)
         requested = time.perf_counter()
         job = asyncio.ensure_future(
             anyio.to_thread.run_sync(self._transact, work, lease, limiter=self._threads)
@@ -118,13 +107,13 @@ class Database:
             return result
         except SQLAlchemyError as error:
             translated = translate(error)
-            self._reports.report_error(purpose, method, type(translated or error).__name__)
+            self._reports.report_error(method, type(translated or error).__name__)
             if translated is None:
                 raise
             raise translated from error
         finally:
             if lease.started_at is not None:
-                self._reports.report_wait(purpose, method, lease.started_at - requested, outcome)
+                self._reports.report_wait(method, lease.started_at - requested, outcome)
 
     def _transact(self, work: Callable[[], R], lease: _Lease) -> R:
         lease.started_at = time.perf_counter()
@@ -140,7 +129,7 @@ class Database:
                 outcome = Outcome.CANCELLED
             if lease.held is not None:
                 # 재시도를 거쳐 성공한 호출은 성공 하나로 셉니다.
-                self._reports.report_hold(lease.purpose, lease.method, lease.held, outcome)
+                self._reports.report_hold(lease.method, lease.held, outcome)
 
     def _retrying(self, work: Callable[[], R], lease: _Lease) -> R:
         for attempt in range(lease.tx.serialization_retries + 1):
@@ -196,30 +185,15 @@ def _refuse_abandoned(session: Session) -> None:
 def _configure_transaction(
     session: Session, transaction: SessionTransaction, connection: Connection
 ) -> None:
-    """연결을 빌리는 순간 그 트랜잭션의 방식과 목적 태그를 겁니다. 기본값이면 문장을 보내지 않습니다.
-
-    트랜잭션마다 두 문장을 보내던 판은 작은 쿼리가 많은 실시간 lane 의 처리량을 7% 깎았습니다(APP-862
-    부하 시험). 격리는 Postgres 기본(READ COMMITTED)이 아닐 때만, 읽기 전용과 목적 태그는 한 문장으로,
-    목적 태그는 그 연결의 지금 태그와 다를 때만 겁니다.
-    """
+    """연결을 빌리는 순간 그 트랜잭션의 방식을 겁니다. Postgres 기본(READ COMMITTED · READ WRITE)이면 아무것도
+    보내지 않습니다 — 트랜잭션마다 문장을 보내면 작은 쿼리의 처리량이 깎입니다(APP-862 부하 시험)."""
     lease: _Lease = session.info["lease"]
     lease.checked_out_at = time.perf_counter()
     lease.connection = connection.connection.driver_connection
+    modes = []
     if lease.tx.isolation is not Isolation.READ_COMMITTED:
-        connection.exec_driver_sql(f"SET TRANSACTION ISOLATION LEVEL {lease.tx.isolation}")
-    settings = []
+        modes.append(f"ISOLATION LEVEL {lease.tx.isolation}")
     if lease.tx.read_only:
-        settings.append("set_config('transaction_read_only', 'on', true)")
-    name = f"{APPLICATION_NAME}:{lease.purpose}"
-    known = connection.connection.info
-    if known.get(_TAG) != name:
-        # 세션 단위로 겁니다. 롤백하면 Postgres 가 되돌리므로 그때 기억도 지웁니다(`_forget_tag`).
-        settings.append("set_config('application_name', :name, false)")
-        known[_TAG] = name
-    if settings:
-        connection.execute(text("SELECT " + ", ".join(settings)), {"name": name})
-
-
-def _forget_tag(connection: Connection) -> None:
-    """롤백은 그 트랜잭션에서 건 목적 태그도 되돌립니다. 다음 트랜잭션이 다시 겁니다."""
-    connection.connection.info.pop(_TAG, None)
+        modes.append("READ ONLY")
+    if modes:
+        connection.exec_driver_sql("SET TRANSACTION " + " ".join(modes))

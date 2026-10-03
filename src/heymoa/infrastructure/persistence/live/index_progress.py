@@ -12,7 +12,6 @@ from heymoa.infrastructure.persistence.database.columns import fixed
 from heymoa.infrastructure.persistence.database.repository import PgRepository, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
-    Purpose,
     current_session,
 )
 from heymoa.infrastructure.persistence.live.rows import LiveProgressRecord
@@ -21,7 +20,7 @@ __all__ = ["PgLiveIndexProgress"]
 
 
 @component
-class PgLiveIndexProgress(PgRepository, LiveIndexProgress, purpose=Purpose.LIVE):
+class PgLiveIndexProgress(PgRepository, LiveIndexProgress):
     @transactional(READ_ONLY)
     def find_unindexed_notes(self, limit: int) -> tuple[UnindexedNote, ...]:
         progress = LiveProgressRecord
