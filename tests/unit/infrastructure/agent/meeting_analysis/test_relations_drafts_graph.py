@@ -189,3 +189,18 @@ async def test_다듬기가_실패하면_멈춘_형제_갈래를_기다리지_�
     branches.entered = asyncio.Barrier(2)
     with pytest.raises(RuntimeError, match="다듬기"):
         await asyncio.wait_for(_drafts(branches).generate_drafts(_job(meeting)), timeout=1)
+
+
+async def test_다듬기가_실패해도_끝난_갈래의_시간을_넘깁니다(meeting: MeetingInput) -> None:
+    class Failing(_Branches):
+        async def refine_relations(self, inputs: MeetingInput, run_id: Tsid) -> RefinedRelations:
+            raise RuntimeError("다듬기")
+
+    reports: list[frozenset[str]] = []
+    branches = Failing()
+    drafts = LangGraphRelationsDrafts(
+        branches, branches, branches, 3, lambda _run, seconds: reports.append(frozenset(seconds))
+    )
+    with pytest.raises(RuntimeError):
+        await drafts.generate_drafts(_job(meeting))
+    assert reports and "relations" in reports[0]

@@ -46,7 +46,7 @@ from heymoa.application.services.meeting_relation_refinement import (
     plan_clusters,
 )
 from heymoa.infrastructure.observability import Callbacks
-from heymoa.infrastructure.observability.step_timing import Span, StepReport, stage_seconds, timed
+from heymoa.infrastructure.observability.step_timing import StepReport, timed, timing_steps
 
 __all__ = ["LangGraphRelationRefiner", "RelatedRanking", "RelationLinkGenerator"]
 
@@ -66,7 +66,6 @@ class _State(TypedDict, total=False):
     calls: tuple[LinkInput, ...]
     outcomes: Annotated[list[tuple[int, LinkOutcome]], operator.add]
     refined: RefinedRelations
-    spans: Annotated[list[Span], operator.add]
 
 
 class _Task(TypedDict):
@@ -113,8 +112,8 @@ class LangGraphRelationRefiner:
             "metadata": {"run_key": str(run_id), "region": AnalysisRegion.RELATIONS.value},
             "max_concurrency": self._max_concurrency,
         }
-        state = await self._graph.ainvoke({"inputs": inputs, "run_id": run_id}, config)
-        self._report_steps(run_id, stage_seconds(state["spans"]))
+        async with timing_steps(self._report_steps, run_id):
+            state = await self._graph.ainvoke({"inputs": inputs, "run_id": run_id}, config)
         refined: RefinedRelations = state["refined"]
         return refined
 
