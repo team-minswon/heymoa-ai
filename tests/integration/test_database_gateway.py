@@ -298,6 +298,23 @@ async def test_직렬화_실패는_설정한_횟수만큼_처음부터_다시_�
     assert await database.run(work, SERIALIZABLE, Purpose.LIVE, "work") == 3
 
 
+async def test_재시도_끝에_성공한_호출은_성공_하나로_셉니다(
+    engine: Engine, reports: Reports
+) -> None:
+    """시도마다 따로 세면 성공한 호출이 실패로도 집계됩니다."""
+    attempts: list[int] = []
+
+    def work() -> None:
+        current_session().execute(text("SELECT 1"))
+        attempts.append(1)
+        if len(attempts) < 3:
+            raise DBAPIError("SELECT 1", {}, _SerializationFailureError())
+
+    await Database(engine, reports).run(work, SERIALIZABLE, Purpose.LIVE, "work")
+
+    assert reports.held_outcomes == [Outcome.SUCCESS]
+
+
 async def test_직렬화_실패가_설정한_재시도를_다_쓰면_충돌로_멈춥니다(
     engine: Engine, reports: Reports
 ) -> None:

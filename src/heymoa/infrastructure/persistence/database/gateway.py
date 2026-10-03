@@ -69,6 +69,8 @@ class _Lease:
     connection: Any = None
     checked_out_at: float | None = None
     started_at: float | None = None
+    held: float | None = None
+    """시도마다 연결을 쥔 시간의 합입니다. 직렬화 재시도가 있으면 여러 시도를 더합니다."""
     cancelled: bool = False
     """부른 쪽이 취소했습니다. 아직 시작 전이면 일을 안 하고, 커밋 직전이면 롤백합니다."""
 
@@ -128,6 +130,19 @@ class Database:
         lease.started_at = time.perf_counter()
         if lease.cancelled:
             raise _AbandonedError
+        outcome = Outcome.FAILURE
+        try:
+            result = self._retrying(work, lease)
+            outcome = Outcome.SUCCESS
+            return result
+        finally:
+            if lease.cancelled:
+                outcome = Outcome.CANCELLED
+            if lease.held is not None:
+                # 재시도를 거쳐 성공한 호출은 성공 하나로 셉니다.
+                self._reports.report_hold(lease.purpose, lease.method, lease.held, outcome)
+
+    def _retrying(self, work: Callable[[], R], lease: _Lease) -> R:
         for attempt in range(lease.tx.serialization_retries + 1):
             try:
                 return self._attempt(work, lease)
@@ -141,19 +156,14 @@ class Database:
         session = self._sessions()
         session.info["lease"] = lease
         token = SESSION.set(session)
-        outcome = Outcome.FAILURE
         try:
             with session, session.begin():
-                result = work()
-            outcome = Outcome.SUCCESS
-            return result
+                return work()
         finally:
             SESSION.reset(token)
-            if lease.cancelled:
-                outcome = Outcome.CANCELLED
             if lease.checked_out_at is not None:
                 held = time.perf_counter() - lease.checked_out_at
-                self._reports.report_hold(lease.purpose, lease.method, held, outcome)
+                lease.held = (lease.held or 0.0) + held
             lease.checked_out_at = None
             lease.connection = None
 

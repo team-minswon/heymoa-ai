@@ -21,8 +21,11 @@ from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 from sqlalchemy import Engine, event, func, select
 
-from heymoa.infrastructure.persistence.checkpoints.rows import CheckpointWriteRecord
-from heymoa.infrastructure.persistence.checkpoints.saver import PgCheckpointSaver
+from heymoa.infrastructure.persistence.checkpoints.rows import (
+    CheckpointBlobRecord,
+    CheckpointWriteRecord,
+)
+from heymoa.infrastructure.persistence.checkpoints.saver import PgCheckpointSaver, _any_of
 from heymoa.infrastructure.persistence.database.engine import create_engine
 from heymoa.infrastructure.persistence.database.gateway import Database
 
@@ -213,3 +216,15 @@ async def test_이력을_읽는_질의_수는_checkpoint_수와_상관없습니�
         event.remove(engine, "before_cursor_execute", count)
 
     assert (len(history) > 3, len(sent)) == (True, 3)
+
+
+def test_키를_바인드_상한보다_많이_묶어_읽어도_됩니다(engine: Engine) -> None:
+    """키마다 바인드 인자를 만들면 4열 키 1만 6천여 개에서 Postgres 상한(65,535)을 넘습니다."""
+    blob = CheckpointBlobRecord
+    keys = [("t", "", f"channel-{index}", "1") for index in range(20_000)]
+    statement = select(blob.channel).where(
+        _any_of((blob.thread_id, blob.checkpoint_ns, blob.channel, blob.version), keys)
+    )
+
+    with engine.connect() as connection:
+        assert connection.execute(statement).all() == []

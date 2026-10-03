@@ -8,7 +8,7 @@
 가져온 뒤 연결을 돌려주고 나서 해석합니다.
 """
 
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Annotated, Any
 
@@ -26,8 +26,8 @@ from langgraph.checkpoint.base import (
 from langgraph.checkpoint.postgres.base import BasePostgresSaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.checkpoint.serde.types import TASKS, _DeltaSnapshot
-from sqlalchemy import Select, delete, select, tuple_
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import ColumnElement, Select, Text, bindparam, delete, func, select, tuple_
+from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.orm import Session
 
 from heymoa.domain.value_objects.approval import ApprovalDecision
@@ -324,7 +324,7 @@ def _blobs_by_key(
     blob = CheckpointBlobRecord
     rows = session.scalars(
         select(blob).where(
-            tuple_(blob.thread_id, blob.checkpoint_ns, blob.channel, blob.version).in_(keys)
+            _any_of((blob.thread_id, blob.checkpoint_ns, blob.channel, blob.version), keys)
         )
     )
     return {
@@ -344,7 +344,7 @@ def _writes_by_checkpoint(
     keys = {(item.thread_id, item.checkpoint_ns, item.checkpoint_id) for item in stored}
     rows = session.scalars(
         select(write)
-        .where(tuple_(write.thread_id, write.checkpoint_ns, write.checkpoint_id).in_(keys))
+        .where(_any_of((write.thread_id, write.checkpoint_ns, write.checkpoint_id), keys))
         .order_by(write.task_id, write.idx)
     )
     grouped: dict[tuple[str, str, str], list[tuple[bytes, bytes, bytes, bytes]]] = {}
@@ -369,7 +369,7 @@ def _sends_by_parent(
     write = CheckpointWriteRecord
     rows = session.scalars(
         select(write)
-        .where(tuple_(write.thread_id, write.checkpoint_id).in_(keys), write.channel == TASKS)
+        .where(_any_of((write.thread_id, write.checkpoint_id), keys), write.channel == TASKS)
         .order_by(write.task_path, write.task_id, write.idx)
     )
     grouped: dict[tuple[str, str], list[tuple[bytes, bytes]]] = {}
@@ -378,3 +378,24 @@ def _sends_by_parent(
             ((s.type or "").encode(), s.blob)
         )
     return grouped
+
+
+def _any_of(columns: Sequence[Any], keys: Iterable[tuple[Any, ...]]) -> ColumnElement[bool]:
+    """키 묶음 가운데 하나와 맞는 행입니다.
+
+    키를 열마다 배열 하나로 보내 `unnest` 로 펼칩니다. 키 수만큼 바인드 인자를 만들면 긴 이력에서 Postgres 의
+    바인드 상한(65,535)을 넘습니다.
+    """
+    rows = list(keys)
+    names = [f"key_{index}" for index in range(len(columns))]
+    given = (
+        func.unnest(
+            *(
+                bindparam(None, [row[index] for row in rows], type_=ARRAY(Text()))
+                for index in range(len(columns))
+            )
+        )
+        .table_valued(*names)
+        .render_derived()
+    )
+    return tuple_(*columns).in_(select(*(given.c[name] for name in names)))
