@@ -185,3 +185,8 @@ def test_인프라_스크립트는_분석_태스크가_뜰_때까지_기다립�
     lines = _infra(fake_aws).stdout.splitlines()
     created = next(i for i, line in enumerate(lines) if "create-service" in line)
     assert "services-stable" in lines[created + 1]
+
+
+def test_인프라_스크립트는_분석_서비스에_배포_서킷_브레이커를_켭니다(fake_aws: Path) -> None:
+    create = next(line for line in _infra(fake_aws).stdout.splitlines() if "create-service" in line)
+    assert "deploymentCircuitBreaker={enable=true,rollback=true}" in create

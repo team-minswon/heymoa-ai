@@ -167,7 +167,13 @@ jobs:
           if [ -n "${{ steps.register.outputs.analysis_revision }}" ]; then
             rollout "${ANALYSIS_SERVICE}" "${ANALYSIS_SERVICE}:${{ steps.register.outputs.analysis_revision }}"
           fi
-          rollout "${SERVICE}" "${TASK_FAMILY}:${{ steps.register.outputs.revision }}"
+          if ! rollout "${SERVICE}" "${TASK_FAMILY}:${{ steps.register.outputs.revision }}"; then
+            if [ -n "${{ steps.register.outputs.analysis_revision }}" ]; then
+              # 메시지는 한 소비자에게만 가서 잃지 않습니다. 다음 배포가 성공할 때까지 격리만 빠집니다.
+              echo "::error::${SERVICE} 가 이전 정의로 돌아가 두 서비스가 함께 분석 큐를 받습니다. 원인을 고쳐 다시 배포하세요."
+            fi
+            exit 1
+          fi
 
       # 코드의 instruction 상수는 fallback 일 뿐입니다. 안 돌리면 Langfuse 의 옛 production 프롬프트가 이깁니다.
       # 태스크에 키가 비면 등록을 못 한 것이므로 `--require-keys` 로 배포를 실패시킵니다.
