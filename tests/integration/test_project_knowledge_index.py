@@ -492,3 +492,49 @@ async def test_실시간_분류가_같은_명제로_산_임베딩은_다시_사�
     fresh = await store.measure_eligible(PROJECT, (_proposal(Tsid(906), "배포 일정"),), floor)
     await engine.dispose()
     assert (len(bought), set(reused.per_query)) == (4, set(fresh.per_query))
+
+
+async def test_저장본과_새로_산_임베딩이_섞여도_축은_자기_명제의_것입니다(schema: str) -> None:
+    """저장본을 앞에 몰고 새로 산 것을 뒤에 붙이면 둘째 명제가 셋째 명제의 벡터로 잽니다."""
+    engine = create_async_engine(schema, POOL, BUDGET)
+    vectors = _Vectors()
+    store = PgProjectKnowledgeIndex(create_session_factory(engine), vectors, 64)
+    sync = create_engine(schema)
+    with sync.begin() as conn:
+        conn.execute(text("TRUNCATE project_knowledge_index, project_knowledge_versions"))
+        conn.execute(text("DELETE FROM candidate_index"))
+        conn.execute(
+            text(
+                "INSERT INTO candidate_index (candidate_id, note_id, created_sequence, content, "
+                "embedding, embedding_model, revision, kind, status) VALUES "
+                "(:id, '0K9GVJT2C4Q30', 1, :content, CAST(:vector AS vector), :model, 1, "
+                "'DECISION', 'OPEN')"
+            ),
+            [
+                {
+                    "id": str(Tsid(candidate)),
+                    "content": content,
+                    "vector": str(_VECTORS[content]),
+                    "model": vectors.model,
+                }
+                for candidate, content in ((911, "회고는 격주로 한다"), (913, "배포 담당은 민수"))
+            ],
+        )
+    sync.dispose()
+    await store.replace_items(
+        PROJECT, 3, (_item(FIRST, 1, "금요일에 배포한다"), _item(SECOND, 1, "배포 담당은 민수"))
+    )
+    contents = ("회고는 격주로 한다", "배포 일정", "배포 담당은 민수")
+    floor = AxisFloor(0.0, 0.0)
+    mixed = await store.measure_eligible(
+        PROJECT,
+        tuple(_proposal(Tsid(911 + offset), c) for offset, c in enumerate(contents)),
+        floor,
+    )
+    fresh = await store.measure_eligible(
+        PROJECT,
+        tuple(_proposal(Tsid(921 + offset), c) for offset, c in enumerate(contents)),
+        floor,
+    )
+    await engine.dispose()
+    assert mixed.per_query == fresh.per_query
