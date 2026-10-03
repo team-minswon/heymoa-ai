@@ -9,6 +9,7 @@ from typing import Any, Literal, Protocol
 from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
+from heymoa.application.dto.meeting_analysis.input import MeetingProposal
 from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.project_knowledge_index import (
@@ -87,10 +88,10 @@ class MeasuredProjectKnowledgeIndex:
         return await self._measured("measure_axes", self._inner.measure_axes(project_id, queries))
 
     async def measure_eligible(
-        self, project_id: Tsid, queries: tuple[str, ...], floor: AxisFloor
+        self, project_id: Tsid, proposals: tuple[MeetingProposal, ...], floor: AxisFloor
     ) -> EligibleAxes:
         return await self._measured(
-            "measure_eligible", self._inner.measure_eligible(project_id, queries, floor)
+            "measure_eligible", self._inner.measure_eligible(project_id, proposals, floor)
         )
 
     async def _measured[T](self, operation: Operation, call: Coroutine[Any, Any, T]) -> T:

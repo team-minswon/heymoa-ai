@@ -15,7 +15,7 @@ from tests.unit.application.knowledge_graph.graph_double import (
 )
 
 from heymoa.application.dto.knowledge_summary import KnowledgeSummary
-from heymoa.application.dto.meeting_analysis.input import MeetingInput
+from heymoa.application.dto.meeting_analysis.input import MeetingInput, MeetingProposal
 from heymoa.application.dto.meeting_analysis.report import TargetCollectionReport
 from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
 from heymoa.application.dto.project_knowledge import (
@@ -115,8 +115,9 @@ class _Index:
         raise AssertionError("프로젝트 대비는 문턱을 넘은 축만 잽니다")
 
     async def measure_eligible(
-        self, project_id: Tsid, queries: tuple[str, ...], floor: AxisFloor
+        self, project_id: Tsid, proposals: tuple[MeetingProposal, ...], floor: AxisFloor
     ) -> EligibleAxes:
+        queries = tuple(proposal.content for proposal in proposals)
         self.queries.append(queries)
         if self.moves:
             self.version = self.moves.pop(0)
@@ -384,11 +385,11 @@ class _FailingOnRecollection(_Index):
         self.error = error
 
     async def measure_eligible(
-        self, project_id: Tsid, queries: tuple[str, ...], floor: AxisFloor
+        self, project_id: Tsid, proposals: tuple[MeetingProposal, ...], floor: AxisFloor
     ) -> EligibleAxes:
         if self.queries:
             raise self.error
-        return await super().measure_eligible(project_id, queries, floor)
+        return await super().measure_eligible(project_id, proposals, floor)
 
 
 @pytest.mark.parametrize(

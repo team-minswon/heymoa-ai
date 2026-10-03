@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from heymoa.application.dto.meeting_analysis.input import MeetingProposal
 from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.project_knowledge_index import (
@@ -124,6 +125,13 @@ _MEASURE = text(
 어느 수보다 크게 비교하므로, 문턱 미달로 따로 빼야 Python 의 비교와 같은 쪽으로 갈립니다.
 """
 
+_STORED_EMBEDDINGS = text(
+    "SELECT candidate_id, revision, content, CAST(embedding AS text) FROM candidate_index "
+    "WHERE candidate_id = ANY(CAST(:ids AS text[])) AND embedding IS NOT NULL "
+    "AND embedding_model = :model"
+)
+"""실시간 분류가 이미 산 명제 임베딩입니다(APP-856). 같은 모델로 만든 것만 씁니다."""
+
 _EVERY_PAIR = AxisFloor(surface=0.0, semantic=1.0)
 """`similarity()` 는 0 이상이라 표면 문턱 0 이면 모든 쌍이 넘습니다."""
 
@@ -177,35 +185,73 @@ class PgProjectKnowledgeIndex(ProjectKnowledgeIndex):
     ) -> tuple[tuple[KnowledgeAxes, ...], ...]:
         if not queries or not await self._count_items(project_id):
             return tuple(() for _ in queries)
-        return await self._measure(project_id, queries, _EVERY_PAIR)
+        vectors = await self._embed(list(queries))
+        return await self._measure(project_id, queries, vectors, _EVERY_PAIR)
 
     async def measure_eligible(
-        self, project_id: Tsid, queries: tuple[str, ...], floor: AxisFloor
+        self, project_id: Tsid, proposals: tuple[MeetingProposal, ...], floor: AxisFloor
     ) -> EligibleAxes:
-        items = await self._count_items(project_id) if queries else 0
+        items = await self._count_items(project_id) if proposals else 0
         if not items:
-            return EligibleAxes(tuple(() for _ in queries), 0)
-        per_query = await self._measure(project_id, queries, floor)
-        return EligibleAxes(per_query, len(queries) * items)
+            return EligibleAxes(tuple(() for _ in proposals), 0)
+        texts = tuple(proposal.content for proposal in proposals)
+        vectors = await self._proposal_vectors(proposals)
+        per_query = await self._measure(project_id, texts, vectors, floor)
+        return EligibleAxes(per_query, len(proposals) * items)
 
     async def _count_items(self, project_id: Tsid) -> int:
         async with self._session_factory() as session:
             count = await session.scalar(_COUNT_ITEMS, {"project_id": str(project_id)})
         return int(count or 0)
 
-    async def _measure(
-        self, project_id: Tsid, queries: tuple[str, ...], floor: AxisFloor
-    ) -> tuple[tuple[KnowledgeAxes, ...], ...]:
-        vectors = await self._embeddings.aembed_documents(list(queries))
-        if len(vectors) != len(queries):
+    async def _proposal_vectors(self, proposals: tuple[MeetingProposal, ...]) -> list[str]:
+        """저장본이 있는 명제는 그것을 쓰고, 없는 명제만 삽니다.
+
+        id·revision·문장이 모두 같아야 저장본입니다. 검토 화면에서 문장이 바뀌면 revision 이 올라
+        옛 문장의 임베딩을 쓰지 않습니다.
+        """
+        async with self._session_factory() as session:
+            rows = await session.execute(
+                _STORED_EMBEDDINGS,
+                {
+                    "ids": [str(proposal.reference.id) for proposal in proposals],
+                    "model": self._embeddings.model,
+                },
+            )
+            stored = {
+                (candidate_id, int(revision), content): vector
+                for candidate_id, revision, content, vector in rows
+            }
+        keys = [
+            (str(proposal.reference.id), proposal.reference.revision, proposal.content)
+            for proposal in proposals
+        ]
+        missing = [index for index, key in enumerate(keys) if key not in stored]
+        bought = iter(await self._embed([proposals[index].content for index in missing]))
+        return [stored[key] if key in stored else next(bought) for key in keys]
+
+    async def _embed(self, texts: list[str]) -> list[str]:
+        if not texts:
+            return []
+        vectors = await self._embeddings.aembed_documents(texts)
+        if len(vectors) != len(texts):
             raise ValueError("질의 임베딩 수가 질의 수와 다릅니다")
+        return [_literal(vector) for vector in vectors]
+
+    async def _measure(
+        self,
+        project_id: Tsid,
+        queries: tuple[str, ...],
+        vectors: list[str],
+        floor: AxisFloor,
+    ) -> tuple[tuple[KnowledgeAxes, ...], ...]:
         async with self._session_factory() as session:
             rows = await session.execute(
                 _MEASURE,
                 {
                     "project_id": str(project_id),
                     "texts": list(queries),
-                    "embeddings": [_literal(vector) for vector in vectors],
+                    "embeddings": vectors,
                     "surface": floor.surface,
                     "semantic": floor.semantic,
                 },
