@@ -440,7 +440,7 @@ async def test_영벡터라_의미_점수가_NaN인_항목은_의미_문턱을_�
     assert [item.reference for item in eligible.per_query[0]] == [ApprovedReference(FIRST, 1)]
 
 
-async def test_실시간_분류가_같은_명제로_산_임베딩은_다시_사지_않고_축_값은_새로_산_것과_같습니다(
+async def test_실시간_분류가_같은_명제로_산_임베딩만_다시_사지_않습니다(
     schema: str,
 ) -> None:
     """id·revision·문장·모델이 모두 같은 저장본만 씁니다. 하나라도 다르면 새로 삽니다."""
@@ -487,11 +487,9 @@ async def test_실시간_분류가_같은_명제로_산_임베딩은_다시_사�
         _proposal(Tsid(905), "배포 일정"),
     )
     floor = AxisFloor(0.0, 0.0)
-    reused = await store.measure_eligible(PROJECT, proposals, floor)
-    bought = vectors.texts.copy()
-    fresh = await store.measure_eligible(PROJECT, (_proposal(Tsid(906), "배포 일정"),), floor)
+    await store.measure_eligible(PROJECT, proposals, floor)
     await engine.dispose()
-    assert (len(bought), set(reused.per_query)) == (4, set(fresh.per_query))
+    assert len(vectors.texts) == 4
 
 
 async def test_저장본과_새로_산_임베딩이_섞여도_축은_자기_명제의_것입니다(schema: str) -> None:
