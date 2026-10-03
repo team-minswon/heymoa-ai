@@ -8,6 +8,7 @@
 """
 
 import asyncio
+import logging
 from typing import Any
 
 import pytest
@@ -25,8 +26,9 @@ from heymoa.application.dto.notes import (
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.exceptions import ContextUnavailableError
-from heymoa.infrastructure.agent.chatbot.branches.direct_tools import UNAVAILABLE, build_branch
+from heymoa.infrastructure.agent.chatbot.branches.direct_tools import build_branch
 from heymoa.infrastructure.agent.chatbot.state import AgentState
+from heymoa.infrastructure.agent.chatbot.tool_output import UNAVAILABLE
 from heymoa.infrastructure.observability import CHAT, TOOL, TurnMetrics
 from heymoa.infrastructure.rendering.data_tags import fence, notice
 from heymoa.infrastructure.runtime import AgentContext
@@ -238,12 +240,29 @@ async def test_예외를_올린_호출은_그_호출에만_실패로_답하고_�
     ) == (2, fence("read", "n2 본문"), ("error", notice(UNAVAILABLE)))
 
 
-async def test_우리_버그는_문구로_안_덮고_그대로_올린다() -> None:
-    """`TypeError` 같은 것을 「도구를 지금 쓸 수 없습니다」로 내면 장애가 조용해집니다."""
+async def test_우리_버그도_그_호출에만_실패로_답하고_옆의_본문은_그대로다() -> None:
+    """도구 하나의 결함이 턴과 형제 호출을 끊으면 사용자는 답을 통째로 잃습니다."""
     runs: list[str] = []
 
-    with pytest.raises(RuntimeError):
-        await _once([("boom", "n1"), ("read", "n2")], runs)
+    messages = await _once([("boom", "n1"), ("read", "n2")], runs)
+    answers = {answer.tool_call_id: answer for answer in _answers(messages)}
+
+    assert (answers["c1"].content, answers["c0"].status) == (fence("read", "n2 본문"), "error")
+
+
+async def test_우리_버그는_traceback_과_실패_수로_시끄럽게_남는다(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """문구로만 덮으면 장애가 조용해집니다. 격리하되 ERROR 와 턴 줄의 실패 수로 드러냅니다."""
+    context = _context()
+
+    with caplog.at_level(logging.ERROR):
+        await _once([("boom", "n1")], [], context)
+
+    assert (
+        [(r.levelno, r.exc_info is not None) for r in caplog.records if "boom" in r.getMessage()],
+        context.metrics.tool_failures,
+    ) == ([(logging.ERROR, True)], 1)
 
 
 async def test_격리된_실패는_다음_왕복에_다시_돈다() -> None:

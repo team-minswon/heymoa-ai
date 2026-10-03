@@ -23,13 +23,14 @@ from langchain_core.tools import BaseTool
 from langgraph.prebuilt import ToolNode
 from langgraph.prebuilt.tool_node import ToolCallRequest
 
-from heymoa.application.services.failure_sites import failure_where
-from heymoa.domain.exceptions import DomainError
 from heymoa.domain.value_objects.tool_call import fingerprint
 from heymoa.infrastructure.agent.chatbot.orchestrator.branch import Branch, ToolCall
 from heymoa.infrastructure.agent.chatbot.state import MESSAGES
 from heymoa.infrastructure.agent.chatbot.tool_output import (
+    UNAVAILABLE,
+    ExecuteTool,
     ToolOutput,
+    execute_isolated,
     normalize_output,
     refuse_call,
 )
@@ -37,20 +38,18 @@ from heymoa.infrastructure.observability import TOOL
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 
-__all__ = ["NODE", "UNAVAILABLE", "build_branch"]
+__all__ = ["NODE", "build_branch"]
 
 logger = logging.getLogger(__name__)
 
 NODE = "direct_tools"
 
-UNAVAILABLE = "바깥 실패로 이 호출의 결과를 받지 못했습니다. 한 번 더 부르거나, 그 결과 없이 답하되 확인하지 못한 것을 밝힙니다."
 """바깥이 낸 실패를 이 호출에만 알리는 문구입니다.
 
 프롬프트로 빼지 않는 이유는 모델의 행동을 바꾸려는 지시가 아니라 실패 사실 통보이기
 때문입니다. 잡는 범위는 `tools/boundary.py`가 그은 선과 같습니다 — 우리 버그는 안 덮습니다.
 """
 
-type ExecuteTool = Callable[[ToolCallRequest], Awaitable[ToolOutput]]
 type Reply = Callable[[], Awaitable[str]]
 """실행하지 않은 호출에 답할 본문을 부를 때 받아 옵니다. 프롬프트라 Langfuse 갱신을 봅니다."""
 
@@ -93,17 +92,10 @@ def _build_tool_node(
         # 여기까지 `await`가 없어서 그 사이에 다른 호출이 끼어들 수 없습니다.
         context.executed_tools.add(mark)
         with context.metrics.stage(TOOL):
-            try:
-                output = await execute(request)
-            except DomainError as exc:
-                context.executed_tools.discard(mark)
-                logger.warning(
-                    "직결 도구가 실패했습니다: tool=%s error_type=%s %s",
-                    call.get("name"),
-                    type(exc).__name__,
-                    failure_where(exc),
-                )
-                return refuse_call(call, UNAVAILABLE, status="error")
+            output = await execute_isolated(request, execute, "직결")
+        if output is None:
+            context.executed_tools.discard(mark)
+            return refuse_call(call, UNAVAILABLE, status="error")
         result = normalize_output(catalog, output)
         # 실패한 것은 반복이 아니라 재시도입니다. 성공한 조회만 기억에 남깁니다.
         if isinstance(result, ToolMessage) and result.status == "error":

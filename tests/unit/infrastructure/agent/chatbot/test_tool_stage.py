@@ -13,7 +13,6 @@ import time
 from collections.abc import Sequence
 from typing import Any
 
-import pytest
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
 from langchain_core.tools import tool
 from langgraph.graph import END, START, StateGraph
@@ -212,8 +211,7 @@ async def test_직결_도구가_터져도_그_구간이_도구_시간에_남는�
     """**실패한 도구야말로 얼마나 매달렸는지가 궁금합니다.** `stage()`의 `finally`가 그것을 지킵니다."""
     metrics = TurnMetrics(feature=CHAT, run_key="chat-1")
 
-    with pytest.raises(RuntimeError, match="도구가 죽었습니다"):
-        await _direct("slow_boom", metrics)
+    await _direct("slow_boom", metrics)
 
     assert _tool_ms(metrics) >= FLOOR
 
@@ -221,8 +219,7 @@ async def test_직결_도구가_터져도_그_구간이_도구_시간에_남는�
 async def test_provider_도구가_터져도_그_구간이_도구_시간에_남는다() -> None:
     metrics = TurnMetrics(feature=CHAT, run_key="chat-1")
 
-    with pytest.raises(RuntimeError, match="도구가 죽었습니다"):
-        await _provider("slow_boom", metrics=metrics)
+    await _provider("slow_boom", metrics=metrics)
 
     assert _tool_ms(metrics) >= FLOOR
 

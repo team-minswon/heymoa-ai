@@ -132,6 +132,8 @@ class TurnMetrics:
     """
 
     refusals: int = 0
+    tool_failures: int = 0
+    """실행했지만 실패해 `UNAVAILABLE` 로 답한 도구 호출 수입니다."""
     """맡을 갈래가 없어 거절로 답한 모델 호출의 수입니다.
 
     병렬 도구 호출을 켜면 서로 다른 갈래의 호출이 한 메시지에 섞일 수 있고, 그러면
@@ -302,6 +304,9 @@ class TurnMetrics:
 
     def count_refusal(self) -> None:
         self.refusals += 1
+
+    def count_tool_failure(self) -> None:
+        self.tool_failures += 1
 
     def count_delegation(self) -> None:
         """탐색 agent 에 하나를 맡겼습니다."""

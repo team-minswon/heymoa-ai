@@ -22,7 +22,10 @@ from heymoa.infrastructure.agent.chatbot.state import (
     ProviderState,
 )
 from heymoa.infrastructure.agent.chatbot.tool_output import (
+    UNAVAILABLE,
+    ExecuteTool,
     ToolOutput,
+    execute_isolated,
     normalize_output,
     refuse_call,
 )
@@ -33,8 +36,6 @@ from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
 __all__ = ["NOT_ALLOWED", "build_tools_node"]
 
 NOT_ALLOWED = "현재 작업에서 사용할 수 없는 도구입니다."
-
-type ExecuteTool = Callable[[ToolCallRequest], Awaitable[ToolOutput]]
 
 
 def build_tools_node(
@@ -69,7 +70,9 @@ def build_tools_node(
             return refuse_call(call, blocked, status="error")
         # 실행만 잽니다. 거절로 끝난 호출을 도구 시간으로 세면 안 됩니다.
         with context.metrics.stage(TOOL):
-            output = await execute(request)
+            output = await execute_isolated(request, execute, "provider")
+        if output is None:
+            return refuse_call(call, UNAVAILABLE, status="error")
         return normalize_output(catalog, output)
 
     return ToolNode(
