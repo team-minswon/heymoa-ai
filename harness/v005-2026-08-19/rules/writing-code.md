@@ -158,23 +158,42 @@ flowchart LR
 발화 `utterance`, 전사 좌표 `sequence`, 시도 `run`. 옛 어휘(`candidate`·`evidence`·
 `operation`)는 DB 컬럼·설정 키·지표 이름처럼 바깥과 묶인 자리에만 남깁니다.
 
+**클래스는 층마다 정형 접미사를 답니다.** 오픈소스에서 흔히 쓰는 이름이라 열기 전에 역할이
+읽힙니다. 앞은 우리 어휘이고 접미사가 층을 말합니다.
+
+| 층 | 무엇 | 접미사 | 예 |
+|---|---|---|---|
+| domain | 값 객체(frozen dataclass). enum 은 안 붙임 | `Vo` | `SearchHitVo`, `RelationEventVo` |
+| application | 경계를 넘는 데이터 · 단계 사이 중간 구조 | `Dto` | `UtteranceDto`, `AgendaDraftDto` |
+| application | 요청 하나의 순서를 도는 use case | `Service` | `MeetingExecutionService` |
+| application | 저장 port | `Repository` · 읽기만 `Reader` · 쓰기만 `Writer` | `MeetingAnalysisRunRepository` |
+| infrastructure | 저장 port 의 구현 | `Dao` | `MeetingAnalysisRunDao`, `LiveProgressDao` |
+| infrastructure | DB 행 매핑 | `Record` | `MeetingRunRecord` |
+| infrastructure | 모델 구조화 출력 | `Output` | `AgendaStartOutput`, `FindingOutput` |
+| presentation | 라우트 모듈 · 요청 · 응답 | `*_router.py` · `*Request` · `*Response` | `agent_chat_router.py` |
+
+굳은 역할 이름(`Runner`·`Executor`·`Retriever`·`Handler`·`Stage`)은 그대로 씁니다. 파일 이름은
+안에 든 대표 클래스의 snake_case 입니다(`LiveProgressDao` → `live_progress_dao.py`).
+**바깥과 묶인 이름은 접미사를 안 붙입니다** — 서버 계약 component 와 1:1 인 presentation 스키마,
+모델이 보는 `$defs` 키, DB 컬럼이 그렇습니다.
+
 | 무엇 | 규칙 | 예 |
 |---|---|---|
-| port | 역할 명사. 기술을 말하지 않음 | `LiveRuns`, `ProposalChangeFeed`, `ApplyRequestWriter` |
-| 구현 | 기술 접두사 + port 이름 | `HttpLiveClient`, `PgProposalIndex`, `JsonApplyRequestWriter` |
 | wire 모양 | 바깥 형식임을 접미사로 | `SnapshotBody`, `TsidWire`, `SuccessResponse[B]` |
-| 안쪽 타입 | 접미사 없이 우리 말 | `Utterance`, `Proposal`, `Change` |
 | 동작 메서드 | 동사 + 목적어. 목적어를 빼지 않음 | `save_boundary`, `apply_run`, `retrieve_proposals` |
 | 읽기 메서드 | I/O 가 있으면 `load_`·`read_`·`find_` + 목적어. 순수 계산이면 명사 | `load_snapshot`, `find_unresolved_attempt`, `next_cursor` |
+| 저장 메서드 | Spring Data 식 | `find_by_id`, `find_all_by_note_id`, `count_by_*`, `exists_*`, `save`, `save_all`, `update_*`, `delete_by_*`, `get_or_create` |
 | 판정 메서드 | `is_`·`has_`·`can_`·`accepts_` | `is_complete`, `accepts_citations` |
 | 변환 | `to_x`(다른 모양으로) · `from_x`(재료에서) · `parse_x`(문자열에서) · `as_x`(같은 것의 다른 상태) | `to_utterance`, `parse_wire_tsid`, `as_prepared` |
 | 조립 | `build_x` | `build_model_input`, `build_apply_request` |
 | 기록·전이 | `record_`·`mark_`·`promote_`·`block_`·`resume_`·`stop_` + 목적어 | `record_terminal`, `block_lane` |
 | 관측 콜백 | `report_` + 무엇을 | `report_tick`, `report_failure` |
 | 보장·성질 | 이름에 넣지 않음. docstring 으로 | `_isolated` ✗ → `_tick_note_isolated` |
+| 데코레이터 | 대상이 갖는 성질을 형용사로 | `@transactional`, `@error_mapped`, `@component` |
 
 **한 단어 메서드는 `tick`·`run`·`measure` 처럼 관례가 굳은 것만 둡니다.** 형용사·분사
-(`_validated`·`_fired`·`prepared`·`unknown`)는 메서드 이름이 아닙니다. 판정이면 `is_`, 동작이면
+(`_validated`·`_fired`·`prepared`·`unknown`)는 메서드 이름이 아닙니다(데코레이터는 예외입니다 —
+`@transactional` 옆에 동사형 `@maps_errors` 를 두면 나란히 안 읽힙니다). 판정이면 `is_`, 동작이면
 동사, 상태 전이면 `mark_`·`record_` 로 바꿉니다.
 
 **이름이 역할보다 넓으면 줄입니다.** 인코딩만 하는 것을 `Codec` 이라 부르지 않고
