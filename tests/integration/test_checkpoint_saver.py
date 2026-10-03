@@ -6,6 +6,7 @@
 
 import asyncio
 import operator
+import time
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
@@ -231,3 +232,43 @@ def test_키를_바인드_상한보다_많이_묶어_읽어도_됩니다(engine:
 
     with engine.connect() as connection:
         assert connection.execute(statement).all() == []
+
+
+_SLOW_SERDE = 0.2
+
+
+class _Holds:
+    def __init__(self) -> None:
+        self.seconds: list[float] = []
+
+    def report_wait(self, *_: Any) -> None: ...
+
+    def report_hold(self, _method: str, seconds: float, *_: Any) -> None:
+        self.seconds.append(seconds)
+
+    def report_error(self, *_: Any) -> None: ...
+
+
+async def test_직렬화가_무거워도_연결을_쥔_시간에는_들지_않습니다(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """상태를 바이트로 바꾸는 일이 트랜잭션 안에 있으면 큰 대화 하나가 풀의 연결을 붙잡습니다."""
+    holds = _Holds()
+    saver = PgCheckpointSaver(TransactionRunner(engine, holds))
+    dumps, loads = saver.serde.dumps_typed, saver.serde.loads_typed
+
+    def slow_dumps(value: Any) -> Any:
+        time.sleep(_SLOW_SERDE)
+        return dumps(value)
+
+    def slow_loads(value: Any) -> Any:
+        time.sleep(_SLOW_SERDE)
+        return loads(value)
+
+    monkeypatch.setattr(saver.serde, "dumps_typed", slow_dumps)
+    monkeypatch.setattr(saver.serde, "loads_typed", slow_loads)
+    config = _thread()
+    await _graph(saver).ainvoke({"log": [], "approved": ""}, config)
+    await saver.aget_tuple(config)
+
+    assert max(holds.seconds) < _SLOW_SERDE

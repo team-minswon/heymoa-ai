@@ -5,14 +5,16 @@
 """
 
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.container.adapters import build_proposal_search, build_search
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
+from heymoa.infrastructure.persistence.search import TranscriptVectorDao
 from tests.doubles.assembly import FakeEmbeddings
 from tests.doubles.database import database_for, registry_for
 
@@ -111,3 +113,32 @@ async def test_명제_검색도_범위_밖_회의는_안_본다(database: Transa
     found = await proposals.find_similar(NoteScopeVo("0WS00000001", (EMPTY_NOTE,)), "롤백", 5)
 
     assert found == []
+
+
+async def test_벡터_축은_거리_연산자를_맨_칸에_걸어_HNSW_를_탈_수_있습니다(
+    database: TransactionRunner,
+) -> None:
+    """정렬 식이 캐스트나 함수로 감싸이면 결과는 같고 운영에서만 HNSW 대신 전수 계산이 됩니다.
+
+    실제로 나간 SQL 을 그대로 EXPLAIN 합니다. 어느 계획을 고를지는 행 수에 달려 작은 시험
+    표에서는 모양만 고정합니다."""
+    sent: list[tuple[str, Any]] = []
+
+    def capture(*args: Any) -> None:
+        if "<=>" in args[2]:
+            sent.append((args[2], args[3]))
+
+    event.listen(database.engine, "before_cursor_execute", capture)
+    try:
+        await (
+            registry_for(database, FakeEmbeddings())
+            .get(TranscriptVectorDao)
+            .find_similar(SCOPE, "롤백", 5)
+        )
+    finally:
+        event.remove(database.engine, "before_cursor_execute", capture)
+    [(statement, parameters)] = sent
+    with database.engine.begin() as conn:
+        plan = "\n".join(row[0] for row in conn.exec_driver_sql(f"EXPLAIN {statement}", parameters))
+
+    assert "(embedding <=> " in plan

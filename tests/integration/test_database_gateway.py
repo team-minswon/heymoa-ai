@@ -171,9 +171,7 @@ async def test_쿼리_전_계산은_연결을_쥐지_않습니다(engine: Engine
     assert reports.holds[-1][1] < 0.2
 
 
-async def test_점유_시간은_목적과_메서드_이름으로_남습니다(
-    engine: Engine, reports: Reports
-) -> None:
+async def test_점유_시간은_메서드_이름으로_남습니다(engine: Engine, reports: Reports) -> None:
     await Probe(TransactionRunner(engine, reports)).count()
     assert reports.holds[-1][0] == "Probe.count"
 
@@ -268,9 +266,7 @@ async def test_우리_코드의_문법_오류는_번역하지_않고_그대로_�
         await Probe(TransactionRunner(engine, reports)).broken_sql()
 
 
-async def test_번역한_오류는_목적_메서드_이름과_함께_셉니다(
-    engine: Engine, reports: Reports
-) -> None:
+async def test_번역한_오류는_메서드_이름과_함께_셉니다(engine: Engine, reports: Reports) -> None:
     probe = Probe(TransactionRunner(engine, reports))
     await probe.insert(2)
     with pytest.raises(StorageConflictError):
