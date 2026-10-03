@@ -72,6 +72,7 @@ from heymoa.infrastructure.llm.startup import (
 )
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.observability.database_pool import DatabasePoolObserver
+from heymoa.infrastructure.observability.loop_lag import LoopLagObserver
 from heymoa.infrastructure.observability.tasks import report_task_exit
 from heymoa.infrastructure.persistence.checkpoints import (
     create_checkpoint_pool,
@@ -195,7 +196,10 @@ async def container(
     sweep: asyncio.Task[None] | None = None
     consumers: list[tuple[AnalysisQueueConsumer, asyncio.Task[None]]] = []
     # 모든 lane 이 한 루프를 나눠 쓰므로 루프 지연은 어느 배포에서나 잽니다. 분석 큐 받기도 이것을 봅니다.
-    lag_monitor = LoopLagMonitor(resolved.runtime.analysis_intake_max_loop_lag_seconds)
+    lag_monitor = LoopLagMonitor(
+        resolved.runtime.analysis_intake_max_loop_lag_seconds,
+        report_lag=LoopLagObserver().report_lag,
+    )
     lag = _spawn(lag_monitor.run(), "loop-lag")
     try:
         await pool.open(wait=True)

@@ -1,11 +1,8 @@
 """이벤트 루프 지연 감시입니다. 시계와 잠은 손으로 넘깁니다."""
 
 import asyncio
-from typing import cast
 
 import pytest
-from opentelemetry.sdk.metrics import MeterProvider
-from opentelemetry.sdk.metrics.export import HistogramDataPoint, InMemoryMetricReader
 
 from heymoa.infrastructure.workers.loop_lag import LoopLagMonitor
 
@@ -28,8 +25,7 @@ class _Clock:
 
 
 def _monitor(clock: _Clock, max_lag: float = 0.5) -> LoopLagMonitor:
-    meter = MeterProvider(metric_readers=[InMemoryMetricReader()]).get_meter("t")
-    return LoopLagMonitor(max_lag, meter=meter, sleep=clock.sleep, monotonic=clock.monotonic)
+    return LoopLagMonitor(max_lag, sleep=clock.sleep, monotonic=clock.monotonic)
 
 
 async def _run_until_idle(monitor: LoopLagMonitor) -> None:
@@ -60,27 +56,20 @@ async def test_막혔다가_풀리면_다시_받아도_됩니다() -> None:
     assert monitor.has_room()
 
 
-async def _recorded_lag(*stalls: float) -> HistogramDataPoint:
-    """막힘을 차례로 겪은 뒤 남긴 지연 지표입니다."""
-    reader = InMemoryMetricReader()
+async def _reported(*stalls: float) -> list[float]:
+    """막힘을 차례로 겪은 뒤 감시가 보고한 지연입니다."""
+    reported: list[float] = []
     clock = _Clock(*stalls)
     monitor = LoopLagMonitor(
-        0.5,
-        meter=MeterProvider(metric_readers=[reader]).get_meter("t"),
-        sleep=clock.sleep,
-        monotonic=clock.monotonic,
+        0.5, report_lag=reported.append, sleep=clock.sleep, monotonic=clock.monotonic
     )
     await _run_until_idle(monitor)
-    data = reader.get_metrics_data()
-    assert data is not None
-    return cast(
-        HistogramDataPoint, data.resource_metrics[0].scope_metrics[0].metrics[0].data.data_points[0]
-    )
+    return reported
 
 
-async def test_일찍_깨어나도_지연을_음수로_남기지_않습니다() -> None:
-    assert (await _recorded_lag(-0.05)).min == 0
+async def test_일찍_깨어나도_지연을_음수로_보고하지_않습니다() -> None:
+    assert await _reported(-0.05) == [0.0]
 
 
-async def test_막힌_시간을_밀리초로_남깁니다() -> None:
-    assert (await _recorded_lag(0.3)).sum == pytest.approx(300)
+async def test_막힌_시간을_초로_보고합니다() -> None:
+    assert await _reported(0.3) == [pytest.approx(0.3)]

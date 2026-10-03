@@ -81,17 +81,17 @@ jobs:
             exit 1
           fi
 
-      # 분석 서비스(APP-855)가 있으면 분석 큐를 그쪽으로 떼고, 없으면 지금처럼 한 서비스로 돕니다.
-      # 분석 서비스가 생기기 전에 배포해도 분석이 멈추지 않게 하려는 것입니다.
+      # 분석 서비스(APP-855)가 떠 있으면 분석 큐를 그쪽으로 떼고, 아니면 지금처럼 한 서비스로 돕니다.
+      # ACTIVE 만으로는 태스크가 도는지 모릅니다. 도는 태스크가 없는데 나누면 분석 소비자가 0 이 됩니다.
       - name: Detect the analysis service
         id: mode
         run: |
           # 서비스가 없으면 ECS 는 오류가 아니라 failures 로 답합니다. 권한 오류는 숨기지 않고 배포를 멈춥니다.
-          status="$(aws ecs describe-services --cluster "${CLUSTER}" --services "${ANALYSIS_SERVICE}" \
-            --query 'services[0].status' --output text)"
-          if [ "${status}" = "ACTIVE" ]; then mode=split; else mode=single; fi
+          read -r status running <<< "$(aws ecs describe-services --cluster "${CLUSTER}" --services "${ANALYSIS_SERVICE}" \
+            --query 'services[0].[status, runningCount]' --output text)"
+          if [ "${status}" = "ACTIVE" ] && [ "${running}" -ge 1 ] 2>/dev/null; then mode=split; else mode=single; fi
           echo "mode=${mode}" >> "${GITHUB_OUTPUT}"
-          echo "배포 모드: ${mode}"
+          echo "배포 모드: ${mode} (분석 서비스 ${status}, 도는 태스크 ${running})"
 
       - name: Register the task definition
         id: register
@@ -141,36 +141,31 @@ jobs:
       - name: Run migrations
         run: ./run_once.sh "${{ steps.register.outputs.revision }}" alembic upgrade head
 
-      - name: Update the service
+      # 분석 서비스를 먼저 바꾸고 안정된 뒤에 기존 서비스의 분석 큐를 끕니다. 분석 서비스 배포가 실패하면
+      # 기존 서비스는 그대로라 분석이 멈추지 않습니다.
+      - name: Update the services
         run: |
-          aws ecs update-service --cluster "${CLUSTER}" --service "${SERVICE}" \
-            --task-definition "${TASK_FAMILY}:${{ steps.register.outputs.revision }}" \
-            --query 'service.deployments[0].{id:id,status:status}' --output json
-          if [ -n "${{ steps.register.outputs.analysis_revision }}" ]; then
-            aws ecs update-service --cluster "${CLUSTER}" --service "${ANALYSIS_SERVICE}" \
-              --task-definition "${ANALYSIS_SERVICE}:${{ steps.register.outputs.analysis_revision }}" \
+          rollout() {
+            local service="$1" definition="$2"
+            aws ecs update-service --cluster "${CLUSTER}" --service "${service}" --task-definition "${definition}" \
               --query 'service.deployments[0].{id:id,status:status}' --output json
-          fi
-
-      # `wait services-stable` 은 실패해도 10분을 채웁니다. 배포 상태를 직접 봅니다.
-      - name: Wait for the deployment
-        run: |
-          services="${SERVICE}"
-          if [ -n "${{ steps.register.outputs.analysis_revision }}" ]; then services="${SERVICE} ${ANALYSIS_SERVICE}"; fi
-          for service in ${services}; do
-            done_ok=""
+            # `wait services-stable` 은 실패해도 10분을 채웁니다. 배포 상태를 직접 봅니다.
             for _ in $(seq 1 60); do
               read -r state reason <<< "$(aws ecs describe-services --cluster "${CLUSTER}" --services "${service}" \
                 --query 'services[0].deployments[0].[rolloutState, rolloutStateReason]' --output text)"
               echo "${service} ${state}: ${reason}"
               case "${state}" in
-                COMPLETED) done_ok=1; break ;;
-                FAILED) echo "::error::${service} 배포가 실패해 되돌아갔습니다: ${reason}"; exit 1 ;;
+                COMPLETED) return 0 ;;
+                FAILED) echo "::error::${service} 배포가 실패해 되돌아갔습니다: ${reason}"; return 1 ;;
               esac
               sleep 10
             done
-            [ -n "${done_ok}" ] || { echo "::error::${service} 가 10분 안에 안정되지 않았습니다"; exit 1; }
-          done
+            echo "::error::${service} 가 10분 안에 안정되지 않았습니다"; return 1
+          }
+          if [ -n "${{ steps.register.outputs.analysis_revision }}" ]; then
+            rollout "${ANALYSIS_SERVICE}" "${ANALYSIS_SERVICE}:${{ steps.register.outputs.analysis_revision }}"
+          fi
+          rollout "${SERVICE}" "${TASK_FAMILY}:${{ steps.register.outputs.revision }}"
 
       # 코드의 instruction 상수는 fallback 일 뿐입니다. 안 돌리면 Langfuse 의 옛 production 프롬프트가 이깁니다.
       # 태스크에 키가 비면 등록을 못 한 것이므로 `--require-keys` 로 배포를 실패시킵니다.

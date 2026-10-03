@@ -8,9 +8,6 @@ import asyncio
 import time
 from collections.abc import Awaitable, Callable
 
-from opentelemetry import metrics
-from opentelemetry.metrics import Meter
-
 __all__ = ["LoopLagMonitor"]
 
 PROBE_SECONDS = 0.1
@@ -22,7 +19,7 @@ class LoopLagMonitor:
         self,
         max_lag_seconds: float,
         *,
-        meter: Meter | None = None,
+        report_lag: Callable[[float], None] = lambda _seconds: None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
@@ -30,9 +27,7 @@ class LoopLagMonitor:
         self._sleep = sleep
         self._monotonic = monotonic
         self._lag = 0.0
-        self._lag_ms = (meter or metrics.get_meter(__name__)).create_histogram(
-            "heymoa.event_loop.lag", unit="ms"
-        )
+        self._report_lag = report_lag
 
     async def run(self) -> None:
         """잠든 시간이 주기보다 얼마나 길었는지가 그 사이 루프가 막힌 시간입니다."""
@@ -40,7 +35,7 @@ class LoopLagMonitor:
             started = self._monotonic()
             await self._sleep(PROBE_SECONDS)
             self._lag = max(0.0, self._monotonic() - started - PROBE_SECONDS)
-            self._lag_ms.record(self._lag * 1000)
+            self._report_lag(self._lag)
 
     def has_room(self) -> bool:
         """지금 새 메시지를 받아도 되는지입니다. 받은 메시지의 처리는 막지 않습니다."""

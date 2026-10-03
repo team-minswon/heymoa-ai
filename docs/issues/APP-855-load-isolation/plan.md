@@ -23,8 +23,9 @@
 |---|---|---|
 | `deploy/ecs/derive-task-definitions.sh` | (신규) | 원본 `task-definition.json`과 모드(`single`·`split`)를 받아 `heymoa-ai`·`heymoa-ai-analysis` 정의 JSON을 쓴다. 스위치와 `LANGFUSE_SAMPLE_RATE`만 바꾼다 |
 | `deploy/ecs/analysis-service.sh` | (신규) | 분석 서비스 생성·오토스케일링 등록 명령. 기본은 출력만, `--apply`일 때 실행 |
-| `.github/workflows/deploy.yml` | `heymoa-ai` 하나를 등록·갱신 | 분석 서비스가 있으면 `split`으로 두 정의를 등록하고 두 서비스를 갱신·대기한다. 없으면 `single` |
-| `src/heymoa/infrastructure/workers/loop_lag.py` | (신규) | 이벤트 루프 지연을 짧은 주기로 재고 지표로 남기며, 문턱을 넘는 동안 기다리게 해 주는 감시 |
+| `.github/workflows/deploy.yml` | `heymoa-ai` 하나를 등록·갱신 | 분석 서비스가 `ACTIVE`이고 도는 태스크가 1개 이상이면 `split`으로 두 정의를 등록하고, 분석 서비스를 먼저 갱신·안정 확인한 뒤 기존 서비스를 갱신한다. 아니면 `single` |
+| `src/heymoa/infrastructure/workers/loop_lag.py` | (신규) | 이벤트 루프 지연을 짧은 주기로 재고 보고하며, 문턱 안인지(`has_room`) 답하는 감시. 기다리는 반복은 일꾼이 돌며 멈춤을 함께 본다 |
+| `src/heymoa/infrastructure/observability/loop_lag.py` | (신규) | 지연 보고를 `heymoa.event_loop.lag` 지표로 바꾸는 observer(관측 규칙의 보고→observer 모양) |
 | `src/heymoa/infrastructure/workers/queue_consumer.py` | 일꾼이 곧바로 받는다 | `AnalysisQueueConsumer`가 받기 전에 감시의 문턱을 기다린다(감시가 없으면 지금 그대로) |
 | `src/heymoa/infrastructure/config/settings.py` | `ANALYSIS_WORKERS` | `ANALYSIS_INTAKE_MAX_LOOP_LAG_SECONDS` |
 | `src/heymoa/infrastructure/container/__init__.py`·`analysis_lanes.py` | 분석 큐 일꾼 조립 | 감시 태스크를 띄우고 두 분석 큐 일꾼에 넘긴다 |
