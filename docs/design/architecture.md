@@ -167,7 +167,7 @@ flowchart LR
 
 | 영역 | 무엇 |
 |---|---|
-| `DatabaseSettings` | 접속 URL · SQL 에코 · 일반/checkpoint 풀 대기 시간 · 두 풀이 같이 쓰는 TCP 설정 |
+| `DatabaseSettings` | 접속 URL · SQL 에코 |
 | `LlmSettings` | 게이트웨이 키·주소 · 임베딩 모델 |
 | `ObservabilitySettings` | 로그 레벨·경로 · Langfuse |
 | `ServerSettings` | heymoa-server 주소 · 내부 토큰 · 타임아웃 · 신뢰 출처 |
@@ -177,12 +177,11 @@ flowchart LR
 **분석 동작의 기준은 정책에 둔다.** 모델·추론 강도와 시간 예산,
 재시도 한도, 페이지·배치 크기, 렌더링 예산까지 `heymoa.yml`과 그것이
 가리키는 `profiles.yml`·`live.yml`이 갖는다(APP-520). 환경변수에는 접속
-정보·시크릿·환경 토글과 DB 연결 대기 시간·TCP 설정을 둔다.
-DB 연결 예산(태스크당 총량·일반 풀 `pool_size`/`max_overflow`·checkpoint 풀·연결 수명)은 정책 `database` 가 갖는다.
+정보·시크릿·환경 토글을 둔다.
+**DB 는 동기 엔진 하나와 관문(`persistence/database/`) 하나다**(APP-862). 풀 크기는 SQLAlchemy 기본값(5 + 넘침 10)이고, 끊긴 연결 감지(`pool_pre_ping` · TCP keepalive · `tcp_user_timeout`)만 엔진이 상수로 갖는다 — 사고가 증명한 것만 건다. checkpoint 도 같은 풀을 쓴다.
 **기능별로 연결 몫을 나누거나 그 몫으로 동시 실행을 자르지 않는다**(APP-845): 풀은 하나이고, 분석 동시 수는 큐 일꾼 수
 (`ANALYSIS_WORKERS`, 회의·프로젝트 각 2), 실시간은 lane 의 `max_concurrency`, 채팅은 입장 상한(`chat_admission.max_running_turns` 12)이 정한다.
-분석 실행의 겹침은 연결을 쥐지 않는 실행 임대가 막는다([ADR](../decisions/2026-09-29-analysis-run-lease.md)). `DB_POOL_SIZE`·`DB_MAX_OVERFLOW`·
-`DB_CHECKPOINT_POOL_{MIN,MAX}_SIZE` 는 더 읽지 않는다. 예산을 잡는 식은 [serving](serving.md#지금-구성)에 있다.
+분석 실행의 겹침은 연결을 쥐지 않는 실행 임대가 막는다([ADR](../decisions/2026-09-29-analysis-run-lease.md)). DB 풀 · checkpoint 풀 환경변수와 정책 `database` 는 APP-862 에서 지웠다. 예산을 잡는 식은 [serving](serving.md#지금-구성)에 있다.
 
 **`POLICY_MANIFEST_PATH`로 그 manifest를 갈아끼운다.** 비면 이미지에 담긴 것으로 돌고,
 자리별 정책 파일은 manifest 옆에서 찾는다 — 짝 검사가 이 통로로 시험용 값을 민다.

@@ -107,6 +107,12 @@
 - 검증: `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter` 와 grep(`async_sessionmaker` · `AsyncConnectionPool` · `session_factory` 0건)
 - 되돌리기: revert
 
+### 9b. 어노테이션 기반 주입 (2026-10-03 사용자 결정: A — 작은 등록기 직접)
+
+- 바꾸는 것: `infrastructure/injection.py` 하나(`Inject` 표식 · `@component` · `Registry`). 저장소(`Pg*`)의 생성자가 `Annotated[Database, Inject]` 로 싱글턴 `Database` 를 받고, 조립 함수는 `registry.get(Pg…)` 로 꺼낸다. 조립 함수가 `database` 를 실어 나르던 인자가 사라진다. DI 라이브러리는 안 들인다 — `writing-code` 의 "DI 라이브러리 안 씀" 은 유지하고 등록기를 쓴다는 문장만 보탠다(하네스 PR)
+- 검증: 검사 넷, 시험 대역은 `registry.singleton(Database, 대역)` 으로 바꿔 끼움
+- 되돌리기: revert. **되돌리는 조건:** 등록기가 수명(요청 · 범위) 관리까지 맡아야 하면 그때 라이브러리로 올린다
+
 ### 10. 기준선 다시 재기
 
 - 바꾸는 것: `baseline.md` 에 전환 뒤 값을 같은 방식으로. p95 가 나빠진 쿼리는 `queries.py` 원문 SQL 로 되돌리고 그 사실을 적는다

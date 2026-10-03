@@ -16,7 +16,6 @@ from typing import Any, Protocol
 import httpx
 import redis.asyncio as valkey
 from langgraph.checkpoint.base import BaseCheckpointSaver
-from sqlalchemy.ext.asyncio import AsyncEngine
 
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequest
 from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequest
@@ -70,13 +69,11 @@ from heymoa.infrastructure.llm.startup import (
 )
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.observability.database import DatabaseMetrics
-from heymoa.infrastructure.observability.database_pool import DatabasePoolObserver
 from heymoa.infrastructure.observability.loop_lag import LoopLagObserver
 from heymoa.infrastructure.observability.tasks import report_task_exit
 from heymoa.infrastructure.persistence.checkpoints.saver import PgCheckpointSaver
-from heymoa.infrastructure.persistence.database.engine import create_engine as create_sync_engine
+from heymoa.infrastructure.persistence.database.engine import create_engine
 from heymoa.infrastructure.persistence.database.gateway import Database
-from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.persistence.search import Embeddings
 from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
 from heymoa.infrastructure.persistence.valkey import create_valkey
@@ -149,20 +146,8 @@ async def container(
     policy = policies or load_policies(resolved.runtime.policy_manifest_path)
     # 로그 설정은 여기서 하지 않습니다. 이 함수는 lifespan에서 열리는데 그때는 uvicorn이
     # 이미 기동 로그를 찍었습니다. 진입점이 import 시점에 겁니다 (`presentation/app.py`).
-    budget = policy.database
-    engine = create_engine(
-        resolved.database.url, resolved.database, budget, echo=resolved.database.echo
-    )
-    DatabasePoolObserver().watch(engine)
     database = Database(
-        create_sync_engine(resolved.database.url, echo=resolved.database.echo), DatabaseMetrics()
-    )
-    logger.info(
-        "DB 연결 예산: pool_size=%d max_overflow=%d max_lifetime_seconds=%s sql_timeout_seconds=%s",
-        budget.pool_size,
-        budget.max_overflow,
-        budget.max_lifetime_seconds,
-        resolved.database.pool_timeout_seconds,
+        create_engine(resolved.database.url, echo=resolved.database.echo), DatabaseMetrics()
     )
     server = build_server_client(resolved.server)
     # 임베딩·판정 요청은 벌마다 풀을 만들어서, 여기서 한 벌씩 만들고 아래에서 닫습니다.
@@ -196,7 +181,6 @@ async def container(
         assembled = assemble(
             resolved,
             policy,
-            engine,
             database,
             server,
             checkpointer,
@@ -272,7 +256,6 @@ async def container(
         # 도는 턴은 lifespan 이 여기 오기 전에 드레인했습니다. 남은 것이 없어야 닫습니다.
         await stream.aclose()
         database.engine.dispose()
-        await engine.dispose()
 
 
 def _start_prompt_audit(
@@ -388,7 +371,6 @@ async def _verify_standard(settings: Settings, policies: Policies, embeddings: E
 def assemble(
     settings: Settings,
     policies: Policies,
-    engine: AsyncEngine,
     database: Database,
     server: httpx.AsyncClient,
     checkpointer: BaseCheckpointSaver[str],

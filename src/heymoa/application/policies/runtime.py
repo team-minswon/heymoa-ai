@@ -6,7 +6,6 @@ __all__ = [
     "BatchGatePolicy",
     "ChatAdmissionPolicy",
     "ChatDrainPolicy",
-    "DatabasePolicy",
     "IndexingPolicy",
     "LiveLanePolicy",
     "PromptFetchPolicy",
@@ -52,60 +51,6 @@ class ChatDrainPolicy(BaseModel):
 
     settle_seconds: float = Field(default=5, gt=0)
     """취소한 턴이 종료 프레임을 쓰고 락을 놓을 때까지 기다리는 상한입니다. 넘으면 경고만 남기고 돌아갑니다."""
-
-
-class DatabasePolicy(BaseModel):
-    """태스크 하나가 DB 에 여는 연결의 예산입니다.
-
-    **풀은 하나이고 기능별로 나누지 않습니다.** 분석 동시 수는 큐 일꾼 수, 실시간은 lane 의
-    `max_concurrency`, 채팅은 입장 상한이 정합니다. 연결이 모자라면 풀 대기
-    (`DB_POOL_TIMEOUT_SECONDS`)로 드러납니다.
-    """
-
-    model_config = ConfigDict(frozen=True)
-
-    max_connections_per_task: int = Field(gt=0)
-    """태스크 하나가 두 풀을 합쳐 여는 연결의 상한입니다. 태스크 수를 곱한 값에 서버 몫을 더해
-    DB 가 버틸 연결 수 안에 들어야 합니다(`docs/design/serving.md`)."""
-
-    pool_size: int = Field(gt=0)
-    """일반 풀이 쉬는 동안 붙들어 두는 연결 수입니다(SQLAlchemy `pool_size`). 넘는 연결은 반납할 때 닫습니다."""
-
-    max_overflow: int = Field(ge=0)
-    """`pool_size` 를 넘어 바쁠 때 더 여는 연결 수입니다(SQLAlchemy `max_overflow`)."""
-
-    checkpoint_share: int = Field(gt=0)
-    """LangGraph checkpoint 풀의 크기입니다. 따로 된 풀이라 일반 풀 크기에 들지 않습니다.
-
-    LangGraph 저장기가 인스턴스 잠금으로 쿼리를 한 줄로 세워, 태스크 하나에서 동시에 쓰는 연결은
-    하나입니다. 나머지는 끊긴 연결을 바꿔 끼울 여유입니다."""
-
-    checkpoint_statement_timeout_seconds: float = Field(gt=0)
-    """checkpoint 쿼리 하나의 상한입니다. 넘으면 DB 가 그 쿼리를 끊고 그 턴만 실패합니다. 매달린
-    쿼리가 풀 연결을 쥔 채 다른 채팅을 세우지 않게 합니다."""
-
-    minimum_idle: int = Field(gt=0)
-    """풀마다 쉬는 동안 붙들어 두는 연결 수입니다. 넘는 연결은 반납할 때 닫습니다.
-
-    작으면 쉬는 DB 메모리가 줄고, 바쁠 때 연결을 여닫는 비용이 늡니다. 0 은 받지 않습니다 —
-    일반 풀에서 0 은 상한이 없다는 뜻이 됩니다."""
-
-    max_lifetime_seconds: float = Field(gt=0)
-    """연결 하나를 이만큼 쓴 뒤 갈아끼웁니다. 오래 산 백엔드가 불린 메모리를 돌려받습니다."""
-
-    @model_validator(mode="after")
-    def _require_shares_within_budget(self) -> "DatabasePolicy":
-        shares = self.engine_connections + self.checkpoint_share
-        if shares > self.max_connections_per_task:
-            raise ValueError(
-                f"DB 연결 몫의 합({shares})이 태스크당 예산({self.max_connections_per_task})을 넘습니다"
-            )
-        return self
-
-    @property
-    def engine_connections(self) -> int:
-        """일반 풀의 최대 연결 수입니다. checkpoint 를 뺀 몫의 합입니다."""
-        return self.pool_size + self.max_overflow
 
 
 class BatchGatePolicy(BaseModel):

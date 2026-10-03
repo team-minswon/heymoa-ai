@@ -1,13 +1,13 @@
 import asyncio
 import json
 import time
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import replace
 from typing import Any
 
 import pytest
 from sqlalchemy import delete, event, insert, text, update
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import Session, sessionmaker
 
 from heymoa.application.dto.meeting_analysis.input import MeetingInput
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
@@ -29,12 +29,10 @@ from heymoa.application.services.meeting_references import resolve_citations, re
 from heymoa.application.services.meeting_relation_refinement import build_relation
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 from heymoa.infrastructure.persistence.database.gateway import Database
-from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
 from heymoa.infrastructure.persistence.runs.meeting import PgMeetingRuns
 from heymoa.infrastructure.persistence.runs.rows import MeetingRunRecord
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.database import database_for
-from tests.factories.policies import BUDGET, POOL
 from tests.unit.application.meeting_analysis import conftest as base
 
 # 행 잠금·연결 오류 주입·정리 범위를 같은 DB fixture로 유지하려고 저장 경계 검증을 함께 둡니다.
@@ -51,15 +49,12 @@ def database(schema: str) -> Iterator[Database]:
 
 
 @pytest.fixture
-async def factory(schema: str) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
-    engine = create_engine(schema, POOL, BUDGET)
-    sessions = create_session_factory(engine)
-    try:
-        yield sessions
-    finally:
-        async with sessions() as session, session.begin():
-            await session.execute(delete(MeetingRunRecord))
-        await engine.dispose()
+def factory(database: Database) -> Iterator[Callable[[], Session]]:
+    """시험이 행을 직접 넣고 보는 세션입니다. 끝나면 실행 행을 지웁니다."""
+    sessions = sessionmaker(database.engine)
+    yield sessions
+    with sessions() as session, session.begin():
+        session.execute(delete(MeetingRunRecord))
 
 
 @pytest.fixture
@@ -199,8 +194,8 @@ async def test_없는_보관과_손상된_보관을_구분합니다(
     runs = PgMeetingRuns(database)
     assert await runs.load(job.run_id) is None
     await runs.accept(job)
-    async with factory() as session, session.begin():
-        await session.execute(update(MeetingRunRecord).values(status="TERMINAL"))
+    with factory() as session, session.begin():
+        session.execute(update(MeetingRunRecord).values(status="TERMINAL"))
     with pytest.raises(ValueError):
         await runs.load(job.run_id)
 
@@ -242,8 +237,8 @@ async def test_본문_손상을_결과_없음으로_숨기지_않습니다(
         AnalysisRegion.RELATIONS,
         RegionSuccess(Tsid(902), RelationResult((), ())),
     )
-    async with factory() as session, session.begin():
-        await session.execute(
+    with factory() as session, session.begin():
+        session.execute(
             text(
                 "UPDATE meeting_analysis_runs SET results = jsonb_set(results, '{RELATIONS,body}', CAST(:body AS jsonb))"
             ),
@@ -284,8 +279,8 @@ async def test_천_실행에서_단건_조회_계획과_예산을_확인합니�
 ) -> None:
     runs = PgMeetingRuns(database)
     saved = await runs.accept(job)
-    async with factory() as session, session.begin():
-        await session.execute(
+    with factory() as session, session.begin():
+        session.execute(
             insert(MeetingRunRecord),
             [
                 {
@@ -301,8 +296,8 @@ async def test_천_실행에서_단건_조회_계획과_예산을_확인합니�
                 for i in range(999)
             ],
         )
-        await session.execute(text("ANALYZE meeting_analysis_runs"))
-        plan = await session.scalar(
+        session.execute(text("ANALYZE meeting_analysis_runs"))
+        plan = session.scalar(
             text(
                 "EXPLAIN (ANALYZE, FORMAT JSON) SELECT * FROM meeting_analysis_runs WHERE run_id = :run"
             ),
@@ -360,8 +355,8 @@ async def test_지운_노트의_분석_요청은_받지_않고_행도_만들지_
 ) -> None:
     """삭제 전에 보낸 요청이 NOTE_DELETED 뒤에 도착한 판입니다. 받으면 행이 영구히 남습니다."""
     note = {"n": str(job.inputs.note_id)}
-    async with factory() as session, session.begin():
-        await session.execute(
+    with factory() as session, session.begin():
+        session.execute(
             text(
                 "INSERT INTO deleted_notes (note_id, deleted_at, purged_at)"
                 " VALUES (:n, now(), now())"
@@ -371,9 +366,9 @@ async def test_지운_노트의_분석_요청은_받지_않고_행도_만들지_
     try:
         with pytest.raises(MeetingNoteDeletedError):
             await PgMeetingRuns(database).accept(job)
-        async with factory() as session:
-            count = await session.scalar(text("SELECT count(*) FROM meeting_analysis_runs"))
+        with factory() as session:
+            count = session.scalar(text("SELECT count(*) FROM meeting_analysis_runs"))
         assert count == 0
     finally:
-        async with factory() as session, session.begin():
-            await session.execute(text("DELETE FROM deleted_notes WHERE note_id = :n"), note)
+        with factory() as session, session.begin():
+            session.execute(text("DELETE FROM deleted_notes WHERE note_id = :n"), note)

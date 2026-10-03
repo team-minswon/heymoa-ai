@@ -37,10 +37,10 @@ async def test_만개_실행에서_식별자_조회는_기존_고유_인덱스�
         }
         for _ in range(9999)
     ]
-    async with factory() as session, session.begin():
-        await session.execute(insert(ProjectRunRecord), rows)
-        await session.execute(text("ANALYZE project_analysis_runs"))
-    async with factory() as session:
+    with factory() as session, session.begin():
+        session.execute(insert(ProjectRunRecord), rows)
+        session.execute(text("ANALYZE project_analysis_runs"))
+    with factory() as session:
         queries = (
             (
                 "EXPLAIN (ANALYZE, FORMAT JSON) SELECT * FROM project_analysis_runs WHERE request_id = :value",
@@ -53,7 +53,7 @@ async def test_만개_실행에서_식별자_조회는_기존_고유_인덱스�
         )
         for query, value in queries:
             started = time.monotonic()
-            result = await session.scalar(
+            result = session.scalar(
                 text(query),
                 {"value": str(value)},
             )

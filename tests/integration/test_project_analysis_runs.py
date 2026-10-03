@@ -1,5 +1,5 @@
 import json
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import replace
 from hashlib import sha256
 from typing import Any
@@ -7,7 +7,7 @@ from typing import Any
 import anyio
 import pytest
 from sqlalchemy import delete, event, update
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import Session, sessionmaker
 
 from heymoa.application.dto.project_analysis.input import ProjectInput
 from heymoa.application.dto.project_analysis.job import (
@@ -22,12 +22,10 @@ from heymoa.application.dto.project_analysis.summary import ProjectSummary
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.infrastructure.persistence.database.gateway import Database
-from heymoa.infrastructure.persistence.engine import create_engine, create_session_factory
 from heymoa.infrastructure.persistence.runs.project import PgProjectRuns
 from heymoa.infrastructure.persistence.runs.project_archive import input_version
 from heymoa.infrastructure.persistence.runs.rows import ProjectRunRecord
 from tests.doubles.database import database_for
-from tests.factories.policies import BUDGET, POOL
 from tests.unit.application.project_analysis import test_references as references
 
 snapshot = references.snapshot
@@ -44,15 +42,12 @@ def database(schema: str) -> Iterator[Database]:
 
 
 @pytest.fixture
-async def factory(schema: str) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
-    engine = create_engine(schema, POOL, BUDGET)
-    sessions = create_session_factory(engine)
-    try:
-        yield sessions
-    finally:
-        async with sessions() as session, session.begin():
-            await session.execute(delete(ProjectRunRecord))
-        await engine.dispose()
+def factory(database: Database) -> Iterator[Callable[[], Session]]:
+    """시험이 행을 직접 넣고 보는 세션입니다. 끝나면 실행 행을 지웁니다."""
+    sessions = sessionmaker(database.engine)
+    yield sessions
+    with sessions() as session, session.begin():
+        session.execute(delete(ProjectRunRecord))
 
 
 @pytest.fixture
@@ -204,8 +199,8 @@ async def test_과거_결과의_열린_어휘는_현재_enum으로_재검증하�
     body = json.dumps(
         {"format_version": 1, "kind": "FUTURE_KIND", "label": "외부 관계", "definition_version": 8}
     )
-    async with factory() as session, session.begin():
-        await session.execute(
+    with factory() as session, session.begin():
+        session.execute(
             update(ProjectRunRecord)
             .where(ProjectRunRecord.run_id == str(job.run_id))
             .values(

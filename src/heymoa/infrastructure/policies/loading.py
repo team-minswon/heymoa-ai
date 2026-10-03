@@ -27,7 +27,6 @@ from heymoa.application.policies.relations import RelationPolicy
 from heymoa.application.policies.runtime import (
     ChatAdmissionPolicy,
     ChatDrainPolicy,
-    DatabasePolicy,
     IndexingPolicy,
     LiveLanePolicy,
     PromptFetchPolicy,
@@ -59,7 +58,6 @@ class Manifest(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     gateway: GatewayPolicy
-    database: DatabasePolicy
     turn_lock: TurnLockPolicy
     live: LiveLanePolicy
     indexing: IndexingPolicy
@@ -76,7 +74,6 @@ class Policies:
     """부르는 자리가 주입받는 것입니다. 어느 파일에서 왔는지는 여기서 사라집니다."""
 
     gateway: GatewayPolicy
-    database: DatabasePolicy
     turn_lock: TurnLockPolicy
     lane: LiveLanePolicy
     indexing: IndexingPolicy
@@ -128,7 +125,6 @@ def load_policies(path: Path | None = None) -> Policies:
     files = manifest.policies
     return Policies(
         gateway=manifest.gateway,
-        database=manifest.database,
         turn_lock=manifest.turn_lock,
         lane=manifest.live,
         indexing=manifest.indexing,
