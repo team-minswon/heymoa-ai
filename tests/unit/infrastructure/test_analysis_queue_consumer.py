@@ -225,6 +225,7 @@ async def running(
     event_type: str = EVENT,
     label: str = LABEL,
     drain_seconds: float = 90,
+    intake: Any = None,
 ) -> AsyncGenerator[Run]:
     clock = clock or Clock()
     run = Run(
@@ -239,6 +240,7 @@ async def running(
             sleep=clock.sleep,
             monotonic=clock.monotonic,
             drain_seconds=drain_seconds,
+            intake=intake,
         )
     )
     try:
@@ -1183,3 +1185,29 @@ def test_일꾼이_하나도_없으면_소비자를_만들지_않습니다() -> 
             label=LABEL,
             observer=QueueConsumerObserver(),
         )
+
+
+class _Gate:
+    """루프 지연 감시의 대역입니다. 열기 전에는 받기를 기다리게 합니다."""
+
+    def __init__(self) -> None:
+        self.opened = anyio.Event()
+
+    async def wait_for_room(self) -> None:
+        await self.opened.wait()
+
+
+async def test_루프가_막힌_동안에는_새_메시지를_받지_않습니다() -> None:
+    client, gate = FakeSqs(_body("r1")), _Gate()
+    async with running(client, Handler(), intake=gate):
+        await _settle()
+        assert client.receives == []
+
+
+async def test_루프가_풀리면_다시_받습니다() -> None:
+    client, gate = FakeSqs(_body("r1")), _Gate()
+    async with running(client, Handler(), intake=gate):
+        await _settle()
+        gate.opened.set()
+        await _settle()
+        assert len(client.receives) >= 1

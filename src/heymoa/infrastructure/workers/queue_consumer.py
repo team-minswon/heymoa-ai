@@ -16,7 +16,7 @@ import time
 from collections.abc import Awaitable, Callable, Mapping
 from contextlib import AbstractAsyncContextManager
 from functools import partial
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 
 import anyio
 from anyio.abc import TaskGroup
@@ -361,6 +361,12 @@ REDELIVERY_ALERT_COUNT = 10
 """maxReceiveCount 20 의 절반입니다. 여기부터는 곧 DLQ 로 갈 수 있어 ERROR 로 알립니다."""
 
 
+class IntakeGate(Protocol):
+    async def wait_for_room(self) -> None:
+        """새 메시지를 받아도 될 때까지 기다립니다."""
+        ...
+
+
 class AnalysisQueueConsumer(SqsConsumer):
     """분석 요청 큐 하나입니다(회의·프로젝트). **고정 일꾼 `workers` 개가 하나씩 받아 처리합니다** (APP-845).
 
@@ -389,6 +395,7 @@ class AnalysisQueueConsumer(SqsConsumer):
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         monotonic: Callable[[], float] = time.monotonic,
         drain_seconds: float = DRAIN_SECONDS,
+        intake: IntakeGate | None = None,
     ) -> None:
         if workers < 1:
             raise ValueError("분석 큐 일꾼은 하나 이상이어야 합니다")
@@ -407,6 +414,7 @@ class AnalysisQueueConsumer(SqsConsumer):
         self._event_type = event_type
         self._label = label
         self._drain_seconds = drain_seconds
+        self._intake = intake
         self._group: TaskGroup | None = None
         self._deadline: TaskGroup | None = None
         self._queue_url_cache: str | None = None
@@ -460,6 +468,8 @@ class AnalysisQueueConsumer(SqsConsumer):
         """
         while not self._stopped:
             try:
+                if self._intake is not None:
+                    await self._intake.wait_for_room()
                 await self._take_one(await self._queue_url())
             except Exception as error:  # noqa: BLE001
                 self._failing_workers.add(worker)
