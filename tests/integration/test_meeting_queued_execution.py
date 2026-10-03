@@ -16,8 +16,9 @@ import pytest
 from heymoa.application.dto.meeting_analysis.run import MeetingRun, MeetingRunStatus
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.services.meeting_execution import MeetingExecution
-from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
-from heymoa.infrastructure.persistence.meeting_archive import input_version
+from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.runs.meeting import PgMeetingRuns
+from heymoa.infrastructure.persistence.runs.meeting_archive import input_version
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
 from tests.doubles.ports import idle_indexing
 from tests.factories.policies import RUN_LEASE
@@ -25,6 +26,7 @@ from tests.integration import test_meeting_analysis_runs as storage
 from tests.integration.test_meeting_execution import Generation, Notifier
 
 factory = storage.factory
+database = storage.database
 meeting = storage.meeting
 job = storage.job
 
@@ -41,8 +43,8 @@ def request_body(job: Any) -> Any:
 
 
 @pytest.fixture
-def setup(factory: Any) -> tuple[MeetingExecution, Generation, Notifier]:
-    runs = PgMeetingRuns(factory)
+def setup(database: Database, factory: Any) -> tuple[MeetingExecution, Generation, Notifier]:
+    runs = PgMeetingRuns(database)
     generation = Generation()
     notifier = Notifier(runs)
     service = MeetingExecution(
@@ -73,10 +75,10 @@ async def test_새_요청은_생성하고_전달한_뒤_참입니다(
 
 
 async def test_다른_태스크의_임대가_남았으면_생성도_전달도_없이_거짓입니다(
-    setup: Any, factory: Any, request_body: Any
+    database: Database, setup: Any, factory: Any, request_body: Any
 ) -> None:
     service, generation, notifier = setup
-    runs = PgMeetingRuns(factory)
+    runs = PgMeetingRuns(database)
     run = await service.accept(request_body)
     await runs.start(run.run_id, Tsid(77), 150)
 
@@ -140,10 +142,10 @@ async def test_두_번째로_끊기면_중단으로_종결해_보냅니다(setup
 
 
 async def test_HTTP_경로의_끊긴_실행은_지금처럼_중단으로_종결합니다(
-    factory: Any, request_body: Any
+    database: Database, factory: Any, request_body: Any
 ) -> None:
     """롤아웃 동안 HTTP 접수가 남습니다. 그쪽 동작은 바꾸지 않습니다."""
-    runs = PgMeetingRuns(factory)
+    runs = PgMeetingRuns(database)
     generation = Generation()
     notifier = Notifier(runs)
     service = MeetingExecution(
@@ -203,13 +205,13 @@ async def test_두_번_연달아_종료돼도_다음_수신은_결과를_냅니�
 
 
 async def test_종료_정리가_실패하면_WARN_만_남기고_취소를_올립니다(
-    factory: Any, request_body: Any, caplog: Any
+    database: Database, request_body: Any, caplog: Any
 ) -> None:
     class BrokenRelease(PgMeetingRuns):
         async def release(self, run_id: Tsid, expected_owner: Tsid) -> MeetingRun:
             raise OSError("db down")
 
-    runs = BrokenRelease(factory)
+    runs = BrokenRelease(database)
     generation = Generation()
     service = MeetingExecution(
         runs,
@@ -233,9 +235,9 @@ async def test_종료_정리가_실패하면_WARN_만_남기고_취소를_올립
     assert "OSError" in caplog.text
 
 
-def _answering(factory: Any, client: httpx.AsyncClient) -> MeetingExecution:
+def _answering(database: Database, client: httpx.AsyncClient) -> MeetingExecution:
     return MeetingExecution(
-        PgMeetingRuns(factory),
+        PgMeetingRuns(database),
         Generation(),
         HttpMeetingResultNotifier(client),
         identifier_factory=new_tsid,
@@ -248,11 +250,11 @@ def _answering(factory: Any, client: httpx.AsyncClient) -> MeetingExecution:
 
 @pytest.mark.parametrize("status", [400, 404, 409])
 async def test_다시_보내도_같은_거절이면_종결로_두고_메시지를_닫습니다(
-    factory: Any, request_body: Any, status: int
+    database: Database, request_body: Any, status: int
 ) -> None:
     transport = httpx.MockTransport(lambda request: httpx.Response(status))
     async with httpx.AsyncClient(transport=transport) as client:
-        service = _answering(factory, client)
+        service = _answering(database, client)
 
         assert await service.execute_queued(request_body, REQUESTED_AT) is True
         assert await service.execute_queued(request_body, REQUESTED_AT) is True
@@ -263,9 +265,9 @@ async def test_다시_보내도_같은_거절이면_종결로_두고_메시지�
 
 @pytest.mark.parametrize("status", [401, 403, 500])
 async def test_거절이_아닌_실패는_예외로_올려_메시지를_남깁니다(
-    factory: Any, request_body: Any, status: int
+    database: Database, request_body: Any, status: int
 ) -> None:
     transport = httpx.MockTransport(lambda request: httpx.Response(status))
     async with httpx.AsyncClient(transport=transport) as client:
         with pytest.raises(httpx.HTTPStatusError):
-            await _answering(factory, client).execute_queued(request_body, REQUESTED_AT)
+            await _answering(database, client).execute_queued(request_body, REQUESTED_AT)

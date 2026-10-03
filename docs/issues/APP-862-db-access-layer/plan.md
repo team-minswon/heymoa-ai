@@ -68,7 +68,10 @@
 - 검증: `uv run pytest tests/integration/test_checkpoint_saver.py tests/integration/test_tool_approval.py tests/integration/test_chat_turn_runs.py -n 0`
 - 되돌리기: revert 하면 공식 저장기로 돌아가고 데이터는 그대로 읽힌다
 
-### 4. 칸 타입과 레코드 이름
+### 4. 칸 타입과 레코드 이름 (5~7단계에 흡수)
+
+리포지토리를 경계로 옮길 때 그 레코드를 어차피 손대므로, 칸 타입(`TsidColumn` · `text_enum`)과 이름은 각 단계에서 함께 바꾼다. 따로 하면 같은 코드를 두 번 고친다.
+
 
 - 바꾸는 것: `TsidColumn` · `Enum(native_enum=False)` · `Vector` 칸으로 기존 레코드 정리, `LiveContext*Record` → `Live*Record`. 스키마 변화 없음(마이그레이션 autogenerate 가 빈 차이를 내는지로 확인)
 - 검증: `uv run alembic check` 와 영향 통합 시험

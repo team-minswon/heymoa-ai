@@ -17,7 +17,7 @@ from heymoa.application.dto.project_analysis.summary import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
-from heymoa.infrastructure.persistence.project_archive import archive_result, snapshot_job
+from heymoa.infrastructure.persistence.runs.project_archive import archive_result, snapshot_job
 from heymoa.infrastructure.server.project_notifier import HttpProjectResultNotifier
 from heymoa.infrastructure.server.schemas.project_callback import ProjectAnalysisCallback
 from tests.unit.application.project_analysis import test_generation as generation

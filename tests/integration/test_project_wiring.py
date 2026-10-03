@@ -7,12 +7,14 @@ import httpx
 from heymoa.application.dto.project_analysis.job import ProjectAnalysisJob
 from heymoa.infrastructure.container.analysis_lanes import build_project_analysis
 from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.persistence.database.gateway import Database
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import _FixedRegistry
 from tests.integration import test_project_analysis_runs as storage
 from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import Model
 
 factory = storage.factory
+database = storage.database
 job = storage.job
 inputs = storage.inputs
 snapshot = storage.snapshot
@@ -20,6 +22,7 @@ REQUESTED_AT = datetime(2026, 10, 1, 10, tzinfo=UTC)
 
 
 async def test_실제_조립의_요약_모델_출력을_PG에_보관하고_같은_callback을_보냅니다(
+    database: Database,
     factory: Any,
     job: ProjectAnalysisJob,
 ) -> None:
@@ -34,7 +37,7 @@ async def test_실제_조립의_요약_모델_출력을_PG에_보관하고_같�
     async with httpx.AsyncClient(transport=httpx.MockTransport(receive)) as client:
         service = build_project_analysis(
             policies,
-            factory.kw["bind"],
+            database,
             client,
             _FixedRegistry(model),
             StaticPrompts(policies.prompt_fallbacks),

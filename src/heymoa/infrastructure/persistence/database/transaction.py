@@ -10,8 +10,10 @@ import functools
 from collections.abc import Callable, Coroutine
 from contextvars import ContextVar
 from dataclasses import dataclass
+from datetime import datetime
 from typing import TYPE_CHECKING, Any, Concatenate, ParamSpec, TypeVar, cast
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 if TYPE_CHECKING:
@@ -26,6 +28,7 @@ __all__ = [
     "Purpose",
     "TxSettings",
     "current_session",
+    "database_now",
     "transactional",
 ]
 
@@ -75,6 +78,11 @@ SERIALIZABLE = TxSettings(isolation=Isolation.SERIALIZABLE, serialization_retrie
 def current_session() -> Session:
     """경계 안에서만 부릅니다. 밖에서 부르면 `LookupError` 입니다."""
     return SESSION.get()
+
+
+def database_now() -> datetime:
+    """DB 시계의 지금입니다. 임대는 태스크마다 다른 앱 시계가 아니라 이것으로 적고 판정합니다."""
+    return cast(datetime, current_session().scalar(select(func.now())))
 
 
 class PgRepository:

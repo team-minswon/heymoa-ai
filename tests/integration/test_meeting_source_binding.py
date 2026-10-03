@@ -19,8 +19,9 @@ from heymoa.domain.value_objects.live_dispatch import AttemptStatus
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
 from heymoa.infrastructure.agent.analysis.relation_refinement_graph import LangGraphRelationRefiner
 from heymoa.infrastructure.agent.analysis.relations_drafts_graph import LangGraphRelationsDrafts
-from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
-from heymoa.infrastructure.persistence.meeting_archive import input_version
+from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.runs.meeting import PgMeetingRuns
+from heymoa.infrastructure.persistence.runs.meeting_archive import input_version
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
 from heymoa.presentation.schemas.meeting_analysis import meeting_analysis_request
@@ -30,6 +31,7 @@ from tests.integration import test_meeting_analysis_runs as storage
 from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import Model, build
 
 factory = storage.factory
+database = storage.database
 ORIGINS = TrustedOrigins.of(("https://server.test",), "internal-token")
 
 
@@ -53,7 +55,7 @@ class _Progress:
 
 
 @pytest.fixture
-async def setup(factory: Any, payload: Any) -> Any:
+async def setup(database: Database, factory: Any, payload: Any) -> Any:
     payload["requestedRegions"] = ["RELATIONS"]
     model = Model(
         {"parents": [], "challenges": []},
@@ -61,7 +63,7 @@ async def setup(factory: Any, payload: Any) -> Any:
     )
     generator = build(model)
     callbacks: list[bytes] = []
-    runs = PgMeetingRuns(factory)
+    runs = PgMeetingRuns(database)
 
     def receive(request: httpx.Request) -> httpx.Response:
         callbacks.append(request.content)

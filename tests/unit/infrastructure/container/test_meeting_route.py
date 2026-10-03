@@ -12,6 +12,7 @@ from heymoa.infrastructure.container.analysis_lanes import (
 )
 from heymoa.infrastructure.persistence.engine import create_engine
 from heymoa.infrastructure.policies.loading import load_policies
+from tests.doubles.database import database_for
 
 POLICIES = load_policies()
 
@@ -22,6 +23,7 @@ def _route(runtime: RuntimeSettings) -> AgendaRoute:
         runtime,
         POLICIES,
         create_engine(database.url, database, POLICIES.database),
+        database_for(database.url),
         httpx.AsyncClient(),
         cast(Any, None),
         cast(Any, None),

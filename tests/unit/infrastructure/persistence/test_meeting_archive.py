@@ -32,7 +32,7 @@ from heymoa.application.dto.meeting_analysis.summary import (
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.infrastructure.persistence.meeting_archive import (
+from heymoa.infrastructure.persistence.runs.meeting_archive import (
     archive_region,
     decode_region,
     encode_region,

@@ -1,6 +1,5 @@
 import json
 from dataclasses import asdict
-from datetime import date
 from hashlib import sha256
 from typing import Any
 
@@ -17,6 +16,7 @@ from heymoa.application.dto.meeting_analysis.result import (
 from heymoa.application.dto.meeting_analysis.run import ArchivedRegion
 from heymoa.application.dto.meeting_analysis.summary import SummaryResult
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
+from heymoa.infrastructure.persistence.runs.archive import to_archive_json
 
 __all__ = [
     "archive_region",
@@ -28,23 +28,9 @@ __all__ = [
 ]
 
 
-def _json(value: Any) -> bytes:
-    return json.dumps(
-        value, default=_identifier, ensure_ascii=False, sort_keys=True, separators=(",", ":")
-    ).encode()
-
-
-def _identifier(value: Any) -> str:
-    if isinstance(value, Tsid):
-        return str(value)
-    if isinstance(value, date):
-        return value.isoformat()
-    raise TypeError("보관 형식으로 변환할 수 없는 값입니다")
-
-
 def snapshot_job(job: MeetingAnalysisJob) -> bytes:
     # token은 호출 시점에 신뢰 출처 정책으로 다시 얻고 보관하지 않습니다.
-    return _json(
+    return to_archive_json(
         {
             "inputs": _input_body(job.inputs),
             "input_version": job.input_version,
@@ -77,7 +63,7 @@ def archive_region(
         for key in _ADDED_RELATION_LISTS:
             if not body[key]:
                 del body[key]
-    return ArchivedRegion(region, outcome.version, _json(body), None)
+    return ArchivedRegion(region, outcome.version, to_archive_json(body), None)
 
 
 def encode_region(region: ArchivedRegion) -> dict[str, Any]:
@@ -104,7 +90,7 @@ def decode_region(value: dict[str, Any]) -> ArchivedRegion:
 
 def input_version(inputs: MeetingInput) -> str:
     """AI가 받은 전체 원본과 읽기 사실의 버전을 계산합니다."""
-    return sha256(_json(_input_body(inputs))).hexdigest()
+    return sha256(to_archive_json(_input_body(inputs))).hexdigest()
 
 
 def _input_body(inputs: MeetingInput) -> dict[str, Any]:

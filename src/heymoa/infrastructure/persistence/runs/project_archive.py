@@ -1,6 +1,5 @@
 import json
 from dataclasses import asdict
-from datetime import date
 from hashlib import sha256
 from typing import Any
 
@@ -12,6 +11,7 @@ from heymoa.application.dto.project_analysis.job import (
 )
 from heymoa.application.dto.project_analysis.run import ArchivedProjectResult
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
+from heymoa.infrastructure.persistence.runs.archive import to_archive_json
 
 __all__ = [
     "snapshot_job",
@@ -23,28 +23,14 @@ __all__ = [
 ]
 
 
-def _json(value: Any) -> bytes:
-    return json.dumps(
-        value, default=_identifier, ensure_ascii=False, sort_keys=True, separators=(",", ":")
-    ).encode()
-
-
-def _identifier(value: Any) -> str:
-    if isinstance(value, Tsid):
-        return str(value)
-    if isinstance(value, date):
-        return value.isoformat()
-    raise TypeError("프로젝트 보관 형식으로 변환할 수 없는 값입니다")
-
-
 def input_version(inputs: ProjectInput) -> str:
-    return sha256(_json(asdict(inputs))).hexdigest()
+    return sha256(to_archive_json(asdict(inputs))).hexdigest()
 
 
 def snapshot_job(job: ProjectAnalysisJob) -> bytes:
     request = job.request
     # token은 현재 요청의 신뢰 출처 정책에서 받고 보관하지 않습니다.
-    return _json(
+    return to_archive_json(
         {
             "format_version": 1,
             "inputs": asdict(request.inputs),
@@ -59,7 +45,7 @@ def archive_result(outcome: ProjectSuccess | ProjectFailure) -> ArchivedProjectR
     if isinstance(outcome, ProjectFailure):
         return ArchivedProjectResult(None, None, outcome)
     return ArchivedProjectResult(
-        outcome.version, _json({"format_version": 1, **asdict(outcome.result)}), None
+        outcome.version, to_archive_json({"format_version": 1, **asdict(outcome.result)}), None
     )
 
 

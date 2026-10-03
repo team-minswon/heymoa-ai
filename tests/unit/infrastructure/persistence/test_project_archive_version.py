@@ -2,7 +2,7 @@
 
 import json
 
-from heymoa.infrastructure.persistence.project_archive import input_version
+from heymoa.infrastructure.persistence.runs.project_archive import input_version
 from heymoa.presentation.schemas.project_input import ProjectInputBody
 
 FIXTURE = "tests/fixtures/project_analysis/summary_exchange/request.json"

@@ -22,7 +22,7 @@ from heymoa.application.dto.meeting_analysis.run import ArchivedRegion, MeetingR
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
-from heymoa.infrastructure.persistence.meeting_archive import archive_region
+from heymoa.infrastructure.persistence.runs.meeting_archive import archive_region
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
 from heymoa.infrastructure.server.schemas.meeting_callback import MeetingAnalysisCallback

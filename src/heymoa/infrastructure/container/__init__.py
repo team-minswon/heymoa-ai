@@ -197,6 +197,7 @@ async def container(
             resolved,
             policy,
             engine,
+            database,
             server,
             checkpointer,
             prompts,
@@ -388,6 +389,7 @@ def assemble(
     settings: Settings,
     policies: Policies,
     engine: AsyncEngine,
+    database: Database,
     server: httpx.AsyncClient,
     checkpointer: BaseCheckpointSaver[str],
     prompts: PromptSource,
@@ -413,6 +415,7 @@ def assemble(
             settings.runtime,
             policies,
             engine,
+            database,
             server,
             models,
             prompts,
@@ -421,7 +424,9 @@ def assemble(
             build_project_candidates(settings, policies, engine, server, embeddings),
             build_proposal_index(policies, engine, embeddings),
         ),
-        project_analysis=build_project_analysis(policies, engine, server, models, prompts, tracing),
+        project_analysis=build_project_analysis(
+            policies, database, server, models, prompts, tracing
+        ),
         chat=build_chat(
             settings,
             policies,

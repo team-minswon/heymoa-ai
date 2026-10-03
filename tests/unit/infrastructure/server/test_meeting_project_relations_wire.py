@@ -22,7 +22,7 @@ from heymoa.domain.value_objects.meeting_relation import RelationJudgment
 from heymoa.domain.value_objects.project_relation import ProjectRelationKind
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
-from heymoa.infrastructure.persistence.meeting_archive import archive_region
+from heymoa.infrastructure.persistence.runs.meeting_archive import archive_region
 from heymoa.infrastructure.server.schemas.meeting_result_archive import parse_archived_result
 
 SOURCE = ProposalReference(Tsid(1), 1)

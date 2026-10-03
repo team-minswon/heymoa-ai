@@ -12,18 +12,20 @@ from heymoa.infrastructure.container.analysis_lanes import (
     build_meeting_analysis,
 )
 from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.persistence.database.gateway import Database
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import _FixedRegistry
 from tests.doubles.ports import Search, UnreachableProjects
 from tests.integration import test_meeting_analysis_runs as storage
 
 factory = storage.factory
+database = storage.database
 meeting = storage.meeting
 job = storage.job
 
 
 async def test_실제_조립은_빈_회의를_보관하고_동일_결과를_재전달합니다(
-    factory: Any, job: Any
+    database: Database, factory: Any, job: Any
 ) -> None:
     inputs = replace(
         job.inputs,
@@ -47,6 +49,7 @@ async def test_실제_조립은_빈_회의를_보관하고_동일_결과를_재�
             RuntimeSettings(),
             policies,
             factory.kw["bind"],
+            database,
             client,
             _FixedRegistry(None),
             StaticPrompts(policies.prompt_fallbacks),

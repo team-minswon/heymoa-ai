@@ -12,7 +12,7 @@ from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_readiness import assess_readiness
-from heymoa.infrastructure.persistence.meeting_archive import input_version, snapshot_job
+from heymoa.infrastructure.persistence.runs.meeting_archive import input_version, snapshot_job
 
 __all__ = ["history"]
 

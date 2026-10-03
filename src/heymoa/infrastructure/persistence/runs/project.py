@@ -1,0 +1,61 @@
+"""프로젝트 분석 실행 보관소입니다. 같은 몸통(`PgRuns`)에 프로젝트에만 있는 접수 · 결과 보관을 더합니다."""
+
+from sqlalchemy.dialects.postgresql import insert
+
+from heymoa.application.dto.project_analysis.job import (
+    ProjectAnalysisJob,
+    ProjectFailure,
+    ProjectSuccess,
+)
+from heymoa.application.dto.project_analysis.run import (
+    ProjectRun,
+    ProjectRunConflictError,
+    ProjectRunStatus,
+)
+from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.interfaces.project_analysis import ProjectRuns
+from heymoa.infrastructure.persistence.database.transaction import current_session, transactional
+from heymoa.infrastructure.persistence.runs.project_archive import archive_result, snapshot_job
+from heymoa.infrastructure.persistence.runs.repository import PgRuns
+from heymoa.infrastructure.persistence.runs.rows import ProjectRunRecord
+
+__all__ = ["PgProjectRuns"]
+
+
+class PgProjectRuns(PgRuns[ProjectRun], ProjectRuns):
+    record_type = ProjectRunRecord
+    missing = ProjectRunConflictError
+
+    @transactional()
+    def accept(self, job: ProjectAnalysisJob) -> ProjectRun:
+        snapshot = snapshot_job(job)
+        request = job.request
+        session = current_session()
+        session.execute(
+            insert(ProjectRunRecord)
+            .values(
+                request_id=request.request_id,
+                run_id=job.run_id,
+                input_version=job.input_version,
+                purpose=request.purpose,
+                callback_url=request.callback.url,
+                snapshot=snapshot,
+                status=ProjectRunStatus.ACCEPTED,
+                owner=None,
+                result=None,
+            )
+            .on_conflict_do_nothing(index_elements=[ProjectRunRecord.request_id])
+        )
+        record = session.get(ProjectRunRecord, request.request_id)
+        if record is None:
+            raise ProjectRunConflictError("보관된 프로젝트 실행이 없습니다")
+        run = record.to_run()
+        run.require_snapshot(snapshot)
+        return run
+
+    @transactional()
+    def save_result(
+        self, run_id: Tsid, owner: Tsid, result: ProjectSuccess | ProjectFailure
+    ) -> ProjectRun:
+        archived = archive_result(result)
+        return self._change(run_id, lambda run: run.record_result(owner, archived))

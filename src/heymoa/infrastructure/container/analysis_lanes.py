@@ -60,12 +60,15 @@ from heymoa.infrastructure.observability.project_knowledge_index import (
     MeasuredProjectKnowledgeIndex,
 )
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
+from heymoa.infrastructure.persistence.database.gateway import Database
 from heymoa.infrastructure.persistence.engine import create_session_factory
 from heymoa.infrastructure.persistence.live.analysis_progress import PgMeetingAnalysisProgress
-from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
-from heymoa.infrastructure.persistence.meeting_archive import input_version
-from heymoa.infrastructure.persistence.project_analysis import PgProjectRuns
-from heymoa.infrastructure.persistence.project_archive import input_version as project_input_version
+from heymoa.infrastructure.persistence.runs.meeting import PgMeetingRuns
+from heymoa.infrastructure.persistence.runs.meeting_archive import input_version
+from heymoa.infrastructure.persistence.runs.project import PgProjectRuns
+from heymoa.infrastructure.persistence.runs.project_archive import (
+    input_version as project_input_version,
+)
 from heymoa.infrastructure.persistence.search import (
     Embeddings,
     PgProjectKnowledgeIndex,
@@ -131,6 +134,7 @@ def build_meeting_analysis(
     runtime: RuntimeSettings,
     policies: Policies,
     engine: AsyncEngine,
+    database: Database,
     server: httpx.AsyncClient,
     models: ModelRegistry,
     prompts: PromptSource,
@@ -157,7 +161,7 @@ def build_meeting_analysis(
         observer.report_agenda_summary,
     )
     return MeetingExecution(
-        PgMeetingRuns(sessions),
+        PgMeetingRuns(database),
         LangGraphMeetingGeneration(
             MeetingGeneration.from_policy(
                 MeetingReadinessCheck(
@@ -245,15 +249,14 @@ def build_project_candidates(
 
 def build_project_analysis(
     policies: Policies,
-    engine: AsyncEngine,
+    database: Database,
     server: httpx.AsyncClient,
     models: ModelRegistry,
     prompts: PromptSource,
     tracing: observability.Callbacks,
 ) -> ProjectExecution:
-    sessions = create_session_factory(engine)
     return ProjectExecution(
-        PgProjectRuns(sessions),
+        PgProjectRuns(database),
         ProjectGeneration(
             LangChainProjectGenerator(policies.project_analysis, models, prompts, tracing)
         ),

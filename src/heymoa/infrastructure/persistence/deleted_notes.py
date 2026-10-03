@@ -2,13 +2,26 @@ from collections import Counter
 from collections.abc import Mapping
 from datetime import datetime
 
-from sqlalchemy import TextClause, text
+from sqlalchemy import DateTime, TextClause, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import Mapped, mapped_column
 
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.deleted_notes import DeletedNotes, NoteDeletion
+from heymoa.infrastructure.persistence.database.columns import Base, TsidColumn
 
-__all__ = ["PgDeletedNotes"]
+__all__ = ["DeletedNoteRecord", "PgDeletedNotes"]
+
+
+class DeletedNoteRecord(Base):
+    """지운 노트의 표식입니다. 지운 뒤에 온 분석 요청 · 실시간 발화를 막습니다(APP-711)."""
+
+    __tablename__ = "deleted_notes"
+
+    note_id: Mapped[Tsid] = mapped_column(TsidColumn, primary_key=True)
+    deleted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    purged_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
 
 _NOTE_TABLES = (
     # 시도가 진행을 FK 로 물어서 먼저 지웁니다. `transcript_unit_segments` 는 cascade 입니다.

@@ -5,20 +5,24 @@ from sqlalchemy import insert, text
 
 from heymoa.application.dto.project_analysis.job import ProjectAnalysisJob
 from heymoa.application.identifiers.tsid import new_tsid
-from heymoa.infrastructure.persistence.project_analysis import PgProjectRuns, ProjectRunRecord
+from heymoa.infrastructure.persistence.database.gateway import Database
+from heymoa.infrastructure.persistence.runs.project import PgProjectRuns
+from heymoa.infrastructure.persistence.runs.rows import ProjectRunRecord
 from tests.integration import test_project_analysis_runs as storage
 
 factory = storage.factory
+database = storage.database
 job = storage.job
 inputs = storage.inputs
 snapshot = storage.snapshot
 
 
 async def test_만개_실행에서_식별자_조회는_기존_고유_인덱스로_끝납니다(
+    database: Database,
     factory: Any,
     job: ProjectAnalysisJob,
 ) -> None:
-    run = await PgProjectRuns(factory).accept(job)
+    run = await PgProjectRuns(database).accept(job)
     rows = [
         {
             "request_id": str(new_tsid()),

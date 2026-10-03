@@ -1,0 +1,111 @@
+"""회의 · 프로젝트 분석 실행 행입니다. 레코드 ↔ 도메인 변환을 레코드가 갖습니다."""
+
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import Boolean, DateTime, LargeBinary, String
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
+from heymoa.application.dto.meeting_analysis.run import MeetingRun, MeetingRunStatus
+from heymoa.application.dto.project_analysis.job import ProjectPurpose
+from heymoa.application.dto.project_analysis.run import ProjectRun, ProjectRunStatus
+from heymoa.application.identifiers.tsid import Tsid
+from heymoa.infrastructure.persistence.database.columns import Base, TsidColumn, text_enum
+from heymoa.infrastructure.persistence.runs.meeting_archive import (
+    decode_region,
+    encode_region,
+    snapshot_references,
+)
+from heymoa.infrastructure.persistence.runs.project_archive import (
+    decode_result,
+    encode_result,
+    snapshot_project_id,
+)
+
+__all__ = ["MeetingRunRecord", "ProjectRunRecord", "RunRecord"]
+
+
+class RunRecord(Base):
+    """두 실행 표가 같이 갖는 칸입니다. 표는 따로이고 이 클래스는 칸 선언만 나눕니다."""
+
+    __abstract__ = True
+
+    request_id: Mapped[Tsid] = mapped_column(TsidColumn, primary_key=True)
+    run_id: Mapped[Tsid] = mapped_column(TsidColumn, unique=True)
+    input_version: Mapped[str] = mapped_column(String)
+    callback_url: Mapped[str] = mapped_column(String)
+    snapshot: Mapped[bytes] = mapped_column(LargeBinary)
+    owner: Mapped[Tsid | None] = mapped_column(TsidColumn)
+    restarted: Mapped[bool] = mapped_column(Boolean, default=False)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class MeetingRunRecord(RunRecord):
+    __tablename__ = "meeting_analysis_runs"
+
+    requested: Mapped[list[str]] = mapped_column(JSONB)
+    status: Mapped[MeetingRunStatus] = mapped_column(text_enum(MeetingRunStatus))
+    results: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+    def to_run(self) -> MeetingRun:
+        results = tuple(
+            decode_region(self.results[region.value])
+            for region in AnalysisRegion
+            if region.value in self.results
+        )
+        if set(self.results) != {item.region.value for item in results}:
+            raise ValueError("보관 결과의 영역 식별자가 다릅니다")
+        return MeetingRun(
+            self.request_id,
+            self.run_id,
+            self.input_version,
+            frozenset(AnalysisRegion(value) for value in self.requested),
+            self.callback_url,
+            self.snapshot,
+            self.status,
+            self.owner,
+            results,
+            *snapshot_references(self.snapshot),
+            restarted=self.restarted,
+            lease_expires_at=self.lease_expires_at,
+        )
+
+    def apply(self, run: MeetingRun) -> None:
+        self.status = run.status
+        self.owner = run.owner
+        self.results = {item.region.value: encode_region(item) for item in run.results}
+        self.restarted = run.restarted
+        self.lease_expires_at = run.lease_expires_at
+
+
+class ProjectRunRecord(RunRecord):
+    __tablename__ = "project_analysis_runs"
+
+    purpose: Mapped[ProjectPurpose] = mapped_column(text_enum(ProjectPurpose))
+    status: Mapped[ProjectRunStatus] = mapped_column(text_enum(ProjectRunStatus))
+    result: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+
+    def to_run(self) -> ProjectRun:
+        return ProjectRun(
+            self.request_id,
+            self.run_id,
+            self.input_version,
+            self.purpose,
+            snapshot_project_id(self.snapshot),
+            self.callback_url,
+            self.snapshot,
+            self.status,
+            self.owner,
+            decode_result(self.result) if self.result is not None else None,
+            self.restarted,
+            self.lease_expires_at,
+        )
+
+    def apply(self, run: ProjectRun) -> None:
+        self.status = run.status
+        self.owner = run.owner
+        self.result = encode_result(run.result) if run.result is not None else None
+        self.restarted = run.restarted
+        self.lease_expires_at = run.lease_expires_at
