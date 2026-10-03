@@ -185,7 +185,7 @@ Docker (restart: unless-stopped)
 따라 `127.0.0.1`로 묶으면 server가 영영 못 붙는다.
 
 **DB 연결은 `태스크 수 × 태스크당 예산 + 서버 몫 ≤ DB 가 버틸 연결 수` 로 잡는다.** 태스크당
-예산은 `heymoa.yml` 의 `database.max_connections_per_task`(지금 20)이고, 일반 풀(`pool_size` 4 + `max_overflow` 12)과
+예산은 `heymoa.yml` 의 `database.max_connections_per_task`(지금 20)이고, 일반 풀(`pool_size` 5 + `max_overflow` 10)과
 checkpoint 풀(2)의 합이 그 안에 들어야 한다. 태스크가 둘이라 AI 몫은 2 × 20 = 40이다. 합이 예산을 넘으면 기동이 막힌다.
 풀은 기능별로 나누지 않는다. 실행 중에 연결이 모자라면 실패가 아니라 `DB_POOL_TIMEOUT_SECONDS` 만큼 기다린다.
 동시 처리는 연결이 아니라 입구가 정한다: 채팅 입장 상한 12(넘으면 0.3초 대기 뒤 429 `CAPACITY`), 분석 큐 일꾼 큐마다 2.
