@@ -108,6 +108,12 @@ server_reads:
   initial_backoff_seconds: 0.2
   max_backoff_seconds: 1.0
 
+# 종료(SIGTERM) 때 도는 채팅 턴을 기다리는 상한입니다. ECS stopTimeout(120)보다 짧아야 합니다.
+# seconds + settle_seconds + 닫기 여유 10 이 stopTimeout 안에 드는지 test_manifest 가 지킵니다.
+chat_drain:
+  seconds: 95
+  settle_seconds: 5
+
 # 채팅 턴을 받을지입니다. 넘는 턴은 202 전에 429 입니다.
 chat_admission:
   # 태스크(1 vCPU)당 동시 턴. 10-02 정각 피크 시험에서 CPU 70% 선이 채팅만으로 동시 약 14,

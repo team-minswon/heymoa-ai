@@ -11,6 +11,7 @@ from heymoa.application.policies.failures import (
     INTERNAL,
     LLM_PROVIDER_ERROR,
     NOT_FOUND,
+    SERVICE_RESTARTING,
     TIMEOUT,
     code_of,
 )
@@ -20,6 +21,7 @@ from heymoa.domain.exceptions import (
     ApprovalNotFoundError,
     ContextUnavailableError,
     DomainError,
+    ServiceRestartingError,
 )
 
 
@@ -30,6 +32,7 @@ from heymoa.domain.exceptions import (
         (AnalysisFailedError(), LLM_PROVIDER_ERROR),
         (ContextUnavailableError(), CONTEXT_UNAVAILABLE),
         (ApprovalNotFoundError(), NOT_FOUND),
+        (ServiceRestartingError(), SERVICE_RESTARTING),
     ],
 )
 def test_아는_실패는_그_코드로_나간다(exc: DomainError, code: str) -> None:

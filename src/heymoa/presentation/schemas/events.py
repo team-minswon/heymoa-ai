@@ -229,7 +229,7 @@ class ErrorEvent(Event):
 
     source: ClassVar[type] = TurnFailed
     event: Literal["error"] = name_field("error")
-    code: str = Field(description="예: LLM_PROVIDER_ERROR, INTERNAL")
+    code: str = Field(description="예: LLM_PROVIDER_ERROR, INTERNAL, SERVICE_RESTARTING")
     message: str
 
     @classmethod

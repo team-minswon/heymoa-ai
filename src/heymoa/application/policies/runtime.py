@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 __all__ = [
     "BatchGatePolicy",
     "ChatAdmissionPolicy",
+    "ChatDrainPolicy",
     "DatabasePolicy",
     "IndexingPolicy",
     "LiveLanePolicy",
@@ -34,6 +35,23 @@ class ChatAdmissionPolicy(BaseModel):
 
     retry_after_seconds: int = Field(default=10, gt=0)
     """거절 응답의 `Retry-After` 입니다. 턴 하나의 길이쯤이면 그 사이 자리가 빕니다."""
+
+
+class ChatDrainPolicy(BaseModel):
+    """종료(SIGTERM) 때 도는 채팅 턴을 기다리는 상한입니다.
+
+    ECS `stopTimeout`(Fargate 최대 120초) 안에 턴을 멈추고 자원을 닫아야 합니다. 못 닫고 SIGKILL 이 오면
+    종료 프레임이 없어 server 가 5분 뒤에야 압니다. 값의 합은 `deploy/ecs/task-definition.json` 과 같이
+    시험이 지킵니다.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    seconds: float = Field(default=95, gt=0)
+    """이 시간까지 끝나지 않은 턴은 `SERVICE_RESTARTING` 종료 프레임을 쓰고 취소합니다."""
+
+    settle_seconds: float = Field(default=5, gt=0)
+    """취소한 턴이 종료 프레임을 쓰고 락을 놓을 때까지 기다리는 상한입니다. 넘으면 경고만 남기고 돌아갑니다."""
 
 
 class DatabasePolicy(BaseModel):

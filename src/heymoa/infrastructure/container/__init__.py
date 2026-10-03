@@ -25,7 +25,7 @@ from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequest
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.turn_stream import TurnStream
 from heymoa.application.policies.callback import TrustedOrigins
-from heymoa.application.policies.runtime import ChatAdmissionPolicy
+from heymoa.application.policies.runtime import ChatAdmissionPolicy, ChatDrainPolicy
 from heymoa.application.services.chat_message import ChatMessageService
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.meeting_execution import MeetingExecution
@@ -123,6 +123,9 @@ class Container:
 
     chat_admission: ChatAdmissionPolicy
     """채팅 턴 상한과 거절입니다. `main` 이 `TurnRuns` 에 넘깁니다."""
+
+    chat_drain: ChatDrainPolicy
+    """종료 때 도는 턴을 기다리는 상한입니다. `main` 이 `TurnRuns` 에 넘깁니다."""
 
     stop_intake: Callable[[], None] = lambda: None
     """분석 큐들에서 새 메시지를 더 받지 않게 합니다. 분석 큐가 꺼져 있으면 할 일이 없습니다."""
@@ -477,4 +480,5 @@ def assemble(
         ),
         turn_timeout_seconds=policies.turn_lock.turn_timeout_seconds,
         chat_admission=policies.chat_admission,
+        chat_drain=policies.chat_drain,
     )

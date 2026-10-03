@@ -45,6 +45,8 @@ def build(settings: Settings | None = None) -> FastAPI:
                     capacity=assembled.chat_admission.max_running_turns,
                     admission_wait=assembled.chat_admission.wait_seconds,
                     retry_after=assembled.chat_admission.retry_after_seconds,
+                    drain_seconds=assembled.chat_drain.seconds,
+                    drain_settle_seconds=assembled.chat_drain.settle_seconds,
                 ),
                 stop_intake=assembled.stop_intake,
             )
