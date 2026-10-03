@@ -46,6 +46,7 @@ from heymoa.application.services.meeting_relation_refinement import (
     plan_clusters,
 )
 from heymoa.infrastructure.observability import Callbacks
+from heymoa.infrastructure.observability.step_timing import StepReport, timed, timing_steps
 
 __all__ = ["LangGraphRelationRefiner", "RelatedRanking", "RelationLinkGenerator"]
 
@@ -96,10 +97,13 @@ class LangGraphRelationRefiner:
         ledger: RelationLedger | None = None,
         ranking: RelatedRanking | None = None,
         callbacks: Callbacks = list,
+        report_steps: StepReport = lambda _run, _seconds: None,
     ) -> None:
         self._max_concurrency = limits.max_concurrency
         self._graph = _build_graph(generator, relations, limits, ledger, ranking)
         self._callbacks = callbacks
+        self._report_steps = report_steps
+        """단계(원장 읽기·계획·호출·조립)별 시간을 관측에 넘깁니다."""
 
     async def refine_relations(self, inputs: MeetingInput, run_id: Tsid) -> RefinedRelations:
         config: RunnableConfig = {
@@ -108,7 +112,8 @@ class LangGraphRelationRefiner:
             "metadata": {"run_key": str(run_id), "region": AnalysisRegion.RELATIONS.value},
             "max_concurrency": self._max_concurrency,
         }
-        state = await self._graph.ainvoke({"inputs": inputs, "run_id": run_id}, config)
+        async with timing_steps(self._report_steps, run_id):
+            state = await self._graph.ainvoke({"inputs": inputs, "run_id": run_id}, config)
         refined: RefinedRelations = state["refined"]
         return refined
 
@@ -121,10 +126,14 @@ def _build_graph(
     ranking: RelatedRanking | None,
 ) -> Any:
     graph = StateGraph(_State)
-    graph.add_node("inherit", _inherit_node(ledger, relations))
-    graph.add_node("plan", _plan_node(relations, limits, ranking))
-    graph.add_node("link", _link_node(generator, limits.unit_timeout_seconds), input_schema=_Task)
-    graph.add_node("assemble", _assemble_node(relations))
+    graph.add_node("inherit", timed("inherit", _inherit_node(ledger, relations)))
+    graph.add_node("plan", timed("plan", _plan_node(relations, limits, ranking)))
+    graph.add_node(
+        "link",
+        timed("link", _link_node(generator, limits.unit_timeout_seconds)),
+        input_schema=_Task,
+    )
+    graph.add_node("assemble", timed("assemble", _assemble_node(relations)))
     graph.add_edge(START, "inherit")
     graph.add_edge("inherit", "plan")
     graph.add_conditional_edges("plan", _fan_out, ["link", "assemble"])
@@ -194,7 +203,7 @@ def _link_node(generator: RelationLinkGenerator, seconds: float) -> Any:
 
 
 def _assemble_node(relations: RelationPolicy) -> Any:
-    def node(state: _State) -> _State:
+    async def node(state: _State) -> _State:
         outcomes = tuple(o for _, o in sorted(state.get("outcomes", []), key=_index))
         refined = assemble_relations(
             state["inherited"],

@@ -7,6 +7,7 @@ import pytest
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import Histogram, InMemoryMetricReader, NumberDataPoint, Sum
 
+from heymoa.application.dto.meeting_analysis.input import MeetingProposal
 from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.project_knowledge_index import (
@@ -50,7 +51,7 @@ class _Index:
         return await self._answer(((),))
 
     async def measure_eligible(
-        self, project_id: Tsid, queries: tuple[str, ...], floor: AxisFloor
+        self, project_id: Tsid, proposals: tuple[MeetingProposal, ...], floor: AxisFloor
     ) -> EligibleAxes:
         return await self._answer(EligibleAxes(((),), 0))
 
@@ -83,7 +84,7 @@ async def test_다섯_메서드의_반환과_시간은_관측_장애에도_보�
         version,
         await measured.load_items(PROJECT, ()),
         await measured.measure_axes(PROJECT, ("질의",)),
-        await measured.measure_eligible(PROJECT, ("질의",), AxisFloor(0.1, 0.5)),
+        await measured.measure_eligible(PROJECT, (), AxisFloor(0.1, 0.5)),
     )
 
     assert (returned, recorder.calls) == (

@@ -1,6 +1,7 @@
 """회의·프로젝트 분석의 조립입니다. 큐 소비자부터 실행·생성·결과 통지까지입니다."""
 
 from collections.abc import Callable, Mapping
+from functools import partial
 from typing import Any
 
 import httpx
@@ -33,6 +34,7 @@ from heymoa.infrastructure.agent.analysis.relation_refinement_graph import (
     LangGraphRelationRefiner,
     RelatedRanking,
 )
+from heymoa.infrastructure.agent.analysis.relations_drafts_graph import LangGraphRelationsDrafts
 from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.container.adapters import build_async_sqs_client
 from heymoa.infrastructure.container.config import Settings
@@ -163,13 +165,19 @@ def build_meeting_analysis(
                 ),
                 generator,
                 policies.meeting_analysis,
-                projects=projects,
-                refiner=LangGraphRelationRefiner(
+                relations=LangGraphRelationsDrafts(
                     generator,
-                    policies.relations,
-                    policies.meeting_analysis.relation_refinement,
-                    relation_ledger(runtime, server, sessions),
-                    RelatedRanking(proposals, policies.live.retrieval),
+                    LangGraphRelationRefiner(
+                        generator,
+                        policies.relations,
+                        policies.meeting_analysis.relation_refinement,
+                        relation_ledger(runtime, server, sessions),
+                        RelatedRanking(proposals, policies.live.retrieval),
+                        report_steps=partial(observer.report_steps, "refinement"),
+                    ),
+                    projects,
+                    policies.meeting_analysis.assignment_window,
+                    partial(observer.report_steps, "relations"),
                 ),
                 agendas=agendas,
                 report_evaluation=observer.report_evaluation,

@@ -1,6 +1,6 @@
 """프로젝트 두 자리의 케이스 하나를 운영과 같은 순서로 돌립니다.
 
-회의 → 프로젝트 관계는 `generate_relations_drafts` 의 셋째 호출(`generate_project_relation_drafts`)과
+회의 → 프로젝트 관계는 RELATIONS 셋째 갈래의 호출(`generate_project_relation_drafts`)과
 `screen_relations_drafts` 의 프로젝트 선별만 떼어 부릅니다. 앞 두 호출(회의 관계·담당)은 이 자리가 재는 것이 아니고, 후보 수집은 케이스가
 고정합니다. 프로젝트 개념 요약은 `ProjectGeneration` 을 그대로 불러, 불완전한 스냅숏·설명할 원본 없음처럼
 모델을 부르지 않고 끝나는 경우도 운영과 같은 결과를 냅니다.

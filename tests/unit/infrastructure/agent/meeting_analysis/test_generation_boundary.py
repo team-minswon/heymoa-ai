@@ -16,6 +16,7 @@ from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGeneration
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
 from heymoa.infrastructure.agent.analysis.relation_refinement_graph import LangGraphRelationRefiner
+from heymoa.infrastructure.agent.analysis.relations_drafts_graph import LangGraphRelationsDrafts
 from heymoa.infrastructure.policies.loading import load_policies
 
 
@@ -46,12 +47,15 @@ async def _outcomes(inputs: MeetingInput, output: dict[str, Any]) -> list[Any]:
                 Ready(),
                 generator,
                 result_version_factory=lambda: Tsid(500),
-                projects=EmptyProjects(),
-                refiner=LangGraphRelationRefiner(
-                    generator, policies.relations, policies.meeting_analysis.relation_refinement
+                relations=LangGraphRelationsDrafts(
+                    generator,
+                    LangGraphRelationRefiner(
+                        generator, policies.relations, policies.meeting_analysis.relation_refinement
+                    ),
+                    EmptyProjects(),
+                    3,
                 ),
                 agendas=AgendaRoute(EmptyAgendas(), False, lambda _run, _summary: None),
-                assignment_window=3,
             )
         ).generate(_job(inputs))
     ]

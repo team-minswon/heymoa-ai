@@ -1,0 +1,73 @@
+<title>APP-856 RELATIONS 구조</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+/* layout: 한 줄 기둥 문서. 맨 위 결론, 그 아래 바뀐 흐름, 판정 */
+:root {
+  --bg: #f6f7f5; --surface: #ffffff; --fg: #1d2421; --muted: #5d6963;
+  --line: #d9dfdb; --accent: #1f6f5c; --bad: #a8432f; --good: #1f6f5c;
+  --body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141917; --surface: #1c2320; --fg: #e3e9e5; --muted: #9aa8a1;
+  --line: #2d3733; --accent: #6cc2a8; --bad: #e08a74; --good: #6cc2a8; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141917; --surface: #1c2320; --fg: #e3e9e5; --muted: #9aa8a1;
+  --line: #2d3733; --accent: #6cc2a8; --bad: #e08a74; --good: #6cc2a8; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: 15px/1.7 var(--body); }
+main { max-width: 760px; margin: 0 auto; padding-inline: 16px; padding-block: 32px 64px; display: grid; gap: 28px; }
+h1 { font-size: 1.6rem; line-height: 1.3; margin: 0; text-wrap: balance; }
+h2 { font-size: 1.05rem; margin: 0 0 8px; text-wrap: balance; }
+p { margin: 0; max-width: 65ch; }
+.eyebrow { font: 600 .75rem/1 var(--mono); letter-spacing: .08em; color: var(--accent); text-transform: uppercase; }
+.lead { color: var(--muted); }
+section { display: grid; gap: 10px; min-width: 0; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+th { font-weight: 600; color: var(--muted); font-size: .85rem; white-space: nowrap; }
+pre { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px; overflow-x: auto; font: .82rem/1.55 var(--mono); margin: 0; }
+ul { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
+.verdict { display: inline-block; font: 600 .75rem/1 var(--mono); padding: 3px 7px; border-radius: 4px; border: 1px solid var(--good); color: var(--good); white-space: nowrap; }
+.verdict.no { border-color: var(--bad); color: var(--bad); }
+</style>
+<main>
+  <header style="display:grid;gap:10px">
+    <span class="eyebrow">APP-856 · 회의 뒤 분석 RELATIONS</span>
+    <h1>관계 영역의 세 호출을 함께 돌리고, 산 임베딩은 다시 사지 않기</h1>
+    <p class="lead">회의 뒤 분석의 RELATIONS 영역은 관계 다듬기 → 담당·기한 → 프로젝트 대비를 차례로 기다렸습니다. 셋은 서로의 결과를 읽지 않습니다. 이제 한 단계에서 함께 돌아, 영역 시간이 세 호출의 합이 아니라 가장 느린 갈래의 시간이 됩니다. 프로젝트 대비는 실시간 분류가 이미 산 명제 임베딩을 다시 씁니다.</p>
+  </header>
+  <section>
+    <h2>바뀐 흐름</h2>
+<pre>전:  다듬기 ──▶ 담당·기한 ──▶ 프로젝트 대비          영역 시간 = 합
+후:  ┌ 다듬기 ─────────┐
+     ├ 담당·기한 ──────┼──▶ 선별                    영역 시간 = 가장 느린 갈래
+     └ 프로젝트 대비 ──┘</pre>
+    <p class="lead">세 갈래는 LangGraph 그래프 하나(<code>LangGraphRelationsDrafts</code>)가 돌립니다. 담당·기한이나 프로젝트 대비가 실패하면 빈 초안으로 줄이고 관계는 남깁니다. 다듬기가 실패하면 지금처럼 영역 실패입니다.</p>
+  </section>
+  <section>
+    <h2>함께 바뀐 것</h2>
+    <ul>
+      <li>프로젝트 대비가 회의 명제를 임베딩할 때 <code>candidate_index</code>에서 id·revision·문장·모델이 모두 같은 저장본을 먼저 찾고, 없는 것만 삽니다. 검토 화면에서 문장이 바뀐 명제는 새로 삽니다.</li>
+      <li>두 그래프가 회의마다 단계 시간을 한 줄씩 남깁니다. 앞 52초가 어디서 쓰이는지 배포 뒤 이 로그로 봅니다.</li>
+    </ul>
+<pre>회의 단계 시간: run_id=… graph=relations relations=41.20 assignments=6.10 project=3.40
+회의 단계 시간: run_id=… graph=refinement inherit=0.30 plan=0.90 link=38.70 assemble=0.10</pre>
+    <p class="lead">위 숫자는 형식 예시입니다. 실제 값은 운영 배포 뒤 Loki에서 봅니다.</p>
+  </section>
+  <section>
+    <h2>판정</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>기준</th><th>근거</th><th>결과</th></tr></thead>
+      <tbody>
+        <tr><td>저장 임베딩을 맞는 것만 씀</td><td>통합: 저장본 맞음·revision 다름·문장 다름·모델 다름·없음 → 4건만 새로 삼, 축 값은 새로 산 것과 같음. 재사용을 끄면 실패</td><td><span class="verdict">통과</span></td></tr>
+        <tr><td>세 갈래가 실제로 함께 돎</td><td>단위: 셋이 서로를 기다리는 장벽. 차례로 이으면 시간 초과로 실패</td><td><span class="verdict">통과</span></td></tr>
+        <tr><td>선택 갈래 실패가 관계를 날리지 않음</td><td>단위: 담당·기한 실패, 후보 모으기 실패</td><td><span class="verdict">통과</span></td></tr>
+        <tr><td>단계 시간 로그</td><td>단위: 형식·단계 이름·회의마다 한 번</td><td><span class="verdict">통과</span></td></tr>
+        <tr><td>검사 넷 · 짝 검사</td><td>pytest(통합 포함) · 짝 35 passed</td><td><span class="verdict">통과</span></td></tr>
+        <tr><td>운영 RELATIONS 시간 단축 폭</td><td>배포 뒤 단계 시간 로그로 측정</td><td><span class="verdict no">배포 전</span></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+</main>

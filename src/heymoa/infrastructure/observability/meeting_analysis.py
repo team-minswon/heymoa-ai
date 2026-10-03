@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Mapping
 
 from opentelemetry import metrics
 from opentelemetry.metrics import Meter
@@ -155,6 +156,11 @@ class MeetingAnalysisObserver:
             self._refinement.add(count, {"outcome": outcome})
         for size in report.cluster_sizes:
             self._refinement_cluster.record(size)
+
+    def report_steps(self, graph: str, run_id: Tsid, seconds: Mapping[str, float]) -> None:
+        """그래프 한 판의 단계별 시간을 한 줄로 남깁니다. 영역 안에서 어디가 오래 걸렸는지 봅니다."""
+        steps = " ".join(f"{name}={value:.2f}" for name, value in seconds.items())
+        logger.info("회의 단계 시간: run_id=%s graph=%s %s", run_id, graph, steps)
 
     def report_evaluation(self, run_id: Tsid, report: EvaluationReport) -> None:
         """평가 한 판을 로그 한 줄과 축별 지표로 남깁니다. 버린 관찰은 축과 사유 코드만 싣습니다.

@@ -6,6 +6,7 @@
 from dataclasses import dataclass
 from typing import Protocol
 
+from heymoa.application.dto.meeting_analysis.input import MeetingProposal
 from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
 from heymoa.application.dto.project_knowledge import KnowledgeReader
 from heymoa.application.identifiers.tsid import Tsid
@@ -80,9 +81,11 @@ class ProjectKnowledgeIndex(Protocol):
         ...
 
     async def measure_eligible(
-        self, project_id: Tsid, queries: tuple[str, ...], floor: AxisFloor
+        self, project_id: Tsid, proposals: tuple[MeetingProposal, ...], floor: AxisFloor
     ) -> EligibleAxes:
-        """`measure_axes` 와 같은 값을 재되 `floor` 를 넘은 축만 돌려줍니다.
+        """회의 명제마다 `measure_axes` 와 같은 값을 재되 `floor` 를 넘은 축만 돌려줍니다.
+
+        명제의 임베딩은 같은 명제(id·revision·문장)의 저장본이 있으면 다시 사지 않습니다.
 
         문턱 아래 쌍을 색인 밖으로 꺼내지 않으려는 것입니다. 결과 순서와 실패 전파는 `measure_axes` 와 같습니다.
         """

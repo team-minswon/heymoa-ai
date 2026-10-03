@@ -7,6 +7,7 @@ from functools import partial
 from heymoa.application.dto.meeting_analysis.agenda import AgendaSummary
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJob
 from heymoa.application.dto.meeting_analysis.refinement import RefinedRelations
+from heymoa.application.dto.meeting_analysis.relations_drafts import RelationsDrafts
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
     EvaluationDrafts,
@@ -22,8 +23,7 @@ from heymoa.application.interfaces.meeting_analysis import (
     AgendaSummarizer,
     MeetingGenerator,
     MeetingReadiness,
-    ProjectRelationTargets,
-    RelationRefiner,
+    RelationsDraftsGenerator,
 )
 from heymoa.application.policies.meeting_analysis import (
     MeetingAnalysisPolicy,
@@ -41,11 +41,7 @@ from heymoa.application.services.meeting_references import (
     EvaluationRejectedError,
     screen_evaluation,
 )
-from heymoa.application.services.meeting_relations_generation import (
-    RelationsDrafts,
-    generate_relations_drafts,
-    screen_relations_drafts,
-)
+from heymoa.application.services.meeting_relations_generation import screen_relations_drafts
 
 __all__ = ["AgendaRoute", "MeetingGeneration", "Outcome", "close_summary", "require_relations"]
 
@@ -79,9 +75,7 @@ class MeetingGeneration:
         generator: MeetingGenerator,
         *,
         result_version_factory: Callable[[], Tsid],
-        projects: ProjectRelationTargets,
-        refiner: RelationRefiner,
-        assignment_window: int,
+        relations: RelationsDraftsGenerator,
         agendas: AgendaRoute,
         run_timeout_seconds: float | None = None,
         evaluation: EvaluationRoute | None = None,
@@ -90,12 +84,8 @@ class MeetingGeneration:
         self._readiness = readiness
         self._result_version_factory = result_version_factory
         self._generator = generator
-        self._projects = projects
-        """프로젝트 대비가 견줄 프로젝트 항목을 모읍니다."""
-        self._refiner = refiner
-        """실시간 초안을 이어받아 회의 뒤 관계를 다듬습니다."""
-        self._assignment_window = assignment_window
-        """할 일 인용 발화 앞뒤로 함께 싣는 발화 수입니다."""
+        self._relations = relations
+        """관계 다듬기·담당·기한·프로젝트 대비를 함께 돌립니다."""
         self._run_timeout = run_timeout_seconds
         """한 판 전체 기한입니다. 없으면 영역별 기한만 둡니다."""
         self._agendas = agendas
@@ -112,8 +102,7 @@ class MeetingGeneration:
         generator: MeetingGenerator,
         policy: MeetingAnalysisPolicy,
         *,
-        projects: ProjectRelationTargets,
-        refiner: RelationRefiner,
+        relations: RelationsDraftsGenerator,
         agendas: AgendaRoute,
         report_evaluation: Callable[[Tsid, EvaluationReport], None] = lambda _run, _report: None,
         report_refinement: Callable[[Tsid, RefinedRelations], None] = lambda _run, _refined: None,
@@ -124,9 +113,7 @@ class MeetingGeneration:
             readiness,
             generator,
             result_version_factory=new_tsid,
-            projects=projects,
-            refiner=refiner,
-            assignment_window=policy.assignment_window,
+            relations=relations,
             run_timeout_seconds=policy.run_timeout_seconds,
             agendas=agendas,
             evaluation=EvaluationRoute(
@@ -228,9 +215,7 @@ class MeetingGeneration:
         async def generate() -> RelationsDrafts | RelationResult:
             if _is_empty(job):
                 return RelationResult((), ())
-            return await generate_relations_drafts(
-                self._generator, self._refiner, self._projects, job, self._assignment_window
-            )
+            return await self._relations.generate_drafts(job)
 
         def validate(raw: RelationsDrafts | RelationResult) -> RelationResult:
             if isinstance(raw, RelationResult):

@@ -137,9 +137,7 @@ class ProjectCandidates:
             KnowledgeReadError: 색인을 읽는 사이 다른 교체가 색인을 그 승인 버전에서 옮겼을 때 CONFLICT.
                 옛 교체는 색인을 되돌리지 못하므로, 다 읽은 뒤에도 같은 버전이면 읽는 내내 그 버전입니다.
         """
-        measured = await self._index.measure_eligible(
-            inputs.project_id, tuple(item.content for item in proposals), self._floor
-        )
+        measured = await self._index.measure_eligible(inputs.project_id, proposals, self._floor)
         eligible = measured.per_query
         chosen = tuple(self._candidates_of(items) for items in eligible)
         start = tuple(dict.fromkeys(reference for references in chosen for reference in references))

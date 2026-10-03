@@ -30,6 +30,7 @@ from heymoa.application.services.meeting_execution import MeetingExecution
 from heymoa.application.services.meeting_generation import AgendaRoute, MeetingGeneration
 from heymoa.domain.entities.transcript import Transcript
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
+from heymoa.infrastructure.agent.analysis.relations_drafts_graph import LangGraphRelationsDrafts
 from heymoa.infrastructure.persistence.meeting_analysis import PgMeetingRuns
 from heymoa.infrastructure.persistence.meeting_archive import input_version
 from tests.doubles.ports import (
@@ -322,10 +323,10 @@ async def test_준비_실패는_보관하고_재요청에_관측됩니다(
                 Readiness(),
                 Model(),
                 result_version_factory=new_tsid,
-                projects=UnreachableProjects(),
-                refiner=NoRelations(),
+                relations=LangGraphRelationsDrafts(
+                    Model(), NoRelations(), UnreachableProjects(), 3
+                ),
                 agendas=AgendaRoute(EmptyAgendas(), False, lambda _run, _summary: None),
-                assignment_window=3,
             )
         ),
         notifier,
@@ -462,10 +463,10 @@ async def test_한_판_기한을_넘기면_끝난_영역을_실어_종결_콜백
                 Ready(),
                 HangingEvaluation(),
                 result_version_factory=new_tsid,
-                projects=EmptyProjects(),
-                refiner=NoRelations(),
+                relations=LangGraphRelationsDrafts(
+                    HangingEvaluation(), NoRelations(), EmptyProjects(), 3
+                ),
                 agendas=AgendaRoute(HangingAgendas(), False, lambda _run, _summary: None),
-                assignment_window=3,
                 run_timeout_seconds=0.2,
             )
         ),

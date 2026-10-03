@@ -11,7 +11,11 @@ import pytest
 from sqlalchemy import create_engine, text
 
 from heymoa.application.dto.assignee import PersonAssignee, SpeakerLabelAssignee
-from heymoa.application.dto.meeting_analysis.input import ParticipantKind
+from heymoa.application.dto.meeting_analysis.input import (
+    MeetingProposal,
+    ParticipantKind,
+    ProposalReference,
+)
 from heymoa.application.dto.project_analysis.input import ApprovedItem, ApprovedReference
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.project_knowledge_index import (
@@ -19,7 +23,7 @@ from heymoa.application.interfaces.project_knowledge_index import (
     EligibleAxes,
     KnowledgeAxes,
 )
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.persistence.engine import create_engine as create_async_engine
 from heymoa.infrastructure.persistence.engine import create_session_factory
@@ -64,6 +68,21 @@ def _item(item_id: Tsid, revision: int, content: str) -> ApprovedItem:
         None,
         (),
     )
+
+
+def _proposal(proposal_id: Tsid, content: str, revision: int = 1) -> MeetingProposal:
+    return MeetingProposal(
+        ProposalReference(proposal_id, revision),
+        ProposalKind.DECISION,
+        content,
+        ProposalStatus.OPEN,
+        None,
+        (),
+    )
+
+
+def _proposals(*contents: str) -> tuple[MeetingProposal, ...]:
+    return tuple(_proposal(Tsid(900 + offset), content) for offset, content in enumerate(contents))
 
 
 @pytest.fixture
@@ -216,7 +235,7 @@ async def test_항목이_없는_프로젝트는_문턱_측정에서도_질의를
     index: tuple[PgProjectKnowledgeIndex, _Embeddings],
 ) -> None:
     store, embeddings = index
-    measured = await store.measure_eligible(PROJECT, ("배포",), AxisFloor(0.0, 0.0))
+    measured = await store.measure_eligible(PROJECT, _proposals("배포"), AxisFloor(0.0, 0.0))
     assert (measured, embeddings.texts) == (EligibleAxes(((),), 0), [])
 
 
@@ -228,7 +247,7 @@ async def test_제공자가_질의_벡터를_덜_주면_의미_축을_비우지_
     await store.replace_items(PROJECT, 3, (_item(FIRST, 1, "금요일에 배포한다"),))
     embeddings.short = True
     with pytest.raises(ValueError):
-        await store.measure_eligible(PROJECT, ("배포", "회고"), AxisFloor(0.0, 0.0))
+        await store.measure_eligible(PROJECT, _proposals("배포", "회고"), AxisFloor(0.0, 0.0))
 
 
 async def test_읽은_항목은_할_일_상태와_근거를_그대로_돌려주고_없는_참조는_뺍니다(
@@ -382,7 +401,7 @@ async def test_문턱을_넘은_축만_돌려주는_결과는_전체를_재고_�
             item.semantic is not None and item.semantic >= floor.semantic
         )
 
-    eligible = await scored.measure_eligible(PROJECT, ("배포 일정",), floor)
+    eligible = await scored.measure_eligible(PROJECT, _proposals("배포 일정"), floor)
     assert (eligible.per_query, eligible.pairs) == ((tuple(filter(passes, every)),), 3)
 
 
@@ -397,7 +416,7 @@ async def test_표면_점수가_문턱과_정확히_같은_항목은_넘은_것�
         ).scalar_one()
     sync.dispose()
     eligible = await scored.measure_eligible(
-        PROJECT, ("배포 일정",), AxisFloor(surface=exact, semantic=1.0)
+        PROJECT, _proposals("배포 일정"), AxisFloor(surface=exact, semantic=1.0)
     )
     assert [item.reference.id for item in eligible.per_query[0]] == [SECOND]
 
@@ -417,5 +436,103 @@ async def test_영벡터라_의미_점수가_NaN인_항목은_의미_문턱을_�
         )
     sync.dispose()
     floor = AxisFloor(surface=1.0, semantic=0.7)
-    eligible = await scored.measure_eligible(PROJECT, ("배포 일정",), floor)
+    eligible = await scored.measure_eligible(PROJECT, _proposals("배포 일정"), floor)
     assert [item.reference for item in eligible.per_query[0]] == [ApprovedReference(FIRST, 1)]
+
+
+async def test_실시간_분류가_같은_명제로_산_임베딩만_다시_사지_않습니다(
+    schema: str,
+) -> None:
+    """id·revision·문장·모델이 모두 같은 저장본만 씁니다. 하나라도 다르면 새로 삽니다."""
+    engine = create_async_engine(schema, POOL, BUDGET)
+    vectors = _Vectors()
+    store = PgProjectKnowledgeIndex(create_session_factory(engine), vectors, 64)
+    sync = create_engine(schema)
+    with sync.begin() as conn:
+        conn.execute(text("TRUNCATE project_knowledge_index, project_knowledge_versions"))
+        conn.execute(text("DELETE FROM candidate_index"))
+        conn.execute(
+            text(
+                "INSERT INTO candidate_index (candidate_id, note_id, created_sequence, content, "
+                "embedding, embedding_model, revision, kind, status) VALUES "
+                "(:id, '0K9GVJT2C4Q30', 1, :content, CAST(:vector AS vector), :model, :revision, "
+                "'DECISION', 'OPEN')"
+            ),
+            [
+                {
+                    "id": str(Tsid(candidate)),
+                    "content": content,
+                    "vector": str(_VECTORS["배포 일정"]),
+                    "model": model,
+                    "revision": 1,
+                }
+                for candidate, content, model in (
+                    (901, "배포 일정", vectors.model),
+                    (902, "배포 일정", vectors.model),
+                    (903, "옛 문장", vectors.model),
+                    (904, "배포 일정", "다른 모델"),
+                )
+            ],
+        )
+    sync.dispose()
+    await store.replace_items(
+        PROJECT, 3, (_item(FIRST, 1, "금요일에 배포한다"), _item(SECOND, 1, "배포 담당은 민수"))
+    )
+    vectors.texts.clear()
+    proposals = (
+        _proposal(Tsid(901), "배포 일정"),
+        _proposal(Tsid(902), "배포 일정", revision=2),
+        _proposal(Tsid(903), "배포 일정"),
+        _proposal(Tsid(904), "배포 일정"),
+        _proposal(Tsid(905), "배포 일정"),
+    )
+    floor = AxisFloor(0.0, 0.0)
+    await store.measure_eligible(PROJECT, proposals, floor)
+    await engine.dispose()
+    assert len(vectors.texts) == 4
+
+
+async def test_저장본과_새로_산_임베딩이_섞여도_축은_자기_명제의_것입니다(schema: str) -> None:
+    """저장본을 앞에 몰고 새로 산 것을 뒤에 붙이면 둘째 명제가 셋째 명제의 벡터로 잽니다."""
+    engine = create_async_engine(schema, POOL, BUDGET)
+    vectors = _Vectors()
+    store = PgProjectKnowledgeIndex(create_session_factory(engine), vectors, 64)
+    sync = create_engine(schema)
+    with sync.begin() as conn:
+        conn.execute(text("TRUNCATE project_knowledge_index, project_knowledge_versions"))
+        conn.execute(text("DELETE FROM candidate_index"))
+        conn.execute(
+            text(
+                "INSERT INTO candidate_index (candidate_id, note_id, created_sequence, content, "
+                "embedding, embedding_model, revision, kind, status) VALUES "
+                "(:id, '0K9GVJT2C4Q30', 1, :content, CAST(:vector AS vector), :model, 1, "
+                "'DECISION', 'OPEN')"
+            ),
+            [
+                {
+                    "id": str(Tsid(candidate)),
+                    "content": content,
+                    "vector": str(_VECTORS[content]),
+                    "model": vectors.model,
+                }
+                for candidate, content in ((911, "회고는 격주로 한다"), (913, "배포 담당은 민수"))
+            ],
+        )
+    sync.dispose()
+    await store.replace_items(
+        PROJECT, 3, (_item(FIRST, 1, "금요일에 배포한다"), _item(SECOND, 1, "배포 담당은 민수"))
+    )
+    contents = ("회고는 격주로 한다", "배포 일정", "배포 담당은 민수")
+    floor = AxisFloor(0.0, 0.0)
+    mixed = await store.measure_eligible(
+        PROJECT,
+        tuple(_proposal(Tsid(911 + offset), c) for offset, c in enumerate(contents)),
+        floor,
+    )
+    fresh = await store.measure_eligible(
+        PROJECT,
+        tuple(_proposal(Tsid(921 + offset), c) for offset, c in enumerate(contents)),
+        floor,
+    )
+    await engine.dispose()
+    assert mixed.per_query == fresh.per_query

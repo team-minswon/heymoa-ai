@@ -54,6 +54,7 @@ from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, Re
 from heymoa.domain.value_objects.project_relation import ProjectRelationKind
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
+from heymoa.infrastructure.agent.analysis.relations_drafts_graph import LangGraphRelationsDrafts
 from heymoa.infrastructure.policies.loading import load_policies
 
 NO_WAIT = ReadinessWaitPolicy(timeout_seconds=0, interval_seconds=1)
@@ -160,10 +161,10 @@ def _generation(
             readiness or MeetingReadinessCheck(Progress(), NO_WAIT),
             generator,
             result_version_factory=_versions(),
-            projects=projects or EmptyProjects(),
-            refiner=Refiner(generator, drafts),
+            relations=LangGraphRelationsDrafts(
+                generator, Refiner(generator, drafts), projects or EmptyProjects(), 3
+            ),
             agendas=agendas or _route(AgendaSummaries()),
-            assignment_window=3,
             run_timeout_seconds=run_timeout_seconds,
         )
     )
