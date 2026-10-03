@@ -67,6 +67,12 @@ class Report(BaseModel):
     model_config = _STRICT
 
     findings: list[Finding] = Field(description="찾은 사실들입니다. 하위 질문마다 하나 이상입니다.")
+    headline: str = Field(
+        description=(
+            "사용자 화면에 서는 결론 한 줄입니다. 40자 안팎, 번호 없이 회의는 제목으로 씁니다. "
+            "예: 러너 월 예산은 견적이 안 와서 아직 미정이에요"
+        )
+    )
     searched: str = Field(
         description="어디까지 찾아봤는지 한 줄입니다. 예: N3 전사와 명제, 워크스페이스 전사 검색"
     )
@@ -97,6 +103,7 @@ _CERTAINTY = {"confirmed": "확인됨", "partial": "일부 확인", "not_found":
 @dataclass(frozen=True, slots=True)
 class ParsedReport:
     findings: tuple[Finding, ...]
+    headline: str
     searched: str
     missing: tuple[str, ...]
     exhausted: bool
@@ -113,7 +120,10 @@ def find_report(message: object) -> Mapping[str, Any] | None:
 
 
 def parse_report(args: Mapping[str, Any], references: ChatReferences) -> ParsedReport:
-    """항목마다 따로 읽습니다. 틀린 항목은 그 항목만 버리고, 번호표에 없는 번호는 떼어 냅니다."""
+    """항목마다 따로 읽습니다. 틀린 항목은 그 항목만 버리고, 번호표에 없는 번호는 떼어 냅니다.
+
+    남은 발견이 없으면 사용자용 결론도 버립니다. 근거가 모두 빠진 결론을 화면에 사실처럼 세우지 않습니다.
+    """
     raw = args.get("findings")
     items = raw if isinstance(raw, list) else []
     kept: list[Finding] = []
@@ -124,6 +134,7 @@ def parse_report(args: Mapping[str, Any], references: ChatReferences) -> ParsedR
     missing = args.get("missing")
     return ParsedReport(
         findings=tuple(kept),
+        headline=" ".join(str(args.get("headline") or "").split()) if kept else "",
         searched=str(args.get("searched") or ""),
         missing=tuple(str(each) for each in missing if str(each).strip())
         if isinstance(missing, list)

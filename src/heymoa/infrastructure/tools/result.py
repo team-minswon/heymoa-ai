@@ -46,6 +46,10 @@ class ToolResult:
     """찾으러 갔는데 근거를 못 찾은 것의 수입니다. 탐색 agent 의 보고가 남긴 「못 찾은 하위 질문」이고,
     단계 줄이 「3건 · 못 찾음 1」처럼 말하게 합니다."""
 
+    outcome: str = ""
+    """탐색 agent 가 보고에 적은 사용자용 결론 한 줄입니다. 위임이 끝날 때 화면의 진행 줄로 섭니다(APP-848).
+    모델에게 가는 `text` 와 칸을 나눠, 번호가 든 보고가 화면에 서지 않게 합니다."""
+
     unavailable: bool = False
     """다시 불러도 안 바뀌는 실패입니다(이 환경에 그 색인·검색이 없음). 탐색 agent 는 이것을 연속 실패로
     세지 않고, 같은 도구를 다시 부르면 실행하지 않고 이미 알렸다고 답합니다."""
@@ -72,6 +76,7 @@ class ToolResult:
                 detail=str(artifact.get("detail") or ""),
                 notice=str(artifact.get("notice") or ""),
                 missed=int(artifact.get("missed") or 0),
+                outcome=str(artifact.get("outcome") or ""),
                 unavailable=bool(artifact.get("unavailable", False)),
             )
         return None

@@ -439,7 +439,7 @@ def test_조회_결과는_시작이_말한_한_줄에_건수를_더한다() -> N
 
     found = list(events.from_updates(ROOT, {RUNS_TOOLS: {MESSAGES: [message]}}))
 
-    assert cast(ToolFinished, found[0]).summary == "전사 검색 · 3건"
+    assert cast(ToolFinished, found[0]).summary == "스크립트 검색 · 3건"
 
 
 def test_건수가_없으면_요약을_안_만든다() -> None:
@@ -453,12 +453,14 @@ def test_한_건도_못_찾은_것도_말한다() -> None:
     """**`0건`이 가장 쓸모 있는 값입니다.** 「찾아봤지만 없었다」와 「안 찾아봤다」가
     갈립니다. `0` 을 거짓으로 취급해 빠뜨리기 쉬운 자리라 검사로 못박습니다."""
     events = _events()
-    _call(events)
-    message = _tool_message("없습니다", artifact=succeeded_with("x", found=0)[1])
+    _call(events, "linear_search_issues")
+    message = _tool_message(
+        "없습니다", name="linear_search_issues", artifact=succeeded_with("x", found=0)[1]
+    )
 
     found = list(events.from_updates(ROOT, {RUNS_TOOLS: {MESSAGES: [message]}}))
 
-    assert cast(ToolFinished, found[0]).summary == "Linear 팀 목록 · 0건"
+    assert cast(ToolFinished, found[0]).summary == "Linear 이슈 검색 · 0건"
 
 
 def _started_note(note: str, references: ChatReferences) -> ToolStarted:
@@ -646,3 +648,85 @@ def test_모아_두는_답이_도구를_같이_부르면_그_글은_진행_줄�
     found = list(_holding_events().from_updates(ROOT, {ANSWERS: {MESSAGES: [message]}}))
 
     assert found[0] == ThinkingDelta("출시일을 찾아보겠습니다.")
+
+
+def _explorer_events() -> GraphEvents:
+    """조립과 같은 갈림입니다. 위임·보고는 단계 줄로 안 서고, 보고는 결과를 돌려주는 호출입니다."""
+    return GraphEvents(
+        default_catalog(RENDERING),
+        lambda name: name in {"meetings_explore", "report_findings"},
+        RENDERING.narration_chars,
+        ChatReferences(),
+        answers=frozenset({ANSWERS}),
+        hold_chars=RENDERING.plan_hold_chars,
+        narrates=frozenset({NARRATES}),
+        hands_back=lambda name: name == "report_findings",
+    )
+
+
+def test_위임만_부른_오케스트레이터의_문장은_진행_줄로_흘린다() -> None:
+    """위임은 단계 줄로 안 서지만 그 앞 「…찾아볼게요」는 사용자에게 하는 말입니다."""
+    message = AIMessage(
+        content="회의에서 찾아볼게요",
+        tool_calls=[{"name": "meetings_explore", "id": "c1", "args": {}}],
+    )
+
+    found = list(_explorer_events().from_updates(ROOT, {ANSWERS: {MESSAGES: [message]}}))
+
+    assert found == [ThinkingDelta("회의에서 찾아볼게요")]
+
+
+def test_보고만_부른_응답의_앞_문장은_버린다() -> None:
+    """보고 앞 문장은 오케스트레이터에게 하는 말입니다."""
+    from langchain_core.messages import AIMessageChunk
+
+    events = _explorer_events()
+    list(
+        events.from_messages(
+            ROOT, (AIMessageChunk(content="정리해서 보고할게요"), {"langgraph_node": NARRATES})
+        )
+    )
+    message = AIMessage(
+        content="", tool_calls=[{"name": "report_findings", "id": "c1", "args": {}}]
+    )
+
+    assert list(events.from_updates(ROOT, {NARRATES: {MESSAGES: [message]}})) == []
+
+
+def test_번호가_든_진행_줄은_고치지_않고_세기만_한다() -> None:
+    """모델이 쓴 글은 지시문이 정합니다. 코드는 지켜졌는지 셀 뿐입니다(APP-848)."""
+    counted: list[tuple[int, int]] = []
+    references = ChatReferences()
+    references.notes.add_item("0NOTE1")
+    events = GraphEvents(
+        default_catalog(RENDERING),
+        lambda name: False,
+        RENDERING.narration_chars,
+        references,
+        answers=frozenset({ANSWERS}),
+        hold_chars=RENDERING.plan_hold_chars,
+        narrates=frozenset({NARRATES}),
+        report_wording=lambda numbers, terms: counted.append((numbers, terms)),
+    )
+    message = AIMessage(
+        content="N1 전사를 볼게요",
+        tool_calls=[{"name": "transcripts_search", "id": "c1", "args": {}}],
+    )
+
+    found = list(events.translate_event("updates", ROOT, {ANSWERS: {MESSAGES: [message]}}))
+
+    assert (found[0], counted[0]) == (ThinkingDelta("N1 전사를 볼게요"), (1, 1))
+
+
+def test_체크포인트에서_dict_로_돌아온_위임_결과도_결론_줄을_낸다() -> None:
+    """재개된 대화에서는 artifact 가 dict 로 돌아옵니다. 그때도 탐색 결론이 빠지면 안 됩니다."""
+    restored = ToolMessage(
+        content="보고",
+        tool_call_id="d1",
+        name="meetings_explore",
+        artifact={"text": "보고", "outcome": "제출일은 11월 17일이에요"},
+    )
+
+    found = list(_events().from_updates(ROOT, {ANSWERS: {MESSAGES: [restored]}}))
+
+    assert ThinkingDelta("제출일은 11월 17일이에요") in found

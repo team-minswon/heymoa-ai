@@ -91,7 +91,7 @@ def build_hop(
 
         인자:
         - items: 출발 항목 번호 1~3개. 한 프로젝트의 것이어야 합니다. 예: items=["K7"]
-        - looking_for: 이 걸음에서 찾는 것 한 줄. 이웃을 이 말과 가까운 순서로 정렬합니다. 예: "수수료를 바꾼 이유"
+        - looking_for: 이 걸음에서 찾는 것 한 줄. 이웃을 이 말과 가까운 순서로 정렬하고, 사용자 화면의 단계 줄에도 그대로 섭니다. 항목 번호(K7) 대신 내용으로 씁니다. 예: "수수료를 바꾼 이유"
         - direction: OUTGOING(출발 항목이 가리키는 쪽), INCOMING(출발 항목을 가리키는 쪽), BOTH(기본)
 
         결과 읽기: 이웃 줄 아래에 출발 항목과 잇는 관계가 붙습니다. 관계는 시간순으로 읽고, 나중 관계가 앞의 것을
@@ -258,7 +258,7 @@ def _frontier(
 
 def _summarize(args: object) -> str:
     looking = to_one_line(args.get("looking_for")) if isinstance(args, dict) else ""
-    return f"승인 지식 한 걸음 · {looking}" if looking else "승인 지식 한 걸음"
+    return f"이어진 승인 지식 읽기 · {looking}" if looking else "이어진 승인 지식 읽기"
 
 
 def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:

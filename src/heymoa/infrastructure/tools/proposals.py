@@ -235,7 +235,7 @@ def summarize_open(args: Mapping[str, Any], references: ChatReferences) -> str:
     handle = references.proposals.item_at(args.get("item"))
     label = references.proposals.label_of(handle) if handle is not None else ""
     title = references.proposal_titles.get(label)
-    return f"{to_one_line(title)} 이력 보기" if title else "명제 이력 보기"
+    return f"{to_one_line(title)} 바뀐 과정 보기" if title else "요약이 바뀐 과정 보기"
 
 
 def target_open(args: Mapping[str, Any], references: ChatReferences) -> ToolTarget | None:
@@ -246,7 +246,7 @@ def target_open(args: Mapping[str, Any], references: ChatReferences) -> ToolTarg
 
 def summarize_search(args: Mapping[str, Any]) -> str:
     asked = to_queries(args.get("queries"))
-    return f'명제 찾기 · "{" / ".join(asked)}"' if asked else "명제 찾기"
+    return f'요약 찾기 · "{" / ".join(asked)}"' if asked else "요약 찾기"
 
 
 def target_search(args: Mapping[str, Any], references: ChatReferences) -> ToolTarget | None:
@@ -279,7 +279,7 @@ def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
             credential=None,
             build=build,
             max_chars=limits.tool_result_chars,
-            summarize=lambda _args: "명제 이력 보기",
+            summarize=lambda _args: "요약이 바뀐 과정 보기",
             describe=summarize_open,
             target=target_open,
         ),

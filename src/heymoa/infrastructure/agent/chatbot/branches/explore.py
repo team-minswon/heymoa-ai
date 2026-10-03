@@ -173,19 +173,19 @@ def _build_collect_node(tool_name: str, label: str) -> Node:
         """마지막 보고를 항목 단위로 읽어 발견 글로 옮깁니다. 보고가 없으면 확인한 것이 없다고 답합니다."""
         messages = state.get(PROVIDER_MESSAGES, [])
         report = find_report(messages[-1]) if messages else None
-        found, missed = 0, 0
+        found, missed, outcome = 0, 0, ""
         text = NO_REPORT.format(label=label)
         if report is not None:
             parsed = parse_report(report, runtime.context.references)
             runtime.context.metrics.count_dropped_findings(parsed.dropped)
             text = render_report(label, parsed)
-            found, missed = len(parsed.findings), len(parsed.missing)
+            found, missed, outcome = len(parsed.findings), len(parsed.missing), parsed.headline
         content = fence(tool_name, text)
         answer = ToolMessage(
             content=content,
             tool_call_id=state[HANDOFF]["tool_call_id"],
             name=tool_name,
-            artifact=ToolResult(text=content, found=found, missed=missed),
+            artifact=ToolResult(text=content, found=found, missed=missed, outcome=outcome),
             additional_kwargs={BOUNDARY_MARK: True},
         )
         return {MESSAGES: [answer]}
@@ -204,6 +204,7 @@ def _build_todo_collect(label: str) -> Node:
         parsed = parse_report(report, runtime.context.references)
         runtime.context.metrics.count_dropped_findings(parsed.dropped)
         finding = "\n".join(render_report(label, parsed).splitlines()[1:])
-        return {TODO_RESULTS: [TodoResult(id=todo, status="done", finding=finding)]}
+        result = TodoResult(id=todo, status="done", finding=finding, outcome=parsed.headline)
+        return {TODO_RESULTS: [result]}
 
     return collect

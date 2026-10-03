@@ -69,6 +69,11 @@ class ToolCatalog:
         """승인 게이트가 실행 직전에 대조하는 집합입니다."""
         return frozenset(spec.model_name for spec in self._specs if spec.kind == "write")
 
+    def shows_step(self, model_name: str) -> bool:
+        """단계 줄로 서는 호출인가. 모르는 이름(모델이 지어낸 것)은 지금처럼 섭니다."""
+        spec = self._by_model_name.get(model_name)
+        return spec is None or spec.step_line
+
     def is_write(self, model_name: str) -> bool:
         spec = self._by_model_name.get(model_name)
         return spec is not None and spec.kind == "write"

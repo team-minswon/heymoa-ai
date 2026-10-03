@@ -147,7 +147,8 @@ def test_관계_확장_조회가_서버의_승인_관계와_끝점을_돌려줍�
 
     events = [frame["event"] for frame in frames]
 
+    # 위임은 단계 줄로 서지 않고 탐색 안의 도구 호출만 섭니다(APP-848). 그 하나가 시작·결과 짝을 이룹니다.
     assert (
-        events.count("tool_call_start") == events.count("tool_call_result") > 1,
+        events.count("tool_call_start") == events.count("tool_call_result") == 1,
         IMPLEMENTS_LABEL in output and "배포 체크리스트는 제가 할게요" in output,
     ) == (True, True)

@@ -43,6 +43,7 @@ def settle(
                 **each,
                 "status": by_id[each["id"]]["status"],
                 "finding": by_id[each["id"]]["finding"],
+                "outcome": by_id[each["id"]].get("outcome", ""),
             }
         )
         if each["id"] in by_id

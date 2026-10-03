@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 
 from heymoa.application.dto.chat_plan import Todo
-from heymoa.infrastructure.tools.plan import circled
+from heymoa.infrastructure.tools.plan import circled, todo_name
 
 __all__ = ["SECTION", "plan_section", "todo_line"]
 
@@ -36,5 +36,6 @@ def plan_section(plan: Sequence[Todo]) -> str:
 
 
 def todo_line(at: int, todo: Todo) -> str:
-    """할 일 하나가 끝났다는 진행 줄입니다. 예: ① 완료 — 계약서 검토."""
-    return f"{circled(at)} {_STATUS[todo['status']]} — {todo['goal']}"
+    """할 일 하나가 끝났다는 진행 줄입니다. 할 일 목록 진행 줄과 같은 마크다운 번호입니다. 예: 1. 완료 — 계약서 검토 · 기한이 금요일로 바뀌었어요."""
+    outcome = f" · {todo['outcome']}" if todo.get("outcome") else ""
+    return f"{at + 1}. {_STATUS[todo['status']]} — {todo_name(todo)}{outcome}"

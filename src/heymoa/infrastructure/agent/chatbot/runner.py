@@ -27,6 +27,7 @@ from heymoa.infrastructure.agent.chatbot.explorers import REPORT_TOOL
 from heymoa.infrastructure.agent.chatbot.orchestrator import AgentGraph
 from heymoa.infrastructure.agent.chatbot.session import GraphSession, to_approval_request
 from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents
+from heymoa.infrastructure.agent.chatbot.stream.progress_lines import ProgressMoments
 from heymoa.infrastructure.external.http import Transport
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -46,6 +47,7 @@ from heymoa.infrastructure.server.knowledge_graph import HttpKnowledgeGraph
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
+from heymoa.infrastructure.tools.explorers import SUFFIX
 
 __all__ = ["LangGraphAgentRunner", "build_chat_runner"]
 
@@ -145,7 +147,7 @@ class LangGraphAgentRunner(AgentRunner):
         rendering = self._policy.limits.rendering
         return GraphEvents(
             self._catalog,
-            _is_hidden_call,
+            lambda name: _hides_card(name) or not self._catalog.shows_step(name),
             rendering.narration_chars,
             context.references,
             answers=frozenset() if held else ANSWER_NODES,
@@ -153,11 +155,15 @@ class LangGraphAgentRunner(AgentRunner):
             narrates=NARRATION_NODES,
             holds=ANSWER_NODES if held else frozenset(),
             report_leak=context.metrics.count_narration_leak,
+            hands_back=lambda name: name == REPORT_TOOL,
+            delegates=lambda name: self._catalog.contract_name(name).endswith(SUFFIX),
+            progress=ProgressMoments(self._policy.progress),
+            report_wording=context.metrics.count_wording,
         )
 
 
-def _is_hidden_call(name: str) -> bool:
-    """단계 줄로 내지 않는 호출입니다. 핸드오프는 그 안의 호출이, 보고는 위임 카드의 결과가 대신 말합니다."""
+def _hides_card(name: str) -> bool:
+    """단계 줄로 서지 않는 호출입니다. 핸드오프는 그 안의 호출이, 보고는 위임이 끝날 때의 결론 줄이 대신 말합니다."""
     return is_handoff(name) or name == REPORT_TOOL
 
 

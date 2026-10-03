@@ -8,6 +8,7 @@ pytest 게이트·데이터셋 실행 스크립트·실험이 **같은 함수**�
 """
 
 import logging
+import time
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
@@ -27,6 +28,7 @@ from heymoa.application.dto.credentials import ToolCredentials
 from heymoa.application.dto.turn_events import (
     ApprovalRequested,
     TextDelta,
+    ThinkingDelta,
     ToolFinished,
     ToolStarted,
     TurnEvent,
@@ -94,6 +96,13 @@ class TurnRun:
 
     cited_answer: str = ""
     """checkpoint 에 남은 표식 있는 전문입니다. 주장 판정이 인용을 볼 때 이것을 읽습니다."""
+
+    screen: list[tuple[int, str, str]] = field(default_factory=list)
+    """사용자 화면에 선 순서대로 (턴 시작부터 ms, 종류, 문구)입니다. 종류는 진행·단계·답입니다.
+
+    답은 첫 조각이 선 때 하나만 남깁니다. 기다리는 동안 화면이 비는 구간을 재려는 것입니다(APP-848). 녹음 재생은
+    시각이 실제와 달라 이 칸을 판정에 쓰지 않습니다.
+    """
 
 
 async def run_case(
@@ -196,12 +205,15 @@ async def _run_turn(
     served_before = len(requests)
     credentials = ToolCredentials(dict.fromkeys(case.integrations, EVAL_TOKEN))
     turn = _case_turn(case, message)
+    started = time.perf_counter()
     async with runner.session(turn, credentials) as session:
-        events = await _stream(session, case, max_approvals)
+        timed = await _stream(session, case, max_approvals)
+    events = [event for _, event in timed]
     # 컨텍스트는 매 턴 다시 읽히고 이전 턴 도구 결과는 히스토리로 남습니다. 그래서 턴 i의
     # 근거는 턴 i까지 누적된 캡처입니다. 그 시점 스냅숏을 넣습니다 (이후 턴 캡처가 안 섞이게).
     run = _to_turn_run(events, list(captured), rows.last(), requests[served_before:])
-    return replace(run, cited_answer=await _cited_answer(saver, turn.chat_id))
+    cited = await _cited_answer(saver, turn.chat_id)
+    return replace(run, cited_answer=cited, screen=_screen(timed, started))
 
 
 async def _cited_answer(saver: InMemorySaver, chat_id: str) -> str:
@@ -228,21 +240,39 @@ def _case_turn(case: ChatCase, message: str) -> ChatTurn:
     )
 
 
-async def _stream(session: AgentSession, case: ChatCase, max_approvals: int) -> list[TurnEvent]:
+async def _stream(
+    session: AgentSession, case: ChatCase, max_approvals: int
+) -> list[tuple[float, TurnEvent]]:
     """승인으로 멈추면 케이스가 허용한 만큼 이어 받습니다.
 
     이어 주지 않으면 승인 대기에서 턴이 끝나서, 도구를 부르겠다고 말한 것이 부른 것으로 보입니다.
     """
-    events: list[TurnEvent] = []
+    events: list[tuple[float, TurnEvent]] = []
     resume: ApprovalDecision | None = None
     for _ in range(max_approvals + 1):
-        chunk = [event async for event in session.stream(resume)]
+        chunk = [(time.perf_counter(), event) async for event in session.stream(resume)]
         events += chunk
-        requested = any(isinstance(event, ApprovalRequested) for event in chunk)
+        requested = any(isinstance(event, ApprovalRequested) for _, event in chunk)
         resume = _approval_resume(case, requested)
         if resume is None:
             return events
     return events
+
+
+def _screen(timed: Sequence[tuple[float, TurnEvent]], started: float) -> list[tuple[int, str, str]]:
+    """화면에 선 줄을 순서대로 남깁니다. 답은 첫 조각이 선 때 하나입니다."""
+    lines: list[tuple[int, str, str]] = []
+    answered = False
+    for at, event in timed:
+        ms = round((at - started) * 1000)
+        if isinstance(event, ThinkingDelta):
+            lines.append((ms, "진행", event.text))
+        elif isinstance(event, ToolStarted):
+            lines.append((ms, "단계", event.summary or event.tool))
+        elif isinstance(event, TextDelta) and event.delta.strip() and not answered:
+            answered = True
+            lines.append((ms, "답", event.delta))
+    return lines
 
 
 def _approval_resume(case: ChatCase, requested: bool) -> ApprovalDecision | None:
