@@ -22,8 +22,8 @@ gateway:
 database:
   # 태스크 하나의 연결 예산입니다(HikariCP 의 maximumPoolSize). 일반 풀 최대(pool_size + max_overflow)와 checkpoint 풀의 합이 넘으면 기동이 막힙니다.
   max_connections_per_task: 20
-  pool_size: 4         # 일반 풀이 쉬는 동안 붙드는 연결
-  max_overflow: 12     # 바쁠 때 더 여는 연결. 일반 풀 최대 16
+  pool_size: 5         # 일반 풀이 쉬는 동안 붙드는 연결
+  max_overflow: 10     # 바쁠 때 더 여는 연결. 일반 풀 최대 15
   checkpoint_share: 2
   checkpoint_statement_timeout_seconds: 10.0
   minimum_idle: 4
