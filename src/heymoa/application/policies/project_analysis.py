@@ -25,7 +25,7 @@ class ProjectAnalysisPolicy(BaseModel):
 
     max_input_characters: int = Field(gt=0)
     lease_seconds: float = Field(gt=0)
-    """갱신을 끈(`ANALYSIS_LEASE_RENEWAL_ENABLED=false`) 실행 소유자의 담당입니다. 시작 때 한 번 적고
+    """갱신 정책이 없는 실행 소유자의 담당입니다(운영은 항상 `analysis_queue.lease_renewal`). 시작 때 한 번 적고
     늘리지 않으므로 호출 하나의 기한에 보관 쓰기 여유를 더한 길이여야 합니다. 지난 실행은 큐 재배달이
     끊긴 실행으로 넘겨받습니다. 갱신이 켜지면 `analysis_queue.lease_renewal` 의 TTL 을 씁니다."""
     concept_summary: ProjectCall

@@ -248,12 +248,6 @@ class RuntimeSettings(EnvSettings):
     """이벤트 루프 지연이 이보다 크면 분석 큐 일꾼이 새 메시지를 받지 않습니다(APP-855). 받은 분석은
     끝까지 처리합니다. 실시간 tick 이 1초라 그 절반을 넘는 막힘부터 받기를 멈춥니다."""
 
-    analysis_lease_renewal_enabled: bool = Field(
-        default=True, alias="ANALYSIS_LEASE_RENEWAL_ENABLED"
-    )
-    """실행 임대를 짧게 쥐고 주기마다 갱신합니다(APP-873). 끄면 claim 때 한 번 적는 옛 임대(lane 정책의
-    `lease_seconds`)로 즉시 돌아갑니다 — 포화 구간 루프 정지가 TTL 을 넘기는 것이 보이면 끄는 손잡이입니다."""
-
 
 class ObservabilitySettings(EnvSettings):
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")

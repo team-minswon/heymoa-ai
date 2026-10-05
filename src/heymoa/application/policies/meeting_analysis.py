@@ -159,7 +159,7 @@ class MeetingAnalysisPolicy(BaseModel):
     run_timeout_seconds: float = Field(gt=0)
     """한 판 전체 기한입니다. 넘으면 도는 호출을 취소하고 남은 영역을 `GENERATION_TIMEOUT` 으로 닫습니다."""
     lease_seconds: float = Field(gt=0)
-    """갱신을 끈(`ANALYSIS_LEASE_RENEWAL_ENABLED=false`) 실행 소유자의 담당입니다. 시작 때 한 번 적고
+    """갱신 정책이 없는 실행 소유자의 담당입니다(운영은 항상 `analysis_queue.lease_renewal`). 시작 때 한 번 적고
     늘리지 않으므로(ShedLock 의 `lockAtMostFor`) 한 판 기한에 보관 쓰기 여유를 더한 길이여야 살아 있는
     실행이 선점되지 않습니다. 갱신이 켜지면 `analysis_queue.lease_renewal` 의 TTL 을 주기마다 늘리므로
     이 값과 한 판 기한의 관계는 뜻이 없습니다. 준비 대기는 소유자를 세우기 전이라 들지 않습니다."""

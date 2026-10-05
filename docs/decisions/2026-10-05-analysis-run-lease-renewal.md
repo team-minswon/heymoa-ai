@@ -18,7 +18,7 @@ SQS 메시지는 마지막 가시성 연장 뒤 120초에 다시 보이지만 �
 | 갱신 | `_run` 이 생성·전달과 나란히 주기마다 `renew_claim(owner, DB now + ttl)` 을 쓴다(`run_claims.renewing_lease`). 행 잠금 아래 `_require_owner` + RUNNING 만 보고 만료 여부는 묻지 않는다 — 아직 자기 소유면 되찾는다 |
 | 상실 | Conflict(다른 소유자)면 생성을 취소하고 busy 로 끝난다. 자기가 종결한 행은 그대로 둔다. 쓰기 오류는 다음 주기에 다시 가고, 마지막 성공 갱신의 시작 뒤 `ttl − every` 가 지나도록 못 늘렸으면(늦게 실패하든 안 돌아오든) 임대를 확인할 수 없으므로 같은 경로로 멈춘다 |
 | 인수 | 판정식은 그대로다 — `claimed_until < DB now()` 를 행 잠금 아래에서. 옛 일꾼과 새 일꾼이 섞여도 같다 |
-| 플래그 | `ANALYSIS_LEASE_RENEWAL_ENABLED=false` 면 claim 이 lane 정책의 `lease_seconds` 로 적고 갱신 태스크가 없다. 코드 경로가 이전과 같다 |
+| 플래그 | 정정(10-05): 환경변수 플래그는 두지 않는다. 갱신은 항상 켜지며, 되돌리는 방법은 이미지 되돌림이다. `lease_seconds` 는 갱신 정책이 없는 시험·구성의 값으로 남는다 |
 | 지표 | `heymoa.analysis_run.lease_renewal{outcome}` 과 갱신 간격 히스토그램. 임대 여유는 `ttl − 간격` 이다 |
 
 ## 대가

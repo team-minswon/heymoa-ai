@@ -14,7 +14,7 @@
 | 계약 | 우리가 발행한 약속과 어긋나나 | 어긋나지 않는다. DB 칸(`owner` · `lease_expires_at`, `migrations/0022_run_leases.py`)과 큐 메시지 · callback 형식은 그대로다. 바뀌는 것은 `lease_expires_at` 을 쓰는 횟수뿐이다 |
 | 실측 | 근거로 댄 숫자가 실제로 잰 것인가 | 복구 시간(331~480 → 91~120초)은 `c2-calc/grid.py` 계산값이고 운영 사망은 0회다. DB 단절 48초 · 루프 지연 ≤0.5초는 p3 실측(한산 구간). TTL 75 · 주기 15 는 a3 가 48초 단절에서 만료 0% 로 계산한 값이고 정책 파일이 정본이다. 이 plan 은 값을 코드에 박지 않는다 |
 | 경계 | 영향받는 호출자·마이그레이션·테스트 더블을 모두 확인했나 | 두 실행 서비스 생성은 `analysis_lanes.py` + 단위·통합 시험(회의 `test_execution_ownership.py` `_service` · `test_meeting_queued_execution.py` · `test_meeting_execution.py` · `test_meeting_source_binding.py`, 프로젝트 `test_project_execution.py` `build`) — 새 인자는 기본값 None 이라 안 고쳐도 지금 동작이다. `claimed_until` 을 쓰는 곳은 두 DTO 의 `claim` · `drop_claim` · `restart` · `unclaim` · `is_claimed` 와 `run_claim.py` 뿐(grep). 보관소 더블 `MemoryRuns` 는 DTO 규칙을 그대로 부르므로 `renew_claim` 이 자동으로 통한다. `tests/doubles/run_claims.py` 의 `drops()` 는 「같은 소유자가 기한을 바꿈」이라 갱신도 참이 된다 — 갱신 전용 판별 `renews()` 를 더한다. 마이그레이션 없음 |
-| 되돌리기 | 복구 비용은 얼마인가 | `ANALYSIS_LEASE_RENEWAL_ENABLED=false` 로 코드 경로가 지금과 같다. 이미지 되돌림도 데이터 모양이 같아 그대로 된다 |
+| 되돌리기 | 복구 비용은 얼마인가 | 정정(10-05): 플래그 없음. 이미지 되돌림으로 되돌리며 데이터 모양이 같아 그대로 된다 |
 | 사람에게 물은 것 | spec 의 열린 질문에 답이 났나 | 열린 질문 없음. 「임대 여유는 간격 히스토그램에서 읽는다」 · 「`lease_seconds` 는 갱신을 끈 임대로 남긴다」는 spec 에 적었고 설계 변경 댓글로 남긴다 |
 
 ## 건드리는 것
@@ -23,7 +23,7 @@
 |---|---|---|
 | `src/heymoa/application/policies/runtime.py` | `AnalysisQueuePolicy` | `LeaseRenewalPolicy(ttl_seconds, every_seconds)` 추가, `AnalysisQueuePolicy.lease_renewal` 과 validator `ttl < visibility − extend_every` |
 | `src/heymoa/infrastructure/policies/heymoa.yml` · `infra/policies/pair.yml` | `analysis_queue` 절 | `lease_renewal` 하위 절 |
-| `src/heymoa/infrastructure/config/settings.py` | `RuntimeSettings` | `analysis_lease_renewal_enabled`(`ANALYSIS_LEASE_RENEWAL_ENABLED`, 기본 켜짐) |
+| `src/heymoa/infrastructure/config/settings.py` | `RuntimeSettings` | 정정(10-05): 플래그를 두지 않는다(변경 없음) |
 | `src/heymoa/application/dto/meeting_analysis/run.py` · `project_analysis/run.py` | `claim` · `unclaim` … | `renew_claim(owner, until)` — `_require_owner` + RUNNING, 만료 여부는 묻지 않음. `claimed_until` docstring 정정 |
 | `src/heymoa/application/services/run_claims.py` | `let_go` · `RunEvent` | `renewing_lease()` 비동기 컨텍스트(task group 안 갱신 루프), `LeaseUnconfirmedError`, `RenewalOutcome` |
 | `src/heymoa/application/services/meeting_analysis/meeting_execution_service.py` · `project_analysis/project_execution_service.py` | `_run` 이 `_claim(lease_seconds)` 뒤 생성·전달 | `lease_renewal` 인자. 켜지면 claim 이 `ttl_seconds`, `_run` 의 생성·전달을 `renewing_lease` 안에서. Conflict 분기가 `LeaseUnconfirmedError` 도 받음. `report_renewal` 콜백 |
@@ -48,7 +48,7 @@ flowchart LR
 
 ### 1. 정책과 플래그
 
-- 바꾸는 것: `LeaseRenewalPolicy` + `AnalysisQueuePolicy.lease_renewal` + validator, 두 manifest 절, `RuntimeSettings.analysis_lease_renewal_enabled`, 두 lane 의 `lease_seconds` docstring·yml 주석. 시험: `every×3 > ttl` 거절, `ttl ≥ visibility − extend_every` 거절
+- 바꾸는 것: `LeaseRenewalPolicy` + `AnalysisQueuePolicy.lease_renewal` + validator, 두 manifest 절, 두 lane 의 `lease_seconds` docstring·yml 주석. 시험: `every×3 > ttl` 거절, `ttl ≥ visibility − extend_every` 거절
 - 검증: `uv run pytest tests/unit/application/policies tests/unit/infrastructure/policies -m "not eval"` · `uv run mypy`
 - 되돌리기: 이 커밋만 revert
 

@@ -13,7 +13,6 @@ from heymoa.application.interfaces.meeting_analysis import ProjectRelationTarget
 from heymoa.application.interfaces.proposal_index import ProposalIndexReader
 from heymoa.application.interfaces.transcript_search import TranscriptIndexWriter
 from heymoa.application.policies.callback import CallbackTarget
-from heymoa.application.policies.runtime import LeaseRenewalPolicy
 from heymoa.application.services.chat.search.graph_retriever import GraphRetriever
 from heymoa.application.services.meeting_analysis.meeting_analysis_queue_service import (
     MeetingAnalysisQueueService,
@@ -229,7 +228,7 @@ def build_meeting_analysis(
         ),
         indexing_timeout_seconds=policies.indexing.timeout_seconds,
         lease_seconds=policies.meeting_analysis.lease_seconds,
-        lease_renewal=_lease_renewal(runtime, policies),
+        lease_renewal=policies.analysis_queue.lease_renewal,
         report_regions=observer.report_regions,
         report_release=observer.report_release,
         report_event=runs.report_event,
@@ -276,11 +275,6 @@ def build_project_candidates(
     )
 
 
-def _lease_renewal(runtime: RuntimeSettings, policies: Policies) -> LeaseRenewalPolicy | None:
-    """플래그를 끄면 None — claim 이 lane 정책의 `lease_seconds` 로 적히고 갱신 태스크가 없습니다."""
-    return policies.analysis_queue.lease_renewal if runtime.analysis_lease_renewal_enabled else None
-
-
 def build_project_analysis(
     runtime: RuntimeSettings,
     policies: Policies,
@@ -300,7 +294,7 @@ def build_project_analysis(
         identifier_factory=new_tsid,
         input_version_factory=project_input_version,
         lease_seconds=policies.project_analysis.lease_seconds,
-        lease_renewal=_lease_renewal(runtime, policies),
+        lease_renewal=policies.analysis_queue.lease_renewal,
         report_stage=ProjectAnalysisObserver().report_stage,
         report_event=runs.report_event,
         report_renewal=runs.report_renewal,
