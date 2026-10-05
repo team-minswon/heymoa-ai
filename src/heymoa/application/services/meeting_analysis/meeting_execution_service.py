@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import time
 from collections.abc import AsyncGenerator, Callable
 from contextlib import AbstractAsyncContextManager, aclosing, asynccontextmanager
 from dataclasses import replace
@@ -188,6 +189,7 @@ class MeetingExecutionService:
         waiting = self._clock()
         failure = await self._generation.find_failure(job)
         owner = self._identifier()
+        claimed_at = time.monotonic()
         try:
             run = await self._runs.update(job.run_id, self._claim(owner))
         except MeetingRunConflictError:
@@ -205,7 +207,7 @@ class MeetingExecutionService:
         try:
             async with (
                 self._indexing_alongside(request.inputs),
-                self._lease_renewed(job.run_id, owner),
+                self._lease_renewed(job.run_id, owner, claimed_at),
             ):
                 run = await self._generate(run, owner, job, failure)
                 await self._notify_result(run, request.callback)
@@ -239,8 +241,13 @@ class MeetingExecutionService:
             self._lease_seconds if self._lease_renewal is None else self._lease_renewal.ttl_seconds
         )
 
-    def _lease_renewed(self, run_id: Tsid, owner: Tsid) -> AbstractAsyncContextManager[None]:
-        """생성·전달이 도는 동안 담당 기한을 주기마다 보관소 시계로 늘립니다. 소유권을 잃으면 블록을 취소합니다."""
+    def _lease_renewed(
+        self, run_id: Tsid, owner: Tsid, claimed_at: float
+    ) -> AbstractAsyncContextManager[None]:
+        """생성·전달이 도는 동안 담당 기한을 주기마다 보관소 시계로 늘립니다. 소유권을 잃으면 블록을 취소합니다.
+
+        `claimed_at` 은 claim 쓰기를 시작한 `time.monotonic()` 입니다. 첫 확인 예산이 거기서 시작합니다.
+        """
         seconds = self._lease_ttl()
         return renewing_lease(
             partial(
@@ -251,6 +258,7 @@ class MeetingExecutionService:
             self._lease_renewal,
             run_id,
             conflict=MeetingRunConflictError,
+            claimed_at=claimed_at,
             report=self._report_renewal,
         )
 

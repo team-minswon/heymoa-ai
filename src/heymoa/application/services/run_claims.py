@@ -44,11 +44,15 @@ async def renewing_lease(
     run_id: Tsid,
     *,
     conflict: type[Exception],
+    claimed_at: float | None = None,
     report: ReportRenewal | None = None,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     monotonic: Callable[[], float] = time.monotonic,
 ) -> AsyncGenerator[None]:
     """블록이 도는 동안 주기마다 `renew` 로 담당 기한을 늘립니다. `policy` 가 None 이면 갱신이 없습니다.
+
+    `claimed_at` 은 claim 쓰기를 **시작**한 `monotonic` 시각입니다. 첫 확인 예산이 거기서 시작합니다 — claim 이
+    잠금을 기다린 만큼 임대는 이미 흘렀습니다. 비우면 블록 시작 시각입니다.
 
     `renew` 가 `conflict` 를 올리면 소유권을 잃은 것이라 블록을 취소하고 그 예외를 그대로 올립니다 —
     부르는 쪽의 기존 Conflict 분기가 받습니다. 그 밖의 쓰기 오류는 다음 주기에 다시 가되, 마지막 성공 뒤
@@ -60,7 +64,15 @@ async def renewing_lease(
     try:
         async with anyio.create_task_group() as group:
             group.start_soon(
-                _renew_until_cancelled, renew, policy, run_id, conflict, report, sleep, monotonic
+                _renew_until_cancelled,
+                renew,
+                policy,
+                run_id,
+                conflict,
+                report,
+                sleep,
+                monotonic,
+                monotonic() if claimed_at is None else claimed_at,
             )
             yield
             group.cancel_scope.cancel()
@@ -76,11 +88,13 @@ async def _renew_until_cancelled(
     report: ReportRenewal | None,
     sleep: Callable[[float], Awaitable[None]],
     monotonic: Callable[[], float],
+    renewed_at: float,
 ) -> None:
     failures = 0
-    renewed_at = monotonic()
     while True:
-        await sleep(policy.every_seconds)
+        # 잠도 남은 확인 예산을 넘지 않습니다. 늦게 실패한 뒤 한 주기를 다 자면 시한을 지나서야 멈춥니다.
+        budget = policy.unconfirmed_after_seconds - (monotonic() - renewed_at)
+        await sleep(min(policy.every_seconds, max(budget, 0.0)))
         # 확인 시한은 마지막 성공 갱신의 **시작** 기준입니다. 보관소 시계(`now()`)가 트랜잭션 시작 시각이라
         # 잠금을 오래 기다린 뒤 성공해도 임대는 시작 시각부터 TTL 입니다.
         started = monotonic()

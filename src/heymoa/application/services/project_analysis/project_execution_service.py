@@ -144,6 +144,7 @@ class ProjectExecutionService:
         """
         owner = self._identifier()
         purpose = job.request.purpose
+        claimed_at = time.monotonic()
         try:
             with self._measure("start", purpose, job.run_id):
                 run = await self._runs.update(job.run_id, self._claim(owner))
@@ -158,7 +159,7 @@ class ProjectExecutionService:
             _elapsed_ms(requested_at, datetime.now(UTC)),
         )
         try:
-            async with self._lease_renewed(job.run_id, owner):
+            async with self._lease_renewed(job.run_id, owner, claimed_at):
                 run = await self._generate(job, run, owner)
                 await self._notify(run, request.callback)
         except asyncio.CancelledError:
@@ -211,8 +212,13 @@ class ProjectExecutionService:
             self._lease_seconds if self._lease_renewal is None else self._lease_renewal.ttl_seconds
         )
 
-    def _lease_renewed(self, run_id: Tsid, owner: Tsid) -> AbstractAsyncContextManager[None]:
-        """생성·전달이 도는 동안 담당 기한을 주기마다 보관소 시계로 늘립니다. 소유권을 잃으면 블록을 취소합니다."""
+    def _lease_renewed(
+        self, run_id: Tsid, owner: Tsid, claimed_at: float
+    ) -> AbstractAsyncContextManager[None]:
+        """생성·전달이 도는 동안 담당 기한을 주기마다 보관소 시계로 늘립니다. 소유권을 잃으면 블록을 취소합니다.
+
+        `claimed_at` 은 claim 쓰기를 시작한 `time.monotonic()` 입니다. 첫 확인 예산이 거기서 시작합니다.
+        """
         seconds = self._lease_ttl()
         return renewing_lease(
             partial(
@@ -223,6 +229,7 @@ class ProjectExecutionService:
             self._lease_renewal,
             run_id,
             conflict=ProjectRunConflictError,
+            claimed_at=claimed_at,
             report=self._report_renewal,
         )
 

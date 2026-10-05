@@ -107,7 +107,8 @@ async def test_갱신이_한_번_성공하면_연속_실패_횟수가_처음으�
 
 async def test_늘린_간격은_앞_성공_뒤_지난_시간입니다() -> None:
     """임대 여유(TTL − 간격)를 이 값으로 읽습니다. 시작 기준으로 재면 갈수록 여유가 없어 보입니다."""
-    clock = chain([0.0, 15.0, 31.0], repeat(31.0))
+    # 시작 · (주기마다) 잠 계산 → 쓰기 시작 순으로 읽습니다. 간격은 쓰기 시작 시각끼리의 차입니다.
+    clock = chain([0.0, 0.0, 15.0, 15.0, 31.0], repeat(31.0))
     intervals: list[float | None] = []
 
     await _renewing(
@@ -159,3 +160,51 @@ async def test_블록이_끝나면_대기_중인_갱신_쓰기도_취소합니�
             raise RuntimeError("생성 실패")
 
     await asyncio.wait_for(cancelled.wait(), 1)
+
+
+async def test_첫_확인_예산은_claim_시작_시각부터입니다() -> None:
+    """claim 이 잠금을 기다린 만큼 임대는 이미 흘렀습니다. 루프 시작 시각으로 재면 그만큼 늦게 멈춥니다."""
+    outcomes: list[RenewalOutcome] = []
+    clock = repeat(POLICY.unconfirmed_after_seconds + 0.05)
+
+    async def hang() -> None:
+        await asyncio.Event().wait()
+
+    with pytest.raises(LeaseUnconfirmedError):
+        async with renewing_lease(
+            hang,
+            POLICY,
+            Tsid(1),
+            conflict=ConflictError,
+            claimed_at=0.0,
+            report=lambda outcome, _interval: outcomes.append(outcome),
+            sleep=_yield,
+            monotonic=lambda: next(clock),
+        ):
+            await asyncio.Event().wait()
+
+    assert outcomes == ["timed_out", "unconfirmed"]
+
+
+async def test_늦게_실패한_뒤의_잠은_남은_확인_예산을_넘지_않습니다() -> None:
+    """한 주기를 다 자면 시한(0.3초)을 지나서야 멈춥니다. 남은 예산(0.05초)만 잡니다."""
+    slept: list[float] = []
+
+    async def sleep(seconds: float) -> None:
+        slept.append(seconds)
+        await asyncio.sleep(0)
+
+    # 시작 · 잠 계산 · 쓰기 시작 · 실패 뒤 경과 · 잠 계산 · 쓰기 시작 · 실패 뒤 경과
+    clock = chain([0.0, 0.0, 0.0, 0.25, 0.25, 0.35, 0.35], repeat(0.35))
+    with pytest.raises(LeaseUnconfirmedError):
+        async with renewing_lease(
+            Renew(OSError(), OSError(), OSError(), wanted=99),
+            POLICY,
+            Tsid(1),
+            conflict=ConflictError,
+            sleep=sleep,
+            monotonic=lambda: next(clock),
+        ):
+            await asyncio.Event().wait()
+
+    assert slept == [pytest.approx(0.1), pytest.approx(0.05)]
