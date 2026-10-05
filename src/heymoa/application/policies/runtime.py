@@ -3,6 +3,7 @@
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 __all__ = [
+    "WRITE_PROTECT_SECONDS",
     "AnalysisQueuePolicy",
     "BatchGatePolicy",
     "ChatAdmissionPolicy",
@@ -14,6 +15,14 @@ __all__ = [
     "ToolsPolicy",
     "TurnLockPolicy",
 ]
+
+WRITE_PROTECT_SECONDS = 8.0
+"""취소가 와도 승인된 외부 쓰기가 끝나기를 기다리는 상한입니다.
+
+`ChatDrainPolicy` 의 `seconds + settle_seconds + 닫기 여유` 와 ECS `stopTimeout` 의 차이(10초)
+안에서 정했고, 합이 stopTimeout 안인지 `test_manifest` 가 지킵니다. 정책이 아닌 이유는 이 값이
+배포 설정(`deploy/ecs/task-definition.json`)과 같이 움직여야 해서입니다.
+"""
 
 
 class ChatAdmissionPolicy(BaseModel):
