@@ -123,9 +123,14 @@ async def _write_within(renew: Callable[[], Awaitable[object]], seconds: float) 
     """쓰기를 따로 띄워 시한만큼만 기다립니다. 보관소는 취소를 받아도 빌린 자리를 정리할 때까지 돌아오지
     않으므로, 그 정리를 기다리면 임대가 끝난 뒤에도 생성이 돕니다. 늦은 쓰기는 보관소가 알아서 거둡니다."""
     write = asyncio.ensure_future(renew())
-    done, _ = await asyncio.wait({write}, timeout=seconds)
+    try:
+        done, _ = await asyncio.wait({write}, timeout=seconds)
+    finally:
+        # 시한을 넘겼든 루프가 취소됐든 미완료 쓰기에 취소를 전합니다. 보관소는 취소된 쓰기를 커밋하지 않으므로
+        # 담당을 놓은 뒤 늦은 갱신이 임대를 되살리지 않습니다. 정리는 보관소가 가린 채 마칩니다.
+        if not write.done():
+            write.cancel()
     if not done:
-        write.cancel()
         raise TimeoutError("담당 기한 갱신이 확인 시한 안에 돌아오지 않았습니다")
     write.result()
 

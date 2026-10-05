@@ -140,3 +140,22 @@ async def test_갱신_쓰기가_반환하지_않아도_확인_시한에_멈춥�
             await asyncio.Event().wait()
 
     assert outcomes == ["timed_out", "unconfirmed"]
+
+
+async def test_블록이_끝나면_대기_중인_갱신_쓰기도_취소합니다() -> None:
+    """남겨 두면 담당을 놓은 뒤 늦은 갱신이 임대를 되살려 다음 수신이 busy 로 끝납니다."""
+    cancelled = asyncio.Event()
+
+    async def hang() -> None:
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
+
+    with pytest.raises(RuntimeError, match="생성 실패"):
+        async with renewing_lease(hang, POLICY, Tsid(1), conflict=ConflictError, sleep=_yield):
+            await asyncio.sleep(0.01)
+            raise RuntimeError("생성 실패")
+
+    await asyncio.wait_for(cancelled.wait(), 1)
