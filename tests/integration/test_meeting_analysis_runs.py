@@ -207,7 +207,9 @@ async def test_없는_보관과_손상된_보관을_구분합니다(
 ) -> None:
     runs = MeetingAnalysisRunDao(database)
     assert await runs.find_by_id(job.run_id) is None
-    await runs.get_or_create(job)
+    assert await runs.find_by_request_id(job.request_id) is None
+    created = await runs.get_or_create(job)
+    assert await runs.find_by_request_id(job.request_id) == created
     with factory() as session, session.begin():
         session.execute(update(MeetingRunRecord).values(status="TERMINAL"))
     with pytest.raises(ValueError):

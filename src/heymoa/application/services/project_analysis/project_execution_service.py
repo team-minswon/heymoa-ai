@@ -29,6 +29,7 @@ from heymoa.application.interfaces.project_analysis import (
     ProjectResultGeneration,
     ProjectResultNotifier,
 )
+from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.run_claims import let_go
 
@@ -77,13 +78,44 @@ class ProjectExecutionService:
         if taken is None:
             return False
         if taken.status is not ProjectRunStatus.ACCEPTED:
-            await self._notify(taken, request)
+            await self._notify(taken, request.callback)
             return True
         return await self._run(
             replace(job, run_id=taken.run_id, input_version=taken.input_version),
             request,
             requested_at,
         )
+
+    async def resend_archived(
+        self, request_id: Tsid, target_for: Callable[[str], CallbackTarget | None]
+    ) -> bool:
+        """server 가 본문을 더 주지 않는 재배달입니다. 종결 결과가 보관돼 있으면 다시 보냅니다.
+
+        callback 이 실패한 메시지가 server 의 요청 기한을 넘겨 다시 오면 본문 조회가 비는데, 그때
+        메시지만 지우면 보관된 결과가 server 로 영영 가지 않습니다. server 는 같은 본문을 다시
+        받아도 같은 답을 주므로 이미 받았던 결과를 또 보내도 됩니다. 전달 오류는 올려 메시지를
+        남기고, 보낼 것이 없으면 참(지움)입니다.
+        """
+        run = await self._runs.find_by_request_id(request_id)
+        if run is None or run.status is not ProjectRunStatus.TERMINAL:
+            logger.info(
+                "server 에 없거나 더 새 요청에 밀린 프로젝트 분석 요청이라 지웁니다: request_id=%s status=%s",
+                request_id,
+                "none" if run is None else run.status.value,
+            )
+            return True
+        target = target_for(run.callback_url)
+        if target is None:
+            logger.error(
+                "보관된 프로젝트 분석 결과의 callback 주소를 읽을 수 없어 지웁니다: request_id=%s",
+                request_id,
+            )
+            return True
+        logger.info(
+            "server 에 없는 프로젝트 분석 요청의 보관 결과를 다시 보냅니다: run_id=%s", run.run_id
+        )
+        await self._notify(run, target)
+        return True
 
     async def _run(
         self, job: ProjectAnalysisJobDto, request: ProjectAnalysisRequestDto, requested_at: datetime
@@ -109,9 +141,9 @@ class ProjectExecutionService:
         )
         try:
             run = await self._generate(job, run, owner)
-            await self._notify(run, request)
+            await self._notify(run, request.callback)
         except asyncio.CancelledError:
-            await self._release_after_shutdown(job.run_id, purpose)
+            await self._release_after_shutdown(job.run_id, owner, purpose)
             raise
         except ProjectRunConflictError:
             logger.info(
@@ -148,9 +180,9 @@ class ProjectExecutionService:
         seconds = self._lease_seconds
         return lambda run, now: run.claim(worker, now + timedelta(seconds=seconds))
 
-    async def _notify(self, run: ProjectAnalysisRunDto, request: ProjectAnalysisRequestDto) -> None:
+    async def _notify(self, run: ProjectAnalysisRunDto, target: CallbackTarget) -> None:
         with self._measure("callback", run.purpose, run.run_id):
-            await self._notifier.notify(run, request.callback)
+            await self._notifier.notify(run, target)
 
     async def _take_over(self, run: ProjectAnalysisRunDto) -> ProjectAnalysisRunDto | None:
         """담당 기한이 지난 실행을 넘겨받습니다. 담당 기한이 남았으면 None 입니다(못 잡음).
@@ -174,16 +206,27 @@ class ProjectExecutionService:
             logger.warning("끊긴 프로젝트 분석을 중단으로 종결했습니다: run_id=%s", run.run_id)
         return taken
 
-    async def _release_after_shutdown(self, run_id: Tsid, purpose: ProjectPurpose) -> None:
-        """못 되돌리면 다음 수신이 끊긴 실행으로 보고 한 번 다시 돌립니다. 종료를 오래 붙잡지 않습니다."""
+    async def _release_after_shutdown(
+        self, run_id: Tsid, owner: Tsid, purpose: ProjectPurpose
+    ) -> None:
+        """자기 owner 로만 되돌립니다. 임대를 넘긴 뒤라면 현재 소유자의 실행을 건드리지 않습니다.
+
+        소유자 비교는 보관소가 행을 잠근 트랜잭션에서 합니다. 먼저 읽고 따로 쓰면 그 사이에 인수됩니다.
+        못 되돌리면 다음 수신이 끊긴 실행으로 보고 한 번 다시 돌립니다. 종료를 오래 붙잡지 않습니다.
+        """
         with anyio.CancelScope(shield=True), anyio.move_on_after(SHUTDOWN_CLEANUP_SECONDS):
             try:
-                run = await self._load(run_id, purpose)
-                if run.status is ProjectRunStatus.RUNNING and run.claimed_by is not None:
-                    await self._runs.update(run_id, _unclaim(run.claimed_by))
-                    logger.info(
-                        "종료로 끊긴 프로젝트 분석을 접수로 되돌렸습니다: run_id=%s", run_id
-                    )
+                with self._measure("release", purpose, run_id):
+                    await self._runs.update(run_id, _unclaim(owner))
+                logger.info("종료로 끊긴 프로젝트 분석을 접수로 되돌렸습니다: run_id=%s", run_id)
+                return
+            except ProjectRunConflictError as error:
+                logger.info(
+                    "종료로 끊긴 프로젝트 분석은 이미 다른 소유자의 것이라 두었습니다: run_id=%s owner=%s reason=%s",
+                    run_id,
+                    owner,
+                    error,
+                )
                 return
             except Exception as error:  # noqa: BLE001
                 logger.warning(
@@ -199,13 +242,6 @@ class ProjectExecutionService:
         with self._measure("accept", job.request.purpose) as report:
             run = await self._runs.get_or_create(job)
             report.run_id = run.run_id
-            return run
-
-    async def _load(self, run_id: Tsid, purpose: ProjectPurpose) -> ProjectAnalysisRunDto:
-        with self._measure("load", purpose, run_id):
-            run = await self._runs.find_by_id(run_id)
-            if run is None:
-                raise ProjectRunConflictError("보관된 프로젝트 실행이 없습니다")
             return run
 
     @contextmanager

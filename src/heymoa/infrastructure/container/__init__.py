@@ -234,6 +234,7 @@ async def container(
                 server,
                 assembled.meeting_analysis,
                 lambda body: parse_meeting(body, origins),
+                origins.target_for,
                 lag_monitor,
             )
             consumers.append((meeting, _spawn_consumer(meeting, "analysis-queue")))
@@ -246,6 +247,7 @@ async def container(
                 server,
                 assembled.project_analysis,
                 lambda body: parse_project(body, origins),
+                origins.target_for,
                 lag_monitor,
             )
             consumers.append((project, _spawn_consumer(project, "project-analysis-queue")))

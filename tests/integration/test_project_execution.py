@@ -70,10 +70,12 @@ class Crashing(Generation):
 class Notifier:
     def __init__(self) -> None:
         self.runs: list[ProjectAnalysisRunDto] = []
+        self.targets: list[CallbackTarget] = []
         self.fail = False
 
     async def notify(self, run: ProjectAnalysisRunDto, target: CallbackTarget) -> None:
         self.runs.append(run)
+        self.targets.append(target)
         if self.fail:
             raise OSError("ACK 유실")
 
@@ -85,6 +87,7 @@ def build(
     report_stage: Callable[[ProjectStageReportDto], None] | None = None,
     monotonic: Callable[[], float] = time.perf_counter,
     runs: ProjectAnalysisRunDao | None = None,
+    lease_seconds: float = RUN_LEASE,
 ) -> ProjectExecutionService:
     return ProjectExecutionService(
         runs or ProjectAnalysisRunDao(database),
@@ -92,7 +95,7 @@ def build(
         notifier,
         identifier_factory=new_tsid,
         input_version_factory=input_version,
-        lease_seconds=RUN_LEASE,
+        lease_seconds=lease_seconds,
         report_stage=report_stage,
         monotonic=monotonic,
     )
@@ -156,6 +159,38 @@ async def test_전달이_실패하면_예외를_올리고_다시_받으면_생�
     assert await service.execute_queued(job.request, REQUESTED_AT) is True
 
     assert generation.calls == 1 and len(notifier.runs) == 2
+
+
+async def test_server_에_본문이_없어도_보관된_종결_결과를_같은_주소로_다시_보냅니다(
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
+) -> None:
+    generation, notifier = Generation(), Notifier()
+    service = build(database, generation, notifier)
+    await service.execute_queued(job.request, REQUESTED_AT)
+
+    assert await service.resend_archived(job.request.request_id, _target) is True
+
+    assert generation.calls == 1 and notifier.runs[0] == notifier.runs[1]
+    assert notifier.targets[-1] == CallbackTarget(job.request.callback.url, "token")
+
+
+async def test_종결하지_않았거나_없는_실행은_server_에_본문이_없으면_보내지_않고_지웁니다(
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
+) -> None:
+    runs = ProjectAnalysisRunDao(database)
+    await runs.get_or_create(job)
+    await runs.update(job.run_id, claim(new_tsid(), RUN_LEASE))
+    notifier = Notifier()
+    service = build(database, Generation(), notifier)
+
+    assert await service.resend_archived(job.request.request_id, _target) is True
+    assert await service.resend_archived(new_tsid(), _target) is True
+
+    assert notifier.runs == []
+
+
+def _target(url: str) -> CallbackTarget | None:
+    return CallbackTarget(url, "token")
 
 
 async def test_새_요청_식별자는_종결_뒤에도_새로_생성합니다(
@@ -278,6 +313,35 @@ async def test_두_번_연달아_종료돼도_다음_수신은_결과를_냅니�
 
     [run] = notifier.runs
     assert run.result is not None and run.result.failure is None
+
+
+async def test_인수된_뒤_종료되면_현재_소유자의_실행을_그대로_두고_release_를_셉니다(
+    database: TransactionRunner,
+    factory: Any,
+    job: ProjectAnalysisJobDto,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """담당 길이를 음수로 두어 시작하자마자 만료된 실행을 다른 owner 가 넘겨받은 모양입니다."""
+    runs = ProjectAnalysisRunDao(database)
+    generation = Generation()
+    reports: list[ProjectStageReportDto] = []
+    service = build(database, generation, Notifier(), reports.append, lease_seconds=-1)
+    generation.release = anyio.Event()
+    task = asyncio.create_task(service.execute_queued(job.request, REQUESTED_AT))
+    await generation.entered.wait()
+    started = await runs.find_by_request_id(job.request.request_id)
+    assert started is not None
+    assert await runs.try_update(started.run_id, reclaim_expired) is not None
+    taken = await runs.update(started.run_id, claim(new_tsid(), RUN_LEASE))
+
+    task.cancel()
+    with caplog.at_level(logging.INFO), pytest.raises(asyncio.CancelledError):
+        await task
+
+    assert await runs.find_by_id(started.run_id) == taken
+    [release] = [report for report in reports if report.stage == "release"]
+    assert (release.outcome, release.error_type) == ("failure", "ProjectRunConflictError")
+    assert "다른 소유자" in caplog.text and "못 되돌렸습니다" not in caplog.text
 
 
 async def test_종료_정리가_실패하면_WARNING_만_남기고_취소를_올립니다(

@@ -14,6 +14,7 @@ from heymoa.application.dto.meeting_analysis.result import (
 from heymoa.application.dto.meeting_analysis.run import MeetingAnalysisRunDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.services.meeting_analysis.evaluation import EvaluationReport
+from heymoa.application.services.meeting_analysis.meeting_execution_service import ReleaseOutcome
 from heymoa.infrastructure.observability.metrics import TurnMetrics
 
 __all__ = ["MeetingAnalysisObserver"]
@@ -48,6 +49,11 @@ class MeetingAnalysisObserver:
         self._refinement_cluster = meter.create_histogram(
             "heymoa.meeting_analysis.relation_refinement.cluster_size"
         )
+        self._releases = meter.create_counter("heymoa.meeting_analysis.release")
+
+    def report_release(self, outcome: ReleaseOutcome) -> None:
+        """종료 정리가 어떻게 끝났는지 셉니다. `conflict` 는 인수된 뒤라 남의 실행을 둔 것입니다."""
+        self._releases.add(1, {"outcome": outcome})
 
     def report_regions(self, run: MeetingAnalysisRunDto) -> None:
         """종결한 판의 영역마다 하나를 더합니다. 걸린 규칙은 값이 많아 로그에만 둡니다.

@@ -7,7 +7,7 @@ from heymoa.application.identifiers.tsid import Tsid
 __all__ = ["ProjectStage", "ProjectStageReportDto"]
 
 ProjectStage = Literal[
-    "accept", "load", "start", "generation", "save_result", "interrupt", "callback"
+    "accept", "load", "start", "generation", "save_result", "interrupt", "callback", "release"
 ]
 
 

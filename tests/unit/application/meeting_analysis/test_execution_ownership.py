@@ -33,6 +33,7 @@ from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_analysis.meeting_execution_service import (
     MeetingExecutionService,
+    ReleaseOutcome,
 )
 
 REGIONS = frozenset({AnalysisRegion.RELATIONS, AnalysisRegion.EVALUATION})
@@ -77,6 +78,9 @@ class MemoryRuns:
 
     async def find_by_id(self, run_id: Tsid) -> MeetingAnalysisRunDto | None:
         return self.rows.get(run_id)
+
+    async def find_by_request_id(self, request_id: Tsid) -> MeetingAnalysisRunDto | None:
+        return next((run for run in self.rows.values() if run.request_id == request_id), None)
 
     async def update(
         self,
@@ -140,23 +144,34 @@ class Generation:
 
 
 class Notifier:
-    def __init__(self) -> None:
+    def __init__(self, error: Exception | None = None) -> None:
         self.runs: list[MeetingAnalysisRunDto] = []
+        self.targets: list[CallbackTarget] = []
+        self.error = error
 
     async def notify(self, run: MeetingAnalysisRunDto, target: CallbackTarget) -> None:
         self.runs.append(run)
+        self.targets.append(target)
+        if self.error is not None:
+            raise self.error
 
 
-def _service(runs: MemoryRuns, generation: Generation) -> MeetingExecutionService:
+def _service(
+    runs: MemoryRuns,
+    generation: Generation,
+    report_release: Callable[[ReleaseOutcome], None] | None = None,
+    notifier: Notifier | None = None,
+) -> MeetingExecutionService:
     return MeetingExecutionService(
         runs,
         generation,
-        Notifier(),
+        notifier or Notifier(),
         identifier_factory=new_tsid,
         input_version_factory=lambda inputs: "input-1",
         indexing=idle_indexing(),
         indexing_timeout_seconds=1.0,
         lease_seconds=LEASE_SECONDS,
+        report_release=report_release,
         clock=runs.clock,
     )
 
@@ -188,6 +203,51 @@ async def _running(
         )
     )
     return await runs.update(run.run_id, claim(owner, LEASE_SECONDS))
+
+
+def _target(url: str) -> CallbackTarget | None:
+    return CallbackTarget(url, "token")
+
+
+async def test_server_에_본문이_없어도_종결_결과는_보관된_주소로_다시_보냅니다(
+    request_body: MeetingAnalysisRequestDto,
+) -> None:
+    runs = MemoryRuns()
+    notifier = Notifier()
+    service = _service(runs, Generation(runs), notifier=notifier)
+    await service.execute_queued(request_body, NOW)
+
+    assert await service.resend_archived(request_body.request_id, _target) is True
+
+    [run] = runs.rows.values()
+    assert notifier.runs == [run, run]
+    assert notifier.targets[-1] == CallbackTarget(request_body.callback.url, "token")
+
+
+async def test_종결하지_않은_실행은_server_에_본문이_없으면_보내지_않고_지웁니다(
+    request_body: MeetingAnalysisRequestDto,
+) -> None:
+    runs = MemoryRuns()
+    notifier = Notifier()
+    service = _service(runs, Generation(runs), notifier=notifier)
+    await _running(runs, request_body, new_tsid())
+
+    assert await service.resend_archived(request_body.request_id, _target) is True
+    assert await service.resend_archived(new_tsid(), _target) is True
+
+    assert notifier.runs == []
+
+
+async def test_보관_결과_재전송이_실패하면_올려_메시지를_남깁니다(
+    request_body: MeetingAnalysisRequestDto,
+) -> None:
+    runs = MemoryRuns()
+    service = _service(runs, Generation(runs), notifier=Notifier(OSError("callback 5xx")))
+    with pytest.raises(OSError):
+        await service.execute_queued(request_body, NOW)
+
+    with pytest.raises(OSError, match="callback 5xx"):
+        await service.resend_archived(request_body.request_id, _target)
 
 
 async def test_준비를_기다리는_동안에는_실행_소유자를_세우지_않습니다(
@@ -321,6 +381,44 @@ async def test_종료로_끊긴_실행은_접수로_되돌리기만_하고_담�
 
     [run] = runs.rows.values()
     assert (run.status, runs.drops) == (MeetingRunStatus.ACCEPTED, 0)
+
+
+async def test_인수된_뒤_종료되면_현재_소유자의_실행을_두고_INFO_와_카운터만_남깁니다(
+    request_body: MeetingAnalysisRequestDto, caplog: pytest.LogCaptureFixture
+) -> None:
+    """옛 일꾼의 정리가 저장된 owner 로 되돌리면 인수한 일꾼의 영역 결과가 지워집니다."""
+    runs = MemoryRuns()
+    rival = new_tsid()
+    outcomes: list[ReleaseOutcome] = []
+
+    class TakenOver(Generation):
+        async def generate_regions(
+            self, job: MeetingAnalysisJobDto, failure: RegionFailureDto | None
+        ) -> AsyncGenerator[
+            tuple[AnalysisRegion, RegionSuccessDto[RegionResult] | RegionFailureDto]
+        ]:
+            self.runs.clock.now = NOW + timedelta(seconds=LEASE_SECONDS)
+            await self.runs.try_update(job.run_id, reclaim_expired)
+            await self.runs.update(job.run_id, claim(rival, LEASE_SECONDS))
+            await self.runs.update_region(
+                job.run_id, rival, AnalysisRegion.RELATIONS, RegionFailureDto("FAILED", "실패")
+            )
+            raise asyncio.CancelledError
+            yield  # pragma: no cover
+
+    service = _service(runs, TakenOver(runs), outcomes.append)
+
+    with caplog.at_level(logging.INFO), pytest.raises(asyncio.CancelledError):
+        await service.execute_queued(request_body, NOW)
+
+    [run] = runs.rows.values()
+    assert (run.status, run.claimed_by, len(run.results), outcomes) == (
+        MeetingRunStatus.RUNNING,
+        rival,
+        1,
+        ["conflict"],
+    )
+    assert "다른 소유자" in caplog.text and "WARNING" not in caplog.text
 
 
 async def test_담당을_못_놓아도_원래_예외를_올리고_WARNING_을_남깁니다(

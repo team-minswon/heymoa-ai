@@ -12,6 +12,7 @@ from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.application.interfaces.meeting_analysis import ProjectRelationTargets
 from heymoa.application.interfaces.proposal_index import ProposalIndexReader
 from heymoa.application.interfaces.transcript_search import TranscriptIndexWriter
+from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.chat.search.graph_retriever import GraphRetriever
 from heymoa.application.services.meeting_analysis.meeting_analysis_queue_service import (
     MeetingAnalysisQueueService,
@@ -113,12 +114,15 @@ def meeting_queue_consumer(
     server: httpx.AsyncClient,
     execution: MeetingExecutionService,
     parse: Callable[[Mapping[str, Any]], MeetingAnalysisRequestDto],
+    callback_target: Callable[[str], CallbackTarget | None],
     intake: IntakeGate,
 ) -> AnalysisQueueConsumer:
     return AnalysisQueueConsumer(
         build_async_sqs_client,
         settings.runtime.analysis_queue_name,
-        MeetingAnalysisQueueService(HttpMeetingAnalysisRequests(server, parse), execution),
+        MeetingAnalysisQueueService(
+            HttpMeetingAnalysisRequests(server, parse), execution, callback_target
+        ),
         workers=settings.runtime.analysis_workers,
         event_type="MEETING_ANALYSIS_REQUESTED",
         label="회의 분석",
@@ -132,12 +136,15 @@ def project_queue_consumer(
     server: httpx.AsyncClient,
     execution: ProjectExecutionService,
     parse: Callable[[Mapping[str, Any]], ProjectAnalysisRequestDto],
+    callback_target: Callable[[str], CallbackTarget | None],
     intake: IntakeGate,
 ) -> AnalysisQueueConsumer:
     return AnalysisQueueConsumer(
         build_async_sqs_client,
         settings.runtime.project_queue_name,
-        ProjectAnalysisQueueService(HttpProjectAnalysisRequests(server, parse), execution),
+        ProjectAnalysisQueueService(
+            HttpProjectAnalysisRequests(server, parse), execution, callback_target
+        ),
         workers=settings.runtime.analysis_workers,
         event_type="PROJECT_ANALYSIS_REQUESTED",
         label="프로젝트 분석",
@@ -216,6 +223,7 @@ def build_meeting_analysis(
         indexing_timeout_seconds=policies.indexing.timeout_seconds,
         lease_seconds=policies.meeting_analysis.lease_seconds,
         report_regions=observer.report_regions,
+        report_release=observer.report_release,
     )
 
 

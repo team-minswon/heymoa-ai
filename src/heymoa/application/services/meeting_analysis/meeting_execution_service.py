@@ -5,6 +5,7 @@ from contextlib import aclosing, asynccontextmanager
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
+from typing import Literal
 
 import anyio
 
@@ -26,16 +27,20 @@ from heymoa.application.interfaces.meeting_analysis import (
 )
 from heymoa.application.interfaces.meeting_runs import MeetingAnalysisRunRepository
 from heymoa.application.interfaces.transcript_search import TranscriptIndexer
+from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.run_claims import let_go
 from heymoa.application.services.task_groups import unwrap_error
 
-__all__ = ["MeetingExecutionService"]
+__all__ = ["MeetingExecutionService", "ReleaseOutcome"]
 
 logger = logging.getLogger(__name__)
 
 SHUTDOWN_CLEANUP_SECONDS = 3.0
 """종료 중 정리에 쓰는 시간 상한입니다. ECS stopTimeout(120초) 안에서 다른 종료 작업을 밀지 않습니다."""
+
+type ReleaseOutcome = Literal["released", "conflict", "failed", "timeout"]
+"""종료 정리가 어떻게 끝났는지입니다. `conflict` 는 임대를 넘긴 뒤라 현재 소유자의 실행을 둔 것입니다."""
 
 
 class MeetingExecutionService:
@@ -51,6 +56,7 @@ class MeetingExecutionService:
         indexing_timeout_seconds: float,
         lease_seconds: float,
         report_regions: Callable[[MeetingAnalysisRunDto], None] | None = None,
+        report_release: Callable[[ReleaseOutcome], None] | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._runs = runs
@@ -62,6 +68,7 @@ class MeetingExecutionService:
         self._indexing_timeout = indexing_timeout_seconds
         self._lease_seconds = lease_seconds
         self._report_regions = report_regions
+        self._report_release = report_release
         self._clock = clock
 
     async def accept(self, request: MeetingAnalysisRequestDto) -> MeetingAnalysisRunDto:
@@ -95,6 +102,37 @@ class MeetingExecutionService:
         )
         return delivered
 
+    async def resend_archived(
+        self, request_id: Tsid, target_for: Callable[[str], CallbackTarget | None]
+    ) -> bool:
+        """server 가 본문을 더 주지 않는 재배달입니다. 종결 결과가 보관돼 있으면 다시 보냅니다.
+
+        callback 이 실패한 메시지가 server 의 요청 기한을 넘겨 다시 오면 본문 조회가 비는데, 그때
+        메시지만 지우면 보관된 결과가 server 로 영영 가지 않습니다. server 는 같은 본문을 다시
+        받아도 같은 답을 주므로 이미 받았던 결과를 또 보내도 됩니다. 전달 오류는 올려 메시지를
+        남기고, 보낼 것이 없으면 참(지움)입니다.
+        """
+        run = await self._runs.find_by_request_id(request_id)
+        if run is None or run.status is not MeetingRunStatus.TERMINAL:
+            logger.info(
+                "server 에 없는 회의 분석 요청이라 지웁니다: request_id=%s status=%s",
+                request_id,
+                "none" if run is None else run.status.value,
+            )
+            return True
+        target = target_for(run.callback_url)
+        if target is None:
+            logger.error(
+                "보관된 회의 분석 결과의 callback 주소를 읽을 수 없어 지웁니다: request_id=%s",
+                request_id,
+            )
+            return True
+        logger.info(
+            "server 에 없는 회의 분석 요청의 보관 결과를 다시 보냅니다: run_id=%s", run.run_id
+        )
+        await self._notify_result(run, target)
+        return True
+
     async def _execute(
         self,
         job: MeetingAnalysisJobDto,
@@ -113,7 +151,7 @@ class MeetingExecutionService:
         if taken is None:
             return run, False
         if taken.status is not MeetingRunStatus.ACCEPTED:
-            await self._notify_result(taken, request)
+            await self._notify_result(taken, request.callback)
             return taken, True
         return await self._run(
             replace(job, run_id=taken.run_id), request, queued=queued, requested_at=requested_at
@@ -151,10 +189,10 @@ class MeetingExecutionService:
         try:
             async with self._indexing_alongside(request.inputs):
                 run = await self._generate(run, owner, job, failure)
-                await self._notify_result(run, request)
+                await self._notify_result(run, request.callback)
         except asyncio.CancelledError:
             if queued:
-                await self._release_after_shutdown(job.run_id)
+                await self._release_after_shutdown(job.run_id, owner)
             else:
                 await let_go(partial(self._runs.update, job.run_id, _drop(owner)), job.run_id)
             raise
@@ -221,10 +259,8 @@ class MeetingExecutionService:
         self._report(run)
         return run
 
-    async def _notify_result(
-        self, run: MeetingAnalysisRunDto, request: MeetingAnalysisRequestDto
-    ) -> None:
-        await self._notifier.notify(run, request.callback)
+    async def _notify_result(self, run: MeetingAnalysisRunDto, target: CallbackTarget) -> None:
+        await self._notifier.notify(run, target)
         logger.info("회의 분석 결과 전달 완료: run_id=%s", run.run_id)
 
     @asynccontextmanager
@@ -254,14 +290,26 @@ class MeetingExecutionService:
                 failure_where(error),
             )
 
-    async def _release_after_shutdown(self, run_id: Tsid) -> None:
-        """못 되돌리면 다음 수신이 끊긴 실행으로 보고 한 번 다시 돌립니다. 종료를 오래 붙잡지 않습니다."""
+    async def _release_after_shutdown(self, run_id: Tsid, owner: Tsid) -> None:
+        """자기 owner 로만 되돌립니다. 임대를 넘긴 뒤라면 현재 소유자의 실행을 건드리지 않습니다.
+
+        소유자 비교는 보관소가 행을 잠근 트랜잭션에서 합니다. 먼저 읽고 따로 쓰면 그 사이에 인수됩니다.
+        못 되돌리면 다음 수신이 끊긴 실행으로 보고 한 번 다시 돌립니다. 종료를 오래 붙잡지 않습니다.
+        """
         with anyio.CancelScope(shield=True), anyio.move_on_after(SHUTDOWN_CLEANUP_SECONDS):
             try:
-                run = await self._load(run_id)
-                if run.status is MeetingRunStatus.RUNNING and run.claimed_by is not None:
-                    await self._runs.update(run_id, _unclaim(run.claimed_by))
-                    logger.info("종료로 끊긴 회의 분석을 접수로 되돌렸습니다: run_id=%s", run_id)
+                await self._runs.update(run_id, _unclaim(owner))
+                logger.info("종료로 끊긴 회의 분석을 접수로 되돌렸습니다: run_id=%s", run_id)
+                self._report_released("released")
+                return
+            except MeetingRunConflictError as error:
+                logger.info(
+                    "종료로 끊긴 회의 분석은 이미 다른 소유자의 것이라 두었습니다: run_id=%s owner=%s reason=%s",
+                    run_id,
+                    owner,
+                    error,
+                )
+                self._report_released("conflict")
                 return
             except Exception as error:  # noqa: BLE001
                 logger.warning(
@@ -270,8 +318,10 @@ class MeetingExecutionService:
                     type(error).__name__,
                     failure_where(error),
                 )
+                self._report_released("failed")
                 return
         logger.warning("종료로 끊긴 회의 분석을 되돌리다 시간을 넘겼습니다: run_id=%s", run_id)
+        self._report_released("timeout")
 
     async def _interrupt(self, run: MeetingAnalysisRunDto) -> MeetingAnalysisRunDto:
         if run.status is MeetingRunStatus.RUNNING:
@@ -283,16 +333,10 @@ class MeetingExecutionService:
         return run
 
     def _report(self, run: MeetingAnalysisRunDto) -> None:
-        if self._report_regions is None:
-            return
-        try:
-            self._report_regions(run)
-        except Exception as error:
-            logger.debug(
-                "회의 분석 영역 관측 실패: error_type=%s %s",
-                type(error).__name__,
-                failure_where(error),
-            )
+        _report_quietly(self._report_regions, run)
+
+    def _report_released(self, outcome: ReleaseOutcome) -> None:
+        _report_quietly(self._report_release, outcome)
 
     async def _load(self, run_id: Tsid) -> MeetingAnalysisRunDto:
         run = await self._runs.find_by_id(run_id)
@@ -342,6 +386,18 @@ def _log_regions(run: MeetingAnalysisRunDto) -> None:
         ",".join(succeeded) or "none",
         ",".join(f"{region}:{code}" for region, code in failed),
     )
+
+
+def _report_quietly[T](report: Callable[[T], None] | None, value: T) -> None:
+    """관측 실패가 실행을 깨지 않게 합니다."""
+    if report is None:
+        return
+    try:
+        report(value)
+    except Exception as error:
+        logger.debug(
+            "회의 분석 관측 실패: error_type=%s %s", type(error).__name__, failure_where(error)
+        )
 
 
 def _drop(worker: Tsid) -> Callable[[MeetingAnalysisRunDto, datetime], MeetingAnalysisRunDto]:

@@ -1,6 +1,7 @@
 """큐로 온 프로젝트 분석 요청 — 본문을 되묻고 실행에 넘깁니다 (APP-786)."""
 
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -9,6 +10,7 @@ import pytest
 from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequestDto
 from heymoa.application.dto.project_analysis.run import ProjectRunConflictError
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
+from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.project_analysis.project_analysis_queue_service import (
     ProjectAnalysisQueueService,
 )
@@ -35,14 +37,28 @@ class Execution:
     def __init__(self, outcome: bool | Exception = True) -> None:
         self.outcome = outcome
         self.calls: list[tuple[Any, datetime]] = []
+        self.resent: list[tuple[Tsid, Callable[[str], CallbackTarget | None]]] = []
 
     async def execute_queued(
         self, request: ProjectAnalysisRequestDto, requested_at: datetime
     ) -> bool:
         self.calls.append((request, requested_at))
+        return self._outcome()
+
+    async def resend_archived(
+        self, request_id: Tsid, target_for: Callable[[str], CallbackTarget | None]
+    ) -> bool:
+        self.resent.append((request_id, target_for))
+        return self._outcome()
+
+    def _outcome(self) -> bool:
         if isinstance(self.outcome, Exception):
             raise self.outcome
         return self.outcome
+
+
+def _target(url: str) -> CallbackTarget | None:
+    return CallbackTarget(url, None)
 
 
 class Request:
@@ -55,7 +71,7 @@ class Request:
 def _handler(request: Any = None, outcome: bool | Exception = True) -> Any:
     requests = Requests(Request() if request is None else request)
     execution = Execution(outcome)
-    return ProjectAnalysisQueueService(requests, execution), requests, execution  # type: ignore[arg-type]
+    return ProjectAnalysisQueueService(requests, execution, _target), requests, execution  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize("outcome", [True, False])
@@ -70,17 +86,24 @@ async def test_본문을_되물어_요청_시각과_함께_실행에_넘깁니�
     assert requested_at == datetime(2026, 10, 1, 10, tzinfo=UTC)
 
 
-async def test_server_에_없거나_밀린_요청은_INFO_로_남기고_지웁니다(caplog: Any) -> None:
+async def test_server_에_없거나_밀린_요청은_보관_결과_재전송에_맡기고_그_답을_돌려줍니다() -> None:
+    """요청 기한을 넘겼거나 밀린 재배달입니다. 본문 없이 실행하지 않고, 보관된 종결 결과만 다시 보냅니다."""
     requests = Requests(None)
     execution = Execution()
-    handler = ProjectAnalysisQueueService(requests, execution)  # type: ignore[arg-type]
+    handler = ProjectAnalysisQueueService(requests, execution, _target)  # type: ignore[arg-type]
 
-    with caplog.at_level(logging.INFO):
-        assert await handler(PAYLOAD) is True
+    assert await handler(PAYLOAD) is True
 
-    assert execution.calls == []
-    assert [record.levelno for record in caplog.records] == [logging.INFO]
-    assert REQUEST_ID in caplog.text
+    assert execution.calls == [] and execution.resent == [(parse_tsid(REQUEST_ID), _target)]
+
+
+async def test_server_에_없는_요청의_재전송_실패는_올려_메시지를_남깁니다() -> None:
+    requests = Requests(None)
+    execution = Execution(OSError("callback 5xx"))
+    handler = ProjectAnalysisQueueService(requests, execution, _target)  # type: ignore[arg-type]
+
+    with pytest.raises(OSError):
+        await handler(PAYLOAD)
 
 
 async def test_다른_실패는_올려_메시지를_남깁니다() -> None:
