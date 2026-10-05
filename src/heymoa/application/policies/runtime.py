@@ -3,6 +3,7 @@
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 __all__ = [
+    "AnalysisQueuePolicy",
     "BatchGatePolicy",
     "ChatAdmissionPolicy",
     "ChatDrainPolicy",
@@ -51,6 +52,50 @@ class ChatDrainPolicy(BaseModel):
 
     settle_seconds: float = Field(default=5, gt=0)
     """취소한 턴이 종료 프레임을 쓰고 락을 놓을 때까지 기다리는 상한입니다. 넘으면 경고만 남기고 돌아갑니다."""
+
+
+class AnalysisQueuePolicy(BaseModel):
+    """분석 큐(SQS) 호출의 값입니다(APP-872). 가시성·연장 주기는 큐 속성과 짝이라 자리만 여기이고,
+    시한·재시도·알림 횟수는 실측으로 조이는 값입니다.
+
+    연장 호출이 매달리면 다음 연장이 없어 가시성이 지나고 처리 중인 메시지가 다시 보입니다. 중복
+    수신은 실행 임대가 막지만 수신 횟수가 늘어 DLQ 에 가까워집니다.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    visibility_seconds: int = Field(gt=0)
+    """큐의 기본 가시성과 같은 값으로 연장합니다. 태스크가 죽으면 늦어도 이만큼 뒤에 다른 태스크가 받습니다."""
+
+    extend_every_seconds: float = Field(gt=0)
+    """처리하는 동안 이 주기로 가시성을 다시 늘립니다."""
+
+    connect_timeout_seconds: float = Field(gt=0)
+    read_timeout_seconds: float = Field(gt=0)
+    """SQS 클라이언트의 시도 하나당 연결·읽기 시한입니다. 수신 long poll 보다 읽기 시한이 길어야 합니다."""
+
+    max_attempts: int = Field(gt=0)
+    """SQS 클라이언트의 호출당 시도 횟수 상한입니다(첫 시도 포함)."""
+
+    call_timeout_seconds: float = Field(gt=0)
+    """연장 호출 한 번(재시도 포함)의 상한입니다. 연장 주기보다 짧아야 다음 연장이 제때 섭니다."""
+
+    extend_failures_before_alert: int = Field(gt=0)
+    """연장이 이만큼 연속 실패하면 ERROR 한 번입니다. 주기 × 이 값이 가시성보다 짧아야 재가시 전에 알립니다."""
+
+    @model_validator(mode="after")
+    def _call_ends_before_next_extend(self) -> "AnalysisQueuePolicy":
+        if self.call_timeout_seconds >= self.extend_every_seconds:
+            raise ValueError("call_timeout_seconds 는 extend_every_seconds 보다 짧아야 합니다")
+        return self
+
+    @model_validator(mode="after")
+    def _alert_before_reappearing(self) -> "AnalysisQueuePolicy":
+        if self.extend_every_seconds * self.extend_failures_before_alert >= self.visibility_seconds:
+            raise ValueError(
+                "extend_every_seconds × extend_failures_before_alert 는 visibility_seconds 보다 짧아야 합니다"
+            )
+        return self
 
 
 class BatchGatePolicy(BaseModel):
