@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>승인된 외부 쓰기 취소 보호</title>
+<style>
+:root{--bg:#fff;--fg:#1b1f24;--mut:#5b6570;--line:#d8dee4;--acc:#0b5fff}
+@media (prefers-color-scheme:dark){:root{--bg:#14171a;--fg:#e6e9ec;--mut:#9aa5b1;--line:#2c333a;--acc:#6aa0ff}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:24px 16px}
+h1{font-size:22px}h2{font-size:17px;margin-top:28px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+code{font-size:13px}.m{color:var(--mut)}
+</style></head><body><main>
+<h1>APP-878 승인된 외부 쓰기의 취소 보호와 실행 여부 불명 표기</h1>
+<p class="m">중지·턴 상한·배포 컷이 승인된 외부 쓰기를 중간에 끊지 않고, 끊겼을 때는 이력에 실행 여부 불명이 남으며, 재승인이 Linear 이슈를 두 번 만들지 않습니다.</p>
+<h2>무엇이 문제였나</h2>
+<p>세 가지 취소(사용자 중지, 턴 상한, 드레인 컷)는 모두 태스크 취소이고, 도구 실행 노드에는 막는 장치가 없었습니다. 로컬 시험에서 승인된 쓰기가 시작만 하고 끝나지 못하는 것을 재현했습니다. 끊긴 핸드오프에는 「실행되지 않았습니다」가 채워져, 재승인이 새 호출 id 로 같은 이슈를 한 번 더 만들 수 있었습니다.</p>
+<h2>바뀐 것</h2>
+<table>
+<tr><th>자리</th><th>변경</th></tr>
+<tr><td><code>providers/nodes/tools.py</code></td><td>승인된 쓰기만 별도 태스크로 shield. 취소가 오면 <code>WRITE_PROTECT_SECONDS</code> 까지 기다린 뒤 취소를 올림</td></tr>
+<tr><td><code>turn_run_service.py</code></td><td>드레인 컷 뒤 대기 = 정착 기한 + 보호 시간. <code>test_manifest</code> 가 stopTimeout 합을 지킴</td></tr>
+<tr><td><code>context/history.py</code></td><td>답 없는 <code>handoff_*</code> 호출은 <code>UNKNOWN_RESULT</code>, 그 밖은 <code>ABORTED</code></td></tr>
+<tr><td><code>tools/linear/issues.py</code></td><td>생성 멱등 키를 채팅 id + 생성 인자 해시로 변경</td></tr>
+</table>
+<h2>남은 위험</h2>
+<p>쓰기가 보호 시간(8초)보다 오래 걸리면 끊기고 실행 여부 불명으로 남습니다. GitHub 는 멱등 키가 없어 기존 guard 와 불명 안내까지입니다. 보호 시간은 실측이 아니라 종료 예산 여유 안에서 정한 값입니다.</p>
+</main></body></html>
