@@ -4,6 +4,8 @@ import redis.asyncio as valkey
 
 from heymoa.application.dto.turn_lease import CURRENT_TURN_EXECUTION, CURRENT_TURN_LEASE
 from heymoa.application.interfaces.turn_stream import TurnStream
+from heymoa.infrastructure.persistence.turn_heartbeat import heartbeat_key
+from heymoa.infrastructure.persistence.turn_lock import writer_key
 
 __all__ = ["KEY_PREFIX", "ValkeyTurnStream", "cancel_key", "stream_key"]
 
@@ -48,8 +50,8 @@ class ValkeyTurnStream(TurnStream):
             keys=[
                 stream_key(turn_id),
                 cancel_key(turn_id),
-                f"{stream_key(turn_id)}:writer",
-                f"{stream_key(turn_id)}:heartbeat",
+                writer_key(turn_id),
+                heartbeat_key(turn_id),
             ],
             args=[
                 self._maxlen,

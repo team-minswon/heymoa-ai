@@ -61,7 +61,7 @@ class ValkeyTurnLock(TurnLock):
         self,
         client: valkey.Redis,
         policy: TurnLockPolicy,
-        claim_fence: Callable[[TurnLease], Awaitable[None]] | None = None,
+        claim_fence: Callable[[TurnLease], Awaitable[None]],
     ) -> None:
         self._client = client
         self._policy = policy
@@ -88,8 +88,7 @@ class ValkeyTurnLock(TurnLock):
             if owner is None:
                 raise RuntimeError("채팅 실행 태스크가 없습니다")
             renewal = asyncio.create_task(self._renew(lease, owner))
-            if self._claim_fence is not None:
-                await self._claim_fence(lease)
+            await self._claim_fence(lease)
             yield
         finally:
             if context_token is not None:

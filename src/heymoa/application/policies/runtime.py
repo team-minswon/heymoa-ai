@@ -301,11 +301,14 @@ class TurnHeartbeatPolicy(BaseModel):
     ttl_seconds: float = Field(default=45, gt=0)
     renew_seconds: float = Field(default=15, gt=0)
     accept_seconds: float = Field(default=3, gt=0, lt=5)
+    cleanup_seconds: float = Field(default=0.5, gt=0)
 
     @model_validator(mode="after")
     def _survives_delayed_renewals(self) -> "TurnHeartbeatPolicy":
         if self.renew_seconds * 3 > self.ttl_seconds:
             raise ValueError("renew_seconds × 3 은 ttl_seconds 이하여야 합니다")
+        if self.accept_seconds + self.cleanup_seconds >= 5:
+            raise ValueError("생존 기록과 정리 예산 합은 서버 수락 상한보다 짧아야 합니다")
         return self
 
 

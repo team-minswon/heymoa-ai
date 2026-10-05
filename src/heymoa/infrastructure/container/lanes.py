@@ -61,7 +61,7 @@ def build_chat(
     searches: tuple[TranscriptReader, ProposalReader, ProjectKnowledgeRepository],
     checkpointer: BaseCheckpointSaver[str],
     tracing: observability.Callbacks,
-    turn_fence: PgTurnFence | None = None,
+    turn_fence: PgTurnFence,
 ) -> ChatMessageService:
     """`searches` 는 채팅 도구가 찾는 세 색인(전사, 명제, 승인 항목)입니다."""
     search, proposals, knowledge_index = searches
@@ -81,7 +81,5 @@ def build_chat(
     )
     return ChatMessageService(
         runner,
-        ValkeyTurnLock(
-            stream, policies.turn_lock, turn_fence.claim if turn_fence is not None else None
-        ),
+        ValkeyTurnLock(stream, policies.turn_lock, turn_fence.claim),
     )

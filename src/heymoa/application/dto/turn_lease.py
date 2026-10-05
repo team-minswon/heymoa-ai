@@ -31,6 +31,7 @@ class TurnExecution:
     token: str
     lease: TurnLease | None = None
     lost: bool = False
+    heartbeat_closed: bool = False
 
 
 CURRENT_TURN_EXECUTION: ContextVar[TurnExecution | None] = ContextVar(
