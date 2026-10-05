@@ -6,6 +6,7 @@
 
 import logging
 from typing import Annotated, Any
+from uuid import UUID
 
 from fastapi import Path
 from pydantic import BaseModel, Field
@@ -31,7 +32,7 @@ ACCEPTED = 202
 
 class AgentChatAccepted(BaseModel):
     heartbeat_supported: bool = Field(alias="heartbeatSupported")
-    heartbeat_token: str | None = Field(default=None, alias="heartbeatToken")
+    heartbeat_token: UUID | None = Field(default=None, alias="heartbeatToken")
 
 
 REFUSED: dict[int | str, dict[str, Any]] = {
@@ -68,7 +69,10 @@ async def send_message(
         turn_id=payload.turn_id,
         chat_id=chat_id,
     )
-    return AgentChatAccepted(heartbeatSupported=token is not None, heartbeatToken=token)
+    return AgentChatAccepted(
+        heartbeatSupported=token is not None,
+        heartbeatToken=UUID(token) if token is not None else None,
+    )
 
 
 @router.post(
@@ -107,4 +111,7 @@ async def resolve_approval(
         ApprovalResolutionVo(approval_id, payload.decision),
     )
     token = await turns.admit(events, turn_id=payload.turn_id, chat_id=chat_id)
-    return AgentChatAccepted(heartbeatSupported=token is not None, heartbeatToken=token)
+    return AgentChatAccepted(
+        heartbeatSupported=token is not None,
+        heartbeatToken=UUID(token) if token is not None else None,
+    )

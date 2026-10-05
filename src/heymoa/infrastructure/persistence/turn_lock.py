@@ -18,13 +18,14 @@ from heymoa.application.interfaces.locking import TurnLock
 from heymoa.application.policies.runtime import TurnLockPolicy
 from heymoa.domain.exceptions import DomainError
 
-__all__ = ["BUSY", "ValkeyTurnLock", "lock_key"]
+__all__ = ["BUSY", "ValkeyTurnLock", "lock_key", "writer_key"]
 
 logger = logging.getLogger(__name__)
 
 _RELEASE = (
     "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) end return 0"
 )
+"""다음 실행이 가져간 잠금을 앞 실행이 지우지 않게 합니다."""
 _CLAIM_WRITER = """
 if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
 redis.call('SET', KEYS[2], ARGV[1], 'PX', ARGV[2])
@@ -37,7 +38,6 @@ redis.call('PEXPIRE', KEYS[1], ARGV[2])
 redis.call('PEXPIRE', KEYS[2], ARGV[2])
 return 1
 """
-"""토큰이 같을 때만 지웁니다. 기한이 지나 다음 턴이 가져간 잠금을 앞 턴이 지우지 않게 합니다."""
 
 BUSY = "앞 메시지의 답이 아직 끝나지 않았습니다. 잠시 뒤 다시 보내 주세요."
 
