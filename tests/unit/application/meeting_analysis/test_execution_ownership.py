@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from tests.doubles.ports import idle_indexing
-from tests.doubles.run_claims import claim, drops, reclaim_expired
+from tests.doubles.run_claims import claim, drops, reclaim_expired, renews
 
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.dto.meeting_analysis.job import (
@@ -32,11 +32,12 @@ from heymoa.application.dto.meeting_analysis.run import (
 from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.policies.callback import CallbackTarget
+from heymoa.application.policies.runtime import LeaseRenewalPolicy
 from heymoa.application.services.meeting_analysis.meeting_execution_service import (
     MeetingExecutionService,
     ReleaseOutcome,
 )
-from heymoa.application.services.run_claims import RunEvent
+from heymoa.application.services.run_claims import RenewalOutcome, ReportRenewal, RunEvent
 
 REGIONS = frozenset({AnalysisRegion.RELATIONS, AnalysisRegion.EVALUATION})
 NOW = datetime(2026, 9, 29, 10, tzinfo=UTC)
@@ -164,6 +165,8 @@ def _service(
     report_release: Callable[[ReleaseOutcome], None] | None = None,
     notifier: Notifier | None = None,
     report_event: Callable[[RunEvent], None] | None = None,
+    lease_renewal: LeaseRenewalPolicy | None = None,
+    report_renewal: ReportRenewal | None = None,
 ) -> MeetingExecutionService:
     return MeetingExecutionService(
         runs,
@@ -174,8 +177,10 @@ def _service(
         indexing=idle_indexing(),
         indexing_timeout_seconds=1.0,
         lease_seconds=LEASE_SECONDS,
+        lease_renewal=lease_renewal,
         report_release=report_release,
         report_event=report_event,
+        report_renewal=report_renewal,
         clock=runs.clock,
     )
 
@@ -588,3 +593,182 @@ async def test_잠그기_전에_다른_태스크가_종결했으면_중단_인�
         ["callback_resent"],
         False,
     )
+
+
+# --- 임대 갱신 (APP-873) ------------------------------------------------------------------
+
+RENEWAL = LeaseRenewalPolicy(ttl_seconds=0.4, every_seconds=0.05)
+"""실제 시계로 돕니다. 연속 실패 허용은 round(0.4 / 0.05) − 1 = 7 입니다."""
+
+
+class Blocking(Generation):
+    """생성이 끝나지 않습니다. 갱신 루프의 취소만이 멈출 수 있습니다."""
+
+    def __init__(self, runs: MemoryRuns) -> None:
+        super().__init__(runs)
+        self.cancelled = False
+
+    async def generate_regions(
+        self, job: MeetingAnalysisJobDto, failure: RegionFailureDto | None
+    ) -> AsyncGenerator[tuple[AnalysisRegion, RegionSuccessDto[RegionResult] | RegionFailureDto]]:
+        self.generated.append(job.run_id)
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            self.cancelled = True
+            raise
+        yield AnalysisRegion.RELATIONS, RegionFailureDto("FAILED", "x")  # pragma: no cover
+
+
+def _outcomes() -> tuple[list[RenewalOutcome], ReportRenewal]:
+    seen: list[RenewalOutcome] = []
+    return seen, lambda outcome, _interval: seen.append(outcome)
+
+
+async def test_갱신_중_다른_태스크가_넘겨받으면_생성을_취소하고_거짓입니다(
+    request_body: MeetingAnalysisRequestDto,
+) -> None:
+    """임대를 잃은 뒤에도 LLM 을 계속 태우면 낭비이고, 결과 쓰기는 어차피 소유자 비교에 막힙니다."""
+    runs = MemoryRuns()
+    generation = Blocking(runs)
+    outcomes, report = _outcomes()
+    service = _service(runs, generation, lease_renewal=RENEWAL, report_renewal=report)
+
+    async def rival() -> None:
+        await asyncio.sleep(0.12)
+        [run] = runs.rows.values()
+        runs.clock.now = NOW + timedelta(seconds=LEASE_SECONDS)
+        await runs.try_update(run.run_id, reclaim_expired)
+
+    delivered, _ = await asyncio.gather(service.execute_queued(request_body, NOW), rival())
+
+    assert (delivered, generation.cancelled, outcomes[-1]) == (False, True, "lost")
+
+
+async def test_갱신_쓰기가_연속_실패해_허용을_넘기면_생성을_취소합니다(
+    request_body: MeetingAnalysisRequestDto,
+) -> None:
+    """DB 만 끊긴 좀비가 임대를 확인 못 한 채 한 판 기한까지 LLM 을 태우지 않게 합니다."""
+
+    class RenewFailing(MemoryRuns):
+        async def update(
+            self,
+            run_id: Tsid,
+            change: Callable[[MeetingAnalysisRunDto, datetime], MeetingAnalysisRunDto],
+        ) -> MeetingAnalysisRunDto:
+            if renews(self.rows[run_id], change):
+                raise OSError("db down")
+            return await super().update(run_id, change)
+
+    runs = RenewFailing()
+    generation = Blocking(runs)
+    outcomes, report = _outcomes()
+
+    delivered = await _service(
+        runs, generation, lease_renewal=RENEWAL, report_renewal=report
+    ).execute_queued(request_body, NOW)
+
+    assert (delivered, generation.cancelled, outcomes) == (
+        False,
+        True,
+        ["failed"] * RENEWAL.unconfirmed_after_failures + ["unconfirmed"],
+    )
+
+
+async def test_갱신_쓰기가_한_번_실패해도_생성은_계속됩니다(
+    request_body: MeetingAnalysisRequestDto,
+) -> None:
+    class FlakyOnce(MemoryRuns):
+        failed = False
+
+        async def update(
+            self,
+            run_id: Tsid,
+            change: Callable[[MeetingAnalysisRunDto, datetime], MeetingAnalysisRunDto],
+        ) -> MeetingAnalysisRunDto:
+            if renews(self.rows[run_id], change) and not self.failed:
+                self.failed = True
+                raise OSError("db hiccup")
+            return await super().update(run_id, change)
+
+    class Slow(Generation):
+        async def generate_regions(
+            self, job: MeetingAnalysisJobDto, failure: RegionFailureDto | None
+        ) -> AsyncGenerator[
+            tuple[AnalysisRegion, RegionSuccessDto[RegionResult] | RegionFailureDto]
+        ]:
+            await asyncio.sleep(0.15)
+            async for item in super().generate_regions(job, failure):
+                yield item
+
+    runs = FlakyOnce()
+    outcomes, report = _outcomes()
+
+    delivered = await _service(
+        runs, Slow(runs), lease_renewal=RENEWAL, report_renewal=report
+    ).execute_queued(request_body, NOW)
+
+    assert delivered and outcomes[:2] == ["failed", "renewed"]
+
+
+async def test_갱신이_켜지면_claim_이_갱신_TTL_로_적히고_종결_뒤에는_더_늘리지_않습니다(
+    request_body: MeetingAnalysisRequestDto,
+) -> None:
+    class Counting(MemoryRuns):
+        renewals = 0
+
+        async def update(
+            self,
+            run_id: Tsid,
+            change: Callable[[MeetingAnalysisRunDto, datetime], MeetingAnalysisRunDto],
+        ) -> MeetingAnalysisRunDto:
+            if renews(self.rows[run_id], change):
+                self.renewals += 1
+            return await super().update(run_id, change)
+
+    runs = Counting()
+    claimed: list[datetime | None] = []
+
+    class Peeking(Generation):
+        async def generate_regions(
+            self, job: MeetingAnalysisJobDto, failure: RegionFailureDto | None
+        ) -> AsyncGenerator[
+            tuple[AnalysisRegion, RegionSuccessDto[RegionResult] | RegionFailureDto]
+        ]:
+            claimed.append(self.runs.rows[job.run_id].claimed_until)
+            await asyncio.sleep(0.12)
+            async for item in super().generate_regions(job, failure):
+                yield item
+
+    await _service(runs, Peeking(runs), lease_renewal=RENEWAL).execute_queued(request_body, NOW)
+    after = runs.renewals
+    await asyncio.sleep(0.12)
+
+    assert (claimed, after >= 1, runs.renewals) == (
+        [NOW + timedelta(seconds=RENEWAL.ttl_seconds)],
+        True,
+        after,
+    )
+
+
+async def test_갱신을_끄면_claim_이_lease_seconds_로_적히고_갱신_쓰기가_없습니다(
+    request_body: MeetingAnalysisRequestDto,
+) -> None:
+    class Counting(MemoryRuns):
+        renewals = 0
+
+        async def update(
+            self,
+            run_id: Tsid,
+            change: Callable[[MeetingAnalysisRunDto, datetime], MeetingAnalysisRunDto],
+        ) -> MeetingAnalysisRunDto:
+            if renews(self.rows[run_id], change):
+                self.renewals += 1
+            return await super().update(run_id, change)
+
+    runs = Counting()
+
+    await _service(runs, Generation(runs)).execute_queued(request_body, NOW)
+
+    [run] = runs.rows.values()
+    assert (run.claimed_until, runs.renewals) == (NOW + timedelta(seconds=LEASE_SECONDS), 0)

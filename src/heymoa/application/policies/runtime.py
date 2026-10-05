@@ -82,7 +82,7 @@ class LeaseRenewalPolicy(BaseModel):
     @property
     def unconfirmed_after_failures(self) -> int:
         """이만큼 연속 실패하면 다음 주기에 임대가 끝나므로 확인할 길이 없어 실행을 멈춥니다."""
-        return max(1, int(self.ttl_seconds // self.every_seconds) - 1)
+        return max(1, round(self.ttl_seconds / self.every_seconds) - 1)
 
     @model_validator(mode="after")
     def _survives_two_missed_renewals(self) -> "LeaseRenewalPolicy":
