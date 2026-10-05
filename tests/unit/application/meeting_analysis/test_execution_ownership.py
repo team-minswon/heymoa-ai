@@ -554,3 +554,37 @@ async def test_사건_관측이_예외를_던져도_실행_판정은_그대로�
     )
 
     assert delivered is False
+
+
+async def test_잠그기_전에_다른_태스크가_종결했으면_중단_인수가_아니라_재전송으로_셉니다(
+    request_body: MeetingAnalysisRequestDto,
+) -> None:
+    """`take_expired` 는 종결된 행을 그대로 돌려줍니다. 그것을 인수로 세면 없는 중단이 지표에 남습니다."""
+    runs = MemoryRuns()
+    events: list[RunEvent] = []
+    running = await _running(runs, request_body, Tsid(77))
+    runs.clock.now = NOW + timedelta(seconds=LEASE_SECONDS)
+
+    class Finishing(MemoryRuns):
+        """잠그는 순간에는 기존 소유자가 이미 종결해 둔 행입니다."""
+
+        async def try_update(
+            self,
+            run_id: Tsid,
+            change: Callable[[MeetingAnalysisRunDto, datetime], MeetingAnalysisRunDto | None],
+        ) -> MeetingAnalysisRunDto | None:
+            for region in sorted(self.rows[run_id].requested):
+                await self.update_region(run_id, Tsid(77), region, RegionFailureDto("FAILED", "x"))
+            return await super().try_update(run_id, change)
+
+    finishing = Finishing(runs.clock)
+    finishing.rows = runs.rows
+    delivered = await _service(
+        finishing, Generation(finishing), report_event=events.append
+    ).execute_queued(request_body, NOW)
+
+    assert (delivered, events, finishing.rows[running.run_id].restarted) == (
+        True,
+        ["callback_resent"],
+        False,
+    )

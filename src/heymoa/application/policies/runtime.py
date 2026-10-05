@@ -91,9 +91,15 @@ class AnalysisQueuePolicy(BaseModel):
 
     @model_validator(mode="after")
     def _alert_before_reappearing(self) -> "AnalysisQueuePolicy":
-        if self.extend_every_seconds * self.extend_failures_before_alert >= self.visibility_seconds:
+        """N 번째 실패는 N 번째 주기에 호출 상한만큼 매달린 뒤 확정됩니다. 그때가 재가시보다 앞서야 합니다."""
+        alert_at = (
+            self.extend_every_seconds * self.extend_failures_before_alert
+            + self.call_timeout_seconds
+        )
+        if alert_at >= self.visibility_seconds:
             raise ValueError(
-                "extend_every_seconds × extend_failures_before_alert 는 visibility_seconds 보다 짧아야 합니다"
+                "extend_every_seconds × extend_failures_before_alert + call_timeout_seconds 는 "
+                "visibility_seconds 보다 짧아야 합니다"
             )
         return self
 

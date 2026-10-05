@@ -76,12 +76,12 @@ class ProjectExecutionService:
         """
         job = self._job(request)
         run = await self._accept(job)
-        taken = await self._take_over(run)
+        taken, transitioned = await self._take_over(run)
         if taken is None:
             return False
         if taken.status is not ProjectRunStatus.ACCEPTED:
-            if run.status is ProjectRunStatus.TERMINAL:
-                # 종결 결과의 재배달입니다. 중단으로 막 닫은 실행은 처음 보내는 것이라 세지 않습니다.
+            if not transitioned:
+                # 이미 종결돼 있던 결과의 재배달입니다. 중단으로 막 닫은 실행은 처음 보내는 것이라 세지 않습니다.
                 self._report_run_event("callback_resent")
             await self._notify(taken, request.callback)
             return True
@@ -198,15 +198,27 @@ class ProjectExecutionService:
         with self._measure("callback", run.purpose, run.run_id):
             await self._notifier.notify(run, target)
 
-    async def _take_over(self, run: ProjectAnalysisRunDto) -> ProjectAnalysisRunDto | None:
+    async def _take_over(
+        self, run: ProjectAnalysisRunDto
+    ) -> tuple[ProjectAnalysisRunDto | None, bool]:
         """담당 기한이 지난 실행을 넘겨받습니다. 담당 기한이 남았으면 None 입니다(못 잡음).
+
+        둘째 값은 이 호출이 실제로 넘겨받았는지입니다. 잠그기 전에 다른 태스크가 종결했으면 규칙이
+        행을 그대로 돌려주고, 그것은 인수가 아니라 종결 결과의 재배달입니다.
 
         만료 판정과 넘겨받기는 보관소가 행을 잠근 한 트랜잭션에서 DB 시계로 합니다.
         """
         if run.status is not ProjectRunStatus.RUNNING:
-            return run
+            return run, False
+        locked_running = False
+
+        def change(locked: ProjectAnalysisRunDto, now: datetime) -> ProjectAnalysisRunDto | None:
+            nonlocal locked_running
+            locked_running = locked.status is ProjectRunStatus.RUNNING
+            return locked.reclaim_expired(now)
+
         with self._measure("interrupt", run.purpose, run.run_id):
-            taken = await self._runs.try_update(run.run_id, ProjectAnalysisRunDto.reclaim_expired)
+            taken = await self._runs.try_update(run.run_id, change)
         if taken is None:
             logger.info(
                 "다른 태스크가 도는 프로젝트 분석이라 건드리지 않습니다: run_id=%s owner=%s",
@@ -214,14 +226,20 @@ class ProjectExecutionService:
                 run.claimed_by,
             )
             self._report_run_event("busy")
-        elif taken.status is ProjectRunStatus.ACCEPTED:
+            return None, False
+        if not locked_running:
+            logger.info(
+                "잠그기 전에 다른 태스크가 종결한 프로젝트 분석입니다: run_id=%s", run.run_id
+            )
+            return taken, False
+        if taken.status is ProjectRunStatus.ACCEPTED:
             logger.warning("끊긴 프로젝트 분석을 처음부터 다시 돌립니다: run_id=%s", run.run_id)
             self._report_run_event("takeover_restart")
         else:
             # 정상 종료가 아닙니다 — 결과가 `EXECUTION_INTERRUPTED` 로 굳고 사용자가 새 요청을 넣어야 풀립니다.
             logger.warning("끊긴 프로젝트 분석을 중단으로 종결했습니다: run_id=%s", run.run_id)
             self._report_run_event("takeover_interrupt")
-        return taken
+        return taken, True
 
     async def _release_after_shutdown(
         self, run_id: Tsid, owner: Tsid, purpose: ProjectPurpose

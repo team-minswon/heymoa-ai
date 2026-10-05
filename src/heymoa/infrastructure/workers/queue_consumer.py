@@ -605,12 +605,15 @@ class AnalysisQueueConsumer(SqsConsumer):
         """도는 동안 다른 태스크가 같은 메시지를 받지 않게 합니다. 못 늘리면 중복 수신이 실행 담당에 막힙니다.
 
         호출 하나는 `call_timeout_seconds` 안에 끝납니다. 매달리면 다음 연장이 없어 가시성이 지납니다.
-        연속 실패가 `extend_failures_before_alert` 에 이르면 ERROR 한 번이고, 루프는 멈추지 않습니다.
+        주기는 호출 시작 기준이라 매달린 시간만큼 다음 호출이 밀리지 않습니다. 연속 실패가
+        `extend_failures_before_alert` 에 이르면 ERROR 한 번이고, 루프는 멈추지 않습니다.
         """
         policy = self._queue_policy
         failures = 0
+        wait = policy.extend_every_seconds
         while True:
-            await self._sleep(policy.extend_every_seconds)
+            await self._sleep(wait)
+            started = self._monotonic()
             try:
                 with anyio.fail_after(policy.call_timeout_seconds):
                     await self._client.change_message_visibility(
@@ -638,6 +641,8 @@ class AnalysisQueueConsumer(SqsConsumer):
                     )
             else:
                 failures = 0
+            # 호출이 걸린 시간을 빼고 기다려 주기가 밀리지 않게 합니다. 밀리면 알림이 재가시 뒤로 넘어갑니다.
+            wait = max(0.0, policy.extend_every_seconds - (self._monotonic() - started))
 
 
 def _request_id(message: Mapping[str, Any]) -> str | None:

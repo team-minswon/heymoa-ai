@@ -178,11 +178,14 @@ def build_async_sqs_client(policy: AnalysisQueuePolicy) -> Any:
 
 
 def sqs_client_config(policy: AnalysisQueuePolicy) -> Any:
-    """호출마다 연결·읽기 시한과 시도 횟수를 겁니다. 기본값은 시도당 60초 · 5회라 한 호출이 5분 매달립니다."""
+    """호출마다 연결·읽기 시한과 시도 횟수를 겁니다. 기본값은 시도당 60초 · 5회라 한 호출이 5분 매달립니다.
+
+    `max_attempts` 는 botocore 에서 재시도 횟수(첫 시도 제외)라 첫 시도를 포함하는 `total_max_attempts` 로 넘깁니다.
+    """
     from aiobotocore.config import AioConfig  # 꺼 둔 배포는 싣지 않습니다
 
     return AioConfig(
         connect_timeout=policy.connect_timeout_seconds,
         read_timeout=policy.read_timeout_seconds,
-        retries={"max_attempts": policy.max_attempts, "mode": "standard"},
+        retries={"total_max_attempts": policy.max_attempts, "mode": "standard"},
     )

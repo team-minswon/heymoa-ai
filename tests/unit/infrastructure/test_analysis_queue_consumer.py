@@ -605,6 +605,25 @@ async def test_연장이_연속_3회_실패하면_ERROR_를_한_번_남깁니다
     ]
 
 
+async def test_연장_호출에_걸린_시간만큼_다음_기다림이_짧아집니다() -> None:
+    """호출 뒤에 또 30초를 쉬면 매달린 시간만큼 주기가 밀려 알림이 재가시 뒤로 넘어갑니다."""
+    client = FakeSqs(_body("a"))
+    clock = Clock()
+
+    async def slow(**kwargs: Any) -> None:
+        clock.now += 10
+        client.extended.append((kwargs["ReceiptHandle"], kwargs["VisibilityTimeout"]))
+
+    client.change_message_visibility = slow  # type: ignore[method-assign]
+
+    async with running(client, Handler(), clock=clock):
+        await _settle()
+        clock.advance(30)
+        await _settle()
+
+    assert clock.slept == [30, 20]
+
+
 async def test_연장이_성공하면_연속_실패를_처음부터_다시_셉니다(caplog: Any) -> None:
     client = FakeSqs(_body("a"))
     client.change_error = ConnectionError("sqs down")

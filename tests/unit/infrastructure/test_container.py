@@ -234,5 +234,5 @@ def test_SQS_클라이언트_설정이_정책의_시한과_시도_횟수를_싣�
     assert (config.connect_timeout, config.read_timeout, config.retries) == (
         queue.connect_timeout_seconds,
         queue.read_timeout_seconds,
-        {"max_attempts": queue.max_attempts, "mode": "standard"},
+        {"total_max_attempts": queue.max_attempts, "mode": "standard"},
     )
