@@ -78,6 +78,9 @@ class MemoryRuns:
     async def find_by_id(self, run_id: Tsid) -> MeetingAnalysisRunDto | None:
         return self.rows.get(run_id)
 
+    async def find_by_request_id(self, request_id: Tsid) -> MeetingAnalysisRunDto | None:
+        return next((run for run in self.rows.values() if run.request_id == request_id), None)
+
     async def update(
         self,
         run_id: Tsid,

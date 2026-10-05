@@ -36,6 +36,11 @@ class AnalysisRunDao[RunT](BaseDao):
         )
         return record.to_run() if record is not None else None
 
+    @transactional(READ_ONLY)
+    def find_by_request_id(self, request_id: Tsid) -> RunT | None:
+        record: Any = current_session().get(self.record_type, request_id)
+        return record.to_run() if record is not None else None
+
     @transactional()
     def update(self, run_id: Tsid, change: Callable[[RunT, datetime], RunT]) -> RunT:
         """행을 잠그고 `change(실행, DB 시계의 지금)` 을 적용해 저장합니다. 규칙이 올린 충돌은 그대로 올립니다."""

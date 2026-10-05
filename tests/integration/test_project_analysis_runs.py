@@ -126,6 +126,7 @@ async def test_종결_재전달은_바이트와_결과_버전을_유지합니다
     await runs.update(job.run_id, claim(OWNER, LEASE))
     saved = await runs.update_result(job.run_id, OWNER, success())
     assert await ProjectAnalysisRunDao(database).find_by_id(job.run_id) == saved
+    assert await runs.find_by_request_id(job.request.request_id) == saved
     assert await runs.update_result(job.run_id, OWNER, success()) == saved
     with pytest.raises(ProjectRunConflictError):
         await runs.update_result(job.run_id, OWNER, ProjectFailureDto("LATE", "늦은 실패"))

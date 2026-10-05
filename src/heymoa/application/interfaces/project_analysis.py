@@ -61,6 +61,10 @@ class ProjectAnalysisRunRepository(Protocol):
         """없는 실행만 None이며 조회·손상 오류는 전파합니다."""
         ...
 
+    async def find_by_request_id(self, request_id: Tsid) -> ProjectAnalysisRunDto | None:
+        """큐 메시지의 요청 ID 로 찾습니다. server 에 본문이 없어도 보관 결과를 다시 보내는 자리입니다."""
+        ...
+
     async def update(
         self,
         run_id: Tsid,

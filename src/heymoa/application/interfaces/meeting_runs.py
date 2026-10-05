@@ -31,6 +31,10 @@ class MeetingAnalysisRunRepository(Protocol):
         """없는 실행만 None입니다. 손상·조회 오류는 전파하고 보관 본문은 재해석하지 않습니다."""
         ...
 
+    async def find_by_request_id(self, request_id: Tsid) -> MeetingAnalysisRunDto | None:
+        """큐 메시지의 요청 ID 로 찾습니다. server 에 본문이 없어도 보관 결과를 다시 보내는 자리입니다."""
+        ...
+
     async def update(
         self,
         run_id: Tsid,
