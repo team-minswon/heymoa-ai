@@ -5,10 +5,17 @@
 
 import asyncio
 from collections.abc import Callable
+from itertools import chain, repeat
+
+import pytest
 
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.runtime import LeaseRenewalPolicy
-from heymoa.application.services.run_claims import RenewalOutcome, renewing_lease
+from heymoa.application.services.run_claims import (
+    LeaseUnconfirmedError,
+    RenewalOutcome,
+    renewing_lease,
+)
 
 POLICY = LeaseRenewalPolicy(ttl_seconds=0.4, every_seconds=0.1)
 """연속 실패 허용은 round(0.4 / 0.1) − 1 = 3 입니다."""
@@ -95,7 +102,8 @@ async def test_갱신이_한_번_성공하면_연속_실패_횟수가_처음으�
 
 async def test_늘린_간격은_앞_성공_뒤_지난_시간입니다() -> None:
     """임대 여유(TTL − 간격)를 이 값으로 읽습니다. 시작 기준으로 재면 갈수록 여유가 없어 보입니다."""
-    clock = iter([0.0, 15.0, 31.0])
+    # 시작 · (주기마다) 남은 확인 시간 계산 → 성공 시각 순으로 읽습니다.
+    clock = iter([0.0, 15.0, 15.0, 31.0, 31.0])
     intervals: list[float | None] = []
 
     await _renewing(
@@ -105,3 +113,26 @@ async def test_늘린_간격은_앞_성공_뒤_지난_시간입니다() -> None:
     )
 
     assert intervals == [15.0, 16.0]
+
+
+async def test_갱신_쓰기가_반환하지_않아도_확인_시한에_멈춥니다() -> None:
+    """잠금 대기에 매달린 쓰기는 예외를 안 올립니다. 반환 뒤에만 시간을 보면 임대가 끝나도 생성이 돕니다."""
+    outcomes: list[RenewalOutcome] = []
+
+    async def hang() -> None:
+        await asyncio.Event().wait()
+
+    clock = chain([0.0, 0.0], repeat(POLICY.unconfirmed_after_seconds))
+    with pytest.raises(LeaseUnconfirmedError):
+        async with renewing_lease(
+            hang,
+            POLICY,
+            Tsid(1),
+            conflict=ConflictError,
+            report=lambda outcome, _interval: outcomes.append(outcome),
+            sleep=_yield,
+            monotonic=lambda: next(clock),
+        ):
+            await asyncio.Event().wait()
+
+    assert outcomes == ["failed", "unconfirmed"]

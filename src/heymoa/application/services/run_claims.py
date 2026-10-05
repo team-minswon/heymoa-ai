@@ -79,8 +79,11 @@ async def _renew_until_cancelled(
     renewed_at = monotonic()
     while True:
         await sleep(policy.every_seconds)
+        # 쓰기가 잠금 대기에 매달려도 확인 시한은 마지막 성공 기준입니다. 넘기면 시한 초과가 실패로 잡힙니다.
+        remaining = policy.unconfirmed_after_seconds - (monotonic() - renewed_at)
         try:
-            await renew()
+            with anyio.fail_after(max(remaining, 0.0)):
+                await renew()
         except conflict as error:
             logger.info("담당을 잃어 이 실행을 멈춥니다: run_id=%s reason=%s", run_id, error)
             _report_renewal(report, "lost")
