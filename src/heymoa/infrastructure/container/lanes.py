@@ -19,6 +19,7 @@ from heymoa.infrastructure.llm.prompts import (
 )
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
+from heymoa.infrastructure.persistence.checkpoints.turn_fence import PgTurnFence
 from heymoa.infrastructure.persistence.deleted_note_dao import DeletedNoteDao
 from heymoa.infrastructure.persistence.turn_lock import ValkeyTurnLock
 from heymoa.infrastructure.policies.loading import Policies
@@ -60,6 +61,7 @@ def build_chat(
     searches: tuple[TranscriptReader, ProposalReader, ProjectKnowledgeRepository],
     checkpointer: BaseCheckpointSaver[str],
     tracing: observability.Callbacks,
+    turn_fence: PgTurnFence,
 ) -> ChatMessageService:
     """`searches` 는 채팅 도구가 찾는 세 색인(전사, 명제, 승인 항목)입니다."""
     search, proposals, knowledge_index = searches
@@ -77,4 +79,7 @@ def build_chat(
         tracing=tracing,
         knowledge_index=knowledge_index,
     )
-    return ChatMessageService(runner, ValkeyTurnLock(stream, policies.turn_lock))
+    return ChatMessageService(
+        runner,
+        ValkeyTurnLock(stream, policies.turn_lock, turn_fence.claim),
+    )

@@ -9,6 +9,7 @@ from collections.abc import AsyncGenerator
 import pytest
 import redis.asyncio as valkey
 
+from heymoa.application.dto.turn_lease import TurnLease
 from heymoa.application.policies.runtime import TurnLockPolicy
 from heymoa.domain.exceptions import DomainError
 from heymoa.infrastructure.persistence.turn_lock import ValkeyTurnLock, lock_key
@@ -18,6 +19,7 @@ OTHER_CHAT = "0OTHERCHAT001"
 TURN_ID = "0TURN00000001"
 
 FAST = TurnLockPolicy(
+    renew_seconds=1,
     hold_seconds=5,
     wait_seconds=3,
     poll_initial_seconds=0.02,
@@ -25,6 +27,10 @@ FAST = TurnLockPolicy(
     turn_timeout_seconds=4,
 )
 """테스트 시간 안에 기다림과 기한이 끝나게 줄인 값입니다."""
+
+
+async def _no_checkpoint(lease: TurnLease) -> None:
+    """잠금만 검증하는 호출은 체크포인트 저장소를 사용하지 않습니다."""
 
 
 @pytest.fixture
@@ -37,7 +43,7 @@ async def client(valkey_url: str) -> AsyncGenerator[valkey.Redis]:
 
 async def test_같은_채팅의_둘째_턴은_앞_턴이_끝난_뒤_돈다(client: valkey.Redis) -> None:
     """거절이 아니라 차례를 기다립니다. 거절하면 사용자가 보낸 메시지 하나가 조용히 사라집니다."""
-    lock = ValkeyTurnLock(client, FAST)
+    lock = ValkeyTurnLock(client, FAST, claim_fence=_no_checkpoint)
     order: list[str] = []
 
     async def hold(name: str, seconds: float) -> None:
@@ -55,7 +61,7 @@ async def test_같은_채팅의_둘째_턴은_앞_턴이_끝난_뒤_돈다(clien
 
 
 async def test_다른_채팅은_서로_안_기다린다(client: valkey.Redis) -> None:
-    lock = ValkeyTurnLock(client, FAST)
+    lock = ValkeyTurnLock(client, FAST, claim_fence=_no_checkpoint)
 
     async with lock.hold(CHAT_ID, TURN_ID):
         async with asyncio.timeout(0.5):
@@ -64,9 +70,11 @@ async def test_다른_채팅은_서로_안_기다린다(client: valkey.Redis) ->
 
 
 async def test_앞_턴이_기한_안에_안_끝나면_이_턴이_실패한다(client: valkey.Redis) -> None:
-    impatient = ValkeyTurnLock(client, FAST.model_copy(update={"wait_seconds": 0.2}))
+    impatient = ValkeyTurnLock(
+        client, FAST.model_copy(update={"wait_seconds": 0.2}), claim_fence=_no_checkpoint
+    )
 
-    async with ValkeyTurnLock(client, FAST).hold(CHAT_ID, "앞"):
+    async with ValkeyTurnLock(client, FAST, claim_fence=_no_checkpoint).hold(CHAT_ID, "앞"):
         with pytest.raises(DomainError):
             async with impatient.hold(CHAT_ID, "뒤"):
                 pass
@@ -77,7 +85,7 @@ async def test_주인이_놓지_못한_잠금은_기한이_지나면_다음_턴�
     await client.set(lock_key(CHAT_ID), "dead", px=100)
 
     async with asyncio.timeout(1):
-        async with ValkeyTurnLock(client, FAST).hold(CHAT_ID, TURN_ID):
+        async with ValkeyTurnLock(client, FAST, claim_fence=_no_checkpoint).hold(CHAT_ID, TURN_ID):
             pass
 
 
@@ -85,7 +93,7 @@ async def test_남이_잡은_잠금은_놓지_않는다(client: valkey.Redis) ->
     """기한이 지나 다음 턴이 가져간 뒤 앞 턴이 끝나도, 다음 턴의 잠금은 그대로 남습니다."""
     short = FAST.model_copy(update={"hold_seconds": 0.1})
 
-    async with ValkeyTurnLock(client, short).hold(CHAT_ID, "앞"):
+    async with ValkeyTurnLock(client, short, claim_fence=_no_checkpoint).hold(CHAT_ID, "앞"):
         await asyncio.sleep(0.2)
         await client.set(lock_key(CHAT_ID), "next", px=5000)
 
@@ -96,7 +104,7 @@ async def test_취소된_턴도_잠금을_놓는다(client: valkey.Redis) -> Non
     entered = asyncio.Event()
 
     async def turn() -> None:
-        async with ValkeyTurnLock(client, FAST).hold(CHAT_ID, TURN_ID):
+        async with ValkeyTurnLock(client, FAST, claim_fence=_no_checkpoint).hold(CHAT_ID, TURN_ID):
             entered.set()
             await asyncio.sleep(10)
 

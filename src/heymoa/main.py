@@ -49,6 +49,7 @@ def build(settings: Settings | None = None) -> FastAPI:
                     drain_seconds=assembled.chat_drain.seconds,
                     drain_settle_seconds=assembled.chat_drain.settle_seconds,
                     observer=ChatTurnObserver(),
+                    heartbeat=assembled.turn_heartbeat,
                 ),
                 stop_intake=assembled.stop_intake,
             )

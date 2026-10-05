@@ -1,4 +1,4 @@
-"""턴 상한은 잠금 기한보다 짧아야 합니다. 같으면 기한이 지난 뒤에도 턴이 돌아 다음 턴과 겹칩니다."""
+"""갱신형 임대는 긴 턴을 허용하되 갱신 실패를 감지할 여유를 남깁니다."""
 
 import pytest
 from pydantic import ValidationError
@@ -13,6 +13,10 @@ LOCK = {
 }
 
 
-def test_턴_상한이_잠금_기한_이상이면_거절합니다() -> None:
+def test_갱신하며_잠금_기한보다_긴_턴을_실행할_수_있습니다() -> None:
+    assert TurnLockPolicy(**LOCK, turn_timeout_seconds=600).turn_timeout_seconds == 600
+
+
+def test_기한_전에_갱신_실패를_감지할_여유가_없으면_거절합니다() -> None:
     with pytest.raises(ValidationError):
-        TurnLockPolicy(**LOCK, turn_timeout_seconds=300)
+        TurnLockPolicy(**LOCK, turn_timeout_seconds=600, renew_seconds=101)

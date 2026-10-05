@@ -5,6 +5,7 @@
 
 import json
 import os
+import shlex
 import subprocess
 from pathlib import Path
 
@@ -157,6 +158,18 @@ def _infra(fake: Path, *args: str) -> subprocess.CompletedProcess[str]:
 def test_인프라_스크립트는_기본으로_AWS_를_부르지_않습니다(fake_aws: Path) -> None:
     _infra(fake_aws)
     assert not (fake_aws / "called").exists()
+
+
+def test_인프라_출력의_분석_태스크는_요청_SHA_이미지를_가집니다(fake_aws: Path) -> None:
+    register = next(
+        line for line in _infra(fake_aws).stdout.splitlines() if "register-task-definition" in line
+    )
+    args = shlex.split(register)
+    source = Path(args[args.index("--cli-input-json") + 1].removeprefix("file://"))
+    task = json.loads(source.read_text())
+    assert task["containerDefinitions"][0]["image"] == (
+        f"110080810555.dkr.ecr.ap-northeast-2.amazonaws.com/heymoa-ai:{SHA}"
+    )
 
 
 def test_인프라_스크립트는_분석_서비스에_채팅_이름을_게시하지_않습니다(fake_aws: Path) -> None:

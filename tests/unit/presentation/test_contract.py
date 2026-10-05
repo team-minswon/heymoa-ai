@@ -251,11 +251,12 @@ def test_형식_지정이_계약과_같다(app: FastAPI) -> None:
 
 
 def _formats(schema: dict[str, Any]) -> dict[str, str]:
-    return {
-        name: spec["format"]
-        for name, spec in schema.get("properties", {}).items()
-        if "format" in spec
-    }
+    formats: dict[str, str] = {}
+    for name, spec in schema.get("properties", {}).items():
+        for branch in (spec, *spec.get("anyOf", ())):
+            if branch.get("type") != "null" and "format" in branch:
+                formats[name] = branch["format"]
+    return formats
 
 
 def test_내부_전용이라_cors_미들웨어가_없다(app: FastAPI) -> None:

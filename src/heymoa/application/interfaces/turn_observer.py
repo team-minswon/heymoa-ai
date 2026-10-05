@@ -4,7 +4,7 @@ from typing import Literal, get_args
 __all__ = ["TURN_END_REASONS", "TurnEnd", "TurnObserver"]
 
 type TurnEnd = Literal[
-    "completed", "stopped_watch", "stopped_write", "failed", "timeout", "drain_cut"
+    "completed", "stopped_watch", "stopped_write", "failed", "timeout", "drain_cut", "lease_lost"
 ]
 """턴이 끝난 이유입니다. 지표 라벨이 되므로 닫힌 집합으로 둡니다."""
 

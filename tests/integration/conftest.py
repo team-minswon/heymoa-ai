@@ -252,7 +252,9 @@ def checkpoint_db(schema: str) -> str:
     """
     engine = create_engine(schema)
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE checkpoint_writes, checkpoint_blobs, checkpoints"))
+        conn.execute(
+            text("TRUNCATE checkpoint_writes, checkpoint_blobs, checkpoints, chat_turn_fences")
+        )
     engine.dispose()
     return schema
 

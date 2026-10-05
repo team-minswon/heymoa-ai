@@ -83,10 +83,15 @@ def turns(stream: Stream) -> TurnRunService:
     return TurnRunService(stream, entry_of, turn_timeout_seconds=60.0)
 
 
-async def test_메시지_응답이_202이고_본문이_없다(chat: _Chat, turns: TurnRunService) -> None:
+async def test_heartbeat_없는_메시지_응답은_legacy_지원을_알린다(
+    chat: _Chat, turns: TurnRunService
+) -> None:
     response = await _post(app_with(chat=chat, turns=turns), MESSAGES, _message())
 
-    assert (response.status_code, response.content) == (202, b"")
+    assert (response.status_code, response.json()) == (
+        202,
+        {"heartbeatSupported": False, "heartbeatToken": None},
+    )
 
 
 async def test_202_뒤에_프레임이_그_턴의_스트림에_쓰인다(

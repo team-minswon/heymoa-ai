@@ -100,6 +100,7 @@ cycle 마다 넣어 쌓은 구체화다. 정본은 server이고, 여기 있는 �
 | `0021` | 쓰이지 않는 검색 인덱스 셋 삭제(`candidate_index` hnsw·trgm, `transcript_unit_segments` segment) | APP-767 |
 | `0022` | 실행 임대. `meeting_analysis_runs`·`project_analysis_runs` 의 `lease_expires_at`. 옛 실행 중 행은 비어 있어 끊긴 실행으로 읽힌다. 실시간 겹침은 0020 의 열린 시도 유니크 인덱스가 막는다 | APP-766 |
 | `0025` | 관계 흐름의 회의 임대. `live_context_progress.relation_lease_owner`·`relation_lease_expires_at`. 판정 전에 잡아 태스크 둘이 같은 회의를 판정하지 않게 한다 | APP-775 |
+| `0027` | 채팅별 checkpoint 담당 토큰 `chat_turn_fences`. 새 실행 등록과 쓰기를 같은 행에서 직렬화하고 thread 삭제 때 함께 지운다 | APP-882 |
 
 `0001`은 되돌리지 않는다. 확장을 지우면 그걸 쓰는 다른 스키마까지 깨진다.
 
@@ -115,7 +116,7 @@ cycle 마다 넣어 쌓은 구체화다. 정본은 server이고, 여기 있는 �
 `UndefinedTable`로 죽고 롤백도 못 산다. drop은 이 판이 운영에 올라간 것을 확인한 다음
 배포의 몫이다 (APP-514 후속).
 
-## 앞으로 들어올 것
+## 채팅 체크포인트
 
 ```mermaid
 erDiagram
@@ -135,6 +136,7 @@ erDiagram
 | 테이블 | 만드는 주체 | 언제 |
 |---|---|---|
 | `checkpoint*` | **LangGraph가 자기 마이그레이션으로 만든다** | agent 채팅 |
+| `chat_turn_fences` | Alembic `0027` | checkpoint 담당 토큰. `chat_id` PK와 `token`, 별도 FK 없음 |
 
 **checkpoint 테이블을 Alembic으로 감싸지 않는다.** LangGraph가 `checkpoint_migrations`
 테이블로 자기 버전을 관리해서, 두 시스템이 같은 테이블을 건드리면 충돌한다.
@@ -147,11 +149,15 @@ erDiagram
 **분석 그래프에는 checkpointer가 없다.** 한 번 돌고 끝나는 실행이라 이어서 할 상태가 없다.
 checkpoint는 멀티턴이 필요한 agent 채팅에만 붙는다.
 
-저장기는 라이브러리 `AsyncPostgresSaver` 그대로이고 LangGraph 기본 durability 로 슈퍼스텝마다 쓴다.
-저장기는 인스턴스 잠금 하나로 쿼리를 한 줄로 세우므로, 쿼리 하나는 `checkpoint_statement_timeout_seconds`
-에서 DB 가 끊는다. 같은 채팅의 두 턴이 겹치지 않는 것은 채팅 턴 잠금(Valkey 키 `heymoa:chat-turn:{chatId}`)이
-지킨다. 이 DB 에는 잠금 행이 없다. 잠금 기한(300초)은 늘리지 않고, 턴 실행이 턴 상한
-(`turn_lock.turn_timeout_seconds`, 280초)을 넘긴 턴을 error 프레임으로 끊어 기한 뒤의 겹침을 막는다.
+`PgCheckpointSaver`는 LangGraph 기본 durability로 슈퍼스텝마다 쓰며, 각 DB 트랜잭션은
+`checkpoint_statement_timeout_seconds` 안에서 끝난다. 같은 채팅의 턴은 Valkey
+`heymoa:chat-turn:{chatId}` 소유 토큰으로 구분하고 15초마다 기한을 갱신한다. 혼합 배포의
+기본 기한은 300초이며, 실행 상한(`turn_lock.turn_timeout_seconds`, 280초)은 갱신과 독립이다.
+
+실행 전에 `chat_turn_fences` 담당 토큰을 등록한다. checkpoint·blob·pending writes는 같은
+트랜잭션에서 해당 행을 `FOR UPDATE`로 확인하고 커밋 직전에도 임대의 상실·만료·종료를 검사한다.
+새 등록과 이전 쓰기는 이 행에서 직렬화되며, thread 삭제 때 fence도 함께 지운다.
+이 검사는 AI 체크포인트에만 걸리고 외부 제공자의 완료 작업을 롤백하지 않는다.
 
 | 턴이 어떻게 끝났나 | 이력에 남는 것 |
 |---|---|
