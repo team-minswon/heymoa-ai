@@ -19,7 +19,12 @@ turn_lock:
   wait_seconds: 240
   poll_initial_seconds: 0.2
   poll_max_seconds: 1.0
-  turn_timeout_seconds: 280  # 기한(hold)보다 짧게. 넘긴 턴은 끊습니다
+  turn_timeout_seconds: 280  # 실행 전체 상한이며 갱신으로 늘리지 않습니다
+  renew_seconds: 15
+  heartbeat:
+    ttl_seconds: 45
+    renew_seconds: 15
+    accept_seconds: 3
 # 종료(SIGTERM) 때 도는 채팅 턴을 기다리는 상한입니다. ECS stopTimeout(120)보다 짧아야 합니다.
 # seconds + settle_seconds + 닫기 여유 10 이 stopTimeout 안에 드는지 test_manifest 가 지킵니다.
 chat_drain:
