@@ -4,6 +4,8 @@ GraphQL 문서와 변수 판정은 `external/linear/issues.py`에 있습니다. 
 모델에게 보이는 선언, 결과 렌더, 승인 카드 한 줄입니다.
 """
 
+import hashlib
+import json
 from collections.abc import Mapping
 from typing import Any
 
@@ -69,6 +71,21 @@ def build_search_issues(deps: ToolDeps) -> BaseTool:
     return linear_search_issues
 
 
+def _replay_key(
+    chat_id: str, team_id: str, title: str, description: str, fields: Mapping[str, Any]
+) -> str:
+    """같은 채팅의 같은 내용은 같은 키입니다. 호출 id 로 만들면 끊긴 쓰기를 사용자가 재승인할 때
+    모델이 새 호출을 내서 키가 달라지고, Linear 가 거절하지 않아 이슈가 둘 생깁니다.
+
+    같은 채팅에서 내용이 똑같은 이슈를 일부러 두 번 만들 수는 없습니다. 모델이 사용자에게 알리고,
+    내용을 바꾸면 만들어집니다.
+    """
+    content = json.dumps(
+        [team_id, title, description, dict(fields)], sort_keys=True, ensure_ascii=False
+    )
+    return f"{chat_id}:{hashlib.sha256(content.encode()).hexdigest()}"
+
+
 def build_create_issue(deps: ToolDeps) -> BaseTool:
     @external_tool("linear_create_issue", writes_allowed=deps.external_writes)
     async def linear_create_issue(
@@ -96,22 +113,24 @@ def build_create_issue(deps: ToolDeps) -> BaseTool:
         error = _priority_error(priority)
         if error:
             return failed_with(error)
+        fields = {
+            "assignee_id": assignee_id,
+            "priority": priority,
+            "label_ids": label_ids,
+            "state_id": state_id,
+            "due_date": due_date,
+            "project_id": project_id,
+        }
         issue = await issues.create_issue(
             deps.external,
             runtime.context.token(CREDENTIAL),
-            # 같은 tool_call을 재개가 다시 실행해도 Linear가 같은 id를 거절합니다.
-            replay_key=str(runtime.tool_call_id),
+            replay_key=_replay_key(
+                runtime.context.turn.chat_id, team_id, title, description, fields
+            ),
             team_id=team_id,
             title=title,
             description=description,
-            fields={
-                "assignee_id": assignee_id,
-                "priority": priority,
-                "label_ids": label_ids,
-                "state_id": state_id,
-                "due_date": due_date,
-                "project_id": project_id,
-            },
+            fields=fields,
         )
         if not issue:
             return failed_with("이슈를 만들지 못했습니다.")

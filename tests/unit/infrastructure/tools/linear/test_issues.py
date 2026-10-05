@@ -255,18 +255,37 @@ async def test_생성이_지정한_필드를_전부_싣는다() -> None:
     }
 
 
-async def test_생성이_같은_요청에_같은_id를_싣는다() -> None:
+async def test_생성이_같은_내용이면_호출이_달라도_같은_id를_싣는다() -> None:
     """**Linear의 `id`를 우리가 정합니다.** 재시도가 이슈를 두 번 만들지 않게 하는 유일한 장치입니다.
 
-    승인을 받고 도구를 부른 뒤 응답을 놓치면 모델이 같은 인자로 다시 부릅니다.
+    쓰기가 중간에 끊기고 사용자가 재승인하면 모델은 같은 인자로 **새 호출**을 냅니다. 호출 id 로
+    키를 만들면 그 호출은 키가 달라져 Linear 가 거절하지 않고 이슈가 둘 생깁니다.
     """
     sent: list[dict[str, Any]] = []
-    args: dict[str, Any] = {"team_id": "T1", "title": "제목", "replay_key": "같은-요청"}
+    args: dict[str, Any] = {"team_id": "T1", "title": "제목", "label_ids": ["L1"]}
 
-    await _run(build_create_issue, _replies(CREATE_BODY, sent), **args)
-    await _run(build_create_issue, _replies(CREATE_BODY, sent), **args)
+    await _run(build_create_issue, _replies(CREATE_BODY, sent), tool_call_id="c1", **args)
+    await _run(build_create_issue, _replies(CREATE_BODY, sent), tool_call_id="c2", **args)
 
     assert sent[0]["variables"]["id"] == sent[1]["variables"]["id"]
+
+
+async def test_생성이_채팅이나_내용이_다르면_다른_id를_싣는다() -> None:
+    """다른 채팅의 같은 제목, 같은 채팅의 다른 제목은 다른 이슈입니다. 막으면 정당한 생성이 거절됩니다."""
+    sent: list[dict[str, Any]] = []
+    args: dict[str, Any] = {"team_id": "T1", "title": "제목"}
+
+    await _run(build_create_issue, _replies(CREATE_BODY, sent), chat_id="chat-a", **args)
+    await _run(build_create_issue, _replies(CREATE_BODY, sent), chat_id="chat-b", **args)
+    await _run(
+        build_create_issue,
+        _replies(CREATE_BODY, sent),
+        chat_id="chat-a",
+        team_id="T1",
+        title="다른 제목",
+    )
+
+    assert len({call["variables"]["id"] for call in sent}) == 3
 
 
 async def test_생성이_버전_4인_id를_싣는다() -> None:

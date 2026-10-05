@@ -23,14 +23,16 @@ __all__ = ["Handler", "failing", "replies", "run", "token_for"]
 type Handler = Callable[[httpx.Request], httpx.Response]
 
 
-def _runtime(providers: tuple[str, ...]) -> ToolRuntime[AgentContext]:
+def _runtime(
+    providers: tuple[str, ...], tool_call_id: str, chat_id: str | None
+) -> ToolRuntime[AgentContext]:
     """`ToolNode`가 주입하는 것을 손으로 만듭니다. 도구가 읽는 것은 맥락뿐입니다."""
     return ToolRuntime(
         state={},
-        context=context(*providers),
+        context=context(*providers, **({} if chat_id is None else {"chat_id": chat_id})),
         config={},
         stream_writer=lambda _: None,
-        tool_call_id="c1",
+        tool_call_id=tool_call_id,
         store=None,
     )
 
@@ -64,6 +66,8 @@ async def run(
     handler: Handler,
     *,
     external_writes: bool = True,
+    tool_call_id: str = "c1",
+    chat_id: str | None = None,
     **kwargs: Any,
 ) -> ToolResult:
     """도구를 한 번 돌리고 artifact를 돌려줍니다.
@@ -77,9 +81,9 @@ async def run(
     message = await build(deps).ainvoke(
         {
             "type": "tool_call",
-            "id": "c1",
+            "id": tool_call_id,
             "name": "t",
-            "args": {**kwargs, "runtime": _runtime(PROVIDERS)},
+            "args": {**kwargs, "runtime": _runtime(PROVIDERS, tool_call_id, chat_id)},
         }
     )
     artifact = ToolResult.from_artifact(message.artifact)

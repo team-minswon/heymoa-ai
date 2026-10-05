@@ -606,6 +606,7 @@ def _capped(stream: Stream, **kwargs: Any) -> TurnRunService:
         turn_timeout_seconds=3600.0,
         drain_seconds=kwargs.pop("drain_seconds", 0.05),
         drain_settle_seconds=kwargs.pop("drain_settle_seconds", 1.0),
+        write_protect_seconds=kwargs.pop("write_protect_seconds", 0.0),
         **kwargs,
     )
 
@@ -672,6 +673,44 @@ async def test_취소를_삼키는_턴이_있어도_드레인은_정착_기한�
     for task in asyncio.all_tasks():
         if task.get_name() == f"turn:{TURN}":
             task.cancel()
+    await _settled(runs)
+
+
+async def test_취소_뒤_쓰기를_마치는_턴은_보호_시간까지_기다린다(stream: Stream) -> None:
+    """승인된 쓰기는 취소를 받아도 끝까지 간 뒤 올립니다. 정착 기한만 기다리면 그 정리가 끊깁니다."""
+
+    async def finishing_write() -> AsyncGenerator[TurnEvent, None]:
+        yield TextDelta("가")
+        try:
+            await asyncio.sleep(3600)
+        except asyncio.CancelledError:
+            await asyncio.sleep(0.3)  # 보호받는 쓰기가 끝나는 시간
+            raise
+
+    runs = _capped(stream, drain_settle_seconds=0.05, write_protect_seconds=1.0)
+    runs.start(finishing_write(), turn_id=TURN, chat_id=CHAT)
+
+    await asyncio.wait_for(runs.drain(), timeout=5)
+
+    assert runs.running == 0
+
+
+async def test_보호_시간이_없으면_정착_기한에_돌아온다(stream: Stream) -> None:
+    async def finishing_write() -> AsyncGenerator[TurnEvent, None]:
+        yield TextDelta("가")
+        try:
+            await asyncio.sleep(3600)
+        except asyncio.CancelledError:
+            await asyncio.sleep(0.3)
+            raise
+
+    runs = _capped(stream, drain_settle_seconds=0.05)
+    runs.start(finishing_write(), turn_id=TURN, chat_id=CHAT)
+
+    await asyncio.wait_for(runs.drain(), timeout=5)
+
+    assert runs.running == 1
+    await asyncio.sleep(0.5)
     await _settled(runs)
 
 

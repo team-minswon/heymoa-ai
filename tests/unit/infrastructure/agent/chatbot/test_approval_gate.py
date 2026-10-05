@@ -4,6 +4,7 @@
 (`behaviors.md`). 이 파일은 그 실행 노드를 실제 그래프로 돌립니다.
 """
 
+import asyncio
 from collections.abc import Sequence
 from typing import Any
 
@@ -53,7 +54,7 @@ def _safe_read(what: str) -> tuple[str, ToolResult]:
     return succeeded_with(EXECUTED)
 
 
-def _catalog() -> ToolCatalog:
+def _catalog(write: Any = _danger_write, read: Any = _safe_read) -> ToolCatalog:
     return ToolCatalog(
         (
             ToolSpec(
@@ -62,7 +63,7 @@ def _catalog() -> ToolCatalog:
                 bundle="danger",
                 kind="write",
                 credential=None,
-                build=lambda deps: _danger_write,
+                build=lambda deps: write,
             ),
             ToolSpec(
                 max_chars=RENDERING.tool_result_chars,
@@ -70,7 +71,7 @@ def _catalog() -> ToolCatalog:
                 bundle="safe",
                 kind="read",
                 credential=None,
-                build=lambda deps: _safe_read,
+                build=lambda deps: read,
             ),
         )
     )
@@ -113,15 +114,19 @@ async def _run(
     approvals: dict[str, ApprovalDecision],
     *,
     guard: Any = allow_all,
+    write: Any = _danger_write,
+    read: Any = _safe_read,
+    protect: float | None = None,
 ) -> list[AnyMessage]:
     """실행 노드 하나만 그래프에 올려서 돌립니다."""
-    catalog = _catalog()
+    catalog = _catalog(write, read)
     node = build_tools_node(
         {"work": ("danger", "safe")},
         catalog,
         tool_deps(search=_NoSearch()),
         _rejection,
         guard,
+        **({} if protect is None else {"write_protect_seconds": protect}),
     )
     graph = StateGraph(ProviderState, context_schema=AgentContext, input_schema=ProviderState)
     graph.add_node("tools", node)
@@ -223,3 +228,72 @@ async def test_provider_규칙이_막으면_승인해도_실행되지_않는다(
 
     messages = await _run("danger_write", {"c1": ApprovalDecision.APPROVED}, guard=block)
     assert messages[-1].content == notice("이 작업에서는 안 됩니다")
+
+
+class _SlowWrite:
+    """외부 쓰기를 흉내 냅니다. 요청이 나가면 `sent`, 응답까지 받으면 `done` 이 남습니다."""
+
+    def __init__(self, seconds: float) -> None:
+        self.sent = 0
+        self.done = 0
+        self.tool = self._build(seconds)
+
+    def _build(self, seconds: float) -> Any:
+        outer = self
+
+        @tool("danger_write", response_format="content_and_artifact")
+        async def danger_write(what: str) -> tuple[str, ToolResult]:
+            """쓰기 도구입니다."""
+            outer.sent += 1
+            await asyncio.sleep(seconds)
+            outer.done += 1
+            return succeeded_with(EXECUTED)
+
+        return danger_write
+
+
+async def _cancel_midway(tool_name: str = "danger_write", **kwargs: Any) -> None:
+    run = asyncio.create_task(_run(tool_name, {"c1": ApprovalDecision.APPROVED}, **kwargs))
+    await asyncio.sleep(0.05)
+    run.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await run
+
+
+async def test_승인된_쓰기는_취소가_와도_보호_시간_안에_끝까지_실행된다() -> None:
+    """중지·턴 상한·드레인 컷은 모두 태스크 취소입니다. 쓰기가 중간에 끊기면 외부에는 반영됐는데
+    응답을 못 받아 재승인이 쓰기를 두 번 냅니다."""
+    write = _SlowWrite(0.2)
+
+    await _cancel_midway(write=write.tool, protect=2.0)
+
+    assert (write.sent, write.done) == (1, 1)
+
+
+async def test_보호_시간을_넘기는_쓰기는_기다리지_않고_취소를_올린다() -> None:
+    write = _SlowWrite(5.0)
+    started = asyncio.get_running_loop().time()
+
+    await _cancel_midway(write=write.tool, protect=0.1)
+
+    assert asyncio.get_running_loop().time() - started < 1.0
+    assert (write.sent, write.done) == (1, 0)
+
+
+async def test_읽기는_보호하지_않고_바로_끊는다() -> None:
+    reads = _SlowWrite(0.0)
+
+    @tool("safe_read", response_format="content_and_artifact")
+    async def safe_read(what: str) -> tuple[str, ToolResult]:
+        """읽기 도구입니다."""
+        reads.sent += 1
+        await asyncio.sleep(5.0)
+        reads.done += 1
+        return succeeded_with(EXECUTED)
+
+    started = asyncio.get_running_loop().time()
+
+    await _cancel_midway("safe_read", read=safe_read, protect=2.0)
+
+    assert asyncio.get_running_loop().time() - started < 1.0
+    assert reads.done == 0

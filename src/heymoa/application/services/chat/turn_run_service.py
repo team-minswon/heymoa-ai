@@ -14,6 +14,7 @@ from typing import cast
 from heymoa.application.dto.turn_events import TextDelta, ThinkingDelta, TurnEvent, TurnFailed
 from heymoa.application.interfaces.turn_observer import TurnEnd, TurnObserver
 from heymoa.application.interfaces.turn_stream import TurnStream
+from heymoa.application.policies.runtime import WRITE_PROTECT_SECONDS
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import (
     CapacityError,
@@ -79,12 +80,14 @@ class TurnRunService:
         drain_seconds: float | None = None,
         drain_settle_seconds: float = 5.0,
         observer: TurnObserver | None = None,
+        write_protect_seconds: float = WRITE_PROTECT_SECONDS,
     ) -> None:
         """`turn_timeout_seconds` 는 채팅 턴 잠금 기한보다 짧아야 합니다(`TurnLockPolicy`). 기한을 늘리지
         않으므로, 넘긴 턴을 끊지 않으면 같은 채팅의 다음 턴과 겹칩니다.
 
         `drain_seconds` 는 종료 때 도는 턴을 기다리는 상한입니다(`None` 이면 끝까지). 넘긴 턴은 종료
-        프레임을 쓰고 끊고, 끊긴 턴이 정리될 때까지 `drain_settle_seconds` 만 더 기다립니다."""
+        프레임을 쓰고 끊고, 끊긴 턴이 정리될 때까지 `drain_settle_seconds` 만 더 기다립니다.
+        승인된 쓰기가 도는 턴은 취소 뒤에도 `write_protect_seconds` 까지 쓰기를 마치므로 그만큼 더 기다립니다."""
         self._stream = stream
         self._wire = wire
         self._turn_timeout = turn_timeout_seconds
@@ -99,6 +102,7 @@ class TurnRunService:
         self._freed = asyncio.Event()
         self._drain_seconds = drain_seconds
         self._drain_settle_seconds = drain_settle_seconds
+        self._write_protect_seconds = write_protect_seconds
         self._cut: set[asyncio.Task[None]] = set()
         self._stopping: set[asyncio.Task[None]] = set()
         self._observer = observer or TurnObserver()
@@ -177,7 +181,9 @@ class TurnRunService:
         self._cut.update(cutting)
         for task in cutting:
             task.cancel()
-        _, stuck = await asyncio.wait(late, timeout=self._drain_settle_seconds)
+        _, stuck = await asyncio.wait(
+            late, timeout=self._write_protect_seconds + self._drain_settle_seconds
+        )
         if stuck:
             logger.warning(
                 "멈추지 않은 턴이 있어 그대로 둡니다: 턴=%s",

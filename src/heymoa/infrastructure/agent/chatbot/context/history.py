@@ -16,7 +16,7 @@ from heymoa.infrastructure.agent.chatbot.tool_output import is_bounded
 from heymoa.infrastructure.agent.chatbot.visible_text import to_visible_text
 from heymoa.infrastructure.rendering.data_tags import fence, notice
 
-__all__ = ["ABORTED", "fold_history"]
+__all__ = ["ABORTED", "UNKNOWN_RESULT", "fold_history"]
 
 ABORTED = "(이 도구는 실행되지 않았습니다. 앞선 대화가 중간에 끊겼습니다)"
 """답 없는 `tool_call`에 채워 넣는 답입니다.
@@ -27,6 +27,17 @@ ABORTED = "(이 도구는 실행되지 않았습니다. 앞선 대화가 중간�
 끝납니다. 사용자에게는 복구할 방법이 없습니다.
 
 지우는 대신 채우는 이유는 무엇을 하려다 끊겼는지가 이력에 남아야 하기 때문입니다.
+"""
+
+UNKNOWN_RESULT = (
+    "(이 작업이 중간에 끊겨서 실행됐는지 알 수 없습니다. 외부 서비스에 쓰기가 이미 반영됐을 수 있습니다."
+    " 같은 쓰기를 다시 하기 전에 조회 도구로 이미 있는지 확인하고, 사용자에게 확인되지 않았다고"
+    " 알려 주세요)"
+)
+"""승인된 쓰기가 들어 있을 수 있는 핸드오프가 끊겼을 때 `ABORTED` 대신 채우는 답입니다.
+
+핸드오프 안의 승인과 도구 실행은 하위 그래프의 state 에만 있어 여기서 쓰기가 나갔는지 가를 수
+없습니다. 「실행되지 않았다」고 하면 모델이 사용자의 재승인을 받아 같은 쓰기를 한 번 더 냅니다.
 """
 
 DEMOTED = "({tool} 결과는 오래돼서 접었습니다. 필요하면 다시 부르세요)"
@@ -60,7 +71,7 @@ def _fence_unbounded(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
 
 
 def _with_missing_answers(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
-    """답 없는 `tool_call`마다 답을 채웁니다. 이유는 `ABORTED`에 있습니다.
+    """답 없는 `tool_call`마다 답을 채웁니다. 이유는 `ABORTED`에 있고, 핸드오프는 `UNKNOWN_RESULT` 입니다.
 
     답을 자리로 짝짓습니다. 이력 전체에서 `tool_call_id`를 모아 두면, 같은 id가
     뒤에서 다시 쓰였을 때 앞선 답을 이번 호출의 답으로 잘못 읽습니다. 그러면 고쳐야 할
@@ -89,11 +100,19 @@ def _with_missing_answers(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
 
 
 def _missing_answers(calls: Sequence[Any], responded: set[str]) -> Iterator[ToolMessage]:
+    # 핸드오프 이름 규약의 임자(`handoff/tool.py`)가 오케스트레이터 패키지를 import 해서 늦게 가져옵니다.
+    from heymoa.infrastructure.agent.chatbot.branches.handoff.tool import is_handoff
+
     for call in calls:
         call_id = str(call.get("id") or "")
         if call_id and call_id not in responded:
+            name = call.get("name")
+            unknown = isinstance(name, str) and is_handoff(name)
             yield ToolMessage(
-                content=notice(ABORTED), tool_call_id=call_id, name=call.get("name"), status="error"
+                content=notice(UNKNOWN_RESULT if unknown else ABORTED),
+                tool_call_id=call_id,
+                name=name,
+                status="error",
             )
 
 

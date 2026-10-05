@@ -10,6 +10,7 @@ import yaml
 from pydantic import ValidationError
 
 from heymoa.application.policies.nodes import Capability
+from heymoa.application.policies.runtime import WRITE_PROTECT_SECONDS
 from heymoa.infrastructure.policies import loading
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.paths import ROOT
@@ -244,4 +245,6 @@ def test_종료_예산이_ecs_stop_timeout_안에_든다() -> None:
     drain = load_policies().chat_drain
     close_margin = 10
 
-    assert drain.seconds + drain.settle_seconds + close_margin <= stop_timeout
+    assert (
+        drain.seconds + WRITE_PROTECT_SECONDS + drain.settle_seconds + close_margin <= stop_timeout
+    )
