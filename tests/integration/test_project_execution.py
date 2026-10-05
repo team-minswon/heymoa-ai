@@ -36,7 +36,7 @@ from heymoa.infrastructure.persistence.database.transaction_runner import Transa
 from heymoa.infrastructure.persistence.runs.project_analysis_run_dao import ProjectAnalysisRunDao
 from heymoa.infrastructure.persistence.runs.project_archive import input_version
 from heymoa.infrastructure.server.project_notifier import HttpProjectResultNotifier
-from tests.doubles.run_claims import claim, drop, drops, reclaim_expired, releases
+from tests.doubles.run_claims import claim, drop, drops, reclaim_expired, releases, renews
 from tests.factories.policies import RUN_LEASE
 from tests.integration import test_project_analysis_runs as storage
 
@@ -636,3 +636,38 @@ async def test_갱신이_켜진_claim_은_갱신_TTL_로_적힙니다(
 
     assert row.claimed_until is not None
     assert row.claimed_until - datetime.now(UTC) < timedelta(seconds=RENEWAL.ttl_seconds + 1)
+
+
+class _RenewBroken(ProjectAnalysisRunDao):
+    """담당 기한을 늘리는 쓰기만 실패합니다 — DB 만 끊긴 일꾼의 모양입니다."""
+
+    async def update(
+        self,
+        run_id: Tsid,
+        change: Callable[[ProjectAnalysisRunDto, datetime], ProjectAnalysisRunDto],
+    ) -> ProjectAnalysisRunDto:
+        before = await self.find_by_id(run_id)
+        if before is not None and renews(before, change):
+            raise OSError("db down")
+        return await super().update(run_id, change)
+
+
+async def test_갱신_쓰기가_연속_실패해_허용을_넘기면_생성을_취소하고_거짓입니다(
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
+) -> None:
+    """확인 불가를 소유권 상실과 다른 길로 보내면 예외가 올라 메시지가 재시도 횟수를 씁니다."""
+    generation, notifier = Generation(), Notifier()
+    generation.release = anyio.Event()
+    outcomes: list[RenewalOutcome] = []
+    service = build(
+        database,
+        generation,
+        notifier,
+        runs=_RenewBroken(database),
+        lease_renewal=RENEWAL,
+        report_renewal=lambda outcome, _interval: outcomes.append(outcome),
+    )
+
+    delivered = await service.execute_queued(job.request, REQUESTED_AT)
+
+    assert (delivered, notifier.runs, outcomes[-1]) == (False, [], "unconfirmed")

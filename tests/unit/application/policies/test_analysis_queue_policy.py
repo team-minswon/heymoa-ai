@@ -44,3 +44,8 @@ def test_TTL_이_가시성에서_연장_주기를_뺀_값_이상이면_거절합
 def test_연속_실패_허용은_TTL_안의_주기_수에서_하나를_뺀_값입니다() -> None:
     """네 번째 실패(60초)에 멈춰야 다섯 번째 주기(75초)에 임대가 끝나는 것을 모르는 채 쓰지 않습니다."""
     assert LeaseRenewalPolicy(**RENEWAL).unconfirmed_after_failures == 4
+
+
+def test_갱신_주기의_세_배와_같은_TTL_은_받고_연속_실패_허용은_둘입니다() -> None:
+    """경계값입니다. 두 번째 실패(30초)에 멈춰야 세 번째 주기(45초)에 임대가 끝나는 것을 모르는 채 쓰지 않습니다."""
+    assert LeaseRenewalPolicy(ttl_seconds=45, every_seconds=15).unconfirmed_after_failures == 2

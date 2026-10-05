@@ -625,6 +625,21 @@ def _outcomes() -> tuple[list[RenewalOutcome], ReportRenewal]:
     return seen, lambda outcome, _interval: seen.append(outcome)
 
 
+class Renewals(MemoryRuns):
+    """담당 기한을 늘린 쓰기만 셉니다."""
+
+    renewals = 0
+
+    async def update(
+        self,
+        run_id: Tsid,
+        change: Callable[[MeetingAnalysisRunDto, datetime], MeetingAnalysisRunDto],
+    ) -> MeetingAnalysisRunDto:
+        if renews(self.rows[run_id], change):
+            self.renewals += 1
+        return await super().update(run_id, change)
+
+
 async def test_갱신_중_다른_태스크가_넘겨받으면_생성을_취소하고_거짓입니다(
     request_body: MeetingAnalysisRequestDto,
 ) -> None:
@@ -714,19 +729,7 @@ async def test_갱신_쓰기가_한_번_실패해도_생성은_계속됩니다(
 async def test_갱신이_켜지면_claim_이_갱신_TTL_로_적히고_종결_뒤에는_더_늘리지_않습니다(
     request_body: MeetingAnalysisRequestDto,
 ) -> None:
-    class Counting(MemoryRuns):
-        renewals = 0
-
-        async def update(
-            self,
-            run_id: Tsid,
-            change: Callable[[MeetingAnalysisRunDto, datetime], MeetingAnalysisRunDto],
-        ) -> MeetingAnalysisRunDto:
-            if renews(self.rows[run_id], change):
-                self.renewals += 1
-            return await super().update(run_id, change)
-
-    runs = Counting()
+    runs = Renewals()
     claimed: list[datetime | None] = []
 
     class Peeking(Generation):
@@ -754,21 +757,58 @@ async def test_갱신이_켜지면_claim_이_갱신_TTL_로_적히고_종결_뒤
 async def test_갱신을_끄면_claim_이_lease_seconds_로_적히고_갱신_쓰기가_없습니다(
     request_body: MeetingAnalysisRequestDto,
 ) -> None:
-    class Counting(MemoryRuns):
-        renewals = 0
-
-        async def update(
-            self,
-            run_id: Tsid,
-            change: Callable[[MeetingAnalysisRunDto, datetime], MeetingAnalysisRunDto],
-        ) -> MeetingAnalysisRunDto:
-            if renews(self.rows[run_id], change):
-                self.renewals += 1
-            return await super().update(run_id, change)
-
-    runs = Counting()
+    runs = Renewals()
 
     await _service(runs, Generation(runs)).execute_queued(request_body, NOW)
 
     [run] = runs.rows.values()
     assert (run.claimed_until, runs.renewals) == (NOW + timedelta(seconds=LEASE_SECONDS), 0)
+
+
+async def test_생성이_예외로_끝나면_갱신_루프도_같이_끝납니다(
+    request_body: MeetingAnalysisRequestDto,
+) -> None:
+    """루프가 남으면 놓은 담당을 다시 늘려, 다음 수신이 끊긴 실행을 TTL 만큼 늦게 넘겨받습니다."""
+    runs = Renewals()
+
+    class BrokenLater(Generation):
+        async def generate_regions(
+            self, job: MeetingAnalysisJobDto, failure: RegionFailureDto | None
+        ) -> AsyncGenerator[
+            tuple[AnalysisRegion, RegionSuccessDto[RegionResult] | RegionFailureDto]
+        ]:
+            await asyncio.sleep(0.12)
+            raise RuntimeError("모델 경로가 깨졌습니다")
+            yield  # pragma: no cover
+
+    with pytest.raises(RuntimeError):
+        await _service(runs, BrokenLater(runs), lease_renewal=RENEWAL).execute_queued(
+            request_body, NOW
+        )
+    after = runs.renewals
+    await asyncio.sleep(0.12)
+
+    assert (after >= 1, runs.renewals) == (True, after)
+
+
+async def test_종료로_취소되면_갱신_루프가_취소를_삼키지_않고_접수로_되돌립니다(
+    request_body: MeetingAnalysisRequestDto,
+) -> None:
+    """갱신 태스크가 잠든 사이 온 취소입니다. 묶음으로 올라오면 취소 분기를 못 타 되돌리기가 빠집니다."""
+    runs = MemoryRuns()
+    generation = Blocking(runs)
+    released: list[ReleaseOutcome] = []
+    service = _service(runs, generation, report_release=released.append, lease_renewal=RENEWAL)
+    running = asyncio.create_task(service.execute_queued(request_body, NOW))
+    await asyncio.sleep(0.12)
+
+    running.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await running
+
+    [run] = runs.rows.values()
+    assert (generation.cancelled, run.status, released) == (
+        True,
+        MeetingRunStatus.ACCEPTED,
+        ["released"],
+    )

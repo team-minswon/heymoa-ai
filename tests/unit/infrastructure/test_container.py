@@ -236,3 +236,13 @@ def test_SQS_클라이언트_설정이_정책의_시한과_시도_횟수를_싣�
         queue.read_timeout_seconds,
         {"total_max_attempts": queue.max_attempts, "mode": "standard"},
     )
+
+
+def test_임대_갱신_플래그를_끄면_lane_에_갱신_정책을_안_넘긴다() -> None:
+    """되돌리는 손잡이입니다. 끈 lane 은 claim 때 한 번 적는 옛 임대로 돕니다."""
+    from heymoa.infrastructure.container.analysis_lanes import _lease_renewal
+
+    assert (
+        _lease_renewal(RuntimeSettings(ANALYSIS_LEASE_RENEWAL_ENABLED=False), POLICIES),
+        _lease_renewal(RuntimeSettings(ANALYSIS_LEASE_RENEWAL_ENABLED=True), POLICIES),
+    ) == (None, POLICIES.analysis_queue.lease_renewal)
