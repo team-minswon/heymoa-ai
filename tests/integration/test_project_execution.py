@@ -30,11 +30,12 @@ from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.project_analysis.project_execution_service import (
     ProjectExecutionService,
 )
+from heymoa.application.services.run_claims import RunEvent
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.runs.project_analysis_run_dao import ProjectAnalysisRunDao
 from heymoa.infrastructure.persistence.runs.project_archive import input_version
 from heymoa.infrastructure.server.project_notifier import HttpProjectResultNotifier
-from tests.doubles.run_claims import claim, drops, reclaim_expired, releases
+from tests.doubles.run_claims import claim, drop, drops, reclaim_expired, releases
 from tests.factories.policies import RUN_LEASE
 from tests.integration import test_project_analysis_runs as storage
 
@@ -88,6 +89,7 @@ def build(
     monotonic: Callable[[], float] = time.perf_counter,
     runs: ProjectAnalysisRunDao | None = None,
     lease_seconds: float = RUN_LEASE,
+    report_event: Callable[[RunEvent], None] | None = None,
 ) -> ProjectExecutionService:
     return ProjectExecutionService(
         runs or ProjectAnalysisRunDao(database),
@@ -97,6 +99,7 @@ def build(
         input_version_factory=input_version,
         lease_seconds=lease_seconds,
         report_stage=report_stage,
+        report_event=report_event,
         monotonic=monotonic,
     )
 
@@ -495,3 +498,32 @@ async def test_거절이_아닌_실패는_예외로_올려_메시지를_남깁�
         service = build(database, Generation(), HttpProjectResultNotifier(client))  # type: ignore[arg-type]
         with pytest.raises(httpx.HTTPStatusError):
             await service.execute_queued(job.request, REQUESTED_AT)
+
+
+async def test_담당이_남으면_busy_지나면_재시작_인수를_사건으로_셉니다(
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
+) -> None:
+    runs = ProjectAnalysisRunDao(database)
+    await runs.get_or_create(job)
+    dead = new_tsid()
+    await runs.update(job.run_id, claim(dead, 60))
+    events: list[RunEvent] = []
+    service = build(database, Generation(), Notifier(), report_event=events.append)
+
+    await service.execute_queued(job.request, REQUESTED_AT)
+    await runs.update(job.run_id, drop(dead))
+    await service.execute_queued(job.request, REQUESTED_AT)
+
+    assert events == ["busy", "takeover_restart"]
+
+
+async def test_종결_결과의_재배달을_사건으로_셉니다(
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
+) -> None:
+    events: list[RunEvent] = []
+    service = build(database, Generation(), Notifier(), report_event=events.append)
+    await service.execute_queued(job.request, REQUESTED_AT)
+
+    await service.execute_queued(job.request, REQUESTED_AT)
+
+    assert events == ["callback_resent"]

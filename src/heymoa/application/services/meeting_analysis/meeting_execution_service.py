@@ -29,7 +29,7 @@ from heymoa.application.interfaces.meeting_runs import MeetingAnalysisRunReposit
 from heymoa.application.interfaces.transcript_search import TranscriptIndexer
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.failure_sites import failure_where
-from heymoa.application.services.run_claims import let_go
+from heymoa.application.services.run_claims import RunEvent, let_go
 from heymoa.application.services.task_groups import unwrap_error
 
 __all__ = ["MeetingExecutionService", "ReleaseOutcome"]
@@ -57,6 +57,7 @@ class MeetingExecutionService:
         lease_seconds: float,
         report_regions: Callable[[MeetingAnalysisRunDto], None] | None = None,
         report_release: Callable[[ReleaseOutcome], None] | None = None,
+        report_event: Callable[[RunEvent], None] | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._runs = runs
@@ -69,6 +70,7 @@ class MeetingExecutionService:
         self._lease_seconds = lease_seconds
         self._report_regions = report_regions
         self._report_release = report_release
+        self._report_event = report_event
         self._clock = clock
 
     async def accept(self, request: MeetingAnalysisRequestDto) -> MeetingAnalysisRunDto:
@@ -130,6 +132,7 @@ class MeetingExecutionService:
         logger.info(
             "server 에 없는 회의 분석 요청의 보관 결과를 다시 보냅니다: run_id=%s", run.run_id
         )
+        self._report_run_event("callback_resent")
         await self._notify_result(run, target)
         return True
 
@@ -151,6 +154,7 @@ class MeetingExecutionService:
         if taken is None:
             return run, False
         if taken.status is not MeetingRunStatus.ACCEPTED:
+            self._report_run_event("callback_resent")
             await self._notify_result(taken, request.callback)
             return taken, True
         return await self._run(
@@ -235,11 +239,14 @@ class MeetingExecutionService:
                 run.claimed_by,
                 run.claimed_until,
             )
+            self._report_run_event("busy")
         elif taken.status is MeetingRunStatus.ACCEPTED:
             logger.warning("끊긴 회의 분석을 처음부터 다시 돌립니다: run_id=%s", run.run_id)
+            self._report_run_event("takeover_restart")
         else:
             # 정상 종료가 아닙니다 — 남은 영역이 `EXECUTION_INTERRUPTED` 로 굳고 사용자가 새 요청을 넣어야 풀립니다.
             logger.warning("끊긴 회의 분석을 중단으로 종결했습니다: run_id=%s", run.run_id)
+            self._report_run_event("takeover_interrupt")
             self._report(taken)
         return taken
 
@@ -337,6 +344,9 @@ class MeetingExecutionService:
 
     def _report_released(self, outcome: ReleaseOutcome) -> None:
         _report_quietly(self._report_release, outcome)
+
+    def _report_run_event(self, event: RunEvent) -> None:
+        _report_quietly(self._report_event, event)
 
     async def _load(self, run_id: Tsid) -> MeetingAnalysisRunDto:
         run = await self._runs.find_by_id(run_id)

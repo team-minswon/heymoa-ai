@@ -6,6 +6,7 @@
 import asyncio
 import logging
 from collections.abc import AsyncGenerator, Callable
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -35,6 +36,7 @@ from heymoa.application.services.meeting_analysis.meeting_execution_service impo
     MeetingExecutionService,
     ReleaseOutcome,
 )
+from heymoa.application.services.run_claims import RunEvent
 
 REGIONS = frozenset({AnalysisRegion.RELATIONS, AnalysisRegion.EVALUATION})
 NOW = datetime(2026, 9, 29, 10, tzinfo=UTC)
@@ -161,6 +163,7 @@ def _service(
     generation: Generation,
     report_release: Callable[[ReleaseOutcome], None] | None = None,
     notifier: Notifier | None = None,
+    report_event: Callable[[RunEvent], None] | None = None,
 ) -> MeetingExecutionService:
     return MeetingExecutionService(
         runs,
@@ -172,6 +175,7 @@ def _service(
         indexing_timeout_seconds=1.0,
         lease_seconds=LEASE_SECONDS,
         report_release=report_release,
+        report_event=report_event,
         clock=runs.clock,
     )
 
@@ -474,3 +478,62 @@ async def test_넘겨받힌_뒤의_늦은_쓰기는_소유자_비교에_막혀_�
 
     [run] = runs.rows.values()
     assert (delivered, run.status, run.results) == (False, MeetingRunStatus.ACCEPTED, ())
+
+
+async def test_담당이_남은_실행은_busy_사건으로_셉니다(
+    request_body: MeetingAnalysisRequestDto,
+) -> None:
+    runs = MemoryRuns()
+    events: list[RunEvent] = []
+    await _running(runs, request_body, Tsid(77))
+
+    await _service(runs, Generation(runs), report_event=events.append).execute_queued(
+        request_body, NOW
+    )
+
+    assert events == ["busy"]
+
+
+async def test_담당이_지난_실행의_재시작_인수를_사건으로_셉니다(
+    request_body: MeetingAnalysisRequestDto,
+) -> None:
+    runs = MemoryRuns()
+    events: list[RunEvent] = []
+    await _running(runs, request_body, Tsid(77))
+    runs.clock.now = NOW + timedelta(seconds=LEASE_SECONDS)
+
+    await _service(runs, Generation(runs), report_event=events.append).execute_queued(
+        request_body, NOW
+    )
+
+    assert events == ["takeover_restart"]
+
+
+async def test_두_번째로_끊긴_실행의_중단_인수를_사건으로_셉니다(
+    request_body: MeetingAnalysisRequestDto,
+) -> None:
+    runs = MemoryRuns()
+    events: list[RunEvent] = []
+    running = await _running(runs, request_body, Tsid(77))
+    runs.rows[running.run_id] = replace(running, restarted=True)
+    runs.clock.now = NOW + timedelta(seconds=LEASE_SECONDS)
+
+    await _service(runs, Generation(runs), report_event=events.append).execute_queued(
+        request_body, NOW
+    )
+
+    assert events == ["takeover_interrupt"]
+
+
+async def test_종결_결과의_재배달과_본문_없음_재전송을_사건으로_셉니다(
+    request_body: MeetingAnalysisRequestDto,
+) -> None:
+    runs = MemoryRuns()
+    events: list[RunEvent] = []
+    service = _service(runs, Generation(runs), report_event=events.append)
+    await service.execute_queued(request_body, NOW)
+
+    await service.execute_queued(request_body, NOW)
+    await service.resend_archived(request_body.request_id, _target)
+
+    assert events == ["callback_resent", "callback_resent"]

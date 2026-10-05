@@ -31,7 +31,7 @@ from heymoa.application.interfaces.project_analysis import (
 )
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.failure_sites import failure_where
-from heymoa.application.services.run_claims import let_go
+from heymoa.application.services.run_claims import RunEvent, let_go
 
 __all__ = ["ProjectExecutionService"]
 
@@ -52,6 +52,7 @@ class ProjectExecutionService:
         input_version_factory: Callable[[ProjectInputDto], str],
         lease_seconds: float,
         report_stage: Callable[[ProjectStageReportDto], None] | None = None,
+        report_event: Callable[[RunEvent], None] | None = None,
         monotonic: Callable[[], float] = time.perf_counter,
     ) -> None:
         self._runs = runs
@@ -61,6 +62,7 @@ class ProjectExecutionService:
         self._input_version = input_version_factory
         self._lease_seconds = lease_seconds
         self._report_stage = report_stage
+        self._report_event = report_event
         self._monotonic = monotonic
 
     async def execute_queued(
@@ -78,6 +80,7 @@ class ProjectExecutionService:
         if taken is None:
             return False
         if taken.status is not ProjectRunStatus.ACCEPTED:
+            self._report_run_event("callback_resent")
             await self._notify(taken, request.callback)
             return True
         return await self._run(
@@ -114,6 +117,7 @@ class ProjectExecutionService:
         logger.info(
             "server 에 없는 프로젝트 분석 요청의 보관 결과를 다시 보냅니다: run_id=%s", run.run_id
         )
+        self._report_run_event("callback_resent")
         await self._notify(run, target)
         return True
 
@@ -199,11 +203,14 @@ class ProjectExecutionService:
                 run.run_id,
                 run.claimed_by,
             )
+            self._report_run_event("busy")
         elif taken.status is ProjectRunStatus.ACCEPTED:
             logger.warning("끊긴 프로젝트 분석을 처음부터 다시 돌립니다: run_id=%s", run.run_id)
+            self._report_run_event("takeover_restart")
         else:
             # 정상 종료가 아닙니다 — 결과가 `EXECUTION_INTERRUPTED` 로 굳고 사용자가 새 요청을 넣어야 풀립니다.
             logger.warning("끊긴 프로젝트 분석을 중단으로 종결했습니다: run_id=%s", run.run_id)
+            self._report_run_event("takeover_interrupt")
         return taken
 
     async def _release_after_shutdown(
@@ -237,6 +244,19 @@ class ProjectExecutionService:
                 )
                 return
         logger.warning("종료로 끊긴 프로젝트 분석을 되돌리다 시간을 넘겼습니다: run_id=%s", run_id)
+
+    def _report_run_event(self, event: RunEvent) -> None:
+        """관측 실패가 실행을 깨지 않게 합니다."""
+        if self._report_event is None:
+            return
+        try:
+            self._report_event(event)
+        except Exception as error:
+            logger.debug(
+                "프로젝트 분석 관측 실패: error_type=%s %s",
+                type(error).__name__,
+                failure_where(error),
+            )
 
     async def _accept(self, job: ProjectAnalysisJobDto) -> ProjectAnalysisRunDto:
         with self._measure("accept", job.request.purpose) as report:

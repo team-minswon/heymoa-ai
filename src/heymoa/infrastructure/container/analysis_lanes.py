@@ -64,6 +64,7 @@ from heymoa.infrastructure.llm.prompts import (
     PromptSource,
 )
 from heymoa.infrastructure.llm.registry import ModelRegistry
+from heymoa.infrastructure.observability.analysis_runs import AnalysisRunObserver
 from heymoa.infrastructure.observability.knowledge_graph import (
     MeasuredGraphTraverser,
     TraversalObserver,
@@ -228,6 +229,7 @@ def build_meeting_analysis(
         lease_seconds=policies.meeting_analysis.lease_seconds,
         report_regions=observer.report_regions,
         report_release=observer.report_release,
+        report_event=AnalysisRunObserver("meeting").report_event,
     )
 
 
@@ -288,4 +290,5 @@ def build_project_analysis(
         input_version_factory=project_input_version,
         lease_seconds=policies.project_analysis.lease_seconds,
         report_stage=ProjectAnalysisObserver().report_stage,
+        report_event=AnalysisRunObserver("project").report_event,
     )
