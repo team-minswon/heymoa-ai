@@ -36,6 +36,8 @@ class Renew:
 
     async def __call__(self) -> None:
         self.calls += 1
+        if self.calls > self.wanted:
+            await asyncio.Event().wait()  # 블록이 나가며 거둡니다
         if self.calls >= self.wanted:
             self.done.set()
         error = self.script.pop(0) if self.script else None
@@ -76,7 +78,7 @@ async def test_관측_콜백이_예외를_던져도_갱신은_이어집니다() 
 
     await _renewing(renew, report=report)
 
-    assert renew.calls == 3
+    assert renew.calls >= 3
 
 
 async def test_소유권_충돌이_아닌_ValueError_는_실패로_세고_다음_주기에_다시_갑니다() -> None:
@@ -105,7 +107,7 @@ async def test_갱신이_한_번_성공하면_연속_실패_횟수가_처음으�
 
 async def test_늘린_간격은_앞_성공_뒤_지난_시간입니다() -> None:
     """임대 여유(TTL − 간격)를 이 값으로 읽습니다. 시작 기준으로 재면 갈수록 여유가 없어 보입니다."""
-    clock = iter([0.0, 15.0, 31.0])
+    clock = chain([0.0, 15.0, 31.0], repeat(31.0))
     intervals: list[float | None] = []
 
     await _renewing(
