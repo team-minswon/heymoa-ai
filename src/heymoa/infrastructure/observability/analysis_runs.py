@@ -34,7 +34,10 @@ class AnalysisRunObserver:
         self._events.add(1, {"analysis": self._analysis, "event": event})
 
     def report_renewal(self, outcome: RenewalOutcome, interval_seconds: float | None) -> None:
-        """갱신 결과와, 늘렸을 때는 앞 성공 뒤 지난 초입니다. 임대 여유는 TTL 에서 이 간격을 뺀 값입니다."""
+        """갱신 결과와, 늘렸을 때는 앞 성공 뒤 지난 초입니다. 임대 여유는 TTL 에서 이 간격을 뺀 값입니다.
+
+        `failed` 는 쓰기가 오류로 돌아온 것, `timed_out` 은 확인 시한까지 안 돌아온 것(잠금·슬롯 대기)입니다.
+        """
         self._renewals.add(1, {"analysis": self._analysis, "outcome": outcome})
         if interval_seconds is not None:
             self._renewal_interval.record(interval_seconds, {"analysis": self._analysis})

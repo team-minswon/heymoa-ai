@@ -22,11 +22,13 @@ type RunEvent = Literal["takeover_restart", "takeover_interrupt", "busy", "callb
 """실행 서비스가 관측에 알리는 드문 사건입니다(APP-872). 담당 기한이 지난 실행을 처음부터 다시 돌림 ·
 중단으로 닫음 · 담당이 남아 건드리지 않음 · 보관된 종결 결과를 다시 보냄."""
 
-type RenewalOutcome = Literal["renewed", "failed", "lost", "unconfirmed"]
-"""갱신 한 번의 결과입니다(APP-873). 늘림 · 쓰기 오류(다음 주기에 다시) · 소유권 상실 · 연속 실패로 확인 불가."""
+type RenewalOutcome = Literal["renewed", "failed", "timed_out", "lost", "unconfirmed"]
+"""갱신 한 번의 결과입니다(APP-873). 늘림 · 쓰기 오류(다음 주기에 다시) · 확인 시한까지 쓰기가 안 돌아옴 ·
+소유권 상실 · 마지막 성공 뒤 시한이 지나 확인 불가."""
 
 type ReportRenewal = Callable[[RenewalOutcome, float | None], None]
-"""결과와, 늘렸을 때는 앞 성공 뒤 지난 초입니다. 간격이 길어지면 루프가 멈춘 것이고 선점될 수 있습니다."""
+"""결과와, 늘렸을 때는 앞 성공 뒤 지난 초(갱신 시작 시각 기준)입니다. 간격이 길어지면 루프가 멈춘 것이고 선점될 수
+있습니다."""
 
 logger = logging.getLogger(__name__)
 
@@ -79,17 +81,19 @@ async def _renew_until_cancelled(
     renewed_at = monotonic()
     while True:
         await sleep(policy.every_seconds)
-        # 쓰기가 잠금 대기에 매달려도 확인 시한은 마지막 성공 기준입니다. 넘기면 시한 초과가 실패로 잡힙니다.
-        remaining = policy.unconfirmed_after_seconds - (monotonic() - renewed_at)
+        # 확인 시한은 마지막 성공 갱신의 **시작** 기준입니다. 보관소 시계(`now()`)가 트랜잭션 시작 시각이라
+        # 잠금을 오래 기다린 뒤 성공해도 임대는 시작 시각부터 TTL 입니다.
+        started = monotonic()
+        remaining = policy.unconfirmed_after_seconds - (started - renewed_at)
         try:
-            with anyio.fail_after(max(remaining, 0.0)):
-                await renew()
+            await _write_within(renew, max(remaining, 0.0))
         except conflict as error:
             logger.info("담당을 잃어 이 실행을 멈춥니다: run_id=%s reason=%s", run_id, error)
             _report_renewal(report, "lost")
             raise
         except Exception as error:
             failures += 1
+            timed_out = isinstance(error, TimeoutError)
             logger.warning(
                 "담당 기한을 못 늘렸습니다: run_id=%s failures=%d error_type=%s %s",
                 run_id,
@@ -97,7 +101,7 @@ async def _renew_until_cancelled(
                 type(error).__name__,
                 failure_where(error),
             )
-            _report_renewal(report, "failed")
+            _report_renewal(report, "timed_out" if timed_out else "failed")
             unconfirmed_for = monotonic() - renewed_at
             if unconfirmed_for >= policy.unconfirmed_after_seconds:
                 logger.warning(
@@ -110,10 +114,20 @@ async def _renew_until_cancelled(
                 _report_renewal(report, "unconfirmed")
                 raise LeaseUnconfirmedError("담당 기한 갱신이 연속 실패했습니다") from error
         else:
-            now = monotonic()
-            _report_renewal(report, "renewed", now - renewed_at)
-            renewed_at = now
+            _report_renewal(report, "renewed", started - renewed_at)
+            renewed_at = started
             failures = 0
+
+
+async def _write_within(renew: Callable[[], Awaitable[object]], seconds: float) -> None:
+    """쓰기를 따로 띄워 시한만큼만 기다립니다. 보관소는 취소를 받아도 빌린 자리를 정리할 때까지 돌아오지
+    않으므로, 그 정리를 기다리면 임대가 끝난 뒤에도 생성이 돕니다. 늦은 쓰기는 보관소가 알아서 거둡니다."""
+    write = asyncio.ensure_future(renew())
+    done, _ = await asyncio.wait({write}, timeout=seconds)
+    if not done:
+        write.cancel()
+        raise TimeoutError("담당 기한 갱신이 확인 시한 안에 돌아오지 않았습니다")
+    write.result()
 
 
 def _report_renewal(

@@ -89,7 +89,7 @@ def test_관측_클래스를_만들면_갱신_결과_네_값이_0_입니다() ->
 
     assert metrics.series("heymoa.analysis_run.lease_renewal") == {
         (("analysis", "meeting"), ("outcome", outcome)): 0
-        for outcome in ("renewed", "failed", "lost", "unconfirmed")
+        for outcome in ("renewed", "failed", "timed_out", "lost", "unconfirmed")
     }
 
 

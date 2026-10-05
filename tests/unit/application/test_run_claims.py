@@ -63,6 +63,9 @@ async def _renewing(
         monotonic=monotonic,
     ):
         await renew.done.wait()
+        # 쓰기는 따로 띄운 태스크라, 마지막 결과가 보고될 때까지 한두 번 양보합니다.
+        for _ in range(3):
+            await asyncio.sleep(0)
 
 
 async def test_관측_콜백이_예외를_던져도_갱신은_이어집니다() -> None:
@@ -102,8 +105,7 @@ async def test_갱신이_한_번_성공하면_연속_실패_횟수가_처음으�
 
 async def test_늘린_간격은_앞_성공_뒤_지난_시간입니다() -> None:
     """임대 여유(TTL − 간격)를 이 값으로 읽습니다. 시작 기준으로 재면 갈수록 여유가 없어 보입니다."""
-    # 시작 · (주기마다) 남은 확인 시간 계산 → 성공 시각 순으로 읽습니다.
-    clock = iter([0.0, 15.0, 15.0, 31.0, 31.0])
+    clock = iter([0.0, 15.0, 31.0])
     intervals: list[float | None] = []
 
     await _renewing(
@@ -135,4 +137,4 @@ async def test_갱신_쓰기가_반환하지_않아도_확인_시한에_멈춥�
         ):
             await asyncio.Event().wait()
 
-    assert outcomes == ["failed", "unconfirmed"]
+    assert outcomes == ["timed_out", "unconfirmed"]
