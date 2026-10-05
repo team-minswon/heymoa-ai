@@ -527,3 +527,17 @@ async def test_종결_결과의_재배달을_사건으로_셉니다(
     await service.execute_queued(job.request, REQUESTED_AT)
 
     assert events == ["callback_resent"]
+
+
+async def test_시작과_종결_로그에_요청_ID_를_남깁니다(
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto, caplog: Any
+) -> None:
+    with caplog.at_level(logging.INFO):
+        await build(database, Generation(), Notifier()).execute_queued(job.request, REQUESTED_AT)
+
+    lines = [
+        r.getMessage()
+        for r in caplog.records
+        if r.getMessage().startswith(("프로젝트 분석 실행 시작", "프로젝트 분석 종결"))
+    ]
+    assert len(lines) == 2 and all(f"request_id={job.request.request_id}" in line for line in lines)

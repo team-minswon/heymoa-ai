@@ -154,7 +154,9 @@ class MeetingExecutionService:
         if taken is None:
             return run, False
         if taken.status is not MeetingRunStatus.ACCEPTED:
-            self._report_run_event("callback_resent")
+            if run.status is MeetingRunStatus.TERMINAL:
+                # 종결 결과의 재배달입니다. 중단으로 막 닫은 실행은 처음 보내는 것이라 세지 않습니다.
+                self._report_run_event("callback_resent")
             await self._notify_result(taken, request.callback)
             return taken, True
         return await self._run(
@@ -184,8 +186,9 @@ class MeetingExecutionService:
             return await self._load(job.run_id), False
         started = self._clock()
         logger.info(
-            "회의 분석 실행 시작: run_id=%s owner=%s queued_ms=%s ready_ms=%d",
+            "회의 분석 실행 시작: run_id=%s request_id=%s owner=%s queued_ms=%s ready_ms=%d",
             run.run_id,
+            run.request_id,
             owner,
             _elapsed_ms(requested_at, started) if requested_at else "-",
             _elapsed_ms(waiting, started),
@@ -380,16 +383,18 @@ def _log_regions(run: MeetingAnalysisRunDto) -> None:
     succeeded = [item.region.value for item in run.results if item.failure is None]
     if not failed:
         logger.info(
-            "회의 분석 종결: run_id=%s succeeded=%d regions=%s",
+            "회의 분석 종결: run_id=%s request_id=%s succeeded=%d regions=%s",
             run.run_id,
+            run.request_id,
             len(succeeded),
             ",".join(succeeded) or "none",
         )
         return
     logger.warning(
-        "회의 분석 종결에 실패 영역이 있습니다: run_id=%s note_id=%s succeeded=%d failed=%d "
-        "succeeded_regions=%s failures=%s",
+        "회의 분석 종결에 실패 영역이 있습니다: run_id=%s request_id=%s note_id=%s succeeded=%d "
+        "failed=%d succeeded_regions=%s failures=%s",
         run.run_id,
+        run.request_id,
         run.note_id,
         len(succeeded),
         len(failed),

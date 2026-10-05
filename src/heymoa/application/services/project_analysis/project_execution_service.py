@@ -80,7 +80,9 @@ class ProjectExecutionService:
         if taken is None:
             return False
         if taken.status is not ProjectRunStatus.ACCEPTED:
-            self._report_run_event("callback_resent")
+            if run.status is ProjectRunStatus.TERMINAL:
+                # 종결 결과의 재배달입니다. 중단으로 막 닫은 실행은 처음 보내는 것이라 세지 않습니다.
+                self._report_run_event("callback_resent")
             await self._notify(taken, request.callback)
             return True
         return await self._run(
@@ -138,8 +140,9 @@ class ProjectExecutionService:
             logger.info("다른 태스크가 먼저 시작한 프로젝트 분석입니다: run_id=%s", job.run_id)
             return False
         logger.info(
-            "프로젝트 분석 실행 시작: run_id=%s owner=%s queued_ms=%d",
+            "프로젝트 분석 실행 시작: run_id=%s request_id=%s owner=%s queued_ms=%d",
             run.run_id,
+            run.request_id,
             owner,
             _elapsed_ms(requested_at, datetime.now(UTC)),
         )
@@ -175,7 +178,14 @@ class ProjectExecutionService:
             else ProjectSuccessDto(self._identifier(), result)
         )
         with self._measure("save_result", run.purpose, run.run_id):
-            return await self._runs.update_result(run.run_id, owner, outcome)
+            run = await self._runs.update_result(run.run_id, owner, outcome)
+        logger.info(
+            "프로젝트 분석 종결: run_id=%s request_id=%s outcome=%s",
+            run.run_id,
+            run.request_id,
+            "failure" if isinstance(result, ProjectFailureDto) else "success",
+        )
+        return run
 
     def _claim(
         self, worker: Tsid
