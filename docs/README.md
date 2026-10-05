@@ -85,12 +85,13 @@ flowchart LR
 | 2026-09-28 | [실시간 lane 은 스트림으로 깨어나고, 시도는 로그이며, 마감은 호출에만 건다](decisions/2026-09-28-live-stream-consumption.md) | service | superseded |
 | 2026-09-29 | [실시간 배치 게이트는 300 토큰 / 20 초다](decisions/2026-09-29-live-batch-gate-without-relations.md) | service | active |
 | 2026-09-29 | [실시간 lane 은 폴링으로 읽고, 대기 칸의 재처리도 같은 폴링이 든다](decisions/2026-09-29-live-polling-reprocess.md) | service | active |
-| 2026-09-29 | [분석 실행의 겹침은 advisory lock 이 아니라 한 번 적는 실행 임대가 막는다](decisions/2026-09-29-analysis-run-lease.md) | service | active |
+| 2026-09-29 | [분석 실행의 겹침은 advisory lock 이 아니라 한 번 적는 실행 임대가 막는다](decisions/2026-09-29-analysis-run-lease.md) | service | superseded |
 | 2026-09-30 | [실시간 lane 의 회의 겹침은 회의당 열린 시도 하나로 막는다](decisions/2026-09-30-live-open-attempt-guard.md) | service | active |
 | 2026-10-01 | [호출이 여럿인 흐름은 LangGraph 그래프로 짠다](decisions/2026-10-01-dag-flows-use-langgraph.md) | service | active |
 | 2026-10-01 | [채팅 오케스트레이터는 지도만 보고 탐색 agent 에 맡긴다](decisions/2026-10-01-chat-delegates-to-explorers.md) | service | active |
 | 2026-10-01 | [실시간 관계 원장은 heymoa-ai DB 의 작업 원장이고, 최종 관계는 회의 뒤 분석 본문으로 간다](decisions/2026-10-01-relation-ledger-in-ai-db.md) | service | active |
 | 2026-10-03 | [DB 는 동기 엔진 하나와 관문 하나, 저장소는 어노테이션 주입](decisions/2026-10-03-sync-db-gateway.md) | service | active |
+| 2026-10-05 | [분석 실행 임대는 짧게 쥐고 실행하는 프로세스가 DB 시계로 갱신한다](decisions/2026-10-05-analysis-run-lease-renewal.md) | service | active |
 
 첫 번째는 결정 넷 중 셋(in-process 큐·fan-out 그래프·`CachedPrompt`)이 APP-298에서 뒤집히거나
 사라졌다. 결정 3(OpenAI)이 살아 있어서 문서 전체를 `superseded`로 두지 않고 본문에 표시했다.

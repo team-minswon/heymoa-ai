@@ -13,6 +13,7 @@ from heymoa.application.interfaces.meeting_analysis import ProjectRelationTarget
 from heymoa.application.interfaces.proposal_index import ProposalIndexReader
 from heymoa.application.interfaces.transcript_search import TranscriptIndexWriter
 from heymoa.application.policies.callback import CallbackTarget
+from heymoa.application.policies.runtime import LeaseRenewalPolicy
 from heymoa.application.services.chat.search.graph_retriever import GraphRetriever
 from heymoa.application.services.meeting_analysis.meeting_analysis_queue_service import (
     MeetingAnalysisQueueService,
@@ -173,6 +174,7 @@ def build_meeting_analysis(
     """`proposals` 는 실시간 lane 의 명제 색인입니다. 관계 다듬기가 혼자인 명제의 후보를 세우는 데 씁니다."""
     # 모델 호출과 안건 요약 그래프는 회의 그래프 trace 아래로 이어지므로 회의 그래프만 콜백을 받습니다.
     observer = MeetingAnalysisObserver()
+    runs = AnalysisRunObserver("meeting")
     generator = LangChainMeetingGenerator(
         policies.meeting_analysis,
         models,
@@ -227,9 +229,11 @@ def build_meeting_analysis(
         ),
         indexing_timeout_seconds=policies.indexing.timeout_seconds,
         lease_seconds=policies.meeting_analysis.lease_seconds,
+        lease_renewal=_lease_renewal(runtime, policies),
         report_regions=observer.report_regions,
         report_release=observer.report_release,
-        report_event=AnalysisRunObserver("meeting").report_event,
+        report_event=runs.report_event,
+        report_renewal=runs.report_renewal,
     )
 
 
@@ -272,7 +276,13 @@ def build_project_candidates(
     )
 
 
+def _lease_renewal(runtime: RuntimeSettings, policies: Policies) -> LeaseRenewalPolicy | None:
+    """플래그를 끄면 None — claim 이 lane 정책의 `lease_seconds` 로 적히고 갱신 태스크가 없습니다."""
+    return policies.analysis_queue.lease_renewal if runtime.analysis_lease_renewal_enabled else None
+
+
 def build_project_analysis(
+    runtime: RuntimeSettings,
     policies: Policies,
     registry: Registry,
     server: httpx.AsyncClient,
@@ -280,6 +290,7 @@ def build_project_analysis(
     prompts: PromptSource,
     tracing: observability.Callbacks,
 ) -> ProjectExecutionService:
+    runs = AnalysisRunObserver("project")
     return ProjectExecutionService(
         registry.get(ProjectAnalysisRunDao),
         ProjectGenerationService(
@@ -289,6 +300,8 @@ def build_project_analysis(
         identifier_factory=new_tsid,
         input_version_factory=project_input_version,
         lease_seconds=policies.project_analysis.lease_seconds,
+        lease_renewal=_lease_renewal(runtime, policies),
         report_stage=ProjectAnalysisObserver().report_stage,
-        report_event=AnalysisRunObserver("project").report_event,
+        report_event=runs.report_event,
+        report_renewal=runs.report_renewal,
     )
