@@ -9,6 +9,7 @@ from langchain_openai import OpenAIEmbeddings
 from heymoa.application.interfaces.transcript_search import TranscriptReader
 from heymoa.application.policies.gateway import EmbeddingSpec
 from heymoa.application.policies.retrieval import RetrievalChannel, TranscriptSearchPolicy
+from heymoa.application.policies.runtime import AnalysisQueuePolicy
 from heymoa.infrastructure.config.settings import (
     ObservabilitySettings,
     ServerSettings,
@@ -45,6 +46,7 @@ __all__ = [
     "build_search",
     "build_server_client",
     "build_async_sqs_client",
+    "sqs_client_config",
     "build_sqs_client",
 ]
 
@@ -166,8 +168,21 @@ def build_sqs_client() -> Any:
     return boto3.client("sqs", region_name=os.environ.get("AWS_REGION") or None)
 
 
-def build_async_sqs_client() -> Any:
+def build_async_sqs_client(policy: AnalysisQueuePolicy) -> Any:
     """`async with` 로 여는 aioboto3 SQS 클라이언트입니다. 분석 큐 소비자가 씁니다."""
     import aioboto3  # 꺼 둔 배포는 싣지 않습니다
 
-    return aioboto3.Session().client("sqs", region_name=os.environ.get("AWS_REGION") or None)
+    return aioboto3.Session().client(
+        "sqs", region_name=os.environ.get("AWS_REGION") or None, config=sqs_client_config(policy)
+    )
+
+
+def sqs_client_config(policy: AnalysisQueuePolicy) -> Any:
+    """호출마다 연결·읽기 시한과 시도 횟수를 겁니다. 기본값은 시도당 60초 · 5회라 한 호출이 5분 매달립니다."""
+    from aiobotocore.config import AioConfig  # 꺼 둔 배포는 싣지 않습니다
+
+    return AioConfig(
+        connect_timeout=policy.connect_timeout_seconds,
+        read_timeout=policy.read_timeout_seconds,
+        retries={"max_attempts": policy.max_attempts, "mode": "standard"},
+    )

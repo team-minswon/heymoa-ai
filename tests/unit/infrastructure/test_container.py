@@ -221,3 +221,17 @@ async def test_분석_소비자_둘을_함께_멈추고_둘_다_끝나길_기다
     await asyncio.wait_for(shutdown, 5)
 
     assert all(task.done() for task in tasks)
+
+
+def test_SQS_클라이언트_설정이_정책의_시한과_시도_횟수를_싣는다() -> None:
+    """기본값(시도당 60초 · 5회)이면 연장 호출 하나가 5분 매달립니다."""
+    from heymoa.infrastructure.container.adapters import sqs_client_config
+
+    queue = POLICIES.analysis_queue
+    config = sqs_client_config(queue)
+
+    assert (config.connect_timeout, config.read_timeout, config.retries) == (
+        queue.connect_timeout_seconds,
+        queue.read_timeout_seconds,
+        {"max_attempts": queue.max_attempts, "mode": "standard"},
+    )

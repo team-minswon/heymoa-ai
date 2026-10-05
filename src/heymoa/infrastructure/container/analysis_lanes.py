@@ -111,6 +111,7 @@ __all__ = [
 
 def meeting_queue_consumer(
     settings: Settings,
+    policies: Policies,
     server: httpx.AsyncClient,
     execution: MeetingExecutionService,
     parse: Callable[[Mapping[str, Any]], MeetingAnalysisRequestDto],
@@ -118,7 +119,7 @@ def meeting_queue_consumer(
     intake: IntakeGate,
 ) -> AnalysisQueueConsumer:
     return AnalysisQueueConsumer(
-        build_async_sqs_client,
+        partial(build_async_sqs_client, policies.analysis_queue),
         settings.runtime.analysis_queue_name,
         MeetingAnalysisQueueService(
             HttpMeetingAnalysisRequests(server, parse), execution, callback_target
@@ -133,6 +134,7 @@ def meeting_queue_consumer(
 
 def project_queue_consumer(
     settings: Settings,
+    policies: Policies,
     server: httpx.AsyncClient,
     execution: ProjectExecutionService,
     parse: Callable[[Mapping[str, Any]], ProjectAnalysisRequestDto],
@@ -140,7 +142,7 @@ def project_queue_consumer(
     intake: IntakeGate,
 ) -> AnalysisQueueConsumer:
     return AnalysisQueueConsumer(
-        build_async_sqs_client,
+        partial(build_async_sqs_client, policies.analysis_queue),
         settings.runtime.project_queue_name,
         ProjectAnalysisQueueService(
             HttpProjectAnalysisRequests(server, parse), execution, callback_target
