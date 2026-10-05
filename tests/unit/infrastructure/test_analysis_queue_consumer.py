@@ -22,6 +22,7 @@ import pytest
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import Histogram, InMemoryMetricReader, Sum
 
+from heymoa.application.policies.runtime import AnalysisQueuePolicy
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
 from heymoa.infrastructure.workers.loop_lag import PROBE_SECONDS
 from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer
@@ -32,6 +33,16 @@ EVENT = "MEETING_ANALYSIS_REQUESTED"
 PROJECT_EVENT = "PROJECT_ANALYSIS_REQUESTED"
 LABEL = "회의 분석"
 TIMEOUT_MODULE = "heymoa.infrastructure.workers.queue_consumer.RETURN_TIMEOUT_SECONDS"
+QUEUE_POLICY = AnalysisQueuePolicy(
+    visibility_seconds=120,
+    extend_every_seconds=30,
+    connect_timeout_seconds=5,
+    read_timeout_seconds=25,
+    max_attempts=2,
+    call_timeout_seconds=10,
+    extend_failures_before_alert=3,
+)
+"""배포와 같은 모양입니다. 연장 호출 상한만 시험이 짧게 바꿉니다 — 실제 시계를 기다립니다."""
 
 
 async def _hang() -> None:
@@ -54,6 +65,7 @@ class FakeSqs:
         self.delete_error: Exception | None = None
         self.hang_delete = False
         self.hang_return = False
+        self.hang_extend = False
         self.hidden: dict[str, dict[str, Any]] = {}
         self._waiters: list[asyncio.Future[bool]] = []
         for body in bodies:
@@ -129,6 +141,8 @@ class FakeSqs:
     ) -> None:
         assert QueueUrl == self.url
         if VisibilityTimeout == 0 and self.hang_return:
+            await _hang()
+        if VisibilityTimeout > 0 and self.hang_extend:
             await _hang()
         if self.change_error is not None:
             raise self.change_error
@@ -227,6 +241,7 @@ async def running(
     label: str = LABEL,
     drain_seconds: float = 90,
     intake: Any = None,
+    queue_policy: AnalysisQueuePolicy = QUEUE_POLICY,
 ) -> AsyncGenerator[Run]:
     clock = clock or Clock()
     run = Run(
@@ -238,6 +253,7 @@ async def running(
             event_type=event_type,
             label=label,
             observer=observer or QueueConsumerObserver(),
+            queue_policy=queue_policy,
             sleep=clock.sleep,
             monotonic=clock.monotonic,
             drain_seconds=drain_seconds,
@@ -546,6 +562,180 @@ async def test_가시성_연장이_실패하면_경고를_남깁니다(caplog: A
     assert "큐 메시지 가시성을 못 늘렸습니다" in caplog.text
 
 
+async def _extend_failing(
+    client: FakeSqs, times: int, *, observer: QueueConsumerObserver | None = None
+) -> None:
+    """연장이 `times` 번 매달리게 시계를 돌립니다. 매달림은 호출 상한(실제 시계 0.01초)이 끊습니다."""
+    clock = Clock()
+    policy = QUEUE_POLICY.model_copy(update={"call_timeout_seconds": 0.01})
+    async with running(client, Handler(), clock=clock, observer=observer, queue_policy=policy):
+        await _settle()
+        for _ in range(times):
+            clock.advance(30)
+            await asyncio.sleep(0.05)
+            await _settle()
+
+
+async def test_연장_호출이_매달리면_호출_상한_안에_끊고_처리는_이어갑니다(caplog: Any) -> None:
+    """botocore 기본값이면 한 호출이 5분 매달려 다음 연장이 없고 메시지가 다시 보입니다."""
+    client = FakeSqs(_body("a"))
+    client.hang_extend = True
+    metrics = Metrics()
+
+    with caplog.at_level(logging.WARNING):
+        await _extend_failing(client, 1, observer=metrics.observer)
+
+    assert metrics.sums("heymoa.queue.extend_failure") == {
+        (("queue", "heymoa-meeting-analysis"),): 1
+    }
+    assert [r.levelno for r in caplog.records if "가시성" in r.getMessage()] == [logging.WARNING]
+
+
+async def test_연장이_연속_3회_실패하면_ERROR_를_한_번_남깁니다(caplog: Any) -> None:
+    client = FakeSqs(_body("a"))
+    client.hang_extend = True
+
+    with caplog.at_level(logging.WARNING):
+        await _extend_failing(client, 4)
+
+    errors = [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR]
+    assert errors == [
+        "큐 메시지 가시성 연장이 3회 연속 실패해 메시지가 곧 다시 보입니다: "
+        "queue=heymoa-meeting-analysis message_id=m0 request_id=a"
+    ]
+
+
+async def test_연장_호출에_걸린_시간만큼_다음_기다림이_짧아집니다() -> None:
+    """호출 뒤에 또 30초를 쉬면 매달린 시간만큼 주기가 밀려 알림이 재가시 뒤로 넘어갑니다."""
+    client = FakeSqs(_body("a"))
+    clock = Clock()
+
+    async def slow(**kwargs: Any) -> None:
+        clock.now += 10
+        client.extended.append((kwargs["ReceiptHandle"], kwargs["VisibilityTimeout"]))
+
+    client.change_message_visibility = slow  # type: ignore[method-assign]
+
+    async with running(client, Handler(), clock=clock):
+        await _settle()
+        clock.advance(30)
+        await _settle()
+
+    assert clock.slept == [30, 20]
+
+
+async def test_연장이_성공하면_연속_실패를_처음부터_다시_셉니다(caplog: Any) -> None:
+    client = FakeSqs(_body("a"))
+    client.change_error = ConnectionError("sqs down")
+    clock = Clock()
+
+    with caplog.at_level(logging.WARNING):
+        async with running(client, Handler(), clock=clock):
+            await _settle()
+            for _ in range(2):
+                clock.advance(30)
+                await _settle()
+            client.change_error = None
+            clock.advance(30)
+            await _settle()
+            client.change_error = ConnectionError("sqs down")
+            for _ in range(2):
+                clock.advance(30)
+                await _settle()
+
+    assert [r for r in caplog.records if r.levelno >= logging.ERROR] == []
+
+
+async def test_알린_뒤_성공했다가_다시_연속_실패하면_ERROR_를_다시_남깁니다(caplog: Any) -> None:
+    """알림은 연속 실패 한 묶음에 한 번입니다. 성공으로 끊겼다가 다시 쌓이면 새 묶음입니다."""
+    client = FakeSqs(_body("a"))
+    client.change_error = ConnectionError("sqs down")
+    clock = Clock()
+
+    with caplog.at_level(logging.WARNING):
+        async with running(client, Handler(), clock=clock):
+            await _settle()
+            for _ in range(3):
+                clock.advance(30)
+                await _settle()
+            client.change_error = None
+            clock.advance(30)
+            await _settle()
+            client.change_error = ConnectionError("sqs down")
+            for _ in range(3):
+                clock.advance(30)
+                await _settle()
+
+    assert len([r for r in caplog.records if r.levelno >= logging.ERROR]) == 2
+
+
+async def test_연장이_호출_상한_안에_끝나면_실패로_세지_않습니다() -> None:
+    client = FakeSqs(_body("a"))
+    clock = Clock()
+    metrics = Metrics()
+    policy = QUEUE_POLICY.model_copy(update={"call_timeout_seconds": 0.5})
+
+    async with running(
+        client, Handler(), clock=clock, observer=metrics.observer, queue_policy=policy
+    ):
+        await _settle()
+        clock.advance(30)
+        await _settle()
+
+    assert metrics.series("heymoa.queue.extend_failure") == {
+        (("queue", "heymoa-meeting-analysis"),): 0
+    }
+
+
+async def test_매달린_연장을_끊은_뒤_처리가_끝나면_메시지를_지웁니다() -> None:
+    """끊긴 연장이 처리기까지 취소하면 결과를 냈어도 메시지가 되돌아가 한 번 더 돕니다."""
+    client = FakeSqs(_body("a"))
+    client.hang_extend = True
+    handler = Handler()
+    clock = Clock()
+    policy = QUEUE_POLICY.model_copy(update={"call_timeout_seconds": 0.01})
+
+    async with running(client, handler, clock=clock, queue_policy=policy):
+        await _settle()
+        clock.advance(30)
+        await asyncio.sleep(0.05)
+        await _settle()
+        handler.gate("a").set()
+        await _settle()
+
+    assert (client.deleted, client.messages) == (["r0"], [])
+
+
+async def test_소비자를_만들면_busy_와_연장_실패_계열이_0_으로_먼저_있습니다() -> None:
+    """첫 사건 때 계열이 생기면 increase() 가 그 표본을 놓쳐 14일간 0건이 「관측 못 함」이 됩니다."""
+    metrics = Metrics()
+
+    async with running(FakeSqs(), Handler(), observer=metrics.observer):
+        await _settle()
+
+    assert (
+        metrics.series("heymoa.queue.message"),
+        metrics.series("heymoa.queue.extend_failure"),
+    ) == (
+        {_outcome("kept", "busy"): 0},
+        {(("queue", "heymoa-meeting-analysis"),): 0},
+    )
+
+
+def test_읽기_시한이_long_poll_보다_짧으면_소비자를_만들지_않습니다() -> None:
+    with pytest.raises(ValueError, match="long poll"):
+        AnalysisQueueConsumer(
+            FakeSqs().open,
+            "q",
+            Handler(),
+            workers=1,
+            event_type=EVENT,
+            label=LABEL,
+            observer=QueueConsumerObserver(),
+            queue_policy=QUEUE_POLICY.model_copy(update={"read_timeout_seconds": 20}),
+        )
+
+
 async def test_도중에_꺼지면_지우지_않고_가시성을_0_으로_돌려_다른_태스크가_곧바로_받게_합니다() -> (
     None
 ):
@@ -761,6 +951,7 @@ async def _cancel_after_result() -> FakeSqs:
         event_type=EVENT,
         label=LABEL,
         observer=QueueConsumerObserver(),
+        queue_policy=QUEUE_POLICY,
     )
     task = asyncio.create_task(consumer.run())
     await returned.wait()
@@ -854,6 +1045,10 @@ class Metrics:
         self.observer = QueueConsumerObserver(self.provider.get_meter("test"))
 
     def sums(self, name: str) -> dict[tuple[tuple[str, Any], ...], int]:
+        """실제로 센 것만입니다. 0 으로 먼저 등록한 계열은 `series()` 가 봅니다."""
+        return {labels: value for labels, value in self.series(name).items() if value}
+
+    def series(self, name: str) -> dict[tuple[tuple[str, Any], ...], int]:
         return {
             tuple(sorted((point.attributes or {}).items())): int(point.value)
             for metric in self._metrics(name)
@@ -1021,6 +1216,7 @@ async def test_클라이언트를_못_열어도_쉰_뒤_다시_열어_받습니�
         event_type=EVENT,
         label=LABEL,
         observer=QueueConsumerObserver(),
+        queue_policy=QUEUE_POLICY,
         sleep=clock.sleep,
         monotonic=clock.monotonic,
     )
@@ -1185,6 +1381,7 @@ def test_일꾼이_하나도_없으면_소비자를_만들지_않습니다() -> 
             event_type=EVENT,
             label=LABEL,
             observer=QueueConsumerObserver(),
+            queue_policy=QUEUE_POLICY,
         )
 
 

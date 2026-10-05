@@ -1,5 +1,6 @@
 import logging
 from collections.abc import Mapping
+from typing import get_args
 
 from opentelemetry import metrics
 from opentelemetry.metrics import Meter
@@ -50,6 +51,9 @@ class MeetingAnalysisObserver:
             "heymoa.meeting_analysis.relation_refinement.cluster_size"
         )
         self._releases = meter.create_counter("heymoa.meeting_analysis.release")
+        # 드문 사건이라 계열을 0 으로 먼저 둡니다. 첫 사건 때 생기면 increase() 가 그 표본을 놓칩니다.
+        for outcome in get_args(ReleaseOutcome.__value__):
+            self._releases.add(0, {"outcome": outcome})
 
     def report_release(self, outcome: ReleaseOutcome) -> None:
         """종료 정리가 어떻게 끝났는지 셉니다. `conflict` 는 인수된 뒤라 남의 실행을 둔 것입니다."""

@@ -1,14 +1,19 @@
-"""끝난 실행의 담당을 놓는 정리입니다. 회의·프로젝트 분석과 실시간 시도가 같이 씁니다."""
+"""끝난 실행의 담당을 놓는 정리와, 담당을 둘러싼 사건의 이름입니다. 회의·프로젝트 분석이 같이 씁니다."""
 
 import logging
 from collections.abc import Awaitable, Callable
+from typing import Literal
 
 import anyio
 
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.services.failure_sites import failure_where
 
-__all__ = ["let_go"]
+__all__ = ["RunEvent", "let_go"]
+
+type RunEvent = Literal["takeover_restart", "takeover_interrupt", "busy", "callback_resent"]
+"""실행 서비스가 관측에 알리는 드문 사건입니다(APP-872). 담당 기한이 지난 실행을 처음부터 다시 돌림 ·
+중단으로 닫음 · 담당이 남아 건드리지 않음 · 보관된 종결 결과를 다시 보냄."""
 
 logger = logging.getLogger(__name__)
 

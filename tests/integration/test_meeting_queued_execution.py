@@ -79,6 +79,20 @@ async def test_새_요청은_생성하고_전달한_뒤_참입니다(
     assert len(generation.calls) == 2 and len(notifier.calls) == 1
     started = [r.getMessage() for r in caplog.records if "회의 분석 실행 시작" in r.getMessage()]
     assert len(started) == 1 and "queued_ms=90000" in started[0]
+    assert f"request_id={request_body.request_id}" in started[0]
+
+
+async def test_시작과_종결_로그에_요청_ID_를_남깁니다(
+    setup: Any, request_body: Any, caplog: Any
+) -> None:
+    """큐 메시지와 server 요청은 request_id 로 이어집니다. run_id 만 있으면 DB 를 뒤져야 대조됩니다."""
+    service, _, _ = setup
+
+    with caplog.at_level(logging.INFO):
+        await service.execute_queued(request_body, REQUESTED_AT)
+
+    lines = [r.getMessage() for r in caplog.records if "회의 분석 종결" in r.getMessage()]
+    assert len(lines) == 1 and f"request_id={request_body.request_id}" in lines[0]
 
 
 async def test_다른_태스크의_담당이_남았으면_생성도_전달도_없이_거짓입니다(

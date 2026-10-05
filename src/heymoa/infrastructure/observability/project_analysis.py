@@ -3,7 +3,9 @@ import logging
 from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
+from heymoa.application.dto.project_analysis.job import ProjectPurpose
 from heymoa.application.dto.project_analysis.report import ProjectStageReportDto
+from heymoa.application.dto.project_analysis.run import ProjectRunConflictError
 
 logger = logging.getLogger(__name__)
 
@@ -13,6 +15,21 @@ class ProjectAnalysisObserver:
         meter = meter or metrics.get_meter(__name__)
         self._stages = meter.create_counter("heymoa.project_analysis.stage")
         self._duration = meter.create_histogram("heymoa.project_analysis.stage.duration", unit="ms")
+        # 종료 정리(release)는 드문 사건이라 계열을 0 으로 먼저 둡니다. 첫 사건 때 생기면 increase() 가 놓칩니다.
+        for purpose in ProjectPurpose:
+            for outcome, error_type in (
+                ("success", "none"),
+                ("failure", ProjectRunConflictError.__name__),
+            ):
+                self._stages.add(
+                    0,
+                    {
+                        "purpose": purpose.value,
+                        "stage": "release",
+                        "outcome": outcome,
+                        "error_type": error_type,
+                    },
+                )
 
     def report_stage(self, report: ProjectStageReportDto) -> None:
         attributes = {

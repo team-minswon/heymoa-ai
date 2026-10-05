@@ -92,6 +92,16 @@ server_reads:
   initial_backoff_seconds: 0.2
   max_backoff_seconds: 1.0
 
+# 분석 큐(SQS) 호출입니다(APP-872). 값은 heymoa.yml 과 같습니다.
+analysis_queue:
+  visibility_seconds: 120
+  extend_every_seconds: 30
+  connect_timeout_seconds: 5
+  read_timeout_seconds: 25
+  max_attempts: 2
+  call_timeout_seconds: 10
+  extend_failures_before_alert: 3
+
 policies:
   chat: profiles.yml
   meeting_analysis: meeting-analysis.yml

@@ -231,6 +231,7 @@ async def container(
             parse_meeting = meeting_request
             meeting = meeting_queue_consumer(
                 resolved,
+                policy,
                 server,
                 assembled.meeting_analysis,
                 lambda body: parse_meeting(body, origins),
@@ -244,6 +245,7 @@ async def container(
             parse_project = project_request
             project = project_queue_consumer(
                 resolved,
+                policy,
                 server,
                 assembled.project_analysis,
                 lambda body: parse_project(body, origins),

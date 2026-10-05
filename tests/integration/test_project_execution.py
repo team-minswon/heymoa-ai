@@ -30,11 +30,12 @@ from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.project_analysis.project_execution_service import (
     ProjectExecutionService,
 )
+from heymoa.application.services.run_claims import RunEvent
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.runs.project_analysis_run_dao import ProjectAnalysisRunDao
 from heymoa.infrastructure.persistence.runs.project_archive import input_version
 from heymoa.infrastructure.server.project_notifier import HttpProjectResultNotifier
-from tests.doubles.run_claims import claim, drops, reclaim_expired, releases
+from tests.doubles.run_claims import claim, drop, drops, reclaim_expired, releases
 from tests.factories.policies import RUN_LEASE
 from tests.integration import test_project_analysis_runs as storage
 
@@ -88,6 +89,7 @@ def build(
     monotonic: Callable[[], float] = time.perf_counter,
     runs: ProjectAnalysisRunDao | None = None,
     lease_seconds: float = RUN_LEASE,
+    report_event: Callable[[RunEvent], None] | None = None,
 ) -> ProjectExecutionService:
     return ProjectExecutionService(
         runs or ProjectAnalysisRunDao(database),
@@ -97,6 +99,7 @@ def build(
         input_version_factory=input_version,
         lease_seconds=lease_seconds,
         report_stage=report_stage,
+        report_event=report_event,
         monotonic=monotonic,
     )
 
@@ -495,3 +498,86 @@ async def test_거절이_아닌_실패는_예외로_올려_메시지를_남깁�
         service = build(database, Generation(), HttpProjectResultNotifier(client))  # type: ignore[arg-type]
         with pytest.raises(httpx.HTTPStatusError):
             await service.execute_queued(job.request, REQUESTED_AT)
+
+
+async def test_담당이_남으면_busy_지나면_재시작_인수를_사건으로_셉니다(
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
+) -> None:
+    runs = ProjectAnalysisRunDao(database)
+    await runs.get_or_create(job)
+    dead = new_tsid()
+    await runs.update(job.run_id, claim(dead, 60))
+    events: list[RunEvent] = []
+    service = build(database, Generation(), Notifier(), report_event=events.append)
+
+    await service.execute_queued(job.request, REQUESTED_AT)
+    await runs.update(job.run_id, drop(dead))
+    await service.execute_queued(job.request, REQUESTED_AT)
+
+    assert events == ["busy", "takeover_restart"]
+
+
+async def test_두_번째로_끊긴_실행의_중단_인수를_사건으로_세고_재배달로는_세지_않습니다(
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
+) -> None:
+    """중단으로 막 닫은 결과는 처음 보내는 것입니다. `callback_resent` 까지 세면 재배달이 부풀립니다."""
+    runs = ProjectAnalysisRunDao(database)
+    await runs.get_or_create(job)
+    first, second = new_tsid(), new_tsid()
+    await runs.update(job.run_id, claim(first, 60))
+    await runs.update(job.run_id, drop(first))
+    await runs.try_update(job.run_id, reclaim_expired)  # 한 번 다시 돌린 모양(restarted)
+    await runs.update(job.run_id, claim(second, 60))
+    await runs.update(job.run_id, drop(second))
+    events: list[RunEvent] = []
+    notifier = Notifier()
+
+    await build(database, Generation(), notifier, report_event=events.append).execute_queued(
+        job.request, REQUESTED_AT
+    )
+
+    assert (events, [run.status for run in notifier.runs]) == (
+        ["takeover_interrupt"],
+        [ProjectRunStatus.TERMINAL],
+    )
+
+
+async def test_사건_관측이_예외를_던져도_재배달은_결과를_보냅니다(
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
+) -> None:
+    def broken(event: RunEvent) -> None:
+        raise RuntimeError("meter down")
+
+    notifier = Notifier()
+    service = build(database, Generation(), notifier, report_event=broken)
+    await service.execute_queued(job.request, REQUESTED_AT)
+
+    assert (
+        await service.execute_queued(job.request, REQUESTED_AT) is True and len(notifier.runs) == 2
+    )
+
+
+async def test_종결_결과의_재배달을_사건으로_셉니다(
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
+) -> None:
+    events: list[RunEvent] = []
+    service = build(database, Generation(), Notifier(), report_event=events.append)
+    await service.execute_queued(job.request, REQUESTED_AT)
+
+    await service.execute_queued(job.request, REQUESTED_AT)
+
+    assert events == ["callback_resent"]
+
+
+async def test_시작과_종결_로그에_요청_ID_를_남깁니다(
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto, caplog: Any
+) -> None:
+    with caplog.at_level(logging.INFO):
+        await build(database, Generation(), Notifier()).execute_queued(job.request, REQUESTED_AT)
+
+    lines = [
+        r.getMessage()
+        for r in caplog.records
+        if r.getMessage().startswith(("프로젝트 분석 실행 시작", "프로젝트 분석 종결"))
+    ]
+    assert len(lines) == 2 and all(f"request_id={job.request.request_id}" in line for line in lines)

@@ -114,6 +114,20 @@ chat_admission:
   wait_seconds: 0.3
   retry_after_seconds: 10
 
+# 분석 큐(회의·프로젝트 SQS) 호출입니다(APP-872). 가시성 120 과 연장 주기 30 은 큐 속성과 짝이라 바꾸지 않습니다.
+analysis_queue:
+  visibility_seconds: 120
+  extend_every_seconds: 30
+  # botocore 기본값(연결·읽기 60초, 재시도 5회)이면 연장 호출 하나가 약 5분 매달릴 수 있습니다.
+  # 읽기 시한은 수신 long poll(20초)보다 길어야 정상 수신이 안 잘립니다.
+  connect_timeout_seconds: 5
+  read_timeout_seconds: 25
+  max_attempts: 2
+  # 연장 호출 한 번의 상한입니다. 연장 주기(30)보다 짧아야 합니다.
+  call_timeout_seconds: 10
+  # 연속 3회 실패면 ERROR 입니다. 셋째 실패는 90초 주기 + 호출 상한 10초 = 100초에 확정돼 가시성(120초) 전입니다.
+  extend_failures_before_alert: 3
+
 # 자리별 정책 파일입니다. 자리 정의와 그 자리의 설정이 갈라지지 않게 한 파일에 둡니다.
 policies:
   chat: profiles.yml

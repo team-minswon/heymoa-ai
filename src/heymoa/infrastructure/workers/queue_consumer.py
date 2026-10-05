@@ -21,6 +21,7 @@ from typing import Any, Literal, Protocol
 import anyio
 from anyio.abc import TaskGroup
 
+from heymoa.application.policies.runtime import AnalysisQueuePolicy
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
 from heymoa.infrastructure.workers.loop_lag import PROBE_SECONDS
@@ -352,9 +353,6 @@ async def _in_daemon_thread[T](call: Callable[[], T]) -> T:
     return await future
 
 
-VISIBILITY_SECONDS = 120
-"""큐의 기본 가시성과 같습니다. 태스크가 죽으면 늦어도 이만큼 뒤에 다른 태스크가 받습니다."""
-EXTEND_EVERY_SECONDS = 30
 DRAIN_SECONDS = 90
 """멈춘 뒤 도는 분석을 기다리는 상한입니다. 턴 드레인과 같은 때 시작해 ECS stopTimeout(120초) 안에서
 취소·되돌림(각 3초)까지 끝납니다."""
@@ -380,6 +378,7 @@ class AnalysisQueueConsumer(SqsConsumer):
     않고 곧바로 되돌립니다.
 
     `event_type` 하나만 처리하고 다른 이벤트는 모르는 것으로 지웁니다. `label` 은 로그에 쓰는 이름입니다.
+    가시성·연장 주기·호출 시한은 `queue_policy` 가 정합니다(APP-872).
     """
 
     def __init__(
@@ -392,6 +391,7 @@ class AnalysisQueueConsumer(SqsConsumer):
         event_type: str,
         label: str,
         observer: QueueConsumerObserver,
+        queue_policy: AnalysisQueuePolicy,
         retry_seconds: float = 5.0,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         monotonic: Callable[[], float] = time.monotonic,
@@ -400,6 +400,10 @@ class AnalysisQueueConsumer(SqsConsumer):
     ) -> None:
         if workers < 1:
             raise ValueError("분석 큐 일꾼은 하나 이상이어야 합니다")
+        if queue_policy.read_timeout_seconds <= WAIT_SECONDS:
+            raise ValueError(
+                "SQS 읽기 시한이 수신 long poll 보다 길어야 정상 수신이 잘리지 않습니다"
+            )
         super().__init__(
             None,
             queue_name,
@@ -416,12 +420,14 @@ class AnalysisQueueConsumer(SqsConsumer):
         self._label = label
         self._drain_seconds = drain_seconds
         self._intake = intake
+        self._queue_policy = queue_policy
         self._group: TaskGroup | None = None
         self._deadline: TaskGroup | None = None
         self._queue_url_cache: str | None = None
         self._failing_workers: set[int] = set()
         # ponytail: 프로세스 안에서만 한 번입니다. 태스크가 둘이면 둘 다 한 번씩 낼 수 있습니다.
         self._redelivery_alerted: set[str] = set()
+        observer.register_queue(queue_name)
 
     async def run(self) -> None:
         """`stop()` 뒤에는 도는 분석이 끝나야 돌아옵니다. 상한을 넘기면 취소해 곧바로 되돌립니다.
@@ -596,22 +602,47 @@ class AnalysisQueueConsumer(SqsConsumer):
         )
 
     async def _keep_invisible(self, queue_url: str, message: Mapping[str, Any]) -> None:
-        """도는 동안 다른 태스크가 같은 메시지를 받지 않게 합니다. 못 늘리면 중복 수신이 실행 담당에 막힙니다."""
+        """도는 동안 다른 태스크가 같은 메시지를 받지 않게 합니다. 못 늘리면 중복 수신이 실행 담당에 막힙니다.
+
+        호출 하나는 `call_timeout_seconds` 안에 끝납니다. 매달리면 다음 연장이 없어 가시성이 지납니다.
+        주기는 호출 시작 기준이라 매달린 시간만큼 다음 호출이 밀리지 않습니다. 연속 실패가
+        `extend_failures_before_alert` 에 이르면 ERROR 한 번이고, 루프는 멈추지 않습니다.
+        """
+        policy = self._queue_policy
+        failures = 0
+        wait = policy.extend_every_seconds
         while True:
-            await self._sleep(EXTEND_EVERY_SECONDS)
+            await self._sleep(wait)
+            started = self._monotonic()
             try:
-                await self._client.change_message_visibility(
-                    QueueUrl=queue_url,
-                    ReceiptHandle=message["ReceiptHandle"],
-                    VisibilityTimeout=VISIBILITY_SECONDS,
-                )
+                with anyio.fail_after(policy.call_timeout_seconds):
+                    await self._client.change_message_visibility(
+                        QueueUrl=queue_url,
+                        ReceiptHandle=message["ReceiptHandle"],
+                        VisibilityTimeout=policy.visibility_seconds,
+                    )
             except Exception as error:  # noqa: BLE001
+                failures += 1
+                self._observer.report_extend_failure(self._queue_name)
                 logger.warning(
                     "큐 메시지 가시성을 못 늘렸습니다: message_id=%s error_type=%s %s",
                     message.get("MessageId"),
                     type(error).__name__,
                     failure_where(error),
                 )
+                if failures == policy.extend_failures_before_alert:
+                    logger.error(
+                        "큐 메시지 가시성 연장이 %d회 연속 실패해 메시지가 곧 다시 보입니다: "
+                        "queue=%s message_id=%s request_id=%s",
+                        failures,
+                        self._queue_name,
+                        message.get("MessageId"),
+                        _request_id(message),
+                    )
+            else:
+                failures = 0
+            # 호출이 걸린 시간을 빼고 기다려 주기가 밀리지 않게 합니다. 밀리면 알림이 재가시 뒤로 넘어갑니다.
+            wait = max(0.0, policy.extend_every_seconds - (self._monotonic() - started))
 
 
 def _request_id(message: Mapping[str, Any]) -> str | None:

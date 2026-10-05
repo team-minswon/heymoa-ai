@@ -27,5 +27,5 @@ def test_실행_ID는_지표_라벨에_넣지_않습니다() -> None:
         "outcome": "failure",
         "error_type": "HTTPStatusError",
     }
-    meter.create_counter.return_value.add.assert_called_once_with(1, attributes)
+    meter.create_counter.return_value.add.assert_called_with(1, attributes)
     meter.create_histogram.return_value.record.assert_called_once_with(12.5, attributes)

@@ -6,6 +6,7 @@
 import asyncio
 import logging
 from collections.abc import AsyncGenerator, Callable
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -35,6 +36,7 @@ from heymoa.application.services.meeting_analysis.meeting_execution_service impo
     MeetingExecutionService,
     ReleaseOutcome,
 )
+from heymoa.application.services.run_claims import RunEvent
 
 REGIONS = frozenset({AnalysisRegion.RELATIONS, AnalysisRegion.EVALUATION})
 NOW = datetime(2026, 9, 29, 10, tzinfo=UTC)
@@ -161,6 +163,7 @@ def _service(
     generation: Generation,
     report_release: Callable[[ReleaseOutcome], None] | None = None,
     notifier: Notifier | None = None,
+    report_event: Callable[[RunEvent], None] | None = None,
 ) -> MeetingExecutionService:
     return MeetingExecutionService(
         runs,
@@ -172,6 +175,7 @@ def _service(
         indexing_timeout_seconds=1.0,
         lease_seconds=LEASE_SECONDS,
         report_release=report_release,
+        report_event=report_event,
         clock=runs.clock,
     )
 
@@ -474,3 +478,113 @@ async def test_넘겨받힌_뒤의_늦은_쓰기는_소유자_비교에_막혀_�
 
     [run] = runs.rows.values()
     assert (delivered, run.status, run.results) == (False, MeetingRunStatus.ACCEPTED, ())
+
+
+async def test_담당이_남은_실행은_busy_사건으로_셉니다(
+    request_body: MeetingAnalysisRequestDto,
+) -> None:
+    runs = MemoryRuns()
+    events: list[RunEvent] = []
+    await _running(runs, request_body, Tsid(77))
+
+    await _service(runs, Generation(runs), report_event=events.append).execute_queued(
+        request_body, NOW
+    )
+
+    assert events == ["busy"]
+
+
+async def test_담당이_지난_실행의_재시작_인수를_사건으로_셉니다(
+    request_body: MeetingAnalysisRequestDto,
+) -> None:
+    runs = MemoryRuns()
+    events: list[RunEvent] = []
+    await _running(runs, request_body, Tsid(77))
+    runs.clock.now = NOW + timedelta(seconds=LEASE_SECONDS)
+
+    await _service(runs, Generation(runs), report_event=events.append).execute_queued(
+        request_body, NOW
+    )
+
+    assert events == ["takeover_restart"]
+
+
+async def test_두_번째로_끊긴_실행의_중단_인수를_사건으로_셉니다(
+    request_body: MeetingAnalysisRequestDto,
+) -> None:
+    runs = MemoryRuns()
+    events: list[RunEvent] = []
+    running = await _running(runs, request_body, Tsid(77))
+    runs.rows[running.run_id] = replace(running, restarted=True)
+    runs.clock.now = NOW + timedelta(seconds=LEASE_SECONDS)
+
+    await _service(runs, Generation(runs), report_event=events.append).execute_queued(
+        request_body, NOW
+    )
+
+    assert events == ["takeover_interrupt"]
+
+
+async def test_종결_결과의_재배달과_본문_없음_재전송을_사건으로_셉니다(
+    request_body: MeetingAnalysisRequestDto,
+) -> None:
+    runs = MemoryRuns()
+    events: list[RunEvent] = []
+    service = _service(runs, Generation(runs), report_event=events.append)
+    await service.execute_queued(request_body, NOW)
+
+    await service.execute_queued(request_body, NOW)
+    await service.resend_archived(request_body.request_id, _target)
+
+    assert events == ["callback_resent", "callback_resent"]
+
+
+async def test_사건_관측이_예외를_던져도_실행_판정은_그대로입니다(
+    request_body: MeetingAnalysisRequestDto,
+) -> None:
+    """지표 쪽 장애가 큐 메시지 처리를 실패로 바꾸면 메시지가 재배달되다 DLQ 로 갑니다."""
+    runs = MemoryRuns()
+    await _running(runs, request_body, Tsid(77))
+
+    def broken(event: RunEvent) -> None:
+        raise RuntimeError("meter down")
+
+    delivered = await _service(runs, Generation(runs), report_event=broken).execute_queued(
+        request_body, NOW
+    )
+
+    assert delivered is False
+
+
+async def test_잠그기_전에_다른_태스크가_종결했으면_중단_인수가_아니라_재전송으로_셉니다(
+    request_body: MeetingAnalysisRequestDto,
+) -> None:
+    """`take_expired` 는 종결된 행을 그대로 돌려줍니다. 그것을 인수로 세면 없는 중단이 지표에 남습니다."""
+    runs = MemoryRuns()
+    events: list[RunEvent] = []
+    running = await _running(runs, request_body, Tsid(77))
+    runs.clock.now = NOW + timedelta(seconds=LEASE_SECONDS)
+
+    class Finishing(MemoryRuns):
+        """잠그는 순간에는 기존 소유자가 이미 종결해 둔 행입니다."""
+
+        async def try_update(
+            self,
+            run_id: Tsid,
+            change: Callable[[MeetingAnalysisRunDto, datetime], MeetingAnalysisRunDto | None],
+        ) -> MeetingAnalysisRunDto | None:
+            for region in sorted(self.rows[run_id].requested):
+                await self.update_region(run_id, Tsid(77), region, RegionFailureDto("FAILED", "x"))
+            return await super().try_update(run_id, change)
+
+    finishing = Finishing(runs.clock)
+    finishing.rows = runs.rows
+    delivered = await _service(
+        finishing, Generation(finishing), report_event=events.append
+    ).execute_queued(request_body, NOW)
+
+    assert (delivered, events, finishing.rows[running.run_id].restarted) == (
+        True,
+        ["callback_resent"],
+        False,
+    )
