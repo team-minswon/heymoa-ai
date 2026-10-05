@@ -12,6 +12,7 @@ from fastapi import FastAPI
 from heymoa.application.services.chat.turn_run_service import TurnRunService
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.container import Settings, container
+from heymoa.infrastructure.observability.chat_turns import ChatTurnObserver
 from heymoa.presentation.app import create_app
 from heymoa.presentation.schemas.events import entry_of
 from heymoa.presentation.schemas.meeting_analysis import meeting_analysis_request
@@ -47,6 +48,7 @@ def build(settings: Settings | None = None) -> FastAPI:
                     retry_after=assembled.chat_admission.retry_after_seconds,
                     drain_seconds=assembled.chat_drain.seconds,
                     drain_settle_seconds=assembled.chat_drain.settle_seconds,
+                    observer=ChatTurnObserver(),
                 ),
                 stop_intake=assembled.stop_intake,
             )

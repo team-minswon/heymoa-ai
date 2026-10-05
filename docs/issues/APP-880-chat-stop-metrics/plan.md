@@ -29,8 +29,7 @@
 | `src/heymoa/infrastructure/observability/chat_turns.py` | (신규) | OTel 구현 `ChatTurnObserver`. 시작 때 카운터 0 등록, 게이지 콜백 |
 | `src/heymoa/application/services/chat/turn_run_service.py` | 끝난 이유를 로그로만 남긴다 | 선택 인자 `observer`. `_watch` 가 본 시각을 돌려주고 `_relay*` 가 끝난 이유를 돌려주며 `_run` 이 보고한다. 감시 주기·취소 동작은 그대로 |
 | `src/heymoa/main.py` | `TurnRunService` 조립 | `observer=ChatTurnObserver()` 를 넘긴다 |
-| `tests/unit/infrastructure/observability/test_chat_turns.py` | (신규) | 관측자 단위 시험 (0 등록, 게이지, 히스토그램) |
-| `tests/unit/application/chatbot/test_turn_runs.py` | 서비스 시험 | 중지·쓰기 거절·상한·드레인·동시 턴 시험 추가 |
+| `tests/unit/application/chatbot/test_turn_metrics.py` | (신규) | 진짜 관측자로 중지·쓰기 거절·상한·동시 턴 시험. 기존 `test_turn_runs.py` 는 다른 에이전트와 겹치지 않게 안 건드린다 |
 
 `tools.py`·`approval.py`·`history.py`·분석 큐 코드는 건드리지 않는다.
 
@@ -38,8 +37,6 @@
 
 ### 1. 관측 포트와 OTel 구현
 
-- 바꾸는 것: `turn_observer.py`, `chat_turns.py` 와 `test_chat_turns.py`
-- 검증: `uv run pytest tests/unit/infrastructure/observability/test_chat_turns.py && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter`
 - 되돌리기: 신규 파일뿐이라 revert 하면 원상복구된다
 
 ### 2. 서비스에서 보고
