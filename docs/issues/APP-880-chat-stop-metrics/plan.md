@@ -43,7 +43,7 @@
 
 ### 2. 서비스에서 보고
 
-- 바꾸는 것: `turn_run_service.py` 에 `observer` 인자와 보고, `test_turn_runs.py` 시험 추가
+- 바꾸는 것: `turn_run_service.py` 에 `observer` 인자와 보고, `test_turn_metrics.py` 시험
 - 검증: `uv run pytest tests/unit/application/chatbot -q`
 - 되돌리기: 이 커밋만 revert 하면 된다. 기본값이 없음이라 기존 호출은 영향이 없다
 
