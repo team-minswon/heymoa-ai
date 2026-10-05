@@ -41,11 +41,12 @@ def test_TTL_이_가시성에서_연장_주기를_뺀_값_이상이면_거절합
         AnalysisQueuePolicy(**{**QUEUE, "lease_renewal": {"ttl_seconds": 90, "every_seconds": 15}})
 
 
-def test_연속_실패_허용은_TTL_안의_주기_수에서_하나를_뺀_값입니다() -> None:
-    """네 번째 실패(60초)에 멈춰야 다섯 번째 주기(75초)에 임대가 끝나는 것을 모르는 채 쓰지 않습니다."""
-    assert LeaseRenewalPolicy(**RENEWAL).unconfirmed_after_failures == 4
+def test_확인_불가_판정은_마지막_성공_뒤_TTL_에서_한_주기를_뺀_시간입니다() -> None:
+    """60초를 못 늘렸으면 다음 주기(75초)에 임대가 끝나는 것을 모르는 채 쓰지 않습니다. 횟수가 아니라 시간입니다 —
+    쓰기가 매번 늦게 실패하면 횟수로는 만료 뒤에도 돕니다."""
+    assert LeaseRenewalPolicy(**RENEWAL).unconfirmed_after_seconds == 60
 
 
-def test_갱신_주기의_세_배와_같은_TTL_은_받고_연속_실패_허용은_둘입니다() -> None:
-    """경계값입니다. 두 번째 실패(30초)에 멈춰야 세 번째 주기(45초)에 임대가 끝나는 것을 모르는 채 쓰지 않습니다."""
-    assert LeaseRenewalPolicy(ttl_seconds=45, every_seconds=15).unconfirmed_after_failures == 2
+def test_갱신_주기의_세_배와_같은_TTL_은_받습니다() -> None:
+    """경계값입니다. 두 번째 주기(30초)까지 못 늘렸으면 세 번째 주기(45초)에 임대가 끝납니다."""
+    assert LeaseRenewalPolicy(ttl_seconds=45, every_seconds=15).unconfirmed_after_seconds == 30

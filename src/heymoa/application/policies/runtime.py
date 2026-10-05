@@ -80,9 +80,12 @@ class LeaseRenewalPolicy(BaseModel):
     """갱신 주기입니다. 갱신 두 번을 놓쳐도 임대가 살아야 루프 정지 · DB 지연 한 번에 선점되지 않습니다."""
 
     @property
-    def unconfirmed_after_failures(self) -> int:
-        """이만큼 연속 실패하면 다음 주기에 임대가 끝나므로 확인할 길이 없어 실행을 멈춥니다."""
-        return max(1, round(self.ttl_seconds / self.every_seconds) - 1)
+    def unconfirmed_after_seconds(self) -> float:
+        """마지막 성공 뒤 이만큼 지나도록 못 늘렸으면 다음 주기에 임대가 끝나므로 확인할 길이 없어 멈춥니다.
+
+        횟수가 아니라 경과 시간입니다 — 쓰기가 매번 늦게 실패하면 횟수로는 만료 뒤에도 돕니다.
+        """
+        return self.ttl_seconds - self.every_seconds
 
     @model_validator(mode="after")
     def _survives_two_missed_renewals(self) -> "LeaseRenewalPolicy":

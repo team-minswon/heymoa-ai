@@ -49,8 +49,8 @@ async def renewing_lease(
     """블록이 도는 동안 주기마다 `renew` 로 담당 기한을 늘립니다. `policy` 가 None 이면 갱신이 없습니다.
 
     `renew` 가 `conflict` 를 올리면 소유권을 잃은 것이라 블록을 취소하고 그 예외를 그대로 올립니다 —
-    부르는 쪽의 기존 Conflict 분기가 받습니다. 그 밖의 쓰기 오류는 다음 주기에 다시 가되, 연속 실패가
-    정책의 허용 횟수에 이르면 `LeaseUnconfirmedError` 로 같은 길을 밟습니다. 블록이 끝나면 갱신도 끝납니다.
+    부르는 쪽의 기존 Conflict 분기가 받습니다. 그 밖의 쓰기 오류는 다음 주기에 다시 가되, 마지막 성공 뒤
+    정책의 시간만큼 못 늘렸으면 `LeaseUnconfirmedError` 로 같은 길을 밟습니다. 블록이 끝나면 갱신도 끝납니다.
     """
     if policy is None:
         yield
@@ -95,11 +95,14 @@ async def _renew_until_cancelled(
                 failure_where(error),
             )
             _report_renewal(report, "failed")
-            if failures >= policy.unconfirmed_after_failures:
+            unconfirmed_for = monotonic() - renewed_at
+            if unconfirmed_for >= policy.unconfirmed_after_seconds:
                 logger.warning(
-                    "담당이 살아 있는지 확인할 수 없어 이 실행을 멈춥니다: run_id=%s failures=%d",
+                    "담당이 살아 있는지 확인할 수 없어 이 실행을 멈춥니다: run_id=%s failures=%d "
+                    "unconfirmed_seconds=%.1f",
                     run_id,
                     failures,
+                    unconfirmed_for,
                 )
                 _report_renewal(report, "unconfirmed")
                 raise LeaseUnconfirmedError("담당 기한 갱신이 연속 실패했습니다") from error

@@ -157,12 +157,18 @@ def test_만료된_담당이라도_자기_소유면_기한을_늘립니다(accep
     [
         (lambda a: a.claim(Tsid(10), LEASE), Tsid(11)),
         (lambda a: a, Tsid(10)),
-        (lambda a: a.claim(Tsid(10), LEASE).record_result(Tsid(10), success()), Tsid(10)),
     ],
-    ids=["다른_소유자", "접수", "종결"],
+    ids=["다른_소유자", "접수"],
 )
 def test_다른_소유자나_실행_중이_아닌_기록은_기한을_늘리지_못합니다(
     accepted: ProjectAnalysisRunDto, run: object, owner: Tsid
 ) -> None:
     with pytest.raises(ProjectRunConflictError):
         run(accepted).renew_claim(owner, LEASE)  # type: ignore[operator]
+
+
+def test_자기가_종결한_실행의_갱신은_그대로_둡니다(accepted: ProjectAnalysisRunDto) -> None:
+    """결과를 보내는 사이 갱신이 돌아도 소유권을 잃은 것이 아닙니다. 충돌로 보면 callback 이 취소됩니다."""
+    terminal = accepted.claim(Tsid(10), LEASE).record_result(Tsid(10), success())
+
+    assert terminal.renew_claim(Tsid(10), LEASE.replace(minute=9)) == terminal

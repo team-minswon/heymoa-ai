@@ -111,10 +111,13 @@ class MeetingAnalysisRunDto:
         )
 
     def renew_claim(self, owner: Tsid, until: datetime) -> "MeetingAnalysisRunDto":
-        """소유자가 담당 기한을 늘립니다. 이미 지났어도 아직 자기 소유면 늘립니다 — 넘겨받힌 뒤만 충돌입니다."""
+        """소유자가 담당 기한을 늘립니다. 이미 지났어도 아직 자기 소유면 늘립니다 — 넘겨받힌 뒤만 충돌입니다.
+
+        자기가 종결한 실행은 그대로 둡니다. 결과를 보낸 뒤 갱신이 돌아도 소유권을 잃은 것이 아닙니다.
+        """
         self._require_owner(owner)
         if self.status is not MeetingRunStatus.RUNNING:
-            raise MeetingRunConflictError("실행 중 기록만 담당 기한을 늘릴 수 있습니다")
+            return self
         return replace(self, claimed_until=until)
 
     def drop_claim(self, owner: Tsid, now: datetime) -> "MeetingAnalysisRunDto":

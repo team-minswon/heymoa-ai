@@ -598,7 +598,7 @@ async def test_잠그기_전에_다른_태스크가_종결했으면_중단_인�
 # --- 임대 갱신 (APP-873) ------------------------------------------------------------------
 
 RENEWAL = LeaseRenewalPolicy(ttl_seconds=0.4, every_seconds=0.05)
-"""실제 시계로 돕니다. 연속 실패 허용은 round(0.4 / 0.05) − 1 = 7 입니다."""
+"""실제 시계로 돕니다. 마지막 성공 뒤 0.35초를 못 늘리면 확인 불가입니다."""
 
 
 class Blocking(Generation):
@@ -683,10 +683,11 @@ async def test_갱신_쓰기가_연속_실패해_허용을_넘기면_생성을_�
         runs, generation, lease_renewal=RENEWAL, report_renewal=report
     ).execute_queued(request_body, NOW)
 
-    assert (delivered, generation.cancelled, outcomes) == (
+    assert (delivered, generation.cancelled, outcomes[-1], set(outcomes[:-1])) == (
         False,
         True,
-        ["failed"] * RENEWAL.unconfirmed_after_failures + ["unconfirmed"],
+        "unconfirmed",
+        {"failed"},
     )
 
 
