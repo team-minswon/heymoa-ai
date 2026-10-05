@@ -1,7 +1,7 @@
 # 채팅 실행 임대와 쓰기 차단 구현
 
 - 이슈: [APP-882](https://linear.app/minswon/issue/APP-882)
-- spec: docs `docs/app-882/chat-lease:projects/_미분류/APP-882/spec.md` @ `36da789eef708a3d600e371a9cfda6b99bad84d8`
+- spec: docs `docs/app-882/chat-heartbeat-contract:projects/_미분류/APP-882/spec.md` · 계약 검사 기준 `3ffd10c2d1755e76d17bb97f7ea4e7a915f1e640`
 - 프로젝트 브랜치: 없음
 - APP 브랜치: `feat/app-882/chat-lease-fencing` ← `dev @ 918ec148`
 - 병합: 부모 세션의 로컬 통합 후 브라우저 PR
