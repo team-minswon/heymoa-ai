@@ -12,7 +12,7 @@ from typing import Any
 
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMessage
 
-from heymoa.infrastructure.agent.chatbot.context.history import FOLDED
+from heymoa.infrastructure.agent.chatbot.context.history import ABORTED, FOLDED, UNKNOWN_RESULT
 from heymoa.infrastructure.agent.chatbot.context.history import fold_history as _fold
 from heymoa.infrastructure.agent.chatbot.tool_output import normalize_output
 from heymoa.infrastructure.tools import default_catalog
@@ -178,6 +178,23 @@ def test_채운_답이_호출_바로_뒤에_온다() -> None:
     answered = fold([*_cut_off(), HumanMessage("다음 질문")])
 
     assert isinstance(answered[2], ToolMessage)
+
+
+def test_끊긴_핸드오프는_실행_여부_불명으로_채운다() -> None:
+    """핸드오프 안에서 승인된 쓰기가 나갔을 수 있습니다. 「실행되지 않았다」고 하면 재승인이 같은 쓰기를
+    한 번 더 냅니다."""
+    call = {"name": "handoff_linear", "args": {"intent": "create", "task": "일"}, "id": "h1"}
+    answered = fold([HumanMessage("이슈 만들어줘"), AIMessage("", tool_calls=[call])])
+
+    text = str(_tools(answered)[0].content)
+    assert UNKNOWN_RESULT in text and ABORTED not in text
+
+
+def test_핸드오프가_아닌_끊긴_호출은_실행되지_않음으로_채운다() -> None:
+    """직결 도구는 읽기라 다시 불러도 안전합니다. 불명으로 두면 모델이 조회를 늘립니다."""
+    text = str(_tools(fold(_cut_off()))[0].content)
+
+    assert ABORTED in text and UNKNOWN_RESULT not in text
 
 
 def test_이미_답이_있으면_안_채운다() -> None:
