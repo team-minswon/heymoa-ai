@@ -145,6 +145,7 @@ def _consumer(client: Any, handler: Any, *, label: str = "회의 분석") -> Any
         event_type="MEETING_ANALYSIS_REQUESTED",
         label=label,
         observer=QueueConsumerObserver(),
+        queue_policy=POLICIES.analysis_queue,
     )
 
 

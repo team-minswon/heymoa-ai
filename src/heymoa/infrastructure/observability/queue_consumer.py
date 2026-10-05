@@ -18,6 +18,16 @@ class QueueConsumerObserver:
         self._duration = meter.create_histogram("heymoa.queue.message.duration", unit="s")
         self._receive_failures = meter.create_counter("heymoa.queue.receive_failure")
         self._handler_failures = meter.create_counter("heymoa.queue.handler_failure")
+        self._extend_failures = meter.create_counter("heymoa.queue.extend_failure")
+
+    def register_queue(self, queue: str) -> None:
+        """드문 사건의 계열을 0 으로 먼저 만듭니다. 첫 사건 때 생기면 `increase()` 가 그 표본을 놓칩니다."""
+        self._messages.add(0, {"queue": queue, "outcome": "kept", "reason": "busy"})
+        self._extend_failures.add(0, {"queue": queue})
+
+    def report_extend_failure(self, queue: str) -> None:
+        """가시성 연장 호출이 실패하거나 시한을 넘긴 횟수입니다. 연속이면 메시지가 다시 보입니다."""
+        self._extend_failures.add(1, {"queue": queue})
 
     def report_message(self, queue: str, outcome: str, reason: str) -> None:
         self._messages.add(1, {"queue": queue, "outcome": outcome, "reason": reason})

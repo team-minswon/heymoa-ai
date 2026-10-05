@@ -128,6 +128,7 @@ def meeting_queue_consumer(
         event_type="MEETING_ANALYSIS_REQUESTED",
         label="회의 분석",
         observer=QueueConsumerObserver(),
+        queue_policy=policies.analysis_queue,
         intake=intake,
     )
 
@@ -151,6 +152,7 @@ def project_queue_consumer(
         event_type="PROJECT_ANALYSIS_REQUESTED",
         label="프로젝트 분석",
         observer=QueueConsumerObserver(),
+        queue_policy=policies.analysis_queue,
         intake=intake,
     )
 
