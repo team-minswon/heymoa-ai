@@ -11,7 +11,16 @@ from collections.abc import AsyncGenerator, Callable
 from contextlib import aclosing, suppress
 from typing import cast
 
-from heymoa.application.dto.turn_events import TextDelta, ThinkingDelta, TurnEvent, TurnFailed
+from heymoa.application.dto.turn_events import (
+    ApprovalRequested,
+    TextDelta,
+    ThinkingDelta,
+    TurnEvent,
+    TurnFailed,
+    TurnFinished,
+)
+from heymoa.application.dto.turn_lease import CURRENT_TURN_EXECUTION
+from heymoa.application.interfaces.turn_heartbeat import TurnHeartbeat
 from heymoa.application.interfaces.turn_observer import TurnEnd, TurnObserver
 from heymoa.application.interfaces.turn_stream import TurnStream
 from heymoa.application.policies.runtime import WRITE_PROTECT_SECONDS
@@ -81,14 +90,16 @@ class TurnRunService:
         drain_settle_seconds: float = 5.0,
         observer: TurnObserver | None = None,
         write_protect_seconds: float = WRITE_PROTECT_SECONDS,
+        heartbeat: TurnHeartbeat | None = None,
     ) -> None:
-        """`turn_timeout_seconds` 는 채팅 턴 잠금 기한보다 짧아야 합니다(`TurnLockPolicy`). 기한을 늘리지
-        않으므로, 넘긴 턴을 끊지 않으면 같은 채팅의 다음 턴과 겹칩니다.
+        """`turn_timeout_seconds` 는 실행 전체의 상한입니다. 임대 갱신이나 heartbeat가 상한을 늘리지 않습니다.
 
         `drain_seconds` 는 종료 때 도는 턴을 기다리는 상한입니다(`None` 이면 끝까지). 넘긴 턴은 종료
         프레임을 쓰고 끊고, 끊긴 턴이 정리될 때까지 `drain_settle_seconds` 만 더 기다립니다.
         승인된 쓰기가 도는 턴은 취소 뒤에도 `write_protect_seconds` 까지 쓰기를 마치므로 그만큼 더 기다립니다."""
         self._stream = stream
+        self._heartbeat = heartbeat
+        self._admitting = 0
         self._wire = wire
         self._turn_timeout = turn_timeout_seconds
         self._watch_seconds = watch_seconds
@@ -122,7 +133,7 @@ class TurnRunService:
 
     async def admit(
         self, events: AsyncGenerator[TurnEvent, None], *, turn_id: str, chat_id: str
-    ) -> None:
+    ) -> str | None:
         """자리를 잡은 뒤에 태스크를 만듭니다. `admission_wait` 안에 못 잡으면 `CapacityError` 입니다.
 
         판정과 등록 사이에 `await` 가 없어서 같은 루프의 두 요청이 자리 하나를 같이 잡지 못합니다.
@@ -137,16 +148,41 @@ class TurnRunService:
             self._freed.clear()
             with suppress(TimeoutError):
                 await asyncio.wait_for(self._freed.wait(), remaining)
-        self.start(events, turn_id=turn_id, chat_id=chat_id)
+        self._admitting += 1
+        token = None
+        try:
+            if self._draining:
+                raise DrainingError("종료 중이라 새 턴을 받지 않습니다")
+            if self._heartbeat is not None:
+                token = await self._heartbeat.open_execution(turn_id)
+            self.start(events, turn_id=turn_id, chat_id=chat_id, heartbeat_token=token)
+            return token
+        except BaseException:
+            await events.aclose()
+            if token is not None and self._heartbeat is not None:
+                await self._heartbeat.close_execution(turn_id, token)
+            raise
+        finally:
+            self._admitting -= 1
+            self._freed.set()
 
     def _full(self) -> bool:
-        return self._capacity is not None and len(self._tasks) >= self._capacity
+        return self._capacity is not None and len(self._tasks) + self._admitting >= self._capacity
 
-    def start(self, events: AsyncGenerator[TurnEvent, None], *, turn_id: str, chat_id: str) -> None:
+    def start(
+        self,
+        events: AsyncGenerator[TurnEvent, None],
+        *,
+        turn_id: str,
+        chat_id: str,
+        heartbeat_token: str | None = None,
+    ) -> None:
         """태스크를 만들어 레지스트리에 넣습니다. 끝나면 스스로 빠집니다 — 성공·실패·취소 전부."""
         if self._draining:
             raise DrainingError("종료 중이라 새 턴을 받지 않습니다")
-        task = asyncio.create_task(self._run(events, turn_id, chat_id), name=f"turn:{turn_id}")
+        task = asyncio.create_task(
+            self._execute(events, turn_id, chat_id, heartbeat_token), name=f"turn:{turn_id}"
+        )
         self._tasks.add(task)
         task.add_done_callback(self._release)
 
@@ -200,6 +236,12 @@ class TurnRunService:
             reason = await self._relay_within_limit(events, turn_id, chat_id)
         except asyncio.CancelledError:
             # 감시가 낸 취소만 삼킵니다. 종료가 낸 취소는 그대로 올립니다.
+            execution = CURRENT_TURN_EXECUTION.get()
+            if execution is not None and (
+                execution.lost or (execution.lease is not None and execution.lease.lost)
+            ):
+                self._observer.ended("lease_lost")
+                raise
             if watcher.done() and not watcher.cancelled():
                 logger.info("중지를 보고 턴을 끊었습니다: turn_id=%s", turn_id)
                 self._observer.ended("stopped_watch")
@@ -215,6 +257,19 @@ class TurnRunService:
             self._observer.ended(reason)
         finally:
             watcher.cancel()
+
+    async def _execute(
+        self,
+        events: AsyncGenerator[TurnEvent, None],
+        turn_id: str,
+        chat_id: str,
+        heartbeat_token: str | None,
+    ) -> None:
+        if heartbeat_token is None or self._heartbeat is None:
+            await self._run(events, turn_id, chat_id)
+            return
+        async with self._heartbeat.hold_execution(turn_id, heartbeat_token):
+            await self._run(events, turn_id, chat_id)
 
     async def _relay_within_limit(
         self, events: AsyncGenerator[TurnEvent, None], turn_id: str, chat_id: str
@@ -343,6 +398,11 @@ class TurnRunService:
             raise _WriteFailedError from error
         if not written:
             logger.info("중지를 봤습니다: turn_id=%s", turn_id)
+        elif isinstance(event, ApprovalRequested | TurnFinished | TurnFailed):
+            # 서버가 종료·대기를 읽은 뒤 재개할 때 이전 실행 생존 키가 자리를 막지 않습니다.
+            execution = CURRENT_TURN_EXECUTION.get()
+            if execution is not None and self._heartbeat is not None:
+                await self._heartbeat.close_execution(turn_id, execution.token)
         return written
 
 

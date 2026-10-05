@@ -20,6 +20,7 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequestDto
 from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequestDto
 from heymoa.application.interfaces.live.classifier import ContextClassifier
+from heymoa.application.interfaces.turn_heartbeat import TurnHeartbeat
 from heymoa.application.interfaces.turn_stream import TurnStream
 from heymoa.application.policies.callback import TrustedOrigins
 from heymoa.application.policies.runtime import ChatAdmissionPolicy, ChatDrainPolicy
@@ -77,9 +78,11 @@ from heymoa.infrastructure.observability.database import OtelTransactionMetrics
 from heymoa.infrastructure.observability.loop_lag import LoopLagObserver
 from heymoa.infrastructure.observability.tasks import report_task_exit
 from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgCheckpointSaver
+from heymoa.infrastructure.persistence.checkpoints.turn_fence import PgTurnFence
 from heymoa.infrastructure.persistence.database.engine import create_engine
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.search import Embeddings
+from heymoa.infrastructure.persistence.turn_heartbeat import ValkeyTurnHeartbeat
 from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
 from heymoa.infrastructure.persistence.valkey import create_valkey
 from heymoa.infrastructure.policies.loading import Policies, load_policies
@@ -125,6 +128,7 @@ class Container:
 
     chat_drain: ChatDrainPolicy
     """종료 때 도는 턴을 기다리는 상한입니다. `main` 이 `TurnRunService` 에 넘깁니다."""
+    turn_heartbeat: TurnHeartbeat
 
     stop_intake: Callable[[], None] = lambda: None
     """분석 큐들에서 새 메시지를 더 받지 않게 합니다. 분석 큐가 꺼져 있으면 할 일이 없습니다."""
@@ -434,6 +438,7 @@ def assemble(
             ),
             checkpointer,
             tracing,
+            registry.get(PgTurnFence),
         ),
         context_classifier=build_live_context_classifier(
             models,
@@ -457,4 +462,5 @@ def assemble(
         turn_timeout_seconds=policies.turn_lock.turn_timeout_seconds,
         chat_admission=policies.chat_admission,
         chat_drain=policies.chat_drain,
+        turn_heartbeat=ValkeyTurnHeartbeat(stream, policies.turn_lock.heartbeat),
     )

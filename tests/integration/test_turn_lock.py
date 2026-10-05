@@ -18,6 +18,7 @@ OTHER_CHAT = "0OTHERCHAT001"
 TURN_ID = "0TURN00000001"
 
 FAST = TurnLockPolicy(
+    renew_seconds=1,
     hold_seconds=5,
     wait_seconds=3,
     poll_initial_seconds=0.02,

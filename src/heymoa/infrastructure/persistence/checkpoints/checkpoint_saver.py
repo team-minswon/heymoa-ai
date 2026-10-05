@@ -37,6 +37,10 @@ from heymoa.infrastructure.persistence.checkpoints.records import (
     CheckpointRecord,
     CheckpointWriteRecord,
 )
+from heymoa.infrastructure.persistence.checkpoints.turn_fence import (
+    delete_checkpoint_owner,
+    require_checkpoint_owner,
+)
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
@@ -117,6 +121,7 @@ class PgCheckpointSaver(BaseDao, BasePostgresSaver):
     ) -> RunnableConfig:
         conf = config["configurable"]
         thread_id, ns = conf["thread_id"], conf["checkpoint_ns"]
+        require_checkpoint_owner(thread_id)
         copy, blobs = self._split_blobs(thread_id, ns, checkpoint, new_versions)
         session = current_session()
         if blobs:
@@ -154,6 +159,7 @@ class PgCheckpointSaver(BaseDao, BasePostgresSaver):
         task_path: str = "",
     ) -> None:
         conf = config["configurable"]
+        require_checkpoint_owner(conf["thread_id"])
         dumped = self._dump_writes(
             conf["thread_id"],
             conf["checkpoint_ns"],
@@ -181,6 +187,7 @@ class PgCheckpointSaver(BaseDao, BasePostgresSaver):
 
     @transactional()
     def adelete_thread(self, thread_id: str) -> None:
+        delete_checkpoint_owner(thread_id)
         for record in (CheckpointRecord, CheckpointBlobRecord, CheckpointWriteRecord):
             current_session().execute(delete(record).where(record.thread_id == str(thread_id)))
 

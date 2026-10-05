@@ -7,7 +7,8 @@
 import logging
 from typing import Annotated, Any
 
-from fastapi import Path, Response
+from fastapi import Path
+from pydantic import BaseModel, Field
 
 from heymoa.domain.value_objects.approval import ApprovalResolutionVo
 from heymoa.presentation.api.v1.router import internal_router
@@ -26,6 +27,13 @@ type ApprovalId = Annotated[str, Path(alias="approvalId", description="승인 id
 """경로는 계약이 camelCase로 고정했고 코드는 snake_case로 씁니다. 별칭이 그 사이를 잇습니다."""
 
 ACCEPTED = 202
+
+
+class AgentChatAccepted(BaseModel):
+    heartbeat_supported: bool = Field(alias="heartbeatSupported")
+    heartbeat_token: str | None = Field(default=None, alias="heartbeatToken")
+
+
 REFUSED: dict[int | str, dict[str, Any]] = {
     429: {
         "model": ErrorResponse,
@@ -41,10 +49,11 @@ REFUSED: dict[int | str, dict[str, Any]] = {
     summary="agent 채팅 턴 시작 (202, 프레임은 Valkey Stream)",
     status_code=ACCEPTED,
     responses=REFUSED,
+    response_model=AgentChatAccepted,
 )
 async def send_message(
     chat_id: ChatId, payload: AgentChatMessageRequest, chat: ChatDep, turns: TurnRunServiceDep
-) -> Response:
+) -> AgentChatAccepted:
     # 메시지 본문과 토큰 값은 안 남깁니다. 전자는 개인정보, 후자는 비밀입니다.
     logger.info(
         "채팅 턴을 받았습니다: chat_id=%s turn_id=%s notes=%d projects=%d tools=%s",
@@ -54,12 +63,12 @@ async def send_message(
         len(payload.project_ids),
         sorted(payload.tool_credentials),
     )
-    await turns.admit(
+    token = await turns.admit(
         chat(payload.to_turn(chat_id), payload.credentials()),
         turn_id=payload.turn_id,
         chat_id=chat_id,
     )
-    return Response(status_code=ACCEPTED)
+    return AgentChatAccepted(heartbeatSupported=token is not None, heartbeatToken=token)
 
 
 @router.post(
@@ -71,6 +80,7 @@ async def send_message(
         404: {"model": ErrorResponse, "description": "대기 중인 승인 요청 없음"},
         **REFUSED,
     },
+    response_model=AgentChatAccepted,
 )
 async def resolve_approval(
     chat_id: ChatId,
@@ -78,7 +88,7 @@ async def resolve_approval(
     payload: ResolveToolApprovalRequest,
     chat: ChatDep,
     turns: TurnRunServiceDep,
-) -> Response:
+) -> AgentChatAccepted:
     """멈춰 있던 실행을 같은 스트림 키에 이어 씁니다. 첫 프레임은 `tool_approval_resolved`.
 
     멈춰 선 자리가 이 승인이 아니면 `ApprovalNotFoundError`이고, handler가 계약대로
@@ -96,5 +106,5 @@ async def resolve_approval(
         payload.credentials(),
         ApprovalResolutionVo(approval_id, payload.decision),
     )
-    await turns.admit(events, turn_id=payload.turn_id, chat_id=chat_id)
-    return Response(status_code=ACCEPTED)
+    token = await turns.admit(events, turn_id=payload.turn_id, chat_id=chat_id)
+    return AgentChatAccepted(heartbeatSupported=token is not None, heartbeatToken=token)

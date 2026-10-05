@@ -15,6 +15,7 @@ __all__ = [
     "ServerReadRetryPolicy",
     "ToolsPolicy",
     "TurnLockPolicy",
+    "TurnHeartbeatPolicy",
 ]
 
 WRITE_PROTECT_SECONDS = 8.0
@@ -294,14 +295,28 @@ class ServerReadRetryPolicy(BaseModel):
     max_backoff_seconds: float = Field(ge=0)
 
 
+class TurnHeartbeatPolicy(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    ttl_seconds: float = Field(default=45, gt=0)
+    renew_seconds: float = Field(default=15, gt=0)
+    accept_seconds: float = Field(default=3, gt=0, lt=5)
+
+    @model_validator(mode="after")
+    def _survives_delayed_renewals(self) -> "TurnHeartbeatPolicy":
+        if self.renew_seconds * 3 > self.ttl_seconds:
+            raise ValueError("renew_seconds × 3 은 ttl_seconds 이하여야 합니다")
+        return self
+
+
 class TurnLockPolicy(BaseModel):
     """채팅 하나에서 턴 하나만 돌게 하는 잠금입니다. 잠금은 Valkey 키 하나이고 DB 연결을 쓰지 않습니다."""
 
     model_config = ConfigDict(frozen=True)
 
     hold_seconds: float = Field(gt=0)
-    """잠금 한 번의 기한입니다. 늘리지 않으므로 턴 하나가 도는 상한보다 길어야 합니다. 프로세스가
-    죽어 놓지 못한 잠금은 이만큼 뒤에 다음 턴이 가져갑니다."""
+    """잠금 한 번의 기한입니다. 살아 있는 실행이 갱신합니다. 기본값 축소는 모든 AI 태스크가
+    갱신·쓰기 차단을 지원하는 것을 확인한 뒤에만 합니다."""
 
     wait_seconds: float = Field(gt=0)
     """같은 채팅의 앞 턴을 기다리는 상한입니다. 넘으면 이 턴이 실패합니다. server 가 조용한 턴을
@@ -312,13 +327,14 @@ class TurnLockPolicy(BaseModel):
     """기다리는 동안 다시 잡아 보는 간격입니다. 처음 값에서 두 배씩 늘려 최대 값에서 멈춥니다."""
 
     turn_timeout_seconds: float = Field(gt=0)
-    """턴 하나(기다림 포함)의 상한입니다. 잠금 기한을 늘리지 않으므로 기한보다 짧아야 합니다. 넘긴 턴은
-    끊고 error 프레임을 냅니다 — 안 끊으면 기한이 지난 뒤 같은 채팅의 다음 턴과 겹칩니다."""
+    """턴 하나(기다림 포함)의 상한입니다. heartbeat·잠금 갱신은 이 상한을 늘리지 않습니다."""
+    renew_seconds: float = Field(default=15, gt=0)
+    heartbeat: TurnHeartbeatPolicy = TurnHeartbeatPolicy()
 
     @model_validator(mode="after")
-    def _ends_before_hold(self) -> "TurnLockPolicy":
-        if self.turn_timeout_seconds >= self.hold_seconds:
-            raise ValueError("turn_timeout_seconds 는 hold_seconds 보다 짧아야 합니다")
+    def _survives_delayed_renewals(self) -> "TurnLockPolicy":
+        if self.renew_seconds * 3 > self.hold_seconds:
+            raise ValueError("renew_seconds × 3 은 hold_seconds 이하여야 합니다")
         return self
 
 
