@@ -111,7 +111,7 @@ class ProjectExecutionService:
             run = await self._generate(job, run, owner)
             await self._notify(run, request)
         except asyncio.CancelledError:
-            await self._release_after_shutdown(job.run_id, purpose)
+            await self._release_after_shutdown(job.run_id, owner, purpose)
             raise
         except ProjectRunConflictError:
             logger.info(
@@ -174,16 +174,27 @@ class ProjectExecutionService:
             logger.warning("끊긴 프로젝트 분석을 중단으로 종결했습니다: run_id=%s", run.run_id)
         return taken
 
-    async def _release_after_shutdown(self, run_id: Tsid, purpose: ProjectPurpose) -> None:
-        """못 되돌리면 다음 수신이 끊긴 실행으로 보고 한 번 다시 돌립니다. 종료를 오래 붙잡지 않습니다."""
+    async def _release_after_shutdown(
+        self, run_id: Tsid, owner: Tsid, purpose: ProjectPurpose
+    ) -> None:
+        """자기 owner 로만 되돌립니다. 임대를 넘긴 뒤라면 현재 소유자의 실행을 건드리지 않습니다.
+
+        소유자 비교는 보관소가 행을 잠근 트랜잭션에서 합니다. 먼저 읽고 따로 쓰면 그 사이에 인수됩니다.
+        못 되돌리면 다음 수신이 끊긴 실행으로 보고 한 번 다시 돌립니다. 종료를 오래 붙잡지 않습니다.
+        """
         with anyio.CancelScope(shield=True), anyio.move_on_after(SHUTDOWN_CLEANUP_SECONDS):
             try:
-                run = await self._load(run_id, purpose)
-                if run.status is ProjectRunStatus.RUNNING and run.claimed_by is not None:
-                    await self._runs.update(run_id, _unclaim(run.claimed_by))
-                    logger.info(
-                        "종료로 끊긴 프로젝트 분석을 접수로 되돌렸습니다: run_id=%s", run_id
-                    )
+                with self._measure("release", purpose, run_id):
+                    await self._runs.update(run_id, _unclaim(owner))
+                logger.info("종료로 끊긴 프로젝트 분석을 접수로 되돌렸습니다: run_id=%s", run_id)
+                return
+            except ProjectRunConflictError as error:
+                logger.info(
+                    "종료로 끊긴 프로젝트 분석은 이미 다른 소유자의 것이라 두었습니다: run_id=%s owner=%s reason=%s",
+                    run_id,
+                    owner,
+                    error,
+                )
                 return
             except Exception as error:  # noqa: BLE001
                 logger.warning(
@@ -199,13 +210,6 @@ class ProjectExecutionService:
         with self._measure("accept", job.request.purpose) as report:
             run = await self._runs.get_or_create(job)
             report.run_id = run.run_id
-            return run
-
-    async def _load(self, run_id: Tsid, purpose: ProjectPurpose) -> ProjectAnalysisRunDto:
-        with self._measure("load", purpose, run_id):
-            run = await self._runs.find_by_id(run_id)
-            if run is None:
-                raise ProjectRunConflictError("보관된 프로젝트 실행이 없습니다")
             return run
 
     @contextmanager

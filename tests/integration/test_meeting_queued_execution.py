@@ -24,7 +24,7 @@ from heymoa.infrastructure.persistence.runs.meeting_analysis_run_dao import Meet
 from heymoa.infrastructure.persistence.runs.meeting_archive import input_version
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
 from tests.doubles.ports import idle_indexing
-from tests.doubles.run_claims import claim, releases
+from tests.doubles.run_claims import claim, reclaim_expired, releases
 from tests.factories.policies import RUN_LEASE
 from tests.integration import test_meeting_analysis_runs as storage
 from tests.integration.test_meeting_execution import Generation, Notifier
@@ -210,6 +210,38 @@ async def test_두_번_연달아_종료돼도_다음_수신은_결과를_냅니�
     [(run, _)] = notifier.calls
     assert run.status is MeetingRunStatus.TERMINAL
     assert "EXECUTION_INTERRUPTED" not in {i.failure.code for i in run.results if i.failure}
+
+
+async def test_인수된_뒤_종료되면_현재_소유자의_실행을_그대로_둡니다(
+    database: TransactionRunner, request_body: Any, caplog: Any
+) -> None:
+    """담당 길이를 음수로 두어 시작하자마자 만료된 실행을 다른 owner 가 넘겨받은 모양입니다."""
+    runs = MeetingAnalysisRunDao(database)
+    generation = Generation()
+    service = MeetingExecutionService(
+        runs,
+        generation,
+        Notifier(runs),
+        identifier_factory=new_tsid,
+        input_version_factory=input_version,
+        indexing=idle_indexing(),
+        indexing_timeout_seconds=1.0,
+        lease_seconds=-1,
+    )
+    generation.entered = anyio.Event()
+    generation.release = anyio.Event()
+    task = asyncio.create_task(service.execute_queued(request_body, REQUESTED_AT))
+    await generation.entered.wait()
+    run_id = generation.calls[0][0]
+    assert await runs.try_update(run_id, reclaim_expired) is not None
+    taken = await runs.update(run_id, claim(new_tsid(), RUN_LEASE))
+
+    task.cancel()
+    with caplog.at_level(logging.INFO), pytest.raises(asyncio.CancelledError):
+        await task
+
+    assert await runs.find_by_id(run_id) == taken
+    assert "다른 소유자" in caplog.text and "못 되돌렸습니다" not in caplog.text
 
 
 async def test_종료_정리가_실패하면_WARN_만_남기고_취소를_올립니다(

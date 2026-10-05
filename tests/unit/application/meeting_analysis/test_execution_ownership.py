@@ -33,6 +33,7 @@ from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_analysis.meeting_execution_service import (
     MeetingExecutionService,
+    ReleaseOutcome,
 )
 
 REGIONS = frozenset({AnalysisRegion.RELATIONS, AnalysisRegion.EVALUATION})
@@ -150,7 +151,11 @@ class Notifier:
         self.runs.append(run)
 
 
-def _service(runs: MemoryRuns, generation: Generation) -> MeetingExecutionService:
+def _service(
+    runs: MemoryRuns,
+    generation: Generation,
+    report_release: Callable[[ReleaseOutcome], None] | None = None,
+) -> MeetingExecutionService:
     return MeetingExecutionService(
         runs,
         generation,
@@ -160,6 +165,7 @@ def _service(runs: MemoryRuns, generation: Generation) -> MeetingExecutionServic
         indexing=idle_indexing(),
         indexing_timeout_seconds=1.0,
         lease_seconds=LEASE_SECONDS,
+        report_release=report_release,
         clock=runs.clock,
     )
 
@@ -324,6 +330,44 @@ async def test_종료로_끊긴_실행은_접수로_되돌리기만_하고_담�
 
     [run] = runs.rows.values()
     assert (run.status, runs.drops) == (MeetingRunStatus.ACCEPTED, 0)
+
+
+async def test_인수된_뒤_종료되면_현재_소유자의_실행을_두고_INFO_와_카운터만_남깁니다(
+    request_body: MeetingAnalysisRequestDto, caplog: pytest.LogCaptureFixture
+) -> None:
+    """옛 일꾼의 정리가 저장된 owner 로 되돌리면 인수한 일꾼의 영역 결과가 지워집니다."""
+    runs = MemoryRuns()
+    rival = new_tsid()
+    outcomes: list[ReleaseOutcome] = []
+
+    class TakenOver(Generation):
+        async def generate_regions(
+            self, job: MeetingAnalysisJobDto, failure: RegionFailureDto | None
+        ) -> AsyncGenerator[
+            tuple[AnalysisRegion, RegionSuccessDto[RegionResult] | RegionFailureDto]
+        ]:
+            self.runs.clock.now = NOW + timedelta(seconds=LEASE_SECONDS)
+            await self.runs.try_update(job.run_id, reclaim_expired)
+            await self.runs.update(job.run_id, claim(rival, LEASE_SECONDS))
+            await self.runs.update_region(
+                job.run_id, rival, AnalysisRegion.RELATIONS, RegionFailureDto("FAILED", "실패")
+            )
+            raise asyncio.CancelledError
+            yield  # pragma: no cover
+
+    service = _service(runs, TakenOver(runs), outcomes.append)
+
+    with caplog.at_level(logging.INFO), pytest.raises(asyncio.CancelledError):
+        await service.execute_queued(request_body, NOW)
+
+    [run] = runs.rows.values()
+    assert (run.status, run.claimed_by, len(run.results), outcomes) == (
+        MeetingRunStatus.RUNNING,
+        rival,
+        1,
+        ["conflict"],
+    )
+    assert "다른 소유자" in caplog.text and "WARNING" not in caplog.text
 
 
 async def test_담당을_못_놓아도_원래_예외를_올리고_WARNING_을_남깁니다(

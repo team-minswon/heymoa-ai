@@ -85,6 +85,7 @@ def build(
     report_stage: Callable[[ProjectStageReportDto], None] | None = None,
     monotonic: Callable[[], float] = time.perf_counter,
     runs: ProjectAnalysisRunDao | None = None,
+    lease_seconds: float = RUN_LEASE,
 ) -> ProjectExecutionService:
     return ProjectExecutionService(
         runs or ProjectAnalysisRunDao(database),
@@ -92,7 +93,7 @@ def build(
         notifier,
         identifier_factory=new_tsid,
         input_version_factory=input_version,
-        lease_seconds=RUN_LEASE,
+        lease_seconds=lease_seconds,
         report_stage=report_stage,
         monotonic=monotonic,
     )
@@ -278,6 +279,35 @@ async def test_두_번_연달아_종료돼도_다음_수신은_결과를_냅니�
 
     [run] = notifier.runs
     assert run.result is not None and run.result.failure is None
+
+
+async def test_인수된_뒤_종료되면_현재_소유자의_실행을_그대로_두고_release_를_셉니다(
+    database: TransactionRunner,
+    factory: Any,
+    job: ProjectAnalysisJobDto,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """담당 길이를 음수로 두어 시작하자마자 만료된 실행을 다른 owner 가 넘겨받은 모양입니다."""
+    runs = ProjectAnalysisRunDao(database)
+    generation = Generation()
+    reports: list[ProjectStageReportDto] = []
+    service = build(database, generation, Notifier(), reports.append, lease_seconds=-1)
+    generation.release = anyio.Event()
+    task = asyncio.create_task(service.execute_queued(job.request, REQUESTED_AT))
+    await generation.entered.wait()
+    started = await runs.find_by_request_id(job.request.request_id)
+    assert started is not None
+    assert await runs.try_update(started.run_id, reclaim_expired) is not None
+    taken = await runs.update(started.run_id, claim(new_tsid(), RUN_LEASE))
+
+    task.cancel()
+    with caplog.at_level(logging.INFO), pytest.raises(asyncio.CancelledError):
+        await task
+
+    assert await runs.find_by_id(started.run_id) == taken
+    [release] = [report for report in reports if report.stage == "release"]
+    assert (release.outcome, release.error_type) == ("failure", "ProjectRunConflictError")
+    assert "다른 소유자" in caplog.text and "못 되돌렸습니다" not in caplog.text
 
 
 async def test_종료_정리가_실패하면_WARNING_만_남기고_취소를_올립니다(

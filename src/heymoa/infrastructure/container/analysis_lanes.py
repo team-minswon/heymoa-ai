@@ -216,6 +216,7 @@ def build_meeting_analysis(
         indexing_timeout_seconds=policies.indexing.timeout_seconds,
         lease_seconds=policies.meeting_analysis.lease_seconds,
         report_regions=observer.report_regions,
+        report_release=observer.report_release,
     )
 
 
