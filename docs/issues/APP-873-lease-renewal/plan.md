@@ -3,7 +3,7 @@
 - 이슈: [APP-873](https://linear.app/minswon/issue/APP-873)
 - spec: docs `docs/app-873/lease-renewal:projects/_미분류/APP-873/spec.md` @ `439c62d`
 - 프로젝트 브랜치: 없음 (이슈에 프로젝트가 없다. `dev` 로 간다)
-- APP 브랜치: `feat/app-873/lease-renewal` ← `feat/app-872/queue-call-timeouts-metrics`(APP-872 가 `dev` 에 squash 되면 `git rebase --onto origin/dev <APP-872 head>` 로 올린다)
+- APP 브랜치: `feat/app-873/lease-renewal` ← `feat/app-872/queue-call-timeouts-metrics @ cfe108c4`(APP-871 이 `dev` 에 들어간 뒤 감독이 872 를 재배치했고 873 도 그 위로 올렸다. 872 가 `dev` 에 squash 되면 `git rebase --onto origin/dev cfe108c4` 로 올린다)
 - 병합: APP-872 가 `dev` 에 들어간 뒤 APP → `dev` PR squash. `MOA_VERIFY` 전문 통과 뒤 감독이 순서를 정한다
 - 검증: `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`
 
