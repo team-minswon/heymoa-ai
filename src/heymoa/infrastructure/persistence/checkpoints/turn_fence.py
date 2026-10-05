@@ -45,9 +45,7 @@ def require_checkpoint_owner(thread_id: str) -> None:
     lease = CURRENT_TURN_LEASE.get()
     if lease is None:
         return  # 채팅 실행 밖의 공식 저장기 적합성·관리 호출은 임대가 없습니다.
-    lease.require_live()
-    if lease.closed:
-        raise DomainError("채팅 실행이 끝나 체크포인트 쓰기를 중단했습니다")
+    _require_checkpoint_lease(lease)
     if thread_id != lease.chat_id:
         raise DomainError("실행 임대와 체크포인트 채팅이 다릅니다")
     session = current_session()
@@ -63,7 +61,13 @@ def require_checkpoint_owner(thread_id: str) -> None:
 
 def _guard_commit(session: Session, lease: TurnLease) -> None:
     # 외부 쓰기 영수증에는 걸지 않습니다. 이 체크포인트 트랜잭션의 커밋만 검사합니다.
-    event.listen(session, "before_commit", lambda _: lease.require_live(), once=True)
+    event.listen(session, "before_commit", lambda _: _require_checkpoint_lease(lease), once=True)
+
+
+def _require_checkpoint_lease(lease: TurnLease) -> None:
+    lease.require_live()
+    if lease.closed:
+        raise DomainError("채팅 실행이 끝나 체크포인트 쓰기를 중단했습니다")
 
 
 def delete_checkpoint_owner(thread_id: str) -> None:

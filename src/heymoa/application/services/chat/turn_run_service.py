@@ -213,7 +213,7 @@ class TurnRunService:
         )
         # 정리 중인 태스크에 취소가 한 번 더 닿으면 락 해제의 await 가 끊깁니다(anyio 의 shield 는
         # 태스크 취소를 못 막습니다). 사용자 중지가 이미 취소한 턴은 다시 취소하지 않고 기다립니다.
-        cutting = late - self._stopping
+        cutting = {task for task in late - self._stopping if not task.cancelling()}
         self._cut.update(cutting)
         for task in cutting:
             task.cancel()
@@ -326,7 +326,7 @@ class TurnRunService:
                 continue
             if cancelled:
                 # 드레인이 이미 취소한 턴이면 두 번째 취소가 소스 정리(락 해제)를 끊습니다.
-                if run in self._cut:
+                if run in self._cut or run.cancelling():
                     return None
                 self._stopping.add(run)
                 seen = loop.time()
