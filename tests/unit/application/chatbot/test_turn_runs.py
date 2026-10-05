@@ -6,7 +6,7 @@
 import asyncio
 import logging
 from collections.abc import AsyncGenerator
-from contextlib import suppress
+from contextlib import asynccontextmanager, suppress
 from typing import Any
 
 import pytest
@@ -815,3 +815,51 @@ async def test_종료_프레임_쓰기가_막혀도_쓰기_태스크가_남지_�
     await asyncio.sleep(0)
 
     assert asyncio.all_tasks() <= before
+
+
+class _GatedHeartbeat:
+    def __init__(self) -> None:
+        self.entered = asyncio.Event()
+        self.release = asyncio.Event()
+        self.closed: list[tuple[str, str]] = []
+
+    async def open_execution(self, turn_id: str) -> str:
+        self.entered.set()
+        await self.release.wait()
+        return "token"
+
+    async def close_execution(self, turn_id: str, token: str) -> None:
+        self.closed.append((turn_id, token))
+
+    @asynccontextmanager
+    async def hold_execution(self, turn_id: str, token: str) -> AsyncGenerator[None]:
+        yield
+
+
+async def test_heartbeat_수락_중인_턴도_정원을_차지합니다(stream: Stream) -> None:
+    heartbeat = _GatedHeartbeat()
+    runs = TurnRunService(stream, _wire, turn_timeout_seconds=1, capacity=1, heartbeat=heartbeat)
+    first = asyncio.create_task(runs.admit(_Source([]).events(), turn_id=TURN, chat_id=CHAT))
+    try:
+        await heartbeat.entered.wait()
+        async with asyncio.timeout(0.5):
+            with pytest.raises(CapacityError):
+                await runs.admit(_Source([]).events(), turn_id=OTHER, chat_id=OTHER_CHAT)
+    finally:
+        heartbeat.release.set()
+        await first
+        await runs.drain()
+
+
+async def test_heartbeat_수락_중_드레인이_시작되면_태스크_없이_생존키를_정리합니다(
+    stream: Stream,
+) -> None:
+    heartbeat = _GatedHeartbeat()
+    runs = TurnRunService(stream, _wire, turn_timeout_seconds=1, heartbeat=heartbeat)
+    pending = asyncio.create_task(runs.admit(_Source([]).events(), turn_id=TURN, chat_id=CHAT))
+    await heartbeat.entered.wait()
+    await runs.drain()
+    heartbeat.release.set()
+    with pytest.raises(DrainingError):
+        await pending
+    assert (runs.running, heartbeat.closed) == (0, [(TURN, "token")])

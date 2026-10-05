@@ -20,6 +20,7 @@ from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.observability.database import OtelTransactionMetrics
 from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgCheckpointSaver
+from heymoa.infrastructure.persistence.checkpoints.turn_fence import PgTurnFence
 from heymoa.infrastructure.persistence.database.engine import create_engine as create_sync_engine
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.search import (
@@ -27,6 +28,7 @@ from heymoa.infrastructure.persistence.search import (
     ProposalSearchDao,
     TranscriptVectorDao,
 )
+from heymoa.infrastructure.persistence.turn_heartbeat import ValkeyTurnHeartbeat
 from heymoa.infrastructure.persistence.turn_lock import ValkeyTurnLock
 from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
 from heymoa.infrastructure.policies.loading import load_policies
@@ -132,6 +134,7 @@ async def assembled(
                 ValkeyTurnStream(stream, ttl_seconds=600, maxlen=20_000),
                 entry_of,
                 turn_timeout_seconds=60.0,
+                heartbeat=ValkeyTurnHeartbeat(stream, load_policies().turn_lock.heartbeat),
             ),
         )
     finally:
@@ -169,7 +172,12 @@ def _services(
         tracing=list,
     )
     return Services(
-        chat=ChatMessageService(runner, ValkeyTurnLock(stream, load_policies().turn_lock)),
+        chat=ChatMessageService(
+            runner,
+            ValkeyTurnLock(
+                stream, load_policies().turn_lock, claim_fence=PgTurnFence(database).claim
+            ),
+        ),
         turns=turns,
     )
 

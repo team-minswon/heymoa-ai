@@ -22,6 +22,8 @@ from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 from sqlalchemy import Engine, event, func, select
 
+from heymoa.application.dto.turn_lease import CURRENT_TURN_LEASE, TurnLease
+from heymoa.domain.exceptions import DomainError
 from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import (
     PgCheckpointSaver,
     _any_of,
@@ -30,6 +32,7 @@ from heymoa.infrastructure.persistence.checkpoints.records import (
     CheckpointBlobRecord,
     CheckpointWriteRecord,
 )
+from heymoa.infrastructure.persistence.checkpoints.turn_fence import PgTurnFence
 from heymoa.infrastructure.persistence.database.engine import create_engine
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 
@@ -272,3 +275,76 @@ async def test_직렬화가_무거워도_연결을_쥔_시간에는_들지_않�
     await saver.aget_tuple(config)
 
     assert max(holds.seconds) < _SLOW_SERDE
+
+
+@pytest.mark.parametrize("state", ["takeover", "closed", "lost", "expired"])
+async def test_이전_실행의_체크포인트_쓰기는_DB에_남지_않습니다(
+    saver: PgCheckpointSaver, engine: Engine, state: str
+) -> None:
+    chat = f"fence-{uuid.uuid4()}"
+    lease = TurnLease(chat, "turn", "old", time.monotonic() + 10)
+    fence = PgTurnFence(saver.database)
+    await fence.claim(lease)
+    if state == "takeover":
+        await fence.claim(TurnLease(chat, "new-turn", "new", time.monotonic() + 10))
+    elif state == "closed":
+        lease.closed = True
+    elif state == "lost":
+        lease.lost = True
+    else:
+        lease.valid_until = time.monotonic() - 1
+    context = CURRENT_TURN_LEASE.set(lease)
+    try:
+        with pytest.raises(DomainError):
+            await saver.aput_writes(
+                {"configurable": {"thread_id": chat, "checkpoint_ns": "", "checkpoint_id": "cp"}},
+                [("log", "must-not-persist")],
+                "task",
+            )
+    finally:
+        CURRENT_TURN_LEASE.reset(context)
+    with engine.connect() as conn:
+        assert (
+            conn.scalar(
+                select(func.count())
+                .select_from(CheckpointWriteRecord)
+                .where(CheckpointWriteRecord.thread_id == chat)
+            )
+            == 0
+        )
+
+
+async def test_체크포인트_INSERT_후_임대를_잃으면_커밋이_롤백됩니다(
+    saver: PgCheckpointSaver, engine: Engine
+) -> None:
+    chat = f"commit-{uuid.uuid4()}"
+    lease = TurnLease(chat, "turn", "owner", time.monotonic() + 10)
+    await PgTurnFence(saver.database).claim(lease)
+
+    def lose_after_insert(
+        connection: Any, cursor: Any, statement: str, parameters: Any, context: Any, many: bool
+    ) -> None:
+        if statement.startswith("INSERT INTO checkpoint_writes"):
+            lease.lost = True
+
+    event.listen(engine, "after_cursor_execute", lose_after_insert)
+    context = CURRENT_TURN_LEASE.set(lease)
+    try:
+        with pytest.raises(DomainError):
+            await saver.aput_writes(
+                {"configurable": {"thread_id": chat, "checkpoint_ns": "", "checkpoint_id": "cp"}},
+                [("log", "must-rollback")],
+                "task",
+            )
+    finally:
+        CURRENT_TURN_LEASE.reset(context)
+        event.remove(engine, "after_cursor_execute", lose_after_insert)
+    with engine.connect() as conn:
+        assert (
+            conn.scalar(
+                select(func.count())
+                .select_from(CheckpointWriteRecord)
+                .where(CheckpointWriteRecord.thread_id == chat)
+            )
+            == 0
+        )

@@ -16,7 +16,7 @@ import httpx
 import pytest
 from httpx import ASGITransport
 from langchain_core.messages import AIMessage, ToolCall
-from sqlalchemy import create_engine, text
+from sqlalchemy import Column, MetaData, Table, Text, create_engine, func, select, text
 
 from heymoa.infrastructure.agent.chatbot.builder import REJECTION_PROMPT
 from heymoa.infrastructure.policies.loading import load_policies
@@ -661,3 +661,99 @@ async def test_생성_실패가_조회_실패로_보이지_않는다(approval_db
     tool_output = _seen(model)
     assert "요청에 실패했습니다" in tool_output
     assert "조회에 실패했습니다" not in tool_output
+
+
+async def test_승인된_외부_쓰기는_임대상실_뒤에도_완료되고_체크포인트는_거절됩니다(
+    approval_db: str, valkey_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """외부 제공자의 완료 기록과 AI 체크포인트를 별개의 트랜잭션으로 검증합니다."""
+    import asyncio
+    from dataclasses import replace
+    from uuid import uuid4
+
+    import redis.asyncio as valkey
+
+    from heymoa.application.dto.turn_lease import CURRENT_TURN_LEASE, TurnLease
+    from heymoa.domain.exceptions import DomainError
+    from heymoa.infrastructure.observability.database import OtelTransactionMetrics
+    from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgCheckpointSaver
+    from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
+    from heymoa.infrastructure.persistence.turn_lock import writer_key
+    from tests.doubles import assembly
+
+    policies = load_policies()
+    monkeypatch.setattr(
+        assembly,
+        "load_policies",
+        lambda: replace(
+            policies,
+            turn_lock=policies.turn_lock.model_copy(
+                update={"hold_seconds": 0.3, "renew_seconds": 0.05}
+            ),
+        ),
+    )
+    engine = create_engine(approval_db)
+    table = Table(
+        f"app882_external_receipts_{uuid4().hex}",
+        MetaData(),
+        Column("completed", Text, nullable=False),
+    )
+    table.create(engine)
+    entered, release = asyncio.Event(), asyncio.Event()
+    leases: list[TurnLease] = []
+    external = _External()
+
+    async def write(request: httpx.Request) -> httpx.Response:
+        lease = CURRENT_TURN_LEASE.get()
+        if lease is None:
+            raise AssertionError("승인 쓰기에 실제 실행 임대가 없습니다")
+        leases.append(lease)
+        entered.set()
+        await release.wait()
+        # 외부 제공자의 독립 DB입니다. AI checkpoint 트랜잭션 훅을 공유하지 않습니다.
+        with engine.begin() as conn:
+            conn.execute(table.insert().values(completed="APP-1 completed"))
+        return external(request)
+
+    app = _app(approval_db, valkey_url, _creating_model(), write)  # type: ignore[arg-type]
+    client = valkey.Redis.from_url(valkey_url, decode_responses=True)
+    try:
+        async with app.router.lifespan_context(app):
+            turn = new_turn_id()
+            pending = await _accepted(app, MESSAGES, _message(turn))
+            await _post(app, _approvals(_pending(pending)), _resume("APPROVED", turn))
+            async with asyncio.timeout(2):
+                await entered.wait()
+            await client.set(writer_key(turn), "new-writer", px=1000)
+            async with asyncio.timeout(2):
+                while not leases[0].lost:  # noqa: ASYNC110 — 실제 Valkey renewal이 임대를 취소합니다.
+                    await asyncio.sleep(0.01)
+            release.set()
+            await app.state.services.turns.drain()
+            context = CURRENT_TURN_LEASE.set(leases[0])
+            try:
+                saver = PgCheckpointSaver(TransactionRunner(engine, OtelTransactionMetrics()))
+                with pytest.raises(DomainError):
+                    await saver.aput_writes(
+                        {
+                            "configurable": {
+                                "thread_id": CHAT_ID,
+                                "checkpoint_ns": "",
+                                "checkpoint_id": "late",
+                            }
+                        },
+                        [("log", "late-receipt")],
+                        "late-task",
+                    )
+            finally:
+                CURRENT_TURN_LEASE.reset(context)
+            with engine.connect() as conn:
+                assert (
+                    conn.scalar(select(func.count()).select_from(table)),
+                    len(external.calls),
+                ) == (1, 1)
+    finally:
+        release.set()
+        await client.aclose()
+        table.drop(engine)
+        engine.dispose()
