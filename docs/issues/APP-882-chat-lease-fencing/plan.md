@@ -49,4 +49,6 @@
 
 ## 안 하는 것
 
-유료 eval, 공유 worktree 변경, 원격 push·PR·Actions, 서버 watchdog 구현, Redis Cluster 키 개편, 외부 쓰기 영수증 fencing.
+유료 eval, 공유 worktree 변경, 원격 push·PR·Actions, 서버 watchdog 구현, Redis Cluster 키 개편, 외부 제공자의 완료 기록 fencing.
+
+검증은 통제된 외부 provider의 독립 Postgres 완료 기록과 후속 checkpoint 거절을 구분한다. 별도 운영 영수증 저장소를 검증했다는 뜻이 아니다. 전체 검사 중 드러난 BSD sed 실패는 별도 커밋 `49ff29af`에서 사용자 승인 범위로 수정했고 기존 배포 JSON 검사 18개를 통과했다.
