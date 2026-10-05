@@ -70,10 +70,12 @@ class Crashing(Generation):
 class Notifier:
     def __init__(self) -> None:
         self.runs: list[ProjectAnalysisRunDto] = []
+        self.targets: list[CallbackTarget] = []
         self.fail = False
 
     async def notify(self, run: ProjectAnalysisRunDto, target: CallbackTarget) -> None:
         self.runs.append(run)
+        self.targets.append(target)
         if self.fail:
             raise OSError("ACK 유실")
 
@@ -157,6 +159,38 @@ async def test_전달이_실패하면_예외를_올리고_다시_받으면_생�
     assert await service.execute_queued(job.request, REQUESTED_AT) is True
 
     assert generation.calls == 1 and len(notifier.runs) == 2
+
+
+async def test_server_에_본문이_없어도_보관된_종결_결과를_같은_주소로_다시_보냅니다(
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
+) -> None:
+    generation, notifier = Generation(), Notifier()
+    service = build(database, generation, notifier)
+    await service.execute_queued(job.request, REQUESTED_AT)
+
+    assert await service.resend_archived(job.request.request_id, _target) is True
+
+    assert generation.calls == 1 and notifier.runs[0] == notifier.runs[1]
+    assert notifier.targets[-1] == CallbackTarget(job.request.callback.url, "token")
+
+
+async def test_종결하지_않았거나_없는_실행은_server_에_본문이_없으면_보내지_않고_지웁니다(
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
+) -> None:
+    runs = ProjectAnalysisRunDao(database)
+    await runs.get_or_create(job)
+    await runs.update(job.run_id, claim(new_tsid(), RUN_LEASE))
+    notifier = Notifier()
+    service = build(database, Generation(), notifier)
+
+    assert await service.resend_archived(job.request.request_id, _target) is True
+    assert await service.resend_archived(new_tsid(), _target) is True
+
+    assert notifier.runs == []
+
+
+def _target(url: str) -> CallbackTarget | None:
+    return CallbackTarget(url, "token")
 
 
 async def test_새_요청_식별자는_종결_뒤에도_새로_생성합니다(

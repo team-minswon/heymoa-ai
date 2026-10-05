@@ -144,22 +144,28 @@ class Generation:
 
 
 class Notifier:
-    def __init__(self) -> None:
+    def __init__(self, error: Exception | None = None) -> None:
         self.runs: list[MeetingAnalysisRunDto] = []
+        self.targets: list[CallbackTarget] = []
+        self.error = error
 
     async def notify(self, run: MeetingAnalysisRunDto, target: CallbackTarget) -> None:
         self.runs.append(run)
+        self.targets.append(target)
+        if self.error is not None:
+            raise self.error
 
 
 def _service(
     runs: MemoryRuns,
     generation: Generation,
     report_release: Callable[[ReleaseOutcome], None] | None = None,
+    notifier: Notifier | None = None,
 ) -> MeetingExecutionService:
     return MeetingExecutionService(
         runs,
         generation,
-        Notifier(),
+        notifier or Notifier(),
         identifier_factory=new_tsid,
         input_version_factory=lambda inputs: "input-1",
         indexing=idle_indexing(),
@@ -197,6 +203,51 @@ async def _running(
         )
     )
     return await runs.update(run.run_id, claim(owner, LEASE_SECONDS))
+
+
+def _target(url: str) -> CallbackTarget | None:
+    return CallbackTarget(url, "token")
+
+
+async def test_server_에_본문이_없어도_종결_결과는_보관된_주소로_다시_보냅니다(
+    request_body: MeetingAnalysisRequestDto,
+) -> None:
+    runs = MemoryRuns()
+    notifier = Notifier()
+    service = _service(runs, Generation(runs), notifier=notifier)
+    await service.execute_queued(request_body, NOW)
+
+    assert await service.resend_archived(request_body.request_id, _target) is True
+
+    [run] = runs.rows.values()
+    assert notifier.runs == [run, run]
+    assert notifier.targets[-1] == CallbackTarget(request_body.callback.url, "token")
+
+
+async def test_종결하지_않은_실행은_server_에_본문이_없으면_보내지_않고_지웁니다(
+    request_body: MeetingAnalysisRequestDto,
+) -> None:
+    runs = MemoryRuns()
+    notifier = Notifier()
+    service = _service(runs, Generation(runs), notifier=notifier)
+    await _running(runs, request_body, new_tsid())
+
+    assert await service.resend_archived(request_body.request_id, _target) is True
+    assert await service.resend_archived(new_tsid(), _target) is True
+
+    assert notifier.runs == []
+
+
+async def test_보관_결과_재전송이_실패하면_올려_메시지를_남깁니다(
+    request_body: MeetingAnalysisRequestDto,
+) -> None:
+    runs = MemoryRuns()
+    service = _service(runs, Generation(runs), notifier=Notifier(OSError("callback 5xx")))
+    with pytest.raises(OSError):
+        await service.execute_queued(request_body, NOW)
+
+    with pytest.raises(OSError, match="callback 5xx"):
+        await service.resend_archived(request_body.request_id, _target)
 
 
 async def test_준비를_기다리는_동안에는_실행_소유자를_세우지_않습니다(

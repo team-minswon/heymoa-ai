@@ -4,7 +4,7 @@
 """
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import datetime
 from typing import Any
 
@@ -14,6 +14,7 @@ from heymoa.application.dto.meeting_analysis.run import (
 )
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.meeting_analysis import MeetingAnalysisRequests
+from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_analysis.meeting_execution_service import (
     MeetingExecutionService,
 )
@@ -25,10 +26,15 @@ logger = logging.getLogger(__name__)
 
 class MeetingAnalysisQueueService:
     def __init__(
-        self, requests: MeetingAnalysisRequests, execution: MeetingExecutionService
+        self,
+        requests: MeetingAnalysisRequests,
+        execution: MeetingExecutionService,
+        callback_target: Callable[[str], CallbackTarget | None],
     ) -> None:
+        """`callback_target` 은 보관된 주소로 보낼 곳을 다시 만듭니다. 토큰은 보관하지 않기 때문입니다."""
         self._requests = requests
         self._execution = execution
+        self._callback_target = callback_target
 
     async def __call__(self, payload: Mapping[str, Any]) -> bool:
         """지워도 되면 참입니다. 모양이 틀리면 `ValueError` 라 메시지가 남아 DLQ 로 갑니다."""
@@ -41,8 +47,8 @@ class MeetingAnalysisQueueService:
             raise ValueError("요청 시각에 시간대가 없습니다")
         request = await self._requests.fetch(request_id)
         if request is None:
-            logger.info("server 에 없는 회의 분석 요청이라 지웁니다: request_id=%s", request_id)
-            return True
+            # 요청 기한을 넘긴 재배달입니다. 보관된 종결 결과가 있으면 server 로 다시 보내고 지웁니다.
+            return await self._execution.resend_archived(request_id, self._callback_target)
         if request.request_id != request_id:
             raise ValueError("되물은 본문의 요청 ID 가 메시지와 다릅니다")
         try:

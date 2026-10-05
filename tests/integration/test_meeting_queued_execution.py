@@ -16,6 +16,7 @@ import pytest
 
 from heymoa.application.dto.meeting_analysis.run import MeetingAnalysisRunDto, MeetingRunStatus
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
+from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_analysis.meeting_execution_service import (
     MeetingExecutionService,
 )
@@ -104,6 +105,32 @@ async def test_종결한_요청은_보관_결과를_다시_보내고_참입니�
 
     assert generation.calls == before
     assert len(notifier.calls) == 2 and notifier.calls[0][0] == notifier.calls[1][0]
+
+
+async def test_server_에_본문이_없어도_보관된_종결_결과를_같은_주소로_다시_보냅니다(
+    setup: Any, request_body: Any
+) -> None:
+    service, _, notifier = setup
+    await service.execute_queued(request_body, REQUESTED_AT)
+
+    assert await service.resend_archived(request_body.request_id, _target) is True
+
+    [(first, _), (again, target)] = notifier.calls
+    assert first == again and target == CallbackTarget(request_body.callback.url, "token")
+
+
+async def test_보관된_실행이_없으면_server_에_본문이_없을_때_보내지_않고_지웁니다(
+    setup: Any, request_body: Any
+) -> None:
+    service, _, notifier = setup
+
+    assert await service.resend_archived(request_body.request_id, _target) is True
+
+    assert notifier.calls == []
+
+
+def _target(url: str) -> CallbackTarget | None:
+    return CallbackTarget(url, "token")
 
 
 async def test_전달이_실패하면_예외를_올려_메시지를_남깁니다(setup: Any, request_body: Any) -> None:
