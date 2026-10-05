@@ -6,6 +6,7 @@ from typing import Any
 import httpx
 
 from heymoa.application.policies.callback import TrustedOrigins
+from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.container.analysis_lanes import build_project_analysis
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
@@ -55,6 +56,7 @@ async def test_서버_원본_요청으로_수신된_요약_형식과_재전달�
     origins = TrustedOrigins.of(("http://localhost:8080",), "internal-token")
     async with httpx.AsyncClient(transport=httpx.MockTransport(receive)) as remote:
         service = build_project_analysis(
+            RuntimeSettings(),
             policies,
             registry_for(database, None),
             remote,

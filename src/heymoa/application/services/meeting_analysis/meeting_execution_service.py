@@ -1,7 +1,8 @@
 import asyncio
 import logging
+import time
 from collections.abc import AsyncGenerator, Callable
-from contextlib import aclosing, asynccontextmanager
+from contextlib import AbstractAsyncContextManager, aclosing, asynccontextmanager
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
@@ -28,8 +29,15 @@ from heymoa.application.interfaces.meeting_analysis import (
 from heymoa.application.interfaces.meeting_runs import MeetingAnalysisRunRepository
 from heymoa.application.interfaces.transcript_search import TranscriptIndexer
 from heymoa.application.policies.callback import CallbackTarget
+from heymoa.application.policies.runtime import LeaseRenewalPolicy
 from heymoa.application.services.failure_sites import failure_where
-from heymoa.application.services.run_claims import RunEvent, let_go
+from heymoa.application.services.run_claims import (
+    LeaseUnconfirmedError,
+    ReportRenewal,
+    RunEvent,
+    let_go,
+    renewing_lease,
+)
 from heymoa.application.services.task_groups import unwrap_error
 
 __all__ = ["MeetingExecutionService", "ReleaseOutcome"]
@@ -55,9 +63,11 @@ class MeetingExecutionService:
         indexing: TranscriptIndexer,
         indexing_timeout_seconds: float,
         lease_seconds: float,
+        lease_renewal: LeaseRenewalPolicy | None = None,
         report_regions: Callable[[MeetingAnalysisRunDto], None] | None = None,
         report_release: Callable[[ReleaseOutcome], None] | None = None,
         report_event: Callable[[RunEvent], None] | None = None,
+        report_renewal: ReportRenewal | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._runs = runs
@@ -68,6 +78,8 @@ class MeetingExecutionService:
         self._indexing = indexing
         self._indexing_timeout = indexing_timeout_seconds
         self._lease_seconds = lease_seconds
+        self._lease_renewal = lease_renewal
+        self._report_renewal = report_renewal
         self._report_regions = report_regions
         self._report_release = report_release
         self._report_event = report_event
@@ -177,6 +189,7 @@ class MeetingExecutionService:
         waiting = self._clock()
         failure = await self._generation.find_failure(job)
         owner = self._identifier()
+        claimed_at = time.monotonic()
         try:
             run = await self._runs.update(job.run_id, self._claim(owner))
         except MeetingRunConflictError:
@@ -192,7 +205,10 @@ class MeetingExecutionService:
             _elapsed_ms(waiting, started),
         )
         try:
-            async with self._indexing_alongside(request.inputs):
+            async with (
+                self._indexing_alongside(request.inputs),
+                self._lease_renewed(job.run_id, owner, claimed_at),
+            ):
                 run = await self._generate(run, owner, job, failure)
                 await self._notify_result(run, request.callback)
         except asyncio.CancelledError:
@@ -201,7 +217,7 @@ class MeetingExecutionService:
             else:
                 await let_go(partial(self._runs.update, job.run_id, _drop(owner)), job.run_id)
             raise
-        except MeetingRunConflictError:
+        except (MeetingRunConflictError, LeaseUnconfirmedError):
             logger.info(
                 "다른 태스크가 넘겨받아 이 회의 분석을 멈췄습니다: run_id=%s owner=%s",
                 job.run_id,
@@ -216,9 +232,35 @@ class MeetingExecutionService:
     def _claim(
         self, worker: Tsid
     ) -> Callable[[MeetingAnalysisRunDto, datetime], MeetingAnalysisRunDto]:
-        """보관소 시계의 지금부터 담당 기한(`lease_seconds`)만큼 이 작업자가 맡습니다."""
-        seconds = self._lease_seconds
+        """보관소 시계의 지금부터 담당 기한만큼 이 작업자가 맡습니다. 갱신이 켜지면 그 TTL, 아니면 `lease_seconds`."""
+        seconds = self._lease_ttl()
         return lambda run, now: run.claim(worker, now + timedelta(seconds=seconds))
+
+    def _lease_ttl(self) -> float:
+        return (
+            self._lease_seconds if self._lease_renewal is None else self._lease_renewal.ttl_seconds
+        )
+
+    def _lease_renewed(
+        self, run_id: Tsid, owner: Tsid, claimed_at: float
+    ) -> AbstractAsyncContextManager[None]:
+        """생성·전달이 도는 동안 담당 기한을 주기마다 보관소 시계로 늘립니다. 소유권을 잃으면 블록을 취소합니다.
+
+        `claimed_at` 은 claim 쓰기를 시작한 `time.monotonic()` 입니다. 첫 확인 예산이 거기서 시작합니다.
+        """
+        seconds = self._lease_ttl()
+        return renewing_lease(
+            partial(
+                self._runs.update,
+                run_id,
+                lambda run, now: run.renew_claim(owner, now + timedelta(seconds=seconds)),
+            ),
+            self._lease_renewal,
+            run_id,
+            conflict=MeetingRunConflictError,
+            claimed_at=claimed_at,
+            report=self._report_renewal,
+        )
 
     async def _take_over(
         self,

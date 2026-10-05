@@ -5,6 +5,7 @@ from typing import Any
 import httpx
 
 from heymoa.application.dto.project_analysis.job import ProjectAnalysisJobDto
+from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.container.analysis_lanes import build_project_analysis
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
@@ -37,6 +38,7 @@ async def test_실제_조립의_요약_모델_출력을_PG에_보관하고_같�
     policies = load_policies()
     async with httpx.AsyncClient(transport=httpx.MockTransport(receive)) as client:
         service = build_project_analysis(
+            RuntimeSettings(),
             policies,
             registry_for(database, None),
             client,

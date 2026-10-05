@@ -14,6 +14,8 @@ __all__ = [
     "interrupt_expired",
     "reclaim_expired",
     "releases",
+    "renew",
+    "renews",
     "unclaim",
 ]
 
@@ -26,6 +28,10 @@ def claim(worker: Tsid, seconds: float) -> Change:
 
 def unclaim(worker: Tsid) -> Change:
     return lambda run, _: run.unclaim(worker)
+
+
+def renew(worker: Tsid, seconds: float) -> Change:
+    return lambda run, now: run.renew_claim(worker, now + timedelta(seconds=seconds))
 
 
 def drop(worker: Tsid) -> Change:
@@ -57,6 +63,18 @@ def drops(before: Any, change: Change) -> bool:
         after is not None
         and after.claimed_by == before.claimed_by is not None
         and after.claimed_until != before.claimed_until
+    )
+
+
+def renews(before: Any, change: Change) -> bool:
+    """이 규칙이 담당 기한을 뒤로 늘리는(`renew_claim`) 것인가입니다. `drops` 는 지금으로 당깁니다."""
+    after = _apply(before, change)
+    return (
+        after is not None
+        and after.claimed_by == before.claimed_by is not None
+        and before.claimed_until is not None
+        and after.claimed_until is not None
+        and after.claimed_until > before.claimed_until
     )
 
 

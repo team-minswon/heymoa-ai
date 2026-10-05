@@ -173,6 +173,7 @@ def build_meeting_analysis(
     """`proposals` 는 실시간 lane 의 명제 색인입니다. 관계 다듬기가 혼자인 명제의 후보를 세우는 데 씁니다."""
     # 모델 호출과 안건 요약 그래프는 회의 그래프 trace 아래로 이어지므로 회의 그래프만 콜백을 받습니다.
     observer = MeetingAnalysisObserver()
+    runs = AnalysisRunObserver("meeting")
     generator = LangChainMeetingGenerator(
         policies.meeting_analysis,
         models,
@@ -227,9 +228,11 @@ def build_meeting_analysis(
         ),
         indexing_timeout_seconds=policies.indexing.timeout_seconds,
         lease_seconds=policies.meeting_analysis.lease_seconds,
+        lease_renewal=policies.analysis_queue.lease_renewal,
         report_regions=observer.report_regions,
         report_release=observer.report_release,
-        report_event=AnalysisRunObserver("meeting").report_event,
+        report_event=runs.report_event,
+        report_renewal=runs.report_renewal,
     )
 
 
@@ -273,6 +276,7 @@ def build_project_candidates(
 
 
 def build_project_analysis(
+    runtime: RuntimeSettings,
     policies: Policies,
     registry: Registry,
     server: httpx.AsyncClient,
@@ -280,6 +284,7 @@ def build_project_analysis(
     prompts: PromptSource,
     tracing: observability.Callbacks,
 ) -> ProjectExecutionService:
+    runs = AnalysisRunObserver("project")
     return ProjectExecutionService(
         registry.get(ProjectAnalysisRunDao),
         ProjectGenerationService(
@@ -289,6 +294,8 @@ def build_project_analysis(
         identifier_factory=new_tsid,
         input_version_factory=project_input_version,
         lease_seconds=policies.project_analysis.lease_seconds,
+        lease_renewal=policies.analysis_queue.lease_renewal,
         report_stage=ProjectAnalysisObserver().report_stage,
-        report_event=AnalysisRunObserver("project").report_event,
+        report_event=runs.report_event,
+        report_renewal=runs.report_renewal,
     )

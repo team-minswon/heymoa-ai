@@ -1,10 +1,12 @@
 ---
 date: 2026-09-29
 scope: service
-status: active
+status: superseded
 ---
 
 # 분석 실행의 겹침은 advisory lock 이 아니라 한 번 적는 실행 임대가 막는다
+
+> **대체됨**: [2026-10-05 임대 갱신](2026-10-05-analysis-run-lease-renewal.md)(APP-873). 「되돌리는 조건」의 짧은 임대 + 갱신으로 갔다. 아래 「연장하지 않는 이유」는 갱신을 끈(`ANALYSIS_LEASE_RENEWAL_ENABLED=false`) 임대에만 남는다.
 
 회의·프로젝트 분석은 준비 대기·모델 호출·callback 내내 advisory lock 연결을 쥐었다. 분석 몫이 연결 점유
 시간에 묶였고, 모델 호출이 길수록 풀이 먼저 말랐다(APP-766). 이미 있는 실행 소유자(`owner`)에 만료 시각

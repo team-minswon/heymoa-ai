@@ -9,7 +9,7 @@ import logging
 import time
 from collections.abc import Callable
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from itertools import count
 from typing import Any
 
@@ -27,15 +27,16 @@ from heymoa.application.dto.project_analysis.run import (
 from heymoa.application.dto.project_analysis.summary import ProjectSummaryDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.policies.callback import CallbackTarget
+from heymoa.application.policies.runtime import LeaseRenewalPolicy
 from heymoa.application.services.project_analysis.project_execution_service import (
     ProjectExecutionService,
 )
-from heymoa.application.services.run_claims import RunEvent
+from heymoa.application.services.run_claims import RenewalOutcome, RunEvent
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.runs.project_analysis_run_dao import ProjectAnalysisRunDao
 from heymoa.infrastructure.persistence.runs.project_archive import input_version
 from heymoa.infrastructure.server.project_notifier import HttpProjectResultNotifier
-from tests.doubles.run_claims import claim, drop, drops, reclaim_expired, releases
+from tests.doubles.run_claims import claim, drop, drops, reclaim_expired, releases, renews
 from tests.factories.policies import RUN_LEASE
 from tests.integration import test_project_analysis_runs as storage
 
@@ -90,6 +91,8 @@ def build(
     runs: ProjectAnalysisRunDao | None = None,
     lease_seconds: float = RUN_LEASE,
     report_event: Callable[[RunEvent], None] | None = None,
+    lease_renewal: LeaseRenewalPolicy | None = None,
+    report_renewal: Callable[[RenewalOutcome, float | None], None] | None = None,
 ) -> ProjectExecutionService:
     return ProjectExecutionService(
         runs or ProjectAnalysisRunDao(database),
@@ -98,8 +101,10 @@ def build(
         identifier_factory=new_tsid,
         input_version_factory=input_version,
         lease_seconds=lease_seconds,
+        lease_renewal=lease_renewal,
         report_stage=report_stage,
         report_event=report_event,
+        report_renewal=report_renewal,
         monotonic=monotonic,
     )
 
@@ -581,3 +586,88 @@ async def test_시작과_종결_로그에_요청_ID_를_남깁니다(
         if r.getMessage().startswith(("프로젝트 분석 실행 시작", "프로젝트 분석 종결"))
     ]
     assert len(lines) == 2 and all(f"request_id={job.request.request_id}" in line for line in lines)
+
+
+RENEWAL = LeaseRenewalPolicy(ttl_seconds=1.0, every_seconds=0.2)
+
+
+async def test_갱신_중_다른_owner_가_인수하면_생성을_취소하고_거짓입니다(
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
+) -> None:
+    """넘겨받힌 소유자의 다음 갱신이 Conflict 로 막혀 생성이 끊깁니다. 결과 쓰기는 어차피 막힙니다."""
+    runs = ProjectAnalysisRunDao(database)
+    generation, notifier = Generation(), Notifier()
+    generation.release = anyio.Event()
+    outcomes: list[RenewalOutcome] = []
+    service = build(
+        database,
+        generation,
+        notifier,
+        lease_renewal=RENEWAL,
+        report_renewal=lambda outcome, _interval: outcomes.append(outcome),
+    )
+    running = asyncio.create_task(service.execute_queued(job.request, REQUESTED_AT))
+    await generation.entered.wait()
+    row = await runs.get_or_create(job)
+    assert row.claimed_by is not None
+    await runs.update(row.run_id, drop(row.claimed_by))
+    assert await runs.try_update(row.run_id, reclaim_expired) is not None
+
+    delivered = await running
+
+    assert (delivered, notifier.runs, outcomes[-1]) == (False, [], "lost")
+
+
+async def test_갱신이_켜진_claim_은_갱신_TTL_로_적힙니다(
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
+) -> None:
+    runs = ProjectAnalysisRunDao(database)
+    generation = Generation()
+    generation.release = anyio.Event()
+    running = asyncio.create_task(
+        build(database, generation, Notifier(), lease_renewal=RENEWAL).execute_queued(
+            job.request, REQUESTED_AT
+        )
+    )
+    await generation.entered.wait()
+    row = await runs.get_or_create(job)
+    generation.release.set()
+    await running
+
+    assert row.claimed_until is not None
+    assert row.claimed_until - datetime.now(UTC) < timedelta(seconds=RENEWAL.ttl_seconds + 1)
+
+
+class _RenewBroken(ProjectAnalysisRunDao):
+    """담당 기한을 늘리는 쓰기만 실패합니다 — DB 만 끊긴 일꾼의 모양입니다."""
+
+    async def update(
+        self,
+        run_id: Tsid,
+        change: Callable[[ProjectAnalysisRunDto, datetime], ProjectAnalysisRunDto],
+    ) -> ProjectAnalysisRunDto:
+        before = await self.find_by_id(run_id)
+        if before is not None and renews(before, change):
+            raise OSError("db down")
+        return await super().update(run_id, change)
+
+
+async def test_갱신_쓰기가_연속_실패해_허용을_넘기면_생성을_취소하고_거짓입니다(
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
+) -> None:
+    """확인 불가를 소유권 상실과 다른 길로 보내면 예외가 올라 메시지가 재시도 횟수를 씁니다."""
+    generation, notifier = Generation(), Notifier()
+    generation.release = anyio.Event()
+    outcomes: list[RenewalOutcome] = []
+    service = build(
+        database,
+        generation,
+        notifier,
+        runs=_RenewBroken(database),
+        lease_renewal=RENEWAL,
+        report_renewal=lambda outcome, _interval: outcomes.append(outcome),
+    )
+
+    delivered = await service.execute_queued(job.request, REQUESTED_AT)
+
+    assert (delivered, notifier.runs, outcomes[-1]) == (False, [], "unconfirmed")

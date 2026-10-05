@@ -10,6 +10,7 @@ from sqlalchemy import event
 
 from heymoa.application.dto.project_analysis.run import ProjectRunConflictError
 from heymoa.application.policies.callback import TrustedOrigins
+from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.container.analysis_lanes import build_project_analysis
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
@@ -41,6 +42,7 @@ async def setup(database: TransactionRunner, factory: Any) -> Any:
     policies = load_policies()
     async with httpx.AsyncClient(transport=httpx.MockTransport(receive)) as remote:
         service = build_project_analysis(
+            RuntimeSettings(),
             policies,
             registry_for(database, None),
             remote,

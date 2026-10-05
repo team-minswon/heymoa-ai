@@ -17,6 +17,7 @@ import pytest
 from heymoa.application.dto.meeting_analysis.run import MeetingAnalysisRunDto, MeetingRunStatus
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.policies.callback import CallbackTarget
+from heymoa.application.policies.runtime import LeaseRenewalPolicy
 from heymoa.application.services.meeting_analysis.meeting_execution_service import (
     MeetingExecutionService,
 )
@@ -359,3 +360,97 @@ async def test_거절이_아닌_실패는_예외로_올려_메시지를_남깁�
     async with httpx.AsyncClient(transport=transport) as client:
         with pytest.raises(httpx.HTTPStatusError):
             await _answering(database, client).execute_queued(request_body, REQUESTED_AT)
+
+
+# --- 임대 갱신 (APP-873) ------------------------------------------------------------------
+
+RENEWAL = LeaseRenewalPolicy(ttl_seconds=1.0, every_seconds=0.2)
+
+
+def _renewing(
+    runs: MeetingAnalysisRunDao, generation: Generation, notifier: Notifier
+) -> MeetingExecutionService:
+    return MeetingExecutionService(
+        runs,
+        generation,
+        notifier,
+        identifier_factory=new_tsid,
+        input_version_factory=input_version,
+        indexing=idle_indexing(),
+        indexing_timeout_seconds=1.0,
+        lease_seconds=RUN_LEASE,
+        lease_renewal=RENEWAL,
+    )
+
+
+class _ReleaseBroken(MeetingAnalysisRunDao):
+    """종료 정리가 실패해 RUNNING 행이 남습니다 — 갱신 중 SIGKILL 로 죽은 일꾼과 같은 흔적입니다."""
+
+    async def update(
+        self,
+        run_id: Tsid,
+        change: Callable[[MeetingAnalysisRunDto, datetime], MeetingAnalysisRunDto],
+    ) -> MeetingAnalysisRunDto:
+        before = await self.find_by_id(run_id)
+        if before is not None and releases(before, change):
+            raise OSError("db down")
+        return await super().update(run_id, change)
+
+
+async def test_갱신_중_죽은_실행은_TTL_이_지난_뒤에야_다른_일꾼이_재시작_인수합니다(
+    database: TransactionRunner, setup: Any, request_body: Any
+) -> None:
+    """임대가 마지막 갱신 + TTL 에 끝나므로 인수는 첫 재가시(마지막 연장 + 가시성)에 일어납니다."""
+    dead_runs = _ReleaseBroken(database)
+    dead_generation = Generation()
+    dead = _renewing(dead_runs, dead_generation, Notifier(dead_runs))
+    await _cancel_mid_run(dead, dead_generation, request_body)
+    survivor, generation, _ = setup
+
+    too_early = await survivor.execute_queued(request_body, REQUESTED_AT)
+    await asyncio.sleep(RENEWAL.ttl_seconds + 0.2)
+    after_ttl = await survivor.execute_queued(request_body, REQUESTED_AT)
+
+    run = await survivor.accept(request_body)
+    assert (too_early, after_ttl, generation.calls != [], run.restarted) == (
+        False,
+        True,
+        True,
+        True,
+    )
+
+
+async def test_갱신_중_일꾼이_살아_있으면_TTL_이_지나도_다른_일꾼은_busy_입니다(
+    database: TransactionRunner, setup: Any, request_body: Any
+) -> None:
+    """갱신이 임대를 계속 미룹니다. 갱신 없이 TTL 만 줄이면 이 실행이 선점됩니다."""
+    runs = MeetingAnalysisRunDao(database)
+    generation = Generation()
+    generation.release = anyio.Event()
+    alive = asyncio.create_task(
+        _renewing(runs, generation, Notifier(runs)).execute_queued(request_body, REQUESTED_AT)
+    )
+    await generation.entered.wait()
+    await asyncio.sleep(RENEWAL.ttl_seconds + 0.2)
+    survivor, other, _ = setup
+
+    taken = await survivor.execute_queued(request_body, REQUESTED_AT)
+
+    generation.release.set()
+    assert (taken, other.calls, await alive) == (False, [], True)
+
+
+async def test_옛_판정식은_새_일꾼의_짧은_임대를_만료_뒤에만_인수합니다(
+    database: TransactionRunner, factory: Any, request_body: Any, setup: Any
+) -> None:
+    """롤링 배포 중 옛 일꾼은 갱신을 모르지만 인수 판정(`claimed_until < DB now()`)은 같습니다."""
+    service, _, _ = setup
+    runs = MeetingAnalysisRunDao(database)
+    run = await service.accept(request_body)
+    await runs.update(run.run_id, claim(Tsid(77), RENEWAL.ttl_seconds))
+
+    held = await runs.try_update(run.run_id, MeetingAnalysisRunDto.reclaim_expired)
+    await asyncio.sleep(RENEWAL.ttl_seconds + 0.2)
+    expired = await runs.try_update(run.run_id, MeetingAnalysisRunDto.reclaim_expired)
+
+    assert (held, expired is not None and expired.status) == (None, MeetingRunStatus.ACCEPTED)

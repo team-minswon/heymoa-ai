@@ -418,7 +418,7 @@ def assemble(
             build_proposal_index(policies, registry),
         ),
         project_analysis=build_project_analysis(
-            policies, registry, server, models, prompts, tracing
+            settings.runtime, policies, registry, server, models, prompts, tracing
         ),
         chat=build_chat(
             settings,
