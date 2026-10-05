@@ -33,7 +33,8 @@ run() {
 
 work="$(mktemp -d)"
 "${here}/derive-task-definitions.sh" "${here}/task-definition.json" split "${work}"
-sed -i "s|IMAGE_PLACEHOLDER|${REGISTRY}/heymoa-ai:${sha}|" "${work}/heymoa-ai-analysis.json"
+sed "s|IMAGE_PLACEHOLDER|${REGISTRY}/heymoa-ai:${sha}|" "${work}/heymoa-ai-analysis.json" > "${work}/analysis-image.json"
+mv "${work}/analysis-image.json" "${work}/heymoa-ai-analysis.json"
 
 # 배포 역할은 지금 heymoa-ai 서비스만 갱신·조회할 수 있습니다. 분석 서비스를 더합니다.
 # 아래 문서는 heymoa-ai-ecs-deploy 인라인 정책 전체를 다시 씁니다(10-03 읽은 정책에 서비스 하나를 더한 것).
