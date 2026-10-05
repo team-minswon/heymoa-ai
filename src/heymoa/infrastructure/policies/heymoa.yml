@@ -127,6 +127,13 @@ analysis_queue:
   call_timeout_seconds: 10
   # 연속 3회 실패면 ERROR 입니다. 셋째 실패는 90초 주기 + 호출 상한 10초 = 100초에 확정돼 가시성(120초) 전입니다.
   extend_failures_before_alert: 3
+  # 실행 임대 갱신(APP-873). 주기마다 DB 시계로 claimed_until = now + ttl 을 씁니다. 갱신 두 번을 놓쳐도
+  # 살고(ttl ≥ 3 × 주기), 마지막 갱신이 마지막 연장보다 한 주기 앞서도 재가시(연장 + 가시성) 전에 끝나야
+  # (ttl < 가시성 − 연장 주기 = 90) 첫 재가시에 인수됩니다. 75·15 는 DB 단절 48초(실측)에서 만료 0% 입니다.
+  # ANALYSIS_LEASE_RENEWAL_ENABLED=false 면 갱신 없이 lane 정책의 lease_seconds(회의 360·프로젝트 150)로 돕니다.
+  lease_renewal:
+    ttl_seconds: 75
+    every_seconds: 15
 
 # 자리별 정책 파일입니다. 자리 정의와 그 자리의 설정이 갈라지지 않게 한 파일에 둡니다.
 policies:

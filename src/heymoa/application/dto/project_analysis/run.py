@@ -54,8 +54,8 @@ class ProjectAnalysisRunDto:
     restarted: bool = False
     """끊긴 실행을 한 번 처음부터 다시 돌렸는지입니다. 두 번째로 끊기면 중단으로 종결합니다."""
     claimed_until: datetime | None = None
-    """실행 소유자가 이때까지만 실행을 가집니다. 시작 때 한 번 적고 늘리지 않습니다. 지나면 소유자가 죽은
-    것으로 보고 끊긴 실행으로 닫습니다."""
+    """실행 소유자가 이때까지만 실행을 가집니다. 갱신이 켜지면 소유자가 주기마다 늘리고, 꺼지면 시작 때
+    한 번 적습니다. 지나면 소유자가 죽은 것으로 보고 끊긴 실행으로 넘겨받습니다."""
 
     def __post_init__(self) -> None:
         if not self.snapshot or not self.input_version.strip():
@@ -96,6 +96,13 @@ class ProjectAnalysisRunDto:
             now,
             self._restart_or_interrupt,
         )
+
+    def renew_claim(self, owner: Tsid, until: datetime) -> "ProjectAnalysisRunDto":
+        """소유자가 담당 기한을 늘립니다. 이미 지났어도 아직 자기 소유면 늘립니다 — 넘겨받힌 뒤만 충돌입니다."""
+        self._require_owner(owner)
+        if self.status is not ProjectRunStatus.RUNNING:
+            raise ProjectRunConflictError("실행 중 기록만 담당 기한을 늘릴 수 있습니다")
+        return replace(self, claimed_until=until)
 
     def drop_claim(self, owner: Tsid, now: datetime) -> "ProjectAnalysisRunDto":
         """예외로 끝난 소유자가 담당을 놓습니다. 다음 재요청이 만료를 기다리지 않고 닫습니다."""

@@ -61,8 +61,8 @@ class MeetingAnalysisRunDto:
     restarted: bool = False
     """끊긴 실행을 한 번 처음부터 다시 돌렸는지입니다. 두 번째로 끊기면 중단으로 종결합니다."""
     claimed_until: datetime | None = None
-    """실행 소유자가 이때까지만 실행을 가집니다. 시작 때 한 번 적고 늘리지 않습니다 — 한 판 기한이
-    코드로 강제되니 이 시각을 넘긴 실행은 소유자가 죽은 것이고 다른 태스크가 넘겨받습니다."""
+    """실행 소유자가 이때까지만 실행을 가집니다. 갱신이 켜지면 소유자가 주기마다 늘리고, 꺼지면 시작 때
+    한 번 적습니다. 이 시각을 넘긴 실행은 소유자가 죽은 것이고 다른 태스크가 넘겨받습니다."""
 
     def __post_init__(self) -> None:
         regions = {item.region for item in self.results}
@@ -109,6 +109,13 @@ class MeetingAnalysisRunDto:
             now,
             lambda: self.interrupt(cast(Tsid, self.claimed_by)),
         )
+
+    def renew_claim(self, owner: Tsid, until: datetime) -> "MeetingAnalysisRunDto":
+        """소유자가 담당 기한을 늘립니다. 이미 지났어도 아직 자기 소유면 늘립니다 — 넘겨받힌 뒤만 충돌입니다."""
+        self._require_owner(owner)
+        if self.status is not MeetingRunStatus.RUNNING:
+            raise MeetingRunConflictError("실행 중 기록만 담당 기한을 늘릴 수 있습니다")
+        return replace(self, claimed_until=until)
 
     def drop_claim(self, owner: Tsid, now: datetime) -> "MeetingAnalysisRunDto":
         """예외로 끝난 소유자가 담당을 놓습니다. 다음 수신이 만료를 기다리지 않고 넘겨받습니다."""

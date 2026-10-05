@@ -3,8 +3,9 @@
 import pytest
 from pydantic import ValidationError
 
-from heymoa.application.policies.runtime import AnalysisQueuePolicy
+from heymoa.application.policies.runtime import AnalysisQueuePolicy, LeaseRenewalPolicy
 
+RENEWAL = {"ttl_seconds": 75, "every_seconds": 15}
 QUEUE = {
     "visibility_seconds": 120,
     "extend_every_seconds": 30,
@@ -13,6 +14,7 @@ QUEUE = {
     "max_attempts": 2,
     "call_timeout_seconds": 10,
     "extend_failures_before_alert": 3,
+    "lease_renewal": RENEWAL,
 }
 
 
@@ -25,3 +27,20 @@ def test_연속_실패_알림이_가시성이_지난_뒤에_오면_거절합니�
     """4번째 호출(120초)은 이미 메시지가 다시 보인 뒤라 그때 알리면 늦습니다."""
     with pytest.raises(ValidationError, match="extend_failures_before_alert"):
         AnalysisQueuePolicy(**{**QUEUE, "extend_failures_before_alert": 4})
+
+
+def test_갱신_주기의_세_배가_TTL_을_넘으면_거절합니다() -> None:
+    """갱신 두 번을 놓치면 선점됩니다. 루프 정지 · DB 지연 한 번에 살아 있는 실행을 잃습니다."""
+    with pytest.raises(ValidationError, match="every_seconds"):
+        LeaseRenewalPolicy(ttl_seconds=44, every_seconds=15)
+
+
+def test_TTL_이_가시성에서_연장_주기를_뺀_값_이상이면_거절합니다() -> None:
+    """마지막 갱신이 마지막 연장보다 한 주기 앞서면 재가시 뒤에야 임대가 끝나 120초 격자를 한 칸 더 탑니다."""
+    with pytest.raises(ValidationError, match="lease_renewal.ttl_seconds"):
+        AnalysisQueuePolicy(**{**QUEUE, "lease_renewal": {"ttl_seconds": 90, "every_seconds": 15}})
+
+
+def test_연속_실패_허용은_TTL_안의_주기_수에서_하나를_뺀_값입니다() -> None:
+    """네 번째 실패(60초)에 멈춰야 다섯 번째 주기(75초)에 임대가 끝나는 것을 모르는 채 쓰지 않습니다."""
+    assert LeaseRenewalPolicy(**RENEWAL).unconfirmed_after_failures == 4

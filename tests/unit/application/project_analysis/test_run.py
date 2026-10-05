@@ -143,3 +143,26 @@ def test_종료로_끊긴_실행은_재시작_횟수를_쓰지_않고_접수로_
 def test_다른_소유자는_접수로_되돌리지_못합니다(accepted: ProjectAnalysisRunDto) -> None:
     with pytest.raises(ProjectRunConflictError):
         accepted.claim(Tsid(6), LEASE).unclaim(Tsid(7))
+
+
+def test_만료된_담당이라도_자기_소유면_기한을_늘립니다(accepted: ProjectAnalysisRunDto) -> None:
+    running = accepted.claim(Tsid(10), LEASE)
+    later = LEASE.replace(minute=5)
+
+    assert running.renew_claim(Tsid(10), later).claimed_until == later
+
+
+@pytest.mark.parametrize(
+    ("run", "owner"),
+    [
+        (lambda a: a.claim(Tsid(10), LEASE), Tsid(11)),
+        (lambda a: a, Tsid(10)),
+        (lambda a: a.claim(Tsid(10), LEASE).record_result(Tsid(10), success()), Tsid(10)),
+    ],
+    ids=["다른_소유자", "접수", "종결"],
+)
+def test_다른_소유자나_실행_중이_아닌_기록은_기한을_늘리지_못합니다(
+    accepted: ProjectAnalysisRunDto, run: object, owner: Tsid
+) -> None:
+    with pytest.raises(ProjectRunConflictError):
+        run(accepted).renew_claim(owner, LEASE)  # type: ignore[operator]

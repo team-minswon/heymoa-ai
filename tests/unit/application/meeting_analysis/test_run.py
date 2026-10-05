@@ -150,3 +150,34 @@ def test_우리가_끈_실행은_재시작_횟수를_쓰지_않고_접수로_돌
     )
     with pytest.raises(MeetingRunConflictError):
         released.unclaim(OWNER)
+
+
+def test_만료된_담당이라도_자기_소유면_기한을_늘립니다(accepted: MeetingAnalysisRunDto) -> None:
+    """DB 장애조치 뒤 복귀한 소유자가 임대를 되찾는 길입니다. 아무도 넘겨받지 않았으면 낭비가 없습니다."""
+    running = accepted.claim(OWNER, LEASE)
+    later = LEASE.replace(minute=5)
+
+    assert running.renew_claim(OWNER, later).claimed_until == later
+
+
+@pytest.mark.parametrize(
+    ("run", "owner"),
+    [
+        (lambda a: a.claim(OWNER, LEASE), Tsid(11)),
+        (lambda a: a, OWNER),
+        (
+            lambda a: (
+                a.claim(OWNER, LEASE)
+                .record_region(OWNER, RELATION)
+                .record_region(OWNER, EVALUATION)
+            ),
+            OWNER,
+        ),
+    ],
+    ids=["다른_소유자", "접수", "종결"],
+)
+def test_다른_소유자나_실행_중이_아닌_기록은_기한을_늘리지_못합니다(
+    accepted: MeetingAnalysisRunDto, run: object, owner: Tsid
+) -> None:
+    with pytest.raises(MeetingRunConflictError):
+        run(accepted).renew_claim(owner, LEASE)  # type: ignore[operator]

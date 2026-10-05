@@ -22,7 +22,7 @@ import pytest
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import Histogram, InMemoryMetricReader, Sum
 
-from heymoa.application.policies.runtime import AnalysisQueuePolicy
+from heymoa.application.policies.runtime import AnalysisQueuePolicy, LeaseRenewalPolicy
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
 from heymoa.infrastructure.workers.loop_lag import PROBE_SECONDS
 from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer
@@ -41,6 +41,7 @@ QUEUE_POLICY = AnalysisQueuePolicy(
     max_attempts=2,
     call_timeout_seconds=10,
     extend_failures_before_alert=3,
+    lease_renewal=LeaseRenewalPolicy(ttl_seconds=75, every_seconds=15),
 )
 """배포와 같은 모양입니다. 연장 호출 상한만 시험이 짧게 바꿉니다 — 실제 시계를 기다립니다."""
 

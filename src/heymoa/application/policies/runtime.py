@@ -9,6 +9,7 @@ __all__ = [
     "ChatAdmissionPolicy",
     "ChatDrainPolicy",
     "IndexingPolicy",
+    "LeaseRenewalPolicy",
     "LiveLanePolicy",
     "PromptFetchPolicy",
     "ServerReadRetryPolicy",
@@ -63,6 +64,33 @@ class ChatDrainPolicy(BaseModel):
     """취소한 턴이 종료 프레임을 쓰고 락을 놓을 때까지 기다리는 상한입니다. 넘으면 경고만 남기고 돌아갑니다."""
 
 
+class LeaseRenewalPolicy(BaseModel):
+    """실행 임대를 짧게 쥐고 실행하는 프로세스가 주기마다 DB 시계로 늘립니다(APP-873, ADR 2026-10-05).
+
+    일꾼이 죽으면 마지막 갱신 뒤 `ttl_seconds` 에 임대가 끝나, 다른 일꾼이 SQS 메시지의 첫 재가시에
+    인수합니다. 값은 실측(DB 단절 길이 · 루프 정지)으로 조입니다.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    ttl_seconds: float = Field(gt=0)
+    """갱신 한 번이 쥐는 길이입니다."""
+
+    every_seconds: float = Field(gt=0)
+    """갱신 주기입니다. 갱신 두 번을 놓쳐도 임대가 살아야 루프 정지 · DB 지연 한 번에 선점되지 않습니다."""
+
+    @property
+    def unconfirmed_after_failures(self) -> int:
+        """이만큼 연속 실패하면 다음 주기에 임대가 끝나므로 확인할 길이 없어 실행을 멈춥니다."""
+        return max(1, int(self.ttl_seconds // self.every_seconds) - 1)
+
+    @model_validator(mode="after")
+    def _survives_two_missed_renewals(self) -> "LeaseRenewalPolicy":
+        if self.every_seconds * 3 > self.ttl_seconds:
+            raise ValueError("every_seconds × 3 은 ttl_seconds 이하여야 합니다")
+        return self
+
+
 class AnalysisQueuePolicy(BaseModel):
     """분석 큐(SQS) 호출의 값입니다(APP-872). 가시성·연장 주기는 큐 속성과 짝이라 자리만 여기이고,
     시한·재시도·알림 횟수는 실측으로 조이는 값입니다.
@@ -91,6 +119,19 @@ class AnalysisQueuePolicy(BaseModel):
 
     extend_failures_before_alert: int = Field(gt=0)
     """연장이 이만큼 연속 실패하면 ERROR 한 번입니다. 주기 × 이 값이 가시성보다 짧아야 재가시 전에 알립니다."""
+
+    lease_renewal: LeaseRenewalPolicy
+    """실행 임대 갱신입니다. 갱신 루프는 연장 루프와 독립이라 마지막 갱신이 마지막 연장보다 최대 한 주기
+    앞설 수 있어, TTL 이 가시성 − 연장 주기보다 짧아야 첫 재가시에 인수됩니다."""
+
+    @model_validator(mode="after")
+    def _lease_ends_before_reappearing(self) -> "AnalysisQueuePolicy":
+        margin = self.visibility_seconds - self.extend_every_seconds
+        if self.lease_renewal.ttl_seconds >= margin:
+            raise ValueError(
+                "lease_renewal.ttl_seconds 는 visibility_seconds − extend_every_seconds 보다 짧아야 합니다"
+            )
+        return self
 
     @model_validator(mode="after")
     def _call_ends_before_next_extend(self) -> "AnalysisQueuePolicy":
