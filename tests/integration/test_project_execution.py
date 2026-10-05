@@ -517,6 +517,46 @@ async def test_담당이_남으면_busy_지나면_재시작_인수를_사건으�
     assert events == ["busy", "takeover_restart"]
 
 
+async def test_두_번째로_끊긴_실행의_중단_인수를_사건으로_세고_재배달로는_세지_않습니다(
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
+) -> None:
+    """중단으로 막 닫은 결과는 처음 보내는 것입니다. `callback_resent` 까지 세면 재배달이 부풀립니다."""
+    runs = ProjectAnalysisRunDao(database)
+    await runs.get_or_create(job)
+    first, second = new_tsid(), new_tsid()
+    await runs.update(job.run_id, claim(first, 60))
+    await runs.update(job.run_id, drop(first))
+    await runs.try_update(job.run_id, reclaim_expired)  # 한 번 다시 돌린 모양(restarted)
+    await runs.update(job.run_id, claim(second, 60))
+    await runs.update(job.run_id, drop(second))
+    events: list[RunEvent] = []
+    notifier = Notifier()
+
+    await build(database, Generation(), notifier, report_event=events.append).execute_queued(
+        job.request, REQUESTED_AT
+    )
+
+    assert (events, [run.status for run in notifier.runs]) == (
+        ["takeover_interrupt"],
+        [ProjectRunStatus.TERMINAL],
+    )
+
+
+async def test_사건_관측이_예외를_던져도_재배달은_결과를_보냅니다(
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
+) -> None:
+    def broken(event: RunEvent) -> None:
+        raise RuntimeError("meter down")
+
+    notifier = Notifier()
+    service = build(database, Generation(), notifier, report_event=broken)
+    await service.execute_queued(job.request, REQUESTED_AT)
+
+    assert (
+        await service.execute_queued(job.request, REQUESTED_AT) is True and len(notifier.runs) == 2
+    )
+
+
 async def test_종결_결과의_재배달을_사건으로_셉니다(
     database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
 ) -> None:

@@ -537,3 +537,20 @@ async def test_종결_결과의_재배달과_본문_없음_재전송을_사건�
     await service.resend_archived(request_body.request_id, _target)
 
     assert events == ["callback_resent", "callback_resent"]
+
+
+async def test_사건_관측이_예외를_던져도_실행_판정은_그대로입니다(
+    request_body: MeetingAnalysisRequestDto,
+) -> None:
+    """지표 쪽 장애가 큐 메시지 처리를 실패로 바꾸면 메시지가 재배달되다 DLQ 로 갑니다."""
+    runs = MemoryRuns()
+    await _running(runs, request_body, Tsid(77))
+
+    def broken(event: RunEvent) -> None:
+        raise RuntimeError("meter down")
+
+    delivered = await _service(runs, Generation(runs), report_event=broken).execute_queued(
+        request_body, NOW
+    )
+
+    assert delivered is False

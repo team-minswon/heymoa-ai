@@ -627,6 +627,66 @@ async def test_연장이_성공하면_연속_실패를_처음부터_다시_셉�
     assert [r for r in caplog.records if r.levelno >= logging.ERROR] == []
 
 
+async def test_알린_뒤_성공했다가_다시_연속_실패하면_ERROR_를_다시_남깁니다(caplog: Any) -> None:
+    """알림은 연속 실패 한 묶음에 한 번입니다. 성공으로 끊겼다가 다시 쌓이면 새 묶음입니다."""
+    client = FakeSqs(_body("a"))
+    client.change_error = ConnectionError("sqs down")
+    clock = Clock()
+
+    with caplog.at_level(logging.WARNING):
+        async with running(client, Handler(), clock=clock):
+            await _settle()
+            for _ in range(3):
+                clock.advance(30)
+                await _settle()
+            client.change_error = None
+            clock.advance(30)
+            await _settle()
+            client.change_error = ConnectionError("sqs down")
+            for _ in range(3):
+                clock.advance(30)
+                await _settle()
+
+    assert len([r for r in caplog.records if r.levelno >= logging.ERROR]) == 2
+
+
+async def test_연장이_호출_상한_안에_끝나면_실패로_세지_않습니다() -> None:
+    client = FakeSqs(_body("a"))
+    clock = Clock()
+    metrics = Metrics()
+    policy = QUEUE_POLICY.model_copy(update={"call_timeout_seconds": 0.5})
+
+    async with running(
+        client, Handler(), clock=clock, observer=metrics.observer, queue_policy=policy
+    ):
+        await _settle()
+        clock.advance(30)
+        await _settle()
+
+    assert metrics.series("heymoa.queue.extend_failure") == {
+        (("queue", "heymoa-meeting-analysis"),): 0
+    }
+
+
+async def test_매달린_연장을_끊은_뒤_처리가_끝나면_메시지를_지웁니다() -> None:
+    """끊긴 연장이 처리기까지 취소하면 결과를 냈어도 메시지가 되돌아가 한 번 더 돕니다."""
+    client = FakeSqs(_body("a"))
+    client.hang_extend = True
+    handler = Handler()
+    clock = Clock()
+    policy = QUEUE_POLICY.model_copy(update={"call_timeout_seconds": 0.01})
+
+    async with running(client, handler, clock=clock, queue_policy=policy):
+        await _settle()
+        clock.advance(30)
+        await asyncio.sleep(0.05)
+        await _settle()
+        handler.gate("a").set()
+        await _settle()
+
+    assert (client.deleted, client.messages) == (["r0"], [])
+
+
 async def test_소비자를_만들면_busy_와_연장_실패_계열이_0_으로_먼저_있습니다() -> None:
     """첫 사건 때 계열이 생기면 increase() 가 그 표본을 놓쳐 14일간 0건이 「관측 못 함」이 됩니다."""
     metrics = Metrics()
