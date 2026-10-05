@@ -37,6 +37,8 @@
 
 ### 1. 관측 포트와 OTel 구현
 
+- 바꾸는 것: `turn_observer.py` 와 `chat_turns.py`
+- 검증: `uv run mypy && uv run lint-imports --cache-dir .cache/import-linter` (관측자 시험은 2단계 `test_turn_metrics.py` 가 갖는다)
 - 되돌리기: 신규 파일뿐이라 revert 하면 원상복구된다
 
 ### 2. 서비스에서 보고
