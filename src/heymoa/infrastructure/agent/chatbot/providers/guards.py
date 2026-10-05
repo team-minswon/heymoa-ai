@@ -38,8 +38,8 @@ def allow_all(call: dict[str, Any], messages: Sequence[AnyMessage]) -> str | Non
 def _linear(call: dict[str, Any], messages: Sequence[AnyMessage]) -> str | None:
     """한 핸드오프에 이슈 생성은 한 번입니다.
 
-    `external` 의 멱등 키는 재개가 같은 호출을 다시 실행하는 것만 막습니다. 모델이 스스로
-    두 번 부르면 `tool_call_id` 가 달라서 키도 달라지고 이슈가 둘 생깁니다.
+    `tools/linear/issues.py` 의 멱등 키는 같은 채팅의 같은 내용만 막습니다. 모델이 제목이나 설명을
+    바꿔 스스로 두 번 부르면 키가 달라지고 이슈가 둘 생깁니다.
     """
     if call.get("name") != LINEAR_CREATE:
         return None

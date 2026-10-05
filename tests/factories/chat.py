@@ -30,6 +30,7 @@ WORKSPACE_ID = "01JWORKSPACE1"
 
 def turn(
     *,
+    chat_id: str = CHAT_ID,
     message: str = "지난주 배포 얘기 정리해 줘",
     note_ids: tuple[str, ...] = (),
     project_ids: tuple[str, ...] = (),
@@ -40,7 +41,7 @@ def turn(
     범위를 보는 테스트가 명시적으로 붙입니다.
     """
     return ChatTurn(
-        chat_id=CHAT_ID,
+        chat_id=chat_id,
         message=message,
         workspace_id=WORKSPACE_ID,
         note_ids=note_ids,
