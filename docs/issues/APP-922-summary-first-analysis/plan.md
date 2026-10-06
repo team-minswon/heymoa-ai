@@ -12,7 +12,7 @@
 
 | 관점 | 물은 것 | 답 |
 |---|---|---|
-| 계약 | 우리가 발행한 약속과 어긋나나 | `openapi3-ai.yml` 은 owner 가 heymoa-ai 라 이 이슈가 고친다. 계약 대조 테스트(`tests/unit/presentation/test_contract.py`)는 `CONTRACT_REF`(기본 `origin/main`)로 docs 를 읽으므로, 계약 문장은 docs 브랜치 `docs/app-922/ai-contract` 에서 고치고 단계마다 `CONTRACT_REF=origin/docs/app-922/ai-contract` 로 맞댄다. docs `main` 반영은 마감 때 사람이 여는 docs PR 이다(`docs-commit.sh` 는 `projects/` 밖을 막는다). 서버 쪽 `openapi3-server.yml` · `asyncapi.yml` 은 APP-921 |
+| 계약 | 우리가 발행한 약속과 어긋나나 | `openapi3-ai.yml` 은 owner 가 heymoa-ai 라 이 이슈가 고친다. 계약 대조 테스트(`tests/unit/presentation/test_contract.py`)는 `DOCS_CONTRACT_REF`(기본 `origin/main`)로 docs 를 읽으므로, 계약 문장은 docs 브랜치 `docs/app-922/ai-contract` 에서 고치고 단계마다 `DOCS_CONTRACT_REF=origin/docs/app-922/ai-contract` 로 맞댄다. docs `main` 반영은 마감 때 사람이 여는 docs PR 이다(`docs-commit.sh` 는 `projects/` 밖을 막는다). 서버 쪽 `openapi3-server.yml` · `asyncapi.yml` 은 APP-921 |
 | 실측 | 근거로 댄 숫자가 실제로 잰 것인가 | 다듬기 41호출/4 변경(note `0RTVKAGG0EFCE`), 프로젝트 대비 준비 117초 · 35만 쌍, 요약 60초 → 11초 추정(note `0RV1F3BQZSH5K`)은 10-06 운영 로그로 잰 것. 11초는 짧은 회의 하나 기준이라 완료 판정은 재생으로 다시 잰다(단계 14). 같은 쌍 중복 30%는 APP-823 재생 3회의 |
 | 경계 | 영향받는 호출자 · 마이그레이션 · 테스트 더블을 모두 확인했나 | 코드 조사로 셌다(아래 표). heymoa-ai 마이그레이션은 없다 — `relation_events` 표는 남기고 쓰기만 멈춘다. 테스트 더블: `RelationEventRepository` 대역(`tests/…/test_stage.py` 계열), 서버 원장 HTTP 대역(`test_relation_ledger.py`), 콜백 수신 대역(`test_meeting_notifier.py`), 짝 검사 서버 이미지 |
 | 되돌리기 | 복구 비용은 얼마인가 | 코드는 revert. 서버 원장으로 바꾼 뒤 생긴 회의 관계는 heymoa-ai DB 에 없어 되돌리면 그 회의만 비어 보인다 — 서버 플래그를 끄고 진행 중 요청이 끝난 뒤 되돌리면 서버는 자기 원장을 읽는다(spec 실패 표). 배포 관문(진행 중 실시간 회의 0) 을 어기면 한 회의의 관계가 두 원장으로 나뉜다 |
@@ -119,13 +119,13 @@ flowchart LR
 ### 7. 입력 계약 정리와 빈 근거
 
 - 바꾸는 것: 요청 `schemaVersion` 으로 입력 모양 고름, `read` 죽은 칸 다섯과 readiness 분기 삭제, 프로젝트 입력 `complete` · `consistent` 와 생성 분기 삭제, 프로젝트 콜백 `requestId` · `noteId` 삭제, 지식 조회 · 프로젝트 입력의 승인 관계 `reason` nullable · `evidence` 빈 목록. 채팅 탐색 · 프로젝트 분석 렌더는 근거가 비면 그 칸을 생략
-- 검증: `uv run pytest tests/unit/application/meeting_analysis/test_readiness.py tests/unit/presentation tests/unit/infrastructure/server` · 계약 대조 `CONTRACT_REF=origin/docs/app-922/ai-contract uv run pytest tests/unit/presentation/test_contract.py`
+- 검증: `uv run pytest tests/unit/application/meeting_analysis/test_readiness.py tests/unit/presentation tests/unit/infrastructure/server` · 계약 대조 `DOCS_CONTRACT_REF=origin/docs/app-922/ai-contract uv run pytest tests/unit/presentation/test_contract.py`
 - 되돌리기: revert
 
 ### 8. 계약 문장
 
 - 바꾸는 것: docs 브랜치 `docs/app-922/ai-contract`(base docs `origin/main`)의 `contracts/specs/openapi3-ai.yml` 을 spec §8 표대로 고친다. 단계 1 ~ 7 의 wire 와 같은 모양
-- 검증: `CONTRACT_REF=origin/docs/app-922/ai-contract uv run pytest tests/unit/presentation/test_contract.py`
+- 검증: `DOCS_CONTRACT_REF=origin/docs/app-922/ai-contract uv run pytest tests/unit/presentation/test_contract.py`
 - 되돌리기: docs 브랜치 커밋 revert. 이 레포 커밋은 없음
 
 ### 9. 서버 관계 원장
@@ -170,7 +170,7 @@ flowchart LR
 
 ```
 uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest
-CONTRACT_REF=origin/docs/app-922/ai-contract uv run pytest tests/unit/presentation/test_contract.py
+DOCS_CONTRACT_REF=origin/docs/app-922/ai-contract uv run pytest tests/unit/presentation/test_contract.py
 uv run pytest -m "pair and not eval"
 ```
 
