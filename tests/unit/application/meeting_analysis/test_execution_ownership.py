@@ -19,6 +19,7 @@ from heymoa.application.dto.meeting_analysis.job import (
     MeetingAnalysisRequestDto,
 )
 from heymoa.application.dto.meeting_analysis.result import (
+    EVALUATION_RETIRED,
     AnalysisRegion,
     RegionFailureDto,
     RegionResult,
@@ -831,6 +832,41 @@ async def test_영역이_정해질_때마다_종결_전이면_정해진_영역�
     await _service(runs, Generation(runs), notifier=notifier).execute_queued(request_body, NOW)
 
     assert (notifier.progress, len(notifier.runs)) == ([[AnalysisRegion.EVALUATION]], 1)
+
+
+async def test_퇴역_영역만_정해졌으면_진행_콜백을_보내지_않습니다(
+    request_body: MeetingAnalysisRequestDto,
+) -> None:
+    class Retiring(Generation):
+        async def generate_regions(
+            self, job: MeetingAnalysisJobDto, failure: RegionFailureDto | None
+        ) -> AsyncGenerator[
+            tuple[AnalysisRegion, RegionSuccessDto[RegionResult] | RegionFailureDto]
+        ]:
+            yield AnalysisRegion.EVALUATION, EVALUATION_RETIRED
+            yield AnalysisRegion.RELATIONS, RegionFailureDto("FAILED", "실패했습니다.")
+
+    runs = MemoryRuns()
+    notifier = Progressing()
+
+    await _service(runs, Retiring(runs), notifier=notifier).execute_queued(request_body, NOW)
+
+    assert (notifier.progress, len(notifier.runs)) == ([], 1)
+
+
+async def test_준비_실패로_닫은_영역은_진행_콜백으로_보내지_않습니다(
+    request_body: MeetingAnalysisRequestDto,
+) -> None:
+    class NotReady(Generation):
+        async def find_failure(self, job: MeetingAnalysisJobDto) -> RegionFailureDto | None:
+            return RegionFailureDto("NOT_READY", "준비되지 않았습니다.")
+
+    runs = MemoryRuns()
+    notifier = Progressing()
+
+    await _service(runs, NotReady(runs), notifier=notifier).execute_queued(request_body, NOW)
+
+    assert (notifier.progress, len(notifier.runs)) == ([], 1)
 
 
 async def test_진행_콜백이_실패해도_다시_보내지_않고_종결_콜백은_보냅니다(

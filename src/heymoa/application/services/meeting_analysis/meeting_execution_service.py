@@ -15,7 +15,7 @@ from heymoa.application.dto.meeting_analysis.job import (
     MeetingAnalysisJobDto,
     MeetingAnalysisRequestDto,
 )
-from heymoa.application.dto.meeting_analysis.result import RegionFailureDto
+from heymoa.application.dto.meeting_analysis.result import EVALUATION_RETIRED, RegionFailureDto
 from heymoa.application.dto.meeting_analysis.run import (
     MeetingAnalysisRunDto,
     MeetingRunConflictError,
@@ -313,11 +313,15 @@ class MeetingExecutionService:
         failure: RegionFailureDto | None,
         target: CallbackTarget,
     ) -> MeetingAnalysisRunDto:
-        """영역이 정해지는 대로 보관하고, 아직 종결 전이면 정해진 영역을 진행 콜백으로 보냅니다."""
+        """영역이 정해지는 대로 보관하고, 아직 종결 전이면 정해진 영역을 진행 콜백으로 보냅니다.
+
+        준비 실패로 모든 영역을 닫는 판과 퇴역 영역만 정해진 때는 보내지 않습니다. 진행 콜백은 생성이 만든
+        영역을 먼저 보이려는 것인데, 그 둘은 바로 이어지는 종결 콜백과 다를 게 없습니다.
+        """
         async with aclosing(self._generation.generate_regions(job, failure)) as outcomes:
             async for region, outcome in outcomes:
                 run = await self._runs.update_region(run.run_id, owner, region, outcome)
-                if run.status is MeetingRunStatus.RUNNING:
+                if failure is None and _has_generated_region(run):
                     await self._notify_progress(run, target)
         # 생성 스트림이 일찍 끝나도 누락을 성공으로 읽지 않습니다.
         run = await self._interrupt(run)
@@ -437,6 +441,13 @@ class MeetingExecutionService:
             request.callback,
             request.reader,
         )
+
+
+def _has_generated_region(run: MeetingAnalysisRunDto) -> bool:
+    """종결 전이고 퇴역 사유가 아닌, 생성이 정한 영역이 하나라도 있는가입니다."""
+    return run.status is MeetingRunStatus.RUNNING and any(
+        item.failure != EVALUATION_RETIRED for item in run.results
+    )
 
 
 def _elapsed_ms(since: datetime, now: datetime) -> int:
