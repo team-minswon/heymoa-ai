@@ -12,10 +12,10 @@ from tests.unit.benchmarks.meeting.checks.rows import (
     DECISION,
     RECEIPT,
     SAID_DECISION,
-    cluster,
     failed,
     relation,
     row,
+    section,
     summary,
     verdict_of,
 )
@@ -73,18 +73,18 @@ def test_평가_기대가_실린_옛_expect_장도_읽는다() -> None:
 
 
 def test_같은_묶음이어야_할_명제가_한_묶음이면_통과한다() -> None:
-    checks = CASE.check(row(summary_result=summary([cluster(1, DECISION, ACTION)])))
+    checks = CASE.check(row(summary_result=summary([section(1, DECISION, ACTION)])))
     assert verdict_of(checks, MeetingRule.SAME_CLUSTER, "same-1") is Verdict.SATISFIED
 
 
 def test_같은_묶음이어야_할_명제가_갈리면_위반이다() -> None:
-    clusters = [cluster(1, DECISION), cluster(2, ACTION)]
-    checks = CASE.check(row(summary_result=summary(clusters)))
+    sections = [section(1, DECISION), section(2, ACTION)]
+    checks = CASE.check(row(summary_result=summary(sections)))
     assert verdict_of(checks, MeetingRule.SAME_CLUSTER, "same-1") is Verdict.VIOLATION
 
 
 def test_요약이_꼭_담을_명제를_참조하면_통과한다() -> None:
-    given = row(summary_result=summary([cluster(1, DECISION, ACTION)], mentioned=(DECISION,)))
+    given = row(summary_result=summary([section(1, DECISION, ACTION)], mentioned=(DECISION,)))
     checks = CASE.check(given)
     assert (
         verdict_of(checks, MeetingRule.SUMMARY_INCLUDES, f"include-{DECISION}") is Verdict.SATISFIED
@@ -92,7 +92,7 @@ def test_요약이_꼭_담을_명제를_참조하면_통과한다() -> None:
 
 
 def test_요약이_꼭_담을_명제를_빠뜨리면_위반이다() -> None:
-    given = row(summary_result=summary([cluster(1, DECISION, ACTION)], mentioned=(DECISION,)))
+    given = row(summary_result=summary([section(1, DECISION, ACTION)], mentioned=(DECISION,)))
     checks = CASE.check(given)
     assert verdict_of(checks, MeetingRule.SUMMARY_INCLUDES, f"include-{ACTION}") is (
         Verdict.VIOLATION
@@ -101,7 +101,7 @@ def test_요약이_꼭_담을_명제를_빠뜨리면_위반이다() -> None:
 
 def test_규칙_층이_아직_안_보는_요약_기대는_미적용이다() -> None:
     case = _EDGE["19-large-hospital-rollout"]
-    checks = case.check(row(summary_result=summary([cluster(1, DECISION)])))
+    checks = case.check(row(summary_result=summary([section(1, DECISION)])))
     assert verdict_of(checks, MeetingRule.SUMMARY_UNCHECKED, "min_clusters") is Verdict.NOT_APPLIED
 
 

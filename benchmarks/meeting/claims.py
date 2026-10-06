@@ -113,7 +113,7 @@ class MeetingTranscript:
 
 
 def summary_statements(row: Row, case: MeetingCase) -> tuple[Statements, ...]:
-    """요약 하나가 판정 단위 하나입니다. 헤드라인·리드·단락마다 원천 하나이고 문장이 위치입니다."""
+    """요약 하나가 판정 단위 하나입니다. 한 줄 요약·결정·안건마다 원천 하나이고 문장이 위치입니다."""
     transcript = MeetingTranscript.of(case.inputs)
     parts = _summary_parts(_result_of(row, AnalysisRegion.SUMMARY))
     if not parts:
@@ -205,26 +205,23 @@ def _rejections(checks: Iterable[RuleCheck]) -> dict[str, tuple[str, ...]]:
 
 
 def _summary_parts(result: _Json | None) -> list[tuple[str, list[tuple[str, tuple[str, ...]]]]]:
-    """요약의 원천마다 문장과 그 문장이 참조한 명제 id 입니다. 헤드라인·리드는 묶음만 참조해 명제가 없습니다."""
+    """요약의 원천마다 문장과 그 문장이 참조한 명제 id 입니다. 한 줄 요약은 명제를 가리키지 않습니다."""
     if result is None:
         return []
     parts: list[tuple[str, list[tuple[str, tuple[str, ...]]]]] = []
     if headline := result.get("headline"):
-        parts.append(("headline", [(headline["text"], ())]))
-    if lead := result.get("lead"):
-        parts.append(("lead", [(item["text"], ()) for item in lead]))
-    parts += [
-        (
-            f"paragraph-{paragraph['ordinal']}",
-            [
-                (sentence["text"], tuple(str(each["id"]) for each in sentence["proposals"]))
-                for sentence in paragraph["sentences"]
-            ],
-        )
-        for paragraph in result.get("paragraphs", ())
-        if paragraph["sentences"]
-    ]
+        parts.append(("headline", [(headline, ())]))
+    if decisions := result.get("decisions"):
+        parts.append(("decisions", [_sentence_part(item) for item in decisions]))
+    for section in result.get("sections", ()):
+        sentences = [*section["description"], *section["conclusions"], *section["open_items"]]
+        if sentences:
+            parts.append((f"section-{section['ordinal']}", [_sentence_part(s) for s in sentences]))
     return parts
+
+
+def _sentence_part(sentence: _Json) -> tuple[str, tuple[str, ...]]:
+    return sentence["text"], tuple(str(each["id"]) for each in sentence["proposals"])
 
 
 def _result_of(row: Row, region: AnalysisRegion) -> _Json | None:

@@ -107,7 +107,7 @@ def to_reading(draft: AgendaReadingDraftDto, unit: AgendaUnit) -> AgendaReading:
 def build_fallback_reading(inputs: MeetingInputDto, unit: AgendaUnit) -> AgendaReading:
     """명제를 발화 순으로 늘어놓습니다."""
     proposals = _proposals(inputs)
-    listed = tuple(SummarySentenceDto(proposals[r].content, (r,), ()) for r in unit.proposals)
+    listed = tuple(SummarySentenceDto(proposals[r].content, (r,)) for r in unit.proposals)
     return AgendaReading(None, listed, (), (), 0)
 
 
@@ -150,7 +150,7 @@ def _resolve(
         dropped += len(draft.proposals) - len(inside)
         text = display_text(draft.text)
         if text and inside:
-            kept.append(SummarySentenceDto(text, inside, ()))
+            kept.append(SummarySentenceDto(text, inside))
         else:
             dropped += 1
     return tuple(kept), dropped

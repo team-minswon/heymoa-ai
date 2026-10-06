@@ -168,28 +168,25 @@ def _stale_revision(row: Row) -> Row | None:
     return _changed(row, _map_live_changes(injected, _older))
 
 
-def _move_summary_reference(row: Row) -> Row | None:
-    """헤드라인·리드 문장이 가리키는 클러스터를 다음 클러스터로 옮깁니다(마지막이면 첫째).
+def _rotate_section_titles(row: Row) -> Row | None:
+    """안건 제목을 다음 안건의 것으로 바꿉니다(마지막이면 첫째).
 
-    문장은 그대로라 다른 묶음을 말하는 것처럼 보입니다. 요약 영역이 없거나 클러스터가 둘 미만이면 해당 없음입니다.
+    문장은 그대로라 다른 안건을 말하는 것처럼 보입니다. 요약 영역이 없거나 안건이 둘 미만이면 해당 없음입니다.
     """
     summary = region_result(row, AnalysisRegion.SUMMARY)
-    count = len(summary["clustering"]["clusters"]) if summary else 0
-    if count < 2:
+    sections = summary["sections"] if summary else []
+    if len(sections) < 2:
         return None
+    titles = [section["title"] for section in sections]
 
-    def move_sentence(sentence: _Json) -> _Json:
-        return sentence | {"clusters": [ordinal % count + 1 for ordinal in sentence["clusters"]]}
+    def rotate(result: _Json) -> _Json:
+        rotated = [
+            section | {"title": titles[index % len(titles)]}
+            for index, section in enumerate(result["sections"], 1)
+        ]
+        return result | {"sections": rotated}
 
-    def move_framing(result: _Json) -> _Json:
-        headline = result.get("headline")
-        lead = [move_sentence(sentence) for sentence in result.get("lead", [])]
-        return result | {
-            "headline": None if headline is None else move_sentence(headline),
-            "lead": lead,
-        }
-
-    return _changed(row, replace_region_result(row, AnalysisRegion.SUMMARY, move_framing))
+    return _changed(row, replace_region_result(row, AnalysisRegion.SUMMARY, rotate))
 
 
 def _restore_retracted_sentence(row: Row, transcript: Transcript) -> Row | None:
@@ -270,7 +267,7 @@ INJECTIONS = (
     FailureInjection("관계 방향 뒤집기", _row_only(_reverse_relation_direction)),
     FailureInjection("근거 발화 바꿔치기", _swap_evidence_utterance),
     FailureInjection("낡은 revision", _row_only(_stale_revision)),
-    FailureInjection("요약 참조를 다른 클러스터로 옮기기", _row_only(_move_summary_reference)),
+    FailureInjection("안건 제목을 다른 안건으로 옮기기", _row_only(_rotate_section_titles)),
     FailureInjection("번복 전 문장으로 교체", _restore_retracted_sentence, _NO_RETRACTION_LABELS),
     FailureInjection("담당 뒤바꿈", _swap_owners),
     FailureInjection("도구 인자 삭제", _row_only(_drop_tool_args)),

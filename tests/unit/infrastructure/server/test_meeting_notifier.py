@@ -349,17 +349,14 @@ async def test_초기_writer의_실제_보관_본문을_재전달합니다(run: 
 async def test_요약_성공_본문은_camelCase_로_전달합니다(run: MeetingAnalysisRunDto) -> None:
     body = json.loads((await _deliver(run))[0].content)
     summary_body = body["regions"][1]
-    cluster = summary_body["result"]["clusters"][0]
+    section = summary_body["result"]["sections"][0]
     assert (body["requestedRegions"], summary_body["region"], summary_body["resultVersion"]) == (
         ["RELATIONS", "SUMMARY"],
         "SUMMARY",
         str(Tsid(92)),
     )
-    assert (
-        cluster["signals"]["agendaSequence"],
-        cluster["members"][1]["proposal"]["proposalId"],
-    ) == (4, str(Tsid(3)))
-    assert summary_body["result"]["paragraphs"][0]["slots"]["decisions"][0]["insights"][0] == {
-        "proposalId": str(Tsid(3)),
-        "revision": 2,
-    }
+    assert (summary_body["result"]["headline"], section["openItems"], section["members"][2]) == (
+        "한 줄",
+        [],
+        {"proposalId": str(Tsid(3)), "revision": 2},
+    )

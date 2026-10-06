@@ -160,21 +160,22 @@ def test_revision_이_1_인_대상뿐이면_낡은_revision_은_해당_없음이
     assert _injection("낡은 revision").inject(_project_row(1), NONE) is None
 
 
-def _summary_row(clusters: int) -> dict[str, Any]:
+def _summary_row(sections: int) -> dict[str, Any]:
     result = meeting.summary(
-        [meeting.cluster(n, meeting.DECISION) for n in range(1, clusters + 1)]
-    ) | {"headline": {"text": "배포 자동화", "clusters": [1]}, "lead": []}
+        [meeting.section(n, meeting.DECISION) for n in range(1, sections + 1)],
+        headline="배포 자동화",
+    )
     return meeting.row(summary_result=result)
 
 
-def test_요약_참조_옮기기는_헤드라인을_다른_클러스터로_옮긴다() -> None:
-    injected = _injection("요약 참조를 다른 클러스터로 옮기기").inject(_summary_row(2), NONE)
+def test_안건_제목_옮기기는_다음_안건의_제목을_싣는다() -> None:
+    injected = _injection("안건 제목을 다른 안건으로 옮기기").inject(_summary_row(2), NONE)
     summary = region_result(injected or {}, AnalysisRegion.SUMMARY) or {}
-    assert summary["headline"]["clusters"] == [2]
+    assert [s["title"] for s in summary["sections"]] == ["안건 2", "안건 1"]
 
 
-def test_클러스터가_하나면_요약_참조_옮기기는_해당_없음이다() -> None:
-    assert _injection("요약 참조를 다른 클러스터로 옮기기").inject(_summary_row(1), NONE) is None
+def test_안건이_하나면_안건_제목_옮기기는_해당_없음이다() -> None:
+    assert _injection("안건 제목을 다른 안건으로 옮기기").inject(_summary_row(1), NONE) is None
 
 
 async def test_번복_전_문장으로_교체는_뒤집는_발화를_인용한_변경을_옛_문장으로_되돌린다() -> None:

@@ -68,18 +68,12 @@ class _ProducedContext:
 
 
 @dataclass(frozen=True, slots=True)
-class _ProducedCluster:
+class _ProducedSection:
     ordinal: int
     nodes: frozenset[str]
-    """구성원과 뿌리 안건입니다. 큰 묶음을 나누면 같은 안건이 여러 묶음의 뿌리가 되어 여러 묶음에 있습니다."""
-
-
-@dataclass(frozen=True, slots=True)
-class _ProducedParagraph:
-    ordinal: int
+    """안건 구간의 명제입니다. AGENDA 명제도 들어 있습니다."""
     sentences: tuple[tuple[ProducedReference, ...], ...]
-    """문장마다 참조한 명제입니다."""
-    open: tuple[ProducedReference, ...]
+    """설명·결론·남은 것 순으로 문장마다 참조한 명제입니다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,16 +82,19 @@ class RegionOutputs:
     failures: dict[AnalysisRegion, str] = field(default_factory=dict)
     relations: tuple[ProducedRelation, ...] = ()
     contexts: tuple[_ProducedContext, ...] = ()
-    clusters: tuple[_ProducedCluster, ...] = ()
-    paragraphs: tuple[_ProducedParagraph, ...] = ()
+    sections: tuple[_ProducedSection, ...] = ()
+    decisions: tuple[tuple[ProducedReference, ...], ...] = ()
+    """회의 결정 문장마다 참조한 명제입니다."""
 
     @property
     def summary_references(self) -> frozenset[str]:
-        """요약 문장이나 미결 목록이 참조한 명제입니다. 헤드라인·리드는 묶음 순번만 가리켜 빠집니다."""
+        """요약의 결정 문장과 안건 문장이 참조한 명제입니다. 한 줄 요약은 명제를 가리키지 않아 빠집니다."""
         return frozenset(
             reference.id
-            for paragraph in self.paragraphs
-            for references in (*paragraph.sentences, paragraph.open)
+            for references in (
+                *self.decisions,
+                *(sentence for section in self.sections for sentence in section.sentences),
+            )
             for reference in references
         )
 
@@ -118,10 +115,8 @@ class RegionOutputs:
                 _ProducedContext((_to_reference(item["proposal"]),), tuple(item["citations"]))
                 for item in relations.get("contexts", ())
             ),
-            clusters=tuple(
-                _to_cluster(item) for item in summary.get("clustering", {}).get("clusters", ())
-            ),
-            paragraphs=tuple(_to_paragraph(item) for item in summary.get("paragraphs", ())),
+            sections=tuple(_to_section(item) for item in summary.get("sections", ())),
+            decisions=tuple(_to_references(item) for item in summary.get("decisions", ())),
         )
 
 
@@ -145,20 +140,14 @@ def _to_relation(value: dict[str, Any]) -> ProducedRelation:
     )
 
 
-def _to_cluster(value: dict[str, Any]) -> _ProducedCluster:
-    members = {str(member["proposal"]["id"]) for member in value["members"]}
-    agenda = value.get("agenda")
-    return _ProducedCluster(
-        int(value["ordinal"]), frozenset(members | ({str(agenda["id"])} if agenda else set()))
-    )
-
-
-def _to_paragraph(value: dict[str, Any]) -> _ProducedParagraph:
-    return _ProducedParagraph(
+def _to_section(value: dict[str, Any]) -> _ProducedSection:
+    sentences = (*value["description"], *value["conclusions"], *value["open_items"])
+    return _ProducedSection(
         int(value["ordinal"]),
-        tuple(
-            tuple(_to_reference(item) for item in sentence["proposals"])
-            for sentence in value["sentences"]
-        ),
-        tuple(_to_reference(item) for item in value.get("open", ())),
+        frozenset(str(member["id"]) for member in value["members"]),
+        tuple(_to_references(sentence) for sentence in sentences),
     )
+
+
+def _to_references(sentence: dict[str, Any]) -> tuple[ProducedReference, ...]:
+    return tuple(_to_reference(item) for item in sentence["proposals"])

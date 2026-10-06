@@ -1,4 +1,4 @@
-"""명제 조회입니다. 안건 경계와 요약 골격이 명제의 종류·상태·첫 인용 발화를 같은 규칙으로 읽습니다."""
+"""명제 조회입니다. 안건 경계와 관계 다듬기가 명제의 종류·첫 인용 발화를 같은 규칙으로 읽습니다."""
 
 from heymoa.application.dto.meeting_analysis.input import (
     MeetingInputDto,
@@ -6,7 +6,7 @@ from heymoa.application.dto.meeting_analysis.input import (
     ProposalReferenceDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposal import ProposalKind
 
 __all__ = ["ClusterItems"]
 
@@ -29,9 +29,6 @@ class ClusterItems:
     def kind(self, reference: ProposalReferenceDto) -> ProposalKind:
         return self._items[reference].kind
 
-    def status(self, reference: ProposalReferenceDto) -> ProposalStatus:
-        return self._items[reference].status
-
     def sequence_of(self, segment_id: Tsid) -> int:
         return self._sequences.get(segment_id, 0)
 
@@ -47,7 +44,3 @@ class ClusterItems:
             for item in self._items.values()
             if item.resolves is not None and item.resolves in self._items
         )
-
-    def agenda_sequence(self, reference: ProposalReferenceDto) -> int | None:
-        first = self.first_sequence(reference)
-        return None if first == _LAST else int(first)

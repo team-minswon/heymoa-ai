@@ -19,10 +19,10 @@ __all__ = [
     "RECEIPT",
     "SAID_ACTION",
     "SAID_DECISION",
-    "cluster",
     "failed",
     "relation",
     "row",
+    "section",
     "summary",
     "verdict_of",
 ]
@@ -65,26 +65,28 @@ def relation(
     }
 
 
-def cluster(ordinal: int, *members: str, agenda: str | None = None) -> dict[str, Any]:
+def section(ordinal: int, *members: str, agenda: str | None = None) -> dict[str, Any]:
     return {
         "ordinal": ordinal,
+        "title": f"안건 {ordinal}",
         "agenda": _reference(agenda) if agenda else None,
-        "members": [
-            {"proposal": _reference(m), "kind": "DECISION", "uncertain": False} for m in members
-        ],
+        "members": [_reference(m) for m in (*((agenda,) if agenda else ()), *members)],
+        "description": [],
+        "conclusions": [],
+        "open_items": [],
     }
 
 
-def summary(clusters: list[dict[str, Any]], mentioned: tuple[str, ...] = ()) -> dict[str, Any]:
-    paragraphs = [
-        {
-            "ordinal": 1,
-            "topic": "주제",
-            "sentences": [{"text": "문장", "proposals": [_reference(m) for m in mentioned]}],
-            "open": [],
-        }
-    ]
-    return {"clustering": {"clusters": clusters}, "paragraphs": paragraphs}
+def summary(
+    sections: list[dict[str, Any]],
+    mentioned: tuple[str, ...] = (),
+    headline: str | None = None,
+) -> dict[str, Any]:
+    """`mentioned` 를 가리키는 설명 문장 하나를 첫 안건에 둡니다."""
+    if mentioned:
+        sentence = {"text": "문장", "proposals": [_reference(m) for m in mentioned]}
+        sections = [sections[0] | {"description": [sentence]}, *sections[1:]]
+    return {"headline": headline, "decisions": [], "sections": sections}
 
 
 def row(

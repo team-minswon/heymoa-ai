@@ -4,10 +4,10 @@ from tests.unit.benchmarks.meeting.checks.rows import (
     CASE,
     DECISION,
     RECEIPT,
-    cluster,
     failed,
     relation,
     row,
+    section,
     summary,
 )
 
@@ -34,6 +34,6 @@ def test_실패한_영역은_판정_단위를_내지_않는다() -> None:
     assert relation_subjects(failed("RELATIONS"), CASE) == ()
 
 
-def test_요약_단락_문장마다_판정_단위_하나를_낸다() -> None:
-    given = row(summary_result=summary([cluster(1, DECISION, ACTION)], mentioned=(DECISION,)))
+def test_요약_안건_문장마다_판정_단위_하나를_낸다() -> None:
+    given = row(summary_result=summary([section(1, DECISION, ACTION)], mentioned=(DECISION,)))
     assert [s.unit_id for s in summary_subjects(given, CASE)] == ["sentence-1-1"]

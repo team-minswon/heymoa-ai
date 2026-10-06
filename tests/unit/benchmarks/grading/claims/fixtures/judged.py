@@ -20,7 +20,7 @@ from benchmarks.settings import DEFAULT_SETTINGS, load_settings
 from tests.paths import DATASETS
 from tests.unit.benchmarks.gateway import ToolRouteGateway
 from tests.unit.benchmarks.grading.recorded import recorded_folder
-from tests.unit.benchmarks.meeting.checks.rows import DECISION, cluster, row, summary
+from tests.unit.benchmarks.meeting.checks.rows import DECISION, row, section, summary
 
 __all__ = [
     "CASE_ID",
@@ -70,10 +70,8 @@ def tiny_datasets(tmp_path: Path) -> Path:
 
 
 def summary_folder(tmp_path: Path, *, sentences: bool = True) -> Path:
-    """요약 한 단락을 낸 회의 요약 기록입니다. `sentences` 가 거짓이면 문장 없는 빈 요약입니다."""
-    result = summary([cluster(1, DECISION)], mentioned=(DECISION,))
-    if not sentences:
-        result["paragraphs"] = []
+    """요약 문장 하나를 낸 회의 요약 기록입니다. `sentences` 가 거짓이면 문장 없는 빈 요약입니다."""
+    result = summary([section(1, DECISION)], mentioned=(DECISION,) if sentences else ())
     recorded = row([], summary_result=result)
     return recorded_folder(tmp_path, "meeting_summary", TINY, [recorded])
 
@@ -107,7 +105,7 @@ def reference_answers(
         "empty_reason": None,
     }
     supported = [_label("전사 다른 곳이 뒷받침함", [1]), _label("근거 없음", [])]
-    own = {"claims": [_claim("스테이징에만 도입한다", "paragraph-1", 1)], "empty_reason": None}
+    own = {"claims": [_claim("스테이징에만 도입한다", "section-1", 1)], "empty_reason": None}
     return {
         "Judgment": [{"grade": 5, "fix_tag": "없음", "reason": "그대로 씁니다"}],
         "ClaimDecomposition": [own, reference] if candidate else [reference],

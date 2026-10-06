@@ -63,36 +63,44 @@ def relation_subjects(row: Row, case: MeetingCase) -> tuple[Subject, ...]:
 
 
 def summary_subjects(row: Row, case: MeetingCase) -> tuple[Subject, ...]:
-    """요약 문장마다 하나입니다. 헤드라인·리드는 묶음을, 단락 문장은 명제를 참조합니다."""
+    """요약 문장마다 하나입니다. 한 줄 요약은 명제를 가리키지 않고, 결정·안건 문장은 명제를 가리킵니다."""
     result = region_result(row, AnalysisRegion.SUMMARY)
     if result is None:
         return ()
     numbering = _Numbering.of(case)
-    clusters = "\n".join(
-        f"[묶음 {cluster['ordinal']}] "
-        + numbering.proposals([member["proposal"] for member in cluster["members"]])
-        for cluster in result["clustering"]["clusters"]
+    sections = "\n".join(
+        f"[안건 {section['ordinal']} · {section['title']}] "
+        + numbering.proposals(section["members"])
+        for section in result["sections"]
     )
-    context = f"{numbering.context}\n\n## 묶음\n{clusters}"
+    context = f"{numbering.context}\n\n## 안건\n{sections}"
     headline = result.get("headline")
-    framing = [("headline", headline)] if headline else []
-    framing += [(f"lead-{index}", item) for index, item in enumerate(result.get("lead", ()), 1)]
     return (
+        *((Subject("headline", context, headline),) if headline else ()),
         *(
-            Subject(unit, context, f"{item['text']}\n참조 묶음: {item['clusters']}")
-            for unit, item in framing
+            Subject(
+                f"decision-{index}",
+                context,
+                f"[회의 결정] {sentence['text']}\n"
+                f"참조 명제: {numbering.proposals(sentence['proposals'])}",
+            )
+            for index, sentence in enumerate(result["decisions"], 1)
         ),
         *(
             Subject(
-                f"sentence-{paragraph['ordinal']}-{index}",
+                f"sentence-{section['ordinal']}-{index}",
                 context,
-                f"[단락 {paragraph['ordinal']} · {paragraph['topic']}] {sentence['text']}\n"
+                f"[안건 {section['ordinal']} · {section['title']}] {sentence['text']}\n"
                 f"참조 명제: {numbering.proposals(sentence['proposals'])}",
             )
-            for paragraph in result["paragraphs"]
-            for index, sentence in enumerate(paragraph["sentences"], 1)
+            for section in result["sections"]
+            for index, sentence in enumerate(_section_sentences(section), 1)
         ),
     )
+
+
+def _section_sentences(section: dict[str, Any]) -> list[dict[str, Any]]:
+    return [*section["description"], *section["conclusions"], *section["open_items"]]
 
 
 @dataclass(frozen=True, slots=True)

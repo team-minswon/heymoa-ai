@@ -1,150 +1,14 @@
-from __future__ import annotations
-
 from dataclasses import dataclass
 
 from heymoa.application.dto.meeting_analysis.input import ProposalReferenceDto
-from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
-from heymoa.domain.value_objects.meeting_summary import CONCLUSION_KINDS
-from heymoa.domain.value_objects.proposal import ProposalKind
 
-__all__ = [
-    "ActionSlotDto",
-    "ClusterMemberDto",
-    "ClusterSentenceDto",
-    "ClusterSetDto",
-    "ClusterSignalsDto",
-    "DecisionSlotDto",
-    "IssueSlotDto",
-    "MeetingClusterDto",
-    "ParagraphSlotsDto",
-    "RelationKeyDto",
-    "SummaryParagraphDto",
-    "SummaryResultDto",
-    "SummarySentenceDto",
-]
-
-
-@dataclass(frozen=True, slots=True)
-class RelationKeyDto:
-    """같은 실행의 RELATIONS 결과 안에서 관계 하나를 가리키는 삼중항입니다. 관계에는 식별자가 없습니다."""
-
-    source: ProposalReferenceDto
-    target: ProposalReferenceDto
-    kind: MeetingRelationKind
-
-    def __post_init__(self) -> None:
-        if self.source == self.target:
-            raise ValueError("관계 참조의 양 끝은 서로 다른 명제여야 합니다")
-
-
-@dataclass(frozen=True, slots=True)
-class ClusterMemberDto:
-    proposal: ProposalReferenceDto
-    kind: ProposalKind
-    uncertain: bool
-    """UNCERTAIN 판정 관계로만 클러스터에 들어온 구성원입니다."""
-
-
-@dataclass(frozen=True, slots=True)
-class ClusterSignalsDto:
-    """리드가 어느 클러스터를 먼저 말할지 고르는 재료입니다. 코드가 세고 모델은 고르지 않습니다."""
-
-    proposals: int
-    conclusions: int
-    open: int
-    agenda_sequence: int | None
-    """뿌리 안건의 첫 인용 발화 sequence 입니다. 뿌리가 없거나 안건에 인용이 없으면 None 입니다."""
-
-    def __post_init__(self) -> None:
-        if min(self.proposals, self.conclusions, self.open) < 0:
-            raise ValueError("클러스터 신호는 음수일 수 없습니다")
-        if self.conclusions + self.open > self.proposals:
-            raise ValueError("결론과 미결은 구성원 수를 넘을 수 없습니다")
-        if self.agenda_sequence is not None and self.agenda_sequence < 1:
-            raise ValueError("안건 발화 sequence 는 양수여야 합니다")
-
-
-@dataclass(frozen=True, slots=True)
-class MeetingClusterDto:
-    """안건 하나를 뿌리로 한 묶음이거나 어느 안건에도 닿지 않는 연결 성분입니다. 뿌리는 구성원이 아닙니다.
-
-    큰 묶음을 주제로 나누면 같은 안건이 여러 묶음의 뿌리가 됩니다(하위 주제). 묶음은 안건 후보이고,
-    안건 명제로 올리는 것은 서버의 승인 흐름입니다.
-    """
-
-    ordinal: int
-    agenda: ProposalReferenceDto | None
-    members: tuple[ClusterMemberDto, ...]
-    relations: tuple[RelationKeyDto, ...]
-    also: tuple[ProposalReferenceDto, ...]
-    """다른 클러스터에 놓였지만 이 안건에도 속하는 명제입니다."""
-    signals: ClusterSignalsDto
-    center: ProposalReferenceDto | None = None
-    """묶음의 가운데 노드입니다. 안건이 있으면 안건, 없으면 관계를 가장 많이 맺은 결정·이슈, 없으면 None."""
-
-    def __post_init__(self) -> None:
-        nodes = {member.proposal for member in self.members}
-        if self.ordinal < 1 or not self.members:
-            raise ValueError("클러스터에는 양수 순번과 구성원이 필요합니다")
-        if len(nodes) != len(self.members) or self.agenda in nodes or nodes & set(self.also):
-            raise ValueError("클러스터 구성원이 중복되거나 뿌리·다중 소속과 겹칩니다")
-        if self.agenda is not None and self.center != self.agenda:
-            raise ValueError("뿌리 안건이 있으면 가운데는 안건입니다")
-        if self.center is not None and self.center not in self.references:
-            raise ValueError("가운데는 클러스터 안 노드여야 합니다")
-        if self.agenda is None and not self.relations and self.center is not None:
-            raise ValueError("관계 없는 묶음에는 가운데가 없습니다")
-        if self.agenda is None and self.signals.agenda_sequence is not None:
-            raise ValueError("뿌리 없는 클러스터에는 안건 발화 순이 없습니다")
-        conclusions = sum(member.kind in CONCLUSION_KINDS for member in self.members)
-        if (self.signals.proposals, self.signals.conclusions) != (len(self.members), conclusions):
-            raise ValueError("클러스터 신호가 구성원과 다릅니다")
-        if len(set(self.relations)) != len(self.relations) or any(
-            key.source not in self.references or key.target not in self.references
-            for key in self.relations
-        ):
-            raise ValueError("클러스터 관계가 중복되거나 클러스터 밖을 가리킵니다")
-
-    @property
-    def references(self) -> frozenset[ProposalReferenceDto]:
-        nodes = {member.proposal for member in self.members}
-        return frozenset(nodes if self.agenda is None else nodes | {self.agenda})
-
-
-@dataclass(frozen=True, slots=True)
-class ClusterSetDto:
-    """철회를 뺀 모든 명제가 어느 클러스터엔가 있습니다. 마지막은 관계 없는 명제 묶음일 수 있습니다."""
-
-    clusters: tuple[MeetingClusterDto, ...]
-
-    def __post_init__(self) -> None:
-        if [cluster.ordinal for cluster in self.clusters] != list(range(1, len(self.clusters) + 1)):
-            raise ValueError("클러스터 순번은 1 부터 빈틈없이 이어져야 합니다")
-        members = [member.proposal for cluster in self.clusters for member in cluster.members]
-        agendas = {cluster.agenda for cluster in self.clusters if cluster.agenda is not None}
-        if len(set(members)) != len(members) or agendas & set(members):
-            raise ValueError("명제는 한 클러스터에만 놓입니다")
-        if any(ref not in set(members) for cluster in self.clusters for ref in cluster.also):
-            raise ValueError("다중 소속은 다른 클러스터의 구성원을 가리켜야 합니다")
-
-
-@dataclass(frozen=True, slots=True)
-class ClusterSentenceDto:
-    """헤드라인과 리드 문장입니다. 어느 클러스터를 말하는지 순번이 하나 이상 붙습니다."""
-
-    text: str
-    clusters: tuple[int, ...]
-
-    def __post_init__(self) -> None:
-        if not self.text.strip() or not self.clusters or min(self.clusters) < 1:
-            raise ValueError("문장에는 내용과 클러스터 순번이 필요합니다")
+__all__ = ["AgendaSectionDto", "SummaryResultDto", "SummarySentenceDto"]
 
 
 @dataclass(frozen=True, slots=True)
 class SummarySentenceDto:
     text: str
     proposals: tuple[ProposalReferenceDto, ...]
-    relations: tuple[RelationKeyDto, ...]
 
     def __post_init__(self) -> None:
         if not self.text.strip() or not self.proposals:
@@ -152,90 +16,51 @@ class SummarySentenceDto:
 
 
 @dataclass(frozen=True, slots=True)
-class DecisionSlotDto:
-    proposal: ProposalReferenceDto
-    insights: tuple[ProposalReferenceDto, ...]
+class AgendaSectionDto:
+    """안건 하나의 요약입니다. 안건은 경계 사이 명제의 발화 순 연속 구간이고, 문장은 그 구간의 명제만 가리킵니다."""
 
-
-@dataclass(frozen=True, slots=True)
-class ActionSlotDto:
-    proposal: ProposalReferenceDto
-    progress: tuple[ProposalReferenceDto, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class IssueSlotDto:
-    proposal: ProposalReferenceDto
-    background: tuple[ProposalReferenceDto, ...]
-    resolved_by: tuple[ProposalReferenceDto, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class ParagraphSlotsDto:
-    """단락의 골격입니다. 관계로 자리를 잡고, 어느 관계에도 안 붙은 인사이트·현황은 observations 입니다."""
-
-    decisions: tuple[DecisionSlotDto, ...]
-    actions: tuple[ActionSlotDto, ...]
-    issues: tuple[IssueSlotDto, ...]
-    observations: tuple[ProposalReferenceDto, ...]
-
-    @property
-    def references(self) -> frozenset[ProposalReferenceDto]:
-        return frozenset(
-            [slot.proposal for slot in self.decisions]
-            + [ref for slot in self.decisions for ref in slot.insights]
-            + [slot.proposal for slot in self.actions]
-            + [ref for slot in self.actions for ref in slot.progress]
-            + [slot.proposal for slot in self.issues]
-            + [ref for slot in self.issues for ref in slot.background + slot.resolved_by]
-            + list(self.observations)
-        )
-
-
-@dataclass(frozen=True, slots=True)
-class SummaryParagraphDto:
     ordinal: int
-    topic: str
-    slots: ParagraphSlotsDto
-    sentences: tuple[SummarySentenceDto, ...]
-    open: tuple[ProposalReferenceDto, ...]
-    """결론 없이 남은 질문·이슈입니다. 서술이 아니라 참조입니다."""
+    title: str
+    agenda: ProposalReferenceDto | None
+    """구간 안의 AGENDA 명제입니다. 없으면 None 입니다."""
+    members: tuple[ProposalReferenceDto, ...]
+    """구간의 명제 전부입니다. 발화 순이고 AGENDA 명제도 들어 있습니다."""
+    description: tuple[SummarySentenceDto, ...]
+    conclusions: tuple[SummarySentenceDto, ...]
+    open_items: tuple[SummarySentenceDto, ...]
 
     def __post_init__(self) -> None:
-        if self.ordinal < 1 or not self.topic.strip():
-            raise ValueError("단락에는 양수 순번과 주제가 필요합니다")
-
-    def require_within(self, cluster: MeetingClusterDto) -> None:
-        """단락의 모든 참조가 짝 클러스터 안을 가리키는지 검사합니다."""
-        inside = cluster.references
-        relations = set(cluster.relations)
-        if self.ordinal != cluster.ordinal or len(self.open) != cluster.signals.open:
-            raise ValueError("단락과 클러스터의 순번·미결 수가 다릅니다")
-        if not (self.slots.references | set(self.open)) <= inside:
-            raise ValueError("골격과 미결이 클러스터 밖 명제를 가리킵니다")
-        for sentence in self.sentences:
-            if not set(sentence.proposals) <= inside or not set(sentence.relations) <= relations:
-                raise ValueError("요약 문장이 클러스터 밖 명제·관계를 가리킵니다")
+        if self.ordinal < 1 or not self.title.strip():
+            raise ValueError("안건 요약에는 양수 순번과 제목이 필요합니다")
+        inside = set(self.members)
+        if not self.members or len(inside) != len(self.members):
+            raise ValueError("안건의 명제가 비었거나 중복됩니다")
+        if self.agenda is not None and self.agenda not in inside:
+            raise ValueError("안건의 AGENDA 명제는 그 안건의 명제여야 합니다")
+        sentences = (*self.description, *self.conclusions, *self.open_items)
+        if any(not set(s.proposals) <= inside for s in sentences):
+            raise ValueError("안건 문장이 안건 밖 명제를 가리킵니다")
 
 
 @dataclass(frozen=True, slots=True)
 class SummaryResultDto:
-    """클러스터 골격(코드)과 그 위의 서술(모델)입니다. 클러스터가 없으면 서술도 없습니다."""
+    """회의 전체의 한 줄 요약과 결정, 안건마다의 요약입니다. 안건이 없으면 셋 다 비어 있습니다."""
 
-    clustering: ClusterSetDto
-    headline: ClusterSentenceDto | None
-    lead: tuple[ClusterSentenceDto, ...]
-    paragraphs: tuple[SummaryParagraphDto, ...]
+    headline: str | None
+    decisions: tuple[SummarySentenceDto, ...]
+    sections: tuple[AgendaSectionDto, ...]
 
     def __post_init__(self) -> None:
-        clusters = self.clustering.clusters
-        if (self.headline is None) != (not clusters) or (self.lead and not clusters):
-            raise ValueError("헤드라인과 리드는 클러스터가 있을 때만, 그리고 반드시 있어야 합니다")
-        if len(self.paragraphs) != len(clusters):
-            raise ValueError("단락은 클러스터마다 하나여야 합니다")
-        ordinals = {cluster.ordinal for cluster in clusters}
-        sentences = self.lead if self.headline is None else (self.headline, *self.lead)
-        if any(not set(sentence.clusters) <= ordinals for sentence in sentences):
-            raise ValueError("헤드라인·리드가 없는 클러스터를 가리킵니다")
-        for paragraph, cluster in zip(self.paragraphs, clusters, strict=True):
-            paragraph.require_within(cluster)
+        if [s.ordinal for s in self.sections] != list(range(1, len(self.sections) + 1)):
+            raise ValueError("안건 순번은 1 부터 빈틈없이 이어져야 합니다")
+        members = [ref for s in self.sections for ref in s.members]
+        if len(set(members)) != len(members):
+            raise ValueError("명제는 한 안건에만 놓입니다")
+        if (self.headline is None) != (not self.sections) or (self.decisions and not self.sections):
+            raise ValueError(
+                "한 줄 요약과 결정은 안건이 있을 때만, 한 줄 요약은 반드시 있어야 합니다"
+            )
+        if self.headline is not None and not self.headline.strip():
+            raise ValueError("한 줄 요약이 비었습니다")
+        if any(not set(s.proposals) <= set(members) for s in self.decisions):
+            raise ValueError("결정 문장이 안건에 없는 명제를 가리킵니다")

@@ -91,9 +91,7 @@ def _note(
     if not text:
         return None
     earlier, later = where[change.earlier - 1][1], where[change.later - 1][1]
-    return SummarySentenceDto(
-        text, tuple(dict.fromkeys((*earlier.proposals, *later.proposals))), ()
-    )
+    return SummarySentenceDto(text, tuple(dict.fromkeys((*earlier.proposals, *later.proposals))))
 
 
 def _revise(

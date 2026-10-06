@@ -12,6 +12,7 @@ from tests.unit.benchmarks.meeting.checks.rows import (
     failed,
     relation,
     row,
+    section,
     summary,
     verdict_of,
 )
@@ -74,8 +75,8 @@ def test_낡은_revision_을_가리키면_위반이다() -> None:
 
 
 def test_요약_문장이_낡은_revision_을_가리키면_위반이다() -> None:
-    given = row(summary_result=summary([], mentioned=(DECISION,)))
-    sentence = given["regions"]["SUMMARY"]["result"]["paragraphs"][0]["sentences"][0]
+    given = row(summary_result=summary([section(1, DECISION)], mentioned=(DECISION,)))
+    sentence = given["regions"]["SUMMARY"]["result"]["sections"][0]["description"][0]
     sentence["proposals"][0]["revision"] = 2
     checks = _checks(given)
     assert verdict_of(checks, MeetingRule.REVISION_MATCHES, "sentence-1-1") is Verdict.VIOLATION

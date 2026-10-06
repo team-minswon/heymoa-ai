@@ -36,7 +36,7 @@ from heymoa.application.dto.meeting_analysis.input import (
     ProposalReferenceDto,
     SourceReadDto,
 )
-from heymoa.application.dto.meeting_analysis.summary import ClusterSentenceDto
+from heymoa.application.dto.meeting_analysis.summary import AgendaSectionDto, SummarySentenceDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import (
     AgendaSummaryPolicy,
@@ -208,33 +208,40 @@ async def summarize(
 
 TWO_AGENDAS = (AgendaDraftDto(1, "일정"), AgendaDraftDto(4, "예산"))
 NO_LEAD = DecisionSynthesisDraftDto("회의 제목", ())
-"""도입 결정이 없는 종합입니다. 안건 결론이 도입과 겹쳐 빠지지 않습니다."""
+"""결정이 없는 종합입니다. 안건 결론이 회의 결정과 겹쳐 빠지지 않습니다."""
 
 
-async def test_안건_하나가_단락_하나이고_주제는_안건_제목입니다() -> None:
+def section_sentences(section: AgendaSectionDto) -> tuple[SummarySentenceDto, ...]:
+    return (*section.description, *section.conclusions, *section.open_items)
+
+
+async def test_안건마다_요약_안건_하나이고_제목은_안건_제목입니다() -> None:
     summary = await summarize(decisions(6), Agendas(segments=TWO_AGENDAS))
 
-    assert [p.topic for p in summary.result.paragraphs] == ["일정", "예산"]
+    assert [p.title for p in summary.result.sections] == ["일정", "예산"]
 
 
-async def test_처리_단위로_나눈_안건의_해석은_한_단락으로_합칩니다() -> None:
+async def test_처리_단위로_나눈_안건의_해석은_요약_안건_하나로_합칩니다() -> None:
     summary = await summarize(decisions(14), Agendas(synthesis=NO_LEAD))
 
-    (paragraph,) = summary.result.paragraphs
-    assert [s.text for s in paragraph.sentences].count("첫 결정을 정했습니다.") == 2
+    (section,) = summary.result.sections
+    assert [s.text for s in section_sentences(section)].count("첫 결정을 정했습니다.") == 2
 
 
-async def test_도입이_말한_명제만_가리키는_안건_결론은_단락에서_뺍니다() -> None:
+async def test_회의_결정이_말한_명제만_가리키는_안건_결론은_뺍니다() -> None:
     summary = await summarize(decisions(6), Agendas(segments=TWO_AGENDAS))
 
-    first, second = summary.result.paragraphs
-    assert ([s.text for s in first.sentences], [s.text for s in second.sentences]) == (
+    first, second = summary.result.sections
+    assert (
+        [s.text for s in section_sentences(first)],
+        [s.text for s in section_sentences(second)],
+    ) == (
         ["설명입니다."],
         ["설명입니다.", "첫 결정을 정했습니다."],
     )
 
 
-async def test_도입_문장_둘의_명제를_묶은_안건_결론은_남깁니다() -> None:
+async def test_회의_결정_둘의_명제를_묶은_안건_결론은_남깁니다() -> None:
     generator = Agendas(
         reading=lambda inputs: AgendaReadingDraftDto(
             "t", (says("설명입니다.", 1),), (says("둘을 묶어 정했습니다.", 1, 2),), ()
@@ -246,10 +253,12 @@ async def test_도입_문장_둘의_명제를_묶은_안건_결론은_남깁니�
 
     summary = await summarize(decisions(2), generator)
 
-    assert "둘을 묶어 정했습니다." in [s.text for s in summary.result.paragraphs[0].sentences]
+    assert "둘을 묶어 정했습니다." in [
+        s.text for s in section_sentences(summary.result.sections[0])
+    ]
 
 
-async def test_결론을_빼면_비는_단락은_결론을_그대로_둡니다() -> None:
+async def test_결론을_빼면_비는_안건은_결론을_그대로_둡니다() -> None:
     generator = Agendas(
         segments=(AgendaDraftDto(1, "일정"),),
         reading=lambda inputs: AgendaReadingDraftDto("t", (), (says("결정입니다.", 1),), ()),
@@ -257,10 +266,10 @@ async def test_결론을_빼면_비는_단락은_결론을_그대로_둡니다()
 
     summary = await summarize(decisions(1), generator)
 
-    assert [s.text for s in summary.result.paragraphs[0].sentences] == ["결정입니다."]
+    assert [s.text for s in section_sentences(summary.result.sections[0])] == ["결정입니다."]
 
 
-async def test_종합의_근거_명제를_그_명제가_속한_안건_순번으로_옮깁니다() -> None:
+async def test_종합의_결정은_근거_명제를_그대로_싣습니다() -> None:
     generator = Agendas(
         segments=TWO_AGENDAS,
         synthesis=DecisionSynthesisDraftDto("회의 제목", (says("예산을 정했습니다.", 5),)),
@@ -268,40 +277,40 @@ async def test_종합의_근거_명제를_그_명제가_속한_안건_순번으�
 
     summary = await summarize(decisions(6), generator)
 
-    assert [s.clusters for s in summary.result.lead] == [(2,)]
+    assert [s.proposals for s in summary.result.decisions] == [(ref(5),)]
 
 
-async def test_도입의_결정_수는_정책_상한을_넘지_않습니다() -> None:
+async def test_회의_결정_수는_정책_상한을_넘지_않습니다() -> None:
     many = tuple(says(f"결정 {n}", n) for n in range(1, 6))
     generator = Agendas(synthesis=DecisionSynthesisDraftDto("회의 제목", many))
 
     summary = await summarize(decisions(6), generator)
 
-    assert len(summary.result.lead) == POLICY.max_lead_decisions
+    assert len(summary.result.decisions) == POLICY.max_lead_decisions
 
 
-async def test_경계가_실패하면_개수로_자르고_주제는_첫_단위의_해석_제목입니다() -> None:
+async def test_경계가_실패하면_개수로_자르고_제목은_첫_단위의_해석_제목입니다() -> None:
     summary = await summarize(decisions(6), Agendas(segments=RuntimeError("연결 실패")))
 
-    assert (summary.segmentation, [p.topic for p in summary.result.paragraphs]) == (
+    assert (summary.segmentation, [p.title for p in summary.result.sections]) == (
         UnitFailure.FAILED,
         ["해석 제목"],
     )
 
 
-async def test_경계와_해석이_모두_실패하면_주제는_안건_첫_명제_본문_앞부분입니다() -> None:
+async def test_경계와_해석이_모두_실패하면_제목은_안건_첫_명제_본문_앞부분입니다() -> None:
     generator = Agendas(segments=RuntimeError(), reading=RuntimeError())
 
     summary = await summarize(decisions(6), generator)
 
-    assert summary.result.paragraphs[0].topic.startswith("명제 1 의")
+    assert summary.result.sections[0].title.startswith("명제 1 의")
 
 
 async def test_해석이_실패한_단위는_명제를_발화_순으로_늘어놓습니다() -> None:
     summary = await summarize(decisions(3), Agendas(reading=RuntimeError()))
 
-    (paragraph,) = summary.result.paragraphs
-    assert [s.proposals for s in paragraph.sentences] == [(ref(1),), (ref(2),), (ref(3),)]
+    (section,) = summary.result.sections
+    assert [s.proposals for s in section_sentences(section)] == [(ref(1),), (ref(2),), (ref(3),)]
 
 
 async def test_해석_실패는_단위마다_사유로_남습니다() -> None:
@@ -310,36 +319,30 @@ async def test_해석_실패는_단위마다_사유로_남습니다() -> None:
     assert summary.readings == (UnitFailure.FAILED,)
 
 
-async def test_종합이_실패하면_제목은_결론이_가장_많은_안건의_주제입니다() -> None:
+async def test_종합이_실패하면_한_줄_요약은_결론이_가장_많은_안건의_제목입니다() -> None:
     inputs = meeting(proposal(1, Q), proposal(2, Q), proposal(3, Q), *map(proposal, range(4, 7)))
     generator = Agendas(segments=TWO_AGENDAS, synthesis=RuntimeError())
 
     summary = await summarize(inputs, generator)
 
-    assert (summary.synthesis, summary.result.headline) == (
-        UnitFailure.FAILED,
-        ClusterSentenceDto("예산", (2,)),
-    )
+    assert (summary.synthesis, summary.result.headline) == (UnitFailure.FAILED, "예산")
 
 
-async def test_종합에_결정이_없으면_제목은_결론이_가장_많은_안건을_가리킵니다() -> None:
+async def test_종합에_결정이_없어도_한_줄_요약은_종합의_것입니다() -> None:
     inputs = meeting(proposal(1, Q), proposal(2, Q), proposal(3, Q), *map(proposal, range(4, 7)))
     generator = Agendas(segments=TWO_AGENDAS, synthesis=DecisionSynthesisDraftDto("회의 제목", ()))
 
     summary = await summarize(inputs, generator)
 
-    assert summary.result.headline == ClusterSentenceDto("회의 제목", (2,))
+    assert summary.result.headline == "회의 제목"
 
 
-async def test_종합이_실패하면_도입은_안건_해석의_결론입니다() -> None:
+async def test_종합이_실패하면_회의_결정은_안건마다_해석의_첫_결론입니다() -> None:
     generator = Agendas(segments=TWO_AGENDAS, synthesis=RuntimeError())
 
     summary = await summarize(decisions(6), generator)
 
-    assert [(s.text, s.clusters) for s in summary.result.lead] == [
-        ("첫 결정을 정했습니다.", (1,)),
-        ("첫 결정을 정했습니다.", (2,)),
-    ]
+    assert [s.text for s in summary.result.decisions] == ["첫 결정을 정했습니다."] * 2
 
 
 async def test_입력에_없는_번호는_참조_범위_위반입니다() -> None:
@@ -365,7 +368,7 @@ async def test_범위_밖_번호만_버리고_남은_근거로_문장을_씁니�
 
     summary = await summarize(decisions(3), generator)
 
-    assert [s.proposals for s in summary.result.paragraphs[0].sentences] == [(ref(1),)]
+    assert [s.proposals for s in section_sentences(summary.result.sections[0])] == [(ref(1),)]
 
 
 async def test_근거가_다_틀린_문장만_버리고_해석은_성공합니다() -> None:
@@ -377,7 +380,7 @@ async def test_근거가_다_틀린_문장만_버리고_해석은_성공합니�
 
     summary = await summarize(decisions(3), generator)
 
-    assert (summary.readings, [s.text for s in summary.result.paragraphs[0].sentences]) == (
+    assert (summary.readings, [s.text for s in section_sentences(summary.result.sections[0])]) == (
         (None,),
         ["맞습니다."],
     )
@@ -410,7 +413,7 @@ async def test_범위_밖_경계만_버리고_나머지_경계로_나눕니다()
 
     summary = await summarize(decisions(6), Agendas(segments=segments))
 
-    assert (summary.segmentation, [p.topic for p in summary.result.paragraphs]) == (
+    assert (summary.segmentation, [p.title for p in summary.result.sections]) == (
         None,
         ["일정", "예산"],
     )
@@ -431,7 +434,7 @@ async def test_종합은_틀린_결정만_버립니다() -> None:
 
     summary = await summarize(decisions(3), Agendas(synthesis=synthesis))
 
-    assert (summary.synthesis, [s.text for s in summary.result.lead]) == (None, ["맞습니다."])
+    assert (summary.synthesis, [s.text for s in summary.result.decisions]) == (None, ["맞습니다."])
 
 
 async def test_종합의_결정이_모두_틀리면_참조_범위_위반입니다() -> None:
@@ -508,8 +511,10 @@ async def test_해석_결과는_끝난_순서가_아니라_처리_단위_순서�
 
     summary = await summarize(decisions(14), generator)
 
-    (paragraph,) = summary.result.paragraphs
-    conclusions = [s.proposals for s in paragraph.sentences if s.text == "첫 결정을 정했습니다."]
+    (section,) = summary.result.sections
+    conclusions = [
+        s.proposals for s in section_sentences(section) if s.text == "첫 결정을 정했습니다."
+    ]
     assert conclusions == [(ref(1),), (ref(8),)]
 
 
@@ -538,7 +543,7 @@ async def test_사용자_문장에_대체_주어와_내부_용어를_남기지_�
 
     summary = await summarize(decisions(3), generator)
 
-    assert summary.result.paragraphs[0].sentences[0].text == shown
+    assert section_sentences(summary.result.sections[0])[0].text == shown
 
 
 async def test_결론으로_쓴_명제는_미결로_남기지_않습니다() -> None:
@@ -550,7 +555,9 @@ async def test_결론으로_쓴_명제는_미결로_남기지_않습니다() -> 
 
     summary = await summarize(meeting(proposal(1, Q), proposal(2), proposal(3)), generator)
 
-    assert "질문이 남았습니다." not in [s.text for s in summary.result.paragraphs[0].sentences]
+    assert "질문이 남았습니다." not in [
+        s.text for s in section_sentences(summary.result.sections[0])
+    ]
 
 
 async def test_회의_안에서_답한_질문은_미결로_남기지_않습니다() -> None:
@@ -560,7 +567,7 @@ async def test_회의_안에서_답한_질문은_미결로_남기지_않습니�
     inputs = meeting(proposal(1, Q), proposal(2), proposal(3), proposal(4, resolves=ref(1)))
     summary = await summarize(inputs, Agendas(reading=reading))
 
-    texts = [s.text for p in summary.result.paragraphs for s in p.sentences]
+    texts = [s.text for p in summary.result.sections for s in section_sentences(p)]
     assert "답이 없습니다." not in texts
 
 
@@ -710,7 +717,7 @@ CHANGED = ConclusionChangeDraftDto(
 
 
 def sentences(summary: AgendaSummaryDto) -> list[str]:
-    return [s.text for p in summary.result.paragraphs for s in p.sentences]
+    return [s.text for p in summary.result.sections for s in section_sentences(p)]
 
 
 async def test_나뉜_안건에서_뒤_조각과_다른_앞_조각의_결론은_바뀐_결정으로_옮깁니다() -> None:
@@ -761,8 +768,8 @@ async def test_대조가_실패하면_조각_결론을_그대로_합칩니다() 
         (UnitFailure.FAILED,),
         [
             "설명입니다.",
-            "일반 배터리를 쓰기로 했습니다.",
             "설명입니다.",
+            "일반 배터리를 쓰기로 했습니다.",
             "손 발전기를 쓰기로 했습니다.",
         ],
     )
@@ -911,8 +918,8 @@ async def test_대조가_짝을_내지_않으면_조각_결론을_모두_남기�
         0,
         [
             "설명입니다.",
-            "일반 배터리를 쓰기로 했습니다.",
             "설명입니다.",
+            "일반 배터리를 쓰기로 했습니다.",
             "손 발전기를 쓰기로 했습니다.",
         ],
     )
@@ -931,11 +938,11 @@ async def test_결론_없는_조각은_대조_번호를_차지하지_않습니�
 
     assert sentences(summary) == [
         "설명입니다.",
-        PICK_A,
         "설명입니다.",
         "설명입니다.",
         "C 에서 D 로 바꿨습니다.",
         "설명입니다.",
+        PICK_A,
         PICK_D,
     ]
 
@@ -963,8 +970,8 @@ async def test_시간을_넘긴_대조는_시간_초과로_남고_조각_결론�
         (UnitFailure.TIMEOUT,),
         [
             "설명입니다.",
-            "일반 배터리를 쓰기로 했습니다.",
             "설명입니다.",
+            "일반 배터리를 쓰기로 했습니다.",
             "손 발전기를 쓰기로 했습니다.",
         ],
     )

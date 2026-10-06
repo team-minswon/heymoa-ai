@@ -45,14 +45,12 @@ def _candidate() -> dict[str, object]:
     ledger.apply_changes(note_id, (create,), from_sequence=1)
     proposal = record_value(ledger.proposals(note_id)[0])
     proposal_id = proposal["id"]
+    sentence = {"text": "금요일에 배포합니다", "proposals": [{"id": proposal_id}]}
     summary = {
-        "headline": {"text": "금요일 배포"},
-        "lead": [],
-        "paragraphs": [
-            {
-                "ordinal": 1,
-                "sentences": [{"text": "금요일에 배포합니다", "proposals": [{"id": proposal_id}]}],
-            }
+        "headline": "금요일 배포",
+        "decisions": [],
+        "sections": [
+            {"ordinal": 1, "description": [sentence], "conclusions": [], "open_items": []}
         ],
     }
     return {
@@ -66,7 +64,7 @@ def _candidate() -> dict[str, object]:
 
 def test_누적_명제의_인용을_요약_주장_근거로_되살린다() -> None:
     (statements,) = summary_claims(_candidate(), _session())
-    assert statements.citations[("paragraph-1", 1)] == (1,)
+    assert statements.citations[("section-1", 1)] == (1,)
 
 
 def test_서로_다른_자리의_요약을_짝비교_입력으로_잇는다() -> None:

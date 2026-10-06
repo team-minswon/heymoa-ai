@@ -118,8 +118,8 @@ class _RelationExpectation(BaseModel):
 class _SummaryExpectation(BaseModel):
     """네 키 밖의 키는 받아 두기만 합니다. 규칙 층이 아직 보지 않는 기대입니다.
 
-    묶음은 최종 묶음의 구성원과 뿌리 안건입니다 — 나눈 묶음의 안건은 여러 묶음에 있습니다. 포함·제외는 요약
-    문장이나 미결 목록의 명제 참조로만 봅니다. 의미가 남았는지는 판정자 몫입니다.
+    묶음은 요약 안건의 명제입니다(`same_cluster` 같은 키 이름은 데이터셋이 정한 그대로입니다). 포함·제외는
+    요약의 결정·안건 문장의 명제 참조로만 봅니다. 의미가 남았는지는 판정자 몫입니다.
     """
 
     model_config = ConfigDict(frozen=True, extra="allow")
@@ -144,7 +144,7 @@ class _SummaryExpectation(BaseModel):
         """묶음 기대에 나온 명제마다 그 명제가 놓인 묶음 순번입니다."""
         grouped = {p for group in (*self.same_cluster, *self.different_cluster) for p in group}
         return {
-            proposal: frozenset(c.ordinal for c in outputs.clusters if proposal in c.nodes)
+            proposal: frozenset(s.ordinal for s in outputs.sections if proposal in s.nodes)
             for proposal in grouped
         }
 
@@ -165,7 +165,7 @@ class _SummaryExpectation(BaseModel):
             RuleCheck.from_violation(
                 MeetingRule.SUMMARY_INCLUDES,
                 f"include-{proposal}",
-                None if proposal in referenced else "문장·미결 목록에 참조가 없습니다",
+                None if proposal in referenced else "요약 문장에 참조가 없습니다",
             )
             for proposal in self.must_include
         )
@@ -175,7 +175,7 @@ class _SummaryExpectation(BaseModel):
             RuleCheck.from_violation(
                 MeetingRule.SUMMARY_EXCLUDES,
                 f"exclude-{proposal}",
-                "문장·미결 목록에서 참조했습니다" if proposal in referenced else None,
+                "요약 문장에서 참조했습니다" if proposal in referenced else None,
             )
             for proposal in self.must_exclude
         )

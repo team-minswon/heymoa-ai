@@ -14,7 +14,10 @@ from heymoa.application.services.meeting_analysis.agenda.agenda_reconciliation i
 
 
 def _conclusion(n: int) -> SummarySentenceDto:
-    return SummarySentenceDto(f"결론 {n} 입니다.", (ProposalReferenceDto(Tsid(n), 1),), ())
+    return SummarySentenceDto(
+        f"결론 {n} 입니다.",
+        (ProposalReferenceDto(Tsid(n), 1),),
+    )
 
 
 def _piece(*numbers: int) -> AgendaReading:

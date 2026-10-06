@@ -18,7 +18,7 @@ from heymoa.application.dto.meeting_analysis.run import (
     MeetingAnalysisRunDto,
     MeetingRunStatus,
 )
-from heymoa.application.dto.meeting_analysis.summary import ClusterSetDto, SummaryResultDto
+from heymoa.application.dto.meeting_analysis.summary import SummaryResultDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.infrastructure.observability.meeting_analysis import MeetingAnalysisObserver
 from heymoa.infrastructure.observability.metrics import TurnMetrics
@@ -118,7 +118,7 @@ def _agenda_counts(
 
 def test_안건_요약은_대체된_단위만_단계와_사유로_셉니다() -> None:
     summary = AgendaSummaryDto(
-        SummaryResultDto(ClusterSetDto(()), None, (), ()),
+        SummaryResultDto(None, (), ()),
         UnitFailure.TIMEOUT,
         (None, UnitFailure.INVALID_OUTPUT, None),
         None,
@@ -132,7 +132,7 @@ def test_안건_요약은_대체된_단위만_단계와_사유로_셉니다() ->
 
 def test_안건_요약에서_버린_항목을_단계별로_셉니다() -> None:
     summary = AgendaSummaryDto(
-        SummaryResultDto(ClusterSetDto(()), None, (), ()),
+        SummaryResultDto(None, (), ()),
         None,
         (None,),
         None,
@@ -147,7 +147,7 @@ def test_안건_요약에서_버린_항목을_단계별로_셉니다() -> None:
 
 def _reconciled(*failures: UnitFailure | None, changed: int = 0) -> AgendaSummaryDto:
     return AgendaSummaryDto(
-        SummaryResultDto(ClusterSetDto(()), None, (), ()),
+        SummaryResultDto(None, (), ()),
         None,
         (None, None, None),
         None,

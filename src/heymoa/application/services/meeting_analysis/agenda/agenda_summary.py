@@ -1,20 +1,18 @@
 """안건 해석과 결정 종합의 결과로 회의 요약을 조립합니다. 모델 호출은 없습니다.
 
-안건 하나가 단락 하나이고 주제는 안건 제목입니다. 결정 종합의 근거 명제는 그 명제가 속한 안건 순번으로
-옮겨 headline·lead 를 채웁니다. 종합이 없으면 안건 제목과 해석 결론으로 채웁니다. 실행 순서(경계 →
-해석·종합 → 조립)는 이 함수들을 부르는 쪽이 갖습니다.
+안건 하나가 요약 안건 하나이고 제목은 안건 제목입니다. 결정 종합이 회의의 한 줄 요약과 결정이 되고, 종합이
+없으면 결론이 가장 많은 안건의 제목과 안건마다의 첫 결론으로 채웁니다. 실행 순서(경계 → 해석·종합 →
+조립)는 이 함수들을 부르는 쪽이 갖습니다.
 """
 
 from collections.abc import Sequence
 from dataclasses import replace
 
-from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, ProposalReferenceDto
+from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.dto.meeting_analysis.summary import (
-    ClusterSentenceDto,
-    ClusterSetDto,
-    MeetingClusterDto,
-    SummaryParagraphDto,
+    AgendaSectionDto,
     SummaryResultDto,
+    SummarySentenceDto,
 )
 from heymoa.application.policies.meeting_analysis import AgendaSummaryPolicy
 from heymoa.application.services.meeting_analysis.agenda.agenda_readings import (
@@ -23,7 +21,7 @@ from heymoa.application.services.meeting_analysis.agenda.agenda_readings import 
     display_text,
 )
 from heymoa.application.services.meeting_analysis.agenda.agendas import Agendas
-from heymoa.application.services.meeting_analysis.agenda.skeleton import build_skeleton
+from heymoa.domain.value_objects.meeting_summary import CONCLUSION_KINDS
 from heymoa.domain.value_objects.proposal import ProposalStatus
 
 __all__ = ["build_summary"]
@@ -39,21 +37,21 @@ def build_summary(
     synthesis: LeadSynthesis | None,
     policy: AgendaSummaryPolicy,
 ) -> SummaryResultDto:
-    """안건마다 해석을 단락 하나로 합치고 도입을 채웁니다. 안건이 없으면 빈 요약입니다.
+    """안건마다 해석을 요약 안건 하나로 합치고 회의 전체의 한 줄 요약과 결정을 채웁니다.
 
     Args:
         readings: 처리 단위 순서의 해석입니다. 실패한 단위는 대체 결과입니다.
         synthesis: 결정 종합입니다. 실패했거나 부르지 않았으면 None 입니다.
     """
-    if not agendas.clustering.clusters:
-        return SummaryResultDto(ClusterSetDto(()), None, (), ())
+    if not agendas.segments:
+        return SummaryResultDto(None, (), ())
     kept = _drop_answered_open(inputs, readings)
-    led = _lead_proposals(synthesis, policy)
-    paragraphs = tuple(
-        _paragraph(inputs, agendas, cluster, kept, led) for cluster in agendas.clustering.clusters
+    decisions = _decisions(agendas, kept, synthesis, policy)
+    sections = tuple(
+        _section(inputs, agendas, ordinal, kept, decisions)
+        for ordinal in range(1, len(agendas.segments) + 1)
     )
-    headline, lead = _lead(agendas, paragraphs, kept, synthesis, policy)
-    return SummaryResultDto(agendas.clustering, headline, lead, paragraphs)
+    return SummaryResultDto(_headline(inputs, sections, synthesis), decisions, sections)
 
 
 def _drop_answered_open(
@@ -74,41 +72,53 @@ def _drop_answered_open(
     )
 
 
-def _lead_proposals(
-    synthesis: LeadSynthesis | None, policy: AgendaSummaryPolicy
-) -> tuple[frozenset[ProposalReferenceDto], ...]:
-    """도입에 실리는 결정 문장마다 근거로 쓴 명제입니다. 종합이 없으면 비어 있습니다."""
-    if synthesis is None:
-        return ()
-    return tuple(frozenset(s.proposals) for s in synthesis.decisions[: policy.max_lead_decisions])
+def _decisions(
+    agendas: Agendas,
+    readings: tuple[AgendaReading, ...],
+    synthesis: LeadSynthesis | None,
+    policy: AgendaSummaryPolicy,
+) -> tuple[SummarySentenceDto, ...]:
+    """종합의 결정을 상한까지 씁니다. 종합이 없으면 안건마다 해석의 첫 결론을 안건 순으로 씁니다."""
+    cap = policy.max_lead_decisions
+    if synthesis is not None:
+        return synthesis.decisions[:cap]
+    firsts = (
+        conclusions[0]
+        for ordinal in range(1, len(agendas.segments) + 1)
+        if (conclusions := [s for r in _pieces(agendas, readings, ordinal) for s in r.conclusions])
+    )
+    return tuple(firsts)[:cap]
 
 
-def _paragraph(
+def _section(
     inputs: MeetingInputDto,
     agendas: Agendas,
-    cluster: MeetingClusterDto,
+    ordinal: int,
     readings: tuple[AgendaReading, ...],
-    led: tuple[frozenset[ProposalReferenceDto], ...],
-) -> SummaryParagraphDto:
-    """안건의 조각 해석을 단락 하나로 합칩니다. 골격과 미결 참조는 코드가 채웁니다.
+    decisions: tuple[SummarySentenceDto, ...],
+) -> AgendaSectionDto:
+    """안건의 조각 해석을 요약 안건 하나로 합칩니다.
 
-    도입 문장 하나가 이미 말한 명제만 가리키는 결론 문장은 단락에서 뺍니다. 한 결정이 도입과 안건 결론에 두 번
-    찍히지 않게 하려는 것이고, 빼면 단락이 비는 안건은 그대로 둡니다.
+    결정 문장 하나가 이미 말한 명제만 가리키는 결론 문장은 안건에서 뺍니다. 한 결정이 결정과 안건 결론에 두 번
+    찍히지 않게 하려는 것이고, 빼면 안건에 문장이 하나도 남지 않으면 그대로 둡니다.
     """
-    pieces = _pieces(agendas, readings, cluster.ordinal)
-    skeleton = build_skeleton(inputs, cluster)
-    repeated = {
-        s for r in pieces for s in r.conclusions if any(set(s.proposals) <= lead for lead in led)
-    }
-    sentences = tuple(s for r in pieces for s in r.sentences if s not in repeated) or tuple(
-        s for r in pieces for s in r.sentences
-    )
-    return SummaryParagraphDto(
-        cluster.ordinal,
-        _topic(inputs, agendas, cluster.ordinal, pieces[0]),
-        skeleton.slots,
-        sentences,
-        skeleton.open,
+    segment = agendas.segments[ordinal - 1]
+    pieces = _pieces(agendas, readings, ordinal)
+    description = tuple(s for r in pieces for s in r.description)
+    conclusions = tuple(s for r in pieces for s in r.conclusions)
+    open_items = tuple(s for r in pieces for s in r.open_items)
+    said = [frozenset(s.proposals) for s in decisions]
+    fresh = tuple(s for s in conclusions if not any(set(s.proposals) <= d for d in said))
+    if fresh or description or open_items:
+        conclusions = fresh
+    return AgendaSectionDto(
+        ordinal,
+        _title(inputs, agendas, ordinal, pieces[0]),
+        segment.agenda,
+        segment.proposals,
+        description,
+        conclusions,
+        open_items,
     )
 
 
@@ -118,51 +128,27 @@ def _pieces(
     return [r for u, r in zip(agendas.units, readings, strict=True) if u.agenda == ordinal]
 
 
-def _topic(inputs: MeetingInputDto, agendas: Agendas, ordinal: int, first: AgendaReading) -> str:
+def _title(inputs: MeetingInputDto, agendas: Agendas, ordinal: int, first: AgendaReading) -> str:
     """안건 제목 → 첫 처리 단위의 해석 제목 → 안건 첫 명제 본문 앞부분 순으로 씁니다."""
-    for title in (agendas.titles[ordinal - 1], first.title):
+    segment = agendas.segments[ordinal - 1]
+    for title in (segment.title, first.title):
         if title is not None and (shown := display_text(title)):
             return shown
-    head = next(u for u in agendas.units if u.agenda == ordinal).proposals[0]
-    content = next(p.content for p in inputs.current_items if p.reference == head)
+    content = next(p.content for p in inputs.current_items if p.reference == segment.proposals[0])
     return content[:_FALLBACK_TOPIC_CHARACTERS].strip()
 
 
-def _lead(
-    agendas: Agendas,
-    paragraphs: tuple[SummaryParagraphDto, ...],
-    readings: tuple[AgendaReading, ...],
+def _headline(
+    inputs: MeetingInputDto,
+    sections: tuple[AgendaSectionDto, ...],
     synthesis: LeadSynthesis | None,
-    policy: AgendaSummaryPolicy,
-) -> tuple[ClusterSentenceDto, tuple[ClusterSentenceDto, ...]]:
-    """종합이 있으면 그 결정을 안건 순번으로 옮기고, 없으면 안건 제목과 해석 결론으로 채웁니다."""
-    cap = policy.max_lead_decisions
-    agenda_of = {ref: u.agenda for u in agendas.units for ref in u.proposals}
-    if synthesis is None:
-        lead = _fallback_lead(agendas, readings, cap)
-    else:
-        lead = tuple(
-            ClusterSentenceDto(s.text, tuple(dict.fromkeys(agenda_of[r] for r in s.proposals)))
-            for s in synthesis.decisions[:cap]
-        )
-    busiest = max(agendas.clustering.clusters, key=lambda c: (c.signals.conclusions, -c.ordinal))
+) -> str:
+    """종합의 한 줄 요약을 씁니다. 없으면 결정·할 일 명제가 가장 많은 안건의 제목입니다."""
     if synthesis is not None and synthesis.headline:
-        covered = tuple(dict.fromkeys(o for s in lead for o in s.clusters))
-        return ClusterSentenceDto(synthesis.headline, covered or (busiest.ordinal,)), lead
-    return ClusterSentenceDto(paragraphs[busiest.ordinal - 1].topic, (busiest.ordinal,)), lead
+        return synthesis.headline
+    concluding = {p.reference for p in inputs.current_items if p.kind in CONCLUSION_KINDS}
 
+    def weight(section: AgendaSectionDto) -> tuple[int, int]:
+        return sum(ref in concluding for ref in section.members), -section.ordinal
 
-def _fallback_lead(
-    agendas: Agendas, readings: tuple[AgendaReading, ...], cap: int
-) -> tuple[ClusterSentenceDto, ...]:
-    """안건마다 해석의 첫 결론을 안건 순으로 싣습니다."""
-    firsts = (
-        (cluster.ordinal, conclusions[0].text)
-        for cluster in agendas.clustering.clusters
-        if (
-            conclusions := [
-                s for r in _pieces(agendas, readings, cluster.ordinal) for s in r.conclusions
-            ]
-        )
-    )
-    return tuple(ClusterSentenceDto(text, (ordinal,)) for ordinal, text in firsts if text)[:cap]
+    return max(sections, key=weight).title

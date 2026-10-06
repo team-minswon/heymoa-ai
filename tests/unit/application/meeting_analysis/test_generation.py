@@ -34,7 +34,7 @@ from heymoa.application.dto.meeting_analysis.result import (
     RegionSuccessDto,
     RelationResultDto,
 )
-from heymoa.application.dto.meeting_analysis.summary import ClusterSetDto, SummaryResultDto
+from heymoa.application.dto.meeting_analysis.summary import SummaryResultDto
 from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
 from heymoa.application.dto.project_knowledge import (
     KnowledgeReaderDto,
@@ -648,9 +648,7 @@ async def test_준비_조회도_한_판_기한_안에서_끊고_모델을_부르
     assert generator.calls == []
 
 
-AGENDA_SUMMARY = AgendaSummaryDto(
-    SummaryResultDto(ClusterSetDto(()), None, (), ()), None, (), None, 0
-)
+AGENDA_SUMMARY = AgendaSummaryDto(SummaryResultDto(None, (), ()), None, (), None, 0)
 
 
 class AgendaSummaries:

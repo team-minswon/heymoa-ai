@@ -98,7 +98,7 @@ async def test_빈_요약은_판정자를_부르지_않고_빠짐으로_남긴�
 
 
 async def test_기준_요약이_없는_데이터셋은_계산_불가로_남긴다(tmp_path: Path) -> None:
-    result = {"clustering": {"clusters": []}, "paragraphs": []}
+    result: dict[str, Any] = {"headline": None, "decisions": [], "sections": []}
     folder = recorded_folder(tmp_path, "meeting_summary", MEETING, [row([], summary_result=result)])
     await grade_recorded(tmp_path, folder, DATASETS, ToolRouteGateway(reference_answers()))
     assert [each.outcome for each in _records(folder, "coverage", "reference")] == ["계산 불가"]

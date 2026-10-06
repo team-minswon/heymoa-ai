@@ -69,7 +69,7 @@ def _region_checks(row: Row, outputs: RegionOutputs) -> Iterator[RuleCheck]:
         yield RuleCheck(MeetingRule.REGION_OUTPUT, "row", Verdict.NOT_APPLIED, reason)
     empty = {
         AnalysisRegion.RELATIONS: not outputs.relations,
-        AnalysisRegion.SUMMARY: not outputs.clusters,
+        AnalysisRegion.SUMMARY: not outputs.sections,
     }
     for region, nothing in empty.items():
         if region not in outputs.ran:
@@ -127,14 +127,14 @@ def _citing_outputs(
 
 
 def _referencing(outputs: RegionOutputs) -> Iterator[tuple[str, tuple[ProducedReference, ...]]]:
-    """명제를 참조하는 산출 전부입니다. 근거를 다는 산출과 요약 문장·미결 목록입니다."""
+    """명제를 참조하는 산출 전부입니다. 근거를 다는 산출과 요약의 결정·안건 문장입니다."""
     for unit, references, _ in _citing_outputs(outputs):
         yield unit, references
-    for paragraph in outputs.paragraphs:
-        for index, references in enumerate(paragraph.sentences, 1):
-            yield f"sentence-{paragraph.ordinal}-{index}", references
-        if paragraph.open:
-            yield f"open-{paragraph.ordinal}", paragraph.open
+    for index, references in enumerate(outputs.decisions, 1):
+        yield f"decision-{index}", references
+    for section in outputs.sections:
+        for index, references in enumerate(section.sentences, 1):
+            yield f"sentence-{section.ordinal}-{index}", references
 
 
 def _outside(citations: tuple[str, ...], utterances: frozenset[str]) -> str | None:

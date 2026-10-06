@@ -3,6 +3,8 @@ from dataclasses import replace
 from hashlib import sha256
 from typing import Any
 
+import pytest
+
 from heymoa.application.dto.meeting_analysis.input import ProposalReferenceDto
 from heymoa.application.dto.meeting_analysis.result import (
     EVALUATION_RETIRED,
@@ -13,21 +15,12 @@ from heymoa.application.dto.meeting_analysis.result import (
     RelationResultDto,
 )
 from heymoa.application.dto.meeting_analysis.summary import (
-    ClusterMemberDto,
-    ClusterSentenceDto,
-    ClusterSetDto,
-    ClusterSignalsDto,
-    DecisionSlotDto,
-    MeetingClusterDto,
-    ParagraphSlotsDto,
-    RelationKeyDto,
-    SummaryParagraphDto,
+    AgendaSectionDto,
     SummaryResultDto,
     SummarySentenceDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
-from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.persistence.runs.meeting_archive import (
     archive_region,
     decode_region,
@@ -95,37 +88,23 @@ def test_버전_없는_기존_전송_본문도_그대로_재조회합니다() ->
 
 
 def summary() -> SummaryResultDto:
-    """안건 A(1) 뿌리에 결정 D(2)·인사이트 N(3)을 둔 요약입니다."""
+    """안건 A(1) 안에 결정 D(2)·인사이트 N(3, 둘째 판)을 둔 요약입니다."""
     agenda, decision, insight = (
         ProposalReferenceDto(Tsid(1), 1),
         ProposalReferenceDto(Tsid(2), 1),
         ProposalReferenceDto(Tsid(3), 2),
     )
-    supports = RelationKeyDto(insight, decision, MeetingRelationKind.SUPPORTS)
-    cluster = MeetingClusterDto(
-        1,
-        agenda,
-        (
-            ClusterMemberDto(decision, ProposalKind.DECISION, False),
-            ClusterMemberDto(insight, ProposalKind.INSIGHT, True),
-        ),
-        (supports,),
-        (),
-        ClusterSignalsDto(2, 1, 0, 4),
-        agenda,
-    )
-    paragraph = SummaryParagraphDto(
+    section = AgendaSectionDto(
         1,
         "안건",
-        ParagraphSlotsDto((DecisionSlotDto(decision, (insight,)),), (), (), ()),
-        (SummarySentenceDto("결정했습니다.", (decision,), (supports,)),),
+        agenda,
+        (agenda, decision, insight),
+        (SummarySentenceDto("근거를 살폈습니다.", (insight,)),),
+        (SummarySentenceDto("결정했습니다.", (decision,)),),
         (),
     )
     return SummaryResultDto(
-        ClusterSetDto((cluster,)),
-        ClusterSentenceDto("한 줄", (1,)),
-        (ClusterSentenceDto("회의 전체.", (1,)),),
-        (paragraph,),
+        "한 줄", (SummarySentenceDto("결정했습니다.", (decision,)),), (section,)
     )
 
 
@@ -134,18 +113,24 @@ def test_요약_보관은_같은_봉투이고_참조만_wire_모양으로_돌아
     assert archived.body is not None and json.loads(archived.body)["format_version"] == 1
     body = parse_archived_result(archived)
     assert isinstance(body, MeetingSummaryBody)
-    cluster = body.clusters[0]
+    section = body.sections[0]
     assert (
-        cluster.agenda,
-        cluster.members[1].proposal,
-        cluster.relations[0].kind,
-        body.paragraphs[0].slots.decisions[0].insights[0].model_dump(by_alias=True),
+        body.headline,
+        section.agenda,
+        section.description[0].proposals[0].model_dump(by_alias=True),
     ) == (
+        "한 줄",
         RelationReferenceBody(proposal_id=str(Tsid(1)), revision=1),
-        RelationReferenceBody(proposal_id=str(Tsid(3)), revision=2),
-        "SUPPORTS",
         {"proposalId": str(Tsid(3)), "revision": 2},
     )
+
+
+def test_안건_묶음_모양의_옛_요약_보관본은_형식_오류입니다() -> None:
+    from heymoa.application.dto.meeting_analysis.run import ArchivedRegionDto
+
+    body = b'{"format_version":1,"clustering":{"clusters":[]},"headline":null,"lead":[],"paragraphs":[]}'
+    with pytest.raises(ValueError, match="요약 보관 형식"):
+        parse_archived_result(ArchivedRegionDto(AnalysisRegion.SUMMARY, Tsid(500), body, None))
 
 
 def test_요약_왕복은_보관_본문을_바꾸지_않습니다() -> None:
