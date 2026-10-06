@@ -151,7 +151,6 @@ class RelationStage:
         """Args:
         index: 실시간 분류가 후보를 고르는 색인입니다. 관계 후보의 검색 몫도 여기서 고릅니다.
         ranking: 분류 선별의 축 가중치입니다(`live.yml` 의 `retrieval`). 같은 물음이라 같은 값을 씁니다.
-        identifier: 바퀴 식별자를 땁니다.
         """
         self._ledger = ledger
         self._arrivals = arrivals
@@ -302,11 +301,7 @@ class RelationStage:
         gone: frozenset[str],
         linked: frozenset[str],
     ) -> tuple[RelationQueryDto, int] | None:
-        """물을 질문과, 질문 하나의 후보 상한에 잘린 관계 × 후보 수입니다.
-
-        Args:
-            linked: 도착과 열린 관계로 이미 이어진 명제입니다. 후보에서 뺍니다.
-        """
+        """물을 질문과, 질문 하나의 후보 상한에 잘린 관계 × 후보 수입니다."""
         kind = cycle.kinds[arrival.proposition]
         scope = CandidateScope(
             *(
