@@ -11,7 +11,6 @@ from heymoa.application.dto.meeting_analysis.run import (
 from heymoa.infrastructure.server.schemas.base import ServerBody
 from heymoa.infrastructure.server.schemas.meeting_result_archive import parse_archived_result
 from heymoa.infrastructure.server.schemas.meeting_results import (
-    MeetingEvaluationBody,
     MeetingRelationsBody,
     MeetingSummaryBody,
 )
@@ -33,14 +32,6 @@ class _RelationsSucceededBody(ServerBody):
     result: MeetingRelationsBody
 
 
-class _EvaluationSucceededBody(ServerBody):
-    model_config = ConfigDict(extra="forbid")
-    region: Literal[AnalysisRegion.EVALUATION] = AnalysisRegion.EVALUATION
-    status: Literal["SUCCEEDED"] = "SUCCEEDED"
-    result_version: TsidWire
-    result: MeetingEvaluationBody
-
-
 class _SummarySucceededBody(ServerBody):
     model_config = ConfigDict(extra="forbid")
     region: Literal[AnalysisRegion.SUMMARY] = AnalysisRegion.SUMMARY
@@ -56,9 +47,7 @@ class _RegionFailedBody(ServerBody):
     error: _MeetingRegionErrorBody
 
 
-type _RegionBody = (
-    _RelationsSucceededBody | _EvaluationSucceededBody | _SummarySucceededBody | _RegionFailedBody
-)
+type _RegionBody = _RelationsSucceededBody | _SummarySucceededBody | _RegionFailedBody
 
 
 class MeetingAnalysisCallback(ServerBody):
@@ -96,6 +85,4 @@ def _region(item: ArchivedRegionDto) -> _RegionBody:
     result = parse_archived_result(item)
     if isinstance(result, MeetingRelationsBody):
         return _RelationsSucceededBody(result_version=str(item.version), result=result)
-    if isinstance(result, MeetingSummaryBody):
-        return _SummarySucceededBody(result_version=str(item.version), result=result)
-    return _EvaluationSucceededBody(result_version=str(item.version), result=result)
+    return _SummarySucceededBody(result_version=str(item.version), result=result)

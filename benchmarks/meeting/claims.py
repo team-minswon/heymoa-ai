@@ -34,7 +34,6 @@ from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 __all__ = [
     "REFERENCE_POINT",
     "MeetingTranscript",
-    "evaluation_statements",
     "relation_units",
     "summary_loss",
     "summary_statements",
@@ -129,23 +128,6 @@ def summary_statements(row: Row, case: MeetingCase) -> tuple[Statements, ...]:
         for n, (_, proposals) in enumerate(lines, 1)
     }
     return (transcript.to_statements("summary", sources, citations),)
-
-
-def evaluation_statements(row: Row, case: MeetingCase) -> tuple[Statements, ...]:
-    """평가 하나가 판정 단위 하나입니다. 관찰마다 원천 하나이고, 개선 제안은 사실 주장이 아니라 싣지 않습니다."""
-    transcript = MeetingTranscript.of(case.inputs)
-    observations = (_result_of(row, AnalysisRegion.EVALUATION) or {}).get("observations", [])
-    if not observations:
-        return ()
-    sources = tuple(
-        SourceText(f"observation-{n}", (Numbered(1, item["observation"]),))
-        for n, item in enumerate(observations, 1)
-    )
-    citations = {
-        (f"observation-{n}", 1): transcript.numbers(item["citations"])
-        for n, item in enumerate(observations, 1)
-    }
-    return (transcript.to_statements("evaluation", sources, citations),)
 
 
 def summary_loss(

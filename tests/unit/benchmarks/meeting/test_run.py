@@ -15,7 +15,7 @@ from benchmarks.cassette.transport import build_cassette_transport
 from benchmarks.meeting.cases import load_cases
 from benchmarks.meeting.run import analyze_meeting
 from benchmarks.settings import DEFAULT_SETTINGS, MeetingSettings, load_settings
-from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, RegionFailureDto
+from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.paths import DATASETS
@@ -48,7 +48,6 @@ def _cassette_models(
 
 
 async def test_관계는_명제_전부를_한_번에_묻지_않고_다듬기_호출로_묻는다() -> None:
-    """평가는 관계와 함께 돌아 호출 순서는 매번 다릅니다."""
     gateway = MeetingGateway()
     await analyze_meeting(
         CASE,
@@ -58,10 +57,7 @@ async def test_관계는_명제_전부를_한_번에_묻지_않고_다듬기_호
         prompts=PROMPTS,
         meeting=MeetingSettings(summary_relations=False),
     )
-    assert {"LinksOutput", "RelationOutput", "EvaluationOutput"} & set(gateway.formats) == {
-        "LinksOutput",
-        "EvaluationOutput",
-    }
+    assert {"LinksOutput", "RelationOutput"} & set(gateway.formats) == {"LinksOutput"}
 
 
 async def test_안건_요약을_켜면_요약을_한_번에_만들지_않고_안건마다_해석한다() -> None:
@@ -80,13 +76,13 @@ async def test_안건_요약을_켜면_요약을_한_번에_만들지_않고_안
 async def test_요청한_영역만_결과로_낸다() -> None:
     outcomes = await analyze_meeting(
         CASE,
-        frozenset({AnalysisRegion.EVALUATION}),
+        frozenset({AnalysisRegion.RELATIONS}),
         policies=POLICIES,
         models=_models(MeetingGateway()),
         prompts=PROMPTS,
         meeting=MEETING,
     )
-    assert [region for region, _ in outcomes] == [AnalysisRegion.EVALUATION]
+    assert [region for region, _ in outcomes] == [AnalysisRegion.RELATIONS]
 
 
 async def test_재생은_게이트웨이로_안_나간다(tmp_path: Path) -> None:
@@ -116,19 +112,6 @@ async def test_재생은_녹음과_같은_영역_결과를_낸다(tmp_path: Path
     assert [(region, _result_of(outcome)) for region, outcome in second] == [
         (region, _result_of(outcome)) for region, outcome in first
     ]
-
-
-async def test_녹음이_없으면_재생한_영역이_실패로_남는다(tmp_path: Path) -> None:
-    replayed = _cassette_models(Mode.REPLAY, FileCassette(tmp_path), None)
-    outcomes = await analyze_meeting(
-        CASE,
-        frozenset({AnalysisRegion.EVALUATION}),
-        policies=POLICIES,
-        models=replayed,
-        prompts=PROMPTS,
-        meeting=MEETING,
-    )
-    assert isinstance(outcomes[0][1], RegionFailureDto)
 
 
 def _result_of(outcome: object) -> object:

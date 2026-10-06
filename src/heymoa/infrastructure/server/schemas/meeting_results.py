@@ -5,7 +5,6 @@ from pydantic import ConfigDict, Field
 from pydantic.json_schema import SkipJsonSchema
 
 from heymoa.application.dto.meeting_analysis.input import ParticipantKind
-from heymoa.application.dto.meeting_analysis.result import EvaluationAxis
 from heymoa.domain.value_objects.meeting_relation import RelationJudgment
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
@@ -19,7 +18,6 @@ from heymoa.infrastructure.server.schemas.wire import TsidWire
 
 __all__ = [
     "MeetingRelationsBody",
-    "MeetingEvaluationBody",
     "MeetingSummaryBody",
 ]
 
@@ -108,23 +106,6 @@ class MeetingRelationsBody(ServerBody):
     assignments: list[_AssignmentBody]
     project_relations: list[_ProjectRelationBody]
     task_changes: list[_TaskChangeBody]
-
-
-class _EvaluationObservationBody(ServerBody):
-    model_config = ConfigDict(extra="forbid")
-    axis: EvaluationAxis
-    observation: str = Field(min_length=1)
-    suggestion: str = Field(min_length=1)
-    proposals: list[RelationReferenceBody]
-    citations: list[TsidWire]
-
-
-class MeetingEvaluationBody(ServerBody):
-    model_config = ConfigDict(extra="forbid")
-    observations: list[_EvaluationObservationBody]
-    scope: str = Field(min_length=1)
-    criteria: str = Field(min_length=1)
-    unavailable_reason: str | None
 
 
 class _ClusterMemberBody(ServerBody):

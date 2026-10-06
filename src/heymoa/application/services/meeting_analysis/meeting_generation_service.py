@@ -9,9 +9,8 @@ from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJobDto
 from heymoa.application.dto.meeting_analysis.refinement import RefinedRelationsDto
 from heymoa.application.dto.meeting_analysis.relations_drafts import RelationsDraftsDto
 from heymoa.application.dto.meeting_analysis.result import (
+    EVALUATION_RETIRED,
     AnalysisRegion,
-    EvaluationDraftsDto,
-    EvaluationResultDto,
     MeetingRelationDto,
     RegionFailureDto,
     RegionSuccessDto,
@@ -21,7 +20,6 @@ from heymoa.application.dto.meeting_analysis.summary import SummaryResultDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.meeting_analysis import (
     AgendaSummarizer,
-    MeetingGenerator,
     MeetingReadiness,
     RelationsDraftsGenerator,
 )
@@ -30,17 +28,6 @@ from heymoa.application.policies.meeting_analysis import (
     MeetingInputTooLargeError,
 )
 from heymoa.application.services.failure_sites import first_stack, raise_site, schema_fields
-from heymoa.application.services.meeting_analysis.evaluation import (
-    EvaluationReport,
-    EvaluationRoute,
-    apply_rubric,
-    build_evaluation_report,
-)
-from heymoa.application.services.meeting_analysis.references import (
-    DroppedObservation,
-    EvaluationRejectedError,
-    screen_evaluation,
-)
 from heymoa.application.services.meeting_analysis.relations.generation import (
     screen_relations_drafts,
 )
@@ -51,6 +38,7 @@ __all__ = [
     "Outcome",
     "close_summary",
     "require_relations",
+    "retired_outcomes",
 ]
 
 logger = logging.getLogger(__name__)
@@ -80,20 +68,17 @@ class MeetingGenerationService:
     def __init__(
         self,
         readiness: MeetingReadiness,
-        generator: MeetingGenerator,
         *,
         result_version_factory: Callable[[], Tsid],
         relations: RelationsDraftsGenerator,
         agendas: AgendaRoute,
         run_timeout_seconds: float | None = None,
-        evaluation: EvaluationRoute | None = None,
         report_refinement: Callable[[Tsid, RefinedRelationsDto], None] = lambda _run, _refined: (
             None
         ),
     ) -> None:
         self._readiness = readiness
         self._result_version_factory = result_version_factory
-        self._generator = generator
         self._relations = relations
         """관계 다듬기·담당·기한·프로젝트 대비를 함께 돌립니다."""
         self._run_timeout = run_timeout_seconds
@@ -102,37 +87,26 @@ class MeetingGenerationService:
         """SUMMARY 를 안건 경계·안건별 해석으로 만듭니다."""
         self._report_refinement = report_refinement
         """관계 다듬기의 수를 관측에 넘깁니다."""
-        self._evaluation_route = evaluation
-        """평가의 고정 루브릭과 관측입니다. 없으면 모델이 쓴 기준 그대로이고 관측하지 않습니다."""
 
     @classmethod
     def from_policy(
         cls,
         readiness: MeetingReadiness,
-        generator: MeetingGenerator,
         policy: MeetingAnalysisPolicy,
         *,
         relations: RelationsDraftsGenerator,
         agendas: AgendaRoute,
-        report_evaluation: Callable[[Tsid, EvaluationReport], None] = lambda _run, _report: None,
         report_refinement: Callable[[Tsid, RefinedRelationsDto], None] = lambda _run, _refined: (
             None
         ),
     ) -> "MeetingGenerationService":
         """회의 분석 정책으로 영역 생성을 세웁니다. 제품 조립과 벤치마크가 같은 정책 값을 같은 자리에 꽂습니다."""
-        evaluation = policy.evaluation
         return cls(
             readiness,
-            generator,
             result_version_factory=new_tsid,
             relations=relations,
             run_timeout_seconds=policy.run_timeout_seconds,
             agendas=agendas,
-            evaluation=EvaluationRoute(
-                evaluation.prompt,
-                evaluation.rubric if evaluation.fixed_rubric else None,
-                report_evaluation,
-            ),
             report_refinement=report_refinement,
         )
 
@@ -174,12 +148,6 @@ class MeetingGenerationService:
     ) -> Outcome[RelationResultDto]:
         """원장 초안을 다듬어 관계를 만듭니다."""
         return await self._before(job, AnalysisRegion.RELATIONS, deadline, self._generate_relations)
-
-    async def generate_evaluation(
-        self, job: MeetingAnalysisJobDto, deadline: float | None
-    ) -> Outcome[EvaluationResultDto]:
-        """평가는 관계 결과를 읽지 않아 관계와 함께 돌 수 있습니다."""
-        return await self._before(job, AnalysisRegion.EVALUATION, deadline, self._evaluation)
 
     async def generate_summary_on(
         self, job: MeetingAnalysisJobDto, relations: RelationResultDto, deadline: float | None
@@ -236,38 +204,6 @@ class MeetingGenerationService:
             return screen_relations_drafts(job, raw)
 
         return await self._attempt(job, AnalysisRegion.RELATIONS, lambda _: generate(), validate)
-
-    async def _evaluation(self, job: MeetingAnalysisJobDto) -> Outcome[EvaluationResultDto]:
-        async def generate() -> EvaluationDraftsDto | EvaluationResultDto:
-            if _is_empty(job):
-                return _empty_evaluation()
-            return await self._generator.generate_evaluation(job.inputs, job.run_id)
-
-        def validate(raw: EvaluationDraftsDto | EvaluationResultDto) -> EvaluationResultDto:
-            dropped: tuple[DroppedObservation, ...] = ()
-            if isinstance(raw, EvaluationResultDto):
-                result = raw
-            else:
-                try:
-                    screening = screen_evaluation(job.inputs, raw)
-                except EvaluationRejectedError as error:
-                    # 영역은 실패하지만 무엇을 버려 실패했는지는 관측에 남깁니다.
-                    if self._evaluation_route is not None:
-                        report = build_evaluation_report(
-                            self._evaluation_route, None, error.dropped
-                        )
-                        self._evaluation_route.report(job.run_id, report)
-                    raise
-                result, dropped = screening.result, screening.dropped
-            route = self._evaluation_route
-            if route is None:
-                return result
-            if route.rubric is not None:
-                result = apply_rubric(job.inputs, result, route.rubric)
-            route.report(job.run_id, build_evaluation_report(route, result, dropped))
-            return result
-
-        return await self._attempt(job, AnalysisRegion.EVALUATION, lambda _: generate(), validate)
 
     async def _agenda_summary(
         self,
@@ -372,6 +308,13 @@ def require_relations(job: MeetingAnalysisJobDto) -> None:
         raise ValueError("요약은 같은 요청의 관계 결과가 필요합니다")
 
 
+def retired_outcomes(job: MeetingAnalysisJobDto) -> dict[AnalysisRegion, RegionFailureDto]:
+    """더 만들지 않는 영역을 모델 없이 닫습니다. 옛 요청이 EVALUATION 을 실어 와도 실패 사유로 끝납니다."""
+    if AnalysisRegion.EVALUATION not in job.requested:
+        return {}
+    return {AnalysisRegion.EVALUATION: EVALUATION_RETIRED}
+
+
 def close_summary(
     relations: Outcome[RelationResultDto] | None, summary: Outcome[SummaryResultDto] | None
 ) -> Outcome[SummaryResultDto]:
@@ -388,12 +331,3 @@ def close_summary(
 
 def _is_empty(job: MeetingAnalysisJobDto) -> bool:
     return not job.inputs.utterances and not job.inputs.proposals
-
-
-def _empty_evaluation() -> EvaluationResultDto:
-    return EvaluationResultDto(
-        (),
-        "현재 회의 전체",
-        "결정의 명확성·할 일의 구체성·남은 논점",
-        "정상 빈 회의로 평가할 명제와 전사가 없습니다.",
-    )

@@ -84,7 +84,6 @@ async def setup(database: TransactionRunner, factory: Any, payload: Any) -> Any:
                     MeetingReadinessService(
                         _Progress(), ReadinessWaitPolicy(timeout_seconds=0, interval_seconds=1)
                     ),
-                    generator,
                     result_version_factory=new_tsid,
                     relations=LangGraphRelationsDrafts(
                         generator,

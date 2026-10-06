@@ -1,11 +1,10 @@
-from benchmarks.meeting.subjects import evaluation_subjects, relation_subjects, summary_subjects
+from benchmarks.meeting.subjects import relation_subjects, summary_subjects
 from tests.unit.benchmarks.meeting.checks.rows import (
     ACTION,
     CASE,
     DECISION,
     RECEIPT,
     cluster,
-    evaluation,
     failed,
     relation,
     row,
@@ -32,12 +31,7 @@ def test_맥락에_명제_목록과_전사가_실린다() -> None:
 
 
 def test_실패한_영역은_판정_단위를_내지_않는다() -> None:
-    assert evaluation_subjects(failed("EVALUATION"), CASE) == ()
-
-
-def test_평가_관찰마다_판정_단위_하나를_낸다() -> None:
-    given = row(evaluation_result=evaluation())
-    assert [s.unit_id for s in evaluation_subjects(given, CASE)] == ["observation-1"]
+    assert relation_subjects(failed("RELATIONS"), CASE) == ()
 
 
 def test_요약_단락_문장마다_판정_단위_하나를_낸다() -> None:

@@ -14,9 +14,8 @@ from heymoa.application.dto.meeting_analysis.job import (
     MeetingAnalysisRequestDto,
 )
 from heymoa.application.dto.meeting_analysis.result import (
+    EVALUATION_RETIRED,
     AnalysisRegion,
-    EvaluationDraftsDto,
-    EvaluationResultDto,
     RegionFailureDto,
     RegionSuccessDto,
     RelationResultDto,
@@ -76,7 +75,7 @@ class Generation:
     ) -> AsyncGenerator[
         tuple[
             AnalysisRegion,
-            RegionSuccessDto[RelationResultDto | EvaluationResultDto] | RegionFailureDto,
+            RegionSuccessDto[RelationResultDto] | RegionFailureDto,
         ]
     ]:
         try:
@@ -328,9 +327,6 @@ async def test_준비_실패는_보관하고_재요청에_관측됩니다(
             return RegionFailureDto(code, "준비에 실패했습니다.")
 
     class Model:
-        async def generate_evaluation(self, *args: Any) -> EvaluationDraftsDto:
-            pytest.fail("준비 실패 뒤 모델을 호출했습니다")
-
         async def generate_assignments(self, *args: Any) -> AssignmentDraftsDto:
             pytest.fail("준비 실패 뒤 모델을 호출했습니다")
 
@@ -344,7 +340,6 @@ async def test_준비_실패는_보관하고_재요청에_관측됩니다(
         LangGraphMeetingGeneration(
             MeetingGenerationService(
                 Readiness(),
-                Model(),
                 result_version_factory=new_tsid,
                 relations=LangGraphRelationsDrafts(
                     Model(), NoRelations(), UnreachableProjects(), 3
@@ -463,11 +458,7 @@ async def test_한_판_기한을_넘기면_끝난_영역을_실어_종결_콜백
         async def find_failure(self, inputs: Any) -> None:
             return None
 
-    class HangingEvaluation:
-        async def generate_evaluation(self, *args: Any) -> EvaluationDraftsDto:
-            await asyncio.sleep(3600)
-            raise AssertionError("기한이 먼저 끊습니다")
-
+    class NoAssignments:
         async def generate_assignments(self, *args: Any) -> AssignmentDraftsDto:
             return AssignmentDraftsDto(())
 
@@ -486,10 +477,9 @@ async def test_한_판_기한을_넘기면_끝난_영역을_실어_종결_콜백
         LangGraphMeetingGeneration(
             MeetingGenerationService(
                 Ready(),
-                HangingEvaluation(),
                 result_version_factory=new_tsid,
                 relations=LangGraphRelationsDrafts(
-                    HangingEvaluation(), NoRelations(), EmptyProjects(), 3
+                    NoAssignments(), NoRelations(), EmptyProjects(), 3
                 ),
                 agendas=AgendaRoute(HangingAgendas(), False, lambda _run, _summary: None),
                 run_timeout_seconds=0.2,
@@ -510,8 +500,8 @@ async def test_한_판_기한을_넘기면_끝난_영역을_실어_종결_콜백
         item.region: None if item.failure is None else item.failure.code
         for item in terminal.results
     } == {
-        region: None if region is AnalysisRegion.RELATIONS else "GENERATION_TIMEOUT"
-        for region in request_body.requested
+        AnalysisRegion.RELATIONS: None,
+        AnalysisRegion.EVALUATION: EVALUATION_RETIRED.code,
     }
 
 

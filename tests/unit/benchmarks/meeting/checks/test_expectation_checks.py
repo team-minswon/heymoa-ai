@@ -13,7 +13,6 @@ from tests.unit.benchmarks.meeting.checks.rows import (
     RECEIPT,
     SAID_DECISION,
     cluster,
-    evaluation,
     failed,
     relation,
     row,
@@ -69,36 +68,8 @@ def test_관계_영역이_실패하면_관계_기대는_미적용이다() -> Non
     assert verdict_of(checks, MeetingRule.EXPECTED_PAIR, PAIR) is Verdict.NOT_APPLIED
 
 
-def _pool_axis_unit() -> str:
+def test_평가_기대가_실린_옛_expect_장도_읽는다() -> None:
     assert _POOL.expectation is not None
-    return f"evaluation-1-{_POOL.expectation.evaluation[0].axis.value}"
-
-
-def _pool_proposal() -> str:
-    assert _POOL.expectation is not None
-    return _POOL.expectation.evaluation[0].proposals[0]
-
-
-def test_기대한_축에서_기대한_명제를_근거로_관찰하면_통과한다() -> None:
-    given = row(evaluation_result=evaluation(proposals=(_pool_proposal(),), citations=()))
-    checks = _POOL.check(given)
-    assert verdict_of(checks, MeetingRule.EVALUATION_AXIS, _pool_axis_unit()) is Verdict.SATISFIED
-
-
-def test_기대한_축의_관찰이_없으면_위반이다() -> None:
-    given = row(
-        evaluation_result=evaluation(axis="DECISION_CLARITY", proposals=(_pool_proposal(),))
-    )
-    checks = _POOL.check(given)
-    assert verdict_of(checks, MeetingRule.EVALUATION_AXIS, _pool_axis_unit()) is Verdict.VIOLATION
-
-
-def test_평가의_의미_명제는_미적용이다() -> None:
-    given = row(evaluation_result=evaluation(proposals=(_pool_proposal(),), citations=()))
-    checks = _POOL.check(given)
-    assert verdict_of(checks, MeetingRule.EVALUATION_MEANING, _pool_axis_unit()) is (
-        Verdict.NOT_APPLIED
-    )
 
 
 def test_같은_묶음이어야_할_명제가_한_묶음이면_통과한다() -> None:
@@ -137,11 +108,3 @@ def test_규칙_층이_아직_안_보는_요약_기대는_미적용이다() -> N
 def test_기대값이_없는_케이스는_대조가_미적용이다() -> None:
     checks = replace(CASE, expectation=None).check(row([relation()]))
     assert verdict_of(checks, MeetingRule.EXPECTATION, "expect") is Verdict.NOT_APPLIED
-
-
-def test_평가의_의미_명제는_판정자_몫으로_표시한다() -> None:
-    given = row(evaluation_result=evaluation(proposals=(_pool_proposal(),), citations=()))
-    (meaning,) = [
-        check for check in _POOL.check(given) if check.rule is MeetingRule.EVALUATION_MEANING
-    ]
-    assert meaning.needs_judge

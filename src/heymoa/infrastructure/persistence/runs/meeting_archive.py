@@ -6,8 +6,8 @@ from typing import Any
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJobDto
 from heymoa.application.dto.meeting_analysis.result import (
+    EVALUATION_RETIRED,
     AnalysisRegion,
-    EvaluationResultDto,
     RegionFailureDto,
     RegionResult,
     RegionSuccessDto,
@@ -53,7 +53,6 @@ def archive_region(
     result = outcome.result
     if not (
         (region is AnalysisRegion.RELATIONS and isinstance(result, RelationResultDto))
-        or (region is AnalysisRegion.EVALUATION and isinstance(result, EvaluationResultDto))
         or (region is AnalysisRegion.SUMMARY and isinstance(result, SummaryResultDto))
     ):
         raise ValueError("보관 영역과 결과 종류가 다릅니다")
@@ -80,8 +79,12 @@ def decode_region(value: dict[str, Any]) -> ArchivedRegionDto:
     body = value["body"].encode() if value["body"] is not None else None
     if value["digest"] != (sha256(body).hexdigest() if body is not None else None):
         raise ValueError("보관 결과의 무결성 검증에 실패했습니다")
+    region = AnalysisRegion(value["region"])
+    if region is AnalysisRegion.EVALUATION and value["failure"] is None:
+        # 평가 본문을 보내는 wire 가 없어 옛 성공도 퇴역 실패로 보냅니다.
+        return ArchivedRegionDto(region, None, None, EVALUATION_RETIRED)
     return ArchivedRegionDto(
-        AnalysisRegion(value["region"]),
+        region,
         parse_tsid(value["version"]) if value["version"] else None,
         body,
         RegionFailureDto(**value["failure"]) if value["failure"] is not None else None,

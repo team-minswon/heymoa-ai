@@ -1,11 +1,9 @@
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from heymoa.application.dto.meeting_analysis.result import EvaluationAxis
 from heymoa.application.policies.nodes import Capability, NodeSpec
 
 __all__ = [
     "AgendaSummaryPolicy",
-    "EvaluationRubric",
     "MeetingAnalysisPolicy",
     "MeetingRetryPolicy",
     "ProjectCandidatePolicy",
@@ -24,39 +22,6 @@ class MeetingCall(NodeSpec):
 
     def required_capabilities(self) -> frozenset[Capability]:
         return super().required_capabilities() | {Capability.STRUCTURED_OUTPUTS}
-
-
-class RubricAxis(BaseModel):
-    """평가 축 하나에서 관찰로 낼 문제 두 갈래입니다. 잘된 점은 관찰로 내지 않습니다."""
-
-    model_config = ConfigDict(frozen=True)
-
-    label: str = Field(min_length=1)
-    needs_fix: str = Field(min_length=1)
-    """회의 기록을 고쳐야 하는 문제입니다."""
-    check: str = Field(min_length=1)
-    """기록은 맞지만 사람이 확인해 채울 것이 있는 문제입니다."""
-
-
-class EvaluationRubric(BaseModel):
-    """회의마다 같은 기준으로 평가하려고 고정한 축별 기준입니다. 문장을 바꾸면 `version` 을 올립니다."""
-
-    model_config = ConfigDict(frozen=True)
-
-    version: str = Field(min_length=1)
-    axes: dict[EvaluationAxis, RubricAxis]
-
-    @model_validator(mode="after")
-    def _require_every_axis(self) -> "EvaluationRubric":
-        if set(self.axes) != set(EvaluationAxis):
-            raise ValueError("루브릭은 평가 축마다 기준이 하나씩 있어야 합니다")
-        return self
-
-
-class EvaluationCall(MeetingCall):
-    rubric: EvaluationRubric
-    fixed_rubric: bool = False
-    """켜면 루브릭을 지시에 붙이고 scope·criteria 를 코드가 채웁니다. 끄면 모델이 기준을 서술하는 예전 평가입니다."""
 
 
 class MeetingRetryPolicy(BaseModel):
@@ -169,7 +134,6 @@ class MeetingAnalysisPolicy(BaseModel):
     relation_refinement: RelationRefinementPolicy
     assignments: MeetingCall
     project_relations: MeetingCall
-    evaluation: EvaluationCall
     agenda_segmentation: MeetingCall
     agenda_reading: MeetingCall
     decision_synthesis: MeetingCall
@@ -178,9 +142,6 @@ class MeetingAnalysisPolicy(BaseModel):
     project_candidates: ProjectCandidatePolicy
     assignment_window: int = Field(gt=0)
     """할 일 인용 발화 앞뒤로 함께 싣는 발화 수입니다. 한계선이고 담당·기한 골든 셋으로 조입니다."""
-    shared_input_first: bool
-    """같은 회의 입력을 나누는 호출(관계·평가)이 입력을 지시 앞에 둡니다. 두 호출이 앞부분 캐시를
-    나누려는 배치이고, 끄면 지시가 앞에 서는 예전 순서입니다. 캐시 적중을 재며 고르는 값입니다."""
 
     @model_validator(mode="after")
     def _require_lease_beyond_run(self) -> "MeetingAnalysisPolicy":
@@ -201,7 +162,7 @@ class MeetingAnalysisPolicy(BaseModel):
 
         같으면 첫 시도가 시간을 다 쓰는 순간 자리도 함께 끝나 재시도 예산이 말뿐입니다.
         """
-        regions = (self.assignments, self.project_relations, self.evaluation)
+        regions = (self.assignments, self.project_relations)
         links = (self.relation_refine, self.relation_attach, self.relation_connect)
         agendas = (
             self.agenda_segmentation,

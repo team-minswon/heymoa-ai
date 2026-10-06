@@ -16,15 +16,10 @@ from benchmarks.grading.subjects import PROPOSAL_KIND_LABELS, citation_numbers, 
 from benchmarks.meeting.cases import MeetingCase
 from benchmarks.meeting.outputs import region_result
 from heymoa.application.dto.meeting_analysis.input import MeetingProposalDto
-from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, EvaluationAxis
+from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 
-__all__ = ["analysis_subjects", "evaluation_subjects", "relation_subjects", "summary_subjects"]
+__all__ = ["analysis_subjects", "relation_subjects", "summary_subjects"]
 
-_AXIS_LABELS = {
-    EvaluationAxis.DECISION_CLARITY: "결정의 명확성",
-    EvaluationAxis.ACTION_SPECIFICITY: "할 일의 구체성",
-    EvaluationAxis.REMAINING_QUESTIONS: "남은 논점",
-}
 _SECTION_LABELS = {"overview": "개요", "action_items": "할 일", "decisions": "결정"}
 
 
@@ -64,25 +59,6 @@ def relation_subjects(row: Row, case: MeetingCase) -> tuple[Subject, ...]:
             f"이유: {item['reason']}\n근거 줄: {numbering.lines(item['citations'])}",
         )
         for index, item in enumerate(result["relations"], 1)
-    )
-
-
-def evaluation_subjects(row: Row, case: MeetingCase) -> tuple[Subject, ...]:
-    """평가 관찰마다 하나입니다. 평가 불가로 관찰이 없으면 단위도 없습니다."""
-    result = region_result(row, AnalysisRegion.EVALUATION)
-    if result is None:
-        return ()
-    numbering = _Numbering.of(case)
-    return tuple(
-        Subject(
-            f"observation-{index}",
-            numbering.context,
-            f"[{_AXIS_LABELS[EvaluationAxis(item['axis'])]}] 관찰: {item['observation']}\n"
-            f"개선 제안: {item['suggestion']}\n"
-            f"근거 명제: {numbering.proposals(item['proposals'])}\n"
-            f"근거 줄: {numbering.lines(item['citations'])}",
-        )
-        for index, item in enumerate(result["observations"], 1)
     )
 
 

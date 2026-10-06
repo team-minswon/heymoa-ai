@@ -31,8 +31,6 @@ class MeetingRule(StrEnum):
     EXPECTED_PAIR = "expected_pair"
     FORBIDDEN_PAIR = "forbidden_pair"
     EXCLUDED_PROPOSAL = "excluded_proposal"
-    EVALUATION_AXIS = "evaluation_axis"
-    EVALUATION_MEANING = "evaluation_meaning"
     SAME_CLUSTER = "same_cluster"
     DIFFERENT_CLUSTER = "different_cluster"
     SUMMARY_INCLUDES = "summary_includes"
@@ -71,15 +69,14 @@ def _region_checks(row: Row, outputs: RegionOutputs) -> Iterator[RuleCheck]:
         yield RuleCheck(MeetingRule.REGION_OUTPUT, "row", Verdict.NOT_APPLIED, reason)
     empty = {
         AnalysisRegion.RELATIONS: not outputs.relations,
-        AnalysisRegion.EVALUATION: not outputs.observations,
         AnalysisRegion.SUMMARY: not outputs.clusters,
     }
-    for region in AnalysisRegion:
+    for region, nothing in empty.items():
         if region not in outputs.ran:
             continue
         if (failure := outputs.failures.get(region)) is not None:
             reason = f"영역이 실패했습니다: {failure}"
-        elif empty[region]:
+        elif nothing:
             reason = "볼 산출이 0건입니다"
         else:
             continue
@@ -127,8 +124,6 @@ def _citing_outputs(
         yield f"relation-{index}", (relation.source, relation.target), relation.citations
     for index, context in enumerate(outputs.contexts, 1):
         yield f"context-{index}", context.proposals, context.citations
-    for index, observation in enumerate(outputs.observations, 1):
-        yield f"observation-{index}", observation.proposals, observation.citations
 
 
 def _referencing(outputs: RegionOutputs) -> Iterator[tuple[str, tuple[ProducedReference, ...]]]:

@@ -9,7 +9,6 @@ from tests.unit.benchmarks.meeting.checks.rows import (
     CASE,
     DECISION,
     OUTSIDE,
-    evaluation,
     failed,
     relation,
     row,
@@ -50,11 +49,6 @@ def test_인용이_입력_발화_안이면_통과한다() -> None:
 def test_입력_밖_발화를_인용하면_위반이다() -> None:
     checks = _checks(row([relation(citations=(OUTSIDE,))]))
     assert verdict_of(checks, MeetingRule.CITATIONS_IN_INPUT, "relation-1") is Verdict.VIOLATION
-
-
-def test_평가_관찰도_입력_밖_인용이면_위반이다() -> None:
-    checks = _checks(row(evaluation_result=evaluation(citations=(OUTSIDE,))))
-    assert verdict_of(checks, MeetingRule.CITATIONS_IN_INPUT, "observation-1") is Verdict.VIOLATION
 
 
 def test_인용_없는_PROPOSED_관계는_위반이다() -> None:

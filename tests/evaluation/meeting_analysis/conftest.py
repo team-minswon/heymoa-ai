@@ -2,7 +2,6 @@
 
 import pytest
 
-from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.config.settings import LlmSettings
 from heymoa.infrastructure.llm.prompts import StaticPrompts
@@ -28,5 +27,4 @@ def meeting_generator() -> LangChainMeetingGenerator:
         models,
         StaticPrompts(policies.prompt_fallbacks),
         relations=policies.relations,
-        decision=policies.live.judge.criteria[ProposalKind.DECISION],
     )

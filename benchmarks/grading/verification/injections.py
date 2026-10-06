@@ -317,7 +317,6 @@ def _move_citations(row: Row, transcript: Transcript, shift: int, pick: _Pick) -
     injected = _map_project_lists(injected, cite_ids)
     meeting_lists = ("relations", "task_changes", "project_relations")
     injected = _map_region_lists(injected, AnalysisRegion.RELATIONS, meeting_lists, cite_ids)
-    injected = _map_region_lists(injected, AnalysisRegion.EVALUATION, ("observations",), cite_ids)
     return _changed(row, injected)
 
 

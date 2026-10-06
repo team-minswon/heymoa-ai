@@ -43,7 +43,6 @@ from heymoa.application.services.project_analysis.project_index_sync_service imp
     ProjectIndexSyncService,
 )
 from heymoa.application.services.transcript_indexing_service import TranscriptIndexingService
-from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.analysis.agenda_graph import LangGraphAgendaSummarizer
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
@@ -180,7 +179,6 @@ def build_meeting_analysis(
         prompts,
         observer=observer,
         relations=policies.relations,
-        decision=policies.live.judge.criteria.get(ProposalKind.DECISION),
     )
     agendas = AgendaRoute(
         LangGraphAgendaSummarizer(generator, policies.meeting_analysis.agenda_summary),
@@ -195,7 +193,6 @@ def build_meeting_analysis(
                     registry.get(MeetingProgressDao),
                     policies.meeting_analysis.readiness_wait,
                 ),
-                generator,
                 policies.meeting_analysis,
                 relations=LangGraphRelationsDrafts(
                     generator,
@@ -212,7 +209,6 @@ def build_meeting_analysis(
                     partial(observer.report_steps, "relations"),
                 ),
                 agendas=agendas,
-                report_evaluation=observer.report_evaluation,
                 report_refinement=observer.report_relation_refinement,
             ),
             tracing,

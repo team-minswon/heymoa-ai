@@ -54,8 +54,6 @@ class Workflow(StrEnum):
     LIVE = "live"
     MEETING_RELATION = "meeting_relation"
     """회의 뒤 분석의 RELATIONS 영역입니다."""
-    MEETING_EVALUATION = "meeting_evaluation"
-    """회의 뒤 분석의 EVALUATION 영역입니다."""
     MEETING_SUMMARY = "meeting_summary"
     """회의 뒤 분석의 SUMMARY 영역입니다. 제품처럼 같은 요청의 RELATIONS 위에 섭니다."""
     SUMMARY_LOSS = "summary_loss"

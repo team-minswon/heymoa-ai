@@ -10,9 +10,6 @@ import pytest
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
     ContextAdditionDto,
-    EvaluationAxis,
-    EvaluationObservationDto,
-    EvaluationResultDto,
     MeetingRelationDto,
     RegionFailureDto,
     RegionSuccessDto,
@@ -59,31 +56,18 @@ def run() -> MeetingAnalysisRunDto:
         ),
         (relation,),
     )
-    evaluation = EvaluationResultDto(
-        (
-            EvaluationObservationDto(
-                EvaluationAxis.DECISION_CLARITY,
-                "도입은 명확합니다.",
-                "적용 범위를 적어 주세요.",
-                (source,),
-                (Tsid(31),),
-            ),
-        ),
-        "현재 회의",
-        "명확성",
-    )
     return MeetingAnalysisRunDto(
         Tsid(1),
         Tsid(2),
         "input-version",
-        frozenset({AnalysisRegion.RELATIONS, AnalysisRegion.EVALUATION}),
+        frozenset({AnalysisRegion.RELATIONS, AnalysisRegion.SUMMARY}),
         str(wire.callback_url),
         b"private-input",
         MeetingRunStatus.TERMINAL,
         Tsid(3),
         (
             archive_region(AnalysisRegion.RELATIONS, RegionSuccessDto(Tsid(90), relations)),
-            archive_region(AnalysisRegion.EVALUATION, RegionSuccessDto(Tsid(91), evaluation)),
+            archive_region(AnalysisRegion.SUMMARY, RegionSuccessDto(Tsid(92), summary())),
         ),
         request.inputs.note_id,
         request.inputs.project_id,
@@ -115,7 +99,7 @@ async def test_보관_결과를_camelCase로_정확히_전달합니다(run: Meet
     assert body["requestId"] == str(run.request_id) and body["runId"] == str(run.run_id)
     assert body["status"] == "TERMINAL"
     assert {"previousRunId", "retainedResults"}.isdisjoint(body)
-    relations, evaluation = body["regions"]
+    relations = body["regions"][0]
     assert relations["resultVersion"] == str(Tsid(90))
     assert relations["result"]["relations"][0]["source"] == {
         "proposalId": str(Tsid(10)),
@@ -123,8 +107,6 @@ async def test_보관_결과를_camelCase로_정확히_전달합니다(run: Meet
     }
     assert relations["result"]["relations"][0]["target"]["revision"] == 2
     assert relations["result"]["contexts"][0]["proposal"]["proposalId"] == str(Tsid(10))
-    assert evaluation["result"]["observations"][0]["proposals"][0]["proposalId"] == str(Tsid(10))
-    assert evaluation["result"]["unavailableReason"] is None
     assert (
         "format_version" not in request.content.decode()
         and "private-input" not in request.content.decode()
@@ -325,18 +307,13 @@ async def test_관계만_실패해도_평가_성공을_전달합니다(run: Meet
     assert body["requestedRegions"] == [item["region"] for item in body["regions"]]
 
 
-async def test_정상_빈_관계와_평가_불가를_실패와_구별합니다(run: MeetingAnalysisRunDto) -> None:
+async def test_정상_빈_관계를_실패와_구별합니다(run: MeetingAnalysisRunDto) -> None:
     relations = archive_region(
         AnalysisRegion.RELATIONS, RegionSuccessDto(Tsid(90), RelationResultDto((), ()))
     )
-    evaluation = archive_region(
-        AnalysisRegion.EVALUATION,
-        RegionSuccessDto(
-            Tsid(91), EvaluationResultDto((), "현재 회의", "명확성", "평가할 근거가 없습니다.")
-        ),
-    )
-    body = json.loads((await _deliver(replace(run, results=(relations, evaluation))))[0].content)
-    assert [item["status"] for item in body["regions"]] == ["SUCCEEDED", "SUCCEEDED"]
+    only = replace(run, requested=frozenset({AnalysisRegion.RELATIONS}), results=(relations,))
+    body = json.loads((await _deliver(only))[0].content)
+    assert [item["status"] for item in body["regions"]] == ["SUCCEEDED"]
     assert body["regions"][0]["result"] == {
         "contexts": [],
         "relations": [],
@@ -344,8 +321,6 @@ async def test_정상_빈_관계와_평가_불가를_실패와_구별합니다(r
         "projectRelations": [],
         "taskChanges": [],
     }
-    assert body["regions"][1]["result"]["observations"] == []
-    assert body["regions"][1]["result"]["unavailableReason"] == "평가할 근거가 없습니다."
 
 
 # f242c591의 writer·관계 schema로 생성한 보관 본문입니다.
@@ -371,22 +346,12 @@ async def test_초기_writer의_실제_보관_본문을_재전달합니다(run: 
     assert sent == expected
 
 
-async def test_요약_성공_본문은_camelCase_로_전달하고_영역_셋을_싣습니다(
-    run: MeetingAnalysisRunDto,
-) -> None:
-    with_summary = replace(
-        run,
-        requested=frozenset(AnalysisRegion),
-        results=(
-            *run.results,
-            archive_region(AnalysisRegion.SUMMARY, RegionSuccessDto(Tsid(92), summary())),
-        ),
-    )
-    body = json.loads((await _deliver(with_summary))[0].content)
-    summary_body = body["regions"][2]
+async def test_요약_성공_본문은_camelCase_로_전달합니다(run: MeetingAnalysisRunDto) -> None:
+    body = json.loads((await _deliver(run))[0].content)
+    summary_body = body["regions"][1]
     cluster = summary_body["result"]["clusters"][0]
     assert (body["requestedRegions"], summary_body["region"], summary_body["resultVersion"]) == (
-        ["RELATIONS", "EVALUATION", "SUMMARY"],
+        ["RELATIONS", "SUMMARY"],
         "SUMMARY",
         str(Tsid(92)),
     )

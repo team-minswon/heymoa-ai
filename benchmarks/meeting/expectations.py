@@ -5,16 +5,16 @@
 그 단위들을 그대로 미적용으로 바꿉니다.
 """
 
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from typing import Any, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from benchmarks.grading.rule_checks import RuleCheck, Verdict
 from benchmarks.meeting.checks import MeetingRule
-from benchmarks.meeting.outputs import ProducedObservation, ProducedRelation, RegionOutputs
+from benchmarks.meeting.outputs import ProducedRelation, RegionOutputs
 from benchmarks.meeting.vocabulary import read_kind
-from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, EvaluationAxis
+from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 
 __all__ = ["MeetingExpectation"]
@@ -113,41 +113,6 @@ class _RelationExpectation(BaseModel):
                 for proposal in self.exclude
             ),
         )
-
-
-class _EvaluationExpectation(BaseModel):
-    model_config = _STRICT
-
-    axis: EvaluationAxis
-    proposals: tuple[str, ...] = Field(min_length=1)
-    must_mention: tuple[str, ...]
-    """의미 명제입니다. 문자열 일치로 보지 않습니다."""
-    must_not_mention: tuple[str, ...]
-
-    def check(
-        self, index: int, observations: tuple[ProducedObservation, ...]
-    ) -> tuple[RuleCheck, ...]:
-        """축과 근거 명제는 규칙 층이 보고, 의미 명제는 판정자 몫이라 미적용으로 남깁니다."""
-        unit = f"evaluation-{index}-{self.axis.value}"
-        seen = any(
-            o.axis is self.axis and {p.id for p in o.proposals} & set(self.proposals)
-            for o in observations
-        )
-        axis = RuleCheck.from_violation(
-            MeetingRule.EVALUATION_AXIS,
-            unit,
-            None if seen else "그 축에서 기대 명제를 근거로 한 관찰이 없습니다",
-        )
-        if not (self.must_mention or self.must_not_mention):
-            return (axis,)
-        meaning = RuleCheck(
-            MeetingRule.EVALUATION_MEANING,
-            unit,
-            Verdict.NOT_APPLIED,
-            "must_mention·must_not_mention 은 의미 명제라 판정자가 봅니다",
-            needs_judge=True,
-        )
-        return axis, meaning
 
 
 class _SummaryExpectation(BaseModel):
@@ -256,32 +221,26 @@ class _Comparison(Protocol):
     def check(self, outputs: RegionOutputs) -> tuple[RuleCheck, ...]: ...
 
 
-@dataclass(frozen=True, slots=True)
-class _Evaluations:
-    items: tuple[_EvaluationExpectation, ...]
-
-    def check(self, outputs: RegionOutputs) -> tuple[RuleCheck, ...]:
-        return tuple(
-            check
-            for index, item in enumerate(self.items, 1)
-            for check in item.check(index, outputs.observations)
-        )
-
-
 class MeetingExpectation(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid", populate_by_name=True)
 
     why: str
     expect_keys: dict[str, str] = Field(alias="expectKeys")
     relations: _RelationExpectation
-    evaluation: tuple[_EvaluationExpectation, ...]
     summary: _SummaryExpectation
+
+    @model_validator(mode="before")
+    @classmethod
+    def _skip_evaluation(cls, data: Any) -> Any:
+        """회의 평가 영역을 지운 뒤에도 평가 기대가 실린 옛 expect 장을 읽습니다. 평가 기대는 대조하지 않습니다."""
+        if isinstance(data, dict):
+            return {key: value for key, value in data.items() if key != "evaluation"}
+        return data
 
     def check(self, outputs: RegionOutputs) -> tuple[RuleCheck, ...]:
         """기록 줄이 돌린 영역의 기대만 대조합니다. 자리가 돌리지 않은 영역은 그 자리의 측정이 아닙니다."""
         parts: dict[AnalysisRegion, _Comparison] = {
             AnalysisRegion.RELATIONS: self.relations,
-            AnalysisRegion.EVALUATION: _Evaluations(self.evaluation),
             AnalysisRegion.SUMMARY: self.summary,
         }
         checks: list[RuleCheck] = []

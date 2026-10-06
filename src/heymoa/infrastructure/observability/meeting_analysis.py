@@ -14,7 +14,6 @@ from heymoa.application.dto.meeting_analysis.result import (
 )
 from heymoa.application.dto.meeting_analysis.run import MeetingAnalysisRunDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.services.meeting_analysis.evaluation import EvaluationReport
 from heymoa.application.services.meeting_analysis.meeting_execution_service import ReleaseOutcome
 from heymoa.infrastructure.observability.metrics import TurnMetrics
 
@@ -36,15 +35,6 @@ class MeetingAnalysisObserver:
         self._agenda_units = meter.create_counter("heymoa.meeting_analysis.agenda_unit")
         self._agenda_changed = meter.create_counter(
             "heymoa.meeting_analysis.agenda_changed_conclusion"
-        )
-        self._evaluation_observations = meter.create_counter(
-            "heymoa.meeting_analysis.evaluation.observation"
-        )
-        self._evaluation_dropped = meter.create_counter(
-            "heymoa.meeting_analysis.evaluation.dropped"
-        )
-        self._evaluation_unavailable = meter.create_counter(
-            "heymoa.meeting_analysis.evaluation.unavailable"
         )
         self._refinement = meter.create_counter("heymoa.meeting_analysis.relation_refinement")
         self._refinement_cluster = meter.create_histogram(
@@ -87,7 +77,7 @@ class MeetingAnalysisObserver:
     def report_call(self, region: AnalysisRegion, call: str, metrics: TurnMetrics) -> None:
         """모델 호출 하나의 토큰을 종류별로 더합니다. 캐시 적중률은 `cache_read` ÷ `prefill` 입니다.
 
-        같은 회의 입력을 나누는 관계·평가가 서로의 앞부분을 읽는지가 여기서만 갈립니다.
+        호출마다 앞부분 캐시를 읽는지가 여기서만 갈립니다.
         """
         kinds = {
             "prefill": metrics.prefill_tokens,
@@ -174,30 +164,3 @@ class MeetingAnalysisObserver:
         """그래프 한 판의 단계별 시간을 한 줄로 남깁니다. 영역 안에서 어디가 오래 걸렸는지 봅니다."""
         steps = " ".join(f"{name}={value:.2f}" for name, value in seconds.items())
         logger.info("회의 단계 시간: run_id=%s graph=%s %s", run_id, graph, steps)
-
-    def report_evaluation(self, run_id: Tsid, report: EvaluationReport) -> None:
-        """평가 한 판을 로그 한 줄과 축별 지표로 남깁니다. 버린 관찰은 축과 사유 코드만 싣습니다.
-
-        사유 문장은 모델이 지은 라벨을 담을 수 있어 싣지 않습니다. 루브릭을 끈 판은 `rubric=none` 입니다.
-        """
-        rubric = report.rubric or "none"
-        for axis, count in report.observations:
-            self._evaluation_observations.add(count, {"axis": axis.value, "rubric": rubric})
-        dropped = [
-            ("unknown" if item.axis is None else item.axis.value, item.code.value)
-            for item in report.dropped
-        ]
-        for axis_name, reason in dropped:
-            self._evaluation_dropped.add(1, {"axis": axis_name, "reason": reason})
-        if report.unavailable:
-            self._evaluation_unavailable.add(1, {"rubric": rubric})
-        logger.log(
-            logging.WARNING if report.dropped else logging.INFO,
-            "회의 평가: run_id=%s rubric=%s prompt=%s observations=%s dropped=%s unavailable=%s",
-            run_id,
-            rubric,
-            report.prompt,
-            ",".join(f"{axis.value}:{count}" for axis, count in report.observations),
-            ",".join(f"{axis_name}:{reason}" for axis_name, reason in dropped) or "none",
-            report.unavailable,
-        )

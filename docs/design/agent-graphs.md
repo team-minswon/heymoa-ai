@@ -25,32 +25,29 @@
 ```mermaid
 flowchart LR
     S(["START"]) --> L
-    S --> EV["<b>evaluation</b><br/>관계를 안 읽음"]
     subgraph L["relations_lane (요약이 관계 위에 설 때)"]
         R["<b>relations</b>"] --> SU["<b>summary</b><br/>관계 실패면 안 부름"]
     end
     L --> G["<b>gate</b><br/>관계 실패면 요약도 같은 사유"]
-    EV --> G
     G --> E(["END"])
 ```
 
 요약은 안건 경로 하나다. 안건 해석이 관계를 읽지 않으면(`MEETING_SUMMARY_RELATIONS_ENABLED`, 기본 끔) 하위 그래프 없이 relations·
-evaluation·summary 가 START 에서 함께 나가고, 관계가 실패하면 끝난 요약을 `gate` 가 버린다. 관계 → 요약을
-하위 그래프로 묶은 것은 한 단계의 노드가 모두 끝나야 다음 단계가 서기 때문이다. 묶지 않으면 요약이 평가를 기다린다.
+summary 가 START 에서 함께 나가고, 관계가 실패하면 끝난 요약을 `gate` 가 버린다.
+
+EVALUATION 은 더 만들지 않는다(APP-922). 옛 요청에 실려 오면 그래프 밖에서 모델 없이 `REGION_RETIRED` 로 닫고,
+옛 보관본의 평가 성공도 같은 실패로 읽는다.
 
 노드는 `MeetingGenerationService` 의 영역 단계만 부른다. 한 판 기한·호출 실패는 그 단계 안에서 사유 코드로 바뀌어
 노드 밖으로 예외가 나가지 않는다. 영역이 끝나면 노드가 stream writer 로 결과를 흘리고
 (`stream_mode="custom"`, `subgraphs=True`), `LangGraphMeetingGeneration` 이 앞 영역이 다 나올 때까지 붙잡았다가
-RELATIONS → EVALUATION → SUMMARY 순으로 내보낸다. 호출자가 보관하는 동안에도 도는 영역은 계속 돈다.
+요청 영역 순서(RELATIONS → EVALUATION → SUMMARY)로 내보낸다. 호출자가 보관하는 동안에도 도는 영역은 계속 돈다.
 
-평가는 회의 입력을 지시 앞에 둔다(정책 `shared_input_first`, 기본 켬. 끄면 지시가 앞). 사용자가 읽는 글에 명제 label·전사 번호를 적지 말라는 문장을 평가와 관계 다듬기 지시에 둔다.
+사용자가 읽는 글에 명제 label·전사 번호를 적지 말라는 문장을 관계 다듬기 지시에 둔다.
 영역 노드 시간은 `heymoa.meeting_analysis.region.duration`(영역·사유), 호출별 토큰은
 `heymoa.meeting_analysis.call.tokens`(영역·호출·종류: prefill·cache_read·cache_write·output)로 남는다.
 안건 요약의 대체 비율은 `agenda_fallback` ÷ `agenda_unit`(단계별)이다. 대조 단계의 단위는 대조한 안건이고,
 대조가 결론에서 뺀 앞 결론 수는 `agenda_changed_conclusion` 이다.
-평가는 판마다 로그 한 줄(`회의 평가: run_id·rubric·prompt·축별 수·버린 것·unavailable`, 본문 없음)과
-`heymoa.meeting_analysis.evaluation.observation`(축·루브릭 버전), `evaluation.dropped`(축·사유 코드
-schema·reference·content), `evaluation.unavailable`(루브릭 버전)로 남는다. 루브릭을 끈 판은 `rubric=none` 이다.
 
 ---
 

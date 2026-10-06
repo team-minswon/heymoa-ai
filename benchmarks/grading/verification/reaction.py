@@ -143,7 +143,6 @@ _TRANSCRIPT_OF: dict[Workflow, Callable[[Any], Transcript]] = {
     Workflow.LIVE: Transcript.from_session,
     Workflow.CHAT: _no_transcript,
     Workflow.MEETING_RELATION: _meeting_transcript,
-    Workflow.MEETING_EVALUATION: _meeting_transcript,
     Workflow.MEETING_SUMMARY: _meeting_transcript,
     Workflow.SUMMARY_LOSS: Transcript.from_session,
     Workflow.PROJECT_RELATION: _project_transcript,

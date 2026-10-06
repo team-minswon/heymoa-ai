@@ -10,11 +10,10 @@ from typing import Any
 
 from benchmarks.experiment.recording import Row
 from benchmarks.meeting.vocabulary import read_kind
-from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, EvaluationAxis
+from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 
 __all__ = [
-    "ProducedObservation",
     "ProducedReference",
     "ProducedRelation",
     "RegionOutputs",
@@ -69,13 +68,6 @@ class _ProducedContext:
 
 
 @dataclass(frozen=True, slots=True)
-class ProducedObservation:
-    axis: EvaluationAxis
-    proposals: tuple[ProducedReference, ...]
-    citations: tuple[str, ...]
-
-
-@dataclass(frozen=True, slots=True)
 class _ProducedCluster:
     ordinal: int
     nodes: frozenset[str]
@@ -96,7 +88,6 @@ class RegionOutputs:
     failures: dict[AnalysisRegion, str] = field(default_factory=dict)
     relations: tuple[ProducedRelation, ...] = ()
     contexts: tuple[_ProducedContext, ...] = ()
-    observations: tuple[ProducedObservation, ...] = ()
     clusters: tuple[_ProducedCluster, ...] = ()
     paragraphs: tuple[_ProducedParagraph, ...] = ()
 
@@ -115,7 +106,6 @@ class RegionOutputs:
         regions: dict[str, Any] = row.get("regions", {})
         relations = region_result(row, AnalysisRegion.RELATIONS) or {}
         summary = region_result(row, AnalysisRegion.SUMMARY) or {}
-        evaluation = region_result(row, AnalysisRegion.EVALUATION) or {}
         return cls(
             ran=frozenset(AnalysisRegion(name) for name in regions),
             failures={
@@ -127,9 +117,6 @@ class RegionOutputs:
             contexts=tuple(
                 _ProducedContext((_to_reference(item["proposal"]),), tuple(item["citations"]))
                 for item in relations.get("contexts", ())
-            ),
-            observations=tuple(
-                _to_observation(item) for item in evaluation.get("observations", ())
             ),
             clusters=tuple(
                 _to_cluster(item) for item in summary.get("clustering", {}).get("clusters", ())
@@ -155,14 +142,6 @@ def _to_relation(value: dict[str, Any]) -> ProducedRelation:
         RelationJudgment(value["judgment"]),
         tuple(value["citations"]),
         int(value["definition_version"]),
-    )
-
-
-def _to_observation(value: dict[str, Any]) -> ProducedObservation:
-    return ProducedObservation(
-        EvaluationAxis(value["axis"]),
-        tuple(_to_reference(item) for item in value["proposals"]),
-        tuple(value["citations"]),
     )
 
 

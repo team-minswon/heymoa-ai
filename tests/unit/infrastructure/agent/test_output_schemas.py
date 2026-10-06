@@ -19,7 +19,6 @@ from heymoa.infrastructure.agent.analysis.agenda import (
     synthesis_output,
 )
 from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOutput
-from heymoa.infrastructure.agent.analysis.outputs.meeting import EvaluationOutput
 from heymoa.infrastructure.agent.analysis.outputs.project_relation import (
     ProjectRelationOutput,
 )
@@ -47,7 +46,6 @@ def _ref_siblings(node: Any, path: str = "") -> list[str]:
     [
         AssignmentOutput,
         ProjectRelationOutput,
-        EvaluationOutput,
         SummaryOutput,
         RawOutput,
         ReportOutput,

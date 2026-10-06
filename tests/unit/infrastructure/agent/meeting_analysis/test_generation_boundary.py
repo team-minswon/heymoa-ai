@@ -48,7 +48,6 @@ async def _outcomes(inputs: MeetingInputDto, output: dict[str, Any]) -> list[Any
         async for _, outcome in LangGraphMeetingGeneration(
             MeetingGenerationService(
                 Ready(),
-                generator,
                 result_version_factory=lambda: Tsid(500),
                 relations=LangGraphRelationsDrafts(
                     generator,

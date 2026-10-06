@@ -29,7 +29,7 @@
 | `analysis` | 전사 세션 하나 | 이 트리에서 돌지 않습니다 | pro-34 병합으로 3섹션 분석기가 지워졌습니다. 기준 기록은 병합 전 커밋에서 뜨고, 여기서는 그 기록을 채점만 합니다. 띄우기 전 검사가 막고 보고서에 "실행 안 함"으로 나옵니다 |
 | `chat` | 케이스 JSON 하나(여러 턴) | `benchmarks.chat.run.run_case`(pytest 채팅 게이트와 같은 조립) | 검색은 기본이 대역입니다. 케이스 회의록 전사(와 심은 `search_hits`)에서 질의 낱말의 2·3글자 조각이 겹치는 줄을 점수순으로 줍니다. 순위는 pgvector 가 아니라 어휘 겹침입니다. `needs_index: true` 면 아래 「실물 색인 모드」로 돕니다 |
 | `live` | 전사 세션 하나를 6줄씩 자른 배치 | 제품 실시간 분류기 | 배치의 변경을 메모리 원장(`benchmarks/live/ledger.py`)에 쌓아 다음 스냅숏에 싣습니다(`live.feed_proposals`). **원장은 서버 적용 규칙의 근사**라 기록 `ledger.approximate` 와 보고서 한계에 적습니다. 워터마크·재시도·apply 왕복은 없습니다 |
-| `meeting_relation` · `meeting_evaluation` · `meeting_summary` | 명제·발화를 굳힌 회의 JSON 하나(`benchmarks/meeting/cases.py`) | 제품 회의 그래프(`LangGraphMeetingGeneration`)가 요청 영역(관계 / 평가 / 관계+요약)을 운영처럼 함께 돌려 영역 순서로 | 준비 확인은 늘 준비됨이고 프로젝트 대비 도착 항목이 비어 그 호출을 건너뜁니다. 회의 → 프로젝트 관계는 따로 재는 자리입니다. 요약을 안건 경로로 만들려면 설정 `meeting.agenda_summary` 를 켭니다(제품 스위치와 같은 조립). 기록 `agenda` 에 단계별 대체 사유가 실립니다 — 대체도 영역으로는 성공이라 채점 전에 이것부터 셉니다 |
+| `meeting_relation` · `meeting_summary` | 명제·발화를 굳힌 회의 JSON 하나(`benchmarks/meeting/cases.py`) | 제품 회의 그래프(`LangGraphMeetingGeneration`)가 요청 영역(관계 / 관계+요약)을 운영처럼 함께 돌려 영역 순서로 | 준비 확인은 늘 준비됨이고 프로젝트 대비 도착 항목이 비어 그 호출을 건너뜁니다. 회의 → 프로젝트 관계는 따로 재는 자리입니다. 요약을 안건 경로로 만들려면 설정 `meeting.agenda_summary` 를 켭니다(제품 스위치와 같은 조립). 기록 `agenda` 에 단계별 대체 사유가 실립니다 — 대체도 영역으로는 성공이라 채점 전에 이것부터 셉니다 |
 | `summary_loss` | 전사 세션 하나 | 실시간 분류의 누적 명제를 `MeetingInputDto`으로 옮긴 뒤 제품 관계+요약 경로 | 병합 전 `analysis` 결과를 기준선으로 가리키는 비교만 받습니다. 누적 원장은 `live`와 같은 근사입니다 |
 | `project_relation` | 회의 명제·프로젝트 스냅숏·명제별 후보를 고정한 JSON 하나(`benchmarks/project/cases.py`) | 제품 회의 생성기의 프로젝트 대비 호출과 `screen_project_relations` | 후보 수집(색인·그래프)은 재지 않습니다. 회의 입력 규칙은 회의 자리와 같은 로더를 씁니다 |
 | `project_summary` | 프로젝트 분석 요청 JSON 하나 | 제품 `ProjectGenerationService` | 모델을 안 부르고 끝나는 실패(불완전한 스냅숏 등)도 운영과 같은 실패 코드로 기록합니다 |
@@ -218,7 +218,7 @@ uv run python -m benchmarks judge-agreement <판정자 A 폴더> <판정자 B �
 
   | 자리 | 과제 |
   |---|---|
-  | `chat`·`live`·`meeting_evaluation` | 분해(1) → 라벨(2): 주장 헛것률·라벨 분포·인용 정확도 |
+  | `chat`·`live` | 분해(1) → 라벨(2): 주장 헛것률·라벨 분포·인용 정확도 |
   | `meeting_summary` | 분해·라벨, 그리고 기준 요약 분해·라벨 → 뒷받침된 기준 주장의 포함(3): 정보 손실률 |
   | `summary_loss` | `meeting_summary` 과제 + 병합 전 전체 전사 요약과 누적 명제 요약의 순서 교환 짝비교(5): 손실 원인·요약 선호·순서 일관성 |
   | `meeting_relation`·`project_relation` | 규칙 층(허용 방향·인용 범위·PROPOSED 인용)을 통과한 관계의 타당성(4) |

@@ -1,6 +1,6 @@
 import asyncio
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from typing import Any
 
 from langchain_core.messages import AnyMessage, HumanMessage
@@ -21,7 +21,7 @@ from heymoa.application.dto.meeting_analysis.assignment import (
     AssignmentDraftsDto,
     AssignmentInputDto,
 )
-from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, MeetingProposalDto
+from heymoa.application.dto.meeting_analysis.input import MeetingProposalDto
 from heymoa.application.dto.meeting_analysis.project_relation import (
     ProjectRelationDraftsDto,
     ProjectRelationInputDto,
@@ -31,9 +31,8 @@ from heymoa.application.dto.meeting_analysis.refinement import (
     LinkInputDto,
     LinkPurpose,
 )
-from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, EvaluationDraftsDto
+from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.policies.judgement import KindCriteria
 from heymoa.application.policies.meeting_analysis import (
     MeetingAnalysisPolicy,
     MeetingCall,
@@ -52,13 +51,12 @@ from heymoa.infrastructure.agent.analysis.agenda import (
     synthesis_output,
 )
 from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOutput
-from heymoa.infrastructure.agent.analysis.outputs.meeting import EvaluationOutput
 from heymoa.infrastructure.agent.analysis.outputs.project_relation import ProjectRelationOutput
 from heymoa.infrastructure.agent.analysis.relation_links import link_output, render_links
 from heymoa.infrastructure.llm.failures import FailureKind, translate
-from heymoa.infrastructure.llm.prompts import PerRun, PromptSource, Stable, call_linked
+from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.llm.registry import ModelRegistry
-from heymoa.infrastructure.llm.template import Sections, assemble, assemble_input_first
+from heymoa.infrastructure.llm.template import assemble
 from heymoa.infrastructure.observability import (
     ABORTED,
     ERROR,
@@ -68,7 +66,6 @@ from heymoa.infrastructure.observability import (
     measure,
 )
 from heymoa.infrastructure.observability.meeting_analysis import MeetingAnalysisObserver
-from heymoa.infrastructure.rendering.meeting import render_meeting, render_rubric
 from heymoa.infrastructure.rendering.meeting_assignments import render_assignment_input
 from heymoa.infrastructure.rendering.meeting_project_relations import (
     render_project_relation_input,
@@ -78,14 +75,6 @@ INPUT_SLOT = "input"
 """프롬프트가 분석 입력 JSON 을 끼울 슬롯 이름입니다. 슬롯이 없으면 지시 뒤 사람 메시지로 갑니다."""
 
 __all__ = ["LangChainMeetingGenerator"]
-
-type _Layout = Callable[[str, Sections], tuple[Stable, PerRun]]
-"""지시와 입력을 메시지로 늘어놓는 순서입니다."""
-
-
-def _instructions_first(text: str, sections: Sections) -> tuple[Stable, PerRun]:
-    return assemble(text, sections, trailing=HumanMessage)
-
 
 logger = logging.getLogger(__name__)
 
@@ -100,37 +89,14 @@ class LangChainMeetingGenerator:
         observer: MeetingAnalysisObserver | None = None,
         *,
         relations: RelationPolicy,
-        decision: KindCriteria | None = None,
     ) -> None:
-        """`decision` 은 고정 루브릭이 결정의 정의로 싣는 실시간 판정의 기준입니다. 루브릭을 켜면 필요합니다.
-
-        `relations` 는 관계 다듬기 호출에 싣는 관계 종류의 정의입니다.
-        """
+        """`relations` 는 관계 다듬기 호출에 싣는 관계 종류의 정의입니다."""
         self._policy = policy
         self._relations = relations
         self._observer = observer
         self._models = models
         self._prompts = prompts
         self._callbacks = callbacks
-        self._meeting_layout: _Layout = (
-            assemble_input_first if policy.shared_input_first else _instructions_first
-        )
-        """같은 회의 입력을 나누는 호출의 배치입니다. 나머지 호출은 입력이 저마다라 지시가 앞에 섭니다."""
-        self._evaluation_layout = self._rubric_layout(decision)
-
-    async def generate_evaluation(
-        self, inputs: MeetingInputDto, run_id: Tsid
-    ) -> EvaluationDraftsDto:
-        evaluation = await self._generate(
-            render_meeting(inputs),
-            self._policy.evaluation,
-            EvaluationOutput,
-            AnalysisRegion.EVALUATION,
-            run_id,
-            "evaluation",
-            layout=self._evaluation_layout,
-        )
-        return evaluation.to_drafts()
 
     async def link_relations(self, inputs: LinkInputDto, run_id: Tsid) -> LinkDraftsDto:
         spec = {
@@ -147,17 +113,6 @@ class LangChainMeetingGenerator:
             f"relation_{inputs.purpose.value}",
         )
         return links.to_drafts()
-
-    def _rubric_layout(self, decision: KindCriteria | None) -> _Layout:
-        """고정 루브릭을 켜면 평가 지시 뒤에 루브릭을 붙입니다. 끄면 관계와 같은 배치 그대로입니다."""
-        evaluation = self._policy.evaluation
-        if not evaluation.fixed_rubric:
-            return self._meeting_layout
-        if decision is None:
-            raise ValueError("고정 루브릭에는 결정 정의가 필요합니다")
-        rubric = render_rubric(evaluation.rubric, decision)
-        layout = self._meeting_layout
-        return lambda text, sections: layout(f"{text.rstrip()}\n\n{rubric}", sections)
 
     async def generate_assignments(
         self, inputs: AssignmentInputDto, run_id: Tsid
@@ -247,8 +202,6 @@ class LangChainMeetingGenerator:
         run_id: Tsid,
         call: str,
         history: Sequence[AnyMessage] = (),
-        *,
-        layout: _Layout = _instructions_first,
     ) -> T:
         """`call` 은 호출 하나의 이름입니다. 한 영역 안의 호출 여럿을 지표·trace 가 이것으로 가릅니다."""
         callbacks = self._callbacks()
@@ -257,7 +210,7 @@ class LangChainMeetingGenerator:
                 require_input_budget(rendered, self._policy)
                 with metrics.stage(MODEL):
                     response = await self._invoke(
-                        rendered, spec, schema, region, call, run_id, callbacks, history, layout
+                        rendered, spec, schema, region, call, run_id, callbacks, history
                     )
                 raw = response.get("raw") if isinstance(response, dict) else None
                 metrics.record_usage(getattr(raw, "usage_metadata", None), getattr(raw, "id", None))
@@ -293,7 +246,6 @@ class LangChainMeetingGenerator:
         run_id: Tsid,
         callbacks: list[Any],
         history: Sequence[AnyMessage],
-        layout: _Layout,
     ) -> Any:
         # SDK가 숨겨서 반복하지 않게 하고, YAML에 드러난 예산만 사용합니다.
         model = self._models.chat_model(spec, max_retries=0)
@@ -313,7 +265,7 @@ class LangChainMeetingGenerator:
             method="json_schema",
             include_raw=True,
         )
-        messages = layout(prompt.text, {INPUT_SLOT: rendered})
+        messages = assemble(prompt.text, {INPUT_SLOT: rendered}, trailing=HumanMessage)
         retry = self._policy.retry
         for attempt in range(1, retry.max_attempts + 1):
             try:

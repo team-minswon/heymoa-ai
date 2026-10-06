@@ -44,7 +44,6 @@ def _used_prompts() -> set[str]:
             load_policies().meeting_analysis.relation_connect.prompt,
             load_policies().meeting_analysis.assignments.prompt,
             load_policies().meeting_analysis.project_relations.prompt,
-            load_policies().meeting_analysis.evaluation.prompt,
             load_policies().meeting_analysis.agenda_segmentation.prompt,
             load_policies().meeting_analysis.agenda_reading.prompt,
             load_policies().meeting_analysis.decision_synthesis.prompt,

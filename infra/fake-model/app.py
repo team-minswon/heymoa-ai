@@ -509,26 +509,6 @@ def _links(text: str) -> dict[str, Any]:
     }
 
 
-def _evaluation(rendered: dict[str, Any]) -> dict[str, Any]:
-    labels = [item["label"] for item in _labelled(rendered)][:1]
-    return {
-        "observations": [
-            {
-                "axis": "DECISION_CLARITY",
-                "observation": "짝 확인용 관찰입니다",
-                "suggestion": "짝 확인용 제안입니다",
-                "proposals": labels,
-                "citations": _first_utterance(rendered),
-            }
-        ]
-        if labels
-        else [],
-        "scope": "짝 확인용 범위",
-        "criteria": "짝 확인용 기준",
-        "unavailable_reason": None,
-    }
-
-
 def _summary(rendered: dict[str, Any]) -> dict[str, Any]:
     """클러스터마다 단락 하나, 단락마다 첫 구성원과 첫 관계를 말하는 문장 하나입니다."""
     clusters = rendered.get("clusters") or []
@@ -611,14 +591,6 @@ _PROJECT_KINDS = {
 """충돌과 할 일 변경이 서버까지 가는지 보려고 고른 종류입니다. 나머지 같은 종류는 재언급입니다."""
 
 
-def _labelled(rendered: dict[str, Any]) -> list[dict[str, Any]]:
-    return [item for group in (rendered.get("proposals") or {}).values() for item in group]
-
-
-def _first_utterance(rendered: dict[str, Any]) -> list[int]:
-    return [item["number"] for item in rendered.get("utterances") or []][:1]
-
-
 def _judged(citations: list[int]) -> dict[str, Any]:
     return {"judgment": "PROPOSED", "reason": "짝 확인용 관계입니다", "citations": citations}
 
@@ -634,7 +606,6 @@ def _assignee(rendered: dict[str, Any]) -> dict[str, int | None] | None:
 
 
 MEETING_OUTPUTS = {
-    "EvaluationOutput": _evaluation,
     "SummaryOutput": _summary,
     "AssignmentOutput": _assignments,
     "ProjectRelationOutput": _project_relations,

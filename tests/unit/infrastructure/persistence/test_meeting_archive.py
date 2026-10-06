@@ -3,15 +3,11 @@ from dataclasses import replace
 from hashlib import sha256
 from typing import Any
 
-import pytest
-
 from heymoa.application.dto.meeting_analysis.input import ProposalReferenceDto
 from heymoa.application.dto.meeting_analysis.result import (
+    EVALUATION_RETIRED,
     AnalysisRegion,
     ContextAdditionDto,
-    EvaluationAxis,
-    EvaluationObservationDto,
-    EvaluationResultDto,
     MeetingRelationDto,
     RegionSuccessDto,
     RelationResultDto,
@@ -157,59 +153,40 @@ def test_요약_왕복은_보관_본문을_바꾸지_않습니다() -> None:
     assert decode_region(encode_region(first)) == first
 
 
-@pytest.mark.parametrize(
-    ("region", "result", "digest"),
-    [
-        (
-            AnalysisRegion.RELATIONS,
-            RelationResultDto(
-                (
-                    ContextAdditionDto(
-                        ProposalReferenceDto(Tsid(1), 2),
-                        "맥락",
-                        (Tsid(31),),
-                        RelationJudgment.PROPOSED,
-                    ),
-                ),
-                (
-                    MeetingRelationDto(
-                        ProposalReferenceDto(Tsid(1), 2),
-                        ProposalReferenceDto(Tsid(4), 1),
-                        MeetingRelationKind.IMPLEMENTS,
-                        RelationJudgment.UNCERTAIN,
-                        "이유",
-                        (),
-                        "결정 실행",
-                        1,
-                    ),
-                ),
-            ),
-            "0aff23642dba2496a9f075aeb74492c8c71fe27a9bad660b66b821c5f6a759b0",
-        ),
-        (
-            AnalysisRegion.EVALUATION,
-            EvaluationResultDto(
-                (
-                    EvaluationObservationDto(
-                        EvaluationAxis.DECISION_CLARITY,
-                        "관찰",
-                        "제안",
-                        (ProposalReferenceDto(Tsid(3), 1),),
-                        (Tsid(31),),
-                    ),
-                ),
-                "범위",
-                "기준",
-                None,
-            ),
-            "83df07460dedd06eba88759d3adade3b417a85ad9c5f197c6a022f1636c42786",
-        ),
-    ],
-    ids=["RELATIONS", "EVALUATION"],
-)
-def test_기존_두_영역의_보관_본문은_바이트_단위로_같습니다(
-    region: AnalysisRegion, result: Any, digest: str
-) -> None:
+def test_기존_관계_영역의_보관_본문은_바이트_단위로_같습니다() -> None:
     """요약 영역을 더하기 전(pro-34 `14748935`)의 같은 입력에서 잰 digest 입니다."""
-    archived = archive_region(region, RegionSuccessDto(Tsid(9), result))
-    assert archived.body is not None and sha256(archived.body).hexdigest() == digest
+    result = RelationResultDto(
+        (
+            ContextAdditionDto(
+                ProposalReferenceDto(Tsid(1), 2), "맥락", (Tsid(31),), RelationJudgment.PROPOSED
+            ),
+        ),
+        (
+            MeetingRelationDto(
+                ProposalReferenceDto(Tsid(1), 2),
+                ProposalReferenceDto(Tsid(4), 1),
+                MeetingRelationKind.IMPLEMENTS,
+                RelationJudgment.UNCERTAIN,
+                "이유",
+                (),
+                "결정 실행",
+                1,
+            ),
+        ),
+    )
+    archived = archive_region(AnalysisRegion.RELATIONS, RegionSuccessDto(Tsid(9), result))
+    assert (
+        archived.body is not None
+        and sha256(archived.body).hexdigest()
+        == "0aff23642dba2496a9f075aeb74492c8c71fe27a9bad660b66b821c5f6a759b0"
+    )
+
+
+def test_옛_평가_성공_보관본은_퇴역_실패로_읽습니다() -> None:
+    from heymoa.application.dto.meeting_analysis.run import ArchivedRegionDto
+
+    body = b'{"format_version":1,"observations":[],"scope":"s","criteria":"c"}'
+    stored = encode_region(ArchivedRegionDto(AnalysisRegion.EVALUATION, Tsid(9), body, None))
+    assert decode_region(stored) == ArchivedRegionDto(
+        AnalysisRegion.EVALUATION, None, None, EVALUATION_RETIRED
+    )

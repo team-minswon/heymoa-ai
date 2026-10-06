@@ -8,7 +8,7 @@ from benchmarks.grading.seats import RUBRIC_OF, subjects_of
 from benchmarks.report.measures.latency import latency_measure as _latency
 from benchmarks.settings import DEFAULT_SETTINGS, load_settings
 
-MEETING = (Workflow.MEETING_RELATION, Workflow.MEETING_EVALUATION, Workflow.MEETING_SUMMARY)
+MEETING = (Workflow.MEETING_RELATION, Workflow.MEETING_SUMMARY)
 
 
 @pytest.mark.parametrize("workflow", MEETING, ids=str)

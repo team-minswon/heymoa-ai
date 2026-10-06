@@ -10,7 +10,6 @@ from typing import Any
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.dto.meeting_analysis.run import ArchivedRegionDto
 from heymoa.infrastructure.server.schemas.meeting_results import (
-    MeetingEvaluationBody,
     MeetingRelationsBody,
     MeetingSummaryBody,
 )
@@ -18,9 +17,7 @@ from heymoa.infrastructure.server.schemas.meeting_results import (
 __all__ = ["parse_archived_result"]
 
 
-def parse_archived_result(
-    archived: ArchivedRegionDto,
-) -> MeetingRelationsBody | MeetingEvaluationBody | MeetingSummaryBody:
+def parse_archived_result(archived: ArchivedRegionDto) -> MeetingRelationsBody | MeetingSummaryBody:
     """보관 형식만 옮깁니다. 현재 관계 enum이나 모델로 과거 결과를 다시 판정하지 않습니다."""
     if archived.body is None:
         raise ValueError("성공 결과의 보관 본문이 없습니다")
@@ -36,7 +33,7 @@ def parse_archived_result(
             return _relations(value, version)
         if archived.region is AnalysisRegion.SUMMARY:
             return _summary(value)
-        return _evaluation(value)
+        raise ValueError(f"성공 본문을 보내지 않는 영역입니다: {archived.region.value}")
     except (KeyError, TypeError) as error:
         raise ValueError("보관 결과의 필드 형식이 올바르지 않습니다") from error
 
@@ -140,11 +137,3 @@ def _with_wire_references(value: Any) -> Any:
     if isinstance(value, list):
         return [_with_wire_references(item) for item in value]
     return value
-
-
-def _evaluation(value: dict[str, Any]) -> MeetingEvaluationBody:
-    observations = [
-        dict(item, proposals=[_reference(ref) for ref in item["proposals"]])
-        for item in value["observations"]
-    ]
-    return MeetingEvaluationBody.model_validate(dict(value, observations=observations))

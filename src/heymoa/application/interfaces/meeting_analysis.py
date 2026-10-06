@@ -21,7 +21,6 @@ from heymoa.application.dto.meeting_analysis.relations_drafts import RelationsDr
 from heymoa.application.dto.meeting_analysis.report import TargetCollectionReportDto
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
-    EvaluationDraftsDto,
     MeetingRelationDto,
     RegionFailureDto,
     RegionResult,
@@ -82,13 +81,6 @@ class ProjectRelationGenerator(Protocol):
 
 
 class MeetingGenerator(ProjectRelationGenerator, Protocol):
-    async def generate_evaluation(
-        self, inputs: MeetingInputDto, run_id: Tsid
-    ) -> EvaluationDraftsDto:
-        """평가 영역의 출력을 라벨 그대로의 초안으로 받습니다. 해석·선별은 호출자가 합니다.
-        파싱·호출 실패와 취소는 전파합니다."""
-        ...
-
     async def generate_assignments(
         self, inputs: AssignmentInputDto, run_id: Tsid
     ) -> AssignmentDraftsDto:

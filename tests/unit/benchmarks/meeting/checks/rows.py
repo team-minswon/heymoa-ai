@@ -20,7 +20,6 @@ __all__ = [
     "SAID_ACTION",
     "SAID_DECISION",
     "cluster",
-    "evaluation",
     "failed",
     "relation",
     "row",
@@ -66,23 +65,6 @@ def relation(
     }
 
 
-def evaluation(
-    axis: str = "REMAINING_QUESTIONS",
-    proposals: tuple[str, ...] = (DECISION,),
-    citations: tuple[str, ...] = (SAID_DECISION,),
-) -> dict[str, Any]:
-    observations = [
-        {
-            "axis": axis,
-            "observation": "관찰",
-            "suggestion": "제안",
-            "proposals": [_reference(p) for p in proposals],
-            "citations": list(citations),
-        }
-    ]
-    return {"observations": observations, "scope": "회의 전체", "criteria": "기준"}
-
-
 def cluster(ordinal: int, *members: str, agenda: str | None = None) -> dict[str, Any]:
     return {
         "ordinal": ordinal,
@@ -108,14 +90,11 @@ def summary(clusters: list[dict[str, Any]], mentioned: tuple[str, ...] = ()) -> 
 def row(
     relations: list[dict[str, Any]] | None = None,
     *,
-    evaluation_result: dict[str, Any] | None = None,
     summary_result: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     regions: dict[str, Any] = {}
     if relations is not None:
         regions["RELATIONS"] = {"result": {"contexts": [], "relations": relations}}
-    if evaluation_result is not None:
-        regions["EVALUATION"] = {"result": evaluation_result}
     if summary_result is not None:
         regions["SUMMARY"] = {"result": summary_result}
     return {"case_id": "01-deploy-execution", "ok": True, "regions": regions}

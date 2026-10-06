@@ -10,7 +10,6 @@ from pydantic import ValidationError
 
 from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOutput
 from heymoa.infrastructure.agent.analysis.outputs.items import ItemListOutput
-from heymoa.infrastructure.agent.analysis.outputs.meeting import EvaluationOutput
 from heymoa.infrastructure.agent.analysis.outputs.project_relation import ProjectRelationOutput
 from heymoa.infrastructure.agent.analysis.relation_links import LinksOutput
 
@@ -39,26 +38,10 @@ _PROJECT_LINK = {
     "conditions": None,
     "citations": [1],
 }
-_OBSERVATION = {
-    "axis": "DECISION_CLARITY",
-    "observation": "결정이 분명합니다",
-    "suggestion": "기한을 붙이세요",
-    "proposals": ["D1"],
-    "citations": [1],
-}
 
 
 def _links(*parents: object) -> dict[str, Any]:
     return {"parents": list(parents), "challenges": []}
-
-
-def _evaluation(*observations: object) -> dict[str, Any]:
-    return {
-        "observations": list(observations),
-        "scope": "현재 회의",
-        "criteria": "원본 근거",
-        "unavailable_reason": None,
-    }
 
 
 _CASES: list[tuple[type[ItemListOutput], str, Any, object, object]] = [
@@ -77,7 +60,6 @@ _CASES: list[tuple[type[ItemListOutput], str, Any, object, object]] = [
         _PROJECT_LINK,
         {**_PROJECT_LINK, "kind": "SUPERSEDES"},
     ),
-    (EvaluationOutput, "observations", _evaluation, _OBSERVATION, {**_OBSERVATION, "axis": "TONE"}),
 ]
 
 
@@ -114,13 +96,6 @@ def test_버린_프로젝트_관계는_초안에_수로_남습니다() -> None:
         {"relations": [_PROJECT_LINK, {**_PROJECT_LINK, "target": "P1"}], "task_changes": []}
     ).to_drafts()
     assert (len(drafts.relations), drafts.rejected) == (1, 1)
-
-
-def test_버린_평가_관찰은_초안에_수로_남습니다() -> None:
-    drafts = EvaluationOutput.model_validate(
-        _evaluation(_OBSERVATION, {**_OBSERVATION, "proposals": "D1"})
-    ).to_drafts()
-    assert (len(drafts.observations), drafts.rejected) == (1, 1)
 
 
 def test_봉투의_칸이_빠지면_지금처럼_호출이_실패합니다() -> None:

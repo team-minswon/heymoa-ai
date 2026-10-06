@@ -1,23 +1,20 @@
-"""회의 뒤 분석 그래프. 영역 셋을 의존이 허락하는 만큼 함께 돌리고 서버 순서대로 냅니다.
+"""회의 뒤 분석 그래프. 영역을 의존이 허락하는 만큼 함께 돌리고 서버 순서대로 냅니다.
 
     요약이 관계 위에 설 때 (안건 해석이 관계를 읽음)
-    START ─┬─ relations_lane[relations → summary] ─┬→ gate → END
-           └─ evaluation ──────────────────────────┘
+    START ─ relations_lane[relations → summary] ─→ gate → END
     요약이 관계를 읽지 않을 때 (기본)
-    START ─┬─ relations ──┬→ gate → END
-           ├─ evaluation ─┤
-           └─ summary ────┘
+    START ─┬─ relations ─┬→ gate → END
+           └─ summary ───┘
 
-평가는 관계를 읽지 않아 관계와 함께 돕니다. 관계 → 요약을 하위 그래프 하나로 묶은 것은 평가가 오래 걸려도
-요약이 평가를 기다리지 않게 하려는 것입니다 — 한 단계의 노드는 모두 끝나야 다음 단계로 넘어갑니다.
-`gate` 는 관계가 실패하면 요약을 같은 사유로 닫습니다.
+`gate` 는 관계가 실패하면 요약을 같은 사유로 닫습니다. 더 만들지 않는 EVALUATION 은 그래프 밖에서
+모델 없이 닫습니다.
 
 노드는 application 의 영역 단계만 부르고, 실패·시간 상한은 그 단계 안에서 사유 코드로 바뀝니다. 영역이
 끝나면 노드가 결과를 흘려보내고, 바깥은 앞 영역이 다 나올 때까지 붙잡았다가 영역 순서대로 냅니다.
 """
 
 import time
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, Callable, Iterator
 from contextlib import aclosing
 from typing import Any, TypedDict
 
@@ -39,6 +36,7 @@ from heymoa.application.services.meeting_analysis.meeting_generation_service imp
     Outcome,
     close_summary,
     require_relations,
+    retired_outcomes,
 )
 from heymoa.infrastructure.observability import Callbacks
 from heymoa.infrastructure.observability.meeting_analysis import MeetingAnalysisObserver
@@ -88,9 +86,10 @@ class LangGraphMeetingGeneration:
         """
         require_relations(job)
         order = [region for region in AnalysisRegion if region in job.requested]
+        held: dict[AnalysisRegion, Outcome[RegionResult]] = dict(retired_outcomes(job))
         if failure is not None:
             for region in order:
-                yield region, failure
+                yield region, held.get(region, failure)
             return
         config: RunnableConfig = {
             "callbacks": self._callbacks(),
@@ -98,14 +97,23 @@ class LangGraphMeetingGeneration:
             "metadata": {"run_key": str(job.run_id)},
         }
         state: _State = {"job": job, "deadline": self._generation.find_deadline()}
-        held: dict[AnalysisRegion, Outcome[RegionResult]] = {}
+        for item in _release(order, held):
+            yield item
         stream = self._graph.astream(state, config, stream_mode="custom", subgraphs=True)
         async with aclosing(stream) as chunks:
             async for _, (region, outcome) in chunks:
                 held[region] = outcome
-                while order and order[0] in held:
-                    first = order.pop(0)
-                    yield first, held.pop(first)
+                for item in _release(order, held):
+                    yield item
+
+
+def _release(
+    order: list[AnalysisRegion], held: dict[AnalysisRegion, Outcome[RegionResult]]
+) -> Iterator[_Emitted]:
+    """앞 영역이 모두 나온 것부터 영역 순서대로 꺼냅니다."""
+    while order and order[0] in held:
+        first = order.pop(0)
+        yield first, held.pop(first)
 
 
 def _build_graph(
@@ -113,7 +121,6 @@ def _build_graph(
 ) -> Any:
     observe = _observing(observer)
     graph = StateGraph(_State)
-    graph.add_node("evaluation", _evaluation_node(generation, observe))
     graph.add_node("gate", _gate_node)
     if generation.summary_follows_relations:
         lane = StateGraph(_State)
@@ -123,11 +130,11 @@ def _build_graph(
         lane.add_edge("relations", "summary")
         lane.add_edge("summary", END)
         graph.add_node("relations_lane", lane.compile())
-        branches = ["relations_lane", "evaluation"]
+        branches = ["relations_lane"]
     else:
         graph.add_node("relations", _relations_node(generation, observe))
         graph.add_node("summary", _summary_node(generation, observe))
-        branches = ["relations", "evaluation", "summary"]
+        branches = ["relations", "summary"]
     for branch in branches:
         graph.add_edge(START, branch)
     graph.add_edge(branches, "gate")
@@ -157,20 +164,6 @@ def _relations_node(generation: MeetingGenerationService, observe: _Observe) -> 
         observe(AnalysisRegion.RELATIONS, started, outcome)
         get_stream_writer()((AnalysisRegion.RELATIONS, outcome))
         return {"relations": outcome}
-
-    return node
-
-
-def _evaluation_node(generation: MeetingGenerationService, observe: _Observe) -> Any:
-    async def node(state: _State) -> _State:
-        job = state["job"]
-        if AnalysisRegion.EVALUATION not in job.requested:
-            return {}
-        started = time.perf_counter()
-        outcome = await generation.generate_evaluation(job, state["deadline"])
-        observe(AnalysisRegion.EVALUATION, started, outcome)
-        get_stream_writer()((AnalysisRegion.EVALUATION, outcome))
-        return {}
 
     return node
 
