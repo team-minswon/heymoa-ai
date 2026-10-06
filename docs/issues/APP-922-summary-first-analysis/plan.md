@@ -143,7 +143,8 @@ flowchart LR
   - `RelationSkip.ENDED` 는 지운다. 질의가 고른 회의와 신호로 온 회의 모두 판정할 것이 있다
   - 폴링이 회의마다 색인 전체를 판정 기록과 맞대지 않게 진행 행에 판정 대기 표시를 둔다(마이그레이션 0028: `relation_mark` · `relation_drained_mark` · `relation_marked_at`, 부분 색인 `ix_live_context_progress_relation_pending`). 색인에 열린 명제를 넣는 트랜잭션이 번호를 올리고, 폴링은 표시된 회의를 오래 기다린 순으로 집어 남은 것이 없으면 읽은 번호까지 지운다. 시각 대신 번호를 쓰는 것은 지우는 사이 다시 표시된 것을 잃지 않으려는 것이다
   - **배포 때 지난 회의를 소급 판정하지 않는다**(사용자 결정) — 0028 은 경계가 없는 회의만 표시한다
-  - 폴링 흐름이 `delivery_limit` 번 잇달아 실패하면 남은 도착을 판정받은 것으로 적고 표시를 지운다. 원장 거절(4xx · 정책에 없는 관계, `RelationLedgerRejectedError`)은 다시 하지 않고 바로 버린다. 끝난 회의마다 남은 도착 수를 지표로 그린다
+  - 실패한 회의는 `relation_poll_seconds` 부터 두 배씩 `relation_backoff_max_seconds` 까지 물러나며 다시 돈다. 일시 장애(5xx · 시간 초과 · 연결 · 401/408/429 · 읽지 못한 응답)로는 버리지 않는다. 원장 거절(400 · 404 `NOTE_NOT_FOUND` · 원장이 받지 않는 사건 종류 · 정책에 없는 관계, `RelationLedgerRejectedError`)과 첫 실패부터 `relation_retry_window_seconds`(6 시간)가 지난 경우만 남은 도착을 판정받은 것으로 적고 표시를 지운다. 끝난 회의마다 남은 도착 수를 지표로 그린다
+  - 서버가 끝을 알리지 않은 채 전사가 `idle_lane_stop_seconds`(24 시간) 넘게 멈춘 회의는 lane 을 `STOPPED_IDLE` 로 내리고, 목록이 새 전사나 끝을 실으면 되살린다. 0028 에 `created_at` 과 lane 제약의 새 상태를 더한다
   - `stage.py` 에서 열린 관계를 후보 질의 앞에서 읽어 `compose_candidates` 가 이어진 명제(방향 무관)를 빼고, 같은 바퀴의 앞 도착이 가리킨 반대 방향 답은 반영 때 `ALREADY_LINKED` 로 버린다
   - 폴링 최적화: live dispatch 가 할 일 없다고 읽은 회의는 목록의 전사 번호 · 종료 여부가 그대로이고 대기 칸이 다시 들 시각 전이면 진행 상태를 다시 읽지 않는다(`IdleNotes`)
 - 검증: `uv run pytest tests/unit/application/relations tests/unit/application/live/dispatch` · 통합(직렬) `tests/integration/test_live_context_persistence.py tests/integration/test_migrations.py tests/integration/test_context_index.py tests/integration/test_live_context_dispatch.py`
