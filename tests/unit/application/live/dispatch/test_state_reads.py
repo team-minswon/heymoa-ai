@@ -72,17 +72,14 @@ async def test_회의가_끝나면_다시_읽습니다() -> None:
     assert repository.state_reads == 2
 
 
-async def test_대기_칸이_다시_들_시각이_되면_다시_읽습니다() -> None:
-    """목록은 그대로여도 실패한 구간이 시간이 되면 다시 듭니다."""
-    clock = _Now()
-    repository = _repository(next_waiting_at=NOW + timedelta(seconds=30))
-    service = _dispatch(FakeLiveSource((IDLE,), {NOTE: EMPTY}), repository, clock)
+async def test_대기_칸이_남은_회의는_tick_마다_읽습니다() -> None:
+    """대기 칸의 다시 들 시각은 운영자 명령(`live_reprocess.py`)이 DB 에서 당길 수 있어 기억으로 건너뛰지 않습니다."""
+    repository = _repository(next_waiting_at=NOW + timedelta(seconds=120))
+    service = _dispatch(FakeLiveSource((IDLE,), {NOTE: EMPTY}), repository)
+
     await _ticks(service, 3)
 
-    clock.now = NOW + timedelta(seconds=30)
-    await _ticks(service, 1)
-
-    assert repository.state_reads == 2
+    assert repository.state_reads == 3
 
 
 async def test_프로세스가_다시_뜨면_처음부터_읽습니다() -> None:

@@ -22,7 +22,7 @@ class _Idle:
     max_sequence: int
     ended: bool
     until: datetime | None
-    """대기 칸이 다시 들거나 멈춘 lane 으로 내릴 시각입니다. 그때부터는 다시 읽습니다."""
+    """멈춘 lane 으로 내릴 시각입니다. 그때부터는 다시 읽습니다."""
 
 
 class IdleNotes:
@@ -53,17 +53,19 @@ class IdleNotes:
         """할 일 없다고 거른 회의를 적습니다. 다른 까닭으로 쉬는 회의는 적지 않고 잊습니다.
 
         읽을 전사가 아예 없을 때만 적습니다. 꼬리가 게이트 시간을 기다려 쉬는 회의는 목록이 그대로여도
-        시간이 되면 읽어야 합니다.
+        시간이 되면 읽어야 합니다. 대기 칸이 남은 회의도 적지 않습니다 — 다시 들 시각을 운영자 명령이 DB 에서
+        당기면 이 기억은 그것을 모른 채 옛 시각까지 건너뜁니다.
         """
         discovery = candidate.discovery
-        if discovery is None or not _has_nothing_to_do(candidate, state):
+        if (
+            discovery is None
+            or state.next_waiting_at is not None
+            or not _has_nothing_to_do(candidate, state)
+        ):
             self.forget(candidate.note_id)
             return
-        deadlines = [
-            at for at in (state.next_waiting_at, self._stop_at(candidate, state)) if at is not None
-        ]
         self._notes[candidate.note_id] = _Idle(
-            discovery.max_sequence, discovery.meeting_ended, min(deadlines, default=None)
+            discovery.max_sequence, discovery.meeting_ended, self._stop_at(candidate, state)
         )
 
     def forget(self, note_id: Tsid) -> None:
