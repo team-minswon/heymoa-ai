@@ -11,19 +11,18 @@
 기록합니다 — 기록이 빠지면 같은 명제를 한 번 더 물을 뿐이지만, 먼저 기록하고 이력을 못 쓰면 판정을 잃습니다.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 import anyio
 
 from heymoa.application.dto.live.proposal import ProposalDto
 from heymoa.application.dto.relations import RelationCountsDto, RelationQueryDto
-from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.proposal_index import ProposalIndexReader, RelatedQueryDto
 from heymoa.application.interfaces.relations import (
     RelationEventRepository,
     RelationJudge,
-    RelationLedgerConflictError,
     RelationQueueRepository,
 )
 from heymoa.application.policies.classification import RetrievalPolicy
@@ -107,6 +106,8 @@ class RelationCycleOutcome:
 class RelationRound:
     """판정 전에 읽어 둔 것입니다. 도착마다의 판정은 이것만 봅니다."""
 
+    key: Tsid
+    """이 바퀴의 식별자입니다. 원장 덧붙이기의 멱등 키라 바퀴마다 새로 땁니다."""
     cycle: RelationCycle
     history: tuple[RelationEventVo, ...]
     reactions: tuple[RelationEventVo, ...]
@@ -144,10 +145,13 @@ class RelationStage:
         policy: RelationPolicy,
         index: ProposalIndexReader,
         ranking: RetrievalPolicy,
+        *,
+        identifier: Callable[[], Tsid] = new_tsid,
     ):
         """Args:
         index: 실시간 분류가 후보를 고르는 색인입니다. 관계 후보의 검색 몫도 여기서 고릅니다.
         ranking: 분류 선별의 축 가중치입니다(`live.yml` 의 `retrieval`). 같은 물음이라 같은 값을 씁니다.
+        identifier: 바퀴 식별자를 땁니다.
         """
         self._ledger = ledger
         self._arrivals = arrivals
@@ -155,6 +159,7 @@ class RelationStage:
         self._policy = policy
         self._index = index
         self._ranking = ranking
+        self._identifier = identifier
 
     @property
     def policy(self) -> RelationPolicy:
@@ -178,10 +183,10 @@ class RelationStage:
         return tuple(rank_proposals(pool, axes, self._ranking) for axes in measured)
 
     async def begin_round(self, cycle: RelationCycle) -> RelationRound:
-        """이력을 읽고 끝점 변화에 반응합니다. 이력을 못 읽으면 올립니다.
+        """이력을 읽고 끝점 변화에 반응합니다. 이력을 못 읽으면 올려 이 바퀴를 판정하지 않습니다.
 
-        같은 판의 같은 반응이 이력에 이미 있으면 다시 만들지 않습니다. 충돌 뒤 다시 읽었을 때 다른 흐름이
-        같은 변화에 먼저 반응해 둔 자리입니다.
+        같은 판의 같은 반응이 이력에 이미 있으면 다시 만들지 않습니다. 앞 바퀴의 덧붙이기가 원장에는
+        들어갔는데 응답을 못 받아 실패로 끝난 자리입니다.
         """
         history = await self._ledger.find_all_by_note_id(cycle.note_id)
         recorded = set(history)
@@ -190,6 +195,7 @@ class RelationStage:
             reacted = react_to_change(_context(cycle, history, reactions), change, self._policy)
             reactions += [event for event in reacted if event not in recorded]
         return RelationRound(
+            self._identifier(),
             cycle,
             history,
             tuple(reactions),
@@ -223,42 +229,33 @@ class RelationStage:
     async def finish_round(
         self, round_: RelationRound, judged: Sequence[JudgedArrival]
     ) -> RelationCycleOutcome:
-        """판정을 도착 순서대로 사건으로 옮겨 한 번에 덧붙이고, 물은 도착을 판정받은 것으로 적습니다.
+        """판정을 도착 순서대로 사건으로 옮겨 원장에 한 번에 덧붙이고, 물은 도착을 판정받은 것으로 적습니다.
 
-        읽은 뒤 다른 흐름이 이력을 덧붙였으면 이력을 다시 읽어 판정은 그대로 한 번 더 덧붙입니다.
-        버리면 같은 도착을 다음 흐름이 또 묻습니다. 두 번째도 충돌하면 올립니다.
+        덧붙이기가 실패하면 올립니다. 실패한 묶음을 그대로 다시 보내지 않고, 다음 바퀴가 원장을 다시
+        읽어 들어간 도착을 건너뜁니다(`RelationRound.asked`). 원장이 거절한 사건은 사유만 셉니다.
         """
-        try:
-            return await self._write_round(round_, judged)
-        except RelationLedgerConflictError:
-            return await self._write_round(await self.begin_round(round_.cycle), judged)
-
-    async def _write_round(
-        self, round_: RelationRound, judged: Sequence[JudgedArrival]
-    ) -> RelationCycleOutcome:
         cycle = round_.cycle
         added = list(round_.reactions)
         rejections: list[AnswerRejection] = []
         for item in judged:
-            # 다시 읽은 이력에 이미 관계를 남긴 도착은 다른 흐름이 먼저 반영한 것입니다.
-            if (
-                item.query is None
-                or item.answers is None
-                or item.arrival.proposition in round_.asked
-            ):
+            if item.query is None or item.answers is None:
                 continue
             events, rejected = self._apply_answers(
                 cycle, round_.history, added, item.arrival, item.query, item.answers
             )
             added += events
             rejections += rejected
+        refused: tuple[str, ...] = ()
         if added:
-            await self._ledger.save_all(cycle.note_id, len(round_.history), added)
+            results = await self._ledger.save_all(cycle.note_id, round_.key, added)
+            refused = tuple(reason for reason in results if reason is not None)
         if judged:
             await self._arrivals.save_judged(
                 cycle.note_id, [item.arrival.proposition for item in judged]
             )
-        return RelationCycleOutcome(tuple(added), tuple(rejections), _count(judged, cycle.deferred))
+        return RelationCycleOutcome(
+            tuple(added), tuple(rejections), _count(judged, cycle.deferred, refused)
+        )
 
     def _apply_answers(
         self,
@@ -363,7 +360,9 @@ class RelationStage:
         return events
 
 
-def _count(judged: Sequence[JudgedArrival], deferred: int) -> RelationCountsDto:
+def _count(
+    judged: Sequence[JudgedArrival], deferred: int, refused: tuple[str, ...]
+) -> RelationCountsDto:
     failures = tuple(item.failure for item in judged if item.failure is not None)
     return RelationCountsDto(
         judged=sum(item.query is not None for item in judged),
@@ -372,6 +371,7 @@ def _count(judged: Sequence[JudgedArrival], deferred: int) -> RelationCountsDto:
         questions=sum(item.questions for item in judged),
         truncated_questions=sum(item.truncated_questions for item in judged),
         failure_types=failures,
+        ledger_rejections=refused,
     )
 
 

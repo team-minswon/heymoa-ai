@@ -211,9 +211,10 @@ class _Ledger(RelationEventRepository):
         return tuple(self.events.get(note_id, ()))
 
     async def save_all(
-        self, note_id: Tsid, expected_length: int, events: Sequence[RelationEventVo]
-    ) -> None:
+        self, note_id: Tsid, cycle_id: Tsid, events: Sequence[RelationEventVo]
+    ) -> tuple[str | None, ...]:
         self.events.setdefault(note_id, []).extend(events)
+        return (None,) * len(events)
 
 
 @dataclass(slots=True)

@@ -18,6 +18,7 @@ __all__ = [
     "RelationEventVo",
     "RelationEventType",
     "RelationHistoryError",
+    "RelationOriginVo",
     "RelationStateVo",
     "RelationStatus",
     "fold_relation_events",
@@ -115,6 +116,15 @@ class RelationEdgeVo:
 
 
 @dataclass(frozen=True, slots=True)
+class RelationOriginVo:
+    """병합으로 옮겨 오기 전의 관계와 그때 두 끝점의 판입니다."""
+
+    edge: RelationEdgeVo
+    source_revision: int
+    target_revision: int
+
+
+@dataclass(frozen=True, slots=True)
 class RelationEventVo:
     type: RelationEventType
     edge: RelationEdgeVo
@@ -124,7 +134,7 @@ class RelationEventVo:
     reason: str = ""
     keep: bool = True
     """`REJUDGED`에서만 뜻이 있습니다. 재판정이 관계를 유지하는지입니다."""
-    origin: RelationEdgeVo | None = None
+    origin: RelationOriginVo | None = None
     """병합으로 옮겨 온 관계의 원래 끝점입니다."""
 
     def __post_init__(self) -> None:

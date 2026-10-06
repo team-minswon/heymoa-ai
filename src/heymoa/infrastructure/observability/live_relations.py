@@ -1,4 +1,5 @@
 import logging
+from collections import Counter
 
 from opentelemetry import metrics
 from opentelemetry.metrics import Meter
@@ -38,6 +39,10 @@ class LiveRelationObserver:
         """관계 없음으로 닫은 도착의 사유입니다. 재시도가 없어 이것이 잃은 판정의 전부입니다."""
         self._questions = self._meter.create_counter("heymoa.live_context.relation_question")
         """잘린 물음이 물은 물음의 1할을 넘으면 질문 수 상한을 다시 봅니다(ADR 2026-09-28)."""
+        self._ledger_rejections = self._meter.create_counter(
+            "heymoa.live_context.relation_ledger_rejection"
+        )
+        """서버 원장이 사유(`reason`)별로 거절한 사건 수입니다. 거절된 사건은 다시 보내지 않습니다."""
         self._failing: dict[str, str] = {}
         """단계·회의별로 마지막에 낸 실패 종류입니다. 이번 주기에 안 난 것은 지웁니다."""
         self._current: dict[str, str] = {}
@@ -93,6 +98,8 @@ class LiveRelationObserver:
         ):
             if count:
                 self._questions.add(count, {"outcome": outcome})
+        for reason, count in Counter(counts.ledger_rejections).items():
+            self._ledger_rejections.add(count, {"reason": reason})
 
     def _fail(self, stage: str, error_type: str, note_id: str) -> None:
         self._failures.add(1, {"stage": stage, "error_type": error_type})

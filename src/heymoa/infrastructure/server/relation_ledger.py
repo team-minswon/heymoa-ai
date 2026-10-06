@@ -1,71 +1,79 @@
-"""관계 사건 이력을 heymoa-server에 읽고 씁니다. 이름만 옮기고 판정은 하지 않습니다.
+"""관계 사건 이력을 heymoa-server 원장에 읽고 씁니다. 이름만 옮기고 판정은 하지 않습니다.
 
-읽은 이력은 회의별로 기억합니다. 서버에는 이어 받는 자리가 없어 cycle 마다 전체를 받으면 회의
-전체로 제곱에 비례하고, 덧붙이기 응답이 이어 붙인 뒤의 이력 전체라 그것으로 기억을 갱신합니다.
-기억이 낡아도(사람이나 다른 인스턴스가 덧붙임) 덧붙이기가 읽은 길이로 막히므로 틀린 사건은 안
-들어가고, 그때 기억을 버려 다음에 전체를 다시 받습니다.
+읽은 이력은 회의별로 기억하고, 다음에는 마지막으로 받은 순번 뒤만 이어 받습니다. cycle 마다
+전체를 받으면 회의 전체로 제곱에 비례합니다. 덧붙인 사건도 다음 읽기가 이어 받으므로 덧붙이기는
+기억을 건드리지 않습니다.
 """
 
 from collections import OrderedDict
 from collections.abc import Sequence
 
 import httpx
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.relations import (
-    RelationEventRepository,
-    RelationLedgerConflictError,
-    RelationLedgerError,
-)
+from heymoa.application.interfaces.relations import RelationEventRepository, RelationLedgerError
+from heymoa.application.policies.relations import RelationPolicy
 from heymoa.domain.value_objects.relation_lifecycle import (
     Actor,
     RelationEdgeVo,
     RelationEventType,
     RelationEventVo,
-    RelationHistoryError,
+    RelationOriginVo,
 )
 from heymoa.infrastructure.server.live_mapping import to_wire_tsid
+from heymoa.infrastructure.server.schemas.envelope import SuccessResponse
 from heymoa.infrastructure.server.schemas.relations import (
+    RelationAppendBody,
+    RelationEndpointBody,
     RelationEventBody,
     RelationEventsRequest,
-    RelationEventsResponse,
+    RelationHistoryBody,
+    RelationOriginBody,
+    RelationStoredEventBody,
 )
 
 __all__ = ["HttpRelationLedger"]
 
-_STALE_HISTORY = "RELATION_EVENT_HISTORY_STALE"
+_PAGE_LIMIT = 500
+"""이력 한 쪽의 사건 수입니다. 전사 이어 읽기(`HttpLiveClient.load_segments`)와 같은 값입니다."""
+
+_UNSTATED_REASON = "UNSTATED"
+"""서버가 거절하면서 사유를 안 실었을 때 지표에 남기는 사유입니다."""
 
 _REMEMBERED_NOTES = 256
 """이력을 기억해 두는 회의 수입니다. 태스크 하나가 동시에 도는 회의보다 넉넉히 둡니다."""
 
 
 class HttpRelationLedger(RelationEventRepository):
-    def __init__(self, client: httpx.AsyncClient) -> None:
+    def __init__(self, client: httpx.AsyncClient, policy: RelationPolicy) -> None:
+        """Args:
+        policy: 관계 종류마다 정의의 이름과 버전을 사건에 실어 보내는 데 씁니다.
+        """
         self._client = client
-        self._histories: OrderedDict[Tsid, tuple[RelationEventVo, ...]] = OrderedDict()
+        self._policy = policy
+        self._histories: OrderedDict[Tsid, tuple[tuple[RelationEventVo, ...], int]] = OrderedDict()
 
     async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEventVo, ...]:
-        remembered = self._histories.get(note_id)
-        if remembered is not None:
-            self._histories.move_to_end(note_id)
-            return remembered
-        path = _path(note_id)
-        try:
-            response = await self._client.get(path)
-        except httpx.HTTPError as error:
-            raise RelationLedgerError(f"{path}: {type(error).__name__}") from error
-        return self._remember(note_id, _read_history(response, path))
+        # 읽다 실패하면 기억을 버려 다음에 처음부터 받습니다.
+        history, since = self._histories.pop(note_id, ((), 0))
+        page: int | None = since
+        while page is not None:
+            body = await self._read_page(note_id, page)
+            history = (*history, *(_to_event(item) for item in body.events))
+            since = body.events[-1].sequence if body.events else since
+            page = body.next_since
+        self._histories[note_id] = (history, since)
+        if len(self._histories) > _REMEMBERED_NOTES:
+            self._histories.popitem(last=False)
+        return history
 
     async def save_all(
-        self, note_id: Tsid, expected_length: int, events: Sequence[RelationEventVo]
-    ) -> None:
+        self, note_id: Tsid, cycle_id: Tsid, events: Sequence[RelationEventVo]
+    ) -> tuple[str | None, ...]:
         path = _path(note_id)
-        # 들어갔는지 모르는 실패도 있어, 성공한 응답으로 다시 채우기 전까지 기억을 믿지 않습니다.
-        self._histories.pop(note_id, None)
         request = RelationEventsRequest(
-            expected_relation_event_count=expected_length,
-            events=tuple(_to_body(event) for event in events),
+            cycle_key=to_wire_tsid(cycle_id), events=tuple(self._to_body(e) for e in events)
         )
         try:
             response = await self._client.post(
@@ -75,65 +83,84 @@ class HttpRelationLedger(RelationEventRepository):
             )
         except httpx.HTTPError as error:
             raise RelationLedgerError(f"{path}: {type(error).__name__}") from error
-        if response.status_code == 409 and _STALE_HISTORY in response.text:
-            raise RelationLedgerConflictError(f"{path}: 읽은 뒤 이력이 늘었습니다")
-        self._remember(note_id, _read_history(response, path))
+        results = _read(response, path, SuccessResponse[RelationAppendBody]).results
+        if len(results) != len(events):
+            raise RelationLedgerError(
+                f"{path}: 사건 {len(events)}건에 결과가 {len(results)}건 왔습니다"
+            )
+        return tuple(
+            None if item.status == "APPLIED" else item.reason or _UNSTATED_REASON
+            for item in results
+        )
 
-    def _remember(
-        self, note_id: Tsid, history: tuple[RelationEventVo, ...]
-    ) -> tuple[RelationEventVo, ...]:
-        self._histories[note_id] = history
-        self._histories.move_to_end(note_id)
-        if len(self._histories) > _REMEMBERED_NOTES:
-            self._histories.popitem(last=False)
-        return history
+    async def _read_page(self, note_id: Tsid, since: int) -> RelationHistoryBody:
+        path = _path(note_id)
+        try:
+            response = await self._client.get(path, params={"since": since, "limit": _PAGE_LIMIT})
+        except httpx.HTTPError as error:
+            raise RelationLedgerError(f"{path}: {type(error).__name__}") from error
+        return _read(response, path, SuccessResponse[RelationHistoryBody])
+
+    def _to_body(self, event: RelationEventVo) -> RelationEventBody:
+        rule = self._policy.relations.get(event.edge.kind)
+        if rule is None:
+            raise RelationLedgerError(f"정책에 없는 관계라 보낼 수 없습니다: {event.edge.kind}")
+        origin = event.origin
+        return RelationEventBody(
+            type=event.type.value,
+            actor=event.actor.value,
+            source=_endpoint(event.edge.source, event.source_revision),
+            target=_endpoint(event.edge.target, event.target_revision),
+            kind=event.edge.kind,
+            definition_version=rule.version,
+            label=rule.label,
+            reason=event.reason or None,
+            origin=None
+            if origin is None
+            else RelationOriginBody(
+                source=_endpoint(origin.edge.source, origin.source_revision),
+                target=_endpoint(origin.edge.target, origin.target_revision),
+                kind=origin.edge.kind,
+            ),
+        )
 
 
 def _path(note_id: Tsid) -> str:
     return f"/internal/v1/notes/{to_wire_tsid(note_id)}/relation-events"
 
 
-def _read_history(response: httpx.Response, path: str) -> tuple[RelationEventVo, ...]:
+def _endpoint(proposal_id: str, revision: int) -> RelationEndpointBody:
+    return RelationEndpointBody(proposal_id=proposal_id, revision=revision)
+
+
+def _read[B: BaseModel](
+    response: httpx.Response, path: str, envelope: type[SuccessResponse[B]]
+) -> B:
     if response.status_code != 200:
         raise RelationLedgerError(f"{path}: server가 {response.status_code}로 답했습니다")
     try:
-        body = RelationEventsResponse.model_validate_json(response.content)
-        return tuple(_to_event(item) for item in body.data)
-    except (ValidationError, ValueError, RelationHistoryError) as error:
-        raise RelationLedgerError(f"{path}: 이력을 읽지 못했습니다") from error
+        return envelope.model_validate_json(response.content).data
+    except ValidationError as error:
+        raise RelationLedgerError(f"{path}: 응답을 읽지 못했습니다") from error
 
 
-def _to_event(body: RelationEventBody) -> RelationEventVo:
-    origin = None
-    if body.origin_source_proposal_id and body.origin_target_proposal_id and body.origin_kind:
-        origin = RelationEdgeVo(
-            body.origin_source_proposal_id, body.origin_target_proposal_id, body.origin_kind
+def _to_event(body: RelationStoredEventBody) -> RelationEventVo:
+    origin = body.origin
+    try:
+        return RelationEventVo(
+            RelationEventType(body.type),
+            RelationEdgeVo(body.source.proposal_id, body.target.proposal_id, body.kind),
+            Actor(body.actor),
+            body.source.revision,
+            body.target.revision,
+            body.reason or "",
+            origin=None
+            if origin is None
+            else RelationOriginVo(
+                RelationEdgeVo(origin.source.proposal_id, origin.target.proposal_id, origin.kind),
+                origin.source.revision,
+                origin.target.revision,
+            ),
         )
-    return RelationEventVo(
-        RelationEventType(body.type),
-        RelationEdgeVo(body.source_proposal_id, body.target_proposal_id, body.kind),
-        Actor(body.actor),
-        body.source_revision,
-        body.target_revision,
-        body.reason,
-        body.keep,
-        origin,
-    )
-
-
-def _to_body(event: RelationEventVo) -> RelationEventBody:
-    origin = event.origin
-    return RelationEventBody(
-        type=event.type.value,
-        actor=event.actor.value,
-        kind=event.edge.kind,
-        source_proposal_id=event.edge.source,
-        source_revision=event.source_revision,
-        target_proposal_id=event.edge.target,
-        target_revision=event.target_revision,
-        reason=event.reason,
-        keep=event.keep,
-        origin_source_proposal_id=None if origin is None else origin.source,
-        origin_target_proposal_id=None if origin is None else origin.target,
-        origin_kind=None if origin is None else origin.kind,
-    )
+    except ValueError as error:
+        raise RelationLedgerError(f"사건 {body.sequence}을 읽지 못했습니다") from error

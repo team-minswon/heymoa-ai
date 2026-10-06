@@ -57,7 +57,6 @@ from heymoa.infrastructure.agent.analysis.relations_drafts_graph import LangGrap
 from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.container.adapters import build_async_sqs_client
 from heymoa.infrastructure.container.config import Settings
-from heymoa.infrastructure.container.live_lanes import relation_ledger
 from heymoa.infrastructure.injection import Registry
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.llm.prompts import (
@@ -98,6 +97,7 @@ from heymoa.infrastructure.server.meeting_requests import HttpMeetingAnalysisReq
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.infrastructure.server.project_notifier import HttpProjectResultNotifier
 from heymoa.infrastructure.server.project_requests import HttpProjectAnalysisRequests
+from heymoa.infrastructure.server.relation_ledger import HttpRelationLedger
 from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer, IntakeGate
 
 __all__ = [
@@ -203,7 +203,7 @@ def build_meeting_analysis(
                         generator,
                         policies.relations,
                         policies.meeting_analysis.relation_refinement,
-                        relation_ledger(runtime, server, registry),
+                        HttpRelationLedger(server, policies.relations),
                         RelatedRanking(proposals, policies.live.retrieval),
                         report_steps=partial(observer.report_steps, "refinement"),
                     ),

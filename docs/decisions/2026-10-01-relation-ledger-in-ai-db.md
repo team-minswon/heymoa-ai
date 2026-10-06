@@ -1,10 +1,13 @@
 ---
 date: 2026-10-01
 scope: service
-status: active
+status: superseded
 ---
 
 # 실시간 관계 원장은 heymoa-ai DB 의 작업 원장이고, 최종 관계는 회의 뒤 분석 본문으로 간다
+
+> APP-922 가 원장을 서버 하나로 바꿨다. `RELATION_LEDGER` 스위치와 DB 쓰기 경로는 지웠고 `relation_events`
+> 표는 되돌리기 여지로 남겼다(spec APP-922 §4).
 
 실시간 관계 흐름의 사건 이력은 heymoa-ai DB 의 `relation_events` 에 쓴다(APP-775). 이 원장은 AI 가 cycle
 사이에 관계 상태를 이어 가려고 쥐는 작업 원장이다. 최종 관계는 회의 뒤 분석의 RELATIONS callback 본문으로

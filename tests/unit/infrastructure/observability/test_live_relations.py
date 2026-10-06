@@ -20,6 +20,7 @@ _COUNTS = RelationCountsDto(
     questions=10,
     truncated_questions=4,
     failure_types=("TimeoutError",),
+    ledger_rejections=("UNKNOWN_REVISION", "UNKNOWN_REVISION"),
 )
 
 
@@ -54,4 +55,12 @@ def test_관계_없음으로_닫은_도착의_사유를_셉니다() -> None:
     _report(meter)
     assert meter.counters["heymoa.live_context.relation_judge_failure"].calls == [
         (1, {"error_type": "TimeoutError"})
+    ]
+
+
+def test_원장이_거절한_사건을_사유별로_셉니다() -> None:
+    meter = RecordingMeter()
+    _report(meter)
+    assert meter.counters["heymoa.live_context.relation_ledger_rejection"].calls == [
+        (2, {"reason": "UNKNOWN_REVISION"})
     ]

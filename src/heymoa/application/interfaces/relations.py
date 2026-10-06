@@ -19,7 +19,6 @@ __all__ = [
     "RelationJudge",
     "RelationJudgeError",
     "RelationEventRepository",
-    "RelationLedgerConflictError",
     "RelationLedgerError",
     "RelationClaimRepository",
     "UnjudgedNoteDto",
@@ -27,10 +26,10 @@ __all__ = [
 
 
 class RelationEventRepository(ABC):
-    """한 회의의 관계 이력입니다. 실시간 흐름의 작업 원장이고, 최종 관계는 회의 뒤 분석의
-    RELATIONS 본문으로 server 에 갑니다(`docs/decisions/2026-10-01-relation-ledger-in-ai-db.md`).
+    """한 회의의 관계 이력입니다. heymoa-server 관계 원장이 정본입니다(APP-922).
 
-    이력은 추가만 합니다. 부르는 쪽은 읽은 이력을 접어 현재 상태를 계산합니다.
+    이력은 추가만 합니다. 부르는 쪽은 읽은 이력을 접어 현재 상태를 계산합니다. 한 회의를 쓰는
+    쪽은 회의 담당(`RelationClaimRepository`)이 하나로 막습니다.
     """
 
     @abstractmethod
@@ -38,16 +37,15 @@ class RelationEventRepository(ABC):
 
     @abstractmethod
     async def save_all(
-        self, note_id: Tsid, expected_length: int, events: Sequence[RelationEventVo]
-    ) -> None:
-        """사건 묶음을 전부 덧붙이거나 하나도 덧붙이지 않습니다.
+        self, note_id: Tsid, cycle_id: Tsid, events: Sequence[RelationEventVo]
+    ) -> tuple[str | None, ...]:
+        """판정 바퀴 하나의 사건 묶음을 덧붙입니다. 원장은 사건마다 받거나 거절합니다.
 
         Args:
-            expected_length: 부르는 쪽이 읽은 이력 길이입니다. 그사이 다른 cycle이 덧붙였으면
-                쓰지 않습니다.
+            cycle_id: 판정 바퀴의 식별자입니다. 같은 값으로 다시 보내면 첫 결과를 그대로 받습니다.
 
-        Raises:
-            RelationLedgerConflictError: 저장된 이력 길이가 `expected_length`와 다를 때입니다.
+        Returns:
+            보낸 사건과 같은 순서로 거절 사유입니다. 받은 사건은 `None` 입니다.
         """
 
     async def find_states_by_note_id(self, note_id: Tsid) -> dict[RelationEdgeVo, RelationStateVo]:
@@ -110,10 +108,6 @@ class RelationClaimRepository(ABC):
 
 class RelationLedgerError(Exception):
     """이력을 읽거나 쓰지 못했습니다. 이 cycle의 관계만 실패하고 lane은 계속 돕니다."""
-
-
-class RelationLedgerConflictError(RelationLedgerError):
-    """읽은 뒤 다른 쪽이 이력을 덧붙였습니다. 이력을 다시 읽고 cycle을 다시 돌립니다."""
 
 
 class RelationJudgeError(Exception):

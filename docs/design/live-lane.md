@@ -182,8 +182,9 @@ flowchart LR
 - 판정은 도착마다 따로 돌고 호출 하나에 `relation_timeout_seconds` 를 건다. 실패·시간 초과는 그 도착의
   관계 없음이고 재시도는 없다. 사유는 `heymoa.live_context.relation_judge_failure`{error_type} 로 센다.
 - 반영은 판정을 도착 순서대로 사건으로 옮겨 한 번에 덧붙이고, 그 뒤에 물은 도착을 `relation_judged` 에 적는다.
-  도착 모으기와 반영에는 단계마다 `relation_ledger_seconds` 를 건다. 이력을 못 쓰면 흐름이 실패하고 적지 않아
-  다음 흐름이 다시 묻는다.
+  도착 모으기와 반영에는 단계마다 `relation_ledger_seconds` 를 건다. 이력을 못 읽으면 그 바퀴를 판정하지 않고,
+  못 쓰면 흐름이 실패하고 적지 않아 다음 흐름이 원장을 다시 읽어 묻는다. 원장이 사건 하나를 거절하면 그
+  사건만 빠지고 사유를 `heymoa.live_context.relation_ledger_rejection`{reason} 로 센다.
 - 색인은 열렸다는데 다시 읽은 스냅숏에 없는 명제는 그사이 닫힌 것이라 판정받은 것으로 적는다. 안 적으면
   폴링이 그 회의를 매번 집는다.
 
@@ -193,8 +194,7 @@ flowchart LR
 막힌 신호의 끝점 변화는 회의별로 합쳐 두었다가 다음 tick 에 다시 임대를 잡는다 — 폴링은 판정 안 받은 명제만
 집어 끝점 변화를 다시 찾지 못한다. 합쳐 둔 것과 같이 메모리에만 있어 프로세스가 죽으면 잃는다
 (끝난 회의는 `ended`, 이 프로세스에서 도는 중이면 `running`). 판정 동안 연결을 쥐지 않으려고 세션 advisory
-lock 대신 행 임대를 쓴다(APP-766). 임대가 지나 겹쳐도 이력 덧붙이기의 길이 검사가 겹친 쓰기를 막고, 충돌하면
-이력을 다시 읽어 판정은 그대로 한 번 더 덧붙인다. 두 번째도 충돌하면 흐름이 실패하고 다음 흐름이 다시 묻는다.
+lock 대신 행 임대를 쓴다(APP-766). 원장은 길이 검사를 하지 않으므로 한 회의를 쓰는 쪽은 이 임대 하나다.
 
 ## 상태
 
@@ -206,11 +206,11 @@ AI 에 남는 실시간 상태는 노트당 `live_context_progress` 셋(워터�
 끝난 명제까지 `live_context_progress.relation_judged` 에 적어 다시 묻지 않는다. 직전 배치의 경계로
 가르지 않아 재처리로 늦게 선 명제도 빠지지 않는다. 관계 흐름이 도착을 모을 때 읽는다.
 
-관계 이력은 heymoa-ai DB 의 작업 원장 `relation_events`(회의·순번이 키)에 쓰고, 최종 관계는 회의 뒤 분석의
-RELATIONS 본문으로 서버에 간다([ADR](../decisions/2026-10-01-relation-ledger-in-ai-db.md)). 덧붙이기는 회의별
-트랜잭션 잠금 안에서 길이를 세어 읽은 길이와 다르면 충돌로 거절한다. 원장은 `RELATION_LEDGER`(env)로
-서버 관계 사건 API(`HttpRelationLedger`)로 바꿔 끼울 수 있다. 그쪽은 이어 받는 자리가 없어 회의별 이력을
-기억하고(최근 256 회의), 덧붙이기를 시작하면 기억을 버려 충돌·결과 불명 뒤에는 전체를 다시 받는다.
+관계 이력은 서버 관계 원장(`POST`·`GET /internal/v1/notes/{noteId}/relation-events`, `HttpRelationLedger`)에
+쓴다(APP-922). 판정 바퀴 하나가 요청 하나이고 바퀴 식별자(`cycleKey`)가 멱등 키다. 실패한 묶음은 그대로 다시
+보내지 않는다 — 다음 바퀴가 원장을 다시 읽고 이미 들어간 도착을 건너뛴다. 어댑터는 회의별 이력을
+기억하고(최근 256 회의) 다음에는 마지막 순번 뒤(`since`)만 이어 받는다. heymoa-ai DB 의 `relation_events` 는
+쓰지 않고 표만 남는다([옛 ADR](../decisions/2026-10-01-relation-ledger-in-ai-db.md)).
 
 도착의 후보는 같은 cycle 의 도착·안건 전부에 검색 몫 `retrieval_candidates` 개를 더한 것이다. 검색 몫은
 분류 선별과 같은 색인(`ShortlistIndex.measure_related`)·같은 RRF 가중치(`live.yml` 의 `retrieval`)로
@@ -264,8 +264,7 @@ lane 이 서는 자리: 인증 → `BLOCKED_AUTH`(재기동으로만 해제), �
 | `relation_max_concurrency` · `relation_poll_seconds` · `relation_notes_per_tick` | 흐름 하나의 동시 판정 · 폴링 주기 · 폴링 한 번이 띄우는 흐름 수 | 4 / 5 / 8 |
 | `relation_lease_seconds` | 관계 흐름의 회의 임대. 흐름이 끝나면 놓으므로 태스크가 죽었을 때 그 회의의 관계가 멈추는 시간이다 | 300 |
 | `judge_enabled` | Jev 필터와 Jev 관계 판정. 회의 본문이 판정 제공자로 나간다(2026-09-29 결정). 짝 검사는 가짜 모델에 decisions 가 없어 끈다 | 켬 |
-| `LIVE_RELATIONS_ENABLED`(env) | 관계 흐름. 이력은 `RELATION_LEDGER` 의 원장에 쓰므로 서버 관계 사건 API(APP-737) 배포를 기다리지 않는다. 꺼지면 흐름을 세우지 않는다. 게이트는 바꾸지 않는다. 관계 흐름 실패·명제 수 급변 때만 끈다 | 켬 |
-| `RELATION_LEDGER`(env) | 관계 이력을 쓰는 자리. `database` 는 heymoa-ai DB 작업 원장, `server` 는 서버 관계 사건 API | `database` |
+| `LIVE_RELATIONS_ENABLED`(env) | 관계 흐름. 이력은 서버 관계 원장에 쓴다. 꺼지면 흐름을 세우지 않는다. 게이트는 바꾸지 않는다. 관계 흐름 실패·명제 수 급변 때만 끈다 | 켬 |
 
 처리 지연 목표는 p95 15 초이고 지표이지 마감이 아니다. 15 초를 넘긴 배치는 느린 것이지 잃는 것이 아니며 손실 목표는 0 이다. 배치 대기를 더한 체감 지연(`heymoa.live_context.stage.duration` 의 stage `perceived`)의 목표는 p95 30 초다([ADR](../decisions/2026-09-28-live-stream-consumption.md)).
 

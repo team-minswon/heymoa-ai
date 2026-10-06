@@ -8,7 +8,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 from heymoa.application.dto.relations import RelationQueryDto, RelationQuestionDto
-from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.relations import RelationEventRepository, RelationJudge
 from heymoa.application.policies.relations import RelationPolicy
 from heymoa.application.services.relations.lifecycle import (
@@ -49,11 +49,17 @@ class RejudgeOutcome:
 
 class RelationRejudgeService:
     def __init__(
-        self, ledger: RelationEventRepository, judge: RelationJudge, policy: RelationPolicy
+        self,
+        ledger: RelationEventRepository,
+        judge: RelationJudge,
+        policy: RelationPolicy,
+        *,
+        identifier: Callable[[], Tsid] = new_tsid,
     ):
         self._ledger = ledger
         self._judge = judge
         self._policy = policy
+        self._identifier = identifier
 
     async def rejudge_flagged(self, request: RejudgeRequest) -> RejudgeOutcome:
         """재확인 표시가 켜진 열린 관계만 다시 판정합니다."""
@@ -83,7 +89,7 @@ class RelationRejudgeService:
                 continue
             added.append(rejudge_relation(context, edge, keep))
         if added:
-            await self._ledger.save_all(request.note_id, len(history), added)
+            await self._ledger.save_all(request.note_id, self._identifier(), added)
         return RejudgeOutcome(tuple(added), len(targets))
 
     async def _keeps(self, request: RejudgeRequest, edge: RelationEdgeVo) -> bool:

@@ -1,11 +1,13 @@
-"""관계 흐름이 heymoa-ai DB 원장에 쓰고, 다음 흐름이 그 원장을 읽어 이어 가는가 — 실제 Postgres.
+"""관계 흐름이 서버 원장에 쓰고, 다음 흐름이 그 원장을 이어 읽어 잇는가 — 판정 기록은 실제 Postgres.
 
-판정자만 대역입니다. 두 흐름이 이어지려면 첫 흐름이 쓴 이력 길이를 다음 흐름이 DB 에서 읽어
-그 자리부터 덧붙여야 합니다.
+판정자와 서버만 대역입니다. 서버 대역은 원장 계약대로 순번을 매기고 `since` 뒤만 돌려줍니다.
 """
 
+import json
 from collections.abc import Iterator, Mapping, Sequence
+from typing import Any
 
+import httpx
 import pytest
 from sqlalchemy import create_engine, text
 
@@ -19,10 +21,10 @@ from heymoa.domain.value_objects.change import Operation
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import RelationEdgeVo, RelationStatus
 from heymoa.infrastructure.agent.live.relations.graph import LangGraphRelationFlow
-from heymoa.infrastructure.persistence.live.relation_event_dao import RelationEventDao
+from heymoa.infrastructure.persistence.live.relation_queue_dao import RelationQueueDao
 from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.infrastructure.server.relation_ledger import HttpRelationLedger
 from tests.doubles.database import database_for
-from tests.doubles.live_progress import FakeLiveProgresses
 from tests.doubles.ports import SnapshotShortlistIndex
 
 NOTE = parse_tsid("0K9GVJT2C4Q2A")
@@ -40,6 +42,28 @@ class _Implements(RelationJudge):
 
     async def judge_relations(self, query: RelationQueryDto) -> Mapping[str, Sequence[int]]:
         return {"IMPLEMENTS": [1]}
+
+
+class _LedgerServer:
+    """덧붙인 사건에 순번을 매겨 담고, `since` 뒤의 사건을 돌려줍니다."""
+
+    def __init__(self) -> None:
+        self.events: list[dict[str, Any]] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            since = int(request.url.params["since"])
+            later = [event for event in self.events if event["sequence"] > since]
+            return _ok({"events": later, "nextSince": None})
+        results = []
+        for event in json.loads(request.content)["events"]:
+            self.events.append({**event, "sequence": len(self.events) + 1})
+            results.append({"status": "APPLIED", "sequence": len(self.events), "reason": None})
+        return _ok({"results": results})
+
+
+def _ok(data: dict[str, Any]) -> httpx.Response:
+    return httpx.Response(200, json={"success": True, "data": data, "error": None})
 
 
 def _snapshot() -> LiveSnapshotDto:
@@ -60,25 +84,31 @@ def _snapshot() -> LiveSnapshotDto:
 def _truncate(url: str) -> None:
     engine = create_engine(url)
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE relation_events"))
+        conn.execute(text("TRUNCATE live_context_progress CASCADE"))
     engine.dispose()
 
 
 @pytest.fixture
-def ledger(schema: str) -> Iterator[RelationEventDao]:
+def queue(schema: str) -> Iterator[RelationQueueDao]:
     _truncate(schema)
     database = database_for(schema)
-    yield RelationEventDao(database)
+    yield RelationQueueDao(database)
     database.engine.dispose()
     _truncate(schema)
 
 
 @pytest.fixture
-def flow(ledger: RelationEventDao) -> LangGraphRelationFlow:
+def ledger() -> HttpRelationLedger:
+    client = httpx.AsyncClient(transport=httpx.MockTransport(_LedgerServer()), base_url="http://s")
+    return HttpRelationLedger(client, load_policies().relations)
+
+
+@pytest.fixture
+def flow(ledger: HttpRelationLedger, queue: RelationQueueDao) -> LangGraphRelationFlow:
     policies = load_policies()
     stage = RelationStage(
         ledger,
-        FakeLiveProgresses(),
+        queue,
         _Implements(),
         policies.relations,
         SnapshotShortlistIndex(),
@@ -87,8 +117,8 @@ def flow(ledger: RelationEventDao) -> LangGraphRelationFlow:
     return LangGraphRelationFlow(stage, judge_seconds=5, ledger_seconds=5, max_concurrency=2)
 
 
-async def test_끝점이_철회되면_DB_원장의_제안이_무효로_이어집니다(
-    flow: LangGraphRelationFlow, ledger: RelationEventDao
+async def test_끝점이_철회되면_서버_원장의_제안이_무효로_이어집니다(
+    flow: LangGraphRelationFlow, ledger: HttpRelationLedger
 ) -> None:
     await flow.run_relations(_snapshot(), ())
     retract = ChangeDto(1, Operation.RETRACT, DECISION, None, None, ())
@@ -97,3 +127,11 @@ async def test_끝점이_철회되면_DB_원장의_제안이_무효로_이어집
     states = await ledger.find_states_by_note_id(NOTE)
 
     assert states[EDGE].status is RelationStatus.INVALID
+
+
+async def test_원장에_쓴_도착을_판정받은_것으로_DB에_남깁니다(
+    flow: LangGraphRelationFlow, queue: RelationQueueDao
+) -> None:
+    await flow.run_relations(_snapshot(), ())
+    judged = await queue.find_judged_by_note_id(NOTE)
+    assert judged == frozenset({ACTION.id.to_string(), DECISION.id.to_string()})

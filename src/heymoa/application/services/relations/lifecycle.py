@@ -16,6 +16,7 @@ from heymoa.domain.value_objects.relation_lifecycle import (
     RelationEdgeVo,
     RelationEventType,
     RelationEventVo,
+    RelationOriginVo,
     RelationStateVo,
 )
 
@@ -60,7 +61,11 @@ class RelationContext:
             self.revisions[edge.target],
             reason,
             keep,
-            origin,
+            None
+            if origin is None
+            else RelationOriginVo(
+                origin, self.revisions[origin.source], self.revisions[origin.target]
+            ),
         )
 
 
