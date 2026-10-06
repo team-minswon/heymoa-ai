@@ -165,9 +165,9 @@ async def test_철회한_명제는_후보_질의에_싣지_않습니다(meeting:
 
 
 async def test_주요_종류가_아닌_명제는_견주지_않습니다(meeting: MeetingInputDto) -> None:
-    """fixture 의 할 일 「회의실을 예약합니다.」를 현황 보고로 바꿉니다."""
+    """fixture 의 할 일 「회의실을 예약합니다.」를 인사이트로 바꿉니다."""
     proposals = tuple(
-        replace(proposal, kind=ProposalKind.STATUS_REPORT)
+        replace(proposal, kind=ProposalKind.INSIGHT)
         if proposal.content == "회의실을 예약합니다."
         else proposal
         for proposal in meeting.proposals

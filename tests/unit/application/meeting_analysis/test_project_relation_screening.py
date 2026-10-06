@@ -121,8 +121,8 @@ def test_허용하지_않는_방향과_철회한_출발은_그_관계만_버립�
     assert (len(screening.relations), len(screening.dropped)) == (1, 2)
 
 
-def test_프로젝트와_견주지_않는_종류의_출발은_그_관계만_버립니다(meeting: MeetingInputDto) -> None:
-    """할 일 「회의실을 예약합니다.」를 현황 보고 S1 로 바꿉니다. 완료는 현황에서 나갈 수 있는 종류입니다."""
+def test_현황_보고로_할_일을_끝내는_관계를_받습니다(meeting: MeetingInputDto) -> None:
+    """할 일 「회의실을 예약합니다.」를 현황 보고 S1 로 바꿉니다. 「배포 끝났습니다」가 할 일을 닫는 길입니다."""
     proposals = tuple(
         replace(proposal, kind=ProposalKind.STATUS_REPORT)
         if proposal.content == "회의실을 예약합니다."
@@ -133,9 +133,7 @@ def test_프로젝트와_견주지_않는_종류의_출발은_그_관계만_버�
         replace(meeting, proposals=proposals),
         (_relation(ProjectRelationKind.COMPLETES, "S1", 2),),
     )
-    assert [item.reason for item in screening.dropped] == [
-        "프로젝트와 견주지 않는 종류의 명제를 출발로 썼습니다"
-    ]
+    assert [item.kind for item in screening.relations] == [ProjectRelationKind.COMPLETES]
 
 
 def test_버린_판정을_사유별로_셉니다(meeting: MeetingInputDto) -> None:

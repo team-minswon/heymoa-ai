@@ -37,9 +37,6 @@ def test_그_종류가_받지_않는_출발_명제는_그_관계만_버립니다
     assert ([draft.source for draft in drafts.relations], drafts.rejected) == (["D1"], 1)
 
 
-def test_견주지_않는_종류의_명제는_어느_칸에서도_출발이_아닙니다() -> None:
-    """현황 보고 S1 은 완료 관계의 출발 종류이지만 프로젝트와 견주지 않습니다."""
-    drafts = ProjectRelationOutput.model_validate(
-        _output(completes=[_link("S1"), _link("T1")])
-    ).to_drafts()
-    assert ([draft.source for draft in drafts.relations], drafts.rejected) == (["T1"], 1)
+def test_현황_보고는_완료_칸의_출발입니다() -> None:
+    drafts = ProjectRelationOutput.model_validate(_output(completes=[_link("S1")])).to_drafts()
+    assert [draft.source for draft in drafts.relations] == ["S1"]
