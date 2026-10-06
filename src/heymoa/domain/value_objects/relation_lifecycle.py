@@ -22,6 +22,7 @@ __all__ = [
     "RelationStateVo",
     "RelationStatus",
     "fold_relation_events",
+    "split_foldable_events",
 ]
 
 
@@ -172,6 +173,27 @@ def fold_relation_events(
     for event in events:
         states[event.edge] = _fold(states.get(event.edge), event)
     return states
+
+
+def split_foldable_events(
+    events: Iterable[RelationEventVo],
+) -> tuple[tuple[RelationEventVo, ...], tuple[RelationEventVo, ...]]:
+    """순서대로 접으며 규칙을 어기는 사건을 빼, 접을 수 있는 사건과 뺀 사건으로 나눕니다.
+
+    남은 사건은 `fold_relation_events` 가 언제나 접습니다. 바깥 원장에서 읽은 이력에 씁니다 — 우리가
+    만드는 사건은 엄격한 접기가 그대로 막습니다.
+    """
+    states: dict[RelationEdgeVo, RelationStateVo] = {}
+    kept: list[RelationEventVo] = []
+    dropped: list[RelationEventVo] = []
+    for event in events:
+        try:
+            states[event.edge] = _fold(states.get(event.edge), event)
+        except RelationHistoryError:
+            dropped.append(event)
+            continue
+        kept.append(event)
+    return tuple(kept), tuple(dropped)
 
 
 def _fold(current: RelationStateVo | None, event: RelationEventVo) -> RelationStateVo:

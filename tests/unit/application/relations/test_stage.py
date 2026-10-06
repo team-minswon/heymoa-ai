@@ -10,6 +10,7 @@ from heymoa.application.interfaces.relations import (
     RelationJudgeError,
     RelationLedgerError,
 )
+from heymoa.application.services.relations.answers import RejectionReason
 from heymoa.application.services.relations.candidates import CandidateScope
 from heymoa.application.services.relations.lifecycle import ObservedChange
 from heymoa.application.services.relations.stage import (
@@ -227,6 +228,53 @@ async def test_닫힌_관계로_이어졌던_명제는_다시_후보로_묻습�
     judge = _Judge({"IMPLEMENTS": [1]})
     await _run(FakeRelationLedger(history), judge, _cycle([_arrival("action")]))
     assert len(judge.queries) == 1
+
+
+async def test_한_바퀴의_두_도착이_서로를_가리키면_앞_관계만_남깁니다() -> None:
+    """같은 바퀴의 도착은 서로의 후보이지만, 같은 쌍에 관계는 하나입니다."""
+    ledger = FakeRelationLedger()
+    arrivals = [_arrival("decision", cycle=("other",)), _arrival("other", cycle=("decision",))]
+    await _run(ledger, _Judge({"DETAILS": [1]}), _cycle(arrivals))
+    assert [event.edge for event in ledger.events] == [
+        RelationEdgeVo("decision", "other", "DETAILS")
+    ]
+
+
+async def test_이미_이어진_쌍이라_버린_답을_사유와_함께_셉니다() -> None:
+    arrivals = [_arrival("decision", cycle=("other",)), _arrival("other", cycle=("decision",))]
+    outcome = await _outcome(FakeRelationLedger(), _Judge({"DETAILS": [1]}), _cycle(arrivals))
+    assert [item.reason for item in outcome.rejections] == [RejectionReason.ALREADY_LINKED]
+
+
+async def test_규칙을_어긴_이력이_있어도_바퀴를_돌리고_뺀_수를_남깁니다() -> None:
+    asserted = RelationEventVo(RelationEventType.ASSERTED, _SUPPORTS, Actor.AI, 1, 1, "u0")
+    ledger = FakeRelationLedger([asserted, asserted])
+    outcome = await _outcome(ledger, _Judge({"IMPLEMENTS": [1]}), _cycle([_arrival("action")]))
+    assert outcome.counts.dropped_history == 1
+
+
+async def test_응답을_잃은_덧붙이기의_반응은_다음_바퀴가_다시_쓰지_않습니다() -> None:
+    """원장에는 들어갔는데 응답을 못 받았습니다. 다음 바퀴는 다시 읽은 이력에서 같은 반응을 봅니다."""
+    asserted = RelationEventVo(RelationEventType.ASSERTED, _SUPPORTS, Actor.AI, 1, 1, "u0")
+
+    class _LostResponse(FakeRelationLedger):
+        lost = False
+
+        async def save_all(
+            self, note_id: Tsid, cycle_key: Tsid, events: Sequence[RelationEventVo]
+        ) -> tuple[str | None, ...]:
+            await super().save_all(note_id, cycle_key, events)
+            if not self.lost:
+                self.lost = True
+                raise RelationLedgerError("응답 시간 초과")
+            return (None,) * len(events)
+
+    ledger = _LostResponse([asserted])
+    cycle = _cycle(changes=[ObservedChange("decision", EndpointChange.CORRECT)])
+    with pytest.raises(RelationLedgerError):
+        await _run(ledger, _Judge({}), cycle)
+    await _run(ledger, _Judge({}), cycle)
+    assert len(ledger.events) == 2
 
 
 def test_판이_빠진_명제가_있으면_cycle을_만들_수_없습니다() -> None:

@@ -31,6 +31,7 @@ from heymoa.application.services.live.retrieval import rank_proposals
 from heymoa.application.services.relations.answers import (
     AnswerRejection,
     RejectionReason,
+    ResolvedAnswers,
     resolve_answers,
 )
 from heymoa.application.services.relations.candidates import (
@@ -53,6 +54,7 @@ from heymoa.domain.value_objects.relation_lifecycle import (
     RelationEventType,
     RelationEventVo,
     fold_relation_events,
+    split_foldable_events,
 )
 
 __all__ = [
@@ -116,6 +118,8 @@ class RelationRound:
     """이번에 사라진 명제입니다. 새 관계의 끝점이 될 수 없습니다."""
     asked: frozenset[str]
     """이력에 관계를 이미 남긴 명제입니다. 다시 묻지 않습니다."""
+    dropped: int = 0
+    """읽은 이력에서 생애주기 규칙을 어겨 뺀 사건 수입니다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -187,7 +191,9 @@ class RelationStage:
         같은 판의 같은 반응이 이력에 이미 있으면 다시 만들지 않습니다. 앞 바퀴의 덧붙이기가 원장에는
         들어갔는데 응답을 못 받아 실패로 끝난 자리입니다.
         """
-        history = await self._ledger.find_all_by_note_id(cycle.note_id)
+        history, dropped = split_foldable_events(
+            await self._ledger.find_all_by_note_id(cycle.note_id)
+        )
         recorded = set(history)
         reactions: list[RelationEventVo] = []
         for change in cycle.changes:
@@ -200,6 +206,7 @@ class RelationStage:
             tuple(reactions),
             self._gone(cycle),
             frozenset(event.edge.source for event in history),
+            len(dropped),
         )
 
     async def ask_arrival(
@@ -255,7 +262,7 @@ class RelationStage:
                 cycle.note_id, [item.arrival.proposition for item in judged]
             )
         return RelationCycleOutcome(
-            tuple(added), tuple(rejections), _count(judged, cycle.deferred, refused)
+            tuple(added), tuple(rejections), _count(judged, round_, refused)
         )
 
     def _apply_answers(
@@ -267,15 +274,24 @@ class RelationStage:
         query: RelationQueryDto,
         answers: Mapping[str, Sequence[int]],
     ) -> tuple[tuple[RelationEventVo, ...], tuple[AnswerRejection, ...]]:
-        """답을 겹침 정책으로 풀어 제안·재확인 사건으로 옮깁니다."""
-        resolved = resolve_answers(
-            arrival.proposition,
-            query.kind,
-            query.questions,
-            answers,
-            cycle.kinds,
-            self._policy,
-            _open_from(arrival.proposition, _context(cycle, history, added)),
+        """답을 겹침 정책으로 풀어 제안·재확인 사건으로 옮깁니다.
+
+        같은 바퀴의 앞 도착이 이 도착을 이미 가리켰으면 그 쌍의 답은 버립니다. 후보를 고를 때는 앞
+        도착의 사건이 아직 없어서 여기서 다시 봅니다.
+        """
+        context = _context(cycle, history, added)
+        existing = _open_from(arrival.proposition, context)
+        resolved = _drop_linked_back(
+            resolve_answers(
+                arrival.proposition,
+                query.kind,
+                query.questions,
+                answers,
+                cycle.kinds,
+                self._policy,
+                existing,
+            ),
+            _linked_to(arrival.proposition, context) - set(existing),
         )
         events = list(self._recheck(cycle, history, added, resolved.recheck))
         for edge in resolved.edges:
@@ -368,17 +384,18 @@ class RelationStage:
 
 
 def _count(
-    judged: Sequence[JudgedArrival], deferred: int, refused: tuple[str, ...]
+    judged: Sequence[JudgedArrival], round_: RelationRound, refused: tuple[str, ...]
 ) -> RelationCountsDto:
     failures = tuple(item.failure for item in judged if item.failure is not None)
     return RelationCountsDto(
         judged=sum(item.query is not None for item in judged),
         failed=len(failures),
-        deferred=deferred,
+        deferred=round_.cycle.deferred,
         questions=sum(item.questions for item in judged),
         truncated_questions=sum(item.truncated_questions for item in judged),
         failure_types=failures,
         ledger_rejections=refused,
+        dropped_history=round_.dropped,
     )
 
 
@@ -407,6 +424,24 @@ def _linked_to(proposition: str, context: RelationContext) -> frozenset[str]:
         for edge, state in context.states.items()
         if proposition in (edge.source, edge.target) and not state.status.is_closed()
     )
+
+
+def _drop_linked_back(resolved: ResolvedAnswers, linked: frozenset[str]) -> ResolvedAnswers:
+    """반대 방향으로 이미 이어진 도착을 가리킨 답(보류로 갈 답 포함)을 버린 사유로 옮깁니다."""
+    edges: list[RelationEdgeVo] = []
+    rejections: list[AnswerRejection] = []
+    for edge in resolved.edges:
+        if edge.target in linked:
+            rejections.append(
+                AnswerRejection(RejectionReason.ALREADY_LINKED, edge.kind, edge.target)
+            )
+        else:
+            edges.append(edge)
+    for item in resolved.rejections:
+        if item.reason is RejectionReason.PAIR_REVIEW and item.target in linked:
+            item = AnswerRejection(RejectionReason.ALREADY_LINKED, item.relation, item.target)
+        rejections.append(item)
+    return ResolvedAnswers(tuple(edges), tuple(rejections), resolved.recheck)
 
 
 def _held_for_review(source: str, rejections: Sequence[AnswerRejection]) -> list[RelationEdgeVo]:

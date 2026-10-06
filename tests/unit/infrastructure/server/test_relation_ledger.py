@@ -154,6 +154,29 @@ async def test_이어_받은_사건을_기억한_이력_뒤에_붙입니다() ->
     ]
 
 
+async def test_읽기에_실패하면_다음에는_처음부터_받습니다() -> None:
+    """실패한 읽기 뒤의 기억은 믿지 않습니다."""
+    server = _Server(_WIRE)
+    calls = 0
+
+    def flaky(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            server.sinces.append(int(request.url.params["since"]))
+            return httpx.Response(503)
+        return server(request)
+
+    ledger = _ledger(flaky)
+    await ledger.find_all_by_note_id(_NOTE)
+    with pytest.raises(RelationLedgerError):
+        await ledger.find_all_by_note_id(_NOTE)
+
+    await ledger.find_all_by_note_id(_NOTE)
+
+    assert server.sinces == [0, 1, 0]
+
+
 async def test_다음_쪽이_있으면_이어_받습니다() -> None:
     server = _Server(_WIRE, {**_WIRE, "sequence": 2, "type": "WITHDRAWN"}, page=1)
     history = await _ledger(server).find_all_by_note_id(_NOTE)

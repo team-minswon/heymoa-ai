@@ -11,6 +11,7 @@ from heymoa.domain.value_objects.relation_lifecycle import (
     RelationEventVo,
     RelationStateVo,
     fold_relation_events,
+    split_foldable_events,
 )
 
 __all__ = [
@@ -62,7 +63,8 @@ class RelationEventRepository(ABC):
         Raises:
             RelationHistoryError: 이력이 관계 생애주기 규칙을 어길 때입니다.
         """
-        return fold_relation_events(await self.find_all_by_note_id(note_id))
+        kept, _ = split_foldable_events(await self.find_all_by_note_id(note_id))
+        return fold_relation_events(kept)
 
 
 @dataclass(frozen=True, slots=True)

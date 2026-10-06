@@ -48,6 +48,10 @@ class LiveRelationObserver:
             "heymoa.live_context.relation_ledger_rejection"
         )
         """서버 원장이 사유(`reason`)별로 거절한 사건 수입니다."""
+        self._dropped_history = self._meter.create_counter(
+            "heymoa.live_context.relation_history_dropped"
+        )
+        """원장에서 읽은 이력 중 생애주기 규칙을 어겨 접지 않은 사건 수입니다. 0 이 아니면 서버 이력을 봅니다."""
         self._failing: dict[str, str] = {}
         """단계·회의별로 마지막에 낸 실패 종류입니다. 이번 주기에 안 난 것은 지웁니다."""
         self._current: dict[str, str] = {}
@@ -103,6 +107,8 @@ class LiveRelationObserver:
         ):
             if count:
                 self._questions.add(count, {"outcome": outcome})
+        if counts.dropped_history:
+            self._dropped_history.add(counts.dropped_history)
         reasons = (r if r in _LEDGER_REJECTIONS else "OTHER" for r in counts.ledger_rejections)
         for reason, count in Counter(reasons).items():
             self._ledger_rejections.add(count, {"reason": reason})

@@ -57,3 +57,5 @@ class RelationCountsDto:
     """관계 없음으로 닫은 도착마다 판정자가 실패한 예외 유형입니다. 상한을 넘으면 `TimeoutError` 입니다."""
     ledger_rejections: tuple[str, ...] = ()
     """원장이 거절한 사건마다의 사유입니다."""
+    dropped_history: int = 0
+    """읽은 이력에서 생애주기 규칙을 어겨 접지 않고 뺀 사건 수입니다."""
