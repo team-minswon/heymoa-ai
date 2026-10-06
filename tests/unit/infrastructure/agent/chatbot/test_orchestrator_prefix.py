@@ -90,8 +90,7 @@ async def _sent(history: list[AnyMessage]) -> list[str]:
     profile = _profile()
     model = _Capturing()
     node = build_model_node(
-        profile,
-        model,  # type: ignore[arg-type]
+        lambda _: (profile, model),  # type: ignore[arg-type,return-value]
         StaticPrompts({PROMPT: INSTRUCTION}),
         Binding(profile, []),
         _Block(),
@@ -125,8 +124,7 @@ async def test_지난_턴의_번호표를_깔고_이번_턴의_표를_다시_쓴
     """번호가 턴마다 다시 매겨지면 이력의 `notes_read(note="N1")` 이 다른 회의록을 가리킵니다."""
     profile = _profile()
     node = build_model_node(
-        profile,
-        _Capturing(),  # type: ignore[arg-type]
+        lambda _: (profile, _Capturing()),  # type: ignore[arg-type,return-value]
         StaticPrompts({PROMPT: INSTRUCTION}),
         Binding(profile, []),
         _Numbering(),
@@ -160,8 +158,7 @@ async def test_한_턴의_도구_왕복은_근거를_한_번만_조립한다() -
     profile = _profile()
     retriever = _Counting()
     node = build_model_node(
-        profile,
-        _Capturing(),  # type: ignore[arg-type]
+        lambda _: (profile, _Capturing()),  # type: ignore[arg-type,return-value]
         StaticPrompts({PROMPT: INSTRUCTION}),
         Binding(profile, []),
         retriever,

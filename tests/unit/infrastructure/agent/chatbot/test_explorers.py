@@ -213,7 +213,7 @@ async def test_checkpoint_에_탐색_안의_원_결과가_남지_않는다() -> 
     runner = _runner({"chat/note": _orchestrator(), "explorers/meetings": _explorer(_report())})
     await _turn(runner)
 
-    saved = await runner._graph_for(  # noqa: SLF001 — checkpoint 를 직접 봐야 하는 자리입니다
+    saved = await runner._graph(  # noqa: SLF001 — checkpoint 를 직접 봐야 하는 자리입니다
         POLICIES.chat.select_profile(turn(note_ids=(NOTE,)))
     ).aget_state({"configurable": {"thread_id": turn().chat_id}})
     assert SAID not in str(saved.values)

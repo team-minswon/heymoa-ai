@@ -114,8 +114,7 @@ async def _answered(calls: int, runtime: Runtime[AgentContext]) -> dict[str, Any
     profile = _profile()
     model = _Model(calls)
     node = build_model_node(
-        profile,
-        model,  # type: ignore[arg-type]
+        lambda _: (profile, model),  # type: ignore[arg-type,return-value]
         StaticPrompts({PROMPT: "지시"}),
         Binding(profile, [_notes_read]),
         _NoContext(),
