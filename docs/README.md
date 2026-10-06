@@ -92,6 +92,7 @@ flowchart LR
 | 2026-10-01 | [실시간 관계 원장은 heymoa-ai DB 의 작업 원장이고, 최종 관계는 회의 뒤 분석 본문으로 간다](decisions/2026-10-01-relation-ledger-in-ai-db.md) | service | superseded |
 | 2026-10-03 | [DB 는 동기 엔진 하나와 관문 하나, 저장소는 어노테이션 주입](decisions/2026-10-03-sync-db-gateway.md) | service | active |
 | 2026-10-05 | [분석 실행 임대는 짧게 쥐고 실행하는 프로세스가 DB 시계로 갱신한다](decisions/2026-10-05-analysis-run-lease-renewal.md) | service | active |
+| 2026-10-06 | [실시간 관계 원장은 서버 하나다](decisions/2026-10-06-relation-ledger-on-server.md) | service | active |
 
 첫 번째는 결정 넷 중 셋(in-process 큐·fan-out 그래프·`CachedPrompt`)이 APP-298에서 뒤집히거나
 사라졌다. 결정 3(OpenAI)이 살아 있어서 문서 전체를 `superseded`로 두지 않고 본문에 표시했다.

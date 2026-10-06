@@ -146,7 +146,7 @@ async def test_후보가_없으면_판정을_부르지_않습니다() -> None:
 async def test_덧붙일_사건이_없으면_이력에_쓰지_않습니다() -> None:
     ledger = FakeRelationLedger()
     await _run(ledger, _Judge({"SUPPORTS": []}), _cycle([_arrival()]))
-    assert ledger.cycles == []
+    assert ledger.cycle_keys == []
 
 
 async def test_겹침을_못_정한_관계는_재확인으로_보냅니다() -> None:
@@ -206,7 +206,7 @@ async def test_바퀴마다_다른_식별자로_원장에_덧붙입니다() -> N
     ledger = FakeRelationLedger()
     await _run(ledger, _Judge({"SUPPORTS": [1]}), _cycle([_arrival()]))
     await _run(ledger, _Judge({"IMPLEMENTS": [1]}), _cycle([_arrival("action")]))
-    assert len(set(ledger.cycles)) == 2
+    assert len(set(ledger.cycle_keys)) == 2
 
 
 async def test_도착과_열린_관계로_이어진_명제는_후보로_묻지_않습니다() -> None:
@@ -250,7 +250,7 @@ async def test_관계_없음으로_끝난_도착도_판정받은_것으로_남�
 async def test_이력에_못_쓰면_판정받은_것으로_남기지_않습니다() -> None:
     class _Down(FakeRelationLedger):
         async def save_all(
-            self, note_id: Tsid, cycle_id: Tsid, events: Sequence[RelationEventVo]
+            self, note_id: Tsid, cycle_key: Tsid, events: Sequence[RelationEventVo]
         ) -> tuple[str | None, ...]:
             raise RelationLedgerError("503")
 

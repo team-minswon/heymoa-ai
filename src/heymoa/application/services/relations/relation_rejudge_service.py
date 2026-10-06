@@ -49,17 +49,11 @@ class RejudgeOutcome:
 
 class RelationRejudgeService:
     def __init__(
-        self,
-        ledger: RelationEventRepository,
-        judge: RelationJudge,
-        policy: RelationPolicy,
-        *,
-        identifier: Callable[[], Tsid] = new_tsid,
+        self, ledger: RelationEventRepository, judge: RelationJudge, policy: RelationPolicy
     ):
         self._ledger = ledger
         self._judge = judge
         self._policy = policy
-        self._identifier = identifier
 
     async def rejudge_flagged(self, request: RejudgeRequest) -> RejudgeOutcome:
         """재확인 표시가 켜진 열린 관계만 다시 판정합니다."""
@@ -89,7 +83,7 @@ class RelationRejudgeService:
                 continue
             added.append(rejudge_relation(context, edge, keep))
         if added:
-            await self._ledger.save_all(request.note_id, self._identifier(), added)
+            await self._ledger.save_all(request.note_id, new_tsid(), added)
         return RejudgeOutcome(tuple(added), len(targets))
 
     async def _keeps(self, request: RejudgeRequest, edge: RelationEdgeVo) -> bool:

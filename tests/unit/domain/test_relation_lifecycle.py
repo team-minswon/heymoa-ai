@@ -6,6 +6,7 @@ from heymoa.domain.value_objects.relation_lifecycle import (
     RelationEventType,
     RelationEventVo,
     RelationHistoryError,
+    RelationOriginVo,
     RelationStatus,
     fold_relation_events,
 )
@@ -112,3 +113,8 @@ def test_사람은_철회된_관계를_다시_승인할_수_있습니다() -> No
         _fold(RelationEventType.ASSERTED, RelationEventType.WITHDRAWN, RelationEventType.APPROVED)
         is RelationStatus.APPROVED
     )
+
+
+def test_옮겨_온_관계의_원래_판은_1_이상입니다() -> None:
+    with pytest.raises(ValueError, match="판"):
+        RelationOriginVo(RelationEdgeVo("a", "b", "SUPPORTS"), 0, 1)

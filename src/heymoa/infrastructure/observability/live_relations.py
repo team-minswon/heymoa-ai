@@ -12,6 +12,11 @@ from heymoa.application.services.relations.live_relation_service import (
 
 __all__ = ["LiveRelationObserver"]
 
+_LEDGER_REJECTIONS = frozenset(
+    {"PROPOSAL_NOT_FOUND", "REVISION_NOT_FOUND", "UNSUPPORTED_EVENT_TYPE", "UNSTATED"}
+)
+"""지표에 그대로 남기는 원장 거절 사유입니다. 그 밖은 `OTHER` 로 묶어 계열 수를 묶어 둡니다."""
+
 logger = logging.getLogger(__name__)
 
 
@@ -42,7 +47,7 @@ class LiveRelationObserver:
         self._ledger_rejections = self._meter.create_counter(
             "heymoa.live_context.relation_ledger_rejection"
         )
-        """서버 원장이 사유(`reason`)별로 거절한 사건 수입니다. 거절된 사건은 다시 보내지 않습니다."""
+        """서버 원장이 사유(`reason`)별로 거절한 사건 수입니다."""
         self._failing: dict[str, str] = {}
         """단계·회의별로 마지막에 낸 실패 종류입니다. 이번 주기에 안 난 것은 지웁니다."""
         self._current: dict[str, str] = {}
@@ -98,7 +103,8 @@ class LiveRelationObserver:
         ):
             if count:
                 self._questions.add(count, {"outcome": outcome})
-        for reason, count in Counter(counts.ledger_rejections).items():
+        reasons = (r if r in _LEDGER_REJECTIONS else "OTHER" for r in counts.ledger_rejections)
+        for reason, count in Counter(reasons).items():
             self._ledger_rejections.add(count, {"reason": reason})
 
     def _fail(self, stage: str, error_type: str, note_id: str) -> None:

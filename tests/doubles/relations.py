@@ -16,15 +16,15 @@ class FakeRelationLedger(RelationEventRepository):
         rejected: Mapping[RelationEventVo, str] | None = None,
     ) -> None:
         self.events = list(events)
-        self.cycles: list[Tsid] = []
+        self.cycle_keys: list[Tsid] = []
         self._rejected = rejected or {}
 
     async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEventVo, ...]:
         return tuple(self.events)
 
     async def save_all(
-        self, note_id: Tsid, cycle_id: Tsid, events: Sequence[RelationEventVo]
+        self, note_id: Tsid, cycle_key: Tsid, events: Sequence[RelationEventVo]
     ) -> tuple[str | None, ...]:
-        self.cycles.append(cycle_id)
+        self.cycle_keys.append(cycle_key)
         self.events += [event for event in events if event not in self._rejected]
         return tuple(self._rejected.get(event) for event in events)

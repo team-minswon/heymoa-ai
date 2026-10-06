@@ -160,6 +160,13 @@ async def test_다음_쪽이_있으면_이어_받습니다() -> None:
     assert len(history) == 2
 
 
+async def test_다음_쪽_순번이_뒤로_가면_이력_오류입니다() -> None:
+    """같은 쪽을 끝없이 다시 받지 않습니다."""
+    ledger = _ledger(lambda request: _history(_WIRE, next_since=0))
+    with pytest.raises(RelationLedgerError):
+        await ledger.find_all_by_note_id(_NOTE)
+
+
 async def test_바퀴_식별자를_멱등_키로_보냅니다() -> None:
     sent: list[dict[str, Any]] = []
 

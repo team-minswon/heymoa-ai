@@ -123,6 +123,10 @@ class RelationOriginVo:
     source_revision: int
     target_revision: int
 
+    def __post_init__(self) -> None:
+        if self.source_revision < 1 or self.target_revision < 1:
+            raise ValueError("끝점 판은 1 이상입니다")
+
 
 @dataclass(frozen=True, slots=True)
 class RelationEventVo:

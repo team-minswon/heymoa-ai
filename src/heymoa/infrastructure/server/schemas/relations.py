@@ -55,12 +55,12 @@ class RelationEventsRequest(ServerBody):
     events: tuple[RelationEventBody, ...]
 
 
-class RelationAppendResultBody(ServerBody):
+class _RelationAppendResultBody(ServerBody):
     status: Literal["APPLIED", "REJECTED"]
     sequence: int | None = None
     reason: str | None = None
 
 
 class RelationAppendBody(ServerBody):
-    results: tuple[RelationAppendResultBody, ...]
+    results: tuple[_RelationAppendResultBody, ...]
     """보낸 사건과 같은 순서로 하나씩입니다."""

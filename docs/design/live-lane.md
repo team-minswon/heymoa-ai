@@ -209,7 +209,7 @@ AI 에 남는 실시간 상태는 노트당 `live_context_progress` 셋(워터�
 쓴다(APP-922). 판정 바퀴 하나가 요청 하나이고 바퀴 식별자(`cycleKey`)가 멱등 키다. 실패한 묶음은 그대로 다시
 보내지 않는다 — 다음 바퀴가 원장을 다시 읽고 이미 들어간 도착을 건너뛴다. 어댑터는 회의별 이력을
 기억하고(최근 256 회의) 다음에는 마지막 순번 뒤(`since`)만 이어 받는다. heymoa-ai DB 의 `relation_events` 는
-쓰지 않고 표만 남는다([옛 ADR](../decisions/2026-10-01-relation-ledger-in-ai-db.md)).
+쓰지 않고 표만 남는다([ADR](../decisions/2026-10-06-relation-ledger-on-server.md)).
 
 도착의 후보는 같은 cycle 의 도착·안건 전부에 검색 몫 `retrieval_candidates` 개를 더한 것이다. 검색 몫은
 분류 선별과 같은 색인(`ShortlistIndex.measure_related`)·같은 RRF 가중치(`live.yml` 의 `retrieval`)로

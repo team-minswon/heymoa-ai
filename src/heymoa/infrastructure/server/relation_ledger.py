@@ -1,5 +1,7 @@
 """관계 사건 이력을 heymoa-server 원장에 읽고 씁니다. 이름만 옮기고 판정은 하지 않습니다.
 
+관계 이력의 정본은 서버 원장 하나입니다([ADR](../../../../docs/decisions/2026-10-06-relation-ledger-on-server.md)).
+
 읽은 이력은 회의별로 기억하고, 다음에는 마지막으로 받은 순번 뒤만 이어 받습니다. cycle 마다
 전체를 받으면 회의 전체로 제곱에 비례합니다. 덧붙인 사건도 다음 읽기가 이어 받으므로 덧붙이기는
 기억을 건드리지 않습니다.
@@ -60,6 +62,8 @@ class HttpRelationLedger(RelationEventRepository):
         page: int | None = since
         while page is not None:
             body = await self._read_page(note_id, page)
+            if body.next_since is not None and body.next_since <= page:
+                raise RelationLedgerError(f"다음 쪽 순번이 뒤로 갑니다: {page} → {body.next_since}")
             history = (*history, *(_to_event(item) for item in body.events))
             since = body.events[-1].sequence if body.events else since
             page = body.next_since
@@ -69,11 +73,11 @@ class HttpRelationLedger(RelationEventRepository):
         return history
 
     async def save_all(
-        self, note_id: Tsid, cycle_id: Tsid, events: Sequence[RelationEventVo]
+        self, note_id: Tsid, cycle_key: Tsid, events: Sequence[RelationEventVo]
     ) -> tuple[str | None, ...]:
         path = _path(note_id)
         request = RelationEventsRequest(
-            cycle_key=to_wire_tsid(cycle_id), events=tuple(self._to_body(e) for e in events)
+            cycle_key=to_wire_tsid(cycle_key), events=tuple(self._to_body(e) for e in events)
         )
         try:
             response = await self._client.post(

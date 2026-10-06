@@ -106,7 +106,7 @@ class RelationCycleOutcome:
 class RelationRound:
     """판정 전에 읽어 둔 것입니다. 도착마다의 판정은 이것만 봅니다."""
 
-    key: Tsid
+    cycle_key: Tsid
     """이 바퀴의 식별자입니다. 원장 덧붙이기의 멱등 키라 바퀴마다 새로 땁니다."""
     cycle: RelationCycle
     history: tuple[RelationEventVo, ...]
@@ -233,8 +233,7 @@ class RelationStage:
     ) -> RelationCycleOutcome:
         """판정을 도착 순서대로 사건으로 옮겨 원장에 한 번에 덧붙이고, 물은 도착을 판정받은 것으로 적습니다.
 
-        덧붙이기가 실패하면 올립니다. 실패한 묶음을 그대로 다시 보내지 않고, 다음 바퀴가 원장을 다시
-        읽어 들어간 도착을 건너뜁니다(`RelationRound.asked`). 원장이 거절한 사건은 사유만 셉니다.
+        덧붙이기가 실패하면 올립니다. 다음 바퀴는 원장에 이미 들어간 도착을 건너뜁니다(`RelationRound.asked`).
         """
         cycle = round_.cycle
         added = list(round_.reactions)
@@ -249,7 +248,7 @@ class RelationStage:
             rejections += rejected
         refused: tuple[str, ...] = ()
         if added:
-            results = await self._ledger.save_all(cycle.note_id, round_.key, added)
+            results = await self._ledger.save_all(cycle.note_id, round_.cycle_key, added)
             refused = tuple(reason for reason in results if reason is not None)
         if judged:
             await self._arrivals.save_judged(

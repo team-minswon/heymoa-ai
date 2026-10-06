@@ -26,23 +26,31 @@ __all__ = [
 
 
 class RelationEventRepository(ABC):
-    """한 회의의 관계 이력입니다. heymoa-server 관계 원장이 정본입니다(APP-922).
+    """한 회의의 관계 이력입니다.
 
     이력은 추가만 합니다. 부르는 쪽은 읽은 이력을 접어 현재 상태를 계산합니다. 한 회의를 쓰는
     쪽은 회의 담당(`RelationClaimRepository`)이 하나로 막습니다.
     """
 
     @abstractmethod
-    async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEventVo, ...]: ...
+    async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEventVo, ...]:
+        """회의의 이력 전체를 순서대로 냅니다.
+
+        Raises:
+            RelationLedgerError: 이력을 읽지 못했을 때입니다. 부르는 쪽은 읽지 못한 채로 쓰지 않습니다.
+        """
 
     @abstractmethod
     async def save_all(
-        self, note_id: Tsid, cycle_id: Tsid, events: Sequence[RelationEventVo]
+        self, note_id: Tsid, cycle_key: Tsid, events: Sequence[RelationEventVo]
     ) -> tuple[str | None, ...]:
         """판정 바퀴 하나의 사건 묶음을 덧붙입니다. 원장은 사건마다 받거나 거절합니다.
 
+        거절된 사건은 다시 보내지 않습니다. 실패한 묶음도 그대로 다시 보내지 않고, 다음 바퀴가 이력을
+        다시 읽어 새로 만듭니다.
+
         Args:
-            cycle_id: 판정 바퀴의 식별자입니다. 같은 값으로 다시 보내면 첫 결과를 그대로 받습니다.
+            cycle_key: 판정 바퀴의 식별자입니다. 같은 값으로 다시 보내면 첫 결과를 그대로 받습니다.
 
         Returns:
             보낸 사건과 같은 순서로 거절 사유입니다. 받은 사건은 `None` 입니다.
