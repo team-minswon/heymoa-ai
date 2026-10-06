@@ -6,6 +6,7 @@
 |---|---|---|---|---|---|---|---|
 | 1 | `36bb6579` | 전체 | 1 | 1 | 1 | 1 | 0 |
 | 2 | `74b6b019` | 전체 | 1 | 0 | 0 | 1 | 0 |
+| 3 | `2e1bdbef` | 증분 `74b6b019..` (짝 검사 파일) | 0 | 0 | 0 | 0 | 0 |
 
 ## 1회차
 
@@ -15,3 +16,7 @@
 ## 2회차
 
 - 반려 [P1][blocking] 옛 요청의 read 칸을 고정값으로 채워 재배달 때 snapshot 이 어긋남 — `meeting_archive.py` `_RETIRED_READ`. 지적의 재현(`transcriptRevision=1` 로 보관된 옛 요청)은 운영에서 생기지 않는다. 배포된 server(`dev`)는 APP-460 이후 늘 `transcriptRevision`·`speakerRevision`·`speakerSourceRevision` 을 null, `complete`·`consistent` 를 true 로 보낸다(`MeetingAnalysisPayloadFactory.kt:57-59`). `_RETIRED_READ` 가 바로 그 값이라 옛 요청의 digest·snapshot 은 그대로다
+
+## 3회차
+
+증분은 짝 검사 파일 하나다. P1·P2 없음. 2회차 전체 범위에서 남은 P1·P2 가 0 이라 합의로 닫는다.
