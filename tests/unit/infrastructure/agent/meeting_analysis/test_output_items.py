@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+from heymoa.domain.value_objects.project_relation import ProjectRelationKind
 from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOutput
 from heymoa.infrastructure.agent.analysis.outputs.items import ItemListOutput
 from heymoa.infrastructure.agent.analysis.outputs.project_relation import ProjectRelationOutput
@@ -21,12 +22,16 @@ _ASSIGNMENT = {
 _PROJECT_LINK = {
     "source": "D1",
     "target": 1,
-    "kind": "REFINES",
     "judgment": "PROPOSED",
     "reason": "구체화합니다",
     "conditions": None,
     "citations": [1],
 }
+
+
+def _project_relations(**relations: list[object]) -> dict[str, Any]:
+    empty: dict[str, Any] = {kind.value.lower(): [] for kind in ProjectRelationKind}
+    return {**empty, **relations, "task_changes": []}
 
 
 _CASES: list[tuple[type[ItemListOutput], str, Any, object, object]] = [
@@ -39,10 +44,10 @@ _CASES: list[tuple[type[ItemListOutput], str, Any, object, object]] = [
     ),
     (
         ProjectRelationOutput,
-        "relations",
-        lambda *items: {"relations": list(items), "task_changes": []},
+        "refines",
+        lambda *items: _project_relations(refines=list(items)),
         _PROJECT_LINK,
-        {**_PROJECT_LINK, "kind": "SUPERSEDES"},
+        {**_PROJECT_LINK, "judgment": "MAYBE"},
     ),
 ]
 
@@ -72,7 +77,7 @@ def test_버린_담당_기한은_초안에_수로_남습니다() -> None:
 
 def test_버린_프로젝트_관계는_초안에_수로_남습니다() -> None:
     drafts = ProjectRelationOutput.model_validate(
-        {"relations": [_PROJECT_LINK, {**_PROJECT_LINK, "target": "P1"}], "task_changes": []}
+        _project_relations(refines=[_PROJECT_LINK, {**_PROJECT_LINK, "target": "P1"}])
     ).to_drafts()
     assert (len(drafts.relations), drafts.rejected) == (1, 1)
 

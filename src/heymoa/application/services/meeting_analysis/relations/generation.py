@@ -120,6 +120,6 @@ def screen_project_comparison(
             "회의 프로젝트 대비 선별: run_id=%s dropped=%d reasons=%s",
             job.run_id,
             len(screening.dropped),
-            [f"{item.kind}: {item.reason}" for item in screening.dropped],
+            screening.count_drops(),
         )
     return RelationResultDto(screening.relations, screening.task_changes)

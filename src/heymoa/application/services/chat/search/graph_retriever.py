@@ -42,7 +42,7 @@ def rank_neighbors(
 
 
 class GraphRetriever:
-    """시작 항목에서 frontier 를 한 승인 버전 안에서 순차 확장합니다.
+    """시작 항목에서 frontier 를 순차 확장합니다. 요청이 승인 버전을 고정했으면 그 버전 안에서만 읽습니다.
 
     항목 ID/revision 이 방문 키, 관계 ID 가 중복 제거 키입니다. 재방문 확장은 막되 순환·합류
     관계는 지우지 않습니다. 실패·취소·버전 충돌은 예외로 올리고 부분 결과를 만들지 않습니다.
@@ -137,7 +137,8 @@ class _TraversalProgress:
         )
 
     def merge_expansion(self, expansion: FrontierExpansionDto) -> None:
-        if expansion.approval_version != self._request.approval_version:
+        pinned = self._request.approval_version
+        if pinned is not None and expansion.approval_version != pinned:
             raise KnowledgeReadError(KnowledgeReadFailure.CONFLICT)
         self._reads += 1
         self._level_started = True

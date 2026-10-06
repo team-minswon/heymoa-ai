@@ -88,7 +88,7 @@ def _render_stored_relations(inputs: ProjectRelationInputDto) -> list[dict[str, 
             "source": targets.number_of(relation.source),
             "target": targets.number_of(relation.target),
             "label": relation.label,
-            "reason": relation.reason,
+            **({"reason": relation.reason} if relation.reason is not None else {}),
         }
         for relation in inputs.relations
     ]

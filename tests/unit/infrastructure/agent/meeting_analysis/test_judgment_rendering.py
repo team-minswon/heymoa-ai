@@ -7,6 +7,7 @@ import json
 from dataclasses import replace
 
 import pytest
+from tests.unit.application.knowledge_graph.graph_double import item, relation
 
 from heymoa.application.dto.meeting_analysis.input import (
     MeetingInputDto,
@@ -65,3 +66,11 @@ def test_철회한_명제가_앞에_있어도_보인_명제_라벨은_같은_명
     assert [resolve_label(retracted, item["label"]) for item in rendered["proposals"]] == [
         source.proposal for source in sources
     ]
+
+
+def test_이유가_없는_저장된_관계는_이유_칸을_싣지_않습니다(meeting: MeetingInputDto) -> None:
+    earlier, later = item(1), item(2)
+    unexplained = replace(relation(10, later, earlier), reason=None, evidence=())
+    inputs = ProjectRelationInputDto(meeting, (), (earlier, later), (unexplained,))
+    stored = json.loads(render_project_relation_input(inputs))["project_relations"]
+    assert "reason" not in stored[0]
