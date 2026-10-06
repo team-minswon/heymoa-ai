@@ -39,6 +39,7 @@ async def main() -> None:
         applied = [apply_injections(s) for s in series]
         series = [s for s, _ in applied]
         injected = [c for _, cases in applied for c in cases]
+    source_of = {m.inputs.meeting_id: s.source for s in series for m in s.meetings}
     meetings: dict[str, Meeting] = {m.inputs.meeting_id: m for s in series for m in s.meetings}
     prompts = load_prompts()
     out = EXPERIMENT_HOME / "runs" / f"{time.strftime('%Y%m%d-%H%M%S')}-{args.tag}"
@@ -50,11 +51,16 @@ async def main() -> None:
     for role, (model_name, effort) in _ROLES.items():
         model = CodexRegistry(model_name, effort).chat_model(None)
         gate = asyncio.Semaphore(args.concurrency)
+        print(f"{time.strftime('%H:%M:%S')} {role} 시작 · 묶음 {len(series)}", flush=True)
         results = await asyncio.gather(*(link_series(model, s, prompts, gate) for s in series))
+        print(f"{time.strftime('%H:%M:%S')} {role} 끝", flush=True)
         for per_series in results:
             for result in per_series:
                 calls.setdefault(role, []).append(result.calls)
-                rows += [_row(role, link) for link in result.links]
+                rows += [
+                    {**_row(role, link), "source": source_of[link.meeting_id]}
+                    for link in result.links
+                ]
                 rows += [
                     {"role": role, "meeting": result.meeting_id, "error": e} for e in result.errors
                 ]
@@ -62,6 +68,7 @@ async def main() -> None:
     unique = list(
         {r["key"]: r for r in links if not r["proposal"].startswith(INJECTED_PREFIX)}.values()
     )
+    print(f"{time.strftime('%H:%M:%S')} 채점 시작 · 연결 {len(unique)}", flush=True)
     grades = await judge_links(unique, meetings, asyncio.Semaphore(args.judge_concurrency))
     for row in links:
         row.update(grades.get(row["key"], {}))

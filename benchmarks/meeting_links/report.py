@@ -34,6 +34,19 @@ def summarize(
         summary[role] = _metrics(mine, calls.get(role, []))
         summary[role].update(_injection([r for r in links if r["role"] == role], injected))
         summary[role].update(_agenda([a for a in agenda if a["role"] == role]))
+        sources = sorted({r.get("source", "?") for r in mine})
+        summary[role]["by_source"] = {
+            source: {
+                **_metrics(
+                    [r for r in mine if r.get("source", "?") == source], calls.get(role, [])
+                ),
+                **_injection(
+                    [r for r in links if r["role"] == role and r.get("source", "?") == source],
+                    [c for c in injected if c.get("source", source) == source],
+                ),
+            }
+            for source in sources
+        }
     md = ["# 회차 요약", "", f"걸린 시간 {summary['elapsed_min']}분", ""]
     md += ["| 지표 | student | teacher | 목표 |", "|---|---|---|---|"]
     for name, goal in (

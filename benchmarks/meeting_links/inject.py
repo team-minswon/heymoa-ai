@@ -113,6 +113,7 @@ async def _generate(
         cases.append(
             {
                 "id": f"{INJECTED_PREFIX}{series.id}-{n}",
+                "source": series.source,
                 "meeting": meeting.inputs.meeting_id,
                 "kind": kind,
                 "fate": fate,
