@@ -134,6 +134,22 @@ class LiveProgressDao(BaseDao, LiveProgressRepository):
         return record.to_progress()
 
     @transactional()
+    def update_lane_idle(self, note_id: Tsid, watermark_sequence: int, failure: str) -> bool:
+        progress = LiveProgressRecord
+        stopped = current_session().scalar(
+            update(progress)
+            .where(
+                progress.note_id == note_id,
+                progress.lane_status == LaneStatus.ACTIVE,
+                progress.watermark_sequence == watermark_sequence,
+                progress.boundary_sequence.is_(None),
+            )
+            .values(lane_status=LaneStatus.STOPPED_IDLE, lane_failure=failure)
+            .returning(progress.note_id)
+        )
+        return stopped is not None
+
+    @transactional()
     def update_auth_blocked_lanes_active(self) -> tuple[Tsid, ...]:
         statement = (
             update(LiveProgressRecord)

@@ -274,6 +274,23 @@ async def test_멈춘_lane_은_밀린_회의에서_빠진다(repository: Reposit
     assert NOTE not in await store.find_pending_note_ids()
 
 
+async def test_워터마크가_읽은_그대로일_때만_멈춘_lane_으로_내린다(
+    repository: RepositoryFixture,
+) -> None:
+    """읽은 뒤 다른 인스턴스가 진행한 회의를 낡은 상태로 내리지 않습니다."""
+    store, _ = repository
+    await store.save_started_attempt(_attempt())
+    await store.update_attempt_processed(_attempt().as_processed())
+    progress = await store.find_by_note_id(NOTE)
+    assert progress is not None
+    watermark = progress.watermark_sequence
+
+    stale = await store.update_lane_idle(NOTE, watermark - 1, "멈춤")
+    stopped = await store.update_lane_idle(NOTE, watermark, "멈춤")
+
+    assert (stale, stopped) == (False, True)
+
+
 async def test_처리한_적_없는_회의도_멈춘_시간을_잴_시각이_있다(
     repository: RepositoryFixture,
 ) -> None:

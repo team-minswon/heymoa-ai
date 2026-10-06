@@ -349,11 +349,17 @@ class LiveDispatchService:
             self._idle.remember(candidate, state)
             return idle
         self._idle.forget(candidate.note_id)
-        status = LaneStatus.STOPPED_IDLE
-        await self._deps.repository.update_lane_blocked(
-            candidate.note_id, status=status, failure="전사가 멈춘 채 회의 끝이 오지 않았습니다"
+        progress = state.progress
+        stopped = progress is not None and await self._deps.repository.update_lane_idle(
+            candidate.note_id,
+            progress.watermark_sequence,
+            "전사가 멈춘 채 회의 끝이 오지 않았습니다",
         )
-        return DispatchNoteReport(candidate.note_id, lane_status=status)
+        return (
+            DispatchNoteReport(candidate.note_id, lane_status=LaneStatus.STOPPED_IDLE)
+            if stopped
+            else idle
+        )
 
     async def _load_states(
         self, candidates: tuple[DiscoveredNote, ...]

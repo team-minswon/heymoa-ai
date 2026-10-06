@@ -125,6 +125,20 @@ class FakeLiveProgresses(
         self.progress[note_id] = blocked
         return blocked
 
+    async def update_lane_idle(self, note_id: Tsid, watermark_sequence: int, failure: str) -> bool:
+        current = self.progress.get(note_id)
+        if (
+            current is None
+            or current.lane_status is not LaneStatus.ACTIVE
+            or current.watermark_sequence != watermark_sequence
+            or current.boundary_sequence is not None
+        ):
+            return False
+        self.progress[note_id] = replace(
+            current, lane_status=LaneStatus.STOPPED_IDLE, lane_failure=failure
+        )
+        return True
+
     async def update_lane_active(self, note_id: Tsid) -> LiveProgressDto:
         current = self.progress.get(note_id)
         if current is None:
