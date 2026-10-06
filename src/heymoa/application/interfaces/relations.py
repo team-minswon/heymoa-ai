@@ -24,6 +24,7 @@ __all__ = [
     "RelationJudge",
     "RelationJudgeError",
     "RelationEventRepository",
+    "RelationLedgerAuthError",
     "RelationLedgerError",
     "RelationLedgerRejectedError",
     "RelationClaimRepository",
@@ -143,6 +144,10 @@ class RelationClaimRepository(ABC):
 
 class RelationLedgerError(Exception):
     """이력을 읽거나 쓰지 못했습니다. 이 cycle의 관계만 실패하고 lane은 계속 돕니다."""
+
+
+class RelationLedgerAuthError(RelationLedgerError):
+    """원장이 우리 내부 토큰을 받지 않습니다. 설정을 고치면 같은 요청이 통과하므로 물러나며 다시 돕니다."""
 
 
 class RelationLedgerRejectedError(RelationLedgerError):

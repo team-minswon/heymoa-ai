@@ -12,6 +12,9 @@ from heymoa.application.services.relations.live_relation_service import (
 
 __all__ = ["LiveRelationObserver"]
 
+_NEEDS_OPERATOR = frozenset({"RelationLedgerAuthError"})
+"""사람이 설정을 고쳐야 풀리는 실패 유형입니다. `ERROR` 로 남깁니다."""
+
 _LEDGER_REJECTIONS = frozenset({"UNKNOWN_REVISION", "SAME_PROPOSAL", "UNSTATED"})
 """지표에 그대로 남기는 원장 거절 사유입니다. 앞 둘이 서버 계약의 사유 전부이고(APP-921), 그 밖은 `OTHER` 로
 묶어 계열 수를 묶어 둡니다."""
@@ -124,7 +127,10 @@ class LiveRelationObserver:
         self._current[key] = error_type
         if self._failing.get(key) == error_type:
             return
-        logger.warning(
+        # 원장 인증 실패는 사람이 내부 토큰을 고쳐야 풀립니다. 분류 lane 의 BLOCKED_AUTH 와 같은 뜻입니다.
+        level = logging.ERROR if error_type in _NEEDS_OPERATOR else logging.WARNING
+        logger.log(
+            level,
             "실시간 관계 흐름이 실패했습니다: stage=%s error_type=%s",
             stage,
             error_type,

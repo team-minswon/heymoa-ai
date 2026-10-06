@@ -1,5 +1,7 @@
+import logging
 from typing import cast
 
+import pytest
 from opentelemetry.metrics import Meter
 
 from heymoa.application.dto.relations import RelationCountsDto
@@ -91,3 +93,16 @@ def test_끝난_회의마다_남은_도착_수를_그립니다() -> None:
         (4, {}),
         (0, {}),
     ]
+
+
+def test_원장_인증_실패는_오류로_남깁니다(caplog: pytest.LogCaptureFixture) -> None:
+    """분류 lane 의 BLOCKED_AUTH 처럼 사람이 토큰을 고쳐야 풀립니다."""
+    run = RelationRunReport(
+        parse_tsid("0K9GVJT2C4Q2A"),
+        RelationTrigger.POLL,
+        1,
+        error_type="RelationLedgerAuthError",
+    )
+    with caplog.at_level(logging.WARNING):
+        LiveRelationObserver(cast(Meter, RecordingMeter())).report_tick(RelationTickReport((run,)))
+    assert [record.levelno for record in caplog.records] == [logging.ERROR]

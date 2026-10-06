@@ -193,7 +193,8 @@ flowchart LR
 - 흐름이 실패하면 그 회의는 `relation_backoff_seconds` 부터 두 배씩 `relation_backoff_max_seconds` 까지 물러나고
   판정 대기 순서를 지금으로 미룬다(`defer_mark`) — 물러나는 회의가 폴링 몫의 앞자리를 차지하지 않는다.
   물러나는 동안 온 신호의 끝점 변화는 합쳐 두고 폴링도 그 회의를 건너뛴다(`skipped`{reason=backoff}). 일시
-  장애(원장 5xx·시간 초과·연결·401/408/429·읽지 못한 응답, 서버 읽기·DB 연결 장애)는 버리는 까닭이 아니다.
+  장애(원장 5xx·시간 초과·연결·401/408/429·읽지 못한 응답, 서버 읽기·DB 연결 장애)는 버리는 까닭이 아니다. 401 은
+  내부 토큰 설정이라 `RelationLedgerAuthError` 로 올려 `ERROR` 로 남긴다.
   그 밖의 오류(결함 따위)는 `delivery_limit` 번만 다시 돈다. 버리는 것은 원장 거절(400·404 `NOTE_NOT_FOUND`·원장이 받지 않는
   사건 종류·정책에 없는 관계, `RelationLedgerRejectedError`)과 첫 실패부터 `relation_retry_window_seconds`(6 시간)가
   지났을 때뿐이고, 그때 남은 도착은 판정받은 것으로 적고 표시를 지운다(`skipped`{reason=exhausted}). 끝난 회의마다 남은 도착 수는

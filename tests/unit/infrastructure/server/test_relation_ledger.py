@@ -6,6 +6,7 @@ import pytest
 
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.relations import (
+    RelationLedgerAuthError,
     RelationLedgerError,
     RelationLedgerRejectedError,
 )
@@ -337,3 +338,9 @@ async def test_뺀_사건_뒤부터_이어_받습니다() -> None:
     await ledger.find_history_by_note_id(_NOTE)
 
     assert server.sinces == [0, 2]
+
+
+async def test_내부_토큰이_거절되면_인증_오류로_올립니다() -> None:
+    """일시 장애처럼 다시 돌되, 설정을 고쳐야 풀리는 것이라 따로 드러냅니다."""
+    with pytest.raises(RelationLedgerAuthError):
+        await _ledger(lambda request: httpx.Response(401)).find_all_by_note_id(_NOTE)
