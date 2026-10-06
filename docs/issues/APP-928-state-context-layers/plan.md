@@ -1,7 +1,7 @@
 # 채팅 agent 상태별 컨텍스트와 지시문 층 구현 순서
 
 - 이슈: [APP-928](https://linear.app/minswon/issue/APP-928)
-- spec: docs `docs/app-928/state-context-layers:projects/PRO-56-인앱-에이전트-도구와-컨텍스트/spec/APP-928/spec.md` @ `251b450`
+- spec: docs `docs/app-928/state-context-layers:projects/PRO-56-인앱-에이전트-도구와-컨텍스트/spec/APP-928/spec.md` @ `1eb0b30`
 - 프로젝트 브랜치: `pro-56/인앱-에이전트-도구와-컨텍스트` ← `dev`
 - APP 브랜치: `feat/app-928/state-context-layers` ← `pro-56/인앱-에이전트-도구와-컨텍스트`
 - 병합: APP → PRO는 마지막 관문을 통과한 뒤 `merge-worktree.sh`로 squash합니다(PR 없음). PRO → `dev`는 프로젝트의 ai 이슈(APP-928, APP-929)가 모두 들어간 뒤 PR을 열어 rebase합니다
@@ -53,8 +53,9 @@ flowchart LR
     S5 --> S6["6 기본 지시문 + 안내 절"]
     S5 --> S7["7 상황 블록"]
     S7 --> S8["8 보조 블록"]
+    S8 --> S8b["8b 화면 글의 번호표 정리"]
     S6 --> S9["9 기준선과 바꾼 뒤 측정"]
-    S8 --> S9
+    S8b --> S9
 ```
 
 6과 7은 서로 기다리지 않습니다. 둘 다 5의 모델 노드 위에서 일하고, 고치는 곳도 다릅니다. 6은 지시문 조립을, 7은 이력 뒤 블록을 고칩니다.
@@ -104,6 +105,12 @@ flowchart LR
 - 바꾸는 것: `context/sources/`(신규), 정책의 `context_sources`와 profile `context`, 기동 검사(없는 소스 이름이면 기동이 막힘), `speakerAssigned` 파싱
 - 검증: `uv run pytest tests/unit/infrastructure/agent/chatbot tests/unit/infrastructure/server tests/unit/application/chatbot`. 회의 중 소스가 마지막 줄 N개만, 글자 상한 안에서 싣는지 봅니다. 검토 소스가 `speakerAssigned`가 없으면 화자 수 줄을 빼는지 봅니다. 노트 조회가 턴 안에서 한 번뿐인지(턴 캐시) 봅니다
 - 되돌리기: revert 한 번이면 됩니다. 정책에서 profile의 `context`를 비우는 것만으로도 블록이 빠집니다
+
+### 8b. 화면에 나가는 글의 번호표 정리
+
+- 바꾸는 것: `ChatReferences`에 번호별 화면용 이름을 더해 번호를 매기는 자리(지도 렌더, 도구 결과)가 이름을 같이 기록한다. state로 저장·복원도 같이 한다. `citation_marks`에 맨 번호를 이름으로 바꾸는 함수와 스트림용 꼬리 붙잡기를 더한다(번호표에 있는 번호만). `stream/events.py`의 답·진행 줄, `tools/plan.py`·`rendering/plan.py`의 할 일 이름과 완료 줄, `orchestrator/model.py`의 저장용 답(`TURN_CONTENT`)이 이 장치를 지난다. 바꾼 횟수를 `TurnMetrics`에 센다
+- 검증: `uv run pytest tests/unit/infrastructure/agent/chatbot tests/unit/application/chatbot`. 맨 번호가 이름으로 바뀌는지, 번호표에 없는 「N95」·「E2E」가 남는지, 조각으로 나눈 스트림이 한 번에 바꾼 결과와 같은지, 이름을 모르는 번호가 종류 이름으로 바뀌는지, 다음 턴에도 이름이 복원되는지 확인한다
+- 되돌리기: revert 한 번. 저장 데이터는 state의 번호표 이름 칸 하나이고, 옛 checkpoint에는 없어 종류 이름으로 바뀐다
 
 ### 9. 바꾼 뒤 측정과 강도 조정
 
