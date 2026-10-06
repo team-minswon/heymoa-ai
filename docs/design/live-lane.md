@@ -65,7 +65,8 @@ INFO 한 줄). 시도는 배치 기록까지 마친 뒤 닫는다. 열린 시도
 ```
 LiveDispatchWorker.tick()                       poll_interval_seconds 마다
 └ LiveDispatchService.tick() → DispatchTickReport
-  ├ NoteIntakeService.take                              application/services/live_dispatch/note_intake_service.py
+  ├ discover_notes · IdleNotes                          application/services/live_dispatch/intake/
+  ├ NoteIntakeService.take                              application/services/live_dispatch/intake/note_intake_service.py
   │   ├ 대기 칸: 확인 시각이 지난 구간 하나를 /transcript 로 다시 읽어 안 덮인 줄만 재처리 배치로.
   │   │         다 덮인 구간은 닫고, 드는 구간은 확인 시각을 미룸(한 트랜잭션)
   │   └ 없으면 워터마크 다음을 /transcript 로

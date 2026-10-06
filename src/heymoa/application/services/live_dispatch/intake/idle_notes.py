@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 
 from heymoa.application.dto.live.dispatch import LiveNoteStateDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.services.live_dispatch.discovery import DiscoveredNote
+from heymoa.application.services.live_dispatch.intake.discovery import DiscoveredNote
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
 
 __all__ = ["IdleNotes", "is_reawakened"]

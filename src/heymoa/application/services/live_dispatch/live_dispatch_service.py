@@ -39,12 +39,15 @@ from heymoa.application.policies.live_batching import WaitingTail, select_batch
 from heymoa.application.policies.runtime import BatchGatePolicy, LiveLanePolicy
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.live_dispatch.cycle import AttemptExecutor
-from heymoa.application.services.live_dispatch.discovery import (
+from heymoa.application.services.live_dispatch.intake.discovery import (
     DiscoveredNote,
     discover_notes,
 )
-from heymoa.application.services.live_dispatch.idle_notes import IdleNotes, is_reawakened
-from heymoa.application.services.live_dispatch.note_intake_service import Intake, NoteIntakeService
+from heymoa.application.services.live_dispatch.intake.idle_notes import IdleNotes, is_reawakened
+from heymoa.application.services.live_dispatch.intake.note_intake_service import (
+    Intake,
+    NoteIntakeService,
+)
 from heymoa.application.services.live_dispatch.outcomes import lane_status_for
 from heymoa.application.services.live_dispatch.reports import (
     DispatchExecutionReport,
