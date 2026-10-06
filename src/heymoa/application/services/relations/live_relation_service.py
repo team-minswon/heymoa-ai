@@ -325,10 +325,16 @@ class LiveRelationService:
         trigger: RelationTrigger,
         source: Callable[[], Awaitable[tuple[LiveSnapshotDto, Sequence[ChangeDto]]]],
     ) -> None:
-        """흐름을 끝까지 돌리고, 도는 동안 합쳐 둔 신호가 있으면 한 번 더 돌립니다. 회의는 그동안 내내 잡혀 있습니다."""
+        """흐름을 끝까지 돌리고, 도는 동안 합쳐 둔 신호가 있으면 한 번 더 돌립니다. 회의는 그동안 내내 잡혀 있습니다.
+
+        앞 흐름이 실패해 물러나는 중이면 합쳐 둔 신호를 바로 돌리지 않고 붙잡아 둡니다. 물러남이 끝난 tick 이 띄웁니다.
+        """
         try:
             await self._run_once(note_id, trigger, source)
             while (pending := self._pending.pop(note_id, None)) is not None:
+                if self._is_backing_off(note_id):
+                    _merge(self._held, *await pending.take())
+                    break
                 await self._run_once(note_id, RelationTrigger.APPLIED, pending.take)
         finally:
             self._pending.pop(note_id, None)

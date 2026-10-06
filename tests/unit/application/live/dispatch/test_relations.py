@@ -326,6 +326,35 @@ async def test_물러나는_동안_온_신호는_띄우지_않고_합쳐_둔다(
     assert flow.calls == 1
 
 
+class _GatedFailingFlow(_AlwaysFailingFlow):
+    """풀어 주기 전까지 붙잡혀 있다가 실패합니다."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.release = anyio.Event()
+
+    async def run_relations(
+        self, snapshot: LiveSnapshotDto, changes: Sequence[ChangeDto]
+    ) -> RelationCountsDto | None:
+        self.calls += 1
+        await self.release.wait()
+        raise RelationLedgerError("이력을 쓰지 못했습니다")
+
+
+async def test_도는_동안_합쳐_둔_신호는_앞_흐름이_실패하면_물러날_때까지_돌지_않는다() -> None:
+    """장애 중에 신호가 이어져도 실패 직후 원장을 다시 부르지 않습니다."""
+    flow = _GatedFailingFlow()
+    relations = _service_for(flow, FakeLiveProgresses())
+
+    async with relations.open_slots():
+        await relations.start_relations(_with_arrivals(), (_CORRECT,))
+        await _until(lambda: flow.calls == 1)
+        await relations.start_relations(_with_arrivals(), (_CORRECT,))
+        flow.release.set()
+
+    assert flow.calls == 1
+
+
 async def test_재시도_창을_넘긴_끝점_변화는_버린다() -> None:
     """일시 장애가 창 너머로 이어지면 그 사이 쌓인 변화를 버립니다. 나머지는 창 안에서 끝까지 다시 돕니다."""
     clock, flow = _Seconds(), _AlwaysFailingFlow()
