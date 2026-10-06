@@ -136,14 +136,14 @@ async def test_요약만_요청하면_관계_없이_요약만_만듭니다(job: 
     assert (generator.calls, [region for region, _ in results]) == ([], [AnalysisRegion.SUMMARY])
 
 
-@pytest.mark.parametrize("change", ["speaker_source", "incomplete"])
+@pytest.mark.parametrize("change", ["speaker_source", "not_ended"])
 async def test_준비_실패는_모델을_호출하지_않습니다(
     job: MeetingAnalysisJobDto, change: str
 ) -> None:
     read = job.inputs.read
     changed = {
-        "speaker_source": replace(read, speaker_source_revision=None),
-        "incomplete": replace(read, complete=False),
+        "speaker_source": replace(read, speaker_source_segment_ids=None),
+        "not_ended": replace(read, meeting_ended=False),
     }[change]
     generator = Generator()
     results = [
@@ -240,7 +240,9 @@ async def test_정상_빈_회의는_모델_없이_관계_없음입니다(
         proposals=(),
         utterances=(),
         speakers=(),
-        read=replace(job.inputs.read, boundary_sequence=0, applies=()),
+        read=replace(
+            job.inputs.read, boundary_sequence=0, applies=(), speaker_source_segment_ids=None
+        ),
     )
     results = dict(
         [

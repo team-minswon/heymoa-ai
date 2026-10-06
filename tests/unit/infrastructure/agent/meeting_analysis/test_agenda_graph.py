@@ -92,7 +92,7 @@ def meeting(
     return MeetingInputDto(
         Tsid(200),
         Tsid(201),
-        SourceReadDto(1, 1, None, True, True, True, True, ()),
+        SourceReadDto(None, True, True, ()),
         proposals,
         tuple(
             MeetingUtteranceDto(Tsid(1000 + s), s, f"발화 {s}", said.get(s, "a"), s * 1000)

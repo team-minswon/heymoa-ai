@@ -121,13 +121,8 @@ class _AppliedRangeBody(Wire):
 
 
 class _SourceReadBody(Wire):
-    transcript_revision: _NonNegative | None
-    speaker_revision: _NonNegative | None
-    speaker_source_revision: _NonNegative | None
     boundary_sequence: _NonNegative | None
     meeting_ended: StrictBool
-    complete: StrictBool
-    consistent: StrictBool
     speakers_processed: StrictBool
     applies: list[_AppliedRangeBody]
     speaker_source_segment_ids: list[MeetingTsid] | None = None
@@ -135,15 +130,10 @@ class _SourceReadBody(Wire):
 
     def to_value(self) -> SourceReadDto:
         return SourceReadDto(
-            self.transcript_revision,
-            self.speaker_revision,
             self.boundary_sequence,
             self.meeting_ended,
-            self.complete,
-            self.consistent,
             self.speakers_processed,
             tuple(item.to_value() for item in self.applies),
-            self.speaker_source_revision,
             tuple(parse_tsid(item) for item in self.speaker_source_segment_ids)
             if self.speaker_source_segment_ids is not None
             else None,

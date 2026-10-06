@@ -81,10 +81,6 @@ def _source_failure(inputs: MeetingInputDto) -> RegionFailureDto | None:
         return RegionFailureDto(
             "SOURCE_BINDING_UNAVAILABLE", "반영 이력의 실제 종결 순서를 확인할 수 없습니다."
         )
-    if not read.complete or not read.consistent:
-        return RegionFailureDto(
-            "NEW_SOURCE_REQUIRED", "원본과 반영 사실을 완전하고 일관되게 다시 읽어야 합니다."
-        )
     if not read.meeting_ended or read.boundary_sequence is None:
         return RegionFailureDto("NOT_READY", "회의 종료 경계가 아직 준비되지 않았습니다.")
     if len(inputs.utterances) != read.boundary_sequence or any(
@@ -113,25 +109,12 @@ def _speaker_failure(inputs: MeetingInputDto) -> RegionFailureDto | None:
                 "NEW_SOURCE_REQUIRED", "화자 처리를 하지 않았는데 처리 대상 발화가 있습니다."
             )
         return None
-    if (
-        read.transcript_revision is not None
-        and read.speaker_source_revision is not None
-        and read.transcript_revision != read.speaker_source_revision
-    ):
+    if read.speaker_source_segment_ids is None:
         return RegionFailureDto(
-            "NEW_SOURCE_REQUIRED", "화자 처리 대상과 현재 전사 버전이 다릅니다."
+            "SOURCE_BINDING_UNAVAILABLE", "화자 처리 대상의 저장 출처를 확인할 수 없습니다."
         )
-    if read.speaker_source_segment_ids is not None:
-        if set(read.speaker_source_segment_ids) != {item.id for item in inputs.utterances}:
-            return RegionFailureDto(
-                "NEW_SOURCE_REQUIRED", "화자 처리 대상과 전체 전사 ID가 다릅니다."
-            )
-        return None
-    if None in (read.transcript_revision, read.speaker_revision, read.speaker_source_revision):
-        return RegionFailureDto(
-            "SOURCE_BINDING_UNAVAILABLE",
-            "전사·화자 버전과 화자 처리 대상의 저장 출처를 확인할 수 없습니다.",
-        )
+    if set(read.speaker_source_segment_ids) != {item.id for item in inputs.utterances}:
+        return RegionFailureDto("NEW_SOURCE_REQUIRED", "화자 처리 대상과 전체 전사 ID가 다릅니다.")
     return None
 
 

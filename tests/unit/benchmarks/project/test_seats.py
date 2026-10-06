@@ -106,17 +106,11 @@ async def test_기록한_관계_줄을_규칙_층이_읽는다(tmp_path: Path) -
     assert Verdict.VIOLATION not in {check.verdict for check in check_relation_row(row, case)}
 
 
-async def test_불완전한_스냅숏은_게이트웨이로_안_나간다(tmp_path: Path) -> None:
+async def test_설명할_원본이_없는_스냅숏은_게이트웨이로_안_나간다(tmp_path: Path) -> None:
     gateway = StructuredGateway({})
     loaded = _only(SUMMARIES, "17-incomplete-empty")
     await _rows(Workflow.PROJECT_SUMMARY, loaded, Mode.RECORD, tmp_path, gateway)
     assert gateway.calls == 0
-
-
-async def test_불완전한_스냅숏은_실패_코드를_기록한다(tmp_path: Path) -> None:
-    loaded = _only(SUMMARIES, "17-incomplete-empty")
-    rows = await _rows(Workflow.PROJECT_SUMMARY, loaded, Mode.REPLAY, tmp_path, None)
-    assert rows[0]["failure"]["code"] == "NEW_SOURCE_REQUIRED"
 
 
 async def test_요약_자리는_복원한_문장을_기록한다(tmp_path: Path) -> None:

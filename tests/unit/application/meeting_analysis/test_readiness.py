@@ -116,31 +116,25 @@ def test_화자_처리를_안_했는데_처리_대상이_있으면_새_원본이
 @pytest.mark.parametrize(
     "change",
     [
-        "incomplete",
-        "inconsistent",
         "boundary",
         "ended",
         "transcript",
         "speaker_source",
         "speaker_mismatch",
-        "transcript_version",
-        "speaker_version",
     ],
 )
 def test_전체_입력이_준비되지_않으면_성공하지_않습니다(
     meeting: MeetingInputDto, history: AnalysisProgressDto, change: str
 ) -> None:
     read = {
-        "incomplete": replace(meeting.read, complete=False),
-        "inconsistent": replace(meeting.read, consistent=False),
         "speakers": replace(meeting.read, speakers_processed=False),
         "boundary": replace(meeting.read, boundary_sequence=None),
         "ended": replace(meeting.read, meeting_ended=False),
         "transcript": replace(meeting.read, boundary_sequence=5),
-        "speaker_source": replace(meeting.read, speaker_source_revision=None),
-        "speaker_mismatch": replace(meeting.read, speaker_source_revision=0),
-        "transcript_version": replace(meeting.read, transcript_revision=None),
-        "speaker_version": replace(meeting.read, speaker_revision=None),
+        "speaker_source": replace(meeting.read, speaker_source_segment_ids=None),
+        "speaker_mismatch": replace(
+            meeting.read, speaker_source_segment_ids=tuple(u.id for u in meeting.utterances[1:])
+        ),
     }[change]
     assert assess_readiness(replace(meeting, read=read), history) is not None
 
@@ -263,7 +257,9 @@ def test_정상_빈_회의는_이전_시도가_없어도_준비됩니다(meeting
         proposals=(),
         utterances=(),
         speakers=(),
-        read=replace(meeting.read, boundary_sequence=0, applies=()),
+        read=replace(
+            meeting.read, boundary_sequence=0, applies=(), speaker_source_segment_ids=None
+        ),
     )
     assert assess_readiness(empty, AnalysisProgressDto(None, ())) is None
 

@@ -20,10 +20,13 @@ def payload() -> dict[str, Any]:
 def test_원본과_출처를_버리지_않고_안쪽_입력으로_옮깁니다(payload: Any) -> None:
     wire = CreateMeetingAnalysisRequest.model_validate(payload)
     request = wire.to_request(CallbackTarget(str(wire.callback_url), None))
-    assert request.inputs.read.speaker_source_revision == 1
     assert request.inputs.proposals[1].reference.revision == 2
     assert request.inputs.speakers[0].name is None
     assert request.requested == {AnalysisRegion.RELATIONS, AnalysisRegion.EVALUATION}
+    read = payload["inputs"]["read"]
+    for name in ("transcriptRevision", "speakerRevision", "speakerSourceRevision"):
+        del read[name]
+    del read["complete"], read["consistent"]
     assert wire.model_dump(mode="json", exclude_unset=True) == payload
 
 
@@ -58,7 +61,7 @@ def test_수신자가_만들_값과_잘못된_요청은_거절합니다(payload:
     elif change == "bool_revision":
         payload["inputs"]["proposals"][0]["reference"]["revision"] = True
     else:
-        del payload["inputs"]["read"]["speakerSourceRevision"]
+        del payload["inputs"]["read"]["meetingEnded"]
     with pytest.raises(ValidationError):
         CreateMeetingAnalysisRequest.model_validate(payload)
 
@@ -97,11 +100,25 @@ def test_원본_참조_오류는_접수용_DTO_변환에서_거절합니다(payl
         wire.to_request(CallbackTarget(str(wire.callback_url), None))
 
 
-def test_출처_부재는_임의_버전으로_메우지_않습니다(payload: Any) -> None:
-    payload["inputs"]["read"]["speakerSourceRevision"] = None
+def test_schemaVersion_이_없는_옛_요청은_read_의_옛_칸을_떼고_읽습니다(payload: Any) -> None:
     wire = CreateMeetingAnalysisRequest.model_validate(payload)
-    request = wire.to_request(CallbackTarget(str(wire.callback_url), None))
-    assert request.inputs.read.speaker_source_revision is None
+    assert "transcriptRevision" not in wire.model_dump(mode="json")["inputs"]["read"]
+
+
+def test_schemaVersion_2_요청은_read_의_옛_칸을_받지_않습니다(payload: Any) -> None:
+    payload["schemaVersion"] = 2
+    with pytest.raises(ValueError, match="transcriptRevision"):
+        CreateMeetingAnalysisRequest.model_validate(payload)
+
+
+def test_schemaVersion_2_요청은_옛_칸_없이_읽습니다(payload: Any) -> None:
+    payload["schemaVersion"] = 2
+    for name in ("transcriptRevision", "speakerRevision", "speakerSourceRevision"):
+        del payload["inputs"]["read"][name]
+    del payload["inputs"]["read"]["complete"]
+    del payload["inputs"]["read"]["consistent"]
+    wire = CreateMeetingAnalysisRequest.model_validate(payload)
+    assert wire.model_dump(mode="json", exclude_unset=True) == payload
 
 
 def test_준비_미완료와_정상_빈_회의를_문법_오류로_바꾸지_않습니다(payload: Any) -> None:

@@ -132,32 +132,17 @@ class AppliedRangeDto:
 class SourceReadDto:
     """원본과 함께 읽은 저장 사실입니다. 준비 성공 여부는 담지 않습니다."""
 
-    transcript_revision: int | None
-    speaker_revision: int | None
     boundary_sequence: int | None
     meeting_ended: bool
-    complete: bool
-    consistent: bool
     speakers_processed: bool
     applies: tuple[AppliedRangeDto, ...]
     """원본과 같은 읽기에 포함된 저장 반영 순서입니다. 실행 식별자 정렬로 대신하지 않습니다."""
-    speaker_source_revision: int | None = None
-    """화자 처리 대상의 저장 출처입니다. 없는 버전을 현재 전사 버전으로 채우지 않습니다."""
     speaker_source_segment_ids: tuple[Tsid, ...] | None = None
     """실제로 매핑한 불변 전사 대상입니다. None과 빈 대상을 구분합니다."""
     apply_order_known: bool = True
     """반영 배열의 실제 종결 순서 출처가 있는지 나타냅니다."""
 
     def __post_init__(self) -> None:
-        if any(
-            value is not None and value < 0
-            for value in (
-                self.transcript_revision,
-                self.speaker_revision,
-                self.speaker_source_revision,
-            )
-        ):
-            raise ValueError("원본 버전은 음수일 수 없습니다")
         if self.boundary_sequence is not None and self.boundary_sequence < 0:
             raise ValueError("종료 경계는 음수일 수 없습니다")
         if len({run.run_id for run in self.applies}) != len(self.applies):

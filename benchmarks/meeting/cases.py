@@ -153,11 +153,7 @@ def _to_utterances(raw: list[dict[str, Any]]) -> tuple[MeetingUtteranceDto, ...]
 def _build_complete_read(last: int) -> SourceReadDto:
     """첫 발화부터 `last` 까지 적용이 끝난 전사를 한 번에 읽은 것으로 둡니다."""
     return SourceReadDto(
-        1,
-        1,
         last,
-        True,
-        True,
         True,
         True,
         (AppliedRangeDto(Tsid(3), 1, last, ApplyStatus.APPLIED),),

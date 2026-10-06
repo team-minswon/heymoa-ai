@@ -58,3 +58,9 @@ def test_회의_라벨_담당은_회의_ID_없이_라벨만_모델에_보입니�
     action = replace(snapshot.items[1], assignee=SpeakerLabelAssigneeDto(Tsid(9), "S1"))
     rendered = json.loads(render_project(replace(snapshot, items=(snapshot.items[0], action))))
     assert rendered["project"]["items"][1]["assignee"] == {"type": "SPEAKER_LABEL", "label": "S1"}
+
+
+def test_설명과_근거가_없는_승인_관계는_그_칸을_빼고_싣습니다(snapshot: ProjectSnapshotDto) -> None:
+    bare = replace(snapshot.relations[0], reason=None, evidence=())
+    rendered = json.loads(render_project(replace(snapshot, relations=(bare,))))
+    assert {"reason", "evidence"}.isdisjoint(rendered["project"]["relations"][0])

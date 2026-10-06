@@ -10,7 +10,6 @@ from heymoa.application.dto.meeting_analysis.project_relation import (
     ProjectRelationInputDto,
 )
 from heymoa.application.dto.project_analysis.input import ProjectSnapshotDto
-from heymoa.application.dto.project_analysis.job import ProjectFailureDto
 from heymoa.application.dto.project_analysis.summary import ProjectSummaryDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.meeting_relation import RelationJudgment
@@ -68,13 +67,6 @@ async def test_도착_항목이_없으면_관계_생성기를_부르지_않는�
     empty = replace(case, inputs=ProjectRelationInputDto(case.inputs.meeting, (), (), ()))
     await relate(empty, generator, RUN_ID)
     assert generator.calls == []
-
-
-async def test_불완전한_스냅숏은_모델_없이_새_원본을_요구한다() -> None:
-    result = await summarize(
-        read_summary_case(SUMMARIES / "17-incomplete-empty.json"), _SummaryGenerator(), RUN_ID
-    )
-    assert isinstance(result, ProjectFailureDto) and result.code == "NEW_SOURCE_REQUIRED"
 
 
 async def test_설명할_원본이_없으면_모델_없이_요약_불가를_낸다() -> None:

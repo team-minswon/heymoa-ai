@@ -40,31 +40,28 @@ def meeting() -> MeetingInputDto:
         )
         for item in data["proposals"]
     )
+    utterances = tuple(
+        MeetingUtteranceDto(
+            Tsid(item["id"]),
+            item["sequence"],
+            item["text"],
+            item["speaker_id"],
+            item["started_at_ms"],
+        )
+        for item in data["utterances"]
+    )
     return MeetingInputDto(
         note_id=Tsid(200),
         project_id=Tsid(201),
         read=SourceReadDto(
-            1,
-            1,
             4,
             True,
             True,
-            True,
-            True,
             (AppliedRangeDto(Tsid(300), 1, 4, ApplyStatus.APPLIED),),
-            speaker_source_revision=1,
+            speaker_source_segment_ids=tuple(item.id for item in utterances),
         ),
         proposals=proposals,
-        utterances=tuple(
-            MeetingUtteranceDto(
-                Tsid(item["id"]),
-                item["sequence"],
-                item["text"],
-                item["speaker_id"],
-                item["started_at_ms"],
-            )
-            for item in data["utterances"]
-        ),
+        utterances=utterances,
         speakers=(MeetingSpeakerDto("speaker-a", None),),
         analysis_date=date(2026, 9, 11),
         approval_version=0,

@@ -118,12 +118,23 @@ def _input_json(inputs: MeetingInputDto) -> bytes:
 
 def _input_body(inputs: MeetingInputDto) -> dict[str, Any]:
     body = asdict(inputs)
+    # APP-922 에서 뺀 read 칸을 옛 요청이 늘 보내던 값으로 채워 접수 중인 실행의 digest·snapshot 을 지킵니다.
+    body["read"].update(_RETIRED_READ)
     if inputs.read.apply_order_known:
         del body["read"]["apply_order_known"]
     # 출처가 없는 기존 요청은 새 필드 도입 전 digest와 snapshot을 그대로 유지합니다.
     if inputs.read.speaker_source_segment_ids is None:
         del body["read"]["speaker_source_segment_ids"]
     return body
+
+
+_RETIRED_READ = {
+    "transcript_revision": None,
+    "speaker_revision": None,
+    "speaker_source_revision": None,
+    "complete": True,
+    "consistent": True,
+}
 
 
 def snapshot_references(snapshot: bytes) -> tuple[Tsid, Tsid]:

@@ -16,11 +16,6 @@ class ProjectGenerationService:
         self._generator = generator
 
     async def generate(self, job: ProjectAnalysisJobDto) -> ProjectSummaryDto | ProjectFailureDto:
-        project = job.request.inputs.project
-        if not project.complete or not project.consistent:
-            return ProjectFailureDto(
-                "NEW_SOURCE_REQUIRED", "프로젝트 승인본의 완전하고 일관된 원본이 필요합니다."
-            )
         try:
             return await self._summarize(job)
         except TimeoutError as error:

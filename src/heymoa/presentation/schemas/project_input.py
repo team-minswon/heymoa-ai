@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, Field, StrictBool, StrictStr
+from pydantic import AfterValidator, Field, StrictBool, StrictStr, model_validator
 
 from heymoa.application.dto.assignee import PersonAssigneeDto, SpeakerLabelAssigneeDto
 from heymoa.application.dto.meeting_analysis.input import ParticipantKind, ProposalReferenceDto
@@ -117,7 +117,7 @@ class _ApprovedRelationBody(Wire):
     kind: StrictStr
     label: StrictStr
     definition_version: _Positive
-    reason: StrictStr
+    reason: StrictStr | None
     conditions: StrictStr | None
     evidence: list[ProjectTsid]
 
@@ -140,11 +140,18 @@ class _ProjectSnapshotBody(Wire):
     description: StrictStr | None
     description_revision: _NonNegative
     approval_version: _NonNegative
-    complete: StrictBool
-    consistent: StrictBool
     items: list[_ApprovedItemBody]
     relations: list[_ApprovedRelationBody]
     evidence: list[_ApprovedEvidenceBody]
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_retired(cls, value: object) -> object:
+        """옛 server 가 보내던 `complete` · `consistent` 를 떼고 읽습니다. 늘 참이라 읽지 않습니다(APP-922).
+        server 가 이 칸을 보내지 않게 되면 이 검증기를 지웁니다."""
+        if not isinstance(value, dict):
+            return value
+        return {k: v for k, v in value.items() if k not in ("complete", "consistent")}
 
     def to_value(self) -> ProjectSnapshotDto:
         return ProjectSnapshotDto(
@@ -152,8 +159,6 @@ class _ProjectSnapshotBody(Wire):
             self.description,
             self.description_revision,
             self.approval_version,
-            self.complete,
-            self.consistent,
             tuple(item.to_value() for item in self.items),
             tuple(item.to_value() for item in self.relations),
             tuple(item.to_value() for item in self.evidence),
