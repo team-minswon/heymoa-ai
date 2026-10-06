@@ -19,6 +19,7 @@ from heymoa.infrastructure.agent.chatbot.citation_marks import strip_marks
 from heymoa.infrastructure.agent.chatbot.context.history import fold_history
 from heymoa.infrastructure.agent.chatbot.context.retrievers import Retriever
 from heymoa.infrastructure.agent.chatbot.context.situation import before_question, situation_block
+from heymoa.infrastructure.agent.chatbot.context.sources import context_blocks
 from heymoa.infrastructure.agent.chatbot.orchestrator.binding import INTEGRATIONS, Binding
 from heymoa.infrastructure.agent.chatbot.orchestrator.repair import Ask, repair_answer
 from heymoa.infrastructure.agent.chatbot.state import (
@@ -73,6 +74,8 @@ def build_model_node(
                 _instruction(prompts, profile),
                 _turn_sections(retriever, binding, runtime.context),
             )
+            # 지도가 노트를 먼저 읽게 둔 뒤 부릅니다. 같은 노트는 턴 캐시에서 옵니다.
+            extra = await context_blocks(profile, runtime.context)
         with metrics.stage(ASSEMBLE):
             tools = binding.visible(runtime.context)
             # 한 번에 여러 도구를 부르게 둡니다. 노트 넷을 읽는 턴이 왕복 넷이 아니라
@@ -85,7 +88,7 @@ def build_model_node(
                 fold_history(
                     state[MESSAGES], intact_turns=history.intact_turns, max_chars=history.max_chars
                 ),
-                situation_block(runtime.context.turn, runtime.context.references),
+                _joined(situation_block(runtime.context.turn, runtime.context.references), extra),
             )
         with metrics.stage(MODEL):
             # 프롬프트가 슬롯으로 근거 자리를 정합니다. 슬롯이 없으면 지시 뒤에 순서대로 붙습니다.
@@ -138,6 +141,10 @@ def _asker(
         return await call_linked(bound, prompt, fixed, shared, [*messages, *extra])
 
     return ask
+
+
+def _joined(*blocks: str) -> str:
+    return "\n\n".join(block for block in blocks if block)
 
 
 async def _instruction(prompts: PromptSource, profile: ResolvedProfile) -> ResolvedPrompt:

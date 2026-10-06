@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict
 
 from heymoa.domain.entities.chat import ChatTurn
 
-__all__ = ["SCOPES", "ProfileMatch", "Scope", "scope_of"]
+__all__ = ["MEETING_STATUSES", "REVIEWABLE_STATUS", "SCOPES", "ProfileMatch", "Scope", "scope_of"]
 
 MEETING_STATUSES = frozenset({"IN_PROGRESS", "PAUSED"})
 """회의 중으로 보는 server `meetingStatus` 값입니다. 일시정지도 회의가 안 끝난 것입니다."""

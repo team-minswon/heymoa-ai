@@ -37,6 +37,8 @@ class SpokenLineDto:
     """server 가 조회 때 푼 이름입니다. 지정 전이면 「화자 A」, 화자 분리 전이면 빈 문자열입니다."""
     sequence: int = 0
     """전사 좌표입니다. 구간으로 연 줄에만 있고, 노트 컨텍스트로 통째로 온 줄은 0 입니다."""
+    speaker_assigned: bool | None = None
+    """사람이 화자를 지정했나입니다. server 가 안 보내면 None 이고, 그때는 지정 여부를 모릅니다."""
 
 
 @dataclass(frozen=True, slots=True)
