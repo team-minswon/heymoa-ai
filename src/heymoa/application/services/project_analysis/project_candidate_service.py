@@ -116,7 +116,11 @@ class ProjectCandidateService:
         sources = tuple(
             ProjectRelationSourceDto(
                 proposals[at].reference,
-                tuple(reference for reference in references if reference in targets),
+                tuple(
+                    targets[reference.id].reference
+                    for reference in references
+                    if reference.id in targets
+                ),
             )
             for at, references in zip(kept, chosen, strict=True)
         )
@@ -135,7 +139,7 @@ class ProjectCandidateService:
         reader: KnowledgeReaderDto,
         project_id: Tsid,
         start: tuple[ApprovedReferenceDto, ...],
-    ) -> tuple[dict[ApprovedReferenceDto, ApprovedItemDto], tuple[ApprovedRelationDto, ...]]:
+    ) -> tuple[dict[Tsid, ApprovedItemDto], tuple[ApprovedRelationDto, ...]]:
         """후보를 색인에서 읽고 저장된 관계를 따라 현재 이웃을 더합니다. 관계는 실은 항목끼리의 것만 둡니다.
 
         색인 읽기와 서버 관계 확장은 서로를 기다리지 않아 함께 돌립니다. 하나가 실패하면 다른 하나를 거둡니다.
@@ -151,15 +155,15 @@ class ProjectCandidateService:
                 expanded = group.create_task(self._graph.traverse(reader, request))
         except BaseExceptionGroup as grouped:
             raise unwrap_error(grouped) from None
-        targets = {item.reference: item for item in indexed.result()}
+        # 확장은 버전을 고정하지 않아 색인보다 revision 이 오른 항목이 옵니다. 같은 항목은 서버의 현재 것 하나로 둡니다.
+        targets = {item.reference.id: item for item in indexed.result()}
         traversal = expanded.result()
-        for item in traversal.items:
-            if item.current:
-                targets.setdefault(item.reference, item)
+        targets.update((item.reference.id, item) for item in traversal.items if item.current)
+        shown = {item.reference for item in targets.values()}
         relations = tuple(
             relation
             for relation in traversal.relations
-            if {relation.source, relation.target} <= targets.keys()
+            if {relation.source, relation.target} <= shown
         )
         return targets, relations
 

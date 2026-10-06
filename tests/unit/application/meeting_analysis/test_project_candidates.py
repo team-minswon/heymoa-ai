@@ -1,8 +1,11 @@
 import asyncio
+import json
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import Any, Literal
 
+import httpx
 import pytest
 from tests.unit.application.knowledge_graph.graph_double import (
     PROJECT,
@@ -25,7 +28,7 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeReadError,
     KnowledgeReadFailure,
 )
-from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.project_knowledge_index import (
     EligibleScoresDto,
     KnowledgeScoreDto,
@@ -40,6 +43,7 @@ from heymoa.application.services.project_analysis.project_index_sync_service imp
     ProjectIndexSyncService,
 )
 from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.infrastructure.server.knowledge_graph import HttpKnowledgeGraph
 
 
 class _Changes:
@@ -428,3 +432,54 @@ async def test_도착_항목_읽기와_관계_확장을_함께_돌립니다(meet
         _candidates(index, graph).collect_targets(READER, _pinned(meeting)), timeout=1
     )
     assert [target.reference for target in collected.targets] == [candidate.reference]
+
+
+_RELATIONS_FIXTURE = (
+    Path(__file__).resolve().parents[3] / "fixtures/knowledge_graph/relations.json"
+).read_text()
+
+
+async def test_색인보다_서버_revision_이_오른_후보는_서버의_현재_항목_하나로_실립니다(
+    meeting: MeetingInputDto,
+) -> None:
+    """실제 서버 어댑터를 지나갑니다. 색인은 할 일을 revision 1 로, 서버는 revision 2 로 압니다."""
+    body = json.loads(_RELATIONS_FIXTURE)
+    task_id = parse_tsid("0HZX2K7M9Q4AN")
+    stale = replace(item(1), reference=ApprovedReferenceDto(task_id, 1))
+    index = _Index(
+        version=VERSION, axes=(KnowledgeScoreDto(stale.reference, 0.9, None),), items=(stale,)
+    )
+    async with httpx.AsyncClient(
+        base_url="https://server",
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, json=body)),
+    ) as client:
+        service = ProjectCandidateService(
+            ProjectIndexSyncService(_Changes(), index),
+            index,
+            GraphRetriever(HttpKnowledgeGraph(client, "t"), policy()),
+            ProjectCandidatePolicy.model_validate(
+                {
+                    "max_candidates": 5,
+                    "trigram_threshold": 0.05,
+                    "semantic_threshold": 0.0,
+                    "expansion_depth": 1,
+                    "max_source_proposals": 30,
+                    "index_embedding_batch": 8,
+                }
+            ),
+            _Observer(),
+        )
+        collected = await service.collect_targets(
+            READER,
+            replace(meeting, project_id=parse_tsid("0HZX2K7M9Q4AE"), approval_version=VERSION),
+        )
+    current = ApprovedReferenceDto(task_id, 2)
+    assert (
+        [target.reference for target in collected.targets].count(current),
+        any(
+            target.reference.id == task_id and target.reference.revision == 1
+            for target in collected.targets
+        ),
+        collected.sources[0].candidates,
+        len(collected.relations),
+    ) == (1, False, (current,), 2)

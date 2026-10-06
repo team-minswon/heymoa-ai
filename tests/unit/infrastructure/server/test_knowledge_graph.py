@@ -249,3 +249,21 @@ async def test_채팅_도구와_같은_조립은_넓은_frontier_를_서버_상�
         )
 
     assert [len(x.url.params.get_list("itemId")) for x in calls] == [20, 20, 5]
+
+
+@pytest.mark.asyncio
+async def test_버전을_고정하지_않으면_frontier_를_id_로_맞춰_오른_revision_의_관계도_받습니다() -> (
+    None
+):
+    """색인은 할 일을 revision 1 로 알고 있지만 서버의 현재는 revision 2 입니다."""
+    stale = ApprovedReferenceDto(TASK.id, 1)
+
+    result = await expand(payload(), read((stale,), version=None))
+
+    assert [str(x.id) for x in result.relations] == ["0K9GVJT2C4Q1Z", "0K9GVJT2C4Q20"]
+
+
+@pytest.mark.asyncio
+async def test_버전을_고정했으면_다른_revision_의_frontier_관계는_계약_오류입니다() -> None:
+    with pytest.raises(KnowledgeReadError, match="INVALID_RESPONSE"):
+        await expand(payload(), read((ApprovedReferenceDto(TASK.id, 1),)))

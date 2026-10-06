@@ -1,7 +1,7 @@
 import httpx
 
 from heymoa.application.dto.knowledge_graph import FrontierExpansionDto, FrontierReadDto
-from heymoa.application.dto.project_analysis.input import ApprovedRelationDto
+from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto, ApprovedRelationDto
 from heymoa.application.dto.project_knowledge import (
     KnowledgeReaderDto,
     KnowledgeReadError,
@@ -45,7 +45,7 @@ class HttpKnowledgeGraph:
         self, reader: KnowledgeReaderDto, query: FrontierReadDto
     ) -> FrontierExpansionDto:
         params: KnowledgeParams = reader_params(reader, query.approval_version)
-        # revision 은 안 보냅니다 — 승인 버전 하나가 모든 항목의 revision 을 고정합니다.
+        # revision 은 안 보냅니다 — 고정한 승인 버전이나, 고정하지 않으면 서버의 현재가 revision 을 정합니다.
         params["itemId"] = [str(reference.id) for reference in query.frontier]
         params["direction"] = query.direction.value
         params["hops"] = HOPS
@@ -79,10 +79,21 @@ def _relations_of(
     if any(x.hop != HOPS for x in body.relations):
         raise ValueError("한 홉만 시켰는데 다른 홉의 관계가 왔습니다")
     relations = tuple(x.to_value() for x in body.relations)
-    frontier = frozenset(query.frontier)
+    if query.approval_version is None:
+        # 고정하지 않으면 그사이 revision 이 오른 frontier 항목이 현재 revision 으로 옵니다. id 로 맞춥니다.
+        ids = frozenset(reference.id for reference in query.frontier)
+
+        def in_frontier(end: ApprovedReferenceDto) -> bool:
+            return end.id in ids
+    else:
+        frontier = frozenset(query.frontier)
+
+        def in_frontier(end: ApprovedReferenceDto) -> bool:
+            return end in frontier
+
     if any(
         not query.direction.accepts_endpoints(
-            source_in_frontier=x.source in frontier, target_in_frontier=x.target in frontier
+            source_in_frontier=in_frontier(x.source), target_in_frontier=in_frontier(x.target)
         )
         for x in relations
     ):
