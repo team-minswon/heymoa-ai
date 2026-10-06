@@ -73,6 +73,8 @@ class LaneStatus(StrEnum):
     BLOCKED_AUTH = "BLOCKED_AUTH"
     BLOCKED_CONTRACT = "BLOCKED_CONTRACT"
     STOPPED_NOT_FOUND = "STOPPED_NOT_FOUND"
+    STOPPED_IDLE = "STOPPED_IDLE"
+    """서버가 끝을 알리지 않은 채 전사가 오래 멈췄습니다. 목록이 새 전사나 끝을 실으면 되살립니다."""
 
 
 class DeliveryPhase(StrEnum):

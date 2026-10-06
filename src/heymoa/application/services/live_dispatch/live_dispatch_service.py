@@ -43,7 +43,7 @@ from heymoa.application.services.live_dispatch.discovery import (
     DiscoveredNote,
     discover_notes,
 )
-from heymoa.application.services.live_dispatch.idle_notes import IdleNotes
+from heymoa.application.services.live_dispatch.idle_notes import IdleNotes, is_reawakened
 from heymoa.application.services.live_dispatch.note_intake_service import Intake, NoteIntakeService
 from heymoa.application.services.live_dispatch.outcomes import lane_status_for
 from heymoa.application.services.live_dispatch.reports import (
@@ -195,7 +195,7 @@ class LiveDispatchService:
         # 인스턴스마다 따로 기억합니다. 다른 인스턴스가 그 꼬리를 처리하면 워터마크가
         # 올라 기억과 안 맞고, 그때는 다시 읽습니다.
         self._waiting: dict[Tsid, WaitingTail] = {}
-        self._idle = IdleNotes()
+        self._idle = IdleNotes(timedelta(seconds=lane.idle_lane_stop_seconds))
         self._inflight: set[Tsid] = set()
         self._finished: list[DispatchNoteReport] = []
         self._group: TaskGroup | None = None
@@ -317,8 +317,7 @@ class LiveDispatchService:
         try:
             idle = None if state is None else self._idle_report(candidate, state)
             if idle is not None and state is not None:
-                self._idle.remember(candidate, state)
-                report = idle
+                report = await self._rest_note(candidate, state, idle)
             else:
                 self._idle.forget(candidate.note_id)
                 async with self._limiter:
@@ -341,6 +340,20 @@ class LiveDispatchService:
             self._isolated.record(note, error, note_id=note)
             report = DispatchNoteReport(candidate.note_id, error_type=type(error).__name__)
         return report
+
+    async def _rest_note(
+        self, candidate: DiscoveredNote, state: LiveNoteStateDto, idle: DispatchNoteReport
+    ) -> DispatchNoteReport:
+        """쉬는 회의를 기억하고, 서버가 끝을 알리지 않은 채 오래 멈췄으면 멈춘 lane 으로 내립니다."""
+        if not self._idle.is_stalled(candidate, state, self._clock()):
+            self._idle.remember(candidate, state)
+            return idle
+        self._idle.forget(candidate.note_id)
+        status = LaneStatus.STOPPED_IDLE
+        await self._deps.repository.update_lane_blocked(
+            candidate.note_id, status=status, failure="전사가 멈춘 채 회의 끝이 오지 않았습니다"
+        )
+        return DispatchNoteReport(candidate.note_id, lane_status=status)
 
     async def _load_states(
         self, candidates: tuple[DiscoveredNote, ...]
@@ -372,6 +385,8 @@ class LiveDispatchService:
         자주 보나는 대기 칸의 다음 확인 시각이 정합니다.
         """
         progress = state.progress
+        if is_reawakened(candidate, state):
+            return None
         if progress is not None and progress.lane_status is not LaneStatus.ACTIVE:
             return DispatchNoteReport(candidate.note_id, lane_status=progress.lane_status)
         if (
@@ -409,6 +424,11 @@ class LiveDispatchService:
     ) -> DispatchNoteReport:
         # 한 번에 읽습니다. 따로 부르면 활성 회의 수만큼 왕복이 두 배가 됩니다.
         state = await self._deps.repository.find_state_by_note_id(candidate.note_id)
+        if is_reawakened(candidate, state):
+            # 새 회의가 시작하는 길과 같이 이어 봅니다.
+            state = replace(
+                state, progress=await self._deps.repository.update_lane_active(candidate.note_id)
+            )
         progress = state.progress
         if progress is not None and progress.lane_status is not LaneStatus.ACTIVE:
             return DispatchNoteReport(candidate.note_id, lane_status=progress.lane_status)

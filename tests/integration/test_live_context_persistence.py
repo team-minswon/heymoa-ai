@@ -233,7 +233,12 @@ async def test_DB_CHECK가_FAILED_없는_사유와_사유_있는_PROCESSED를_�
 
 @pytest.mark.parametrize(
     "status",
-    [LaneStatus.BLOCKED_AUTH, LaneStatus.BLOCKED_CONTRACT, LaneStatus.STOPPED_NOT_FOUND],
+    [
+        LaneStatus.BLOCKED_AUTH,
+        LaneStatus.BLOCKED_CONTRACT,
+        LaneStatus.STOPPED_NOT_FOUND,
+        LaneStatus.STOPPED_IDLE,
+    ],
 )
 async def test_lane_block과_resume은_watermark_boundary_열린_시도를_보존한다(
     repository: RepositoryFixture, status: LaneStatus
@@ -257,6 +262,25 @@ async def test_인증_차단_lane만_기동_때_되살린다(repository: Reposit
 
     assert await store.update_auth_blocked_lanes_active() == (NOTE,)
     assert (await store.find_by_note_id(OTHER_NOTE)).lane_status is LaneStatus.BLOCKED_CONTRACT  # type: ignore[union-attr]
+
+
+async def test_멈춘_lane_은_밀린_회의에서_빠진다(repository: RepositoryFixture) -> None:
+    """1 초 폴링과 목록 요청이 그 회의를 더는 따라가지 않습니다."""
+    store, _ = repository
+    await store.save_started_attempt(_attempt())
+    await store.update_attempt_processed(_attempt().as_processed())
+    await store.update_lane_blocked(NOTE, status=LaneStatus.STOPPED_IDLE, failure="멈춤")
+
+    assert NOTE not in await store.find_pending_note_ids()
+
+
+async def test_처리한_적_없는_회의도_멈춘_시간을_잴_시각이_있다(
+    repository: RepositoryFixture,
+) -> None:
+    store, _ = repository
+    await store.update_boundary(NOTE, 3)
+    progress = await store.find_by_note_id(NOTE)
+    assert progress is not None and progress.last_progress_at is not None
 
 
 async def test_pending은_밀린_진행과_열린_시도의_합집합이다(repository: RepositoryFixture) -> None:

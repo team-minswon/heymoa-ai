@@ -63,6 +63,8 @@ live:
   # 열린 시도를 죽은 태스크의 것으로 보는 나이입니다. 분류·판정 마감의 합(`model_timeout_seconds` + `judge_timeout_seconds`)에 서버 왕복을 더해도 남게 둡니다.
   attempt_stale_seconds: 180.0
   # 관계 흐름은 분류 cycle 밖에서 돕니다(APP-775). 판정 상한은 도착 하나의 호출에 겁니다.
+  # 끝을 알리지 않고 전사가 하루 멈춘 회의는 lane 을 내립니다. 다시 말하면 되살아납니다.
+  idle_lane_stop_seconds: 86400.0
   relation_timeout_seconds: 30.0
   relation_ledger_seconds: 10.0  # 판정 밖(도착 모으기·이력 쓰기) 한 단계의 상한
   relation_max_concurrency: 4

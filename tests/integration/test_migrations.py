@@ -870,3 +870,29 @@ def test_0028은_진행_중인_회의만_관계_판정_대기로_표시한다(mi
         _clear_live_ledger(migrated)
 
     assert [tuple(row) for row in rows] == [("0K9GVJT2C4Q81", True), ("0K9GVJT2C4Q82", False)]
+
+
+def test_0028을_되돌리면_멈춘_lane_을_다시_ACTIVE_로_돌린다(migrated: str) -> None:
+    """되돌린 앱은 `STOPPED_IDLE` 을 모르고 옛 lane 제약도 그 값을 받지 않습니다."""
+    engine = create_engine(migrated)
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO live_context_progress (note_id, watermark_sequence, lane_status, "
+                    "lane_failure) VALUES ('0K9GVJT2C4Q83', 3, 'STOPPED_IDLE', '멈춤')"
+                )
+            )
+        _alembic(migrated, "downgrade", "0027")
+        with engine.connect() as conn:
+            status = conn.execute(
+                text(
+                    "SELECT lane_status FROM live_context_progress WHERE note_id = '0K9GVJT2C4Q83'"
+                )
+            ).scalar_one()
+    finally:
+        _alembic(migrated, "upgrade", "head")
+        _clear_live_ledger(migrated)
+        engine.dispose()
+
+    assert status == "ACTIVE"

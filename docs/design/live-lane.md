@@ -52,6 +52,14 @@ INFO 한 줄). 시도는 배치 기록까지 마친 뒤 닫는다. 열린 시도
 `maxSequence`·종료 여부가 그대로이고 대기 칸이 다시 들 시각(`next_waiting_at`) 전이면 상태를 읽지 않고 쉬는 보고만
 냅니다. 처음 본 회의, 번호가 오르거나 끝난 회의, 게이트를 기다리는 꼬리, 프로세스가 다시 뜬 뒤는 읽습니다.
 
+**끝이 오지 않은 채 멈춘 회의는 lane 을 내립니다**(`STOPPED_IDLE`, APP-922). server 목록은 진행 중인 회의와,
+우리가 따라가겠다고 알린 회의 중 남아 있는 것을 싣습니다 — 지워진 노트는 빠지고, 그 회의는 `/transcript`
+가 404 를 내 `STOPPED_NOT_FOUND` 가 됩니다. 그래서 "목록에서 빠짐" 은 따로 보지 않고, 목록에 계속 실리면서
+`meetingEnded` 가 오지 않고 전사도 늘지 않는 회의만 봅니다. 마지막으로 처리한 시각(없으면 진행 행을 세운
+`created_at`)부터 `idle_lane_stop_seconds`(24 시간)가 지났고 열린 시도·대기 칸이 없으면 내립니다. 내린 회의는
+밀린 회의와 목록 요청에서 빠지고, 뒤에 목록이 새 전사나 끝과 함께 실으면 `update_lane_active` 로 되살려 새
+회의처럼 이어 봅니다.
+
 ## 자리
 
 ```
@@ -278,6 +286,7 @@ lane 이 서는 자리: 인증 → `BLOCKED_AUTH`(재기동으로만 해제), �
 | `model_timeout_seconds` · `judge_timeout_seconds` | 호출 마감. 쓰기는 끝까지 간다 | 60 / 10 |
 | `relation_timeout_seconds` · `relation_ledger_seconds` | 관계 판정 호출 하나의 상한 · 도착 모으기와 반영 한 단계의 상한 | 30 / 10 |
 | `relation_max_concurrency` · `relation_poll_seconds` · `relation_notes_per_tick` | 흐름 하나의 동시 판정 · 폴링 주기 · 폴링 한 번이 띄우는 흐름 수 | 4 / 5 / 8 |
+| `idle_lane_stop_seconds` | 끝이 오지 않은 채 전사가 멈춘 회의를 `STOPPED_IDLE` 로 내리기까지 | 86400 |
 | `relation_backoff_max_seconds` · `relation_retry_window_seconds` | 실패한 회의가 물러나는 상한 · 일시 장애를 다시 돌리는 창 | 300 / 21600 |
 | `relation_lease_seconds` | 관계 흐름의 회의 임대. 흐름이 끝나면 놓으므로 태스크가 죽었을 때 그 회의의 관계가 멈추는 시간이다 | 300 |
 | `judge_enabled` | Jev 필터와 Jev 관계 판정. 회의 본문이 판정 제공자로 나간다(2026-09-29 결정). 짝 검사는 가짜 모델에 decisions 가 없어 끈다 | 켬 |

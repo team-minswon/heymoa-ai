@@ -27,6 +27,7 @@ class LiveProgressRecord(Base):
     lane_failure: Mapped[str | None] = mapped_column(Text)
     processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     """마지막으로 시도를 처리로 닫은 시각입니다. 색인 작업이 이 뒤에 생긴 명제를 넣습니다."""
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     indexed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     """색인 작업이 명제를 넣은 기준 시각입니다. `processed_at` 보다 앞서면 넣을 것이 있습니다."""
     relation_judged: Mapped[list[str]] = mapped_column(ARRAY(String(13)), default=list)
@@ -49,6 +50,7 @@ class LiveProgressRecord(Base):
             boundary_sequence=self.boundary_sequence,
             lane_status=self.lane_status,
             lane_failure=self.lane_failure,
+            last_progress_at=self.processed_at or self.created_at,
         )
 
 

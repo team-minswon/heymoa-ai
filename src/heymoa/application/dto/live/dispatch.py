@@ -29,6 +29,9 @@ class LiveProgressDto:
     boundary_sequence: int | None
     lane_status: LaneStatus = LaneStatus.ACTIVE
     lane_failure: str | None = None
+    last_progress_at: datetime | None = field(default=None, compare=False)
+    """마지막으로 시도를 처리로 닫은 시각, 없으면 진행 행을 세운 시각입니다. 멈춘 회의를 가리는 데만 쓰는
+    관측값이라 같음 비교에는 넣지 않습니다."""
 
     def is_complete(self) -> bool:
         """끝난 회의를 경계까지 다 처리했나입니다."""

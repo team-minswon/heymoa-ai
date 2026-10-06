@@ -205,6 +205,10 @@ class LiveLanePolicy(BaseModel):
     마감(분류·판정)을 다 덮게 둡니다.** cycle 이 이보다 길면 살아 있는 태스크의 시도를 남이
     회수합니다. 대가는 죽은 태스크의 회의가 이만큼 늦게 이어지는 것입니다."""
 
+    idle_lane_stop_seconds: float = Field(gt=0)
+    """서버가 끝을 알리지 않은 채 전사가 이만큼 멈춘 회의는 lane 을 `STOPPED_IDLE` 로 내립니다. 내리지 않으면
+    1 초 폴링의 밀린 회의와 목록 요청에 영영 남습니다. 목록이 새 전사나 끝을 실으면 되살아납니다."""
+
     relation_timeout_seconds: float = Field(gt=0)
     """관계 판정 호출 하나의 상한입니다. 넘으면 그 도착만 관계 없음으로 닫습니다. 분류 cycle 은
     관계를 기다리지 않으므로 이 값이 분류 지연에 들지 않습니다."""
