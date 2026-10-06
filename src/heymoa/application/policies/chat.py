@@ -293,9 +293,13 @@ class PlanSpec(BaseModel):
 
 
 class ProfileSpec(BaseModel):
-    """활성 범위 하나에서 무엇으로 답하나입니다."""
+    """활성 범위와 노트 상태 하나에서 무엇으로 답하나입니다. 도구는 고르지 않습니다.
 
-    model_config = ConfigDict(frozen=True)
+    도구는 정책에 정의된 탐색 agent·provider 전부이고 profile 과 상관없이 같습니다. 상태마다 도구가
+    바뀌면 같은 규칙이 server 와 두 벌이 되고, 도구 목록이 턴마다 바뀌어 캐시가 깨집니다.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     when: ProfileMatch = Field(default_factory=ProfileMatch)
     """이 profile 을 고르는 활성 범위입니다. 순서대로 처음 맞는 것이 이기고, 마지막은 조건이 없어야 합니다."""
@@ -303,14 +307,6 @@ class ProfileSpec(BaseModel):
     orchestrator: OrchestratorSpec
     """라우터이면서 최종 답을 쓰는 쪽입니다. 별도 프리앰블 노드는 없습니다 — 핸드오프
     도구를 부르기 전에 흘리는 텍스트가 그 역할을 하고, 도구를 안 부르면 그게 곧 답입니다."""
-
-    explorers: tuple[str, ...] = ()
-    """이 범위에서 맡길 수 있는 탐색 agent 입니다. 맡기는 구조를 끄면 이들의 도구가 오케스트레이터에 직결됩니다."""
-
-    providers: tuple[str, ...] = ()
-    """이 역할이 넘길 수 있는 곳입니다. 좁히면 오케스트레이터가 읽는 스키마도 줄어듭니다."""
-
-    overrides: Mapping[str, Mapping[str, object]] = Field(default_factory=dict)
 
 
 class ResolvedProfile(BaseModel):
@@ -366,7 +362,7 @@ class ChatPolicy(BaseModel):
     """활성 범위마다의 profile 입니다. **순서가 판정 순서입니다** — 처음 맞는 것을 고릅니다."""
 
     explorers: Mapping[str, ExplorerSpec] = Field(default_factory=dict)
-    """탐색 agent 의 정의입니다. profile 이 이름으로 고릅니다."""
+    """탐색 agent 의 정의입니다. 정의된 것 전부가 모든 profile 에 붙고, 정의 순서가 도구 순서입니다."""
 
     delegation: DelegationSpec = Field(default_factory=DelegationSpec)
 
@@ -388,64 +384,26 @@ class ChatPolicy(BaseModel):
         return ResolvedProfile(
             key=key,
             spec=spec,
-            providers=self._providers_of(spec),
+            providers=self.providers,
             limits=self.limits,
-            explorers={name: self.explorers[name] for name in spec.explorers},
+            explorers=self.explorers,
             delegation=self.delegation,
             repair=self.repair,
             plan=self.plan,
         )
 
     def call_specs(self) -> tuple[NodeSpec, ...]:
-        """실제로 부를 자리 전부입니다. **override 가 얹힌 뒤의 것입니다** —
-        기본값만 대조하면 진짜 부르는 이름은 아무도 안 봅니다."""
-        return tuple(
-            spec
-            for profile in self.profiles.values()
-            for spec in (
-                profile.orchestrator,
-                *(self.explorers[name] for name in profile.explorers),
-                *self._providers_of(profile).values(),
-            )
+        """실제로 부를 자리 전부입니다. 기동 검증이 모델 이름을 대조합니다."""
+        return (
+            *(profile.orchestrator for profile in self.profiles.values()),
+            *self.explorers.values(),
+            *self.providers.values(),
         )
-
-    def _providers_of(self, spec: ProfileSpec) -> Mapping[str, ProviderSpec]:
-        """**`model_copy(update=...)`를 안 씁니다.** 그쪽은 validator 를 건너뛰어서,
-        override 로 들어온 값이 아무 검사 없이 호출 인자가 됩니다."""
-        return {
-            name: ProviderSpec.model_validate(
-                self.providers[name].model_dump() | dict(spec.overrides.get(name, {}))
-            )
-            for name in spec.providers
-        }
 
     @model_validator(mode="after")
     def _every_conversation_lands_somewhere(self) -> Self:
-        _reject_unknown_providers(self.providers, self.profiles)
-        _reject_unknown_explorers(self.explorers, self.profiles)
         _reject_unreachable_profiles(self.profiles)
-        # override 를 여기서 한 번 얹어 봅니다. 턴에서 처음 얹으면 그 실패가 기동이 아니라
-        # 사용자의 첫 handoff 에서 납니다.
-        self.call_specs()
         return self
-
-
-def _reject_unknown_providers(
-    providers: Mapping[str, ProviderSpec], profiles: Mapping[str, ProfileSpec]
-) -> None:
-    for key, spec in profiles.items():
-        if unknown := set(spec.providers) - set(providers):
-            raise ValueError(f"`{key}`가 없는 provider를 가리킵니다: {sorted(unknown)}")
-        if stray := set(spec.overrides) - set(spec.providers):
-            raise ValueError(f"`{key}`가 안 쓰는 provider를 덮어씁니다: {sorted(stray)}")
-
-
-def _reject_unknown_explorers(
-    explorers: Mapping[str, ExplorerSpec], profiles: Mapping[str, ProfileSpec]
-) -> None:
-    for key, spec in profiles.items():
-        if unknown := set(spec.explorers) - set(explorers):
-            raise ValueError(f"`{key}`가 없는 탐색 agent를 가리킵니다: {sorted(unknown)}")
 
 
 def _reject_unreachable_profiles(profiles: Mapping[str, ProfileSpec]) -> None:

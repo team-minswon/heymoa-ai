@@ -116,65 +116,33 @@ def test_한_번도_안_골라지는_profile_을_거절한다() -> None:
         chat_policy(any=profile(), never=profile())
 
 
-def test_없는_provider를_가리키면_거절한다() -> None:
-    """모델에게 안 보이는 핸드오프 도구가 생겨서 그 역할이 조용히 아무것도 못 합니다."""
-    with pytest.raises(ValidationError, match="없는 provider"):
-        chat_policy(chat=profile(providers=["없음"]))
+def test_모든_profile_이_같은_도구를_쓴다() -> None:
+    """상태마다 도구가 바뀌면 프롬프트 앞부분이 턴마다 달라져 캐시가 깨집니다."""
+    policy = _stated()
+    states = ((), (_state("IN_PROGRESS", "DIARIZING"),), (_state("ENDED", "REVIEWABLE"),))
+    chosen = [
+        policy.select_profile(_turn(note_ids=NOTE, note_states=each))  # type: ignore[attr-defined]
+        for each in states
+    ]
+
+    assert len({(tuple(each.providers), tuple(each.explorers)) for each in chosen}) == 1
 
 
-def test_안_쓰는_provider를_덮어쓰면_거절한다() -> None:
-    """덮어쓴 값이 아무 데도 안 닿는데 고친 사람은 먹었다고 믿습니다."""
-    with pytest.raises(ValidationError, match="안 쓰는 provider"):
-        chat_policy(chat=profile(overrides={"linear": {"max_steps": 2}}))
-
-
-def test_역할별_override가_provider에_얹힌다() -> None:
-    policy = chat_policy(chat=profile(providers=["linear"], overrides={"linear": {"max_steps": 2}}))
-
-    assert policy.select_profile(_turn()).providers["linear"].max_steps == 2
-
-
-def test_override가_원본을_바꾸지_않는다() -> None:
-    """**한 번 얹은 값이 다음 요청에 남으면** 다음 대화가 남의 예산으로 돕니다."""
-    policy = chat_policy(chat=profile(providers=["linear"], overrides={"linear": {"max_steps": 2}}))
-
-    policy.select_profile(_turn())
-
-    assert policy.providers["linear"].max_steps == 8
+def test_profile_에_도구를_적으면_거절한다() -> None:
+    """도구는 profile 이 고르지 않습니다. 적어 둔 값이 조용히 무시되면 고친 사람은 먹었다고 믿습니다."""
+    with pytest.raises(ValidationError, match="explorers"):
+        chat_policy(chat=profile(explorers=["meetings"]))
 
 
 def test_연동_안_된_provider는_안_내놓는다() -> None:
     """자격증명이 없는 곳으로 핸드오프하면 도구가 401로 실패합니다. 아예 안 보여줍니다."""
-    assert (
-        chat_policy(chat=profile(providers=["linear"]))
-        .select_profile(_turn())
-        .connected_providers(())
-        == {}
-    )
+    assert chat_policy().select_profile(_turn()).connected_providers(()) == {}
 
 
 def test_연동된_provider만_남긴다() -> None:
-    resolved = chat_policy(chat=profile(providers=["linear"])).select_profile(_turn())
+    resolved = chat_policy().select_profile(_turn())
 
-    assert set(resolved.connected_providers(("linear", "github"))) == {"linear"}
-
-
-def test_override의_모델_이름도_slug여야_한다() -> None:
-    """**`model_copy(update=...)`는 validator를 안 돕니다.** 여기서 안 막으면 기동은
-    통과하고 첫 handoff가 404입니다 — override 는 기동 검증의 대조 대상도 아니었습니다."""
-    with pytest.raises(ValidationError, match="slug"):
-        chat_policy(
-            chat=profile(providers=["linear"], overrides={"linear": {"model": "gpt-5-mini"}})
-        )
-
-
-def test_override가_얹힌_provider가_기동_검증_대상이다() -> None:
-    """대조가 기본값만 보면, 실제로 부르는 이름은 아무도 안 봅니다."""
-    policy = chat_policy(
-        chat=profile(providers=["linear"], overrides={"linear": {"model": "openai/gpt-5-mini"}})
-    )
-
-    assert "openai/gpt-5-mini" in {spec.model for spec in policy.call_specs()}
+    assert set(resolved.connected_providers(("linear",))) == {"linear"}
 
 
 def test_맡기는_구조를_켜도_탐색_agent_가_없는_범위는_직결_지시문을_쓴다() -> None:

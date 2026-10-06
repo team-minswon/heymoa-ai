@@ -29,7 +29,7 @@ def _direct_tools() -> frozenset[str]:
     """오케스트레이터가 직접 부르는 도구들입니다. 맡기는 구조면 위임 선언이고, 끄면 탐색 agent 의 도구입니다."""
     catalog = default_catalog(RENDERING)
     chat = load_policies().chat
-    names = {name for spec in chat.profiles.values() for name in spec.explorers}
+    names = set(chat.explorers)
     bundles = (
         {contract_name(name) for name in names}
         if chat.delegation.enabled
