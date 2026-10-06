@@ -4,14 +4,28 @@
 싸고 나면 state에도 `configurable`에도 안 들어갑니다.
 """
 
-from pydantic import ConfigDict, Field, model_validator
+import logging
+
+from pydantic import AwareDatetime, ConfigDict, Field, model_validator
 
 from heymoa.application.dto.credentials import ToolCredentialsDto
-from heymoa.domain.entities.chat import MAX_SCOPE_ITEMS, ChatTurn
+from heymoa.domain.entities.chat import MAX_SCOPE_ITEMS, ChatTurn, NoteState
 from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.presentation.schemas.base import Wire
 
 __all__ = ["AgentChatMessageRequest", "ResolveToolApprovalRequest"]
+
+logger = logging.getLogger(__name__)
+
+
+class NoteStateWire(Wire):
+    """server 가 턴 시작 때 찍은 노트 상태입니다. 값은 server 계약의 이름 그대로 받습니다."""
+
+    note_id: str = Field(min_length=1)
+    meeting_status: str = Field(description="server 노트 응답의 `meetingStatus` 와 같은 값")
+    analysis_flow_status: str = Field(
+        description="server `MeetingAnalysisFlowResponse.status` 와 같은 값"
+    )
 
 
 class AgentChatMessageRequest(Wire):
@@ -63,6 +77,16 @@ class AgentChatMessageRequest(Wire):
     )
     """**로그에 싣지 않습니다.** 마스킹은 `ToolCredentialsDto.__repr__`이 합니다."""
 
+    note_states: tuple[NoteStateWire, ...] = Field(
+        default=(),
+        max_length=MAX_SCOPE_ITEMS,
+        description="턴 시작 때 찍은 범위 노트의 상태. 재개 요청도 같은 값을 싣습니다",
+    )
+    requested_at: AwareDatetime | None = Field(
+        default=None,
+        description="턴을 시작한 시각. 표시용 현지 시각이라 오프셋을 붙여 옵니다",
+    )
+
     @model_validator(mode="after")
     def _require_keys(self) -> "AgentChatMessageRequest":
         """계약은 둘 다 optional로 두지만 우리는 없으면 못 돕니다.
@@ -87,7 +111,22 @@ class AgentChatMessageRequest(Wire):
             requested_by=self.requested_by,
             requested_by_user_id=self.requested_by_user_id,
             turn_id=self.turn_id,
+            note_states=self._scoped_note_states(),
+            requested_at=self.requested_at,
         )
+
+    def _scoped_note_states(self) -> tuple[NoteState, ...]:
+        """범위 밖 노트의 상태는 버립니다. 턴을 거절하면 상태 때문에 질문까지 못 받습니다."""
+        scoped = tuple(
+            NoteState(each.note_id, each.meeting_status, each.analysis_flow_status)
+            for each in self.note_states
+            if each.note_id in self.note_ids
+        )
+        if dropped := len(self.note_states) - len(scoped):
+            logger.warning(
+                "범위 밖 노트의 상태를 버렸습니다: turn_id=%s count=%d", self.turn_id, dropped
+            )
+        return scoped
 
     def credentials(self) -> ToolCredentialsDto:
         return ToolCredentialsDto(self.tool_credentials)

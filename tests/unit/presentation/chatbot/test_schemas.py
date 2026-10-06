@@ -110,3 +110,60 @@ def test_승인_결정은_계약의_값만_받는다() -> None:
     """모르는 값을 통과시키면 승인인지 거절인지 모른 채 도구를 실행하게 됩니다."""
     with pytest.raises(ValidationError):
         ResolveToolApprovalRequest.model_validate({"decision": "MAYBE"})
+
+
+def _state(note_id: str = NOTE_ID, meeting: str = "IN_PROGRESS") -> dict[str, str]:
+    return {"noteId": note_id, "meetingStatus": meeting, "analysisFlowStatus": "DIARIZING"}
+
+
+def test_노트_상태가_없으면_빈_채로_턴을_만든다() -> None:
+    """옛 server 는 이 필드를 안 보냅니다. 그때 profile 은 범위만으로 고릅니다."""
+    assert _request(noteIds=[NOTE_ID]).to_turn(CHAT_ID).note_states == ()
+
+
+def test_노트_상태를_턴에_싣는다() -> None:
+    turn = _request(noteIds=[NOTE_ID], noteStates=[_state()]).to_turn(CHAT_ID)
+    assert turn.note_states[0].meeting_status == "IN_PROGRESS"
+
+
+def test_모르는_상태_값도_받는다() -> None:
+    """server 가 값을 더해도 턴을 거절하지 않습니다. 판정은 쓰는 쪽이 아는 값만 봅니다."""
+    turn = _request(noteIds=[NOTE_ID], noteStates=[_state(meeting="ARCHIVED")]).to_turn(CHAT_ID)
+    assert turn.note_states[0].meeting_status == "ARCHIVED"
+
+
+def test_범위_밖_노트의_상태는_버린다() -> None:
+    """상태 때문에 질문까지 거절하지 않습니다."""
+    turn = _request(noteIds=[NOTE_ID], noteStates=[_state(note_id="01JOTHERNOTE1")]).to_turn(
+        CHAT_ID
+    )
+    assert turn.note_states == ()
+
+
+def test_시작_시각의_오프셋을_그대로_싣는다() -> None:
+    """server 가 정한 시간대로 보여 줍니다. 여기서 환산하지 않습니다."""
+    turn = _request(requestedAt="2026-10-06T20:30:00+09:00").to_turn(CHAT_ID)
+    assert (
+        turn.requested_at is not None
+        and turn.requested_at.isoformat() == "2026-10-06T20:30:00+09:00"
+    )
+
+
+def test_오프셋_없는_시작_시각은_거절한다() -> None:
+    """오프셋이 없으면 「오늘」을 어느 시간대로 읽을지 모릅니다."""
+    with pytest.raises(ValidationError):
+        _request(requestedAt="2026-10-06T20:30:00")
+
+
+def test_재개_요청도_노트_상태를_받는다() -> None:
+    request = ResolveToolApprovalRequest.model_validate(
+        {
+            "decision": "APPROVED",
+            "message": "만들어 줘",
+            "workspaceId": WORKSPACE_ID,
+            "turnId": "0K9TURN000001",
+            "noteIds": [NOTE_ID],
+            "noteStates": [_state()],
+        }
+    )
+    assert len(request.to_turn(CHAT_ID).note_states) == 1

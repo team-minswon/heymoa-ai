@@ -32,6 +32,7 @@ CONSTRAINTS = ("minItems", "maxItems", "minLength", "maxLength", "minimum", "max
 """우리가 실제로 쓰는 제약만 봅니다. 전부 훑으면 계약이 안 쓰는 키워드까지 요구합니다."""
 
 ALIASES = {
+    "AgentChatNoteState": "NoteStateWire",
     "ProjectTaskStatus": "TaskStatus",
     "ProjectApprovedEvidenceBody": "_ApprovedEvidenceBody",
     "ProjectApprovedItemBody": "_ApprovedItemBody",
