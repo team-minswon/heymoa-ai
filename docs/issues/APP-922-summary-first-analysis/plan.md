@@ -82,8 +82,8 @@ flowchart LR
 
 ### 1. 평가 영역 삭제
 
-- 바꾸는 것: 평가 서비스 · 선별 · 생성 · 그래프 노드 · 출력 · 루브릭 정책 · 프롬프트 · 지표 · 배선. 요청에 EVALUATION 이 오면 실패 사유로 닫는다. 보관본의 옛 평가는 실패로 읽는다
-- 검증: `uv run pytest tests/unit/application/meeting_analysis tests/unit/infrastructure/agent/meeting_analysis tests/unit/infrastructure/observability && uv run mypy`
+- 바꾸는 것: 평가 서비스 · 선별 · 생성 · 그래프 노드 · 출력 · 루브릭 정책 · 프롬프트 · 지표 · 배선. 요청에 EVALUATION 이 오면 실패 사유로 닫는다. 보관본의 옛 평가는 실패로 읽는다. 벤치마크의 회의 평가 채점(`benchmarks/meeting/` 의 `outputs.py` · `subjects.py` · `checks.py` · `claims.py` · `expectations.py` 평가 몫, `benchmarks/grading/rubrics/meeting-evaluation.yaml`)도 지운다(사용자 결정)
+- 검증: `uv run pytest tests/unit/application/meeting_analysis tests/unit/infrastructure/agent/meeting_analysis tests/unit/infrastructure/observability && uv run pytest -m "benchmark and not eval" tests/unit/benchmarks/meeting && uv run mypy`
 - 되돌리기: 이 커밋 revert
 
 ### 2. 요약을 관계에서 떼기
