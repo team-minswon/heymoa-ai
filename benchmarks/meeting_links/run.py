@@ -31,6 +31,7 @@ _ROLES = {"student": ("gpt-6-luna", "low"), "teacher": ("gpt-6-sol", "medium")}
 async def main() -> None:
     args = _args()
     os.environ["MEETING_LINKS_RETRIEVAL"] = args.retrieval
+    os.environ["MEETING_LINKS_FEATURES"] = args.features
     series = [s for s in load_all() if args.split == "all" or split_of(s.id) == args.split]
     if args.sources:
         series = [s for s in series if s.source in args.sources.split(",")]
@@ -54,6 +55,7 @@ async def main() -> None:
     teacher_cache = JsonCache("teacher-runs")
     teacher_key = fingerprint(
         args.retrieval,
+        args.features,
         prompts,
         _ROLES["teacher"],
         [
@@ -164,6 +166,7 @@ def _write_manifest(
         "dirty": dirty,
         "tag": args.tag,
         "retrieval": args.retrieval,
+        "features": args.features,
         "split": args.split,
         "roles": _ROLES,
         "judge": "claude sonnet (subscription)",
@@ -184,6 +187,7 @@ def _args() -> argparse.Namespace:
     parser.add_argument("--max-series", type=int, default=0)
     parser.add_argument("--inject", action="store_true")
     parser.add_argument("--retrieval", default="gram", choices=("gram", "rrf"))
+    parser.add_argument("--features", default="", help="실험 스위치 쉼표 목록: b1,b2,a2")
     parser.add_argument("--max-meetings", type=int, default=0)
     parser.add_argument("--concurrency", type=int, default=3)
     parser.add_argument("--judge-concurrency", type=int, default=3)

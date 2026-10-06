@@ -22,6 +22,7 @@ from typing import Any
 from benchmarks.meeting_links.data import EXPERIMENT_HOME
 
 _LANES = ("links", "summary", "data")
+"""기본 줄입니다. 다른 이름도 쓸 수 있고 status 는 큐 파일이 있는 줄을 모두 보여 줍니다."""
 """동시에 도는 줄입니다. 줄마다 큐·잠금이 따로라 Codex 작업이 줄 수만큼 함께 돕니다."""
 
 
@@ -52,9 +53,9 @@ def main() -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("status")
     for name in ("next", "drain"):
-        sub.add_parser(name).add_argument("--lane", choices=_LANES, default="links")
+        sub.add_parser(name).add_argument("--lane", default="links")
     enqueue = sub.add_parser("enqueue")
-    enqueue.add_argument("--lane", choices=_LANES, default="links")
+    enqueue.add_argument("--lane", default="links")
     enqueue.add_argument("job", nargs=argparse.REMAINDER)
     compare = sub.add_parser("compare")
     compare.add_argument("best")
@@ -131,7 +132,10 @@ def _drain(args: argparse.Namespace) -> int:
 
 
 def _status(_: argparse.Namespace) -> int:
-    for lane in _LANES:
+    lanes = sorted(
+        {*_LANES, *(f.stem.removeprefix("queue-") for f in EXPERIMENT_HOME.glob("queue-*.json"))}
+    )
+    for lane in lanes:
         holder = _read(_lock(lane), None)
         if holder and _alive(holder["pid"]):
             log = Path(holder["log"])

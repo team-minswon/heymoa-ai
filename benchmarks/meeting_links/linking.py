@@ -116,7 +116,14 @@ async def _link_meeting(
     ranked = [(p, c) for p, c in ranked if c]
     if not ranked:
         return result
-    size = max(12, math.ceil(len(ranked) / _MAX_CANDIDATE_CALLS))
+    extra = bool(_features() & {"b1", "b2"})
+    candidate_cap, verify_cap = (8, 4) if extra else (_MAX_CANDIDATE_CALLS, _MAX_VERIFY_CALLS)
+    special: list[Link] = []
+    if "b1" in _features():
+        special += await _conflict_check(model, meeting, targets, pool, by_id, gate, result)
+    if "b2" in _features():
+        special += await _open_tasks(model, meeting, pool, by_id, gate, result)
+    size = max(12, math.ceil(len(ranked) / candidate_cap))
     chunks = [ranked[i : i + size] for i in range(0, len(ranked), size)]
     hypotheses: list[tuple[Any, PastItem, str, str]] = []
     for found in await asyncio.gather(
@@ -124,13 +131,15 @@ async def _link_meeting(
     ):
         hypotheses.extend(found)
     if not hypotheses:
+        result.links.extend(special)
         return result
-    size = max(10, math.ceil(len(hypotheses) / _MAX_VERIFY_CALLS))
+    size = max(10, math.ceil(len(hypotheses) / verify_cap))
     batches = [hypotheses[i : i + size] for i in range(0, len(hypotheses), size)]
     for links in await asyncio.gather(
         *(_verify(model, meeting, b, by_id, prompts[1], gate, result) for b in batches)
     ):
         result.links.extend(links)
+    result.links[:] = _merge(special, result.links)
     return result
 
 
@@ -201,9 +210,11 @@ async def _verify(
     lines = []
     for lab, (p, past, fate, _) in hlabels.items():
         lines.append(f"{lab} 가설 관계: {fate}")
-        lines.append(f"  이번 명제 ({p.kind}) {p.content}")
+        lines.append(f"  이번 명제 ({p.kind}) {p.content}{_agenda_of(meeting, p.id)}")
         lines += [f"    근거 {s}" for s in _evidence(meeting, p.sequences)]
-        lines.append(f"  지난 항목 ({past.kind}, {past.meeting_date}) {past.content}")
+        lines.append(
+            f"  지난 항목 ({past.kind}, {past.meeting_date}) {past.content}{_agenda_of(by_id[past.meeting_id], past.id)}"
+        )
         lines += [f"    근거 {s}" for s in _evidence(by_id[past.meeting_id], past.sequences)]
     answer = {"type": "string", "enum": list(_ANSWERS)}
     schema = {
@@ -276,8 +287,219 @@ async def _call(
 
 def _evidence(meeting: Meeting, sequences: Sequence[int]) -> list[str]:
     text = {u.sequence: u for u in meeting.inputs.utterances}
+    if "a2" in _features() and sequences:
+        # 근거 앞뒤 한 줄씩을 붙여 같은 사건인지 가릴 맥락을 줍니다
+        order = sorted(text)
+        index = {s: i for i, s in enumerate(order)}
+        first, last = sequences[0], list(sequences)[:_EVIDENCE_LINES][-1]
+        around = [order[index[first] - 1]] if first in index and index[first] > 0 else []
+        after = [order[index[last] + 1]] if last in index and index[last] + 1 < len(order) else []
+        sequences = [*around, *list(sequences)[:_EVIDENCE_LINES], *after]
+        return [
+            f"#{s} {text[s].speaker or '?'}: {text[s].text[:_LINE_CHARS]}"
+            for s in sequences
+            if s in text
+        ]
     return [
         f"#{s} {text[s].speaker or '?'}: {text[s].text[:_LINE_CHARS]}"
         for s in list(sequences)[:_EVIDENCE_LINES]
         if s in text
     ]
+
+
+def _features() -> frozenset[str]:
+    """실험 스위치입니다. `MEETING_LINKS_FEATURES=b1,b2,a2` 처럼 켭니다."""
+    return frozenset(f for f in os.environ.get("MEETING_LINKS_FEATURES", "").split(",") if f)
+
+
+def _agenda_of(meeting: Meeting, proposal_id: str) -> str:
+    if "a2" not in _features():
+        return ""
+    for section in meeting.sections:
+        if proposal_id in section.members:
+            return f" [안건: {section.title}]"
+    return ""
+
+
+def _merge(special: Sequence[Link], verified: Sequence[Link]) -> list[Link]:
+    """전용 검사의 판정을 앞에 둡니다. 같은 쌍은 한 번만, 낸 것이 버린 것보다 앞섭니다."""
+    merged: dict[tuple[str, str], Link] = {}
+    for link in [*special, *verified]:
+        key = (link.proposal_id, link.past.id)
+        if key not in merged or (link.kept and not merged[key].kept):
+            merged[key] = link
+    return list(merged.values())
+
+
+_DECISIONS = ("DECISION", "ACTION_ITEM")
+
+
+async def _conflict_check(
+    model: BaseChatModel,
+    meeting: Meeting,
+    targets: Sequence[Any],
+    pool: Sequence[PastItem],
+    by_id: Mapping[str, Meeting],
+    gate: asyncio.Semaphore,
+    result: MeetingResult,
+) -> list[Link]:
+    """B1: 새 결정·할 일마다 지난 결정·할 일 가까운 셋과 직접 맞댑니다. 후보 단계 결과와 무관합니다."""
+    past_pool = [item for item in pool if item.kind in _DECISIONS]
+    pairs = [
+        (p, c)
+        for p in targets
+        if p.kind in _DECISIONS
+        for c in rank_candidates_rrf(p, past_pool, 3)
+    ]
+    if not pairs:
+        return []
+    size = max(10, math.ceil(len(pairs) / 2))
+    links: list[Link] = []
+    for start in range(0, len(pairs), size):
+        batch = pairs[start : start + size]
+        labels = {f"K{i}": pair for i, pair in enumerate(batch, start=1)}
+        lines = []
+        for lab, (p, past) in labels.items():
+            lines.append(f"{lab} 이번 ({p.kind}) {p.content}")
+            lines += [f"    근거 {s}" for s in _evidence(meeting, p.sequences)]
+            lines.append(f"   지난 ({past.kind}, {past.meeting_date}) {past.content}")
+            lines += [f"    근거 {s}" for s in _evidence(by_id[past.meeting_id], past.sequences)]
+        answer = {"type": "string", "enum": list(_ANSWERS)}
+        questions = ("same_target", "different_outcome", "team_decided")
+        schema = {
+            "type": "object",
+            "properties": {
+                "answers": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "k": {"type": "string", "enum": list(labels)},
+                            **{q: answer for q in questions},
+                            "fate": {"type": "string", "enum": ["대체", "취소", "없음"]},
+                            "reason": {"type": "string"},
+                        },
+                        "required": ["k", *questions, "fate", "reason"],
+                        "additionalProperties": False,
+                    },
+                }
+            },
+            "required": ["answers"],
+            "additionalProperties": False,
+        }
+        raw = await _call(
+            model, _prompt("conflict.md"), "\n".join(lines), "Conflicts", schema, gate, result
+        )
+        for got in (raw or {}).get("answers", []):
+            if got["k"] not in labels or got["fate"] == "없음":
+                continue
+            p, past = labels[got["k"]]
+            fate = "대체" if got["fate"] == "대체" and past.kind == "DECISION" else "취소"
+            answers = {q: got[q] for q in questions}
+            blocked = tuple(q for q in questions if answers[q] != "예")
+            links.append(
+                Link(
+                    meeting.inputs.meeting_id,
+                    p.id,
+                    p.kind,
+                    p.content,
+                    p.sequences,
+                    past,
+                    fate,
+                    got["reason"],
+                    answers,
+                    not blocked,
+                    blocked,
+                )
+            )
+    return links
+
+
+async def _open_tasks(
+    model: BaseChatModel,
+    meeting: Meeting,
+    pool: Sequence[PastItem],
+    by_id: Mapping[str, Meeting],
+    gate: asyncio.Semaphore,
+    result: MeetingResult,
+) -> list[Link]:
+    """B2: 검색 없이 앞선 회의의 할 일 전부를 이번 회의 항목과 대조합니다(최근 두 회의, 상한 30)."""
+    dates = sorted({item.meeting_date for item in pool}, reverse=True)[:2]
+    tasks = [item for item in pool if item.kind == "ACTION_ITEM" and item.meeting_date in dates][
+        :30
+    ]
+    here = [
+        p
+        for p in meeting.inputs.proposals
+        if p.kind in {"STATUS_REPORT", "DECISION", "ACTION_ITEM", "ISSUE"}
+    ][:40]
+    if not tasks or not here:
+        return []
+    tlabels = {f"T{i}": t for i, t in enumerate(tasks, start=1)}
+    plabels = {f"P{i}": p for i, p in enumerate(here, start=1)}
+    lines = ["[지난 회의 할 일]"]
+    for lab, task in tlabels.items():
+        lines.append(f"{lab} ({task.meeting_date}) {task.content}")
+    lines.append("\n[이번 회의 항목]")
+    for lab, p in plabels.items():
+        lines.append(f"{lab} ({p.kind}) {p.content}")
+        lines += [f"    근거 {s}" for s in _evidence(meeting, p.sequences)[:2]]
+    answer = {"type": "string", "enum": list(_ANSWERS)}
+    questions = ("same_target", "closed", "team_decided")
+    schema = {
+        "type": "object",
+        "properties": {
+            "tasks": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "t": {"type": "string", "enum": list(tlabels)},
+                        "fate": {"type": "string", "enum": ["완료", "취소", "승계", "언급 없음"]},
+                        "p": {"type": "string", "enum": [*plabels, _NONE]},
+                        **{q: answer for q in questions},
+                        "reason": {"type": "string"},
+                    },
+                    "required": ["t", "fate", "p", *questions, "reason"],
+                    "additionalProperties": False,
+                },
+            }
+        },
+        "required": ["tasks"],
+        "additionalProperties": False,
+    }
+    raw = await _call(
+        model, _prompt("open-tasks.md"), "\n".join(lines), "OpenTasks", schema, gate, result
+    )
+    need = {
+        "완료": ("same_target", "closed"),
+        "취소": ("same_target", "closed", "team_decided"),
+        "승계": ("same_target",),
+    }
+    links = []
+    for got in (raw or {}).get("tasks", []):
+        task, p = tlabels.get(got["t"]), plabels.get(got["p"])
+        if task is None or p is None or got["fate"] not in need:
+            continue
+        answers = {q: got[q] for q in questions}
+        blocked = tuple(q for q in need[got["fate"]] if answers[q] != "예")
+        links.append(
+            Link(
+                meeting.inputs.meeting_id,
+                p.id,
+                p.kind,
+                p.content,
+                p.sequences,
+                task,
+                got["fate"],
+                got["reason"],
+                answers,
+                not blocked,
+                blocked,
+            )
+        )
+    return links
+
+
+def _prompt(name: str) -> str:
+    return (_PROMPTS / name).read_text("utf-8")
