@@ -29,7 +29,6 @@ _CASES: dict[str, tuple[type[BaseModel], Callable[[str], dict[str, Any]], Callab
         lambda label: {
             "source": label,
             "target": 1,
-            "kind": "REFINES",
             "judgment": "PROPOSED",
             "reason": "근거",
             "conditions": None,

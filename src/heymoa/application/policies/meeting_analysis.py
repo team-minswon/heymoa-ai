@@ -130,9 +130,9 @@ class ProjectCandidatePolicy(BaseModel):
     """의미 축(코사인 유사도)의 문턱입니다. 두 축 중 하나라도 넘은 항목만 순위에 오릅니다."""
     expansion_depth: int = Field(gt=0)
     """후보에서 저장된 관계를 따라 넓히는 단계 수입니다. 지식 그래프 예산의 깊이 상한을 넘으면 그 상한까지만 읽습니다."""
-    max_recollections: int = Field(ge=0)
-    """모으는 도중 다른 확정이 승인 버전을 올리거나 다른 분석이 색인을 옮겨 서버의 현재 버전으로 다시 모으는 횟수 상한입니다.
-    넘으면 프로젝트 대비가 실패하고 RELATIONS 도 실패합니다."""
+    max_source_proposals: int = Field(gt=0)
+    """프로젝트와 견줄 이번 회의 명제 수입니다. 후보가 가까운 순으로 이만큼만 남깁니다.
+    판정 호출 하나의 입력과 관계 확장 읽기가 이 수에 비례해 늘어 회의 크기와 따로 묶습니다."""
     index_embedding_batch: int = Field(gt=0)
     """색인이 임베딩을 한 번에 사는 항목 수입니다. 제공자의 요청 크기 상한 아래로 둡니다."""
 

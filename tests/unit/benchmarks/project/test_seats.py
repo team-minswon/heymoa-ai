@@ -21,6 +21,7 @@ from benchmarks.experiment.workflows.port import CaseSet, RunContext
 from benchmarks.grading.rule_checks import Verdict
 from benchmarks.project.relation_checks import check_relation_row
 from benchmarks.settings import DEFAULT_SETTINGS, load_settings
+from heymoa.domain.value_objects.project_relation import ProjectRelationKind
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.paths import DATASETS
 from tests.unit.benchmarks.gateway import StructuredGateway
@@ -31,11 +32,11 @@ RELATIONS = CASE_LOADERS[Workflow.PROJECT_RELATION](
 SUMMARIES = CASE_LOADERS[Workflow.PROJECT_SUMMARY]("synthetic-project-summary-cases-24", DATASETS)
 
 REPLACES = {
-    "relations": [
+    **{kind.value.lower(): [] for kind in ProjectRelationKind},
+    "replaces": [
         {
             "source": "D1",
             "target": 1,
-            "kind": "REPLACES",
             "judgment": "PROPOSED",
             "reason": "3만원 결정을 폐기하고 2만5천원으로 바꿨습니다",
             "conditions": None,

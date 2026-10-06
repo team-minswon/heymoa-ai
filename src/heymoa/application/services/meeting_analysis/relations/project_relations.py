@@ -4,6 +4,7 @@
 되돌리지 못한 것만 예외로 받아 사유로 옮깁니다. 선별 결과 값과 되돌리는 표는 이 선별만 써서 함께 둡니다.
 """
 
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -31,7 +32,7 @@ from heymoa.application.services.meeting_analysis.references import (
     resolve_label,
 )
 from heymoa.application.services.meeting_analysis.relations.assignments import resolve_assignee
-from heymoa.domain.value_objects.project_relation import ProjectRelationKind
+from heymoa.domain.value_objects.project_relation import SOURCE_KINDS, ProjectRelationKind
 from heymoa.domain.value_objects.proposal import ProposalKind
 
 __all__ = ["ProjectRelationScreening", "screen_project_relations"]
@@ -55,6 +56,10 @@ class ProjectRelationScreening:
     relations: tuple[MeetingProjectRelationDto, ...]
     task_changes: tuple[TaskChangeDto, ...]
     dropped: tuple[DroppedProjectJudgment, ...]
+
+    def count_drops(self) -> dict[str, int]:
+        """버리거나 줄인 판정의 사유별 수입니다."""
+        return dict(Counter(item.reason for item in self.dropped))
 
 
 def screen_project_relations(
@@ -98,11 +103,13 @@ class _Lookup:
         """출발 라벨과 도착 번호를 이번 입력의 명제·프로젝트 항목으로 되돌립니다.
 
         Raises:
-            ValueError: 표 밖 라벨·번호이거나 철회한 명제를 출발로 썼을 때.
+            ValueError: 표 밖 라벨·번호이거나, 철회한 명제나 프로젝트와 견주지 않는 종류를 출발로 썼을 때.
         """
         proposal = self.current.get(resolve_label(self.meeting, source))
         if proposal is None:
             raise ValueError("철회한 명제를 출발로 썼습니다")
+        if proposal.kind not in SOURCE_KINDS:
+            raise ValueError("프로젝트와 견주지 않는 종류의 명제를 출발로 썼습니다")
         return proposal, self.targets[self.numbers.require_item(target, "프로젝트 항목")]
 
 

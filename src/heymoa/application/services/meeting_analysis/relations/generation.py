@@ -147,5 +147,5 @@ def _report_dropped(
             "회의 프로젝트 대비 선별: run_id=%s dropped=%d reasons=%s",
             job.run_id,
             len(project.dropped),
-            [f"{item.kind}: {item.reason}" for item in project.dropped],
+            project.count_drops(),
         )

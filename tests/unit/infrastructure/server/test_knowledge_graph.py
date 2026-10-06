@@ -46,7 +46,7 @@ def payload() -> dict[str, Any]:
 def read(
     frontier: tuple[ApprovedReferenceDto, ...] = (TASK,),
     direction: TraversalDirection = TraversalDirection.BOTH,
-    version: int = 4,
+    version: int | None = 4,
 ) -> FrontierReadDto:
     return FrontierReadDto(PROJECT, version, frontier, direction, 50)
 
@@ -142,6 +142,15 @@ async def test_잘림은_나누지_않고_받은_만큼과_함께_그대로_올�
 async def test_읽은_승인_버전이_요청과_다르면_충돌입니다() -> None:
     with pytest.raises(KnowledgeReadError, match="CONFLICT"):
         await expand(payload(), read(version=5))
+
+
+@pytest.mark.asyncio
+async def test_버전을_고정하지_않으면_승인_버전을_보내지_않고_받은_버전을_그대로_둡니다() -> None:
+    calls: list[httpx.Request] = []
+
+    result = await expand(payload(), read((TASK, DECISION), version=None), calls)
+
+    assert ("approvalVersion" in calls[0].url.params, result.approval_version) == (False, 4)
 
 
 @pytest.mark.asyncio

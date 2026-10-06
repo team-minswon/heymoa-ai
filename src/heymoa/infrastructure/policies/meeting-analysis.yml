@@ -156,8 +156,9 @@ project_candidates:
   trigram_threshold: 0.1
   semantic_threshold: 0.3
   expansion_depth: 1
-  # 모으는 도중 승인 버전이 오르거나 다른 분석이 색인을 옮기면 현재 버전으로 다시 모으는 횟수 상한입니다.
-  max_recollections: 2
+  # 잰 값이 아니고 재생으로 정합니다(APP-922). 후보 5 개씩이면 도착 항목이 많아야 200 개라,
+  # 판정 호출 하나의 입력이 회의 크기를 따라 커지지 않게 묶는 선입니다.
+  max_source_proposals: 40
   index_embedding_batch: 64
 # 관계·평가가 같은 회의 입력을 지시 앞에 두어 앞부분 캐시를 나눕니다(APP-780). 끄면 지시가 앞에 서는 예전 순서입니다.
 # 켬이 기본이고 문제는 프롬프트에서 고칩니다. 영역 실패·대체 비율이 나빠질 때만 끕니다.

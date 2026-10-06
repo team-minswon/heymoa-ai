@@ -52,9 +52,14 @@ def render_hop(
     Args:
         ranked: 실을 이웃입니다. 이미 정책 수로 줄인 것입니다.
         total: 줄이기 전 이웃 수입니다. 실은 수와 다르면 그 사실을 머리에 밝힙니다.
+
+    Raises:
+        ValueError: 승인 버전을 고정하지 않은 탐색일 때. 항목 번호가 그 버전으로 다시 읽기 때문입니다.
     """
     items = {item.reference: item for item in value.items}
     version = value.approval_version
+    if version is None:
+        raise ValueError("채팅 탐색은 승인 버전을 고정해 읽어야 합니다")
 
     def named(reference: ApprovedReferenceDto) -> str:
         handle = KnowledgeHandle(project_id, version, reference)

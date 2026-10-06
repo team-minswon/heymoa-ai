@@ -137,7 +137,8 @@ class _TraversalProgress:
         )
 
     def merge_expansion(self, expansion: FrontierExpansionDto) -> None:
-        if expansion.approval_version != self._request.approval_version:
+        pinned = self._request.approval_version
+        if pinned is not None and expansion.approval_version != pinned:
             raise KnowledgeReadError(KnowledgeReadFailure.CONFLICT)
         self._reads += 1
         self._level_started = True

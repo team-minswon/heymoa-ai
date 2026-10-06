@@ -121,6 +121,39 @@ def test_허용하지_않는_방향과_철회한_출발은_그_관계만_버립�
     assert (len(screening.relations), len(screening.dropped)) == (1, 2)
 
 
+def test_프로젝트와_견주지_않는_종류의_출발은_그_관계만_버립니다(meeting: MeetingInputDto) -> None:
+    """할 일 「회의실을 예약합니다.」를 현황 보고 S1 로 바꿉니다. 완료는 현황에서 나갈 수 있는 종류입니다."""
+    proposals = tuple(
+        replace(proposal, kind=ProposalKind.STATUS_REPORT)
+        if proposal.content == "회의실을 예약합니다."
+        else proposal
+        for proposal in meeting.proposals
+    )
+    screening = _screen(
+        replace(meeting, proposals=proposals),
+        (_relation(ProjectRelationKind.COMPLETES, "S1", 2),),
+    )
+    assert [item.reason for item in screening.dropped] == [
+        "프로젝트와 견주지 않는 종류의 명제를 출발로 썼습니다"
+    ]
+
+
+def test_버린_판정을_사유별로_셉니다(meeting: MeetingInputDto) -> None:
+    screening = _screen(
+        meeting,
+        (
+            _relation(ProjectRelationKind.REPLACES, "D2", 1),
+            _relation(ProjectRelationKind.MENTIONS, "D2", 1),
+            _relation(ProjectRelationKind.REPLACES, "D1", 1),
+            _relation(ProjectRelationKind.REPLACES, "D1", 1),
+        ),
+    )
+    assert screening.count_drops() == {
+        "철회한 명제를 출발로 썼습니다": 2,
+        "같은 관계가 두 번 왔습니다": 1,
+    }
+
+
 def test_할_일이_아닌_도착의_변경과_표_밖_도착은_버립니다(meeting: MeetingInputDto) -> None:
     screening = _screen(
         meeting,
