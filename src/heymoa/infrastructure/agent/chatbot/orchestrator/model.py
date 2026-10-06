@@ -41,7 +41,7 @@ from heymoa.infrastructure.llm.prompts import (
     Stable,
     call_linked,
 )
-from heymoa.infrastructure.llm.template import Sections, assemble
+from heymoa.infrastructure.llm.template import Sections, assemble, insert_before_slots
 from heymoa.infrastructure.observability import ASSEMBLE, CONTEXT_FETCH, MODEL
 from heymoa.infrastructure.rendering.data_tags import fence
 from heymoa.infrastructure.rendering.plan import SECTION, plan_section
@@ -69,7 +69,7 @@ def build_model_node(
         with metrics.stage(CONTEXT_FETCH):
             # 둘이 서로를 안 기다립니다. 순차로 두면 왕복 하나가 TTFT에 그대로 붙습니다.
             prompt, sections = await asyncio.gather(
-                prompts.resolve(profile.orchestrator().prompt),
+                _instruction(prompts, profile),
                 _turn_sections(retriever, binding, runtime.context),
             )
         with metrics.stage(ASSEMBLE):
@@ -134,6 +134,15 @@ def _asker(
         return await call_linked(bound, prompt, fixed, shared, [*messages, *extra])
 
     return ask
+
+
+async def _instruction(prompts: PromptSource, profile: ResolvedProfile) -> ResolvedPrompt:
+    """기본 지시문의 근거 앞에 이 상황의 안내 절을 끼웁니다. 추적은 기본 지시문에 잇습니다."""
+    base = prompts.resolve(profile.orchestrator().prompt)
+    if profile.spec.guide is None:
+        return await base
+    resolved, guide = await asyncio.gather(base, prompts.resolve(profile.spec.guide))
+    return resolved._replace(text=insert_before_slots(resolved.text, guide.text))
 
 
 def _plan(state: AgentState) -> Sections:

@@ -35,6 +35,7 @@ def _used_prompts() -> set[str]:
     return (
         {spec.orchestrator.prompt for spec in chat.profiles.values()}
         | {chat.delegation.direct_prompt}
+        | {spec.guide for spec in chat.profiles.values() if spec.guide}
         | {spec.prompt for spec in chat.explorers.values()}
         | {spec.prompt for spec in chat.providers.values()}
         | {ClassificationPolicy().prompt, load_policies().live.precision_judge.prompt}
@@ -129,3 +130,15 @@ def test_prompt는_wire_연산_이름을_쓰지_않는다() -> None:
         assert not re.search(rf"\b{operation}\b", prompt), (
             f"wire 연산 이름이 프롬프트에 있다: {operation}"
         )
+
+
+def test_안내_절은_기본_지시문의_줄을_다시_적지_않는다() -> None:
+    """공통 규칙이 두 곳에 있으면 한쪽만 고쳐져 상황마다 규칙이 갈립니다."""
+    policies = load_policies()
+    base = {line for line in policies.prompt_fallbacks["chat/base"].splitlines() if line.strip()}
+    guides = [spec.guide for spec in policies.chat.profiles.values() if spec.guide]
+    repeated = {
+        guide: base & set(policies.prompt_fallbacks[guide].splitlines()) for guide in guides
+    }
+
+    assert all(not lines for lines in repeated.values()), repeated

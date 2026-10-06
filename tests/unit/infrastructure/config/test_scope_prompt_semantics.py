@@ -113,7 +113,7 @@ def test_명제는_찾아서_열어_보고_답하라고_말한다() -> None:
     )
 
 
-PLANNING_PROMPTS = ("chat/note", "chat/project", "chat/workspace")
+PLANNING_PROMPTS = ("chat/guide/note", "chat/guide/project", "chat/guide/workspace")
 
 
 def _plan_example(name: str) -> str:

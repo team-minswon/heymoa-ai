@@ -58,7 +58,7 @@ def _explorer(count: int = 4) -> ScriptedModel:
 
 
 def _models(orchestrator: ScriptedModel, explorer: ScriptedModel) -> dict[str, ScriptedModel]:
-    return {"chat/note": orchestrator, "explorers/meetings": explorer}
+    return {"chat/base": orchestrator, "explorers/meetings": explorer}
 
 
 def _goals(explorer: ScriptedModel) -> list[str]:

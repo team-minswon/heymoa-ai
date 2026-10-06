@@ -304,6 +304,10 @@ class ProfileSpec(BaseModel):
     when: ProfileMatch = Field(default_factory=ProfileMatch)
     """이 profile 을 고르는 활성 범위입니다. 순서대로 처음 맞는 것이 이기고, 마지막은 조건이 없어야 합니다."""
 
+    guide: str | None = Field(default=None, min_length=1)
+    """이 상황의 안내 절 이름입니다. 오케스트레이터가 기본 지시문의 근거 앞에 끼웁니다. 공통 규칙은
+    기본 지시문(`orchestrator.prompt`)에 한 번만 두고, 여기에는 이 화면·상태에서 다른 것만 둡니다."""
+
     orchestrator: OrchestratorSpec
     """라우터이면서 최종 답을 쓰는 쪽입니다. 별도 프리앰블 노드는 없습니다 — 핸드오프
     도구를 부르기 전에 흘리는 텍스트가 그 역할을 하고, 도구를 안 부르면 그게 곧 답입니다."""
