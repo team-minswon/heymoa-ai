@@ -80,7 +80,7 @@ class MeetingAnalysisRunDto:
             raise ValueError("실행 중 기록에는 소유자가 필요합니다")
 
     @property
-    def pending(self) -> frozenset[AnalysisRegion]:
+    def pending_regions(self) -> frozenset[AnalysisRegion]:
         """아직 정해지지 않은 요청 영역입니다. 다시 돌 때 이것만 만듭니다."""
         return self.requested - {item.region for item in self.results}
 

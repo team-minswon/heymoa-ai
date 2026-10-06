@@ -211,7 +211,7 @@ class MeetingExecutionService:
                 self._indexing_alongside(request.inputs),
                 self._lease_renewed(job.run_id, owner, claimed_at),
             ):
-                pending = replace(job, requested=run.pending)
+                pending = replace(job, requested=run.pending_regions)
                 run = await self._generate(run, owner, pending, failure, request.callback)
                 await self._notify_result(run, request.callback)
         except asyncio.CancelledError:

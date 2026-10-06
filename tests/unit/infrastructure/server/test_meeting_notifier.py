@@ -246,7 +246,7 @@ def test_알_수_없는_보관_버전을_초기_형식으로_읽지_않습니다
         run, results=(replace(original, body=json.dumps(body).encode()), run.results[1])
     )
     with pytest.raises(ValueError, match="보관 형식"):
-        MeetingAnalysisCallback.terminal(changed)
+        MeetingAnalysisCallback.as_terminal(changed)
 
 
 @pytest.mark.parametrize("field", ["task_changes", "project_relations"])
@@ -262,7 +262,7 @@ def test_필드_형식_손상은_일관된_복원_오류입니다(
         run, results=(replace(original, body=json.dumps(body).encode()), run.results[1])
     )
     with pytest.raises(ValueError, match="보관 결과의 필드 형식"):
-        MeetingAnalysisCallback.terminal(changed)
+        MeetingAnalysisCallback.as_terminal(changed)
 
 
 async def test_관계만_실패해도_요약_성공을_전달합니다(run: MeetingAnalysisRunDto) -> None:

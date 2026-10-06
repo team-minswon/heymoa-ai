@@ -30,10 +30,10 @@ class HttpMeetingResultNotifier(MeetingResultNotifier):
         self._report_conflict = report_conflict
 
     async def notify(self, run: MeetingAnalysisRunDto, target: CallbackTarget) -> None:
-        await self._send(run, target, MeetingAnalysisCallback.terminal(run))
+        await self._send(run, target, MeetingAnalysisCallback.as_terminal(run))
 
     async def notify_progress(self, run: MeetingAnalysisRunDto, target: CallbackTarget) -> None:
-        await self._send(run, target, MeetingAnalysisCallback.running(run))
+        await self._send(run, target, MeetingAnalysisCallback.as_running(run))
 
     async def _send(
         self, run: MeetingAnalysisRunDto, target: CallbackTarget, body: MeetingAnalysisCallback

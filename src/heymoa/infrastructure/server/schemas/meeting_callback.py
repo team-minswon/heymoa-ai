@@ -76,14 +76,14 @@ class MeetingAnalysisCallback(ServerBody):
     regions: list[_RegionBody] = Field(min_length=1)
 
     @classmethod
-    def terminal(cls, run: MeetingAnalysisRunDto) -> "MeetingAnalysisCallback":
+    def as_terminal(cls, run: MeetingAnalysisRunDto) -> "MeetingAnalysisCallback":
         """요청 영역 전부를 싣습니다."""
         if run.status is not MeetingRunStatus.TERMINAL:
             raise ValueError("종결 보관된 실행만 종결로 전달할 수 있습니다")
         return cls._of(run, "TERMINAL")
 
     @classmethod
-    def running(cls, run: MeetingAnalysisRunDto) -> "MeetingAnalysisCallback":
+    def as_running(cls, run: MeetingAnalysisRunDto) -> "MeetingAnalysisCallback":
         """지금까지 정해진 영역만 요청 순서로 싣습니다."""
         if run.status is not MeetingRunStatus.RUNNING or not run.results:
             raise ValueError("진행 콜백은 실행 중이고 정해진 영역이 있을 때만 보냅니다")

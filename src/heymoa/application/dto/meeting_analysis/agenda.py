@@ -32,7 +32,7 @@ __all__ = [
 class AgendaDraftDto:
     """안건 하나가 시작하는 자리와 제목입니다.
 
-    자리는 명제를 첫 인용 발화 순으로 늘어놓은 목록의 1 기반 번호입니다(`order_proposals`).
+    자리는 명제를 첫 인용 발화 순으로 늘어놓은 목록의 1 기반 번호입니다(`ProposalTimeline.ordered`).
     """
 
     start: int

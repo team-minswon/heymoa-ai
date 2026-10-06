@@ -189,4 +189,4 @@ def test_자기가_종결한_실행의_갱신은_그대로_둡니다(accepted: M
 
 def test_아직_정해지지_않은_영역을_압니다(accepted: MeetingAnalysisRunDto) -> None:
     partial = accepted.claim(OWNER, LEASE).record_region(OWNER, EVALUATION)
-    assert partial.pending == frozenset({AnalysisRegion.RELATIONS})
+    assert partial.pending_regions == frozenset({AnalysisRegion.RELATIONS})
