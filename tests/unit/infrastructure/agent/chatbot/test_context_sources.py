@@ -2,12 +2,15 @@
 
 from dataclasses import replace
 
+import pytest
+
 from heymoa.application.dto.notes import (
     MeetingStatus,
     NoteSnapshotDto,
     NoteSummaryDto,
     SpokenLineDto,
 )
+from heymoa.application.policies.chat import ContextSources
 from heymoa.application.services.chat.turn_context import TurnScopedContext
 from heymoa.domain.value_objects.note_state import NoteState
 from heymoa.infrastructure.agent.chatbot.context.sources import context_blocks
@@ -17,8 +20,7 @@ from tests.doubles.ports import Sources
 from tests.factories.chat import NOTE_ID, context, turn, turn_reads
 
 POLICY = load_policies().chat
-SPEC = POLICY.sources
-assert SPEC is not None
+SPEC: ContextSources = POLICY.sources or pytest.fail("배포 정책에 보조 블록 예산이 없습니다")
 LINES = tuple(
     SpokenLineDto(f"{at}번째 말", at * 1000, "지민", speaker_assigned=True) for at in range(20)
 )
