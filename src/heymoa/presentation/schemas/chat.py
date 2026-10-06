@@ -9,8 +9,9 @@ import logging
 from pydantic import AwareDatetime, ConfigDict, Field, model_validator
 
 from heymoa.application.dto.credentials import ToolCredentialsDto
-from heymoa.domain.entities.chat import MAX_SCOPE_ITEMS, ChatTurn, NoteState
+from heymoa.domain.entities.chat import MAX_SCOPE_ITEMS, ChatTurn
 from heymoa.domain.value_objects.approval import ApprovalDecision
+from heymoa.domain.value_objects.note_state import NoteState
 from heymoa.presentation.schemas.base import Wire
 
 __all__ = ["AgentChatMessageRequest", "ResolveToolApprovalRequest"]
