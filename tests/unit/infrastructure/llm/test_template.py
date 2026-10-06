@@ -2,7 +2,7 @@
 
 from langchain_core.messages import HumanMessage
 
-from heymoa.infrastructure.llm.template import assemble, slot_names
+from heymoa.infrastructure.llm.template import assemble, insert_before_slots, slot_names
 
 
 def _texts(messages: tuple[object, ...]) -> list[str]:
@@ -58,3 +58,12 @@ def test_슬롯_뒤의_지시는_매_실행_바뀌는_자리로_넘어간다() -
     fixed, shared = assemble("앞 지시\n\n{{notes}}\n\n뒤 지시", {"notes": "목록"})
 
     assert (_texts(fixed), _texts(shared)) == (["앞 지시"], ["목록\n\n뒤 지시"])
+
+
+def test_안내_절은_첫_슬롯_앞에_끼운다() -> None:
+    """첫 슬롯 앞이 캐시가 먹는 자리입니다. 슬롯 뒤에 끼우면 안내 절이 매 턴 캐시를 놓칩니다."""
+    fixed, _ = assemble(
+        insert_before_slots("지시\n\n# 근거\n{{scope}}", "# 지금 화면\n안내"), {"scope": "자료"}
+    )
+
+    assert "# 지금 화면" in str(fixed[0].content)

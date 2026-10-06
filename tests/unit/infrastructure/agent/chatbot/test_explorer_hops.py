@@ -31,7 +31,7 @@ def _limited(depth: int) -> Any:
 async def test_최대_깊이를_넘은_걸음은_실행하지_않고_보고하라고_답한다() -> None:
     explorer = ScriptedModel(replies=[_hop(1), _hop(2), _hop(3), _report(call_id="r1")])
     await _turn(
-        _runner({"chat/note": _orchestrator(), "explorers/meetings": explorer}, _limited(2))
+        _runner({"chat/base": _orchestrator(), "explorers/meetings": explorer}, _limited(2))
     )
 
     answers = [m for m in explorer.prompts[3] if isinstance(m, ToolMessage)]

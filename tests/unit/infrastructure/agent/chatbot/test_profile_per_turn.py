@@ -33,7 +33,7 @@ async def _ask(runner: object, states: tuple[NoteState, ...] = ()) -> None:
 
 
 async def test_profile_이_달라도_같은_그래프를_쓴다() -> None:
-    runner = _runner({"chat/note": ScriptedModel(replies=[AIMessage("답")] * 2)})
+    runner = _runner({"chat/base": ScriptedModel(replies=[AIMessage("답")] * 2)})
     note = POLICIES.chat.select_profile(turn(note_ids=(NOTE,)))
     meeting = POLICIES.chat.select_profile(turn(note_ids=(NOTE,), note_states=MEETING))
 
@@ -46,7 +46,7 @@ async def test_턴마다_그_profile_의_모델로_답한다() -> None:
         ScriptedModel(replies=[AIMessage("회의 중 답")]),
     )
     runner = _runner(
-        {"chat/note": note, "chat/project": meeting}, policies=_meeting_on("chat/project")
+        {"chat/base": note, "chat/scoped": meeting}, policies=_meeting_on("chat/scoped")
     )
 
     await _ask(runner)
@@ -62,7 +62,7 @@ async def test_profile_이_바뀐_다음_턴도_같은_대화를_잇는다() -> 
         ScriptedModel(replies=[AIMessage("회의 중 답")]),
     )
     runner = _runner(
-        {"chat/note": note, "chat/project": meeting}, policies=_meeting_on("chat/project")
+        {"chat/base": note, "chat/scoped": meeting}, policies=_meeting_on("chat/scoped")
     )
 
     await _ask(runner)

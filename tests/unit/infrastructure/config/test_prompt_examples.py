@@ -31,15 +31,25 @@ PROMPTS = POLICIES.prompt_fallbacks
 PROJECT = "0PROJECT00001"
 
 BOUND_PROMPTS = (
-    "chat/note",
-    "chat/project",
-    "chat/workspace",
+    "chat/guide/note",
+    "chat/guide/project",
+    "chat/guide/workspace",
     "explorers/meetings",
     "explorers/knowledge",
 )
-"""배포 profile 이 모델에 붙이는 지시문입니다. `chat/scoped` 는 맡기기를 끈 조립에서만 붙습니다."""
+"""배포 profile 이 기본 지시문(`chat/base`)에 끼우는 안내 절과 탐색 지시문입니다. 예시는 안내 절에 있습니다.
+`chat/scoped` 는 맡기기를 끈 조립에서만 붙습니다."""
 
-ANSWER_PROMPTS = ("chat/scoped", "chat/note", "chat/project", "chat/workspace")
+ANSWER_PROMPTS = (
+    "chat/scoped",
+    "chat/guide/meeting",
+    "chat/guide/review",
+    "chat/guide/note",
+    "chat/guide/project",
+    "chat/guide/workspace",
+)
+BASE = "chat/base"
+"""모든 profile 이 쓰는 기본 지시문입니다. 대본 모델은 이 이름으로 고릅니다."""
 
 MARK = re.compile(r"\[([NKDP]\d+)\]")
 NUMBER = re.compile(r"(?<![A-Za-z0-9])([NKDP]\d+)(?![0-9])")
@@ -73,23 +83,24 @@ async def _bind(models: dict[str, _Recording], **scope: Any) -> None:
 async def bound() -> dict[str, dict[str, dict[str, Any]]]:
     """지시문마다 바인딩된 도구 스키마입니다."""
     found: dict[str, dict[str, dict[str, Any]]] = {}
-    for prompt, scope in (
-        ("chat/project", {"note_ids": (), "project_ids": (PROJECT,)}),
-        ("chat/workspace", {"note_ids": ()}),
+    for guide, scope in (
+        ("chat/guide/project", {"note_ids": (), "project_ids": (PROJECT,)}),
+        ("chat/guide/workspace", {"note_ids": ()}),
     ):
         model = _Recording(replies=[AIMessage("답입니다.")])
-        await _bind({prompt: model}, **scope)
-        found[prompt] = model.schemas
+        await _bind({BASE: model}, **scope)
+        found[guide] = model.schemas
     knowledge = _call("knowledge_explore", {"question": "질문", "goal": "찾을 것"}, "o2")
     models = {
-        "chat/note": _Recording(
+        BASE: _Recording(
             replies=[AIMessage("", tool_calls=[_delegate("o1"), knowledge]), AIMessage("답.")]
         ),
         "explorers/meetings": _Recording(replies=[_report()]),
         "explorers/knowledge": _Recording(replies=[_report(call_id="k1")]),
     }
     await _bind(models, note_ids=(NOTE,), project_ids=(PROJECT,))
-    found.update({prompt: model.schemas for prompt, model in models.items()})
+    found.update({prompt: model.schemas for prompt, model in models.items() if prompt != BASE})
+    found["chat/guide/note"] = models[BASE].schemas
     return found
 
 
@@ -255,4 +266,4 @@ def test_예시_보고의_근거_번호는_그_예시의_결과에_실린_번호
 
 def test_지시문마다_바인딩_기록이_따로다(bound: dict[str, dict[str, dict[str, Any]]]) -> None:
     """홈 범위에는 승인 지식 탐색이 안 붙습니다. 기록을 공유하면 다른 범위의 도구가 섞여 보입니다."""
-    assert "knowledge_explore" not in bound["chat/workspace"]
+    assert "knowledge_explore" not in bound["chat/guide/workspace"]
