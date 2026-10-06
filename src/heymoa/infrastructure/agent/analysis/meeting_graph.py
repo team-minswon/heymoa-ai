@@ -96,9 +96,9 @@ class LangGraphMeetingGeneration:
             "run_name": "analyze-meeting",
             "metadata": {"run_key": str(job.run_id)},
         }
-        state: _State = {"job": job, "deadline": self._generation.find_deadline()}
         for item in _release(order, held):
             yield item
+        state: _State = {"job": job, "deadline": self._generation.find_deadline()}
         stream = self._graph.astream(state, config, stream_mode="custom", subgraphs=True)
         async with aclosing(stream) as chunks:
             async for _, (region, outcome) in chunks:

@@ -81,7 +81,7 @@ def decode_region(value: dict[str, Any]) -> ArchivedRegionDto:
         raise ValueError("보관 결과의 무결성 검증에 실패했습니다")
     region = AnalysisRegion(value["region"])
     if region is AnalysisRegion.EVALUATION and value["failure"] is None:
-        # 평가 본문을 보내는 wire 가 없어 옛 성공도 퇴역 실패로 보냅니다.
+        # 평가는 더 만들지 않아 옛 성공 본문도 읽지 않고 퇴역 실패로 돌려줍니다.
         return ArchivedRegionDto(region, None, None, EVALUATION_RETIRED)
     return ArchivedRegionDto(
         region,
