@@ -43,23 +43,15 @@ type _Judged[T] = tuple[T | None, tuple[str, ...]]
 
 
 @dataclass(frozen=True, slots=True)
-class DroppedProjectJudgment:
-    """모델이 낸 프로젝트 관계·할 일 변경 중 규칙에 맞지 않아 버리거나 줄인 부분입니다."""
-
-    kind: ProjectRelationKind | None
-    """할 일 변경을 버리거나 줄였거나, 스키마를 어겨 종류를 읽지 못했으면 `None` 입니다."""
-    reason: str
-
-
-@dataclass(frozen=True, slots=True)
 class ProjectRelationScreening:
     relations: tuple[MeetingProjectRelationDto, ...]
     task_changes: tuple[TaskChangeDto, ...]
-    dropped: tuple[DroppedProjectJudgment, ...]
+    dropped: tuple[str, ...]
+    """모델이 낸 관계·할 일 변경 중 규칙에 맞지 않아 버리거나 줄인 사유입니다."""
 
     def count_drops(self) -> dict[str, int]:
         """버리거나 줄인 판정의 사유별 수입니다."""
-        return dict(Counter(item.reason for item in self.dropped))
+        return dict(Counter(self.dropped))
 
 
 def screen_project_relations(
@@ -75,9 +67,7 @@ def screen_project_relations(
     lookup = _Lookup.of(inputs)
     relations, relation_drops = _screen_relations(lookup, drafts.relations)
     changes, change_drops = _screen_task_changes(lookup, drafts.task_changes, relations)
-    rejected = tuple(
-        DroppedProjectJudgment(None, REJECTED_BY_SCHEMA) for _ in range(drafts.rejected)
-    )
+    rejected = (REJECTED_BY_SCHEMA,) * drafts.rejected
     return ProjectRelationScreening(relations, changes, rejected + relation_drops + change_drops)
 
 
@@ -115,16 +105,16 @@ class _Lookup:
 
 def _screen_relations(
     lookup: _Lookup, drafts: tuple[ProjectRelationDraftDto, ...]
-) -> tuple[tuple[MeetingProjectRelationDto, ...], tuple[DroppedProjectJudgment, ...]]:
+) -> tuple[tuple[MeetingProjectRelationDto, ...], tuple[str, ...]]:
     kept: list[MeetingProjectRelationDto] = []
     kinds: dict[_Pair, set[ProjectRelationKind]] = {}
-    dropped: list[DroppedProjectJudgment] = []
+    dropped: list[str] = []
     for draft in drafts:
         relation, reasons = _judge_relation(lookup, draft, kinds)
         if relation is not None:
             kept.append(relation)
             kinds.setdefault((relation.source, relation.target), set()).add(relation.kind)
-        dropped.extend(DroppedProjectJudgment(draft.kind, reason) for reason in reasons)
+        dropped.extend(reasons)
     return tuple(kept), tuple(dropped)
 
 
@@ -164,19 +154,19 @@ def _screen_task_changes(
     lookup: _Lookup,
     drafts: tuple[TaskChangeDraftDto, ...],
     relations: tuple[MeetingProjectRelationDto, ...],
-) -> tuple[tuple[TaskChangeDto, ...], tuple[DroppedProjectJudgment, ...]]:
+) -> tuple[tuple[TaskChangeDto, ...], tuple[str, ...]]:
     closing = {
         (relation.source, relation.target): relation
         for relation in relations
         if relation.kind.task_status is not None
     }
     kept: dict[_Pair, TaskChangeDto] = {}
-    dropped: list[DroppedProjectJudgment] = []
+    dropped: list[str] = []
     for draft in drafts:
         change, reasons = _judge_task_change(lookup, draft, closing, frozenset(kept))
         if change is not None:
             kept[(change.proposal, change.target)] = change
-        dropped.extend(DroppedProjectJudgment(None, reason) for reason in reasons)
+        dropped.extend(reasons)
     for pair, relation in closing.items():
         kept.setdefault(pair, _status_change(relation))
     return tuple(kept.values()), tuple(dropped)
