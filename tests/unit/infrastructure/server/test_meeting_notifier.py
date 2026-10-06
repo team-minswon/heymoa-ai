@@ -322,17 +322,23 @@ async def test_요약_성공_본문은_camelCase_로_전달합니다(run: Meetin
 
 
 async def _progress(
-    run: MeetingAnalysisRunDto, *, status: int = 204, conflicts: list[str] | None = None
+    run: MeetingAnalysisRunDto,
+    *,
+    status: int = 204,
+    conflicts: list[tuple[str, str | None]] | None = None,
+    body: Any = None,
 ) -> list[httpx.Request]:
     seen = []
 
     def respond(request: httpx.Request) -> httpx.Response:
         seen.append(request)
-        return httpx.Response(status)
+        return httpx.Response(status, json=body)
 
     sink = [] if conflicts is None else conflicts
     async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
-        notifier = HttpMeetingResultNotifier(client, report_conflict=sink.append)
+        notifier = HttpMeetingResultNotifier(
+            client, report_conflict=lambda state, code: sink.append((state, code))
+        )
         await notifier.notify_progress(run, CallbackTarget(run.callback_url, None))
     return seen
 
@@ -355,17 +361,24 @@ async def test_정해진_영역이_없으면_진행_콜백을_보내지_않습�
 async def test_server_가_불변_보장_충돌_409_를_주면_경고와_지표만_남기고_올리지_않습니다(
     run: MeetingAnalysisRunDto, caplog: pytest.LogCaptureFixture
 ) -> None:
-    conflicts: list[str] = []
+    conflicts: list[tuple[str, str | None]] = []
     running = replace(run, status=MeetingRunStatus.RUNNING, results=(run.results[1],))
+    body = {"success": False, "error": {"code": "MEETING_ANALYSIS_CONFLICT", "message": "x"}}
     with caplog.at_level(logging.WARNING):
-        await _progress(running, status=409, conflicts=conflicts)
-    assert (conflicts, [r.levelno for r in caplog.records]) == (["RUNNING"], [logging.WARNING])
+        await _progress(running, status=409, conflicts=conflicts, body=body)
+    assert (conflicts, [r.levelno for r in caplog.records]) == (
+        [("RUNNING", "MEETING_ANALYSIS_CONFLICT")],
+        [logging.WARNING],
+    )
+    assert "code=MEETING_ANALYSIS_CONFLICT" in caplog.text
 
 
 async def test_종결_콜백의_409_도_경고와_지표만_남깁니다(run: MeetingAnalysisRunDto) -> None:
-    conflicts: list[str] = []
+    conflicts: list[tuple[str, str | None]] = []
     transport = httpx.MockTransport(lambda request: httpx.Response(409))
     async with httpx.AsyncClient(transport=transport) as client:
-        notifier = HttpMeetingResultNotifier(client, report_conflict=conflicts.append)
+        notifier = HttpMeetingResultNotifier(
+            client, report_conflict=lambda state, code: conflicts.append((state, code))
+        )
         await notifier.notify(run, CallbackTarget(run.callback_url, None))
-    assert conflicts == ["TERMINAL"]
+    assert conflicts == [("TERMINAL", None)]

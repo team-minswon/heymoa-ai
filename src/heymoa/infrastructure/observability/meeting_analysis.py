@@ -20,6 +20,12 @@ __all__ = ["MeetingAnalysisObserver"]
 logger = logging.getLogger(__name__)
 
 
+_CONFLICT_CODES = ("MEETING_ANALYSIS_CONFLICT",)
+"""server 가 회의 분석 콜백 409 에 싣는 코드입니다. 정해진 영역과 다름 · 거절된 요청 · 출처 불일치가 모두 이 코드라
+사유는 server 로그에만 있습니다. 계열 수를 묶으려고 나머지는 `OTHER` 로 셉니다."""
+_OTHER_CODE = "OTHER"
+
+
 class MeetingAnalysisObserver:
     def __init__(self, meter: Meter | None = None) -> None:
         meter = meter or metrics.get_meter(__name__)
@@ -40,15 +46,17 @@ class MeetingAnalysisObserver:
             self._releases.add(0, {"outcome": outcome})
         self._callback_conflicts = meter.create_counter("heymoa.meeting_analysis.callback_conflict")
         for status in ("RUNNING", "TERMINAL"):
-            self._callback_conflicts.add(0, {"status": status})
+            for code in (*_CONFLICT_CODES, _OTHER_CODE):
+                self._callback_conflicts.add(0, {"status": status, "code": code})
 
     def report_release(self, outcome: ReleaseOutcome) -> None:
         """종료 정리가 어떻게 끝났는지 셉니다. `conflict` 는 인수된 뒤라 남의 실행을 둔 것입니다."""
         self._releases.add(1, {"outcome": outcome})
 
-    def report_callback_conflict(self, status: str) -> None:
-        """server 가 정해진 영역과 달라 받지 않은(409) 콜백을 그 상태(`RUNNING`·`TERMINAL`)로 셉니다."""
-        self._callback_conflicts.add(1, {"status": status})
+    def report_callback_conflict(self, status: str, code: str | None) -> None:
+        """server 가 받지 않은(409) 콜백을 그 상태(`RUNNING`·`TERMINAL`)와 오류 코드로 셉니다. 모르는 코드는 `OTHER` 입니다."""
+        label = code if code in _CONFLICT_CODES else _OTHER_CODE
+        self._callback_conflicts.add(1, {"status": status, "code": label})
 
     def report_regions(self, run: MeetingAnalysisRunDto) -> None:
         """종결한 판의 영역마다 하나를 더합니다. 걸린 규칙은 값이 많아 로그에만 둡니다.

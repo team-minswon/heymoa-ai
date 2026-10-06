@@ -48,8 +48,8 @@ EVALUATION 은 더 만들지 않는다(APP-922). 옛 요청에 실려 오면 그
 실행은 영역을 보관할 때마다 그때까지 정해진 영역만 실은 `RUNNING` 콜백을 한 번 보내고(재시도 없음, 실패는
 경고와 `progress_failed` 사건), 끝나면 요청 영역 전부를 실은 `TERMINAL` 콜백을 재시도와 함께 보낸다. 정해진
 영역은 같은 실행 안에서 바뀌지 않는다 — 끊긴 실행을 넘겨받아 다시 돌 때도 보관된 영역은 두고 남은 영역만
-만든다. server 가 정해진 영역과 다르다며 409 로 받지 않으면 경고와
-`heymoa.meeting_analysis.callback_conflict`(상태)만 남긴다.
+만든다. server 가 보관 사실과 어긋난다며(정해진 영역과 다름·거절된 요청 등) 409 로 받지 않으면 경고와
+`heymoa.meeting_analysis.callback_conflict`(상태·오류 코드)만 남긴다.
 
 영역 노드 시간은 `heymoa.meeting_analysis.region.duration`(영역·사유), 호출별 토큰은
 `heymoa.meeting_analysis.call.tokens`(영역·호출·종류: prefill·cache_read·cache_write·output)로 남는다.

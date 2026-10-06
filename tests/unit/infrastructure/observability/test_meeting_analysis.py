@@ -196,21 +196,38 @@ def test_호출의_캐시_읽기와_쓰기를_영역과_호출로_가릅니다()
     assert points == {"prefill": 100, "cache_read": 80, "cache_write": 20, "output": 0}
 
 
-def test_받지_않은_콜백을_상태별로_셉니다() -> None:
+def _conflicts(*reports: tuple[str, str | None]) -> dict[tuple[str, str], int]:
     reader = InMemoryMetricReader()
     provider = MeterProvider(metric_readers=[reader])
     try:
-        MeetingAnalysisObserver(provider.get_meter("test")).report_callback_conflict("RUNNING")
+        observer = MeetingAnalysisObserver(provider.get_meter("test"))
+        for status, code in reports:
+            observer.report_callback_conflict(status, code)
         result = reader.get_metrics_data()
-        points = {
-            dict(point.attributes or {})["status"]: int(point.value)
+        return {
+            (
+                str(dict(point.attributes or {})["status"]),
+                str(dict(point.attributes or {})["code"]),
+            ): int(point.value)
             for resource in (result.resource_metrics if result else ())
             for scope in resource.scope_metrics
             for metric in scope.metrics
             if metric.name == "heymoa.meeting_analysis.callback_conflict"
             and isinstance(metric.data, Sum)
             for point in metric.data.data_points
+            if point.value
         }
     finally:
         provider.shutdown()
-    assert points == {"RUNNING": 1, "TERMINAL": 0}
+
+
+def test_받지_않은_콜백을_상태와_오류_코드로_셉니다() -> None:
+    assert _conflicts(("RUNNING", "MEETING_ANALYSIS_CONFLICT")) == {
+        ("RUNNING", "MEETING_ANALYSIS_CONFLICT"): 1
+    }
+
+
+def test_모르는_오류_코드는_OTHER_로_셉니다() -> None:
+    assert _conflicts(("TERMINAL", "SOMETHING_NEW"), ("TERMINAL", None)) == {
+        ("TERMINAL", "OTHER"): 2
+    }
