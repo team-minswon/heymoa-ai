@@ -29,7 +29,7 @@ class AnalysisRegion(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class RelationResultDto:
-    """회의 명제를 프로젝트 지식에 견준 결과입니다. 회의 안 관계는 실시간 흐름이 원장에 쌓아 여기 없습니다."""
+    """할 일의 담당·기한과 회의 명제를 프로젝트 지식에 견준 결과입니다. 회의 안 관계는 실시간 흐름이 원장에 쌓습니다."""
 
     assignments: tuple[AssignmentDto, ...] = ()
     """현재 할 일 명제마다 담당·기한 하나입니다. 할 일이 없는 회의는 비어 있습니다."""
