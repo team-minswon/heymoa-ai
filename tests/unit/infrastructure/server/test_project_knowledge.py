@@ -403,7 +403,8 @@ async def test_회의에서_온_관계는_이유가_없고_근거가_비어도_�
 
 
 @pytest.mark.asyncio
-async def test_바뀌었다가_끝난_항목은_끝난_쪽만_둔다() -> None:
+async def test_바뀐_항목과_끝난_항목에_같은_항목이_오면_응답_오류다() -> None:
+    """서버는 한 항목을 둘에 함께 싣지 않습니다(APP-921). 오면 계약을 어긴 응답입니다."""
     payload = _changes(endedItemIds=[str(ITEM)])
-    changes = await _read_changes(payload, KnowledgeChangesReadDto(PROJECT, 4), [])
-    assert (changes.items, changes.ended) == ((), (ITEM,))
+    with pytest.raises(KnowledgeReadError, match="INVALID_RESPONSE"):
+        await _read_changes(payload, KnowledgeChangesReadDto(PROJECT, 4), [])

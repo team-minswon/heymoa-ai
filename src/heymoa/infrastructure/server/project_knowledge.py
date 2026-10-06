@@ -87,14 +87,12 @@ class HttpProjectKnowledge:
         try:
             if body.has_more != (body.next_cursor is not None):
                 raise ValueError("이어 읽기 표시와 이어 읽을 자리가 어긋났습니다")
-            ended = tuple(parse_tsid(item_id) for item_id in body.ended_item_ids)
-            # 그 사이 바뀌었다가 끝난 항목은 끝난 쪽만 둡니다.
-            items = tuple(
-                value
-                for value in (item.to_value() for item in body.items)
-                if value.reference.id not in ended
+            return KnowledgeChangesDto(
+                body.approval_version,
+                tuple(item.to_value() for item in body.items),
+                tuple(parse_tsid(item_id) for item_id in body.ended_item_ids),
+                body.next_cursor,
             )
-            return KnowledgeChangesDto(body.approval_version, items, ended, body.next_cursor)
         except ValueError as error:
             raise KnowledgeReadError(KnowledgeReadFailure.INVALID_RESPONSE) from error
 
