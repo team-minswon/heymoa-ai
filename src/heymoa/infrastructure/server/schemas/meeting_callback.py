@@ -84,7 +84,7 @@ class MeetingAnalysisCallback(ServerBody):
 
     @classmethod
     def as_running(cls, run: MeetingAnalysisRunDto) -> "MeetingAnalysisCallback":
-        """지금까지 정해진 영역만 요청 순서로 싣습니다."""
+        """지금까지 정해진 영역만 싣습니다. 영역 순서는 계약상 뜻이 없습니다."""
         if run.status is not MeetingRunStatus.RUNNING or not run.results:
             raise ValueError("진행 콜백은 실행 중이고 정해진 영역이 있을 때만 보냅니다")
         return cls._of(run, "RUNNING")
