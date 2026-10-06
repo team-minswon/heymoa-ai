@@ -41,7 +41,9 @@ class CreateMeetingAnalysisRequest(Wire):
     @classmethod
     def _drop_retired_read(cls, value: object) -> object:
         """옛 요청이면 `read` 의 옛 칸을 떼어 새 모양으로 읽습니다."""
-        if not isinstance(value, dict) or {"schemaVersion", "schema_version"} & value.keys():
+        if not isinstance(value, dict) or any(
+            value.get(key) is not None for key in ("schemaVersion", "schema_version")
+        ):
             return value
         inputs = value.get("inputs")
         if not isinstance(inputs, dict) or not isinstance(inputs.get("read"), dict):

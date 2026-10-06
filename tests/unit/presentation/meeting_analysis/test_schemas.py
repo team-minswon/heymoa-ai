@@ -158,3 +158,11 @@ def test_큐로_되물은_본문은_callback_출처까지_검사합니다(payloa
         meeting_analysis_request(payload, elsewhere)
     with pytest.raises(ValidationError):
         meeting_analysis_request({**payload, "requestedRegions": []}, trusted)
+
+
+def test_schemaVersion_이_null_인_요청도_옛_요청이라_read_의_옛_칸을_떼고_읽습니다(
+    payload: Any,
+) -> None:
+    payload["schemaVersion"] = None
+    wire = CreateMeetingAnalysisRequest.model_validate(payload)
+    assert "transcriptRevision" not in wire.model_dump(mode="json")["inputs"]["read"]
