@@ -183,7 +183,6 @@ class GraphEvents:
     def _from_node(
         self, node: str, namespace: tuple[str, ...], payload: Mapping[str, Any]
     ) -> Iterator[TurnEvent]:
-        yield from self._todo_progress(payload.get(PLAN))
         messages = payload.get(MESSAGES) or payload.get(PROVIDER_MESSAGES) or []
         for message in messages:
             if isinstance(message, AIMessage):
@@ -211,6 +210,9 @@ class GraphEvents:
                     self._concluded.add(done)
                     yield from _thinking(result.outcome)
                 yield from _thinking(self._progress.answering_line_after(done))
+        # 계획이 끝난 갱신에는 마지막 할 일의 위임과 결과가 같이 실립니다. 그것을 먼저 닫아야
+        # 「답」 줄이 계획 끝에서 한 번만 섭니다.
+        yield from self._todo_progress(payload.get(PLAN))
 
     def _todo_progress(self, plan: object) -> Iterator[TurnEvent]:
         """새 할 일 목록을 마크다운 번호 목록으로 한 번, 끝난 할 일마다 진행 줄 하나를 흘립니다. 예: 1. 완료 — 계약서 검토."""
