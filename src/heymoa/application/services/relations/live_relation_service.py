@@ -414,8 +414,10 @@ class LiveRelationService:
         """판정 대기 순서를 미룹니다. 못 미뤄도 순서만 늦을 뿐이라 흐름의 실패 보고로 충분합니다."""
         try:
             await self._arrivals.defer_mark(note_id)
-        except Exception:  # noqa: BLE001, S110 — 다음 실패가 다시 미룹니다
-            pass
+        except Exception:  # noqa: BLE001 — 다음 실패가 다시 미룹니다
+            logger.warning(
+                "실시간 관계 판정 대기 순서 미루기 실패: note_id=%s", note_id, exc_info=True
+            )
 
     async def _load_snapshot_marking_closed(
         self, note: UnjudgedNoteDto
